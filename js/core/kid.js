@@ -541,6 +541,11 @@
   const DUR = { cheer: 1.25, hop: 0.6, oops: 1.0, wave: 1.4, throw: 0.55, sad: 1.6, spin: 0.75, clap: 1.5, dance: 2.6, thumbsup: 1.5, snowangel: 3.2 };
   const EMOTES = ["wave", "cheer", "clap", "dance", "thumbsup", "hop", "snowangel"];
   const bendA = (a, b, d) => Math.acos(U.clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1));
+  /* How far the foot is from the hip for a leg pointing a radians forward. crouch (0..1, kid.crouch) bends the knees more. */
+  const legD = (a, crouch) => lerp((TH + SHIN) * (1 - 0.1 * Math.sin(U.clamp(a, 0, 1.2) * 1.3)) * (1 - 0.3 * (crouch || 0)), SEAT - 0.02, sstep(0.8, 1.2, a));
+  /* The forward leg angle that keeps the boot flat on the ground (or on a ski / board) for a knee bend. */
+  const flatA = (crouch) => { let a = 0.3; for (let i = 0; i < 3; i++) a = bendA(SHIN, TH, legD(a, crouch)); return a; };
+  const POLE_L = 1.12, POLE_X = 0.4;      // ski poles (SD.Rides builds them to these numbers): grip to tip, half the gap between them
   class Kid {
     /** look: from LOOK options. opts.parent: where to add it (default the scene). opts.shadow: false = no blob shadow. */
     constructor(look, opts) {
@@ -576,7 +581,7 @@
       this.M.face = E.soft(new THREE.MeshLambertMaterial({ map: this.faceTex, emissiveMap: this.faceTex, emissive: 0x000000 }), SKIN_FX);
       this.M.head = this.headM.material;
       this.faceM = new THREE.Mesh(faceGeo(false), this.M.face); head.add(this.faceM);
-      if (opts.shadow !== false) this.root.add(E.blobShadow(0.52));
+      this.shadow = opts.shadow !== false ? E.blobShadow(0.52) : null; if (this.shadow) this.root.add(this.shadow);
       // anchors for shop items (hats, scarves, backpacks...). A game that puts its own scarf on the neck hides ours.
       const back = grp(this.torso, 0, 1.3, -0.27), neck = grp(this.torso, 0, NECK_Y, 0);
       ["add", "remove"].forEach((fn) => { neck[fn] = function () { THREE.Object3D.prototype[fn].apply(this, arguments); kid.colorize(); return this; }; });
@@ -584,6 +589,8 @@
       // state
       this.t = Math.random() * 9; this.walk = 0; this.goal = null; this.speed = 3.4;
       this.facing = 0; this.faceTarget = 0; this.act = null; this.expr = null; this.joy = false; this.blink = false; this.blinkT = U.rand(1.5, 4); this.poseHook = null;
+      /* ride (see setRide): id, its meshes, the knee bend it asks for, and how the kid really moves (speed, turn rate) */
+      this.ride = null; this.rideG = null; this.rideParts = []; this.poles = null; this.crouch = 0; this.crouchA = null; this.rv = { v: 0, om: 0, ph: 0, lift: 0, env: 0, px: 0, pz: 0, pf: 0, h: 0, lock: false };
       LOD = lod0;
       this.colorize(); this.redrawFace(); this.solve();
       (opts.parent || E.scene).add(this.root);
@@ -705,7 +712,7 @@
       const lg = this.legs, ar = this.arms;
       this.rig.position.y = -(HIP - SEAT) * sstep(0.8, 1.2, -(lg[0].rotation.x + lg[1].rotation.x) / 2);
       for (let i = 0; i < 2; i++) {
-        const a = -lg[i].rotation.x, d = lerp((TH + SHIN) * (1 - 0.1 * Math.sin(U.clamp(a, 0, 1.2) * 1.3)), SEAT - 0.02, sstep(0.8, 1.2, a));
+        const a = -lg[i].rotation.x, d = legD(a, this.crouchA ? this.crouchA[i] : this.crouch);
         const k1 = bendA(TH, SHIN, d); this.thighP[i].rotation.x = -k1; this.kneeP[i].rotation.x = k1 + bendA(SHIN, TH, d);
         const s2 = Math.sin(U.clamp(-ar[i].rotation.x, 0, Math.PI)), da = ARM * (0.975 - 0.2 * s2 * s2), e1 = bendA(UA, FA, da);
         this.upperP[i].rotation.x = e1; this.elbowP[i].rotation.x = -(e1 + bendA(FA, UA, da));
@@ -724,15 +731,19 @@
       let da = this.faceTarget - this.facing; da = Math.atan2(Math.sin(da), Math.cos(da));
       this.facing += da * Math.min(1, dt * 8); this.root.rotation.y = this.facing;
       const w = this.walk, s = Math.sin(this.t * 9);
-      if (w > 0.5) { const step = Math.floor(this.t * 9 / Math.PI); if (step !== this.lastStep) { this.lastStep = step; SD.A.sfx.step(step & 1); } }
+      if (w > 0.5 && !this.ride) { const step = Math.floor(this.t * 9 / Math.PI); if (step !== this.lastStep) { this.lastStep = step; SD.A.sfx.step(step & 1); } }
       const idle = 1 - w, br = Math.sin(this.t * 2.3);
       const pose = { leg: [s * 0.52 * w, -s * 0.52 * w], lz: 0, ax: [-s * 0.5 * w, s * 0.5 * w], az: [-0.13 - br * 0.02 * idle, 0.13 + br * 0.02 * idle],
         y: Math.abs(Math.cos(this.t * 9)) * 0.07 * w, sq: 1 + br * 0.012 * idle, lean: 0.09 * w, tz: 0, spin: 0, rx: 0,
-        hx: br * 0.015 * idle, hy: Math.sin(this.t * 0.47) * Math.sin(this.t * 0.21) * 0.22 * idle, hz: Math.sin(this.t * 1.3) * 0.045 * idle, expr: null, joy: false };
+        hx: br * 0.015 * idle, hy: Math.sin(this.t * 0.47) * Math.sin(this.t * 0.21) * 0.22 * idle, hz: Math.sin(this.t * 1.3) * 0.045 * idle, expr: null, joy: false,
+        lzA: null, roll: 0, yaw: 0, bx: 0, bz: 0, cr: 0, crA: null };       // ride extras: per-leg splay, body roll / turn / offset, knee bend (both legs, or one each)
+      const RV = this.rv, riding = !!this.ride; let legs0 = null, y0 = 0;
+      if (riding) { this.ridePose(pose, dt); legs0 = pose.leg; y0 = pose.y; }
+      RV.env = 0;
       const A = this.act;
       if (A) {
         A.p += dt / (DUR[A.type] || 1); const k = Math.min(1, A.p), env = Math.max(0, Math.min(1, k / 0.15, (1 - k) / 0.2)), bump = (a, b) => (k > a && k < b ? Math.sin((k - a) / (b - a) * Math.PI) : 0), T = this.t;
-        pose.hy *= 1 - env;
+        pose.hy *= 1 - env; RV.env = env;
         if (A.type === "cheer") {          // crouch, two bouncy jumps with arms up, squashy landings
           const j = bump(0.12, 0.5) + bump(0.56, 0.84) * 0.6;
           pose.y += j * 0.55; pose.sq += -0.16 * bump(0, 0.14) + 0.1 * j - 0.12 * bump(0.48, 0.58) - 0.08 * bump(0.84, 0.96);
@@ -758,11 +769,22 @@
           pose.rx = -Math.PI / 2 * dn; pose.y += 0.24 * dn; pose.az = [-0.13 - (0.5 + 1.7 * sw) * dn, 0.13 + (0.5 + 1.7 * sw) * dn]; pose.lz = 0.5 * sw * dn; pose.sq = 1; pose.expr = "open"; pose.joy = dn > 0.9;
         }
         if (A.p >= 1) this.act = null;
+        if (riding) {                       // emotes on a ride: feet stay on it (hops and spins take the skis / board along), nobody lies down
+          if (RV.lock) { pose.leg = legs0; pose.lz = 0; }
+          if (pose.rx) { pose.rx = 0; pose.y = y0; }
+          if (this.ride === "snowmobile") { pose.spin = 0; pose.y = y0 + (pose.y - y0) * 0.3; pose.sq = 1 + (pose.sq - 1) * 0.4; }
+        }
       }
-      for (let i = 0; i < 2; i++) { this.legs[i].rotation.x = pose.leg[i]; this.legs[i].rotation.z = (i ? 1 : -1) * pose.lz; this.arms[i].rotation.set(pose.ax[i], 0, pose.az[i]); }
+      for (let i = 0; i < 2; i++) { this.legs[i].rotation.x = pose.leg[i]; this.legs[i].rotation.z = (i ? 1 : -1) * (pose.lz + (pose.lzA ? pose.lzA[i] : 0)); this.arms[i].rotation.set(pose.ax[i], 0, pose.az[i]); }
+      this.crouch = pose.cr; this.crouchA = pose.crA;
       const sq = pose.sq, wd = 1 / Math.sqrt(sq);
       this.body.position.y = pose.y; this.body.scale.set(wd, sq, wd);          // squash and stretch
       this.body.rotation.set(pose.rx, pose.spin, 0);
+      if (riding) {
+        const g = this.rideG, jump = pose.y - y0;
+        this.body.position.x = pose.bx; this.body.position.z = pose.bz; this.body.rotation.y += pose.yaw; this.body.rotation.z = pose.roll;
+        g.position.y = RV.lock && this.ride !== "snowmobile" ? jump : RV.bob || 0; g.rotation.set(0, pose.spin, pose.roll);
+      }
       this.torso.rotation.set(pose.lean, 0, pose.tz); this.torso.position.set(Math.sin(pose.tz) * HIP, 0, -Math.sin(pose.lean) * HIP);   // pivot at the hips
       this.head.rotation.set(pose.hx, pose.hy, pose.hz);
       if (pose.joy !== this.joy) { this.joy = pose.joy; this.redrawFace(); }
@@ -773,7 +795,91 @@
       if (pose.expr !== this.expr) this.setExpr(pose.expr);
       if (this._fx !== E.fx) this.skinGlow();   // quality tier changed
       if (this.poseHook) this.poseHook(this, dt);
+      if (this.poles) this.syncPoles();
       this.solve();
+    }
+    /* ---------- Rides (catalog and models: SD.Rides in rides.js) ---------- */
+    /** Put the kid on a ride: "skates" | "skis" | "snowboard" | "snowmobile". "boots" / null / undefined = on foot again
+        (nothing of the ride is left behind). The ride swaps the walk and idle pose for its own; kid.ride = the current id or null. */
+    setRide(id) {
+      const R = SD.Rides, want = id && id !== "boots" && R && R.get(id) && R.build ? id : null;
+      if (want === this.ride) return this.ride;
+      this.rideParts.forEach((m) => { if (m.parent) m.parent.remove(m); }); this.rideParts = [];
+      if (this.rideG) this.root.remove(this.rideG);
+      this.rideG = null; this.poles = null; this.ride = null; this.crouch = 0; this.crouchA = null;
+      this.body.position.set(0, 0, 0); this.body.rotation.order = "XYZ"; this.body.rotation.set(0, 0, 0);
+      if (this.shadow) this.shadow.scale.setScalar(0.52);
+      const b = want ? R.build(want) : null;
+      if (b) {
+        const g = this.rideG = new THREE.Group(), p = this.root.position, rv = this.rv; g.rotation.order = "ZXY"; this.root.add(g);
+        this.body.rotation.order = "ZXY";      // roll (lean into a turn) is applied last, around the ground line
+        (b.root || []).forEach((m) => { g.add(m); this.rideParts.push(m); });
+        if (b.foot) this.kneeP.forEach((k) => { const m = b.foot(); k.add(m); this.rideParts.push(m); });
+        if (b.poles) { this.poles = b.poles; this.root.add(b.poles); this.rideParts.push(b.poles); }
+        if (this.shadow && b.shadow) this.shadow.scale.set(0.52 * b.shadow[0], 0.52 * b.shadow[1], 0.52);
+        this.ride = want; rv.v = rv.om = rv.ph = rv.lift = rv.bob = 0; rv.px = p.x; rv.pz = p.z; rv.pf = this.facing; rv.h = b.h || 0; rv.lock = want !== "skates";
+      }
+      this.update(0);
+      return this.ride;
+    }
+    /* The pose on a ride, in place of walking and standing. Driven by kid.walk (0..1), the real speed over the ground
+       (rv.v, units per second, from the steps the kid actually took) and the real turn rate (rv.om), so it holds from a
+       standstill up to twice the town speed. */
+    ridePose(pose, dt) {
+      const R = this.rv, id = this.ride, p = this.root.position, w = this.walk, idle = 1 - w, t = this.t;
+      if (dt > 1e-4) {
+        const d = Math.hypot(p.x - R.px, p.z - R.pz), k = Math.min(1, dt * 6); let df = this.facing - R.pf; df = Math.atan2(Math.sin(df), Math.cos(df));
+        R.v += ((d < 2.5 ? Math.min(12, d / dt) : 0) - R.v) * k; R.om += (U.clamp(df / dt, -4, 4) - R.om) * k;
+      }
+      R.px = p.x; R.pz = p.z; R.pf = this.facing;
+      const v = R.v, fast = U.clamp(v / 8.6, 0, 1), turn = U.clamp(-R.om * 0.13, -0.3, 0.3) * U.clamp(v / 2.5, 0, 1), br = Math.sin(t * 2.3);
+      const reach = (i) => { const a = -pose.leg[i]; return legD(a, pose.crA ? pose.crA[i] : pose.cr) * Math.cos(a) * Math.cos(pose.lzA[i]); };
+      pose.lean = 0; pose.y = 0; R.lift = 0; R.bob = 0;
+      if (id === "skates") {
+        /* glide stride: one leg pushes back and out while the other glides bent under the body; arms swing across */
+        R.ph += dt * (2.5 + 0.5 * v) * (w > 0.03 ? 1 : 0);
+        const s = Math.sin(R.ph), sw = Math.sin(t * 1.1) * idle;
+        const cg = 0.05 + (0.2 + 0.08 * fast) * w, fa = flatA(cg), k = [Math.max(0, -s) * w, Math.max(0, s) * w];   // k: how far each leg is into its push
+        pose.crA = [cg * (1 - k[0]), cg * (1 - k[1])];                 // the pushing leg stretches out, the gliding knee stays bent
+        pose.leg = [-fa + k[0] * (0.62 + fa), -fa + k[1] * (0.62 + fa)]; pose.lzA = [0.05 + k[0] * 0.32, 0.05 + k[1] * 0.32];
+        pose.ax = [s * 0.8 * w - 0.08, -s * 0.8 * w - 0.08]; pose.az = [-0.24 - 0.14 * w - sw * 0.03, 0.24 + 0.14 * w - sw * 0.03];
+        pose.bz = -0.6 * legD(fa, cg) * Math.sin(fa); pose.lean = 0.06 + (0.22 + 0.1 * fast) * w; pose.tz = s * 0.08 * w + sw * 0.015 + turn * 0.6; pose.bx = -s * 0.05 * w; pose.hz = -s * 0.04 * w + pose.hz;
+      } else if (id === "skis") {
+        /* double-pole push: both arms reach forward, plant, and push back while the knees dip; skis stay side by side */
+        R.ph += dt * (2.3 + 0.38 * v) * (w > 0.03 ? 1 : 0);
+        const q = 0.5 - 0.5 * Math.cos(R.ph), a = lerp(-0.78 - br * 0.02, lerp(-1.15, 0.5, q), w);
+        pose.cr = 0.1 + (0.1 + 0.26 * q) * w; const fa = flatA(pose.cr);
+        pose.leg = [-fa, -fa]; pose.lzA = [0.02, 0.02]; pose.ax = [a, a]; pose.az = [-0.2, 0.2]; pose.bz = -0.6 * legD(fa, pose.cr) * Math.sin(fa);
+        pose.lean = 0.08 + (0.14 + 0.2 * q + 0.06 * fast) * w; pose.roll = turn * 0.5; pose.hx = pose.hx - (0.1 + 0.14 * q) * w;
+        R.lift = 0.45 * Math.max(0, -Math.sin(R.ph)) * w;
+      } else if (id === "snowboard") {
+        /* sideways stance: body turned across the board, knees bent, arms out for balance, rolling from edge to edge */
+        const YAW = 1.2, sway = Math.sin(t * 1.6), pump = Math.sin(t * 3.2 + 0.8);
+        pose.cr = 0.16 + (0.2 + 0.07 * pump + 0.1 * fast) * w; const fa = flatA(pose.cr), f = legD(fa, pose.cr) * Math.sin(fa);
+        pose.leg = [-fa, -fa]; pose.lzA = [0.3, 0.3]; pose.yaw = YAW; pose.bx = -f * Math.sin(YAW); pose.bz = -f * Math.cos(YAW);
+        pose.ax = [-0.12, -0.12]; pose.az = [-0.42 - (0.62 + 0.1 * sway) * w - br * 0.03 * idle, 0.42 + (0.5 - 0.1 * sway) * w + br * 0.03 * idle];
+        pose.lean = 0.1 + 0.1 * w; pose.tz = 0.05 * sway * w; pose.roll = (sway * 0.07 + turn * 1.1) * w;
+        pose.hy = -0.95 + pose.hy * 0.4; pose.hz *= 0.5;
+      } else {
+        /* snowmobile: seated, feet on the running boards, hands on the bars; leans into turns; the engine shakes it a little */
+        pose.leg = [-0.92, -0.92]; pose.lzA = [0.3, 0.3]; pose.ax = [-0.8, -0.8]; pose.az = [0.03, -0.03];
+        pose.lean = 0.14 + 0.05 * fast * w; pose.roll = turn; pose.tz = turn * 0.35; pose.hy = pose.hy * 0.6 - R.om * 0.08 * w; pose.hx = pose.hx - 0.05 * w;
+        R.bob = Math.sin(t * 34) * 0.004 + Math.sin(t * 2.3) * 0.004 * idle + Math.sin(t * 12) * 0.012 * w;
+        pose.y = R.h + R.bob; pose.bz = -0.35; pose.sq = 1;
+        return;
+      }
+      pose.y = R.h + Math.max(reach(0), reach(1)) - (TH + SHIN);        // the longer leg stands on the ride
+    }
+    /* Ski poles are one mesh (both poles): it follows the two hands, tips trailing on the snow. During an emote the poles
+       wait planted in the snow beside the kid. */
+    syncPoles() {
+      const P = this.poles, ar = this.arms, R = this.rv, e = R.env, b = this.body;
+      const ax = (ar[0].rotation.x + ar[1].rotation.x) / 2, az = (ar[1].rotation.z - ar[0].rotation.z) / 2, L = this.torso.rotation.x;
+      const s2 = Math.sin(U.clamp(-ax, 0, Math.PI)), da = ARM * (0.975 - 0.2 * s2 * s2) + 0.02;
+      const hx = ar[1].position.x + da * Math.sin(az), y0 = SH_Y - da * Math.cos(az) * Math.cos(ax), z0 = -da * Math.cos(az) * Math.sin(ax);
+      const y = (y0 * Math.cos(L) - z0 * Math.sin(L)) * b.scale.y + b.position.y, z = y0 * Math.sin(L) + z0 * Math.cos(L) - Math.sin(L) * HIP + b.position.z + 0.03;
+      const th = Math.acos(U.clamp(y / POLE_L, 0.3, 1)) + R.lift;
+      P.position.set(0, lerp(y, POLE_L * 0.94, e), lerp(z, 0.12, e)); P.scale.x = lerp(hx, 0.56, e) / POLE_X; P.rotation.x = lerp(th, 0.05, e);
     }
     dispose() { E.dispose(this.root); this.faceTex.dispose(); }
   }
@@ -840,5 +946,5 @@
   }
 
   SD.LOOK = LOOK;
-  SD.Kid = { Kid, LOOK, normLook, randomLook, drawFace, faceThumb, portrait, snapInto, snapNow, HEAD_Y, EMOTES, ACC, TYPE_DEFAULTS };
+  SD.Kid = { Kid, LOOK, normLook, randomLook, drawFace, faceThumb, portrait, snapInto, snapNow, HEAD_Y, EMOTES, ACC, TYPE_DEFAULTS, POLE: [POLE_L, POLE_X] };
 })(window.SD);
