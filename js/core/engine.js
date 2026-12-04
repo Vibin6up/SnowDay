@@ -14,35 +14,135 @@
   const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 400);
   E.renderer = renderer; E.scene = scene; E.camera = camera; E.UP = new THREE.Vector3(0, 1, 0);
 
-  /* Quality: "auto" starts at pixel ratio 1 and steps down if frames are slow. "low" is for the slowest Chromebooks. */
-  const Q = { auto: { pr: 1, snow: 450 }, low: { pr: 0.7, snow: 180 }, high: { pr: 1.5, snow: 650 } };
+  /* Quality: "auto" starts at pixel ratio 1 and steps down if frames are slow. "low" (Fastest) is for the slowest
+     Chromebooks: plain Lambert materials, no sparkle, fewer snowflakes. "auto" and "high" get the soft look (E.fx). */
+  const Q = { auto: { pr: 1, snow: 520, fx: true }, low: { pr: 0.7, snow: 180, fx: false }, high: { pr: 1.5, snow: 800, fx: true } };
   let pr = 1;
+  E.fx = true; E.quality = "auto";
+  const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  E.reduceMotion = reduceMotion;
+  function setFx(on) { if (E.fx === on) return; E.fx = on; fxMats.forEach((m) => { m.needsUpdate = true; }); }
   E.applyQuality = function (name) {
-    const q = Q[name] || Q.auto;
+    const q = Q[name] || Q.auto; E.quality = Q[name] ? name : "auto";
     pr = Math.min(window.devicePixelRatio || 1, q.pr);
     renderer.setPixelRatio(pr); resize();
     snow.geometry.setDrawRange(0, q.snow);
+    setFx(q.fx);
   };
-  function resize() { renderer.setSize(window.innerWidth, window.innerHeight); camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); }
+  function resize() {
+    renderer.setSize(window.innerWidth, window.innerHeight); camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+    uSnowScale.value = window.innerHeight * pr / (2 * Math.tan(camera.fov * Math.PI / 360));
+  }
   window.addEventListener("resize", resize);
 
-  /* ---------- Sky, fog, light ---------- */
-  E.SKY_TOP = 0x5fa9e6; E.SKY_LOW = 0xe6f4ff;
-  const skyGeo = new THREE.SphereGeometry(300, 24, 12), cols = [], top = new THREE.Color(E.SKY_TOP), low = new THREE.Color(E.SKY_LOW), c = new THREE.Color();
-  for (let i = 0; i < skyGeo.attributes.position.count; i++) { const y = skyGeo.attributes.position.getY(i) / 300; c.copy(low).lerp(top, U.clamp(y * 1.6, 0, 1)); cols.push(c.r, c.g, c.b); }
-  skyGeo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
-  const sky = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
-  sky.renderOrder = -1; scene.add(sky);
-  scene.fog = new THREE.Fog(E.SKY_LOW, 35, 110);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xaec6e2, 0.85));
-  const sun = new THREE.DirectionalLight(0xfff1dc, 0.55); sun.position.set(6, 12, 8); scene.add(sun);
+  /* ---------- Sky, fog, light: a cozy winter morning (warm low sun, cool blue shade) ---------- */
+  E.SKY_TOP = 0x4f9be6; E.SKY_LOW = 0xe4effb;
+  const uTime = { value: 0 }, uSnowScale = { value: 1000 };
+  E.uTime = uTime; E.uPointScale = uSnowScale;
+  E.SUN_DIR = new THREE.Vector3(-0.56, 0.36, -0.75).normalize();   // where the sun disc sits in the sky
+  /* Clouds are painted once on a canvas and scrolled sideways: one texture read per sky pixel. */
+  const cloudTex = E_canvas(1024, 256, (g, w, h) => {
+    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const puff = (x, y, r, col) => { for (const dx of [0, -w, w]) { const gr = g.createRadialGradient(x + dx, y, r * 0.35, x + dx, y, r); gr.addColorStop(0, col + "1)"); gr.addColorStop(0.75, col + ".85)"); gr.addColorStop(1, col + "0)"); g.fillStyle = gr; g.beginPath(); g.arc(x + dx, y, r, 0, 7); g.fill(); } };
+    for (let i = 0; i < 7; i++) {
+      const cx = (i + 0.2 + rnd() * 0.6) * w / 7, cy = h * (0.3 + rnd() * 0.5), sz = 11 + rnd() * 11, n = 3 + Math.floor(rnd() * 3), ps = [];
+      for (let j = 0; j < n; j++) { const t = n > 1 ? j / (n - 1) - 0.5 : 0; ps.push([cx + t * sz * n * 0.85, cy - (0.25 - t * t) * sz * 1.5 * (0.6 + rnd() * 0.8), sz * (0.75 + rnd() * 0.5)]); }
+      ps.forEach(([x, y, r]) => puff(x, y + r * 0.3, r, "rgba(186,208,240,"));   // cool underside
+      ps.forEach(([x, y, r]) => puff(x, y, r * 0.94, "rgba(255,255,255,"));
+      g.globalAlpha = 0.45; ps.forEach(([x, y, r]) => puff(x - r * 0.15, y - r * 0.35, r * 0.55, "rgba(255,247,230,")); g.globalAlpha = 1;   // sunlit tops
+    }
+    // flat-ish bottoms fade out
+    g.globalCompositeOperation = "destination-in"; const fd = g.createLinearGradient(0, 0, 0, h); fd.addColorStop(0, "rgba(0,0,0,0)"); fd.addColorStop(0.12, "rgba(0,0,0,1)"); fd.addColorStop(0.86, "rgba(0,0,0,1)"); fd.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = fd; g.fillRect(0, 0, w, h);
+  });
+  cloudTex.wrapS = THREE.RepeatWrapping; cloudTex.minFilter = THREE.LinearFilter; cloudTex.generateMipmaps = false; cloudTex.flipY = false;
+  const skyU = { top: { value: new THREE.Color(E.SKY_TOP) }, mid: { value: new THREE.Color(0xa9d4f7) }, low: { value: new THREE.Color(E.SKY_LOW) }, sunDir: { value: E.SUN_DIR }, clouds: { value: cloudTex }, shift: { value: 0 } };
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), new THREE.ShaderMaterial({
+    uniforms: skyU, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false,
+    vertexShader: "varying vec3 vD; varying vec2 vU; void main(){ vD = position; vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: [
+      "uniform vec3 top; uniform vec3 mid; uniform vec3 low; uniform vec3 sunDir; uniform sampler2D clouds; uniform float shift;",
+      "varying vec3 vD; varying vec2 vU;",
+      "void main(){",
+      "  vec3 d = normalize(vD); float h = d.y;",
+      "  vec3 c = mix(low, mid, smoothstep(-0.02, 0.2, h)); c = mix(c, top, smoothstep(0.14, 0.7, h));",
+      "  float s = max(dot(d, sunDir), 0.0);",
+      "  c += vec3(1.0, 0.8, 0.52) * (pow(s, 6.0) * 0.13 + pow(s, 40.0) * 0.3);",
+      "  float cv = (vU.y - 0.515) / 0.17;",
+      "  vec4 cl = texture2D(clouds, vec2(vU.x * 3.0 + shift, 1.0 - cv)) * step(0.0, cv) * step(cv, 1.0);",
+      "  c = mix(c, cl.rgb + vec3(0.1, 0.06, 0.0) * pow(s, 4.0), cl.a * 0.92);",
+      "  c += vec3(1.0, 0.95, 0.8) * smoothstep(0.9984, 0.9992, s) + vec3(1.0, 0.9, 0.7) * pow(s, 400.0) * 0.6;",
+      "  gl_FragColor = vec4(c, 1.0);",
+      "}"].join("\n")
+  }));
+  sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
+  E.sky = sky;
+  scene.fog = new THREE.Fog(E.SKY_LOW, 38, 125);
+  const hemi = new THREE.HemisphereLight(0xdcebff, 0x9db2de, 0.66); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffe6c0, 0.56); sun.position.set(-7, 11, 8); scene.add(sun);
+  E.hemi = hemi; E.sun = sun;
 
   /* ---------- Materials (cached: share them, never dispose them) ---------- */
-  const cache = {};
-  /** Matte lit material. Cheapest lit material that still looks soft. */
+  const cache = {}, fxMats = new Set();
+  const SNOWY = { 0xf4f9ff: 1, 0xdde9f7: 1 };
+  /* The soft look: MeshLambertMaterial (per-vertex light, the cheapest lit material) patched with
+     wrap lighting (soft shadow edge), a cool sky rim on silhouettes, and optional sparkle for snow.
+     All extra light math runs per vertex; only sparkle adds a few fragment instructions. */
+  const VTX = [
+    "#include <lights_lambert_vertex>",
+    "#if NUM_DIR_LIGHTS > 0",
+    "{ vec3 sdL = directionalLights[0].direction; vec3 sdC = directionalLights[0].color * PI;",
+    "  float sdN = dot(geometry.normal, sdL);",
+    "  float sdW = saturate((sdN + 0.45) / 1.45); sdW = sdW * sdW * (3.0 - 2.0 * sdW);",
+    "  vLightFront += (sdW - saturate(sdN)) * sdC;",
+    "  float sdF = 1.0 - saturate(abs(dot(geometry.normal, geometry.viewDir)));",
+    "  vec3 sdR = vec3(0.62, 0.78, 1.0) * (SD_RIM * sdF * sdF * sdF * saturate(1.7 + mvPosition.z * 0.035) * (0.55 + 0.45 * saturate(sdN + 0.5)) * PI);",
+    "  float sdV = dot(geometry.normal, geometry.viewDir);",
+    "  vLightFront += sdR + vec3(1.0, 0.96, 0.9) * (SD_FILL * saturate(sdV) * PI);",
+    "  #ifdef DOUBLE_SIDED",
+    "  float sdB = saturate((0.45 - sdN) / 1.45); sdB = sdB * sdB * (3.0 - 2.0 * sdB);",
+    "  vLightBack += (sdB - saturate(-sdN)) * sdC + sdR + vec3(1.0, 0.96, 0.9) * (SD_FILL * saturate(-sdV) * PI);",
+    "  #endif",
+    "}",
+    "#endif",
+    "#ifdef SD_SPARKLE",
+    "  sdWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;",
+    "#endif"].join("\n");
+  const FRAG = [
+    "#ifdef SD_SPARKLE",
+    "{ float sdDist = length(cameraPosition - sdWPos);",
+    "  vec2 sdP = sdWPos.xz * 7.0 + sdWPos.y * vec2(5.0, 3.0); vec2 sdI = floor(sdP);",
+    "  float sdH = fract(sin(dot(sdI, vec2(12.9898, 78.233))) * 43758.5453);",
+    "  vec2 sdD = abs(fract(sdP) - 0.5);",
+    "  float sdS = max(0.0, 1.0 - (sdD.x + sdD.y) * 5.0 - min(sdD.x, sdD.y) * 30.0);",          // tiny 4-point star
+    "  float sdT = 0.5 + 0.5 * sin(sdTime * (1.0 + sdH * 2.5) + sdH * 60.0 + dot(cameraPosition, vec3(1.3, 0.7, 1.1)));",
+    "  outgoingLight += step(0.9, sdH) * sdS * sdT * sdT * (1.0 - smoothstep(18.0, 42.0, sdDist)) * 1.6;",
+    "}",
+    "#endif",
+    "#include <envmap_fragment>"].join("\n");
+  /** Give any MeshLambertMaterial the soft look. fx: { rim: 0..2 (default 1), fill: 0..0.5 soft light from the camera side (default 0.08), sparkle: bool }. Returns the material. */
+  E.soft = function (m, fx) {
+    fx = fx || {};
+    const rim = fx.rim == null ? 1 : +fx.rim, fill = fx.fill == null ? 0.08 : +fx.fill, sp = !!fx.sparkle;
+    m.onBeforeCompile = function (sh) {
+      if (!E.fx) return;
+      sh.uniforms.sdTime = uTime;
+      sh.vertexShader = (sp ? "#define SD_SPARKLE\nvarying vec3 sdWPos;\n" : "") + "#define SD_RIM " + (rim * 0.3).toFixed(3) + "\n#define SD_FILL " + fill.toFixed(3) + "\n" + sh.vertexShader.replace("#include <lights_lambert_vertex>", VTX);
+      if (sp) sh.fragmentShader = "#define SD_SPARKLE\nvarying vec3 sdWPos;\nuniform float sdTime;\n" + sh.fragmentShader.replace("#include <envmap_fragment>", FRAG);
+    };
+    m.customProgramCacheKey = function () { return E.fx ? "sd" + rim + "/" + fill + sp : "plain"; };
+    fxMats.add(m); m.addEventListener("dispose", () => fxMats.delete(m));
+    return m;
+  };
+  /** Matte lit material: the entry point for the shared look. Normal three.js options, plus
+      rim (0..2, sky glow on edges; 0 for big flat ground), fill (0..0.5, soft light from the camera side),
+      sparkle (true/false; snow colors sparkle by default). */
   E.mat = function (color, opts) {
     const k = "l" + color + (opts ? JSON.stringify(opts) : "");
-    if (!cache[k]) { cache[k] = new THREE.MeshLambertMaterial(Object.assign({ color }, opts || {})); cache[k].userData.shared = true; }
+    if (!cache[k]) {
+      const o = Object.assign({ color }, opts || {}), fx = { rim: o.rim, fill: o.fill, sparkle: o.sparkle == null ? !!SNOWY[color] && !o.transparent : o.sparkle };
+      delete o.rim; delete o.sparkle; delete o.fill;
+      cache[k] = E.soft(new THREE.MeshLambertMaterial(o), fx); cache[k].userData.shared = true;
+    }
     return cache[k];
   };
   /** Unlit material: signs, glowing windows, UI-ish things in the world. */
@@ -56,11 +156,63 @@
   E.geo = function (key, make) { if (!geoCache[key]) { geoCache[key] = make(); geoCache[key].userData.shared = true; } return geoCache[key]; };
   E.mesh = function (geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); return m; };
   /** Canvas texture for signs, faces, labels. draw(ctx, w, h). */
-  E.canvasTex = function (w, h, draw) { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; draw(cv.getContext("2d"), w, h); const t = new THREE.CanvasTexture(cv); t.sdCanvas = cv; return t; };
-  /** Soft dark circle under characters and objects (no real shadows: too slow on Chromebooks). */
+  function E_canvas(w, h, draw) { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; draw(cv.getContext("2d"), w, h); const t = new THREE.CanvasTexture(cv); t.sdCanvas = cv; return t; }
+  E.canvasTex = E_canvas;
+  /** Soft dark blob under characters and objects (no real shadows: too slow on Chromebooks). */
+  let blobMat = null;
+  E.blobMat = function () {
+    if (!blobMat) {
+      const t = E_canvas(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.45, "rgba(255,255,255,.85)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+      blobMat = new THREE.MeshBasicMaterial({ color: 0x3f5f9c, map: t, transparent: true, opacity: 0.42, depthWrite: false }); blobMat.userData.shared = true; t.userData = { shared: true };
+    }
+    return blobMat;
+  };
   E.blobShadow = function (r) {
-    const m = new THREE.Mesh(E.geo("blob", () => new THREE.CircleGeometry(1, 20)), E.basic(0x5b7aa8, { transparent: true, opacity: 0.28, depthWrite: false }));
-    m.rotation.x = -Math.PI / 2; m.position.y = 0.02; m.scale.setScalar(r || 0.6); return m;
+    const m = new THREE.Mesh(E.geo("blob", () => new THREE.CircleGeometry(1.25, 20)), E.blobMat());
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.02; m.scale.setScalar(r || 0.6); m.renderOrder = 1; return m;
+  };
+
+  /** Merge many small static parts into ONE geometry (one draw call) with baked vertex colors.
+      parts: [{ g: geometry, c: 0xcolor, c2: 0xcolorAtTop (optional gradient), ao: 0..1 (darken toward the part's bottom),
+                p: [x,y,z], r: [rx,ry,rz], s: number | [sx,sy,sz], m: Matrix4 (instead of p/r/s), f(color, x, y, z): tweak a vertex color }]
+      Draw it with E.mat(0xffffff, { vertexColors: true }). */
+  E.merge = function (parts) {
+    const P = [], N = [], C = [], UV = [], I = [];
+    const m4 = new THREE.Matrix4(), n3 = new THREE.Matrix3(), q = new THREE.Quaternion(), eu = new THREE.Euler(), pos = new THREE.Vector3(), scl = new THREE.Vector3(), v = new THREE.Vector3(), ca = new THREE.Color(), cb = new THREE.Color(), cc = new THREE.Color();
+    let base = 0;
+    parts.forEach((pt) => {
+      const g = pt.g, gp = g.attributes.position, gn = g.attributes.normal, gu = g.attributes.uv, gc = g.attributes.color, p = pt.p || [0, 0, 0], r = pt.r || [0, 0, 0], s = pt.s == null ? 1 : pt.s;
+      pos.set(p[0], p[1], p[2]); q.setFromEuler(eu.set(r[0], r[1], r[2])); if (typeof s === "number") scl.set(s, s, s); else scl.set(s[0], s[1], s[2]);
+      if (pt.m) m4.copy(pt.m); else m4.compose(pos, q, scl);
+      n3.getNormalMatrix(m4);
+      if (!g.boundingBox) g.computeBoundingBox();
+      const y0 = g.boundingBox.min.y, yr = Math.max(1e-6, g.boundingBox.max.y - y0), ao = pt.ao || 0;
+      ca.set(pt.c == null ? 0xffffff : pt.c); cb.set(pt.c2 == null ? ca : pt.c2);
+      for (let i = 0; i < gp.count; i++) {
+        const t = (gp.getY(i) - y0) / yr;
+        v.fromBufferAttribute(gp, i).applyMatrix4(m4); P.push(v.x, v.y, v.z);
+        if (gn) { v.fromBufferAttribute(gn, i).applyMatrix3(n3).normalize(); N.push(v.x, v.y, v.z); } else N.push(0, 1, 0);
+        cc.copy(ca).lerp(cb, t).multiplyScalar(1 - ao * (1 - t) * (1 - t));
+        if (pt.f) pt.f(cc, gp.getX(i), gp.getY(i), gp.getZ(i));
+        if (gc) { cc.r *= gc.getX(i); cc.g *= gc.getY(i); cc.b *= gc.getZ(i); }
+        C.push(cc.r, cc.g, cc.b);
+        if (gu) UV.push(gu.getX(i), gu.getY(i)); else UV.push(0, 0);
+      }
+      if (g.index) { const ix = g.index; for (let i = 0; i < ix.count; i++) I.push(base + ix.getX(i)); } else for (let i = 0; i < gp.count; i++) I.push(base + i);
+      base += gp.count;
+      if (!g.userData.shared) g.dispose();
+    });
+    const out = new THREE.BufferGeometry();
+    out.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); out.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3));
+    out.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); out.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2));
+    out.setIndex(I); return out;
+  };
+  /** The shared material for E.merge geometry (vertex colors carry the color). */
+  E.vmat = function (opts) { return E.mat(0xffffff, Object.assign({ vertexColors: true }, opts || {})); };
+  /** Run fn(dt, time) every frame for as long as obj is in the scene (stops by itself when the world is cleared). */
+  E.animate = function (obj, fn) {
+    let seen = false;
+    E.onUpdate((dt, t) => { let o = obj; while (o.parent) o = o.parent; if (o !== scene) return seen ? "done" : undefined; seen = true; fn(dt, t); });
   };
 
   /** Free everything inside obj that isn't shared. */
@@ -77,27 +229,33 @@
   E.world = new THREE.Group(); scene.add(E.world);
   E.clearWorld = function () { E.dispose(E.world); E.world = new THREE.Group(); scene.add(E.world); };
 
-  /* ---------- Falling snow ---------- */
-  const SNOW_MAX = 650, sp = new Float32Array(SNOW_MAX * 3), speed = new Float32Array(SNOW_MAX);
-  for (let i = 0; i < SNOW_MAX; i++) { sp[i * 3] = U.rand(-30, 30); sp[i * 3 + 1] = U.rand(0, 20); sp[i * 3 + 2] = U.rand(-30, 20); speed[i] = U.rand(0.6, 1.4); }
-  const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute("position", new THREE.BufferAttribute(sp, 3));
-  const flake = E.canvasTex(32, 32, (g) => { const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.5, "rgba(255,255,255,.8)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
-  const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ size: 0.22, map: flake, transparent: true, depthWrite: false }));
-  snow.frustumCulled = false; scene.add(snow);
+  /* ---------- Falling snow: moved on the GPU (no per-frame buffer upload), sized by depth ---------- */
+  const SNOW_MAX = 800, sp = new Float32Array(SNOW_MAX * 3), sd = new Float32Array(SNOW_MAX * 4);
+  for (let i = 0; i < SNOW_MAX; i++) {
+    sp[i * 3] = U.rand(-30, 30); sp[i * 3 + 1] = U.rand(0, 20); sp[i * 3 + 2] = U.rand(-30, 20);
+    sd[i * 4] = U.rand(0.6, 1.4); sd[i * 4 + 1] = Math.random() < 0.12 ? U.rand(0.3, 0.5) : U.rand(0.1, 0.24); sd[i * 4 + 2] = U.rand(0, 6.28); sd[i * 4 + 3] = Math.random();
+  }
+  const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute("position", new THREE.BufferAttribute(sp, 3)); snowGeo.setAttribute("seed", new THREE.BufferAttribute(sd, 4));
+  const snow = new THREE.Points(snowGeo, new THREE.ShaderMaterial({
+    uniforms: { uTime: uTime, uScale: uSnowScale }, transparent: true, depthWrite: false,
+    vertexShader: [
+      "uniform float uTime; uniform float uScale; attribute vec4 seed; varying float vA;",
+      "void main(){",
+      "  vec3 p = position;",
+      "  p.y = mod(p.y - uTime * seed.x * 1.3, 20.0);",
+      "  p.x += sin(uTime * 0.8 + seed.z) * 0.5 + sin(uTime * 0.23 + seed.z * 2.0) * 0.9;",
+      "  p.z += cos(uTime * 0.6 + seed.z * 1.7) * 0.4;",
+      "  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;",
+      "  float d = max(0.1, -mv.z), px = seed.y * uScale / d;",
+      "  gl_PointSize = clamp(px, 1.5, 36.0);",
+      "  vA = smoothstep(0.0, 1.2, p.y) * smoothstep(20.0, 18.0, p.y) * (0.6 + 0.4 * seed.w) * smoothstep(0.4, 2.5, d) * mix(1.0, 0.5, smoothstep(10.0, 36.0, px));",
+      "}"].join("\n"),
+    fragmentShader: "varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(1.0, 1.0, 1.0, smoothstep(1.0, 0.3, r) * vA); }"
+  }));
+  snow.frustumCulled = false; snow.renderOrder = 5; scene.add(snow);
   E.snow = snow;
   /** Center the snowfall box (call when a game's play area is somewhere else). */
   E.snowAt = function (x, z) { snow.position.set(x, 0, z); };
-  function updateSnow(dt, t) {
-    if (!snow.visible) return;
-    const n = snowGeo.drawRange.count === Infinity ? SNOW_MAX : snowGeo.drawRange.count;
-    for (let i = 0; i < n; i++) {
-      let y = sp[i * 3 + 1] - speed[i] * dt * 1.4;
-      sp[i * 3] += Math.sin(t * 0.8 + i) * dt * 0.25;
-      if (y < 0) y += 20;
-      sp[i * 3 + 1] = y;
-    }
-    snowGeo.attributes.position.needsUpdate = true;
-  }
 
   /* ---------- Camera: smooth glide to a goal ---------- */
   const camPos = new THREE.Vector3(0, 6, 14), camLook = new THREE.Vector3(0, 1, 0), goalPos = camPos.clone(), goalLook = camLook.clone();
@@ -155,7 +313,10 @@
     slowSum += raw; slowN++;
     if (slowSum > 2) {
       E.fps = slowN / slowSum;
-      if (E.fps < 26 && pr > 0.6 && (!SD.save || SD.save.settings.quality === "auto")) { pr = Math.max(0.6, pr - 0.15); renderer.setPixelRatio(pr); resize(); }
+      if (E.fps < 26 && (!SD.save || SD.save.settings.quality === "auto")) {
+        if (pr > 0.6) { pr = Math.max(0.6, pr - 0.15); renderer.setPixelRatio(pr); resize(); }
+        else if (E.fps < 20 && E.fx) setFx(false);   // last resort on "auto": drop the shader extras too
+      }
       slowSum = 0; slowN = 0;
     }
     if (!E.paused) {
@@ -163,8 +324,10 @@
       for (let i = waits.length - 1; i >= 0; i--) if (waits[i].t <= E.time) waits.splice(i, 1)[0].r();
     }
     for (let i = updaters.length - 1; i >= 0; i--) if (updaters[i](E.paused ? 0 : dt, E.time) === "done") updaters.splice(i, 1);
-    updateSnow(dt, now / 1000);
+    uTime.value += dt;
+    skyU.shift.value = uTime.value * 0.0012;
     updateCam(dt);
+    sky.position.copy(camera.position);
     renderer.render(scene, camera);
   }
   E.start = function () { E.applyQuality((SD.save && SD.save.settings.quality) || "auto"); requestAnimationFrame(frame); };

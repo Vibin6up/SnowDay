@@ -5,84 +5,252 @@
   "use strict";
   const U = SD.U, E = SD.E;
   if (!E.ok) return;
-  const C = { snow: 0xf4f9ff, snowShade: 0xdde9f7, ice: 0xbfe3f7, pine: 0x2f7d5b, pineD: 0x24644a, bark: 0x7a4a2e, wood: 0xa8703f, woodD: 0x7d5230, red: 0xb9473b, roof: 0x5b3a3a, ink: 0x1d2b4f, glow: 0xffe7a3 };
+  const C = { snow: 0xf4f9ff, snowShade: 0xdde9f7, ice: 0xbfe3f7, pine: 0x2f7d5b, pineD: 0x24644a, bark: 0x7a4a2e, wood: 0xa8703f, woodD: 0x7d5230, red: 0xb9473b, roof: 0x5b3a3a, ink: 0x1d2b4f, glow: 0xffe7a3,
+    snowLo: 0xcfe0f5, stone: 0x8f99ad, iron: 0x34405c, door: 0x2c6b58, trim: 0xf6f1e7, brick: 0x9a5546, berry: 0xd93a48, gold: 0xffcf4a };
   const S = { C };
   const G = (k, f) => E.geo("scn." + k, f);
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), ball = (r, a, b) => new THREE.SphereGeometry(r, a || 8, b || 6), dome = (r, a, b) => new THREE.SphereGeometry(r, a || 10, b || 5, 0, Math.PI * 2, 0, Math.PI / 2),
+    cyl = (r1, r2, h, n) => new THREE.CylinderGeometry(r1, r2, h, n || 8), cone = (r, h, n) => new THREE.ConeGeometry(r, h, n || 8);
+  /* Everything static is merged into one vertex-colored mesh per prop (E.merge): one draw call each. */
+  const VM = () => E.vmat({ sparkle: true }), VM2 = () => E.vmat({ sparkle: true, side: THREE.DoubleSide });
+  const snowPart = (g, p, s, r) => ({ g, c: C.snowLo, c2: 0xffffff, p, s, r });
+  let glowTex = null;
+  const halo = () => glowTex || (glowTex = E.canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.35, "rgba(255,255,255,.45)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }));
+  const haloMat = () => { const k = "scn.haloMat"; if (!S[k]) { S[k] = new THREE.MeshBasicMaterial({ map: halo(), color: 0xffb45e, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors: true }); S[k].userData.shared = true; } return S[k]; };
 
-  /** Flat snowy ground disc. hole > 0 leaves a round gap in the middle (for ponds). */
-  S.ground = function (r, hole) { const geo = hole ? new THREE.RingGeometry(hole, r || 80, 48, 2) : new THREE.CircleGeometry(r || 80, 48); const m = E.mesh(geo, E.mat(C.snow)); m.rotation.x = -Math.PI / 2; return m; };
-  /** Soft lump of snow. */
-  S.snowbank = function (w, h, d) { const m = E.mesh(G("bank", () => new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)), E.mat(C.snow)); m.scale.set(w || 1.5, h || 0.6, d || 1); return m; };
-  /** Snowy pine tree, about 4 units tall at scale 1. */
+  /** Flat snowy ground disc with soft blue drifts painted in. hole > 0 leaves a round gap in the middle (for ponds). */
+  S.ground = function (r, hole) {
+    r = r || 80; hole = hole || 0;
+    const geo = new THREE.RingGeometry(hole || 0.001, r, 72, 14), ps = geo.attributes.position, cols = [], a = new THREE.Color(0xf0f6fe), b = new THREE.Color(0xc6daf4), c = new THREE.Color();
+    for (let i = 0; i < ps.count; i++) {
+      let x = ps.getX(i), y = ps.getY(i); const d = Math.hypot(x, y) || 1, t = (d - hole) / (r - hole), d2 = hole + (r - hole) * Math.pow(Math.max(0, t), 1.7);
+      x *= d2 / d; y *= d2 / d; ps.setXY(i, x, y);
+      const n = 0.5 + 0.3 * Math.sin(x * 0.23 + 1.3) * Math.sin(y * 0.19 + 0.5) + 0.2 * Math.sin(x * 0.09 - y * 0.13 + 2.0);
+      c.copy(a).lerp(b, U.clamp(n * 1.25 - 0.1, 0, 1)); cols.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+    const m = E.mesh(geo, E.vmat({ sparkle: true, rim: 0 })); m.rotation.x = -Math.PI / 2; return m;
+  };
+  const bankGeo = () => G("bank", () => E.merge([{ g: new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), c: 0xc0d5f0, c2: 0xffffff }]));
+  /** Soft lump of snow (blue at the foot, bright on top). */
+  S.snowbank = function (w, h, d) { const m = E.mesh(bankGeo(), VM()); m.scale.set(w || 1.5, h || 0.6, d || 1); return m; };
+  /** Many snow drifts as ONE mesh. list: [[x, z, w, h, d], ...] */
+  S.drifts = function (list) { return E.mesh(E.merge(list.map(([x, z, w, h, d]) => ({ g: bankGeo(), p: [x, 0, z], s: [w || 1.5, h || 0.6, d || 1] }))), VM()); };
+  const treeGeo = () => G("tree", () => {
+    const P = [{ g: cyl(0.18, 0.27, 1.0, 7), c: 0x5d3822, c2: C.bark, p: [0, 0.5, 0] }, snowPart(dome(1, 10, 4), [0, 0, 0], [1.0, 0.22, 1.0])];
+    [[1.55, 1.7, 1.35], [1.2, 1.45, 2.3], [0.85, 1.25, 3.15]].forEach(([r, h, y], i) => {
+      P.push({ g: cone(r, h, 10), c: i % 2 ? 0x379068 : 0x3f9c70, c2: 0x1c5540, p: [0, y, 0], r: [0, i * 0.6, 0] });
+      P.push({ g: cone(r * 0.6, h * 0.46, 10), c: 0xd6e6f8, c2: 0xffffff, p: [0, y + h * 0.29, 0], r: [0, i * 0.6, 0] });
+      for (let k = 0; k < 3; k++) { const a = k * 2.094 + i * 1.1, t = 0.16 + (k % 2) * 0.12, rr = r * (1 - t) * 0.9; P.push(snowPart(ball(r * 0.25, 6, 4), [Math.sin(a) * rr, y - h / 2 + h * t + 0.02, Math.cos(a) * rr], [1.1, 0.62, 1.1], [0, a, 0])); }
+    });
+    P.push(snowPart(ball(0.16, 7, 5), [0, 3.78, 0]));
+    return E.merge(P);
+  });
+  /** Snowy pine tree, about 4 units tall at scale 1 (one draw call + its shadow). */
   S.tree = function (s) {
     const g = new THREE.Group();
-    g.add(E.mesh(G("trunk", () => new THREE.CylinderGeometry(0.18, 0.24, 0.9, 7)), E.mat(C.bark), 0, 0.45, 0));
-    [[1.5, 1.6, 1.3], [1.15, 1.4, 2.2], [0.8, 1.2, 3.0]].forEach(([r, h, y], i) => {
-      g.add(E.mesh(G("cone" + i, () => new THREE.ConeGeometry(r, h, 8)), E.mat(i % 2 ? C.pineD : C.pine), 0, y, 0));
-      const cap = E.mesh(G("ccap" + i, () => new THREE.ConeGeometry(r * 0.55, h * 0.42, 8)), E.mat(C.snow), 0, y + h * 0.3, 0); g.add(cap);
-    });
-    g.add(E.blobShadow(1.3));
+    g.add(E.mesh(treeGeo(), VM())); g.add(E.blobShadow(1.5));
     g.scale.setScalar(s || 1); return g;
+  };
+  /** Many trees as ONE mesh (plus one mesh for all their shadows). list: [[x, z, scale], ...] */
+  S.forest = function (list) {
+    const g = new THREE.Group();
+    g.add(E.mesh(E.merge(list.map(([x, z, s]) => ({ g: treeGeo(), p: [x, 0, z], r: [0, U.rand(0, 6), 0], s: [s || 1, (s || 1) * U.rand(0.92, 1.12), s || 1] }))), VM()));
+    g.add(S.shadows(list.map(([x, z, s]) => [x, z, 1.5 * (s || 1)])));
+    return g;
+  };
+  /** Many soft ground shadows as ONE mesh. list: [[x, z, radiusX, radiusZ?], ...] */
+  S.shadows = function (list) {
+    const m = E.mesh(E.merge(list.map(([x, z, rx, rz]) => ({ g: E.geo("blob", () => new THREE.CircleGeometry(1.25, 20)), p: [x, 0.02, z], r: [-Math.PI / 2, 0, 0], s: [rx, rz || rx, 1] }))), E.blobMat());
+    m.renderOrder = 1; return m;
   };
   /** Wooden post with a snow cap. */
   S.post = function (h) {
-    const g = new THREE.Group();
-    g.add(E.mesh(G("post", () => new THREE.CylinderGeometry(0.12, 0.14, 1, 7)), E.mat(C.woodD), 0, (h || 1) / 2, 0)); g.children[0].scale.y = h || 1;
-    g.add(E.mesh(G("postcap", () => new THREE.SphereGeometry(0.16, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2)), E.mat(C.snow), 0, h || 1, 0));
-    return g;
+    h = h || 1;
+    return E.mesh(G("post" + h.toFixed(2), () => E.merge([{ g: cyl(0.12, 0.15, h, 7), c: 0x5f3d24, c2: 0x8d5c36, p: [0, h / 2, 0] }, snowPart(dome(0.2, 8, 4), [0, h - 0.02, 0], [1, 0.8, 1]), snowPart(dome(0.34, 8, 3), [0, 0, 0], [1, 0.4, 1])])), VM());
   };
-  /** Distant mountains ring (very cheap, sits in the fog). */
+  /** Distant mountains ring (one mesh, sits in the fog). */
   S.mountains = function () {
-    const g = new THREE.Group();
-    for (let i = 0; i < 9; i++) { const a = -0.9 + i * 0.23 + U.rand(-0.05, 0.05), r = U.rand(70, 85), h = U.rand(14, 26);
-      const m = E.mesh(G("mtn", () => new THREE.ConeGeometry(1, 1, 6)), E.mat(0xc9def2), Math.sin(a) * r, h / 2 - 1, -Math.cos(a) * r); m.scale.set(h * 0.9, h, h * 0.9); g.add(m);
-      const cap = E.mesh(G("mtncap", () => new THREE.ConeGeometry(1, 1, 6)), E.mat(C.snow), m.position.x, h - 1 - h * 0.17, m.position.z); cap.scale.set(h * 0.32, h * 0.36, h * 0.32); g.add(cap); }
-    return g;
+    const P = [];
+    for (let i = 0; i < 9; i++) { const a = -0.92 + i * 0.23 + U.rand(-0.05, 0.05), r = U.rand(70, 85), h = U.rand(15, 27), x = Math.sin(a) * r, z = -Math.cos(a) * r, ry = U.rand(0, 3);
+      P.push({ g: cone(1, 1, 8), c: 0x86a8dc, c2: 0xbcd3f0, p: [x, h / 2 - 1, z], s: [h * 0.9, h, h * 0.9], r: [0, ry, 0] });
+      P.push({ g: cone(1, 1, 8), c: 0xe3eefb, c2: 0xffffff, p: [x, h - 1 - h * 0.185, z], s: [h * 0.35, h * 0.38, h * 0.35], r: [0, ry, 0] }); }
+    for (let i = 0; i < 8; i++) { const a = -1.0 + i * 0.28 + U.rand(-0.06, 0.06), r = U.rand(56, 64), h = U.rand(6, 10);
+      P.push({ g: dome(1, 9, 4), c: 0xbdd2ee, c2: 0xe6f0fb, p: [Math.sin(a) * r, -0.5, -Math.cos(a) * r], s: [h * 2.2, h, h * 1.4] }); }
+    return E.mesh(E.merge(P), E.vmat({ rim: 0 }));
   };
   /** A label board drawn on a canvas: emoji + title. Returns a Mesh (plane, unlit). */
   S.sign = function (emoji, title, color, w, h) {
     w = w || 2.6; h = h || 1.6;
-    const tex = E.canvasTex(320, 200, (g) => drawSign(g, emoji, title, color));
-    tex.minFilter = THREE.LinearFilter;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    const tex = E.canvasTex(640, 400, (g) => drawSign(g, emoji, title, color));
+    tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05 }));
     m.userData.redraw = () => { drawSign(tex.sdCanvas.getContext("2d"), emoji, title, color); tex.needsUpdate = true; };
     return m;
   };
   function drawSign(g, emoji, title, color) {
-    const W = 320, H = 200; g.clearRect(0, 0, W, H);
+    const W = 320, H = 200; g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, W, H);
     const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-    rr(8, 8, W - 16, H - 16, 34); g.fillStyle = "#1d2b4f"; g.fill();
-    rr(16, 14, W - 32, H - 32, 28); g.fillStyle = color ? U.hex(color) : "#fff"; g.fill();
-    rr(16, 14, W - 32, 30, 14); g.fillStyle = "rgba(255,255,255,.9)"; g.fill();   // snow on top
-    g.textAlign = "center"; g.textBaseline = "middle";
-    if (!emoji) { g.fillStyle = "#1d2b4f"; g.font = "800 76px Sniglet, 'Trebuchet MS', sans-serif"; g.fillText(title, W / 2, 112, W - 50); return; }
-    g.font = "64px 'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif"; g.fillText(emoji, W / 2, 84);
-    g.fillStyle = "#1d2b4f"; g.font = "800 34px Sniglet, 'Trebuchet MS', sans-serif"; g.fillText(title, W / 2, 150, W - 50);
+    const col = new THREE.Color(color == null ? 0xffffff : color), hi = "#" + col.clone().lerp(new THREE.Color(0xffffff), 0.55).getHexString(), lo = "#" + col.clone().multiplyScalar(0.9).getHexString();
+    rr(4, 4, W - 8, H - 8, 34); g.fillStyle = "#1d2b4f"; g.fill();
+    rr(12, 11, W - 24, H - 25, 27); const gr = g.createLinearGradient(0, 11, 0, H - 14); gr.addColorStop(0, hi); gr.addColorStop(0.55, U.hex(col.getHex())); gr.addColorStop(1, lo); g.fillStyle = gr; g.fill();
+    g.save(); g.clip();
+    // snow piled along the top edge, with a soft blue underside
+    const snowTop = (dy, fill) => { g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 30 + dy); for (let i = 0; i < 7; i++) { const x0 = 8 + i * 44; g.quadraticCurveTo(x0 + 22, 44 + dy + (i % 3) * 5, x0 + 44, 28 + dy + ((i + 1) % 2) * 5); } g.lineTo(W, 0); g.closePath(); g.fillStyle = fill; g.fill(); };
+    snowTop(4, "rgba(120,160,215,.45)"); snowTop(0, "#ffffff");
+    g.restore();
+    rr(12, 11, W - 24, H - 25, 27); g.lineWidth = 2.5; g.strokeStyle = "rgba(255,255,255,.75)"; g.stroke();
+    g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+    const text = (s, y, px, max) => { g.font = "800 " + px + "px Sniglet, 'Trebuchet MS', sans-serif"; g.lineWidth = px * 0.24; g.strokeStyle = "rgba(255,255,255,.92)"; g.strokeText(s, W / 2, y, max); g.fillStyle = "#1d2b4f"; g.fillText(s, W / 2, y, max); };
+    if (!emoji) { text(title, 116, 78, W - 54); return; }
+    g.font = "66px 'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif"; g.fillStyle = "#1d2b4f"; g.fillText(emoji, W / 2, 92);
+    text(title, 156, 35, W - 50);
   }
+  /** A sign on its post, with a wooden backing and snow on top. Returns a Group; userData.board is the S.sign plane. */
+  S.signpost = function (emoji, title, color) {
+    const g = new THREE.Group();
+    g.add(E.mesh(G("signframe", () => {
+      const P = [{ g: cyl(0.13, 0.17, 2.6, 8), c: 0x5f3d24, c2: 0x8d5c36, p: [0, 1.3, -0.02] }, { g: box(2.68, 1.68, 0.14), c: 0x84552f, c2: 0xb98350, p: [0, 2.5, 0.07] }, snowPart(dome(0.5, 9, 3), [0, 0, 0], [1, 0.34, 1])];
+      [[-0.85, 0.3], [-0.2, 0.36], [0.5, 0.32], [1.0, 0.24]].forEach(([x, r]) => P.push(snowPart(ball(r, 7, 4), [x, 3.36, 0.07], [1.5, 0.42, 0.5])));
+      return E.merge(P);
+    }), VM()));
+    const board = S.sign(emoji, title, color); board.position.set(0, 2.5, 0.155); g.add(board); g.userData.board = board;
+    return g;
+  };
+  /** Snowy picket fence along x, centered. len in units. */
+  S.fence = function (len) {
+    len = len || 6; const n = Math.max(2, Math.round(len / 1.25) + 1), P = [];
+    for (let i = 0; i < n; i++) { const x = -len / 2 + i * len / (n - 1);
+      P.push({ g: box(0.2, 1.25, 0.2), c: 0x5f3d24, c2: 0x9a6a3e, p: [x, 0.62, 0] }, snowPart(dome(0.2, 8, 4), [x, 1.24, 0], [1, 0.75, 1]), snowPart(dome(0.34, 8, 3), [x, 0, 0], [1, 0.4, 1])); }
+    [0.48, 0.95].forEach((y) => { P.push({ g: box(len, 0.15, 0.09), c: 0x8d5c36, p: [0, y, 0.02] }, snowPart(box(len - 0.3, 0.07, 0.13), [0, y + 0.1, 0.02])); });
+    return E.mesh(E.merge(P), VM());
+  };
+  /** Rock with snow on top. */
+  S.rock = function (s) {
+    const m = E.mesh(G("rock", () => E.merge([{ g: new THREE.DodecahedronGeometry(0.6, 0), c: 0x6f7b93, c2: 0xa3aec2, p: [0, 0.3, 0], s: [1.2, 0.8, 1] }, { g: new THREE.DodecahedronGeometry(0.4, 0), c: 0x6f7b93, c2: 0x98a4ba, p: [0.55, 0.18, 0.2], r: [0.4, 1, 0] },
+      snowPart(dome(0.56, 9, 4), [-0.02, 0.5, 0], [1.2, 0.55, 1]), snowPart(dome(0.3, 8, 3), [0.55, 0.36, 0.2], [1, 0.6, 1])])), VM());
+    m.scale.setScalar(s || 1); return m;
+  };
+  /** Round evergreen bush with snow. */
+  S.bush = function (s) {
+    const m = E.mesh(G("bush", () => { const P = []; [[0, 0.42, 0, 0.62], [0.55, 0.3, 0.1, 0.45], [-0.5, 0.32, 0.05, 0.48]].forEach(([x, y, z, r]) => { P.push({ g: ball(r, 9, 7), c: 0x1f5c44, c2: 0x3f9c70, p: [x, y, z] }, snowPart(dome(r * 0.8, 9, 3), [x, y + r * 0.52, z], [1, 0.5, 1])); }); return E.merge(P); }), VM());
+    m.scale.setScalar(s || 1); return m;
+  };
+  /** Frozen pond disc (unlit, soft streaks). */
+  S.ice = function (r) {
+    const k = "scn.iceMat"; if (!S[k]) { const t = E.canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 8, 64, 64, 64); gr.addColorStop(0, "#d8f1ff"); gr.addColorStop(0.8, "#a9d8f4"); gr.addColorStop(1, "#8fc6ea"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.strokeStyle = "rgba(255,255,255,.7)"; g.lineCap = "round"; [[30, 40, 26, 3], [70, 30, 16, 2], [80, 84, 30, 3], [36, 92, 14, 2]].forEach(([x, y, l, w]) => { g.lineWidth = w; g.beginPath(); g.moveTo(x, y + l * 0.45); g.lineTo(x + l, y); g.stroke(); }); }); S[k] = new THREE.MeshBasicMaterial({ map: t }); S[k].userData.shared = true; }
+    const m = E.mesh(G("ice", () => new THREE.CircleGeometry(1, 40)), S[k]); m.rotation.x = -Math.PI / 2; m.position.y = 0.01; m.scale.setScalar(r || 4); return m;
+  };
+  /** Trodden path with footprints (a flat strip along z, unlit, see-through edges). */
+  S.path = function (w, len) {
+    const k = "scn.pathMat"; if (!S[k]) { const t = E.canvasTex(128, 512, (g) => {
+      for (let i = 0; i < 90; i++) { const y = 20 + i * 5.3, x = 64 + Math.sin(i * 0.7) * 5, r = 34 + Math.sin(i * 1.9) * 6, gr = g.createRadialGradient(x, y, 2, x, y, r); gr.addColorStop(0, "rgba(176,202,236,.16)"); gr.addColorStop(1, "rgba(176,202,236,0)"); g.fillStyle = gr; g.fillRect(0, y - r, 128, r * 2); }
+      for (let i = 0; i < 15; i++) { const y = 34 + i * 31, x = 64 + (i % 2 ? 11 : -11); g.fillStyle = "rgba(120,155,205,.5)"; g.beginPath(); g.ellipse(x, y, 6.5, 10, 0, 0, 7); g.fill(); g.fillStyle = "rgba(255,255,255,.55)"; g.beginPath(); g.ellipse(x, y + 4, 5.5, 6.5, 0, 0, 7); g.fill(); }
+    }); S[k] = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }); S[k].userData.shared = true; }
+    const m = E.mesh(new THREE.PlaneGeometry(w || 2.8, len || 8), S[k]); m.rotation.x = -Math.PI / 2; m.position.y = 0.015; return m;
+  };
+  /** Drifting smoke puffs (GPU-animated points; put it on top of a chimney or a cocoa pot). size ~ puff size, rise ~ height. */
+  S.smoke = function (size, rise) {
+    const n = 10, seeds = new Float32Array(n), geo = new THREE.BufferGeometry(); for (let i = 0; i < n; i++) seeds[i] = i / n + U.rand(0, 0.05);
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute("seed", new THREE.BufferAttribute(seeds, 1));
+    const m = new THREE.Points(geo, new THREE.ShaderMaterial({
+      uniforms: { uTime: E.uTime, uScale: E.uPointScale, uSize: { value: size || 1 }, uRise: { value: rise || 4.5 } }, transparent: true, depthWrite: false,
+      vertexShader: "uniform float uTime; uniform float uScale; uniform float uSize; uniform float uRise; attribute float seed; varying float vA;\nvoid main(){ float k = fract(uTime * 0.09 + seed); vec3 p = vec3(sin(k * 5.0 + seed * 20.0) * 0.3 * k + k * k * 1.6, k * uRise, cos(seed * 30.0) * 0.25 * k) * uSize;\n vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = min(90.0, (0.55 + k * 1.5) * uSize * uScale / max(0.1, -mv.z)); vA = smoothstep(0.0, 0.1, k) * (1.0 - k) * (1.0 - k) * 0.8; }",
+      fragmentShader: "varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; gl_FragColor = vec4(mix(vec3(0.8, 0.85, 0.94), vec3(1.0), smoothstep(0.3, -0.5, d.y)), smoothstep(1.0, 0.45, r) * vA); }"
+    }));
+    m.frustumCulled = false; m.renderOrder = 4; return m;
+  };
+  /** Lamp post with a warm glow. */
+  S.lamp = function () {
+    const g = new THREE.Group();
+    g.add(E.mesh(G("lamp", () => E.merge([{ g: cyl(0.07, 0.1, 3.0, 7), c: 0x252e45, c2: C.iron, p: [0, 1.5, 0] }, { g: cyl(0.16, 0.2, 0.3, 8), c: C.iron, p: [0, 0.15, 0] }, { g: cyl(0.2, 0.12, 0.12, 6), c: C.iron, p: [0, 3.02, 0] }, { g: cone(0.36, 0.3, 6), c: C.iron, p: [0, 3.68, 0] },
+      snowPart(dome(0.3, 8, 3), [0, 3.74, 0], [1, 0.6, 1]), snowPart(dome(0.4, 8, 3), [0, 0, 0], [1, 0.4, 1])])), VM()));
+    g.add(E.mesh(G("lampglass", () => cyl(0.2, 0.15, 0.46, 6)), E.basic(0xfff0b8), 0, 3.3, 0));
+    const sp = new THREE.Sprite(S["scn.lampSpr"] || (S["scn.lampSpr"] = Object.assign(new THREE.SpriteMaterial({ map: halo(), color: 0xffdf9a, transparent: true, opacity: 0.6, depthWrite: false }), { userData: { shared: true } })));
+    sp.scale.setScalar(2.6); sp.position.y = 3.3; g.add(sp);
+    return g;
+  };
+  /** Little wooden sled. */
+  S.sled = function () {
+    return E.mesh(G("sled", () => { const P = []; [-0.3, 0, 0.3].forEach((x) => P.push({ g: box(0.26, 0.06, 1.5), c: x ? 0xd93a48 : 0xe8554f, p: [x, 0.3, 0] })); [-0.36, 0.36].forEach((x) => { P.push({ g: box(0.06, 0.06, 1.7), c: 0x8d5c36, p: [x, 0.03, 0] }, { g: box(0.05, 0.26, 0.06), c: 0x8d5c36, p: [x, 0.16, 0.5] }, { g: box(0.05, 0.26, 0.06), c: 0x8d5c36, p: [x, 0.16, -0.5] }); }); P.push({ g: box(0.86, 0.05, 0.08), c: 0x8d5c36, p: [0, 0.26, 0.5] }, { g: box(0.86, 0.05, 0.08), c: 0x8d5c36, p: [0, 0.26, -0.5] }); return E.merge(P); }), VM());
+  };
+  /** Friendly snowman decoration, about 2.2 tall. */
+  S.snowman = function () {
+    const g = new THREE.Group();
+    g.add(E.mesh(G("snowman", () => {
+      const P = [{ g: ball(0.7, 14, 10), c: 0xc9dcf3, c2: 0xffffff, p: [0, 0.58, 0], s: [1, 0.92, 1] }, { g: ball(0.5, 14, 10), c: 0xd3e3f6, c2: 0xffffff, p: [0, 1.38, 0] }, { g: ball(0.37, 14, 10), c: 0xdce9f8, c2: 0xffffff, p: [0, 2.0, 0] },
+        { g: cone(0.07, 0.34, 7), c: 0xff8a3d, p: [0, 2.0, 0.5], r: [Math.PI / 2, 0, 0] }, { g: new THREE.TorusGeometry(0.3, 0.1, 6, 14), c: C.berry, p: [0, 1.76, 0], r: [Math.PI / 2, 0, 0] }, { g: box(0.17, 0.5, 0.08), c: 0xc22f3e, p: [0.2, 1.52, 0.42], r: [0, 0, 0.15] },
+        { g: cyl(0.3, 0.3, 0.06, 12), c: C.ink, p: [0, 2.3, 0] }, { g: cyl(0.2, 0.22, 0.3, 12), c: C.ink, p: [0, 2.46, 0] }, { g: cyl(0.225, 0.225, 0.07, 12), c: C.berry, p: [0, 2.36, 0] }];
+      [-1, 1].forEach((s) => { P.push({ g: ball(0.045, 6, 5), c: C.ink, p: [s * 0.13, 2.1, 0.33] }, { g: cyl(0.025, 0.035, 0.75, 5), c: 0x5f3d24, p: [s * 0.78, 1.55, 0], r: [0, 0, -s * 1.0] }); });
+      [1.5, 1.28, 1.06].forEach((y, i) => P.push({ g: ball(0.05, 6, 5), c: C.ink, p: [0, y, 0.49 - Math.abs(i - 1) * 0.04 + (i === 1 ? 0.01 : 0)] }));
+      return E.merge(P);
+    }), VM()));
+    g.add(E.blobShadow(0.95));
+    return g;
+  };
+  /** A few little birds circling in the distance. Returns a Group that animates itself. */
+  S.birds = function (n) {
+    const g = new THREE.Group(), geo = G("bird", () => { const b = new THREE.BufferGeometry(); b.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0.2, 0, 0, -0.16, 0.62, 0.2, 0.02, 0, 0, 0.2, -0.62, 0.2, 0.02, 0, 0, -0.16], 3)); return b; }), list = [];
+    for (let i = 0; i < (n || 3); i++) { const m = E.mesh(geo, E.basic(0x3b4a70, { side: THREE.DoubleSide })); g.add(m); list.push({ m, ph: i * 2.1 + U.rand(0, 1), r: 5 + i * 2.2, y: i * 0.8, sp: 0.32 + i * 0.05 }); }
+    const place = (t) => list.forEach((b) => { const a = t * b.sp + b.ph; b.m.position.set(Math.cos(a) * b.r, b.y + Math.sin(a * 2.3) * 0.5, Math.sin(a) * b.r * 0.45); b.m.rotation.y = -a; b.m.scale.y = Math.sin(t * 8 + b.ph) * 1.4 + 0.3; });
+    place(0); if (!E.reduceMotion) E.animate(g, (dt, t) => place(t));
+    return g;
+  };
 
-  /** Cozy house front. About 10 wide, faces +z. */
+  /** Cozy house front with porch, glowing windows, string lights and chimney smoke. About 10 wide, faces +z. */
   S.house = function () {
-    const g = new THREE.Group(), W = 10, Hh = 4.6, D = 5;
-    g.add(E.mesh(new THREE.BoxGeometry(W, Hh, D), E.mat(C.red), 0, Hh / 2, 0));
-    const tri = new THREE.Shape(); tri.moveTo(-W / 2 - 0.6, 0); tri.lineTo(W / 2 + 0.6, 0); tri.lineTo(0, 3.2); tri.closePath();
-    const roof = E.mesh(new THREE.ExtrudeGeometry(tri, { depth: D + 0.8, bevelEnabled: false }), E.mat(C.roof), 0, Hh, -D / 2 - 0.4); g.add(roof);
-    const slope = Math.atan2(3.2, W / 2 + 0.6), len = Math.hypot(3.2, W / 2 + 0.6);
-    [-1, 1].forEach((s) => { const sn = E.mesh(new THREE.BoxGeometry(len + 0.2, 0.35, D + 1.0), E.mat(C.snow), s * (W / 4 + 0.3), Hh + 1.6 + 0.12, 0); sn.rotation.z = -s * slope; g.add(sn); });
-    g.add(E.mesh(new THREE.BoxGeometry(0.9, 2, 0.9), E.mat(0x8c4a3c), 2.6, Hh + 2.6, -0.6));
-    g.add(E.mesh(new THREE.BoxGeometry(1.1, 0.3, 1.1), E.mat(C.snow), 2.6, Hh + 3.65, -0.6));
-    // door + wreath
-    g.add(E.mesh(new THREE.BoxGeometry(1.6, 2.7, 0.15), E.mat(C.woodD), 0, 1.35, D / 2 + 0.05));
-    const wr = E.mesh(new THREE.TorusGeometry(0.38, 0.12, 6, 14), E.mat(C.pine), 0, 2.0, D / 2 + 0.17); g.add(wr);
-    g.add(E.mesh(new THREE.SphereGeometry(0.1, 6, 5), E.mat(0xd93a48), 0, 1.64, D / 2 + 0.25));
-    g.add(E.mesh(new THREE.SphereGeometry(0.08, 6, 5), E.mat(0xffcf4a), 0.55, 1.3, D / 2 + 0.16));
-    // glowing windows
+    const g = new THREE.Group(), W = 10, Hh = 4.6, D = 5, F = D / 2, RH = 3.2, P = [], L = [], HL = [];
+    const wallLo = 0x93352f, wallHi = 0xc9554a, lightCols = [0xff5a5a, 0xffd34d, 0x5fdc7a, 0x5ab8ff, 0xff9a3d];
+    P.push({ g: box(W + 0.24, 0.5, D + 0.24), c: 0x6f7b93, c2: C.stone, p: [0, 0.25, 0] });
+    P.push({ g: box(W, Hh, D), c: wallLo, c2: wallHi, p: [0, Hh / 2, 0] });
+    const tri = new THREE.Shape(); tri.moveTo(-W / 2, 0); tri.lineTo(W / 2, 0); tri.lineTo(0, RH); tri.closePath();
+    P.push({ g: new THREE.ExtrudeGeometry(tri, { depth: D, bevelEnabled: false }), c: wallHi, c2: 0xb5483f, p: [0, Hh, -F] });
+    for (let y = 1.0; y < Hh; y += 0.6) P.push({ g: box(W - 0.1, 0.045, 0.04), c: 0x8a302b, p: [0, y, F + 0.005] });
+    [-1, 1].forEach((s) => P.push({ g: box(0.24, Hh, 0.24), c: 0xd9d2c4, c2: C.trim, p: [s * W / 2, Hh / 2, F] }));
+    // roof: two slabs, thick snow on top, soft lumps and icicles along the front edge
+    const ang = Math.atan2(RH, W / 2), ca = Math.cos(ang), sa = Math.sin(ang), len = Math.hypot(RH, W / 2) + 1.0;
     [-1, 1].forEach((s) => {
-      g.add(E.mesh(new THREE.BoxGeometry(1.9, 1.5, 0.12), E.mat(0xf4f6fb), s * 3.2, 2.7, D / 2 + 0.04));
-      g.add(E.mesh(new THREE.BoxGeometry(1.6, 1.2, 0.14), E.basic(C.glow), s * 3.2, 2.7, D / 2 + 0.05));
-      g.add(E.mesh(new THREE.BoxGeometry(0.1, 1.2, 0.16), E.mat(0xf4f6fb), s * 3.2, 2.7, D / 2 + 0.06));
-      g.add(E.mesh(new THREE.BoxGeometry(2.1, 0.22, 0.4), E.mat(C.snow), s * 3.2, 1.86, D / 2 + 0.18));
+      const at = (d, n, z) => [s * (d * ca + n * sa), Hh + RH - d * sa + n * ca, z];   // d = distance down the slope, n = lift off the roof
+      P.push({ g: box(len, 0.22, D + 1.3), c: 0x4a2c2c, c2: 0x6a4038, p: at(len / 2 - 0.08, 0.12, 0), r: [0, 0, -s * ang] });
+      P.push({ g: box(len + 0.1, 0.34, D + 1.5), c: C.snowLo, c2: 0xffffff, p: at(len / 2 - 0.1, 0.4, 0), r: [0, 0, -s * ang] });
+      for (let i = 0; i < 6; i++) { const d = 0.6 + i * (len - 0.9) / 5; P.push(snowPart(ball(0.5, 8, 6), at(d, 0.42, F + 0.72), [1.0, 0.52, 0.5], [0, 0, -s * ang])); }
+      P.push(snowPart(ball(0.42, 8, 6), at(len - 0.1, 0.36, 0), [0.7, 0.6, (D + 1.5) / 0.84], [0, 0, -s * ang]));
+      for (let i = 0; i < 7; i++) { const d = 1.0 + i * (len - 1.3) / 6, h = 0.3 + ((i * 7) % 5) * 0.09, q = at(d, 0.0, F + 0.6); P.push({ g: cone(0.07, h, 5), c: 0xe9f6ff, c2: 0xa9d6f5, p: [q[0], q[1] - h / 2, q[2]], r: [Math.PI, 0, 0] }); }
+      for (let i = 0; i < 8; i++) { const q = at(0.75 + i * (len - 1.5) / 7, -0.2, F + 0.12); L.push({ g: ball(0.1, 7, 5), c: lightCols[(i + (s > 0 ? 2 : 0)) % 5], p: [q[0], q[1] - 0.12 - (i % 2) * 0.05, q[2]] }); }
     });
-    g.add(E.mesh(new THREE.BoxGeometry(2.4, 0.25, 1.4), E.mat(C.snowShade), 0, 0.12, D / 2 + 0.7)); // step
+    P.push(snowPart(cyl(0.36, 0.36, D + 1.5, 8), [0, Hh + RH + 0.42, 0], [1, 0.8, 1], [Math.PI / 2, 0, 0]));
+    // chimney
+    P.push({ g: box(0.95, 2.3, 0.95), c: 0x7d4035, c2: C.brick, p: [2.7, Hh + 2.5, -0.6] }, { g: box(1.2, 0.22, 1.2), c: C.stone, p: [2.7, Hh + 3.72, -0.6] }, snowPart(dome(0.6, 9, 4), [2.7, Hh + 3.8, -0.6], [1, 0.55, 1]));
+    // porch: deck, step, posts, little roof with snow
+    P.push({ g: box(3.5, 0.3, 1.9), c: 0x6e4627, c2: 0x9a6a3e, p: [0, 0.15, F + 0.95] }, { g: box(2.5, 0.15, 0.55), c: 0x8d5c36, p: [0, 0.075, F + 2.15] }, snowPart(box(2.3, 0.07, 0.4), [0, 0.17, F + 2.15]));
+    [-1, 1].forEach((s) => { P.push({ g: box(0.2, 3.2, 0.2), c: 0xd9d2c4, c2: C.trim, p: [s * 1.6, 1.9, F + 1.72] }, snowPart(dome(0.6, 9, 3), [s * 2.0, 0, F + 1.5], [1, 0.5, 1.3])); });
+    P.push({ g: box(3.8, 0.16, 2.1), c: 0x4a2c2c, c2: 0x6a4038, p: [0, 3.62, F + 0.98], r: [0.2, 0, 0] }, { g: box(3.95, 0.3, 2.2), c: C.snowLo, c2: 0xffffff, p: [0, 3.84, F + 1.0], r: [0.2, 0, 0] });
+    [-1.4, -0.5, 0.45, 1.35].forEach((x, i) => P.push(snowPart(ball(0.5, 8, 6), [x, 3.66, F + 2.05], [1.0, 0.5 + (i % 2) * 0.1, 0.45])));
+    // door, wreath, lantern
+    P.push({ g: box(1.9, 2.95, 0.1), c: C.trim, p: [0, 1.77, F + 0.03] }, { g: box(1.5, 2.65, 0.14), c: 0x1f5245, c2: 0x37806a, p: [0, 1.65, F + 0.06] }, { g: box(1.1, 0.9, 0.17), c: 0x2a6b59, p: [0, 0.95, F + 0.06] }, { g: ball(0.09, 7, 5), c: C.gold, p: [0.55, 1.5, F + 0.2] });
+    L.push({ g: box(0.95, 0.5, 0.16), c: 0xffd27a, c2: 0xfff1c0, p: [0, 2.55, F + 0.07] });
+    P.push({ g: new THREE.TorusGeometry(0.36, 0.13, 7, 14), c: 0x24644a, c2: 0x3f9c70, p: [0, 1.85, F + 0.2] }, { g: ball(0.1, 6, 5), c: C.berry, p: [-0.09, 1.5, F + 0.3], s: [1.3, 0.8, 0.7] }, { g: ball(0.1, 6, 5), c: C.berry, p: [0.09, 1.5, F + 0.3], s: [1.3, 0.8, 0.7] });
+    [[0.3, 2.05], [-0.33, 1.95], [0.1, 2.2]].forEach(([x, y]) => P.push({ g: ball(0.055, 5, 4), c: 0xff5a5a, p: [x, y, F + 0.32] }));
+    P.push({ g: box(0.06, 0.06, 0.3), c: C.iron, p: [1.3, 2.75, F + 0.15] }, { g: cone(0.17, 0.14, 4), c: C.iron, p: [1.3, 2.72, F + 0.3] });
+    L.push({ g: box(0.2, 0.3, 0.2), c: 0xffc35e, c2: 0xfff1c0, p: [1.3, 2.5, F + 0.3] }); HL.push([1.3, 2.5, F + 0.45, 1.5, 0xffc880]);
+    // windows: frame, warm panes, muntins, shutters, snowy sill
+    [-1, 1].forEach((s) => {
+      const x = s * 3.25, y = 2.75;
+      P.push({ g: box(2.0, 1.72, 0.12), c: C.trim, p: [x, y, F + 0.03] }, { g: box(0.09, 1.4, 0.2), c: C.trim, p: [x, y, F + 0.03] }, { g: box(1.7, 0.09, 0.2), c: C.trim, p: [x, y + 0.1, F + 0.03] });
+      L.push({ g: box(1.7, 1.4, 0.16), c: 0xffa94e, c2: 0xffefb0, p: [x, y, F + 0.03] });
+      [-1, 1].forEach((k) => P.push({ g: box(0.42, 1.72, 0.1), c: 0x1f5245, c2: 0x37806a, p: [x + k * 1.23, y, F + 0.04] }));
+      P.push({ g: box(2.3, 0.14, 0.4), c: C.trim, p: [x, y - 0.93, F + 0.18] }, snowPart(ball(0.5, 9, 5), [x, y - 0.84, F + 0.2], [2.2, 0.22, 0.42]), snowPart(ball(0.5, 9, 5), [x, y + 0.88, F + 0.06], [1.9, 0.12, 0.26]));
+      P.push(snowPart(dome(1, 10, 4), [s * 3.4, 0, F + 0.2], [2.3, 0.55, 0.9]), snowPart(dome(1, 10, 4), [s * 5.3, 0, F - 0.4], [1.3, 0.8, 1.6]));
+      HL.push([x, y, F + 0.3, 4.2, 0xffb45e]);
+    });
+    // attic window
+    P.push({ g: cyl(0.6, 0.6, 0.12, 18), c: C.trim, p: [0, Hh + 1.2, F + 0.03], r: [Math.PI / 2, 0, 0] }, { g: box(0.08, 0.95, 0.2), c: C.trim, p: [0, Hh + 1.2, F + 0.03] }, { g: box(0.95, 0.08, 0.2), c: C.trim, p: [0, Hh + 1.2, F + 0.03] });
+    L.push({ g: cyl(0.47, 0.47, 0.16, 18), c: 0xffc878, c2: 0xfff3c4, p: [0, Hh + 1.2, F + 0.03], r: [Math.PI / 2, 0, 0] }); HL.push([0, Hh + 1.2, F + 0.3, 2.4, 0xffb45e]);
+    g.add(E.mesh(E.merge(P), VM()));
+    g.add(E.mesh(E.merge(L), E.basic(0xffffff, { vertexColors: true })));
+    const hm = E.mesh(E.merge(HL.map(([x, y, z, s, c]) => ({ g: new THREE.PlaneGeometry(1, 1), c, p: [x, y, z], s }))), haloMat()); hm.renderOrder = 3; g.add(hm);
+    const sm = S.smoke(1.1, 5); sm.position.set(2.7, Hh + 4.1, -0.6); g.add(sm);
+    const sh = S.shadows([[0, F + 0.6, W * 0.62, 2.2]]); g.add(sh);
     return g;
   };
   SD.Scenery = S;
@@ -101,26 +269,41 @@
     const W = E.world;
     W.add(S.ground(90)); W.add(S.mountains());
     const house = S.house(); house.position.set(0, 0, -8); W.add(house);
-    [[-11, -7, 1.2], [-14, -2, 1.0], [12, -6, 1.3], [15, -1, 0.9], [-9, -13, 1.4], [9, -13, 1.2], [-19, -9, 1.5], [19, -10, 1.4], [-17, 5, 1.1], [17, 5, 1.0]].forEach(([x, z, s]) => { const t = S.tree(s); t.position.set(x, 0, z); t.rotation.y = U.rand(0, 6); W.add(t); });
-    [[-6, -4.5, 2.2, 0.7, 1.2], [6.5, -4.4, 2.4, 0.8, 1.3], [-11, 3, 2, 0.6, 1.2], [11, 2.5, 1.8, 0.55, 1.1], [0, 8, 3, 0.4, 1.4]].forEach(([x, z, w, h, d]) => { const b = S.snowbank(w, h, d); b.position.set(x, 0, z); W.add(b); });
-    for (let i = -5; i <= 5; i++) { if (Math.abs(i) < 2) continue; const p = S.post(1.1); p.position.set(i * 1.6, 0, -5.6); W.add(p); }
-    // path to the door
-    const path = E.mesh(new THREE.PlaneGeometry(2.6, 7), E.mat(C.snowShade), 0, 0.015, -2.2); path.rotation.x = -Math.PI / 2; W.add(path);
+    // rolling hills behind, drifts around the yard (kept off the walking area)
+    W.add(S.drifts([[-27, -24, 22, 5.5, 13], [25, -26, 24, 6.5, 13], [0, -34, 34, 4.5, 12], [-36, -6, 13, 3.6, 17], [36, -4, 13, 3.8, 17], [-13, -17, 9, 2.2, 6], [14, -18, 10, 2.4, 6],
+      [-7.2, -3.9, 2.0, 0.6, 1.1], [7.6, -3.9, 2.2, 0.7, 1.2], [-19.5, 3, 3.4, 1.1, 2.6], [19.5, 2.5, 3.2, 1.0, 2.4], [-20, 10, 5, 1.2, 3], [20.5, 10, 5, 1.3, 3], [-23, -4, 5, 1.6, 4], [23, -5, 5, 1.7, 4]]));
+    const trees = [[-11.5, -8, 1.25], [-15, -2.5, 1.0], [12, -7.5, 1.35], [15.5, -1.5, 0.95], [-8.5, -14, 1.5], [9, -14.5, 1.3], [-19, -9, 1.55], [19.5, -10, 1.45], [-18.5, 5.5, 1.1], [18.5, 5.5, 1.05],
+      [-25, -16, 1.7], [25.5, -17, 1.8], [-15, -21, 1.6], [16, -22, 1.5], [-31, -8, 1.6], [31, -9, 1.5], [-3.5, -22, 1.3], [4.5, -23, 1.45], [-24, 1, 1.2], [24.5, 0.5, 1.25]];
+    W.add(S.forest(trees));
+    [-1, 1].forEach((s) => { const f = S.fence(7.5); f.position.set(s * 9.3, 0, -5.4); W.add(f); const b = S.bush(1.05); b.position.set(s * 3.3, 0, -4.7); b.rotation.y = s; W.add(b); });
+    const lamp = S.lamp(); lamp.position.set(-6.2, 0, -4.2); W.add(lamp);
+    const man = S.snowman(); man.position.set(6.2, 0, -2.6); man.rotation.y = -0.3; W.add(man);
+    const sled = S.sled(); sled.position.set(11.6, 0.62, -5.05); sled.rotation.set(-1.2, 0.5, 0.1); W.add(sled);
+    [[-13.2, 4.6, 1.2, 0.5], [13.6, 4.2, 1.0, 2.2], [-16.5, -5.4, 0.9, 4]].forEach(([x, z, s, r]) => { const k = S.rock(s); k.position.set(x, 0, z); k.rotation.y = r; W.add(k); });
+    const path = S.path(3.0, 8.6); path.position.set(0, 0.015, -0.2); W.add(path);
+    const birds = S.birds(3); birds.position.set(-9, 7.2, -24); W.add(birds);
     // signs, one per game, in an arc
-    const games = opts.noSigns ? [] : SD.Games.list(), n = games.length, signs = [];
+    const games = opts.noSigns ? [] : SD.Games.list(), n = games.length, signs = [], shadows = [[-6.2, -4.2, 0.6], [11.4, -4.9, 1.0, 0.5], [-13.2, 4.6, 1.2, 0.9], [13.6, 4.2, 1.0, 0.8], [-3.3, -4.6, 1.3, 0.8], [3.3, -4.6, 1.3, 0.8]];
     games.forEach((gm, i) => {
       const t = n === 1 ? 0 : i / (n - 1) - 0.5, x = t * 15.5, z = -1.3 + 3.4 * Math.pow(t * 2, 2);
-      const grp = new THREE.Group(); grp.position.set(x, 0, z); W.add(grp);
-      const post = S.post(1.7); grp.add(post);
-      const board = S.sign(gm.icon, gm.name, gm.color); board.position.set(0, 2.5, 0.16); grp.add(board);
+      const grp = S.signpost(gm.icon, gm.name, gm.color); grp.position.set(x, 0, z); W.add(grp);
       grp.rotation.y = Math.atan2(CAM[0][0] - x, CAM[0][2] - z) * 0.6;
-      grp.add(E.blobShadow(0.5));
-      signs.push({ id: gm.id, grp, board, ph: i * 1.3 });
+      shadows.push([x, z + 0.1, 0.75, 0.5]);
+      signs.push({ id: gm.id, grp, board: grp.userData.board, ph: i * 1.3 });
     });
+    W.add(S.shadows(shadows));
     if (document.fonts) document.fonts.ready.then(() => signs.forEach((s) => s.board.userData.redraw && s.board.userData.redraw()));
     kid.place(Hub.KID_YARD[0], Hub.KID_YARD[1], 0);
     E.setCamera(CAM[0], CAM[1], true);
-    const upd = E.onUpdate((dt, t) => { signs.forEach((s) => { s.board.rotation.z = Math.sin(t * 1.4 + s.ph) * 0.025; }); });
+    const upd = E.onUpdate((dt, t) => {
+      // a sign standing between a close-up camera and the kid (the closet view) steps out of the way
+      const c = E.camera.position, k = kid.root.position, dx = k.x - c.x, dz = k.z - c.z, len2 = dx * dx + dz * dz || 1, close = len2 < 90;
+      signs.forEach((s) => {
+        const p = s.grp.position, u = U.clamp(((p.x - c.x) * dx + (p.z - c.z) * dz) / len2, 0, 1);
+        s.grp.visible = !(close && Math.hypot(p.x - c.x - dx * u, p.z - c.z - dz * u) < 2.3);
+        if (!E.reduceMotion) s.grp.rotation.z = Math.sin(t * 1.4 + s.ph) * 0.014;
+      });
+    });
     let busy = false;
     E.pointerHandler = (e) => {
       if (e.type !== "down" || busy) return;
