@@ -2,11 +2,13 @@
    Question pattern: ORDERS. A shift of 8 customers. Each walks up with an order bubble (read aloud); the order is a question.
    - Pick the mug: answers hang on tags under mugs on the counter; tap the right one (every skill, always for ELA).
    - Build it: when the right answer is a whole number 1-20, tap marshmallows into the big cup, then "Serve".
-   Right: the kid slides the mug over, the customer drinks, hops and tips +2 coins (flies to the HUD).
+   Right: the kid slides the mug over, the customer drinks, hops (hearts; the line claps) and drops a +2 coin tip into the
+   tip jar on the counter (the jar fills over the shift; the coins then fly to the HUD).
    Wrong: "Hmm, I ordered ___", the right mug glows, the customer still gets it and leaves smiling (no tip).
    Performance: all static scenery is merged into ONE vertex-colored mesh; answer tags share one canvas atlas;
-   marshmallows are one InstancedMesh per cup; steam and string lights are Points. Customers come from a pool of 3
-   SD.Kid instances (full detail: {lod:1} looks faceted this close; afro hair skipped: it reads as a giant tilted dome from the side). No allocations per frame.
+   marshmallows are one InstancedMesh per cup; steam, hearts and string lights are Points; the warm light pools are one
+   mesh; pines are S.forest. Busiest moment (12-04, high tier): ~72 draw calls / ~41k triangles. Customers come from a pool of 4
+   SD.Kid instances (one at the counter, two in line, one walking off; full detail: {lod:1} looks faceted this close; afro hair skipped: it reads as a giant tilted dome from the side). No allocations per frame.
    Answer tags and the order bubble use SDDigits/Andika 700 (Sniglet's 5/S and I/0 look alike). Wrong pick: cross badge on its tag;
    right mug: green (#2f8a57) glow + tick badge. Skill explains are HTML: decoded to text, then escaped once. */
 (function (SD) {
@@ -16,11 +18,12 @@
   const NAMES = ["Maya", "Leo", "Ava", "Sam", "Zoe", "Max", "Lily", "Noah", "Ella", "Omar", "Ruby", "Finn", "Nia", "Jack", "Ivy", "Theo", "Rosa", "Ben", "Kai", "Mila"];
   // layout (world units; the counter runs along x, customers stand at its right end)
   const COUNTER_Y = 1.08, MUG_Z = 0.12, TAG_Z = 0.565, TAG_Y = 0.47, TAG_W = 1.12, TAG_H = 0.8;
-  const SLOT_CX = -0.45, SLOT_GAP = 1.28, SERVE_X = 2.5, CUP_X = 1.2, BOWL_X = -1.45;   // cup right of the kid: its count bubble never covers the kid
+  const SLOT_CX = -0.45, SLOT_GAP = 1.28, SERVE_X = 1.95, CUP_X = 1.2, BOWL_X = -1.45;   // cup right of the kid: its count bubble never covers the kid
   const KID_Z = -0.98, KID_Y = 0.36, KID_X = -0.2, KID_FACE = 0.12;   // the player stands in the middle behind the counter, facing the camera
-  const SPOT = { counter: [3.55, 0.95], queue: [4.95, 1.45], spawn: [12, 7.5], exit1: [3.95, -1.6], exit2: [2.3, -3.2] };   // exit2 is hidden behind the back wall
+  const SPOT = { counter: [3.55, 0.95], queue: [4.75, 1.3], queue2: [5.85, 1.95], spawn: [12, 7.5], exit1: [3.95, -1.6], exit2: [2.3, -3.2] };   // exit2 is hidden behind the back wall
   const FACE_COUNTER = -1.15, FACE_QUEUE = -0.75;
-  const CAM_POS = [0.35, 4.3, 10.6], CAM_LOOK = [0.3, 2.62, 0];
+  const CAM_POS = [1.0, 4.3, 11.2], CAM_LOOK = [0.95, 2.62, 0];   // a little right of the stand: room for a line of two
+  const JAR = [2.62, 0.34], LANTERN_Y = 2.95;   // tip jar on the counter [x, z]; lanterns hang on the front posts
   const MENU = [-4.05, 1.55, 0.38], SNOWMAN = [-5.6, -2.9];   // A-frame menu [x, z, turn], snowman [x, z] (left of the menu, not behind it)
   const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) * (2 - 2 * k) / 2);
 
@@ -73,16 +76,7 @@
     // trampled path to the counter (the ground + mountains are the shared S.ground / S.mountains, added beside this mesh)
     for (let i = 0; i <= 8; i++) { const k = i / 8; disc(0.9, 0xe4eef9, U.lerp(SPOT.counter[0], SPOT.spawn[0] - 2, k), U.lerp(SPOT.counter[1], SPOT.spawn[1] - 1, k), 1.25, 0.8); }
     disc(1.4, 0xe4eef9, 0.2, 1.6, 3.2, 0.7);
-    // pine trees and snowbanks
-    [[-9, -6, 1.3], [-12.5, -2, 1.1], [-7.5, -11, 1.5], [-15, -8, 1.3], [9.5, -8.5, 1.4], [14, -4.5, 1.2], [6.5, -13, 1.6], [17, -10, 1.3], [-10, 4, 1.0], [-18, 2, 1.4]].forEach(([x, z, s]) => {
-      const base = M(x, 0, z, 0, U.rand(0, 6), 0, s, s, s);
-      disc(1.25 * s, 0xdfe9f5, x, z, 1, 1);
-      B.add(new THREE.CylinderGeometry(0.18, 0.24, 0.9, 7), C.bark, M(0, 0.45, 0), base);
-      [[1.5, 1.6, 1.3], [1.15, 1.4, 2.2], [0.8, 1.2, 3.0]].forEach(([r, h, y], i) => {
-        B.add(new THREE.ConeGeometry(r, h, 8), i % 2 ? C.pineD : C.pine, M(0, y, 0), base);
-        B.add(new THREE.ConeGeometry(r * 0.55, h * 0.42, 8), C.snow, M(0, y + h * 0.3, 0), base);
-      });
-    });
+    // snowbanks (the pines are the shared S.forest, added beside this mesh)
     [[-6.5, -3.5, 2.2, 0.7, 1.3], [7.8, -5.5, 2.6, 0.8, 1.4], [-4.5, -6.5, 1.6, 0.5, 1], [9.5, 1.5, 1.8, 0.55, 1.1], [-8, 1.5, 1.4, 0.5, 1]].forEach(([x, z, w, h, d]) =>
       B.add(new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), C.snow, M(x, 0, z, 0, 0, 0, w, h, d), null, false));
 
@@ -110,13 +104,29 @@
     box(5.98, 0.15, 0.07, W.red, -0.05, 0.88, 0.53);
     box(5.98, 0.12, 0.07, W.dark, -0.05, 0.06, 0.53);
     box(6.2, 0.12, 1.3, W.top, -0.05, COUNTER_Y - 0.06, 0.08);
-    [[-3.0, 0.62], [2.9, 0.62], [-3.0, -0.45], [2.9, -0.45]].forEach(([x, z], i) => blob(0.2, C.snow, x + (i % 2 ? -0.1 : 0.1), COUNTER_Y + 0.02, z, 1.4, 0.45, 1));
+    [[-2.9, 0.62], [-2.9, -0.45], [2.8, -0.45]].forEach(([x, z]) => blob(0.2, C.snow, x, COUNTER_Y + 0.02, z, 1.4, 0.45, 1));   // none at the front right: the tip jar stands there
     // candy-cane front posts, plain back posts
     [-3.1, 3.0].forEach((x) => {
       for (let k = 0; k < 9; k++) cyl(0.085, 0.085, 0.4, 10, k % 2 ? W.white : W.red, x, 0.2 + k * 0.4, 0.62);
       blob(0.12, 0xf2b21b, x, 3.65, 0.62, 1, 1, 1);
       cyl(0.085, 0.085, 4.25, 8, W.dark, x, 2.12, -1.9);
     });
+    // lanterns on little arms on the front posts (their warm halos are in the glow mesh)
+    [[-3.1, 1], [3.0, -1]].forEach(([x, d]) => {
+      box(0.5, 0.05, 0.05, W.dark, x + d * 0.22, LANTERN_Y + 0.42, 0.66);
+      const lx = x + d * 0.42;
+      cyl(0.012, 0.012, 0.12, 4, 0x2b2f3a, lx, LANTERN_Y + 0.34, 0.66);
+      B.add(new THREE.ConeGeometry(0.17, 0.12, 4), 0x2b2f3a, M(lx, LANTERN_Y + 0.24, 0.66, 0, Math.PI / 4, 0), null, false);
+      B.add(new THREE.BoxGeometry(0.19, 0.3, 0.19), 0xffe9a8, M(lx, LANTERN_Y + 0.03, 0.66), null, false);
+      box(0.25, 0.04, 0.25, 0x2b2f3a, lx, LANTERN_Y - 0.14, 0.66);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => B.add(new THREE.BoxGeometry(0.025, 0.32, 0.025), 0x2b2f3a, M(lx + a * 0.1, LANTERN_Y + 0.03, 0.66 + b * 0.1), null, false));
+    });
+    // green garland with red berries along the top of the red counter band (clear of the answer tags)
+    for (let i = 0; i < 30; i++) { const k = i / 29, x = -2.9 + k * 5.7, y = 0.965 - Math.abs(Math.sin(k * Math.PI * 4)) * 0.07; B.add(new THREE.IcosahedronGeometry(0.075, 0), i % 2 ? 0x2f8a57 : 0x3fa56b, M(x, y, 0.58, i, i * 2, 0, 1.5, 0.85, 0.8), null, false); if (i % 4 === 2) B.add(new THREE.IcosahedronGeometry(0.04, 0), W.red, M(x, y - 0.02, 0.64), null, false); }
+    // counter dressing: tip jar coaster + lid ring, a plate of cookies, a little bell
+    cyl(0.3, 0.32, 0.03, 16, W.dark, JAR[0], COUNTER_Y + 0.015, JAR[1]);
+    cyl(0.3, 0.32, 0.03, 16, 0xfff8f0, -2.62, COUNTER_Y + 0.015, 0.32);
+    [[-2.7, 0.3, 0], [-2.54, 0.36, 1], [-2.62, 0.3, 2]].forEach(([x, z, k]) => { cyl(0.11, 0.11, 0.035, 10, 0xc98a55, x, COUNTER_Y + 0.05 + (k === 2 ? 0.035 : 0), z, 0, k, 0); [[0.04, 0.03], [-0.04, 0.02], [0, -0.05]].forEach(([a, b]) => blob(0.02, 0x5a3320, x + a, COUNTER_Y + 0.07 + (k === 2 ? 0.035 : 0), z + b, 1, 0.6, 1)); });
     // striped awning, scalloped valance, snow on the back ridge
     const tilt = 0.158;
     for (let i = 0; i < 8; i++) box(0.825, 0.07, 3.3, i % 2 ? W.white : W.red, -3.35 + 0.4125 + i * 0.825, 3.86, -0.4, tilt);
@@ -223,8 +233,16 @@
     if (ok || state === "dim") badge(g, 220, 42, ok);
     g.restore();
   }
-  function drawMenu(g, W, H) {
+  function drawMenu(g, W, H, closed) {
     g.fillStyle = "#24392f"; g.fillRect(0, 0, W, H);
+    if (closed) {
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = `800 50px ${FONT}`; g.fillStyle = "#fff3a0"; g.fillText("SOLD OUT!", W / 2, 70, W - 24);
+      g.strokeStyle = "rgba(255,253,244,.7)"; g.lineWidth = 3; g.beginPath(); g.moveTo(50, 108); g.lineTo(W - 50, 108); g.stroke();
+      g.font = `800 40px ${FONT}`; g.fillStyle = "#fffdf4"; g.fillText("Thank", W / 2, 158); g.fillText("you!", W / 2, 204);
+      g.fillStyle = "#ff7f9a"; [[W / 2 - 62, 262, 20], [W / 2, 270, 26], [W / 2 + 62, 262, 20]].forEach(([x, y, r]) => heartPath(g, x, y, r));
+      return;
+    }
     const gr = g.createRadialGradient(W * 0.4, H * 0.3, 10, W / 2, H / 2, W); gr.addColorStop(0, "rgba(255,255,255,.08)"); gr.addColorStop(1, "rgba(0,0,0,.15)"); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fffdf4";
     g.font = `800 58px ${FONT}`; g.fillText("MENU", W / 2, 50);
@@ -236,6 +254,9 @@
       g.textAlign = "left"; g.fillStyle = c; g.font = `800 40px ${FONT}`; g.fillText(t, 84, y + 2, W - 100); g.textAlign = "center"; g.fillStyle = "#fffdf4";
     });
     g.font = `800 26px ${FONT}`; g.fillStyle = "#fff3a0"; g.fillText("Tips welcome!", W / 2, H - 34);
+  }
+  function heartPath(g, x, y, r) {
+    g.beginPath(); g.moveTo(x, y + r * 0.9); g.bezierCurveTo(x - r * 1.9, y - r * 0.3, x - r * 0.8, y - r * 1.5, x, y - r * 0.5); g.bezierCurveTo(x + r * 0.8, y - r * 1.5, x + r * 1.9, y - r * 0.3, x, y + r * 0.9); g.closePath(); g.fill();
   }
   function softDot(E, w, inner, outer) {
     return E.canvasTex(w, w, (g) => { const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); r.addColorStop(0, inner); r.addColorStop(0.35, inner); r.addColorStop(1, outer); g.fillStyle = r; g.fillRect(0, 0, w, w); });
@@ -308,6 +329,24 @@
 
     /* ----- world ----- */
     ctx.add(buildStatic(ctx, vmat)); ctx.add(ctx.Scenery.ground(80)); ctx.add(ctx.Scenery.mountains());   // the shared look (FX-LOOK)
+    ctx.add(ctx.Scenery.forest([[-9, -6, 1.3, 0], [-12.5, -2, 1.1, 1], [-7.5, -11, 1.5, 2], [-15, -8, 1.3, 0], [9.5, -8.5, 1.4, 1], [14, -4.5, 1.2, 0], [6.5, -13, 1.6, 2], [17, -10, 1.3, 1], [-10, 4, 1.0, 2], [-18, 2, 1.4, 0]]));
+    ctx.add(ctx.Scenery.shadows([[-0.05, -0.55, 3.5, 1.5], [MENU[0], MENU[1] - 0.2, 0.95, 0.5], [SNOWMAN[0], SNOWMAN[1], 0.7], [4.55, 0, 0.22], [6.1, 0.75, 0.22], [7.6, 1.6, 0.22]]));
+    // warm light: soft pools on the back wall, the counter and the snow, halos round the lanterns (ONE mesh, one texture)
+    {
+      const P = [], UV = [], CL = [];
+      const quad = (cx, cy, cz, w, h, flat, r, g, b) => {
+        const a = flat ? [[-1, 0, 1], [1, 0, 1], [1, 0, -1], [-1, 0, -1]] : [[-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0]], uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+        [0, 1, 2, 0, 2, 3].forEach((i) => { P.push(cx + a[i][0] * w / 2, cy + a[i][1] * h / 2, cz + a[i][2] * h / 2); UV.push(uv[i][0], uv[i][1]); CL.push(r, g, b); });
+      };
+      quad(-0.3, 2.15, -1.84, 6.4, 4.2, false, 1, 0.86, 0.5);                // back wall, behind the kid
+      quad(-0.05, COUNTER_Y + 0.006, 0.08, 6.6, 1.5, true, 1, 0.9, 0.6);       // counter top
+      quad(0.4, 0.035, 2.5, 11, 5, true, 1, 0.8, 0.5);                         // snow in front of the stand
+      [[-2.68, 1], [2.58, 1]].forEach(([x]) => quad(x, LANTERN_Y + 0.03, 0.8, 1.7, 1.7, false, 1, 0.88, 0.5));
+      const gg = new THREE.BufferGeometry();
+      gg.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); gg.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2)); gg.setAttribute("color", new THREE.Float32BufferAttribute(CL, 3));
+      const glow = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ map: softDot(E, 128, "rgba(255,255,255,.5)", "rgba(255,255,255,0)"), vertexColors: true, transparent: true, depthWrite: false, fog: false }));
+      glow.renderOrder = 1; ctx.add(glow);
+    }
     const sign = ctx.Scenery.sign("☕", "Hot Cocoa", 0xffe2b8, 2.4, 1.5); sign.position.set(-0.05, 4.7, -0.58); ctx.add(sign);
     const menuTex = E.canvasTex(256, 320, drawMenu); menuTex.minFilter = THREE.LinearFilter;
     const menu = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 1.7), new THREE.MeshBasicMaterial({ map: menuTex }));
@@ -327,9 +366,9 @@
     ctx.add(bulbs);
 
     // steam: one Points system; emitters = pot + each mug/cup standing on the counter
-    const STEAM = 44, stPos = new Float32Array(STEAM * 3), stLife = new Float32Array(STEAM), stEm = new Int8Array(STEAM);
-    const steamGeo = new THREE.BufferGeometry(); steamGeo.setAttribute("position", new THREE.BufferAttribute(stPos, 3));
-    const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ size: 0.36, map: softDot(E, 64, "rgba(255,255,255,.85)", "rgba(255,255,255,0)"), transparent: true, opacity: 0.5, depthWrite: false }));
+    const STEAM = 44, stPos = new Float32Array(STEAM * 3), stCol = new Float32Array(STEAM * 3), stX = new Float32Array(STEAM), stLife = new Float32Array(STEAM), stEm = new Int8Array(STEAM);
+    const steamGeo = new THREE.BufferGeometry(); steamGeo.setAttribute("position", new THREE.BufferAttribute(stPos, 3)); steamGeo.setAttribute("color", new THREE.BufferAttribute(stCol, 3));
+    const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ size: 0.5, map: softDot(E, 64, "rgba(255,255,255,.6)", "rgba(255,255,255,0)"), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     steam.frustumCulled = false; ctx.add(steam);
     for (let i = 0; i < STEAM; i++) { stLife[i] = Math.random() * 1.6; stEm[i] = i < 20 ? -1 : (i - 20) % 5; stPos[i * 3 + 1] = -50; }
 
@@ -368,23 +407,62 @@
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: softDot(E, 128, "rgba(47,138,87,.8)", "rgba(47,138,87,0)"), transparent: true, depthWrite: false }));
     halo.visible = false; ctx.add(halo);
 
-    /* ----- customers (pool of 3 SD.Kid) ----- */
+    // hearts that float up from a happy customer (one Points; drawn only during a burst)
+    const HEARTS = 7, hPos = new Float32Array(HEARTS * 3), hSeed = [];
+    const heartGeo = new THREE.BufferGeometry(); heartGeo.setAttribute("position", new THREE.BufferAttribute(hPos, 3));
+    const heartTex = E.canvasTex(64, 64, (g) => { g.fillStyle = "#ffffff"; heartPath(g, 32, 33, 20); g.fillStyle = "#ff5a7a"; heartPath(g, 32, 33, 16); g.fillStyle = "rgba(255,255,255,.75)"; g.beginPath(); g.arc(23, 25, 4, 0, Math.PI * 2); g.fill(); });
+    const hearts = new THREE.Points(heartGeo, new THREE.PointsMaterial({ size: 1.3, map: heartTex, transparent: true, depthWrite: false, alphaTest: 0.02 }));
+    hearts.frustumCulled = false; hearts.visible = false; hearts.renderOrder = 3; ctx.add(hearts);
+    let heartT = -1; const heartAt = [0, 0, 0];
+    function heartBurst(x, y, z) { heartAt[0] = x; heartAt[1] = y; heartAt[2] = z; heartT = 0; hSeed.length = 0; for (let i = 0; i < HEARTS; i++) hSeed.push(Math.random() * 6.28, 0.55 + Math.random() * 0.6, Math.random() * 0.2); hearts.visible = true; }
+
+    // tip jar: glass, a stack of coins that grows with every tip, a "TIPS" tag; two coins that hop in
+    const jar = new THREE.Group(); jar.position.set(JAR[0], COUNTER_Y + 0.03, JAR[1]); ctx.add(jar);
+    const goldMat = new THREE.MeshLambertMaterial({ color: 0xf6b921, emissive: 0x5a3a00 });
+    const jarCoins = new THREE.Mesh(E.geo("co.jarcoins", () => { const g = new THREE.CylinderGeometry(0.215, 0.215, 1, 14); g.translate(0, 0.5, 0); return g; }), goldMat); jarCoins.visible = false; jar.add(jarCoins);
+    const jarTag = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.26), new THREE.MeshBasicMaterial({ map: E.canvasTex(128, 76, (g) => { rr(g, 3, 3, 122, 70, 16); g.fillStyle = "#1d2b4f"; g.fill(); rr(g, 9, 9, 110, 58, 11); g.fillStyle = "#fff6d6"; g.fill(); g.fillStyle = "#1d2b4f"; g.font = `800 40px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("TIPS", 64, 40, 100); }), transparent: true }));
+    jarTag.position.set(0, 0.25, 0.275); jar.add(jarTag);
+    const jarGlass = new THREE.Mesh(E.geo("co.jarglass", () => { const g = new THREE.CylinderGeometry(0.25, 0.25, 0.56, 16, 1, true); g.translate(0, 0.28, 0); return g; }), new THREE.MeshBasicMaterial({ color: 0xbfe2ff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
+    jarGlass.renderOrder = 2; jar.add(jarGlass);
+    { const rim = new THREE.Mesh(E.geo("co.jarrim", () => { const g = new THREE.TorusGeometry(0.25, 0.028, 6, 18); g.rotateX(Math.PI / 2); g.translate(0, 0.56, 0); return g; }), mallowMat); jar.add(rim); }
+    const coinGeo = E.geo("co.coin", () => { const g = new THREE.CylinderGeometry(0.1, 0.1, 0.03, 12); g.rotateX(Math.PI / 2); return g; });
+    const tipCoins = [0, 1].map(() => { const m = new THREE.Mesh(coinGeo, goldMat); m.visible = false; ctx.add(m); return m; });
+    const jarFill = () => { const k = Math.min(1, tips / (SHIFT * TIP)); jarCoins.visible = tips > 0; jarCoins.scale.y = 0.07 + 0.42 * k; };
+    const jarBounce = () => tween(0.22, (k) => { const s = Math.sin(k * Math.PI) * 0.14; jar.scale.set(1 + s, 1 - s, 1 + s); });
+    /** Two coins hop from the customer's mitten into the jar; resolves when the last one lands. */
+    function tipToJar(c) {
+      c.kid.hands[1].getWorldPosition(tv); const sx = tv.x, sy = tv.y + 0.1, sz = tv.z, ty = COUNTER_Y + 0.62;
+      return Promise.all(tipCoins.map((m, i) => ctx.wait(i * 0.16).then(() => {
+        m.visible = true; m.scale.setScalar(1);
+        return tween(0.5, (k) => { const e = ease(k); m.position.set(sx + (JAR[0] - sx) * e, sy + (ty - sy) * e + Math.sin(k * Math.PI) * 0.75, sz + (JAR[1] - sz) * e); m.rotation.y = k * 9; m.rotation.x = k * 5; });
+      }).then(() => { m.visible = false; sfx("coin"); jarBounce(); })));
+    }
+
+    /* ----- customers (pool of 4 SD.Kid: one at the counter, two in line, one walking off) ----- */
     // afro reads as a giant tilted dome in side view (R1 #11): customers never get it (hair is merged into the kid's 8 draw calls)
     const HAIR_OK = { girl: ["long", "ponytail", "buns", "braids", "curly", "bob"], boy: ["short", "buzz", "spiky", "curly", "bob"] };
     const customerLook = () => { const l = SD.Kid.randomLook(); const ok = HAIR_OK[l.type] || HAIR_OK.boy; if (ok.indexOf(l.hairStyle) < 0) l.hairStyle = U.pick(ok); return l; };
     // full-detail customers: {lod:1} was tried (Q1, 12-04) and looks faceted at this close camera (beanies, jackets) for
-    // only ~2k fewer triangles per kid; the scene stays far under budget (~51 calls / ~25k triangles with 3 customers)
+    // only ~2k fewer triangles per kid; the scene stays under budget (~72 calls / ~41k triangles with 4 customers)
     const CUST_LOD = 0;
-    const pool = [0, 1, 2].map(() => { const k = new SD.Kid.Kid(customerLook(), { parent: E.world, lod: CUST_LOD }); k.root.visible = false; k.speed = 2.8; return { kid: k, busy: false, held: null, drink: 0, reach: 0, name: "" }; });
+    const pool = [0, 1, 2, 3].map(() => { const k = new SD.Kid.Kid(customerLook(), { parent: E.world, lod: CUST_LOD }); k.root.visible = false; k.speed = 2.8; return { kid: k, busy: false, held: null, drink: 0, reach: 0, name: "", fid: 2 }; });
     const line = [];
     let spawned = 0;
     function spawn() {
       const c = pool.find((p) => !p.busy); if (!c || spawned >= SHIFT) return null;
       spawned++; c.busy = true; c.name = U.pick(NAMES); c.kid.setLook(customerLook());
       c.kid.place(SPOT.spawn[0], SPOT.spawn[1], -2.4); c.kid.root.visible = true;
-      c.arrive = walk(c.kid, SPOT.queue[0], SPOT.queue[1]).then(() => c.kid.faceTo(FACE_QUEUE));
-      line.push(c); return c;
+      line.push(c); c.fid = U.rand(2, 4);
+      const q = line.length > 2 ? SPOT.queue2 : SPOT.queue;       // line[0] is at (or on the way to) the counter
+      c.arrive = walk(c.kid, q[0], q[1]).then(() => c.kid.faceTo(FACE_QUEUE));
+      return c;
     }
+    /** Everyone in line steps one place forward (line[0] is walked to the counter by the shift loop). */
+    function shuffleUp() {
+      line.forEach((c, j) => { if (j === 1) c.arrive = c.arrive.then(() => walk(c.kid, SPOT.queue[0], SPOT.queue[1])).then(() => c.kid.faceTo(FACE_QUEUE)); });
+    }
+    /** The kids waiting in line react (clap for a right order). */
+    function lineReact(type) { for (let j = 1; j < line.length; j++) if (!line[j].kid.goal) { line[j].kid.react(type); line[j].fid = U.rand(2.5, 4.5); } }
     async function leave(c) {
       await walk(c.kid, SPOT.exit1[0], SPOT.exit1[1]);
       await walk(c.kid, SPOT.exit2[0], SPOT.exit2[1]);
@@ -419,6 +497,21 @@
           c.held.position.copy(holdV.set(0, -HOLD_DOWN, HOLD_FWD).applyEuler(c.held.rotation));
         }
       }
+      // the line is alive: waiting kids look around, wave, bounce on their toes
+      for (let j = 1; j < line.length; j++) {
+        const c = line[j]; if (c.kid.goal || !c.kid.root.visible) continue;
+        c.fid -= dt; if (c.fid > 0) continue;
+        c.fid = U.rand(2.6, 5.2); const r = Math.random();
+        if (r < 0.3) c.kid.react("wave"); else if (r < 0.5) c.kid.react("hop"); else c.kid.faceTo(FACE_QUEUE + U.rand(-0.55, 0.45));
+      }
+      if (heartT >= 0) {
+        heartT += dt; const k = heartT / 1.8;
+        if (k >= 1) { heartT = -1; hearts.visible = false; }
+        else {
+          for (let i = 0; i < HEARTS; i++) { const a = hSeed[i * 3], sp2 = hSeed[i * 3 + 1], d = Math.max(0, k * 1.25 - hSeed[i * 3 + 2]); hPos[i * 3] = heartAt[0] + Math.cos(a) * 0.42 * Math.min(1, d * 2) + Math.sin(d * 7 + a) * 0.07; hPos[i * 3 + 1] = d > 0 ? heartAt[1] + d * sp2 * 1.25 : -50; hPos[i * 3 + 2] = heartAt[2] + 0.5 + Math.sin(a) * 0.15; }
+          heartGeo.attributes.position.needsUpdate = true; hearts.material.opacity = Math.min(1, (1 - k) * 2.2);
+        }
+      }
       // bulbs twinkle
       for (let i = 0; i < BULBS; i++) { const f = 0.8 + 0.2 * Math.sin(t * 2.3 + i * 1.9); bulbCol[i * 3] = bulbBase[i * 3] * f; bulbCol[i * 3 + 1] = bulbBase[i * 3 + 1] * f; bulbCol[i * 3 + 2] = bulbBase[i * 3 + 2] * f; }
       bulbGeo.attributes.color.needsUpdate = true;
@@ -428,10 +521,15 @@
         let ex, ey, ez, on = true, life = 1.6;
         if (em < 0) { ex = -2.5; ey = 1.7; ez = -1.5; life = 1.9; }
         else { const o = em < 4 ? (cur && cur.list && cur.mugs[em]) : (em === 4 ? (cur && cur.cup) : null); on = !!(o && o.visible && o.parent === E.world && !o.userData.moving); if (on) { ex = o.position.x; ey = o.position.y + (o.userData.kind === "cup" ? 0.8 : 0.6); ez = o.position.z; } }
-        if (stLife[i] > life) { stLife[i] = 0; if (on) { stPos[i * 3] = ex + (Math.random() - 0.5) * 0.25; stPos[i * 3 + 1] = ey; stPos[i * 3 + 2] = ez + (Math.random() - 0.5) * 0.2; } else stPos[i * 3 + 1] = -50; }
-        else if (stPos[i * 3 + 1] > -40) { stPos[i * 3 + 1] += dt * 0.55; stPos[i * 3] += Math.sin(t * 2 + i) * dt * 0.12; }
+        if (stLife[i] > life) { stLife[i] = 0; if (on) { stX[i] = ex + (Math.random() - 0.5) * 0.16; stPos[i * 3] = stX[i]; stPos[i * 3 + 1] = ey; stPos[i * 3 + 2] = ez + (Math.random() - 0.5) * 0.14; } else stPos[i * 3 + 1] = -50; }
+        else if (stPos[i * 3 + 1] > -40) {
+          // rise, slow down, and curl wider the higher it gets; fade in fast and out slowly
+          const k = stLife[i] / life, f = Math.min(1, k * 6) * (1 - k) * (em < 0 ? 0.62 : 0.5);
+          stPos[i * 3 + 1] += dt * (0.75 - 0.4 * k); stPos[i * 3] = stX[i] + Math.sin(k * 5.5 + i * 2.4 + t * 0.6) * 0.2 * k;
+          stCol[i * 3] = f; stCol[i * 3 + 1] = f * 0.97; stCol[i * 3 + 2] = f * 0.92;
+        }
       }
-      steamGeo.attributes.position.needsUpdate = true;
+      steamGeo.attributes.position.needsUpdate = true; steamGeo.attributes.color.needsUpdate = true;
       // halo pulse, facing the camera
       if (haloOn) { haloT += dt; halo.position.set(haloOn.position.x, haloOn.position.y + 0.32, haloOn.position.z - 0.06); halo.scale.setScalar(1 + Math.sin(haloT * 6) * 0.1); halo.quaternion.copy(E.camera.quaternion); }
       // overlay positions (only touch the DOM when something moved a pixel)
@@ -483,6 +581,7 @@
     }
     function buildValue(q) {
       if (q.subject === "ela" || /^e\d/.test(q.skill || "") || q.build === false) return 0;
+      if (ctx.settings && ctx.settings.cocoaBuild === false) return 0;   // teacher setting: "Pick the answer mug only"
       if (/^\s*which\b/i.test(q.title || "")) return 0;        // "Which ...?" needs the choices
       const a = q.answers.find((x) => x.correct); if (!a) return 0;
       const v = typeof a.value === "number" ? a.value : Number(String(a.text).trim());
@@ -578,7 +677,7 @@
     ctx.every((dt) => {
       if (fly < 0 || !cur || !cur.cup) return;
       flyT += dt / 0.28; const k = Math.min(1, flyT), s = SPOTS[fly], cup = cur.cup;
-      if (k >= 1) { snapFly(); return; }
+      if (k >= 1) { snapFly(); if (!cup.userData.moving) tween(0.16, (q) => { const sq = Math.sin(q * Math.PI) * 0.07; cup.scale.set(1 + sq, 1 - sq, 1 + sq); }); return; }
       // bowl position in cup-local coordinates (undo the cup's y rotation), then arc to the spot
       const ox = BOWL_X - cup.position.x, oz = MUG_Z - cup.position.z, a = -cup.rotation.y, ca = Math.cos(a), sa = Math.sin(a);
       const bx = ox * ca + oz * sa, bz = -ox * sa + oz * ca, by = 0.55;
@@ -604,14 +703,15 @@
       hand.add(o); o.position.set(0, -HOLD_DOWN, HOLD_FWD); o.rotation.set(0, 0, 0); o.scale.setScalar(s1);
       c.held = o; c.reach = 0;
     }
-    function flyCoin(c) {
-      const p = c.kid.root.position, s = toScr(p.x, 2.4, p.z), fx = s.x, fy = s.y;
+    /** Coins fly from the tip jar up to the coin counter in the HUD. */
+    function flyCoin(count) {
+      const s = toScr(JAR[0], COUNTER_Y + 0.6, JAR[1]), fx = s.x - 23, fy = s.y - 23;
       const chip = document.getElementById("coinChip"), r = chip ? chip.getBoundingClientRect() : { left: window.innerWidth - 120, top: 20, height: 60 };
-      for (let i = 0; i < TIP; i++) {
-        const el = document.createElement("span"); el.className = "coin co-fly"; el.style.transform = `translate(${fx + i * 26}px,${fy}px)`;
+      for (let i = 0; i < (count || TIP); i++) {
+        const el = document.createElement("span"); el.className = "coin co-fly"; el.style.transform = `translate(${fx + (i % 2) * 22 - 11}px,${fy}px)`;
         document.body.appendChild(el); flyers.push(el);
         requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transitionDelay = i * 0.12 + "s"; el.style.transform = `translate(${r.left + 14}px,${r.top + r.height / 2 - 23}px) scale(.75)`; el.style.opacity = "0"; }));
-        setTimeout(() => { el.remove(); const k = flyers.indexOf(el); if (k >= 0) flyers.splice(k, 1); }, 1300);
+        setTimeout(() => { el.remove(); const k = flyers.indexOf(el); if (k >= 0) flyers.splice(k, 1); }, 1300 + i * 120);
       }
     }
 
@@ -657,11 +757,14 @@
         clearCounter(give); if (cur.mode === "build") endBuild();
         await serve(give, c);
         c.drink = 1.7; await ctx.wait(1.6);
-        c.kid.react("hop"); sfx("cheer");
-        tips += TIP; flyCoin(c); chips();
+        c.kid.react("hop"); sfx("cheer"); lineReact("clap");
+        { const p = c.kid.root.position; heartBurst(p.x, 2.2, p.z); }
         bubble(c, who(c) + `<div class="co-say">Yum! Here’s a tip! 🪙</div>`, "yum");
+        await ctx.wait(0.3); c.reach = 0.8;
+        await tipToJar(c);
+        tips += TIP; jarFill(); chips(); flyCoin(TIP);
         await ctx.wait(0.7); ctx.coins(TIP);
-        await ctx.wait(0.6);
+        await ctx.wait(0.45);
       } else {
         sfx("wrong"); c.kid.react("oops");
         const want = cur.mode === "pick" ? rightA.text : cur.value + (cur.value === 1 ? " marshmallow" : " marshmallows");
@@ -689,12 +792,13 @@
     }
 
     /* ----- the shift ----- */
+    let closed = false;
     kid.place(KID_X, KID_Z, KID_FACE); kid.root.position.y = KID_Y;
     E.snowAt(0.5, 0);
     ctx.camera(CAM_POS, CAM_LOOK, true);
     chips();
     if (document.fonts && document.fonts.ready) {
-      const redraw = () => { if (!ctx.alive) return; const g = menuTex.sdCanvas.getContext("2d"); drawMenu(g, 256, 320); menuTex.needsUpdate = true; if (cur && cur.list && tags.visible && !cur.answered) drawTags(-1, -1); };
+      const redraw = () => { if (!ctx.alive) return; const g = menuTex.sdCanvas.getContext("2d"); drawMenu(g, 256, 320, closed); menuTex.needsUpdate = true; if (cur && cur.list && tags.visible && !cur.answered) drawTags(-1, -1); };
       document.fonts.ready.then(redraw);
       if (document.fonts.load) document.fonts.load("700 64px Andika").then(redraw, () => {});
     }
@@ -709,6 +813,7 @@
     await ctx.wait(0.4); kid.react("wave");
     spawn();
     ctx.wait(1.4).then(() => spawn());
+    ctx.wait(3.0).then(() => spawn());
     for (let i = 0; i < SHIFT; i++) {
       if (!line.length && !spawn()) { await ctx.wait(0.5); i--; continue; }
       const c = line[0];
@@ -717,21 +822,25 @@
       c.kid.faceTo(FACE_COUNTER); sfx("jingle"); c.kid.react("wave");
       await ctx.wait(0.5);
       await takeOrder(c, i);
-      line.shift();
-      // the next customer joins the line once this one is off screen (keeps at most 3 kids drawn)
+      line.shift(); shuffleUp();
+      // the next customer joins the line once this one is off screen (keeps at most 4 kids drawn)
       leave(c).then(() => spawn());
       kid.faceTo(KID_FACE);
       await walk(kid, KID_X, KID_Z);
       kid.faceTo(KID_FACE);
     }
     bubble(null);
-    kid.react("cheer"); sfx("cheer");
+    // closing time: the board flips to "Sold out!", the kid cheers, the jar's tips fly up to the coin counter
+    closed = true; drawMenu(menuTex.sdCanvas.getContext("2d"), 256, 320, true); menuTex.needsUpdate = true;
+    tween(0.4, (k) => { menu.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.12); });
+    kid.react("cheer"); sfx("cheer"); heartBurst(KID_X, KID_Y + 2.15, KID_Z);
     ctx.banner(right === SHIFT ? "Perfect shift! Every order right!" : "Shift over! Great job!", 2600);
-    await ctx.wait(2.4);
+    if (tips > 0) { await ctx.wait(0.5); jarBounce(); sfx("sparkle"); flyCoin(Math.min(8, tips / TIP * 2)); }
+    await ctx.wait(tips > 0 ? 2.1 : 2.4);
     ctx.finish({
       title: right === SHIFT ? "Perfect shift!" : "Shift over!",
       lines: [`You served ${SHIFT} customers.`, `Right orders: ${right} of ${SHIFT}`, `Tips earned: ${tips} coins`],
-      coins: 0, score: right
+      coins: 0, score: right, right, total: SHIFT
     });
   }
 
