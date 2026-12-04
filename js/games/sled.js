@@ -36,6 +36,7 @@
   const LANE_COL = [0xe84855, 0x3a8ee6, 0xff9f1c, 0x9b5de5];
   const LANE_CSS = ["#e84855", "#3a8ee6", "#ff9f1c", "#9b5de5"];
   const LANE_NAME = ["Red", "Blue", "Orange", "Purple"];
+  let sledShadowMat = null;   // page-lifetime, made once (see the sled rig)
   const BARK = 0x7a4a2e, SNOW = 0xeef4fc, SHADE = 0xd3e0f0;   // the S.forest palette
 
   /* ---------- Geometry baking: many parts -> one vertex-coloured BufferGeometry (one draw call) ---------- */
@@ -439,6 +440,11 @@
       const rig = new THREE.Group(); rig.rotation.order = "YXZ"; ctx.add(rig);
       const sledM = new THREE.Mesh(sledParts(THREE, P), vmat); sledM.scale.setScalar(1.25); rig.add(sledM);
       const shadow = E.blobShadow(1); shadow.rotation.x = -Math.PI / 2 - SLOPE; ctx.add(shadow);
+      /* the sled's own blob, hidden in ultra (the real sun shadow points the true way); other tiers look the same */
+      if (E.ultraHide) {
+        if (!sledShadowMat) { sledShadowMat = E.ultraHide(E.blobMat().clone()); sledShadowMat.opacity = 0.4; sledShadowMat.userData = { shared: true }; }
+        sledShadowMat.color.copy(E.blobMat().color); shadow.material = sledShadowMat;
+      }
       const hidden = [];
       let lean = 0, look = 0, fwd = 0;
       function seatPose(k) {

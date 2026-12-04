@@ -140,7 +140,7 @@
     hemi.color.set(v.hemiSky); hemi.groundColor.set(v.hemiGround); hemi.intensity = v.hemi;
     sun.color.set(v.sunColor); sun.intensity = v.sun; sun.position.set(v.sunPos[0], v.sunPos[1], v.sunPos[2]);
     E.snowShade.value.set(v.snowShade); E.shadowTint.value.set(v.shadow);
-    E.shadowCol.value.set(0xffffff).lerp(E.shadowTint.value, 0.52);
+    E.shadowCol.value.set(0xffffff).lerp(E.shadowTint.value, 0.46);
     if (blobMat) blobMat.color.copy(E.shadowTint.value).multiplyScalar(0.62);
     if (E.sunGlow) E.sunGlow.material.opacity = v.glow;
   }
@@ -542,7 +542,7 @@
     const mk = (fs, uniforms) => new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, fog: false });
     /* bright pass at half size: only what is near or above white keeps anything (soft knee), very bright points are capped */
     const bright = mk("uniform sampler2D t; uniform vec2 px; varying vec2 vU; vec3 s(vec2 o){ return min(texture2D(t, vU + o * px).rgb, vec3(5.0)); }\n" +
-      "void main(){ vec3 c = (s(vec2(-0.5, -0.5)) + s(vec2(0.5, -0.5)) + s(vec2(-0.5, 0.5)) + s(vec2(0.5, 0.5))) * 0.25; float y = max(c.r, max(c.g, c.b)), k = max(0.0, y - 0.86); k = k * k / (k + 0.12); gl_FragColor = vec4(c * (k / max(y, 1e-4)), 1.0); }",
+      "void main(){ vec3 c = (s(vec2(-0.5, -0.5)) + s(vec2(0.5, -0.5)) + s(vec2(-0.5, 0.5)) + s(vec2(0.5, 0.5))) * 0.25; float y = max(c.r, max(c.g, c.b)), k = max(0.0, y - 0.92); k = k * k / (k + 0.12); gl_FragColor = vec4(c * (k / max(y, 1e-4)), 1.0); }",
       { t: { value: null }, px: { value: new THREE.Vector2() } });
     const blur = mk("uniform sampler2D t; uniform vec2 d; varying vec2 vU;\n" +
       "void main(){ vec3 c = texture2D(t, vU).rgb * 0.227027; c += (texture2D(t, vU + d * 1.384615).rgb + texture2D(t, vU - d * 1.384615).rgb) * 0.316216; c += (texture2D(t, vU + d * 3.230769).rgb + texture2D(t, vU - d * 3.230769).rgb) * 0.07027; gl_FragColor = vec4(c, 1.0); }",
@@ -553,7 +553,7 @@
       "  vec3 x = max(c - 0.9, 0.0); c = min(c, 0.9) + 0.1 * (1.0 - exp(-x * 10.0));\n" +
       "  float y = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(y), c, 1.06); c = mix(c, c * c * (3.0 - 2.0 * c), 0.08);\n" +
       "  c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }",
-      { t: { value: main.texture }, b1: { value: lv[0][1].texture }, b2: { value: lv[1][1].texture }, b3: { value: lv[2][1].texture }, bloom: { value: 0.9 } });
+      { t: { value: main.texture }, b1: { value: lv[0][1].texture }, b2: { value: lv[1][1].texture }, b3: { value: lv[2][1].texture }, bloom: { value: 0.72 } });
     const tri = new THREE.BufferGeometry(); tri.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     const quad = new THREE.Mesh(tri, bright), ps = new THREE.Scene(), pc = new THREE.Camera(); quad.frustumCulled = false; ps.add(quad);
     const draw = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(ps, pc); };
@@ -579,7 +579,7 @@
     if (!post) { renderer.render(scene, camera); return; }
     renderer.setRenderTarget(post.main); renderer.render(scene, camera); post.run();
   }
-  /** Bloom strength of the ultra post chain (default 0.9). Only does something while E.ultra is on. */
+  /** Bloom strength of the ultra post chain (default 0.72). Only does something while E.ultra is on. */
   E.bloom = function (v) { if (post && v != null) post.comp.uniforms.bloom.value = v; return post ? post.comp.uniforms.bloom.value : 0; };
   /* Switch ultra on or off. Leaving frees the big render targets and puts every other tier's settings back untouched. */
   function ultraMode(on) {
