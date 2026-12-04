@@ -126,3 +126,16 @@ Findings: REVIEW-R3.md. After these: commit each, one short re-check, final repo
 - **cocoa.js:** delete L74 (the `CircleGeometry(80, 40)` ground) and the cone-mountain loop L77-81; where the merged world mesh is added, also `ctx.add(S.ground(80)); ctx.add(S.mountains());`. Path discs (y 0.012) stay.
 - **fishing.js, snowman.js, snowball.js:** nothing to change (they already use `S.ground` / `S.mountains` / `S.shadows`; `S.ground(80, POND)` still works). Remove any fog or light tweak if one gets added.
 - **town.js:** L463 `E.setFog(null, 28, FOG_FAR)` -> `E.env({ fogNear: 45, fogFar: FOG_FAR })` (near 28 is what whites the town out; keep FOG_FAR >= 150 or drop the override); `E.resetFog()` calls can go. L241 `S.mountains()` -> `S.mountains({ full: true })` if the camera can face away from -z.
+
+## ORCHESTRATOR HANDOFF (12-04 ~17:37, before compaction)
+- Landed + committed: C1-C4, 5 games, R1/R2a/R3 fix rounds, CH character, W2 world, AU audio, TOWN, Q1, FX-LOOK,
+  FX-GAMES, FX-CHAR, engine auto-quality fix (hidden-tab downgrade bug; verified recovery in real browser, 73-75 fps
+  on RTX 3090 high tier, 44-75 draw calls).
+- Still running: FX-TOWN (Fable; town.js, town.css). On landing: node --check, commit, view 1-2 shots in shots/review/fxtown/.
+- Then: (1) real-browser smoke in the in-app browser pane (show pane first; seed localStorage; SD_TOWN_TEST noIntro;
+  SD.App.startGame each id; check console errors); (2) update PORTFOLIO-SCORECARD.md (agents table: add Q1 155K,
+  R3 265K, FX-LOOK 181K, FX-GAMES 228K, FX-CHAR 256K, FX-TOWN ?, CH 89K*, TOWN 62K*, F-snowman 35K*) + PORTFOLIO-INDEX
+  row; (3) "while you were away" report to Michael: what landed, R3 grade ~70% -> fixes since, open items (fonts from
+  Google CDN self-host decision; multiplayer/backend phase; DESIGN.md s7 refresh; real Chromebook fps test; teacher
+  should review ELA passages/answer keys).
+- Usage: 89% weekly at 17:37 (resets 20:00 UTC = ~15:00 local?); Fable 41%.
