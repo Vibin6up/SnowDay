@@ -75,39 +75,54 @@
   };
 
   /* ---------- Make a kid / closet ---------- */
-  // Each page is a list of rows. Row kinds: "name", "choice" (pills), "faces" (face pictures), "swatch" (colors).
+  // Each page is a list of rows. Row kinds: "name", "choice" (pills), "faces" (face pictures), "swatch" (colors),
+  // "thumbs" (pictures of the real kid wearing each option; frame = which part of the kid the picture shows).
   const PAGES = {
     name: { label: "Name", say: "Tap the letters to type your name.", rows: [{ kind: "name" }] },
     grade: { label: "Grade", say: "What grade are you in? Then pick what you want to practice.", rows: [
       { kind: "grade", label: "What grade are you in?" }, { kind: "subject", label: "What do you want to practice?" }] },
-    me: { label: "Me", say: "Pick boy or girl, and your skin.", rows: [
-      { kind: "choice", key: "type", label: "I am a", opts: [["boy", "Boy", "👦"], ["girl", "Girl", "👧"]] },
+    me: { label: "Me", say: "Pick boy or girl, and your skin.", view: "body", rows: [
+      { kind: "thumbs", key: "type", label: "I am a", frame: "bust", big: true, opts: [["boy", "Boy"], ["girl", "Girl"]] },
       { kind: "swatch", key: "skin", label: "Skin", colors: LOOK.skins }] },
-    face: { label: "Face", say: "Pick your eyes, eyebrows, nose, and smile.", rows: [
+    face: { label: "Face", say: "Pick your eyes, eyebrows, nose, and smile.", view: "face", rows: [
       { kind: "faces", key: "eyeStyle", label: "Eyes", opts: LOOK.eyeStyles },
       { kind: "swatch", key: "eyes", label: "Eye color", colors: LOOK.eyeColors },
       { kind: "faces", key: "brows", label: "Eyebrows", opts: LOOK.brows },
       { kind: "faces", key: "nose", label: "Nose", opts: LOOK.noses },
       { kind: "faces", key: "mouth", label: "Smile", opts: LOOK.mouths }] },
-    hair: { label: "Hair", say: "Pick your hair style and color.", rows: [
-      { kind: "choice", key: "hairStyle", label: "Style", opts: LOOK.hairStyles.map(([v, l]) => [v, l, ""]) },
+    hair: { label: "Hair", say: "Pick your hair style and color.", view: "head", rows: [
+      { kind: "thumbs", key: "hairStyle", label: "Style", frame: "head", opts: LOOK.hairStyles, over: { hat: "none" } },
       { kind: "swatch", key: "hair", label: "Color", colors: LOOK.hairColors }] },
-    clothes: { label: "Clothes", say: "Pick your shirt, jacket, pants, and boots.", rows: [
-      { kind: "swatch", key: "shirt", label: "Shirt", colors: LOOK.shirts },
-      { kind: "swatch", key: "jacket", label: "Jacket", colors: LOOK.jackets },
+    clothes: { label: "Clothes", say: "Pick your jacket, colors, pants, and boots.", view: "body", rows: [
+      { kind: "thumbs", key: "jacketStyle", label: "Jacket", frame: "torso", opts: LOOK.jacketStyles, over: { scarf: "none" } },
+      { kind: "swatch", key: "jacket", label: "Jacket color", colors: LOOK.jackets },
+      { kind: "swatch", key: "shirt", label: "Trim color", colors: LOOK.shirts },
       { kind: "swatch", key: "pants", label: "Snow pants", colors: LOOK.pants },
-      { kind: "swatch", key: "boots", label: "Boots", colors: LOOK.boots }] }
+      { kind: "swatch", key: "boots", label: "Boots", colors: LOOK.boots }] },
+    extras: { label: "Extras", say: "Pick a hat, a scarf, and your mittens.", view: "top", rows: [
+      { kind: "thumbs", key: "hat", label: "Hat", frame: "head", opts: LOOK.hats },
+      { kind: "thumbs", key: "scarf", label: "Scarf", frame: "bust", opts: LOOK.scarves },
+      { kind: "swatch", key: "mittens", label: "Mittens", colors: LOOK.mittens },
+      { kind: "note", text: "Hats and scarves use your trim color (Clothes)." }] }
   };
+  /* Where the camera sits for each page: [height it looks at, distance]. The kid stays left of the panel. */
+  const VIEWS = { body: [1.38, 6.6], top: [1.85, 4.3], head: [2.14, 3.5], face: [2.12, 3.0] };
+  function frameKid(snap) {
+    const E = SD.E, p = C.kid.root.position, v = VIEWS[PAGES[C.tab].view || "body"], wide = window.innerWidth / window.innerHeight > 1.15, d = v[1];
+    if (wide) { const off = d * 0.266; E.setCamera([p.x + off, v[0] + 0.12 + d * 0.065, p.z + d], [p.x + off, v[0], p.z], snap); }
+    else E.setCamera([p.x, v[0] + d * 0.17, p.z + d * 1.06], [p.x, v[0] - d * 0.17, p.z], snap);
+    C.kid.faceTo(0); C.view = C.tab;
+  }
   let C = null; // { draft, tabs, tab, kid, onDone, onCancel, editing }
 
   /**
    * Open the panel. o = { kid, player?, startTab?, onDone(draft), onCancel() }
-   * New player: Name → Grade & subject → Me → Face → Hair → Clothes (draft.grade, draft.subject). Closet (player given): Clothes, Hair, Face, Me.
+   * New player: Name → Grade & subject → Me → Face → Hair → Clothes (draft.grade, draft.subject). Then Extras. Closet (player given): Clothes, Extras, Hair, Face, Me.
    */
   UI.openCreator = function (o) {
     const editing = !!o.player;
     C = { editing, kid: o.kid, onDone: o.onDone, onCancel: o.onCancel,
-      tabs: editing ? ["clothes", "hair", "face", "me"] : ["name", "grade", "me", "face", "hair", "clothes"],
+      tabs: editing ? ["clothes", "extras", "hair", "face", "me"] : ["name", "grade", "me", "face", "hair", "clothes", "extras"], touched: {},
       draft: Object.assign({ name: editing ? o.player.name : "", grade: 3, subject: "both" }, editing ? o.player.look : o.kid.look) };
     C.tab = o.startTab || C.tabs[0];
     $("createTitle").textContent = editing ? "Change your look" : "Get ready for the snow";
@@ -117,16 +132,21 @@
   };
   UI.closeCreator = function () { $("create").hidden = true; C = null; };
 
+  const REACT = { type: "hop", hairStyle: "hop", hat: "hop", jacketStyle: "spin", jacket: "spin", scarf: "spin", pants: "hop", boots: "hop" };
   function setVal(key, v) {
-    C.draft[key] = v; A.unlock(); A.sfx.tap();
+    const same = C.draft[key] === v;
+    C.draft[key] = v; C.touched[key] = true; A.unlock(); A.sfx.tap();
+    // boy / girl suggests a hair style and a jacket, until the player has picked their own
+    if (key === "type" && !C.editing) { const d = SD.Kid.TYPE_DEFAULTS[v] || {}; Object.keys(d).forEach((k) => { if (!C.touched[k]) C.draft[k] = d[k]; }); }
     C.kid.setLook(C.draft);
-    if (key === "type" || key === "hairStyle" || key === "jacket") { C.kid.react("hop"); }
+    if (REACT[key] && !same && !(C.kid.act && C.kid.act.type === "spin")) C.kid.react(REACT[key]);
     renderPage();
   }
   function renderPage() {
     const page = PAGES[C.tab], box = $("cpages"); box.innerHTML = "";
     document.querySelectorAll("#ctabs .tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === C.tab)));
-    const wrap = document.createElement("div"); wrap.className = "cpage"; box.appendChild(wrap);
+    const wrap = document.createElement("div"); wrap.className = "cpage cpage-" + C.tab; box.appendChild(wrap);
+    if (C.view !== C.tab) frameKid(false);
     page.rows.forEach((row) => {
       if (row.label) { const h = document.createElement("h3"); h.className = "group-lbl"; h.textContent = row.label; wrap.appendChild(h); }
       if (row.kind === "name") {
@@ -142,6 +162,15 @@
       } else if (row.kind === "faces") {
         const R = document.createElement("div"); R.className = "opt-grid"; wrap.appendChild(R);
         row.opts.forEach(([v, label]) => { const b = document.createElement("button"); b.className = "tile"; b.setAttribute("aria-pressed", String(C.draft[row.key] === v)); b.appendChild(SD.Kid.faceThumb(C.draft, { [row.key]: v }, 96)); const s = document.createElement("span"); s.textContent = label; b.appendChild(s); b.onclick = () => setVal(row.key, v); R.appendChild(b); });
+      } else if (row.kind === "thumbs") {
+        const R = document.createElement("div"); R.className = "opt-grid pics" + (row.big ? " big" : ""); wrap.appendChild(R);
+        row.opts.forEach(([v, label]) => {
+          const b = document.createElement("button"); b.className = "tile pic"; b.setAttribute("aria-pressed", String(C.draft[row.key] === v));
+          const cv = document.createElement("canvas"); SD.Kid.snapInto(cv, Object.assign({}, C.draft, row.over, { [row.key]: v }), row.frame, row.big ? 160 : 128); b.appendChild(cv);
+          const s = document.createElement("span"); s.textContent = label; b.appendChild(s); b.onclick = () => setVal(row.key, v); R.appendChild(b);
+        });
+      } else if (row.kind === "note") {
+        const n = document.createElement("p"); n.className = "c-note"; n.textContent = row.text; wrap.appendChild(n);
       } else if (row.kind === "swatch") {
         const R = document.createElement("div"); R.className = "swatches"; wrap.appendChild(R);
         row.colors.forEach((c, i) => { const b = document.createElement("button"); b.className = "sw"; b.style.background = U.hex(c); b.setAttribute("aria-label", `${row.label} color ${i + 1}`); b.setAttribute("aria-pressed", String(C.draft[row.key] === i)); b.onclick = () => setVal(row.key, i); R.appendChild(b); });
@@ -387,7 +416,10 @@
     optRow("optFight", [[60, "1 minute"], [90, "1½ minutes"], [120, "2 minutes"]], (k) => S.fightRound === k, (k) => { S.fightRound = k; });
     optRow("optCalm", [[false, "Normal"], [true, "Calm mode (no snowballs thrown back; good for grades 1–2)"]], (k) => !!S.calmMode === k, (k) => { S.calmMode = k; });
     optRow("optCocoa", [[true, "Build drinks with marshmallows (math models)"], [false, "Pick the answer mug only"]], (k) => (S.cocoaBuild !== false) === k, (k) => { S.cocoaBuild = k; });
-    optRow("optSound", [["sound", "Sound effects"], ["readAloud", "Read questions aloud"], ["readChoices", "Read answer choices"]], (k) => S[k] !== false, (k) => { S[k] = S[k] === false; });
+    optRow("optSound", [["sound", "Sound effects"], ["music", "Music"], ["readAloud", "Read questions aloud"], ["readChoices", "Read answer choices"]], (k) => S[k] !== false, (k) => { S[k] = S[k] === false; });
+    if (!$("optMusicVol")) { const r = el("div", "opt-row"); r.id = "optMusicVol"; r.style.marginTop = "10px"; $("optSound").after(r); }
+    $("optMusicVol").hidden = S.music === false;
+    optRow("optMusicVol", [[0.2, "Music: quiet"], [0.35, "Music: normal"], [0.5, "Music: louder"]], (k) => (S.musicVolume || 0.35) === k, (k) => { S.musicVolume = k; });
     optRow("optRate", [[0.8, "Slow"], [0.93, "Normal"], [1.05, "Brisk"]], (k) => S.speechRate === k, (k) => { S.speechRate = k; A.say("This is how fast I will read.", true); });
     optRow("optQuality", [["auto", "Automatic"], ["low", "Fastest (older Chromebooks)"], ["high", "Sharpest"]], (k) => S.quality === k, (k) => { S.quality = k; SD.E.applyQuality(k); });
     renderVoices();
