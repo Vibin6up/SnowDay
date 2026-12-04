@@ -94,3 +94,7 @@ F-snowman: snowman.js | TOWN: town.js (new), town.css (new), main.js, index.html
   "800 40px SDDigits, Sniglet, sans-serif"; banner hear button lives on #banner (use ms=0 for repeatable prompts).
 - New APIs (W2): E.mat/E.vmat/E.soft opt `detail:true` (snow relief for ground/drifts); E.sunGlow; S.tree(s, variant 0-2);
   S.forest entries [x,z,scale,variant?]; S.SHADOW_DIR; S.mountains() ignores fog. Lone trees: use S.forest (consistent shadows).
+- New APIs (CH): new SD.Kid.Kid(look, {lod:1}) (~half triangles, same API); kid.emote(name), SD.Kid.EMOTES =
+  wave, cheer, clap, dance, thumbsup, hop, snowangel; LOOK adds jacketStyle, mittens, hat, scarf, hairStyle "bob".
+- (queue for game polish) sled: skip own scarf when kid.look.scarf !== "none"; cocoa HAIR_OK add "bob" + customers
+  {lod:1}; snowball foes + town remotes {lod:1}; main.js closeup() superseded by ui.js frameKid; DESIGN.md s7 refresh.
