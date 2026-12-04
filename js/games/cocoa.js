@@ -7,7 +7,7 @@
    Wrong: "Hmm, I ordered ___", the right mug glows, the customer still gets it and leaves smiling (no tip).
    Performance: all static scenery is merged into ONE vertex-colored mesh; answer tags share one canvas atlas;
    marshmallows are one InstancedMesh per cup; steam, hearts and string lights are Points; the warm light pools are one
-   mesh; pines are S.forest. Busiest moment (12-04, high tier): ~72 draw calls / ~41k triangles. Customers come from a pool of 4
+   mesh; pines are S.forest. Busiest moment (12-04 FIX5, high tier): ~81 draw calls / ~55k triangles (tree line, fences, ten-frame tray). Customers come from a pool of 4
    SD.Kid instances (one at the counter, two in line, one walking off; full detail: {lod:1} looks faceted this close; afro hair skipped: it reads as a giant tilted dome from the side). No allocations per frame.
    Answer tags and the order bubble use SDDigits/Andika 700 (Sniglet's 5/S and I/0 look alike). Wrong pick: cross badge on its tag;
    right mug: green (#2f8a57) glow + tick badge. Skill explains are HTML: decoded to text, then escaped once. */
@@ -25,6 +25,10 @@
   const CAM_POS = [1.0, 4.3, 11.2], CAM_LOOK = [0.95, 2.62, 0];   // a little right of the stand: room for a line of two
   const JAR = [2.62, 0.34], LANTERN_Y = 2.95;   // tip jar on the counter [x, z]; lanterns hang on the front posts
   const MENU = [-4.05, 1.55, 0.38], SNOWMAN = [-5.6, -2.9];   // A-frame menu [x, z, turn], snowman [x, z] (left of the menu, not behind it)
+  // build mode: a ten-frame tray hangs on the counter front (where the answer tags hang in pick mode), two ten-frames of
+  // 2 rows x 5, so 18 reads as "a full ten + 8" (R5 #2: a heap of 16 in the cup looked like 5)
+  const TRAY = { x: 0.05, y: 0.44, z: 0.585, w: 2.9, h: 0.725, m: 0.08, gap: 0.16 }, TRAY_CELL = (TRAY.w - 2 * TRAY.m - TRAY.gap) / 10;
+  const LINGER = [[5.5, 2.75, -0.55], [4.1, 2.35, -0.35]];   // the last two customers stay in the yard and clap at closing [x, z, face]
   const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) * (2 - 2 * k) / 2);
 
   /* ---------- merged static geometry (one draw call for the whole stand + backdrop) ---------- */
@@ -73,9 +77,16 @@
     const disc = (r, col, x, z, sx, sz) => B.add(new THREE.CircleGeometry(r, 20), col, M(x, 0.012, z, -Math.PI / 2, 0, 0, sx, sz, 1), null, false);
     const W = { light: 0xe9b77f, mid: 0xc98a55, dark: 0x8a5a35, top: 0xf3dcb6, cream: 0xfff3e0, red: 0xd93a48, white: 0xfff8f0 };
 
-    // trampled path to the counter (the ground + mountains are the shared S.ground / S.mountains, added beside this mesh)
-    for (let i = 0; i <= 8; i++) { const k = i / 8; disc(0.9, 0xe4eef9, U.lerp(SPOT.counter[0], SPOT.spawn[0] - 2, k), U.lerp(SPOT.counter[1], SPOT.spawn[1] - 1, k), 1.25, 0.8); }
-    disc(1.4, 0xe4eef9, 0.2, 1.6, 3.2, 0.7);
+    // shovelled path to the counter: packed blue-grey snow with banks thrown up on both sides (R5 #6: the stand floated on
+    // white). The ground + mountains are the shared S.ground / S.mountains, added beside this mesh.
+    const PATH = 0xb4c6e3, P0 = SPOT.counter, P1 = [SPOT.spawn[0] - 2, SPOT.spawn[1] - 1];
+    const pdx = P1[0] - P0[0], pdz = P1[1] - P0[1], plen = Math.hypot(pdx, pdz), pux = pdx / plen, puz = pdz / plen, pry = -Math.atan2(pdz, pdx);
+    for (let i = 0; i <= 8; i++) { const k = i / 8; disc(0.9, PATH, U.lerp(P0[0], P1[0], k), U.lerp(P0[1], P1[1], k), 1.2, 0.85); }
+    for (let i = 0; i < 7; i++) {
+      const k = (i + 0.6) / 7.2, cx = U.lerp(P0[0], P1[0], k), cz = U.lerp(P0[1], P1[1], k);
+      [-1, 1].forEach((s) => B.add(new THREE.SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2), C.snow, M(cx - puz * s * 1.2, 0, cz + pux * s * 1.2, 0, pry + (i % 2) * 0.15, 0, 0.62, 0.2 + (i % 3) * 0.04, 0.3), null, false));
+    }
+    disc(1.4, PATH, 0.2, 1.75, 3.3, 0.75);
     // snowbanks (the pines are the shared S.forest, added beside this mesh)
     [[-6.5, -3.5, 2.2, 0.7, 1.3], [7.8, -5.5, 2.6, 0.8, 1.4], [-4.5, -6.5, 1.6, 0.5, 1], [9.5, 1.5, 1.8, 0.55, 1.1], [-8, 1.5, 1.4, 0.5, 1]].forEach(([x, z, w, h, d]) =>
       B.add(new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), C.snow, M(x, 0, z, 0, 0, 0, w, h, d), null, false));
@@ -264,12 +275,15 @@
 
   /* ---------- HTML overlay (order bubble, marshmallow count, tap hint, flying coins) ---------- */
   const CSS = `
+body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
 #coLayer{position:fixed;inset:0;z-index:20;pointer-events:none;overflow:hidden}
 #coLayer .co-bub{position:absolute;left:0;top:0;width:max-content;max-width:min(470px,38vw);min-width:230px;padding:12px 18px 16px;background:#fff;border:4px solid var(--ink,#1d2b4f);border-radius:28px;box-shadow:0 6px 0 var(--ink,#1d2b4f);color:var(--ink,#1d2b4f);opacity:0;transition:opacity .2s;pointer-events:auto;will-change:transform}
 #coLayer .co-bub.show{opacity:1}
 #coLayer .co-bub::before,#coLayer .co-bub::after{content:"";position:absolute;left:34px;border-style:solid;border-color:transparent}
 #coLayer .co-bub::before{bottom:-30px;border-width:30px 26px 0 0;border-top-color:var(--ink,#1d2b4f)}
 #coLayer .co-bub::after{bottom:-21px;left:38px;border-width:23px 19px 0 0;border-top-color:#fff}
+#coLayer .co-bub.tr::before{left:auto;right:34px;border-width:30px 0 0 26px}
+#coLayer .co-bub.tr::after{left:auto;right:38px;border-width:23px 0 0 19px}
 #coLayer .co-bub.oops,#coLayer .co-bub.oops::after{background:#fff6d6;border-top-color:#fff6d6}
 #coLayer .co-bub.yum,#coLayer .co-bub.yum::after{background:#e4f8ec;border-top-color:#e4f8ec}
 #coLayer .co-bub.oops{background:#fff6d6}#coLayer .co-bub.yum{background:#e4f8ec}
@@ -316,10 +330,10 @@
     injectCss();
     const layer = document.createElement("div"); layer.id = "coLayer";
     layer.innerHTML = `<div class="co-bub"></div><div class="co-count"><span class="n">0</span><span class="l">🍡 mallows</span></div><div class="co-hint">👇 Tap!</div>`;
-    document.body.appendChild(layer);
+    document.body.appendChild(layer); document.body.classList.add("co-on");   // co-on: the 4 build buttons stay on one row
     const bubEl = layer.querySelector(".co-bub"), countEl = layer.querySelector(".co-count"), countN = countEl.querySelector(".n"), hintEl = layer.querySelector(".co-hint");
     const flyers = [];
-    ctx.cocoa = { cleanup() { layer.remove(); flyers.forEach((f) => f.remove()); if (A.hush) A.hush(); kid.root.position.y = 0; } };
+    ctx.cocoa = { cleanup() { layer.remove(); document.body.classList.remove("co-on"); flyers.forEach((f) => f.remove()); if (A.hush) A.hush(); kid.root.position.y = 0; if (kid.pose) kid.pose(null); } };
 
     // materials: share E.mat when it is still plain Lambert (vertex colors / instancing), else our own Lambert
     let vmat = E.mat(0xffffff, { vertexColors: true });
@@ -328,7 +342,15 @@
     if (mallowMat.type !== "MeshLambertMaterial") mallowMat = new THREE.MeshLambertMaterial({ color: 0xfffaf3 });
 
     /* ----- world ----- */
-    ctx.add(buildStatic(ctx, vmat)); ctx.add(ctx.Scenery.ground(80)); ctx.add(ctx.Scenery.mountains());   // the shared look (FX-LOOK)
+    // the shared look (FX-LOOK); mountains hazed toward a cool blue so their shade reads against the pale sky (R5 #6)
+    ctx.add(buildStatic(ctx, vmat)); ctx.add(ctx.Scenery.ground(80)); ctx.add(ctx.Scenery.mountains({ haze: 0xa8bfe6 }));
+    // a dark tree line behind the stand and split-rail fences either side: the stand no longer floats on white (R5 #6)
+    {
+      const row = [];
+      for (let i = 0; i < 11; i++) { const x = -17 + i * 3.3 + Math.sin(i * 2.3) * 0.6; row.push([x, -8.2 - (i % 3) * 0.9 + Math.cos(i * 1.7) * 0.4, 1.65 + (i % 4) * 0.14]); }
+      ctx.add(ctx.Scenery.forest(row));
+      if (ctx.Scenery.fence) [[-8.4, -4.1, 6.2, 0.08], [8.7, -3.6, 7.5, -0.1]].forEach(([x, z, len, ry]) => { const f = ctx.Scenery.fence(len); f.position.set(x, 0, z); f.rotation.y = ry; ctx.add(f); });
+    }
     ctx.add(ctx.Scenery.forest([[-9, -6, 1.3, 0], [-12.5, -2, 1.1, 1], [-7.5, -11, 1.5, 2], [-15, -8, 1.3, 0], [9.5, -8.5, 1.4, 1], [14, -4.5, 1.2, 0], [6.5, -13, 1.6, 2], [17, -10, 1.3, 1], [-10, 4, 1.0, 2], [-18, 2, 1.4, 0]]));
     ctx.add(ctx.Scenery.shadows([[-0.05, -0.55, 3.5, 1.5], [MENU[0], MENU[1] - 0.2, 0.95, 0.5], [SNOWMAN[0], SNOWMAN[1], 0.7], [4.55, 0, 0.22], [6.1, 0.75, 0.22], [7.6, 1.6, 0.22]]));
     // warm light: soft pools on the back wall, the counter and the snow, halos round the lanterns (ONE mesh, one texture)
@@ -402,6 +424,29 @@
     const bowlHit = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.4, 1.4), hitMat); bowlHit.position.set(BOWL_X, COUNTER_Y + 0.4, 0.3); bowlHit.visible = false; ctx.add(bowlHit);
     const cupHit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.9, 1.4), hitMat); cupHit.position.set(CUP_X, COUNTER_Y + 0.5, 0.3); cupHit.visible = false; ctx.add(cupHit);
     const buildHits = [bowlHit, cupHit];
+    // ten-frame tray on the counter front (build mode only): one textured plane + one InstancedMesh of 20 marshmallows
+    const trayTex = E.canvasTex(1024, 256, (g) => {
+      const ppu = 1024 / TRAY.w, m = TRAY.m * ppu, gp = TRAY.gap * ppu, cw = TRAY_CELL * ppu, fw = cw * 5, top = (256 - cw * 2) / 2;
+      rr(g, 2, 2, 1020, 252, 34); g.fillStyle = "#5a3a22"; g.fill();
+      rr(g, 9, 9, 1006, 238, 28); g.fillStyle = "#c98a55"; g.fill();
+      for (let f = 0; f < 2; f++) {
+        const x0 = m + f * (fw + gp);
+        rr(g, x0 - 7, top - 7, fw + 14, cw * 2 + 14, 16); g.fillStyle = "#1d2b4f"; g.fill();
+        for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++) { rr(g, x0 + c * cw + 4, top + r * cw + 4, cw - 8, cw - 8, 10); g.fillStyle = f ? "#9fb3d6" : "#a9b8d4"; g.fill(); }
+      }
+    });
+    const tray = new THREE.Mesh(new THREE.PlaneGeometry(TRAY.w, TRAY.h), new THREE.MeshBasicMaterial({ map: trayTex }));
+    tray.position.set(TRAY.x, TRAY.y, TRAY.z); tray.visible = false; ctx.add(tray);
+    const trayGeo = E.geo("co.traymallow", () => new THREE.BoxGeometry(0.19, 0.17, 0.12));
+    const trayInst = new THREE.InstancedMesh(trayGeo, mallowMat, MAX_BUILD); trayInst.frustumCulled = false; trayInst.count = 0; trayInst.visible = false; ctx.add(trayInst);
+    /** World position of tray cell i (0-9 fill the left ten-frame row by row, 10-19 the right one). */
+    const cellPos = (i, out) => {
+      const f = i >= 10 ? 1 : 0, j = i % 10, r = j >= 5 ? 1 : 0, c = j % 5;
+      return out.set(TRAY.x - TRAY.w / 2 + TRAY.m + f * (5 * TRAY_CELL + TRAY.gap) + (c + 0.5) * TRAY_CELL, TRAY.y + TRAY_CELL * (r ? -0.5 : 0.5), TRAY.z + 0.07);
+    };
+    const tsZero = new THREE.Vector3(0.001, 0.001, 0.001);
+    const placeCell = (i) => { cellPos(i, tv); te.set(0.1, 0.12 * ((i * 7) % 3 - 1), 0.08 * ((i * 5) % 3 - 1)); tq.setFromEuler(te); tm.compose(tv, tq, ts); trayInst.setMatrixAt(i, tm); };
+    for (let i = 0; i < MAX_BUILD; i++) placeCell(i);
 
     // green glow halo behind the right mug
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: softDot(E, 128, "rgba(47,138,87,.8)", "rgba(47,138,87,0)"), transparent: true, depthWrite: false }));
@@ -476,7 +521,7 @@
 
     /* ----- per-frame ----- */
     const HOLD_DOWN = 0.19, HOLD_FWD = 0.2, holdV = new THREE.Vector3();   // held mug / cup: half its height, mitten to its middle
-    const pv = new THREE.Vector3(), sp = { x: 0, y: 0, behind: false }, last = { bx: -1, by: -1, cx: -1, cy: -1, hx: -1, hy: -1 };
+    const pv = new THREE.Vector3(), sp = { x: 0, y: 0, behind: false }, last = { tr: null, bx: -1, by: -1, cx: -1, cy: -1, hx: -1, hy: -1 };
     let bubTarget = null, bubH = 120, bubW = 300, haloOn = null, haloT = 0;
     function toScr(x, y, z) { pv.set(x, y, z); return E.toScreen(pv, sp); }   // fills sp (no allocation)
     let shiftT = 0, lastMin = -1;
@@ -534,14 +579,20 @@
       if (haloOn) { haloT += dt; halo.position.set(haloOn.position.x, haloOn.position.y + 0.32, haloOn.position.z - 0.06); halo.scale.setScalar(1 + Math.sin(haloT * 6) * 0.1); halo.quaternion.copy(E.camera.quaternion); }
       // overlay positions (only touch the DOM when something moved a pixel)
       if (bubTarget) {
-        const p = bubTarget.root.position, s = toScr(p.x, 2.85, p.z);
-        let x = s.x - 52, y = s.y - bubH - 8;
-        x = Math.max(12, Math.min(window.innerWidth - bubW - 12, x)); y = Math.max(92, y);
+        // the bubble's tail tip sits just above the customer's head; a bubble too tall for the room above grows up and to the
+        // left (over the awning) instead of down over the heads in the line (R5 #4)
+        const p = bubTarget.root.position, s = toScr(p.x, BUB_HEAD, p.z);
+        let x = s.x - 52, y = s.y - bubH - BUB_TAIL;
+        if (y < BUB_TOP) { y = BUB_TOP; x = s.x - bubW + 52; }
+        x = Math.max(12, Math.min(window.innerWidth - bubW - 12, x));
         x = Math.round(x); y = Math.round(y);
-        if (x !== last.bx || y !== last.by) { last.bx = x; last.by = y; bubEl.style.transform = "translate(" + x + "px," + y + "px)"; }
+        if (x !== last.bx || y !== last.by) {
+          last.bx = x; last.by = y; bubEl.style.transform = "translate(" + x + "px," + y + "px)";
+          const tr = s.x - x > bubW / 2; if (tr !== last.tr) { last.tr = tr; bubEl.classList.toggle("tr", tr); }
+        }
       }
       if (cur && cur.mode === "build" && cur.cup) {
-        const o = cur.cup.position, s = toScr(o.x, o.y + 1.62, o.z), x = Math.round(s.x), y = Math.round(s.y);
+        const o = cur.cup.position, s = toScr(o.x, o.y + 1.5, o.z), x = Math.round(s.x), y = Math.round(s.y);
         if (x !== last.cx || y !== last.cy) { last.cx = x; last.cy = y; countEl.style.transform = "translate(" + x + "px," + y + "px)"; }
         const h = toScr(BOWL_X, COUNTER_Y + 1.05, MUG_Z), hx = Math.round(h.x), hy = Math.round(h.y);
         if (hx !== last.hx || hy !== last.hy) { last.hx = hx; last.hy = hy; hintEl.style.transform = "translate(" + hx + "px," + hy + "px)"; }
@@ -557,11 +608,21 @@
     function chips() { ctx.chips([{ id: "cust", icon: "🧑", value: served + "/" + SHIFT, label: "served" }, { id: "tips", icon: "🪙", value: tips, label: "tips" }, { id: "clock", icon: "🕒", value: clockStr() }]); }
 
     /* ----- bubble ----- */
+    const BUB_HEAD = 2.85, BUB_TAIL = 36, BUB_TOP = 92;   // anchor height over the customer, tail height (px), HUD clearance (px)
+    /** Make a tall bubble fit above the customer's head: widen it first, then shrink its picture. */
+    function fitBubble(c) {
+      const p = c.kid.root.position, s = toScr(p.x, BUB_HEAD, p.z), avail = s.y - BUB_TAIL - BUB_TOP;
+      if (avail <= 0 || bubEl.offsetHeight <= avail) return;
+      bubEl.style.maxWidth = "min(620px,46vw)";
+      const over = bubEl.offsetHeight - avail, pic = bubEl.querySelector(".co-body svg, .co-body img");
+      if (over > 0 && pic) pic.style.maxHeight = Math.max(64, pic.getBoundingClientRect().height - over) + "px";
+    }
     function bubble(c, html, cls) {
       if (!c) { bubEl.classList.remove("show"); bubTarget = null; return; }
       bubEl.className = "co-bub" + (cls ? " " + cls : ""); bubEl.innerHTML = html;
       const spk = bubEl.querySelector(".co-spk");
       if (spk) spk.onclick = (e) => { e.stopPropagation(); sfx("tap"); say(bubEl.dataset.say, true); };
+      bubEl.style.maxWidth = ""; fitBubble(c); last.tr = null;
       bubH = bubEl.offsetHeight; bubW = bubEl.offsetWidth; bubTarget = c.kid; last.bx = -1;
       requestAnimationFrame(() => { if (ctx.alive) { bubH = bubEl.offsetHeight; bubW = bubEl.offsetWidth; last.bx = -1; bubEl.classList.add("show"); } });
     }
@@ -640,52 +701,61 @@
       tags.visible = false; haloOn = null; halo.visible = false;
     }
 
-    /* ----- build it: marshmallows into the big cup ----- */
-    let fly = -1, flyT = 0;
+    /* ----- build it: marshmallows onto the ten-frame tray (and into the big cup) ----- */
+    const flyQ = [];   // marshmallows on their way from the bowl to a tray cell: {i, t}
     function setupBuild() {
       const cup = cups.find((x) => x.userData.free); cup.userData.free = false; cup.userData.moving = false;
       cup.position.set(CUP_X, COUNTER_Y, MUG_Z); cup.rotation.set(0, -0.4, 0); cup.scale.setScalar(0.01); cup.visible = true;
       cup.userData.inst.count = 0; cur.cup = cup; cur.count = 0; cur.mugs = [];
       tween(0.3, (k) => cup.scale.setScalar(Math.max(0.01, k))); sfx("pop");
       bowl.visible = true; bowl.scale.setScalar(1);
+      flyQ.length = 0; for (let i = 0; i < MAX_BUILD; i++) placeCell(i);
+      trayInst.count = 0; trayInst.instanceMatrix.needsUpdate = true; trayInst.visible = true; tray.visible = true;
+      tray.scale.set(1, 0.01, 1); tween(0.3, (k) => tray.scale.set(1, Math.max(0.01, ease(k)), 1));
       countN.textContent = "0"; countEl.className = "co-count show"; hintEl.classList.add("show"); last.cx = last.hx = -1;
       ctx.actions([
         { label: "↩️ Undo", kind: "white", onClick: () => { if (!cur || !cur.waiting || cur.count <= 0) return; setCount(cur.count - 1); } },
-        { label: "🍡 Add one", kind: "white", onClick: () => addMallow() },
+        { label: "🍡 Add 1", kind: "white", onClick: () => addMallow(1) },
+        { label: "🍡 Add 5", kind: "white", onClick: () => addMallow(5) },
         { label: "Serve ☕", kind: "green", onClick: () => { if (!cur || !cur.waiting) return; if (!cur.count) { ctx.banner("Add some marshmallows first!", 2000); hintEl.classList.add("show"); return; } cur.resolve(cur.count); } }
       ]);
     }
+    function snapFlies() { if (!flyQ.length) return; flyQ.forEach((f) => placeCell(f.i)); flyQ.length = 0; trayInst.instanceMatrix.needsUpdate = true; }
     function setCount(n) {
-      const inst = cur.cup.userData.inst;
-      if (fly >= 0) { snapFly(); }
-      cur.count = n; inst.count = n; countN.textContent = String(n);
+      snapFlies();
+      cur.count = n; cur.cup.userData.inst.count = n; trayInst.count = n; countN.textContent = String(n);
       countEl.classList.remove("bump"); void countEl.offsetWidth; countEl.classList.add("bump");
     }
-    function snapFly() {
-      const inst = cur.cup.userData.inst, s = SPOTS[fly];
-      te.set(0.25 * (fly % 3 - 1), s[3], 0.2); tq.setFromEuler(te); tv.set(s[0], s[1], s[2]); tm.compose(tv, tq, ts); inst.setMatrixAt(fly, tm); inst.instanceMatrix.needsUpdate = true; fly = -1;
-    }
-    function addMallow() {
+    function addMallow(k) {
       if (!cur || !cur.waiting || cur.mode !== "build") return;
-      if (cur.count >= MAX_BUILD) { sfx("wrong"); ctx.banner("The cup is full! " + MAX_BUILD + " is the most.", 1800); return; }
+      const add = Math.min(k || 1, MAX_BUILD - cur.count);
+      if (add <= 0) { sfx("wrong"); ctx.banner("The tray is full! " + MAX_BUILD + " is the most.", 1800); return; }
       sfx("pop"); hintEl.classList.remove("show");
-      setCount(cur.count + 1);
-      fly = cur.count - 1; flyT = 0;
-      bowl.scale.set(1.08, 0.92, 1.08); tween(0.15, (k) => bowl.scale.set(1.08 - 0.08 * k, 0.92 + 0.08 * k, 1.08 - 0.08 * k));
+      const c0 = cur.count; setCount(c0 + add);
+      for (let j = 0; j < add; j++) { flyQ.push({ i: c0 + j, t: -j * 0.3 }); tm.compose(tv.set(0, -50, 0), tq.identity(), tsZero); trayInst.setMatrixAt(c0 + j, tm); }
+      trayInst.instanceMatrix.needsUpdate = true;
+      bowl.scale.set(1.08, 0.92, 1.08); tween(0.15, (q) => bowl.scale.set(1.08 - 0.08 * q, 0.92 + 0.08 * q, 1.08 - 0.08 * q));
     }
-    // the newest marshmallow arcs from the bowl into the cup (cup-local coordinates)
+    // each new marshmallow arcs from the bowl down to its tray cell (world coordinates)
+    const flyFrom = new THREE.Vector3(), flyTo = new THREE.Vector3();
     ctx.every((dt) => {
-      if (fly < 0 || !cur || !cur.cup) return;
-      flyT += dt / 0.28; const k = Math.min(1, flyT), s = SPOTS[fly], cup = cur.cup;
-      if (k >= 1) { snapFly(); if (!cup.userData.moving) tween(0.16, (q) => { const sq = Math.sin(q * Math.PI) * 0.07; cup.scale.set(1 + sq, 1 - sq, 1 + sq); }); return; }
-      // bowl position in cup-local coordinates (undo the cup's y rotation), then arc to the spot
-      const ox = BOWL_X - cup.position.x, oz = MUG_Z - cup.position.z, a = -cup.rotation.y, ca = Math.cos(a), sa = Math.sin(a);
-      const bx = ox * ca + oz * sa, bz = -ox * sa + oz * ca, by = 0.55;
-      te.set(k * 4, k * 3, 0); tq.setFromEuler(te);
-      tv.set(bx + (s[0] - bx) * k, by + (s[1] - by) * k + Math.sin(k * Math.PI) * 0.7, bz + (s[2] - bz) * k); tm.compose(tv, tq, ts);
-      cup.userData.inst.setMatrixAt(fly, tm); cup.userData.inst.instanceMatrix.needsUpdate = true;
+      if (!flyQ.length) return;
+      flyFrom.set(BOWL_X, COUNTER_Y + 0.5, MUG_Z + 0.1);
+      for (let n = flyQ.length - 1; n >= 0; n--) {
+        const f = flyQ[n]; f.t += dt / 0.32;
+        if (f.t < 0) continue;
+        if (f.t >= 1) { placeCell(f.i); flyQ.splice(n, 1); continue; }
+        const k = f.t; cellPos(f.i, flyTo);
+        te.set(k * 4, k * 3, 0); tq.setFromEuler(te);
+        tv.set(flyFrom.x + (flyTo.x - flyFrom.x) * k, flyFrom.y + (flyTo.y - flyFrom.y) * k + Math.sin(k * Math.PI) * 0.6, flyFrom.z + (flyTo.z - flyFrom.z) * k);
+        tm.compose(tv, tq, ts); trayInst.setMatrixAt(f.i, tm);
+      }
+      trayInst.instanceMatrix.needsUpdate = true;
     });
-    function endBuild() { countEl.classList.remove("show"); hintEl.classList.remove("show"); bowl.visible = false; }
+    function endBuild() {
+      countEl.classList.remove("show"); hintEl.classList.remove("show"); bowl.visible = false; snapFlies(); trayInst.visible = false;
+      tween(0.25, (k) => tray.scale.set(1, Math.max(0.01, 1 - k), 1)).then(() => { if (!cur || cur.mode !== "build" || cur.answered) { tray.visible = false; trayInst.visible = false; } });
+    }
 
     /* ----- serving ----- */
     async function serve(o, c) {
@@ -718,7 +788,8 @@
     /* ----- one order ----- */
     async function takeOrder(c, i) {
       const q = nextQ();
-      const bv = buildValue(q);
+      let bv = buildValue(q);
+      if (bv && !cups.some((x) => x.userData.free)) bv = 0;   // both cups still in customers' hands: pick the mug instead
       cur = { q, c, mode: bv ? "build" : "pick", value: bv, waiting: false, mugs: [] };
       kid.faceTo(KID_FACE);
       if (cur.mode === "pick") setupPick(q); else setupBuild();
@@ -776,7 +847,7 @@
         else {
           haloOn = cur.cup; haloT = 0; halo.visible = true;
           countEl.classList.add("right");
-          while (ctx.alive && cur.count !== cur.value) { setCount(cur.count + (cur.count < cur.value ? 1 : -1)); if (fly >= 0) snapFly(); sfx("tick"); await ctx.wait(0.09); }
+          while (ctx.alive && cur.count !== cur.value) { setCount(cur.count + (cur.count < cur.value ? 1 : -1)); sfx("tick"); await ctx.wait(0.09); }
         }
         await ctx.wait(Math.min(6, 2.6 + exText.length * 0.035));
         haloOn = null; halo.visible = false;
@@ -814,17 +885,21 @@
     spawn();
     ctx.wait(1.4).then(() => spawn());
     ctx.wait(3.0).then(() => spawn());
+    const lingerers = [];
     for (let i = 0; i < SHIFT; i++) {
       if (!line.length && !spawn()) { await ctx.wait(0.5); i--; continue; }
       const c = line[0];
       await c.arrive;
       await walk(c.kid, SPOT.counter[0], SPOT.counter[1]);
       c.kid.faceTo(FACE_COUNTER); sfx("jingle"); c.kid.react("wave");
+      kid.faceTo(0.45); kid.react("wave");   // the player waves hello to every new customer (R5 #5)
       await ctx.wait(0.5);
       await takeOrder(c, i);
       line.shift(); shuffleUp();
-      // the next customer joins the line once this one is off screen (keeps at most 4 kids drawn)
-      leave(c).then(() => spawn());
+      // the next customer joins the line once this one is off screen (keeps at most 4 kids drawn); the last two stay in
+      // the yard with their cocoa and clap at closing time (R5 #5: the shift used to end on an empty yard)
+      if (i >= SHIFT - 2) lingerers.push(c), walk(c.kid, LINGER[SHIFT - 1 - i][0], LINGER[SHIFT - 1 - i][1]).then(() => c.kid.faceTo(LINGER[SHIFT - 1 - i][2]));
+      else leave(c).then(() => spawn());
       kid.faceTo(KID_FACE);
       await walk(kid, KID_X, KID_Z);
       kid.faceTo(KID_FACE);
@@ -833,7 +908,15 @@
     // closing time: the board flips to "Sold out!", the kid cheers, the jar's tips fly up to the coin counter
     closed = true; drawMenu(menuTex.sdCanvas.getContext("2d"), 256, 320, true); menuTex.needsUpdate = true;
     tween(0.4, (k) => { menu.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.12); });
-    kid.react("cheer"); sfx("cheer"); heartBurst(KID_X, KID_Y + 2.15, KID_Z);
+    kid.faceTo(KID_FACE); kid.react("cheer", { hold: true }); sfx("cheer"); heartBurst(KID_X, KID_Y + 2.15, KID_Z);
+    (async () => { for (let n = 0; n < 6 && ctx.alive; n++) { await ctx.wait(1.3); if (ctx.alive) kid.react("cheer", { hold: true }); } })();
+    // the customers still in the yard finish their cocoa and clap
+    lingerers.forEach((c, j) => (async () => {
+      await ctx.wait(0.2 + j * 0.25);
+      const o = c.held;
+      if (o) { const s0 = o.scale.x; await tween(0.2, (k) => o.scale.setScalar(Math.max(0.01, s0 * (1 - k)))); if (c.held === o) { c.held = null; release(o); } }
+      for (let n = 0; n < 5 && ctx.alive; n++) { if (!c.kid.goal) c.kid.react(n % 3 === 2 ? "hop" : "clap"); await ctx.wait(1.5); }
+    })());
     ctx.banner(right === SHIFT ? "Perfect shift! Every order right!" : "Shift over! Great job!", 2600);
     if (tips > 0) { await ctx.wait(0.5); jarBounce(); sfx("sparkle"); flyCoin(Math.min(8, tips / TIP * 2)); }
     await ctx.wait(tips > 0 ? 2.1 : 2.4);
