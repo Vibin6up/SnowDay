@@ -147,3 +147,33 @@ Findings: REVIEW-R3.md. After these: commit each, one short re-check, final repo
 - Open request from FX-TOWN for kid.js: a lighter far Kid (~800 tris, 4-5 calls) so the town can show 8-10 full remotes again (cap is 6 now; 16-remote view is 55-60k tris). Only matters for the multiplayer phase.
 - Town chunks cull at 52 units while fog reaches 150: possible pop-in far down the street. Small, not yet seen in shots.
 - Scorecard updated (27 cards, ~5.0M subagent tokens, ~10% of the weekly limit).
+
+## RIDES feature (Michael 12-04 ~17:55 UTC): buyable "vehicles" that make the kid faster in town
+Michael: "ice skates, skis, snowboard, snowmobile (expensive, a lot of effort, double speed). Each upgraded vehicle a little faster for getting around town."
+Two cards run in parallel against this contract. Neither edits the other's files.
+
+**Catalog (owned by RIDE-ART in `js/core/rides.js`; prices and speeds live ONLY here)**
+| id | name | price (coins) | town speed | buy rule |
+|---|---|---|---|---|
+| boots | Boots | 0 (everyone owns) | 1.0x | default |
+| skates | Ice Skates | 30 | 1.15x | - |
+| skis | Skis | 80 | 1.3x | must own skates |
+| snowboard | Snowboard | 160 | 1.5x | must own skis |
+| snowmobile | Snowmobile | 400 | 2.0x | must own snowboard |
+Games pay ~10-20 coins each, so the snowmobile is ~670 coins of ladder (~40-50 games): the "lot of effort".
+
+**API (RIDE-ART builds; RIDE-SHOP codes against it and guards with `if (SD.Rides)` / `if (kid.setRide)` until it lands)**
+- `SD.Rides.LIST` = `[{ id, name, icon (emoji), price, speed, needs (id|null), blurb }]` in ladder order. `SD.Rides.get(id)`, `SD.Rides.speed(id)` (1 for unknown/null).
+- `kid.setRide(id)`: "boots"/null/undefined = on foot. Attaches the ride model under the kid and swaps the walk/idle pose for the ride's own (skates: glide stride; skis: pole push; snowboard: side stance, sway, carve lean; snowmobile: seated, hands on bars, body lean in turns, idle bob). Driven by `kid.walk` and the kid's real step speed, must look right from 0 up to 2x town speed (~8.6 u/s). `kid.ride` = current id. Emotes still play (dismount look is fine, or upper-body only).
+- `SD.Rides.thumb(id, size)` -> data URL of a small 3D render of the ride (for shop cards), cached.
+- Budgets: a ride adds at most 2 draw calls and ~1.5k triangles (snowmobile), skates/skis/board <= 400. Merged vertex-coloured meshes via E.merge/E.vmat, soft shading like the kid. No downloaded assets.
+
+**Shop, saving, town (RIDE-SHOP)**
+- Save (`save.js`): owned rides as `"ride:<id>"` in `player.owned`; equipped in `player.equip.ride`. `S.buy(itemId, price)` -> true/false (enough coins; deducts; persists; does not count as earned coins in daily stats). `S.ownsRide(id)` (boots always true).
+- Closet (`ui.js`, `css/style.css`): a "Rides" tab in the closet (not the new-player creator). One card per ride: thumbnail, name, speed as arrows/"2x faster", price chip, Buy / Wear / Wearing states, locked cards say "Get Skis first". Buy asks once ("Buy Skis for 80 coins?" Yes / Not yet). The closet kid preview shows the ride while the Rides tab is open (or while one is equipped). Read-aloud names like the other tabs.
+- Town (`town.js`): enter() applies `player.equip.ride` with kid.setRide and multiplies the walk speed (base 4.3) and the drag-steer clamp by `SD.Rides.speed`; exit() calls kid.setRide(null). A **Ride Shop** in town (small stand with skis/board in a rack, near home on the street) with a map pin; tapping it walks there and opens the closet on the Rides tab. Camera follow keeps up at 2x.
+- Games never show the ride (town exit clears it). Results/coins unchanged.
+- Audio (`audio.js`): `sfx.buy` (cha-ching sparkle) and a soft snowmobile hum that follows speed while moving (quiet, ducked under speech; off when sound is off).
+- `main.js`: `openCloset(startTab)` passes the tab through.
+
+**Ownership while these run:** RIDE-ART owns `js/core/rides.js` (new) and `js/core/kid.js`. RIDE-SHOP owns `js/core/save.js`, `js/core/ui.js`, `js/core/town.js`, `js/core/audio.js`, `js/main.js`, `css/style.css`, `css/town.css`, `index.html` (adds `<script src="js/core/rides.js">` right after kid.js).
