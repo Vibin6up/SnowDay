@@ -386,20 +386,49 @@
     return { g: geo, m: new THREE.Matrix4().compose(d, new THREE.Quaternion().setFromUnitVectors(E.UP, up), typeof s === "number" ? new V3(s, s, s) : new V3(s[0], s[1], s[2])), o: [d.x, d.y, d.z] };
   }
   const spikeGeo = () => G("spike", () => { const g = new THREE.ConeGeometry(0.14, 0.27, LOD > 1 ? 4 : 7, 1, true); g.translate(0, 0.08, 0); return g; });
-  /* a tube along a curve in the y-z plane (ponytail): a short high tail that lifts a little above the crown (so it
-     shows from the front as well), swells, then hangs down close behind the head and tapers to a point at about
-     chin height (a longer or higher one reads as a huge S from the side) */
-  const TAIL = [[0.27, -0.27], [0.52, -0.52], [0.1, -0.64], [-0.33, -0.47]], TAIL_LOW = [[-0.14, -0.33], [-0.2, -0.6], [-0.42, -0.62], [-0.64, -0.42]];   // low: comes out under a beanie
-  const tailGeo = (low) => G("tail3" + (low ? "L" : ""), () => {
-    const P = low ? TAIL_LOW : TAIL, c = new V3(), t = new V3();
-    const bez = (v, out, k) => { const m = 1 - v; out.set(0, m * m * m * P[0][k] + 3 * m * m * v * P[1][k] + 3 * m * v * v * P[2][k] + v * v * v * P[3][k], 0); return out.y; };
-    return surf(9, 12, (u, v, out) => {
+  /* The ponytail: a tube along a curve. A short high tail that lifts a little above the crown, swells, then hangs down
+     close behind the head to about chin height and ends ROUND (a longer or higher one reads as a huge S from the side;
+     a needle tip reads as a wedge from behind, the snowball fight's view). It swings a little to one side, so it is not
+     a flat symmetric blob from behind and shows past the jaw from the front. low: comes out under a beanie and lies
+     toward the shoulder. Shading is baked in (a "color" attribute, E.merge multiplies it in): light along the outer
+     ridge, dark at the root, the rims and underneath, so the tail has volume against hair of the same color. */
+  const TAIL = [[0.27, -0.27], [0.55, -0.5], [0.14, -0.67], [-0.31, -0.48]], TAIL_LOW = [[-0.14, -0.33], [-0.2, -0.6], [-0.42, -0.62], [-0.64, -0.4]];
+  const tailAt = (low, v, out) => {
+    const P = low ? TAIL_LOW : TAIL, m = 1 - v, b = (k) => m * m * m * P[0][k] + 3 * m * m * v * P[1][k] + 3 * m * v * v * P[2][k] + v * v * v * P[3][k];
+    return out.set((low ? 0.17 : 0.075) * sstep(0.2, 1, v), b(0), b(1));
+  };
+  const TAIL_CAP = 0.87;      // the last part of the curve is the round end
+  const tailR = (v) => (0.08 + 0.085 * sstep(0.04, 0.4, v)) * (1 - 0.3 * Math.pow(sstep(0.45, 1, v), 1.3)) * (v > TAIL_CAP ? Math.sqrt(Math.max(0, 1 - Math.pow((v - TAIL_CAP) / (1 - TAIL_CAP), 2))) : 1);
+  const tailGeo = (low) => G("tail4" + (low ? "L" : ""), () => {
+    const c = new V3(), a = new V3(), b = new V3(), t = new V3(), nu = LOD > 1 ? 4 : LOD ? 7 : 10, nB = LOD > 1 ? 3 : LOD ? 6 : 9, vs = [];
+    for (let i = 0; i <= nB; i++) vs.push(i / nB * TAIL_CAP);
+    (LOD ? [0.95, 1] : [0.925, 0.97, 1]).forEach((v) => vs.push(v));
+    const g = surf(nu, vs.length - 1, (u, v, out) => {
       v = U.clamp(v, 0, 1);
-      const y = bez(v, c, 0), z = bez(v, c, 1), e = 0.01, dy = bez(Math.min(1, v + e), c, 0) - bez(Math.max(0, v - e), c, 0), dz = bez(Math.min(1, v + e), c, 1) - bez(Math.max(0, v - e), c, 1), l = Math.hypot(dy, dz) || 1;
-      const r = v < 0.12 ? lerp(0.075, 0.085, v / 0.12) : (0.085 + 0.05 * sstep(0.12, 0.34, v)) * (1 - Math.pow(sstep(0.3, 1, v), 1.5)) + 0.004, ph = u * TAU;
-      t.set(0, -dz / l, dy / l);       // across the curve, in its plane
-      out.set(Math.cos(ph) * r * 1.12, y + Math.sin(ph) * r * t.y, z + Math.sin(ph) * r * t.z);
-    });
+      tailAt(low, v, c); tailAt(low, Math.min(1, v + 0.01), a); tailAt(low, Math.max(0, v - 0.01), b); a.sub(b);
+      const l = Math.hypot(a.y, a.z) || 1, r = tailR(v), ph = u * TAU;
+      t.set(0, -a.z / l, a.y / l);       // across the curve, toward the outside of its bend
+      out.set(c.x + Math.cos(ph) * r * 1.16, c.y + Math.sin(ph) * r * 0.94 * t.y, c.z + Math.sin(ph) * r * 0.94 * t.z);
+    }, { vs });
+    const uv = g.attributes.uv, col = new Float32Array(uv.count * 3);
+    for (let i = 0; i < uv.count; i++) {
+      const u = uv.getX(i), v = 1 - uv.getY(i), s = Math.sin(u * TAU);
+      const k = (0.84 + 0.2 * s + 0.3 * Math.exp(-Math.pow((v - 0.5) / 0.22, 2)) * Math.max(0, s) + (LOD > 1 ? 0 : 0.05 * Math.sin(u * TAU * 3 + v * 4))) * (0.66 + 0.34 * sstep(0, 0.16, v)) * (1 - 0.14 * sstep(0.75, 1, v));
+      col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k;
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    return g;
+  });
+  /* the hair shell of a ponytail, with a soft shadow where the tail lies on it (so the tail stands out from behind) */
+  const tailShellGeo = (girl, low) => G("hair.ponytail.sh" + girl + (low ? "L" : ""), () => {
+    const g = shellGeo("ponytail", girl).clone(), pos = g.attributes.position, col = new Float32Array(pos.count * 3), p = new V3(), c = new V3();
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i); let d = 9;
+      for (let j = 1; j <= 12; j++) { const v = j / 12; d = Math.min(d, tailAt(low, v, c).distanceTo(p) - tailR(Math.min(v, TAIL_CAP)) * 1.1); }
+      col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 0.6 + 0.4 * sstep(-0.02, 0.19, d);
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    return g;
   });
   const braidGeo = (s) => G("braid" + s, () => surf(6, 9, (u, v, out) => {
     v = U.clamp(v, 0, 1);
@@ -417,8 +446,12 @@
     if (style === "curly" && !far) [[0.05, 0.98, 0.15], [0.55, 1.06, 0.14], [-0.5, 1.04, 0.14], [1.05, 1.24, 0.125], [-1.05, 1.24, 0.125], [2.7, 1.95, 0.14], [-2.7, 1.95, 0.14], [0.8, 0.45, 0.15]]
       .forEach(([ph, th, r]) => a.push(onHead(b6, ph, th, 1.1, r)));
     if (style === "ponytail") {
-      const low = hat === "beanie";
-      a.push({ g: tailGeo(low) }); if (!far) a.push({ g: ring("tie", 0.085, 0.034, 1, 0, 7, 4), p: low ? [0, -0.16, -0.405] : [0, 0.335, -0.345], r: [low ? -1.35 : -0.78, 0, 0], acc: true });
+      /* the hair tie is a bow in the trim color: two loops standing above the crown, so a ponytail reads from the front
+         and on portraits too (the far kid keeps the loops, as two tiny shapes); under a beanie it sits at the nape */
+      const low = hat === "beanie", by = low ? -0.17 : 0.455, bz = low ? -0.43 : -0.28;
+      a[0] = { g: tailShellGeo(girl, low) };
+      a.push({ g: tailGeo(low) }); if (!far) a.push({ g: ring("tie", 0.085, 0.036, 1, 0, 7, 4), p: low ? [0, -0.16, -0.405] : [0, 0.335, -0.345], r: [low ? -1.35 : -0.78, 0, 0], acc: true });
+      [-1, 1].forEach((s) => a.push({ g: b7, p: [s * (low ? 0.115 : 0.15), by, bz], s: low ? [0.1, 0.07, 0.045] : [0.14, 0.1, 0.055], r: [low ? -0.25 : 0.3, s * (low ? 0.5 : 0.25), s * (low ? -0.2 : 0.42)], acc: true }));
       fringe([[-0.38, 1.0, [0.17, 0.062, 0.11]], [0.3, 0.97, [0.18, 0.066, 0.11]]], [0.22, 0, 0.35]);
     }
     /* afro: overlapping balls over the round cap. [around, down from the top, how far out (head radii), size] */
@@ -680,7 +713,7 @@
         { g: ball(5, 3), c: mul(mit, 0.9), p: [0, -0.335, 0.072], r: [0.5, 0, 0], s: [0.04, 0.056, 0.04] }]);
       this.arms.forEach((a, i) => { a.position.x = (i ? 1 : -1) * (P.sh - 0.004); });
       // head + ears + hair + hat
-      set([this.headM], [L.type, L.skin, hair, L.hairStyle, L.hat, acc].join("|"), () => this.buildHead());
+      set([this.headM], [L.type, L.skin, hair, L.hairStyle, L.hat, acc, L.jacket].join("|"), () => this.buildHead());
       if (this.faceM.geometry !== faceGeo(girl)) this.faceM.geometry = faceGeo(girl);
       this.skinGlow();
     }
@@ -693,8 +726,10 @@
         const ears = LOD < 2 && HS[L.hairStyle].e[3] < 1.6;      // long styles cover the ears
         if (ears) [-1, 1].forEach((s) => Hd.push({ g: eg, c: tmp.copy(skin).multiplyScalar(0.88).getHex(), c2: skin.getHex(), p: [s * HR * 0.95, -0.07, -0.03], r: [0, s * 0.35, 0], s: [0.04, 0.088, 0.06] }));
         nSkin = hg.attributes.position.count + (ears ? 2 : 0) * eg.attributes.position.count; nHair = nSkin;
+        /* hair ties and bows take the trim color; a near-white one would vanish against snow, so it takes the jacket color */
+        const pale = (h) => { const q = tmp.set(h); return Math.max(q.r, q.g, q.b) > 0.8 && Math.min(q.r, q.g, q.b) > 0.62; }, jkc = LOOK.jackets[L.jacket], tie = !pale(acc) ? acc : !pale(jkc) ? jkc : 0xe8507a;
         const hf = hairColor(hair, L.hairStyle === "buzz" ? skin : null, L.hairStyle === "buzz" ? 0.14 : 0.3);
-        hairParts(L.hairStyle, girl, L.hat).forEach((pt) => { nHair += pt.g.attributes.position.count; Hd.push(pt.acc ? Object.assign({ c: acc }, pt) : Object.assign({ f: hf(pt.o || pt.p) }, pt)); });
+        hairParts(L.hairStyle, girl, L.hat).forEach((pt) => { nHair += pt.g.attributes.position.count; Hd.push(pt.acc ? Object.assign({ c: mul(tie, 0.74), c2: tie }, pt) : Object.assign({ f: hf(pt.o || pt.p) }, pt)); });
         if (L.hat !== "none") ACC.hat[L.hat](acc).forEach((pt) => Hd.push(pt));
       }
       const g = E.merge(Hd);
