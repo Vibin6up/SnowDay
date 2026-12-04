@@ -139,3 +139,11 @@ Findings: REVIEW-R3.md. After these: commit each, one short re-check, final repo
   Google CDN self-host decision; multiplayer/backend phase; DESIGN.md s7 refresh; real Chromebook fps test; teacher
   should review ELA passages/answer keys).
 - Usage: 89% weekly at 17:37 (resets 20:00 UTC = ~15:00 local?); Fable 41%.
+
+## Orchestrator update (12-04 ~17:52 UTC)
+- FX-TOWN landed (commit 3a90cec). All four R3 fix cards are in.
+- Real-browser smoke test (in-app browser, RTX 3090, auto -> high): title -> town -> walk to fishing via Map -> Play -> each of the 5 games -> back to town. 0 console errors or warnings, 75 fps, draw calls town 73 / fishing 50 / sled 40 / snowball 37 / cocoa 36 / snowman 35.
+- index.html: removed the 3 static emote buttons (town.js builds the wheel from SD.Kid.EMOTES).
+- Open request from FX-TOWN for kid.js: a lighter far Kid (~800 tris, 4-5 calls) so the town can show 8-10 full remotes again (cap is 6 now; 16-remote view is 55-60k tris). Only matters for the multiplayer phase.
+- Town chunks cull at 52 units while fog reaches 150: possible pop-in far down the street. Small, not yet seen in shots.
+- Scorecard updated (27 cards, ~5.0M subagent tokens, ~10% of the weekly limit).
