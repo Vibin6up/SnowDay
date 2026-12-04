@@ -177,3 +177,8 @@ Games pay ~10-20 coins each, so the snowmobile is ~670 coins of ladder (~40-50 g
 - `main.js`: `openCloset(startTab)` passes the tab through.
 
 **Ownership while these run:** RIDE-ART owns `js/core/rides.js` (new) and `js/core/kid.js`. RIDE-SHOP owns `js/core/save.js`, `js/core/ui.js`, `js/core/town.js`, `js/core/audio.js`, `js/main.js`, `css/style.css`, `css/town.css`, `index.html` (adds `<script src="js/core/rides.js">` right after kid.js).
+
+## Polish push (12-04 ~18:20 UTC, Michael: "10% left, make it count")
+- RIDE-ART landed (43b74c2). RIDE-SHOP still running (owns save/ui/town/audio/main/css/index.html).
+- POLISH-SLED (Fable, owns js/games/sled.js), POLISH-COCOA (Fable, js/games/cocoa.js), POLISH-SNOWBALL (Fable, js/games/snowball.js): lift each from B-/B to A. One file each.
+- Next: when RIDE-SHOP lands -> commit, real-browser test of buying + speed; then critic R4 over everything; then one fix round on the top findings.
