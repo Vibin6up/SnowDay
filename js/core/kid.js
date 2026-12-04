@@ -260,10 +260,12 @@
   const TAU = Math.PI * 2, V3 = THREE.Vector3;
   const HR = 0.4, HEAD_Y = 2.17, HIP = 0.88, HIPX = 0.138, SEAT = 0.66, SH_Y = 1.53, NECK_Y = 1.66;
   const UA = 0.31, FA = 0.35, ARM = UA + FA, TH = 0.42, SHIN = 0.46;
-  /* LOD: new Kid(look, {lod:1}) builds every shape with about 40% of the triangles (same rig, same API), for far or
-     secondary kids. LOD is only set while one kid's shapes are being built; the shared shapes are cached per level. */
+  /* LOD: new Kid(look, {lod:1}) builds every shape with about half of the triangles (same rig, same API, 12 draw calls),
+     for secondary kids. new Kid(look, {lod:2}) is the far kid: about 800 triangles in ONE mesh (2 draw calls with the
+     shadow), see colorize2 / skin. LOD is only set while one kid's shapes are being built; the shared shapes are cached
+     per level. */
   let LOD = 0;
-  const G = (k, f) => E.geo("kid2." + (LOD ? "L1." : "") + k, f);
+  const G = (k, f) => E.geo("kid2." + (LOD ? "L" + LOD + "." : "") + k, f);
   const sstep = (a, b, x) => { x = U.clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   const lerp = U.lerp;
 
@@ -271,7 +273,7 @@
       itself (no seams), and always point away from the middle of the shape. o.vs = the v value of each row. */
   function surf(nu, nv, fn, o) {
     o = o || {};
-    if (LOD && !o.vs) { nu = nu <= 2 ? nu : Math.max(5, Math.round(nu * 0.62)); nv = nv <= 2 ? nv : Math.max(3, Math.round(nv * 0.62)); }
+    if (LOD && !o.vs && !o.raw) { const k = LOD > 1 ? 0.4 : 0.62; nu = nu <= 2 ? nu : Math.max(LOD > 1 ? 4 : 5, Math.round(nu * k)); nv = nv <= 2 ? nv : Math.max(3, Math.round(nv * k)); }
     const P = [], N = [], T = [], I = [], p = new V3(), a = new V3(), b = new V3(), c = new V3(), n = new V3(), e = 0.004;
     const nrm = (u, v) => { fn(u + e, v, a); fn(u - e, v, b); a.sub(b); fn(u, Math.min(1, v + e), b); fn(u, Math.max(0, v - e), c); b.sub(c); return n.crossVectors(b, a); };
     let cx = 0, cy = 0, cz = 0;
@@ -291,16 +293,16 @@
     g.setIndex(I); return g;
   }
   /** A round tube from rings [y, rx, rz (default rx), z offset, x offset], listed along the tube. Radius 0 closes an end. */
-  function tube(nu, R, mod) {
+  function tube(nu, R, mod, o) {
     const n = R.length - 1;
     return surf(nu, n, (u, v, out) => {
       const t = U.clamp(v, 0, 1) * n, i = Math.min(n - 1, Math.floor(t)), f = t - i, A = R[i], B = R[i + 1], ph = (u - 0.5) * TAU;
       const az = A[2] == null ? A[1] : A[2], bz = B[2] == null ? B[1] : B[2];
       out.set(lerp(A[1], B[1], f) * Math.sin(ph) + lerp(A[4] || 0, B[4] || 0, f), lerp(A[0], B[0], f), lerp(az, bz, f) * Math.cos(ph) + lerp(A[3] || 0, B[3] || 0, f));
       if (mod) mod(out, ph);
-    });
+    }, o);
   }
-  const ball = (w, h) => G("ball" + w + "x" + h, () => LOD ? new THREE.SphereGeometry(1, Math.max(5, Math.round(w * 0.62)), Math.max(4, Math.round(h * 0.62))) : new THREE.SphereGeometry(1, w, h));
+  const ball = (w, h) => G("ball" + w + "x" + h, () => LOD > 1 ? new THREE.SphereGeometry(1, Math.max(4, Math.round(w * 0.45)), 3) : LOD ? new THREE.SphereGeometry(1, Math.max(5, Math.round(w * 0.62)), Math.max(4, Math.round(h * 0.62))) : new THREE.SphereGeometry(1, w, h));
   const box = () => G("box", () => new THREE.BoxGeometry(1, 1, 1));
   /** A fluffy (lumpy) ball or ring for fur trim and pom-poms. */
   const fluffBall = () => G("fluffBall", () => surf(8, 5, (u, v, out) => { const th = v * Math.PI, ph = (u - 0.5) * TAU, r = 1 + 0.13 * Math.sin(ph * 4 + th * 3) * Math.sin(th * 5); out.set(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph)).multiplyScalar(r); }));
@@ -320,7 +322,7 @@
     return d.set(d.x * sx * r, y * (y > 0 ? 1.03 : girl ? 0.97 : 0.95) * r, d.z * sz * r * 0.97).multiplyScalar(HR);
   }
   const dir = (out, th, ph) => out.set(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph));
-  const headGeo = (girl) => G("head" + girl, () => surf(24, 13, (u, v, out) => { headPt(dir(out, v * Math.PI, (u - 0.5) * TAU), girl, true); }));
+  const headGeo = (girl) => G("head" + girl, () => surf(LOD > 1 ? 10 : 24, LOD > 1 ? 6 : 13, (u, v, out) => { headPt(dir(out, v * Math.PI, (u - 0.5) * TAU), girl, true); }, { raw: LOD > 1 }));
   const faceGeo = (girl) => G("face" + girl, () => surf(14, 10, (u, v, out) => { headPt(dir(out, 0.92 + v * 1.17, (u - 0.5) * 1.56), girl, true).multiplyScalar(1.012); }));
 
   /* ----- hair -----
@@ -357,10 +359,10 @@
       const K = [0, 0.8, 1.22, 1.57, 1.95, Math.PI].map((x, i) => [x, o.e[i]]), d = new V3(), t = o.t;
       const edge = (ph) => knots(Math.abs(ph), K) + (o.sweep ? o.sweep * Math.sin(ph * 1.7 + 0.4) * sstep(1.2, 0.3, Math.abs(ph)) : 0) + (o.scal ? o.scal * Math.sin(ph * 7) : 0);
       const drop = (ph) => (o.drop ? o.drop[0] * sstep(o.drop[2], o.drop[2] + 0.5, Math.abs(ph)) + o.drop[1] * sstep(1.9, 2.7, Math.abs(ph)) : 0);
-      const nS = o.nS || (o.drop ? 7 : 8), nH = o.drop ? 4 : 1, vl = o.drop ? 0.6 : 0.88, vs = [];
+      const far = LOD > 1, nS = far ? 4 : o.nS || (o.drop ? 7 : 8), nH = o.drop ? (far ? 2 : 4) : 1, vl = o.drop ? 0.6 : 0.88, vs = [];
       for (let i = 0; i <= nS; i++) vs.push(i / nS * vl);
       for (let i = 1; i <= nH; i++) vs.push(vl + (1 - vl) * i / nH);
-      return surf(o.nu || 22, nS + nH, (u, v, out) => {
+      return surf(far ? 10 : o.nu || 22, nS + nH, (u, v, out) => {
         const ph = (u - 0.5) * TAU, a = Math.abs(ph), k = Math.min(1, v / vl), th = k * edge(ph), s = v > vl ? (v - vl) / (1 - vl) : 0;
         const side = a < 0.8 ? lerp(t[0], t[2], sstep(0, 0.8, a)) : lerp(t[2], t[3], sstep(1.2, 2.4, a));
         let T = lerp(t[1], side, sstep(0.45, 1.35, th));
@@ -383,7 +385,7 @@
     d.multiplyScalar(HR * r);
     return { g: geo, m: new THREE.Matrix4().compose(d, new THREE.Quaternion().setFromUnitVectors(E.UP, up), typeof s === "number" ? new V3(s, s, s) : new V3(s[0], s[1], s[2])), o: [d.x, d.y, d.z] };
   }
-  const spikeGeo = () => G("spike", () => { const g = new THREE.ConeGeometry(0.14, 0.27, 7, 1, true); g.translate(0, 0.08, 0); return g; });
+  const spikeGeo = () => G("spike", () => { const g = new THREE.ConeGeometry(0.14, 0.27, LOD > 1 ? 4 : 7, 1, true); g.translate(0, 0.08, 0); return g; });
   /* a tube along a curve in the y-z plane (ponytail): a short high tail that lifts a little above the crown (so it
      shows from the front as well), swells, then hangs down close behind the head and tapers to a point at about
      chin height (a longer or higher one reads as a huge S from the side) */
@@ -406,17 +408,17 @@
   }));
   /** Everything of a hair style: [{g, m | p/s/r, o: offset for the color pattern, acc: true = trim color (hair ties)}]. */
   function hairParts(style, girl, hat) {
-    const a = [{ g: shellGeo(style, girl) }], b9 = ball(9, 6), b7 = ball(7, 5), b6 = ball(6, 4);
+    const a = [{ g: shellGeo(style, girl) }], b9 = ball(9, 6), b7 = ball(7, 5), b6 = ball(6, 4), far = LOD > 1;   // far kids ({lod:2}): the big shapes only
     /* fringe: flat locks lying over the hairline (they bring the hair down onto the forehead) */
-    const fringe = (list, lean) => list.forEach(([ph, th, s]) => a.push(onHead(b7, ph, th, 1.1, s, lean || [0.5, 0, 0.3])));
+    const fringe = (list, lean) => !far && list.forEach(([ph, th, s]) => a.push(onHead(b7, ph, th, 1.1, s, lean || [0.5, 0, 0.3])));
     if (style === "short") fringe([[-0.44, 1.02, [0.17, 0.07, 0.1]], [0.05, 0.98, [0.19, 0.08, 0.11]], [0.52, 1.04, [0.16, 0.07, 0.1]]]);
     if (style === "spiky") [[0, 0.72, 1.05, 0.5], [0.6, 0.66, 1, 0.4], [-0.6, 0.66, 1, 0.4], [0, 0.28, 1.2, 0.3], [1.0, 0.4, 1.05, 0.2], [-1.0, 0.4, 1.05, 0.2], [1.6, 0.8, 0.9, 0], [-1.6, 0.8, 0.9, 0], [2.4, 0.55, 1, 0], [-2.4, 0.55, 1, 0], [Math.PI, 0.95, 0.9, 0], [Math.PI, 0.3, 1.05, 0], [2.7, 1.3, 0.8, 0], [-2.7, 1.3, 0.8, 0]]
-      .forEach(([ph, th, s, fw]) => a.push(onHead(spikeGeo(), ph, th, 1.04, [1, s, 1], [0, 0.2, fw + 0.25])));
-    if (style === "curly") [[0.05, 0.98, 0.15], [0.55, 1.06, 0.14], [-0.5, 1.04, 0.14], [1.05, 1.24, 0.125], [-1.05, 1.24, 0.125], [2.7, 1.95, 0.14], [-2.7, 1.95, 0.14], [0.8, 0.45, 0.15]]
+      .forEach(([ph, th, s, fw], i) => { if (!far || i < 8 || i === 10) a.push(onHead(spikeGeo(), ph, th, 1.04, [1, s, 1], [0, 0.2, fw + 0.25])); });
+    if (style === "curly" && !far) [[0.05, 0.98, 0.15], [0.55, 1.06, 0.14], [-0.5, 1.04, 0.14], [1.05, 1.24, 0.125], [-1.05, 1.24, 0.125], [2.7, 1.95, 0.14], [-2.7, 1.95, 0.14], [0.8, 0.45, 0.15]]
       .forEach(([ph, th, r]) => a.push(onHead(b6, ph, th, 1.1, r)));
     if (style === "ponytail") {
       const low = hat === "beanie";
-      a.push({ g: tailGeo(low) }); a.push({ g: ring("tie", 0.085, 0.034, 1, 0, 7, 4), p: low ? [0, -0.16, -0.405] : [0, 0.335, -0.345], r: [low ? -1.35 : -0.78, 0, 0], acc: true });
+      a.push({ g: tailGeo(low) }); if (!far) a.push({ g: ring("tie", 0.085, 0.034, 1, 0, 7, 4), p: low ? [0, -0.16, -0.405] : [0, 0.335, -0.345], r: [low ? -1.35 : -0.78, 0, 0], acc: true });
       fringe([[-0.38, 1.0, [0.17, 0.062, 0.11]], [0.3, 0.97, [0.18, 0.066, 0.11]]], [0.22, 0, 0.35]);
     }
     /* afro: overlapping balls over the round cap. [around, down from the top, how far out (head radii), size] */
@@ -424,9 +426,9 @@
     if (style === "afro" && hat === "beanie") [[1.75, 1.56, 0.93, 0.22], [-1.75, 1.56, 0.93, 0.22], [2.6, 1.62, 0.93, 0.24], [-2.6, 1.62, 0.93, 0.24]].forEach(([ph, th, r, s]) => a.push(onHead(b9, ph, th, r, s)));
     else if (style === "afro") [[0, 0.1, 0.98, 0.3], [0, 0.62, 0.97, 0.2], [0.6, 0.66, 0.96, 0.2], [-0.6, 0.66, 0.96, 0.2], [1.35, 0.8, 0.95, 0.27], [-1.35, 0.8, 0.95, 0.27],
       [1.75, 1.42, 0.93, 0.25], [-1.75, 1.42, 0.93, 0.25], [2.6, 0.8, 0.96, 0.29], [-2.6, 0.8, 0.96, 0.29], [2.6, 1.5, 0.93, 0.27], [-2.6, 1.5, 0.93, 0.27]]
-      .forEach(([ph, th, r, s]) => { if (hat !== "earmuffs" || th !== 1.42) a.push(onHead(b9, ph, th, r, s)); });     // earmuffs take the place of the two balls over the ears
-    if (style === "buns") [-1, 1].forEach((s) => { a.push({ g: ball(8, 5), p: [s * 0.27, 0.35, -0.06], s: [0.175, 0.16, 0.175], o: [s * 0.27, 0.35, -0.06] }); a.push({ g: ring("tie", 0.085, 0.034, 1, 0, 7, 4), p: [s * 0.215, 0.26, -0.05], r: [0, 0, -s * 0.55], s: 1.05, acc: true }); });
-    if (style === "braids") [-1, 1].forEach((s) => { a.push({ g: braidGeo(s) }); a.push({ g: b6, p: [s * 0.312, -0.655, 0.145], s: [0.062, 0.04, 0.062], acc: true }); });
+      .forEach(([ph, th, r, s], i) => { if ((hat !== "earmuffs" || th !== 1.42) && (!far || i === 0 || i > 3)) a.push(onHead(b9, ph, th, r, s)); });     // earmuffs take the place of the two balls over the ears
+    if (style === "buns") [-1, 1].forEach((s) => { a.push({ g: ball(8, 5), p: [s * 0.27, 0.35, -0.06], s: [0.175, 0.16, 0.175], o: [s * 0.27, 0.35, -0.06] }); if (!far) a.push({ g: ring("tie", 0.085, 0.034, 1, 0, 7, 4), p: [s * 0.215, 0.26, -0.05], r: [0, 0, -s * 0.55], s: 1.05, acc: true }); });
+    if (style === "braids") [-1, 1].forEach((s) => { a.push({ g: braidGeo(s) }); if (!far) a.push({ g: b6, p: [s * 0.312, -0.655, 0.145], s: [0.062, 0.04, 0.062], acc: true }); });
     return a;
   }
   /** Vertex color for hair at a point in head space: darker underneath, a soft highlight band, faint strands. */
@@ -458,7 +460,7 @@
           { g: fluffBall(), c: FLUFF_D, c2: FLUFF, p: [0, top * Math.cos(BEANIE_TILT), top * Math.sin(BEANIE_TILT)], s: 0.115 }];
       },
       earmuffs(color) {
-        const a = [{ g: G("muffBand", () => new THREE.TorusGeometry(HR * 1.2, 0.03, 4, 12, Math.PI)), c: mul(color, 0.55), p: [0, -0.04, -0.02] }];
+        const a = [{ g: G("muffBand", () => (LOD > 1 ? new THREE.TorusGeometry(HR * 1.2, 0.035, 3, 5, Math.PI) : new THREE.TorusGeometry(HR * 1.2, 0.03, 4, 12, Math.PI))), c: mul(color, 0.55), p: [0, -0.04, -0.02] }];
         [-1, 1].forEach((s) => { a.push({ g: fluffBall(), c: mul(color, 0.8), c2: tint(color, 0.15), p: [s * 0.45, -0.06, -0.02], s: [0.075, 0.155, 0.155] }); });
         return a;
       }
@@ -473,7 +475,7 @@
     const wrap = (c, x, y, z) => { c.copy(Math.floor((Math.atan2(x, z) + Math.PI) * (striped ? 12 : 24) / TAU) % 2 ? B : A).multiplyScalar(y < 0 ? 0.86 : 1); };
     const tail = (c, x, y) => { c.copy(Math.floor((y + 0.5) * 2.999) % 2 ? B : A); };
     const tg = G("scarfTail", () => new THREE.BoxGeometry(1, 1, 1, 1, 3, 1));
-    return [
+    return LOD > 1 ? [{ g: ring("scarf", 0.19, 0.08, 0.85, 0, 12, 5), c: A.getHex(), p: [0, 0.05, 0.005], r: [0.1, 0, 0] }, { g: box(), c: B.getHex(), c2: A.getHex(), p: [-0.1, -0.17, 0.238], r: [-0.1, 0, 0.1], s: [0.115, 0.3, 0.04] }] : [
       { g: ring("scarf", 0.19, 0.074, 0.85, 0, 12, 5), f: wrap, p: [0, 0.05, 0.005], r: [0.1, 0, 0] },
       { g: tg, f: tail, p: [-0.1, -0.17, 0.238], r: [-0.1, 0, 0.1], s: [0.105, 0.3, 0.036] },
       { g: tg, f: tail, p: [-0.17, -0.12, 0.215], r: [-0.08, 0.3, -0.38], s: [0.1, 0.22, 0.034] }];
@@ -524,9 +526,30 @@
       return tube(8, R);
     });
   }
-  const thighGeo = () => G("thigh", () => tube(8, [[0.07, 0], [0.045, 0.095], [0, 0.14], [-0.1, 0.148], [-0.28, 0.132], [-0.4, 0.12], [-0.45, 0.084], [-0.47, 0]]));
-  const shinGeo = () => G("shin", () => tube(8, [[0.05, 0], [0.02, 0.1], [-0.03, 0.119], [-0.24, 0.13], [-0.262, 0.13], [-0.264, 0.145], [-0.29, 0.155], [-0.318, 0.145], [-0.322, 0.118], [-0.41, 0.12, 0.124, 0.006]],
+  /* Legs taper like real ones under snow pants (rings: [y, rx, rz, z offset]): a full thigh narrowing to the knee, a small
+     kneecap bump to the front, a calf that swells a little to the back, and a clearly narrower ankle where the pants
+     gather into the fur cuff. The boot, cuff heights (-0.263 / -0.321, see the colors) and joint spots are unchanged.
+     {lod:1} keeps every 1.5th ring, so the shin's 4th ring must stay the ankle (or the cuff color runs up the leg). */
+  const thighGeo = () => G("thigh", () => tube(8, [[0.07, 0], [0, 0.142], [-0.09, 0.152, 0.15], [-0.24, 0.136, 0.138, -0.004], [-0.345, 0.113, 0.116], [-0.4, 0.117, 0.121, 0.013], [-0.45, 0.086, 0.09, 0.008], [-0.47, 0]]));
+  const shinGeo = () => G("shin", () => tube(8, [[0.05, 0], [0.02, 0.1, 0.102, 0.008], [-0.085, 0.119, 0.126, -0.008], [-0.24, 0.096, 0.098], [-0.262, 0.097], [-0.264, 0.134], [-0.29, 0.146], [-0.318, 0.136], [-0.322, 0.112], [-0.41, 0.12, 0.124, 0.006]],
     (p, ph) => { if (p.y < -0.263 && p.y > -0.32) { const k = 1 + 0.07 * Math.sin(ph * 5 + p.y * 60); p.x *= k; p.z *= k; } }));
+
+  /* Far kid ({lod:2}) shapes: a few rings each, in the same joint spaces as the full shapes. */
+  const RAW = { raw: true };
+  function torso2Geo(style, girl) {
+    return G("torso2." + style + girl, () => {
+      const P = torsoProf(style, girl), ys = style === "block" ? [1.70, 1.61, 1.53, 1.372, 1.368, 1.07, 0.845, P.bot] : style === "sporty" ? [1.70, 1.61, 1.53, 1.41, 1.37, 1.33, 1.07, P.bot] : [1.70, 1.61, 1.53, 1.07, 0.85, P.bot];
+      const R = ys.map((y) => { const p = P.at(y); return [y, p[0] + 0.01, p[1] + 0.01]; }), b = P.at(P.bot); R.push([P.bot - 0.03, b[0] - 0.04, b[1] - 0.035]);
+      return tube(8, R, null, RAW);
+    });
+  }
+  const pelvis2Geo = () => G("pelvis2", () => tube(6, [[1.0, 0.255, 0.205], [0.82, 0.278, 0.228], [0.72, 0.2, 0.17], [0.69, 0, 0]], null, RAW));
+  const neck2Geo = () => G("neck2", () => tube(5, [[1.84, 0.1], [1.64, 0.112]], null, RAW));
+  const upper2Geo = (vest) => G("upper2" + vest, () => { const k = vest ? 0.8 : 1; return tube(5, [[0.11, 0], [0.04, 0.108 * k], [-0.14, 0.116 * k], [-0.34, 0.09 * k]], null, RAW); });
+  const fore2Geo = (vest) => G("fore2" + vest, () => { const k = vest ? 0.88 : 1; return tube(5, [[0.04, 0], [-0.02, 0.096 * k], [-0.25, 0.084 * k], [-0.262, 0.098], [-0.37, 0.102, 0.082], [-0.468, 0]], null, RAW); });
+  const thigh2Geo = () => G("thigh2", () => tube(5, [[0.07, 0], [0, 0.144], [-0.2, 0.14], [-0.44, 0.112]], null, RAW));
+  const shin2Geo = () => G("shin2", () => tube(5, [[0.05, 0], [-0.02, 0.12], [-0.25, 0.097], [-0.264, 0.146], [-0.321, 0.142], [-0.325, 0.118], [-0.45, 0.124]], null, RAW));
+  const dotGeo = (half) => G("dot" + (half ? "H" : ""), () => { const g = half ? new THREE.CircleGeometry(1, 5, Math.PI, Math.PI) : new THREE.CircleGeometry(1, 6); g.rotateX(-Math.PI / 2); return g; });     // a flat spot, facing +y (onHead turns it outward)
 
   const kidMat = () => E.vmat({ side: THREE.DoubleSide, rim: 1.5, fill: 0.3, sparkle: false });
   /* Head (skin + hair) and face: brighter, warmer lighting so faces never look muddy (see E.soft skin). */
@@ -551,7 +574,7 @@
     /** look: from LOOK options. opts.parent: where to add it (default the scene). opts.shadow: false = no blob shadow. */
     constructor(look, opts) {
       opts = opts || {};
-      this.lod = opts.lod ? 1 : 0; const lod0 = LOD; LOD = this.lod;
+      this.lod = opts.lod >= 2 ? 2 : opts.lod ? 1 : 0; const lod0 = LOD, far = this.lod > 1; LOD = this.lod;
       this.look = normLook(look);
       this.M = {};
       this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body);
@@ -559,8 +582,11 @@
          game sets after update() still get bent limbs. */
       this.rig = new THREE.Group(); this.body.add(this.rig);
       const kid = this, mat = kidMat();
-      this.rig.updateMatrixWorld = function (force) { kid.solve(); THREE.Object3D.prototype.updateMatrixWorld.call(this, force); };
-      const mesh = (p) => { const o = new THREE.Mesh(new THREE.BufferGeometry(), mat); p.add(o); return o; };
+      this.rig.updateMatrixWorld = function (force) { kid.solve(); THREE.Object3D.prototype.updateMatrixWorld.call(this, force); if (kid.far) kid.skin(); };
+      const mesh = (p) => { if (far) return null; const o = new THREE.Mesh(new THREE.BufferGeometry(), mat); p.add(o); return o; };
+      /* far kid: the same rig (every joint is still there for poses, rides and anchors), but empty; one mesh shows it all */
+      this.far = null; this.farM = null;
+      if (far) { this.farM = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.body.add(this.farM); }
       const grp = (p, x, y, z) => { const o = new THREE.Group(); o.position.set(x || 0, y || 0, z || 0); p.add(o); return o; };
       // legs: legs[i] = the hip (games turn it); inside: thigh, then the knee with the shin and boot
       this.legs = []; this.legM = []; this.shinM = []; this.thighP = []; this.kneeP = [];
@@ -575,13 +601,16 @@
       });
       // head: one mesh for head + ears + hair + hat, one for the face texture
       const head = grp(this.torso, 0, HEAD_Y, 0); this.head = head;
-      this.headM = mesh(head); this.headM.material = headMat();
-      this.faceS = this.lod ? 1 : FS;      // far kids: a 256x192 face (drawn bold, see drawFace far), so features do not shimmer away
-      this.faceCv = document.createElement("canvas"); this.faceCv.width = FW * this.faceS; this.faceCv.height = FH * this.faceS;
-      this.faceTex = new THREE.CanvasTexture(this.faceCv); this.faceTex.minFilter = THREE.LinearFilter; this.faceTex.generateMipmaps = false;
-      this.M.face = E.soft(new THREE.MeshLambertMaterial({ map: this.faceTex, emissiveMap: this.faceTex, emissive: 0x000000 }), SKIN_FX);
-      this.M.head = this.headM.material;
-      this.faceM = new THREE.Mesh(faceGeo(false), this.M.face); head.add(this.faceM);
+      this.headM = mesh(head); this.faceM = null; this.faceCv = null; this.faceTex = null;
+      if (!far) {
+        this.headM.material = headMat();
+        this.faceS = this.lod ? 1 : FS;      // {lod:1} kids: a 256x192 face (drawn bold, see drawFace far), so features do not shimmer away
+        this.faceCv = document.createElement("canvas"); this.faceCv.width = FW * this.faceS; this.faceCv.height = FH * this.faceS;
+        this.faceTex = new THREE.CanvasTexture(this.faceCv); this.faceTex.minFilter = THREE.LinearFilter; this.faceTex.generateMipmaps = false;
+        this.M.face = E.soft(new THREE.MeshLambertMaterial({ map: this.faceTex, emissiveMap: this.faceTex, emissive: 0x000000 }), SKIN_FX);
+        this.M.head = this.headM.material;
+        this.faceM = new THREE.Mesh(faceGeo(false), this.M.face); head.add(this.faceM);
+      }
       this.shadow = opts.shadow !== false ? E.blobShadow(0.52) : null; if (this.shadow) this.root.add(this.shadow);
       // anchors for shop items (hats, scarves, backpacks...). A game that puts its own scarf on the neck hides ours.
       const back = grp(this.torso, 0, 1.3, -0.27), neck = grp(this.torso, 0, NECK_Y, 0);
@@ -590,6 +619,7 @@
       // state
       this.t = Math.random() * 9; this.walk = 0; this.goal = null; this.speed = 3.4;
       this.facing = 0; this.faceTarget = 0; this.act = null; this.expr = null; this.joy = false; this.blink = false; this.blinkT = U.rand(1.5, 4); this.poseHook = null;
+      this.held = null; this.holdK = 0;       // a pose that stays (see pose())
       /* ride (see setRide): id, its meshes, the knee bend it asks for, and how the kid really moves (speed, turn rate) */
       this.ride = null; this.rideG = null; this.rideParts = []; this.poles = null; this.crouch = 0; this.crouchA = null; this.rv = { v: 0, om: 0, ph: 0, lift: 0, env: 0, px: 0, pz: 0, pf: 0, h: 0, lock: false };
       LOD = lod0;
@@ -597,15 +627,15 @@
       (opts.parent || E.scene).add(this.root);
     }
     /** Rebuild the merged, vertex-colored meshes that the current look changes (each mesh remembers what it shows). */
-    colorize() { const p = LOD; LOD = this.lod; try { this.colorize0(); } finally { LOD = p; } }
+    colorize() { const p = LOD; LOD = this.lod; try { if (this.lod > 1) this.colorize2(); else this.colorize0(); } finally { LOD = p; } }
     colorize0() {
       const L = this.look, girl = L.type === "girl", st = L.jacketStyle, P = torsoProf(st, girl), quilt = quilted(st);
       const skin = skinTone(L.skin), hair = LOOK.hairColors[L.hair], acc = LOOK.shirts[L.shirt], jk = LOOK.jackets[L.jacket], pants = LOOK.pants[L.pants], boot = LOOK.boots[L.boots], mit = LOOK.mittens[L.mittens];
       const jkD = mul(jk, 0.72), jkL = tint(jk, 0.14), cJ = new THREE.Color(jk), cA = new THREE.Color(acc), cD = new THREE.Color(jkD), cP = new THREE.Color(pants), cB = new THREE.Color(boot), cF = new THREE.Color(FLUFF), tmp = new THREE.Color();
-      const set = (list, key, make) => { if (list[0].userData.key === key) return; const g = E.merge(make()); new Set(list.map((m) => m.geometry)).forEach((old) => old.dispose()); list.forEach((m) => { m.geometry = g; m.userData.key = key; }); };
+      const set = (list, key, make) => { if (list[0].userData.key === key) return; const r = make(), g = r.isBufferGeometry ? r : E.merge(r); new Set(list.map((m) => m.geometry)).forEach((old) => old.dispose()); list.forEach((m) => { m.geometry = g; m.userData.key = key; }); };
       const seam = (c, y, list, w) => { let d = 9; for (let i = 0; i < list.length; i++) d = Math.min(d, Math.abs(y - list[i])); c.multiplyScalar(0.78 + 0.22 * sstep(0, w, d)); };
       // legs: snow pants, then fur cuff + boot with sole and laces (both sides share one geometry)
-      set(this.legM, "t" + pants, () => [{ g: thighGeo(), c: mul(pants, 0.84), c2: pants }]);
+      set(this.legM, "t" + pants, () => [{ g: thighGeo(), f: (c, x, y, z) => { c.copy(cP).multiplyScalar(0.84 + 0.16 * sstep(-0.47, 0.07, y) + 0.05 * Math.exp(-Math.pow((y + 0.4) / 0.04, 2)) * sstep(0, 0.1, z)); } }]);   // a soft light spot on the kneecap
       set(this.shinM, "s" + pants + "|" + boot, () => [
         { g: shinGeo(), f: (c, x, y) => { if (y > -0.263) c.copy(cP).multiplyScalar(0.72 + 0.14 * sstep(-0.26, 0, y)); else if (y > -0.321) c.copy(cF).multiplyScalar(0.9 + 0.1 * sstep(-0.32, -0.27, y)); else c.copy(cB).multiplyScalar(0.92); } },
         { g: ball(8, 5), c: mul(boot, 0.8), c2: tint(boot, 0.12), p: [0, -0.4, 0.07], s: [0.128, 0.078, 0.205] },
@@ -650,23 +680,30 @@
         { g: ball(5, 3), c: mul(mit, 0.9), p: [0, -0.335, 0.072], r: [0.5, 0, 0], s: [0.04, 0.056, 0.04] }]);
       this.arms.forEach((a, i) => { a.position.x = (i ? 1 : -1) * (P.sh - 0.004); });
       // head + ears + hair + hat
+      set([this.headM], [L.type, L.skin, hair, L.hairStyle, L.hat, acc].join("|"), () => this.buildHead());
+      if (this.faceM.geometry !== faceGeo(girl)) this.faceM.geometry = faceGeo(girl);
+      this.skinGlow();
+    }
+    /** The head as one merged geometry: skin (+ ears), hair, hat. A hat presses the hair down. */
+    buildHead() {
+      const L = this.look, girl = L.type === "girl", skin = skinTone(L.skin), hair = LOOK.hairColors[L.hair], acc = LOOK.shirts[L.shirt], tmp = new THREE.Color();
       let nSkin = 0, nHair = 0;
-      set([this.headM], [L.type, L.skin, hair, L.hairStyle, L.hat, acc].join("|"), () => {
-        const hg = headGeo(girl), eg = ball(8, 6), Hd = [{ g: hg, c: skin.getHex() }];
-        const ears = HS[L.hairStyle].e[3] < 1.6;      // long styles cover the ears
+      const hg = headGeo(girl), eg = ball(8, 6), Hd = [{ g: hg, c: skin.getHex() }];
+      {
+        const ears = LOD < 2 && HS[L.hairStyle].e[3] < 1.6;      // long styles cover the ears
         if (ears) [-1, 1].forEach((s) => Hd.push({ g: eg, c: tmp.copy(skin).multiplyScalar(0.88).getHex(), c2: skin.getHex(), p: [s * HR * 0.95, -0.07, -0.03], r: [0, s * 0.35, 0], s: [0.04, 0.088, 0.06] }));
         nSkin = hg.attributes.position.count + (ears ? 2 : 0) * eg.attributes.position.count; nHair = nSkin;
         const hf = hairColor(hair, L.hairStyle === "buzz" ? skin : null, L.hairStyle === "buzz" ? 0.14 : 0.3);
         hairParts(L.hairStyle, girl, L.hat).forEach((pt) => { nHair += pt.g.attributes.position.count; Hd.push(pt.acc ? Object.assign({ c: acc }, pt) : Object.assign({ f: hf(pt.o || pt.p) }, pt)); });
         if (L.hat !== "none") ACC.hat[L.hat](acc).forEach((pt) => Hd.push(pt));
-        return Hd;
-      });
-      if (nSkin) {
-        const g = this.headM.geometry, uv = g.attributes.uv, pos = g.attributes.position, v = new V3();
+      }
+      const g = E.merge(Hd);
+      {
+        const uv = g.attributes.uv, pos = g.attributes.position, v = new V3();
         // UVs pick the glow mask: skin (head + ears) = white texel, everything else = black texel
         for (let i = 0; i < uv.count; i++) uv.setXY(i, i < nSkin ? 0.25 : 0.75, 0.5);
         // a hat presses the hair down: nothing pokes through
-        const ay = Math.cos(BEANIE_TILT), az = Math.sin(BEANIE_TILT), lim = HR * 1.045, lim2 = HR * 1.16;
+        const ay = Math.cos(BEANIE_TILT), az = Math.sin(BEANIE_TILT), lim = HR * (LOD > 1 ? 0.84 : 1.045), lim2 = HR * 1.16;     // far kid: coarse shapes, so the hair goes well inside
         if (L.hat !== "none") for (let i = nSkin; i < nHair; i++) {
           v.fromBufferAttribute(pos, i); const l = v.length();
           if (L.hat === "beanie") {
@@ -680,17 +717,74 @@
           pos.setXYZ(i, v.x, v.y, v.z);
         }
       }
-      if (this.faceM.geometry !== faceGeo(girl)) this.faceM.geometry = faceGeo(girl);
-      this.skinGlow();
+      return g;
+    }
+    /* ---------- The far kid ({lod:2}) ----------
+       Everything the look shows (skin, hair style and color, hat, scarf, jacket style and colors, pants, boots, mittens) in
+       ONE vertex-colored mesh of about 800 triangles. The face is two eye spots and a mouth. Every vertex belongs to one
+       joint of the normal rig (torso, head, 2 thighs, 2 shins, 2 upper arms, 2 forearms); skin() moves the vertices with
+       their joints once a frame, on the CPU (a few hundred points), so the walk, rides and every emote keep their shape. */
+    colorize2() {
+      const L = this.look, girl = L.type === "girl", st = L.jacketStyle, P = torsoProf(st, girl), vest = st === "vest", scarf = L.scarf !== "none" && !this.anchors.neck.children.length;
+      const key = JSON.stringify(L) + scarf; if (this.far && this.far.key === key) return;
+      const skin = skinTone(L.skin), acc = LOOK.shirts[L.shirt], jk = LOOK.jackets[L.jacket], pants = LOOK.pants[L.pants], boot = LOOK.boots[L.boots], mit = LOOK.mittens[L.mittens];
+      const cJ = new THREE.Color(jk), cA = new THREE.Color(acc), cD = new THREE.Color(mul(jk, 0.72)), cP = new THREE.Color(pants), cB = new THREE.Color(boot), cF = new THREE.Color(FLUFF), cM = new THREE.Color(mit), sleeve = vest ? cA : cJ;
+      // torso: pelvis, neck, jacket (trim bands by style), fur hood or collar color, scarf
+      const T = [{ g: pelvis2Geo(), c: mul(pants, 0.8), c2: pants }, { g: neck2Geo(), c: skin.clone().multiplyScalar(0.9).getHex() },
+        { g: torso2Geo(st, girl), c: mul(jk, 0.86), c2: tint(jk, 0.14), f: (c, x, y) => {
+          if (y > 1.66 && st !== "parka") c.copy(cA).multiplyScalar(0.85);
+          else if (st === "block") { if (y > 1.37) c.copy(cA).multiplyScalar(0.9 + 0.3 * (y - 1.37)); else if (y < 0.85) c.copy(cD); }
+          else if (st === "sporty") { if (y === 1.37) c.copy(cA); else if (y < 0.85) c.copy(cD); }
+          else if (st !== "parka" && y < 0.84) c.copy(cD);
+        } }];
+      if (st === "parka") {
+        T.push({ g: ring("fur", 0.215, 0.075, 0.9, 0.2, 12, 5), c: FLUFF_D, c2: FLUFF, p: [0, scarf ? 1.635 : 1.675, -0.025], r: [0.2, 0, 0], s: scarf ? 1.2 : 1 });
+        T.push({ g: ball(9, 6), c: mul(jk, 0.78), c2: jk, p: [0, 1.5, -0.275], s: [0.24, 0.19, 0.12] });
+      }
+      if (scarf) ACC.scarf[L.scarf](acc).forEach((pt) => { const p = pt.p.slice(); p[1] += NECK_Y; T.push(Object.assign({}, pt, { p })); });
+      // head: the merged head (skin, hair, hat) + two eye spots and a mouth
+      const eye = LOOK.eyeColors[L.eyes], Hd = [{ g: this.buildHead() }];
+      [-1, 1].forEach((s) => Hd.push(Object.assign(onHead(dotGeo(), s * 0.33, 1.56, 1.0, [0.044, 1, 0.06]), { c: new THREE.Color(INK).lerp(new THREE.Color(eye), 0.12).getHex() })));
+      Hd.push(Object.assign(onHead(dotGeo(true), 0, 1.9, 0.99, [0.085, 1, 0.055]), { c: 0x5a2436 }));          // a half circle: an open smile
+      const thigh = [{ g: thigh2Geo(), c: mul(pants, 0.84), c2: pants }];
+      const shin = [{ g: shin2Geo(), f: (c, x, y) => { if (y > -0.26) c.copy(cP).multiplyScalar(0.72 + 0.14 * sstep(-0.26, 0, y)); else if (y > -0.323) c.copy(cF).multiplyScalar(0.94); else c.copy(cB).multiplyScalar(0.92); } },
+        { g: box(), c: mul(boot, 0.45), c2: tint(boot, 0.1), p: [0, -0.405, 0.075], s: [0.235, 0.105, 0.37] }];
+      const upper = [{ g: upper2Geo(vest), f: (c, x, y) => { c.copy(st === "block" && y > -0.1 ? cA : sleeve).multiplyScalar(0.84 + 0.18 * sstep(-0.35, 0.12, y)); } }];
+      const fore = [{ g: fore2Geo(vest), f: (c, x, y) => { if (y < -0.255) c.copy(cM).multiplyScalar(y < -0.4 ? 0.82 : 1); else c.copy(sleeve).multiplyScalar(0.8 + 0.1 * sstep(-0.25, 0.03, y)); } }];
+      const groups = [T, Hd, thigh, thigh, shin, shin, upper, upper, fore, fore], rng = []; let n = 0;
+      groups.forEach((list) => { rng.push(n); list.forEach((pt) => { n += pt.g.attributes.position.count; }); rng.push(n); });
+      const g = E.merge([].concat.apply([], groups));
+      g.attributes.position.setUsage(THREE.DynamicDrawUsage); g.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+      g.boundingSphere = new THREE.Sphere(new V3(0, 1.25, 0), 1.9);       // fixed and roomy: the points move every frame
+      this.farM.geometry.dispose(); this.farM.geometry = g;
+      this.arms.forEach((a, i) => { a.position.x = (i ? 1 : -1) * (P.sh - 0.004); });
+      this.far = { key, geo: g, rng, P: g.attributes.position.array.slice(), N: g.attributes.normal.array.slice(), inv: new THREE.Matrix4(), m: new THREE.Matrix4(),
+        bones: [this.torso, this.head, this.thighP[0], this.thighP[1], this.kneeP[0], this.kneeP[1], this.upperP[0], this.upperP[1], this.elbowP[0], this.elbowP[1]] };
+      this.root.updateMatrixWorld(true);                                  // poses it now (the rig calls skin())
+    }
+    /** Far kid: move every vertex with its joint. Runs by itself once a frame, when the scene updates the rig. */
+    skin() {
+      const F = this.far; if (!F || !this.root.visible) return;
+      const inv = F.inv.copy(this.body.matrixWorld).invert(), pa = F.geo.attributes.position, na = F.geo.attributes.normal, p = pa.array, q = na.array, P = F.P, N = F.N;
+      for (let b = 0; b < F.bones.length; b++) {
+        const e = F.m.multiplyMatrices(inv, F.bones[b].matrixWorld).elements, i1 = F.rng[b * 2 + 1] * 3;
+        for (let i = F.rng[b * 2] * 3; i < i1; i += 3) {
+          const x = P[i], y = P[i + 1], z = P[i + 2], a = N[i], c = N[i + 1], d = N[i + 2];
+          p[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; p[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; p[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+          q[i] = e[0] * a + e[4] * c + e[8] * d; q[i + 1] = e[1] * a + e[5] * c + e[9] * d; q[i + 2] = e[2] * a + e[6] * c + e[10] * d;
+        }
+      }
+      pa.needsUpdate = na.needsUpdate = true;
     }
     /** Plain tier: skin glows a little (less for light skin, so it never bleaches). Shader tier: no glow. */
     skinGlow() {
-      this._fx = E.fx; const c = skinTone(this.look.skin), e = E.fx ? 0 : 0.36 - 0.24 * Math.max(c.r, c.g, c.b);
+      this._fx = E.fx; if (!this.M.head) return;      // the far kid has no skin material
+      const c = skinTone(this.look.skin), e = E.fx ? 0 : 0.36 - 0.24 * Math.max(c.r, c.g, c.b);
       this.M.head.emissive.copy(c).multiplyScalar(e);
       this.M.face.emissive.setScalar(e);
     }
     buildHair() { this.colorize(); }
-    redrawFace() { const g = this.faceCv.getContext("2d"), s = this.faceS; g.setTransform(s, 0, 0, s, 0, 0); drawFace(g, this.look, { blink: this.blink, expr: this.expr, joy: this.joy, far: !!this.lod }); this.faceTex.needsUpdate = true; }
+    redrawFace() { if (!this.faceCv) return; const g = this.faceCv.getContext("2d"), s = this.faceS; g.setTransform(s, 0, 0, s, 0, 0); drawFace(g, this.look, { blink: this.blink, expr: this.expr, joy: this.joy, far: !!this.lod }); this.faceTex.needsUpdate = true; }
     /** Change any part of the look. */
     setLook(l) {
       this.look = normLook(Object.assign({}, this.look, l));
@@ -704,8 +798,14 @@
     /* kid.poseHook = fn(kid, dt): optional, runs at the END of every update, after the walk/idle/action pose is set,
        so a game can override limbs (sit on a sled, hold a rod or a mug) without replacing kid.update.
        Set it to null on exit (the hub clears it too). Replacing kid.update on the instance still works. */
-    /** Play an action: "cheer", "hop", "oops", "wave", "throw", "sad", "spin", "clap", "dance", "thumbsup", "snowangel". */
-    react(type) { this.act = { type, p: 0 }; }
+    /* Actions: "cheer", "hop", "oops", "wave", "throw", "sad", "spin", "clap", "dance", "thumbsup", "snowangel". */
+    /** Play an action: see above. opts.hold (with "cheer"): the arms stay up when the jumps end, and through every further
+        react("cheer", {hold:true}), until pose(null) or any react() without hold. For results screens:
+        kid.react("cheer", {hold:true}) every couple of seconds, kid.pose(null) on leaving. */
+    react(type, opts) { this.act = { type, p: 0 }; this.held = opts && opts.hold && type === "cheer" ? "armsUp" : null; }
+    /** A pose that stays until it is taken back: kid.pose("armsUp") = both arms up with a little wiggle (no jumping);
+        kid.pose(null) lets go. It blends in and out over 0.3 s, on top of walking, rides and react(). Returns the kid. */
+    pose(name) { this.held = name === "armsUp" ? name : null; return this; }
     /** Play an emote by name (see SD.Kid.EMOTES). Returns false for a name it doesn't know. */
     emote(name) { if (EMOTES.indexOf(name) < 0) return false; this.react(name); return true; }
     /** Bend knees and elbows so feet and hands land where the hip / shoulder rotations point (see the file header). */
@@ -775,6 +875,11 @@
           if (pose.rx) { pose.rx = 0; pose.y = y0; }
           if (this.ride === "snowmobile") { pose.spin = 0; pose.y = y0 + (pose.y - y0) * 0.3; pose.sq = 1 + (pose.sq - 1) * 0.4; }
         }
+      }
+      this.holdK = U.clamp(this.holdK + (this.held ? dt : -dt) / 0.3, 0, 1);
+      if (this.holdK > 0) {                 // held arms-up pose (pose("armsUp"), react("cheer", {hold:true})): over whatever the arms were doing
+        const e = this.holdK * this.holdK * (3 - 2 * this.holdK), wg = Math.sin(this.t * 16) * 0.12;
+        pose.az[0] += (-2.6 - pose.az[0]) * e; pose.az[1] += (2.6 - pose.az[1]) * e; pose.ax[0] += (wg - pose.ax[0]) * e; pose.ax[1] += (-wg - pose.ax[1]) * e;
       }
       for (let i = 0; i < 2; i++) { this.legs[i].rotation.x = pose.leg[i]; this.legs[i].rotation.z = (i ? 1 : -1) * (pose.lz + (pose.lzA ? pose.lzA[i] : 0)); this.arms[i].rotation.set(pose.ax[i], 0, pose.az[i]); }
       this.crouch = pose.cr; this.crouchA = pose.crA;
@@ -885,7 +990,7 @@
       const th = Math.acos(U.clamp(y / POLE_L, 0.3, 1)) + R.lift;
       P.position.set(0, lerp(y, POLE_L * 0.94, e), lerp(z, 0.12, e)); P.scale.x = lerp(hx, 0.56, e) / POLE_X; P.rotation.x = lerp(th, 0.05, e);
     }
-    dispose() { E.dispose(this.root); this.faceTex.dispose(); }
+    dispose() { E.dispose(this.root); if (this.faceTex) this.faceTex.dispose(); }
   }
 
   /* ---------- Pictures of a kid (player cards, the name chip, the option buttons) ----------
