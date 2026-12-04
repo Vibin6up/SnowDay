@@ -389,3 +389,11 @@ button:focus-visible{ outline:5px solid var(--sun); outline-offset:4px; }
 .cf-ride img{ width:100%; height:100%; object-fit:contain; display:block; }
 .cf-ride .ride-em{ font-size:84px; }
 @media (prefers-reduced-motion:reduce){ .ride-coins.pop{ animation:none; } }
+
+/* FIX4-TOWN (R4 #9): with the creator / closet open, toasts sit over the kid on the left (ui.js sets left / max-width) */
+.toast.at-kid{ top:calc(env(safe-area-inset-top,0px) + 30px); text-align:center; border-radius:26px; }
+/* FIX4-TOWN (R4 #15): the "Me" tab fills its panel: big Boy / Girl cards, bigger skin swatches, rows spread over the height */
+.cpage-me{ justify-content:space-evenly; }
+.cpage-me .group-lbl{ text-align:center; margin:0 0 -6px; }
+.cpage-me .opt-grid.pics.big{ grid-template-columns:repeat(2,minmax(0,clamp(150px,min(24vw,33vh),360px))); justify-content:center; gap:clamp(16px,2.6vw,40px); }
+.cpage-me .swatches{ grid-template-columns:repeat(8,minmax(0,clamp(46px,8.6vh,84px))); justify-content:center; gap:clamp(10px,1.3vw,20px); }

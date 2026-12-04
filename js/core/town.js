@@ -48,6 +48,10 @@
     rideshop: { id: "rideshop", shop: true, name: "Ride Shop", icon: "🎿", blurb: "Skates, skis, a snowboard and a snowmobile. Rides make you faster!", ent: [-5.6, 6.0], dir: [0, 1] }
   };
   const SHOP = { x: -5.6, z: 8.7 };   // the stand faces north, onto the street
+  const PARK = { x: -9.7, z: 6.85, ry: Math.PI / 2 + 0.3 };   // a snowmobile parked in front of the ski rack
+  const KEEPER = { x: SHOP.x + 2.8, z: SHOP.z - 1.35, f: Math.PI - 0.5 };   // the shopkeeper stands by the east end of the counter
+  const TRAIL = { 1: [0.11, 1.0], 2: [0.36, 1.0], 3: [0.22, 1.0] };   // glide marks [width, length] of: skates and skis, the snowboard, the snowmobile's skis
+  const RIDE_CAM = { snowmobile: 1, snowboard: 0.3, skis: 0.3, skates: 0.15 };   // how much the follow camera lifts and pulls back (R4 #2)
   Town.PLACES = PLACES;
   const GAME_IDS = ["snowball", "snowman", "sled", "fishing", "cocoa"], ENT_IDS = GAME_IDS.concat(["rideshop"]);
   const WALK = 4.3;   // town walk speed on foot; a ride multiplies it by SD.Rides.speed
@@ -293,7 +297,28 @@
     const root = new T3.Group(), keep = new T3.Group(), B = Baker(keep), vm = VM(), glow = GLOW(), shadows = [], signs = [], lods = [];
     glow.userData.chunk = 40;
     root.add(S.ground(95)); root.add(S.mountains({ full: true }));
-    const put = (pl, x, z, ry, s) => { if (pl.P.length) B.parts(vm, pl.P, x, z, ry, s); if (pl.L && pl.L.length) B.parts(glow, pl.L, x, z, ry, s); };
+    const put = (pl, x, z, ry, s, fm) => { if (pl.P.length) B.parts(fm ? fm.vm : vm, pl.P, x, z, ry, s); if (pl.L && pl.L.length) B.parts(fm ? fm.glow : glow, pl.L, x, z, ry, s); };
+    // a stand that can fade (R4 #3): its own copy of the two town materials = 2 draw calls per stand
+    const fades = [], fadeMats = (x, z, hw, hd) => {
+      const a = E.soft(new T3.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), { sparkle: true }), b = new T3.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
+      a.userData.shared = b.userData.shared = true; const f = { vm: a, glow: b, mats: [a, b], x, z, hw, hd, o: 1, shown: 1 }; fades.push(f); return f;
+    };
+    /** The back of a stand (local -z side of a wall whose outer face is at z = zw): plank seams, trim, a snow drift along the foot. */
+    const backWall = (P, w, h, zw) => {
+      for (let y = 0.62; y < h - 0.2; y += 0.6) P.push({ g: box(w, 0.045, 0.03), c: 0x5f3a22, p: [0, y, zw - 0.012] });
+      for (let i = 0; i < 5; i++) P.push({ g: box(0.035, 0.6, 0.03), c: 0x5f3a22, p: [-w / 2 + 0.5 + i * (w - 1) / 4 + (i % 2 ? 0.22 : -0.18), 0.32 + ((i * 2) % 4) * 0.6, zw - 0.012] });
+      P.push({ g: box(w + 0.16, 0.2, 0.09), c: TRIM, p: [0, h - 0.06, zw - 0.03] }, { g: box(w + 0.1, 0.26, 0.1), c: WOOD_D, p: [0, 0.3, zw - 0.03] });
+      P.push(snowPart(dome(1, 9, 3), [-w * 0.2, 0, zw - 0.25], [w * 0.36, 0.3, 0.5]), snowPart(dome(1, 8, 3), [w * 0.32, 0, zw - 0.2], [w * 0.22, 0.22, 0.42]));
+    };
+    /** Plank seams and a trim board on the outside of a side wall (outer face at x = xw, the wall runs z0..z1). */
+    const sideWall = (P, xw, h, z0, z1) => {
+      const k = Math.sign(xw), d = z1 - z0, zc = (z0 + z1) / 2;
+      for (let y = 0.62; y < h - 0.2; y += 0.6) P.push({ g: box(0.03, 0.045, d), c: 0x5f3a22, p: [xw + k * 0.012, y, zc] });
+      P.push({ g: box(0.08, 0.18, d + 0.1), c: TRIM, p: [xw + k * 0.03, h - 0.05, zc] }, { g: box(0.09, 0.24, d + 0.06), c: WOOD_D, p: [xw + k * 0.03, 0.3, zc] });
+    };
+    const crate = (P, x, y, z, s, ry) => {
+      P.push({ g: box(s, s * 0.78, s), c: WOOD_D, c2: 0xb98350, p: [x, y + s * 0.39, z], r: [0, ry, 0] }, { g: box(s * 1.06, s * 0.1, s * 1.06), c: 0x5f3a22, p: [x, y + s * 0.39, z], r: [0, ry, 0] }, snowPart(box(s * 0.96, 0.07, s * 0.96), [x, y + s * 0.8, z], [1, 1, 1], [0, ry, 0]));
+    };
 
     // --- streets and paths: one flat mesh
     // the street: dark packed snow with soft, wobbly edges and a white snow lip (the texture repeats along it)
@@ -353,7 +378,15 @@
       P.push({ g: cyl(0.3, 0.3, 0.5, 12), c: 0x8f99ad, c2: 0xc9d3e4, p: [0, 1.52, 1.0] }, { g: box(1.5, 1.0, 0.08), c: 0x24304f, p: [0, 2.25, -0.86] }, { g: box(1.66, 1.16, 0.06), c: TRIM, p: [0, 2.25, -0.9] });
       [0.2, 0, -0.2].forEach((dy, i) => L.push({ g: box(0.9 - i * 0.2, 0.07, 0.1), c: 0xfff1c0, p: [0, 2.3 + dy, -0.8] }));
       for (let i = 0; i < 9; i++) L.push({ g: ball(0.09, 5, 3), c: [0xff5a5a, 0xffd34d, 0x5fdc7a, 0x5ab8ff][i % 4], p: [-2.2 + i * 0.55, 2.78 - Math.sin(i / 8 * Math.PI) * 0.12, 2.0] });
-      put({ P, L }, x, z, Math.PI); ob.box(x, z, 2.7, 1.9, 2); tall.push({ x, z: z - 0.3, hw: 3.0, hd: 2.3, h: 4.4 }); shadows.push([x, z, 3.6, 2.4]);
+      // the back (R4 #3): planks, a green stable door, a cocoa poster, a string of lights, crates in the snow
+      backWall(P, 4.6, 3.0, -1.1); [-1, 1].forEach((k) => sideWall(P, k * 2.38, 2.4, -1.05, 1.25));
+      P.push({ g: box(1.16, 2.1, 0.05), c: TRIM, p: [1.25, 1.2, -1.12] }, { g: box(0.96, 0.92, 0.07), c: 0x1f5245, c2: 0x37806a, p: [1.25, 0.66, -1.13] }, { g: box(0.96, 0.92, 0.07), c: 0x2a6b59, c2: 0x3f9c70, p: [1.25, 1.7, -1.13] }, { g: ball(0.065, 6, 5), c: GOLD, p: [0.92, 1.25, -1.19] }, snowPart(box(1.2, 0.09, 0.16), [1.25, 2.3, -1.16]));
+      P.push({ g: box(1.7, 1.3, 0.05), c: CREAM, p: [-0.85, 1.75, -1.12] }, { g: box(1.5, 1.1, 0.06), c: RED, c2: 0xe86a5e, p: [-0.85, 1.75, -1.13] }, { g: box(0.52, 0.5, 0.05), c: CREAM, c2: 0xffffff, p: [-0.92, 1.66, -1.15] }, { g: new T3.TorusGeometry(0.16, 0.05, 5, 10), c: CREAM, p: [-1.26, 1.66, -1.16] }, { g: box(0.52, 0.1, 0.06), c: 0x6b3d22, p: [-0.92, 1.9, -1.16] });
+      [[-1.06, 2.02], [-0.88, 2.06], [-0.74, 2.0]].forEach(([a, b]) => P.push({ g: ball(0.1, 6, 4), c: 0xf2e6d8, c2: 0xffffff, p: [a, b, -1.17], s: [1, 0.8, 0.5] }));
+      P.push(snowPart(box(1.74, 0.09, 0.16), [-0.85, 2.44, -1.16]));
+      for (let i = 0; i < 9; i++) L.push({ g: ball(0.085, 5, 3), c: [0xff5a5a, 0xffd34d, 0x5fdc7a, 0x5ab8ff][i % 4], p: [-2.1 + i * 0.525, 2.72 - Math.sin(i / 8 * Math.PI) * 0.14, -1.2] });
+      crate(P, 0.1, 0, -1.5, 0.66, 0.2); crate(P, -0.52, 0, -1.52, 0.5, -0.3); crate(P, 0.02, 0.56, -1.5, 0.44, -0.15);
+      put({ P, L }, x, z, Math.PI, 1, fadeMats(x, z, 2.7, 1.9)); ob.box(x, z, 2.7, 1.9, 2); tall.push({ x, z: z - 0.3, hw: 3.0, hd: 2.3, h: 4.4 }); shadows.push([x, z, 3.6, 2.4]);
       const sm = S.smoke(0.55, 2.2); sm.position.set(x, 4.8, z - 0.5); keep.add(sm);
       [[-1, 0.9], [1, 0.9]].forEach(([s]) => { const P2 = [{ g: cyl(0.5, 0.56, 0.9, 10), c: WOOD_D, c2: WOOD, p: [0, 0.45, 0] }, snowPart(dome(0.5, 8, 3), [0, 0.9, 0], [1, 0.4, 1])]; B.parts(vm, P2, x + s * 3.9, z - 0.9); ob.circ(x + s * 3.9, z - 0.9, 0.5, 1); });
     })();
@@ -375,7 +408,22 @@
       [-1.1, 1.1].forEach((sx) => P.push({ g: box(0.1, 0.7, 0.1), c: WOOD_D, p: [sx, 3.55, 0.75] }));
       P.push({ g: box(2.9, 0.86, 0.12), c: 0x6e4627, c2: 0x9a6a3e, p: [0, 3.95, 0.74] }, snowPart(box(2.9, 0.12, 0.2), [0, 4.43, 0.74]));
       // on the counter: a pair of ice skates; on the back wall: helmets on a shelf
-      [-0.95, -0.65].forEach((sx) => P.push({ g: box(0.18, 0.26, 0.34), c: 0xf4f6fb, c2: 0xffffff, p: [sx, 1.36, 0.72] }, { g: box(0.03, 0.06, 0.42), c: 0x9fb0c8, p: [sx, 1.2, 0.72] }));
+      [-1.25, -0.93].forEach((sx) => P.push({ g: box(0.2, 0.2, 0.42), c: 0x1b6fa8, c2: 0x2b9fdc, p: [sx, 1.42, 0.76] }, { g: box(0.2, 0.3, 0.2), c: 0x2b9fdc, p: [sx, 1.56, 0.66] }, { g: box(0.21, 0.07, 0.21), c: 0xffffff, p: [sx, 1.72, 0.66] }, { g: box(0.04, 0.1, 0.5), c: 0xe8f2ff, p: [sx, 1.27, 0.78] }));
+      // a snowboard lying on the counter (R4 #11)
+      P.push({ g: box(1.15, 0.06, 0.4), c: 0x8a5cf0, c2: 0xa98bff, p: [0.75, 1.27, 0.84], r: [0, 0.1, 0] }, { g: box(0.16, 0.065, 0.41), c: 0xffcf4a, p: [0.75, 1.272, 0.84], r: [0, 0.1, 0] });
+      [-1, 1].forEach((k) => P.push({ g: cyl(0.2, 0.2, 0.06, 10), c: 0x8a5cf0, c2: 0xa98bff, p: [0.75 + k * 0.572, 1.27, 0.84 - k * 0.057] }, { g: box(0.12, 0.09, 0.3), c: 0x24304f, p: [0.75 + k * 0.3, 1.33, 0.84 - k * 0.03], r: [0, 0.1, 0] }));
+      // the back (R4 #3): planks, a lit window with shutters, a mountain poster, a board and crates leaning in the snow
+      backWall(P, 3.7, 2.86, -1.19); [-1, 1].forEach((k) => sideWall(P, k * 1.9, 2.7, -1.15, 0.95));
+      // the back of the roof sign: a teal panel with a cream frame and three snow dots
+      P.push({ g: box(2.76, 0.72, 0.02), c: CREAM, p: [0, 3.95, 0.672] }, { g: box(2.62, 0.58, 0.03), c: TEAL, c2: TEAL_HI, p: [0, 3.95, 0.668] });
+      [-0.8, 0, 0.8].forEach((sx) => P.push({ g: cyl(0.15, 0.15, 0.03, 6), c: CREAM, p: [sx, 3.95, 0.655], r: [Math.PI / 2, 0, 0] }));
+      P.push({ g: box(1.3, 1.06, 0.05), c: TRIM, p: [0.85, 1.8, -1.21] }, { g: box(0.07, 0.84, 0.09), c: TRIM, p: [0.85, 1.8, -1.23] }, { g: box(1.08, 0.07, 0.09), c: TRIM, p: [0.85, 1.8, -1.23] }, snowPart(ball(0.5, 8, 5), [0.85, 1.24, -1.28], [1.5, 0.2, 0.36]));
+      L.push({ g: box(1.08, 0.84, 0.07), c: 0xffa94e, c2: 0xffefb0, p: [0.85, 1.8, -1.2] });
+      [-1, 1].forEach((k) => P.push({ g: box(0.34, 1.0, 0.05), c: TEAL, c2: TEAL_HI, p: [0.85 + k * 0.84, 1.8, -1.22] }));
+      P.push({ g: box(1.24, 1.0, 0.05), c: CREAM, p: [-0.95, 1.86, -1.21] }, { g: box(1.08, 0.84, 0.06), c: 0x2b9fdc, c2: 0x8fd0f5, p: [-0.95, 1.86, -1.22] }, { g: cone(0.42, 0.6, 3), c: 0xdde9f7, c2: 0xffffff, p: [-1.08, 1.74, -1.25], s: [1, 1, 0.08], r: [0, Math.PI, 0] }, { g: cone(0.3, 0.42, 3), c: 0xc6d8f0, c2: 0xffffff, p: [-0.68, 1.65, -1.25], s: [1, 1, 0.08], r: [0, Math.PI, 0] }, { g: cyl(0.12, 0.12, 0.03, 10), c: GOLD, p: [-0.62, 2.1, -1.25], r: [Math.PI / 2, 0, 0] }, snowPart(box(1.28, 0.09, 0.16), [-0.95, 2.4, -1.25]));
+      P.push({ g: box(0.36, 1.5, 0.05), c: 0xff8a3d, c2: 0xffb469, p: [-1.45, 0.78, -1.42], r: [0.22, 0, 0.06] }, { g: box(0.37, 0.14, 0.055), c: 0x24304f, p: [-1.45, 0.9, -1.4], r: [0.22, 0, 0.06] });
+      crate(P, -0.3, 0, -1.56, 0.62, 0.25); crate(P, 0.42, 0, -1.52, 0.5, -0.2);
+      for (let i = 0; i < 7; i++) L.push({ g: ball(0.08, 5, 3), c: [0xff5a5a, 0xffd34d, 0x5fdc7a, 0x5ab8ff][i % 4], p: [-1.6 + i * 0.533, 2.62 - Math.sin(i / 6 * Math.PI) * 0.12, -1.28] });
       P.push({ g: box(2.6, 0.1, 0.36), c: WOOD, p: [0, 1.95, -0.88] });
       [[-0.9, 0xd93a48], [0, 0xffcf4a], [0.9, 0x3f8fe0]].forEach(([sx, c]) => P.push({ g: dome(0.24, 9, 4), c, p: [sx, 2.0, -0.85] }));
       P.push({ g: box(0.08, 1.3, 0.04), c: 0xd93a48, p: [0.95, 1.2, -1.0], r: [0, 0, 0.12] }, { g: box(0.08, 1.3, 0.04), c: 0xd93a48, p: [1.15, 1.2, -1.0], r: [0, 0, 0.12] });   // a pair of skis inside
@@ -387,9 +435,10 @@
         P.push({ g: box(0.09, 1.85, 0.03), c, p: [RX + dx + k, 0.95, -0.25], r: [-0.3, 0, 0] }, { g: box(0.09, 0.2, 0.03), c, p: [RX + dx + k, 1.88, -0.62], r: [-0.95, 0, 0] });
       }));
       P.push({ g: box(0.36, 1.45, 0.04), c: 0x8a5cf0, p: [RX + 0.62, 0.86, -0.3], r: [-0.28, 0, -0.05] }, { g: cyl(0.18, 0.18, 0.04, 10), c: 0x8a5cf0, p: [RX + 0.62, 1.54, -0.5], r: [Math.PI / 2 - 0.28, 0, 0] }, { g: cyl(0.18, 0.18, 0.04, 10), c: 0x8a5cf0, p: [RX + 0.62, 0.2, -0.12], r: [Math.PI / 2 - 0.28, 0, 0] }, { g: box(0.37, 0.16, 0.05), c: 0xffcf4a, p: [RX + 0.62, 0.9, -0.29], r: [-0.28, 0, -0.05] });
-      put({ P, L }, x, z, Math.PI);
+      const fm = fadeMats(x, z, 2.3, 1.6); put({ P, L }, x, z, Math.PI, 1, fm);
       ob.box(x, z, 2.05, 1.45, 3.2); ob.box(x - RX, z + 0.4, 0.95, 0.45, 1.8);
       shadows.push([x, z, 2.6, 1.7], [x - RX, z + 0.4, 1.1, 0.6]);
+      ob.circ(KEEPER.x, KEEPER.z, 0.3, 1.9); ob.circ(PARK.x, PARK.z, 1.45, 1.4); shadows.push([PARK.x, PARK.z, 2.1, 1.4]);   // the parked snowmobile (built in enter)
       // the "Ride Shop" sign: one board, redrawn once the game fonts have loaded
       const draw = (g) => {
         g.clearRect(0, 0, 512, 144); const rr = (a, b, w, h, r) => { g.beginPath(); g.moveTo(a + r, b); g.arcTo(a + w, b, a + w, b + h, r); g.arcTo(a + w, b + h, a, b + h, r); g.arcTo(a, b + h, a, b, r); g.arcTo(a, b, a + w, b, r); g.closePath(); };
@@ -398,7 +447,7 @@
         g.font = '800 70px Sniglet, "Trebuchet MS", sans-serif'; g.lineWidth = 10; g.strokeStyle = "#1d2b4f"; g.lineJoin = "round"; g.strokeText("Ride Shop", 290, 80, 360); g.fillStyle = "#fff8e0"; g.fillText("Ride Shop", 290, 80, 360);
       };
       const tex = E.canvasTex(512, 144, draw); tex.minFilter = T3.LinearFilter; tex.generateMipmaps = false;
-      const sign = new T3.Mesh(new T3.PlaneGeometry(2.7, 0.76), new T3.MeshBasicMaterial({ map: tex })); sign.position.set(x, 3.95, z - 0.82); sign.rotation.y = Math.PI; keep.add(sign);
+      const sign = new T3.Mesh(new T3.PlaneGeometry(2.7, 0.76), new T3.MeshBasicMaterial({ map: tex })); sign.position.set(x, 3.95, z - 0.82); sign.rotation.y = Math.PI; keep.add(sign); sign.material.userData.shared = true; fm.mats.push(sign.material);
       sign.userData.redraw = () => { draw(tex.sdCanvas.getContext("2d")); tex.needsUpdate = true; }; signs.push(sign);
       const pl = PLACES.rideshop; pl.pinPos = new T3.Vector3(x, 5.5, z); pl.signPos = new T3.Vector3(x, 3.95, z - 0.82);
     })();
@@ -539,7 +588,7 @@
     const chunks = new T3.Group(); B.flush(chunks); root.add(chunks); root.add(keep);
     chunks.children.forEach((m) => m.geometry.computeBoundingSphere());
     buildGrid();
-    return { root, signs, lods, chunks: chunks.children };
+    return { root, signs, lods, chunks: chunks.children, fades };
   }
 
   /* ---------------- Daily finds + visited places (also mirrored in our own key: save.js drops unknown fields on load) ---------------- */
@@ -587,7 +636,8 @@
   /* ---------------- Enter ---------------- */
   Town.enter = function (kid, opts) {
     opts = opts || {}; Town.exit();
-    E.clearWorld(); if (E.env) E.env({ fogNear: 45, fogFar: FOG_FAR }); else E.setFog(null, 45, FOG_FAR); E.camSpeed = 3;   // the shared look (FX-LOOK); only the distances are ours kid.poseHook = null;
+    E.clearWorld(); if (E.env) E.env({ fogNear: 45, fogFar: FOG_FAR }); else E.setFog(null, 45, FOG_FAR); E.camSpeed = 3;   // the shared look (FX-LOOK); only the distances are ours
+    kid.poseHook = null;
     if (!STATIC) STATIC = buildStatic();
     const W = E.world, dyn = new T3.Group(), player = opts.player || SD.save.player, mem = memo(player);
     W.add(STATIC.root); W.add(dyn);
@@ -627,14 +677,23 @@
     s.mark = E.mesh(E.geo("town.mark", () => new T3.RingGeometry(0.42, 0.62, 28)), new T3.MeshBasicMaterial({ color: 0x3f8fe0, transparent: true, opacity: 0, depthWrite: false }), 0, 0.06, 0); s.mark.rotation.x = -Math.PI / 2; s.mark.renderOrder = 2; dyn.add(s.mark);
     const arrow = new T3.Shape(); [[0, 0.75], [0.5, 0.1], [0.2, 0.1], [0.2, -0.55], [-0.2, -0.55], [-0.2, 0.1], [-0.5, 0.1]].forEach(([a, b], i) => (i ? arrow.lineTo(a, b) : arrow.moveTo(a, b)));
     s.hint = E.mesh(E.geo("town.arrow", () => new T3.ShapeGeometry(arrow)), new T3.MeshBasicMaterial({ color: 0xffb422, transparent: true, opacity: 0, depthWrite: false }), 0, 0.07, 0); s.hint.rotation.order = "YXZ"; s.hint.rotation.x = -Math.PI / 2; s.hint.renderOrder = 2; s.hint.visible = false; dyn.add(s.hint);
-    const NF = 40; s.feet = new T3.InstancedMesh(E.geo("town.foot", () => new T3.CircleGeometry(0.5, 10)), new T3.MeshBasicMaterial({ color: 0x8fa9d2, transparent: true, opacity: 0.5, depthWrite: false }), NF);
+    const NF = 96; s.feet = new T3.InstancedMesh(E.geo("town.foot7", () => new T3.CircleGeometry(0.5, 7)), new T3.MeshBasicMaterial({ color: 0x8fa9d2, transparent: true, opacity: 0.5, depthWrite: false }), NF);
     s.feet.frustumCulled = false; s.feet.renderOrder = 1; s.footAge = new Float32Array(NF).fill(99); s.footPos = []; for (let i = 0; i < NF; i++) { s.footPos.push([0, 0, 0]); s.feet.setMatrixAt(i, M4.makeScale(0, 0, 0)); } dyn.add(s.feet);
-    const NP = 48, pp = new Float32Array(NP * 3), pa = new Float32Array(NP * 2), pg = new T3.BufferGeometry(); pg.setAttribute("position", new T3.BufferAttribute(pp, 3)); pg.setAttribute("sa", new T3.BufferAttribute(pa, 2));
+    const NP = 84, pp = new Float32Array(NP * 3), pa = new Float32Array(NP * 2), pg = new T3.BufferGeometry(); pg.setAttribute("position", new T3.BufferAttribute(pp, 3)); pg.setAttribute("sa", new T3.BufferAttribute(pa, 2));
     s.puffs = new T3.Points(pg, new T3.ShaderMaterial({ uniforms: { uScale: E.uPointScale }, transparent: true, depthWrite: false,
       vertexShader: "uniform float uScale; attribute vec2 sa; varying float vA; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = sa.x * uScale / max(0.1, -mv.z); vA = sa.y; }",
       fragmentShader: "varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(mix(vec3(0.78, 0.87, 0.98), vec3(1.0), smoothstep(0.9, 0.2, r)), smoothstep(1.0, 0.55, r) * vA); }" }));
     s.puffs.frustumCulled = false; s.puffs.renderOrder = 4; s.puffV = []; for (let i = 0; i < NP; i++) s.puffV.push({ life: 0, max: 1, vx: 0, vy: 0, vz: 0, size: 0.3 }); s.puffI = 0; dyn.add(s.puffs);
     const birds = S.birds(3); birds.position.set(-12, 9, -34); dyn.add(birds);
+    // the Ride Shop (R4 #11): a shopkeeper behind the counter who waves now and then, a snowmobile parked by the ski rack
+    try {
+      const K = new SD.Kid.Kid(SD.Kid.normLook({ type: "boy", skin: 2, hair: 2, hairStyle: "curly", jacket: 4, jacketStyle: "vest", pants: 6, boots: 1, hat: "beanie", scarf: "striped", mouth: "smile" }), { parent: dyn, lod: 1 });
+      K.place(KEEPER.x, KEEPER.z, KEEPER.f); s.keeper = { kid: K, t: 1.5 };   // beside the counter, out from under the awning (the follow camera looks down from above)
+    } catch (e) { console.error(e); }
+    if (SD.Rides && SD.Rides.build) try {
+      const b = SD.Rides.build("snowmobile");
+      if (b && b.root) { const g = new T3.Group(); b.root.forEach((m) => g.add(m)); g.position.set(PARK.x, 0, PARK.z); g.rotation.y = PARK.ry; dyn.add(g); s.parked = g; }
+    } catch (e) { console.error(e); }
 
     // secrets and things to tap
     s.secrets = secrets.map((sec) => {
@@ -669,6 +728,8 @@
     if (s.fakeT) clearInterval(s.fakeT);
     remotes.forEach((r) => unmountRemote(r));
     if (STATIC.root.parent) STATIC.root.parent.remove(STATIC.root);   // kept for the next visit
+    if (s.keeper) { try { s.keeper.kid.dispose(); } catch (e) { console.error(e); } s.keeper = null; }
+    if (STATIC.fades) STATIC.fades.forEach((f) => { f.o = f.shown = 1; f.mats.forEach((m) => { m.opacity = 1; m.transparent = false; }); });
     if (s.dyn.parent) E.dispose(s.dyn);
     if (s.pinBox && s.pinBox.parentNode) s.pinBox.parentNode.removeChild(s.pinBox);
     hideCard(); $("townMap").hidden = true; $("emoteWheel").hidden = true; hud(false);
@@ -678,7 +739,7 @@
   function applyRide(s, id) {
     id = id && id !== "boots" ? id : "boots";
     const R = SD.Rides, mul = R && R.speed ? +R.speed(id) || 1 : 1;
-    s.ride = id; s.rideMul = U.clamp(mul, 0.5, 3); s.kid.speed = WALK * s.rideMul;
+    s.ride = id; s.rideMul = U.clamp(mul, 0.5, 3); s.kid.speed = WALK * s.rideMul; s.rideCam = RIDE_CAM[id] || 0; if (s.rideK == null) s.rideK = s.rideCam;
     if (typeof s.kid.setRide === "function") { try { s.kid.setRide(id === "boots" ? null : id); } catch (e) { console.error(e); } }
     if (id !== "snowmobile" && A.rideHum) A.rideHum(0);
   }
@@ -779,6 +840,35 @@
     }
   }
 
+  /** Snow thrown up behind a ride: n puffs at the tail, fanning out sideways and back (h = heading, sp = speed). */
+  function spray(s, x, z, h, sp, n, wide) {
+    const sh = Math.sin(h), ch = Math.cos(h), pa = s.puffs.geometry.attributes.position;
+    for (let i = 0; i < n; i++) {
+      const k = s.puffI = (s.puffI + 1) % s.puffV.length, v = s.puffV[k], sd = U.rand(-1, 1), out = sd * U.rand(0.5, 1.5), bk = U.rand(0.1, 0.3) * sp;
+      v.life = v.max = U.rand(0.4, 0.75); v.vx = -sh * bk + ch * out; v.vz = -ch * bk - sh * out; v.vy = U.rand(0.9, 1.9) + sp * 0.1; v.size = U.rand(0.24, 0.42) * (wide > 0.3 ? 1.25 : 1);
+      pa.setXYZ(k, x - sh * 0.5 + ch * sd * wide, 0.14, z - ch * 0.5 - sh * sd * wide);
+    }
+  }
+  /** Is any part of the segment a -> b (on the ground plane) inside the box o (x, z, hw, hd), grown by pad? */
+  function segBox(ax, az, bx, bz, o, pad) {
+    let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az, x0 = o.x - o.hw - pad, x1 = o.x + o.hw + pad, z0 = o.z - o.hd - pad, z1 = o.z + o.hd + pad;
+    if (Math.abs(dx) < 1e-6) { if (ax < x0 || ax > x1) return false; } else { const a = (x0 - ax) / dx, b = (x1 - ax) / dx; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+    if (Math.abs(dz) < 1e-6) { if (az < z0 || az > z1) return false; } else { const a = (z0 - az) / dz, b = (z1 - az) / dz; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+    return t0 <= t1;
+  }
+  /** R4 #3: a stand fades to a ghost while it is between the camera and the kid, or within about 4 units of the camera (it would fill the screen). */
+  function fadeStands(s, dt) {
+    const c = E.camera.position, p = s.kid.root.position;
+    STATIC.fades.forEach((f) => {
+      const dc = Math.hypot(Math.max(Math.abs(c.x - f.x) - f.hw, 0), Math.max(Math.abs(c.z - f.z) - f.hd, 0));
+      let want = U.clamp(0.14 + (dc - 2.4) / 3.4, 0.14, 1);   // the camera sits ~6 up: anything nearer than ~5.5 units reaches the bottom of the screen
+      if (want > 0.26 && Math.hypot(p.x - f.x, p.z - f.z) < 14 && segBox(c.x, c.z, p.x, p.z, f, 0.2)) want = 0.26;
+      f.o += (want - f.o) * Math.min(1, dt * 7); const o = f.o > 0.985 ? 1 : f.o;
+      if (o === f.shown) return; f.shown = o;
+      f.mats.forEach((m) => { m.opacity = o; m.transparent = o < 1; });
+    });
+  }
+
   /* ---------------- Camera ---------------- */
   const CAM_D = 11.5, CAM_H = 5.4, FOG_FAR = 150, CULL_FAR = 52, LOD_HOUSE = 21;   // the camera sits 15% lower than it used to
   /** Far houses become simple cabins; chunks far down the street (CULL_FAR, deep in the haze) are not drawn at all. */
@@ -808,7 +898,7 @@
   const LOOK_F = 3.0, LOOK_Y = 1.9, PITCH_MAX = Math.tan(40 * Math.PI / 180);
   const CAM_TRY = [[0.42, 1], [-0.42, 1], [0.84, 1], [-0.84, 1], [1.26, 1], [-1.26, 1], [0, 0.72], [0.5, 0.72], [-0.5, 0.72], [1.0, 0.72], [-1.0, 0.72], [1.65, 0.85], [-1.65, 0.85], [0, 0.5], [0.8, 0.5], [-0.8, 0.5], [1.6, 0.5], [-1.6, 0.5]];
   function camPose(s, off, sc, out, look) {
-    const p = s.kid.root.position, a = s.yaw + off, fx = Math.sin(a), fz = Math.cos(a), d = CAM_D * sc, y = Math.max(2.7, CAM_H * (0.35 + 0.65 * sc));
+    const p = s.kid.root.position, a = s.yaw + off, fx = Math.sin(a), fz = Math.cos(a), rk = s.rideK || 0, d = CAM_D * sc * (1 + 0.1 * rk), y = Math.max(2.7, CAM_H * (0.35 + 0.65 * sc)) + 1.5 * rk * sc;   // on the snowmobile: higher and further back, so the sled shows past the kid
     out.set(p.x - fx * d, p.y + y, p.z - fz * d); if (look) look.set(p.x + fx * LOOK_F * sc, p.y + LOOK_Y, p.z + fz * LOOK_F * sc);
   }
   function camGoal(s, dt) {
@@ -821,7 +911,7 @@
   }
   function snapCam(s) {
     if (s.cine) { camP.set(s.cine.p[0], s.cine.p[1], s.cine.p[2]); camL.set(s.cine.l[0], s.cine.l[1], s.cine.l[2]); }
-    else { s.gOff = 0; s.gSc = 1; s.clearT = 9; camGoal(s, 0); s.camOff = s.gOff; s.camS = s.gSc; camPose(s, s.camOff, s.camS, camP, camL); }
+    else { s.rideK = s.rideCam || 0; s.gOff = 0; s.gSc = 1; s.clearT = 9; camGoal(s, 0); s.camOff = s.gOff; s.camS = s.gSc; camPose(s, s.camOff, s.camS, camP, camL); }
     pushCam();
   }
   function pushCam() { arrP[0] = camP.x; arrP[1] = camP.y; arrP[2] = camP.z; arrL[0] = camL.x; arrL[1] = camL.y; arrL[2] = camL.z; E.setCamera(arrP, arrL, true); }
@@ -875,17 +965,28 @@
       const h = Math.atan2(mx, mz), d = angDiff(h, s.yaw), ad = Math.abs(d);
       if (!s.cine && !s.intro) s.yaw += d * Math.min(1, dt * (ad > 2.3 ? 0.3 : ad < 0.2 ? 0.6 : 1.25) * (E.reduceMotion ? 0.6 : 1));
       s.stepD += moved;
-      if (s.stepD > (s.ride !== "boots" ? 1.1 : 0.62) && p.y < 0.1) {
-        s.stepD = 0; s.foot = (s.foot + 1) % s.footAge.length; const side = s.foot % 2 ? 0.16 : -0.16, fx = p.x + Math.cos(h) * side, fz = p.z - Math.sin(h) * side;
-        s.footAge[s.foot] = 0; const fp = s.footPos[s.foot]; fp[0] = fx; fp[1] = fz; fp[2] = h; fp[3] = s.ride !== "boots" ? 1 : 0;
-        burst(s, fx, 0.1, fz, 1);
+      const riding = s.ride !== "boots";
+      if (s.stepD > (riding ? 0.5 : 0.62) && p.y < 0.1) {
+        s.stepD = 0;
+        // on foot: one print per step, left then right. On a ride: a pair of long marks every step, so two unbroken lines trail behind (one wide line for the board)
+        const kind = !riding ? 0 : s.ride === "snowboard" ? 2 : s.ride === "snowmobile" ? 3 : 1, w = kind === 3 ? 0.4 : kind === 2 ? 0 : 0.15;
+        (riding ? (kind === 2 ? [0] : [-w, w]) : [(s.foot + 1) % 2 ? 0.16 : -0.16]).forEach((side) => {
+          s.foot = (s.foot + 1) % s.footAge.length; const fx = p.x + Math.cos(h) * side, fz = p.z - Math.sin(h) * side;
+          s.footAge[s.foot] = 0; const fp = s.footPos[s.foot]; fp[0] = fx; fp[1] = fz; fp[2] = h; fp[3] = kind;
+          if (!riding) burst(s, fx, 0.1, fz, 1);
+        });
+      }
+      if (riding && p.y < 0.1) {   // snow spray behind the ride: more of it the faster it goes (R4 #2)
+        const sp = moved / dt; s.sprayD = (s.sprayD || 0) + moved * (s.ride === "snowmobile" ? 3.0 : 2.2) * (E.reduceMotion ? 0.4 : 1);
+        const n = Math.min(6, Math.floor(s.sprayD)); if (n > 0) { s.sprayD -= n; spray(s, p.x, p.z, h, sp, n, s.ride === "snowmobile" ? 0.45 : 0.2); }
       }
     } else s.idleT += dt;
     if (s.ride === "snowmobile" && A.rideHum) A.rideHum(walking && dt > 0 ? Math.min(1, moved / dt / (WALK * 2)) : 0);
     for (let i = 0; i < s.footAge.length; i++) {
       const a = s.footAge[i]; if (a > 12) continue; s.footAge[i] = a + dt;
       const k = a > 9 ? Math.max(0, 1 - (a - 9) / 3) : 1, fp = s.footPos[i];
-      M4.compose(V3.set(fp[0], 0.045, fp[1]), Q4.setFromEuler(EU.set(-Math.PI / 2, fp[2], 0, "YXZ")), fp[3] ? SC.set(0.12 * k, 0.72 * k, 1) : SC.set(0.2 * k, 0.33 * k, 1));   // on a ride: long thin glide marks s.feet.setMatrixAt(i, M4); s.feet.instanceMatrix.needsUpdate = true;
+      M4.compose(V3.set(fp[0], 0.045, fp[1]), Q4.setFromEuler(EU.set(-Math.PI / 2, fp[2], 0, "YXZ")), TRAIL[fp[3]] ? SC.set(TRAIL[fp[3]][0] * k, TRAIL[fp[3]][1] * k, 1) : SC.set(0.2 * k, 0.33 * k, 1));   // on a ride: long glide marks
+      s.feet.setMatrixAt(i, M4); s.feet.instanceMatrix.needsUpdate = true;
     }
     const pa = s.puffs.geometry.attributes.position, sa = s.puffs.geometry.attributes.sa; let anyP = false;
     for (let i = 0; i < s.puffV.length; i++) {
@@ -933,6 +1034,16 @@
     if (s.hint.visible && s.hintA != null) { const r = 1.75 + (E.reduceMotion ? 0 : 0.14 * Math.sin(t * 3)); s.hint.position.set(p.x + Math.sin(s.hintA) * r, 0.07, p.z + Math.cos(s.hintA) * r); s.hint.rotation.y = s.hintA + Math.PI; }
 
     updateRemotes(s, dt, t);
+    s.rideK += ((s.rideCam || 0) - s.rideK) * Math.min(1, dt * 1.6);
+    if (s.keeper) {   // the shopkeeper: only drawn and animated near the shop; waves when the kid comes by
+      const K = s.keeper.kid, dk = Math.hypot(p.x - SHOP.x, p.z - SHOP.z), on = Math.hypot(E.camera.position.x - SHOP.x, E.camera.position.z - SHOP.z) < 30;
+      K.root.visible = on; if (s.parked) s.parked.visible = on;
+      if (on) {
+        s.keeper.t -= dt;
+        if (s.keeper.t <= 0 && dk < 16) { s.keeper.t = dk < 7 ? U.rand(3.5, 5.5) : U.rand(6, 9); K.faceTo(dk < 9 ? Math.atan2(p.x - KEEPER.x, p.z - KEEPER.z) : KEEPER.f); K.react("wave"); }
+        K.update(dt); K.root.position.x = KEEPER.x; K.root.position.z = KEEPER.z;
+      }
+    }
     s.cullT -= dt; if (s.cullT <= 0) { s.cullT = 0.25; cull(s); }
 
     // --- camera
@@ -956,6 +1067,7 @@
     const k = 1 - Math.exp(-dt * s.camRate * (s.cine ? 1 : 1 + (s.rideMul - 1) * 0.8)); camP.lerp(wantP, k); camL.lerp(wantL, k);   // faster rides: the camera keeps the same distance
     if (!s.cine) camP.y = Math.min(camP.y, camL.y + Math.hypot(camP.x - camL.x, camP.z - camL.z) * PITCH_MAX);
     pushCam();
+    fadeStands(s, dt);
     updatePins(s, dt, t);
     E.snowAt(p.x, p.z + 4);
   }
@@ -1011,20 +1123,28 @@
   const MAPV = { x: -49, z: -27, w: 92, h: 62 };
   function mapSvg() {
     const o = [], r = (x, z, w, h, f, rx) => o.push(`<rect x="${x}" y="${z}" width="${w}" height="${h}" rx="${rx || 0}" fill="${f}"/>`);
-    o.push(`<defs><linearGradient id="tmSnow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3effc"/></linearGradient><clipPath id="tmClip"><rect x="-46" y="-24" width="86" height="56" rx="9"/></clipPath></defs>`);
-    r(MAPV.x, MAPV.z, MAPV.w, MAPV.h, "#cfe1f6"); o.push(`<rect x="-46" y="-24" width="86" height="56" rx="9" fill="url(#tmSnow)" stroke="#1d2b4f" stroke-width=".5"/><g clip-path="url(#tmClip)">`);
-    o.push(`<circle cx="${HILL.x}" cy="${HILL.z}" r="${HILL.R}" fill="#d3e2f5" stroke="#a9c0e0" stroke-width=".6"/><circle cx="${HILL.x - 2}" cy="${HILL.z - 1}" r="13" fill="#eef4fc"/><path d="M35 -8 L46 -8" stroke="#d93a48" stroke-width=".7" stroke-dasharray="1.2 1"/>`);
+    o.push(`<defs><linearGradient id="tmSnow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3effc"/></linearGradient><radialGradient id="tmHill" cx=".42" cy=".4" r=".62"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e2ecfa"/><stop offset="1" stop-color="#b9cdea"/></radialGradient><radialGradient id="tmPond" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#e2f6ff"/><stop offset=".6" stop-color="#a5dbf6"/><stop offset="1" stop-color="#6fb9e6"/></radialGradient><linearGradient id="tmOut" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bcd6f2"/><stop offset="1" stop-color="#d6e6f8"/></linearGradient><clipPath id="tmClip"><rect x="-46" y="-24" width="86" height="56" rx="9"/></clipPath></defs>`);
+    const sh = (x, z, w, h, rx) => o.push(`<rect x="${x + 0.45}" y="${z + 0.7}" width="${w}" height="${h}" rx="${rx || 0}" fill="#1d2b4f" opacity=".17"/>`);   // a soft shadow under a building
+    r(MAPV.x, MAPV.z, MAPV.w, MAPV.h, "url(#tmOut)");
+    o.push(`<rect x="-45.2" y="-22.4" width="86" height="56" rx="9" fill="#1d2b4f" opacity=".07"/><rect x="-45.5" y="-23" width="86" height="56" rx="9" fill="#1d2b4f" opacity=".1"/>`);
+    o.push(`<rect x="-46" y="-24" width="86" height="56" rx="9" fill="url(#tmSnow)" stroke="#1d2b4f" stroke-width=".5"/><g clip-path="url(#tmClip)">`);
+    // venue grounds: each place has its own tint (the same accent colours as the pins and arches)
+    o.push(`<rect x="-45" y="-23" width="19.5" height="14.2" rx="3" fill="#ece4fb"/><rect x="-24" y="12" width="20.5" height="18.5" rx="4" fill="#e0edfb"/><ellipse cx="${POND.x}" cy="${POND.z}" rx="${POND.r + 2.6}" ry="${POND.r + 2.4}" fill="#dff0e8"/><rect x="7" y="6" width="10.5" height="8.5" rx="2.5" fill="#ffeeda"/><rect x="-11" y="5.6" width="10" height="7" rx="2.5" fill="#dcf3f1"/>`);
+    o.push(`<circle cx="${HILL.x + 0.6}" cy="${HILL.z + 0.9}" r="${HILL.R}" fill="#1d2b4f" opacity=".12"/><circle cx="${HILL.x}" cy="${HILL.z}" r="${HILL.R}" fill="url(#tmHill)" stroke="#9db7dc" stroke-width=".6"/><circle cx="${HILL.x}" cy="${HILL.z}" r="15.5" fill="none" stroke="#c2d4ee" stroke-width=".4"/><circle cx="${HILL.x}" cy="${HILL.z}" r="10" fill="none" stroke="#d3e1f4" stroke-width=".4"/><path d="M34.5 -8.6 L41 -8.6 M34.5 -7.4 L41 -7.4" stroke="#d93a48" stroke-width=".55" stroke-dasharray="1.3 .9"/><path d="M36 -11 v-2.6 l1.9 .8 l-1.9 .8 M38.4 -4 v-2.6 l1.9 .8 l-1.9 .8" stroke="#1d2b4f" stroke-width=".3" fill="#d93a48" stroke-linejoin="round"/>`);
     r(-48, -4.7, 92, 9.4, "#e6edf7"); r(-48, -3, 92, 6, "#b9c8de"); o.push(`<path d="M-46 0 H42" stroke="#fff" stroke-width=".5" stroke-dasharray="2.4 2"/>`);
     [[-15.4, 4.7, 2.8, 6], [10.6, 4.7, 2.8, 3], [-34.4, -8.4, 2.8, 3.7], [-2.4, 4.7, 2.8, 9], [-1.2, -11, 2.4, 6.3]].forEach((a) => r(a[0], a[1], a[2], a[3], "#dbe5f3", 1));
     o.push(`<path d="M12 7 L17 16" stroke="#dbe5f3" stroke-width="2.4" stroke-linecap="round"/>`);
-    o.push(`<ellipse cx="${POND.x}" cy="${POND.z}" rx="${POND.r}" ry="${POND.r}" fill="#bfe3f7" stroke="#8fc3e6" stroke-width=".6"/><path d="M20 22 l5 -2 M22 27 l6 -1.6" stroke="#fff" stroke-width=".5" stroke-linecap="round"/><rect x="26" y="24.6" width="3" height="2.6" fill="#39a6c4" stroke="#1d2b4f" stroke-width=".3"/>`);
+    o.push(`<ellipse cx="${POND.x}" cy="${POND.z}" rx="${POND.r + 0.7}" ry="${POND.r + 0.7}" fill="#fff"/><ellipse cx="${POND.x}" cy="${POND.z}" rx="${POND.r}" ry="${POND.r}" fill="url(#tmPond)" stroke="#5fa6d6" stroke-width=".5"/><path d="M19.5 22.5 q3 -3 6 -2.4 M21.5 28 q4 0.6 7 -2 M26 19.5 q2.4 .4 3.4 2.2" stroke="#fff" stroke-width=".5" stroke-linecap="round" fill="none" opacity=".9"/><circle cx="21.4" cy="23.2" r=".9" fill="#1f4f7a"/><rect x="26.45" y="25.3" width="3" height="2.6" rx=".4" fill="#1d2b4f" opacity=".17"/><rect x="26" y="24.6" width="3" height="2.6" rx=".4" fill="#39a6c4" stroke="#1d2b4f" stroke-width=".3"/><rect x="26" y="24.6" width="3" height="1.1" rx=".4" fill="#fff" opacity=".85"/>`);
     r(-21, 16.6, 3, 8.8, "#f4f8ff", 1.4); r(-10, 16.6, 3, 8.8, "#f4f8ff", 1.4); o.push(`<rect x="-21" y="16.6" width="3" height="8.8" rx="1.4" fill="none" stroke="#d93a48" stroke-width=".5"/><rect x="-10" y="16.6" width="3" height="8.8" rx="1.4" fill="none" stroke="#3f8fe0" stroke-width=".5"/>`);
-    o.push(`<circle cx="-1" cy="17.4" r="3" fill="#3f9c70" stroke="#1d2b4f" stroke-width=".4"/><circle cx="-1" cy="17.4" r="1.9" fill="#fff"/>`);
+    o.push(`<circle cx="-0.6" cy="18" r="3" fill="#1d2b4f" opacity=".17"/><circle cx="-1" cy="17.4" r="3" fill="#3f9c70" stroke="#1d2b4f" stroke-width=".4"/><circle cx="-1" cy="17.4" r="1.9" fill="#fff"/>`);
     [[-41.6, -12.2, 1.7], [-29.6, -17.5, 1.2], [-30.2, -12, 0.9], [-36, -13.6, 0.8]].forEach(([x, z, s]) => o.push(`<circle cx="${x}" cy="${z}" r="${s}" fill="#fff" stroke="#9db7dc" stroke-width=".35"/>`));
-    r(-41.2, -21, 5.6, 4, "#8a6bd6", 0.6); r(27, -17.8, 4.8, 3.6, "#d4514c", 0.6); r(9.7, 8.6, 4.6, 3, "#ff8a3d", 0.6);
-    r(SHOP.x - 2, SHOP.z - 1.4, 4, 2.8, "#1fa2a8", 0.6); r(SHOP.x - 2, SHOP.z - 1.4, 4, 0.9, "#fff8f0", 0.4);   // the Ride Shop
+    sh(-41.2, -21, 5.6, 4, 0.6); r(-41.2, -21, 5.6, 4, "#8a6bd6", 0.6); r(-41.2, -21, 5.6, 1.7, "#fff", 0.6); sh(27, -17.8, 4.8, 3.6, 0.6); r(27, -17.8, 4.8, 3.6, "#d4514c", 0.6); r(27, -17.8, 4.8, 1.5, "#fff", 0.6);
+    sh(9.7, 8.6, 4.6, 3, 0.6); r(9.7, 8.6, 4.6, 3, "#fff8f0", 0.6); for (let i = 0; i < 4; i++) r(9.7 + i * 1.15 + 0.575, 8.6, 0.575, 3, "#d93a48");   // the cocoa stand's candy-striped awning
+    o.push(`<rect x="9.7" y="8.6" width="4.6" height="3" rx=".6" fill="none" stroke="#1d2b4f" stroke-width=".3"/><rect x="-41.2" y="-21" width="5.6" height="4" rx=".6" fill="none" stroke="#1d2b4f" stroke-width=".3"/><rect x="27" y="-17.8" width="4.8" height="3.6" rx=".6" fill="none" stroke="#1d2b4f" stroke-width=".3"/>`);
+    sh(SHOP.x - 2, SHOP.z - 1.4, 4, 2.8, 0.6); r(SHOP.x - 2, SHOP.z - 1.4, 4, 2.8, "#fff8f0", 0.6); for (let i = 0; i < 3; i++) r(SHOP.x - 2 + i * 1.33 + 0.67, SHOP.z - 1.4, 0.67, 2.8, "#1fa2a8");   // the Ride Shop's teal awning
+    o.push(`<rect x="${SHOP.x - 2}" y="${SHOP.z - 1.4}" width="4" height="2.8" rx=".6" fill="none" stroke="#1d2b4f" stroke-width=".3"/>`);
     const cols = ["#c9554a", "#4f86c9", "#d6a23c", "#3fae8c", "#8a6bd6"];
-    HOUSES.forEach(([x, z, ry], i) => { const f = Math.cos(ry); o.push(`<g transform="translate(${x} ${z})"><rect x="-5" y="-2.5" width="10" height="5" rx=".7" fill="${cols[i]}" stroke="#1d2b4f" stroke-width=".4"/><rect x="-5" y="-2.5" width="10" height="2.5" rx=".7" fill="#fff" opacity=".8"/><rect x="-1.6" y="${f > 0 ? 2.5 : -4.3}" width="3.2" height="1.8" fill="#9a6a3e"/></g>`); });
+    HOUSES.forEach(([x, z, ry], i) => { const f = Math.cos(ry); o.push(`<g transform="translate(${x} ${z})"><rect x="-4.5" y="-1.75" width="10" height="5" rx=".7" fill="#1d2b4f" opacity=".17"/><rect x="-5" y="-2.5" width="10" height="5" rx=".7" fill="${cols[i]}" stroke="#1d2b4f" stroke-width=".4"/><rect x="-5" y="-2.5" width="10" height="2.5" rx=".7" fill="#fff" opacity=".8"/><rect x="-1.6" y="${f > 0 ? 2.5 : -4.3}" width="3.2" height="1.8" fill="#9a6a3e"/></g>`); });
     // a ring of trees just inside the frame (walked out from the middle until the inset rounded frame is reached: no dot is ever cut)
     const inFrame = (x, z, m) => { const r = Math.max(0, 9 - m), dx = Math.max(Math.abs(x + 3) - (43 - m - r), 0), dz = Math.max(Math.abs(z - 4) - (28 - m - r), 0); return Math.hypot(dx, dz) <= r; };
     seed = 5; for (let i = 0; i < 44; i++) {
@@ -1033,7 +1153,7 @@
     o.push("</g>");
     return `<svg viewBox="${MAPV.x} ${MAPV.z} ${MAPV.w} ${MAPV.h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${o.join("")}</svg>`;
   }
-  const MAP_AT = { home: [0, -11.5], snowball: [-14, 19], snowman: [-36, -13], sled: [35.5, -11], fishing: [24.5, 23], cocoa: [7.5, 10.5], rideshop: [-6.6, 9.4] };
+  const MAP_AT = { home: [0, -12.5], snowball: [-19, 24], snowman: [-35, -13.5], sled: [33.5, -12.5], fishing: [26, 24], cocoa: [13.5, 12], rideshop: [-7.5, 11] };   // where each pin + label is centred: all inside the town outline, none touching
   const mapPos = (x, z) => `left:${((x - MAPV.x) / MAPV.w * 100).toFixed(2)}%;top:${((z - MAPV.z) / MAPV.h * 100).toFixed(2)}%`;
   function refreshMap(s) {
     const box = $("tmArt"); if (!box) return;

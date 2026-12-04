@@ -9,7 +9,12 @@
   UI.hideAll = function () { SCREENS.forEach((id) => ($(id).hidden = true)); UI.banner(""); $("qCard").classList.remove("open"); UI.setGradePill(null); };
   UI.fade = (on) => { $("fade").classList.toggle("on", on); return U.sleep(420); };
   let toastT = null;
-  UI.toast = function (msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2200); };
+  UI.toast = function (msg) {
+    const t = $("toast"); t.textContent = msg;
+    // with the creator / closet panel open the toast sits over the kid on the left, never on the panel's tabs
+    const card = !$("create").hidden && document.querySelector("#create .card"), r = card && card.getBoundingClientRect(), side = !!r && r.left > 240;
+    t.classList.toggle("at-kid", side); t.style.left = side ? (r.left / 2).toFixed(0) + "px" : ""; t.style.maxWidth = side ? (r.left - 28).toFixed(0) + "px" : "";
+    t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2200); };
   let bannerT = null, bannerSay = "";
   /**
    * Big message near the top of the screen. ms=0 keeps it up until the next banner call.
@@ -133,10 +138,11 @@
       draft: Object.assign({ name: editing ? o.player.name : "", grade: 3, subject: "both" }, editing ? o.player.look : o.kid.look) };
     C.tab = C.tabs.includes(o.startTab) ? o.startTab : C.tabs[0];
     if (editing) C.rideView = SD.save.rideOf(o.player);
-    $("createTitle").textContent = editing ? "Change your look" : "Get ready for the snow";
+    $("createTitle").textContent = editing ? (o.startTab === "rides" && C.tab === "rides" ? "Ride Shop" : "Change your look") : "Get ready for the snow";
     const T = $("ctabs"); T.innerHTML = "";
     C.tabs.forEach((id) => { const b = document.createElement("button"); b.className = "tab"; b.dataset.tab = id; b.setAttribute("role", "tab"); b.textContent = PAGES[id].label; b.onclick = () => { A.sfx.tap(); C.tab = id; renderPage(); A.say(PAGES[id].say); }; T.appendChild(b); });
     $("create").hidden = false; renderPage();
+    frameKid(true);   // opened on any tab (the Ride Shop opens on Rides): the kid and the ride are framed at once, no slow glide from the last camera
   };
   UI.closeCreator = function () { $("create").hidden = true; $("cpages").dataset.tab = ""; C = null; };
 
