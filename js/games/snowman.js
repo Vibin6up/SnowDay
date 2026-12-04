@@ -776,11 +776,11 @@
     const stars = Math.max(nDeco >= 2 ? 2 : 1, 1 + (balls.length >= 3 ? 1 : 0) + (nDeco >= 3 ? 1 : 0));
     const lines = [`You built a snowman with ${balls.length} snowballs.`, `${nDeco} decoration${nDeco === 1 ? "" : "s"}: +${decoCoins} coin${decoCoins === 1 ? "" : "s"}`, `${correct} of ${total} answers right: +${correct} coin${correct === 1 ? "" : "s"}`];
     if (stars < 3) lines.push(balls.length < 3 && nDeco < 3 ? "3 snowballs + 3 decorations = 3 stars!" : balls.length < 3 ? "Stack 3 snowballs for 3 stars!" : "3 decorations = 3 stars!");
-    const cheer = setInterval(() => { try { kid.react("cheer"); } catch (e) { /* kid gone */ } }, 2400);
+    const cheer = setInterval(() => { try { kid.react("cheer", { hold: true }); } catch (e) { /* kid gone */ } }, 2400);
     const fin = ctx.finish({ title: `${name} is ready!`, lines, coins: decoCoins + correct, score: decoCoins + correct, stars, camera: false });
-    // after finish(): exit() has cleared our pose hook by now. Arms stay up through the results (no arms-out frames).
-    const down = SD.Games.armsUp ? SD.Games.armsUp(kid) : () => {};
-    const done = () => { clearInterval(cheer); down(); };
+    // after finish(): arms stay up through the results (no arms-out frames); the held cheers above keep them up.
+    if (kid.pose) kid.pose("armsUp");
+    const done = () => { clearInterval(cheer); if (kid.pose) kid.pose(null); };
     Promise.resolve(fin).then(done, done);
   }
 

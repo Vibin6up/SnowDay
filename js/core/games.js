@@ -111,29 +111,11 @@
       E.camSpeed = 3;
       E.setCamera([k.x + dx * 6.8 + rx * side, k.y + 2.0, k.z + dz * 6.8 + rz * side], [k.x + rx * side, k.y + (wide ? 1.3 : 0.2), k.z + rz * side]);
       kid.faceTo(Math.atan2(dx, dz));
-      const cheer = () => { if (kid.react) kid.react("cheer"); };
-      const t0 = setTimeout(cheer, 350), t = setInterval(cheer, 2200), down = Games.armsUp(kid);
-      return () => { clearTimeout(t0); clearInterval(t); down(); };
+      const cheer = () => { if (kid.react) kid.react("cheer", { hold: true }); };   // hold: the arms stay up between the jumps (no arms-out frames)
+      const t0 = setTimeout(cheer, 350), t = setInterval(cheer, 2200);
+      return () => { clearTimeout(t0); clearInterval(t); if (kid.pose) kid.pose(null); };
     } catch (e) { console.warn("results camera", e); return null; }
   }
-
-  /**
-   * Results pose: the kid's arms go up once (0.3 s) and stay up with a little wiggle, so repeated kid.react("cheer")
-   * calls only add the jumps and never pass through a stiff arms-out frame between cheers. Runs as kid.poseHook
-   * (chains any hook still set). Returns stop(), which gives the arms back.
-   */
-  Games.armsUp = function (kid) {
-    if (!kid || !kid.arms) return () => {};
-    const prev = kid.poseHook; let h = 0;
-    const hook = (k, dt) => {
-      if (prev) prev(k, dt);
-      h = Math.min(1, h + dt / 0.3); const e = h * h * (3 - 2 * h), w = Math.sin((k.t || 0) * 16) * 0.12;
-      const a0 = k.arms[0].rotation, a1 = k.arms[1].rotation;
-      a0.z += (-2.6 - a0.z) * e; a1.z += (2.6 - a1.z) * e; a0.x += (w - a0.x) * e; a1.x += (-w - a1.x) * e;
-    };
-    kid.poseHook = hook;
-    return () => { if (kid.poseHook === hook) kid.poseHook = prev || null; };
-  };
 
   /** Leave without results (home button). */
   Games.quit = function () { return Games.finish({ silent: true }); };

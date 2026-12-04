@@ -15,9 +15,9 @@
      SD.Town.addInteractive({ id, pos:[x,y,z], stand:[x,z], onUse(kid), icon? })   tap it: the kid walks over, then onUse
      Multiplayer-ready (no networking here; a presence adapter just calls these):
      SD.Town.addRemote(id, look, name) / updateRemote(id, x, z, facing, emote?) / removeRemote(id)
-         nearest FULL_MAX remotes are full SD.Kid figures, the rest one-draw-call figures; positions are smoothed.
+         nearest FULL_MAX remotes are {lod:1} SD.Kid figures, the next up to KID_MAX {lod:2} far kids, the rest 1-call figures; smoothed.
      SD.Town.stats()                  -> { calls, triangles, remotes, full }
-     SD.Town.test                     walkTo(name), teleport(name), fakeRemotes(n), skipIntro(), tap(x, z), state()
+     SD.Town.test                     walkTo(name), teleport(name), fakeRemotes(n), lod(full, kids), skipIntro(), tap(x, z), state()
    Test switch: window.SD_TOWN_TEST = { noIntro: true } skips the front-door scene. */
 (function (SD) {
   "use strict";
@@ -607,7 +607,8 @@
   /* ---------------- State of one visit ---------------- */
   let st = null;
   const secrets = [], interactives = [], remotes = new Map();
-  const FULL_MAX = 6, FULL_DIST = 30;   // full SD.Kid figures (lod 1, 12 draw calls and ~1.9k triangles each): the nearest 6 within 30 units; the rest are 1-draw-call low figures (with eyes)
+  let FULL_MAX = 3, KID_MAX = 10; const FULL_DIST = 30;   // the nearest FULL_MAX within FULL_DIST are SD.Kid {lod:1} (12 draw calls, ~1.9k triangles), the next ones up to KID_MAX
+  // are {lod:2} far kids (2 calls, ~0.9k triangles, same rig and actions), the rest 1-draw-call low figures (~250 triangles) so a crowd stays under the 60k triangle budget
   Town.FULL_MAX = FULL_MAX;
   const ray = new T3.Raycaster(), ndc = new T3.Vector2(), plane = new T3.Plane(new T3.Vector3(0, 1, 0), 0), hitV = new T3.Vector3(), scr = {}, tmpV = new T3.Vector3();
   const camP = new T3.Vector3(), camL = new T3.Vector3(), wantP = new T3.Vector3(), wantL = new T3.Vector3(), arrP = [0, 0, 0], arrL = [0, 0, 0];
@@ -1258,34 +1259,39 @@
   /* ---------------- Other kids (multiplayer-ready; nothing here talks to a network) ---------------- */
   Town.addRemote = function (id, look, name) {
     if (remotes.has(id)) Town.removeRemote(id);
-    const r = { id, look: SD.Kid.normLook(look), name: String(name || "").slice(0, 14), x: PLACES.home.ent[0], z: PLACES.home.ent[1], f: 0, tx: 0, tz: 0, tf: 0, ox: 0, oz: 0, ph: remotes.size * 2.4 + 0.7, placed: false, kid: null, low: null, tag: null, full: false, emote: null, hop: 0, mv: 0 };
+    const r = { id, look: SD.Kid.normLook(look), name: String(name || "").slice(0, 14), x: PLACES.home.ent[0], z: PLACES.home.ent[1], f: 0, tx: 0, tz: 0, tf: 0, ox: 0, oz: 0, ph: remotes.size * 2.4 + 0.7, placed: false, kid: null, far: null, low: null, tier: -1, tag: null, full: false, emote: null, hop: 0, mv: 0 };
     r.tx = r.x; r.tz = r.z; remotes.set(id, r); if (st) mountRemote(r); return r;
   };
   Town.updateRemote = function (id, x, z, facing, emote) {
     const r = remotes.get(id); if (!r) return;
     r.tx = x; r.tz = z; if (facing != null) r.tf = facing; if (emote) r.emote = emote;
-    if (!r.placed) { r.placed = true; r.x = x; r.z = z; r.f = r.tf; if (r.kid) r.kid.place(x, z, r.f); }
+    if (!r.placed) { r.placed = true; r.x = x; r.z = z; r.f = r.tf; if (r.kid) r.kid.place(x, z, r.f); if (r.far) r.far.place(x, z, r.f); }
   };
   Town.removeRemote = function (id) { const r = remotes.get(id); if (!r) return; unmountRemote(r); remotes.delete(id); };
   function mountRemote(r) {
     r.low = lowFigure(r.look); r.low.visible = false; st.dyn.add(r.low);
     if (r.name) { r.tag = new T3.Sprite(new T3.SpriteMaterial({ map: tagTex(r.name), transparent: true, depthWrite: false })); r.tag.scale.set(2.3, 0.575, 1); r.tag.renderOrder = 6; st.dyn.add(r.tag); }
-    r.full = false; r.kid = null;
+    r.full = false; r.tier = -1; r.kid = r.far = null;
   }
   function unmountRemote(r) {
-    if (r.kid) { r.kid.dispose(); r.kid = null; } if (r.low) { E.dispose(r.low); r.low = null; } if (r.tag) { E.dispose(r.tag); r.tag = null; } r.full = false;
+    if (r.kid) { r.kid.dispose(); r.kid = null; } if (r.far) { r.far.dispose(); r.far = null; } if (r.low) { E.dispose(r.low); r.low = null; } if (r.tag) { E.dispose(r.tag); r.tag = null; } r.full = false;
   }
   const lodList = [], SEP_P = 1.25, SEP_R = 0.95, TAG_PX = [14 * 64 / 34, 22 * 64 / 34];   // separation radii (player, each other); tag sprite height in px for 14-22 px letters
   function updateRemotes(s, dt, t) {
     if (!remotes.size) return;
     const kp = s.kid.root.position, cam = E.camera.position;
     s.lodT -= dt;
-    if (s.lodT <= 0) {   // re-rank a few times a second: the nearest FULL_MAX are full kids
+    if (s.lodT <= 0) {   // re-rank a few times a second (lod is fixed per Kid, so a remote keeps the figures it has used and shows one)
       s.lodT = 0.4; lodList.length = 0; remotes.forEach((r) => { r.d = Math.hypot(r.x - kp.x, r.z - kp.z); lodList.push(r); }); lodList.sort((a, b) => a.d - b.d);
       lodList.forEach((r, i) => {
-        const full = i < FULL_MAX && r.d < FULL_DIST;
-        if (full && !r.kid) { r.kid = new SD.Kid.Kid(r.look, { parent: s.dyn, lod: 1 }); r.kid.place(r.x, r.z, r.f); }
-        if (r.kid) r.kid.root.visible = full; r.low.visible = !full; r.full = full;
+        const tier = i < FULL_MAX && r.d < FULL_DIST ? 0 : i < KID_MAX ? 1 : 2;
+        if (tier === r.tier) return;
+        if (tier === 0 && !r.kid) r.kid = new SD.Kid.Kid(r.look, { parent: s.dyn, lod: 1 });
+        if (tier === 1 && !r.far) r.far = new SD.Kid.Kid(r.look, { parent: s.dyn, lod: 2 });
+        const K = tier === 0 ? r.kid : tier === 1 ? r.far : null;
+        if (K) K.place(r.x, r.z, r.f);   // the swap: the new figure takes over exactly where the old one stood (a hidden Kid costs nothing)
+        if (r.kid) r.kid.root.visible = tier === 0; if (r.far) r.far.root.visible = tier === 1; r.low.visible = tier === 2;
+        r.tier = tier; r.full = tier === 0; r.mv = 0;
       });
     }
     const F = window.innerHeight / (2 * Math.tan(E.camera.fov * Math.PI / 360));
@@ -1298,8 +1304,8 @@
       const dec = 1 - Math.min(1, dt * 0.5); r.ox = U.clamp((r.ox + sx * dt * 3) * dec, -1.8, 1.8); r.oz = U.clamp((r.oz + sz * dt * 3) * dec, -1.8, 1.8);
       let gx = r.tx + r.ox, gz = r.tz + r.oz; if (blocked(gx, gz)) { gx = r.tx; gz = r.tz; }
       const dx = gx - r.x, dz = gz - r.z, d = Math.hypot(dx, dz);
-      if (r.full && r.kid) {
-        const K = r.kid;
+      const K = r.tier === 0 ? r.kid : r.tier === 1 ? r.far : null;   // whichever Kid is showing walks; the hidden ones wait (and are placed on the swap)
+      if (K) {
         if (d > 12) K.place(gx, gz, r.tf);
         else if (d > 0.15) { K.speed = U.clamp(d / 0.3, 2.2, 9.5); if (!K.goal) K.goal = { x: gx, z: gz, r: NOOP }; else { K.goal.x = gx; K.goal.z = gz; } }
         else if (!K.goal) K.faceTo(r.tf);
@@ -1344,6 +1350,7 @@
     tap(x, z) { const s = st; if (!s) return; skipIntro(); walkTo(s, x, z); },
     skipIntro,
     /** n fake kids who wander the town through the same calls a presence adapter would make (10 updates a second). */
+    lod(full, kids) { FULL_MAX = Town.FULL_MAX = full; KID_MAX = kids; if (st) st.lodT = 0; return [FULL_MAX, KID_MAX]; },   // tuning: SD.Town.test.lod(6, 10)
     fakeRemotes(n) {
       const s = st; fake.splice(0).forEach((f) => Town.removeRemote(f.id)); if (s && s.fakeT) { clearInterval(s.fakeT); s.fakeT = null; }
       if (!s || !n) return 0;
