@@ -28,7 +28,7 @@
   };
   const SPAWN_Z = -125, GATE_Z = -95, KILL_Z = SZ + 16, CL_KILL = SZ + 40;   // things spawn far behind the brow
   const HOLD = 27;                       // the answer gates wait on the crest this far ahead while the question is up
-  const CAM_B = 6.6, CAM_H = 6.0, PITCH = Math.tan(20 * Math.PI / 180);      // ride camera: back, up, pitch (steeper than the slope: the run falls away below the horizon)
+  const CAM_B = 7.2, CAM_H = 7.5, PITCH = Math.tan(22 * Math.PI / 180);      // ride camera: back, up, pitch (higher and steeper than the slope: it looks down the run and over the brow into the valley)
   const SIGN_Y = 4.0;                    // gate board height (above the kid's head on screen)
   const XMAX = 10.6;
   const CRUISE = 15, BOOST = 24, SLOW = 8.5;
@@ -228,7 +228,9 @@
         m.position.z = zr; return ctx.add(m);
       }
       ridge(-195, 14, 5, 300, 0xe4eefa, 0x3f7f72, 0.55, 46, 14);
-      ridge(-120, 9, 3.5, 200, 0xdfeaf8, 0x2c6e55, 0.3, 52, 12);
+      ridge(-120, 9, 3.5, 200, 0xd3e0f4, 0x2c6e55, 0.48, 52, 12);   // hazier than the run's snow: it sits far below and beyond the brow
+      // a dense forest far down in the valley: from the ride camera only its treetops show, as a dark band just over the crest, so the run reads as dropping away
+      ridge(-88, -13, 1.5, 150, 0xd2dff2, 0x2a6650, 0.34, 230, 11);
       // the shared far mountains (one style for every scene), sunk so they rise over the valley beyond the ridges
       { const mt = ctx.Scenery.mountains({ scale: 2.6, foothills: false }); mt.position.y = -40; ctx.add(mt); }
 
