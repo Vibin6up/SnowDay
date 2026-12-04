@@ -187,3 +187,4 @@ Games pay ~10-20 coins each, so the snowmobile is ~670 coins of ladder (~40-50 g
 - R4 critic (Fable, review only -> REVIEW-R4.md) running on everything except sled/cocoa/snowball.
 - 12-04 ~19:05: POLISH-SLED (b27527c), POLISH-SNOWBALL (96c3856), POLISH-COCOA (72d7039) landed. R4 critic: ~80% (REVIEW-R4.md). Real-browser check: full cocoa shift in build mode (mixed build + pick orders) reaches "Shift over!" with 0 errors. FIX4-RIDES (rides.js, kid.js), FIX4-TOWN (town.js, town.css, ui.js, style.css), FIX4-GAMES (snowman.js, fishing.js, games.js) running.
 - Michael wants to try it from work: after FIX4 lands, publish the game files (no tools/, shots/, docs) as a private claude-artifacts page (owner-only).
+- 12-04 ~19:15: PLAYTEST CHEAT in js/main.js (Michael asked): type "snowtest" outside a text box -> +100 coins, toast, not counted in daily earned coins. **Set TEST_CHEATS = false before classroom use.**
