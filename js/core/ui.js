@@ -6,18 +6,24 @@
 
   /* ---------- Little helpers ---------- */
   const SCREENS = ["title", "create", "hud", "dock", "results", "settings", "confirm", "actions"];
-  UI.hideAll = function () { SCREENS.forEach((id) => ($(id).hidden = true)); UI.banner(""); $("qCard").classList.remove("open"); };
+  UI.hideAll = function () { SCREENS.forEach((id) => ($(id).hidden = true)); UI.banner(""); $("qCard").classList.remove("open"); UI.setGradePill(null); };
   UI.fade = (on) => { $("fade").classList.toggle("on", on); return U.sleep(420); };
   let toastT = null;
   UI.toast = function (msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2200); };
-  let bannerT = null;
-  /** Big message near the top of the screen. ms=0 keeps it up until the next banner call. */
-  UI.banner = function (text, ms) {
-    const b = $("banner"); clearTimeout(bannerT);
-    if (!text) { b.classList.remove("show"); return; }
+  let bannerT = null, bannerSay = "";
+  /**
+   * Big message near the top of the screen. ms=0 keeps it up until the next banner call.
+   * speakText (a string, or true = read the text) reads it aloud and shows the round HUD speaker button,
+   * which repeats the last spoken banner until the banner is cleared with UI.banner("").
+   */
+  UI.banner = function (text, ms, speakText) {
+    const b = $("banner"), h = $("bannerHear"); clearTimeout(bannerT);
+    if (!text) { b.classList.remove("show"); bannerSay = ""; h.hidden = true; return; }
     b.textContent = text; b.classList.add("show");
+    if (speakText) { bannerSay = speakText === true ? String(text) : String(speakText); h.hidden = false; A.say(bannerSay); }
     if (ms !== 0) bannerT = setTimeout(() => b.classList.remove("show"), ms || 2400);
   };
+  $("bannerHear").onclick = () => { if (bannerSay) { A.unlock(); A.say(bannerSay, true); } };
   /** Buttons along the bottom during a game. list = [{label, kind:"red"|"green"|"white", onClick}] or [] to hide. */
   UI.actions = function (list) {
     const box = $("actions"); box.innerHTML = "";
@@ -60,7 +66,7 @@
     if (!list.length) G.innerHTML = `<div class="empty-note">No players yet. Tap “New player” to get dressed for the snow!</div>`;
     list.forEach((p) => {
       const b = document.createElement("button"); b.className = "pcard";
-      b.innerHTML = `<img alt="" src="${SD.Kid.portrait(p.look, 96)}"><span><span class="nm">${esc(p.name)}</span><br><span class="meta"><span class="coin" aria-hidden="true"></span> ${p.coins} coins</span></span>`;
+      b.innerHTML = `<img alt="" src="${SD.Kid.portrait(p.look, 96)}"><span><span class="nm">${esc(p.name)}</span><br><span class="meta">Grade ${p.grade} · <span class="coin" aria-hidden="true"></span> ${p.coins}</span></span>`;
       b.onclick = () => { A.sfx.tap(); onPick(p); };
       G.appendChild(b);
     });
@@ -70,6 +76,8 @@
   // Each page is a list of rows. Row kinds: "name", "choice" (pills), "faces" (face pictures), "swatch" (colors).
   const PAGES = {
     name: { label: "Name", say: "Tap the letters to type your name.", rows: [{ kind: "name" }] },
+    grade: { label: "Grade", say: "What grade are you in? Then pick what you want to practice.", rows: [
+      { kind: "grade", label: "What grade are you in?" }, { kind: "subject", label: "What do you want to practice?" }] },
     me: { label: "Me", say: "Pick boy or girl, and your skin.", rows: [
       { kind: "choice", key: "type", label: "I am a", opts: [["boy", "Boy", "👦"], ["girl", "Girl", "👧"]] },
       { kind: "swatch", key: "skin", label: "Skin", colors: LOOK.skins }] },
@@ -92,13 +100,13 @@
 
   /**
    * Open the panel. o = { kid, player?, startTab?, onDone(draft), onCancel() }
-   * New player: Name → Me → Face → Hair → Clothes. Closet (player given): Clothes, Hair, Face, Me.
+   * New player: Name → Grade & subject → Me → Face → Hair → Clothes (draft.grade, draft.subject). Closet (player given): Clothes, Hair, Face, Me.
    */
   UI.openCreator = function (o) {
     const editing = !!o.player;
     C = { editing, kid: o.kid, onDone: o.onDone, onCancel: o.onCancel,
-      tabs: editing ? ["clothes", "hair", "face", "me"] : ["name", "me", "face", "hair", "clothes"],
-      draft: Object.assign({ name: editing ? o.player.name : "" }, editing ? o.player.look : o.kid.look) };
+      tabs: editing ? ["clothes", "hair", "face", "me"] : ["name", "grade", "me", "face", "hair", "clothes"],
+      draft: Object.assign({ name: editing ? o.player.name : "", grade: 3, subject: "both" }, editing ? o.player.look : o.kid.look) };
     C.tab = o.startTab || C.tabs[0];
     $("createTitle").textContent = editing ? "Change your look" : "Get ready for the snow";
     const T = $("ctabs"); T.innerHTML = "";
@@ -123,6 +131,9 @@
         const nb = document.createElement("div"); nb.className = "name-box"; nb.innerHTML = C.draft.name ? esc(C.draft.name) + '<span class="caret"></span>' : '<span class="ph">Tap letters to type your name</span>'; wrap.appendChild(nb);
         const K = document.createElement("div"); K.className = "keys"; wrap.appendChild(K);
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").concat(["Erase"]).forEach((L) => { const b = document.createElement("button"); b.className = "key" + (L === "Erase" ? " wide" : ""); b.textContent = L; b.onclick = () => typeKey(L); K.appendChild(b); });
+      } else if (row.kind === "grade" || row.kind === "subject") {
+        const R = document.createElement("div"); wrap.appendChild(R);
+        UI.gsButtons(R, row.kind, C.draft[row.kind], (v) => { C.draft[row.kind] = v; A.unlock(); C.kid.react("hop"); renderPage(); });
       } else if (row.kind === "choice") {
         const R = document.createElement("div"); R.className = "choice-row"; wrap.appendChild(R);
         row.opts.forEach(([v, label, em]) => { const b = document.createElement("button"); b.className = "choice"; b.setAttribute("aria-pressed", String(C.draft[row.key] === v)); b.innerHTML = (em ? `<span class="em" aria-hidden="true">${em}</span>` : "") + label; b.onclick = () => setVal(row.key, v); R.appendChild(b); });
@@ -163,6 +174,45 @@
     const cancel = C.onCancel; UI.closeCreator(); cancel();
   };
 
+  /* ---------- Grade & subject (creator step, yard pill picker, teacher table) ---------- */
+  const ORD = ["", "1st", "2nd", "3rd", "4th", "5th"], ORD_SAY = ["", "First", "Second", "Third", "Fourth", "Fifth"];
+  const SUBJ = { math: ["🔢", "Math", "Numbers", "Math"], ela: ["📖", "Reading", "Words", "Reading"], both: ["⭐", "Both", "Math + Reading", "Both, math and reading"] };
+  UI.SUBJ = SUBJ;
+  /** Big buttons in box: kind "grade" (1-5) or "subject" (math/ela/both). onPick(value) after a tap (read aloud). */
+  UI.gsButtons = function (box, kind, value, onPick) {
+    box.className = "gs-row gs-" + kind; box.innerHTML = "";
+    const list = kind === "grade" ? [1, 2, 3, 4, 5] : ["math", "ela", "both"];
+    list.forEach((v) => {
+      const b = document.createElement("button"); b.className = "gs-btn"; b.setAttribute("aria-pressed", String(v === value));
+      if (kind === "grade") { b.innerHTML = `<span class="gs-big">${v}</span><span class="gs-sub">${ORD[v]} grade</span>`; b.setAttribute("aria-label", `${ORD[v]} grade`); }
+      else b.innerHTML = `<span class="gs-em" aria-hidden="true">${SUBJ[v][0]}</span><span><span class="gs-name">${SUBJ[v][1]}</span><span class="gs-sub">${SUBJ[v][2]}</span></span>`;
+      b.onclick = () => { A.sfx.tap(); A.say(kind === "grade" ? `${ORD_SAY[v]} grade` : SUBJ[v][3]); onPick(v); };
+      box.appendChild(b);
+    });
+  };
+  /** Short label like "Grade 3 · Both". */
+  UI.gsLabel = (p) => `Grade ${p.grade} · ${SUBJ[p.subject] ? SUBJ[p.subject][1] : "Both"}`;
+  /** Show the grade/subject pill on the yard HUD for player p (null hides it). Hidden when the teacher locked it. */
+  UI.setGradePill = function (p) {
+    const pill = $("gsPill"); $("gsPicker").hidden = true;
+    if (!p || p.lockedByTeacher) { pill.hidden = true; pill._p = null; return; }
+    pill._p = p; pill.hidden = false;
+    pill.innerHTML = `<span class="gs-em" aria-hidden="true">${SUBJ[p.subject][0]}</span>${esc(UI.gsLabel(p))}`;
+    pill.setAttribute("aria-label", `${UI.gsLabel(p)}. Tap to change.`);
+  };
+  function renderPicker() {
+    const p = $("gsPill")._p; if (!p) return;
+    const pick = (k) => (v) => { SD.save.updatePlayer(p, { [k]: v }); UI.setGradePill(p); $("gsPicker").hidden = false; renderPicker(); if (UI.onGradeChanged) UI.onGradeChanged(p); };
+    UI.gsButtons($("gsGrades"), "grade", p.grade, pick("grade"));
+    UI.gsButtons($("gsSubjects"), "subject", p.subject, pick("subject"));
+  }
+  $("gsPill").onclick = () => {
+    const pk = $("gsPicker"); if (!$("gsPill")._p) return; A.unlock(); A.sfx.tap();
+    if (!pk.hidden) { pk.hidden = true; return; }
+    renderPicker(); pk.hidden = false; A.say("Pick your grade, and what you want to practice.");
+  };
+  $("gsDone").onclick = () => { A.sfx.tap(); $("gsPicker").hidden = true; };
+
   /* ---------- Results ---------- */
   /** r = { title, lines:[text], coins } . Resolves when the player taps the button. */
   UI.showResults = function (r) {
@@ -189,28 +239,127 @@
     opts.forEach(([k, label]) => { const b = document.createElement("button"); b.className = "opt"; b.textContent = label; b.setAttribute("aria-pressed", String(!!isOn(k))); b.onclick = () => { if (toggle(k) !== false) { SD.save.persist(); renderSettings(); } }; R.appendChild(b); });
   }
   const pct = (a) => (a && a[1] ? `${Math.round(a[0] / a[1] * 100)}% (${a[0]}/${a[1]})` : "–");
-  function renderSettings() {
-    const S = SD.save.settings, sk = SD.Q.skills;
-    optRow("optSkills", sk.map((s) => [s.id, s.name]), (k) => S.skills[k] !== false, (k) => {
-      const onCount = sk.filter((s) => S.skills[s.id] !== false).length;
-      if (S.skills[k] !== false && onCount === 1) { UI.toast("Keep at least one skill turned on"); return false; }
-      S.skills[k] = S.skills[k] === false;
+  const SUBJ_NAMES = { math: "Math", ela: "Reading (ELA)" };
+  let skillGrade = 3; const openRows = new Set();
+  function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function smallBtn(label, fn) { const b = el("button", "opt small", esc(label)); b.onclick = () => { A.sfx.tap(); fn(); SD.save.persist(); renderSettings(); }; return b; }
+
+  /** Skills: grade tabs, then Math and Reading, each grouped by the skill's group. */
+  function renderSkills() {
+    const S = SD.save.settings, real = SD.Q.realSkills(), all = real.length ? real : SD.Q.skills;
+    const tabs = $("skillTabs"); tabs.innerHTML = "";
+    [1, 2, 3, 4, 5].forEach((g) => {
+      const n = all.filter((s) => s.grades.includes(g)), on = n.filter(SD.Q.isOn).length;
+      const b = el("button", "opt", `Grade ${g} <small>${on}/${n.length}</small>`); b.setAttribute("aria-pressed", String(g === skillGrade));
+      b.onclick = () => { A.sfx.tap(); skillGrade = g; renderSkills(); }; tabs.appendChild(b);
     });
+    const box = $("skillBox"); box.innerHTML = "";
+    const inGrade = all.filter((s) => s.grades.includes(skillGrade));
+    const setAll = (list, v) => list.forEach((s) => { if (v) delete S.skills[s.id]; else S.skills[s.id] = false; });
+    const top = el("div", "sk-bar"); top.appendChild(el("span", "sk-note", `Grade ${skillGrade}: ${inGrade.length} skills`));
+    top.appendChild(smallBtn(`All on (grade ${skillGrade})`, () => setAll(inGrade, true)));
+    top.appendChild(smallBtn(`All off (grade ${skillGrade})`, () => setAll(inGrade, false)));
+    box.appendChild(top);
+    if (!real.length) box.appendChild(el("p", "sk-note", "The full skill bank isn’t installed yet, so players get simple practice questions."));
+    ["math", "ela"].forEach((subj) => {
+      const list = inGrade.filter((s) => s.subject === subj); if (!list.length) return;
+      const sec = el("div", "sk-subject"), head = el("div", "sk-head");
+      head.appendChild(el("h4", null, `${SUBJ_NAMES[subj]} <small>${list.filter(SD.Q.isOn).length}/${list.length} on</small>`));
+      head.appendChild(smallBtn("All on", () => setAll(list, true))); head.appendChild(smallBtn("All off", () => setAll(list, false)));
+      sec.appendChild(head);
+      if (!list.some(SD.Q.isOn)) sec.appendChild(el("p", "sk-warn", `No ${SUBJ_NAMES[subj]} skills are on for grade ${skillGrade}. Players in grade ${skillGrade} get the nearest grade’s skills instead.`));
+      const groups = []; list.forEach((s) => { if (!groups.includes(s.group)) groups.push(s.group); });
+      groups.forEach((gname) => {
+        sec.appendChild(el("div", "sk-group", esc(gname)));
+        const R = el("div", "opt-row"); sec.appendChild(R);
+        list.filter((s) => s.group === gname).forEach((s) => {
+          const b = el("button", "opt sk-opt", `${esc(s.name)}${s.standard ? ` <small>${esc(s.standard)}</small>` : ""}${s.grades.length > 1 ? ` <small>gr ${s.grades.join(",")}</small>` : ""}`);
+          b.setAttribute("aria-pressed", String(SD.Q.isOn(s)));
+          b.onclick = () => { A.sfx.tap(); if (SD.Q.isOn(s)) S.skills[s.id] = false; else delete S.skills[s.id]; SD.save.persist(); renderSkills(); };
+          R.appendChild(b);
+        });
+      });
+      box.appendChild(sec);
+    });
+  }
+
+  function renderVoices() {
+    const S = SD.save.settings, sel = $("voiceSel"), list = A.voices();
+    sel.innerHTML = "";
+    const add = (v, label) => { const o = document.createElement("option"); o.value = v; o.textContent = label; sel.appendChild(o); };
+    add("", list[0] ? `Auto (best: ${list[0].name})` : "Auto (best voice)");
+    list.forEach((v) => add(v.name, v.name));
+    if (S.voiceName && !list.some((v) => v.name === S.voiceName)) add(S.voiceName, S.voiceName + " (not on this computer)");
+    sel.value = S.voiceName || "";
+  }
+  A.onVoices(() => { if (!$("settings").hidden) renderVoices(); });
+  $("voiceSel").onchange = (e) => { SD.save.settings.voiceName = e.target.value; SD.save.persist(); A.say("Hi! I will read the questions to you.", true); };
+  $("voiceTest").onclick = () => { A.unlock(); A.say("Hi! I will read the questions to you. What is 6 times 7?", true); };
+
+  function renderPlayers() {
+    const T = $("ptable"), P = SD.save.players, all = SD.Q.realSkills().length ? SD.Q.realSkills() : SD.Q.skills;
+    T.innerHTML = "";
+    if (!P.length) { T.innerHTML = `<tr><td>No players yet.</td></tr>`; return; }
+    T.appendChild(el("tr", null, "<th>Player</th><th>Grade</th><th>Subject</th><th title='Locked hides the grade picker in the yard'>Lock</th><th>Coins</th><th>Games</th><th>Skills</th><th></th>"));
+    P.slice().sort((a, b) => a.grade - b.grade || a.name.localeCompare(b.name)).forEach((p) => {
+      const tr = el("tr");
+      tr.appendChild(el("td", null, esc(p.name)));
+      const gSel = el("select", "sel"); gSel.setAttribute("aria-label", `${p.name} grade`);
+      [1, 2, 3, 4, 5].forEach((g) => { const o = el("option", null, `Grade ${g}`); o.value = g; gSel.appendChild(o); }); gSel.value = p.grade;
+      gSel.onchange = () => { SD.save.updatePlayer(p, { grade: +gSel.value }); renderPlayers(); };
+      const sSel = el("select", "sel"); sSel.setAttribute("aria-label", `${p.name} subject`);
+      [["both", "Both"], ["math", "Math"], ["ela", "Reading"]].forEach(([v, l]) => { const o = el("option", null, l); o.value = v; sSel.appendChild(o); }); sSel.value = p.subject;
+      sSel.onchange = () => { SD.save.updatePlayer(p, { subject: sSel.value }); renderPlayers(); };
+      const lk = el("button", "opt small", p.lockedByTeacher ? "🔒 Locked" : "Unlocked"); lk.setAttribute("aria-pressed", String(p.lockedByTeacher));
+      lk.onclick = () => { A.sfx.tap(); SD.save.updatePlayer(p, { lockedByTeacher: !p.lockedByTeacher }); renderPlayers(); };
+      [gSel, sSel, lk].forEach((c) => { const td = el("td"); td.appendChild(c); tr.appendChild(td); });
+      tr.appendChild(el("td", null, String(p.coins)));
+      tr.appendChild(el("td", null, String(Object.values(p.stats.plays).reduce((a, b) => a + b, 0))));
+      const tried = all.filter((s) => p.stats.skills[s.id]);
+      const sb = el("button", "opt small", openRows.has(p.id) ? "Hide" : `Show (${tried.length})`); sb.setAttribute("aria-expanded", String(openRows.has(p.id)));
+      sb.onclick = () => { A.sfx.tap(); openRows.has(p.id) ? openRows.delete(p.id) : openRows.add(p.id); renderPlayers(); };
+      let td = el("td"); td.appendChild(sb); tr.appendChild(td);
+      const del = el("button", "del", "Delete"); td = el("td"); td.appendChild(del); tr.appendChild(td);
+      let armed = false, tm = null;
+      del.onclick = () => {
+        if (!armed) { armed = true; del.classList.add("armed"); del.textContent = "Tap again to delete"; tm = setTimeout(() => { armed = false; del.classList.remove("armed"); del.textContent = "Delete"; }, 3000); return; }
+        clearTimeout(tm); SD.save.players = SD.save.players.filter((x) => x.id !== p.id); SD.save.persist(); renderPlayers(); if (UI.onPlayersChanged) UI.onPlayersChanged();
+      };
+      T.appendChild(tr);
+      if (openRows.has(p.id)) {
+        const dr = el("tr", "pdetail"), dtd = el("td"); dtd.colSpan = 8; dr.appendChild(dtd);
+        if (!tried.length) dtd.appendChild(el("p", "sk-note", "No answers yet."));
+        ["math", "ela"].forEach((subj) => {
+          const list = tried.filter((s) => s.subject === subj); if (!list.length) return;
+          dtd.appendChild(el("h4", null, SUBJ_NAMES[subj]));
+          const groups = []; list.forEach((s) => { if (!groups.includes(s.group)) groups.push(s.group); });
+          groups.forEach((gname) => {
+            const row = el("div", "acc-row"); row.appendChild(el("span", "sk-group", esc(gname)));
+            list.filter((s) => s.group === gname).forEach((s) => {
+              const a = p.stats.skills[s.id], r = a[1] ? a[0] / a[1] : 0, ms = SD.save.skillAvgMs(s.id, p);
+              const band = a[1] < 4 ? "new" : r >= 0.85 ? "good" : r >= 0.75 ? "ok" : "low";
+              const icon = band === "good" ? "★" : band === "ok" ? "●" : band === "low" ? "▲" : "○";
+              row.appendChild(el("span", "acc " + band, `<b aria-hidden="true">${icon}</b> ${esc(s.name)}: ${pct(a)}${ms ? ` · ${(ms / 1000).toFixed(1)} s` : ""}`));
+            });
+            dtd.appendChild(row);
+          });
+        });
+        T.appendChild(dr);
+      }
+    });
+  }
+
+  function renderSettings() {
+    const S = SD.save.settings;
+    renderSkills();
     optRow("optCount", [[3, "3 questions"], [4, "4 questions"], [5, "5 questions"]], (k) => S.qCount === k, (k) => { S.qCount = k; });
     optRow("optFight", [[60, "1 minute"], [90, "1½ minutes"], [120, "2 minutes"]], (k) => S.fightRound === k, (k) => { S.fightRound = k; });
-    optRow("optSound", [["sound", "Sound effects"], ["readAloud", "Read questions aloud"]], (k) => S[k] !== false, (k) => { S[k] = S[k] === false; });
+    optRow("optCalm", [[false, "Normal"], [true, "Calm mode (no snowballs thrown back; good for grades 1–2)"]], (k) => !!S.calmMode === k, (k) => { S.calmMode = k; });
+    optRow("optSound", [["sound", "Sound effects"], ["readAloud", "Read questions aloud"], ["readChoices", "Read answer choices"]], (k) => S[k] !== false, (k) => { S[k] = S[k] === false; });
+    optRow("optRate", [[0.8, "Slow"], [0.93, "Normal"], [1.05, "Brisk"]], (k) => S.speechRate === k, (k) => { S.speechRate = k; A.say("This is how fast I will read.", true); });
     optRow("optQuality", [["auto", "Automatic"], ["low", "Fastest (older Chromebooks)"], ["high", "Sharpest"]], (k) => S.quality === k, (k) => { S.quality = k; SD.E.applyQuality(k); });
-    const T = $("ptable"), P = SD.save.players;
-    if (!P.length) { T.innerHTML = `<tr><td>No players yet.</td></tr>`; return; }
-    T.innerHTML = `<tr><th>Player</th><th>Coins</th><th>Games</th>${sk.map((s) => `<th>${esc(s.name)}</th>`).join("")}<th></th></tr>` +
-      P.map((p) => `<tr><td>${esc(p.name)}</td><td>${p.coins}</td><td>${Object.values(p.stats.plays).reduce((a, b) => a + b, 0)}</td>${sk.map((s) => `<td>${pct(p.stats.skills[s.id])}</td>`).join("")}<td><button class="del" data-id="${p.id}">Delete</button></td></tr>`).join("");
-    T.querySelectorAll(".del").forEach((b) => {
-      let armed = false, tm = null;
-      b.onclick = () => {
-        if (!armed) { armed = true; b.classList.add("armed"); b.textContent = "Tap again to delete"; tm = setTimeout(() => { armed = false; b.classList.remove("armed"); b.textContent = "Delete"; }, 3000); return; }
-        clearTimeout(tm); SD.save.players = SD.save.players.filter((p) => p.id !== b.dataset.id); SD.save.persist(); renderSettings(); if (UI.onPlayersChanged) UI.onPlayersChanged();
-      };
-    });
+    renderVoices();
+    renderPlayers();
   }
   $("settingsDone").onclick = () => { A.sfx.tap(); $("settings").hidden = true; if (UI.onPlayersChanged) UI.onPlayersChanged(); };
   $("backupBtn").onclick = () => {

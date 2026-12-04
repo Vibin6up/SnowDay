@@ -24,9 +24,17 @@
   Games.start = function (id, kid, onEnd) {
     const def = byId[id]; if (!def) return;
     E.clearWorld(); E.snowAt(0, 0); E.camSpeed = 3; E.paused = false;
+    const player = SD.save.player;
+    SD.Q.session = { right: 0, total: 0 };
+    /* ctx.Q: SD.Q with next(o) forwarding options ({inWorld:true}) and record(q, firstTry, responseMs). */
+    const Qc = Object.create(SD.Q);
+    Qc.next = (o) => SD.Q.next(o);
+    Qc.record = (q, firstTry, ms) => SD.Q.record(q, firstTry, ms);
     const ctx = {
-      def, kid, player: SD.save.player, settings: SD.save.settings, alive: true,
-      E, U, A, UI, Q: SD.Q, Scenery: SD.Scenery, THREE: window.THREE,
+      def, kid, player, settings: SD.save.settings, alive: true,
+      /** Resolved grade 1-5 of the active player (3 when unknown), for grade-aware pacing. */
+      grade: player && player.grade >= 1 && player.grade <= 5 ? player.grade : 3,
+      E, U, A, UI, Q: Qc, Scenery: SD.Scenery, THREE: window.THREE,
       /** Add an object to this game's world (all of it is freed when the game ends). */
       add(o) { E.world.add(o); return o; },
       /** Seconds of game time. Never resolves after the game ends, so code after `await ctx.wait()` just stops. */
@@ -36,7 +44,9 @@
       /** Receive taps and drags on the 3D view: fn(e) with e.type "down" | "move" | "up", e.ground(), e.hit(objs). */
       onPointer(fn) { E.pointerHandler = (e) => { if (ctx.alive && !SD.Q.isOpen()) fn(e); }; },
       camera(pos, look, snap) { E.setCamera(pos, look, snap); },
-      banner(text, ms) { UI.banner(text, ms); },
+      /** Big message at the top (ms=0 keeps it up). speakText (string, or true = the text) reads it aloud and shows
+          the HUD repeat-speaker button until the banner is cleared. */
+      banner(text, ms, speakText) { UI.banner(text, ms, speakText); },
       actions(btns) { UI.actions(btns); },
       chips(c) { UI.chips(c); },
       /** Question break on the card. Pauses game time while open. Resolves {correct,total,results}. */
@@ -45,7 +55,7 @@
       /** End the game: r = {title, lines:[...], coins, score}. Coins are added here. */
       finish(r) { return Games.finish(r || {}); }
     };
-    cur = { def, ctx, onEnd, earned: 0 };
+    cur = { def, ctx, onEnd, earned: 0, t0: Date.now(), coins0: player ? player.coins : 0 };
     UI.chips(null); UI.actions([]); UI.banner("");
     if (def.update) cur.upd = E.onUpdate((dt) => { if (ctx.alive) def.update(dt, ctx); else return "done"; });
     Promise.resolve(def.enter(ctx)).catch((err) => { console.error(def.id, err); UI.toast("Oops, that game had a problem"); Games.finish({ title: "Let’s try another game" }); });
@@ -56,7 +66,8 @@
     if (c.def.exit) try { c.def.exit(c.ctx); } catch (e) { console.error(e); }
     UI.actions([]); UI.banner("");
     if (r.coins) { SD.save.addCoins(r.coins); UI.setCoins(SD.save.player.coins, true); A.sfx.coin(); }
-    SD.save.recordGame(c.def.id, r.score);
+    const ses = SD.Q.session || { right: 0, total: 0 }; SD.Q.session = null;
+    SD.save.recordGame(c.def.id, r.score, { secs: Math.round((Date.now() - c.t0) / 1000), right: ses.right, total: ses.total, coins: Math.max(0, (SD.save.player ? SD.save.player.coins : 0) - c.coins0), quit: !!r.silent });
     if (!r.silent) await UI.showResults({ title: r.title || "Nice playing!", lines: r.lines || [], coins: r.coins || 0 });
     UI.chips(null);
     if (c.onEnd) c.onEnd();

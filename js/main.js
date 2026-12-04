@@ -32,6 +32,7 @@
     setTimeout(() => kid && mode === "title" && kid.react("wave"), 600);
   }
   UI.onPlayersChanged = () => { if (mode === "title") UI.renderTitle(enterHub); };
+  UI.onGradeChanged = (p) => { if (mode === "hub") kid.react("hop"); };
 
   $("newBtn").onclick = () => {
     A.unlock(); A.sfx.tap(); mode = "create"; UI.hideAll();
@@ -39,7 +40,7 @@
     UI.openCreator({
       kid,
       onDone(d) {
-        const p = SD.save.normPlayer({ name: d.name.trim(), look: d });
+        const p = SD.save.normPlayer({ name: d.name.trim(), look: d, grade: d.grade, subject: d.subject });
         SD.save.players.push(p); SD.save.persist(); kid.react("cheer"); A.sfx.cheer();
         setTimeout(() => enterHub(p), 700);
       },
@@ -55,7 +56,7 @@
     UI.hideAll(); mode = "hub"; SD.save.player = p;
     getKid(p.look);
     SD.Hub.enter(kid, startGame);
-    UI.setPlayerChip(p); UI.setCoins(p.coins); UI.chips(null);
+    UI.setPlayerChip(p); UI.setCoins(p.coins); UI.chips(null); UI.setGradePill(p);
     $("hud").hidden = false; $("dock").hidden = false;
     if (!noFade) await UI.fade(false);
     A.say(`Hi ${p.name}! Pick a game.`);
@@ -72,7 +73,7 @@
   })();
   $("closetBtn").onclick = () => {
     if (mode !== "hub") return; A.sfx.tap(); mode = "closet";
-    const p = SD.save.player; $("dock").hidden = true; $("hud").hidden = true;
+    const p = SD.save.player; $("dock").hidden = true; $("hud").hidden = true; UI.setGradePill(null);
     kid.place(SD.Hub.KID_HOME[0], SD.Hub.KID_HOME[1], 0); closeup();
     UI.openCreator({
       kid, player: p,
@@ -81,13 +82,13 @@
     });
     A.say("Pick your clothes.");
   };
-  function backToYard() { mode = "hub"; UI.setPlayerChip(SD.save.player); $("hud").hidden = false; $("dock").hidden = false; SD.Hub.enter(kid, startGame); }
+  function backToYard() { mode = "hub"; UI.setPlayerChip(SD.save.player); UI.setGradePill(SD.save.player); $("hud").hidden = false; $("dock").hidden = false; SD.Hub.enter(kid, startGame); }
 
   /* ---------- Games ---------- */
   async function startGame(id) {
     if (mode !== "hub") return;
     mode = "game"; await UI.fade(true);
-    SD.Hub.exit(); $("dock").hidden = true; $("hud").hidden = false;
+    SD.Hub.exit(); $("dock").hidden = true; $("hud").hidden = false; UI.setGradePill(null);
     SD.Games.start(id, kid, () => enterHub(SD.save.player));
     await UI.fade(false);
   }

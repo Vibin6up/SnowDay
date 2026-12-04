@@ -1,0 +1,62 @@
+# Snow Day: build state (read this first, every agent)
+
+Updated: 2026-12-04, orchestrator session.
+
+## Scope for this build (Michael's decisions, 12-04)
+- Target is **DESIGN v2** (grades 1-5, Indiana standards, ELA + Math, read-aloud) minus the backend:
+  **no Google Sign-In, no sync, no api/, no teacher.html dashboard this round.** Keep the in-game teacher settings.
+- **Graphics:** custom lightweight shaders are allowed (soft toon/wrap shading, rim light, vertex AO, gradient sky,
+  sparkle snow) **if a low-end Chromebook holds 30 fps** and the "Fastest"/low quality tier falls back to plain Lambert.
+  Draw-call budget from DESIGN.md section 2 still applies (games <150, hub <200).
+- **Priority if budget runs short:** games + visuals first, then the skill bank, then everything else.
+- Everything else from DESIGN.md v1 sections 1-3 still holds: touch first, big targets, no build step, no ES modules,
+  no downloaded art/audio, three.js r128 only, saves in localStorage.
+
+## File ownership (never edit a file you don't own; request changes in your final report)
+| Card | Owner files |
+|---|---|
+| C1 core-curriculum | js/core/save.js, questions.js, audio.js, ui.js, games.js, js/main.js, index.html, css/curriculum.css (new) |
+| C2 math skills | js/core/visuals.js (new, SD.Vis), js/skills/math.js (new) |
+| C3 ELA skills | js/skills/ela.js (new) |
+| C4 graphics | js/core/engine.js, js/core/hub.js, js/core/kid.js, js/core/util.js, css/style.css |
+| G-<id> game | js/games/<id>.js only (scenery helpers go inside the game file) |
+
+## Contracts everyone codes against (v2, sections 6.1-6.3)
+- Game ctx additions (C1 provides; games must feature-detect so they work before C1 lands):
+  `ctx.grade` (1-5, default 3), `ctx.player`, `ctx.banner(text, ms, speakText)` (speaks + HUD repeat button),
+  `ctx.Q.next({inWorld:true})` (short answers that fit gates/fish/mugs), `ctx.Q.record(q, firstTry, responseMs)`,
+  `ctx.settings.calmMode`, `ctx.settings.readChoices`.
+- Skills: `SD.Q.addSkill({id, name, subject:"math"|"ela", grades:[..], standard:"IN 3.CA", group, inWorld, make(grade)})`;
+  `make` returns `{title, speak, speakChoices?, body?, answers:[{text, value?, correct?}], explain}`.
+  Skill ids prefixed `m` (math) / `e` (ELA), e.g. `m3_mult`, `e2_contractions`. Exactly one correct answer.
+  inWorld answers <= 8 chars. Grades 1-2: 3 choices (2 for true/false); grades 3-5: 3-4.
+- SD.Vis (C2): small inline-SVG builders returning strings: `clock(h,m)`, `tenFrame(n)`, `tenFrames(a,b)`,
+  `numberLine(min,max,mark)`, `fractionBar(n,d)`, `fractionCircle(n,d)`, `coins([...])`, `base10(h,t,o)`,
+  `array(r,c)`, `shape(name)`, `angle(deg)`, `prism(l,w,h)`, `rectArea(w,h)`. C2 documents the final list at the
+  top of visuals.js.
+- Engine APIs that must stay stable (C4): `E.mat`, `E.basic`, `E.geo`, `E.mesh`, `E.canvasTex`, `E.blobShadow`,
+  `E.dispose`, `E.world`, `E.clearWorld`, `E.snowAt`, `E.setCamera`, `E.onUpdate/offUpdate`, `E.wait`,
+  `E.toScreen`, `E.pointerHandler`, `SD.Scenery.*` (ground, snowbank, tree, post, mountains, sign, ...),
+  `SD.Kid.Kid` + methods listed in DESIGN 6.1.
+
+## Testing (cheap, fast; no gate on untouched code)
+- Static server: `python -m http.server 8123` from this folder (the orchestrator usually has one running on 8123;
+  check `curl -s localhost:8123 >/dev/null` first; if you start your own, use another port and stop it when done).
+- Browser driver: `node tools/shot.mjs steps.json` (headless Edge over DevTools; see header of tools/shot.mjs).
+  Use `"seed"` to preload a player. Put your screenshots in `shots/review/<card>/` (gitignored). Screenshot at
+  1920x1080 and 1366x768. Headless uses software WebGL, so fps there is not real: check
+  `SD.E.renderer.info.render.calls` and triangle counts (`SD.E.renderer.info.render.triangles`) instead.
+- Every card: zero console errors through its flow. Look at your own screenshots (Read the png) and fix what looks off.
+- Keep command output short (pipe through `head -150`). Never list big folders.
+- Do not commit; the orchestrator commits. Do not run git commands that change state.
+
+## Status
+- [ ] C1 core-curriculum (Opus)
+- [ ] C2 math skills (Opus)
+- [ ] C3 ELA skills (Opus)
+- [ ] C4 graphics engine/hub/kid/UI (Fable)
+- [ ] G-sled, G-cocoa, G-fishing, G-snowman, G-snowball (Opus)
+- [ ] Visual critic loop (Fable reviewer)
+
+## Change requests between cards
+(append here: card, file, what, why)

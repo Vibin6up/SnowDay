@@ -1,0 +1,95 @@
+/* Snow Day: curriculum pieces (C1). Loads after style.css and reuses its tokens (--ink, --snow, --ice, ...),
+   so these parts follow the shared look. Grade & subject step, yard pill, question-card extras, teacher settings. */
+
+/* ---------- Grade & subject buttons (creator step, yard picker) ---------- */
+.gs-row{ display:grid; gap:12px; margin-bottom:6px; }
+.gs-grade{ grid-template-columns:repeat(5,minmax(0,1fr)); }
+.gs-subject{ grid-template-columns:repeat(3,minmax(0,1fr)); }
+.gs-btn{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:96px; padding:8px 10px;
+  border:4px solid var(--ink); border-radius:22px; background:#fff; box-shadow:0 5px 0 var(--ink); font-family:var(--display); font-weight:800; }
+.gs-subject .gs-btn{ flex-direction:row; gap:10px; justify-content:flex-start; padding:8px 12px; text-align:left; min-width:0; }
+.gs-subject .gs-em{ font-size:34px; }
+.gs-btn:active{ transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
+.gs-btn[aria-pressed="true"]{ background:var(--sun); box-shadow:0 5px 0 var(--ink), inset 0 0 0 4px #fff; }
+.gs-big{ font-size:48px; line-height:1; }
+.gs-name{ display:block; font-size:28px; line-height:1.05; }
+.gs-sub{ display:block; white-space:nowrap; font-family:var(--read); font-weight:700; font-size:17px; color:var(--ink-2); }
+.gs-em{ font-size:40px; line-height:1; }
+
+/* bigger in the make-a-kid step, where there is room */
+.cpage .gs-btn{ min-height:120px; }
+.cpage .gs-big{ font-size:60px; }
+.pcard .meta{ white-space:nowrap; }
+
+/* yard pill + picker */
+.gs-pill{ gap:8px; font-size:22px; cursor:pointer; }
+.gs-pill .gs-em{ font-size:28px; }
+.gs-pill:active{ transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
+.gs-picker{ position:fixed; z-index:28; left:16px; top:calc(env(safe-area-inset-top,0px) + 92px); width:min(820px,calc(100vw - 32px));
+  padding:16px 20px; display:flex; flex-direction:column; gap:8px; }
+.gs-picker .group-lbl{ margin:0; }
+.gs-picker .gs-btn{ min-height:80px; }
+.gs-picker .gs-big{ font-size:40px; }
+.gs-picker .panel-foot{ margin-top:4px; }
+
+/* repeat-the-banner speaker on the HUD */
+.hear-btn{ background:var(--sun); }
+
+/* ---------- Question card extras ---------- */
+.q-body svg{ max-width:100%; height:auto; max-height:min(30vh,280px); }
+.ans-wrap{ position:relative; display:flex; min-width:0; }
+.ans-wrap > .ans{ flex:1; width:100%; min-width:0; }
+.q-answers.has-say .ans{ padding-right:44px; }
+.ans.mid{ font-size:clamp(26px,2.8vw,44px); }
+.ans.long{ font-size:clamp(19px,1.7vw,28px); line-height:1.2; padding:10px 46px 10px 14px; text-align:center; }
+.ans.pic{ padding:6px 44px 6px 6px; }
+.ans.pic svg{ max-height:clamp(70px,12vh,130px); width:auto; max-width:100%; }
+.ans.reading{ border-color:var(--sun); box-shadow:0 6px 0 var(--ink), 0 0 0 5px var(--sun); }
+.ans-say{ position:absolute; top:8px; right:8px; width:40px; height:40px; padding:0; border-radius:50%; border:3px solid var(--ink);
+  background:var(--ice); color:var(--ink); display:grid; place-items:center; }
+.ans-say svg{ width:22px; height:22px; }
+.ans-say:active:not(:disabled){ transform:translateY(2px); }
+.ans-say:disabled{ opacity:.35; }
+/* grades 1-2: bigger answers */
+.qcard.g-low .ans{ font-size:clamp(42px,5vw,72px); min-height:clamp(96px,13vh,132px); }
+.qcard.g-low .ans.mid{ font-size:clamp(32px,3.4vw,52px); }
+.qcard.g-low .ans.long{ font-size:clamp(24px,2.1vw,34px); }
+.qcard.g-low .q-title{ font-size:clamp(26px,2.6vw,40px); }
+
+/* ---------- Teacher settings ---------- */
+.settings-card{ width:min(1120px,100%); }
+.opt.small{ min-height:44px; padding:0 14px; font-size:16px; }
+.opt small{ font-weight:400; font-size:.8em; color:var(--ink-2); margin-left:4px; }
+.sk-tabs{ margin-bottom:10px; }
+.sk-box{ border:3px solid var(--ice-2); border-radius:18px; padding:12px 14px; background:#fff; }
+.sk-bar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
+.sk-bar .sk-note{ flex:1; }
+.sk-note{ color:var(--ink-2); font-size:17px; margin:4px 0; }
+.sk-warn{ margin:6px 0; padding:8px 12px; border-left:6px solid var(--red); background:var(--red-2); border-radius:8px; font-size:17px; }
+.sk-subject{ margin-top:12px; }
+.sk-head{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.sk-head h4{ flex:1; margin:0; font-family:var(--display); font-weight:800; font-size:22px; }
+.sk-head h4 small{ font-family:var(--read); font-weight:400; font-size:16px; color:var(--ink-2); }
+.sk-group{ margin:10px 0 6px; font-weight:700; font-size:16px; color:var(--ink-2); text-transform:uppercase; letter-spacing:.04em; }
+.sk-opt{ min-height:46px; font-size:17px; }
+.sk-opt[aria-pressed="false"]{ background:#eef1f6; color:var(--ink-2); text-decoration:line-through; box-shadow:0 2px 0 var(--ink-2); border-color:var(--ink-2); }
+.sel{ min-height:48px; padding:0 12px; border:3px solid var(--ink); border-radius:14px; background:#fff; font:inherit; font-weight:700; font-size:17px; color:var(--ink); }
+.voice-sel{ min-height:54px; max-width:min(520px,100%); flex:1; }
+.ptable td{ vertical-align:middle; }
+.ptable .pdetail td{ white-space:normal; background:var(--ice); }
+.ptable .pdetail h4{ margin:6px 0 2px; font-family:var(--display); font-size:19px; }
+.acc-row{ display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; margin:4px 0; }
+.acc-row .sk-group{ margin:0 6px 0 0; }
+.acc{ padding:4px 10px; border-radius:999px; border:2px solid var(--ink-2); background:#fff; font-size:15px; }
+.acc b{ margin-right:2px; }
+.acc.good{ border-color:var(--green); background:var(--green-2); }
+.acc.ok{ border-color:#c99a14; background:#fff3c8; }
+.acc.low{ border-color:var(--red); background:var(--red-2); }
+.acc.new{ border-style:dashed; }
+
+@media (max-height:760px){
+  .gs-btn{ min-height:80px; } .gs-big{ font-size:40px; } .gs-em{ font-size:34px; } .gs-name{ font-size:24px; }
+  .gs-picker{ top:calc(env(safe-area-inset-top,0px) + 80px); }
+}
+@media (max-width:700px){ .gs-subject{ grid-template-columns:1fr; } }
+@media (prefers-reduced-motion: reduce){ .gs-btn:active,.gs-pill:active,.ans-say:active{ transform:none; } }

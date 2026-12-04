@@ -1,0 +1,368 @@
+Snow Day: Design Document (v2)
+A winter-themed set of browser mini-games for Grades 1–5 aligned to the Indiana Academic Standards (IDOE Mathematics and IDOE English/Language Arts). Kids design a character, step outside their house, and pick a snow game. Each game weaves in ELA, Math, or Both academic questions with full read-aloud support. It is a sibling to Trick-or-Treat Trail and shares its foundation: the sticker-style UI, the player picker, teacher controls, read-aloud, and local-first saves—now extended with Google Sign-In, encrypted sync on 6uplabs.com, and a Teacher Results & Growth Dashboard.
+
+This document is the source of truth for anyone (human or AI agent) building on the codebase. Read sections 1 to 7 before touching any file.
+1. Goals and constraints
+Audience. Grades 1 through 5 (full elementary school). Many younger and developing players read below grade level, so every question, prompt, and option can be read aloud with natural voices, and every button uses short, plain words.
+
+Where it runs.
+
+School Chromebooks (low-end Intel Celeron / MediaTek, 4 GB RAM, integrated GPU).
+A touch smartboard at 1920×1080, used by one child at a time while the class watches.
+Chrome and Edge (with special attention to Microsoft Edge's Online Natural voices). Also check Safari when convenient.
+Hosted over HTTPS on 6uplabs.com, supporting roughly 100 active students (up to 500 students school-wide).
+
+Hard rules.
+
+Touch first. Everything works with taps and drags. Keyboard is a bonus. No hover-only features, no right-click, and no pinch.
+Targets are big. Buttons are at least 56 px tall (70 px for main actions), with at least 12 px between them.
+No build step on the client. Plain <script> files, no bundler, no npm at runtime, no ES modules. The front end must work on any static host and when opened locally for quick tests.
+No downloaded art or audio. All 3D art is three.js primitives. All 2D art is canvas drawing, inline SVG, or CSS. All sound is Web Audio synthesis. External requests are limited to three.js (with the local fallback in lib/), Google Fonts (with fallbacks), Google Identity Services (for login), and the encrypted 6uplabs.com API.
+three.js r128 only. Do not upgrade it; Trick-or-Treat Trail uses the same version. Newer APIs (Texture.userData, CapsuleGeometry, RoundedBoxGeometry, OrbitControls) are unavailable.
+Offline-first & encrypted sync. All saves write immediately to localStorage first so intermittent school Wi-Fi never stalls gameplay or loses student work. When signed in with a school Google account and online, a lightweight background adapter syncs progress over HTTPS to the 6uplabs.com database.
+2. Performance budget (Chromebooks)
+Aim for 30+ fps on a low-end Chromebook at 1366×768 with the "Automatic" graphics setting.
+
+Item
+Budget
+Draw calls per frame (renderer.info.render.calls)
+under 150 in games, under 200 in the hub
+Triangles on screen
+under 60,000
+Lit material
+MeshLambertMaterial only (via E.mat). No Phong, Standard or Physical
+Shadows
+none. Use E.blobShadow(r) under things
+Post-processing
+none
+Lights
+the engine's two (hemisphere + sun). Games add none
+Textures
+canvas textures only, 512 px max, no mipmaps for UI-like ones
+Particles
+use THREE.Points (one draw call), not many small meshes
+Extra characters (SD.Kid.Kid) on screen
+6 max (each is about 30 draw calls)
+Per-frame allocations
+none in hot loops: reuse vectors, no new THREE.Vector3() inside update
+
+Practices that keep it fast:
+
+Share geometry with E.geo("key", () => new THREE.SphereGeometry(...)). Share materials with E.mat(color) / E.basic(color). Both are cached and never disposed.
+Use low segment counts: spheres about 12×10, cylinders 8 to 14 sides.
+Reuse objects with pooling. Snowballs, fish, and gates should come from a small pool that gets hidden and reshown, not created and destroyed.
+The engine lowers the pixel ratio automatically if frames are slow. Teachers can force "Fastest" in settings.
+3. Look and feel
+Palette. Snow #f7fbff, ice #dff1ff / #bfe0f7, sky #8ecdf5, ink #1d2b4f for all outlines and text, mitten red #d93a48 for main actions, pine green #2f8a57 for go/correct, sun yellow #ffcf4a for coins and highlights, and cocoa #7a4a2e. Tokens live in css/style.css.
+Type. Sniglet (800) for headings, buttons, and signs. Andika for reading text, questions, and numbers, because its letterforms are built for early readers.
+UI shapes. The "sticker" look from Trick-or-Treat Trail: white cards, 4 px ink borders, rounded corners, and a solid ink drop shadow. Buttons press down on tap.
+3D style. Soft, rounded, low-poly toy shapes. Matte colors, white snow, pines with snow caps, distant pale mountains in the fog, and gentle falling snow.
+Words. Short sentences in sentence case, talking to the kid: "Pick a game." "Roll a big snowball!" Never scold. Wrong answers get "Not quite." and then the right answer with a one-line explanation.
+Motion. Motion answers what the kid does: hops, cheers, splats. Nothing flashes, and nothing loops faster than about 1 Hz in the background.
+4. Core loop
+Title (Sign in with Google OR pick/make a local player)
+ └─► First time: Make a kid (Name → Grade & Subject* → Me → Face → Hair → Clothes)
+ └─► Yard (hub): kid stands outside the house; five signs + big buttons
+      ├─► Subject / Grade pill (ELA | Math | Both + Grade 1–5; hidden/locked when teacher locks it)
+      ├─► Change clothes (closet: same panel, starts on Clothes)
+      └─► Mini-game → questions woven in → Results (+coins, background sync) → back to the Yard
+
+*If a teacher has already assigned a student's class, grade, or subject on the Teacher Dashboard, those values load automatically and can be locked so kids jump straight into play.
+
+Currency. Plain coins carry over between games (zero friction for Grade 1 players). Real money counting (pennies, nickels, dimes, quarters, dollars) is taught as a dedicated Indiana Math skill for Grades 1–3. A shop will come later: kids spend coins on hats, scarves, mittens, earmuffs, new jackets and boots, and sleds (kid.anchors are ready for it).
+5. Code layout and ownership
+index.html                  all student screens (HTML only), script order
+teacher.html                standalone Teacher Dashboard (classes, assignments, results, growth charts)
+css/style.css               all styles + design tokens
+lib/three.min.js            three.js r128 fallback (do not edit)
+js/core/util.js             SD.U: tiny helpers
+js/core/audio.js            SD.A: synthesized sfx + upgraded read-aloud (Edge Natural voice priority)
+js/core/engine.js           SD.E: renderer, scene, camera, loop, snow, materials, pointer
+js/core/kid.js              SD.Kid: the character (look options, face drawing, 3D body, animations)
+js/core/visuals.js          SD.Vis: lightweight inline SVG builders (clocks, fractions, ten-frames, coins, number lines)
+js/core/questions.js        SD.Q: skill registry, grade/subject filter, tricky-skill weighting, question card
+js/core/save.js             SD.save: local-first players, daily rollups, settings, offline queue
+js/core/sync.js             SD.Sync: Google Identity Services login + HTTPS background sync to 6uplabs.com
+js/core/ui.js               SD.UI: title, creator/closet, HUD, subject pill, banner, results, teacher quick-settings
+js/core/hub.js              SD.Scenery (shared props) + SD.Hub (the yard)
+js/core/games.js            SD.Games: registry, game ctx, start/finish
+js/skills/math.js           Grades 1–5 Indiana Academic Standards Math skills
+js/skills/ela.js            Grades 1–5 Indiana Academic Standards ELA skills
+js/games/*.js               one file per mini-game (snowball, snowman, sled, fishing, cocoa)
+js/main.js                  app flow between screens
+api/                        lightweight 6uplabs.com HTTPS backend (PHP + SQLite WAL / MySQL)
+
+Ownership rules for parallel agents:
+
+A game agent edits only its own js/games/<id>.js. It may add scenery helpers inside its own file.
+A skill agent edits only js/skills/math.js or js/skills/ela.js (and may request SVG helpers in js/core/visuals.js).
+Anything in js/core/, index.html, teacher.html, css/style.css, or api/ is core. One agent, the integrator, owns core.
+6. Contracts
+6.1 Game contract
+SD.Games.register({
+  id: "snowball", name: "Snowball Fight", icon: "❄️", color: 0xbfe0f7,
+  status: "stub" | "ready", // "ready" removes the pale "coming soon" look on the dock button
+  blurb: "Build a fort, then win the snowball fight!",
+  enter(ctx) { /* build world, place kid, start play; may be async */ },
+  update(dt, ctx) { /* optional, every frame */ },
+  exit(ctx) { /* optional, cleanup for anything NOT inside ctx.world */ }
+});
+
+The ctx object each game receives:
+
+Member
+Use
+ctx.kid
+the player's Kid: place(x,z,face), walkTo(x,z) (Promise), faceTo(a), react("cheer"|"hop"|"oops"|"wave"|"throw"|"sad"), hands[1] / hands[-1]
+ctx.add(obj)
+add to the game world. Everything added is freed when the game ends
+ctx.camera(pos, look, snap)
+glide the camera to a new spot
+ctx.every(fn)
+fn(dt, t) every frame while the game runs
+ctx.wait(s)
+game-time delay. Never resolves after the game ends, so await chains stop safely
+ctx.onPointer(fn)
+taps and drags: e.type is down/move/up; e.ground(y) gives the ground point; e.hit(objects) gives the first mesh hit
+ctx.chips([...])
+HUD counters, e.g. {id:"time", icon:"⏱️", value:"1:30", warn:true}
+ctx.banner(text, ms, speakText)
+big message at the top (ms=0 keeps it up); optional speakText reads aloud + enables HUD repeat-speaker button
+ctx.actions([...])
+big buttons along the bottom
+ctx.ask({count, retry})
+question break on the card. Game time pauses. Resolves {correct, total, results}
+ctx.Q.next({inWorld})
+one question matching the active player's grade + subject (inWorld: true filters to short-answer skills for gates/fish/mugs)
+ctx.Q.record(q, firstTry, responseMs)
+records first-try accuracy + response time to player stats, daily rollups, and sync queue
+ctx.coins(n)
+award coins now (with sound and HUD pop)
+ctx.finish({title, lines, coins, score})
+end the game, log session, trigger background sync, show results, go back to the yard
+ctx.player / ctx.grade
+active player profile and resolved grade (1–5) for grade-aware pacing
+ctx.settings
+teacher settings (e.g. fightRound, calmMode, readChoices)
+ctx.Scenery, ctx.E, ctx.U, ctx.A, ctx.THREE
+shared helpers
+
+Rules for games:
+
+The game must reach ctx.finish on its own within about 2 to 6 minutes.
+Questions should feel like part of the game, not a wall in front of it.
+The home button can end a game at any moment. Award coins as they're earned or in finish.
+Use game time (ctx.wait, dt), not setTimeout, so pausing during questions works.
+Other kids in a game: new SD.Kid.Kid(SD.Kid.randomLook(), { parent: ctx.E.world }), and call their update(dt) from ctx.every.
+6.2 Expanded skill contract (Grades 1–5, Indiana Academic Standards)
+SD.Q.addSkill({
+  id: "m3_mult",
+  name: "Multiplication facts",
+  subject: "math",             // "math" | "ela"
+  grades: [3, 4],              // array of applicable grades 1..5
+  standard: "IN 3.CA",         // Indiana Academic Standards domain/code
+  group: "Computation & Algebraic Thinking",
+  inWorld: true,               // true = answers fit on 3D gates/fish/mugs (<= 8–10 chars); false = card-only
+  make(grade) {
+    return {
+      title: "What is 6 × 7?",
+      speak: "What is 6 times 7?",
+      speakChoices: true,      // set false on spelling/homophone items so TTS doesn't spoil or repeat identical sounds
+      body: '<div class="big">6 × 7 = <span class="qbox" data-fill>?</span></div>',
+      answers: [
+        { text: "42", value: 42, correct: true },
+        { text: "48", value: 48 },
+        { text: "13", value: 13 }
+      ],
+      explain: "6 groups of 7 make 42. 6 × 7 = 42."
+    };
+  }
+});
+
+Choices count: Grades 1–2 default to 3 choices (or 2 for binary/true-false); Grades 3–5 use 3–4 choices. Exactly one is correct.
+Distractors: Wrong answers must be likely mistakes (forgot to regroup, off by one group, wrong homophone, wrong affix), not random guesses.
+Numeric value: Include value whenever the answer is numeric. Hot Cocoa Stand automatically uses "Build it" (marshmallows) when value is an integer 1–20 and falls back to "Pick the mug" for larger numbers or ELA.
+Inline SVG visuals (SD.Vis): Clocks, ten-frames, number lines, fraction bars/circles, coins, base-10 blocks, and highlighted sentence cards render cleanly in body.
+Smart "tricky skills" weighting: SD.Q.next() filters by active grade, subject ("ela" | "math" | "both"), teacher/student skill toggles, and inWorld. Within that pool, skills where the player's recent accuracy is below 75% receive a gentle 2× weight in the shuffled bag so kids get extra practice without punishment.
+6.3 Save data (localStorage["snowDay.v1"])
+{
+  players: [{
+    id, googleSub, email, name, v: 2,
+    classId,
+    grade: 3,                  // 1..5
+    subject: "both",           // "ela" | "math" | "both"
+    lockedByTeacher: false,    // true = hides student grade/subject switcher
+    look: { type, skin, hair, hairStyle, eyeStyle, eyes, brows, mouth, nose, shirt, jacket, pants, boots },
+    coins, owned: [itemId], equip: { slot: itemId },
+    stats: {
+      plays: { gameId: n },
+      best: { gameId: score },
+      skills: { skillId: [firstTryRight, total] },
+      daily: {
+        "YYYY-MM-DD": {
+          skills: { skillId: [firstTryRight, total, sumMs] },
+          games: n,
+          coins: n
+        }
+      }
+    },
+    pendingSync: [],           // queued session/answer deltas waiting for Wi-Fi
+    created, updatedAt
+  }],
+  settings: {
+    skills: { id: false },
+    qCount: 5,
+    fightRound: 120,
+    calmMode: false,
+    readAloud: true,
+    readChoices: true,
+    voiceName: "",             // "" = Auto (Best Edge Natural / Neural voice)
+    speechRate: 1,
+    sound: true,
+    quality: "auto"
+  }
+}
+
+Only save.js mutates this shape. normPlayer() must upgrade v1 saves cleanly (defaulting grade: 3, subject: "both", stats.daily: {}, pendingSync: []).
+7. Indiana Academic Standards skill matrix (Grades 1–5)
+Aligned to the 2023 Indiana Academic Standards for Mathematics (NS Number Sense, CA Computation & Algebraic Thinking, G Geometry, M Measurement, DA Data Analysis) and Indiana Academic Standards for English/Language Arts (RF Reading Foundations, RC Reading Comprehension, W Writing).
+
+Grade
+Math (js/skills/math.js)
+ELA (js/skills/ela.js)
+Grade 1
+Add & subtract within 20 (ten-frames & equations, 1.CA), tens & ones place value (1.NS), compare two-digit numbers < > = (1.NS), tell time to hour & half-hour (1.M), penny/nickel/dime values (1.M), 2D shapes (1.G)
+Beginning/ending sounds & consonant blends (1.RF), short vs. long vowels (1.RF), rhyming words (1.RF), high-frequency sight words (1.RF), end punctuation . ? ! (1.W), simple synonyms/antonyms (1.RC)
+Grade 2
+Add & subtract within 100 (2.CA), skip counting by 2s/5s/10s/100s (2.NS), 3-digit place value (2.NS), time to 5 minutes (2.M), mixed coin counting up to $1 (2.M), simple equal groups/arrays (2.CA)
+Vowel teams & r-controlled vowels (2.RF), compound words & contractions (2.RF), singular/plural nouns (2.W), common prefixes/suffixes un-/re-/-ful (2.RF), nouns/verbs/adjectives (2.W), short-story key detail (2.RC, card-only)
+Grade 3
+Add & subtract within 1,000 (3.CA), multiplication facts 0–10 (3.CA), division facts (3.CA), rounding to nearest 10 & 100 (3.NS), visual fractions on bars/circles (3.NS), area & perimeter (3.M), time to the minute (3.M)
+Parts of speech (3.W), homophones to/too/two, there/their/they're (3.W, speakChoices: false), irregular past tense (3.W), prefixes & suffixes (3.RF), context-clue vocabulary (3.RC), cause & effect / main idea (3.RC, card-only)
+Grade 4
+Multi-digit add/subtract & 2×1 / 2×2 multiplication (4.CA), division with remainders (4.CA), factors & multiples (4.NS), equivalent & comparing fractions (4.NS), add/subtract like-denominator fractions (4.CA), decimals to hundredths (4.NS), angles: acute/right/obtuse (4.G)
+Greek & Latin roots (4.RF), figurative language: simile/metaphor/idiom (4.RC), subject-verb agreement (4.W), comma & quotation rules (4.W), shades of meaning / synonyms (4.RC), inference from 2–3 sentence passages (4.RC, card-only)
+Grade 5
+Multi-digit multiply & divide (5.CA), add/subtract unlike fractions (5.CA), multiply fractions by whole numbers (5.CA), decimal place value & operations (5.NS/5.CA), order of operations (5.CA), volume of rectangular prisms (5.M), measurement conversions (5.M)
+Advanced morphology: roots & affixes (5.RF), verb tense shifts & conjunctions (5.W), figurative language & tone (5.RC), main idea & supporting evidence (5.RC, card-only), theme & inference (5.RC, card-only)
+8. Read-aloud and voices (js/core/audio.js)
+Everything a student reads can be heard aloud:
+
+Edge Neural voice priority: Rank Microsoft Edge Online Natural voices highest (Microsoft Ava Online (Natural), Microsoft Aria Online (Natural), Microsoft Jenny Online (Natural), Microsoft Ana Online (Natural)), followed by other /natural|neural|premium|enhanced/ and Google US English voices.
+Voice picker & speed control: Teacher Settings includes a Voice dropdown (Auto (Best) default + "Test Voice" button) and speech rate (0.8× Slow for Grade 1, 0.93× Normal, 1.05× Brisk).
+Reading answer choices: When readChoices is on, the question card reads the stem and then (after a short pause, or when the kid taps a small speaker button next to a choice) reads the options. Skills with speakChoices: false (e.g., homophones/spelling) read only the stem.
+In-world read-aloud: Sled Hill banners, Ice Fishing prompts, and Hot Cocoa customer orders automatically read aloud and show a tap-to-repeat speaker icon on the HUD.
+Browser reliability: Wait ~40 ms after speechSynthesis.cancel() before calling speechSynthesis.speak() so Chrome/Edge never clips the first syllable.
+9. The character
+Chibi proportions, about 2.6 units tall, feet at y = 0, facing +z.
+Face is drawn on a 256×192 canvas and wrapped onto the front of the head.
+Options today: boy/girl (eyelashes only; every style open to everyone), 8 skins, 9 hair styles, 10 hair colors, 5 eye styles, 6 eye colors, 5 eyebrows, 4 noses, 6 smiles, 12 shirts, 12 jackets, 10 snow pants, 10 boots.
+Expressions: kid.setExpr("open"|"o"|"frown"|null) and react() actions.
+Shop attachment points (later): kid.anchors.head, .neck, .back, .hand.
+10. Question patterns and mini-games
+Results always count only the first try in stats. Wrong answers never end a game or take away coins.
+
+Pattern
+Game
+How it works
+Time bank
+Snowball Fight (snowball.js)
+Question break earns bonus play time (20 + 20 * correct s)
+Unlocks
+Snowman Workshop (snowman.js)
+Right answers unlock decorations (2 + correct picks)
+Gates
+Sled Hill (sled.js)
+Answers are gates on the hill; steer through the right one
+Catch the answer
+Ice Fishing (fishing.js)
+Fish carry answers under the ice; catch the right fish
+Orders
+Hot Cocoa Stand (cocoa.js)
+Each customer's order is a question; pick the mug or build with marshmallows
+Game 1: Snowball Fight (snowball.js)
+Flow: Build fort (7 wall spots, up to 3 blocks each, 14 blocks total, ~30 s) → Round 1 (teacher setting: 1, 1½, or 2 min) → Question break (3–5 questions, card-based) → Bonus round (20 + 20 * correct s) → Results.
+Controls: Tap field to throw in an arc (0.5 s cooldown); hold "Duck" (or S/Down) behind the wall to pack snowballs (+1 per 0.6 s, max 6); drag left/right (or A/D) to slide along the fort.
+Opponents & Calm Mode: 3 kids behind their fort pop up, throw, and duck (hitting one splats and hides them for 2 s). When Calm Mode is on (helpful for Grade 1–2), opponents still pop up as targets but do not throw snowballs back.
+Rewards: 1 coin per 2 hits + 1 coin per correct answer.
+Done when: Full flow runs end to end; bonus time matches formula; ducking blocks hits behind ≥ 2 blocks; Calm Mode works; 30 fps with 3 opponents and 12 snowballs in the air.
+Game 2: Snowman Workshop (snowman.js)
+Flow: Roll snowballs by dragging (grows with distance, leaves track) → Stack 2–5 balls on stand (gentle "too big!" hint if larger than ball below) → "Ready to decorate" → Question break (2 + correct picks, card-based) → Snap decorations from tray (coal eyes, carrot nose, buttons, mouth, stick arms, hats, scarves, earmuffs) → Circling photo moment + Results.
+Rewards: 1 coin per decoration placed (up to 6) + 1 coin per correct answer.
+Done when: Rolling feels smooth on touch; stacking works for 2–5 balls; picks match 2 + correct; takes 3–5 minutes.
+Game 3: Sled Hill (sled.js)
+Flow: ~90 s downhill run with 5 gate rounds (~15 s apart, inWorld: true questions). Question shows in banner and reads aloud before gates arrive (5.5–6 s lead time for Grades 1–2; 4 s for Grades 3–5).
+Controls: Drag left/right anywhere, or arrow keys / A & D.
+Gates & slope: Right gate gives speed boost, sparkles, +2 coins, Q.record(q, true). Wrong gate or miss gives snow puff, brief slowdown, right answer shown, Q.record(q, false). Trees to dodge (bump-and-wobble, never crash-out) and snowflakes (+1 coin per 5).
+Done when: 5 gate rounds per run; grade-aware reading lead time; no crash-out; 30 fps.
+Game 4: Ice Fishing (fishing.js)
+Flow: 6 fish per session (inWorld: true questions). Question shows and reads aloud; 3–4 fish swim under the ice carrying answer tags on their backs. Tap "Drop line," tap a fish to lure it, tap "Reel in" on bite (forgiving window). Rare golden fish gives bonus coins.
+Rewards: +2 coins per right fish. Wrong fish flops back in and the right fish glows.
+Done when: Every answer tag is readable at the default camera; touch-only play works smoothly; takes 3–5 minutes.
+Game 5: Hot Cocoa Stand (cocoa.js)
+Flow: 8 customers per shift (inWorld: true questions). Customers (SD.Kid, queued 2 at a time) walk up with an order bubble read aloud.
+Answer modes: Pick the mug (all skills, including ELA) or Build it (tap marshmallows into the cup + "Serve" when the answer is a numeric value from 1–20).
+Camera fix: Move camera/kid from the current stub so the player's kid is visible behind/beside the counter.
+Rewards: +2 coins tip per right order; wrong order shows "Hmm, I ordered ___" and glows the right mug.
+Done when: 8 customers per shift; both modes work; kid is clearly visible; takes 3–5 minutes.
+11. Hosting, Google Login, and database (6uplabs.com)
+Hosted over HTTPS on 6uplabs.com (encrypted in transit, controlled database, sized for 100–500 students).
+11.1 Backend stack & database
+Recommended stack: Lightweight PHP 8+ API (/api/*.php) backed by SQLite (WAL mode) (or MySQL/MariaDB if preferred on the host)—zero daemon management, easy daily file backups, and sub-10 ms queries for 500 students.
+Authentication: Google Identity Services (Sign In With Google) on the front end sends a Google ID token to POST /api/auth.php, which verifies the token signature/audience server-side and issues an HttpOnly, Secure, SameSite=Lax session cookie. Teachers are identified via a server-side allowlist (or teacher role in users).
+11.2 Database schema (5 tables)
+Table
+Key Columns
+Purpose
+classes
+id, name, teacher_email, join_code, default_grade, default_subject, locked, default_skills_json, created_at
+Teacher classes and class-wide curriculum defaults
+users
+id, google_sub, email, name, role (student|teacher), class_id, look_json, coins, owned_json, equip_json, updated_at
+Student and teacher accounts + avatar/coin state
+assignments
+user_id (PK), grade, subject, skills_json, locked, updated_at
+Optional per-student overrides for differentiation / IEPs
+daily_stats
+user_id, day (YYYY-MM-DD), skill_id, first_try_right, total, sum_ms (PK: user_id, day, skill_id)
+Compact daily rollups powering "Today" and growth-over-time charts
+sessions
+id, user_id, game_id, subject, grade, score, coins_earned, duration_s, played_at
+Per-game play log for engagement & activity history
+11.3 Minimal API endpoints
+POST /api/auth.php — Verify Google ID token, upsert user, return profile + resolved class/student assignment.
+POST /api/sync.php — Merge offline pendingSync deltas (avatar/coins, daily_stats increments, sessions) idempotently and return the latest teacher assignment.
+GET /api/teacher/classes.php & POST /api/teacher/classes.php — List/create classes and update class defaults.
+POST /api/teacher/assign.php — Set grade, subject, skill toggles, and lock state for a whole class or an individual student.
+GET /api/teacher/results.php — Return "Today" snapshot, per-student growth deltas, daily accuracy series, and mastery bands (filterable by class, student, date range, subject, or skill).
+12. Teacher Dashboard & Results Page (teacher.html)
+Accessible via https://6uplabs.com/.../teacher.html (for signed-in teachers) and via a lightweight offline-compatible Teacher view (press-and-hold "Teacher" on the title screen for local classroom settings).
+
+Class & Student Assignment:
+Select a class from a dropdown (or create a new class with a short join code).
+Set Grade (1–5), Subject (ELA / Math / Both), enabled skills, and Lock Student Switcher for the entire class in one click, or override any individual student for small-group/IEP differentiation.
+"Today" Classroom Snapshot:
+Who played today, total questions answered, today's Math % and ELA %, and automatic flags for students scoring below 65% on a skill today.
+Growth Over Time & Outcome Data:
+Baseline vs. Recent Accuracy: Compares a student's first 10 attempts against their most recent 10 attempts on a subject or skill (e.g., 58% → 86% (+28%)).
+Accuracy Trend Chart: Lightweight inline SVG line chart over days/weeks, filterable by Class or Student and by Math, ELA, Both, or a specific Indiana standard/skill.
+Mastery Grid: Accessible color + icon bands per skill: Needs Practice (<70%), Growing (70–84%), and Mastered (85%+ with ≥10 attempts).
+Response Fluency: Median first-try response time (seconds) to separate accurate-but-slow counting from automatic recall.
+Exports: One-click CSV download (for Google Sheets / RTI / IEP tracking) and a clean Print / PDF Student Progress Report for parent conferences.
+13. Accessibility and classroom notes
+Every question reads aloud when opened; a speaker button repeats it.
+Answers stay on screen until tapped; no timed questions inside question breaks.
+Color is never the only signal (borders, icons, and sounds reinforce right/wrong and mastery bands).
+Respect prefers-reduced-motion for UI motion.
+Sound has a mute button on the HUD; teachers can turn effects off.
+On-screen keyboard remains available for local/guest smartboard play.
+14. Testing
+Run locally: From the project folder, run python3 -m http.server 8000 (or php -S localhost:8000 when testing /api/) and open http://localhost:8000.
+Offline fallback test: Toggle DevTools Network → Offline mid-game, finish a game, reload, then restore Online and verify pendingSync flushes cleanly without duplicate counts.
+Screenshot checks (Playwright): Verify title → creator → yard → each game → results → yard and teacher.html at 1920×1080 (smartboard) and 1366×768 (Chromebook).
+Performance: Check SD.E.fps and SD.E.renderer.info.render.calls during the busiest moment of each game.
+15. Build order
+Core & Curriculum Foundation: Upgrade save.js (v2 daily rollups + offline queue), audio.js (Edge Natural voices + choice read-aloud), visuals.js (inline SVGs), questions.js (grade/subject/inWorld filter + tricky-skill weighting), ui.js (subject/grade switcher), and populate js/skills/math.js + js/skills/ela.js (Grades 1–5 Indiana standards).
+Mini-Games (in parallel): Snowman Workshop and Hot Cocoa Stand first (simplest), then Ice Fishing, Sled Hill, and Snowball Fight (most complex). Playtest at 1920×1080 and 1366×768, then flip status to "ready".
+6uplabs.com Backend & Teacher Dashboard: Deploy /api/ (Google Sign-In + SQLite/MySQL sync), wire js/core/sync.js, and ship teacher.html with class/student assignments, Today snapshot, growth charts, and CSV/print exports.
+Later: Coin shop (hats, scarves, mittens, earmuffs, sleds), more face/hair options, and audio polish.

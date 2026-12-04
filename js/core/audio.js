@@ -31,6 +31,10 @@
     s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t); s.stop(t + dur + 0.05);
   }
   A.tone = tone; A.noise = noise;
+  /** The shared AudioContext (null until the first tap unlocks audio). Games may build their own synth on it;
+      check SD.A.live() first so the mute button and the teacher's sound setting are respected. */
+  Object.defineProperty(A, "ctx", { get: () => ctx });
+  A.live = () => !!live();
 
   /** Shared sound effects. Games may add their own with SD.A.sfx.myName = () => {...}. */
   A.sfx = {
@@ -46,36 +50,90 @@
     cheer() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone("triangle", f, 0, i === 4 ? 0.5 : 0.15, 0.11, i * 0.09)); },
     jingle() { for (let i = 0; i < 6; i++) tone("triangle", 2200 + (i % 2) * 450, 0, 0.25, 0.05, i * 0.07); },
     tick() { tone("square", 1200, 0, 0.03, 0.03); },
-    buzzer() { tone("sawtooth", 180, 120, 0.6, 0.08); }
+    buzzer() { tone("sawtooth", 180, 120, 0.6, 0.08); },
+    splash() { noise(0.5, 0.14, "lowpass", 2600, 250); noise(0.25, 0.06, "highpass", 3000, 0, 0.05); tone("sine", 520, 160, 0.18, 0.05); },
+    sparkle() { [1568, 2093, 2637, 3136].forEach((f, i) => tone("sine", f, 0, 0.18, 0.04, i * 0.06)); },
+    bump() { tone("sine", 140, 60, 0.16, 0.16); noise(0.08, 0.06, "lowpass", 500); },
+    boost() { tone("sawtooth", 220, 880, 0.35, 0.05); noise(0.35, 0.07, "bandpass", 600, 3000); },
+    ding() { tone("sine", 1320, 0, 0.35, 0.08); tone("sine", 1980, 0, 0.25, 0.03); }
   };
 
-  /* ---------- Read aloud ---------- */
-  let voices = [];
+  /* ---------- Read aloud (DESIGN_v2 section 8) ---------- */
+  const TOP = ["ava", "aria", "jenny", "ana"];       // Microsoft Edge Online (Natural) voices, best first
+  const langOf = (v) => (v.lang || "").toLowerCase().replace("_", "-");
   function score(v) {
-    const n = v.name.toLowerCase(), lang = (v.lang || "").toLowerCase().replace("_", "-");
+    const n = v.name.toLowerCase(), lang = langOf(v);
     if (!lang.startsWith("en")) return -1;
-    let s = lang === "en-us" ? 20 : 10;
-    if (/natural/.test(n)) s += 100; if (/premium|enhanced|neural/.test(n)) s += 70; if (/google/.test(n)) s += 60;
-    if (/samantha|allison|ava|aria|jenny|zoe/.test(n)) s += 20; if (/chrome os/.test(n)) s += 15;
+    let s = lang === "en-us" ? 0 : -500;              // other English voices only if there is no en-US voice
+    if (/microsoft/.test(n) && /online/.test(n) && /natural/.test(n)) {
+      const k = TOP.findIndex((t) => new RegExp("\b" + t + "\b").test(n));
+      s += k >= 0 ? 1000 - k * 10 : 900;
+    } else if (/natural|neural|premium|enhanced/.test(n)) s += 700;
+    else if (/google us english/.test(n)) s += 600;
+    else if (/google/.test(n)) s += 400;
+    else s += 100 + (/samantha|allison|zira|chrome os/.test(n) ? 20 : 0);
     return s;
   }
-  function loadVoices() { try { voices = speechSynthesis.getVoices().filter((v) => score(v) >= 0).sort((a, b) => score(b) - score(a)); } catch (e) { voices = []; } }
-  if ("speechSynthesis" in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
-
-  /** Read text aloud if the teacher has read-aloud on. force=true ignores the setting (the "read it to me" button). */
-  A.say = function (text, force) {
-    const S = settings();
-    if (!("speechSynthesis" in window) || !text) return;
-    if (!force && (!A.on || S.readAloud === false)) return;
-    try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      if (voices[0]) { u.voice = voices[0]; u.lang = voices[0].lang; } else u.lang = "en-US";
-      u.rate = (+S.speechRate || 1) * 0.93;
-      speechSynthesis.speak(u);
-    } catch (e) {}
+  let all = [], voices = [];
+  const voiceFns = [];
+  function loadVoices() {
+    try { all = speechSynthesis.getVoices() || []; } catch (e) { all = []; }
+    voices = all.filter((v) => score(v) >= 0).sort((a, b) => score(b) - score(a));
+    const us = voices.filter((v) => langOf(v) === "en-us");
+    if (us.length) voices = us;
+    voiceFns.forEach((f) => { try { f(); } catch (e) {} });
+  }
+  if ("speechSynthesis" in window) {
+    loadVoices();
+    if (speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged", loadVoices); else speechSynthesis.onvoiceschanged = loadVoices;
+  }
+  /** Ranked voices offered in the teacher's dropdown (en-US, best first). */
+  A.voices = () => voices.slice();
+  /** Run fn whenever the browser's voice list changes (they load late in Chrome/Edge). */
+  A.onVoices = (fn) => voiceFns.push(fn);
+  /** The voice read-aloud will use: the teacher's pick (settings.voiceName) or the best ranked one. */
+  A.voice = function () {
+    const name = settings().voiceName;
+    if (name) { const v = all.find((x) => x.name === name); if (v) return v; }
+    return voices[0] || null;
   };
-  A.hush = function () { try { speechSynthesis.cancel(); } catch (e) {} };
+
+  let token = 0, keep = [];
+  /**
+   * Read aloud. parts = a string or a list of strings and {pause: ms} gaps, spoken one after another.
+   * force=true ignores the teacher's read-aloud setting (the "read it to me" buttons).
+   * o.onPart(i) runs as part i (index in parts) starts; o.onDone() after the last part. Returns a token; a newer say() or hush() stops this one.
+   */
+  A.say = function (parts, force, o) {
+    o = o || {};
+    if (!("speechSynthesis" in window) || !parts || (Array.isArray(parts) && !parts.length)) return 0;
+    if (!force && (!A.on || settings().readAloud === false)) return 0;
+    const my = ++token; parts = Array.isArray(parts) ? parts : [parts];
+    try { speechSynthesis.cancel(); } catch (e) {}
+    keep = [];
+    let i = 0;
+    const next = () => {
+      if (my !== token) return;
+      if (i >= parts.length) { if (o.onDone) o.onDone(); return; }
+      const idx = i++, p = parts[idx];
+      if (p && typeof p === "object") { setTimeout(next, +p.pause || 300); return; }
+      if (!p) { next(); return; }
+      try {
+        const u = new SpeechSynthesisUtterance(String(p)), v = A.voice();
+        if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US";
+        u.rate = +settings().speechRate || 0.93;
+        u.onstart = () => { if (my === token && o.onPart) o.onPart(idx); };
+        u.onend = u.onerror = () => next();
+        keep.push(u);                                  // Chrome drops onend if the utterance is garbage-collected
+        speechSynthesis.speak(u);
+      } catch (e) {}
+    };
+    setTimeout(next, 40);                              // ~40 ms after cancel() so the first syllable isn't clipped
+    return my;
+  };
+  A.hush = function () { token++; keep = []; try { speechSynthesis.cancel(); } catch (e) {} };
+  /** True while say() token t is still the latest one. */
+  A.saying = (t) => !!t && t === token;
 
   SD.A = A;
 })(window.SD);

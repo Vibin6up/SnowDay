@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Snow Day</title>
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Sniglet:wght@400;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/curriculum.css">
 </head>
 <body>
 
@@ -57,15 +59,28 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg>
     </button>
     <div class="chip" id="nameChip"></div>
+    <button class="chip gs-pill" id="gsPill" hidden></button>
   </div>
   <div class="hud-group" id="gameChips"></div>
   <div class="hud-group">
+    <button class="icon-btn hear-btn" id="bannerHear" aria-label="Hear that again" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+    </button>
     <div class="chip" id="coinChip"><span class="coin" aria-hidden="true"></span><span id="coinNum">0</span></div>
     <button class="icon-btn" id="soundBtn" aria-label="Turn sound off" aria-pressed="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="s-on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="s-off" d="M16 9l6 6M22 9l-6 6"/></svg>
     </button>
   </div>
 </header>
+
+<!-- Yard: grade & subject picker (opens from the HUD pill) -->
+<div class="gs-picker card" id="gsPicker" hidden role="dialog" aria-label="Grade and subject">
+  <h3 class="group-lbl">My grade</h3>
+  <div id="gsGrades"></div>
+  <h3 class="group-lbl">I want to practice</h3>
+  <div id="gsSubjects"></div>
+  <div class="panel-foot"><span></span><button class="btn green small" id="gsDone">Done</button></div>
+</div>
 
 <!-- Hub: pick a game -->
 <nav class="dock" id="dock" hidden aria-label="Pick a game">
@@ -110,16 +125,28 @@
     <h2>Teacher settings</h2>
     <p>These settings apply to every player on this computer.</p>
     <h3>Question skills</h3>
-    <div class="opt-row" id="optSkills"></div>
+    <p>Pick a grade to see its Math and Reading skills. Tap a skill to turn it on or off. A skill used in two grades is turned on or off for both.</p>
+    <div class="opt-row sk-tabs" id="skillTabs" role="tablist"></div>
+    <div class="sk-box" id="skillBox"></div>
     <h3>Questions in each break</h3>
     <div class="opt-row" id="optCount"></div>
     <h3>Snowball fight: first round</h3>
     <div class="opt-row" id="optFight"></div>
-    <h3>Sound</h3>
+    <h3>Calm mode</h3>
+    <div class="opt-row" id="optCalm"></div>
+    <h3>Sound and reading aloud</h3>
     <div class="opt-row" id="optSound"></div>
+    <h3>Voice</h3>
+    <div class="opt-row">
+      <select class="sel voice-sel" id="voiceSel" aria-label="Read-aloud voice"></select>
+      <button class="opt" id="voiceTest">Test voice</button>
+    </div>
+    <h3>Reading speed</h3>
+    <div class="opt-row" id="optRate"></div>
     <h3>Graphics</h3>
     <div class="opt-row" id="optQuality"></div>
     <h3>Players</h3>
+    <p>Set each player’s grade and subject. “Locked” hides the grade picker in the yard so kids go straight to playing.</p>
     <div class="table-wrap"><table class="ptable" id="ptable"></table></div>
     <h3>Back up saved players</h3>
     <p>Players are saved in this browser on this computer. Download a backup now and then.</p>
@@ -151,6 +178,9 @@
 <script src="js/core/engine.js"></script>
 <script src="js/core/kid.js"></script>
 <script src="js/core/questions.js"></script>
+<script src="js/core/visuals.js"></script>
+<script src="js/skills/math.js"></script>
+<script src="js/skills/ela.js"></script>
 <script src="js/core/save.js"></script>
 <script src="js/core/ui.js"></script>
 <script src="js/core/hub.js"></script>
