@@ -122,6 +122,22 @@
   document.addEventListener("contextmenu", (e) => e.preventDefault());
   window.addEventListener("pointerdown", () => A.unlock(), { once: true });
 
+  /* PLAYTEST CHEAT (Michael 12-04): type "snowtest" anywhere outside a text box for +100 coins.
+     Not counted in the teacher's daily earned-coins stats. Set TEST_CHEATS = false before classroom use. */
+  const TEST_CHEATS = true, CHEAT_WORD = "snowtest";
+  let cheatBuf = "";
+  if (TEST_CHEATS) document.addEventListener("keydown", (e) => {
+    const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (!e.key || e.key.length !== 1) return;
+    cheatBuf = (cheatBuf + e.key.toLowerCase()).slice(-CHEAT_WORD.length);
+    if (cheatBuf !== CHEAT_WORD) return;
+    cheatBuf = "";
+    const p = SD.save.player;
+    if (!p) { UI.toast("Pick a player first, then type it again."); return; }
+    p.coins += 100; p.updatedAt = Date.now(); SD.save.persist();
+    UI.setCoins(p.coins, true); A.sfx.coin(); UI.toast("Test coins! +100 (now " + p.coins + ")");
+  });
+
   E.start();
   goTitle(false);
 })(window.SD);
