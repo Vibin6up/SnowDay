@@ -388,17 +388,18 @@
   const spikeGeo = () => G("spike", () => { const g = new THREE.ConeGeometry(0.14, 0.27, LOD > 1 ? 4 : 7, 1, true); g.translate(0, 0.08, 0); return g; });
   /* The ponytail: a tube along a curve. A short high tail that lifts a little above the crown, swells, then hangs down
      close behind the head to about chin height and ends ROUND (a longer or higher one reads as a huge S from the side;
-     a needle tip reads as a wedge from behind, the snowball fight's view). It swings a little to one side, so it is not
-     a flat symmetric blob from behind and shows past the jaw from the front. low: comes out under a beanie and lies
+     a needle tip reads as a wedge from behind, the snowball fight's view). Its lower half swings well out to one side,
+     so it shows past the head outline from the front and 3/4 front (a tail hidden behind the head reads as short hair),
+     and it is thick from the root on (flat across the back), so from behind it is a full tail, not a thin strand. low: comes out under a beanie and lies
      toward the shoulder. Shading is baked in (a "color" attribute, E.merge multiplies it in): light along the outer
      ridge, dark at the root, the rims and underneath, so the tail has volume against hair of the same color. */
-  const TAIL = [[0.27, -0.27], [0.55, -0.5], [0.14, -0.67], [-0.31, -0.48]], TAIL_LOW = [[-0.14, -0.33], [-0.2, -0.6], [-0.42, -0.62], [-0.64, -0.4]];
+  const TAIL = [[0.27, -0.27], [0.55, -0.5], [0.1, -0.64], [-0.35, -0.39]], TAIL_LOW = [[-0.14, -0.33], [-0.2, -0.6], [-0.42, -0.62], [-0.64, -0.4]];
   const tailAt = (low, v, out) => {
     const P = low ? TAIL_LOW : TAIL, m = 1 - v, b = (k) => m * m * m * P[0][k] + 3 * m * m * v * P[1][k] + 3 * m * v * v * P[2][k] + v * v * v * P[3][k];
-    return out.set((low ? 0.17 : 0.075) * sstep(0.2, 1, v), b(0), b(1));
+    return out.set(low ? 0.26 * sstep(0.15, 1, v) : 0.03 + 0.35 * sstep(0.1, 0.8, v), b(0), b(1));
   };
   const TAIL_CAP = 0.87;      // the last part of the curve is the round end
-  const tailR = (v) => (0.08 + 0.085 * sstep(0.04, 0.4, v)) * (1 - 0.3 * Math.pow(sstep(0.45, 1, v), 1.3)) * (v > TAIL_CAP ? Math.sqrt(Math.max(0, 1 - Math.pow((v - TAIL_CAP) / (1 - TAIL_CAP), 2))) : 1);
+  const tailR = (v) => (0.105 + 0.07 * sstep(0.04, 0.4, v)) * (1 - 0.3 * Math.pow(sstep(0.45, 1, v), 1.3)) * (v > TAIL_CAP ? Math.sqrt(Math.max(0, 1 - Math.pow((v - TAIL_CAP) / (1 - TAIL_CAP), 2))) : 1);
   const tailGeo = (low) => G("tail4" + (low ? "L" : ""), () => {
     const c = new V3(), a = new V3(), b = new V3(), t = new V3(), nu = LOD > 1 ? 4 : LOD ? 7 : 10, nB = LOD > 1 ? 3 : LOD ? 6 : 9, vs = [];
     for (let i = 0; i <= nB; i++) vs.push(i / nB * TAIL_CAP);
@@ -408,7 +409,7 @@
       tailAt(low, v, c); tailAt(low, Math.min(1, v + 0.01), a); tailAt(low, Math.max(0, v - 0.01), b); a.sub(b);
       const l = Math.hypot(a.y, a.z) || 1, r = tailR(v), ph = u * TAU;
       t.set(0, -a.z / l, a.y / l);       // across the curve, toward the outside of its bend
-      out.set(c.x + Math.cos(ph) * r * 1.16, c.y + Math.sin(ph) * r * 0.94 * t.y, c.z + Math.sin(ph) * r * 0.94 * t.z);
+      out.set(c.x + Math.cos(ph) * r * 1.3, c.y + Math.sin(ph) * r * 0.94 * t.y, c.z + Math.sin(ph) * r * 0.94 * t.z);
     }, { vs });
     const uv = g.attributes.uv, col = new Float32Array(uv.count * 3);
     for (let i = 0; i < uv.count; i++) {
