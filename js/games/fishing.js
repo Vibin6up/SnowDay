@@ -19,7 +19,7 @@
   const FISH_N = 6;
   const POND = 10, ICE_Y = 0.03, WATER_Y = -1.25, FISH_Y = -0.5;
   const HOLE = { x: 0.4, z: 3.5 }, HOLE_R = 0.78;
-  const KID = { x: -1.55, z: 2.35 }, BUCKET = { x: -3.05, z: 1.85 }, LANTERN = { x: -2.75, z: 3.65 };
+  const KID = { x: -1.55, z: 2.35 }, BUCKET = { x: -2.8, z: 3.45 }, LANTERN = { x: -4.1, z: 2.75 };
   // fish homes as screen slots [u, v] inside the free band (u: left..right, v: just under the banner..above the buttons)
   const SLOTS = [[0.1, 0.3], [0.9, 0.32], [0.6, 0.0], [0.16, 0.86]];
   const MIN_GAP = 2.2, TAG_GAP = 10;      // world units between fish; px between answer tags
@@ -323,6 +323,34 @@
       // ripple rings on the hole
       const ripples = [0, 1].map(() => { const m = E.mesh(E.geo("fi.ring", () => new THREE.RingGeometry(0.42, 0.5, 32)), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }), HOLE.x, ICE_Y + 0.01, HOLE.z); m.rotation.x = -Math.PI / 2; m.renderOrder = 4; m.visible = false; ctx.add(m); return { m, t: 1 }; });
       let ripI = 0;
+      /* ===== catch moment: "+N" coin pop over the bucket and a short camera push-in ===== */
+      const popTex = {};
+      function popTexFor(n) {
+        return popTex[n] || (popTex[n] = E.canvasTex(256, 128, (g) => {
+          g.font = "800 84px SDDigits, Sniglet, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+          g.fillStyle = "#ffcf3a"; g.strokeStyle = "#1d2b4f"; g.lineWidth = 7;
+          g.beginPath(); g.arc(56, 64, 36, 0, Math.PI * 2); g.fill(); g.stroke();
+          g.fillStyle = "#fff3b8"; g.beginPath(); g.arc(56, 64, 21, 0, Math.PI * 2); g.fill();
+          g.lineWidth = 12; g.strokeText("+" + n, 168, 68); g.fillStyle = "#ffd447"; g.fillText("+" + n, 168, 68);
+        }));
+      }
+      const pop = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false }));
+      pop.center.set(0.5, 0); pop.visible = false; pop.renderOrder = 30; ctx.add(pop);
+      let popT = 1;
+      function coinPop(n) { pop.material.map = popTexFor(n); pop.material.needsUpdate = true; popT = 0; pop.visible = true; }
+      function updatePop(dt) {
+        if (!pop.visible) return;
+        popT = Math.min(1, popT + dt / 1.5); const k = popT, s = 0.8 * Math.min(1, k / 0.12) * (1 + 0.18 * Math.sin(Math.min(1, k / 0.25) * Math.PI));
+        pop.scale.set(s * 2, s, 1); pop.position.set(BUCKET.x, 1.0 + k * 0.9, BUCKET.z);
+        pop.material.opacity = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3; if (k >= 1) pop.visible = false;
+      }
+      /** Push the camera in on the kid + bucket for a catch; back out to the pond view with pushOut(). */
+      function pushIn() {
+        const mx = (KID.x + BUCKET.x) / 2 + 0.35, mz = (KID.z + BUCKET.z) / 2, k = E.reduceMotion ? 0.35 : 0.62;
+        E.camSpeed = 2.6;
+        ctx.camera([CAM[0] + (mx - CAM[0]) * k, CAM[1] + (1.1 - CAM[1]) * k, CAM[2] + (mz + 1 - CAM[2]) * k], [LOOK[0] + (mx - LOOK[0]) * k, LOOK[1] + (1.6 - LOOK[1]) * k, LOOK[2] + (mz - LOOK[2]) * k]);
+      }
+      function pushOut() { E.camSpeed = 3; ctx.camera(CAM, LOOK); }
       function ripple(x, z) { const r = ripples[ripI]; ripI = (ripI + 1) % ripples.length; r.t = 0; r.m.position.x = x; r.m.position.z = z; r.m.visible = true; }
 
       /* ===== tweens (events only allocate; the loop does not) ===== */
@@ -509,7 +537,20 @@
         lineGeo.attributes.position.needsUpdate = true;
       }
       kid.poseHook = (k, dt) => { if (ctx.alive) rig(dt); };
-      ctx.restoreKid = () => { kid.poseHook = null; kid.root.position.y = 0; };
+      /** Game over (or left early): answer tags gone, the rod laid on the ice by the seat, line packed away, and the kid
+          standing in front of the bucket seat, so the results cheer has free hands and nobody stands on the bucket. */
+      let stood = false;
+      function standUp() {
+        if (stood) return; stood = true;
+        kid.poseHook = null; kid.root.position.y = 0; kid.act = null;
+        for (let i = 0; i < all.length; i++) hideFish(all[i]);
+        biteSpr.visible = false; line.visible = false; flyFish = null;
+        rod.position.set(KID.x + 0.15, 0.06, KID.z - 0.45); tv.set(KID.x + 2.2, 0.1, KID.z - 0.75); rod.lookAt(tv);
+        rod.updateMatrixWorld(); tipW.set(0, 0, ROD_L); rod.localToWorld(tipW); bob.position.set(tipW.x, 0.13, tipW.z + 0.15); bob.rotation.set(0, 0, 0);
+        const sx = KID.x + 0.35, sz = KID.z + 0.95;
+        kid.place(sx, sz, Math.atan2(CAM[0] - sx, CAM[2] - sz));
+      }
+      ctx.restoreKid = standUp;
 
       /* ===== the loop ===== */
       ctx.every((dt, t) => {
@@ -527,6 +568,7 @@
         if (gold.mode === "cross" && Math.random() < dt * 8) burst(gold.x, ICE_Y + 0.1, gold.z, 1, "sparkle");
         if (biteWin > 0 && phase === "bite") { biteWin -= dt; if (biteWin <= 0) biteTimeout(); }
         if (phase === "nibble" && nibbleFish) { nibbleT -= dt; if (nibbleT <= 0) bite(); }
+        updatePop(dt);
         updateParticles(dt);
       });
 
@@ -585,13 +627,16 @@
         try { ctx.Q.record(q, ok, ms); } catch (e) { console.error(e); }
         sfx("splash"); burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 22, "splash"); ripple(HOLE.x, HOLE.z); flyFish = o;
         if (ok) {
-          await flyTo(o, BUCKET.x, 0.75, BUCKET.z, 1.15, 2.6);
+          o.tag.visible = false; pushIn();
+          for (let i = 0; i < pool.length; i++) if (pool[i] !== o && pool[i].mode !== "off") { sendAway(pool[i]); pool[i].tag.visible = false; }
+          await flyTo(o, BUCKET.x, 0.75, BUCKET.z, 1.15, 1.9);
           flyFish = null; lineState = "up"; hideFish(o); peek.visible = true;
           burst(BUCKET.x, 0.9, BUCKET.z, 26, "sparkle"); sfx("ding"); sfx("sparkle"); kid.react("cheer");
-          st.caught++; st.coins += 2; ctx.coins(2); chips();
+          st.caught++; st.coins += 2; ctx.coins(2); chips(); coinPop(2);
           ctx.banner(`Yes! ${o.ans.text} is right!`, 2200);
-          for (let i = 0; i < pool.length; i++) if (pool[i] !== o && pool[i].mode !== "off") sendAway(pool[i]);
-          await ctx.wait(2.2);
+          await ctx.wait(1.5);
+          pushOut();
+          await ctx.wait(0.7);
         } else {
           const fx = HOLE.x + 1.15, fz = HOLE.z + 0.35;
           await flyTo(o, fx, 0.18, fz, 0.8, 1.6);
@@ -619,14 +664,14 @@
 
       /* ----- golden bonus fish ----- */
       function reelGold() {
-        setPhase("goldreel"); flyFish = gold; sfx("splash"); burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 24, "splash"); ripple(HOLE.x, HOLE.z);
+        setPhase("goldreel"); flyFish = gold; gold.tag.visible = false; pushIn(); sfx("splash"); burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 24, "splash"); ripple(HOLE.x, HOLE.z);
         flyTo(gold, BUCKET.x, 0.75, BUCKET.z, 1.2, 3.0).then(() => {
           flyFish = null; lineState = "up"; hideFish(gold); goldCaught = true;
           burst(BUCKET.x, 1.0, BUCKET.z, 40, "sparkle"); sfx("cheer"); sfx("sparkle"); if (kid.emote) kid.emote("cheer"); else kid.react("cheer");
-          st.coins += 3; ctx.coins(3);
+          st.coins += 3; ctx.coins(3); coinPop(3);
           ctx.banner("Golden fish! +3 bonus coins!", 2600, true);
-          return ctx.wait(2.4);
-        }).then(() => goldDone && goldDone());
+          return ctx.wait(1.7);
+        }).then(() => { pushOut(); return ctx.wait(0.7); }).then(() => goldDone && goldDone());
       }
       function onGoldEscaped() { if (phase === "gold") { ctx.banner("It swam away. Maybe next time!", 2000); ctx.wait(1.6).then(() => goldDone && goldDone()); setPhase("goldgone"); } }
       async function goldRound() {
@@ -698,7 +743,7 @@
           const ok = await playRound();
           if (ok && !goldTried && r < FISH_N - 1 && (TEST && TEST.gold ? true : r >= 1 && Math.random() < 0.3)) await goldRound();
         }
-        setPhase("end"); ctx.actions([]); kid.react("cheer"); sfx("cheer");
+        setPhase("end"); ctx.actions([]); standUp(); kid.react("cheer"); sfx("cheer");
         ctx.banner(st.caught >= 4 ? "What a catch!" : "Nice fishing!", 1800);
         burst(BUCKET.x, 1.0, BUCKET.z, 30, "sparkle");
         await ctx.wait(1.8);

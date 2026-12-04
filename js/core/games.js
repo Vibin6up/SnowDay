@@ -47,8 +47,9 @@
       /** Big message at the top (ms=0 keeps it up). speakText (string, or true = the text) reads it aloud and shows
           the HUD repeat-speaker button until the banner is cleared. */
       banner(text, ms, speakText) { UI.banner(text, ms, speakText); },
-      actions(btns) { UI.actions(btns); },
-      chips(c) { UI.chips(c); },
+      actions(btns) { if (ctx.alive) UI.actions(btns); },
+      /** HUD chips. Cleared by the core before the results card; calls after the game ended are ignored. */
+      chips(c) { if (ctx.alive) UI.chips(c); },
       /** Question break on the card. Pauses game time while open. Resolves {correct,total,results}. */
       async ask(o) { UI.actions([]); E.paused = true; const r = await SD.Q.round(o || {}); E.paused = false; return r; },
       coins(n) { const t = SD.save.addCoins(n); UI.setCoins(t, true); if (n > 0) A.sfx.coin(); return t; },
@@ -75,7 +76,7 @@
     if (!cur) return; const c = cur; cur = null;
     c.ctx.alive = false; E.pointerHandler = null; E.paused = false;
     if (c.def.exit) try { c.def.exit(c.ctx); } catch (e) { console.error(e); }
-    UI.actions([]); UI.banner("");
+    UI.actions([]); UI.banner(""); UI.chips(null);   // the game's HUD (chips, buttons, banner) never sits on the results card
     if (r.coins > 0) { SD.save.addCoins(r.coins); UI.setCoins(SD.save.player.coins, true); if (r.silent) A.sfx.coin(); }
     const ses = SD.Q.session || { right: 0, total: 0 }; SD.Q.session = null;
     SD.save.recordGame(c.def.id, r.score, { secs: Math.round((Date.now() - c.t0) / 1000), right: ses.right, total: ses.total, coins: Math.max(0, (SD.save.player ? SD.save.player.coins : 0) - c.coins0), quit: !!r.silent });
@@ -111,10 +112,28 @@
       E.setCamera([k.x + dx * 6.8 + rx * side, k.y + 2.0, k.z + dz * 6.8 + rz * side], [k.x + rx * side, k.y + (wide ? 1.3 : 0.2), k.z + rz * side]);
       kid.faceTo(Math.atan2(dx, dz));
       const cheer = () => { if (kid.react) kid.react("cheer"); };
-      const t0 = setTimeout(cheer, 350), t = setInterval(cheer, 2200);
-      return () => { clearTimeout(t0); clearInterval(t); };
+      const t0 = setTimeout(cheer, 350), t = setInterval(cheer, 2200), down = Games.armsUp(kid);
+      return () => { clearTimeout(t0); clearInterval(t); down(); };
     } catch (e) { console.warn("results camera", e); return null; }
   }
+
+  /**
+   * Results pose: the kid's arms go up once (0.3 s) and stay up with a little wiggle, so repeated kid.react("cheer")
+   * calls only add the jumps and never pass through a stiff arms-out frame between cheers. Runs as kid.poseHook
+   * (chains any hook still set). Returns stop(), which gives the arms back.
+   */
+  Games.armsUp = function (kid) {
+    if (!kid || !kid.arms) return () => {};
+    const prev = kid.poseHook; let h = 0;
+    const hook = (k, dt) => {
+      if (prev) prev(k, dt);
+      h = Math.min(1, h + dt / 0.3); const e = h * h * (3 - 2 * h), w = Math.sin((k.t || 0) * 16) * 0.12;
+      const a0 = k.arms[0].rotation, a1 = k.arms[1].rotation;
+      a0.z += (-2.6 - a0.z) * e; a1.z += (2.6 - a1.z) * e; a0.x += (w - a0.x) * e; a1.x += (-w - a1.x) * e;
+    };
+    kid.poseHook = hook;
+    return () => { if (kid.poseHook === hook) kid.poseHook = prev || null; };
+  };
 
   /** Leave without results (home button). */
   Games.quit = function () { return Games.finish({ silent: true }); };

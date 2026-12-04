@@ -524,6 +524,21 @@
       if (endRollRes) endRollRes();
     }
 
+    /* ----- question view: snowman + kid sit fully above the question card. Game time is paused while the card is
+       open (dt = 0), so this polls on wall-clock time and reframes when the card's top edge moves (each question's
+       card can be a different height). ----- */
+    let askTop = -1, askPoll = 0;
+    function askFrame() {
+      const now = performance.now(); if (now - askPoll < 250) return; askPoll = now;
+      const c = document.getElementById("qCard"), H = window.innerHeight;
+      if (!c || !c.classList.contains("open")) return;
+      const top = c.getBoundingClientRect().top;
+      if (!(top > 0) || Math.abs(top - askTop) < 14) return;
+      askTop = top;
+      const KX = STAND.x + STAND_R + 0.95;
+      frame(STAND.x - Math.max(maxR(), 1.2), KX + 0.5, STAND.z, -0.4, stackTop() + 0.25, 0.2, 0.8, 0.12, U.clamp(top / H - 0.04, 0.3, 0.6), 0.12, 0.2, false);
+    }
+
     /* ----- per-frame ----- */
     const scr = new THREE.Vector3(); let ringT = 0, glowT = 0, zoomT = 0, zoomBack = null;
     ctx.every((dt) => {
@@ -548,6 +563,7 @@
         }
       } else if (ringMat.opacity) ringMat.opacity = Math.max(0, ringMat.opacity - dt * 2);
       if (phase === "roll" && cur) { camFx += (U.clamp((cur.holder.position.x - 0.5) * 0.3, -2.0, 1.3) - camFx) * Math.min(1, dt * 1.2); rollCam(false); }
+      if (phase === "ask") askFrame();
       if (zoomT > 0 && (zoomT -= dt) <= 0 && zoomBack) zoomBack();
       trackT += dt; if (trackDirty && trackT > 0.09) { trackDirty = false; trackT = 0; trackTex.needsUpdate = true; }
     });
@@ -578,10 +594,13 @@
     // the whole snowman centered below the banner, kid beside it
     const introCam = (y0, y1) => frame(STAND.x - Math.max(maxR(), 1.2), KID_DX + 0.5, STAND.z, -0.4, stackTop() + 0.25, 0.2, 0.8, y0, y1, 0.12, 0.2, false);
     introCam(window.innerWidth / window.innerHeight > 1.15 ? 0.3 : 0.26, 0.9);
+    ctx.chips(null);          // the snowball count is done; nothing of the game HUD should sit over the question card
     ctx.banner("Answer questions to unlock decorations!", 0, "Answer questions to unlock more decorations! You already have 2 free picks.");
-    await ctx.wait(2.6);
+    await ctx.wait(1.9);
+    // banner off well before the card opens (no faded ghost behind it), camera already gliding to the question view
     ctx.banner("");
-    introCam(0.13, 0.5);      // the question card covers the bottom half: keep the snowman in view above it
+    introCam(0.12, 0.46);
+    await ctx.wait(0.7);
     setPhase("ask");
     const qr = await ctx.ask({ count: QCOUNT });
     const correct = qr.correct || 0, total = qr.total || QCOUNT, picksTotal = 2 + correct;
@@ -758,7 +777,11 @@
     const lines = [`You built a snowman with ${balls.length} snowballs.`, `${nDeco} decoration${nDeco === 1 ? "" : "s"}: +${decoCoins} coin${decoCoins === 1 ? "" : "s"}`, `${correct} of ${total} answers right: +${correct} coin${correct === 1 ? "" : "s"}`];
     if (stars < 3) lines.push(balls.length < 3 && nDeco < 3 ? "3 snowballs + 3 decorations = 3 stars!" : balls.length < 3 ? "Stack 3 snowballs for 3 stars!" : "3 decorations = 3 stars!");
     const cheer = setInterval(() => { try { kid.react("cheer"); } catch (e) { /* kid gone */ } }, 2400);
-    Promise.resolve(ctx.finish({ title: `${name} is ready!`, lines, coins: decoCoins + correct, score: decoCoins + correct, stars, camera: false })).then(() => clearInterval(cheer), () => clearInterval(cheer));
+    const fin = ctx.finish({ title: `${name} is ready!`, lines, coins: decoCoins + correct, score: decoCoins + correct, stars, camera: false });
+    // after finish(): exit() has cleared our pose hook by now. Arms stay up through the results (no arms-out frames).
+    const down = SD.Games.armsUp ? SD.Games.armsUp(kid) : () => {};
+    const done = () => { clearInterval(cheer); down(); };
+    Promise.resolve(fin).then(done, done);
   }
 
   SD.Games.register({
