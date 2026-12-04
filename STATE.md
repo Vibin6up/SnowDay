@@ -92,3 +92,5 @@ F-snowman: snowman.js | TOWN: town.js (new), town.css (new), main.js, index.html
   E.toScreen(v, out?) -> {x,y,behind}; E.setFog(color,near,far) / E.resetFog(); E.mat/E.soft opts {skin, snow}.
 - New APIs (F-UI): ctx.finish({..., earned?, stars?, right?, total?, camera?}); SD.App.kid; canvas digits font
   "800 40px SDDigits, Sniglet, sans-serif"; banner hear button lives on #banner (use ms=0 for repeatable prompts).
+- New APIs (W2): E.mat/E.vmat/E.soft opt `detail:true` (snow relief for ground/drifts); E.sunGlow; S.tree(s, variant 0-2);
+  S.forest entries [x,z,scale,variant?]; S.SHADOW_DIR; S.mountains() ignores fog. Lone trees: use S.forest (consistent shadows).
