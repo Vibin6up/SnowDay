@@ -157,8 +157,9 @@
     P.push({ g: bend(new T3.SphereGeometry(1, 2, 7, Math.PI / 2 - 0.19, 0.38, 0.1, 1.5), nose), c: TRIM, c2: 0xff6a4a, p: [0, 0.47, 0.92], s: [0.571, 0.378, 0.674] });
     // windscreen: a clear-blue shield, brighter along the top edge
     P.push({ g: new T3.SphereGeometry(1, 8, 4, Math.PI / 2 - 1.05, 2.1, 0.3, 1.2), c: 0x4aa8ea, c2: 0xd6f0ff, p: [0, 0.52, 0.23], s: [0.5, 0.6, 0.36] });
-    // headlight housing (the lens is in the light mesh)
-    P.push({ g: ball(9, 6), c: DARK, c2: DARK_HI, p: [0, 0.52, 1.45], s: [0.17, 0.165, 0.13] });
+    // headlight: a wide, flat bezel low on the nose (the lens is in the light mesh). Wide and flat on purpose: a round
+    // dark housing with a round lens read as a little face on the hood (review R5 #10).
+    P.push({ g: ball(10, 5), c: DARK, c2: DARK_HI, p: [0, 0.47, 1.5], s: [0.27, 0.075, 0.1] });
     // steering: post, bar, grips, a red hub (the bar stays where the kid's hands are)
     P.push(rod([0, 0.62, 0.4], [0, 0.9, 0.1], 0.04, 0x3a4050, 6, true));
     P.push(rod([-0.36, 0.905, 0.09], [0.36, 0.905, 0.09], 0.028, 0x8f9bb0, 6, true));
@@ -179,7 +180,7 @@
   }
   function mobileLights() {
     const P = [
-      { g: ball(9, 5), c: 0xffe9a0, c2: 0xffffff, p: [0, 0.52, 1.5], s: [0.13, 0.125, 0.085] },
+      { g: ball(10, 4), c: 0xffe9a0, c2: 0xffffff, p: [0, 0.475, 1.54], s: [0.23, 0.05, 0.08] },
       { g: box(0.42, 0.07, 0.03), c: 0xff3b30, p: [0, 0.57, -1.33] }];
     [-1, 1].forEach((s) => P.push({ g: ball(6, 4), c: 0xff3b30, p: [s * 0.4, 0.42, -1.27], s: [0.06, 0.06, 0.04] }));
     return P;

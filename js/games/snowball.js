@@ -40,22 +40,27 @@
   /** Stars for the results card: they follow the fight (hits), not only the answers. Exported for tests. */
   function starsFor(hits) { return hits >= 10 ? 3 : hits >= 5 ? 2 : 1; }
 
-  /** One chunky packed-snow block: a rounded box with soft lumps, a blue-to-white vertex gradient and a darker
-      contact line along the bottom so stacked blocks read as separate bricks. */
+  /** One chunky packed-snow block: a rounded box with soft lumps, a blue-to-white vertex gradient, a white snow cap
+      and a darker contact line along the bottom so stacked blocks read as separate bricks. The grid lines next to each
+      face edge sit where the rounding starts, so every edge gets a two-step soft bevel (it matters for the near wall,
+      which fills the bottom of the screen). */
   function blockGeo(E, THREE) {
-    return E.geo("sb.block4", () => {
+    return E.geo("sb.block5", () => {
       const w = 1.02, h = 0.56, d = 0.82, r = 0.14, ix = w / 2 - r, iy = h / 2 - r, iz = d / 2 - r;
-      const g = new THREE.BoxGeometry(w, h, d, 4, 2, 3), p = g.attributes.position, n = g.attributes.normal, col = [];
-      const cL = new THREE.Color(0x7d97c4), cA = new THREE.Color(0xa9c0e4), cB = new THREE.Color(0xffffff), c = new THREE.Color();
+      const g = new THREE.BoxGeometry(w, h, d, 4, 4, 4), p = g.attributes.position, n = g.attributes.normal, col = [];
+      const cL = new THREE.Color(0x7d97c4), cA = new THREE.Color(0xa9c0e4), cS = new THREE.Color(0xdbe7f8), cB = new THREE.Color(0xffffff), c = new THREE.Color();
       const cl = (v, a) => (v < -a ? -a : v > a ? a : v);
+      // grid 0, +-1/4, +-1/2 of the size -> 0, +-inner, +-outer: the lines next to the edges move to the rounding start
+      const snap = (v, half, inner) => { const a = Math.abs(v), q = a / half; return q > 0.99 ? v : q > 0.26 ? Math.sign(v) * inner : 0; };
       for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), cx = cl(x, ix), cy = cl(y, iy), cz = cl(z, iz);
+        const x0 = snap(p.getX(i), w / 2, ix), y0 = snap(p.getY(i), h / 2, iy), z0 = snap(p.getZ(i), d / 2, iz);
+        const x = x0, y = y0, z = z0, cx = cl(x, ix), cy = cl(y, iy), cz = cl(z, iz);
         let nx = x - cx, ny = y - cy, nz = z - cz; const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L;
         const rr = r * (1 + 0.15 * Math.sin(x * 9.1 + z * 6.3 + y * 4.7) * Math.sin(z * 8.7 - x * 3.1 + y * 2.3));
         p.setXYZ(i, cx + nx * rr, cy + ny * rr, cz + nz * rr); n.setXYZ(i, nx, ny, nz);
         const t = Math.min(1, Math.max(0, (cy + ny * rr + h / 2) / h));
-        if (t < 0.12) c.copy(cL).lerp(cA, t / 0.12); else c.copy(cA).lerp(cB, Math.pow((t - 0.12) / 0.88, 0.7));
-        if (ny > 0.7) c.lerp(cB, 0.65);
+        if (t < 0.12) c.copy(cL).lerp(cA, t / 0.12); else c.copy(cA).lerp(cS, Math.pow((t - 0.12) / 0.88, 0.8));
+        c.lerp(cB, Math.min(1, Math.max(0, (ny - 0.3) / 0.6)));          // snow cap: white on top, fading over the bevel
         col.push(c.r, c.g, c.b);
       }
       g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
@@ -136,7 +141,7 @@
         for (let k = 0; k < n; k++) { const row = k % MAXH; f.jx[k] = U.rand(-0.04, 0.04) + (row === 1 ? 0.07 : row === 2 ? -0.05 : 0); f.jz[k] = U.rand(-0.06, 0.06); f.ry[k] = U.rand(-0.09, 0.09); f.sz[k] = U.rand(0.95, 1.06); const t = U.rand(0.93, 1.02); f.tint[k * 3] = cr * t; f.tint[k * 3 + 1] = cg * t; f.tint[k * 3 + 2] = cb * t; }
         return f;
       }
-      const mine = mkFort(0, WALL_Z, 3, 1, 1, 1), theirs = mkFort(1, FW_Z, 2, 0.9, 0.95, 1.04), forts = [mine, theirs];
+      const mine = mkFort(0, WALL_Z, 3, 0.88, 0.94, 1.04), theirs = mkFort(1, FW_Z, 2, 0.9, 0.95, 1.04), forts = [mine, theirs];
       let blocksDirty = true, growing = false, bi = 0;
       function writeFort(f) {            // only built blocks get an instance; blocks.count = how many
         for (let c = 0; c < COLS; c++) {
@@ -436,7 +441,7 @@
         if (camMode === "win") { gP.set(px + 3.4, 3.0, KID_Z + 6.4); gL.set(px + 1.3, 2.0, KID_Z - 1.6); return; }
         const d = duckAmt;
         gP.set(px + 1.55, 3.8, KID_Z + 5.5); gL.set(px * 0.45 + 0.6, 1.12, FOE_Z);                 // over the right shoulder
-        if (d > 0.001) { tP.set(px + 1.85, 2.05, KID_Z + 4.4); tL.set(px + 0.2, 0.95, KID_Z - 0.4); gP.lerp(tP, d); gL.lerp(tL, d); }   // ducking: the kid sits with its back to the wall, facing us, packing
+        if (d > 0.001) { tP.set(px + 1.85, 2.15, KID_Z + 4.4); tL.set(px + 0.2, 0.42, KID_Z - 0.4); gP.lerp(tP, d); gL.lerp(tL, d); }   // ducking: the kid sits with its back to the wall, facing us, packing (tilted down ~7 degrees so the far kids stay above the HUD chips)
       }
       function stepCam(rdt, snap) {
         camGoal();
@@ -770,7 +775,7 @@
           }
         } else if (!ducking) packT = 0;
         packBall.visible = duckAmt > 0.5 && ammo < AMMO_MAX && phase === "fight";
-        if (packBall.visible) packBall.scale.setScalar(0.65 + 1.0 * packT / PACK_S);
+        if (packBall.visible) packBall.scale.setScalar(0.45 + 0.4 * Math.min(1, packT / PACK_S));   // grows to mitten size (r ~0.15), never past the chest
         const step = ammo >= AMMO_MAX ? 20 : Math.round(packT / PACK_S * 20);
         if (step !== ringStep) { ringStep = step; duckRing.style.background = `conic-gradient(${GOLD} ${step * 5}%, rgba(255,255,255,.6) 0)`; }
         duckBtn.style.filter = ducking ? "brightness(.9)" : ""; duckBtn.style.transform = ducking ? "translateY(5px)" : "";
