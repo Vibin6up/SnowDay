@@ -7,10 +7,18 @@
   SD.save.load();
   if (!SD.save.canSave) $("saveNote").hidden = false;
   let kid = null, mode = "title";
-  const App = { get mode() { return mode; } };
+  /** SD.App.mode ("title" | "create" | "hub" | "closet" | "game"), SD.App.kid (the player's Kid, or null), SD.App.startGame(id). */
+  const App = { get mode() { return mode; }, get kid() { return kid; } };
   SD.App = App;
 
-  E.onUpdate((dt) => { if (kid) kid.update(dt); });
+  // The kid keeps breathing and reacting (hop, cheer, oops) while a question card holds game time still.
+  let lastT = performance.now();
+  E.onUpdate((dt) => {
+    const now = performance.now(), real = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    if (kid) kid.update(E.paused && SD.Q.isOpen() && !kid.goal ? real : dt);
+  });
+  // load the clear-digits font early so canvas text (signs, gates) can use it too
+  if (document.fonts && document.fonts.load) document.fonts.load('800 24px "SDDigits"', "0123456789").catch(() => {});
   function getKid(look) { if (!kid) kid = new SD.Kid.Kid(look); else kid.setLook(look); return kid; }
   /** Camera for the dress-up panel: kid on the left, panel on the right. */
   function closeup() {
@@ -24,13 +32,23 @@
   async function goTitle(fade) {
     if (fade) await UI.fade(true);
     UI.hideAll(); SD.Hub.exit(); SD.save.player = null; mode = "title";
-    getKid(SD.Kid.randomLook());
+    // the kid on the title is the player who played last (a random kid on a new computer)
+    const lastP = SD.save.players.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+    getKid(lastP ? lastP.look : SD.Kid.randomLook());
     SD.Hub.enter(kid, () => {}, { noSigns: true }); E.pointerHandler = null;
-    E.setCamera([0, 4.2, 12], [0, 2.6, -4], true);
+    titleCamera();
     UI.renderTitle(enterHub); $("title").hidden = false;
     if (fade) await UI.fade(false);
     setTimeout(() => kid && mode === "title" && kid.react("wave"), 600);
   }
+  /** Title view: the card is on the left, so the camera looks left of the kid: kid and house show on the right. */
+  function titleCamera() {
+    const wide = window.innerWidth / window.innerHeight > 1.15;
+    if (wide) { kid.place(TITLE_KID[0], TITLE_KID[1], -0.27); E.setCamera([-2.2, 4.4, 13.2], [-2.2, 2.9, -4], true); }
+    else E.setCamera([0, 5.2, 12], [0, 3.6, -4], true);
+  }
+  const TITLE_KID = [1.75, 2];
+  window.addEventListener("resize", () => { if (mode === "title" && kid) titleCamera(); });
   UI.onPlayersChanged = () => { if (mode === "title") UI.renderTitle(enterHub); };
   UI.onGradeChanged = (p) => { if (mode === "hub") kid.react("hop"); };
 
@@ -96,7 +114,12 @@
 
   $("homeBtn").onclick = async () => {
     A.sfx.tap();
-    if (mode === "game") { if (await UI.confirm("Leave this game?", "You keep the coins you’ve already earned.", "Leave")) SD.Games.quit(); }
+    if (mode === "game") {
+      // game time stands still while the kid decides
+      const was = E.paused; E.paused = true;
+      const leave = await UI.confirm("Leave this game?", "You keep the coins you’ve already earned.", "Leave");
+      if (leave) SD.Games.quit(); else if (SD.Games.running()) E.paused = was;
+    }
     else if (mode === "hub") goTitle(true);
   };
   document.addEventListener("contextmenu", (e) => e.preventDefault());

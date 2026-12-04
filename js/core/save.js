@@ -11,6 +11,7 @@
     qCount: 5,           // questions in each question break
     fightRound: 120,     // snowball fight: seconds in the first round
     calmMode: false,     // gentler games (no snowballs thrown back at you)
+    cocoaBuild: true,    // Hot Cocoa Stand: build drinks with marshmallows (false = pick the answer mug only)
     readAloud: true,     // read questions and banners aloud
     readChoices: true,   // also read the answer choices
     voiceName: "",       // "" = Auto (best Edge Natural / Neural voice)

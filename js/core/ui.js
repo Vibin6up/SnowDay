@@ -13,14 +13,16 @@
   let bannerT = null, bannerSay = "";
   /**
    * Big message near the top of the screen. ms=0 keeps it up until the next banner call.
-   * speakText (a string, or true = read the text) reads it aloud and shows the round HUD speaker button,
-   * which repeats the last spoken banner until the banner is cleared with UI.banner("").
+   * speakText (a string, or true = read the text) reads it aloud and puts the yellow "hear it again" button on the
+   * banner's left end; it repeats that banner for as long as the banner is up.
    */
   UI.banner = function (text, ms, speakText) {
     const b = $("banner"), h = $("bannerHear"); clearTimeout(bannerT);
-    if (!text) { b.classList.remove("show"); bannerSay = ""; h.hidden = true; return; }
-    b.textContent = text; b.classList.add("show");
-    if (speakText) { bannerSay = speakText === true ? String(text) : String(speakText); h.hidden = false; A.say(bannerSay); }
+    if (!text) { b.classList.remove("show"); bannerSay = ""; return; }
+    $("bannerText").textContent = text; b.classList.add("show");
+    bannerSay = speakText ? (speakText === true ? String(text) : String(speakText)) : "";
+    h.hidden = !bannerSay; b.classList.toggle("can-hear", !!bannerSay);
+    if (bannerSay) A.say(bannerSay);
     if (ms !== 0) bannerT = setTimeout(() => b.classList.remove("show"), ms || 2400);
   };
   $("bannerHear").onclick = () => { if (bannerSay) { A.unlock(); A.say(bannerSay, true); } };
@@ -214,14 +216,43 @@
   $("gsDone").onclick = () => { A.sfx.tap(); $("gsPicker").hidden = true; };
 
   /* ---------- Results ---------- */
-  /** r = { title, lines:[text], coins } . Resolves when the player taps the button. */
+  const STAR = '<svg viewBox="0 0 48 48" aria-hidden="true"><path class="st-fill st-edge" d="M24 3l6.2 13 14.3 1.8-10.5 9.9 2.7 14.1L24 34.9l-12.700 6.900 2.700-14.100L3.500 17.800 17.800 16z" stroke-width="3.2" stroke-linejoin="round"/><path class="st-shine" d="M16.500 20.500c1.800-4 5-6.200 9-6.400" fill="none" stroke="#fff6c9" stroke-width="3" stroke-linecap="round"/></svg>';
+  let resT = null;
+  /**
+   * r = { title, lines:[text], coins, stars } . Resolves when the player taps the button.
+   *   coins: the number on the coin chip (it counts up). This screen only shows it; it never adds coins.
+   *   stars: 1-3 gold stars out of three (0 / missing = no star row).
+   */
   UI.showResults = function (r) {
     return new Promise((res) => {
+      const calm = SD.E && SD.E.reduceMotion, coins = Math.max(0, Math.round(+r.coins || 0)), stars = Math.max(0, Math.min(3, Math.round(+r.stars || 0)));
+      // the coin chip says how many coins: a "Coins earned: 12" line would only repeat it
+      const lines = (r.lines || []).filter((l) => !(coins && /^coins earned\b/i.test(String(l))));
       $("resHead").textContent = r.title || "Nice playing!";
-      $("resLines").innerHTML = (r.lines || []).map((l) => `<p>${esc(l)}</p>`).join("");
-      $("resCoins").innerHTML = r.coins ? `<span class="coin" aria-hidden="true"></span>+${r.coins} coins` : "";
-      $("results").hidden = false; A.say((r.title || "") + ". " + (r.lines || []).join(". "));
-      $("resGo").onclick = () => { A.sfx.tap(); $("results").hidden = true; res(); };
+      $("resLines").innerHTML = lines.map((l) => `<p>${esc(l)}</p>`).join("");
+      const S = $("resStars"); S.innerHTML = "";
+      if (stars) { for (let i = 0; i < 3; i++) { const on = [1, 0, 2].indexOf(i) < stars; S.insertAdjacentHTML("beforeend", `<span class="res-star${on ? " on" : ""}" style="--i:${[1, 0, 2].indexOf(i)}">${STAR}</span>`); } S.setAttribute("role", "img"); S.setAttribute("aria-label", `${stars} of 3 stars`); }
+      $("results").classList.toggle("has-stars", !!stars);
+      const C = $("resCoins"); clearInterval(resT); C.classList.remove("done");
+      const word = (n) => (n === 1 ? "coin" : "coins");
+      if (!coins) C.innerHTML = "";
+      else {
+        C.innerHTML = `<span class="coin" aria-hidden="true"></span><span id="resCoinNum">+${calm ? coins : 0}</span>&nbsp;${word(coins)}`;
+        if (calm) C.classList.add("done");
+        else {
+          // count up after the stars have popped in
+          const t0 = performance.now() + 500 + stars * 320, dur = Math.min(1400, 300 + coins * 55), num = $("resCoinNum"); let last = 0;
+          resT = setInterval(() => {
+            const k = Math.max(0, Math.min(1, (performance.now() - t0) / dur)), n = Math.round(coins * (1 - Math.pow(1 - k, 2)));
+            if (n !== last) { last = n; num.textContent = "+" + n; if (n % 2 || n === coins) A.sfx.tap(); }
+            if (k >= 1) { clearInterval(resT); C.classList.add("done"); A.sfx.coin(); }
+          }, 40);
+        }
+      }
+      if (stars && !calm) for (let i = 0; i < stars; i++) setTimeout(() => { if (!$("results").hidden) A.sfx.tap(); }, 300 + i * 320);
+      $("results").hidden = false;
+      A.say([r.title || "", stars ? `${stars} ${stars === 1 ? "star" : "stars"}` : ""].concat(lines, coins ? [`${coins} ${word(coins)}`] : []).filter(Boolean).join(". "));
+      $("resGo").onclick = () => { A.sfx.tap(); clearInterval(resT); $("results").hidden = true; res(); };
     });
   };
 
@@ -233,7 +264,7 @@
     b.addEventListener("pointerdown", start); ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => b.addEventListener(ev, stop));
     b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); UI.openSettings(); } });
   })();
-  UI.openSettings = function () { A.unlock(); A.sfx.tap(); renderSettings(); $("settings").hidden = false; };
+  UI.openSettings = function () { A.unlock(); A.sfx.tap(); renderSettings(); $("settings").hidden = false; $("settingsScroll").scrollTop = 0; };
   function optRow(id, opts, isOn, toggle) {
     const R = $(id); R.innerHTML = "";
     opts.forEach(([k, label]) => { const b = document.createElement("button"); b.className = "opt"; b.textContent = label; b.setAttribute("aria-pressed", String(!!isOn(k))); b.onclick = () => { if (toggle(k) !== false) { SD.save.persist(); renderSettings(); } }; R.appendChild(b); });
@@ -355,13 +386,14 @@
     optRow("optCount", [[3, "3 questions"], [4, "4 questions"], [5, "5 questions"]], (k) => S.qCount === k, (k) => { S.qCount = k; });
     optRow("optFight", [[60, "1 minute"], [90, "1½ minutes"], [120, "2 minutes"]], (k) => S.fightRound === k, (k) => { S.fightRound = k; });
     optRow("optCalm", [[false, "Normal"], [true, "Calm mode (no snowballs thrown back; good for grades 1–2)"]], (k) => !!S.calmMode === k, (k) => { S.calmMode = k; });
+    optRow("optCocoa", [[true, "Build drinks with marshmallows (math models)"], [false, "Pick the answer mug only"]], (k) => (S.cocoaBuild !== false) === k, (k) => { S.cocoaBuild = k; });
     optRow("optSound", [["sound", "Sound effects"], ["readAloud", "Read questions aloud"], ["readChoices", "Read answer choices"]], (k) => S[k] !== false, (k) => { S[k] = S[k] === false; });
     optRow("optRate", [[0.8, "Slow"], [0.93, "Normal"], [1.05, "Brisk"]], (k) => S.speechRate === k, (k) => { S.speechRate = k; A.say("This is how fast I will read.", true); });
     optRow("optQuality", [["auto", "Automatic"], ["low", "Fastest (older Chromebooks)"], ["high", "Sharpest"]], (k) => S.quality === k, (k) => { S.quality = k; SD.E.applyQuality(k); });
     renderVoices();
     renderPlayers();
   }
-  $("settingsDone").onclick = () => { A.sfx.tap(); $("settings").hidden = true; if (UI.onPlayersChanged) UI.onPlayersChanged(); };
+  $("settingsDone").onclick = $("settingsClose").onclick = () => { A.sfx.tap(); $("settings").hidden = true; if (UI.onPlayersChanged) UI.onPlayersChanged(); };
   $("backupBtn").onclick = () => {
     const blob = new Blob([SD.save.exportJSON()], { type: "application/json" }), a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = `snow-day-backup-${new Date().toISOString().slice(0, 10)}.json`;

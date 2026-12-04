@@ -52,7 +52,18 @@
       /** Question break on the card. Pauses game time while open. Resolves {correct,total,results}. */
       async ask(o) { UI.actions([]); E.paused = true; const r = await SD.Q.round(o || {}); E.paused = false; return r; },
       coins(n) { const t = SD.save.addCoins(n); UI.setCoins(t, true); if (n > 0) A.sfx.coin(); return t; },
-      /** End the game: r = {title, lines:[...], coins, score}. Coins are added here. */
+      /**
+       * End the game and show the results card.
+       * r = { title, lines:[...], coins, score,  earned?, stars?, right?, total?, camera? }
+       *   coins   added to the player now (0 when the game already paid with ctx.coins() as it went)
+       *   earned  optional: coins this game already paid live. Shown on the coin chip, NOT added again.
+       *           Left out = worked out here (coins the player has now minus coins at the start of the game),
+       *           so the chip always shows everything the game earned. A "Coins earned: N" line is dropped.
+       *   stars   optional 1-3. Left out = from right/total (80%+ = 3, 50%+ = 2, else 1), or from this game's
+       *           ctx.Q.record() calls, or from the first "N of M" in lines. No answers at all = no star row.
+       *   camera  false keeps the game's own final camera. Default: the camera moves to the kid, who cheers
+       *           on the left while the card shows on the right.
+       */
       finish(r) { return Games.finish(r || {}); }
     };
     cur = { def, ctx, onEnd, earned: 0, t0: Date.now(), coins0: player ? player.coins : 0 };
@@ -65,13 +76,46 @@
     c.ctx.alive = false; E.pointerHandler = null; E.paused = false;
     if (c.def.exit) try { c.def.exit(c.ctx); } catch (e) { console.error(e); }
     UI.actions([]); UI.banner("");
-    if (r.coins) { SD.save.addCoins(r.coins); UI.setCoins(SD.save.player.coins, true); A.sfx.coin(); }
+    if (r.coins > 0) { SD.save.addCoins(r.coins); UI.setCoins(SD.save.player.coins, true); if (r.silent) A.sfx.coin(); }
     const ses = SD.Q.session || { right: 0, total: 0 }; SD.Q.session = null;
     SD.save.recordGame(c.def.id, r.score, { secs: Math.round((Date.now() - c.t0) / 1000), right: ses.right, total: ses.total, coins: Math.max(0, (SD.save.player ? SD.save.player.coins : 0) - c.coins0), quit: !!r.silent });
-    if (!r.silent) await UI.showResults({ title: r.title || "Nice playing!", lines: r.lines || [], coins: r.coins || 0 });
+    if (!r.silent) {
+      const gained = Math.max(0, (SD.save.player ? SD.save.player.coins : 0) - c.coins0);
+      const coins = r.earned != null ? Math.max(0, +r.earned || 0) + Math.max(0, +r.coins || 0) : gained;
+      const stop = r.camera === false ? null : celebrate(c.ctx.kid);
+      await UI.showResults({ title: r.title || "Nice playing!", lines: r.lines || [], coins, stars: starsFor(r, ses) });
+      if (stop) stop();
+    }
     UI.chips(null);
     if (c.onEnd) c.onEnd();
   };
+  /** Stars for the results card (see ctx.finish): r.stars, r.right/r.total, the question session, or "N of M" in the lines. */
+  function starsFor(r, ses) {
+    if (r.stars != null) return Math.max(0, Math.min(3, Math.round(+r.stars || 0)));
+    let right = +r.right, total = +r.total;
+    if (!(total > 0)) { right = ses.right; total = ses.total; }
+    if (!(total > 0)) { const m = /(\d+) of (\d+)/.exec((r.lines || []).join("\n")); if (m) { right = +m[1]; total = +m[2]; } }
+    if (!(total > 0)) return 0;
+    const k = right / total;
+    return k >= 0.8 ? 3 : k >= 0.5 ? 2 : 1;
+  }
+  /** Results moment: swing the camera round to the kid (left of the card) and keep the kid cheering. Returns stop(). */
+  function celebrate(kid) {
+    try {
+      if (!kid || !kid.root) return null;
+      const k = kid.root.getWorldPosition(new window.THREE.Vector3()), cam = E.camera.position;
+      let dx = cam.x - k.x, dz = cam.z - k.z; const d = Math.hypot(dx, dz);
+      if (d < 0.01) { dx = 0; dz = 1; } else { dx /= d; dz /= d; }
+      const wide = window.innerWidth / window.innerHeight > 1.15, side = wide ? 2.05 : 0, rx = dz, rz = -dx;   // (rx, rz) = the camera's right
+      E.camSpeed = 3;
+      E.setCamera([k.x + dx * 6.8 + rx * side, k.y + 2.0, k.z + dz * 6.8 + rz * side], [k.x + rx * side, k.y + (wide ? 1.3 : 0.2), k.z + rz * side]);
+      kid.faceTo(Math.atan2(dx, dz));
+      const cheer = () => { if (kid.react) kid.react("cheer"); };
+      const t0 = setTimeout(cheer, 350), t = setInterval(cheer, 2200);
+      return () => { clearTimeout(t0); clearInterval(t); };
+    } catch (e) { console.warn("results camera", e); return null; }
+  }
+
   /** Leave without results (home button). */
   Games.quit = function () { return Games.finish({ silent: true }); };
   Games.running = () => !!cur;

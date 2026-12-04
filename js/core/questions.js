@@ -198,17 +198,20 @@
         $("qCount").textContent = `${i + 1}/${total}`;
         $("qTitle").textContent = q.title;
         $("qBody").innerHTML = q.body || "";
-        setFeed("", "");
+        setFeed();
         const nb = $("qNext"); nb.hidden = true;
         const box = $("qAnswers"); box.innerHTML = "";
         const canHear = q.speakChoices !== false;
         box.classList.toggle("has-say", canHear);
+        // the longest answer sets the size for every button in this question
+        const longest = Math.max.apply(null, q.answers.map((a) => (a.html ? 0 : String(a.text).length)));
+        const size = longest > 16 ? "long" : longest > 5 ? "mid" : "";
         q.answers.forEach((a) => {
           const w = document.createElement("div"); w.className = "ans-wrap";
           const b = document.createElement("button"); b.className = "ans";
           if (a.html) { b.innerHTML = a.html; b.classList.add("pic"); b.setAttribute("aria-label", Q.choiceSay(a)); }
-          else { b.textContent = a.text; const n = String(a.text).length; if (n > 16) b.classList.add("long"); else if (n > 7) b.classList.add("mid"); }
-          a.el = b; w.appendChild(b);
+          else { b.textContent = a.text; if (size) b.classList.add(size); }
+          a.el = b; a.wrap = w; w.appendChild(b);
           if (canHear) {
             const s = document.createElement("button"); s.className = "ans-say"; s.innerHTML = speakerSvg;
             s.setAttribute("aria-label", "Hear this answer");
@@ -219,25 +222,25 @@
             if (done) return; tries++; A.unlock(); A.hush();
             if (firstMs == null) firstMs = Math.round(performance.now() - t0);
             if (a.correct) {
-              done = true; b.classList.add("right"); lock(); A.sfx.right(); fill(q);
+              done = true; b.classList.add("right"); badge(a, true); lock(); A.sfx.right(); fill(q);
               const first = tries === 1; if (first) correct++;
               results.push({ skill: q.skill, correct: first, ms: firstMs }); Q.record(q, first, firstMs);
-              setFeed(first ? U.pick(["You got it!", "Yes!", "Nice work!", "Correct!"]) : "That’s it!", "good");
+              setFeed("good", first ? "Yes!" : "That’s it!", ""); confetti(b); kidReact(first ? "cheer" : "hop");
               if (o.onAnswer) o.onAnswer(first);
               setTimeout(() => { i++; nextQ(); }, 1100);
             } else {
-              b.classList.add("wrong"); b.disabled = true; A.sfx.wrong();
-              if (o.retry) { setFeed("Not quite. Try again!", "bad"); A.say("Not quite. Try again!"); return; }
+              b.classList.add("wrong"); badge(a, false); b.disabled = true; A.sfx.wrong(); kidReact("oops");
+              if (o.retry) { setFeed("bad", "Not quite.", "Try again!"); A.say("Not quite. Try again!"); return; }
               done = true; lock(); fill(q); results.push({ skill: q.skill, correct: false, ms: firstMs }); Q.record(q, false, firstMs);
-              q.answers.forEach((x) => { if (x.correct) x.el.classList.add("reveal"); });
-              setFeed(q.explain, "info"); A.say(q.explainSay || q.explain);
+              q.answers.forEach((x) => { if (x.correct) { x.el.classList.add("reveal"); badge(x, true); } });
+              setFeed("info", "Not quite.", q.explain); A.say("Not quite. " + (q.explainSay || strip(q.explain || "")));
               if (o.onAnswer) o.onAnswer(false);
               nb.textContent = i + 1 >= total ? "Done" : "Next"; nb.hidden = false; nb.onclick = () => { A.sfx.tap(); i++; nextQ(); };
             }
           };
           box.appendChild(w);
         });
-        card.scrollTop = 0; card.classList.add("open");
+        card.scrollTop = 0; card.classList.add("open"); fitAnswers();
         const t0 = performance.now();
         const btns = q.answers.map((a) => a.el), parts = Q.speechParts(q, true);
         const glow = (n) => btns.forEach((b, j) => b.classList.toggle("reading", j === n && !done));
@@ -250,9 +253,51 @@
   function lock() { $("qAnswers").querySelectorAll(".ans,.ans-say").forEach((b) => (b.disabled = true)); }
   function fill(q) {
     const f = $("qBody").querySelector("[data-fill]"), c = q.answers.find((a) => a.correct);
-    if (f && c) { if (c.html && !c.text) f.innerHTML = c.html; else f.textContent = c.text; f.classList.add("filled"); }
+    if (f && c) { if (c.html) f.innerHTML = c.html; else f.textContent = c.text; f.classList.add("filled"); }
   }
-  function setFeed(html, kind) { const f = $("qFeed"); f.innerHTML = html; f.className = "feedback " + (kind || ""); }
+  /* Shared right / wrong language: a tick or cross badge on the button's corner, then the feedback row:
+     icon, a bold "Yes!" or "Not quite.", and the reason. Shape and words carry it; color only helps. */
+  const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
+  const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></svg>';
+  function badge(a, ok) {
+    if (!a.wrap || a.wrap.querySelector(".ans-badge")) return;
+    const s = document.createElement("span"); s.className = "ans-badge " + (ok ? "ok" : "no"); s.innerHTML = ok ? TICK : CROSS; a.wrap.appendChild(s);
+  }
+  /** kind "good" | "bad" | "info" (wrong, with the reason); word in the display font; html = the explanation. No args clears the row. */
+  function setFeed(kind, word, html) {
+    const f = $("qFeed"); f.className = "feedback " + (kind || "");
+    f.innerHTML = kind ? `<span class="fb-icon">${kind === "good" ? TICK : CROSS}</span><span class="fb-text"><b class="fb-word">${U.esc(word)}</b>${html || ""}</span>` : "";
+  }
+  /** Shrink answer text until it fits its button (one size for the whole row). Sentences (.long) wrap instead. */
+  function fitAnswers() {
+    const list = Array.from($("qAnswers").querySelectorAll(".ans:not(.pic):not(.long)"));
+    if (!list.length) return;
+    list.forEach((b) => (b.style.fontSize = ""));
+    let min = Infinity;
+    list.forEach((b) => {
+      let px = parseFloat(getComputedStyle(b).fontSize) || 40, g = 0;
+      while (b.scrollWidth > b.clientWidth + 1 && px > 16 && g++ < 20) { px *= 0.93; b.style.fontSize = px + "px"; }
+      min = Math.min(min, px);
+    });
+    list.forEach((b) => (b.style.fontSize = min + "px"));
+  }
+  window.addEventListener("resize", () => { if (Q.isOpen()) fitAnswers(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (Q.isOpen()) fitAnswers(); });
+  /** A small burst of paper bits from the right answer. Skipped when the computer asks for less motion. */
+  function confetti(el) {
+    const fx = $("fx"); if (!fx || (SD.E && SD.E.reduceMotion)) return;
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const colors = ["#ffcf4a", "#d93a48", "#2f8a57", "#4aa3ff", "#ffffff", "#ff8fb0"], bits = [];
+    for (let i = 0; i < 16; i++) {
+      const b = document.createElement("i"), ang = -Math.PI / 2 + (i / 15 - 0.5) * 2.6 + U.rand(-0.12, 0.12), d = U.rand(90, 190);
+      b.className = "confetti" + (i % 3 === 0 ? " round" : "");
+      b.style.cssText = `left:${x + U.rand(-r.width * 0.3, r.width * 0.3)}px;top:${y}px;background:${colors[i % colors.length]};--dx:${Math.round(Math.cos(ang) * d)}px;--dy:${Math.round(Math.sin(ang) * d)}px;--rot:${Math.round(U.rand(-320, 320))}deg;animation-delay:${Math.round(U.rand(0, 90))}ms`;
+      fx.appendChild(b); bits.push(b);
+    }
+    setTimeout(() => bits.forEach((b) => b.remove()), 1300);
+  }
+  /** The player's kid joins in: "cheer" / "hop" when right, "oops" when wrong. */
+  function kidReact(type) { const k = SD.App && SD.App.kid; if (k && k.react && !k.goal) k.react(type); }
   Q.isOpen = () => card.classList.contains("open");
 
   SD.Q = Q;

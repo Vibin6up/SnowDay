@@ -6,11 +6,11 @@
 .gs-grade{ grid-template-columns:repeat(5,minmax(0,1fr)); }
 .gs-subject{ grid-template-columns:repeat(3,minmax(0,1fr)); }
 .gs-btn{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:96px; padding:8px 10px;
-  border:4px solid var(--ink); border-radius:22px; background:#fff; box-shadow:0 5px 0 var(--ink); font-family:var(--display); font-weight:800; }
+  border:4px solid var(--ink); border-radius:22px; background:var(--paper); box-shadow:0 5px 0 var(--ink), var(--hi), inset 0 -5px 0 rgba(143,190,240,.28); font-family:var(--display); font-weight:800; transition:transform .09s, box-shadow .09s; }
 .gs-subject .gs-btn{ flex-direction:row; gap:10px; justify-content:flex-start; padding:8px 12px; text-align:left; min-width:0; }
 .gs-subject .gs-em{ font-size:34px; }
 .gs-btn:active{ transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
-.gs-btn[aria-pressed="true"]{ background:var(--sun); box-shadow:0 5px 0 var(--ink), inset 0 0 0 4px #fff; }
+.gs-btn[aria-pressed="true"]{ background:linear-gradient(180deg,#ffe588 0%,var(--sun) 55%,#f6b422 100%); box-shadow:0 5px 0 var(--ink), var(--hi), inset 0 -5px 0 rgba(120,70,0,.16); }
 .gs-big{ font-size:48px; line-height:1; }
 .gs-name{ display:block; font-size:28px; line-height:1.05; }
 .gs-sub{ display:block; white-space:nowrap; font-family:var(--read); font-weight:700; font-size:17px; color:var(--ink-2); }
@@ -22,7 +22,7 @@
 .pcard .meta{ white-space:nowrap; }
 
 /* yard pill + picker */
-.gs-pill{ gap:8px; font-size:22px; cursor:pointer; }
+.gs-pill{ gap:8px; font-size:22px; cursor:pointer; transition:transform .09s, box-shadow .09s; }
 .gs-pill .gs-em{ font-size:28px; }
 .gs-pill:active{ transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
 .gs-picker{ position:fixed; z-index:28; left:16px; top:calc(env(safe-area-inset-top,0px) + 92px); width:min(820px,calc(100vw - 32px));
@@ -32,9 +32,6 @@
 .gs-picker .gs-big{ font-size:40px; }
 .gs-picker .panel-foot{ margin-top:4px; }
 
-/* repeat-the-banner speaker on the HUD */
-.hear-btn{ background:var(--sun); }
-
 /* ---------- Question card extras ---------- */
 .q-body svg{ max-width:100%; height:auto; max-height:min(30vh,280px); }
 .ans-wrap{ position:relative; display:flex; min-width:0; }
@@ -43,13 +40,16 @@
 .ans.mid{ font-size:clamp(26px,2.8vw,44px); }
 .ans.long{ font-size:clamp(19px,1.7vw,28px); line-height:1.2; padding:10px 46px 10px 14px; text-align:center; }
 .ans.pic{ padding:6px 44px 6px 6px; }
+.q-answers:not(.has-say) .ans.pic{ padding:6px; }
+.ans.long{ white-space:normal; overflow-wrap:anywhere; }
+.qbox svg{ height:1.1em; width:auto; vertical-align:-.2em; }
 .ans.pic svg{ max-height:clamp(70px,12vh,130px); width:auto; max-width:100%; }
 .ans.reading{ border-color:var(--sun); box-shadow:0 6px 0 var(--ink), 0 0 0 5px var(--sun); }
 .ans-say{ position:absolute; top:8px; right:8px; width:40px; height:40px; padding:0; border-radius:50%; border:3px solid var(--ink);
-  background:var(--ice); color:var(--ink); display:grid; place-items:center; }
+  background:var(--paper); box-shadow:0 3px 0 var(--ink), var(--hi); color:var(--ink); display:grid; place-items:center; transition:transform .09s, box-shadow .09s; }
 .ans-say svg{ width:22px; height:22px; }
-.ans-say:active:not(:disabled){ transform:translateY(2px); }
-.ans-say:disabled{ opacity:.35; }
+.ans-say:active:not(:disabled){ transform:translateY(2px); box-shadow:0 1px 0 var(--ink); }
+.ans-say:disabled{ opacity:.35; box-shadow:none; }
 /* grades 1-2: bigger answers */
 .qcard.g-low .ans{ font-size:clamp(42px,5vw,72px); min-height:clamp(96px,13vh,132px); }
 .qcard.g-low .ans.mid{ font-size:clamp(32px,3.4vw,52px); }
@@ -73,7 +73,11 @@
 .sk-group{ margin:10px 0 6px; font-weight:700; font-size:16px; color:var(--ink-2); text-transform:uppercase; letter-spacing:.04em; }
 .sk-opt{ min-height:46px; font-size:17px; }
 .sk-opt[aria-pressed="false"]{ background:#eef1f6; color:var(--ink-2); text-decoration:line-through; box-shadow:0 2px 0 var(--ink-2); border-color:var(--ink-2); }
-.sel{ min-height:48px; padding:0 12px; border:3px solid var(--ink); border-radius:14px; background:#fff; font:inherit; font-weight:700; font-size:17px; color:var(--ink); }
+/* sticker-style dropdowns: paper pill with a chunky arrow */
+.sel{ -webkit-appearance:none; appearance:none; min-height:48px; padding:0 44px 0 16px; border:3px solid var(--ink); border-radius:999px; font:inherit; font-weight:700; font-size:17px; color:var(--ink); cursor:pointer;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9.5l6 6 6-6' fill='none' stroke='%231d2b4f' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 12px center/22px 22px no-repeat, var(--paper);
+  box-shadow:0 4px 0 var(--ink), var(--hi); }
+.sel:focus-visible{ outline:5px solid var(--sun); outline-offset:3px; }
 .voice-sel{ min-height:54px; max-width:min(520px,100%); flex:1; }
 .ptable td{ vertical-align:middle; }
 .ptable .pdetail td{ white-space:normal; background:var(--ice); }
