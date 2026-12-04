@@ -21,7 +21,7 @@
   E.fx = true; E.quality = "auto";
   const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   E.reduceMotion = reduceMotion;
-  function setFx(on) { if (E.fx !== on) { E.fx = on; fxMats.forEach((m) => { m.needsUpdate = true; }); } extras(on); }
+  function setFx(on) { if (E.fx !== on) { E.fx = on; fxMats.forEach((m) => { m.needsUpdate = true; }); applyEnv(); } extras(on); }
   /* Extras of the soft look (off on the plain tier): sun glow, ground wisps, screen vignette. */
   function extras(on) { sunGlow.visible = on; wisps.visible = on && !reduceMotion; vignette.style.display = on ? "block" : "none"; snowU.uFx.value = on ? 1 : 0; }
   E.applyQuality = function (name) {
@@ -79,7 +79,9 @@
   }));
   sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
   E.sky = sky;
-  const FOG = [E.SKY_LOW, 38, 125], fog = new THREE.Fog(FOG[0], FOG[1], FOG[2]);
+  /* Fog: a light sky-blue haze that starts far out, so the sky and the mountains show over roofs and slopes. The values
+     come from the environment preset (E.env, below). */
+  const FOG = [0xd2e5f9, 50, 190], fog = new THREE.Fog(FOG[0], FOG[1], FOG[2]);
   scene.fog = fog;
   /** Change the fog for a game: color (hex or null to keep), near, far (null keeps). Games may also set E.scene.fog directly. */
   E.setFog = function (color, near, far) {
@@ -89,11 +91,64 @@
     if (far != null) fog.far = far;
     return fog;
   };
-  /** Back to the default winter haze (the hub calls this on enter). */
+  /** Back to the current environment's haze (see E.env). */
   E.resetFog = function () { scene.fog = fog; fog.color.set(FOG[0]); fog.near = FOG[1]; fog.far = FOG[2]; return fog; };
   const hemi = new THREE.HemisphereLight(0xdcebff, 0x9db2de, 0.66); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe6c0, 0.56); sun.position.set(-7, 11, 8); scene.add(sun);
   E.hemi = hemi; E.sun = sun;
+
+  /* ---------- Environment presets: ONE look for the title, the town and every game ----------
+     A preset holds the sky gradient, the sun, the fog, both lights, the snow shade tint and the fake-shadow tint.
+     E.clearWorld() applies "day", so every scene starts with the same sunny winter look; a scene that wants something
+     else calls E.env(...) after E.clearWorld().
+       skyTop / skyMid / skyLow  sky gradient (zenith, middle, horizon)
+       sunDir [x, y, z]          where the sun disc sits in the sky
+       fog, fogNear, fogFar      haze color and distances (keep fog close to skyLow so far ground melts into the horizon)
+       hemiSky, hemiGround, hemi sky light: color from above, color from below, strength
+       sunColor, sun, sunPos     sun light: color, strength, position [x, y, z]
+       snowShade                 the color shaded snow is lifted toward (soft tier)
+       shadow                    tint of the fake ground shadows (S.shadows, S.forest, blob shadows)
+       glow                      sun glow strength (soft tier)
+       plain {..}                overrides for the plain-Lambert tier ("Fastest"), which has no snow tone curve */
+  const ENVS = {
+    day: { skyTop: 0x4f9be6, skyMid: 0xa9d4f7, skyLow: 0xdcebfb, sunDir: [-0.56, 0.36, -0.75], fog: 0xd2e5f9, fogNear: 50, fogFar: 190,
+      hemiSky: 0xdcebff, hemiGround: 0x9db2de, hemi: 0.66, sunColor: 0xffe6c0, sun: 0.56, sunPos: [-7, 11, 8],
+      snowShade: 0xd3e1f5, shadow: 0x8198c6, glow: 0.55, plain: { hemiGround: 0xb6c7e8, hemi: 0.72 } },
+    dusk: { skyTop: 0x4863b4, skyMid: 0xf2b39a, skyLow: 0xffdcb8, sunDir: [-0.62, 0.13, -0.77], fog: 0xf0d6cf, fogNear: 45, fogFar: 170,
+      hemiSky: 0xcfd3f6, hemiGround: 0x9391c6, hemi: 0.6, sunColor: 0xffc48a, sun: 0.62, sunPos: [-10, 6, 7],
+      snowShade: 0xd9d4ec, shadow: 0x8587b6, glow: 0.8, plain: { hemiGround: 0xa9a7d4, hemi: 0.66 } }
+  };
+  E.ENVS = ENVS;
+  /** Shared uniforms the preset drives: shaded-snow color (soft materials) and fake-shadow tint (SD.Scenery shadows). */
+  /** Slides the snow relief and sparkle over the ground (world x, z), for a game that fakes travel by scrolling its ground
+      texture under a still camera: add the distance moved each frame. E.clearWorld() sets it back to 0, 0. */
+  E.snowScroll = { value: new THREE.Vector2() };
+  E.snowShade = { value: new THREE.Color(ENVS.day.snowShade) }; E.shadowTint = { value: new THREE.Color(ENVS.day.shadow) };
+  let envName = "day", envCur = Object.assign({}, ENVS.day);
+  function applyEnv() {
+    const v = E.fx || !envCur.plain ? envCur : Object.assign({}, envCur, envCur.plain);
+    skyU.top.value.set(v.skyTop); skyU.mid.value.set(v.skyMid); skyU.low.value.set(v.skyLow); E.SKY_TOP = v.skyTop; E.SKY_LOW = v.skyLow;
+    E.SUN_DIR.set(v.sunDir[0], v.sunDir[1], v.sunDir[2]).normalize();
+    FOG[0] = v.fog; FOG[1] = v.fogNear; FOG[2] = v.fogFar; E.resetFog();
+    hemi.color.set(v.hemiSky); hemi.groundColor.set(v.hemiGround); hemi.intensity = v.hemi;
+    sun.color.set(v.sunColor); sun.intensity = v.sun; sun.position.set(v.sunPos[0], v.sunPos[1], v.sunPos[2]);
+    E.snowShade.value.set(v.snowShade); E.shadowTint.value.set(v.shadow);
+    if (blobMat) blobMat.color.copy(E.shadowTint.value).multiplyScalar(0.62);
+    if (E.sunGlow) E.sunGlow.material.opacity = v.glow;
+  }
+  /** The shared look. E.env() returns the current values (a copy, with .name). E.env("day") applies a preset ("day" is
+      the default; "dusk" exists for later). E.env("day", { fogFar: 300 }) applies a preset with some values changed;
+      E.env({ fogFar: 300 }) changes values of the current one. E.clearWorld() puts "day" back, so a scene never
+      has to restore anything. Unknown preset names fall back to "day". */
+  E.env = function (name, overrides) {
+    if (name && typeof name === "object") { overrides = name; name = null; }
+    if (name || overrides) {
+      if (name) envName = ENVS[name] ? name : "day";
+      envCur = Object.assign({}, name ? ENVS[envName] : envCur, overrides || {});
+      applyEnv();
+    }
+    const out = Object.assign({ name: envName }, envCur); out.sunDir = out.sunDir.slice(); out.sunPos = out.sunPos.slice(); return out;
+  };
 
   /* ---------- Materials (cached: share them, never dispose them) ---------- */
   const cache = {}, fxMats = new Set();
@@ -128,8 +183,8 @@
     "  #else",
     "  float sdS = SD_SNOW;",
     "  #endif",
-    /* snow: a soft shoulder on bright light (no blown-out white) and cool, light shadows (#cfe0f7) instead of grey */
-    "  { vec3 sdT = (vLightFront + vIndirectFront) / PI; vLightFront = sdTone(sdT, sdS, 0.88, 0.98, vec3(0.81, 0.88, 0.97)) * PI; vIndirectFront = vec3(0.0); }",
+    /* snow: a soft shoulder on bright light (no blown-out white) and cool, light shadows (E.snowShade) instead of grey */
+    "  { vec3 sdT = (vLightFront + vIndirectFront) / PI; vLightFront = sdTone(sdT, sdS, 0.88, 0.98, sdShade) * PI; vIndirectFront = vec3(0.0); }",
     "  #endif",
     "  #ifdef DOUBLE_SIDED",
     "  float sdB = saturate((0.45 - sdN) / 1.45); sdB = sdB * sdB * (3.0 - 2.0 * sdB);",
@@ -142,16 +197,16 @@
     "#endif"].join("\n");
   const FRAG = [
     "#ifdef SD_WPOS",
-    "{ float sdDist = length(cameraPosition - sdWPos);",
+    "{ float sdDist = length(cameraPosition - sdWPos); vec2 sdG = sdWPos.xz + sdScroll;",
     "#ifdef SD_DETAIL",
     /* snow surface: broad dunes (R, one tile per 32 units) and fine wind ripples (G, fading with distance), both baked as
        light-from-the-left shading. Lit slopes go a touch warm and bright, hollows go blue. Two texture reads. */
-    "  float sdA = texture2D(sdSnowTex, sdWPos.xz * 0.031).r - 0.5;",
-    "  float sdB = (texture2D(sdSnowTex, sdWPos.xz * 0.19).g - 0.5) * (1.0 - smoothstep(12.0, 46.0, sdDist));",
-    "  outgoingLight *= 1.0 + (sdA * 1.1 + sdB * 0.3) * vec3(0.3, 0.2, 0.08);",
+    "  float sdA = texture2D(sdSnowTex, sdG * 0.031).r - 0.5;",
+    "  float sdB = (texture2D(sdSnowTex, sdG * 0.19).g - 0.5) * (1.0 - smoothstep(12.0, 46.0, sdDist));",
+    "  outgoingLight *= 1.0 + (sdA * 1.1 + sdB * 0.3) * vec3(0.27, 0.2, 0.11);",
     "#endif",
     "#ifdef SD_SPARKLE",
-    "  vec2 sdP = sdWPos.xz * 7.0 + sdWPos.y * vec2(5.0, 3.0); vec2 sdI = floor(sdP);",
+    "  vec2 sdP = sdG * 7.0 + sdWPos.y * vec2(5.0, 3.0); vec2 sdI = floor(sdP);",
     "  float sdH = fract(sin(dot(sdI, vec2(12.9898, 78.233))) * 43758.5453);",
     "  vec2 sdD = abs(fract(sdP) - 0.5);",
     "  float sdS = max(0.0, 1.0 - (sdD.x + sdD.y) * 5.0 - min(sdD.x, sdD.y) * 30.0);",          // tiny 4-point star
@@ -189,12 +244,12 @@
     const rim = fx.rim == null ? 1 : +fx.rim, fill = fx.fill == null ? 0.08 : +fx.fill, sp = !!fx.sparkle, skin = !!fx.skin, sn = fx.snow ? 1 : 0, det = !!fx.detail, wp = sp || det;
     m.onBeforeCompile = function (sh) {
       if (!E.fx) return;
-      sh.uniforms.sdTime = uTime;
+      sh.uniforms.sdTime = uTime; sh.uniforms.sdShade = E.snowShade; sh.uniforms.sdScroll = E.snowScroll;
       if (skin) sh.uniforms.sdKey = E.skinKey;
       if (det) sh.uniforms.sdSnowTex = { value: snowDetail() };
       sh.vertexShader = (wp ? "#define SD_WPOS\nvarying vec3 sdWPos;\n" : "") + (skin ? "#define SD_SKIN\nuniform float sdKey;\n#define SD_RIMC vec3(1.0, 0.84, 0.7)\n" : "#define SD_RIMC vec3(0.62, 0.78, 1.0)\n") +
-        "#define SD_SNOW " + sn.toFixed(1) + "\n#define SD_RIM " + (rim * 0.3).toFixed(3) + "\n#define SD_FILL " + fill.toFixed(3) + "\n" + TONE + sh.vertexShader.replace("#include <lights_lambert_vertex>", VTX);
-      if (wp) sh.fragmentShader = "#define SD_WPOS\n" + (sp ? "#define SD_SPARKLE\n" : "") + (det ? "#define SD_DETAIL\nuniform sampler2D sdSnowTex;\n" : "") + "varying vec3 sdWPos;\nuniform float sdTime;\n" + sh.fragmentShader.replace("#include <envmap_fragment>", FRAG);
+        "uniform vec3 sdShade;\n#define SD_SNOW " + sn.toFixed(1) + "\n#define SD_RIM " + (rim * 0.3).toFixed(3) + "\n#define SD_FILL " + fill.toFixed(3) + "\n" + TONE + sh.vertexShader.replace("#include <lights_lambert_vertex>", VTX);
+      if (wp) sh.fragmentShader = "#define SD_WPOS\n" + (sp ? "#define SD_SPARKLE\n" : "") + (det ? "#define SD_DETAIL\nuniform sampler2D sdSnowTex;\n" : "") + "varying vec3 sdWPos;\nuniform float sdTime;\nuniform vec2 sdScroll;\n" + sh.fragmentShader.replace("#include <envmap_fragment>", FRAG);
     };
     m.customProgramCacheKey = function () { return E.fx ? "sd" + rim + "/" + fill + sp + (skin ? "k" : "") + sn + (det ? "d" : "") : "plain"; };
     fxMats.add(m); m.addEventListener("dispose", () => fxMats.delete(m));
@@ -230,8 +285,9 @@
   let blobMat = null;
   E.blobMat = function () {
     if (!blobMat) {
-      const t = E_canvas(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.45, "rgba(255,255,255,.85)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
-      blobMat = new THREE.MeshBasicMaterial({ color: 0x3f5f9c, map: t, transparent: true, opacity: 0.42, depthWrite: false }); blobMat.userData.shared = true; t.userData = { shared: true };
+      const t = E_canvas(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.35, "rgba(255,255,255,.8)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+      /* a soft grey-blue (62% of the shadow tint): the old saturated blue read as paint on the snow */
+      blobMat = new THREE.MeshBasicMaterial({ color: E.shadowTint.value.clone().multiplyScalar(0.62), map: t, transparent: true, opacity: 0.4, depthWrite: false }); blobMat.userData.shared = true; t.userData = { shared: true };
     }
     return blobMat;
   };
@@ -295,7 +351,8 @@
 
   /* ---------- The world group: hub or one game at a time ---------- */
   E.world = new THREE.Group(); scene.add(E.world);
-  E.clearWorld = function () { E.dispose(E.world); E.world = new THREE.Group(); scene.add(E.world); };
+  /** Empty the world for the next scene and put the default look back (E.env("day")): sky, sun, fog, lights. */
+  E.clearWorld = function () { E.dispose(E.world); E.world = new THREE.Group(); scene.add(E.world); E.snowScroll.value.set(0, 0); E.env("day"); };
 
   /* ---------- Falling snow: moved on the GPU (no per-frame buffer upload), sized by depth ---------- */
   const SNOW_MAX = 800, sp = new Float32Array(SNOW_MAX * 3), sd = new Float32Array(SNOW_MAX * 4);
@@ -340,7 +397,7 @@
   });
   const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false, opacity: 0.55 }));
   sunGlow.scale.setScalar(175); sunGlow.renderOrder = 6; scene.add(sunGlow);
-  E.sunGlow = sunGlow;
+  E.sunGlow = sunGlow; applyEnv();
   /* Wisps: a few long, faint streaks of blown snow sliding over the ground (GPU-moved points). They ride with the snowfall box. */
   const WN = 10, wsd = new Float32Array(WN * 4);
   for (let i = 0; i < WN; i++) { wsd[i * 4] = Math.random(); wsd[i * 4 + 1] = U.rand(-16, 12); wsd[i * 4 + 2] = U.rand(0.7, 1.3); wsd[i * 4 + 3] = U.rand(0, 6.28); }

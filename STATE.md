@@ -104,3 +104,25 @@ F-snowman: snowman.js | TOWN: town.js (new), town.css (new), main.js, index.html
 FX-LOOK (Fable): engine.js, hub.js (shared env preset; writes "FX-LOOK adoption" section here) | FX-TOWN (Fable): town.js,
 town.css | FX-CHAR (Fable): kid.js, ui.js, style.css, curriculum.css, questions.js | FX-GAMES (Opus): js/games/*.js.
 Findings: REVIEW-R3.md. After these: commit each, one short re-check, final report to Michael + scorecard.
+
+## FX-LOOK adoption (W2/FX-LOOK, 12-04: one look for title, town and all games; engine.js + hub.js only)
+- **What is shared now:** `E.clearWorld()` applies `E.env("day")`: sky gradient, sun, fog (sky-blue 0xd2e5f9, near 50, far 190),
+  both lights, snow shade tint, fake-shadow tint. Every scene starts with it and never has to restore anything.
+- **API:** `E.env()` -> current values `{name, skyTop, skyMid, skyLow, sunDir, fog, fogNear, fogFar, hemiSky, hemiGround, hemi,
+  sunColor, sun, sunPos, snowShade, shadow, glow}`; `E.env("day"|"dusk", overrides?)` applies a preset; `E.env({fogFar: 300})`
+  changes the current one. `E.setFog` / `E.resetFog` still work (resetFog = the current env's fog). New: `S.mountains(opts?)`
+  (rounded, layered, snow caps; opts `{arc, full, scale, foothills:false, haze}`), `S.ground(r, hole | {hole, flat, detail})`,
+  `S.snowMat()` (THE ground snow material) + `S.snowColors(geo, up?)` (vertex colors for your own ground geometry),
+  `E.snowScroll.value` (Vector2: slides snow relief + sparkle for scrolling ground), `E.snowShade`, `E.shadowTint`.
+- **Rules for every scene:** no own fog color (use `E.env().fog` when pre-tinting far meshes); no own mountains (use
+  `S.mountains`); snow ground = `S.ground` or `S.snowMat()`; never a bare `MeshLambertMaterial` for snow (wrap it:
+  `E.soft(mat, {snow: true, rim: 0})`), or it renders grey next to everything else.
+- **sled.js** (line numbers as of 12-04 ~18:00):
+  1. L189 hill material -> `E.soft(new THREE.MeshLambertMaterial({ color: 0xffffff, map: hillTex }), { snow: true, rim: 0, detail: true, sparkle: true })`
+  2. L678, beside `hillTex.offset.y = hillOff;` add `E.snowScroll.value.y -= dz;` (relief travels with the tracks; flip the sign if it slides the other way)
+  3. L192-194 -> `const FOG_C = E.env({ fogNear: 60, fogFar: 300 }).fog;` and delete the save (L193), the set (L194) and the restore (L851).
+  4. L214-221 (the cone "far mountain range" block): delete; add `{ const mt = ctx.Scenery.mountains({ scale: 2.6, foothills: false }); mt.position.y = -40; ctx.add(mt); }`. Keep the two `ridge(...)` layers (already rounded; they now tint toward the shared fog).
+  5. L374 trail material: wrap in `E.soft(..., { rim: 0 })` (white vertex colors get the snow tone by themselves). Optional: tree clusters use pine 0x3f9c70 -> 0x1c5540 and snow 0xeef4fc like `S.forest`.
+- **cocoa.js:** delete L74 (the `CircleGeometry(80, 40)` ground) and the cone-mountain loop L77-81; where the merged world mesh is added, also `ctx.add(S.ground(80)); ctx.add(S.mountains());`. Path discs (y 0.012) stay.
+- **fishing.js, snowman.js, snowball.js:** nothing to change (they already use `S.ground` / `S.mountains` / `S.shadows`; `S.ground(80, POND)` still works). Remove any fog or light tweak if one gets added.
+- **town.js:** L463 `E.setFog(null, 28, FOG_FAR)` -> `E.env({ fogNear: 45, fogFar: FOG_FAR })` (near 28 is what whites the town out; keep FOG_FAR >= 150 or drop the override); `E.resetFog()` calls can go. L241 `S.mountains()` -> `S.mountains({ full: true })` if the camera can face away from -z.
