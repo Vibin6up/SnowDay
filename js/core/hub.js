@@ -13,7 +13,8 @@
     cyl = (r1, r2, h, n) => new THREE.CylinderGeometry(r1, r2, h, n || 8), cone = (r, h, n) => new THREE.ConeGeometry(r, h, n || 8);
   /* Everything static is merged into one vertex-colored mesh per prop (E.merge): one draw call each. */
   const VM = () => E.vmat({ sparkle: true }), VM2 = () => E.vmat({ sparkle: true, side: THREE.DoubleSide });
-  const snowPart = (g, p, s, r) => ({ g, c: C.snowLo, c2: 0xffffff, p, s, r });
+  const SNOW_HI = 0xeef4fc;   // snow tops a touch below pure white: no blown-out snow on the plain tier either
+  const snowPart = (g, p, s, r) => ({ g, c: C.snowLo, c2: SNOW_HI, p, s, r });
   let glowTex = null;
   const halo = () => glowTex || (glowTex = E.canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.35, "rgba(255,255,255,.45)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }));
   const haloMat = () => { const k = "scn.haloMat"; if (!S[k]) { S[k] = new THREE.MeshBasicMaterial({ map: halo(), color: 0xffb45e, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors: true }); S[k].userData.shared = true; } return S[k]; };
@@ -31,7 +32,7 @@
     geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
     const m = E.mesh(geo, E.vmat({ sparkle: true, rim: 0 })); m.rotation.x = -Math.PI / 2; return m;
   };
-  const bankGeo = () => G("bank", () => E.merge([{ g: new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), c: 0xc0d5f0, c2: 0xffffff }]));
+  const bankGeo = () => G("bank", () => E.merge([{ g: new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), c: 0xc0d5f0, c2: SNOW_HI }]));
   /** Soft lump of snow (blue at the foot, bright on top). */
   S.snowbank = function (w, h, d) { const m = E.mesh(bankGeo(), VM()); m.scale.set(w || 1.5, h || 0.6, d || 1); return m; };
   /** Many snow drifts as ONE mesh. list: [[x, z, w, h, d], ...] */
@@ -101,10 +102,17 @@
     g.restore();
     rr(12, 11, W - 24, H - 25, 27); g.lineWidth = 2.5; g.strokeStyle = "rgba(255,255,255,.75)"; g.stroke();
     g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
-    const text = (s, y, px, max) => { g.font = "800 " + px + "px Sniglet, 'Trebuchet MS', sans-serif"; g.lineWidth = px * 0.24; g.strokeStyle = "rgba(255,255,255,.92)"; g.strokeText(s, W / 2, y, max); g.fillStyle = "#1d2b4f"; g.fillText(s, W / 2, y, max); };
+    const text = (s, y, px, max) => { g.font = "800 " + px + "px SDDigits, Sniglet, 'Trebuchet MS', sans-serif"; g.lineWidth = px * 0.24; g.strokeStyle = "rgba(255,255,255,.92)"; g.strokeText(s, W / 2, y, max); g.fillStyle = "#1d2b4f"; g.fillText(s, W / 2, y, max); };
     if (!emoji) { text(title, 116, 78, W - 54); return; }
-    g.font = "66px 'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif"; g.fillStyle = "#1d2b4f"; g.fillText(emoji, W / 2, 92);
-    text(title, 156, 35, W - 50);
+    const emo = (px, x, y) => { g.font = px + "px 'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif"; g.fillStyle = "#1d2b4f"; g.fillText(emoji, x, y); };
+    const fits = (s, px, max) => { g.font = "800 " + px + "px SDDigits, Sniglet, 'Trebuchet MS', sans-serif"; return g.measureText(s).width <= max; };
+    // short titles: big emoji over one big line. Long ones: smaller emoji over two big lines (never squeezed thin).
+    if (fits(title, 42, W - 52) || title.indexOf(" ") < 0) { emo(88, W / 2, 92); text(title, 158, 42, W - 52); return; }
+    const words = title.split(" "); let best = null;
+    g.font = "800 40px SDDigits, Sniglet, 'Trebuchet MS', sans-serif";
+    for (let i = 1; i < words.length; i++) { const a = words.slice(0, i).join(" "), b = words.slice(i).join(" "), w = Math.max(g.measureText(a).width, g.measureText(b).width); if (!best || w < best.w) best = { a, b, w }; }
+    const px = Math.max(26, Math.min(44, Math.floor(40 * (W - 52) / Math.max(1, best.w))));
+    const lp = Math.min(px, 42); emo(66, W / 2, 73); text(best.a, 124, lp, W - 52); text(best.b, 124 + lp * 1.0, lp, W - 52);
   }
   /** A sign on its post, with a wooden backing and snow on top. Returns a Group; userData.board is the S.sign plane. */
   S.signpost = function (emoji, title, color) {
@@ -258,14 +266,16 @@
   /* =========================================================
      The hub
      ========================================================= */
-  const Hub = { KID_HOME: [0, -2.6], KID_YARD: [0, 4.4] };
+  /* KID_HOME: dress-up spot by the porch (kept clear of the porch posts). KID_YARD: where the kid stands in the yard,
+     between the Sled Hill and Ice Fishing signs so no post seems to grow out of the kid's head. */
+  const Hub = { KID_HOME: [0.4, -2.6], KID_YARD: [1.75, 4.4] };
   const CAM = [[0, 7.2, 15.5], [0, 1.5, -0.6]];
   let state = null;
 
   /** Build the yard and wire up taps. onPick(gameId) when a sign is chosen. */
   Hub.enter = function (kid, onPick, opts) {
     opts = opts || {};
-    E.clearWorld(); E.snowAt(0, -4);
+    E.clearWorld(); E.snowAt(0, -4); E.resetFog(); kid.poseHook = null;
     const W = E.world;
     W.add(S.ground(90)); W.add(S.mountains());
     const house = S.house(); house.position.set(0, 0, -8); W.add(house);
@@ -281,19 +291,19 @@
     const sled = S.sled(); sled.position.set(11.6, 0.62, -5.05); sled.rotation.set(-1.2, 0.5, 0.1); W.add(sled);
     [[-13.2, 4.6, 1.2, 0.5], [13.6, 4.2, 1.0, 2.2], [-16.5, -5.4, 0.9, 4]].forEach(([x, z, s, r]) => { const k = S.rock(s); k.position.set(x, 0, z); k.rotation.y = r; W.add(k); });
     const path = S.path(3.0, 8.6); path.position.set(0, 0.015, -0.2); W.add(path);
-    const birds = S.birds(3); birds.position.set(-9, 7.2, -24); W.add(birds);
+    const birds = S.birds(3); birds.position.set(9.5, 3.5, -22); birds.scale.setScalar(0.7); W.add(birds);   // over the right hills, below the HUD band and clear of its pills
     // signs, one per game, in an arc
     const games = opts.noSigns ? [] : SD.Games.list(), n = games.length, signs = [], shadows = [[-6.2, -4.2, 0.6], [11.4, -4.9, 1.0, 0.5], [-13.2, 4.6, 1.2, 0.9], [13.6, 4.2, 1.0, 0.8], [-3.3, -4.6, 1.3, 0.8], [3.3, -4.6, 1.3, 0.8]];
     games.forEach((gm, i) => {
-      const t = n === 1 ? 0 : i / (n - 1) - 0.5, x = t * 15.5, z = -1.3 + 3.4 * Math.pow(t * 2, 2);
-      const grp = S.signpost(gm.icon, gm.name, gm.color); grp.position.set(x, 0, z); W.add(grp);
+      const t = n === 1 ? 0 : i / (n - 1) - 0.5, x = t * 14.4, z = -1.3 + 3.4 * Math.pow(t * 2, 2);
+      const grp = S.signpost(gm.icon, gm.name, gm.color); grp.position.set(x, 0, z); grp.scale.setScalar(1.1); W.add(grp);   // a bit bigger: readable at 1366
       grp.rotation.y = Math.atan2(CAM[0][0] - x, CAM[0][2] - z) * 0.6;
       shadows.push([x, z + 0.1, 0.75, 0.5]);
       signs.push({ id: gm.id, grp, board: grp.userData.board, ph: i * 1.3 });
     });
     W.add(S.shadows(shadows));
     if (document.fonts) document.fonts.ready.then(() => signs.forEach((s) => s.board.userData.redraw && s.board.userData.redraw()));
-    kid.place(Hub.KID_YARD[0], Hub.KID_YARD[1], 0);
+    if (opts.noSigns) kid.place(0, Hub.KID_YARD[1], 0); else kid.place(Hub.KID_YARD[0], Hub.KID_YARD[1], 0);   // title screen keeps the kid centered
     E.setCamera(CAM[0], CAM[1], true);
     const upd = E.onUpdate((dt, t) => {
       // a sign standing between a close-up camera and the kid (the closet view) steps out of the way

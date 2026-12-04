@@ -224,6 +224,15 @@
     tie: G("tie", () => new THREE.SphereGeometry(0.075, 8, 6))
   });
   const kidMat = () => E.vmat({ side: THREE.DoubleSide, rim: 1.5, fill: 0.3, sparkle: false });
+  /* Head (skin + hair) and face: brighter, warmer lighting so faces never look muddy (see E.soft skin). */
+  const SKIN_FX = { rim: 1.1, fill: 0.55, skin: true };
+  /* On the plain-Lambert tier (Fastest, or "auto" after it gives up the shader) there is no skin shader, so skin glows
+     a little instead (emissive = skin color x PLAIN_GLOW): even light from every side, no extra draw calls.
+     Face: emissiveMap = the face texture itself (ink stays dark). Head: a 2-texel mask picked by UV (skin vs hair). */
+  const PLAIN_GLOW = 0.32;
+  let maskTex = null;
+  const skinMask = () => { if (!maskTex) { maskTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255]), 2, 1, THREE.RGBAFormat); maskTex.magFilter = maskTex.minFilter = THREE.NearestFilter; maskTex.needsUpdate = true; maskTex.userData = { shared: true }; } return maskTex; };
+  const headMat = () => E.soft(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissiveMap: skinMask(), emissive: 0x000000 }), SKIN_FX);
   const mul = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
   const tint = (hex, k) => new THREE.Color(hex).lerp(new THREE.Color(0xffffff), k).getHex();
 
@@ -282,10 +291,11 @@
       });
       // head: one mesh for head + ears + hair, one for the face texture
       const head = new THREE.Group(); head.position.y = HEAD_Y; this.torso.add(head); this.head = head;
-      this.headM = mesh(head);
+      this.headM = mesh(head); this.headM.material = headMat();
       this.faceCv = document.createElement("canvas"); this.faceCv.width = FW * FS; this.faceCv.height = FH * FS;
       this.faceTex = new THREE.CanvasTexture(this.faceCv); this.faceTex.minFilter = THREE.LinearFilter; this.faceTex.generateMipmaps = false;
-      this.M.face = E.soft(new THREE.MeshLambertMaterial({ map: this.faceTex }), { rim: 1.5, fill: 0.3 });
+      this.M.face = E.soft(new THREE.MeshLambertMaterial({ map: this.faceTex, emissiveMap: this.faceTex, emissive: 0x000000 }), SKIN_FX);
+      this.M.head = this.headM.material;
       head.add(new THREE.Mesh(geos().face, this.M.face));
       this.root.add(E.blobShadow(0.62));
       // anchors for future shop items (hats, scarves, backpacks...)
@@ -294,14 +304,14 @@
       this.anchors = { head, neck, back, hand: this.hands[1] };
       // state
       this.t = Math.random() * 9; this.walk = 0; this.goal = null; this.speed = 3.4;
-      this.facing = 0; this.faceTarget = 0; this.act = null; this.expr = null; this.joy = false; this.blink = false; this.blinkT = U.rand(1.5, 4);
+      this.facing = 0; this.faceTarget = 0; this.act = null; this.expr = null; this.joy = false; this.blink = false; this.blinkT = U.rand(1.5, 4); this.poseHook = null;
       this.colorize(); this.redrawFace();
       (opts.parent || E.scene).add(this.root);
     }
     /** Rebuild the merged, vertex-colored meshes from the current look. */
     colorize() {
       const L = this.look, Gm = geos(), H = Math.PI / 2;
-      const skin = LOOK.skins[L.skin], hair = LOOK.hairColors[L.hair], shirt = LOOK.shirts[L.shirt], jk = LOOK.jackets[L.jacket], pants = LOOK.pants[L.pants], boot = LOOK.boots[L.boots];
+      const skinC = new THREE.Color(LOOK.skins[L.skin]), skin = skinC, hair = LOOK.hairColors[L.hair], shirt = LOOK.shirts[L.shirt], jk = LOOK.jackets[L.jacket], pants = LOOK.pants[L.pants], boot = LOOK.boots[L.boots];
       const jkD = mul(jk, 0.72), jkL = tint(jk, 0.14);
       const set = (m, parts) => { m.geometry.dispose(); m.geometry = E.merge(parts); };
       // legs + boots
@@ -319,7 +329,7 @@
         { g: Gm.shoulders, c: jk, c2: jkL, p: [0, 1.325, 0], s: [1, 0.42, 0.92] },
         { g: Gm.collar, c: jkL, p: [0, 1.41, 0], r: [H, 0, 0] },
         { g: Gm.hem, c: jkD, p: [0, 0.69, 0], r: [H, 0, H + JGAP] },
-        { g: Gm.neck, c: mul(skin, 0.86), p: [0, 1.46, 0] }];
+        { g: Gm.neck, c: skinC.clone().multiplyScalar(0.86), p: [0, 1.46, 0] }];
       [-1, 1].forEach((s) => {
         T.push({ g: Gm.zip, c: jkD, p: [Math.sin(s * JGAP) * 0.352, 1.0, Math.cos(JGAP) * 0.352], r: [0, s * JGAP, 0] });
         T.push({ g: Gm.pocket, c: jkD, p: [Math.sin(s * 0.95) * 0.372, 0.9, Math.cos(0.95) * 0.372], r: [0, s * 0.95, s * 0.25] });
@@ -334,11 +344,21 @@
         { g: Gm.thumb, c: MITT, p: [-s * 0.035, -0.54, 0.1] }]); });
       // head + ears + hair
       const Hd = [{ g: Gm.head, c: skin }];
-      [-1, 1].forEach((s) => Hd.push({ g: Gm.ear, c: mul(skin, 0.94), p: [s * HR * 0.97, -0.05, -0.02], s: [0.55, 1, 0.8] }));
+      [-1, 1].forEach((s) => Hd.push({ g: Gm.ear, c: skinC.clone().multiplyScalar(0.94), p: [s * HR * 0.97, -0.05, -0.02], s: [0.55, 1, 0.8] }));
       const hm = new THREE.MeshBasicMaterial();
       HAIR[L.hairStyle](hm, Gm).forEach((o) => { o.updateMatrix(); Hd.push(o.material ? { g: o.geometry, c: mul(hair, 0.74), c2: tint(hair, 0.1), m: o.matrix } : { g: o.geometry, c: MITT, m: o.matrix }); });
       hm.dispose();
       set(this.headM, Hd);
+      // UVs pick the glow mask: skin (head + ears) = white texel, hair = black texel
+      const nSkin = Gm.head.attributes.position.count + 2 * Gm.ear.attributes.position.count, uv = this.headM.geometry.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, i < nSkin ? 0.25 : 0.75, 0.5);
+      this.skinGlow();
+    }
+    /** Plain tier: skin glows a little (see PLAIN_GLOW). Shader tier: no glow (the skin shader does the work). */
+    skinGlow() {
+      this._fx = E.fx; const e = E.fx ? 0 : PLAIN_GLOW;
+      this.M.head.emissive.set(LOOK.skins[this.look.skin]).multiplyScalar(e);
+      this.M.face.emissive.setScalar(e);
     }
     buildHair() { this.colorize(); }
     redrawFace() { const g = this.faceCv.getContext("2d"); g.setTransform(FS, 0, 0, FS, 0, 0); drawFace(g, this.look, { blink: this.blink, expr: this.expr, joy: this.joy }); this.faceTex.needsUpdate = true; }
@@ -352,6 +372,9 @@
     place(x, z, face) { this.goal = null; this.root.position.set(x, 0, z); this.facing = this.faceTarget = face || 0; this.root.rotation.y = this.facing; }
     walkTo(x, z) { return new Promise((r) => { if (this.goal) this.goal.r(); this.goal = { x, z, r }; }); }
     faceTo(a) { this.faceTarget = a; }
+    /* kid.poseHook = fn(kid, dt): optional, runs at the END of every update, after the walk/idle/action pose is set,
+       so a game can override limbs (sit on a sled, hold a rod or a mug) without replacing kid.update.
+       Set it to null on exit (the hub clears it too). Replacing kid.update on the instance still works. */
     /** Play an action: "cheer", "hop", "oops", "wave", "throw", "sad". */
     react(type) { this.act = { type, p: 0 }; }
     update(dt) {
@@ -399,6 +422,8 @@
       if (this.blinkT < 0 && !this.blink) { this.blink = true; this.blinkT = 0.13; this.redrawFace(); }
       else if (this.blink && this.blinkT < 0) { this.blink = false; this.blinkT = U.rand(2, 5); this.redrawFace(); }
       if (pose.expr !== this.expr) this.setExpr(pose.expr);
+      if (this._fx !== E.fx) this.skinGlow();   // quality tier changed
+      if (this.poseHook) this.poseHook(this, dt);
     }
     dispose() { E.dispose(this.root); this.faceTex.dispose(); }
   }

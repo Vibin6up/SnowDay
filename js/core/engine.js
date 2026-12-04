@@ -76,7 +76,18 @@
   }));
   sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
   E.sky = sky;
-  scene.fog = new THREE.Fog(E.SKY_LOW, 38, 125);
+  const FOG = [E.SKY_LOW, 38, 125], fog = new THREE.Fog(FOG[0], FOG[1], FOG[2]);
+  scene.fog = fog;
+  /** Change the fog for a game: color (hex or null to keep), near, far (null keeps). Games may also set E.scene.fog directly. */
+  E.setFog = function (color, near, far) {
+    if (scene.fog !== fog) scene.fog = fog;
+    if (color != null) fog.color.set(color);
+    if (near != null) fog.near = near;
+    if (far != null) fog.far = far;
+    return fog;
+  };
+  /** Back to the default winter haze (the hub calls this on enter). */
+  E.resetFog = function () { scene.fog = fog; fog.color.set(FOG[0]); fog.near = FOG[1]; fog.far = FOG[2]; return fog; };
   const hemi = new THREE.HemisphereLight(0xdcebff, 0x9db2de, 0.66); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe6c0, 0.56); sun.position.set(-7, 11, 8); scene.add(sun);
   E.hemi = hemi; E.sun = sun;
@@ -95,9 +106,28 @@
     "  float sdW = saturate((sdN + 0.45) / 1.45); sdW = sdW * sdW * (3.0 - 2.0 * sdW);",
     "  vLightFront += (sdW - saturate(sdN)) * sdC;",
     "  float sdF = 1.0 - saturate(abs(dot(geometry.normal, geometry.viewDir)));",
-    "  vec3 sdR = vec3(0.62, 0.78, 1.0) * (SD_RIM * sdF * sdF * sdF * saturate(1.7 + mvPosition.z * 0.035) * (0.55 + 0.45 * saturate(sdN + 0.5)) * PI);",
+    "  vec3 sdR = SD_RIMC * (SD_RIM * sdF * sdF * sdF * saturate(1.7 + mvPosition.z * 0.035) * (0.55 + 0.45 * saturate(sdN + 0.5)) * PI);",
     "  float sdV = dot(geometry.normal, geometry.viewDir);",
     "  vLightFront += sdR + vec3(1.0, 0.96, 0.9) * (SD_FILL * saturate(sdV) * PI);",
+    "  #ifdef SD_SKIN",
+    /* skin: the cool sky light is mostly desaturated (blue light on skin reads as mud), the ground bounce is warm,
+       and a soft key light rides with the camera (fixed in view space), so a face reads bright from any angle. */
+    "  vLightFront -= 0.4 * sdW * sdC;",   // less of the sun's one-sided modeling, more of the even camera key
+    "  vec3 sdUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);",
+    "  vIndirectFront = mix(vIndirectFront, vec3(dot(vIndirectFront, vec3(0.3, 0.59, 0.11))), 0.65);",
+    "  vLightFront += vec3(1.0, 0.914, 0.839) * (0.32 * saturate(0.55 - 0.55 * dot(geometry.normal, sdUp)) * PI);",
+    "  float sdKw = saturate((dot(geometry.normal, normalize(vec3(-0.12, 0.4, 0.91))) + 0.5) / 1.5);",
+    "  vLightFront += vec3(1.0, 0.97, 0.92) * (sdKey * sdKw * PI);",
+    "  { vec3 sdT = (vLightFront + vIndirectFront) / PI; vLightFront = sdTone(sdT, 1.0, 0.95, 0.98, vec3(0.0)) * PI; vIndirectFront = vec3(0.0); }",
+    "  #else",
+    "  #ifdef USE_COLOR",
+    "  float sdS = smoothstep(0.8, 0.95, min(vColor.r, min(vColor.g, vColor.b)));",
+    "  #else",
+    "  float sdS = SD_SNOW;",
+    "  #endif",
+    /* snow: a soft shoulder on bright light (no blown-out white) and cool, light shadows (#cfe0f7) instead of grey */
+    "  { vec3 sdT = (vLightFront + vIndirectFront) / PI; vLightFront = sdTone(sdT, sdS, 0.88, 0.98, vec3(0.81, 0.88, 0.97)) * PI; vIndirectFront = vec3(0.0); }",
+    "  #endif",
     "  #ifdef DOUBLE_SIDED",
     "  float sdB = saturate((0.45 - sdN) / 1.45); sdB = sdB * sdB * (3.0 - 2.0 * sdB);",
     "  vLightBack += (sdB - saturate(-sdN)) * sdC + sdR + vec3(1.0, 0.96, 0.9) * (SD_FILL * saturate(-sdV) * PI);",
@@ -119,28 +149,36 @@
     "}",
     "#endif",
     "#include <envmap_fragment>"].join("\n");
-  /** Give any MeshLambertMaterial the soft look. fx: { rim: 0..2 (default 1), fill: 0..0.5 soft light from the camera side (default 0.08), sparkle: bool }. Returns the material. */
+  /* Per-vertex tone: soft shoulder above `knee`, overall exposure `expo`, lift dark areas toward `shade`; s = how much (0..1). */
+  const TONE = "vec3 sdTone(vec3 T, float s, float knee, float expo, vec3 shade){ float y = dot(T, vec3(0.3, 0.59, 0.11));" +
+    " float q = y > knee ? (knee + (y - knee) * 0.32) / y : 1.0; vec3 o = T * (q * expo); o = max(o, shade * (0.92 - 0.12 * clamp(1.0 - y, 0.0, 1.0))); return mix(T, o, s); }\n";
+  /** Strength of the soft camera-following key light on skin (kid head and face). Shared uniform: set E.skinKey.value. */
+  E.skinKey = { value: 0.3 };
+  /** Give any MeshLambertMaterial the soft look. fx: { rim: 0..2 (default 1), fill: 0..0.6 soft light from the camera side (default 0.08), sparkle: bool,
+      skin: bool (warm rim, warm ground bounce, camera key light E.skinKey), snow: bool (tone curve for white snow; vertex-colored materials detect white by themselves) }. Returns the material. */
   E.soft = function (m, fx) {
     fx = fx || {};
-    const rim = fx.rim == null ? 1 : +fx.rim, fill = fx.fill == null ? 0.08 : +fx.fill, sp = !!fx.sparkle;
+    const rim = fx.rim == null ? 1 : +fx.rim, fill = fx.fill == null ? 0.08 : +fx.fill, sp = !!fx.sparkle, skin = !!fx.skin, sn = fx.snow ? 1 : 0;
     m.onBeforeCompile = function (sh) {
       if (!E.fx) return;
       sh.uniforms.sdTime = uTime;
-      sh.vertexShader = (sp ? "#define SD_SPARKLE\nvarying vec3 sdWPos;\n" : "") + "#define SD_RIM " + (rim * 0.3).toFixed(3) + "\n#define SD_FILL " + fill.toFixed(3) + "\n" + sh.vertexShader.replace("#include <lights_lambert_vertex>", VTX);
+      if (skin) sh.uniforms.sdKey = E.skinKey;
+      sh.vertexShader = (sp ? "#define SD_SPARKLE\nvarying vec3 sdWPos;\n" : "") + (skin ? "#define SD_SKIN\nuniform float sdKey;\n#define SD_RIMC vec3(1.0, 0.84, 0.7)\n" : "#define SD_RIMC vec3(0.62, 0.78, 1.0)\n") +
+        "#define SD_SNOW " + sn.toFixed(1) + "\n#define SD_RIM " + (rim * 0.3).toFixed(3) + "\n#define SD_FILL " + fill.toFixed(3) + "\n" + TONE + sh.vertexShader.replace("#include <lights_lambert_vertex>", VTX);
       if (sp) sh.fragmentShader = "#define SD_SPARKLE\nvarying vec3 sdWPos;\nuniform float sdTime;\n" + sh.fragmentShader.replace("#include <envmap_fragment>", FRAG);
     };
-    m.customProgramCacheKey = function () { return E.fx ? "sd" + rim + "/" + fill + sp : "plain"; };
+    m.customProgramCacheKey = function () { return E.fx ? "sd" + rim + "/" + fill + sp + (skin ? "k" : "") + sn : "plain"; };
     fxMats.add(m); m.addEventListener("dispose", () => fxMats.delete(m));
     return m;
   };
   /** Matte lit material: the entry point for the shared look. Normal three.js options, plus
       rim (0..2, sky glow on edges; 0 for big flat ground), fill (0..0.5, soft light from the camera side),
-      sparkle (true/false; snow colors sparkle by default). */
+      sparkle (true/false; snow colors sparkle by default), skin (true: the kid's skin lighting), snow (tone curve; default for snow colors). */
   E.mat = function (color, opts) {
     const k = "l" + color + (opts ? JSON.stringify(opts) : "");
     if (!cache[k]) {
-      const o = Object.assign({ color }, opts || {}), fx = { rim: o.rim, fill: o.fill, sparkle: o.sparkle == null ? !!SNOWY[color] && !o.transparent : o.sparkle };
-      delete o.rim; delete o.sparkle; delete o.fill;
+      const o = Object.assign({ color }, opts || {}), fx = { rim: o.rim, fill: o.fill, sparkle: o.sparkle == null ? !!SNOWY[color] && !o.transparent : o.sparkle, skin: o.skin, snow: o.snow == null ? !!SNOWY[color] : o.snow };
+      delete o.rim; delete o.sparkle; delete o.fill; delete o.skin; delete o.snow;
       cache[k] = E.soft(new THREE.MeshLambertMaterial(o), fx); cache[k].userData.shared = true;
     }
     return cache[k];
@@ -300,8 +338,13 @@
   cvs.addEventListener("pointerup", (e) => { if (E.pointerHandler) E.pointerHandler(makeEvent(e, "up")); });
   cvs.addEventListener("pointercancel", (e) => { if (E.pointerHandler) E.pointerHandler(makeEvent(e, "up")); });
 
-  /** World position -> screen pixels (for floating labels). */
-  E.toScreen = function (v) { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * window.innerWidth, y: (1 - p.y) / 2 * window.innerHeight }; };
+  /** World position -> screen pixels (for floating labels). Pass `out` (any object) to fill it instead of allocating a new one.
+      Also sets out.behind = true when the point is behind the camera. */
+  const projV = new THREE.Vector3();
+  E.toScreen = function (v, out) {
+    const p = projV.copy(v).project(camera); out = out || {};
+    out.x = (p.x + 1) / 2 * window.innerWidth; out.y = (1 - p.y) / 2 * window.innerHeight; out.behind = p.z > 1; return out;
+  };
 
   /* ---------- Main loop ---------- */
   let last = performance.now(), slowSum = 0, slowN = 0;
