@@ -21,7 +21,9 @@
   E.fx = true; E.quality = "auto";
   const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   E.reduceMotion = reduceMotion;
-  function setFx(on) { if (E.fx === on) return; E.fx = on; fxMats.forEach((m) => { m.needsUpdate = true; }); }
+  function setFx(on) { if (E.fx !== on) { E.fx = on; fxMats.forEach((m) => { m.needsUpdate = true; }); } extras(on); }
+  /* Extras of the soft look (off on the plain tier): sun glow, ground wisps, screen vignette. */
+  function extras(on) { sunGlow.visible = on; wisps.visible = on && !reduceMotion; vignette.style.display = on ? "block" : "none"; snowU.uFx.value = on ? 1 : 0; }
   E.applyQuality = function (name) {
     const q = Q[name] || Q.auto; E.quality = Q[name] ? name : "auto";
     pr = Math.min(window.devicePixelRatio || 1, q.pr);
@@ -67,6 +69,7 @@
       "  vec3 c = mix(low, mid, smoothstep(-0.02, 0.2, h)); c = mix(c, top, smoothstep(0.14, 0.7, h));",
       "  float s = max(dot(d, sunDir), 0.0);",
       "  c += vec3(1.0, 0.8, 0.52) * (pow(s, 6.0) * 0.13 + pow(s, 40.0) * 0.3);",
+      "  c += vec3(1.0, 0.72, 0.5) * (s * s * s * 0.2 * (1.0 - smoothstep(0.0, 0.34, h)));",
       "  float cv = (vU.y - 0.515) / 0.17;",
       "  vec4 cl = texture2D(clouds, vec2(vU.x * 3.0 + shift, 1.0 - cv)) * step(0.0, cv) * step(cv, 1.0);",
       "  c = mix(c, cl.rgb + vec3(0.1, 0.06, 0.0) * pow(s, 4.0), cl.a * 0.92);",
@@ -134,18 +137,27 @@
     "  #endif",
     "}",
     "#endif",
-    "#ifdef SD_SPARKLE",
+    "#ifdef SD_WPOS",
     "  sdWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;",
     "#endif"].join("\n");
   const FRAG = [
-    "#ifdef SD_SPARKLE",
+    "#ifdef SD_WPOS",
     "{ float sdDist = length(cameraPosition - sdWPos);",
+    "#ifdef SD_DETAIL",
+    /* snow surface: broad dunes (R, one tile per 32 units) and fine wind ripples (G, fading with distance), both baked as
+       light-from-the-left shading. Lit slopes go a touch warm and bright, hollows go blue. Two texture reads. */
+    "  float sdA = texture2D(sdSnowTex, sdWPos.xz * 0.031).r - 0.5;",
+    "  float sdB = (texture2D(sdSnowTex, sdWPos.xz * 0.19).g - 0.5) * (1.0 - smoothstep(12.0, 46.0, sdDist));",
+    "  outgoingLight *= 1.0 + (sdA * 1.1 + sdB * 0.3) * vec3(0.3, 0.2, 0.08);",
+    "#endif",
+    "#ifdef SD_SPARKLE",
     "  vec2 sdP = sdWPos.xz * 7.0 + sdWPos.y * vec2(5.0, 3.0); vec2 sdI = floor(sdP);",
     "  float sdH = fract(sin(dot(sdI, vec2(12.9898, 78.233))) * 43758.5453);",
     "  vec2 sdD = abs(fract(sdP) - 0.5);",
     "  float sdS = max(0.0, 1.0 - (sdD.x + sdD.y) * 5.0 - min(sdD.x, sdD.y) * 30.0);",          // tiny 4-point star
     "  float sdT = 0.5 + 0.5 * sin(sdTime * (1.0 + sdH * 2.5) + sdH * 60.0 + dot(cameraPosition, vec3(1.3, 0.7, 1.1)));",
     "  outgoingLight += step(0.9, sdH) * sdS * sdT * sdT * (1.0 - smoothstep(18.0, 42.0, sdDist)) * 1.6;",
+    "#endif",
     "}",
     "#endif",
     "#include <envmap_fragment>"].join("\n");
@@ -154,31 +166,49 @@
     " float q = y > knee ? (knee + (y - knee) * 0.32) / y : 1.0; vec3 o = T * (q * expo); o = max(o, shade * (0.92 - 0.12 * clamp(1.0 - y, 0.0, 1.0))); return mix(T, o, s); }\n";
   /** Strength of the soft camera-following key light on skin (kid head and face). Shared uniform: set E.skinKey.value. */
   E.skinKey = { value: 0.3 };
+  /* Tileable snow relief, baked as shading (0.5 = flat): R = broad dunes and hollows, G = wind ripples. */
+  let snowTex = null;
+  function snowDetail() {
+    if (snowTex) return snowTex;
+    const N = 256, T = Math.PI * 2, hA = new Float32Array(N * N), hB = new Float32Array(N * N), d = new Uint8Array(N * N * 4);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const u = x / N * T, v = y / N * T, i = y * N + x;
+      hA[i] = 0.5 * Math.sin(u + 2 * v + 1.3) + 0.36 * Math.sin(2 * u - v + 0.4) + 0.3 * Math.sin(3 * u + v + 2.1) * Math.sin(u - 3 * v + 0.7) + 0.16 * Math.sin(4 * v - 2 * u + 3) + 0.1 * Math.sin(5 * u + 3 * v);
+      hB[i] = Math.sin(9 * u + 3 * v + 2.2 * Math.sin(2 * v + u) + 1.5 * Math.sin(3 * u - 2 * v)) * (0.6 + 0.4 * Math.sin(u + 2 * v + 1)) + 0.3 * Math.sin(17 * u + 6 * v + 2 * Math.sin(3 * v));
+    }
+    const sh = (h, x, y, k, hol) => { const X = (x + 1) % N, X0 = (x + N - 1) % N, Y = (y + 1) % N, Y0 = (y + N - 1) % N; return ((h[y * N + X] - h[y * N + X0]) * 0.85 + (h[Y * N + x] - h[Y0 * N + x]) * 0.5) * k + h[y * N + x] * hol; };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4; d[i] = U.clamp(128 + sh(hA, x, y, 14, 0.22) * 127, 0, 255); d[i + 1] = U.clamp(128 + sh(hB, x, y, 1.5, 0.12) * 127, 0, 255); d[i + 2] = 128; d[i + 3] = 255; }
+    snowTex = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); snowTex.wrapS = snowTex.wrapT = THREE.RepeatWrapping; snowTex.magFilter = THREE.LinearFilter; snowTex.minFilter = THREE.LinearMipmapLinearFilter; snowTex.generateMipmaps = true; snowTex.needsUpdate = true;
+    return snowTex;
+  }
   /** Give any MeshLambertMaterial the soft look. fx: { rim: 0..2 (default 1), fill: 0..0.6 soft light from the camera side (default 0.08), sparkle: bool,
-      skin: bool (warm rim, warm ground bounce, camera key light E.skinKey), snow: bool (tone curve for white snow; vertex-colored materials detect white by themselves) }. Returns the material. */
+      skin: bool (warm rim, warm ground bounce, camera key light E.skinKey), snow: bool (tone curve for white snow; vertex-colored materials detect white by themselves),
+      detail: bool (snow surface relief: dunes, hollows and wind ripples laid over world x/z; for ground and drifts) }. Returns the material. */
   E.soft = function (m, fx) {
     fx = fx || {};
-    const rim = fx.rim == null ? 1 : +fx.rim, fill = fx.fill == null ? 0.08 : +fx.fill, sp = !!fx.sparkle, skin = !!fx.skin, sn = fx.snow ? 1 : 0;
+    const rim = fx.rim == null ? 1 : +fx.rim, fill = fx.fill == null ? 0.08 : +fx.fill, sp = !!fx.sparkle, skin = !!fx.skin, sn = fx.snow ? 1 : 0, det = !!fx.detail, wp = sp || det;
     m.onBeforeCompile = function (sh) {
       if (!E.fx) return;
       sh.uniforms.sdTime = uTime;
       if (skin) sh.uniforms.sdKey = E.skinKey;
-      sh.vertexShader = (sp ? "#define SD_SPARKLE\nvarying vec3 sdWPos;\n" : "") + (skin ? "#define SD_SKIN\nuniform float sdKey;\n#define SD_RIMC vec3(1.0, 0.84, 0.7)\n" : "#define SD_RIMC vec3(0.62, 0.78, 1.0)\n") +
+      if (det) sh.uniforms.sdSnowTex = { value: snowDetail() };
+      sh.vertexShader = (wp ? "#define SD_WPOS\nvarying vec3 sdWPos;\n" : "") + (skin ? "#define SD_SKIN\nuniform float sdKey;\n#define SD_RIMC vec3(1.0, 0.84, 0.7)\n" : "#define SD_RIMC vec3(0.62, 0.78, 1.0)\n") +
         "#define SD_SNOW " + sn.toFixed(1) + "\n#define SD_RIM " + (rim * 0.3).toFixed(3) + "\n#define SD_FILL " + fill.toFixed(3) + "\n" + TONE + sh.vertexShader.replace("#include <lights_lambert_vertex>", VTX);
-      if (sp) sh.fragmentShader = "#define SD_SPARKLE\nvarying vec3 sdWPos;\nuniform float sdTime;\n" + sh.fragmentShader.replace("#include <envmap_fragment>", FRAG);
+      if (wp) sh.fragmentShader = "#define SD_WPOS\n" + (sp ? "#define SD_SPARKLE\n" : "") + (det ? "#define SD_DETAIL\nuniform sampler2D sdSnowTex;\n" : "") + "varying vec3 sdWPos;\nuniform float sdTime;\n" + sh.fragmentShader.replace("#include <envmap_fragment>", FRAG);
     };
-    m.customProgramCacheKey = function () { return E.fx ? "sd" + rim + "/" + fill + sp + (skin ? "k" : "") + sn : "plain"; };
+    m.customProgramCacheKey = function () { return E.fx ? "sd" + rim + "/" + fill + sp + (skin ? "k" : "") + sn + (det ? "d" : "") : "plain"; };
     fxMats.add(m); m.addEventListener("dispose", () => fxMats.delete(m));
     return m;
   };
   /** Matte lit material: the entry point for the shared look. Normal three.js options, plus
       rim (0..2, sky glow on edges; 0 for big flat ground), fill (0..0.5, soft light from the camera side),
-      sparkle (true/false; snow colors sparkle by default), skin (true: the kid's skin lighting), snow (tone curve; default for snow colors). */
+      sparkle (true/false; snow colors sparkle by default), skin (true: the kid's skin lighting), snow (tone curve; default for snow colors),
+      detail (true: snow surface relief for ground and drifts, see E.soft). */
   E.mat = function (color, opts) {
     const k = "l" + color + (opts ? JSON.stringify(opts) : "");
     if (!cache[k]) {
-      const o = Object.assign({ color }, opts || {}), fx = { rim: o.rim, fill: o.fill, sparkle: o.sparkle == null ? !!SNOWY[color] && !o.transparent : o.sparkle, skin: o.skin, snow: o.snow == null ? !!SNOWY[color] : o.snow };
-      delete o.rim; delete o.sparkle; delete o.fill; delete o.skin; delete o.snow;
+      const o = Object.assign({ color }, opts || {}), fx = { rim: o.rim, fill: o.fill, sparkle: o.sparkle == null ? !!SNOWY[color] && !o.transparent : o.sparkle, skin: o.skin, snow: o.snow == null ? !!SNOWY[color] : o.snow, detail: o.detail };
+      delete o.rim; delete o.sparkle; delete o.fill; delete o.skin; delete o.snow; delete o.detail;
       cache[k] = E.soft(new THREE.MeshLambertMaterial(o), fx); cache[k].userData.shared = true;
     }
     return cache[k];
@@ -273,11 +303,12 @@
     sp[i * 3] = U.rand(-30, 30); sp[i * 3 + 1] = U.rand(0, 20); sp[i * 3 + 2] = U.rand(-30, 20);
     sd[i * 4] = U.rand(0.6, 1.4); sd[i * 4 + 1] = Math.random() < 0.12 ? U.rand(0.3, 0.5) : U.rand(0.1, 0.24); sd[i * 4 + 2] = U.rand(0, 6.28); sd[i * 4 + 3] = Math.random();
   }
+  const snowU = { uTime: uTime, uScale: uSnowScale, uFx: { value: 1 } };
   const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute("position", new THREE.BufferAttribute(sp, 3)); snowGeo.setAttribute("seed", new THREE.BufferAttribute(sd, 4));
   const snow = new THREE.Points(snowGeo, new THREE.ShaderMaterial({
-    uniforms: { uTime: uTime, uScale: uSnowScale }, transparent: true, depthWrite: false,
+    uniforms: snowU, transparent: true, depthWrite: false,
     vertexShader: [
-      "uniform float uTime; uniform float uScale; attribute vec4 seed; varying float vA;",
+      "uniform float uTime; uniform float uScale; uniform float uFx; attribute vec4 seed; varying float vA; varying float vS;",
       "void main(){",
       "  vec3 p = position;",
       "  p.y = mod(p.y - uTime * seed.x * 1.3, 20.0);",
@@ -285,15 +316,54 @@
       "  p.z += cos(uTime * 0.6 + seed.z * 1.7) * 0.4;",
       "  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;",
       "  float d = max(0.1, -mv.z), px = seed.y * uScale / d;",
-      "  gl_PointSize = clamp(px, 1.5, 36.0);",
+      "  gl_PointSize = clamp(px, 1.5, 36.0 + 18.0 * uFx);",
+      "  vS = smoothstep(9.0, 26.0, px) * uFx;",
       "  vA = smoothstep(0.0, 1.2, p.y) * smoothstep(20.0, 18.0, p.y) * (0.6 + 0.4 * seed.w) * smoothstep(0.4, 2.5, d) * mix(1.0, 0.5, smoothstep(10.0, 36.0, px));",
+      /* a few flakes catch the sun for a moment */
+      "  float g = step(0.9, seed.w) * pow(max(0.0, sin(uTime * 2.6 + seed.z * 9.0)), 12.0) * uFx;",
+      "  vA *= 1.0 + g * 1.2; gl_PointSize *= 1.0 + g * 0.5;",
       "}"].join("\n"),
-    fragmentShader: "varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(1.0, 1.0, 1.0, smoothstep(1.0, 0.3, r) * vA); }"
+    /* far flakes: soft dots. Near flakes (vS -> 1): out-of-focus discs, flat inside with a slightly brighter rim. */
+    fragmentShader: "varying float vA; varying float vS; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = mix(smoothstep(1.0, 0.3, r), smoothstep(1.0, 0.84, r) * (0.42 + 0.3 * r * r), vS); gl_FragColor = vec4(1.0, 1.0, 1.0, a * vA); }"
   }));
   snow.frustumCulled = false; snow.renderOrder = 5; scene.add(snow);
   E.snow = snow;
   /** Center the snowfall box (call when a game's play area is somewhere else). */
   E.snowAt = function (x, z) { snow.position.set(x, 0, z); };
+
+  /* ---------- Cheap atmosphere (soft tier only): sun glow, wind-blown snow wisps, screen vignette ---------- */
+  /* Sun glow: one additive sprite at the sun, drawn over the scene, so hills, trees and roofs near the sun bloom a little. */
+  const glowTex = E_canvas(128, 128, (g) => {
+    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,244,214,1)"); r.addColorStop(0.12, "rgba(255,226,170,.62)"); r.addColorStop(0.4, "rgba(255,205,140,.2)"); r.addColorStop(1, "rgba(255,190,120,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+    g.globalCompositeOperation = "lighter"; g.translate(64, 64);
+    for (let i = 0; i < 9; i++) { g.rotate(0.6 + i * 0.37); const l = 40 + (i * 37) % 24, s = g.createLinearGradient(0, 0, l, 0); s.addColorStop(0, "rgba(255,236,190,.2)"); s.addColorStop(1, "rgba(255,236,190,0)"); g.fillStyle = s; g.beginPath(); g.moveTo(0, -3.5); g.lineTo(l, -0.4); g.lineTo(l, 0.4); g.lineTo(0, 3.5); g.fill(); }
+  });
+  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false, opacity: 0.55 }));
+  sunGlow.scale.setScalar(175); sunGlow.renderOrder = 6; scene.add(sunGlow);
+  E.sunGlow = sunGlow;
+  /* Wisps: a few long, faint streaks of blown snow sliding over the ground (GPU-moved points). They ride with the snowfall box. */
+  const WN = 10, wsd = new Float32Array(WN * 4);
+  for (let i = 0; i < WN; i++) { wsd[i * 4] = Math.random(); wsd[i * 4 + 1] = U.rand(-16, 12); wsd[i * 4 + 2] = U.rand(0.7, 1.3); wsd[i * 4 + 3] = U.rand(0, 6.28); }
+  const wispGeo = new THREE.BufferGeometry(); wispGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(WN * 3), 3)); wispGeo.setAttribute("seed", new THREE.BufferAttribute(wsd, 4));
+  const wisps = new THREE.Points(wispGeo, new THREE.ShaderMaterial({
+    uniforms: { uTime: uTime, uScale: uSnowScale }, transparent: true, depthWrite: false,
+    vertexShader: [
+      "uniform float uTime; uniform float uScale; attribute vec4 seed; varying float vA; varying float vP;",
+      "void main(){",
+      "  float k = fract(uTime * 0.045 * seed.z + seed.x);",
+      "  vec3 p = vec3(-24.0 + k * 48.0, 0.28 + 0.12 * sin(seed.w + k * 9.0), seed.y + sin(k * 6.0 + seed.w) * 1.5);",
+      "  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;",
+      "  float d = max(0.1, -mv.z); gl_PointSize = min(150.0, 5.0 * seed.z * uScale / d);",
+      "  vA = smoothstep(0.0, 0.2, k) * smoothstep(1.0, 0.8, k) * smoothstep(3.0, 9.0, d) * 0.3; vP = seed.w + uTime * 0.7;",
+      "}"].join("\n"),
+    fragmentShader: "varying float vA; varying float vP; void main(){ vec2 d = gl_PointCoord - 0.5; float y = d.y + 0.035 * sin(d.x * 9.0 + vP); float a = (1.0 - smoothstep(0.1, 0.5, abs(d.x))) * exp(-y * y * 420.0); if (a < 0.01) discard; gl_FragColor = vec4(1.0, 1.0, 1.0, a * vA); }"
+  }));
+  wisps.frustumCulled = false; wisps.renderOrder = 4; snow.add(wisps);
+  /* Vignette + a hint of warm light from the sun's corner: one static see-through layer over the canvas (the browser
+     composites it; no extra render pass). */
+  const vignette = document.createElement("div");
+  vignette.style.cssText = "position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 78% 78% at 50% 46%,rgba(20,40,110,0) 58%,rgba(20,40,110,.2) 100%),linear-gradient(140deg,rgba(255,206,140,.1),rgba(255,206,140,0) 42%)";
+  U.$("stage").appendChild(vignette);
 
   /* ---------- Camera: smooth glide to a goal ---------- */
   const camPos = new THREE.Vector3(0, 6, 14), camLook = new THREE.Vector3(0, 1, 0), goalPos = camPos.clone(), goalLook = camLook.clone();
@@ -371,7 +441,8 @@
     skyU.shift.value = uTime.value * 0.0012;
     updateCam(dt);
     sky.position.copy(camera.position);
+    if (sunGlow.visible) sunGlow.position.copy(camera.position).addScaledVector(E.SUN_DIR, 230);
     renderer.render(scene, camera);
   }
-  E.start = function () { E.applyQuality((SD.save && SD.save.settings.quality) || "auto"); requestAnimationFrame(frame); };
+  E.start = function () { E.applyQuality((SD.save && SD.save.settings.quality) || "auto"); extras(E.fx); requestAnimationFrame(frame); };
 })(window.SD);
