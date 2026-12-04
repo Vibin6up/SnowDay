@@ -197,3 +197,4 @@ Games pay ~10-20 coins each, so the snowmobile is ~670 coins of ladder (~40-50 g
 - Kid API now: {lod:2} far kid (2 calls, ~800-970 tris); kid.react("cheer",{hold:true}); kid.pose("armsUp"|null). Engine: E.ultra, E.ultraCapable(), E.gpu, E.shadowCaster(obj,on), E.ultraHide(mat), E.bloom(v), E.shadowCol.
 - Town remotes: FULL_MAX 3 (lod1), KID_MAX 10 (lod2), rest low figures; 16 remotes = 59-62k tris (over 60k in some views); strict option 2/8 = ~58k. Decide in the multiplayer phase.
 - Running at ~19:28: ULTRA-TIDY (Opus; sled.js + engine.js, ultra-only tweaks), R6 critic (review only -> REVIEW-R6.md).
+- 12-04 ~19:32 UTC: ULTRA-TIDY landed (bfcc461): sled blob shadow ultraHide, bloom 0.72 / threshold 0.92, ultra shadowCol 0.46. Real browser: ultra + sled 75 fps, 0 errors. Playtest artifact version 1796412632-0176. R6 critic still running (review only).
