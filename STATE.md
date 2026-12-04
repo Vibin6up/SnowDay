@@ -47,7 +47,7 @@ Updated: 2026-12-04, orchestrator session.
   `S.tree` is 2 draw calls; prefer `S.forest` for many trees. The Kid is now 8 draw calls.
 
 ## Testing (cheap, fast; no gate on untouched code)
-- Static server: `python -m http.server 8123` from this folder (the orchestrator usually has one running on 8123;
+- Static server: `python tools/serve.py 8123` (threaded, big backlog) from this folder (the orchestrator usually has one running on 8123;
   check `curl -s localhost:8123 >/dev/null` first; if you start your own, use another port and stop it when done).
 - Browser driver: `node tools/shot.mjs steps.json` (headless Edge over DevTools; see header of tools/shot.mjs).
   Use `"seed"` to preload a player. Put your screenshots in `shots/review/<card>/` (gitignored). Screenshot at
