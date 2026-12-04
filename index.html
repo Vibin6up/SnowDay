@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snow Day</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Sniglet:wght@400;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="stage"></div>
+<div id="fx"></div>
+<div id="fade"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<!-- Fallback if 3D can't load -->
+<section class="screen" id="noThree" hidden>
+  <div class="card dialog"><h2>Snow Day can’t start</h2>
+  <p>This computer couldn’t load the 3D graphics. Check the internet connection and reload the page.</p></div>
+</section>
+
+<!-- Title / player select -->
+<section class="screen" id="title" hidden>
+  <div class="card title-card">
+    <h1 class="logo">Snow Day</h1>
+    <p class="lead">Who’s going out to play?</p>
+    <div class="players" id="playerGrid"></div>
+    <div class="row"><button class="btn red" id="newBtn">New player</button></div>
+    <p class="save-note" id="saveNote" hidden>This browser can’t save players, so progress will be lost when the page closes.</p>
+  </div>
+  <button class="teacher-btn" id="teacherBtn" aria-label="Teacher settings (press and hold)">
+    <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" fill="none" stroke="rgba(29,43,79,.25)" stroke-width="4"/><circle class="ring" cx="18" cy="18" r="14"/><path d="M18 11v8l5 3" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+    <span>Teacher <small>press and hold</small></span>
+  </button>
+</section>
+
+<!-- Create / closet panel -->
+<section class="side" id="create" hidden>
+  <div class="card">
+    <h2 class="panel-title" id="createTitle">Get ready for the snow</h2>
+    <div class="tabs" id="ctabs" role="tablist"></div>
+    <div class="cpages" id="cpages"></div>
+    <div class="panel-foot">
+      <button class="btn white small" id="createBack">Back</button>
+      <button class="btn green" id="createGo">Next</button>
+    </div>
+  </div>
+</section>
+
+<!-- Top bar (hub and games) -->
+<header class="hud" id="hud" hidden>
+  <div class="hud-group">
+    <button class="icon-btn" id="homeBtn" aria-label="Go back">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg>
+    </button>
+    <div class="chip" id="nameChip"></div>
+  </div>
+  <div class="hud-group" id="gameChips"></div>
+  <div class="hud-group">
+    <div class="chip" id="coinChip"><span class="coin" aria-hidden="true"></span><span id="coinNum">0</span></div>
+    <button class="icon-btn" id="soundBtn" aria-label="Turn sound off" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="s-on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="s-off" d="M16 9l6 6M22 9l-6 6"/></svg>
+    </button>
+  </div>
+</header>
+
+<!-- Hub: pick a game -->
+<nav class="dock" id="dock" hidden aria-label="Pick a game">
+  <button class="btn white small closet-btn" id="closetBtn">Change clothes</button>
+  <div class="dock-games" id="dockGames"></div>
+</nav>
+
+<!-- In-game banner and action bar -->
+<div class="banner" id="banner" aria-live="polite"></div>
+<div class="actions" id="actions" hidden></div>
+
+<!-- Question card -->
+<section class="qcard card" id="qCard" aria-live="polite">
+  <div class="q-head">
+    <div class="q-count" id="qCount"></div>
+    <h2 class="q-title" id="qTitle"></h2>
+    <button class="icon-btn" id="qHear" aria-label="Read it to me">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+    </button>
+  </div>
+  <div class="q-body" id="qBody"></div>
+  <div class="q-answers" id="qAnswers"></div>
+  <div class="q-foot">
+    <div class="feedback" id="qFeed"></div>
+    <button class="btn green" id="qNext" hidden>Next</button>
+  </div>
+</section>
+
+<!-- Results -->
+<section class="screen" id="results" hidden>
+  <div class="card dialog results-card">
+    <h2 id="resHead">Nice playing!</h2>
+    <div id="resLines"></div>
+    <div class="res-coins" id="resCoins"></div>
+    <button class="btn green" id="resGo">Back outside</button>
+  </div>
+</section>
+
+<!-- Teacher settings -->
+<section class="screen dim" id="settings" hidden>
+  <div class="card settings-card">
+    <h2>Teacher settings</h2>
+    <p>These settings apply to every player on this computer.</p>
+    <h3>Question skills</h3>
+    <div class="opt-row" id="optSkills"></div>
+    <h3>Questions in each break</h3>
+    <div class="opt-row" id="optCount"></div>
+    <h3>Snowball fight: first round</h3>
+    <div class="opt-row" id="optFight"></div>
+    <h3>Sound</h3>
+    <div class="opt-row" id="optSound"></div>
+    <h3>Graphics</h3>
+    <div class="opt-row" id="optQuality"></div>
+    <h3>Players</h3>
+    <div class="table-wrap"><table class="ptable" id="ptable"></table></div>
+    <h3>Back up saved players</h3>
+    <p>Players are saved in this browser on this computer. Download a backup now and then.</p>
+    <div class="opt-row">
+      <button class="opt" id="backupBtn">Download backup</button>
+      <button class="opt" id="restoreBtn">Restore from backup</button>
+      <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    </div>
+    <div class="panel-foot"><span></span><button class="btn green" id="settingsDone">Done</button></div>
+  </div>
+</section>
+
+<!-- Confirm -->
+<section class="screen dim" id="confirm" hidden>
+  <div class="card dialog">
+    <h2 id="cfHead">Leave this game?</h2>
+    <p id="cfText">You keep the coins you’ve already earned.</p>
+    <div class="row"><button class="btn white small" id="cfNo">Keep playing</button><button class="btn red" id="cfYes">Leave</button></div>
+  </div>
+</section>
+
+<!-- three.js r128: CDN first, local copy if the CDN is blocked -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE||document.write('<script src="lib/three.min.js"><\/script>');</script>
+
+<!-- Core (load order matters) -->
+<script src="js/core/util.js"></script>
+<script src="js/core/audio.js"></script>
+<script src="js/core/engine.js"></script>
+<script src="js/core/kid.js"></script>
+<script src="js/core/questions.js"></script>
+<script src="js/core/save.js"></script>
+<script src="js/core/ui.js"></script>
+<script src="js/core/hub.js"></script>
+<script src="js/core/games.js"></script>
+
+<!-- Mini-games: one file each. Order here = order on the signs. -->
+<script src="js/games/snowball.js"></script>
+<script src="js/games/snowman.js"></script>
+<script src="js/games/sled.js"></script>
+<script src="js/games/fishing.js"></script>
+<script src="js/games/cocoa.js"></script>
+
+<script src="js/main.js"></script>
+</body>
+</html>
