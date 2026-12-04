@@ -26,7 +26,7 @@
   function extras(on) { sunGlow.visible = on; wisps.visible = on && !reduceMotion; vignette.style.display = on ? "block" : "none"; snowU.uFx.value = on ? 1 : 0; }
   E.applyQuality = function (name) {
     const q = Q[name] || Q.auto; E.quality = Q[name] ? name : "auto";
-    pr = Math.min(window.devicePixelRatio || 1, q.pr);
+    pr = basePr = Math.min(window.devicePixelRatio || 1, q.pr); slowRuns = fastRuns = 0;
     renderer.setPixelRatio(pr); resize();
     snow.geometry.setDrawRange(0, q.snow);
     setFx(q.fx);
@@ -417,19 +417,34 @@
   };
 
   /* ---------- Main loop ---------- */
-  let last = performance.now(), slowSum = 0, slowN = 0;
+  let last = performance.now(), slowSum = 0, slowN = 0, slowRuns = 0, fastRuns = 0, basePr = 1;
   E.fps = 60;
   function frame(now) {
     requestAnimationFrame(frame);
     const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now;
-    // auto quality: if frames stay slow, render fewer pixels
-    slowSum += raw; slowN++;
+    // Auto quality. Frames longer than 0.25 s (hidden/background tab, a load hitch) and hidden pages are ignored, so a
+    // throttled background tab never downgrades the game. Two slow 2-second windows in a row step quality down; three
+    // fast windows in a row step it back up, so a temporary slowdown is not permanent.
+    if (raw > 0.25 || document.hidden) { slowSum = 0; slowN = 0; }
+    else { slowSum += raw; slowN++; }
     if (slowSum > 2) {
       E.fps = slowN / slowSum;
-      if (E.fps < 26 && (!SD.save || SD.save.settings.quality === "auto")) {
-        if (pr > 0.6) { pr = Math.max(0.6, pr - 0.15); renderer.setPixelRatio(pr); resize(); }
-        else if (E.fps < 20 && E.fx) setFx(false);   // last resort on "auto": drop the shader extras too
-      }
+      const auto = !SD.save || SD.save.settings.quality === "auto";
+      if (auto && E.fps < 26) {
+        fastRuns = 0;
+        if (++slowRuns >= 2) {
+          slowRuns = 0;
+          if (pr > 0.6) { pr = Math.max(0.6, pr - 0.15); renderer.setPixelRatio(pr); resize(); }
+          else if (E.fps < 20 && E.fx) setFx(false);   // last resort on "auto": drop the shader extras too
+        }
+      } else if (auto && E.fps > 50) {
+        slowRuns = 0;
+        if (++fastRuns >= 3) {
+          fastRuns = 0;
+          if (!E.fx) setFx(true);
+          else if (pr < basePr) { pr = Math.min(basePr, pr + 0.15); renderer.setPixelRatio(pr); resize(); }
+        }
+      } else { slowRuns = 0; fastRuns = 0; }
       slowSum = 0; slowN = 0;
     }
     if (!E.paused) {
