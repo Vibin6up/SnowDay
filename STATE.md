@@ -65,6 +65,13 @@ Updated: 2026-12-04, orchestrator session.
 - [ ] G-sled, G-cocoa, G-fishing, G-snowman, G-snowball (Opus)
 - [ ] Visual critic loop (Fable reviewer)
 
+## Ownership right now (12-04 ~16:20)
+CH: kid.js, ui.js, style.css, curriculum.css | W2: engine.js, hub.js | AU: audio.js | F-snowball: snowball.js |
+F-snowman: snowman.js | TOWN: town.js (new), town.css (new), main.js, index.html.
+- Michael 12-04: walkable neighborhood replaces the game dock (single player, keep a Map/fast-travel button).
+  Multiplayer neighborhood (class code, see each other, no chat, buyable kid-friendly emotes) is a LATER phase after
+  the teacher portal/backend; build TOWN multiplayer-ready (addRemote/updateRemote, LOD) with no networking now.
+
 ## Change requests between cards
 (append here: card, file, what, why)
 - (orchestrator queue for a later core-integration card) E.toScreen(v, out) optional out arg (cocoa); results card
