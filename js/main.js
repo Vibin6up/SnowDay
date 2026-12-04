@@ -1,4 +1,4 @@
-/* Snow Day: app flow. Title → (new player) → yard (hub) → mini-game → results → yard. */
+/* Snow Day: app flow. Title → (new player) → front door → the town (SD.Town; mode "hub") → mini-game → results → back at that game's entrance. */
 (function (SD) {
   "use strict";
   const U = SD.U, E = SD.E, UI = SD.UI, A = SD.A, $ = U.$;
@@ -31,7 +31,7 @@
   /* ---------- Title ---------- */
   async function goTitle(fade) {
     if (fade) await UI.fade(true);
-    UI.hideAll(); SD.Hub.exit(); SD.save.player = null; mode = "title";
+    UI.hideAll(); SD.Town.exit(); SD.Hub.exit(); SD.save.player = null; mode = "title";
     // the kid on the title is the player who played last (a random kid on a new computer)
     const lastP = SD.save.players.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
     getKid(lastP ? lastP.look : SD.Kid.randomLook());
@@ -67,47 +67,42 @@
     A.say("Tap the letters to type your name.");
   };
 
-  /* ---------- The yard ---------- */
-  async function enterHub(p, noFade) {
+  /* ---------- The town (mode "hub") ---------- */
+  /** at: a game id = come back at that game's entrance; "home" = by the front gate, no door scene; nothing = leave the front door. */
+  async function enterHub(p, noFade, at) {
     A.unlock();
     if (!noFade) await UI.fade(true);
     UI.hideAll(); mode = "hub"; SD.save.player = p;
-    getKid(p.look);
-    SD.Hub.enter(kid, startGame);
+    getKid(p.look); SD.Hub.exit();
+    SD.Town.enter(kid, { player: p, at: at || null, intro: !at, onPlay: startGame, onCloset: openCloset });
     UI.setPlayerChip(p); UI.setCoins(p.coins); UI.chips(null); UI.setGradePill(p);
     $("hud").hidden = false; $("dock").hidden = false;
     if (!noFade) await UI.fade(false);
-    A.say(`Hi ${p.name}! Pick a game.`);
+    if (at) A.say(at === "home" ? "Looking good!" : "Where to next?");
   }
-  // dock buttons, one per game
-  (function dock() {
-    const box = $("dockGames");
-    SD.Games.list().forEach((g) => {
-      const b = document.createElement("button"); b.className = "game-btn" + (g.status === "ready" ? "" : " soon");
-      b.innerHTML = `<span class="em" aria-hidden="true">${g.icon}</span>${U.esc(g.name)}`;
-      b.onclick = () => { if (mode === "hub") SD.Hub.go(g.id); };
-      box.appendChild(b);
-    });
-  })();
-  $("closetBtn").onclick = () => {
-    if (mode !== "hub") return; A.sfx.tap(); mode = "closet";
-    const p = SD.save.player; $("dock").hidden = true; $("hud").hidden = true; UI.setGradePill(null);
+  /* Change clothes: a quick trip back to the front yard (the dress-up view), then out by the gate again. */
+  async function openCloset() {
+    if (mode !== "hub") return; mode = "closet";
+    const p = SD.save.player;
+    await UI.fade(true);
+    SD.Town.exit(); $("dock").hidden = true; $("hud").hidden = true; UI.setGradePill(null);
+    SD.Hub.enter(kid, () => {}, { noSigns: true }); E.pointerHandler = null;
     kid.place(SD.Hub.KID_HOME[0], SD.Hub.KID_HOME[1], 0); closeup();
     UI.openCreator({
       kid, player: p,
-      onDone(d) { p.look = SD.Kid.normLook(d); SD.save.persist(); kid.react("cheer"); UI.toast("Looking good!"); backToYard(); },
-      onCancel() { kid.setLook(p.look); backToYard(); }
+      onDone(d) { p.look = SD.Kid.normLook(d); SD.save.persist(); kid.react("cheer"); UI.toast("Looking good!"); setTimeout(() => enterHub(p, false, "home"), 600); },
+      onCancel() { kid.setLook(p.look); enterHub(p, false, "home"); }
     });
+    await UI.fade(false);
     A.say("Pick your clothes.");
-  };
-  function backToYard() { mode = "hub"; UI.setPlayerChip(SD.save.player); UI.setGradePill(SD.save.player); $("hud").hidden = false; $("dock").hidden = false; SD.Hub.enter(kid, startGame); }
+  }
 
   /* ---------- Games ---------- */
   async function startGame(id) {
-    if (mode !== "hub") return;
+    if (mode !== "hub" || !SD.Games.get(id)) return;
     mode = "game"; await UI.fade(true);
-    SD.Hub.exit(); $("dock").hidden = true; $("hud").hidden = false; UI.setGradePill(null);
-    SD.Games.start(id, kid, () => enterHub(SD.save.player));
+    SD.Town.exit(); SD.Hub.exit(); $("dock").hidden = true; $("hud").hidden = false; UI.setGradePill(null);
+    SD.Games.start(id, kid, () => enterHub(SD.save.player, false, id));
     await UI.fade(false);
   }
   App.startGame = startGame;

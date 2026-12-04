@@ -1,0 +1,44 @@
+/* Snow Day: the walkable town (bottom bar, Play card, map, emote wheel). Tokens come from style.css. */
+.town-hud{ position:fixed; z-index:25; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom,0px) + 14px); display:flex; align-items:flex-end; gap:14px; pointer-events:none; }
+.town-hud > *{ pointer-events:auto; }
+.town-gap{ flex:1; pointer-events:none; }
+.town-btn{ min-height:70px; padding:0 26px 0 16px; font-size:clamp(20px,1.6vw,26px); gap:10px; }
+.town-btn .tb-ic{ display:grid; place-items:center; width:46px; height:46px; border-radius:50%; background:rgba(255,255,255,.7); box-shadow:inset 0 0 0 3px rgba(29,43,79,.14); font-size:28px; line-height:1; }
+.emote-wrap{ position:relative; }
+.emote-wheel{ position:absolute; right:0; bottom:calc(100% + 14px); display:flex; gap:12px; padding:12px; background:var(--paper); border:4px solid var(--ink); border-radius:28px; box-shadow:0 6px 0 var(--ink), var(--soft); animation:townRise .22s cubic-bezier(.2,1.4,.4,1) both; }
+.emote-wheel[hidden]{ display:none; }
+.emote{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:92px; height:92px; border-radius:50%; border:4px solid var(--ink); background:radial-gradient(circle at 50% 22%,#fff 0 38%,#e6f2ff 75%,#cfe4fb 100%); box-shadow:0 5px 0 var(--ink), var(--hi); color:var(--ink); font:800 18px var(--display); cursor:pointer; transition:transform .09s, box-shadow .09s; }
+.emote span{ font-size:34px; line-height:1; }
+.emote:active{ transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
+
+/* Play card: sits low so the kid and the entrance stay in view */
+.town-card{ position:fixed; z-index:26; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 104px); transform:translateX(-50%); width:min(760px,calc(100vw - 32px)); display:flex; align-items:center; gap:18px; padding:18px 22px; animation:townRise .3s cubic-bezier(.2,1.4,.4,1) both; }
+.town-card[hidden]{ display:none; }
+.tc-icon{ flex:none; display:grid; place-items:center; width:96px; height:96px; border-radius:50%; border:4px solid var(--ink); background:radial-gradient(circle at 50% 25%,#fff,var(--ice) 70%,var(--ice-2)); box-shadow:0 5px 0 var(--ink), var(--hi); font-size:54px; line-height:1; }
+.tc-text{ flex:1; min-width:0; text-align:left; }
+.tc-text h2{ margin:0; font:800 clamp(26px,2.4vw,36px)/1.1 var(--display); color:var(--ink); }
+.tc-text p{ margin:6px 0 0; font:700 clamp(18px,1.5vw,22px)/1.25 var(--read); color:#33426b; }
+.tc-btns{ flex:none; display:flex; align-items:center; gap:14px; }
+.tc-btns .btn.green{ min-width:150px; min-height:78px; font-size:clamp(26px,2.2vw,32px); }
+@keyframes townRise{ from{ opacity:0; transform:translate(var(--tx,0),18px) scale(.96); } to{ opacity:1; transform:translate(var(--tx,0),0) scale(1); } }
+.town-card{ --tx:-50%; }
+
+/* Map */
+.town-map{ width:min(1180px,100%); max-height:100%; padding:16px 20px 20px; display:flex; flex-direction:column; gap:10px; animation:townRise .3s cubic-bezier(.2,1.4,.4,1) both; }
+.tm-head{ display:flex; align-items:center; justify-content:space-between; }
+.tm-head h2{ margin:0 0 0 6px; font:800 clamp(26px,2.6vw,38px) var(--display); color:var(--ink); }
+.tm-art{ position:relative; width:100%; aspect-ratio:92/62; max-height:calc(100vh - 170px); margin:0 auto; border:4px solid var(--ink); border-radius:22px; overflow:hidden; background:#cfe1f6; }
+.tm-art svg{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+.tm-spot{ position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:4px; padding:0; border:0; background:none; cursor:pointer; color:var(--ink); }
+.tm-ic{ display:grid; place-items:center; width:clamp(64px,5.6vw,84px); height:clamp(64px,5.6vw,84px); border-radius:50%; border:4px solid var(--ink); background:radial-gradient(circle at 50% 22%,#fff 0 38%,#fff3cf 75%,var(--sun) 100%); box-shadow:0 5px 0 var(--ink), var(--soft); font-size:clamp(32px,3.4vw,50px); line-height:1; transition:transform .09s, box-shadow .09s; }
+.tm-spot:active .tm-ic{ transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
+.tm-lb{ padding:3px 12px; border-radius:999px; background:var(--ink); color:#fff; font:800 clamp(14px,1.25vw,19px) var(--display); white-space:nowrap; }
+.tm-spot.new .tm-ic::after{ content:"New!"; position:absolute; top:-10px; right:-18px; padding:2px 9px; border-radius:999px; border:3px solid var(--ink); background:var(--red); color:#fff; font:800 14px var(--display); }
+.tm-spot{ isolation:isolate; } .tm-spot .tm-ic{ position:relative; }
+.tm-you{ position:absolute; transform:translate(-50%,-50%); width:clamp(40px,3.6vw,54px); height:clamp(40px,3.6vw,54px); border-radius:50%; border:4px solid var(--red); background:#fff; box-shadow:0 0 0 4px rgba(255,255,255,.85), 0 4px 10px rgba(22,40,92,.35); overflow:hidden; pointer-events:none; animation:tmPulse 1.6s ease-in-out infinite; }
+.tm-you img{ width:100%; height:100%; display:block; }
+@keyframes tmPulse{ 50%{ box-shadow:0 0 0 9px rgba(217,58,72,.25), 0 4px 10px rgba(22,40,92,.35); } }
+
+@media (max-height:760px){ .town-btn{ min-height:62px; } .town-card{ bottom:calc(env(safe-area-inset-bottom,0px) + 90px); padding:12px 18px; } .tc-icon{ width:78px; height:78px; font-size:44px; } .emote{ width:80px; height:80px; } }
+@media (max-width:760px){ .town-btn{ padding:0 14px 0 8px; font-size:18px; } .town-card{ flex-wrap:wrap; justify-content:center; } .tc-text{ flex-basis:60%; } }
+@media (prefers-reduced-motion:reduce){ .town-card,.town-map,.emote-wheel,.tm-you{ animation:none; } }

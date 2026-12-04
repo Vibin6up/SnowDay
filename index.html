@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Sniglet:wght@400;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/curriculum.css">
+<link rel="stylesheet" href="css/town.css">
 </head>
 <body>
 
@@ -79,11 +80,33 @@
   <div class="panel-foot"><span></span><button class="btn green small" id="gsDone">Done</button></div>
 </div>
 
-<!-- Hub: pick a game -->
-<nav class="dock" id="dock" hidden aria-label="Pick a game">
-  <button class="btn white small closet-btn" id="closetBtn">Change clothes</button>
-  <div class="dock-games" id="dockGames"></div>
+<!-- Town: bottom bar (id "dock" is what UI.hideAll hides), Play card, map -->
+<nav class="town-hud" id="dock" hidden aria-label="Town">
+  <button class="btn white small town-btn" id="closetBtn"><span class="tb-ic" aria-hidden="true">👕</span>Change clothes</button>
+  <span class="town-gap"></span>
+  <div class="emote-wrap">
+    <div class="emote-wheel" id="emoteWheel" hidden>
+      <button class="emote" data-emote="wave"><span aria-hidden="true">👋</span>Wave</button>
+      <button class="emote" data-emote="cheer"><span aria-hidden="true">🙌</span>Cheer</button>
+      <button class="emote" data-emote="hop"><span aria-hidden="true">🐇</span>Hop</button>
+    </div>
+    <button class="btn white small town-btn" id="emoteBtn" aria-label="Emotes"><span class="tb-ic" aria-hidden="true">😊</span>Emote</button>
+  </div>
+  <button class="btn small town-btn" id="mapBtn"><span class="tb-ic" aria-hidden="true">🗺️</span>Map</button>
 </nav>
+<div class="town-card card" id="townCard" hidden role="dialog" aria-labelledby="tcName">
+  <div class="tc-icon" id="tcIcon" aria-hidden="true"></div>
+  <div class="tc-text"><h2 id="tcName"></h2><p id="tcBlurb"></p></div>
+  <div class="tc-btns"><button class="btn white small" id="tcNo">Not now</button><button class="btn green" id="tcPlay">Play</button></div>
+</div>
+<section class="screen dim" id="townMap" hidden>
+  <div class="card town-map">
+    <div class="tm-head"><h2>Where to?</h2>
+      <button class="icon-btn" id="tmClose" aria-label="Close map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="tm-art" id="tmArt"></div>
+  </div>
+</section>
 
 <!-- In-game banner and action bar -->
 <div class="banner" id="banner">
@@ -206,6 +229,7 @@
 <script src="js/games/fishing.js"></script>
 <script src="js/games/cocoa.js"></script>
 
+<script src="js/core/town.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

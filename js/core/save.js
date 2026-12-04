@@ -58,6 +58,8 @@
         skills: Object.assign({}, obj(stats.skills)), daily: normDaily(stats.daily)
       },
       pendingSync: Array.isArray(p.pendingSync) ? p.pendingSync.slice(-200) : [],
+      townFound: p.townFound && typeof p.townFound === "object" ? { day: String(p.townFound.day || ""), ids: Array.isArray(p.townFound.ids) ? p.townFound.ids.slice() : [] } : undefined,
+      townSeen: p.townSeen && typeof p.townSeen === "object" ? JSON.parse(JSON.stringify(p.townSeen)) : undefined,
       created: p.created || Date.now(), updatedAt: p.updatedAt || p.created || Date.now()
     };
   }
