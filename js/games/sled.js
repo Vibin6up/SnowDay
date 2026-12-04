@@ -36,7 +36,7 @@
   const LANE_COL = [0xe84855, 0x3a8ee6, 0xff9f1c, 0x9b5de5];
   const LANE_CSS = ["#e84855", "#3a8ee6", "#ff9f1c", "#9b5de5"];
   const LANE_NAME = ["Red", "Blue", "Orange", "Purple"];
-  const PINE = 0x2f7d5b, PINE_D = 0x24644a, BARK = 0x7a4a2e, SNOW = 0xf4f9ff, SHADE = 0xd3e0f0;
+  const PINE = 0x3f9c70, PINE_D = 0x379068, BARK = 0x7a4a2e, SNOW = 0xeef4fc, SHADE = 0xd3e0f0;   // the S.forest palette
 
   /* ---------- Geometry baking: many parts -> one vertex-coloured BufferGeometry (one draw call) ---------- */
   function bake(THREE, parts) {
@@ -186,12 +186,10 @@
         for (let i = 0; i < pa.count; i++) { const z = HZ1 - (pa.getY(i) + HILL_L / 2) / HILL_L * (HZ1 - HZ0); pa.setXYZ(i, pa.getX(i), h(z), z); }
         hillGeo.computeVertexNormals(); hillGeo.computeBoundingSphere(); }
       hillTex.repeat.set(HILL_W / TILE, (HZ1 - HZ0) / COS / TILE);
-      const hill = new THREE.Mesh(hillGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, map: hillTex }));
+      const hill = new THREE.Mesh(hillGeo, E.soft(new THREE.MeshLambertMaterial({ color: 0xffffff, map: hillTex }), { snow: true, rim: 0, detail: true, sparkle: true }));   // the shared snow look
       hill.position.set(0, 0, 0); ctx.add(hill);
-      // this game sees further than the yard: bluer fog pushed out (restored on exit)
-      const FOG_C = 0xcfe6fa;
-      const fog = E.scene.fog, fogNear = fog ? fog.near : 0, fogFar = fog ? fog.far : 0, fogCol = fog ? fog.color.getHex() : 0;
-      if (fog) { fog.near = 60; fog.far = 300; fog.color.setHex(FOG_C); }
+      // this game sees further than the yard: the shared fog, pushed out (the next scene's E.clearWorld resets the env)
+      const FOG_C = E.env({ fogNear: 60, fogFar: 300 }).fog;
 
       /* ----- two far ridge layers with trees (pre-tinted toward the fog colour, unlit: one draw call each) ----- */
       function ridge(zr, yTop, amp, halfW, snow, pine, mix, nTrees, treeH) {
@@ -211,14 +209,8 @@
       }
       ridge(-195, 14, 5, 300, 0xe4eefa, 0x3f7f72, 0.55, 46, 14);
       ridge(-120, 9, 3.5, 200, 0xdfeaf8, 0x2c6e55, 0.3, 52, 12);
-      // a far mountain range above the horizon (lit facets, pre-tinted toward the fog)
-      { const fc = new THREE.Color(FOG_C), rock = new THREE.Color(0x7f9fd2).lerp(fc, 0.42).getHex(), cap = new THREE.Color(0xf6f9ff).lerp(fc, 0.25).getHex(), l = [];
-        for (let i = 0; i < 15; i++) {
-          const x = -380 + i * 54 + U.rand(-14, 14), z = -255 - Math.abs(x) * 0.12 + U.rand(-25, 15), hm = U.rand(55, 98) * (Math.abs(x) < 60 ? 0.8 : 1), r = hm * U.rand(0.85, 1.15), ry = U.rand(0, 3);
-          l.push({ g: P.cone(1, 1, 7), c: rock, p: [x, -40 + hm / 2, z], s: [r, hm, r], r: [0, ry, 0], ao: 0.8 });
-          l.push({ g: P.cone(1, 1, 7), c: cap, p: [x, -40 + hm * 0.83, z], s: [r * 0.35, hm * 0.36, r * 0.35], r: [0, ry, 0], ao: 0.95 });
-        }
-        ctx.add(new THREE.Mesh(bake(THREE, l), new THREE.MeshLambertMaterial({ vertexColors: true, fog: false }))); }
+      // the shared far mountains (one style for every scene), sunk so they rise over the valley beyond the ridges
+      { const mt = ctx.Scenery.mountains({ scale: 2.6, foothills: false }); mt.position.y = -40; ctx.add(mt); }
 
       /* ----- geometry variants (baked once) ----- */
       const clusterGeos = [0, 1, 2].map((v) => {
@@ -371,7 +363,7 @@
       trGeo.setAttribute("position", new THREE.BufferAttribute(trPos, 3));
       trGeo.setAttribute("color", new THREE.BufferAttribute(trCol, 3));
       trGeo.setAttribute("normal", new THREE.BufferAttribute(trNor, 3));
-      const trail = new THREE.Mesh(trGeo, new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const trail = new THREE.Mesh(trGeo, E.soft(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { rim: 0 }));
       trail.frustumCulled = false; ctx.add(trail);
       for (let i = 0; i < TR_N; i++) { trX[i] = 0; trZ[i] = SZ - 0.6 + i * TR_SEG; trAir[i] = 1; }
       const TRC0 = new THREE.Color(0x7f9fd0), TRC1 = new THREE.Color(0xf3f8fe);
@@ -489,7 +481,7 @@
       let boostT = 0, slowT = 0, fovKick = 0, shake = 0, invT = 0, hillOff = 0;
       let dist = 0, nextEvt = 30, lastLineX = 99;
       let rowT = 0, roundI = 0, rs = "idle", nextAskT = 5.4, askT = 0, rowZ = 0, q = null, ans = null, rightLane = 0, nAns = 0, lastPassT = 0;
-      let choiceSpeech = "", choiceUntil = 0, finCut = false;
+      let choiceSpeech = "", choiceUntil = 0, finCut = false, holdT = 0, holdG = null;
       let right = 0, nFlakes = 0, coinsEarned = 0;
       const gx = [0, 0, 0, 0];
       const camP = [0, 0, 0], camL = [0, 0, 0], cam = { a: Math.PI * 0.9, r: 7.2, h: 1.5, c: 0 }, cl = new THREE.Vector3(0, h(SZ) + 1.3, SZ);
@@ -597,12 +589,19 @@
           puffBurst(sx, h(SZ) + 0.6, SZ - 1, 30, 3.4); puffBurst(sx, h(SZ) + 0.3, SZ + 0.5, 14, 2.2);
           // the right gate pops out in front of the kid, green with a tick, so the right answer is seen
           G.fly = 0; G.fx = G.x; G.fz = rowZ;
-          say("Not quite.", 1300, "Not quite.");
-          laterT = T + 1.2 * TS; laterText = rightText;
+          holdT = 1.6; holdG = G;                                      // the camera holds on the green right gate
+          nextAskT = Math.max(nextAskT, T + 5);
+          // teach: the skill's explain (HTML, decoded to text) shown and read aloud; no explain = name the answer
+          const ex = q.explain ? plain(q.explain) : "", exSay = q.explainSay ? plain(q.explainSay) : ex;
+          if (ex) say(`Not quite. ${ex}`, Math.min(7000, 3200 + ex.length * 45), `Not quite. ${exSay}`);
+          else { say("Not quite.", 1300, "Not quite."); laterT = T + 1.2 * TS; laterText = rightText; }
           kid.react("oops");
         }
         chips(); report(ok ? "right" : "wrong");
       }
+
+      /** Skill explains are HTML (e.g. "567 &gt; 562"): decode to plain text (the banner shows text, not HTML). */
+      const plain = (x) => { const d = document.createElement("div"); d.innerHTML = String(x == null ? "" : x); return d.textContent.replace(/\s+/g, " ").trim(); };
 
       function bump(o) {
         o.hit = true; invT = 0.7;
@@ -616,10 +615,18 @@
 
       function end() {
         if (ended) return; ended = true;
+        // results framing: the card covers the right, the kid cheers on the left. The arch (its post would be cut by
+        // the frame edge) goes away; the sled waits small, behind the kid and toward the middle of the course.
+        finish.grp.visible = false;
+        if (!mounted) {
+          const kp = kid.root.position, side = kp.x > 0 ? -1 : 1, bz = kp.z + 4.6;
+          rig.position.set(kp.x + side * 1.5, h(bz), bz); rig.rotation.set(SLOPE, Math.PI + side * 0.3, 0);
+          shadow.position.set(rig.position.x, h(bz) + 0.04, bz); shadow.scale.set(0.95, 1.6, 1);
+        }
         ctx.finish({
           title: right >= 4 ? "Super sledding!" : right >= 2 ? "What a ride!" : "Nice ride!",
           lines: [`Right gates: ${right} of ${ROUNDS}`, `Snowflakes caught: ${nFlakes}`, `Coins earned: ${coinsEarned}`],
-          coins: 0, score: right * 10 + nFlakes
+          coins: 0, earned: coinsEarned, score: right * 10 + nFlakes
         });
       }
 
@@ -660,7 +667,7 @@
         }
 
         // hill texture scroll
-        hillOff = (hillOff + dz / (COS * TILE)) % 1; hillTex.offset.y = hillOff;
+        hillOff = (hillOff + dz / (COS * TILE)) % 1; hillTex.offset.y = hillOff; E.snowScroll.value.y -= dz;
 
         const hold = rs === "ask";   // while the question is up, the gates and everything beyond them wait on the crest
         // spawning by distance
@@ -789,6 +796,11 @@
           gA = Math.PI; gR = FIN_R; gH = 0.7; gC = cx; glx = cx; gly = h(SZ) + 4.1; glz = SZ + 3; rate = 0.8;
         }
         else { gA = 0; gR = CAM_B + Math.max(0, sp) * 0.5; gH = CAM_H - Math.max(0, sp) * 0.15; gC = sx * 0.8; glx = sx * 0.85; glz = SZ - 12; gly = h(SZ) + gH - PITCH * (gR + 12); rate = T < 5.6 ? 2.2 : 7; }
+        holdT -= dt / TS;
+        if (holdT > 0 && holdG && holdG.fly >= 0 && phase === "run") {   // wrong pass: frame the green right gate (sign centred, a little higher)
+          const gp = holdG.grp.position; gC = (sx + gp.x) * 0.5; gR = CAM_B + 1.2; gH = CAM_H + 0.6;
+          glx = gp.x; glz = gp.z; gly = gp.y + SIGN_Y * holdG.sc * 0.75; rate = 4;
+        }
         const kc = 1 - Math.exp(-dt * rate);
         if (finCut) { finCut = false; cam.a = gA; cam.r = gR + 1.5; cam.h = gH; cam.c = gC; cl.set(glx, gly, glz); }   // cut to the finish shot
         cam.a += (gA - cam.a) * kc; cam.r += (gR - cam.r) * kc; cam.h += (gH - cam.h) * kc; cam.c += (gC - cam.c) * kc;
@@ -828,7 +840,6 @@
         dismount(false);   // the yard places the kid again when it opens
         if (scarf.m) { if (scarf.m.parent) scarf.m.parent.remove(scarf.m); scarf.g.dispose(); scarf.mat.dispose(); }
         scarf.on = false;
-        if (fog) { fog.near = fogNear; fog.far = fogFar; fog.color.setHex(fogCol); }
         E.camera.up.set(0, 1, 0); E.camera.fov = baseFov; E.camera.updateProjectionMatrix();
         E.snowAt(0, 0);
       };

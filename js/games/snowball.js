@@ -260,10 +260,11 @@
         ".sb-empty{animation:sbPulse .75s ease-in-out infinite}.sb-empty .sb-ring{animation:sbGlow .75s ease-in-out infinite}" +
         "@media (prefers-reduced-motion: reduce){.sb-empty{animation:none}}" +
         ".sb-stk{position:absolute;left:0;top:0;opacity:0;white-space:nowrap;font:800 clamp(34px,3.4vw,58px)/1 var(--display,sans-serif);letter-spacing:.02em;" +
-        "text-shadow:-3px -3px 0 " + INK + ",3px -3px 0 " + INK + ",-3px 3px 0 " + INK + ",3px 3px 0 " + INK + ",0 -3px 0 " + INK + ",0 3px 0 " + INK + ",-3px 0 0 " + INK + ",3px 0 0 " + INK + ",0 7px 0 " + INK + "}" +
+        "-webkit-text-stroke:.07em " + INK + ";paint-order:stroke fill;" +   // yellow sticker with a navy outline: reads on white snow
+        "text-shadow:-4px -4px 0 " + INK + ",4px -4px 0 " + INK + ",-4px 4px 0 " + INK + ",4px 4px 0 " + INK + ",0 -4px 0 " + INK + ",0 4px 0 " + INK + ",-4px 0 0 " + INK + ",4px 0 0 " + INK + ",0 8px 0 " + INK + ",0 10px 10px rgba(22,40,92,.35)}" +
         ".sb-ammo i{display:inline-block;width:.86em;height:.86em;margin:0 .08em;border-radius:50%;vertical-align:-.1em}" +
-        ".sb-ammo i.on{background:radial-gradient(circle at 34% 30%,#fff 0 24%,#e3eefc 46%,#a9c4ea 78%,#7c9fd6 100%);box-shadow:0 0 0 3px " + INK + ",0 3px 0 3px " + INK + "}" +
-        ".sb-ammo i.off{transform:scale(.7);background:rgba(29,43,79,.08);box-shadow:inset 0 0 0 3px rgba(29,43,79,.35)}";
+        ".sb-ammo i.on{background:radial-gradient(circle at 34% 30%,#fff 0 18%,#d6e6fb 38%,#8fb2e6 70%,#4f7cc4 100%);box-shadow:0 0 0 3px " + INK + ",0 3px 0 3px " + INK + "}" +   // filled snowball: blue-shaded, navy ring
+        ".sb-ammo i.off{transform:scale(.84);box-sizing:border-box;background:rgba(29,43,79,.07);box-shadow:none;border:3px dashed rgba(29,43,79,.6)}";   // empty slot: hollow, dashed
       const duckBox = el("div", "position:fixed;z-index:24;right:calc(env(safe-area-inset-right,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);width:clamp(132px,12.5vw,184px);aspect-ratio:1;display:none;touch-action:none;user-select:none;-webkit-user-select:none;");
       const duckRing = el("div", "position:absolute;inset:0;border-radius:50%;border:4px solid " + INK + ";background:rgba(255,255,255,.6);box-shadow:0 6px 18px rgba(22,40,92,.25);", duckBox);
       duckRing.className = "sb-ring";
@@ -285,7 +286,7 @@
             { opacity: 1, transform: `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${r}deg) scale(.3)` },
             { opacity: 1, transform: `translate(${x}px,${y - 14}px) translate(-50%,-50%) rotate(${r}deg) scale(1.25)`, offset: 0.16 },
             { opacity: 1, transform: `translate(${x}px,${y - 22}px) translate(-50%,-50%) rotate(${r}deg) scale(1)`, offset: 0.3 },
-            { opacity: 1, transform: `translate(${x}px,${y - rise * 0.7}px) translate(-50%,-50%) rotate(${r}deg) scale(1)`, offset: 0.72 },
+            { opacity: 1, transform: `translate(${x}px,${y - rise * 0.75}px) translate(-50%,-50%) rotate(${r}deg) scale(1)`, offset: 0.8 },
             { opacity: 0, transform: `translate(${x}px,${y - rise}px) translate(-50%,-50%) rotate(${r}deg) scale(.9)` }
           ], { duration: 1050, easing: "ease-out" });
         }
@@ -315,7 +316,7 @@
           { transform: `${at} scale(1)`, opacity: 1, offset: 0.16 }, { transform: `${at} translateY(0) scale(1)`, opacity: 1, offset: 0.52 },
           { transform: `${at} translateY(${Math.round(size * 0.22)}px) scale(.98,1.06)`, opacity: 0 }
         ], { duration: 1300, easing: "ease-in", fill: "forwards" });
-        stickerAt("Splat!", x + size * 0.42, y - size * 0.42, "#ffffff", 1.15, -10);
+        stickerAt("Splat!", x + size * 0.42, y - size * 0.42, GOLD, 1.15, -10);
         shake(0.38, 0.16);
       }
 

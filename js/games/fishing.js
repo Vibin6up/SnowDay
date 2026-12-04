@@ -29,15 +29,18 @@
 
   /* ---------- canvas art ---------- */
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-  /** Answer tag: a speech bubble with a pointer down to the fish. state: "", "chosen", "right", "wrong", "gold". */
+  /** Answer tag: a speech bubble with a pointer down to the fish. state: "", "chosen", "right", "wrong", "gold".
+      The border keeps the fish's own colour while it swims ("" and "chosen"); "chosen" (heading for the lure) adds
+      a warm glow and a hook badge instead of recolouring the border. */
   function drawTag(g, text, css, state) {
     const W = 512, H = 256; g.clearRect(0, 0, W, H);
     const fill = state === "right" ? "#e9ffe9" : state === "wrong" ? "#e6eaf0" : state === "gold" ? "#fff6d2" : "#ffffff";
-    const ring = state === "right" ? "#1fa64a" : state === "chosen" ? "#ffb400" : state === "gold" ? "#e9a300" : state === "wrong" ? "#8a94a6" : css;
+    const ring = state === "right" ? "#1fa64a" : state === "gold" ? "#e9a300" : state === "wrong" ? "#8a94a6" : css;
     const x = 14, y = 10, w = W - 28, h = 196;
     g.fillStyle = "rgba(10,30,60,.28)"; rr(g, x + 4, y + 10, w, h, 60); g.fill();
     g.beginPath(); g.moveTo(W / 2 - 34, y + h - 4); g.lineTo(W / 2, H - 6); g.lineTo(W / 2 + 34, y + h - 4); g.closePath();
     g.fillStyle = ring; g.fill();
+    if (state === "chosen") { g.save(); g.shadowColor = "rgba(255,190,30,.95)"; g.shadowBlur = 14; rr(g, x, y, w, h, 60); g.fillStyle = ring; g.fill(); g.fill(); g.restore(); }
     rr(g, x, y, w, h, 60); g.fillStyle = ring; g.fill();
     rr(g, x + 16, y + 16, w - 32, h - 32, 46); g.fillStyle = fill; g.fill();
     let size = 150; const font = (s) => `900 ${s}px SDDigits, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif`;
@@ -49,6 +52,11 @@
       g.strokeStyle = "#fff"; g.lineWidth = 11; g.lineCap = "round"; g.beginPath();
       if (state === "right") { g.moveTo(W - 70, 46); g.lineTo(W - 56, 61); g.lineTo(W - 32, 31); } else { g.moveTo(W - 66, 32); g.lineTo(W - 38, 60); g.moveTo(W - 38, 32); g.lineTo(W - 66, 60); }
       g.stroke();
+    }
+    if (state === "chosen") {   // hook badge: gold disc, navy rim, white hook
+      g.beginPath(); g.arc(W - 52, 46, 38, 0, 7); g.fillStyle = "#ffc93a"; g.fill(); g.lineWidth = 6; g.strokeStyle = "#10203f"; g.stroke();
+      g.strokeStyle = "#10203f"; g.lineWidth = 9; g.lineCap = "round"; g.beginPath();
+      g.moveTo(W - 50, 22); g.lineTo(W - 50, 52); g.arc(W - 61, 52, 11, 0, Math.PI, false); g.lineTo(W - 74, 44); g.stroke();
     }
   }
   function px(v) { return (v / (POND + 0.4) + 1) * 256; }     // world x/z -> ice/water canvas pixel (512)

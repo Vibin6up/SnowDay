@@ -315,17 +315,18 @@
     track.rotation.x = -Math.PI / 2; track.renderOrder = 1; ctx.add(track);
     let trackDirty = false, trackT = 0;
     const TK = tcw / TRACK.w;
-    function seg(b, x, y, op, col, w) { tg.globalCompositeOperation = op; tg.strokeStyle = col; tg.lineWidth = w; tg.beginPath(); tg.moveTo(b.lx, b.ly); tg.lineTo(x, y); tg.stroke(); }
+    const SOFT = "filter" in tg;   // feathered strokes (no hard, hairy groove edges); plain strokes where canvas filters are missing
+    function seg(b, x, y, op, col, w, blur) { tg.globalCompositeOperation = op; tg.strokeStyle = col; tg.lineWidth = w; if (SOFT) tg.filter = blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : "none"; tg.beginPath(); tg.moveTo(b.lx, b.ly); tg.lineTo(x, y); tg.stroke(); }
     /** Carve the groove from the ball's last painted point to where it is now (round-capped strokes, no gradients). */
     function paint(b) {
       const p = b.holder.position, x = (p.x - TRACK.x0) * TK, y = (p.z - TRACK.z0) * TK, w = b.r * TK;
       if (b.lx == null) { b.lx = x; b.ly = y + 0.01; }
       tg.lineCap = "round";
-      seg(b, x, y, "source-over", "#cddcf3", w * 1.2);              // packed center
-      seg(b, x, y, "destination-over", "#9fb7de", w * 1.34);        // shaded wall
-      seg(b, x, y, "destination-over", "#bccdea", w * 1.46);        // wall top
-      seg(b, x, y, "destination-over", "#ffffff", w * 1.62);        // thin white rim
-      tg.globalCompositeOperation = "source-over";
+      seg(b, x, y, "source-over", "#cddcf3", w * 1.2, w * 0.05);              // packed center
+      seg(b, x, y, "destination-over", "#9fb7de", w * 1.34, w * 0.07);        // shaded wall
+      seg(b, x, y, "destination-over", "#bccdea", w * 1.46, w * 0.09);        // wall top
+      seg(b, x, y, "destination-over", "rgba(255,255,255,0.85)", w * 1.66, w * 0.14);   // soft white rim, fading into the snow
+      tg.globalCompositeOperation = "source-over"; if (SOFT) tg.filter = "none";
       b.lx = x; b.ly = y; trackDirty = true;
     }
     // size meter: a flat ring around the rolling ball that fills up and turns green at "perfect size"
@@ -697,13 +698,20 @@
     setPhase("photo"); ctx.actions([]); trayEl.classList.remove("open"); ctx.banner("Say cheese!", 2200, true);
     zoomT = 0; zoomBack = null; E.camSpeed = 3;
     const hatS = placed.hat || "none", name = U.pick(NAMES[hatS] || NAMES.none), KID_PX = STAND.x + STAND_R + 0.55, KID_PZ = STAND.z + 0.9;
-    kid.speed = 3.4; kidTo(KID_PX, KID_PZ).then(() => { if (ctx.alive) kid.faceTo(0); });
+    let atSpot = false, cheered = false;
+    kid.speed = 3.4; kidTo(KID_PX, KID_PZ).then(() => { if (ctx.alive) { atSpot = true; kid.faceTo(0); } });
+    const faceCam = () => { const kp = kid.root.position, cp = E.camera.position; kid.faceTo(Math.atan2(cp.x - kp.x, cp.z - kp.z)); };
     const top = stackTop() + 0.9, mid = (top + STAND_TOP) / 2 + 0.1, dist = Math.max(7.8, (top + 1) / (2 * Math.tan(21 * Math.PI / 180)) * 1.12 + 1.2);
     const cx = STAND.x + 0.6, cpos = [0, 0, 0], clook = [cx, mid, STAND.z];
     const orbit = (a, dd) => { cpos[0] = cx + Math.sin(a) * dd; cpos[1] = mid + dd * 0.22; cpos[2] = STAND.z + Math.cos(a) * dd; ctx.camera(cpos, clook, true); };
     const a0 = -2.4, dur = E.reduceMotion ? 0.6 : 3.4;
-    await tween(dur, (k) => { const e = k * k * (3 - 2 * k); orbit(a0 * (1 - e), dist * (1.15 - 0.15 * e)); if (k > 0.3 && k < 0.32) sfx("whoosh"); });
-    kid.faceTo(0); kid.react("cheer"); sfx("cheer");
+    // the kid turns to the camera as it swings round and starts cheering before the shutter
+    await tween(dur, (k) => {
+      const e = k * k * (3 - 2 * k); orbit(a0 * (1 - e), dist * (1.15 - 0.15 * e)); if (k > 0.3 && k < 0.32) sfx("whoosh");
+      if (atSpot && k > 0.45) faceCam();
+      if (atSpot && !cheered && k > 0.62) { cheered = true; kid.react("cheer"); }
+    });
+    faceCam(); kid.react("cheer"); sfx("cheer");
     await ctx.wait(0.45);
     // snap: render once and copy the canvas right away (works without preserveDrawingBuffer)
     let photo = "";
@@ -721,9 +729,21 @@
     photoEl.innerHTML = `<div class="sm-pol">${photo ? `<img alt="Photo of your snowman" src="${photo}">` : `<img alt="">`}<div class="sm-cap">${U.esc(name)}</div><div class="sm-by">built by ${U.esc(pname)} · ${balls.length} snowballs</div></div><button class="btn green">Yay! 🎉</button>`;
     layer.appendChild(photoEl); void photoEl.offsetWidth; photoEl.classList.add("show");
     ctx.chips(null);
+    // the kid stands behind the polaroid: step out to its right (fully in view), or stay hidden if there is no room
+    let kidHidden = false;
+    try {
+      const pol = photoEl.querySelector(".sm-pol"), kp = kid.root.position, r = pol.offsetLeft + pol.offsetWidth + 24;
+      const a = E.toScreen(new THREE.Vector3(kp.x, kp.y + 0.8, kp.z)), b = E.toScreen(new THREE.Vector3(kp.x + 1, kp.y + 0.8, kp.z)), ppu = b.x - a.x, half = 0.5 * ppu;
+      if (a.x + half > pol.offsetLeft - 24 && ppu > 1) {
+        const want = r + half;
+        if (want + half < window.innerWidth - 8) { kid.goal = null; kid.speed = 4; kid.walkTo(kp.x + (want - a.x) / ppu, kp.z).then(() => { if (ctx.alive) { faceCam(); kid.react("cheer"); } }); }
+        else { kid.root.visible = false; kidHidden = true; }
+      }
+    } catch (e) { /* framing only */ }
     say(`Meet ${name}!`); sfx("jingle");
     await new Promise((res) => { photoEl.querySelector("button").onclick = () => { sfx("tap"); res(); }; });
     photoEl.remove();
+    if (kidHidden) kid.root.visible = true;
     setPhase("done");
     // results: the snowman stays the hero. Frame snowman + kid left of the results card (core keeps our camera).
     {

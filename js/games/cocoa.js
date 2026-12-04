@@ -18,7 +18,7 @@
   const COUNTER_Y = 1.08, MUG_Z = 0.12, TAG_Z = 0.565, TAG_Y = 0.47, TAG_W = 1.12, TAG_H = 0.8;
   const SLOT_CX = -0.45, SLOT_GAP = 1.28, SERVE_X = 2.5, CUP_X = 1.2, BOWL_X = -1.45;   // cup right of the kid: its count bubble never covers the kid
   const KID_Z = -0.98, KID_Y = 0.36, KID_X = -0.2, KID_FACE = 0.12;   // the player stands in the middle behind the counter, facing the camera
-  const SPOT = { counter: [3.55, 0.95], queue: [5.2, 1.7], spawn: [12, 7.5], exit1: [3.95, -1.6], exit2: [2.3, -3.2] };   // exit2 is hidden behind the back wall
+  const SPOT = { counter: [3.55, 0.95], queue: [4.95, 1.45], spawn: [12, 7.5], exit1: [3.95, -1.6], exit2: [2.3, -3.2] };   // exit2 is hidden behind the back wall
   const FACE_COUNTER = -1.15, FACE_QUEUE = -0.75;
   const CAM_POS = [0.35, 4.3, 10.6], CAM_LOOK = [0.3, 2.62, 0];
   const MENU = [-4.05, 1.55, 0.38], SNOWMAN = [-5.6, -2.9];   // A-frame menu [x, z, turn], snowman [x, z] (left of the menu, not behind it)
@@ -70,15 +70,9 @@
     const disc = (r, col, x, z, sx, sz) => B.add(new THREE.CircleGeometry(r, 20), col, M(x, 0.012, z, -Math.PI / 2, 0, 0, sx, sz, 1), null, false);
     const W = { light: 0xe9b77f, mid: 0xc98a55, dark: 0x8a5a35, top: 0xf3dcb6, cream: 0xfff3e0, red: 0xd93a48, white: 0xfff8f0 };
 
-    // ground, trampled path to the counter, mountains
-    B.add(new THREE.CircleGeometry(80, 40), C.snow, M(0, 0, 0, -Math.PI / 2), null, false);
+    // trampled path to the counter (the ground + mountains are the shared S.ground / S.mountains, added beside this mesh)
     for (let i = 0; i <= 8; i++) { const k = i / 8; disc(0.9, 0xe4eef9, U.lerp(SPOT.counter[0], SPOT.spawn[0] - 2, k), U.lerp(SPOT.counter[1], SPOT.spawn[1] - 1, k), 1.25, 0.8); }
     disc(1.4, 0xe4eef9, 0.2, 1.6, 3.2, 0.7);
-    for (let i = 0; i < 9; i++) {
-      const a = -0.95 + i * 0.24 + U.rand(-0.05, 0.05), r = U.rand(70, 85), h = U.rand(14, 26), x = Math.sin(a) * r, z = -Math.cos(a) * r;
-      B.add(new THREE.ConeGeometry(1, 1, 6), 0xc9def2, M(x, h / 2 - 1, z, 0, U.rand(0, 3), 0, h * 0.9, h, h * 0.9), null, false);
-      B.add(new THREE.ConeGeometry(1, 1, 6), C.snow, M(x, h - 1 - h * 0.17, z, 0, U.rand(0, 3), 0, h * 0.32, h * 0.36, h * 0.32), null, false);
-    }
     // pine trees and snowbanks
     [[-9, -6, 1.3], [-12.5, -2, 1.1], [-7.5, -11, 1.5], [-15, -8, 1.3], [9.5, -8.5, 1.4], [14, -4.5, 1.2], [6.5, -13, 1.6], [17, -10, 1.3], [-10, 4, 1.0], [-18, 2, 1.4]].forEach(([x, z, s]) => {
       const base = M(x, 0, z, 0, U.rand(0, 6), 0, s, s, s);
@@ -136,7 +130,7 @@
     box(1.6, 1.86, 0.07, W.dark, 0, 1.28, 0.06, -0.17, 0, 0, mb);
     blob(0.18, C.snow, -0.45, 2.22, 0.2, 2.4, 0.5, 0.8, mb);
     // queue line: brass posts and a red rope
-    const qp = [[4.45, 0.2], [5.9, 1.2], [7.4, 2.3]];
+    const qp = [[4.55, 0.0], [6.1, 0.75], [7.6, 1.6]];   // behind the waiting kid on screen (no post through them)
     qp.forEach(([x, z]) => { cyl(0.05, 0.05, 0.95, 8, 0xd9a93a, x, 0.48, z); cyl(0.2, 0.22, 0.06, 12, 0x8a6a2a, x, 0.03, z); blob(0.08, 0xf2c94c, x, 0.98, z, 1, 1, 1); });
     for (let i = 0; i < qp.length - 1; i++) {
       const a = qp[i], b = qp[i + 1];
@@ -260,7 +254,8 @@
 #coLayer .co-bub.oops{background:#fff6d6}#coLayer .co-bub.yum{background:#e4f8ec}
 #coLayer .co-who{display:flex;align-items:center;gap:10px;font-family:var(--read,sans-serif);font-weight:700;font-size:18px;color:var(--ink-2,#4a5b85)}
 #coLayer .co-who b{font-family:var(--display,sans-serif);font-size:21px;color:var(--ink,#1d2b4f)}
-#coLayer .co-spk{margin-left:auto;flex:none;width:50px;height:50px;border-radius:50%;border:3px solid var(--ink,#1d2b4f);background:var(--ice,#dff1ff);box-shadow:0 3px 0 var(--ink,#1d2b4f);font-size:24px;line-height:1;cursor:pointer}
+#coLayer .co-spk{margin-left:auto;flex:none;width:50px;height:50px;border-radius:50%;border:3px solid var(--ink,#1d2b4f);background:var(--sun,#ffcf4a);box-shadow:0 3px 0 var(--ink,#1d2b4f);padding:0;display:grid;place-items:center;color:var(--ink,#1d2b4f);cursor:pointer}
+#coLayer .co-spk svg{width:28px;height:28px;display:block}
 #coLayer .co-spk:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink,#1d2b4f)}
 #coLayer .co-say{margin-top:6px;font-family:var(--read,Andika,sans-serif);font-weight:700;font-size:clamp(26px,2.3vw,40px);line-height:1.15}
 #coLayer .co-say b{color:var(--red,#d93a48)}
@@ -312,23 +307,23 @@
     if (mallowMat.type !== "MeshLambertMaterial") mallowMat = new THREE.MeshLambertMaterial({ color: 0xfffaf3 });
 
     /* ----- world ----- */
-    ctx.add(buildStatic(ctx, vmat));
+    ctx.add(buildStatic(ctx, vmat)); ctx.add(ctx.Scenery.ground(80)); ctx.add(ctx.Scenery.mountains());   // the shared look (FX-LOOK)
     const sign = ctx.Scenery.sign("☕", "Hot Cocoa", 0xffe2b8, 2.4, 1.5); sign.position.set(-0.05, 4.7, -0.58); ctx.add(sign);
     const menuTex = E.canvasTex(256, 320, drawMenu); menuTex.minFilter = THREE.LinearFilter;
     const menu = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 1.7), new THREE.MeshBasicMaterial({ map: menuTex }));
     { const g = new THREE.Group(); g.position.set(MENU[0], 0, MENU[1]); g.rotation.y = MENU[2]; menu.position.set(0, 1.28, 0.1); menu.rotation.x = -0.17; g.add(menu); ctx.add(g); }
 
-    // string lights along the awning: one Line + one Points
+    // string lights along the valance band, above the player's head: one Line + one Points (small, additive glow)
     const BULBS = 21, bulbPos = new Float32Array(BULBS * 3), bulbCol = new Float32Array(BULBS * 3), bulbBase = [];
-    const swagY = (x) => { const seg = (x + 3.1) / 2.07, f = seg - Math.floor(seg); return 3.4 - Math.sin(f * Math.PI) * 0.24; };
+    const swagY = (x) => { const seg = (x + 3.1) / 2.07, f = seg - Math.floor(seg); return 3.68 - Math.sin(f * Math.PI) * 0.14; };
     const linePts = [];
-    for (let i = 0; i <= 60; i++) { const x = -3.1 + i / 60 * 6.2; linePts.push(x, swagY(x), 1.3); }
+    for (let i = 0; i <= 60; i++) { const x = -3.1 + i / 60 * 6.2; linePts.push(x, swagY(x), 1.33); }
     const lineGeo = new THREE.BufferGeometry(); lineGeo.setAttribute("position", new THREE.Float32BufferAttribute(linePts, 3));
     ctx.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0x2a3550 })));
     const bulbHex = [0xff5a5a, 0xffd23f, 0x5ad17a, 0x5aa9ff, 0xff8fd0];
-    for (let i = 0; i < BULBS; i++) { const x = -3.0 + i / (BULBS - 1) * 6.0; bulbPos.set([x, swagY(x) - 0.07, 1.31], i * 3); const c = new THREE.Color(bulbHex[i % 5]); bulbBase.push(c.r, c.g, c.b); }
+    for (let i = 0; i < BULBS; i++) { const x = -3.0 + i / (BULBS - 1) * 6.0; bulbPos.set([x, swagY(x) - 0.04, 1.35], i * 3); const c = new THREE.Color(bulbHex[i % 5]).lerp(new THREE.Color(0xffffff), 0.2); bulbBase.push(c.r, c.g, c.b); }
     const bulbGeo = new THREE.BufferGeometry(); bulbGeo.setAttribute("position", new THREE.BufferAttribute(bulbPos, 3)); bulbGeo.setAttribute("color", new THREE.BufferAttribute(bulbCol, 3));
-    const bulbs = new THREE.Points(bulbGeo, new THREE.PointsMaterial({ size: 0.6, map: softDot(E, 64, "rgba(255,255,255,1)", "rgba(255,255,255,0)"), vertexColors: true, transparent: true, depthWrite: false }));
+    const bulbs = new THREE.Points(bulbGeo, new THREE.PointsMaterial({ size: 0.34, map: softDot(E, 64, "rgba(255,255,255,1)", "rgba(255,255,255,0)"), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     ctx.add(bulbs);
 
     // steam: one Points system; emitters = pot + each mug/cup standing on the counter
@@ -425,7 +420,7 @@
         }
       }
       // bulbs twinkle
-      for (let i = 0; i < BULBS; i++) { const f = 0.72 + 0.28 * Math.sin(t * 2.3 + i * 1.9); bulbCol[i * 3] = bulbBase[i * 3] * f; bulbCol[i * 3 + 1] = bulbBase[i * 3 + 1] * f; bulbCol[i * 3 + 2] = bulbBase[i * 3 + 2] * f; }
+      for (let i = 0; i < BULBS; i++) { const f = 0.8 + 0.2 * Math.sin(t * 2.3 + i * 1.9); bulbCol[i * 3] = bulbBase[i * 3] * f; bulbCol[i * 3 + 1] = bulbBase[i * 3 + 1] * f; bulbCol[i * 3 + 2] = bulbBase[i * 3 + 2] * f; }
       bulbGeo.attributes.color.needsUpdate = true;
       // steam
       for (let i = 0; i < STEAM; i++) {
@@ -474,7 +469,8 @@
     }
     /** Skill explains are HTML (e.g. "567 &gt; 562", core shows them with innerHTML): decode to plain text, then escape once. */
     const plain = (h) => { const d = document.createElement("div"); d.innerHTML = String(h == null ? "" : h); return d.textContent.replace(/\s+/g, " ").trim(); };
-    const who = (c, extra) => `<div class="co-who"><span aria-hidden="true">🧒</span><b>${U.esc(c.name)}</b>${extra || ""}<button class="co-spk" aria-label="Hear it again">🔊</button></div>`;
+    const SPK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+    const who = (c, extra) => `<div class="co-who"><span aria-hidden="true">🧒</span><b>${U.esc(c.name)}</b>${extra || ""}<button class="co-spk" aria-label="Hear it again">${SPK_SVG}</button></div>`;
 
     /* ----- questions ----- */
     function nextQ() {
