@@ -3,7 +3,10 @@
    (so far-away chunks are culled); everything that moves lives in a small "dyn" group rebuilt on each enter.
 
    API
-     SD.Town.enter(kid, { player, at: placeId | null, intro: bool, onPlay(gameId), onCloset() })
+     SD.Town.enter(kid, { player, at: placeId | null, intro: bool, onPlay(gameId), onCloset(startTab?) })
+         applies player.equip.ride (kid.setRide + walk speed x SD.Rides.speed); exit() takes the ride off again.
+         The Ride Shop (place "rideshop") calls onCloset("rides") when the kid walks up to it.
+     SD.Town.setRide(id)              put a ride on now (id | "boots"); the speed follows
      SD.Town.exit()
      SD.Town.goTo(placeId)            -> Promise<bool>   walk to "home" or a game id ("snowball", "sled", ...)
      SD.Town.PLACES                   { id: { id, name, icon, ent:[x,z], dir:[dx,dz] } }
@@ -32,7 +35,7 @@
   /* ---------------- Layout (x = east, z = south; the kid's house faces south onto the street) ---------------- */
   const HOME = { x: 0, z: -16 }, HILL = { x: 54, z: -10, R: 21, h: 12 }, POND = { x: 24, z: 24, r: 7 };
   const BOUND = { x0: -46, x1: 40, z0: -24, z1: 32, r: 9 };
-  const ACCENT = { snowball: 0x3f8fe0, snowman: 0x8a5cf0, sled: 0xd93a48, fishing: 0x2f8a57, cocoa: 0xff8a3d };
+  const ACCENT = { snowball: 0x3f8fe0, snowman: 0x8a5cf0, sled: 0xd93a48, fishing: 0x2f8a57, cocoa: 0xff8a3d, rideshop: 0x1fa2a8 };
   const n2 = (x, z) => { const d = Math.hypot(x, z) || 1; return [x / d, z / d]; };
   const PLACES = {
     home: { id: "home", name: "My house", icon: "🏠", ent: [0, -6.6], dir: [0, -1] },
@@ -40,10 +43,14 @@
     snowman: { id: "snowman", ent: [-33, -6.4], dir: [0, -1], arch: 2.4, sign: [-29.7, -7.4] },
     sled: { id: "sled", ent: [30.6, -8], dir: [1, 0], arch: 2.9, sign: [32.3, -11.7] },
     fishing: { id: "fishing", ent: [16.6, 16.4], dir: n2(1, 1), arch: 2.5, sign: [14.6, 19.6], face: [5.5, 16.5], swing: 1.25 },
-    cocoa: { id: "cocoa", ent: [12, 6.3], dir: [0, 1], sign: [8.4, 7.4], face: [3, -7] }
+    cocoa: { id: "cocoa", ent: [12, 6.3], dir: [0, 1], sign: [8.4, 7.4], face: [3, -7] },
+    // RIDE-SHOP: a little stand across the street from home; walking up to it opens the closet on the Rides tab
+    rideshop: { id: "rideshop", shop: true, name: "Ride Shop", icon: "🎿", blurb: "Skates, skis, a snowboard and a snowmobile. Rides make you faster!", ent: [-5.6, 6.0], dir: [0, 1] }
   };
+  const SHOP = { x: -5.6, z: 8.7 };   // the stand faces north, onto the street
   Town.PLACES = PLACES;
-  const GAME_IDS = ["snowball", "snowman", "sled", "fishing", "cocoa"];
+  const GAME_IDS = ["snowball", "snowman", "sled", "fishing", "cocoa"], ENT_IDS = GAME_IDS.concat(["rideshop"]);
+  const WALK = 4.3;   // town walk speed on foot; a ride multiplies it by SD.Rides.speed
   const HOUSES = [   // x, z, rotation, tint hue (null = the kid's own red house)
     [HOME.x, HOME.z, 0, null], [-20, -16, 0, 0.58], [20, -16, 0, 0.115], [33, 13.5, Math.PI, 0.44], [-38, 13.5, Math.PI, 0.76]];
   function hillY(x, z) { const t = 1 - Math.hypot(x - HILL.x, z - HILL.z) / HILL.R; if (t <= 0) return 0; const s = t * t * (3 - 2 * t); return HILL.h * Math.pow(s, 0.8); }
@@ -226,7 +233,7 @@
   /* ---------------- Ground markings: the street and the paths (soft-edged, 2 draw calls) ---------------- */
   const PATHS = [   // x, z, width, length, rotation, meets the street
     [0, -8.3, 2.8, 7.8, 0, 1], [-20, -8.3, 2.3, 7.6, 0, 1], [20, -8.3, 2.3, 7.6, 0, 1], [33, 7.2, 2.3, 5.6, 0, 1], [-38, 7.2, 2.3, 5.6, 0, 1],
-    [-14, 10.6, 3.3, 13.2, 0, 1], [-33, -9.5, 3.2, 11, 0, 1], [12, 6.3, 4, 4.8, 0, 1], [30.75, -7.2, 7.6, 6, 0, 1], [-1, 9, 3.3, 10, 0, 1], [16.1, 12, 2.6, 10.4, 0.113, 0]];
+    [-14, 10.6, 3.3, 13.2, 0, 1], [-33, -9.5, 3.2, 11, 0, 1], [12, 6.3, 4, 4.8, 0, 1], [30.75, -7.2, 7.6, 6, 0, 1], [-1, 9, 3.3, 10, 0, 1], [16.1, 12, 2.6, 10.4, 0.113, 0], [-5.6, 5.7, 3.0, 2.6, 0, 1]];
   const hash = (i) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
   /** Flat quads [x, z, width, length, rotation, y, v-repeat] in one mesh; u runs across, v along. */
   function flat(list, tex, order) {
@@ -349,6 +356,51 @@
       put({ P, L }, x, z, Math.PI); ob.box(x, z, 2.7, 1.9, 2); tall.push({ x, z: z - 0.3, hw: 3.0, hd: 2.3, h: 4.4 }); shadows.push([x, z, 3.6, 2.4]);
       const sm = S.smoke(0.55, 2.2); sm.position.set(x, 4.8, z - 0.5); keep.add(sm);
       [[-1, 0.9], [1, 0.9]].forEach(([s]) => { const P2 = [{ g: cyl(0.5, 0.56, 0.9, 10), c: WOOD_D, c2: WOOD, p: [0, 0.45, 0] }, snowPart(dome(0.5, 8, 3), [0, 0.9, 0], [1, 0.4, 1])]; B.parts(vm, P2, x + s * 3.9, z - 0.9); ob.circ(x + s * 3.9, z - 0.9, 0.5, 1); });
+    })();
+
+    // --- RIDE-SHOP: the Ride Shop stand (wood booth, teal awning, a rack of skis and a snowboard); merged into the
+    //     chunk meshes (no extra draw calls) plus one sign board
+    (function () {
+      const P = [], L = [], TEAL = 0x1f8a8a, TEAL_HI = 0x37b9b4, CREAM = 0xfff8f0, x = SHOP.x, z = SHOP.z;
+      P.push({ g: box(3.9, 0.22, 2.7), c: WOOD_D, p: [0, 0.11, 0] }, { g: box(3.7, 2.8, 0.18), c: 0x7d4a2c, c2: 0xa8703f, p: [0, 1.5, -1.1] });
+      [-1, 1].forEach((sd) => P.push({ g: box(0.16, 2.6, 2.1), c: 0x8d5c36, c2: 0xb98350, p: [sd * 1.82, 1.4, -0.1] }, { g: box(0.22, 3.0, 0.22), c: WOOD_D, c2: WOOD, p: [sd * 1.82, 1.5, 1.0] }, snowPart(dome(0.75, 8, 3), [sd * 2.3, 0, 0.5], [1, 0.5, 1.5])));
+      P.push({ g: box(3.4, 1.0, 0.6), c: TEAL, c2: TEAL_HI, p: [0, 0.6, 0.8] }, { g: box(3.6, 0.12, 0.8), c: 0xd9a066, p: [0, 1.16, 0.8] }, { g: box(3.0, 0.1, 0.08), c: CREAM, p: [0, 0.82, 1.11] });
+      // roof with snow, a teal-and-cream striped awning with a scalloped edge
+      P.push({ g: box(4.4, 0.16, 3.0), c: 0x5b3a3a, p: [0, 3.05, -0.1], r: [0.12, 0, 0] }, { g: box(4.5, 0.26, 3.1), c: SNOW_LO, c2: 0xffffff, p: [0, 3.24, -0.12], r: [0.12, 0, 0] });
+      [-1.6, -0.55, 0.55, 1.6].forEach((sx, i) => P.push(snowPart(ball(0.5, 7, 4), [sx, 3.42 - 0.04 * (i % 2), -1.4], [1.3, 0.38, 0.8])));
+      for (let i = 0; i < 6; i++) P.push({ g: box(0.7, 0.08, 1.1), c: i % 2 ? CREAM : TEAL_HI, p: [-1.75 + i * 0.7, 2.62, 1.55], r: [0.42, 0, 0] });
+      for (let i = 0; i < 12; i++) P.push({ g: new T3.CircleGeometry(0.175, 8, 0, Math.PI), c: i % 2 ? TEAL_HI : CREAM, p: [-1.925 + i * 0.35, 2.36, 2.06], r: [0, 0, Math.PI] });
+      for (let i = 0; i < 8; i++) L.push({ g: ball(0.085, 5, 3), c: [0xff5a5a, 0xffd34d, 0x5fdc7a, 0x5ab8ff][i % 4], p: [-1.75 + i * 0.5, 2.22 - Math.sin(i / 7 * Math.PI) * 0.1, 2.08] });
+      // the sign's wooden frame on top of the roof
+      [-1.1, 1.1].forEach((sx) => P.push({ g: box(0.1, 0.7, 0.1), c: WOOD_D, p: [sx, 3.55, 0.75] }));
+      P.push({ g: box(2.9, 0.86, 0.12), c: 0x6e4627, c2: 0x9a6a3e, p: [0, 3.95, 0.74] }, snowPart(box(2.9, 0.12, 0.2), [0, 4.43, 0.74]));
+      // on the counter: a pair of ice skates; on the back wall: helmets on a shelf
+      [-0.95, -0.65].forEach((sx) => P.push({ g: box(0.18, 0.26, 0.34), c: 0xf4f6fb, c2: 0xffffff, p: [sx, 1.36, 0.72] }, { g: box(0.03, 0.06, 0.42), c: 0x9fb0c8, p: [sx, 1.2, 0.72] }));
+      P.push({ g: box(2.6, 0.1, 0.36), c: WOOD, p: [0, 1.95, -0.88] });
+      [[-0.9, 0xd93a48], [0, 0xffcf4a], [0.9, 0x3f8fe0]].forEach(([sx, c]) => P.push({ g: dome(0.24, 9, 4), c, p: [sx, 2.0, -0.85] }));
+      P.push({ g: box(0.08, 1.3, 0.04), c: 0xd93a48, p: [0.95, 1.2, -1.0], r: [0, 0, 0.12] }, { g: box(0.08, 1.3, 0.04), c: 0xd93a48, p: [1.15, 1.2, -1.0], r: [0, 0, 0.12] });   // a pair of skis inside
+      // the rack beside the stand: skis leaning on a rail, a snowboard at the end
+      const RX = 2.95;
+      [-0.75, 0.75].forEach((dx) => P.push({ g: box(0.12, 1.55, 0.12), c: WOOD_D, c2: WOOD, p: [RX + dx, 0.78, -0.55] }));
+      P.push({ g: box(1.7, 0.1, 0.12), c: WOOD, p: [RX, 1.5, -0.55] }, { g: box(1.7, 0.08, 0.1), c: WOOD_D, p: [RX, 0.25, 0.05] }, snowPart(box(1.7, 0.08, 0.16), [RX, 1.58, -0.55]));
+      [[-0.55, 0xd93a48], [-0.15, 0x3f8fe0], [0.25, 0xffcf4a]].forEach(([dx, c]) => [-0.06, 0.06].forEach((k) => {
+        P.push({ g: box(0.09, 1.85, 0.03), c, p: [RX + dx + k, 0.95, -0.25], r: [-0.3, 0, 0] }, { g: box(0.09, 0.2, 0.03), c, p: [RX + dx + k, 1.88, -0.62], r: [-0.95, 0, 0] });
+      }));
+      P.push({ g: box(0.36, 1.45, 0.04), c: 0x8a5cf0, p: [RX + 0.62, 0.86, -0.3], r: [-0.28, 0, -0.05] }, { g: cyl(0.18, 0.18, 0.04, 10), c: 0x8a5cf0, p: [RX + 0.62, 1.54, -0.5], r: [Math.PI / 2 - 0.28, 0, 0] }, { g: cyl(0.18, 0.18, 0.04, 10), c: 0x8a5cf0, p: [RX + 0.62, 0.2, -0.12], r: [Math.PI / 2 - 0.28, 0, 0] }, { g: box(0.37, 0.16, 0.05), c: 0xffcf4a, p: [RX + 0.62, 0.9, -0.29], r: [-0.28, 0, -0.05] });
+      put({ P, L }, x, z, Math.PI);
+      ob.box(x, z, 2.05, 1.45, 3.2); ob.box(x - RX, z + 0.4, 0.95, 0.45, 1.8);
+      shadows.push([x, z, 2.6, 1.7], [x - RX, z + 0.4, 1.1, 0.6]);
+      // the "Ride Shop" sign: one board, redrawn once the game fonts have loaded
+      const draw = (g) => {
+        g.clearRect(0, 0, 512, 144); const rr = (a, b, w, h, r) => { g.beginPath(); g.moveTo(a + r, b); g.arcTo(a + w, b, a + w, b + h, r); g.arcTo(a + w, b + h, a, b + h, r); g.arcTo(a, b + h, a, b, r); g.arcTo(a, b, a + w, b, r); g.closePath(); };
+        rr(4, 4, 504, 136, 30); g.fillStyle = "#1d2b4f"; g.fill(); rr(12, 12, 488, 120, 24); const gr = g.createLinearGradient(0, 12, 0, 132); gr.addColorStop(0, "#3cc4bd"); gr.addColorStop(1, "#1a7f80"); g.fillStyle = gr; g.fill();
+        g.font = '64px "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("🎿", 70, 78);
+        g.font = '800 70px Sniglet, "Trebuchet MS", sans-serif'; g.lineWidth = 10; g.strokeStyle = "#1d2b4f"; g.lineJoin = "round"; g.strokeText("Ride Shop", 290, 80, 360); g.fillStyle = "#fff8e0"; g.fillText("Ride Shop", 290, 80, 360);
+      };
+      const tex = E.canvasTex(512, 144, draw); tex.minFilter = T3.LinearFilter; tex.generateMipmaps = false;
+      const sign = new T3.Mesh(new T3.PlaneGeometry(2.7, 0.76), new T3.MeshBasicMaterial({ map: tex })); sign.position.set(x, 3.95, z - 0.82); sign.rotation.y = Math.PI; keep.add(sign);
+      sign.userData.redraw = () => { draw(tex.sdCanvas.getContext("2d")); tex.needsUpdate = true; }; signs.push(sign);
+      const pl = PLACES.rideshop; pl.pinPos = new T3.Vector3(x, 5.5, z); pl.signPos = new T3.Vector3(x, 3.95, z - 0.82);
     })();
 
     // --- the park: snowball field with two forts, gazebo, playground
@@ -545,7 +597,8 @@
       lastX: 0, lastZ: 0, stepD: 0, foot: 0, idleT: 0, hintT: 0, lodT: 0, cullT: 0, cardK: 0, busy: false, intro: false, walked: false, fakeT: null,
       live() { return st === s && !s.cine && !s.busy && $("townMap").hidden; }
     };
-    const kidSpeed = kid.speed; s.kidSpeed = kidSpeed; kid.speed = 4.3;
+    const kidSpeed = kid.speed; s.kidSpeed = kidSpeed; kid.speed = WALK; s.ride = "boots"; s.rideMul = 1;
+    applyRide(s, SD.save.rideOf ? SD.save.rideOf(player) : "boots");
 
     // home: the front door that swings open, a warm doorway behind it
     const hx = HOME.x, hz = HOME.z + 2.5;
@@ -560,7 +613,7 @@
     const ringGeo = E.geo("town.ring", () => E.merge([{ g: new T3.RingGeometry(1.42, 1.8, 40) }, { g: new T3.RingGeometry(2.02, 2.12, 40) }]));
     s.ringMat = ringMat; s.pins = [];
     s.pinBox = document.createElement("div"); s.pinBox.className = "town-pins"; document.body.appendChild(s.pinBox);
-    GAME_IDS.forEach((id) => {
+    ENT_IDS.forEach((id) => {
       const pl = PLACES[id], r = E.mesh(ringGeo, ringMat, pl.ent[0], 0.05, pl.ent[1]);
       r.rotation.x = -Math.PI / 2; r.renderOrder = 2; dyn.add(r);
       // the pin is a screen marker: always below the top bar, an arrow at the screen edge when the place is out of view
@@ -611,6 +664,8 @@
   Town.exit = function () {
     const s = st; if (!s) return; st = null; s.token = null;
     E.offUpdate(s.upd); E.pointerHandler = null; s.kid.speed = s.kidSpeed; s.kid.goal = null; s.kid.root.position.y = 0;
+    if (typeof s.kid.setRide === "function") { try { s.kid.setRide(null); } catch (e) { console.error(e); } }   // games never show the ride
+    if (A.rideHum) A.rideHum(0);
     if (s.fakeT) clearInterval(s.fakeT);
     remotes.forEach((r) => unmountRemote(r));
     if (STATIC.root.parent) STATIC.root.parent.remove(STATIC.root);   // kept for the next visit
@@ -619,6 +674,15 @@
     hideCard(); $("townMap").hidden = true; $("emoteWheel").hidden = true; hud(false);
   };
   function hud(on) { const d = $("dock"); if (d) d.hidden = !on; }
+  /** Put ride id on the kid ("boots" / null = on foot) and set the walk speed to match. */
+  function applyRide(s, id) {
+    id = id && id !== "boots" ? id : "boots";
+    const R = SD.Rides, mul = R && R.speed ? +R.speed(id) || 1 : 1;
+    s.ride = id; s.rideMul = U.clamp(mul, 0.5, 3); s.kid.speed = WALK * s.rideMul;
+    if (typeof s.kid.setRide === "function") { try { s.kid.setRide(id === "boots" ? null : id); } catch (e) { console.error(e); } }
+    if (id !== "snowmobile" && A.rideHum) A.rideHum(0);
+  }
+  Town.setRide = function (id) { if (st) applyRide(st, id); };
 
   /* ---------------- The front-door scene ---------------- */
   async function intro(s) {
@@ -699,7 +763,8 @@
       }
       const g = e.ground(); if (!g) return;
       hideCard();
-      for (const id of GAME_IDS) if (Math.hypot(g.x - PLACES[id].ent[0], g.z - PLACES[id].ent[1]) < 2.2) { A.sfx.tap(); Town.goTo(id); s.press = null; return; }
+      for (const id of ENT_IDS) if (Math.hypot(g.x - PLACES[id].ent[0], g.z - PLACES[id].ent[1]) < 2.2) { A.sfx.tap(); Town.goTo(id); s.press = null; return; }
+      if (Math.abs(g.x - SHOP.x) < 3.4 && g.z > SHOP.z - 1.9 && g.z < SHOP.z + 2.2) { A.sfx.tap(); Town.goTo("rideshop"); s.press = null; return; }   // the stand or its rack
       const end = walkTo(s, g.x, g.z); s.goal = null; void end;
       s.press = { x: e.x, y: e.y, x0: e.x, y0: e.y, t: 0, steer: false };
     } else if (e.type === "move") { if (s.press) { s.press.x = e.x; s.press.y = e.y; } }
@@ -810,16 +875,17 @@
       const h = Math.atan2(mx, mz), d = angDiff(h, s.yaw), ad = Math.abs(d);
       if (!s.cine && !s.intro) s.yaw += d * Math.min(1, dt * (ad > 2.3 ? 0.3 : ad < 0.2 ? 0.6 : 1.25) * (E.reduceMotion ? 0.6 : 1));
       s.stepD += moved;
-      if (s.stepD > 0.62 && p.y < 0.1) {
+      if (s.stepD > (s.ride !== "boots" ? 1.1 : 0.62) && p.y < 0.1) {
         s.stepD = 0; s.foot = (s.foot + 1) % s.footAge.length; const side = s.foot % 2 ? 0.16 : -0.16, fx = p.x + Math.cos(h) * side, fz = p.z - Math.sin(h) * side;
-        s.footAge[s.foot] = 0; const fp = s.footPos[s.foot]; fp[0] = fx; fp[1] = fz; fp[2] = h;
+        s.footAge[s.foot] = 0; const fp = s.footPos[s.foot]; fp[0] = fx; fp[1] = fz; fp[2] = h; fp[3] = s.ride !== "boots" ? 1 : 0;
         burst(s, fx, 0.1, fz, 1);
       }
     } else s.idleT += dt;
+    if (s.ride === "snowmobile" && A.rideHum) A.rideHum(walking && dt > 0 ? Math.min(1, moved / dt / (WALK * 2)) : 0);
     for (let i = 0; i < s.footAge.length; i++) {
       const a = s.footAge[i]; if (a > 12) continue; s.footAge[i] = a + dt;
       const k = a > 9 ? Math.max(0, 1 - (a - 9) / 3) : 1, fp = s.footPos[i];
-      M4.compose(V3.set(fp[0], 0.045, fp[1]), Q4.setFromEuler(EU.set(-Math.PI / 2, fp[2], 0, "YXZ")), SC.set(0.2 * k, 0.33 * k, 1)); s.feet.setMatrixAt(i, M4); s.feet.instanceMatrix.needsUpdate = true;
+      M4.compose(V3.set(fp[0], 0.045, fp[1]), Q4.setFromEuler(EU.set(-Math.PI / 2, fp[2], 0, "YXZ")), fp[3] ? SC.set(0.12 * k, 0.72 * k, 1) : SC.set(0.2 * k, 0.33 * k, 1));   // on a ride: long thin glide marks s.feet.setMatrixAt(i, M4); s.feet.instanceMatrix.needsUpdate = true;
     }
     const pa = s.puffs.geometry.attributes.position, sa = s.puffs.geometry.attributes.sa; let anyP = false;
     for (let i = 0; i < s.puffV.length; i++) {
@@ -838,8 +904,8 @@
     else if (s.mark.visible) { s.mark.material.opacity -= dt * 3; if (s.mark.material.opacity <= 0) s.mark.visible = false; }
 
     // --- entrances: the Play card
-    if (s.live() && !s.intro) for (let i = 0; i < GAME_IDS.length; i++) {
-      const id = GAME_IDS[i], pl = PLACES[id], d = Math.hypot(p.x - pl.ent[0], p.z - pl.ent[1]);
+    if (s.live() && !s.intro) for (let i = 0; i < ENT_IDS.length; i++) {
+      const id = ENT_IDS[i], pl = PLACES[id], d = Math.hypot(p.x - pl.ent[0], p.z - pl.ent[1]);
       if (d > 3.6) { s.armed[id] = true; if (s.card === id) hideCard(); }
       else if (d < 1.5 && s.armed[id] && (!s.path || s.goal === id) && (!walking || s.steer || d < 0.2)) { s.armed[id] = false; if (s.steer) { kid.goal = null; if (s.press) s.press = null; s.steer = false; } showCard(s, id); }
     }
@@ -887,7 +953,7 @@
       }
     }
     s.camRate += (4 - s.camRate) * Math.min(1, dt * 0.5);
-    const k = 1 - Math.exp(-dt * s.camRate); camP.lerp(wantP, k); camL.lerp(wantL, k);
+    const k = 1 - Math.exp(-dt * s.camRate * (s.cine ? 1 : 1 + (s.rideMul - 1) * 0.8)); camP.lerp(wantP, k); camL.lerp(wantL, k);   // faster rides: the camera keeps the same distance
     if (!s.cine) camP.y = Math.min(camP.y, camL.y + Math.hypot(camP.x - camL.x, camP.z - camL.z) * PITCH_MAX);
     pushCam();
     updatePins(s, dt, t);
@@ -921,16 +987,24 @@
   /* ---------------- Play card ---------------- */
   function showCard(s, id) {
     const pl = PLACES[id], arrived = s.goal === id ? s.onArrive : null; s.onArrive = null; if (arrived) s.goRes = null;
+    if (pl.shop && s.goal === id && s.opts.onCloset) {   // the kid was sent here (pin, map, tap): straight into the Rides tab
+      stop(s); if (arrived) arrived(); s.kid.faceTo(Math.atan2(pl.dir[0], pl.dir[1])); s.kid.react("hop"); A.sfx.pop && A.sfx.pop();
+      if (!s.mem.seen[id]) { s.mem.seen[id] = true; remember(s.player); }
+      s.busy = true; const tk = s.token;
+      E.wait(0.35).then(() => { if (st === s && s.token === tk) { s.busy = false; s.opts.onCloset("rides"); } });
+      return;
+    }
     s.card = id; stop(s); if (arrived) arrived(); s.kid.faceTo(Math.atan2(pl.dir[0], pl.dir[1]));
     s.side = pl.side || 1; s.yawGoal = Math.atan2(pl.dir[0], pl.dir[1]) + s.side * (pl.swing == null ? 0.55 : pl.swing);
     if (!s.mem.seen[id]) { s.mem.seen[id] = true; remember(s.player); refreshMap(s); }
     $("tcIcon").textContent = pl.icon; $("tcName").textContent = pl.name; $("tcBlurb").textContent = pl.blurb || "";
+    $("tcPlay").textContent = pl.shop ? "Shop" : "Play";
     $("townCard").hidden = false; s.kid.react("hop"); A.sfx.pop && A.sfx.pop();
     s.cardDrop = U.clamp(12 * (1 - $("townCard").getBoundingClientRect().top / window.innerHeight) - 1.7, 0.8, 3);
-    A.say(`${pl.name}. ${pl.blurb || ""} Do you want to play?`);
+    A.say(`${pl.name}. ${pl.blurb || ""} ${pl.shop ? "Do you want to look?" : "Do you want to play?"}`);
   }
   function hideCard(quiet) { if (st) st.card = null; const c = $("townCard"); if (c && !c.hidden) { c.hidden = true; if (!quiet) A.hush && A.hush(); } }
-  $("tcPlay").onclick = () => { const s = st; if (!s || !s.card) return; const id = s.card; A.sfx.tap(); hideCard(); if (s.opts.onPlay) s.opts.onPlay(id); };
+  $("tcPlay").onclick = () => { const s = st; if (!s || !s.card) return; const id = s.card; A.sfx.tap(); hideCard(); if (PLACES[id].shop) { if (s.opts.onCloset) s.opts.onCloset("rides"); } else if (s.opts.onPlay) s.opts.onPlay(id); };
   $("tcNo").onclick = () => { A.sfx.tap(); hideCard(); };
 
   /* ---------------- Map overlay ---------------- */
@@ -948,6 +1022,7 @@
     o.push(`<circle cx="-1" cy="17.4" r="3" fill="#3f9c70" stroke="#1d2b4f" stroke-width=".4"/><circle cx="-1" cy="17.4" r="1.9" fill="#fff"/>`);
     [[-41.6, -12.2, 1.7], [-29.6, -17.5, 1.2], [-30.2, -12, 0.9], [-36, -13.6, 0.8]].forEach(([x, z, s]) => o.push(`<circle cx="${x}" cy="${z}" r="${s}" fill="#fff" stroke="#9db7dc" stroke-width=".35"/>`));
     r(-41.2, -21, 5.6, 4, "#8a6bd6", 0.6); r(27, -17.8, 4.8, 3.6, "#d4514c", 0.6); r(9.7, 8.6, 4.6, 3, "#ff8a3d", 0.6);
+    r(SHOP.x - 2, SHOP.z - 1.4, 4, 2.8, "#1fa2a8", 0.6); r(SHOP.x - 2, SHOP.z - 1.4, 4, 0.9, "#fff8f0", 0.4);   // the Ride Shop
     const cols = ["#c9554a", "#4f86c9", "#d6a23c", "#3fae8c", "#8a6bd6"];
     HOUSES.forEach(([x, z, ry], i) => { const f = Math.cos(ry); o.push(`<g transform="translate(${x} ${z})"><rect x="-5" y="-2.5" width="10" height="5" rx=".7" fill="${cols[i]}" stroke="#1d2b4f" stroke-width=".4"/><rect x="-5" y="-2.5" width="10" height="2.5" rx=".7" fill="#fff" opacity=".8"/><rect x="-1.6" y="${f > 0 ? 2.5 : -4.3}" width="3.2" height="1.8" fill="#9a6a3e"/></g>`); });
     // a ring of trees just inside the frame (walked out from the middle until the inset rounded frame is reached: no dot is ever cut)
@@ -958,13 +1033,13 @@
     o.push("</g>");
     return `<svg viewBox="${MAPV.x} ${MAPV.z} ${MAPV.w} ${MAPV.h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${o.join("")}</svg>`;
   }
-  const MAP_AT = { home: [0, -11.5], snowball: [-14, 19], snowman: [-36, -13], sled: [35.5, -11], fishing: [24.5, 23], cocoa: [7.5, 10.5] };
+  const MAP_AT = { home: [0, -11.5], snowball: [-14, 19], snowman: [-36, -13], sled: [35.5, -11], fishing: [24.5, 23], cocoa: [7.5, 10.5], rideshop: [-6.6, 9.4] };
   const mapPos = (x, z) => `left:${((x - MAPV.x) / MAPV.w * 100).toFixed(2)}%;top:${((z - MAPV.z) / MAPV.h * 100).toFixed(2)}%`;
   function refreshMap(s) {
     const box = $("tmArt"); if (!box) return;
     if (!box.dataset.done) { box.innerHTML = mapSvg() + '<div id="tmSpots"></div><div class="tm-you" id="tmYou"><img alt="You are here"></div>'; box.dataset.done = "1"; }
     const spots = $("tmSpots"); spots.innerHTML = "";
-    ["home"].concat(GAME_IDS).forEach((id) => {
+    ["home"].concat(ENT_IDS).forEach((id) => {
       const pl = PLACES[id], b = document.createElement("button"); b.className = "tm-spot" + (id !== "home" && !s.mem.seen[id] ? " new" : ""); b.style.cssText = mapPos(MAP_AT[id][0], MAP_AT[id][1]);
       b.innerHTML = `<span class="tm-ic" aria-hidden="true">${pl.icon}</span><span class="tm-lb">${U.esc(pl.name)}</span>`;
       b.onclick = () => { A.sfx.tap(); $("townMap").hidden = true; A.say(pl.name); Town.goTo(id); };
@@ -1106,7 +1181,7 @@
       if (r.full && r.kid) {
         const K = r.kid;
         if (d > 12) K.place(gx, gz, r.tf);
-        else if (d > 0.15) { K.speed = U.clamp(d / 0.3, 2.2, 7.5); if (!K.goal) K.goal = { x: gx, z: gz, r: NOOP }; else { K.goal.x = gx; K.goal.z = gz; } }
+        else if (d > 0.15) { K.speed = U.clamp(d / 0.3, 2.2, 9.5); if (!K.goal) K.goal = { x: gx, z: gz, r: NOOP }; else { K.goal.x = gx; K.goal.z = gz; } }
         else if (!K.goal) K.faceTo(r.tf);
         if (r.emote) { if (typeof K.emote === "function") K.emote(r.emote); else K.react(/^(cheer|hop|wave|oops|sad)$/.test(r.emote) ? r.emote : "wave"); r.emote = null; }
         K.update(dt); r.x = K.root.position.x; r.z = K.root.position.z; r.f = K.facing;

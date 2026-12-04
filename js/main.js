@@ -78,23 +78,25 @@
     UI.setPlayerChip(p); UI.setCoins(p.coins); UI.chips(null); UI.setGradePill(p);
     $("hud").hidden = false; $("dock").hidden = false;
     if (!noFade) await UI.fade(false);
-    if (at) A.say(at === "home" ? "Looking good!" : "Where to next?");
+    if (at) A.say(at === "home" || at === "rideshop" ? "Looking good!" : "Where to next?");
   }
-  /* Change clothes: a quick trip back to the front yard (the dress-up view), then out by the gate again. */
-  async function openCloset() {
+  /* Change clothes: a quick trip back to the front yard (the dress-up view), then out by the gate again.
+     startTab: a closet tab id ("rides" from the Ride Shop: the kid comes back out at the shop). */
+  async function openCloset(startTab) {
     if (mode !== "hub") return; mode = "closet";
-    const p = SD.save.player;
+    const p = SD.save.player, back = startTab === "rides" && SD.Town.PLACES.rideshop ? "rideshop" : "home";
+    startTab = typeof startTab === "string" ? startTab : undefined;
     await UI.fade(true);
     SD.Town.exit(); $("dock").hidden = true; $("hud").hidden = true; UI.setGradePill(null);
     SD.Hub.enter(kid, () => {}, { noSigns: true }); E.pointerHandler = null;
     kid.place(SD.Hub.KID_HOME[0], SD.Hub.KID_HOME[1], 0); closeup();
     UI.openCreator({
-      kid, player: p,
-      onDone(d) { p.look = SD.Kid.normLook(d); SD.save.persist(); kid.react("cheer"); UI.toast("Looking good!"); setTimeout(() => enterHub(p, false, "home"), 600); },
-      onCancel() { kid.setLook(p.look); enterHub(p, false, "home"); }
+      kid, player: p, startTab,
+      onDone(d) { p.look = SD.Kid.normLook(d); SD.save.persist(); kid.react("cheer"); UI.toast("Looking good!"); setTimeout(() => enterHub(p, false, back), 600); },
+      onCancel() { kid.setLook(p.look); enterHub(p, false, back); }
     });
     await UI.fade(false);
-    A.say("Pick your clothes.");
+    A.say(startTab === "rides" ? UI.ridesSay() : "Pick your clothes.");
   }
 
   /* ---------- Games ---------- */

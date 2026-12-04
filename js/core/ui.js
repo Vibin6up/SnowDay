@@ -32,9 +32,14 @@
     (list || []).forEach((a) => { const b = document.createElement("button"); b.className = "btn " + (a.kind || "white"); b.textContent = a.label; b.onclick = () => { A.sfx.tap(); a.onClick(); }; box.appendChild(b); });
     box.hidden = !(list && list.length);
   };
-  UI.confirm = function (head, text, yes) {
+  /** Yes / no dialog. o = { no: label ("Keep playing"), kind: yes button color ("red" | "green"), pic: html above the head }. */
+  UI.confirm = function (head, text, yes, o) {
+    o = o || {};
     return new Promise((r) => {
       $("cfHead").textContent = head; $("cfText").textContent = text; $("cfYes").textContent = yes || "Leave";
+      $("cfNo").textContent = o.no || "Keep playing"; $("cfYes").className = "btn " + (o.kind || "red");
+      const pic = $("cfPic"); if (pic) { pic.innerHTML = o.pic || ""; pic.hidden = !o.pic; }
+      $("confirm").classList.toggle("has-pic", !!o.pic);
       $("confirm").hidden = false;
       $("cfYes").onclick = () => { $("confirm").hidden = true; r(true); };
       $("cfNo").onclick = () => { $("confirm").hidden = true; r(false); };
@@ -103,15 +108,17 @@
       { kind: "thumbs", key: "hat", label: "Hat", frame: "head", opts: LOOK.hats },
       { kind: "thumbs", key: "scarf", label: "Scarf", frame: "bust", opts: LOOK.scarves },
       { kind: "swatch", key: "mittens", label: "Mittens", colors: LOOK.mittens },
-      { kind: "note", text: "Hats and scarves use your trim color (Clothes)." }] }
+      { kind: "note", text: "Hats and scarves use your trim color (Clothes)." }] },
+    rides: { label: "Rides", say: "Rides make you faster in town! Use your coins to buy one. Each ride is faster than the one before.", view: "ride", rows: [{ kind: "rides" }] }
   };
+  UI.ridesSay = () => PAGES.rides.say;
   /* Where the camera sits for each page: [height it looks at, distance]. The kid stays left of the panel. */
-  const VIEWS = { body: [1.38, 6.6], top: [1.85, 4.3], head: [2.14, 3.5], face: [2.12, 3.0] };
+  const VIEWS = { body: [1.38, 6.6], top: [1.85, 4.3], head: [2.14, 3.5], face: [2.12, 3.0], ride: [1.15, 7.4] };
   function frameKid(snap) {
     const E = SD.E, p = C.kid.root.position, v = VIEWS[PAGES[C.tab].view || "body"], wide = window.innerWidth / window.innerHeight > 1.15, d = v[1];
     if (wide) { const off = d * 0.266; E.setCamera([p.x + off, v[0] + 0.12 + d * 0.065, p.z + d], [p.x + off, v[0], p.z], snap); }
     else E.setCamera([p.x, v[0] + d * 0.17, p.z + d * 1.06], [p.x, v[0] - d * 0.17, p.z], snap);
-    C.kid.faceTo(0); C.view = C.tab;
+    C.kid.faceTo(rideTurn()); C.view = C.tab;
   }
   let C = null; // { draft, tabs, tab, kid, onDone, onCancel, editing }
 
@@ -121,16 +128,17 @@
    */
   UI.openCreator = function (o) {
     const editing = !!o.player;
-    C = { editing, kid: o.kid, onDone: o.onDone, onCancel: o.onCancel,
-      tabs: editing ? ["clothes", "extras", "hair", "face", "me"] : ["name", "grade", "me", "face", "hair", "clothes", "extras"], touched: {},
+    C = { editing, kid: o.kid, player: o.player || null, onDone: o.onDone, onCancel: o.onCancel, rideView: null, shownRide: undefined,
+      tabs: editing ? ["clothes", "extras", "hair", "face", "me"].concat(SD.Rides ? ["rides"] : []) : ["name", "grade", "me", "face", "hair", "clothes", "extras"], touched: {},
       draft: Object.assign({ name: editing ? o.player.name : "", grade: 3, subject: "both" }, editing ? o.player.look : o.kid.look) };
-    C.tab = o.startTab || C.tabs[0];
+    C.tab = C.tabs.includes(o.startTab) ? o.startTab : C.tabs[0];
+    if (editing) C.rideView = SD.save.rideOf(o.player);
     $("createTitle").textContent = editing ? "Change your look" : "Get ready for the snow";
     const T = $("ctabs"); T.innerHTML = "";
     C.tabs.forEach((id) => { const b = document.createElement("button"); b.className = "tab"; b.dataset.tab = id; b.setAttribute("role", "tab"); b.textContent = PAGES[id].label; b.onclick = () => { A.sfx.tap(); C.tab = id; renderPage(); A.say(PAGES[id].say); }; T.appendChild(b); });
     $("create").hidden = false; renderPage();
   };
-  UI.closeCreator = function () { $("create").hidden = true; C = null; };
+  UI.closeCreator = function () { $("create").hidden = true; $("cpages").dataset.tab = ""; C = null; };
 
   const REACT = { type: "hop", hairStyle: "hop", hat: "hop", jacketStyle: "spin", jacket: "spin", scarf: "spin", pants: "hop", boots: "hop" };
   function setVal(key, v) {
@@ -143,10 +151,11 @@
     renderPage();
   }
   function renderPage() {
-    const page = PAGES[C.tab], box = $("cpages"); box.innerHTML = "";
+    const page = PAGES[C.tab], box = $("cpages"), keep = box.dataset.tab === C.tab ? box.scrollTop : 0; box.innerHTML = ""; box.dataset.tab = C.tab;
     document.querySelectorAll("#ctabs .tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === C.tab)));
     const wrap = document.createElement("div"); wrap.className = "cpage cpage-" + C.tab; box.appendChild(wrap);
     if (C.view !== C.tab) frameKid(false);
+    showRide();
     page.rows.forEach((row) => {
       if (row.label) { const h = document.createElement("h3"); h.className = "group-lbl"; h.textContent = row.label; wrap.appendChild(h); }
       if (row.kind === "name") {
@@ -172,6 +181,8 @@
           const cv = document.createElement("canvas"); SD.Kid.snapInto(cv, look, row.frame, row.big ? 320 : 128); b.appendChild(cv);
           const s = document.createElement("span"); s.textContent = label; b.appendChild(s); b.onclick = () => setVal(row.key, v); R.appendChild(b);
         });
+      } else if (row.kind === "rides") {
+        renderRides(wrap);
       } else if (row.kind === "note") {
         const n = document.createElement("p"); n.className = "c-note"; n.textContent = row.text; wrap.appendChild(n);
       } else if (row.kind === "swatch") {
@@ -182,7 +193,107 @@
     const last = C.tabs.indexOf(C.tab) === C.tabs.length - 1;
     $("createGo").textContent = C.editing ? "Save" : last ? "Let’s go!" : "Next";
     $("createBack").textContent = C.editing ? "Cancel" : "Back";
+    box.scrollTop = keep;   // a tap that re-draws the page keeps it where it was
   }
+  /* ---------- Rides (closet only): a ladder from boots to the snowmobile; prices and speeds come from SD.Rides ---------- */
+  const NUM_SAY = ["", "one", "two", "three", "four", "five", "six"];
+  /** Kid-friendly speed words: [short label, spoken]. */
+  function fastWords(sp) {
+    if (sp >= 1.95) { const n = Math.round(sp * 10) / 10; return [`${n}x faster!`, `${n === 2 ? "Two" : n} times faster!`]; }
+    if (sp >= 1.45) return ["Super fast!", "Super fast!"];
+    if (sp >= 1.25) return ["Even faster!", "Even faster!"];
+    if (sp > 1.01) return ["A bit faster", "A little bit faster."];
+    return ["Walking speed", "Walking speed."];
+  }
+  function rideList() { return SD.Rides && Array.isArray(SD.Rides.LIST) ? SD.Rides.LIST : []; }
+  function rideName(id) { const r = SD.Rides && SD.Rides.get && SD.Rides.get(id); return r ? r.name : U.cap(String(id)); }
+  /** "on" (wearing) | "owned" | "locked" (needs the ride before it) | "poor" (not enough coins) | "buy". */
+  function rideState(r, p) {
+    const S = SD.save;
+    if (S.rideOf(p) === r.id) return "on";
+    if (S.ownsRide(r.id, p)) return "owned";
+    if (r.needs && !S.ownsRide(r.needs, p)) return "locked";
+    return p.coins < (r.price || 0) ? "poor" : "buy";
+  }
+  function rideSay(r, p) {
+    const st = rideState(r, p), f = fastWords(r.speed || 1)[1];
+    const tail = st === "on" ? "You have it on." : st === "owned" ? "It’s yours! Tap Wear to use it." : st === "locked" ? `Get ${rideName(r.needs)} first!`
+      : st === "poor" ? `It costs ${r.price} coins. You need ${r.price - p.coins} more coins. Play games to earn coins!` : `It costs ${r.price} coins.`;
+    return `${r.name}. ${f} ${tail}`;
+  }
+  function ridePic(r, size) {
+    let src = null; try { src = SD.Rides && SD.Rides.thumb ? SD.Rides.thumb(r.id, size || 168) : null; } catch (e) { src = null; }
+    return src ? `<img alt="" src="${src}">` : `<span class="ride-em" aria-hidden="true">${r.icon || "❄️"}</span>`;
+  }
+  /** On the Rides tab a kid on a ride turns three-quarters toward the panel: the board / sled shows side on. */
+  function rideTurn() { return C && C.tab === "rides" && C.shownRide && C.shownRide !== "boots" ? 0.62 : 0; }
+  /** The closet kid wears the previewed ride on the Rides tab and the equipped one on every other tab. */
+  function showRide() {
+    if (!C || !C.editing || !C.kid || typeof C.kid.setRide !== "function") return;
+    const want = C.tab === "rides" ? C.rideView || SD.save.rideOf(C.player) : SD.save.rideOf(C.player);
+    if (want === C.shownRide) return;
+    C.shownRide = want;
+    try { C.kid.setRide(want === "boots" ? null : want); } catch (e) { console.error(e); }
+    if (C.view === C.tab) C.kid.faceTo(rideTurn());
+  }
+  function renderRides(wrap) {
+    const p = C.player, list = rideList(), maxSp = list.reduce((m, r) => Math.max(m, r.speed || 1), 1);
+    const head = document.createElement("div"); head.className = "ride-head";
+    head.innerHTML = `<p class="ride-lead">Rides make you <b>faster</b> in town!</p><span class="ride-coins" id="rideCoins"><span class="coin" aria-hidden="true"></span>${p.coins}</span>`;
+    wrap.appendChild(head);
+    const L = document.createElement("ol"); L.className = "ride-ladder"; wrap.appendChild(L);
+    list.forEach((r, i) => {
+      const st = rideState(r, p), sp = r.speed || 1, fw = fastWords(sp), li = document.createElement("li");
+      li.className = "ride st-" + st + (C.rideView === r.id ? " viewing" : "");
+      const pips = list.map((_, k) => `<i class="pip${k <= i ? " on" : ""}"></i>`).join("");
+      const price = st === "on" || st === "owned" ? "" : `<span class="ride-price"><span class="coin" aria-hidden="true"></span>${r.price}</span>`;
+      let act;
+      if (st === "on") act = `<span class="ride-tag on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4L18 8"/></svg>Wearing</span>`;
+      else if (st === "owned") act = `<button class="btn white small ride-btn" data-act="wear">Wear</button>`;
+      else if (st === "buy") act = `<button class="btn green small ride-btn" data-act="buy">Buy</button>`;
+      else if (st === "locked") act = `<button class="ride-tag lock" data-act="info"><span aria-hidden="true">🔒</span>Get ${esc(rideName(r.needs))} first!</button>`;
+      else act = `<button class="ride-tag need" data-act="info">Need ${r.price - p.coins} more <span class="coin" aria-hidden="true"></span></button>`;
+      li.innerHTML = `<button class="ride-main" data-act="view" aria-label="${esc(r.name)}. ${esc(fw[0])}">
+          <span class="ride-step" aria-hidden="true">${i + 1}</span>
+          <span class="ride-pic">${ridePic(r)}</span>
+          <span class="ride-info"><span class="ride-name">${esc(r.name)}</span>
+            <span class="ride-speed"><span class="pips" aria-hidden="true">${pips}</span><span class="ride-fast">${esc(fw[0])}</span></span>
+            <span class="ride-bar" aria-hidden="true"><i style="width:${Math.round(100 * (0.18 + 0.82 * (sp - 1) / Math.max(0.01, maxSp - 1)))}%"></i></span></span>
+        </button>
+        <div class="ride-act">${price}${act}</div>`;
+      li.querySelectorAll("[data-act]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); rideTap(r, b.dataset.act); }));
+      L.appendChild(li);
+    });
+    if (!list.length) wrap.appendChild(Object.assign(document.createElement("p"), { className: "c-note", textContent: "The Ride Shop is getting ready. Come back soon!" }));
+  }
+  async function rideTap(r, act) {
+    if (!C || C.busy) return;
+    const p = C.player, S = SD.save; A.unlock();
+    if (act === "view" || act === "info") {
+      A.sfx.tap(); const was = C.rideView; C.rideView = r.id; renderPage(); A.say(rideSay(r, p), true);
+      if (was !== r.id && C.kid.react) C.kid.react("hop");
+      return;
+    }
+    if (act === "wear") {
+      A.sfx.tap(); S.equipRide(r.id); C.rideView = r.id; renderPage(); C.kid.react && C.kid.react("hop");
+      A.say(`${r.name}. ${fastWords(r.speed || 1)[1]}`, true); return;
+    }
+    if (act !== "buy") return;
+    A.sfx.tap(); C.rideView = r.id; renderPage();
+    const head = `Buy ${r.name} for ${r.price} coins?`;
+    A.say(head, true);
+    C.busy = true;
+    const yes = await UI.confirm(head, `You will have ${p.coins - r.price} coins left.`, "Yes!", { no: "Not yet", kind: "green", pic: `<span class="cf-ride">${ridePic(r, 200)}</span>` });
+    if (C) C.busy = false;
+    if (!C || C.player !== p) return;
+    if (!yes) { A.hush(); return; }
+    if (!S.buy("ride:" + r.id, r.price)) { A.sfx.wrong(); UI.toast("Not enough coins yet!"); renderPage(); return; }
+    A.sfx.buy(); S.equipRide(r.id); C.rideView = r.id; UI.setCoins(p.coins, true); renderPage();
+    const chip = $("rideCoins"); if (chip) chip.classList.add("pop");
+    C.kid.react && C.kid.react("cheer");
+    UI.toast(`You got ${r.name}!`); A.say(`You got ${r.name}! ${fastWords(r.speed || 1)[1]}`, true);
+  }
+
   function typeKey(L) {
     A.unlock(); A.sfx.tap();
     if (L === "Erase") C.draft.name = C.draft.name.slice(0, -1);

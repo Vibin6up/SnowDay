@@ -40,6 +40,11 @@
     return out;
   }
 
+  function normEquip(e) {
+    const out = Object.assign({}, obj(e));
+    if (out.ride != null && (typeof out.ride !== "string" || out.ride === "boots")) delete out.ride;
+    return out;
+  }
   function normPlayer(p) {
     p = p || {};
     const stats = obj(p.stats);
@@ -51,8 +56,8 @@
       lockedByTeacher: !!p.lockedByTeacher,
       look: SD.Kid.normLook(p.look),
       coins: Math.max(0, Math.floor(+p.coins || 0)),
-      owned: Array.isArray(p.owned) ? p.owned.slice() : [],     // shop item ids (shop comes later)
-      equip: Object.assign({}, obj(p.equip)),                    // slot -> item id
+      owned: Array.isArray(p.owned) ? p.owned.filter((x, i, a) => typeof x === "string" && a.indexOf(x) === i) : [],   // shop item ids ("ride:skis", ...)
+      equip: normEquip(p.equip),                                 // slot -> item id (equip.ride = a ride id; missing = boots)
       stats: {
         plays: Object.assign({}, obj(stats.plays)), best: Object.assign({}, obj(stats.best)),
         skills: Object.assign({}, obj(stats.skills)), daily: normDaily(stats.daily)
@@ -124,6 +129,31 @@
     p.coins = Math.max(0, p.coins + n);
     if (n > 0) today(p).coins += n;
     touch(p); S.persist(); return p.coins;
+  };
+  /**
+   * Shop purchase for the current player: itemId (e.g. "ride:skis") for price coins. Returns true when bought.
+   * False when there is no player, not enough coins, or it is already owned. Spending never touches the daily
+   * earned-coins rollup (that counts coins earned only).
+   */
+  S.buy = function (itemId, price) {
+    const p = S.player; if (!p || !itemId) return false;
+    price = Math.max(0, Math.round(+price || 0));
+    if (p.owned.includes(itemId) || p.coins < price) return false;
+    p.coins -= price; p.owned.push(String(itemId));
+    touch(p); S.persist(); return true;
+  };
+  /** Does player p (default: current) own ride id? Boots (and no ride) are always owned. */
+  S.ownsRide = function (id, p) {
+    p = p || S.player;
+    return !id || id === "boots" || !!(p && p.owned.includes("ride:" + id));
+  };
+  /** The ride player p (default: current) has on: a ride id, "boots" when none. */
+  S.rideOf = function (p) { p = p || S.player; const r = p && p.equip && p.equip.ride; return r && S.ownsRide(r, p) ? r : "boots"; };
+  /** Put on a ride the player owns ("boots" = on foot). Persists. Returns true when equipped. */
+  S.equipRide = function (id) {
+    const p = S.player; if (!p || !S.ownsRide(id, p)) return false;
+    if (!id || id === "boots") delete p.equip.ride; else p.equip.ride = id;
+    touch(p); S.persist(); return true;
   };
   /** Called by SD.Q.record. right = first try correct; ms = response time (card open to first tap), optional. */
   S.recordAnswer = function (skill, right, ms) {

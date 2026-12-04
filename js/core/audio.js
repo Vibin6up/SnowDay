@@ -13,6 +13,8 @@
  *   SD.A.autoMusic(on)       pick the mood from SD.App.mode + the running game (default on)
  *   SD.A.musicVolume(v?)     get/set the music level 0..1 (default settings.musicVolume or 0.35; sfx are 1)
  *   SD.A.musicStats()        {mood, notes, notesPerSec, peakVoices, persistentVoices} for CPU checks
+ *   SD.A.rideHum(speed01)    soft snowmobile engine hum; call every frame while riding (0..1 = still..full speed).
+ *                            0, or no call for 0.3 s, fades it out. Silent when sound is off; ducks under speech.
  *   SD.A.renderMood(name, s) / SD.A.renderSfx(name)  offline renders -> Promise {peak, rms, ...} (tests)
  *   Settings read: sound (sfx), music (false = off), musicVolume (number), readAloud, voiceName, speechRate.
  *   Music ducks while read-aloud speaks and fades (context suspends) while the tab is hidden.
@@ -212,7 +214,14 @@
       bell(1760, 0.45, 0.04, 0.3, 2, 1);
     },
     ding() { const k = vary(0.012); bell(1320 * k, 1.0, 0.08, 0, 3.5, 1.3); tn(at(), "sine", 2640 * k, 0, 0.4, 0.02, G.sfx); },
-    chime() { const k = vary(0.012); bell(1047 * k, 0.8, 0.06, 0, 2, 1); bell(1568 * k, 0.9, 0.05, 0.09, 2, 1); }
+    chime() { const k = vary(0.012); bell(1047 * k, 0.8, 0.06, 0, 2, 1); bell(1568 * k, 0.9, 0.05, 0.09, 2, 1); },
+    buy() {                                      // shop "cha-ching": two drawer clicks, the register bell, a sparkle
+      const k = vary(0.01);
+      [0, 0.09].forEach((d, i) => { nz(at(d), 0.05, 0.09, "bandpass", (i ? 3400 : 2600) * k, 0, G.sfx, 3); tn(at(d), "square", (i ? 1568 : 1175) * k, 0, 0.06, 0.03, G.sfx, 0.002, 3000); });
+      [2093, 2637, 3136].forEach((f) => bell(f * k, 1.1, 0.05, 0.2, 3.5, 1.6));
+      tn(at(0.2), "triangle", 1047 * k, 0, 0.5, 0.05, G.sfx, 0.004);
+      [1568, 2093, 2637, 3136, 4186].forEach((f, i) => bell(f * k, 0.45, 0.026, 0.42 + i * 0.06, 4, 1.1, (i - 2) * 0.3));
+    }
   };
   SFX.click = SFX.tap; SFX.swoosh = SFX.whoosh; SFX.thud = SFX.bump;
   A.sfx = {};
@@ -424,6 +433,46 @@
     if (key === sceneKey) return;
     sceneKey = key; A.music(mode === "game" ? (MOODS[id] ? id : "cozy") : "cozy");
   }
+  /* ---------- Snowmobile hum (persistent voice while riding; built on first use, torn down after idling) ---------- */
+  let hum = null, humLast = 0, humWant = 0, humAvg = 0;
+  function humBuild() {
+    const t = ctx.currentTime, h = { o1: ctx.createOscillator(), o2: ctx.createOscillator(), lfo: ctx.createOscillator(), lg: ctx.createGain(), am: ctx.createGain(), lp: ctx.createBiquadFilter(), g: ctx.createGain() };
+    h.o1.type = "sawtooth"; h.o2.type = "square"; h.lfo.type = "sine";
+    h.o1.frequency.value = 52; h.o2.frequency.value = 26.3; h.lfo.frequency.value = 16;
+    h.lp.type = "lowpass"; h.lp.Q.value = 2.2; h.lp.frequency.value = 320;
+    h.am.gain.value = 0.75; h.lg.gain.value = 0.25; h.lfo.connect(h.lg); h.lg.connect(h.am.gain);   // two-stroke putter
+    const m2 = gain(ctx, 0.5); h.o1.connect(h.am); h.o2.connect(m2); m2.connect(h.am);
+    h.am.connect(h.lp); h.lp.connect(h.g); h.g.gain.setValueAtTime(0, t); h.g.connect(G.sfx);
+    [h.o1, h.o2, h.lfo].forEach((o) => o.start(t));
+    return h;
+  }
+  function humStop() { if (!hum) return; const h = hum; hum = null; try { h.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); [h.o1, h.o2, h.lfo].forEach((o) => o.stop(ctx.currentTime + 0.4)); } catch (e) {} }
+  /** speed01: 0 = standing still (fades out), 1 = full snowmobile speed. Call each frame while riding. */
+  A.rideHum = function (speed01) {
+    humWant = Math.max(0, Math.min(1, +speed01 || 0)); humLast = performance.now();
+    if (!ctx || !G || ctx.state !== "running") return;
+    if (!live()) { humStop(); return; }
+    if (humWant > 0.02 && !hum) hum = humBuild();
+    if (hum) humSet();
+  };
+  function humSet() {
+    const now = ctx.currentTime, x = humWant; humAvg += (x - humAvg) * 0.15;
+    const v = x > 0.02 ? (0.02 + 0.045 * humAvg) * (ducked ? 0.3 : 1) : 0;
+    hum.g.gain.setTargetAtTime(v, now, x > 0.02 ? 0.08 : 0.18);
+    hum.o1.frequency.setTargetAtTime(52 + 46 * humAvg, now, 0.12); hum.o2.frequency.setTargetAtTime(26.3 + 23 * humAvg, now, 0.12);
+    hum.lp.frequency.setTargetAtTime(300 + 520 * humAvg, now, 0.12); hum.lfo.frequency.setTargetAtTime(14 + 16 * humAvg, now, 0.12);
+    if (x <= 0.02) humAvg *= 0.8;
+  }
+  function humTick() {   // every 100 ms: fade when the town stopped calling, stop the voice after ~1 s of quiet
+    if (!hum) return;
+    const t = performance.now();
+    if (!live() || t - humLast > 300) humWant = 0;
+    humSet();
+    if (humWant > 0.02) hum.idleT = 0;
+    else if (!hum.idleT) hum.idleT = t;
+    else if (t - hum.idleT > 1200) humStop();
+  }
+
   function speaking() {
     let sp = false; try { sp = "speechSynthesis" in window && speechSynthesis.speaking && !speechSynthesis.paused; } catch (e) {}
     const now = Date.now(); if (sp) lastSpeak = now;
@@ -435,6 +484,7 @@
     if (!ctx || !G) return;
     const now = ctx.currentTime, d = speaking();
     if (d !== ducked) { ducked = d; G.mDuck.gain.setTargetAtTime(d ? 0.2 : 1, now, d ? 0.06 : 0.35); }
+    humTick();
     const lvl = musicLevel();
     if (lvl !== lastLvl) { G.mVol.gain.setTargetAtTime(lvl, now, lastLvl < 0 ? 0.3 : 0.12); lastLvl = lvl; }
     if ((cur ? cur.name : null) !== want) switchMusic();
