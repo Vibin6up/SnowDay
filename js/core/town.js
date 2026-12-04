@@ -24,7 +24,7 @@
   const box = (w, h, d) => new T3.BoxGeometry(w, h, d), ball = (r, a, b) => new T3.SphereGeometry(r, a || 8, b || 6),
     dome = (r, a, b) => new T3.SphereGeometry(r, a || 10, b || 5, 0, Math.PI * 2, 0, Math.PI / 2),
     cyl = (r1, r2, h, n) => new T3.CylinderGeometry(r1, r2, h, n || 8), cone = (r, h, n) => new T3.ConeGeometry(r, h, n || 8);
-  const SNOW_LO = 0xcfe0f5, SNOW_HI = 0xeef4fc, WOOD = 0x9a6a3e, WOOD_D = 0x6e4627, TRIM = 0xf6f1e7, IRON = 0x34405c, GOLD = 0xffcf4a;
+  const SNOW_LO = 0xbcd2f2, SNOW_HI = 0xeef4fc, WOOD = 0x9a6a3e, WOOD_D = 0x6e4627, TRIM = 0xf6f1e7, IRON = 0x34405c, GOLD = 0xffcf4a;
   const snowPart = (g, p, s, r) => ({ g, c: SNOW_LO, c2: SNOW_HI, p, s, r });
   const VM = () => E.vmat({ sparkle: true }), GLOW = () => E.basic(0xffffff, { vertexColors: true });
   let seed = 11; const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; const t = seed / 2147483647; return a == null ? t : a + t * (b - a); };
@@ -38,9 +38,9 @@
     home: { id: "home", name: "My house", icon: "🏠", ent: [0, -6.6], dir: [0, -1] },
     snowball: { id: "snowball", ent: [-14, 9.2], dir: [0, 1], arch: 2.6, sign: [-17.4, 10.6] },
     snowman: { id: "snowman", ent: [-33, -6.4], dir: [0, -1], arch: 2.4, sign: [-29.7, -7.4] },
-    sled: { id: "sled", ent: [30.6, -8], dir: [1, 0], arch: 2.9, sign: [33.6, -5.3] },
-    fishing: { id: "fishing", ent: [16.6, 16.4], dir: n2(1, 1), arch: 2.5, sign: [14.6, 19.6] },
-    cocoa: { id: "cocoa", ent: [12, 6.3], dir: [0, 1], sign: [8.6, 7.6] }
+    sled: { id: "sled", ent: [30.6, -8], dir: [1, 0], arch: 2.9, sign: [32.3, -11.7] },
+    fishing: { id: "fishing", ent: [16.6, 16.4], dir: n2(1, 1), arch: 2.5, sign: [14.6, 19.6], face: [5.5, 16.5], swing: 1.25 },
+    cocoa: { id: "cocoa", ent: [12, 6.3], dir: [0, 1], sign: [8.4, 7.4], face: [3, -7] }
   };
   Town.PLACES = PLACES;
   const GAME_IDS = ["snowball", "snowman", "sled", "fishing", "cocoa"];
@@ -120,10 +120,10 @@
   function pathLen(x, z, path) { let d = 0; path.forEach((p) => { d += Math.hypot(p.x - x, p.z - z); x = p.x; z = p.z; }); return d; }
 
   /* ---------------- Baker: static props -> a few merged meshes per map chunk ---------------- */
-  const CHUNK = 30, M4 = new T3.Matrix4(), Mb = new T3.Matrix4(), V3 = new T3.Vector3(), Q4 = new T3.Quaternion(), EU = new T3.Euler(), SC = new T3.Vector3();
+  const CHUNK = 20, M4 = new T3.Matrix4(), Mb = new T3.Matrix4(), V3 = new T3.Vector3(), Q4 = new T3.Quaternion(), EU = new T3.Euler(), SC = new T3.Vector3();
   function Baker(keep) {
     const bins = new Map();
-    const bin = (mat, x, z, order) => { const k = mat.uuid + "|" + Math.floor(x / CHUNK) + "|" + Math.floor(z / CHUNK); let b = bins.get(k); if (!b) bins.set(k, b = { mat, parts: [], order: order || 0 }); return b.parts; };
+    const bin = (mat, x, z, order) => { const cs = mat.userData.chunk || CHUNK, k = mat.uuid + "|" + Math.floor(x / cs) + "|" + Math.floor(z / cs); /* tiny things (lights) share bigger chunks: fewer draw calls */ let b = bins.get(k); if (!b) bins.set(k, b = { mat, parts: [], order: order || 0 }); return b.parts; };
     const B = {
       /** Parts (E.merge format, local coords) placed at x, z with rotation ry and scale s. */
       parts(mat, list, x, z, ry, s, y) {
@@ -186,15 +186,15 @@
   }
   /** Cheap picket fence along x (same colors as S.fence, a third of the triangles). */
   function fenceParts(len) {
-    const n = Math.max(2, Math.round(len / 1.3) + 1), P = [];
-    for (let i = 0; i < n; i++) { const x = -len / 2 + i * len / (n - 1); P.push({ g: box(0.2, 1.25, 0.2), c: 0x5f3d24, c2: WOOD, p: [x, 0.62, 0] }, snowPart(cone(0.2, 0.2, 4), [x, 1.33, 0], [1, 1, 1], [0, Math.PI / 4, 0]), snowPart(cone(0.42, 0.16, 6), [x, 0.07, 0])); }
+    const n = Math.max(2, Math.round(len / 1.6) + 1), P = [];
+    for (let i = 0; i < n; i++) { const x = -len / 2 + i * len / (n - 1); P.push({ g: box(0.2, 1.25, 0.2), c: 0x5f3d24, c2: WOOD, p: [x, 0.62, 0] }, snowPart(new T3.ConeGeometry(0.2, 0.2, 4, 1, true), [x, 1.33, 0], [1, 1, 1], [0, Math.PI / 4, 0]), snowPart(new T3.ConeGeometry(0.42, 0.16, 5, 1, true), [x, 0.07, 0])); }
     [0.48, 0.95].forEach((y) => P.push({ g: box(len, 0.15, 0.09), c: 0x8d5c36, p: [0, y, 0.02] }, snowPart(box(len - 0.3, 0.07, 0.13), [0, y + 0.1, 0.02])));
     return P;
   }
   /** Background pine for the woods around town: about 100 triangles (S.tree is ~650). */
   function farTree() {
     const P = [{ g: cyl(0.2, 0.28, 1.0, 5), c: 0x5d3822, p: [0, 0.5, 0] }];
-    [[1.55, 1.7, 1.35], [1.2, 1.45, 2.3], [0.85, 1.25, 3.15]].forEach(([r, h, y], i) => { P.push({ g: cone(r, h, 7), c: i % 2 ? 0x379068 : 0x3f9c70, c2: 0x1c5540, p: [0, y, 0], r: [0, i * 0.6, 0] }, { g: cone(r * 0.62, h * 0.5, 7), c: 0xd6e6f8, c2: 0xffffff, p: [0, y + h * 0.27, 0], r: [0, i * 0.6, 0] }); });
+    [[1.55, 1.7, 1.35], [1.2, 1.45, 2.3], [0.85, 1.25, 3.15]].forEach(([r, h, y], i) => { P.push({ g: new T3.ConeGeometry(r, h, 6, 1, true), c: i % 2 ? 0x379068 : 0x3f9c70, c2: 0x1c5540, p: [0, y, 0], r: [0, i * 0.6, 0] }, { g: new T3.ConeGeometry(r * 0.62, h * 0.5, 6, 1, true), c: 0xd6e6f8, c2: 0xffffff, p: [0, y + h * 0.27, 0], r: [0, i * 0.6, 0] }); });   // open cones: nobody sees them from below
     return P;
   }
   /** Entrance arch spanning x (walk through along z), in the game's color. */
@@ -202,17 +202,8 @@
     const P = [], L = [], R = 1.9, lights = [0xff5a5a, 0xffd34d, 0x5fdc7a, 0x5ab8ff];
     [-1, 1].forEach((s) => P.push({ g: cyl(0.2, 0.25, 3.2, 8), c: WOOD_D, c2: WOOD, p: [s * R, 1.6, 0] }, snowPart(dome(0.5, 8, 3), [s * R, 0, 0], [1, 0.4, 1]), { g: box(0.52, 0.5, 0.52), c: col, p: [s * R, 3.05, 0] }));
     P.push({ g: new T3.TorusGeometry(R, 0.24, 6, 12, Math.PI), c: col, p: [0, 3.2, 0] });
-    for (let i = 0; i <= 8; i++) { const a = Math.PI * i / 8, x = Math.cos(a) * R, y = 3.2 + Math.sin(a) * R; if (i > 0 && i < 8) P.push(snowPart(ball(0.34, 6, 4), [x * 1.04, y + 0.2 * Math.sin(a), 0], [1.25, 0.5, 0.95], [0, 0, a - Math.PI / 2])); L.push({ g: ball(0.11, 5, 3), c: lights[i % 4], p: [x * 0.87, 3.2 + Math.sin(a) * R * 0.87, 0.2] }); }
+    for (let i = 0; i <= 8; i++) { const a = Math.PI * i / 8, x = Math.cos(a) * R, y = 3.2 + Math.sin(a) * R; if (i > 0 && i < 8) P.push(snowPart(ball(0.34, 5, 3), [x * 1.04, y + 0.2 * Math.sin(a), 0], [1.25, 0.5, 0.95], [0, 0, a - Math.PI / 2])); L.push({ g: ball(0.11, 4, 2), c: lights[i % 4], p: [x * 0.87, 3.2 + Math.sin(a) * R * 0.87, 0.2] }); }
     return { P, L };
-  }
-  function pinTex(icon, col) {
-    const t = E.canvasTex(160, 200, (g) => {
-      g.fillStyle = "#1d2b4f"; g.beginPath(); g.moveTo(80, 196); g.lineTo(46, 130); g.lineTo(114, 130); g.closePath(); g.fill();
-      g.beginPath(); g.arc(80, 80, 76, 0, 7); g.fill();
-      const gr = g.createLinearGradient(0, 10, 0, 150); gr.addColorStop(0, "#ffffff"); gr.addColorStop(1, U.hex(col)); g.fillStyle = gr; g.beginPath(); g.arc(80, 80, 66, 0, 7); g.fill();
-      g.font = '84px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(icon, 80, 86);
-    });
-    t.minFilter = T3.LinearFilter; t.generateMipmaps = false; return t;
   }
   function tagTex(name) {
     const t = E.canvasTex(256, 64, (g) => {
@@ -232,25 +223,83 @@
     }
   }
 
+  /* ---------------- Ground markings: the street and the paths (soft-edged, 2 draw calls) ---------------- */
+  const PATHS = [   // x, z, width, length, rotation, meets the street
+    [0, -8.3, 2.8, 7.8, 0, 1], [-20, -8.3, 2.3, 7.6, 0, 1], [20, -8.3, 2.3, 7.6, 0, 1], [33, 7.2, 2.3, 5.6, 0, 1], [-38, 7.2, 2.3, 5.6, 0, 1],
+    [-14, 10.6, 3.3, 13.2, 0, 1], [-33, -9.5, 3.2, 11, 0, 1], [12, 6.3, 4, 4.8, 0, 1], [30.75, -7.2, 7.6, 6, 0, 1], [-1, 9, 3.3, 10, 0, 1], [16.1, 12, 2.6, 10.4, 0.113, 0]];
+  const hash = (i) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
+  /** Flat quads [x, z, width, length, rotation, y, v-repeat] in one mesh; u runs across, v along. */
+  function flat(list, tex, order) {
+    const pos = [], uv = [], idx = [];
+    list.forEach(([x, z, w, l, ry, y, vr]) => {
+      const c = Math.cos(ry), sn = Math.sin(ry), b = pos.length / 3;
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, k]) => { const lx = a * w / 2, lz = k * l / 2; pos.push(x + lx * c + lz * sn, y, z - lx * sn + lz * c); uv.push((a + 1) / 2, (k + 1) / 2 * vr); });
+      idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
+    });
+    const g = new T3.BufferGeometry(); g.setAttribute("position", new T3.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new T3.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.userData.shared = true;
+    const mat = new T3.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }); mat.userData.shared = true;
+    const m = new T3.Mesh(g, mat); m.renderOrder = order; m.matrixAutoUpdate = false; return m;
+  }
+  const mip = (t) => { t.generateMipmaps = true; t.minFilter = T3.LinearMipmapLinearFilter; t.anisotropy = Math.min(8, E.renderer.capabilities.getMaxAnisotropy()); return t; };
+  /** The street: 10.2 units across (canvas x), one 11.25-unit tile along (canvas y, repeats). */
+  function roadTex() {
+    const CW = 256, CH = 512, ux = CW / 10.2;
+    const t = E.canvasTex(CW, CH, (g) => {
+      g.clearRect(0, 0, CW, CH);
+      const wob = (y, k) => (Math.sin(y / CH * Math.PI * 4 + k) * 0.16 + Math.sin(y / CH * Math.PI * 10 + k * 2.3) * 0.09 + Math.sin(y / CH * Math.PI * 22 + k * 5) * 0.04) * ux;
+      const body = (inset, fill) => { g.beginPath(); for (let y = -8; y <= CH + 8; y += 8) g.lineTo(inset * ux + wob(y, 1), y); for (let y = CH + 8; y >= -8; y -= 8) g.lineTo(CW - inset * ux + wob(y, 4), y); g.closePath(); g.fillStyle = fill; g.fill(); };
+      for (let k = 0; k < 7; k++) body(0.18 + k * 0.085, "rgba(150,172,208,.24)");   // soft, wobbly kerb edge
+      body(0.8, "#96acd0");
+      g.globalCompositeOperation = "source-atop";
+      const line = (x, w, col, k, amp) => { g.beginPath(); for (let y = -8; y <= CH + 8; y += 8) g.lineTo(x * ux + wob(y, k) * amp, y); g.lineWidth = w * ux; g.strokeStyle = col; g.lineCap = "round"; g.stroke(); };
+      [1.6, 1.25, 0.9].forEach((w, i) => line(5.1, w * 2, "rgba(176,196,228," + (0.2 + i * 0.1) + ")", 2, 0.4));   // lighter, less-driven middle
+      [2.55, 3.45, 6.75, 7.65].forEach((x, i) => { line(x, 0.34, "rgba(108,134,180,.3)", i, 0.5); line(x, 0.15, "rgba(96,122,170,.45)", i, 0.5); line(x + 0.2, 0.06, "rgba(235,243,255,.5)", i, 0.5); });   // sled and tyre ruts
+      for (let i = 0; i < 90; i++) {   // packed-snow blotches (drawn twice so the tile wraps)
+        const x = (0.9 + hash(i) * 8.4) * ux, y = hash(i + 200) * CH, rx = (0.12 + hash(i + 400) * 0.3) * ux, ry = rx * (1.2 + hash(i + 600) * 1.6);
+        g.fillStyle = i % 3 ? "rgba(226,236,250," + (0.1 + hash(i + 800) * 0.16) + ")" : "rgba(110,136,182," + (0.08 + hash(i + 800) * 0.12) + ")";
+        [0, -CH, CH].forEach((o) => { g.beginPath(); g.ellipse(x, y + o, rx, ry, 0, 0, 7); g.fill(); });
+      }
+      [[0.42, 1], [0.42, 4]].forEach(([ins, k], sd) => { g.beginPath(); for (let y = -8; y <= CH + 8; y += 8) g.lineTo((sd ? CW - ins * ux : ins * ux) + wob(y, k), y); g.lineWidth = 0.3 * ux; g.strokeStyle = "rgba(250,252,255,.85)"; g.stroke(); g.lineWidth = 0.6 * ux; g.strokeStyle = "rgba(240,246,255,.35)"; g.stroke(); });   // the white snow lip
+      g.globalCompositeOperation = "source-over";
+    });
+    t.wrapT = T3.RepeatWrapping; return mip(t);
+  }
+  /** A trodden path: soft on all four sides, stretched over each strip. */
+  function pathTex() {
+    const CW = 64, CH = 256;
+    const t = E.canvasTex(CW, CH, (g) => {
+      g.clearRect(0, 0, CW, CH);
+      const rr = (i, a) => { const x = i, y = i * 1.6, w = CW - 2 * i, h = CH - 2 * y, r = Math.max(4, 22 - i); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fillStyle = "rgba(172,192,226," + a + ")"; g.fill(); };
+      for (let k = 0; k < 8; k++) rr(2 + k * 1.6, 0.17);
+      g.globalCompositeOperation = "source-atop";
+      for (let i = 0; i < 60; i++) { const x = 12 + hash(i + 31) * 40, y = 14 + hash(i + 77) * (CH - 28), r = 3 + hash(i + 55) * 6; g.fillStyle = i % 3 ? "rgba(138,162,206," + (0.1 + hash(i) * 0.14) + ")" : "rgba(240,246,255,.22)"; g.beginPath(); g.ellipse(x, y, r, r * 2, 0, 0, 7); g.fill(); }
+      g.globalCompositeOperation = "source-over";
+    });
+    return mip(t);
+  }
+
   /* ---------------- The static town (built once, kept between visits) ---------------- */
   let STATIC = null;
   function buildStatic() {
     seed = 11; obstacles.length = 0; tall.length = 0;
     interactives.forEach((it) => { if (it.block) ob.circ(it.block[0], it.block[1], it.block[2], it.block[3]); });
     const root = new T3.Group(), keep = new T3.Group(), B = Baker(keep), vm = VM(), glow = GLOW(), shadows = [], signs = [], lods = [];
-    root.add(S.ground(95)); root.add(S.mountains());
+    glow.userData.chunk = 40;
+    root.add(S.ground(95)); root.add(S.mountains({ full: true }));
     const put = (pl, x, z, ry, s) => { if (pl.P.length) B.parts(vm, pl.P, x, z, ry, s); if (pl.L && pl.L.length) B.parts(glow, pl.L, x, z, ry, s); };
 
     // --- streets and paths: one flat mesh
-    const R = [], strip = (x0, x1, z0, z1, c, y) => R.push({ g: new T3.PlaneGeometry(x1 - x0, z1 - z0), c, p: [(x0 + x1) / 2, y || 0.02, (z0 + z1) / 2], r: [-Math.PI / 2, 0, 0] });
-    strip(-48, 42, -4.7, 4.7, 0xe2eaf6, 0.016); strip(-48, 42, -3, 3, 0xbccbe0, 0.022);
-    [-1.25, 1.25].forEach((z) => { strip(-48, 42, z - 0.34, z - 0.12, 0xa9bbd4, 0.028); strip(-48, 42, z + 0.12, z + 0.34, 0xa9bbd4, 0.028); });
-    [-3.05, 3.05].forEach((z) => strip(-48, 42, z - 0.16, z + 0.16, 0xf4f8ff, 0.03));
-    strip(-15.6, -12.4, 4.7, 11, 0xdbe5f3); strip(10.2, 13.8, 4.7, 8, 0xdbe5f3); strip(-34.6, -31.4, -8.4, -4.7, 0xdbe5f3); strip(27, 34.5, -9.6, -4.7, 0xdbe5f3);
-    strip(-2.6, 0.6, 4.7, 13.6, 0xdbe5f3);
-    const roads = new T3.Mesh(E.merge(R), E.vmat({ rim: 0 })); roads.geometry.userData.shared = true; root.add(roads);
-    [[0, -8.4, 2.6, 6.4, 0], [15, 12.4, 2.4, 9.5, -0.42], [-33, -11.5, 2.4, 6, 0], [-14, 14, 2.6, 6, 0], [33, 7.3, 2.2, 3.4, 0], [-38, 7.3, 2.2, 3.4, 0], [-20, -8.3, 2.2, 6.6, 0], [20, -8.3, 2.2, 6.6, 0]]
-      .forEach(([x, z, w, l, ry]) => { const p = S.path(w, l); p.position.set(x, 0.03, z); p.rotation.y = ry; keep.add(p); });
+    // the street: dark packed snow with soft, wobbly edges and a white snow lip (the texture repeats along it)
+    const road = flat([[-3, 0, 10.2, 90, Math.PI / 2, 0.02, 8]], roadTex(), -3); root.add(road);
+    // trodden paths to every door and entrance: soft on all four sides (2 draw calls for all the ground markings)
+    root.add(flat(PATHS.map(([x, z, w, l, ry]) => [x, z, w, l, ry || 0, 0.032, 1]), pathTex(), -2));
+    // low snow banks along both kerbs, open where a path crosses
+    const lip = E.geo("town.lip", () => dome(1, 7, 2));
+    for (let x = -45; x < 41; x += 3.5) [-1, 1].forEach((sd) => {
+      const lx = x + rnd(-0.5, 0.5), rx = 1.7 + rnd() * 0.8, ry = 0.2 + rnd() * 0.14, rz = 0.5 + rnd() * 0.22, lz = sd * (5.15 + rnd(-0.1, 0.1)), la = rnd(-0.08, 0.08);
+      if (PATHS.some((p) => p[5] && Math.sign(p[1]) === sd && Math.abs(lx - p[0]) < p[2] / 2 + rx * 0.85)) return;
+      B.parts(vm, [{ g: lip, c: 0xa9c2ea, c2: SNOW_HI, s: [rx, ry, rz] }], lx, lz, la);
+    });
 
     // --- houses (the kid's own first), yards, mailboxes
     HOUSES.forEach(([x, z, ry, hue], i) => {
@@ -274,25 +323,31 @@
     });
 
     // --- lamps along the street
-    [[-30, -5.3], [-10, -5.3], [10, -5.3], [26.6, -5.3], [-22, 5.3], [3.4, 5.3], [22, 5.3]].forEach(([x, z]) => { B.obj(S.lamp(), x, z); ob.circ(x, z, 0.25, 2); shadows.push([x, z, 0.55]); });
+    [[-38.2, -5.4], [-10, -5.3], [10, -5.3], [-22, 5.4], [3.4, 5.4], [16.6, 5.4], [29, 5.4]].forEach(([x, z]) => { B.obj(S.lamp(), x, z); ob.circ(x, z, 0.25, 2); shadows.push([x, z, 0.55]); });
 
     // --- Hot Cocoa Stand on main street (faces north, toward the street)
     (function () {
       const P = [], L = [], x = PLACES.cocoa.ent[0], z = 10.2;
       P.push({ g: box(4.6, 1.15, 1.1), c: WOOD_D, c2: 0xb98350, p: [0, 0.58, 1.0] }, { g: box(4.9, 0.14, 1.4), c: 0xd9a066, p: [0, 1.2, 1.0] }, { g: box(4.6, 3.0, 0.2), c: 0x7d4a2c, c2: 0xa8703f, p: [0, 1.5, -1.0] }, { g: box(4.6, 0.3, 2.2), c: WOOD_D, p: [0, 0.15, 0] });
-      [-1, 1].forEach((s) => { P.push({ g: box(0.2, 3.1, 0.2), c: TRIM, p: [s * 2.25, 1.55, 1.45] }, { g: box(0.2, 3.3, 0.2), c: TRIM, p: [s * 2.25, 1.65, -1.0] }, { g: box(0.16, 2.4, 2.3), c: 0x8d5c36, p: [s * 2.3, 1.2, 0.1] }, snowPart(dome(0.8, 8, 3), [s * 2.9, 0, 0.4], [1, 0.5, 1.6])); });
-      for (let i = 0; i < 7; i++) { const sx = -2.4 + i * 0.8; P.push({ g: box(0.8, 0.12, 3.3), c: i % 2 ? 0xfff6ec : 0xd93a48, p: [sx, 3.42, 0.35], r: [0.2, 0, 0] }, { g: cyl(0.4, 0.4, 0.1, 10, 1), c: i % 2 ? 0xfff6ec : 0xd93a48, p: [sx, 2.98, 1.98], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.7] }); }
-      P.push({ g: box(5.4, 0.22, 2.6), c: SNOW_LO, c2: 0xffffff, p: [0, 3.66, -0.1], r: [0.2, 0, 0] });
-      [-1.9, -0.8, 0.4, 1.6].forEach((sx, i) => P.push(snowPart(ball(0.5, 8, 5), [sx, 3.72 + (i % 2) * 0.06, -0.2], [1.5, 0.5, 1.6])));
-      // the giant mug on the roof: the landmark
-      P.push({ g: cyl(0.95, 0.82, 1.5, 16), c: 0xfff6ec, c2: 0xffffff, p: [0, 4.9, -0.5] }, { g: cyl(0.97, 0.94, 0.36, 16), c: 0xd93a48, p: [0, 4.75, -0.5] }, { g: new T3.TorusGeometry(0.46, 0.14, 7, 12), c: 0xfff6ec, p: [1.05, 4.9, -0.5] }, { g: cyl(0.86, 0.86, 0.08, 16), c: 0x6b3d22, p: [0, 5.63, -0.5] });
-      [[0, 0], [0.38, 0.1], [-0.36, 0.14], [0.05, -0.36], [-0.1, 0.4]].forEach(([a, b], i) => P.push({ g: ball(0.3, 8, 6), c: 0xf2e6d8, c2: 0xffffff, p: [a, 5.72 + (i ? 0 : 0.16), -0.5 + b], s: [1, 0.72, 1] }));
+      const RED = 0xd93a48, CREAM = 0xfff8f0;   // the same candy stripes as the stand inside the game (js/games/cocoa.js)
+      [-1, 1].forEach((s) => {
+        for (let k = 0; k < 7; k++) P.push({ g: new T3.CylinderGeometry(0.1, 0.1, 0.45, 6, 1, true), c: k % 2 ? CREAM : RED, p: [s * 2.25, 0.225 + k * 0.45, 1.45] });   // candy-cane front posts
+        P.push({ g: ball(0.14, 6, 5), c: 0xf2b21b, p: [s * 2.25, 3.24, 1.45] }, { g: box(0.2, 3.5, 0.2), c: WOOD_D, p: [s * 2.25, 1.75, -1.0] }, { g: box(0.16, 2.4, 2.3), c: 0x8d5c36, p: [s * 2.3, 1.2, 0.1] }, snowPart(dome(0.8, 8, 3), [s * 2.9, 0, 0.4], [1, 0.5, 1.6]));
+      });
+      for (let i = 0; i < 8; i++) P.push({ g: box(0.66, 0.1, 3.3), c: i % 2 ? CREAM : RED, p: [-2.31 + i * 0.66, 3.5, 0.35], r: [0.16, 0, 0] });
+      P.push({ g: box(5.3, 0.22, 0.07), c: RED, p: [0, 3.13, 1.98] });
+      for (let i = 0; i < 16; i++) P.push({ g: new T3.CircleGeometry(0.165, 8, 0, Math.PI), c: i % 2 ? RED : CREAM, p: [-2.475 + i * 0.33, 3.03, 2.02], r: [0, 0, Math.PI] });   // scalloped valance
+      [-2.0, -0.7, 0.7, 2.0].forEach((sx, i) => P.push(snowPart(ball(0.5, 7, 4), [sx, 3.86 + (i % 2) * 0.05, -1.05], [1.5, 0.4, 0.9])));
+      // a small mug sign on the awning (the stand's landmark; the giant roof mug is gone)
+      [-0.5, 0.5].forEach((sx) => P.push({ g: box(0.08, 0.5, 0.08), c: WOOD_D, p: [sx, 3.8, 0.5] }));
+      P.push({ g: box(1.5, 0.1, 0.5), c: WOOD, p: [0, 4.02, 0.5] }, { g: cyl(0.4, 0.34, 0.62, 12), c: CREAM, c2: 0xffffff, p: [0, 4.38, 0.5] }, { g: cyl(0.41, 0.395, 0.16, 12), c: RED, p: [0, 4.3, 0.5] }, { g: new T3.TorusGeometry(0.2, 0.065, 5, 10), c: CREAM, p: [0.45, 4.38, 0.5] }, { g: cyl(0.35, 0.35, 0.05, 12), c: 0x6b3d22, p: [0, 4.69, 0.5] });
+      [[0.1, 0.08], [-0.14, -0.04], [0.02, -0.16]].forEach(([a, b]) => P.push({ g: ball(0.13, 6, 4), c: 0xf2e6d8, c2: 0xffffff, p: [a, 4.74, 0.5 + b], s: [1, 0.7, 1] }));
       [-1.5, -0.9, 1.0, 1.6].forEach((sx, i) => { P.push({ g: cyl(0.15, 0.12, 0.26, 10), c: [0xd93a48, 0x4aa3ff, 0xffcf4a, 0x2fb8a6][i], p: [sx, 1.4, 1.1] }, { g: ball(0.12, 7, 5), c: 0xffffff, p: [sx, 1.54, 1.1], s: [1, 0.6, 1] }); });
       P.push({ g: cyl(0.3, 0.3, 0.5, 12), c: 0x8f99ad, c2: 0xc9d3e4, p: [0, 1.52, 1.0] }, { g: box(1.5, 1.0, 0.08), c: 0x24304f, p: [0, 2.25, -0.86] }, { g: box(1.66, 1.16, 0.06), c: TRIM, p: [0, 2.25, -0.9] });
       [0.2, 0, -0.2].forEach((dy, i) => L.push({ g: box(0.9 - i * 0.2, 0.07, 0.1), c: 0xfff1c0, p: [0, 2.3 + dy, -0.8] }));
       for (let i = 0; i < 9; i++) L.push({ g: ball(0.09, 5, 3), c: [0xff5a5a, 0xffd34d, 0x5fdc7a, 0x5ab8ff][i % 4], p: [-2.2 + i * 0.55, 2.78 - Math.sin(i / 8 * Math.PI) * 0.12, 2.0] });
-      put({ P, L }, x, z, Math.PI); ob.box(x, z, 2.7, 1.9, 2); tall.push({ x, z: z - 0.3, hw: 3.3, hd: 2.6, h: 6.6 }); shadows.push([x, z, 3.6, 2.4]);
-      const sm = S.smoke(0.9, 3.4); sm.position.set(x, 5.9, z + 0.5); keep.add(sm);
+      put({ P, L }, x, z, Math.PI); ob.box(x, z, 2.7, 1.9, 2); tall.push({ x, z: z - 0.3, hw: 3.0, hd: 2.3, h: 4.4 }); shadows.push([x, z, 3.6, 2.4]);
+      const sm = S.smoke(0.55, 2.2); sm.position.set(x, 4.8, z - 0.5); keep.add(sm);
       [[-1, 0.9], [1, 0.9]].forEach(([s]) => { const P2 = [{ g: cyl(0.5, 0.56, 0.9, 10), c: WOOD_D, c2: WOOD, p: [0, 0.45, 0] }, snowPart(dome(0.5, 8, 3), [0, 0.9, 0], [1, 0.4, 1])]; B.parts(vm, P2, x + s * 3.9, z - 0.9); ob.circ(x + s * 3.9, z - 0.9, 0.5, 1); });
     })();
 
@@ -336,6 +391,19 @@
       [-0.3, 0, 0.3].forEach((dx, i) => cr.push({ g: cone(0.09, 0.5, 6), c: 0xff8a3d, p: [dx, 0.92, (i % 2) * 0.16 - 0.1], r: [0.3, 0, 0.2 * (i - 1)] }));
       cr.push({ g: cyl(0.3, 0.3, 0.4, 10), c: 0x24304f, p: [1.1, 0.34, 0.1] }, { g: cyl(0.46, 0.46, 0.06, 10), c: 0x24304f, p: [1.1, 0.14, 0.1] }, { g: cyl(0.31, 0.31, 0.1, 10), c: 0xd93a48, p: [1.1, 0.22, 0.1] });
       B.parts(vm, cr, -34.2, -16.6, 0.3); ob.circ(-33.9, -16.6, 1.0, 1);
+      // the garden: snowmen at every stage of being built, a pile of snowballs, stick arms waiting in the snow
+      const sb = (r, y, x, z) => ({ g: E.geo("town.sball", () => ball(1, 8, 5)), c: 0xbcd2f2, c2: 0xffffff, p: [x || 0, y, z || 0], s: [r, r * 0.92, r] });
+      const dots = (y, zz, n, r) => { const o = []; for (let i = 0; i < n; i++) o.push({ g: ball(r || 0.05, 5, 4), c: 0x1d2b4f, p: [(i - (n - 1) / 2) * 0.13, y - Math.abs(i - (n - 1) / 2) * (n > 3 ? -0.03 : 0), zz] }); return o; };
+      const builds = [
+        [-30.4, -11.3, 0.5, [sb(0.72, 0.6)], 0.8],                                                             // just a base
+        [-37.2, -12.4, -0.2, [sb(0.68, 0.58), sb(0.5, 1.4), { g: cyl(0.025, 0.035, 0.8, 5), c: 0x5f3d24, p: [0.78, 1.5, 0], r: [0, 0, -1.0] }, { g: cone(0.07, 0.4, 6), c: 0xff8a3d, p: [0.95, 0.1, 0.5], r: [0, 0, 1.4] }], 0.8],   // two balls, one arm, the nose still on the ground
+        [-43.4, -17.6, 0.6, [sb(0.6, 0.5), sb(0.44, 1.22), sb(0.33, 1.78), { g: cone(0.06, 0.3, 6), c: 0xff8a3d, p: [0, 1.78, 0.45], r: [Math.PI / 2, 0, 0] }, { g: new T3.TorusGeometry(0.27, 0.09, 5, 10), c: 0x2f8a57, p: [0, 1.56, 0], r: [Math.PI / 2, 0, 0] }, { g: cyl(0.25, 0.3, 0.3, 8), c: 0x8a5cf0, p: [0, 2.14, 0] }, snowPart(ball(0.09, 6, 4), [0, 2.34, 0])].concat([-1, 1].map((k) => ({ g: ball(0.045, 5, 4), c: 0x1d2b4f, p: [k * 0.12, 1.87, 0.29] })), dots(1.3, 0.43, 1), dots(1.1, 0.42, 1)), 0.7],
+        [-31.0, -19.6, -0.5, [sb(0.5, 0.42), sb(0.36, 1.02), sb(0.27, 1.5), { g: cone(0.05, 0.26, 6), c: 0xff8a3d, p: [0, 1.5, 0.37], r: [Math.PI / 2, 0, 0] }, { g: cyl(0.3, 0.3, 0.05, 8), c: 0x24304f, p: [0, 1.74, 0] }, { g: cyl(0.19, 0.2, 0.26, 8), c: 0x24304f, p: [0, 1.88, 0] }].concat([-1, 1].map((k) => ({ g: ball(0.04, 5, 4), c: 0x1d2b4f, p: [k * 0.1, 1.57, 0.24] }))), 0.6]
+      ];
+      builds.forEach(([x, z, ry, P2, r]) => { B.parts(vm, P2, x, z, ry); ob.circ(x, z, r, 1.6); shadows.push([x, z, r * 1.25]); });
+      const pile = []; [[0, 0], [0.5, 0.1], [0.24, 0.45], [-0.3, 0.4], [0.25, 0.2]].forEach(([a, b], i) => pile.push(sb(0.26, i === 4 ? 0.62 : 0.22, a, b)));
+      [0.9, 1.25].forEach((a, i) => pile.push({ g: cyl(0.025, 0.035, 0.9, 5), c: 0x5f3d24, p: [a, 0.4, -0.2 + i * 0.2], r: [0.3, 0, 0.5 + i * 0.3] }));
+      B.parts(vm, pile, -39.2, -15.2, 0.4); ob.circ(-38.9, -15.0, 0.9, 1); shadows.push([-38.9, -15.0, 1.0]);
       [[-40, -8.8, 10, 0], [-28.75, -8.8, 4.7, 0]].forEach(([x, z, l]) => { B.parts(vm, fenceParts(l), x, z, 0); ob.box(x, z, l / 2 + 0.1, 0.12, 1.2); });
       [[-26.4, -11.9, 6.2], [-26.4, -18.4, 6.2]].forEach(([x, z, l]) => { B.parts(vm, fenceParts(l), x, z, Math.PI / 2); ob.box(x, z, 0.12, l / 2 + 0.1, 1.2); });
     })();
@@ -388,7 +456,12 @@
         [-1, 1].forEach((s) => { const qx = ax + s * 1.9 * pl.dir[1], qz = az - s * 1.9 * pl.dir[0]; ob.circ(qx, qz, 0.28, 2); shadows.push([qx, qz, 0.5]); });
       }
       const sp = S.signpost(gm.icon, gm.name, gm.color); sp.scale.setScalar(1.15);
-      B.obj(sp, pl.sign[0], pl.sign[1], Math.atan2(pl.ent[0] - pl.dir[0] * 4 - pl.sign[0], pl.ent[1] - pl.dir[1] * 4 - pl.sign[1]));
+      const face = pl.face || [pl.ent[0] - pl.dir[0] * 4, pl.ent[1] - pl.dir[1] * 4], sry = Math.atan2(face[0] - pl.sign[0], face[1] - pl.sign[1]);
+      // the same picture on the back (shared texture), on its own backing so the post doesn't cut through it
+      const bb = sp.userData.board, back = new T3.Mesh(bb.geometry, bb.material); back.position.set(0, 2.5, -0.232); back.rotation.y = Math.PI; sp.add(back);
+      B.parts(vm, [{ g: box(2.68, 1.68, 0.24), c: 0x84552f, c2: 0xb98350, p: [0, 2.5, -0.105] }], pl.sign[0], pl.sign[1], sry, 1.15);
+      B.obj(sp, pl.sign[0], pl.sign[1], sry);
+      const pd = pl.arch || 3.9; pl.pinPos = new T3.Vector3(pl.ent[0] + pl.dir[0] * pd, pl.arch ? 6.0 : 5.6, pl.ent[1] + pl.dir[1] * pd);
       signs.push(sp.userData.board); pl.signPos = new T3.Vector3(pl.sign[0], 2.9, pl.sign[1]);
       ob.circ(pl.sign[0], pl.sign[1], 0.4, 2); shadows.push([pl.sign[0], pl.sign[1], 0.8, 0.5]);
     });
@@ -408,9 +481,9 @@
     [[-10.6, -15, 1.2, 0], [9.6, -13.5, 1.3, 2], [11, -21, 1.3, 2], [-10, -20.5, 1.1, 2], [5.5, 25.5, 1.25, 0], [-4.6, 27.6, 1.05, 2], [-22, 27.5, 1.3, 2], [-31, 21.5, 1.15, 0], [12.4, 27.4, 1.1, 2], [36, 21, 1.2, 2], [-41, 23, 1.25, 2], [24, 8.6, 0.95, 0], [-24.5, 7.6, 1.0, 2], [37, -1.0, 1.0, 2]]
       .forEach((t) => { trees.push(t); ob.circ(t[0], t[1], 0.75 * t[2], 3.6 * t[2]); });
     far.forEach(([x, z, sc]) => { tall.push({ x, z, r: 1.1 * sc, h: 3.6 * sc }); B.parts(vm, farTree(), x, z, rnd(0, 6), sc, hillY(x, z) * 0.9); shadows.push([x, z, 1.5 * sc]); });
-    const binAt = (list, fn) => { const m = new Map(); list.forEach((t) => { const k = Math.floor(t[0] / CHUNK) + "|" + Math.floor(t[1] / CHUNK); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); m.forEach((l) => B.objAt(fn(l), l[0][0], l[0][1])); };
-    drifts.forEach(([x, z, w, h, d]) => B.parts(vm, [{ g: E.geo("town.drift", () => dome(1, 11, 4)), c: 0xc0d5f0, c2: SNOW_HI, s: [w, h, d] }], x, z)); binAt(trees, (l) => S.forest(l));
-    binAt(shadows, (l) => S.shadows(l));
+    const binAt = (list, fn, cs) => { const m = new Map(); list.forEach((t) => { const k = Math.floor(t[0] / (cs || CHUNK)) + "|" + Math.floor(t[1] / (cs || CHUNK)); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); m.forEach((l) => B.objAt(fn(l), l[0][0], l[0][1])); };
+    drifts.forEach(([x, z, w, h, d]) => B.parts(vm, [{ g: E.geo("town.drift", () => dome(1, 9, 3)), c: 0xc0d5f0, c2: SNOW_HI, s: [w, h, d] }], x, z)); binAt(trees, (l) => S.forest(l));
+    binAt(shadows, (l) => S.shadows(l), 45);
     const chunks = new T3.Group(); B.flush(chunks); root.add(chunks); root.add(keep);
     chunks.children.forEach((m) => m.geometry.computeBoundingSphere());
     buildGrid();
@@ -433,7 +506,7 @@
   /* ---------------- State of one visit ---------------- */
   let st = null;
   const secrets = [], interactives = [], remotes = new Map();
-  const FULL_MAX = 8, FULL_DIST = 20;   // full SD.Kid figures (lod 1): the nearest 8 within 20 units; the rest are 1-draw-call low figures
+  const FULL_MAX = 6, FULL_DIST = 30;   // full SD.Kid figures (lod 1, 12 draw calls and ~1.9k triangles each): the nearest 6 within 30 units; the rest are 1-draw-call low figures (with eyes)
   Town.FULL_MAX = FULL_MAX;
   const ray = new T3.Raycaster(), ndc = new T3.Vector2(), plane = new T3.Plane(new T3.Vector3(0, 1, 0), 0), hitV = new T3.Vector3(), scr = {}, tmpV = new T3.Vector3();
   const camP = new T3.Vector3(), camL = new T3.Vector3(), wantP = new T3.Vector3(), wantL = new T3.Vector3(), arrP = [0, 0, 0], arrL = [0, 0, 0];
@@ -454,19 +527,21 @@
     const L = SD.Kid.LOOK, P = [], hy = SD.Kid.HEAD_Y || 2.1;
     [-1, 1].forEach((s) => P.push({ g: box(0.2, 0.8, 0.24), c: L.pants[look.pants], p: [s * 0.14, 0.42, 0] }, { g: box(0.22, 0.16, 0.34), c: L.boots[look.boots], p: [s * 0.14, 0.08, 0.04] }, { g: cyl(0.09, 0.08, 0.66, 5), c: L.jackets[look.jacket], p: [s * 0.36, hy - 0.98, 0], r: [0, 0, s * 0.18] }));
     P.push({ g: cyl(0.25, 0.3, 0.8, 7), c: L.jackets[look.jacket], p: [0, hy - 0.95, 0] }, { g: ball(0.38, 8, 6), c: L.skins[look.skin], p: [0, hy, 0] }, { g: dome(0.41, 8, 4), c: L.hairColors[look.hair], p: [0, hy + 0.03, -0.04] });
+    [-1, 1].forEach((s) => P.push({ g: ball(0.055, 5, 4), c: 0x1d2b4f, p: [s * 0.14, hy + 0.02, 0.345], s: [1, 1.25, 0.6] }));   // eye dots: a far kid still has a face
+    P.push({ g: box(0.14, 0.035, 0.03), c: 0x8c3b3b, p: [0, hy - 0.15, 0.36] });
     return new T3.Mesh(E.merge(P), VM());
   }
 
   /* ---------------- Enter ---------------- */
   Town.enter = function (kid, opts) {
     opts = opts || {}; Town.exit();
-    E.clearWorld(); E.resetFog(); E.setFog(null, 28, FOG_FAR); E.camSpeed = 3; kid.poseHook = null;
+    E.clearWorld(); if (E.env) E.env({ fogNear: 45, fogFar: FOG_FAR }); else E.setFog(null, 45, FOG_FAR); E.camSpeed = 3;   // the shared look (FX-LOOK); only the distances are ours kid.poseHook = null;
     if (!STATIC) STATIC = buildStatic();
     const W = E.world, dyn = new T3.Group(), player = opts.player || SD.save.player, mem = memo(player);
     W.add(STATIC.root); W.add(dyn);
     if (document.fonts) document.fonts.ready.then(() => STATIC.signs.forEach((b) => b.userData.redraw && b.userData.redraw()));
     const s = st = {
-      kid, opts, player, mem, dyn, ringMat: null, goRes: null, path: null, onArrive: null, steer: false, press: null, yaw: 0, camS: 1, camRate: 4, cine: null, token: {}, card: null, armed: {}, t: 0,
+      kid, opts, player, mem, dyn, ringMat: null, goRes: null, path: null, onArrive: null, steer: false, press: null, yaw: 0, yawGoal: null, camS: 1, camOff: 0, gOff: 0, gSc: 1, clearT: 9, side: 1, hintWait: 0, cardDrop: 1.2, hudT: 0, hudB: 96, dockT: 0, camRate: 4, cine: null, token: {}, card: null, armed: {}, t: 0,
       lastX: 0, lastZ: 0, stepD: 0, foot: 0, idleT: 0, hintT: 0, lodT: 0, cullT: 0, cardK: 0, busy: false, intro: false, walked: false, fakeT: null,
       live() { return st === s && !s.cine && !s.busy && $("townMap").hidden; }
     };
@@ -484,12 +559,16 @@
     const ringMat = new T3.MeshBasicMaterial({ color: 0xffb422, transparent: true, opacity: 0.8, depthWrite: false });
     const ringGeo = E.geo("town.ring", () => E.merge([{ g: new T3.RingGeometry(1.42, 1.8, 40) }, { g: new T3.RingGeometry(2.02, 2.12, 40) }]));
     s.ringMat = ringMat; s.pins = [];
+    s.pinBox = document.createElement("div"); s.pinBox.className = "town-pins"; document.body.appendChild(s.pinBox);
     GAME_IDS.forEach((id) => {
       const pl = PLACES[id], r = E.mesh(ringGeo, ringMat, pl.ent[0], 0.05, pl.ent[1]);
       r.rotation.x = -Math.PI / 2; r.renderOrder = 2; dyn.add(r);
-      const sp = new T3.Sprite(new T3.SpriteMaterial({ map: pinTex(pl.icon, ACCENT[id]), transparent: true, depthWrite: false, fog: false }));
-      const d = pl.arch || 3.4; sp.position.set(pl.ent[0] + pl.dir[0] * d, id === "cocoa" ? 9.2 : 7.4, pl.ent[1] + pl.dir[1] * d); sp.scale.set(2.5, 3.1, 1); sp.renderOrder = 6; dyn.add(sp);
-      s.pins.push({ id, ring: r, sp, y: sp.position.y, ph: s.pins.length * 1.3 }); s.armed[id] = true;
+      // the pin is a screen marker: always below the top bar, an arrow at the screen edge when the place is out of view
+      const el = document.createElement("button"); el.className = "town-pin"; el.type = "button"; el.setAttribute("aria-label", "Go to " + pl.name); el.style.setProperty("--pc", U.hex(ACCENT[id]));
+      el.innerHTML = '<span class="tp-ar" aria-hidden="true"></span><span class="tp-ic" aria-hidden="true">' + pl.icon + "</span>";
+      el.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); if (st === s && s.live() && !s.intro) { A.sfx.tap(); Town.goTo(id); } });
+      s.pinBox.appendChild(el);
+      s.pins.push({ id, ring: r, el, ar: el.firstChild, ph: s.pins.length * 1.3, o: 0 }); s.armed[id] = true;
     });
     // tap marker, hint arrow, footprints, snow puffs
     s.mark = E.mesh(E.geo("town.mark", () => new T3.RingGeometry(0.42, 0.62, 28)), new T3.MeshBasicMaterial({ color: 0x3f8fe0, transparent: true, opacity: 0, depthWrite: false }), 0, 0.06, 0); s.mark.rotation.x = -Math.PI / 2; s.mark.renderOrder = 2; dyn.add(s.mark);
@@ -536,7 +615,8 @@
     remotes.forEach((r) => unmountRemote(r));
     if (STATIC.root.parent) STATIC.root.parent.remove(STATIC.root);   // kept for the next visit
     if (s.dyn.parent) E.dispose(s.dyn);
-    hideCard(); $("townMap").hidden = true; $("emoteWheel").hidden = true; hud(false); E.resetFog();
+    if (s.pinBox && s.pinBox.parentNode) s.pinBox.parentNode.removeChild(s.pinBox);
+    hideCard(); $("townMap").hidden = true; $("emoteWheel").hidden = true; hud(false);
   };
   function hud(on) { const d = $("dock"); if (d) d.hidden = !on; }
 
@@ -545,22 +625,22 @@
     const kid = s.kid, tk = s.token, ok = () => st === s && s.token === tk && s.intro, w = (sec) => E.wait(sec);
     s.intro = true; s.busy = true;
     kid.place(HOME.x, HOME.z + 1.3, 0); kid.root.position.y = 0.3;
-    s.cine = { p: [3.4, 2.6, -5.2], l: [0, 1.9, -13.5] }; snapCam(s);
+    s.cine = { p: [-4.6, 3.0, -2.2], l: [0.4, 2.0, -13.5] }; snapCam(s);   // from the front gate, well back: the whole porch is in view
     await w(0.7); if (!ok()) return;
     s.doorGoal = -1.95; A.sfx.pop && A.sfx.pop();
     await w(0.7); if (!ok()) return;
     await walkLine(s, HOME.x, HOME.z + 3.6); if (!ok()) return;
     kid.react("wave"); if (s.player) A.say(`Good morning, ${s.player.name}! It’s a snow day!`);
-    s.cine = { p: [4.4, 3.0, -3.4], l: [0, 1.7, -12.4], follow: true }; s.camRate = 1.4;
+    s.cine = { p: [-8.2, 4.2, -4.6], l: [0, 1.7, -12.4], follow: true }; s.camRate = 1.1;
     await w(1.5); if (!ok()) return;
     await walkLine(s, PLACES.home.ent[0], PLACES.home.ent[1]); if (!ok()) return;
-    s.doorGoal = 0; s.yaw = INTRO_YAW; s.camRate = 1.3; kid.faceTo(INTRO_YAW);
+    s.doorGoal = 0; s.yaw = INTRO_YAW; s.camRate = 1.0; kid.faceTo(INTRO_YAW);
     endIntro(s);
   }
   const INTRO_YAW = 1.4;
   function endIntro(s) {
     if (!s.intro) return; s.intro = false; s.busy = false; s.cine = null; s.doorGoal = 0;
-    SD.UI.banner("Tap the snow to walk!", 7000, true);
+    s.hintWait = 0.001;   // "Tap the snow to walk!" comes up once the camera has eased in behind the kid (see update)
   }
   function skipIntro() {
     const s = st; if (!s || !s.intro) return;
@@ -608,12 +688,10 @@
       if (s.busy || s.cine) return;
       $("emoteWheel").hidden = true;
       // a landmark pin or a sign: walk to that entrance
-      for (const pn of s.pins) {
+      for (const pn of s.pins) {   // (the pins themselves are buttons)
         const pl = PLACES[pn.id];
-        E.toScreen(pn.sp.position, scr); const d1 = scr.behind ? 1e9 : Math.hypot(scr.x - e.x, scr.y - e.y);
         E.toScreen(pl.signPos, scr); const d2 = scr.behind ? 1e9 : Math.hypot(scr.x - e.x, scr.y - e.y);
-        const dist = E.camera.position.distanceTo(pn.sp.position), px = pn.sp.scale.y / dist * window.innerHeight / (2 * Math.tan(E.camera.fov * Math.PI / 360));
-        if (d1 < Math.max(48, px * 0.6) || (d2 < 64 && dist < 48)) { A.sfx.tap(); Town.goTo(pn.id); return; }
+        if (d2 < 64 && E.camera.position.distanceTo(pl.signPos) < 48) { A.sfx.tap(); Town.goTo(pn.id); return; }
       }
       for (const o of s.inter) {
         tmpV.set(o.it.pos[0], o.it.pos[1], o.it.pos[2]); E.toScreen(tmpV, scr);
@@ -637,12 +715,12 @@
   }
 
   /* ---------------- Camera ---------------- */
-  const CAM_D = 11, CAM_H = 6.4, FOG_FAR = 56, LOD_HOUSE = 23;
-  /** Far houses become simple cabins; chunks past the fog are not drawn at all. */
+  const CAM_D = 11.5, CAM_H = 5.4, FOG_FAR = 150, CULL_FAR = 52, LOD_HOUSE = 21;   // the camera sits 15% lower than it used to
+  /** Far houses become simple cabins; chunks far down the street (CULL_FAR, deep in the haze) are not drawn at all. */
   function cull(s) {
     const c = E.camera.position;
     STATIC.lods.forEach((l) => { const near = Math.hypot(l.x - c.x, l.z - c.z) < (l.hi.visible ? LOD_HOUSE + 3 : LOD_HOUSE); l.hi.visible = near; l.lo.visible = !near; });
-    STATIC.chunks.forEach((m) => { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - c.x, b.center.z - c.z) - b.radius < FOG_FAR; });
+    STATIC.chunks.forEach((m) => { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - c.x, b.center.z - c.z) - b.radius < CULL_FAR; });
   }
   function hidden(ax, ay, az, bx, by, bz) {
     const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
@@ -659,19 +737,26 @@
     }
     return false;
   }
-  const CAM_S = [1, 0.86, 0.72, 0.58, 0.46, 0.36];
-  function camPose(s, sc, out, look) {
-    const p = s.kid.root.position, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), d = CAM_D * sc, y = CAM_H * (0.55 + 0.45 * sc) + (1 - sc) * 5.2;
-    out.set(p.x - fx * d, p.y + y, p.z - fz * d); if (look) look.set(p.x + fx * 2.4 * sc, p.y + 1.5, p.z + fz * 2.4 * sc);
+  /* The follow camera stays low (the horizon sits in the top third) and never looks down steeper than PITCH_MAX.
+     When something tall hides the kid it swings sideways around the kid (and only then comes closer): it never
+     climbs over a roof. CAM_TRY = [yaw offset, distance scale], tried in order on the side it is already on. */
+  const LOOK_F = 3.0, LOOK_Y = 1.9, PITCH_MAX = Math.tan(40 * Math.PI / 180);
+  const CAM_TRY = [[0.42, 1], [-0.42, 1], [0.84, 1], [-0.84, 1], [1.26, 1], [-1.26, 1], [0, 0.72], [0.5, 0.72], [-0.5, 0.72], [1.0, 0.72], [-1.0, 0.72], [1.65, 0.85], [-1.65, 0.85], [0, 0.5], [0.8, 0.5], [-0.8, 0.5], [1.6, 0.5], [-1.6, 0.5]];
+  function camPose(s, off, sc, out, look) {
+    const p = s.kid.root.position, a = s.yaw + off, fx = Math.sin(a), fz = Math.cos(a), d = CAM_D * sc, y = Math.max(2.7, CAM_H * (0.35 + 0.65 * sc));
+    out.set(p.x - fx * d, p.y + y, p.z - fz * d); if (look) look.set(p.x + fx * LOOK_F * sc, p.y + LOOK_Y, p.z + fz * LOOK_F * sc);
   }
-  function camGoal(s) {
-    const p = s.kid.root.position;
-    for (let i = 0; i < CAM_S.length; i++) { camPose(s, CAM_S[i], tmpV); if (!hidden(tmpV.x, tmpV.y, tmpV.z, p.x, p.y + 1.6, p.z)) return CAM_S[i]; }
-    return 0.3;
+  function camGoal(s, dt) {
+    const p = s.kid.root.position, ok = (o, sc) => { camPose(s, o, sc, tmpV); return !hidden(tmpV.x, tmpV.y, tmpV.z, p.x, p.y + 1.6, p.z); };
+    if (ok(0, 1)) { s.clearT += dt; if (s.gOff === 0 && s.gSc === 1) return; if (s.clearT > 0.6 || !ok(s.gOff, s.gSc)) { s.gOff = 0; s.gSc = 1; } return; }
+    s.clearT = 0; if ((s.gOff !== 0 || s.gSc !== 1) && ok(s.gOff, s.gSc)) return;
+    const sg = s.gOff < 0 || (s.gOff === 0 && s.side < 0) ? -1 : 1;
+    for (let i = 0; i < CAM_TRY.length; i++) { const o = CAM_TRY[i][0] * sg, sc = CAM_TRY[i][1]; if (ok(o, sc)) { s.gOff = o; s.gSc = sc; return; } }
+    s.gSc = 0.42;
   }
   function snapCam(s) {
     if (s.cine) { camP.set(s.cine.p[0], s.cine.p[1], s.cine.p[2]); camL.set(s.cine.l[0], s.cine.l[1], s.cine.l[2]); }
-    else { s.camS = camGoal(s); camPose(s, s.camS, camP, camL); }
+    else { s.gOff = 0; s.gSc = 1; s.clearT = 9; camGoal(s, 0); s.camOff = s.gOff; s.camS = s.gSc; camPose(s, s.camOff, s.camS, camP, camL); }
     pushCam();
   }
   function pushCam() { arrP[0] = camP.x; arrP[1] = camP.y; arrP[2] = camP.z; arrL[0] = camL.x; arrL[1] = camL.y; arrL[2] = camL.z; E.setCamera(arrP, arrL, true); }
@@ -692,7 +777,7 @@
       }
       const kx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), kz = (keys.u ? 1 : 0) - (keys.d ? 1 : 0);
       if (kx || kz) {
-        const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), n = Math.hypot(kx, kz);
+        const fx = Math.sin(s.yaw + s.camOff), fz = Math.cos(s.yaw + s.camOff), n = Math.hypot(kx, kz);
         sx = (fx * kz - fz * kx) / n; sz = (fz * kz + fx * kx) / n; steering = true;
         if (s.path) { s.path = null; s.onArrive = null; s.markT = 0; } hideCard(true);
         if (!s.walked) { s.walked = true; SD.UI.banner(""); }
@@ -748,11 +833,7 @@
     s.door.rotation.y += (s.doorGoal - s.door.rotation.y) * Math.min(1, dt * 4);
     const pulse = E.reduceMotion ? 0.7 : 0.62 + 0.2 * Math.sin(t * 2.2);
     s.ringMat.opacity = pulse;
-    s.pins.forEach((pn) => {
-      if (!E.reduceMotion) pn.ring.scale.setScalar(1 + 0.05 * Math.sin(t * 2.2 + pn.ph));
-      const d = Math.hypot(E.camera.position.x - pn.sp.position.x, E.camera.position.z - pn.sp.position.z), k = U.clamp(d / 26, 0.62, 1.9); pn.sp.scale.set(2.5 * k, 3.1 * k, 1); pn.sp.material.opacity = U.clamp((d - 9) / 5, 0, 1);
-      pn.sp.position.y = pn.y - 2.2 * U.clamp((30 - d) / 16, 0, 1) + (E.reduceMotion ? 0 : Math.sin(t * 1.5 + pn.ph) * 0.22);
-    });
+    if (!E.reduceMotion) s.pins.forEach((pn) => pn.ring.scale.setScalar(1 + 0.05 * Math.sin(t * 2.2 + pn.ph)));
     if (s.markT > 0) { s.mark.visible = true; s.mark.material.opacity = 0.75; s.mark.scale.setScalar(1 + 0.18 * Math.sin(t * 6)); if (!s.path) s.markT = 0; }
     else if (s.mark.visible) { s.mark.material.opacity -= dt * 3; if (s.mark.material.opacity <= 0) s.mark.visible = false; }
 
@@ -790,20 +871,62 @@
 
     // --- camera
     if (s.cine) { wantP.set(s.cine.p[0], s.cine.p[1], s.cine.p[2]); if (s.cine.follow) wantL.set(p.x, p.y + 1.6, p.z); else wantL.set(s.cine.l[0], s.cine.l[1], s.cine.l[2]); }
-    else { const g = camGoal(s); s.camS += (g - s.camS) * Math.min(1, dt * (g < s.camS ? 5 : 1.2)); camPose(s, s.camS, wantP, wantL); s.cardK += ((s.card ? 1 : 0) - s.cardK) * Math.min(1, dt * 3); wantL.y -= 2.6 * s.cardK; wantP.y += 1.2 * s.cardK; }
+    else {
+      camGoal(s, dt);
+      s.camOff += (s.gOff - s.camOff) * Math.min(1, dt * (s.gOff === 0 ? 1.5 : 3.2)); s.camS += (s.gSc - s.camS) * Math.min(1, dt * (s.gSc < s.camS ? 4 : 1.2));
+      s.cardK += ((s.card ? 1 : 0) - s.cardK) * Math.min(1, dt * 2.6);
+      // at an entrance: pull back and to the side so the venue, its arch and its sign are in the picture above the Play card
+      if (s.card && s.yawGoal != null) s.yaw += angDiff(s.yawGoal, s.yaw) * Math.min(1, dt * 2.2);
+      camPose(s, s.camOff, s.camS * (1 + 0.16 * s.cardK), wantP, wantL);
+      if (s.card) { const pl = PLACES[s.card], q = 0.75 * s.cardK; wantL.x += (p.x + pl.dir[0] * 2.2 - wantL.x) * q; wantL.z += (p.z + pl.dir[1] * 2.2 - wantL.z) * q; }
+      wantL.y -= s.cardDrop * s.cardK; wantP.y += 0.5 * s.cardK;   // the kid stands above the card, however tall the card is on this screen
+      wantP.y = Math.min(wantP.y, wantL.y + Math.hypot(wantP.x - wantL.x, wantP.z - wantL.z) * PITCH_MAX);
+      if (s.hintWait) {   // the first hint waits until the camera has settled behind the kid
+        s.hintWait += dt;
+        if (camP.distanceTo(wantP) < 0.45 || s.hintWait > 4.5) { s.hintWait = 0; if (!s.walked) SD.UI.banner("Tap the snow to walk!", 7000, true); }
+      }
+    }
     s.camRate += (4 - s.camRate) * Math.min(1, dt * 0.5);
-    const k = 1 - Math.exp(-dt * s.camRate); camP.lerp(wantP, k); camL.lerp(wantL, k); pushCam();
+    const k = 1 - Math.exp(-dt * s.camRate); camP.lerp(wantP, k); camL.lerp(wantL, k);
+    if (!s.cine) camP.y = Math.min(camP.y, camL.y + Math.hypot(camP.x - camL.x, camP.z - camL.z) * PITCH_MAX);
+    pushCam();
+    updatePins(s, dt, t);
     E.snowAt(p.x, p.z + 4);
   }
   const NOOP = function () {};
+  /** Screen pins for the five games: under the top bar, above the bottom bar, an edge arrow when out of view, gone within 8 units. */
+  const pinV = new T3.Vector3();
+  function updatePins(s, dt, t) {
+    const W = window.innerWidth, H = window.innerHeight, p = s.kid.root.position, cam = E.camera;
+    s.hudT -= dt; if (s.hudT <= 0) { s.hudT = 1; const h = $("hud"), d = $("dock"); s.hudB = h && !h.hidden ? h.getBoundingClientRect().bottom : 96; s.dockT = d && !d.hidden ? d.getBoundingClientRect().top : H - 96; }
+    const show = st === s && !s.cine && !s.busy && !s.intro && !s.card, base = U.clamp(H * 0.066, 48, 72);
+    s.pins.forEach((pn) => {
+      const pl = PLACES[pn.id], dk = Math.hypot(p.x - pl.ent[0], p.z - pl.ent[1]);
+      pn.o += ((show && dk > 8 ? 1 : 0) - pn.o) * Math.min(1, dt * 6);
+      if (pn.o < 0.02) { if (pn.vis) { pn.vis = false; pn.el.style.opacity = "0"; pn.el.classList.remove("on"); } return; }
+      pinV.copy(pl.pinPos); if (!E.reduceMotion) pinV.y += Math.sin(t * 1.5 + pn.ph) * 0.18;
+      const dist = cam.position.distanceTo(pinV), half = base / 2, x0 = half + 12, x1 = W - half - 12, y0 = s.hudB + 10 + half, y1 = s.dockT - 24 - half;
+      E.toScreen(pinV, scr);
+      let x = scr.x, y = scr.y - half - 12, ang = Math.PI / 2, edge = false;
+      if (scr.behind) { pinV.applyMatrix4(cam.matrixWorldInverse); edge = true; x = pinV.x < 0 ? x0 : x1; y = y0 + (y1 - y0) * 0.62; ang = pinV.x < 0 ? Math.PI * 0.86 : Math.PI * 0.14; }
+      else if (x < x0 || x > x1 || y < y0 || y > y1) { edge = true; const tx = scr.x, ty = scr.y; x = U.clamp(x, x0, x1); y = U.clamp(y, y0, y1); ang = Math.atan2(ty - y, tx - x); }
+      const k = edge ? 0.82 : U.clamp(1.3 - dist / 70, 0.85, 1.12);
+      pn.el.style.width = pn.el.style.height = base + "px";
+      pn.el.style.transform = "translate(" + (x - half).toFixed(1) + "px," + (y - half).toFixed(1) + "px) scale(" + k.toFixed(3) + ")";
+      pn.el.style.opacity = (pn.o * (edge ? 0.92 : 1)).toFixed(2); pn.ar.style.transform = "rotate(" + ang.toFixed(3) + "rad) translateX(" + (half + 3).toFixed(0) + "px)";
+      if (!pn.vis) { pn.vis = true; pn.el.classList.add("on"); }
+    });
+  }
 
   /* ---------------- Play card ---------------- */
   function showCard(s, id) {
     const pl = PLACES[id], arrived = s.goal === id ? s.onArrive : null; s.onArrive = null; if (arrived) s.goRes = null;
     s.card = id; stop(s); if (arrived) arrived(); s.kid.faceTo(Math.atan2(pl.dir[0], pl.dir[1]));
+    s.side = pl.side || 1; s.yawGoal = Math.atan2(pl.dir[0], pl.dir[1]) + s.side * (pl.swing == null ? 0.55 : pl.swing);
     if (!s.mem.seen[id]) { s.mem.seen[id] = true; remember(s.player); refreshMap(s); }
     $("tcIcon").textContent = pl.icon; $("tcName").textContent = pl.name; $("tcBlurb").textContent = pl.blurb || "";
     $("townCard").hidden = false; s.kid.react("hop"); A.sfx.pop && A.sfx.pop();
+    s.cardDrop = U.clamp(12 * (1 - $("townCard").getBoundingClientRect().top / window.innerHeight) - 1.7, 0.8, 3);
     A.say(`${pl.name}. ${pl.blurb || ""} Do you want to play?`);
   }
   function hideCard(quiet) { if (st) st.card = null; const c = $("townCard"); if (c && !c.hidden) { c.hidden = true; if (!quiet) A.hush && A.hush(); } }
@@ -827,7 +950,11 @@
     r(-41.2, -21, 5.6, 4, "#8a6bd6", 0.6); r(27, -17.8, 4.8, 3.6, "#d4514c", 0.6); r(9.7, 8.6, 4.6, 3, "#ff8a3d", 0.6);
     const cols = ["#c9554a", "#4f86c9", "#d6a23c", "#3fae8c", "#8a6bd6"];
     HOUSES.forEach(([x, z, ry], i) => { const f = Math.cos(ry); o.push(`<g transform="translate(${x} ${z})"><rect x="-5" y="-2.5" width="10" height="5" rx=".7" fill="${cols[i]}" stroke="#1d2b4f" stroke-width=".4"/><rect x="-5" y="-2.5" width="10" height="2.5" rx=".7" fill="#fff" opacity=".8"/><rect x="-1.6" y="${f > 0 ? 2.5 : -4.3}" width="3.2" height="1.8" fill="#9a6a3e"/></g>`); });
-    seed = 5; for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, x = -3 + Math.sin(a) * (41.5 + rnd() * 2), z = 4 + Math.cos(a) * (26.5 + rnd() * 2); if (Math.abs(z) < 7 || Math.hypot(x - HILL.x, z - HILL.z) < HILL.R) continue; o.push(`<circle cx="${x.toFixed(1)}" cy="${z.toFixed(1)}" r="1.3" fill="#2f7d5b"/><circle cx="${(x - 0.3).toFixed(1)}" cy="${(z - 0.4).toFixed(1)}" r=".7" fill="#fff"/>`); }
+    // a ring of trees just inside the frame (walked out from the middle until the inset rounded frame is reached: no dot is ever cut)
+    const inFrame = (x, z, m) => { const r = Math.max(0, 9 - m), dx = Math.max(Math.abs(x + 3) - (43 - m - r), 0), dz = Math.max(Math.abs(z - 4) - (28 - m - r), 0); return Math.hypot(dx, dz) <= r; };
+    seed = 5; for (let i = 0; i < 44; i++) {
+      const a = i / 44 * Math.PI * 2 + 0.07, m = 2.3 + rnd() * 1.9; let lo = 0, hi = 60; for (let k = 0; k < 12; k++) { const md = (lo + hi) / 2; if (inFrame(-3 + Math.sin(a) * md, 4 + Math.cos(a) * md, m)) lo = md; else hi = md; }
+      const x = -3 + Math.sin(a) * lo, z = 4 + Math.cos(a) * lo; if (Math.abs(z) < 7 || Math.hypot(x - HILL.x, z - HILL.z) < HILL.R + 1.5 || HOUSES.some((h) => Math.abs(x - h[0]) < 6.6 && Math.abs(z - h[1]) < 4.2)) continue; o.push(`<circle cx="${x.toFixed(1)}" cy="${z.toFixed(1)}" r="1.3" fill="#2f7d5b"/><circle cx="${(x - 0.3).toFixed(1)}" cy="${(z - 0.4).toFixed(1)}" r=".7" fill="#fff"/>`); }
     o.push("</g>");
     return `<svg viewBox="${MAPV.x} ${MAPV.z} ${MAPV.w} ${MAPV.h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${o.join("")}</svg>`;
   }
@@ -849,6 +976,13 @@
     refreshMap(s); const p = s.kid.root.position, you = $("tmYou"); you.style.cssText = mapPos(p.x, p.z);
     try { you.firstChild.src = SD.Kid.portrait(s.kid.look, 88); } catch (e) { /* no portrait: the ring alone marks the spot */ }
     $("townMap").hidden = false; A.say("Where do you want to go?");
+    // the marker steps aside when it would sit on a place's pin or label
+    const art = $("tmArt").getBoundingClientRect(), R = you.offsetWidth / 2 + 8, rects = Array.prototype.map.call(document.querySelectorAll("#tmSpots .tm-spot"), (b) => b.getBoundingClientRect());
+    let mx = art.left + (p.x - MAPV.x) / MAPV.w * art.width, my = art.top + (p.z - MAPV.z) / MAPV.h * art.height; const x0 = mx, y0 = my;
+    const hit = (x, y) => rects.find((r) => x > r.left - R && x < r.right + R && y > r.top - R && y < r.bottom + R);
+    for (let i = 0, r; i < 40 && (r = hit(mx, my)); i++) { let dx = x0 - (r.left + r.right) / 2, dy = y0 - (r.top + r.bottom) / 2; if (Math.abs(dx) < 4 && Math.abs(dy) < 4) { dx = 1; dy = 0.4; } const d = Math.hypot(dx, dy); mx += dx / d * 8; my += dy / d * 8; }
+    mx = U.clamp(mx, art.left + R, art.right - R); my = U.clamp(my, art.top + R, art.bottom - R);
+    you.style.cssText = "left:" + (mx - art.left).toFixed(1) + "px;top:" + (my - art.top).toFixed(1) + "px";
   }
   $("mapBtn").onclick = openMap;
   $("tmClose").onclick = () => { A.sfx.tap(); $("townMap").hidden = true; };
@@ -863,7 +997,22 @@
     s.lastEmote = name; if (Town.onEmote) Town.onEmote(name);   // a presence adapter can send this on
   };
   $("emoteBtn").onclick = () => { if (!st || st.busy) return; A.sfx.tap(); const w = $("emoteWheel"); w.hidden = !w.hidden; };
-  Array.prototype.forEach.call(document.querySelectorAll("#emoteWheel [data-emote]"), (b) => { b.onclick = () => { $("emoteWheel").hidden = true; if (st && !st.busy) { stop(st); st.kid.faceTo(Math.atan2(E.camera.position.x - st.kid.root.position.x, E.camera.position.z - st.kid.root.position.z)); Town.emote(b.dataset.emote); } }; });
+  /** The wheel shows every emote the kid knows. `locked` (+ `price`) is drawn as a padlock and can't be played: nothing is locked yet (the shop comes later). */
+  const EMOTE_UI = { wave: ["👋", "Wave"], cheer: ["🙌", "Cheer"], clap: ["👏", "Clap"], dance: ["💃", "Dance"], thumbsup: ["👍", "Thumbs up"], hop: ["🐇", "Hop"], snowangel: ["❄️", "Snow angel"] };
+  Town.emotes = (SD.Kid.EMOTES || ["wave", "cheer", "hop"]).map((id) => ({ id, icon: (EMOTE_UI[id] || ["😊"])[0], label: (EMOTE_UI[id] || [0, U.cap(id)])[1], locked: false, price: 0 }));
+  Town.refreshEmotes = function () {
+    const w = $("emoteWheel"); if (!w) return; w.innerHTML = ""; w.dataset.n = Town.emotes.length;
+    Town.emotes.forEach((em) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "emote" + (em.locked ? " locked" : ""); b.dataset.emote = em.id; if (em.locked) b.setAttribute("aria-disabled", "true");
+      b.innerHTML = '<span aria-hidden="true">' + em.icon + "</span>" + U.esc(em.label) + (em.locked ? '<i class="em-lock" aria-hidden="true">🔒' + (em.price ? " " + em.price : "") + "</i>" : "");
+      b.onclick = () => {
+        if (em.locked) { A.sfx.tap(); SD.UI.toast("Coming soon!"); return; }
+        w.hidden = true; if (st && !st.busy) { stop(st); st.kid.faceTo(Math.atan2(E.camera.position.x - st.kid.root.position.x, E.camera.position.z - st.kid.root.position.z)); Town.emote(em.id); }
+      };
+      w.appendChild(b);
+    });
+  };
+  Town.refreshEmotes();
   $("closetBtn").onclick = () => { const s = st; if (!s || s.busy || s.intro) return; A.sfx.tap(); if (s.opts.onCloset) s.opts.onCloset(); };
 
   /* ---------------- Secrets + things to tap ---------------- */
@@ -914,7 +1063,7 @@
   /* ---------------- Other kids (multiplayer-ready; nothing here talks to a network) ---------------- */
   Town.addRemote = function (id, look, name) {
     if (remotes.has(id)) Town.removeRemote(id);
-    const r = { id, look: SD.Kid.normLook(look), name: String(name || "").slice(0, 14), x: PLACES.home.ent[0], z: PLACES.home.ent[1], f: 0, tx: 0, tz: 0, tf: 0, placed: false, kid: null, low: null, tag: null, full: false, emote: null, hop: 0, mv: 0 };
+    const r = { id, look: SD.Kid.normLook(look), name: String(name || "").slice(0, 14), x: PLACES.home.ent[0], z: PLACES.home.ent[1], f: 0, tx: 0, tz: 0, tf: 0, ox: 0, oz: 0, ph: remotes.size * 2.4 + 0.7, placed: false, kid: null, low: null, tag: null, full: false, emote: null, hop: 0, mv: 0 };
     r.tx = r.x; r.tz = r.z; remotes.set(id, r); if (st) mountRemote(r); return r;
   };
   Town.updateRemote = function (id, x, z, facing, emote) {
@@ -931,7 +1080,7 @@
   function unmountRemote(r) {
     if (r.kid) { r.kid.dispose(); r.kid = null; } if (r.low) { E.dispose(r.low); r.low = null; } if (r.tag) { E.dispose(r.tag); r.tag = null; } r.full = false;
   }
-  const lodList = [];
+  const lodList = [], SEP_P = 1.25, SEP_R = 0.95, TAG_PX = [14 * 64 / 34, 22 * 64 / 34];   // separation radii (player, each other); tag sprite height in px for 14-22 px letters
   function updateRemotes(s, dt, t) {
     if (!remotes.size) return;
     const kp = s.kid.root.position, cam = E.camera.position;
@@ -944,24 +1093,36 @@
         if (r.kid) r.kid.root.visible = full; r.low.visible = !full; r.full = full;
       });
     }
+    const F = window.innerHeight / (2 * Math.tan(E.camera.fov * Math.PI / 360));
     remotes.forEach((r) => {
       if (!r.low) return;
-      const dx = r.tx - r.x, dz = r.tz - r.z, d = Math.hypot(dx, dz);
+      // soft separation: nobody stands inside the player or inside each other (an offset on where they are heading, so it never jitters)
+      let sx = 0, sz = 0;
+      const push = (ox, oz, R, w) => { const ex = r.x - ox, ez = r.z - oz, e = Math.hypot(ex, ez); if (e >= R) return; const k = (R - e) / R * w; if (e > 0.03) { sx += ex / e * k; sz += ez / e * k; } else { sx += Math.sin(r.ph) * k; sz += Math.cos(r.ph) * k; } };
+      push(kp.x, kp.z, SEP_P, 2); remotes.forEach((q) => { if (q !== r && q.low) push(q.x, q.z, SEP_R, 1); });
+      const dec = 1 - Math.min(1, dt * 0.5); r.ox = U.clamp((r.ox + sx * dt * 3) * dec, -1.8, 1.8); r.oz = U.clamp((r.oz + sz * dt * 3) * dec, -1.8, 1.8);
+      let gx = r.tx + r.ox, gz = r.tz + r.oz; if (blocked(gx, gz)) { gx = r.tx; gz = r.tz; }
+      const dx = gx - r.x, dz = gz - r.z, d = Math.hypot(dx, dz);
       if (r.full && r.kid) {
         const K = r.kid;
-        if (d > 12) K.place(r.tx, r.tz, r.tf);
-        else if (d > 0.15) { K.speed = U.clamp(d / 0.3, 2.2, 7.5); if (!K.goal) K.goal = { x: r.tx, z: r.tz, r: NOOP }; else { K.goal.x = r.tx; K.goal.z = r.tz; } }
+        if (d > 12) K.place(gx, gz, r.tf);
+        else if (d > 0.15) { K.speed = U.clamp(d / 0.3, 2.2, 7.5); if (!K.goal) K.goal = { x: gx, z: gz, r: NOOP }; else { K.goal.x = gx; K.goal.z = gz; } }
         else if (!K.goal) K.faceTo(r.tf);
         if (r.emote) { if (typeof K.emote === "function") K.emote(r.emote); else K.react(/^(cheer|hop|wave|oops|sad)$/.test(r.emote) ? r.emote : "wave"); r.emote = null; }
         K.update(dt); r.x = K.root.position.x; r.z = K.root.position.z; r.f = K.facing;
+        if (blocked(r.x, r.z)) { const f = nearestFree(r.x, r.z); r.x = K.root.position.x = f[0]; r.z = K.root.position.z = f[1]; }   // never on a barrel, a bench or a fence
       } else {
-        if (d > 12) { r.x = r.tx; r.z = r.tz; } else { const k = Math.min(1, dt * 5); r.x += dx * k; r.z += dz * k; }
+        if (d > 12) { r.x = gx; r.z = gz; } else { const k = Math.min(1, dt * 5); r.x += dx * k; r.z += dz * k; }
         if (d > 0.15) r.f += angDiff(Math.atan2(dx, dz), r.f) * Math.min(1, dt * 8); else r.f += angDiff(r.tf, r.f) * Math.min(1, dt * 8);
         r.mv += ((d > 0.15 ? 1 : 0) - r.mv) * Math.min(1, dt * 8);
+        if (blocked(r.x, r.z)) { const f = nearestFree(r.x, r.z); r.x = f[0]; r.z = f[1]; }
         if (r.emote) { r.hop = 0.5; r.emote = null; } if (r.hop > 0) r.hop -= dt;
         r.low.position.set(r.x, Math.abs(Math.sin(t * 9 + r.tx)) * 0.09 * r.mv + (r.hop > 0 ? Math.sin((0.5 - r.hop) / 0.5 * Math.PI) * 0.5 : 0), r.z); r.low.rotation.y = r.f;
       }
-      if (r.tag) { r.tag.position.set(r.x, (SD.Kid.HEAD_Y || 2.1) + 0.95, r.z); r.tag.visible = Math.hypot(r.x - cam.x, r.z - cam.z) < 38; }
+      if (r.tag) {   // name tags keep a readable size: the letters are never under 14 px or over 22 px tall
+        const hy = (SD.Kid.HEAD_Y || 2.1) + 0.72; r.tag.visible = Math.hypot(r.x - cam.x, r.z - cam.z) < 38;
+        if (r.tag.visible) { const dc = Math.max(0.5, Math.hypot(r.x - cam.x, hy - cam.y, r.z - cam.z)), h = U.clamp(0.575 / dc * F, TAG_PX[0], TAG_PX[1]) * dc / F; r.tag.scale.set(h * 4, h, 1); r.tag.position.set(r.x, hy + h * 0.5, r.z); }
+      }
     });
   }
 
