@@ -84,3 +84,31 @@ with Claude subagents (Opus builders, Fable for graphics and the visual critic).
 - Three Fable critic rounds took the look from rough to ~70% of "AAA for a browser" in about 4 hours of wall time.
 - One shared lighting preset (E.env) fixed the cross-scene cohesion grade in a single card.
 - Lesson: agent token counts reset after compaction (CH, TOWN, F-sled, F-snowman report low); read durations alongside tokens.
+
+## Phase 5: rides, polish push, R4/R5 fixes, ultra tier (12-04 17:55-20:00 UTC, Michael: "10% left, make it count")
+| Card | Model | Start | Minutes | Tokens | Result |
+|---|---|---|---|---|---|
+| RIDE-ART ride models + poses | Fable | 17:48 | 18 | 182K | landed |
+| RIDE-SHOP shop, save, town speed | Opus | 17:48 | 24 | 253K | landed |
+| POLISH-SLED | Fable | 18:09 | 14 | 142K | landed |
+| POLISH-COCOA | Fable | 18:09 | 25 | 176K | landed |
+| POLISH-SNOWBALL | Fable | 18:09 | 21 | 166K | landed |
+| R4 critic | Fable | 18:14 | 16 | 134K | 15 findings, ~80% |
+| FIX4-GAMES (snowman, fishing, results) | Opus | 18:31 | 11 | 130K | landed |
+| FIX4-RIDES (rides, kid) | Fable | 18:31 | 17 | 143K | landed |
+| FIX4-TOWN (town, closet) | Fable | 18:31 | 19 | 225K | landed |
+| R5 critic | Fable | 18:52 | 15 | 158K | 12 findings, ~84% |
+| KID-BODY (legs, lod 2, cheer hold) | Fable | 18:53 | 16 | 145K | landed |
+| ULTRA quality tier | Fable | 18:53 | 28 | 144K | landed |
+| FIX5-SLED | Fable | 19:09 | 14 | 124K | landed |
+| FIX5-COCOA | Opus | 19:09 | 15 | 133K | landed |
+| FIX5-SNOWBALL | Opus | 19:09 | 7 | 82K | landed |
+| PONY ponytail | Fable | 19:10 | 13 | 112K | landed |
+| WIRE far kids + cheer hold | Opus | 19:10 | 9 | 73K | landed |
+| ULTRA-TIDY, R6 critic | Opus / Fable | 19:28 | | | running at the time of writing |
+
+- Phase 5: 17 cards finished (12 Fable ~1.85M, 5 Opus ~0.67M = ~2.52M tokens). Peak 6 agents at once.
+- Running total: 44 cards, ~7.5M subagent tokens (Opus ~3.58M, Fable ~3.93M), plus the orchestrator. Weekly usage 79% -> 94% for the whole build (~15%), $0 extra credit.
+- Orchestrator work this phase: real-browser tests of buying + speed (snowmobile 1.97x), a full cocoa shift (build + pick) on high and on ultra, ultra fps on the RTX 3090 (75 fps everywhere, auto climbs to ultra in 4.9 s; draw calls town 161, cocoa 135, sled 90-106, fishing 82, snowman 66, snowball 61), the "snowtest" playtest cheat, the snowmobile closet angle, a private playtest artifact link.
+- Grades over time (Fable critic): R3 ~70% -> R4 ~80% -> R5 ~84% (R6 pending).
+- Lessons: give every card its own scratchpad subfolder (FIX4 agents overwrote each other's gen.mjs); a "Script error." seen once on ultra came from a game file caught mid-edit and did not recur on committed code; 75 fps on a 3090 is not a Chromebook number, so new quality goes into an opt-in tier, never the default.
