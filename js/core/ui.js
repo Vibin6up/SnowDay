@@ -232,7 +232,7 @@
     return src ? `<img alt="" src="${src}">` : `<span class="ride-em" aria-hidden="true">${r.icon || "❄️"}</span>`;
   }
   /** On the Rides tab a kid on a ride turns three-quarters toward the panel: the board / sled shows side on. */
-  function rideTurn() { return C && C.tab === "rides" && C.shownRide && C.shownRide !== "boots" ? 0.62 : 0; }
+  function rideTurn() { const r = C && C.tab === "rides" && C.shownRide; return !r || r === "boots" ? 0 : r === "snowmobile" ? 1.2 : 0.62; }
   /** The closet kid wears the previewed ride on the Rides tab and the equipped one on every other tab. */
   function showRide() {
     if (!C || !C.editing || !C.kid || typeof C.kid.setRide !== "function") return;
