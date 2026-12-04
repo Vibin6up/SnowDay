@@ -6,7 +6,9 @@
    Wrong: "Hmm, I ordered ___", the right mug glows, the customer still gets it and leaves smiling (no tip).
    Performance: all static scenery is merged into ONE vertex-colored mesh; answer tags share one canvas atlas;
    marshmallows are one InstancedMesh per cup; steam and string lights are Points. Customers come from a pool of 3
-   SD.Kid instances (curly/spiky hair skipped: those cost 10-17 extra draw calls each). No allocations per frame. */
+   SD.Kid instances (afro hair skipped: it reads as a giant tilted dome from the side). No allocations per frame.
+   Answer tags and the order bubble use Andika 700 (Sniglet's 5/S and I/0 look alike). Wrong pick: cross badge on its tag;
+   right mug: green (#2f8a57) glow + tick badge. Skill explains are HTML: decoded to text, then escaped once. */
 (function (SD) {
   "use strict";
   const SHIFT = 8, TIP = 2, MAX_BUILD = 20;
@@ -14,10 +16,12 @@
   const NAMES = ["Maya", "Leo", "Ava", "Sam", "Zoe", "Max", "Lily", "Noah", "Ella", "Omar", "Ruby", "Finn", "Nia", "Jack", "Ivy", "Theo", "Rosa", "Ben", "Kai", "Mila"];
   // layout (world units; the counter runs along x, customers stand at its right end)
   const COUNTER_Y = 1.08, MUG_Z = 0.12, TAG_Z = 0.565, TAG_Y = 0.47, TAG_W = 1.12, TAG_H = 0.8;
-  const SLOT_CX = -0.45, SLOT_GAP = 1.28, SERVE_X = 2.5, CUP_X = 0.45, BOWL_X = -1.15;
-  const KID_Z = -0.98, KID_Y = 0.32, KID_X = 1.95, KID_FACE = 0.7;   // the player stands at the right end, next to the customer
+  const SLOT_CX = -0.45, SLOT_GAP = 1.28, SERVE_X = 2.5, CUP_X = 1.2, BOWL_X = -1.45;   // cup right of the kid: its count bubble never covers the kid
+  const KID_Z = -0.98, KID_Y = 0.36, KID_X = -0.2, KID_FACE = 0.12;   // the player stands in the middle behind the counter, facing the camera
   const SPOT = { counter: [3.55, 0.95], queue: [5.2, 1.7], spawn: [12, 7.5], exit1: [3.95, -1.6], exit2: [2.3, -3.2] };   // exit2 is hidden behind the back wall
   const FACE_COUNTER = -1.15, FACE_QUEUE = -0.75;
+  const CAM_POS = [0.35, 4.3, 10.6], CAM_LOOK = [0.3, 2.62, 0];
+  const MENU = [-4.05, 1.55, 0.38], SNOWMAN = [-5.6, -2.9];   // A-frame menu [x, z, turn], snowman [x, z] (left of the menu, not behind it)
   const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) * (2 - 2 * k) / 2);
 
   /* ---------- merged static geometry (one draw call for the whole stand + backdrop) ---------- */
@@ -125,9 +129,9 @@
     box(6.7, 0.22, 0.07, W.red, -0.05, 3.58, 1.24);
     for (let i = 0; i < 16; i++) B.add(new THREE.CircleGeometry(0.206, 10, 0, Math.PI), i % 2 ? W.red : W.white, M(-3.35 + 0.206 + i * 0.4125, 3.48, 1.28, 0, 0, Math.PI));
     for (let i = 0; i < 6; i++) blob(0.4, C.snow, -2.9 + i * 1.15, 4.15, -1.75, 1.3, 0.35, 0.9);
-    [-0.9, 0.8].forEach((x) => box(0.08, 0.6, 0.08, W.dark, x, 4.22, -0.62));        // sign stands
+    [-0.9, 0.8].forEach((x) => box(0.08, 0.6, 0.08, W.dark, x, 4.18, -0.74));        // sign stands (well behind the sign plane: no z-fighting)
     // A-frame chalkboard menu (the chalk face is its own textured mesh)
-    const mb = M(-4.4, 0, 1.15, 0, 0.42, 0);
+    const mb = M(MENU[0], 0, MENU[1], 0, MENU[2], 0);
     [-0.74, 0.74].forEach((x) => { box(0.09, 2.15, 0.09, W.dark, x, 1.02, 0.02, -0.17, 0, 0, mb); box(0.08, 2.0, 0.08, W.dark, x, 0.96, -0.42, 0.26, 0, 0, mb); });
     box(1.6, 1.86, 0.07, W.dark, 0, 1.28, 0.06, -0.17, 0, 0, mb);
     blob(0.18, C.snow, -0.45, 2.22, 0.2, 2.4, 0.5, 0.8, mb);
@@ -140,7 +144,7 @@
       B.add(new THREE.TubeGeometry(curve, 10, 0.035, 5), 0xc23040, M(0, 0, 0));
     }
     // a little snowman friend
-    const sm = M(-6.2, 0, -1.2, 0, 0.5, 0);
+    const sm = M(SNOWMAN[0], 0, SNOWMAN[1], 0, 0.5, 0);
     blob(0.6, C.snow, 0, 0.55, 0, 1, 0.95, 1, sm); blob(0.43, C.snow, 0, 1.38, 0, 1, 1, 1, sm); blob(0.3, C.snow, 0, 1.98, 0, 1, 1, 1, sm);
     B.add(new THREE.ConeGeometry(0.06, 0.32, 8), 0xff8a2a, M(0, 1.98, 0.42, Math.PI / 2), sm);
     [-0.11, 0.11].forEach((x) => blob(0.04, 0x1d2b4f, x, 2.07, 0.27, 1, 1, 1, sm));
@@ -197,20 +201,32 @@
   /* ---------- canvas drawing ---------- */
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   const FONT = "Sniglet, 'Comic Sans MS', 'Trebuchet MS', sans-serif";
-  /** One answer tag in a 256x192 cell of the atlas. state: "" | "glow" | "dim" | "right" */
+  const READ = "Andika, 'Century Gothic', 'Trebuchet MS', Verdana, sans-serif";   // digits and answers: Sniglet's 5/S and I/0 look alike
+  const GREEN = "#2f8a57";
+  /** Round badge on a tag corner: a tick (right) or a cross (wrong). */
+  function badge(g, x, y, ok) {
+    g.beginPath(); g.arc(x, y, 32, 0, Math.PI * 2); g.fillStyle = "#ffffff"; g.fill();
+    g.beginPath(); g.arc(x, y, 26, 0, Math.PI * 2); g.fillStyle = ok ? GREEN : "#d93a48"; g.fill();
+    g.strokeStyle = "#ffffff"; g.lineWidth = 8; g.lineCap = "round"; g.lineJoin = "round"; g.beginPath();
+    if (ok) { g.moveTo(x - 12, y + 1); g.lineTo(x - 4, y + 10); g.lineTo(x + 13, y - 9); } else { g.moveTo(x - 9, y - 9); g.lineTo(x + 9, y + 9); g.moveTo(x + 9, y - 9); g.lineTo(x - 9, y + 9); }
+    g.stroke();
+  }
+  /** One answer tag in a 256x192 cell of the atlas. state: "" | "glow" (the right one: green glow + tick) | "dim" (wrong pick: cross) */
   function drawTag(g, x0, text, color, state, hex) {
     g.save(); g.translate(x0, 0);
     g.strokeStyle = "#5a3a22"; g.lineWidth = 5; g.beginPath(); g.moveTo(96, 0); g.lineTo(128, 26); g.lineTo(160, 0); g.stroke();
-    if (state === "glow" || state === "right") { g.shadowColor = "rgba(255,214,60,1)"; g.shadowBlur = 22; }
-    rr(g, 12, 22, 232, 162, 30); g.fillStyle = "#1d2b4f"; g.fill(); g.shadowBlur = 0;
-    rr(g, 20, 30, 216, 146, 24); g.fillStyle = state === "glow" || state === "right" ? "#fff1a8" : state === "dim" ? "#dfe5ee" : "#ffffff"; g.fill();
+    const ok = state === "glow" || state === "right";
+    if (ok) { g.shadowColor = GREEN; g.shadowBlur = 20; }
+    rr(g, 12, 22, 232, 162, 30); g.fillStyle = ok ? GREEN : "#1d2b4f"; g.fill(); g.shadowBlur = 0;
+    rr(g, 20, 30, 216, 146, 24); g.fillStyle = ok ? "#e4f8ec" : state === "dim" ? "#dfe5ee" : "#ffffff"; g.fill();
     g.save(); rr(g, 20, 30, 216, 146, 24); g.clip(); g.fillStyle = hex(color); g.fillRect(20, 30, 216, 22); g.restore();
     g.fillStyle = "#1d2b4f"; g.beginPath(); g.arc(128, 41, 6, 0, Math.PI * 2); g.fill();
     let fs = 100; const t = String(text);
-    g.font = `800 ${fs}px ${FONT}`;
-    while (fs > 34 && g.measureText(t).width > 196) { fs -= 4; g.font = `800 ${fs}px ${FONT}`; }
+    g.font = `700 ${fs}px ${READ}`;
+    while (fs > 34 && g.measureText(t).width > 196) { fs -= 4; g.font = `700 ${fs}px ${READ}`; }
     g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = state === "dim" ? "#8794ad" : "#1d2b4f";
-    g.fillText(t, 128, 118, 200);
+    g.fillText(t, 128, 116, 200);
+    if (ok || state === "dim") badge(g, 220, 42, ok);
     g.restore();
   }
   function drawMenu(g, W, H) {
@@ -246,18 +262,18 @@
 #coLayer .co-who b{font-family:var(--display,sans-serif);font-size:21px;color:var(--ink,#1d2b4f)}
 #coLayer .co-spk{margin-left:auto;flex:none;width:50px;height:50px;border-radius:50%;border:3px solid var(--ink,#1d2b4f);background:var(--ice,#dff1ff);box-shadow:0 3px 0 var(--ink,#1d2b4f);font-size:24px;line-height:1;cursor:pointer}
 #coLayer .co-spk:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink,#1d2b4f)}
-#coLayer .co-say{margin-top:6px;font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(26px,2.3vw,40px);line-height:1.12}
+#coLayer .co-say{margin-top:6px;font-family:var(--read,Andika,sans-serif);font-weight:700;font-size:clamp(26px,2.3vw,40px);line-height:1.15}
 #coLayer .co-say b{color:var(--red,#d93a48)}
 #coLayer .co-sub{margin-top:8px;font-family:var(--read,sans-serif);font-size:clamp(17px,1.25vw,21px);line-height:1.25;color:var(--ink-2,#4a5b85)}
-#coLayer .co-body{margin-top:8px;font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(22px,1.9vw,32px)}
+#coLayer .co-body{margin-top:8px;font-family:var(--read,Andika,sans-serif);font-weight:700;font-size:clamp(22px,1.9vw,32px)}
 #coLayer .co-body svg{max-height:150px;max-width:100%;height:auto}
 #coLayer .co-body .big{font-size:1em}
 #coLayer .co-mode{display:inline-block;margin-top:10px;padding:4px 14px;border-radius:999px;background:#ffe9f0;border:3px solid var(--ink,#1d2b4f);font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(17px,1.3vw,22px)}
 #coLayer .co-count{position:absolute;left:0;top:0;width:150px;height:112px;margin:-56px 0 0 -75px;border-radius:44px;background:#fff;border:5px solid var(--ink,#1d2b4f);box-shadow:0 6px 0 var(--ink,#1d2b4f);display:grid;place-items:center;align-content:center;font-family:var(--display,sans-serif);font-weight:800;color:var(--ink,#1d2b4f);opacity:0;transition:opacity .2s,background .2s}
 #coLayer .co-count.show{opacity:1}
-#coLayer .co-count .n{font-size:58px;line-height:.9;font-variant-numeric:tabular-nums}
+#coLayer .co-count .n{font-family:var(--read,Andika,sans-serif);font-weight:700;font-size:58px;line-height:.9;font-variant-numeric:tabular-nums}
 #coLayer .co-count .l{font-size:16px;white-space:nowrap;font-family:var(--read,sans-serif);font-weight:700}
-#coLayer .co-count.right{background:#fff1a8}
+#coLayer .co-count.right{background:#e4f8ec;border-color:#2f8a57;box-shadow:0 6px 0 #2f8a57,0 0 22px rgba(47,138,87,.55)}
 #coLayer .co-count.bump .n{animation:coBump .18s ease-out}
 #coLayer .co-hint{position:absolute;left:0;top:0;padding:8px 18px;margin-left:-60px;border-radius:999px;background:var(--sun,#ffcf4a);border:4px solid var(--ink,#1d2b4f);box-shadow:0 4px 0 var(--ink,#1d2b4f);font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(20px,1.6vw,26px);opacity:0;transition:opacity .2s;white-space:nowrap}
 #coLayer .co-hint.show{opacity:1;animation:coBob 1s ease-in-out infinite}
@@ -297,10 +313,10 @@
 
     /* ----- world ----- */
     ctx.add(buildStatic(ctx, vmat));
-    const sign = ctx.Scenery.sign("☕", "Hot Cocoa", 0xffe2b8, 2.5, 1.56); sign.position.set(-0.05, 4.78, -0.58); ctx.add(sign);
+    const sign = ctx.Scenery.sign("☕", "Hot Cocoa", 0xffe2b8, 2.4, 1.5); sign.position.set(-0.05, 4.7, -0.58); ctx.add(sign);
     const menuTex = E.canvasTex(256, 320, drawMenu); menuTex.minFilter = THREE.LinearFilter;
     const menu = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 1.7), new THREE.MeshBasicMaterial({ map: menuTex }));
-    { const g = new THREE.Group(); g.position.set(-4.4, 0, 1.15); g.rotation.y = 0.42; menu.position.set(0, 1.28, 0.1); menu.rotation.x = -0.17; g.add(menu); ctx.add(g); }
+    { const g = new THREE.Group(); g.position.set(MENU[0], 0, MENU[1]); g.rotation.y = MENU[2]; menu.position.set(0, 1.28, 0.1); menu.rotation.x = -0.17; g.add(menu); ctx.add(g); }
 
     // string lights along the awning: one Line + one Points
     const BULBS = 21, bulbPos = new Float32Array(BULBS * 3), bulbCol = new Float32Array(BULBS * 3), bulbBase = [];
@@ -353,12 +369,14 @@
     const cupHit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.9, 1.4), hitMat); cupHit.position.set(CUP_X, COUNTER_Y + 0.5, 0.3); cupHit.visible = false; ctx.add(cupHit);
     const buildHits = [bowlHit, cupHit];
 
-    // glow halo behind the right mug
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: softDot(E, 128, "rgba(255,226,90,.95)", "rgba(255,226,90,0)"), transparent: true, depthWrite: false }));
+    // green glow halo behind the right mug
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: softDot(E, 128, "rgba(47,138,87,.8)", "rgba(47,138,87,0)"), transparent: true, depthWrite: false }));
     halo.visible = false; ctx.add(halo);
 
     /* ----- customers (pool of 3 SD.Kid) ----- */
-    const customerLook = () => { let l = SD.Kid.randomLook(); for (let i = 0; i < 10 && (l.hairStyle === "curly" || l.hairStyle === "spiky"); i++) l = SD.Kid.randomLook(); return l; };
+    // afro reads as a giant tilted dome in side view (R1 #11): customers never get it (hair is merged into the kid's 8 draw calls)
+    const HAIR_OK = { girl: ["long", "ponytail", "buns", "braids", "curly"], boy: ["short", "buzz", "spiky", "curly"] };
+    const customerLook = () => { const l = SD.Kid.randomLook(); const ok = HAIR_OK[l.type] || HAIR_OK.boy; if (ok.indexOf(l.hairStyle) < 0) l.hairStyle = U.pick(ok); return l; };
     const pool = [0, 1, 2].map(() => { const k = new SD.Kid.Kid(customerLook(), { parent: E.world }); k.root.visible = false; k.speed = 2.8; return { kid: k, busy: false, held: null, drink: 0, reach: 0, name: "" }; });
     const line = [];
     let spawned = 0;
@@ -448,6 +466,8 @@
       bubH = bubEl.offsetHeight; bubW = bubEl.offsetWidth; bubTarget = c.kid; last.bx = -1;
       requestAnimationFrame(() => { if (ctx.alive) { bubH = bubEl.offsetHeight; bubW = bubEl.offsetWidth; last.bx = -1; bubEl.classList.add("show"); } });
     }
+    /** Skill explains are HTML (e.g. "567 &gt; 562", core shows them with innerHTML): decode to plain text, then escape once. */
+    const plain = (h) => { const d = document.createElement("div"); d.innerHTML = String(h == null ? "" : h); return d.textContent.replace(/\s+/g, " ").trim(); };
     const who = (c, extra) => `<div class="co-who"><span aria-hidden="true">🧒</span><b>${U.esc(c.name)}</b>${extra || ""}<button class="co-spk" aria-label="Hear it again">🔊</button></div>`;
 
     /* ----- questions ----- */
@@ -609,11 +629,11 @@
       bubble(c, who(c, n) + title + body + modeTag);
       const sText = speakText(q, cur.mode, cur.list || []);
       bubEl.dataset.say = sText; say(sText);
-      if (cur.mode === "build" && i < 3) ctx.banner("Build it! Tap the bowl, then Serve.", 3200);
+      if (cur.mode === "build" && i < 3) ctx.banner("Tap the bowl, then Serve!", 3200);
       await ctx.wait(0.35);
       const t0 = performance.now();
       const ans = await new Promise((res) => { cur.resolve = res; cur.waiting = true; });
-      cur.waiting = false; ctx.actions([]);
+      cur.waiting = false; cur.answered = true; ctx.actions([]);
       const ms = Math.round(performance.now() - t0);
       const ok = cur.mode === "pick" ? !!cur.list[ans].correct : ans === cur.value;
       ctx.Q.record(q, ok, ms);
@@ -643,16 +663,17 @@
       } else {
         sfx("wrong"); c.kid.react("oops");
         const want = cur.mode === "pick" ? rightA.text : cur.value + (cur.value === 1 ? " marshmallow" : " marshmallows");
-        const explain = q.explain ? `<div class="co-sub">${U.esc(q.explain)}</div>` : "";
+        const exText = q.explain ? plain(q.explain) : "";
+        const explain = exText ? `<div class="co-sub">${U.esc(exText)}</div>` : "";
         bubble(c, who(c) + `<div class="co-say">Hmm, I ordered <b>${U.esc(want)}</b>.</div>` + explain, "oops");
-        bubEl.dataset.say = "Hmm, I ordered " + want + ". " + (q.explain || ""); say(bubEl.dataset.say);
+        bubEl.dataset.say = "Hmm, I ordered " + want + ". " + (q.explainSay || exText); say(bubEl.dataset.say);
         if (cur.mode === "pick") { haloOn = give; haloT = 0; halo.visible = true; }
         else {
           haloOn = cur.cup; haloT = 0; halo.visible = true;
           countEl.classList.add("right");
           while (ctx.alive && cur.count !== cur.value) { setCount(cur.count + (cur.count < cur.value ? 1 : -1)); if (fly >= 0) snapFly(); sfx("tick"); await ctx.wait(0.09); }
         }
-        await ctx.wait(Math.min(6, 2.6 + (q.explain || "").length * 0.035));
+        await ctx.wait(Math.min(6, 2.6 + exText.length * 0.035));
         haloOn = null; halo.visible = false;
         clearCounter(give); if (cur.mode === "build") { endBuild(); countEl.classList.remove("right"); }
         await serve(give, c);
@@ -668,9 +689,13 @@
     /* ----- the shift ----- */
     kid.place(KID_X, KID_Z, KID_FACE); kid.root.position.y = KID_Y;
     E.snowAt(0.5, 0);
-    ctx.camera([0.9, 4.25, 9.9], [0.85, 2.35, 0], true);
+    ctx.camera(CAM_POS, CAM_LOOK, true);
     chips();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!ctx.alive) return; const g = menuTex.sdCanvas.getContext("2d"); drawMenu(g, 256, 320); menuTex.needsUpdate = true; if (cur && cur.list && tags.visible) drawTags(-1, -1); });
+    if (document.fonts && document.fonts.ready) {
+      const redraw = () => { if (!ctx.alive) return; const g = menuTex.sdCanvas.getContext("2d"); drawMenu(g, 256, 320); menuTex.needsUpdate = true; if (cur && cur.list && tags.visible && !cur.answered) drawTags(-1, -1); };
+      document.fonts.ready.then(redraw);
+      if (document.fonts.load) document.fonts.load("700 64px Andika").then(redraw, () => {});
+    }
 
     ctx.onPointer((e) => {
       if (e.type !== "down" || !cur || !cur.waiting) return;

@@ -8,6 +8,8 @@
 
    Budget: ~70-80 draw calls (kid ~30). Fish come from a fixed pool of 4 (+1 golden); tags are redrawn only when the
    question or tag state changes; the per-frame loop allocates nothing.
+   Tag layout (every frame): tags draw on top of everything, are scaled by distance to one screen size, stay below the
+   banner (+40 px) and inside the screen, and are pushed apart (fish >= 2.2 units, tag rects never overlap).
 
    Test hook (harmless when unset): window.SD_FISH_TEST = { gold: true }  forces the golden fish after the first right
    catch. The game writes SD_FISH_TEST.state = { phase, round, caught, coins } and exposes
@@ -18,7 +20,9 @@
   const POND = 10, ICE_Y = 0.03, WATER_Y = -1.25, FISH_Y = -0.5;
   const HOLE = { x: 0.4, z: 3.5 }, HOLE_R = 0.78;
   const KID = { x: -1.55, z: 2.35 }, BUCKET = { x: -3.05, z: 1.85 }, LANTERN = { x: -2.75, z: 3.65 };
-  const HOMES = [[-5.9, 0.9], [4.4, 1.0], [0.6, -2.7], [-4.6, -3.4]];
+  // fish homes as screen slots [u, v] inside the free band (u: left..right, v: just under the banner..above the buttons)
+  const SLOTS = [[0.1, 0.3], [0.9, 0.32], [0.6, 0.0], [0.16, 0.86]];
+  const MIN_GAP = 2.2, TAG_GAP = 10;      // world units between fish; px between answer tags
   const COLS = [0xff7a2f, 0xff5c9a, 0x1fb8a8, 0x8f63ff], CSS = ["#ff7a2f", "#ff5c9a", "#14a596", "#8f63ff"];
   const GOLD = 0xffc93a;
   const CAM = [0, 10.4, 15.6], LOOK = [0, -0.4, -0.3];
@@ -251,10 +255,10 @@
         g.scale.setScalar(1.3); g.visible = false; ctx.add(g);
         const cv = document.createElement("canvas"); cv.width = 512; cv.height = 256;
         const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
-        const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-        tag.center.set(0.5, 0); tag.scale.set(2.5, 1.25, 1); tag.renderOrder = 5; tag.visible = false; ctx.add(tag);
+        const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
+        tag.center.set(0.5, 0); tag.scale.set(2.5, 1.25, 1); tag.renderOrder = 20 + i; tag.visible = false; ctx.add(tag);
         const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: col === GOLD ? 0xffd23a : 0x3dff6e, transparent: true, opacity: 0, depthWrite: false })); glow.scale.setScalar(3.6); glow.renderOrder = 4; glow.visible = false; ctx.add(glow);
-        return { i, g, body, tail, tag, tex, cv, glow, col, css, ans: null, text: "", tagState: null, mode: "off", x: 0, y: FISH_Y, z: 0, h: 0, hx: 0, hz: 0, ph: 0, sp: 0.35, wig: 0, speed: 0, tx: 0, tz: 0, glowOn: false };
+        return { i, g, body, tail, tag, tex, cv, glow, col, css, ans: null, text: "", tagState: null, mode: "off", x: 0, y: FISH_Y, z: 0, h: 0, hx: 0, hz: 0, ph: 0, sp: 0.35, wig: 0, speed: 0, tx: 0, tz: 0, glowOn: false, sx: -999, sy: -999, wpp: 0.01 };
       }
       const pool = COLS.map((c, i) => makeFish(i, c, CSS[i]));
       const gold = makeFish(9, GOLD, "#e9a300");
@@ -339,7 +343,8 @@
       const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
       function startFish(o, ans, home) {
         o.ans = ans; o.hx = home[0]; o.hz = home[1]; o.ph = U.rand(0, 6.28); o.sp = U.rand(0.28, 0.4) * (Math.random() < 0.5 ? 1 : -1);
-        const a = Math.atan2(home[1], home[0]); o.x = Math.cos(a) * (POND - 0.8); o.z = Math.sin(a) * (POND - 0.8); o.y = FISH_Y; o.h = Math.atan2(-o.x, -o.z);
+        // swim in from the side of the pond nearest the home, at the home's depth (the far band stays clear)
+        const R = POND - 0.8, hz = U.clamp(home[1], -R * 0.8, R * 0.8); o.z = hz; o.x = (home[0] < 0 ? -1 : 1) * Math.sqrt(R * R - hz * hz); o.y = FISH_Y; o.h = Math.atan2(home[0] - o.x, home[1] - o.z);
         o.mode = "home"; o.g.visible = true; o.tag.visible = true; o.g.rotation.set(0, o.h, 0); o.glowOn = false; o.glow.visible = false;
       }
       function steer(o, dt, tx, tz, maxSp, turn) {
@@ -354,7 +359,7 @@
         if (o.mode === "off") return;
         let wigRate = 5;
         if (o.mode === "home") {
-          o.ph += dt * o.sp; steer(o, dt, o.hx + Math.cos(o.ph) * 1.4, o.hz + Math.sin(o.ph * 2) * 0.55, 1.6, 2.0); o.y = FISH_Y + Math.sin(t * 1.3 + o.i) * 0.04;
+          o.ph += dt * o.sp; steer(o, dt, o.hx + Math.cos(o.ph) * 0.9, o.hz + Math.sin(o.ph * 2) * 0.35, 1.6, 2.0); o.y = FISH_Y + Math.sin(t * 1.3 + o.i) * 0.04;
         } else if (o.mode === "lure") {
           const d = steer(o, dt, HOLE.x, HOLE.z, o === gold ? 4.2 : 2.2, 3.0); o.y += (FISH_Y - 0.05 - o.y) * Math.min(1, dt * 2); wigRate = 9;
           if (d < 0.55) { o.mode = "nibble"; onArrive(o); }
@@ -373,6 +378,94 @@
       }
       function hideFish(o) { o.mode = "off"; o.g.visible = false; o.tag.visible = false; o.glow.visible = false; o.glowOn = false; o.g.rotation.set(0, 0, 0); }
       function glow(o, on) { o.glowOn = on; o.glow.visible = on; if (!on) o.glow.material.opacity = 0; }
+
+      /* ===== answer-tag layout: same screen size for every tag, never under the banner, never overlapping ===== */
+      const TAG_Y = ICE_Y + 0.28;                       // tag anchor height while the fish is under the ice
+      const lay = { th: 64, tw: 128, top: 200, bottom: 600, left: 80, right: 1200, pxZ: 0.03, meas: 0 };
+      const scr = { x: 0, y: 0 };
+      function toScr(x, y, z) { tv2.set(x, y, z).project(E.camera); scr.x = (tv2.x + 1) / 2 * window.innerWidth; scr.y = (1 - tv2.y) / 2 * window.innerHeight; return scr; }
+      /** Free band for tag anchors (bottom-centre of a tag), from the live banner and screen size. No allocations. */
+      function measureBand() {
+        const W = window.innerWidth, H = window.innerHeight, b = document.getElementById("banner");
+        lay.th = U.clamp(Math.round(H * 0.085), 54, 104); lay.tw = lay.th * 2;
+        let top = 100;                                                     // below the HUD chips
+        if (b && b.classList.contains("show") && b.offsetHeight) top = Math.max(top, b.offsetTop + b.offsetHeight + 40);   // offsetTop ignores the slide-in transform
+        lay.bottom = H - Math.max(130, H * 0.17);                          // above the action buttons
+        lay.top = Math.min(top + lay.th, lay.bottom - 40);
+        lay.left = 16 + lay.tw / 2; lay.right = W - 16 - lay.tw / 2;
+        const a = toScr(0, TAG_Y, 0).y, c = toScr(0, TAG_Y, 2).y;
+        lay.pxZ = c - a > 1 ? 2 / (c - a) : 0.03;
+      }
+      /** World point on the tag plane under screen point (sx, sy) -> out[0], out[1] (x, z). */
+      function unproject(sx, sy, out) {
+        tv2.set(sx / window.innerWidth * 2 - 1, 1 - sy / window.innerHeight * 2, 0.5).unproject(E.camera).sub(E.camera.position);
+        const k = (TAG_Y - E.camera.position.y) / (tv2.y || -1e-4);
+        out[0] = E.camera.position.x + tv2.x * k; out[1] = E.camera.position.z + tv2.z * k; return out;
+      }
+      const homeXZ = [[0, 0], [0, 0], [0, 0], [0, 0]];
+      function homesFor(n) {
+        measureBand();
+        const idx = n <= 2 ? [0, 1] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3];
+        U.shuffle(idx);
+        for (let i = 0; i < n; i++) {
+          const sl = SLOTS[idx[i]], hm = homeXZ[i]; unproject(lay.left + (lay.right - lay.left) * sl[0], lay.top + (lay.bottom - lay.top) * sl[1], hm);
+          const r = Math.hypot(hm[0], hm[1]), rMax = POND - 2.2; if (r > rMax) { hm[0] *= rMax / r; hm[1] *= rMax / r; }   // stay off the snowy rim
+        }
+        return homeXZ;
+      }
+      const movable = (o) => o.mode === "home" || o.mode === "cross";
+      const laidOut = (o) => o.tag.visible && o.mode !== "off" && o.mode !== "away" && o.mode !== "held";
+      function project(o, tanH, H) {
+        tv2.copy(o.tag.position).applyMatrix4(E.camera.matrixWorldInverse);
+        o.wpp = 2 * Math.max(0.5, -tv2.z) * tanH / H;                    // world units per screen px at this depth
+        const wh = lay.th * o.wpp; o.tag.scale.set(wh * 2, wh, 1);
+        toScr(o.tag.position.x, o.tag.position.y, o.tag.position.z); o.sx = scr.x; o.sy = scr.y;
+      }
+      function layoutTags(dt) {
+        lay.meas -= dt; if (lay.meas <= 0) { lay.meas = 0.5; measureBand(); }
+        const H = window.innerHeight, tanH = Math.tan(E.camera.fov * Math.PI / 360);
+        for (let i = 0; i < all.length; i++) {
+          const o = all[i]; if (!o.tag.visible) continue;
+          project(o, tanH, H);
+          if (o.mode === "away" && o.sy < lay.top) o.tag.visible = false;   // a leaving fish takes its tag away before the banner
+        }
+        for (let it = 0; it < 2; it++) {
+          let moved = false;
+          for (let i = 0; i < all.length; i++) {
+            const o = all[i]; if (!laidOut(o)) continue;
+            const x0 = o.x, z0 = o.z;
+            if (o.sy < lay.top) o.z += (lay.top - o.sy) * lay.pxZ;                       // out of the far band (under the banner)
+            if (o.mode === "home") {                                                     // (the golden fish may cross the whole screen)
+              if (o.sy > lay.bottom) o.z -= (o.sy - lay.bottom) * lay.pxZ;
+              if (o.sx < lay.left) o.x += (lay.left - o.sx) * o.wpp; else if (o.sx > lay.right) o.x -= (o.sx - lay.right) * o.wpp;
+            }
+            for (let j = i + 1; j < all.length; j++) {
+              const p = all[j]; if (!laidOut(p)) continue;
+              const ma = movable(o), mb = movable(p); if (!ma && !mb) continue;
+              const fa = ma && mb ? 0.5 : ma ? 1 : 0, fb = 1 - fa;
+              // keep the fish themselves apart
+              let dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
+              if (d < MIN_GAP) {
+                if (d < 1e-3) { dx = o.i < p.i ? -1 : 1; dz = 0; d = 1; }
+                const push = (MIN_GAP - d) / d; o.x += dx * push * fa; o.z += dz * push * fa; p.x -= dx * push * fb; p.z -= dz * push * fb;
+              }
+              // and their tags (screen rects) apart, along the axis that needs the smaller move
+              const ox = lay.tw + TAG_GAP - Math.abs(o.sx - p.sx), oy = lay.th + TAG_GAP - Math.abs(o.sy - p.sy);
+              if (ox > 0 && oy > 0) {
+                if (ox <= oy * 1.6) { const s = o.sx < p.sx ? -1 : 1, w = ox * (o.wpp + p.wpp) / 2; o.x += s * w * fa; p.x -= s * w * fb; }
+                else { const s = o.sy < p.sy ? -1 : 1, w = oy * lay.pxZ; o.z += s * w * fa; p.z -= s * w * fb; }
+              }
+            }
+            if (o.x !== x0 || o.z !== z0) moved = true;
+          }
+          if (!moved) break;
+          for (let i = 0; i < all.length; i++) { const o = all[i]; if (!laidOut(o)) continue; place(o); project(o, tanH, H); }
+        }
+      }
+      function place(o) {
+        o.g.position.x = o.x; o.g.position.z = o.z; o.tag.position.x = o.x; o.tag.position.z = o.z;
+        if (o.glowOn) { o.glow.position.x = o.x; o.glow.position.z = o.z; }
+      }
 
       /* ===== the kid rig: runs right AFTER kid.update (the engine runs updaters newest-first, so ctx.every would be
          overwritten by the kid's own pose). Sitting legs, arms on the rod, rod, bobber and line. ===== */
@@ -415,6 +508,7 @@
         if (dt <= 0) return;
         runTweens(dt);
         for (let i = 0; i < all.length; i++) updateFish(all[i], dt, t);
+        layoutTags(dt);
         // bite marker
         if (biteSpr.visible) { biteSpr.position.set(HOLE.x + 1.05, 0.5 + Math.abs(Math.sin(t * 6)) * 0.22, HOLE.z + 0.1); }
         // ambience
@@ -543,11 +637,11 @@
         let ans = q.answers.slice();
         if (ans.length > pool.length) { const c = ans.find((a) => a.correct); ans = [c].concat(U.shuffle(ans.filter((a) => a !== c)).slice(0, pool.length - 1)); U.shuffle(ans); }
         st.round++; chips(); chosen = null; nibbleFish = null; firstPickMs = 0;
-        const homes = HOMES.slice(0, ans.length);
+        ctx.banner(q.title, 0, q.speak || q.title);
+        const homes = homesFor(ans.length);
         const order = U.shuffle(pool.slice());
         ans.forEach((a, i) => { const o = order[i]; setTag(o, a.text, ""); startFish(o, a, homes[i]); });
         setPhase("choose");
-        ctx.banner(q.title, 0, q.speak || q.title);
         if (SD.Q.speechParts && ctx.settings && ctx.settings.readChoices !== false && q.speakChoices !== false) { try { A.say(SD.Q.speechParts(q, true)); } catch (e) { /* speech optional */ } }
         qAt = Date.now(); actionsFor();
         const ok = await new Promise((r) => { roundDone = r; });
@@ -562,9 +656,12 @@
         let best = null, bd = R;
         for (let i = 0; i < all.length; i++) {
           const o = all[i]; if (o.mode === "off" || o.mode === "away" || o.mode === "held") continue;
+          // on its answer tag counts first; otherwise the nearest fish body or tag centre
+          if (o.tag.visible && Math.abs(e.x - o.sx) < lay.tw / 2 && e.y < o.sy + 6 && e.y > o.sy - lay.th) { best = o; break; }
           for (let k = 0; k < 2; k++) {
-            if (k === 0) tv2.set(o.x, o.y, o.z); else tv2.set(o.tag.position.x, o.tag.position.y + 0.6, o.tag.position.z);
-            tv2.project(E.camera); const sx = (tv2.x + 1) / 2 * window.innerWidth, sy = (1 - tv2.y) / 2 * window.innerHeight, d = Math.hypot(sx - e.x, sy - e.y);
+            let sx, sy;
+            if (k === 0) { toScr(o.x, o.y, o.z); sx = scr.x; sy = scr.y; } else { sx = o.sx; sy = o.sy - lay.th / 2; }
+            const d = Math.hypot(sx - e.x, sy - e.y);
             if (d < bd) { bd = d; best = o; }
           }
         }
@@ -575,9 +672,12 @@
       if (TEST) {
         TEST.where = (which) => {
           const o = which === "gold" ? gold : pool.find((f) => f.ans && f.mode !== "off" && f.mode !== "away" && !!f.ans.correct === !!which);
-          if (!o) return null; tv2.set(o.tag.position.x, o.tag.position.y + 0.6, o.tag.position.z).project(E.camera);
-          return { x: (tv2.x + 1) / 2 * window.innerWidth, y: (1 - tv2.y) / 2 * window.innerHeight };
+          if (!o) return null;
+          return { x: o.sx, y: o.sy - lay.th / 2 };
         };
+        /** Screen rects {l, t, r, b, text} of every answer tag on screen, plus the banner bottom (layout checks). */
+        TEST.tags = () => ({ bannerBottom: (() => { const b = document.getElementById("banner"); return b && b.classList.contains("show") ? Math.round(b.getBoundingClientRect().bottom) : 0; })(),
+          tags: all.filter((o) => o.tag.visible).map((o) => ({ text: o.text, mode: o.mode, l: Math.round(o.sx - lay.tw / 2), r: Math.round(o.sx + lay.tw / 2), t: Math.round(o.sy - lay.th), b: Math.round(o.sy) })) });
       }
 
       /* ----- the session ----- */
