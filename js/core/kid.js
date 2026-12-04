@@ -384,16 +384,17 @@
     return { g: geo, m: new THREE.Matrix4().compose(d, new THREE.Quaternion().setFromUnitVectors(E.UP, up), typeof s === "number" ? new V3(s, s, s) : new V3(s[0], s[1], s[2])), o: [d.x, d.y, d.z] };
   }
   const spikeGeo = () => G("spike", () => { const g = new THREE.ConeGeometry(0.14, 0.27, 7, 1, true); g.translate(0, 0.08, 0); return g; });
-  /* a tube along a curve in the y-z plane (ponytail): a high tail that rises above the crown (so it shows from the
-     front as well), swells, then falls behind the head */
-  const TAIL = [[0.3, -0.2], [1.0, -0.46], [0.3, -0.92], [-0.46, -0.62]], TAIL_LOW = [[-0.14, -0.33], [-0.2, -0.6], [-0.42, -0.62], [-0.64, -0.42]];   // low: comes out under a beanie
-  const tailGeo = (low) => G("tail2" + (low ? "L" : ""), () => {
+  /* a tube along a curve in the y-z plane (ponytail): a short high tail that lifts a little above the crown (so it
+     shows from the front as well), swells, then hangs down close behind the head and tapers to a point at about
+     chin height (a longer or higher one reads as a huge S from the side) */
+  const TAIL = [[0.27, -0.27], [0.52, -0.52], [0.1, -0.64], [-0.33, -0.47]], TAIL_LOW = [[-0.14, -0.33], [-0.2, -0.6], [-0.42, -0.62], [-0.64, -0.42]];   // low: comes out under a beanie
+  const tailGeo = (low) => G("tail3" + (low ? "L" : ""), () => {
     const P = low ? TAIL_LOW : TAIL, c = new V3(), t = new V3();
     const bez = (v, out, k) => { const m = 1 - v; out.set(0, m * m * m * P[0][k] + 3 * m * m * v * P[1][k] + 3 * m * v * v * P[2][k] + v * v * v * P[3][k], 0); return out.y; };
     return surf(9, 12, (u, v, out) => {
       v = U.clamp(v, 0, 1);
       const y = bez(v, c, 0), z = bez(v, c, 1), e = 0.01, dy = bez(Math.min(1, v + e), c, 0) - bez(Math.max(0, v - e), c, 0), dz = bez(Math.min(1, v + e), c, 1) - bez(Math.max(0, v - e), c, 1), l = Math.hypot(dy, dz) || 1;
-      const r = v < 0.12 ? lerp(0.075, 0.085, v / 0.12) : (0.085 + 0.08 * sstep(0.12, 0.36, v)) * (1 - Math.pow(sstep(0.36, 1, v), 2.2)) + 0.004, ph = u * TAU;
+      const r = v < 0.12 ? lerp(0.075, 0.085, v / 0.12) : (0.085 + 0.05 * sstep(0.12, 0.34, v)) * (1 - Math.pow(sstep(0.3, 1, v), 1.5)) + 0.004, ph = u * TAU;
       t.set(0, -dz / l, dy / l);       // across the curve, in its plane
       out.set(Math.cos(ph) * r * 1.12, y + Math.sin(ph) * r * t.y, z + Math.sin(ph) * r * t.z);
     });
@@ -415,7 +416,7 @@
       .forEach(([ph, th, r]) => a.push(onHead(b6, ph, th, 1.1, r)));
     if (style === "ponytail") {
       const low = hat === "beanie";
-      a.push({ g: tailGeo(low) }); a.push({ g: ring("tie", 0.085, 0.034, 1, 0, 7, 4), p: low ? [0, -0.16, -0.405] : [0, 0.465, -0.28], r: [low ? -1.35 : -0.36, 0, 0], acc: true });
+      a.push({ g: tailGeo(low) }); a.push({ g: ring("tie", 0.085, 0.034, 1, 0, 7, 4), p: low ? [0, -0.16, -0.405] : [0, 0.335, -0.345], r: [low ? -1.35 : -0.78, 0, 0], acc: true });
       fringe([[-0.38, 1.0, [0.17, 0.062, 0.11]], [0.3, 0.97, [0.18, 0.066, 0.11]]], [0.22, 0, 0.35]);
     }
     /* afro: overlapping balls over the round cap. [around, down from the top, how far out (head radii), size] */
@@ -853,13 +854,16 @@
         pose.lean = 0.08 + (0.14 + 0.2 * q + 0.06 * fast) * w; pose.roll = turn * 0.5; pose.hx = pose.hx - (0.1 + 0.14 * q) * w;
         R.lift = 0.45 * Math.max(0, -Math.sin(R.ph)) * w;
       } else if (id === "snowboard") {
-        /* sideways stance: body turned across the board, knees bent, arms out for balance, rolling from edge to edge */
-        const YAW = 1.2, sway = Math.sin(t * 1.6), pump = Math.sin(t * 3.2 + 0.8);
-        pose.cr = 0.16 + (0.2 + 0.07 * pump + 0.1 * fast) * w; const fa = flatA(pose.cr), f = legD(fa, pose.cr) * Math.sin(fa);
-        pose.leg = [-fa, -fa]; pose.lzA = [0.3, 0.3]; pose.yaw = YAW; pose.bx = -f * Math.sin(YAW); pose.bz = -f * Math.cos(YAW);
-        pose.ax = [-0.12, -0.12]; pose.az = [-0.42 - (0.62 + 0.1 * sway) * w - br * 0.03 * idle, 0.42 + (0.5 - 0.1 * sway) * w + br * 0.03 * idle];
-        pose.lean = 0.1 + 0.1 * w; pose.tz = 0.05 * sway * w; pose.roll = (sway * 0.07 + turn * 1.1) * w;
-        pose.hy = -0.95 + pose.hy * 0.4; pose.hz *= 0.5;
+        /* sideways stance, standing: body turned across the board, feet apart on the two bindings, knees bent about 25
+           degrees (a little deeper while moving), arms out along the board for balance, a gentle sway from edge to edge.
+           The legs point almost straight down (a = a third of the flat-foot angle): with the full flat-foot angle the
+           thighs go forward and the shins stand upright, which reads as sitting on a chair. */
+        const YAW = 1.42, sway = Math.sin(t * 1.6), pump = Math.sin(t * 3.2 + 0.8);
+        pose.cr = 0.1 + (0.05 + 0.025 * pump + 0.04 * fast) * w; const fa = flatA(pose.cr) * 0.34, f = legD(fa, pose.cr) * Math.sin(fa);
+        pose.leg = [-fa, -fa]; pose.lzA = [0.38, 0.38]; pose.yaw = YAW; pose.bx = -f * Math.sin(YAW); pose.bz = -f * Math.cos(YAW);
+        pose.ax = [-0.1 - 0.12 * w, -0.1 + 0.06 * w]; pose.az = [-0.78 - (0.3 + 0.1 * sway) * w - br * 0.04 * idle, 0.78 + (0.3 - 0.1 * sway) * w + br * 0.04 * idle];
+        pose.lean = 0.07 + 0.06 * w; pose.tz = (0.03 * br * idle + 0.05 * sway * w); pose.roll = (sway * 0.06 + turn * 1.1) * w;
+        pose.hy = -1.08 + pose.hy * 0.4; pose.hz *= 0.5;
       } else {
         /* snowmobile: seated, feet on the running boards, hands on the bars; leans into turns; the engine shakes it a little */
         pose.leg = [-0.92, -0.92]; pose.lzA = [0.3, 0.3]; pose.ax = [-0.8, -0.8]; pose.az = [0.03, -0.03];
