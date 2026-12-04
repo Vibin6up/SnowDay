@@ -197,7 +197,8 @@
         card.classList.toggle("g-low", (q.grade || Q.grade()) <= 2);
         $("qCount").textContent = `${i + 1}/${total}`;
         $("qTitle").textContent = q.title;
-        $("qBody").innerHTML = q.body || "";
+        const qb = $("qBody"); qb.innerHTML = q.body || "";
+        qb.classList.toggle("dup", sameText(qb, q.title));     // a body that only repeats the title is dropped
         setFeed();
         const nb = $("qNext"); nb.hidden = true;
         const box = $("qAnswers"); box.innerHTML = "";
@@ -206,6 +207,9 @@
         // the longest answer sets the size for every button in this question
         const longest = Math.max.apply(null, q.answers.map((a) => (a.html ? 0 : String(a.text).length)));
         const size = longest > 16 ? "long" : longest > 5 ? "mid" : "";
+        // sentences (over 16 characters) stack as full-width rows: two per row, or one per row when they are long
+        const rows = size === "long" ? (longest > 38 ? "rows1" : "rows2") : "";
+        box.classList.toggle("rows1", rows === "rows1"); box.classList.toggle("rows2", rows === "rows2"); card.classList.toggle("has-rows", !!rows);
         q.answers.forEach((a) => {
           const w = document.createElement("div"); w.className = "ans-wrap";
           const b = document.createElement("button"); b.className = "ans";
@@ -251,7 +255,15 @@
     });
   };
   function lock() { $("qAnswers").querySelectorAll(".ans,.ans-say").forEach((b) => (b.disabled = true)); }
+  /** True when the body says the same as the title (ignoring the blank, spaces and punctuation). */
+  function sameText(body, title) {
+    if (!body.firstChild || body.querySelector("svg,img")) return false;
+    const c = body.cloneNode(true); c.querySelectorAll("[data-fill]").forEach((f) => (f.textContent = ""));
+    const n = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, ""), b = n(c.textContent);
+    return !!b && b === n(title);
+  }
   function fill(q) {
+    $("qBody").classList.remove("dup");     // a dropped fill-in sentence comes back, completed
     const f = $("qBody").querySelector("[data-fill]"), c = q.answers.find((a) => a.correct);
     if (f && c) { if (c.html) f.innerHTML = c.html; else f.textContent = c.text; f.classList.add("filled"); }
   }

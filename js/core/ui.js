@@ -82,14 +82,14 @@
     grade: { label: "Grade", say: "What grade are you in? Then pick what you want to practice.", rows: [
       { kind: "grade", label: "What grade are you in?" }, { kind: "subject", label: "What do you want to practice?" }] },
     me: { label: "Me", say: "Pick boy or girl, and your skin.", view: "body", rows: [
-      { kind: "thumbs", key: "type", label: "I am a", frame: "bust", big: true, opts: [["boy", "Boy"], ["girl", "Girl"]] },
+      { kind: "thumbs", key: "type", label: "I am a", frame: "bust", big: true, opts: [["boy", "Boy"], ["girl", "Girl"]], over: { hat: "none", scarf: "none" } },
       { kind: "swatch", key: "skin", label: "Skin", colors: LOOK.skins }] },
     face: { label: "Face", say: "Pick your eyes, eyebrows, nose, and smile.", view: "face", rows: [
-      { kind: "faces", key: "eyeStyle", label: "Eyes", opts: LOOK.eyeStyles },
+      { kind: "faces", key: "eyeStyle", label: "Eyes", zoom: "eyes", opts: LOOK.eyeStyles },
       { kind: "swatch", key: "eyes", label: "Eye color", colors: LOOK.eyeColors },
-      { kind: "faces", key: "brows", label: "Eyebrows", opts: LOOK.brows },
-      { kind: "faces", key: "nose", label: "Nose", opts: LOOK.noses },
-      { kind: "faces", key: "mouth", label: "Smile", opts: LOOK.mouths }] },
+      { kind: "faces", key: "brows", label: "Eyebrows", zoom: "brows", opts: LOOK.brows },
+      { kind: "faces", key: "nose", label: "Nose", zoom: "nose", opts: LOOK.noses },
+      { kind: "faces", key: "mouth", label: "Smile", zoom: "mouth", opts: LOOK.mouths }] },
     hair: { label: "Hair", say: "Pick your hair style and color.", view: "head", rows: [
       { kind: "thumbs", key: "hairStyle", label: "Style", frame: "head", opts: LOOK.hairStyles, over: { hat: "none" } },
       { kind: "swatch", key: "hair", label: "Color", colors: LOOK.hairColors }] },
@@ -159,14 +159,17 @@
       } else if (row.kind === "choice") {
         const R = document.createElement("div"); R.className = "choice-row"; wrap.appendChild(R);
         row.opts.forEach(([v, label, em]) => { const b = document.createElement("button"); b.className = "choice"; b.setAttribute("aria-pressed", String(C.draft[row.key] === v)); b.innerHTML = (em ? `<span class="em" aria-hidden="true">${em}</span>` : "") + label; b.onclick = () => setVal(row.key, v); R.appendChild(b); });
-      } else if (row.kind === "faces") {
+      } else if (row.kind === "faces") {     // row.zoom: a picture of that one feature only, zoomed in and drawn at 2x
         const R = document.createElement("div"); R.className = "opt-grid"; wrap.appendChild(R);
-        row.opts.forEach(([v, label]) => { const b = document.createElement("button"); b.className = "tile"; b.setAttribute("aria-pressed", String(C.draft[row.key] === v)); b.appendChild(SD.Kid.faceThumb(C.draft, { [row.key]: v }, 96)); const s = document.createElement("span"); s.textContent = label; b.appendChild(s); b.onclick = () => setVal(row.key, v); R.appendChild(b); });
+        row.opts.forEach(([v, label]) => { const b = document.createElement("button"); b.className = "tile" + (row.zoom ? " feat" : ""); b.setAttribute("aria-pressed", String(C.draft[row.key] === v)); b.appendChild(SD.Kid.faceThumb(C.draft, { [row.key]: v }, 96, row.zoom, 320)); const s = document.createElement("span"); s.textContent = label; b.appendChild(s); b.onclick = () => setVal(row.key, v); R.appendChild(b); });
       } else if (row.kind === "thumbs") {
         const R = document.createElement("div"); R.className = "opt-grid pics" + (row.big ? " big" : ""); wrap.appendChild(R);
         row.opts.forEach(([v, label]) => {
           const b = document.createElement("button"); b.className = "tile pic"; b.setAttribute("aria-pressed", String(C.draft[row.key] === v));
-          const cv = document.createElement("canvas"); SD.Kid.snapInto(cv, Object.assign({}, C.draft, row.over, { [row.key]: v }), row.frame, row.big ? 160 : 128); b.appendChild(cv);
+          // the Boy / Girl cards show what picking them gives: the suggested hair and jacket too, until the player has picked their own
+          const sug = row.key === "type" && !C.editing ? SD.Kid.TYPE_DEFAULTS[v] || {} : {}, look = Object.assign({}, C.draft, row.over);
+          Object.keys(sug).forEach((k) => { if (!C.touched[k]) look[k] = sug[k]; }); look[row.key] = v;
+          const cv = document.createElement("canvas"); SD.Kid.snapInto(cv, look, row.frame, row.big ? 320 : 128); b.appendChild(cv);
           const s = document.createElement("span"); s.textContent = label; b.appendChild(s); b.onclick = () => setVal(row.key, v); R.appendChild(b);
         });
       } else if (row.kind === "note") {

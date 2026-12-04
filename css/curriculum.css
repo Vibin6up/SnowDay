@@ -108,8 +108,28 @@
 
 /* ---------- Creator: the Face page has five rows, so its tiles are a little smaller ---------- */
 .cpage-face{ gap:clamp(4px,.9vh,12px); }
-.cpage-face .opt-grid{ grid-template-columns:repeat(auto-fill,minmax(clamp(72px,5.6vw,98px),1fr)); gap:8px; }
-.cpage-face .tile{ padding:4px 3px 5px; font-size:clamp(13px,1vw,16px); }
-.cpage-face .tile canvas{ max-width:clamp(40px,5.5vh,84px); }
+/* Face options are wide pictures of one feature only (eyes, brows, nose or mouth), six to a row, so every row lines up */
+.cpage-face .opt-grid{ grid-template-columns:repeat(6,minmax(0,1fr)); gap:clamp(6px,.6vw,10px); }
+.cpage-face .tile{ padding:4px 4px 5px; gap:3px; font-size:clamp(13px,1vw,17px); }
+.cpage-face .tile.feat canvas{ width:100%; max-width:none; aspect-ratio:2/1; border-radius:11px; background:none; box-shadow:0 0 0 2px rgba(29,43,79,.25); }
+@media (max-height:800px){
+  .cpage-face{ gap:5px; }
+  .cpage-face .group-lbl{ font-size:17px; line-height:1.05; margin:0 0 -1px; }
+  .cpage-face .swatches{ padding:2px 6px 5px; }
+  .cpage-face .tile{ padding:3px 4px 4px; gap:2px; }
+}
 .cpage-face .swatches{ grid-template-columns:repeat(12,minmax(0,clamp(30px,4.7vh,60px))); }
 .cpage-face .group-lbl{ margin:0 0 -2px; font-size:clamp(18px,1.4vw,24px); }
+
+/* ---------- R3 11: sentence answers stack as full-width rows instead of four narrow columns ---------- */
+.q-answers.rows2{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+.q-answers.rows1{ grid-template-columns:minmax(0,1fr); gap:clamp(8px,1vh,12px); }
+.q-answers.rows2 .ans-wrap:last-child:nth-child(odd){ grid-column:1 / -1; }
+.q-answers.rows1 .ans.long,.q-answers.rows2 .ans.long{ min-height:clamp(54px,7.4vh,76px); font-size:clamp(20px,1.75vw,29px); padding:8px 56px 8px 22px; }
+.q-answers.rows1 .ans.long{ text-align:left; overflow-wrap:break-word; }
+.q-answers.rows2 .ans.long{ overflow-wrap:break-word; }
+.qcard.g-low .q-answers.rows1 .ans.long,.qcard.g-low .q-answers.rows2 .ans.long{ font-size:clamp(23px,2.05vw,34px); min-height:clamp(62px,8.6vh,90px); }
+.q-answers.rows1 .ans-say,.q-answers.rows2 .ans-say{ top:50%; margin-top:-20px; }
+.qcard.has-rows{ max-height:74vh; }
+/* the body repeats the title (a fill-in sentence): hide it until the answer is filled in */
+.q-body.dup{ display:none; }

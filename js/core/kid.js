@@ -54,11 +54,20 @@
   /** What "boy" / "girl" suggests when a new kid is made (every style stays open to everyone). */
   const TYPE_DEFAULTS = { boy: { hairStyle: "short", jacketStyle: "puffer" }, girl: { hairStyle: "ponytail", jacketStyle: "parka" } };
   const TYPE_HAIR = { girl: ["long", "ponytail", "buns", "braids", "bob", "curly", "afro"], boy: ["short", "buzz", "spiky", "curly", "afro", "short"] };
+  /* Random looks (new-player suggestion, town kids, customers) are curated so every one reads as a friendly kid:
+     natural hair colors only, weighted (grey and the fantasy colors stay in the creator); no "Ready" brows or
+     "Sleepy" eyes (they read cross / bored at a distance); friendly smiles only. */
+  const RANDOM = {
+    hair: [0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5],
+    eyeStyle: ["round", "round", "round", "sparkle", "sparkle", "sparkle", "bean", "bean", "happy"],
+    brows: ["soft", "soft", "soft", "thin", "raised", "bold"],
+    mouth: ["smile", "smile", "smile", "grin", "grin", "teeth", "open"]
+  };
   function randomLook() {
     const r = (a) => U.randi(0, a.length - 1), p = (list) => U.pick(list)[0], type = Math.random() < 0.5 ? "girl" : "boy";
     return normLook({
-      type, skin: r(LOOK.skins), hair: U.randi(0, 6), eyes: r(LOOK.eyeColors), hairStyle: U.pick(TYPE_HAIR[type]),
-      eyeStyle: p(LOOK.eyeStyles), brows: p(LOOK.brows), mouth: U.pick(["smile", "grin", "smile", "small"]), nose: p(LOOK.noses),
+      type, skin: r(LOOK.skins), hair: U.pick(RANDOM.hair), eyes: r(LOOK.eyeColors), hairStyle: U.pick(TYPE_HAIR[type]),
+      eyeStyle: U.pick(RANDOM.eyeStyle), brows: U.pick(RANDOM.brows), mouth: U.pick(RANDOM.mouth), nose: p(LOOK.noses),
       shirt: r(LOOK.shirts), jacket: r(LOOK.jackets), pants: r(LOOK.pants), boots: r(LOOK.boots),
       jacketStyle: Math.random() < 0.4 ? TYPE_DEFAULTS[type].jacketStyle : p(LOOK.jacketStyles), mittens: r(LOOK.mittens),
       hat: U.pick(["none", "none", "none", "beanie", "beanie", "earmuffs"]), scarf: U.pick(["none", "none", "striped", "plain"])
@@ -81,11 +90,14 @@
 
   /* ---------- Drawing the face (shared by the 3D head and the 2D option pictures) ---------- */
   const FW = 256, FH = 192, FS = 2, INK = "#2a2230";   // faces are drawn in a 256x192 box, at FS times that many pixels (512x384)
-  /** Draw a face in a 256x192 box. st = {blink, expr, joy}. expr: null | "open" | "o" | "frown" overrides the mouth.
-      "girl" / "boy" changes small cues only: lashes, brow weight, blush and a soft lip tint. */
+  /** Draw a face in a 256x192 box. st = {blink, expr, joy, only, far}. expr: null | "open" | "o" | "frown" overrides the mouth.
+      "girl" / "boy" changes small cues only: lashes, brow weight, blush and a soft lip tint.
+      only: "eyes" | "brows" | "nose" | "mouth" draws just that feature (creator option pictures).
+      far: bolder, bigger eyes, brows and mouth, for kids seen small ({lod:1}). */
   function drawFace(g, L, st) {
     st = st || {};
-    const girl = L.type === "girl", sk = skinTone(L.skin), skin = "#" + sk.getHexString(), skN = sk.getHex();
+    const girl = L.type === "girl", sk = skinTone(L.skin), skin = "#" + sk.getHexString(), skN = sk.getHex(), far = !!st.far;
+    const on = (f) => !st.only || st.only === f;
     g.clearRect(0, 0, FW, FH); g.fillStyle = skin; g.fillRect(0, 0, FW, FH);
     g.lineCap = "round"; g.lineJoin = "round";
     g.save(); g.translate(128, 110); g.scale(1.34, 1.34); g.translate(-128, -104);   // big friendly features, set a little low
@@ -97,13 +109,23 @@
       g.fillStyle = r; g.beginPath(); g.ellipse(x, y, rr, rr * 0.72, 0, 0, Math.PI * 2); g.fill();
     });
     // eyes
-    [-1, 1].forEach((s) => drawEye(g, L, cx0 + s * 41, ey, s, st.blink, skin, st.joy));
+    if (on("eyes") || st.only === "brows") {
+      if (st.only === "brows") g.globalAlpha = 0.14;     // a faint eye under each brow shows how high the brow sits
+      [-1, 1].forEach((s) => {
+        const ex = cx0 + s * (far ? 43 : 41);
+        if (far) { g.save(); g.translate(ex, ey); g.scale(1.2, 1.2); g.translate(-ex, -ey); }
+        drawEye(g, L, ex, ey, s, st.blink, skin, st.joy, far);
+        if (far) g.restore();
+      });
+      g.globalAlpha = 1;
+    }
     // brows: boys a little heavier and flatter, girls finer and more arched
-    const bc = shade(LOOK.hairColors[L.hair], 0.72), by = 68 - (st.expr === "o" ? 6 : 0) - (st.joy ? 3 : 0), tk = girl ? 0.8 : 1.18, half = girl ? 14 : 16.5;
+    const bc = shade(LOOK.hairColors[L.hair], 0.72), by = 68 - (st.expr === "o" ? 6 : 0) - (st.joy ? 3 : 0) - (far ? 4 : 0), tk = (girl ? 0.8 : 1.18) * (far ? 1.45 : 1), half = girl ? 14 : 16.5;
     g.strokeStyle = bc;
-    [-1, 1].forEach((s) => {
-      const cx = cx0 + s * 41; g.beginPath();
-      if (L.brows === "ready") { g.lineWidth = 7 * tk; g.moveTo(cx + s * half, by - 5); g.quadraticCurveTo(cx, by - (girl ? 4 : 1), cx - s * (half - 3), by + 4); }
+    if (on("brows")) [-1, 1].forEach((s) => {
+      const cx = cx0 + s * (far ? 43 : 41); g.beginPath();
+      // "Ready": a straight, low, confident brow with a small lift at the outer end (determined, not cross)
+      if (L.brows === "ready") { g.lineWidth = 6.4 * tk; g.moveTo(cx - s * (half - 1), by + 2.5); g.quadraticCurveTo(cx + s * 2, by - (girl ? 3.5 : 2.5), cx + s * (half + 1), by - 2.5); }
       else {
         const lift = L.brows === "raised" ? 8 : 0, curve = (L.brows === "raised" ? 9 : L.brows === "thin" ? 3 : 6) + (girl ? 2.5 : -1.5);
         g.lineWidth = (L.brows === "bold" ? 9 : L.brows === "thin" ? 3.2 : 5.6) * tk;
@@ -113,9 +135,10 @@
       g.stroke();
     });
     // nose (the head has a small 3D nose under it, so the drawing stays light)
-    const nd = shade(skN, 0.78), nh = "rgba(255,255,255,.4)";
+    const nd = shade(skN, st.only === "nose" ? 0.66 : 0.78), nh = "rgba(255,255,255,.4)";
     g.strokeStyle = nd; g.fillStyle = nd; g.lineWidth = 3;
-    if (L.nose === "dot") { [-1, 1].forEach((s) => { g.beginPath(); g.ellipse(cx0 + s * 3.6, 127, 1.9, 1.5, 0, 0, Math.PI * 2); g.fill(); }); }
+    if (!on("nose")) { /* no nose in this picture */ }
+    else if (L.nose === "dot") { [-1, 1].forEach((s) => { g.beginPath(); g.ellipse(cx0 + s * 3.6, 127, 1.9, 1.5, 0, 0, Math.PI * 2); g.fill(); }); }
     else if (L.nose === "round") {
       g.globalAlpha = 0.75; g.beginPath(); g.ellipse(cx0, 125, 8.5, 6.5, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
       g.fillStyle = nh; g.beginPath(); g.ellipse(cx0 - 2.5, 122, 3.2, 2.2, 0, 0, Math.PI * 2); g.fill();
@@ -123,16 +146,19 @@
       g.beginPath(); g.arc(cx0, 122.5, 6, Math.PI * 0.2, Math.PI * 0.8); g.stroke();
       g.fillStyle = nh; g.beginPath(); g.ellipse(cx0 - 1, 120.5, 2.6, 1.8, 0, 0, Math.PI * 2); g.fill();
     }
-    if (L.nose === "freckles") { g.fillStyle = shade(skN, 0.68); [[-58, 117], [-66, 124], [-50, 125], [-42, 119], [58, 117], [66, 124], [50, 125], [42, 119], [-9, 116], [9, 116]].forEach(([x, y]) => { g.beginPath(); g.arc(cx0 + x, y, 2.2, 0, Math.PI * 2); g.fill(); }); }
+    if (L.nose === "freckles" && on("nose")) { g.fillStyle = shade(skN, 0.68); [[-58, 117], [-66, 124], [-50, 125], [-42, 119], [58, 117], [66, 124], [50, 125], [42, 119], [-9, 116], [9, 116]].forEach(([x, y]) => { g.beginPath(); g.arc(cx0 + x, y, 2.2, 0, Math.PI * 2); g.fill(); }); }
     // mouth
-    drawMouth(g, st.expr || L.mouth, cx0, 146, girl);
+    if (on("mouth")) {
+      if (far) { g.translate(cx0, 146); g.scale(1.22, 1.22); g.translate(-cx0, -146); }
+      drawMouth(g, st.expr || L.mouth, cx0, 146, girl);
+    }
     g.restore();
   }
-  function drawEye(g, L, cx, cy, s, blink, skin, joy) {
+  function drawEye(g, L, cx, cy, s, blink, skin, joy, far) {
     const iris = LOOK.eyeColors[L.eyes], girl = L.type === "girl";
     g.strokeStyle = INK;
     if (blink || joy || L.eyeStyle === "happy") {
-      g.lineWidth = girl ? 6 : 5.2; g.beginPath();
+      g.lineWidth = (girl ? 6 : 5.2) * (far ? 1.3 : 1); g.beginPath();
       if (blink && !joy) { g.moveTo(cx - 13, cy + 2); g.quadraticCurveTo(cx, cy + 8, cx + 13, cy + 2); }
       else g.arc(cx, cy + 8, 13, Math.PI * 1.1, Math.PI * 1.9);
       g.stroke();
@@ -146,19 +172,19 @@
       if (girl) lashes(g, cx, cy, s, false, 9.5, 14.8);
       return;
     }
-    const big = L.eyeStyle === "sparkle", rx = big ? 16 : 15, ry = (big ? 20 : 18.5) + (girl ? 0.8 : 0), ir = big ? 13 : 11.5;
+    const big = L.eyeStyle === "sparkle", rx = big ? 16 : 15, ry = (big ? 20 : 18.5) + (girl ? 0.8 : 0), ir = (big ? 13 : 11.5) + (far ? 1.5 : 0);
     g.fillStyle = "#fff"; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill();
     g.save(); g.clip();
     const ig = g.createLinearGradient(0, cy - ir + 3, 0, cy + ir + 3); ig.addColorStop(0, shade(iris, 0.5)); ig.addColorStop(0.55, U.hex(iris)); ig.addColorStop(1, "#" + new THREE.Color(iris).lerp(WHITE, 0.4).getHexString());
     g.fillStyle = ig; g.beginPath(); g.arc(cx, cy + 3, ir, 0, Math.PI * 2); g.fill();
     g.lineWidth = 1.6; g.strokeStyle = shade(iris, 0.42); g.beginPath(); g.arc(cx, cy + 3, ir - 0.8, 0, Math.PI * 2); g.stroke();   // iris rim
-    g.fillStyle = INK; g.beginPath(); g.arc(cx, cy + 3, big ? 6.5 : 5.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = INK; g.beginPath(); g.arc(cx, cy + 3, (big ? 6.5 : 5.5) + (far ? 3 : 0), 0, Math.PI * 2); g.fill();
     g.fillStyle = "rgba(42,34,48,.18)"; g.fillRect(cx - rx, cy - ry, rx * 2, 9.5);     // soft shade under the lid
     g.restore();
     g.fillStyle = "#fff"; g.beginPath(); g.arc(cx - 5, cy - 4, big ? 5.5 : 4.2, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.arc(cx + 5, cy + 8, big ? 3 : 2, 0, Math.PI * 2); g.fill();
     if (big) { g.beginPath(); g.arc(cx + 7, cy - 7, 1.6, 0, Math.PI * 2); g.fill(); }
-    g.lineWidth = 2; g.strokeStyle = "rgba(42,34,48,.5)"; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = far ? 4 : 2; g.strokeStyle = far ? "rgba(42,34,48,.9)" : "rgba(42,34,48,.5)"; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.stroke();
     g.strokeStyle = INK; g.lineWidth = girl ? 6 : 4.6; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, Math.PI * 1.06, Math.PI * 1.94); g.stroke();   // lash line
     if (L.eyeStyle === "sleepy") {
       g.fillStyle = skin; g.beginPath(); g.ellipse(cx, cy, rx + 3.5, ry + 3.5, 0, Math.PI, Math.PI * 2); g.fill();
@@ -201,7 +227,21 @@
   /** A small round picture of a face (for buttons). Changes only what's passed in `over`. */
   const faceCv = document.createElement("canvas"); faceCv.width = FW * FS; faceCv.height = FH * FS;
   const faceG = () => { const g = faceCv.getContext("2d"); g.setTransform(FS, 0, 0, FS, 0, 0); return g; };
-  function faceThumb(look, over, size) {
+  /* Where each feature sits in the 256x192 face box: [x, y, width, height] (2:1), for the zoomed option pictures. */
+  const ZOOM = { eyes: [44, 64, 168, 84], brows: [44, 26, 168, 84], nose: [72, 107, 112, 56], mouth: [70, 137, 116, 58] };
+  /** A wide (2:1) picture of one feature only, zoomed in: zoom = "eyes" | "brows" | "nose" | "mouth". w = canvas pixels
+      across (draw it at twice the size it is shown, so it stays crisp). Drawn straight from the face code, not scaled up. */
+  function featureThumb(look, over, zoom, w) {
+    const L = normLook(Object.assign({}, look, over)), Z = ZOOM[zoom] || ZOOM.eyes, W = w || 320, H = Math.round(W * Z[3] / Z[2]), c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const g = c.getContext("2d"), k = W / Z[2];
+    g.fillStyle = skinHex(L.skin); g.fillRect(0, 0, W, H);
+    g.setTransform(k, 0, 0, k, -Z[0] * k, -Z[1] * k);
+    drawFace(g, L, { only: zoom });
+    return c;
+  }
+  function faceThumb(look, over, size, zoom, w) {
+    if (zoom) return featureThumb(look, over, zoom, w);
     const L = normLook(Object.assign({}, look, over)), S = size || 96, c = document.createElement("canvas");
     c.width = c.height = S;
     drawFace(faceG(), L, {});
@@ -297,16 +337,19 @@
      gr: [depth, count, twist] of the strand grooves. sweep: side-swept fringe. part: a center part. lump: curls.
      drop: hair hanging below the hairline at the sides and back = [side length, extra back length, where it starts]. */
   const HS = {
-    short: { e: [1.0, 1.12, 1.42, 1.3, 1.82, 2.02], t: [0.11, 0.16, 0.07, 0.09], k: 0.7, gr: [0.014, 7, 2], sweep: 0.12 },
-    buzz: { e: [0.9, 1.05, 1.36, 1.28, 1.75, 1.95], t: [0.028, 0.03, 0.026, 0.028], k: 1, gr: [0, 1, 0] },
-    spiky: { e: [0.88, 1.08, 1.4, 1.3, 1.8, 2.0], t: [0.1, 0.11, 0.06, 0.08], k: 0.7, gr: [0.012, 7, 0] },
-    curly: { e: [0.96, 1.16, 1.5, 1.45, 1.9, 2.08], t: [0.17, 0.2, 0.16, 0.17], k: 0.8, gr: [0, 1, 0], lump: 0.07 },
-    afro: { e: [0.9, 1.22, 1.72, 1.8, 2.02, 2.12], t: [0.3, 0.5, 0.46, 0.48], k: 0.3, gr: [0, 1, 0], lump: 0.085, scal: 0.05, off: [0, 0.04, -0.04], nu: 24, nS: 10 },
-    long: { e: [0.8, 1.22, 1.75, 1.95, 2.0, 2.0], t: [0.1, 0.13, 0.1, 0.1], k: 0.75, gr: [0.012, 9, 0], part: 1, drop: [0.5, 0.24, 0.85], curl: 0.16, flare: 0.04 },
-    bob: { e: [1.12, 1.2, 1.7, 1.9, 1.95, 1.95], t: [0.12, 0.15, 0.13, 0.13], k: 0.85, gr: [0.012, 9, 0], drop: [0.21, 0, 0.9], curl: 0.24, flare: 0.09 },
-    ponytail: { e: [0.84, 1.02, 1.42, 1.32, 1.85, 2.02], t: [0.08, 0.09, 0.06, 0.07], k: 0.75, gr: [0.012, 9, 0], sweep: 0.07 },
-    buns: { e: [0.85, 1.1, 1.42, 1.32, 1.85, 2.02], t: [0.08, 0.09, 0.06, 0.07], k: 0.75, gr: [0.01, 9, 0], part: 1 },
-    braids: { e: [0.82, 1.16, 1.5, 1.5, 1.9, 2.02], t: [0.09, 0.1, 0.08, 0.08], k: 0.75, gr: [0.01, 9, 0], part: 1 }
+    /* Front hairlines sit about a tenth of the head's height above the brows (the brows are near th 1.25): any higher
+       and a style reads as a bald forehead from the front, where the games' cameras look from. */
+    short: { e: [1.08, 1.17, 1.42, 1.3, 1.82, 2.02], t: [0.11, 0.16, 0.07, 0.09], k: 0.7, gr: [0.014, 7, 2], sweep: 0.09 },
+    buzz: { e: [1.07, 1.15, 1.38, 1.28, 1.75, 1.95], t: [0.036, 0.04, 0.032, 0.034], k: 1, gr: [0, 1, 0] },
+    spiky: { e: [1.03, 1.13, 1.4, 1.3, 1.8, 2.0], t: [0.1, 0.11, 0.06, 0.08], k: 0.7, gr: [0.012, 7, 0] },
+    curly: { e: [1.04, 1.18, 1.5, 1.45, 1.9, 2.08], t: [0.17, 0.2, 0.16, 0.17], k: 0.8, gr: [0, 1, 0], lump: 0.07 },
+    /* afro: a smooth round cap, with overlapping balls on top of it for the soft cloud outline (see hairParts) */
+    afro: { e: [1.02, 1.24, 1.72, 1.8, 2.02, 2.12], t: [0.16, 0.26, 0.22, 0.24], k: 0.6, gr: [0, 1, 0], nu: 12, nS: 5 },
+    long: { e: [0.98, 1.24, 1.75, 1.95, 2.0, 2.0], t: [0.1, 0.13, 0.1, 0.1], k: 0.75, gr: [0.012, 9, 0], part: 1, drop: [0.5, 0.24, 0.85], curl: 0.16, flare: 0.04 },
+    bob: { e: [1.14, 1.2, 1.7, 1.9, 1.95, 1.95], t: [0.12, 0.15, 0.13, 0.13], k: 0.85, gr: [0.012, 9, 0], drop: [0.21, 0, 0.9], curl: 0.24, flare: 0.09 },
+    ponytail: { e: [1.05, 1.14, 1.42, 1.32, 1.85, 2.02], t: [0.09, 0.1, 0.06, 0.07], k: 0.75, gr: [0.012, 9, 0], sweep: 0.08 },
+    buns: { e: [1.02, 1.15, 1.42, 1.32, 1.85, 2.02], t: [0.08, 0.09, 0.06, 0.07], k: 0.75, gr: [0.01, 9, 0], part: 1 },
+    braids: { e: [1.0, 1.18, 1.5, 1.5, 1.9, 2.02], t: [0.09, 0.1, 0.08, 0.08], k: 0.75, gr: [0.01, 9, 0], part: 1 }
   };
   function shellGeo(style, girl) {
     const o = HS[style];
@@ -341,14 +384,16 @@
     return { g: geo, m: new THREE.Matrix4().compose(d, new THREE.Quaternion().setFromUnitVectors(E.UP, up), typeof s === "number" ? new V3(s, s, s) : new V3(s[0], s[1], s[2])), o: [d.x, d.y, d.z] };
   }
   const spikeGeo = () => G("spike", () => { const g = new THREE.ConeGeometry(0.14, 0.27, 7, 1, true); g.translate(0, 0.08, 0); return g; });
-  /* a tube along a curve in the y-z plane (ponytail) */
-  const tailGeo = () => G("tail", () => {
-    const P = [[0.22, -0.34], [0.44, -0.6], [0.06, -0.74], [-0.44, -0.55]], c = new V3(), t = new V3();
+  /* a tube along a curve in the y-z plane (ponytail): a high tail that rises above the crown (so it shows from the
+     front as well), swells, then falls behind the head */
+  const TAIL = [[0.3, -0.2], [1.0, -0.46], [0.3, -0.92], [-0.46, -0.62]], TAIL_LOW = [[-0.14, -0.33], [-0.2, -0.6], [-0.42, -0.62], [-0.64, -0.42]];   // low: comes out under a beanie
+  const tailGeo = (low) => G("tail2" + (low ? "L" : ""), () => {
+    const P = low ? TAIL_LOW : TAIL, c = new V3(), t = new V3();
     const bez = (v, out, k) => { const m = 1 - v; out.set(0, m * m * m * P[0][k] + 3 * m * m * v * P[1][k] + 3 * m * v * v * P[2][k] + v * v * v * P[3][k], 0); return out.y; };
-    return surf(9, 9, (u, v, out) => {
+    return surf(9, 12, (u, v, out) => {
       v = U.clamp(v, 0, 1);
       const y = bez(v, c, 0), z = bez(v, c, 1), e = 0.01, dy = bez(Math.min(1, v + e), c, 0) - bez(Math.max(0, v - e), c, 0), dz = bez(Math.min(1, v + e), c, 1) - bez(Math.max(0, v - e), c, 1), l = Math.hypot(dy, dz) || 1;
-      const r = v < 0.16 ? lerp(0.06, 0.135, sstep(0, 0.16, v)) : 0.135 * (1 - Math.pow((v - 0.16) / 0.84, 2.4)) + 0.004, ph = u * TAU;
+      const r = v < 0.12 ? lerp(0.075, 0.085, v / 0.12) : (0.085 + 0.08 * sstep(0.12, 0.36, v)) * (1 - Math.pow(sstep(0.36, 1, v), 2.2)) + 0.004, ph = u * TAU;
       t.set(0, -dz / l, dy / l);       // across the curve, in its plane
       out.set(Math.cos(ph) * r * 1.12, y + Math.sin(ph) * r * t.y, z + Math.sin(ph) * r * t.z);
     });
@@ -359,21 +404,33 @@
     out.set(s * lerp(0.375, 0.3, v) + Math.cos(ph) * r, lerp(-0.1, -0.76, v), lerp(-0.03, 0.2, v * v) + Math.sin(ph) * r);
   }));
   /** Everything of a hair style: [{g, m | p/s/r, o: offset for the color pattern, acc: true = trim color (hair ties)}]. */
-  function hairParts(style, girl) {
+  function hairParts(style, girl, hat) {
     const a = [{ g: shellGeo(style, girl) }], b9 = ball(9, 6), b7 = ball(7, 5), b6 = ball(6, 4);
-    if (style === "short") [[-0.42, 0.95, [0.17, 0.07, 0.1]], [0.05, 0.9, [0.19, 0.08, 0.11]], [0.5, 0.98, [0.16, 0.07, 0.1]]].forEach(([ph, th, s]) => a.push(onHead(b7, ph, th, 1.1, s, [0.5, 0, 0.3])));
+    /* fringe: flat locks lying over the hairline (they bring the hair down onto the forehead) */
+    const fringe = (list, lean) => list.forEach(([ph, th, s]) => a.push(onHead(b7, ph, th, 1.1, s, lean || [0.5, 0, 0.3])));
+    if (style === "short") fringe([[-0.44, 1.02, [0.17, 0.07, 0.1]], [0.05, 0.98, [0.19, 0.08, 0.11]], [0.52, 1.04, [0.16, 0.07, 0.1]]]);
     if (style === "spiky") [[0, 0.72, 1.05, 0.5], [0.6, 0.66, 1, 0.4], [-0.6, 0.66, 1, 0.4], [0, 0.28, 1.2, 0.3], [1.0, 0.4, 1.05, 0.2], [-1.0, 0.4, 1.05, 0.2], [1.6, 0.8, 0.9, 0], [-1.6, 0.8, 0.9, 0], [2.4, 0.55, 1, 0], [-2.4, 0.55, 1, 0], [Math.PI, 0.95, 0.9, 0], [Math.PI, 0.3, 1.05, 0], [2.7, 1.3, 0.8, 0], [-2.7, 1.3, 0.8, 0]]
       .forEach(([ph, th, s, fw]) => a.push(onHead(spikeGeo(), ph, th, 1.04, [1, s, 1], [0, 0.2, fw + 0.25])));
-    if (style === "curly") [[0.05, 0.93, 0.15], [0.55, 1.02, 0.14], [-0.5, 1.0, 0.14], [1.05, 1.22, 0.125], [-1.05, 1.22, 0.125], [2.7, 1.95, 0.14], [-2.7, 1.95, 0.14], [0.8, 0.45, 0.15]]
+    if (style === "curly") [[0.05, 0.98, 0.15], [0.55, 1.06, 0.14], [-0.5, 1.04, 0.14], [1.05, 1.24, 0.125], [-1.05, 1.24, 0.125], [2.7, 1.95, 0.14], [-2.7, 1.95, 0.14], [0.8, 0.45, 0.15]]
       .forEach(([ph, th, r]) => a.push(onHead(b6, ph, th, 1.1, r)));
-    if (style === "ponytail") { a.push({ g: tailGeo() }); a.push({ g: ring("tie", 0.085, 0.034, 1, 0, 7, 4), p: [0, 0.3, -0.45], r: [0.95, 0, 0], acc: true }); }
+    if (style === "ponytail") {
+      const low = hat === "beanie";
+      a.push({ g: tailGeo(low) }); a.push({ g: ring("tie", 0.085, 0.034, 1, 0, 7, 4), p: low ? [0, -0.16, -0.405] : [0, 0.465, -0.28], r: [low ? -1.35 : -0.36, 0, 0], acc: true });
+      fringe([[-0.38, 1.0, [0.17, 0.062, 0.11]], [0.3, 0.97, [0.18, 0.066, 0.11]]], [0.22, 0, 0.35]);
+    }
+    /* afro: overlapping balls over the round cap. [around, down from the top, how far out (head radii), size] */
+    /* under a beanie only the low side and back balls stay (a little smaller and lower, clear of the cuff) */
+    if (style === "afro" && hat === "beanie") [[1.75, 1.56, 0.93, 0.22], [-1.75, 1.56, 0.93, 0.22], [2.6, 1.62, 0.93, 0.24], [-2.6, 1.62, 0.93, 0.24]].forEach(([ph, th, r, s]) => a.push(onHead(b9, ph, th, r, s)));
+    else if (style === "afro") [[0, 0.1, 0.98, 0.3], [0, 0.62, 0.97, 0.2], [0.6, 0.66, 0.96, 0.2], [-0.6, 0.66, 0.96, 0.2], [1.35, 0.8, 0.95, 0.27], [-1.35, 0.8, 0.95, 0.27],
+      [1.75, 1.42, 0.93, 0.25], [-1.75, 1.42, 0.93, 0.25], [2.6, 0.8, 0.96, 0.29], [-2.6, 0.8, 0.96, 0.29], [2.6, 1.5, 0.93, 0.27], [-2.6, 1.5, 0.93, 0.27]]
+      .forEach(([ph, th, r, s]) => { if (hat !== "earmuffs" || th !== 1.42) a.push(onHead(b9, ph, th, r, s)); });     // earmuffs take the place of the two balls over the ears
     if (style === "buns") [-1, 1].forEach((s) => { a.push({ g: ball(8, 5), p: [s * 0.27, 0.35, -0.06], s: [0.175, 0.16, 0.175], o: [s * 0.27, 0.35, -0.06] }); a.push({ g: ring("tie", 0.085, 0.034, 1, 0, 7, 4), p: [s * 0.215, 0.26, -0.05], r: [0, 0, -s * 0.55], s: 1.05, acc: true }); });
     if (style === "braids") [-1, 1].forEach((s) => { a.push({ g: braidGeo(s) }); a.push({ g: b6, p: [s * 0.312, -0.655, 0.145], s: [0.062, 0.04, 0.062], acc: true }); });
     return a;
   }
   /** Vertex color for hair at a point in head space: darker underneath, a soft highlight band, faint strands. */
-  function hairColor(hex, skin) {
-    const base = new THREE.Color(hex); if (skin) base.lerp(skin, 0.3);
+  function hairColor(hex, skin, mix) {
+    const base = new THREE.Color(hex); if (skin) base.lerp(skin, mix == null ? 0.3 : mix);
     const hi = base.clone().lerp(WHITE, 0.3);
     return (o) => (c, x, y, z) => {
       if (o) { x += o[0]; y += o[1]; z += o[2]; }
@@ -513,7 +570,8 @@
       // head: one mesh for head + ears + hair + hat, one for the face texture
       const head = grp(this.torso, 0, HEAD_Y, 0); this.head = head;
       this.headM = mesh(head); this.headM.material = headMat();
-      this.faceCv = document.createElement("canvas"); this.faceCv.width = FW * FS; this.faceCv.height = FH * FS;
+      this.faceS = this.lod ? 1 : FS;      // far kids: a 256x192 face (drawn bold, see drawFace far), so features do not shimmer away
+      this.faceCv = document.createElement("canvas"); this.faceCv.width = FW * this.faceS; this.faceCv.height = FH * this.faceS;
       this.faceTex = new THREE.CanvasTexture(this.faceCv); this.faceTex.minFilter = THREE.LinearFilter; this.faceTex.generateMipmaps = false;
       this.M.face = E.soft(new THREE.MeshLambertMaterial({ map: this.faceTex, emissiveMap: this.faceTex, emissive: 0x000000 }), SKIN_FX);
       this.M.head = this.headM.material;
@@ -590,8 +648,8 @@
         const ears = HS[L.hairStyle].e[3] < 1.6;      // long styles cover the ears
         if (ears) [-1, 1].forEach((s) => Hd.push({ g: eg, c: tmp.copy(skin).multiplyScalar(0.88).getHex(), c2: skin.getHex(), p: [s * HR * 0.95, -0.07, -0.03], r: [0, s * 0.35, 0], s: [0.04, 0.088, 0.06] }));
         nSkin = hg.attributes.position.count + (ears ? 2 : 0) * eg.attributes.position.count; nHair = nSkin;
-        const hf = hairColor(hair, L.hairStyle === "buzz" ? skin : null);
-        hairParts(L.hairStyle, girl).forEach((pt) => { nHair += pt.g.attributes.position.count; Hd.push(pt.acc ? Object.assign({ c: acc }, pt) : Object.assign({ f: hf(pt.o || pt.p) }, pt)); });
+        const hf = hairColor(hair, L.hairStyle === "buzz" ? skin : null, L.hairStyle === "buzz" ? 0.14 : 0.3);
+        hairParts(L.hairStyle, girl, L.hat).forEach((pt) => { nHair += pt.g.attributes.position.count; Hd.push(pt.acc ? Object.assign({ c: acc }, pt) : Object.assign({ f: hf(pt.o || pt.p) }, pt)); });
         if (L.hat !== "none") ACC.hat[L.hat](acc).forEach((pt) => Hd.push(pt));
         return Hd;
       });
@@ -603,7 +661,10 @@
         const ay = Math.cos(BEANIE_TILT), az = Math.sin(BEANIE_TILT), lim = HR * 1.045, lim2 = HR * 1.16;
         if (L.hat !== "none") for (let i = nSkin; i < nHair; i++) {
           v.fromBufferAttribute(pos, i); const l = v.length();
-          if (L.hat === "beanie") { const h = v.y * ay + v.z * az; if (h > 0.02 && l > lim) v.multiplyScalar(lerp(1, lim / l, sstep(0.02, 0.07, h))); }
+          if (L.hat === "beanie") {
+            const h = v.y * ay + v.z * az; if (h > 0.02 && l > lim) v.multiplyScalar(lerp(1, lim / l, sstep(0.02, 0.07, h)));
+            else if (L.hairStyle === "curly" && l > lim2) v.multiplyScalar((lim2 + (l - lim2) * 0.35) / l);     // big curls tuck in under the cuff instead of flaring out
+          }
           else {
             if (Math.abs(v.z + 0.02) < 0.075 && v.y > -0.04 && l > lim2) v.multiplyScalar(lim2 / l);
             if (Math.hypot(v.y + 0.06, v.z + 0.02) < 0.17 && Math.abs(v.x) > 0.405) v.x = Math.sign(v.x) * 0.405;
@@ -621,7 +682,7 @@
       this.M.face.emissive.setScalar(e);
     }
     buildHair() { this.colorize(); }
-    redrawFace() { const g = this.faceCv.getContext("2d"); g.setTransform(FS, 0, 0, FS, 0, 0); drawFace(g, this.look, { blink: this.blink, expr: this.expr, joy: this.joy }); this.faceTex.needsUpdate = true; }
+    redrawFace() { const g = this.faceCv.getContext("2d"), s = this.faceS; g.setTransform(s, 0, 0, s, 0, 0); drawFace(g, this.look, { blink: this.blink, expr: this.expr, joy: this.joy, far: !!this.lod }); this.faceTex.needsUpdate = true; }
     /** Change any part of the look. */
     setLook(l) {
       this.look = normLook(Object.assign({}, this.look, l));
@@ -731,7 +792,10 @@
   }
   /** Draw the kid with this look onto a new canvas (size x size). frame: "bust" | "head" | "torso" | "body" | "feet" | "hands". */
   function snapNow(look, frame, size) {
-    const st = getStudio(), R = E.renderer, F = FRAMES[frame] || FRAMES.bust, S = size || 128, k = st.kid;
+    const st0 = getStudio(), S = size || 128, R = E.renderer, F = FRAMES[frame] || FRAMES.bust;
+    /* big pictures (the Boy / Girl cards) are rendered at 512 so they stay crisp; small ones at 256 */
+    if (S > 192 && !st0.big) { const B = 512, raw = document.createElement("canvas"); raw.width = raw.height = B; st0.big = Object.assign({}, st0, { rt: new THREE.WebGLRenderTarget(B, B), raw, S: B, buf: new Uint8Array(B * B * 4) }); }
+    const st = S > 192 ? st0.big : st0, k = st.kid;
     k.look = normLook(look); k.blink = false; k.expr = null; k.joy = false; k.act = null; k.t = 0; k.blinkT = 9; k.colorize(); k.redrawFace();
     k.place(0, 0, F[2]); k.update(0); k.head.rotation.set(0, 0, 0);
     st.cam.position.set(0, F[0] + F[1] * 0.07, F[1]); st.cam.lookAt(0, F[0], 0);
