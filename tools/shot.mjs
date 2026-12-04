@@ -4,6 +4,7 @@
 // steps.json = { "url": "http://localhost:8123/", "w": 1920, "h": 1080, "outDir": "shots",
 //   "steps": [ {"wait": 1500}, {"eval": "SD.App.startGame('sled')"}, {"shot": "sled.png"},
 //              {"click": [960, 540]}, {"drag": [[900,600],[1100,600]]}, {"key": "ArrowLeft"},
+//              {"down":[x,y]}, {"move":[x,y]}, {"up":[x,y]} (held-button pointer moves),
 //              {"waitFor": "SD.App && SD.App.mode==='hub'", "timeout": 8000}, {"log": "SD.E.fps"} ] }
 // Prints console errors/warnings and every {"log"} result. Exit code 1 if a page error happened.
 // Output is capped (about 150 lines). Screenshots in headless Edge use software WebGL: fps numbers are NOT real.
@@ -64,6 +65,9 @@ try {
       if (s.waitFor) { const t0 = Date.now(); while (!(await ev(`!!(${s.waitFor})`))) { if (Date.now() - t0 > (s.timeout || 10000)) { out(`waitFor TIMEOUT: ${s.waitFor}`); break; } await sleep(200); } }
       if (s.click) { const [x, y] = s.click; await mouse("mouseMoved", x, y); await mouse("mousePressed", x, y); await sleep(60); await mouse("mouseReleased", x, y); }
       if (s.drag) { const [[x1, y1], [x2, y2]] = s.drag, n = s.steps || 12; await mouse("mousePressed", x1, y1); for (let i = 1; i <= n; i++) { await mouse("mouseMoved", x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n); await sleep(s.stepMs || 30); } await mouse("mouseReleased", x2, y2); }
+      if (s.down) await mouse("mousePressed", s.down[0], s.down[1]);
+      if (s.move) await mouse("mouseMoved", s.move[0], s.move[1]);
+      if (s.up) await mouse("mouseReleased", s.up[0], s.up[1]);
       if (s.key) { for (const t of ["keyDown", "keyUp"]) { await send("Input.dispatchKeyEvent", { type: t, key: s.key, code: s.code || s.key, windowsVirtualKeyCode: s.vk || 0 }); if (t === "keyDown" && s.hold) await sleep(s.hold); } }
       if (s.shot) { const r = await send("Page.captureScreenshot", { format: s.shot.endsWith(".jpg") ? "jpeg" : "png", quality: s.shot.endsWith(".jpg") ? 80 : undefined }); const f = path.join(outDir, s.shot); fs.writeFileSync(f, Buffer.from(r.data, "base64")); out(`shot: ${f}`); }
     } catch (e) { out(`[STEP ERROR] ${JSON.stringify(s).slice(0, 80)}: ${e.message}`); pageErr = true; }
