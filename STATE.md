@@ -39,6 +39,13 @@ Updated: 2026-12-04, orchestrator session.
   `E.toScreen`, `E.pointerHandler`, `SD.Scenery.*` (ground, snowbank, tree, post, mountains, sign, ...),
   `SD.Kid.Kid` + methods listed in DESIGN 6.1.
 
+- C4 additions (landed f980ff6, use them): `E.mat(color,{rim,fill,sparkle})` (pass `{rim:0}` for big flat ground),
+  `E.soft(mat)`, `E.merge(parts)` + `E.vmat()` (merge many shapes into one vertex-colored mesh), `E.animate(obj, fn)`,
+  `E.fx`, `E.quality`, `E.reduceMotion`. Scenery: `S.forest([[x,z,s]])`, `S.drifts([[x,z,w,h,d]])`,
+  `S.shadows([[x,z,rx,rz]])` (one draw call each for many), `S.signpost(emoji,title,color)`, `S.fence(len)`, `S.rock(s)`,
+  `S.bush(s)`, `S.lamp()`, `S.sled()`, `S.snowman()`, `S.ice(r)`, `S.path(w,len)`, `S.smoke(size,rise)`, `S.birds(n)`.
+  `S.tree` is 2 draw calls; prefer `S.forest` for many trees. The Kid is now 8 draw calls.
+
 ## Testing (cheap, fast; no gate on untouched code)
 - Static server: `python -m http.server 8123` from this folder (the orchestrator usually has one running on 8123;
   check `curl -s localhost:8123 >/dev/null` first; if you start your own, use another port and stop it when done).
@@ -51,10 +58,10 @@ Updated: 2026-12-04, orchestrator session.
 - Do not commit; the orchestrator commits. Do not run git commands that change state.
 
 ## Status
-- [ ] C1 core-curriculum (Opus)
+- [x] C1 core-curriculum (Opus) landed d5c2785; API in js/core/questions.js + games.js headers
 - [ ] C2 math skills (Opus)
 - [ ] C3 ELA skills (Opus)
-- [ ] C4 graphics engine/hub/kid/UI (Fable)
+- [x] C4 graphics engine/hub/kid/UI (Fable) landed f980ff6
 - [ ] G-sled, G-cocoa, G-fishing, G-snowman, G-snowball (Opus)
 - [ ] Visual critic loop (Fable reviewer)
 
