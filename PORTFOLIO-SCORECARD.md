@@ -12,15 +12,22 @@ with Claude subagents (Opus builders, Fable for graphics and the visual critic).
 ## Agents (measured from transcripts at phase end; estimates marked)
 | Card | Model | Start | End | Tokens | Result |
 |---|---|---|---|---|---|
-| C1 core-curriculum | Opus | 14:05 | | | |
-| C4 graphics | Fable | 14:05 | | | |
-| G-sled | Opus | 14:05 | | | |
-| G-cocoa | Opus | 14:05 | | | |
+| C1 core-curriculum | Opus | 14:05 | 14:17 | 151K | landed d5c2785 |
+| C4 graphics | Fable | 14:05 | 14:31 | 243K | landed f980ff6 |
+| G-sled | Opus | 14:05 | 14:33 | 246K | landed |
+| G-cocoa | Opus | 14:05 | 14:33 | 209K | landed |
+| C2 math skills | Opus | 14:18 | | | |
+| G-fishing | Opus | 14:18 | 14:41 | 178K | landed |
+| G-snowman | Opus | 14:32 | | | |
+| C3 ELA skills | Opus | 14:34 | | | |
+| G-snowball | Opus | 14:36 | | | |
+| R1 visual critic | Fable | 14:42 | | | |
 
-Peak agents at once: 4 (so far).
+Peak agents at once: 6 (so far).
 
 ## Usage
 - Start of session: weekly all-models 79% used (21% left), Fable weekly 28%, resets 12-04 20:00 UTC.
+- 14:38: 81% after 7 cards finished (about 2% for ~1.4M subagent tokens).
 
 ## Reviews (Found by: on every finding)
 (visual critic rounds go here)
