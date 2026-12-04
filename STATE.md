@@ -76,3 +76,6 @@ Updated: 2026-12-04, orchestrator session.
 - (queue, from C2) questions.js fill(): put answer.html (stacked fraction) in the "?" box when present; curriculum.css
   `.q-answers:not(.has-say) .ans.pic{padding:6px}` to center picture answers.
 - (queue, orchestrator) m1_coins "What is this coin called?": coin picture shows "10¢" which hints the answer; draw name-questions without the value label (size/color/rim only, or show value only for "how much" questions).
+- (Michael 12-04, ~15:15) NEXT CARD after F-3D + F-UI land: "Character & cosmetics" (Fable): more natural body shape
+  (shoulders/waist/hips/limbs, less blocky chibi), boy vs girl visually clearer (all styles still open to everyone),
+  polished cosmetic options + creator/closet panel. Aim: as close to AAA as a browser allows.
