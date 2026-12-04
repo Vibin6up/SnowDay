@@ -71,3 +71,5 @@ Updated: 2026-12-04, orchestrator session.
   `earned` field shown but not re-added (cocoa pays tips live); teacher toggle for cocoa Build-it mode; built-in
   kid "hold"/"drink" pose (cocoa); `.gs-btn/.gs-pill/.ans-say` restyle to var(--paper)+var(--hi) (C4); title camera
   ~1 unit higher (C4).
+- (queue, from sled) confirm "Leave this game?" dialog should pause game time (E.paused) (C1); fog API for games
+  (sled sets scene.fog near/far itself and restores) (C4); kid.pose/seat hook instead of replacing kid.update (C4).
