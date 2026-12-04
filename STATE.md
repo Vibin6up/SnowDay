@@ -79,3 +79,9 @@ Updated: 2026-12-04, orchestrator session.
 - (Michael 12-04, ~15:15) NEXT CARD after F-3D + F-UI land: "Character & cosmetics" (Fable): more natural body shape
   (shoulders/waist/hips/limbs, less blocky chibi), boy vs girl visually clearer (all styles still open to everyone),
   polished cosmetic options + creator/closet panel. Aim: as close to AAA as a browser allows.
+- TESTING NOTE (F-3D, 12-04): headless Edge runs ~8 fps, so quality "auto" drops to the plain-Lambert low tier after
+  ~2 s. To judge the real look seed `"settings":{"quality":"high"}`; ALSO check "low" (real Chromebooks may drop too).
+- New APIs (F-3D): kid.poseHook = fn(kid, dt) (end of Kid.update; prefer over replacing kid.update);
+  E.toScreen(v, out?) -> {x,y,behind}; E.setFog(color,near,far) / E.resetFog(); E.mat/E.soft opts {skin, snow}.
+- New APIs (F-UI): ctx.finish({..., earned?, stars?, right?, total?, camera?}); SD.App.kid; canvas digits font
+  "800 40px SDDigits, Sniglet, sans-serif"; banner hear button lives on #banner (use ms=0 for repeatable prompts).
