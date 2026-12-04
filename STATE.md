@@ -99,3 +99,8 @@ F-snowman: snowman.js | TOWN: town.js (new), town.css (new), main.js, index.html
 - (queue for game polish) sled: skip own scarf when kid.look.scarf !== "none"; cocoa HAIR_OK add "bob" + customers
   {lod:1}; snowball foes + town remotes {lod:1}; main.js closeup() superseded by ui.js frameKid; DESIGN.md s7 refresh.
 - (queue) sled results card shows "+0 coins" (coins paid live): pass ctx.finish({earned}) or check the core fallback.
+
+## Round R3 fixes running (12-04 ~17:15)
+FX-LOOK (Fable): engine.js, hub.js (shared env preset; writes "FX-LOOK adoption" section here) | FX-TOWN (Fable): town.js,
+town.css | FX-CHAR (Fable): kid.js, ui.js, style.css, curriculum.css, questions.js | FX-GAMES (Opus): js/games/*.js.
+Findings: REVIEW-R3.md. After these: commit each, one short re-check, final report to Michael + scorecard.
