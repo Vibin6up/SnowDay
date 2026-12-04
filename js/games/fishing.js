@@ -40,7 +40,7 @@
     g.fillStyle = ring; g.fill();
     rr(g, x, y, w, h, 60); g.fillStyle = ring; g.fill();
     rr(g, x + 16, y + 16, w - 32, h - 32, 46); g.fillStyle = fill; g.fill();
-    let size = 150; const font = (s) => `900 ${s}px "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif`;
+    let size = 150; const font = (s) => `900 ${s}px SDDigits, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif`;
     g.font = font(size); while (size > 40 && g.measureText(text).width > w - 70) { size -= 6; g.font = font(size); }
     g.textAlign = "center"; g.textBaseline = "middle";
     g.fillStyle = state === "wrong" ? "#5b6577" : "#10203f"; g.fillText(text, W / 2, y + h / 2 + size * 0.04);
@@ -382,8 +382,8 @@
       /* ===== answer-tag layout: same screen size for every tag, never under the banner, never overlapping ===== */
       const TAG_Y = ICE_Y + 0.28;                       // tag anchor height while the fish is under the ice
       const lay = { th: 64, tw: 128, top: 200, bottom: 600, left: 80, right: 1200, pxZ: 0.03, meas: 0 };
-      const scr = { x: 0, y: 0 };
-      function toScr(x, y, z) { tv2.set(x, y, z).project(E.camera); scr.x = (tv2.x + 1) / 2 * window.innerWidth; scr.y = (1 - tv2.y) / 2 * window.innerHeight; return scr; }
+      const scr = { x: 0, y: 0, behind: false };
+      function toScr(x, y, z) { tv2.set(x, y, z); return E.toScreen(tv2, scr); }   // fills scr (no allocation)
       /** Free band for tag anchors (bottom-centre of a tag), from the live banner and screen size. No allocations. */
       function measureBand() {
         const W = window.innerWidth, H = window.innerHeight, b = document.getElementById("banner");
@@ -467,13 +467,14 @@
         if (o.glowOn) { o.glow.position.x = o.x; o.glow.position.z = o.z; }
       }
 
-      /* ===== the kid rig: runs right AFTER kid.update (the engine runs updaters newest-first, so ctx.every would be
-         overwritten by the kid's own pose). Sitting legs, arms on the rod, rod, bobber and line. ===== */
+      /* ===== the kid rig: kid.poseHook, so it runs at the end of kid.update (the engine runs updaters newest-first, so
+         ctx.every would be overwritten by the kid's own pose). Sitting legs, arms on the rod, rod, bobber and line. ===== */
       function rig(dt) {
         const t = E.time;
         // sitting pose (kid.update has already run this frame; override legs, and arms while holding the rod)
         if (kid.legs) { kid.legs[0].rotation.x = kid.legs[1].rotation.x = -1.2; }
         if (kid.arms && !kid.act) { kid.arms[0].rotation.set(-0.95 + rodDip * 0.3, 0, 0.42); kid.arms[1].rotation.set(-0.85 + rodDip * 0.3, 0, -0.52); }
+        if (kid.solve) kid.solve();   // bend elbows now so the mitten position below is this frame's
         // rod: grip in the right mitten, tip over the hole
         const hand = kid.hands && (kid.hands[-1] || kid.hands[1]);
         if (hand) hand.getWorldPosition(handW); else handW.set(KID.x + 0.3, 0.9, KID.z + 0.3);
@@ -499,9 +500,8 @@
         for (let i = 9; i < LN; i++) { const s = (i - 8) / 3; linePos[i * 3] = bobP.x + (hookP.x - bobP.x) * s; linePos[i * 3 + 1] = bobP.y + (hookP.y - bobP.y) * s; linePos[i * 3 + 2] = bobP.z + (hookP.z - bobP.z) * s; }
         lineGeo.attributes.position.needsUpdate = true;
       }
-      const hadOwn = Object.prototype.hasOwnProperty.call(kid, "update"), prevUpdate = kid.update;
-      kid.update = function (dt) { prevUpdate.call(kid, dt); if (ctx.alive) rig(dt); };
-      ctx.restoreKid = () => { if (hadOwn) kid.update = prevUpdate; else delete kid.update; kid.root.position.y = 0; };
+      kid.poseHook = (k, dt) => { if (ctx.alive) rig(dt); };
+      ctx.restoreKid = () => { kid.poseHook = null; kid.root.position.y = 0; };
 
       /* ===== the loop ===== */
       ctx.every((dt, t) => {
@@ -614,7 +614,7 @@
         setPhase("goldreel"); flyFish = gold; sfx("splash"); burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 24, "splash"); ripple(HOLE.x, HOLE.z);
         flyTo(gold, BUCKET.x, 0.75, BUCKET.z, 1.2, 3.0).then(() => {
           flyFish = null; lineState = "up"; hideFish(gold); goldCaught = true;
-          burst(BUCKET.x, 1.0, BUCKET.z, 40, "sparkle"); sfx("cheer"); sfx("sparkle"); kid.react("cheer");
+          burst(BUCKET.x, 1.0, BUCKET.z, 40, "sparkle"); sfx("cheer"); sfx("sparkle"); if (kid.emote) kid.emote("cheer"); else kid.react("cheer");
           st.coins += 3; ctx.coins(3);
           ctx.banner("Golden fish! +3 bonus coins!", 2600, true);
           return ctx.wait(2.4);
@@ -666,7 +666,7 @@
           }
         }
         if (best) pick(best);
-        else if ((phase === "choose") && lineState === "up") { tv2.set(HOLE.x, ICE_Y, HOLE.z).project(E.camera); const sx = (tv2.x + 1) / 2 * window.innerWidth, sy = (1 - tv2.y) / 2 * window.innerHeight; if (Math.hypot(sx - e.x, sy - e.y) < R * 1.2) { dropLine(); ctx.actions([]); } }
+        else if ((phase === "choose") && lineState === "up") { toScr(HOLE.x, ICE_Y, HOLE.z); const sx = scr.x, sy = scr.y; if (Math.hypot(sx - e.x, sy - e.y) < R * 1.2) { dropLine(); ctx.actions([]); } }
       });
 
       if (TEST) {

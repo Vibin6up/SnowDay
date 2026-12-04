@@ -6,8 +6,8 @@
    Wrong: "Hmm, I ordered ___", the right mug glows, the customer still gets it and leaves smiling (no tip).
    Performance: all static scenery is merged into ONE vertex-colored mesh; answer tags share one canvas atlas;
    marshmallows are one InstancedMesh per cup; steam and string lights are Points. Customers come from a pool of 3
-   SD.Kid instances (afro hair skipped: it reads as a giant tilted dome from the side). No allocations per frame.
-   Answer tags and the order bubble use Andika 700 (Sniglet's 5/S and I/0 look alike). Wrong pick: cross badge on its tag;
+   SD.Kid instances (full detail: {lod:1} looks faceted this close; afro hair skipped: it reads as a giant tilted dome from the side). No allocations per frame.
+   Answer tags and the order bubble use SDDigits/Andika 700 (Sniglet's 5/S and I/0 look alike). Wrong pick: cross badge on its tag;
    right mug: green (#2f8a57) glow + tick badge. Skill explains are HTML: decoded to text, then escaped once. */
 (function (SD) {
   "use strict";
@@ -201,7 +201,7 @@
   /* ---------- canvas drawing ---------- */
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   const FONT = "Sniglet, 'Comic Sans MS', 'Trebuchet MS', sans-serif";
-  const READ = "Andika, 'Century Gothic', 'Trebuchet MS', Verdana, sans-serif";   // digits and answers: Sniglet's 5/S and I/0 look alike
+  const READ = "SDDigits, Andika, 'Century Gothic', 'Trebuchet MS', Verdana, sans-serif";   // digits and answers: Sniglet's 5/S and I/0 look alike
   const GREEN = "#2f8a57";
   /** Round badge on a tag corner: a tick (right) or a cross (wrong). */
   function badge(g, x, y, ok) {
@@ -375,9 +375,12 @@
 
     /* ----- customers (pool of 3 SD.Kid) ----- */
     // afro reads as a giant tilted dome in side view (R1 #11): customers never get it (hair is merged into the kid's 8 draw calls)
-    const HAIR_OK = { girl: ["long", "ponytail", "buns", "braids", "curly"], boy: ["short", "buzz", "spiky", "curly"] };
+    const HAIR_OK = { girl: ["long", "ponytail", "buns", "braids", "curly", "bob"], boy: ["short", "buzz", "spiky", "curly", "bob"] };
     const customerLook = () => { const l = SD.Kid.randomLook(); const ok = HAIR_OK[l.type] || HAIR_OK.boy; if (ok.indexOf(l.hairStyle) < 0) l.hairStyle = U.pick(ok); return l; };
-    const pool = [0, 1, 2].map(() => { const k = new SD.Kid.Kid(customerLook(), { parent: E.world }); k.root.visible = false; k.speed = 2.8; return { kid: k, busy: false, held: null, drink: 0, reach: 0, name: "" }; });
+    // full-detail customers: {lod:1} was tried (Q1, 12-04) and looks faceted at this close camera (beanies, jackets) for
+    // only ~2k fewer triangles per kid; the scene stays far under budget (~51 calls / ~25k triangles with 3 customers)
+    const CUST_LOD = 0;
+    const pool = [0, 1, 2].map(() => { const k = new SD.Kid.Kid(customerLook(), { parent: E.world, lod: CUST_LOD }); k.root.visible = false; k.speed = 2.8; return { kid: k, busy: false, held: null, drink: 0, reach: 0, name: "" }; });
     const line = [];
     let spawned = 0;
     function spawn() {
@@ -399,9 +402,10 @@
     const tween = (dur, fn) => new Promise((res) => tweens.push({ t: 0, dur, fn, res }));
 
     /* ----- per-frame ----- */
-    const pv = new THREE.Vector3(), sp = { x: 0, y: 0 }, last = { bx: -1, by: -1, cx: -1, cy: -1, hx: -1, hy: -1 };
+    const HOLD_DOWN = 0.19, HOLD_FWD = 0.2, holdV = new THREE.Vector3();   // held mug / cup: half its height, mitten to its middle
+    const pv = new THREE.Vector3(), sp = { x: 0, y: 0, behind: false }, last = { bx: -1, by: -1, cx: -1, cy: -1, hx: -1, hy: -1 };
     let bubTarget = null, bubH = 120, bubW = 300, haloOn = null, haloT = 0;
-    function toScr(x, y, z) { pv.set(x, y, z).project(E.camera); sp.x = (pv.x + 1) / 2 * window.innerWidth; sp.y = (1 - pv.y) / 2 * window.innerHeight; return sp; }
+    function toScr(x, y, z) { pv.set(x, y, z); return E.toScreen(pv, sp); }   // fills sp (no allocation)
     let shiftT = 0, lastMin = -1;
     ctx.every((dt, t) => {
       for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt; const k = Math.min(1, w.t / w.dur); w.fn(k); if (k >= 1) { tweens.splice(i, 1); w.res(); } }
@@ -416,6 +420,8 @@
           else if (!c.kid.goal) arm.rotation.x = -0.55;
           else arm.rotation.x = arm.rotation.x * 0.5 - 0.4;
           c.held.rotation.x = -arm.rotation.x + tilt; c.held.rotation.z = -arm.rotation.z;
+          // keep the mug's middle in the mitten (the new kid's hand sits at the mitten): offset in the mug's own upright frame
+          c.held.position.copy(holdV.set(0, -HOLD_DOWN, HOLD_FWD).applyEuler(c.held.rotation));
         }
       }
       // bulbs twinkle
@@ -597,9 +603,9 @@
       c.reach = 0.8;
       await ctx.wait(0.15);
       const hand = c.kid.hands[1]; hand.getWorldPosition(tv);
-      const sx = o.position.x, sy = o.position.y, sz = o.position.z, tx = tv.x, ty = tv.y - 0.35, tz = tv.z, s0 = o.scale.x, s1 = o.userData.handScale;
+      const sx = o.position.x, sy = o.position.y, sz = o.position.z, tx = tv.x, ty = tv.y - HOLD_DOWN, tz = tv.z, s0 = o.scale.x, s1 = o.userData.handScale;
       await tween(0.3, (k) => { const e = ease(k); o.position.set(sx + (tx - sx) * e, sy + (ty - sy) * e + Math.sin(k * Math.PI) * 0.25, sz + (tz - sz) * e); o.scale.setScalar(s0 + (s1 - s0) * e); });
-      hand.add(o); o.position.set(0, -0.42 * (o.userData.kind === "cup" ? 0.75 : 0.62), 0.16); o.rotation.set(0, 0, 0); o.scale.setScalar(s1);
+      hand.add(o); o.position.set(0, -HOLD_DOWN, HOLD_FWD); o.rotation.set(0, 0, 0); o.scale.setScalar(s1);
       c.held = o; c.reach = 0;
     }
     function flyCoin(c) {

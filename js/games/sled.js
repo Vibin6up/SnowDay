@@ -92,7 +92,7 @@
   /* ---------- Canvas textures ---------- */
   function rr(g, x, y, w, hh, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + hh, r); g.arcTo(x + w, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   const FONT = "Sniglet, 'Trebuchet MS', 'Arial Rounded MT Bold', sans-serif";
-  const NUM_FONT = "Andika, 'Century Gothic', 'Trebuchet MS', Verdana, sans-serif";   // digits: Sniglet's 5 reads as S
+  const NUM_FONT = "SDDigits, Andika, 'Century Gothic', 'Trebuchet MS', Verdana, sans-serif";   // digits: Sniglet's 5 reads as S
   function tick(g, x, y, r) {
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = "#1f9e4a"; g.fill();
     g.lineWidth = r * 0.18; g.strokeStyle = "#ffffff"; g.stroke();
@@ -347,7 +347,6 @@
       const sledM = new THREE.Mesh(sledParts(THREE, P), vmat); sledM.scale.setScalar(1.25); rig.add(sledM);
       const shadow = E.blobShadow(1); shadow.rotation.x = -Math.PI / 2 - SLOPE; ctx.add(shadow);
       const hidden = [];
-      const proto = Object.getPrototypeOf(kid);
       let lean = 0, look = 0, fwd = 0;
       function seatPose(k) {
         for (let i = 0; i < 2; i++) { k.legs[i].rotation.x = -1.5; k.legs[i].rotation.z = (i ? 1 : -1) * 0.1; }
@@ -359,7 +358,7 @@
       rig.add(kid.root);
       kid.place(0, -0.55, 0); kid.root.position.y = -0.07; kid.act = null;
       kid.root.children.forEach((o) => { if (o.isMesh && o.visible) { o.visible = false; hidden.push(o); } });
-      kid.update = function (dt) { proto.update.call(this, dt); seatPose(this); };
+      kid.poseHook = seatPose;   // runs at the end of kid.update (cleared on dismount)
 
       /* ----- runner trails: one ribbon mesh (two strips) rewritten in place ----- */
       const TR_N = 64, TR_SEG = 0.5, TR_W = 0.085, RUN_X = 0.56;
@@ -397,9 +396,10 @@
         trGeo.attributes.position.needsUpdate = true; trGeo.attributes.color.needsUpdate = true;
       }
 
-      /* ----- a striped scarf on the kid's neck (tail flaps with speed); removed on exit ----- */
+      /* ----- a striped scarf on the kid's neck (tail flaps with speed); removed on exit. Skipped when the kid already
+         wears its own scarf (kid.look.scarf). ----- */
       const SC_SEG = 7, SC_L = 0.95, SC_W = 0.085;
-      const scarf = (() => {
+      const scarf = (kid.look && kid.look.scarf && kid.look.scarf !== "none") ? { m: null, on: false } : (() => {
         const ring = new THREE.TorusGeometry(0.25, 0.085, 6, 16).toNonIndexed(); ring.rotateX(Math.PI / 2); ring.translate(0, -0.04, 0);
         const rn = ring.attributes.position.count, tn = SC_SEG * 6, n = rn + tn;
         const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
@@ -812,7 +812,7 @@
       const FIN_R = 10.5;
       function dismount(cheer) {
         if (!mounted) return; mounted = false;
-        delete kid.update;
+        kid.poseHook = null;
         E.scene.add(kid.root);
         kid.body.rotation.set(0, 0, 0); kid.head.rotation.set(0, 0, 0);
         for (let i = 0; i < 2; i++) kid.legs[i].rotation.z = 0;
@@ -826,8 +826,8 @@
       ctx.sledCleanup = () => {
         window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKey); window.removeEventListener("blur", onBlur);
         dismount(false);   // the yard places the kid again when it opens
-        if (scarf.m.parent) scarf.m.parent.remove(scarf.m);
-        scarf.g.dispose(); scarf.mat.dispose(); scarf.on = false;
+        if (scarf.m) { if (scarf.m.parent) scarf.m.parent.remove(scarf.m); scarf.g.dispose(); scarf.mat.dispose(); }
+        scarf.on = false;
         if (fog) { fog.near = fogNear; fog.far = fogFar; fog.color.setHex(fogCol); }
         E.camera.up.set(0, 1, 0); E.camera.fov = baseFov; E.camera.updateProjectionMatrix();
         E.snowAt(0, 0);
