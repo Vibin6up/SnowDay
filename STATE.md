@@ -182,3 +182,6 @@ Games pay ~10-20 coins each, so the snowmobile is ~670 coins of ladder (~40-50 g
 - RIDE-ART landed (43b74c2). RIDE-SHOP still running (owns save/ui/town/audio/main/css/index.html).
 - POLISH-SLED (Fable, owns js/games/sled.js), POLISH-COCOA (Fable, js/games/cocoa.js), POLISH-SNOWBALL (Fable, js/games/snowball.js): lift each from B-/B to A. One file each.
 - Next: when RIDE-SHOP lands -> commit, real-browser test of buying + speed; then critic R4 over everything; then one fix round on the top findings.
+- 12-04 ~18:45: RIDE-SHOP landed (0a82124). Real-browser test: walked to Ride Shop -> closet opened on Rides; bought skates -> skis -> snowboard -> snowmobile with the real buttons (coins 700 -> 30, ladder unlocks in order); snowmobile trip 3.3 s vs boots 6.5 s (1.97x); 75 fps, 56 calls, 0 errors. Hum + sfx.buy not yet listened to (needs Michael's ears).
+- Known for the fix round: snowmobile hidden behind the kid from the follow camera (raise/side the camera a bit while riding, or scale the sled); snowboard thumb in the Rides list renders as a navy bar (rides.js thumb angle at small size).
+- R4 critic (Fable, review only -> REVIEW-R4.md) running on everything except sled/cocoa/snowball.
