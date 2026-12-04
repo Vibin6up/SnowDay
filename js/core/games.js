@@ -119,6 +119,7 @@
   /** Leave without results (home button). */
   Games.quit = function () { return Games.finish({ silent: true }); };
   Games.running = () => !!cur;
+  Games.current = () => (cur ? cur.def.id : null);
 
   /**
    * Placeholder controls for games that aren't built yet: a banner plus

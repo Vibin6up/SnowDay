@@ -17,6 +17,8 @@
     voiceName: "",       // "" = Auto (best Edge Natural / Neural voice)
     speechRate: 0.93,    // real SpeechSynthesis rate: 0.8 Slow, 0.93 Normal, 1.05 Brisk
     sound: true,
+    music: true,         // background music (audio.js)
+    musicVolume: 0.35,   // music level relative to sound effects
     quality: "auto"      // "auto" | "low" | "high"
   };
   const S = { players: [], settings: Object.assign({}, DEFAULT_SETTINGS), canSave: true, player: null, SUBJECTS, RATES };
