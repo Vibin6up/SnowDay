@@ -549,7 +549,8 @@
       { t: { value: null }, d: { value: new THREE.Vector2() } });
     /* composite: scene + bloom, a soft shoulder so nothing clips hard, a touch of saturation and contrast, dither */
     const comp = mk("uniform sampler2D t; uniform sampler2D b1; uniform sampler2D b2; uniform sampler2D b3; uniform float bloom; varying vec2 vU;\n" +
-      "void main(){ vec3 c = texture2D(t, vU).rgb; c += (texture2D(b1, vU).rgb * 0.42 + texture2D(b2, vU).rgb * 0.33 + texture2D(b3, vU).rgb * 0.25) * bloom;\n" +
+      "void main(){ vec3 c = texture2D(t, vU).rgb; float y0 = dot(c, vec3(0.3, 0.59, 0.11));\n" +
+      "  c += (texture2D(b1, vU).rgb * 0.42 + texture2D(b2, vU).rgb * 0.33 + texture2D(b3, vU).rgb * 0.25) * bloom * (1.0 - 0.75 * smoothstep(0.55, 0.92, y0));\n" +
       "  vec3 x = max(c - 0.9, 0.0); c = min(c, 0.9) + 0.1 * (1.0 - exp(-x * 10.0));\n" +
       "  float y = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(y), c, 1.06); c = mix(c, c * c * (3.0 - 2.0 * c), 0.08);\n" +
       "  c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }",
