@@ -67,3 +67,7 @@ Updated: 2026-12-04, orchestrator session.
 
 ## Change requests between cards
 (append here: card, file, what, why)
+- (orchestrator queue for a later core-integration card) E.toScreen(v, out) optional out arg (cocoa); results card
+  `earned` field shown but not re-added (cocoa pays tips live); teacher toggle for cocoa Build-it mode; built-in
+  kid "hold"/"drink" pose (cocoa); `.gs-btn/.gs-pill/.ans-say` restyle to var(--paper)+var(--hi) (C4); title camera
+  ~1 unit higher (C4).
