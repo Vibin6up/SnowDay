@@ -27,7 +27,7 @@
   "use strict";
   const KID_Z = 4.9, WALL_Z = 3.55, FW_Z = -3.7, FOE_Z = -4.85;     // player kid, player wall, enemy wall, enemy kids
   const SPOT = 1.12, BH = 0.6, COLS = 7, MAXH = 3, XMAX = 3.4;
-  const GRAV = 14, NB = 24, DOWN_Y = -2.4, UP_Y = 0.12, FOE_S = 1.15, FOV = 34;
+  const GRAV = 14, NB = 24, DOWN_Y = -2.4, UP_Y = 0.12, PEEK_Y = -2.2, FOE_S = 1.15, FOV = 34;
   const FOE_X = [-2.6, 0, 2.6], FOE_BASE = [2, 3, 2, 2, 2, 3, 2];
   const PACK_S = 0.6, AMMO_MAX = 6, COOL = 0.5, BUILD_S = 30, BUILD_BLOCKS = 14;
   const INK = "#1d2b4f", GOLD = "#ffd23f";
@@ -85,17 +85,37 @@
         [10.5, -3, 1.3], [12.5, -9, 1.1], [9.5, -14, 1.5], [11.5, 2.5, 1.1],
         [-5.5, -15.5, 1.3], [-1.5, -18, 1.5], [3, -16.5, 1.2], [7, -14.5, 1.4]]));
       ctx.add(S.drifts([[-8, -6, 2.2, 0.7, 1.4], [8.5, -5, 2.6, 0.8, 1.5], [-7.5, 7, 2, 0.6, 1.3], [8.2, 7.5, 2.4, 0.7, 1.4],
-        [0, FW_Z - 2.4, 5.6, 0.45, 1.1], [-4.6, WALL_Z + 0.1, 0.8, 0.5, 0.75], [4.6, WALL_Z + 0.1, 0.8, 0.5, 0.75],
-        [-4.6, FW_Z, 0.8, 0.55, 0.75], [4.6, FW_Z, 0.8, 0.55, 0.75], [0, WALL_Z, 4.5, 0.2, 0.7], [0, FW_Z, 4.5, 0.2, 0.7],
+        [0, FW_Z - 2.4, 5.6, 0.45, 1.1], [-4.7, WALL_Z + 0.1, 1.0, 0.3, 0.9], [4.7, WALL_Z + 0.1, 1.0, 0.3, 0.9],
+        [-4.7, FW_Z, 1.0, 0.3, 0.9], [4.7, FW_Z, 1.0, 0.3, 0.9], [0, WALL_Z, 4.5, 0.2, 0.7], [0, FW_Z, 4.5, 0.2, 0.7],
         [-3.4, 0.2, 1.2, 0.3, 0.8], [3.6, 1.2, 1.0, 0.26, 0.7]]));
       (function decor() {
         const P = [], ball = (r) => new THREE.SphereGeometry(r, 8, 6), cyl = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 6);
-        const flag = (x, z, col, dir) => {
-          P.push({ g: cyl(0.05, 0.06, 2.7), c: 0x5f3d24, c2: 0x9a6a3e, p: [x, 1.35, z] });
-          P.push({ g: new THREE.BoxGeometry(0.78, 0.46, 0.04), c: col, c2: col, p: [x + dir * 0.42, 2.38, z], r: [0, 0, dir * -0.06] });
-          P.push({ g: ball(0.09), c: 0xffcf4a, p: [x, 2.74, z] });
+        const m4 = new THREE.Matrix4(), ax = new THREE.Vector3(), ay = new THREE.Vector3(0, 0, 1), az = new THREE.Vector3(), sc = new THREE.Vector3();
+        /* a pennant: a thin triangle plate pointing along dir (a 3-sided prism, so it is solid from both sides) */
+        const pennant = (x, y, z, col, dir, len, hgt) => {
+          m4.makeBasis(ax.set(0, dir, 0), ay, az.set(dir, 0, 0)).scale(sc.set(hgt / 1.732, 1, len / 1.5)).setPosition(x + dir * len / 3, y, z);
+          P.push({ g: new THREE.CylinderGeometry(1, 1, 0.035, 3), c: col, m: m4.clone() });
         };
-        flag(-4.75, WALL_Z, 0x3f8fe0, 1); flag(4.75, FW_Z, 0xd93a48, -1);
+        /* a hand-built corner tower: two packed-snow drums, a round cap, snowball battlements and a pennant on a stick */
+        const tower = (x, z, col, dir, h) => {
+          P.push({ g: new THREE.CylinderGeometry(0.5, 0.62, h * 0.55, 10), c: 0x9fb6de, c2: 0xe9f1fc, p: [x, h * 0.275, z] });
+          P.push({ g: new THREE.CylinderGeometry(0.46, 0.5, h * 0.45, 10), c: 0xc4d5ef, c2: 0xffffff, p: [x, h * 0.775, z], r: [0, 0.3, 0] });
+          P.push({ g: ball(0.5), c: 0xdbe7f8, c2: 0xffffff, p: [x, h - 0.02, z], s: [1, 0.42, 1] });
+          for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.3; P.push({ g: ball(0.15), c: 0xcfdef4, c2: 0xffffff, p: [x + Math.cos(a) * 0.4, h + 0.08, z + Math.sin(a) * 0.4] }); }
+          P.push({ g: cyl(0.035, 0.045, 1.5), c: 0x5f3d24, c2: 0x9a6a3e, p: [x, h + 0.75, z] });
+          P.push({ g: ball(0.07), c: 0xffcf4a, p: [x, h + 1.52, z] });
+          pennant(x + dir * 0.03, h + 1.22, z, col, dir, 0.78, 0.44);
+          pennant(x + dir * 0.03, h + 1.22, z + 0.02, 0xffffff, dir, 0.3, 0.2);
+        };
+        tower(-4.75, WALL_Z, 0x3f8fe0, 1, 1.5); tower(4.75, WALL_Z, 0x3f8fe0, -1, 1.25);
+        tower(-4.75, FW_Z, 0xd93a48, 1, 1.3); tower(4.75, FW_Z, 0xd93a48, -1, 1.55);
+        /* things kids leave around: a bucket of snow, a shovel, lumps and boot prints across the field */
+        P.push({ g: new THREE.CylinderGeometry(0.24, 0.18, 0.34, 10), c: 0xb92d3c, c2: 0xe8505d, p: [4.0, 0.17, WALL_Z - 1.0] });
+        P.push({ g: ball(0.22), c: 0xdbe7f8, c2: 0xffffff, p: [4.0, 0.33, WALL_Z - 1.0], s: [1, 0.6, 1] });
+        P.push({ g: cyl(0.03, 0.03, 1.2), c: 0x8a5a34, c2: 0xb98952, p: [-3.3, 0.62, FW_Z + 1.2], r: [0.18, 0, 0.22] });
+        P.push({ g: new THREE.BoxGeometry(0.3, 0.36, 0.04), c: 0x4f7cc4, c2: 0x7fa6e6, p: [-3.17, 0.12, FW_Z + 1.09], r: [0.18, 0, 0.22] });
+        [[-2.2, 0.6, 0.36], [1.5, -0.4, 0.44], [2.9, 1.9, 0.3], [-0.6, -1.7, 0.34], [0.4, 1.6, 0.26], [-3.9, -1.9, 0.4], [3.8, -1.5, 0.34]].forEach(([x, z, r]) => P.push({ g: new THREE.SphereGeometry(r, 12, 8), c: 0xbfd2ee, c2: 0xffffff, p: [x, r * 0.1, z], s: [1.3, 0.6, 1] }));
+        for (let i = 0; i < 14; i++) { const t = i / 13, x = -5.4 + t * 3.6 + Math.sin(t * 5) * 0.25, z = 1.6 - t * 3.4, sd = i % 2 ? 0.13 : -0.13; P.push({ g: ball(0.1), c: 0x9db6dc, c2: 0xb9cdea, p: [x + sd, 0.012, z], s: [0.8, 0.12, 1.5], r: [0, 0.75, 0] }); }
         const pile = (x, z) => { [[0, 0], [0.3, 0.05], [-0.28, 0.1], [0.05, 0.3], [0.14, 0.12]].forEach(([dx, dz], i) => P.push({ g: ball(0.17), c: 0xd5e3f6, c2: 0xffffff, p: [x + dx, i === 4 ? 0.42 : 0.15, z + dz] })); };
         pile(-4.1, WALL_Z + 0.9); pile(3.9, FW_Z - 0.9); pile(-2.2, FW_Z - 1.1);
         ctx.add(E.mesh(E.merge(P), E.vmat({ sparkle: false })));
@@ -111,9 +131,9 @@
       blocks.frustumCulled = false; ctx.add(blocks);
       const dummy = new THREE.Object3D(), tc = new THREE.Color(), v3 = new THREE.Vector3(), scr = { x: 0, y: 0, behind: false };
       function mkFort(i, z, hp, cr, cg, cb) {
-        const n = COLS * MAXH, f = { i, z, hp, cols: [], gp: new Float32Array(n).fill(1), jx: new Float32Array(n), jz: new Float32Array(n), ry: new Float32Array(n), tint: new Float32Array(n * 3) };
+        const n = COLS * MAXH, f = { i, z, hp, cols: [], gp: new Float32Array(n).fill(1), jx: new Float32Array(n), jz: new Float32Array(n), ry: new Float32Array(n), sz: new Float32Array(n), tint: new Float32Array(n * 3) };
         for (let c = 0; c < COLS; c++) f.cols.push([]);
-        for (let k = 0; k < n; k++) { f.jx[k] = U.rand(-0.03, 0.03); f.jz[k] = U.rand(-0.04, 0.04); f.ry[k] = U.rand(-0.05, 0.05); const t = U.rand(0.95, 1.02); f.tint[k * 3] = cr * t; f.tint[k * 3 + 1] = cg * t; f.tint[k * 3 + 2] = cb * t; }
+        for (let k = 0; k < n; k++) { const row = k % MAXH; f.jx[k] = U.rand(-0.04, 0.04) + (row === 1 ? 0.07 : row === 2 ? -0.05 : 0); f.jz[k] = U.rand(-0.06, 0.06); f.ry[k] = U.rand(-0.09, 0.09); f.sz[k] = U.rand(0.95, 1.06); const t = U.rand(0.93, 1.02); f.tint[k * 3] = cr * t; f.tint[k * 3 + 1] = cg * t; f.tint[k * 3 + 2] = cb * t; }
         return f;
       }
       const mine = mkFort(0, WALL_Z, 3, 1, 1, 1), theirs = mkFort(1, FW_Z, 2, 0.9, 0.95, 1.04), forts = [mine, theirs];
@@ -123,7 +143,7 @@
           const col = f.cols[c]; let y = 0;
           for (let r = 0; r < col.length; r++) {
             const k = c * MAXH + r;
-            const ratio = col[r] / f.hp, g = backOut(f.gp[k]), sy = (0.7 + 0.3 * ratio) * g, sxz = (0.8 + 0.2 * ratio) * Math.min(1.15, g);
+            const ratio = col[r] / f.hp, g = backOut(f.gp[k]), sy = (0.7 + 0.3 * ratio) * g, sxz = (0.8 + 0.2 * ratio) * Math.min(1.15, g) * f.sz[k];
             dummy.position.set(spotX(c) + f.jx[k], y + BH * sy * 0.5, f.z + f.jz[k]); dummy.rotation.set(0, f.ry[k] * (2 - ratio), 0); dummy.scale.set(sxz, sy, sxz);
             y += BH * sy * 0.98;
             const sh = 0.84 + 0.16 * ratio; tc.setRGB(f.tint[k * 3] * sh, f.tint[k * 3 + 1] * sh, f.tint[k * 3 + 2] * sh);
@@ -154,6 +174,7 @@
         for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 11 : 27; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
         g.closePath(); g.fillStyle = "#ffffff"; g.fill(); g.lineWidth = 4; g.strokeStyle = "rgba(29,43,79,.85)"; g.stroke();
       });
+      const trailTex = E.canvasTex(64, 64, (g) => { g.fillStyle = "rgba(96,136,204,.7)"; g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fill(); g.fillStyle = "#dbe9ff"; g.beginPath(); g.arc(32, 32, 22, 0, Math.PI * 2); g.fill(); g.fillStyle = "#ffffff"; g.beginPath(); g.arc(28, 27, 11, 0, Math.PI * 2); g.fill(); });
       function makePts(n, tex, size, color, colors) {
         const geo = new THREE.BufferGeometry(), pos = new Float32Array(n * 3);
         for (let i = 0; i < n; i++) pos[i * 3 + 1] = -9999;
@@ -163,7 +184,7 @@
         pts.frustumCulled = false; pts.renderOrder = 3; ctx.add(pts);
         return { geo, pos, col, vel: new Float32Array(n * 3), life: new Float32Array(n), n, i: 0, live: 0 };
       }
-      const puff = makePts(260, dotTex, 0.5, 0xffffff), chunks = makePts(100, chunkTex, 0.3, 0xeaf3ff), stars = makePts(72, starTex, 0.42, 0xffffff, true);
+      const puff = makePts(260, dotTex, 0.5, 0xffffff), chunks = makePts(100, chunkTex, 0.3, 0xeaf3ff), stars = makePts(72, starTex, 0.42, 0xffffff, true), trail = makePts(96, trailTex, 0.7, 0xffffff);   // point sizes ignore the narrow field of view: 0.7 is about 0.2 units here
       function emit(P, x, y, z, vx, vy, vz, life, r, g, b) {
         const i = P.i; P.i = (i + 1) % P.n; P.live = 2;
         P.pos[i * 3] = x; P.pos[i * 3 + 1] = y; P.pos[i * 3 + 2] = z; P.vel[i * 3] = vx; P.vel[i * 3 + 1] = vy; P.vel[i * 3 + 2] = vz; P.life[i] = life;
@@ -188,6 +209,8 @@
         for (let i = 0; i < n; i++) emit(puff, x + U.rand(-0.1, 0.1), y + U.rand(-0.1, 0.1), z, U.rand(-1, 1) * power, U.rand(0.2, 1.4) * power, (U.rand(-0.6, 0.6) + dirZ * 0.7) * power, U.rand(0.35, 0.75));
         for (let i = 0; i < (n >> 1); i++) emit(chunks, x, y, z, U.rand(-1.2, 1.2) * power, U.rand(0.8, 2.2) * power, (U.rand(-0.5, 0.5) + dirZ) * power, U.rand(0.5, 0.9));
       }
+      /** A flat ring of snow that opens around an impact (in the screen plane for a kid, on the ground for a miss). */
+      function ring(x, y, z, n, sp, flat) { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; emit(puff, x, y, z, Math.cos(a) * sp, flat ? 0.5 : Math.sin(a) * sp + 0.6, flat ? Math.sin(a) * sp : 0.3, 0.42); } }
       function starBurst(x, y, z, n, gold) { n = n || 12; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; emit(stars, x, y, z, Math.cos(a) * 2.6, Math.sin(a) * 2.6 + 1.2, U.rand(0.2, 1), 0.75, 1, gold ? U.rand(0.78, 0.9) : U.rand(0.75, 1), gold ? U.rand(0.15, 0.3) : U.rand(0.2, 1)); } }
 
       /* ---------- snowballs: one InstancedMesh + one for their shadows (only the balls in the air are drawn) ---------- */
@@ -197,6 +220,38 @@
       shads.frustumCulled = false; shads.renderOrder = 1; shads.count = 0; ctx.add(shads);
       const bOn = new Uint8Array(NB), bOwn = new Uint8Array(NB), bF = new Float32Array(NB * 10);   // x0 y0 z0 vx vy vz t x y z
       const packBall = E.mesh(E.geo("sb.ball", null), E.mat(0xffffff, { sparkle: false, fill: 0.22 })); packBall.visible = false; ctx.add(packBall);
+      /* splat decals: ONE InstancedMesh of flat snow splats left on walls and on the ground (they shrink away after a while) */
+      const ND = 14, DEC_S = 7;
+      const decTex = E.canvasTex(128, 128, (g) => {
+        const blob = (grow, fill) => { g.fillStyle = fill; g.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, r = 41 + 6 * Math.sin(a * 5 + 0.6) + 3 * Math.sin(a * 9) + grow; g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r * 0.94); } g.closePath(); g.fill(); };
+        g.lineJoin = "round"; blob(6, "rgba(120,152,208,.4)"); blob(2, "rgba(184,206,240,.95)"); blob(-4, "#ffffff");
+        g.fillStyle = "rgba(170,196,236,.9)"; [[18, 22, 7], [108, 30, 6], [112, 100, 8], [22, 104, 6]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); });
+        g.fillStyle = "#fff"; [[18, 22, 4.5], [108, 30, 3.5], [112, 100, 5.5], [22, 104, 3.5]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); });
+        g.fillStyle = "rgba(150,180,228,.55)"; g.beginPath(); g.ellipse(72, 76, 20, 13, 0.5, 0, Math.PI * 2); g.fill();
+      });
+      const decals = new THREE.InstancedMesh(E.geo("sb.decal", () => new THREE.PlaneGeometry(1, 1)), new THREE.MeshBasicMaterial({ map: decTex, transparent: true, depthWrite: false, alphaTest: 0.04, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), ND);
+      decals.frustumCulled = false; decals.renderOrder = 2; decals.count = 0; ctx.add(decals);
+      const dF = new Float32Array(ND * 6), dK = new Int8Array(ND).fill(-1), dC = new Int8Array(ND);   // x y z size spin age | kind (-1 off, 0 their wall, 1 my wall, 2 ground) | column
+      let decI = 0, decLive = false;
+      function addDecal(kind, x, y, z, size, col) {
+        const i = decI; decI = (decI + 1) % ND; dK[i] = kind; dC[i] = col == null ? -1 : col; decLive = true;
+        const o = i * 6; dF[o] = x; dF[o + 1] = y; dF[o + 2] = z; dF[o + 3] = size; dF[o + 4] = U.rand(0, 6.28); dF[o + 5] = 0;
+      }
+      function dropDecals(kind, col) { for (let i = 0; i < ND; i++) if (dK[i] === kind && dC[i] === col) dF[i * 6 + 5] = Math.max(dF[i * 6 + 5], DEC_S - 0.25); }
+      function stepDecals(dt) {
+        if (!decLive) return;
+        let n = 0;
+        for (let i = 0; i < ND; i++) {
+          if (dK[i] < 0) continue;
+          const o = i * 6, a = (dF[o + 5] += dt);
+          if (a >= DEC_S) { dK[i] = -1; continue; }
+          const s = dF[o + 3] * Math.min(backOut(a * 7), (DEC_S - a) * 4, 1.2);
+          dummy.position.set(dF[o], dF[o + 1], dF[o + 2]);
+          if (dK[i] === 2) dummy.rotation.set(-Math.PI / 2, 0, dF[o + 4]); else dummy.rotation.set(0, 0, dF[o + 4]);
+          dummy.scale.set(s, s, 1); dummy.updateMatrix(); decals.setMatrixAt(n++, dummy.matrix);
+        }
+        decals.count = n; decals.instanceMatrix.needsUpdate = true; decLive = n > 0;
+      }
       function spawnBall(own, x0, y0, z0, tx, ty, tz, T) {
         let i = 0; for (; i < NB; i++) if (!bOn[i]) break;
         if (i === NB) i = U.randi(0, NB - 1);
@@ -209,14 +264,15 @@
       const foes = FOE_X.map((x, i) => {
         const k = new SD.Kid.Kid(SD.Kid.randomLook(), { parent: E.world });
         k.place(x, FOE_Z, 0); k.root.scale.setScalar(FOE_S); k.root.position.y = DOWN_Y; k.root.visible = false;
-        return { k, home: x, x, y: DOWN_Y, st: "down", t: 1.2 + i * 1.1, thrown: true, throwAt: 0, wind: 0, kb: 0 };
+        return { k, home: x, x, y: DOWN_Y, st: "down", t: 1.2 + i * 1.1, thrown: true, throwAt: 0, wind: 0, kb: 0, shook: true };
       });
 
       /* snow on the face of a kid who was just hit: one THREE.Points, one point per kid */
       const faceTex = E.canvasTex(64, 64, (g) => {
-        g.fillStyle = INK; g.beginPath(); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r = i % 2 ? 22 : 30; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } g.closePath(); g.fill();
-        g.fillStyle = "#ffffff"; g.beginPath(); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r = i % 2 ? 17 : 25; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } g.closePath(); g.fill();
-        g.fillStyle = "#cfe0f6"; g.beginPath(); g.arc(37, 38, 9, 0, Math.PI * 2); g.fill();
+        const lumps = (grow, fill) => { g.fillStyle = fill; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.4, d = i % 2 ? 13 : 15; g.beginPath(); g.arc(32 + Math.cos(a) * d, 32 + Math.sin(a) * d * 0.92, 9.5 + grow, 0, Math.PI * 2); g.fill(); } g.beginPath(); g.arc(32, 32, 17 + grow, 0, Math.PI * 2); g.fill(); };
+        lumps(3.2, "rgba(29,43,79,.9)"); lumps(0, "#ffffff");
+        g.fillStyle = "#cfe0f6"; g.beginPath(); g.ellipse(37, 40, 11, 6.5, 0.3, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#ffffff"; g.beginPath(); g.arc(35, 37, 8, 0, Math.PI * 2); g.fill();
       });
       const facePos = new Float32Array(9).fill(-9999), faceGeo = new THREE.BufferGeometry();
       faceGeo.setAttribute("position", new THREE.BufferAttribute(facePos, 3));
@@ -228,9 +284,15 @@
       let flashT = 0;
 
       /* ---------- the player's kid: crouch / pack / side-step pose on top of the normal animation (kid.poseHook) ---------- */
-      let px = 0, pxT = 0, duckAmt = 0, moveAmt = 0, buildCrouch = 0;
+      let px = 0, pxT = 0, duckAmt = 0, moveAmt = 0, buildCrouch = 0, throwA = -1;
       const hv0 = new THREE.Vector3(), hv1 = new THREE.Vector3();
       function crouchPose(k) {
+        if (k.act && k.act.type === "throw") {          // throw with the arm on the camera side (mirror the built-in throw)
+          const a = k.arms[0].rotation, b = k.arms[1].rotation, x = a.x, z = a.z; a.x = b.x; a.z = -b.z; b.x = x; b.z = -z;
+        }
+        let sq = 0;                                     // squash on the wind-up, stretch on the release
+        if (throwA >= 0 && !calmFx) sq = throwA < 0.2 ? Math.sin(throwA / 0.2 * Math.PI) : -0.7 * Math.sin(Math.min(1, (throwA - 0.2) / 0.25) * Math.PI);
+        k.root.scale.set(1 + 0.07 * sq, 1 - 0.09 * sq, 1 + 0.07 * sq);
         const bc = Math.abs(pxT - px) < 0.4 ? buildCrouch : 0, d = Math.max(duckAmt, bc);   // build: crouch once the kid reaches the spot
         if (d > 0.01) {
           const pat = Math.sin(k.t * 11) * 0.28;
@@ -334,7 +396,7 @@
       const arc = new THREE.Points(arcGeo, new THREE.PointsMaterial({ size: 16, sizeAttenuation: false, map: arcTex, color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, alphaTest: 0.05 }));
       arc.frustumCulled = false; arc.renderOrder = 9; arc.visible = false; ctx.add(arc);
       const aim = { x: 0, y: 1.5, z: FOE_Z, foe: -1, show: 0, lockP: 0, last: -1 };
-      const handX = () => px - 0.36, handY = 2.25, handZ = KID_Z - 0.35;
+      const handX = () => px + 0.36, handY = 2.25, handZ = KID_Z - 0.35;
       const throwTime = (tx, tz) => U.clamp(0.36 + Math.hypot(tx - handX(), tz - handZ) * 0.03, 0.42, 0.75);
       const headY = (f) => f.y + 2.05 * FOE_S;
       function toScreen(x, y, z) { return E.toScreen(v3.set(x, y, z), scr); }
@@ -367,13 +429,13 @@
       /* ---------- camera: our own smoothing + shake, snapped into the engine each frame ---------- */
       const cP = new THREE.Vector3(0, 4.6, KID_Z + 5), cL = new THREE.Vector3(0, 0.8, FW_Z), gP = new THREE.Vector3(), gL = new THREE.Vector3(), tP = new THREE.Vector3(), tL = new THREE.Vector3();
       const camA = [0, 0, 0], camB = [0, 0, 0];
-      let camMode = "build", shakeT = 0, shakeD = 1, shakeA = 0;
+      let camMode = "build", shakeT = 0, shakeD = 1, shakeA = 0, kick = 0, fovNow = FOV;
       function shake(secs, amp) { if (shakeT > 0 && shakeA > amp) return; shakeT = shakeD = secs; shakeA = calmFx ? amp * 0.3 : amp; }
       function camGoal() {
         if (camMode === "build") { gP.set(px * 0.3 + 0.6, 6.4, KID_Z + 7.4); gL.set(px * 0.2 + 0.15, 0.2, -0.9); return; }
-        if (camMode === "win") { gP.set(px + 3.0, 3.3, KID_Z + 6.6); gL.set(px + 0.9, 2.15, KID_Z - 0.8); return; }
+        if (camMode === "win") { gP.set(px + 3.4, 3.0, KID_Z + 6.4); gL.set(px + 1.3, 2.0, KID_Z - 1.6); return; }
         const d = duckAmt;
-        gP.set(px + 1.8, 3.55, KID_Z + 4.9); gL.set(px * 0.45 + 0.75, 1.15, FOE_Z);                 // over the right shoulder
+        gP.set(px + 1.55, 3.8, KID_Z + 5.5); gL.set(px * 0.45 + 0.6, 1.12, FOE_Z);                 // over the right shoulder
         if (d > 0.001) { tP.set(px + 1.85, 2.05, KID_Z + 4.4); tL.set(px + 0.2, 0.95, KID_Z - 0.4); gP.lerp(tP, d); gL.lerp(tL, d); }   // ducking: the kid sits with its back to the wall, facing us, packing
       }
       function stepCam(rdt, snap) {
@@ -382,7 +444,10 @@
         cP.lerp(gP, k); cL.lerp(gL, k);
         let sx = 0, sy = 0;
         if (shakeT > 0) { shakeT = Math.max(0, shakeT - rdt); const a = shakeA * (shakeT / shakeD); sx = Math.sin(T * 71) * a; sy = Math.cos(T * 53) * a * 0.8; }
-        camA[0] = cP.x + sx; camA[1] = cP.y + sy; camA[2] = cP.z; camB[0] = cL.x + sx * 0.6; camB[1] = cL.y + sy * 0.6; camB[2] = cL.z;
+        if (kick > 0) kick = Math.max(0, kick - rdt * 5.5);
+        const fv = FOV + (calmFx ? 0 : 1.5 * kick * kick);                     // a little zoom punch on a throw or a hit
+        if (fv !== fovNow) { fovNow = fv; E.camera.fov = fv; E.camera.updateProjectionMatrix(); }
+        camA[0] = cP.x + sx; camA[1] = cP.y + sy - 0.05 * kick; camA[2] = cP.z; camB[0] = cL.x + sx * 0.6; camB[1] = cL.y + sy * 0.6; camB[2] = cL.z;
         ctx.camera(camA, camB, true);
       }
       /** Screen size of the reticle (sizeAttenuation off: scale = pixels * 2 tan(fov/2) / height). */
@@ -390,7 +455,7 @@
 
       /* ---------- state ---------- */
       let phase = "build", T = 0, timeLeft = 0, buildLeft = BUILD_S, blocksLeft = BUILD_BLOCKS, bonus = false;
-      let ammo = AMMO_MAX, packT = 0, cd = 0, queued = false, throwQ = -1, qx = 0, qy = 0, qz = 0, hitStop = 0, winT = 0;
+      let ammo = AMMO_MAX, packT = 0, cd = 0, queued = false, throwQ = -1, qx = 0, qy = 0, qz = 0, hitStop = 0, winT = 0, winN = 0;
       let hits = 0, taken = 0, blocked = 0, correct = 0, total = 0, bonusSecs = 0, regenT = 3, hintT = 0, lastClock = -1, ended = false;
       let roundDone = null, buildDone = null, ringStep = -1, lastAmmo = AMMO_MAX, emptyOn = false;
       const built = [0, 0, 0, 0, 0, 0, 0];
@@ -481,15 +546,16 @@
       }
       function doThrow() {
         queued = false; ammo--; cd = COOL; throwQ = 0.2; qx = aim.x; qy = aim.y; qz = aim.z;
-        kid.react("throw"); kid.faceTo(Math.atan2(qx - px, qz - KID_Z));
+        kid.react("throw"); kid.faceTo(Math.atan2(qx - px, qz - KID_Z)); throwA = 0;
         aim.show = Math.max(aim.show, 0.35); chips(); report("throw");
       }
       function autoAim() { let best = -1, bd = 1e9; for (let i = 0; i < foes.length; i++) { const f = foes[i]; if (f.y < -0.5 || f.st === "hit") continue; const d = Math.abs(f.x - px); if (d < bd) { bd = d; best = i; } } if (best < 0) { aim.x = px; aim.y = 1.2; aim.z = FW_Z; aim.foe = -1; } else { const f = foes[best]; aim.x = f.x; aim.y = headY(f) - 0.25; aim.z = FOE_Z; aim.foe = best; } }
       function wiggleDuck() { duckBox.animate && duckBox.animate([{ transform: "scale(1)" }, { transform: "scale(1.14) rotate(-6deg)" }, { transform: "scale(1.1) rotate(6deg)" }, { transform: "scale(1)" }], { duration: 480 }); }
       function hitFoe(f, x, y, z) {
-        f.st = "hit"; f.t = 0.85; f.kb = 1; hits++;
+        f.st = "hit"; f.t = 1.25; f.kb = 1; f.shook = false; hits++;
         f.k.react("oops");
-        hitStop = 0.06; shake(0.18, 0.05); flash.position.set(x, y, z + 0.2); flashT = 0.22; flash.visible = true;
+        for (let i = 0; i < foes.length; i++) { const o = foes[i]; if (o !== f && o.st === "up" && !o.k.act) o.k.react(i % 2 ? "clap" : "thumbsup"); }   // good sports: "nice shot!"
+        hitStop = 0.09; shake(0.2, 0.06); kick = 1; ring(x, y, z, 14, 3.4, false); flash.position.set(x, y, z + 0.2); flashT = 0.22; flash.visible = true;
         burst(x, y, z, 26, 2.6, 0.9); starBurst(x, y + 0.3, z, 12, false);
         sfx("splat"); sfx("ding");
         floatText("+1", x, y + 1.0, z, GOLD, 1.25);
@@ -503,14 +569,16 @@
       }
       function playerHit(x, y, z) {
         taken++; sfx("splat"); sfx("bump"); kid.react("oops");
-        burst(x, y, z, 16, 1.8, -0.5);
+        burst(x, y, z, 16, 1.8, -0.5); ring(x, y, z, 10, 2.4, false);
+        for (let i = 0; i < foes.length; i++) { const o = foes[i]; if (o.st === "up" && !o.k.act) o.k.react("wave"); }   // friendly: they laugh and wave
         const p = toScreen(x, y, z); showSplat(p.x, p.y); report("hitMe");
       }
       function chipBlock(f, c, x, y, z, dirZ) {
         const col = f.cols[c]; if (!col.length) return;
         const top = col.length - 1; col[top]--;
-        if (col[top] <= 0) { col.pop(); burst(x, y, z, 18, 2.1, dirZ); for (let i = 0; i < 7; i++) emit(chunks, x, y, z, U.rand(-2, 2), U.rand(2, 4), dirZ * U.rand(1, 2.5), 0.9); sfx("crunch"); if (f === theirs) shake(0.12, 0.03); }
-        else { f.gp[c * MAXH + top] = 0.72; growing = true; burst(x, y, z, 12, 1.6, dirZ); sfx("bump"); }
+        const kind = f === theirs ? 0 : 1;
+        if (col[top] <= 0) { col.pop(); dropDecals(kind, c); burst(x, y, z, 18, 2.1, dirZ); for (let i = 0; i < 7; i++) emit(chunks, x, y, z, U.rand(-2, 2), U.rand(2, 4), dirZ * U.rand(1, 2.5), 0.9); sfx("crunch"); if (f === theirs) shake(0.12, 0.03); }
+        else { f.gp[c * MAXH + top] = 0.72; growing = true; burst(x, y, z, 12, 1.6, dirZ); sfx("bump"); addDecal(kind, U.clamp(x, spotX(c) - 0.3, spotX(c) + 0.3), U.clamp(y, top * BH + 0.22, top * BH + 0.4), z + dirZ * 0.07, U.rand(0.5, 0.62), c); }
         blocksDirty = true;
       }
       function stepBalls(dt) {
@@ -539,9 +607,10 @@
             if (!kill && pz < KID_Z && z >= KID_Z && phase === "fight" && Math.abs(x - px) < 0.68 && y > 0.2 && y < (ducking ? 1.45 : 2.75)) { playerHit(x, y, z); kill = true; }
             if (!kill && z > 14) kill = true;
           }
-          if (!kill && y < 0.05) { burst(x, 0.08, z, 7, 1.0, 0); kill = true; }
+          if (!kill && y < 0.05) { burst(x, 0.08, z, 9, 1.2, 0); ring(x, 0.1, z, 9, 1.7, true); addDecal(2, x, 0.035, z, U.rand(0.75, 0.95)); if (bOwn[i] === 0) sfx("bump"); kill = true; }
           if (kill) { bOn[i] = 0; continue; }
-          dummy.position.set(x, y, z); dummy.rotation.set(t * 9, t * 5, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); balls.setMatrixAt(n, dummy.matrix);
+          if (t > 0.07) { const tl = t - 0.07; emit(trail, bF[o] + bF[o + 3] * tl, bF[o + 1] + bF[o + 4] * tl - 0.5 * GRAV * tl * tl, bF[o + 2] + bF[o + 5] * tl, 0, 0, 0, 0.2); }   // a short dotted trail, a step behind the ball
+          dummy.position.set(x, y, z); dummy.rotation.set(t * 9, t * 5, 0); dummy.scale.set(1.15, 1.15, 1.15); dummy.updateMatrix(); balls.setMatrixAt(n, dummy.matrix);
           const s = U.clamp(0.2 - y * 0.012, 0.08, 0.2);
           dummy.position.set(x, 0.03, z); dummy.rotation.set(-Math.PI / 2, 0, 0); dummy.scale.set(s, s, 1); dummy.updateMatrix(); shads.setMatrixAt(n, dummy.matrix);
           n++;
@@ -561,7 +630,10 @@
           f.t -= dt;
           if (f.st === "down") {
             if (f.y < DOWN_Y + 0.15 && Math.random() < dt * 0.6) f.x = U.clamp(f.home + U.rand(-0.7, 0.7), -3.3, 3.3);
-            if (f.t <= 0 && live) {
+            if (live && f.y < DOWN_Y + 0.15 && Math.random() < dt * 0.45) { const wy = wallH(theirs, f.x) + 0.15; for (let j = 0; j < 4; j++) emit(puff, f.x + U.rand(-0.2, 0.2), wy, FW_Z - 0.55, U.rand(-0.5, 0.5), U.rand(1.6, 2.8), U.rand(-0.3, 0.3), 0.5); }   // packing snow down there
+            if (f.t <= 0 && live) { f.st = "peek"; f.t = U.rand(0.4, 0.65); }                 // a peek over the wall first: the tell before they pop up
+          } else if (f.st === "peek") {
+            if (f.t <= 0) {
               f.st = "up"; f.t = (calm ? U.rand(2.6, 4.0) : bonus ? U.rand(1.6, 2.3) : U.rand(2.2, 3.2)) + (young ? 0.5 : 0);
               f.thrown = calm; f.throwAt = f.t - (bonus ? U.rand(0.35, 0.65) : U.rand(0.6, 1.1)); f.wind = -1;
               if (Math.random() < 0.3) sfx("pop");
@@ -572,9 +644,10 @@
             if (!k.act && f.thrown && Math.random() < dt * (calm ? 0.35 : 0.5)) k.react(Math.random() < 0.5 ? "wave" : "hop");   // taunts
             if (f.t <= 0) { f.st = "down"; f.t = calm ? U.rand(1.0, 2.2) : bonus ? U.rand(0.8, 1.6) : U.rand(1.4, 2.8); }
           } else if (f.st === "hit") {
+            if (!f.shook && f.t <= 0.62) { f.shook = true; k.react("hop"); burst(f.x, headY(f), FOE_Z + 0.5, 10, 1.5, 0.4); if (Math.random() < 0.6) sfx("pop"); }   // shakes the snow off and laughs
             if (f.t <= 0) { f.st = "down"; f.t = 2.0; }
           }
-          const goal = f.st === "up" || (f.st === "hit" && f.t > 0.15) ? UP_Y : DOWN_Y;
+          const goal = f.st === "up" || (f.st === "hit" && f.t > 0.15) ? UP_Y : f.st === "peek" ? PEEK_Y + wallH(theirs, f.x) : DOWN_Y;
           f.y += (goal - f.y) * Math.min(1, dt * (goal > f.y ? (bonus ? 13 : 11) : 8));
           const vis = f.y > DOWN_Y + 0.2;
           k.root.visible = vis;
@@ -585,9 +658,10 @@
           const kb = f.kb * f.kb;
           k.root.position.set(f.x, f.y, FOE_Z - 0.35 * kb);
           k.root.rotation.x = -0.5 * kb;               // knocked back by the hit
+          k.root.rotation.z = calmFx ? 0 : Math.sin(f.kb * 16) * 0.2 * f.kb;   // and a wobble
         }
         for (let i = 0; i < foes.length; i++) {          // snow on the faces of kids who were just hit
-          const f = foes[i], on = f.st === "hit" && f.t > 0.12 && f.k.root.visible;
+          const f = foes[i], on = f.st === "hit" && !f.shook && f.k.root.visible;
           facePos[i * 3] = f.x; facePos[i * 3 + 1] = on ? headY(f) - 0.05 : -9999; facePos[i * 3 + 2] = FOE_Z - 0.35 * f.kb * f.kb + 0.72 * FOE_S;
         }
         faceGeo.attributes.position.needsUpdate = true;
@@ -703,7 +777,8 @@
         const empty = phase === "fight" && ammo === 0 && !ducking;
         if (empty !== emptyOn) { emptyOn = empty; duckBox.classList.toggle("sb-empty", empty); }
         if (cd > 0) cd -= dt;
-        if (throwQ >= 0) { throwQ -= dt; if (throwQ < 0) { spawnBall(0, handX(), handY, handZ, qx, qy, qz, throwTime(qx, qz)); sfx("whoosh"); } }
+        if (throwQ >= 0) { throwQ -= dt; if (throwQ < 0) { spawnBall(0, handX(), handY, handZ, qx, qy, qz, throwTime(qx, qz)); sfx("whoosh"); kick = Math.max(kick, 0.75); for (let i = 0; i < 5; i++) emit(puff, handX(), handY, handZ, U.rand(-0.8, 0.8), U.rand(0.2, 1.2), U.rand(0.3, 1.4), 0.3); } }
+        if (throwA >= 0) { throwA += dt; if (throwA > 0.45) throwA = -1; }
         if (queued && cd <= 0 && throwQ < 0) { if (phase === "fight" && ammo > 0 && !isDucking()) doThrow(); else queued = false; }
         // aim visuals: 72 px reticle (gold + pulse when locked on a kid, a white ghost otherwise), bold arc dots
         if (aim.show > 0) {
@@ -727,11 +802,18 @@
           if (timeLeft <= 0) { timeLeft = 0; phase = "over"; chips(); if (roundDone) { const r = roundDone; roundDone = null; r(); } }
         } else if (phase === "end") {
           winT -= rdt;
-          if (winT <= 0) { winT = 1.3; kid.react("cheer"); starBurst(px + U.rand(-0.6, 0.6), 3.2, KID_Z - 0.2, 14, true); }
+          if (winT <= 0) {
+            winT = 0.7; winN++;
+            if (winN % 2) kid.react(winN === 1 ? "cheer" : "dance");
+            starBurst(px + U.rand(-0.8, 0.8), 3.3, KID_Z - 0.2, 14, true);
+            const f = foes[winN % 3]; starBurst(f.x, headY(f) + 0.7, FOE_Z, 10, winN % 2 === 0);
+            if (!f.k.act) f.k.react(["clap", "cheer", "thumbsup", "wave"][winN % 4]);
+            for (let i = 0; i < 14; i++) emit(puff, U.rand(-4, 4), U.rand(4.2, 5.4), U.rand(FW_Z, KID_Z), U.rand(-0.3, 0.3), -0.4, 0, 1.4);   // a soft snow shower
+          }
         }
         if (flashT > 0) { flashT -= rdt; const k = 1 - Math.max(0, flashT) / 0.22; flash.scale.setScalar(0.5 + 1.5 * k); flash.material.opacity = 1 - k * k; if (flashT <= 0) flash.visible = false; }
         stepFoes(dt); stepBalls(dt);
-        stepPts(puff, dt, 5, 2.2); stepPts(chunks, dt, 12, 0.6); stepPts(stars, dt, 3, 2.5);
+        stepPts(puff, dt, 5, 2.2); stepPts(chunks, dt, 12, 0.6); stepPts(stars, dt, 3, 2.5); stepPts(trail, dt, 0, 0); stepDecals(dt);
         flushBlocks(dt);
         stepCam(rdt, false);
         if (HOOK && Math.floor(T * 4) !== Math.floor((T - dt) * 4)) report();
@@ -785,7 +867,7 @@
         await countdown();
         await fight(bonusSecs, true);
         endRound(); phase = "end"; camMode = "win"; winT = 0.5; kid.faceTo(Math.atan2(3.0, 6.6)); duckBox.style.display = "none"; bonusGlow.style.display = "none"; chipMode = ""; ctx.chips(null);
-        for (let i = 0; i < foes.length; i++) { foes[i].t = 3.2; foes[i].k.react(hits >= 5 ? "oops" : "wave"); }
+        for (let i = 0; i < foes.length; i++) { foes[i].t = 3.6; foes[i].k.react(["clap", "cheer", "wave"][i]); }   // everybody had fun: they clap, cheer and wave
         ctx.banner(hits >= 10 ? "What a snowball champ!" : "Great snowball fight!", 2400, true);
         A.sfx.cheer && setTimeout(() => ctx.alive && sfx("cheer"), 400);
         await wait(2.8);
@@ -801,7 +883,7 @@
       ctx.snowballCleanup = () => {
         window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKey); window.removeEventListener("blur", onBlur);
         els.forEach((d) => d.remove());
-        kid.poseHook = null; kid.act = null; kid.root.position.y = 0;
+        kid.poseHook = null; kid.act = null; kid.root.position.y = 0; kid.root.scale.set(1, 1, 1);
         E.camera.fov = fov0; E.camera.updateProjectionMatrix();
         E.snowAt(0, 0);
       };
