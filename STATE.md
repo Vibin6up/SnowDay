@@ -75,3 +75,4 @@ Updated: 2026-12-04, orchestrator session.
   (sled sets scene.fog near/far itself and restores) (C4); kid.pose/seat hook instead of replacing kid.update (C4).
 - (queue, from C2) questions.js fill(): put answer.html (stacked fraction) in the "?" box when present; curriculum.css
   `.q-answers:not(.has-say) .ans.pic{padding:6px}` to center picture answers.
+- (queue, orchestrator) m1_coins "What is this coin called?": coin picture shows "10¢" which hints the answer; draw name-questions without the value label (size/color/rim only, or show value only for "how much" questions).
