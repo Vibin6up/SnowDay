@@ -73,3 +73,5 @@ Updated: 2026-12-04, orchestrator session.
   ~1 unit higher (C4).
 - (queue, from sled) confirm "Leave this game?" dialog should pause game time (E.paused) (C1); fog API for games
   (sled sets scene.fog near/far itself and restores) (C4); kid.pose/seat hook instead of replacing kid.update (C4).
+- (queue, from C2) questions.js fill(): put answer.html (stacked fraction) in the "?" box when present; curriculum.css
+  `.q-answers:not(.has-say) .ans.pic{padding:6px}` to center picture answers.
