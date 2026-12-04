@@ -105,10 +105,13 @@ with Claude subagents (Opus builders, Fable for graphics and the visual critic).
 | FIX5-SNOWBALL | Opus | 19:09 | 7 | 82K | landed |
 | PONY ponytail | Fable | 19:10 | 13 | 112K | landed |
 | WIRE far kids + cheer hold | Opus | 19:10 | 9 | 73K | landed |
-| ULTRA-TIDY, R6 critic | Opus / Fable | 19:28 | | | running at the time of writing |
+| ULTRA-TIDY (bloom, sled shadow) | Opus | 19:28 | 3 | 51K | landed |
+| R6 final critic | Fable | 19:28 | 5 | 80K | ~86% on high, ultra ~88% after washout fix |
 
-- Phase 5: 17 cards finished (12 Fable ~1.85M, 5 Opus ~0.67M = ~2.52M tokens). Peak 6 agents at once.
-- Running total: 44 cards, ~7.5M subagent tokens (Opus ~3.58M, Fable ~3.93M), plus the orchestrator. Weekly usage 79% -> 94% for the whole build (~15%), $0 extra credit.
+- Phase 5: 19 cards (13 Fable ~1.93M, 6 Opus ~0.72M = ~2.65M tokens). Peak 6 agents at once.
+- Running total: 46 cards, ~7.65M subagent tokens (Opus ~3.63M, Fable ~4.01M), plus the orchestrator. Weekly usage 79% -> 94% for the whole build (~15%), $0 extra credit.
 - Orchestrator work this phase: real-browser tests of buying + speed (snowmobile 1.97x), a full cocoa shift (build + pick) on high and on ultra, ultra fps on the RTX 3090 (75 fps everywhere, auto climbs to ultra in 4.9 s; draw calls town 161, cocoa 135, sled 90-106, fishing 82, snowman 66, snowball 61), the "snowtest" playtest cheat, the snowmobile closet angle, a private playtest artifact link.
-- Grades over time (Fable critic): R3 ~70% -> R4 ~80% -> R5 ~84% (R6 pending).
+- Grades over time (Fable critic): R3 ~70% -> R4 ~80% -> R5 ~84% -> R6 ~86% on high (ultra ~88% once its washout was fixed; I fixed it after R6: bloom scaled down over bright pixels).
+- R6 grades (high): Title A-, Creator B+, Character B+, Town A-, Rides B+, Sled B+, Cocoa A-, Fishing A-, Snowball A-, Snowman B+, Question A-, Results B+, Cohesion A-; ultra tier B+.
+- Reviews: 6 Fable critic rounds (R1 19, R2a 24, R3 25, R4 15, R5 12, R6 9 findings = 104), all in-session; no GPT/Gemini/GPU reviews this project.
 - Lessons: give every card its own scratchpad subfolder (FIX4 agents overwrote each other's gen.mjs); a "Script error." seen once on ultra came from a game file caught mid-edit and did not recur on committed code; 75 fps on a 3090 is not a Chromebook number, so new quality goes into an opt-in tier, never the default.
