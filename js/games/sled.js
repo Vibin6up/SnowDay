@@ -239,6 +239,66 @@
           clusters.push({ m, side, x: side * U.rand(16.5, 19.5), z: CL_KILL - (i + (side > 0 ? 0.5 : 0)) * CL_GAP });
         }
       });
+      for (const c of clusters) c.m.scale.setScalar(U.rand(0.85, 1.3));
+      /* the course edge: striped poles with bunting between them (ONE instanced draw call), and snowman fans that hop
+         when the sled comes by (two variants, one call each). Close to the lane, so they whoosh past: the speed cue. */
+      const imat = E.mat(0xffffff, { vertexColors: true, sparkle: false });   // own material: instanced + plain meshes must not share a program
+      const FN_N = 20, FN_SEG = CL_SPAN / FN_N, FN_X = 11.7, RB6 = [0xe84855, 0xffd166, 0x3dbb63, 0x3a8ee6, 0x9b5de5, 0xff9f1c];
+      const fence = (() => {
+        const l = [];
+        for (let i = 0; i < 4; i++) l.push({ g: new THREE.CylinderGeometry(0.09, 0.09, 0.62, 6, 1, true), c: i % 2 ? 0xffffff : 0xe84855, p: [0, 0.31 + i * 0.62, 0] });
+        l.push({ g: new THREE.SphereGeometry(0.15, 6, 4), c: 0xffd166, p: [0, 2.58, 0] });
+        l.push({ g: new THREE.SphereGeometry(1, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), c: SNOW, p: [0, -0.06, 0], s: [0.5, 0.3, 0.5], ao: 0.85 });
+        l.push({ g: new THREE.BoxGeometry(0.035, 0.035, FN_SEG), c: 0x6b4a32, p: [0, 2.3, -FN_SEG / 2] });
+        for (let i = 0; i < 7; i++) l.push({ g: P.cone(0.24, 0.52, 3), c: RB6[i % 6], p: [0, 2.04 - Math.sin((i + 0.5) / 7 * Math.PI) * 0.1, -FN_SEG * (i + 0.5) / 7], r: [Math.PI, 0, 0], s: [0.22, 1, 1] });
+        const m = new THREE.InstancedMesh(bake(THREE, l), imat, FN_N * 2); m.frustumCulled = false; ctx.add(m);
+        return { m, off: 0, mx: new THREE.Matrix4() };
+      })();
+      const fans = [0, 1].map((vr) => {
+        const l = [], sc = vr ? 0x3a8ee6 : 0xe84855;
+        l.push({ g: new THREE.SphereGeometry(1, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), c: SNOW, p: [0, -0.08, 0], s: [1.05, 0.3, 1.05], ao: 0.85 });
+        [[0.62, 0.52], [0.46, 1.34], [0.34, 1.98]].forEach(([r, y]) => l.push({ g: new THREE.SphereGeometry(r, 10, 7), c: 0xffffff, p: [0, y, 0], ao: 0.8 }));
+        l.push({ g: P.cone(0.06, 0.32, 6), c: 0xff8a2a, p: [0, 1.97, 0.45], r: [Math.PI / 2, 0, 0] });
+        [-1, 1].forEach((s) => {
+          l.push({ g: new THREE.SphereGeometry(0.05, 6, 4), c: 0x1d2b4f, p: [s * 0.12, 2.08, 0.3] });
+          l.push({ g: new THREE.BoxGeometry(0.055, 0.75, 0.055), c: BARK, p: [s * 0.66, 1.72, 0], r: [0, 0, -s * 0.85] });
+        });
+        [1.25, 1.02].forEach((y) => l.push({ g: new THREE.SphereGeometry(0.05, 6, 4), c: 0x1d2b4f, p: [0, y + 0.2, 0.44] }));
+        l.push({ g: new THREE.TorusGeometry(0.3, 0.095, 6, 12), c: sc, p: [0, 1.72, 0], r: [Math.PI / 2, 0, 0] });
+        l.push({ g: new THREE.BoxGeometry(0.16, 0.42, 0.07), c: sc, p: [0.2, 1.5, 0.33], r: [0.15, 0, -0.15] });
+        if (vr) {   // beanie + a little flag in the hand
+          l.push({ g: P.dome(0.33), c: 0xff9f1c, p: [0, 2.12, 0], s: [1, 0.95, 1], ao: 0.8 });
+          l.push({ g: new THREE.SphereGeometry(0.1, 6, 4), c: 0xffffff, p: [0, 2.5, 0] });
+          l.push({ g: P.cone(0.2, 0.5, 3), c: 0xffd166, p: [1.12, 2.2, 0], r: [0, 0, -Math.PI / 2], s: [1, 1, 0.22] });
+        } else {    // top hat
+          l.push({ g: P.cyl(0.32, 0.32, 0.05, 10), c: 0x1d2b4f, p: [0, 2.26, 0] });
+          l.push({ g: P.cyl(0.2, 0.22, 0.36, 10), c: 0x1d2b4f, p: [0, 2.45, 0], ao: 0.8 });
+          l.push({ g: P.cyl(0.225, 0.225, 0.08, 10), c: 0xe84855, p: [0, 2.34, 0] });
+        }
+        const m = new THREE.InstancedMesh(bake(THREE, l), imat, 4); m.frustumCulled = false; ctx.add(m);
+        return m;
+      });
+      const FAN_GAP = CL_SPAN / 4, fan = [], fanD = new THREE.Object3D();
+      for (let i = 0; i < 8; i++) { const side = i % 2 ? 1 : -1; fan.push({ side, x: side * U.rand(12.9, 13.6), z: CL_KILL - 14 - (i >> 1) * FAN_GAP - (i % 2) * FAN_GAP * 0.5 - U.rand(0, 8), s: U.rand(0.95, 1.2), ph: U.rand(0, 6) }); }
+      function stepEdge(dz) {
+        fence.off = (fence.off + dz) % FN_SEG;
+        const m = fence.mx, e = m.elements;
+        for (let i = 0; i < FN_N; i++) {
+          const z = CL_KILL - (i + 1) * FN_SEG + fence.off, y = h(z), sh = (y - h(z - FN_SEG)) / FN_SEG;   // sheared, so the bunting follows the hill and the poles stay upright
+          for (let sd = 0; sd < 2; sd++) { m.identity(); e[9] = sh; e[12] = sd ? FN_X : -FN_X; e[13] = y; e[14] = z; fence.m.setMatrixAt(i * 2 + sd, m); }
+        }
+        fence.m.instanceMatrix.needsUpdate = true;
+        for (let i = 0; i < 8; i++) {
+          const f = fan[i]; f.z += dz;
+          if (f.z > CL_KILL) { f.z -= CL_SPAN; f.x = f.side * U.rand(12.9, 13.6); }
+          const near = U.clamp(1 - Math.abs(f.z - (SZ - 7)) / 16, 0, 1), calm = E.reduceMotion ? 0.3 : 1;   // hop + wave as the sled comes by
+          fanD.position.set(f.x, h(f.z) + Math.abs(Math.sin(T * 7.5 + f.ph)) * 0.38 * near * calm, f.z);
+          fanD.rotation.set(0, Math.atan2(-f.side, 0.7), Math.sin(T * (2 + 5.5 * near) + f.ph) * (0.05 + 0.1 * near) * calm);
+          fanD.scale.setScalar(f.s); fanD.updateMatrix();
+          fans[i >> 2].setMatrixAt(i & 3, fanD.matrix);
+        }
+        fans[0].instanceMatrix.needsUpdate = true; fans[1].instanceMatrix.needsUpdate = true;
+      }
       const obs = [];   // trees, rocks, bumps in the lane
       const addObs = (geo, kind, n) => { for (let i = 0; i < n; i++) { const m = ctx.add(new THREE.Mesh(geo, vmat)); m.visible = false; obs.push({ m, kind, on: false, x: 0, z: 0, s: 1, wob: 0, hit: false }); } };
       addObs(treeGeo, "tree", 7); addObs(rockGeo, "rock", 3); addObs(bumpGeo, "bump", 3);
@@ -266,7 +326,7 @@
         pts.frustumCulled = false; ctx.add(pts);
         return { pts, geo, pos, col, vel: new Float32Array(n * 3), life: new Float32Array(n), n, i: 0 };
       }
-      const spray = makePts(220, dotTex, 0.58), puff = makePts(70, dotTex, 1.0), spark = makePts(110, starTex, 0.55, true);
+      const spray = makePts(320, dotTex, 0.62), puff = makePts(70, dotTex, 1.0), spark = makePts(240, starTex, 0.62, true);
       spray.pts.material.color.setHex(0xdcebfc); puff.pts.material.color.setHex(0xeaf3ff);
       const FL_N = 30, flakes = makePts(FL_N, flakeTex, 1.6);
       const fl = []; for (let i = 0; i < FL_N; i++) fl.push({ on: false, x: 0, z: 0 });
@@ -284,7 +344,7 @@
           const j = i * 3;
           v[j + 1] -= grav * dt; v[j] *= dk; v[j + 1] *= dk; v[j + 2] *= dk;
           p[j] += v[j] * dt; p[j + 1] += (v[j + 1] + scroll * K) * dt; p[j + 2] += (v[j + 2] + scroll) * dt;   // scroll along the slope
-          if (L[i] <= 0 || (grav > 6 && p[j + 1] < h(p[j + 2]))) { L[i] = 0; p[j + 1] = -9999; }
+          if (L[i] <= 0 || p[j + 2] > SZ + 3.4 || (grav > 6 && p[j + 1] < h(p[j + 2]))) { L[i] = 0; p[j + 1] = -9999; }   // gone before they reach the ride camera (no giant sprites)
         }
         Pt.geo.attributes.position.needsUpdate = true;
         if (Pt.col) Pt.geo.attributes.color.needsUpdate = true;
@@ -293,6 +353,11 @@
       function sparkBurst(x, y, z, n, spd) {
         for (let i = 0; i < n; i++) { const c = SPARK_C[i % 5], a = Math.random() * 6.283, u = U.rand(-0.6, 1);
           emit(spark, x, y, z, Math.cos(a) * spd * U.rand(0.4, 1), (u + 0.7) * spd * 0.8, Math.sin(a) * spd * U.rand(0.4, 1), U.rand(0.6, 1.1), c[0], c[1], c[2]); }
+      }
+      /** A ring of stars in the gate's plane (the "you went through it" pop). */
+      function ringBurst(x, y, z, n, rad, spd) {
+        for (let i = 0; i < n; i++) { const c = SPARK_C[i % 5], a = i / n * 6.283, ca = Math.cos(a), sa = Math.sin(a);
+          emit(spark, x + ca * rad, y + sa * rad * 0.6, z, ca * spd, sa * spd * 0.7 + 1.5, U.rand(-1, 1), U.rand(0.7, 1.1), c[0], c[1], c[2]); }
       }
       function puffBurst(x, y, z, n, spd) { for (let i = 0; i < n; i++) emit(puff, x + U.rand(-0.5, 0.5), y + U.rand(0, 0.6), z + U.rand(-0.5, 0.5), U.rand(-spd, spd), U.rand(0.5, 1.6) * spd, U.rand(-spd, spd), U.rand(0.5, 0.9)); }
 
@@ -305,12 +370,12 @@
           l.push({ g: new THREE.SphereGeometry(0.26, 10, 8), c: 0xffd166, p: [s * GATE_HW, 5.52, 0] });
           l.push({ g: P.dome(1), c: SNOW, p: [s * GATE_HW, -0.05, 0], s: [0.6, 0.38, 0.6], ao: 0.85 });
         });
-        l.push({ g: new THREE.BoxGeometry(GATE_HW * 2 + 0.5, 2.45, 0.16), c, p: [0, SIGN_Y, -0.02], ao: 0.85 });
+        l.push({ g: new THREE.BoxGeometry(GATE_HW * 2 + 0.74, 2.5, 0.3), c, p: [0, SIGN_Y, 0.06], ao: 0.85 });   // in front of the posts: they never cover the answer
         const grp = new THREE.Group(); grp.visible = false;
         grp.add(new THREE.Mesh(bake(THREE, l), vmat));
         const tex = E.canvasTex(512, 256, (g) => drawGate(g, "", lane, 0)); tex.anisotropy = ANISO;
-        const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.1), new THREE.MeshBasicMaterial({ map: tex }));
-        sign.position.set(0, SIGN_Y, 0.08); grp.add(sign); ctx.add(grp);
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.44, 2.22), new THREE.MeshBasicMaterial({ map: tex }));
+        sign.position.set(0, SIGN_Y, 0.225); grp.add(sign); ctx.add(grp);
         return { grp, tex, x: 0, z: 0, sc: 1, pulse: 0, text: "", green: false, fly: -1, fx: 0, fz: 0 };
       });
       const finish = (() => {
@@ -431,12 +496,21 @@
       }
 
       /* ----- speed streaks: 8 additive quads in camera space (one draw call), only at high speed ----- */
-      const ST_N = 8, ST_LEN = 3.2, ST_W = 0.035;
+      const ST_N = 16, ST_LEN = 3.6, ST_W = 0.06;
       const stGeo = new THREE.BufferGeometry(), stPos = new Float32Array(ST_N * 4 * 3), stCol = new Float32Array(ST_N * 4 * 3);
       { const idx = []; for (let i = 0; i < ST_N; i++) { const a = i * 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } stGeo.setIndex(idx); }
-      for (let i = 0; i < ST_N; i++) for (let v = 0; v < 4; v++) { const j = (i * 4 + v) * 3, b = v < 2 ? 1 : 0.0; stCol[j] = stCol[j + 1] = stCol[j + 2] = b; }
-      stGeo.setAttribute("position", new THREE.BufferAttribute(stPos, 3)); stGeo.setAttribute("color", new THREE.BufferAttribute(stCol, 3));
-      const stMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+      { const uv = new Float32Array(ST_N * 8); for (let i = 0; i < ST_N; i++) uv.set([0, 0, 1, 0, 0, 1, 1, 1], i * 8); stGeo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); }
+      stGeo.setAttribute("position", new THREE.BufferAttribute(stPos, 3));
+      // white core with a pale blue edge, fading at both ends: reads on the white snow and on the sky
+      const stTex = E.canvasTex(16, 64, (g) => {
+        const id = g.createImageData(16, 64);
+        for (let y = 0; y < 64; y++) for (let x = 0; x < 16; x++) {
+          const u = Math.abs(x - 7.5) / 7.5, a = Math.sin(y / 63 * Math.PI) * (1 - u * u), w = 1 - u, j = (y * 16 + x) * 4;
+          id.data[j] = 150 + 105 * w; id.data[j + 1] = 195 + 60 * w; id.data[j + 2] = 255; id.data[j + 3] = 255 * a;
+        }
+        g.putImageData(id, 0, 0);
+      });
+      const stMat = new THREE.MeshBasicMaterial({ map: stTex, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide });
       const streaks = new THREE.Mesh(stGeo, stMat); streaks.frustumCulled = false; streaks.visible = false; streaks.renderOrder = 6; ctx.add(streaks);
       const stD = new Float32Array(ST_N), stX = new Float32Array(ST_N), stY = new Float32Array(ST_N), stA = new Float32Array(ST_N);
       function spawnStreak(i, d) {
@@ -445,11 +519,11 @@
       }
       for (let i = 0; i < ST_N; i++) spawnStreak(i, U.rand(4, 20));
       function stepStreaks(dt, amt) {
-        stMat.opacity = amt * 0.75; streaks.visible = amt > 0.02;
+        stMat.opacity = Math.min(1, amt * 1.1); streaks.visible = amt > 0.02;
         if (!streaks.visible) return;
         streaks.position.copy(E.camera.position); streaks.quaternion.copy(E.camera.quaternion);
         for (let i = 0; i < ST_N; i++) {
-          stD[i] -= v * 1.5 * dt; if (stD[i] < 0.8) spawnStreak(i, U.rand(16, 22));
+          stD[i] -= v * 1.7 * dt; if (stD[i] < 0.8) spawnStreak(i, U.rand(14, 22));
           const tx = -Math.sin(stA[i]) * ST_W, ty = Math.cos(stA[i]) * ST_W, d0 = -stD[i], d1 = -(stD[i] + ST_LEN), j = i * 12;
           stPos[j] = stX[i] - tx; stPos[j + 1] = stY[i] - ty; stPos[j + 2] = d0;
           stPos[j + 3] = stX[i] + tx; stPos[j + 4] = stY[i] + ty; stPos[j + 5] = d0;
@@ -458,6 +532,44 @@
         }
         stGeo.attributes.position.needsUpdate = true;
       }
+
+      /* ----- screen-edge flash (camera space, one draw call, only while it shows): green-gold on a right gate, a soft
+         glow at the edges for the whole boost, gold at the finish ----- */
+      const flTex = E.canvasTex(128, 128, (g) => {
+        const r = g.createRadialGradient(64, 64, 18, 64, 64, 90);
+        r.addColorStop(0, "rgba(255,255,255,0)"); r.addColorStop(0.45, "rgba(255,255,255,.3)"); r.addColorStop(0.8, "rgba(255,255,255,1)"); r.addColorStop(1, "rgba(255,255,255,1)");
+        g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+      });
+      const flMat = new THREE.MeshBasicMaterial({ map: flTex, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false });
+      const flashM = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), flMat); flashM.frustumCulled = false; flashM.visible = false; flashM.renderOrder = 7; ctx.add(flashM);
+      const flDir = new THREE.Vector3();
+      let flashA = 0;
+      function flash(hex, a) { flMat.color.setHex(hex); flashA = Math.max(flashA, E.reduceMotion || (ctx.settings && ctx.settings.calmMode) ? a * 0.4 : a); }
+      function stepFlash(dt) {
+        flashA = Math.max(0, flashA - dt * 1.5);
+        const a = Math.max(flashA, boostT > 0 && phase === "run" ? 0.26 * Math.min(1, boostT * 2) : 0);
+        flashM.visible = a > 0.01; if (!flashM.visible) return;
+        flMat.opacity = Math.min(0.85, a);
+        const d = 1.5, sy = Math.tan(E.camera.fov * Math.PI / 360) * d * 1.4;   // oversized: the engine may still ease the camera after this runs, the quad must never show an edge
+        E.camera.getWorldDirection(flDir);
+        flashM.position.copy(E.camera.position).addScaledVector(flDir, d); flashM.quaternion.copy(E.camera.quaternion);
+        flashM.scale.set(sy * E.camera.aspect, sy, 1);
+      }
+
+      /* ----- two friends wait at the finish line and cheer (far-LOD kids; hidden, so free, until the last stretch) ----- */
+      const friends = [];
+      try {
+        if (SD.Kid && SD.Kid.randomLook) for (let i = 0; i < 2; i++) {
+          const k = new SD.Kid.Kid(SD.Kid.randomLook(), { parent: E.world, lod: 1 }); k.root.visible = false;
+          const fr = { k, side: i ? 1 : -1, t: U.rand(0, 1) }; friends.push(fr);
+          E.animate(k.root, (dt) => {   // keeps running on the results screen
+            if (!k.root.visible) return;
+            k.update(dt); fr.t -= dt;
+            if (fr.t <= 0 && !k.act) { fr.t = U.rand(0.5, 1.2); k.react(Math.random() < 0.6 ? "cheer" : "clap"); }
+          });
+        }
+      } catch (e) { console.error(e); friends.length = 0; }
+      function placeFriend(fr, x, z, face) { fr.k.place(x, z, face); fr.k.root.position.y = h(z); fr.k.root.visible = true; }
 
       /* ----- input ----- */
       const keys = { l: false, r: false };
@@ -481,7 +593,7 @@
       let boostT = 0, slowT = 0, fovKick = 0, shake = 0, invT = 0, hillOff = 0;
       let dist = 0, nextEvt = 30, lastLineX = 99;
       let rowT = 0, roundI = 0, rs = "idle", nextAskT = 5.4, askT = 0, rowZ = 0, q = null, ans = null, rightLane = 0, nAns = 0, lastPassT = 0;
-      let choiceSpeech = "", choiceUntil = 0, finCut = false, holdT = 0, holdG = null;
+      let choiceSpeech = "", choiceUntil = 0, finCut = false, holdT = 0, holdG = null, boostAcc = 0, confAcc = 0;
       let right = 0, nFlakes = 0, coinsEarned = 0;
       const gx = [0, 0, 0, 0];
       const camP = [0, 0, 0], camL = [0, 0, 0], cam = { a: Math.PI * 0.9, r: 7.2, h: 1.5, c: 0 }, cl = new THREE.Vector3(0, h(SZ) + 1.3, SZ);
@@ -495,6 +607,7 @@
         for (const c of clusters) c.m.position.set(c.x, h(c.z), c.z);
         rig.position.set(sx, h(SZ), SZ); rig.rotation.set(SLOPE, Math.PI, 0);
         shadow.position.set(sx, h(SZ) + 0.04, SZ); shadow.scale.set(0.95, 1.6, 1);
+        stepEdge(0);
       }
       placeAll();
       camP[0] = Math.sin(cam.a) * cam.r; camP[1] = h(SZ) + cam.h; camP[2] = SZ + Math.cos(cam.a) * cam.r; cl.toArray(camL); E.setCamera(camP, camL, true);
@@ -540,7 +653,7 @@
         if (ans.length > 4) { const c = ans.find((a) => a.correct) || ans[0]; ans = U.shuffle(U.shuffle(ans.filter((a) => a !== c)).slice(0, 3).concat([c])); }
         nAns = ans.length; rightLane = Math.max(0, ans.findIndex((a) => a.correct));
         askT = T; rs = "ask"; rowZ = SZ - HOLD; rowT = T;
-        const spread = nAns >= 4 ? 6.2 : nAns === 3 ? 7.2 : 8, sc = nAns >= 4 ? 1.35 : nAns === 3 ? 1.55 : 1.7;
+        const spread = nAns >= 4 ? 6.3 : nAns === 3 ? 7.8 : 8.6, sc = nAns >= 4 ? 1.36 : nAns === 3 ? 1.7 : 1.88;   // as big as the lanes allow: read from the crest
         for (let i = 0; i < 4; i++) {
           const G = gates[i];
           if (i >= nAns) { G.grp.visible = false; continue; }
@@ -577,9 +690,11 @@
         choiceSpeech = "";
         if (ok) {
           right++; coinsEarned += 2; ctx.coins(2);
-          sfx("right"); sfx("whoosh");
-          boostT = 2.4; fovKick = 1; slowT = 0;
-          sparkBurst(G.x, h(rowZ) + SIGN_Y * G.sc, rowZ, 46, 7); sparkBurst(sx, h(SZ) + 1.5, SZ, 24, 4);
+          sfx("right"); sfx("boost", "whoosh");
+          boostT = 2.4; fovKick = 1; slowT = 0; shake = Math.max(shake, E.reduceMotion ? 0 : 0.22);
+          sparkBurst(G.x, h(rowZ) + SIGN_Y * G.sc, rowZ, 40, 7); sparkBurst(sx, h(SZ) + 1.5, SZ - 1.5, 30, 5);
+          ringBurst(sx, h(SZ - 3) + 2.2, SZ - 3, 26, 2.4, 5.5);
+          flash(0x8dff8a, 0.8);
           say(`Yes! ${rightText}  ⭐ +2`, 1900);
           kid.react("cheer");
         } else {
@@ -622,6 +737,8 @@
           const kp = kid.root.position, side = kp.x > 0 ? -1 : 1, bz = kp.z + 4.6;
           rig.position.set(kp.x + side * 1.5, h(bz), bz); rig.rotation.set(SLOPE, Math.PI + side * 0.3, 0);
           shadow.position.set(rig.position.x, h(bz) + 0.04, bz); shadow.scale.set(0.95, 1.6, 1);
+          // results: the friends stand behind the kid on the open side (the card covers the other half)
+          friends.forEach((fr, i) => { const x = kp.x + (i ? side * 2.5 : -side * 1.75), z = kp.z + (i ? 2.0 : 1.5); placeFriend(fr, x, z, Math.atan2(kp.x - x, kp.z - 3 - z)); });   // one each side of the kid, clear of the card
         }
         ctx.finish({
           title: right >= 4 ? "Super sledding!" : right >= 2 ? "What a ride!" : "Nice ride!",
@@ -674,9 +791,10 @@
         while (dist >= nextEvt) { nextEvt += U.rand(9, 13); if (!quiet()) spawnEvent(); }
 
         // scenery
+        stepEdge(dz);
         for (let i = 0; i < clusters.length; i++) {
           const c = clusters[i]; c.z += dz;
-          if (c.z > CL_KILL) { c.z -= CL_SPAN; c.x = c.side * U.rand(16.5, 19.5); c.m.geometry = clusterGeos[U.randi(0, 2)]; }
+          if (c.z > CL_KILL) { c.z -= CL_SPAN; c.x = c.side * U.rand(16.5, 19.5); c.m.geometry = clusterGeos[U.randi(0, 2)]; c.m.scale.setScalar(U.rand(0.85, 1.3)); }
           c.m.position.set(c.x, h(c.z), c.z);
         }
         for (let i = 0; i < obs.length; i++) {
@@ -748,24 +866,31 @@
         if (choiceSpeech && (T >= choiceUntil || !(window.speechSynthesis && speechSynthesis.speaking))) { A.say(choiceSpeech); choiceSpeech = ""; }
         if (finish.on) {
           finish.z += dz; finish.grp.position.set(0, h(finish.z), finish.z);
+          // the friends stand just inside the posts (watching the sled come, then turning to the kid); the last metres funnel the sled between them
+          if (phase === "run") tx = U.clamp(tx, -6.4, 6.4);
+          if (!ended) for (const fr of friends) { const x = fr.side * 8.4, z = finish.z - 0.6; placeFriend(fr, x, z, phase === "run" ? Math.atan2(-fr.side * 0.5, 1) : Math.atan2(sx - x, -3)); }
           if (phase === "run" && finish.z >= SZ - 0.5) {
             phase = "finish"; finT = 0; tx = sx; finCut = true;
             say("You made it! 🎉", 3500, "You made it!"); sfx("cheer");
             for (let i = 0; i < 5; i++) sparkBurst(U.rand(-9, 9), h(SZ - 2) + 6, SZ - 2, 22, 6);
+            flash(0xffe27a, 0.75);
             report("finish");
           }
           if (finish.z > KILL_Z + 30) { finish.grp.visible = false; }
         }
         if (phase === "finish") {
           const pf = finT; finT += dt;
-          if (pf < 2 && finT >= 2) { kid.react("cheer"); sparkBurst(sx, h(SZ) + 2, SZ, 30, 5); sfx("jingle"); }
+          if (pf < 2 && finT >= 2) { kid.react("cheer"); sparkBurst(sx, h(SZ) + 2, SZ, 30, 5); sfx("jingle"); sfx("win", "jingle"); }
+          // confetti keeps falling in front of the arch
+          confAcc += dt * 34;
+          while (confAcc >= 1) { confAcc -= 1; const c = SPARK_C[(Math.random() * 5) | 0]; emit(spark, U.rand(-9, 9), h(SZ) + U.rand(6, 9), SZ + U.rand(-5, 3), U.rand(-0.6, 0.6), U.rand(-1.5, 0), U.rand(-0.4, 0.4), U.rand(1.6, 2.4), c[0], c[1], c[2]); }
           if (pf < 0.9 && finT >= 0.9) dismount(true);
           if (finT >= 4.2) { end(); return; }   // finish() runs exit(): touch nothing after it
         }
 
         // particles: steady spray off the runners, a big rooster tail off the outside runner when steering
         const steer = Math.abs(vx);
-        sprayAcc += dt * (v > 1 ? 16 + v * 1.4 + steer * 16 : 0);
+        sprayAcc += dt * (v > 1 ? 10 + v * 2.2 + steer * 16 + (boostT > 0 ? 40 : 0) : 0);
         while (sprayAcc >= 1) {
           sprayAcc -= 1;
           const turning = steer > 1.5 && Math.random() < 0.75;
@@ -773,7 +898,11 @@
           const kick = turning ? steer * U.rand(0.25, 0.5) : 0, out = s * (U.rand(0.8, 2.6) + kick);
           emit(spray, sx + s * 0.62, h(SZ) + 0.15, SZ + U.rand(-0.6, 1.2), out, U.rand(2.2, 4.4) + v * 0.05 + kick * 0.6, U.rand(0.5, 3), U.rand(0.25, 0.5) + kick * 0.04);
         }
-        if (boostT > 0 && Math.random() < dt * 40) { const c = SPARK_C[(Math.random() * 5) | 0]; emit(spark, sx + U.rand(-0.7, 0.7), h(SZ) + U.rand(0.4, 1.6), SZ + 1, U.rand(-1, 1), U.rand(0.5, 2), U.rand(2, 5), 0.6, c[0], c[1], c[2]); }
+        if (boostT > 0 && phase === "run") {   // a star trail off both runners for the whole boost
+          boostAcc += dt * 60;
+          while (boostAcc >= 1) { boostAcc -= 1; const c = SPARK_C[(Math.random() * 5) | 0], s = Math.random() < 0.5 ? -1 : 1;
+            emit(spark, sx + s * U.rand(0.5, 0.9), h(SZ) + hopY + U.rand(0.2, 1.3), SZ + U.rand(0.6, 1.4), s * U.rand(0.3, 2.2), U.rand(1, 3.2), U.rand(-3, 1), U.rand(0.45, 0.8), c[0], c[1], c[2]); }
+        }
         stepPts(spray, dt, 14, v, 0.5); stepPts(puff, dt, 2.5, v, 2.2); stepPts(spark, dt, 4, v * 0.6, 1.2);
         if (mounted) stepTrail(dz, sx, hopY > 0.12); else stepTrail(dz, sx, false);
         stepScarf(U.clamp(v / BOOST, 0, 1));
@@ -795,7 +924,7 @@
           const cx = (sx + (sx > 0 ? -1.8 : 1.8)) * 0.4;   // between the kid and the middle of the arch
           gA = Math.PI; gR = FIN_R; gH = 0.7; gC = cx; glx = cx; gly = h(SZ) + 4.1; glz = SZ + 3; rate = 0.8;
         }
-        else { gA = 0; gR = CAM_B + Math.max(0, sp) * 0.5; gH = CAM_H - Math.max(0, sp) * 0.15; gC = sx * 0.8; glx = sx * 0.85; glz = SZ - 12; gly = h(SZ) + gH - PITCH * (gR + 12); rate = T < 5.6 ? 2.2 : 7; }
+        else { gA = 0; gR = CAM_B + Math.max(0, sp) * 1.0; gH = CAM_H - Math.max(0, sp) * 0.3; gC = sx * 0.8; glx = sx * 0.85; glz = SZ - 12; gly = h(SZ) + gH - PITCH * (gR + 12); rate = T < 5.6 ? 2.2 : 7; }
         holdT -= dt / TS;
         if (holdT > 0 && holdG && holdG.fly >= 0 && phase === "run") {   // wrong pass: frame the green right gate (sign centred, a little higher)
           const gp = holdG.grp.position; gC = (sx + gp.x) * 0.5; gR = CAM_B + 1.2; gH = CAM_H + 0.6;
@@ -807,17 +936,18 @@
         cl.x += (glx - cl.x) * kc; cl.y += (gly - cl.y) * kc; cl.z += (glz - cl.z) * kc;
         shake = Math.max(0, shake - dt * 1.6);
         camP[0] = cam.c + Math.sin(cam.a) * cam.r + Math.sin(T * 53) * shake * 0.3;
-        camP[1] = h(SZ) + cam.h + Math.cos(T * 47) * shake * 0.22;
+        camP[1] = h(SZ) + cam.h + Math.cos(T * 47) * shake * 0.22 + (E.reduceMotion ? 0 : Math.sin(T * 61) * 0.014 * Math.max(0, sp));   // a fine rumble at boost speed
         camP[2] = SZ + Math.cos(cam.a) * cam.r;
         camL[0] = cl.x; camL[1] = cl.y; camL[2] = cl.z;
         E.setCamera(camP, camL, true);
         const r = phase === "run" ? U.clamp(vx * 0.003, -0.04, 0.04) : 0;
         E.camera.up.set(Math.sin(r), Math.cos(r), 0);
         fovKick = Math.max(0, fovKick - dt * 1.3);
-        const fGoal = phase === "intro" ? baseFov : phase === "finish" ? 58 : U.clamp(62 + Math.max(0, v - CRUISE) / (BOOST - CRUISE) * 8 + fovKick * 3, 60, 72);
+        const fGoal = phase === "intro" ? baseFov : phase === "finish" ? 58 : U.clamp(62 + Math.max(0, v - CRUISE) / (BOOST - CRUISE) * (E.reduceMotion ? 6 : 11) + fovKick * 4, 60, 78);
         fov += (fGoal - fov) * Math.min(1, dt * 4);
         if (Math.abs(E.camera.fov - fov) > 0.02) { E.camera.fov = fov; E.camera.updateProjectionMatrix(); }
-        stepStreaks(dt, phase === "run" ? U.clamp((v - CRUISE - 2) / (BOOST - CRUISE - 2), 0, 1) : 0);
+        stepStreaks(dt, phase === "run" ? Math.max(E.reduceMotion ? 0 : U.clamp((v - 9) / (CRUISE - 9), 0, 1) * 0.3, U.clamp((v - CRUISE - 1) / (BOOST - CRUISE - 3), 0, 1)) : 0);
+        stepFlash(dt);
       });
 
       /** Kid hops off the sled and cheers beside it (toward the middle), facing the camera (finish, or leaving early). */
