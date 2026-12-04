@@ -15,10 +15,12 @@
   E.renderer = renderer; E.scene = scene; E.camera = camera; E.UP = new THREE.Vector3(0, 1, 0);
 
   /* Quality: "auto" starts at pixel ratio 1 and steps down if frames are slow. "low" (Fastest) is for the slowest
-     Chromebooks: plain Lambert materials, no sparkle, fewer snowflakes. "auto" and "high" get the soft look (E.fx). */
-  const Q = { auto: { pr: 1, snow: 520, fx: true }, low: { pr: 0.7, snow: 180, fx: false }, high: { pr: 1.5, snow: 800, fx: true } };
+     Chromebooks: plain Lambert materials, no sparkle, fewer snowflakes. "auto" and "high" get the soft look (E.fx).
+     "ultra" is for strong PCs only (see "Ultra" below): real sun shadows, bloom, 4x MSAA, sharper pixels, more snow.
+     "auto" climbs into it by itself on a strong graphics card and leaves it at the first lasting dip (E.ultra says if it is on). */
+  const Q = { auto: { pr: 1, snow: 520, fx: true }, low: { pr: 0.7, snow: 180, fx: false }, high: { pr: 1.5, snow: 800, fx: true }, ultra: { pr: 2, snow: 1600, fx: true, ultra: true } };
   let pr = 1;
-  E.fx = true; E.quality = "auto";
+  E.fx = true; E.quality = "auto"; E.ultra = false;
   const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   E.reduceMotion = reduceMotion;
   function setFx(on) { if (E.fx !== on) { E.fx = on; fxMats.forEach((m) => { m.needsUpdate = true; }); applyEnv(); } extras(on); }
@@ -26,14 +28,17 @@
   function extras(on) { sunGlow.visible = on; wisps.visible = on && !reduceMotion; vignette.style.display = on ? "block" : "none"; snowU.uFx.value = on ? 1 : 0; }
   E.applyQuality = function (name) {
     const q = Q[name] || Q.auto; E.quality = Q[name] ? name : "auto";
+    ultraMode(false); ultraRuns = ultraSlow = 0;
     pr = basePr = Math.min(window.devicePixelRatio || 1, q.pr); slowRuns = fastRuns = 0;
     renderer.setPixelRatio(pr); resize();
     snow.geometry.setDrawRange(0, q.snow);
     setFx(q.fx);
+    if (q.ultra) ultraMode(true);
   };
   function resize() {
     renderer.setSize(window.innerWidth, window.innerHeight); camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
-    uSnowScale.value = window.innerHeight * pr / (2 * Math.tan(camera.fov * Math.PI / 360));
+    if (E.ultra) sizePost();
+    uSnowScale.value = window.innerHeight * (E.ultra ? ultraPr() : pr) / (2 * Math.tan(camera.fov * Math.PI / 360));
   }
   window.addEventListener("resize", resize);
 
@@ -124,6 +129,8 @@
       texture under a still camera: add the distance moved each frame. E.clearWorld() sets it back to 0, 0. */
   E.snowScroll = { value: new THREE.Vector2() };
   E.snowShade = { value: new THREE.Color(ENVS.day.snowShade) }; E.shadowTint = { value: new THREE.Color(ENVS.day.shadow) };
+  /** Ultra: what a real sun shadow multiplies the lit color with (the shadow tint, lightened). */
+  E.shadowCol = { value: new THREE.Color(0xffffff) };
   let envName = "day", envCur = Object.assign({}, ENVS.day);
   function applyEnv() {
     const v = E.fx || !envCur.plain ? envCur : Object.assign({}, envCur, envCur.plain);
@@ -133,6 +140,7 @@
     hemi.color.set(v.hemiSky); hemi.groundColor.set(v.hemiGround); hemi.intensity = v.hemi;
     sun.color.set(v.sunColor); sun.intensity = v.sun; sun.position.set(v.sunPos[0], v.sunPos[1], v.sunPos[2]);
     E.snowShade.value.set(v.snowShade); E.shadowTint.value.set(v.shadow);
+    E.shadowCol.value.set(0xffffff).lerp(E.shadowTint.value, 0.52);
     if (blobMat) blobMat.color.copy(E.shadowTint.value).multiplyScalar(0.62);
     if (E.sunGlow) E.sunGlow.material.opacity = v.glow;
   }
@@ -160,6 +168,9 @@
     "#include <lights_lambert_vertex>",
     "#if NUM_DIR_LIGHTS > 0",
     "{ vec3 sdL = directionalLights[0].direction; vec3 sdC = directionalLights[0].color * PI;",
+    "  #ifdef SD_ULTRA",   // real shadows land only on faces turned toward the sun in the sky; faces turned away keep the soft look
+    "  sdSF = smoothstep(0.1, 0.42, dot(geometry.normal, normalize((viewMatrix * vec4(sdSun, 0.0)).xyz)));",
+    "  #endif",
     "  float sdN = dot(geometry.normal, sdL);",
     "  float sdW = saturate((sdN + 0.45) / 1.45); sdW = sdW * sdW * (3.0 - 2.0 * sdW);",
     "  vLightFront += (sdW - saturate(sdN)) * sdC;",
@@ -211,7 +222,11 @@
     "  vec2 sdD = abs(fract(sdP) - 0.5);",
     "  float sdS = max(0.0, 1.0 - (sdD.x + sdD.y) * 5.0 - min(sdD.x, sdD.y) * 30.0);",          // tiny 4-point star
     "  float sdT = 0.5 + 0.5 * sin(sdTime * (1.0 + sdH * 2.5) + sdH * 60.0 + dot(cameraPosition, vec3(1.3, 0.7, 1.1)));",
+    "#ifdef SD_ULTRA",   // more glints, bright enough to bloom
+    "  outgoingLight += step(0.82, sdH) * sdS * sdT * sdT * (1.0 - smoothstep(22.0, 60.0, sdDist)) * 3.2;",
+    "#else",
     "  outgoingLight += step(0.9, sdH) * sdS * sdT * sdT * (1.0 - smoothstep(18.0, 42.0, sdDist)) * 1.6;",
+    "#endif",
     "#endif",
     "}",
     "#endif",
@@ -219,6 +234,16 @@
   /* Per-vertex tone: soft shoulder above `knee`, overall exposure `expo`, lift dark areas toward `shade`; s = how much (0..1). */
   const TONE = "vec3 sdTone(vec3 T, float s, float knee, float expo, vec3 shade){ float y = dot(T, vec3(0.3, 0.59, 0.11));" +
     " float q = y > knee ? (knee + (y - knee) * 0.32) / y : 1.0; vec3 o = T * (q * expo); o = max(o, shade * (0.92 - 0.12 * clamp(1.0 - y, 0.0, 1.0))); return mix(T, o, s); }\n";
+  /* Ultra: the shadow-map result as a tint (cool shade, not black: the soft look folds sky light into the lit color),
+     faded out toward the edge of the shadow map and on faces turned away from the sun. */
+  const SHFN = ["vec3 sdShadow(){",
+    "  float m = getShadowMask();",
+    "  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0",
+    "  vec3 sc = vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w;",
+    "  m = mix(m, 1.0, smoothstep(0.8, 1.0, max(abs(sc.x - 0.5), abs(sc.y - 0.5)) * 2.0));",
+    "  #endif",
+    "  return mix(sdShCol, vec3(1.0), mix(1.0, m, sdSF * SD_SHK));",
+    "}"].join("\n");
   /** Strength of the soft camera-following key light on skin (kid head and face). Shared uniform: set E.skinKey.value. */
   E.skinKey = { value: 0.3 };
   /* Tileable snow relief, baked as shading (0.5 = flat): R = broad dunes and hollows, G = wind ripples. */
@@ -249,10 +274,17 @@
       if (det) sh.uniforms.sdSnowTex = { value: snowDetail() };
       sh.vertexShader = (wp ? "#define SD_WPOS\nvarying vec3 sdWPos;\n" : "") + (skin ? "#define SD_SKIN\nuniform float sdKey;\n#define SD_RIMC vec3(1.0, 0.84, 0.7)\n" : "#define SD_RIMC vec3(0.62, 0.78, 1.0)\n") +
         "uniform vec3 sdShade;\n#define SD_SNOW " + sn.toFixed(1) + "\n#define SD_RIM " + (rim * 0.3).toFixed(3) + "\n#define SD_FILL " + fill.toFixed(3) + "\n" + TONE + sh.vertexShader.replace("#include <lights_lambert_vertex>", VTX);
+      if (E.ultra) {
+        sh.uniforms.sdSun = sdSun; sh.uniforms.sdShCol = E.shadowCol;
+        sh.vertexShader = "#define SD_ULTRA\nuniform vec3 sdSun;\nvarying float sdSF;\n" + sh.vertexShader;
+        sh.fragmentShader = "#define SD_ULTRA\n#define SD_SHK " + (skin ? "0.5" : "1.0") + "\nuniform vec3 sdShCol;\nvarying float sdSF;\n" +
+          sh.fragmentShader.replace("* getShadowMask();", "* sdShadow();").replace("#include <shadowmask_pars_fragment>", "#include <shadowmask_pars_fragment>\n" + SHFN);
+      }
       if (wp) sh.fragmentShader = "#define SD_WPOS\n" + (sp ? "#define SD_SPARKLE\n" : "") + (det ? "#define SD_DETAIL\nuniform sampler2D sdSnowTex;\n" : "") + "varying vec3 sdWPos;\nuniform float sdTime;\nuniform vec2 sdScroll;\n" + sh.fragmentShader.replace("#include <envmap_fragment>", FRAG);
     };
-    m.customProgramCacheKey = function () { return E.fx ? "sd" + rim + "/" + fill + sp + (skin ? "k" : "") + sn + (det ? "d" : "") : "plain"; };
+    m.customProgramCacheKey = function () { return E.fx ? (E.ultra ? "U" : "") + "sd" + rim + "/" + fill + sp + (skin ? "k" : "") + sn + (det ? "d" : "") : "plain"; };
     fxMats.add(m); m.addEventListener("dispose", () => fxMats.delete(m));
+    if (det) m.userData.sdGround = true;   // snow relief = ground, slopes, drifts: receives real shadows (ultra), casts none
     return m;
   };
   /** Matte lit material: the entry point for the shared look. Normal three.js options, plus
@@ -282,12 +314,12 @@
   function E_canvas(w, h, draw) { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; draw(cv.getContext("2d"), w, h); const t = new THREE.CanvasTexture(cv); t.sdCanvas = cv; return t; }
   E.canvasTex = E_canvas;
   /** Soft dark blob under characters and objects (no real shadows: too slow on Chromebooks). */
-  let blobMat = null;
+  let blobMat = null; const BLOB_ULTRA = 0.15;   // ultra: only a faint contact shadow, the real one does the rest
   E.blobMat = function () {
     if (!blobMat) {
       const t = E_canvas(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.35, "rgba(255,255,255,.8)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
       /* a soft grey-blue (62% of the shadow tint): the old saturated blue read as paint on the snow */
-      blobMat = new THREE.MeshBasicMaterial({ color: E.shadowTint.value.clone().multiplyScalar(0.62), map: t, transparent: true, opacity: 0.4, depthWrite: false }); blobMat.userData.shared = true; t.userData = { shared: true };
+      blobMat = new THREE.MeshBasicMaterial({ color: E.shadowTint.value.clone().multiplyScalar(0.62), map: t, transparent: true, opacity: E.ultra ? BLOB_ULTRA : 0.4, depthWrite: false }); blobMat.userData.shared = true; t.userData = { shared: true };
     }
     return blobMat;
   };
@@ -352,20 +384,20 @@
   /* ---------- The world group: hub or one game at a time ---------- */
   E.world = new THREE.Group(); scene.add(E.world);
   /** Empty the world for the next scene and put the default look back (E.env("day")): sky, sun, fog, lights. */
-  E.clearWorld = function () { E.dispose(E.world); E.world = new THREE.Group(); scene.add(E.world); E.snowScroll.value.set(0, 0); E.env("day"); };
+  E.clearWorld = function () { E.dispose(E.world); E.world = new THREE.Group(); scene.add(E.world); E.snowScroll.value.set(0, 0); E.env("day"); ultraSlow = 0; ultraGrace = uTime.value + 5; };
 
   /* ---------- Falling snow: moved on the GPU (no per-frame buffer upload), sized by depth ---------- */
-  const SNOW_MAX = 800, sp = new Float32Array(SNOW_MAX * 3), sd = new Float32Array(SNOW_MAX * 4);
+  const SNOW_MAX = 1600, sp = new Float32Array(SNOW_MAX * 3), sd = new Float32Array(SNOW_MAX * 4);
   for (let i = 0; i < SNOW_MAX; i++) {
     sp[i * 3] = U.rand(-30, 30); sp[i * 3 + 1] = U.rand(0, 20); sp[i * 3 + 2] = U.rand(-30, 20);
     sd[i * 4] = U.rand(0.6, 1.4); sd[i * 4 + 1] = Math.random() < 0.12 ? U.rand(0.3, 0.5) : U.rand(0.1, 0.24); sd[i * 4 + 2] = U.rand(0, 6.28); sd[i * 4 + 3] = Math.random();
   }
-  const snowU = { uTime: uTime, uScale: uSnowScale, uFx: { value: 1 } };
+  const snowU = { uTime: uTime, uScale: uSnowScale, uFx: { value: 1 }, uUltra: { value: 0 } };
   const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute("position", new THREE.BufferAttribute(sp, 3)); snowGeo.setAttribute("seed", new THREE.BufferAttribute(sd, 4));
   const snow = new THREE.Points(snowGeo, new THREE.ShaderMaterial({
     uniforms: snowU, transparent: true, depthWrite: false,
     vertexShader: [
-      "uniform float uTime; uniform float uScale; uniform float uFx; attribute vec4 seed; varying float vA; varying float vS;",
+      "uniform float uTime; uniform float uScale; uniform float uFx; uniform float uUltra; attribute vec4 seed; varying float vA; varying float vS; varying float vG;",
       "void main(){",
       "  vec3 p = position;",
       "  p.y = mod(p.y - uTime * seed.x * 1.3, 20.0);",
@@ -377,11 +409,11 @@
       "  vS = smoothstep(9.0, 26.0, px) * uFx;",
       "  vA = smoothstep(0.0, 1.2, p.y) * smoothstep(20.0, 18.0, p.y) * (0.6 + 0.4 * seed.w) * smoothstep(0.4, 2.5, d) * mix(1.0, 0.5, smoothstep(10.0, 36.0, px));",
       /* a few flakes catch the sun for a moment */
-      "  float g = step(0.9, seed.w) * pow(max(0.0, sin(uTime * 2.6 + seed.z * 9.0)), 12.0) * uFx;",
-      "  vA *= 1.0 + g * 1.2; gl_PointSize *= 1.0 + g * 0.5;",
+      "  float g = step(0.9 - 0.14 * uUltra, seed.w) * pow(max(0.0, sin(uTime * 2.6 + seed.z * 9.0)), 12.0) * uFx;",
+      "  vA *= 1.0 + g * 1.2; gl_PointSize *= 1.0 + g * 0.5; vG = g * uUltra * 1.6 * (1.0 - vS);",   // ultra: glinting flakes go brighter than white, so they bloom
       "}"].join("\n"),
     /* far flakes: soft dots. Near flakes (vS -> 1): out-of-focus discs, flat inside with a slightly brighter rim. */
-    fragmentShader: "varying float vA; varying float vS; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = mix(smoothstep(1.0, 0.3, r), smoothstep(1.0, 0.84, r) * (0.42 + 0.3 * r * r), vS); gl_FragColor = vec4(1.0, 1.0, 1.0, a * vA); }"
+    fragmentShader: "varying float vA; varying float vS; varying float vG; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = mix(smoothstep(1.0, 0.3, r), smoothstep(1.0, 0.84, r) * (0.42 + 0.3 * r * r), vS); gl_FragColor = vec4(vec3(1.0 + vG), a * vA); }"
   }));
   snow.frustumCulled = false; snow.renderOrder = 5; scene.add(snow);
   E.snow = snow;
@@ -436,6 +468,138 @@
     camera.position.copy(camPos); camera.lookAt(camLook);
   }
 
+  /* ---------- Ultra: the top tier, for strong PCs only ----------
+     On top of the soft look: a real sun shadow map (soft, 2048, a box that follows the camera target), a small post chain
+     (half-float 4x MSAA target, soft bloom on sun, sparkle and bright snow, a gentle shoulder and grade, dither against
+     sky banding), a higher pixel ratio, twice the snowfall with flakes that glint. Nothing here runs on any other tier.
+     Shadows fall from the sun in the SKY (E.SUN_DIR, like the fake ground shadows), not from the light that shades the
+     models, and only onto faces turned toward that sun; so the lighting of every model stays as it is.
+     Every lit, solid mesh casts and receives by itself. A scene can opt out or in: E.shadowCaster(obj, false). */
+  /* The shadow sun: the sky sun's compass direction, but never lower than about 33 degrees, so shadows stay shorter than
+     about 1.5x the height of what casts them (the real disc sits at 21 degrees: every house would shade the whole street). */
+  const shSun = new THREE.Vector3(), sdSun = { value: shSun }, hideMats = new Set();
+  const shSunUpdate = () => { const S = E.SUN_DIR; shSun.set(S.x, Math.max(S.y, 0.65 * Math.hypot(S.x, S.z)), S.z).normalize(); };
+  let ultraRuns = 0, ultraSlow = 0, ultraDrops = 0, ultraHold = 0, ultraGrace = 0, post = null, gpuOk = null;
+  const ultraPr = () => Math.min(2, Math.max(window.devicePixelRatio || 1, 1.25));
+  /** True on a graphics card that may try ultra on "auto" (WebGL2 and a discrete-class GPU by name). Chromebooks never pass. */
+  E.ultraCapable = function () {
+    if (gpuOk == null) {
+      gpuOk = false;
+      try {
+        const gl = renderer.getContext(), x = renderer.capabilities.isWebGL2 && gl.getExtension("WEBGL_debug_renderer_info"), s = x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : "";
+        E.gpu = s;
+        gpuOk = /NVIDIA|GeForce|RTX|GTX|Quadro|Radeon(\(TM\))? (RX|Pro)|Intel.*Arc|Apple M\d/i.test(s) && !/SwiftShader|llvmpipe|Basic Render|Mali|Adreno|PowerVR|GeForce (MX|GT )|\d{3}M[ ,)]/i.test(s);
+      } catch (e) { gpuOk = false; }
+    }
+    return gpuOk;
+  };
+  /** A material that draws something ultra replaces (fake sun shadows): hidden while ultra is on. Returns the material. */
+  E.ultraHide = function (m) { hideMats.add(m); m.visible = !E.ultra; m.addEventListener("dispose", () => hideMats.delete(m)); return m; };
+  /** Real shadows (ultra): make obj and everything in it cast (on = true) or never cast (on = false). Lit solid meshes
+      cast by default, so this is mostly for opting out (big flat ground, far scenery) or opting an unlit mesh in. */
+  E.shadowCaster = function (obj, on) { obj.traverse((o) => { if (o.isMesh) { o.userData.sdSh = 1; o.castShadow = on !== false; } }); return obj; };
+  function tagShadows() {
+    scene.traverse((o) => {
+      if (!o.isMesh || o.userData.sdTag) return;
+      o.userData.sdTag = 1;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (!m || !(m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial || m.isMeshToonMaterial)) return;
+      o.receiveShadow = true;
+      /* casts: solid, not ground (snow relief material), and not land-sized (hills shade whole scenes and show stair steps on far slopes) */
+      if (!o.userData.sdSh) {
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        o.castShadow = !o.userData.noShadow && !m.userData.sdGround && !m.transparent && m.opacity >= 1 && m.depthWrite && o.geometry.boundingSphere.radius * o.getWorldScale(shC).x <= SH_BIG;
+      }
+    });
+  }
+  /* The shadow box: centered a little ahead of the camera target, sized by the camera distance (in steps, so it does not
+     breathe), snapped to whole texels (so shadow edges do not swim when the camera moves). */
+  const SH_MAP = 2048, SH_BIG = 60, shC = new THREE.Vector3(), shR = new THREE.Vector3(), shU = new THREE.Vector3(), shM = new THREE.Matrix4();
+  let shHalf = 0;
+  sun.shadow.mapSize.set(SH_MAP, SH_MAP); sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.05;
+  sun.shadow.updateMatrices = function () {
+    shSunUpdate();
+    const c = this.camera, L = shSun, want = camPos.distanceTo(camLook) * 2 + 14;
+    let h = 24; while (h < want && h < 80) h *= 1.5;
+    if (h !== shHalf) { shHalf = h; c.left = -h; c.right = h; c.top = h; c.bottom = -h; c.near = 1; c.far = 220; c.updateProjectionMatrix(); }
+    shC.set(camLook.x - camPos.x, 0, camLook.z - camPos.z); const fl = shC.length();
+    if (fl > 1e-4) shC.multiplyScalar(h * 0.3 / fl); shC.add(camLook);
+    shR.crossVectors(E.UP, L).normalize(); shU.crossVectors(L, shR).normalize();
+    const tx = 2 * h / SH_MAP, a = Math.round(shC.dot(shR) / tx) * tx, b = Math.round(shC.dot(shU) / tx) * tx, d = shC.dot(L);
+    shC.set(0, 0, 0).addScaledVector(shR, a).addScaledVector(shU, b).addScaledVector(L, d);
+    c.position.copy(shC).addScaledVector(L, 110); c.up.copy(shU); c.lookAt(shC); c.updateMatrixWorld();
+    shM.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this._frustum.setFromProjectionMatrix(shM);
+    this.matrix.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+  };
+  /* The post chain (WebGL2 only; without it ultra is shadows + pixel ratio + snow). All passes are one triangle. */
+  function makePost() {
+    if (!renderer.capabilities.isWebGL2 || !THREE.WebGLMultisampleRenderTarget) return null;
+    const hdr = !!renderer.extensions.get("EXT_color_buffer_float");
+    const opt = { format: THREE.RGBAFormat, type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false };
+    const main = new THREE.WebGLMultisampleRenderTarget(4, 4, Object.assign({}, opt, { depthBuffer: true })); main.samples = 4;
+    const half = new THREE.WebGLRenderTarget(4, 4, opt), lv = [0, 1, 2].map(() => [new THREE.WebGLRenderTarget(4, 4, opt), new THREE.WebGLRenderTarget(4, 4, opt)]);
+    const VS = "varying vec2 vU; void main(){ vU = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+    const mk = (fs, uniforms) => new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, fog: false });
+    /* bright pass at half size: only what is near or above white keeps anything (soft knee), very bright points are capped */
+    const bright = mk("uniform sampler2D t; uniform vec2 px; varying vec2 vU; vec3 s(vec2 o){ return min(texture2D(t, vU + o * px).rgb, vec3(5.0)); }\n" +
+      "void main(){ vec3 c = (s(vec2(-0.5, -0.5)) + s(vec2(0.5, -0.5)) + s(vec2(-0.5, 0.5)) + s(vec2(0.5, 0.5))) * 0.25; float y = max(c.r, max(c.g, c.b)), k = max(0.0, y - 0.86); k = k * k / (k + 0.12); gl_FragColor = vec4(c * (k / max(y, 1e-4)), 1.0); }",
+      { t: { value: null }, px: { value: new THREE.Vector2() } });
+    const blur = mk("uniform sampler2D t; uniform vec2 d; varying vec2 vU;\n" +
+      "void main(){ vec3 c = texture2D(t, vU).rgb * 0.227027; c += (texture2D(t, vU + d * 1.384615).rgb + texture2D(t, vU - d * 1.384615).rgb) * 0.316216; c += (texture2D(t, vU + d * 3.230769).rgb + texture2D(t, vU - d * 3.230769).rgb) * 0.07027; gl_FragColor = vec4(c, 1.0); }",
+      { t: { value: null }, d: { value: new THREE.Vector2() } });
+    /* composite: scene + bloom, a soft shoulder so nothing clips hard, a touch of saturation and contrast, dither */
+    const comp = mk("uniform sampler2D t; uniform sampler2D b1; uniform sampler2D b2; uniform sampler2D b3; uniform float bloom; varying vec2 vU;\n" +
+      "void main(){ vec3 c = texture2D(t, vU).rgb; c += (texture2D(b1, vU).rgb * 0.42 + texture2D(b2, vU).rgb * 0.33 + texture2D(b3, vU).rgb * 0.25) * bloom;\n" +
+      "  vec3 x = max(c - 0.9, 0.0); c = min(c, 0.9) + 0.1 * (1.0 - exp(-x * 10.0));\n" +
+      "  float y = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(y), c, 1.06); c = mix(c, c * c * (3.0 - 2.0 * c), 0.08);\n" +
+      "  c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }",
+      { t: { value: main.texture }, b1: { value: lv[0][1].texture }, b2: { value: lv[1][1].texture }, b3: { value: lv[2][1].texture }, bloom: { value: 0.9 } });
+    const tri = new THREE.BufferGeometry(); tri.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    const quad = new THREE.Mesh(tri, bright), ps = new THREE.Scene(), pc = new THREE.Camera(); quad.frustumCulled = false; ps.add(quad);
+    const draw = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(ps, pc); };
+    return {
+      main, comp, all: [main, half].concat(lv[0], lv[1], lv[2]),
+      size(w, h) { main.setSize(w, h); let W = Math.max(2, w >> 1), H = Math.max(2, h >> 1); half.setSize(W, H); lv.forEach((l) => { W = Math.max(2, W >> 1); H = Math.max(2, H >> 1); l[0].setSize(W, H); l[1].setSize(W, H); }); },
+      run() {
+        bright.uniforms.t.value = main.texture; bright.uniforms.px.value.set(1 / main.width, 1 / main.height); draw(bright, half);
+        let src = half;
+        for (const l of lv) {
+          blur.uniforms.t.value = src.texture; blur.uniforms.d.value.set(1 / src.width, 0); draw(blur, l[0]);
+          blur.uniforms.t.value = l[0].texture; blur.uniforms.d.value.set(0, 1 / l[0].height); draw(blur, l[1]);
+          src = l[1];
+        }
+        draw(comp, null);
+      }
+    };
+  }
+  const sizeV = new THREE.Vector2();
+  function sizePost() { if (post) { renderer.getDrawingBufferSize(sizeV); post.size(sizeV.x, sizeV.y); } }
+  function renderUltra() {
+    if (frameN++ % 12 === 0) tagShadows();
+    if (!post) { renderer.render(scene, camera); return; }
+    renderer.setRenderTarget(post.main); renderer.render(scene, camera); post.run();
+  }
+  /** Bloom strength of the ultra post chain (default 0.9). Only does something while E.ultra is on. */
+  E.bloom = function (v) { if (post && v != null) post.comp.uniforms.bloom.value = v; return post ? post.comp.uniforms.bloom.value : 0; };
+  /* Switch ultra on or off. Leaving frees the big render targets and puts every other tier's settings back untouched. */
+  function ultraMode(on) {
+    on = !!on; if (E.ultra === on) return;
+    E.ultra = on;
+    if (on && !post) post = makePost();
+    renderer.shadowMap.enabled = on; renderer.shadowMap.type = on ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; sun.castShadow = on;
+    fxMats.forEach((m) => { m.needsUpdate = true; }); hideMats.forEach((m) => { m.visible = !on; });
+    if (blobMat) blobMat.opacity = on ? BLOB_ULTRA : 0.4;
+    snowU.uUltra.value = on ? 1 : 0;
+    snow.geometry.setDrawRange(0, on ? Q.ultra.snow : (Q[E.quality] || Q.auto).snow);
+    renderer.setPixelRatio(on ? ultraPr() : pr); resize();
+    if (on) { frameN = 0; shSunUpdate(); }
+    else {
+      renderer.setRenderTarget(null);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+      if (post) post.all.forEach((t) => t.dispose());
+    }
+  }
+
   /* ---------- Time ---------- */
   E.time = 0; E.paused = false;
   const waits = [], updaters = [];
@@ -474,7 +638,8 @@
   };
 
   /* ---------- Main loop ---------- */
-  let last = performance.now(), slowSum = 0, slowN = 0, slowRuns = 0, fastRuns = 0, basePr = 1;
+  let last = performance.now(), slowSum = 0, slowN = 0, slowRuns = 0, fastRuns = 0, basePr = 1, frameN = 0;
+  renderer.info.autoReset = false;   // counted per frame here, so the numbers cover the shadow and post passes too
   E.fps = 60;
   function frame(now) {
     requestAnimationFrame(frame);
@@ -487,8 +652,14 @@
     if (slowSum > 2) {
       E.fps = slowN / slowSum;
       const auto = !SD.save || SD.save.settings.quality === "auto";
-      if (auto && E.fps < 26) {
-        fastRuns = 0;
+      if (auto && E.ultra) {
+        // "auto" inside ultra: two windows in a row under 45 fps (4 s) and it is back to the normal look. Each drop makes
+        // the next climb wait longer; after three drops it stays out for this visit. Windows right after a scene change don't count.
+        slowRuns = fastRuns = 0;
+        if (E.fps >= 45 || uTime.value < ultraGrace) ultraSlow = 0;
+        else if (++ultraSlow >= 2) { ultraSlow = ultraRuns = 0; ultraDrops++; ultraHold = uTime.value + 30 * ultraDrops; ultraMode(false); }
+      } else if (auto && E.fps < 26) {
+        fastRuns = 0; ultraRuns = 0;
         if (++slowRuns >= 2) {
           slowRuns = 0;
           if (pr > 0.6) { pr = Math.max(0.6, pr - 0.15); renderer.setPixelRatio(pr); resize(); }
@@ -501,7 +672,11 @@
           if (!E.fx) setFx(true);
           else if (pr < basePr) { pr = Math.min(basePr, pr + 0.15); renderer.setPixelRatio(pr); resize(); }
         }
-      } else { slowRuns = 0; fastRuns = 0; }
+        // The climb to ultra: a strong graphics card only (E.ultraCapable), the soft look at full pixel ratio, and
+        // four windows in a row (8 s) above 55 fps.
+        if (E.fps > 55 && E.fx && pr >= basePr && ultraDrops < 3 && uTime.value > ultraHold && E.ultraCapable()) { if (++ultraRuns >= 4) { ultraRuns = 0; ultraGrace = uTime.value + 5; ultraMode(true); } }
+        else ultraRuns = 0;
+      } else { slowRuns = 0; fastRuns = 0; ultraRuns = 0; }
       slowSum = 0; slowN = 0;
     }
     if (!E.paused) {
@@ -514,7 +689,8 @@
     updateCam(dt);
     sky.position.copy(camera.position);
     if (sunGlow.visible) sunGlow.position.copy(camera.position).addScaledVector(E.SUN_DIR, 230);
-    renderer.render(scene, camera);
+    renderer.info.reset();
+    if (E.ultra) renderUltra(); else renderer.render(scene, camera);
   }
   E.start = function () { E.applyQuality((SD.save && SD.save.settings.quality) || "auto"); extras(E.fx); requestAnimationFrame(frame); };
 })(window.SD);

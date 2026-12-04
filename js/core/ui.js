@@ -541,7 +541,7 @@
     $("optMusicVol").hidden = S.music === false;
     optRow("optMusicVol", [[0.2, "Music: quiet"], [0.35, "Music: normal"], [0.5, "Music: louder"]], (k) => (S.musicVolume || 0.35) === k, (k) => { S.musicVolume = k; });
     optRow("optRate", [[0.8, "Slow"], [0.93, "Normal"], [1.05, "Brisk"]], (k) => S.speechRate === k, (k) => { S.speechRate = k; A.say("This is how fast I will read.", true); });
-    optRow("optQuality", [["auto", "Automatic"], ["low", "Fastest (older Chromebooks)"], ["high", "Sharpest"]], (k) => S.quality === k, (k) => { S.quality = k; SD.E.applyQuality(k); });
+    optRow("optQuality", [["auto", "Automatic"], ["low", "Fastest (older Chromebooks)"], ["high", "Sharpest"], ["ultra", "Ultra (fast computers)"]], (k) => S.quality === k, (k) => { S.quality = k; SD.E.applyQuality(k); });
     renderVoices();
     renderPlayers();
   }

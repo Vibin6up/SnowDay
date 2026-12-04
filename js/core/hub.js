@@ -44,7 +44,8 @@
       vertexShader: "attribute vec3 color; uniform float fogNear; uniform float fogFar; varying vec2 vU; varying float vK;\nvoid main(){ vU = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; vK = color.r * 0.85 * (1.0 - smoothstep(fogNear, fogFar, -mv.z)); }",
       fragmentShader: "uniform sampler2D map; uniform vec3 tint; varying vec2 vU; varying float vK;\nvoid main(){ gl_FragColor = vec4(mix(vec3(1.0), tint, texture2D(map, vU).a * vK), 1.0); }"
     });
-    S[k].userData.shared = true; return S[k];
+    S[k].userData.shared = true; if (E.ultraHide) E.ultraHide(S[k]);   // ultra draws real sun shadows instead
+    return S[k];
   };
   const shQuad = (k) => G("shq" + k, () => { const g = new THREE.PlaneGeometry(1, 1); if (k) g.translate(0, 0.5, 0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 0.004 + uv.getX(i) * 0.492 + k * 0.5); return g; });
   /* One shadow quad on the ground. k: 0 = blob centered on (x, z), 1 = pine shadow starting at (x, z). (dx, dz) = its long axis,
@@ -82,7 +83,8 @@
       snowTint(c, x, y); cols.push(c.r, c.g, c.b);
     }
     geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
-    const m = E.mesh(geo, S.snowMat(opts)); m.rotation.x = -Math.PI / 2; return m;
+    const m = E.mesh(geo, S.snowMat(opts)); m.rotation.x = -Math.PI / 2; m.userData.noShadow = true;   // ultra: the ground receives real shadows, it casts none
+    return m;
   };
   const bankGeo = () => G("bank", () => E.merge([{ g: new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), c: 0xc0d5f0, c2: SNOW_HI }]));
   /** Soft lump of snow (blue at the foot, bright on top). */
