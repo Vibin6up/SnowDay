@@ -180,6 +180,54 @@
       sVol.setAttribute("aria-valuetext", st.sfxOn ? `${sVal}%` : `Muted (${sVal}%)`);
     }
     if (sPct) sPct.textContent = sVal + "%";
+    syncVoicePicker();
+  }
+  /* ---------- Voice picker in the sound popover: ◀ name ▶, each pick says hello in that voice ----------
+     Same setting as the teacher's voice dropdown (settings.voiceName; "" = Auto / best voice). */
+  function voiceChoices() {
+    const list = A.voices ? A.voices() : [], out = [];
+    const builtin = list.find((v) => v && v.id === "builtin");
+    if (builtin) out.push({ value: "builtin", label: A.voiceLabel(builtin) });
+    out.push({ value: "", label: "Best voice" });
+    const seen = {};
+    list.filter((v) => v && v.id !== "builtin").forEach((v) => {
+      let label = A.voiceLabel(v);
+      if (seen[label]) label += " " + (++seen[label]); else seen[label] = 1;
+      out.push({ value: v.name, label });
+    });
+    return out;
+  }
+  function currentVoiceIndex(ch) {
+    const pick = A.voicePick ? A.voicePick() : (SD.save.settings.voiceName || "");
+    const i = ch.findIndex((c) => c.value === pick);
+    return i < 0 ? ch.findIndex((c) => c.value === "") : i;
+  }
+  function syncVoicePicker() {
+    const name = $("mixVoiceName"); if (!name) return;
+    const ch = voiceChoices(), c = ch[currentVoiceIndex(ch)] || ch[0];
+    name.textContent = c ? c.label : "Best voice";
+    name.title = c && c.value && c.value !== "builtin" ? c.value : "";
+    const one = ch.length < 2;
+    $("mixVoicePrev").disabled = one; $("mixVoiceNext").disabled = one;
+  }
+  function sayVoiceHello() {
+    A.unlock();
+    const ch = voiceChoices(), c = ch[currentVoiceIndex(ch)];
+    A.say(c && c.value ? `Hi! I'm ${c.label.replace(/\s*\(offline\)$/, "")}. I will read to you.` : "Hi! I will read the questions to you.", { force: true, noClipMatch: true });
+  }
+  function stepVoice(d) {
+    const ch = voiceChoices(); if (ch.length < 2) return;
+    const i = (currentVoiceIndex(ch) + d + ch.length) % ch.length;
+    SD.save.settings.voiceName = ch[i].value; SD.save.persist();
+    syncVoicePicker();
+    if (!$("settings").hidden) renderVoices();
+    sayVoiceHello();
+  }
+  if ($("mixVoicePrev")) {
+    $("mixVoicePrev").onclick = () => stepVoice(-1);
+    $("mixVoiceNext").onclick = () => stepVoice(1);
+    $("mixVoiceTest").onclick = sayVoiceHello;
+    A.onVoices(() => { if (!$("audioMixer").hidden) syncVoicePicker(); });
   }
   function closeMixer() {
     const mixer = $("audioMixer"), b = $("soundBtn");
@@ -2339,13 +2387,14 @@
       S.voiceName = "builtin";
       SD.save.persist();
     }
-    if (S.voiceName && S.voiceName !== "builtin" && !others.some((v) => v.name === S.voiceName)) {
-      add(S.voiceName, S.voiceName + " (not on this computer)");
+    const pick = A.voicePick ? A.voicePick() : S.voiceName;
+    if (pick && pick !== "builtin" && !others.some((v) => v.name === pick)) {
+      add(pick, pick + " (not on this computer)");
     }
-    sel.value = S.voiceName || "";
+    sel.value = pick || "";
   }
   A.onVoices(() => { if (!$("settings").hidden) renderVoices(); });
-  $("voiceSel").onchange = (e) => { SD.save.settings.voiceName = e.target.value; SD.save.persist(); A.say("Hi! I will read the questions to you.", true); };
+  $("voiceSel").onchange = (e) => { SD.save.settings.voiceName = e.target.value; SD.save.persist(); syncVoicePicker(); A.say("Hi! I will read the questions to you.", true); };
   $("voiceTest").onclick = () => { A.unlock(); A.say("Hi! I will read the questions to you. What is 6 times 7?", true); };
 
   const ACCESS_OPTIONS = [

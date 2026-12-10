@@ -1311,7 +1311,12 @@
   const BUILTIN_VOICE = { id: "builtin", name: "Built-in Natural (Offline)", voiceURI: "__builtin__", lang: "en-US", localService: true };
   const isBuiltinName = (name) => name === "builtin" || name === "__builtin__" || name === BUILTIN_VOICE.name;
   const hasEdgeNatural = () => voices.some((v) => /microsoft/i.test(v.name) && /online/i.test(v.name) && /natural/i.test(v.name));
-  const useBuiltin = () => !!(SD.TTS && (isBuiltinName(settings().voiceName) || (!settings().voiceName && !hasEdgeNatural())));
+  /* The offline neural voice needs its engine (lib/ort.min.js). The small site copy (make_web.py --browser-voice) leaves it
+     out: then "builtin" means Auto and the browser's own voices do the reading. */
+  const hasNeural = () => !!(SD.TTS && window.ort);
+  /** The saved voice choice, with "builtin" read as "" (Auto) when the neural engine isn't here. */
+  const voicePick = () => { const n = settings().voiceName || ""; return isBuiltinName(n) && !hasNeural() ? "" : n; };
+  const useBuiltin = () => hasNeural() && (isBuiltinName(voicePick()) || (!voicePick() && !hasEdgeNatural()));
 
   let all = [], voices = [];
   const voiceFns = [];
@@ -1327,12 +1332,28 @@
     if (speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged", loadVoices); else speechSynthesis.onvoiceschanged = loadVoices;
   }
   /** Ranked voices offered in the teacher's dropdown (Built-in Natural Offline + en-US, best first). */
-  A.voices = () => (SD.TTS ? [BUILTIN_VOICE].concat(voices) : voices.slice());
+  A.voices = () => (hasNeural() ? [BUILTIN_VOICE].concat(voices) : voices.slice());
   /** Run fn whenever the browser's voice list changes (they load late in Chrome/Edge). */
   A.onVoices = (fn) => voiceFns.push(fn);
+  /** The saved voice choice as the pickers should show it ("" = Auto, "builtin", or a browser voice name). */
+  A.voicePick = voicePick;
+  /**
+   * A short, kid-friendly name for a voice: "Microsoft Ava Online (Natural) - English (United States)" -> "Ava",
+   * "Microsoft AndrewMultilingual Online ..." -> "Andrew Multilingual", "Google US English" -> "Google".
+   */
+  A.voiceLabel = function (v) {
+    if (!v) return "Best voice";
+    if (v.id === "builtin") return "Kristin (offline)";
+    const full = String(v.name || "");
+    let n = full.replace(/\s*-\s*English.*$/i, "").replace(/\s*\([^)]*\)/g, "")
+      .replace(/^(Microsoft|Google|Apple)\s+/i, "").replace(/\b(Online|Desktop|US|UK|United States|English|en-US)\b/gi, "")
+      .replace(/([a-z])([A-Z])/g, "$1 $2").replace(/\s+/g, " ").trim();
+    if (!n) n = (full.match(/^(Microsoft|Google|Apple)/i) || [full])[0];
+    return n.slice(0, 22);
+  };
   /** The native SpeechSynthesisVoice read-aloud will use (never returns the synthetic builtin object). */
   A.voice = function () {
-    const name = settings().voiceName;
+    const name = voicePick();
     if (name && !isBuiltinName(name)) { const v = all.find((x) => x.name === name); if (v) return v; }
     return voices[0] || null;
   };
@@ -1424,7 +1445,7 @@
       A.playVoiceClip(o.clip, o.gender, fb, Object.assign({}, o, { force: true, _token: my }));
       return my;
     }
-    if (!useBuiltin() && !settings().voiceName && !o.noClipMatch && SD.TTS && SD.TTS.findPhrase) {
+    if (!useBuiltin() && !voicePick() && !o.noClipMatch && SD.TTS && SD.TTS.findPhrase) {
       const arr = Array.isArray(parts) ? parts : [parts];
       if (arr.length === 1 && typeof arr[0] === "string") {
         const hit = SD.TTS.findPhrase(arr[0], o.gender);
