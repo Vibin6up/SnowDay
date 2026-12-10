@@ -112,15 +112,58 @@
     const p = player(), on = settings().skills || {};
     return [p ? p.id : "-", Q.grade(), Q.subject(), o.inWorld ? 1 : 0, skills.length, Object.keys(on).filter((k) => on[k] === false).sort().join(",")].join("|");
   }
+  function isAudioSafe(q) {
+    if (!q || !Array.isArray(q.answers)) return false;
+    const bodyOk = !q.body || !/<svg/i.test(q.body) || (typeof q.speak === "string" && q.speak.length > 22);
+    const ansOk = !q.answers.some((a) => a.html && !a.say);
+    return bodyOk && ansOk;
+  }
+
+  function makeQuestion(sk, grade) {
+    if (!sk || typeof sk.make !== "function") return null;
+    let q = null;
+    try { q = sk.make(grade); } catch (e) { console.error("skill " + sk.id, e); return null; }
+    if (!q || !Array.isArray(q.answers) || q.answers.filter((a) => a.correct).length !== 1) {
+      if (q) console.warn("skill " + sk.id + " needs exactly one correct answer");
+      return null;
+    }
+    q.skill = sk.id;
+    q.subject = sk.subject;
+    q.grade = grade;
+    q.standard = sk.standard || "";
+    return q;
+  }
+
   /**
-   * One question for the active player. o = { inWorld } (inWorld:true = short answers for gates/fish/mugs).
+   * Build one normalized question for a specific skillId and optional grade.
+   * Uses the same validation and tagging pipeline as Q.next().
+   */
+  Q.fromSkill = function (skillId, grade) {
+    const s = byId[skillId];
+    if (!s) return null;
+    const gr = grade || Q.grade();
+    for (let tries = 0; tries < 3; tries++) {
+      const q = makeQuestion(s, gr);
+      if (q) {
+        q.shownAt = performance.now();
+        return q;
+      }
+    }
+    return null;
+  };
+
+  /**
+   * One question for the active player. o = { inWorld, audioSafe } (inWorld:true = short answers for gates/fish/mugs).
    * A shuffled bag per filter set lets skills take turns; tricky skills are in the bag twice.
-   * The question gets q.skill (id), q.subject and q.grade.
+   * The question gets q.skill (id), q.subject, q.grade, and q.standard.
    */
   Q.next = function (o) {
     o = o || {};
     const key = bagKey(o), grade = Q.grade();
-    for (let tries = 0; tries < 6; tries++) {
+    const needAudioSafe = !!(o && o.audioSafe) || !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
+    const maxTries = needAudioSafe ? 14 : 6;
+    let audioSkips = 0, softFallback = null;
+    for (let tries = 0; tries < maxTries; tries++) {
       let bag = bags[key];
       if (!bag || !bag.length) {
         bag = [];
@@ -130,25 +173,51 @@
       // avoid the same skill twice in a row when there is a choice
       if (bag.length > 1 && bag[bag.length - 1] === lastSkill) { const j = U.randi(0, bag.length - 2); [bag[j], bag[bag.length - 1]] = [bag[bag.length - 1], bag[j]]; }
       const sk = byId[bag.pop()]; if (!sk) continue;
-      let q = null;
-      try { q = sk.make(grade); } catch (e) { console.error("skill " + sk.id, e); }
-      if (!q || !Array.isArray(q.answers) || q.answers.filter((a) => a.correct).length !== 1) { if (q) console.warn("skill " + sk.id + " needs exactly one correct answer"); continue; }
-      q.skill = sk.id; q.subject = sk.subject; q.grade = grade; lastSkill = sk.id;
+      const q = makeQuestion(sk, grade);
+      if (!q) continue;
+      if (needAudioSafe && !isAudioSafe(q) && audioSkips < 10) {
+        audioSkips++;
+        if (!softFallback) softFallback = q;
+        continue;
+      }
+      lastSkill = sk.id;
       q.shownAt = performance.now();
       return q;
     }
-    return skills.find((s) => s.fallback).make(grade);
+    if (softFallback) { softFallback.shownAt = performance.now(); return softFallback; }
+    const fbSk = skills.find((s) => s.fallback);
+    const fb = fbSk ? makeQuestion(fbSk, grade) : null;
+    if (fb) { fb.shownAt = performance.now(); return fb; }
+    return null;
   };
   /**
    * Save the result to the current player's stats. Count only the first try.
-   * responseMs: time from showing the question to the first tap (games measure this for in-world questions;
-   * if left out, the time since Q.next() made the question is used).
+   * Accepts (q, firstTryCorrect, responseMs) or (skillId, firstTryCorrect, responseMs, q).
    */
-  Q.record = function (q, firstTryCorrect, responseMs) {
-    if (!q) return;
-    if (responseMs == null && q.shownAt) responseMs = performance.now() - q.shownAt;
-    if (Q.session) { Q.session.total++; if (firstTryCorrect) Q.session.right++; }
-    if (SD.save) SD.save.recordAnswer(q.skill, !!firstTryCorrect, responseMs);
+  Q.record = function (qOrSkill, firstTryCorrect, responseMs, qExtra) {
+    let q = null, skillId = null;
+    if (qOrSkill && typeof qOrSkill === "object") {
+      q = qOrSkill;
+      skillId = q.skill;
+    } else if (typeof qOrSkill === "string") {
+      skillId = qOrSkill;
+      q = (qExtra && typeof qExtra === "object") ? qExtra : { skill: skillId };
+    }
+    if (!skillId && (!q || !q.skill)) return;
+    skillId = skillId || q.skill;
+    if (responseMs == null && q && q.shownAt) responseMs = performance.now() - q.shownAt;
+    const ok = !!firstTryCorrect;
+    if (Q.session) { Q.session.total++; if (ok) Q.session.right++; }
+    if (SD.save && SD.save.recordAnswer) SD.save.recordAnswer(skillId, ok, responseMs);
+    if (SD.Remediation && SD.Remediation.recordAnswer) {
+      try { SD.Remediation.recordAnswer(skillId, ok, q); } catch (e) {}
+    }
+    if (SD.MathTools && SD.MathTools.onAnswer) {
+      try { SD.MathTools.onAnswer(q, ok); } catch (e) {}
+    }
+    if (SD.Ach && SD.Ach.track) {
+      try { SD.Ach.track("answer", { correct: ok, skillId, subject: q && q.subject, grade: q && q.grade }); } catch (e) {}
+    }
   };
 
   /* ---------- Read-aloud text ---------- */
@@ -163,7 +232,8 @@
   Q.speechParts = function (q, withChoices) {
     const parts = [q.speak || q.title];
     parts.choiceAt = {};                       // part index -> answer index, when choices are read one by one
-    if (withChoices && q.speakChoices !== false && settings().readChoices !== false) {
+    const forceChoices = SD.Access && SD.Access.is && (SD.Access.is("blind") || SD.Access.is("dyslexia"));
+    if (withChoices && q.speakChoices !== false && (settings().readChoices !== false || forceChoices)) {
       const said = q.answers.map(Q.choiceSay);
       parts.push({ pause: 450 });
       const short = said.every((s) => s.split(" ").length <= 3 && !/[.?!]$/.test(s));
@@ -176,12 +246,23 @@
   /* ---------- The question card ---------- */
   const card = $("qCard");
   let current = null;
+  let activeCancel = null;
   const speakerSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>';
   $("qHear").onclick = () => { if (current) { A.unlock(); A.say(Q.speechParts(current, true), true); } };
 
+  Q.cancel = function () {
+    if (typeof activeCancel === "function") {
+      const fn = activeCancel;
+      activeCancel = null;
+      fn();
+    }
+  };
+
+  const CB_BADGES = ["A ●", "B ▲", "C ■", "D ★"];
+
   /**
    * Show a question break.
-   * o = { count, retry:false, onAnswer(firstTry)? , inWorld? }
+   * o = { count, retry:false, onAnswer(firstTry)? , inWorld?, audioSafe? }
    *   retry:false  one try each; a wrong answer shows the right one and explains (best for time-bank games)
    *   retry:true   keep trying until right; only first tries count as correct
    * Resolves { correct, total, results:[{skill, correct, ms}] }.
@@ -189,14 +270,57 @@
   Q.round = function (o) {
     o = o || {};
     const total = o.count || (SD.save && SD.save.settings.qCount) || 5;
+    Q.cancel();
     return new Promise((resolve) => {
-      let i = 0, correct = 0; const results = [];
+      let i = 0, correct = 0, settled = false; const results = [];
+      let stopVoice = null, advTimer = null, advKeyFn = null;
+
+      const stopInputs = () => {
+        if (stopVoice) { try { stopVoice(); } catch (e) {} stopVoice = null; }
+        if (SD.Voice && SD.Voice.stop) SD.Voice.stop();
+        if (SD.Access && SD.Access.stopScan) SD.Access.stopScan();
+        clearTimeout(advTimer); advTimer = null;
+        if (advKeyFn) { window.removeEventListener("keydown", advKeyFn, true); advKeyFn = null; }
+      };
+
+      activeCancel = () => {
+        if (settled) return;
+        settled = true;
+        stopInputs();
+        if (SD.Whiteboard && SD.Whiteboard.close) SD.Whiteboard.close();
+        if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null, null);
+        if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
+        const qbb = $("qBoardBtn"); if (qbb) qbb.hidden = true;
+        card.classList.remove("open"); current = null; A.hush();
+        resolve({ correct, total, results });
+      };
+
       const nextQ = () => {
-        if (i >= total) { card.classList.remove("open"); current = null; A.hush(); setTimeout(() => resolve({ correct, total, results }), 350); return; }
-        const q = Q.next(o.inWorld ? { inWorld: true } : {}); current = q; let tries = 0, done = false, firstMs = null;
+        if (settled) return;
+        stopInputs();
+        if (SD.Whiteboard && SD.Whiteboard.close) SD.Whiteboard.close();
+        if (i >= total) {
+          settled = true;
+          activeCancel = null;
+          if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null, null);
+          if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
+          const qbb = $("qBoardBtn"); if (qbb) qbb.hidden = true;
+          card.classList.remove("open"); current = null; A.hush();
+          setTimeout(() => resolve({ correct, total, results }), 350);
+          return;
+        }
+        const q = Q.next({ inWorld: !!o.inWorld, audioSafe: !!o.audioSafe }); current = q; let tries = 0, done = false, firstMs = null;
+        const Acc = SD.Access;
+        const blind = !!(Acc && Acc.is && Acc.is("blind"));
+        const dyslexia = !!(Acc && Acc.is && Acc.is("dyslexia"));
+        const voiceOn = !!(Acc && Acc.is && Acc.is("voice"));
+        const scanRate = Acc && Acc.current ? Acc.current().switchScan : 0;
+
         card.classList.toggle("g-low", (q.grade || Q.grade()) <= 2);
         $("qCount").textContent = `${i + 1}/${total}`;
-        $("qTitle").textContent = q.title;
+        const qt = $("qTitle");
+        qt.textContent = q.title;
+        qt.classList.toggle("read-ruler", dyslexia);
         const qb = $("qBody"); qb.innerHTML = q.body || "";
         qb.classList.toggle("dup", sameText(qb, q.title));     // a body that only repeats the title is dropped
         setFeed();
@@ -204,17 +328,86 @@
         const box = $("qAnswers"); box.innerHTML = "";
         const canHear = q.speakChoices !== false;
         box.classList.toggle("has-say", canHear);
+
+        if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(q, "card");
+        if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(q);
+        const qBoardBtn = $("qBoardBtn");
+        if (qBoardBtn) qBoardBtn.hidden = !(SD.Whiteboard && SD.Whiteboard.canShow && SD.Whiteboard.canShow(q));
+
         // the longest answer sets the size for every button in this question
         const longest = Math.max.apply(null, q.answers.map((a) => (a.html ? 0 : String(a.text).length)));
         const size = longest > 16 ? "long" : longest > 5 ? "mid" : "";
         // sentences (over 16 characters) stack as full-width rows: two per row, or one per row when they are long
         const rows = size === "long" ? (longest > 38 ? "rows1" : "rows2") : "";
         box.classList.toggle("rows1", rows === "rows1"); box.classList.toggle("rows2", rows === "rows2"); card.classList.toggle("has-rows", !!rows);
-        q.answers.forEach((a) => {
+
+        const advanceNow = () => {
+          stopInputs();
+          i++;
+          nextQ();
+        };
+
+        const bindChoiceInputs = () => {
+          stopInputs();
+          if (done) return;
+          if (SD.Voice && (voiceOn || blind)) {
+            stopVoice = SD.Voice.listenChoices({
+              items: q.answers.map((ans) => ({
+                label: ans.text != null ? String(ans.text) : Q.choiceSay(ans),
+                aliases: [Q.choiceSay(ans), ans.say].filter(Boolean),
+                onPick() {
+                  if (done) return;
+                  if (ans.el && !ans.el.disabled) ans.el.click();
+                  else bindChoiceInputs();
+                }
+              })),
+              allowWordMatch: q.speakChoices !== false,
+              prompt: q.speak || q.title,
+              onCommand(cmd) {
+                if (cmd === "repeat") {
+                  A.unlock();
+                  A.say(Q.speechParts(q, true), true);
+                } else if (cmd === "choices") {
+                  A.unlock();
+                  const msg = q.answers.map((ans, k) => `Choice ${k + 1}${q.speakChoices !== false ? ": " + Q.choiceSay(ans) : ""}`).join(". ");
+                  A.say(msg, true);
+                } else if (cmd === "slower" || cmd === "faster") {
+                  if (SD.save && SD.save.settings) {
+                    const rates = SD.save.RATES || [0.8, 0.93, 1.05];
+                    const curR = SD.save.settings.speechRate || 0.93;
+                    let idx = rates.reduce((b, r, j) => (Math.abs(r - curR) < Math.abs(rates[b] - curR) ? j : b), 1);
+                    idx = cmd === "slower" ? Math.max(0, idx - 1) : Math.min(rates.length - 1, idx + 1);
+                    SD.save.settings.speechRate = rates[idx];
+                    SD.save.persist();
+                    A.say(cmd === "slower" ? "Reading slower." : "Reading faster.", true);
+                  }
+                } else if (cmd === "exit") {
+                  stopInputs();
+                  const hb = $("homeBtn");
+                  if (hb) hb.click();
+                  else if (SD.Games && SD.Games.quit) SD.Games.quit();
+                }
+              }
+            });
+          }
+          if (scanRate > 0 && Acc && Acc.startScan) {
+            Acc.startScan(q.answers.map((ans) => ans.el), (el) => {
+              if (!done && el && !el.disabled) el.click();
+            });
+          }
+        };
+
+        q.answers.forEach((a, idx) => {
           const w = document.createElement("div"); w.className = "ans-wrap";
           const b = document.createElement("button"); b.className = "ans";
-          if (a.html) { b.innerHTML = a.html; b.classList.add("pic"); b.setAttribute("aria-label", Q.choiceSay(a)); }
+          if (a.html) { b.innerHTML = a.html; b.classList.add("pic"); }
           else { b.textContent = a.text; if (size) b.classList.add(size); }
+          const cb = document.createElement("span");
+          cb.className = "cb-badge";
+          cb.setAttribute("aria-hidden", "true");
+          cb.textContent = CB_BADGES[idx] || String.fromCharCode(65 + idx);
+          b.prepend(cb);
+          b.setAttribute("aria-label", `Choice ${idx + 1}: ${Q.choiceSay(a)}`);
           a.el = b; a.wrap = w; w.appendChild(b);
           if (canHear) {
             const s = document.createElement("button"); s.className = "ans-say"; s.innerHTML = speakerSvg;
@@ -226,20 +419,56 @@
             if (done) return; tries++; A.unlock(); A.hush();
             if (firstMs == null) firstMs = Math.round(performance.now() - t0);
             if (a.correct) {
-              done = true; b.classList.add("right"); badge(a, true); lock(); A.sfx.right(); fill(q);
+              done = true; stopInputs(); b.classList.add("right"); badge(a, true); lock(); A.sfx.right(); fill(q);
               const first = tries === 1; if (first) correct++;
               results.push({ skill: q.skill, correct: first, ms: firstMs }); Q.record(q, first, firstMs);
-              setFeed("good", first ? "Yes!" : "That’s it!", ""); confetti(b); kidReact(first ? "cheer" : "hop");
+              const winWord = first ? "Yes!" : "That’s it!";
+              setFeed("good", winWord, ""); confetti(b); kidReact(first ? "cheer" : "hop");
+              if (Acc && Acc.cue) Acc.cue("🎉", first ? "Correct!" : "Got it!");
+              if (Acc && Acc.announce) Acc.announce(winWord);
               if (o.onAnswer) o.onAnswer(first);
-              setTimeout(() => { i++; nextQ(); }, 1100);
+              if (blind) {
+                let moved = false;
+                const goNext = () => { if (!moved) { moved = true; advanceNow(); } };
+                advKeyFn = (e) => {
+                  if (e.key === "Enter" || e.key === " " || e.code === "Space") { e.preventDefault(); e.stopPropagation(); goNext(); }
+                };
+                window.addEventListener("keydown", advKeyFn, true);
+                const tok = A.say(winWord, true, { onDone: () => { clearTimeout(advTimer); advTimer = setTimeout(goNext, 450); } });
+                advTimer = setTimeout(goNext, tok ? 3500 : 1200);
+              } else {
+                advTimer = setTimeout(advanceNow, 1100);
+              }
             } else {
               b.classList.add("wrong"); badge(a, false); b.disabled = true; A.sfx.wrong(); kidReact("oops");
-              if (o.retry) { setFeed("bad", "Not quite.", "Try again!"); A.say("Not quite. Try again!"); return; }
-              done = true; lock(); fill(q); results.push({ skill: q.skill, correct: false, ms: firstMs }); Q.record(q, false, firstMs);
+              if (Acc && Acc.cue) Acc.cue("💡", "Not quite");
+              if (o.retry) {
+                setFeed("bad", "Not quite.", "Try again!");
+                A.say("Not quite. Try again!", blind || dyslexia);
+                if (Acc && Acc.announce) Acc.announce("Not quite. Try again!");
+                bindChoiceInputs();
+                return;
+              }
+              done = true; stopInputs(); lock(); fill(q); results.push({ skill: q.skill, correct: false, ms: firstMs }); Q.record(q, false, firstMs);
               q.answers.forEach((x) => { if (x.correct) { x.el.classList.add("reveal"); badge(x, true); } });
-              setFeed("info", "Not quite.", q.explain); A.say("Not quite. " + (q.explainSay || strip(q.explain || "")));
+              const expSay = "Not quite. " + (q.explainSay || strip(q.explain || ""));
+              setFeed("info", "Not quite.", q.explain);
+              A.say(expSay, blind || dyslexia);
+              if (Acc && Acc.announce) Acc.announce(expSay);
               if (o.onAnswer) o.onAnswer(false);
-              nb.textContent = i + 1 >= total ? "Done" : "Next"; nb.hidden = false; nb.onclick = () => { A.sfx.tap(); i++; nextQ(); };
+              nb.textContent = i + 1 >= total ? "Done" : "Next"; nb.hidden = false;
+              nb.onclick = () => { A.sfx.tap(); advanceNow(); };
+              if (blind || scanRate > 0) {
+                advKeyFn = (e) => {
+                  if (e.key === "Enter" || e.key === " " || e.code === "Space") {
+                    const cf = $("confirm"), st = $("settings");
+                    if ((cf && !cf.hidden) || (st && !st.hidden)) return;
+                    e.preventDefault(); e.stopPropagation(); nb.click();
+                  }
+                };
+                window.addEventListener("keydown", advKeyFn, true);
+                if (scanRate > 0 && Acc && Acc.startScan) Acc.startScan([nb], () => nb.click());
+              }
             }
           };
           box.appendChild(w);
@@ -248,8 +477,10 @@
         const t0 = performance.now();
         const btns = q.answers.map((a) => a.el), parts = Q.speechParts(q, true);
         const glow = (n) => btns.forEach((b, j) => b.classList.toggle("reading", j === n && !done));
+        if (Acc && Acc.announce) Acc.announce(q.speak || q.title);
         // long choices are read one by one: light up each one while it is read
-        A.say(parts, false, { onPart: (k) => glow(parts.choiceAt[k] != null ? parts.choiceAt[k] : -1), onDone: () => glow(-1) });
+        A.say(parts, blind || dyslexia, { onPart: (k) => glow(parts.choiceAt[k] != null ? parts.choiceAt[k] : -1), onDone: () => glow(-1) });
+        bindChoiceInputs();
       };
       nextQ();
     });

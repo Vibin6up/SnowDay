@@ -15,11 +15,11 @@
      The game writes its progress to SD_SLED_TEST.state. */
 (function (SD) {
   "use strict";
-  const K = 0.3, SLOPE = Math.atan(K), COS = Math.cos(SLOPE);
+  const K = 0.33, SLOPE = Math.atan(K), COS = Math.cos(SLOPE);
   const SZ = 4;                          // the sled's z (the world scrolls past it)
   /* The hill: a straight slope near the sled that rounds over a brow ahead (BROW) and drops away, so far things
      rise over the crest instead of popping in, and the valley + ridges show beyond it. Uphill it rounds over a top. */
-  const BROW = SZ - 28, BC = 0.015, TOPZ = SZ + 30, TC = 0.004;
+  const BROW = SZ - 26, BC = 0.017, TOPZ = SZ + 30, TC = 0.004;
   const h = (z) => {                     // ground height at z
     let y = (z + 70) * K;
     if (z < BROW) { const d = Math.min(BROW - z, 140); y -= BC * d * d; }
@@ -27,12 +27,34 @@
     return y;
   };
   const SPAWN_Z = -125, GATE_Z = -95, KILL_Z = SZ + 16, CL_KILL = SZ + 40;   // things spawn far behind the brow
-  const HOLD = 27;                       // the answer gates wait on the crest this far ahead while the question is up
-  const CAM_B = 7.2, CAM_H = 7.5, PITCH = Math.tan(22 * Math.PI / 180);      // ride camera: back, up, pitch (higher and steeper than the slope: it looks down the run and over the brow into the valley)
-  const SIGN_Y = 4.0;                    // gate board height (above the kid's head on screen)
+  const HOLD = 29;                       // the answer gates wait on the crest this far ahead while the question is up
+  const CAM_B = 8.4, CAM_H = 6.9, PITCH = Math.tan(25.0 * Math.PI / 180);  // ride camera: pulled back & slightly higher for wider downhill visibility
+  const SIGN_Y = 3.2;                    // gate board height (above the kid's head on screen, clear of #banner)
   const XMAX = 10.6;
-  const CRUISE = 15, BOOST = 24, SLOW = 8.5;
   const ROUNDS = 5, ROUND_GAP = 16;
+  const TIERS = {
+    bunny: {
+      id: "bunny", name: "Bunny Slope", shortName: "Bunny", icon: "🛷", ride: "sled",
+      cruise: 15.5, boost: 24.5, slow: 8.5,
+      gateCoins: 2, gateBonus: 0, strongBonus: 0,
+      jumpV: 10.0, rampChance: 0.28, slalomChance: 0.0, doubleObs: 0.35,
+      blurb: "Cozy sled run & bonus snowflakes!"
+    },
+    pine: {
+      id: "pine", name: "Pine Run", shortName: "Pine Run", icon: "🎿", ride: "skis",
+      cruise: 18.5, boost: 28.5, slow: 10.5,
+      gateCoins: 3, gateBonus: 1, strongBonus: 0,
+      jumpV: 11.4, rampChance: 0.38, slalomChance: 0.45, doubleObs: 0.55,
+      blurb: "Faster skis, slalom weaves & +1 bonus coin on gates!"
+    },
+    peak: {
+      id: "peak", name: "Avalanche Peak", shortName: "Peak", icon: "🏂", ride: "snowboard",
+      cruise: 21.0, boost: 32.0, slow: 12.0,
+      gateCoins: 3, gateBonus: 1, strongBonus: 2,
+      jumpV: 13.0, rampChance: 0.48, slalomChance: 0.40, doubleObs: 0.65,
+      blurb: "Big air ramps, spin tricks & +2 strong-run bonus!"
+    }
+  };
   const LANE_COL = [0xe84855, 0x3a8ee6, 0xff9f1c, 0x9b5de5];
   const LANE_CSS = ["#e84855", "#3a8ee6", "#ff9f1c", "#9b5de5"];
   const LANE_NAME = ["Red", "Blue", "Orange", "Purple"];
@@ -82,8 +104,33 @@
 
   /* ---------- Canvas textures ---------- */
   function rr(g, x, y, w, hh, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + hh, r); g.arcTo(x + w, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-  const FONT = "Sniglet, 'Trebuchet MS', 'Arial Rounded MT Bold', sans-serif";
-  const NUM_FONT = "SDDigits, Andika, 'Century Gothic', 'Trebuchet MS', Verdana, sans-serif";   // digits: Sniglet's 5 reads as S
+  const FONT = '"Fredoka", "Andika", sans-serif';
+  const NUM_FONT = 'SDDigits, "Fredoka", "Andika", sans-serif';
+  function drawCbPill(g, lane, x, y) {
+    const pw = 88, ph = 40, r = 20;
+    g.save();
+    rr(g, x, y, pw, ph, r);
+    g.fillStyle = "#1d2b4f"; g.fill();
+    g.lineWidth = 3; g.strokeStyle = "#ffffff"; g.stroke();
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `700 24px ${FONT}`; g.fillStyle = "#ffffff";
+    g.fillText(["A", "B", "C", "D"][lane % 4], x + 26, y + ph / 2 + 1);
+    const cx = x + 62, cy = y + ph / 2, s = lane % 4;
+    g.fillStyle = "#ffd859";
+    if (s === 0) { g.beginPath(); g.arc(cx, cy, 9.5, 0, Math.PI * 2); g.fill(); }
+    else if (s === 1) { g.beginPath(); g.moveTo(cx, cy - 10.5); g.lineTo(cx + 10.5, cy + 9); g.lineTo(cx - 10.5, cy + 9); g.closePath(); g.fill(); }
+    else if (s === 2) { g.fillRect(cx - 8.5, cy - 8.5, 17, 17); }
+    else {
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 ? 5 : 11, a = i * Math.PI / 5 - Math.PI / 2;
+        if (i === 0) g.moveTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+        else g.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+      }
+      g.closePath(); g.fill();
+    }
+    g.restore();
+  }
   function tick(g, x, y, r) {
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = "#1f9e4a"; g.fill();
     g.lineWidth = r * 0.18; g.strokeStyle = "#ffffff"; g.stroke();
@@ -92,42 +139,184 @@
   }
   /** Answer board: state 0 normal, 1 right answer (green + tick badge). */
   function drawGate(g, text, lane, state) {
-    const W = 512, H = 256;
+    const W = 512, H = 256, cb = !!(SD.Access && SD.Access.is("colorblind"));
     g.clearRect(0, 0, W, H);
     g.fillStyle = state === 1 ? "#14692f" : LANE_CSS[lane]; g.fillRect(0, 0, W, H);
     rr(g, 16, 16, W - 32, H - 32, 34); g.fillStyle = state === 1 ? "#2fbf5b" : "#ffffff"; g.fill();
     g.fillStyle = "rgba(255,255,255,.95)"; rr(g, 0, 0, W, 22, 10); g.fill();          // snow on top
     g.textAlign = "center"; g.textBaseline = "middle";
     const maxW = state === 1 ? W - 196 : W - 64;
-    let fs = 196; g.font = `700 ${fs}px ${NUM_FONT}`;
+    let fs = cb ? 168 : 196; g.font = `700 ${fs}px ${NUM_FONT}`;
     while (fs > 56 && g.measureText(text).width > maxW) { fs -= 6; g.font = `700 ${fs}px ${NUM_FONT}`; }
-    const tx = state === 1 ? (30 + W - 142) / 2 : W / 2, ty = H / 2 + 10;
+    const tx = state === 1 ? (30 + W - 142) / 2 : W / 2, ty = H / 2 + (cb ? 18 : 10);
     g.lineJoin = "round"; g.lineWidth = Math.max(8, fs * 0.08);
     g.strokeStyle = state === 1 ? "#0f5a27" : "rgba(29,43,79,.12)"; g.strokeText(text, tx, ty);
     g.fillStyle = state === 1 ? "#ffffff" : "#1d2b4f"; g.fillText(text, tx, ty);
+    if (cb) drawCbPill(g, lane, 26, 26);
     if (state === 1) tick(g, W - 78, H / 2 + 8, 52);
   }
   function drawFinish(g) {
     const W = 512, H = 72, sq = 12;
     g.fillStyle = "#d93a48"; g.fillRect(0, 0, W, H);
     for (let y = 0; y < H; y += sq) for (let x = 0; x < 72; x += sq) { g.fillStyle = ((x + y) / sq) % 2 ? "#1d2b4f" : "#fff"; g.fillRect(x, y, sq, sq); g.fillRect(W - 72 + x, y, sq, sq); }
-    g.textAlign = "center"; g.textBaseline = "middle"; g.font = `800 54px ${FONT}`;
+    g.textAlign = "center"; g.textBaseline = "middle"; g.font = `700 54px ${FONT}`;
     g.lineWidth = 8; g.strokeStyle = "#7d1f2a"; g.strokeText("FINISH!", W / 2, H / 2 + 3);
     g.fillStyle = "#fff"; g.fillText("FINISH!", W / 2, H / 2 + 3);
   }
 
+  /** Scalloped pine bough cone for distant ridges (crisp notched silhouette, lean triangle count). */
+  function scallopCone(THREE, r, hh, lobes, ph, droop) {
+    const seg = lobes * 2, pos = [0, hh * 0.5, 0], idx = [];
+    for (let j = 0; j < seg; j++) {
+      const th = (j / seg) * Math.PI * 2, tip = (j & 1) === 0;
+      const rad = r * (tip ? 1.18 : 0.72), dy = tip ? -hh * (droop || 0.08) : hh * 0.04;
+      pos.push(Math.cos(th + ph) * rad, -hh * 0.5 + dy, Math.sin(th + ph) * rad);
+    }
+    for (let j = 0; j < seg; j++) idx.push(0, 1 + ((j + 1) % seg), 1 + j);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  }
+
   function sledParts(THREE, P) {
     const list = [], RED = 0xd93a48, RED_L = 0xf06a72, MET = 0x8b95a6, WOOD = 0xa8703f;
-    list.push({ g: new THREE.BoxGeometry(1.1, 0.12, 2.2), c: RED, p: [0, 0.32, 0], ao: 0.8 });
-    list.push({ g: new THREE.BoxGeometry(0.9, 0.03, 1.9), c: RED_L, p: [0, 0.395, -0.05] });
+    // compact deck (~1/3 shorter than v1), cushioned mid-deck seat, crossbar, and low rope loop
+    list.push({ g: new THREE.BoxGeometry(1.04, 0.11, 1.50), c: RED, p: [0, 0.30, 0], ao: 0.8 });
+    list.push({ g: new THREE.BoxGeometry(0.84, 0.035, 1.24), c: RED_L, p: [0, 0.37, -0.04] });
+    list.push({ g: new THREE.BoxGeometry(1.04, 0.075, 0.09), c: WOOD, p: [0, 0.38, 0.68], ao: 0.75 });
     [-1, 1].forEach((s) => {
-      list.push({ g: new THREE.BoxGeometry(0.1, 0.16, 2.2), c: WOOD, p: [s * 0.55, 0.42, 0], ao: 0.7 });
-      list.push({ g: new THREE.BoxGeometry(0.08, 0.06, 2.4), c: MET, p: [s * 0.45, 0.04, -0.05] });
-      list.push({ g: new THREE.TorusGeometry(0.22, 0.045, 6, 10, Math.PI), c: MET, p: [s * 0.45, 0.26, 1.15], r: [0, Math.PI / 2, 0] });
-      [-0.75, 0.55].forEach((z) => list.push({ g: new THREE.BoxGeometry(0.08, 0.26, 0.08), c: MET, p: [s * 0.45, 0.19, z] }));
+      list.push({ g: new THREE.BoxGeometry(0.09, 0.14, 1.48), c: WOOD, p: [s * 0.51, 0.39, 0], ao: 0.7 });
+      list.push({ g: new THREE.BoxGeometry(0.075, 0.055, 1.66), c: MET, p: [s * 0.42, 0.035, -0.02] });
+      list.push({ g: new THREE.TorusGeometry(0.18, 0.04, 6, 10, Math.PI), c: MET, p: [s * 0.42, 0.215, 0.81], r: [0, -Math.PI / 2, -Math.PI / 2] });
+      [-0.48, 0.40].forEach((z) => list.push({ g: new THREE.BoxGeometry(0.075, 0.24, 0.075), c: MET, p: [s * 0.42, 0.17, z] }));
     });
-    list.push({ g: new THREE.TorusGeometry(0.42, 0.035, 5, 14, Math.PI), c: 0xffd166, p: [0, 0.45, 1.05], r: [-0.25, 0, 0] });   // rope loop
+    list.push({ g: new THREE.TorusGeometry(0.30, 0.026, 5, 14, Math.PI), c: 0xffd166, p: [0, 0.41, 0.68], r: [-Math.PI / 2 + 0.65, 0, 0] });   // low rope loop toward hands
     return bake(THREE, list);
+  }
+
+  function rampParts(THREE, P) {
+    const list = [], seg = 6, W = 1.65, L0 = 1.85, L1 = -1.75, H = 0.95;
+    const pos = [], idx = [], col = [];
+    const cBerm = new THREE.Color(0xc2d8f4), cDeck = new THREE.Color(0x1b64d8), cDeckHi = new THREE.Color(0x3a8ef0), cRim = new THREE.Color(0x88dcff);
+    // crisp dark shadow apron under the ramp so it pops unmistakably off the white snow
+    list.push({ g: new THREE.BoxGeometry(W * 2.86, 0.03, (L0 - L1) + 0.72), c: 0x3b537a, p: [0, 0.015, (L0 + L1) * 0.5 - 0.28] });
+    // sculpted curved alpine-blue kicker surface + snowy berm shoulders (in local y=0 plane, sheared onto hill)
+    for (let i = 0; i <= seg; i++) {
+      const u = i / seg, z = L0 + (L1 - L0) * u, y = H * Math.pow(u, 1.65);
+      const cMid = cDeck.clone().lerp(cDeckHi, u * 0.55);
+      const cEdge = cDeck.clone().lerp(cRim, 0.35 + u * 0.45);
+      const row = [
+        [-W * 1.34, 0, z, cBerm],
+        [-W, y, z, cEdge],
+        [0, y + 0.035, z, cMid],
+        [W, y, z, cEdge],
+        [W * 1.34, 0, z, cBerm]
+      ];
+      for (const [rx, ry, rz, rc] of row) {
+        pos.push(rx, ry, rz);
+        const k = y > 0 ? 0.92 + 0.08 * (ry / H) : 0.88;
+        col.push(rc.r * k, rc.g * k, rc.b * k);
+      }
+    }
+    for (let i = 0; i < seg; i++) {
+      for (let j = 0; j < 4; j++) {
+        const a = i * 5 + j, b = a + 1, c = a + 5, d = c + 1;
+        idx.push(a, b, c, b, d, c);
+      }
+    }
+    // solid dark-walnut/slate back wall so rear & side views look substantially framed
+    const b0 = pos.length / 3, cBack = new THREE.Color(0x4a3426);
+    [[-W * 1.34, 0], [-W, H], [W, H], [W * 1.34, 0]].forEach(([rx, ry]) => {
+      pos.push(rx, ry, L1); col.push(cBack.r, cBack.g, cBack.b);
+    });
+    idx.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
+    const wedge = new THREE.BufferGeometry();
+    wedge.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    wedge.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    wedge.setIndex(idx);
+    wedge.computeVertexNormals();
+    // bold red-and-white candy-striped take-off lip across the crest
+    const lipN = 6, lipSegW = (W * 2) / lipN;
+    for (let i = 0; i < lipN; i++) {
+      const lx = -W + (i + 0.5) * lipSegW;
+      list.push({ g: new THREE.BoxGeometry(lipSegW + 0.01, 0.11, 0.22), c: i % 2 ? 0xffffff : 0xd93a48, p: [lx, H + 0.035, L1 + 0.10], r: [-0.28, 0, 0] });
+    }
+    // deep alpine-blue & gold chevron deck stripes pointing downhill
+    [-0.92, -0.30, 0.34, 0.96].forEach((zOff, k) => {
+      const u = (L0 - zOff) / (L0 - L1), y = H * Math.pow(u, 1.65) + 0.05;
+      const chevCol = k % 2 === 0 ? 0xffcf40 : 0x154fb3;
+      [-1, 1].forEach((s) => list.push({ g: new THREE.BoxGeometry(0.84, 0.05, 0.20), c: chevCol, p: [s * 0.38, y, zOff], r: [-0.34, s * 0.48, 0] }));
+    });
+    [-1, 1].forEach((s) => {
+      // snowy berm shoulder cushion + dark walnut/cedar structural side rails
+      list.push({ g: new THREE.SphereGeometry(0.45, 8, 6), c: 0xd8e8fa, c2: 0xffffff, p: [s * (W + 0.36), 0.12, 0.15], s: [0.85, 0.42, 3.6], ao: 0.12 });
+      list.push({ g: new THREE.BoxGeometry(0.18, 0.20, 3.15), c: 0x6b3e22, c2: 0x85502e, p: [s * (W + 0.05), H * 0.46, 0.08], r: [0.27, 0, 0], ao: 0.35 });
+      list.push({ g: new THREE.BoxGeometry(0.19, 0.06, 3.10), c: 0xf4f9ff, p: [s * (W + 0.05), H * 0.46 + 0.11, 0.08], r: [0.27, 0, 0] });
+      // sturdy walnut take-off support post + festive candy-striped kicker pole + gold finial + coral-red flag
+      list.push({ g: new THREE.BoxGeometry(0.16, H * 0.94, 0.18), c: 0x56311a, p: [s * (W + 0.06), H * 0.47, L1 + 0.18] });
+      list.push({ g: P.cyl(0.065, 0.08, 1.32, 6), c: 0x6b3e22, p: [s * (W + 0.14), H * 0.92 + 0.60, L1 + 0.25] });
+      list.push({ g: P.cyl(0.072, 0.072, 0.34, 6), c: 0xffffff, p: [s * (W + 0.14), H * 0.92 + 0.72, L1 + 0.25] });
+      list.push({ g: P.cyl(0.074, 0.074, 0.22, 6), c: 0xd93a48, p: [s * (W + 0.14), H * 0.92 + 0.98, L1 + 0.25] });
+      list.push({ g: new THREE.SphereGeometry(0.11, 7, 5), c: 0xffcf40, p: [s * (W + 0.14), H * 0.92 + 1.28, L1 + 0.25] });
+      list.push({ g: P.cone(0.26, 0.62, 3), c: 0xe84855, p: [s * (W + 0.39), H * 0.92 + 1.04, L1 + 0.25], r: [0, 0, -s * Math.PI / 2], s: [0.85, 1, 0.25] });
+    });
+    const deco = bake(THREE, list);
+    // merge wedge + deco cleanly (both already have non-indexed/indexed position, normal, color)
+    const wn = wedge.toNonIndexed(), dn = deco, p1 = wn.attributes.position, p2 = dn.attributes.position;
+    const n1 = wn.attributes.normal, n2 = dn.attributes.normal, c1 = wn.attributes.color, c2 = dn.attributes.color;
+    const mPos = new Float32Array((p1.count + p2.count) * 3), mNor = new Float32Array((p1.count + p2.count) * 3), mCol = new Float32Array((p1.count + p2.count) * 3);
+    mPos.set(p1.array); mPos.set(p2.array, p1.count * 3);
+    mNor.set(n1.array); mNor.set(n2.array, p1.count * 3);
+    mCol.set(c1.array); mCol.set(c2.array, p1.count * 3);
+    wedge.dispose(); wn.dispose(); deco.dispose();
+    const out = new THREE.BufferGeometry();
+    out.setAttribute("position", new THREE.BufferAttribute(mPos, 3));
+    out.setAttribute("normal", new THREE.BufferAttribute(mNor, 3));
+    out.setAttribute("color", new THREE.BufferAttribute(mCol, 3));
+    out.computeBoundingSphere();
+    return out;
+  }
+
+  function slalomParts(THREE, P, kind) {
+    const list = [];
+    if (kind === 0) {
+      // cheerful slalom pole + banner flag seated in a sculpted snow-mound socket embedded in the slope
+      list.push({ g: P.dome(0.72), c: 0xf4f9ff, p: [0, -0.14, 0], s: [1, 0.56, 1], ao: 0.80 });
+      list.push({ g: P.dome(0.48), c: 0xdceafc, p: [0.16, -0.16, -0.12], s: [1, 0.44, 1], ao: 0.82 });
+      list.push({ g: P.cyl(0.125, 0.165, 0.14, 8), c: 0x5c82b4, p: [0, 0.14, 0], ao: 0.85 });
+      for (let i = 0; i < 4; i++) list.push({ g: P.cyl(0.08, 0.08, 0.55, 7), c: i % 2 ? 0xffffff : 0x3a8ee6, p: [0, 0.28 + i * 0.55, 0] });
+      list.push({ g: new THREE.SphereGeometry(0.14, 7, 5), c: 0xffcf4a, p: [0, 2.26, 0] });
+      list.push({ g: P.cone(0.32, 0.72, 3), c: 0xff5d73, p: [0.36, 1.98, 0], r: [0, 0, -Math.PI / 2], s: [0.9, 1, 0.22] });
+    } else {
+      // cozy course mini-snowman to weave past
+      list.push({ g: new THREE.SphereGeometry(0.78, 14, 8), c: 0xf2f8ff, p: [0, -0.10, 0], s: [1, 0.44, 1], ao: 0.78 });
+      [[0.52, 0.44], [0.38, 1.12], [0.28, 1.66]].forEach(([r, y]) => list.push({ g: new THREE.SphereGeometry(r, 9, 6), c: 0xffffff, p: [0, y, 0], ao: 0.65 }));
+      list.push({ g: P.cone(0.05, 0.26, 6), c: 0xff8a2a, p: [0, 1.65, 0.35], r: [Math.PI / 2, 0, 0] });
+      list.push({ g: new THREE.TorusGeometry(0.24, 0.075, 5, 10), c: 0xe84855, p: [0, 1.44, 0], r: [Math.PI / 2, 0, 0] });
+      list.push({ g: P.dome(0.28), c: 0x3a8ee6, p: [0, 1.78, 0], ao: 0.8 });
+      list.push({ g: new THREE.SphereGeometry(0.08, 6, 4), c: 0xffffff, p: [0, 2.1, 0] });
+    }
+    return bake(THREE, list);
+  }
+
+  function flake3DGeo(THREE) {
+    const l = [];
+    // beveled hexagonal crystal core (bipyramid gem)
+    l.push({ g: new THREE.ConeGeometry(0.28, 0.16, 6), c: 0xdff5ff, p: [0, 0, 0.08], r: [Math.PI / 2, 0, 0], ao: 0.92 });
+    l.push({ g: new THREE.ConeGeometry(0.28, 0.16, 6), c: 0xaee3ff, p: [0, 0, -0.08], r: [-Math.PI / 2, 0, 0], ao: 0.88 });
+    // 6 beveled crystalline arms + diamond tips + side crystal chevrons
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      l.push({ g: new THREE.OctahedronGeometry(0.18, 0), c: 0x72d4ff, p: [ca * 0.44, sa * 0.44, 0], r: [0, 0, a - Math.PI / 2], s: [0.56, 2.55, 0.38], ao: 0.88 });
+      l.push({ g: new THREE.OctahedronGeometry(0.11, 0), c: 0xffffff, p: [ca * 0.84, sa * 0.84, 0], r: [0, 0, a - Math.PI / 2], s: [0.68, 1.15, 0.44], ao: 0.95 });
+      [-1, 1].forEach((sd) => {
+        const ba = a + sd * 0.72;
+        l.push({ g: new THREE.OctahedronGeometry(0.10, 0), c: 0xc2eeff, p: [ca * 0.56 + Math.cos(ba) * 0.16, sa * 0.56 + Math.sin(ba) * 0.16, 0], r: [0, 0, ba - Math.PI / 2], s: [0.46, 1.45, 0.34], ao: 0.92 });
+      });
+    }
+    return bake(THREE, l);
   }
 
   SD.Games.register({
@@ -138,7 +327,15 @@
       const P = parts(THREE), HOOK = window.SD_SLED_TEST || null;
       const TS = (HOOK && +HOOK.time) || 1;
       const grade = ctx.grade || (ctx.player && ctx.player.grade) || 3;
+      const a11yT = ctx.timeScale || 1;
+      const roundGap = ROUND_GAP * a11yT;
       const LEAD = grade <= 2 ? 5.75 : 4;
+      const unlockAll = !!(ctx.settings && ctx.settings.unlockAllGames) || !!(SD.save && SD.save.settings && SD.save.settings.unlockAllGames);
+      const ownsRide = (id) => unlockAll || !!(SD.save && SD.save.ownsRide && SD.save.ownsRide(id, ctx.player));
+      const hasSkis = ownsRide("skis"), hasBoard = ownsRide("snowboard");
+      const hasChoice = hasSkis || hasBoard;
+      let tier = TIERS[(HOOK && HOOK.tier && TIERS[HOOK.tier]) ? HOOK.tier : (hasBoard ? "peak" : hasSkis ? "pine" : "bunny")];
+      let CRUISE = tier.cruise, BOOST = tier.boost, SLOW = tier.slow;
       try { if (document.fonts && document.fonts.load) document.fonts.load("700 100px Andika"); } catch (e) { /* the fallback font still works */ }
       const vmat = E.mat(0xffffff, { vertexColors: true, sparkle: false });   // sparkle is world-space: it would slide on moving things
       const sfx = (name, alt) => { const f = A.sfx[name] || A.sfx[alt] || A.sfx.tap; try { f(); } catch (e) { /* audio is optional */ } };
@@ -201,38 +398,88 @@
             g.strokeStyle = s & 1 ? "rgba(255,255,255,.45)" : "rgba(100,142,206,.3)"; g.lineWidth = s & 1 ? 2 : 3.5; g.stroke();
           }
         }
-        for (let y = 0; y < 512; y += 128) [24, 488].forEach((x) => { g.fillStyle = "rgba(58,142,230,.82)"; rr(g, x - 7, y + 16, 14, 68, 7); g.fill(); });
+        for (let y = 0; y < 512; y += 128) [24, 488].forEach((x) => {
+          // glossy luminous ice strip with frosty cyan rim + inner directional highlight
+          g.fillStyle = "rgba(96,214,255,.26)"; rr(g, x - 11, y + 12, 22, 78, 11); g.fill();
+          const ig = g.createLinearGradient(0, y + 15, 0, y + 87);
+          ig.addColorStop(0, "rgba(130,242,255,.96)"); ig.addColorStop(0.5, "rgba(44,168,242,.92)"); ig.addColorStop(1, "rgba(26,104,204,.88)");
+          g.fillStyle = ig; rr(g, x - 8, y + 15, 16, 72, 8); g.fill();
+          g.strokeStyle = "rgba(204,248,255,.95)"; g.lineWidth = 2.2; g.stroke();
+          g.fillStyle = "rgba(255,255,255,.88)"; rr(g, x - 2.5, y + 23, 5, 42, 2.5); g.fill();
+          g.beginPath(); g.moveTo(x, y + 18); g.lineTo(x - 5.5, y + 29); g.lineTo(x + 5.5, y + 29); g.closePath(); g.fill();
+        });
       });
       trackTex.wrapS = trackTex.wrapT = THREE.RepeatWrapping; trackTex.anisotropy = ANISO;
       trackTex.repeat.set(1, (HZ1 - HZ0) / COS / TRK_W);
       const track = new THREE.Mesh(bend(new THREE.PlaneGeometry(TRK_W, HILL_L, 1, HROWS), 0.012),
         new THREE.MeshBasicMaterial({ map: trackTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
       track.renderOrder = -1; ctx.add(track);
-      // this game sees further than the yard: the shared fog, pushed out (the next scene's E.clearWorld resets the env)
-      const FOG_C = E.env({ fogNear: 60, fogFar: 300 }).fog;
+      // this game sees further than the yard: bright midday-crisp alpine sky (no tan sun tint in top-left clouds)
+      const FOG_C = E.env({ fogNear: 60, fogFar: 300, sunDir: [0.36, 0.62, -0.70], skyTop: 0x4595e8, skyMid: 0xa4d4fc, skyLow: 0xe4f1fe, glow: 0.24 }).fog;
+      const sledCloudTex = E.canvasTex(1024, 256, (g) => {
+        let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+        const puff = (x, y, r, col, sy) => {
+          for (const dx of [0, -1024, 1024]) {
+            g.save(); g.translate(x + dx, y); if (sy && sy !== 1) g.scale(1, sy);
+            const gr = g.createRadialGradient(0, 0, r * 0.26, 0, 0, r);
+            gr.addColorStop(0, col + "1)"); gr.addColorStop(0.68, col + ".84)"); gr.addColorStop(1, col + "0)");
+            g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.restore();
+          }
+        };
+        g.globalAlpha = 0.26;
+        for (let i = 0; i < 12; i++) puff(rnd() * 1024, 256 * (0.22 + rnd() * 0.42), 24 + rnd() * 34, "rgba(235,244,255,", 0.34);
+        g.globalAlpha = 1;
+        for (let i = 0; i < 9; i++) {
+          const cx = (i + 0.15 + rnd() * 0.7) * 1024 / 9, cy = 256 * (0.34 + rnd() * 0.44), sz = 11 + rnd() * 11, n = 4 + Math.floor(rnd() * 3), ps = [];
+          for (let j = 0; j < n; j++) { const t = n > 1 ? j / (n - 1) - 0.5 : 0; ps.push([cx + t * sz * n * 0.78, cy - (0.28 - t * t) * sz * 1.45 * (0.65 + rnd() * 0.7), sz * (0.72 + rnd() * 0.5)]); }
+          g.globalAlpha = 0.65; ps.forEach(([x, y, r]) => puff(x + r * 0.06, y + r * 0.30, r * 1.02, "rgba(208,228,252,", 0.88));
+          g.globalAlpha = 0.84; ps.forEach(([x, y, r]) => puff(x, y + r * 0.12, r * 0.96, "rgba(238,247,255,", 0.94));
+          g.globalAlpha = 0.98; ps.forEach(([x, y, r]) => puff(x - r * 0.04, y - r * 0.06, r * 0.94, "rgba(255,255,255,", 1));
+          g.globalAlpha = 1;
+        }
+        g.globalCompositeOperation = "destination-in"; const fd = g.createLinearGradient(0, 0, 0, 256); fd.addColorStop(0, "rgba(0,0,0,0)"); fd.addColorStop(0.12, "rgba(0,0,0,1)"); fd.addColorStop(0.86, "rgba(0,0,0,1)"); fd.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = fd; g.fillRect(0, 0, 1024, 256);
+      });
+      sledCloudTex.wrapS = THREE.RepeatWrapping; sledCloudTex.minFilter = THREE.LinearFilter; sledCloudTex.generateMipmaps = false; sledCloudTex.flipY = false;
+      const skyCloudU = E.sky && E.sky.material && E.sky.material.uniforms && E.sky.material.uniforms.clouds;
+      const prevCloudTex = skyCloudU ? skyCloudU.value : null;
+      if (skyCloudU) skyCloudU.value = sledCloudTex;
 
-      /* ----- two far ridge layers with trees (pre-tinted toward the fog colour, unlit: one draw call each) ----- */
+      /* ----- far ridge layers with snow-capped evergreen silhouettes (cool alpine blue-indigo atmospheric haze, 1 draw call each) ----- */
       function ridge(zr, yTop, amp, halfW, snow, pine, mix, nTrees, treeH) {
-        const fc = new THREE.Color(FOG_C), cs = new THREE.Color(snow).lerp(fc, mix), cp = new THREE.Color(pine).lerp(fc, mix * 0.85);
+        const fc = new THREE.Color(FOG_C), mist = new THREE.Color(0x5b82c8).lerp(fc, 0.38);
+        const cs = new THREE.Color(snow).lerp(mist, mix * 0.56);
+        const cp = new THREE.Color(pine).lerp(mist, Math.min(0.84, mix * 0.92));
+        const cTree = cp.getHex(), cFrost = cp.clone().lerp(cs, 0.48).getHex();
+        const cCap = cs.clone().lerp(new THREE.Color(0xffffff), 0.35).getHex();
         const ph1 = U.rand(0, 6), ph2 = U.rand(0, 6), ry = (x) => yTop + amp * (Math.sin(x * 0.011 + ph1) * 0.6 + Math.sin(x * 0.031 + ph2) * 0.3 + Math.sin(x * 0.083) * 0.1);
         const shp = new THREE.Shape(); shp.moveTo(-halfW, yTop - 110);
         for (let x = -halfW; x <= halfW + 0.1; x += halfW / 48) shp.lineTo(x, ry(x));
         shp.lineTo(halfW, yTop - 110); shp.closePath();
-        const l = [{ g: new THREE.ShapeGeometry(shp), c: cs.getHex(), ao: 0.55 }];
+        const l = [{ g: new THREE.ShapeGeometry(shp), c: cs.getHex(), ao: 0.62 }];
+        const tiers = nTrees > 120 ? 2 : 3;
         for (let i = 0, cx = 0; i < nTrees; i++) {
           if (i % 4 === 0) cx = U.rand(-halfW, halfW);   // small clumps, so the snowy ridge shows between them
-          const x = cx + U.rand(-treeH * 1.4, treeH * 1.4), th = treeH * U.rand(0.6, 1.3), y = ry(x);
-          l.push({ g: P.cone(th * 0.34, th, 5), c: cp.getHex(), p: [x, y + th * 0.42, 1.5], ao: 0.8 });
+          const x = cx + U.rand(-treeH * 1.4, treeH * 1.4), th = treeH * U.rand(0.65, 1.3), y = ry(x) - th * 0.08, ph = U.rand(0, 6.28);
+          if (tiers === 3) {
+            l.push({ g: scallopCone(THREE, th * 0.42, th * 0.46, 5, ph, 0.09), c: cTree, c2: cFrost, p: [x, y + th * 0.24, 1.5], ao: 0.78 });
+            l.push({ g: scallopCone(THREE, th * 0.33, th * 0.43, 5, ph + 0.63, 0.08), c: cTree, c2: cCap, p: [x, y + th * 0.52, 1.5], ao: 0.80 });
+            l.push({ g: scallopCone(THREE, th * 0.23, th * 0.38, 5, ph + 1.25, 0.07), c: cFrost, c2: cCap, p: [x, y + th * 0.78, 1.5], ao: 0.84 });
+            l.push({ g: scallopCone(THREE, th * 0.19, th * 0.22, 5, ph + 1.25, 0.06), c: cCap, p: [x, y + th * 0.87, 1.55] });
+          } else {
+            l.push({ g: scallopCone(THREE, th * 0.40, th * 0.56, 5, ph, 0.08), c: cTree, c2: cFrost, p: [x, y + th * 0.28, 1.5], ao: 0.78 });
+            l.push({ g: scallopCone(THREE, th * 0.28, th * 0.48, 5, ph + 0.63, 0.07), c: cFrost, c2: cCap, p: [x, y + th * 0.62, 1.5], ao: 0.84 });
+            l.push({ g: scallopCone(THREE, th * 0.21, th * 0.24, 5, ph + 0.63, 0.06), c: cCap, p: [x, y + th * 0.77, 1.55] });
+          }
         }
         const m = new THREE.Mesh(bake(THREE, l), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
         m.position.z = zr; return ctx.add(m);
       }
-      ridge(-195, 14, 5, 300, 0xe4eefa, 0x3f7f72, 0.55, 46, 14);
-      ridge(-120, 9, 3.5, 200, 0xd3e0f4, 0x2c6e55, 0.48, 52, 12);   // hazier than the run's snow: it sits far below and beyond the brow
-      // a dense forest far down in the valley: from the ride camera only its treetops show, as a dark band just over the crest, so the run reads as dropping away
-      ridge(-88, -13, 1.5, 150, 0xd2dff2, 0x2a6650, 0.34, 230, 11);
+      ridge(-195, -14, 6.5, 300, 0xdeecfc, 0x3b6796, 0.66, 46, 15);
+      ridge(-120, -12, 4.5, 200, 0xd8e8fb, 0x35628e, 0.58, 52, 13);
+      // a snow-capped evergreen treeline far down in the valley, harmonized in cool alpine blue-indigo atmospheric haze
+      ridge(-88, -22, 2.5, 150, 0xd4e6fa, 0x2f6084, 0.48, 160, 11);
       // the shared far mountains (one style for every scene), sunk so they rise over the valley beyond the ridges
-      { const mt = ctx.Scenery.mountains({ scale: 2.6, foothills: false }); mt.position.y = -40; ctx.add(mt); }
+      { const mt = ctx.Scenery.mountains({ scale: 2.6, foothills: false }); mt.position.y = -62; ctx.add(mt); }
 
       /* ----- geometry variants (baked once) ----- */
       /* Trees are the shared S.forest pines (rounded boughs, snow clumps, soft shadows), like every other scene. A
@@ -240,14 +487,18 @@
       const shearK = new THREE.Matrix4(); shearK.elements[9] = K;
       const onHill = (tpl) => {
         const g = new THREE.Group(), inner = new THREE.Group(); inner.matrixAutoUpdate = false; inner.matrix.copy(shearK);
-        for (const ch of tpl.children) inner.add(ch.clone());   // shares geometry + material with the template
+        const kids = tpl.children ? tpl.children : [tpl];
+        for (const ch of kids) inner.add(ch.clone());   // shares geometry + material with the template
         g.add(inner); return g;
       };
       const setPatch = (g, tpl) => { const ch = g.children[0].children; for (let i = 0; i < ch.length; i++) ch[i].geometry = tpl.children[i].geometry; };
+      const clusterMat = E.mat(0xecf4ff, { vertexColors: true, emissive: 0x2d4e80, emissiveIntensity: 0.15, sparkle: false, sway: true });
       const clusterTpl = [0, 1, 2].map((v) => {
         const l = [], n = 2;   // two big pines per patch, the 3- and 2-tier silhouettes: about 1k triangles a patch
         for (let i = 0; i < n; i++) l.push([U.rand(-2.4, 2.4), -4 + i * (8 / n) + U.rand(-1, 1), U.rand(1.05, 1.6), (i + v) % 2 ? 2 : 0]);
-        return S.forest(l);
+        const f = S.forest(l);
+        if (f.children[0]) f.children[0].material = clusterMat;
+        return f;
       });
       const treeTpl = [0, 1].map((v) => S.forest([[0, 0, 1, v * 2]]));
       const rockGeo = (() => {
@@ -257,6 +508,8 @@
         return bake(THREE, l);
       })();
       const bumpGeo = (() => { const l = []; P.lump(l, 0, 0, 2.4, 0.55, 1.7); return bake(THREE, l); })();
+      const rampMeshTpl = new THREE.Mesh(rampParts(THREE, P), vmat);
+      const slalomMeshTpl = [0, 1].map((vr) => new THREE.Mesh(slalomParts(THREE, P, vr), vmat));
 
       /* ----- pools ----- */
       const clusters = [];
@@ -268,6 +521,11 @@
         }
       });
       for (const c of clusters) c.m.scale.setScalar(U.rand(0.85, 1.3));
+      const placeCluster = (c) => {
+        const locK = (h(c.z + 3) - h(c.z - 3)) / 6;
+        c.m.children[0].matrix.elements[9] = locK;
+        c.m.position.set(c.x, h(c.z) - 0.22, c.z);
+      };
       /* the course edge: striped poles with bunting between them (ONE instanced draw call), and snowman fans that hop
          when the sled comes by (two variants, one call each). Close to the lane, so they whoosh past: the speed cue. */
       const imat = E.mat(0xffffff, { vertexColors: true, sparkle: false });   // own material: instanced + plain meshes must not share a program
@@ -276,7 +534,8 @@
         const l = [];
         for (let i = 0; i < 4; i++) l.push({ g: new THREE.CylinderGeometry(0.09, 0.09, 0.62, 6, 1, true), c: i % 2 ? 0xffffff : 0xe84855, p: [0, 0.31 + i * 0.62, 0] });
         l.push({ g: new THREE.SphereGeometry(0.15, 6, 4), c: 0xffd166, p: [0, 2.58, 0] });
-        l.push({ g: new THREE.SphereGeometry(1, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), c: SNOW, p: [0, -0.06, 0], s: [0.5, 0.3, 0.5], ao: 0.85 });
+        l.push({ g: new THREE.SphereGeometry(1, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2), c: 0xf4f9ff, p: [0, -0.14, 0], s: [0.62, 0.52, 0.62], ao: 0.80 });
+        l.push({ g: new THREE.CylinderGeometry(0.13, 0.16, 0.12, 7), c: 0xb8d0ee, p: [0, 0.12, 0], ao: 0.86 });
         l.push({ g: new THREE.BoxGeometry(0.035, 0.035, FN_SEG), c: 0x6b4a32, p: [0, 2.3, -FN_SEG / 2] });
         for (let i = 0; i < 7; i++) l.push({ g: P.cone(0.24, 0.52, 3), c: RB6[i % 6], p: [0, 2.04 - Math.sin((i + 0.5) / 7 * Math.PI) * 0.1, -FN_SEG * (i + 0.5) / 7], r: [Math.PI, 0, 0], s: [0.22, 1, 1] });
         const m = new THREE.InstancedMesh(bake(THREE, l), imat, FN_N * 2); m.frustumCulled = false; ctx.add(m);
@@ -284,8 +543,8 @@
       })();
       const fans = [0, 1].map((vr) => {
         const l = [], sc = vr ? 0x3a8ee6 : 0xe84855;
-        l.push({ g: new THREE.SphereGeometry(1, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), c: SNOW, p: [0, -0.08, 0], s: [1.05, 0.3, 1.05], ao: 0.85 });
-        [[0.62, 0.52], [0.46, 1.34], [0.34, 1.98]].forEach(([r, y]) => l.push({ g: new THREE.SphereGeometry(r, 10, 7), c: 0xffffff, p: [0, y, 0], ao: 0.8 }));
+        l.push({ g: new THREE.SphereGeometry(0.84, 14, 10), c: 0xdbeafc, c2: 0xffffff, p: [0, -0.02, 0], s: [1.0, 0.36, 1.0], ao: 0.14 });
+        [[0.62, 0.48], [0.46, 1.30], [0.34, 1.94]].forEach(([r, y]) => l.push({ g: new THREE.SphereGeometry(r, 10, 7), c: 0xffffff, p: [0, y, 0], ao: 0.22 }));
         l.push({ g: P.cone(0.06, 0.32, 6), c: 0xff8a2a, p: [0, 1.97, 0.45], r: [Math.PI / 2, 0, 0] });
         [-1, 1].forEach((s) => {
           l.push({ g: new THREE.SphereGeometry(0.05, 6, 4), c: 0x1d2b4f, p: [s * 0.12, 2.08, 0.3] });
@@ -320,30 +579,36 @@
           const f = fan[i]; f.z += dz;
           if (f.z > CL_KILL) { f.z -= CL_SPAN; f.x = f.side * U.rand(FN_X + 1.3, FN_X + 2); }
           const near = U.clamp(1 - Math.abs(f.z - (SZ - 7)) / 16, 0, 1), calm = E.reduceMotion ? 0.3 : 1;   // hop + wave as the sled comes by
-          fanD.position.set(f.x, h(f.z) + Math.abs(Math.sin(T * 7.5 + f.ph)) * 0.38 * near * calm, f.z);
+          fanD.position.set(f.x, h(f.z) + Math.abs(Math.sin(T * 7.5 + f.ph)) * 0.22 * near * calm, f.z);
           fanD.rotation.set(0, Math.atan2(-f.side, 0.7), Math.sin(T * (2 + 5.5 * near) + f.ph) * (0.05 + 0.1 * near) * calm);
           fanD.scale.setScalar(f.s); fanD.updateMatrix();
           fans[i >> 2].setMatrixAt(i & 3, fanD.matrix);
         }
         fans[0].instanceMatrix.needsUpdate = true; fans[1].instanceMatrix.needsUpdate = true;
       }
-      const obs = [];   // trees, rocks, bumps in the lane
-      const addObs = (geo, kind, n) => { for (let i = 0; i < n; i++) { const m = ctx.add(geo ? new THREE.Mesh(geo, vmat) : onHill(treeTpl[i % 2])); m.visible = false; obs.push({ m, kind, on: false, x: 0, z: 0, s: 1, wob: 0, hit: false }); } };
-      addObs(null, "tree", 6); addObs(rockGeo, "rock", 3); addObs(bumpGeo, "bump", 3);
+      const obs = [];   // trees, rocks, bumps, slaloms, ramps in the lane
+      const addObs = (geo, kind, n, tplFn) => {
+        for (let i = 0; i < n; i++) {
+          const m = ctx.add(tplFn ? onHill(tplFn(i)) : geo ? new THREE.Mesh(geo, vmat) : onHill(treeTpl[i % 2]));
+          m.visible = false; obs.push({ m, kind, on: false, x: 0, z: 0, s: 1, wob: 0, hit: false });
+        }
+      };
+      addObs(null, "tree", 9); addObs(rockGeo, "rock", 3); addObs(bumpGeo, "bump", 3);
+      addObs(null, "slalom", 5, (i) => slalomMeshTpl[i % 2]);
+      addObs(null, "ramp", 4, () => rampMeshTpl);
 
       // particles: one THREE.Points each
-      const dotTex = E.canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.45, "rgba(250,253,255,.9)"); r.addColorStop(1, "rgba(235,245,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+      const dotTex = E.canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.55, "rgba(255,255,255,.94)"); r.addColorStop(0.82, "rgba(240,248,255,.45)"); r.addColorStop(1, "rgba(235,245,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
       const starTex = E.canvasTex(64, 64, (g) => {
-        g.translate(32, 32); g.fillStyle = "#ffffff"; g.strokeStyle = "rgba(160,90,0,.55)"; g.lineWidth = 3;
-        g.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 9 : 29, a = i * Math.PI / 4; g.lineTo(Math.sin(a) * r, -Math.cos(a) * r); } g.closePath(); g.stroke(); g.fill();
-      });
-      const flakeTex = E.canvasTex(128, 128, (g) => {
-        g.translate(64, 64);
-        const gl = g.createRadialGradient(0, 0, 0, 0, 0, 62); gl.addColorStop(0, "rgba(140,210,255,.75)"); gl.addColorStop(0.6, "rgba(140,210,255,.35)"); gl.addColorStop(1, "rgba(140,210,255,0)");
-        g.fillStyle = gl; g.beginPath(); g.arc(0, 0, 62, 0, Math.PI * 2); g.fill();
-        const arm = () => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a); g.moveTo(0, 0); g.lineTo(ca * 44, sa * 44);
-          [[24, 13], [36, 9]].forEach(([d, b]) => { const px = ca * d, py = sa * d; g.moveTo(px, py); g.lineTo(px + Math.cos(a + 0.8) * b, py + Math.sin(a + 0.8) * b); g.moveTo(px, py); g.lineTo(px + Math.cos(a - 0.8) * b, py + Math.sin(a - 0.8) * b); }); } g.stroke(); };
-        g.lineCap = "round"; g.strokeStyle = "#1f74c9"; g.lineWidth = 14; arm(); g.strokeStyle = "#ffffff"; g.lineWidth = 7; arm();
+        g.translate(32, 32);
+        const cg = g.createRadialGradient(0, 0, 0, 0, 0, 28);
+        cg.addColorStop(0, "rgba(255,255,255,1)");
+        cg.addColorStop(0.28, "rgba(240,250,255,.88)");
+        cg.addColorStop(0.62, "rgba(210,236,255,.28)");
+        cg.addColorStop(1, "rgba(200,232,255,0)");
+        g.fillStyle = cg; g.beginPath(); g.arc(0, 0, 28, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "rgba(255,255,255,.75)";
+        for (let a = 0; a < 2; a++) { g.save(); g.rotate(a * Math.PI / 2); g.beginPath(); g.ellipse(0, 0, 2.2, 22, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
       });
       function makePts(n, tex, size, colors) {
         const geo = new THREE.BufferGeometry(), pos = new Float32Array(n * 3);
@@ -354,11 +619,22 @@
         pts.frustumCulled = false; ctx.add(pts);
         return { pts, geo, pos, col, vel: new Float32Array(n * 3), life: new Float32Array(n), n, i: 0 };
       }
-      const spray = makePts(320, dotTex, 0.62), puff = makePts(70, dotTex, 1.0), spark = makePts(240, starTex, 0.62, true);
-      spray.pts.material.color.setHex(0xdcebfc); puff.pts.material.color.setHex(0xeaf3ff);
-      const FL_N = 30, flakes = makePts(FL_N, flakeTex, 2.9);   // big, with a glow: seen from the crest
+      const spray = makePts(360, dotTex, 0.90), puff = makePts(200, dotTex, 1.12), spark = makePts(240, starTex, 0.36, true), mist = makePts(220, dotTex, 0.94, true);
+      spray.pts.material.color.setHex(0xffffff); puff.pts.material.color.setHex(0xffffff); mist.pts.material.opacity = 0.68;
+      // 3D beveled crystalline snowflake pickups + soft ground drop shadows (2 instanced draw calls total)
+      const FL_N = 34;
+      const flakeMat = E.mat(0xffffff, { vertexColors: true, gloss: 1.6, spec: 1.4, rim: 1.3, sparkle: false, snow: false });
+      const flakeMesh = new THREE.InstancedMesh(flake3DGeo(THREE), flakeMat, FL_N);
+      flakeMesh.frustumCulled = false; ctx.add(flakeMesh);
+      const flakeShGeo = new THREE.CircleGeometry(0.66, 12); flakeShGeo.rotateX(-Math.PI / 2 - SLOPE);
+      const flakeShMesh = new THREE.InstancedMesh(flakeShGeo, E.blobMat(), FL_N);
+      flakeShMesh.frustumCulled = false; flakeShMesh.renderOrder = 1; ctx.add(flakeShMesh);
+      const flakeD = new THREE.Object3D();
+      flakeD.position.set(0, -9999, 0); flakeD.scale.setScalar(0); flakeD.updateMatrix();
+      for (let i = 0; i < FL_N; i++) { flakeMesh.setMatrixAt(i, flakeD.matrix); flakeShMesh.setMatrixAt(i, flakeD.matrix); }
+      flakeMesh.instanceMatrix.needsUpdate = true; flakeShMesh.instanceMatrix.needsUpdate = true;
       const drift = makePts(56, dotTex, 0.42); drift.pts.material.opacity = 0.85;   // blowing snow rushing up the run at the camera
-      const fl = []; for (let i = 0; i < FL_N; i++) fl.push({ on: false, x: 0, z: 0 });
+      const fl = []; for (let i = 0; i < FL_N; i++) fl.push({ on: false, x: 0, z: 0, dy: 0 });
       function emit(Pt, x, y, z, vx, vy, vz, life, r, g, b) {
         const i = Pt.i; Pt.i = (i + 1) % Pt.n;
         Pt.pos[i * 3] = x; Pt.pos[i * 3 + 1] = y; Pt.pos[i * 3 + 2] = z;
@@ -378,15 +654,15 @@
         Pt.geo.attributes.position.needsUpdate = true;
         if (Pt.col) Pt.geo.attributes.color.needsUpdate = true;
       }
-      const SPARK_C = [[1, 0.82, 0.2], [1, 0.45, 0.7], [0.35, 0.85, 1], [1, 1, 1], [0.5, 1, 0.5]];
+      const SPARK_C = [[1, 1, 1], [0.42, 0.91, 1.0], [1.0, 0.84, 0.31]];
       function sparkBurst(x, y, z, n, spd) {
-        for (let i = 0; i < n; i++) { const c = SPARK_C[i % 5], a = Math.random() * 6.283, u = U.rand(-0.6, 1);
+        for (let i = 0; i < n; i++) { const c = SPARK_C[i % SPARK_C.length], a = Math.random() * 6.283, u = U.rand(-0.6, 1);
           emit(spark, x, y, z, Math.cos(a) * spd * U.rand(0.4, 1), (u + 0.7) * spd * 0.8, Math.sin(a) * spd * U.rand(0.4, 1), U.rand(0.6, 1.1), c[0], c[1], c[2]); }
       }
-      /** A ring of stars in the gate's plane (the "you went through it" pop). */
+      /** A ring of stars in the sled's trailing wake (never covering the rider). */
       function ringBurst(x, y, z, n, rad, spd) {
-        for (let i = 0; i < n; i++) { const c = SPARK_C[i % 5], a = i / n * 6.283, ca = Math.cos(a), sa = Math.sin(a);
-          emit(spark, x + ca * rad, y + sa * rad * 0.6, z, ca * spd, sa * spd * 0.7 + 1.5, U.rand(-1, 1), U.rand(0.7, 1.1), c[0], c[1], c[2]); }
+        for (let i = 0; i < n; i++) { const c = SPARK_C[i % SPARK_C.length], a = i / n * 6.283, ca = Math.cos(a), sa = Math.sin(a);
+          emit(spark, x + ca * rad, y + Math.abs(sa) * rad * 0.45, z, ca * spd, Math.abs(sa) * spd * 0.55 + 1.2, U.rand(0.4, 1.4), U.rand(0.65, 1.0), c[0], c[1], c[2]); }
       }
       function puffBurst(x, y, z, n, spd) { for (let i = 0; i < n; i++) emit(puff, x + U.rand(-0.5, 0.5), y + U.rand(0, 0.6), z + U.rand(-0.5, 0.5), U.rand(-spd, spd), U.rand(0.5, 1.6) * spd, U.rand(-spd, spd), U.rand(0.5, 0.9)); }
 
@@ -403,8 +679,8 @@
       const gates = LANE_COL.map((c, lane) => {
         const l = [];
         [-1, 1].forEach((s) => {
-          for (let i = 0; i < 9; i++) l.push({ g: P.cyl(0.17, 0.17, 0.6, 8), c: i % 2 ? 0xffffff : c, p: [s * GATE_HW, 0.3 + i * 0.6, 0] });
-          l.push({ g: new THREE.SphereGeometry(0.26, 10, 8), c: 0xffd166, p: [s * GATE_HW, 5.52, 0] });
+          for (let i = 0; i < 7; i++) l.push({ g: P.cyl(0.17, 0.17, 0.62, 8), c: i % 2 ? 0xffffff : c, p: [s * GATE_HW, 0.31 + i * 0.62, 0] });
+          l.push({ g: new THREE.SphereGeometry(0.26, 10, 8), c: 0xffd166, p: [s * GATE_HW, 4.48, 0] });
           l.push({ g: P.dome(1), c: SNOW, p: [s * GATE_HW, -0.05, 0], s: [0.6, 0.38, 0.6], ao: 0.85 });
         });
         l.push({ g: new THREE.BoxGeometry(GATE_HW * 2 + 0.74, 2.5, 0.3), c, p: [0, SIGN_Y, 0.06], ao: 0.85 });   // in front of the posts: they never cover the answer
@@ -438,31 +714,65 @@
         return { grp, z: 0, on: false };
       })();
 
-      /* ----- the sled + seated kid ----- */
+      /* ----- the ride rig (sled / skis / snowboard) + kid ----- */
       const rig = new THREE.Group(); rig.rotation.order = "YXZ"; ctx.add(rig);
-      const sledM = new THREE.Mesh(sledParts(THREE, P), vmat); sledM.scale.setScalar(1.25); rig.add(sledM);
+      const sledM = new THREE.Mesh(sledParts(THREE, P), vmat); sledM.scale.setScalar(1.20); rig.add(sledM);
       const shadow = E.blobShadow(1); shadow.rotation.x = -Math.PI / 2 - SLOPE; ctx.add(shadow);
-      /* the sled's own blob, hidden in ultra (the real sun shadow points the true way); other tiers look the same */
+      /* the rider's own blob, hidden in ultra (the real sun shadow points the true way); other tiers look the same */
       if (E.ultraHide) {
         if (!sledShadowMat) { sledShadowMat = E.ultraHide(E.blobMat().clone()); sledShadowMat.opacity = 0.4; sledShadowMat.userData = { shared: true }; }
         sledShadowMat.color.copy(E.blobMat().color); shadow.material = sledShadowMat;
       }
       const hidden = [];
       let lean = 0, look = 0, fwd = 0;
-      function seatPose(k) {
+      function sledPose(k) {
         for (let i = 0; i < 2; i++) { k.legs[i].rotation.x = -1.5; k.legs[i].rotation.z = (i ? 1 : -1) * 0.1; }
-        if (!k.act || k.act.type === "oops") for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; k.arms[i].rotation.set(-1.15 + fwd * 0.5, 0, -s * 0.22); }
+        if (!k.act || k.act.type === "oops") for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; k.arms[i].rotation.set(-0.92 + fwd * 0.45, 0, -s * 0.16); }
         k.body.rotation.set(fwd, 0, lean);
         k.head.rotation.set(0.04, look, -lean * 1.4);   // keep the head about level while the body leans
       }
+      function skiPose(k) {
+        const tuck = boostT > 0 ? 1 : phase === "run" ? 0.45 : 0;
+        k.crouch = 0.10 + tuck * 0.24;
+        const legA = -0.50 - tuck * 0.24;
+        for (let i = 0; i < 2; i++) { k.legs[i].rotation.x = legA; k.legs[i].rotation.z = (i ? 1 : -1) * 0.03; }
+        if (!k.act || k.act.type === "oops") {
+          const pump = phase === "run" && hopY <= 0.15 ? Math.sin(T * 7.5) * 0.14 * (boostT > 0 ? 1.3 : 0.7) : 0;
+          const airSpread = hopY > 0.25 ? 0.35 : 0;
+          for (let i = 0; i < 2; i++) {
+            const s = i ? 1 : -1;
+            k.arms[i].rotation.set(-0.82 - tuck * 0.28 + (i ? pump : -pump), 0, s * (0.22 + airSpread));
+          }
+        }
+        const tx = 0.10 + tuck * 0.22, tz = lean * 0.45;
+        k.torso.rotation.set(tx, 0, tz);
+        k.torso.position.set(Math.sin(tz) * 0.88, 0, -Math.sin(tx) * 0.88);
+        k.body.rotation.z = lean * 0.6;
+        k.head.rotation.set(-0.08 - tuck * 0.10, look, -lean * 0.8);
+      }
+      function boardPose(k) {
+        const tuck = boostT > 0 ? 1 : phase === "run" ? 0.4 : 0;
+        k.crouch = 0.16 + tuck * 0.2;
+        if (!k.act || k.act.type === "oops") {
+          const sway = phase === "run" ? Math.sin(T * 3.5) * 0.08 : 0;
+          const airLift = hopY > 0.25 ? 0.28 : 0;
+          k.arms[0].rotation.set(-0.14 - tuck * 0.12, 0, -0.82 - sway - airLift - lean * 0.55);
+          k.arms[1].rotation.set(-0.08 - tuck * 0.12, 0, 0.82 - sway + airLift - lean * 0.55);
+        }
+        const tx = 0.07 + tuck * 0.12, tz = lean * 0.42;
+        k.torso.rotation.set(tx, 0, tz);
+        k.torso.position.set(Math.sin(tz) * 0.88, 0, -Math.sin(tx) * 0.88);
+        k.head.rotation.set(-0.02, -1.08 + look * 0.7, -lean * 0.5);
+      }
       let mounted = true;
+      function hideKidShadow() {
+        if (kid.shadow && kid.shadow.visible) { kid.shadow.visible = false; if (hidden.indexOf(kid.shadow) < 0) hidden.push(kid.shadow); }
+      }
       rig.add(kid.root);
-      kid.place(0, -0.55, 0); kid.root.position.y = -0.07; kid.act = null;
-      kid.root.children.forEach((o) => { if (o.isMesh && o.visible) { o.visible = false; hidden.push(o); } });
-      kid.poseHook = seatPose;   // runs at the end of kid.update (cleared on dismount)
+      hideKidShadow();
 
       /* ----- runner trails: one ribbon mesh (two strips) rewritten in place ----- */
-      const TR_N = 64, TR_SEG = 0.5, TR_W = 0.085, RUN_X = 0.56;
+      const TR_N = 64, TR_SEG = 0.5;
       const trX = new Float32Array(TR_N), trZ = new Float32Array(TR_N), trAir = new Uint8Array(TR_N);
       const trGeo = new THREE.BufferGeometry(), trPos = new Float32Array(TR_N * 4 * 3), trCol = new Float32Array(TR_N * 4 * 3), trNor = new Float32Array(TR_N * 4 * 3);
       { const idx = [];
@@ -474,20 +784,23 @@
       trGeo.setAttribute("normal", new THREE.BufferAttribute(trNor, 3));
       const trail = new THREE.Mesh(trGeo, E.soft(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { rim: 0 }));
       trail.frustumCulled = false; ctx.add(trail);
-      for (let i = 0; i < TR_N; i++) { trX[i] = 0; trZ[i] = SZ - 0.6 + i * TR_SEG; trAir[i] = 1; }
+      function resetTrail() { for (let i = 0; i < TR_N; i++) { trX[i] = 0; trZ[i] = SZ - 0.6 + i * TR_SEG; trAir[i] = 1; } }
+      resetTrail();
       const TRC0 = new THREE.Color(0x7f9fd0), TRC1 = new THREE.Color(0xf3f8fe);
-      function stepTrail(dz, x, air) {
+      function stepTrail(dz, x, air, steerAmt) {
         for (let i = 1; i < TR_N; i++) trZ[i] += dz;
         trX[0] = x; trZ[0] = SZ - 0.6; trAir[0] = air ? 1 : 0;
         if (trZ[1] - trZ[0] > TR_SEG) {
           for (let i = TR_N - 1; i > 0; i--) { trX[i] = trX[i - 1]; trZ[i] = trZ[i - 1]; trAir[i] = trAir[i - 1]; }
           trZ[1] = trZ[0] + 0.001;
         }
+        const runX = tier.id === "bunny" ? 0.50 : tier.id === "pine" ? 0.19 : 0.08;
+        const baseW = tier.id === "peak" ? 0.11 + Math.min(0.08, (steerAmt || 0) * 0.01) : 0.08;
         for (let r = 0; r < 2; r++) {
-          const ox = r ? RUN_X : -RUN_X;
+          const ox = r ? runX : -runX;
           for (let i = 0; i < TR_N; i++) {
-            // tapers to nothing with age (no visible end), zero width where the sled was in the air
-            const j = ((r * TR_N + i) * 2) * 3, y = h(trZ[i]) + 0.03, age = i / TR_N, k = 0.1 + 0.55 * age, w = trAir[i] ? 0 : TR_W * Math.sqrt(1 - age);
+            // tapers to nothing with age (no visible end), zero width where the rider was in the air
+            const j = ((r * TR_N + i) * 2) * 3, y = h(trZ[i]) + 0.03, age = i / TR_N, k = 0.1 + 0.55 * age, w = trAir[i] ? 0 : baseW * Math.sqrt(1 - age);
             trPos[j] = trX[i] + ox - w; trPos[j + 1] = y; trPos[j + 2] = trZ[i];
             trPos[j + 3] = trX[i] + ox + w; trPos[j + 4] = y; trPos[j + 5] = trZ[i];
             const cr = TRC0.r + (TRC1.r - TRC0.r) * k, cg = TRC0.g + (TRC1.g - TRC0.g) * k, cb = TRC0.b + (TRC1.b - TRC0.b) * k;
@@ -539,42 +852,89 @@
         scarf.g.attributes.position.needsUpdate = true;
       }
 
-      /* ----- speed streaks: 8 additive quads in camera space (one draw call), only at high speed ----- */
-      const ST_N = 16, ST_LEN = 3.6, ST_W = 0.06;
-      const stGeo = new THREE.BufferGeometry(), stPos = new Float32Array(ST_N * 4 * 3), stCol = new Float32Array(ST_N * 4 * 3);
+      /* ----- speed streaks: camera-space tapered wind lines + 1-call 3D wake ribbons behind the runners ----- */
+      const ST_N = 26, ST_W = 0.085;
+      const stGeo = new THREE.BufferGeometry(), stPos = new Float32Array(ST_N * 4 * 3);
       { const idx = []; for (let i = 0; i < ST_N; i++) { const a = i * 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } stGeo.setIndex(idx); }
       { const uv = new Float32Array(ST_N * 8); for (let i = 0; i < ST_N; i++) uv.set([0, 0, 1, 0, 0, 1, 1, 1], i * 8); stGeo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); }
       stGeo.setAttribute("position", new THREE.BufferAttribute(stPos, 3));
-      // white core with a pale blue edge, fading at both ends: reads on the white snow and on the sky
+      // luminous pure-white core with crisp frost-cyan edge and tapered needle-to-tail falloff
       const stTex = E.canvasTex(16, 64, (g) => {
         const id = g.createImageData(16, 64);
         for (let y = 0; y < 64; y++) for (let x = 0; x < 16; x++) {
-          const u = Math.abs(x - 7.5) / 7.5, a = Math.sin(y / 63 * Math.PI) * (1 - u * u), w = 1 - u, j = (y * 16 + x) * 4;
-          id.data[j] = 150 + 105 * w; id.data[j + 1] = 195 + 60 * w; id.data[j + 2] = 255; id.data[j + 3] = 255 * a;
+          const v01 = y / 63, u = Math.abs(x - 7.5) / 7.5;
+          const env = Math.pow(Math.sin(v01 * Math.PI), 0.72) * (1 - 0.35 * v01);
+          const core = Math.max(0, 1 - u * u), a = env * core * core, j = (y * 16 + x) * 4;
+          id.data[j] = 170 + 85 * core; id.data[j + 1] = 232 + 23 * core; id.data[j + 2] = 255; id.data[j + 3] = 255 * a;
         }
         g.putImageData(id, 0, 0);
       });
       const stMat = new THREE.MeshBasicMaterial({ map: stTex, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide });
       const streaks = new THREE.Mesh(stGeo, stMat); streaks.frustumCulled = false; streaks.visible = false; streaks.renderOrder = 6; ctx.add(streaks);
-      const stD = new Float32Array(ST_N), stX = new Float32Array(ST_N), stY = new Float32Array(ST_N), stA = new Float32Array(ST_N);
+      const stD = new Float32Array(ST_N), stX = new Float32Array(ST_N), stY = new Float32Array(ST_N), stA = new Float32Array(ST_N), stL = new Float32Array(ST_N), stW = new Float32Array(ST_N);
       function spawnStreak(i, d) {
-        const a = -0.3 * Math.PI + Math.random() * 1.6 * Math.PI, R = U.rand(4.6, 6.4);   // the upper arc + sides (not under the kid)
+        const a = -0.32 * Math.PI + Math.random() * 1.64 * Math.PI, R = U.rand(4.9, 6.8);   // outer perimeter arc so center stays clear
         stA[i] = a; stX[i] = Math.cos(a) * R * 1.55; stY[i] = Math.sin(a) * R; stD[i] = d;
+        stL[i] = U.rand(3.2, 5.2); stW[i] = U.rand(0.06, 0.11);
       }
-      for (let i = 0; i < ST_N; i++) spawnStreak(i, U.rand(4, 20));
+      for (let i = 0; i < ST_N; i++) spawnStreak(i, U.rand(3, 20));
       function stepStreaks(dt, amt) {
-        stMat.opacity = Math.min(1, amt * 1.1); streaks.visible = amt > 0.02;
+        stMat.opacity = Math.min(1, amt * 1.25); streaks.visible = amt > 0.02;
         if (!streaks.visible) return;
         streaks.position.copy(E.camera.position); streaks.quaternion.copy(E.camera.quaternion);
         for (let i = 0; i < ST_N; i++) {
-          stD[i] -= v * 1.7 * dt; if (stD[i] < 0.8) spawnStreak(i, U.rand(14, 22));
-          const tx = -Math.sin(stA[i]) * ST_W, ty = Math.cos(stA[i]) * ST_W, d0 = -stD[i], d1 = -(stD[i] + ST_LEN), j = i * 12;
-          stPos[j] = stX[i] - tx; stPos[j + 1] = stY[i] - ty; stPos[j + 2] = d0;
-          stPos[j + 3] = stX[i] + tx; stPos[j + 4] = stY[i] + ty; stPos[j + 5] = d0;
-          stPos[j + 6] = stX[i] - tx; stPos[j + 7] = stY[i] - ty; stPos[j + 8] = d1;
-          stPos[j + 9] = stX[i] + tx; stPos[j + 10] = stY[i] + ty; stPos[j + 11] = d1;
+          stD[i] -= v * 2.0 * dt; if (stD[i] < 0.8) spawnStreak(i, U.rand(14, 22));
+          const w0 = stW[i] * 0.18, w1 = stW[i] * 1.15;
+          const ax = -Math.sin(stA[i]), ay = Math.cos(stA[i]), d0 = -stD[i], d1 = -(stD[i] + stL[i]), j = i * 12;
+          stPos[j] = stX[i] - ax * w0; stPos[j + 1] = stY[i] - ay * w0; stPos[j + 2] = d0;
+          stPos[j + 3] = stX[i] + ax * w0; stPos[j + 4] = stY[i] + ay * w0; stPos[j + 5] = d0;
+          stPos[j + 6] = stX[i] - ax * w1; stPos[j + 7] = stY[i] - ay * w1; stPos[j + 8] = d1;
+          stPos[j + 9] = stX[i] + ax * w1; stPos[j + 10] = stY[i] + ay * w1; stPos[j + 11] = d1;
         }
         stGeo.attributes.position.needsUpdate = true;
+      }
+
+      /* 3D world-space wake ribbons behind the runners/skis/board (1 draw call) */
+      const WK_N = 12, wkGeo = new THREE.BufferGeometry(), wkPos = new Float32Array(WK_N * 4 * 3);
+      { const idx = [], uv = new Float32Array(WK_N * 8);
+        for (let i = 0; i < WK_N; i++) { const a = i * 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); uv.set([0, 0, 1, 0, 0, 1, 1, 1], i * 8); }
+        wkGeo.setIndex(idx); wkGeo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); }
+      wkGeo.setAttribute("position", new THREE.BufferAttribute(wkPos, 3));
+      const wkMat = new THREE.MeshBasicMaterial({ map: stTex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      const wakeMesh = new THREE.Mesh(wkGeo, wkMat); wakeMesh.frustumCulled = false; wakeMesh.visible = false; wakeMesh.renderOrder = 2; ctx.add(wakeMesh);
+      const wk = []; for (let i = 0; i < WK_N; i++) wk.push({ x: 0, y: 0, z: SZ + 10, len: 1.5, w: 0.08, life: 0 });
+      let wkAcc = 0;
+      function stepWake(dt, amt) {
+        if (phase === "run" && amt > 0.04 && !E.reduceMotion) {
+          wkAcc += dt * (12 + amt * 26);
+          const span = tier.id === "bunny" ? 0.62 : tier.id === "pine" ? 0.42 : 0.48;
+          while (wkAcc >= 1) {
+            wkAcc -= 1;
+            const slot = wk.find((w) => w.life <= 0) || wk[(Math.random() * WK_N) | 0];
+            const side = Math.random() < 0.5 ? -1 : 1;
+            slot.x = sx + side * U.rand(0.18, span);
+            slot.y = h(SZ) + hopY + U.rand(0.12, 0.72);
+            slot.z = SZ + U.rand(0.25, 0.65);
+            slot.len = U.rand(1.1, 2.2) * (0.7 + amt * 0.8);
+            slot.w = U.rand(0.055, 0.095);
+            slot.life = U.rand(0.16, 0.28);
+          }
+        }
+        let any = false;
+        for (let i = 0; i < WK_N; i++) {
+          const s = wk[i], j = i * 12;
+          if (s.life <= 0) { wkPos[j + 1] = wkPos[j + 4] = wkPos[j + 7] = wkPos[j + 10] = -9999; continue; }
+          s.life -= dt; s.z += v * 0.92 * dt; s.y += v * 0.92 * K * dt;
+          if (s.life <= 0 || s.z > SZ + 4.8) { s.life = 0; wkPos[j + 1] = wkPos[j + 4] = wkPos[j + 7] = wkPos[j + 10] = -9999; continue; }
+          any = true;
+          const x0 = s.x, y0 = s.y, z0 = s.z, x1 = s.x, y1 = s.y + s.len * K, z1 = s.z + s.len;
+          wkPos[j] = x0 - s.w; wkPos[j + 1] = y0; wkPos[j + 2] = z0;
+          wkPos[j + 3] = x0 + s.w; wkPos[j + 4] = y0; wkPos[j + 5] = z0;
+          wkPos[j + 6] = x1 - s.w * 0.25; wkPos[j + 7] = y1; wkPos[j + 8] = z1;
+          wkPos[j + 9] = x1 + s.w * 0.25; wkPos[j + 10] = y1; wkPos[j + 11] = z1;
+        }
+        wakeMesh.visible = any && amt > 0.02;
+        if (wakeMesh.visible) { wkMat.opacity = Math.min(0.85, 0.35 + amt * 0.55); wkGeo.attributes.position.needsUpdate = true; }
       }
 
       /* ----- screen-edge flash (camera space, one draw call, only while it shows): green-gold on a right gate, a soft
@@ -619,6 +979,7 @@
       const keys = { l: false, r: false };
       const onKey = (e) => {
         const down = e.type === "keydown", k = e.key;
+        if (down && E.paused) { keys.l = keys.r = false; return; }
         if (k === "ArrowLeft" || k === "a" || k === "A") { keys.l = down; e.preventDefault(); }
         else if (k === "ArrowRight" || k === "d" || k === "D") { keys.r = down; e.preventDefault(); }
       };
@@ -626,29 +987,80 @@
       window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKey); window.addEventListener("blur", onBlur);
       let drag = null;
       ctx.onPointer((e) => {
+        if (phase !== "run") return;
         if (e.type === "down") drag = { x: e.x, tx0: tx, moved: 0 };
         else if (e.type === "move" && drag) { drag.moved = Math.max(drag.moved, Math.abs(e.x - drag.x)); tx = U.clamp(drag.tx0 + (e.x - drag.x) * (2 * XMAX) / (0.55 * window.innerWidth), -XMAX, XMAX); }
         else if (e.type === "up" && drag) { if (drag.moved < 10) tx = U.clamp(tx + (e.x < window.innerWidth / 2 ? -2.6 : 2.6), -XMAX, XMAX); drag = null; }
       });
 
       /* ----- state ----- */
-      let T = 0, phase = "intro", introStep = 0, finT = 0, ended = false;
-      let v = 0, sx = 0, tx = 0, vx = 0, knock = 0, hopY = 0, hopV = 0, sprayAcc = 0;
+      let T = 0, phase = "intro", introStep = 0, introGoAt = 5.8, runStartT = 0, finT = 0, ended = false;
+      let v = 0, sx = 0, tx = 0, vx = 0, knock = 0, hopY = 0, hopV = 0, sprayAcc = 0, powderAcc = 0;
       let boostT = 0, slowT = 0, fovKick = 0, shake = 0, invT = 0, hillOff = 0, trackOff = 0, driftAcc = 0;
-      let dist = 0, nextEvt = 30, lastLineX = 99;
+      let dist = 0, nextEvt = 26, lastLineX = 99;
       let rowT = 0, roundI = 0, rs = "idle", nextAskT = 5.4, askT = 0, rowZ = 0, q = null, ans = null, rightLane = 0, nAns = 0, lastPassT = 0;
       let choiceSpeech = "", choiceUntil = 0, finCut = false, holdT = 0, holdG = null, boostAcc = 0, confAcc = 0;
-      let right = 0, nFlakes = 0, coinsEarned = 0;
+      let right = 0, streak = 0, bestStreak = 0, tricks = 0, nFlakes = 0, coinsEarned = 0;
+      const trick = { active: false, t: 0, dur: 1, spin: 0, flip: 0, style: 0 };
       const gx = [0, 0, 0, 0];
       const camP = [0, 0, 0], camL = [0, 0, 0], cam = { a: Math.PI * 0.9, r: 7.2, h: 1.5, c: 0 }, cl = new THREE.Vector3(0, h(SZ) + 1.3, SZ);
       const baseFov = E.camera.fov; let fov = baseFov;
-      const report = (extra) => { if (HOOK) { HOOK.state = { phase, round: roundI, right, flakes: nFlakes, coins: coinsEarned, T: +T.toFixed(1), extra: extra || "" }; if (extra && HOOK.pauseOn === extra) { HOOK.pauseOn = ""; E.paused = true; } } };
-      const chips = () => ctx.chips([{ id: "gates", icon: "🚩", value: `${roundI}/${ROUNDS}` }, { id: "flakes", icon: "❄️", value: nFlakes }]);
-      chips(); report();
+      const report = (extra) => { if (HOOK) { HOOK.state = { phase, tier: tier.id, round: roundI, right, streak, tricks, flakes: nFlakes, coins: coinsEarned, T: +T.toFixed(1), extra: extra || "" }; if (extra && HOOK.pauseOn === extra) { HOOK.pauseOn = ""; E.paused = true; } } };
+      const chips = () => ctx.chips([{ id: "tier", icon: tier.icon, value: tier.shortName }, { id: "gates", icon: "🚩", value: `${roundI}/${ROUNDS}` }, { id: "flakes", icon: "❄️", value: nFlakes }]);
+
+      function applyTier(id) {
+        tier = TIERS[id] || TIERS.bunny;
+        CRUISE = tier.cruise; BOOST = tier.boost; SLOW = tier.slow;
+        kid.poseHook = null; kid.act = null;
+        rig.add(kid.root);
+        kid.torso.rotation.set(0, 0, 0); kid.torso.position.set(0, 0, 0);
+        kid.body.rotation.set(0, 0, 0); kid.head.rotation.set(0, 0, 0);
+        for (let i = 0; i < 2; i++) kid.legs[i].rotation.set(0, 0, 0);
+        if (tier.id === "bunny") {
+          sledM.visible = true;
+          if (typeof kid.setRide === "function") try { kid.setRide(null); } catch (e) { console.error(e); }
+          kid.place(0, -0.22, 0); kid.root.position.y = -0.06;
+          kid.poseHook = sledPose;
+        } else {
+          sledM.visible = false;
+          if (typeof kid.setRide === "function") try { kid.setRide(tier.ride); } catch (e) { console.error(e); }
+          kid.place(0, 0, 0); kid.root.position.y = 0;
+          kid.poseHook = tier.id === "pine" ? skiPose : boardPose;
+        }
+        hideKidShadow();
+        kid.update(0);
+        resetTrail();
+        chips(); report();
+      }
+      applyTier(tier.id);
       E.snow.position.set(0, h(SZ) - 6, SZ - 10);
 
+      function startRunNow() {
+        if (phase !== "intro") return;
+        ctx.actions([]);
+        phase = "run"; runStartT = T; nextAskT = T + 1.5;
+        say(`GO! ${tier.icon}`, 1100); sfx("jingle"); sfx("whoosh"); report();
+      }
+      function pickTier(id) {
+        if (phase !== "intro") return;
+        applyTier(id);
+        kid.react("hop");
+        say(`${tier.icon} ${tier.name} — ${tier.blurb}`, 0);
+        introGoAt = T + 5.2; introStep = 1;
+        showSlopeSelector();
+      }
+      function showSlopeSelector() {
+        if (phase !== "intro" || !hasChoice || HOOK) return;
+        const btns = [{ label: "🛷 Bunny Slope", kind: tier.id === "bunny" ? "red" : "white", onClick: () => pickTier("bunny") }];
+        if (hasSkis) btns.push({ label: "🎿 Pine Run", kind: tier.id === "pine" ? "red" : "white", onClick: () => pickTier("pine") });
+        if (hasBoard) btns.push({ label: "🏂 Avalanche Peak", kind: tier.id === "peak" ? "red" : "white", onClick: () => pickTier("peak") });
+        btns.push({ label: "Go! ▶", kind: "green", onClick: startRunNow });
+        ctx.actions(btns);
+      }
+      if (hasChoice && !HOOK) showSlopeSelector();
+
       function placeAll() {
-        for (const c of clusters) c.m.position.set(c.x, h(c.z), c.z);
+        for (const c of clusters) placeCluster(c);
         rig.position.set(sx, h(SZ), SZ); rig.rotation.set(SLOPE, Math.PI, 0);
         shadow.position.set(sx, h(SZ) + 0.04, SZ); shadow.scale.set(0.95, 1.6, 1);
         stepEdge(0);
@@ -658,26 +1070,81 @@
 
       /* ----- spawning ----- */
       function freeObs(kind) { for (const o of obs) if (!o.on && o.kind === kind) return o; return null; }
-      function spawnObs(kind, x) {
-        const o = freeObs(kind); if (!o) return;
-        o.on = true; o.hit = false; o.wob = 0; o.x = x; o.z = SPAWN_Z; o.s = kind === "tree" ? U.rand(0.75, 1.0) : 1;
+      function rampsOnCount() { let c = 0; for (const o of obs) if (o.on && o.kind === "ramp") c++; return c; }
+      function nearRamp(zPos) { for (const o of obs) if (o.on && o.kind === "ramp" && Math.abs(o.z - zPos) < 20) return true; return false; }
+      function spawnObs(kind, x, z) {
+        const o = freeObs(kind); if (!o) return null;
+        o.on = true; o.hit = false; o.wob = 0; o.x = x; o.z = z == null ? SPAWN_Z : z;
+        o.s = kind === "tree" ? U.rand(0.75, 1.0) : kind === "ramp" ? (tier.id === "peak" ? 1.12 : 1.0) : 1;
         o.m.visible = true; o.m.scale.setScalar(o.s); o.m.rotation.set(0, 0, 0);
+        return o;
       }
-      function spawnLine() {
-        let x = U.rand(-7.5, 7.5); if (Math.abs(x - lastLineX) < 2) x = -x;
+      function canPlaceFlake(x, z) {
+        for (let i = 0; i < FL_N; i++) {
+          const f = fl[i];
+          if (f.on && Math.abs(f.x - x) < 2.2 && Math.abs(f.z - z) < 3.6) return false;
+        }
+        return true;
+      }
+      function spawnLine(zStart, dyList) {
+        let x = U.rand(-7.5, 7.5); if (Math.abs(x - lastLineX) < 2.4) x = -x;
         const x2 = Math.random() < 0.5 ? x : U.clamp(x + U.rand(-5, 5), -7.5, 7.5);
         let n = 0;
-        for (let i = 0; i < FL_N && n < 5; i++) if (!fl[i].on) { const f = fl[i]; f.on = true; f.x = x + (x2 - x) * n / 4; f.z = SPAWN_Z - n * 3; n++; }
+        for (let i = 0; i < FL_N && n < 5; i++) if (!fl[i].on) {
+          const fx = x + (x2 - x) * n / 4, fz = (zStart == null ? SPAWN_Z : zStart) - n * 3.8;
+          if (!canPlaceFlake(fx, fz)) continue;
+          const f = fl[i]; f.on = true; f.x = fx; f.z = fz; f.dy = dyList ? (dyList[n] || 0) : 0; n++;
+        }
         lastLineX = x;
         return x;
       }
+      function spawnRamp(zPos, xPos, force) {
+        const rz = zPos == null ? SPAWN_Z : zPos;
+        if (!force && (rampsOnCount() >= 2 || nearRamp(rz))) return false;
+        const rx = xPos == null ? U.rand(-5.8, 5.8) : xPos;
+        const r = spawnObs("ramp", rx, rz);
+        if (!r) return false;
+        r.m.position.set(rx, h(rz), rz);
+        // aerial snowflake arc hovering over the jump trajectory
+        const dys = [1.45, 2.2, 1.65];
+        for (let k = 0, n = 0; k < FL_N && n < 3; k++) if (!fl[k].on) {
+          const fx = rx, fz = rz - 4 - n * 4.0;
+          if (!canPlaceFlake(fx, fz)) continue;
+          fl[k].on = true; fl[k].x = fx; fl[k].z = fz; fl[k].dy = dys[n]; n++;
+        }
+        return true;
+      }
+      if (HOOK) HOOK.spawnRamp = (z, x) => spawnRamp(z, x, true);
+      function spawnSlalom() {
+        const s0 = Math.random() < 0.5 ? -1 : 1, x1 = s0 * U.rand(3.2, 5.4), x2 = -s0 * U.rand(3.2, 5.4);
+        spawnObs("slalom", x1, SPAWN_Z);
+        spawnObs("slalom", x2, SPAWN_Z - 9);
+        // bonus snowflake line weaving cleanly between the two slalom gates
+        for (let k = 0, n = 0; k < FL_N && n < 4; k++) if (!fl[k].on) {
+          const u = n / 3, fx = (1 - u) * (-x1 * 0.5) + u * (-x2 * 0.5), fz = SPAWN_Z - n * 4.0;
+          if (!canPlaceFlake(fx, fz)) continue;
+          fl[k].on = true; fl[k].x = fx; fl[k].z = fz; fl[k].dy = 0; n++;
+        }
+      }
       function spawnEvent() {
         const r = Math.random();
-        if (r < 0.34) { const lx = spawnLine(); let ox = U.rand(-8, 8); if (Math.abs(ox - lx) < 2.5) ox = lx > 0 ? lx - 4.5 : lx + 4.5; if (Math.random() < 0.6) spawnObs("tree", ox); }
-        else if (r < 0.46) spawnObs("bump", U.rand(-5, 5));
+        if (rs === "idle" && roundI < ROUNDS && T < nextAskT - 2.2 && rampsOnCount() < 2 && !nearRamp(SPAWN_Z) && r < tier.rampChance) {
+          spawnRamp(SPAWN_Z);
+          return;
+        }
+        if (tier.slalomChance > 0 && r < tier.rampChance + tier.slalomChance) {
+          spawnSlalom();
+          return;
+        }
+        if (r < 0.58) {
+          const lx = spawnLine(); let ox = U.rand(-8, 8);
+          if (Math.abs(ox - lx) < 2.5) ox = lx > 0 ? lx - 4.5 : lx + 4.5;
+          if (Math.random() < 0.65) spawnObs(tier.id !== "bunny" && Math.random() < 0.45 ? "slalom" : "tree", ox);
+        }
+        else if (r < 0.72) spawnObs("bump", U.rand(-5, 5));
         else {
-          const x1 = U.rand(-8, 8); spawnObs(Math.random() < 0.75 ? "tree" : "rock", x1);
-          if (Math.random() < 0.45) { let x2 = U.rand(-8, 8); if (Math.abs(x2 - x1) < 4) x2 = x1 > 0 ? x1 - 6 : x1 + 6; spawnObs("tree", U.clamp(x2, -8, 8)); }
+          const x1 = U.rand(-8, 8); spawnObs(Math.random() < 0.72 ? "tree" : "rock", x1);
+          if (Math.random() < tier.doubleObs) { let x2 = U.rand(-8, 8); if (Math.abs(x2 - x1) < 4) x2 = x1 > 0 ? x1 - 6 : x1 + 6; spawnObs("tree", U.clamp(x2, -8, 8)); }
         }
       }
       function quiet() {
@@ -691,13 +1158,13 @@
          ask: the question shows and the gates rise at once on the crest HOLD ahead, readable from the start. While the
          question is up they wait there (with everything beyond them); after HOLD_T they are released and come at the
          sled at its speed (about 2 s). The total time to answer matches the old 'lead + far approach'. */
-      const HOLD_T = LEAD + 4.5;
+      const HOLD_T = (LEAD + 4.5) * a11yT;
       function ask() {
         q = ctx.Q.next({ inWorld: true }); ans = q.answers.slice();
         if (ans.length > 4) { const c = ans.find((a) => a.correct) || ans[0]; ans = U.shuffle(U.shuffle(ans.filter((a) => a !== c)).slice(0, 3).concat([c])); }
         nAns = ans.length; rightLane = Math.max(0, ans.findIndex((a) => a.correct));
         askT = T; rs = "ask"; rowZ = SZ - HOLD; rowT = T;
-        const spread = nAns >= 4 ? 6.95 : nAns === 3 ? 9.8 : 12.4, sc = nAns >= 4 ? 1.16 : nAns === 3 ? 1.5 : 1.88;   // as big as the course allows, with a third to half a board of open snow between gates (they read as lanes, not a wall)
+        const spread = nAns >= 4 ? 6.55 : nAns === 3 ? 8.6 : 10.4, sc = nAns >= 4 ? 1.06 : nAns === 3 ? 1.28 : 1.48;   // bold and readable with open snow between lanes, clear below #banner
         for (let i = 0; i < 4; i++) {
           const G = gates[i];
           if (i >= nAns) { G.grp.visible = false; continue; }
@@ -705,20 +1172,29 @@
           drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, 0); G.tex.needsUpdate = true;
           G.grp.visible = true; G.grp.scale.setScalar(0.01); G.grp.position.set(G.x, h(rowZ) - 3, rowZ);
         }
-        // nothing may wait right behind the gate line (it would hit the kid just after the gates)
-        for (const o of obs) if (o.on && o.z > rowZ - 7 && o.z < rowZ + 3) o.z = rowZ - 7 - Math.random() * 4;
-        for (const f of fl) if (f.on && f.z > rowZ - 7 && f.z < rowZ + 3) f.z = rowZ - 7 - Math.random() * 4;
+        // nothing may wait right behind the gate line or block answer gates
+        for (const o of obs) if (o.on && o.z > rowZ - (o.kind === "ramp" ? 15 : 8) && o.z < rowZ + 5) o.z = rowZ - (o.kind === "ramp" ? 16 : 8) - Math.random() * 4;
+        for (const f of fl) if (f.on && f.z > rowZ - 8 && f.z < rowZ + 4) f.z = rowZ - 8 - Math.random() * 4;
         say(q.title, 0, q.speak || q.title);
         sfx("whoosh");
         report("ask");
       }
+      const refreshGates = () => {
+        if (!ctx.alive) return;
+        for (let i = 0; i < gates.length; i++) {
+          const G = gates[i];
+          if (G.grp.visible) { drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, G.green ? 1 : 0); G.tex.needsUpdate = true; }
+        }
+      };
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(refreshGates);
+      const unsubAccess = SD.Access && SD.Access.onChange ? SD.Access.onChange(refreshGates) : null;
       function showGates() {
         rs = "gates";
         const names = [];
         for (let i = 0; i < nAns; i++) names.push(`${LANE_NAME[i]}: ${gates[i].text}`);
         const st = ctx.settings || {};
         choiceSpeech = st.readChoices === false || q.speakChoices === false ? "" : names.join(". ");
-        choiceUntil = T + 2.5 * TS;
+        choiceUntil = T + 2.5 * TS * a11yT;
         report("gates");
       }
       function setGreen(G, i) { if (G.green) return; G.green = true; drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, 1); G.tex.needsUpdate = true; G.pulse = 1; }
@@ -728,32 +1204,43 @@
         for (let i = 0; i < nAns; i++) if (Math.abs(sx - gx[i]) < GATE_HW * gates[i].sc + 0.25) lane = i;
         const ok = lane === rightLane, ms = Math.round((T - askT) * 1000 / TS), rightText = gates[rightLane].text;
         try { ctx.Q.record(q, ok, ms); } catch (e) { console.error(e); }
-        roundI++; rs = "after"; lastPassT = T; nextAskT = Math.max(askT + ROUND_GAP, T + 3.5);
+        roundI++; rs = "after"; lastPassT = T; nextAskT = Math.max(askT + roundGap, T + 3.5 * a11yT);
         const G = gates[rightLane];
         setGreen(G, rightLane); G.pulse = 1;
         choiceSpeech = "";
+        if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
+        if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
         if (ok) {
-          right++; coinsEarned += 2; ctx.coins(2);
+          streak++; if (streak > bestStreak) bestStreak = streak;
+          const gain = tier.gateCoins;
+          right++; coinsEarned += gain; ctx.coins(gain);
           sfx("right"); sfx("boost", "whoosh");
+          if (streak >= 2 && SD.A && SD.A.sfx && SD.A.sfx.combo) SD.A.sfx.combo(streak);
           boostT = 2.4; fovKick = 1; slowT = 0; shake = Math.max(shake, E.reduceMotion ? 0 : 0.22);
-          sparkBurst(G.x, h(rowZ) + SIGN_Y * G.sc, rowZ, 40, 7); sparkBurst(sx, h(SZ) + 1.5, SZ - 1.5, 30, 5);
-          ringBurst(sx, h(SZ - 3) + 2.2, SZ - 3, 26, 2.4, 5.5);
+          sparkBurst(G.x, h(rowZ) + SIGN_Y * G.sc, rowZ, 34, 6.2); sparkBurst(sx, h(SZ) + 0.35, SZ + 0.85, 24, 4.2);
+          ringBurst(sx, h(SZ) + 0.35, SZ + 0.85, 22, 1.9, 4.5);
           flash(0x8dff8a, 0.8);
-          say(`Yes! ${rightText}  ⭐ +2`, 1900);
+          const streakTag = streak >= 2 ? `  🔥 x${streak}` : "";
+          const ansLabel = /[a-zA-Z]/.test(rightText) ? '"' + rightText + '"' : rightText;
+          say(`Nice! ✓ ${ansLabel}${streakTag}  ⭐ +${gain}`, 1900, `Nice! ${rightText}`);
           kid.react("cheer");
+          if (roundI < ROUNDS && Math.random() < (tier.id === "peak" ? 0.85 : tier.id === "pine" ? 0.55 : 0.45)) {
+            spawnRamp(-58, U.rand(-5, 5));
+          }
         } else {
+          streak = 0;
           sfx("wrong"); sfx("splat");
           slowT = 1.7; v *= 0.7; boostT = 0; shake = 0.6;
           hopV = Math.max(hopV, 4.2);                                  // a snow-puff bump
           puffBurst(sx, h(SZ) + 0.6, SZ - 1, 30, 3.4); puffBurst(sx, h(SZ) + 0.3, SZ + 0.5, 14, 2.2);
           // the right gate pops out in front of the kid, green with a tick, so the right answer is seen
           G.fly = 0; G.fx = G.x; G.fz = rowZ;
-          holdT = 1.6; holdG = G;                                      // the camera holds on the green right gate
-          nextAskT = Math.max(nextAskT, T + 5);
+          holdT = 1.6 * a11yT; holdG = G;                                      // the camera holds on the green right gate
+          nextAskT = Math.max(nextAskT, T + 5 * a11yT);
           // teach: the skill's explain (HTML, decoded to text) shown and read aloud; no explain = name the answer
           const ex = q.explain ? plain(q.explain) : "", exSay = q.explainSay ? plain(q.explainSay) : ex;
-          if (ex) say(`Not quite. ${ex}`, Math.min(7000, 3200 + ex.length * 45), `Not quite. ${exSay}`);
-          else { say("Not quite.", 1300, "Not quite."); laterT = T + 1.2 * TS; laterText = rightText; }
+          if (ex) say(`Not quite. ${ex}`, Math.min(12000, (3200 + ex.length * 45) * a11yT), `Not quite. ${exSay}`);
+          else { say("Not quite.", 1300 * a11yT, "Not quite."); laterT = T + 1.2 * TS * a11yT; laterText = rightText; }
           kid.react("oops");
         }
         chips(); report(ok ? "right" : "wrong");
@@ -763,10 +1250,31 @@
       const plain = (x) => { const d = document.createElement("div"); d.innerHTML = String(x == null ? "" : x); return d.textContent.replace(/\s+/g, " ").trim(); };
 
       function bump(o) {
-        o.hit = true; invT = 0.7;
+        o.hit = true;
+        if (o.kind === "ramp") {
+          invT = 0.55;
+          hopV = tier.jumpV + v * 0.14;
+          boostT = Math.max(boostT, tier.id === "peak" ? 1.65 : 1.1);
+          fovKick = Math.max(fovKick, 0.85);
+          const calm = !!(E.reduceMotion || (ctx.settings && ctx.settings.calmMode));
+          trick.active = true; trick.t = 0; trick.dur = Math.max(0.65, (2 * hopV / 22) * 0.88);
+          trick.style = (trick.style + 1) % 2;
+          if (calm) { trick.spin = 0; trick.flip = -0.35; }
+          else if (tier.id === "bunny") { trick.spin = (Math.random() < 0.5 ? 1 : -1) * Math.PI * 2; trick.flip = 0; }
+          else { trick.spin = trick.style ? (Math.random() < 0.5 ? 1 : -1) * Math.PI * 2 : 0; trick.flip = trick.style ? 0 : -Math.PI * 2; }
+          if (SD.A && SD.A.sfx && SD.A.sfx.jump) SD.A.sfx.jump(); else sfx("whoosh");
+          puffBurst(sx, h(SZ) + 0.5, SZ, 12, 2.4);
+          sparkBurst(sx, h(SZ) + 0.35, SZ + 0.85, 18, 4.4);
+          kid.react("cheer");
+          return;
+        }
+        invT = 0.7;
         if (o.kind === "bump") { hopV = 5.5 + v * 0.12; sfx("whoosh"); return; }
-        v = Math.max(7, v * 0.55); knock = (sx >= o.x ? 1 : -1) * 9; shake = 0.7;
-        if (o.kind === "tree") { o.wob = 1; puffBurst(o.x, h(o.z) + 2.6 * o.s, o.z, 18, 2); }
+        const soft = o.kind === "slalom";
+        v = Math.max(7, v * (soft ? 0.72 : 0.55));
+        knock = (sx >= o.x ? 1 : -1) * (soft ? 6.5 : 9);
+        shake = soft ? 0.45 : 0.7;
+        if (o.kind === "tree" || soft) { o.wob = 1; puffBurst(o.x, h(o.z) + (soft ? 1.6 : 2.6 * o.s), o.z, 16, 2); }
         puffBurst(sx, h(SZ) + 0.5, SZ - 0.8, 12, 2.4);
         sfx("crunch"); sfx("splat", "pop");
         if (!kid.act) kid.react("oops");
@@ -777,6 +1285,7 @@
         // results framing: the card covers the right, the kid cheers on the left. The arch (its post would be cut by
         // the frame edge) goes away; the sled waits small, behind the kid and toward the middle of the course.
         finish.grp.visible = false;
+        shadow.visible = tier.id === "bunny";
         if (!mounted) {
           // Staged in the results camera's frame (Games.celebrate looks at the kid from the current camera's side, the
           // kid left of the card): both friends go to the kid's screen-left, staggered back, so nobody stands behind
@@ -789,24 +1298,42 @@
           shadow.position.set(rig.position.x, h(bz) + 0.04, bz); shadow.scale.set(0.95, 1.6, 1);
           friends.forEach((fr, i) => { const p = i ? at(3.5, 3.6) : at(1.85, 1.7); placeFriend(fr, p[0], p[1], Math.atan2(cp.x - p[0], cp.z - p[1])); });
         }
+        const lines = [
+          `${tier.icon} Slope: ${tier.name}`,
+          `Right gates: ${right} of ${ROUNDS}`
+        ];
+        if (bestStreak >= 2) lines.push(`Best streak: ${bestStreak} in a row`);
+        if (tricks > 0) lines.push(`Jump tricks: ${tricks}`);
+        lines.push(`Snowflakes caught: ${nFlakes}`, `Coins earned: ${coinsEarned}`);
         ctx.finish({
-          title: right >= 4 ? "Super sledding!" : right >= 2 ? "What a ride!" : "Nice ride!",
-          lines: [`Right gates: ${right} of ${ROUNDS}`, `Snowflakes caught: ${nFlakes}`, `Coins earned: ${coinsEarned}`],
-          coins: 0, earned: coinsEarned, score: right * 10 + nFlakes
+          title: right >= 4 ? `Super ${tier.id === "bunny" ? "sledding" : tier.id === "pine" ? "skiing" : "snowboarding"}!` : right >= 2 ? "What a ride!" : "Nice ride!",
+          lines,
+          coins: 0, earned: coinsEarned, right, total: ROUNDS, score: right * 10 + nFlakes + tricks * 3
         });
       }
 
       /* ----- the loop ----- */
       ctx.every((dt0) => {
-        if (dt0 <= 0) return;
+        if (dt0 <= 0) { if (A.rideAudio) A.rideAudio(null, 0); if (A.ambient) A.ambient(null, 0); return; }
         const dt = dt0 * TS; T += dt;
 
-        // intro countdown
+        // intro countdown / optional Slope Selector when Skis or Snowboard are owned
         if (phase === "intro") {
-          if (introStep === 0 && T > 0.2) { introStep = 1; say("Drag or use ← → to steer!", 1700, "Drag left and right to steer!"); kid.react("wave"); }
-          else if (introStep === 1 && T > 1.9) { introStep = 2; say("Ready…", 900); sfx("tick"); }
-          else if (introStep === 2 && T > 2.9) { introStep = 3; say("Set…", 900); sfx("tick"); }
-          else if (introStep === 3 && T > 3.9) { introStep = 4; say("GO! 🛷", 1100); sfx("jingle"); sfx("whoosh"); phase = "run"; report(); }
+          if (hasChoice && !HOOK) {
+            if (introStep === 0 && T > 0.2) {
+              introStep = 1;
+              say(`${tier.icon} ${tier.name} — Pick your slope or tap Go!`, 0, `${tier.name}! Pick your slope or tap Go!`);
+              kid.react("wave");
+              showSlopeSelector();
+            } else if (introStep === 1 && T >= introGoAt - 2.0) { introStep = 2; say("Ready…", 900); sfx("tick"); }
+            else if (introStep === 2 && T >= introGoAt - 1.0) { introStep = 3; say("Set…", 900); sfx("tick"); }
+            else if (introStep === 3 && T >= introGoAt) { startRunNow(); }
+          } else {
+            if (introStep === 0 && T > 0.2) { introStep = 1; say("Drag or use ← → to steer!", 1700, "Drag left and right to steer!"); kid.react("wave"); }
+            else if (introStep === 1 && T > 1.9) { introStep = 2; say("Ready…", 900); sfx("tick"); }
+            else if (introStep === 2 && T > 2.9) { introStep = 3; say("Set…", 900); sfx("tick"); }
+            else if (introStep === 3 && T > 3.9) { introStep = 4; startRunNow(); }
+          }
         }
 
         // speed
@@ -816,6 +1343,15 @@
         v += (vt - v) * Math.min(1, dt * (phase === "finish" ? 3 : vt > v ? 1.6 : 2.5));
         if (v < 0.01) v = 0;
         const dz = v * dt; dist += dz;
+        if (phase === "run") {
+          const sp01 = U.clamp(v / BOOST, 0, 1);
+          if (tier.id !== "bunny" && A.rideAudio) A.rideAudio(tier.ride, hopY > 0.2 ? 0.06 : sp01);
+          else if (A.rideAudio) A.rideAudio(null, 0);
+          if (A.ambient) A.ambient("wind", sp01 * 0.36);
+        } else {
+          if (A.rideAudio) A.rideAudio(null, 0);
+          if (A.ambient) A.ambient(null, 0);
+        }
 
         // steering
         if (phase === "run") {
@@ -829,7 +1365,28 @@
         if (sx > XMAX) { sx = XMAX; knock = Math.min(knock, 0); } else if (sx < -XMAX) { sx = -XMAX; knock = Math.max(knock, 0); }
         if (hopV !== 0 || hopY > 0) {
           hopV -= 22 * dt; hopY += hopV * dt;
-          if (hopY <= 0) { hopY = 0; if (hopV < -3) { puffBurst(sx, h(SZ) + 0.2, SZ, 8, 2); shake = Math.max(shake, 0.25); sfx("crunch"); } hopV = 0; }
+          if (hopY <= 0) {
+            hopY = 0;
+            if (trick.active) {
+              trick.active = false; trick.t = 0; tricks++;
+              const prevBucket = Math.floor(nFlakes / 5);
+              nFlakes += 2;
+              if (Math.floor(nFlakes / 5) > prevBucket) { coinsEarned++; ctx.coins(1); sfx("jingle"); }
+              coinsEarned++; ctx.coins(1);
+              if (SD.A && SD.A.sfx && SD.A.sfx.land) SD.A.sfx.land(); else sfx("crunch");
+              sparkBurst(sx, h(SZ) + 0.35, SZ + 0.85, 20, 4.4);
+              puffBurst(sx, h(SZ) + 0.25, SZ, 12, 2.6);
+              shake = Math.max(shake, E.reduceMotion ? 0 : 0.35);
+              if (rs === "idle" || rs === "after") say(tier.id === "peak" ? "Big Air Trick! 🏂 +1" : "Awesome Jump! ✨ +1", 1500);
+              chips();
+            } else if (hopV < -2.2) {
+              const runOff = tier.id === "bunny" ? 0.52 : tier.id === "pine" ? 0.20 : 0.14;
+              puffBurst(sx - runOff, h(SZ) + 0.18, SZ + 0.35, 6, 2.2); puffBurst(sx + runOff, h(SZ) + 0.18, SZ + 0.35, 6, 2.2);
+              for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1; emit(spray, sx + s * runOff, h(SZ) + 0.15, SZ + 0.4, s * U.rand(1.4, 3.6), U.rand(2.0, 4.2), U.rand(0.5, 2.5), U.rand(0.3, 0.55)); }
+              shake = Math.max(shake, 0.25); sfx("crunch");
+            }
+            hopV = 0;
+          }
         }
 
         // hill texture scroll
@@ -844,34 +1401,58 @@
         for (let i = 0; i < clusters.length; i++) {
           const c = clusters[i]; c.z += dz;
           if (c.z > CL_KILL) { c.z -= CL_SPAN; c.x = c.side * U.rand(CL_X0, CL_X1); setPatch(c.m, clusterTpl[U.randi(0, 2)]); c.m.scale.setScalar(U.rand(0.85, 1.3)); }
-          c.m.position.set(c.x, h(c.z), c.z);
+          placeCluster(c);
         }
         for (let i = 0; i < obs.length; i++) {
           const o = obs[i]; if (!o.on) continue;
           const pz = o.z; o.z += (hold && o.z < rowZ - 1) ? 0 : dz;
           if (o.z > KILL_Z) { o.on = false; o.m.visible = false; continue; }
-          const r = o.kind === "bump" ? 2.0 : 0.55 + 0.9 * o.s;
-          if (!o.hit && invT <= 0 && hopY < 0.6 && o.z >= SZ - 0.9 && pz <= SZ + 0.9 && Math.abs(sx - o.x) < r) bump(o);
+          const r = o.kind === "ramp" ? 2.1 * o.s : o.kind === "bump" ? 2.0 : o.kind === "slalom" ? 0.95 : 0.55 + 0.9 * o.s;
+          const z0 = o.kind === "ramp" ? SZ - 1.3 : SZ - 0.9, z1 = o.kind === "ramp" ? SZ + 1.1 : SZ + 0.9;
+          const maxHop = o.kind === "ramp" ? 0.9 : 0.6;
+          if (!o.hit && invT <= 0 && hopY < maxHop && o.z >= z0 && pz <= z1 && Math.abs(sx - o.x) < r) bump(o);
           const behind = o.z - SZ - 1.5;   // once past the sled, sink into the snow so nothing passes through the camera
           o.m.position.set(o.x, h(o.z) - (behind > 0 ? behind * behind * 0.12 : 0), o.z);
           if (o.wob > 0) { o.wob = Math.max(0, o.wob - dt * 0.9); o.m.rotation.z = Math.sin(T * 17) * 0.22 * o.wob; o.m.rotation.x = Math.cos(T * 13) * 0.08 * o.wob; }
         }
-        // snowflake pickups
+        // 3D crystalline snowflake pickups + soft ground drop shadows
         for (let i = 0; i < FL_N; i++) {
-          const f = fl[i], j = i * 3;
-          if (!f.on) { flakes.pos[j + 1] = -9999; continue; }
+          const f = fl[i];
+          if (!f.on) {
+            flakeD.position.set(0, -9999, 0); flakeD.rotation.set(0, 0, 0); flakeD.scale.setScalar(0); flakeD.updateMatrix();
+            flakeMesh.setMatrixAt(i, flakeD.matrix); flakeShMesh.setMatrixAt(i, flakeD.matrix);
+            continue;
+          }
           const pz = f.z; f.z += (hold && f.z < rowZ - 1) ? 0 : dz;
-          if (f.z > KILL_Z) { f.on = false; flakes.pos[j + 1] = -9999; continue; }
-          const y = h(f.z) + 1.55 + Math.sin(T * 3 + i) * 0.18;
-          if (f.z >= SZ - 1 && pz <= SZ + 1 && Math.abs(sx - f.x) < 1.25 && hopY < 2.5) {
-            f.on = false; flakes.pos[j + 1] = -9999; nFlakes++;
+          if (f.z > SZ + 3.0 || f.z > KILL_Z) {
+            f.on = false;
+            flakeD.position.set(0, -9999, 0); flakeD.scale.setScalar(0); flakeD.updateMatrix();
+            flakeMesh.setMatrixAt(i, flakeD.matrix); flakeShMesh.setMatrixAt(i, flakeD.matrix);
+            continue;
+          }
+          const gy = h(f.z), y = gy + 1.55 + (f.dy || 0) + Math.sin(T * 3 + i) * 0.16;
+          if (f.z >= SZ - 1 && pz <= SZ + 1 && Math.abs(sx - f.x) < 1.35 && Math.abs(hopY - (f.dy || 0)) < 2.2) {
+            f.on = false; nFlakes++;
+            flakeD.position.set(0, -9999, 0); flakeD.scale.setScalar(0); flakeD.updateMatrix();
+            flakeMesh.setMatrixAt(i, flakeD.matrix); flakeShMesh.setMatrixAt(i, flakeD.matrix);
             sparkBurst(f.x, y, f.z, 7, 3);
             if (nFlakes % 5 === 0) { coinsEarned++; ctx.coins(1); sfx("jingle"); } else sfx("pop");
             chips(); continue;
           }
-          flakes.pos[j] = f.x; flakes.pos[j + 1] = y; flakes.pos[j + 2] = f.z;
+          const camFade = f.z > SZ + 1.4 ? Math.max(0.01, 1 - (f.z - (SZ + 1.4)) / 1.6) : 1;
+          flakeD.position.set(f.x, y, f.z);
+          flakeD.rotation.set(0.18 * Math.sin(T * 2.0 + i), T * 2.2 + i * 0.7, 0);
+          flakeD.scale.setScalar(1.22 * camFade);
+          flakeD.updateMatrix();
+          flakeMesh.setMatrixAt(i, flakeD.matrix);
+          flakeD.position.set(f.x, gy + 0.04, f.z);
+          flakeD.rotation.set(0, 0, 0);
+          flakeD.scale.setScalar((1.0 / (1 + (f.dy || 0) * 0.22)) * camFade);
+          flakeD.updateMatrix();
+          flakeShMesh.setMatrixAt(i, flakeD.matrix);
         }
-        flakes.geo.attributes.position.needsUpdate = true;
+        flakeMesh.instanceMatrix.needsUpdate = true;
+        flakeShMesh.instanceMatrix.needsUpdate = true;
 
         // gate rounds
         if (phase === "run") {
@@ -920,7 +1501,14 @@
           if (!ended) for (const fr of friends) { const x = fr.side * 8.4, z = finish.z - 0.6; placeFriend(fr, x, z, phase === "run" ? Math.atan2(-fr.side * 0.5, 1) : Math.atan2(sx - x, -3)); }
           if (phase === "run" && finish.z >= SZ - 0.5) {
             phase = "finish"; finT = 0; tx = sx; finCut = true;
-            say("You made it! 🎉", 3500, "You made it!"); sfx("cheer");
+            if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
+            if (tier.strongBonus > 0 && right >= 3) {
+              coinsEarned += tier.strongBonus; ctx.coins(tier.strongBonus);
+              say(`You made it! ${tier.icon} Strong Run +${tier.strongBonus}! 🎉`, 3500, "You made it! Strong run bonus!");
+            } else {
+              say("You made it! 🎉", 3500, "You made it!");
+            }
+            sfx("cheer");
             for (let i = 0; i < 5; i++) sparkBurst(-8 + i * 4 + U.rand(-1, 1), h(finish.z) + 9.6, finish.z + 4.5, 22, 4);   // above the sign and behind the arch: never across the FINISH lettering
             flash(0xffe27a, 0.75);
             report("finish");
@@ -932,56 +1520,77 @@
           if (pf < 2 && finT >= 2) { kid.react("cheer"); sparkBurst(kid.root.position.x, h(SZ) + 3.3, SZ - 0.8, 30, 4); sfx("jingle"); sfx("win", "jingle"); }
           // confetti keeps falling BEHIND the arch (the sign hides it as it passes: the lettering stays clean)
           confAcc += dt * 34;
-          while (confAcc >= 1) { confAcc -= 1; const c = SPARK_C[(Math.random() * 5) | 0], cz = finish.z + Math.max(0, SZ + 6 - finish.z) * 0.45 + U.rand(1, 4.5);
+          while (confAcc >= 1) { confAcc -= 1; const c = SPARK_C[(Math.random() * SPARK_C.length) | 0], cz = finish.z + Math.max(0, SZ + 6 - finish.z) * 0.45 + U.rand(1, 4.5);
             emit(spark, U.rand(-9.5, 9.5), h(cz) + U.rand(8.5, 10.5), cz, U.rand(-0.6, 0.6), U.rand(-1.5, 0), U.rand(-0.3, 0.3), U.rand(1.8, 2.6), c[0], c[1], c[2]); }
           if (pf < 0.9 && finT >= 0.9) dismount(true);
           if (finT >= 4.2) { end(); return; }   // finish() runs exit(): touch nothing after it
         }
 
-        // particles: steady spray off the runners, a big rooster tail off the outside runner when steering
-        const steer = Math.abs(vx);
-        sprayAcc += dt * (v > 1 ? 10 + v * 2.2 + steer * 16 + (boostT > 0 ? 40 : 0) : 0);
+        // particles: lush bright-white continuous snow-spray & carved runner rooster tails
+        const steer = Math.abs(vx), sprayOff = tier.id === "bunny" ? 0.52 : tier.id === "pine" ? 0.22 : 0.16;
+        sprayAcc += dt * (v > 1 && hopY <= 0.25 ? 42 + v * 6.4 + steer * 34 + (boostT > 0 ? 72 : 0) : 0);
         while (sprayAcc >= 1) {
           sprayAcc -= 1;
-          const turning = steer > 1.5 && Math.random() < 0.75;
+          const turning = steer > 1.2 && Math.random() < 0.78;
           const s = turning ? (vx > 0 ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1);
-          const kick = turning ? steer * U.rand(0.25, 0.5) : 0, out = s * (U.rand(0.8, 2.6) + kick);
-          emit(spray, sx + s * 0.62, h(SZ) + 0.15, SZ + U.rand(-0.6, 1.2), out, U.rand(2.2, 4.4) + v * 0.05 + kick * 0.6, U.rand(0.5, 3), U.rand(0.25, 0.5) + kick * 0.04);
+          const kick = turning ? steer * U.rand(0.36, 0.68) : 0, out = s * (U.rand(1.1, 3.4) + kick);
+          emit(spray, sx + s * sprayOff, h(SZ) + 0.18, SZ + U.rand(0.15, 1.45), out, U.rand(3.2, 6.2) + v * 0.09 + kick * 0.85, U.rand(1.2, 4.2), U.rand(0.42, 0.76) + kick * 0.05);
+          if (v > 9 && Math.random() < 0.45) {
+            emit(spray, sx - s * sprayOff, h(SZ) + 0.16, SZ + U.rand(0.25, 1.25), -s * U.rand(0.8, 2.2), U.rand(2.4, 4.6) + v * 0.06, U.rand(1.1, 3.2), U.rand(0.34, 0.58));
+          }
         }
-        if (boostT > 0 && phase === "run") {   // a star trail off both runners for the whole boost
-          boostAcc += dt * 60;
-          while (boostAcc >= 1) { boostAcc -= 1; const c = SPARK_C[(Math.random() * 5) | 0], s = Math.random() < 0.5 ? -1 : 1;
-            emit(spark, sx + s * U.rand(0.5, 0.9), h(SZ) + hopY + U.rand(0.2, 1.3), SZ + U.rand(0.6, 1.4), s * U.rand(0.3, 2.2), U.rand(1, 3.2), U.rand(-3, 1), U.rand(0.45, 0.8), c[0], c[1], c[2]); }
+        powderAcc += dt * (v > 2 && hopY <= 0.25 ? 20 + v * 1.6 + steer * 12 + (boostT > 0 ? 28 : 0) : 0);
+        while (powderAcc >= 1) {
+          powderAcc -= 1;
+          const carving = steer > 1.1 && Math.random() < 0.74;
+          const s = carving ? (vx > 0 ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1);
+          const kick = carving ? steer * 0.36 : 0;
+          emit(puff, sx + s * (sprayOff + 0.08), h(SZ) + 0.24, SZ + U.rand(0.55, 1.45), s * (U.rand(0.8, 2.0) + kick), U.rand(1.5, 3.3) + kick * 0.38, U.rand(1.2, 2.8), U.rand(0.40, 0.66));
+        }
+        if ((boostT > 0 || trick.active || (hopY <= 0.25 && (steer > 1.2 || v > 10))) && phase === "run") {   // soft bright snow-dust plumes behind runners
+          boostAcc += dt * (trick.active ? 54 : boostT > 0 ? 48 : 26);
+          while (boostAcc >= 1) {
+            boostAcc -= 1;
+            const s = Math.random() < 0.5 ? -1 : 1, iceBlue = Math.random() < 0.34;
+            emit(mist, sx + s * U.rand(0.24, 0.74), h(SZ) + hopY + U.rand(0.08, 0.40), SZ + U.rand(0.65, 1.45),
+              s * U.rand(0.6, 2.2), U.rand(0.7, 2.2), U.rand(0.6, 1.8), U.rand(0.44, 0.76),
+              iceBlue ? 0.86 : 0.98, iceBlue ? 0.94 : 0.99, 1.0);
+          }
         }
         if (phase === "run" && !E.reduceMotion) {   // blowing snow low over the run, coming at the camera faster than the hill
           driftAcc += dt * v * 1.5;
           while (driftAcc >= 1) { driftAcc -= 1; const z = SZ - U.rand(12, 42), vz = v * U.rand(0.7, 1.1); emit(drift, cam.c + U.rand(-14, 14), h(z) + U.rand(0.15, 1.7), z, U.rand(-1.2, 1.2), vz * K, vz, 1.5); }
         }
-        stepPts(spray, dt, 14, v, 0.5); stepPts(puff, dt, 2.5, v, 2.2); stepPts(spark, dt, 4, v * 0.6, 1.2); stepPts(drift, dt, 0, v, 0);
-        if (mounted) stepTrail(dz, sx, hopY > 0.12); else stepTrail(dz, sx, false);
+        stepPts(spray, dt, 14, v, 0.5); stepPts(puff, dt, 2.5, v, 2.2); stepPts(mist, dt, 1.8, v, 2.0); stepPts(spark, dt, 4, v * 0.6, 1.2); stepPts(drift, dt, 0, v, 0);
+        if (mounted) stepTrail(dz, sx, hopY > 0.12, steer); else stepTrail(dz, sx, false, steer);
         stepScarf(U.clamp(v / BOOST, 0, 1));
 
-        // sled + kid
-        const roll = U.clamp(vx * 0.022, -0.22, 0.22);
-        rig.position.set(sx, h(SZ) + hopY + (phase === "intro" ? 0 : Math.sin(T * 9) * 0.02 * Math.min(1, v / CRUISE)), SZ);
-        rig.rotation.set(SLOPE - hopV * 0.015, Math.PI - U.clamp(vx * 0.03, -0.28, 0.28), roll);
+        // rider + trick arc
+        let trickSpin = 0, trickFlip = 0;
+        if (trick.active) {
+          trick.t = Math.min(1, trick.t + dt / trick.dur);
+          const u = trick.t * trick.t * (3 - 2 * trick.t);
+          trickSpin = trick.spin * u; trickFlip = trick.flip * u;
+        }
+        const roll = U.clamp(vx * 0.024, -0.24, 0.24);
+        rig.position.set(sx, h(SZ) + hopY + (phase === "intro" || hopY > 0.1 ? 0 : Math.sin(T * 9) * 0.02 * Math.min(1, v / CRUISE)), SZ);
+        rig.rotation.set(SLOPE - hopV * 0.015 + trickFlip, Math.PI - U.clamp(vx * 0.03, -0.28, 0.28) + trickSpin, roll);
         shadow.position.set(sx, h(SZ) + 0.04, SZ); shadow.scale.set(0.95 / (1 + hopY * 0.3), 1.6 / (1 + hopY * 0.3), 1);
         lean = roll * 1.05; look = -vx * 0.025; fwd = boostT > 0 ? 0.18 : slowT > 0 ? -0.08 : 0.06;
 
-        /* camera: orbits around the sled. Ride: low and close behind, pitched so the horizon sits in the top third
-           and the gates on the crest show above the kid's head. Intro: in front. Finish: straight downhill of the kid
-           looking back up (level, no apparent roll), framing the kid with the finish arch behind. */
+        /* camera: orbits around the rider. Ride: close behind, pitched down so the horizon sits in the top third,
+           with gates clearly above the kid's head and a clear downhill drop. Intro: in front. Finish: downhill looking up. */
         const sp = U.clamp((v - CRUISE) / (BOOST - CRUISE), -1, 1);
         let gA, gR, gH, gC, glx, gly, glz, rate;
-        if (phase === "intro") { gA = Math.PI * 0.9; gR = 7.2; gH = 1.5; gC = sx; glx = sx; gly = h(SZ) + 1.5; glz = SZ; rate = 3; }   // in front, looking up the hill (level)
+        if (phase === "intro") { gA = Math.PI * 0.9; gR = 6.8; gH = 1.5; gC = sx; glx = sx; gly = h(SZ) + 1.4; glz = SZ; rate = 3; }   // in front, looking up the hill (level)
         else if (phase === "finish") {
           const cx = (sx + (sx > 0 ? -1.8 : 1.8)) * 0.4;   // between the kid and the middle of the arch
           gA = Math.PI; gR = FIN_R; gH = 0.7; gC = cx; glx = cx; gly = h(SZ) + 5.3; glz = SZ + 3; rate = 0.8;   // looks a little up: the FINISH sign sits below the banner
         }
-        else { gA = 0; gR = CAM_B + Math.max(0, sp) * 1.0; gH = CAM_H - Math.max(0, sp) * 0.3; gC = sx * 0.8; glx = sx * 0.85; glz = SZ - 12; gly = h(SZ) + gH - PITCH * (gR + 12); rate = T < 5.6 ? 2.2 : 7; }
+        else { gA = 0; gR = CAM_B + Math.max(0, sp) * 0.9; gH = CAM_H + hopY * 0.45 - Math.max(0, sp) * 0.25; gC = sx * 0.8; glx = sx * 0.85; glz = SZ - 12; gly = h(SZ) + gH - PITCH * (gR + 12) + hopY * 0.25; rate = T - runStartT < 1.7 ? 2.2 : 7; }
         holdT -= dt / TS;
         if (holdT > 0 && holdG && holdG.fly >= 0 && phase === "run") {   // wrong pass: frame the green right gate (sign centred, a little higher)
-          const gp = holdG.grp.position; gC = (sx + gp.x) * 0.5; gR = CAM_B + 1.2; gH = CAM_H + 0.6;
+          const gp = holdG.grp.position; gC = (sx + gp.x) * 0.5; gR = CAM_B + 1.4; gH = CAM_H + 0.8;
           glx = gp.x; glz = gp.z; gly = gp.y + SIGN_Y * holdG.sc * 0.75; rate = 4;
         }
         const kc = 1 - Math.exp(-dt * rate);
@@ -994,40 +1603,57 @@
         camP[2] = SZ + Math.cos(cam.a) * cam.r;
         camL[0] = cl.x; camL[1] = cl.y; camL[2] = cl.z;
         E.setCamera(camP, camL, true);
-        const r = phase === "run" ? U.clamp(vx * 0.007, -0.075, 0.075) * (E.reduceMotion ? 0.3 : 1) : 0;   // the camera rolls a few degrees into the turn
+        const r = phase === "run" ? U.clamp(vx * 0.012, -0.12, 0.12) * (E.reduceMotion ? 0.3 : 1) : 0;   // dynamic camera bank into turns
         E.camera.up.set(Math.sin(r), Math.cos(r), 0);
         fovKick = Math.max(0, fovKick - dt * 1.3);
-        const fGoal = phase === "intro" ? baseFov : phase === "finish" ? 58 : U.clamp(62 + Math.max(0, v - CRUISE) / (BOOST - CRUISE) * (E.reduceMotion ? 6 : 11) + fovKick * 4, 60, 78);
+        const fGoal = phase === "intro" ? baseFov : phase === "finish" ? 58 : U.clamp(64 + Math.max(0, v - CRUISE) / (BOOST - CRUISE) * (E.reduceMotion ? 5 : 10) + fovKick * 4, 62, 78);
         fov += (fGoal - fov) * Math.min(1, dt * 4);
         if (Math.abs(E.camera.fov - fov) > 0.02) { E.camera.fov = fov; E.camera.updateProjectionMatrix(); }
-        stepStreaks(dt, phase === "run" ? Math.max(E.reduceMotion ? 0 : U.clamp((v - 9) / (CRUISE - 9), 0, 1) * 0.5, U.clamp((v - CRUISE - 1) / (BOOST - CRUISE - 3), 0, 1)) : 0);
+        const streakAmt = phase === "run" ? Math.max(E.reduceMotion ? 0 : U.clamp((v - 11) / (BOOST - 11), 0, 1) * 0.55, boostT > 0 ? U.clamp((v - CRUISE * 0.8) / (BOOST - CRUISE * 0.8), 0.35, 1) : 0, hopY > 0.4 ? 0.75 : 0) : 0;
+        stepStreaks(dt, streakAmt);
+        stepWake(dt, phase === "run" ? U.clamp((v - 10) / (BOOST - 10), 0, 1) * (boostT > 0 || hopY > 0.3 ? 1.1 : 0.75) : 0);
         stepFlash(dt);
       });
 
-      /** Kid hops off the sled and cheers beside it (toward the middle), facing the camera (finish, or leaving early). */
+      /** Kid hops off the sled (or glides to a cheer on skis/board), facing the camera (finish, or leaving early). */
       const FIN_R = 10.5;
       function dismount(cheer) {
         if (!mounted) return; mounted = false;
         kid.poseHook = null;
         E.scene.add(kid.root);
-        kid.body.rotation.set(0, 0, 0); kid.head.rotation.set(0, 0, 0);
+        kid.body.rotation.set(0, 0, 0); kid.torso.rotation.set(0, 0, 0); kid.torso.position.set(0, 0, 0); kid.head.rotation.set(0, 0, 0);
         for (let i = 0; i < 2; i++) kid.legs[i].rotation.z = 0;
         hidden.forEach((o) => { o.visible = true; });
-        const x = sx + (sx > 0 ? -1.8 : 1.8), z = SZ - 0.8;
+        const x = tier.id === "bunny" ? sx + (sx > 0 ? -1.8 : 1.8) : sx, z = SZ - 0.8;
         const fx = x * 0.4, fz = SZ - FIN_R;   // where the finish camera ends up
         kid.place(x, z, Math.atan2(fx - x, fz - z)); kid.root.position.y = h(z);
         if (cheer) { kid.react("cheer"); puffBurst(x, h(z) + 0.2, z, 8, 1.5); }
       }
 
       ctx.sledCleanup = () => {
+        if (unsubAccess) unsubAccess();
+        if (skyCloudU && prevCloudTex) skyCloudU.value = prevCloudTex;
+        if (sledCloudTex) sledCloudTex.dispose();
+        if (HOOK && HOOK.spawnRamp) delete HOOK.spawnRamp;
+        if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
+        if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
         window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKey); window.removeEventListener("blur", onBlur);
+        ctx.actions([]);
+        if (A.rideAudio) A.rideAudio(null, 0);
+        if (A.ambient) A.ambient(null, 0);
         dismount(false);   // the yard places the kid again when it opens
+        if (typeof kid.setRide === "function") try { kid.setRide(null); } catch (e) { console.error(e); }
+        kid.body.rotation.set(0, 0, 0); kid.torso.rotation.set(0, 0, 0); kid.torso.position.set(0, 0, 0); kid.head.rotation.set(0, 0, 0);
+        for (let i = 0; i < 2; i++) kid.legs[i].rotation.z = 0;
         if (scarf.m) { if (scarf.m.parent) scarf.m.parent.remove(scarf.m); scarf.g.dispose(); scarf.mat.dispose(); }
         scarf.on = false;
         E.camera.up.set(0, 1, 0); E.camera.fov = baseFov; E.camera.updateProjectionMatrix();
         E.snowAt(0, 0);
       };
     },
-    exit(ctx) { if (ctx.sledCleanup) { ctx.sledCleanup(); ctx.sledCleanup = null; } }
+    exit(ctx) {
+      if (ctx.sledCleanup) { ctx.sledCleanup(); ctx.sledCleanup = null; }
+      if (ctx.kid && typeof ctx.kid.setRide === "function") { try { ctx.kid.setRide(null); } catch (e) { console.error(e); } }
+    }
   });
 })(window.SD);

@@ -1,65 +1,142 @@
 /* Snow Day: the walkable town (bottom bar, Play card, map, emote wheel). Tokens come from style.css. */
-.town-hud{ position:fixed; z-index:25; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom,0px) + 14px); display:flex; align-items:flex-end; gap:14px; pointer-events:none; }
+.town-hud{ position:fixed; z-index:25; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom,0px) + 14px); display:flex; align-items:flex-end; gap:clamp(8px,1vw,14px); pointer-events:none; }
 .town-hud > *{ pointer-events:auto; }
-.town-gap{ flex:1; pointer-events:none; }
-.town-btn{ min-height:70px; padding:0 26px 0 16px; font-size:clamp(20px,1.6vw,26px); gap:10px; }
-.town-btn .tb-ic{ display:grid; place-items:center; width:46px; height:46px; border-radius:50%; background:rgba(255,255,255,.7); box-shadow:inset 0 0 0 3px rgba(29,43,79,.14); font-size:28px; line-height:1; }
-.emote-wrap{ position:relative; }
-.emote-wheel{ position:absolute; right:0; bottom:calc(100% + 14px); display:flex; flex-wrap:wrap; justify-content:center; gap:10px; padding:12px; width:max-content; max-width:min(800px,calc(100vw - 230px)); background:var(--paper); border:4px solid var(--ink); border-radius:28px; box-shadow:0 6px 0 var(--ink), var(--soft); animation:townRise .22s cubic-bezier(.2,1.4,.4,1) both; }
-.emote-wheel[hidden]{ display:none; }
-.emote{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; position:relative; flex:none; width:98px; height:98px; padding:0 6px; text-align:center; border-radius:50%; border:4px solid var(--ink); background:radial-gradient(circle at 50% 22%,#fff 0 38%,#e6f2ff 75%,#cfe4fb 100%); box-shadow:0 5px 0 var(--ink), var(--hi); color:var(--ink); font:800 15px/1.02 var(--display); cursor:pointer; transition:transform .09s, box-shadow .09s; }
+.town-gap{ flex:1; min-width:4px; pointer-events:none; }
+.town-btn{ min-height:70px; padding:0 clamp(14px,1.45vw,24px) 0 clamp(10px,1vw,14px); font-size:clamp(17px,1.4vw,24px); gap:clamp(7px,.7vw,10px); white-space:nowrap; }
+.town-btn .tb-ic{ display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,.7); box-shadow:inset 0 0 0 3px rgba(29,43,79,.14); font-size:26px; line-height:1; flex:none; }
+.goals-btn{ position:relative; }
+.goals-btn .badge-dot,#goalsBadge{ position:absolute; top:-7px; right:-5px; min-width:26px; height:26px; padding:0 6px; border-radius:999px; border:3px solid var(--ink); background:var(--red); color:#fff; font:700 14px/1 var(--display); display:inline-flex; align-items:center; justify-content:center; box-shadow:0 2px 0 var(--ink); pointer-events:none; animation:badge .32s cubic-bezier(.2,1.7,.4,1) both; }
+#goalsBadge[hidden]{ display:none !important; }
+.emote-wrap,.ride-wrap{ position:relative; }
+.emote-wrap{ align-self:flex-end; }
+.map-col{ display:flex; flex-direction:column; align-items:flex-end; gap:10px; }
+.jump-btn{ min-height:58px; padding:0 22px 0 14px; font-size:clamp(18px,1.45vw,23px); background:linear-gradient(180deg,#ffffff 0%,#e7f3ff 100%); }
+.jump-btn .tb-ic{ width:40px; height:40px; font-size:23px; background:rgba(255,216,74,.28); }
+.lodge-dock{ position:fixed; z-index:25; right:16px; bottom:calc(env(safe-area-inset-bottom,0px) + 14px); display:flex; align-items:flex-end; gap:clamp(8px,1vw,12px); pointer-events:none; }
+.lodge-dock > *{ pointer-events:auto; }
+.lodge-dock[hidden]{ display:none; }
+.lodge-jump{ position:fixed; z-index:25; right:16px; bottom:calc(env(safe-area-inset-bottom,0px) + 14px); }
+.lodge-jump[hidden]{ display:none; }
+.emote-wheel,.ride-wheel{ position:absolute; right:0; bottom:calc(100% + 14px); display:flex; flex-wrap:wrap; justify-content:center; gap:10px; padding:12px; width:max-content; max-width:min(800px,calc(100vw - 230px)); background:var(--paper); border:4px solid var(--ink); border-radius:28px; box-shadow:0 6px 0 var(--ink), var(--soft); animation:townRise .22s cubic-bezier(.2,1.4,.4,1) both; }
+.emote-wheel[hidden],.ride-wheel[hidden]{ display:none; }
+.ride-wheel{ display:grid; grid-template-columns:repeat(2,auto); justify-items:stretch; max-width:min(520px,calc(100vw - 32px)); right:-8px; }
+.town-hud > .ride-wrap:first-child .ride-wheel,.town-hud > #closetBtn + .ride-wrap .ride-wheel{ left:0; right:auto; }
+.ride-opt{ display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:58px; padding:8px 16px; border-radius:999px; border:3px solid var(--ink); background:radial-gradient(circle at 50% 22%,#fff 0 42%,#e6f2ff 82%,#cfe4fb 100%); box-shadow:0 4px 0 var(--ink), var(--hi); color:var(--ink); font:600 18px/1.15 var(--display); white-space:nowrap; cursor:pointer; transition:transform .09s, box-shadow .09s; }
+.ride-opt span{ font-size:24px; line-height:1; }
+.ride-opt[aria-pressed="true"]{ background:radial-gradient(circle at 50% 22%,#fff 0 36%,#d6f7e3 75%,#9ee8bc 100%); box-shadow:0 4px 0 var(--ink), 0 0 0 3px rgba(47,191,91,.35); }
+.ride-opt:active{ transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
+.ride-shop-hint{ grid-column:1 / -1; background:radial-gradient(circle at 50% 22%,#fff 0 38%,#fff3cf 78%,#ffe082 100%); font-size:16px; min-height:50px; padding:6px 14px; }
+.emote{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; position:relative; flex:none; width:98px; height:98px; padding:0 6px; text-align:center; border-radius:50%; border:3px solid var(--ink); background:radial-gradient(circle at 50% 22%,#fff 0 38%,#e6f2ff 75%,#cfe4fb 100%); box-shadow:0 4px 0 var(--ink), var(--hi); color:var(--ink); font:600 15px/1.05 var(--display); cursor:pointer; transition:transform .09s, box-shadow .09s; }
 .emote span{ font-size:32px; line-height:1; }
 .emote.locked{ filter:grayscale(.85); opacity:.72; }
-.emote .em-lock{ position:absolute; right:-6px; top:-6px; padding:2px 7px; border-radius:999px; border:3px solid var(--ink); background:var(--sun); font:800 13px var(--display); font-style:normal; }
+.emote .em-lock{ position:absolute; right:-6px; top:-6px; padding:2px 7px; border-radius:999px; border:2.5px solid var(--ink); background:var(--sun); font:600 13px var(--display); font-style:normal; }
 
-/* Screen pins for the five games: under the top bar, an arrow at the screen edge when the place is out of view */
+/* Screen pins for the five games: docked cleanly to safe edges with frosted dark-navy pill framing */
 .town-pins{ position:fixed; inset:0; z-index:20; pointer-events:none; overflow:hidden; }
-.town-pin{ position:absolute; left:0; top:0; width:64px; height:64px; padding:0; border:0; background:none; opacity:0; pointer-events:none; cursor:pointer; will-change:transform,opacity; -webkit-tap-highlight-color:transparent; }
+.town-pin{ position:absolute; left:0; top:0; width:46px; height:46px; padding:4px; border-radius:999px; border:2.5px solid rgba(224,238,255,.64); background:rgba(18,30,62,.88); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); box-shadow:0 4px 12px rgba(14,24,52,.42), inset 0 1px 0 rgba(255,255,255,.24); opacity:0; pointer-events:none; cursor:pointer; will-change:transform,opacity; -webkit-tap-highlight-color:transparent; }
 .town-pin.on{ pointer-events:auto; }
-.town-pin .tp-ic{ position:absolute; inset:0; display:grid; place-items:center; border-radius:50%; border:4px solid var(--ink); background:radial-gradient(circle at 50% 24%,#fff 0 34%,var(--pc,#fff) 135%); box-shadow:0 4px 0 var(--ink), var(--soft); font-size:clamp(26px,3.4vh,38px); line-height:1; }
-.town-pin .tp-ar{ position:absolute; left:50%; top:50%; width:0; height:0; margin:-10px 0 0 -8px; border-left:16px solid var(--ink); border-top:10px solid transparent; border-bottom:10px solid transparent; transform-origin:8px 10px; }
+.town-pin .tp-ic{ position:absolute; inset:4px; display:grid; place-items:center; border-radius:50%; border:2.5px solid rgba(255,255,255,.8); background:radial-gradient(circle at 50% 24%,#fff 0 38%,var(--pc,#fff) 135%); box-shadow:inset 0 -2px 0 rgba(20,32,66,.18); font-size:clamp(18px,2.2vh,24px); line-height:1; }
+.town-pin .tp-ar{ position:absolute; left:50%; top:50%; width:0; height:0; margin:-6.5px 0 0 -5px; border-left:10px solid #ffd859; border-top:6.5px solid transparent; border-bottom:6.5px solid transparent; transform-origin:5px 6.5px; filter:drop-shadow(0 1px 2px rgba(14,24,52,.75)); }
 .emote:active{ transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
+
+/* High-contrast dark alpine-navy toast pill so messages stay crisp over bright sky & snow */
+#toast.toast{ background:#18264c; color:#ffffff; border:3px solid #ffd859; box-shadow:0 5px 0 rgba(12,20,44,.58), 0 10px 24px rgba(14,24,54,.44); text-shadow:0 1px 2px rgba(0,0,0,.6); }
 
 /* Play card: sits low so the kid and the entrance stay in view */
 .town-card{ position:fixed; z-index:26; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 104px); transform:translateX(-50%); width:min(760px,calc(100vw - 32px)); display:flex; align-items:center; gap:18px; padding:18px 22px; animation:townRise .3s cubic-bezier(.2,1.4,.4,1) both; }
 .town-card[hidden]{ display:none; }
 .tc-icon{ flex:none; display:grid; place-items:center; width:96px; height:96px; border-radius:50%; border:4px solid var(--ink); background:radial-gradient(circle at 50% 25%,#fff,var(--ice) 70%,var(--ice-2)); box-shadow:0 5px 0 var(--ink), var(--hi); font-size:54px; line-height:1; }
 .tc-text{ flex:1; min-width:0; text-align:left; }
-.tc-text h2{ margin:0; font:800 clamp(26px,2.4vw,36px)/1.1 var(--display); color:var(--ink); }
-.tc-text p{ margin:6px 0 0; font:700 clamp(18px,1.5vw,22px)/1.25 var(--read); color:#33426b; }
+.tc-text h2{ margin:0; font:700 clamp(26px,2.4vw,36px)/1.12 var(--display); color:var(--ink); }
+.tc-text p{ margin:6px 0 0; font:400 clamp(18px,1.5vw,22px)/1.28 var(--read); letter-spacing:.01em; color:#33426b; }
 .tc-btns{ flex:none; display:flex; align-items:center; gap:14px; }
 .tc-btns .btn.green{ min-width:150px; min-height:78px; font-size:clamp(26px,2.2vw,32px); }
 @keyframes townRise{ from{ opacity:0; transform:translate(var(--tx,0),18px) scale(.96); } to{ opacity:1; transform:translate(var(--tx,0),0) scale(1); } }
 .town-card{ --tx:-50%; }
 
-/* Map */
-.town-map{ width:min(1180px,100%); max-height:100%; padding:16px 20px 20px; display:flex; flex-direction:column; gap:10px; animation:townRise .3s cubic-bezier(.2,1.4,.4,1) both; }
+/* Map (expanded looping village viewBox 240 x 162) */
+#townMap.screen.dim{ background:rgba(16,26,52,.72); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+.town-map{ width:min(1180px,100%,calc((100vh - 170px) * 240 / 162 + 48px)); max-height:100%; padding:16px 20px 20px; display:flex; flex-direction:column; gap:10px; animation:townRise .3s cubic-bezier(.2,1.4,.4,1) both; }
 .tm-head{ display:flex; align-items:center; justify-content:space-between; }
-.tm-head h2{ margin:0 0 0 6px; font:800 clamp(26px,2.6vw,38px) var(--display); color:var(--ink); }
-.tm-art{ position:relative; width:100%; aspect-ratio:92/62; max-height:calc(100vh - 170px); margin:0 auto; border:4px solid var(--ink); border-radius:22px; overflow:hidden; background:#cfe1f6; }
+.tm-head h2{ margin:0 0 0 6px; font:700 clamp(26px,2.6vw,38px) var(--display); color:var(--ink); }
+.tm-art{ position:relative; width:100%; aspect-ratio:240/162; max-height:calc(100vh - 170px); margin:0 auto; border:4px solid var(--ink); border-radius:22px; overflow:hidden; background:#cfe1f6; box-shadow:inset 0 0 0 3px rgba(255,255,255,.6), 0 6px 14px rgba(22,40,92,.18); }
 .tm-art svg{ position:absolute; inset:0; width:100%; height:100%; display:block; }
-.tm-spot{ position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:4px; padding:0; border:0; background:none; cursor:pointer; color:var(--ink); }
-.tm-ic{ display:grid; place-items:center; width:clamp(64px,5.6vw,84px); height:clamp(64px,5.6vw,84px); border-radius:50%; border:4px solid var(--ink); background:radial-gradient(circle at 50% 22%,#fff 0 38%,#fff3cf 75%,var(--sun) 100%); box-shadow:0 5px 0 var(--ink), var(--soft); font-size:clamp(32px,3.4vw,50px); line-height:1; transition:transform .09s, box-shadow .09s; }
+.tm-spot{ position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:3px; padding:0; border:0; background:none; cursor:pointer; color:var(--ink); isolation:isolate; z-index:2; }
+.tm-ic{ position:relative; display:grid; place-items:center; width:clamp(50px,min(4.6vw,8vh),76px); height:clamp(50px,min(4.6vw,8vh),76px); border-radius:50%; border:4px solid var(--ink); background:radial-gradient(circle at 50% 22%,#fff 0 38%,#fff3cf 75%,var(--sun) 100%); box-shadow:0 4px 0 var(--ink), 0 9px 12px rgba(22,40,92,.28); font-size:clamp(26px,min(2.8vw,4.9vh),46px); line-height:1; transition:transform .09s, box-shadow .09s; }
 .tm-spot:active .tm-ic{ transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
-.tm-lb{ padding:3px 12px; border-radius:999px; background:var(--ink); color:#fff; font:800 clamp(14px,1.25vw,19px) var(--display); white-space:nowrap; }
-.tm-spot.new .tm-ic::after{ content:"New!"; position:absolute; top:-10px; right:-18px; padding:2px 9px; border-radius:999px; border:3px solid var(--ink); background:var(--red); color:#fff; font:800 14px var(--display); }
-.tm-spot{ isolation:isolate; } .tm-spot .tm-ic{ position:relative; }
-.tm-spot{ z-index:2; }
+.tm-lb{ padding:2px 10px; border-radius:999px; background:var(--ink); color:#fff; font:600 clamp(13px,min(1.15vw,2.1vh),19px) var(--display); white-space:nowrap; box-shadow:0 3px 6px rgba(22,40,92,.25); }
+.tm-spot.new .tm-ic::after{ content:"New!"; position:absolute; top:-8px; right:-12px; padding:1px 7px; border-radius:999px; border:2.5px solid var(--ink); background:var(--red); color:#fff; font:600 12.5px var(--display); box-shadow:0 2px 4px rgba(22,40,92,.28); }
+.tm-spot.st-locked .tm-ic{ background:radial-gradient(circle at 50% 24%,#f2f6fb 0 38%,#cfdbe9 78%,#aebfd4 100%); border-color:#5a6b8a; color:#526382; filter:saturate(.32); box-shadow:0 3px 0 #5a6b8a, 0 6px 10px rgba(22,40,92,.18); }
+.tm-spot.st-locked .tm-lb{ background:#526382; color:#eef4fc; }
 .tm-you{ z-index:1; position:absolute; transform:translate(-50%,-50%); width:clamp(40px,3.6vw,54px); height:clamp(40px,3.6vw,54px); border-radius:50%; border:4px solid var(--red); background:#fff; box-shadow:0 0 0 4px rgba(255,255,255,.85), 0 4px 10px rgba(22,40,92,.35); overflow:hidden; pointer-events:none; animation:tmPulse 1.6s ease-in-out infinite; }
 .tm-you img{ width:100%; height:100%; display:block; }
 @keyframes tmPulse{ 50%{ box-shadow:0 0 0 9px rgba(217,58,72,.25), 0 4px 10px rgba(22,40,92,.35); } }
 
-@media (max-height:760px){ .town-btn{ min-height:62px; } .town-card{ bottom:calc(env(safe-area-inset-bottom,0px) + 90px); padding:12px 18px; } .tc-icon{ width:78px; height:78px; font-size:44px; } .emote{ width:86px; height:86px; font-size:13.5px; } .emote span{ font-size:27px; } }
-@media (max-width:760px){ .town-btn{ padding:0 14px 0 8px; font-size:18px; } .town-card{ flex-wrap:wrap; justify-content:center; } .tc-text{ flex-basis:60%; } }
-@media (prefers-reduced-motion:reduce){ .town-card,.town-map,.emote-wheel,.tm-you{ animation:none; } }
+@media (max-height:760px){ .town-btn{ min-height:60px; padding:0 clamp(12px,1.2vw,20px) 0 clamp(8px,.8vw,12px); font-size:clamp(16px,1.3vw,22px); } .town-btn .tb-ic{ width:38px; height:38px; font-size:22px; } .map-col{ gap:6px; } .jump-btn{ min-height:46px; padding:0 16px 0 10px; font-size:17px; } .jump-btn .tb-ic{ width:34px; height:34px; font-size:19px; } .town-card{ bottom:calc(env(safe-area-inset-bottom,0px) + 90px); padding:12px 18px; } .tc-icon{ width:78px; height:78px; font-size:44px; } .emote{ width:86px; height:86px; font-size:13.5px; } .emote span{ font-size:27px; } .ride-opt{ min-height:50px; padding:6px 13px; font-size:16px; } .ride-opt span{ font-size:21px; } }
+@media (max-width:760px){ .town-hud{ gap:8px; } .town-btn{ padding:0 12px 0 8px; font-size:16px; } .town-btn .tb-ic{ width:34px; height:34px; font-size:19px; } .map-col{ gap:6px; } .jump-btn{ min-height:46px; padding:0 14px 0 10px; font-size:16px; } .jump-btn .tb-ic{ width:32px; height:32px; font-size:18px; } .emote-wheel{ right:0; } .town-card{ flex-wrap:wrap; justify-content:center; } .tc-text{ flex-basis:60%; } }
+@media (prefers-reduced-motion:reduce){ .town-card,.town-map,.emote-wheel,.ride-wheel,.tm-you,.ride-opt,.yard-spot-card,.pet-var-btn,.ride-paint-btn,.lookup-btn,.ride-paints{ animation:none; transition:none; } }
+
+/* Prestige secret mount card polish (Rides shop) */
+.ride.is-prestige{ background:linear-gradient(180deg,#fffef4 0%,#fff2c2 62%,#ffe184 100%); border-color:#b87400; box-shadow:0 3px 0 #8a5200, 0 0 18px rgba(255,204,64,.48), var(--hi); }
+.ride.is-prestige .ride-step{ background:linear-gradient(180deg,#fff5b8,#ffbe2e); }
+.ride.is-prestige .ride-unlock{ background:linear-gradient(180deg,#fff6cc,#ffe178); border-color:#b87400; color:#6d4200; }
+.ride.is-prestige.st-on .ride-unlock,.ride.is-prestige.st-owned .ride-unlock{ background:linear-gradient(180deg,#e8fbe8,#c6f2d4); border-color:var(--green); color:#17663b; }
 
 /* FIX4-TOWN (R4 #12): the emote wheel is a two-column stack above the Emote button, off to the right: it never covers the kid */
 .emote-wheel{ display:grid; grid-template-columns:repeat(2,auto); justify-items:center; max-width:none; right:-8px; }
-@media (max-height:620px){ .emote-wheel{ grid-template-columns:repeat(3,auto); } }
-@media (max-height:460px){ .emote-wheel{ grid-template-columns:repeat(4,auto); } }
-/* FIX4-TOWN (R4 #13): the map panel hugs the map (no empty side bands, so the pins sit exactly on their places); smaller pins with a soft shadow */
-.town-map{ width:min(1180px,100%,calc((100vh - 170px) * 92 / 62 + 48px)); }
-.tm-art{ box-shadow:inset 0 0 0 3px rgba(255,255,255,.6), 0 6px 14px rgba(22,40,92,.18); }
-.tm-ic{ width:clamp(50px,min(4.6vw,8vh),76px); height:clamp(50px,min(4.6vw,8vh),76px); font-size:clamp(26px,min(2.8vw,4.9vh),46px); box-shadow:0 4px 0 var(--ink), 0 9px 12px rgba(22,40,92,.28); }
-.tm-lb{ font-size:clamp(13px,min(1.15vw,2.1vh),19px); padding:2px 10px; box-shadow:0 3px 6px rgba(22,40,92,.25); }
-.tm-spot{ gap:3px; }
+@media (max-width:760px){ .emote-wheel{ right:0; } }
+@media (max-height:620px){ .emote-wheel,.ride-wheel{ grid-template-columns:repeat(3,auto); } }
+@media (max-height:460px){ .emote-wheel,.ride-wheel{ grid-template-columns:repeat(4,auto); } }
+
+/* Santa Flyover Look Up button */
+.btn.sun,.lookup-btn{ background:linear-gradient(180deg,#fff3a8 0%,#ffd23f 52%,#f3a615 100%); color:var(--ink); border-color:var(--ink); box-shadow:0 6px 0 var(--ink), 0 0 20px rgba(255,210,63,.65), var(--hi), inset 0 -5px 0 rgba(150,86,0,.18); }
+.lookup-btn{ min-height:66px; padding:0 24px; font-size:clamp(20px,1.7vw,26px); animation:lookupPulse 1.35s ease-in-out infinite; }
+.lookup-btn[hidden]{ display:none !important; }
+@keyframes lookupPulse{
+  0%,100%{ transform:scale(1); box-shadow:0 6px 0 var(--ink), 0 0 14px rgba(255,210,63,.55), var(--hi), inset 0 -5px 0 rgba(150,86,0,.18); }
+  50%{ transform:scale(1.06); box-shadow:0 6px 0 var(--ink), 0 0 28px rgba(255,220,90,.95), 0 0 0 6px rgba(255,218,88,.35), var(--hi), inset 0 -5px 0 rgba(150,86,0,.18); }
+}
+@media (max-width:960px){
+  .lookup-btn{ position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 92px); transform:translateX(-50%); z-index:26; }
+  @keyframes lookupPulse{
+    0%,100%{ transform:translateX(-50%) scale(1); }
+    50%{ transform:translateX(-50%) scale(1.06); }
+  }
+}
+
+/* Yard / Porch Spot Customizer modal */
+#yardSpotModal.screen.dim{ background:rgba(16,26,52,.66); -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px); }
+.yard-spot-card{ width:min(840px,100%); max-height:88vh; padding:18px 22px 22px; display:flex; flex-direction:column; gap:10px; animation:townRise .26s cubic-bezier(.2,1.4,.4,1) both; }
+.ys-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.ys-head h2{ margin:0 0 0 4px; font:700 clamp(24px,2.4vw,34px)/1.12 var(--display); color:var(--ink); }
+.ys-hint{ margin:0 0 2px 4px; font:600 clamp(15px,1.25vw,18px)/1.25 var(--read); color:#355182; background:linear-gradient(180deg,#eef7ff,#dceeff); border:2px solid rgba(29,43,79,.16); border-radius:16px; padding:7px 14px; align-self:flex-start; }
+.ys-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(clamp(220px,22vw,280px),1fr)); gap:12px; overflow:auto; padding:4px 2px 6px; }
+
+/* Inline pet breed/color variants & free snowmobile paint swatches */
+.pet-vars{ display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+.pet-var-btn{ display:inline-flex; align-items:center; justify-content:flex-start; gap:6px; min-height:30px; padding:3px 10px 3px 5px; border:2px solid var(--ink); border-radius:999px; background:#fff; color:var(--ink); font:600 12.5px/1.1 var(--display); cursor:pointer; box-shadow:0 2px 0 var(--ink); transition:transform .08s, box-shadow .08s, background .12s; }
+.pet-var-btn > span:last-child{ white-space:nowrap; }
+.pet-var-btn:active{ transform:translateY(2px); box-shadow:none; }
+.pet-var-btn[aria-pressed="true"]{ background:linear-gradient(180deg,#eef6ff,#d6e9ff); border-color:#2b6cb0; box-shadow:0 2px 0 #1d4e89, 0 0 0 2px rgba(255,210,63,.55); }
+.pet-var-dot{ position:relative; display:inline-grid; place-items:center; width:16px; height:16px; border-radius:50%; border:2px solid var(--ink); flex:none; }
+.pet-var-btn[aria-pressed="true"] .pet-var-dot{ border-color:#1d4e89; box-shadow:0 0 0 2px #fff, 0 0 0 3.5px #2b6cb0; }
+.pet-var-btn[aria-pressed="true"] .pet-var-dot::after{ content:"✓"; font:800 10px/1 sans-serif; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.9), 0 0 2px #000; }
+
+.ride.has-paints{ flex-wrap:wrap; align-items:center; }
+.ride-paints{ flex:1 0 100%; display:flex; flex-direction:column; gap:6px; margin-top:4px; padding:8px 10px 9px; border-top:2px dashed rgba(29,43,79,.18); border-radius:16px; background:rgba(255,255,255,.58); }
+.ride-paints.is-highlight{ background:linear-gradient(180deg,#fffbe0,#fff0ad); box-shadow:inset 0 0 0 2px #f2a900; animation:paintGlow 1.1s ease-in-out 3; }
+@keyframes paintGlow{ 50%{ box-shadow:inset 0 0 0 2px #f2a900, 0 0 16px rgba(255,204,64,.7); } }
+.rp-lbl{ font:600 clamp(13px,1.05vw,15px)/1.2 var(--display); color:var(--ink); }
+.rp-row{ display:flex; flex-wrap:wrap; gap:7px; }
+.ride-paint-btn{ display:inline-flex; align-items:center; gap:7px; min-height:36px; padding:3px 12px 3px 6px; border:2px solid var(--ink); border-radius:999px; background:#fff; color:var(--ink); font:600 clamp(12.5px,1vw,14.5px)/1.1 var(--display); cursor:pointer; box-shadow:0 2px 0 var(--ink); transition:transform .08s, box-shadow .08s, background .12s; }
+.ride-paint-btn:active{ transform:translateY(2px); box-shadow:none; }
+.ride-paint-btn[aria-pressed="true"]{ background:linear-gradient(180deg,#eef6ff,#d6e9ff); border-color:#2b6cb0; box-shadow:0 2px 0 #1d4e89, 0 0 0 2px rgba(255,210,63,.55); }
+.rp-swatch{ position:relative; display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; border:2px solid var(--ink); flex:none; box-shadow:inset 0 2px 0 rgba(255,255,255,.45); }
+.ride-paint-btn[aria-pressed="true"] .rp-swatch{ border-color:#1d4e89; box-shadow:0 0 0 2px #fff, 0 0 0 3.5px #2b6cb0; }
+.ride-paint-btn[aria-pressed="true"] .rp-swatch::after{ content:"✓"; font:800 11px/1 sans-serif; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.9), 0 0 2px #000; }
+
+/* Boutique polish: soft alpine-blue + gold equipped card glow, calm With You pill & bottom scroll cue */
+.shop-pic{ background:linear-gradient(180deg,#b8d3f0,#dceafa); }
+.shop-card.st-on{ background:linear-gradient(180deg,#f3f8ff,#e3efff); border-color:#2b6cb0; outline:none; box-shadow:0 3px 0 #1e4b85, 0 0 0 3px rgba(255,210,63,.55), 0 6px 14px rgba(43,108,176,.18); }
+.shop-tag.on.pet-with-you{ background:linear-gradient(180deg,#eef6ff,#cfe3fc); color:#19386b; border-color:#2b6cb0; box-shadow:0 2px 0 #1d4e89, 0 0 0 2px rgba(255,210,63,.45); text-shadow:none; }
+#cpages{ -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 10px,#000 calc(100% - 24px),transparent 100%); mask-image:linear-gradient(to bottom,transparent 0,#000 10px,#000 calc(100% - 24px),transparent 100%); }

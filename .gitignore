@@ -1,3 +1,4 @@
 shots/review/
 *.log
 dist/
+__pycache__/

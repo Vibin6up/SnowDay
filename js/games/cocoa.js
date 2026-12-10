@@ -1,21 +1,36 @@
 /* Mini-game: Hot Cocoa Stand.  Spec: DESIGN.md "Game 5: Hot Cocoa Stand" and DESIGN_v2 "Game 5".
-   Question pattern: ORDERS. A shift of 8 customers. Each walks up with an order bubble (read aloud); the order is a question.
+   Question pattern: ORDERS. A shift of 8 customers (including 1-2 VIP customers wearing golden crown/scarf/star glasses).
+   Each walks up with an order bubble (read aloud); the order is a question.
    - Pick the mug: answers hang on tags under mugs on the counter; tap the right one (every skill, always for ELA).
    - Build it: when the right answer is a whole number 1-20, tap marshmallows into the big cup, then "Serve".
-   Right: the kid slides the mug over, the customer drinks, hops (hearts; the line claps) and drops a +2 coin tip into the
-   tip jar on the counter (the jar fills over the shift; the coins then fly to the HUD).
-   Wrong: "Hmm, I ordered ___", the right mug glows, the customer still gets it and leaves smiling (no tip).
+   Right: the kid garnishes the mug with Whipped Cream + a Candy Cane (steam puff + pour), slides it over, the customer
+   drinks, hops (hearts; the line claps) and drops coins into the tip jar (+2 base, +4 VIP double tip, +1 bonus at 3+ streak).
+   Wrong: "Hmm, I ordered ___", resets streak, the right mug glows, the customer still gets plain cocoa smiling (no tip).
    Performance: all static scenery is merged into ONE vertex-colored mesh; answer tags share one canvas atlas;
-   marshmallows are one InstancedMesh per cup; steam, hearts and string lights are Points; the warm light pools are one
-   mesh; pines are S.forest. Busiest moment (12-04 FIX5, high tier): ~81 draw calls / ~55k triangles (tree line, fences, ten-frame tray). Customers come from a pool of 4
-   SD.Kid instances (one at the counter, two in line, one walking off; full detail: {lod:1} looks faceted this close; afro hair skipped: it reads as a giant tilted dome from the side). No allocations per frame.
-   Answer tags and the order bubble use SDDigits/Andika 700 (Sniglet's 5/S and I/0 look alike). Wrong pick: cross badge on its tag;
-   right mug: green (#2f8a57) glow + tick badge. Skill explains are HTML: decoded to text, then escaped once. */
+   marshmallows are one InstancedMesh per cup; Whipped Cream + Candy Cane toppers share cached merged geometry (0-2 calls);
+   steam, hearts and string lights are Points; the warm light pools are one mesh; pines are S.forest.
+   Busiest moment: <85 draw calls (well under 95 Chromebook budget). Customers come from a pool of 4 SD.Kid instances
+   (HAIR_OK skips oversized styles like afro/puffs/fade; "bob" is safe). No allocations per frame.
+   Test hook (harmless when unset): window.SD_COCOA_TEST = { time, vip, auto } -> writes .state, exposes .where/.answer. */
 (function (SD) {
   "use strict";
-  const SHIFT = 8, TIP = 2, MAX_BUILD = 20;
+  const SHIFT = 8, TIP = 2, TIP_MAX = 4, VIP_TIP = 4, VIP_TIP_MAX = 7, STREAK_BONUS = 1, MAX_BUILD = 20;
   const MUG_COLORS = [0xd93a48, 0x3f8fe0, 0xf2b21b, 0x3fa56b, 0x9b5fd0, 0xff7f3f];
   const NAMES = ["Maya", "Leo", "Ava", "Sam", "Zoe", "Max", "Lily", "Noah", "Ella", "Omar", "Ruby", "Finn", "Nia", "Jack", "Ivy", "Theo", "Rosa", "Ben", "Kai", "Mila"];
+  const THANKS_LINES = [
+    "Yum! This is the best cocoa ever!",
+    "Mmm, so warm and chocolaty! Thank you!",
+    "Woohoo! Marshmallows and whipped cream, my favorite!",
+    "Delicious! You make amazing hot cocoa!",
+    "Thank you so much! That hit the spot!",
+    "So cozy and sweet! Best cocoa stand in town!",
+    "Ooh, yummy! Thanks a bunch!",
+    "Best winter treat ever! Thank you!",
+    "Mmm! Warm, creamy, and perfect!",
+    "Yay! Thank you for the awesome cocoa!",
+    "Scrumptious! You’re a cocoa superstar!",
+    "Ooh, this tastes like a snow day hug! Thanks!"
+  ];
   // layout (world units; the counter runs along x, customers stand at its right end)
   const COUNTER_Y = 1.08, MUG_Z = 0.12, TAG_Z = 0.565, TAG_Y = 0.47, TAG_W = 1.12, TAG_H = 0.8;
   const SLOT_CX = -0.45, SLOT_GAP = 1.28, SERVE_X = 1.95, CUP_X = 1.2, BOWL_X = -1.45;   // cup right of the kid: its count bubble never covers the kid
@@ -206,6 +221,93 @@
       return B.build();
     });
   }
+  /** Add a striped red-and-white peppermint candy cane into a merger builder. */
+  function addCandyCane(THREE, B, M, x, y, z, rx, ry, rz, scale) {
+    const base = M(x, y, z, rx, ry, rz, scale, scale, scale);
+    const pts = [];
+    for (let i = 0; i <= 4; i++) pts.push(new THREE.Vector3(0, i * 0.06, 0));
+    const R = 0.068;
+    for (let i = 1; i <= 6; i++) {
+      const a = Math.PI - (i / 6) * Math.PI;
+      pts.push(new THREE.Vector3(R + Math.cos(a) * R, 0.24 + Math.sin(a) * R, 0));
+    }
+    const up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), mid = new THREE.Vector3();
+    const q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), segM = new THREE.Matrix4();
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], col = i % 2 ? 0xfff8f0 : 0xd93a48;
+      dir.subVectors(b, a);
+      const len = dir.length();
+      dir.normalize();
+      mid.addVectors(a, b).multiplyScalar(0.5);
+      q.setFromUnitVectors(up, dir);
+      segM.compose(mid, q, s1);
+      B.add(new THREE.CylinderGeometry(0.025, 0.025, len * 1.06, 8), col, segM, base, false);
+      if (i >= 4) B.add(new THREE.SphereGeometry(0.0255, 6, 5), col, M(b.x, b.y, b.z), base, false);
+    }
+  }
+  /** Add a 3-tier whipped cream swirl with festive sprinkles into a merger builder. */
+  function addWhipSwirl(THREE, B, M, cx, cy, cz, scale) {
+    const base = M(cx, cy, cz, 0, 0, 0, scale, scale, scale);
+    B.add(new THREE.TorusGeometry(0.135, 0.066, 7, 14), 0xf2ebe2, M(0, 0.032, 0, Math.PI / 2), base, false);
+    B.add(new THREE.TorusGeometry(0.092, 0.054, 7, 14), 0xfffaf2, M(0.008, 0.092, 0.006, Math.PI / 2 + 0.08), base, false);
+    B.add(new THREE.SphereGeometry(0.068, 10, 7), 0xffffff, M(0, 0.148, 0), base, false);
+    B.add(new THREE.ConeGeometry(0.05, 0.105, 8), 0xffffff, M(0.008, 0.215, 0.008, 0, 0, -0.28), base, false);
+    const spCol = [0xd93a48, 0x3fa56b, 0xffcf4a];
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.05 + 0.3, r = i % 2 ? 0.145 : 0.105, y = i % 2 ? 0.075 : 0.13;
+      B.add(new THREE.BoxGeometry(0.022, 0.012, 0.044), spCol[i % 3], M(Math.cos(a) * r, y, Math.sin(a) * r, 0.35, a, 0.25), base, false);
+    }
+  }
+  /** Merged whipped cream + candy cane topper for standard pick-mode mugs (1 draw call). */
+  function pickTopGeo(ctx) {
+    const THREE = ctx.THREE;
+    return ctx.E.geo("co.picktop", () => {
+      const B = merger(THREE), M = B.M;
+      addWhipSwirl(THREE, B, M, 0, 0.485, 0, 1.05);
+      addCandyCane(THREE, B, M, -0.14, 0.45, -0.05, -0.12, -0.35, 0.26, 0.92);
+      return B.build();
+    });
+  }
+  /** Merged whipped cream rosette + candy cane topper for big build-mode cups (clear of marshmallows, 1 draw call). */
+  function cupTopGeo(ctx) {
+    const THREE = ctx.THREE;
+    return ctx.E.geo("co.cuptop", () => {
+      const B = merger(THREE), M = B.M;
+      addWhipSwirl(THREE, B, M, -0.23, 0.665, 0.21, 0.72);
+      addCandyCane(THREE, B, M, -0.29, 0.61, -0.11, -0.1, -0.3, 0.28, 1.28);
+      return B.build();
+    });
+  }
+  /** Slender angled striped peppermint straw with a gentle top bend toward the customer's mouth (1 draw call). */
+  function strawGeo(ctx) {
+    const THREE = ctx.THREE;
+    return ctx.E.geo("co.straw", () => {
+      const B = merger(THREE), M = B.M;
+      const pts = [
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0.012, 0.08, -0.012),
+        new THREE.Vector3(0.024, 0.16, -0.024),
+        new THREE.Vector3(0.036, 0.24, -0.036),
+        new THREE.Vector3(0.044, 0.31, -0.05),
+        new THREE.Vector3(0.04, 0.355, -0.085),
+        new THREE.Vector3(0.032, 0.378, -0.13)
+      ];
+      const up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), mid = new THREE.Vector3();
+      const q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), segM = new THREE.Matrix4();
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], col = i % 2 ? 0xfff8f0 : 0xd93a48;
+        dir.subVectors(b, a);
+        const len = dir.length();
+        dir.normalize();
+        mid.addVectors(a, b).multiplyScalar(0.5);
+        q.setFromUnitVectors(up, dir);
+        segM.compose(mid, q, s1);
+        B.add(new THREE.CylinderGeometry(0.017, 0.017, len * 1.08, 8), col, segM, null, false);
+        if (i >= 3) B.add(new THREE.SphereGeometry(0.0175, 6, 5), col, M(b.x, b.y, b.z), null, false);
+      }
+      return B.build();
+    });
+  }
   /** 20 marshmallow spots heaped on top of the big cup, bottom layer first. */
   function mallowSpots() {
     const out = [], layers = [[0.24, 6, 0.7, 0], [0, 1, 0.7, 0], [0.16, 6, 0.8, 0.5], [0.09, 4, 0.89, 0.2], [0.05, 2, 0.97, 1.2], [0, 1, 1.04, 0]];
@@ -287,6 +389,17 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
 #coLayer .co-bub.oops,#coLayer .co-bub.oops::after{background:#fff6d6;border-top-color:#fff6d6}
 #coLayer .co-bub.yum,#coLayer .co-bub.yum::after{background:#e4f8ec;border-top-color:#e4f8ec}
 #coLayer .co-bub.oops{background:#fff6d6}#coLayer .co-bub.yum{background:#e4f8ec}
+#coLayer .co-bub.vip{border-color:#c98a00;box-shadow:0 6px 0 #9a6600,0 0 24px rgba(255,207,74,.45);background:linear-gradient(180deg,#fffef4 0%,#fff4cf 100%)}
+#coLayer .co-bub.vip::before{border-top-color:#c98a00}
+#coLayer .co-bub.vip::after{border-top-color:#fff4cf}
+#coLayer .co-bub.vip.yum{border-color:#2f8a57;box-shadow:0 6px 0 #2f8a57,0 0 22px rgba(255,207,74,.4);background:#e4f8ec}
+#coLayer .co-bub.vip.yum::before{border-top-color:#2f8a57}
+#coLayer .co-bub.vip.yum::after{border-top-color:#e4f8ec}
+#coLayer .co-bub.vip.oops{background:#fff6d6;border-color:var(--ink,#1d2b4f);box-shadow:0 6px 0 var(--ink,#1d2b4f)}
+#coLayer .co-bub.vip.oops::before{border-top-color:var(--ink,#1d2b4f)}
+#coLayer .co-bub.vip.oops::after{border-top-color:#fff6d6}
+#coLayer .co-vip-badge{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:3px 11px;border-radius:999px;background:linear-gradient(180deg,#ffe46b,#ffbc2a);border:2.5px solid #8a5500;color:#4a2600;font-family:var(--display,sans-serif);font-weight:800;font-size:15px;line-height:1.2;box-shadow:0 2px 0 #8a5500}
+#coLayer .co-streak-badge{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:4px 12px;border-radius:999px;background:#fff1d6;border:2.5px solid #d96b1f;color:#8a3600;font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(15px,1.2vw,19px)}
 #coLayer .co-who{display:flex;align-items:center;gap:10px;font-family:var(--read,sans-serif);font-weight:700;font-size:18px;color:var(--ink-2,#4a5b85)}
 #coLayer .co-who b{font-family:var(--display,sans-serif);font-size:21px;color:var(--ink,#1d2b4f)}
 #coLayer .co-spk{margin-left:auto;flex:none;width:50px;height:50px;border-radius:50%;border:3px solid var(--ink,#1d2b4f);background:var(--sun,#ffcf4a);box-shadow:0 3px 0 var(--ink,#1d2b4f);padding:0;display:grid;place-items:center;color:var(--ink,#1d2b4f);cursor:pointer}
@@ -299,6 +412,10 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
 #coLayer .co-body svg{max-height:150px;max-width:100%;height:auto}
 #coLayer .co-body .big{font-size:1em}
 #coLayer .co-mode{display:inline-block;margin-top:10px;padding:4px 14px;border-radius:999px;background:#ffe9f0;border:3px solid var(--ink,#1d2b4f);font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(17px,1.3vw,22px)}
+#coLayer .co-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+#coLayer .co-board-btn,#coLayer .co-tool-btn{pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:999px;border:3px solid var(--ink,#1d2b4f);background:#eef6ff;color:var(--ink,#1d2b4f);font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(15px,1.15vw,18px);line-height:1.15;box-shadow:0 3px 0 var(--ink,#1d2b4f);transition:transform .1s}
+#coLayer .co-board-btn{background:#fff4cc}
+#coLayer .co-board-btn:active,#coLayer .co-tool-btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink,#1d2b4f)}
 #coLayer .co-count{position:absolute;left:0;top:0;width:150px;height:112px;margin:-56px 0 0 -75px;border-radius:44px;background:#fff;border:5px solid var(--ink,#1d2b4f);box-shadow:0 6px 0 var(--ink,#1d2b4f);display:grid;place-items:center;align-content:center;font-family:var(--display,sans-serif);font-weight:800;color:var(--ink,#1d2b4f);opacity:0;transition:opacity .2s,background .2s}
 #coLayer .co-count.show{opacity:1}
 #coLayer .co-count .n{font-family:var(--read,Andika,sans-serif);font-weight:700;font-size:58px;line-height:.9;font-variant-numeric:tabular-nums}
@@ -310,7 +427,9 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
 @keyframes coBump{0%{transform:scale(1.35)}100%{transform:scale(1)}}
 @keyframes coBob{0%,100%{margin-top:0}50%{margin-top:-10px}}
 .co-fly{position:fixed;left:0;top:0;z-index:26;font-size:46px;pointer-events:none;transition:transform .75s cubic-bezier(.45,-0.35,.6,1),opacity .2s .65s}
-@media (prefers-reduced-motion: reduce){.co-fly{transition:opacity .3s}#coLayer .co-hint.show{animation:none}#coLayer .co-count.bump .n{animation:none}}
+.co-pop{position:fixed;left:0;top:0;z-index:27;padding:5px 13px;border-radius:999px;background:#fff7d1;border:3px solid #9a6000;box-shadow:0 3px 0 #9a6000;font-family:var(--display,sans-serif);font-weight:800;font-size:21px;color:#5a3200;pointer-events:none;white-space:nowrap;transition:transform .9s ease-out,opacity .35s .55s}
+.co-pop.vip{background:linear-gradient(180deg,#ffe87c,#ffc233);color:#4a2600}
+@media (prefers-reduced-motion: reduce){.co-fly,.co-pop{transition:opacity .3s}#coLayer .co-hint.show{animation:none}#coLayer .co-count.bump .n{animation:none}}
 `;
   function injectCss() {
     if (document.getElementById("coCss")) return;
@@ -321,6 +440,11 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
   async function run(ctx) {
     const E = ctx.E, THREE = ctx.THREE, U = ctx.U, A = ctx.A, kid = ctx.kid;
     const grade = ctx.grade || 3;
+    const HOOK = window.SD_COCOA_TEST || null;
+    const TS = HOOK && +HOOK.time > 0 ? +HOOK.time : 1;
+    const kidSpeed0 = kid.speed;
+    if (TS !== 1) kid.speed = kidSpeed0 * TS;
+    const wait = (s) => ctx.wait(s / TS);
     const sfx = (n) => { try { (A.sfx[n] || A.sfx.tap)(); } catch (e) { /* audio is optional */ } };
     const say = (t, force) => { if (A.say && t) A.say(t, force); };
     const hang = () => new Promise(() => {});
@@ -333,7 +457,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     document.body.appendChild(layer); document.body.classList.add("co-on");   // co-on: the 4 build buttons stay on one row
     const bubEl = layer.querySelector(".co-bub"), countEl = layer.querySelector(".co-count"), countN = countEl.querySelector(".n"), hintEl = layer.querySelector(".co-hint");
     const flyers = [];
-    ctx.cocoa = { cleanup() { layer.remove(); document.body.classList.remove("co-on"); flyers.forEach((f) => f.remove()); if (A.hush) A.hush(); kid.root.position.y = 0; if (kid.pose) kid.pose(null); } };
+    ctx.cocoa = { cleanup() { layer.remove(); document.body.classList.remove("co-on"); flyers.forEach((f) => f.remove()); if (A.hush) A.hush(); if (SD.Whiteboard) { if (SD.Whiteboard.close) SD.Whiteboard.close(); if (SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null); } if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(null); kid.root.position.y = 0; kid.speed = kidSpeed0; if (kid.pose) kid.pose(null); } };
 
     // materials: share E.mat when it is still plain Lambert (vertex colors / instancing), else our own Lambert
     let vmat = E.mat(0xffffff, { vertexColors: true });
@@ -387,12 +511,26 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     const bulbs = new THREE.Points(bulbGeo, new THREE.PointsMaterial({ size: 0.34, map: softDot(E, 64, "rgba(255,255,255,1)", "rgba(255,255,255,0)"), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     ctx.add(bulbs);
 
-    // steam: one Points system; emitters = pot + each mug/cup standing on the counter
-    const STEAM = 44, stPos = new Float32Array(STEAM * 3), stCol = new Float32Array(STEAM * 3), stX = new Float32Array(STEAM), stLife = new Float32Array(STEAM), stEm = new Int8Array(STEAM);
+    // steam: one Points system; emitters = pot + each mug/cup on the counter + 16 burst puffs for drink garnishes
+    const STEAM = 60, STEAM_BASE = 44;
+    const stPos = new Float32Array(STEAM * 3), stCol = new Float32Array(STEAM * 3), stX = new Float32Array(STEAM), stVx = new Float32Array(STEAM), stVz = new Float32Array(STEAM), stLife = new Float32Array(STEAM), stEm = new Int8Array(STEAM);
     const steamGeo = new THREE.BufferGeometry(); steamGeo.setAttribute("position", new THREE.BufferAttribute(stPos, 3)); steamGeo.setAttribute("color", new THREE.BufferAttribute(stCol, 3));
     const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ size: 0.5, map: softDot(E, 64, "rgba(255,255,255,.6)", "rgba(255,255,255,0)"), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     steam.frustumCulled = false; ctx.add(steam);
-    for (let i = 0; i < STEAM; i++) { stLife[i] = Math.random() * 1.6; stEm[i] = i < 20 ? -1 : (i - 20) % 5; stPos[i * 3 + 1] = -50; }
+    for (let i = 0; i < STEAM; i++) {
+      stPos[i * 3 + 1] = -50;
+      if (i < STEAM_BASE) { stLife[i] = Math.random() * 1.6; stEm[i] = i < 20 ? -1 : (i - 20) % 5; }
+      else { stLife[i] = -1; stEm[i] = 99; }
+    }
+    function steamPuff(x, y, z) {
+      for (let i = STEAM_BASE; i < STEAM; i++) {
+        const a = ((i - STEAM_BASE) / (STEAM - STEAM_BASE)) * Math.PI * 2 + Math.random() * 0.35;
+        const sp = 0.18 + Math.random() * 0.24;
+        stLife[i] = Math.random() * 0.08;
+        stPos[i * 3] = x + Math.cos(a) * 0.08; stPos[i * 3 + 1] = y; stPos[i * 3 + 2] = z + Math.sin(a) * 0.08;
+        stVx[i] = Math.cos(a) * sp; stVz[i] = Math.sin(a) * sp;
+      }
+    }
 
     // answer tags: one plane per slot, all in one geometry + one canvas atlas
     const tagCv = document.createElement("canvas"); tagCv.width = 1024; tagCv.height = 256;
@@ -410,7 +548,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
 
     // mug pool (6: four on the counter while a leaving customer still holds one)
     const mugs = [];
-    for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(mugGeo(ctx, MUG_COLORS[i]), vmat); m.visible = false; m.userData = { free: true, handScale: 0.85, kind: "mug" }; ctx.add(m); mugs.push(m); }
+    for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(mugGeo(ctx, MUG_COLORS[i]), vmat); m.visible = false; m.userData = { free: true, handScale: 0.85, kind: "mug", top: null, straw: null, hasStraw: false }; ctx.add(m); mugs.push(m); }
     // big cups with marshmallow heaps (2 for the same reason)
     const SPOTS = mallowSpots(), mallowGeo = E.geo("co.mallow2", () => new THREE.BoxGeometry(0.145, 0.12, 0.145));
     const tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), te = new THREE.Euler(), tv = new THREE.Vector3(), ts = new THREE.Vector3(1, 1, 1);
@@ -418,8 +556,43 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       const g = new THREE.Group(); g.add(new THREE.Mesh(cupGeo(ctx), vmat));
       const inst = new THREE.InstancedMesh(mallowGeo, mallowMat, MAX_BUILD); inst.frustumCulled = false; inst.count = 0;
       SPOTS.forEach((s, i) => { te.set(0.25 * (i % 3 - 1), s[3], 0.2); tq.setFromEuler(te); tv.set(s[0], s[1], s[2]); tm.compose(tv, tq, ts); inst.setMatrixAt(i, tm); });
-      g.add(inst); g.visible = false; g.userData = { free: true, handScale: 0.55, kind: "cup", inst }; ctx.add(g); return g;
+      g.add(inst); g.visible = false; g.userData = { free: true, handScale: 0.55, kind: "cup", inst, top: null, straw: null, hasStraw: false }; ctx.add(g); return g;
     });
+    // Whipped Cream + Candy Cane toppers (shared merged geometry, pooled and only drawn on served mugs/cups)
+    const pickTops = [0, 1, 2].map(() => { const m = new THREE.Mesh(pickTopGeo(ctx), vmat); m.visible = false; m.userData = { free: true }; ctx.add(m); return m; });
+    const cupTops = [0, 1].map(() => { const m = new THREE.Mesh(cupTopGeo(ctx), vmat); m.visible = false; m.userData = { free: true }; ctx.add(m); return m; });
+    // Striped peppermint straws (pooled, attached to ~45% of mugs/cups)
+    const sGeo = strawGeo(ctx);
+    const straws = [0, 1, 2, 3, 4, 5].map(() => { const m = new THREE.Mesh(sGeo, vmat); m.visible = false; m.userData = { free: true }; ctx.add(m); return m; });
+    function setStraw(o, has) {
+      if (o.userData.straw) {
+        const old = o.userData.straw; E.world.add(old); old.visible = false; old.scale.setScalar(1); old.userData.free = true; o.userData.straw = null;
+      }
+      o.userData.hasStraw = !!has;
+      if (!has) return null;
+      const st = straws.find((x) => x.userData.free);
+      if (!st) return null;
+      st.userData.free = false;
+      if (o.userData.kind === "cup") { st.position.set(0.14, 0.62, 0.06); st.scale.setScalar(1.35); }
+      else { st.position.set(0.09, 0.44, 0.04); st.scale.setScalar(1.0); }
+      st.rotation.set(0, 0, 0); st.visible = true;
+      o.add(st); o.userData.straw = st;
+      return st;
+    }
+    function addTopping(o) {
+      if (!o || o.userData.top) return null;
+      const poolTop = o.userData.kind === "cup" ? cupTops : pickTops;
+      const tp = poolTop.find((x) => x.userData.free);
+      if (!tp) return null;
+      tp.userData.free = false; tp.position.set(0, 0, 0); tp.rotation.set(0, 0, 0); tp.scale.setScalar(0.01); tp.visible = true;
+      o.add(tp); o.userData.top = tp;
+      tween(0.28, (k) => {
+        if (o.userData.top !== tp) return;
+        const s = k < 0.7 ? (k / 0.7) * 1.18 : 1.18 - ((k - 0.7) / 0.3) * 0.18;
+        tp.scale.setScalar(Math.max(0.01, s));
+      });
+      return tp;
+    }
     const bowl = new THREE.Mesh(bowlGeo(ctx), vmat); bowl.position.set(BOWL_X, COUNTER_Y, MUG_Z); bowl.visible = false; ctx.add(bowl);
     const bowlHit = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.4, 1.4), hitMat); bowlHit.position.set(BOWL_X, COUNTER_Y + 0.4, 0.3); bowlHit.visible = false; ctx.add(bowlHit);
     const cupHit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.9, 1.4), hitMat); cupHit.position.set(CUP_X, COUNTER_Y + 0.5, 0.3); cupHit.visible = false; ctx.add(cupHit);
@@ -471,31 +644,59 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     jarGlass.renderOrder = 2; jar.add(jarGlass);
     { const rim = new THREE.Mesh(E.geo("co.jarrim", () => { const g = new THREE.TorusGeometry(0.25, 0.028, 6, 18); g.rotateX(Math.PI / 2); g.translate(0, 0.56, 0); return g; }), mallowMat); jar.add(rim); }
     const coinGeo = E.geo("co.coin", () => { const g = new THREE.CylinderGeometry(0.1, 0.1, 0.03, 12); g.rotateX(Math.PI / 2); return g; });
-    const tipCoins = [0, 1].map(() => { const m = new THREE.Mesh(coinGeo, goldMat); m.visible = false; ctx.add(m); return m; });
-    const jarFill = () => { const k = Math.min(1, tips / (SHIFT * TIP)); jarCoins.visible = tips > 0; jarCoins.scale.y = 0.07 + 0.42 * k; };
+    const tipCoins = [0, 1, 2, 3, 4, 5, 6].map(() => { const m = new THREE.Mesh(coinGeo, goldMat); m.visible = false; ctx.add(m); return m; });
+    const jarFill = () => { const k = Math.min(1, tips / (SHIFT * 4 + 6)); jarCoins.visible = tips > 0; jarCoins.scale.y = 0.07 + 0.42 * k; };
     const jarBounce = () => tween(0.22, (k) => { const s = Math.sin(k * Math.PI) * 0.14; jar.scale.set(1 + s, 1 - s, 1 + s); });
-    /** Two coins hop from the customer's mitten into the jar; resolves when the last one lands. */
-    function tipToJar(c) {
+    /** Coins hop from the customer's mitten into the jar; resolves when the last one lands. */
+    function tipToJar(c, count) {
+      const n = Math.max(1, Math.min(tipCoins.length, count || TIP));
       c.kid.hands[1].getWorldPosition(tv); const sx = tv.x, sy = tv.y + 0.1, sz = tv.z, ty = COUNTER_Y + 0.62;
-      return Promise.all(tipCoins.map((m, i) => ctx.wait(i * 0.16).then(() => {
+      return Promise.all(tipCoins.slice(0, n).map((m, i) => wait(i * 0.12).then(() => {
         m.visible = true; m.scale.setScalar(1);
-        return tween(0.5, (k) => { const e = ease(k); m.position.set(sx + (JAR[0] - sx) * e, sy + (ty - sy) * e + Math.sin(k * Math.PI) * 0.75, sz + (JAR[1] - sz) * e); m.rotation.y = k * 9; m.rotation.x = k * 5; });
-      }).then(() => { m.visible = false; sfx("coin"); jarBounce(); })));
+        return tween(0.48, (k) => { const e = ease(k); m.position.set(sx + (JAR[0] - sx) * e, sy + (ty - sy) * e + Math.sin(k * Math.PI) * (0.72 + (i % 2) * 0.14), sz + (JAR[1] - sz) * e); m.rotation.y = k * 9; m.rotation.x = k * 5; });
+      }).then(() => { m.visible = false; if (i === 0 || i === n - 1 || i % 2 === 0) sfx("coin"); jarBounce(); })));
     }
 
     /* ----- customers (pool of 4 SD.Kid: one at the counter, two in line, one walking off) ----- */
-    // afro reads as a giant tilted dome in side view (R1 #11): customers never get it (hair is merged into the kid's 8 draw calls)
+    // oversized hair (afro, puffs, fade) is skipped so side-view silhouettes & VIP crowns stay clean ("bob" is safe)
     const HAIR_OK = { girl: ["long", "ponytail", "buns", "braids", "curly", "bob"], boy: ["short", "buzz", "spiky", "curly", "bob"] };
-    const customerLook = () => { const l = SD.Kid.randomLook(); const ok = HAIR_OK[l.type] || HAIR_OK.boy; if (ok.indexOf(l.hairStyle) < 0) l.hairStyle = U.pick(ok); return l; };
+    const HAIR_VIP = { girl: ["long", "ponytail", "braids", "curly", "bob"], boy: ["short", "buzz", "curly", "bob"] };
+    const VIP_JACKETS = [0, 1, 4, 5, 6, 7, 8];
+    const customerLook = (isVip) => {
+      const l = SD.Kid.randomLook();
+      const ok = (isVip ? HAIR_VIP : HAIR_OK)[l.type] || HAIR_OK.boy;
+      if (ok.indexOf(l.hairStyle) < 0) l.hairStyle = U.pick(ok);
+      if (isVip) {
+        l.hat = "crown";
+        l.faceItem = "starglasses";
+        l.scarf = "striped";
+        l.shirt = 3;   // bright gold trim
+        if (VIP_JACKETS.indexOf(l.jacket) < 0) l.jacket = U.pick(VIP_JACKETS);
+      } else {
+        l.faceItem = "none";
+        if (l.hat === "crown") l.hat = "none";
+      }
+      return l;
+    };
+    const vipIndices = new Set();
+    if (HOOK && HOOK.vip != null) {
+      if (Array.isArray(HOOK.vip)) HOOK.vip.forEach((v) => vipIndices.add(+v));
+      else if (typeof HOOK.vip === "number") vipIndices.add(HOOK.vip);
+      else if (HOOK.vip === true) { for (let k = 0; k < SHIFT; k++) vipIndices.add(k); }
+    } else {
+      vipIndices.add(U.randi(1, 3));
+      vipIndices.add(U.randi(5, 6));
+    }
     // full-detail customers: {lod:1} was tried (Q1, 12-04) and looks faceted at this close camera (beanies, jackets) for
     // only ~2k fewer triangles per kid; the scene stays under budget (~72 calls / ~41k triangles with 4 customers)
     const CUST_LOD = 0;
-    const pool = [0, 1, 2, 3].map(() => { const k = new SD.Kid.Kid(customerLook(), { parent: E.world, lod: CUST_LOD }); k.root.visible = false; k.speed = 2.8; return { kid: k, busy: false, held: null, drink: 0, reach: 0, name: "", fid: 2 }; });
+    const pool = [0, 1, 2, 3].map(() => { const k = new SD.Kid.Kid(customerLook(false), { parent: E.world, lod: CUST_LOD }); k.root.visible = false; k.speed = 2.8 * TS; return { kid: k, busy: false, held: null, drink: 0, reach: 0, name: "", vip: false, fid: 2 }; });
     const line = [];
     let spawned = 0;
     function spawn() {
       const c = pool.find((p) => !p.busy); if (!c || spawned >= SHIFT) return null;
-      spawned++; c.busy = true; c.name = U.pick(NAMES); c.kid.setLook(customerLook());
+      const orderIdx = spawned;
+      spawned++; c.busy = true; c.name = U.pick(NAMES); c.vip = vipIndices.has(orderIdx); c.kid.setLook(customerLook(c.vip));
       c.kid.place(SPOT.spawn[0], SPOT.spawn[1], -2.4); c.kid.root.visible = true;
       line.push(c); c.fid = U.rand(2, 4);
       const q = line.length > 2 ? SPOT.queue2 : SPOT.queue;       // line[0] is at (or on the way to) the counter
@@ -517,7 +718,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
 
     /* ----- tweens (game time) ----- */
     const tweens = [];
-    const tween = (dur, fn) => new Promise((res) => tweens.push({ t: 0, dur, fn, res }));
+    const tween = (dur, fn) => new Promise((res) => tweens.push({ t: 0, dur: dur / TS, fn, res }));
 
     /* ----- per-frame ----- */
     const HOLD_DOWN = 0.19, HOLD_FWD = 0.2, holdV = new THREE.Vector3();   // held mug / cup: half its height, mitten to its middle
@@ -526,15 +727,23 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     function toScr(x, y, z) { pv.set(x, y, z); return E.toScreen(pv, sp); }   // fills sp (no allocation)
     let shiftT = 0, lastMin = -1;
     ctx.every((dt, t) => {
+      const gdt = dt * TS;
       for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt; const k = Math.min(1, w.t / w.dur); w.fn(k); if (k >= 1) { tweens.splice(i, 1); w.res(); } }
       for (let i = 0; i < pool.length; i++) {
         const c = pool[i]; if (!c.kid.root.visible) continue;
-        c.kid.update(dt);
+        c.kid.update(gdt);
         const arm = c.kid.arms[1];
-        if (c.reach > 0) { c.reach -= dt; arm.rotation.x = -1.3 * Math.min(1, c.reach / 0.25, (0.8 - c.reach) / 0.25); }
+        if (c.reach > 0) { c.reach -= gdt; arm.rotation.x = -1.3 * Math.min(1, c.reach / 0.25, (0.8 - c.reach) / 0.25); }
         if (c.held) {
           let tilt = 0;
-          if (c.drink > 0) { c.drink -= dt; const env = Math.max(0, Math.min(1, (1.7 - c.drink) / 0.35, c.drink / 0.35)); arm.rotation.x = -0.55 - 1.75 * env; arm.rotation.z = 0.16 + 0.25 * env; tilt = -0.55 * env; }
+          if (c.drink > 0) {
+            c.drink -= gdt;
+            const env = Math.max(0, Math.min(1, (1.7 - c.drink) / 0.35, c.drink / 0.35));
+            arm.rotation.x = -0.55 - 1.48 * env;
+            arm.rotation.z = -0.26 * env;
+            tilt = (c.held.userData.hasStraw ? -0.22 : -0.45) * env;
+            if (c.kid.head) c.kid.head.rotation.x = -0.14 * env;
+          }
           else if (!c.kid.goal) arm.rotation.x = -0.55;
           else arm.rotation.x = arm.rotation.x * 0.5 - 0.4;
           c.held.rotation.x = -arm.rotation.x + tilt; c.held.rotation.z = -arm.rotation.z;
@@ -545,7 +754,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       // the line is alive: waiting kids look around, wave, bounce on their toes
       for (let j = 1; j < line.length; j++) {
         const c = line[j]; if (c.kid.goal || !c.kid.root.visible) continue;
-        c.fid -= dt; if (c.fid > 0) continue;
+        c.fid -= gdt; if (c.fid > 0) continue;
         c.fid = U.rand(2.6, 5.2); const r = Math.random();
         if (r < 0.3) c.kid.react("wave"); else if (r < 0.5) c.kid.react("hop"); else c.kid.faceTo(FACE_QUEUE + U.rand(-0.55, 0.45));
       }
@@ -562,7 +771,20 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       bulbGeo.attributes.color.needsUpdate = true;
       // steam
       for (let i = 0; i < STEAM; i++) {
-        stLife[i] += dt; const em = stEm[i];
+        const em = stEm[i];
+        if (em === 99) {
+          if (stLife[i] < 0) continue;
+          stLife[i] += dt;
+          const life = 0.9;
+          if (stLife[i] >= life) { stLife[i] = -1; stPos[i * 3 + 1] = -50; stCol[i * 3] = stCol[i * 3 + 1] = stCol[i * 3 + 2] = 0; }
+          else {
+            const k = stLife[i] / life, f = Math.min(1, k * 5) * (1 - k) * 0.85;
+            stPos[i * 3] += stVx[i] * dt; stPos[i * 3 + 1] += dt * (1.15 - 0.55 * k); stPos[i * 3 + 2] += stVz[i] * dt;
+            stCol[i * 3] = f; stCol[i * 3 + 1] = f * 0.96; stCol[i * 3 + 2] = f * 0.88;
+          }
+          continue;
+        }
+        stLife[i] += dt;
         let ex, ey, ez, on = true, life = 1.6;
         if (em < 0) { ex = -2.5; ey = 1.7; ez = -1.5; life = 1.9; }
         else { const o = em < 4 ? (cur && cur.list && cur.mugs[em]) : (em === 4 ? (cur && cur.cup) : null); on = !!(o && o.visible && o.parent === E.world && !o.userData.moving); if (on) { ex = o.position.x; ey = o.position.y + (o.userData.kind === "cup" ? 0.8 : 0.6); ez = o.position.z; } }
@@ -603,9 +825,28 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     });
 
     /* ----- HUD ----- */
-    let served = 0, right = 0, tips = 0;
+    let served = 0, right = 0, tips = 0, streak = 0, bestStreak = 0, vipServed = 0, lastHadStreak = false, lastThanksIdx = -1;
     function clockStr() { const m = 180 + lastMin, h = Math.floor(m / 60) % 12 || 12; return h + ":" + String(m % 60).padStart(2, "0") + " pm"; }
-    function chips() { ctx.chips([{ id: "cust", icon: "🧑", value: served + "/" + SHIFT, label: "served" }, { id: "tips", icon: "🪙", value: tips, label: "tips" }, { id: "clock", icon: "🕒", value: clockStr() }]); }
+    function syncHook() {
+      if (!HOOK) return;
+      HOOK.state = {
+        served, right, tips, streak, bestStreak, vipServed,
+        mode: cur ? cur.mode : "idle",
+        vip: !!(cur && cur.c && cur.c.vip),
+        waiting: !!(cur && cur.waiting),
+        count: cur && cur.mode === "build" ? cur.count : 0,
+        target: cur && cur.mode === "build" ? cur.value : null
+      };
+    }
+    function chips() {
+      const hasStreak = streak >= 2;
+      if (hasStreak !== lastHadStreak) { lastHadStreak = hasStreak; if (!hasStreak) ctx.chips(null); }
+      const list = [{ id: "cust", icon: "🧑", value: served + "/" + SHIFT, label: "served" }, { id: "tips", icon: "🪙", value: tips, label: "tips" }];
+      if (hasStreak) list.push({ id: "streak", icon: streak >= 3 ? "🔥" : "⭐", value: streak + "x", label: streak >= 3 ? "+1 bonus" : "streak" });
+      list.push({ id: "clock", icon: "🕒", value: clockStr() });
+      ctx.chips(list);
+      syncHook();
+    }
 
     /* ----- bubble ----- */
     const BUB_HEAD = 2.85, BUB_TAIL = 36, BUB_TOP = 92;   // anchor height over the customer, tail height (px), HUD clearance (px)
@@ -622,6 +863,11 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       bubEl.className = "co-bub" + (cls ? " " + cls : ""); bubEl.innerHTML = html;
       const spk = bubEl.querySelector(".co-spk");
       if (spk) spk.onclick = (e) => { e.stopPropagation(); sfx("tap"); say(bubEl.dataset.say, true); };
+      const brd = bubEl.querySelector(".co-board-btn");
+      if (brd) brd.onclick = (e) => { e.stopPropagation(); sfx("tap"); if (SD.Whiteboard && SD.Whiteboard.toggle) SD.Whiteboard.toggle(); };
+      bubEl.querySelectorAll(".co-tool-btn").forEach((btn) => {
+        btn.onclick = (e) => { e.stopPropagation(); sfx("tap"); if (SD.MathTools && SD.MathTools.toggleTool) SD.MathTools.toggleTool(btn.dataset.tool); };
+      });
       bubEl.style.maxWidth = ""; fitBubble(c); last.tr = null;
       bubH = bubEl.offsetHeight; bubW = bubEl.offsetWidth; bubTarget = c.kid; last.bx = -1;
       requestAnimationFrame(() => { if (ctx.alive) { bubH = bubEl.offsetHeight; bubW = bubEl.offsetWidth; last.bx = -1; bubEl.classList.add("show"); } });
@@ -629,7 +875,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     /** Skill explains are HTML (e.g. "567 &gt; 562", core shows them with innerHTML): decode to plain text, then escape once. */
     const plain = (h) => { const d = document.createElement("div"); d.innerHTML = String(h == null ? "" : h); return d.textContent.replace(/\s+/g, " ").trim(); };
     const SPK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
-    const who = (c, extra) => `<div class="co-who"><span aria-hidden="true">🧒</span><b>${U.esc(c.name)}</b>${extra || ""}<button class="co-spk" aria-label="Hear it again">${SPK_SVG}</button></div>`;
+    const who = (c, extra) => `<div class="co-who"><span aria-hidden="true">${c.vip ? "👑" : "🧒"}</span><b>${U.esc(c.name)}</b>${extra || ""}<button class="co-spk" aria-label="Hear it again">${SPK_SVG}</button></div>`;
 
     /* ----- questions ----- */
     function nextQ() {
@@ -682,12 +928,18 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       for (let i = 0; i < n; i++) {
         const m = mugs.find((x) => x.userData.free); m.userData.free = false; m.userData.moving = false;
         m.geometry = mugGeo(ctx, colors[i]); m.position.set(slotX(i, n), COUNTER_Y, MUG_Z); m.rotation.set(0, -0.3, 0); m.scale.setScalar(0.01); m.visible = true;
+        setStraw(m, Math.random() < 0.45);
         cur.mugs.push(m);
-        ctx.wait(i * 0.12).then(() => { sfx("pop"); return tween(0.3, (k) => m.scale.setScalar(Math.max(0.01, k < 0.7 ? k / 0.7 * 1.15 : 1.15 - (k - 0.7) / 0.3 * 0.15))); });
+        wait(i * 0.12).then(() => { sfx("pop"); return tween(0.3, (k) => m.scale.setScalar(Math.max(0.01, k < 0.7 ? k / 0.7 * 1.15 : 1.15 - (k - 0.7) / 0.3 * 0.15))); });
       }
       setTags(n); drawTags(-1, -1); tags.visible = true;
     }
     function release(o) {
+      if (o.userData.top) {
+        const tp = o.userData.top; E.world.add(tp); tp.visible = false; tp.scale.setScalar(1); tp.userData.free = true; o.userData.top = null;
+      }
+      if (o.userData.straw) setStraw(o, false);
+      else o.userData.hasStraw = false;
       E.world.add(o); o.visible = false; o.userData.free = true; o.userData.moving = false;
       o.scale.setScalar(1); o.rotation.set(0, 0, 0);
       if (o.userData.inst) o.userData.inst.count = 0;
@@ -706,7 +958,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     function setupBuild() {
       const cup = cups.find((x) => x.userData.free); cup.userData.free = false; cup.userData.moving = false;
       cup.position.set(CUP_X, COUNTER_Y, MUG_Z); cup.rotation.set(0, -0.4, 0); cup.scale.setScalar(0.01); cup.visible = true;
-      cup.userData.inst.count = 0; cur.cup = cup; cur.count = 0; cur.mugs = [];
+      cup.userData.inst.count = 0; setStraw(cup, Math.random() < 0.45); cur.cup = cup; cur.count = 0; cur.mugs = [];
       tween(0.3, (k) => cup.scale.setScalar(Math.max(0.01, k))); sfx("pop");
       bowl.visible = true; bowl.scale.setScalar(1);
       flyQ.length = 0; for (let i = 0; i < MAX_BUILD; i++) placeCell(i);
@@ -725,12 +977,15 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       snapFlies();
       cur.count = n; cur.cup.userData.inst.count = n; trayInst.count = n; countN.textContent = String(n);
       countEl.classList.remove("bump"); void countEl.offsetWidth; countEl.classList.add("bump");
+      syncHook();
     }
     function addMallow(k) {
       if (!cur || !cur.waiting || cur.mode !== "build") return;
       const add = Math.min(k || 1, MAX_BUILD - cur.count);
       if (add <= 0) { sfx("wrong"); ctx.banner("The tray is full! " + MAX_BUILD + " is the most.", 1800); return; }
-      sfx("pop"); hintEl.classList.remove("show");
+      if (SD.A && SD.A.sfx && SD.A.sfx.marshmallow) SD.A.sfx.marshmallow(); else sfx("pop");
+      if (add >= 3) wait(0.07).then(() => { if (SD.A && SD.A.sfx && SD.A.sfx.marshmallow) SD.A.sfx.marshmallow(); });
+      hintEl.classList.remove("show");
       const c0 = cur.count; setCount(c0 + add);
       for (let j = 0; j < add; j++) { flyQ.push({ i: c0 + j, t: -j * 0.3 }); tm.compose(tv.set(0, -50, 0), tq.identity(), tsZero); trayInst.setMatrixAt(c0 + j, tm); }
       trayInst.instanceMatrix.needsUpdate = true;
@@ -742,7 +997,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       if (!flyQ.length) return;
       flyFrom.set(BOWL_X, COUNTER_Y + 0.5, MUG_Z + 0.1);
       for (let n = flyQ.length - 1; n >= 0; n--) {
-        const f = flyQ[n]; f.t += dt / 0.32;
+        const f = flyQ[n]; f.t += (dt * TS) / 0.32;
         if (f.t < 0) continue;
         if (f.t >= 1) { placeCell(f.i); flyQ.splice(n, 1); continue; }
         const k = f.t; cellPos(f.i, flyTo);
@@ -758,15 +1013,21 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     }
 
     /* ----- serving ----- */
-    async function serve(o, c) {
+    async function serve(o, c, topIt) {
       o.userData.moving = true;
       await walk(kid, o.position.x, KID_Z); kid.faceTo(0.2);
+      if (topIt) {
+        if (SD.A && SD.A.sfx && SD.A.sfx.pour) SD.A.sfx.pour();
+        addTopping(o);
+        steamPuff(o.position.x, o.position.y + (o.userData.kind === "cup" ? 0.72 : 0.54), o.position.z);
+        await wait(0.28);
+      }
       kid.react("hop"); sfx("whoosh");
       const x0 = o.position.x;
       walk(kid, KID_X, KID_Z).then(() => kid.faceTo(KID_FACE));
       await tween(0.6, (k) => { o.position.x = x0 + (SERVE_X - x0) * ease(k); o.rotation.y = -0.3 + k * 0.6; });
       c.reach = 0.8;
-      await ctx.wait(0.15);
+      await wait(0.15);
       const hand = c.kid.hands[1]; hand.getWorldPosition(tv);
       const sx = o.position.x, sy = o.position.y, sz = o.position.z, tx = tv.x, ty = tv.y - HOLD_DOWN, tz = tv.z, s0 = o.scale.x, s1 = o.userData.handScale;
       await tween(0.3, (k) => { const e = ease(k); o.position.set(sx + (tx - sx) * e, sy + (ty - sy) * e + Math.sin(k * Math.PI) * 0.25, sz + (tz - sz) * e); o.scale.setScalar(s0 + (s1 - s0) * e); });
@@ -784,10 +1045,41 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         setTimeout(() => { el.remove(); const k = flyers.indexOf(el); if (k >= 0) flyers.splice(k, 1); }, 1300 + i * 120);
       }
     }
+    function popTip(text, isGold) {
+      const s = toScr(JAR[0], COUNTER_Y + 0.85, JAR[1]);
+      const el = document.createElement("span"); el.className = "co-pop" + (isGold ? " vip" : ""); el.textContent = text;
+      el.style.transform = `translate(${Math.round(s.x - 44)}px,${Math.round(s.y - 16)}px) scale(.85)`;
+      document.body.appendChild(el); flyers.push(el);
+      requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transform = `translate(${Math.round(s.x - 44)}px,${Math.round(s.y - 78)}px) scale(1.06)`; el.style.opacity = "0"; }));
+      setTimeout(() => { el.remove(); const k = flyers.indexOf(el); if (k >= 0) flyers.splice(k, 1); }, 1100);
+    }
 
     /* ----- one order ----- */
+    const TOOL_META = {
+      hundredsChart: { id: "hundredsChart", icon: "💯", label: "100s Chart" },
+      multTable: { id: "multTable", icon: "✖️", label: "Times Table" }
+    };
+    function orderToolsHtml(q) {
+      const canBoard = !!(SD.Whiteboard && SD.Whiteboard.canShow && SD.Whiteboard.canShow(q));
+      const raw = SD.MathTools && SD.MathTools.toolsForQuestion ? (SD.MathTools.toolsForQuestion(q) || []) : [];
+      const pills = [];
+      for (let k = 0; k < raw.length; k++) {
+        const item = raw[k];
+        const id = typeof item === "string" ? item : item && (item.id || item.tool);
+        if (!id) continue;
+        const meta = TOOL_META[id] || {};
+        const label = (item && (item.label || item.name)) || meta.label || id;
+        const icon = (item && item.icon) || meta.icon || "🧮";
+        pills.push(`<button type="button" class="co-tool-btn" data-tool="${U.esc(id)}"><span aria-hidden="true">${icon}</span>${U.esc(label)}</button>`);
+      }
+      if (!canBoard && !pills.length) return "";
+      const boardBtn = canBoard ? `<button type="button" class="co-board-btn" aria-label="Open math whiteboard">✏️ Board</button>` : "";
+      return `<div class="co-tools">${boardBtn}${pills.join("")}</div>`;
+    }
     async function takeOrder(c, i) {
       const q = nextQ();
+      if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(q, "world");
+      if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(q);
       let bv = buildValue(q);
       if (bv && !cups.some((x) => x.userData.free)) bv = 0;   // both cups still in customers' hands: pick the mug instead
       cur = { q, c, mode: bv ? "build" : "pick", value: bv, waiting: false, mugs: [] };
@@ -797,16 +1089,28 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       const n = `<span>· order ${i + 1} of ${SHIFT}</span>`;
       // only pictures (clocks, ten frames, coins...) from the body: plain-text bodies just repeat the title
       const body = q.body && /<svg|<img/i.test(q.body) ? `<div class="co-body">${q.body}</div>` : "";
+      const vipBadge = c.vip ? `<div class="co-vip-badge">⭐ VIP Order!</div>` : "";
       const title = `<div class="co-say">${U.esc(q.title)}</div>`;
       const modeTag = cur.mode === "build" ? `<div class="co-mode">🍡 One marshmallow for each!</div>` : "";
-      bubble(c, who(c, n) + title + body + modeTag);
+      const toolsRow = orderToolsHtml(q);
+      bubble(c, who(c, n) + vipBadge + title + body + modeTag + toolsRow, c.vip ? "vip" : "");
       const sText = speakText(q, cur.mode, cur.list || []);
       bubEl.dataset.say = sText; say(sText);
       if (cur.mode === "build" && i < 3) ctx.banner("Tap the bowl, then Serve!", 3200);
-      await ctx.wait(0.35);
+      await wait(0.35);
       const t0 = performance.now();
-      const ans = await new Promise((res) => { cur.resolve = res; cur.waiting = true; });
-      cur.waiting = false; cur.answered = true; ctx.actions([]);
+      const ans = await new Promise((res) => {
+        cur.resolve = res; cur.waiting = true; syncHook();
+        if (HOOK && HOOK.auto) {
+          wait(0.25).then(() => { if (cur && cur.waiting) HOOK.answer(HOOK.auto !== "wrong"); });
+        }
+      });
+      cur.waiting = false; cur.answered = true; syncHook(); ctx.actions([]);
+      if (SD.Whiteboard) {
+        if (SD.Whiteboard.close) SD.Whiteboard.close();
+        if (SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
+      }
+      if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(null);
       const ms = Math.round(performance.now() - t0);
       const ok = cur.mode === "pick" ? !!cur.list[ans].correct : ans === cur.value;
       ctx.Q.record(q, ok, ms);
@@ -823,43 +1127,88 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         }
       } else { give = cur.cup; }
       if (ok) {
-        right++; sfx("right");
-        bubble(c, who(c) + `<div class="co-say">Yes! That’s my order! 😋</div>`, "yum");
+        right++; streak++; if (streak > bestStreak) bestStreak = streak;
+        if (c.vip) vipServed++;
+        sfx("right");
+        if (streak >= 2 && SD.A && SD.A.sfx && SD.A.sfx.combo) SD.A.sfx.combo(streak);
+        const baseTip = c.vip ? U.randi(VIP_TIP, VIP_TIP_MAX) : U.randi(TIP, TIP_MAX);
+        const streakBonus = streak >= 3 ? STREAK_BONUS : 0;
+        const earnedTip = baseTip + streakBonus;
+        const vipYum = c.vip ? `<div class="co-vip-badge">⭐ VIP Bonus Tip!</div>` : "";
+        const streakBadge = streak >= 2 ? `<div class="co-streak-badge">${streak >= 3 ? "🔥" : "⭐"} ${streak}x Streak!${streakBonus ? " +1 bonus tip!" : ""}</div>` : "";
+        bubble(c, who(c) + vipYum + `<div class="co-say">Yes! That’s my order! 😋</div>` + streakBadge, (c.vip ? "vip " : "") + "yum");
         clearCounter(give); if (cur.mode === "build") endBuild();
-        await serve(give, c);
-        c.drink = 1.7; await ctx.wait(1.6);
-        c.kid.react("hop"); sfx("cheer"); lineReact("clap");
+        await serve(give, c, true);
+        c.drink = 1.7; await wait(1.6);
+        c.kid.react(c.vip || streak >= 3 ? "cheer" : "hop"); sfx("cheer"); if (c.vip) sfx("sparkle"); lineReact("clap");
         { const p = c.kid.root.position; heartBurst(p.x, 2.2, p.z); }
-        bubble(c, who(c) + `<div class="co-say">Yum! Here’s a tip! 🪙</div>`, "yum");
-        await ctx.wait(0.3); c.reach = 0.8;
-        await tipToJar(c);
-        tips += TIP; jarFill(); chips(); flyCoin(TIP);
-        await ctx.wait(0.7); ctx.coins(TIP);
-        await ctx.wait(0.45);
+        let idx = U.randi(0, THANKS_LINES.length - 1);
+        if (idx === lastThanksIdx) idx = (idx + 1 + U.randi(0, THANKS_LINES.length - 2)) % THANKS_LINES.length;
+        lastThanksIdx = idx;
+        const line = THANKS_LINES[idx];
+        const gender = c.kid && c.kid.look && c.kid.look.type === "girl" ? "girl" : "boy";
+        const tipLine = c.vip ? `+${earnedTip} VIP tip! 🪙` : streakBonus ? `+${earnedTip} coins (${streak}x streak)! 🪙` : `+${earnedTip} coin tip! 🪙`;
+        bubble(c, who(c) + `<div class="co-say">${U.esc(line)}</div><div class="co-sub">${U.esc(tipLine)}</div>` + streakBadge, (c.vip ? "vip " : "") + "yum");
+        bubEl.dataset.say = line;
+        if (SD.A && SD.A.playVoiceClip) SD.A.playVoiceClip("cocoa:thanks_" + idx, gender, line); else say(line);
+        await wait(0.3); c.reach = 0.8;
+        await tipToJar(c, earnedTip);
+        tips += earnedTip; jarFill(); chips(); flyCoin(earnedTip);
+        popTip(c.vip ? `⭐ +${earnedTip} VIP!` : streakBonus ? `🔥 +${earnedTip}!` : `+${earnedTip} 🪙`, c.vip || streakBonus > 0);
+        await wait(0.7); ctx.coins(earnedTip);
+        await wait(0.45);
       } else {
+        streak = 0; chips();
         sfx("wrong"); c.kid.react("oops");
         const want = cur.mode === "pick" ? rightA.text : cur.value + (cur.value === 1 ? " marshmallow" : " marshmallows");
         const exText = q.explain ? plain(q.explain) : "";
         const explain = exText ? `<div class="co-sub">${U.esc(exText)}</div>` : "";
-        bubble(c, who(c) + `<div class="co-say">Hmm, I ordered <b>${U.esc(want)}</b>.</div>` + explain, "oops");
+        bubble(c, who(c) + `<div class="co-say">Hmm, I ordered <b>${U.esc(want)}</b>.</div>` + explain, (c.vip ? "vip " : "") + "oops");
         bubEl.dataset.say = "Hmm, I ordered " + want + ". " + (q.explainSay || exText); say(bubEl.dataset.say);
         if (cur.mode === "pick") { haloOn = give; haloT = 0; halo.visible = true; }
         else {
           haloOn = cur.cup; haloT = 0; halo.visible = true;
           countEl.classList.add("right");
-          while (ctx.alive && cur.count !== cur.value) { setCount(cur.count + (cur.count < cur.value ? 1 : -1)); sfx("tick"); await ctx.wait(0.09); }
+          while (ctx.alive && cur.count !== cur.value) { setCount(cur.count + (cur.count < cur.value ? 1 : -1)); sfx("tick"); await wait(0.09); }
         }
-        await ctx.wait(Math.min(6, 2.6 + exText.length * 0.035));
+        await wait(Math.min(6, 2.6 + exText.length * 0.035));
         haloOn = null; halo.visible = false;
         clearCounter(give); if (cur.mode === "build") { endBuild(); countEl.classList.remove("right"); }
-        await serve(give, c);
-        c.drink = 1.7; await ctx.wait(1.5);
+        await serve(give, c, false);
+        c.drink = 1.7; await wait(1.5);
         c.kid.react("wave");
-        bubble(c, who(c) + `<div class="co-say">Thanks anyway! 🙂</div>`);
-        await ctx.wait(1.1);
+        bubble(c, who(c) + `<div class="co-say">Thanks anyway! 🙂</div>`, c.vip ? "vip" : "");
+        await wait(1.1);
       }
       chips();
       bubble(null);
+    }
+
+    if (HOOK) {
+      HOOK.where = (correct) => {
+        if (!cur || !cur.waiting) return null;
+        if (cur.mode === "pick") {
+          const i = cur.list.findIndex((a) => !!a.correct === !!correct);
+          if (i < 0 || !cur.mugs[i]) return null;
+          const p = cur.mugs[i].position, s = toScr(p.x, p.y + 0.1, p.z);
+          return { x: Math.round(s.x), y: Math.round(s.y) };
+        }
+        const s = toScr(BOWL_X, COUNTER_Y + 0.4, MUG_Z);
+        return { x: Math.round(s.x), y: Math.round(s.y) };
+      };
+      HOOK.answer = (okOrVal) => {
+        if (!cur || !cur.waiting) return false;
+        if (cur.mode === "pick") {
+          const idx = typeof okOrVal === "number" ? okOrVal : cur.list.findIndex((a) => !!a.correct === (okOrVal !== false));
+          if (idx < 0 || idx >= cur.list.length) return false;
+          sfx("tap"); cur.resolve(idx); return true;
+        }
+        const v = typeof okOrVal === "number" ? okOrVal : (okOrVal !== false ? cur.value : (cur.value === 1 ? 2 : cur.value - 1));
+        setCount(U.clamp(v, 1, MAX_BUILD));
+        cur.resolve(cur.count);
+        return true;
+      };
+      syncHook();
     }
 
     /* ----- the shift ----- */
@@ -881,19 +1230,19 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     });
 
     ctx.banner("Open for business! Serve each order.", 3000, "Open for business! Serve each order.");
-    await ctx.wait(0.4); kid.react("wave");
+    await wait(0.4); kid.react("wave");
     spawn();
-    ctx.wait(1.4).then(() => spawn());
-    ctx.wait(3.0).then(() => spawn());
+    wait(1.4).then(() => spawn());
+    wait(3.0).then(() => spawn());
     const lingerers = [];
     for (let i = 0; i < SHIFT; i++) {
-      if (!line.length && !spawn()) { await ctx.wait(0.5); i--; continue; }
+      if (!line.length && !spawn()) { await wait(0.5); i--; continue; }
       const c = line[0];
       await c.arrive;
       await walk(c.kid, SPOT.counter[0], SPOT.counter[1]);
-      c.kid.faceTo(FACE_COUNTER); sfx("jingle"); c.kid.react("wave");
+      c.kid.faceTo(FACE_COUNTER); sfx(c.vip ? "sparkle" : "jingle"); if (c.vip) sfx("jingle"); c.kid.react(c.vip ? "hop" : "wave");
       kid.faceTo(0.45); kid.react("wave");   // the player waves hello to every new customer (R5 #5)
-      await ctx.wait(0.5);
+      await wait(0.5);
       await takeOrder(c, i);
       line.shift(); shuffleUp();
       // the next customer joins the line once this one is off screen (keeps at most 4 kids drawn); the last two stay in
@@ -909,20 +1258,25 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     closed = true; drawMenu(menuTex.sdCanvas.getContext("2d"), 256, 320, true); menuTex.needsUpdate = true;
     tween(0.4, (k) => { menu.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.12); });
     kid.faceTo(KID_FACE); kid.react("cheer", { hold: true }); sfx("cheer"); heartBurst(KID_X, KID_Y + 2.15, KID_Z);
-    (async () => { for (let n = 0; n < 6 && ctx.alive; n++) { await ctx.wait(1.3); if (ctx.alive) kid.react("cheer", { hold: true }); } })();
+    (async () => { for (let n = 0; n < 6 && ctx.alive; n++) { await wait(1.3); if (ctx.alive) kid.react("cheer", { hold: true }); } })();
     // the customers still in the yard finish their cocoa and clap
     lingerers.forEach((c, j) => (async () => {
-      await ctx.wait(0.2 + j * 0.25);
+      await wait(0.2 + j * 0.25);
       const o = c.held;
       if (o) { const s0 = o.scale.x; await tween(0.2, (k) => o.scale.setScalar(Math.max(0.01, s0 * (1 - k)))); if (c.held === o) { c.held = null; release(o); } }
-      for (let n = 0; n < 5 && ctx.alive; n++) { if (!c.kid.goal) c.kid.react(n % 3 === 2 ? "hop" : "clap"); await ctx.wait(1.5); }
+      for (let n = 0; n < 5 && ctx.alive; n++) { if (!c.kid.goal) c.kid.react(n % 3 === 2 ? "hop" : "clap"); await wait(1.5); }
     })());
     ctx.banner(right === SHIFT ? "Perfect shift! Every order right!" : "Shift over! Great job!", 2600);
-    if (tips > 0) { await ctx.wait(0.5); jarBounce(); sfx("sparkle"); flyCoin(Math.min(8, tips / TIP * 2)); }
-    await ctx.wait(tips > 0 ? 2.1 : 2.4);
+    if (tips > 0) { await wait(0.5); jarBounce(); sfx("sparkle"); flyCoin(Math.min(8, Math.ceil(tips / TIP) * 2)); }
+    await wait(tips > 0 ? 2.1 : 2.4);
+    syncHook();
     ctx.finish({
       title: right === SHIFT ? "Perfect shift!" : "Shift over!",
-      lines: [`You served ${SHIFT} customers.`, `Right orders: ${right} of ${SHIFT}`, `Tips earned: ${tips} coins`],
+      lines: [
+        `You served ${SHIFT} customers.`,
+        `Right orders: ${right} of ${SHIFT}`,
+        bestStreak >= 2 ? `Tips earned: ${tips} coins · Best streak: ${bestStreak}x` : `Tips earned: ${tips} coins`
+      ],
       coins: 0, score: right, right, total: SHIFT
     });
   }

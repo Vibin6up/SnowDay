@@ -17,13 +17,14 @@
 (function (SD) {
   "use strict";
   const FISH_N = 6;
-  const POND = 10, ICE_Y = 0.03, WATER_Y = -1.25, FISH_Y = -0.5;
+  const POND = 10, ICE_Y = 0.03, WATER_Y = -1.25, FISH_Y = -0.64;
   const HOLE = { x: 0.4, z: 3.5 }, HOLE_R = 0.78;
   const KID = { x: -1.55, z: 2.35 }, BUCKET = { x: -2.8, z: 3.45 }, LANTERN = { x: -4.1, z: 2.75 };
   // fish homes as screen slots [u, v] inside the free band (u: left..right, v: just under the banner..above the buttons)
   const SLOTS = [[0.1, 0.3], [0.9, 0.32], [0.6, 0.0], [0.16, 0.86]];
   const MIN_GAP = 2.2, TAG_GAP = 10;      // world units between fish; px between answer tags
   const COLS = [0xff7a2f, 0xff5c9a, 0x1fb8a8, 0x8f63ff], CSS = ["#ff7a2f", "#ff5c9a", "#14a596", "#8f63ff"];
+  const SPECIES = ["Brook Trout", "Pink Salmon", "Frost Perch", "Ice Minnow"];
   const GOLD = 0xffc93a;
   const CAM = [0, 10.4, 15.6], LOOK = [0, -0.4, -0.3];
 
@@ -63,39 +64,39 @@
   function drawIce(g, U) {
     const W = 512, c = W / 2, R = 256;
     let gr = g.createRadialGradient(c, c, 0, c, c, R);
-    gr.addColorStop(0, "rgba(196,230,250,.24)"); gr.addColorStop(0.62, "rgba(206,236,252,.3)"); gr.addColorStop(0.86, "rgba(226,243,255,.62)"); gr.addColorStop(0.97, "rgba(244,250,255,.95)"); gr.addColorStop(1, "rgba(248,252,255,1)");
+    gr.addColorStop(0, "rgba(182,226,250,.40)"); gr.addColorStop(0.58, "rgba(196,234,252,.48)"); gr.addColorStop(0.85, "rgba(222,242,255,.72)"); gr.addColorStop(0.97, "rgba(244,250,255,.96)"); gr.addColorStop(1, "rgba(248,252,255,1)");
     g.fillStyle = gr; g.fillRect(0, 0, W, W);
-    // frost patches, denser near the shore
-    for (let i = 0; i < 70; i++) {
-      const a = U.rand(0, 6.283), d = Math.sqrt(U.rand(0.05, 1)) * R * 0.97, x = c + Math.cos(a) * d, y = c + Math.sin(a) * d, r = U.rand(8, 34) * (0.6 + d / R);
-      const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(255,255,255,${(0.1 + 0.22 * d / R).toFixed(2)})`); f.addColorStop(1, "rgba(255,255,255,0)");
+    // frost patches across the sheet, denser near the shore
+    for (let i = 0; i < 84; i++) {
+      const a = U.rand(0, 6.283), d = Math.sqrt(U.rand(0.02, 1)) * R * 0.97, x = c + Math.cos(a) * d, y = c + Math.sin(a) * d, r = U.rand(9, 36) * (0.65 + d / R);
+      const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(255,255,255,${(0.11 + 0.22 * d / R).toFixed(2)})`); f.addColorStop(1, "rgba(255,255,255,0)");
       g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2);
     }
     // wind-swept snow streaks
     g.lineCap = "round";
-    for (let i = 0; i < 26; i++) {
-      const x = U.rand(40, 470), y = U.rand(40, 470), l = U.rand(20, 70);
-      g.strokeStyle = `rgba(255,255,255,${U.rand(0.12, 0.3).toFixed(2)})`; g.lineWidth = U.rand(2, 6);
+    for (let i = 0; i < 32; i++) {
+      const x = U.rand(40, 470), y = U.rand(40, 470), l = U.rand(22, 74);
+      g.strokeStyle = `rgba(255,255,255,${U.rand(0.14, 0.34).toFixed(2)})`; g.lineWidth = U.rand(2, 6);
       g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l * 0.5, y - 6, x + l, y + 3); g.stroke();
     }
     // cracks (white with a blue shadow line), branching random walks
     const crack = (x, y, a, n, w) => {
       for (let k = 0; k < n; k++) {
         const nx = x + Math.cos(a) * U.rand(7, 15), ny = y + Math.sin(a) * U.rand(7, 15);
-        g.strokeStyle = "rgba(70,130,185,.3)"; g.lineWidth = w + 0.8; g.beginPath(); g.moveTo(x + 1, y + 1.5); g.lineTo(nx + 1, ny + 1.5); g.stroke();
-        g.strokeStyle = "rgba(255,255,255,.62)"; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+        g.strokeStyle = "rgba(70,130,185,.34)"; g.lineWidth = w + 0.8; g.beginPath(); g.moveTo(x + 1, y + 1.5); g.lineTo(nx + 1, ny + 1.5); g.stroke();
+        g.strokeStyle = "rgba(255,255,255,.68)"; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
         if (Math.random() < 0.16 && w > 1) crack(nx, ny, a + U.rand(-1.1, 1.1), Math.floor(n * 0.5), w * 0.6);
         x = nx; y = ny; a += U.rand(-0.45, 0.45);
       }
     };
-    [[120, 150, 0.4], [400, 120, 2.4], [90, 360, -0.3], [430, 380, 3.6], [260, 70, 1.6], [300, 470, -1.4]].forEach(([x, y, a]) => crack(x, y, a, 10, 1.5));
+    [[120, 150, 0.4], [400, 120, 2.4], [90, 360, -0.3], [430, 380, 3.6], [260, 70, 1.6], [300, 470, -1.4], [185, 225, -0.7], [340, 250, 2.7]].forEach(([x, y, a]) => crack(x, y, a, 10, 1.5));
     // trapped bubbles
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 48; i++) {
       const x = U.rand(60, 450), y = U.rand(60, 450), r = U.rand(1.5, 4.5);
-      g.strokeStyle = "rgba(255,255,255,.6)"; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+      g.strokeStyle = "rgba(255,255,255,.65)"; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
     }
     // glossy sheen
-    gr = g.createLinearGradient(0, 0, W, W); gr.addColorStop(0.3, "rgba(255,255,255,0)"); gr.addColorStop(0.42, "rgba(255,255,255,.16)"); gr.addColorStop(0.5, "rgba(255,255,255,0)"); gr.addColorStop(0.6, "rgba(255,255,255,.08)"); gr.addColorStop(0.66, "rgba(255,255,255,0)");
+    gr = g.createLinearGradient(0, 0, W, W); gr.addColorStop(0.28, "rgba(255,255,255,0)"); gr.addColorStop(0.41, "rgba(255,255,255,.22)"); gr.addColorStop(0.5, "rgba(255,255,255,0)"); gr.addColorStop(0.6, "rgba(255,255,255,.11)"); gr.addColorStop(0.68, "rgba(255,255,255,0)");
     g.fillStyle = gr; g.fillRect(0, 0, W, W);
     // the fishing hole: cut it out, then a slushy snow ring around it
     const hx = px(HOLE.x), hy = px(HOLE.z), hr = HOLE_R / (POND + 0.4) * 256;
@@ -105,7 +106,7 @@
   }
   function drawWater(g, U) {
     const W = 512, c = 256;
-    let gr = g.createRadialGradient(c, c * 1.05, 10, c, c, 256); gr.addColorStop(0, "#2e8cc0"); gr.addColorStop(0.55, "#1f6c9e"); gr.addColorStop(0.9, "#123f66"); gr.addColorStop(1, "#0c2f50");
+    let gr = g.createRadialGradient(c, c * 1.05, 10, c, c, 256); gr.addColorStop(0, "#2577aa"); gr.addColorStop(0.55, "#185b8a"); gr.addColorStop(0.9, "#0f3a5e"); gr.addColorStop(1, "#0a2640");
     g.fillStyle = gr; g.fillRect(0, 0, W, W);
     // pebbles and rocks on the bottom
     for (let i = 0; i < 40; i++) { const x = U.rand(30, 480), y = U.rand(30, 480), r = U.rand(4, 16); g.fillStyle = `rgba(10,40,70,${U.rand(0.15, 0.35).toFixed(2)})`; g.beginPath(); g.ellipse(x, y, r * 1.3, r, U.rand(0, 3), 0, 7); g.fill(); }
@@ -143,10 +144,10 @@
     blurb: "Catch the fish with the right answer!",
     enter(ctx) {
       const S = ctx.Scenery, E = ctx.E, THREE = ctx.THREE, U = ctx.U, A = ctx.A, kid = ctx.kid, C = S.C;
-      const sfx = (n) => { try { if (A.sfx[n]) A.sfx[n](); } catch (e) { /* sound is optional */ } };
+      const sfx = (n, a) => { try { if (A.sfx && A.sfx[n]) A.sfx[n](a); } catch (e) { /* sound is optional */ } };
       const grade = ctx.grade || 3, young = grade <= 2;
       const TEST = window.SD_FISH_TEST || null;
-      const st = { phase: "intro", round: 0, caught: 0, coins: 0 };
+      const st = { phase: "intro", round: 0, caught: 0, coins: 0, streak: 0, bestStreak: 0, charCaught: 0 };
       if (TEST) TEST.state = st;
       const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tipW = new THREE.Vector3(), handW = new THREE.Vector3();
 
@@ -166,9 +167,11 @@
       const shafts = E.mesh(new THREE.CircleGeometry(POND, 32), shaftMat, 0, -0.25, 0); shafts.rotation.set(-Math.PI / 2, 0, 0.55); shafts.renderOrder = 1; ctx.add(shafts);
       const iceTex = E.canvasTex(512, 512, (g) => drawIce(g, U)); iceTex.anisotropy = 4;
       const ice = E.mesh(new THREE.CircleGeometry(POND + 0.4, 64), new THREE.MeshBasicMaterial({ map: iceTex, transparent: true, depthWrite: false }), 0, ICE_Y, 0); ice.rotation.x = -Math.PI / 2; ice.renderOrder = 2; ctx.add(ice);
-      // the hole: open water with a lip of snow and ice chunks
+      // the hole: open water with an animated shimmer ring and a lip of snow and ice chunks
       const holeMat = new THREE.MeshBasicMaterial({ map: E.canvasTex(128, 128, drawHoleWater), transparent: true, depthWrite: false });
       const holeM = E.mesh(new THREE.CircleGeometry(HOLE_R, 28), holeMat, HOLE.x, ICE_Y + 0.004, HOLE.z); holeM.rotation.x = -Math.PI / 2; holeM.renderOrder = 3; ctx.add(holeM);
+      const holeShim = E.mesh(new THREE.RingGeometry(HOLE_R * 0.56, HOLE_R * 0.68, 28), new THREE.MeshBasicMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.24, depthWrite: false }), HOLE.x, ICE_Y + 0.006, HOLE.z);
+      holeShim.rotation.x = -Math.PI / 2; holeShim.renderOrder = 3; ctx.add(holeShim);
       const lip = [{ g: new THREE.TorusGeometry(HOLE_R + 0.08, 0.1, 6, 28), c: 0xcfe6f7, c2: 0xffffff, p: [0, 0.03, 0], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.55] }];
       for (let i = 0; i < 11; i++) { const a = i * 0.571 + U.rand(-0.15, 0.15), r = HOLE_R + U.rand(0.18, 0.42); lip.push({ g: new THREE.DodecahedronGeometry(U.rand(0.1, 0.19), 0), c: 0xa9d6f2, c2: 0xf4fbff, p: [Math.cos(a) * r, 0.05, Math.sin(a) * r], r: [U.rand(0, 3), U.rand(0, 3), 0], s: [1, 0.7, 1] }); }
       ctx.add(E.mesh(E.merge(lip), E.vmat({ sparkle: true }), HOLE.x, ICE_Y, HOLE.z));
@@ -239,37 +242,168 @@
       const biteTex = E.canvasTex(128, 128, drawBite);
       const biteSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: biteTex, transparent: true, depthWrite: false })); biteSpr.scale.setScalar(0.9); biteSpr.visible = false; biteSpr.renderOrder = 7; ctx.add(biteSpr);
 
-      /* ===== fish pool ===== */
-      const tailGeoFor = (col) => E.geo("fi.tail" + col, () => {
-        const t = new THREE.ConeGeometry(0.34, 0.5, 4); t.rotateX(-Math.PI / 2); t.translate(0, 0, -0.25);
-        return E.merge([{ g: t, c: col, s: [0.18, 1, 1] }]);
+      /* ===== fish pool (with underwater blue-tint / edge-fade shader) ===== */
+      const waterColU = { value: new THREE.Color(0x1f70ad) };
+      const fishTimeU = { value: 0 };
+      function makeFishMat(col) {
+        const m = E.soft(new THREE.MeshLambertMaterial({
+          vertexColors: true,
+          emissive: col === GOLD ? 0x5c4000 : 0x000000
+        }), { rim: 0.72, fill: 0.08 });
+        const softCompile = m.onBeforeCompile, softKey = m.customProgramCacheKey;
+        const underU = { value: 1 };
+        m.userData.uFishUnder = underU;
+        m.onBeforeCompile = function (sh, ren) {
+          if (softCompile) softCompile.call(this, sh, ren);
+          sh.uniforms.uFishUnder = underU;
+          sh.uniforms.uFishWater = waterColU;
+          sh.uniforms.uFishTime = fishTimeU;
+          sh.vertexShader = "varying float vFishY; varying float vFishRim;\n" +
+            sh.vertexShader.replace("#include <project_vertex>",
+              "#include <project_vertex>\nvFishY = (modelMatrix * vec4(transformed, 1.0)).y;\nvFishRim = 1.0 - clamp(abs(dot(normalize(transformedNormal), normalize(-mvPosition.xyz))), 0.0, 1.0);");
+          sh.fragmentShader = "uniform float uFishUnder; uniform vec3 uFishWater; uniform float uFishTime; varying float vFishY; varying float vFishRim;\n" +
+            sh.fragmentShader.replace("gl_FragColor = vec4( outgoingLight, diffuseColor.a );",
+              "float sdSub = clamp(uFishUnder * smoothstep(0.06, -0.10, vFishY), 0.0, 1.0);\n" +
+              "if (sdSub > 0.001) {\n" +
+              "  float sdEdge = pow(vFishRim, 1.45);\n" +
+              "  float sdLuma = dot(outgoingLight, vec3(0.3, 0.59, 0.11));\n" +
+              "  vec3 sdCool = mix(outgoingLight * vec3(0.66, 0.84, 0.98), vec3(sdLuma) * vec3(0.45, 0.74, 0.94), 0.22);\n" +
+              "  float sdShimmer = 0.95 + 0.05 * sin(vFishY * 14.0 + uFishTime * 2.4);\n" +
+              "  outgoingLight = mix(outgoingLight, mix(sdCool * sdShimmer, uFishWater, 0.22 + 0.32 * sdEdge), sdSub);\n" +
+              "}\n" +
+              "gl_FragColor = vec4( outgoingLight, diffuseColor.a );");
+        };
+        m.customProgramCacheKey = function () { return (softKey ? softKey.call(this) : "") + "_fish"; };
+        return m;
+      }
+      const tailGeoFor = (col) => E.geo("fi.tail2." + col, () => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0.095);
+        sh.quadraticCurveTo(0.22, 0.24, 0.54, 0.39);
+        sh.quadraticCurveTo(0.41, 0.17, 0.27, 0.0);
+        sh.quadraticCurveTo(0.41, -0.17, 0.54, -0.39);
+        sh.quadraticCurveTo(0.22, -0.24, 0, -0.095);
+        sh.closePath();
+        const g = new THREE.ExtrudeGeometry(sh, { depth: 0.036, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1, curveSegments: 6 });
+        g.translate(0, 0, -0.018);
+        g.rotateY(Math.PI / 2);   // thin in X, tall V-forked lobes in Y, extending -Z behind the tail peduncle
+        const cc = new THREE.Color(col), tip = cc.clone().lerp(new THREE.Color(0xffffff), 0.25);
+        return E.merge([{ g, c: col, f(c, x, y, z) { const k = U.clamp(-z / 0.54, 0, 1); c.copy(cc).lerp(tip, k * 0.65); } }]);
       });
-      const bodyGeoFor = (col) => E.geo("fi.body" + col, () => {
-        const cc = new THREE.Color(col), belly = cc.clone().lerp(new THREE.Color(0xffffff), 0.65).getHex(), dark = cc.clone().multiplyScalar(0.72).getHex();
-        const P = [{ g: new THREE.SphereGeometry(0.5, 16, 10), c: belly, c2: col, s: [0.56, 0.62, 1.25] }];
-        const fin = new THREE.ConeGeometry(0.2, 0.42, 4); P.push({ g: fin, c: dark, p: [0, 0.34, -0.08], s: [0.12, 1, 1.4], r: [-0.5, 0, 0] });
+      const bodyGeoFor = (col) => E.geo("fi.body2." + col, () => {
+        const cc = new THREE.Color(col), belly = cc.clone().lerp(new THREE.Color(0xfffcf5), 0.72);
+        const dark = cc.clone().multiplyScalar(0.68), sheen = cc.clone().lerp(new THREE.Color(0xffffff), 0.36);
+        const RINGS = 15, SEGS = 16, vPos = [], vCol = [], idx = [], tmpC = new THREE.Color();
+        for (let i = 0; i <= RINGS; i++) {
+          const u = i / RINGS, z = 0.62 - u * 1.2;
+          let env;
+          if (u <= 0.3) env = Math.pow(Math.sin((u / 0.3) * (Math.PI / 2)), 0.72);
+          else env = 1;
+          const g = Math.max(0, (u - 0.3) / 0.7);
+          const rx = Math.max(0.005, 0.27 * env * (1 - 0.8 * Math.pow(g, 1.25)));
+          const ry = Math.max(0.005, 0.34 * env * (1 - 0.66 * Math.pow(g, 1.4)));
+          const yOff = Math.sin(u * Math.PI) * 0.032;
+          for (let j = 0; j <= SEGS; j++) {
+            const a = (j / SEGS) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+            const yScale = sa > 0 ? 1.05 : 0.92;
+            vPos.push(ca * rx, yOff + sa * ry * yScale, z);
+            if (sa > 0.15) tmpC.copy(cc).lerp(dark, Math.min(1, (sa - 0.15) * 0.9));
+            else if (sa < -0.15) tmpC.copy(cc).lerp(belly, Math.min(1, (-sa - 0.15) * 1.05));
+            else tmpC.copy(cc);
+            if (Math.abs(sa) < 0.45) {
+              const sc = 0.5 + 0.5 * Math.sin(u * 28 + ca * 3.2);
+              tmpC.lerp(sheen, 0.16 * sc);
+            }
+            if (u > 0.2 && u < 0.28 && sa > -0.45 && sa < 0.4) tmpC.lerp(dark, 0.24);
+            vCol.push(tmpC.r, tmpC.g, tmpC.b);
+          }
+        }
+        const stride = SEGS + 1;
+        for (let i = 0; i < RINGS; i++) {
+          for (let j = 0; j < SEGS; j++) {
+            const a = i * stride + j, b = a + stride, c = b + 1, d = a + 1;
+            idx.push(a, d, b, d, c, b);
+          }
+        }
+        const loft = new THREE.BufferGeometry();
+        loft.setAttribute("position", new THREE.Float32BufferAttribute(vPos, 3));
+        loft.setAttribute("color", new THREE.Float32BufferAttribute(vCol, 3));
+        loft.setIndex(idx);
+        loft.computeVertexNormals();
+        const dSh = new THREE.Shape();
+        dSh.moveTo(-0.16, 0);
+        dSh.quadraticCurveTo(-0.04, 0.25, 0.14, 0.22);
+        dSh.quadraticCurveTo(0.24, 0.12, 0.22, 0);
+        dSh.closePath();
+        const dGeo = new THREE.ExtrudeGeometry(dSh, { depth: 0.026, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelSegments: 1, curveSegments: 5 });
+        dGeo.translate(0, 0, -0.013);
+        dGeo.rotateY(Math.PI / 2);
+        const pSh = new THREE.Shape();
+        pSh.moveTo(0, 0);
+        pSh.quadraticCurveTo(0.14, 0.08, 0.26, -0.02);
+        pSh.quadraticCurveTo(0.18, -0.14, 0, -0.07);
+        pSh.closePath();
+        const pGeo = new THREE.ExtrudeGeometry(pSh, { depth: 0.02, bevelEnabled: false, curveSegments: 4 });
+        pGeo.translate(0, 0, -0.01);
+        pGeo.rotateY(Math.PI / 2);
+        const darkHex = dark.getHex(), sheenHex = sheen.getHex();
+        const P = [
+          { g: loft, c: 0xffffff },
+          { g: dGeo, c: darkHex, c2: sheenHex, p: [0, 0.27, 0.02] },
+          { g: new THREE.TorusGeometry(0.055, 0.018, 5, 10), c: darkHex, p: [0, -0.015, 0.6], s: [1.15, 0.65, 0.8] }
+        ];
         [-1, 1].forEach((s) => {
-          P.push({ g: new THREE.SphereGeometry(0.16, 8, 6), c: dark, p: [s * 0.27, -0.08, 0.1], s: [0.25, 0.6, 1.2], r: [0, s * 0.5, s * 0.4] });
-          P.push({ g: new THREE.SphereGeometry(0.1, 10, 8), c: 0xffffff, p: [s * 0.2, 0.08, 0.38] }, { g: new THREE.SphereGeometry(0.06, 8, 6), c: 0x10203f, p: [s * 0.25, 0.09, 0.42] });
+          P.push({ g: pGeo.clone(), c: darkHex, c2: sheenHex, p: [s * 0.21, -0.09, 0.15], r: [0.18, s * 0.58, -s * 0.34] });
+          P.push({ g: pGeo.clone(), c: darkHex, c2: sheenHex, p: [s * 0.09, -0.23, -0.07], s: 0.62, r: [0.35, s * 0.35, -s * 0.45] });
+          P.push({ g: new THREE.TorusGeometry(0.155, 0.013, 4, 10, Math.PI * 0.7), c: darkHex, p: [s * 0.15, -0.01, 0.25], r: [0.2, s * 1.25, -s * 0.25] });
+          P.push({ g: new THREE.SphereGeometry(0.088, 10, 8), c: 0xffffff, p: [s * 0.165, 0.09, 0.37], s: [0.65, 1, 1] });
+          P.push({ g: new THREE.SphereGeometry(0.054, 8, 6), c: 0x0e1830, p: [s * 0.205, 0.095, 0.39], s: [0.7, 1, 1] });
+          P.push({ g: new THREE.SphereGeometry(0.02, 6, 4), c: 0xffffff, p: [s * 0.232, 0.12, 0.415] });
         });
-        P.push({ g: new THREE.TorusGeometry(0.07, 0.025, 5, 10), c: dark, p: [0, -0.06, 0.62], s: [1, 0.7, 1] });
-        for (let i = 0; i < 3; i++) P.push({ g: new THREE.TorusGeometry(0.28 - i * 0.03, 0.025, 4, 16, Math.PI), c: dark, p: [0, 0, -0.1 - i * 0.18], r: [0, Math.PI / 2, -Math.PI / 2], s: [1, 1.2, 1] });
+        pGeo.dispose();
         return E.merge(P);
       });
       function makeFish(i, col, css) {
         const g = new THREE.Group(); g.rotation.order = "YXZ";
-        const body = E.mesh(bodyGeoFor(col), col === GOLD ? E.vmat({ emissive: 0x6b4a00 }) : E.vmat()); g.add(body);
-        const tail = E.mesh(tailGeoFor(col), body.material, 0, 0, -0.56); g.add(tail);
+        const mat = makeFishMat(col);
+        const body = E.mesh(bodyGeoFor(col), mat); body.userData.noShadow = true; g.add(body);
+        const tail = E.mesh(tailGeoFor(col), mat, 0, 0, -0.56); tail.userData.noShadow = true; g.add(tail);
         g.scale.setScalar(1.3); g.visible = false; ctx.add(g);
         const cv = document.createElement("canvas"); cv.width = 512; cv.height = 256;
         const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
         const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
         tag.center.set(0.5, 0); tag.scale.set(2.5, 1.25, 1); tag.renderOrder = 20 + i; tag.visible = false; ctx.add(tag);
-        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: col === GOLD ? 0xffd23a : 0x3dff6e, transparent: true, opacity: 0, depthWrite: false })); glow.scale.setScalar(3.6); glow.renderOrder = 4; glow.visible = false; ctx.add(glow);
-        return { i, g, body, tail, tag, tex, cv, glow, col, css, ans: null, text: "", tagState: null, mode: "off", x: 0, y: FISH_Y, z: 0, h: 0, hx: 0, hz: 0, ph: 0, sp: 0.35, wig: 0, speed: 0, tx: 0, tz: 0, glowOn: false, sx: -999, sy: -999, wpp: 0.01 };
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: col === GOLD ? 0xffd23a : 0x3dff6e, transparent: true, opacity: 0, depthWrite: false })); glow.scale.setScalar(3.6); glow.renderOrder = 1; glow.visible = false; ctx.add(glow);
+        return { i, g, body, tail, mat, underU: mat.userData.uFishUnder, tag, tex, cv, glow, col, css, ans: null, text: "", tagState: null, mode: "off", x: 0, y: FISH_Y, z: 0, h: 0, hx: 0, hz: 0, ph: 0, sp: 0.35, wig: 0, speed: 0, tx: 0, tz: 0, glowOn: false, sx: -999, sy: -999, wpp: 0.01 };
       }
       const pool = COLS.map((c, i) => makeFish(i, c, CSS[i]));
       const gold = makeFish(9, GOLD, "#e9a300");
+      // Sunken Treasure chest visual tucked inside the bonus gold slot (1 merged draw call when active)
+      const chestMesh = E.mesh(E.geo("fi.chest", () => {
+        const P = [];
+        P.push({ g: new THREE.BoxGeometry(0.84, 0.42, 0.54), c: 0x7a4822, c2: 0x995e2f, p: [0, -0.02, 0] });
+        P.push({ g: new THREE.CylinderGeometry(0.27, 0.27, 0.84, 10, 1, false, 0, Math.PI), c: 0x8f5528, c2: 0xb27038, p: [0, 0.19, 0], r: [0, 0, Math.PI / 2] });
+        [-0.28, 0.28].forEach((x) => {
+          P.push({ g: new THREE.BoxGeometry(0.08, 0.46, 0.58), c: 0xf4be2a, c2: 0xffe476, p: [x, 0.0, 0] });
+          P.push({ g: new THREE.CylinderGeometry(0.29, 0.29, 0.08, 10, 1, false, 0, Math.PI), c: 0xf4be2a, c2: 0xffe476, p: [x, 0.19, 0], r: [0, 0, Math.PI / 2] });
+        });
+        P.push({ g: new THREE.BoxGeometry(0.18, 0.2, 0.08), c: 0xffd147, p: [0, 0.14, 0.28] });
+        P.push({ g: new THREE.OctahedronGeometry(0.08, 0), c: 0x3ef0d0, p: [0, 0.16, 0.33] });
+        return E.merge(P);
+      }), gold.mat);
+      chestMesh.visible = false; chestMesh.userData.noShadow = true; gold.g.add(chestMesh);
+      // Silly Old Boot gag prop (1 merged draw call, visible only during the miss gag)
+      const oldBoot = E.mesh(E.geo("fi.boot", () => {
+        const P = [];
+        P.push({ g: new THREE.BoxGeometry(0.42, 0.1, 0.78), c: 0x262933, p: [0, 0.05, 0.12] });
+        P.push({ g: new THREE.SphereGeometry(0.22, 10, 8), c: 0x5c4232, c2: 0x735440, p: [0, 0.18, 0.28], s: [0.95, 0.78, 1.3] });
+        P.push({ g: new THREE.CylinderGeometry(0.21, 0.19, 0.62, 10), c: 0x5c4232, c2: 0x6e503d, p: [0, 0.42, -0.08], r: [-0.14, 0, 0] });
+        P.push({ g: new THREE.TorusGeometry(0.21, 0.065, 6, 12), c: 0x99806a, c2: 0xc2aa92, p: [0, 0.71, -0.12], r: [Math.PI / 2 - 0.14, 0, 0] });
+        P.push({ g: new THREE.BoxGeometry(0.36, 0.1, 0.24), c: 0x262933, p: [0, 0.02, -0.14] });
+        return E.merge(P);
+      }), makeFishMat(0x5c4232));
+      oldBoot.scale.setScalar(1.1); oldBoot.visible = false; oldBoot.userData.noShadow = true; ctx.add(oldBoot);
+      const bootProxy = { g: oldBoot, x: HOLE.x, y: FISH_Y, z: HOLE.z, h: 0 };
       const all = pool.concat([gold]);
       function setTag(o, text, state) {
         if (o.text === text && o.tagState === state) return;
@@ -281,8 +415,8 @@
       const peekTail = E.mesh(tailGeoFor(COLS[0]), E.vmat(), 0, 0, -0.35); peekTail.scale.setScalar(0.62); peek.add(peekTail);
       peek.position.set(BUCKET.x, 0.72, BUCKET.z); peek.rotation.set(-1.15, 0.6, 0); peek.visible = false; ctx.add(peek);
 
-      /* ===== particles (one Points draw call) ===== */
-      const PN = 96, pPos = new Float32Array(PN * 3), pCol = new Float32Array(PN * 3), pA = new Float32Array(PN), pSz = new Float32Array(PN), pV = new Float32Array(PN * 3), pL = new Float32Array(PN), pM = new Float32Array(PN), pG = new Float32Array(PN);
+      /* ===== particles (one Points draw call: splashes, sparkles, and rising underwater bubbles) ===== */
+      const PN = 96, pPos = new Float32Array(PN * 3), pCol = new Float32Array(PN * 3), pA = new Float32Array(PN), pSz = new Float32Array(PN), pV = new Float32Array(PN * 3), pL = new Float32Array(PN), pM = new Float32Array(PN), pG = new Float32Array(PN), pKind = new Uint8Array(PN);
       for (let i = 0; i < PN; i++) pPos[i * 3 + 1] = -50;
       const pGeo = new THREE.BufferGeometry();
       pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute("pcol", new THREE.BufferAttribute(pCol, 3));
@@ -294,12 +428,13 @@
       }));
       pts.frustumCulled = false; pts.renderOrder = 8; ctx.add(pts);
       let pAlive = 0, pNext = 0;
-      const PCOL = { splash: [0.75, 0.9, 1], sparkle: [1, 0.82, 0.25], green: [0.45, 1, 0.55] };
+      const PCOL = { splash: [0.75, 0.9, 1], sparkle: [1, 0.82, 0.25], green: [0.45, 1, 0.55], bubble: [0.78, 0.94, 1] };
       function burst(x, y, z, n, kind) {
         const c = PCOL[kind] || PCOL.splash;
         for (let k = 0; k < n; k++) {
           const i = pNext; pNext = (pNext + 1) % PN; const a = Math.random() * 6.283;
           const out = kind === "splash" ? U.rand(0.6, 1.8) : U.rand(0.8, 2.4), up = kind === "splash" ? U.rand(2.5, 4.5) : U.rand(0.5, 2.6);
+          pKind[i] = 0;
           pPos[i * 3] = x; pPos[i * 3 + 1] = y; pPos[i * 3 + 2] = z;
           pV[i * 3] = Math.cos(a) * out; pV[i * 3 + 1] = up; pV[i * 3 + 2] = Math.sin(a) * out;
           const w = Math.random() * 0.35; pCol[i * 3] = c[0] + (1 - c[0]) * w; pCol[i * 3 + 1] = c[1] + (1 - c[1]) * w; pCol[i * 3 + 2] = c[2] + (1 - c[2]) * w;
@@ -307,16 +442,39 @@
         }
         pAlive = Math.max(pAlive, 1.6);
       }
-      function updateParticles(dt) {
+      function spawnBubble(x, y, z, n) {
+        const c = PCOL.bubble;
+        for (let k = 0; k < (n || 1); k++) {
+          const i = pNext; pNext = (pNext + 1) % PN;
+          pKind[i] = 1;
+          pPos[i * 3] = x + U.rand(-0.18, 0.18); pPos[i * 3 + 1] = y; pPos[i * 3 + 2] = z + U.rand(-0.18, 0.18);
+          pV[i * 3] = U.rand(-0.08, 0.08); pV[i * 3 + 1] = U.rand(0.28, 0.52); pV[i * 3 + 2] = U.rand(-0.08, 0.08);
+          pCol[i * 3] = c[0]; pCol[i * 3 + 1] = c[1]; pCol[i * 3 + 2] = c[2];
+          pM[i] = pL[i] = U.rand(1.1, 1.8); pSz[i] = U.rand(0.08, 0.15); pG[i] = -0.4; pA[i] = 0.55;
+        }
+        pAlive = Math.max(pAlive, 1.9);
+      }
+      function updateParticles(dt, t) {
         if (pAlive <= 0) return; pAlive -= dt;
         for (let i = 0; i < PN; i++) {
           if (pL[i] <= 0) continue;
           pL[i] -= dt;
           if (pL[i] <= 0) { pA[i] = 0; pPos[i * 3 + 1] = -50; continue; }
-          pV[i * 3 + 1] -= pG[i] * dt;
-          pPos[i * 3] += pV[i * 3] * dt; pPos[i * 3 + 1] += pV[i * 3 + 1] * dt; pPos[i * 3 + 2] += pV[i * 3 + 2] * dt;
-          if (pPos[i * 3 + 1] < ICE_Y) { pPos[i * 3 + 1] = ICE_Y; pV[i * 3 + 1] *= -0.25; }
-          pA[i] = Math.min(1, pL[i] / pM[i] * 1.6);
+          if (pKind[i] === 1) {
+            pV[i * 3 + 1] = Math.min(0.75, pV[i * 3 + 1] - pG[i] * dt);
+            pPos[i * 3] += (pV[i * 3] + Math.sin(t * 4.5 + i * 1.7) * 0.14) * dt;
+            pPos[i * 3 + 1] += pV[i * 3 + 1] * dt;
+            pPos[i * 3 + 2] += (pV[i * 3 + 2] + Math.cos(t * 3.8 + i * 2.3) * 0.14) * dt;
+            const inHole = Math.hypot(pPos[i * 3] - HOLE.x, pPos[i * 3 + 2] - HOLE.z) < HOLE_R * 0.85;
+            const capY = inHole ? ICE_Y + 0.02 : ICE_Y - 0.03;
+            if (pPos[i * 3 + 1] >= capY) { pPos[i * 3 + 1] = capY; pL[i] = Math.min(pL[i], 0.14); }
+            pA[i] = Math.min(1, pL[i] / pM[i] * 1.6) * 0.55;
+          } else {
+            pV[i * 3 + 1] -= pG[i] * dt;
+            pPos[i * 3] += pV[i * 3] * dt; pPos[i * 3 + 1] += pV[i * 3 + 1] * dt; pPos[i * 3 + 2] += pV[i * 3 + 2] * dt;
+            if (pPos[i * 3 + 1] < ICE_Y) { pPos[i * 3 + 1] = ICE_Y; pV[i * 3 + 1] *= -0.25; }
+            pA[i] = Math.min(1, pL[i] / pM[i] * 1.6);
+          }
         }
         pGeo.attributes.position.needsUpdate = true; pGeo.attributes.alpha.needsUpdate = true; pGeo.attributes.pcol.needsUpdate = true; pGeo.attributes.psize.needsUpdate = true;
       }
@@ -381,13 +539,13 @@
         o.ans = ans; o.hx = home[0]; o.hz = home[1]; o.ph = U.rand(0, 6.28); o.sp = U.rand(0.28, 0.4) * (Math.random() < 0.5 ? 1 : -1);
         // swim in from the side of the pond nearest the home, at the home's depth (the far band stays clear)
         const R = POND - 0.8, hz = U.clamp(home[1], -R * 0.8, R * 0.8); o.z = hz; o.x = (home[0] < 0 ? -1 : 1) * Math.sqrt(R * R - hz * hz); o.y = FISH_Y; o.h = Math.atan2(home[0] - o.x, home[1] - o.z);
-        o.mode = "home"; o.g.visible = true; o.tag.visible = true; o.g.rotation.set(0, o.h, 0); o.glowOn = false; o.glow.visible = false;
+        o.mode = "home"; o.underU.value = 1; o.g.visible = true; o.tag.visible = true; o.g.rotation.set(0, o.h, 0); o.glowOn = false; o.glow.visible = false;
       }
       function steer(o, dt, tx, tz, maxSp, turn) {
         const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
         if (d > 0.02) o.h += U.clamp(wrap(Math.atan2(dx, dz) - o.h), -turn * dt, turn * dt);
         const want = Math.min(maxSp, d * 1.6), face = Math.cos(wrap(Math.atan2(dx, dz) - o.h));
-        o.speed += (want * Math.max(0.25, face) - o.speed) * Math.min(1, dt * 3);
+        o.speed += (want * Math.max(0.25, face) - o.speed) * Math.min(1, dt * (o.mode === "lure" || o.mode === "cross" ? 5.5 : 3));
         o.x += Math.sin(o.h) * o.speed * dt; o.z += Math.cos(o.h) * o.speed * dt;
         return d;
       }
@@ -397,22 +555,37 @@
         if (o.mode === "home") {
           o.ph += dt * o.sp; steer(o, dt, o.hx + Math.cos(o.ph) * 0.9, o.hz + Math.sin(o.ph * 2) * 0.35, 1.6, 2.0); o.y = FISH_Y + Math.sin(t * 1.3 + o.i) * 0.04;
         } else if (o.mode === "lure") {
-          const d = steer(o, dt, HOLE.x, HOLE.z, o === gold ? 4.2 : 2.2, 3.0); o.y += (FISH_Y - 0.05 - o.y) * Math.min(1, dt * 2); wigRate = 9;
+          const d = steer(o, dt, HOLE.x, HOLE.z, o === gold ? 6.8 : 5.0, 5.5); o.y += (FISH_Y - 0.05 - o.y) * Math.min(1, dt * 3.5); wigRate = 13;
           if (d < 0.55) { o.mode = "nibble"; onArrive(o); }
         } else if (o.mode === "nibble") {
           const k = Math.sin(t * 6) * 0.06; o.x += (HOLE.x - Math.sin(o.h) * (0.5 + k) - o.x) * Math.min(1, dt * 4); o.z += (HOLE.z - Math.cos(o.h) * (0.5 + k) - o.z) * Math.min(1, dt * 4); o.speed = 0.2; wigRate = 7;
         } else if (o.mode === "away" || o.mode === "cross") {
-          const d = steer(o, dt, o.tx, o.tz, o.mode === "cross" ? 2.0 : 2.4, 2.2); wigRate = 8;
-          if (d < 0.6) { if (o.mode === "cross") onGoldEscaped(); hideFish(o); return; }
+          const isCross = o.mode === "cross";
+          const d = steer(o, dt, o.tx, o.tz, isCross ? 3.5 : 2.4, isCross ? 3.4 : 2.2); wigRate = isCross ? 12 : 8;
+          if (d < 0.6) { if (isCross) onGoldEscaped(); hideFish(o); return; }
         } else if (o.mode === "held") { wigRate = 22; }
+        const wantUnder = (o.mode !== "catch" && (o.mode !== "held" || o.y <= ICE_Y + 0.02)) ? 1 : 0;
+        o.underU.value += (wantUnder - o.underU.value) * Math.min(1, dt * 10);
         o.wig += dt * (wigRate + o.speed * 4);
-        o.tail.rotation.y = Math.sin(o.wig) * (o.mode === "held" ? 0.7 : 0.45); o.body.rotation.y = -Math.sin(o.wig) * 0.06;
+        if (o === gold && goldKind === "treasure") {
+          o.tail.rotation.y = 0; o.body.rotation.y = 0;
+          if (o.mode !== "held") o.g.rotation.set(Math.sin(t * 2.5) * 0.06, o.h, Math.cos(t * 2.1) * 0.08);
+        } else {
+          o.tail.rotation.y = Math.sin(o.wig) * (o.mode === "held" ? 0.7 : 0.45); o.body.rotation.y = -Math.sin(o.wig) * 0.06;
+          if (o.mode !== "held") o.g.rotation.set(0, o.h, 0);
+        }
         o.g.position.set(o.x, o.y, o.z);
-        if (o.mode !== "held") o.g.rotation.set(0, o.h, 0);
         o.tag.position.set(o.x, Math.max(o.y, ICE_Y) + (o.y > ICE_Y ? 0.6 : 0.28), o.z);
-        if (o.glowOn) { o.glow.position.set(o.x, Math.max(ICE_Y + 0.08, o.y), o.z); o.glow.material.opacity = 0.7 + Math.sin(t * 5) * 0.25; }
+        if (o.glowOn) {
+          o.glow.renderOrder = o.y > ICE_Y ? 4 : 1;
+          o.glow.position.set(o.x, o.y + 0.04, o.z);
+          o.glow.material.opacity = (o.y > ICE_Y ? 0.7 : 0.56) + Math.sin(t * 5) * 0.22;
+        }
       }
-      function hideFish(o) { o.mode = "off"; o.g.visible = false; o.tag.visible = false; o.glow.visible = false; o.glowOn = false; o.g.rotation.set(0, 0, 0); }
+      function hideFish(o) {
+        o.mode = "off"; o.g.visible = false; o.tag.visible = false; o.glow.visible = false; o.glowOn = false; o.g.rotation.set(0, 0, 0);
+        if (o === gold) { gold.body.visible = true; gold.tail.visible = true; chestMesh.visible = false; }
+      }
       function glow(o, on) { o.glowOn = on; o.glow.visible = on; if (!on) o.glow.material.opacity = 0; }
 
       /* ===== answer-tag layout: same screen size for every tag, never under the banner, never overlapping ===== */
@@ -542,8 +715,11 @@
       let stood = false;
       function standUp() {
         if (stood) return; stood = true;
+        if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
+        if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(null);
         kid.poseHook = null; kid.root.position.y = 0; kid.act = null;
         for (let i = 0; i < all.length; i++) hideFish(all[i]);
+        oldBoot.visible = false;
         biteSpr.visible = false; line.visible = false; flyFish = null;
         rod.position.set(KID.x + 0.15, 0.06, KID.z - 0.45); tv.set(KID.x + 2.2, 0.1, KID.z - 0.75); rod.lookAt(tv);
         rod.updateMatrixWorld(); tipW.set(0, 0, ROD_L); rod.localToWorld(tipW); bob.position.set(tipW.x, 0.13, tipW.z + 0.15); bob.rotation.set(0, 0, 0);
@@ -553,30 +729,51 @@
       ctx.restoreKid = standUp;
 
       /* ===== the loop ===== */
+      let idleBubbleT = 0.6, idleRipT = 2.4;
       ctx.every((dt, t) => {
         if (dt <= 0) return;
+        fishTimeU.value = t;
         runTweens(dt);
         for (let i = 0; i < all.length; i++) updateFish(all[i], dt, t);
         layoutTags(dt);
         // bite marker
         if (biteSpr.visible) { biteSpr.position.set(HOLE.x + 1.05, 0.5 + Math.abs(Math.sin(t * 6)) * 0.22, HOLE.z + 0.1); }
-        // ambience
+        // ambience: light shafts, lantern flicker, animated hole shimmer ring, gentle ripples & rising bubbles
         shaftTex.offset.x = t * 0.012; shaftMat.opacity = 0.28 + Math.sin(t * 0.7) * 0.07;
         lanternGlow.material.opacity = 0.62 + Math.sin(t * 7.3) * 0.04 + Math.sin(t * 3.1) * 0.04;
+        holeShim.scale.setScalar(0.94 + Math.sin(t * 2.1) * 0.08);
+        holeShim.material.opacity = 0.18 + Math.sin(t * 2.7) * 0.09;
+        idleRipT -= dt;
+        if (idleRipT <= 0) {
+          idleRipT = lineState === "down" ? U.rand(2.4, 3.6) : U.rand(3.4, 4.8);
+          if (!E.reduceMotion) ripple(HOLE.x, HOLE.z);
+        }
+        idleBubbleT -= dt;
+        if (idleBubbleT <= 0) {
+          idleBubbleT = nibbleFish ? U.rand(0.22, 0.42) : U.rand(0.55, 1.05);
+          if (!E.reduceMotion) {
+            if (nibbleFish) spawnBubble(nibbleFish.x, nibbleFish.y + 0.05, nibbleFish.z, 1);
+            else spawnBubble(HOLE.x + U.rand(-1.8, 1.8), WATER_Y + 0.12, HOLE.z + U.rand(-1.8, 1.2), 1);
+          }
+        }
         for (let i = 0; i < ripples.length; i++) { const r = ripples[i]; if (r.t >= 1) continue; r.t = Math.min(1, r.t + dt / 0.9); r.m.scale.setScalar(0.6 + r.t * 1.6); r.m.material.opacity = (1 - r.t) * 0.75; if (r.t >= 1) r.m.visible = false; }
         if (peek.visible) peekTail.rotation.y = Math.sin(t * 9) * 0.5 * Math.max(0, Math.sin(t * 0.8));
-        if (gold.mode === "cross" && Math.random() < dt * 8) burst(gold.x, ICE_Y + 0.1, gold.z, 1, "sparkle");
+        if (gold.mode === "cross" && Math.random() < dt * 14) burst(gold.x, ICE_Y + 0.1, gold.z, 1, "sparkle");
         if (biteWin > 0 && phase === "bite") { biteWin -= dt; if (biteWin <= 0) biteTimeout(); }
         if (phase === "nibble" && nibbleFish) { nibbleT -= dt; if (nibbleT <= 0) bite(); }
         updatePop(dt);
-        updateParticles(dt);
+        updateParticles(dt, t);
       });
 
       /* ===== round flow ===== */
       let phase = "intro", q = null, qAt = 0, chosen = null, nibbleFish = null, nibbleT = 0, biteWin = 0, firstPickMs = 0;
-      let goldTried = false, goldCaught = false, roundDone = null, goldDone = null;
+      let goldKind = "trout", bonusCount = 0, goldTried = false, troutSeen = false, treasureSeen = false, goldCaught = false, treasureCaught = false, wrongCount = 0, roundDone = null, goldDone = null;
       const setPhase = (p) => { phase = p; st.phase = p; };
-      const chips = () => ctx.chips([{ id: "fish", icon: "🎣", value: `${Math.min(st.round, FISH_N)}/${FISH_N}` }, { id: "bucket", icon: "🪣", value: st.caught }]);
+      const chips = () => ctx.chips([
+        { id: "fish", icon: "🎣", value: `${Math.min(st.round, FISH_N)}/${FISH_N}` },
+        { id: "bucket", icon: "🪣", value: st.caught },
+        { id: "streak", icon: st.streak >= 3 ? "🔥" : "⭐", value: st.streak >= 2 ? `${st.streak}x` : String(st.streak), label: "streak" }
+      ]);
       function actionsFor() {
         if (phase === "choose" && lineState === "up") ctx.actions([{ label: "🎣 Drop line", kind: "green", onClick: () => { if (phase === "choose" || phase === "gold") dropLine(); ctx.actions([]); } }]);
         else if (phase === "bite") ctx.actions([{ label: "Reel in!", kind: "green", onClick: () => reel() }]);
@@ -601,8 +798,8 @@
       function onArrive(o) {
         if (o === gold) { reelGold(); return; }
         if (o !== chosen) return;
-        nibbleFish = o; nibbleT = young ? 1.0 : U.rand(1.0, 1.8);
-        if (lineState !== "down") { nibbleT += 0.6; }
+        nibbleFish = o; nibbleT = young ? 0.65 : U.rand(0.65, 1.15);
+        if (lineState !== "down") { nibbleT += 0.35; }
         setPhase("nibble"); sfx("tick");
       }
       function bite() {
@@ -613,44 +810,94 @@
         if (young) { reel(); return; }
         biteSpr.visible = false; setPhase("nibble"); nibbleT = 1.2; actionsFor();
       }
-      function flyTo(o, x1, y1, z1, dur, peakH) {
+      function flyTo(o, x1, y1, z1, dur, peakH, withReel) {
         const x0 = o.x, y0 = o.y, z0 = o.z, h0 = o.h; o.mode = "held";
+        let nextTick = 0.08;
         return tween(dur, (k) => {
           o.x = x0 + (x1 - x0) * k; o.z = z0 + (z1 - z0) * k; o.y = y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * peakH;
-          o.g.rotation.set(-Math.cos(k * Math.PI) * 1.1, h0 + k * 1.2, Math.sin(k * Math.PI * 4) * 0.4);
+          o.g.position.set(o.x, o.y, o.z);
+          o.g.rotation.set(-Math.cos(k * Math.PI) * 0.85, h0 + k * 1.1, Math.sin(k * Math.PI * 4) * 0.14);
+          if (withReel && ctx.alive && k >= nextTick && k < 0.9) {
+            nextTick += 0.14;
+            try { if (SD.A && SD.A.sfx && SD.A.sfx.reelTick) SD.A.sfx.reelTick(); } catch (e) {}
+          }
         });
       }
       async function reel() {
         if (phase !== "bite" || !chosen) return;
         setPhase("reel"); biteWin = 0; biteSpr.visible = false; ctx.actions([]); nibbleFish = null;
+        if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
+        if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(null);
         const o = chosen, ok = !!o.ans.correct, ms = firstPickMs || Date.now() - qAt;
         try { ctx.Q.record(q, ok, ms); } catch (e) { console.error(e); }
-        sfx("splash"); burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 22, "splash"); ripple(HOLE.x, HOLE.z); flyFish = o;
+        try { if (SD.A && SD.A.sfx && SD.A.sfx.splash) SD.A.sfx.splash(); } catch (e) {}
+        burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 22, "splash"); ripple(HOLE.x, HOLE.z);
         if (ok) {
-          o.tag.visible = false; pushIn();
+          flyFish = o; o.tag.visible = false; pushIn();
           for (let i = 0; i < pool.length; i++) if (pool[i] !== o && pool[i].mode !== "off") { sendAway(pool[i]); pool[i].tag.visible = false; }
-          await flyTo(o, BUCKET.x, 0.75, BUCKET.z, 1.15, 1.9);
-          flyFish = null; lineState = "up"; hideFish(o); peek.visible = true;
-          burst(BUCKET.x, 0.9, BUCKET.z, 26, "sparkle"); sfx("ding"); sfx("sparkle"); kid.react("cheer");
-          st.caught++; st.coins += 2; ctx.coins(2); chips(); coinPop(2);
-          ctx.banner(`Yes! ${o.ans.text} is right!`, 2200);
+          await flyTo(o, BUCKET.x, 0.75, BUCKET.z, 1.15, 1.9, true);
+          flyFish = null; lineState = "up"; hideFish(o); peekBody.geometry = bodyGeoFor(o.col); peekTail.geometry = tailGeoFor(o.col); peek.visible = true;
+          st.streak++;
+          if (st.streak > st.bestStreak) st.bestStreak = st.streak;
+          const isChar = !TEST && (Math.random() < 0.25 || (st.round >= 4 && !st.charCaught));
+          if (isChar) st.charCaught++;
+          const species = isChar ? "Arctic Char" : SPECIES[o.i % SPECIES.length];
+          const baseCoins = isChar ? 3 : 2;
+          const streakBonus = st.streak >= 3 ? 1 : 0;
+          const earned = baseCoins + streakBonus;
+          burst(BUCKET.x, 0.9, BUCKET.z, isChar ? 34 : 26, "sparkle");
+          try {
+            if (st.streak >= 2 && SD.A && SD.A.sfx && SD.A.sfx.combo) SD.A.sfx.combo(st.streak);
+            if (isChar && SD.A && SD.A.sfx && SD.A.sfx.goldenFlake) SD.A.sfx.goldenFlake();
+            else { if (st.streak < 2) sfx("ding"); sfx("sparkle"); }
+          } catch (e) {}
+          kid.react("cheer");
+          st.caught++; st.coins += earned; ctx.coins(earned); chips(); coinPop(earned);
+          const article = /^[aeiou]/i.test(species) ? "an" : "a";
+          const msg = st.streak >= 3 && isChar ? `${st.streak}x Streak! Rare Arctic Char! +${earned} coins!`
+            : st.streak >= 3 ? `${st.streak}x Streak! ${species} +${earned} coins!`
+            : st.streak === 2 ? `2x Streak! Caught ${article} ${species}!`
+            : isChar ? `Rare Arctic Char! ${o.ans.text} is right! +${earned}`
+            : `Yes! ${o.ans.text} is right! (${species})`;
+          ctx.banner(msg, 2200);
           await ctx.wait(1.5);
           pushOut();
           await ctx.wait(0.7);
         } else {
+          st.streak = 0; wrongCount++; chips();
           const fx = HOLE.x + 1.15, fz = HOLE.z + 0.35;
-          await flyTo(o, fx, 0.18, fz, 0.8, 1.6);
-          flyFish = null; lineState = "up"; sfx("splat"); kid.react("oops");
-          const h0 = o.h;
-          await tween(1.2, (k) => { o.y = 0.18 + Math.abs(Math.sin(k * Math.PI * 3)) * 0.4 * (1 - k * 0.6); o.g.rotation.set(0, h0, Math.sin(k * Math.PI * 6) * 1.2); });
-          sfx("bump");
-          await flyTo(o, HOLE.x, FISH_Y, HOLE.z, 0.6, 0.9);
+          const useBoot = !TEST && (wrongCount % 2 === 1);
+          if (useBoot) {
+            setTag(o, o.ans.text, "wrong"); sendAway(o);
+            bootProxy.x = HOLE.x; bootProxy.y = FISH_Y; bootProxy.z = HOLE.z; bootProxy.h = 0;
+            oldBoot.position.set(HOLE.x, FISH_Y, HOLE.z);
+            oldBoot.visible = true; flyFish = bootProxy;
+            await flyTo(bootProxy, fx, 0.2, fz, 0.8, 1.5, true);
+            flyFish = null; lineState = "up"; sfx("splat"); kid.react("oops");
+            await tween(1.0, (k) => {
+              bootProxy.y = 0.2 + Math.abs(Math.sin(k * Math.PI * 2.5)) * 0.35 * (1 - k * 0.6);
+              oldBoot.position.set(bootProxy.x, bootProxy.y, bootProxy.z);
+              oldBoot.rotation.set(0, 0.4, Math.sin(k * Math.PI * 5) * 0.9);
+            });
+            sfx("bump");
+            await flyTo(bootProxy, HOLE.x, FISH_Y, HOLE.z, 0.55, 0.85, false);
+            oldBoot.visible = false;
+          } else {
+            flyFish = o;
+            await flyTo(o, fx, 0.18, fz, 0.8, 1.6, true);
+            flyFish = null; lineState = "up"; sfx("splat"); kid.react("oops");
+            const h0 = o.h;
+            await tween(1.2, (k) => { o.y = 0.18 + Math.abs(Math.sin(k * Math.PI * 3)) * 0.4 * (1 - k * 0.6); o.g.rotation.set(0, h0, Math.sin(k * Math.PI * 6) * 1.2); });
+            sfx("bump");
+            await flyTo(o, HOLE.x, FISH_Y, HOLE.z, 0.6, 0.9, false);
+            setTag(o, o.ans.text, "wrong"); sendAway(o);
+          }
           sfx("splash"); burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 14, "splash"); ripple(HOLE.x, HOLE.z);
-          setTag(o, o.ans.text, "wrong"); sendAway(o);
           const right = pool.find((f) => f.ans && f.ans.correct && f.mode !== "off");
           const rt = right ? right.ans.text : (q.answers.find((a) => a.correct) || {}).text;
           if (right) { setTag(right, right.ans.text, "right"); glow(right, true); }
-          ctx.banner(`The answer is ${rt}.`, 0, `The answer is ${rt}.`);
+          const lead = useBoot ? `Haha, an old boot! The answer is ${rt}.` : `The answer is ${rt}.`;
+          ctx.banner(lead, 0, `The answer is ${rt}.`);
           await ctx.wait(young ? 4.0 : 3.2);
           for (let i = 0; i < pool.length; i++) if (pool[i].mode !== "off") sendAway(pool[i]);
           await ctx.wait(0.8);
@@ -662,24 +909,41 @@
         if (o.tz > 2) o.tz = -POND;  // never swim out past the kid
       }
 
-      /* ----- golden bonus fish ----- */
+      /* ----- golden trout & sunken treasure bonus rounds ----- */
       function reelGold() {
-        setPhase("goldreel"); flyFish = gold; gold.tag.visible = false; pushIn(); sfx("splash"); burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 24, "splash"); ripple(HOLE.x, HOLE.z);
-        flyTo(gold, BUCKET.x, 0.75, BUCKET.z, 1.2, 3.0).then(() => {
-          flyFish = null; lineState = "up"; hideFish(gold); goldCaught = true;
-          burst(BUCKET.x, 1.0, BUCKET.z, 40, "sparkle"); sfx("cheer"); sfx("sparkle"); if (kid.emote) kid.emote("cheer"); else kid.react("cheer");
-          st.coins += 3; ctx.coins(3); coinPop(3);
-          ctx.banner("Golden fish! +3 bonus coins!", 2600, true);
+        setPhase("goldreel"); flyFish = gold; gold.tag.visible = false; pushIn();
+        try { if (SD.A && SD.A.sfx && SD.A.sfx.splash) SD.A.sfx.splash(); } catch (e) {}
+        burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 24, "splash"); ripple(HOLE.x, HOLE.z);
+        const isTreasure = goldKind === "treasure";
+        const bonus = isTreasure ? 4 : 3;
+        flyTo(gold, BUCKET.x, 0.75, BUCKET.z, 1.2, 3.0, true).then(() => {
+          flyFish = null; lineState = "up"; hideFish(gold);
+          if (isTreasure) treasureCaught = true;
+          else { goldCaught = true; peekBody.geometry = bodyGeoFor(GOLD); peekTail.geometry = tailGeoFor(GOLD); peek.visible = true; }
+          burst(BUCKET.x, 1.0, BUCKET.z, 40, "sparkle");
+          try { if (SD.A && SD.A.sfx && SD.A.sfx.goldenFlake) SD.A.sfx.goldenFlake(); } catch (e) {}
+          sfx("cheer"); sfx("sparkle");
+          if (kid.emote) kid.emote("cheer"); else kid.react("cheer");
+          st.coins += bonus; ctx.coins(bonus); coinPop(bonus);
+          ctx.banner(isTreasure ? `Sunken Treasure! +${bonus} bonus coins!` : `Golden Trout! +${bonus} bonus coins!`, 2600, true);
           return ctx.wait(1.7);
         }).then(() => { pushOut(); return ctx.wait(0.7); }).then(() => goldDone && goldDone());
       }
-      function onGoldEscaped() { if (phase === "gold") { ctx.banner("It swam away. Maybe next time!", 2000); ctx.wait(1.6).then(() => goldDone && goldDone()); setPhase("goldgone"); } }
-      async function goldRound() {
-        goldTried = true; setPhase("gold"); ctx.actions([]);
+      function onGoldEscaped() { if (phase === "gold") { ctx.banner("It slipped away. Maybe next time!", 2000); ctx.wait(1.6).then(() => goldDone && goldDone()); setPhase("goldgone"); } }
+      async function goldRound(kind) {
+        if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
+        if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(null);
+        goldKind = kind === "treasure" ? "treasure" : "trout";
+        bonusCount++; goldTried = true;
+        if (goldKind === "treasure") treasureSeen = true; else troutSeen = true;
+        setPhase("gold"); ctx.actions([]);
+        const isTreasure = goldKind === "treasure";
+        gold.body.visible = !isTreasure; gold.tail.visible = !isTreasure; chestMesh.visible = isTreasure;
         const fromLeft = Math.random() < 0.5;
-        gold.ans = null; setTag(gold, "BONUS", "gold"); gold.x = fromLeft ? -POND + 0.6 : POND - 0.6; gold.z = -1.6; gold.y = FISH_Y; gold.h = fromLeft ? Math.PI / 2 : -Math.PI / 2;
-        gold.tx = -gold.x; gold.tz = -1.0; gold.mode = "cross"; gold.g.visible = true; gold.tag.visible = true; glow(gold, true);
-        ctx.banner("A golden fish! Tap it quick!", 0, true); sfx("jingle");
+        gold.ans = null; setTag(gold, isTreasure ? "TREASURE" : "BONUS", "gold");
+        gold.x = fromLeft ? -POND + 0.6 : POND - 0.6; gold.z = -1.6; gold.y = FISH_Y; gold.h = fromLeft ? Math.PI / 2 : -Math.PI / 2;
+        gold.tx = -gold.x; gold.tz = -1.0; gold.mode = "cross"; gold.underU.value = 1; gold.g.visible = true; gold.tag.visible = true; glow(gold, true);
+        ctx.banner(isTreasure ? "Sunken Treasure! Tap it quick!" : "A Golden Trout! Tap it quick!", 0, true); sfx("jingle");
         await new Promise((r) => { goldDone = r; });
         goldDone = null;
       }
@@ -687,6 +951,8 @@
       /* ----- one question ----- */
       async function playRound() {
         q = ctx.Q.next({ inWorld: true });
+        if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(q, "world");
+        if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(q);
         let ans = q.answers.slice();
         if (ans.length > pool.length) { const c = ans.find((a) => a.correct); ans = [c].concat(U.shuffle(ans.filter((a) => a !== c)).slice(0, pool.length - 1)); U.shuffle(ans); }
         st.round++; chips(); chosen = null; nibbleFish = null; firstPickMs = 0;
@@ -698,6 +964,8 @@
         if (SD.Q.speechParts && ctx.settings && ctx.settings.readChoices !== false && q.speakChoices !== false) { try { A.say(SD.Q.speechParts(q, true)); } catch (e) { /* speech optional */ } }
         qAt = Date.now(); actionsFor();
         const ok = await new Promise((r) => { roundDone = r; });
+        if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
+        if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(null);
         ctx.banner("");
         return ok;
       }
@@ -741,17 +1009,32 @@
         await ctx.wait(3.0);
         for (let r = 0; r < FISH_N; r++) {
           const ok = await playRound();
-          if (ok && !goldTried && r < FISH_N - 1 && (TEST && TEST.gold ? true : r >= 1 && Math.random() < 0.3)) await goldRound();
+          if (ok && r < FISH_N - 1) {
+            if (TEST && TEST.gold) {
+              if (!goldTried) await goldRound("trout");
+            } else if (bonusCount === 0 && r >= 1 && (Math.random() < 0.35 || r === 3)) {
+              await goldRound(Math.random() < 0.35 ? "treasure" : "trout");
+            } else if (bonusCount === 1 && r >= 3 && Math.random() < 0.32) {
+              await goldRound(troutSeen && !treasureSeen ? "treasure" : "trout");
+            }
+          }
         }
         setPhase("end"); ctx.actions([]); standUp(); kid.react("cheer"); sfx("cheer");
         ctx.banner(st.caught >= 4 ? "What a catch!" : "Nice fishing!", 1800);
         burst(BUCKET.x, 1.0, BUCKET.z, 30, "sparkle");
         await ctx.wait(1.8);
         for (let i = 0; i < all.length; i++) hideFish(all[i]);
+        const lines = [`Fish caught: ${st.caught} of ${FISH_N}`];
+        if (st.bestStreak >= 2) lines.push(`Best streak: ${st.bestStreak}x`);
+        if (st.charCaught) lines.push(`Rare Arctic Char caught: ${st.charCaught}`);
+        if (goldCaught) lines.push("You caught the Golden Trout!");
+        if (treasureCaught) lines.push("You found Sunken Treasure!");
+        lines.push(`Coins earned: ${st.coins}`);
         ctx.finish({
           title: st.caught >= 5 ? "Master angler!" : st.caught >= 3 ? "What a catch!" : "Nice fishing!",
-          lines: [`Fish caught: ${st.caught} of ${FISH_N}`].concat(goldCaught ? ["You caught the golden fish!"] : []).concat([`Coins earned: ${st.coins}`]),
-          coins: 0, score: st.caught * 10 + (goldCaught ? 5 : 0)
+          lines,
+          coins: 0,
+          score: st.caught * 10 + (st.bestStreak >= 3 ? st.bestStreak * 2 : 0) + (goldCaught ? 5 : 0) + (treasureCaught ? 6 : 0)
         });
       })();
     },

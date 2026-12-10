@@ -5,12 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Snow Day</title>
 <link rel="icon" href="data:,">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Sniglet:wght@400;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/curriculum.css">
 <link rel="stylesheet" href="css/town.css">
+<link rel="stylesheet" href="css/access.css">
 </head>
 <body>
 
@@ -65,9 +63,6 @@
   <div class="hud-group" id="gameChips"></div>
   <div class="hud-group">
     <div class="chip" id="coinChip"><span class="coin" aria-hidden="true"></span><span id="coinNum">0</span></div>
-    <button class="icon-btn" id="soundBtn" aria-label="Turn sound off" aria-pressed="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="s-on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><g class="s-off"><path d="M3.5 3.5l17 17" stroke="#fff" stroke-width="6.5"/><path d="M3.5 3.5l17 17" stroke="#d93a48" stroke-width="3.2"/></g></svg>
-    </button>
   </div>
 </header>
 
@@ -80,21 +75,58 @@
   <div class="panel-foot"><span></span><button class="btn green small" id="gsDone">Done</button></div>
 </div>
 
+<button class="icon-btn" id="soundBtn" aria-label="Audio mixer" aria-pressed="true" aria-expanded="false" aria-controls="audioMixer">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="s-on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><g class="s-off"><path d="M3.5 3.5l17 17" stroke="#fff" stroke-width="6.5"/><path d="M3.5 3.5l17 17" stroke="#d93a48" stroke-width="3.2"/></g></svg>
+</button>
+<!-- Audio mixer popover (opens from #soundBtn) -->
+<div class="audio-mixer card" id="audioMixer" hidden role="dialog" aria-label="Audio mixer">
+  <div class="mix-row">
+    <button type="button" class="icon-btn mix-mute" id="mixMusicMute" aria-label="Mute music" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="s-on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><g class="s-off"><path d="M3.5 3.5l17 17" stroke="#fff" stroke-width="6.5"/><path d="M3.5 3.5l17 17" stroke="#d93a48" stroke-width="3.2"/></g></svg>
+    </button>
+    <label class="mix-lbl" for="mixMusicVol">Music</label>
+    <input type="range" class="mix-range" id="mixMusicVol" min="0" max="100" value="28">
+    <span class="mix-pct" id="mixMusicPct">28%</span>
+  </div>
+  <div class="mix-row">
+    <button type="button" class="icon-btn mix-mute" id="mixSfxMute" aria-label="Mute effects" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="s-on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><g class="s-off"><path d="M3.5 3.5l17 17" stroke="#fff" stroke-width="6.5"/><path d="M3.5 3.5l17 17" stroke="#d93a48" stroke-width="3.2"/></g></svg>
+    </button>
+    <label class="mix-lbl" for="mixSfxVol">Effects</label>
+    <input type="range" class="mix-range" id="mixSfxVol" min="0" max="100" value="90">
+    <span class="mix-pct" id="mixSfxPct">90%</span>
+  </div>
+</div>
+
 <!-- Town: bottom bar (id "dock" is what UI.hideAll hides), Play card, map -->
 <nav class="town-hud" id="dock" hidden aria-label="Town">
   <button class="btn white small town-btn" id="closetBtn"><span class="tb-ic" aria-hidden="true">👕</span>Change clothes</button>
   <span class="town-gap"></span>
+  <button class="btn sun town-btn lookup-btn" id="lookUpBtn" type="button" hidden>🎅 Look Up!</button>
+  <span class="town-gap"></span>
+  <div class="ride-wrap"><div class="ride-wheel" id="rideWheel" hidden></div><button class="btn white small town-btn" id="rideBtn" aria-label="Switch ride"><span class="tb-ic" aria-hidden="true">🥾</span>Ride</button></div>
   <div class="emote-wrap">
     <div class="emote-wheel" id="emoteWheel" hidden>
     </div>
     <button class="btn white small town-btn" id="emoteBtn" aria-label="Emotes"><span class="tb-ic" aria-hidden="true">😊</span>Emote</button>
   </div>
-  <button class="btn small town-btn" id="mapBtn"><span class="tb-ic" aria-hidden="true">🗺️</span>Map</button>
+  <button class="btn white small town-btn goals-btn" id="goalsBtn" type="button" aria-label="Goals and achievements"><span class="tb-ic" aria-hidden="true">🏆</span>Goals<span class="badge-dot" id="goalsBadge" hidden></span></button>
+  <div class="map-col">
+    <button class="btn white small town-btn jump-btn" id="jumpBtn" type="button" aria-label="Jump"><span class="tb-ic" aria-hidden="true">⬆️</span>Jump</button>
+    <button class="btn small town-btn" id="mapBtn" type="button"><span class="tb-ic" aria-hidden="true">🗺️</span>Map</button>
+  </div>
 </nav>
+<div class="lodge-dock" id="lodgeDock" hidden>
+  <div class="emote-wrap">
+    <div class="emote-wheel" id="lodgeEmoteWheel" hidden></div>
+    <button class="btn white small town-btn" id="lodgeEmoteBtn" type="button" aria-label="Emotes"><span class="tb-ic" aria-hidden="true">😊</span>Emote</button>
+  </div>
+  <button class="btn white small town-btn jump-btn" id="lodgeJumpBtn" type="button" hidden aria-label="Jump"><span class="tb-ic" aria-hidden="true">⬆️</span>Jump</button>
+</div>
 <div class="town-card card" id="townCard" hidden role="dialog" aria-labelledby="tcName">
   <div class="tc-icon" id="tcIcon" aria-hidden="true"></div>
   <div class="tc-text"><h2 id="tcName"></h2><p id="tcBlurb"></p></div>
-  <div class="tc-btns"><button class="btn white small" id="tcNo">Not now</button><button class="btn green" id="tcPlay">Play</button></div>
+  <div class="tc-btns"><button class="btn white small" id="tcNo">No</button><button class="btn green" id="tcPlay">Yes</button></div>
 </div>
 <section class="screen dim" id="townMap" hidden>
   <div class="card town-map">
@@ -104,6 +136,18 @@
     <div class="tm-art" id="tmArt"></div>
   </div>
 </section>
+<section class="screen dim" id="yardSpotModal" hidden role="dialog" aria-modal="true" aria-labelledby="ysTitle">
+  <div class="card yard-spot-card">
+    <div class="ys-head">
+      <h2 id="ysTitle">Decorate Spot</h2>
+      <button class="icon-btn" id="ysClose" type="button" aria-label="Close spot customizer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p class="ys-hint">Buy more inflatables &amp; decorations in Timber Lodge!</p>
+    <div class="ys-grid" id="ysGrid"></div>
+  </div>
+</section>
 
 <!-- In-game banner and action bar -->
 <div class="banner" id="banner">
@@ -111,6 +155,8 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M18 2.6v4h-4" /><path d="M8.2 10.4h1.9l2.5-2v7.2l-2.5-2H8.200z" fill="currentColor" stroke-width="1.6"/><path d="M14.6 10.3a2.6 2.6 0 0 1 0 3.4" stroke-width="1.8"/></svg>
   </button>
   <span id="bannerText" aria-live="polite"></span>
+  <button class="banner-board" id="bannerBoard" aria-label="Open math whiteboard" hidden>✏️ Board</button>
+  <span class="banner-tools" id="bannerTools" hidden></span>
 </div>
 <div class="actions" id="actions" hidden></div>
 
@@ -119,6 +165,8 @@
   <div class="q-head">
     <div class="q-count" id="qCount"></div>
     <h2 class="q-title" id="qTitle"></h2>
+    <button class="btn white small q-board-btn" id="qBoardBtn" aria-label="Open math whiteboard" hidden>✏️ Board</button>
+    <span class="q-tools" id="qTools" hidden></span>
     <button class="icon-btn" id="qHear" aria-label="Read it to me">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
     </button>
@@ -154,6 +202,7 @@
     </div>
     <div class="settings-scroll" id="settingsScroll">
     <p>These settings apply to every player on this computer.</p>
+    <div id="teacherAlertsBox"></div>
     <h3>Question skills</h3>
     <p>Pick a grade to see its Math and Reading skills. Tap a skill to turn it on or off. A skill used in two grades is turned on or off for both.</p>
     <div class="opt-row sk-tabs" id="skillTabs" role="tablist"></div>
@@ -166,6 +215,16 @@
     <div class="opt-row" id="optCalm"></div>
     <h3>Hot Cocoa Stand</h3>
     <div class="opt-row" id="optCocoa"></div>
+    <h3>Currency &amp; rewards</h3>
+    <p>Auto uses small numbers in grades 1–2, 10x coins in grade 3, and dollars &amp; cents in grades 4–5.</p>
+    <div class="opt-row" id="optCurrency"></div>
+    <h3>Village time of day</h3>
+    <div class="opt-row" id="optTime"></div>
+    <h3>Unlockable mini-games</h3>
+    <div class="opt-row" id="optUnlock"></div>
+    <h3>Brain Boost timer (between games)</h3>
+    <p>Reminds students to play a mini-game after exploring the village. Resets after every game.</p>
+    <div class="opt-row" id="optRoam"></div>
     <h3>Sound and reading aloud</h3>
     <div class="opt-row" id="optSound"></div>
     <h3>Voice</h3>
@@ -192,6 +251,15 @@
   </div>
 </section>
 
+<!-- Brain Boost timer modal -->
+<section class="screen dim" id="roamModal" hidden role="dialog" aria-modal="true" aria-labelledby="roamTitle">
+  <div class="card dialog roam-card">
+    <h2 id="roamTitle">Brain Boost Time! 🧠❄️</h2>
+    <p class="roam-sub">Time to practice a skill and earn more rewards! Pick a mini-game:</p>
+    <div class="roam-games" id="roamGames"></div>
+  </div>
+</section>
+
 <!-- Confirm -->
 <section class="screen dim" id="confirm" hidden>
   <div class="card dialog">
@@ -202,21 +270,112 @@
   </div>
 </section>
 
+<!-- Grade 2+ Math Whiteboard -->
+<section class="math-board card" id="mathBoard" hidden role="dialog" aria-labelledby="mbTitle">
+  <div class="mb-head">
+    <h2 id="mbTitle">Math Whiteboard</h2>
+    <button class="icon-btn" id="mbClose" aria-label="Close whiteboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="mb-wrap">
+    <canvas id="mbCanvas"></canvas>
+  </div>
+  <div class="mb-bar">
+    <button type="button" class="mb-col" data-col="#1d2b4f" aria-label="Navy ink" aria-pressed="true"></button>
+    <button type="button" class="mb-col" data-col="#d93a48" aria-label="Red ink" aria-pressed="false"></button>
+    <button type="button" class="mb-col" data-col="#217a49" aria-label="Green ink" aria-pressed="false"></button>
+    <button type="button" class="btn white small mb-tool" data-tool="erase" aria-pressed="false">Eraser</button>
+    <button type="button" class="btn white small" id="mbUndo">Undo</button>
+    <button type="button" class="btn white small" id="mbClear">Clear</button>
+    <button type="button" class="btn green small" id="mbDone">Done</button>
+  </div>
+</section>
+
+<!-- Accessibility & Blind-Assistive DOM -->
+<div id="srLive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<div id="soundCue" class="sound-cue" hidden aria-hidden="true"></div>
+<div id="voiceBar" class="voice-bar" hidden><span class="vb-dot"></span><span id="voicePrompt">Listening…</span><span id="voiceHeard" class="vb-heard"></span></div>
+
+<!-- Per-student Teacher Accessibility Drawer -->
+<section class="screen dim" id="accessModal" hidden role="dialog" aria-modal="true" aria-labelledby="accessTitle">
+  <div class="card settings-card access-card">
+    <div class="settings-head">
+      <h2 id="accessTitle">Accessibility</h2>
+      <button class="icon-btn" id="accessClose" aria-label="Close accessibility settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="settings-scroll access-scroll" id="accessBody"></div>
+    <div class="panel-foot"><span></span><button class="btn green" id="accessDone">Done</button></div>
+  </div>
+</section>
+
+<!-- Blind-Assistive Audio Village Hub -->
+<section class="screen" id="audioHub" hidden role="dialog" aria-labelledby="ahubTitle">
+  <div class="card ahub-card">
+    <h2 id="ahubTitle">Snow Day Audio Village</h2>
+    <p class="ahub-status" id="ahubStatus"></p>
+    <div class="ahub-grid" id="ahubGrid"></div>
+    <div class="ahub-foot">
+      <button type="button" class="btn green" id="ahubVoiceBtn">🎤 Speak Choice</button>
+      <button type="button" class="btn white small" id="ahubExit">Back to Title</button>
+    </div>
+  </div>
+</section>
+
+<!-- Goals & Achievements modal -->
+<section class="screen dim" id="goalsModal" hidden role="dialog" aria-modal="true" aria-labelledby="goalsTitle">
+  <div class="card settings-card goals-card">
+    <div class="settings-head goals-head">
+      <h2 id="goalsTitle">🏆 Goals &amp; Secret Rewards</h2>
+      <button class="icon-btn" id="goalsClose" type="button" aria-label="Close goals">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="goals-summary" id="goalsSummary"></div>
+    <div class="settings-scroll goals-scroll" id="goalsBody"></div>
+    <div class="panel-foot"><span></span><button class="btn green" id="goalsDone" type="button">Keep playing</button></div>
+  </div>
+</section>
+
+<!-- Calm Post-Game Remediation Modal (hydrated by SD.Remediation) -->
+<section class="screen dim" id="remediationModal" hidden role="dialog" aria-modal="true" aria-labelledby="remedTitle"></section>
+
+<!-- Interactive Math Tools Dock (hydrated by SD.MathTools) -->
+<div id="mathToolsDock" hidden aria-label="Math helper charts"></div>
+
 <!-- three.js r128: CDN first, local copy if the CDN is blocked -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE||document.write('<script src="lib/three.min.js"><\/script>');</script>
+<script src="lib/GLTFLoader.js"></script>
+
+<!-- Neural voice (loads before audio.js) -->
+<script src="lib/ort.min.js"></script>
+<script src="js/core/g2p.js"></script>
+<script src="js/core/tts.js"></script>
 
 <!-- Core (load order matters) -->
 <script src="js/core/util.js"></script>
 <script src="js/core/audio.js"></script>
+<script src="js/core/save.js"></script>
+<script src="js/core/access.js"></script>
+<script src="js/core/voice.js"></script>
+<script src="js/core/whiteboard.js"></script>
 <script src="js/core/engine.js"></script>
+<script src="js/core/assets.js"></script>
 <script src="js/core/kid.js"></script>
 <script src="js/core/rides.js"></script>
+<script src="js/core/pets.js"></script>
 <script src="js/core/questions.js"></script>
 <script src="js/core/visuals.js"></script>
+<script src="js/core/math_tools.js"></script>
+<script src="js/core/standards_lessons.js"></script>
+<script src="js/core/remediation.js"></script>
+<script src="js/core/achievements.js"></script>
 <script src="js/skills/math.js"></script>
 <script src="js/skills/ela.js"></script>
-<script src="js/core/save.js"></script>
+<script src="js/core/currency.js"></script>
 <script src="js/core/ui.js"></script>
 <script src="js/core/hub.js"></script>
 <script src="js/core/games.js"></script>
@@ -227,8 +386,13 @@
 <script src="js/games/sled.js"></script>
 <script src="js/games/fishing.js"></script>
 <script src="js/games/cocoa.js"></script>
+<script src="js/games/skating.js"></script>
+<script src="js/games/studio.js"></script>
+<script src="js/games/delivery.js"></script>
+<script src="js/games/bakery.js"></script>
 
 <script src="js/core/town.js"></script>
+<script src="js/core/lodge.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
