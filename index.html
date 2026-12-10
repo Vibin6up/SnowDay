@@ -283,6 +283,17 @@
   </div>
 </section>
 
+<!-- Teacher PIN pad (UI.askPin): guards Teacher settings and the grade/subject picker -->
+<section class="screen dim" id="pinPad" hidden role="dialog" aria-modal="true" aria-labelledby="pinHead">
+  <div class="card dialog pin-card">
+    <h2 id="pinHead">Teacher PIN</h2>
+    <p id="pinText">Enter the 4-digit teacher PIN.</p>
+    <div class="pin-dots" id="pinDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="pin-keys" id="pinKeys"></div>
+    <div class="row"><button class="btn white small" id="pinCancel">Cancel</button></div>
+  </div>
+</section>
+
 <!-- Grade 2+ Math Whiteboard -->
 <section class="math-board card" id="mathBoard" hidden role="dialog" aria-labelledby="mbTitle">
   <div class="mb-head">

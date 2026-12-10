@@ -109,6 +109,53 @@
     });
   };
 
+  /* ---------- Teacher PIN (Michael 12-09, classroom testing) ----------
+     Teacher settings and the grade/subject picker ask for this PIN so kids can't change timers or grades.
+     Stopgap until the teacher dashboard and Google sign-in exist. After a right PIN it stays open for 5 minutes. */
+  const TEACHER_PIN = "1225", PIN_GRACE_MS = 5 * 60 * 1000;
+  let pinOkUntil = 0;
+  /** Resolves true once the teacher PIN is entered (or it was entered in the last 5 minutes), false on Cancel. */
+  UI.askPin = function () {
+    if (Date.now() < pinOkUntil) return Promise.resolve(true);
+    return new Promise((done) => {
+      const pad = $("pinPad"), dots = $("pinDots"), keys = $("pinKeys");
+      let typed = "";
+      const show = () => [...dots.children].forEach((d, i) => d.classList.toggle("on", i < typed.length));
+      const finish = (ok) => {
+        pad.hidden = true; document.removeEventListener("keydown", onKey, true);
+        if (ok) pinOkUntil = Date.now() + PIN_GRACE_MS;
+        done(ok);
+      };
+      const press = (k) => {
+        A.sfx.tap();
+        if (k === "back") typed = typed.slice(0, -1);
+        else if (typed.length < 4) typed += k;
+        dots.classList.remove("bad"); show();
+        if (typed.length < 4) return;
+        if (typed === TEACHER_PIN) { setTimeout(() => finish(true), 120); return; }
+        void dots.offsetWidth; dots.classList.add("bad"); $("pinText").textContent = "That’s not the PIN. Try again.";
+        setTimeout(() => { typed = ""; show(); }, 380);
+      };
+      const onKey = (e) => {
+        if (/^[0-9]$/.test(e.key)) press(e.key);
+        else if (e.key === "Backspace") press("back");
+        else if (e.key === "Escape") finish(false);
+        else return;
+        e.preventDefault(); e.stopPropagation();
+      };
+      keys.innerHTML = "";
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "back"].forEach((k) => {
+        if (!k) { keys.appendChild(document.createElement("span")); return; }
+        const b = el("button", "btn white", k === "back" ? "⌫" : k); b.type = "button";
+        b.setAttribute("aria-label", k === "back" ? "Delete" : k);
+        b.onclick = () => press(k); keys.appendChild(b);
+      });
+      $("pinCancel").onclick = () => { A.sfx.tap(); finish(false); };
+      $("pinText").textContent = "Enter the 4-digit teacher PIN."; dots.classList.remove("bad"); show();
+      pad.hidden = false; document.addEventListener("keydown", onKey, true);
+    });
+  };
+
   /* ---------- HUD ---------- */
   UI.setPlayerChip = function (p) {
     $("nameChip").innerHTML = `<img alt="" src="${SD.Kid.portrait(p.look, 88)}">${esc(p.name)}`;
@@ -1920,10 +1967,11 @@
     UI.gsButtons($("gsGrades"), "grade", p.grade, pick("grade"));
     UI.gsButtons($("gsSubjects"), "subject", p.subject, pick("subject"));
   }
-  $("gsPill").onclick = () => {
+  $("gsPill").onclick = async () => {
     const pk = $("gsPicker"); if (!$("gsPill")._p) return; A.unlock(); A.sfx.tap();
     closeMixer();
     if (!pk.hidden) { pk.hidden = true; return; }
+    if (!(await UI.askPin()) || !$("gsPill")._p) return;   // grade and subject are the teacher's call (PIN)
     renderPicker(); pk.hidden = false; A.say("Pick your grade, and what you want to practice.");
   };
   $("gsDone").onclick = () => { A.sfx.tap(); $("gsPicker").hidden = true; };
@@ -2319,7 +2367,11 @@
     b.addEventListener("pointerdown", start); ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => b.addEventListener(ev, stop));
     b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); UI.openSettings(); } });
   })();
-  UI.openSettings = function () { A.unlock(); A.sfx.tap(); closeMixer(); renderSettings(); $("settings").hidden = false; $("settingsScroll").scrollTop = 0; };
+  UI.openSettings = async function () {
+    A.unlock(); A.sfx.tap(); closeMixer();
+    if (!(await UI.askPin())) return;
+    renderSettings(); $("settings").hidden = false; $("settingsScroll").scrollTop = 0;
+  };
   function optRow(id, opts, isOn, toggle) {
     const R = $(id); R.innerHTML = "";
     opts.forEach(([k, label]) => { const b = document.createElement("button"); b.className = "opt"; b.textContent = label; b.setAttribute("aria-pressed", String(!!isOn(k))); b.onclick = () => { if (toggle(k) !== false) { SD.save.persist(); renderSettings(); } }; R.appendChild(b); });

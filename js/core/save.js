@@ -6,10 +6,10 @@
   const SUBJECTS = ["ela", "math", "both"];
   const RATES = [0.8, 0.93, 1.05];          // Slow / Normal / Brisk
   const DEFAULT_SETTINGS = {
-    v: 2,
+    v: 3,
     skills: {},          // skillId -> false when the teacher turns it off (missing = on)
     qCount: 5,           // questions in each question break
-    fightRound: 120,     // snowball fight: seconds in the first round
+    fightRound: 60,      // snowball fight: seconds in the first round (1 minute, Michael 12-09)
     calmMode: false,     // gentler games (no snowballs thrown back at you)
     cocoaBuild: true,    // Hot Cocoa Stand: build drinks with marshmallows (false = pick the answer mug only)
     readAloud: true,     // read questions and banners aloud
@@ -327,7 +327,10 @@
     out.teacherAlerts = Array.isArray(s.teacherAlerts)
       ? s.teacherAlerts.filter((x) => x && typeof x === "object").slice(0, MAX_TEACHER_ALERTS).map(normTeacherAlert)
       : [];
-    out.v = 2;
+    // v3 (12-09): the snowball fight default went from 2 minutes to 1. Saves still on the old default move to 1 minute;
+    // a teacher's own 1½-minute pick is kept.
+    if ((+s.v || 0) < 3 && +out.fightRound === 120) out.fightRound = 60;
+    out.v = 3;
     return out;
   }
   S.normSettings = normSettings;

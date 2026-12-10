@@ -490,3 +490,11 @@ Games pay ~10-20 coins each, so the snowmobile is ~670 coins of ladder (~40-50 g
   - **Fireside Armchairs (`lodge.js`)**: Replaced broken `"XYZ"` Euler rotations in `addArmchair` (`[Math.PI / 2, ry, 0]` caused rolled arms to point North–South regardless of chair yaw) with geometry pre-rotations (`cyl(...).rotateX(Math.PI / 2)`, backrest `.rotateX(-0.14)`, pillow `.rotateZ(0.14).rotateX(-0.28)`) + pure yaw `[0, ry, 0]`, adding lower leather side panels and rounded front roll endcaps.
   - **Firewood Logs & `add_loft` End-Cap Winding (`gen_models.py`, `hero_fireplace.glb`, `lodge.js`)**: Fixed inverted quad-vs-cap winding mismatch in `MeshBuilder.add_loft` (aligned side quads `[a, b, d]` / `[a, d, c]` with `cap_start`/`cap_end` and centered signed-volume test on mesh centroid), rebuilt all `6` hero `.glb` models, and moved the `5` birch logs left of the fireplace into a grounded 3+2 pyramid (`-3.32..-2.82`) clear of the stone hearth with solid cut-wood front caps (`58` front-cap tris, `0` inverted) synced across `build_fireplace()`, `lodge.js` fallback, and `buildAoPads`.
   - **Verified (`node --check` `37` JS files exit `0`, `task-4997` exit `0`, `0` runtime errors)**: Confirmed `petsStand: [14.2, 0.5]`, walk-on confirmation prompt on reaching `[13.32, 0.78]`, and visually inspected `lodge_overview.png`, `lodge_armchairs_closeup.png`, `lodge_firewood_closeup.png`, and `lodge_pet_parlor_circle.png`.
+
+## Site build, voice picker, teacher PIN, 1-minute fights (12-09)
+- `python tools/make_web.py --browser-voice` builds the Hostinger upload (dist/snowday-web.zip, ~5.5 MB): cheat off, local
+  three.js, .htaccess, no neural voice model (recorded clips + browser voices). Without the flag: full ~70 MB zip.
+- Sound popover has a Voice row (hear-it button, ◀ name ▶; shares settings.voiceName with the teacher dropdown).
+- **Teacher PIN 1225** (`TEACHER_PIN` in ui.js, `UI.askPin`) guards Teacher settings and the HUD grade/subject picker;
+  stays unlocked 5 minutes. Stopgap until the teacher dashboard + Google sign-in. New-player creation still picks a grade.
+- Snowball fight default is 1 minute (settings v3 moves saves on the old 2-minute default to 1 minute).

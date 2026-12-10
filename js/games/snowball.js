@@ -81,7 +81,7 @@
       const E = ctx.E, THREE = ctx.THREE, U = ctx.U, A = ctx.A, S = ctx.Scenery, kid = ctx.kid, UI = ctx.UI;
       const HOOK = window.SD_SNOW_TEST || null, TS = (HOOK && +HOOK.time) || 1;
       const set = ctx.settings || {}, grade = ctx.grade || 3, young = grade <= 2, calm = !!set.calmMode, maxStars = young ? 3 : 5;
-      const ROUND1 = [60, 90, 120].indexOf(+set.fightRound) >= 0 ? +set.fightRound : 120;
+      const ROUND1 = [60, 90, 120].indexOf(+set.fightRound) >= 0 ? +set.fightRound : 60;
       const QN = U.clamp(+set.qCount || 5, 3, 5);
       const calmFx = !!E.reduceMotion;
       const sfx = (n, arg) => { const f = A.sfx[n]; if (f) try { f(arg); } catch (e) { /* audio is optional */ } };
