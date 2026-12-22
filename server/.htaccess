@@ -1,0 +1,2 @@
+# Nothing in this folder is for the web. It belongs above the web root; this is the second barrier if it is not.
+Require all denied

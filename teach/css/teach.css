@@ -1,0 +1,27 @@
+/* Teacher dashboard. The colours are the game's own (audit 03 and 13, DASH-82), used more quietly.
+   A-12's shared tokens.css replaces the :root block when it lands. */
+@font-face{ font-family:"Fredoka"; font-weight:400 700; font-display:swap; src:url(../../assets/fonts/fredoka.woff2) format("woff2"); }
+@font-face{ font-family:"Andika"; font-weight:400; font-display:swap; src:url(../../assets/fonts/andika-400.woff2) format("woff2"); }
+:root{
+  --ink:#1D2B4F; --ink-soft:#4A5B85; --paper:#FFFFFF; --paper-2:#EDF5FD;
+  --line:#C4D6EA; --line-strong:#8294B4;      /* strong: the edge of anything you can press or type in */
+  --go:#1F7A48; --stop:#C22A3A;
+  color-scheme:light;
+}
+*,*::before,*::after{ box-sizing:border-box; }
+body{ margin:0; background:var(--paper-2); color:var(--ink); font:16px/24px "Andika","Trebuchet MS",sans-serif; }
+:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }
+#app:focus{ outline:none; }
+.top{ background:var(--paper); border-bottom:1px solid var(--line); padding:12px 24px; }
+.top h1{ margin:0; font:600 22px/28px "Fredoka",sans-serif; }
+.top h1 span{ color:var(--ink-soft); font-weight:400; }
+main{ max-width:960px; margin:0 auto; padding:24px; }
+.card{ background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:16px 20px; }
+.card h2{ margin:0 0 8px; font-size:18px; }
+.card p{ margin:0 0 12px; }
+.facts{ display:grid; grid-template-columns:max-content 1fr; gap:4px 24px; margin:0 0 16px; }
+.facts dt{ color:var(--ink-soft); }
+.facts dd{ margin:0; }
+.good{ color:var(--go); } .bad{ color:var(--stop); }
+button{ font:inherit; color:inherit; background:var(--paper); border:1px solid var(--line-strong); border-radius:8px; padding:6px 16px; min-height:40px; cursor:pointer; }
+button:hover{ background:var(--paper-2); }
