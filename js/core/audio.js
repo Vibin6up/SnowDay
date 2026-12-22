@@ -163,7 +163,7 @@
   Object.defineProperty(A, "ctx", { get: () => ctx });
   /** Input node of the shared sfx bus (compressed + reverb send). Connect custom synths here instead of ctx.destination. */
   Object.defineProperty(A, "out", { get: () => (G ? G.sfx : null) });
-  /** Dry voice bus (compressed, zero reverb) for neural clips and Piper TTS. */
+  /** Dry voice bus (compressed, zero reverb) for recorded voice clips. */
   Object.defineProperty(A, "voiceOut", { get: () => (G ? G.voiceOut : null) });
   A.live = () => !!live();
 
@@ -1308,15 +1308,9 @@
     else s += 100 + (/samantha|allison|zira|chrome os/.test(n) ? 20 : 0);
     return s;
   }
-  const BUILTIN_VOICE = { id: "builtin", name: "Built-in Natural (Offline)", voiceURI: "__builtin__", lang: "en-US", localService: true };
-  const isBuiltinName = (name) => name === "builtin" || name === "__builtin__" || name === BUILTIN_VOICE.name;
-  const hasEdgeNatural = () => voices.some((v) => /microsoft/i.test(v.name) && /online/i.test(v.name) && /natural/i.test(v.name));
-  /* The offline neural voice needs its engine (lib/ort.min.js). The small site copy (make_web.py --browser-voice) leaves it
-     out: then "builtin" means Auto and the browser's own voices do the reading. */
-  const hasNeural = () => !!(SD.TTS && window.ort);
-  /** The saved voice choice, with "builtin" read as "" (Auto) when the neural engine isn't here. */
-  const voicePick = () => { const n = settings().voiceName || ""; return isBuiltinName(n) && !hasNeural() ? "" : n; };
-  const useBuiltin = () => hasNeural() && (isBuiltinName(voicePick()) || (!voicePick() && !hasEdgeNatural()));
+  /* Old saves may still name the removed on-device voice: read that as "" (Auto). */
+  const isBuiltinName = (name) => name === "builtin" || name === "__builtin__" || name === "Built-in Natural (Offline)";
+  const voicePick = () => { const n = settings().voiceName || ""; return isBuiltinName(n) ? "" : n; };
 
   let all = [], voices = [];
   const voiceFns = [];
@@ -1327,15 +1321,15 @@
     if (us.length) voices = us;
     voiceFns.forEach((f) => { try { f(); } catch (e) {} });
   }
-  if ("speechSynthesis" in window) {
+  if (window.speechSynthesis) {
     loadVoices();
     if (speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged", loadVoices); else speechSynthesis.onvoiceschanged = loadVoices;
   }
-  /** Ranked voices offered in the teacher's dropdown (Built-in Natural Offline + en-US, best first). */
-  A.voices = () => (hasNeural() ? [BUILTIN_VOICE].concat(voices) : voices.slice());
+  /** Ranked browser voices offered in the teacher's dropdown (en-US, best first). */
+  A.voices = () => voices.slice();
   /** Run fn whenever the browser's voice list changes (they load late in Chrome/Edge). */
   A.onVoices = (fn) => voiceFns.push(fn);
-  /** The saved voice choice as the pickers should show it ("" = Auto, "builtin", or a browser voice name). */
+  /** The saved voice choice as the pickers should show it ("" = Auto, or a browser voice name). */
   A.voicePick = voicePick;
   /**
    * A short, kid-friendly name for a voice: "Microsoft Ava Online (Natural) - English (United States)" -> "Ava",
@@ -1343,7 +1337,6 @@
    */
   A.voiceLabel = function (v) {
     if (!v) return "Best voice";
-    if (v.id === "builtin") return "Kristin (offline)";
     const full = String(v.name || "");
     let n = full.replace(/\s*-\s*English.*$/i, "").replace(/\s*\([^)]*\)/g, "")
       .replace(/^(Microsoft|Google|Apple)\s+/i, "").replace(/\b(Online|Desktop|US|UK|United States|English|en-US)\b/gi, "")
@@ -1351,10 +1344,10 @@
     if (!n) n = (full.match(/^(Microsoft|Google|Apple)/i) || [full])[0];
     return n.slice(0, 22);
   };
-  /** The native SpeechSynthesisVoice read-aloud will use (never returns the synthetic builtin object). */
+  /** The native SpeechSynthesisVoice read-aloud will use. */
   A.voice = function () {
     const name = voicePick();
-    if (name && !isBuiltinName(name)) { const v = all.find((x) => x.name === name); if (v) return v; }
+    if (name) { const v = all.find((x) => x.name === name); if (v) return v; }
     return voices[0] || null;
   };
 
@@ -1371,7 +1364,7 @@
     clearTimeout(idleTimer);
     idleTimer = setTimeout(flushIdle, 180);
   }
-  /** True while TTS (clip, Piper, or browser speechSynthesis) is actively speaking. */
+  /** True while TTS (clip or browser speechSynthesis) is actively speaking. */
   A.isSpeaking = function () {
     let syn = false;
     try { syn = "speechSynthesis" in window && speechSynthesis.speaking && !speechSynthesis.paused; } catch (e) {}
@@ -1426,7 +1419,7 @@
   /**
    * Read aloud. parts = a string or a list of strings and {pause: ms} gaps, spoken one after another.
    * forceOrOpts = boolean force OR { force, gender, clip, rate, onEnd, onDone, onPart }.
-   * Music ducks while speech plays. Routes through SD.TTS.speak when Built-in Natural is selected or on non-Edge browsers.
+   * Music ducks while speech plays. On Auto a line with a recorded clip plays the clip.
    */
   A.say = function (parts, forceOrOpts, o) {
     let force = false;
@@ -1445,7 +1438,7 @@
       A.playVoiceClip(o.clip, o.gender, fb, Object.assign({}, o, { force: true, _token: my }));
       return my;
     }
-    if (!useBuiltin() && !voicePick() && !o.noClipMatch && SD.TTS && SD.TTS.findPhrase) {
+    if (!voicePick() && !o.noClipMatch && SD.TTS && SD.TTS.findPhrase) {
       const arr = Array.isArray(parts) ? parts : [parts];
       if (arr.length === 1 && typeof arr[0] === "string") {
         const hit = SD.TTS.findPhrase(arr[0], o.gender);
@@ -1456,33 +1449,10 @@
         }
       }
     }
-    if (useBuiltin() && SD.TTS && SD.TTS.speak) {
-      const my = ++token;
-      try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
-      keep = [];
-      clearTimeout(idleTimer); idleTimer = null;
-      clearTimeout(stuckTimer); stuckTimer = null;
-      ttsSpeaking = true;
-      lastSpeak = Date.now() + 300; tick();
-      const arr = Array.isArray(parts) ? parts : [parts];
-      SD.TTS.speak(arr, {
-        gender: o.gender,
-        rate: o.rate,
-        volume: o.volume,
-        onPart: (idx) => {
-          lastSpeak = Date.now();
-          if (my === token && o.onPart) o.onPart(idx);
-        },
-        onDone: () => {
-          if (my !== token) return;
-          finishSpeech();
-          if (o.onDone) o.onDone();
-          if (o.onEnd) o.onEnd();
-        }
-      });
-      return my;
+    if (!window.speechSynthesis) {                    // nothing can read it: still report "done" so no caller waits for ever
+      if (o.onDone || o.onEnd) setTimeout(() => { if (o.onDone) o.onDone(); if (o.onEnd) o.onEnd(); }, 0);
+      return 0;
     }
-    if (!("speechSynthesis" in window)) return 0;
     const my = ++token; parts = Array.isArray(parts) ? parts : [parts];
     try { if (SD.TTS && SD.TTS.stop) SD.TTS.stop(); } catch (e) {}
     try { speechSynthesis.cancel(); } catch (e) {}

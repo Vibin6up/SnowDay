@@ -19,4 +19,4 @@ Screenshots: shots/review/r1/<width>_<scene>.png
 16 [minor] Sled wrong gate: only a banner; add "Not quite.", puff, flash right gate green.
 17 [minor] Sled finish camera rolled 20 deg, pole cut off, no finish banner in frame.
 18 [minor] Settings: native scrollbar/selects; add close button.
-19 [minor] Fonts from Google CDN: self-host? (decision for Michael)
+19 [minor] Fonts from Google CDN: self-host? (decision for the owner)

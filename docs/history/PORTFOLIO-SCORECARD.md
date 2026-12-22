@@ -6,10 +6,10 @@ with Claude subagents (Opus builders, Fable for graphics and the visual critic).
 ## Timeline (UTC, from transcript timestamps)
 | Phase | Start | End | Notes |
 |---|---|---|---|
-| Phase 0: read docs, plan, tooling | 2026-12-04 ~13:45 | 12-04 ~14:01 | Michael's scope: no backend/dashboard this round; shaders OK at 30 fps; games + visuals first |
+| Phase 0: read docs, plan, tooling | 2026-12-04 ~13:45 | 12-04 ~14:01 | the owner's scope: no backend/dashboard this round; shaders OK at 30 fps; games + visuals first |
 | Phase 1: core, curriculum, engine, 5 games | 12-04 14:01 | 12-04 15:17 | 9 build cards (8 Opus, 1 Fable) |
 | Phase 2: critic R1/R2a + fixes, character, world, audio | 12-04 14:37 | 12-04 16:22 | 2 critic rounds (43 findings), 9 fix/feature cards |
-| Phase 3: walkable town + queue sweep | 12-04 15:38 | 12-04 16:41 | Michael asked for a walkable neighborhood in place of the game buttons |
+| Phase 3: walkable town + queue sweep | 12-04 15:38 | 12-04 16:41 | the owner asked for a walkable neighborhood in place of the game buttons |
 | Phase 4: critic R3 (~70% to "AAA for a browser") + 4 FX fix cards | 12-04 16:34 | 12-04 17:40 | 25 findings, all routed to FX-LOOK / FX-GAMES / FX-CHAR / FX-TOWN |
 | Real-browser smoke test (RTX 3090, high tier) | 12-04 17:45 | 12-04 17:50 | town + all 5 games, 0 console errors, 75 fps, 35-73 draw calls |
 
@@ -85,7 +85,7 @@ with Claude subagents (Opus builders, Fable for graphics and the visual critic).
 - One shared lighting preset (E.env) fixed the cross-scene cohesion grade in a single card.
 - Lesson: agent token counts reset after compaction (CH, TOWN, F-sled, F-snowman report low); read durations alongside tokens.
 
-## Phase 5: rides, polish push, R4/R5 fixes, ultra tier (12-04 17:55-20:00 UTC, Michael: "10% left, make it count")
+## Phase 5: rides, polish push, R4/R5 fixes, ultra tier (12-04 17:55-20:00 UTC, the owner: "10% left, make it count")
 | Card | Model | Start | Minutes | Tokens | Result |
 |---|---|---|---|---|---|
 | RIDE-ART ride models + poses | Fable | 17:48 | 18 | 182K | landed |

@@ -2,7 +2,7 @@
 
 Updated: 2026-12-04, orchestrator session.
 
-## Scope for this build (Michael's decisions, 12-04)
+## Scope for this build (the owner's decisions, 12-04)
 - Target is **DESIGN v2** (grades 1-5, Indiana standards, ELA + Math, read-aloud) minus the backend:
   **no Google Sign-In, no sync, no api/, no teacher.html dashboard this round.** Keep the in-game teacher settings.
 - **Graphics:** custom lightweight shaders are allowed (soft toon/wrap shading, rim light, vertex AO, gradient sky,
@@ -68,7 +68,7 @@ Updated: 2026-12-04, orchestrator session.
 ## Ownership right now (12-04 ~16:20)
 CH: kid.js, ui.js, style.css, curriculum.css | W2: engine.js, hub.js | AU: audio.js | F-snowball: snowball.js |
 F-snowman: snowman.js | TOWN: town.js (new), town.css (new), main.js, index.html.
-- Michael 12-04: walkable neighborhood replaces the game dock (single player, keep a Map/fast-travel button).
+- the owner 12-04: walkable neighborhood replaces the game dock (single player, keep a Map/fast-travel button).
   Multiplayer neighborhood (class code, see each other, no chat, buyable kid-friendly emotes) is a LATER phase after
   the teacher portal/backend; build TOWN multiplayer-ready (addRemote/updateRemote, LOD) with no networking now.
 
@@ -83,7 +83,7 @@ F-snowman: snowman.js | TOWN: town.js (new), town.css (new), main.js, index.html
 - (queue, from C2) questions.js fill(): put answer.html (stacked fraction) in the "?" box when present; curriculum.css
   `.q-answers:not(.has-say) .ans.pic{padding:6px}` to center picture answers.
 - (queue, orchestrator) m1_coins "What is this coin called?": coin picture shows "10¢" which hints the answer; draw name-questions without the value label (size/color/rim only, or show value only for "how much" questions).
-- (Michael 12-04, ~15:15) NEXT CARD after F-3D + F-UI land: "Character & cosmetics" (Fable): more natural body shape
+- (the owner 12-04, ~15:15) NEXT CARD after F-3D + F-UI land: "Character & cosmetics" (Fable): more natural body shape
   (shoulders/waist/hips/limbs, less blocky chibi), boy vs girl visually clearer (all styles still open to everyone),
   polished cosmetic options + creator/closet panel. Aim: as close to AAA as a browser allows.
 - TESTING NOTE (F-3D, 12-04): headless Edge runs ~8 fps, so quality "auto" drops to the plain-Lambert low tier after
@@ -103,7 +103,7 @@ F-snowman: snowman.js | TOWN: town.js (new), town.css (new), main.js, index.html
 ## Round R3 fixes running (12-04 ~17:15)
 FX-LOOK (Fable): engine.js, hub.js (shared env preset; writes "FX-LOOK adoption" section here) | FX-TOWN (Fable): town.js,
 town.css | FX-CHAR (Fable): kid.js, ui.js, style.css, curriculum.css, questions.js | FX-GAMES (Opus): js/games/*.js.
-Findings: REVIEW-R3.md. After these: commit each, one short re-check, final report to Michael + scorecard.
+Findings: REVIEW-R3.md. After these: commit each, one short re-check, final report to the owner + scorecard.
 
 ## FX-LOOK adoption (W2/FX-LOOK, 12-04: one look for title, town and all games; engine.js + hub.js only)
 - **What is shared now:** `E.clearWorld()` applies `E.env("day")`: sky gradient, sun, fog (sky-blue 0xd2e5f9, near 50, far 190),
@@ -135,7 +135,7 @@ Findings: REVIEW-R3.md. After these: commit each, one short re-check, final repo
 - Then: (1) real-browser smoke in the in-app browser pane (show pane first; seed localStorage; SD_TOWN_TEST noIntro;
   SD.App.startGame each id; check console errors); (2) update PORTFOLIO-SCORECARD.md (agents table: add Q1 155K,
   R3 265K, FX-LOOK 181K, FX-GAMES 228K, FX-CHAR 256K, FX-TOWN ?, CH 89K*, TOWN 62K*, F-snowman 35K*) + PORTFOLIO-INDEX
-  row; (3) "while you were away" report to Michael: what landed, R3 grade ~70% -> fixes since, open items (fonts from
+  row; (3) "while you were away" report to the owner: what landed, R3 grade ~70% -> fixes since, open items (fonts from
   Google CDN self-host decision; multiplayer/backend phase; DESIGN.md s7 refresh; real Chromebook fps test; teacher
   should review ELA passages/answer keys).
 - Usage: 89% weekly at 17:37 (resets 20:00 UTC = ~15:00 local?); Fable 41%.
@@ -148,8 +148,8 @@ Findings: REVIEW-R3.md. After these: commit each, one short re-check, final repo
 - Town chunks cull at 52 units while fog reaches 150: possible pop-in far down the street. Small, not yet seen in shots.
 - Scorecard updated (27 cards, ~5.0M subagent tokens, ~10% of the weekly limit).
 
-## RIDES feature (Michael 12-04 ~17:55 UTC): buyable "vehicles" that make the kid faster in town
-Michael: "ice skates, skis, snowboard, snowmobile (expensive, a lot of effort, double speed). Each upgraded vehicle a little faster for getting around town."
+## RIDES feature (the owner 12-04 ~17:55 UTC): buyable "vehicles" that make the kid faster in town
+the owner: "ice skates, skis, snowboard, snowmobile (expensive, a lot of effort, double speed). Each upgraded vehicle a little faster for getting around town."
 Two cards run in parallel against this contract. Neither edits the other's files.
 
 **Catalog (owned by RIDE-ART in `js/core/rides.js`; prices and speeds live ONLY here)**
@@ -178,21 +178,21 @@ Games pay ~10-20 coins each, so the snowmobile is ~670 coins of ladder (~40-50 g
 
 **Ownership while these run:** RIDE-ART owns `js/core/rides.js` (new) and `js/core/kid.js`. RIDE-SHOP owns `js/core/save.js`, `js/core/ui.js`, `js/core/town.js`, `js/core/audio.js`, `js/main.js`, `css/style.css`, `css/town.css`, `index.html` (adds `<script src="js/core/rides.js">` right after kid.js).
 
-## Polish push (12-04 ~18:20 UTC, Michael: "10% left, make it count")
+## Polish push (12-04 ~18:20 UTC, the owner: "10% left, make it count")
 - RIDE-ART landed (43b74c2). RIDE-SHOP still running (owns save/ui/town/audio/main/css/index.html).
 - POLISH-SLED (Fable, owns js/games/sled.js), POLISH-COCOA (Fable, js/games/cocoa.js), POLISH-SNOWBALL (Fable, js/games/snowball.js): lift each from B-/B to A. One file each.
 - Next: when RIDE-SHOP lands -> commit, real-browser test of buying + speed; then critic R4 over everything; then one fix round on the top findings.
-- 12-04 ~18:00 UTC: RIDE-SHOP landed (0a82124). Real-browser test: walked to Ride Shop -> closet opened on Rides; bought skates -> skis -> snowboard -> snowmobile with the real buttons (coins 700 -> 30, ladder unlocks in order); snowmobile trip 3.3 s vs boots 6.5 s (1.97x); 75 fps, 56 calls, 0 errors. Hum + sfx.buy not yet listened to (needs Michael's ears).
+- 12-04 ~18:00 UTC: RIDE-SHOP landed (0a82124). Real-browser test: walked to Ride Shop -> closet opened on Rides; bought skates -> skis -> snowboard -> snowmobile with the real buttons (coins 700 -> 30, ladder unlocks in order); snowmobile trip 3.3 s vs boots 6.5 s (1.97x); 75 fps, 56 calls, 0 errors. Hum + sfx.buy not yet listened to (needs the owner's ears).
 - Known for the fix round: snowmobile hidden behind the kid from the follow camera (raise/side the camera a bit while riding, or scale the sled); snowboard thumb in the Rides list renders as a navy bar (rides.js thumb angle at small size).
 - R4 critic (Fable, review only -> REVIEW-R4.md) running on everything except sled/cocoa/snowball.
 - 12-04 ~18:20 UTC: POLISH-SLED (b27527c), POLISH-SNOWBALL (96c3856), POLISH-COCOA (72d7039) landed. R4 critic: ~80% (REVIEW-R4.md). Real-browser check: full cocoa shift in build mode (mixed build + pick orders) reaches "Shift over!" with 0 errors. FIX4-RIDES (rides.js, kid.js), FIX4-TOWN (town.js, town.css, ui.js, style.css), FIX4-GAMES (snowman.js, fishing.js, games.js) running.
-- Michael wants to try it from work: after FIX4 lands, publish the game files (no tools/, shots/, docs) as a private claude-artifacts page (owner-only).
-- 12-04 ~18:35 UTC: PLAYTEST CHEAT in js/main.js (Michael asked): type "snowtest" outside a text box -> +100 coins, toast, not counted in daily earned coins. **Set TEST_CHEATS = false before classroom use.**
+- the owner wants to try it from work: after FIX4 lands, publish the game files (no tools/, shots/, docs) as a private claude-artifacts page (owner-only).
+- 12-04 ~18:35 UTC: PLAYTEST CHEAT in js/main.js (the owner asked): type "snowtest" outside a text box -> +100 coins, toast, not counted in daily earned coins. **Set TEST_CHEATS = false before classroom use.**
 - 12-04 ~18:52 UTC: FIX4-GAMES (f562511), FIX4-RIDES (2392e81), FIX4-TOWN (cf067ed) landed. Final real-browser smoke: town sweep on snowmobile max 81 calls / 46k tris, 75 fps; all 5 games start/quit (31-50 calls, 27-36k tris); ride + 8.6 speed restored after games; 0 errors.
 - PLAYTEST LINK (private, owner-only claude-artifacts page, published from files at cf067ed): https://claude.ai/artifact/VmkbvfVN9WPDuYmxFNyYX8 (slug e8ff7aa9-3fe5-4c1c-8fa3-d0f8011d74bf, version 1796410315-8fab). Not yet opened inside the viewer (the in-app browser is not signed in to claude.ai). Republish with publish_files slug + base_version after changes.
 - Lessons: give each card its own scratchpad subfolder (FIX4 agents overwrote each other's gen.mjs). Town triangles sit near 58-60k in some settled views at 1366 (FIX4-TOWN sweep); real-browser sweep read 46k.
 - Open for a later card: leg knee/ankle taper (#15 kid part); lighter far Kid (~1k tris back for the town, more remotes); Emote button still only toggles; kid.js "hold cheer" option so games.js can drop armsUp.
-- 12-04 ~19:00 UTC: running R5 critic (review only -> REVIEW-R5.md: sled/cocoa/snowball + town riding), KID-BODY (Fable, owns kid.js: leg taper, {lod:2} far kid, cheer hold), ULTRA (Fable, owns engine.js, hub.js, optQuality line in ui.js: new "ultra" tier only strong PCs reach via auto; low/auto-weak/high unchanged). Michael agreed: Chromebooks keep today's look.
+- 12-04 ~19:00 UTC: running R5 critic (review only -> REVIEW-R5.md: sled/cocoa/snowball + town riding), KID-BODY (Fable, owns kid.js: leg taper, {lod:2} far kid, cheer hold), ULTRA (Fable, owns engine.js, hub.js, optQuality line in ui.js: new "ultra" tier only strong PCs reach via auto; low/auto-weak/high unchanged). the owner agreed: Chromebooks keep today's look.
 - 12-04 ~19:30 UTC: landed KID-BODY (b017ecd), WIRE (8e05a34), ULTRA (d28df60), PONY (4469fdc), FIX5-SLED (8df3530), FIX5-COCOA (1215a47), FIX5-SNOWBALL (550cd10), closet snowmobile angle (07b77d1). Real browser on RTX 3090: auto climbs to ultra in 4.9 s; 75 fps in town + all games on ultra; full cocoa shift (build + pick) to results on ultra, 0 errors. Playtest artifact republished (version 1796412431-f8d6).
 - Kid API now: {lod:2} far kid (2 calls, ~800-970 tris); kid.react("cheer",{hold:true}); kid.pose("armsUp"|null). Engine: E.ultra, E.ultraCapable(), E.gpu, E.shadowCaster(obj,on), E.ultraHide(mat), E.bloom(v), E.shadowCol.
 - Town remotes: FULL_MAX 3 (lod1), KID_MAX 10 (lod2), rest low figures; 16 remotes = 59-62k tris (over 60k in some views); strict option 2/8 = ~58k. Decide in the multiplayer phase.
