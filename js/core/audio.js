@@ -1321,7 +1321,7 @@
     if (us.length) voices = us;
     voiceFns.forEach((f) => { try { f(); } catch (e) {} });
   }
-  if ("speechSynthesis" in window) {
+  if (window.speechSynthesis) {
     loadVoices();
     if (speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged", loadVoices); else speechSynthesis.onvoiceschanged = loadVoices;
   }
@@ -1449,7 +1449,10 @@
         }
       }
     }
-    if (!("speechSynthesis" in window)) return 0;
+    if (!window.speechSynthesis) {                    // nothing can read it: still report "done" so no caller waits for ever
+      if (o.onDone || o.onEnd) setTimeout(() => { if (o.onDone) o.onDone(); if (o.onEnd) o.onEnd(); }, 0);
+      return 0;
+    }
     const my = ++token; parts = Array.isArray(parts) ? parts : [parts];
     try { if (SD.TTS && SD.TTS.stop) SD.TTS.stop(); } catch (e) {}
     try { speechSynthesis.cancel(); } catch (e) {}

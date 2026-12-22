@@ -14,11 +14,13 @@ python3 tools/serve.py          # then open http://127.0.0.1:8123/
 
 ## Test
 ```
-node tools/check_skills.mjs js/skills/math.js js/skills/ela.js   # self-check of the question generators
 python3 tools/shot.py steps.json                                  # drive the game in headless Chrome or Firefox
 ```
 `shot.py` needs Python with `requests` and a browser driver; the step format is in its docstring. It can exit 0 even
 when the page logs `console.error`, so read its output.
+
+`tools/check_skills.mjs` (question generator self-check) is currently broken: it stops with
+`window.addEventListener is not a function`. The test harness (package F-02) will replace it.
 
 ## Build and release
 ```
