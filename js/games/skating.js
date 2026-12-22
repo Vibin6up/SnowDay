@@ -1213,7 +1213,7 @@
       ctx.camera([0, 11.2, 26.0], [0, 1.2, 0], true);
       ctx.camera(camPos, camLook);
       updateChips();
-      ctx.banner("Tap, drag, or use arrow keys to skate!", 2200, "Skate through the right answer gate!");
+      ctx.banner("Tap, drag, or use arrow keys to skate!", 2200, "Skate around, catch stars, and find the right answers!");
       kid.react("wave");
       reportTestState();
 

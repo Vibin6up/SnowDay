@@ -2398,7 +2398,11 @@
     const setAll = (list, v, at) => {
       if (!v) {
         const subj = ["math", "ela"].find((k) => list.some((s) => s.subject === k && SD.Q.isOn(s)) && !all.some((s) => s.subject === k && SD.Q.isOn(s) && !list.includes(s)));
-        if (subj) { skillMsg = { at, text: `Nothing changed. At least one ${SUBJ_NAMES[subj]} skill has to stay on. Turn another one on first.` }; return; }
+        if (subj) {
+          const other = subj === "math" ? "Reading" : "Math";
+          skillMsg = { at, text: `Nothing changed. At least one ${SUBJ_NAMES[subj]} skill has to stay on, so turn another one on first. Want only ${other} questions? Set each player’s Subject to ${other} in the Players table, lower on this page.` };
+          return;
+        }
       }
       list.forEach((s) => { if (v) delete S.skills[s.id]; else S.skills[s.id] = false; });
     };
@@ -2416,7 +2420,11 @@
       head.appendChild(smallBtn("All on", () => setAll(list, true))); head.appendChild(smallBtn("All off", () => setAll(list, false, subj)));
       sec.appendChild(head); note(sec, subj);
       if (!all.some((s) => s.subject === subj && SD.Q.isOn(s))) sec.appendChild(el("p", "sk-warn", `Every ${SUBJ_NAMES[subj]} skill is off in every grade, so no ${SUBJ_NAMES[subj]} questions are asked. Turn at least one on.`));
-      else if (!list.some(SD.Q.isOn)) sec.appendChild(el("p", "sk-warn", `No ${SUBJ_NAMES[subj]} skills are on for grade ${skillGrade}. Players in grade ${skillGrade} get the nearest grade’s skills instead.`));
+      else if (!list.some(SD.Q.isOn)) {
+        // what Q.pool does: this grade's skills in the player's subjects, else the nearest grade's
+        const other = subj === "math" ? "ela" : "math", otherOn = inGrade.some((s) => s.subject === other && SD.Q.isOn(s));
+        sec.appendChild(el("p", "sk-warn", `No ${SUBJ_NAMES[subj]} skills are on for grade ${skillGrade}. Grade ${skillGrade} players with Subject set to ${SUBJ[subj][1]} get the nearest grade’s ${SUBJ_NAMES[subj]} skills. Players set to Both get ${otherOn ? `only ${SUBJ_NAMES[other]} questions` : "the nearest grade’s skills in either subject"}.`));
+      }
       const groups = []; list.forEach((s) => { if (!groups.includes(s.group)) groups.push(s.group); });
       groups.forEach((gname) => {
         sec.appendChild(el("div", "sk-group", esc(gname)));

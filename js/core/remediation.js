@@ -476,6 +476,8 @@
     const p = activePlayer(player);
     syncPendingFromPlayer(p);
     if (!pendingSkillId) return Promise.resolve(false);
+    // the teacher switched this skill off since the misses: drop the refresher (the teacher alert stays)
+    if (SD.Q && SD.Q.isOn && !SD.Q.isOn({ id: pendingSkillId })) { clearPending(p); return Promise.resolve(false); }
     const skillId = pendingSkillId;
     const grade = pendingGrade || (p && p.grade) || 3;
     const standard = pendingStandard || "";

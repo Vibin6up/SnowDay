@@ -1035,7 +1035,7 @@
       (async function session() {
         ctx.camera([0, 15, 21], [0, 0, -2.5], true); ctx.camera(CAM, LOOK);
         chips();
-        ctx.banner("Ice fishing! Catch the fish with the right answer.", 2600, true);
+        ctx.banner("Ice fishing! Right answers catch fish.", 2600, true);
         await ctx.wait(3.0);
         for (let r = 0; r < FISH_N; r++) {
           const ok = await playRound();
