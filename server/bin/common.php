@@ -1,5 +1,5 @@
 <?php
-/* Shared by the command-line tools and the local stand-in API: find the private config, open the database. */
+/* Shared by the command-line tools (and, for the config guard, the API): find the private config, open the database. */
 declare(strict_types=1);
 
 /** Is this config file somewhere it could be published? $server is the folder holding bin/, whatever it is called. */
