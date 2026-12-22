@@ -119,11 +119,13 @@
     p: ["cap", "map", "cup", "top", "mop", "ship", "lip", "jeep", "soap"], m: ["drum", "ham", "gum", "broom", "jam", "swim", "room", "arm"],
     k: ["duck", "sock", "rock", "book", "sack", "lock", "milk", "desk", "snack"], l: ["bell", "ball", "hill", "doll", "seal", "owl", "pool", "shell"],
     x: ["box", "fox", "six", "wax", "ox"], s: ["bus", "dress", "glass", "grass", "kiss", "mess"] };
-  const END_NEAR = { t: ["d", "p"], d: ["t", "g"], g: ["k", "d"], k: ["g", "t"], n: ["m", "l"], m: ["n", "p"], p: ["t", "m"], l: ["n", "d"], s: ["x", "t"], x: ["s", "k"] };
+  const END_NEAR = { t: ["d", "p"], d: ["t", "g"], g: ["k", "d"], k: ["g", "t"], n: ["m", "l"], m: ["n", "p"], p: ["t", "m"], l: ["n", "d"], s: ["t", "k"], x: ["k", "g"] };
+  // "fox" ends in the sounds /k/ + /s/, so it also ends like "bus": x and s words are never offered against each other
+  const END_SAME = { s: "x", x: "s" };
 
   function soundQ(groups, near, where) {
     const L = pick(Object.keys(groups)), [w, c] = sample(groups[L], 2);
-    const others = Object.keys(groups).filter((k) => k !== L);
+    const others = Object.keys(groups).filter((k) => k !== L && !(where === "end" && k === END_SAME[L]));
     const nearL = near[L].filter((k) => groups[k]);
     const wrongs = [pick(groups[pick(nearL)]), pick(groups[pick(others)]), pick(groups[pick(others)]), pick(groups[pick(others)])];
     const sound = L === "x" ? "ks" : L;
@@ -171,14 +173,17 @@
     long: { a: ["cake", "snake", "rain", "gate", "plate", "skate", "game", "tail", "day", "train"], e: ["tree", "feet", "leaf", "bee", "sheep", "meat", "team", "seal", "green", "three"],
       i: ["kite", "bike", "nine", "ice", "slide", "five", "pie", "light", "night", "smile"], o: ["boat", "snow", "coat", "rope", "nose", "home", "cone", "toast", "bone", "goat"],
       u: ["cube", "mule", "cute", "huge", "flute", "glue", "tube", "use"] } };
+  let vowBag = [];
+  /** "long" or "short", dealt from a small shuffled bag so both come up equally often. */
+  const nextLen = () => { if (!vowBag.length) vowBag = shuffle(["long", "long", "short", "short"]); return vowBag.pop(); };
   skill({ id: "e1_vowels", name: "Short and long vowels", grades: [1, 2], standard: "IN 1.RF.5", group: "Reading Foundations: Phonics", inWorld: true,
     make(grade) {
-      const v = pick(["a", "e", "i", "o", "u"]), len = Math.random() < 0.5 ? "long" : "short", other = len === "long" ? "short" : "long";
-      if (Math.random() < 0.3) {                     // binary: short or long?
-        const w = fresh(len + v, VOW[len][v]);
-        return { title: `Does “${w}” have a short ${v} or a long ${v}?`, speak: `Listen: ${w}. Does ${w} have a short ${v} sound, or a long ${v} sound?`,
-          body: word(w, EM[w]), answers: mk(`${len} ${v}`, [`${other} ${v}`], 2),
-          explain: len === "long" ? `In “${w}” the ${v} says its name, so it is a long ${v}.` : `In “${w}” the ${v} is quick, like in “${VOW.short[v][0]}”. That is a short ${v}.` };
+      const v = pick(["a", "e", "i", "o", "u"]), len = nextLen(), other = len === "long" ? "short" : "long";
+      if (Math.random() < 0.3) {                     // name the sound: right letter + wrong length, and right length + wrong letter
+        const w = fresh(len + v, VOW[len][v]), v2 = pick(["a", "e", "i", "o", "u"].filter((x) => x !== v));
+        return { title: `Which vowel sound is in “${w}”?`, speak: `Listen: ${w}. Which vowel sound do you hear in ${w}?`,
+          body: word(w, EM[w]), answers: mk(`${len} ${v}`, [`${other} ${v}`, `${len} ${v2}`], 3),
+          explain: len === "long" ? `In “${w}” the ${v} says its name, so it is a long ${v}.` : `In “${w}” the ${v} is quick, like in “${VOW.short[v].find((x) => x !== w)}”. That is a short ${v}.` };
       }
       const [ex, c] = sample(VOW[len][v], 2);
       return { title: `Which word has a ${len} ${v}, like “${ex}”?`, speak: `Which word has the ${len} ${v} sound, like in ${ex}?`,
@@ -208,7 +213,7 @@
     ["from", "form", "frog"], ["could", "cloud", "cold"], ["here", "her", "herd"], ["who", "how", "why"], ["does", "goes", "dose"], ["one", "own", "on"],
     ["play", "pay", "plan"], ["look", "took", "lock"], ["like", "lake", "bike"], ["some", "same", "come"], ["many", "man", "may"], ["friend", "fried", "find"],
     ["very", "every", "ever"], ["put", "but", "pot"], ["said", "sail", "slid"], ["again", "gain", "agent"], ["because", "became", "beside"], ["give", "five", "gave"]];
-  const SIGHT_SENT = [["We ___ to the park.", "went", ["want", "when"]], ["___ is my sled?", "Where", ["Were", "There"]], ["Can you ___ with me?", "play", ["pay", "plan"]],
+  const SIGHT_SENT = [["We ___ to the park.", "went", ["want", "when"]], ["___ is my sled?", "Where", ["Were", "There"]], ["Can you ___ tag with me?", "play", ["pay", "clay"]],
     ["___ at the big snowman!", "Look", ["Took", "Lock"]], ["Dad ___ it is cold.", "said", ["sad", "sand"]], ["The cat ___ on the mat.", "was", ["saw", "way"]],
     ["Do you ___ hot cocoa?", "like", ["lake", "bike"]], ["I have ___ sled.", "one", ["own", "on"]], ["Please ___ here.", "come", ["came", "cone"]],
     ["___ is your name?", "What", ["That", "Want"]], ["I am ___ happy!", "very", ["every", "ever"]], ["Can I have ___ cookies?", "some", ["same", "come"]],
@@ -233,8 +238,9 @@
   const P_Q = ["Do you like snow", "Can we go sledding", "Where is my hat", "Is it cold outside", "Will {A} come too", "What time is it", "Who made this snowman",
     "Are your boots wet", "Can I have more cocoa", "Why is the bus late", "How many sleds are there", "Did {N} find the mitten", "Is school closed today",
     "May I go outside", "Where did the dog go", "Do you want to build a fort"];
-  const P_E = ["Wow, look at all that snow", "Watch out for the ice", "Hooray, it is a snow day", "Yikes, that is cold", "Look out", "Oh no, my cocoa spilled",
-    "Help, I am stuck in the snow", "Wow, that sled is fast", "We won the race", "Yay, {A} is here", "Stop, the bus is coming", "Ouch, that snowball hurt"];
+  // every one opens with a strong-feeling word: a plain statement like We won the race could also end with a period
+  const P_E = ["Wow, look at all that snow", "Oh no, watch out for the ice", "Hooray, it is a snow day", "Yikes, that is cold", "Eek, look out", "Oh no, my cocoa spilled",
+    "Help, I am stuck in the snow", "Wow, that sled is fast", "Hooray, we won the race", "Yay, {A} is here", "Stop, the bus is coming", "Ouch, that snowball hurt"];
   const P_S = ["{N} has a red sled", "The snow is soft", "We made a snowman", "My mittens are wet", "The bus is yellow", "I like hot cocoa", "{A} is my friend",
     "It is cold today", "The dog ran in the snow", "Mom made soup", "The cat is asleep", "We read a book at school", "{N} lives on my street", "The hat is blue"];
   const PUNCT = [{ text: ".", html: '<span class="ela-punct">.</span>', say: "period" }, { text: "?", html: '<span class="ela-punct">?</span>', say: "question mark" },
@@ -269,7 +275,10 @@
     ["road", "street"], ["pretty", "lovely"], ["rich", "wealthy"], ["poor"], ["hurry", "rush", "run"], ["wait"], ["look", "see"],
     ["up", "over", "above", "top", "high"], ["down", "under", "below", "bottom"], ["in", "inside"], ["out"], ["soft", "fluffy"], ["hard"],
     ["full", "stuffed"], ["empty", "bare"], ["dark", "dim"], ["light"], ["clean", "neat"], ["dirty"], ["push", "shove"], ["pull"], ["thick"], ["thin"],
-    ["day", "noon"], ["night"], ["new"], ["old"], ["win"], ["lose"], ["take"], ["before"], ["after"], ["sink"], ["float"], ["front"], ["back"], ["left"], ["right"]];
+    ["day", "noon"], ["night"], ["new"], ["old"], ["win"], ["lose"], ["take"], ["before"], ["after"], ["sink"], ["float"], ["front"], ["back"], ["left"], ["right"],
+    // looser matches that would still be a fair answer to the same question ("soft" is also the opposite of "loud")
+    ["mad", "angry", "upset"], ["sad", "mad", "angry", "cry", "frown"], ["soft", "quiet", "silent", "calm"], ["hard", "loud", "noisy"], ["yell", "shout", "holler", "cry"],
+    ["end", "finish", "close"], ["hurry", "rush", "fast", "quick", "run"], ["pretty", "lovely", "nice"], ["stop", "wait"]];
   const related = (x, y) => x === y || CLUSTERS.some((c) => c.includes(x) && c.includes(y));
   const isOpp = (x, y) => ANT.some((p) => (p[0] === x && p[1] === y) || (p[1] === x && p[0] === y)) || SYN.some((p) => (p[0] === x && p[2] === y) || (p[2] === x && p[0] === y));
   skill({ id: "e1_synonyms", name: "Synonyms and antonyms", grades: [1, 2], standard: "IN 1.RC.10", group: "Reading Comprehension: Vocabulary", inWorld: true,
@@ -348,6 +357,8 @@
     ["are not", "aren't"], ["have not", "haven't"], ["does not", "doesn't"], ["could not", "couldn't"], ["let us", "let's"], ["I have", "I've"],
     ["will not", "won't"], ["she will", "she'll"], ["they will", "they'll"], ["were not", "weren't"], ["has not", "hasn't"], ["you will", "you'll"], ["would not", "wouldn't"]];
   const LOOKALIKE = { "we're": "were", "it's": "its", "we'll": "well", "she'll": "shell", "let's": "lets", "you're": "your", "they're": "their", "won't": "want" };
+  /** How many letters the apostrophe replaces: "they will" -> "they'll" drops 2. */
+  const dropped = (long, short) => long.replace(/ /g, "").length - short.replace("'", "").length;
   function badApostrophe(s) {
     const out = [s.replace("'", "")], p = s.indexOf("'"), bare = out[0];
     if (p - 1 >= 1) out.push(bare.slice(0, p - 1) + "'" + bare.slice(p - 1));
@@ -362,7 +373,7 @@
       if (Math.random() < 0.65 || long.length > 8 || wr.length < 2) {
         return { title: `Which is the contraction for “${long}”?`, speak: `Which is the short way to write ${long}?`, speakChoices: false,
           body: word(`${long} → ${QB}`), answers: mk(short, shuffle(badApostrophe(short)).concat(rel.map((c) => c[1])), n),
-          explain: `“${long}” becomes “${short}”. The apostrophe takes the place of the missing letter${short === "won't" ? "s" : ""}.` };
+          explain: `“${long}” becomes “${short}”. The apostrophe takes the place of the missing letter${dropped(long, short) > 1 ? "s" : ""}.${short === "won't" ? " The spelling changes too: will turns into wo." : ""}` };
       }
       return { title: `What does “${short}” mean?`, speak: `What does the contraction ${short} mean?`, speakChoices: false,
         body: word(`${short} → ${QB}`), answers: mk(long, wr, n), explain: `“${short}” is short for “${long}”.` };
@@ -484,6 +495,7 @@
         if (t === "pron2") return ["I", "pron"];
         return POS[t] ? [pick(POS[t]), t] : [t, null];
       });
+      toks.forEach((t, i) => { if (t[0] === "a" && /^[aeiou]/.test(toks[i + 1][0])) t[0] = "an"; });   // "an icy kite"
       const tagged = toks.map((t, i) => i).filter((i) => toks[i][1]);
       const ti = pick(tagged), target = toks[ti][0], kind = POS_NAME[toks[ti][1]];
       const text = toks.map((t) => t[0]).join(" ") + ".";
@@ -516,7 +528,7 @@
 
   // [base, past, regularized mistake, other mistake, sentence]
   const IRR = [["run", "ran", "runned", "runs", "Yesterday {N} ___ to the bus stop."], ["go", "went", "goed", "gone", "Last night we ___ to Grandma's house."],
-    ["eat", "ate", "eated", "eaten", "After sledding yesterday, {N} ___ a warm muffin."], ["see", "saw", "seed", "seen", "This morning I ___ a deer in the snow."],
+    ["eat", "ate", "eated", "eaten", "After sledding yesterday, {N} ___ a warm muffin."], ["see", "saw", "seed", "seen", "Yesterday morning I ___ a deer in the snow."],
     ["swim", "swam", "swimmed", "swum", "Last summer {N} ___ in the lake."], ["sing", "sang", "sung", "sings", "Yesterday the class ___ a winter song."],
     ["sit", "sat", "sitted", "sits", "Last night {N} ___ by the fire."], ["take", "took", "taked", "taken", "Yesterday {N} ___ a picture of the snowman."],
     ["make", "made", "maked", "makes", "Last week we ___ paper snowflakes."], ["write", "wrote", "writed", "written", "Yesterday {N} ___ a letter to Grandpa."],
@@ -527,7 +539,7 @@
     ["bring", "brought", "bringed", "brang", "Yesterday {N} ___ cookies to school."], ["think", "thought", "thinked", "thinks", "Last night I ___ about our snow fort."],
     ["buy", "bought", "buyed", "buys", "Yesterday Dad ___ new boots."], ["teach", "taught", "teached", "teaches", "Last year Grandma ___ me to knit."],
     ["sleep", "slept", "sleeped", "sleeps", "Last night the puppy ___ by the fire."], ["keep", "kept", "keeped", "keeps", "Yesterday {N} ___ {his} hands warm in mittens."],
-    ["feel", "felt", "feeled", "feels", "Yesterday I ___ cold at the bus stop."], ["find", "found", "finded", "finds", "This morning {N} ___ a lost mitten."],
+    ["feel", "felt", "feeled", "feels", "Yesterday I ___ cold at the bus stop."], ["find", "found", "finded", "finds", "Yesterday morning {N} ___ a lost mitten."],
     ["give", "gave", "gived", "given", "Yesterday {N} ___ a scarf to the snowman."], ["come", "came", "comed", "comes", "Last night the snowplow ___ down our street."],
     ["drink", "drank", "drinked", "drinks", "After sledding yesterday, we ___ hot cocoa."], ["begin", "began", "beginned", "begun", "Yesterday it ___ to snow at lunch."],
     ["fall", "fell", "falled", "fallen", "Last night a lot of snow ___."], ["hold", "held", "holded", "holds", "Yesterday {N} ___ the sled rope tight."],
@@ -546,7 +558,7 @@
   const AFX = { un: (b) => `not ${b}`, dis: (b) => `not ${b}`, re: (b) => `${b} again`, mis: (b) => `${b} wrongly`, pre: (b) => `${b} before`,
     less: (b) => `without ${b}`, ful: (b) => `full of ${b}`, er: (b) => `a person who ${/(ch|sh|s|x)$/.test(b) ? b + "es" : b + "s"}`, ly: (b) => `in ${/^(?:[aeiou]|hon)/.test(b) ? "an" : "a"} ${b} way`,
     able: (b, pp) => `can be ${pp}` };
-  const AFX_FIT = { adj: ["un", "ly", "very", "re"], verb: ["re", "mis", "pre", "er", "dis", "able"], noun: ["less", "ful", "re", "un"] };
+  const AFX_FIT = { adj: ["un", "ly", "very", "re"], verb: ["re", "mis", "pre", "er", "dis", "able"], noun: ["less", "ful", "re", "pre"] };   // no "not X" beside "without X": "not fear" is a fair reading of fearless
   const AFX_W = [["unkind", "un", "kind", "adj"], ["unsafe", "un", "safe", "adj"], ["unfair", "un", "fair", "adj"], ["unlucky", "un", "lucky", "adj"],
     ["untidy", "un", "tidy", "adj"], ["unsure", "un", "sure", "adj"], ["dishonest", "dis", "honest", "adj"], ["disloyal", "dis", "loyal", "adj"],
     ["disagree", "dis", "agree", "verb"], ["disobey", "dis", "obey", "verb"], ["reread", "re", "read", "verb"], ["rebuild", "re", "build", "verb"],
@@ -577,10 +589,11 @@
   skill({ id: "e3_affixwords", name: "Prefixes and suffixes (build the word)", grades: [3, 4], standard: "IN 3.RF.2", group: "Reading Foundations: Word Analysis",
     inWorld: true,
     make() {
+      const NEG = ["un", "dis", "less"];      // all three say "not / without", so only one of them is ever on the card
       for (let k = 0; k < 30; k++) {
         const [w, a, b, t, pp] = fresh("AFX_W", AFX_W);
         if (w.length > 8) continue;
-        const wr = shuffle(["un", "dis", "re", "mis", "pre", "less", "ful", "ly"].filter((x) => x !== a && AFX[x](b) !== AFX[a](b, pp)))
+        const wr = shuffle(["un", "dis", "re", "mis", "pre", "less", "ful", "ly"].filter((x) => x !== a && !(NEG.includes(a) && NEG.includes(x)) && AFX[x](b) !== AFX[a](b, pp)))
           .map((x) => glue(x, b)).filter((x) => x.length <= 8 && x !== w);
         if (wr.length < 3) continue;
         const mean = AFX[a](b, pp);
@@ -607,7 +620,7 @@
     ["{N} <b>trudged</b> through the deep snow with slow, heavy steps.", "walked slowly and hard", "ran very fast", "skipped happily", "slid on a sled"],
     ["The snowman began to <b>dwindle</b> as the sun melted it.", "get smaller", "get taller", "get colder", "get brighter"],
     ["We <b>huddled</b> close together to stay warm at the bus stop.", "crowded together", "ran apart", "sang loudly", "sat alone"],
-    ["The icicles <b>glistened</b> in the morning sun.", "sparkled", "melted", "broke", "hid"],
+    ["The icicles <b>glistened</b> in the morning sun like tiny diamonds.", "sparkled", "melted", "broke", "hid"],
     ["{N} was <b>reluctant</b> to leave {his} warm bed on the cold morning.", "not wanting to", "very excited to", "too short to", "in a hurry to"],
     ["The old sled was <b>sturdy</b>; it did not wobble or break.", "strong", "broken", "tiny", "shiny"],
     ["My little brother was <b>drowsy</b>, so he took a nap.", "sleepy", "thirsty", "noisy", "excited"],
@@ -706,10 +719,13 @@
     ["aqua", "water", ["aquarium", "aquatic"]], ["astro", "star", ["astronaut", "astronomy"]], ["cycl", "circle", ["bicycle", "cyclone", "recycle"]],
     ["ped", "foot", ["pedal", "pedestrian"]], ["meter", "measure", ["thermometer", "centimeter"]], ["tri", "three", ["triangle", "tricycle", "tripod"]],
     ["cent", "hundred", ["century", "percent", "centipede"]], ["uni", "one", ["unicorn", "unicycle", "uniform"]], ["terr", "land", ["territory", "terrain"]]];
+  // meanings too close to tell apart: never offered against each other (used by e4_roots and e5_affixes)
+  const NEAR_MEAN = [["see", "look"], ["hear", "sound"], ["earth", "land"], ["above", "too much"]];
+  const nearMean = (x, y) => NEAR_MEAN.some((p) => p.includes(x) && p.includes(y));
   skill({ id: "e4_roots", name: "Greek and Latin roots", grades: [4, 5], standard: "IN 4.RF.2", group: "Reading Foundations: Word Analysis", inWorld: true,
     make(grade) {
       const [r, m, exs] = fresh("ROOTS", ROOTS), ex = pick(exs), at = ex.indexOf(r);
-      const wr = shuffle(ROOTS.filter((x) => x[1] !== m && !ex.includes(x[0])).map((x) => x[1]));
+      const wr = shuffle(ROOTS.filter((x) => x[1] !== m && !nearMean(x[1], m) && !ex.includes(x[0])).map((x) => x[1]));
       return { title: `In “${ex}”, what does “${r}” mean?`, speak: `In the word ${ex}, what does the root ${r} mean?`,
         body: word(ex.slice(0, at) + `<mark>${r}</mark>` + ex.slice(at + r.length)), answers: mk(m, wr, nFor(grade)),
         explain: `The root “${r}” means ${m}. Other words with it: ${exs.join(", ")}.` };
@@ -722,9 +738,10 @@
     metaphor: ["The frozen pond was a mirror.", "{N} is a shining star on the ice.", "The snow was a white blanket over the town.", "The classroom was a zoo after recess.",
       "The icicles were daggers hanging from the roof.", "Grandpa's lap is a warm nest.", "The moon was a silver coin in the sky.", "{N}'s room is a toy store.",
       "The falling snow was a curtain.", "My little brother is a whirlwind.", "The bus was an oven on the warm day.", "The hill was a giant slide."],
-    idiom: ["It's raining cats and dogs!", "That spelling test was a piece of cake.", "{N} got cold feet before the race.", "Let's break the ice with a game.",
-      "I'm feeling under the weather today.", "Hold your horses, the bus isn't here yet.", "{N} let the cat out of the bag about the party.", "We're all in the same boat.",
-      "Don't cry over spilled milk.", "That new sled cost an arm and a leg.", "Time to hit the hay.", "{N} was all ears during the story."] };
+    // no "X is Y" idioms here (piece of cake, all ears, same boat): they also fit "a metaphor says one thing IS another"
+    idiom: ["It's raining cats and dogs!", "{N} spilled the beans about the surprise.", "{N} got cold feet before the race.", "Let's break the ice with a game.",
+      "I'm feeling under the weather today.", "Hold your horses, the bus isn't here yet.", "{N} let the cat out of the bag about the party.", "Grandpa loves to pull my leg.",
+      "Don't cry over spilled milk.", "That new sled cost an arm and a leg.", "Time to hit the hay.", "The snowstorm came out of the blue."] };
   const FIG_WHY = { simile: "A simile compares two things using “like” or “as”.", metaphor: "A metaphor says one thing IS another thing, without “like” or “as”.",
     idiom: "An idiom is a saying that means something different from its words.", personification: "Personification gives human actions or feelings to a thing.",
     hyperbole: "Hyperbole is a huge exaggeration that is not meant to be taken as true." };
@@ -768,19 +785,23 @@
         explain: `An idiom does not mean exactly what its words say. Here it means “${c}”.` };
     } });
 
-  // [subject, head word, singular?]
-  const SV_SUB = [["{N}", "{N}", 1], ["The dog", "dog", 1], ["My sister", "sister", 1], ["Each kid", "Each", 1], ["Our teacher", "teacher", 1], ["Everyone", "Everyone", 1],
-    ["The box of mittens", "box", 1], ["One of the girls", "One", 1], ["Grandpa", "Grandpa", 1], ["{A} and {B}", "two people", 0], ["The kids", "kids", 0],
-    ["My cousins", "cousins", 0], ["The penguins", "penguins", 0], ["We", "We", 0], ["They", "They", 0], ["The boys on the team", "boys", 0], ["Mom and Dad", "two people", 0]];
-  const SV_V = [["skate", "skates", "skating", "on the pond after school"], ["build", "builds", "building", "snow forts on weekends"],
-    ["drink", "drinks", "drinking", "cocoa after sledding"], ["play", "plays", "playing", "in the snow at recess"], ["ride", "rides", "riding", "the bus every morning"],
-    ["wear", "wears", "wearing", "warm boots in the snow"], ["love", "loves", "loving", "snow days"], ["read", "reads", "reading", "before bed each night"],
-    ["watch", "watches", "watching", "the snow fall at night"], ["carry", "carries", "carrying", "the sleds up the hill"], ["feed", "feeds", "feeding", "the birds every winter"],
-    ["clear", "clears", "clearing", "the walk after a storm"], ["catch", "catches", "catching", "the bus at eight o'clock"], ["make", "makes", "making", "snow angels in the yard"],
-    ["sing", "sings", "singing", "songs on the way to school"], ["is", "is", "are", "ready for the snow"], ["has", "has", "have", "a new red sled"]];
+  // [subject, head word, singular?, kind: p person, a animal, t thing]
+  const SV_SUB = [["{N}", "{N}", 1, "p"], ["The dog", "dog", 1, "a"], ["My sister", "sister", 1, "p"], ["Each kid", "Each", 1, "p"], ["Our teacher", "teacher", 1, "p"],
+    ["Everyone", "Everyone", 1, "p"], ["The box of mittens", "box", 1, "t"], ["One of the girls", "One", 1, "p"], ["Grandpa", "Grandpa", 1, "p"],
+    ["{A} and {B}", "two people", 0, "p"], ["The kids", "kids", 0, "p"], ["My cousins", "cousins", 0, "p"], ["The penguins", "penguins", 0, "a"], ["We", "We", 0, "p"],
+    ["They", "They", 0, "p"], ["The boys on the team", "boys", 0, "p"], ["Mom and Dad", "two people", 0, "p"]];
+  // [plural verb, singular verb, -ing form, rest of the sentence, kinds of subject that can do it]
+  const SV_V = [["skate", "skates", "skating", "on the pond after school", "p"], ["build", "builds", "building", "snow forts on weekends", "p"],
+    ["drink", "drinks", "drinking", "cocoa after sledding", "p"], ["play", "plays", "playing", "in the snow at recess", "p"], ["ride", "rides", "riding", "the bus every morning", "p"],
+    ["wear", "wears", "wearing", "warm boots in the snow", "p"], ["love", "loves", "loving", "snow days", "pa"], ["read", "reads", "reading", "before bed each night", "p"],
+    ["watch", "watches", "watching", "the snow fall at night", "pa"], ["carry", "carries", "carrying", "the sleds up the hill", "p"], ["feed", "feeds", "feeding", "the birds every winter", "p"],
+    ["clear", "clears", "clearing", "the walk after a storm", "p"], ["catch", "catches", "catching", "the bus at eight o'clock", "p"], ["make", "makes", "making", "snow angels in the yard", "p"],
+    ["sing", "sings", "singing", "songs on the way to school", "p"], ["is", "is", "are", "ready for the snow", "pat"], ["has", "has", "have", "a new red sled", "p"],
+    ["run", "runs", "running", "across the snow", "a"], ["eat", "eats", "eating", "a snack every morning", "a"], ["slide", "slides", "sliding", "on the ice", "a"],
+    ["sit", "sits", "sitting", "by the front door", "t"], ["look", "looks", "looking", "full", "t"], ["stay", "stays", "staying", "in the closet", "t"], ["has", "has", "have", "a red lid", "t"]];
   skill({ id: "e4_agreement", name: "Subject-verb agreement", grades: [4, 5], standard: "IN 4.W.6", group: "Writing: Grammar", inWorld: true,
     make() {
-      const F = kids(), [sub0, head0, one] = pick(SV_SUB), sub = F(sub0), head = F(head0), v = pick(SV_V);
+      const F = kids(), [sub0, head0, one, kind] = pick(SV_SUB), sub = F(sub0), head = F(head0), v = pick(SV_V.filter((x) => x[4].includes(kind)));
       let c, wr;
       if (v[0] === "is") { c = one ? "is" : "are"; wr = [one ? "are" : "is", "am", "be"]; }
       else if (v[0] === "has") { c = one ? "has" : "have"; wr = [one ? "have" : "has", "having"]; }
@@ -928,7 +949,7 @@
     make() {
       const kind = pick(["prefix", "suffix", "root"]), list = AFF5[kind], [a, m] = fresh("x" + kind, list);
       const show = (x) => (kind === "prefix" ? x + "-" : kind === "suffix" ? "-" + x : x);
-      const others = shuffle(list.filter((x) => x[1] !== m && x[0] !== a));
+      const others = shuffle(list.filter((x) => x[1] !== m && x[0] !== a && !nearMean(x[1], m)));
       if (Math.random() < 0.5) {
         return { title: `Which ${kind} means “${m}”?`, speak: `Which ${kind} means ${m}?`, speakChoices: false, body: word(`“${m}”`),
           answers: mk(show(a), others.map((x) => show(x[0])), 4), explain: `The ${kind} “${show(a)}” means ${m}.` };
@@ -946,8 +967,8 @@
     ["By next Friday, I ___ all my library books.", "will have read", ["had read", "have read", "was reading"], "“By next Friday” looks ahead, so use “will have read”."],
     ["When Mom called us, we ___ dinner.", "were eating", ["are eating", "will eat", "eat"], "Mom called in the past, so use “were eating”."],
     ["Yesterday, the wind ___ so hard that the trees bent.", "blew", ["blows", "will blow", "is blowing"], "“Yesterday” tells us to use the past tense."],
-    ["Next week, {N} ___ in the winter concert.", "will sing", ["sang", "sings", "was singing"], "“Next week” tells us to use the future tense."],
-    ["Every morning, {N} ___ the dog before school.", "walks", ["walked", "will walk", "was walking"], "“Every morning” is something that happens again and again: walks."]];
+    ["Next week, {N} ___ in the winter concert.", "will sing", ["sang", "has sung", "was singing"], "“Next week” tells us to use the future tense."],
+    ["These days, {N} ___ the dog every morning.", "walks", ["walk", "was walking", "had walked"], "“These days” means now, and “every morning” means again and again: walks."]];
   const TS = [["opened", "opens", "the door"], ["saw", "sees", "the fresh snow"], ["grabbed", "grabs", "{his} sled"], ["ran", "runs", "outside"],
     ["put", "puts", "on {his} boots"], ["laughed", "laughs", "at the puppy"], ["slipped", "slips", "on the ice"], ["picked", "picks", "up the shovel"],
     ["cleared", "clears", "the walk"], ["called", "calls", "{his} friend"], ["made", "makes", "a snow angel"], ["drank", "drinks", "warm cocoa"]];
@@ -999,8 +1020,8 @@
         answers: mk(kind, ["simile", "metaphor", "personification", "hyperbole"], 4), explain: FIG_WHY[kind] };
     } });
 
-  const TONE = [["Gray clouds hung low over the empty playground. A cold rain fell, and the swings creaked back and forth with no one on them.", "gloomy", "cheerful", "excited", "proud"],
-    ["Hooray! The first snow is here! {N} raced outside, laughing and catching flakes on {his} tongue.", "excited", "gloomy", "angry", "worried"],
+  // [passage, feeling, wrong, wrong, wrong]
+  const MOOD = [["Gray clouds hung low over the empty playground. A cold rain fell, and the swings creaked back and forth with no one on them.", "gloomy", "cheerful", "excited", "proud"],
     ["The lake was still and quiet. Soft snow drifted down, and a single owl hooted in the pines.", "peaceful", "angry", "nervous", "silly"],
     ["{N} checked the clock again. Mom was an hour late, and the snow was getting deeper. Where could she be?", "worried", "cheerful", "proud", "silly"],
     ["“Who took my sled?” {N} shouted, stomping {his} boots. “I told everyone not to touch it!”", "angry", "calm", "cheerful", "sleepy"],
@@ -1012,62 +1033,69 @@
     ["The puppy chased its tail around and around until it flopped into a pile of snow, looking very surprised.", "funny", "gloomy", "angry", "worried"],
     ["Only five more minutes until the winter concert! {N}'s heart pounded as {he} peeked out at the crowd.", "nervous", "bored", "angry", "sleepy"],
     ["{N} stared out the window at the rain. Another indoor recess. There was nothing to do, again.", "bored", "excited", "proud", "scared"],
-    ["The new girl smiled when {N} saved her a seat. “Thank you,” she whispered, her eyes shining.", "grateful", "angry", "bored", "gloomy"],
+    ["The new girl smiled when {N} saved her a seat. “Thank you,” she whispered, her eyes shining.", "heartwarming", "angry", "bored", "gloomy"],
     ["Snow sparkled on every branch like sugar. The sky was bright blue, and the whole world seemed new.", "joyful", "gloomy", "angry", "nervous"],
     ["The storm roared all night. Branches snapped, and the wind rattled the windows like an angry giant.", "scary", "peaceful", "silly", "cheerful"],
-    ["Grandpa told the same silly joke for the tenth time. Everyone groaned, and then everyone laughed anyway.", "playful", "gloomy", "scary", "angry"],
     ["{N} tore open the envelope. Inside was an invitation to the ice-skating party! {He} danced all around the kitchen.", "excited", "gloomy", "bored", "scared"],
     ["The classroom felt strange today. {N}'s best friend had moved away, and the seat next to {him} stayed empty all day.", "sad", "cheerful", "silly", "angry"],
-    ["Our snowman wore Dad's old tie and a pancake for a hat. Even the mail carrier stopped to laugh.", "funny", "gloomy", "scary", "angry"],
     ["Why did the lights in the old barn turn on by themselves? {N} crept closer to the window to find out.", "curious", "bored", "sleepy", "angry"],
     ["Thunder boomed, and the bus slid on the icy road. {N} gripped the seat in front of {him} and held {his} breath.", "nervous", "peaceful", "silly", "bored"],
     ["The whole family sat around the table, passing warm bread and laughing about the day.", "cheerful", "gloomy", "angry", "scary"],
     ["The fire popped softly in the cabin. Everyone sipped cocoa under thick blankets as snow fell outside.", "cozy", "angry", "scary", "nervous"]];
+  // the narrator's own voice is loud and clear in these, so they ask about tone; scenes ask about mood
+  const TONE = [["Hooray! The first snow is here! {N} raced outside, laughing and catching flakes on {his} tongue.", "excited", "gloomy", "angry", "worried"],
+    ["Grandpa told the same silly joke for the tenth time. Everyone groaned, and then everyone laughed anyway.", "playful", "gloomy", "scary", "angry"],
+    ["Our snowman wore Dad's old tie and a pancake for a hat. Even the mail carrier stopped to laugh.", "funny", "gloomy", "scary", "angry"]];
+  const FEEL = MOOD.map((x) => ["mood"].concat(x)).concat(TONE.map((x) => ["tone"].concat(x)));
   skill({ id: "e5_tone", name: "Tone and mood", grades: [5], standard: "IN 5.RC.14", group: "Reading Comprehension: Literature", inWorld: false,
     make() {
-      const F = kids(), [p, c, ...wr] = fresh("TONE", TONE).map(F);
-      return { title: "What is the tone of this passage?", speak: `${p} What is the tone of this passage?`, body: card(p), answers: mk(c, shuffle(wr), 4),
-        explain: `The author's words set a ${c} tone.` };
+      const F = kids(), [ask, p, c, ...wr] = fresh("FEEL", FEEL).map(F);
+      const qq = ask === "mood" ? "What is the mood (feeling) of this passage?" : "What is the narrator's tone (attitude)?";
+      return { title: qq, speak: `${p} ${ask === "mood" ? "What is the mood, or feeling, of this passage?" : "What is the narrator's tone, or attitude?"}`, body: card(p),
+        answers: mk(c, shuffle(wr), 4),
+        explain: ask === "mood" ? `Mood is the feeling a passage gives you. The details here feel ${c}.` : `Tone is the narrator's attitude. The words here sound ${c}.` };
     } });
 
-  // {p: sentences, main, claim, ev: index of the sentence that supports the claim, off: an outside sentence}
+  // {p: sentences, main, claim, ev: index of the sentence that supports the claim, off: an outside sentence,
+  //  no: passage sentences that clearly do NOT support the claim, the only ones offered as wrong evidence,
+  //  det: only where a sentence says the main idea again: the details that may stand beside it}
   const EVID = [{ p: ["The snowshoe hare is built for winter.", "Its huge back feet spread out like snowshoes, so it can run on top of deep snow.", "In fall, its brown fur turns white to blend in.", "When plants are buried, it eats twigs and bark."],
-      main: "The snowshoe hare has features that help it survive winter.", claim: "the hare's body helps it move in deep snow", ev: 1, off: "Rabbits make good pets for many families." },
+      main: "The snowshoe hare has features that help it survive winter.", claim: "the hare's body helps it move in deep snow", ev: 1, no: [2, 3], off: "Rabbits make good pets for many families." },
     { p: ["Cities spread salt on icy roads in winter.", "Salt lowers the temperature at which water freezes.", "That means ice can melt even when it is below freezing.", "However, too much salt can harm plants and streams near the road."],
-      main: "Salt melts ice on roads, but it can also cause harm.", claim: "road salt can be bad for nature", ev: 3, off: "Sand is made of tiny bits of rock." },
+      main: "Salt melts ice on roads, but it can also cause harm.", claim: "road salt can be bad for nature", ev: 3, no: [1, 2], off: "Sand is made of tiny bits of rock." },
     { p: ["Northern cardinals do not fly south for the winter.", "They stay in Indiana all year long.", "In fact, the cardinal is Indiana's state bird.", "Their bright red feathers are easy to spot against white snow."],
-      main: "Cardinals are birds that stay in Indiana all year.", claim: "cardinals are easy to see in winter", ev: 3, off: "Many robins fly south when it gets cold." },
+      main: "Cardinals are birds that stay in Indiana all year.", claim: "cardinals are easy to see in winter", ev: 3, no: [2], det: [2, 3], off: "Many robins fly south when it gets cold." },
     { p: ["Some towns near Lake Michigan get much more snow than towns farther away.", "Cold wind blows across the warmer lake and picks up moisture.", "When the wind reaches land, the moisture falls as heavy snow.", "This is called lake-effect snow."],
-      main: "Lake Michigan can cause heavy snow in nearby towns.", claim: "the wind picks up water from the lake", ev: 1, off: "Lake Michigan is popular for swimming in summer." },
+      main: "Lake Michigan can cause heavy snow in nearby towns.", claim: "the wind picks up water from the lake", ev: 1, no: [3], det: [1, 3], off: "Lake Michigan is popular for swimming in summer." },
     { p: ["Sled dogs are amazing athletes.", "A team can pull a sled more than one hundred miles in a single day.", "Their thick double coats keep them warm even far below zero.", "Mushers protect the dogs' paws with little booties."],
-      main: "Sled dogs are strong, tough animals.", claim: "sled dogs can handle extreme cold", ev: 2, off: "Cats can sleep for more than twelve hours a day." },
+      main: "Sled dogs are strong, tough animals.", claim: "sled dogs can handle extreme cold", ev: 2, no: [1], off: "Cats can sleep for more than twelve hours a day." },
     { p: ["Our school started a recycling program in January.", "Each classroom now has a blue bin for paper and plastic.", "In the first month, we kept forty bags of trash out of the landfill.", "The principal says she is proud of every student."],
-      main: "The school's new recycling program is working.", claim: "the program cut down on trash", ev: 2, off: "Some landfills are far away from town." },
+      main: "The school's new recycling program is working.", claim: "the program cut down on trash", ev: 2, no: [1, 3], off: "Some landfills are far away from town." },
     { p: ["Black bears spend much of the winter in dens.", "During this time, their heart rate can drop from about fifty beats a minute to under ten.", "They may go months without eating or drinking.", "They live off the fat they stored up in the fall."],
-      main: "Black bears survive winter by slowing their bodies down.", claim: "a bear's body slows down in winter", ev: 1, off: "Bears are very good at climbing trees." },
+      main: "Black bears survive winter by slowing their bodies down.", claim: "a bear's body slows down in winter", ev: 1, no: [3], off: "Bears are very good at climbing trees." },
     { p: ["People have ice skated for thousands of years.", "The first skates were made from animal bones tied to boots.", "Later, people added metal blades, which glided much faster.", "Today, skating is an Olympic sport."],
-      main: "Ice skating has changed a lot over time.", claim: "early skates were very different from skates today", ev: 1, off: "Hockey pucks are made of hard rubber." },
+      main: "Ice skating has changed a lot over time.", claim: "early skates were very different from skates today", ev: 1, no: [3], off: "Hockey pucks are made of hard rubber." },
     { p: ["Snow might seem cold, but it can actually help keep things warm.", "Fresh snow is full of tiny pockets of air.", "These pockets trap heat, like a fluffy blanket.", "Mice and voles live in tunnels under the snow all winter."],
-      main: "Snow can act like a warm blanket.", claim: "snow traps heat", ev: 2, off: "Some people like to shovel snow early in the morning." },
+      main: "Snow can act like a warm blanket.", claim: "some animals make a winter home in the snow", ev: 3, no: [1, 2], det: [1, 3], off: "Some people like to shovel snow early in the morning." },
     { p: ["Ms. Rivera's class wanted to read one thousand books by spring.", "Students kept a chart on the wall and added a star for each book.", "Some kids read at lunch, and others read to younger students.", "By March, every square on the chart was full of stars."],
-      main: "The class worked hard to reach a big reading goal.", claim: "the class reached its goal", ev: 3, off: "Stars are giant balls of hot gas." },
+      main: "The class worked hard to reach a big reading goal.", claim: "the class reached its goal", ev: 3, no: [1, 2], off: "Stars are giant balls of hot gas." },
     { p: ["Frostbite happens when skin freezes in very cold weather.", "Fingers, toes, ears, and noses are most at risk.", "Wearing layers, hats, and mittens helps prevent it.", "If skin turns pale or numb, go inside right away."],
-      main: "Frostbite is dangerous, but you can prevent it.", claim: "you can protect yourself from frostbite", ev: 2, off: "Some animals change color in winter." },
+      main: "Frostbite is dangerous, but you can prevent it.", claim: "you can protect yourself from frostbite", ev: 2, no: [1], off: "Some animals change color in winter." },
     { p: ["Wilson Bentley was a Vermont farmer who loved snow.", "In 1885, he became the first person to photograph a single snowflake.", "He took more than five thousand snowflake pictures in his life.", "His photos showed that snowflakes have amazing, detailed shapes."],
-      main: "Wilson Bentley's photos showed the beauty of snowflakes.", claim: "Bentley worked on his photos for many years", ev: 2, off: "Vermont is famous for maple syrup." },
+      main: "Wilson Bentley's photos showed the beauty of snowflakes.", claim: "Bentley worked on his photos for many years", ev: 2, no: [1, 3], det: [1, 2], off: "Vermont is famous for maple syrup." },
     { p: ["Emperor penguins raise their chicks in one of the coldest places on Earth.", "The father holds the egg on his feet for about two months.", "During that time, he eats nothing at all.", "The fathers huddle in big groups to share warmth."],
-      main: "Emperor penguin fathers work hard to keep their eggs safe.", claim: "penguin fathers give up a lot for their eggs", ev: 2, off: "Most penguins live south of the equator." },
+      main: "Emperor penguin fathers work hard to keep their eggs safe.", claim: "penguin fathers give up a lot for their eggs", ev: 2, no: [3], off: "Most penguins live south of the equator." },
     { p: ["Gardeners get ready for winter in the fall.", "They cover flower beds with a thick layer of leaves or straw.", "This layer, called mulch, protects roots from freezing.", "In spring, the mulch breaks down and feeds the soil."],
-      main: "Mulch helps protect gardens through the winter.", claim: "mulch is still useful after winter ends", ev: 3, off: "Tomatoes grow best in hot summer weather." }];
+      main: "Mulch helps protect gardens through the winter.", claim: "mulch is still useful after winter ends", ev: 3, no: [1, 2], det: [1, 3], off: "Tomatoes grow best in hot summer weather." }];
   skill({ id: "e5_evidence", name: "Main idea and supporting evidence", grades: [5], standard: "IN 5.RC.6", group: "Reading Comprehension: Informational", inWorld: false,
     make() {
       const it = fresh("EVID", EVID), text = it.p.join(" ");
       if (Math.random() < 0.5) {
-        const det = sample(it.p.slice(1).filter((s, i) => i + 1 !== it.ev), 2);
+        const det = (it.det || [1, 2, 3].filter((i) => i !== it.ev)).map((i) => it.p[i]);
         return { title: "What is the main idea?", speak: `${text} What is the main idea?`, body: card(text), answers: mk(it.main, det.concat([it.off]), 3),
           explain: `The main idea is what all the sentences are about: ${it.main}` };
       }
-      const wrong = sample(it.p.filter((s, i) => i !== it.ev && i !== 0), 1).concat([it.off]);
+      const wrong = [it.p[pick(it.no)], it.off];
       return { title: `Which sentence best shows that ${it.claim}?`, speak: `${text} Which sentence best supports the idea that ${it.claim}?`,
         body: card(text), answers: mk(it.p[it.ev], wrong, 3), explain: `“${it.p[it.ev]}” gives the evidence that ${it.claim}.` };
     } });
