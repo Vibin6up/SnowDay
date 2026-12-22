@@ -9,7 +9,6 @@
   const MISS_THRESHOLD = 5;
   let pendingSkillId = null;
   let pendingGrade = 3;
-  let pendingStandard = "";
   let pendingAlertId = null;
 
   const esc = (s) => (SD.U && SD.U.esc)
@@ -38,12 +37,42 @@
     A.say(textOrParts, true);
   }
 
+  const NO_STANDARD = "extra practice (no 2023 Indiana standard)";
+
+  /**
+   * What a teacher is told about a skill's standard at a grade: { code, label, note }. note is set only when the code
+   * is just the closest one. Worked out from skill and grade each time, so codes stored in old saves are never shown.
+   */
+  function standardFor(skillId, grade, stored) {
+    const S = SD.Standards, byGrade = S && S.CODES[skillId];
+    if (!byGrade) {   // a skill that is not in the table (the practice fallbacks): nothing better than what was stored
+      const old = stored && stored !== "Indiana Academic Standard" ? stored : "";
+      return { code: old, label: old, note: "" };
+    }
+    const g = Object.keys(byGrade).map(Number).reduce((a, b) => (Math.abs(b - grade) < Math.abs(a - grade) ? b : a));
+    const code = S.code(skillId, g);
+    return { code, label: code || NO_STANDARD, note: code && S.closest(skillId, g) ? S.note(skillId, g) : "" };
+  }
+
+  function standardSentence(st) {
+    if (!st.label) return "";
+    if (!st.code) return ` This skill is ${NO_STANDARD}.`;
+    if (st.note) return ` The closest Indiana State Standard is ${st.code} (not an exact match: ${st.note}).`;
+    return ` This skill measures Indiana State Standard ${st.code}.`;
+  }
+
+  /** A stored alert as the teacher should read it now: its standard label, note and message. */
+  function alertView(a) {
+    const st = standardFor(a.skillId, a.grade, a.standard);
+    const base = String(a.message || "").replace(/\s*(This skill (measures|is extra)|The closest Indiana)[\s\S]*$/, "");
+    return { label: st.label, note: st.note, message: base ? base + standardSentence(st) : "" };
+  }
+
   function skillInfo(skillId) {
     const sk = SD.Q && SD.Q.byId && SD.Q.byId[skillId];
     const lesson = SD.Lessons && SD.Lessons.get ? SD.Lessons.get(skillId) : null;
     const name = (sk && sk.name) || (lesson && lesson.title) || skillId;
-    const standard = (sk && sk.standard) || (lesson && lesson.standard) || "";
-    return { sk, lesson, name, standard };
+    return { sk, lesson, name };
   }
 
   function sendWebhook(payload) {
@@ -60,12 +89,12 @@
     } catch (e) {}
   }
 
-  function emitTeacherAlert(p, skillId, name, standard, grade) {
+  function emitTeacherAlert(p, skillId, name, grade) {
     const settings = (SD.save && SD.save.settings) || {};
     if (settings.notifyRemediation === false) return null;
-    const stdLabel = standard || "Indiana Academic Standard";
+    const st = standardFor(skillId, grade), stdLabel = st.label;
     const studentName = (p && p.name) || "Student";
-    const message = `${studentName} missed ${MISS_THRESHOLD} questions of ${name} in a row and triggered a refresher lesson for additional practice. This skill measures Indiana State Standard ${stdLabel}.`;
+    const message = `${studentName} missed ${MISS_THRESHOLD} questions of ${name} in a row and triggered a refresher lesson for additional practice.${standardSentence(st)}`;
 
     const alertObj = {
       id: (SD.U && SD.U.uid) ? SD.U.uid() : ("rem_" + Date.now()),
@@ -135,14 +164,12 @@
     if (p && p.pendingRemediation && p.pendingRemediation.skillId) {
       pendingSkillId = p.pendingRemediation.skillId;
       pendingGrade = p.pendingRemediation.grade || p.grade || 3;
-      pendingStandard = p.pendingRemediation.standard || "";
       pendingAlertId = p.pendingRemediation.alertId || null;
     }
   }
 
   function clearPending(p) {
     pendingSkillId = null;
-    pendingStandard = "";
     pendingAlertId = null;
     const pl = activePlayer(p);
     if (pl && pl.pendingRemediation) {
@@ -172,12 +199,11 @@
       if (p.skillStreaks[skillId] >= MISS_THRESHOLD) {
         const info = skillInfo(skillId);
         const grade = (q && q.grade) || p.grade || 3;
-        const standard = info.standard || (q && q.standard) || "";
+        const standard = (q && q.standard) || standardFor(skillId, grade).code;
         pendingSkillId = skillId;
         pendingGrade = grade;
-        pendingStandard = standard;
         p.skillStreaks[skillId] = 0;
-        pendingAlertId = emitTeacherAlert(p, skillId, info.name, standard, grade);
+        pendingAlertId = emitTeacherAlert(p, skillId, info.name, grade);
         p.pendingRemediation = {
           skillId,
           grade,
@@ -276,21 +302,19 @@
     ].join("\n");
   }
 
-  function openModal(skillId, grade, standard, alertId, player) {
+  function openModal(skillId, grade, alertId, player) {
     return new Promise((resolve) => {
       if (typeof document === "undefined") { resolve(false); return; }
       const modal = ensureModal();
       const info = skillInfo(skillId);
       const lesson = info.lesson || {
         skillId,
-        standard: standard || info.standard || "",
         title: info.name,
-        gradeBand: `Grade ${grade}`,
         whatItMeans: "Let’s walk through the steps calmly together.",
         steps: ["Read the problem slowly.", "Check what the question is asking.", "Use what you know to pick the best answer."],
         example: { prompt: info.name, answer: "", summary: "Take your time on every step." }
       };
-      const stdCode = standard || info.standard || lesson.standard || "";
+      const stdCode = standardFor(skillId, grade).code;   // for the achievement record only: never on screen
 
       const wasPaused = SD.E ? !!SD.E.paused : false;
       if (SD.E) SD.E.paused = true;
@@ -305,10 +329,8 @@
       const doneBtn = modal.querySelector("#remedDoneBtn");
 
       titleEl.textContent = "Hey! Looks like this kind of problem was a little tricky — let’s take a quick peek together!";
-      badgesEl.innerHTML =
-        `<span class="remed-pill skill">${esc(info.name)}</span>` +
-        (stdCode ? `<span class="remed-pill std">${esc(stdCode)}</span>` : "") +
-        (lesson.gradeBand ? `<span class="remed-pill band">${esc(lesson.gradeBand)}</span>` : "");
+      // students never see standard codes or grade levels
+      badgesEl.innerHTML = `<span class="remed-pill skill">${esc(info.name)}</span>`;
 
       conceptEl.innerHTML = renderConceptMarkup(lesson, info);
       conceptEl.classList.remove("is-rehighlighted");
@@ -480,9 +502,8 @@
     if (SD.Q && SD.Q.isOn && !SD.Q.isOn({ id: pendingSkillId })) { clearPending(p); return Promise.resolve(false); }
     const skillId = pendingSkillId;
     const grade = pendingGrade || (p && p.grade) || 3;
-    const standard = pendingStandard || "";
     const alertId = pendingAlertId;
-    return openModal(skillId, grade, standard, alertId, p);
+    return openModal(skillId, grade, alertId, p);
   }
 
   SD.Remediation = {
@@ -491,10 +512,11 @@
     maybeShow,
     hasPending: (p) => { syncPendingFromPlayer(activePlayer(p)); return !!pendingSkillId; },
     clearPending,
+    standardFor,
+    alertView,
     openLesson: (skillId, grade) => {
       const p = activePlayer();
-      const info = skillInfo(skillId);
-      return openModal(skillId, grade || (p && p.grade) || 3, info.standard, null, p);
+      return openModal(skillId, grade || (p && p.grade) || 3, null, p);
     }
   };
 })(window.SD = window.SD || {});

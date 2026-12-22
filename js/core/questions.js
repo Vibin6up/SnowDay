@@ -126,7 +126,7 @@
     q.skill = sk.id;
     q.subject = sk.subject;
     q.grade = grade;
-    q.standard = sk.standard || "";
+    q.standard = SD.Standards.code(sk.id, grade);   // the code for the grade asked, "" if there is none
     return q;
   }
 
