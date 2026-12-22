@@ -267,6 +267,18 @@
     };
   }
 
+  /* The player's world clock (E.worldClock while they play). sky: 0 = morning ... 0.75 = twilight. play / townT: seconds
+     played / spent in town today. flurryAt: the townT of the next snow flurry, santaAt: the play second of Santa's next
+     visit (0 = not planned yet). flurries: how many today. last: when it was last saved. */
+  const CLOCK_NUMS = ["sky", "play", "townT", "flurryAt", "flurries", "santaAt", "last"];
+  function normClock(c) {
+    c = obj(c);
+    const out = { day: typeof c.day === "string" ? c.day.slice(0, 10) : "" };
+    CLOCK_NUMS.forEach((k) => { const v = +c[k]; out[k] = isFinite(v) && v > 0 ? v : 0; });
+    if (out.sky >= 1) out.sky = 0;
+    return out;
+  }
+
   function normPlayer(p) {
     p = p || {};
     const stats = obj(p.stats);
@@ -295,6 +307,7 @@
       pendingSync: Array.isArray(p.pendingSync) ? p.pendingSync.slice(-200) : [],
       townFound: p.townFound && typeof p.townFound === "object" ? { day: String(p.townFound.day || ""), ids: Array.isArray(p.townFound.ids) ? p.townFound.ids.slice() : [] } : undefined,
       townSeen: p.townSeen && typeof p.townSeen === "object" ? JSON.parse(JSON.stringify(p.townSeen)) : undefined,
+      clock: normClock(p.clock),
       created: p.created || Date.now(), updatedAt: p.updatedAt || p.created || Date.now()
     };
   }
@@ -357,6 +370,16 @@
   S.dayKey = function (t) {
     const d = t ? new Date(t) : new Date();
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  };
+  /**
+   * Player p's world clock, the live object (change it in place, S.persist() saves it). The day's counts start over on a
+   * new local day. signIn: morning again, unless they played under 30 minutes ago (a reload or a quick swap of players).
+   */
+  S.clockOf = function (p, signIn) {
+    const c = p.clock || (p.clock = normClock(null)), k = S.dayKey();
+    if (c.day !== k) { c.day = k; c.play = c.townT = c.flurryAt = c.flurries = c.santaAt = 0; }
+    if (signIn && Math.abs(Date.now() - c.last) > 18e5) c.sky = 0;
+    return c;
   };
   function today(p) {
     const k = S.dayKey();
