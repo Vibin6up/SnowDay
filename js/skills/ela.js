@@ -86,7 +86,7 @@
     F.kid = a[0];
     return F;
   }
-  const skill = (o) => Q.addSkill(Object.assign({ subject: "ela" }, o));
+  const skill = (o) => Q.addSkill(Object.assign({ subject: "ela" }, SD.Standards.fields(o.id), o));
 
   const EM = { bat: "🦇", bed: "🛏️", bus: "🚌", bell: "🔔", bear: "🐻", book: "📖", boot: "👢", box: "📦", bug: "🐛", bike: "🚲", bee: "🐝",
     ball: "⚽", dog: "🐶", duck: "🦆", door: "🚪", deer: "🦌", doll: "🪆", fish: "🐟", fox: "🦊", feet: "🦶", fork: "🍴", fire: "🔥", goat: "🐐",
@@ -138,9 +138,9 @@
       explain: `“${w}” and “${c}” both ${where} with the “${sound}” sound.`
     };
   }
-  skill({ id: "e1_begin", name: "Beginning sounds", grades: [1], standard: "IN 1.RF.3", group: "Reading Foundations: Phonics",
+  skill({ id: "e1_begin", name: "Beginning sounds", grades: [1], group: "Reading Foundations: Phonics",
     inWorld: true, make: () => soundQ(BEGIN, BEGIN_NEAR, "start") });
-  skill({ id: "e1_ending", name: "Ending sounds", grades: [1], standard: "IN 1.RF.3", group: "Reading Foundations: Phonics",
+  skill({ id: "e1_ending", name: "Ending sounds", grades: [1], group: "Reading Foundations: Phonics",
     inWorld: true, make: () => soundQ(END, END_NEAR, "end") });
 
   const BLENDS = [["sl", "ed", "🛷"], ["sl", "ide", "🛝"], ["sl", "oth", "🦥"], ["sl", "eep", "😴"], ["sn", "ow", "❄️"], ["sn", "ail", "🐌"],
@@ -153,7 +153,7 @@
     ["fl", "ag", "🚩"], ["fl", "ower", "🌸"], ["fl", "amingo", "🦩"], ["gl", "ove", "🧤"], ["gl", "asses", "👓"], ["gl", "obe", "🌍"],
     ["pl", "ane", "✈️"], ["pl", "ate", "🍽️"], ["pl", "ant", "🪴"], ["pl", "ug", "🔌"]];
   const ALL_BLENDS = [...new Set(BLENDS.map((b) => b[0]))];
-  skill({ id: "e1_blends", name: "Consonant blends", grades: [1, 2], standard: "IN 1.RF.2", group: "Reading Foundations: Phonics", inWorld: true,
+  skill({ id: "e1_blends", name: "Consonant blends", grades: [1, 2], group: "Reading Foundations: Phonics", inWorld: true,
     make() {
       const [b, rest, em] = fresh("BLENDS", BLENDS), w = b + rest;
       const near = shuffle(ALL_BLENDS.filter((x) => x !== b && (x[0] === b[0] || x[1] === b[1])));
@@ -181,7 +181,7 @@
   const vowMixes = (w, v, x) => /n$/.test(w) && (v === "e" || v === "i") && (x === "e" || x === "i");
   /** The long u in glue, flute and tube says "oo", not its name. */
   const longWhy = (v, ...ws) => (ws.some((w) => ["glue", "flute", "tube"].includes(w)) ? `the ${v} makes its long sound` : `the ${v} says its name`);
-  skill({ id: "e1_vowels", name: "Short and long vowels", grades: [1, 2], standard: "IN 1.RF.5", group: "Reading Foundations: Phonics", inWorld: true,
+  skill({ id: "e1_vowels", name: "Short and long vowels", grades: [1, 2], group: "Reading Foundations: Phonics", inWorld: true,
     make(grade) {
       const v = pick(["a", "e", "i", "o", "u"]), len = nextLen(), other = len === "long" ? "short" : "long";
       if (Math.random() < 0.3) {                     // name the sound: right letter + wrong length, and right length + wrong letter
@@ -203,7 +203,7 @@
     ["top", "hop", "mop", "stop", "drop"], ["cap", "map", "nap", "clap", "snap"], ["star", "car", "jar", "far"], ["fish", "dish", "wish"],
     ["cold", "gold", "hold", "fold"], ["night", "light", "bright", "kite"], ["bear", "pear", "chair", "hair"], ["pen", "hen", "ten", "men"]];
   const vowel1 = (w) => (w.match(/[aeiou]/) || [""])[0];
-  skill({ id: "e1_rhyme", name: "Rhyming words", grades: [1], standard: "IN 1.RF.3", group: "Reading Foundations: Phonological Awareness", inWorld: true,
+  skill({ id: "e1_rhyme", name: "Rhyming words", grades: [1], group: "Reading Foundations: Phonological Awareness", inWorld: true,
     make() {
       const fam = fresh("RHYME", RHYME), [w, r] = sample(fam, 2);
       const pool = [...new Set(RHYME.filter((f) => !f.includes(w)).flat())].filter((x) => !fam.includes(x));
@@ -228,7 +228,7 @@
     ["Look ___ the window.", "out", ["our", "oat"]], ["Come ___ me!", "with", ["wish", "white"]], ["My mom and I ___ friends.", "are", ["art", "ear"]],
     ["I can ___ the bus!", "see", ["sea", "she"]], ["The dog ran ___ the hill.", "up", ["us", "cup"]], ["She ___ me a hug.", "gave", ["have", "game"]]];
   // "I can ___ the bus" uses "sea" as a spelling trap; speakChoices is false so the sound never gives it away.
-  skill({ id: "e1_sight", name: "Sight words", grades: [1], standard: "IN 1.RF.7", group: "Reading Foundations: Word Recognition", inWorld: true,
+  skill({ id: "e1_sight", name: "Sight words", grades: [1], group: "Reading Foundations: Word Recognition", inWorld: true,
     make() {
       if (Math.random() < 0.25) {
         const set = fresh("SIGHT_SETS", SIGHT_SETS), w = set[0];
@@ -250,7 +250,7 @@
     "It is cold today", "The dog ran in the snow", "Mom made soup", "The cat is asleep", "We read a book at school", "{N} lives on my street", "The hat is blue"];
   const PUNCT = [{ text: ".", html: '<span class="ela-punct">.</span>', say: "period" }, { text: "?", html: '<span class="ela-punct">?</span>', say: "question mark" },
     { text: "!", html: '<span class="ela-punct">!</span>', say: "exclamation mark" }];
-  skill({ id: "e1_punctuation", name: "End punctuation . ? !", grades: [1, 2], standard: "IN 1.W.8", group: "Writing: Conventions", inWorld: false,
+  skill({ id: "e1_punctuation", name: "End punctuation . ? !", grades: [1, 2], group: "Writing: Conventions", inWorld: false,
     make() {
       const F = kids(), k = rnd(3), s = F(fresh("P" + k, [P_S, P_Q, P_E][k]));
       const why = ["It tells something, so it ends with a period.", "It asks something, so it ends with a question mark.", "It shows a strong feeling, so it ends with an exclamation mark."][k];
@@ -286,7 +286,7 @@
     ["end", "finish", "close"], ["hurry", "rush", "fast", "quick", "run"], ["pretty", "lovely", "nice"], ["stop", "wait"], ["tall", "high"]];
   const related = (x, y) => x === y || CLUSTERS.some((c) => c.includes(x) && c.includes(y));
   const isOpp = (x, y) => ANT.some((p) => (p[0] === x && p[1] === y) || (p[1] === x && p[0] === y)) || SYN.some((p) => (p[0] === x && p[2] === y) || (p[2] === x && p[0] === y));
-  skill({ id: "e1_synonyms", name: "Synonyms and antonyms", grades: [1, 2], standard: "IN 1.RC.10", group: "Reading Comprehension: Vocabulary", inWorld: true,
+  skill({ id: "e1_synonyms", name: "Synonyms and antonyms", grades: [1, 2], group: "Reading Comprehension: Vocabulary", inWorld: true,
     make() {
       if (Math.random() < 0.5) {
         const [w, s, a] = fresh("SYN", SYN), ok = (x) => !related(x, w) && !related(x, s) && x !== a;
@@ -310,7 +310,7 @@
     ["boot", "oo", "👢"], ["broom", "oo", "🧹"], ["pool", "oo", "🏊"], ["tooth", "oo", "🦷"], ["stew", "ew", "🍲"], ["news", "ew", "📰"], ["blue", "ue", "💙"]];
   const TEAM_SOUND = { ai: "A", ay: "A", ee: "E", ea: "E", oa: "O", ow: "O", igh: "I", ie: "I", oo: "U", ew: "U", ue: "U" };
   const SOUND_NAME = { A: "long a", E: "long e", O: "long o", I: "long i", U: "oo" };
-  skill({ id: "e2_vowelteams", name: "Vowel teams", grades: [2], standard: "IN 2.RF.2", group: "Reading Foundations: Phonics", inWorld: true,
+  skill({ id: "e2_vowelteams", name: "Vowel teams", grades: [2], group: "Reading Foundations: Phonics", inWorld: true,
     make() {
       const [w, t, em] = fresh("TEAMS", TEAMS), at = w.lastIndexOf(t), pre = w.slice(0, at), post = w.slice(at + t.length);
       const wrongs = shuffle(Object.keys(TEAM_SOUND).filter((x) => TEAM_SOUND[x] !== TEAM_SOUND[t]));
@@ -325,7 +325,7 @@
     ["circle", "ir", "⭕"], ["first", "ir", "🥇"], ["turtle", "ur", "🐢"], ["purse", "ur", "👛"], ["burger", "ur", "🍔"], ["surf", "ur", "🏄"],
     ["church", "ur", "⛪"], ["purple", "ur", "🟣"]];
   const ERISH = ["er", "ir", "ur"];
-  skill({ id: "e2_rcontrolled", name: "R-controlled vowels", grades: [2, 3], standard: "IN 2.RF.1", group: "Reading Foundations: Phonics", inWorld: true,
+  skill({ id: "e2_rcontrolled", name: "R-controlled vowels", grades: [2, 3], group: "Reading Foundations: Phonics", inWorld: true,
     make() {
       const [w, r, em] = fresh("RCTL", RCTL), at = w.indexOf(r), pre = w.slice(0, at), post = w.slice(at + 2);
       const same = ERISH.includes(r) ? pick(ERISH.filter((x) => x !== r)) : (r === "ar" ? "or" : "ar");
@@ -342,7 +342,7 @@
     ["door", "bell"], ["sand", "box"], ["blue", "berry"], ["pine", "cone"], ["snow", "plow"], ["ice", "berg"], ["head", "band"]];
   const NOT_COMPOUND = ["winter", "mitten", "kitten", "jacket", "pencil", "happy", "rabbit", "pocket", "yellow", "puppy", "candle", "sister", "chilly",
     "snowy", "sleepy", "frosty", "skating", "sledding", "muffin", "hammer", "basket", "circle", "purple", "jumping", "freezing", "teacher", "silly", "cozy"];
-  skill({ id: "e2_compound", name: "Compound words", grades: [2], standard: "IN 2.RF.3", group: "Reading Foundations: Word Analysis", inWorld: false,
+  skill({ id: "e2_compound", name: "Compound words", grades: [2], group: "Reading Foundations: Word Analysis", inWorld: false,
     make() {
       const [a, b] = fresh("COMPOUND", COMPOUND), w = a + b, k = rnd(3);
       if (k === 0) {
@@ -370,7 +370,7 @@
     if (s === "won't") out.push("willn't");
     return out;
   }
-  skill({ id: "e2_contractions", name: "Contractions", grades: [2, 3], standard: "IN 2.RF.3", group: "Reading Foundations: Word Analysis", inWorld: true,
+  skill({ id: "e2_contractions", name: "Contractions", grades: [2, 3], group: "Reading Foundations: Word Analysis", inWorld: true,
     make(grade) {
       const it = fresh("CONTR", CONTR), [long, short] = it, n = nFor(grade), first = long.split(" ")[0], second = long.split(" ")[1];
       const rel = shuffle(CONTR.filter((c) => c !== it && (c[0].split(" ")[0] === first || c[0].split(" ")[1] === second)));
@@ -397,7 +397,7 @@
     peach: "🍑", glass: "🥛", puppy: "🐶", bunny: "🐰", berry: "🍓", baby: "👶", pony: "🐴", story: "📖", penny: "🪙", cherry: "🍒", mouse: "🐭",
     child: "🧒", foot: "🦶", tooth: "🦷", goose: "🪿", man: "👨", woman: "👩", leaf: "🍃", wolf: "🐺", knife: "🔪", elf: "🧝", snowman: "⛄",
     sheep: "🐑", deer: "🦌", moose: "🫎" };
-  skill({ id: "e2_plurals", name: "Singular and plural nouns", grades: [2, 3], standard: "IN 2.W.7", group: "Writing: Conventions", inWorld: true,
+  skill({ id: "e2_plurals", name: "Singular and plural nouns", grades: [2, 3], group: "Writing: Conventions", inWorld: true,
     make(grade) {
       const [one, many, bad] = fresh("PLURAL", PLURAL), num = pick(["two", "three", "four", "five", "six"]);
       const wr = [bad, one, one + "s", one + "es", one.replace(/y$/, "ies")].filter((x) => x !== many && x.length <= 8);
@@ -414,7 +414,7 @@
   };
   const A2_MEAN = { un: (b) => `not ${b}`, re: (b) => `${b} again`, ful: (b) => `full of ${b === "thank" ? "thanks" : b}` };
   const A2_WORD = { un: (b) => "un" + b, re: (b) => "re" + b, ful: (b) => b + "ful" };
-  skill({ id: "e2_affixmeaning", name: "Prefixes and suffixes un- re- -ful (meaning)", grades: [2], standard: "IN 2.RF.3", group: "Reading Foundations: Word Analysis",
+  skill({ id: "e2_affixmeaning", name: "Prefixes and suffixes un- re- -ful (meaning)", grades: [2], group: "Reading Foundations: Word Analysis",
     inWorld: false,
     make() {
       const af = pick(["un", "re", "ful"]), b = fresh("a2" + af, A2[af]), w = A2_WORD[af](b);
@@ -424,7 +424,7 @@
         answers: mk(A2_MEAN[af](b), wrong, 3),
         explain: { un: `“Un-” means not. “${w}” means not ${b}.`, re: `“Re-” means again. “${w}” means ${b} again.`, ful: `“-ful” means full of. “${w}” means ${A2_MEAN.ful(b)}.` }[af] };
     } });
-  skill({ id: "e2_affixwords", name: "Prefixes and suffixes un- re- -ful (words)", grades: [2], standard: "IN 2.RF.3", group: "Reading Foundations: Word Analysis",
+  skill({ id: "e2_affixwords", name: "Prefixes and suffixes un- re- -ful (words)", grades: [2], group: "Reading Foundations: Word Analysis",
     inWorld: true,
     make() {
       for (let t = 0; t < 20; t++) {
@@ -448,7 +448,7 @@
   const W2_ASK = { noun: ["Which word is a noun (a person, place, or thing)?", "Which word is a noun? A noun is a person, place, or thing.", "A noun names a person, place, or thing."],
     verb: ["Which word is a verb (an action word)?", "Which word is a verb? A verb is an action word.", "A verb is an action word: you can do it."],
     adj: ["Which word is an adjective (it describes)?", "Which word is an adjective? An adjective describes a noun.", "An adjective tells what something is like."] };
-  skill({ id: "e2_wordtypes", name: "Nouns, verbs, adjectives", grades: [2], standard: "IN 2.W.7", group: "Writing: Grammar", inWorld: true,
+  skill({ id: "e2_wordtypes", name: "Nouns, verbs, adjectives", grades: [2], group: "Writing: Grammar", inWorld: true,
     make() {
       const t = pick(["noun", "verb", "adj"]), c = fresh("w2" + t, W2[t]), others = ["noun", "verb", "adj"].filter((x) => x !== t).map((x) => pick(W2[x]));
       return { title: W2_ASK[t][0], speak: W2_ASK[t][1], answers: mk(c, others, 3), explain: `“${c}” is ${t === "adj" ? "an adjective" : "a " + t}. ${W2_ASK[t][2]}` };
@@ -459,7 +459,7 @@
       ["school yard", "had a snowball fight"], ["farm", "fed the horses"], ["ice rink", "skated in circles"], ["library", "read winter books"]],
     comp: ["Grandpa", "Grandma", "Uncle Ray", "Aunt Lucy", "{his} big sister", "{his} little brother", "{his} friend {A}", "a dog named Pip"],
     snack: ["hot cocoa", "tomato soup", "warm cookies", "popcorn", "pancakes", "apple slices"] };
-  skill({ id: "e2_keydetail", name: "Key details in a story", grades: [2, 3], standard: "IN 2.RC.1", group: "Reading Comprehension: Literature", inWorld: false,
+  skill({ id: "e2_keydetail", name: "Key details in a story", grades: [2, 3], group: "Reading Comprehension: Literature", inWorld: false,
     make() {
       const F = kids(), color = pick(KD.color), item = pick(KD.item), [place, act] = fresh("KD.place", KD.place), comp = F(pick(KD.comp)), snack = pick(KD.snack);
       const text = F(`{N} put on {his} ${color} ${item} and went to the ${place} with ${comp}. They ${act} all morning. When they got home, they had ${snack}.`);
@@ -492,7 +492,7 @@
     () => [["The"], ["noun"], ["verbI"], ["adv"], ["across the"], ["adj"], ["pond"]],
     () => [["name"], ["verbT"], ["a"], ["adj"], ["obj"], ["adv"]],
     () => [["name"], ["and"], ["pron2"], ["verbI"], ["adv"], ["in the snow"]]];
-  skill({ id: "e3_partsofspeech", name: "Parts of speech", grades: [3, 4], standard: "IN 3.W.7", group: "Writing: Grammar", inWorld: false,
+  skill({ id: "e3_partsofspeech", name: "Parts of speech", grades: [3, 4], group: "Writing: Grammar", inWorld: false,
     make() {
       const F = kids();
       const toks = pick(POS_T)().map(([t]) => {
@@ -523,7 +523,7 @@
   const HOMO_WHY = { to: "“To” goes with an action or a place: to go, to the bus.", two: "“Two” is the number 2.", too: "“Too” means also, or more than enough.",
     there: "“There” tells where, or starts a sentence like “There is…”.", their: "“Their” means it belongs to them.", "they're": "“They're” is short for “they are”.",
     your: "“Your” means it belongs to you.", "you're": "“You're” is short for “you are”.", its: "“Its” means it belongs to it.", "it's": "“It's” is short for “it is”." };
-  skill({ id: "e3_homophones", name: "Homophones to/too/two, there/their/they're", grades: [3, 4, 5], standard: "IN 3.W.8", group: "Writing: Conventions", inWorld: true,
+  skill({ id: "e3_homophones", name: "Homophones to/too/two, there/their/they're", grades: [3, 4, 5], group: "Writing: Conventions", inWorld: true,
     make() {
       const F = kids(), [s0, c] = fresh("HOMO_S", HOMO_S), s = F(s0), set = Object.values(HOMO).find((x) => x.includes(c)), start = s.indexOf("___") === 0;
       const fix = (w) => (start ? cap(w) : w);
@@ -553,7 +553,7 @@
     ["stand", "stood", "standed", "stands", "Yesterday we ___ in line for the sled hill."], ["tell", "told", "telled", "tells", "Last night Grandpa ___ us a funny story."],
     ["win", "won", "winned", "wins", "Yesterday {N} ___ the sled race."], ["shake", "shook", "shaked", "shaken", "Yesterday the dog ___ snow off its fur."],
     ["hide", "hid", "hided", "hidden", "Yesterday {N} ___ behind the snow fort."], ["slide", "slid", "slided", "slides", "Yesterday {N} ___ down the icy hill."]];
-  skill({ id: "e3_irregularpast", name: "Irregular past tense verbs", grades: [3, 4], standard: "IN 3.W.7", group: "Writing: Grammar", inWorld: true,
+  skill({ id: "e3_irregularpast", name: "Irregular past tense verbs", grades: [3, 4], group: "Writing: Grammar", inWorld: true,
     make() {
       const F = kids(), [base, past, reg, other, s0] = fresh("IRR", IRR), s = F(s0);
       return { title: `${s} (${base})`, speak: `${blankSay(s)} Use the word ${base}. Which word fits?`, body: sent(blankHtml(s) + ` <span style="opacity:.6">(${base})</span>`),
@@ -584,14 +584,14 @@
   const isPre = (a) => ["un", "dis", "re", "mis", "pre"].includes(a);
   const glue = (a, b) => (isPre(a) ? a + b : (/e$/.test(b) && /^[aeiou]/.test(a) ? b.slice(0, -1) : b) + a);
   const markAffix = (w, a) => (isPre(a) ? `<mark>${a}</mark>${w.slice(a.length)}` : `${w.slice(0, w.length - a.length)}<mark>${w.slice(-a.length)}</mark>`);
-  skill({ id: "e3_affixes", name: "Prefixes and suffixes (meaning)", grades: [3], standard: "IN 3.RF.2", group: "Reading Foundations: Word Analysis", inWorld: false,
+  skill({ id: "e3_affixes", name: "Prefixes and suffixes (meaning)", grades: [3], group: "Reading Foundations: Word Analysis", inWorld: false,
     make() {
       const [w, a, b, t, pp] = fresh("AFX_W", AFX_W), mean = AFX[a](b, pp);
       const wrongs = shuffle(AFX_FIT[t].filter((x) => x !== a && (x !== "able" || pp))).map((x) => (x === "very" ? `very ${b}` : AFX[x](b, pp)));
       return { title: `What does “${w}” mean?`, speak: `What does the word ${w} mean?`, body: word(markAffix(w, a)),
         answers: mk(mean, wrongs, 4), explain: `${AFX_SAYS[a]} “${w}” means ${mean}.` };
     } });
-  skill({ id: "e3_affixwords", name: "Prefixes and suffixes (build the word)", grades: [3, 4], standard: "IN 3.RF.2", group: "Reading Foundations: Word Analysis",
+  skill({ id: "e3_affixwords", name: "Prefixes and suffixes (build the word)", grades: [3, 4], group: "Reading Foundations: Word Analysis",
     inWorld: true,
     make() {
       const NEG = ["un", "dis", "less"];      // all three say "not / without": when the answer uses one, the other two are not offered
@@ -642,7 +642,7 @@
     ["{N} tried to <b>conceal</b> the gift by hiding it under {his} coat.", "hide", "open", "break", "wrap"],
     ["The puppy was so <b>frisky</b> that it ran in circles all morning.", "playful", "sleepy", "grumpy", "sick"],
     ["We had to <b>postpone</b> the class party until after the snowstorm.", "move to a later time", "cancel forever", "start early", "make bigger"]];
-  skill({ id: "e3_contextclues", name: "Context clues", grades: [3, 4, 5], standard: "IN 3.RC.11", group: "Reading Comprehension: Vocabulary", inWorld: false,
+  skill({ id: "e3_contextclues", name: "Context clues", grades: [3, 4, 5], group: "Reading Comprehension: Vocabulary", inWorld: false,
     make(grade) {
       const F = kids(), [s0, c, ...wr] = fresh("CTX", CTX), s = F(s0), wd = s.match(/<b>(.*?)<\/b>/)[1];
       return { title: `What does “${wd}” mean?`, speak: `${strip(s)} What does the word ${wd} mean?`, body: card(s.replace(/<b>/, "<mark><b>").replace(/<\/b>/, "</b></mark>")),
@@ -674,7 +674,7 @@
     ["The snowplow cleared our street. The school buses could drive again.", "What happened because the snowplow cleared the street?", "The buses could drive again.", "It snowed more.", "School closed.", "The street got icy."],
     ["{N}'s sled had a hole in the bottom. Snow kept getting in, so {he} borrowed {A}'s sled.", "Why did {N} borrow a sled?", "{His} sled had a hole.", "{His} sled was too fast.", "{A} asked {him} to.", "{He} lost {his} sled."],
     ["The library had a reading contest with a pizza prize. {N} read twelve books that month.", "Why did {N} read so many books?", "{He} wanted to win the contest.", "{His} TV was broken.", "{He} was sick.", "It was summer."]];
-  skill({ id: "e3_causeeffect", name: "Cause and effect", grades: [3], standard: "IN 3.RC.6", group: "Reading Comprehension: Informational", inWorld: false,
+  skill({ id: "e3_causeeffect", name: "Cause and effect", grades: [3], group: "Reading Comprehension: Informational", inWorld: false,
     make() {
       const F = kids(), [p, qq, c, ...wr] = fresh("CE", CE).map(F);
       return { title: qq, speak: `${p} ${qq}`, body: card(p), answers: mk(c, shuffle(wr), 4), explain: `The passage tells us: ${c} That is the ${/^Why/.test(qq) ? "cause" : "effect"}.` };
@@ -706,7 +706,7 @@
     ["Wearing layers is the best way to stay warm outside. A thin shirt goes next to your skin. A sweater goes on top, and a coat blocks the wind.", "How to dress in layers to stay warm", "A coat blocks the wind.", "Shirts can be thin.", "How to pick a swimsuit"],
     ["Owls are skilled night hunters. Their huge eyes help them see in the dark. Soft feathers let them fly without making a sound.", "Owls have features that help them hunt at night.", "Owls have soft feathers.", "Owls have big eyes.", "Robins eat worms in spring."],
     ["Snow days are busy at our house. First we shovel the driveway together. Then we build a fort, and later we warm up with soup.", "Our family does a lot on snow days.", "We eat soup.", "We shovel the driveway.", "School is fun on Mondays."]];
-  skill({ id: "e3_mainidea", name: "Main idea", grades: [3, 4], standard: "IN 3.RC.5", group: "Reading Comprehension: Informational", inWorld: false,
+  skill({ id: "e3_mainidea", name: "Main idea", grades: [3, 4], group: "Reading Comprehension: Informational", inWorld: false,
     make() {
       const [p, m, d1, d2, off] = fresh("MAIN3", MAIN3);
       return { title: "What is this mostly about?", speak: `${p} What is this mostly about?`, body: card(p), answers: mk(m, [d1, d2, off], 4),
@@ -727,7 +727,7 @@
   // meanings too close to tell apart: never offered against each other (used by e4_roots and e5_affixes)
   const NEAR_MEAN = [["see", "look"], ["hear", "sound"], ["earth", "land"], ["above", "too much"]];
   const nearMean = (x, y) => NEAR_MEAN.some((p) => p.includes(x) && p.includes(y));
-  skill({ id: "e4_roots", name: "Greek and Latin roots", grades: [4, 5], standard: "IN 4.RF.2", group: "Reading Foundations: Word Analysis", inWorld: true,
+  skill({ id: "e4_roots", name: "Greek and Latin roots", grades: [4, 5], group: "Reading Foundations: Word Analysis", inWorld: true,
     make(grade) {
       const [r, m, exs] = fresh("ROOTS", ROOTS), ex = pick(exs), at = ex.indexOf(r);
       const wr = shuffle(ROOTS.filter((x) => x[1] !== m && !nearMean(x[1], m) && !ex.includes(x[0])).map((x) => x[1]));
@@ -750,7 +750,7 @@
   const FIG_WHY = { simile: "A simile compares two things using “like” or “as”.", metaphor: "A metaphor says one thing IS another thing, without “like” or “as”.",
     idiom: "An idiom is a saying that means something different from its words.", personification: "Personification gives human actions or feelings to a thing.",
     hyperbole: "Hyperbole is a huge exaggeration that is not meant to be taken as true." };
-  skill({ id: "e4_figurative", name: "Simile, metaphor, idiom", grades: [4], standard: "IN 4.RC.13", group: "Reading Comprehension: Vocabulary", inWorld: false,
+  skill({ id: "e4_figurative", name: "Simile, metaphor, idiom", grades: [4], group: "Reading Comprehension: Vocabulary", inWorld: false,
     make() {
       const F = kids(), kind = pick(["simile", "metaphor", "idiom"]), s = F(fresh("f4" + kind, FIG4[kind]));
       return { title: "Is this a simile, a metaphor, or an idiom?", speak: `${s} Is this a simile, a metaphor, or an idiom?`, body: card(s),
@@ -783,7 +783,7 @@
     ["Zip your lip during the movie.", "stop talking", "close your coat", "smile big", "eat quietly"],
     ["{N} and {A} see eye to eye on games.", "agree", "stare at each other", "wear glasses", "argue a lot"],
     ["The new puzzle drove {N} up the wall.", "made {him} very annoyed", "made {him} climb", "made {him} sleepy", "made {him} laugh"]];
-  skill({ id: "e4_idioms", name: "Idioms", grades: [4, 5], standard: "IN 4.RC.13", group: "Reading Comprehension: Vocabulary", inWorld: false,
+  skill({ id: "e4_idioms", name: "Idioms", grades: [4, 5], group: "Reading Comprehension: Vocabulary", inWorld: false,
     make(grade) {
       const F = kids(), [s, c, ...wr] = fresh("IDIOMS", IDIOMS).map(F);
       return { title: "What does this idiom mean?", speak: `${s} What does this idiom mean?`, body: card(`<b>${s}</b>`), answers: mk(c, shuffle(wr), nFor(grade)),
@@ -804,7 +804,7 @@
     ["sing", "sings", "singing", "songs on the way to school", "p"], ["is", "is", "are", "ready for the snow", "pat"], ["has", "has", "have", "a new red sled", "p"],
     ["run", "runs", "running", "across the snow", "a"], ["eat", "eats", "eating", "a snack every morning", "a"], ["slide", "slides", "sliding", "on the ice", "a"],
     ["sit", "sits", "sitting", "by the front door", "t"], ["look", "looks", "looking", "full", "t"], ["stay", "stays", "staying", "in the closet", "t"], ["has", "has", "have", "a red lid", "t"]];
-  skill({ id: "e4_agreement", name: "Subject-verb agreement", grades: [4, 5], standard: "IN 4.W.6", group: "Writing: Grammar", inWorld: true,
+  skill({ id: "e4_agreement", name: "Subject-verb agreement", grades: [4, 5], group: "Writing: Grammar", inWorld: true,
     make() {
       const F = kids(), [sub0, head0, one, kind] = pick(SV_SUB), sub = F(sub0), head = F(head0), v = pick(SV_V.filter((x) => x[4].includes(kind)));
       let c, wr;
@@ -822,7 +822,7 @@
     ["apples", "cheese", "crackers"], ["blankets", "pillows", "books"], ["carrots", "buttons", "sticks"]];
   const QUOTES_S = ["Let's go sledding", "It is snowing again", "I found my mitten", "Please pass the cocoa", "We can build a fort", "My boots are wet"];
   const QUOTES_Q = ["Can I come too", "Where is my scarf", "Do you want to skate", "Is school closed today"];
-  skill({ id: "e4_commas", name: "Commas and quotation marks", grades: [4, 5], standard: "IN 4.W.7", group: "Writing: Conventions", inWorld: false,
+  skill({ id: "e4_commas", name: "Commas and quotation marks", grades: [4, 5], group: "Writing: Conventions", inWorld: false,
     make(grade) {
       const F = kids(), N = F.kid, k = rnd(8);
       let c, wr, why;
@@ -863,7 +863,7 @@
     [["sip", "drink", "gulp"], "drinking the fastest", "drinking the slowest"], [["tap", "knock", "pound"], "hitting the hardest", "hitting the softest"],
     [["toss", "throw", "hurl"], "throwing the hardest", "throwing the softest"], [["good", "great", "amazing"], "the best", "the least good"],
     [["drizzle", "rain", "downpour"], "the most rain", "the least rain"], [["chuckle", "laugh", "roar"], "laughing the most", "laughing the least"]];
-  skill({ id: "e4_shades", name: "Shades of meaning", grades: [4, 5], standard: "IN 4.RC.11", group: "Reading Comprehension: Vocabulary", inWorld: true,
+  skill({ id: "e4_shades", name: "Shades of meaning", grades: [4, 5], group: "Reading Comprehension: Vocabulary", inWorld: true,
     make() {
       const [ws, most, least] = fresh("SHADES", SHADES), strong = Math.random() < 0.6, c = strong ? ws[ws.length - 1] : ws[0];
       return { title: `Which word means ${strong ? most : least}?`, speak: `Which word means ${strong ? most : least}?`, answers: mk(c, ws.filter((x) => x !== c), 3),
@@ -896,7 +896,7 @@
     ["The baby pointed at the cookie jar and said, “More!” Crumbs covered her chin.", "What did the baby already have?", "a cookie", "a nap", "a bath", "a carrot"],
     ["{N} packed sunscreen, sunglasses, a towel, and a pail and shovel.", "Where is {N} going?", "the beach", "the ice rink", "the library", "bed"],
     ["{N} looked at the broken vase on the floor and then at the cat. The cat licked its paw and looked away.", "What probably happened?", "The cat knocked over the vase.", "{N} bought a new vase.", "The vase was a gift.", "The cat was asleep all day."]];
-  skill({ id: "e4_inference", name: "Making inferences", grades: [4, 5], standard: "IN 4.RC.1", group: "Reading Comprehension: Literature", inWorld: false,
+  skill({ id: "e4_inference", name: "Making inferences", grades: [4, 5], group: "Reading Comprehension: Literature", inWorld: false,
     make() {
       const F = kids(), [p, qq, c, ...wr] = fresh("INF", INF).map(F);
       return { title: qq, speak: `${p} ${qq}`, body: card(p), answers: mk(c, shuffle(wr), 4),
@@ -937,7 +937,7 @@
     ["telescope", "tele + scope", "a tool for seeing things far away", "a tool for seeing tiny things", "a tool for hearing far away", "a tool for writing"],
     ["incredible", "in + cred + ible", "hard to believe", "easy to believe", "believed again", "full of belief"],
     ["autograph", "auto + graph", "a name written by the person", "a picture of a car", "a machine that writes", "a list of names"]];
-  skill({ id: "e5_morphology", name: "Roots and affixes (word meaning)", grades: [5], standard: "IN 5.RF.1", group: "Reading Foundations: Word Analysis", inWorld: false,
+  skill({ id: "e5_morphology", name: "Roots and affixes (word meaning)", grades: [5], group: "Reading Foundations: Word Analysis", inWorld: false,
     make() {
       const [w, parts, c, ...wr] = fresh("MORPH", MORPH);
       return { title: `What does “${w}” mean?`, speak: `What does the word ${w} mean? Think about its parts: ${parts.replace(/\+/g, ",")}.`, body: word(w, "", parts),
@@ -950,7 +950,7 @@
     suffix: [["less", "without"], ["ful", "full of"], ["able", "can be"], ["er", "one who"], ["ness", "state of"], ["ology", "study of"], ["est", "most"], ["ish", "a bit"]],
     root: [["port", "carry"], ["spect", "look"], ["dict", "say"], ["rupt", "break"], ["tract", "pull"], ["ject", "throw"], ["struct", "build"], ["aud", "hear"],
       ["vis", "see"], ["graph", "write"], ["phon", "sound"], ["therm", "heat"], ["geo", "earth"], ["bio", "life"]] };
-  skill({ id: "e5_affixes", name: "Prefixes, suffixes, and roots", grades: [5], standard: "IN 5.RF.1", group: "Reading Foundations: Word Analysis", inWorld: true,
+  skill({ id: "e5_affixes", name: "Prefixes, suffixes, and roots", grades: [5], group: "Reading Foundations: Word Analysis", inWorld: true,
     make() {
       const kind = pick(["prefix", "suffix", "root"]), list = AFF5[kind], [a, m] = fresh("x" + kind, list);
       const show = (x) => (kind === "prefix" ? x + "-" : kind === "suffix" ? "-" + x : x);
@@ -977,7 +977,7 @@
   const TS = [["opened", "opens", "the door"], ["saw", "sees", "the fresh snow"], ["grabbed", "grabs", "{his} sled"], ["ran", "runs", "outside"],
     ["put", "puts", "on {his} boots"], ["laughed", "laughs", "at the puppy"], ["slipped", "slips", "on the ice"], ["picked", "picks", "up the shovel"],
     ["cleared", "clears", "the walk"], ["called", "calls", "{his} friend"], ["made", "makes", "a snow angel"], ["drank", "drinks", "warm cocoa"]];
-  skill({ id: "e5_tense", name: "Verb tenses and tense shifts", grades: [5], standard: "IN 5.W.6", group: "Writing: Grammar", inWorld: false,
+  skill({ id: "e5_tense", name: "Verb tenses and tense shifts", grades: [5], group: "Writing: Grammar", inWorld: false,
     make() {
       const F = kids();
       if (Math.random() < 0.4) {
@@ -1005,7 +1005,7 @@
     ["{N} read a book ___ {he} waited for the bus.", "while", ["but", "or", "so"]], ["We stayed out ___ our noses turned pink.", "until", ["but", "or", "because"]]];
   const CONJ_WHY = { but: "“But” shows a surprise or a change.", because: "“Because” gives a reason.", so: "“So” tells what happened as a result.", or: "“Or” gives a choice.",
     and: "“And” adds another idea.", until: "“Until” tells up to what time.", unless: "“Unless” means “except if”.", before: "“Before” tells which came first.", while: "“While” means at the same time." };
-  skill({ id: "e5_conjunctions", name: "Conjunctions", grades: [5], standard: "IN 5.W.6", group: "Writing: Grammar", inWorld: true,
+  skill({ id: "e5_conjunctions", name: "Conjunctions", grades: [5], group: "Writing: Grammar", inWorld: true,
     make() {
       const F = kids(), [s0, c, wr] = fresh("CONJ", CONJ), s = F(s0);
       return { title: s, speak: `Which word fits? ${blankSay(s)}`, body: sent(blankHtml(s)), answers: mk(c, shuffle(wr.slice()), 4), explain: CONJ_WHY[c] };
@@ -1018,7 +1018,7 @@
     hyperbole: ["I'm so hungry I could eat a whole moose!", "This backpack weighs a ton.", "I've told you a million times to wear your hat.",
       "It was so cold that my words froze in the air.", "{N} waited forever for the bus.", "The snowdrift was taller than a skyscraper.",
       "My little brother has a zillion toys.", "That sled went faster than a rocket.", "{N}'s cocoa was hotter than the sun.", "We walked a thousand miles to school today."] };
-  skill({ id: "e5_figurative", name: "Figurative language", grades: [5], standard: "IN 5.RC.14", group: "Reading Comprehension: Vocabulary", inWorld: false,
+  skill({ id: "e5_figurative", name: "Figurative language", grades: [5], group: "Reading Comprehension: Vocabulary", inWorld: false,
     make() {
       const F = kids(), kind = pick(Object.keys(FIG5)), s = F(fresh("f5" + kind, FIG5[kind]));
       return { title: "What kind of figurative language is this?", speak: `${s} What kind of figurative language is this?`, body: card(s),
@@ -1052,7 +1052,7 @@
     ["Grandpa told the same silly joke for the tenth time. Everyone groaned, and then everyone laughed anyway.", "playful", "gloomy", "scary", "angry"],
     ["Our snowman wore Dad's old tie and a pancake for a hat. Even the mail carrier stopped to laugh.", "funny", "gloomy", "scary", "angry"]];
   const FEEL = MOOD.map((x) => ["mood"].concat(x)).concat(TONE.map((x) => ["tone"].concat(x)));
-  skill({ id: "e5_tone", name: "Tone and mood", grades: [5], standard: "IN 5.RC.14", group: "Reading Comprehension: Literature", inWorld: false,
+  skill({ id: "e5_tone", name: "Tone and mood", grades: [5], group: "Reading Comprehension: Literature", inWorld: false,
     make() {
       const F = kids(), [ask, p, c, ...wr] = fresh("FEEL", FEEL).map(F);
       const qq = ask === "mood" ? "What is the mood (feeling) of this passage?" : "What is the narrator's tone (attitude)?";
@@ -1092,7 +1092,7 @@
       main: "Emperor penguin fathers work hard to keep their eggs safe.", claim: "penguin fathers give up a lot for their eggs", ev: 2, no: [3], off: "Most penguins live south of the equator." },
     { p: ["Gardeners get ready for winter in the fall.", "They cover flower beds with a thick layer of leaves or straw.", "This layer, called mulch, protects roots from freezing.", "In spring, the mulch breaks down and feeds the soil."],
       main: "Mulch helps protect gardens through the winter.", claim: "mulch is still useful after winter ends", ev: 3, no: [1, 2], det: [1, 3], off: "Tomatoes grow best in hot summer weather." }];
-  skill({ id: "e5_evidence", name: "Main idea and supporting evidence", grades: [5], standard: "IN 5.RC.6", group: "Reading Comprehension: Informational", inWorld: false,
+  skill({ id: "e5_evidence", name: "Main idea and supporting evidence", grades: [5], group: "Reading Comprehension: Informational", inWorld: false,
     make() {
       const it = fresh("EVID", EVID), text = it.p.join(" ");
       if (Math.random() < 0.5) {
@@ -1138,7 +1138,7 @@
       "Working together helps everyone.", "Saturdays are for chores.", "Ice is dangerous.", "Shovel only your own walk.", ["What changed on Saturday?", "Everyone worked together.", "It stopped snowing.", "A snowplow came.", "The ice melted."]],
     ["{N} wanted to quit piano because the new song was hard. {He} practiced a little every day anyway. At the spring recital, {he} played it without a single mistake.",
       "Practice helps you get better.", "Piano songs are hard.", "Quit when things get hard.", "Recitals happen in spring.", ["How did {N} feel at the recital?", "proud", "bored", "angry", "scared"]]];
-  skill({ id: "e5_theme", name: "Theme and inference", grades: [5], standard: "IN 5.RC.2", group: "Reading Comprehension: Literature", inWorld: false,
+  skill({ id: "e5_theme", name: "Theme and inference", grades: [5], group: "Reading Comprehension: Literature", inWorld: false,
     make() {
       const F = kids(), it = fresh("THEME", THEME), p = F(it[0]);
       if (Math.random() < 0.35 && it[5]) {
