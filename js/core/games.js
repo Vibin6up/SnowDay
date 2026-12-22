@@ -306,6 +306,11 @@
       return q;
     };
     Qc.record = (q, firstTry, ms, qExtra) => SD.Q.record(q, firstTry, ms, qExtra);
+    /* Shown on the card, so the whiteboard and math tools are told by the card itself, not here. */
+    const nextQuestion = (o) => {
+      o = Object.assign({}, o, { inWorld: true });
+      return Qc.next(o) || { card: true, q: SD.Q.next(Object.assign({}, o, { inWorld: false })) };
+    };
     const isBlind = !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
     const ctx = {
       def, kid, player, settings: SD.save.settings, alive: true,
@@ -338,6 +343,26 @@
           if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
           E.paused = false;
         }
+      },
+      /**
+       * The next question for a game that shows answers in its own world. Returns a question with short answers, or
+       * { card:true, q } when none of the skills the teacher left on has short answers: pass q to ctx.askCard().
+       * o = { grade?, subject? }
+       */
+      nextQuestion,
+      /**
+       * Ask q (from nextQuestion) on the question card and resolve true (right on the first try) or false. The card
+       * records the answer, so don't call ctx.Q.record(). Never resolves after the game ends, like ctx.wait().
+       * With every skill off (q is null) nothing is asked and the game ends with a friendly note. It counts as
+       * finished, so a child who owes a game before roaming town isn't stuck.
+       */
+      async askCard(q) {
+        const stop = () => new Promise(() => {});
+        if (!ctx.alive) return stop();
+        ctx.banner("");
+        if (!q) { ctx.finish({ title: SD.Q.NONE_TEXT, lines: ["Come back and play again soon!"], coins: 0 }); return stop(); }
+        const r = await ctx.ask({ count: 1, retry: false, question: q });
+        return ctx.alive ? r.correct > 0 : stop();
       },
       coins(n) { const t = SD.save.addCoins(n); UI.setCoins(t, true); if (n > 0) A.sfx.coin(); return t; },
       /**

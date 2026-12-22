@@ -989,7 +989,9 @@
 
       function startRound() {
         roundIdx++;
-        q = ctx.Q.next({ inWorld: true });
+        const nq = ctx.nextQuestion();
+        if (nq.card) { askOnCard(nq.q); return; }
+        q = nq;
         let ans = q.answers.slice();
         if (ans.length > 4) {
           const rightA = ans.find((a) => a.correct) || ans[0];
@@ -1039,6 +1041,54 @@
         reportTestState();
       }
 
+      /** No allowed skill has short answers for the gates: ask on the card (skating pauses), then skate the result.
+          The stars stay out for a few seconds of free skating before the next card. */
+      async function askOnCard(cq) {
+        roundState = "card";
+        spawnFigure8Stars();
+        updateChips();
+        reportTestState();
+        const ok = await ctx.askCard(cq);
+        if (ok) skateRight("");
+        else { skateWrong(); ctx.banner("Not quite. Keep skating!", 1900 * a11yT, true); }
+        stateT = 4.5 * a11yT;
+        updateChips();
+        reportTestState();
+      }
+      /** Right answer: coins, a spin and sparkles. label = the answer to show ("" after the card, which showed it). */
+      function skateRight(label) {
+        rightCount++;
+        streak++;
+        bestStreak = Math.max(bestStreak, streak);
+        const gain = 2 + (streak >= 3 ? 1 : 0);
+        coinsEarned += gain;
+        ctx.coins(gain);
+        roundState = "celebrate";
+        stateT = 1.55 * a11yT;
+
+        kid.react(E.reduceMotion ? "hop" : "spin");
+        burstSparkles(kx, 1.2, kz, 22, 4.2);
+        if (A && A.sfx && A.sfx.combo) sfx("combo", streak);
+        else sfx("right");
+        if (streak >= 3 && A && A.sfx && A.sfx.sparkle) sfx("sparkle");
+
+        const streakTag = streak >= 3 ? `  🔥 x${streak} (+1 bonus!)` : streak === 2 ? "  ✨ x2" : "";
+        ctx.banner(`Yes!${label ? " " + label : ""}${streakTag}  +${gain}`, 1500);
+      }
+      /** Wrong answer: a wobble in a puff of snow. */
+      function skateWrong() {
+        streak = 0;
+        roundState = "explain";
+        if (A && A.sfx && A.sfx.oops) sfx("oops");
+        else sfx("wrong");
+        sfx("crunch");
+        kid.react("oops");
+        burstPuff(kx, 0.45, kz, 26, 3.5);
+        vx *= 0.35;
+        vz *= 0.35;
+        hasTarget = false;
+      }
+
       function handleGatePass(G) {
         if (roundState === "explain") {
           if (G.idx === rightGateIdx && !explainVisited) {
@@ -1060,42 +1110,16 @@
 
         const rightG = gates[rightGateIdx];
         if (ok) {
-          rightCount++;
-          streak++;
-          bestStreak = Math.max(bestStreak, streak);
-          const gain = 2 + (streak >= 3 ? 1 : 0);
-          coinsEarned += gain;
-          ctx.coins(gain);
           setGateVisual(G, 1);
           G.pulse = 1;
-          roundState = "celebrate";
-          stateT = 1.55 * a11yT;
-
-          kid.react(E.reduceMotion ? "hop" : "spin");
           burstSparkles(G.x, 1.5, G.z, 34, 5.4);
-          burstSparkles(kx, 1.2, kz, 22, 4.2);
-          if (A && A.sfx && A.sfx.combo) sfx("combo", streak);
-          else sfx("right");
-          if (streak >= 3 && A && A.sfx && A.sfx.sparkle) sfx("sparkle");
-
-          const streakTag = streak >= 3 ? `  🔥 x${streak} (+1 bonus!)` : streak === 2 ? "  ✨ x2" : "";
-          ctx.banner(`Yes! ${G.text}${streakTag}  +${gain}`, 1500);
+          skateRight(G.text);
         } else {
-          streak = 0;
+          skateWrong();
           setGateVisual(G, 2);
           setGateVisual(rightG, 1);
           rightG.pulse = 1;
-          roundState = "explain";
           stateT = (young ? 4.2 : 3.4) * a11yT;
-
-          if (A && A.sfx && A.sfx.oops) sfx("oops");
-          else sfx("wrong");
-          sfx("crunch");
-          kid.react("oops");
-          burstPuff(kx, 0.45, kz, 26, 3.5);
-          vx *= 0.35;
-          vz *= 0.35;
-          hasTarget = false;
 
           const ex = q.explain ? plain(q.explain) : "";
           const exSay = q.explainSay ? plain(q.explainSay) : ex;
