@@ -201,9 +201,10 @@
     let why = "";
     if (sym === "=") why = `Both numbers are ${a}.`;
     else {
-      const sa = String(a), sb = String(b), names = sa.length === 3 ? ["hundreds", "tens", "ones"] : ["tens", "ones"];
+      const sa = String(a), sb = String(b), names = sa.length === 3 ? ["hundreds", "tens", "ones"] : ["tens", "ones"],
+        count = (dg, k) => `${dg} ${pl(+dg, names[k].slice(0, -1))}`;
       const i = [...sa].findIndex((c, k) => c !== sb[k]);
-      why = `${i > 0 ? "The " + names.slice(0, i).join(" and ") + " are the same. " : ""}${sa[i]} ${names[i]} ${sa[i] < sb[i] ? "is less than" : "is more than"} ${sb[i]} ${names[i]}.`;
+      why = `${i > 0 ? "The " + names.slice(0, i).join(" and ") + " are the same. " : ""}${count(sa[i], i)} ${sa[i] < sb[i] ? "is less than" : "is more than"} ${count(sb[i], i)}.`;
     }
     return { title: `Compare ${a} and ${b}.`, speak: `Is ${a} less than, equal to, or greater than ${b}?`, body: big(`${a} ${BOX} ${b}`),
       answers: signAns(sym), explain: `${why} So ${a} ${symHtml(sym)} ${b}.`, explainSay: `${why} So ${a} ${word} ${b}.` };
@@ -250,9 +251,9 @@
   add("m1_shapes", "2D shapes", [1], "G", false, () => {
     const name = pick(Object.keys(LOOKALIKE)), rot = /gon$/.test(name) ? pick([0, 0, 15, -12]) : 0, sides = SIDES[name];
     const about = name === "circle" ? "A circle is round. It has no sides and no corners."
-      : name === "square" ? "A square has 4 sides that are all the same length."
+      : name === "square" ? "A square has 4 equal sides and 4 square corners."
       : name === "rectangle" ? "A rectangle has 4 sides and 4 square corners. This one has two long sides and two short sides."
-      : name === "rhombus" ? "A rhombus has 4 equal sides. This one leans, so its corners are not square corners."
+      : name === "rhombus" ? "A rhombus has 4 equal sides. This one is a diamond shape, so its corners are not square corners."
       : name === "trapezoid" ? "A trapezoid has 4 sides. Only two of them go the same way."
       : `${U.cap(article(name))} has ${sides} sides and ${sides} corners.`;
     const r = Math.random();
@@ -417,7 +418,7 @@
     }
     const pic = Math.random() < 0.5 ? V.fractionBar(n, d, { h: 70 }) : V.fractionCircle(n, d);
     return { title: "What fraction is shaded?", speak: "What fraction of the shape is shaded?", body: pic,
-      answers: fracAns([n, d], [[d - n, d], [n, d - n], [d, n], [n, d + 1], [n - 1, d], [Math.min(n + 1, d), d]], 4),
+      answers: fracAns([n, d], [[d - n, d], [n, d - n], [d, n], [n, d + 1], [n - 1, d], [Math.min(n + 1, d), d]].filter((w) => w[1] > 1), 4),   // no "3/1": it is not a part of a whole
       explain: `The whole has ${d} equal parts and ${n} ${n === 1 ? "is" : "are"} shaded, so it is ${n}/${d}${n === d ? " = 1 whole" : ""}.` };
   });
 
@@ -542,7 +543,8 @@
     const sym = symOf(a * d, c * b), L = lcm(b, d), word = { "<": "is less than", ">": "is greater than", "=": "is equal to" }[sym];
     const why = b === d ? `Both are ${ordPl(b)}, so compare the tops: ${a} and ${c}.`
       : a === c ? `${U.cap(ordPl(Math.min(b, d)))} are bigger parts than ${ordPl(Math.max(b, d))}.`
-      : `${a}/${b} = ${a * L / b}/${L} and ${c}/${d} = ${c * L / d}/${L}.`;
+      : sym === "=" ? (b < d ? `Multiply the top and bottom of ${a}/${b} by ${d / b} to get ${c}/${d}.` : `Multiply the top and bottom of ${c}/${d} by ${b / d} to get ${a}/${b}.`)
+      : [[a, b], [c, d]].filter((x) => x[1] !== L).map((x) => `${x[0]}/${x[1]} = ${x[0] * L / x[1]}/${L}`).join(" and ") + ".";
     const showBars = Math.random() < 0.4;
     const eq = big(`${V.frac(a, b)} ${BOX} ${V.frac(c, d)}`);
     return { title: `Compare ${a}/${b} and ${c}/${d}.`, speak: `Is ${fw(a, b)} less than, equal to, or greater than ${fw(c, d)}?`,
@@ -571,7 +573,7 @@
       const ans = n / 100, rv = (n % 10) * 10 + Math.floor(n / 10);
       return { title: "What decimal is shaded?", speak: "What decimal shows the shaded part?", body: row(V.hundredGrid(n), big(`= ${BOX}`)),
         answers: num(ans, [n / 10, rv !== n ? rv / 100 : n / 1000, (100 - n) / 100, n / 1000], 4),
-        explain: `${n} of the 100 squares are shaded. That is ${n} hundredths, or ${n % 10 ? r3(ans) : `${ans.toFixed(2)}, which is the same as ${r3(ans)}`}.` };
+        explain: `${n} of the 100 squares ${n === 1 ? "is" : "are"} shaded. That is ${n} ${pl(n, "hundredth")}, or ${n % 10 ? r3(ans) : `${ans.toFixed(2)}, which is the same as ${r3(ans)}`}.` };
     }
     if (r < 0.65) {
       const d = pick([10, 100]), n = d === 10 ? R(1, 9) : R(11, 99), ans = n / d;

@@ -37,6 +37,7 @@
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   const sample = (a, n) => shuffle(a.slice()).slice(0, n);
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const an = (w) => (/^[aeiou]/.test(w) ? "an " : "a ") + w;
   const strip = (h) => String(h).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
   const QB = '<span class="qbox" data-fill>?</span>';
   const blankHtml = (s) => s.replace("___", QB);
@@ -176,19 +177,23 @@
   let vowBag = [];
   /** "long" or "short", dealt from a small shuffled bag so both come up equally often. */
   const nextLen = () => { if (!vowBag.length) vowBag = shuffle(["long", "long", "short", "short"]); return vowBag.pop(); };
+  // before n, many speakers say short e and short i the same (pen / pin), so those words never get the other one as a choice
+  const vowMixes = (w, v, x) => /n$/.test(w) && (v === "e" || v === "i") && (x === "e" || x === "i");
+  /** The long u in glue, flute and tube says "oo", not its name. */
+  const longWhy = (v, ...ws) => (ws.some((w) => ["glue", "flute", "tube"].includes(w)) ? `the ${v} makes its long sound` : `the ${v} says its name`);
   skill({ id: "e1_vowels", name: "Short and long vowels", grades: [1, 2], standard: "IN 1.RF.5", group: "Reading Foundations: Phonics", inWorld: true,
     make(grade) {
       const v = pick(["a", "e", "i", "o", "u"]), len = nextLen(), other = len === "long" ? "short" : "long";
       if (Math.random() < 0.3) {                     // name the sound: right letter + wrong length, and right length + wrong letter
-        const w = fresh(len + v, VOW[len][v]), v2 = pick(["a", "e", "i", "o", "u"].filter((x) => x !== v));
+        const w = fresh(len + v, VOW[len][v]), v2 = pick(["a", "e", "i", "o", "u"].filter((x) => x !== v && !(len === "short" && vowMixes(w, v, x))));
         return { title: `Which vowel sound is in “${w}”?`, speak: `Listen: ${w}. Which vowel sound do you hear in ${w}?`,
           body: word(w, EM[w]), answers: mk(`${len} ${v}`, [`${other} ${v}`, `${len} ${v2}`], 3),
-          explain: len === "long" ? `In “${w}” the ${v} says its name, so it is a long ${v}.` : `In “${w}” the ${v} is quick, like in “${VOW.short[v].find((x) => x !== w)}”. That is a short ${v}.` };
+          explain: len === "long" ? `In “${w}” ${longWhy(v, w)}, so it is a long ${v}.` : `In “${w}” the ${v} is quick, like in “${VOW.short[v].find((x) => x !== w)}”. That is a short ${v}.` };
       }
       const [ex, c] = sample(VOW[len][v], 2);
       return { title: `Which word has a ${len} ${v}, like “${ex}”?`, speak: `Which word has the ${len} ${v} sound, like in ${ex}?`,
         body: word(ex, EM[ex]), answers: mk(c, sample(VOW[other][v], 2), 3),
-        explain: len === "long" ? `“${c}” has a long ${v}: the ${v} says its name, like in “${ex}”.` : `“${c}” has a short ${v}, like in “${ex}”.` };
+        explain: len === "long" ? `“${c}” has a long ${v}: ${longWhy(v, c, ex)}, like in “${ex}”.` : `“${c}” has a short ${v}, like in “${ex}”.` };
     } });
 
   const RHYME = [["cat", "hat", "bat", "mat", "flat", "sat"], ["dog", "log", "frog", "fog", "jog"], ["snow", "glow", "blow", "slow", "grow", "show"],
@@ -278,7 +283,7 @@
     ["day", "noon"], ["night"], ["new"], ["old"], ["win"], ["lose"], ["take"], ["before"], ["after"], ["sink"], ["float"], ["front"], ["back"], ["left"], ["right"],
     // looser matches that would still be a fair answer to the same question ("soft" is also the opposite of "loud")
     ["mad", "angry", "upset"], ["sad", "mad", "angry", "cry", "frown"], ["soft", "quiet", "silent", "calm"], ["hard", "loud", "noisy"], ["yell", "shout", "holler", "cry"],
-    ["end", "finish", "close"], ["hurry", "rush", "fast", "quick", "run"], ["pretty", "lovely", "nice"], ["stop", "wait"]];
+    ["end", "finish", "close"], ["hurry", "rush", "fast", "quick", "run"], ["pretty", "lovely", "nice"], ["stop", "wait"], ["tall", "high"]];
   const related = (x, y) => x === y || CLUSTERS.some((c) => c.includes(x) && c.includes(y));
   const isOpp = (x, y) => ANT.some((p) => (p[0] === x && p[1] === y) || (p[1] === x && p[0] === y)) || SYN.some((p) => (p[0] === x && p[2] === y) || (p[2] === x && p[0] === y));
   skill({ id: "e1_synonyms", name: "Synonyms and antonyms", grades: [1, 2], standard: "IN 1.RC.10", group: "Reading Comprehension: Vocabulary", inWorld: true,
@@ -589,7 +594,7 @@
   skill({ id: "e3_affixwords", name: "Prefixes and suffixes (build the word)", grades: [3, 4], standard: "IN 3.RF.2", group: "Reading Foundations: Word Analysis",
     inWorld: true,
     make() {
-      const NEG = ["un", "dis", "less"];      // all three say "not / without", so only one of them is ever on the card
+      const NEG = ["un", "dis", "less"];      // all three say "not / without": when the answer uses one, the other two are not offered
       for (let k = 0; k < 30; k++) {
         const [w, a, b, t, pp] = fresh("AFX_W", AFX_W);
         if (w.length > 8) continue;
@@ -601,7 +606,7 @@
           answers: mk(w, wr, 4), explain: `${AFX_SAYS[a]} So “${w}” means ${mean}.` };
       }
       return { title: "Which word means “without fear”?", speak: "Which word means without fear?", speakChoices: false, body: word("“without fear”"),
-        answers: mk("fearless", ["fearful", "refear", "unfear"], 4), explain: "-less means without. So “fearless” means without fear." };
+        answers: mk("fearless", ["fearful", "careless", "harmless"], 4), explain: "-less means without. So “fearless” means without fear." };
     } });
 
   // [sentence with <b>word</b>, correct meaning, wrong, wrong, wrong]
@@ -1053,7 +1058,7 @@
       const qq = ask === "mood" ? "What is the mood (feeling) of this passage?" : "What is the narrator's tone (attitude)?";
       return { title: qq, speak: `${p} ${ask === "mood" ? "What is the mood, or feeling, of this passage?" : "What is the narrator's tone, or attitude?"}`, body: card(p),
         answers: mk(c, shuffle(wr), 4),
-        explain: ask === "mood" ? `Mood is the feeling a passage gives you. The details here feel ${c}.` : `Tone is the narrator's attitude. The words here sound ${c}.` };
+        explain: ask === "mood" ? `Mood is the feeling a passage gives you. The details here give it ${an(c)} feeling.` : `Tone is the narrator's attitude. The words here have ${an(c)} tone.` };
     } });
 
   // {p: sentences, main, claim, ev: index of the sentence that supports the claim, off: an outside sentence,
