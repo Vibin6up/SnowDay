@@ -17,9 +17,9 @@ const SEED_CLASSES = [
 const SEED_ABSENT_CLASS = 5;
 const SEED_NEW_CLASS = 6;
 const SEED_MOVED_STUDENT = 5;
-// Words, not first names, so nobody can be mistaken for a real child.
-const SEED_NAMES = ['Acorn', 'Badger', 'Birch', 'Bramble', 'Comet', 'Cricket', 'Ember', 'Fern', 'Finch', 'Flurry', 'Frost',
-    'Gosling', 'Heron', 'Juniper', 'Lark', 'Maple', 'Marten', 'Nutmeg', 'Otter', 'Pebble', 'Pine', 'Plover', 'Sparrow', 'Tundra', 'Wren'];
+// Winter words and made-up words, so nobody can be mistaken for a real child.
+const SEED_NAMES = ['Acorn', 'Badger', 'Birch', 'Bramble', 'Comet', 'Cricket', 'Frostle', 'Snizzle', 'Mibbet', 'Flurry', 'Frost',
+    'Gosling', 'Heron', 'Wuffin', 'Pobbin', 'Toffle', 'Marten', 'Nutmeg', 'Otter', 'Pebble', 'Pine', 'Plover', 'Sparrow', 'Tundra', 'Zibble'];
 const SEED_CODE_CHARS = 'CDFHJKMNPRTVWX234679';   // PLAT-40: no vowels or look-alikes
 
 /** @return array<string, list<array<string, mixed>>> table name => rows, parents before children */

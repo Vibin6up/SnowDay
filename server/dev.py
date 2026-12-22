@@ -22,7 +22,7 @@ Where things are:
                                        for mariadbd refuses it there and allows your own files under /var/tmp.
                                        SNOWDAY_DEV_DB_DIR moves them. Never use the project drive (NTFS).
 """
-import json, os, re, secrets, shutil, socket, stat, subprocess, sys, time, urllib.error, urllib.request
+import json, os, pwd, re, secrets, shutil, socket, stat, subprocess, sys, time, urllib.error, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAME = os.environ.get("SNOWDAY_DEV_NAME", "default")
@@ -33,6 +33,9 @@ DB = os.path.join(DB_TOP, NAME)
 DATA, SOCK, DB_LOG = os.path.join(DB, "data"), os.path.join(DB, "db.sock"), os.path.join(DB, "db.log")
 STATE, CONFIG = os.path.join(HOME, "state.json"), os.path.join(HOME, "config.php")
 DBNAME = "snowday_local"
+# The database lets in the system user who made it. $USER can be missing (cron, containers), so ask the system.
+ME = pwd.getpwuid(os.getuid()).pw_name
+LOGIN = ["--no-defaults", f"--socket={SOCK}", f"--user={ME}"]
 
 def private_dir(path):
     """Make a folder only this user can open. /var/tmp is shared, so a folder someone else put there is refused."""
@@ -69,41 +72,55 @@ def need_state():
 # ---------- database ----------
 def admin(sql, db=None):
     """Run SQL as the database's admin. The socket only lets in the user who made the database, so no password."""
-    r = subprocess.run(["mariadb", "--no-defaults", f"--socket={SOCK}", "-N", "-B", *([db] if db else [])],
+    r = subprocess.run(["mariadb", *LOGIN, "-N", "-B", *([db] if db else [])],
                        input=sql, capture_output=True, text=True)
     if r.returncode: sys.exit("database: " + r.stderr.strip())
     return r.stdout.strip()
 
 def db_up():
+    """Can we log in and run SQL? ("mariadb-admin ping" says yes even when the login is refused.)"""
     if not os.path.exists(SOCK): return False
-    return subprocess.run(["mariadb-admin", "--no-defaults", f"--socket={SOCK}", "ping"], capture_output=True).returncode == 0
+    return subprocess.run(["mariadb", *LOGIN, "-e", "SELECT 1"], capture_output=True).returncode == 0
+
+def db_process():
+    """The process id of the server using our data folder, whether or not it answers; None when there is none."""
+    for line in subprocess.run(["ps", "-ww", "-eo", "pid=,args="], capture_output=True, text=True).stdout.splitlines():
+        pid, _, args = line.strip().partition(" ")
+        if "mariadbd" in args and f"--datadir={DATA} " in args + " ": return int(pid)
+    return None
 
 def start_db(st):
-    if db_up(): return
+    """Start the database unless it runs already. True when this call started it."""
+    if db_up(): return False
+    stuck = db_process()
+    if stuck: sys.exit(f"A database (process {stuck}) is using {DATA} but does not let us in. See {DB_LOG}")
     if not port_free(st["db_port"]): sys.exit(f"Port {st['db_port']} is in use by another program. Try SNOWDAY_DEV_NAME=<name>.")
     private_dir(DB_TOP); private_dir(DB)
     ready = os.path.join(DB, "ready")
     if not os.path.exists(ready):
         print("making the database (first time only) ...", flush=True)
-        shutil.rmtree(DATA, ignore_errors=True)      # only ever a half-made one: "ready" is written last
+        shutil.rmtree(DATA, ignore_errors=True)      # only ever a half-made one, and no server is using it (checked above)
         r = subprocess.run(["mariadb-install-db", "--no-defaults", f"--datadir={DATA}", "--skip-test-db",
-                            "--auth-root-authentication-method=socket", f"--auth-root-socket-user={os.environ.get('USER') or 'root'}"],
+                            "--auth-root-authentication-method=socket", f"--auth-root-socket-user={ME}"],
                            capture_output=True, text=True)
         if r.returncode: sys.exit("mariadb-install-db failed:\n" + r.stdout[-1500:] + r.stderr[-1500:])
-        open(ready, "w").close()
     # Systems tidy /var/tmp by age; fresh dates keep a database that is in use from losing old files.
     for base, _, files in os.walk(DATA):
         for f in files: os.utime(os.path.join(base, f))
     server = shutil.which("mariadbd") or "/usr/sbin/mariadbd"
-    subprocess.Popen([server, "--no-defaults", f"--datadir={DATA}", f"--socket={SOCK}", f"--port={st['db_port']}",
+    proc = subprocess.Popen([server, "--no-defaults", f"--datadir={DATA}", f"--socket={SOCK}", f"--port={st['db_port']}",
                       "--bind-address=127.0.0.1", "--skip-name-resolve", f"--pid-file={DB}/db.pid", f"--log-error={DB_LOG}",
                       "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci",
                       "--default-time-zone=+00:00", "--innodb-buffer-pool-size=64M", "--max-connections=50"],
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, cwd=DB)
     for _ in range(120):
-        if db_up(): return
+        if db_up():
+            open(ready, "w").close()     # only now is it known to be usable
+            return True
+        if proc.poll() is not None: sys.exit(f"The database stopped by itself. See {DB_LOG}\nTo begin again, delete {DB}")
         time.sleep(0.25)
-    sys.exit(f"The database did not start. See {DB_LOG}\nTo begin again: check it is not running, then delete {DB}")
+    ask_db_to_stop()
+    sys.exit(f"The database did not answer within 30 s. See {DB_LOG}")
 
 def make_users(st):
     """The same two users as the real host: one that only reads and writes rows, one that may change tables."""
@@ -114,15 +131,23 @@ def make_users(st):
                 f"GRANT {rights} ON {DBNAME}.* TO {who};\n")
     admin(sql)
 
-def stop_db():
-    if not db_up(): return False
-    # Asked over its own socket, not with a signal: AppArmor can refuse signals to mariadbd.
-    r = subprocess.run(["mariadb-admin", "--no-defaults", f"--socket={SOCK}", "shutdown"], capture_output=True, text=True)
-    if r.returncode: sys.exit("The database would not stop: " + r.stderr.strip())
+def ask_db_to_stop():
+    """Returns "" once the server is gone, else what went wrong. Asked over the socket, not with a signal: AppArmor can
+    refuse signals to mariadbd."""
+    pid = db_process()
+    if not pid: return ""
+    r = subprocess.run(["mariadb-admin", *LOGIN, "shutdown"], capture_output=True, text=True)
+    if r.returncode: return f"the database (process {pid}) would not stop: {r.stderr.strip()}"
     for _ in range(120):
-        if not os.path.exists(f"{DB}/db.pid"): return True
+        if not db_process(): return ""
         time.sleep(0.25)
-    sys.exit(f"The database is still stopping after 30 s. See {DB_LOG}")
+    return f"the database (process {pid}) is still stopping after 30 s. See {DB_LOG}"
+
+def stop_db():
+    if not db_process(): return False
+    wrong = ask_db_to_stop()
+    if wrong: sys.exit(wrong)
+    return True
 
 # ---------- config, PHP, web server ----------
 def write_config(st):
@@ -197,6 +222,7 @@ def stop_web(st):
 def up():
     for tool in ("php", "mariadb", "mariadb-admin", "mariadb-install-db"):
         if not shutil.which(tool): sys.exit(f"{tool} is not installed.")
+    if os.getuid() == 0: sys.exit("Run this as a normal user: MariaDB refuses to run as root.")
     private_dir(HOME)
     st = load_state()
     if not st:
@@ -205,7 +231,16 @@ def up():
               "passwords": {u: secrets.token_hex(16) for u in ("snowday_app", "snowday_migrate")},
               "keys": {k: secrets.token_hex(32) for k in ("email_pepper", "ip_pepper", "csrf_key")}}
         save_state(st)
-    start_db(st); make_users(st); write_config(st); migrate(); start_web(st)
+    had_web = web_pid(st)
+    started_db = start_db(st)
+    try:
+        make_users(st); write_config(st); migrate(); start_web(st)
+    except BaseException:                # Ctrl+C too: leave nothing behind that this run started
+        print("up failed: stopping what it started", file=sys.stderr, flush=True)
+        if not had_web: stop_web(st)
+        wrong = ask_db_to_stop() if started_db else ""
+        if wrong: print(wrong, file=sys.stderr)
+        raise
     status()
 
 def status():
@@ -252,7 +287,7 @@ def main():
         if cmd == "seed": php("seed.php", *rest)
         elif cmd == "migrate": migrate()
         elif cmd == "reset": drop_database(); migrate(); php("seed.php", *rest)
-        elif cmd == "sql": sys.exit(subprocess.run(["mariadb", "--no-defaults", f"--socket={SOCK}", DBNAME, *rest]).returncode)
+        elif cmd == "sql": sys.exit(subprocess.run(["mariadb", *LOGIN, DBNAME, *rest]).returncode)
         else: check()
     else: sys.exit(__doc__)
 

@@ -20,12 +20,12 @@ async function showStatus() {
   app.replaceChildren(card);
   try {
     const h = await api.health();
-    state.className = "good";
-    state.textContent = "Connected.";
+    state.className = h.ok ? "good" : "bad";
+    state.textContent = h.ok ? "Connected." : "The server answers, but part of it is not working.";
     card.append(el("dl", { className: "facts" },
       el("dt", {}, "Answers from"), el("dd", {}, backend.name === "sample" ? "Made-up sample data" : "The Snow Day server"),
       el("dt", {}, "Database"), el("dd", {}, h.db ? "Working" : "Not working"),
-      el("dt", {}, "Database version"), el("dd", {}, h.migration || "Not set up yet")));
+      el("dt", {}, "Database version"), el("dd", {}, h.migration || (h.db ? "Not set up yet" : "Unknown"))));
   } catch (e) {
     state.className = "bad";
     state.textContent = e.message;

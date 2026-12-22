@@ -32,12 +32,15 @@ top of `dev.py` lists every command, where files are kept, and how two checkouts
 | `server/INTERFACE.md` | the one interface the game and the dashboard use | P-03 on |
 | `teach/` (public) | the dashboard: static files only, no server-made pages | P-12 |
 
-On the host, `api/`, `teach/` and the game go in the web root. `server/` goes above it.
+On the host, `api/`, `teach/` and the game go in the web root. The contents of `server/` go above it, in `~/snowday-app/`.
+`server/.htaccess` refuses every request, in case the folder is ever uploaded to the wrong place.
 
 ## Rules
 - **Private config.** `config.example.php` shows the shape with fake values. The real file is
-  `~/snowday-private/config.php` on the host. Locally `dev.py` writes one with random passwords outside the project.
-  The tools refuse a config inside the project folder, because this repository is public.
+  `~/snowday-private/config.php` on the host: in the account's home folder, beside `~/snowday-app/` (where the contents
+  of `server/` go) and never inside `public_html`. `SNOWDAY_CONFIG` names another place when `HOME` is not set.
+  Locally `dev.py` writes one with random passwords outside the project. The tools refuse a config inside `server/`
+  itself or anywhere in a git checkout, because this repository is public. Test: `php server/tests/config_guard_test.php`.
 - **Two database users,** locally as on the host: `snowday_app` reads and writes rows, `snowday_migrate` may change tables.
 - **Seed data loads only when the config says `env` = `local`.** Staging and production are refused.
 - After a price, item or skill changes in the game, run `python3 tools/export_catalog.py` and commit the file.

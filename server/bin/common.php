@@ -2,7 +2,15 @@
 /* Shared by the command-line tools and the local stand-in API: find the private config, open the database. */
 declare(strict_types=1);
 
-const REPO_ROOT = __DIR__ . '/../..';
+/** Is this config file somewhere it could be published? $server is the folder holding bin/, whatever it is called. */
+function sd_config_is_exposed(string $config, string $server): bool
+{
+    $inside = fn (string $folder): bool => str_starts_with($config, rtrim($folder, '/') . '/');
+    // On the host the parent folder is the home folder, where the config belongs. It is only a danger in a checkout.
+    // (.git is a file, not a folder, in a git worktree.)
+    $parent = dirname($server);
+    return $inside($server) || (file_exists($parent . '/.git') && $inside($parent));
+}
 
 /** The private config. SNOWDAY_CONFIG wins; otherwise the production place, above the web root. */
 function sd_config(): array
@@ -12,8 +20,8 @@ function sd_config(): array
     if ($real === false) {
         throw new RuntimeException('No config file. Local: run "python3 server/dev.py up". Host: see server/README.md.');
     }
-    if (str_starts_with($real, realpath(REPO_ROOT) . '/')) {
-        throw new RuntimeException('The config file is inside the project folder. Move it out: this repository is public.');
+    if (sd_config_is_exposed($real, dirname(__DIR__))) {
+        throw new RuntimeException('The config file is inside the server or project folder. Move it out: this repository is public.');
     }
     return require $real;
 }

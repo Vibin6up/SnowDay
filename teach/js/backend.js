@@ -16,15 +16,16 @@ export class ApiError extends Error {
 }
 
 export function createApi(backend) {
-  async function call(method, path, body) {
+  async function call(method, path, body, isAnswer) {
     let reply;
     try { reply = await backend.send({ method, path, body }); }
     catch { throw new ApiError(0, { code: "offline", message: "Snow Day cannot be reached. Check the internet and try again." }); }
-    if (reply.status >= 200 && reply.status < 300) return reply.body;
+    if ((reply.status >= 200 && reply.status < 300) || (isAnswer && isAnswer(reply))) return reply.body;
     throw new ApiError(reply.status, (reply.body && reply.body.error) || { code: "server_error", message: "Something went wrong. Try again in a moment." });
   }
   return {
-    health: () => call("GET", "/health")
+    // A health report with ok: false comes with status 503. It is still the answer, so it is not turned into an error.
+    health: () => call("GET", "/health", undefined, (r) => r.status === 503 && !!r.body && r.body.ok === false)
   };
 }
 
