@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Security program - Snow Day</title>
+<link rel="stylesheet" href="legal.css">
+</head>
+<body>
+<!-- Remove this box only when the owner or the district's reviewer has accepted the text. -->
+<p class="draft"><strong>DRAFT. Not legal advice.</strong> Yellow brackets are blanks to fill in.</p>
+<nav aria-label="Snow Day policies"><a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a> <a href="retention.html">How long we keep data</a> <a href="security.html" aria-current="page">Security</a> <a href="data-list.html">Data list</a></nav>
+<main>
+<h1>How we protect information</h1>
+<p>Date: <mark>[DATE]</mark>. Version 1 (draft). This is the written information security program for Snow Day, a small service run by one person. It describes what must be working before student accounts are switched on.</p>
+<h2>Who is responsible</h2>
+<p><mark>[OPERATOR NAME]</mark> runs this program and answers for it. A backup person who can act if the operator is away: <mark>[SECOND CONTACT]</mark>.</p>
+<h2>What could go wrong</h2>
+<p>We considered: a student changing their own coins or guessing a classmate's pictures; a stranger guessing codes; someone pretending to be a teacher; one teacher seeing another's class; a lost or shared Chromebook; stolen server passwords; a leaked database; a failed server; and mistakes by the operator.</p>
+<h2>What we do about it</h2>
+<ul>
+<li><strong>Collect less.</strong> No student email address in the student's account, no full last name, no photo, no birth date.</li>
+<li><strong>Encrypted connection.</strong> All traffic uses HTTPS. Whether the hosting company also encrypts stored data: <mark>[CONFIRM WITH HOSTING COMPANY]</mark>.</li>
+<li><strong>Sign-in.</strong> Adults use Google sign-in, so we hold no adult passwords. Every Google sign-in is checked on our server.</li>
+<li><strong>Picture passwords are a light lock.</strong> They suit young children and protect only game progress. The teacher can read them, so they are not stored scrambled. Five wrong tries lock that child's sign-in until the teacher resets it.</li>
+<li><strong>Approval.</strong> A new teacher account can do nothing with students until it is approved or uses a teacher code.</li>
+<li><strong>Own class only.</strong> The server checks every request, so a teacher reaches only their own classes, and a student only their own account.</li>
+<li><strong>Time limits.</strong> Student sign-ins end after 12 hours by default. Teacher pages sign out after 2 hours without use and cover names after 20 minutes.</li>
+<li><strong>Limits on guessing</strong> for class codes, teacher codes and picture passwords.</li>
+<li><strong>Secrets</strong> are kept in a private file on the server, never in the public code. An automatic check looks for secrets before code is released.</li>
+<li><strong>Logs we write</strong> leave out names, email addresses and full internet addresses. The hosting company may keep its own visitor logs, as most do: <mark>[CONFIRM WHAT THE HOSTING COMPANY LOGS, AND FOR HOW LONG]</mark>.</li>
+<li><strong>Record of changes</strong> made by teachers and the operator.</li>
+<li><strong>Backups</strong> every night, and a practice restore.</li>
+</ul>
+<h2>Checks before the pilot starts</h2>
+<p>Student accounts stay off unless every one of these has passed: deletion of a student and a class, a backup restored successfully, and a test in which every kind of user tries to reach pages they should not.</p>
+<h2>Regular checks</h2>
+<ul>
+<li>Each release: the "wrong user" test and the check for secrets.</li>
+<li>Each school term: a practice restore.</li>
+<li>At least once a year, and after any incident: review the risks, these protections, and the companies we use, then update this page.</li>
+</ul>
+<h2>Companies we rely on</h2>
+<p>Hostinger (website, database and backups, in the United States) and Google (sign-in only). Before adding another, we check how it protects data and update the privacy policy.</p>
+<h2>If something goes wrong</h2>
+<ol>
+<li>Stop it: switch accounts off, end sign-ins, or change keys. Children can still play without accounts.</li>
+<li>Find out what happened and whose information was involved.</li>
+<li>Tell the affected schools. We aim to do this within 72 hours of confirming that student information was exposed. We will say what happened, what information was involved, what we have done, and what they can do.</li>
+<li>Fix the cause and write down what we learned.</li>
+</ol>
+<p>To report a problem: <mark>[PRIVACY CONTACT EMAIL]</mark>.</p>
+</main>
+</body>
+</html>

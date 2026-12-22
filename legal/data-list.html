@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Data list - Snow Day</title>
+<link rel="stylesheet" href="legal.css">
+</head>
+<body>
+<!-- Remove this box only when the owner or the district's reviewer has accepted the text. -->
+<p class="draft"><strong>DRAFT. Not legal advice.</strong> Yellow brackets are blanks to fill in.</p>
+<nav aria-label="Snow Day policies"><a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a> <a href="retention.html">How long we keep data</a> <a href="security.html">Security</a> <a href="data-list.html" aria-current="page">Data list</a></nav>
+<main>
+<h1>Data list: everything Snow Day stores</h1>
+<p>Date: <mark>[DATE]</mark>. Version 1 (draft). For schools, districts and parents. It covers the pilot. It was written from the planned database and must be checked against the finished one before accounts are switched on.</p>
+<p>How long each item is kept is on <a href="retention.html">How long we keep data</a>.</p>
+<div class="scroll"><table>
+<tr><th>No.</th><th>What</th><th>Stored about students?</th><th>Stored about adults?</th><th>Why</th></tr>
+<tr><th colspan="5" scope="rowgroup">Who someone is</th></tr>
+<tr id="A1"><td>A1</td><td>Google account number</td><td>yes, if Google is used</td><td>yes</td><td>Finds the right account</td></tr>
+<tr id="A2"><td>A2</td><td>Email fingerprint (scrambled with a secret key), email domain, and school Google domain</td><td>yes, if Google is used</td><td>yes</td><td>Finds the account; applies school rules</td></tr>
+<tr id="A3"><td>A3</td><td>Email address</td><td><strong>no</strong></td><td>yes</td><td>Contact and approval</td></tr>
+<tr id="A4"><td>A4</td><td>Display name (first name and last initial, or as the teacher typed it), and where it came from</td><td>yes</td><td>yes</td><td>So people know who is who</td></tr>
+<tr id="A5"><td>A5</td><td>Role (student, teacher, parent, owner), how it was given, approval, and number of classes allowed</td><td>yes</td><td>yes</td><td>Decides what the account can open</td></tr>
+<tr id="A6"><td>A6</td><td>Grade the child picked, if they started before joining a class, and grades kept when a class ends</td><td>yes</td><td>no</td><td>Keeps the work at the right level</td></tr>
+<tr id="A7"><td>A7</td><td>Version of the terms accepted, and when</td><td>no</td><td>yes</td><td>Proof of agreement</td></tr>
+<tr id="A8"><td>A8</td><td>Account numbers, status, and dates created, last used and deleted</td><td>yes</td><td>yes</td><td>Runs the account; drives deletion</td></tr>
+<tr><th colspan="5" scope="rowgroup">Signing in</th></tr>
+<tr id="B1"><td>B1</td><td>Sign-in session: scrambled cookie value, security key, type and times</td><td>yes</td><td>yes</td><td>Keeps the person signed in</td></tr>
+<tr id="B2"><td>B2</td><td>Google details held while someone answers "Are you a teacher or a parent?" (valid for 15 minutes). <strong>This includes the email address</strong></td><td>only if asked the role question</td><td>yes</td><td>Finishes the sign-in</td></tr>
+<tr id="B3"><td>B3</td><td>Random number for the browser</td><td>yes</td><td>yes</td><td>Security</td></tr>
+<tr id="B4"><td>B4</td><td>Internet address, scrambled and shortened</td><td>yes</td><td>yes</td><td>Stops misuse</td></tr>
+<tr id="B5"><td>B5</td><td>The three pictures (readable by the teacher), scrambled code for a login badge, wrong tries, lock and reset times</td><td>yes, if picture passwords are used</td><td>no</td><td>Signs in without Google</td></tr>
+<tr id="B6"><td>B6</td><td>Counts of recent tries</td><td>yes</td><td>yes</td><td>Slows down guessing</td></tr>
+<tr id="B7"><td>B7</td><td>Teacher codes: scrambled code, last four characters, label, limits, and who used them</td><td>no</td><td>yes</td><td>Approves teachers</td></tr>
+<tr id="B8"><td>B8</td><td>Email fingerprint and a partly hidden address (like ma…@example.org), with the role to give</td><td>only if the owner set a role ahead of time</td><td>yes</td><td>Gives the right role at first sign-in; removed when used or after 90 days</td></tr>
+<tr id="B9"><td>B9</td><td>Rules for a school's email domain</td><td>no</td><td>no</td><td>Treats school accounts correctly</td></tr>
+<tr><th colspan="5" scope="rowgroup">Class</th></tr>
+<tr id="C1"><td>C1</td><td>Class name, grade, room number, code, limits, school year, status and dates</td><td>no</td><td>no</td><td>Runs the class</td></tr>
+<tr id="C2"><td>C2</td><td>Which adults belong to a class, and invitations (as email fingerprints)</td><td>no</td><td>yes</td><td>Controls who sees the class</td></tr>
+<tr id="C3"><td>C3</td><td>Which class a student is in, when they joined and left, and why</td><td>yes</td><td>no</td><td>Class list</td></tr>
+<tr id="C4"><td>C4</td><td>Class settings: grade levels, subjects, skills and game options, and who changed them</td><td>no</td><td>no</td><td>Sets work for the class</td></tr>
+<tr id="C5"><td>C5</td><td>The child's own settings: appearance grade, math and reading levels, skills and game options</td><td>yes</td><td>no</td><td>Fits work to the child</td></tr>
+<tr id="C6"><td>C6</td><td>Support settings such as large print, captions or no time limits. <strong>These can hint at a disability.</strong> Staff see them; other students do not</td><td>yes</td><td>no</td><td>Lets the child take part</td></tr>
+<tr><th colspan="5" scope="rowgroup">Learning</th></tr>
+<tr id="D1"><td>D1</td><td>Each answer: skill, standard, level, right or wrong, tries, choices picked, type of mistake, time, help and tools used, game, and when</td><td>yes</td><td>no</td><td>Shows the teacher how the child is doing</td></tr>
+<tr id="D2"><td>D2</td><td>The question's words, its choices and the right answer</td><td>yes</td><td>no</td><td>Shows what was asked</td></tr>
+<tr id="D3"><td>D3</td><td>Progress in each skill</td><td>yes</td><td>no</td><td>Picks practice and shows progress</td></tr>
+<tr id="D4"><td>D4</td><td>Daily totals by skill, by game and overall, including play time and first and last time seen</td><td>yes</td><td>no</td><td>Progress over the year</td></tr>
+<tr id="D5"><td>D5</td><td>Each game played: length, score, right answers and coins</td><td>yes</td><td>no</td><td>Play time; checks coins</td></tr>
+<tr id="D6"><td>D6</td><td>Teacher alerts, such as a child needing help</td><td>yes</td><td>no</td><td>Tells the teacher</td></tr>
+<tr id="D7"><td>D7</td><td>Suggestions to raise or lower a level, the numbers behind them, and the teacher's decision</td><td>yes</td><td>no</td><td>Helps the teacher decide</td></tr>
+<tr><th colspan="5" scope="rowgroup">Playing</th></tr>
+<tr id="E1"><td>E1</td><td>Character, clothes, ride, pet and its name, decorations, porch tune</td><td>yes</td><td>for test play</td><td>Saves the child's choices</td></tr>
+<tr id="E2"><td>E2</td><td>Game preferences, places found, tutorials seen, and save version numbers</td><td>yes</td><td>for test play</td><td>Picks up where they left off</td></tr>
+<tr id="E3"><td>E3</td><td>Items, badges, and best scores and play time for each game</td><td>yes</td><td>for test play</td><td>Game progress</td></tr>
+<tr id="E4"><td>E4</td><td>Coins: balance and each time coins are earned, spent or given</td><td>yes</td><td>for test play</td><td>Keeps coins fair</td></tr>
+<tr id="E5"><td>E5</td><td>Marks showing an older saved player was brought in, and that the child played before accounts</td><td>yes</td><td>no</td><td>Keeps an old character; prevents double copies</td></tr>
+<tr id="E6"><td>E6</td><td>Last time seen, place or game, and how smoothly the computer runs the game</td><td>yes</td><td>no</td><td>"Here now" for the teacher; fixing slow play</td></tr>
+<tr><th colspan="5" scope="rowgroup">Running the service</th></tr>
+<tr id="F1"><td>F1</td><td>Record of changes by teachers and the operator: what, when, before and after</td><td>as an account number</td><td>as an account number</td><td>Answers "who changed this?"</td></tr>
+<tr id="F2"><td>F2</td><td>Requests for copies or deletion, and the result</td><td>as an account number</td><td>as an account number</td><td>Proves a request was done</td></tr>
+<tr id="F3"><td>F3</td><td>Server settings, health marks and database version</td><td>no</td><td>no</td><td>Runs the server</td></tr>
+<tr id="F4"><td>F4</td><td>Error reports: message, place in the code, browser type, game version and count</td><td>no</td><td>no</td><td>Fixes faults</td></tr>
+<tr id="F5"><td>F5</td><td>The list of skills and state standards</td><td>no</td><td>no</td><td>Labels answers</td></tr>
+</table></div>
+<h2>What we do not store</h2>
+<ul>
+<li>A student's email address in their account, or anyone's full last name from Google.</li>
+<li>Photos, profile pictures, birth dates, home addresses, phone numbers, exact location or payment details.</li>
+<li>Sound or video. If answering by voice is on, <a href="privacy.html#voice">the browser's speech service processes the sound</a>; we never receive it.</li>
+<li>Advertising or tracking data.</li>
+</ul>
+<p>We do not ask about health or disability, but see item C6. The only name a child with an account types is a pet's name, and other children do not see it.</p>
+<h2>Who holds it</h2>
+<p>All of it is on servers run by Hostinger in the United States. Google takes part in Google sign-in only. Only the child's teacher and the operator can see a student's learning records.</p>
+<h2>Planned, not in this pilot</h2>
+<p>Saved whiteboard work (kept about 30 days), houses in shared neighborhoods, group snowball matches, and gifts between students. They will be added to this list before they are switched on.</p>
+</main>
+</body>
+</html>
