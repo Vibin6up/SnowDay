@@ -21,19 +21,40 @@ top of `dev.py` lists every command, where files are kept, and how two checkouts
 
 | Place | Holds | Filled by |
 |---|---|---|
-| `api/` (project root, public) | `index.php` and `.htaccess` only | P-03 |
-| `server/src/` | API classes, namespace `SnowDay\` | P-03, P-05 and later |
+| `api/` (project root, public) | `index.php` and `.htaccess` only | done (P-03) |
+| `server/src/Core/` | what every call shares: checks, errors, config, database, flags, limits, headers, log | P-03 |
+| `server/src/<Area>/` | the calls of one area and its `routes.php`, namespace `SnowDay\<Area>` | `System/` is here; P-05 and later |
 | `server/migrations/` | `0001_init.sql`, `0002_...`: plain SQL, never edited after merge | P-04 |
-| `server/bin/` | `migrate.php`, `seed.php`, `common.php` (config and database for the tools) | here |
+| `server/bin/` | `migrate.php`, `seed.php`, `flags.php`, `teach_htaccess.php`, `common.php` (config and database for the tools) | here |
 | `server/seed/` | `school.php`, the fake school; `stopgap_schema.sql`, temporary tables until P-04 | here |
-| `server/tests/` | PHP tests | P-03 on |
-| `server/dev-router.php`, `server/dev/` | the local web server's rules; a stand-in health endpoint until P-03 | here |
+| `server/tests/` | `run.php` runs every `*_test.php`; `contract.json` is the interface as data | P-03 on |
+| `server/dev-router.php` | the local web server's rules | here |
 | `server/catalog.json` | ids, prices, skills: made by `python3 tools/export_catalog.py`, never by hand | here, then G-07 |
 | `server/INTERFACE.md` | the one interface the game and the dashboard use | P-03 on |
 | `teach/` (public) | the dashboard: static files only, no server-made pages | P-12 |
 
 On the host, `api/`, `teach/` and the game go in the web root. The contents of `server/` go above it, in `~/snowday-app/`.
 `server/.htaccess` refuses every request, in case the folder is ever uploaded to the wrong place.
+
+## Adding a call
+1. In `src/<Area>/routes.php` return a list of `Route`: method, address, who may call, `[Class::class, 'method']`. The
+   folder is picked up by itself. `src/System/` is the example.
+2. The method is static, takes a `Call` and returns a `Response`. To refuse, throw `ApiError`.
+3. Add the call to `INTERFACE.md`, and to `tests/contract.json` when it needs no sign-in.
+
+By the time the method runs, `Core/App.php` has checked, in this order: address, same site, size, JSON, maintenance, accounts
+switched on, signed in, role, CSRF, class staff, student in class. An address with `{cid}` under `/teacher/`, or with
+`{sid}` anywhere, cannot be registered without the class check. A student or class named in a query or a body still needs
+`$call->app->guard` by hand.
+
+- Sign-in: P-05 writes a class for the `Core/Sessions.php` interface and puts it in `App::serve()` in place of `NoSessions`.
+- Guess limits: `$call->app->limits`; the rules are the list in `Core/RateLimiter.php`. Count first, `refund()` a right answer.
+- Flags: the list is in `Core/Flags.php`. Until the owner's console can change them:
+  `SNOWDAY_CONFIG=~/.local/share/snowday-dev/<name>/config.php php server/bin/flags.php accounts_mode optional`
+- Logs: `logs/` beside the private config, 14 days. Never log a message, a body or an id from an address.
+- Tests: `SNOWDAY_DEV_NAME=<name> php server/tests/run.php`, after `up` and `seed`.
+- Dashboard headers: `Core/Headers.php`. The local server sends them; for the host, the release writes `teach/.htaccess`
+  with `php server/bin/teach_htaccess.php`.
 
 ## Rules
 - **Private config.** `config.example.php` shows the shape with fake values. The real file is
