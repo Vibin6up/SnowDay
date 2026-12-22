@@ -48,15 +48,15 @@ function test_config_path(): string
 }
 
 /** Starts a web server of its own on a free port with this config, and stops it when the test ends. Returns its address. */
-function test_server(string $config): string
+function test_server(string $config, string $router = '', array $env = []): string
 {
     $s = stream_socket_server('tcp://127.0.0.1:0');
     $at = stream_socket_get_name($s, false);
     fclose($s);
     $root = dirname(__DIR__, 2);
-    $p = proc_open([PHP_BINARY, '-d', 'display_errors=0', '-d', 'expose_php=0', '-d', 'log_errors=1', '-d', 'error_log=' . dirname($config) . '/php-error.log',
-        '-S', $at, '-t', $root, "$root/server/dev-router.php"],
-        [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes, $root, ['SNOWDAY_CONFIG' => $config] + getenv());
+    $p = proc_open([PHP_BINARY, '-d', 'display_errors=0', '-d', 'expose_php=0', '-d', 'output_buffering=0', '-d', 'log_errors=1', '-d', 'error_log=' . dirname($config) . '/php-error.log',
+        '-S', $at, '-t', $router === '' ? $root : dirname($router) . '/home/kid/domains/site/public_html', $router ?: "$root/server/dev-router.php"],
+        [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes, $root, $env + ['SNOWDAY_CONFIG' => $config] + getenv());
     register_shutdown_function(static function () use ($p): void {
         proc_terminate($p);
         proc_close($p);

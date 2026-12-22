@@ -43,12 +43,18 @@ On the host, `api/`, `teach/` and the game go in the web root. The contents of `
 3. Add the call to `INTERFACE.md`, and to `tests/contract.json` when it needs no sign-in.
 
 By the time the method runs, `Core/App.php` has checked, in this order: address, same site, size, JSON, maintenance, accounts
-switched on, signed in, role, CSRF, class staff, student in class. An address with `{cid}` under `/teacher/`, or with
-`{sid}` anywhere, cannot be registered without the class check. A student or class named in a query or a body still needs
-`$call->app->guard` by hand.
+switched on, signed in, role, CSRF, class staff, student in class. Ids in an address use the names listed in `Core/Route.php`.
+`{cid}` cannot be registered without the class check (or the owner role), nor `{sid}` without the class check; any other id
+needs one of those or a written reason (`ownCheck`). Still checked by hand: a student or class named in a query or a body
+(`$call->app->guard`), and that a row such as `{alert}` belongs to the class in the address.
 
 - Sign-in: P-05 writes a class for the `Core/Sessions.php` interface and puts it in `App::serve()` in place of `NoSessions`.
 - Guess limits: `$call->app->limits`; the rules are the list in `Core/RateLimiter.php`. Count first, `refund()` a right answer.
+- **Behind a CDN or proxy** all visitors would share one network limit: there is no trusted-proxy setting. A sent
+  `X-Forwarded-For` is ignored on purpose, because anyone can write one. Add a setting before putting a proxy in front.
+- Crash reports: 60 a day per device id, 200 a day per network without one, 3,000 a day per network in all. A device id is
+  only the sender's word, so someone who makes up new ones can still fill the 3,000 of their own network, and a school's
+  classmates share it. The harm is lost crash reports until the next day, nothing else.
 - Flags: the list is in `Core/Flags.php`. Until the owner's console can change them:
   `SNOWDAY_CONFIG=~/.local/share/snowday-dev/<name>/config.php php server/bin/flags.php accounts_mode optional`
 - Logs: `logs/` beside the private config, 14 days. Never log a message, a body or an id from an address.
@@ -62,6 +68,8 @@ switched on, signed in, role, CSRF, class staff, student in class. An address wi
   of `server/` go) and never inside `public_html`. `SNOWDAY_CONFIG` names another place when `HOME` is not set.
   Locally `dev.py` writes one with random passwords outside the project. The tools refuse a config inside `server/`
   itself or anywhere in a git checkout, because this repository is public. Test: `php server/tests/config_guard_test.php`.
+- **`origins`** in the private config lists the site's own address; staging and production do not start without it. No
+  source file may be called `config.php` in any capitals: git ignores that name, and a test checks it.
 - **Two database users,** locally as on the host: `snowday_app` reads and writes rows, `snowday_migrate` may change tables.
 - **Seed data loads only when the config says `env` = `local`.** Staging and production are refused.
 - After a price, item or skill changes in the game, run `python3 tools/export_catalog.py` and commit the file.

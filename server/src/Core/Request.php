@@ -62,18 +62,26 @@ final class Request
     /**
      * Did this come from a page of this very site? Browsers send Origin with every POST, PUT, PATCH and DELETE, and a page
      * cannot fake it. No Origin at all is accepted only when the browser vouches in the other header.
+     * @param list<string>|null $origins the site's addresses. null (local only): this computer, on the port that was asked
      */
-    public function isSameOrigin(bool $https): bool
+    public function isSameOrigin(?array $origins): bool
     {
         $site = $this->header('Sec-Fetch-Site');
         if ($site !== '' && $site !== 'same-origin') {
             return false;
         }
+        $host = $this->header('Host');
         $origin = $this->header('Origin');
         if ($origin === '') {
-            return $site === 'same-origin';
+            if ($site !== 'same-origin') {
+                return false;
+            }
+            $origin = ($origins === null ? 'http://' : 'https://') . $host;
         }
-        return strcasecmp($origin, ($https ? 'https://' : 'http://') . $this->header('Host')) === 0;
+        if ($origins !== null) {
+            return in_array(strtolower($origin), $origins, true);      // the Host header is the sender's word, so it is no proof
+        }
+        return preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/Di', $host) === 1 && strcasecmp($origin, "http://$host") === 0;
     }
 
     /** The raw body, read only up to the limit however long the sender says it is. */

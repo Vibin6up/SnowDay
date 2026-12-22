@@ -15,7 +15,7 @@ final class Guard
     }
 
     /**
-     * The class row plus my_role, when $caller is on its staff.
+     * What handlers need of the class, plus my_role, when $caller is on its staff. Add a column here when a call needs it.
      * @param string $need any = also a viewer | edit = owner or co-teacher | owner
      */
     public function classStaff(Caller $caller, string $cid, string $need = 'any'): array
@@ -23,7 +23,7 @@ final class Guard
         if (!$caller->isApproved()) {
             throw ApiError::of('forbidden');
         }
-        $class = $this->db->one('SELECT c.*, s.staff_role AS my_role FROM classes c
+        $class = $this->db->one('SELECT c.id, c.public_id, c.owner_user_id, c.name, c.grade, c.tz, s.staff_role AS my_role FROM classes c
             JOIN class_staff s ON s.class_id = c.id AND s.user_id = ? WHERE c.public_id = ?', [$caller->userId, $cid]);
         if ($class === null) {
             throw ApiError::of('not_found');
@@ -40,12 +40,12 @@ final class Guard
     }
 
     /**
-     * The student's user row plus enrollment ("active", "removed", ...). Students who left are found too, because a
+     * The student's ids and name plus enrollment ("active", "removed", ...). Students who left are found too, because a
      * teacher can take them back: a call about current students checks the status.
      */
     public function studentInClass(string $sid, array $class): array
     {
-        $student = $this->db->one("SELECT u.*, e.status AS enrollment FROM users u
+        $student = $this->db->one("SELECT u.id, u.public_id, u.display_name, e.status AS enrollment FROM users u
             JOIN enrollments e ON e.user_id = u.id AND e.class_id = ?
             WHERE u.public_id = ? AND u.role = 'student'", [$class['id'], $sid]);
         return $student ?? throw ApiError::of('not_found');

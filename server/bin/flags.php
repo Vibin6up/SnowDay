@@ -9,7 +9,7 @@ require __DIR__ . '/../src/autoload.php';
 
 sd_cli(function (): void {
     global $argv;
-    $flags = new SnowDay\Core\Flags(new SnowDay\Core\Db(SnowDay\Core\Config::load(dirname(__DIR__), '')));
+    $flags = new SnowDay\Core\Flags(new SnowDay\Core\Db(SnowDay\Core\PrivateConfig::load(dirname(__DIR__), '')));
     if (count($argv) === 3) {
         try {
             $flags->set($argv[1], $argv[2]);

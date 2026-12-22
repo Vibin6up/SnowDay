@@ -22,9 +22,10 @@ final class ClientErrors
 
         $limits = $call->app->limits;
         $limits->hit('client_error_ip', $limits->network($call->request->ip));
-        if ($device !== '') {
-            $limits->hit('client_error', $limits->secret('d', $device));
-        }
+        // A device id is only the sender's word. Someone who makes up a new one each time still meets the network limit above.
+        $device === ''
+            ? $limits->hit('client_error_no', $limits->network($call->request->ip))
+            : $limits->hit('client_error', $limits->secret('d', $device));
         $message = mb_substr(self::scrub($message), 0, 300);
         $stack = mb_substr(self::scrub($stack), 0, 1500);
         $call->app->db->run('INSERT INTO client_errors (build, sig, message, stack, ua_family, seen, first_at, last_at)

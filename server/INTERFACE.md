@@ -38,4 +38,4 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 |---|---|---|---|
 | `GET /health` | none | | `200 {ok, db, migration, cron_age_s}`; the same shape with `ok: false` and `503` when the database is down or a nightly job is over 26 hours late. `cron_age_s` is null until a job has run |
 | `GET /bootstrap` | none | | `{accounts_mode: "off"/"optional"/"required", google_client_id, guest_play, picture_login, min_build, server_time, flags: {allow_classless_students, answers_upload, wallet_authority: "device"/"shadow"/"server", neighborhoods: "off"/"saved"/"live", mp_snowball}}`. The rest are true/false; `google_client_id` and `min_build` may be null. No good answer within 4 seconds means `off` |
-| `POST /client-errors` | none | `{build, message, stack?, device?}`, 16 KB at most | `204`. `device` is the random id the game made for this browser; 60 reports a day each. Send no names |
+| `POST /client-errors` | none | `{build, message, stack?, device?}`, 16 KB at most | `204`. `device` is the random id the game made for this browser; 60 reports a day each. Without it, 200 a day for the whole network. Send no names |

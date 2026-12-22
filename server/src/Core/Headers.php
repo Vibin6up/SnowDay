@@ -13,6 +13,7 @@ final class Headers
             'Cache-Control' => 'no-store',
             'X-LiteSpeed-Cache-Control' => 'no-cache',      // the host's own page cache must never keep a reply
             'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'none'",
+            'Cross-Origin-Resource-Policy' => 'same-origin',
         ] + self::shared($https);
     }
 

@@ -13,6 +13,6 @@
     {"name": "crash report without fields", "method": "POST", "path": "/client-errors", "body": {}, "status": 422, "code": "invalid",
      "fields": ["build", "message"]},
     {"name": "crash report", "method": "POST", "path": "/client-errors",
-     "body": {"build": "contract-test", "message": "Contract test"}, "status": 204}
+     "body": {"build": "contract-test", "message": "Contract test", "device": "contract-test"}, "status": 204}
   ]
 }

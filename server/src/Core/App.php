@@ -12,7 +12,7 @@ final class App
     public readonly Guard $guard;
     private readonly Log $log;
 
-    public function __construct(public readonly Config $config, private readonly Router $router, private readonly Sessions $sessions)
+    public function __construct(public readonly PrivateConfig $config, private readonly Router $router, private readonly Sessions $sessions)
     {
         $this->db = new Db($config);
         $this->flags = new Flags($this->db);
@@ -26,7 +26,7 @@ final class App
     {
         $https = true;
         try {
-            $config = Config::load($folder, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+            $config = PrivateConfig::load($folder, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
             $https = $config->https;
             // P-05: put the real sessions here.
             $app = new self($config, Router::fromFolders("$folder/src"), new NoSessions());
@@ -96,7 +96,7 @@ final class App
         // Cheap refusals first: they need no database.
         $body = [];
         if ($route->changesThings()) {
-            if (!$request->isSameOrigin($this->config->https)) {
+            if (!$request->isSameOrigin($this->config->origins)) {
                 throw ApiError::of('forbidden');
             }
             $body = $request->json($route->maxBody);

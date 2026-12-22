@@ -4,7 +4,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
 
-use SnowDay\Core\{App, Caller, Config, Db, NoSessions, Request, Response, Route, Router, Sessions};
+use SnowDay\Core\{App, Caller, NoSessions, PrivateConfig, Request, Response, Route, Router, Sessions};
 
 $path = test_config_path();
 $values = require $path;
@@ -43,6 +43,7 @@ register_shutdown_function(function () use ($admin, $borrowed, $kept, $clear): v
         $admin->prepare('INSERT INTO app_kv (k, v, updated_at) VALUES (?, ?, ?)')->execute(array_values($row));
     }
     $admin->exec("DELETE FROM client_errors WHERE build IN ('contract-test', 'api-test')");
+    $admin->exec("DELETE FROM rate_limits WHERE bucket LIKE 'client_error%'");
     foreach ($borrowed as $table) {
         $admin->exec("DROP TABLE $table");
     }
@@ -71,6 +72,7 @@ foreach (json_decode((string) file_get_contents(__DIR__ . '/contract.json'), tru
 echo "- headers\n";
 foreach (['/health' => 200, '/nothing' => 404] as $at => $status) {
     $h = http('GET', $api . $at)['headers'];
+    same('same-origin', $h['cross-origin-resource-policy'] ?? null, "$at may not be loaded by other sites");
     same(['no-store', 'nosniff', 'DENY', "default-src 'none'; frame-ancestors 'none'", 'application/json; charset=utf-8'],
         [$h['cache-control'], $h['x-content-type-options'], $h['x-frame-options'], $h['content-security-policy'], $h['content-type']], "$at ($status) carries them");
     ok(!isset($h['x-powered-by']) && !isset($h['set-cookie']) && !isset($h['access-control-allow-origin']), "$at shows no PHP version, cookie or cross-site permission");
@@ -87,7 +89,8 @@ foreach (['malformed JSON' => ['{"build": ', [], 400, 'bad_request'], 'a list' =
     'an oversized body' => ['{"message": "' . str_repeat('x', 20000) . '"}', [], 413, 'too_large'],
     'a huge body' => ['{"message": "' . str_repeat('x', 3_000_000) . '"}', [], 413, 'too_large'],
     'an oversized body of unknown length' => ['{"message": "' . str_repeat('x', 20000) . '"}', ['Transfer-Encoding: chunked'], 413, 'too_large'],
-    'another site' => ['{}', ['Origin: https://evil.test'], 403, 'forbidden']] as $what => [$body, $head, $status, $code]) {
+    'another site' => ['{}', ['Origin: https://evil.test'], 403, 'forbidden'],
+    'another site with its own Host' => ['{}', ['Host: evil.test', 'Origin: http://evil.test'], 403, 'forbidden']] as $what => [$body, $head, $status, $code]) {
     $r = $post($body, $head);
     if ($what === 'an oversized body of unknown length' && $r['status'] === 0) {
         echo "skip  $what: PHP's own web server does not take chunked bodies\n";
@@ -97,7 +100,7 @@ foreach (['malformed JSON' => ['{"build": ', [], 400, 'bad_request'], 'a list' =
 }
 
 echo "- flags\n";
-$flags = (new App(Config::load(dirname(__DIR__), ''), new Router([]), new NoSessions()))->flags;
+$flags = (new App(PrivateConfig::load(dirname(__DIR__), ''), new Router([]), new NoSessions()))->flags;
 $boot = fn () => http('GET', "$api/bootstrap")['json'];
 same(['off', true, 'device'], [($b = $boot())['accounts_mode'], $b['guest_play'], $b['flags']['wallet_authority']], 'defaults are today\'s game');
 $flags->set('accounts_mode', 'optional');
@@ -146,6 +149,14 @@ for ($i = 1; $i <= 61; $i++) {
 }
 same([429, 'slow_down'], [$last['status'], $last['json']['error']['code']], 'the 61st does not');
 ok($last['json']['error']['retry_after'] > 0 && $last['headers']['retry-after'] === (string) $last['json']['error']['retry_after'], 'and says how long to wait');
+$admin->exec("DELETE FROM rate_limits WHERE bucket LIKE 'client_error_no:%'");
+for ($i = 1; $i <= 201; $i++) {
+    $last = http('POST', "$api/client-errors", $crash);
+    if ($i === 200) {
+        same(204, $last['status'], 'without a device id: the 200th report of a network goes in');
+    }
+}
+same(429, $last['status'], 'and the 201st does not');
 $raw = implode(' ', array_column($admin->query('SELECT bucket FROM rate_limits')->fetchAll(), 'bucket'));
 ok(!str_contains($raw, '127.0.0.1') && !str_contains($raw, $device), 'the counters hold no address or device id');
 
@@ -195,8 +206,8 @@ $ask = function (string $method, string $at, ?Caller $caller, bool $csrf = true)
             return $this->csrf;
         }
     };
-    $app = new App(Config::load(dirname(__DIR__), ''), new Router($routes), $sessions);
-    $r = $app->handle(new Request($method, $at, ['Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/json'], [], '{}'));
+    $app = new App(PrivateConfig::load(dirname(__DIR__), ''), new Router($routes), $sessions);
+    $r = $app->handle(new Request($method, $at, ['Host' => 'localhost', 'Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/json'], [], '{}'));
     return $r->status . ' ' . (json_decode($r->body, true)['error']['code'] ?? '');
 };
 same('503 accounts_off', $ask('GET', '/t/any', null), 'while accounts are off every account call says so');
@@ -225,6 +236,10 @@ foreach ([
     same($wants, $got, preg_replace('~classes/.*~', 'classes/{mine}', $at) . ' for ' . count($people) . ' kinds of caller');
 }
 $teacher = $people['teacher'];
+$guard = (new App(PrivateConfig::load(dirname(__DIR__), ''), new Router([]), new NoSessions()))->guard;
+$row = $guard->classStaff($teacher, $mine['public_id']);
+same(['id', 'public_id', 'owner_user_id', 'name', 'grade', 'tz', 'my_role'], array_keys($row), 'a handler gets only these columns of a class');
+same(['id', 'public_id', 'display_name', 'enrollment'], array_keys($guard->studentInClass($kid['public_id'], $row)), 'and these of a student');
 $c = "/teacher/classes/{$mine['public_id']}";
 $x = "/teacher/classes/{$theirs['public_id']}";
 same('404 not_found', $ask('GET', $x, $teacher), "another teacher's class looks as if it is not there");
@@ -269,12 +284,40 @@ $r = http('GET', "$none/api/v1/health");
 same([503, 'maintenance', 'no-store'], [$r['status'], $r['json']['error']['code'], $r['headers']['cache-control']], 'no config: a plain 503');
 ok(!str_contains($r['text'], 'config') && !str_contains($r['text'], '/'), 'that says nothing about why');
 same(200, http('GET', "$none/")['status'], 'and the game page is still served');
-register_shutdown_function(function () use ($odd): void {
-    foreach ([...glob("$odd/logs/*"), "$odd/config.php", "$odd/php-error.log"] as $f) {
-        @unlink($f);
+file_put_contents("$odd/config.php", "\n\n<?php return " . var_export($values, true) . ';');
+$r = http('GET', test_server("$odd/config.php") . '/api/v1/health');
+same([200, true, 'application/json; charset=utf-8', 'no-store'], [$r['status'], $r['json']['ok'] ?? null, $r['headers']['content-type'], $r['headers']['cache-control'] ?? null],
+    'an empty line above the config changes nothing');
+file_put_contents("$odd/config.php", "\n<p>hello</p>");
+$r = http('GET', test_server("$odd/config.php") . '/api/v1/health');
+same([503, 'maintenance'], [$r['status'], $r['json']['error']['code'] ?? null], 'a config that is not one: 503');
+
+echo "- the host's folders\n";
+$root = dirname(__DIR__, 2);
+$prod = '<?php return ' . var_export(['env' => 'production', 'origins' => ['https://game.example.test'], 'cookie' => ['secure' => true]] + $values, true) . ';';
+$host = function (string $app) use ($odd, $root, $prod): array {
+    static $n = 0;
+    $top = "$odd/h" . ++$n;
+    mkdir("$top/home/kid/domains/site/public_html", 0700, true);
+    exec('cp -r ' . escapeshellarg("$root/api") . ' ' . escapeshellarg("$top/home/kid/domains/site/public_html/"));
+    is_dir(dirname("$top/$app")) || mkdir(dirname("$top/$app"), 0700, true);
+    exec('cp -r ' . escapeshellarg("$root/server") . ' ' . escapeshellarg("$top/$app"));
+    mkdir(dirname("$top/$app") . '/snowday-private', 0700);
+    file_put_contents(dirname("$top/$app") . '/snowday-private/config.php', $prod);
+    file_put_contents("$top/router.php", '<?php require __DIR__ . "/home/kid/domains/site/public_html/api/index.php";');
+    return ["$top/router.php", "$top/home/kid"];
+};
+foreach (['home/kid/snowday-app' => 200, 'home/kid/domains/site/snowday-app' => 200, 'home/snowday-app' => 503, 'snowday-app' => 503] as $app => $want) {
+    [$router, $home] = $host($app);
+    $at = test_server("$home/none", $router, ['SNOWDAY_CONFIG' => '', 'HOME' => $home]);
+    $r = http('GET', "$at/api/v1/health");
+    same($want, $r['status'], "code in $app: " . ($want === 200 ? 'found' : 'outside the account, not used'));
+    if ($want === 200) {
+        ok(isset($r['headers']['strict-transport-security']), 'with https headers');
+        same([403, 422], [http('POST', "$at/api/v1/client-errors", '{}')['status'], http('POST', "$at/api/v1/client-errors", '{}', ['Origin: https://game.example.test'])['status']],
+            'only the listed site address may post, whatever the Host says');
     }
-    @rmdir("$odd/logs");
-    @rmdir($odd);
-});
+}
+register_shutdown_function(static fn () => exec('rm -rf ' . escapeshellarg($odd)));
 
 finish();

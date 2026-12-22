@@ -26,6 +26,7 @@ final class RateLimiter
         'gift' => [[20, 86400]],                    // per class
         'export' => [[30, 3600]],
         'client_error' => [[60, 86400]],            // per device
+        'client_error_no' => [[200, 86400]],        // per network, reports that name no device
         'client_error_ip' => [[3000, 86400]],       // per network
     ];
 
@@ -69,6 +70,9 @@ final class RateLimiter
     public function network(string $ip): string
     {
         $raw = (string) @inet_pton($ip);
+        if (strlen($raw) === 16 && str_starts_with($raw, "\0\0\0\0\0\0\0\0\0\0\xff\xff")) {
+            $raw = substr($raw, 12);         // ::ffff:1.2.3.4 is the IPv4 address 1.2.3.4
+        }
         // One home or school owns a whole IPv6 /64 and can change the rest at will.
         return $this->secret('n', strlen($raw) === 16 ? substr($raw, 0, 8) : $raw);
     }
