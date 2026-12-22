@@ -50,8 +50,8 @@ CLOCK = r"""(function(){
 
 BOT = r"""(function(){
  const $=(i)=>document.getElementById(i),HK={sled:'SD_SLED_TEST',delivery:'SD_DELIVERY_TEST',skating:'SD_SKATE_TEST',snowball:'SD_SNOW_TEST',cocoa:'SD_COCOA_TEST',bakery:'SD_BAKERY_TEST',studio:'SD_STUDIO_TEST',fishing:'SD_FISH_TEST',snowman:'SD_SNOWMAN_TEST'};
- let seen=new Set(),asked={},last=0,n=0,cardAt=0,notes=0,noteOpen=false,refreshers=0,practice=null;
- const ask=(q)=>{if(q&&q.skill&&!seen.has(q)){seen.add(q);asked[q.skill]=(asked[q.skill]||0)+1;n++;
+ let seen=new Set(),asked={},last=0,n=0,cardAt=0,notes=0,noteOpen=false,refreshers=0,practice=null,curQ=null,allRight=false;
+ const ask=(q)=>{if(q&&q.skill&&!seen.has(q)){seen.add(q);curQ=q;asked[q.skill]=(asked[q.skill]||0)+1;n++;
   const s=n%3===0?'wrong':'right';['sled','delivery','skating'].forEach(g=>{if(window[HK[g]])window[HK[g]].steer=s});if(window.SD_COCOA_TEST)SD_COCOA_TEST.auto=n%3===0?'wrong':true}};
  window.__setup=function(){
   const w=SD.Whiteboard.setQuestion;SD.Whiteboard.setQuestion=function(q){ask(q);return w.apply(this,arguments)};
@@ -70,7 +70,7 @@ BOT = r"""(function(){
   if(none&&!noteOpen)notes++;noteOpen=none;
   if(SD.Whiteboard.isOpen&&SD.Whiteboard.isOpen()){SD.Whiteboard.close();return}   // the board opens itself after misses and pauses the game
   if($('qCard').classList.contains('open')){if(!cardAt)cardAt=t;else if(t-cardAt>1){
-    const nb=$('qNext');if(!nb.hidden)nb.click();else{const b=[...document.querySelectorAll('#qAnswers .ans:not(:disabled)')];if(b.length&&!document.querySelector('#qAnswers .right')){b[n%b.length].click();cardAt=t}}}return}
+    const nb=$('qNext');if(!nb.hidden)nb.click();else{const b=[...document.querySelectorAll('#qAnswers .ans:not(:disabled)')];if(b.length&&!document.querySelector('#qAnswers .right')){const a=allRight&&curQ&&curQ.answers.find(x=>x.correct);(a&&a.el||b[n%b.length]).click();cardAt=t}}}return}
   cardAt=0;
   if(!$('results').hidden){$('resGo').click();return}
   const g=SD.Games.current();
@@ -82,7 +82,8 @@ BOT = r"""(function(){
  /* one play through SD.App.startGame, back to town */
  window.__play=async function(g,refresher){
   const mine=window[HK[g]]={auto:true,time:1,tier:'bunny',steer:'right'};asked={};notes=0;n=0;refreshers=0;const t0=__vt();
-  SD.Remediation.clearPending();if(refresher)SD.save.player.pendingRemediation={skillId:refresher,grade:SD.save.player.grade};
+  SD.Remediation.clearPending();SD.save.player.skillStreaks={};allRight=!!refresher;   // five misses would replace the waiting refresher
+  if(refresher)SD.save.player.pendingRemediation={skillId:refresher,grade:SD.save.player.grade};
   const until=(f,s)=>new Promise(r=>{const a=__vt(),i=setInterval(()=>{if(f()||__vt()-a>s){clearInterval(i);r(!!f())}},100)});
   await until(()=>SD.App.mode==='hub',30);SD.App.startGame(g);await until(()=>SD.Games.running(),30);
   const ok=await until(()=>!SD.Games.running()&&SD.App.mode==='hub',900);
@@ -161,7 +162,7 @@ def main():
                   + (f"  teacher note {r['notes']}" if r["notes"] else "") + (f"  {sorted(r['off'])}" if r["off"] else ""))
             if r["off"]: fails.append(f"{g}: switched-off skills asked ({name})")
             if on and not r["on"]: fails.append(f"{g}: asked nothing ({name})")
-            if wait and bool(r["refreshers"]) != (wait in on): fails.append(f"{g}: refresher shown {r['refreshers']} times ({name})")
+            if wait and r["refreshers"] != int(wait in on): fails.append(f"{g}: refresher shown {r['refreshers']} times ({name})")
             if not on and not r["notes"]: fails.append(f"{g}: no teacher note with every skill off")
     print("\n" + ("PASS" if not fails else "FAIL"))
     for f in fails[:40]: print("  -", f)
