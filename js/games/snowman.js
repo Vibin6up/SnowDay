@@ -599,7 +599,11 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
       pushOutProps(p, b.r * 0.8);
       axis.set(mz, 0, -mx).normalize(); q.setFromAxisAngle(axis, step / b.r); b.mesh.quaternion.premultiply(q);
       if (b.r < RMAX) {
-        const was = b.r, below = under(); b.r = Math.min(RMAX, b.r + step * GROW); b.mesh.scale.setScalar(b.r); p.y = b.r * 0.95;
+        const was = b.r, below = under();
+        // A ball that fits stops at the biggest size that fits while it is being dragged or is bound for the stand,
+        // so it can't outgrow the stack on the way. (A drag counts from the start: its end point isn't known yet.)
+        const held = below && was <= maxFit(below) && (dragging || b.stackOnArrive || inZone(target.x, target.z));
+        b.r = Math.min(held ? maxFit(below) : RMAX, b.r + step * GROW); b.mesh.scale.setScalar(b.r); p.y = b.r * 0.95;
         const fit = fitOf(b.r, below);
         if (fit !== fitOf(was, below) || (!below && was < MIN_STACK && b.r >= MIN_STACK)) rollActions();
         if (fit > 0 && !b.warned) { b.warned = true; sfx("bump"); ctx.banner("Now it’s too big. Tap Squish!", 3000, true); }
@@ -990,7 +994,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     const stars = Math.max(nDeco >= 2 ? 2 : 1, 1 + (balls.length >= 3 ? 1 : 0) + (nDeco >= 3 ? 1 : 0));
     const lines = [`You built a snowman with ${balls.length} snowballs.`, `${nDeco} decoration${nDeco === 1 ? "" : "s"}: +${decoCoins} coin${decoCoins === 1 ? "" : "s"}`, `${correct} of ${total} answers right: +${correct} coin${correct === 1 ? "" : "s"}`];
     if (themeMatched) lines.push(`${theme.icon} ${theme.name} Style Bonus: +${STYLE_BONUS} coins!`);
-    if (stars < 3) lines.push(balls.length < 3 && nDeco < 3 ? "3 snowballs + 3 decorations = 3 stars!" : balls.length < 3 ? "Stack 3 snowballs for 3 stars!" : "3 decorations = 3 stars!");
+    if (stars < 3) lines.push(balls.length < 3 && nDeco < 3 ? "3 snowballs + 3 decorations = more stars!" : balls.length < 3 ? "Stack 3 snowballs for more stars!" : "3 decorations = more stars!");
     const totalCoins = decoCoins + correct + styleBonus;
     cheerT = setInterval(() => { try { kid.react("cheer", { hold: true }); } catch (e) { /* kid gone */ } }, 2400);
     const fin = ctx.finish({ title: `${name} is ready!`, lines, coins: totalCoins, score: totalCoins, stars, camera: false });
