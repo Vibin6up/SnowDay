@@ -3,7 +3,7 @@
 
   python3 legal/check_legal.py                          documents and links only
   python3 legal/check_legal.py server/migrations/*.sql  also: every stored column is in the data list, and the reverse
-  python3 legal/check_legal.py --final ...              also fail while blanks or draft boxes remain on the public pages
+  python3 legal/check_legal.py --final ...              also fail while blanks, draft boxes or noindex remain on the public pages
 
 data-columns.csv ties each database column to a numbered line of data-list.html. When a migration adds a column,
 add a row there, and a line on the page if it is a new kind of information. A .md file with ```sql blocks also works.
@@ -21,7 +21,7 @@ NOT_COLUMNS = {"PRIMARY", "UNIQUE", "KEY", "INDEX", "CONSTRAINT", "FOREIGN", "CH
 
 
 def sql_columns(text):
-    """(table, column) for every CREATE TABLE and simple ALTER TABLE ... ADD COLUMN."""
+    """(table, column) for every CREATE TABLE and ALTER TABLE ... ADD [COLUMN]."""
     if "```sql" in text:
         text = "\n".join(re.findall(r"```sql\n(.*?)```", text, re.S))
     text = re.sub(r"--[^\n]*", "", text)
@@ -34,7 +34,10 @@ def sql_columns(text):
             if w and w[1].upper() not in NOT_COLUMNS:
                 out.append((m[1], w[1]))
     for m in re.finditer(r"ALTER TABLE\s+`?(\w+)`?(.*?);", text, re.S | re.I):
-        out += [(m[1], c) for c in re.findall(r"ADD COLUMN\s+(?:IF NOT EXISTS\s+)?`?(\w+)", m[2], re.I)]
+        # COLUMN is optional in MySQL: "ADD x INT" adds a column too. "ADD KEY ..." and the like do not.
+        for c in re.findall(r"\bADD\s+(?:COLUMN\s+)?(?:IF NOT EXISTS\s+)?`?(\w+)", m[2], re.I):
+            if c.upper() not in NOT_COLUMNS | {"SPATIAL", "PARTITION"}:
+                out.append((m[1], c))
     return out
 
 
@@ -49,6 +52,8 @@ def main(args):
         blanks = re.findall(r"<mark>\[[^\]]+\]</mark>", t)
         if final and name in PUBLIC and (drafted or blanks):
             bad.append(f"{name}: still a draft ({len(blanks)} blanks)")
+        if final and name in PUBLIC and "noindex" in t:
+            bad.append(f"{name}: still hidden from search engines (noindex)")
         if not final and not drafted:
             bad.append(f"{name}: draft notice missing")
         if re.search(r"\[[A-Z]", re.sub(r"<mark>.*?</mark>", "", t)):
