@@ -33,3 +33,18 @@ Rules: change nothing in the game repo. No subagents. Never write a real email a
   then. Rewriting public git history is an owner choice (default: no rewrite).
 - R13 Pilot (D18, D59): Michael's class plus 1-2 other teachers' classes from Jan 4, 2027 if sign-in works and the
   school has approved in writing. The pilot slice includes the teacher-code flow.
+- R14 Grade chip (owner decision D60, replaces the earlier ruling): **remove the grade chip from the student's
+  screen.** Appearance grade is a teacher-side control: joining with a class code forces the class default
+  appearance grade; the teacher can change it per student afterwards. No grade, level or subject label is shown
+  to students anywhere.
+- R15 Where plans disagree with no ruling, the review list (`21-REVIEW-BULLETS.md`, section 22) lists the choice
+  with a default; the master plan uses the same defaults.
+- R16 Standalone offline version (owner decision D61): add a **final stage S7, after S6**, "Standalone offline
+  edition": a downloadable build with a local database in place of the server, a parent password that gates the
+  dashboard, the same controls and reports, no Google sign-in, no live multiplayer. It is built only when the game
+  is done. What must happen EARLY so S7 is an add-on and not a rewrite: the game's account/sync layer (`SD.Net`)
+  and the dashboard app talk to the server through one documented interface with a swappable back end (remote
+  PHP/MySQL now; local database later); the dashboard needs no server-rendered pages; content (question bank,
+  voice clips, art) is packaged in versioned bundles that can be shipped inside a download. Name the S2 packages
+  that carry this constraint and add S7 packages (owner: P for the local back end and parent gate, F for
+  packaging and updates, L for content/voice packs, Q for testing on the target systems).

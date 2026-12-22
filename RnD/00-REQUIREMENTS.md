@@ -86,3 +86,9 @@ play, architecture, and anything else.
   download cost), so kids hear recorded clips plus the browser's own voice. Michael wants the "100x" result, so the
   plan must decide how to deliver the best read-aloud voice affordably (smaller/quantized model, pre-rendered audio
   for the fixed text, lazy download after first play, cache once per device, CDN, server-side rendering of clips).
+
+## F. Added by Michael (12-22, after the audits): standalone offline version
+- At the very end of the process, when the game is done: a standalone, locally downloadable version that
+  homeschool parents and remote schools can use offline. No Google sign-in. It creates its own local database.
+  The parent creates a password that hides the dashboard; the child plays offline at home; the parent still has
+  full control. (Decision D61.)
