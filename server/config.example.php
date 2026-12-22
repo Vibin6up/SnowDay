@@ -1,0 +1,20 @@
+<?php
+/* Snow Day server config: the shape, with fake values. Safe to publish; never put a real value here.
+   Production: copy to ~/snowday-private/config.php (above the web root, file mode 600) and fill it in there.
+   Local: server/dev.py writes one from this file, with random passwords, outside the repo. */
+return [
+    'env' => 'production',                 // local | staging | production. Test sign-ins and seed data need "local"
+    'db' => [
+        'dsn' => 'mysql:host=localhost;dbname=CHANGE_ME;charset=utf8mb4',
+        'user' => 'CHANGE_ME_app',         // data rights only: SELECT, INSERT, UPDATE, DELETE
+        'password' => 'CHANGE_ME',
+        'migrate_user' => 'CHANGE_ME_migrate',   // schema rights; used only by bin/migrate.php and bin/seed.php
+        'migrate_password' => 'CHANGE_ME',
+    ],
+    'owner_email' => 'owner@example.test',
+    'email_pepper' => 'CHANGE_ME',         // 32+ random characters. Generate once and keep a copy: changing it orphans the stored email hashes
+    'ip_pepper' => 'CHANGE_ME',
+    'csrf_key' => 'CHANGE_ME',
+    'google_client_id' => 'CHANGE_ME.apps.googleusercontent.com',
+    'cookie' => ['secure' => true],        // false only for http://localhost
+];
