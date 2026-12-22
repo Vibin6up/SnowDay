@@ -1,0 +1,4 @@
+{"w":1366,"h":768,"outDir":"shots/review/audit-08","steps":[{"waitFor":"window.SD&&SD.Q&&SD.Q.realSkills().length>70","timeout":20000},
+{"log":"SD.Q.realSkills().length+' '+['m','e'].map(k=>SD.Q.realSkills().filter(s=>s.id[0]==k).length)"},
+{"log":"[1,2,3,4,5].map(g=>['math','ela'].map(s=>{const l=SD.Q.realSkills().filter(k=>k.subject==s&&k.grades.includes(g));return g+s+':'+l.length+'/'+l.filter(k=>k.inWorld).length})).join(' ')"},
+{"log":"Object.keys(SD.Lessons.ALL).length"}]}

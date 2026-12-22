@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><body><script>window.__sdlog=[];console.error=(...a)=>__sdlog.push("[PAGE ERROR]"+a.map(x=>x&&x.stack||x).join(" ").slice(0,900));</script>
+<script src="/snow-day/lib/three.min.js"></script><script src="/snow-day/lib/GLTFLoader.js"></script><script src="meshopt_mini.js"></script><script src="avatar.js"></script><script src="styles.js"></script><script>
+window.bench=async function(){ const n=()=>performance.now(),o={}; let t=n(); await Avatar.load("/RnD/prototypes/15-art-pipeline/out/",["kid_base","hair_sweep","hair_puffs","hair_afro","headwear","devices","wheelchair","props","fox"]); o.load_decode_all_ms=n()-t;
+ const M=new THREE.MeshBasicMaterial({skinning:true}),K=Styles.KB,A=[K.concat(["hair_puffs/band","headwear/earmuffspuffs"]),K.concat(["hair_afro/cap","headwear/beanie"]),K.concat(["hair_sweep/open","devices/ci_Lsweep","devices/ci_Rsweep"])];
+ t=n(); let a=Avatar.build(Styles.MIA,3,A[0],M,M); o.build_first_ms=n()-t; o.tris=a.tris; o.verts=a.body.geometry.attributes.position.count; o.bytes=Object.values(a.body.geometry.attributes).reduce((s,x)=>s+x.array.byteLength,0)+a.body.geometry.index.array.byteLength;
+ for(let i=0;i<20;i++)Avatar.build(Styles.MIA,1+i%5,A[i%3],M,M); t=n(); for(let i=0;i<30;i++)Avatar.build(Styles.MIA,1+i%5,A[i%3],M,M); o.build_avg_ms=(n()-t)/30;
+ const mx=new THREE.AnimationMixer(a.root);mx.clipAction(Avatar.clip("walk")).play(); t=n(); for(let i=0;i<2000;i++){mx.update(1/60);a.root.updateMatrixWorld(true);a.sk.update();} o.anim_update_ms=(n()-t)/2000;
+ t=n(); for(let i=0;i<20;i++)["props/pine","props/bench","props/lamp"].forEach(x=>Avatar.merge([x],[],0)); o.prop_merge_ms=(n()-t)/60; return Object.fromEntries(Object.entries(o).map(([k,v])=>[k,+v.toFixed(3)])); };
+window.READY=1;
+</script>

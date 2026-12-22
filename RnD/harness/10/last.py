@@ -1,0 +1,8 @@
+from lib import *
+st=[{"eval":"SD.Town.test.walkTo([-4.6,-42.7])"},{"waitFor":"vis('yardSpotModal')","timeout":15000},{"wait":400},{"shot":"y1-chooser.jpg"},{"log":"Array.from(document.querySelectorAll('#ysGrid .shop-name')).map(e=>e.textContent).join('/')"},
+{"eval":"Array.from(document.querySelectorAll('#ysGrid button')).find(b=>/Snowman/.test(b.textContent)).click()"},{"wait":600},{"log":"JSON.stringify(SD.save.player.porch.spots)"},{"shot":"y2-placed.jpg"},
+{"eval":"SD.Town.test.place(-4.6,-38,3.14);SD.UI.openYardSpot('lawnRight','Right Front Lawn',()=>{})"},{"wait":300},{"eval":"Array.from(document.querySelectorAll('#ysGrid button')).find(b=>/Snowman/.test(b.textContent)).click()"},{"wait":300},{"log":"'same item twice: '+JSON.stringify(SD.save.player.porch.spots)"},
+{"eval":"document.getElementById('mapBtn').click()"},{"wait":600},{"shot":"m1-map.jpg"},{"log":"Array.from(document.querySelectorAll('.tm-spot')).map(b=>{const r=b.getBoundingClientRect();return Math.round(r.width)+'x'+Math.round(r.height)}).join(' ')"},{"eval":"document.getElementById('tmClose').click()"},
+{"eval":"window.r0=JSON.stringify(SD.App.roamState().sec);document.getElementById('homeBtn').click()"},{"waitFor":"SD.App.mode==='title'","timeout":15000},{"wait":1500},{"eval":"document.querySelector('#playerGrid button').click()"},{"waitFor":"SD.App.mode==='hub'","timeout":15000},{"wait":800},{"log":"'roam before title '+r0+' after '+SD.App.roamState().sec"},
+{"log":"JSON.stringify([SD.Town.test.state().x,SD.Town.test.state().z])"}]
+run("last",st,seed(coins=30,owned=["porch:yard:inf_snowman"]),nor=False)

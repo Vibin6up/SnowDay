@@ -1,0 +1,1 @@
+for p in $(pgrep -f chromedriver-linux64/chromedriver); do if [ "$(readlink /proc/$p/cwd)" = /tmp/claude-1000/s/487352783984/scratchpad/05 ]; then c=$(pgrep -P $p); kill $p $c 2>/dev/null; echo killed $p; fi; done

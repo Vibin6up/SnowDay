@@ -1,0 +1,13 @@
+eval: "{\"kind\":\"idle\",\"n\":3,\"correct\":0,\"c\":0,\"t\":131.8,\"h\":0,\"b\":0,\"tg\":0,\"tk\":29.3,\"bl\":0,\"st\":1,\"cpmQ\":0}"
+eval: "{\"kind\":\"idle\",\"n\":3,\"correct\":5,\"c\":5,\"t\":231.8,\"h\":0,\"b\":0,\"tg\":0,\"tk\":90.3,\"bl\":0,\"st\":1,\"cpmQ\":1}"
+eval: "{\"kind\":\"weak\",\"n\":3,\"correct\":2,\"c\":10.7,\"t\":173.1,\"h\":12,\"b\":7.3,\"tg\":3,\"tk\":46,\"bl\":6,\"st\":4.7,\"cpmQ\":2.6}"
+eval: "{\"kind\":\"avg\",\"n\":3,\"correct\":4,\"c\":26.3,\"t\":215.3,\"h\":31.7,\"b\":17.3,\"tg\":6.7,\"tk\":61.3,\"bl\":9,\"st\":5,\"cpmQ\":5.5}"
+eval: "{\"kind\":\"strong\",\"n\":3,\"correct\":5,\"c\":36.7,\"t\":236.8,\"h\":45,\"b\":21.3,\"tg\":9.3,\"tk\":70,\"bl\":9.3,\"st\":5,\"cpmQ\":7.2}"
+eval: "{\"kind\":\"space\",\"n\":3,\"correct\":5,\"c\":36.7,\"t\":236.8,\"h\":45.3,\"b\":19.3,\"tg\":9.3,\"tk\":70.3,\"bl\":7.3,\"st\":5,\"cpmQ\":7.2}"
+eval: "{\"kind\":\"mash\",\"n\":3,\"correct\":5,\"c\":34.3,\"t\":236.4,\"h\":44.3,\"b\":16,\"tg\":7.3,\"tk\":73.7,\"bl\":8,\"st\":5,\"cpmQ\":6.7}"
+eval: "{\"kind\":\"mash\",\"n\":3,\"correct\":0,\"c\":14.7,\"t\":134.1,\"h\":23,\"b\":6.7,\"tg\":3.3,\"tk\":22,\"bl\":6,\"st\":5,\"cpmQ\":4.3}"
+eval: "{\"n\":4,\"bad\":0,\"coins\":4.5,\"min\":2,\"max\":6,\"t\":84,\"offered\":0,\"cpm\":3.2,\"flakes\":1.3,\"tricks\":0,\"right\":2.3}{\"phase\":\"finish\",\"roundState\":\"between\",\"round\":6,\"total\":6,\"right\":1,\"stars\":2,\"streak\":0,\"bestStreak\":1,\"coins\":2,\"x\":-7.36,\"z\":2.6,\"speed\":0}"
+eval: "{\"n\":4,\"bad\":0,\"coins\":22.5,\"min\":20,\"max\":26,\"t\":66,\"offered\":0,\"cpm\":20.5,\"flakes\":44.8,\"tricks\":0,\"right\":3.8}{\"phase\":\"finish\",\"roundState\":\"between\",\"round\":6,\"total\":6,\"right\":5,\"stars\":47,\"streak\":3,\"bestStreak\":3,\"coins\":26,\"x\":5.98,\"z\":-9.03,\"speed\":0}"
+eval: "{\"n\":4,\"bad\":0,\"coins\":19,\"min\":15,\"max\":25,\"t\":51,\"offered\":0,\"cpm\":22.6,\"flakes\":30,\"tricks\":0,\"right\":4}{\"phase\":\"finish\",\"roundState\":\"between\",\"round\":6,\"total\":6,\"right\":3,\"stars\":32,\"streak\":1,\"bestStreak\":1,\"coins\":16,\"x\":-2.26,\"z\":9.47,\"speed\":0}"
+eval: "{\"spawned\":0,\"t\":173.3,\"coins\":57,\"asks\":6,\"recs\":6,\"title\":\"Nice Skating!\",\"lines\":\"Right gates: 1 of 6 | Ice Stars collected: 167 | Coins earned: 57\",\"stars\":1}{\"phase\":\"finish\",\"roundState\":\"between\",\"round\":6,\"total\":6,\"right\":1,\"stars\":167,\"streak\":0,\"bestStreak\":1,\"coins\":57,\"x\":5.47,\"z\":-3.6,\"speed\":0}"
+

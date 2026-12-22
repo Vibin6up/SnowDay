@@ -1,0 +1,14 @@
+from mk import *
+js1="""(()=>{const Q=SD.Q,rows=[],S={stem:new Set(),ch:new Set(),ex:new Set()},T={stem:new Set(),ch:new Set(),ex:new Set()};const words=new Set();let man=0;
+const strip=h=>{const d=document.createElement('div');d.innerHTML=String(h||'');return d.textContent.trim()};const mask=s=>s.replace(/\\d+([.,]\\d+)?/g,'#');
+const per={};Q.realSkills().forEach(s=>s.grades.forEach(g=>{const st=new Set(),tm=new Set(),ch=new Set();const N=500;let late=0;for(let i=0;i<N;i++){const q=Q.fromSkill(s.id,g);if(!q)continue;const a=q.speak||q.title,e='Not quite. '+(q.explainSay||strip(q.explain));if(i>=N/2&&!st.has(a))late++;st.add(a);tm.add(mask(a));S.stem.add(a);T.stem.add(mask(a));S.ex.add(e);T.ex.add(mask(e));if(q.speakChoices!==false)q.answers.forEach(x=>{const c=Q.choiceSay(x);ch.add(c);S.ch.add(c);T.ch.add(mask(c))});a.toLowerCase().match(/[a-z']+/g)?.forEach(w=>words.add(w));}
+per[s.id+'/g'+g]=[s.subject,st.size,tm.size,ch.size,Math.round(200*late/N)];}));
+window.__S=S;window.__T=T;const ch=x=>{let n=0;x.forEach(s=>n+=s.length);return n};const o=[];
+['stem','ch','ex'].forEach(k=>o.push(k+' distinct '+S[k].size+' chars '+ch(S[k])+' | masked templates '+T[k].size+' chars '+ch(T[k])));
+for(const sub of ['math','ela']){const e=Object.entries(per).filter(x=>x[1][0]===sub);o.push(sub+' skill-grades '+e.length+' stems '+e.reduce((a,x)=>a+x[1][1],0)+' tmpl '+e.reduce((a,x)=>a+x[1][2],0)+'; saturated(late<5%): '+e.filter(x=>x[1][4]<5).length);o.push(e.map(x=>x[0]+':'+x[1].slice(1).join('/')).join(' '));}
+o.push('distinct stem words '+words.size);return o.join('\\n')})()"""
+js2="""(()=>{const o=[];const sm=(a,n)=>{const v=[...a];const r=[];for(let i=0;i<n;i++)r.push(v[Math.floor(i*v.length/n)]);return r.join(' || ')};o.push('STEMS '+sm(__S.stem,30));o.push('CH '+sm(__S.ch,60));o.push('EX '+sm(__S.ex,14));
+const all=[...__S.stem,...__S.ch,...__S.ex];const bad={};[...all].forEach(s=>{(s.match(/[^\\x20-\\x7e]|[<>=+*\\/$%_()\\[\\]{}|~^&#]/g)||[]).forEach(c=>{(bad[c]=bad[c]||[]);if(bad[c].length<2)bad[c].push(s.slice(0,90));bad[c].n=(bad[c].n||0)+1})});o.push('SYMS '+Object.entries(bad).map(([c,v])=>c+' U+'+c.charCodeAt(0).toString(16)+' x'+v.n+': '+v.join(' // ')).join('\\n'));return o.join('\\n')})()"""
+js3="""(()=>['7 − 3','−4','1/2 + 1/4','3 1/2','1,234','12,000 + 5','$4.25','$0.75','6 cm','3 in.','12 ft²','90°','0.05','2:05','3:00 PM','10-4','n + 5 = 12','A: 1/4 cup','Dr. Snow','5 × (3 + 2)','___ + 4 = 9','? + 4 = 9','lead','They read it yesterday.','½','1/12','2/3','well-known','100%','1000000','4 R 2','10 - 4 = 6','Room 12B'].map(s=>s+' -> '+SD.G2P.normalize(s)).join('\\n'))()"""
+js4="""(()=>{const A=SD.A;return 'voices in headless: '+speechSynthesis.getVoices().length+' ctx '+A.ctx.state+' '+A.ctx.sampleRate+' base '+A.ctx.baseLatency})()"""
+cfg([{"log":x} for x in(js1,js2,js3,js4)],'f')

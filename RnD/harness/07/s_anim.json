@@ -1,0 +1,13 @@
+[{"eval":"SD.save.settings.skills=SD.save.settings.skills||{};SD.Q.realSkills().forEach(function(s){SD.save.settings.skills[s.id]=(s.id==='m5_mult')});SD.A.on=false;1"},
+ {"eval":"SD.App.startGame('bakery')"},
+ {"waitFor":"SD.Q.isOpen()","timeout":30000},{"wait":1000},
+ {"eval":"window.__p=SD.Whiteboard.animateMultSolution(34,27,'×',{noSpeak:true});1"},{"wait":9000},
+ {"shot":"anim-mult-34x27-card.jpg"},
+ {"log":"[R('mathBoard'),R('mbCanvas'),SD.Whiteboard.isAnimating(),document.getElementById('qTitle').textContent].join(' | ')"},
+ {"eval":"window.__p=SD.Whiteboard.animateMultSolution(742,24,'÷',{noSpeak:true});1"},{"wait":7000},
+ {"shot":"anim-div-742d24-card.jpg"},
+ {"eval":"window.__p=SD.Whiteboard.animateMultSolution(97,4,'÷',{noSpeak:true});1"},{"wait":6000},
+ {"shot":"anim-div-97d4-card.jpg"},
+ {"eval":"window.__p=SD.Whiteboard.animateMultSolution(3058,7,'×',{noSpeak:true});1"},{"wait":7000},
+ {"shot":"anim-mult-3058x7-card.jpg"}
+]

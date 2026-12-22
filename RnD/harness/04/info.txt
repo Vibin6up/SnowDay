@@ -1,0 +1,13 @@
+pq(1) = "{\"math\":\"4of7 words med 5 p90 8 max 8 ans 3.0\",\"ela\":\"7of8 words med 5 p90 8 max 10 ans 3.0\"}"
+pq(2) = "{\"math\":\"8of10 words med 5 p90 9 max 9 ans 3.0\",\"ela\":\"9of13 words med 6 p90 10 max 10 ans 3.0\"}"
+pq(3) = "{\"math\":\"5of9 words med 5 p90 8 max 9 ans 4.0\",\"ela\":\"6of12 words med 6 p90 8 max 10 ans 3.6\"}"
+pq(4) = "{\"math\":\"11of15 words med 5 p90 7 max 9 ans 3.9\",\"ela\":\"6of13 words med 6 p90 8 max 10 ans 3.5\"}"
+pq(5) = "{\"math\":\"11of13 words med 5 p90 7 max 9 ans 4.0\",\"ela\":\"6of16 words med 6 p90 9 max 11 ans 3.5\"}"
+I() = "84/182265/226/49 b:actions 0,0,0,0 banner 351,82,665,86"
+I() = "30/94974/218/47 b:actions 0,0,0,0 banner 422,82,521,86"
+I() = "69/119151/288/48 b:actions 0,0,0,0 banner 461,86,444,86"
+I() = "43/102531/305/49 b:actions 0,0,0,0 banner 377,82,613,70"
+I() = "50/67654/333/53 b:actions 575,680,216,70 banner 355,96,656,86"
+'active '+(document.activeElement.id||document.activeElement.textContent)+' actions '+document.querySelector('#actions').textContent+' recs '+RC.length+' confirm '+!document.getElementById('confirm').hidden+' mode '+SD.App.mode = "active \n\n\n\n\nTap the fish with the right answer!\n\n\n\n  Snow Day can\u2019t start\n  This computer couldn\u2019t load the 3D graphics. Check the internet connec...
+shot: shots/review/audit-04/fish-4-keys.jpg
+

@@ -1,0 +1,18 @@
+[{"eval":"SD.App.startGame('studio')"},
+ {"waitFor":"SD.Q.isOpen()","timeout":20000},{"wait":1200},
+ {"shot":"card-studio-g3.jpg"},
+ {"log":"[R('qCard'),R('qTitle'),R('qBody'),R('qAnswers'),R('qBoardBtn'),R('qHear'),R('#qAnswers .ans'),R('#qAnswers .ans-say'),document.getElementById('qTitle').textContent, SD.E.paused].join(' | ')"},
+ {"eval":"document.getElementById('qBoardBtn').click()"},{"wait":900},
+ {"shot":"card-studio-g3-board.jpg"},
+ {"log":"[R('mathBoard'),R('mbCanvas'),R('qCard'),R('.mb-bar'),R('#mbDone'),R('.mb-col'),R('#mbClose'),R('banner'),SD.E.paused,SD.Whiteboard.isOpen(),JSON.stringify(SD.Whiteboard.parseVerticalMath({title:document.getElementById('qTitle').textContent}))].join(' | ')"},
+ {"drag":[[400,150],[520,220]],"steps":10,"stepMs":20},
+ {"drag":[[560,140],[560,240]],"steps":10,"stepMs":20},
+ {"wait":300},{"shot":"card-studio-g3-board-ink.jpg"},
+ {"eval":"document.getElementById('mbDone').click()"},{"wait":400},
+ {"eval":"document.getElementById('qBoardBtn').click()"},{"wait":700},
+ {"shot":"card-studio-g3-board-reopen.jpg"},
+ {"log":"[R('mathBoard'),SD.Whiteboard.isOpen()].join(' | ')"},
+ {"eval":"Array.from(document.querySelectorAll('#qAnswers .ans')).find(b=>!b.disabled).click()"},{"wait":2600},
+ {"shot":"card-studio-g3-after-answer.jpg"},
+ {"log":"[R('mathBoard'),SD.Whiteboard.isOpen(),R('qNext'),document.getElementById('qFeed').textContent,document.getElementById('qTitle').textContent].join(' | ')"}
+]

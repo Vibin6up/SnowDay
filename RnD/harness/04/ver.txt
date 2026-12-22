@@ -1,0 +1,27 @@
+JSON.stringify(SD.E.renderer.info.memory)+' heap '+Math.round(performance.memory.usedJSHeapSize/1e6) = "{\"geometries\":194,\"textures\":37} heap 56"
+shot: shots/review/audit-04/snow-5-quiz.jpg
+'HUD coins before quiz answer: '+(SD.save.player.coins-C0)+' state '+JSON.stringify(SD_SNOW_TEST.state) = "HUD coins before quiz answer: 0 state {\"phase\":\"quiz\",\"time\":0,\"hits\":0,\"taken\":0,\"blocked\":3,\"ammo\":0,\"duck\":false,\"blocksLeft\":0,\"correct\":0,\"total\":0,\"bonusSecs\":0,\"calm\":false,\"streak\":0,\"bestStreak\":0,\"megaReady\":false,\"bonusPts\":0,\"targetsHit\":0,\"...
+eval: true
+'space clicks='+CK = "space clicks=0"
+eval: "a prevented true space prevented true"
+shot: shots/review/audit-04/snow-6-bonus.jpg
+'before quit: hits '+SD_SNOW_TEST.state.hits+' correct '+SD_SNOW_TEST.state.correct+' targets '+SD_SNOW_TEST.state.targetsHit+' coins gained '+(SD.save.player.coins-C0) = "before quit: hits 0 correct 2 targets 0 coins gained 0"
+shot: shots/review/audit-04/quit-confirm.jpg
+'after quit coins gained '+(SD.save.player.coins-C0) = "after quit coins gained 0"
+JSON.stringify(SD.E.renderer.info.memory)+' heap '+Math.round(performance.memory.usedJSHeapSize/1e6) = "{\"geometries\":250,\"textures\":51} heap 136"
+shot: shots/review/audit-04/snow-7-results.jpg
+document.querySelector('#results').innerText.replace(/\n+/g,' | ') = "Nice snowball fight! | Hits: 0 (3 hits = 2 stars) | Questions right: 2 of 5 | Bonus round: 60 seconds | Snowballs blocked by your fort: 8 | +20 | \u00a0coins | Back outside"
+shot: shots/review/audit-04/sled-5-right.jpg
+HC[0]+' >> '+document.querySelector('#hud').innerText.replace(/\n+/g,' ')+' banner '+BN.slice(-2).join(' / ') = "Maya \u2b50 Grade 3 \u00b7 Both 5,020 >> Maya \ud83c\udfc2 Peak \ud83d\udea9 1/5 \u2744\ufe0f 0 5,050 banner What is 7 \u00d7 2? / Nice! \u2713 14  \u2b50 +3"
+shot: shots/review/audit-04/sled-6-results.jpg
+document.querySelector('#results').innerText.replace(/\n+/g,' | ') = "Super snowboarding! | \ud83c\udfc2 Slope: Avalanche Peak | Right gates: 5 of 5 | Best streak: 5 in a row | Jump tricks: 2 | Snowflakes caught: 22 | +230 | \u00a0coins | Back outside"
+JSON.stringify(SD.E.renderer.info.memory)+' heap '+Math.round(performance.memory.usedJSHeapSize/1e6) = "{\"geometries\":265,\"textures\":74} heap 77"
+TC.join(',') = "\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\u26a150%,\...
+JSON.stringify(SD.E.renderer.info.memory)+' heap '+Math.round(performance.memory.usedJSHeapSize/1e6) = "{\"geometries\":282,\"textures\":74} heap 72"
+shot: shots/review/audit-04/fish-2-bite.jpg
+JSON.stringify(SD_FISH_TEST.state) = "{\"phase\":\"bite\",\"round\":1,\"caught\":0,\"coins\":0,\"streak\":0,\"bestStreak\":0,\"charCaught\":0,\"bites\":2}"
+shot: shots/review/audit-04/fish-3-wrong.jpg
+JSON.stringify(SD.E.renderer.info.memory)+' heap '+Math.round(performance.memory.usedJSHeapSize/1e6) = "{\"geometries\":299,\"textures\":75} heap 78"
+JSON.stringify(SD.E.renderer.info.memory)+' heap '+Math.round(performance.memory.usedJSHeapSize/1e6) = "{\"geometries\":316,\"textures\":77} heap 77"
+JSON.stringify(SD.E.renderer.info.memory)+' heap '+Math.round(performance.memory.usedJSHeapSize/1e6) = "{\"geometries\":316,\"textures\":77} heap 82"
+

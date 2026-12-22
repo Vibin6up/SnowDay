@@ -1,0 +1,595 @@
+/* Snow Day: app flow. Title → (new player) → front door → the town (SD.Town; mode "hub") → mini-game → results → back at that game's entrance. */
+(function (SD) {
+  "use strict";
+  const U = SD.U, E = SD.E, UI = SD.UI, A = SD.A, $ = U.$;
+  if (!E.ok) { if ($("soundBtn")) $("soundBtn").hidden = true; $("noThree").hidden = false; return; }
+
+  SD.save.load();
+  if (!SD.save.canSave) $("saveNote").hidden = false;
+  let kid = null, mode = "title", lodgeShopOpen = false;
+  let roamSec = 0, roamPaused = false, roamChipOn = false, lastRoamCeil = -1;
+  let brainBoostPending = false, brainBoostStrict = false;
+  const isHidden = (id) => { const el = $(id); return !el || el.hidden; };
+  function cleanupAssistive() {
+    if (SD.Voice && SD.Voice.stop) SD.Voice.stop();
+    if (SD.Access && SD.Access.stopScan) SD.Access.stopScan();
+    if (SD.Whiteboard && SD.Whiteboard.close) SD.Whiteboard.close();
+    const ah = $("audioHub");
+    if (ah) ah.hidden = true;
+  }
+  /** SD.App.mode ("title" | "create" | "hub" | "closet" | "lodge" | "game"), SD.App.kid (the player's Kid, or null), SD.App.startGame(id). */
+  const App = { get mode() { return mode; }, get kid() { return kid; } };
+  SD.App = App;
+
+  function resetRoam() {
+    roamSec = 0; roamPaused = false; lastRoamCeil = -1;
+    if (roamChipOn) {
+      roamChipOn = false;
+      if (mode === "hub" || mode === "lodge") UI.chips(null);
+    }
+  }
+  function openRoamModal(isStrictRetry) {
+    const modal = $("roamModal"), box = $("roamGames");
+    if (!modal || !box || !modal.hidden) return;
+    const titleEl = $("roamTitle"), subEl = modal.querySelector(".roam-sub");
+    if (isStrictRetry) {
+      if (titleEl) titleEl.textContent = "Almost Back! 🧠❄️";
+      if (subEl) subEl.textContent = "Oops! You left early — pick another game, and this time complete the whole game to head back to the neighborhood!";
+    } else {
+      if (titleEl) titleEl.textContent = "Brain Boost Time! 🧠❄️";
+      if (subEl) subEl.textContent = "Time to practice a skill and earn more rewards! Pick a mini-game:";
+    }
+    const p = SD.save.player;
+    const all = SD.Games && SD.Games.list ? SD.Games.list() : [];
+    const unlocked = all.filter((g) => !SD.save.ownsGame || SD.save.ownsGame(g.id, p));
+    const list = unlocked.length ? unlocked : all;
+    box.innerHTML = "";
+    list.forEach((g) => {
+      const b = document.createElement("button");
+      b.className = "game-btn roam-game-btn";
+      b.innerHTML = `<span class="em" aria-hidden="true">${U.esc(g.icon || "❄️")}</span><span class="rg-name">${U.esc(g.name)}</span>`;
+      b.onclick = () => {
+        A.unlock(); A.sfx.tap();
+        brainBoostPending = true;
+        modal.hidden = true; E.paused = false;
+        if (mode === "lodge" && SD.Lodge) { SD.Lodge.exit(); mode = "hub"; }
+        startGame(g.id);
+      };
+      box.appendChild(b);
+    });
+    roamPaused = true; E.paused = true; modal.hidden = false;
+    if (A.sfx && A.sfx.chime) A.sfx.chime();
+    else if (A.sfx && A.sfx.pop) A.sfx.pop();
+    if (A.say) {
+      A.say(
+        isStrictRetry
+          ? "Oops! You left early. Pick another game, and this time complete the whole game to head back to the neighborhood!"
+          : "Brain boost time! Pick a mini-game to play.",
+        true
+      );
+    }
+  }
+  App.resetRoam = resetRoam;
+  App.triggerRoamModal = openRoamModal;
+  App.roamState = () => ({
+    sec: +roamSec.toFixed(1),
+    limit: +(SD.save.settings && SD.save.settings.roamLimit || 0),
+    open: !isHidden("roamModal"),
+    pending: brainBoostPending,
+    strict: brainBoostStrict
+  });
+
+  // The kid keeps breathing and reacting (hop, cheer, oops) while a question card holds game time still.
+  let lastT = performance.now();
+  E.onUpdate((dt) => {
+    const now = performance.now(), real = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    if (kid) kid.update(E.paused && SD.Q.isOpen() && !kid.goal ? real : dt);
+    if (mode === "hub" || mode === "lodge") {
+      const limit = +(SD.save.settings && SD.save.settings.roamLimit || 0);
+      const blindMode = !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
+      const noModal = isHidden("create") && isHidden("settings") && isHidden("accessModal") && isHidden("confirm") && isHidden("townMap") && isHidden("roamModal") && isHidden("audioHub") && isHidden("yardSpotModal");
+      const inIntro = !!(SD.Town && typeof SD.Town.isIntro === "function" && SD.Town.isIntro());
+      if (limit > 0 && !blindMode) {
+        if (!E.paused && !roamPaused && !lodgeShopOpen && noModal && !inIntro) {
+          roamSec += dt;
+          if (roamSec >= limit) { roamSec = limit; openRoamModal(); }
+        }
+        const rem = Math.max(0, limit - roamSec);
+        if (rem <= 45) {
+          const c = Math.ceil(rem);
+          if (!roamChipOn || c !== lastRoamCeil) {
+            roamChipOn = true; lastRoamCeil = c;
+            UI.chips([{ id: "roam", icon: "🧠", label: "Next game", value: UI.clock(rem), warn: rem <= 15 }]);
+          }
+        } else if (roamChipOn) {
+          roamChipOn = false; lastRoamCeil = -1; UI.chips(null);
+        }
+      } else if (roamChipOn) {
+        roamChipOn = false; lastRoamCeil = -1; UI.chips(null);
+      }
+    } else if (roamChipOn) {
+      roamChipOn = false; lastRoamCeil = -1;
+    }
+  });
+  // load the clear-digits font early so canvas text (signs, gates) can use it too
+  if (document.fonts && document.fonts.load) document.fonts.load('800 24px "SDDigits"', "0123456789").catch(() => {});
+  function lookForKid(look, p) {
+    if (!look || !look.suit || look.suit === "none") return look;
+    const v = p && SD.save && typeof SD.save.suitVariantOf === "function"
+      ? SD.save.suitVariantOf(look.suit, p)
+      : look.suitVariant;
+    return v ? Object.assign({}, look, { suitVariant: v }) : look;
+  }
+  function getKid(look, grade, p) {
+    const kLook = lookForKid(look, p);
+    if (!kid) kid = new SD.Kid.Kid(kLook);
+    else kid.setLook(kLook);
+    const g = grade != null ? grade : (SD.save.player && SD.save.player.grade) || 3;
+    if (typeof kid.setGrade === "function") kid.setGrade(g);
+    return kid;
+  }
+  /** Camera for the dress-up panel: kid on the left, panel on the right. */
+  function closeup() {
+    const p = kid.root.position, wide = window.innerWidth / window.innerHeight > 1.15;
+    const H = (kid && kid._gradeP ? kid._gradeP.height : 1.78), hScale = H / 1.78;
+    const cy = p.y + H * 0.52;
+    if (wide) {
+      const d = 5.4 * hScale, off = d * 0.266;
+      E.setCamera([p.x + off, cy + 0.12 + d * 0.065, p.z + d], [p.x + off, cy, p.z]);
+    } else {
+      const d = 5.4 * hScale;
+      E.setCamera([p.x, cy + d * 0.17, p.z + d * 1.06], [p.x, cy - d * 0.17, p.z]);
+    }
+    kid.faceTo(0);
+  }
+
+  /* ---------- Title ---------- */
+  const TITLE_WELCOME_TEXT = "It's a Snow Day! Are you ready to play?";
+  let titleGreeted = false, titlePendingGreet = false;
+  function playTitleWelcome() {
+    if (mode !== "title" || titleGreeted) return;
+    const st = SD.save && SD.save.settings;
+    if (!A.on || (st && st.readAloud === false)) { titlePendingGreet = false; return; }
+    titlePendingGreet = true;
+    A.playVoiceClip("ui:title_welcome", "narrator", TITLE_WELCOME_TEXT, {
+      noFallback: true,
+      onStart() { titleGreeted = true; titlePendingGreet = false; }
+    });
+  }
+  async function goTitle(fade) {
+    if (fade) await UI.fade(true);
+    cleanupAssistive();
+    if (SD.Access && SD.Access.apply) SD.Access.apply(null);
+    brainBoostPending = false; brainBoostStrict = false;
+    lodgeShopOpen = false; E.paused = false; resetRoam();
+    titleGreeted = false; titlePendingGreet = false;
+    UI.hideAll(); if ($("lodgeJumpBtn")) $("lodgeJumpBtn").hidden = true; if ($("lodgeDock")) $("lodgeDock").hidden = true; if ($("lodgeEmoteWheel")) $("lodgeEmoteWheel").hidden = true; SD.Town.exit(); if (SD.Lodge) SD.Lodge.exit(); SD.Hub.exit(); SD.save.player = null; mode = "title";
+    // the kid on the title is the player who played last (a random kid on a new computer)
+    const lastP = SD.save.players.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+    getKid(lastP ? lastP.look : SD.Kid.randomLook(), lastP ? (lastP.grade || 3) : 3, lastP);
+    SD.Hub.enter(kid, () => {}, { noSigns: true }); E.pointerHandler = null;
+    titleCamera();
+    UI.renderTitle(enterHub); $("title").hidden = false; if ($("soundBtn")) $("soundBtn").hidden = false;
+    A.unlock(); A.music("title");
+    if (fade) await UI.fade(false);
+    if (mode === "title") playTitleWelcome();
+    setTimeout(() => kid && mode === "title" && kid.react("wave"), 600);
+  }
+  /** Title view: the card is on the left, so the camera looks left of the kid: kid and house show on the right. */
+  function titleCamera() {
+    const wide = window.innerWidth / window.innerHeight > 1.15;
+    if (wide) { kid.place(TITLE_KID[0], TITLE_KID[1], -0.27); E.setCamera([-2.2, 4.4, 13.2], [-2.2, 2.9, -4], true); }
+    else E.setCamera([0, 5.2, 12], [0, 3.6, -4], true);
+  }
+  const TITLE_KID = [1.75, 2];
+  window.addEventListener("resize", () => { if (mode === "title" && kid) titleCamera(); });
+  UI.onPlayersChanged = () => { if (mode === "title") UI.renderTitle(enterHub); };
+  UI.onGradeChanged = (p) => {
+    if (kid && typeof kid.setGrade === "function") kid.setGrade((p && p.grade) || 3);
+    if (mode === "hub" && kid) kid.react("hop");
+  };
+
+  $("newBtn").onclick = () => {
+    titlePendingGreet = false;
+    A.unlock(); A.sfx.tap(); mode = "create"; UI.hideAll();
+    getKid(SD.Kid.randomLook(), 3); kid.place(SD.Hub.KID_HOME[0], SD.Hub.KID_HOME[1], 0); closeup();
+    UI.openCreator({
+      kid,
+      onDone(d) {
+        const p = SD.save.normPlayer({ name: d.name.trim(), look: d, grade: d.grade, subject: d.subject });
+        SD.save.players.push(p); SD.save.persist(); kid.react("cheer"); A.sfx.cheer();
+        setTimeout(() => enterHub(p), 700);
+      },
+      onCancel() { goTitle(false); }
+    });
+    A.say("Tap the letters to type your name.");
+  };
+
+  /* ---------- Blind-Assistive Audio Village Hub ---------- */
+  let activeHubGames = [], activeHubAnnounce = null;
+  function showAudioHub(p) {
+    const hub = $("audioHub"), grid = $("ahubGrid"), status = $("ahubStatus"), voiceBtn = $("ahubVoiceBtn"), exitBtn = $("ahubExit");
+    if (!hub || !grid || !p || mode !== "hub") return;
+    cleanupAssistive();
+    const allGames = SD.Games && SD.Games.list ? SD.Games.list() : [];
+    const unlocked = allGames.filter((g) => !SD.save.ownsGame || SD.save.ownsGame(g.id, p));
+    const games = (unlocked.length ? unlocked : allGames).slice(0, 9);
+    const cur = SD.Currency;
+    const coinsFmt = cur ? cur.formatFull(p.coins, p.grade) : (p.coins + " coins");
+    const coinsSay = cur ? cur.say(p.coins, p.grade) : (p.coins + (p.coins === 1 ? " coin" : " coins"));
+    if (status) status.textContent = `${p.name} · ${coinsFmt} · ${UI.gsLabel(p)}`;
+
+    const items = [];
+    activeHubGames = [];
+    games.forEach((g, i) => {
+      const num = i + 1;
+      const item = {
+        num, icon: g.icon || "❄️", label: g.name,
+        aliases: [String(num), g.name, g.id],
+        action: () => { if (hub.hidden) return; cleanupAssistive(); startGame(g.id); }
+      };
+      items.push(item);
+      activeHubGames.push(item);
+    });
+    if (SD.Lodge) {
+      items.push({
+        badge: "🏔️", icon: "🏔️", label: "Timber Lodge",
+        aliases: ["lodge", "timber lodge", "shop", "boutique"],
+        action: () => { if (hub.hidden) return; cleanupAssistive(); enterLodge(); }
+      });
+    }
+    items.push({
+      badge: "👕", icon: "👕", label: "Closet",
+      aliases: ["closet", "clothes", "change clothes", "dress up"],
+      action: () => { if (hub.hidden) return; cleanupAssistive(); openCloset(); }
+    });
+
+    const announce = () => {
+      const gameSpoken = games.map((g, i) => `${i + 1}, ${g.name}`).join(". ");
+      const tail = SD.Lodge ? "Or say Timber Lodge, Closet, Repeat, or Back to Title." : "Or say Closet, Repeat, or Back to Title.";
+      const summary = `Welcome to Snow Day Village, ${p.name}! You have ${coinsSay}. Press 1 to ${games.length}, or say a game name: ${gameSpoken}. ${tail}`;
+      if (A.say) A.say(summary, true);
+      if (SD.Access && SD.Access.announce) SD.Access.announce(summary);
+    };
+    activeHubAnnounce = announce;
+
+    items.push({
+      badge: "🔊", icon: "🔊", label: "Repeat Coins & Options",
+      aliases: ["repeat", "coins", "options", "help", "again"],
+      action: () => { if (!hub.hidden) announce(); }
+    });
+
+    grid.innerHTML = "";
+    const voiceChoices = [];
+    items.forEach((item, idx) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ahub-btn";
+      if (item.num) {
+        b.innerHTML = `<span class="ahub-num">${U.esc(String(item.num))}</span><span class="ahub-ic" aria-hidden="true">${U.esc(item.icon)}</span><span class="ahub-lbl">${U.esc(item.label)}</span>`;
+      } else {
+        b.innerHTML = `<span class="ahub-num is-ic" aria-hidden="true">${U.esc(item.badge || item.icon || "•")}</span><span class="ahub-lbl">${U.esc(item.label)}</span>`;
+      }
+      b.setAttribute("aria-label", item.num ? `${item.num}. ${item.label}` : item.label);
+      b.onclick = () => { A.unlock(); A.sfx.tap(); item.action(); };
+      grid.appendChild(b);
+      voiceChoices.push({
+        index: idx + 1, num: item.num || null, text: item.label, label: item.label,
+        aliases: item.aliases, words: item.aliases, keywords: item.aliases,
+        el: b, onPick: item.action, action: item.action
+      });
+    });
+
+    const exitAction = () => { if (hub.hidden) return; cleanupAssistive(); goTitle(true); };
+    if (exitBtn) exitBtn.onclick = () => { A.unlock(); A.sfx.tap(); exitAction(); };
+    voiceChoices.push({
+      index: voiceChoices.length + 1, text: "Back to Title", label: "Back to Title",
+      aliases: ["back", "title", "back to title", "exit", "switch player", "leave"],
+      words: ["back", "title", "back to title", "exit", "switch player", "leave"],
+      el: exitBtn, onPick: exitAction, action: exitAction
+    });
+
+    const startVoice = () => {
+      if (hub.hidden || mode !== "hub") return;
+      if (SD.Voice && SD.Voice.listenChoices) {
+        SD.Voice.listenChoices(voiceChoices, (picked) => {
+          if (picked && picked.action && !hub.hidden) picked.action();
+        }, { prompt: "Say a number or game name" });
+      }
+    };
+    if (voiceBtn) voiceBtn.onclick = () => { A.unlock(); A.sfx.tap(); startVoice(); };
+
+    hub.hidden = false;
+    announce();
+    if (SD.Access && SD.Access.is && SD.Access.is("voice")) startVoice();
+    if (SD.Access && SD.Access.is && SD.Access.is("switchScan") && SD.Access.startScan) {
+      const scanBtns = Array.from(hub.querySelectorAll("button")).filter((b) => !b.hidden && !b.disabled);
+      try { SD.Access.startScan(scanBtns); } catch (e) { SD.Access.startScan(hub); }
+    } else if (grid.firstElementChild) {
+      try { grid.firstElementChild.focus(); } catch (e) {}
+    }
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tg = e.target;
+    if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.tagName === "SELECT" || tg.isContentEditable)) return;
+    const noOtherModal = isHidden("create") && isHidden("settings") && isHidden("accessModal") && isHidden("confirm") && isHidden("roamModal") && isHidden("yardSpotModal");
+    if (!noOtherModal || mode !== "hub") return;
+    const hub = $("audioHub");
+    const blind = !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
+    if (hub && !hub.hidden) {
+      if (/^[1-9]$/.test(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (activeHubGames[idx]) { e.preventDefault(); A.unlock(); A.sfx.tap(); activeHubGames[idx].action(); }
+        return;
+      }
+      if (e.key === " " && !(SD.Access && SD.Access.is && SD.Access.is("switchScan")) && !(tg && tg.tagName === "BUTTON")) {
+        e.preventDefault();
+        if (activeHubAnnounce) activeHubAnnounce();
+      }
+    } else if (blind && e.key === " ") {
+      e.preventDefault();
+      if (SD.save.player) showAudioHub(SD.save.player);
+    }
+  });
+
+  /* ---------- The town (mode "hub") ---------- */
+  const LODGE_TABS = { gear: 1, suits: 1, rides: 1, lodge: 1, pets: 1, porch: 1, emotes: 1 };
+  function handleTownCloset(startTab) {
+    if (typeof startTab === "string" && LODGE_TABS[startTab] && SD.Lodge) enterLodge();
+    else openCloset(startTab);
+  }
+  /** at: a game id = come back at that game's entrance; "home" = by the front gate, no door scene; nothing = leave the front door. */
+  async function enterHub(p, noFade, at) {
+    if (mode === "title") { titlePendingGreet = false; if (A.hush) A.hush(); }
+    A.unlock();
+    if (!noFade) await UI.fade(true);
+    if (SD.Assets && SD.Assets.ready) await SD.Assets.ready(800);
+    cleanupAssistive();
+    lodgeShopOpen = false; E.paused = false; roamPaused = false; roamChipOn = false; lastRoamCeil = -1;
+    UI.hideAll(); if ($("lodgeJumpBtn")) $("lodgeJumpBtn").hidden = true; if ($("lodgeDock")) $("lodgeDock").hidden = true; if ($("lodgeEmoteWheel")) $("lodgeEmoteWheel").hidden = true; mode = "hub"; SD.save.player = p;
+    if (SD.Access && SD.Access.apply) SD.Access.apply(p);
+    const blindMode = !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
+    getKid(p.look, p.grade || 3, p); if (SD.Lodge) SD.Lodge.exit(); SD.Hub.exit();
+    const ridePaint = (p && p.equip && p.equip.sledPaint) || "gold";
+    SD.Town.enter(kid, {
+      player: p,
+      at: at || null,
+      intro: !at && !blindMode,
+      ridePaint,
+      onPlay: startGame,
+      onCloset: handleTownCloset,
+      onYardSpot(slotId, slotLabel) {
+        UI.openYardSpot(slotId, slotLabel, () => {
+          const pl = SD.save.player;
+          if (pl && SD.Town.refreshPorch) SD.Town.refreshPorch(pl);
+        });
+      }
+    });
+    const tod = SD.save.settings && SD.save.settings.timeOfDay;
+    if (tod && tod !== "cycle") { if (E.cycleTimeOfDay) E.cycleTimeOfDay(false); if (E.env) E.env(tod); }
+    if (SD.Town.refreshEmotes) SD.Town.refreshEmotes();
+    UI.setPlayerChip(p); UI.setCoins(p.coins); UI.chips(null); UI.setGradePill(p);
+    $("hud").hidden = false; if ($("soundBtn")) $("soundBtn").hidden = false; $("dock").hidden = false;
+    if (!noFade) await UI.fade(false);
+    if (mode !== "hub") return;
+    if (blindMode) showAudioHub(p);
+    else if (at && !brainBoostPending && !brainBoostStrict) A.say(at === "home" || at === "rideshop" ? "Looking good!" : "Where to next?");
+    if (!brainBoostPending && !brainBoostStrict && SD.Remediation && SD.Remediation.maybeShow) {
+      await SD.Remediation.maybeShow(p);
+    }
+  }
+
+  /* ---------- Timber Resort Lodge (mode "lodge") ---------- */
+  async function enterLodge() {
+    if (mode !== "hub" || !SD.Lodge) return;
+    mode = "lodge"; lodgeShopOpen = false;
+    const p = SD.save.player;
+    if (kid && typeof kid.setGrade === "function") kid.setGrade((p && p.grade) || 3);
+    const squallWarmup = SD.Town.consumeSquallWarmup && SD.Town.consumeSquallWarmup();
+    await UI.fade(true);
+    if (SD.Assets && SD.Assets.ready) await SD.Assets.ready(800);
+    if (mode !== "lodge") return;
+    cleanupAssistive();
+    if (SD.Access && SD.Access.apply) SD.Access.apply(p);
+    SD.Town.exit(); SD.Hub.exit();
+    $("dock").hidden = true; UI.setGradePill(null); UI.chips(null); roamChipOn = false; lastRoamCeil = -1;
+    UI.setPlayerChip(p); UI.setCoins(p.coins);
+    $("hud").hidden = false;
+    if ($("soundBtn")) $("soundBtn").hidden = false;
+    if ($("lodgeDock")) $("lodgeDock").hidden = false;
+    if ($("lodgeJumpBtn")) $("lodgeJumpBtn").hidden = false;
+    SD.Lodge.enter(kid, {
+      player: p,
+      squallWarmup,
+      onShop(tab) { openLodgeShop(tab); },
+      onExit() { enterHub(p, false, "rideshop"); }
+    });
+    await UI.fade(false);
+    if (mode === "lodge" && !squallWarmup) A.say("Welcome to Timber Lodge! Walk up to any corner to shop.");
+  }
+  function openLodgeShop(startTab) {
+    if (mode !== "lodge" || !SD.Lodge || lodgeShopOpen) return;
+    const p = SD.save.player; if (!p) return;
+    lodgeShopOpen = true;
+    const prevPtr = E.pointerHandler; E.pointerHandler = null;
+    SD.Lodge.lockCamera(true);
+    $("hud").hidden = true;
+    if ($("soundBtn")) $("soundBtn").hidden = true;
+    if ($("audioMixer")) $("audioMixer").hidden = true;
+    if ($("lodgeJumpBtn")) $("lodgeJumpBtn").hidden = true;
+    if ($("lodgeDock")) $("lodgeDock").hidden = true;
+    if ($("lodgeEmoteWheel")) $("lodgeEmoteWheel").hidden = true;
+    const finishShop = () => {
+      lodgeShopOpen = false;
+      if (mode === "lodge") {
+        E.pointerHandler = prevPtr;
+        $("hud").hidden = false;
+        if ($("soundBtn")) $("soundBtn").hidden = false;
+        if ($("lodgeDock")) $("lodgeDock").hidden = false;
+        if ($("lodgeJumpBtn")) $("lodgeJumpBtn").hidden = false;
+        SD.Lodge.refreshPlayer();
+        SD.Lodge.lockCamera(false);
+        UI.setCoins(p.coins);
+        UI.setPlayerChip(p);
+      }
+    };
+    UI.openCreator({
+      kid, player: p, mode: "lodge", startTab,
+      onDone(d) {
+        p.look = SD.Kid.normLook(d);
+        if (d && d.suit && d.suit !== "none" && d.suitVariant && SD.save.setSuitVariant) {
+          SD.save.setSuitVariant(d.suit, d.suitVariant);
+        }
+        p.updatedAt = Date.now(); SD.save.persist();
+        kid.setLook(lookForKid(p.look, p));
+        finishShop();
+        kid.react("cheer"); UI.toast("Looking good!");
+      },
+      onCancel() {
+        kid.setLook(lookForKid(p.look, p));
+        finishShop();
+      }
+    });
+  }
+  /* Change clothes: a quick trip back to the front yard (the dress-up view), then out by the gate again.
+     startTab: a closet tab id ("rides" from the Ride Shop: the kid comes back out at the shop). */
+  async function openCloset(startTab) {
+    if (mode !== "hub") return; mode = "closet";
+    const p = SD.save.player, back = startTab === "rides" && SD.Town.PLACES.rideshop ? "rideshop" : "home";
+    startTab = typeof startTab === "string" ? startTab : undefined;
+    await UI.fade(true);
+    if (SD.Assets && SD.Assets.ready) await SD.Assets.ready(800);
+    cleanupAssistive();
+    SD.Town.exit(); $("dock").hidden = true; $("hud").hidden = true; if ($("soundBtn")) $("soundBtn").hidden = true; if ($("audioMixer")) $("audioMixer").hidden = true; UI.setGradePill(null); UI.banner("");
+    SD.Hub.enter(kid, () => {}, { noSigns: true }); E.pointerHandler = null;
+    if (kid && typeof kid.setGrade === "function") kid.setGrade((p && p.grade) || 3);
+    kid.place(SD.Hub.KID_HOME[0], SD.Hub.KID_HOME[1], 0); closeup();
+    UI.openCreator({
+      kid, player: p, startTab,
+      onDone(d) {
+        p.look = SD.Kid.normLook(d);
+        if (d && d.suit && d.suit !== "none" && d.suitVariant && SD.save.setSuitVariant) {
+          SD.save.setSuitVariant(d.suit, d.suitVariant);
+        }
+        p.updatedAt = Date.now();
+        SD.save.persist();
+        kid.setLook(lookForKid(p.look, p));
+        kid.react("cheer");
+        UI.toast("Looking good!");
+        setTimeout(() => enterHub(p, false, back), 600);
+      },
+      onCancel() { kid.setLook(lookForKid(p.look, p)); enterHub(p, false, back); }
+    });
+    await UI.fade(false);
+    A.say(startTab === "rides" ? UI.ridesSay() : "Pick your clothes.");
+  }
+
+  /* ---------- Games ---------- */
+  async function startGame(id) {
+    if (mode !== "hub" || !SD.Games.get(id)) return;
+    if (!brainBoostPending) resetRoam();
+    mode = "game"; await UI.fade(true);
+    cleanupAssistive();
+    if (SD.Access && SD.Access.apply) SD.Access.apply(SD.save.player);
+    const curP = SD.save.player;
+    if (kid && typeof kid.setGrade === "function") kid.setGrade((curP && curP.grade) || 3);
+    SD.Town.exit(); SD.Hub.exit(); $("dock").hidden = true; if ($("lodgeJumpBtn")) $("lodgeJumpBtn").hidden = true; if ($("lodgeDock")) $("lodgeDock").hidden = true; if ($("lodgeEmoteWheel")) $("lodgeEmoteWheel").hidden = true; $("hud").hidden = false; if ($("soundBtn")) $("soundBtn").hidden = false; UI.setGradePill(null);
+    SD.Games.start(id, kid, async (info) => {
+      if (brainBoostPending && !(info && info.completed)) {
+        brainBoostStrict = true;
+        await enterHub(SD.save.player, false, id);
+        if (mode === "hub") openRoamModal(true);
+        return;
+      }
+      if (info && info.completed) {
+        brainBoostPending = false;
+        brainBoostStrict = false;
+      }
+      resetRoam();
+      await enterHub(SD.save.player, false, id);
+    });
+    await UI.fade(false);
+  }
+  App.startGame = startGame;
+  App.enterLodge = enterLodge;
+
+  /** Wire a touchscreen Jump button so pointerdown fires immediately without steering the canvas, while keeping Enter/Space click support. */
+  function wireJumpBtn(id, fn) {
+    const btn = $(id);
+    if (!btn) return;
+    let sawPtr = false;
+    const clearPtr = () => { setTimeout(() => { sawPtr = false; }, 0); };
+    btn.addEventListener("pointerdown", (e) => {
+      if (e.button != null && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      sawPtr = true;
+      window.addEventListener("pointerup", clearPtr, { once: true });
+      window.addEventListener("pointercancel", clearPtr, { once: true });
+      A.unlock();
+      fn();
+    });
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (sawPtr) { sawPtr = false; return; }
+      A.unlock();
+      fn();
+    });
+  }
+  wireJumpBtn("jumpBtn", () => { if (SD.Town && SD.Town.jump) SD.Town.jump(); });
+  wireJumpBtn("lodgeJumpBtn", () => { if (SD.Lodge && SD.Lodge.jump) SD.Lodge.jump(); });
+
+  $("homeBtn").onclick = async () => {
+    A.sfx.tap();
+    if (mode === "game") {
+      // game time stands still while the kid decides
+      const was = E.paused; E.paused = true;
+      const leave = await UI.confirm("Leave this game?", "You keep the coins you’ve already earned.", "Leave");
+      if (leave) SD.Games.quit(); else if (SD.Games.running()) E.paused = was;
+    }
+    else if (mode === "lodge") {
+      if (A.sfx && A.sfx.lodgeDoor) A.sfx.lodgeDoor();
+      const p = SD.save.player;
+      if (p) enterHub(p, false, "rideshop");
+      else goTitle(true);
+    }
+    else if (mode === "hub") goTitle(true);
+  };
+  document.addEventListener("contextmenu", (e) => e.preventDefault());
+  function onFirstGesture(e) {
+    if (!A.ctx || A.ctx.state !== "running") A.unlock();
+    if (mode === "title" && titlePendingGreet && !titleGreeted) {
+      const t = e && e.target;
+      if (!t || !t.closest || !t.closest(".pcard, #newBtn, #teacherBtn, #audioMixer, #soundBtn")) {
+        playTitleWelcome();
+      }
+    }
+  }
+  window.addEventListener("pointerdown", onFirstGesture);
+  window.addEventListener("keydown", onFirstGesture);
+
+  /* PLAYTEST CHEAT (Michael 12-04): type "snowtest" anywhere outside a text box for +100 coins.
+     Not counted in the teacher's daily earned-coins stats. Set TEST_CHEATS = false before classroom use. */
+  const TEST_CHEATS = true, CHEAT_WORD = "snowtest";
+  let cheatBuf = "";
+  if (TEST_CHEATS) document.addEventListener("keydown", (e) => {
+    const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (!e.key || e.key.length !== 1) return;
+    cheatBuf = (cheatBuf + e.key.toLowerCase()).slice(-CHEAT_WORD.length);
+    if (cheatBuf !== CHEAT_WORD) return;
+    cheatBuf = "";
+    const p = SD.save.player;
+    if (!p) { UI.toast("Pick a player first, then type it again."); return; }
+    p.coins += 100; p.updatedAt = Date.now(); SD.save.persist();
+    UI.setCoins(p.coins, true); A.sfx.coin();
+    const C = SD.Currency;
+    const delta = C ? C.formatDelta(100, p.grade) : "+100";
+    const now = C ? C.formatFull(p.coins, p.grade) : String(p.coins);
+    UI.toast("Test rewards! " + delta + " (now " + now + ")");
+  });
+
+  E.start();
+  goTitle(false);
+})(window.SD);

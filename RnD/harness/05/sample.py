@@ -1,0 +1,5 @@
+from drv import *
+b=B(3)
+print(b.ev("""(()=>{const out={};const bv=(q)=>{if(q.subject==='ela'||q.build===false)return 0;if(/^\\s*which\\b/i.test(q.title||''))return 0;const a=q.answers.find(x=>x.correct);const v=typeof a.value==='number'?a.value:Number(String(a.text).trim());return Number.isInteger(v)&&v>=1&&v<=20&&String(a.text).trim()===String(v)?v:0};
+for(const subj of ['math','both','ela'])for(let g=1;g<=5;g++){SD.save.player.grade=g;SD.save.player.subject=subj;let n=0,b=0,html=0,lng=0,spk=0,na={},sk={},ex={};for(let i=0;i<600;i++){const q=SD.Q.next({inWorld:true});if(!q)continue;n++;const v=bv(q);if(v){b++;sk[q.skill]=(sk[q.skill]||0)+1;ex[q.skill]=q.title+' => '+v}if(q.answers.some(a=>a.html))html++;if(q.answers.some(a=>String(a.text).length>10))lng++;if(q.speakChoices===false)spk++;na[q.answers.length]=(na[q.answers.length]||0)+1}out[subj+g]={n,build:b,html,lng,noSpeak:spk,na,sk:subj==='both'?undefined:sk,ex:subj==='math'?ex:undefined}}return out})()""").__repr__().replace("}, '","},\n'"))
+b.logs(); b.close()

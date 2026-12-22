@@ -1,0 +1,9 @@
+{"w":1366,"h":650,"outDir":"shots/review/audit-13","seed":{"players":[{"id":"p1","name":"Maya","grade":3,"subject":"both","coins":500},{"id":"p2","name":"Leo","grade":3,"subject":"math","coins":20}],"settings":{}},
+"steps":[{"waitFor":"window.SD&&SD.App&&SD.save&&SD.Remediation"},{"wait":800},
+{"eval":"['p1','p2'].forEach(id=>SD.save.addTeacherAlert({id:'al_'+id,playerId:id,playerName:id,skillId:'m3_area',grade:3,message:'x'}))"},
+{"eval":"SD.save.resolveTeacherAlert('al_p1','m3_area')"},
+{"log":"JSON.stringify(SD.save.settings.teacherAlerts.map(a=>[a.playerId,a.resolved]))"},
+{"log":"JSON.stringify([1,2,3,4,5].map(g=>['math','ela'].map(s=>SD.Q.realSkills().filter(k=>k.subject===s&&k.grades.includes(g)).length)))"},
+{"log":"JSON.stringify([...new Set(SD.Q.realSkills().map(k=>k.subject+':'+k.group))])"},
+{"log":"SD.Ach&&SD.Ach.LIST?SD.Ach.LIST.length:Object.keys(SD.Ach).join()"},
+{"eval":"SD.UI.openSettings()"},{"wait":500},{"eval":"['1','2','2','5'].forEach(k=>document.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true})))"},{"wait":600},{"shot":"settings.jpg"},{"log":"document.getElementById('settingsScroll').scrollHeight"}]}

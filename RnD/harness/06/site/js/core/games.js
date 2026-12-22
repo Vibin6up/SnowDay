@@ -1,0 +1,488 @@
+/* Snow Day core: the mini-game registry and the "ctx" object each game gets.
+   A game is one file in js/games/ that calls SD.Games.register({...}). See DESIGN.md, "Game contract". */
+(function (SD) {
+  "use strict";
+  const U = SD.U, E = SD.E, UI = SD.UI, A = SD.A;
+  const list = [], byId = {};
+  const Games = {};
+
+  /**
+   * def = {
+   *   id, name, icon (emoji), color (hex for its sign), blurb (one line for kids),
+   *   status: "stub" | "ready",
+   *   enter(ctx)   build the world, place the kid, start play (can be async)
+   *   update(dt, ctx)  optional, every frame while playing
+   *   exit(ctx)    optional, clean up anything not inside ctx.world
+   * }
+   */
+  Games.register = function (def) { if (byId[def.id]) throw new Error("Duplicate game id " + def.id); list.push(def); byId[def.id] = def; };
+  Games.list = () => list.slice();
+  Games.get = (id) => byId[id];
+
+  let cur = null;
+
+  const BLIND_ADVENTURES = {
+    snowball: {
+      music: "snowball", ride: null, coins: 2, react: "throw",
+      introSfx: ["snowPack", "whoosh"],
+      intro: "Snowball Fight! Pack snowballs and defend your snow fort by answering questions!",
+      steps: [
+        { sfx: ["snowPack", "whoosh"], say: "Round 1! Snowball packed, incoming toss! Answer to launch a return throw!" },
+        { sfx: ["snowPack", "whoosh"], say: "Round 2! Footsteps crunch near the fort! Answer to defend your wall!" },
+        { sfx: ["whoosh", "splat"], say: "Round 3! A snow flurry flies overhead! Answer cleanly to score a hit!" },
+        { sfx: ["snowPack", "whoosh"], say: "Round 4! Fort snowballs stocked! Take aim with your next answer!" },
+        { sfx: ["snowPack", "whoosh"], say: "Final round! One last snowball volley for the win!" }
+      ],
+      winSfx: ["splat"],
+      finishTitle: "Snow Fort Champions!",
+      finishLine: (r, n) => (r >= Math.ceil(n * 0.6) ? "Your snow fort stood strong!" : "Great snowball hustle!")
+    },
+    snowman: {
+      music: "snowman", ride: null, coins: 2, react: "hop",
+      introSfx: ["crunch", "pop"],
+      intro: "Snowman Workshop! Roll big snowballs, stack them up, and dress your snowman!",
+      steps: [
+        { sfx: ["crunch", "snowPack"], say: "Step 1: Rolling a giant snowy base across the yard!" },
+        { sfx: ["crunch", "snowPack"], say: "Step 2: Packing and lifting the middle snowball!" },
+        { sfx: ["pop", "sparkle"], say: "Step 3: Placing the snowman's smiling head on top!" },
+        { sfx: ["pop"], say: "Step 4: Adding a bright carrot nose and cozy scarf!" },
+        { sfx: ["sparkle"], say: "Step 5: Crowning your snowman with a winter top hat!" }
+      ],
+      winSfx: ["sparkle"],
+      finishTitle: "Awesome Snowman!",
+      finishLine: (r) => `You built ${r} frosty pieces of your snowman!`
+    },
+    sled: {
+      music: "sled", ride: "skis", coins: 2, react: "cheer",
+      introSfx: ["tick", "tick", "whoosh"],
+      intro: "Sled Hill! Ready, set, go! Listen closely as you zoom down the slope toward the answer gates!",
+      steps: [
+        { sfx: ["whoosh"], say: "Gate 1 ahead! Answer cleanly for a speed boost!" },
+        { sfx: ["whoosh"], say: "Gate 2 coming up fast around the bend!" },
+        { sfx: ["whoosh", "jump"], say: "Gate 3 over a snowy crest! Keep gliding!" },
+        { sfx: ["whoosh"], say: "Gate 4 through the pine valley!" },
+        { sfx: ["whoosh"], say: "Final gate at the bottom of the hill! Finish strong!" }
+      ],
+      winSfx: ["boost", "sparkle"],
+      finishTitle: "Fast Downhill Run!",
+      finishLine: (r, n) => `You zoomed cleanly through ${r} of ${n} downhill gates!`
+    },
+    fishing: {
+      music: "fishing", ride: null, coins: 2, react: "cheer",
+      introSfx: ["splash", "reelTick"],
+      intro: "Ice Fishing! Cast your line into the frozen pond and listen for a bobber bite!",
+      steps: [
+        { sfx: ["splash", "reelTick", "ding"], say: "Cast out... reel ticks... bobber bite! Catch fish number 1!" },
+        { sfx: ["splash", "reelTick", "ding"], say: "Dipping the line... a tug on the hook! Reel in fish number 2!" },
+        { sfx: ["reelTick", "ding"], say: "Shimmering ripples under the ice... a big bite! Catch fish number 3!" },
+        { sfx: ["splash", "reelTick", "ding"], say: "Line drops deep... nibble, nibble, bite! Catch fish number 4!" },
+        { sfx: ["reelTick", "ding"], say: "One last cast before sunset... a trophy bite! Reel it in!" }
+      ],
+      winSfx: ["splash", "coin"],
+      finishTitle: "Great Catch!",
+      finishLine: (r) => `You reeled in ${r} sparkling winter fish!`
+    },
+    cocoa: {
+      music: "cocoa", ride: null, coins: 2, react: "thumbsup",
+      introSfx: ["pour", "marshmallow"],
+      intro: "Hot Cocoa Stand! Warm mugs and fluffy marshmallows are ready for chilly customers!",
+      steps: [
+        { sfx: ["pour", "marshmallow"], say: "Customer 1 steps up! Pouring rich hot cocoa with fluffy marshmallows!" },
+        { sfx: ["pour", "marshmallow"], say: "Customer 2 orders a steaming winter mug!" },
+        { sfx: ["pour", "marshmallow"], say: "Customer 3 is chilly from sledding and wants warm cocoa!" },
+        { sfx: ["pour", "marshmallow"], say: "Customer 4 asks for extra marshmallows on top!" },
+        { sfx: ["pour", "marshmallow"], say: "Final customer of the shift! Serve a perfect mug!" }
+      ],
+      winSfx: ["chime", "marshmallow"],
+      finishTitle: "Coziest Cocoa Stand!",
+      finishLine: (r) => `You served ${r} happy cocoa customers!`
+    },
+    skating: {
+      music: "cozy", ride: "skates", coins: 2, react: "spin",
+      introSfx: ["sparkle"],
+      intro: "Ice Skating! Lace up your skates and glide smoothly through the frozen pond arches!",
+      steps: [
+        { sfx: ["step:ice", "jump"], say: "Blade glide into Ice Arch 1! Answer to twirl cleanly!" },
+        { sfx: ["step:ice", "whoosh"], say: "Carving a crisp figure-eight toward Arch 2!" },
+        { sfx: ["step:ice", "sparkle"], say: "Gliding swiftly into Ice Arch 3!" },
+        { sfx: ["step:ice", "whoosh"], say: "Graceful turn approaching Arch 4!" },
+        { sfx: ["step:ice", "sparkle"], say: "Final Ice Arch! Finish with a sparkling winter spin!" }
+      ],
+      winSfx: ["sparkle"],
+      finishTitle: "Graceful Skater!",
+      finishLine: (r, n) => `You glided through ${r} of ${n} winter ice arches!`
+    },
+    studio: {
+      music: "cozy", ride: null, coins: 2, react: "dance",
+      introSfx: ["chime", "ding"],
+      intro: "Porch Jingle Studio! Answer each musical measure to compose a winter chime melody!",
+      steps: [
+        { sfx: ["chime"], say: "Measure 1: silver sleigh bells are tuned and ready!" },
+        { sfx: ["ding"], say: "Measure 2: warm celesta notes sparkle in the air!" },
+        { sfx: ["chime"], say: "Measure 3: rhythmic snow-bell harmony!" },
+        { sfx: ["ding"], say: "Measure 4: bright winter melody rising!" },
+        { sfx: ["chime", "sparkle"], say: "Final measure! Complete your celebratory porch jingle!" }
+      ],
+      winSfx: ["sparkle"],
+      endSfx: ["goldenFlake", "jingle"],
+      finishTitle: "Porch Jingle Maestro!",
+      finishLine: (r) => `Your musical studio recorded ${r} shining measures!`
+    },
+    delivery: {
+      music: "sled", ride: "snowmobile", coins: 3, react: "cheer",
+      introSfx: ["jingle", "boost"],
+      intro: "Snowmobile Delivery Rally! Engine purring, sleigh bells ringing — deliver cocoa parcels across the village!",
+      steps: [
+        { sfx: ["jingle", "lodgeDoor"], say: "Stop 1: Arriving at Pinecrest Cabin! Answer to deliver the parcel!" },
+        { sfx: ["jingle", "boost"], say: "Stop 2: Zooming down the snowy trail to Frosty Bakery!" },
+        { sfx: ["jingle", "lodgeDoor"], say: "Stop 3: Pulling up to Timber Lodge! Parcel ready!" },
+        { sfx: ["jingle", "boost"], say: "Stop 4: Climbing toward Whispering Pines!" },
+        { sfx: ["jingle", "lodgeDoor"], say: "Final stop: Summit Lodge! Deliver the last cocoa parcel!" }
+      ],
+      winSfx: ["boost", "jingle"],
+      finishTitle: "Express Snowmobile Delivery!",
+      finishLine: (r, n) => `You delivered ${r} of ${n} cocoa parcels on time!`
+    },
+    bakery: {
+      music: "cocoa", ride: null, coins: 2, react: "clap",
+      introSfx: ["ding", "pop"],
+      intro: "Cabin Cookie Bakery! The oven is warm and sugar cookie trays are ready for frosting!",
+      steps: [
+        { sfx: ["ding", "pop"], say: "Oven chime! Batch 1 of snowflake cookies is ready to frost!" },
+        { sfx: ["ding", "marshmallow"], say: "Batch 2: starlight cookies fresh from the oven!" },
+        { sfx: ["ding", "pop"], say: "Batch 3: evergreen pine cookies need sprinkles!" },
+        { sfx: ["ding", "marshmallow"], say: "Batch 4: warm gingerbread cookies ready to box!" },
+        { sfx: ["ding", "sparkle"], say: "Final batch: cozy mitten cookies! Frost and box them up!" }
+      ],
+      winSfx: ["sparkle", "marshmallow"],
+      finishTitle: "Master Cookie Baker!",
+      finishLine: (r) => `You frosted and boxed ${r} delicious cookie batches!`
+    }
+  };
+
+  async function playCueSfx(ctx, list) {
+    if (!ctx.alive || !Array.isArray(list) || !A.sfx) return;
+    for (let k = 0; k < list.length && ctx.alive; k++) {
+      const spec = String(list[k] || "");
+      const [name, arg] = spec.split(":");
+      if (A.sfx[name]) { try { A.sfx[name](arg); } catch (e) {} }
+      if (k + 1 < list.length) await ctx.wait(0.22);
+    }
+  }
+
+  function speakPromptAndWait(ctx, text, icon) {
+    return new Promise((resolve) => {
+      if (!ctx.alive) { resolve(); return; }
+      ctx.banner(text, 0, true);
+      if (SD.Access && SD.Access.announce) SD.Access.announce(text);
+      if (SD.Access && SD.Access.cue) SD.Access.cue(icon || "❄️", text);
+      let done = false, timer = null, speechTimer = null, cancelIdle = null, keyFn = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        clearTimeout(speechTimer);
+        if (typeof cancelIdle === "function") try { cancelIdle(); } catch (e) {}
+        if (keyFn && typeof window !== "undefined") window.removeEventListener("keydown", keyFn, true);
+        if (ctx._onEnd === finish) ctx._onEnd = null;
+        resolve();
+      };
+      ctx._onEnd = finish;
+      keyFn = (e) => {
+        if (e.key === "Enter" || e.key === " " || e.code === "Space") {
+          const cf = U.$("confirm");
+          if (cf && !cf.hidden) return;
+          e.preventDefault(); e.stopPropagation();
+          finish();
+        }
+      };
+      if (typeof window !== "undefined") window.addEventListener("keydown", keyFn, true);
+      if (A && typeof A.onIdleSpeech === "function") {
+        speechTimer = setTimeout(() => {
+          if (done || !ctx.alive) { finish(); return; }
+          cancelIdle = A.onIdleSpeech(() => setTimeout(finish, 260));
+        }, 120);
+        timer = setTimeout(finish, Math.max(3200, Math.min(7500, 1400 + text.length * 65)));
+      } else {
+        timer = setTimeout(finish, Math.max(1200, Math.min(4500, 700 + text.length * 42)));
+      }
+    });
+  }
+
+  async function runBlindAdventure(id, ctx) {
+    const def = ctx.def, kid = ctx.kid, S = ctx.Scenery;
+    const adv = BLIND_ADVENTURES[id] || {
+      music: "cozy", ride: null, coins: 2, react: "cheer",
+      introSfx: ["chime"],
+      intro: `${def.name}! Listen closely and answer each round to earn winter rewards!`,
+      steps: [1, 2, 3, 4, 5].map((n) => ({ sfx: ["tick"], say: `Round ${n}! Get ready for your next question!` })),
+      winSfx: ["sparkle"],
+      finishTitle: `Nice ${def.name}!`,
+      finishLine: (r, n) => `You completed ${r} of ${n} rounds!`
+    };
+
+    if (S) {
+      if (S.ground) ctx.add(S.ground(80));
+      if (S.mountains) ctx.add(S.mountains());
+      if (S.forest) ctx.add(S.forest([[-7, -8, 1.1], [7, -9, 1.2], [-11, -14, 1.3], [11, -15, 1.2]]));
+    }
+    if (kid) {
+      kid.place(0, 0, 0);
+      if (typeof kid.setRide === "function") {
+        const paint = (ctx.player && ctx.player.equip && ctx.player.equip.sledPaint) || "gold";
+        kid.setRide(adv.ride, adv.ride === "snowmobile" ? { paint } : undefined);
+      }
+    }
+    ctx.camera([0, 2.3, 6.8], [0, 1.3, 0], true);
+    if (A.music) A.music(adv.music || "cozy");
+
+    const rounds = Math.max(3, Math.min(5, (ctx.settings && ctx.settings.qCount) || 5));
+    let right = 0, streak = 0, earned = 0;
+
+    const updateChips = (stepIdx) => {
+      const list = [
+        { id: "round", icon: def.icon || "❄️", value: `${Math.min(rounds, stepIdx + 1)}/${rounds}`, label: "round" },
+        { id: "coins", icon: "🪙", value: earned, label: "earned" }
+      ];
+      if (streak >= 2) list.push({ id: "streak", icon: "🔥", value: `${streak}x`, label: "streak" });
+      ctx.chips(list);
+    };
+
+    updateChips(0);
+    await playCueSfx(ctx, adv.introSfx);
+    await speakPromptAndWait(ctx, adv.intro, def.icon);
+
+    for (let r = 0; r < rounds && ctx.alive; r++) {
+      updateChips(r);
+      const step = adv.steps[r % adv.steps.length];
+      await playCueSfx(ctx, step.sfx);
+      await speakPromptAndWait(ctx, step.say, def.icon);
+      if (!ctx.alive) return;
+      ctx.banner("");
+      const res = await ctx.ask({ count: 1, retry: false, audioSafe: true });
+      if (!ctx.alive) return;
+      if (res && res.correct > 0) {
+        right++;
+        streak++;
+        const gain = adv.coins + (streak >= 3 ? 1 : 0);
+        earned += gain;
+        ctx.coins(gain);
+        await playCueSfx(ctx, adv.winSfx);
+        if (streak >= 2 && A.sfx && A.sfx.combo) A.sfx.combo(streak);
+        if (kid && kid.react) kid.react(adv.react || "cheer");
+      } else {
+        streak = 0;
+        if (kid && kid.react) kid.react("oops");
+      }
+      updateChips(r);
+      await ctx.wait(0.45);
+    }
+
+    if (!ctx.alive) return;
+    if (adv.endSfx) await playCueSfx(ctx, adv.endSfx);
+    if (A.sfx && A.sfx.win) A.sfx.win();
+    ctx.finish({
+      title: adv.finishTitle,
+      lines: [`${right} of ${rounds} right!`, adv.finishLine(right, rounds)],
+      coins: 0,
+      earned,
+      right,
+      total: rounds
+    });
+  }
+
+  /** Start a game. onEnd() runs after the results screen closes. */
+  Games.start = function (id, kid, onEnd) {
+    const def = byId[id]; if (!def) return;
+    E.clearWorld(); E.snowAt(0, 0); E.camSpeed = 3; E.paused = false;
+    const player = SD.save.player;
+    SD.Q.session = { right: 0, total: 0 };
+    /* ctx.Q: SD.Q with next(o) forwarding options ({inWorld:true}) and record(q, firstTry, responseMs). */
+    const Qc = Object.create(SD.Q);
+    Qc.next = (o) => {
+      const q = SD.Q.next(o);
+      if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(q, "world");
+      if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(q);
+      return q;
+    };
+    Qc.record = (q, firstTry, ms, qExtra) => SD.Q.record(q, firstTry, ms, qExtra);
+    const isBlind = !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
+    const ctx = {
+      def, kid, player, settings: SD.save.settings, alive: true,
+      access: SD.Access ? SD.Access.current() : {},
+      timeScale: SD.Access ? SD.Access.timeScale() : 1,
+      /** Resolved grade 1-5 of the active player (3 when unknown), for grade-aware pacing. */
+      grade: player && player.grade >= 1 && player.grade <= 5 ? player.grade : 3,
+      E, U, A, UI, Q: Qc, Scenery: SD.Scenery, THREE: window.THREE,
+      /** Add an object to this game's world (all of it is freed when the game ends). */
+      add(o) { E.world.add(o); return o; },
+      /** Seconds of game time. Never resolves after the game ends, so code after `await ctx.wait()` just stops. */
+      wait(s) { return new Promise((r) => E.wait(s).then(() => { if (ctx.alive) r(); })); },
+      /** Run fn(dt, t) every frame while this game is running. */
+      every(fn) { const f = E.onUpdate((dt, t) => (ctx.alive ? fn(dt, t) : "done")); return f; },
+      /** Receive taps and drags on the 3D view: fn(e) with e.type "down" | "move" | "up", e.ground(), e.hit(objs). */
+      onPointer(fn) { E.pointerHandler = (e) => { if (ctx.alive && !SD.Q.isOpen() && !(SD.Whiteboard && SD.Whiteboard.isOpen && SD.Whiteboard.isOpen())) fn(e); }; },
+      camera(pos, look, snap) { E.setCamera(pos, look, snap); },
+      /** Big message at the top (ms=0 keeps it up). speakText (string, or true = the text) reads it aloud and shows
+          the HUD repeat-speaker button until the banner is cleared. */
+      banner(text, ms, speakText) { UI.banner(text, ms, speakText); },
+      actions(btns) { if (ctx.alive) UI.actions(btns); },
+      /** HUD chips. Cleared by the core before the results card; calls after the game ended are ignored. */
+      chips(c) { if (ctx.alive) UI.chips(c); },
+      /** Question break on the card. Pauses game time while open. Resolves {correct,total,results}. */
+      async ask(o) {
+        UI.actions([]); E.paused = true;
+        try { return await SD.Q.round(o || {}); }
+        finally {
+          if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null, null);
+          if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
+          E.paused = false;
+        }
+      },
+      coins(n) { const t = SD.save.addCoins(n); UI.setCoins(t, true); if (n > 0) A.sfx.coin(); return t; },
+      /**
+       * End the game and show the results card.
+       * r = { title, lines:[...], coins, score,  earned?, stars?, right?, total?, camera? }
+       *   coins   added to the player now (0 when the game already paid with ctx.coins() as it went)
+       *   earned  optional: coins this game already paid live. Shown on the coin chip, NOT added again.
+       *           Left out = worked out here (coins the player has now minus coins at the start of the game),
+       *           so the chip always shows everything the game earned. A "Coins earned: N" line is dropped.
+       *   stars   optional 1-3. Left out = from right/total (80%+ = 3, 50%+ = 2, else 1), or from this game's
+       *           ctx.Q.record() calls, or from the first "N of M" in lines. No answers at all = no star row.
+       *   camera  false keeps the game's own final camera. Default: the camera moves to the kid, who cheers
+       *           on the left while the card shows on the right.
+       */
+      finish(r) { return Games.finish(r || {}); }
+    };
+    cur = { def, ctx, onEnd, earned: 0, t0: Date.now(), coins0: player ? player.coins : 0, isBlind };
+    UI.chips(null); UI.actions([]); UI.banner("");
+    if (isBlind) {
+      Promise.resolve(runBlindAdventure(id, ctx)).catch((err) => { console.error(def.id + " blind", err); UI.toast("Oops, that game had a problem"); Games.finish({ title: "Let’s try another game" }); });
+      return;
+    }
+    if (def.update) cur.upd = E.onUpdate((dt) => { if (ctx.alive) def.update(dt, ctx); else return "done"; });
+    Promise.resolve(def.enter(ctx)).catch((err) => { console.error(def.id, err); UI.toast("Oops, that game had a problem"); Games.finish({ title: "Let’s try another game" }); });
+  };
+  Games.finish = async function (r) {
+    if (!cur) return; const c = cur; cur = null;
+    r = r || {};
+    const completed = !r.silent;
+    c.ctx.alive = false; E.pointerHandler = null; E.paused = false;
+    if (typeof c.ctx._onEnd === "function") { try { c.ctx._onEnd(); } catch (e) {} }
+    if (SD.Q && SD.Q.cancel) SD.Q.cancel();
+    if (SD.Whiteboard) {
+      if (SD.Whiteboard.close) SD.Whiteboard.close();
+      if (SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null, null);
+    }
+    if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
+    if (SD.Voice && SD.Voice.stop) SD.Voice.stop();
+    if (SD.Access && SD.Access.stopScan) SD.Access.stopScan();
+    if (r.silent && A && A.hush) A.hush();
+    if (c.isBlind && c.ctx.kid) {
+      if (typeof c.ctx.kid.setRide === "function") try { c.ctx.kid.setRide(null); } catch (e) {}
+      if (typeof c.ctx.kid.pose === "function") c.ctx.kid.pose(null);
+    }
+    if (!c.isBlind && c.def.exit) try { c.def.exit(c.ctx); } catch (e) { console.error(e); }
+    UI.actions([]); UI.banner(""); UI.chips(null);   // the game's HUD (chips, buttons, banner) never sits on the results card
+    if (r.coins > 0) { SD.save.addCoins(r.coins); UI.setCoins(SD.save.player.coins, true); if (r.silent) A.sfx.coin(); }
+    const player = SD.save.player;
+    const gr = (player && player.grade) || (SD.Q && SD.Q.grade && SD.Q.grade()) || 3;
+    const maxStars = gr <= 2 ? 3 : 5;
+    const ses = SD.Q.session || { right: 0, total: 0 }; SD.Q.session = null;
+    const gained = Math.max(0, (player ? player.coins : 0) - c.coins0);
+    const coins = r.earned != null ? Math.max(0, +r.earned || 0) + Math.max(0, +r.coins || 0) : gained;
+    const stars = completed ? starsFor(r, ses, maxStars) : 0;
+    SD.save.recordGame(c.def.id, r.score, {
+      secs: Math.round((Date.now() - c.t0) / 1000),
+      right: ses.right,
+      total: ses.total,
+      coins: gained,
+      quit: !completed,
+      stars,
+      maxStars
+    });
+    if (completed) {
+      if (SD.Ach && SD.Ach.track) {
+        try {
+          SD.Ach.track("game_finish", {
+            gameId: c.def.id,
+            coins,
+            stars,
+            maxStars,
+            perfect: stars > 0 && stars === maxStars,
+            right: r.right != null ? r.right : ses.right,
+            total: r.total != null ? r.total : ses.total,
+            score: r.score,
+            stats: r
+          });
+        } catch (e) {}
+      }
+      const stop = r.camera === false ? null : celebrate(c.ctx.kid);
+      await UI.showResults({ title: r.title || "Nice playing!", lines: r.lines || [], coins, stars, maxStars });
+      if (stop) stop();
+    }
+    UI.chips(null);
+    if (c.onEnd) c.onEnd({ completed, stars, maxStars, coins });
+  };
+  /** Stars for the results card (1-3 for Grades 1-2, 1-5 for Grades 3-5): r.stars, r.right/r.total, session, lines, or points/score. */
+  function starsFor(r, ses, maxStars) {
+    if (maxStars == null) {
+      const p = SD.save && SD.save.player;
+      const gr = (p && p.grade) || (SD.Q && SD.Q.grade && SD.Q.grade()) || 3;
+      maxStars = gr <= 2 ? 3 : 5;
+    }
+    if (r.stars != null) return Math.max(0, Math.min(maxStars, Math.round(+r.stars || 0)));
+    let right = +r.right, total = +r.total;
+    if (!(total > 0)) { right = ses.right; total = ses.total; }
+    if (!(total > 0)) { const m = /(\d+) of (\d+)/.exec((r.lines || []).join("\n")); if (m) { right = +m[1]; total = +m[2]; } }
+    let pct = null;
+    if (total > 0) {
+      pct = Math.max(0, Math.min(1, right / total));
+    } else if (+r.maxPoints > 0 && r.points != null) {
+      pct = Math.max(0, Math.min(1, +r.points / +r.maxPoints));
+    } else if (+r.maxScore > 0 && r.score != null) {
+      pct = Math.max(0, Math.min(1, +r.score / +r.maxScore));
+    }
+    if (pct == null) return 0;
+    if (maxStars <= 3) return pct >= 0.8 ? 3 : pct >= 0.5 ? 2 : 1;
+    if (maxStars === 5) return pct >= 0.92 ? 5 : pct >= 0.78 ? 4 : pct >= 0.60 ? 3 : pct >= 0.35 ? 2 : 1;
+    return Math.max(1, Math.min(maxStars, Math.round(pct * maxStars)));
+  }
+  /** Results moment: swing the camera round to the kid (left of the card) and keep the kid cheering. Returns stop(). */
+  function celebrate(kid) {
+    try {
+      if (!kid || !kid.root) return null;
+      const k = kid.root.getWorldPosition(new window.THREE.Vector3()), cam = E.camera.position;
+      let dx = cam.x - k.x, dz = cam.z - k.z; const d = Math.hypot(dx, dz);
+      if (d < 0.01) { dx = 0; dz = 1; } else { dx /= d; dz /= d; }
+      const wide = window.innerWidth / window.innerHeight > 1.15, side = wide ? 2.05 : 0, rx = dz, rz = -dx;   // (rx, rz) = the camera's right
+      E.camSpeed = 3;
+      E.setCamera([k.x + dx * 6.8 + rx * side, k.y + 2.0, k.z + dz * 6.8 + rz * side], [k.x + rx * side, k.y + (wide ? 1.3 : 0.2), k.z + rz * side]);
+      kid.faceTo(Math.atan2(dx, dz));
+      const cheer = () => { if (kid.react) kid.react("cheer", { hold: true }); };   // hold: the arms stay up between the jumps (no arms-out frames)
+      const t0 = setTimeout(cheer, 350), t = setInterval(cheer, 2200);
+      return () => { clearTimeout(t0); clearInterval(t); if (kid.pose) kid.pose(null); };
+    } catch (e) { console.warn("results camera", e); return null; }
+  }
+
+  /** Leave without results (home button). */
+  Games.quit = function () { return Games.finish({ silent: true }); };
+  Games.running = () => !!cur;
+  Games.current = () => (cur ? cur.def.id : null);
+
+  /**
+   * Placeholder controls for games that aren't built yet: a banner plus
+   * "Try a question break" and "Finish" buttons. Delete the call once the real game exists.
+   * extra(r) runs after a question break with its result, for demos of the game's question pattern.
+   */
+  Games.stub = function (ctx, note, extra) {
+    const show = () => ctx.actions([
+      { label: "Try a question break", kind: "white", onClick: async () => { ctx.banner(""); const r = await ctx.ask(); if (extra) await extra(r); else ctx.banner(`You got ${r.correct} of ${r.total} right!`, 3000); if (ctx.alive) show(); } },
+      { label: "Finish", kind: "green", onClick: () => ctx.finish({ title: `${ctx.def.name}`, lines: ["This game isn’t built yet.", note || ""].filter(Boolean), coins: 0 }) }
+    ]);
+    ctx.banner(`${ctx.def.name} is coming soon!`, 3500);
+    show();
+  };
+
+  SD.Games = Games;
+})(window.SD);

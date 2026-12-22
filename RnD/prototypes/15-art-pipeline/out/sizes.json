@@ -1,0 +1,152 @@
+{
+ "kid_base": {
+  "tris": {
+   "head": 1550,
+   "brows": 192,
+   "face": 560,
+   "jacket": 2306,
+   "mitts": 800,
+   "pants": 560,
+   "boots": 1500
+  },
+  "verts": 3936,
+  "total_tris": 7468,
+  "raw_kb": 344.6,
+  "raw_gz_kb": 139.2,
+  "kb": 177.0,
+  "gz_kb": 74.2
+ },
+ "hair_sweep": {
+  "tris": {
+   "open": 1198,
+   "band": 1196,
+   "cap": 998
+  },
+  "verts": 1799,
+  "total_tris": 3392,
+  "raw_kb": 118.3,
+  "raw_gz_kb": 66.7,
+  "kb": 53.4,
+  "gz_kb": 35.3
+ },
+ "hair_puffs": {
+  "tris": {
+   "open": 2101,
+   "band": 2109,
+   "cap": 1595
+  },
+  "verts": 3001,
+  "total_tris": 5805,
+  "raw_kb": 193.5,
+  "raw_gz_kb": 105.6,
+  "kb": 81.1,
+  "gz_kb": 58.6
+ },
+ "hair_afro": {
+  "tris": {
+   "open": 1753,
+   "band": 1760,
+   "cap": 1435
+  },
+  "verts": 2556,
+  "total_tris": 4948,
+  "raw_kb": 165.8,
+  "raw_gz_kb": 93.7,
+  "kb": 72.4,
+  "gz_kb": 54.1
+ },
+ "headwear": {
+  "tris": {
+   "earmuffs.sweep": 1548,
+   "earmuffs.puffs": 1548,
+   "earmuffs.afro": 1548,
+   "beanie": 1730
+  },
+  "verts": 3385,
+  "total_tris": 6374,
+  "raw_kb": 217.4,
+  "raw_gz_kb": 110.3,
+  "kb": 86.1,
+  "gz_kb": 50.7
+ },
+ "devices": {
+  "tris": {
+   "ci_L.sweep": 666,
+   "ci_L.puffs": 666,
+   "ci_L.afro": 666,
+   "ci_R.sweep": 666,
+   "ci_R.puffs": 666,
+   "ci_R.afro": 666
+  },
+  "verts": 2358,
+  "total_tris": 3996,
+  "raw_kb": 137.4,
+  "raw_gz_kb": 33.2,
+  "kb": 57.3,
+  "gz_kb": 14.3
+ },
+ "wheelchair": {
+  "tris": {
+   "frame": 2366,
+   "wheel": 1320
+  },
+  "verts": 2199,
+  "total_tris": 3686,
+  "raw_kb": 92.3,
+  "raw_gz_kb": 44.4,
+  "kb": 49.6,
+  "gz_kb": 25.0
+ },
+ "fox": {
+  "tris": {
+   "fox": 3300
+  },
+  "verts": 1662,
+  "total_tris": 3300,
+  "raw_kb": 72.5,
+  "raw_gz_kb": 59.2,
+  "kb": 42.5,
+  "gz_kb": 34.4
+ },
+ "props": {
+  "tris": {
+   "pine": 3788,
+   "bench": 1772,
+   "lamp": 1698
+  },
+  "verts": 4056,
+  "total_tris": 7258,
+  "raw_kb": 172.0,
+  "raw_gz_kb": 119.9,
+  "kb": 99.4,
+  "gz_kb": 68.4
+ },
+ "cabin": {
+  "tris": {
+   "cabin": 2700
+  },
+  "verts": 1898,
+  "total_tris": 2700,
+  "raw_kb": 76.3,
+  "raw_gz_kb": 34.9,
+  "kb": 39.7,
+  "gz_kb": 20.7
+ },
+ "kid_base_lod1": {
+  "tris": {
+   "head": 650,
+   "brows": 192,
+   "face": 560,
+   "jacket": 968,
+   "mitts": 336,
+   "pants": 234,
+   "boots": 630
+  },
+  "verts": 1941,
+  "total_tris": 3570,
+  "raw_kb": 133.5,
+  "raw_gz_kb": 63.1,
+  "kb": 69.6,
+  "gz_kb": 36.3
+ }
+}

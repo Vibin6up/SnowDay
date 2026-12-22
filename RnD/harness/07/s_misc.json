@@ -1,0 +1,30 @@
+[{"eval":"window.T1=function(g,id){SD.Q.cancel();SD.save.player.grade=g;SD.save.settings.skills={};SD.Q.realSkills().forEach(function(s){SD.save.settings.skills[s.id]=(s.id===id)});SD.Q.round({count:1});return 1}"},
+ {"eval":"SD.A.on=false;1"},
+ {"eval":"window.__rem=SD.Remediation.openLesson('m3_mult',3);1"},{"wait":900},
+ {"log":"['card '+R('.remed-card'),'scroll '+document.getElementById('remedScroll').scrollHeight+'/'+document.getElementById('remedScroll').clientHeight,'title '+getComputedStyle(document.getElementById('remedTitle')).fontSize].join(' | ')"},
+ {"log":"['step '+getComputedStyle(document.querySelector('.remed-step')).fontSize,'mean '+getComputedStyle(document.querySelector('.remed-meaning')).fontSize,'try '+R('remedTryBtn'),'words '+document.getElementById('remedConcept').textContent.trim().split(/\\s+/).length,'paused '+SD.E.paused].join(' | ')"},
+ {"eval":"document.getElementById('remedTryBtn').click()"},{"wait":900},
+ {"log":"['practice '+R('remedPractice'),'ans '+R('#remedQAnswers .ans'),'sc '+document.getElementById('remedScroll').scrollHeight+'/'+document.getElementById('remedScroll').clientHeight+' top '+document.getElementById('remedScroll').scrollTop].join(' | ')"},
+ {"eval":"Array.from(document.querySelectorAll('#remedQAnswers .ans')).find(function(b){return true}).click();1"},{"wait":2600},
+ {"log":"'remed hidden '+document.getElementById('remediationModal').hidden+' done '+R('remedDoneBtn')"},
+ {"eval":"var d=document.getElementById('remedDoneBtn'); if(d&&!d.hidden) d.click(); 1"},{"wait":400},
+
+ {"eval":"T1(3,'m3_addsub')"},{"wait":900},
+ {"log":"'focus: '+(document.activeElement&&(document.activeElement.id||document.activeElement.tagName))+' | focusablesBeforeFirstAns '+(function(){var all=Array.from(document.querySelectorAll('button,[tabindex],a,input,select')).filter(function(e){return e.offsetParent!==null&&!e.disabled&&e.tabIndex>=0});var i=all.indexOf(document.querySelector('#qAnswers .ans'));return i+' of '+all.length})()"},
+ {"eval":"document.getElementById('qBoardBtn').click()"},{"wait":700},
+ {"touch":[500,200]},{"touch":[520,200]},{"wait":200},
+ {"log":"'board hit targets: col '+R('.mb-col')+' | erase '+R('.mb-tool')+' | undo '+R('mbUndo')+' | close '+R('mbClose')+' | done '+R('mbDone')+' | canvas '+R('mbCanvas')"},
+ {"shot":"card-board-touchdots.jpg"},
+ {"eval":"SD.Whiteboard.close();1"},
+
+ {"eval":"window.__t0=performance.now();T1(3,'m3_addsub');var b=document.querySelector('#qAnswers .ans');b.click();window.__instant=document.getElementById('qFeed').textContent;1"},
+ {"wait":300},
+ {"log":"'instant click accepted: '+window.__instant+' | today '+JSON.stringify(SD.save.player.stats.daily[SD.save.dayKey()])+' | skills '+JSON.stringify(SD.save.player.stats.skills)+' | sync '+JSON.stringify(SD.save.player.pendingSync).slice(0,150)"},
+
+ {"eval":"SD.save.player.mathScaffold={forcedMult:true,multGuideLeft:3,multDivMiss:0,multDivHit:0,addSubMiss:0,addSubHit:0,forcedHundreds:false,hundredsGuideLeft:0};T1(4,'m4_mult')"},{"wait":14000},
+ {"shot":"guide-m4_mult-auto.jpg"},
+ {"log":"['guide: title '+document.getElementById('qTitle').textContent,'answers '+Array.from(document.querySelectorAll('#qAnswers .ans')).map(function(b){return b.textContent+(b.disabled?'(dis)':'')}).join('/'),'wbOpen '+SD.Whiteboard.isOpen(),'board '+R('mathBoard'),'canvas '+R('mbCanvas'),'dock '+R('mathToolsDock'),'state '+JSON.stringify(SD.MathTools.getState())].join(' | ')"},
+ {"eval":"SD.MathTools.hideAll();SD.Whiteboard.close();SD.save.player.mathScaffold={forcedHundreds:true,hundredsGuideLeft:3};T1(1,'m1_compare')"},{"wait":6000},
+ {"shot":"guide-m1_compare-auto.jpg"},
+ {"log":"['cmp guide: title '+document.getElementById('qTitle').textContent,'chip '+(document.getElementById('mtChip')||{}).textContent,'dock '+R('mathToolsDock'),'toast '+(document.getElementById('toast')||{}).textContent,'state '+JSON.stringify(SD.MathTools.getState())].join(' | ')"}
+]

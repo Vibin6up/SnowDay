@@ -1,0 +1,8 @@
+[{"eval":"window.SD_SNOW_TEST={time:6,auto:true};SD.A.on=false;1"},
+ {"eval":"SD.App.startGame('snowball')"},
+ {"waitFor":"SD.Q.isOpen()","timeout":90000},{"wait":1000},
+ {"log":"['snowball card '+R('qCard'),'boardbtn '+R('qBoardBtn'),'paused '+SD.E.paused,'t '+SD.E.time.toFixed(1),document.getElementById('qTitle').textContent].join(' | ')"},
+ {"eval":"var b=document.getElementById('qBoardBtn'); if(!b.hidden) b.click(); 1"},{"wait":900},
+ {"shot":"card-snowball-board.jpg"},
+ {"log":"['board '+R('mathBoard'),'canvas '+R('mbCanvas'),'chips '+R('#chips, .chips'),'t '+SD.E.time.toFixed(1)].join(' | ')"}
+]

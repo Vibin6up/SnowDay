@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Four looks</title><style>body{margin:0;background:#fff;font:600 21px "Trebuchet MS",system-ui,sans-serif}canvas{display:block}.l{text-align:left;position:absolute;padding:8px 16px 9px;border-radius:14px;background:#fffffff0;color:#23264a;box-shadow:0 2px 8px #0003}.l b{font-size:27px}.l span{display:block;font-size:15px;font-weight:500;color:#50557c}</style>
+<script src="/snow-day/lib/three.min.js"></script><script src="/snow-day/lib/GLTFLoader.js"></script><script src="meshopt_mini.js"></script><script src="avatar.js"></script><script src="styles.js"></script><body><script>window.__sdlog=[];console.error=(...a)=>__sdlog.push("[PAGE ERROR]"+a.map(x=>x&&x.stack||x).join(" ").slice(0,900));onerror=(m,f,l)=>__sdlog.push("[PAGE ERROR]"+m+f+l);</script><script>
+(async function(){
+  const W=1600,H=1160,g=8,pw=(W-g)/2,ph=(H-g)/2,R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setPixelRatio(devicePixelRatio);R.setSize(W,H);document.body.appendChild(R.domElement);R.setClearColor(0xffffff);R.clear();R.autoClear=false;R.setScissorTest(true);
+  await Avatar.load("/RnD/prototypes/15-art-pipeline/out/",["kid_base","hair_puffs","headwear","props","fox","cabin"]);
+  const tex=await new Promise(r=>new THREE.TextureLoader().load("faces/face_a.png",t=>{t.flipY=false;r(t)}));
+  const cam=new THREE.PerspectiveCamera(26.5,pw/ph,.1,80);cam.position.set(.35,1.62,8.3);cam.lookAt(.22,1.36,0);window.INFO=[];
+  for(let i=0;i<4;i++){const s=Styles.scene(i,tex),x=(i%2)*(pw+g),y=i<2?ph+g:0,y0=i<2?0:ph+g;R.setViewport(x,y,pw,ph);R.setScissor(x,y,pw,ph);R.info.reset();R.clearDepth();R.render(s,cam);INFO.push([R.info.render.calls,R.info.render.triangles]);
+    const d=document.createElement("div"),t=Styles.S[i];d.className="l";d.style.right=(W-x-pw+14)+"px";d.style.top=y0+14+"px";d.innerHTML=`<b>${t.id}. ${t.name}</b><span>${t.sub}</span>`;document.body.appendChild(d);}
+  window.READY=1;
+})().catch(e=>{window.READY=1;console.error(e.stack||e)});
+</script>
