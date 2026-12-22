@@ -156,7 +156,7 @@ SD.Q.addSkill({
 - Include `value` (a number) when the answer is numeric. The Cocoa Stand's "build the order" input needs it.
 - Questions with a picture (clocks, place-value disks, fractions) can draw it in `body` as inline SVG.
 - The teacher turns skills on and off in settings. `SD.Q.next()` deals from a shuffled bag so the skills take turns.
-- The current four skills are **placeholders**. Michael will supply the real skill list.
+- The current four skills are **placeholders**. the owner will supply the real skill list.
 
 ### 6.3 Save data (`localStorage["snowDay.v1"]`)
 
@@ -205,7 +205,7 @@ Each spec lists **controls**, **flow**, **questions**, **rewards**, **art**, and
 4. **Bonus round:** 20 s + 20 s per correct answer, so 20 s to 2 minutes. `bonusSeconds()` is already in the file.
 5. **Results.**
 
-*Open question for Michael: confirm this order (fight, then questions, then bonus) rather than questions right after building.*
+*Open question for the owner: confirm this order (fight, then questions, then bonus) rather than questions right after building.*
 
 **Controls:** Tap the field to throw toward that spot, in an arc with a 0.5 s cooldown. Hold "Duck" (a big button, or the S / down-arrow key) to hide behind the wall. While ducking, the kid packs snowballs: +1 every 0.6 s, holding up to 6. Drag left or right (or press A/D) to slide along the fort.
 
@@ -302,12 +302,12 @@ Planned settings: per-skill difficulty levels (once the real skill list arrives)
 
 ## 13. Build order
 
-1. **Integrator:** lock the core API above. Add the real skill list when Michael sends it.
+1. **Integrator:** lock the core API above. Add the real skill list when the owner sends it.
 2. **In parallel**, one agent per game: Snowman Workshop and Hot Cocoa Stand first (simplest), then Ice Fishing, Sled Hill, and Snowball Fight (most complex).
 3. **Integrator:** playtest each game at both screen sizes, then flip `status` to `"ready"`.
 4. **Later:** the shop (items, a closet tab for owned items, prices), more face and hair options, sounds polish.
 
-## 14. Open questions for Michael
+## 14. Open questions for the owner
 
 1. Snowball Fight order: fight, then questions, then bonus (as written), or questions right after building the fort?
 2. The skill list, with any difficulty levels per skill.
