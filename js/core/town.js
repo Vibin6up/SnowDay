@@ -97,7 +97,10 @@
     [-34.0, 32.5, 0], [-14.0, 32.5, 0], [2.5, 17.5, 0]
   ];
 
-  const SQUALL_INTERVAL = 390;   // ~6.5 minutes in town
+  // Snow flurries: every 8 minutes of town time, counted across visits on the world clock (one visit is at most 3 minutes
+  // with the default Brain Boost timer, so a per-visit count never got there), and at most 2 a day.
+  const SQUALL_INTERVAL = 480, SQUALLS_A_DAY = 2, SQUALL_WARM_PAY = 3, SQUALL_FLAKE_PAY = 2;
+  const squallSecs = () => (SD.save && SD.save.settings && SD.save.settings.calmMode ? 36 : 50);
   const SQUALL_CANDIDATES = [
     [4, 16], [2, -16], [-38, -28], [38, -28], [-50, 22],
     [74, 4], [-22, 34], [50, -6], [-72, -18], [72, -18]
@@ -2213,7 +2216,7 @@
       s.dyn.add(grp);
       return { obj: grp, x: fx, z: fz, collected: false };
     });
-    s.squall = { active: true, t: 0, dur: calm ? 36 : 50, warmed: false, consumed: false, flakes };
+    s.squall = { active: true, t: 0, dur: squallSecs(), warmed: false, consumed: false, flakes };
   }
   function fmtDelta(n) {
     return SD.Currency && SD.Currency.formatDelta ? SD.Currency.formatDelta(n) : "+" + n;
@@ -2231,11 +2234,21 @@
     s.kid.shivering = false;
     clearSquallFlakes(s);
     s.squall = null;
-    s.squallNext = s.t + SQUALL_INTERVAL;
     if (E.setWeather) E.setWeather("normal");
     else if (E.env) E.env({ fogNear: 45, fogFar: FOG_FAR });
     if (A.ambient) A.ambient("wind", 0);
     if (!quiet) SD.UI.toast("The snow flurry cleared up!");
+  }
+  /** Count town time on the world clock and start a flurry when one is due (it waits for a gap around the Brain Boost). */
+  function flurryClock(s, dt) {
+    const c = E.worldClock;
+    if (!s.live()) return;
+    c.townT += dt;
+    if (s.squall || s.t < 6 || c.flurries >= SQUALLS_A_DAY || c.townT < (c.flurryAt || SQUALL_INTERVAL)) return;
+    if (SD.App && SD.App.clearOfBoost && !SD.App.clearOfBoost(squallSecs())) return;
+    c.flurries++; c.flurryAt = c.townT + SQUALL_INTERVAL;
+    if (SD.save.saveClock) SD.save.saveClock();   // now, so a crash or reload cannot replay it
+    startSquall(s);
   }
   function updateSquall(s, dt, t, walking) {
     const sq = s.squall; if (!sq || !sq.active) { s.kid.shivering = false; return; }
@@ -2249,14 +2262,14 @@
         f.collected = true;
         burst(s, f.x, 1.3, f.z, 18);
         E.dispose(f.obj); f.obj = null;
-        const total = SD.save.addCoins(20);
+        const total = SD.save.addCoins(SQUALL_FLAKE_PAY);
         SD.UI.setCoins(total, true);
         if (A.sfx && A.sfx.goldenFlake) A.sfx.goldenFlake();
         else if (A.sfx && A.sfx.sparkle) A.sfx.sparkle();
         else A.sfx.coin();
         s.kid.react("cheer");
-        SD.UI.toast("Golden Snowflake! " + fmtDeltaWords(20) + "!");
-        A.say("You found a Golden Snowflake! Plus " + fmtSayAmount(20) + "!");
+        SD.UI.toast("Golden Snowflake! " + fmtDeltaWords(SQUALL_FLAKE_PAY) + "!");
+        A.say("You found a Golden Snowflake! Plus " + fmtSayAmount(SQUALL_FLAKE_PAY) + "!");
       }
     });
     const nearHome = Math.hypot(p.x - PLACES.home.ent[0], p.z - PLACES.home.ent[1]) < 3.6 || (Math.abs(p.x - HOME.x) < 2.5 && p.z > HOME.z && p.z < HOME.z + 6);
@@ -2264,12 +2277,12 @@
     const nearFire = Math.hypot(p.x - FIREPIT.x, p.z - FIREPIT.z) < 4.5;
     if (s.live() && !sq.warmed && (nearHome || nearLodge)) {
       sq.warmed = true;
-      const total = SD.save.addCoins(15);
+      const total = SD.save.addCoins(SQUALL_WARM_PAY);
       SD.UI.setCoins(total, true);
       s.kid.react("cheer");
       if (A.sfx && A.sfx.chime) A.sfx.chime(); else A.sfx.coin();
-      SD.UI.toast("Cozy warm-up bonus! " + fmtDeltaWords(15) + "!");
-      A.say("Nice and cozy! Warm-up bonus, plus " + fmtSayAmount(15) + "!");
+      SD.UI.toast("Cozy warm-up bonus! " + fmtDeltaWords(SQUALL_WARM_PAY) + "!");
+      A.say("Nice and cozy! Warm-up bonus, plus " + fmtSayAmount(SQUALL_WARM_PAY) + "!");
     }
     s.kid.shivering = !walking && !nearHome && !nearLodge && !nearFire && p.y < 0.12 && (s.jumpY || 0) < 0.12;
     if (s.kid.shivering && (!s.shiverSfxT || s.t >= s.shiverSfxT)) {
@@ -2286,7 +2299,7 @@
     if (!s.squall.warmed) {
       s.squall.warmed = true;
       if (SD.save && SD.save.addCoins) {
-        const total = SD.save.addCoins(15);
+        const total = SD.save.addCoins(SQUALL_WARM_PAY);
         if (SD.UI && SD.UI.setCoins) SD.UI.setCoins(total, true);
       }
     }
@@ -3158,7 +3171,7 @@
       cine: null, token: {}, card: null, armed: {}, t: 0, lastX: 0, lastZ: 0, stepD: 0, foot: 0, idleT: 0, breathT: 1.4, hintT: 0, lodT: 0, cullT: 0, cardK: 0,
       jumpY: 0, jumpVy: 0, groundY: 0, coyote: 0, jumpBuf: 0, landSquash: 0, grounded: true, rampCd: 0,
       santaNext: U.rand(45, 65), santa: null, gifts: [],
-      busy: false, intro: false, walked: false, fakeT: null, snowAngel: null, squall: null, squallNext: SQUALL_INTERVAL, surface: "snow", lastFire: 0, lastJingle: 0, lastJinglePat: null,
+      busy: false, intro: false, walked: false, fakeT: null, snowAngel: null, squall: null, surface: "snow", lastFire: 0, lastJingle: 0, lastJinglePat: null,
       live() { return st === s && !s.cine && !s.busy && $("townMap").hidden; }
     };
     const lub = $("lookUpBtn");
@@ -3974,8 +3987,8 @@
       }
     }
 
-    // Snow Squall loop (~every 6.5 minutes) & Santa's Sleigh Sky Flyover & Look Up / Q-E pitch
-    if (!s.squall && s.live() && s.t >= s.squallNext) startSquall(s);
+    // Snow flurries (world clock) & Santa's Sleigh Sky Flyover & Look Up / Q-E pitch
+    flurryClock(s, dt);
     if (s.squall) updateSquall(s, dt, t, walking);
     if (!s.santa && s.live() && !s.intro && s.t >= s.santaNext) startSantaFlyover(s);
     updateSantaAndGifts(s, dt, t);

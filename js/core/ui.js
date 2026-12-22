@@ -2378,7 +2378,7 @@
   }
   const pct = (a) => (a && a[1] ? `${Math.round(a[0] / a[1] * 100)}% (${a[0]}/${a[1]})` : "–");
   const SUBJ_NAMES = { math: "Math", ela: "Reading (ELA)" };
-  let skillGrade = 3; const openRows = new Set();
+  let skillGrade = 3, skillMsg = null; const openRows = new Set();
   function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function smallBtn(label, fn) { const b = el("button", "opt small", esc(label)); b.onclick = () => { A.sfx.tap(); fn(); SD.save.persist(); renderSettings(); }; return b; }
 
@@ -2393,19 +2393,38 @@
     });
     const box = $("skillBox"); box.innerHTML = "";
     const inGrade = all.filter((s) => s.grades.includes(skillGrade));
-    const setAll = (list, v) => list.forEach((s) => { if (v) delete S.skills[s.id]; else S.skills[s.id] = false; });
+    /* One skill per subject always stays on (any grade): with none, students would have no questions at all.
+       A refused change leaves every switch alone and shows skillMsg next to the button that was pressed. */
+    const setAll = (list, v, at) => {
+      if (!v) {
+        const subj = ["math", "ela"].find((k) => list.some((s) => s.subject === k && SD.Q.isOn(s)) && !all.some((s) => s.subject === k && SD.Q.isOn(s) && !list.includes(s)));
+        if (subj) {
+          const other = subj === "math" ? "Reading" : "Math";
+          skillMsg = { at, text: `Nothing changed. At least one ${SUBJ_NAMES[subj]} skill has to stay on, so turn another one on first. Want only ${other} questions? Set each player’s Subject to ${other} in the Players table, lower on this page.` };
+          return;
+        }
+      }
+      list.forEach((s) => { if (v) delete S.skills[s.id]; else S.skills[s.id] = false; });
+    };
+    const msg = skillMsg; skillMsg = null;
+    const note = (parent, at) => { if (msg && msg.at === at) { const n = el("p", "sk-warn", esc(msg.text)); n.setAttribute("role", "alert"); parent.appendChild(n); } };
     const top = el("div", "sk-bar"); top.appendChild(el("span", "sk-note", `Grade ${skillGrade}: ${inGrade.length} skills`));
     top.appendChild(smallBtn(`All on (grade ${skillGrade})`, () => setAll(inGrade, true)));
-    top.appendChild(smallBtn(`All off (grade ${skillGrade})`, () => setAll(inGrade, false)));
-    box.appendChild(top);
+    top.appendChild(smallBtn(`All off (grade ${skillGrade})`, () => setAll(inGrade, false, "top")));
+    box.appendChild(top); note(box, "top");
     if (!real.length) box.appendChild(el("p", "sk-note", "The full skill bank isn’t installed yet, so players get simple practice questions."));
     ["math", "ela"].forEach((subj) => {
       const list = inGrade.filter((s) => s.subject === subj); if (!list.length) return;
       const sec = el("div", "sk-subject"), head = el("div", "sk-head");
       head.appendChild(el("h4", null, `${SUBJ_NAMES[subj]} <small>${list.filter(SD.Q.isOn).length}/${list.length} on</small>`));
-      head.appendChild(smallBtn("All on", () => setAll(list, true))); head.appendChild(smallBtn("All off", () => setAll(list, false)));
-      sec.appendChild(head);
-      if (!list.some(SD.Q.isOn)) sec.appendChild(el("p", "sk-warn", `No ${SUBJ_NAMES[subj]} skills are on for grade ${skillGrade}. Players in grade ${skillGrade} get the nearest grade’s skills instead.`));
+      head.appendChild(smallBtn("All on", () => setAll(list, true))); head.appendChild(smallBtn("All off", () => setAll(list, false, subj)));
+      sec.appendChild(head); note(sec, subj);
+      if (!all.some((s) => s.subject === subj && SD.Q.isOn(s))) sec.appendChild(el("p", "sk-warn", `Every ${SUBJ_NAMES[subj]} skill is off in every grade, so no ${SUBJ_NAMES[subj]} questions are asked. Turn at least one on.`));
+      else if (!list.some(SD.Q.isOn)) {
+        // what Q.pool does: this grade's skills in the player's subjects, else the nearest grade's
+        const other = subj === "math" ? "ela" : "math", otherOn = inGrade.some((s) => s.subject === other && SD.Q.isOn(s));
+        sec.appendChild(el("p", "sk-warn", `No ${SUBJ_NAMES[subj]} skills are on for grade ${skillGrade}. Grade ${skillGrade} players with Subject set to ${SUBJ[subj][1]} get the nearest grade’s ${SUBJ_NAMES[subj]} skills. Players set to Both get ${otherOn ? `only ${SUBJ_NAMES[other]} questions` : "the nearest grade’s skills in either subject"}.`));
+      }
       const groups = []; list.forEach((s) => { if (!groups.includes(s.group)) groups.push(s.group); });
       groups.forEach((gname) => {
         sec.appendChild(el("div", "sk-group", esc(gname)));
@@ -2413,9 +2432,10 @@
         list.filter((s) => s.group === gname).forEach((s) => {
           const b = el("button", "opt sk-opt", `${esc(s.name)}${s.standard ? ` <small>${esc(s.standard)}</small>` : ""}${s.grades.length > 1 ? ` <small>gr ${s.grades.join(",")}</small>` : ""}`);
           b.setAttribute("aria-pressed", String(SD.Q.isOn(s)));
-          b.onclick = () => { A.sfx.tap(); if (SD.Q.isOn(s)) S.skills[s.id] = false; else delete S.skills[s.id]; SD.save.persist(); renderSkills(); };
+          b.onclick = () => { A.sfx.tap(); setAll([s], !SD.Q.isOn(s), subj + "/" + gname); SD.save.persist(); renderSkills(); };
           R.appendChild(b);
         });
+        note(sec, subj + "/" + gname);
       });
       box.appendChild(sec);
     });

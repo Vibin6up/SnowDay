@@ -3,7 +3,7 @@
    floating Cocoa Parcels (+1 parcel, +1 bonus coin every 4 parcels), hit Golden Boost Pads (turbo burst),
    and plow through Soft Snowdrifts (celebratory powder puffs, never a crash-out).
    At each of the 5 Cozy Delivery Cabins, steer into the color-coded Answer Mailbox / Porch Gate matching
-   ctx.Q.next({ inWorld: true }):
+   ctx.nextQuestion():
      - Right answer: launches warm cocoa parcel to the porch, plays ding + combo chime, refuels turbo boost,
        and earns +3 delivery tip coins (+1 bonus on 3+ streak).
      - Wrong answer: shows friendly q.explain, highlights the right answer, cabin still waves warmly (+1 coin).
@@ -1101,7 +1101,9 @@
       }
 
       function askStop() {
-        q = ctx.Q.next({ inWorld: true });
+        const nq = ctx.nextQuestion();
+        if (nq.card) { askOnCard(nq.q); return; }
+        q = nq;
         ans = q.answers.slice();
         if (ans.length > 4) {
           const c = ans.find((a) => a.correct) || ans[0];
@@ -1110,17 +1112,7 @@
         nAns = ans.length;
         rightLane = Math.max(0, ans.findIndex((a) => a.correct));
         askT = T; rs = "ask"; launchRequested = false; deliverBtnShown = false;
-        rowZ = STOP_HOLD_Z; cabinZ = rowZ - 4; rowT = T;
-        stopSide = stopI % 2 === 0 ? 1 : -1;
-
-        // Update Cabin sign & show cabin beside the trail
-        const cName = CABIN_NAMES[stopI % CABIN_NAMES.length];
-        drawCabinSign(cabinSignTex.sdCanvas.getContext("2d"), stopI + 1, cName);
-        cabinSignTex.needsUpdate = true;
-        cabinGrp.visible = true;
-        cabinGrp.position.set(stopSide * 15.2, h(cabinZ), cabinZ);
-        cabinGrp.rotation.y = stopSide > 0 ? -0.58 : 0.58;
-        if (neighbor) { neighbor.place(1.45, 3.25, 0.25); neighbor.root.position.y = 0.34; neighbor.react("wave"); }
+        const cName = showCabin();
 
         // Position color-coded Answer Mailbox Gates across the trail
         const spread = nAns >= 4 ? 5.2 : nAns === 3 ? 7.4 : 9.6;
@@ -1143,6 +1135,37 @@
         say(`Stop ${stopI + 1} (${cName}): ${q.title}`, 0, q.speak || q.title);
         sfx("whoosh");
         report("ask");
+      }
+
+      /** The next cabin comes up beside the trail (its sign, its waving neighbor). Returns its name. */
+      function showCabin() {
+        rowZ = STOP_HOLD_Z; cabinZ = rowZ - 4; rowT = T;
+        stopSide = stopI % 2 === 0 ? 1 : -1;
+        const cName = CABIN_NAMES[stopI % CABIN_NAMES.length];
+        drawCabinSign(cabinSignTex.sdCanvas.getContext("2d"), stopI + 1, cName);
+        cabinSignTex.needsUpdate = true;
+        cabinGrp.visible = true;
+        cabinGrp.position.set(stopSide * 15.2, h(cabinZ), cabinZ);
+        cabinGrp.rotation.y = stopSide > 0 ? -0.58 : 0.58;
+        if (neighbor) { neighbor.place(1.45, 3.25, 0.25); neighbor.root.position.y = 0.34; neighbor.react("wave"); }
+        return cName;
+      }
+
+      /** No allowed skill has short answers for the mailboxes: ask on the card (the ride pauses), then deliver. */
+      async function askOnCard(cq) {
+        rs = "card"; nAns = 0; askT = T;
+        for (const G of gates) G.grp.visible = false;
+        showCabin();
+        clearTrailNear(rowZ, 15);
+        const ok = await ctx.askCard(cq);
+        nextStop();
+        if (ok) deliverRight();
+        else {
+          const coinTag = deliverWrong();
+          say(`Not quite (${coinTag} cozy wave). On to the next cabin!`, 2400 * a11yT, "Not quite. On to the next cabin!");
+          report("wrong");
+        }
+        chips();
       }
 
       const refreshMailboxes = () => {
@@ -1185,6 +1208,68 @@
         return best;
       }
 
+      /** This stop is answered: count it and send the cocoa parcel flying to the cabin porch. */
+      function nextStop() {
+        stopI++;
+        rs = "after";
+        lastPassT = T;
+        nextAskT = T + 11.5 * a11yT;
+        choiceSpeech = "";
+        ctx.actions([]);
+
+        flyParcel.active = true;
+        flyParcel.t = 0;
+        flyParcel.x0 = sx; flyParcel.y0 = h(PZ) + 0.9; flyParcel.z0 = PZ - 0.6;
+        flyParcel.x1 = cabinGrp.position.x - stopSide * 1.4;
+        flyParcel.y1 = h(cabinGrp.position.z) + 1.25;
+        flyParcel.z1 = cabinGrp.position.z + 2.6;
+        flyParcelMesh.visible = true;
+      }
+
+      /** Right answer: coins, turbo and a happy neighbor. */
+      function deliverRight() {
+        streak++;
+        if (streak > bestStreak) bestStreak = streak;
+        right++;
+        const bonus = streak >= 3 ? 1 : 0;
+        const gain = 3 + bonus;
+        coinsEarned += gain;
+        ctx.coins(gain);
+        turboFuel = 1.0;
+        boostT = Math.max(boostT, 2.7);
+        fovKick = 1.0;
+        shake = Math.max(shake, calm ? 0 : 0.24);
+
+        sfx("ding");
+        if (A.sfx && A.sfx.combo) { try { A.sfx.combo(streak); } catch (e) {} }
+        sfx("boost", "whoosh");
+
+        sparkBurst(sx, h(PZ) + 1.4, PZ - 1.2, 26, 4.8);
+        flash(0x96ff8e, 0.78);
+        kid.react("cheer");
+        if (neighbor) neighbor.react("cheer");
+
+        const coinTag = SD.Currency ? SD.Currency.formatDelta(gain, grade) : `+${gain}`;
+        const streakTag = streak >= 3 ? ` 🔥 ${streak}x Streak!` : streak === 2 ? ` ⭐ 2x Streak!` : "";
+        say(`Warm cocoa delivered!${streakTag} ${coinTag}`, 2200);
+        report("right");
+      }
+
+      /** Wrong answer: the cabin still waves warmly, for one coin. Returns the coin text. */
+      function deliverWrong() {
+        streak = 0;
+        const gain = 1;
+        coinsEarned += gain;
+        ctx.coins(gain);
+        sfx("wrong");
+        sfx("chime", "tap");
+        puffBurst(sx, h(PZ) + 0.5, PZ - 0.8, 18, 2.6);
+        flash(0xffd27a, 0.38);
+        kid.react("oops");
+        if (neighbor) neighbor.react("wave");
+        return SD.Currency ? SD.Currency.formatDelta(gain, grade) : `+${gain}`;
+      }
+
       function judge() {
         const lane = nearestLane();
         const ok = lane === rightLane;
@@ -1194,73 +1279,24 @@
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
         if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
 
-        stopI++;
-        rs = "after";
-        lastPassT = T;
-        nextAskT = T + 11.5 * a11yT;
-        choiceSpeech = "";
-        ctx.actions([]);
+        nextStop();
 
         const G = gates[rightLane];
         setGreen(G, rightLane);
         G.pulse = 1;
 
-        // Launch warm cocoa parcel arc to the cozy cabin porch!
-        flyParcel.active = true;
-        flyParcel.t = 0;
-        flyParcel.x0 = sx; flyParcel.y0 = h(PZ) + 0.9; flyParcel.z0 = PZ - 0.6;
-        flyParcel.x1 = cabinGrp.position.x - stopSide * 1.4;
-        flyParcel.y1 = h(cabinGrp.position.z) + 1.25;
-        flyParcel.z1 = cabinGrp.position.z + 2.6;
-        flyParcelMesh.visible = true;
-
         if (ok) {
-          streak++;
-          if (streak > bestStreak) bestStreak = streak;
-          right++;
-          const bonus = streak >= 3 ? 1 : 0;
-          const gain = 3 + bonus;
-          coinsEarned += gain;
-          ctx.coins(gain);
-          turboFuel = 1.0;
-          boostT = Math.max(boostT, 2.7);
-          fovKick = 1.0;
-          shake = Math.max(shake, calm ? 0 : 0.24);
-
-          sfx("ding");
-          if (A.sfx && A.sfx.combo) { try { A.sfx.combo(streak); } catch (e) {} }
-          sfx("boost", "whoosh");
-
           sparkBurst(G.x, h(rowZ) + SIGN_Y * G.sc, rowZ, 36, 6.8);
-          sparkBurst(sx, h(PZ) + 1.4, PZ - 1.2, 26, 4.8);
-          flash(0x96ff8e, 0.78);
-          kid.react("cheer");
-          if (neighbor) neighbor.react("cheer");
-
-          const coinTag = SD.Currency ? SD.Currency.formatDelta(gain, grade) : `+${gain}`;
-          const streakTag = streak >= 3 ? ` 🔥 ${streak}x Streak!` : streak === 2 ? ` ⭐ 2x Streak!` : "";
-          say(`Warm cocoa delivered!${streakTag} ${coinTag}`, 2200);
-          report("right");
+          deliverRight();
         } else {
-          streak = 0;
-          const gain = 1; // Cabin still waves warmly!
-          coinsEarned += gain;
-          ctx.coins(gain);
-          sfx("wrong");
-          sfx("chime", "tap");
-          puffBurst(sx, h(PZ) + 0.5, PZ - 0.8, 18, 2.6);
-          flash(0xffd27a, 0.38);
+          const coinTag = deliverWrong();
 
           // Highlight the right answer gate floating clearly ahead
           G.fly = 0; G.fx = G.x; G.fz = rowZ;
           holdT = 1.7 * a11yT; holdG = G;
           nextAskT = Math.max(nextAskT, T + 5.2 * a11yT);
 
-          kid.react("oops");
-          if (neighbor) neighbor.react("wave");
-
           const ex = q.explain ? plain(q.explain) : "", exSay = q.explainSay ? plain(q.explainSay) : ex;
-          const coinTag = SD.Currency ? SD.Currency.formatDelta(gain, grade) : `+${gain}`;
           if (ex) {
             say(`Not quite (${coinTag} cozy wave). ${ex}`, Math.min(12000, (3400 + ex.length * 45) * a11yT), `Not quite. ${exSay}`);
           } else {
@@ -1419,7 +1455,7 @@
         E.snowScroll.value.y -= dz;
 
         // Trail events spawning
-        const quiet = finish.on || phase !== "run" || rs === "ask" || rs === "deliver" || stopI >= TOTAL_STOPS || T > nextAskT - 2.6;
+        const quiet = finish.on || phase !== "run" || rs === "ask" || rs === "card" || rs === "deliver" || stopI >= TOTAL_STOPS || T > nextAskT - 2.6;
         while (dist >= nextEvt) {
           nextEvt += U.rand(10.5, 14.5);
           if (!quiet) spawnTrailEvent();

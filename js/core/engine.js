@@ -260,7 +260,7 @@
   const TOD_POS = { morning: 0, day: 0, midday: 0.25, afternoon: 0.5, twilight: 0.75, dusk: 0.75 };
   const todC0 = new THREE.Color(), todC1 = new THREE.Color();
   const plainCur = Object.assign({}, ENVS.day.plain);
-  let todOn = false, todT = 0, todCycleSecs = 720, envOverrides = {}, hasEnvOverrides = false;
+  let todOn = false, todT = 0, envOverrides = {}, hasEnvOverrides = false;
   let envName = "day", envCur = clonePreset(ENVS.day);
   const sdSunDirU = { value: new THREE.Vector3(-7, 11, 8).normalize() };
   function applyEnv() {
@@ -341,17 +341,28 @@
     if (out.plain) out.plain = Object.assign({}, out.plain);
     return out;
   };
-  /** Smoothly cycle Morning -> Midday -> Afternoon -> Twilight -> Morning. Default cycleSecs = 720 (12 min). */
-  E.cycleTimeOfDay = function (on, cycleSecs) {
+  /* The world clock lives outside the scene, so E.clearWorld() cannot send the town back to morning. main.js swaps in
+     the player's saved clock at sign-in (SD.save.clockOf) and ticks it in every mode; the town reads it.
+     Morning at sign-in, twilight after 15 minutes of play, then it stays evening. */
+  const SKY_TWILIGHT = 0.75, SKY_SECS_TO_TWILIGHT = 900;
+  E.worldClock = { sky: 0, play: 0, townT: 0, flurryAt: 0, flurries: 0, santaAt: 0 };
+  /** Count dt seconds of play on the world clock and move its sky towards twilight. */
+  E.tickWorldClock = function (dt) {
+    const c = E.worldClock; c.play += dt;
+    if (c.sky < SKY_TWILIGHT) c.sky = Math.min(SKY_TWILIGHT, c.sky + dt * SKY_TWILIGHT / SKY_SECS_TO_TWILIGHT);
+  };
+  /** On: this scene's sky follows the world clock (Morning -> Midday -> Afternoon -> Twilight). Off: it holds still. */
+  E.cycleTimeOfDay = function (on) {
     if (on === undefined) return todOn;
-    if (cycleSecs != null && +cycleSecs > 0) todCycleSecs = +cycleSecs;
     todOn = !!on;
-    if (todOn) applyTimeOfDay(todT);
+    if (todOn) { todT = E.worldClock.sky; applyTimeOfDay(todT); }
     return todOn;
   };
-  /** Jump to a normalized time of day (0 = morning, 0.25 = midday, 0.5 = afternoon, 0.75 = twilight). */
+  /** Jump to a normalized time of day (0 = morning, 0.25 = midday, 0.5 = afternoon, 0.75 = twilight). Moves the world
+      clock too when the scene follows it; otherwise (the lodge's own evening light) only the look changes. */
   E.setTimeOfDay = function (t01) {
     todT = ((+t01 % 1) + 1) % 1 || 0;
+    if (todOn) E.worldClock.sky = todT;
     applyTimeOfDay(todT);
   };
   /** Current normalized time of day in [0, 1). */
@@ -918,12 +929,13 @@
 
   /* ---------- The world group: hub or one game at a time ---------- */
   E.world = new THREE.Group(); scene.add(E.world);
-  /** Empty the world for the next scene and put the default look back (E.env("day")): sky, sun, fog, lights. */
+  /** Empty the world for the next scene and put the default look back (E.env("day")): sky, sun, fog, lights.
+      The world clock is not touched: the town picks its sky time up again with E.cycleTimeOfDay(true). */
   E.clearWorld = function () {
     E.dispose(E.world); E.world = new THREE.Group(); scene.add(E.world);
     E.snowScroll.value.set(0, 0);
     E.indoor = false;
-    todOn = false; todT = 0; todCycleSecs = 720; envOverrides = {}; hasEnvOverrides = false;
+    todOn = false; todT = 0; envOverrides = {}; hasEnvOverrides = false;
     fogSceneOverride.color = fogSceneOverride.near = fogSceneOverride.far = false;
     E.setWeather("normal", 0, true);
     E.env("day");
@@ -1313,7 +1325,7 @@
     if (!E.paused) {
       E.time += dt;
       for (let i = waits.length - 1; i >= 0; i--) if (waits[i].t <= E.time) waits.splice(i, 1)[0].r();
-      if (todOn) { todT = (todT + dt / todCycleSecs) % 1; applyTimeOfDay(todT); }
+      if (todOn) { todT = E.worldClock.sky; applyTimeOfDay(todT); }
     }
     for (let i = updaters.length - 1; i >= 0; i--) if (updaters[i](E.paused ? 0 : dt, E.time) === "done") updaters.splice(i, 1);
     uTime.value += dt;

@@ -46,11 +46,18 @@ COLLECT = r"""(function () {
     items: items, games: games,
     achievements: SD.Ach.LIST.map(function (a) { return { id: a.id, name: a.name, group: a.group, target: a.target }; }),
     achievement_rewards: SD.Ach.REWARDS.map(function (r) { return { group: r.group, item: r.key }; }),
+    // one code per skill cannot be right for every grade: skill_standards is the list to report from
     skills: SD.Q.realSkills().map(function (s) {
-      return { id: s.id, subject: s.subject, name: s.name, standards_version: "IN-2023",
+      return { id: s.id, subject: s.subject, name: s.name, standards_version: SD.Standards.version,
         standard_code: s.standard.replace(/^IN /, ""), strand: s.group, grade_lo: Math.min.apply(null, s.grades),
         grade_hi: Math.max.apply(null, s.grades), in_world: !!s.inWorld };
-    })
+    }),
+    skill_standards: [].concat.apply([], SD.Q.realSkills().map(function (s) {
+      return s.grades.map(function (g) {
+        return { skill_id: s.id, question_grade: g, standards_version: SD.Standards.version,
+          standard_code: SD.Standards.CODES[s.id][g] };
+      });
+    }))
   };
 })()"""
 
@@ -83,7 +90,11 @@ def problems(cat):
     known = {i for x in cat["items"] for i in [x["id"], *x.get("aliases", [])]}
     bad += [f"achievement_rewards: unknown item {r['item']}" for r in cat["achievement_rewards"] if r["item"] not in known]
     bad += [f"items: {x['id']} needs unknown {x['needs']}" for x in cat["items"] + cat["games"] if x.get("needs") and x["needs"] not in known]
-    bad += [f"skills: {s['id']} has no standard code" for s in cat["skills"] if not s["standard_code"]]
+    # A code may be empty (no standard exists), but every skill needs its row at every grade it serves.
+    rows = [(r["skill_id"], r["question_grade"]) for r in cat["skill_standards"]]
+    bad += [f"skill_standards: {s['id']} grade {g} is missing" for s in cat["skills"]
+            for g in range(s["grade_lo"], s["grade_hi"] + 1) if (s["id"], g) not in rows]
+    bad += [f"skill_standards: {i} grade {g} is listed twice" for i, g in sorted({r for r in rows if rows.count(r) > 1})]
     return bad
 
 def main():

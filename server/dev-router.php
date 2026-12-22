@@ -8,9 +8,7 @@ $root = dirname(__DIR__);
 $path = rawurldecode((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
 
 if ($path === '/api' || str_starts_with($path, '/api/')) {
-    // P-03 adds api/index.php; until then a small stand-in answers /health.
-    $front = $root . '/api/index.php';
-    require is_file($front) ? $front : __DIR__ . '/dev/stub-api.php';
+    require $root . '/api/index.php';
     return true;
 }
 
@@ -31,6 +29,19 @@ if (!$public) {
     http_response_code(404);
     header('Content-Type: text/plain; charset=utf-8');
     echo "Not found\n";
+    return true;
+}
+if (str_starts_with($file, '/teach/')) {
+    // The dashboard gets the real site's headers here too, so something the content policy blocks shows up on day one.
+    require __DIR__ . '/src/autoload.php';
+    foreach (SnowDay\Core\Headers::teach('', false) as $name => $value) {
+        header("$name: $value");
+    }
+    $types = ['html' => 'text/html; charset=utf-8', 'css' => 'text/css; charset=utf-8', 'js' => 'text/javascript; charset=utf-8',
+        'json' => 'application/json', 'svg' => 'image/svg+xml', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'webp' => 'image/webp',
+        'woff2' => 'font/woff2', 'mp3' => 'audio/mpeg', 'ogg' => 'audio/ogg'];
+    header('Content-Type: ' . ($types[strtolower(pathinfo($file, PATHINFO_EXTENSION))] ?? 'application/octet-stream'));
+    readfile($root . $file);
     return true;
 }
 return false;   // PHP sends the file itself, with the right type

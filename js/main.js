@@ -9,6 +9,7 @@
   let kid = null, mode = "title", lodgeShopOpen = false;
   let roamSec = 0, roamPaused = false, roamChipOn = false, lastRoamCeil = -1;
   let brainBoostPending = false, brainBoostStrict = false;
+  let boostAt = -1e9, clockSaveT = 0;   // play second of the last Brain Boost; seconds since the world clock was saved
   const isHidden = (id) => { const el = $(id); return !el || el.hidden; };
   function cleanupAssistive() {
     if (SD.Voice && SD.Voice.stop) SD.Voice.stop();
@@ -57,7 +58,7 @@
       };
       box.appendChild(b);
     });
-    roamPaused = true; E.paused = true; modal.hidden = false;
+    roamPaused = true; E.paused = true; modal.hidden = false; boostAt = E.worldClock.play;
     if (A.sfx && A.sfx.chime) A.sfx.chime();
     else if (A.sfx && A.sfx.pop) A.sfx.pop();
     if (A.say) {
@@ -69,6 +70,12 @@
       );
     }
   }
+  /** Can a town event of `secs` seconds run now without coming within 40 s of a Brain Boost, before or after? */
+  App.clearOfBoost = (secs) => {
+    const limit = +(SD.save.settings && SD.save.settings.roamLimit || 0);
+    const on = limit > 0 && !(SD.Access && SD.Access.is && SD.Access.is("blind"));
+    return (!on || limit - roamSec >= secs + 40) && Math.abs(E.worldClock.play - boostAt) >= 40;   // abs: play restarts at midnight
+  };
   App.resetRoam = resetRoam;
   App.triggerRoamModal = openRoamModal;
   App.roamState = () => ({
@@ -79,10 +86,22 @@
     strict: brainBoostStrict
   });
 
+  // Rarely, because on a full class save it costs as much as any other save. Coins, answers, a flurry starting and
+  // leaving the page all save the clock too, so this only matters after a crash.
+  const CLOCK_SAVE_SECS = 300;
+  /** Keep the player's world clock in the save (and roll its day over at midnight). Never the rest of the save. */
+  function saveClock() { clockSaveT = 0; SD.save.saveClock(); }
+  window.addEventListener("pagehide", saveClock);
+
   // The kid keeps breathing and reacting (hop, cheer, oops) while a question card holds game time still.
   let lastT = performance.now();
   E.onUpdate((dt) => {
-    const now = performance.now(), real = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    const now = performance.now(), gone = (now - lastT) / 1000, real = Math.min(0.05, gone); lastT = now;
+    // Play time: town, lodge, closet and games, with question cards (they pause the game) but not other pauses.
+    if (mode !== "title" && mode !== "create" && (!E.paused || SD.Q.isOpen())) {
+      const add = Math.min(0.5, gone);
+      E.tickWorldClock(add); if ((clockSaveT += add) >= CLOCK_SAVE_SECS) saveClock();
+    }
     if (kid) kid.update(E.paused && SD.Q.isOpen() && !kid.goal ? real : dt);
     if (mode === "hub" || mode === "lodge") {
       const limit = +(SD.save.settings && SD.save.settings.roamLimit || 0);
@@ -157,6 +176,7 @@
     });
   }
   async function goTitle(fade) {
+    saveClock();
     if (fade) await UI.fade(true);
     cleanupAssistive();
     if (SD.Access && SD.Access.apply) SD.Access.apply(null);
@@ -342,6 +362,7 @@
   }
   /** at: a game id = come back at that game's entrance; "home" = by the front gate, no door scene; nothing = leave the front door. */
   async function enterHub(p, noFade, at) {
+    if (mode === "title" || mode === "create") { E.worldClock = SD.save.clockOf(p, true); boostAt = E.worldClock.play; }
     if (mode === "title") { titlePendingGreet = false; if (A.hush) A.hush(); }
     A.unlock();
     if (!noFade) await UI.fade(true);

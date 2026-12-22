@@ -1,0 +1,12 @@
+# Every request in this folder goes to index.php, so nothing else that lands here (a stray PHP error_log, say) is served.
+# The security headers are sent by server/src/Core/Headers.php.
+Options -Indexes
+DirectoryIndex index.php
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^index\.php$ - [L]
+  RewriteRule ^ index.php [L]
+</IfModule>
+<IfModule !mod_rewrite.c>
+  Require all denied
+</IfModule>
