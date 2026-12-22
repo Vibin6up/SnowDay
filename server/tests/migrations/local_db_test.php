@@ -1,0 +1,76 @@
+<?php
+/* D61: the offline edition makes its own local database. This proves the schema can live in one: it turns
+   the migrations' tables into SQLite by the rules in helpers.php, loads the fake school, and tries the rules that matter.
+   Needs no server:  php server/tests/migrations/local_db_test.php */
+declare(strict_types=1);
+require __DIR__ . '/helpers.php';
+require __DIR__ . '/../../seed/school.php';
+
+$db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$db->exec('PRAGMA foreign_keys = ON');
+echo '- SQLite ' . $db->query('SELECT sqlite_version()')->fetchColumn() . "\n";
+
+// The converter knows CREATE TABLE. A migration that changes a table needs a rule here before the offline edition can follow it.
+mt_ok(!preg_match('/^\s*(ALTER|DROP|RENAME) /mi', mt_migrations()), 'no migration alters a table yet (the converter only knows CREATE TABLE)');
+$statements = mt_to_sqlite(mt_migrations());
+$wrong = '';
+try {
+    foreach ($statements as $one) {
+        $db->exec($one);
+    }
+    $db->exec(mt_doc_sql('The local database'));          // the append-only trigger, in SQLite's words
+} catch (PDOException $e) {
+    $wrong = $e->getMessage() . "\n" . ($one ?? '');
+}
+$made = (int) $db->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")->fetchColumn();
+$want = preg_match_all('/^CREATE TABLE /m', mt_migrations());
+mt_ok($wrong === '' && $made === $want, "all $want tables, their keys and the ledger trigger are made", $wrong ?: $made);
+mt_same([], $db->query('PRAGMA foreign_key_check')->fetchAll(), 'every foreign key points at a real key');
+
+echo "- the fake school loads unchanged\n";
+$catalog = json_decode((string) file_get_contents(__DIR__ . '/../../catalog.json'), true, 32, JSON_THROW_ON_ERROR);
+$data = seed_school($catalog, new DateTimeImmutable('2027-01-15 15:00', new DateTimeZone(SEED_TZ)), 1225);
+$db->beginTransaction();
+foreach ($data as $table => $rows) {
+    $columns = array_keys($rows[0]);
+    $st = $db->prepare("INSERT INTO $table (" . implode(',', $columns) . ') VALUES (' . implode(',', array_fill(0, count($columns), '?')) . ')');
+    foreach ($rows as $row) {
+        $st->execute(array_values($row));
+    }
+}
+$db->commit();
+$count = fn (string $sql, array $v = []) => (int) (($st = $db->prepare($sql))->execute($v) ? $st->fetchColumn() : 0);
+mt_same(count($data['answer_events']), $count('SELECT COUNT(*) FROM answer_events'), count($data['answer_events']) . ' answers are in');
+
+echo "- the same rules hold\n";
+$student = (int) $db->query("SELECT id FROM users WHERE google_sub = 'seed-student-001'")->fetchColumn();
+$teacher = (int) $db->query("SELECT id FROM users WHERE google_sub = 'seed-teacher-1'")->fetchColumn();
+$try = fn (string $sql, array $v = []) => mt_refused(fn () => $db->prepare($sql)->execute($v));
+mt_ok($try("UPDATE users SET email = 'someone@example.test' WHERE id = ?", [$student]) !== '', 'a student row with an email address is refused (D32)');
+mt_ok($try("UPDATE users SET email = 'someone@example.test' WHERE id = ?", [$teacher]) === '', 'a teacher row may hold one');
+mt_ok($try("INSERT INTO enrollments (class_id, user_id, status, joined_at) VALUES (2, ?, 'active', '2027-01-15 15:00:00')", [$student]) !== '', 'a second live class is refused (D11)');
+$db->exec("UPDATE enrollments SET status = 'left' WHERE class_id = 1 AND user_id = $student");
+mt_ok($try("INSERT INTO enrollments (class_id, user_id, status, joined_at) VALUES (2, ?, 'active', '2027-01-15 15:00:00')", [$student]) === '', 'after leaving the first class, the second is fine');
+mt_ok($try("INSERT INTO class_settings (class_id, appearance_grade, q_grade_math, q_grade_ela, game_json, updated_at) VALUES (1, 3, 3, 3, 'not json', '2027-01-15 15:00:00')") !== '', 'text that is not JSON is refused');
+mt_ok($try("INSERT INTO wallets (user_id, balance, updated_at) VALUES (?, -1, '2027-01-15 15:00:00')", [$student]) !== '', 'a balance below zero is refused');
+
+$grant = "INSERT INTO wallet_ledger (user_id, grant_id, kind, source, amount, balance_after, occurred_at, created_at) VALUES (?, ?, 'earn', 'game_result', 12, 12, '2027-01-15 15:00:00', '2027-01-15 15:00:00')";
+mt_ok($try($grant, [$student, 'ev:one']) === '', 'a coin grant goes in');
+mt_ok($try($grant, [$student, 'ev:one']) !== '', 'the same grant again is refused: a retry cannot pay twice');
+mt_ok(str_contains($try('UPDATE wallet_ledger SET amount = 500 WHERE user_id = ?', [$student]), 'append-only'), 'changing a ledger row is refused');
+
+echo "- the roll-up and the delete rules are the same SQL\n";
+$day = $db->query("SELECT local_day FROM answer_events WHERE user_id = (SELECT id FROM users WHERE google_sub = 'seed-student-005') AND question_grade = 4 ORDER BY local_day LIMIT 1")->fetchColumn();
+$queries = mt_queries();
+$db->prepare($queries['rollup_build_class_day']['sql'])->execute(['class_id' => 1, 'day' => $day]);
+mt_same($count('SELECT COUNT(*) FROM answer_events WHERE class_id = 1 AND local_day = ?', [$day]), $count('SELECT SUM(total) FROM daily_skill_stats WHERE local_day = ?', [$day]), "one class's day of totals adds up to its answers");
+mt_same(2, $count("SELECT COUNT(DISTINCT question_grade) FROM daily_skill_stats WHERE local_day = ? AND user_id = (SELECT id FROM users WHERE google_sub = 'seed-student-005')", [$day]),
+    'the child who changed grade at midday has totals for both grades');
+$db->prepare($queries['delete_student']['sql'])->execute(['user_id' => $student]);
+$left = 0;
+foreach ($db->query("SELECT m.name AS t, c.name AS c FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND c.name IN ('user_id', 'live_user')") as $r) {
+    $left += $count("SELECT COUNT(*) FROM {$r['t']} WHERE {$r['c']} = ?", [$student]);
+}
+mt_same(0, $left, 'deleting a student leaves no row behind in any table');
+
+mt_finish();

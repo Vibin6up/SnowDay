@@ -1,0 +1,195 @@
+-- The queries the schema was shaped for. server/SCHEMA.md names them; schema_test.php runs every one, and prints the
+-- plan of each SELECT, so an index and the query that needs it cannot drift apart. Copy from here when writing the
+-- real code. A name line starts a query; ":word" is a value. "engine: mysql" marks wording the local database lacks.
+-- (The file is SQL but not named .sql: server/.gitignore takes a .sql file outside migrations/ and seed/ for a dump.)
+
+-- name: sign_in_by_google
+-- Every Google sign-in. uq_users_sub.
+SELECT id, public_id, role, approval, status, needs_code, display_name
+FROM users
+WHERE google_sub = :sub;
+
+-- name: session_by_token
+-- Every signed-in request. uq_sessions_token.
+SELECT id, user_id, kind, csrf_secret, idle_expires_at, abs_expires_at, revoked_at
+FROM sessions
+WHERE token_hash = :token_hash;
+
+-- name: current_class
+-- Which class is this student in now? uq_enr_one_live.
+SELECT class_id, status
+FROM enrollments
+WHERE live_user = :user_id;
+
+-- name: roster_for_class
+-- The teacher's roster page: name, the three grades, coins, here now, questions today. Primary keys all the way.
+SELECT u.public_id, u.display_name, e.joined_at,
+       ss.appearance_grade, ss.q_grade_math, ss.q_grade_ela,
+       w.balance, l.seen_at, l.place, l.game_id, d.answers, d.right_first
+FROM enrollments e
+JOIN users u ON u.id = e.user_id
+LEFT JOIN student_settings ss ON ss.class_id = e.class_id AND ss.user_id = e.user_id
+LEFT JOIN wallets w ON w.user_id = e.user_id
+LEFT JOIN student_live l ON l.user_id = e.user_id
+LEFT JOIN daily_student_stats d ON d.user_id = e.user_id AND d.local_day = :today AND d.class_id = e.class_id
+WHERE e.class_id = :class_id AND e.status = 'active'
+ORDER BY u.display_name;
+
+-- name: coin_balance
+-- What the game and the roster show. The wallet row is also the lock every grant takes (SELECT ... FOR UPDATE).
+SELECT balance, lifetime_earned, lifetime_spent, rev
+FROM wallets
+WHERE user_id = :user_id;
+
+-- name: coin_balance_check
+-- The nightly self-check: the balance must equal the sum of the ledger. uq_ledger_grant gives the rows of one child.
+SELECT COALESCE(SUM(amount), 0) AS ledger_sum, COUNT(*) AS ledger_rows
+FROM wallet_ledger
+WHERE user_id = :user_id;
+
+-- name: coins_from_source_since
+-- Daily limits per source, and Santa's ten minutes (D51). ix_ledger_user_source.
+SELECT COUNT(*) AS grants, COALESCE(SUM(amount), 0) AS coins, MAX(occurred_at) AS last_at
+FROM wallet_ledger
+WHERE user_id = :user_id AND source = :source AND occurred_at >= :since;
+
+-- name: teacher_gifts_this_week
+-- D43, asked while the wallet row is locked: 200 a week from all staff together. ix_gift_recipients_week.
+SELECT COALESCE(SUM(amount - taken_back), 0) AS given
+FROM gift_recipients
+WHERE user_id = :user_id AND week_start = :week_start;
+
+-- name: needs_me_skill_rows_today
+-- "Who needs me today", input 1: today's totals per child and skill. ix_dss_class.
+SELECT user_id, skill_key, question_grade, total, right_first, got_there, rapid_count
+FROM daily_skill_stats
+WHERE class_id = :class_id AND local_day = :today;
+
+-- name: needs_me_answers_today
+-- Input 2, "stuck now" (3 misses in the last 4 on one skill): today's answers in order. ix_ans_class_day.
+SELECT user_id, skill_key, correct_first, rushed, occurred_at
+FROM answer_events
+WHERE class_id = :class_id AND local_day = :today
+ORDER BY user_id, id;
+
+-- name: needs_me_recent_days
+-- Input 3, "away" and "dipped": each child's days in a date range. ix_dst_class.
+SELECT user_id, local_day, answers, right_first, rapid_count, lessons_done
+FROM daily_student_stats
+WHERE class_id = :class_id AND local_day BETWEEN :day_from AND :day_to;
+
+-- name: needs_me_bands
+-- Input 4, the mastery map: every skill band of the roster. The primary keys of enrollments, then of skill_state.
+SELECT s.user_id, s.skill_key, s.question_grade, s.band, s.counted_total, s.ew_right, s.ew_total, s.last_seen_day
+FROM enrollments e
+JOIN skill_state s ON s.user_id = e.user_id
+WHERE e.class_id = :class_id AND e.status = 'active';
+
+-- name: class_skill_report
+-- A class by skill over a date range. ix_dss_class.
+SELECT skill_key, question_grade, SUM(total) AS total, SUM(right_first) AS right_first, COUNT(DISTINCT user_id) AS students
+FROM daily_skill_stats
+WHERE class_id = :class_id AND local_day BETWEEN :day_from AND :day_to
+GROUP BY skill_key, question_grade;
+
+-- name: student_skill_by_day
+-- One child, skill by day with totals. The primary key of daily_skill_stats.
+SELECT local_day, skill_key, question_grade, total, right_first, got_there
+FROM daily_skill_stats
+WHERE user_id = :user_id AND local_day BETWEEN :day_from AND :day_to;
+
+-- name: student_recent_answers
+-- "Recent questions" for one child. uq_ans_eid: event ids begin with the time, so its order is newest first.
+SELECT a.occurred_at, a.skill_key, a.correct_first, a.final_correct, a.picked, a.second_picked, d.question_text, d.choices, d.right_answer
+FROM answer_events a
+LEFT JOIN answer_details d ON d.answer_id = a.id
+WHERE a.user_id = :user_id
+ORDER BY a.eid DESC
+LIMIT 50;
+
+-- name: rollup_add_answer
+-- engine: mysql
+-- The daily per-skill total, written in the same transaction as the answer row. One primary-key write.
+-- A value is passed twice because a prepared statement may not use one name twice.
+INSERT INTO daily_skill_stats
+  (user_id, local_day, class_id, skill_key, question_grade, level,
+   total, right_first, got_there, rapid_count, attempts_sum, ms_sum, ms_count, hints_sum, help_count, wb_count)
+VALUES (:user_id, :local_day, :class_id, :skill_key, :question_grade, :level,
+        :total, :right_first, :got_there, :rapid_count, :attempts_sum, :ms_sum, :ms_count, :hints_sum, :help_count, :wb_count)
+ON DUPLICATE KEY UPDATE
+  total = total + :total2, right_first = right_first + :right_first2, got_there = got_there + :got_there2,
+  rapid_count = rapid_count + :rapid_count2, attempts_sum = attempts_sum + :attempts_sum2, ms_sum = ms_sum + :ms_sum2,
+  ms_count = ms_count + :ms_count2, hints_sum = hints_sum + :hints_sum2, help_count = help_count + :help_count2,
+  wb_count = wb_count + :wb_count2;
+
+-- name: rollup_clear_class_day
+-- The nightly rebuild of one class's day from the raw answers, step 1 (class 0 = children with no class). ix_dss_class.
+DELETE FROM daily_skill_stats WHERE class_id = :class_id AND local_day = :day;
+
+-- name: rollup_build_class_day
+-- Step 2. ix_ans_class_day. An answer is in the totals unless it is "no answer", refresher practice, placement or
+-- implausible (flags bit 1). Of those, a rushed one adds to rapid_count only; every other one is a counted question.
+INSERT INTO daily_skill_stats
+  (user_id, local_day, class_id, skill_key, question_grade, level,
+   total, right_first, got_there, rapid_count, attempts_sum, ms_sum, ms_count, hints_sum, help_count, wb_count)
+SELECT user_id, local_day, class_id, skill_key, question_grade, level,
+       SUM(1 - rushed),
+       SUM((1 - rushed) * correct_first),
+       SUM((1 - rushed) * COALESCE(final_correct, correct_first)),
+       SUM(rushed),
+       SUM((1 - rushed) * attempts),
+       SUM((1 - rushed) * COALESCE(response_ms, 0)),
+       SUM(CASE WHEN rushed = 0 AND response_ms IS NOT NULL THEN 1 ELSE 0 END),
+       SUM((1 - rushed) * hints_used),
+       SUM(CASE WHEN rushed = 0 AND hints_used > 0 THEN 1 ELSE 0 END),
+       SUM((1 - rushed) * whiteboard)
+FROM answer_events
+WHERE class_id = :class_id AND local_day = :day AND no_answer = 0 AND ctx NOT IN ('lesson', 'placement') AND (flags & 1) = 0
+GROUP BY user_id, local_day, class_id, skill_key, question_grade, level;
+
+-- name: purge_old_answers
+-- engine: mysql
+-- D34: raw answers go after 90 days, 5,000 at a time. ix_ans_day. answer_details rows go with them (foreign key).
+DELETE FROM answer_events WHERE local_day < :cutoff LIMIT 5000;
+
+-- name: purge_old_sessions
+-- engine: mysql
+-- Finished games go after 180 days. ix_gs_day.
+DELETE FROM game_sessions WHERE local_day < :cutoff LIMIT 5000;
+
+-- ---- Deleting one class (D34: 30 days after it is archived). Run in this order; repeat a LIMIT step until it
+-- ---- deletes nothing. Steps 2-6 are the tables that hold "the class at that moment" with no foreign key.
+
+-- name: delete_class_1_roster_accounts
+-- Picture-password children exist only inside their class, so their accounts go with it.
+DELETE FROM users WHERE auth_type = 'roster' AND id IN (SELECT user_id FROM roster_credentials WHERE class_id = :class_id);
+
+-- name: delete_class_2_answers
+-- engine: mysql
+DELETE FROM answer_events WHERE class_id = :class_id LIMIT 5000;
+
+-- name: delete_class_3_sessions
+-- engine: mysql
+DELETE FROM game_sessions WHERE class_id = :class_id LIMIT 5000;
+
+-- name: delete_class_4_skill_totals
+-- engine: mysql
+DELETE FROM daily_skill_stats WHERE class_id = :class_id LIMIT 5000;
+
+-- name: delete_class_5_student_totals
+-- engine: mysql
+DELETE FROM daily_student_stats WHERE class_id = :class_id LIMIT 5000;
+
+-- name: delete_class_6_game_totals
+-- engine: mysql
+DELETE FROM daily_game_stats WHERE class_id = :class_id LIMIT 5000;
+
+-- name: delete_class_7_the_class
+-- The foreign keys take the rest: staff, invites, enrollments, settings, skill rules, picture passwords, alerts,
+-- suggestions, gifts and who received them.
+DELETE FROM classes WHERE id = :class_id;
+
+-- ---- Deleting one student: one statement. Every table that holds the child hangs off users by a foreign key.
+
+-- name: delete_student
+DELETE FROM users WHERE id = :user_id AND role = 'student';
