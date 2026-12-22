@@ -13,3 +13,6 @@ config.php
 server/vendor/
 *.sql
 *.sql.gz
+
+# agent worktrees and local session files
+.claude/
