@@ -1,0 +1,9 @@
+# The real config never lives here (see README.md); this line is the safety net.
+config.php
+.env*
+vendor/
+# Database dumps. The hand-written SQL in migrations/ and seed/ is code and stays in.
+*.sql.gz
+*.sql
+!migrations/*.sql
+!seed/*.sql

@@ -1,43 +1,26 @@
-/* Snow Day: Hybrid Neural Voice Clips + Local Offline Piper ONNX WASM TTS.
- * Uses pre-recorded Edge Neural MP3 clips (assets/audio/voices/) for common lines/emotes/reactions
- * and local Piper VITS ONNX WASM (assets/voices/en_US-kristin-medium.onnx via lib/ort.min.js) for dynamic speech,
- * with automatic instant browser speechSynthesis fallback while WASM loads or if unavailable.
+/* Snow Day: recorded voice clips, with the browser's own voice as the fallback.
+ * Pre-recorded MP3 clips (assets/audio/voices/) cover common lines, emotes and reactions; anything without a clip
+ * is read by speechSynthesis. No voice model runs on the device: it froze the game on Chromebooks.
  *
  * Exports SD.TTS:
  *   playClip(clipKey, gender?, fallbackText?, opts?) -> Promise<boolean>
  *   findPhrase(text, gender?)                         -> {key,path,text}|null
  *   speak(textOrParts, opts?)                         -> token (number)
- *   synthesize(text, opts?)                           -> Promise<AudioBuffer|null>
  *   stop()                                            -> void
  *   isSpeaking()                                      -> boolean
- *   ready()                                           -> Promise<boolean>
- *   warmup()                                          -> Promise<boolean>
  *   status()                                          -> object
  */
 (function (SD) {
   "use strict";
 
-  const MODEL_URL = "assets/voices/en_US-kristin-medium.onnx";
-  const CONFIG_URL = "assets/voices/en_US-kristin-medium.onnx.json";
   const MANIFEST_URL = "assets/audio/voices/manifest.json";
-  const WASM_PATH = "lib/";
 
   let manifest = null;
   let manifestPromise = null;
   let phraseIndex = new Map(); // normPhrase -> clipKey
 
-  let piperState = "idle"; // "idle" | "loading" | "ready" | "error"
-  let piperSession = null;
-  let piperConfig = null;
-  let piperPromise = null;
-  let espeakPromise = null;
-  let espeakError = null;
-  let lastError = null;
-
   const clipCache = new Map(); // path -> AudioBuffer
-  const uttCache = new Map();  // cacheKey -> Float32Array PCM
   const MAX_CLIP_CACHE = 160;
-  const MAX_UTT_CACHE = 48;
 
   let activeToken = 0;
   let activeSource = null;
@@ -89,21 +72,6 @@
     if (map.size > max) {
       const oldest = map.keys().next().value;
       map.delete(oldest);
-    }
-  }
-
-  function configureOrt() {
-    if (typeof window === "undefined" || !window.ort) return false;
-    try {
-      const wasm = window.ort.env && window.ort.env.wasm;
-      if (wasm) {
-        wasm.numThreads = 1;
-        wasm.wasmPaths = WASM_PATH;
-        if (typeof wasm.proxy === "boolean") wasm.proxy = false;
-      }
-      return true;
-    } catch (e) {
-      return false;
     }
   }
 
@@ -408,176 +376,6 @@
     return false;
   }
 
-  function ensureEspeak() {
-    if (SD.G2P && SD.G2P.hasEspeak && SD.G2P.hasEspeak()) return Promise.resolve(true);
-    if (espeakPromise) return espeakPromise;
-    if (typeof window === "undefined") return Promise.resolve(false);
-    espeakPromise = (async () => {
-      try {
-        const modUrl = new URL("lib/espeak/espeak.mjs", window.location.href).href;
-        const baseDir = new URL("lib/espeak", window.location.href).href.replace(/\/+$/, "");
-        const mod = await import(modUrl);
-        await mod.initialize(baseDir);
-        await mod.setVoice("en-us");
-        if (SD.G2P && SD.G2P.setPhonemizer) SD.G2P.setPhonemizer(mod.getPhonemes);
-        espeakError = null;
-        return true;
-      } catch (err) {
-        espeakError = err && err.message ? err.message : String(err);
-        return false;
-      }
-    })();
-    return espeakPromise;
-  }
-
-  /* ---------- Piper ONNX WASM Neural Synthesis ---------- */
-  function ensurePiper() {
-    if (piperState === "ready" && piperSession) {
-      if (SD.G2P && SD.G2P.hasEspeak && !SD.G2P.hasEspeak()) ensureEspeak();
-      return Promise.resolve(true);
-    }
-    if (piperPromise) return piperPromise;
-    if (typeof window === "undefined" || typeof fetch !== "function" || !configureOrt()) {
-      piperState = "error";
-      lastError = "onnxruntime-web unavailable";
-      return Promise.resolve(false);
-    }
-
-    piperState = "loading";
-    piperPromise = Promise.all([
-      fetch(CONFIG_URL).then((r) => {
-        if (!r.ok) throw new Error("Config HTTP " + r.status);
-        return r.json();
-      }),
-      window.ort.InferenceSession.create(MODEL_URL, {
-        executionProviders: ["wasm"],
-        graphOptimizationLevel: "all"
-      }),
-      ensureEspeak()
-    ])
-      .then(([cfg, sess]) => {
-        piperConfig = cfg;
-        piperSession = sess;
-        piperState = "ready";
-        lastError = null;
-        return true;
-      })
-      .catch((err) => {
-        piperState = "error";
-        lastError = err && err.message ? err.message : String(err);
-        piperSession = null;
-        return false;
-      });
-
-    return piperPromise;
-  }
-
-  function trimSilence(pcm, sampleRate) {
-    const len = pcm.length;
-    if (!len) return pcm;
-    const thresh = 0.0035;
-    let start = 0;
-    while (start < len && Math.abs(pcm[start]) < thresh) start++;
-    let end = len - 1;
-    while (end > start && Math.abs(pcm[end]) < thresh) end--;
-    const pad = Math.min(Math.round(sampleRate * 0.02), start);
-    const tail = Math.min(Math.round(sampleRate * 0.03), len - 1 - end);
-    const s0 = Math.max(0, start - pad);
-    const s1 = Math.min(len, end + 1 + tail);
-    const out = pcm.slice(s0, s1);
-    let peak = 0;
-    for (let i = 0; i < out.length; i++) {
-      const a = Math.abs(out[i]);
-      if (a > peak) peak = a;
-    }
-    if (peak > 0.01) {
-      const gain = Math.max(0.65, Math.min(1.85, 0.86 / peak));
-      if (Math.abs(gain - 1) > 0.03) {
-        for (let i = 0; i < out.length; i++) out[i] = Math.max(-0.98, Math.min(0.98, out[i] * gain));
-      }
-    }
-    const fade = Math.min(Math.round(sampleRate * 0.006), Math.floor(out.length / 4));
-    for (let i = 0; i < fade; i++) {
-      const k = i / fade;
-      out[i] *= k;
-      out[out.length - 1 - i] *= k;
-    }
-    return out;
-  }
-
-  async function synthesizeChunkPcm(text, lengthScale) {
-    const ok = await ensurePiper();
-    if (!ok || !piperSession || !SD.G2P) return null;
-    const norm = SD.G2P.normalize(text);
-    if (!norm) return null;
-
-    const ls = +lengthScale.toFixed(2);
-    const phonTag = (SD.G2P.hasEspeak && SD.G2P.hasEspeak()) ? "e|" : "r|";
-    const key = phonTag + norm + "|" + ls;
-    if (uttCache.has(key)) return uttCache.get(key);
-
-    const idMap = (piperConfig && piperConfig.phoneme_id_map) || SD.G2P.DEFAULT_ID_MAP;
-    const ids = SD.G2P.toIds(norm, idMap);
-    if (ids.length < 3) return null;
-
-    const ort = window.ort;
-    const bigIds = new BigInt64Array(ids.length);
-    for (let i = 0; i < ids.length; i++) bigIds[i] = BigInt(ids[i]);
-
-    const inf = (piperConfig && piperConfig.inference) || {};
-    const noiseScale = inf.noise_scale != null ? inf.noise_scale : 0.667;
-    const noiseW = inf.noise_w != null ? inf.noise_w : 0.8;
-
-    const feeds = {
-      input: new ort.Tensor("int64", bigIds, [1, ids.length]),
-      input_lengths: new ort.Tensor("int64", new BigInt64Array([BigInt(ids.length)]), [1]),
-      scales: new ort.Tensor("float32", new Float32Array([noiseScale, ls, noiseW]), [3])
-    };
-    if (piperSession.inputNames && piperSession.inputNames.indexOf("sid") >= 0) {
-      feeds.sid = new ort.Tensor("int64", new BigInt64Array([0n]), [1]);
-    }
-
-    const res = await piperSession.run(feeds);
-    const outName = (piperSession.outputNames && piperSession.outputNames[0]) || "output";
-    const outTensor = res[outName];
-    if (!outTensor || !outTensor.data) return null;
-
-    const sr = (piperConfig && piperConfig.audio && piperConfig.audio.sample_rate) || 22050;
-    const pcm = trimSilence(new Float32Array(outTensor.data), sr);
-    setCacheLru(uttCache, key, pcm, MAX_UTT_CACHE);
-    return pcm;
-  }
-
-  function pcmToBuffer(ctx, pcm) {
-    const sr = (piperConfig && piperConfig.audio && piperConfig.audio.sample_rate) || 22050;
-    const buf = ctx.createBuffer(1, pcm.length, sr);
-    buf.getChannelData(0).set(pcm);
-    return buf;
-  }
-
-  async function synthesize(text, opts) {
-    opts = opts || {};
-    const ctx = getAudioCtx();
-    if (!ctx) return null;
-    const rate = +opts.rate || +settings().speechRate || 0.93;
-    const lengthScale = Math.max(0.72, Math.min(1.38, 1.0 / Math.max(0.65, rate)));
-    const pcm = await synthesizeChunkPcm(text, lengthScale);
-    if (!pcm || !pcm.length) return null;
-    return pcmToBuffer(ctx, pcm);
-  }
-
-  function splitClauses(text) {
-    const clean = String(text || "").replace(/\s+/g, " ").trim();
-    if (!clean) return [];
-    const parts = clean.match(/[^.!?;]+[.!?;]*\s*/g) || [clean];
-    const out = [];
-    for (let i = 0; i < parts.length; i++) {
-      const p = parts[i].trim();
-      if (p) out.push(p);
-    }
-    return out;
-  }
-
   function browserSpeakSingle(text, opts, token) {
     return new Promise((resolve) => {
       if (token !== activeToken || typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -621,17 +419,8 @@
     });
   }
 
-  function genderPlaybackNuance(gender) {
-    if (!gender) return 1.0;
-    const g = normGender(gender);
-    if (g === "boy") return 0.92;
-    if (g === "girl") return 1.06;
-    return 1.0;
-  }
-
   /**
-   * Speak text or array of parts ({pause: ms} | string) using local Piper ONNX WASM when ready,
-   * automatically falling back to browser speechSynthesis during first-time load or if unavailable.
+   * Speak text or array of parts ({pause: ms} | string): a recorded clip where one matches, else speechSynthesis.
    */
   function speak(textOrParts, opts) {
     opts = opts || {};
@@ -647,17 +436,7 @@
       activeToken = myToken;
     }
 
-    const baseRate = +opts.rate || +settings().speechRate || 0.93;
-    const lengthScale = Math.max(0.72, Math.min(1.38, 1.0 / Math.max(0.65, baseRate)));
-    const pitchRate = genderPlaybackNuance(opts.gender);
     const ctx = getAudioCtx();
-    const canPiper = !!(ctx && window.ort && SD.G2P && piperState !== "error");
-
-    // Kick off background Piper load on first call; use instant speechSynthesis if not ready yet
-    if (canPiper && piperState !== "ready" && !opts.waitForPiper) {
-      ensurePiper();
-    }
-
     activeSpeaking = true;
 
     (async () => {
@@ -665,10 +444,6 @@
         if (!manifest) {
           await Promise.race([loadManifest(), new Promise((r) => setTimeout(r, 120))]);
         }
-        if (canPiper && opts.waitForPiper && piperState !== "ready") {
-          await ensurePiper();
-        }
-        const usePiper = canPiper && piperState === "ready" && piperSession;
         const clipRate = opts.rate ? Math.max(0.85, Math.min(1.2, +opts.rate)) : 1;
 
         for (let i = 0; i < parts.length; i++) {
@@ -709,26 +484,7 @@
             if (clipPlayed) continue;
           }
 
-          if (usePiper) {
-            const clauses = splitClauses(str);
-            for (let c = 0; c < clauses.length; c++) {
-              if (myToken !== activeToken) return;
-              const pcm = await synthesizeChunkPcm(clauses[c], lengthScale);
-              if (myToken !== activeToken) return;
-              if (pcm && pcm.length) {
-                const buf = pcmToBuffer(ctx, pcm);
-                await playAudioBuffer(ctx, buf, {
-                  playbackRate: pitchRate,
-                  volume: opts.volume,
-                  onStart: c === 0 ? opts.onStart : null
-                }, myToken);
-              } else {
-                await browserSpeakSingle(clauses[c], opts, myToken);
-              }
-            }
-          } else {
-            await browserSpeakSingle(str, opts, myToken);
-          }
+          await browserSpeakSingle(str, opts, myToken);
         }
       } finally {
         if (myToken === activeToken) {
@@ -751,29 +507,11 @@
     return !!(activeSpeaking || activeSource || activeAudioEl || syn);
   }
 
-  function warmup() {
-    loadManifest();
-    return ensurePiper();
-  }
-
-  function ready() {
-    return ensurePiper();
-  }
-
   function status() {
     return {
-      piperState,
-      modelUrl: MODEL_URL,
-      sampleRate: (piperConfig && piperConfig.audio && piperConfig.audio.sample_rate) || null,
-      espeakReady: !!(SD.G2P && SD.G2P.hasEspeak && SD.G2P.hasEspeak()),
-      ortLoaded: !!(typeof window !== "undefined" && window.ort),
-      g2pLoaded: !!SD.G2P,
       manifestLoaded: !!manifest,
       phraseCount: phraseIndex.size,
-      cachedClips: clipCache.size,
-      cachedUtterances: uttCache.size,
-      espeakError,
-      lastError
+      cachedClips: clipCache.size
     };
   }
 
@@ -783,11 +521,8 @@
     playClip,
     findPhrase,
     speak,
-    synthesize,
     stop,
     isSpeaking,
-    ready,
-    warmup,
     status
   };
 })(window.SD = window.SD || {});

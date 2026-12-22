@@ -7,10 +7,10 @@
        swirls, and 3D instanced toppings (Rainbow Sprinkles, Candy Stars, Marshmallow Drops, Sugar Pearls).
    Academic + Creative Loop (5 Cookie Orders):
      - Each round: solve an academic bakery question (ctx.ask({ count: 1 })) to bake a warm batch.
-     - Right answer unlocks the Cookie Frosting Bar: choose shape, frosting flavor, & 3D toppings via big
-       tactile buttons or by tapping directly onto the 3D cookie plate / baking tray.
+     - Each cookie starts in its order's shape. Every child frosts and sprinkles it (big buttons, or tap the
+       3D plate / baking tray); a right answer adds the premium toppings.
      - Tap "Box It! ✨" to pack the cookie into a festive ribbon gift box, earn +2 coins (+1 streak bonus on 3+ streak),
-       and make the kid cheer.
+       and make the kid cheer. Coins are for right answers only.
      - Finish all 5 orders with a celebratory "Bakery Box Showcase" and ctx.finish(...).
    Test hook (harmless when unset): window.SD_BAKERY_TEST = { time, skipQuestions, auto }. */
 (function (SD) {
@@ -29,6 +29,10 @@
   const OVEN_POS = [-3.35, 1.32, -1.25];
   const CAM_POS = [0.15, 3.35, 7.5];
   const CAM_LOOK = [0.15, 1.48, -0.3];
+
+  // the one topping every cookie gets; the others are the reward for a right answer
+  const BASIC_TOPPING = "sprinkles";
+  const UNDO_STEPS = 10;
 
   const ORDERS = [
     { id: "snowflake", name: "Snowflake Crunch", icon: "❄️", hint: "Snowflake Batch" },
@@ -115,16 +119,17 @@
 }
 #sdBakeryLayer .bk-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #sdBakeryLayer .bk-shape{
-  flex:1 1 0;min-width:56px;min-height:clamp(40px,4.8vh,50px);padding:3px 6px;
+  flex:1 1 auto;min-width:56px;min-height:clamp(40px,4.8vh,50px);padding:3px 2px;
   border:3px solid var(--ink,#1d2b4f);border-radius:14px;background:#fff;
   box-shadow:0 3px 0 var(--ink,#1d2b4f),var(--hi);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-  font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(11px,.85vw,13px);line-height:1;
+  font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(14px,1.05vw,16px);line-height:1;
   transition:transform .08s,background .12s;
 }
 #sdBakeryLayer .bk-shape span:first-child{font-size:clamp(17px,2vh,22px);line-height:1}
 #sdBakeryLayer .bk-shape[aria-pressed="true"]{background:linear-gradient(180deg,#ffe998,#ffcf4a);transform:translateY(-1px)}
 #sdBakeryLayer .bk-shape:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink,#1d2b4f)}
+#sdBakeryLayer .bk-frosts{padding-top:6px}
 #sdBakeryLayer .bk-frost{
   position:relative;width:clamp(36px,4.5vh,46px);height:clamp(36px,4.5vh,46px);padding:0;
   border-radius:50%;border:3.5px solid var(--ink,#1d2b4f);
@@ -151,16 +156,11 @@
 #sdBakeryLayer .bk-top[aria-pressed="true"]{background:linear-gradient(180deg,#e9f8ff,#cceaff);border-color:#2367a8}
 #sdBakeryLayer .bk-top:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink,#1d2b4f)}
 #sdBakeryLayer .bk-cnt{
+  position:absolute;top:-8px;right:-6px;z-index:1;
   display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;
   background:#ffcf4a;border:2px solid var(--ink,#1d2b4f);font-size:11px;font-weight:800;
 }
-#sdBakeryLayer .bk-plain-note{
-  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-  padding:4px 6px;
-}
-#sdBakeryLayer .bk-plain-msg{
-  font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(16px,1.4vw,22px);color:var(--ink,#1d2b4f);
-}
+#sdBakeryLayer .bk-more{flex:3 1 0;min-width:0;font-weight:700;font-size:clamp(13px,1.05vw,16px);line-height:1.2;color:var(--ink-2,#4a5b85)}
 #sdBakeryLayer .bk-tray-hint{
   position:absolute;left:0;top:0;transform:translate(-50%,-50%);
   padding:5px 14px;border-radius:999px;background:var(--sun,#ffcf4a);border:3px solid var(--ink,#1d2b4f);
@@ -214,7 +214,6 @@
 }
 #sdBakeryLayer .bk-sc-pic img,#sdBakeryLayer .bk-sc-pic svg{width:100%;height:100%;object-fit:cover;display:block}
 #sdBakeryLayer .bk-sc-name{font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(13px,1.05vw,16px);line-height:1.1;color:var(--ink,#1d2b4f)}
-#sdBakeryLayer .bk-sc-meta{font-size:clamp(11px,.9vw,13px);font-weight:700;color:var(--ink-2,#4a5b85);line-height:1.15}
 #sdBakeryLayer .bk-sc-stats{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 #sdBakeryLayer .bk-stat-pill{
   padding:6px 14px;border-radius:999px;background:#fff;border:3px solid var(--ink,#1d2b4f);
@@ -961,7 +960,8 @@
     let lastHadStreak = false;
     let ovenFlare = 0;
 
-    let frostingUnlocked = false;
+    let premium = false;          // this order was answered right
+    let undoStack = [];
     let curShape = "snowflake";
     let curFrosting = null;      // null until frosted, or frosting id
     let activeFrostBrush = "vanilla";
@@ -1050,7 +1050,10 @@
         streak,
         bestStreak,
         coins: coinsEarned,
-        frostingUnlocked,
+        frostingUnlocked: phase === "decorate", // every cookie can be frosted
+        premium,
+        undoSteps: undoStack.length,
+        orderShape: (ORDERS[roundIdx] || ORDERS[0]).id,
         shape: curShape,
         frosting: curFrosting,
         activeBrush: activeToppingBrush,
@@ -1155,7 +1158,7 @@
 
     function addToppingCluster(topId, localX, localZ) {
       const top = TOPPINGS.find((t) => t.id === topId);
-      if (!top) return false;
+      if (!top || (!premium && topId !== BASIC_TOPPING)) return false;
       if (!curFrosting) applyFrosting(activeFrostBrush, true);
       const list = toppingList[topId];
       const poly = getShapePoints(curShape).map(([x, y]) => [x * 0.74, y * 0.74]);
@@ -1180,7 +1183,7 @@
           ry: Math.random() * Math.PI * 2,
           rz: topId === "sprinkles" ? (Math.random() - 0.5) * 0.25 : 0,
           s: 0.88 + Math.random() * 0.28,
-          ci: (list.length + i) % top.colors.length
+          ci: list.length % top.colors.length
         });
         totalToppingsPlaced++;
       }
@@ -1207,12 +1210,11 @@
     }
 
     function surpriseDecorate() {
-      const sh = U.pick(SHAPES).id;
       const fr = U.pick(FROSTINGS).id;
-      applyShape(sh, false);
+      applyShape(ORDERS[roundIdx].id, false); // the cookie stays the one on the ticket
       applyFrosting(fr, true);
       TOPPINGS.forEach((t) => { toppingList[t.id].length = 0; });
-      const picks = U.shuffle(TOPPINGS.slice()).slice(0, 2);
+      const picks = premium ? U.shuffle(TOPPINGS.slice()).slice(0, 2) : TOPPINGS.filter((t) => t.id === BASIC_TOPPING);
       picks.forEach((t) => addToppingCluster(t.id));
       sfx("sparkle");
       kid.react("hop");
@@ -1220,8 +1222,46 @@
       syncHook();
     }
 
+    /* ---------- Undo (one button, last 10 changes to this cookie) ---------- */
+    function snapshotCookie() {
+      const toppings = {};
+      TOPPINGS.forEach((t) => { toppings[t.id] = toppingList[t.id].map((it) => Object.assign({}, it)); });
+      return { shape: curShape, frosting: curFrosting, placed: totalToppingsPlaced, toppings };
+    }
+
+    // run one tap's worth of changes, remembering what the cookie looked like before it
+    function step(change) {
+      const before = snapshotCookie();
+      const result = change();
+      if (JSON.stringify(before) !== JSON.stringify(snapshotCookie())) {
+        undoStack.push(before);
+        if (undoStack.length > UNDO_STEPS) undoStack.shift();
+      }
+      syncHook();
+      return result;
+    }
+
+    function undo() {
+      const prev = undoStack.pop();
+      if (!prev) return false;
+      TOPPINGS.forEach((t) => { toppingList[t.id] = prev.toppings[t.id]; });
+      totalToppingsPlaced = prev.placed;
+      applyShape(prev.shape, false);
+      if (prev.frosting) applyFrosting(prev.frosting, false);
+      else {
+        curFrosting = null;
+        scene.frostMesh.visible = false;
+        scene.swirlMesh.visible = false;
+        syncAllToppings();
+      }
+      sfx("tap");
+      syncHook();
+      return true;
+    }
+
     function resetPlateCookie(shapeId) {
-      curShape = shapeId || "snowflake";
+      curShape = shapeId;
+      undoStack = [];
       curFrosting = null;
       TOPPINGS.forEach((t) => { toppingList[t.id].length = 0; });
       scene.baseMesh.geometry = scene.baseGeoMap[curShape];
@@ -1246,23 +1286,6 @@
       const streakBadge = streak >= 2
         ? `<span class="bk-streak">${streak >= 3 ? "🔥" : "⭐"} ${streak}x Streak${streak >= 3 ? " (+1 bonus)" : ""}</span>`
         : "";
-      if (!frostingUnlocked) {
-        barEl.innerHTML = `
-          <div class="bk-plain-note">
-            <div class="bk-title-wrap">
-              <span class="bk-order-pill">🍪 Order ${roundIdx + 1} of ${TOTAL_ORDERS}: ${U.esc(order.name)}</span>
-              <span class="bk-plain-msg">Warm plain cookie baked! Answer right next round to unlock frosting & toppings!</span>
-            </div>
-            <button type="button" class="btn green bk-box-btn" data-act="box">Box Cookie 📦</button>
-          </div>`;
-        barEl.querySelector('[data-act="box"]').onclick = () => {
-          if (phase !== "decorate" || !resolveDecorate) return;
-          sfx("tap");
-          resolveDecorate();
-        };
-        return;
-      }
-
       const shapeBtns = SHAPES.map((s) => `
         <button type="button" class="bk-shape" data-shape="${s.id}" aria-pressed="${curShape === s.id}" aria-label="${U.esc(s.label)} shape">
           <span aria-hidden="true">${s.icon}</span><span>${U.esc(s.label)}</span>
@@ -1273,12 +1296,12 @@
           aria-pressed="${curFrosting === f.id}" aria-label="${U.esc(f.name)} frosting" title="${U.esc(f.name)}"
           style="background:${f.css};border-color:${f.id === "vanilla" ? "#8a5a32" : "#1d2b4f"}"></button>`).join("");
 
-      const topBtns = TOPPINGS.map((t) => {
+      const topBtns = TOPPINGS.filter((t) => premium || t.id === BASIC_TOPPING).map((t) => {
         const n = toppingList[t.id].length;
         return `<button type="button" class="bk-top" data-top="${t.id}" aria-pressed="${activeToppingBrush === t.id}" aria-label="Add ${U.esc(t.label)}">
           <span aria-hidden="true">${t.icon}</span><span>${U.esc(t.short)}</span>${n ? `<span class="bk-cnt">${n}</span>` : ""}
         </button>`;
-      }).join("");
+      }).join("") + (premium ? "" : `<span class="bk-more">Right answers add stars, mallows &amp; pearls.</span>`);
 
       barEl.innerHTML = `
         <div class="bk-head">
@@ -1288,6 +1311,7 @@
             <span class="bk-tip">Tap tray or buttons to frost & sprinkle!</span>
           </div>
           <div class="bk-actions">
+            <button type="button" class="btn white bk-mini-btn" data-act="undo"${undoStack.length ? "" : " disabled"}>↩️ Undo</button>
             <button type="button" class="btn white bk-mini-btn" data-act="clear">🧹 Clear</button>
             <button type="button" class="btn bk-mini-btn" data-act="surprise">🎲 Surprise!</button>
             <button type="button" class="btn green bk-box-btn" data-act="box">Box It! ✨</button>
@@ -1295,21 +1319,21 @@
         </div>
         <div class="bk-groups">
           <div class="bk-grp"><div class="bk-lbl"><span>Cookie Shape</span></div><div class="bk-row">${shapeBtns}</div></div>
-          <div class="bk-grp"><div class="bk-lbl"><span>Frosting</span><span>${U.esc(curFrosting ? (FROSTINGS.find((f) => f.id === curFrosting) || {}).name : "Pick flavor")}</span></div><div class="bk-row">${frostBtns}</div></div>
-          <div class="bk-grp"><div class="bk-lbl"><span>3D Toppings</span><span>Tap plate too!</span></div><div class="bk-row">${topBtns}</div></div>
+          <div class="bk-grp"><div class="bk-lbl"><span>Frosting</span><span>${U.esc(curFrosting ? (FROSTINGS.find((f) => f.id === curFrosting) || {}).name : "Pick flavor")}</span></div><div class="bk-row bk-frosts">${frostBtns}</div></div>
+          <div class="bk-grp"><div class="bk-lbl"><span>${premium ? "3D Toppings" : "Topping"}</span><span>Tap plate too!</span></div><div class="bk-row">${topBtns}</div></div>
         </div>`;
 
       barEl.querySelectorAll("[data-shape]").forEach((b) => {
         b.onclick = () => {
           if (phase !== "decorate") return;
-          applyShape(b.dataset.shape, true);
+          step(() => applyShape(b.dataset.shape, true));
           renderBar();
         };
       });
       barEl.querySelectorAll("[data-frost]").forEach((b) => {
         b.onclick = () => {
           if (phase !== "decorate") return;
-          applyFrosting(b.dataset.frost, true);
+          step(() => applyFrosting(b.dataset.frost, true));
           renderBar();
         };
       });
@@ -1317,18 +1341,24 @@
         b.onclick = () => {
           if (phase !== "decorate") return;
           activeToppingBrush = b.dataset.top;
-          addToppingCluster(b.dataset.top);
+          step(() => addToppingCluster(b.dataset.top));
           renderBar();
         };
       });
+      barEl.querySelector('[data-act="undo"]').onclick = () => {
+        if (phase !== "decorate") return;
+        undo();
+        renderBar();
+      };
       barEl.querySelector('[data-act="clear"]').onclick = () => {
         if (phase !== "decorate") return;
-        clearDecorations();
+        step(clearDecorations);
         renderBar();
       };
       barEl.querySelector('[data-act="surprise"]').onclick = () => {
         if (phase !== "decorate") return;
-        surpriseDecorate();
+        step(surpriseDecorate);
+        renderBar();
       };
       barEl.querySelector('[data-act="box"]').onclick = () => {
         if (phase !== "decorate" || !resolveDecorate) return;
@@ -1345,31 +1375,32 @@
     /* ---------- Pointer Interaction directly on 3D Cookie / Tray / Bowls ---------- */
     const localPt = new THREE.Vector3();
     ctx.onPointer((e) => {
-      if (e.type !== "down" || phase !== "decorate" || !frostingUnlocked) return;
+      if (e.type !== "down" || phase !== "decorate") return;
       const h = e.hit(scene.hitTargets);
       if (!h || !h.object) return;
       const kind = h.object.userData.hitKind;
       if (kind === "bowl") {
         const fr = FROSTINGS[h.object.userData.frostIdx];
         if (fr) {
-          applyFrosting(fr.id, true);
+          step(() => applyFrosting(fr.id, true));
           renderBar();
         }
         return;
       }
       if (kind === "cookie" || kind === "plate") {
         scene.cookieGrp.worldToLocal(localPt.copy(h.point));
-        if (!curFrosting) {
-          applyFrosting(activeFrostBrush, true);
-        } else {
-          addToppingCluster(activeToppingBrush, localPt.x, localPt.z);
-        }
+        step(() => {
+          if (!curFrosting) applyFrosting(activeFrostBrush, true);
+          else addToppingCluster(activeToppingBrush, localPt.x, localPt.z);
+        });
         renderBar();
         return;
       }
       if (kind === "tray") {
-        if (!curFrosting) applyFrosting(activeFrostBrush, true);
-        else addToppingCluster(activeToppingBrush);
+        step(() => {
+          if (!curFrosting) applyFrosting(activeFrostBrush, true);
+          else addToppingCluster(activeToppingBrush);
+        });
         renderBar();
       }
     });
@@ -1449,7 +1480,7 @@
       scene.ovenGlowMat.opacity = 0.42 + 0.14 * Math.sin(t * 7.5) + ovenFlare * 0.42;
       scene.ovenGlow.scale.setScalar(1 + 0.08 * Math.sin(t * 9.2) + ovenFlare * 0.35);
 
-      if (phase === "decorate" && frostingUnlocked && hintEl.classList.contains("show")) {
+      if (phase === "decorate" && hintEl.classList.contains("show")) {
         hintV.set(PLATE_POS[0], PLATE_POS[1] + 0.78, PLATE_POS[2]);
         E.toScreen(hintV, hintSp);
         const hx = Math.round(hintSp.x), hy = Math.round(hintSp.y);
@@ -1465,38 +1496,45 @@
     if (HOOK) {
       HOOK.api = {
         setShape(id) {
-          if (phase !== "decorate" || !frostingUnlocked || !SHAPES.some((s) => s.id === id)) return false;
-          applyShape(id, true);
+          if (phase !== "decorate" || !SHAPES.some((s) => s.id === id)) return false;
+          step(() => applyShape(id, true));
           renderBar();
           return true;
         },
         setFrosting(id) {
-          if (phase !== "decorate" || !frostingUnlocked || !FROSTINGS.some((f) => f.id === id)) return false;
-          applyFrosting(id, true);
+          if (phase !== "decorate" || !FROSTINGS.some((f) => f.id === id)) return false;
+          step(() => applyFrosting(id, true));
           renderBar();
           return true;
         },
         addTopping(id, lx, lz) {
-          if (phase !== "decorate" || !frostingUnlocked) return false;
+          if (phase !== "decorate") return false;
           activeToppingBrush = id;
-          const ok = addToppingCluster(id, lx, lz);
+          const ok = step(() => addToppingCluster(id, lx, lz));
           renderBar();
           return ok;
         },
         clearToppings() {
           if (phase !== "decorate") return false;
-          clearDecorations();
+          step(clearDecorations);
           renderBar();
           return true;
         },
+        undo() {
+          if (phase !== "decorate") return false;
+          const ok = undo();
+          renderBar();
+          return ok;
+        },
         surprise() {
-          if (phase !== "decorate" || !frostingUnlocked) return false;
-          surpriseDecorate();
+          if (phase !== "decorate") return false;
+          step(surpriseDecorate);
+          renderBar();
           return true;
         },
         boxCookie() {
           if (phase !== "decorate" || !resolveDecorate) return false;
-          if (frostingUnlocked && !curFrosting) applyFrosting("vanilla", false);
+          if (!curFrosting) applyFrosting("vanilla", false);
           resolveDecorate();
           return true;
         },
@@ -1529,7 +1567,7 @@
       if (!ctx.alive) return;
       const order = ORDERS[roundIdx];
       phase = "ask";
-      frostingUnlocked = false;
+      premium = false;
       scene.cookieGrp.visible = false;
       barEl.classList.remove("open");
       hintEl.classList.remove("show");
@@ -1564,31 +1602,31 @@
         rightCount++;
         streak++;
         if (streak > bestStreak) bestStreak = streak;
-        frostingUnlocked = true;
+        premium = true;
         sfx("right");
         if (streak >= 2) sfx("combo", streak);
         kid.react(streak >= 3 ? "cheer" : "hop");
         ctx.banner("Fresh out of the oven! Frost & decorate your cookie!", 2800, true);
       } else {
         streak = 0;
-        frostingUnlocked = false;
+        activeToppingBrush = BASIC_TOPPING;
         kid.react("oops");
-        ctx.banner("Nice try! Box this warm plain cookie & try the next order!", 2800, true);
+        ctx.banner("Nice try! You can still frost it and add sprinkles!", 2800, true);
       }
       updateChips();
 
       // Cookie pops onto the central plate
       phase = "decorate";
-      resetPlateCookie(order.shape);
+      resetPlateCookie(order.id);
       renderBar();
       barEl.classList.add("open");
-      if (frostingUnlocked) hintEl.classList.add("show");
+      hintEl.classList.add("show");
       syncHook();
 
       if (HOOK && HOOK.auto) {
         wait(0.25).then(() => {
           if (!ctx.alive || phase !== "decorate") return;
-          if (frostingUnlocked) surpriseDecorate();
+          surpriseDecorate();
           wait(0.2).then(() => { if (ctx.alive && phase === "decorate" && resolveDecorate) resolveDecorate(); });
         });
       }
@@ -1608,7 +1646,7 @@
         orderName: order.name,
         shape: curShape,
         frosting: curFrosting,
-        unlocked: frostingUnlocked,
+        premium,
         toppings: {
           sprinkles: toppingList.sprinkles.length,
           stars: toppingList.stars.length,
@@ -1664,7 +1702,7 @@
         scene.giftGrp.scale.set(s, 1 / s, s);
       });
 
-      if (frostingUnlocked) {
+      if (premium) {
         const gain = BASE_COINS + (streak >= 3 ? STREAK_BONUS : 0);
         coinsEarned += gain;
         ctx.coins(gain);
@@ -1694,19 +1732,18 @@
     sfx("win");
     sfx("sparkle");
     scene.burst(BOX_POS[0], BOX_POS[1] + 0.7, BOX_POS[2], 0xffcf4a, 24, 1.3);
-    ctx.banner("🎉 Bakery Box Showcase! Look at your 5 cookies!", 3200, true);
+    // spoken, not bannered: a banner would sit on the showcase's own title
+    ctx.banner("");
+    ctx.chips(null); // the HUD counters would cover the top of the card; its own pills repeat them
+    say("Bakery Box Showcase! Look at your 5 cookies!");
 
     const pname = (ctx.player && ctx.player.name) || "Baker";
     const cardsHtml = boxedCookies.map((ck, idx) => {
       const sh = SHAPES.find((s) => s.id === ck.shape) || SHAPES[0];
-      const fr = FROSTINGS.find((f) => f.id === ck.frosting);
-      const topIcons = TOPPINGS.filter((t) => ck.toppings[t.id] > 0).map((t) => t.icon).join(" ");
       const pic = ck.img ? `<img alt="${U.esc(sh.label)} cookie" src="${ck.img}">` : cookieSvg(ck);
-      const meta = fr ? `${fr.name}${topIcons ? " · " + topIcons : ""}` : "Warm Plain Cookie";
       return `<div class="bk-sc-slot">
         <div class="bk-sc-pic">${pic}</div>
         <div class="bk-sc-name">${sh.icon} #${idx + 1} ${U.esc(sh.label)}</div>
-        <div class="bk-sc-meta">${U.esc(meta)}</div>
       </div>`;
     }).join("");
 

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>IT set-up sheet - Snow Day</title>
+<link rel="stylesheet" href="legal.css">
+</head>
+<body class="sheet">
+<!-- Remove this box only when the owner or the district's reviewer has accepted the text. -->
+<p class="draft"><strong>DRAFT. Not legal advice.</strong> Yellow brackets are blanks to fill in.</p>
+<main>
+<h1>Snow Day: set-up sheet for the district IT administrator</h1>
+<p>Date: <mark>[DATE]</mark>. Version 1 (draft). Contact: <mark>[PRIVACY CONTACT EMAIL]</mark></p>
+<p>Snow Day is a browser game for math and reading practice, grades 1 to 5. Students can sign in two ways. <strong>Only the first needs a change in the Google Admin console.</strong></p>
+<table>
+<tr><th>App name</th><td>Snow Day</td></tr>
+<tr><th>Google client ID</th><td><mark>[GOOGLE CLIENT ID]</mark></td></tr>
+<tr><th>Permissions requested</th><td><code>openid</code>, <code>email</code>, <code>profile</code>. No access to Gmail, Drive, Classroom or any other Google service.</td></tr>
+<tr><th>Kept from Google</th><td>Account number, domain, first name and last initial, and a scrambled fingerprint of the email. Student accounts do not hold the email address. The profile picture is not kept.</td></tr>
+<tr><th>Web address to allow</th><td><mark>[GAME WEB ADDRESS]</mark> on port 443. For Google sign-in, also <code>accounts.google.com</code>.</td></tr>
+</table>
+<h2>Choice A: Google sign-in for students under 18</h2>
+<p>Google does not let users marked under 18 use an outside app the district has not set up. They see an "Access blocked" page. Do <strong>one</strong> of these:</p>
+<p><strong>A1. Approve Snow Day by name.</strong></p>
+<ol>
+<li>In the Admin console go to <strong>Security &gt; Access and data control &gt; API controls &gt; Manage App Access</strong>. (Needs the Service Settings privilege.)</li>
+<li>Under Configured apps, choose <strong>Configure new app</strong> and search for the client ID above.</li>
+<li>Choose the organizational units for the pilot students.</li>
+<li>Under Access to Google data choose <strong>Limited</strong>. Snow Day needs nothing more.</li>
+<li>Review and finish. If Google shows a parental consent notice, it is asking the district to confirm it has parents' consent where the law requires it. That decision is the district's.</li>
+</ol>
+<p><strong>A2. Allow all apps that only use basic sign-in.</strong> In the settings for users designated as under 18, under Unconfigured third-party apps, choose <em>"Allow users to access third-party apps that only request basic info needed for Sign in with Google."</em> This affects every such app, not only Snow Day.</p>
+<p>Google says changes can take up to 24 hours. Please test with one student account on a school Chromebook.</p>
+<h2>Choice B: class code and picture password (no Google change)</h2>
+<ul>
+<li>The teacher adds each student. The student enters the class code, taps their name, then taps three secret pictures.</li>
+<li>No student Google account is used, and no student email or Google account number is received.</li>
+<li>This is a light lock for young children. Five wrong tries lock the child's sign-in until the teacher resets it. Anyone with the class code can see the first names and last initials in that class.</li>
+<li>Teachers still sign in with Google, so adult accounts must be able to use the app.</li>
+</ul>
+<h2>Good to know</h2>
+<ul>
+<li><strong>Browser:</strong> open the game in a normal browser tab, not inside another site's frame. Google sign-in opens a pop-up window.</li>
+<li><strong>Microphone:</strong> not needed. Answering by voice is off until a teacher turns it on. The browser's own speech service (normally Google's in Chrome) then processes the audio. Snow Day does not receive it. If the microphone is blocked, taps and keys still work.</li>
+<li><strong>Tracking:</strong> no ads or analytics. The only outside script is Google's sign-in button, on the sign-in screen.</li>
+</ul>
+<p>More detail: <a href="privacy.html">privacy policy</a>, <a href="data-list.html">data list</a>, <a href="security.html">security program</a>.
+Google's own help: <a href="https://knowledge.workspace.google.com/admin/apps/control-which-apps-access-google-workspace-data">app access</a> and <a href="https://knowledge.workspace.google.com/admin/getting-started/editions/manage-access-to-unconfigured-third-party-apps-for-users-designated-as-under-18">under-18 settings</a>. Menu names were checked in Google's help pages in December 2026, not in a live console.</p>
+</main>
+</body>
+</html>
