@@ -269,8 +269,9 @@
 
   /* The player's world clock (E.worldClock while they play). sky: 0 = morning ... 0.75 = twilight. play / townT: seconds
      played / spent in town today. flurryAt: the townT of the next snow flurry, santaAt: the play second of Santa's next
-     visit (0 = not planned yet). flurries: how many today. last: when it was last saved. */
-  const CLOCK_NUMS = ["sky", "play", "townT", "flurryAt", "flurries", "santaAt", "last"];
+     visit (0 = not planned yet). flurries: how many today. last: when it was last saved.
+     backAt: when the device's date was first seen earlier than `day` (0 = it is not). */
+  const CLOCK_NUMS = ["sky", "play", "townT", "flurryAt", "flurries", "santaAt", "last", "backAt"];
   function normClock(c) {
     c = obj(c);
     const out = { day: typeof c.day === "string" ? c.day.slice(0, 10) : "" };
@@ -372,14 +373,38 @@
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   };
   /**
-   * Player p's world clock, the live object (change it in place, S.persist() saves it). The day's counts start over on a
-   * new local day. signIn: morning again, unless they played under 30 minutes ago (a reload or a quick swap of players).
+   * Player p's world clock, the live object (change it in place, S.saveClock() saves it). The day's counts start over on
+   * a later local day. Turning the device's date back does not start them over; if `day` was simply wrong (a device that
+   * was ahead), they start over after 24 hours. signIn: morning again, unless they played under 30 minutes
+   * ago (a reload or a quick swap of players).
    */
   S.clockOf = function (p, signIn) {
-    const c = p.clock || (p.clock = normClock(null)), k = S.dayKey();
-    if (c.day !== k) { c.day = k; c.play = c.townT = c.flurryAt = c.flurries = c.santaAt = 0; }
-    if (signIn && Math.abs(Date.now() - c.last) > 18e5) c.sky = 0;
+    const c = p.clock || (p.clock = normClock(null)), k = S.dayKey(), now = Date.now();
+    if (k >= c.day) c.backAt = 0;
+    else if (!c.backAt || now < c.backAt) c.backAt = now;
+    if (k > c.day || (c.backAt && now - c.backAt >= 864e5)) {
+      c.day = k; c.play = c.townT = c.flurryAt = c.flurries = c.santaAt = c.backAt = 0;
+    }
+    if (signIn && Math.abs(now - c.last) > 18e5) c.sky = 0;
     return c;
+  };
+  /**
+   * Save only the current player's clock, into the save as it is on disk now. Another tab may have saved coins since this
+   * one loaded, so this never writes S.players. Same-day counts never go down (the other tab may be further on).
+   */
+  S.saveClock = function () {
+    const p = S.player; if (!p || !p.clock) return false;
+    const c = S.clockOf(p); c.last = Date.now();
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY));
+      const q = d && Array.isArray(d.players) && d.players.find((x) => x && x.id === p.id);
+      if (!q) return false;
+      const was = normClock(q.clock);
+      if (was.day === c.day) ["play", "townT", "flurryAt", "flurries", "santaAt"].forEach((k) => { c[k] = Math.max(c[k], was[k]); });
+      q.clock = c;
+      localStorage.setItem(KEY, JSON.stringify(d));
+      return true;
+    } catch (e) { return false; }
   };
   function today(p) {
     const k = S.dayKey();

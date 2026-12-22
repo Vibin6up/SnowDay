@@ -2247,6 +2247,7 @@
     if (s.squall || s.t < 6 || c.flurries >= SQUALLS_A_DAY || c.townT < (c.flurryAt || SQUALL_INTERVAL)) return;
     if (SD.App && SD.App.clearOfBoost && !SD.App.clearOfBoost(squallSecs())) return;
     c.flurries++; c.flurryAt = c.townT + SQUALL_INTERVAL;
+    if (SD.save.saveClock) SD.save.saveClock();   // now, so a crash or reload cannot replay it
     startSquall(s);
   }
   function updateSquall(s, dt, t, walking) {

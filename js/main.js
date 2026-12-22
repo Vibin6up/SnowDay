@@ -86,12 +86,11 @@
     strict: brainBoostStrict
   });
 
-  /** Keep the player's world clock in the save (and roll its day over at midnight). */
-  function saveClock() {
-    const p = SD.save.player; clockSaveT = 0;
-    if (!p || !p.clock || E.worldClock !== p.clock) return;
-    SD.save.clockOf(p).last = Date.now(); SD.save.persist();
-  }
+  // Rarely, because on a full class save it costs as much as any other save. Coins, answers, a flurry starting and
+  // leaving the page all save the clock too, so this only matters after a crash.
+  const CLOCK_SAVE_SECS = 300;
+  /** Keep the player's world clock in the save (and roll its day over at midnight). Never the rest of the save. */
+  function saveClock() { clockSaveT = 0; SD.save.saveClock(); }
   window.addEventListener("pagehide", saveClock);
 
   // The kid keeps breathing and reacting (hop, cheer, oops) while a question card holds game time still.
@@ -101,7 +100,7 @@
     // Play time: town, lodge, closet and games, with question cards (they pause the game) but not other pauses.
     if (mode !== "title" && mode !== "create" && (!E.paused || SD.Q.isOpen())) {
       const add = Math.min(0.5, gone);
-      E.tickWorldClock(add); if ((clockSaveT += add) >= 30) saveClock();
+      E.tickWorldClock(add); if ((clockSaveT += add) >= CLOCK_SAVE_SECS) saveClock();
     }
     if (kid) kid.update(E.paused && SD.Q.isOpen() && !kid.goal ? real : dt);
     if (mode === "hub" || mode === "lodge") {
@@ -363,7 +362,7 @@
   }
   /** at: a game id = come back at that game's entrance; "home" = by the front gate, no door scene; nothing = leave the front door. */
   async function enterHub(p, noFade, at) {
-    if (mode === "title" || mode === "create") { E.worldClock = SD.save.clockOf(p, true); boostAt = -1e9; }
+    if (mode === "title" || mode === "create") { E.worldClock = SD.save.clockOf(p, true); boostAt = E.worldClock.play; }
     if (mode === "title") { titlePendingGreet = false; if (A.hush) A.hush(); }
     A.unlock();
     if (!noFade) await UI.fade(true);
