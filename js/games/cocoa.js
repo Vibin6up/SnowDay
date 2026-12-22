@@ -878,10 +878,12 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     const who = (c, extra) => `<div class="co-who"><span aria-hidden="true">${c.vip ? "👑" : "🧒"}</span><b>${U.esc(c.name)}</b>${extra || ""}<button class="co-spk" aria-label="Hear it again">${SPK_SVG}</button></div>`;
 
     /* ----- questions ----- */
+    /** The next order's question, or { card:true, q } when no allowed skill has answers short enough for a mug. */
     function nextQ() {
       let q = null;
       for (let t = 0; t < 5; t++) {
-        q = ctx.Q.next({ inWorld: true, grade });
+        q = ctx.nextQuestion({ grade });
+        if (q.card) break;
         if (q && q.answers && q.answers.filter((a) => a.correct).length === 1 && q.answers.every((a) => String(a.text).length <= 10)) break;
       }
       return q;
@@ -933,6 +935,14 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         wait(i * 0.12).then(() => { sfx("pop"); return tween(0.3, (k) => m.scale.setScalar(Math.max(0.01, k < 0.7 ? k / 0.7 * 1.15 : 1.15 - (k - 0.7) / 0.3 * 0.15))); });
       }
       setTags(n); drawTags(-1, -1); tags.visible = true;
+    }
+    /** One plain mug, for an order that was answered on the card. */
+    function setupCardMug() {
+      const m = mugs.find((x) => x.userData.free); m.userData.free = false; m.userData.moving = false;
+      m.geometry = mugGeo(ctx, U.pick(MUG_COLORS)); m.position.set(slotX(0, 1), COUNTER_Y, MUG_Z); m.rotation.set(0, -0.3, 0); m.scale.setScalar(0.01); m.visible = true;
+      setStraw(m, Math.random() < 0.45);
+      cur.cup = m; cur.mugs = [m]; sfx("pop");
+      return tween(0.3, (k) => m.scale.setScalar(Math.max(0.01, k)));
     }
     function release(o) {
       if (o.userData.top) {
@@ -1077,7 +1087,20 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       return `<div class="co-tools">${boardBtn}${pills.join("")}</div>`;
     }
     async function takeOrder(c, i) {
-      const q = nextQ();
+      const nq = nextQ();
+      if (nq.card) {
+        // the question goes on the card (the stand pauses); then the mug is made and served by its result
+        cur = { q: nq.q, c, mode: "card", value: 0, waiting: false, answered: true, mugs: [] };
+        kid.faceTo(KID_FACE);
+        bubble(c, who(c, `<span>· order ${i + 1} of ${SHIFT}</span>`) + (c.vip ? `<div class="co-vip-badge">⭐ VIP Order!</div>` : "") + `<div class="co-say">One cocoa, please!</div>`, c.vip ? "vip" : "");
+        bubEl.dataset.say = "One cocoa, please!";
+        await wait(0.6);
+        const ok = await ctx.askCard(nq.q);
+        await setupCardMug();
+        await finishOrder(c, nq.q, ok, -1, null);
+        return;
+      }
+      const q = nq;
       if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(q, "world");
       if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(q);
       let bv = buildValue(q);
@@ -1114,6 +1137,10 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       const ms = Math.round(performance.now() - t0);
       const ok = cur.mode === "pick" ? !!cur.list[ans].correct : ans === cur.value;
       ctx.Q.record(q, ok, ms);
+      await finishOrder(c, q, ok, ans, rightA);
+    }
+    /** Serve the drink and pay the tip. ans = the mug picked and rightA = the right answer, in "pick" mode only. */
+    async function finishOrder(c, q, ok, ans, rightA) {
       served++;
       let give;
       if (cur.mode === "pick") {
@@ -1160,18 +1187,19 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       } else {
         streak = 0; chips();
         sfx("wrong"); c.kid.react("oops");
-        const want = cur.mode === "pick" ? rightA.text : cur.value + (cur.value === 1 ? " marshmallow" : " marshmallows");
+        const want = cur.mode === "card" ? "" : cur.mode === "pick" ? rightA.text : cur.value + (cur.value === 1 ? " marshmallow" : " marshmallows");
         const exText = q.explain ? plain(q.explain) : "";
-        const explain = exText ? `<div class="co-sub">${U.esc(exText)}</div>` : "";
-        bubble(c, who(c) + `<div class="co-say">Hmm, I ordered <b>${U.esc(want)}</b>.</div>` + explain, (c.vip ? "vip " : "") + "oops");
-        bubEl.dataset.say = "Hmm, I ordered " + want + ". " + (q.explainSay || exText); say(bubEl.dataset.say);
+        const explain = exText && want ? `<div class="co-sub">${U.esc(exText)}</div>` : "";
+        bubble(c, who(c) + `<div class="co-say">${want ? `Hmm, I ordered <b>${U.esc(want)}</b>.` : "Not quite, but it still smells good!"}</div>` + explain, (c.vip ? "vip " : "") + "oops");
+        // after the card the reason was already shown and read
+        bubEl.dataset.say = want ? "Hmm, I ordered " + want + ". " + (q.explainSay || exText) : "Not quite, but it still smells good!"; say(bubEl.dataset.say);
         if (cur.mode === "pick") { haloOn = give; haloT = 0; halo.visible = true; }
-        else {
+        else if (cur.mode === "build") {
           haloOn = cur.cup; haloT = 0; halo.visible = true;
           countEl.classList.add("right");
           while (ctx.alive && cur.count !== cur.value) { setCount(cur.count + (cur.count < cur.value ? 1 : -1)); sfx("tick"); await wait(0.09); }
         }
-        await wait(Math.min(6, 2.6 + exText.length * 0.035));
+        await wait(want ? Math.min(6, 2.6 + exText.length * 0.035) : 1.6);
         haloOn = null; halo.visible = false;
         clearCounter(give); if (cur.mode === "build") { endBuild(); countEl.classList.remove("right"); }
         await serve(give, c, false);
