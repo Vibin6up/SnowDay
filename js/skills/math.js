@@ -55,12 +55,22 @@
     return `${n} ${n === 1 ? ORD[d] : ordPl(d)}`;
   }
   const fa = (n, d) => ({ text: `${n}/${d}`, html: V.frac(n, d), say: fw(n, d) });
-  /** Fraction answers: wrong ones with the same value as the right one, or a zero/invalid part, are dropped. */
-  function fracAns(c, wrongs, n, keep) {
-    const val = c[0] / c[1];
-    const ok = wrongs.filter((w) => w && w[0] > 0 && w[1] > 0 && Number.isInteger(w[0]) && Number.isInteger(w[1]) && Math.abs(w[0] / w[1] - val) > 1e-9);
+  const low = (w) => { const g = gcd(w[0], w[1]); return [w[0] / g, w[1] / g]; };
+  /** Fraction answers: wrong ones with a zero/invalid part, or worth the same as the right one or as another wrong one
+      (1/1 and 2/2), are dropped. simple: every choice is in simplest form, so the form never gives the answer away. */
+  function fracAns(c, wrongs, n, keep, simple) {
+    const spare = [[c[0], c[1] + 1], [c[0], c[1] + 2], [c[0], c[1] + 3], [c[0] + 1, c[1]]], vals = [c[0] / c[1]], ok = [];
+    wrongs.concat(spare).forEach((w) => {
+      if (!w || (spare.includes(w) && ok.length >= n - 1)) return;
+      if (!(w[0] > 0 && w[1] > 0 && Number.isInteger(w[0]) && Number.isInteger(w[1]))) return;
+      const v = w[0] / w[1], x = simple ? low(w) : w;
+      if ((simple && x[1] === 1) || vals.some((y) => Math.abs(y - v) < 1e-9)) return;
+      vals.push(v); ok.push(x);
+    });
     return pickAns(fa(c[0], c[1]), ok.map((w) => fa(w[0], w[1])), n, keep);
   }
+  /** ", which is the same as 1 5/12" for a fraction over one whole, else "". */
+  const asMixed = (n, d) => (n > d && n % d ? `, which is the same as ${Math.floor(n / d)} ${n % d}/${d}` : "");
 
   /* time and money */
   const nx = (h) => (h % 12) + 1, pv = (h) => ((h + 10) % 12) + 1;
@@ -76,7 +86,7 @@
   /** Words for read-aloud: drops tags, reads symbols, fractions, remainders and cents as words. */
   function sayify(s) {
     return String(s).replace(/<[^>]*>/g, " ").replace(/&lt;/g, " is less than ").replace(/&gt;/g, " is greater than ").replace(/&amp;/g, " and ")
-      .replace(/(\d+)\s*R(\d+)/g, "$1 remainder $2").replace(/(\d+)\/(\d+)/g, (m, a, b) => fw(+a, +b))
+      .replace(/(\d+)\s*R(\d+)/g, "$1 remainder $2").replace(/(\d) (?=\d+\/\d)/g, "$1 and ").replace(/(\d+)\/(\d+)/g, (m, a, b) => fw(+a, +b))
       .replace(/(\d+)¢/g, (m, a) => a + (a === "1" ? " cent" : " cents"))
       .replace(/×/g, " times ").replace(/÷/g, " divided by ").replace(/−/g, " minus ").replace(/\s\+\s/g, " plus ").replace(/\s=\s/g, " equals ")
       .replace(/\s+([,.?!])/g, "$1").replace(/\s+/g, " ").trim();
@@ -178,10 +188,10 @@
   add("m1_compare", "Compare numbers < > =", [1, 2], "NS", true, (g) => {
     const lo = g <= 1 ? 10 : 100, top = g <= 1 ? 99 : 999;
     let a = R(lo, top), b = a; const r = Math.random();
-    if (r >= 0.15) {
+    if (r >= 0.28) {                                 // equal pairs 28% of the time, so "=" is a real choice
       for (let k = 0; k < 20 && (b === a || b < lo || b > top); k++) {
-        if (r < 0.4 && a % 10) b = rev(a);
-        else if (r < 0.7) b = a - (a % 10) + R(0, 9);
+        if (r < 0.49 && a % 10) b = rev(a);
+        else if (r < 0.75) b = a - (a % 10) + R(0, 9);
         else b = R(lo, top);
         if (k > 5) b = R(lo, top);
       }
@@ -229,15 +239,20 @@
   });
 
   const SIDES = { triangle: 3, square: 4, rectangle: 4, rhombus: 4, trapezoid: 4, pentagon: 5, hexagon: 6, octagon: 8 };
-  const LOOKALIKE = { circle: ["oval", "hexagon", "octagon"], square: ["rectangle", "rhombus", "trapezoid"], rectangle: ["square", "trapezoid", "oval"],
-    triangle: ["trapezoid", "pentagon", "rhombus"], hexagon: ["pentagon", "octagon", "circle"], pentagon: ["hexagon", "octagon", "triangle"],
-    octagon: ["hexagon", "pentagon", "circle"], trapezoid: ["rectangle", "triangle", "rhombus"], rhombus: ["square", "trapezoid", "rectangle"] };
+  // near misses first; a shape that would also be right is taken out below, so the far ones are spares
+  const LOOKALIKE = { circle: ["oval", "hexagon", "octagon"], square: ["rectangle", "rhombus", "trapezoid", "triangle", "pentagon", "hexagon"],
+    rectangle: ["square", "trapezoid", "oval", "triangle"], triangle: ["trapezoid", "pentagon", "rhombus"], hexagon: ["pentagon", "octagon", "circle"],
+    pentagon: ["hexagon", "octagon", "triangle"], octagon: ["hexagon", "pentagon", "circle"], trapezoid: ["rectangle", "triangle", "rhombus", "pentagon", "hexagon"],
+    rhombus: ["square", "trapezoid", "rectangle", "triangle"] };
+  // a square IS a rectangle and a rhombus, and many books call all of these trapezoids too
+  const ALSO = { square: ["rectangle", "rhombus", "trapezoid"], rectangle: ["trapezoid"], rhombus: ["trapezoid"] };
+  const isAlso = (x, y) => (ALSO[x] || []).includes(y);
   add("m1_shapes", "2D shapes", [1], "G", false, () => {
     const name = pick(Object.keys(LOOKALIKE)), rot = /gon$/.test(name) ? pick([0, 0, 15, -12]) : 0, sides = SIDES[name];
     const about = name === "circle" ? "A circle is round. It has no sides and no corners."
       : name === "square" ? "A square has 4 sides that are all the same length."
-      : name === "rectangle" ? "A rectangle has 4 sides and 4 square corners. Two sides are long and two are short."
-      : name === "rhombus" ? "A rhombus has 4 equal sides, but its corners are not square."
+      : name === "rectangle" ? "A rectangle has 4 sides and 4 square corners. This one has two long sides and two short sides."
+      : name === "rhombus" ? "A rhombus has 4 equal sides. This one leans, so its corners are not square corners."
       : name === "trapezoid" ? "A trapezoid has 4 sides. Only two of them go the same way."
       : `${U.cap(article(name))} has ${sides} sides and ${sides} corners.`;
     const r = Math.random();
@@ -248,10 +263,10 @@
     if (r < 0.55) {
       const pic = (n) => V.shape(n, { h: 96 });
       return { title: `Which one is ${article(name)}?`, speak: `Which one is ${article(name)}?`, speakChoices: false,
-        answers: pickAns({ text: name, html: pic(name) }, LOOKALIKE[name].map((n) => ({ text: n, html: pic(n) })), 3), explain: about };
+        answers: pickAns({ text: name, html: pic(name) }, LOOKALIKE[name].filter((n) => !isAlso(n, name)).slice(0, 3).map((n) => ({ text: n, html: pic(n) })), 3), explain: about };
     }
     return { title: "What shape is this?", speak: "What shape is this?", body: V.shape(name, { rot }),
-      answers: pickAns({ text: name }, LOOKALIKE[name].map((n) => ({ text: n })), 3), explain: `${about} It is ${article(name)}.` };
+      answers: pickAns({ text: name }, LOOKALIKE[name].filter((n) => !isAlso(name, n)).slice(0, 3).map((n) => ({ text: n })), 3), explain: `${about} It is ${article(name)}.` };
   });
 
   /* =================================== Grade 2 =================================== */
@@ -388,7 +403,8 @@
     const d = pick([2, 3, 4, 6, 8]), n = Math.random() < 0.08 ? d : R(1, d - 1), r = Math.random();
     if (r < 0.25 && n < d) {
       const pic = (a, b) => V.fractionCircle(a, b, { h: 104 });
-      const ok = [[d - n, d], [n, d + 1], [Math.min(n + 1, d), d], [n, d - 1]].filter((w) => w[0] > 0 && w[1] > 1 && w[0] <= w[1] && Math.abs(w[0] / w[1] - n / d) > 1e-9);
+      const ok = [[d - n, d], [n, d + 1], [Math.min(n + 1, d), d], [n, d - 1]].filter((w, i, all) => w[0] > 0 && w[1] > 1 && w[0] <= w[1] && Math.abs(w[0] / w[1] - n / d) > 1e-9 &&
+        all.findIndex((x) => Math.abs(x[0] / x[1] - w[0] / w[1]) < 1e-9) === i);
       const ans = pickAns(Object.assign(fa(n, d), { html: pic(n, d) }), ok.map((w) => Object.assign(fa(w[0], w[1]), { html: pic(w[0], w[1]) })), 3);
       return { title: `Which picture shows ${n}/${d}?`, speak: `Which picture shows ${fw(n, d)}?`, speakChoices: false, body: big(V.frac(n, d, { size: "1em" })),
         answers: ans, explain: `${n}/${d} means ${d} equal parts with ${n} shaded.` };
@@ -402,7 +418,7 @@
     const pic = Math.random() < 0.5 ? V.fractionBar(n, d, { h: 70 }) : V.fractionCircle(n, d);
     return { title: "What fraction is shaded?", speak: "What fraction of the shape is shaded?", body: pic,
       answers: fracAns([n, d], [[d - n, d], [n, d - n], [d, n], [n, d + 1], [n - 1, d], [Math.min(n + 1, d), d]], 4),
-      explain: `The whole has ${d} equal parts and ${n} ${n === 1 ? "is" : "are"} shaded, so it is ${n}/${d}.` };
+      explain: `The whole has ${d} equal parts and ${n} ${n === 1 ? "is" : "are"} shaded, so it is ${n}/${d}${n === d ? " = 1 whole" : ""}.` };
   });
 
   const UNITS = [["cm", "centimeters"], ["m", "meters"], ["in", "inches"], ["ft", "feet"]];
@@ -517,9 +533,9 @@
     let a, b, c, d;
     for (;;) {
       b = pick(dens); d = pick(dens); a = R(1, b - 1); c = R(1, d - 1);
-      if (t < 0.25) { if (b === d) continue; const m = Math.min(b, d) - 1; if (m < 1) continue; a = c = R(1, m); }
-      else if (t < 0.4) { d = b; if (b < 3) continue; c = R(1, b - 1); if (c === a) continue; }
-      else if (t < 0.55) { const k = pick([2, 3]); b = pick([2, 3, 4, 5, 6].filter((x) => x * k <= 12)); a = R(1, b - 1); c = a * k; d = b * k; if (Math.random() < 0.5) { [a, b, c, d] = [c, d, a, b]; } }
+      if (t < 0.28) { const k = pick([2, 3]); b = pick([2, 3, 4, 5, 6].filter((x) => x * k <= 12)); a = R(1, b - 1); c = a * k; d = b * k; if (Math.random() < 0.5) { [a, b, c, d] = [c, d, a, b]; } }   // equal, 28%
+      else if (t < 0.49) { if (b === d) continue; const m = Math.min(b, d) - 1; if (m < 1) continue; a = c = R(1, m); }
+      else if (t < 0.62) { d = b; if (b < 3) continue; c = R(1, b - 1); if (c === a) continue; }
       else if (b === d || a * d === c * b) continue;
       break;
     }
@@ -540,7 +556,7 @@
       const a = R(1, d - 2), b = R(1, d - a), s = a + b;
       return { title: `${a}/${d} + ${b}/${d} = ?`, speak: `What is ${fw(a, d)} plus ${fw(b, d)}?`, body: big(`${V.frac(a, d)} + ${V.frac(b, d)} = ${BOX}`),
         answers: fracAns([s, d], [[s, 2 * d], [s + 1, d], [s - 1, d], [Math.abs(a - b), d]], 4, 1),
-        explain: `The parts are the same size, so add the tops: ${a} + ${b} = ${s}. Keep the bottom: ${s}/${d}.` };
+        explain: `The parts are the same size, so add the tops: ${a} + ${b} = ${s}. Keep the bottom: ${s}/${d}${s === d ? " = 1 whole" : ""}.` };
     }
     const a = R(2, d), b = R(1, a - 1), s = a - b;
     return { title: `${a}/${d} − ${b}/${d} = ?`, speak: `What is ${fw(a, d)} minus ${fw(b, d)}?`, body: big(`${V.frac(a, d)} − ${V.frac(b, d)} = ${BOX}`),
@@ -555,7 +571,7 @@
       const ans = n / 100, rv = (n % 10) * 10 + Math.floor(n / 10);
       return { title: "What decimal is shaded?", speak: "What decimal shows the shaded part?", body: row(V.hundredGrid(n), big(`= ${BOX}`)),
         answers: num(ans, [n / 10, rv !== n ? rv / 100 : n / 1000, (100 - n) / 100, n / 1000], 4),
-        explain: `${n} of the 100 squares are shaded. That is ${n} hundredths, or ${r3(ans)}.` };
+        explain: `${n} of the 100 squares are shaded. That is ${n} hundredths, or ${n % 10 ? r3(ans) : `${ans.toFixed(2)}, which is the same as ${r3(ans)}`}.` };
     }
     if (r < 0.65) {
       const d = pick([10, 100]), n = d === 10 ? R(1, 9) : R(11, 99), ans = n / d;
@@ -607,24 +623,24 @@
       a = R(1, b - 1); c = R(1, d - 1); plus = Math.random() < 0.6;
       if (!plus && a * d < c * b) { [a, b, c, d] = [c, d, a, b]; }
       top = plus ? a * (L / b) + c * (L / d) : a * (L / b) - c * (L / d);
-      if (top > 0) break;
+      if (top > 0 && top % L) break;      // never a whole number: "1/1" is not an answer anyone writes
     }
     const g = gcd(top, L), N = top / g, D = L / g, op = plus ? "+" : "−";
     const wrongs = plus ? [[a + c, b + d], [a + c, L], [top + 1, L], [top - 1, L], [N + 1, D], [top, b * d], [top + 2, L]]
       : [[a - c, Math.abs(b - d)], [Math.abs(a - c), L], [top + 1, L], [top - 1, L], [N + 1, D], [top, b * d], [top + 2, L]];
-    return { title: `${a}/${b} ${op} ${c}/${d} = ?`, speak: `What is ${fw(a, b)} ${plus ? "plus" : "minus"} ${fw(c, d)}?`,
+    return { title: `What is ${a}/${b} ${op} ${c}/${d} in simplest form?`, speak: `What is ${fw(a, b)} ${plus ? "plus" : "minus"} ${fw(c, d)}, in simplest form?`,
       body: big(`${V.frac(a, b)} ${op} ${V.frac(c, d)} = ${BOX}`),
-      answers: fracAns([N, D], wrongs, 4, 1),
-      explain: `Use ${ordPl(L)}: ${[[a, b], [c, d]].filter((x) => x[1] !== L).map((x) => `${x[0]}/${x[1]} = ${x[0] * L / x[1]}/${L}`).join(" and ")}. ${a * L / b}/${L} ${op} ${c * L / d}/${L} = ${top}/${L}${g > 1 ? ` = ${N}/${D}` : ""}.` };
+      answers: fracAns([N, D], wrongs, 4, 1, true),
+      explain: `Use ${ordPl(L)}: ${[[a, b], [c, d]].filter((x) => x[1] !== L).map((x) => `${x[0]}/${x[1]} = ${x[0] * L / x[1]}/${L}`).join(" and ")}. ${a * L / b}/${L} ${op} ${c * L / d}/${L} = ${top}/${L}${g > 1 ? ` = ${N}/${D}` : ""}${asMixed(N, D)}.` };
   });
 
   add("m5_fracWhole", "Multiply a fraction by a whole number", [5], "CA", true, () => {
     if (Math.random() < 0.55) {
       let w, n, d; do { w = R(2, 9); d = pick([3, 4, 5, 6, 8, 10]); n = R(1, d - 1); } while ((w * n) % d === 0);
-      const P = w * n;
-      return { title: `What is ${w} × ${n}/${d}?`, speak: `What is ${w} times ${fw(n, d)}?`, body: big(`${w} × ${V.frac(n, d)} = ${BOX}`),
-        answers: fracAns([P, d], [[P, w * d], [n, w * d], [w + n, d], [P + 1, d], [P - 1, d]], 4, 1),
-        explain: `Multiply the top by ${w}: ${w} × ${n} = ${P}. Keep the bottom, so it is ${P}/${d}.` };
+      const P = w * n, [N, D] = low([P, d]);
+      return { title: `What is ${w} × ${n}/${d} in simplest form?`, speak: `What is ${w} times ${fw(n, d)}, in simplest form?`, body: big(`${w} × ${V.frac(n, d)} = ${BOX}`),
+        answers: fracAns([N, D], [[P, w * d], [n, w * d], [w + n, d], [P + 1, d], [P - 1, d]], 4, 1, true),
+        explain: `Multiply the top by ${w}: ${w} × ${n} = ${P}. Keep the bottom, so it is ${P}/${d}${D < d ? ` = ${N}/${D}` : ""}${asMixed(N, D)}.` };
     }
     const d = pick([2, 3, 4, 5, 6, 8, 10]), n = R(1, d - 1), m = R(2, 9), W = d * m, ans = n * m;
     return { title: `What is ${n}/${d} of ${W}?`, speak: `What is ${fw(n, d)} of ${W}?`, body: big(`${V.frac(n, d)} × ${W} = ${BOX}`),
@@ -642,11 +658,13 @@
     }
     let X; do { X = R(1001, 9999); } while (X % 10 === 0);
     const s = (X / 1000).toFixed(3), tenth = Math.random() < 0.55, step = tenth ? 100 : 10;
-    const ans = Math.round(X / step) * step / 1000, other = (Math.round(X / step) * step + (X % step >= step / 2 ? -step : step)) / 1000;
+    // work in thousandths and print every choice with the places asked for: 8.025 to the nearest tenth is 8.0, not 8
+    const places = tenth ? 1 : 2, up = X % step >= step / 2, ans = (Math.floor(X / step) + (up ? 1 : 0)) * step, txt = (v) => (v / 1000).toFixed(places);
+    const wrongs = [up ? ans - step : ans + step, Math.round(X / (step * 10)) * step * 10, ans + 2 * step, ans - 2 * step, ans + 1000, ans - 1000];
+    const choice = (v) => ({ text: txt(v), value: v / 1000 });
     return { title: `Round ${s} to the nearest ${tenth ? "tenth" : "hundredth"}.`, speak: `Round ${s} to the nearest ${tenth ? "tenth" : "hundredth"}.`,
-      body: big(s),
-      answers: num(ans, [other, tenth ? Math.round(X / 10) / 100 : Math.round(X / 100) / 10, Math.round(X / 1000), Math.floor(X / step) * step / 1000 + step / 1000, Math.floor(X / step) * step / 1000, ans + 1], 4),
-      explain: `Look at the next place to the right. ${X % step >= step / 2 ? "It is 5 or more, so round up" : "It is less than 5, so round down"}: ${r3(ans)}.` };
+      body: big(s), answers: pickAns(choice(ans), wrongs.filter((v) => v > 0 && v !== ans).map(choice), 4, 1),
+      explain: `Look at the next place to the right. ${up ? "It is 5 or more, so round up" : "It is less than 5, so round down"}: ${txt(ans)}.${ans % (step * 10) ? "" : ` Keep the 0 to show the ${tenth ? "tenths" : "hundredths"} place.`}` };
   });
 
   add("m5_decOps", "Decimal operations", [5], "CA", true, () => {
