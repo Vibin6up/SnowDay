@@ -70,8 +70,12 @@ for (const sk of skills) {
   else if (lesson.standard !== sk.standard) bad.push(`${sk.id}: lesson says ${lesson.standard}`);
   for (const g of have) {
     pairs++;
-    const code = sk.standards[g], note = S.NOTES[`${sk.id}:${g}`] || S.NOTES[sk.id] || "";
+    const code = sk.standards[g], note = S.note(sk.id, g), closest = S.closest(sk.id, g);
     let src = "", words = "not in the 2023 list";
+    // a note that only names the lettered part does not say what is missing
+    if (closest && !note.replace(/^parts? [a-z](\.[IVX]+| to [a-z])?(;\s*|$)/, "")) bad.push(`${sk.id}:${g}: closest only, with no note`);
+    // another grade's code can never be an exact match
+    if (code && code[0] !== String(g) && !closest) bad.push(`${sk.id}:${g}: ${code} is another grade's code but not listed as closest`);
     if (code === null) { if (!note) bad.push(`${sk.id}: null without a note`); src = "-"; }
     else {
       words = S.TEXT[code] || "";
@@ -80,10 +84,15 @@ for (const sk of skills) {
       if (!src || src === "no document") { bad.push(`${code}: wording not found in the document`); src = "UNVERIFIED"; }
       else if (docs) src = `IDOE 2023 ${src[0] === "m" ? "Math" : "ELA"} grade ${code[0]} (${src})`;
     }
-    console.log([sk.id, g, old[sk.id], code === null ? "null" : "IN " + code, code === null ? "none" : note ? "closest: " + note : "direct", words, src].join(" | "));
+    console.log([sk.id, g, old[sk.id], code === null ? "null" : "IN " + code, code === null ? "none: " + note : (closest ? "closest" : "direct") + (note ? ": " + note : ""), words, src].join(" | "));
   }
 }
 if (skills.length !== 80) bad.push(`${skills.length} skills, expected 80`);
+for (const key of [...S.CLOSEST, ...Object.keys(S.NOTES)]) {
+  const [id, g] = key.split(":");
+  if (!S.CODES[id] || (g && !(g in S.CODES[id]))) bad.push(`${key}: note or closest entry for no such skill and grade`);
+}
+for (const code of Object.keys(S.TEXT)) if (!Object.values(S.CODES).some((m) => Object.values(m).includes(code))) bad.push(`${code}: text but no skill uses it`);
 for (const id of Object.keys(S.CODES)) if (!now.Q.byId[id]) bad.push(`${id}: in the table but not a skill`);
 console.log("\nThe 12 codes the audit flagged:");
 for (const id of FLAGGED) {
