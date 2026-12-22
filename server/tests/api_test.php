@@ -292,6 +292,12 @@ file_put_contents("$odd/config.php", "\n<p>hello</p>");
 $r = http('GET', test_server("$odd/config.php") . '/api/v1/health');
 same([503, 'maintenance'], [$r['status'], $r['json']['error']['code'] ?? null], 'a config that is not one: 503');
 
+foreach (['exit;', 'die("secret words");', 'echo "secret words"; ob_flush(); exit(0);'] as $end) {
+    file_put_contents("$odd/config.php", "<?php $end");
+    $r = http('GET', test_server("$odd/config.php") . '/api/v1/health');
+    same([503, ''], [$r['status'], $r['text']], "a config that stops the program ($end): an empty 503");
+}
+
 echo "- the host's folders\n";
 $root = dirname(__DIR__, 2);
 $prod = '<?php return ' . var_export(['env' => 'production', 'origins' => ['https://game.example.test'], 'cookie' => ['secure' => true]] + $values, true) . ';';

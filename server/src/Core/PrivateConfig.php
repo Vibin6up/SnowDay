@@ -78,7 +78,13 @@ final class PrivateConfig
             || \sd_config_is_exposed($real, (string) realpath($app))) {
             throw new ConfigError('the config file is where the web or the public repository could show it.');
         }
-        ob_start();                                          // an empty line before <?php would go out ahead of every header
+        // Nothing the file prints may go out: an empty line before <?php would be sent ahead of every header. And if the
+        // file ends the program (exit, die), the answer is an empty 503, not a 200 that looks healthy.
+        $web = !headers_sent();
+        if ($web) {
+            http_response_code(503);
+        }
+        ob_start(static fn (): string => '');
         try {
             $values = require $real;
         } catch (\Throwable) {
@@ -88,6 +94,9 @@ final class PrivateConfig
         }
         if (!is_array($values)) {
             throw new ConfigError('the config file cannot be read.');
+        }
+        if ($web) {
+            http_response_code(200);
         }
         return new self($values, dirname($real));
     }

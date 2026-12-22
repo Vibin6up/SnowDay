@@ -26,8 +26,9 @@ final class Route
      * @param string $pattern such as /teacher/classes/{cid}
      * @param array{class-string, string}|\Closure $handler [Class::class, 'method'], so only the class in use is loaded;
      *        a static method that takes a Call and returns a Response
-     * @param string $ownCheck for an address with an id that neither the class check nor the owner role covers: say in words
-     *        how the handler makes sure the id is the caller's to use. Never possible for {cid} and {sid}
+     * @param string $ownCheck needed for every id but {cid} and {sid}, also beside a class check: a sentence that says how
+     *        the handler makes sure the id is the caller's to use, such as "the alert is looked up by id and class together".
+     *        It cannot replace the class check. Not typed as string, or PHP would quietly turn true into "1"
      * @param bool $always answer even while accounts_mode is off. Maintenance still stops it
      * @param bool $duringMaintenance answer during maintenance as well
      */
@@ -36,7 +37,7 @@ final class Route
         public readonly string $pattern,
         public readonly string $access,
         public readonly array|\Closure $handler,
-        public readonly string $ownCheck = '',
+        public readonly mixed $ownCheck = '',
         public readonly bool $always = false,
         public readonly bool $duringMaintenance = false,
         public readonly int $maxBody = self::MAX_BODY,
@@ -49,7 +50,7 @@ final class Route
     }
 
     /** Why this route may not exist, or "". */
-    private static function mistake(string $method, string $pattern, string $access, string $ownCheck): string
+    private static function mistake(string $method, string $pattern, string $access, mixed $ownCheck): string
     {
         if (!in_array($access, self::ACCESS, true) || !in_array($method, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], true)) {
             return 'unknown method or access';
@@ -82,9 +83,14 @@ final class Route
             $class && !in_array('cid', $ids, true) => 'a class check needs {cid}',
             in_array('sid', $ids, true) && !$class => '{sid} needs class access',
             in_array('cid', $ids, true) && !$class && !$owner => '{cid} needs class access',
-            $ids && !$class && !$owner && trim($ownCheck) === '' => 'an id needs class access, or $ownCheck',
+            array_diff($ids, ['cid', 'sid']) && !self::isSentence($ownCheck) => 'an id other than {cid} and {sid} needs $ownCheck, a sentence of 20 letters or more',
             default => '',
         };
+    }
+
+    private static function isSentence(mixed $text): bool
+    {
+        return is_string($text) && mb_strlen(trim($text)) >= 20 && str_contains(trim($text), ' ');
     }
 
     public function changesThings(): bool

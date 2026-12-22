@@ -44,8 +44,8 @@ On the host, `api/`, `teach/` and the game go in the web root. The contents of `
 
 By the time the method runs, `Core/App.php` has checked, in this order: address, same site, size, JSON, maintenance, accounts
 switched on, signed in, role, CSRF, class staff, student in class. Ids in an address use the names listed in `Core/Route.php`.
-`{cid}` cannot be registered without the class check (or the owner role), nor `{sid}` without the class check; any other id
-needs one of those or a written reason (`ownCheck`). Still checked by hand: a student or class named in a query or a body
+`{cid}` cannot be registered without the class check (or the owner role), nor `{sid}` without the class check; every other id,
+also beside a class check, needs a written sentence (`ownCheck`) that says how the handler checks it. Still checked by hand: a student or class named in a query or a body
 (`$call->app->guard`), and that a row such as `{alert}` belongs to the class in the address.
 
 - Sign-in: P-05 writes a class for the `Core/Sessions.php` interface and puts it in `App::serve()` in place of `NoSessions`.

@@ -23,7 +23,7 @@ same(['cid' => 'abc', 'sid' => 'd-_9'], $router->find('GET', '/teacher/classes/a
 same(null, $router->find('POST', '/teacher/classes'), 'another method is not found');
 same(null, $router->find('GET', '/teacher/classes/'), 'a trailing slash is not found');
 same(null, $router->find('GET', "/teacher/classes/a%2Fb/students/x"), 'odd letters in an id are not found');
-$refuse = function (string $what, string $path, string $access, string $ownCheck = '') use ($say): void {
+$refuse = function (string $what, string $path, string $access, mixed $ownCheck = '') use ($say): void {
     try {
         new Route('GET', $path, $access, $say('x'), $ownCheck);
         ok(false, "refused: $what");
@@ -32,14 +32,19 @@ $refuse = function (string $what, string $path, string $access, string $ownCheck
     }
 };
 $refuse('a class under another name', '/teacher/classes/{id}', 'staff+');
-$refuse('a class under the name of something else', '/teacher/classes/{uid}', 'staff+', 'a reason');
+$refuse('a class under the name of something else', '/teacher/classes/{uid}', 'staff+', 'a reason that is long enough to count');
 $refuse('a class outside /teacher/ with no class check', '/classes/{cid}/students', 'staff+');
 $refuse('the same for plain staff', '/classes/{cid}', 'staff');
-$refuse('a reason cannot replace the class check', '/teacher/classes/{cid}/gifts', 'staff+', 'a reason');
-$refuse('a student without the class check', '/students/{sid}', 'any', 'a reason');
+$refuse('a reason cannot replace the class check', '/teacher/classes/{cid}/gifts', 'staff+', 'a reason that is long enough to count');
+$refuse('a student without the class check', '/students/{sid}', 'any', 'a reason that is long enough to count');
 $refuse('a student for the owner without a class', '/owner/students/{sid}', 'owner');
 $refuse('any id under /teacher/ without a reason', '/teacher/codes/{code}', 'staff+');
 $refuse('any id elsewhere without a reason', '/neighborhoods/{nid}', 'student');
+$refuse('an account inside a class without a reason', '/teacher/classes/{cid}/people/{uid}', 'class');
+$refuse('an account for the owner without a reason', '/owner/users/{uid}', 'owner');
+foreach (['x', '0', true, 1, null, ['a list of some words here'], 'averylongsinglewordreason', '                      x'] as $no) {
+    $refuse('as a reason: ' . json_encode($no), '/teacher/classes/{cid}/people/{uid}', 'class', $no);
+}
 $refuse('a name nobody listed', '/owner/things/{thing}', 'owner');
 $refuse('the same id twice', '/teacher/classes/{cid}/x/{cid}', 'class');
 $refuse('half an id', '/teacher/classes/x{cid}', 'class');
@@ -48,7 +53,7 @@ $refuse('capitals', '/Teacher/classes', 'staff');
 $refuse('a class check with no class', '/teacher/today', 'class');
 $refuse('an unknown access word', '/x', 'teacher');
 foreach ([['/owner/classes/{cid}', 'owner', ''], ['/neighborhoods/{nid}', 'student', 'looks for the caller in the class of the neighborhood'],
-    ['/teacher/classes/{cid}/alerts/{alert}', 'class', '']] as [$at, $access, $why]) {
+    ['/teacher/classes/{cid}/alerts/{alert}', 'class', 'the alert is looked up by id and class together'], ['/teacher/classes/{cid}/students/{sid}', 'class', '']] as [$at, $access, $why]) {
     ok((new Route('GET', $at, $access, $say('x'), $why))->pattern === $at, "allowed: $at for $access");
 }
 $real = Router::fromFolders(__DIR__ . '/../src')->all();
