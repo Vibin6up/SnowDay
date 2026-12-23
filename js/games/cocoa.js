@@ -1083,7 +1083,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         pills.push(`<button type="button" class="co-tool-btn" data-tool="${U.esc(id)}"><span aria-hidden="true">${icon}</span>${U.esc(label)}</button>`);
       }
       if (!canBoard && !pills.length) return "";
-      const boardBtn = canBoard ? `<button type="button" class="co-board-btn" aria-label="Open math whiteboard">✏️ Board</button>` : "";
+      const boardBtn = canBoard ? `<button type="button" class="co-board-btn" aria-label="Work it out on the board">✏️ Board</button>` : "";
       return `<div class="co-tools">${boardBtn}${pills.join("")}</div>`;
     }
     async function takeOrder(c, i) {
@@ -1124,6 +1124,14 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       const t0 = performance.now();
       const ans = await new Promise((res) => {
         cur.resolve = res; cur.waiting = true; syncHook();
+        // an answer picked in the workspace takes that mug, or puts that many marshmallows in and serves
+        const mine = cur;
+        if (SD.Whiteboard) SD.Whiteboard.setPick(q, cur.mode === "pick" ? cur.list : q.answers, (k) => {
+          if (cur !== mine || !cur.waiting) return;
+          sfx("tap");
+          if (cur.mode === "pick") { cur.resolve(k); return; }
+          const n = Number(q.answers[k].text) || 0; setCount(Math.max(0, Math.min(MAX_BUILD, n))); cur.resolve(n);
+        });
         if (HOOK && HOOK.auto) {
           wait(0.25).then(() => { if (cur && cur.waiting) HOOK.answer(HOOK.auto !== "wrong"); });
         }

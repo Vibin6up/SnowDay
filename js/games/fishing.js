@@ -990,6 +990,7 @@
         const order = U.shuffle(pool.slice());
         ans.forEach((a, i) => { const o = order[i]; setTag(o, a.text, ""); startFish(o, a, homes[i]); });
         setPhase("choose");
+        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => pick(order[i]));      // the workspace taps the fish
         if (SD.Q.speechParts && ctx.settings && ctx.settings.readChoices !== false && q.speakChoices !== false) { try { A.say(SD.Q.speechParts(q, true)); } catch (e) { /* speech optional */ } }
         qAt = Date.now(); actionsFor();
         const ok = await new Promise((r) => { roundDone = r; });

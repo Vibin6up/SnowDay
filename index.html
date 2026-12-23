@@ -168,7 +168,7 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M18 2.6v4h-4" /><path d="M8.2 10.4h1.9l2.5-2v7.2l-2.5-2H8.200z" fill="currentColor" stroke-width="1.6"/><path d="M14.6 10.3a2.6 2.6 0 0 1 0 3.4" stroke-width="1.8"/></svg>
   </button>
   <span id="bannerText" aria-live="polite"></span>
-  <button class="banner-board" id="bannerBoard" aria-label="Open math whiteboard" hidden>✏️ Board</button>
+  <button class="banner-board" id="bannerBoard" aria-label="Work it out on the board" hidden>✏️ Board</button>
   <span class="banner-tools" id="bannerTools" hidden></span>
 </div>
 <div class="actions" id="actions" hidden></div>
@@ -178,7 +178,7 @@
   <div class="q-head">
     <div class="q-count" id="qCount"></div>
     <h2 class="q-title" id="qTitle"></h2>
-    <button class="btn white small q-board-btn" id="qBoardBtn" aria-label="Open math whiteboard" hidden>✏️ Board</button>
+    <button class="btn white small q-board-btn" id="qBoardBtn" aria-label="Work it out on the board" hidden>✏️ Board</button>
     <span class="q-tools" id="qTools" hidden></span>
     <button class="icon-btn" id="qHear" aria-label="Read it to me">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
@@ -294,27 +294,8 @@
   </div>
 </section>
 
-<!-- Grade 2+ Math Whiteboard -->
-<section class="math-board card" id="mathBoard" hidden role="dialog" aria-labelledby="mbTitle">
-  <div class="mb-head">
-    <h2 id="mbTitle">Math Whiteboard</h2>
-    <button class="icon-btn" id="mbClose" aria-label="Close whiteboard">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
-  </div>
-  <div class="mb-wrap">
-    <canvas id="mbCanvas"></canvas>
-  </div>
-  <div class="mb-bar">
-    <button type="button" class="mb-col" data-col="#1d2b4f" aria-label="Navy ink" aria-pressed="true"></button>
-    <button type="button" class="mb-col" data-col="#d93a48" aria-label="Red ink" aria-pressed="false"></button>
-    <button type="button" class="mb-col" data-col="#217a49" aria-label="Green ink" aria-pressed="false"></button>
-    <button type="button" class="btn white small mb-tool" data-tool="erase" aria-pressed="false">Eraser</button>
-    <button type="button" class="btn white small" id="mbUndo">Undo</button>
-    <button type="button" class="btn white small" id="mbClear">Clear</button>
-    <button type="button" class="btn green small" id="mbDone">Done</button>
-  </div>
-</section>
+<!-- The workspace: filled by js/core/workspace/workspace.js when a child first opens it -->
+<section class="ws" id="mathBoard" hidden role="dialog" aria-modal="true" aria-labelledby="wsTitle" tabindex="-1"></section>
 
 <!-- Accessibility & Blind-Assistive DOM -->
 <div id="srLive" class="sr-only" aria-live="polite" aria-atomic="true"></div>

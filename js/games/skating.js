@@ -780,6 +780,7 @@
       let gateAge = 0;
       let explainVisited = false, wrongT = 0;
       let q = null, qShownAt = 0, qRecorded = false, rightGateIdx = 0;
+      let picked = -1;           // the gate chosen in the workspace: the kid skates there, past the others, until the child steers
       let starArcPhase = 0;
       let finT = 0, ended = false, finSpun = false, confAcc = 0;
       const keys = { u: false, d: false, l: false, r: false };
@@ -790,7 +791,7 @@
         if (!k || !ctx.alive || SD.Q.isOpen()) return;
         if (e.target && e.target.closest && e.target.closest("input,textarea")) return;
         keys[k] = true;
-        hasTarget = false;
+        hasTarget = false; picked = -1;
         e.preventDefault();
       };
       const onKeyUp = (e) => {
@@ -854,6 +855,7 @@
       ctx.onPointer((e) => {
         if (phase === "finish") return;
         if (e.type === "down") {
+          picked = -1;
           const hit = e.hit(gateHitObjs);
           if (hit && hit.object && hit.object.userData.gateIdx != null) {
             const g = gates[hit.object.userData.gateIdx];
@@ -1032,6 +1034,8 @@
         spawnFigure8Stars();
         updateChips();
 
+        picked = -1;
+        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => { if (roundState === "active" && !qRecorded) { picked = i; setTapTarget(gates[i].x, gates[i].z, true); } });
         const title = q.title || q.speak || "Skate through the right gate!";
         ctx.banner(title, 0, q.speak || title);
         if (SD.Q && SD.Q.speechParts && ctx.settings && ctx.settings.readChoices !== false && q.speakChoices !== false) {
@@ -1099,11 +1103,12 @@
           }
           return;
         }
-        if (roundState !== "active" || qRecorded) return;
-        qRecorded = true;
-        const ms = Math.max(100, Math.round(((T - qShownAt) * 1000) / TS));
+        if (roundState !== "active" || qRecorded || (picked >= 0 && G.idx !== picked)) return;
+        qRecorded = true; picked = -1;
+        const worked = SD.Whiteboard ? SD.Whiteboard.spent() : 0;      // the clock of the game stood still meanwhile
+        const ms = Math.max(100, Math.round(((T - qShownAt) * 1000) / TS) + worked);
         const ok = G.idx === rightGateIdx;
-        q.tapMs = Math.round((gateAge * 1000) / TS);     // from when the gates stood
+        q.tapMs = Math.round((gateAge * 1000) / TS) + worked;     // from when the gates stood
         try { ctx.Q.record(q, ok, ms); } catch (e) { console.error(e); }
 
         const rightG = gates[rightGateIdx];
