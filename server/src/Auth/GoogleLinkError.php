@@ -1,0 +1,27 @@
+<?php
+declare(strict_types=1);
+
+namespace SnowDay\Auth;
+
+use SnowDay\Core\ApiError;
+
+/** The refusals only "add Google sign-in" gives. A child may read every message. */
+final class GoogleLinkError
+{
+    private const LIST = [
+        'has_google' => [409, 'This player signs in with Google already.'],
+        'link_waiting' => [409, 'You have asked already. Your teacher still has to say yes.'],
+        'google_taken' => [409, 'This Google account belongs to somebody in Snow Day already. Nothing was changed.'],
+        'google_not_for_players' => [403, 'This Google account cannot be used by a player. Pick your own school account, or ask your teacher.'],
+        'no_class' => [409, 'Enter your class code first. Your teacher has to say yes to this.'],
+        'link_gone' => [409, 'This request is not waiting any more. Look at the list again.'],
+        'not_linked' => [409, 'No Google account was added to this student.'],
+        'google_waiting' => [403, 'Your teacher still has to say yes to this Google account. Use your pictures until then.'],
+    ];
+
+    public static function of(string $code): ApiError
+    {
+        [$status, $message] = self::LIST[$code];
+        return new ApiError($status, $code, $message);
+    }
+}

@@ -10,6 +10,7 @@ $student = "$class/students/{sid}";
 return [
     // The player's own calls. Joining is open to "any" because a child who tapped "teacher" turns back into a student here.
     new Route('POST', '/me/class/join', 'any', [JoinCalls::class, 'join'], maxBody: 1024),
+    new Route('POST', '/me/class/look', 'any', [JoinCalls::class, 'look'], maxBody: 1024),
     new Route('PATCH', '/me', 'student', [JoinCalls::class, 'pickGrade'], maxBody: 1024),
 
     new Route('GET', '/teacher/classes', 'staff', [ClassCalls::class, 'list']),

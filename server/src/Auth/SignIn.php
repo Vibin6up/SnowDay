@@ -24,20 +24,22 @@ final class SignIn
     /** Google's reply, brought by the browser. The token itself is not kept or logged. */
     public static function google(Call $call): Response
     {
-        $clientId = self::clientId($call);
+        self::clientId($call);
         $f = $call->fields();
         $token = $f->text('credential', 8192);
         $f->done();
         try {
-            return self::googleReply($call, $token, $clientId);
+            return self::googleReply($call, $token);
         } catch (ApiError $e) {
             $e->headers['Set-Cookie'] = self::gone($call, 'sd_nonce');      // every try starts with a new number
             throw $e;
         }
     }
 
-    private static function googleReply(Call $call, string $token, string $clientId): Response
+    /** Who Google says it is, with every check and counter. For signing in, and for adding Google to a child (GoogleLink). */
+    public static function person(Call $call, string $token): Identity
     {
+        $clientId = self::clientId($call);
         $limits = $call->app->limits;
         $network = $limits->network($call->request->ip);
         $sessions = self::sessions($call);
@@ -54,7 +56,14 @@ final class SignIn
             throw $e;
         }
         $limits->hit('auth_google', $network);
-        $who = Identity::fromClaims($claims, $call->app->config);
+        return Identity::fromClaims($claims, $call->app->config);
+    }
+
+    private static function googleReply(Call $call, string $token): Response
+    {
+        $who = self::person($call, $token);
+        GoogleLink::holdBack($call->app, $who);
+        $sessions = self::sessions($call);
         $keep = ($call->body['keep'] ?? false) === true;
         $user = (new Accounts($call->app, $call->request->ip))->enter($who, $ask);
         if ($user !== null) {
@@ -92,6 +101,7 @@ final class SignIn
         }
         $kept = $sessions->takePre($call->caller);
         try {
+            GoogleLink::holdBack($call->app, Identity::fromArray($kept['who']));
             $user = (new Accounts($call->app, $call->request->ip))->answer(Identity::fromArray($kept['who'], $email), $answer, $version);
         } catch (ApiError $e) {
             $e->headers['Set-Cookie'] = self::gone($call, 'sd', SealedAddress::COOKIE);
