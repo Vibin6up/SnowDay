@@ -1,9 +1,11 @@
 /* Settings: one row for each setting of the server's list, the class's page of them, and the bar that saves for everybody. */
 import { useState } from "./vendor/hooks.js";
-import { S, api, didIt, freshRoom, oops, set, useS } from "./state.js";
-import { Button, Dialog, Icon, IconButton, Mark, Pick, Switch, html, plural, useId } from "./ui.js";
-import { choosable, groupOf, helpOf, isPrivate, labelOf, valueWord } from "./words.js";
-import { Skills } from "./skills.js";
+import { draftOf, draftSize, freshRoom } from "./room.js";
+import { S, api, didIt, oops, set, useS } from "./state.js";
+import { Button, Dialog, Icon, IconButton, Mark, Pick, Switch, html, lazy, plural, useId } from "./ui.js";
+import { SELDOM, choosable, groupOf, helpOf, isPrivate, labelOf, sectionOf, valueWord } from "./words.js";
+
+const Skills = lazy(() => import("./skills.js").then((m) => m.Skills));
 
 /** differs: the class's value in words, when a child has another one. onReset takes the own value away. */
 export function Row({ item, value, onChange, differs, onReset, changed, locked, note }) {
@@ -17,16 +19,16 @@ export function Row({ item, value, onChange, differs, onReset, changed, locked, 
         : html`<${Switch} label=${name} on=${value === true} onFlip=${onChange} disabled=${off} describedby=${id} />`}</div></div>`;
 }
 
-/** The rows of a list, in sections. row(item) draws one. */
-export function Sections({ items, row, card = "card" }) {
-  const groups = [...new Set(items.map((i) => i.group))];
-  return groups.map((g) => { const [title, about] = groupOf(g); return html`<section class=${card + " set-group"} key=${g}><h3>${title}</h3>${about && html`<p class="about">${about}</p>`}${items.filter((i) => i.group === g).map(row)}</section>`; });
+/** The rows of a list, in sections. row(item) draws one. Sections few teachers need start closed; note(items) says what is inside. */
+export function Sections({ items, row, note, card = "card" }) {
+  const groups = [...new Set(items.map(sectionOf))];
+  return groups.map((g) => {
+    const [title, about] = groupOf(g), mine = items.filter((i) => sectionOf(i) === g), said = note && note(mine);
+    return SELDOM.includes(g) ? html`<details class=${card + " set-group"} key=${g}><summary><h3>${title}</h3><small>${said || plural(mine.length, "setting")}</small></summary>${mine.map(row)}</details>`
+      : html`<section class=${card + " set-group"} key=${g}><h3>${title}</h3>${about && html`<p class="about">${about}</p>`}${mine.map(row)}</section>`; });
 }
 
 // ---------- the class ----------
-const draftOf = (cid) => S.drafts[cid] || { set: {}, skills: {} };
-const size = (d) => Object.keys(d.set).length + Object.keys(d.skills).length;
-export const draftSize = (cid) => size(draftOf(cid));
 function draft(cid, part, key, value, now) {
   const d = draftOf(cid), next = { ...d, [part]: { ...d[part], [key]: value } };
   if (value === now) delete next[part][key];
@@ -45,9 +47,11 @@ const drop = (cid, part) => {
 export function ClassSettings({ canEdit }) {
   const s = useS(), { cid, settings } = s.room, [open, setOpen] = useState(false);
   const items = settings.list.filter((i) => choosable(i, "class") && !isPrivate(i));
-  return html`<div class="settings-page"><section class="card private-card"><${Icon} n="lock" s="26" /><div><h2>Question grades, skills and supports</h2>
-      <p>These say how hard the questions are, so they open in a private panel. Close it before you project.</p></div><${Button} icon="sliders" onClick=${() => setOpen(true)}>Open the private panel</${Button}></section>
-    <${Sections} items=${items} row=${(i) => html`<${ClassRow} key=${i.key} item=${i} canEdit=${canEdit} />`} />
+  const row = (i) => html`<${ClassRow} key=${i.key} item=${i} canEdit=${canEdit} />`, grades = items.filter((i) => sectionOf(i) === "grades"), d = draftOf(cid).set;
+  return html`<div class="settings-page"><section class="card set-group grades"><h3>Grades</h3>${grades.map(row)}
+      <div class="private-card"><${Icon} n="lock" s="24" /><div><p class="set-name">Question grades, skills and supports</p>
+        <p>These say how hard the questions are. Close the panel before you project.</p></div><${Button} icon="sliders" onClick=${() => setOpen(true)}>Open the private panel</${Button}></div></section>
+    <${Sections} items=${items.filter((i) => !grades.includes(i))} row=${row} note=${(list) => list.some((i) => i.key in d) && "Not saved yet"} />
     ${canEdit && html`<${SaveBar} secret=${false} />`}
     ${open && html`<${ClassPrivate} canEdit=${canEdit} onClose=${() => setOpen(false)} />`}</div>`;
 }
@@ -71,7 +75,7 @@ export const Tabs = ({ tabs, value, onPick }) => html`<div class="tabs" role="gr
 
 /** "Set all": save for everybody, and say what happens to students who have settings of their own. */
 function SaveBar({ secret }) {
-  const s = useS(), { cid, settings, info } = s.room, part = partOf(cid, settings.list, secret), n = size(part), [clear, setClear] = useState(false), own = s.room.students.filter((x) => x.status === "active" && x.own_settings > 0).length;
+  const s = useS(), { cid, settings, info } = s.room, part = partOf(cid, settings.list, secret), n = draftSize(part), [clear, setClear] = useState(false), own = s.room.students.filter((x) => x.status === "active" && x.own_settings > 0).length;
   if (!n) return null;
   const save = async () => {
     const room = S.room, old = settings, body = {};

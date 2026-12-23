@@ -1,6 +1,7 @@
 /* Plain words for the settings the server lists. The list itself always comes from the server: a setting that is not named
    here still gets its own row, with the server's label. */
 export const GROUPS = {
+  grades: ["Grades", ""],
   questions: ["Questions", "What comes up when a question break starts."],
   play: ["Games and play", "How much play there is, and how lively it feels."],
   reading: ["Reading aloud and sound", "What students hear."],
@@ -65,6 +66,10 @@ export function valueWord(item, v) {
   return typeof w === "function" ? w(v) : (w && w[v]) || String(v);
 }
 export const groupOf = (g) => GROUPS[g] || [g.charAt(0).toUpperCase() + g.slice(1), ""];
+
+/** The section a setting is shown in: everything about grades stands together. */
+export const sectionOf = (item) => (/grade/.test(item.key) ? "grades" : item.group);
+export const SELDOM = ["tools", "social", "gifts"];
 
 /** Not for a projector: the grade of the questions, and every support (D60, D73). These open only in a private panel. */
 export const isPrivate = (item) => item.support || /^q_grade/.test(item.key);

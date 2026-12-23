@@ -147,13 +147,22 @@ export const Trouble = ({ error, retry, children }) => html`<section class="card
   <h2>${error.status === 404 ? "We could not find that" : error.status === 0 ? "No connection" : error.status === 403 ? "This is not open to you" : "That did not load"}</h2><p>${sayError(error)}</p>
   <div class="row center">${retry && html`<${Button} kind="main" icon="fresh" onClick=${retry}>Try again</${Button}>`}${children}</div></section>`;
 
+/** The look of the panels and of "Show big" comes with them. */
+let looks = null;
+export const panelLooks = () => looks || (looks = new Promise((ok, no) => {
+  const l = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "css/panels.css", onload: ok, onerror: () => { looks = null; l.remove(); no(new Error("css")); } });
+  document.head.append(l);
+}));
+export const withLooks = (part) => Promise.all([part, panelLooks()]).then(([m]) => m);
+
 /** A part of the app that is fetched when it is first needed. */
 export function lazy(load) {
   let Part = null;
   return function Later(props) {
     const [state, setState] = useState(Part ? "here" : "wait");
     const fetchIt = () => { setState("wait"); return load().then((P) => { Part = P; setState("here"); }, () => setState("lost")); };
-    useEffect(() => { if (!Part) fetchIt(); }, []);
+    // It may have arrived for an earlier copy of this screen, between our first drawing and now.
+    useEffect(() => { if (Part) setState("here"); else fetchIt(); }, []);
     if (Part) return html`<${Part} ...${props} />`;
     return state === "lost" ? html`<${Trouble} error=${{ status: 0, code: "offline", message: "This part of the page did not load. Check the internet and try again." }} retry=${fetchIt} />` : html`<${Loading} />`;
   };

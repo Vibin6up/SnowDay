@@ -1,15 +1,16 @@
 /* The students of a class. This list may be on a projector: no question grades, no supports, only a mark and a number where a
    student has settings of their own. */
 import { useState } from "./vendor/hooks.js";
-import { S, api, change, didIt, freshRoom, go, nameOf, oops, sayError, set, useS } from "./state.js";
-import { Button, Confirm, Dialog, Field, Icon, Mark, Menu, html, lazy, plural } from "./ui.js";
-import { openChild } from "./student.js";
-import { StudentPanel } from "./student.js";
-import { labelOf, valueWord } from "./words.js";
+import { change, freshRoom, openChild } from "./room.js";
+import { S, api, didIt, go, nameOf, oops, sayError, set, useS } from "./state.js";
+import { Button, Confirm, Dialog, Field, Icon, Mark, Menu, html, lazy, plural, withLooks } from "./ui.js";
 
-/** What the server does not send yet (saving and the answer log come later). Fill these three in here and the columns light up. */
-export const liveFacts = (student) => ({ here: null, questions: null, coins: null });          // eslint-disable-line no-unused-vars
-const Later = () => html`<span class="later" tabindex="0" title="Arrives with saving and answer logging"><span aria-hidden="true">—</span><span class="sr">Arrives with saving and answer logging</span></span>`;
+const StudentPanel = lazy(() => withLooks(import("./student.js")).then((m) => m.StudentPanel));
+
+/** The one place for live numbers. null = nothing yet, and the list has one narrow "Coming soon" column. Once the call for them
+    (GET /teacher/classes/{cid}/live) is there, give { here, questions, coins, last } and the real columns take its place. */
+export const liveFacts = (student) => null;          // eslint-disable-line no-unused-vars
+const LIVE = [["here", "Here now"], ["questions", "Questions today"], ["coins", "Coins"]];
 
 function lastDay(d, tz) {
   if (!d) return "Not yet";
@@ -20,7 +21,7 @@ const HUES = ["#1C5FAF", "#1F7A48", "#9A4B12", "#7A3E9D", "#0E6E7C", "#A8324A"];
 const Face = ({ s }) => { const n = nameOf(s); return html`<span class="face" aria-hidden="true" style=${{ background: S.hide ? "#5C677D" : HUES[[...s.id].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length] }}>${S.hide ? n.slice(8) : n.charAt(0)}</span>`; };
 
 export function Roster({ canEdit, onBig }) {
-  const s = useS(), { cid, info, students, settings } = s.room;
+  const s = useS(), { cid, info, students } = s.room;
   const [find, setFind] = useState(""), [show, setShow] = useState("all"), [sort, setSort] = useState(["name", 1]), [ask, setAsk] = useState(null);
   const active = students.filter((x) => x.status === "active"), asks = students.filter((x) => x.status === "pending"), gone = students.filter((x) => x.status === "removed");
   const own = active.filter((x) => x.own_settings > 0), kind = show === "own" && !own.length || show === "gone" && !gone.length ? "all" : show;
@@ -28,6 +29,7 @@ export function Roster({ canEdit, onBig }) {
   const words = find.trim().toLowerCase(), by = { name: (x) => nameOf(x), look: (x) => x.appearance_grade || 0, last: (x) => x.last_active_day || "" }[sort[0]];
   const rows = (kind === "own" ? own : kind === "gone" ? gone : active).filter((x) => !words || nameOf(x).toLowerCase().includes(words))
     .sort((a, b) => { const p = by(a), q = by(b); return sort[1] * (typeof p === "number" ? p - q : p.localeCompare(q, undefined, { numeric: true })) || nameOf(a).localeCompare(nameOf(b)); });
+  const live = rows.some(liveFacts);
   const quiet = (work) => async (...a) => { try { await work(...a); } catch (e) { oops(e); freshRoom(); } };
 
   const letIn = quiet(async (x) => { await change(x.id, { status: "active", own_settings: 0, appearance_grade: info.grade }, () => api.admit(cid, x.id)); didIt(`${nameOf(x)} is in the class.`, () => change(x.id, { status: "removed" }, () => api.remove(cid, x.id))); });
@@ -40,35 +42,29 @@ export function Roster({ canEdit, onBig }) {
   const head = (id, text) => html`<th scope="col" aria-sort=${sort[0] === id ? (sort[1] > 0 ? "ascending" : "descending") : null}><button type="button" onClick=${() => setSort([id, sort[0] === id ? -sort[1] : 1])}>${text}<${Icon} n="down" s="14" /></button></th>`;
   const Ask = ask && { rename: Rename, move: Move, remove: Remove, no: SayNo }[ask[0]];
 
-  return html`${asks.length > 0 && html`<section class="card asks" aria-label="Waiting to join"><div class="row spread"><h2>${plural(asks.length, "student wants", "students want")} to join</h2>${asks.length > 1 && canEdit && html`<${Button} icon="check" onClick=${allIn}>Let everyone in</${Button}>`}</div>
+  return html`${asks.length > 0 && html`<section class=${"card asks" + (asks.length === 1 ? " one" : "")} aria-label="Waiting to join"><div class="row spread"><h2>${plural(asks.length, "student wants", "students want")} to join</h2>${asks.length > 1 && canEdit && html`<${Button} icon="check" onClick=${allIn}>Let everyone in</${Button}>`}</div>
       ${asks.map((x) => html`<div class="list-row" key=${x.id}><${Face} s=${x} /><b class="grow">${nameOf(x)}</b>${canEdit && html`<${Button} kind="main" onClick=${() => letIn(x)}>Let in</${Button}><${Button} kind="quiet" onClick=${() => setAsk(["no", x])}>Say no</${Button}>`}</div>`)}</section>`}
     ${!active.length && !gone.length ? html`<section class="card empty"><img src="img/village.svg" alt="" width="280" height="150" /><h2>No students yet</h2><p>Put the code on the board. Students go to <b>${location.host}</b>, sign in and type it. They show up here by themselves.</p><${Button} kind="main" icon="big" cls="tall" onClick=${onBig}>Show the code</${Button}></section>`
-      : html`<${EveryoneBar} cid=${cid} settings=${settings} />
-    <section class="card table-card"><div class="tools"><h2>${kind === "gone" ? "Taken out" : "Students"} <span class="soft">${rows.length}</span></h2>
+      : html`<section class="card table-card"><div class="tools"><h2>${kind === "gone" ? "Taken out" : "Students"} <span class="soft">${rows.length}</span></h2>
         <input class="search" type="search" aria-label="Find a student" placeholder="Find a student" value=${find} onInput=${(e) => setFind(e.currentTarget.value)} />
         <div class="filters" role="group" aria-label="Which students">${[["all", `All ${active.length}`], own.length && ["own", html`<${Mark} /> Own settings ${own.length}`], gone.length && ["gone", `Taken out ${gone.length}`]].filter(Boolean).map(([v, t]) => html`<button type="button" key=${v} aria-pressed=${String(kind === v)} class=${kind === v ? "on" : ""} onClick=${() => setShow(v)}>${t}</button>`)}</div>
-        <${Button} kind="quiet" icon="undo" cls="undo-last" disabled=${!s.undo} title=${s.undo ? s.undo.text : "Nothing to undo"} onClick=${() => s.undo && s.undo.run()}>Undo</${Button}></div>
+        <${Button} kind="quiet" icon="undo" cls="undo-last" disabled=${!s.undo} title=${s.undo ? s.undo.text : "Nothing to undo"} onClick=${() => s.undo && s.undo.run()}>Undo</${Button}>
+        <${Button} icon="sliders" onClick=${() => go(`/c/${cid}/settings`)}>Class settings</${Button}></div>
       ${!rows.length ? html`<p class="note">${words ? `No student matches “${find}”.` : "Nobody is in the class now."}</p>` : kind === "gone" ? rows.map((x) => html`<div class="list-row" key=${x.id}><${Face} s=${x} /><div class="grow"><b>${nameOf(x)}</b></div>
           ${canEdit && html`<${Button} icon="undo" onClick=${quiet(async () => { const r = await change(x.id, { status: "active" }, () => api.admit(cid, x.id)); const back = !r.student || r.student.status === "active"; didIt(back ? `${nameOf(x)} is back in the class.` : `${nameOf(x)} can come back by typing the class code.`, back ? () => change(x.id, { status: "removed" }, () => api.remove(cid, x.id)) : null); })}>Bring back</${Button}>`}</div>`)
-      : html`<table class="roster"><thead><tr>${head("name", "Student")}<th scope="col">Here now</th><th scope="col">Questions today</th>${head("look", "Looks like")}<th scope="col">Coins</th>${head("last", "Last played")}<th scope="col"><span class="sr">More</span></th></tr></thead>
-        <tbody>${rows.map((x) => { const f = liveFacts(x), n = nameOf(x), or = (v) => (v === null ? html`<${Later} />` : v); return html`<tr key=${x.id}>
+      : html`<table class="roster"><thead><tr>${head("name", "Student")}${head("look", "Looks like")}${live ? LIVE.map(([k, t]) => html`<th scope="col" key=${k}>${t}</th>`) : html`<th scope="col" class="soon" title="Here now, questions today and coins">Coming soon</th>`}${head("last", "Last played")}<th scope="col"><span class="sr">More</span></th></tr></thead>
+        <tbody>${rows.map((x) => { const f = liveFacts(x) || {}, n = nameOf(x); return html`<tr key=${x.id}>
           <th scope="row"><button type="button" class="who" onClick=${() => openChild(x.id)}><${Face} s=${x} /><span class="clip">${n}</span>
             ${x.own_settings > 0 && html`<span class="own" title="Settings of their own. Open the private panel to see them."><${Mark} label=${plural(x.own_settings, "own setting")} /><span aria-hidden="true">${x.own_settings}</span></span>`}</button>
             ${!s.hide && twice.has(x.display_name.toLowerCase()) && html`<small class="warn">Same name as another student</small>`}</th>
-          <td data-l="Here now">${or(f.here)}</td><td data-l="Questions today">${or(f.questions)}</td><td data-l="Looks like">Grade ${x.appearance_grade}</td><td data-l="Coins">${or(f.coins)}</td><td data-l="Last played">${lastDay(x.last_active_day, info.tz)}</td>
+          <td data-l="Looks like">Grade ${x.appearance_grade}</td>${live ? LIVE.map(([k, t]) => html`<td key=${k} data-l=${t}>${f[k] ?? "–"}</td>`) : html`<td class="soon" aria-hidden="true">–</td>`}<td data-l="Last played">${lastDay(f.last || x.last_active_day, info.tz)}</td>
           <td class="more"><${Menu} label=${`More for ${n}`} items=${menu(x)} /></td></tr>`; })}</tbody></table>`}</section>`}
     ${s.child && html`<${StudentPanel} key=${s.child.sid} canEdit=${canEdit} />`}
     ${Ask && html`<${Ask} x=${ask[1]} onClose=${() => setAsk(null)} />`}`;
 }
 
-/** What everyone has, in one line, and the way to change it for all. Nothing in it says how hard the questions are. */
-function EveryoneBar({ cid, settings }) {
-  const parts = ["appearance_grade", "subject_mode", "qCount", "roamLimit"].map((key) => { const item = settings.list.find((i) => i.key === key); return item && settings.settings[key] ? [labelOf(item), (key === "appearance_grade" ? "Grade " : "") + valueWord(item, settings.settings[key].value)] : null; }).filter(Boolean);
-  return html`<section class="everyone" aria-label="The whole class"><h2>Whole class</h2><dl>${parts.map(([k, v]) => html`<div key=${k}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl><${Button} icon="sliders" onClick=${() => go(`/c/${cid}/settings`)}>Set all</${Button}></section>`;
-}
-
 function Rename({ x, onClose }) {
-  const { cid, students } = S.room, [name, setName] = useState(x.display_name), [error, setError] = useState(""), [sure, setSure] = useState("");
+  const { cid, students } = S.room, [name, setName] = useState(S.hide ? "" : x.display_name), [error, setError] = useState(""), [sure, setSure] = useState("");
   const save = async () => {
     const to = name.trim();
     if (!to) { setError("Type a name."); return; }
@@ -80,7 +76,7 @@ function Rename({ x, onClose }) {
     } catch (e) { setError(sayError(e)); }
   };
   return html`<${Dialog} title="Change the name" onClose=${onClose} foot=${html`<${Button} onClick=${onClose}>Cancel</${Button}><${Button} kind="main" onClick=${save}>Save</${Button}>`}>
-    <form onSubmit=${(e) => { e.preventDefault(); e.currentTarget.closest("dialog").querySelector(".btn.main").click(); }}><${Field} label="Name other students see" hint="A first name and a last initial work well. Leave out full last names." value=${name} error=${error} onInput=${(v) => { setName(v); setError(""); }} maxlength="24" autocomplete="off" spellcheck="false" data-first="1" /></form></${Dialog}>`;
+    <form onSubmit=${(e) => { e.preventDefault(); e.currentTarget.closest("dialog").querySelector(".btn.main").click(); }}><${Field} label=${S.hide ? `New name for ${nameOf(x)}` : "Name other students see"} hint="A first name and a last initial work well. Leave out full last names." value=${name} error=${error} onInput=${(v) => { setName(v); setError(""); }} maxlength="24" autocomplete="off" spellcheck="false" data-first="1" /></form></${Dialog}>`;
 }
 function Remove({ x, onClose }) {
   const { cid } = S.room, n = nameOf(x);

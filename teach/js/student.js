@@ -1,21 +1,16 @@
 /* One student's private panel. Every choice is saved at once and can be undone. What is said about it stays neutral ("Saved
    for Maya"), because the message can outlive the panel on a projector. */
 import { useEffect, useState } from "./vendor/hooks.js";
+import { openChild } from "./room.js";
 import { S, api, didIt, nameOf, oops, sayError, set, useS } from "./state.js";
-import { Button, Dialog, Icon, Loading, html, plural } from "./ui.js";
+import { Button, Dialog, Loading, Mark, html, lazy, plural } from "./ui.js";
 import { choosable, isPrivate, valueWord } from "./words.js";
 import { PrivateHint, Row, Sections, Tabs } from "./settings.js";
-import { Skills } from "./skills.js";
+
+const Skills = lazy(() => import("./skills.js").then((m) => m.Skills));
 
 const find = (sid) => S.room && S.room.students.find((x) => x.id === sid);
 const ownOf = (d) => Object.values(d.settings).filter((x) => x.own !== null).length + d.skills.filter((k) => k.from === "child").length + d.skills.filter((k) => k.extra_grade).length;
-
-export async function openChild(sid) {
-  const child = { sid, data: null, error: null, wait: Promise.resolve(), n: 0 };
-  set({ child });
-  try { child.data = await api.child(S.room.cid, sid); } catch (e) { child.error = e; }
-  if (S.child === child) set({});
-}
 
 /** Shows the new answer in the panel and in the list behind it. */
 function put(child, data) {
@@ -76,5 +71,5 @@ export function StudentPanel({ canEdit, actions }) {
       <${Tabs} value=${tab} onPick=${setTab} tabs=${[["settings", "Settings"], ["support", "Supports"], ["skills", "Skills"]]} />
       ${tab === "skills" ? html`<${Skills} child skills=${d.skills} locked=${!canEdit} onRules=${setRules} onReset=${(id) => send(child, { skills: { [id]: null } }, { skills: { [id]: ruleOf(id) } })}
           onExtra=${(id, g) => send(child, { extra: { [id]: g } }, { extra: { [id]: (d.skills.find((k) => k.id === id) || {}).extra_grade || null } })} />`
-        : html`<${Sections} card="plain" items=${items.filter((i) => !grades.includes(i) && (tab === "support") === isPrivate(i))} row=${row} />`}`}</${Dialog}>`;
+        : html`<${Sections} card="plain" items=${items.filter((i) => !grades.includes(i) && (tab === "support") === isPrivate(i))} row=${row} note=${(l) => { const n = l.filter((i) => d.settings[i.key].own !== null).length; return n > 0 && html`<${Mark} label="Different from the class" /> ${n} of their own`; }} />`}`}</${Dialog}>`;
 }

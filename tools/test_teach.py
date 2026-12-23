@@ -4,7 +4,7 @@
 Usage:  export SNOWDAY_DEV_NAME=p-12
         python3 server/dev.py up && python3 server/dev.py seed
         python3 tools/test_teach.py            all checks, screenshots in shots/review/P-12/
-        python3 tools/test_teach.py flow keys  only these parts (role flow keys errors storage budget looks)
+        python3 tools/test_teach.py flow keys  only these parts (role private empty flow keys errors storage budget looks)
         python3 server/dev.py down
 
 It makes its own accounts (seed-p12-...), and removes them at the end. It stops and starts the WEB server of this
@@ -80,7 +80,7 @@ class Page(shot.Browser):
         super().close()
     def wait(self, js, secs=12, what=None):
         good = self.wait_for(js, secs)
-        if not good: ok(False, "waited in vain for " + (what or js)); self.shot("trouble.png")
+        if not good: ok(False, "waited in vain for " + (what or js)); self.shot(f"trouble-{len(bad)}.png"); print("      on screen: " + self.text()[-300:].replace("\n", " / "), self.errors())
         return good
     def text(self): return self.ev("(function(){var d=[].slice.call(document.querySelectorAll('dialog[open]')).pop();return (d||document.body).innerText})()")
     def sees(self, t, secs=12): return self.wait("document.body.innerText.toLowerCase().includes(%s)" % json.dumps(t.lower()), secs, f"“{t}”")
@@ -297,6 +297,127 @@ def storage():
         ok(not re.search("Acorn|Pinecone", p.ev("document.documentElement.outerHTML + location.href")), "the page itself is empty too")
         p.ev("history.back()"); time.sleep(1); ok("Acorn" not in p.text(), "“Back” shows nothing")
 
+# ---------- names, levels and hostile text ----------
+# Everything a person, a screen reader or a hover could read: text, attributes, what is typed in boxes, the title.
+ALL = """(function(skip){var out=[document.title],w=document.createTreeWalker(document.documentElement,5),n;while(n=w.nextNode()){var e=n.nodeType===1?n:n.parentElement;if(!e||e.closest('script,style')||skip&&e.closest(skip))continue;
+ if(n.nodeType===3)out.push(n.data);else{for(var a of n.attributes)if(!/^(d|class|style|href|src)$/.test(a.name))out.push(a.value);if('value' in n&&typeof n.value==='string')out.push(n.value)}}return out.map(s=>s.trim()).filter(Boolean)})"""
+def level_words(p, api, cid):
+    """What a class-level screen may never hold: question grades, skill names and codes, names of supports."""
+    got = api("GET", f"/teacher/classes/{cid}/settings"); usual = {i["label"] for i in got["list"] if not i["support"]}
+    words = p.ev("import('/teach/js/words.js').then(m=>m.labelOf&&%s.map(i=>[i.key,i.support,m.labelOf(i)]))" % json.dumps([{"key": i["key"], "label": i["label"], "support": i["support"]} for i in got["list"]]))
+    shown = {w for k, support, w in words if not support}
+    supports = {w for k, support, w in words if support and w not in shown} | {i["label"] for i in got["list"] if i["support"] and i["label"] not in usual | shown}
+    return sorted(supports | {k["name"] for k in got["skills"]}), sorted({k["id"] for k in got["skills"]})
+RULES = [r"(?i)\b(math|reading|ela|english|questions?)\b\W{0,4}(gr(ade)?\.?|level|lvl)?\W{0,3}[1-5]\b(?!\d)(?! min)", r"(?i)\b(level|lvl|below grade|above grade|remedial|behind)\b", r"\b[K1-5]\.[A-Z]{1,4}\.\d+", r"\b[me][1-5]_\w+", r"q_grade"]
+def scan(p, where, names, ids, skip="dialog"):
+    said = p.ev(f"{ALL}({json.dumps(skip)})"); found = []
+    for s in said:
+        found += [s[:50] for r in RULES if re.search(r, s)] + [n for n in names if re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", s)] + [i for i in ids if i in s]
+        if re.search(r"(?i)\bgr(ade)?\.? ?[15]\b", s): found.append(s[:50])           # nobody looks like 1 or 5 here, only questions are
+    ok(not found, f"{where}: no question grade, level word, support, skill or code {sorted(set(found)) or ''}")
+
+BAD = ["<img src=x onerror=__pwn=1>", "</td><script>__pwn=2</script>", '" onmouseover="__pwn=3', "<svg/onload=__pwn=4>"]
+HOSTILE = """(function(){var B=%s,f=window.fetch;window.fetch=function(u,o){return f(u,o).then(function(r){if(!/\\/teacher\\/|\\/me$/.test(u)||!r.ok||r.status===204)return r;return r.json().then(function(b){
+ var i=0;(Array.isArray(b.students)?b.students:[]).forEach(function(s){s.display_name=B[i++%%B.length]});[b].concat(b.classes||[]).forEach(function(c){if(c.join_mode){c.name=B[0];c.room_number=B[3];c.school=B[1]}});if(b.user)b.user.display_name=B[0];
+ return new Response(JSON.stringify(b),{status:r.status,headers:{'Content-Type':'application/json'}})})})}})()""" % json.dumps(BAD).replace("</", "<\\/")
+HURT = """(function(){var a=[];document.querySelectorAll('*').forEach(function(e){if(e.localName==='script'&&!/\\/teach\\/js\\/main\\.js$/.test(e.src))a.push('script');if(e.localName==='img'&&!/\\/teach\\/img\\//.test(e.src))a.push('img '+e.src);
+ for(var x of e.attributes)if(/^on/i.test(x.name))a.push(e.localName+' '+x.name)});if(window.__pwn)a.push('ran '+__pwn);return a})()"""
+
+def private():
+    print("\n== what a projector may show: names, levels, hostile text ==")
+    person("priv", "Avery P.", "teacher", "approved"); api = Person("seed-p12-priv"); c = api("POST", "/teacher/classes", {"name": "Quiet Room", "grade": 3, "room_number": "204"}); cid = c["id"]
+    names = ["Birch E.", "Clover F.", "Dahlia G.", "Bartholomewina-Rosalind V"]
+    for i, n in enumerate(names): person(f"priv{i}", n[:24]); join(f"priv{i}", c["code"])
+    api("PATCH", f"/teacher/classes/{cid}", {"join_mode": "approve"}); person("priv9", "Fennel H."); join("priv9", c["code"])
+    kids = {s["display_name"]: s["id"] for s in api("GET", f"/teacher/classes/{cid}/students")["students"]}
+    api("PATCH", f"/teacher/classes/{cid}/settings", {"set": {"q_grade_math": 5, "q_grade_ela": 1, "untimed": True}, "skills": {"m5_volume": "focus"}})
+    api("PATCH", f"/teacher/classes/{cid}/students/{kids['Birch E.']}/settings", {"set": {"q_grade_math": 1, "q_grade_ela": 5, "largePrint": "large", "blind": True}, "skills": {"m1_time": "off"}})
+    at = f"location.hash='#/c/{cid}"; real = re.compile("Birch|Clover|Dahlia|Bartholo|Fennel")
+    with Page() as p:
+        p.sign_in("seed-p12-priv"); p.sees("Quiet Room"); words, ids = level_words(p, api, cid); ok(len(words) > 80, f"looking for {len(words)} names of skills and supports")
+        scan(p, "My classes", words, ids)
+        for tab, sign in (("", "Birch E."), ("/start", "Birch E."), ("/settings", "Questions in a break"), ("/setup", "Who can join")): p.ev(at + tab + "'"); p.sees(sign); scan(p, f"class page {tab or '/students'}", words, ids)
+        p.press("Show big"); p.wait("document.querySelector('.show-big[open]')"); scan(p, "Show big", words, ids, None); p.press("Close")
+        p.ev(at + "'"); p.sees("Birch E."); p.press("More for Birch E."); scan(p, "the menu of a student", words, ids); p.key("Escape")
+        p.press("Birch E."); p.sees("Private: close"); p.wait("document.querySelector('.three')"); scan(p, "behind the open drawer", words, ids); p.press("Supports"); p.press("Sound cues in writing"); p.sees("Saved for"); p.press("Close"); scan(p, "after a change, with its message", words, ids)
+
+        def clean_page(what):
+            left = [s for s in p.ev(f"{ALL}(null)") if real.search(s)]
+            tree = [n["name"]["value"] for n in p.cdp("Accessibility.getFullAXTree")["nodes"] if real.search(str(n.get("name", {}).get("value", "")) + str(n.get("description", {}).get("value", "")) + str(n.get("value", {}).get("value", "")))]
+            ok(not left and not tree, f"{what}: no real name in text, attributes, boxes, title or accessibility tree {(left + tree)[:3] or ''}")
+        p.press("More for Clover F."); p.press("Take out of the class"); p.press("Take out"); p.sees("is out of the class"); p.fill("Find a student", "Dahl"); p.wait("document.querySelectorAll('.roster tbody tr').length===1")
+        p.press("Hide names"); p.wait("document.body.innerText.includes('Names hidden')"); clean_page("hidden after taking somebody out, with a search")
+        n = p.ev("document.querySelector('.undo-last').title"); ok(n == "Undo the last change", f"the Undo button says “{n}”"); p.press("Undo"); ok(p.wait("document.querySelectorAll('.roster tbody tr').length===4"), "and still works")
+        for item in ("Change the name", "Move to another class", "Take out of the class"): p.press("More for Student"); clean_page("hidden, menu"); p.press(item); time.sleep(.3); clean_page(f"hidden, “{item}”"); p.key("Escape"); time.sleep(.2)
+        p.press("More for Student"); p.press("Change the name"); ok(p.ev("document.querySelector('dialog input').value") == "", "the box for a new name starts empty"); p.key("Escape"); time.sleep(.2)
+        p.press("Say no"); time.sleep(.2); clean_page("hidden, saying no to a request"); p.key("Escape"); time.sleep(.2)
+        p.ev("document.querySelector('.who').click()"); p.sees("Private: close"); p.wait("document.querySelector('.three')"); clean_page("hidden, private panel"); p.press("Close")
+        for tab in ("/start", "/settings", "/setup"): p.ev(at + tab + "'"); time.sleep(.6); clean_page("hidden, " + tab)
+
+        # 20 idle minutes: whatever is open closes
+        p.ev("window.__now=Date.now,window.__late=0,Date.now=function(){return __now()+__late},1")
+        def nap(what):
+            p.ev("__late+=21*60000"); ok(p.wait("document.body.innerText.includes('Names were covered')&&!document.querySelector('dialog[open],[role=menu]')", 12), f"idle: {what} is closed and the names are covered"); clean_page(f"idle, after {what}")
+            p.press("Show names"); p.wait("!document.body.innerText.includes('Names were covered')")
+        def opened(*steps):
+            for s in steps: p.press(s)
+            time.sleep(.4)
+        p.press("Names hidden"); p.ev(at + "/settings'"); p.sees("Questions in a break")
+        opened("Open the private panel"); p.sees("Math questions"); nap("the class's private panel")
+        p.press("Students"); p.sees("Birch E."); opened("Birch E."); nap("a student's private panel")
+        opened("More for Birch E."); nap("a menu"); opened("More for Birch E.", "Change the name"); nap("the rename window"); opened("More for Birch E.", "Move to another class"); nap("the move window"); opened("More for Birch E.", "Take out of the class"); nap("a question")
+        opened("Your account"); nap("the account menu"); opened("Show big"); nap("“Show big”")
+
+        p.press("Hide names"); time.sleep(.3); sql("DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE google_sub = 'seed-p12-priv');")
+        p.press("Names hidden"); ok(p.sees("Please sign in again"), "showing names with a dead sign-in: the server is asked first"); clean_page("while it asks")
+        p.fill("Test account", "seed-p12-priv"); p.press("Sign in"); ok(p.sees("Birch E."), "then the names are back")
+
+        # another tab signs in as somebody else
+        other = "fetch('/api/v1/auth/test',{method:'POST',headers:{'Content-Type':'application/json'},body:'{\"google_id\":\"seed-teacher-2\"}'}).then(r=>r.status)"
+        p.ev("window.__w=[];(function(f){window.fetch=function(u,o){if(o&&o.method!=='GET')__w.push([o.method,u]);return f(u,o)}})(window.fetch),1")
+        p.press("More for Birch E."); p.press("Change the name"); p.fill("Name other students see", "Birch Z."); p.ev(other); p.ev("__w=[],1"); p.press("Save")
+        ok(p.sees("Glacier Room"), "another account in this browser: the page goes to its start"); clean_page("and the old class is gone")
+        w = p.ev("__w"); ok(len(w) == 1, f"the refused change was sent once and never again: {w}"); ok(p.ev("location.hash") == "", "no address of the old class is left")
+        ok("Birch E." in [s["display_name"] for s in Person("seed-p12-priv")("GET", f"/teacher/classes/{cid}/students")["students"]], "nothing changed in the old class")
+        p.restart("seed-p12-priv", f"/teach/#/c/{cid}"); p.sees("Birch E."); p.ev(other); p.ev("new BroadcastChannel('snowday.teach').postMessage('somebody'),1"); ok(p.sees("Glacier Room"), "told by the other tab, it changes without a click"); clean_page("then too")
+
+    with Page(path="/teach/?blank") as p:
+        p.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": HOSTILE}); p.restart("seed-p12-priv"); p.wait("document.querySelector('.class-card')")
+        def tame(what, *must):
+            time.sleep(.4); hurt = p.ev(HURT); text = p.ev(f"{ALL}(null)"); gone = [m for m in must if not any(m in t for t in text)]
+            ok(not hurt and not gone, f"hostile text stays text: {what} {hurt or ''}{' not shown whole: ' + str(gone) if gone else ''}")
+        tame("My classes", BAD[0])
+        for tab, must in (("", BAD), ("/start", BAD), ("/settings", BAD[:1]), ("/setup", [BAD[0], BAD[1], BAD[3]])): p.ev(at + tab + "'"); p.wait("document.querySelector('main .card')"); tame(f"class page {tab or '/students'}", *must)
+        p.ev(at + "'"); p.wait("document.querySelector('.roster')")
+        for item in ("Change the name", "Move to another class", "Take out of the class", "Open the private panel"): p.press(f"More for {BAD[0]}"); p.press(item); tame(item, BAD[0]); p.key("Escape"); time.sleep(.2)
+        p.press(f"More for {BAD[0]}"); p.press("Take out of the class"); p.press("Take out"); p.wait("document.querySelector('.toast')"); tame("a message with a name", BAD[0]); p.press("Show big"); tame("Show big"); p.press("Close")
+
+EMPTY = """(function(){var bad=[];document.querySelectorAll('.empty,.trouble').forEach(function(b){var k=[].slice.call(b.querySelectorAll('img,h2,p,li,.btn')).map(e=>[e.textContent.trim().slice(0,20)||e.localName,e.getBoundingClientRect()]);
+ k.forEach(function(a,i){k.slice(i+1).forEach(function(c){var x=Math.min(a[1].right,c[1].right)-Math.max(a[1].left,c[1].left),y=Math.min(a[1].bottom,c[1].bottom)-Math.max(a[1].top,c[1].top);if(x>1&&y>1)bad.push(a[0]+' / '+c[0])})})});return bad})()"""
+def empty():
+    print("\n== empty screens, the start again, and how much fits ==")
+    person("bare", "Emery B.", "teacher", "approved")
+    for w, h in SIZES:
+        with Page(w, h) as p:
+            def tidy(name): time.sleep(.4); p.shot(f"{name}-{w}.png"); b = p.ev(EMPTY); ok(not b and p.ev("!!document.querySelector('.empty,.trouble')"), f"{w}x{h} {name}: nothing lies on top of anything {b or ''}")
+            p.sign_in("seed-p12-bare"); p.sees("three steps away"); tidy("empty-classes")
+            p.ev("location.hash='#/c/nosuchclass1'"); p.sees("We could not find that"); tidy("empty-notfound")
+            api = Person("seed-p12-bare"); c = api("POST", "/teacher/classes", {"name": "Bare Room", "grade": 2}); p.call("POST", "/url", {"url": f"{SITE}/teach/?x={w}#/c/{c['id']}"}); p.sees("No students yet"); tidy("empty-roster")
+            api("POST", f"/teacher/classes/{c['id']}/archive"); p.call("POST", "/refresh"); p.sees("This class is archived"); tidy("empty-archived"); api("DELETE", f"/teacher/classes/{c['id']}", {"confirm": "Bare Room"})
+    with Page() as p:
+        p.sign_in("seed-p12-bare"); p.press("Make a class"); p.fill("Class name", "Again Room"); p.pick("Grade", "2"); p.press("Make the class"); p.sees("Again Room is ready")
+        p.call("POST", "/refresh"); ok(p.sees("Again Room is ready"), "a reload stays at “Show the code”"); p.ev("history.back()"); ok(p.wait("document.querySelector('.class-card')"), "“Back” goes to My classes, not to an empty form")
+        ok(len(Person("seed-p12-bare")("GET", "/teacher/classes")["classes"]) == 1, "and there is one class, not two")
+    with Page(1024, 600) as p:
+        p.sign_in("seed-teacher-1"); p.wait("document.querySelector('.class-card')"); p.ev("[].find.call(document.querySelectorAll('.class-card'),e=>e.textContent.includes('Pinecone')).click()"); p.sees("Acorn A."); time.sleep(.4); p.shot("roster-25-1024.png")
+        n = p.ev("[].filter.call(document.querySelectorAll('.roster tbody tr'),e=>e.getBoundingClientRect().bottom<=innerHeight).length"); ok(n >= 7, f"1024x600: {n} whole rows without scrolling, each {p.ev('document.querySelector(`.roster tbody tr`).offsetHeight')} px")
+        stops = p.ev("[].filter.call(document.querySelectorAll('a[href],button,input,select,summary,[tabindex]'),e=>e.tabIndex>=0&&!e.disabled&&e.getClientRects().length).length"); ok(stops < 75, f"{stops} tab stops with 25 students")
+        ok("Coming soon" in p.text() and p.ev("document.querySelectorAll('.roster thead th').length") == 5, "one “Coming soon” column instead of three empty ones")
+    person("long", "Emery L.", "teacher", "approved"); api = Person("seed-p12-long"); c = api("POST", "/teacher/classes", {"name": "Long Name Room", "grade": 2}); person("longkid", "Bartholomewina-Rosali V."); join("longkid", c["code"])
+    for w, h in SIZES:
+        with Page(w, h, f"/teach/#/c/{c['id']}") as p: p.sign_in("seed-p12-long"); p.sees("Barthol"); ok(p.ev("(function(){var r=document.querySelector('.roster .more button').getBoundingClientRect(),t=document.querySelector('.table-card').getBoundingClientRect();return r.right<=t.right&&r.width>=39.5&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2).closest('.more')!==null})()"), f"{w}x{h}: a name of 24 letters leaves the menu button whole")
+    with Page(path="/teach/?backend=sample") as p: p.sees("Sample Room"); ok("Nothing here is saved" in p.text(), "the made-up data is marked as a sample"); p.shot("sample-1366.png")
+
 def budget():
     print("\n== size and requests ==")
     with Page() as p:
@@ -308,7 +429,7 @@ def budget():
         p.wait("document.querySelector('.test-in')"); a, z = size("sign-in screen"); ok(a < 60000, "script on first load is under 60 KB, not even compressed")
         p.sign_in("seed-teacher-1"); p.sees("Pinecone Room"); p.note_urls(); p.call("POST", "/refresh"); p.sees("Pinecone Room"); a, z = size("My classes, already signed in"); ok(a < 60000, "the same for “My classes”")
         p.press("Pinecone Room"); p.sees("Acorn A."); a, z = size("with a class open"); ok(z < 60000, "with the class page: under 60 KB compressed")
-        css = [open(os.path.join(ROOT, f), "rb").read() for f in ("css/tokens.css", "teach/css/teach.css")]; print(f"      CSS: {sum(map(len, css)):,} bytes raw, {sum(len(gzip.compress(c)) for c in css):,} gzip")
+        css = [open(os.path.join(ROOT, f), "rb").read() for f in ("css/tokens.css", "teach/css/teach.css")]; n = sum(map(len, css)); ok(n < 25000, f"CSS on first load: {n:,} bytes raw, {sum(len(gzip.compress(c)) for c in css):,} gzip (panels.css, {os.path.getsize(os.path.join(ROOT, 'teach/css/panels.css')):,} raw, comes with the panels)")
 
 def looks():
     """Every screen at three sizes. For a person to look at; here only: nothing sticks out sideways, targets are big, contrast holds."""
@@ -386,7 +507,7 @@ def role():
         names = [x["display_name"] for x in t("GET", f"/teacher/classes/{cid}/students")["students"]]
         ok("Acorn A." in names, "and the change that was waiting is not sent in their name")
 
-PARTS = {"role": role, "flow": flow, "keys": keys, "errors": errors, "storage": storage, "budget": budget, "looks": looks}
+PARTS = {"role": role, "private": private, "empty": empty, "flow": flow, "keys": keys, "errors": errors, "storage": storage, "budget": budget, "looks": looks}
 def main():
     want = sys.argv[1:] or list(PARTS)
     if any(w not in PARTS for w in want): sys.exit(__doc__)

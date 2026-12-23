@@ -1,8 +1,9 @@
 /* The dashboard starts here: who is it, and which screen do they get. */
 import { render } from "./vendor/preact.js";
 import { useEffect, useState } from "./vendor/hooks.js";
-import { S, api, connect, go, hideNames, loadClasses, oops, route, set, signOut, useS } from "./state.js";
-import { Button, Icon, Loading, Menu, Safe, Toasts, Trouble, Welcome, html, lazy } from "./ui.js";
+import { S, api, connect, go, hideNames, loadClasses, route, set, showNames, signOut, useS } from "./state.js";
+import { isSample } from "./backend.js";
+import { Button, Icon, Loading, Menu, Safe, Toasts, Trouble, Welcome, html, lazy, withLooks } from "./ui.js";
 
 // Each screen is fetched when it is first shown, so that the page opens fast.
 const SignIn = lazy(() => import("./signin.js").then((m) => m.SignIn));
@@ -10,7 +11,8 @@ const SignInAgain = lazy(() => import("./signin.js").then((m) => m.SignInAgain))
 const Child = lazy(() => import("./door.js").then((m) => m.Child));
 const Waiting = lazy(() => import("./door.js").then((m) => m.Waiting));
 const Home = lazy(() => import("./classes.js").then((m) => m.Home));
-const NewClass = lazy(() => import("./start.js").then((m) => m.NewClass));
+const NewClass = lazy(() => withLooks(import("./start.js")).then((m) => m.NewClass));
+const CodeReady = lazy(() => withLooks(import("./start.js")).then((m) => m.CodeReady));
 const ClassPage = lazy(() => import("./classpage.js").then((m) => m.ClassPage));
 
 async function boot() {
@@ -58,17 +60,18 @@ function Shell() {
     <div class="page"><header class="top"><a class="brand" href="#/" aria-label="My classes"><${Icon} n="flake" s="24" /><span>Snow Day</span></a>
         ${mine.length > 0 && html`<label class="jump"><span class="sr">Go to a class</span><select value=${at.cid || ""} onChange=${(e) => go(e.currentTarget.value ? "/c/" + e.currentTarget.value : "/")}>
           <option value="">My classes</option>${mine.map((c) => html`<option key=${c.id} value=${c.id}>${c.name}</option>`)}</select></label>`}
-        <span class="grow"></span><${Button} kind="quiet" icon=${s.hide ? "eyeoff" : "eye"} aria-pressed=${String(s.hide)} cls=${s.hide ? "on" : ""} onClick=${() => hideNames(!s.hide)}><span class="lbl">${s.hide ? "Names hidden" : "Hide names"}</span></${Button}>
-        <${Menu} label="Your account" icon="people" text=${html`<span class="lbl clip">${s.me.user.display_name}</span>`} items=${[
+        <span class="grow"></span><${Button} kind="quiet" icon=${s.hide ? "eyeoff" : "eye"} aria-pressed=${String(s.hide)} cls=${s.hide ? "on" : ""} onClick=${() => (s.hide ? showNames() : hideNames())}><span class="lbl">${s.hide ? "Names hidden" : "Hide names"}</span></${Button}>
+        <${Menu} key=${s.naps} label="Your account" icon="people" text=${html`<span class="lbl clip">${s.me.user.display_name}</span>`} items=${[
           owner && { label: "Owner", icon: "key", run: () => location.assign("owner/index.html") }, { label: "Open the game", icon: "play", run: () => open("/", "_blank", "noopener") }, { label: "Sign out", icon: "out", run: signOut }]} /></header>
+      ${isSample && html`<p class="strip"><b>Sample</b> This is a made-up class with made-up names. Nothing here is saved.</p>`}
       ${!s.online && html`<p class="strip bad" role="alert"><${Icon} n="alert" />No connection. What you see may be old, and changes are not saved.</p>`}
-      ${s.idle && html`<div class="strip" role="status"><${Icon} n="eyeoff" /><span>Names were covered because nobody used this page for 20 minutes.</span><${Button} onClick=${async () => { try { await api.classes(); hideNames(false); } catch (e) { oops(e); } }}>Show names</${Button}></div>`}
-      <main id="main" tabindex="-1"><${Safe} key=${at.page + (at.cid || "")}>${lost && !s.classes ? html`<${Trouble} error=${lost} retry=${load} />` : !s.classes ? html`<${Loading} what="Getting your classes" />`
-        : at.page === "new" ? html`<${NewClass} />` : at.page === "class" ? html`<${ClassPage} key=${at.cid} cid=${at.cid} tab=${at.tab} />` : html`<${Home} />`}</${Safe}></main></div>
-    ${s.asking && html`<${SignInAgain} />`}</div>`;
+      ${s.idle && html`<div class="strip" role="status"><${Icon} n="eyeoff" /><span>Names were covered because nobody used this page for 20 minutes.</span><${Button} onClick=${showNames}>Show names</${Button}></div>`}
+      <main id="main" tabindex="-1"><${Safe} key=${at.page + (at.cid || "") + (at.page === "new" ? s.naps : s.hides)}>${lost && !s.classes ? html`<${Trouble} error=${lost} retry=${load} />` : !s.classes ? html`<${Loading} what="Getting your classes" />`
+        : at.page === "new" ? html`<${NewClass} />` : at.page === "start" ? html`<${CodeReady} cid=${at.cid} />` : at.page === "class" ? html`<${ClassPage} key=${at.cid} cid=${at.cid} tab=${at.tab} />` : html`<${Home} />`}</${Safe}></main></div>
+  </div>`;
 }
 
-const Root = () => { const s = useS(); return html`<${Safe}><${App} />${!s.layers.length && html`<${Toasts} />`}</${Safe}>`; };
+const Root = () => { const s = useS(); return html`<${Safe}><${App} />${s.asking && s.me && html`<${SignInAgain} />`}${!s.layers.length && html`<${Toasts} />`}</${Safe}>`; };
 render(html`<${Root} />`, document.getElementById("app"));
 // The page may come back from the browser's memory after "Back": ask again who is there.
 addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });

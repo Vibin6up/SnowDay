@@ -7,7 +7,8 @@ const EMPTY = {
   room: null,                                  // the class on screen: { cid, info, students, settings }
   drafts: {},                                  // class id -> settings changed but not saved yet
   child: null,                                 // the private panel: { sid, data, error }
-  undo: null, toasts: [], asking: null, idle: false
+  undo: null, toasts: [], asking: null, idle: false,
+  hides: 0, naps: 0                            // part of the screens' keys: a new number starts them afresh, with nothing left open
 };
 export const S = { ...EMPTY, boot: null, screen: "loading", online: true, hide: false, layers: [] };
 
@@ -35,18 +36,29 @@ export async function connect() {
       if (!S.me) return Promise.resolve(false);
       if (!S.asking) { let done; const answer = new Promise((r) => { done = r; }); set({ asking: { done, answer } }); }
       return S.asking.answer;
-    }
+    },
+    switched: (me) => { takeOver(me); toast("Another account signed in on this browser. This page now belongs to it.", { kind: "bad" }); }
   });
 }
 
 /** A sign-in has worked. @returns true when it is the same person as before, who can go on where they were. */
 export function signedIn(me) {
   const same = S.me && S.me.user.id === me.user.id, asking = S.asking;
-  if (!same) wipe();
-  set({ me, asking: null });
+  if (same) set({ me, asking: null });
+  else takeOver(me);
   if (asking) asking.done(!!same);
+  if (tabs) tabs.postMessage(me.user.id);
   return same;
 }
+
+/** The page goes to somebody new. Coming from another account it opens at the start, not at the other one's class. */
+function takeOver(me) {
+  const other = !!S.me;
+  wipe();
+  if (other) toStart();
+  set({ me, screen: "in", notice: "" });
+}
+const toStart = () => history.replaceState(null, "", location.pathname + location.search);
 
 // ---------- leaving ----------
 const PREF = "snowday.teach";                  // one harmless choice: names hidden or not
@@ -66,16 +78,31 @@ function leave(notice) {
   wipe(); api.forget();
   try { localStorage.removeItem(PREF); } catch { /* storage switched off */ }
   if (self.google && self.google.accounts) self.google.accounts.id.disableAutoSelect();
-  history.replaceState(null, "", location.pathname + location.search);
+  toStart();
   set({ screen: "signin", notice, hide: false });
 }
-if (tabs) tabs.onmessage = () => { if (S.me) leave("You signed out in another tab."); };
+// Other tabs say "out", or who signed in there. Coming back to this one, the page also asks the server.
+const look = () => { if (S.me && !S.asking) api.checkWho().catch(() => {}); };
+if (tabs) tabs.onmessage = ({ data }) => { if (!S.me) return; if (data === "out") leave("You signed out in another tab."); else if (data !== S.me.user.id) look(); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden) look(); });
 
 // ---------- names on a projector ----------
-export function hideNames(hide) {
-  dropToasts();                                // their text may hold a name
-  set({ hide, idle: false });
-  try { localStorage.setItem(PREF, JSON.stringify({ hide })); } catch { /* storage switched off */ }
+const remember = () => { try { localStorage.setItem(PREF, JSON.stringify({ hide: S.hide })); } catch { /* storage switched off */ } };
+/** Covers every name. Windows, menus, the private panels and half-typed boxes all close, because any of them may hold one. */
+export function hideNames(idle = false) {
+  dropToasts();
+  if (S.undo) S.undo.text = "Undo the last change";          // it still works, but its words may hold a name
+  if (S.room) S.room.stay = true;              // the class page starts afresh, its data need not
+  set({ hide: true, idle, child: null, hides: S.hides + 1, naps: S.naps + (idle ? 1 : 0) });
+  remember();
+}
+/** The only way back: the server must still know this person. When the sign-in has run out it is asked for first. */
+export async function showNames() {
+  try { await api.checkWho(); } catch (e) { oops(e); return; }
+  if (!S.me) return;
+  dropToasts();
+  set({ hide: false, idle: false });
+  remember();
 }
 try { S.hide = JSON.parse(localStorage.getItem(PREF) || "{}").hide === true; } catch { /* nothing kept */ }
 
@@ -91,8 +118,7 @@ let lastUse = Date.now();
 for (const e of ["pointerdown", "keydown", "pointermove", "wheel"]) addEventListener(e, () => { lastUse = Date.now(); }, { passive: true, capture: true });
 setInterval(() => {
   if (!S.me || S.idle || Date.now() - lastUse < IDLE) return;
-  dropToasts();
-  set({ hide: true, idle: true, child: null, undo: null });
+  hideNames(true);
 }, 5000);
 export const resting = () => document.hidden || S.idle || !!S.asking;     // then the page asks for nothing by itself
 
@@ -150,13 +176,14 @@ export function sayError(e) {
   return e.status === 422 && f && e.code === "invalid" ? f : e.message;
 }
 export function oops(e, retry) {
-  if (e.code === "not_signed_in" && !S.me) return;
+  if (e.code === "switched" || e.code === "not_signed_in" && !S.me) return;
   toast(sayError(e), { kind: "bad", action: retry && (e.status === 0 || e.status >= 500) ? { label: "Try again", run: retry } : null });
 }
 
-// ---------- addresses: #/ , #/new , #/c/<class id>[/settings|/setup] ----------
+// ---------- addresses: #/ , #/new , #/c/<class id>[/start|/settings|/setup] ----------
 export function route() {
   const [a, b, c] = location.hash.replace(/^#\/?/, "").split("/");
+  if (a === "c" && b && c === "start") return { page: "start", cid: b };
   return a === "c" && b ? { page: "class", cid: b, tab: c === "settings" || c === "setup" ? c : "students" } : { page: a === "new" ? "new" : "home" };
 }
 export const go = (hash) => { location.hash = hash; };
@@ -171,33 +198,4 @@ export function putClass(c) {
   if (S.classes) S.classes.classes = S.classes.classes.some((x) => x.id === c.id) ? S.classes.classes.map((x) => (x.id === c.id ? { ...x, ...c } : x)) : [...S.classes.classes, c];
   if (S.room && S.room.cid === c.id) S.room.info = { ...S.room.info, ...c };
   set({});
-}
-export async function openRoom(cid) {
-  const room = { cid, info: null, students: [], settings: null, busy: 0, error: null };
-  set({ room, child: null, undo: null });
-  try {
-    const [info, students, settings] = await Promise.all([api.oneClass(cid), api.students(cid), api.classSettings(cid)]);
-    Object.assign(room, { info, students, settings });
-    if (S.room === room) putClass(info);
-  } catch (e) { room.error = e; if (S.room === room) set({}); }
-}
-/** A fresh list, unless a change is on its way: its answer is newer than this one. */
-export async function freshRoom() {
-  const room = S.room;
-  if (!room || room.busy) return;
-  const mark = room.mark;
-  try {
-    const [info, students] = await Promise.all([api.oneClass(room.cid), api.students(room.cid)]);
-    if (S.room === room && !room.busy && room.mark === mark) { room.students = students; putClass(info); }
-  } catch { /* the line at the top says when there is no connection */ }
-}
-/** Show a change at once, send it, and put things right if the server says no. */
-export async function change(sid, next, send) {
-  const room = S.room, before = room.students.find((s) => s.id === sid);
-  const put = (s) => { room.students = room.students.map((x) => (x.id === sid ? s : x)); set({}); };
-  room.busy++; room.mark = {};
-  put({ ...before, ...next });
-  try { const r = await send(); if (r && r.student) put(r.student); return r; }
-  catch (e) { put(before); throw e; }
-  finally { room.busy--; if (!room.busy) freshRoom(); }
 }

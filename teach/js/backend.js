@@ -14,10 +14,11 @@ export class ApiError extends Error {
   }
 }
 
-/** hooks: online(yes) after every call; signIn(error) asks the person to sign in again and says whether they did. */
+/** hooks: online(yes) after every call; signIn(error) asks the person to sign in again and says whether they did;
+    switched(me) when the browser turns out to be signed in as somebody else (another tab did that). */
 export function createApi(backend, hooks) {
-  let csrf = "";
-  const keep = (r) => { const me = r && (r.me || r); if (me && me.csrf) csrf = me.csrf; return r; };
+  let csrf = "", user = "";
+  const keep = (r) => { const me = r && (r.me || r); if (me && me.csrf) { csrf = me.csrf; user = me.user ? me.user.id : ""; } return r; };
 
   async function send(method, path, body) {
     let r;
@@ -28,17 +29,24 @@ export function createApi(backend, hooks) {
     throw new ApiError(r.status, (r.body && r.body.error) || { code: "server_error", message: "Something went wrong. Try again in a moment." });
   }
 
+  /** Who is signed in now? Somebody else than this page belongs to: everything stops here, and nothing is sent in their name. */
+  async function checkWho() {
+    const was = user, me = await send("GET", "/me");
+    keep(me);
+    if (was && me.user.id !== was) { hooks.switched(me); throw new ApiError(0, { code: "switched", message: "Somebody else signed in on this browser." }); }
+  }
+
   /** A call of somebody signed in. When the sign-in has run out, it is sent once more after the new one. */
   async function call(method, path, body) {
     try { return await send(method, path, body); }
     catch (e) {
       if (e.code === "not_signed_in" || e.code === "sign_in_again") {
         if (await hooks.signIn(e)) return send(method, path, body);
-      } else if (e.code === "forbidden" && body !== undefined) {
-        // Another tab may have signed in since: then only our proof (csrf) is old.
+      } else if (e.code === "forbidden" || e.code === "not_found") {
+        // Another tab may have signed in since. The same person: only our proof (csrf) is old, and the call may go again.
         const old = csrf;
-        keep(await send("GET", "/me"));
-        if (csrf !== old) return send(method, path, body);
+        await checkWho();
+        if (e.code === "forbidden" && body !== undefined && csrf !== old) return send(method, path, body);
       }
       throw e;
     }
@@ -48,13 +56,15 @@ export function createApi(backend, hooks) {
   return {
     bootstrap: () => send("GET", "/bootstrap"),
     me: async () => keep(await send("GET", "/me")),
+    /** Asked when the page is looked at again, and before names are shown again. */
+    checkWho: async () => { try { await checkWho(); } catch (e) { if (e.code !== "not_signed_in" || !await hooks.signIn(e)) throw e; } },
     nonce: () => send("POST", "/auth/nonce", {}),
     google: async (credential, stay) => keep(await send("POST", "/auth/google", { credential, keep: stay })),
     testSignIn: async (id, stay) => keep(await send("POST", "/auth/test", { google_id: id, keep: stay })),
     role: async (body) => keep(await send("POST", "/auth/role", body)),
     cancelRole: () => send("POST", "/auth/cancel", {}),
     logout: () => send("POST", "/auth/logout", {}),
-    forget: () => { csrf = ""; },
+    forget: () => { csrf = user = ""; },
 
     standing: () => call("GET", "/teacher/approval"),
     redeem: (code) => call("POST", "/teacher/redeem-code", { code }),
@@ -84,6 +94,7 @@ export function createApi(backend, hooks) {
 }
 
 /** The real server, or made-up data with /teach/?backend=sample (no server needed). */
+export const isSample = new URLSearchParams(location.search).get("backend") === "sample";
 export async function pickBackend() {
-  return new URLSearchParams(location.search).get("backend") === "sample" ? (await import("./backends/sample.js")).sampleBackend() : httpBackend();
+  return isSample ? (await import("./backends/sample.js")).sampleBackend() : httpBackend();
 }

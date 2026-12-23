@@ -1,9 +1,10 @@
 /* The three-step start: name and grade, show the code, students appear. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
-import { S, api, go, loadClasses, nameOf, openRoom, putClass, freshRoom, sayError, toast, usePoll, useS } from "./state.js";
-import { Button, Field, Icon, Pick, copyText, html, joinLink, plural } from "./ui.js";
-import { ShowBig } from "./big.js";
+import { openRoom, freshRoom } from "./room.js";
+import { S, api, go, loadClasses, nameOf, putClass, sayError, toast, usePoll, useS } from "./state.js";
+import { Button, Field, Icon, Pick, Trouble, copyText, html, joinLink, lazy, plural, withLooks } from "./ui.js";
 
+const ShowBig = lazy(() => withLooks(import("./big.js")).then((m) => m.ShowBig));
 const GRADES = [1, 2, 3, 4, 5].map((g) => [g, String(g)]);
 // Browsers still give some places their old names, which the server's list does not have.
 const OLD_ZONES = { "America/Indianapolis": "America/Indiana/Indianapolis", "America/Louisville": "America/Kentucky/Louisville", "America/Buenos_Aires": "America/Argentina/Buenos_Aires" };
@@ -16,9 +17,8 @@ const Steps = ({ at }) => html`<ol class="steps" aria-label="Steps">${["Name and
   <b>${i + 1 < at ? html`<${Icon} n="check" s="16" />` : i + 1}</b><span>${t}</span></li>`)}</ol>`;
 
 export function NewClass() {
-  const s = useS(), [name, setName] = useState(""), [grade, setGrade] = useState(0), [room, setRoom] = useState(""), [errors, setErrors] = useState({}), [made, setMade] = useState(null);
+  const s = useS(), [name, setName] = useState(""), [grade, setGrade] = useState(0), [room, setRoom] = useState(""), [errors, setErrors] = useState({});
   const form = useRef();
-  if (made) return html`<${CodeReady} cid=${made} />`;
   const make = async () => {
     const wrong = {};
     if (!name.trim()) wrong.name = "Give the class a name."; else if (nameTaken(name)) wrong.name = TAKEN;
@@ -34,7 +34,7 @@ export function NewClass() {
       catch (e) { if (!(e.fields && e.fields.tz)) throw e; delete body.tz; c = await api.createClass(body); }     // the site's own time zone then
       putClass(c);
       loadClasses().catch(() => {});
-      setMade(c.id);
+      location.replace(`#/c/${c.id}/start`);      // its own address: a reload stays here, and "Back" does not offer the empty form
     } catch (e) { setErrors(e.fields && (e.fields.name || e.fields.grade || e.fields.room_number) ? e.fields : { all: sayError(e) }); }
   };
   return html`<div class="narrow"><${Steps} at=${1} /><section class="card roomy"><h1>Make a class</h1>
@@ -47,13 +47,14 @@ export function NewClass() {
       <div class="row end"><${Button} kind="quiet" onClick=${() => go("/")}>Cancel</${Button}><${Button} kind="main" onClick=${make}>Make the class</${Button}></div></form></section></div>`;
 }
 
-function CodeReady({ cid }) {
+/** Steps 2 and 3. The class exists by now, so this screen can be opened again at any time. */
+export function CodeReady({ cid }) {
   const s = useS(), [big, setBig] = useState(false), title = useRef();
   useEffect(() => { openRoom(cid); if (title.current) title.current.focus(); }, []);
   usePoll(freshRoom, 4000);
   const c = s.classes.classes.find((x) => x.id === cid), room = s.room && s.room.cid === cid ? s.room : null;
   const inside = room ? room.students.filter((x) => x.status === "active") : [], n = inside.length;
-  if (!c) return null;
+  if (!c || !c.code) return html`<${Trouble} error=${{ status: 404, code: "not_found", message: "This class is not in your list, or it is archived." }}><a class="btn main" href="#/">My classes</a></${Trouble}>`;
   return html`<div class="narrow"><${Steps} at=${n ? 3 : 2} /><section class="card roomy center-text"><h1 ref=${title} tabindex="-1">${c.name} is ready</h1><p class="lead">Students go to <b>${location.host}</b>, sign in, and type this code:</p>
       <p class="code huge">${c.code}</p>
       <div class="row center"><${Button} kind="main" icon="big" cls="tall" onClick=${() => setBig(true)}>Show big</${Button}><${Button} icon="copy" cls="tall" onClick=${() => copyText(joinLink(c.code), "The join link is copied.", toast)}>Copy the join link</${Button}></div></section>

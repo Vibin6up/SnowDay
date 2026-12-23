@@ -7,7 +7,7 @@ const RoleQuestion = lazy(() => import("./door.js").then((m) => m.RoleQuestion))
 
 export function after(reply, onRole) {
   if (reply.state === "needs_role") return onRole(reply);
-  if (!signedIn(reply.me)) set({ screen: "in", notice: "" });
+  signedIn(reply.me);
   return undefined;
 }
 
