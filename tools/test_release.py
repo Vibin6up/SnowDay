@@ -43,6 +43,7 @@ def main(tmp):
         code, out = run("git", *a, cwd=repo, env={"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.test", "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.test"})
         if code: raise RuntimeError(out)
         return out
+    with open(os.path.join(repo, "server/brand_new.json"), "w") as fh: fh.write("{}\n")   # nobody told the release tools about it
     git("init", "-q"); git("add", "-A", "-f"); git("commit", "-qm", "one")
     maker = [sys.executable, os.path.join(repo, "tools/release/release.py")]
     code, out = run(*maker); ok(code != 0 and "no version tag" in out, "no release from a commit without a tag", out)
@@ -59,6 +60,11 @@ def main(tmp):
     with open(os.path.join(repo, "server/src/autoload.php"), "a") as fh: fh.write("header('X-Test-Server: two');\n")
     git("commit", "-qam", "two"); git("tag", B)
     code, out = run(*maker); ok(code == 0, f"release {B} is made", out)
+    # a word the server has not heard of: saves would lose it, so nothing may be released
+    with open(os.path.join(repo, "js/main.js"), "a") as fh: fh.write('void "brandnewthing";\n')
+    git("commit", "-qam", "three")
+    code, out = run(*maker, "--practice"); ok(code != 0 and "words.json" in out, "no release while server/words.json is out of date", out)
+    git("reset", "-q", "--hard", "HEAD~1")
     code, out = run(*maker, "--practice", "--packed-models"); ok(code == 0 and "release p-" in out, "a practice release needs no tag", out)
     P = re.search(r"release (p-\w+)", out)[1]
 
@@ -70,7 +76,7 @@ def main(tmp):
     private = os.path.join(app, "snowday-private/config.php")
     # no database answers here: the server's own "short break" reply still carries its headers
     with open(private, "w") as fh:
-        fh.write("<?php return ['env' => 'local', 'db' => ['dsn' => 'mysql:host=127.0.0.1;port=1;dbname=none', 'user' => 'nobody', 'password' => 'placeholder'],"
+        fh.write("<?php return ['env' => 'local', 'db' => ['dsn' => 'mysql:host=127.0.0.1;port=1;dbname=none', 'user' => 'nobody', 'password' => 'placeholder', 'migrate_user' => 'nobody', 'migrate_password' => 'placeholder'],"
                  + "".join(f"'{k}' => str_repeat('x', 40)," for k in ("email_pepper", "ip_pepper", "csrf_key")) + "];\n")
     before = open(private).read()
     with open(os.path.join(web, ".htaccess"), "w") as fh: fh.write("# the panel's own line\nOptions -Indexes")   # no line end, as some panels leave it
@@ -85,8 +91,14 @@ def main(tmp):
     with apache_sim.Site(web, home, env={"SNOWDAY_CONFIG": ""}) as site:
         code, out = switch(A, "live"); ok(code != 0 and "Nothing has changed" in out, "a release that is not installed cannot go live", out)
         code, out = switch(A, "install"); ok(code == 0, "install the first release", out)
+        code, out = run("php", os.path.join(repo, "tools/release/data_files_check.php"), os.path.join(app, f"snowday-app-{A}"))
+        ok(code == 0, "the server code has every file it opens" + (": " + out.strip() if code == 0 else ""), out)
+        have = set(os.listdir(os.path.join(app, f"snowday-app-{A}")))
+        ok("brand_new.json" in have, "a new data file in server/ is shipped without being listed", have)
+        ok(not have & {"tests", "seed", "dev.py", "dev-router.php", "README.md"}, "the local tools and the fake school are not shipped", have)
         ok(get(site, "/")[0] == 403, "installing shows visitors nothing")
         code, out = check(site, A, "--preview"); ok(code == 0, "check_site --preview passes before the switch", out)
+        code, out = switch(A, "migrate"); ok(code != 0 and "Connection refused" in out, "migrate runs before the switch, with the config beside the server code (no database here)", out)
         code, out = switch(A, "live"); ok(code == 0 and build_of(site) == A, "the first release is live", out)
         ok(open(os.path.join(web, ".htaccess")).read().startswith("# the panel's own line\nOptions -Indexes\n"), "the panel's own lines are kept")
         code, out = check(site, A); ok(code == 0 and "note" not in out, "check_site passes on the live site", out)

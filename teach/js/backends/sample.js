@@ -2,10 +2,10 @@
    the back end can be swapped. Every name is invented. Nothing can be changed. The demo class (P-23) can grow from here. */
 const yes = (key, label, group, on, scope = ["class", "child"], support = false) => ({ key, label, group, type: "yes_no", allowed: [true, false], default: on, scope, who: "teacher", support });
 const one = (key, label, group, allowed, value, support = false) => ({ key, label, group, type: "one_of", allowed, default: value, scope: ["class", "child"], who: "teacher", support });
-const LIST = [one("appearance_grade", "Grade Level", "questions", [1, 2, 3, 4, 5], 3), one("q_grade_math", "Math question level", "questions", [1, 2, 3, 4, 5], 3),
-  one("q_grade_ela", "ELA question level", "questions", [1, 2, 3, 4, 5], 3), one("subject_mode", "Subjects", "questions", ["both", "math", "ela"], "both"),
-  one("qCount", "Questions in a break", "questions", [3, 4, 5], 5), one("roamLimit", "Brain Boost", "play", [0, 120, 180, 300, 480], 180), yes("santa", "Santa visits", "play", true, ["class"]),
-  yes("readAloud", "Read questions aloud", "reading", true), yes("untimed", "No timers", "support", false, ["class", "child"], true), yes("toolNumberLine", "Number line", "tools", true)];
+const LIST = [one("appearance_grade", "Grade Level", "questions", [1, 2, 3, 4, 5], 3), one("q_grade_math", "Math question level", "questions", [0, 1, 2, 3, 4, 5], 3),
+  one("q_grade_ela", "ELA question level", "questions", [0, 1, 2, 3, 4, 5], 3), one("subject_mode", "Subjects", "questions", ["both", "math", "ela"], "both"),
+  one("qCount", "Questions in a break", "questions", [3, 4, 5], 5), one("roamLimit", "Brain Boost", "play", [0, 120, 180, 300, 480], 180), yes("santa", "Santa visits", "play", true, ["class"]), yes("firstRunTutorial", "First-time tour", "play", true, ["class"]),
+  yes("readAloud", "Read questions aloud", "reading", true), one("questionVoice", "Spoken questions", "reading", ["auto", "tap"], "auto"), yes("untimed", "No timers", "support", false, ["class", "child"], true), yes("toolNumberLine", "Number line", "tools", true)];
 const skill = (id, subject, name, strand, code) => ({ id, subject, name, strand, grades: [3], available: true, extra_grade: null, standard_code: code, rule: "auto", from: "site", over_limit: false });
 const SKILLS = [skill("m3_mult", "math", "Multiplication facts 0-10", "Computation & Algebraic Thinking", "3.CA.4"), skill("m3_area", "math", "Area", "Measurement", "3.M.5"), skill("e3_mainidea", "ela", "Main idea", "Reading Comprehension: Informational", "3.RC.9")];
 const CLASS = { id: "sample", name: "Sample Room", grade: 3, room_number: "12", status: "active", my_role: "viewer", code: "KTM-4R7", students: 8, waiting: 0, school: null, join_mode: "open", domain_lock: "any",

@@ -11,7 +11,7 @@ const Skills = lazy(() => import("./skills.js").then((m) => m.Skills));
 export function Row({ item, value, onChange, differs, onReset, changed, locked, note }) {
   const id = useId("r"), name = labelOf(item), spoken = spokenOf(item), tip = hasTip(item), help = tip ? "" : helpOf(item), off = locked || (item.who !== "teacher" && S.me.user.role !== item.who);
   const words = item.type === "yes_no" ? null : item.allowed.map((v) => [v, valueWord(item, v)]);
-  return html`<div class=${"set-row" + (words && words.reduce((n, w) => n + Math.max(47, 9 * w[1].length + 27), 0) > 250 ? " tall" : "") + (changed ? " changed" : "")}>
+  return html`<div class=${"set-row" + (words && words.some((w) => w[1].length > 1) && words.reduce((n, w) => n + Math.max(47, 9 * w[1].length + 27), 0) > 250 ? " tall" : "") + (changed ? " changed" : "")}>
     <div class="set-text"><p class=${"set-name" + (tip ? " has-tip" : "")}>${differs !== undefined && html`<${Mark} label="Different from the class" />`}${name}${tip && html`<${Tip} id=${id + "t"} about=${name}>${helpOf(item)}</${Tip}>`}${changed && html`<span class="pill warm">Not saved</span>`}</p>
       <p class="hint" id=${id}>${help}${differs !== undefined && html` <b>Class: ${differs}.</b>`}${note && html` <b>${note}</b>`}</p></div>
     <div class="set-do">${onReset && html`<${IconButton} icon="undo" label=${`${spoken}: same as the class again`} onClick=${onReset} />`}

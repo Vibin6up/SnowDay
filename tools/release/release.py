@@ -14,9 +14,10 @@ import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time,
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TAG = re.compile(r"v\d[\w.-]{0,14}")   # 16 at most: the server's "oldest build that may play" setting holds no more
-# What the host needs from server/. The local tools, the tests and the fake school stay here.
-SERVER = ["src", "bin", "config", "migrations", "catalog.json", "composer.json", "config.example.php", ".htaccess"]
-SERVER_SKIP = {"bin/seed.php", "migrations/.gitkeep", "src/.gitkeep"}
+# Everything git holds in server/ goes to the host, except these: the local tools, the tests, the fake school and the notes.
+# A list of what to leave out, not of what to take: a forgotten data file breaks the server, a forgotten note does not.
+SERVER_NOT = {"tests", "seed", "bin/seed.php", "dev.py", "dev-router.php", ".gitignore"}
+SERVER_NOT_ENDINGS = (".md", ".gitkeep")
 
 def stop(why): sys.exit("release: " + why)
 
@@ -74,6 +75,9 @@ def main():
         os.makedirs(copy); tar = os.path.join(tmp, "copy.tar")
         git("archive", "--format=tar", "-o", tar, "HEAD")
         subprocess.run(["tar", "-xf", tar, "-C", copy], check=True)
+        # The server drops every word of a save that is not in this list, so an old list would lose what children chose.
+        if subprocess.run([sys.executable, os.path.join(copy, "tools/export_words.py"), "--check"]).returncode:
+            shutil.rmtree(out); stop("server/words.json is out of date. Run python3 tools/export_words.py and commit the file.")
         flags = [f for f, on in (("--packed-models", a.packed_models), ("--enforce-csp", a.enforce_csp), ("--index", a.index)) if on]
         if subprocess.run([sys.executable, os.path.join(copy, "tools/make_web.py"), "--build", name, "--out", site, *flags]).returncode:
             shutil.rmtree(out); stop("the build failed.")
@@ -87,13 +91,11 @@ def main():
             "    if (!preg_match('~^/+api(?:[/?]|$)~', (string) ($_SERVER['REQUEST_URI'] ?? ''))) {\n"
             "        http_response_code(404);\n        return;\n    }\n")
         with open(index, "w", encoding="utf-8", newline="") as fh: fh.write(s)
-        os.makedirs(app)
-        for item in SERVER:
-            src, dst = os.path.join(copy, "server", item), os.path.join(app, item)
-            if os.path.isdir(src): shutil.copytree(src, dst)
-            else: shutil.copy2(src, dst)
-        for rel in SERVER_SKIP:
-            if os.path.exists(os.path.join(app, rel)): os.remove(os.path.join(app, rel))
+        server = os.path.join(copy, "server")
+        def leave(folder, names):
+            rel = os.path.relpath(folder, server).replace(os.sep, "/")
+            return [n for n in names if n.endswith(SERVER_NOT_ENDINGS) or (n if rel == "." else f"{rel}/{n}") in SERVER_NOT]
+        shutil.copytree(server, app, ignore=leave)
         info = {"release": name, "commit": commit, "practice": a.practice}
         seal(site, info); seal(app, info)
         blanks = [f for f in files_in(site) if f.startswith("legal/") and f.endswith(".html") and "<mark>" in open(os.path.join(site, f), encoding="utf-8").read()]
