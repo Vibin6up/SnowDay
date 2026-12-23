@@ -12,7 +12,9 @@ Standing rules are in memory (`project_snowday_swarm_rules.md`) and in `00-BUILD
 - **Agents never end their turn to wait** (wait script `~/.cache/snowday-tools/waitfor`; rule is in both briefs).
   Every new agent prompt must say: read the brief including the section "Never end your turn to wait".
   If a "waiting on its own background work" notice still arrives: do not write the owner a status line for it;
-  resend the rule to that agent.
+  resend the rule to that agent. Monitor with `~/.cache/snowday-tools/wakecount` at every usage check (baseline:
+  54 such notices before the fix at 12-23 06:20 UTC; the figure 168 quoted to the owner was a wrong count) and report
+  the "since the fix" number to the owner with each usage reading.
 - Graphics-card launcher for agents: `export CHROME=$HOME/.cache/snowday-tools/chrome-gpu`.
 - Merges: `git merge --no-ff` into `main`, verify from a fresh clone (`npm run verify`; server:
   `SNOWDAY_DEV_NAME=<name> python3 server/dev.py up|seed|check|down`, `php server/tests/run.php`; `tools/test_teach.py`;
