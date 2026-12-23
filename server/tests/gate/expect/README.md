@@ -20,6 +20,7 @@ start from; think about it, do not just paste it: the row is the review.
 | `keys` | every name the good reply may have, with dots; `[]` is any entry of a list, `x.*` anything under x. A name that is not here fails: so nothing new reaches a browser unseen |
 | `ok` | status of the good reply, 200 when left out |
 | `body` | what a good call sends. `{a}` `{a2}` `{b}` are class ids, `{student}` a person's id. A function gets the world and the caller, and may give `['body' => ..., 'cookie' => ...]` |
+| `query` | what a good call has after the `?` in its address, such as `kind=students`, when it needs one |
 | `but` | caller => status, for a caller whose good call is answered differently (a child already in another class: 409) |
 | `before` | function(World): prepares the state, such as archiving the class |
 | `ids` | other ids for the address, such as `['uid' => '{teacher}']`. Usual: cid = class A, sid = its student, uid = the waiting adult, every other = the prepared row |

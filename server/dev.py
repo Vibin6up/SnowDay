@@ -3,6 +3,7 @@
 
 Usage:  python3 server/dev.py up         start everything (makes the database the first time)
         python3 server/dev.py seed       load the fake school (extra options go to bin/seed.php)
+        python3 server/dev.py seed-reports   after "seed": add two classes with 8 weeks of play for the report pages
         python3 server/dev.py check      ask each part whether it works
         python3 server/dev.py status     what is running, and where
         python3 server/dev.py sql        open a database prompt (or pipe SQL in)
@@ -263,7 +264,7 @@ def check():
                        ("/teach/../server/dev.py", 404), ("/teach/%2e%2e/server/dev.py", 404), ("/STATE.md", 404)):
         code = fetch(base + path)[0]
         say(code == want, f"{path} gives {want}" + ("" if code == want else f" (got {code})"))
-    try: n = int(admin("SELECT COUNT(*) FROM users WHERE role = 'student'", DBNAME)) if admin("SHOW TABLES LIKE 'users'", DBNAME) else 0
+    try: n = int(admin("SELECT COUNT(*) FROM users WHERE google_sub LIKE 'seed-student-%'", DBNAME)) if admin("SHOW TABLES LIKE 'users'", DBNAME) else 0
     except ValueError: n = 0
     say(n == 150, f"seed data: {n} students" + ("" if n else " (run: python3 server/dev.py seed)"))
     # Asked as the database's admin, who can see triggers; the API reads the recorded word in app_kv instead.
@@ -285,10 +286,11 @@ def main():
     if cmd == "up": up()
     elif cmd == "down": down()
     elif cmd == "status": status()
-    elif cmd in ("seed", "migrate", "reset", "sql", "check"):
+    elif cmd in ("seed", "seed-reports", "migrate", "reset", "sql", "check"):
         need_state()
         if not db_up(): sys.exit("The database is not running. Run: python3 server/dev.py up")
         if cmd == "seed": php("seed.php", *rest)
+        elif cmd == "seed-reports": php("seed_reports.php", *rest)
         elif cmd == "migrate": migrate()
         elif cmd == "reset": drop_database(); migrate(); php("seed.php", *rest)
         elif cmd == "sql": sys.exit(subprocess.run(["mariadb", *LOGIN, DBNAME, *rest]).returncode)

@@ -16,8 +16,8 @@ export const CHAPTERS = [
     { at: "#/", on: "class-card", title: "Welcome to Snow Day", text: ["This is your start page, with a made-up class on it. Each class you teach gets a card like this one. You can try things safely: nothing here is saved, and no real student is shown.",
       "This is your start page, with a made-up class on it. For Snow Day, your children at home are a small class too. You can try things safely: nothing here is saved, and no real child is shown."] },
     { only: "teacher", at: "#/", on: "class-list", title: "Go to a class", text: "All your classes are in this list, on every page. When students are waiting for you to let them in, their number is on the card of the class under “My classes”." },
-    { at: C, on: "class-tabs", title: "A class has three parts", text: ["Students is your list. Settings is how the game plays for the whole class. Code and class is about joining and signing in.",
-      "Students is the list of your children. Settings is how the game plays for all of them. Code and class is about joining and signing in."] },
+    { at: C, on: "class-tabs", title: "A class has four parts", text: ["Students is your list. Settings is how the game plays for the whole class. Code and class is about joining and signing in. Reports shows how it goes: by day, by skill and by student.",
+      "Students is the list of your children. Settings is how the game plays for all of them. Code and class is about joining and signing in. Reports shows how it goes, by day and by skill."] },
     { at: C, on: "account", title: "Your own menu", text: "This menu lets you open the game, take this tour again, and sign out. On a shared computer, always sign out when you are done." }] },
 
   { id: "class", title: ["Make a class and share the code", "Set up your class at home"], about: ["Name, grade, class code and who can join.", "A name, a grade and the code your child types."], steps: [
@@ -33,8 +33,8 @@ export const CHAPTERS = [
 
   { id: "students", title: ["Students, picture cards and names", "Your children"], about: ["Your list, signing in with Google or a picture card.", "The list, names, and when they last played."], steps: [
     { at: C, on: "find", only: "teacher", title: "Find a student", text: "Type part of a name to find somebody quickly. The buttons beside it can show only the students who have settings of their own." },
-    { at: C, on: "last-played", title: ["Who has been playing?", "When did they last play?"], text: ["“Last played” shows the last day each student was in the game. Reports are not part of this page yet. When they come, this tour gets a chapter about them.",
-      "This is the last day your child was in the game. Reports are not part of this page yet. When they come, this tour gets a chapter about them."] },
+    { at: C, on: "last-played", title: ["Who has been playing?", "When did they last play?"], text: ["“Last played” shows the last day each student was in the game. What they practised, and how it went, is under Reports. The made-up class has none.",
+      "This is the last day your child was in the game. What they practised, and how it went, is under Reports. The made-up class has none."] },
     { at: C, on: "student-menu", title: ["Change a name, move, take out", "Change a name"], text: ["The three dots beside a student hold the rest: change the name others see, move them to another class, or take them out. Their character and coins are kept.",
       "The three dots beside a child let you change the name that is shown, or take the child out of the class. Their character and coins are kept."] },
     { only: "teacher cards", at: SETUP, on: "sign-in-ways", part: true, title: "How students sign in", text: ["Students can use their school Google account, a printed picture card, or both. With both, a student whose Google does not work today can still get in with the card."] },
