@@ -6,7 +6,7 @@
   "use strict";
   const BASE = "/api/v1", MARK = "snowDay.account.v1", TAG = "acct-";
   /* The one place for the call "which class is this code?" (D94). While the server does not have it, a code joins at once. */
-  const LOOKUP = { method: "POST", path: "/me/class/lookup", ask: (code) => ({ code }), read: (r) => ({ name: r.class ? r.class.name : "", teacher: r.teacher || "" }) };
+  const LOOKUP = { method: "POST", path: "/me/class/look", ask: (code, asStudent) => (asStudent ? { code, i_am_student: true } : { code }), read: (r) => (r.class && r.class.name) || null };
   /* The marker is all this file stores. No name, address or code:
      {on: this site has accounts, id: account signed in here, until: when its sign-in ends, adult, wait: asked to join a class,
      ended: its sign-in ran out, out: signed out here, the server not told yet, none: when this site had no server at all} */
@@ -320,9 +320,9 @@
   /** The sign-in had run out and the child is back at the title: whoever is there next must sign in. */
   A.leave = function () { putAway(); scrub(); nobody(); A.wasEnded = true; changed(); };
 
-  /** Which class is this code? {name, teacher}, or null when the server cannot say. A wrong code rejects as join does. */
-  A.lookUp = async function (code) {
-    try { const r = LOOKUP.read(await call(LOOKUP.method, LOOKUP.path, LOOKUP.ask(code))); return r.name || r.teacher ? r : null; }
+  /** The name of the class with this code, or null when the server cannot say. A wrong code rejects as join does. */
+  A.lookUp = async function (code, asStudent) {
+    try { return LOOKUP.read(await call(LOOKUP.method, LOOKUP.path, LOOKUP.ask(code, asStudent))); }
     catch (e) { if (e.code === "not_found" || e.code === "no_server") return null; throw e; }
   };
   /** Enter a class code. asStudent: a grown-up's account that waits says "I'm a student", and becomes one. Resolves to {waiting, name}; "confirm_move" rejects with fields {from, to, token}. */

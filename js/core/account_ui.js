@@ -383,8 +383,8 @@
       if (Acc.isAdult() && !o.asStudent) { adultLinkCard(); return; }
       try {
         if (!o.asked && !Acc.klass) {                  // a child who is in a class already gets the question about moving instead
-          const c = await Acc.lookUp(code);
-          if (c || o.asStudent) { askCard(code, c, o); return; }
+          const name = await Acc.lookUp(code, o.asStudent);
+          if (name || o.asStudent) { askCard(code, name, o); return; }
         }
         const r = await Acc.join(code, o.token, o.asStudent); Acc.joinCode = "";
         if (r.waiting) waitCard(); else joinedCard(r.name);
@@ -409,11 +409,10 @@
       } else tell(wordsFor(e));
     }
   }
-  /** Asked before the first class is joined. c = {name, teacher}, or null when the server cannot say. */
-  function askCard(code, c, o) {
+  /** Asked before the first class is joined. name: null when the server cannot say. */
+  function askCard(code, name, o) {
     const no = () => { Acc.joinCode = ""; close(); };
-    show("ask", { title: !c ? "Join this class?" : c.teacher ? `Join ${c.teacher}’s class?` : `Join ${c.name}?`, back: null, cls: "acct-mid", build(body) {
-      if (c && c.teacher && c.name) body.appendChild(el("p", "acct-big", c.name));
+    show("ask", { title: name ? `Join ${name}?` : "Join this class?", back: null, cls: "acct-mid", build(body) {
       if (o.asStudent) body.appendChild(el("p", "acct-big", "Your account is a grown-up account now. It will be a student account."));
       const row = el("div", "acct-row"); body.appendChild(row); const tell = message(body); now.back = no;
       add(row, button("Yes, join", "btn green", () => busy(() => useCode(code, tell, { asked: true, asStudent: o.asStudent }))), button("No", "btn white", no));

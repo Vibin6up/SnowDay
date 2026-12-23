@@ -127,7 +127,10 @@ class Page(shot.Browser):
         return good
     def text(self): return self.ev("(function(){var b=document.getElementById('acctScreen');return (b&&!b.hidden?b:document.body).innerText})()")
     def sees(self, t, secs=15): return self.wait("(document.getElementById('acctScreen').hidden?document.body:document.getElementById('acctScreen')).innerText.replace(/\\s+/g,' ').toLowerCase().includes(%s)" % json.dumps(t.lower()), secs, f"“{t}”")
-    def card(self, name, secs=15): return self.wait(f"SD.AccountUI.screen==={json.dumps(name)}&&!document.querySelector('.acct-card').hasAttribute('aria-busy')", secs, f"the card “{name}”")
+    def card(self, name, secs=15):
+        """Where the server has the call of D94, a first code is asked about before "joined": say yes."""
+        if name in ("joined", "waiting") and self.wait_for("SD.AccountUI.screen==='ask'||SD.AccountUI.screen===%s" % json.dumps(name), secs) and self.ev("SD.AccountUI.screen") == "ask": self.press("Yes, join")
+        return self.wait(f"SD.AccountUI.screen==={json.dumps(name)}&&!document.querySelector('.acct-card').hasAttribute('aria-busy')", secs, f"the card “{name}”")
     def press(self, t):
         js = f"{FIND}({json.dumps(t)})"
         if not self.wait(f"{js}&&!{js}.disabled", 15, f"a button “{t}”"): raise RuntimeError(f"no button “{t}”")
@@ -268,10 +271,10 @@ def code():
         p.name = "asked before joining"
         fake = lambda status, body: p.ev("(function(){var f=window.__fetch||(window.__fetch=window.fetch);window.fetch=function(u,o){return String(u).endsWith(SD.Account.LOOKUP.path)?(window.__looked=(window.__looked||0)+1,Promise.resolve(new Response(%s,{status:%d}))):f(u,o)}})();0" % (json.dumps(json.dumps(body)), status))
         p.test_sign_in("seed-p11-newkid"); p.sees("Hi, Alder!"); fake(404, {"error": {"code": "code_not_found", "message": "x"}}); p.press("Type my class code"); p.tap_code("CCCCCC"); p.press("Go"); p.sees("That code did not work"); p.press("Back")
-        fake(200, {"class": {"name": "Fir Room"}, "teacher": "Robin T."}); p.press("Type my class code"); p.tap_code(ROOM["fir"]["code"]); p.press("Go"); p.card("ask")
-        ok("Join Robin T.’s class?" in p.text() and "Fir Room" in p.text() and "Join Robin T.’s class?" in p.ev("__said.slice(-1)[0]"), "the first code asks first, on the screen and aloud"); p.look("ask", zoom=True)
+        fake(200, {"class": {"name": "Fir Room"}}); p.press("Type my class code"); p.tap_code(ROOM["fir"]["code"]); p.press("Go"); p.card("ask")
+        ok("Join Fir Room?" in p.text() and "Join Fir Room?" in p.ev("__said.slice(-1)[0]"), "the first code asks first, on the screen and aloud"); p.look("ask", zoom=True)
         inside = "SELECT COUNT(*) FROM enrollments e JOIN users u ON u.id=e.user_id WHERE u.google_sub='seed-p11-newkid'"
-        p.press("No"); ok(value(inside) == "0", "“No” joins nothing"); fake(200, {"class": {"name": "Fir Room"}}); p.press("Type my class code"); p.tap_code(ROOM["fir"]["code"]); p.press("Go"); p.sees("Join Fir Room?"); p.press("Yes, join"); p.card("joined"); ok(value(inside) == "1", "“Yes” joins"); p.press("Let’s go!"); p.dress(); p.press_id("homeBtn"); p.title()
+        p.press("No"); ok(value(inside) == "0", "“No” joins nothing"); p.press("Type my class code"); p.tap_code(ROOM["fir"]["code"]); p.press("Go"); p.sees("Join Fir Room?"); p.press("Yes, join"); p.card("joined"); ok(value(inside) == "1", "“Yes” joins"); p.press("Let’s go!"); p.dress(); p.press_id("homeBtn"); p.title()
         ok(p.ev("window.__looked") == 3, "asked once for each code")
     with Page() as p:
         p.name = "waiting to be let in"
