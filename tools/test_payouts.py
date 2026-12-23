@@ -173,6 +173,7 @@ BOT = r"""(function(){
  /* the share of answers a blind guess gets right at this grade */
  window.__luck=function(grade,inWorld){SD.save.player.grade=grade;SD.save.player.subject='both';SD.save.settings.skills={};let p=0,n=0;
   for(let i=0;i<400;i++){const x=SD.Q.next({inWorld});if(x){n++;p+=1/Math.min(4,x.answers.length)}}return p/n};
+ const SD_FISH_TEST_TAGS=()=>window.SD_FISH_TEST&&SD_FISH_TEST.tags?SD_FISH_TEST.tags():0;
  /* one round through SD.App.startGame, back to town. opt = {grade, slope, seq, feed, gift, chase, quitAt, farm, off, blind, keepLog, idle, fast, thinks, deco, roll, pick, photo, ready, access, compose, untouched} */
  window.__play=async function(game,opt){
   const P=SD.save.player,until=(f,x)=>new Promise(r=>{const a=now(),i=setInterval(()=>{if(f()||now()-a>x){clearInterval(i);r(!!f())}},100)});
@@ -187,7 +188,9 @@ BOT = r"""(function(){
   log=[];paid=[];lies=[];
   o=Object.assign({seq:[1],think:9,read:4,chase:0,roll:9,pick:3,photo:4},opt);const w0=P.coins,t0=s.t0=now();
   SD.App.startGame(g);await until(()=>SD.Games.running(),30);
-  const done=await until(()=>!SD.Games.running()&&SD.App.mode==='hub'&&$('results').hidden,1200);if(!done)SD.Games.quit();
+  const done=await until(()=>!SD.Games.running()&&SD.App.mode==='hub'&&$('results').hidden,1200);
+  const stuck=done?'':JSON.stringify({state:(window[HK[g]]||{}).state,phase:(window[HK[g]]||{}).phase,question:q&&{title:q.title,answers:q.answers.map(a=>a.text)},paused:SD.E.paused,card:$('qCard').classList.contains('open'),board:SD.Whiteboard.isOpen(),banner:$('banner').textContent,tags:SD_FISH_TEST_TAGS()}).slice(0,1500);
+  if(!done)SD.Games.quit();
   allT=now();if(opt.blind)SD.save.updateAccess(P,{blind:false});if(opt.access)SD.save.updateAccess(P,{untimed:false,dyslexia:false});
   /* the way back in: a child who has just left stands in the doorway, and the door opens again only after some steps away */
   let door=0,t1=0;
@@ -196,7 +199,7 @@ BOT = r"""(function(){
    SD.Town.test.walkTo([e[0],e[1]]);
    const open=await until(()=>!$('townCard').hidden,30);door=open?now()-t1+1:0;$('tcNo').click()}                    // and a second to tap the way, and Yes
   o=null;window[HK[g]]=undefined;const l=P.pendingSync.slice(-1)[0]||{};
-  return{done,log2:log,lies,door,all:allT-t0,rec,right:ok,wallet:P.coins-w0,res,log:{coins:l.coins,stars:l.stars,quit:l.quit,secs:l.secs},second:s.second||0,counts,confirmText,secs:Math.round((endT||now())-t0)}};
+  return{done,log2:log,stuck,lies,door,all:allT-t0,rec,right:ok,wallet:P.coins-w0,res,log:{coins:l.coins,stars:l.stars,quit:l.quit,secs:l.secs},second:s.second||0,counts,confirmText,secs:Math.round((endT||now())-t0)}};
 })();"""
 
 def play(plays, root):
@@ -312,7 +315,7 @@ def main():
     row, bots, people = {}, {}, {}
     for (kind, g, o), r in zip(jobs, got):
         gr, slope, n, name = o["grade"], o.get("slope") or "bunny", len(ANSWERS[g]), f"{g}, grade {o['grade']}, {kind}"
-        check(r["done"], f"{name}: did not finish")
+        check(r["done"], f"{name}: did not finish {r['stuck']}")
         gift = o.get("gift", 0); paid = r["wallet"] - gift; res = r["res"] or {}; short = False
         if kind == "zero":
             want, short = rule(g, 0, n, {}, slope); want += jingle() if o.get("notes") else 0
