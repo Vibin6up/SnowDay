@@ -863,7 +863,7 @@
      where paint turned grey. Same material, no extra draw. */
   const ringGlow = (sh) => {
     sh.uniforms.uNight = E.nightFactor;
-    sh.fragmentShader = "uniform float uNight;\n" + sh.fragmentShader.replace("#include <premultiplied_alpha_fragment>", "#include <premultiplied_alpha_fragment>\ngl_FragColor.a *= 1.0 - 0.85 * uNight;");
+    sh.fragmentShader = "uniform float uNight;\n" + sh.fragmentShader.replace("#include <premultiplied_alpha_fragment>", "#include <premultiplied_alpha_fragment>\ngl_FragColor.a *= 1.0 - 0.85 * smoothstep(0.4, 1.0, uNight);");
   };
   function makeLightPoolTex() {
     const N = 128, c = N / 2;
