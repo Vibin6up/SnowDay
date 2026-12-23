@@ -178,6 +178,12 @@ jobs:
             image: mariadb:11.8
             health: healthcheck.sh --connect --innodb_initialized
             informational: false
+          - name: PHP 8.2, MariaDB 12.3 (informational until first green) # 12.3 is the host's
+            id: mariadb-12.3
+            php: "8.2"
+            image: mariadb:12.3
+            health: healthcheck.sh --connect --innodb_initialized
+            informational: true
           - name: PHP 8.2, MySQL 8.4 (informational)
             id: mysql-8.4
             php: "8.2"
