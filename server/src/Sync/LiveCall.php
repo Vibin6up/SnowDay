@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Sync;
 
-use SnowDay\Classes\Work;
+use SnowDay\Classes\{Agreement, Work};
 use SnowDay\Core\{Call, Response};
 
 /**
@@ -27,7 +27,7 @@ final class LiveCall
             LEFT JOIN wallets w ON w.user_id = e.user_id
             LEFT JOIN student_live l ON l.user_id = e.user_id
             LEFT JOIN daily_student_stats d ON d.user_id = e.user_id AND d.local_day = ? AND d.class_id = e.class_id
-            WHERE e.class_id = ? AND e.status = 'active' ORDER BY u.display_name, u.id", [$today, $class['id']]) as $row) {
+            WHERE e.class_id = ? AND e.status = 'active' AND NOT " . Agreement::BLOCKED . ' ORDER BY u.display_name, u.id', [$today, $class['id']]) as $row) {
             $seen = Work::ms($row['seen_at']);
             $here = $seen !== null && $seen >= $nowMs - self::HERE_S * 1000;
             $students[] = [

@@ -212,7 +212,7 @@ $t->call('POST', $back, ['to_class' => $a['id']]);
 
 echo "- every call as somebody else\n";
 $routes = array_filter(Router::fromFolders(dirname(__DIR__, 2) . '/src')->all(), fn ($r) => is_array($r->handler) && str_starts_with($r->handler[0], 'SnowDay\\Classes\\') && str_contains($r->pattern, '{cid}'));
-same(11, count($routes), 'the 11 calls on a class');
+same(14, count($routes), 'the 14 calls on a class');
 $state = fn () => [$s->row('SELECT * FROM classes WHERE id = ?', [$s->idOf($a)]), $s->admin->query("SELECT * FROM enrollments WHERE class_id = {$s->idOf($a)} ORDER BY user_id")->fetchAll(),
     $s->row('SELECT display_name, role FROM users WHERE google_sub = ?', ['seed-tc-late']), $s->admin->query("SELECT * FROM student_settings WHERE class_id = {$s->idOf($a)}")->fetchAll()];
 $before = $state();
@@ -235,7 +235,7 @@ foreach (array_filter($routes, fn ($r) => str_contains($r->pattern, '{sid}')) as
     $solo ??= $s->person('solo');
     $got[] = $x->call($route->method, strtr($route->pattern, ['{cid}' => $xc['id'], '{sid}' => $sid('solo')]), $bodies[$name] ?? [])['status'];
 }
-same([404, 404, 404, 404], $got, "a child of nobody's, through a class of one's own");
+same([404, 404, 404, 404, 404, 404], $got, "a child of nobody's, through a class of one's own");
 ok($before == $state(), 'not one thing has changed');
 same([[403, 'forbidden'], [403, 'forbidden'], [403, 'forbidden']], [said($late->call('GET', '/teacher/classes')), said($make($late)), said($t->call('PATCH', '/me', ['grade' => 2]))], 'a student has no teacher calls, a teacher no player calls');
 $staff = fn (string $role) => $s->run('INSERT INTO class_staff (class_id, user_id, staff_role, added_at) VALUES (?, ?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE staff_role = ?', [$s->idOf($a), $s->user('ten')['id'], $role, $role]);

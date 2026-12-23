@@ -3,14 +3,15 @@ declare(strict_types=1);
 
 namespace SnowDay\Reports;
 
-use SnowDay\Classes\ClassError;
+use SnowDay\Classes\{Agreement, ClassError};
 use SnowDay\Core\{Call, Fields};
 use SnowDay\Settings\SkillList;
 use SnowDay\Sync\Clock;
 
 /**
  * What a report is about: dates, children, subject, skills, question levels, one game. Read from the address, checked here once
- * for every report, and the only place that decides whose numbers may be read: the children who are active in this class now.
+ * for every report, and the only place that decides whose numbers may be read: the children who are active in this class now, in a family class
+ * only those whose parent's agreement counts (PLAT-80).
  * Source adds the other half: only what they did while they were in this class.
  */
 final class Filters
@@ -130,7 +131,7 @@ final class Filters
             throw ClassError::of('class_archived');      // its children are nobody's here until it is restored
         }
         foreach ($db->all("SELECT u.id, u.public_id, u.display_name FROM enrollments e JOIN users u ON u.id = e.user_id
-            WHERE e.class_id = ? AND e.status = 'active' AND u.role = 'student' AND u.status <> 'deleted' ORDER BY u.display_name, u.id", [$f->classId]) as $u) {
+            WHERE e.class_id = ? AND e.status = 'active' AND u.role = 'student' AND u.status <> 'deleted' AND NOT " . Agreement::BLOCKED . ' ORDER BY u.display_name, u.id', [$f->classId]) as $u) {
             $f->students[(int) $u['id']] = ['id' => $u['public_id'], 'name' => $u['display_name']];
         }
         $ids = $list('students');

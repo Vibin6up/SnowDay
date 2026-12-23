@@ -178,6 +178,6 @@ function sd_refuse_unmapped(Db $db): void
 /** What still names this child, or an empty list. */
 function sd_left(Db $db, int $id, string $publicId): array
 {
-    return [...array_map(fn ($t) => "table $t", array_keys(array_diff_key(SnowDay\Bin\ChildData::count($db, $id), ['audit_log' => 1, 'data_requests' => 1]))),
+    return [...array_map(fn ($t) => "table $t", array_keys(array_diff_key(SnowDay\Bin\ChildData::count($db, $id), ['audit_log' => 1, 'data_requests' => 1, 'parent_agreements' => 1]))),
         ...SnowDay\Bin\ChildData::leftovers($db->pdo(), $id, [$publicId])];
 }
