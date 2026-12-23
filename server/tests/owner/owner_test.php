@@ -221,6 +221,15 @@ same(['pending', 'pending'], [$planted(), $o->row("SELECT approval FROM role_pre
 $o->flag('parent_approval', 'on');
 $plant();
 same('approved', $planted(), 'with the flag on it is left alone');
+// Straight to the sign-in, without the list that would have put the row right.
+$o->flag('parent_approval', 'off');
+$standing = fn (array $r): array => [$r['json']['me']['user']['role'] ?? null, $r['json']['me']['user']['approval'] ?? null];
+$plant();
+same([['parent', 'pending'], null], [$standing($o->arrive('planted1', 'planted@pine.example', 'pine.example')), $o->user('planted1')['approved_at']], 'signing in on such a row with the flag off: the parent waits');
+$o->run("DELETE FROM users WHERE google_sub = 'seed-ow-planted1'");
+$o->flag('parent_approval', 'on');
+$plant();
+same(['parent', 'approved'], $standing($o->arrive('planted2', 'planted@pine.example', 'pine.example')), 'with the flag on it applies');
 $o->run("DELETE FROM role_preassignments WHERE email_hint = 'planted'");
 same([422, ['approval']], [($r = $owner->call('POST', '/owner/preassignments', ['email' => 'm@pine.example', 'role' => 'parent', 'approval' => 'approved']))['status'], array_keys($r['json']['error']['fields'])], 'a parent is never approved beforehand');
 same([201, 'pending'], [($r = $owner->call('POST', '/owner/preassignments', ['email' => 'm@pine.example', 'role' => 'parent']))['status'], $r['json']['preassignment']['approval']], 'also with the flag on: waits');
