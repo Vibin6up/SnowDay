@@ -170,7 +170,7 @@ def main():
         if shot.in_memory("/tmp"): jobs["tmp"] = lambda: (lambda r: (r[0], "with TMPDIR=/tmp in memory: " + r[1], r[2]))(case("good", {**env, "TMPDIR": "/tmp"}))
         if any(w not in jobs for w in want): sys.exit(f"{__doc__}\nCases: {', '.join(jobs)}")
         t0 = time.time()
-        with concurrent.futures.ThreadPoolExecutor(2) as pool:      # two browsers at a time
+        with concurrent.futures.ThreadPoolExecutor(max(2, min(4, (os.cpu_count() or 2) // 4))) as pool:      # that many browsers at a time
             for f in [pool.submit(j) for n, j in jobs.items() if not want or n in want]:
                 good, what, said = f.result(); driver.check(good, what); print(("ok    " if good else "FAIL  ") + what + ("" if good else "\n" + "\n".join("      | " + x[:300] for x in said.strip().split("\n")[-12:])), flush=True)
         print(f"{time.time() - t0:.0f} s")
