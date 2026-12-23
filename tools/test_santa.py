@@ -33,6 +33,10 @@ HELP = r"""(function(){
   SD.save.collectOnce=function(id,n){const r=once.apply(this,arguments);if(r&&!/^santa:/.test(id))more(id,n);return r};
   // every fly-by that begins, in seconds of play; every Brain Boost; presents waiting at the door
   window.__doorMost=0;let last=null,boost=false;
+  // A present that lands within reach of the child opens by itself (def lands_on checks that). The bot stands where it took the last one, and
+  // about 1 visit in 100 lands there again: the present was then gone before a check could ask for it. So it steps out of the way first.
+  setInterval(()=>{const s=__s();if(!s||window.__stay||s.asking||!s.gifts.length)return;const k=SD.Town.test.state(),near=(x,z,d)=>s.gifts.some(g=>!g.landed&&Math.hypot(g.x-x,g.z-z)<d);
+   if(near(k.x,k.z,3))for(let a=0;a<12;a++){const q=SD.Town.test.nearestFree(k.x+Math.sin(a/2)*8,k.z+Math.cos(a/2)*8);if(!near(q[0],q[1],4)){SD.Town.test.place(q[0],q[1]);break}}},60);
   setInterval(()=>{const s=__s();if(s){if(s.fly&&s.fly.seed!==last){last=s.fly.seed;if(!__log.some(v=>v.seed===last))__log.push({seed:last,at:s.fly.at,t:s.last,day:SD.E.worldClock.day})}
    __doorMost=Math.max(__doorMost,s.gifts.filter(g=>g.key==='door').length)}
    const b=!$('roamModal').hidden;if(b&&!boost)__boosts.push(SD.E.worldClock.play);boost=b},100)};
@@ -169,6 +173,40 @@ def pay(t):
     t.ok(r.get("paid") == 0 and not r.get("offer") and "ornament" in r.get("toast", ""), "the fifth of the day is an ornament: no coins, no question", r.get("toast"))
     t.reload()
     r = t.run("await __fly();return __take({answer:'right'})"); t.ok(r.get("paid") == 0, "a reload does not start the day's count again", r.get("paid"))
+
+
+def lands_on(t):
+    t.open("A present that lands where the child stands", save())
+    r = t.run("""window.__stay=true;const p=SD.Town.test.flybyPlan(4242).spots[0];SD.Town.test.place(p[0]+1.9,p[1]);SD.Town.test.santa({seed:4242});
+      const opened=await __until(()=>__s().asking==='offer',60);await __pause(1);const c=__coins();document.getElementById('cfNo').click();await __until(()=>!__s().asking,20);await __pause(2);
+      window.__stay=false;const after=[__coins(),__s().gifts.length,SD.E.paused];SD.Town.test.santa({seed:4242});await __pause(30);return{opened,c,after,again:__coins()}""")
+    t.ok(r == {"opened": True, "c": 105, "after": [105, 0, False], "again": 105}, "it opens by itself, pays 5 once, and the town goes on", json.dumps(r))
+    r = t.run("""await __fly();const g=__s().gifts[0];await __until(()=>!__s().fly,300);SD.Town.test.place(g.x,g.z);const p=SD.Town.test.flybyPlan(777).spots;SD.Town.test.place(p[1][0],p[1][1]);
+      SD.Town.test.santa({seed:777});const all=await __until(__landed,60);return{all,take:(await __take({answer:'no'})).paid}""")
+    t.ok(r == {"all": True, "take": 5}, "and the bot of this test steps aside, so that all three are there to be counted", json.dumps(r))
+
+
+def full_yard(t):
+    """W-01: whatever stands in the yard, every present can be seen, reached and taken."""
+    porch = {"spots": {"porchLeft": "gift_stack", "porchRight": "gold_snowglobe", "lawnLeft": "inf_cat", "lawnCenter": "inf_snowman", "lawnRight": "inf_bear"}, "door": "candy", "mat": "star", "lantern": "berry", "mailbox": "rocket"}
+    for name, on in (("Santa", True), ("the mail plane", False)):
+        seed = save(santaVisits=on); seed["players"][0].update(porch=porch, owned=["porch:yard:snowdog"], townSeen={"cocoa": 1})     # and a decoration that waits, but no room for it
+        t.open(f"A full yard, a day of {name}", seed)
+        r = t.run("""const T=SD.Town.test,H=[0,-51.5],S=SD.Town.HOME_SPOTS.map(q=>[H[0]+q.pos[0],H[1]+q.pos[2]]),clear=(x,z)=>Math.min(...S.map(q=>Math.hypot(q[0]-x,q[1]-z)));let near=1e9;
+          for(let i=0;i<30;i++)T.flybyPlan(5000+i*7919).spots.forEach(p=>{near=Math.min(near,clear(p[0],p[1]))});
+          const paid=[],lost=[];for(let v=0;v<3;v++){await __fly();const g=__s().gifts.filter(g=>g.key!=='door');
+           for(const x of g){const w=T.findPath(H[0],H[1]+17,x.x,x.z),e=w[w.length-1];if(!e||Math.hypot(e.x-x.x,e.z-x.z)>1)lost.push([x.x,x.z])}
+           const o=T.nearestFree(g[v].x+7,g[v].z);T.place(o[0],o[1]);const a=await __take({answer:v?'no':'right'});paid.push(a.paid,Math.hypot(a.x-g[v].x,a.z-g[v].z)<.1)}
+          await __fly();await __until(()=>!__s().fly,300);await __pause(3);const d=__s().gifts.find(g=>g.key==='door'),far=d&&clear(d.x,d.z);T.place(20,-20);const door=(await __take({door:true,answer:'no'})).paid;
+          return{near,paid,lost,far,door,offer:!document.getElementById('confirm').hidden}""", 110)
+        t.ok(r["near"] > 6, "30 fly-bys: nothing lands near the decorations", f"nearest {r['near']:.1f}")
+        t.ok(not r["lost"] and r["paid"] == [25, True, 5, True, 5, True], "each of the three can be reached from the gate; the first, second and third are taken in turn", json.dumps([r["paid"], r["lost"]]))
+        t.ok(r["door"] == 5 and r["far"] > 1.8, "the one at the door stands clear of every decoration and is taken", f"{r['far']:.1f} away")
+    seed = save(); seed["players"][0].update(owned=["porch:yard:snowdog"], townSeen={"cocoa": 1})
+    t.open("A decoration waits while Santa flies", seed)
+    r = t.run("""SD.Town.test.santa();const asked=await __until(()=>!document.getElementById('confirm').hidden,40),head=document.getElementById('cfHead').textContent;await __pause(20);const held=__s().asking;
+      document.getElementById('cfYes').click();const all=await __until(__landed,60),a=await __take({answer:'right'});return{asked,head,held,all,paid:a.paid,placed:Object.values(SD.save.player.porch.spots).includes('snowdog')}""")
+    t.ok(r == {"asked": True, "head": "You have a decoration waiting!", "held": None, "all": True, "paid": 25, "placed": True}, "the two do not get in each other's way", json.dumps(r))
 
 
 def one_each(t):
@@ -467,7 +505,7 @@ def main():
     ap.add_argument("--root", default=shot.ROOT); ap.add_argument("--shots", action="store_true"); ap.add_argument("--only", default="")
     a = ap.parse_args(); shot.ROOT = os.path.abspath(a.root)
     t = Test()
-    parts = {"where": where, "pay": pay, "one": one_each, "timing": timing, "door": door, "switches": switches,
+    parts = {"where": where, "pay": pay, "on": lands_on, "yard": full_yard, "one": one_each, "timing": timing, "door": door, "switches": switches,
              "midnight": midnight, "there": there, "keyboard": keyboard, "joining": joining, "blind": blind, "tabs": tabs, "smooth": smooth}
     if a.shots: parts["pictures"] = pictures
     try:
