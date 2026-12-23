@@ -4,7 +4,7 @@
 Usage:  export SNOWDAY_DEV_NAME=p-12
         python3 server/dev.py up && python3 server/dev.py seed
         python3 tools/test_teach.py            all checks, screenshots in shots/review/P-12/
-        python3 tools/test_teach.py flow keys  only these parts (role private empty flow keys errors storage budget looks)
+        python3 tools/test_teach.py flow keys  only these parts (role private empty flow klevel keys errors storage budget looks)
         python3 server/dev.py down
 
 It makes its own accounts (seed-p12-...), and removes them at the end. It stops and starts the WEB server of this
@@ -211,6 +211,36 @@ def over_focus(p, api, cid, kid):
     p.ev("document.querySelector('.over').scrollIntoView({block:'center'})"); p.shot("drawer-over-limit-1366.png")
     p.pick("Sort by", "By standard"); p.shot("drawer-standards-1366.png"); p.press("Close")
 
+def klevel():
+    print("\n== the question level K, the first-time tour and spoken questions ==")
+    person("kay", "Robin K.", "teacher", "approved"); api = Person("seed-p12-kay"); c = api("POST", "/teacher/classes", {"name": "Snowball Room", "grade": 2}); cid = c["id"]
+    for i, n in enumerate(("Poppy L.", "Rowan M.")): person(f"kay{i}", n); join(f"kay{i}", c["code"])
+    kid = next(s["id"] for s in api("GET", f"/teacher/classes/{cid}/students")["students"] if s["display_name"] == "Poppy L.")
+    child = lambda: api("GET", f"/teacher/classes/{cid}/students/{kid}/settings"); game = lambda i: Person(f"seed-p12-kay{i}")("GET", "/me/config")
+    options = "[].map.call(document.querySelectorAll('[role=radiogroup][aria-label=\"%s\"] label'),e=>e.textContent.trim())"
+    still = lambda p: p.wait("!document.getAnimations().some(a=>a.playState==='running')")
+    snap = lambda p, name: (time.sleep(.3), p.shot(f"../K-settings/{name}.png"))
+    os.makedirs(os.path.join(ROOT, "shots/review/K-settings"), exist_ok=True)
+    with Page() as p:
+        p.sign_in("seed-p12-kay"); p.press("Snowball Room"); p.sees("Poppy L."); p.press("Poppy L."); p.sees("Private: close"); p.wait("document.querySelector('.three')"); still(p)
+        got = [p.ev(options % g) for g in ("Grade Level", "Math question level", "ELA question level")]
+        ok(got == [["1", "2", "3", "4", "5"], ["K", "1", "2", "3", "4", "5"], ["K", "1", "2", "3", "4", "5"]], f"K comes before 1 in both question levels, and not in Grade Level: {got}")
+        p.press("ELA skills and standards"); p.wait("document.querySelector('.skill')"); ok("Letter names" not in p.text(), "at level 2 the K skills are closed away")
+        p.press("Kindergarten skills (level K)"); ok(p.sees("These count only when this student's ELA question level is K") and p.sees("K.RF.3"), "opened, they say when they count, with their codes"); p.ev("document.querySelector('.kinder').scrollIntoView()"); snap(p, "student-ela-not-at-k")
+        p.press("ELA skills and standards"); p.pick("Math question level", "K"); ok(p.sees("Class: 2."), "the panel says the class has 2"); p.press("Math skills and standards"); p.sees("Level K: every question is spoken")
+        names = p.ev("[].map.call(document.querySelectorAll('.skill .set-name'),e=>e.textContent.trim())"); ok(len(names) == 7 and "Counting to 20" in names, f"at K the list is the seven math skills: {names}")
+        ok(not p.ev("[].some.call(document.querySelectorAll('.extra option'),e=>/Grade 0/.test(e.textContent))"), "no “Grade 0” among the skills of other grades")
+        p.pick("Shapes", "Off"); p.sees("Saved for"); time.sleep(.8); d = child(); rule = {k["id"]: k["rule"] for k in d["skills"]}
+        ok((d["settings"]["q_grade_math"]["own"], d["settings"]["q_grade_ela"]["value"], d["settings"]["appearance_grade"]["value"], rule["m0_shapes"]) == (0, 2, 2, "off"), "the server holds math K, ELA 2, looks 2, shapes off")
+        ok(p.chosen("Math question level") == "K", "and the picker shows K"); p.ev("document.querySelector('.subject').scrollIntoView()"); snap(p, "student-math-at-k")
+        a, b = game(0), game(1); ok(len(a["skills"]["math"]) == 6 and a["qs"]["math"] != b["qs"]["math"] and a["qs"]["ela"] == b["qs"]["ela"], "the game gets six math skills and another code for math")
+        p.press("Close"); p.press("Settings"); p.sees("First-time tour"); p.press("First-time tour"); p.pick("Spoken questions", "Wait for a tap"); ok("2 changes for all 2 students" in p.text(), "the tour and the voice are class settings"); p.ev("[].find.call(document.querySelectorAll('.set-name'),e=>e.textContent.startsWith('First-time')).scrollIntoView({block:'center'})"); snap(p, "class-tour"); p.ev("[].find.call(document.querySelectorAll('.set-name'),e=>e.textContent.startsWith('Spoken questions')).scrollIntoView({block:'center'})"); snap(p, "class-voice")
+        p.press("Set all"); p.sees("The game changes for 2 students"); s = game(1)["settings"]; ok((s["firstRunTutorial"], s["questionVoice"]) == (False, "tap"), "and both reach the game")
+        names, ids = level_words(p, api, cid); p.press("Students"); p.sees("Poppy L."); scan(p, "the list with a child at K", names, ids); p.press("Settings"); p.sees("First-time tour"); scan(p, "the class settings", names, ids)
+        p.press("Open the private panel"); p.sees("Question level"); still(p); p.pick("ELA question level", "K"); ok(p.sees("Not saved"), "K for the whole class waits for “Set all”"); p.press("Set all"); p.sees("Saved."); p.press("ELA skills and standards"); p.sees("First sounds in words"); snap(p, "class-panel-ela-k")
+        ok(api("GET", f"/teacher/classes/{cid}/settings")["settings"]["q_grade_ela"]["value"] == 0, "and is saved"); p.press("Close")
+        ok(not (e := p.quiet()), f"no console errors {e or ''}")
+
 def keys():
     print("\n== the same with the keyboard only ==")
     person("keys", "Kit K.", "teacher"); code = new_code(); person("keykid", "Hazel K.")
@@ -313,7 +343,7 @@ def level_words(p, api, cid):
     shown = {w for k, support, w in words if not support}
     supports = {w for k, support, w in words if support and w not in shown} | {i["label"] for i in got["list"] if i["support"] and i["label"] not in usual | shown}
     return sorted(supports | {k["name"] for k in got["skills"]}), sorted({k["id"] for k in got["skills"]})
-RULES = [r"(?i)\b(math|reading|ela|english|questions?)\b\W{0,4}(gr(ade)?\.?|level|lvl)?\W{0,3}[1-5]\b(?!\d)(?! min)", r"(?i)(?<!grade )\b(levels?|lvl|below grade|above grade|remedial|behind)\b", r"\b[K1-5]\.[A-Z]{1,4}\.\d+", r"\b[me][1-5]_\w+", r"q_grade"]
+RULES = [r"(?i)\b(math|reading|ela|english|questions?)\b\W{0,4}(gr(ade)?\.?|level|lvl)?\W{0,3}([1-5]|K)\b(?!\d)(?! min)", r"(?i)kindergarten", r"(?i)(?<!grade )\b(levels?|lvl|below grade|above grade|remedial|behind)\b", r"\b[K1-5]\.[A-Z]{1,4}\.\d+", r"\b[me][0-5]_\w+", r"q_grade"]
 def scan(p, where, names, ids, skip="dialog"):
     said = p.ev(f"{ALL}({json.dumps(skip)})"); found = []
     for s in said:
@@ -525,7 +555,7 @@ def role():
         names = [x["display_name"] for x in t("GET", f"/teacher/classes/{cid}/students")["students"]]
         ok("Acorn A." in names, "and the change that was waiting is not sent in their name")
 
-PARTS = {"role": role, "private": private, "empty": empty, "flow": flow, "keys": keys, "errors": errors, "storage": storage, "budget": budget, "looks": looks}
+PARTS = {"role": role, "private": private, "empty": empty, "flow": flow, "klevel": klevel, "keys": keys, "errors": errors, "storage": storage, "budget": budget, "looks": looks}
 def main():
     want = sys.argv[1:] or list(PARTS)
     if any(w not in PARTS for w in want): sys.exit(__doc__)

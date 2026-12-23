@@ -138,11 +138,11 @@ final class Store
         return $row + ['game_json' => $json($game)] + ($class ? [] : ['access_json' => $json($access)]);
     }
 
-    /** Skills from another grade, kept in game_json: only pairs that the game has. */
+    /** Skills from another grade, kept in game_json: only pairs that the game has, and none of K. */
     private static function extra(array $row): array
     {
         $kept = json_decode($row['game_json'] ?? '', true)['extraSkills'] ?? null;
-        return array_filter(is_array($kept) ? $kept : [], fn ($grade, $id) => is_int($grade) && SkillList::has((string) $id, $grade), ARRAY_FILTER_USE_BOTH);
+        return array_filter(is_array($kept) ? $kept : [], fn ($grade, $id) => is_int($grade) && $grade !== SkillList::K && SkillList::has((string) $id, $grade), ARRAY_FILTER_USE_BOTH);
     }
 
     private static function rules(array $rows): array
