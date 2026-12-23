@@ -368,7 +368,7 @@ P's plan notes. They are rough estimates, not measurements. Michael's time is li
 - Covers: D18, D3, D36, D55, D57, COMPAT-08, QA-02, PLAT-95
 - **Build: Q** writes one page to carry plus one of detail. P-15 owns the technical go/no-go evidence; this is the teacher's side.
   Multiplayer gets its own later pilot (M-25).
-  - **Week before:** school approval and privacy page ready (P-14); game and sign-in open on a **student** account on school Wi-Fi;
+  - **Week before:** privacy page ready (P-14; no school approval needed for the owner's district, D62); game and sign-in open on a **student** account on school Wi-Fi;
     headphones; login cards printed as fallback (D50); microphone permission tried if voice answers will be used; Q-06 done.
   - **Day before, go or no-go:** P-15's list all yes; sign-in on 3 of 3 student accounts; a save made on one Chromebook appears on
     another; save guard, no-3D card and readout live; no open P0; rollback page at hand.
@@ -379,6 +379,7 @@ P's plan notes. They are rough estimates, not measurements. Michael's time is li
   - **If it fails:** picture password, then guest play, then stop. Nothing is graded on pilot data.
   - **After:** copy reports from three devices, compare dashboard with tally, sort issues within a day.
   - Suggested gate to widen: 90% playing within 5 minutes, no lost work, no P0, weakest model steady at 30 fps.
+  - **(D79, D80, D90)** Teachers and parents are both in the pilot; each takes the dashboard tour (P-50). Tell teachers and children up front that pilot coins and items reset later. Cards may carry 3 or 4 pictures.
 - Files touched: `docs/testing/classroom-pilot.md`
 - Depends on: P-15, F-09, Q-03, Q-04, Q-06, Q-09. **Not** on switch, screen reader or large-print packages (D55)
 - Size: 0.5 h, Opus; Michael one lesson plus about 1 h

@@ -50,6 +50,7 @@
   const uSnowPx = { value: 1 }, uSnowBack = { value: 1e4 };   // drawing pixels per CSS pixel; flakes only fall behind this world z (roofed sets)
   E.uTime = uTime; E.uPointScale = uSnowScale;
   E.SUN_DIR = new THREE.Vector3(-0.56, 0.36, -0.75).normalize();   // where the sun disc sits in the sky
+  const sceneTex = new Set();   // canvas textures made since the last scene change (see E.canvasTex)
   /* Clouds are painted once on a canvas and scrolled sideways: one texture read per sky pixel. */
   const cloudTex = E_canvas(1024, 256, (g, w, h) => {
     let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -797,9 +798,14 @@
   const geoCache = {};
   /** Shared geometry by key, e.g. E.geo("ball", () => new THREE.SphereGeometry(1, 16, 12)). */
   E.geo = function (key, make) { if (!geoCache[key]) { geoCache[key] = make(); geoCache[key].userData.shared = true; } return geoCache[key]; };
+  E.stores = { geo: geoCache, mat: cache };   // read only: the leak check (tools/leakwatch.py) must know what is kept on purpose
   E.mesh = function (geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); return m; };
-  /** Canvas texture for signs, faces, labels. draw(ctx, w, h). */
-  function E_canvas(w, h, draw) { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; draw(cv.getContext("2d"), w, h); const t = new THREE.CanvasTexture(cv); t.sdCanvas = cv; return t; }
+  /** Canvas texture for signs, faces, labels. draw(ctx, w, h). It is freed when the scene changes: one that is kept for
+      longer needs userData.shared = true (without it, it still works, but is sent to the graphics card once more). */
+  function E_canvas(w, h, draw) {
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h; draw(cv.getContext("2d"), w, h); const t = new THREE.CanvasTexture(cv); t.sdCanvas = cv;
+    sceneTex.add(t); t.addEventListener("dispose", () => sceneTex.delete(t)); return t;
+  }
   E.canvasTex = E_canvas;
   /** Soft dark blob under characters and objects (no real shadows: too slow on Chromebooks). */
   let blobMat = null; const BLOB_ULTRA = 0.15;   // ultra: only a faint contact shadow, the real one does the rest
@@ -923,12 +929,24 @@
     E.onUpdate((dt, t) => { let o = obj; while (o.parent) o = o.parent; if (o !== scene) return seen ? "done" : undefined; seen = true; fn(dt, t); });
   };
 
-  /** Free everything inside obj that isn't shared. */
+  /* All sprites draw one geometry that three.js keeps for itself: freeing it with one sprite would only upload it again. */
+  new THREE.Sprite().geometry.userData.shared = true;
+  const freeTex = (t) => { if (t && t.isTexture && !(t.userData && t.userData.shared)) t.dispose(); };
+  /** Free a material and every texture it uses, in any slot (map, alphaMap, emissiveMap, shader uniforms), unless marked
+      userData.shared. Freeing something twice is harmless: three.js forgets it the first time. */
+  E.disposeMat = function (m) {
+    if (!m || (m.userData && m.userData.shared)) return;
+    for (const k in m) freeTex(m[k]);
+    if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (Array.isArray(v)) v.forEach(freeTex); else freeTex(v); }
+    m.dispose();
+  };
+  /** Free everything inside obj that isn't shared. o.sdMats = more materials that belong to o, on show or not (see Kid). */
   E.dispose = function (obj) {
     obj.traverse((o) => {
       if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
-      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-      mats.forEach((m) => { if (!m.userData.shared) { if (m.map) m.map.dispose(); m.dispose(); } });
+      if (o.material) { if (Array.isArray(o.material)) o.material.forEach(E.disposeMat); else E.disposeMat(o.material); }
+      if (o.sdMats) for (const k in o.sdMats) E.disposeMat(o.sdMats[k]);
+      if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();   // its bone texture; three.js makes a new one if the mesh is drawn again
       if (o.isInstancedMesh && o.dispose) o.dispose();
     });
     if (obj.parent) obj.parent.remove(obj);
@@ -940,6 +958,8 @@
       The world clock is not touched: the town picks its sky time up again with E.cycleTimeOfDay(true). */
   E.clearWorld = function () {
     E.dispose(E.world); E.world = new THREE.Group(); scene.add(E.world);
+    /* canvas pictures the last scene made but no longer showed (a sign that swaps between pictures): nothing in the world led to them */
+    sceneTex.forEach(freeTex); sceneTex.clear();
     E.snowScroll.value.set(0, 0);
     E.indoor = false; E.snowBehind(null);
     todOn = false; todT = 0; envOverrides = {}; hasEnvOverrides = false;
@@ -1023,6 +1043,7 @@
     g.globalCompositeOperation = "lighter"; g.translate(64, 64);
     for (let i = 0; i < 9; i++) { g.rotate(0.6 + i * 0.37); const l = 40 + (i * 37) % 24, s = g.createLinearGradient(0, 0, l, 0); s.addColorStop(0, "rgba(255,236,190,.2)"); s.addColorStop(1, "rgba(255,236,190,0)"); g.fillStyle = s; g.beginPath(); g.moveTo(0, -3.5); g.lineTo(l, -0.4); g.lineTo(l, 0.4); g.lineTo(0, 3.5); g.fill(); }
   });
+  cloudTex.userData = glowTex.userData = { shared: true };
   const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false, opacity: 0.55 }));
   sunGlow.scale.setScalar(175); sunGlow.renderOrder = 6; scene.add(sunGlow);
   E.sunGlow = sunGlow; applyEnv();
