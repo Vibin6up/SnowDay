@@ -51,47 +51,19 @@ export function createApi(backend, hooks) {
       throw e;
     }
   }
-  const at = (cid, sid) => `/teacher/classes/${encodeURIComponent(cid)}` + (sid ? `/students/${encodeURIComponent(sid)}` : "");
 
   return {
     bootstrap: () => send("GET", "/bootstrap"),
     me: async () => keep(await send("GET", "/me")),
     /** Asked when the page is looked at again, and before names are shown again. */
     checkWho: async () => { try { await checkWho(); } catch (e) { if (e.code !== "not_signed_in" || !await hooks.signIn(e)) throw e; } },
-    nonce: () => send("POST", "/auth/nonce", {}),
-    google: async (credential, stay) => keep(await send("POST", "/auth/google", { credential, keep: stay })),
-    testSignIn: async (id, stay) => keep(await send("POST", "/auth/test", { google_id: id, keep: stay })),
-    role: async (body) => keep(await send("POST", "/auth/role", body)),
-    cancelRole: () => send("POST", "/auth/cancel", {}),
     logout: () => send("POST", "/auth/logout", {}),
     forget: () => { csrf = user = ""; },
 
-    standing: () => call("GET", "/teacher/approval"),
-    redeem: (code) => call("POST", "/teacher/redeem-code", { code }),
-    iAmStudent: (code) => call("POST", "/me/class/join", { code, i_am_student: true }),
-
     classes: () => call("GET", "/teacher/classes"),
-    createClass: (body) => call("POST", "/teacher/classes", body),
-    oneClass: (cid) => call("GET", at(cid)),
-    changeClass: (cid, body) => call("PATCH", at(cid), body),
-    newCode: (cid) => call("POST", at(cid) + "/regenerate-code", {}),
-    archive: (cid) => call("POST", at(cid) + "/archive", {}),
-    restore: (cid) => call("POST", at(cid) + "/restore", {}),
-    deleteClass: (cid, confirm) => call("DELETE", at(cid), { confirm }),
-
-    students: (cid) => call("GET", at(cid) + "/students?status=all").then((r) => r.students),
-    changeStudent: (cid, sid, body) => call("PATCH", at(cid, sid), body),
-    admit: (cid, sid) => call("POST", at(cid, sid) + "/admit", {}),
-    remove: (cid, sid) => call("POST", at(cid, sid) + "/remove", {}),
-    move: (cid, sid, to) => call("POST", at(cid, sid) + "/move", { to_class: to }),
-
-    classSettings: (cid) => call("GET", at(cid) + "/settings"),
-    setAll: (cid, body) => call("PATCH", at(cid) + "/settings", body),
-    child: (cid, sid) => call("GET", at(cid, sid) + "/settings"),
-    changeChild: (cid, sid, body) => call("PATCH", at(cid, sid) + "/settings", body),
-    clearChild: (cid, sid) => call("DELETE", at(cid, sid) + "/settings", {}),
-    /** Named calls from other files (owner-api.js). */
-    more: (make) => make(call, send)
+    archive: (cid) => call("POST", `/teacher/classes/${encodeURIComponent(cid)}/archive`, {}),
+    /** Named calls from other files: class-api.js, signin.js, owner-api.js. `keep` remembers who a reply says is signed in. */
+    more: (make) => make(call, send, keep)
   };
 }
 

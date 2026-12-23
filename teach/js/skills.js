@@ -1,7 +1,8 @@
 /* The skill switches, for a class or for one child. Shown in private panels only: a standard code tells the grade of the questions. */
 import { useState } from "./vendor/hooks.js";
 import { toast } from "./state.js";
-import { Button, Icon, IconButton, Mark, Pick, html, plural } from "./ui.js";
+import { Button, Icon, html, plural } from "./ui.js";
+import { IconButton, Mark, Pick } from "./windows.js";
 
 const RULES = [["auto", "Auto"], ["focus", "Focus"], ["review", "Review"], ["off", "Off"]];
 const MOST = 4;

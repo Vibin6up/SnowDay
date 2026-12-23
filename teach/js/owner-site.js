@@ -2,7 +2,8 @@
    limits the server gives. */
 import { useState } from "./vendor/hooks.js";
 import { api, sayError } from "./state.js";
-import { Button, Dialog, Field, html, lazy, plural } from "./ui.js";
+import { Button, html, lazy, plural } from "./ui.js";
+import { Dialog, Field } from "./windows.js";
 import { act, here, said } from "./owner-office.js";
 import { Choose, Part, Sends, useLoad } from "./owner-parts.js";
 import { flags, setFlag } from "./owner-contract.js";

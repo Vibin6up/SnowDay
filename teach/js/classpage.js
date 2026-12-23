@@ -2,7 +2,8 @@
 import { useEffect } from "./vendor/hooks.js";
 import { draftOf, draftSize, freshRoom, openRoom } from "./room.js";
 import { S, set, toast, usePoll, useS } from "./state.js";
-import { Button, Icon, Loading, Tip, Trouble, copyText, html, joinLink, lazy, withLooks } from "./ui.js";
+import { Button, Icon, Loading, Trouble, html, lazy, withLooks } from "./ui.js";
+import { Tip, copyText, joinLink } from "./windows.js";
 import { Roster } from "./roster.js";
 import { labelOf, valueWord } from "./words.js";
 

@@ -38,7 +38,7 @@ export const LIST = [
   {"key":"emotes","support":false,"label":"Emotes","type":"yes_no","allowed":[true,false],"default":true,"scope":["class","child"],"who":"teacher","group":"social"},
   {"key":"porchJingles","support":false,"label":"Porch jingles","type":"yes_no","allowed":[true,false],"default":true,"scope":["class","child"],"who":"teacher","group":"social"},
   {"key":"snowballMeadow","support":false,"label":"Snowball meadow open","type":"yes_no","allowed":[true,false],"default":true,"scope":["class"],"who":"teacher","group":"social"},
-  {"key":"studentGifts","support":false,"label":"Gifts between students","type":"yes_no","allowed":[true,false],"default":false,"scope":["class"],"who":"teacher","group":"social"},
+  {"key":"studentGifts","support":false,"label":"Gifts between students","type":"yes_no","allowed":[true,false],"default":true,"scope":["class"],"who":"teacher","group":"social"},
   {"key":"teacherGifts","support":false,"label":"Coin gifts from teachers","type":"yes_no","allowed":[true,false],"default":true,"scope":["class"],"who":"teacher","group":"gifts"},
   {"key":"blind","support":true,"label":"Audio Village","type":"yes_no","allowed":[true,false],"default":false,"scope":["child"],"who":"teacher","group":"support"},
   {"key":"voice","support":true,"label":"Answers by microphone","type":"yes_no","allowed":[true,false],"default":false,"scope":["child"],"who":"teacher","group":"support"},

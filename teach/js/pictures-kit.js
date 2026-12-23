@@ -2,9 +2,11 @@
    that uses picture cards, or when "Code and class" is open; this file also with links.js. A child's pictures are the way into their account: they are never
    kept in S, only inside the one window that shows them, and they go when it closes. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
-import { S, api, dropToasts, nameOf, oops, sayError, set, showNames, toast, useS } from "./state.js";
+import { S, api, dropToasts, oops, sayError, set, showNames, toast, useS } from "./state.js";
+import { nameOf } from "./class-api.js";
 import { atHome, freshRoom } from "./room.js";
-import { Button, Dialog, html, lazy, panelLooks, plural } from "./ui.js";
+import { Button, html, lazy, panelLooks, plural } from "./ui.js";
+import { Dialog } from "./windows.js";
 
 // ---------- the calls ----------
 export const calls = () => api.more((call) => {
