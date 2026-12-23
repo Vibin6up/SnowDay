@@ -51,7 +51,7 @@
     finishShare: 0.5,          // the finish bonus needs this share of the questions honestly tried, and shrinks with it
     care: { full: 0.75, least: 0.4 },
     wrongSecs: 4,
-    rush: { secs: 4, of: 6, some: 2, wait: 3, many: 4, longWait: 6 },
+    rush: { secs: 4.5, of: 6, some: 2, wait: 4, many: 4, longWait: 6 },
     reentry: { within: 30, secs: 10 },
     audioFinish: 3,
     stars: { 3: [0.5, 0.75], 5: [0.33, 0.6, 0.75, 0.92] },   // 3 of 4 is a very good round: the same stars as 4 of 5

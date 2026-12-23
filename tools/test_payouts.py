@@ -142,7 +142,7 @@ BOT = r"""(function(){
   s.wb=0;count();if(SD.Games.current())truth();
   if(!$('results').hidden){if(!s.res)s.res=t;else if(t-s.res>4){s.res=0;$('resGo').click()}return}
   if(!SD.Games.current())return;
-  if(g==='fishing'&&!o.idle){const f=(SD_FISH_TEST.state||{}),k=f.phase+f.round;if(s.fk!==k){s.fk=k;s.ft=t}else if(t-s.ft>60){s.stuck=dump();SD.Games.quit();return}}   // a stall was seen three times: say at once where
+  if(g==='fishing'&&!o.idle){const f=(SD_FISH_TEST.state||{}),k=f.phase+f.round;if(s.fk!==k){s.fk=k;s.ft=t}else if(t-s.ft>60){s.stuck=dump();SD.Games.quit();return}}   // no stage takes a minute: a fish that never came to the hook once did (tall banner), so say at once where it stands
   if(q&&s.pq!==q){s.pq=q;s.openT=0;if(s.lockAt===q)locks++;s.lock=SD.Q.rushWait?SD.Q.rushWait():0;s.want=Math.random()<o.luck;
    const R=SD.Games.REWARDS&&SD.Games.REWARDS.rush;s.slow=o.way==='slow'||(o.way==='turns'&&(s.turn=!s.turn))||(o.way==='sly'&&fastWrong.filter(Boolean).length>=R.some-1)}
   if(o.leave&&rec>0&&(o.leave==='wrong'?!s.lastOk:rec>=o.n))o.quitAt=rec;
@@ -194,13 +194,13 @@ BOT = r"""(function(){
   window[HK[g]]=opt.idle?{tier:opt.slope}:{auto:true,tier:opt.slope,th:opt.fast?1.5:9,deco:opt.deco!=null?opt.deco:opt.fast?.3:15,compose:opt.compose==null?60:opt.compose,untouched:opt.untouched};
   await until(()=>SD.App.mode==='hub'&&!$('fade').classList.contains('on'),30);     // as a child does: not before the town is on screen
   if(opt.blind)SD.save.updateAccess(P,{blind:true});if(opt.access)SD.save.updateAccess(P,opt.access);
-  log=[];paid=[];lies=[];
+  log=[];paid=[];lies=[];const tall=document.createElement('style');if(opt.tall){tall.textContent='#banner{min-height:230px!important}';document.head.appendChild(tall)}
   o=Object.assign({seq:[1],think:9,read:4,chase:0,roll:9,pick:3,photo:4},opt);const w0=P.coins,t0=s.t0=now();
   SD.App.startGame(g);await until(()=>SD.Games.running(),30);
   const done=await until(()=>!SD.Games.running()&&SD.App.mode==='hub'&&$('results').hidden,1200);
   const stuck=s.stuck||(done?'':dump());
   if(!done)SD.Games.quit();
-  allT=now();if(opt.blind)SD.save.updateAccess(P,{blind:false});if(opt.access)SD.save.updateAccess(P,{untimed:false,dyslexia:false});
+  tall.remove();allT=now();if(opt.blind)SD.save.updateAccess(P,{blind:false});if(opt.access)SD.save.updateAccess(P,{untimed:false,dyslexia:false});
   /* the way back in: a child who has just left stands in the doorway, and the door opens again only after some steps away */
   let door=0,t1=0;
   if(opt.door){await until(()=>!$('fade').classList.contains('on'),10);const e=SD.Town.PLACES[g].ent,k=SD.App.kid.root.position,off=()=>Math.hypot(k.x-e[0],k.z-e[1]);
@@ -314,6 +314,7 @@ def main():
         if "bakery" in games:
             jobs += [("second try", "bakery", {"grade": 3, "seq": [0], "retry": 1, "think": 1, "read": 1}), ("third try", "bakery", {"grade": 3, "seq": [0], "retry": 2, "think": 1, "read": 1})]
         if "skating" in games: jobs.append(("farm", "skating", {"grade": 3, "farm": 300, "chase": 2}))
+        if "fishing" in games: jobs.append(("tall banner", "fishing", {"grade": 3, "seq": [1, 1, 0, 1], "tall": 1}))     # a long question on a low screen
         if "studio" in games:
             s = {"grade": 3, "seq": [1, 0, 0], "think": 6, "read": 1, "compose": 32}
             jobs += [("jingle: 25 s of composing", "studio", dict(s, compose=25)), ("jingle: nothing right, no note placed", "studio", dict(s, seq=[0])),

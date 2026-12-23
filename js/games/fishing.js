@@ -643,7 +643,9 @@
           for (let i = 0; i < all.length; i++) {
             const o = all[i]; if (!laidOut(o)) continue;
             const x0 = o.x, z0 = o.z;
-            if (o.sy < lay.top) o.z += (lay.top - o.sy) * lay.pxZ;                       // out of the far band (under the banner)
+            // out of the far band (under the banner). Not a fish on its way to the hook: under a tall banner the hole itself
+            // is in that band, and a fish held out of it would never arrive (the round then stood still for good)
+            if (o.sy < lay.top && o.mode !== "lure" && o.mode !== "nibble") o.z += (lay.top - o.sy) * lay.pxZ;
             if (o.mode === "home") {                                                     // (the golden fish may cross the whole screen)
               if (o.sy > lay.bottom) o.z -= (o.sy - lay.bottom) * lay.pxZ;
               if (o.sx < lay.left) o.x += (lay.left - o.sx) * o.wpp; else if (o.sx > lay.right) o.x -= (o.sx - lay.right) * o.wpp;
