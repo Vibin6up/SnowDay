@@ -48,6 +48,8 @@
     {"name": "Google's reply is missing", "method": "POST", "path": "/auth/google", "body": {}, "status": 422, "code": "invalid", "fields": ["credential"]},
     {"name": "Google's reply is not one", "method": "POST", "path": "/auth/google", "body": {"credential": "contract-test"}, "status": 400, "code": "bad_token"},
     {"name": "who am I, signed out", "method": "GET", "path": "/me", "status": 401, "code": "not_signed_in"},
+    {"name": "what was seen of the tour, signed out", "method": "GET", "path": "/me/tour", "status": 401, "code": "not_signed_in"},
+    {"name": "ticking a chapter of the tour, signed out", "method": "PUT", "path": "/me/tour", "body": {}, "status": 401, "code": "not_signed_in"},
     {"name": "the role question, not asked", "method": "POST", "path": "/auth/role", "body": {"answer": "no"}, "status": 401, "code": "not_signed_in"},
     {"name": "closing the role question, not asked", "method": "POST", "path": "/auth/cancel", "body": {}, "status": 401, "code": "not_signed_in"},
     {"name": "signing out, signed out", "method": "POST", "path": "/auth/logout", "body": {}, "status": 401, "code": "not_signed_in"},

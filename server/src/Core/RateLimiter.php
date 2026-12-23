@@ -8,6 +8,12 @@ namespace SnowDay\Core;
  * Call it outside a transaction: a rollback would take the count back too.
  * Guarding a code or a password: hit() BEFORE looking, refund() when it was right. Looking first and counting after lets
  * many guesses sent at the same moment slip through.
+ *
+ * What a rule promises: at most N in each window of the CLOCK (12:00:00 to 12:00:59), not in any 60 seconds. Somebody who uses up
+ * one window at its very end and the next at its start gets 2 x N close together, and never more than that. That is fine for all
+ * the rules below: those for load have far more room than a factor of two; class and teacher codes typed by an account also count
+ * by the day; and for the others (20 unknown class codes in ten minutes) twice as many at one moment is no more over a longer time.
+ * One row per window, no list of times: keep it that way unless a rule appears for which twice the number is too many.
  */
 final class RateLimiter
 {
@@ -40,8 +46,22 @@ final class RateLimiter
         'client_error_ip' => [[3000, 86400]],       // per network
     ];
 
-    public function __construct(private readonly Db $db, private readonly string $pepper)
+    public function __construct(private readonly Db $db, private readonly string $pepper, private readonly ?string $testClock = null)
     {
+    }
+
+    /**
+     * A file in which a test can hold the clock of the windows still, or null. Only a local copy looks for one: on staging and in
+     * production the setting does nothing. No request can set it.
+     */
+    public static function testClock(string $env): ?string
+    {
+        return $env === 'local' ? (getenv('SNOWDAY_LIMIT_CLOCK') ?: null) : null;
+    }
+
+    private function now(): int
+    {
+        return $this->testClock !== null && is_file($this->testClock) ? (int) file_get_contents($this->testClock) : time();
     }
 
     /** Count one try. Throws 429 slow_down when it is one too many. $who: see user(), network() and secret(). */
@@ -49,12 +69,12 @@ final class RateLimiter
     {
         $wait = 0;
         foreach (self::RULES[$rule] as [$most, $seconds]) {
-            [$bucket, $start] = self::slot($rule, $who, $seconds);
+            [$bucket, $start] = $this->slot($rule, $who, $seconds);
             $this->db->run('INSERT INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1)
                 ON DUPLICATE KEY UPDATE hits = LEAST(hits + 1, 60000)', [$bucket, $start]);
             $hits = $this->db->one('SELECT hits FROM rate_limits WHERE bucket = ? AND window_start = ?', [$bucket, $start])['hits'];
             if ($hits > $most) {
-                $wait = max($wait, $start + $seconds - time(), 1);
+                $wait = max($wait, $start + $seconds - $this->now(), 1);
             }
         }
         if ($wait > 0) {
@@ -66,7 +86,7 @@ final class RateLimiter
     public function tally(string $rule, string $who): int
     {
         $seconds = self::RULES[$rule][0][1];
-        [$bucket, $start] = self::slot($rule, $who, $seconds);
+        [$bucket, $start] = $this->slot($rule, $who, $seconds);
         $this->db->run('INSERT INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1)
             ON DUPLICATE KEY UPDATE hits = LEAST(hits + 1, 60000)', [$bucket, $start]);
         return (int) $this->db->one('SELECT hits FROM rate_limits WHERE bucket = ? AND window_start = ?', [$bucket, $start])['hits'];
@@ -75,16 +95,16 @@ final class RateLimiter
     /** Is this the first in the rule's window? True for exactly one of many at the same moment. */
     public function first(string $rule, string $who): bool
     {
-        return $this->db->run('INSERT IGNORE INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1)', self::slot($rule, $who, self::RULES[$rule][0][1])) === 1;
+        return $this->db->run('INSERT IGNORE INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1)', $this->slot($rule, $who, self::RULES[$rule][0][1])) === 1;
     }
 
     /** Refuse, as hit() would refuse the next try, but without counting one. */
     public function check(string $rule, string $who): void
     {
         foreach (self::RULES[$rule] as [$most, $seconds]) {
-            [$bucket, $start] = self::slot($rule, $who, $seconds);
+            [$bucket, $start] = $this->slot($rule, $who, $seconds);
             if (($this->db->one('SELECT hits FROM rate_limits WHERE bucket = ? AND window_start = ?', [$bucket, $start])['hits'] ?? 0) >= $most) {
-                throw ApiError::of('slow_down', max($start + $seconds - time(), 1));
+                throw ApiError::of('slow_down', max($start + $seconds - $this->now(), 1));
             }
         }
     }
@@ -99,7 +119,7 @@ final class RateLimiter
     {
         foreach (self::RULES[$rule] as [, $seconds]) {
             $this->db->run('UPDATE rate_limits SET hits = hits - 1 WHERE bucket = ? AND window_start = ? AND hits > 0',
-                self::slot($rule, $who, $seconds));
+                $this->slot($rule, $who, $seconds));
         }
     }
 
@@ -146,8 +166,8 @@ final class RateLimiter
         return $kind . substr(hash_hmac('sha256', "$kind:$value", $this->pepper), 0, 16);
     }
 
-    private static function slot(string $rule, string $who, int $seconds): array
+    private function slot(string $rule, string $who, int $seconds): array
     {
-        return ["$rule:$seconds:$who", intdiv(time(), $seconds) * $seconds];
+        return ["$rule:$seconds:$who", intdiv($this->now(), $seconds) * $seconds];
     }
 }

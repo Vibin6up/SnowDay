@@ -5,6 +5,9 @@ Usage:  python tools/make_web.py              -> dist/snowday/ and dist/snowday-
         --build NAME    the build name put on every script and style link (default: the git commit)
         --out FOLDER    build there instead, without a zip (tools/release/release.py does this)
         --enforce-csp   the game's content policy blocks; without it the browser only reports what it would block
+        --legal-values FILE  fill the blanks of the pages in legal/ from the owner's private file (tools/release/legal_fill.py);
+                        stops when something is missing. Without this and the next one the pages stay as they are: drafts
+        --legal-draft   with or without that file: what is missing stays yellow, under a "DRAFT: not yet approved" banner
         --packed-models also ship compressed copies of the 3D models, for a host that will not compress them itself
 
 What it changes in the copy (the source tree is never touched):
@@ -255,6 +258,7 @@ def main():
     global OUT
     ap = argparse.ArgumentParser(description="Build the upload-ready copy of Snow Day.")
     ap.add_argument("--index", action="store_true"); ap.add_argument("--build"); ap.add_argument("--out")
+    ap.add_argument("--legal-values"); ap.add_argument("--legal-draft", action="store_true")
     ap.add_argument("--enforce-csp", action="store_true"); ap.add_argument("--packed-models", action="store_true")
     a = ap.parse_args()
     if a.build and not BUILD_NAME.fullmatch(a.build): stop("a build name may hold letters, digits, dots and dashes only.")
@@ -277,6 +281,13 @@ def main():
     patch("index.html",
           r'<script src="https://cdnjs\.cloudflare\.com/ajax/libs/three\.js/r128/three\.min\.js"></script>\s*<script>window\.THREE\|\|document\.write\([^\n]*\);</script>',
           '<script src="lib/three.min.js"></script>', "the three.js tag")
+    if a.legal_values or a.legal_draft:
+        sys.path.insert(0, os.path.join(ROOT, "tools", "release"))
+        import legal_fill
+        try: missing = legal_fill.fill_site(at("legal"), a.legal_values, a.legal_draft)
+        except ValueError as e: stop(str(e))
+        if missing and not a.legal_draft: stop("the privacy pages are not ready:\n  " + "\n  ".join(missing) + "\n")
+        print("privacy pages: " + (f"DRAFT, with the banner ({len(missing)} things open)" if a.legal_draft else "filled in and approved"))
     stamp_assets()
     stamp_pages(build)
     write_htaccess(a.index, a.enforce_csp, a.packed_models)

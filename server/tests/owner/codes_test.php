@@ -141,6 +141,7 @@ same([401, 401], [$redeem($o->browser(), $many['code'])['status'], $o->browser()
 same(422, $sam->call('POST', '/teacher/redeem-code', [])['status'], 'no code at all');
 
 echo "- guessing\n";
+hold_limits();
 $o->forgive();
 $g = $o->person('guess');
 $codes = [];

@@ -11,7 +11,7 @@ $pics = picture_class($t, ['name' => 'Fir Room']);
 $look = fn (Browser|Pad $who, string $code, array $more = []) => $who->call('POST', '/me/class/look', ['code' => $code] + $more);
 $join = fn (Browser|Pad $who, string $code) => $who->call('POST', '/me/class/join', ['code' => $code]);
 $clean = function () use ($s): void {
-    steady();
+    hold_limits();
     no_limits($s);
     $s->run("DELETE FROM rate_limits WHERE bucket LIKE 'join:%'");
 };
@@ -22,7 +22,7 @@ $kid = as_pad($s->person('kid'));
 $r = $look($kid, strtolower($class['code']));
 same([200, ['class' => ['name' => 'Pine Room']]], [$r['status'], $r['json']], 'a class where children use Google');
 same(['class' => ['name' => 'Fir Room']], $look($kid, $pics['code'])['json'], 'and one with pictures');
-same([0, 0], [$s->live('kid'), (int) $s->row("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE 'class.join%' AND actor_id = ?", [$s->user('kid')['id']])['n']], 'nobody joined');
+same([0, 0], [$s->live('kid'), (int) $s->row("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE 'class.join%' AND id > $s->lastAudit")['n']], 'nobody joined');
 same([200, 'joined'], said($join($kid, $class['code'])), 'then the child joins as always');
 
 echo "- the same refusal as joining gives\n";

@@ -27,7 +27,7 @@ dialog.drawer{ margin:0 0 0 auto; width:min(620px,100vw); max-width:none; height
 
 /* ---------- show big ---------- */
 dialog.show-big{ width:100vw; height:100dvh; max-width:none; max-height:none; border-radius:0; background:linear-gradient(#DDEFFC,#fff); overflow:hidden; } .big-close{ position:absolute; right:var(--s4); top:var(--s4); z-index:1; }
-.big-in{ height:100%; display:grid; align-content:center; justify-items:center; gap:1.5vh; padding:var(--s4); text-align:center; } .big-where{ font-size:clamp(20px,min(3vw,5vh),52px); line-height:1.3; margin-top:var(--s5); overflow-wrap:anywhere; } .big-code{ font:600 min(20vw,40vh)/1 var(--display); letter-spacing:.02em; white-space:nowrap; color:var(--ink); }
+.big-in{ height:100%; overflow:auto; display:grid; align-content:safe center; justify-items:center; gap:1.5vh; padding:var(--s4); text-align:center; } .big-where{ font-size:clamp(20px,min(3vw,5vh),52px); line-height:1.3; margin-top:var(--s5); overflow-wrap:anywhere; } .big-code{ font:600 min(20vw,40vh)/1 var(--display); letter-spacing:.02em; white-space:nowrap; color:var(--ink); }
 .big-row{ display:flex; align-items:center; justify-content:center; gap:5vw; } .big-qr{ width:min(34vh,40vw); border-radius:var(--r3); box-shadow:var(--raised); background:#fff; } .show-big .big-count{ display:grid; text-align:left; font-size:clamp(18px,min(2.4vw,4vh),42px); margin:0; } .show-big .big-count b{ font-size:min(13vw,18vh); line-height:1; color:var(--go); }
 
 @media (max-width:1000px){ .settings-page{ columns:1; } .two{ grid-template-columns:1fr; } }

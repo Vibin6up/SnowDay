@@ -421,6 +421,8 @@
         }
         return S.forest(l);
       });
+      // Clusters swap between the three. The templates sit hidden in the world, or the shapes of one that no cluster wears at the end would never be freed.
+      clusterTpl.forEach((t) => { t.visible = false; ctx.add(t); });
       const clusters = [];
       const CL_N = 4, CL_GAP = 32, CL_SPAN = CL_N * CL_GAP, CL_X0 = 21.8, CL_X1 = 26.0;
       [-1, 1].forEach((side, si) => {
@@ -715,13 +717,10 @@
 
       let mounted = true;
       let lean = 0, look = 0, fwd = 0;
+      const riderTilt = kid.rideTilt = { fwd: 0, side: 0 };   // the ride pose adds this and keeps both hands on the handlebars
       function snowmobilePose(k) {
-        if (!k.act || k.act.type === "oops") {
-          k.torso.rotation.x = 0.14 + fwd * 0.18;
-          k.torso.rotation.z = lean * 0.55;
-        }
-        k.body.rotation.z = lean * 0.45;
         k.head.rotation.y = look;
+        riderTilt.fwd = fwd * 0.18; riderTilt.side = lean * 0.55;
       }
 
       if (typeof kid.setRide === "function") {
@@ -1326,7 +1325,7 @@
       function dismount(cheer) {
         if (!mounted) return;
         mounted = false;
-        kid.poseHook = null;
+        kid.poseHook = null; kid.rideTilt = null;
         E.scene.add(kid.root);
         if (typeof kid.setRide === "function") { try { kid.setRide(null); } catch (e) {} }
         kid.body.rotation.set(0, 0, 0);

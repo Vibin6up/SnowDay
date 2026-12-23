@@ -1,11 +1,14 @@
 /* Mini-game: Snowball Fight.  Spec: DESIGN.md "Game 1: Snowball Fight" + DESIGN_v2 "Game 1".
    Question pattern: TIME BANK. Build the fort (~30 s) -> round 1 (teacher setting 60/90/120 s) -> question break
-   (ctx.settings.qCount questions, one try each) -> bonus round of 20 s + 20 s per right answer -> results.
+   (ctx.settings.qCount questions, one try each) -> bonus round of 2 minutes x share right, 20 s at least -> results.
 
    Controls: tap the field to throw in an arc (0.5 s cooldown; press-and-drag shows the aim and the arc first).
-   Hold the big Duck button (or S / Down) to hide behind the wall: while ducking the kid packs a snowball every 0.6 s
-   (up to 6). Drag along the bottom of the screen (or A/D, Left/Right) to slide along the fort. Space / W throws at
-   the nearest kid that is up. Ducking blocks hits when the wall in front has 2 or more blocks.
+   Hold the big Duck button (or S) to hide behind the wall: while ducking the kid packs a snowball every 0.6 s
+   (up to 6). Drag along the bottom of the screen (or A/D) to slide along the fort. The arrow keys move the aim and
+   Space / W throws there, with the same aim assist as a tap (a mouse sets the aim, too). In Calm Mode, with switch
+   scanning and in grades 1-2 Space finds the nearest kid by itself, once per 0.9 s; there the arrows slide and duck.
+   Ducking blocks hits when the wall in front has 2 or more blocks. 5 blocked snowballs earn a Mega Power Snowball.
+   A hit on the player: 0.8 s of shaking off snow (no throwing, no packing) and the hit streak ends.
    Calm Mode (ctx.settings.calmMode): the other kids pop up as targets but never throw.
    Coins and stars come from the questions; hits and decoys are pickups (SD.Games.REWARDS). 10 hits = the "Sharp Thrower" ribbon.
 
@@ -35,8 +38,16 @@
   const colAt = (x) => { const c = Math.round(x / SPOT + 3); return c >= 0 && c < COLS && Math.abs(x - spotX(c)) <= 0.62 ? c : -1; };
   const backOut = (t) => { if (t <= 0) return 0.001; if (t >= 1) return 1; const s = 1.9, u = t - 1; return 1 + (s + 1) * u * u * u + s * u * u; };
 
-  /** Bonus seconds after the question break. Exported so tests can check it. */
-  function bonusSeconds(correct) { return 20 + 20 * correct; }
+  // The rules of the match, in one place.
+  const RULES = {
+    round1: 60,                        // seconds of the first round (a teacher may choose 90 or 120)
+    bonusFull: 120, bonusLeast: 20,    // seconds of the bonus round with everything right, and at least
+    autoCool: 0.9,                     // seconds between throws that aim by themselves
+    blocksPerMega: 5,                  // snowballs blocked by the fort for one Mega Power Snowball
+    shakeOff: 0.8                      // seconds of shaking off snow after a hit
+  };
+  /** Bonus seconds for a share of right answers, 0 to 1 (one child's, or later a group's average). Exported so tests can check it. */
+  function bonusSeconds(share) { return Math.max(RULES.bonusLeast, Math.round(RULES.bonusFull * Math.min(1, share || 0))); }
   const SHARP_HITS = 10;   // hits for the "Sharp Thrower" ribbon (throwing has its own prize; stars are for answers)
 
   /** One chunky packed-snow block: sculpted hand-cut snow brick with crisp bevels, subtle organic chisel texture,
@@ -72,14 +83,15 @@
   SD.Games.register({
     id: "snowball", name: "Snowball Fight", icon: "❄️", color: 0xbfe0f7, status: "ready",
     blurb: "Build a fort, then win the snowball fight!",
-    bonusSeconds,
+    bonusSeconds, RULES,
     enter(ctx) {
       const E = ctx.E, THREE = ctx.THREE, U = ctx.U, A = ctx.A, S = ctx.Scenery, kid = ctx.kid, UI = ctx.UI;
       const HOOK = window.SD_SNOW_TEST || null, TS = (HOOK && +HOOK.time) || 1;
       const set = ctx.settings || {}, grade = ctx.grade || 3, young = grade <= 2, calm = !!set.calmMode, maxStars = young ? 3 : 5;
-      const ROUND1 = [60, 90, 120].indexOf(+set.fightRound) >= 0 ? +set.fightRound : 60;
+      const ROUND1 = [60, 90, 120].indexOf(+set.fightRound) >= 0 ? +set.fightRound : RULES.round1;
       const QN = U.clamp(+set.qCount || 5, 3, 5);
       const calmFx = !!E.reduceMotion;
+      const selfAim = calm || young || !!(SD.Access && SD.Access.is && SD.Access.is("switchScan"));   // Space finds the nearest kid
       const sfx = (n, arg) => { const f = A.sfx[n]; if (f) try { f(arg); } catch (e) { /* audio is optional */ } };
       const W = () => window.innerWidth, H = () => window.innerHeight;
       const fov0 = E.camera.fov; E.camera.fov = FOV; E.camera.updateProjectionMatrix();
@@ -555,7 +567,8 @@
       duckRing.className = "sb-ring";
       const duckBtn = el("button", "position:relative;min-height:0;height:clamp(46px,5.6vw,58px);padding:0 clamp(20px,2.4vw,28px);border-radius:999px;border:3px solid " + INK + ";display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;touch-action:none;font:800 clamp(17px,1.7vw,22px)/1 var(--display,sans-serif);letter-spacing:.01em;color:#fff;text-shadow:0 2px 0 rgba(15,35,85,.55);background:linear-gradient(180deg,#5eb2ff 0%,#2d7ee0 58%,#1e5cb3 100%);box-shadow:0 4px 0 " + INK + ",inset 0 2px 0 rgba(255,255,255,.45),inset 0 -3px 0 rgba(0,25,80,.28);", duckBox);
       duckBtn.className = "btn"; duckBtn.setAttribute("aria-label", "Duck (hold)");
-      duckBtn.innerHTML = '<span aria-hidden="true" style="font-size:1.1em;line-height:1">↓</span><span>Duck</span>';
+      const duckKey = !selfAim && window.matchMedia && matchMedia("(hover: hover)").matches ? "S" : "↓";      // where the arrows aim, the S key ducks
+      duckBtn.innerHTML = '<span aria-hidden="true" style="font-size:1.1em;line-height:1">' + duckKey + '</span><span>Duck</span>';
       const bonusGlow = el("div", "position:fixed;inset:0;z-index:2;pointer-events:none;display:none;box-shadow:inset 0 0 min(14vw,170px) rgba(255,196,40,.5);");
       const splat = el("div", "position:fixed;left:0;top:0;z-index:23;pointer-events:none;opacity:0;");
       const floatLayer = el("div", "position:fixed;inset:0;z-index:23;pointer-events:none;overflow:hidden;");
@@ -623,7 +636,7 @@
       const throwTime = (tx, tz) => U.clamp(0.36 + Math.hypot(tx - handX(), tz - handZ()) * 0.03, 0.42, 0.75);
       const headY = (f) => f.y + (f.k._headY || 1.98) * FOE_S;
       const foeAimX = (f) => f.x + (f.x > 0 ? -0.16 : 0.16);
-      const foeAimY = (f) => headY(f) - 0.62;
+      const foeAimY = (f) => Math.max(headY(f) - 0.62, f.y + 1.25);      // the kids of grades 1-2 are short: never aim under the part that counts as a hit
       function toScreen(x, y, z) { return E.toScreen(v3.set(x, y, z), scr); }
       /** Where a pointer ray should send the snowball (with aim assist onto kids that are up). */
       function aimAt(e) {
@@ -646,6 +659,24 @@
         if (y < 0 && d.y < -1e-4) { const t = -o.y / d.y; x = o.x + d.x * t; y = 0; z = o.z + d.z * t; }
         if (y > 4.5) y = 4.5;
         aim.x = U.clamp(x, -11, 11); aim.y = y; aim.z = Math.min(z, WALL_Z - 1.5);
+      }
+      // The aim of the keyboard: a point on the screen, moved by the arrows, or left where the pointer was last.
+      const rc = new THREE.Raycaster(), ndc = new THREE.Vector2(), rayEv = { x: 0, y: 0, ray: rc.ray };
+      const rayAt = (x, y) => { ndc.set(x / W() * 2 - 1, -(y / H()) * 2 + 1); rc.setFromCamera(ndc, E.camera); rayEv.x = x; rayEv.y = y; return rayEv; };
+      const spot = { x: -1, y: -1, on: false, held: 0 };        // shares of the screen; on = the arrows are in use, so show it
+      function setSpot(x, y) { spot.x = U.clamp(x / W(), 0.04, 0.96); spot.y = U.clamp(y / H(), 0.1, 0.8); }
+      function aimAtSpot() {
+        if (spot.x < 0) { const p = toScreen(1.3, 1.7, FOE_Z); setSpot(p.x, p.y); }      // starts between two kids: the first throw needs aiming, too
+        aimAt(rayAt(spot.x * W(), spot.y * H()));
+      }
+      function stepSpot(dt) {
+        const kx = (keys.ar ? 1 : 0) - (keys.al ? 1 : 0), ky = (keys.ad ? 1 : 0) - (keys.au ? 1 : 0);
+        if (kx || ky) {
+          if (spot.x < 0) aimAtSpot();
+          spot.held += dt; const v = Math.min(0.95, 0.3 + spot.held * 1.3) * H() * dt;     // slow at first, for small steps
+          setSpot(spot.x * W() + kx * v, spot.y * H() + ky * v);
+        } else spot.held = 0;
+        if (spot.on && !ptr && throwQ < 0 && !isDucking()) { aimAtSpot(); aim.show = 1.2; }
       }
       function drawAim() {
         const x0 = handPos.x, y0 = handPos.y, z0 = handPos.z, T = throwTime(aim.x, aim.z), vx = (aim.x - x0) / T, vz = (aim.z - z0) / T, vy = (aim.y - y0 + 0.5 * GRAV * T * T) / T;
@@ -692,12 +723,13 @@
       let ammo = AMMO_MAX, packT = 0, fortPackT = 0, cd = 0, queued = false, throwQ = -1, qx = 0, qy = 0, qz = 0, qMega = 0, hitStop = 0, winT = 0, winN = 0;
       let hits = 0, taken = 0, blocked = 0, correct = 0, total = 0, bonusSecs = 0, regenT = 3, hintT = 0, lastClock = -1, ended = false;
       let streak = 0, bestStreak = 0, megaReady = false, bonusPts = 0, targetsHit = 0, iceTick = 0;
+      let guard = 0, snowyT = 0, selfQ = false, toldAim = false;      // blocked snowballs toward a Mega; shaking off snow; the waiting throw aims itself
       let roundDone = null, buildDone = null, ringStep = -1, lastAmmo = AMMO_MAX, emptyOn = false;
       const built = [0, 0, 0, 0, 0, 0, 0];
-      const keys = { l: false, r: false, duck: false }; let btnDuck = false, ptr = null;
+      const keys = { l: false, r: false, duck: false, al: false, ar: false, au: false, ad: false }; let btnDuck = false, ptr = null;
       const isDucking = () => (phase === "fight" || phase === "pre") && (HOOK && HOOK.duck != null ? !!HOOK.duck : keys.duck || btnDuck);
       function countIceBlocks() { let n = 0; for (let c = 0; c < COLS; c++) for (let r = 0; r < mine.cols[c].length; r++) if (mine.cols[c][r] > mine.hp) n++; return n; }
-      const report = (extra) => { if (HOOK) HOOK.state = { phase, time: +timeLeft.toFixed(1), hits, taken, blocked, ammo, duck: isDucking(), blocksLeft, correct, total, bonusSecs, calm, streak, bestStreak, megaReady, bonusPts, targetsHit, iceBlocks: countIceBlocks(), extra: extra || "" }; };
+      const report = (extra) => { if (HOOK) HOOK.state = { phase, time: +timeLeft.toFixed(1), hits, taken, blocked, ammo, duck: isDucking(), blocksLeft, correct, total, bonusSecs, calm, streak, bestStreak, megaReady, guard, snowy: snowyT > 0, bonusPts, targetsHit, iceBlocks: countIceBlocks(), extra: extra || "" }; };
       let chipMode = "";
       const chipEl = (id) => document.querySelector(`#gameChips [data-id="${id}"]`);
       function chips() {
@@ -709,7 +741,7 @@
           const pts = hits + bonusPts;
           const lbl = (bonusPts > 0 ? "pts" : "hits") + (streak >= 2 ? " 🔥" + streak : "") + (hits >= SHARP_HITS ? " 🎀" : "");
           ctx.chips([{ id: "time", icon: bonus ? "⭐" : "⏱️", value: UI.clock(timeLeft), label: bonus ? "BONUS" : "", warn: !bonus && phase === "fight" && timeLeft <= 10 },
-            { id: "hits", icon: "🎯", value: pts, label: lbl }, { id: "ammo", icon: "", value: "", warn: false }]);
+            { id: "hits", icon: "🎯", value: pts, label: lbl }].concat(calm ? [] : { id: "guard", icon: "🛡️", value: `${guard}/${RULES.blocksPerMega}`, label: "blocks" }, { id: "ammo", icon: "", value: "", warn: false }));
           const t = chipEl("time");
           if (t) { t.style.background = bonus ? "linear-gradient(180deg,#fff6c4 0%,#ffd84a 70%,#f5b81c 100%)" : ""; const l = t.querySelector(".lbl"); if (l) { l.style.fontFamily = "var(--display)"; l.style.fontWeight = "800"; l.style.color = "#8a4b00"; } }
           const a = chipEl("ammo");
@@ -782,26 +814,28 @@
       }
 
       /* ---------- fighting ---------- */
-      function requestThrow() {
+      function requestThrow(self) {      // self = this throw aims by itself
         if (phase !== "fight") return;
         if (isDucking()) { hint("Let go of Duck to throw!"); return; }
         if (ammo <= 0) { hint("Out of snowballs! Hold Duck to make more.", true); wiggleDuck(); return; }
-        if (cd > 0 || throwQ >= 0) { queued = true; return; }
+        selfQ = !!self;
+        if (cd > 0 || throwQ >= 0 || snowyT > 0) { queued = true; return; }
         doThrow();
       }
       function doThrow() {
-        queued = false; ammo--; cd = COOL; throwQ = 0.2; qx = aim.x; qy = aim.y; qz = aim.z;
-        qMega = megaReady ? 1 : 0; if (megaReady) megaReady = false;
+        if (selfQ) autoAim();
+        queued = false; ammo--; cd = selfQ ? RULES.autoCool : COOL; throwQ = 0.2; qx = aim.x; qy = aim.y; qz = aim.z;
+        qMega = megaReady ? 1 : 0; megaReady = false; if (guard >= RULES.blocksPerMega) giveMega();      // one was waiting for its turn
         kid.react("throw"); kid.faceTo(Math.atan2(qx - px, qz - KID_Z)); throwA = 0;
         aim.show = 0; ret.visible = false; arc.visible = false; chips(); report("throw");
       }
       function autoAim() {
         let best = -1, bd = 1e9, lockDecoy = false;
-        for (let i = 0; i < foes.length; i++) { const f = foes[i]; if (f.y < -0.5 || f.st === "hit") continue; const d = Math.abs(f.x - px); if (d < bd) { bd = d; best = i; } }
+        for (let i = 0; i < foes.length; i++) { const f = foes[i]; if (f.y < -0.5 || f.st !== "up") continue; const d = Math.abs(f.x - px); if (d < bd) { bd = d; best = i; } }
         if (decoy.y >= -0.5 && decoy.st !== "hit") { const d = Math.abs(decoy.x - px) - 0.35; if (d < bd) { bd = d; best = 3; lockDecoy = true; } }
         if (best < 0) { aim.x = px; aim.y = 1.2; aim.z = FW_Z; aim.foe = -1; }
         else if (lockDecoy) { aim.x = decoy.x; aim.y = decoy.y + 1.38; aim.z = FOE_Z + 0.15; aim.foe = 3; }
-        else { const f = foes[best]; aim.x = foeAimX(f); aim.y = foeAimY(f); aim.z = FOE_Z + 0.08; aim.foe = best; }
+        else { const f = foes[best]; aim.x = foeAimX(f); aim.y = foeAimY(f) + Math.max(0, UP_Y - f.y); aim.z = FOE_Z + 0.08; aim.foe = best; }      // where the kid will be when the ball gets there
       }
       function wiggleDuck() { duckBox.animate && duckBox.animate([{ transform: "scale(1)" }, { transform: "scale(1.14) rotate(-6deg)" }, { transform: "scale(1.1) rotate(6deg)" }, { transform: "scale(1)" }], { duration: 480 }); }
       function upgradeBlockAt(c, r, quiet) {
@@ -839,6 +873,20 @@
         for (const c of order) { const col = mine.cols[c]; for (let r = col.length - 1; r >= 0; r--) if (col[r] === mine.hp) return upgradeBlockAt(c, r, false); }
         return false;
       }
+      function giveMega() {
+        if (guard >= RULES.blocksPerMega) guard = 0;
+        megaReady = true; sfx("sparkle");
+        stickerAt("⭐ MEGA SNOWBALL!", W() / 2, H() * 0.24, GOLD, 1.05, -4);
+      }
+      function onBlocked(x, y, z) {
+        blocked++;
+        if (!calm && guard < RULES.blocksPerMega) {
+          guard++; floatText(`Blocked! ${guard}/${RULES.blocksPerMega}`, x, y + 0.9, z, "#88ebff", 0.95);
+          if (guard >= RULES.blocksPerMega && !megaReady) giveMega();      // with a Mega in hand the full meter waits
+          chips(); popChip("guard");
+        }
+        report("blocked");
+      }
       function hitDecoy(x, y, z) {
         decoy.st = "hit"; decoy.t = 1.05; decoy.kb = 1; decoy.spin = 0;
         targetsHit++; bonusPts += 2; ctx.pickup("decoy");
@@ -853,8 +901,7 @@
         streak++; if (streak > bestStreak) bestStreak = streak;
         if (streak >= 2 && A.sfx && A.sfx.combo) try { A.sfx.combo(streak); } catch (e) { /* audio optional */ }
         if (streak > 0 && streak % 3 === 0) {
-          megaReady = true; sfx("sparkle");
-          stickerAt("⭐ MEGA SNOWBALL!", W() / 2, H() * 0.24, GOLD, 1.05, -4);
+          if (!megaReady) giveMega();
           if (SD.Ach && SD.Ach.track) try { SD.Ach.track("snowball_win", { hits, bonusPts, streak, bestStreak, won: false }); } catch (e) {}
         }
         if (isMega) {
@@ -894,7 +941,12 @@
         taken++; sfx("splat"); sfx("bump"); kid.react("oops");
         burst(x, y, z, 16, 1.8, -0.5); ring(x, y, z, 10, 2.4, false);
         for (let i = 0; i < foes.length; i++) { const o = foes[i]; if (o.st === "up" && !o.k.act) o.k.react("wave"); }   // friendly: they laugh and wave
-        const p = toScreen(x, y, z); showSplat(p.x, p.y); report("hitMe");
+        const p = toScreen(x, y, z); showSplat(p.x, p.y);
+        if (!calm) {
+          if (snowyT <= 0) { snowyT = RULES.shakeOff; floatText("Brrr! Shake it off!", px, 2.9, KID_Z, "#ffffff", 0.95); }   // a second hit does not make it longer
+          streak = 0; chips();
+        }
+        report("hitMe");
       }
       function chipBlock(f, c, x, y, z, dirZ, dmg) {
         if (c < 0 || c >= COLS) return;
@@ -976,7 +1028,7 @@
             const front = WALL_Z - 0.42;
             if (pz < front && z >= front) {
               const c = colAt(x), h = wallH(mine, x), shield = ducking && wallOK && Math.abs(x - px) < 0.95;
-              if (y < h || shield) { chipBlock(mine, shield ? myCol : c, x, Math.min(y, h), front, -1, 1); if (shield) { blocked++; report("blocked"); } kill = true; }
+              if (y < h || shield) { chipBlock(mine, shield ? myCol : c, x, Math.min(y, h), front, -1, 1); if (shield) onBlocked(x, y, front); kill = true; }
             }
             if (!kill && pz < KID_Z && z >= KID_Z && phase === "fight" && Math.abs(x - px) < 0.68 && y > 0.2 && y < (ducking ? 1.45 : 2.75)) { playerHit(x, y, z); kill = true; }
             if (!kill && z > 14) kill = true;
@@ -1179,15 +1231,22 @@
       /* ---------- input ---------- */
       const onKey = (e) => {
         const down = e.type === "keydown", k = e.key;
-        if (k === "ArrowLeft" || k === "a" || k === "A") { keys.l = down; e.preventDefault(); }
+        const arrow = { ArrowLeft: "al", ArrowRight: "ar", ArrowUp: "au", ArrowDown: "ad" }[k];
+        if (arrow && !selfAim) { keys[arrow] = down; if (down && phase === "fight") spot.on = true; e.preventDefault(); }
+        else if (k === "ArrowLeft" || k === "a" || k === "A") { keys.l = down; e.preventDefault(); }
         else if (k === "ArrowRight" || k === "d" || k === "D") { keys.r = down; e.preventDefault(); }
         else if (k === "ArrowDown" || k === "s" || k === "S") { keys.duck = down; e.preventDefault(); }
         else if ((k === " " || k === "ArrowUp" || k === "w" || k === "W") && down && !e.repeat) {
           e.preventDefault();
-          if (phase === "fight") { autoAim(); requestThrow(); } else if (phase === "build" && k === " ") finishBuild();
+          if (phase === "fight" && selfAim) requestThrow(true);
+          else if (phase === "fight") {
+            if (spot.x < 0 && !toldAim) { toldAim = true; hint("Aim with the arrow keys!", true); }
+            aimAtSpot(); requestThrow();
+          } else if (phase === "build" && k === " ") finishBuild();
         }
       };
-      const onBlur = () => { keys.l = keys.r = keys.duck = false; btnDuck = false; };
+      const letGo = () => { for (const k in keys) keys[k] = false; btnDuck = false; };
+      const onBlur = letGo;
       window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKey); window.addEventListener("blur", onBlur);
       const duckOn = (e) => { e.preventDefault(); A.unlock(); btnDuck = true; try { duckBtn.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } };
       const duckOff = () => { btnDuck = false; };
@@ -1196,6 +1255,7 @@
       ctx.onPointer((e) => {
         if (phase === "build") { if (e.type === "down") tapBuild(e.x, e.y); return; }
         if (phase !== "fight" && phase !== "pre") { ptr = null; return; }
+        if (e.y <= H() * 0.8 && !(ptr && ptr.slide)) { setSpot(e.x, e.y); if (!selfAim) spot.on = false; }      // Space throws where the pointer was last
         if (e.type === "down") {
           if (e.y > H() * 0.8) ptr = { slide: true, x: e.x, px0: pxT };
           else { ptr = { slide: false }; aimAt(e); aim.show = 99; drawAim(); }
@@ -1219,20 +1279,20 @@
         if (!autoDuck && autoT <= 0) { autoT = U.rand(0.55, 1.0); autoAim(); if (aim.foe >= 0 || Math.random() < 0.3) { aim.y += U.rand(-0.3, 0.3); drawAim(); aim.show = 0; requestThrow(); } }
       }
       if (HOOK) {
-        const rc = new THREE.Raycaster(), ndc = new THREE.Vector2();
-        const fake = (x, y) => { ndc.set(x / W() * 2 - 1, -(y / H()) * 2 + 1); rc.setFromCamera(ndc, E.camera); return { x, y, ray: rc.ray }; };
         HOOK.api = {
           hitMe: () => playerHit(px, 1.9, KID_Z - 0.3),
           hitFoe: (i) => { aim.show = 0; const f = foes[i || 0]; f.st = "up"; f.y = UP_Y; f.k.root.visible = true; hitFoe(f, f.x, headY(f) - 0.3, FOE_Z + 0.3, false); onPlayerHitSuccess(false, f.x, headY(f) - 0.3, FOE_Z + 0.3, f, null, "hitFoe"); },
           decoyUp: () => { decoy.st = "up"; decoy.t = 6; decoy.y = UP_Y + 0.14; decoy.mesh.visible = true; },
           mega: (on) => { megaReady = on !== false; chips(); },
           aim: (x, y) => {
-            aimAt(fake(x, y)); aim.show = 99; aimBlend = 1;
+            aimAt(rayAt(x, y)); aim.show = 99; aimBlend = 1;
             packBall.visible = ammo > 0 && !megaReady && duckAmt < 0.35;
             if (packBall.visible) { packBallMat.color.setHex(0xf7fbff); packBall.scale.setScalar(0.80); }
             kid.update(0); drawAim(); return aim.foe;
           },
-          throwAt: (x, y) => { aimAt(fake(x, y)); drawAim(); aim.show = 0; requestThrow(); },
+          throwAt: (x, y) => { aimAt(rayAt(x, y)); drawAim(); aim.show = 0; requestThrow(); },
+          foeAt: (i) => { const f = foes[i]; if (f.st !== "up" || f.y < -0.5) return null; const p = toScreen(f.x, headY(f) - 0.3, FOE_Z); return { x: p.x, y: p.y }; },
+          spot: () => ({ x: spot.x * W(), y: spot.y * H(), foe: aim.foe, on: spot.on }),
           foeUp: (i) => { const f = foes[i || 0]; f.st = "up"; f.t = 6; f.thrown = true; f.wind = -1; },
           headPx: (i) => { const f = foes[i || 0], a = toScreen(f.x, headY(f) + 0.6 * FOE_S, FOE_Z).y, b = toScreen(f.x, headY(f) - 0.6 * FOE_S, FOE_Z).y; return Math.round(b - a); },
           ammo: (n) => { ammo = n; chips(); },
@@ -1252,6 +1312,9 @@
         const ox = px; px += (pxT - px) * Math.min(1, dt * (phase === "build" ? 6 : 9)); if (Math.abs(pxT - px) < 0.002) px = pxT;
         moveAmt += ((Math.abs(px - ox) > dt * 0.4 ? 1 : 0) - moveAmt) * Math.min(1, dt * 10);
         const ducking = isDucking();
+        if (phase === "fight") stepSpot(dt);
+        if (snowyT > 0) { snowyT -= dt; if (Math.random() < dt * (calmFx ? 6 : 24)) emit(puff, px + U.rand(-0.35, 0.35), U.rand(0.9, 1.9), kidZ - 0.2, U.rand(-1.6, 1.6), U.rand(0.6, 2), U.rand(-0.6, 0.6), 0.45); }
+        kid.root.rotation.z = snowyT > 0 && !calmFx ? Math.sin(snowyT * 34) * 0.09 : 0;
         duckAmt += ((ducking ? 1 : 0) - duckAmt) * Math.min(1, dt * 14);
         const aimingNow = aim.show > 0 && phase === "fight" && !ducking && duckAmt < 0.3 && throwQ < 0;
         aimBlend += ((aimingNow ? 1 : 0) - aimBlend) * Math.min(1, dt * 18);
@@ -1262,7 +1325,7 @@
         kid.root.position.x = px; kid.root.position.z = kidZ;
         if (!kid.act && throwQ < 0) kid.faceTo(phase === "build" ? (!near ? (pxT > px ? 1.75 : -1.75) : buildCrouch > 0.15 ? Math.PI : 0.3) : phase === "end" || duckAmt > 0.25 ? Math.atan2(cP.x - px, cP.z - KID_Z) : Math.PI);
         let fortPacking = false;
-        if (ducking && duckAmt > 0.7 && phase === "fight") {
+        if (ducking && duckAmt > 0.7 && phase === "fight" && snowyT <= 0) {
           if (ammo < AMMO_MAX) {
             fortPackT = 0; packT += dt;
             if (packT >= PACK_S) {
@@ -1320,9 +1383,9 @@
           }
         }
         if (throwA >= 0) { throwA += dt; if (throwA > 0.45) throwA = -1; }
-        if (queued && cd <= 0 && throwQ < 0) { if (phase === "fight" && ammo > 0 && !isDucking()) doThrow(); else queued = false; }
+        if (queued && cd <= 0 && throwQ < 0 && snowyT <= 0) { if (phase === "fight" && ammo > 0 && !isDucking()) doThrow(); else queued = false; }
         // aim visuals: reticle (gold + pulse when locked on a kid, white ghost otherwise), bold arc dots anchored at handPos
-        if (aim.show > 0 && throwQ < 0 && !playerBallInAir) {
+        if (aim.show > 0 && throwQ < 0 && (!playerBallInAir || spot.on)) {
           aim.show -= dt; ret.visible = arc.visible = true;
           drawAim();
           aim.lockP = Math.max(0, aim.lockP - rdt * 5);
@@ -1402,7 +1465,7 @@
       function endRound() {
         const bn = document.getElementById("banner");
         if (bn) { bn.style.transition = ""; bn.style.opacity = ""; }
-        sfx("buzzer"); kid.react("cheer"); ptr = null; aim.show = 0; keys.duck = false; btnDuck = false;
+        sfx("buzzer"); kid.react("cheer"); ptr = null; aim.show = 0; spot.on = false; snowyT = 0; letGo();
         megaAura.visible = false; megaGlow.visible = false; megaRing.visible = false; decoy.st = "down"; decoy.t = 99;
         for (let i = 0; i < foes.length; i++) { const f = foes[i]; f.st = "up"; f.t = 1.6; f.thrown = true; f.wind = -1; f.k.react(i === 1 ? "wave" : "cheer"); }
       }
@@ -1416,17 +1479,17 @@
         ctx.banner("Great fort!", 2000, extra ? "We packed your last blocks for you. Great fort!" : true);
         await wait(1.8);
         duckBox.style.display = "block";
-        ctx.banner(calm ? "Tap a kid to throw!" : "Tap to throw! Duck to hide.", 4000, calm ? "Tap a kid to throw! The other kids won't throw back." : "Tap to throw! Hold Duck to hide and make snowballs.");
+        ctx.banner(calm ? "Tap a kid to throw!" : "Tap to throw! Duck to hide.", 4000, calm ? "Tap a kid to throw! The other kids won't throw back." : `Tap to throw! Hold Duck to hide and make snowballs. Block ${RULES.blocksPerMega} snowballs for a Mega Snowball!`);
         await wait(3.8);
         await countdown();
         await fight(ROUND1, false);
         endRound();
-        ctx.banner("Time’s up! Question break!", 2600, "Time's up! Question break! Every right answer adds 20 seconds to the bonus round.");
+        ctx.banner("Time’s up! Question break!", 2600, "Time's up! Question break! The more you get right, the longer the bonus round.");
         await wait(2.8);
         duckBox.style.display = "none"; phase = "quiz"; chipMode = ""; ctx.chips(null); report("quiz");
         const r = await ctx.ask({ count: QN, retry: false });
         correct = r.correct || 0; total = r.total || 0;
-        bonusSecs = bonusSeconds(correct); ammo = AMMO_MAX; lastAmmo = AMMO_MAX; timeLeft = bonusSecs; bonus = true; phase = "pre"; chips(); report("bonus");
+        bonusSecs = bonusSeconds(total ? correct / total : 0); ammo = AMMO_MAX; lastAmmo = AMMO_MAX; timeLeft = bonusSecs; bonus = true; phase = "pre"; chips(); report("bonus");
         bonusGlow.style.display = "block";
         const fixed = repairFort(correct);
         ctx.banner(`${correct} right! ${bonusSecs} bonus seconds!`, 3200, `${correct} right! Bonus round: ${bonusSecs} seconds!`);
@@ -1470,7 +1533,7 @@
         els.forEach((d) => d.remove());
         kid.poseHook = null; kid.act = null; kid.root.position.y = 0; kid.root.scale.set(1, 1, 1);
         E.camera.fov = fov0; E.camera.updateProjectionMatrix();
-        E.snowAt(0, 0);
+        kid.root.rotation.z = 0; E.snowAt(0, 0);
       };
       return flow();
     },

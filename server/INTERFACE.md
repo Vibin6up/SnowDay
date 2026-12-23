@@ -9,7 +9,7 @@ One function: `send({ method, path, body })` resolves to `{ status, body }`. It 
 
 | Caller | Its one adapter file | Back ends |
 |---|---|---|
-| Dashboard | `teach/js/backend.js` | `teach/js/backends/http.js` (server), `sample.js` (made-up data) |
+| Dashboard | `teach/js/backend.js` | `teach/js/backends/http.js` (server), `sample.js` (made-up data); `teach/tour/backend.js` (the guided tour: made-up classes, the adult's own account from the server) |
 | Game | `js/core/net.js` (`SD.Net`), built by P-09 | the server; later a local one |
 
 Screens call named functions of the adapter, such as `api.health()`. They never call `fetch` and never build a path.
@@ -63,6 +63,8 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `POST /teacher/classes/{cid}/students/{sid}/remove` | class, not a viewer | `{}` | `{student}`. The child is signed out everywhere. Also the "no" to a request, which signs nobody out. `409 not_in_class` |
 | `POST /teacher/classes/{cid}/students/{sid}/move` | class, not a viewer | `{to_class}`, another class of the caller | `{student}`, as in the new class. `409 class_full`, `not_in_class`, `403 owner_must_move` |
 | `POST /auth/test` | none | `{google_id, keep?}`, such as `seed-teacher-1` | As a sign-in. **Local copy only**: elsewhere the address does not exist. See below |
+| `GET /me/tour` | teacher, parent, owner | | `{offered, done: [chapter]}`: what this adult has seen of the dashboard's guided tour, on any computer. Also while waiting for approval |
+| `PUT /me/tour` | teacher, parent, owner | `{done?: [chapter], clear?: true}` | As `GET`. Adds ticks; `clear` takes all of them away first. Any call, also `{}`, sets `offered` for good: the page sends `{}` before the tour opens by itself on the first visit, and opens it only after a good reply. Chapters: `start`, `class`, `students`, `child`, `settings`, `help` (the list in `src/Tour/TourCalls.php` and in `teach/tour/steps.js` must be the same) |
 
 <!-- P-16: start -->
 ## Approving adults, and the owner's controls
