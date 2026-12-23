@@ -148,6 +148,7 @@ awk '{{ print }} /^CREATE TABLE/ && ++n == 26 {{ fflush(); system("sleep 1; touc
     def cut(how):
         if os.path.exists(f"{slow}/there"): os.remove(f"{slow}/there")
         p = subprocess.Popen(["bash", f"{SERVER}/bin/restore.sh", file, "snowday_local", "--yes"], env={**os.environ, "SNOWDAY_CONFIG": f"{home}/config.php", "PATH": f"{slow}:{os.environ['PATH']}"}, start_new_session=True,
+                             preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_DFL),      # under nohup it would be deaf to it
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True)
         until = time.time() + 100
         while time.time() < until and p.poll() is None and not os.path.exists(f"{slow}/there"): time.sleep(0.05)
