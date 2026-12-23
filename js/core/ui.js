@@ -1775,18 +1775,19 @@
     modal.hidden = false; grid.scrollTop = 0; grid.firstChild.focus();
     A.say(`Your yard is full. Pick a spot to swap for ${it.name}.`, true);
   }
-  /** Children who bought a decoration while the shop could not place it: tell them once, with one button. The coins stay as they are. */
-  /* Resolves true when it was placed. */
+  /** Children who bought decorations while the shop could not place them: tell them once, with one button that places all there is
+      room for. The coins stay as they are. Resolves true when something was placed. */
   UI.offerWaitingDeco = async function (p) {
-    const seen = p && p.townSeen, S = SD.save;
-    if (!seen || seen.deco || !yardSpots().some((sp) => getYardSpotVal(sp.id, p) === "none")) return false;
-    const it = (getPorchCatalog().yard || []).find((x) => x.id !== "none" && (x.price > 0 || x.secretReward) && !isYardItemEquipped(x.id, p) &&
-      ["porch:yard:", "yard:", "porch:yardProp:"].some((k) => S.owns(k + x.id, p)));
-    if (!it) return false;
+    const seen = p && p.townSeen, S = SD.save, room = yardSpots().filter((sp) => getYardSpotVal(sp.id, p) === "none").length;
+    if (!seen || seen.deco || !room) return false;
+    const its = (getPorchCatalog().yard || []).filter((x) => x.id !== "none" && (x.price > 0 || x.secretReward) && !isYardItemEquipped(x.id, p) &&
+      ["porch:yard:", "yard:", "porch:yardProp:"].some((k) => S.owns(k + x.id, p))).slice(0, room);
+    if (!its.length) return false;
     seen.deco = 1; S.persist();
-    const text = `${it.name} is ready for your yard.`; A.say(`You have a decoration waiting! ${text}`, true);
-    const yes = await UI.confirm("You have a decoration waiting!", text, "Place it!", { no: "Not now", kind: "green", pic: `<span style="font-size:2.6rem;line-height:1">${esc(it.icon || "🎁")}</span>` });
-    if (yes) placeYardItem(it, p);
+    const one = its.length === 1, head = one ? "You have a decoration waiting!" : "You have decorations waiting!", text = one ? `${its[0].name} is ready for your yard.` : `${its.length} decorations are ready for your yard.`;
+    A.say(`${head} ${text}`, true);
+    const yes = await UI.confirm(head, text, one ? "Place it!" : "Place them!", { no: "Not now", kind: "green", pic: `<span style="font-size:2.6rem;line-height:1">${its.map((x) => esc(x.icon || "🎁")).join("")}</span>` });
+    if (yes) its.forEach((it) => placeYardItem(it, p));
     return yes;
   };
 

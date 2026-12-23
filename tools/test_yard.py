@@ -276,6 +276,9 @@ class Test:
         self.ok(self.js("[SD.save.player.coins,Object.values(SD.save.player.porch.spots).includes('inf_snowman')]") == [405, True], "Place: it stands in the yard, no coins change")
         self.js("SD.save.setYardSpot('lawnLeft','none');['porchLeft','porchRight','lawnCenter','lawnRight'].forEach(k=>SD.save.setYardSpot(k,'none'));window.__old=1;location.reload();0")
         self.need("!window.__old", "a fresh page"); self.town(); time.sleep(4); self.ok(self.js("document.getElementById('confirm').hidden"), "said once: not again after it was put away")
+        self.open(owned=["porch:yard:inf_snowman", "yard:snowdog"], porch={"spots": {**NONE, "porchLeft": "mini_pine", "lawnLeft": "mini_pine"}}, townSeen={"cocoa": 1})
+        self.need("!document.getElementById('confirm').hidden", "the news that two decorations wait", 20); self.click("#cfYes"); time.sleep(0.4)
+        self.ok(self.js("Object.values(SD.save.player.porch.spots).filter(x=>x!=='none').sort().join()") == "inf_snowman,mini_pine,mini_pine,snowdog", "two at once, and nothing else is moved")
 
     def cost(self):
         print("\nWhat a full yard costs", flush=True)
