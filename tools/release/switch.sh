@@ -92,7 +92,7 @@ case ${1:-} in
     say "release $N is installed. It is not live yet." ;;
   migrate)
     name_of_upload; ready "$N"
-    php "$APP/snowday-app-$N/bin/migrate.php"; php "$APP/snowday-app-$N/bin/guards.php" ;;
+    php "$APP/snowday-run.php" "$N" migrate; php "$APP/snowday-run.php" "$N" guards ;;
   live)
     name_of_upload; ready "$N"; old=$(live_name)
     if [ "$old" = "$N" ]; then say "release $N is live already."; exit 0; fi
