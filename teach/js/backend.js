@@ -66,7 +66,6 @@ export function createApi(backend, hooks) {
     logout: () => send("POST", "/auth/logout", {}),
     forget: () => { csrf = user = ""; },
 
-    tour: (method, body) => send(method, "/me/tour", body),
     standing: () => call("GET", "/teacher/approval"),
     redeem: (code) => call("POST", "/teacher/redeem-code", { code }),
     iAmStudent: (code) => call("POST", "/me/class/join", { code, i_am_student: true }),
@@ -92,15 +91,12 @@ export function createApi(backend, hooks) {
     changeChild: (cid, sid, body) => call("PATCH", at(cid, sid) + "/settings", body),
     clearChild: (cid, sid) => call("DELETE", at(cid, sid) + "/settings", {}),
     /** Named calls from other files (owner-api.js). */
-    more: (make) => make(call)
+    more: (make) => make(call, send)
   };
 }
 
 /** The real server, or made-up data with /teach/?backend=sample (no server needed). */
-const query = new URLSearchParams(location.search);
-export const isTour = query.has("tour");
-export const isSample = isTour || query.get("backend") === "sample";
+export const isSample = /[?&](tour|backend=sample)\b/.test(location.search);
 export async function pickBackend() {
-  if (isTour) return (await import("../tour/backend.js")).tourBackend();
   return isSample ? (await import("./backends/sample.js")).sampleBackend() : httpBackend();
 }

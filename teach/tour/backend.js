@@ -3,6 +3,7 @@
    adult who is signed in; every other call is answered here from memory, and one it does not know is refused. So nothing done
    in the tour can reach a real class, and leaving the page is what removes the sample. */
 import { httpBackend } from "../js/backends/http.js";
+import { S } from "../js/state.js";
 import { LIST, SKILLS } from "./sample-settings.js";
 
 const REAL = new Set(["GET /bootstrap", "GET /me", "GET /me/tour", "PUT /me/tour", "POST /auth/nonce", "POST /auth/google", "POST /auth/test", "POST /auth/role", "POST /auth/cancel", "POST /auth/logout"]);
@@ -126,6 +127,9 @@ function answer(method, path, body = {}) {
 }
 
 export function tourBackend() {
+  // Nothing chosen in here, such as "Hide names", is kept in the browser, and the made-up names are never hidden from the start.
+  Storage.prototype.setItem = () => {};
+  S.hide = false;
   const server = httpBackend();
   /** In here a waiting adult sees the classes too. What the server allows them does not change by it. */
   const meet = (me) => {

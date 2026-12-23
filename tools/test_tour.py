@@ -100,7 +100,7 @@ def names():
     code = "import('./teach/tour/steps.js').then(m=>console.log(JSON.stringify(m.CHAPTERS)))"
     chapters = json.loads(subprocess.run(["node", "--no-warnings", "--input-type=module", "-e", code], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
     pages = "".join(open(os.path.join(d, f), encoding="utf-8").read() for d in (os.path.join(ROOT, "teach/js"), os.path.join(ROOT, "teach/tour")) for f in sorted(os.listdir(d)) if f.endswith(".js") and f != "steps.js")
-    there = set(re.findall(r'(?:data-)?tour="([\w-]+)"', pages)) | {"skills-math", "skills-ela"} | {"set-" + k for k in re.findall(r'"key":"(\w+)"', open(DATA, encoding="utf-8").read())}
+    there = set(re.findall(r'data-tour="([\w-]+)"', pages)) | {"skills-math", "skills-ela"} | {"set-" + k for k in re.findall(r'"key":"(\w+)"', open(DATA, encoding="utf-8").read())}
     lost = [f"chapter {c['id']}, step {i + 1} “{s['title'] if isinstance(s['title'], str) else s['title'][0]}” points at data-tour=\"{s[what]}\"" for c in chapters for i, s in enumerate(c["steps"]) for what in ("on", "first") if s.get(what) and s[what] not in there]
     ok(not lost, f"every step names a control that some page has" if not lost else "no page has this control any more. Put the name back on it, or change teach/tour/steps.js:\n      " + "\n      ".join(lost))
 

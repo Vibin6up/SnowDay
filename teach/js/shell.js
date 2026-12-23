@@ -11,12 +11,13 @@ const ShowBig = lazy(() => withLooks(import("./big.js")).then((m) => m.ShowBig))
 const Tour = lazy(() => import("../tour/home.js").then((m) => m.Tour));
 const ClassPage = lazy(() => import("./classpage.js").then((m) => m.ClassPage));
 
+const where = () => (location.hash === "#/tour" ? { page: "tour" } : route());
 export function Shell() {
-  const s = useS(), [at, setAt] = useState(route()), [lost, setLost] = useState(null);
+  const s = useS(), [at, setAt] = useState(where()), [lost, setLost] = useState(null);
   const load = () => { setLost(null); return loadClasses().catch((e) => { if (S.me) setLost(e); }); };
   useEffect(() => {
     load();
-    const turn = () => { const to = route(); set({ child: null, big: null }); setAt(to); scrollTo(0, 0); setTimeout(() => { const m = document.getElementById("main"); if (m && !document.querySelector("dialog[open]")) m.focus({ preventScroll: true }); }); };
+    const turn = () => { const to = where(); set({ child: null, big: null }); setAt(to); scrollTo(0, 0); setTimeout(() => { const m = document.getElementById("main"); if (m && !document.querySelector("dialog[open]")) m.focus({ preventScroll: true }); }); };
     addEventListener("hashchange", turn);
     return () => removeEventListener("hashchange", turn);
   }, []);
@@ -33,8 +34,8 @@ export function Shell() {
         ${mine.length > 0 && html`<label class="jump" data-tour="class-list"><span class="sr">Go to a class</span><select value=${at.cid || ""} onChange=${(e) => go(e.currentTarget.value ? "/c/" + e.currentTarget.value : "/")}>
           <option value="">My classes</option>${mine.map((c) => html`<option key=${c.id} value=${c.id}>${c.name}</option>`)}</select></label>`}
         <span class="grow"></span><${Button} kind="quiet" data-tour="hide-names" icon=${s.hide ? "eyeoff" : "eye"} aria-pressed=${String(s.hide)} cls=${s.hide ? "on" : ""} onClick=${() => (s.hide ? showNames() : hideNames())}><span class="lbl">${s.hide ? "Names hidden" : "Hide names"}</span></${Button}>
-        <${Menu} key=${s.naps} label="Your account" tour="account" icon="people" text=${html`<span class="lbl clip">${s.me.user.display_name}</span>`} items=${[
-          owner && { label: "Owner", icon: "key", run: () => location.assign("owner/index.html") }, { label: "Open the game", icon: "play", run: () => open("/", "_blank", "noopener") }, { label: "Tour", icon: "info", run: () => go("/tour") }, { label: "Privacy", icon: "lock", run: () => open("/legal/privacy.html", "_blank", "noopener") }, { label: "Sign out", icon: "out", run: signOut }]} /></header>
+        <span data-tour="account"><${Menu} key=${s.naps} label="Your account" icon="people" text=${html`<span class="lbl clip">${s.me.user.display_name}</span>`} items=${[
+          owner && { label: "Owner", icon: "key", run: () => location.assign("owner/index.html") }, { label: "Open the game", icon: "play", run: () => open("/", "_blank", "noopener") }, { label: "Tour", icon: "info", run: () => go("/tour") }, { label: "Privacy", icon: "lock", run: () => open("/legal/privacy.html", "_blank", "noopener") }, { label: "Sign out", icon: "out", run: signOut }]} /></span></header>
       ${isSample && html`<p class="strip"><b>Sample</b> This is a made-up class with made-up names. Nothing here is saved.</p>`}
       ${!s.online && html`<p class="strip bad" role="alert"><${Icon} n="alert" />No connection. What you see may be old, and changes are not saved.</p>`}
       ${s.idle && html`<div class="strip" role="status"><${Icon} n="eyeoff" /><span>Names were covered because nobody used this page for 20 minutes.</span><${Button} onClick=${showNames}>Show names</${Button}></div>`}

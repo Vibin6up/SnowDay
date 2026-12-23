@@ -26,7 +26,8 @@ async function boot() {
 
 /** An adult's first visit opens the tour. Marked as shown first, so that it can never come back by itself. */
 async function firstVisit(id) {
-  try { if (!(await api.tour("GET")).offered && (await api.tour("PUT", {})) && S.me?.user.id === id) location.assign("?tour=start"); } catch { /* next visit */ }
+  const tour = (...a) => api.more((_, send) => send(a[0], "/me/tour", a[1]));
+  try { if (!(await tour("GET")).offered && (await tour("PUT", {})) && S.me?.user.id === id) location.assign("?tour=start"); } catch { /* next visit */ }
 }
 
 function App() {

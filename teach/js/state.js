@@ -1,6 +1,6 @@
 /* What the page knows, in memory only: nothing about students is ever put in the browser's storage. */
 import { useEffect, useState } from "./vendor/hooks.js";
-import { createApi, isTour, pickBackend } from "./backend.js";
+import { createApi, pickBackend } from "./backend.js";
 
 const EMPTY = {
   me: null, standing: null, classes: null,     // classes: the reply of GET /teacher/classes
@@ -89,7 +89,7 @@ if (tabs) tabs.onmessage = ({ data }) => { if (!S.me) return; if (data === "out"
 document.addEventListener("visibilitychange", () => { if (!document.hidden) look(); });
 
 // ---------- names on a projector ----------
-const remember = () => { if (!isTour) try { localStorage.setItem(PREF, JSON.stringify({ hide: S.hide })); } catch { /* storage switched off */ } };
+const remember = () => { try { localStorage.setItem(PREF, JSON.stringify({ hide: S.hide })); } catch { /* storage switched off */ } };
 /** Covers every name. "Show big" stays up: it never holds one, and it stands on the board while children join. Other windows, menus, the private panels and half-typed boxes all close, because any of them may hold one. */
 export function hideNames(idle = false) {
   dropToasts();
@@ -106,7 +106,7 @@ export async function showNames() {
   set({ hide: false, idle: false });
   remember();
 }
-if (!isTour) try { S.hide = JSON.parse(localStorage.getItem(PREF) || "{}").hide === true; } catch { /* nothing kept */ }
+try { S.hide = JSON.parse(localStorage.getItem(PREF) || "{}").hide === true; } catch { /* nothing kept */ }
 
 /** The name to show, or "Student 4" while names are hidden. The number stays the same while the page is open. */
 export function nameOf(s) {
@@ -182,11 +182,11 @@ export function oops(e, retry) {
   toast(sayError(e), { kind: "bad", action: retry && (e.status === 0 || e.status >= 500) ? { label: "Try again", run: retry } : null });
 }
 
-// ---------- addresses: #/ , #/new , #/c/<class id>[/start|/settings|/setup] , #/tour ----------
+// ---------- addresses: #/ , #/new , #/c/<class id>[/start|/settings|/setup] ----------
 export function route() {
   const [a, b, c] = location.hash.replace(/^#\/?/, "").split("/");
   if (a === "c" && b && c === "start") return { page: "start", cid: b };
-  return a === "c" && b ? { page: "class", cid: b, tab: c === "settings" || c === "setup" ? c : "students" } : { page: a === "new" || a === "tour" ? a : "home" };
+  return a === "c" && b ? { page: "class", cid: b, tab: c === "settings" || c === "setup" ? c : "students" } : { page: a === "new" ? "new" : "home" };
 }
 export const go = (hash) => { location.hash = hash; };
 

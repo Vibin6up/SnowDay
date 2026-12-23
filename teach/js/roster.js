@@ -61,7 +61,7 @@ export function Roster({ canEdit, onBig }) {
             ${x.own_settings > 0 && html`<span class="own" data-tour="own-mark" title="Settings of their own. Open the private panel to see them."><${Mark} label=${plural(x.own_settings, "own setting")} /><span aria-hidden="true">${x.own_settings}</span></span>`}</button>
             ${!s.hide && twice.has(x.display_name.toLowerCase()) && html`<small class="warn">Same name as another student</small>`}${cards && cards.badge(x)}</th>
           <td data-l="Grade Level">Grade ${x.appearance_grade}</td>${live ? LIVE.map(([k, t]) => html`<td key=${k} data-l=${t}>${f[k] ?? "–"}</td>`) : html`<td class="soon" aria-hidden="true">–</td>`}<td data-l="Last played" data-tour="last-played">${lastDay(f.last || x.last_active_day, info.tz)}</td>
-          <td class="more"><${Menu} tour="student-menu" label=${`More for ${n}`} items=${menu(x)} /></td></tr>`; })}</tbody></table>`}</section>`}
+          <td class="more" data-tour="student-menu"><${Menu} label=${`More for ${n}`} items=${menu(x)} /></td></tr>`; })}</tbody></table>`}</section>`}
     ${s.child && html`<${StudentPanel} key=${s.child.sid} canEdit=${canEdit} cards=${cards} />`}
     ${Ask && html`<${Ask} x=${ask[1]} onClose=${() => setAsk(null)} />`}`;
 }
