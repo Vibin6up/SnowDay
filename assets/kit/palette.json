@@ -1,0 +1,539 @@
+{
+ "version": 1,
+ "roles": {
+  "snow_lit": "#EEF4FB",
+  "snow_shade": "#B9CDEB",
+  "snow_deep": "#8FA9D6",
+  "snow_warm": "#FFF3E4",
+  "pine": "#1F5A48",
+  "pine_light": "#3E8A62",
+  "pine_frost": "#7FB8A0",
+  "bark": "#5E4634",
+  "berry": "#C1443F",
+  "timber": "#8A5A3A",
+  "timber_light": "#B07A4E",
+  "timber_dark": "#5C3A28",
+  "barn_red": "#C1443F",
+  "roof_slate": "#4B5A80",
+  "stone": "#8C93A8",
+  "plaster": "#F1E2C6",
+  "iron": "#2D3556",
+  "iron_light": "#55608A",
+  "brass": "#D9A441",
+  "tin": "#B8C4D6",
+  "ink": "#2B2440",
+  "window_glow": "#FFC766",
+  "flame": "#FFE29A",
+  "ember": "#FF9A4A",
+  "ice": "#BFE6F5",
+  "ice_deep": "#7FC4E0",
+  "carrot": "#F08A3C",
+  "coal": "#3A3340",
+  "teal": "#3FA7A0",
+  "gold": "#FFC54D",
+  "plum": "#8E5BD0",
+  "sky_blue": "#4C7FD0",
+  "rose": "#F25C9A",
+  "leaf": "#5DB06A",
+  "cream": "#FFF0D8",
+  "night_blue": "#1B2A5C",
+  "night_violet": "#4A3C8C",
+  "aurora_green": "#5DF2B4",
+  "aurora_violet": "#B46BFF",
+  "eye_white": "#F6F1EA",
+  "pupil": "#1E1820",
+  "tooth": "#FBF6EC",
+  "mouth": "#7A2E3A",
+  "tongue": "#E0707A"
+ },
+ "slots": [
+  {
+   "id": 0,
+   "name": "fixed",
+   "default": null,
+   "use": "colour baked in the vertex; cannot be recoloured"
+  },
+  {
+   "id": 1,
+   "name": "skin",
+   "default": "#D8A072",
+   "use": "skin"
+  },
+  {
+   "id": 2,
+   "name": "skin_warm",
+   "default": "#C97862",
+   "use": "lips, cheek blush, ear and nose warmth: derived from skin by skin_warm()"
+  },
+  {
+   "id": 3,
+   "name": "hair",
+   "default": "#3D2717",
+   "use": "hair, brows, lashes"
+  },
+  {
+   "id": 4,
+   "name": "hair_light",
+   "default": "#6B4630",
+   "use": "hair highlight and tips: derived from hair by hair_light()"
+  },
+  {
+   "id": 5,
+   "name": "eye",
+   "default": "#5A3620",
+   "use": "iris"
+  },
+  {
+   "id": 6,
+   "name": "main",
+   "default": "#E4574F",
+   "use": "coat body; a pet's coat; a house's wall; a ride's body"
+  },
+  {
+   "id": 7,
+   "name": "trim",
+   "default": "#FFC54D",
+   "use": "coat trim; a pet's belly and muzzle; a house's trim; a ride's stripe"
+  },
+  {
+   "id": 8,
+   "name": "legs",
+   "default": "#3B5B9A",
+   "use": "trousers; a house's roof"
+  },
+  {
+   "id": 9,
+   "name": "boot",
+   "default": "#8A5A3A",
+   "use": "boots; a ride's seat"
+  },
+  {
+   "id": 10,
+   "name": "mitten",
+   "default": "#FFC54D",
+   "use": "mittens"
+  },
+  {
+   "id": 11,
+   "name": "hat",
+   "default": "#3FA7A0",
+   "use": "hat body; headphone cups"
+  },
+  {
+   "id": 12,
+   "name": "hat2",
+   "default": "#FFF0D8",
+   "use": "hat cuff, pom, band"
+  },
+  {
+   "id": 13,
+   "name": "accent",
+   "default": "#8E5BD0",
+   "use": "scarf, pack, pet collar, device colour, a house's door"
+  },
+  {
+   "id": 14,
+   "name": "metal",
+   "default": "#B8C4D6",
+   "use": "frames, runners, buckles"
+  },
+  {
+   "id": 15,
+   "name": "fluff",
+   "default": "#FFF3E4",
+   "use": "fur trim, fleece, snow-white cloth"
+  }
+ ],
+ "skin_tones": [
+  {
+   "skin": "#FDE3CF",
+   "skin_warm": "#D09590"
+  },
+  {
+   "skin": "#F5CFB0",
+   "skin_warm": "#CC8A7F"
+  },
+  {
+   "skin": "#E9B98E",
+   "skin_warm": "#C67F6E"
+  },
+  {
+   "skin": "#D8A072",
+   "skin_warm": "#BD725F"
+  },
+  {
+   "skin": "#C2865A",
+   "skin_warm": "#B16453"
+  },
+  {
+   "skin": "#A56A42",
+   "skin_warm": "#C36754"
+  },
+  {
+   "skin": "#87512F",
+   "skin_warm": "#B05748"
+  },
+  {
+   "skin": "#663C22",
+   "skin_warm": "#9B4A40"
+  }
+ ],
+ "hair_colours": [
+  {
+   "hair": "#2A1E17",
+   "hair_light": "#583F2F"
+  },
+  {
+   "hair": "#3D2717",
+   "hair_light": "#704A2F"
+  },
+  {
+   "hair": "#6E4123",
+   "hair_light": "#AD6B3E"
+  },
+  {
+   "hair": "#A8743F",
+   "hair_light": "#F6AA61"
+  },
+  {
+   "hair": "#E5C36E",
+   "hair_light": "#FFFF9B"
+  },
+  {
+   "hair": "#C4552B",
+   "hair_light": "#FF8448"
+  },
+  {
+   "hair": "#A3A8B3",
+   "hair_light": "#EFEBF2"
+  },
+  {
+   "hair": "#8A5CF0",
+   "hair_light": "#D08CFF"
+  },
+  {
+   "hair": "#3F8FE0",
+   "hair_light": "#72CCFF"
+  },
+  {
+   "hair": "#FF7AB8",
+   "hair_light": "#FFB2F8"
+  }
+ ],
+ "eye_colours": [
+  "#5A3620",
+  "#2E2019",
+  "#8A6A2A",
+  "#3F8A4A",
+  "#3F7FD0",
+  "#6E7A8C"
+ ],
+ "families": [
+  {
+   "id": 0,
+   "name": "clay",
+   "wrap": 0.35,
+   "spec": 0.06,
+   "gloss": 12,
+   "rim": 0.25,
+   "glow": 0,
+   "warm": 0,
+   "sparkle": 0,
+   "sheen": 0,
+   "rough": 0.8
+  },
+  {
+   "id": 1,
+   "name": "snow",
+   "wrap": 0.6,
+   "spec": 0.0,
+   "gloss": 1,
+   "rim": 0.35,
+   "glow": 0,
+   "warm": 0,
+   "sparkle": 1.0,
+   "sheen": 0,
+   "rough": 0.95
+  },
+  {
+   "id": 2,
+   "name": "wool",
+   "wrap": 0.55,
+   "spec": 0.0,
+   "gloss": 1,
+   "rim": 0.45,
+   "glow": 0,
+   "warm": 0,
+   "sparkle": 0,
+   "sheen": 0.5,
+   "rough": 1.0
+  },
+  {
+   "id": 3,
+   "name": "wood",
+   "wrap": 0.35,
+   "spec": 0.05,
+   "gloss": 10,
+   "rim": 0.2,
+   "glow": 0,
+   "warm": 0,
+   "sparkle": 0,
+   "sheen": 0,
+   "rough": 0.85
+  },
+  {
+   "id": 4,
+   "name": "metal",
+   "wrap": 0.15,
+   "spec": 0.55,
+   "gloss": 40,
+   "rim": 0.3,
+   "glow": 0,
+   "warm": 0,
+   "sparkle": 0,
+   "sheen": 0,
+   "rough": 0.35
+  },
+  {
+   "id": 5,
+   "name": "ice",
+   "wrap": 0.5,
+   "spec": 0.7,
+   "gloss": 60,
+   "rim": 0.8,
+   "glow": 0.1,
+   "warm": 0,
+   "sparkle": 0.6,
+   "sheen": 0,
+   "rough": 0.12
+  },
+  {
+   "id": 6,
+   "name": "glow",
+   "wrap": 1.0,
+   "spec": 0.0,
+   "gloss": 1,
+   "rim": 0.0,
+   "glow": 1.0,
+   "warm": 0,
+   "sparkle": 0,
+   "sheen": 0,
+   "rough": 0.6
+  },
+  {
+   "id": 7,
+   "name": "skin",
+   "wrap": 0.5,
+   "spec": 0.04,
+   "gloss": 14,
+   "rim": 0.3,
+   "glow": 0,
+   "warm": 1.0,
+   "sparkle": 0,
+   "sheen": 0,
+   "rough": 0.7
+  },
+  {
+   "id": 8,
+   "name": "hair",
+   "wrap": 0.4,
+   "spec": 0.0,
+   "gloss": 1,
+   "rim": 0.35,
+   "glow": 0,
+   "warm": 0,
+   "sparkle": 0,
+   "sheen": 1.0,
+   "rough": 0.65
+  },
+  {
+   "id": 9,
+   "name": "gloss",
+   "wrap": 0.3,
+   "spec": 0.9,
+   "gloss": 90,
+   "rim": 0.2,
+   "glow": 0,
+   "warm": 0,
+   "sparkle": 0,
+   "sheen": 0,
+   "rough": 0.08
+  },
+  {
+   "id": 10,
+   "name": "eye",
+   "wrap": 0.85,
+   "spec": 0.0,
+   "gloss": 1,
+   "rim": 0.0,
+   "glow": 0.5,
+   "warm": 0,
+   "sparkle": 0,
+   "sheen": 0,
+   "rough": 0.3
+  }
+ ],
+ "presets": {
+  "morning": {
+   "sun": [
+    0.55,
+    0.45,
+    0.7
+   ],
+   "lit": "#FFF1E0",
+   "shade": "#A9B8E6",
+   "rim": "#FFE6F0",
+   "rim2": "#FFE6F0",
+   "sky": [
+    "#7FA8E8",
+    "#F6C9C4",
+    "#FFE9D2"
+   ],
+   "fog": "#E9EAF6",
+   "fog_range": [
+    26,
+    90
+   ],
+   "glow": 1.05,
+   "lamp": "#FFC766",
+   "lamp_power": 0.35,
+   "ground": "#EEF4FB",
+   "ground_shade": "#B9CDEB"
+  },
+  "midday": {
+   "sun": [
+    -0.35,
+    0.85,
+    0.4
+   ],
+   "lit": "#FFFDF6",
+   "shade": "#B4C4EC",
+   "rim": "#EAF3FF",
+   "rim2": "#EAF3FF",
+   "sky": [
+    "#4F8FE6",
+    "#A9D0F5",
+    "#E6F1FB"
+   ],
+   "fog": "#E3EDF9",
+   "fog_range": [
+    30,
+    110
+   ],
+   "glow": 1.0,
+   "lamp": "#FFC766",
+   "lamp_power": 0.0,
+   "ground": "#EEF4FB",
+   "ground_shade": "#B9CDEB"
+  },
+  "golden": {
+   "sun": [
+    -0.6,
+    0.48,
+    0.64
+   ],
+   "lit": "#FFF0D6",
+   "shade": "#9FB0E2",
+   "rim": "#FFE3C2",
+   "rim2": "#FFE3C2",
+   "sky": [
+    "#5E86D8",
+    "#F3C7B0",
+    "#FFE4C4"
+   ],
+   "fog": "#F1E3E2",
+   "fog_range": [
+    26,
+    90
+   ],
+   "glow": 1.15,
+   "lamp": "#FFC766",
+   "lamp_power": 0.45,
+   "ground": "#F4F0EE",
+   "ground_shade": "#AFC0EA"
+  },
+  "twilight": {
+   "sun": [
+    -0.7,
+    0.25,
+    0.5
+   ],
+   "lit": "#E9C9DA",
+   "shade": "#6C72C0",
+   "rim": "#FFB48A",
+   "rim2": "#FFB48A",
+   "sky": [
+    "#2B3A86",
+    "#8A5FA8",
+    "#F2A68C"
+   ],
+   "fog": "#8E7FBC",
+   "fog_range": [
+    22,
+    80
+   ],
+   "glow": 1.45,
+   "lamp": "#FFC060",
+   "lamp_power": 1.0,
+   "ground": "#C9C4EE",
+   "ground_shade": "#7C82CE"
+  },
+  "aurora": {
+   "sun": [
+    0.35,
+    0.7,
+    0.45
+   ],
+   "lit": "#AEB9F4",
+   "shade": "#5856B6",
+   "rim": "#5DF2B4",
+   "rim2": "#B46BFF",
+   "sky": [
+    "#141C4A",
+    "#27307A",
+    "#3D4A9E"
+   ],
+   "fog": "#2E3A86",
+   "fog_range": [
+    20,
+    75
+   ],
+   "glow": 1.75,
+   "lamp": "#FFB24A",
+   "lamp_power": 1.35,
+   "ground": "#9CA6EE",
+   "ground_shade": "#5458B4"
+  },
+  "indoors": {
+   "sun": [
+    0.3,
+    0.75,
+    0.6
+   ],
+   "lit": "#FFE8C8",
+   "shade": "#B48A8C",
+   "rim": "#FFD9A0",
+   "rim2": "#FFD9A0",
+   "sky": [
+    "#6E4A3A",
+    "#8A5A3A",
+    "#B07A4E"
+   ],
+   "fog": "#5C3A28",
+   "fog_range": [
+    40,
+    120
+   ],
+   "glow": 1.35,
+   "lamp": "#FFB85A",
+   "lamp_power": 1.1,
+   "ground": "#B07A4E",
+   "ground_shade": "#7A5240"
+  }
+ },
+ "ao_cool": "#8F9BD9",
+ "ao_warm": "#D48C78",
+ "day": "golden",
+ "night": "aurora",
+ "max_lamps": 3
+}
