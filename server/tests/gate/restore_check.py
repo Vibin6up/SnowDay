@@ -11,7 +11,7 @@ Starts a second local copy called <name>b for the time of the test, so it is not
 table: the definition, the number of rows and the database's own checksum of all rows; and the three guard triggers. Then the
 same with an encrypted file; and it checks that a broken file, a wrong key and a full database are refused.
 """
-import hashlib, http.client, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
+import gzip, hashlib, http.client, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 
 SERVER = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ONE = os.environ.get("SNOWDAY_DEV_NAME") or sys.exit("SNOWDAY_DEV_NAME=<name> is needed")
@@ -141,13 +141,23 @@ def promise():
         subprocess.run(["php", "-r", "$c = require $argv[1]; $c = ['env' => 'production', 'origins' => ['https://game.example.test'], 'cookie' => ['secure' => true]] + $c; file_put_contents($argv[2], '<?php return ' . var_export($c, true) . ';');",
                         "--", f"{home}/config.php", f"{live}/config.php"], check=True)
         os.makedirs(f"{live}/backups"); shutil.copy(file, f"{live}/backups/"); shutil.copy(f"{home}/deletions.log", live)
+        # The local copy's own backup is nobody's for the real site; then one that the real site made.
         of = f"{live}/backups/{os.path.basename(file)}"
+        r = sh(TWO, "restore.sh", of, "snowday_local", "--yes", typed="game.example.test\n", SNOWDAY_CONFIG=f"{live}/config.php")
+        ok(r.returncode == 1 and "not one of game.example.test" in r.stderr and "a local copy" in r.stdout, "a backup of a local copy does not go into the real site", r.stdout + r.stderr)
+        for kind, site in (("staging", "practice.example"), ("production", "old.example")):
+            other = f"{live}/backups/snowday-daily-20261201-0300{len(kind):02d}.sql.gz"
+            text = subprocess.run(["gzip", "-dc", file], capture_output=True).stdout.replace(b"site=local kind=local", f"site={site} kind={kind}".encode())
+            with open(other, "wb") as fh: fh.write(gzip.compress(text))
+            r = sh(TWO, "restore.sh", other, "snowday_local", "--yes", typed="game.example.test\n", SNOWDAY_CONFIG=f"{live}/config.php")
+            ok(r.returncode == 1 and f"made on {site}" in r.stdout and "goes into: game.example.test, the REAL site" in r.stdout and ("--site-moved-from=old.example" in r.stderr) == (kind == "production"), f"nor one of {site} ({kind}): it says whose it is", r.stdout + r.stderr)
+        with open(of, "wb") as fh: fh.write(gzip.compress(subprocess.run(["gzip", "-dc", file], capture_output=True).stdout.replace(b"site=local kind=local", b"site=game.example.test kind=production")))
         was = sql(TWO, "SELECT COUNT(*) FROM audit_log")
-        for typed in ("", "yes\n", "snowday\n"):
+        for typed in ("", "yes\n", "snowday_local\n"):
             r = sh(TWO, "restore.sh", of, "snowday_local", "--yes", typed=typed, SNOWDAY_CONFIG=f"{live}/config.php")
             ok(r.returncode == 1 and "THIS IS THE LIVE DATABASE" in r.stdout and "Nothing was changed" in r.stderr and sql(TWO, "SELECT COUNT(*) FROM audit_log") == was, f"typed {typed.strip()!r}: refused", r.stdout + r.stderr)
-        r = sh(TWO, "restore.sh", of, "snowday_local", "--yes", typed="snowday_local\n", SNOWDAY_CONFIG=f"{live}/config.php")
-        ok(r.returncode == 0 and "5 deleted before" in r.stdout, "the whole name typed: done", r.stdout + r.stderr)
+        r = sh(TWO, "restore.sh", of, "snowday_local", "--yes", typed="game.example.test\n", SNOWDAY_CONFIG=f"{live}/config.php")
+        ok(r.returncode == 0 and "5 deleted before" in r.stdout, "the address of the site typed: done", r.stdout + r.stderr)
         r = sh(TWO, "restore.sh", of, "snowday_other", "--yes", SNOWDAY_CONFIG=f"{live}/config.php")
         ok(r.returncode == 1 and "is snowday_local, not snowday_other" in r.stderr, "another database's name is refused", r.stderr)
     finally: shutil.rmtree(live, ignore_errors=True)
@@ -205,9 +215,9 @@ awk '{{ print }} /^CREATE TABLE/ && ++n == 26 {{ fflush(); system("sleep 1; touc
     r = sh(TWO, "restore.sh")
     lines = [l.strip() for l in r.stdout.splitlines()]
     first = next(i for i, l in enumerate(lines) if l.startswith("/"))
-    ok(lines[first + 1].startswith("nightly backup of") and any(l.startswith("INCOMPLETE, do not use") for l in lines) and any(l.startswith("safety copy") for l in lines)
-       and [i for i, l in enumerate(lines) if l.startswith("INCOMPLETE")][0] > [i for i, l in enumerate(lines) if l.startswith("safety")][-1], "the list: nightly backups first, then safety copies, the incomplete ones last, each with its name", r.stdout)
-    half = next(lines[i - 1] for i, l in enumerate(lines) if l.startswith("INCOMPLETE"))
+    ok(lines[first + 1].startswith("nightly backup of") and any(l.startswith("safety copy") for l in lines) and not any("incomplete-" in l for l in lines) and "not whole databases and are not shown" in r.stdout,
+       "the list: nightly backups first, then safety copies; the ones that are not whole are only counted", r.stdout)
+    half = next(f"{home}/before-restore/{f}" for f in os.listdir(f"{home}/before-restore") if "-incomplete-" in f)
     r = sh(TWO, "restore.sh", half, "snowday_local", "--yes")
     ok(r.returncode == 1 and "not a complete backup" in r.stderr, "an incomplete one is refused", r.stdout + r.stderr)
     os.rename(marker + ".away", marker)
@@ -261,7 +271,7 @@ def main():
         if "promise" in sys.argv: return promise()
         if "broken" in sys.argv: return broken_off()
         r = sh(ONE, "backup.sh", folder)
-        ok(r.returncode == 0, "backup.sh writes a file", r.stderr)
+        ok(r.returncode == 0 and "written: " in r.stdout, "backup.sh writes a file", r.stderr)
         plain = [f for f in os.listdir(folder)]
         ok(len(plain) == 1 and plain[0].endswith(".sql.gz"), "one file, not encrypted without a key", plain)
         plain = os.path.join(folder, plain[0])

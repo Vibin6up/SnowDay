@@ -8,6 +8,7 @@ require __DIR__ . '/helpers.php';
 use SnowDay\Bin\{ChildData, Deletions, Nightly};
 
 $d = new Desk();
+putenv('SD_BY_HAND=1');          // runs by hand, but for the one below that shows the difference
 $now = time();
 $ago = fn (float $days): string => gmdate('Y-m-d H:i:s', $now - (int) ($days * 86400));
 $day = fn (int $days): string => (new DateTimeImmutable("@$now"))->setTimezone(new DateTimeZone('America/Indiana/Indianapolis'))->modify("-$days days")->format('Y-m-d');
@@ -176,6 +177,12 @@ same(['sessions', 'waiting adults', 'join requests', 'agreements', 'unused accou
     'small state', 'try counters', 'network addresses', 'record of changes', 'files with children\'s data', 'seen events', 'coin check'], array_keys($runs[0]['steps']), 'every step ran, and each is written down');
 ok(count($runs) === 2 && $runs[0]['ok'] === true && $runs[1]['steps']['old answers'] === ['ok' => true, 'answers' => 1] && $runs[0]['steps']['old answers']['answers'] === 0, 'nightly.runs has both, the newest first', $runs);
 same((string) $now, $d->value("SELECT v FROM app_kv WHERE k = 'cron.nightly'"), 'cron.nightly has the time, for /health');
+same(false, $d->value("SELECT v FROM app_kv WHERE k = 'timetable.nightly'"), 'and it is not taken for a run of the timetable');
+putenv('SD_BY_HAND=0');
+$d->script('nightly.php');
+ok((int) $d->value("SELECT v FROM app_kv WHERE k = 'timetable.nightly'") > 0, 'a run of the timetable is noted as one');
+$d->pdo->exec("DELETE FROM app_kv WHERE k = 'timetable.nightly'");
+putenv('SD_BY_HAND=1');
 
 ok(str_contains((string) @file_get_contents("$d->folder/logs/nightly-" . gmdate('Y-m-d') . '.log'), 'old answers'), 'it writes its own log, and made the folder for it');
 

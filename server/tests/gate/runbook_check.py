@@ -22,12 +22,16 @@ def run(line, carry=""):
     """~ is written out, because without HOME a shell would take the real one of whoever runs this test."""
     shell = (carry + "\n" + line).replace("~/", home + "/")
     assert "~" not in re.sub(r'"[^"]*"', "", shell), shell
-    return subprocess.run(["env", "-i", "PATH=/usr/local/bin:/usr/bin:/bin", f"SNOWDAY_HOME={home}", "bash", "-c", shell], cwd="/", input="snowday_local\n", capture_output=True, text=True)
+    return subprocess.run(["env", "-i", "PATH=/usr/local/bin:/usr/bin:/bin", f"SNOWDAY_HOME={home}", "bash", "-c", shell], cwd="/", input=("practice" if "practice-app" in line else "game") + ".example.test\n", capture_output=True, text=True)
 
 def ok(good, what, r=None):
     global bad
     bad += not good
     print(("ok    " if good else "FAIL  ") + what + ("" if good or r is None else f"\n      exit {r.returncode}: {(r.stdout + r.stderr)[-500:]}"), flush=True)
+
+for more in ((), ("--selftest",)):            # what the owner's pages tell him to press or type exists
+    r = subprocess.run([sys.executable, f"{SERVER}/tests/gate/words_check.py", *more], capture_output=True, text=True)
+    ok(r.returncode == 0, r.stdout.strip().splitlines()[-1][6:] if r.returncode == 0 else "every button and command on the owner's pages exists", r)
 
 try:
     dev("reset")
@@ -71,7 +75,7 @@ try:
                 command = ("BACKUP_KEY=~/snowday-private/backup.key " if staging else "") + "bash " + command.replace("<one of these files>", newest)
                 for c in (command, command + " --yes"):
                     r = run(c); ok(r.returncode == 0, f"      the line it prints{' with --yes' if c.endswith('--yes') else ''}", r)
-                ok("RESTORED" in r.stdout and ("LIVE DATABASE" in r.stdout) != staging, "      RESTORED" + (" into staging, with the live site's key" if staging else ", after asking for the live database's name"), r)
+                ok("RESTORED" in r.stdout and ("LIVE DATABASE" in r.stdout) != staging, "      RESTORED" + (" into staging, with the live site's key" if staging else ", after asking for the address of the live site"), r)
     ok(all(os.listdir(f"{home}/snowday-private/{d}") for d in ("logs", "backups", "before-restore")),
        "logs, backups and the safety copy are there")
     print("- as the cron form runs them: /usr/bin/php and a path")

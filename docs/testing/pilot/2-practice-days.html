@@ -39,14 +39,14 @@ Tick each step. When you do not see what the page says, write it on the last pag
 <h2>Day 1, December 29: put it up and make the class</h2>
 <ol>
 <li>☐ Put the practice site online: <a href="../../RELEASE.md">docs/RELEASE.md</a>, part 1, <b>steps 1 to 18</b>, with the commands for the practice site. <b>See:</b> the check of step 16 ends with "ALL GOOD", and step 18 shows "Owner" in the list on the left.</li>
-<li>☐ As owner: Owner &gt; Site: switch "Answers go to the server" <b>on</b>. Reports need it, and a version with account saves (day 2, step 8, shows which you have).</li>
+<li>☐ As owner: Owner &gt; Site: beside "Answers go to the server" press "Change", then "Switch it on". <b>See:</b> it says On. Reports need it, and a version with account saves (day 2, step 8, shows which you have).</li>
 <li>☐ Owner &gt; School emails: type <b>only the students' ending</b> for now (step 19 of part 1 helps you choose). <b>See:</b> it is on the list.</li>
 <li>☐ In another browser, open the practice address with <code>/teach/</code> behind it, with your school staff account. Press "I'm a teacher", tick the box, press "Make my account". <b>See:</b> a page that says you are waiting. (Whenever a guided tour opens by itself, press "Leave the tour" for now.)
  <b>The school blocks it?</b> Write that down for the IT person, and do steps 6 to 12 with your owner account: it may always add students.</li>
 <li>☐ Back as owner: press "Owner". Under "Needs you" press "Approve as teacher". <b>See:</b> the waiting page opens by itself within a minute. Then type the <b>staff ending</b> too, if students do not share it: the next teachers get in without waiting.</li>
 <li>☐ As the teacher: "Make a class". Name it Mitten Room, grade 3. <b>See:</b> "Mitten Room is ready" and a class code of six signs.</li>
 <li>☐ Press "Go to the class", then "Code and class". Under "How students sign in" pick "Picture cards".</li>
-<li>☐ Press "Add students". Type Acorn Adams, Birch Baker and Cedar Cole, one on each line. Press "Next". <b>See:</b> Acorn A., Birch B., Cedar C. The last names are gone. Press "Add 3 students". ("Not set up for your school yet"? The students' ending of step 3 does not fit this teacher's school.)</li>
+<li>☐ Press "Add students". Type Acorn Adams, Birch Baker and Cedar Cole, one on each line. Press "Next". <b>See:</b> Acorn A., Birch B., Cedar C. The last names are gone. Press "Add 3 students". ("not set up for your school yet"? The students' ending of step 3 does not fit this teacher's school: make the class with your owner account, and tell the builder both endings.)</li>
 <li>☐ Press "Print the cards", then "Show the 3 cards", then "Print". <b>See:</b> on each card the class code, a name and three pictures. <b>These cards are for practice only.</b> They show the practice address.</li>
 <li>☐ In the list, press Acorn A. Set "Grade Level" to 1. Under Math and under ELA set "Question level" to K. <b>See:</b> "Saved for Acorn A." after each one.</li>
 <li>☐ Do the same for Cedar C.: Grade Level 5, both question levels 5. Birch B. stays as the class is.</li>
@@ -54,6 +54,7 @@ Tick each step. When you do not see what the page says, write it on the last pag
 </ol>
 
 <h2>Day 2, December 30: be the three children</h2>
+<p>☐ <b>First, in the morning:</b> open <code>https://PRACTICE-ADDRESS/api/v1/health</code>. <b>See:</b> <code>"nightly":"ok"</code> and <code>"backup":"ok"</code>. <code>by_hand</code> or <code>new</code> means that the timetable did not run: look at the cron page <b>today</b>, so that the real site's is right tomorrow.</p>
 <p>Do steps 1 to 6 on device 1 as Acorn, then Birch, then Cedar. Put on headphones.</p>
 <ol>
 <li>☐ Open the practice address. Press "I have a class code". Tap the code from the card, then "Go". <b>See:</b> "Tap your name" and three names.</li>
@@ -82,7 +83,7 @@ Tick each step. When you do not see what the page says, write it on the last pag
 <li>☐ Send the notes from the last page to the builders today. They need January 1 to fix things.</li>
 <li>☐ Put the <b>real</b> site online today: <a href="../../RELEASE.md">docs/RELEASE.md</a>, part 1, all steps again, with the commands for the real site (Google of step 6 is done). It must be up this evening: the jobs run at night, and you need to see two good mornings before you decide.</li>
 <li>☐ When all tests on the practice site are finished, do "Putting a backup of the real site into the practice site" in <a href="../../../server/RUNBOOK.md">server/RUNBOOK.md</a>. <b>It replaces everything there</b>, your test class too. That is why it comes last.</li>
-<li>☐ January 1 and January 2, in the morning: open <code>https://GAME-ADDRESS/api/v1/health</code>. <b>See:</b> <code>"nightly":"ok"</code> and <code>"backup":"ok"</code>, both times. January 1: ☐ ok &nbsp; January 2: ☐ ok. Anything else: "Every night" in the runbook says what it means.</li>
+<li>☐ January 1 and January 2, in the morning: open <code>https://GAME-ADDRESS/api/v1/health</code>. <b>See:</b> <code>"nightly":"ok"</code> and <code>"backup":"ok"</code>, both times (<code>by_hand</code> is not enough). January 1: ☐ ok &nbsp; January 2: ☐ ok. Anything else: "Every night" in the runbook says what it means.</li>
 </ol>
 <p>January 2, after that: fill in the <a href="1-go-no-go.html">go / no-go sheet</a> with these notes beside you. Then print the children's real cards from the <b>real</b> address.</p>
 

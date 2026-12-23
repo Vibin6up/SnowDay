@@ -44,14 +44,15 @@ class Site:
         p = f"{self.app}/snowday-private/config.php"; s = open(p).read(); assert s.count(a) >= 1, a
         with open(p, "w") as fh: fh.write(s.replace(a, b, count) if count else s.replace(a, b))
 
-def shell(site, line, pc=False, step="", stdin=""):
-    """As typed, with the blanks filled in. The host has no more in its environment than cron gives, plus HOME as an SSH window has it."""
+def shell(site, line, pc=False, step="", stdin="", cron=False):
+    """As typed, with the blanks filled in. The host's environment is as small as cron's, plus HOME and what an SSH window sets."""
     for blank, value in (("PRACTICE-ADDRESS", "practice.example"), ("GAME-ADDRESS", "game.example"), ("OLD-ADDRESS", "old.example"), ("ADDRESS", site.address), ("NAME", site.name)):
         line = re.sub(rf"(?<![A-Z-]){blank}(?![A-Z-])", value, line)
     if pc:
         line = re.sub(r"https://(practice|game)\.example", site.page.url if site.page else "", line).replace(" --login YOUR-PRACTICE-LOGIN", "")
         env, cwd = {**os.environ, "HOME": f"{top}/pc"}, repo
-    else: env, cwd = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": home}, f"{home}/snowday-uploads/{site.name}" if site.name else home
+    elif cron: env, cwd = {"PATH": "/usr/bin:/bin"}, "/"; line = line.replace("~", home)
+    else: env, cwd = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": home, "SSH_CONNECTION": "192.0.2.1 1 192.0.2.2 22"}, f"{home}/snowday-uploads/{site.name}" if site.name else home
     r = subprocess.run(["bash", "-c", line], cwd=cwd, env=env, input=stdin, capture_output=True, text=True)
     r.all = r.stdout + r.stderr
     if table: table.write(f"{r.returncode}\t{site.kind}\t{step}\t{line.replace(top, '')}\n"); table.flush()
@@ -68,17 +69,19 @@ def ask(site, path):
 
 SAYS = {   # what the page promises after a step: (step, a piece of the command) => words
     ("9", "setup"): ["made: ", "This is the "], ("11", "install"): ["is installed"], ("11", "check"): ["READY"],
-    ("12", "migrate"): ["The database is ready for ", "This database belongs to "], ("13", "live"): [" is live", "-app -> ", "-private -> "],
+    ("12", "migrate"): ["The database is ready for ", "The database setup_"], ("13", "live"): [" is live", "-app -> ", "-private -> "],
     ("14", "backup.php"): ["written: "], ("16", "check_site"): ["ALL GOOD"], ("17", "accounts_mode"): ["student_signup", "pilot", "accounts_mode"], ("7", "release.py"): [" is ready in dist/release/"]}
 
 def follow(site, guide):
     """Part 1, from step 5 to step 17."""
     print(f"- part 1 of docs/RELEASE.md for the {site.kind} site", flush=True)
-    os.makedirs(site.web)                                                                        # step 1: the panel
+    os.makedirs(site.web, exist_ok=True)                                                         # step 1: the panel
     password = os.urandom(12).hex()                                                              # step 4: the panel. One user, as on a shared host
+    site.password = password
     sql(f"CREATE DATABASE {site.db} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE USER {site.db}@'127.0.0.1' IDENTIFIED BY '{password}'; GRANT ALL PRIVILEGES ON {site.db}.* TO {site.db}@'127.0.0.1';")
     steps = re.split(r"^\*\*Step (\d+)\.", guide[guide.index("## 1. "):guide.index("### Without SSH")], flags=re.M)
     for number, text in zip(steps[1::2], steps[2::2]):
+        if number == "9" and site.kind == "real": wrong_address(site, guide)
         if number == "8":                                                                        # scp
             shutil.copytree(f"{repo}/dist/release/{site.name}", f"{home}/snowday-uploads/{site.name}")
             said = re.search(r"lists (\w+) files", text)[1]
@@ -91,7 +94,7 @@ def follow(site, guide):
                 r = shell(site, line, kind.startswith("pc"), f"1.{number}")
                 want = next((v for (n, part), v in SAYS.items() if n == number and part in line), [])
                 ok(r.returncode == 0 and all(w in r.all for w in want), f"step {number}: {line}", f"exit {r.returncode}, wanted {want}: {r.all}")
-                if number == "12": ok(f"This database belongs to {site.address}" in r.all, "        with the right address", r.all)
+                if number == "12": ok(f"The database {site.db} belongs to {site.address}" in r.all, "        with the right address", r.all)
                 if number == "14": ok("FAIL" not in r.all, "        and nothing failed", r.all)
         if number == "7":
             site.name = re.search(r"release (\S+) is ready", r.all)[1]
@@ -108,13 +111,43 @@ def follow(site, guide):
             site.config("'not-it'", f"'{password}'", 0)
             site.config("owner@example.test", "owner@owner.example"); site.config("CHANGE_ME.apps", "1234-abc.apps")
             ok("CHANGE_ME" not in "\n".join(l.split("//")[0] for l in open(f"{site.app}/snowday-private/config.php")), "        after that no blank is left")
+            c = f"{site.app}/snowday-private/config.php"; whole = open(c).read()
+            with open(c, "w") as fh: fh.write(whole.replace("'owner@owner.example',", "'owner@owner.example,"))
+            r = shell(site, "sh switch.sh check", step="1.11 a lost quote mark"); ok(r.returncode != 0 and re.search(r"config\.php cannot be read: a quote mark or a comma is missing near line \d+", r.all), "        a lost quote mark: the file and the line", r.all)
+            with open(c, "w") as fh: fh.write(whole)
+            if site.kind == "real": taken(site)
         if number == "13":
             site.page = apache_sim.Site(site.web, home, env={"SNOWDAY_CONFIG": ""}).start(); atexit.register(site.page.stop)
             ok(ask(site, "/api/v1/health") [0] == 200 and ask(site, "/api/v1/health")[1]["jobs"] == {"nightly": "new", "backup": "new"}, "        health is well at once, and says that the jobs are new", ask(site, "/api/v1/health"))
             r = shell(site, f"python3 tools/release/check_site.py https://{site.address} --release dist/release/NAME", True, "1.16 before 1.14")
             ok(r.returncode == 0 and "FIRST RELEASE" in r.all and f"php ~/{site.link}-app/bin/nightly.php" in r.all and "ALL GOOD" in r.all, "        check_site before the first jobs: ALL GOOD, and it says to run them", r.all)
-    ok(ask(site, "/api/v1/bootstrap")[1].get("accounts_mode") == "optional" and ask(site, "/api/v1/health")[1]["jobs"] == {"nightly": "ok", "backup": "ok"}, "the site is open, and both jobs are ok", ask(site, "/api/v1/health"))
+    ok(ask(site, "/api/v1/bootstrap")[1].get("accounts_mode") == "optional" and ask(site, "/api/v1/health")[0] == 200 and ask(site, "/api/v1/health")[1]["jobs"] == {"nightly": "by_hand", "backup": "by_hand"}, "the site is open, and health says that both jobs were only typed", ask(site, "/api/v1/health"))
+    book = open(f"{ROOT}/server/RUNBOOK.md", encoding="utf-8").read()
+    for script in re.findall(rf"^\| `({site.link}-app/bin/\w+\.php)` \|", book, re.M): r = shell(site, f"/usr/bin/php ~/{script}", cron=True, step="1.15 the night"); ok(r.returncode == 0, f"        cron: {script}", r.all)
+    ok(ask(site, "/api/v1/health")[1]["jobs"] == {"nightly": "ok", "backup": "ok"}, "        after the night: ok", ask(site, "/api/v1/health"))
+    r = shell(site, "sh switch.sh status", step="status"); ok(f"night jobs: {site.name}" in r.all, "        status names what is live and what the night jobs run", r.all)
     ok([os.path.realpath(f"{home}/{site.link}-{x}") for x in ("app", "private")] == [f"{site.app}/snowday-app-{site.name}", f"{site.app}/snowday-private"], "both links lead to this site's own folders")
+
+def wrong_address(R, guide):
+    """The practice release was set up with the real address on the first day (above), and today the real one is tried with the practice address."""
+    note = f"{home}/snowday-practice.conf"; os.rename(note, note + ".wrong"); os.rename(note + ".away", note)
+    r = shell(R, "sh switch.sh setup practice.example", step="4 wrong address"); ok(r.returncode != 0 and "practice.example is the practice site already" in r.all and "Nothing has changed" in r.all and not os.path.exists(f"{home}/snowday-real.conf"), "        the real release with the practice address: refused, and nothing is left behind", r.all)
+    r = shell(R, "sh switch.sh setup GAME-ADDRESS", step="4 wrong address"); ok(r.returncode != 0 and "is not one of the real site" in r.all and "The wrong address after setup" in r.all and not os.path.exists(f"{home}/snowday-real.conf"), "        the right address, but a practice config lies there: it says so and where to read on", r.all)
+    page = guide[guide.index("### The wrong address after setup"):guide.index("### Other things")]
+    for line in [l for b in re.findall(r"^```\n(.*?)^```", page, re.S | re.M) for l in b.splitlines()]:
+        if line.endswith("real.conf"): continue                       # the line for the other release
+        if line.endswith("practice.conf"): os.rename(note, note + ".away"); os.rename(note + ".wrong", note)
+        r = shell(R, line, step="4 the way back"); ok(r.returncode == 0 and "backups" not in r.stdout, f"        the way back: {line}", r.all)
+    os.rename(note + ".away", note)
+
+def taken(R):
+    """The practice site's config named the real site's empty database for a moment, and migrate gave it away."""
+    keep = open(f"{P.app}/snowday-private/config.php").read()
+    with open(f"{P.app}/snowday-private/config.php", "w") as fh: fh.write(re.sub(r"(password' => ')\w+", rf"\g<1>{R.password}", keep.replace("setup_practice", "setup_real")))
+    r = shell(P, "sh switch.sh migrate", step="4 wrong database"); ok(r.returncode == 0 and "The database setup_real belongs to practice.example" in r.all and "Is setup_real the one you made for practice.example?" in r.all, "        an empty database can be taken by the wrong site, but both names are said", r.all)
+    with open(f"{P.app}/snowday-private/config.php", "w") as fh: fh.write(keep)
+    r = shell(R, "sh switch.sh install && sh switch.sh check", step="4 wrong database"); ok(r.returncode != 0 and "practice.example took it while it was empty" in r.all, "        the real site is told what happened, and not that its config is wrong", r.all)
+    sql("DROP DATABASE setup_real; CREATE DATABASE setup_real CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")          # as the page says: in the panel
 
 REAL = "v2027.01.1"
 try:
@@ -131,6 +164,11 @@ try:
     P, R = Site("practice"), Site("real")
 
     follow(P, guide)
+    print("- the wrong address, and a database taken by the wrong site", flush=True)
+    os.makedirs(R.web); note = f"{home}/snowday-practice.conf"; keep = open(note).read()
+    left = lambda: sorted(f for f in os.listdir(home) if f.endswith(".conf")) + [os.path.exists(f"{R.app}/snowday-private")]
+    r = shell(P, "sh switch.sh setup game.example", step="4 wrong address"); ok(r.returncode != 0 and "Nothing has changed" in r.all and "set up at practice.example already" in r.all and left() == ["snowday-practice.conf", False] and open(note).read() == keep, "setup with another address, when the site has one: refused, and nothing is left behind", (r.all, left()))
+    os.rename(note, note + ".away"); r = shell(P, "sh switch.sh setup game.example", step="4 wrong address"); ok(r.returncode == 0 and "https://game.example" in r.all, "the very first setup cannot know better, but it names the address", r.all)
     # B3: somebody typed the real site's commands while only the practice site was there
     r = shell(P, "php ~/snowday-app/bin/backup.php", step="the other site's name")
     ok(r.returncode != 0 and not os.path.exists(f"{home}/snowday-private"), "the real site's commands do nothing while it is not there", r.all)
@@ -159,6 +197,10 @@ try:
     with open(f"{R.app}/snowday-private/config.php", "w") as fh: fh.write(mixed)
     for line in ("sh switch.sh check", "sh switch.sh migrate", f"php ~/domains/game.example/snowday-run.php {REAL} migrate", f"php ~/domains/game.example/snowday-run.php {REAL} class_kinds", f"php ~/domains/game.example/snowday-run.php {REAL} guards",
                  "php ~/snowday-app/bin/nightly.php", "php ~/snowday-app/bin/backup.php", "php ~/snowday-app/bin/load_skills.php", "php ~/snowday-app/bin/flags.php accounts_mode off", "bash ~/snowday-app/bin/restore.sh"):
+        if line == "sh switch.sh check":
+            rows = lambda: sql("SELECT COUNT(*) FROM rate_limits; SELECT COUNT(*) FROM client_errors;", P.db); had = rows()
+            time.sleep(3)       # PHP may keep the old config for two seconds
+            ok([ask(R, p)[0] for p in ("/api/v1/health", "/api/v1/bootstrap", "/api/v1/me")] == [503] * 3 and ask(R, "/api/v1/health")[1]["error"]["code"] == "wrong_site" and rows() == had, "the website itself refuses the practice database, and writes nothing", ask(R, "/api/v1/health"))
         r = shell(R, line, step="wrong database"); ok(r.returncode != 0 and "belongs to practice.example" in r.all, f"the real config with the practice database: {line.split('/')[-1]} refuses", r.all)
     with open(f"{R.app}/snowday-private/config.php", "w") as fh: fh.write(own)
     shutil.copytree(f"{R.app}/snowday-app-{REAL}", f"{P.app}/snowday-app-{REAL}")
@@ -171,6 +213,7 @@ try:
     ok(ask(P, "/api/v1/health")[0] in (404, 503), "        and its web server part does not answer either")
     with open(point, "w") as fh: fh.write(text)
     shutil.rmtree(f"{P.app}/snowday-app-{REAL}")
+    time.sleep(3)
     ok(counts() == was, "nothing in either database was changed by all that", (was, counts()))
     r = shell(P, f"env -i PATH=/usr/bin:/bin /bin/sh {home}/snowday-uploads/{P.name}/switch.sh status", step="without SSH"); ok(r.returncode == 0 or "setup" in r.all, "switch.sh runs from the panel's cron form, without HOME", r.all)
 
@@ -180,8 +223,11 @@ try:
         r = shell(R, "python3 tools/release/release.py", True, "3 build"); assert r.returncode == 0, r.all
         shutil.copytree(f"{repo}/dist/release/{tag}", f"{home}/snowday-uploads/{tag}")
     def migration(name, text): return lambda: open(f"{repo}/server/migrations/{name}", "w").write(text)
+    def described(table):          # as a builder must, or the gate is red
+        p = f"{repo}/server/bin/data/map.php"; text = open(p).read()
+        with open(p, "w") as fh: fh.write(text.replace("    // ---- classes and settings\n", f"    '{table}' => $mine(),\n    // ---- classes and settings\n", 1))
     part3 = blocks(guide[guide.index("## 3. "):guide.index("## 4. ")], "host")[0][1]
-    version("v2027.01.2", migration("0901_good.sql", "ALTER TABLE app_kv ADD KEY gate_extra (updated_at);\n"))
+    version("v2027.01.2", lambda: (migration("0901_good.sql", "CREATE TABLE gate_extra (user_id INT UNSIGNED NOT NULL PRIMARY KEY, note VARCHAR(20) NOT NULL, CONSTRAINT gate_extra_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE) ENGINE=InnoDB;\n")(), described("gate_extra")))
     R.name = "v2027.01.2"
     r = shell(R, "sh switch.sh install && sh switch.sh live", step="3 migrate forgotten"); ok(r.returncode != 0 and "the database is not ready" in r.all and "sh switch.sh migrate" in r.all, "live refuses while a change of the database waits", r.all)
     files = lambda: len(os.listdir(f"{R.app}/snowday-private/backups")); had = files()
@@ -189,26 +235,42 @@ try:
         r = shell(R, line, step="3"); ok(r.returncode == 0, f"part 3: {line}", r.all)
         if "migrate" in line: ok("A backup first" in r.all and files() == had + 1, "        with a backup before it", r.all)
     ok(ask(R, "/release.json")[1]["release"] == "v2027.01.2" and os.path.realpath(f"{home}/snowday-app").endswith("v2027.01.2"), "the new version is live, for the night jobs too")
-    r = shell(R, "sh switch.sh back", step="4 back"); ok(r.returncode == 0 and f"Leaving v2027.01.2, going back to {REAL}" in r.all and os.path.realpath(f"{home}/snowday-app").endswith(REAL), "back: the site and the night jobs", r.all)
-    r = shell(R, "php ~/snowday-app/bin/backup.php", step="4 backup after back"); ok(r.returncode == 0 and "newer release" in r.all and "written: " in r.all, "the older release still makes backups of the newer database", r.all)
+    r = shell(R, "sh switch.sh back", step="4 back"); ok(r.returncode == 0 and f"Leaving v2027.01.2, going back to {REAL}" in r.all and ask(R, "/release.json")[1]["release"] == REAL and os.path.realpath(f"{home}/snowday-app").endswith("v2027.01.2") and "only this release knows all of it" in r.all, "back: the site is the old one, the night jobs stay with the release that knows the database", r.all)
+    sql("INSERT INTO users (public_id, auth_type, role, role_source, display_name, created_at) VALUES ('gatekid00001', 'roster', 'student', 'roster', 'Acorn A.', '2026-12-31 08:00:00'); INSERT INTO gate_extra SELECT id, 'about Acorn' FROM users WHERE public_id = 'gatekid00001';", R.db)
+    r = shell(R, "php ~/snowday-app/bin/delete_student.php gatekid00001 --yes", step="4 delete after back"); ok(r.returncode == 0 and "nothing is left" in r.all and sql("SELECT COUNT(*) FROM gate_extra", R.db) == "0", "a child can be deleted while the older release is live, also from the new table", r.all)
+    r = shell(R, "php ~/snowday-app/bin/backup.php", step="4 backup after back"); ok(r.returncode == 0 and "written: " in r.all, "a backup is made", r.all)
+    newest = re.search(r"written: (\S+)", r.all)[1]
+    r = shell(R, f"bash ~/snowday-app/bin/restore.sh {newest} setup_real --yes", step="4 restore after back", stdin="game.example\n"); ok(r.returncode == 0 and "RESTORED" in r.all, "and put back", r.all)
+    r = shell(R, "php ~/snowday-app/bin/nightly.php --accept-clock-jump && php ~/snowday-app/bin/flags.php maintenance off", step="4 restore after back"); ok(r.returncode == 0 and ask(R, "/api/v1/health")[0] == 200, "and the site is open again", r.all)
+    r = shell(R, "sh switch.sh tidy", step="4 tidy after back"); ok(r.returncode == 0 and "would go" not in r.all, "tidy keeps the newer release, whose night jobs are needed", r.all)
+    r = shell(R, f"bash ~/domains/game.example/snowday-app-{REAL}/bin/restore.sh {newest} setup_real --yes", step="4 the older script", stdin="game.example\n"); ok(r.returncode != 0 and "made by a newer version" in r.all and "Nothing was changed" in r.all and ask(R, "/api/v1/health")[0] == 200, "the older release's own restore.sh refuses before it touches anything", r.all)
     r = shell(R, "php ~/snowday-app/bin/nightly.php", step="4 nightly after back"); ok(r.returncode == 0, "and the nightly run goes on", r.all)
     r = shell(R, "sh switch.sh back", step="4 back again"); ok(r.returncode != 0 and ask(R, "/release.json")[1]["release"] == REAL, "back again does not return to the version that was left", r.all)
 
     print("- part 4: a database step that fails half way", flush=True)
     version("v2027.01.3", migration("0902_bad.sql", "CREATE TABLE gate_half (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB;\nALTER TABLE no_such_table ADD x INT;\n"))
     R.name = "v2027.01.3"; shell(R, "sh switch.sh install", step="4 install")
-    r = shell(R, "sh switch.sh migrate", step="4 migrate fails"); ok(r.returncode != 0 and "Do NOT type live" in r.all and "The database step failed" in r.all, "it says to stop, and where to read on", r.all)
-    r = shell(R, "sh switch.sh live", step="4 live refuses"); ok(r.returncode != 0 and ask(R, "/release.json")[1]["release"] == REAL and ask(R, "/api/v1/health")[0] == 200, "live refuses, and the site runs on", r.all)
-    r = shell(R, "bash ~/snowday-app/bin/restore.sh", step="4 restore list"); newest = next(l.strip() for l in r.stdout.splitlines() if l.startswith("  /"))
-    r = shell(R, f"bash ~/snowday-app/bin/restore.sh {newest} setup_real --yes", step="4 restore", stdin="setup_real\n"); ok(r.returncode == 0 and "RESTORED" in r.all, "the backup that migrate made comes back", r.all)
+    r = shell(R, "sh switch.sh migrate", step="4 migrate fails"); ok(r.returncode != 0 and "THE DATABASE STEP FAILED" in r.all and "The database step failed" in r.all, "it says to stop, and where to read on", r.all)
+    way = re.search(r"^  (bash \S+/restore\.sh .*--yes)$", r.all, re.M)[1]
+    r = shell(R, "php ~/snowday-app/bin/backup.php", step="4 the night after", cron=True); ok(r.returncode != 0 and "failed half way" in r.all, "no night backup is made of a half-changed database, and it says why", r.all)
+    for verb in ("live", "migrate"):
+        r = shell(R, f"sh switch.sh {verb}", step="4 after the failure"); ok(r.returncode != 0 and "Next: sh switch.sh migrate" not in r.all and way in r.all and ask(R, "/release.json")[1]["release"] == REAL and ask(R, "/api/v1/health")[0] == 200, f"{verb} refuses and prints the way back again, and the site runs on", r.all)
+    r = shell(R, way, step="4 way back", stdin="setup_real\n"); ok(r.returncode != 0 and "Nothing was changed" in r.all, "the name of the database is not enough: it wants the address", r.all)
+    r = shell(R, way, step="4 way back", stdin="game.example\n"); ok(r.returncode == 0 and "RESTORED" in r.all and "made on game.example, the REAL site" in r.all, "the printed line, as it stands: the backup from just before comes back", r.all)
     for line in re.findall(r"^  (php \S+ .*?)(?:\s{2,}\(|$)", r.stdout, re.M):
         q = shell(R, line, step="4 after restore"); ok(q.returncode == 0, "        " + line.split("/bin/")[-1], q.all)
     ok("gate_half" not in sql("SHOW TABLES", R.db) and ask(R, "/api/v1/health")[0] == 200 and ask(R, "/api/v1/bootstrap")[1].get("accounts_mode") == "optional", "the half is gone and the site is open", ask(R, "/api/v1/health"))
 
     print("- a backup of the real site into the practice site (server/RUNBOOK.md)", flush=True)
     book = open(f"{ROOT}/server/RUNBOOK.md", encoding="utf-8").read(); line = re.search(r"^BACKUP_KEY=.*$", book, re.M)[0]
-    r = shell(P, line, step="runbook"); newest = next(l.strip() for l in r.stdout.splitlines() if l.startswith("  /"))
-    r = shell(P, f"BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh {newest} setup_practice --yes", step="runbook"); ok(r.returncode == 0 and "RESTORED" in r.all, "it is put in", r.all)
+    r = shell(P, line, step="runbook"); newest = next(l.strip() for l in r.stdout.splitlines() if l.startswith("  /")); put = f"BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh {newest} setup_practice --yes"
+    r = shell(P, put, step="runbook"); ok(r.returncode != 0 and "made by a newer version" in r.all and ask(P, "/api/v1/health")[0] == 200, "the practice site has an older version: refused before anything is touched", r.all)
+    r = shell(P, "bash ~/snowday-app/bin/restore.sh ~/practice-private", step="the other way round"); theirs = next(l.strip() for l in r.stdout.splitlines() if l.startswith("  /"))
+    r = shell(R, f"BACKUP_KEY=~/practice-private/backup.key bash ~/snowday-app/bin/restore.sh {theirs} setup_real --yes", step="the other way round", stdin="game.example\n"); ok(r.returncode != 0 and "made on practice.example, the PRACTICE site" in r.all and "Nothing was changed" in r.all, "a practice backup never goes into the real site, whatever is typed", r.all)
+    os.remove(f"{repo}/server/migrations/0902_bad.sql"); git("add", "-A"); git("commit", "-qm", "practice")
+    r = shell(P, "python3 tools/release/release.py --practice --legal-draft", True, "3 build"); P.name = re.search(r"release (\S+) is ready", r.all)[1]; shutil.copytree(f"{repo}/dist/release/{P.name}", f"{home}/snowday-uploads/{P.name}")
+    r = shell(P, " && ".join(part3[1:]), step="3 practice"); ok(r.returncode == 0, "the practice site gets the new version", r.all)
+    r = shell(P, put, step="runbook", stdin="practice.example\n"); ok(r.returncode == 0 and "RESTORED" in r.all and "made on game.example, the REAL site" in r.all, "then it is put in", r.all)
     ok(sql("SELECT v FROM app_kv WHERE k = 'site.name'", P.db) == "practice.example", "and the database is still the practice site's")
     r = shell(P, "php ~/practice-app/bin/nightly.php --accept-clock-jump && php ~/practice-app/bin/flags.php maintenance off", step="runbook"); ok(r.returncode == 0, "the practice site's own commands work on it", r.all)
     R.config("https://game.example", "https://new.example"); r = shell(R, f"php ~/domains/game.example/snowday-run.php {REAL} migrate", step="4 address"); s = shell(R, f"php ~/domains/game.example/snowday-run.php {REAL} migrate --site-moved-from=game.example", step="4 address")

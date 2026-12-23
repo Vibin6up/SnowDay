@@ -90,6 +90,7 @@ sd_logged('nightly', function (): void {
         $db->run("DELETE FROM app_kv WHERE k = 'nightly.stopped'");
         $note(['ms' => (int) round(1000 * (microtime(true) - $start)), 'ok' => !$failed, 'steps' => $steps]);
         $failed || $put('cron.nightly', (string) $clock['db']);
+        $failed || sd_by_hand() || $put('timetable.nightly', (string) $clock['db']);
     }
     if ($failed) {
         throw new RuntimeException('These steps failed: ' . implode(', ', $failed));

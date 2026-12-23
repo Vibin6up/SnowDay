@@ -391,13 +391,30 @@ final class World
         ],
     ];
 
-    /** The random values in this reply that look as they should. Never one that is a number with zeros in front. @return list<string> */
+    /** The somebody whose number stands at the beginning or the end of this value, or null. There chance hardly ever puts one. */
+    private static function atAnEnd(string $v): ?string
+    {
+        $v = trim($v, 'W/"');
+        foreach ([...array_keys(self::PEOPLE), ...array_map(fn ($k) => "class $k", array_keys(self::CLASSES))] as $who) {
+            if (str_starts_with(ltrim($v, '0'), (string) self::id($who)) || str_ends_with($v, (string) self::id($who))) {
+                return $who;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The random values in this reply that look as they should. Never one that is a number with zeros in front. And, but for the request id,
+     * which is new for every call and would do so by chance too often, never one that begins or ends with somebody's number.
+     * @return list<string>
+     */
     private static function random(array $r): array
     {
         $out = [];
         $take = function (string $kind, string $name, mixed $v) use (&$out): void {
             $shape = self::RANDOM[$kind][$name] ?? null;
-            if ($shape !== null && is_string($v) && preg_match($shape, $v) && !preg_match('/^0*77\d{5}$/D', $v)) {
+            if ($shape !== null && is_string($v) && preg_match($shape, $v) && !preg_match('/^0*77\d{5}$/D', $v)
+                && ($name === 'x-request-id' || self::atAnEnd($v) === null)) {
                 $out[] = $v;
             }
         };
@@ -444,6 +461,15 @@ final class World
                 }
             }
         }
+        foreach ([$headers['etag'] ?? '', ...(preg_match_all('/(?<==)[^;\s]{12,}/', $headers['set-cookie'] ?? '', $all) ? $all[0] : [])] as $value) {
+            $who = self::atAnEnd($value);
+            $who === null || $found[] = 'the internal number ' . self::id($who) . " ($who) at one end of \"" . substr($value, 0, 80) . '"';
+        }
+        $json = [$r['json']];
+        array_walk_recursive($json, function (mixed $v, string|int $name) use (&$found): void {
+            $who = is_string($v) && isset(self::RANDOM['json'][$name]) ? self::atAnEnd($v) : null;
+            $who === null || $found[] = 'the internal number ' . self::id($who) . " ($who) at one end of \"$name\"";
+        });
         foreach (self::random($r) as $value) {       // the whole value only, not a longer word that begins like it
             $text = preg_replace('/(?<![\w.-])' . preg_quote($value, '/') . '(?![\w.-])/', '(random)', $text);
         }

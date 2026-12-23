@@ -2,6 +2,7 @@
 /* Is this site set up rightly? Looks at the private config, the database and the host's programs, and says in plain words what is still to do.
    Changes nothing and never prints a password or a key. "sh switch.sh check" and "sh switch.sh migrate" run it.
    Usage: php server/bin/check_setup.php            exits 1 while something is to do
+          php server/bin/check_setup.php --newest   only: the newest change the database has had, or nothing (for link_live.sh)
           php server/bin/check_setup.php --site     only: does the release fit the config? Prints its env (for link_live.sh) */
 declare(strict_types=1);
 require __DIR__ . '/common.php';
@@ -14,12 +15,19 @@ sd_cli(function (): void {
         printf("%-6s %s\n", $kind, $text);
     };
     $c = sd_config();                        // stops when the release and the config do not belong together
-    if (!is_array($c)) {
-        throw new RuntimeException('The config file cannot be read. Look for a missing quote mark or comma in the line you changed last.');
-    }
     $env = (string) ($c['env'] ?? '');
     if (($argv[1] ?? '') === '--site') {
         echo "$env\n";
+        return;
+    }
+    if (($argv[1] ?? '') === '--newest') {
+        $pdo = sd_pdo($c);
+        sd_own_database($pdo, sd_site($c));
+        try {
+            echo $pdo->query('SELECT name FROM schema_migrations ORDER BY version DESC LIMIT 1')->fetchColumn() ?: '', "\n";
+        } catch (PDOException $e) {
+            $e->getCode() === '42S02' ? print "\n" : throw $e;
+        }
         return;
     }
     $file = (string) realpath(getenv('SNOWDAY_CONFIG') ?: dirname(__DIR__, 2) . '/snowday-private/config.php');
@@ -42,19 +50,21 @@ sd_cli(function (): void {
     $blank = array_filter(['dsn', 'user', 'password', 'migrate_user', 'migrate_password'], fn (string $k): bool => $open($db[$k] ?? null));
     if ($blank) {
         $say('TO DO', 'the database: fill in ' . implode(', ', $blank) . '. With one database user, type the same name and password twice');
+    } elseif (!preg_match('/^mysql:(?:[a-z_]+=[^;]*;)*dbname=([^;]+)/', $db['dsn'], $named)) {
+        $say('TO DO', '"dsn" must look like mysql:host=localhost;dbname=NAME;charset=utf8mb4. Change only the word after dbname=');
     } else {
         foreach (['app' => 'user / password', 'migrate' => 'migrate_user / migrate_password'] as $as => $words) {
             try {
                 $pdo = sd_pdo($c, $as);
                 $there = sd_database_site($pdo);
                 if ($there !== null && $there !== $site) {
-                    $say('TO DO', "this database belongs to $there. Each site has its own: correct dbname in \"dsn\"");
+                    $say('TO DO', "the database $named[1] belongs to $there. Each site has its own: correct dbname= in \"dsn\". If $named[1] is the right name, $there took it while it was empty: docs/RELEASE.md, part 4, \"belongs to\"");
                     break;
                 }
-                $say('ok', "the database opens with $words" . ($there === null ? ' (it is new)' : ''));
+                $say('ok', "the database $named[1] opens with $words" . ($there === null ? ". It is new: \"migrate\" will give it to $site. Is $named[1] the one you made for $site?" : ''));
             } catch (PDOException $e) {
                 $say('TO DO', match ((int) ($e->errorInfo[1] ?? $e->getCode())) {
-                    1045 => "the database refuses $words: the name or the password is not right",
+                    1045, 1698 => "the database refuses $words: the name or the password is not right",
                     1044, 1049 => "there is no database with that name for $words: look at dbname= in \"dsn\"",
                     2002, 2005, 2006 => 'no database answers at the place that "dsn" names: leave host=localhost unless the panel shows another',
                     default => "the database does not open with $words: " . $e->getMessage(),
@@ -78,6 +88,18 @@ sd_cli(function (): void {
     $gone ? $say('TO DO', 'backups need these programs, and the host does not show them: ' . implode(', ', $gone) . '. Ask its support') : $say('ok', 'the programs for backups are there');
     function_exists('proc_open') || $say('note', 'PHP may not start other programs here: use the cron kind "Custom" for the backup (server/RUNBOOK.md, "Every night")');
     is_file(dirname($file) . '/backup.key') ? $say('ok', 'there is a backup key. Keep a copy in your password manager') : $say('note', 'there is no backup.key: backups will not be encrypted. "sh switch.sh setup" makes one');
+    // The links of the night jobs, and what is live: a "live" that was cut off in the middle leaves them apart.
+    $home = getenv('SNOWDAY_HOME') ?: (getenv('HOME') ?: '');
+    $link = $home . '/' . ($env === 'staging' ? 'practice' : 'snowday') . '-app';
+    $live = '';
+    foreach (glob(dirname(__DIR__, 2) . '/public_html/{,*/,*/*/}.htaccess', GLOB_BRACE) ?: [] as $rules) {
+        preg_match('~^\s*RewriteRule \^\(\.\*\)\$ releases/([\w.-]+)/\$1 \[L\]~m', (string) @file_get_contents($rules), $m) && $live = $m[1];
+    }
+    if ($home !== '' && $live !== '') {
+        $to = (string) realpath($link);
+        dirname($to) === dirname(__DIR__, 2) && ($to === dirname(__DIR__, 2) . "/snowday-app-$live" || is_file("$to/bin/link_live.sh") && !array_diff(array_map('basename', glob(dirname(__DIR__, 2) . "/snowday-app-$live/migrations/*.sql") ?: []), array_map('basename', glob("$to/migrations/*.sql") ?: [])))
+            ? $say('ok', "the night jobs run $to") : $say('note', "$live is live, but the night jobs do not run it. Type: sh switch.sh live, in the upload of $live");
+    }
     echo $todo ? "\n$todo thing(s) TO DO in $file, then run this again.\n" : "\nREADY\n";
     if ($todo) {
         exit(1);

@@ -44,7 +44,8 @@ read_conf() {
   # One app folder, one site: a second one would take the first one's config, and so its database.
   other=$HOME/snowday-$OTHER.conf
   if [ "$CONF" != "$other" ] && [ -f "$other" ] && [ "$(sed -n 's/^APP=//p' "$other" | tail -n 1 | tr -d '\r')" -ef "$APP" ]; then
-    die "$APP belongs to the $OTHER site already ($other). Nothing has changed. The $KIND site needs a folder of its own: docs/RELEASE.md, part 1."
+    die "$APP belongs to the $OTHER site already ($other says so). Nothing has changed. The $KIND site needs a folder of its own: docs/RELEASE.md, part 1.
+Was the $OTHER site set up with this address by mistake? docs/RELEASE.md, part 4, \"The wrong address after setup\"."
   fi
   POINTER=$WEB/.htaccess
 }
@@ -91,6 +92,12 @@ ready() {
   whole "$WEB/releases/$1" || die "release $1 is not complete in $WEB/releases/. Nothing has changed."
   whole "$APP/snowday-app-$1" || die "the server code of $1 is not complete in $APP. Nothing has changed."
 }
+broken() {   # the database is half changed: one way out, whoever asks
+  way=$APP/snowday-private/way-back.txt; old=$(live_name)
+  printf '\nswitch: THE DATABASE STEP FAILED%s. The site still runs %s. Do NOT type live, and do not type migrate again.\n' "${1:+ before ($1)}" "${old:-as before}" >&2
+  if [ -s "$way" ]; then printf 'To put back the backup from just before it, type this one line. It asks for the address of the site:\n  %s\n' "$(cat "$way")" >&2; fi
+  printf 'More: docs/RELEASE.md, part 4, "The database step failed".\n' >&2; exit 1
+}
 job() { php "$APP/snowday-run.php" "$@"; }
 has_config() { [ -f "$APP/snowday-private/config.php" ]; }
 # The night jobs and every command of RUNBOOK.md go through two links in the home folder.
@@ -105,18 +112,26 @@ follow() {
 case ${1:-} in
   setup)
     A=${2:-}
-    printf '%s' "$A" | grep -Eqx '[a-z0-9-]+(\.[a-z0-9-]+)+' || die "type the address of the $KIND site after setup, in small letters and without https://, such as: sh switch.sh setup game.example"
+    printf '%s' "$A" | grep -Eqx '[a-z0-9-]+(\.[a-z0-9-]+)+' || die "type the address of the $KIND site after setup, in small letters and without https://, such as: sh switch.sh setup $([ "$KIND" = real ] && echo game || echo practice).example"
     APP=$HOME/domains/$A; WEB=$APP/public_html
     [ -d "$WEB" ] || die "there is no folder $WEB. In the panel, add $A as a website of its own (not as a subdomain inside another site): docs/RELEASE.md, part 1. Here are: $(ls "$HOME/domains" 2>/dev/null | tr '\n' ' ')"
     whole_upload
-    [ ! -f "$CONF" ] || grep -qx "WEB=$WEB" "$CONF" || die "$CONF says that the $KIND site is somewhere else: $(sed -n 's/^WEB=//p' "$CONF"). Nothing has changed. If it has moved, delete that file first."
+    # Everything is looked at before anything is written.
+    [ ! -f "$CONF" ] || grep -qx "WEB=$WEB" "$CONF" || die "the $KIND site is set up at $(sed -n 's/^WEB=.*\/domains\/\([^/]*\)\/.*/\1/p' "$CONF") already, not at $A. Nothing has changed.
+Was that address a mistake? docs/RELEASE.md, part 4, \"The wrong address after setup\"."
+    other=$HOME/snowday-$OTHER.conf
+    if [ -f "$other" ] && grep -qx "WEB=$WEB" "$other"; then die "$A is the $OTHER site already ($other says so), and this is a release for the $KIND site. Nothing has changed.
+Was the $OTHER site set up with this address by mistake? docs/RELEASE.md, part 4, \"The wrong address after setup\"."; fi
+    P=$APP/snowday-private; C=$P/config.php; env=production; [ "$KIND" = real ] || env=staging
+    if [ -s "$C" ]; then
+      grep -Eq "^ *'env' => '$env'" "$C" && grep -q "'https://$A'" "$C" || die "$C is there already, but it is not one of the $KIND site https://$A. Nothing has changed.
+It was made by a setup with another release or address: docs/RELEASE.md, part 4, \"The wrong address after setup\"."
+    fi
     [ -f "$CONF" ] || printf 'WEB=%s\nAPP=%s\n' "$WEB" "$APP" > "$CONF"
     read_conf || exit 1
-    P=$APP/snowday-private; C=$P/config.php
     (umask 077; mkdir -p "$P"); chmod 700 "$P"
-    if [ -f "$C" ]; then say "already there, left as it is: $C"
+    if [ -s "$C" ]; then say "already there, left as it is: $C"
     else
-      env=production; [ "$KIND" = real ] || env=staging
       key() { openssl rand -hex 32; }
       ( umask 077; unzip -p "$HERE/2-server.zip" "snowday-app-$N/config.example.php" | sed \
           -e "s/'env' => 'production'/'env' => '$env'/" -e "s#'https://CHANGE_ME'#'https://$A'#" \
@@ -125,7 +140,7 @@ case ${1:-} in
       mv "$C.new" "$C"; say "made: $C, with three random keys"
     fi
     if [ ! -s "$P/backup.key" ]; then (umask 077; openssl rand -hex 32 > "$P/backup.key"); say "made: $P/backup.key"; fi
-    say "This is the $KIND site, https://$A. Next: fill in the lines of config.php that docs/RELEASE.md, part 1, names. Then: sh switch.sh install" ;;
+    say "This is the $KIND site, https://$A (a $KIND release is unpacked here: is that the address you want for it?). Next: fill in the lines of config.php that docs/RELEASE.md, part 1, names. Then: sh switch.sh install" ;;
   install)
     read_conf; whole_upload
     TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT
@@ -142,21 +157,27 @@ case ${1:-} in
     read_conf; ready "$N"
     job "$N" check_setup || die "the setup is not ready, so the database was not touched. Do what TO DO says, then run this again."
     waiting=$(job "$N" migrate --status) || die "the database was not touched."
-    case $waiting in *waiting:*)
-      old=$(live_name)
-      if [ -n "$old" ] && [ -f "$APP/snowday-app-$old/bin/backup.sh" ]; then
-        say "A backup first:"; (unset SNOWDAY_CONFIG; bash "$APP/snowday-app-$old/bin/backup.sh") || die "that backup failed, so the database was not touched."
+    case $waiting in *failed:*) broken "$waiting" ;; *waiting:*)
+      old=$(live_name); rm -f "$APP/snowday-private/way-back.txt"
+      has=$(job "$N" check_setup --newest) || die "the database was not touched."
+      if [ -z "$has" ]; then say "The database is empty, so there is nothing to back up."
+      elif [ -n "$old" ] && [ -f "$APP/snowday-app-$old/bin/backup.sh" ]; then
+        # by the release that made the last change to the database: after "back" that is not the live one
+        tools=$APP/snowday-app-$old; for l in "$HOME/snowday-app" "$HOME/practice-app"; do [ ! "$l/.." -ef "$APP" ] || [ ! -f "$l/bin/backup.sh" ] || tools=$(cd "$l" && pwd -P); done
+        say "A backup first:"; saved=$(unset SNOWDAY_CONFIG; bash "$tools/bin/backup.sh") || die "that backup failed, so the database was not touched."
+        say "$saved"; saved=$(printf '%s\n' "$saved" | sed -n 's/^written: \(.*\) ([^()]*)$/\1/p' | tail -n 1)
+        printf 'bash %s/bin/restore.sh %s %s --yes\n' "$tools" "$saved" "$(sed -n "s/.*dbname=\([^;']*\).*/\1/p" "$APP/snowday-private/config.php" | head -n 1)" > "$APP/snowday-private/way-back.txt"
       fi
       job "$N" class_kinds
-      job "$N" migrate || die "the database step failed. The site still runs ${old:-as before}. Do NOT type live. What to do now: docs/RELEASE.md, part 4, \"The database step failed\"." ;;
+      job "$N" migrate || broken ;;
     esac
     job "$N" guards
     say "The database is ready for $N. Next: sh switch.sh live" ;;
   live)
     read_conf; ready "$N"; old=$(live_name)
     if has_config; then
-      waiting=$(job "$N" migrate --status) || die "the database cannot be asked. Nothing has changed. Next: sh switch.sh check"
-      case $waiting in *waiting:*) printf '%s\n' "$waiting" >&2; die "the database is not ready for $N. Nothing has changed. Next: sh switch.sh migrate" ;; esac
+      waiting=$(job "$N" migrate --status 2>/dev/null) || die "the setup is not ready, or the database cannot be asked. Nothing has changed. Next: sh switch.sh check"
+      case $waiting in *failed:*) broken "$waiting" ;; *waiting:*) printf '%s\n' "$waiting" >&2; die "the database is not ready for $N. Nothing has changed. Next: sh switch.sh migrate" ;; esac
     fi
     if [ "$old" = "$N" ]; then say "release $N is live already."
     else point_to "$N" "$(five "$old $(before)")"; say "release $N is live on the $KIND site. Before it: ${old:-none}."; fi
@@ -166,18 +187,23 @@ case ${1:-} in
     [ -n "$to" ] && ok_name "$to" || die "$old is live, and no release before it is noted, so there is nothing to go back to. Nothing has changed."
     ready "$to"; say "Leaving $old, going back to $to."
     point_to "$to" "$(rest "$list")"
-    say "release $to is live again. (The database stays as it is: older releases work with it.) To return to $old later: sh switch.sh live, in the upload of $old."
+    say "release $to is live again. (The database stays as it is: older releases work with it.) To return to $old later: sh switch.sh install and sh switch.sh live, in the upload of $old."
     follow "$to" ;;
   status)
     read_conf
-    say "site: $KIND ($WEB)"; say "live: $(live_name)"; say "before it: $(before)"
+    say "site: $KIND ($WEB)"; live=$(live_name); say "live: $live"; say "before it: $(before)"
+    l=$HOME/$([ "$KIND" = real ] && echo snowday || echo practice)-app
+    if has_config && [ -n "$live" ]; then
+      if [ "$l/.." -ef "$APP" ]; then say "night jobs: $(basename "$(cd "$l" && pwd -P)" | sed 's/^snowday-app-//')"; else say "night jobs: NONE. Type: sh switch.sh live, in the upload of $live"; fi
+    fi
     for d in "$WEB"/releases/*/; do [ -d "$d" ] || continue; n=$(basename "$d"); if whole "$d" && whole "$APP/snowday-app-$n"; then say "here: $n"; else say "here, NOT complete: $n"; fi; done ;;
   tidy)
     read_conf; live=$(live_name); prev=$(first "$(before)"); ok_name "$live" || die "nothing is live, so nothing is deleted."
-    say "Kept: $live (live)${prev:+, $prev (the one before it)}."; any=
+    jobs=; l=$HOME/$([ "$KIND" = real ] && echo snowday || echo practice)-app; [ ! "$l/.." -ef "$APP" ] || jobs=$(basename "$(cd "$l" && pwd -P)" | sed 's/^snowday-app-//')
+    say "Kept: $live (live)${prev:+, $prev (the one before it)}$([ -z "$jobs" ] || [ "$jobs" = "$live" ] || [ "$jobs" = "$prev" ] || echo ", $jobs (its night jobs know the newest database)")."; any=
     for d in "$WEB"/releases/*/ "$APP"/snowday-app-*/; do
       [ -d "$d" ] || continue; d=${d%/}; n=$(basename "$d"); n=${n#snowday-app-}
-      if [ "$n" = "$live" ] || [ "$n" = "$prev" ] || ! ok_name "$n"; then continue; fi
+      if [ "$n" = "$live" ] || [ "$n" = "$prev" ] || [ "$n" = "$jobs" ] || ! ok_name "$n"; then continue; fi
       any=1
       if [ "${2:-}" = --yes ]; then rm -rf "$d"; say "deleted: $d"; else say "would go: $d"; fi
     done

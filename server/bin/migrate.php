@@ -45,6 +45,17 @@ sd_cli(function (): void {
         $done = $status && $e->getCode() === '42S02' ? [] : throw $e;
     }
 
+    $table = $pdo->query("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'app_kv'")->fetchColumn() !== false;
+    $open = $table ? $pdo->query("SELECT v FROM app_kv WHERE k = 'migrate.open'")->fetchColumn() : false;
+    $stop = "\nSTOP HERE. Do not make this release live, and do not try again. A release that is live already keeps working."
+        . "\nWhat to do now: docs/RELEASE.md, part 4, \"The database step failed\".";
+    if ($open !== false) {
+        if ($status) {
+            echo "failed: $open\n";
+            return;
+        }
+        throw new RuntimeException("$open failed part way before, and the database is still as it was left then. Nothing was changed now.$stop");
+    }
     $seen = [];
     $ran = 0;
     $files = glob(__DIR__ . '/../migrations/*.sql') ?: [];
@@ -70,21 +81,24 @@ sd_cli(function (): void {
             echo "waiting: $name\n";
             continue;
         }
+        // Noted while it works, so that a half-changed database is known as one: no backup of it, and no second try.
+        $table = $table || $pdo->query("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'app_kv'")->fetchColumn() !== false;
+        $table && $pdo->prepare("INSERT INTO app_kv (k, v, updated_at) VALUES ('migrate.open', ?, UTC_TIMESTAMP())")->execute([$name]);
         try {
             sd_run_sql_file($pdo, $file);
         } catch (PDOException $e) {
             throw new RuntimeException("$name failed part way: " . $e->getMessage()
-                . "\nSTOP HERE. Do not make this release live, and do not try again: a second try fails in another way. A release that is live already keeps working."
-                . "\nWhat to do now: docs/RELEASE.md, part 4, \"The database step failed\".");
+                . $stop);
         }
         $pdo->prepare('INSERT INTO schema_migrations (version, name, sha256, applied_at) VALUES (?, ?, ?, UTC_TIMESTAMP())')
             ->execute([$version, $name, $sha]);
+        $table && $pdo->exec("DELETE FROM app_kv WHERE k = 'migrate.open'");
         echo "applied: $name\n";
         $ran++;
     }
     if (!$status && $site !== '' && sd_database_site($pdo) === null) {
         $pdo->prepare("INSERT INTO app_kv (k, v, updated_at) VALUES ('site.name', ?, UTC_TIMESTAMP())")->execute([$site]);
-        echo "This database belongs to $site from now on.\n";
+        echo 'The database ' . $pdo->query('SELECT DATABASE()')->fetchColumn() . " belongs to $site from now on.\n";
     }
     echo count($files) . " migration file(s), $ran applied now\n";
 });

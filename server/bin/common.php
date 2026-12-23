@@ -2,6 +2,15 @@
 /* Shared by the command-line tools (and, for the config guard, the API): find the private config, open the database. */
 declare(strict_types=1);
 
+/** Did a person start this, in an SSH window or at a screen? The timetable has neither. (backup.sh asks the same and passes it on.) */
+function sd_by_hand(): bool
+{
+    if (getenv('SD_BY_HAND') !== false) {
+        return getenv('SD_BY_HAND') === '1';
+    }
+    return getenv('SSH_CONNECTION') || getenv('SSH_TTY') || (defined('STDIN') && @stream_isatty(STDIN)) || (defined('STDOUT') && @stream_isatty(STDOUT));
+}
+
 /** Is this config file somewhere it could be published? $server is the folder holding bin/, whatever it is called. */
 function sd_config_is_exposed(string $config, string $server): bool
 {
@@ -68,7 +77,8 @@ function sd_own_database(PDO $pdo, string $site): void
 {
     $there = $site === '' ? null : sd_database_site($pdo);
     if ($there !== null && $there !== $site) {
-        throw new RuntimeException("This database belongs to $there, but this config is for $site. Nothing was changed. Look at \"dsn\" in the private config: each site has a database of its own.");
+        throw new RuntimeException("This database belongs to $there, but this config is for $site. Nothing was changed. Look at dbname= in \"dsn\" in the private config: each site has a database of its own."
+            . " If the name there is right, $there took this database while it was empty: docs/RELEASE.md, part 4, \"belongs to\".");
     }
 }
 
@@ -88,7 +98,14 @@ function sd_config(): array
     if (sd_config_is_exposed($real, dirname(__DIR__))) {
         throw new RuntimeException('The config file is inside the server or project folder. Move it out: this repository is public.');
     }
-    $config = require $real;
+    try {
+        $config = require $real;
+    } catch (ParseError $e) {
+        throw new RuntimeException("$real cannot be read: a quote mark or a comma is missing near line {$e->getLine()}, or in the line above it. Compare it with the copy in your password manager.");
+    }
+    if (!is_array($config)) {
+        throw new RuntimeException("$real is empty or no config. Put back the copy from your password manager, or delete the file and type: sh switch.sh setup ADDRESS");
+    }
     $wrong = sd_wrong_env(dirname(__DIR__), (string) ($config['env'] ?? ''));
     return $wrong === null ? $config : throw new RuntimeException($wrong);
 }

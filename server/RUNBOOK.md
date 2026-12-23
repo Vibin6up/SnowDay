@@ -38,8 +38,9 @@ email to you when the answer is not 200. *It worked:* it shows "up". When it war
 
 | It says | Meaning |
 |---|---|
-| `"jobs":{"nightly":"ok","backup":"ok"}` | both ran well in the last 26 hours |
-| `"new"` | the site was set up less than 26 hours ago and that job has not run yet. Normal; run both by hand (below) and it turns `ok` |
+| `"jobs":{"nightly":"ok","backup":"ok"}` | the timetable ran both well in the last 26 hours |
+| `"by_hand"` | it ran in the last 26 hours, but only because somebody typed it. The timetable has not run it. Fine on the first day; the next morning it must say `ok`, or the cron line is wrong |
+| `"new"` | the site was set up less than 26 hours ago and that job has not run yet. Normal; run both by hand (below) and it says `by_hand` |
 | `"never"` | the first night is over and that job has never ended well: the cron form is wrong |
 | `"late"` | no good run for 26 hours. Read its log in `~/snowday-private/logs/` |
 | `"stopped"` | the nightly job did not believe the clock, or a restore is not finished. It removed nothing. Run it by hand and read what it says |
@@ -57,12 +58,12 @@ computer and its database do not agree. Nothing is lost, however often it happen
 deleted children back. (The key is in your password manager.)
 
 ## Putting a backup of the real site into the practice site
-Once, after all tests on the practice site are finished and before any child plays: it proves that a backup can be opened. It replaces everything in the practice site. This lists the real site's backups; its last line is the command to type,
+Once, after all tests on the practice site are finished and before any child plays: it proves that a backup can be opened. It replaces everything in the practice site. The practice site must have the same version as the real one, or a newer one: it refuses otherwise, and says so. This lists the real site's backups; its last line is the command to type,
 with the file you choose (the newest). They open with the **real** site's key, so `BACKUP_KEY=` stands in front of both:
 ```
 BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh ~/snowday-private
 ```
-*It worked:* with ` --yes` at the end it says `RESTORED`, and names two commands for the end. See "Putting a backup back" for the rest. The practice site then holds real names: keep its password on.
+*It worked:* with ` --yes` at the end it asks for the practice address, says `RESTORED`, and names two commands for the end. See "Putting a backup back" for the rest. The practice site then holds real names: keep its password on.
 
 ## A parent or the school asks for a child's data
 Check with the school that the request is genuine. Answer within 10 business days. The first line shows whom it finds, the second writes two files and says where.
@@ -126,8 +127,9 @@ Practise with the practice site first. Everything since that backup is lost. Thi
 ```
 bash ~/snowday-app/bin/restore.sh
 ```
-**Which file?** The newest "nightly backup" from *before* the trouble began: they stand at the top. A "safety copy" is what was there before an earlier restore: only to undo that restore. "INCOMPLETE" is never the right one, and the script refuses it.
-1. Copy the last line, put the file you chose in it, and run it: it says what it would do. Run it again with ` --yes` at the end. For the live database it asks you to type the database's name.
+**Which file?** The newest "nightly backup" from *before* the trouble began: they stand at the top. A "safety copy" is what was there before an earlier restore: only to undo that restore. Files that are not a whole database are only counted, never listed, and the script refuses them. So it does with a backup of
+another site; only the real site's may go into the practice site.
+1. Copy the last line, put the file you chose in it, and run it: it says what it would do. Run it again with ` --yes` at the end. It says whose backup it is and which site is overwritten, and asks you to type the address of that site.
 2. By itself it then keeps a copy of what was there (7 days), shuts the site (maintenance), puts the backup in, and **deletes again every child and class deleted since**.
 3. Look: it must end with `RESTORED`. Then the last two steps, which nobody does for you:
 ```
@@ -149,7 +151,7 @@ everything those collected. `php ~/snowday-app/bin/class_kinds.php` lists classe
 
 | | | Line | Evidence |
 |---|---|---|---|
-| [x] | ● | Nobody reaches what they should not | `php server/tests/gate/refusal_test.php`: 87 calls, 22 kinds of caller, about 7,800 requests, 0 failures. 25 planted faults in the calls, scripts and jobs, 25 caught (`plant_faults.py`) |
+| [x] | ● | Nobody reaches what they should not | `php server/tests/gate/refusal_test.php`: 101 calls, 22 kinds of caller, about 9,800 requests, 0 failures. 25 planted faults in the calls, scripts and jobs, 25 caught (`plant_faults.py`) |
 | [ ] | ● | The same, green on the version that goes online | GitHub → Actions → "checks" → the run of that commit (its first ten signs are in `https://GAME-ADDRESS/release.json`) → all "server on ..." lines are green: ______ |
 | [x] | ● | A deleted child is gone | `delete_test.php`: rows in every table that can hold a child; nothing found afterwards in any column or export. Not yet tried on the host |
 | [x] | ● | A backup comes back, and deleted children do not | `restore_check.py`: 51 tables, about 31,400 rows equal in a second database; a class deleted on the web page stays deleted after the restore; a restore broken off in the middle never passes for a backup, and goes through when run again |

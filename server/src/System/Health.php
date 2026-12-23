@@ -13,7 +13,8 @@ final class Health
     /** A site that was set up less than a night ago is well although no job has run: "new". After that it is "never", and red. */
     private const NEW_S = 26 * 3600;
 
-    /** Each writes "cron.<job>" = unix seconds when it ended well: bin/nightly.php and bin/backup.sh. Both are wanted. */
+    /** Each writes "cron.<job>" = unix seconds when it ended well, and "timetable.<job>" too unless a person ran it: bin/nightly.php and
+     *  bin/backup.sh. Both are wanted, and both from the timetable: a run by hand proves nothing about the next night. */
     private const JOBS = ['nightly', 'backup'];
 
     public static function get(Call $call): Response
@@ -32,20 +33,27 @@ final class Health
         }
         $since = self::value($db, 'SELECT TIMESTAMPDIFF(SECOND, MIN(applied_at), UTC_TIMESTAMP()) AS x FROM schema_migrations');
         $new = $since !== null && $since >= 0 && $since <= self::NEW_S;
-        $ages = [];
-        $stopped = self::value($db, "SELECT 1 AS x FROM app_kv WHERE k = 'nightly.stopped'") !== null;      // it did not believe the clock, or a restore is open
+        $ages = $byTable = [];
+        foreach (self::JOBS as $job) {
+            $byTable[$job] = self::value($db, "SELECT v AS x FROM app_kv WHERE k = 'timetable.$job'");
+        }
+        $fresh = fn (?string $at): bool => $at !== null && time() - (int) $at <= self::CRON_LATE_S && time() - (int) $at >= -3600;       // a time in the future is no proof
+        $local = $call->app->config->env === 'local';
+        $stopped = is_file($call->app->config->dir . '/RESTORE-NOT-FINISHED') || self::value($db, "SELECT 1 AS x FROM app_kv WHERE k = 'nightly.stopped'") !== null;      // it did not believe the clock, or a restore is open
         foreach ($jobs as $job => $at) {
             $age = $at === null ? null : time() - (int) $at;
             $ages[$job] = $age === null ? null : max(0, $age);
             $jobs[$job] = match (true) {
                 $stopped && $job === 'nightly' => 'stopped',
-                $age === null => $new && $call->app->config->env !== 'local' ? 'new' : 'never',
-                $age > self::CRON_LATE_S || $age < -3600 => 'late',        // a time in the future is no proof either
-                default => 'ok',
+                $age === null => $new && !$local ? 'new' : 'never',
+                !$fresh($at) => 'late',
+                $local || $fresh($byTable[$job]) => 'ok',
+                default => 'by_hand',
             };
         }
         // Nobody sets up a nightly job on a developer's computer. Anywhere else one that never ran is a fault after the first night.
-        $fine = $call->app->config->env === 'local' ? ['ok', 'never'] : ['ok', 'new'];
+        // "by_hand" is fine for the day of that run; the sheets ask for "ok".
+        $fine = $local ? ['ok', 'never'] : ['ok', 'new', 'by_hand'];
         $ok = !array_diff($jobs, $fine);
         return Response::json(['ok' => $ok, 'db' => true, 'migration' => $migration, 'cron_age_s' => in_array(null, $ages, true) ? null : max($ages), 'jobs' => $jobs], $ok ? 200 : 503);
     }

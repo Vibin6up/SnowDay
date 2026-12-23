@@ -88,7 +88,8 @@ also beside a class check, needs a written sentence (`ownCheck`) that says how t
   `switch.sh setup` makes it, `bin/check_setup.php` says what is still blank.
 - **Two sites in one account.** `bin/common.php` says how a practice release, the real site's config and a database are kept
   apart: the kind of the release must fit `env`, and the database carries the address of its site (`site.name` in `app_kv`,
-  written by the first `migrate`). A new script gets both checks by opening the database with `sd_open()`.
+  written by the first `migrate`). A new script gets both checks by opening the database with `sd_open()`. The website checks too (`Core/App.php`): the name
+  is read in the one query that reads the flags, so it costs no query of its own, but for `/health`.
   Locally `dev.py` writes one with random passwords outside the project. The tools refuse a config inside `server/`
   itself or anywhere in a git checkout, because this repository is public. Test: `php server/tests/config_guard_test.php`.
 - **`origins`** in the private config lists the site's own address; staging and production do not start without it. No

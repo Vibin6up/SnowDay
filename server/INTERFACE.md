@@ -22,7 +22,7 @@ Screens call named functions of the adapter, such as `api.health()`. They never 
 - Codes any call may give, with their status: `bad_request` 400 (not JSON, or not a JSON object), `not_signed_in` 401,
   `forbidden` 403, `sign_in_again` 403 (the owner must sign in afresh first), `not_found` 404 (also a known address with the
   wrong method, and anything that is not yours to see), `too_large` 413, `invalid` 422 (`fields` says what is wrong with
-  each), `slow_down` 429, `server_error` 500, `maintenance` 503 (also when the database is away), `accounts_off` 503.
+  each), `slow_down` 429, `server_error` 500, `maintenance` 503 (also when the database is away), `wrong_site` 503 (the database belongs to the other site of this hosting account: nothing is read or written), `accounts_off` 503.
   Codes of one call only are listed with that call.
 - A call that changes something is POST, PUT, PATCH or DELETE with a JSON object as its body (`{}` when there is nothing to
   say) and `Content-Type: application/json`. Over the web it must come from the site's own pages, and after sign-in it
@@ -36,7 +36,7 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 ## Calls
 | Call | Sign-in | Send | Reply |
 |---|---|---|---|
-| `GET /health` | none | | `200 {ok, db, migration, cron_age_s, jobs: {nightly, backup}}`; the same shape with `ok: false` and `503` when the database is down (`jobs` is null then) or one of the two jobs is `late` (no good run for 26 hours) or `never`. In the first 26 hours after the first migration a job that has not run is `new`, which is fine; `nightly` also `stopped`: it did not believe the clock, or a restore was not finished, and removed nothing. On a local copy `never` is fine. `cron_age_s` is the age of the older one, null until both have run |
+| `GET /health` | none | | `200 {ok, db, migration, cron_age_s, jobs: {nightly, backup}}`; the same shape with `ok: false` and `503` when the database is down (`jobs` is null then) or one of the two jobs is `late` (its timetable has not run it well for 26 hours) or `never`. `ok` means that the timetable ran it; `by_hand` that only a person did, in the last 26 hours. In the first 26 hours after the first migration a job that has not run is `new`. Both are fine for a day; `nightly` also `stopped`: it did not believe the clock, or a restore was not finished, and removed nothing. On a local copy `never` is fine. `cron_age_s` is the age of the older one, null until both have run |
 | `GET /bootstrap` | none | | `{accounts_mode: "off"/"optional"/"required", google_client_id, guest_play, picture_login, min_build, server_time, flags: {allow_classless_students, answers_upload, wallet_authority: "device"/"shadow"/"server", neighborhoods: "off"/"saved"/"live", mp_snowball}}`. The rest are true/false; `google_client_id` and `min_build` may be null. No good answer within 4 seconds means `off` |
 | `POST /client-errors` | none | `{build, message, stack?, device?}`, 16 KB at most | `204`. `device` is the random id the game made for this browser; 60 reports a day each. Without it, 200 a day for the whole network. Send no names |
 | `POST /auth/nonce` | none | `{}` | `{nonce}` and a cookie, good for 5 minutes and one sign-in. Ask for a new one each time Google's button is drawn |
@@ -129,7 +129,7 @@ local_pattern, priority, wins}], says_student}`. `error.code` is the first of `r
 account in classes of that school. `says_student`: a staff ending with the word "student" in it. After a yes send the same call with `confirm: true`; the audit log keeps that, the reasons and the numbers.
 
 ### Site switches
-`flags`: `{student_signup: "pilot"/"open", parent_approval: "on"/"off", earn_rate, teacher_gift_week, student_coin_gift, student_item_gifts_week}`. `allowed` has the same names: a list of the words that may be sent, or
+`flags`: `{student_signup: "pilot"/"open", parent_approval: "on"/"off", answers_upload: "on"/"off", earn_rate, teacher_gift_week, student_coin_gift, student_item_gifts_week}`. `allowed` has the same names: a list of the words that may be sent, or
 `{min, max, step}` for a number. `earn_rate` is a factor, 1 = the normal pace (the flag behind it holds percent). `student_coin_gift`
 (0 to 10, 5): coins in a gift from a child to a classmate, 0 = no coin gifts. `student_item_gifts_week` (0 to 5, 2): small items a child may give away in a week (D93, D95). A bad value or an unknown name is `invalid` with the name in `error.fields`.
 

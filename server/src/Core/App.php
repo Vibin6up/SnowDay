@@ -104,6 +104,18 @@ final class App
             }
             $body = $request->json($route->maxBody, $route->mendText);
         }
+        // Two sites can live in one hosting account. A config that names the other one's database must not read or write a row there.
+        $mine = \sd_site(['env' => $this->config->env, 'origins' => $this->config->origins]);
+        $theirs = null;
+        try {
+            $theirs = $mine === '' ? null : $this->flags->site();
+        } catch (\PDOException $e) {
+            $route->duringMaintenance || throw $e;           // /health says in its own words that the database is away
+        }
+        if ($theirs !== null && $theirs !== $mine) {
+            error_log("Snow Day: this database belongs to $theirs, but this config is for $mine. No call is answered. Look at \"dsn\" in the private config.");
+            throw ApiError::of('wrong_site', 60);
+        }
         if (!$route->duringMaintenance && $this->flags->get('maintenance')) {
             throw ApiError::of('maintenance', 60);
         }

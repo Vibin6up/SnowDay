@@ -14,7 +14,9 @@ sd_cli(function (): void {
     global $argv;
     [$config, $db] = sd_open();
     if (preg_match('/^--ran=([a-z]{1,20})$/D', $argv[1] ?? '', $m)) {
-        $db->run('INSERT INTO app_kv (k, v, updated_at) VALUES (?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE v = ?, updated_at = UTC_TIMESTAMP()', ["cron.$m[1]", time(), time()]);
+        foreach (sd_by_hand() ? ['cron'] : ['cron', 'timetable'] as $who) {
+            $db->run('INSERT INTO app_kv (k, v, updated_at) VALUES (?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE v = ?, updated_at = UTC_TIMESTAMP()', ["$who.$m[1]", time(), time()]);
+        }
         return;
     }
     if (($argv[1] ?? '') === '--clock') {
@@ -25,6 +27,9 @@ sd_cli(function (): void {
     if (preg_match('/^--rows=(before|after)$/D', $argv[1] ?? '', $m)) {
         $have = array_column($db->all("SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' ORDER BY 1"), 't');
         if ($m[1] === 'before' && !getenv('SD_ALLOW_INCOMPLETE')) {
+            // migrate.php notes the file it is working on, and forgets it when that went well.
+            $half = in_array('app_kv', $have, true) ? $db->one("SELECT v FROM app_kv WHERE k = 'migrate.open'")['v'] ?? null : null;
+            $half === null || throw new RuntimeException("The database step $half failed half way, so this is no whole database. Put the backup from before it back: docs/RELEASE.md, part 4.");
             in_array('schema_migrations', $have, true) || throw new RuntimeException('This is not a complete database: the list of its versions is missing.');
             $made = [];
             $newest = basename((string) max(glob(__DIR__ . '/../../migrations/*.sql') ?: ['']));

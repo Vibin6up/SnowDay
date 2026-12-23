@@ -5,7 +5,7 @@
 # Only this account can read the files (folder 700, files 600). When backup.key lies beside the private config, the file is also
 # encrypted with it; RUNBOOK.md says how to make the key. Without the key an encrypted backup cannot be opened by anybody.
 # A file is called a backup only when it holds every table and row the database has; it then ends with "-- Snow Day backup complete:
-# tables=44 rows=31000". While a restore is not finished there is nothing worth keeping, and it refuses.
+# tables=44 rows=31000 site=game.example kind=production". While a restore is not finished there is nothing worth keeping, and it refuses.
 # Kept: the files of the last 14 days that have one, and those of 8 Sundays (weekly). Nothing is removed on a day when the clock looks wrong.
 # (restore.sh sets SD_ALLOW_INCOMPLETE=1 for its copy of what it is about to replace: that is kept whatever it is, under its true name.)
 set -euo pipefail
@@ -20,7 +20,12 @@ work="$(mktemp -d)"
 part=
 trap 'rm -rf "$work"; [ -z "$part" ] || rm -f "$part" "$part.enc"' EXIT
 "$php" "$here/data/db_login.php" "$work/login.cnf" > "$work/where"
-{ read -r private; read -r name; read -r _; read -r _ || true; } < "$work/where"
+{ read -r private; read -r name; read -r env; read -r site || true; } < "$work/where"
+if [ -z "${SD_BY_HAND:-}" ]; then if [ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ] || [ -t 0 ] || [ -t 1 ]; then SD_BY_HAND=1; else SD_BY_HAND=0; fi; fi
+export SD_BY_HAND
+# Written into the file: restore.sh says whose backup it is, and does not put the practice site's into the real one.
+newest="$("$php" "$here/check_setup.php" --newest 2> /dev/null || true)"        # the last change of the tables, so that an older release knows what it cannot read
+from="site=${site:-local} kind=$env newest=${newest:-none}"
 if [ -e "$private/RESTORE-NOT-FINISHED" ] && [ -z "$any" ]; then
   echo "error: a backup is being put back, or that was broken off, so the database is not whole. No backup was made. Run restore.sh again until it says RESTORED." >&2; exit 1
 fi
@@ -68,9 +73,9 @@ if [ -n "$wrong" ]; then
 fi
 if [ -n "$any" ] && ! SD_ALLOW_INCOMPLETE= "$php" "$here/data/db_login.php" --rows=before "$work/again" 2> /dev/null; then
   kind=incomplete
-  echo "-- Snow Day: copy of an incomplete database: $counted" | gzip >> "$part"
+  echo "-- Snow Day: copy of an incomplete database: $counted $from" | gzip >> "$part"
 else
-  echo "-- Snow Day backup complete: $counted" | gzip >> "$part"
+  echo "-- Snow Day backup complete: $counted $from" | gzip >> "$part"
 fi
 file="$folder/snowday-$kind-$(date -u +%Y%m%d-%H%M%S).sql.gz"
 if [ -s "$private/backup.key" ]; then

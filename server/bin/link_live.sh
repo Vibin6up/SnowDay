@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every release has a server folder of its own (snowday-app-NAME, docs/RELEASE.md). The nightly jobs and RUNBOOK.md need one name that
-# stays, so this makes two links in the home folder to whatever is live:
+# stays, so this makes two links in the home folder to whatever is live (after "back" across a change of the database: to the newer release):
 #   the real site:      ~/snowday-app   and  ~/snowday-private
 #   the practice site:  ~/practice-app  and  ~/practice-private
 # "sh switch.sh live" and "back" run it. By hand, after a switch in the panel:   bash ~/domains/ADDRESS/snowday-app-NAME/bin/link_live.sh
@@ -34,6 +34,18 @@ These things belong to no site. Next: move the folder out of the way and run thi
   bash $app/bin/link_live.sh"
 }
 in_the_way "$home/$name-private"; in_the_way "$home/$name-app"
+# The night jobs and RUNBOOK's scripts must know every table of the database, or they could not promise to delete a child. After "back" the live
+# release may be older than the database: then they stay with the newer release that changed it, which knows both.
+jobs="$app"; why=
+if [ -f "$app/bin/check_setup.php" ]; then
+  newest="$(cd / && env -u SNOWDAY_CONFIG "${PHP:-php}" "$app/bin/check_setup.php" --newest)" || stop "the database cannot be asked which release it belongs to"
+  if [ -n "$newest" ] && [ ! -f "$app/migrations/$newest" ]; then
+    jobs="$(for a in "$site"/snowday-app-*; do [ -f "$a/migrations/$newest" ] && [ -f "$a/bin/nightly.php" ] && printf '%s\n' "$a"; done | sort -V | tail -n 1)"
+    [ -n "$jobs" ] || stop "the database was changed by a newer release ($newest), and no such release is here any more. Next: sh switch.sh install, in the upload of that newer release, then this again"
+    why="   (not $live: the database was changed after it, and only this release knows all of it)"
+  fi
+fi
 link() { [ "$(cd "$2" 2> /dev/null && pwd -P)" = "$1" ] || ln -sfn "$1" "$2"; echo "$2 -> $1"; }
 link "$site/snowday-private" "$home/$name-private"
-link "$app" "$home/$name-app"
+link "$jobs" "$home/$name-app"
+[ -z "$why" ] || echo "$why"

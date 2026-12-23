@@ -103,7 +103,8 @@ For the real site:
 sh switch.sh setup GAME-ADDRESS
 ```
 It makes `domains/ADDRESS/snowday-private/`, which only you can open, with `config.php` and `backup.key` in it.
-*It worked:* it says "made: ..." and "This is the practice site" (or "the real site").
+*It worked:* it says "made: ..." and "This is the practice site" (or "the real site") with the **right address** behind it. Another
+address? Part 4, "The wrong address after setup", before you go on.
 
 **Step 10. Fill in `config.php`.** File Manager → `domains/ADDRESS/snowday-private/config.php` → Edit. Only these lines; leave the
 quote marks where they are:
@@ -113,7 +114,7 @@ quote marks where they are:
 | `dsn` | which database. Change only the word after `dbname=` | step 4, the database's name | `dbname=u000_practice` |
 | `user` and `password` | the login that reads and writes | step 4 | `u000_practice` |
 | `migrate_user` and `migrate_password` | the login that may change tables. The same one again, unless the panel lets you make a second user with more rights | step 4 | `u000_practice` |
-| `owner_email` | the Google address **you** sign in with. It becomes the owner. Never a parent's address | your own account | `owner@owner.example` |
+| `owner_email` | the address **you** sign in with at Google: a Gmail or Google Workspace address. It becomes the owner. Never a parent's address | your own account | `owner@owner.example` |
 | `google_client_id` | tells Google which site is asking. Not a secret | part 1B | `1234-abc.apps.googleusercontent.com` |
 
 Leave the rest as it is. `env` says `staging` on the practice site and `production` on the real one, `origins` is the address, and
@@ -125,13 +126,14 @@ manager now:** without that key nobody can open a backup, and with new keys ever
 sh switch.sh install
 sh switch.sh check
 ```
-*It worked:* the last word is **READY**. A line that begins with TO DO says what is missing; mend it and type the second line again.
+*It worked:* the last word is **READY**. If a line says that the database is new, look whether it is the one you made for *this* site:
+the next step gives it to this site for good. A line that begins with TO DO says what is missing; mend it and type the second line again.
 
 **Step 12. The tables of the database:**
 ```sh host
 sh switch.sh migrate
 ```
-*It worked:* it ends with "The database is ready for NAME", and says "This database belongs to ..." with the right address.
+*It worked:* it ends with "The database is ready for NAME", and says "The database ... belongs to ..." with this site's database and address.
 
 **Step 13. Go live:**
 ```sh host
@@ -153,7 +155,8 @@ php ~/snowday-app/bin/nightly.php
 *It worked:* the first says "written: ...", the second begins every line with `ok`.
 
 **Step 15. The same two jobs, every night:** the table in `server/RUNBOOK.md`, "Every night: two jobs". Two lines for this site.
-*It worked:* tomorrow `https://ADDRESS/api/v1/health` says `"nightly":"ok","backup":"ok"`.
+*It worked:* tomorrow morning `https://ADDRESS/api/v1/health` says `"nightly":"ok","backup":"ok"`. Today it says `by_hand`, because you typed step 14
+yourself. If a job still says `by_hand` or `new` tomorrow, its line on the cron page is wrong.
 
 **Step 16. On the PC: check the site from outside.** Practice site (it asks for the password of step 3):
 ```sh pc-practice
@@ -181,10 +184,13 @@ php ~/snowday-app/bin/flags.php student_signup pilot
 php ~/snowday-app/bin/flags.php accounts_mode optional
 ```
 *It worked:* the list it prints says `picture_login on`, `student_signup pilot` and `accounts_mode optional`. (`pilot` lets in only children of
-the schools you enter in step 19. Leave it like that on both sites.)
+the schools you enter in step 19. Leave it like that on both sites.) One more switch is on the owner page, Owner > Site: "Answers go to the server",
+which reports need. The pilot sheets say when.
 
 **Step 18. Sign in as the owner.** Open `https://ADDRESS/teach/` and sign in with the address you typed at `owner_email`.
 *It worked:* "Owner" stands in the list on the left. The very first sign-in with that address becomes the owner.
+*If not*, and it asks "Are you a teacher or a parent?": press nothing there. `owner_email` is not the address you signed in with, or that address is
+no Gmail or Google Workspace one. Correct the line in `config.php` (step 10), press "Not you? Sign out", and sign in again.
 
 **Step 19. Your school's email endings.** Owner → School emails. Without a **student** ending no teacher of the school can add students
 ("Snow Day is not set up for your school yet"), also when the children never use Google.
@@ -192,6 +198,8 @@ the schools you enter in step 19. Leave it like that on both sites.)
   It asks "Everybody who signs in with ... gets in at once": that is right for staff, so press "Yes, let them in".
 - *They share one ending, and students have only numbers before the @:* pick "Yes, but students have numbers". Leave the teachers' box
   empty and approve teachers by hand.
+- *Two endings beside each other,* such as `staff.school.example` and `students.school.example`: teachers there cannot add students yet ("not set up
+  for your school"). Tell the builder. Until then sign in as the owner and make the classes yourself: the owner may always add students.
 - *They share one ending and look alike:* first open "Before they sign in" and enter each pilot teacher as a teacher. Then type the
   ending as the students' one, answer "Yes", and press "Save it anyway".
 
@@ -212,21 +220,22 @@ Once, for both sites. It costs nothing, and there is no password or secret in it
 differ a little.
 
 1. Go to `console.cloud.google.com` and sign in with your own Google account, not a school account: many schools do not allow this.
+   The first visit asks you to agree to Google's terms. It may offer a trial with a payment card: you do not need that.
 2. At the top: the project list → New project. Name: Snow Day. Create, then choose it at the top.
-3. Menu → **Google Auth Platform** → Get started. App name: Snow Day. Support email: your address (people who sign in can see it).
+3. Menu → **Google Auth Platform** (or type that into the search box at the top) → Get started. App name: Snow Day. Support email: your address (people who sign in can see it).
    Audience: **External** ("Internal" is only for people of one company, "Personal" only for you). Contact: your address. Create.
 4. **Audience** → **Publish app**, so that it says "In production". Snow Day asks Google only for name and email address; for that
    Google wants no examination.
 5. **Data access**: add nothing.
 6. **Clients** → Create client → **Web application**. Name: Snow Day. Under "Authorized JavaScript origins" add **both** addresses,
-   with `https://` and nothing after the name:
+   with `https://` and nothing after the name. The real one may be typed now, also when that site is not there yet:
    ```
    https://PRACTICE-ADDRESS
    https://GAME-ADDRESS
    ```
    Leave "redirect URIs" empty. Create.
-7. Copy the **Client ID**; it ends in `.apps.googleusercontent.com`. Put it at `google_client_id` in the `config.php` of **both** sites
-   (part 1, step 10). Google also shows a "client secret": Snow Day does not use it. Do not copy it anywhere.
+7. Copy the **Client ID**; it ends in `.apps.googleusercontent.com`. Put it at `google_client_id` in the `config.php` of the practice site now, and
+   of the real one when you come to its step 10. `sh switch.sh check` then says "the Google client ID looks right". Google also shows a "client secret": Snow Day does not use it. Do not copy it anywhere.
 8. When the real site is online: **Branding** → home page `https://GAME-ADDRESS`, privacy policy
    `https://GAME-ADDRESS/legal/privacy.html`, terms `https://GAME-ADDRESS/legal/terms.html`. Leave the logo empty: a logo makes Google examine
    the app first.
@@ -235,6 +244,7 @@ differ a little.
 
 | You see | It means |
 |---|---|
+| The button works, and then "Are you a teacher or a parent?" | you are signed in, but not as the owner: part 1, step 18, "If not" |
 | No button | `google_client_id` is still blank, or the school's network blocks `accounts.google.com` |
 | "origin_mismatch" or "origin is not allowed" | that address is not on the list of step 6, or has a `/` or `http` in it. A change can take some hours |
 | "org_internal" | the audience is Internal: choose External |
@@ -262,7 +272,7 @@ the project**. The release puts them on the pages it builds. The pages in the pr
    ```
 
 Then make the release (part 1, step 7). It finds the file by itself. (Kept somewhere else: add `--legal-values FILE`.) Keep a
-copy beside `config.php` in `snowday-private` on the host. Never mail it, never put it in the project or a chat.
+copy in your password manager. Never mail it, never put it in the project or a chat.
 `legal/values.example.json` shows a filled one with made-up answers.
 
 | Name in the file | What to type |
@@ -330,7 +340,12 @@ Takes under a minute and loses no one's progress. In the folder of the release y
 sh switch.sh back
 ```
 It says which release it leaves and which one it returns to. Typed again it goes back one more; it never returns to the bad one.
-The database is *not* turned back: every release is built so that the one before still works with it.
+The database is *not* turned back: every release is built so that the one before still works with it. **When the version you leave had changed
+the database,** the night jobs, the backups and every command of `server/RUNBOOK.md` stay with that newer version, because only it knows all tables: so a child can still
+be deleted and a backup put back. `back` says so. Do not delete the newer version's folder (`tidy` keeps it), and put a mended version online soon. While the older one is
+live, delete children and classes with the commands of the runbook, not on the web page.
+
+To return to a version you left: `sh switch.sh install` and `sh switch.sh live` in its upload. (`tidy` may have removed its folder; the upload is still there.)
 
 Without the SSH window: File Manager → `domains/ADDRESS/public_html/.htaccess` (settings → show hidden files). Under `# LIVE:` change the
 version name in that one line, and save. Afterwards the night jobs must be told, on the host:
@@ -342,13 +357,29 @@ If the release you left had a **security** mistake, delete its two folders (`pub
 still be opened by someone who knows the name. Never change or delete single files inside a release: make a new version.
 
 ### The database step failed
-`migrate` said "failed part way" or "STOP HERE". The site still runs the old version and is fine. **Do not type `live`** (it would refuse), and
-do not type `migrate` again.
+`migrate` said "failed part way", "STOP HERE" and "THE DATABASE STEP FAILED". The site still runs the old version and is fine. **Do not type `live`**, and
+do not type `migrate` again: both refuse now, and say the same. No night backup is made either, until this is done, because half a change is no whole database.
 1. *It was the very first release of this site:* nothing is lost. Delete the database in the panel, make it again with the same name, user
    and password, and type `sh switch.sh migrate` once more. If it fails again, send the output to the builder.
-2. *The site had a release before:* put back the backup that `migrate` made a minute ago. `server/RUNBOOK.md`, "Putting a backup back", with the
-   newest file on its list. It takes a minute, and ends with the two commands it prints.
+2. *The site had a release before:* put back the backup that `migrate` made just before. It printed the whole line for that, "To put back the backup
+   from just before it"; `sh switch.sh migrate` prints it again. Type that line, then the address of the site when it asks. It takes a
+   minute, ends with `RESTORED`, and names two commands: type them too. What was played since that backup is lost, so do it soon.
 3. Send the whole output to the builder. The next try needs a new version.
+
+### The wrong address after setup
+You typed the practice address with the real release, or the other way round, or made a typing mistake that is a website of yours. As long as that
+site was **never live**, take away what `setup` made and begin again. In these lines, ADDRESS is the wrong one you typed. If `ls` shows a folder `backups`, stop
+and ask the builder: then the folder is in use.
+```
+ls ~/domains/ADDRESS/snowday-private
+rm -r ~/domains/ADDRESS/snowday-private
+```
+Then the note of which site is where. After a wrong `setup` with the **practice** release the first line, with the **real** release the second:
+```
+rm ~/snowday-practice.conf
+rm ~/snowday-real.conf
+```
+*It worked:* `sh switch.sh setup` with the right address says "made: ...". (When `setup` itself said "Nothing has changed", there is nothing to take away.)
 
 ### Other things
 
@@ -357,7 +388,9 @@ do not type `migrate` again.
 | "500 Internal Server Error" on every page | The host does not accept a line in an `.htaccess` file. Go back. First release ever: take our block out of `.htaccess`. Send the host's error log line to the builder |
 | "403 Forbidden" or an empty folder list | Nothing is live yet (step 13), or the host lacks **mod_rewrite** (ask its support) |
 | The game opens but sign-in says "short break" | On the host: `sh switch.sh check`. The game itself keeps working |
-| "belongs to the practice site", "belongs to ..." | A tool found that a release, a folder or a database is the other site's, and did nothing. Look at `dsn` in the config of this site |
+| "belongs to the practice site", "belongs to ..." | A tool found that a release, a folder or a database is the other site's, and did nothing. Look at `dbname=` in the config of this site. **If the name there is right,** the other site took this database while it was empty: correct `dbname=` in the *other* site's config first, then delete this database in the panel, make it again with the same name, user and password, and type `sh switch.sh migrate` |
+| "This site is not set up rightly" on the teacher page, `wrong_site` in health | The same, found by the website: it answers no call, and the game plays for guests. The log `snowday-private/logs/php-error.log` says which site the database belongs to |
+| `sh switch.sh status` says "night jobs: NONE" | A `live` was cut off in the middle. Type `sh switch.sh live` again |
 | The old version still shows | Reload once. Then clear the host's cache in the panel (and its CDN, if on) |
 | The site got a new address | Change `origins` in `config.php`, then on the host `php ~/domains/ADDRESS/snowday-run.php NAME migrate --site-moved-from=OLD-ADDRESS` |
 
@@ -375,6 +408,7 @@ For the **real** address: a copy of the game for guests, which needs neither the
   ```
   sh switch.sh tidy
   ```
+- **Old uploads.** `~/snowday-uploads` keeps every upload, about 18 MB each. Delete the folders of versions you will not return to.
 - **"3D models are sent uncompressed"** in the check: the game works, but each first visit costs 1.7 MB more. Make the
   release again with `--packed-models` added, first for the practice site.
 - **The content policy** only reports for now. After two weeks without "Content Security Policy" lines in the browser's
