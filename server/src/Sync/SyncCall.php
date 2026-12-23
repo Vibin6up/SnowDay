@@ -48,7 +48,7 @@ final class SyncCall
         is_array($events) && array_is_list($events) || $bad['events'] = 'This must be a list.';
         $sections === null || is_object($sections) || $bad['sections'] = 'This must be an object.';
         $build = $body['build'] ?? null;
-        $build === null || (is_string($build) && preg_match('/^[\w.-]{1,16}$/D', $build)) || $bad['build'] = 'This is not a version.';
+        $build === null || (is_string($build) && preg_match('/^\d{1,4}(\.\d{1,4}){0,3}(-[a-z0-9]{1,6})?$/D', $build)) || $bad['build'] = 'This is not a version.';
         $had = $body['config_version'] ?? null;
         $had === null || is_string($had) || $bad['config_version'] = 'This must be text.';
         if ($bad) {
@@ -60,7 +60,7 @@ final class SyncCall
 
         // A stuck database must not hold a classroom: after five seconds the call ends with 503 and the game keeps its queue.
         $app->db->pdo()->exec('SET SESSION innodb_lock_wait_timeout = 5');
-        [$good, $results] = Events::read($events, $nowMs);
+        [$good, $results] = Events::read($events);
         $apply = new Apply($app, $who, $nowMs, $nowMs - $sent);
         self::applyAll($apply, $good, $results);
         ksort($results);
@@ -113,7 +113,7 @@ final class SyncCall
             return;
         }
         // 1062: a key that must be there once only is there already (a ledger row older than the list of seen events).
-        $results[$events[0]['i']] = ['id' => $events[0]['id']] + ($twice ? ['r' => 'dup', 'was' => 'ok'] : ['r' => 'held', 'code' => 'try_later']);
+        $results[$events[0]['i']] = ['id' => $events[0]['id']] + ($twice ? ['r' => 'dup', 'was' => 'ok'] : ['r' => 'held', 'code' => 'try_later', 'retry_after' => Apply::HELD_S]);
         error_log('Snow Day sync: one "' . $events[0]['type'] . '" event could not be stored: ' . json_encode(Log::describe($e)));
     }
 

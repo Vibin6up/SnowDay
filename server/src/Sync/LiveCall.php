@@ -32,8 +32,9 @@ final class LiveCall
             $students[] = [
                 'id' => $row['public_id'],
                 'here_now' => $here,
-                'place' => $here ? $row['place'] : null,
-                'game' => $here ? $row['game_id'] : null,
+                // Ids of the server's own lists and nothing else: the page has a label for each, and a child's words cannot stand here.
+                'place' => $here && in_array($row['place'], Catalog::PLACES, true) ? $row['place'] : null,
+                'game' => $here && isset(Catalog::games()[(string) $row['game_id']]) ? $row['game_id'] : null,
                 'questions_today' => (int) $row['answers'] + (int) $row['rapid_count'],
                 'coins' => (int) $row['balance'],
                 'last_seen' => $seen,

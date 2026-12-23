@@ -4,22 +4,27 @@ declare(strict_types=1);
 namespace SnowDay\Sync;
 
 /**
- * Reads the events of one batch: shape, sizes and ranges only, no database. Each event is good or refused by itself.
- * The format, field by field, is in server/INTERFACE.md ("Sync"): change both together.
+ * Reads the events of one batch: shape, sizes, ranges and the lists of Catalog, no database. Each event is good or
+ * refused by itself. The format, field by field, is in server/INTERFACE.md ("Sync"): change both together.
+ *
+ * What comes out holds ONLY the fields named here, each of its type and cut to its length. A field the format does
+ * not know is dropped at this point and reaches no table, no log and no reply. Nothing is read out of the id, and no
+ * event is refused for its time: a device's clock may be wrong by years (Apply dates each event).
  */
 final class Events
 {
     public const TYPES = ['answer', 'game_end', 'coins', 'purchase', 'gift_received', 'collect', 'santa', 'session'];
     public const MAX_EVENTS = 200;
-    public const MAX_EVENT_BYTES = 4096;        // the "d" of one event, as JSON
-    public const MAX_COINS = 10000;             // one event; far above any payment, far below what a number column holds
-    public const MAX_PRICE = 1000000;
-    public const TOO_OLD_MS = 60 * 86400 * 1000;        // by the time inside the id: older is refused, always
-    public const ID_AHEAD_MS = 48 * 3600 * 1000;
+    /** The most bytes the "d" of one event may be, as JSON: an answer carries a question's words, the others a few ids. */
+    public const MAX_BYTES = ['answer' => 2048] + self::SMALL;
+    private const SMALL = ['game_end' => 512, 'coins' => 512, 'purchase' => 512, 'gift_received' => 512, 'collect' => 512, 'santa' => 512, 'session' => 512];
+    public const MAX_COINS = 500;               // one event: three times the biggest payment there is (the weekly bonus)
+    public const MAX_PRICE = 100000;
 
     private const GAME = '/^[a-z][a-z0-9_]{0,15}$/D';
     private const ITEM = '/^[a-z][A-Za-z0-9_:.-]{0,47}$/D';       // some older ids of yard things have a capital (porch:yardProp:...)
     private const KEY = '/^[a-z0-9][a-z0-9_.:-]{0,39}$/D';
+    private const FLYBY = '/^[a-z0-9][a-z0-9_-]{0,23}$/D';        // no colon: "<fly-by>:q" is the key of its bonus question
     private const CTX = ['card' => 'break', 'inworld' => 'inworld', 'santa' => 'santa', 'refresher' => 'lesson',
         'placement' => 'placement', 'review' => 'review', 'mp' => 'mp', 'event' => 'event'];
     private const HOW = ['choice', 'typed', 'order', 'build', 'numline', 'tiles', 'inworld', 'voice'];
@@ -29,13 +34,13 @@ final class Events
      * @return array{0: list<array<string,mixed>>, 1: array<int,array<string,mixed>>} the good events in the order to apply
      *         them (the device's own order: time, then its counter), and the refusals by place in the list
      */
-    public static function read(array $list, int $nowMs): array
+    public static function read(array $list): array
     {
         $good = $bad = [];
         foreach ($list as $i => $e) {
-            $bytes = is_array($e) ? Uuid::v7($e['id'] ?? null) : null;
+            $bytes = is_array($e) ? Uuid::any($e['id'] ?? null) : null;
             try {
-                $good[] = ['i' => $i, 'id' => $bytes === null ? null : Uuid::text($bytes)] + self::one($e, $bytes, $nowMs);
+                $good[] = ['i' => $i, 'id' => $bytes === null ? null : Uuid::text($bytes)] + self::one($e, $bytes);
             } catch (BadEvent $x) {
                 // Only a well-formed id is said back: nothing else of a broken event is repeated.
                 $bad[$i] = ['id' => $bytes === null ? null : Uuid::text($bytes), 'r' => 'refused', 'code' => $x->getMessage()];
@@ -45,21 +50,14 @@ final class Events
         return [$good, $bad];
     }
 
-    /** @return array{bin:string, type:string, t:int, seq:int, d:array<string,mixed>, raw:array<string,mixed>} */
-    private static function one(mixed $e, ?string $bytes, int $nowMs): array
+    /** @return array{bin:string, type:string, t:int, seq:int, bytes:int, d:array<string,mixed>} */
+    private static function one(mixed $e, ?string $bytes): array
     {
         if (!is_array($e)) {
             throw new BadEvent('bad_event');
         }
         if ($bytes === null) {
             throw new BadEvent('bad_id');
-        }
-        $made = Uuid::ms($bytes);
-        if ($made > $nowMs + self::ID_AHEAD_MS) {
-            throw new BadEvent('id_in_future');
-        }
-        if ($made < $nowMs - self::TOO_OLD_MS) {
-            throw new BadEvent('too_old');
         }
         $type = $e['type'] ?? null;
         if (!is_string($type)) {
@@ -72,7 +70,9 @@ final class Events
         if (!is_array($d) || ($d !== [] && array_is_list($d))) {
             throw new BadEvent('bad_event');
         }
-        if (strlen((string) json_encode($d, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR)) > self::MAX_EVENT_BYTES) {
+        // As sent, unknown fields and all: this is what the day's byte budget counts, so padding is not free.
+        $size = strlen((string) json_encode($d, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR));
+        if ($size > self::MAX_BYTES[$type]) {
             throw new BadEvent('event_too_big');
         }
         return [
@@ -80,6 +80,7 @@ final class Events
             'type' => $type,
             't' => self::int($e, 't', 1, 9_000_000_000_000_000),
             'seq' => self::int($e, 'seq', 0, 9_000_000_000_000_000, 0),
+            'bytes' => $size,
             'd' => match ($type) {
                 'answer' => self::answer($d),
                 'game_end' => self::gameEnd($d),
@@ -88,31 +89,48 @@ final class Events
                     'reason' => self::pick($d, 'reason', ['answer', 'play', 'finish', 'found', 'bonus']),
                     'place' => self::word($d, 'place', self::GAME),
                 ],
-                'purchase' => ['item' => self::word($d, 'item', self::ITEM), 'price' => self::coins($d, 'price', 0, self::MAX_PRICE)],
+                'purchase' => [
+                    'item' => self::known(self::word($d, 'item', self::ITEM), Catalog::items(), 'unknown_item'),
+                    'price' => self::coins($d, 'price', 0, self::MAX_PRICE),
+                ],
                 'gift_received' => ['gift' => self::word($d, 'gift', '/^g[0-9a-f]{16}$/D')],
                 'collect' => [
-                    'key' => self::word($d, 'key', self::KEY),
-                    'scope' => self::pick($d, 'scope', ['day', 'ever'], 'day'),
+                    // Whether it is once a day or once for good, what it pays and what prize comes with it: the server's list says, not the device.
+                    'key' => $key = self::known(self::word($d, 'key', self::KEY), Catalog::once(), 'unknown_key'),
+                    'scope' => Catalog::once()[$key]['scope'],
                     'coins' => self::coins($d, 'coins', 0, self::MAX_COINS, 0),
                     'item' => self::word($d, 'item', self::ITEM, false),
                 ],
                 'santa' => [
-                    'flyby' => self::word($d, 'flyby', self::KEY),
+                    'flyby' => self::word($d, 'flyby', self::FLYBY),
                     'present' => self::int($d, 'present', 0, 2, 0),
                     'part' => self::pick($d, 'part', ['catch', 'bonus'], 'catch'),
                     'coins' => self::coins($d, 'coins', 0),
                 ],
+                // Where a child is can stand on a projector: a place or a game the server does not know is left out, never shown.
                 'session' => [
                     'kind' => self::pick($d, 'kind', ['start', 'beat', 'end']),
-                    'place' => self::word($d, 'place', self::GAME, false),
-                    'game' => self::word($d, 'game', self::GAME, false),
+                    'place' => self::oneOf($d['place'] ?? null, array_fill_keys(Catalog::PLACES, true)),
+                    'game' => self::oneOf($d['game'] ?? null, Catalog::games()),
                     'secs' => self::int($d, 'secs', 0, 600, 0, true),
-                    'tier' => self::word($d, 'tier', '/^[a-z0-9]{1,8}$/D', false),
+                    'tier' => self::oneOf($d['tier'] ?? null, array_fill_keys(Catalog::TIERS, true)),
                     'fps' => self::int($d, 'fps', 0, 255, -1, true),
                 ],
             },
-            'raw' => $d,
         ];
+    }
+
+    /**
+     * The event as the owner's report keeps it (sync_flags.payload): the fields above and nothing else, as JSON.
+     * @param array<string,mixed> $e one event from read()
+     */
+    public static function kept(array $e): string
+    {
+        $d = array_filter($e['d'], fn ($v) => $v !== null && $v !== false);
+        foreach (['sid'] as $bytes) {
+            isset($d[$bytes]) && $d[$bytes] = Uuid::text($d[$bytes]);
+        }
+        return (string) json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
     }
 
     private static function answer(array $d): array
@@ -134,7 +152,7 @@ final class Events
             'tries' => self::int($d, 'tries', 1, 50, 1, true),
             'ms' => isset($d['ms']) ? self::int($d, 'ms', 0, 600000, null, true) : null,
             'wms' => isset($d['wms']) ? self::int($d, 'wms', 0, 600000, null, true) : null,
-            'game' => self::word($d, 'game', self::GAME),
+            'game' => Catalog::where(self::word($d, 'game', self::GAME)),       // a game this server does not know: the answer is kept, under "other"
             'ctx' => self::CTX[$ctx],
             'how' => self::pick($d, 'rt', self::HOW, $ctx === 'inworld' ? 'inworld' : 'choice'),
             'ra' => self::flag($d, 'ra', false),
@@ -144,7 +162,7 @@ final class Events
             'timed_out' => self::flag($d, 'timed_out', false),
             'hints' => self::int($d, 'hints', 0, 50, 0, true),
             'sid' => isset($d['sid']) ? (Uuid::any($d['sid']) ?? throw new BadEvent('bad_event')) : null,
-            'item' => self::word($d, 'item', '/^[\x21-\x7e]{1,40}$/D', false),
+            'item' => self::word($d, 'item', '/^[A-Za-z0-9_.:-]{1,40}$/D', false),
             'err' => self::word($d, 'err', '/^[a-z0-9_]{1,24}$/D', false),
             'err2' => self::word($d, 'err2', '/^[a-z0-9_]{1,24}$/D', false),
         ];
@@ -154,7 +172,7 @@ final class Events
     {
         return [
             'sid' => Uuid::any($d['sid'] ?? null) ?? throw new BadEvent('bad_event'),
-            'game' => self::word($d, 'game', self::GAME),
+            'game' => self::known(self::word($d, 'game', self::GAME), Catalog::games(), 'unknown_game'),
             'secs' => self::int($d, 'secs', 0, 14400, null, true),
             'score' => isset($d['score']) ? self::int($d, 'score', -2_000_000_000, 2_000_000_000, null, true) : null,
             'right' => self::int($d, 'right', 0, 999, 0, true),
@@ -208,6 +226,18 @@ final class Events
     {
         $v = $d[$key] ?? $default;
         return is_string($v) && in_array($v, $from, true) ? $v : throw new BadEvent('bad_event');
+    }
+
+    /** @param array<string,mixed> $list @return string $id when the list has it, else the event is refused with $code */
+    private static function known(string $id, array $list, string $code): string
+    {
+        return isset($list[$id]) ? $id : throw new BadEvent($code);
+    }
+
+    /** @param array<string,mixed> $list @return ?string the value when it is one of the list, else nothing at all */
+    private static function oneOf(mixed $v, array $list): ?string
+    {
+        return is_string($v) && isset($list[$v]) ? $v : null;
     }
 
     /** Machine text: an id of the game's. Plain ASCII by its pattern, so it is safe to look up in an ascii column. */

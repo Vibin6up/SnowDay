@@ -21,8 +21,15 @@ use SnowDay\Settings\SkillList;
  */
 final class Apply
 {
-    public const DAY_EVENTS = 4000;                 // stored for one account in one UTC day; the rest waits on the device
-    private const WALLET_MAX = 2_000_000_000;
+    // What one account may make the server keep on one school day (counted in sync_days by the day it ARRIVED): the rest
+    // waits on the device and is told when to come back. A busy child sends about 400 events and 100 KB a day.
+    public const DAY_EVENTS = 2000;
+    public const DAY_BYTES = 1_572_864;             // 1.5 MB of event data, as sent
+    public const DAY_FLAGS = 200;                   // rows of sync_flags; later ones are still flagged in the reply and in sync_events
+    public const WALLET_MAX = 1_000_000;            // the dearest thing in the shop costs under a thousand
+    public const HELD_S = 600;                      // "try again later", in seconds
+    /** Notes about the device's clock or the server's catalogue. They are reported and never a reason to refuse. */
+    public const NOTES = ['late', 'future', 'clock', 'unknown_skill'];
     private const SMALL = 65535;                    // the most a small counter column holds
     /** How coins that a device reports are named in the ledger (wallet_ledger.source), by the reason it gives. */
     public const SOURCE = ['answer' => 'learn', 'play' => 'play', 'finish' => 'finish', 'found' => 'found', 'bonus' => 'bonus'];
@@ -56,6 +63,10 @@ final class Apply
     private array $sids = [];                       // game session id (bytes) => true
     private array $minutes = [];                    // unix minute => coins earned in it
     private array $days = [];                       // local day => coins earned on it
+    private string $today = '';                     // the school day now: the day these events arrive
+    private array $got = [];                        // what had arrived on it before this batch (the sync_days row)
+    private array $add = [];                        // and what this batch adds to it
+    private array $santa = [];                      // local day => the Santa claims of that day: [bonus, paid, at]
     private array $skillKeys = [];                  // skill id => number
     private array $skills = [];                     // "key:grade" => the skill_state row, as it will be
     private array $touched = [];                    // "key:grade" => true
@@ -100,7 +111,8 @@ final class Apply
     {
         $this->live = null;
         $this->earned = $this->spent = 0;
-        $this->results = $this->rows = $this->owned = $this->claims = $this->gifts = $this->sids = $this->minutes = $this->days = [];
+        $this->results = $this->rows = $this->owned = $this->claims = $this->gifts = $this->sids = $this->minutes = $this->days = $this->santa = [];
+        $this->add = ['events' => 0, 'bytes' => 0, 'coins' => 0, 'santa' => 0, 'flags' => 0];
         $this->skillKeys = $this->skills = $this->touched = $this->perSkill = $this->perDay = $this->perGame = $this->gameStats = $this->buys = [];
         $db = $this->db;
         $u = $this->user;
@@ -120,7 +132,9 @@ final class Apply
             $seen[$row['eid']] = $row;
         }
         $this->rows['seen'] = $seen;
-        $this->rows['left'] = self::DAY_EVENTS - (int) ($db->one('SELECT hits FROM rate_limits WHERE bucket = ? AND window_start = ?', $this->dayBucket())['hits'] ?? 0);
+        $this->today = Clock::day($this->nowMs, $this->who['tz']);
+        $this->got = array_map('intval', $db->one('SELECT events, bytes, coins, santa, flags FROM sync_days WHERE user_id = ? AND day = ?', [$u, $this->today])
+            ?? ['events' => 0, 'bytes' => 0, 'coins' => 0, 'santa' => 0, 'flags' => 0]);
 
         $new = array_filter($events, fn ($e) => !isset($seen[$e['bin']]));
         $types = array_count_values(array_column($new, 'type'));
@@ -156,13 +170,23 @@ final class Apply
     /** The once-only keys these events ask for, and the gifts that wait, with which of them the child has seen. */
     private function readClaims(array $events, bool $gifts): void
     {
-        $keys = [];
+        $keys = $days = [];
         foreach ($events as $e) {
             $d = $e['d'];
             if ($e['type'] === 'collect') {
                 $keys[] = self::collectKey($d, $this->dayOf($e));
             } elseif ($e['type'] === 'santa') {
                 array_push($keys, "s:{$d['flyby']}", "s:{$d['flyby']}:q");
+                $days[$this->dayOf($e)] = true;
+            }
+        }
+        if ($days) {
+            // Every Santa claim of those days (twenty-four a day at most): how many were paid, and when.
+            $days = array_keys($days);
+            foreach ($this->db->all("SELECT claim_key, local_day, coins, claimed_at FROM once_claims WHERE user_id = ? AND claim_key LIKE 's:%' AND local_day IN (" . self::marks(count($days)) . ')',
+                [$this->user, ...$days]) as $row) {
+                $this->claims[$row['claim_key']] = true;
+                $this->santa[$row['local_day']][] = [str_ends_with($row['claim_key'], ':q'), (int) $row['coins'] > 0, (int) strtotime($row['claimed_at'] . ' UTC') * 1000];
             }
         }
         if ($gifts) {
@@ -173,7 +197,7 @@ final class Apply
         }
         $keys = array_values(array_unique($keys));
         if ($keys) {
-            $this->claims = array_fill_keys(array_column($this->db->all('SELECT claim_key FROM once_claims WHERE user_id = ? AND claim_key IN (' . self::marks(count($keys)) . ')',
+            $this->claims += array_fill_keys(array_column($this->db->all('SELECT claim_key FROM once_claims WHERE user_id = ? AND claim_key IN (' . self::marks(count($keys)) . ')',
                 [$this->user, ...$keys]), 'claim_key'), true);
         }
     }
@@ -217,11 +241,13 @@ final class Apply
             return;
         }
         if ($e['type'] === 'answer' && !$this->who['answers']) {
-            $this->results[$i] = ['id' => $e['id'], 'r' => 'held', 'code' => 'answers_off'];
+            $this->results[$i] = ['id' => $e['id'], 'r' => 'held', 'code' => 'answers_off', 'retry_after' => 3600];
             return;
         }
-        if ($this->rows['left'] <= 0) {
-            $this->results[$i] = ['id' => $e['id'], 'r' => 'held', 'code' => 'daily_limit'];
+        // The day's budget: so many events and so many bytes from one account. Over it nothing is dropped: the event
+        // waits on the device until the next school day begins.
+        if ($this->got['events'] + $this->add['events'] >= self::DAY_EVENTS || $this->got['bytes'] + $this->add['bytes'] + $e['bytes'] > self::DAY_BYTES) {
+            $this->results[$i] = ['id' => $e['id'], 'r' => 'held', 'code' => 'daily_limit', 'retry_after' => Clock::untilNextDay($this->nowMs, $this->who['tz'])];
             return;
         }
         [$at, $timeFlags] = $this->at($e);
@@ -236,20 +262,31 @@ final class Apply
             'santa' => $this->santa($e, $timeFlags),
             'session' => $this->session($e),
         };
+        if ($refused === self::WAIT) {
+            // Today's coins are full (ledger_enforce on): nothing was changed and nothing is lost. It counts tomorrow.
+            $this->results[$i] = ['id' => $e['id'], 'r' => 'held', 'code' => 'day_full', 'retry_after' => Clock::untilNextDay($this->nowMs, $this->who['tz']), 'flags' => $flags];
+            return;
+        }
         $this->rows['seen'][$e['bin']] = ['result' => $refused === null ? 'ok' : 'refused', 'reason' => $refused];
-        $this->rows['left']--;
+        $this->add['events']++;
+        $this->add['bytes'] += $e['bytes'];
         $this->rows['sync_events'][] = [$this->user, $e['bin'], $refused === null ? 'ok' : 'refused', $refused ?? ($flags[0] ?? null), $this->now];
-        if ($flags) {
-            $payload = json_encode($e['raw'], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        // For the owner: what was unlikely, with the event as the format knows it (Events::kept). A note about a clock alone is no row.
+        if (($flags === ['unknown_skill'] || array_diff($flags, self::NOTES)) && $this->got['flags'] + $this->add['flags'] < self::DAY_FLAGS) {
+            $this->add['flags']++;
             $this->rows['sync_flags'][] = [$this->user, $e['bin'], $e['type'], substr(implode(',', $flags), 0, 96), (int) ($refused !== null && in_array($refused, $flags, true)),
-                $e['d']['amount'] ?? $e['d']['price'] ?? $e['d']['coins'] ?? null, is_string($payload) && strlen($payload) <= 1024 ? $payload : null, Clock::sql($at), $this->now];
+                $e['d']['amount'] ?? $e['d']['price'] ?? $e['d']['coins'] ?? null, Events::kept($e), Clock::sql($at), $this->now];
         }
         $this->results[$i] = ['id' => $e['id'], 'r' => $refused === null ? 'ok' : 'refused'] + ($refused === null ? [] : ['code' => $refused]) + ($flags ? ['flags' => $flags] : []);
     }
 
     /**
-     * When it happened: the device's time, moved by how far the device's clock is from the server's (PLAT-65).
-     * A time ahead of now, or over a week back, is noted; a time ahead is also pulled back to now.
+     * When it happened. The device's clock is never believed by itself: the server takes how long before sending the
+     * device says it was (the batch's client_time less the event's t, which is right whatever the clock shows) and
+     * counts that back from its own clock. A Chromebook that is three days ahead or a year behind gives the right
+     * moment this way. Only when its clock was set between the event and the sending does the sum come out wrong:
+     * ahead of now, or over 60 days back. Then the event is dated now, the moment it arrived. No event is refused for
+     * its time, and none in any mode for a note made here.
      * @return array{0:int, 1:list<string>} unix milliseconds, and the notes
      */
     private function at(array $e): array
@@ -257,7 +294,8 @@ final class Apply
         $at = $e['t'] + $this->offsetMs;
         return match (true) {
             $at > $this->nowMs + Rules::FUTURE_MS => [$this->nowMs, ['future']],
-            $at < $this->nowMs - Rules::LATE_MS => [max($at, $this->nowMs - Events::TOO_OLD_MS), ['late']],
+            $at < $this->nowMs - Rules::CLOCK_MS => [$this->nowMs, ['clock']],
+            $at < $this->nowMs - Rules::LATE_MS => [$at, ['late']],
             default => [min($at, $this->nowMs), []],
         };
     }
@@ -267,10 +305,28 @@ final class Apply
         return Clock::day($this->at($e)[0], $this->who['tz']);
     }
 
-    /** @return array{0:?string, 1:list<string>} the code it is refused with (null: it counts), and what was unlikely about it */
+    private const WAIT = '~';
+
+    /**
+     * @return array{0:?string, 1:list<string>} the code it is refused with (null: it counts; WAIT: it must wait for
+     *         tomorrow), and what was unlikely about it. Only with ledger_enforce on is anything refused here.
+     */
     private function verdict(array $flags): array
     {
-        return [$flags && $this->who['enforce'] ? $flags[0] : null, $flags];
+        $unlikely = array_values(array_diff($flags, self::NOTES));
+        if (!$unlikely || !$this->who['enforce']) {
+            return [null, $flags];
+        }
+        // "Too much has ARRIVED today" says nothing against the event: a child who played a week without a network
+        // brings a week of coins at once. They are let in a day's worth a day, and none is lost.
+        $wrong = array_values(array_diff($unlikely, ['over_today']));
+        return [$wrong[0] ?? self::WAIT, $flags];
+    }
+
+    /** The marks of a ledger row: 2 = unlikely, 4 = its time is a guess (SCHEMA.md). */
+    private static function marks2(array $flags, array $e): int
+    {
+        return (array_diff($flags, self::NOTES) ? 2 : 0) | ($e['late'] ? 4 : 0);
     }
 
     private function coins(array $e, array $flags): array
@@ -285,23 +341,23 @@ final class Apply
         if ($v[0] !== null) {
             return $v;
         }
-        return $this->earn($e, $d['amount'], self::SOURCE[$d['reason']], $d['place'], 'ev:' . $e['id'], $flags, $d['place']) ? $v : ['wallet_full', $flags];
+        // A place the server does not know is "other" in the ledger: a child's own words reach no table.
+        return $this->earn($e, $d['amount'], self::SOURCE[$d['reason']], $max === null ? Catalog::OTHER : $d['place'], 'ev:' . $e['id'], $flags, $d['place']) ? $v : ['wallet_full', $flags];
     }
 
     private function collect(array $e, array $flags): array
     {
         $d = $e['d'];
+        $find = Catalog::once()[$d['key']];         // Events::read let only a key of that list through
         $key = self::collectKey($d, $e['day']);
         $first = !isset($this->claims[$key]);
         $first || $flags[] = 'once_taken';
-        $item = $d['item'] === null ? null : (Catalog::items()[$d['item']] ?? null);
-        if ($d['item'] !== null && $item === null) {
-            $flags[] = 'unknown_item';
-        } elseif ($item !== null && $item['get'] !== 'achievement') {
+        // The prize is what the server's list gives for this key. A device that names another is reported, and gets the list's.
+        if ($d['item'] !== null && (Catalog::items()[$d['item']]['id'] ?? $d['item']) !== $find['item']) {
             $flags[] = 'not_a_prize';
         }
         if ($d['coins'] > 0) {
-            $flags = [...$flags, ...$this->earnFlags($d['coins'], $this->rules->up(Rules::COLLECT_MAX), $e)];
+            $flags = [...$flags, ...$this->earnFlags($d['coins'], $this->rules->up($find['coins']), $e)];
         }
         $v = $this->verdict($flags);
         if ($v[0] !== null) {
@@ -311,12 +367,11 @@ final class Apply
             return ['wallet_full', $flags];
         }
         if ($first) {
-            $this->claim($key, $e, $d['scope'] === 'ever');
+            $this->claim($key, $e, $d['scope'] === 'ever', $d['coins']);
         }
-        $id = $item['id'] ?? $d['item'];
-        if ($id !== null && !isset($this->owned[$id])) {
-            $this->owned[$id] = true;
-            $this->rows['inventory'][] = [$this->user, $id, 'achievement', Clock::sql($e['at'])];
+        if ($find['item'] !== null && !isset($this->owned[$find['item']])) {
+            $this->owned[$find['item']] = true;
+            $this->rows['inventory'][] = [$this->user, $find['item'], 'achievement', Clock::sql($e['at'])];
         }
         return $v;
     }
@@ -328,8 +383,24 @@ final class Apply
         $key = "s:{$d['flyby']}" . ($bonus ? ':q' : '');
         $first = !isset($this->claims[$key]);
         $first || $flags[] = 'once_taken';
+        $ofDay = array_values(array_filter($this->santa[$e['day']] ?? [], fn ($c) => $c[0] === $bonus));
+        if ($first && count($ofDay) >= Rules::SANTA_CLAIMS_A_DAY) {
+            return ['claim_limit', []];         // in every mode: the list of a day's fly-bys cannot grow without end
+        }
         if ($bonus && !isset($this->claims["s:{$d['flyby']}"])) {
             $flags[] = 'no_catch';              // the bonus question comes only with a present that was caught
+        }
+        $paid = !$bonus && $d['coins'] > 0;
+        if ($paid) {
+            // D78: Santa pays on four visits a day. Counted on the day the event names and on the day it arrives, so a
+            // made-up date finds no fifth. D51: and the paid ones are minutes apart.
+            $before = array_values(array_filter($ofDay, fn ($c) => $c[1]));
+            if (count($before) >= Rules::SANTA_PAID_A_DAY || $this->got['santa'] + $this->add['santa'] >= Rules::SANTA_PAID_A_DAY) {
+                $flags[] = 'santa_limit';
+            }
+            if (array_filter($before, fn ($c) => abs($c[2] - $e['at']) < Rules::SANTA_GAP_MS)) {
+                $flags[] = 'santa_soon';
+            }
         }
         if ($d['coins'] > 0) {
             $flags = [...$flags, ...$this->earnFlags($d['coins'], $this->rules->up($bonus ? Rules::SANTA_BONUS : Rules::SANTA_CATCH), $e)];
@@ -343,8 +414,10 @@ final class Apply
         if ($d['coins'] > 0 && !$this->earn($e, $d['coins'], $bonus ? 'santa_question' : 'santa_catch', (string) $d['present'], $grant, $flags)) {
             return ['wallet_full', $flags];
         }
+        $this->add['santa'] += (int) $paid;
         if ($first) {
-            $this->claim($key, $e, false);
+            $this->claim($key, $e, false, $d['coins']);
+            $this->santa[$e['day']][] = [$bonus, $d['coins'] > 0, intdiv($e['at'], 1000) * 1000];
         }
         return $v;
     }
@@ -352,18 +425,14 @@ final class Apply
     private function purchase(array $e, array $flags): array
     {
         $d = $e['d'];
-        $item = Catalog::items()[$d['item']] ?? null;
-        $id = $item['id'] ?? $d['item'];
+        $item = Catalog::items()[$d['item']];       // Events::read let only an item of the catalogue through
+        $id = $item['id'];
         if (isset($this->owned[$id])) {
             return ['already_owned', []];      // another device bought it first: never paid for twice, whatever the flag says
         }
-        if ($item === null) {
-            $flags[] = 'unknown_item';
-        } else {
-            $item['get'] === 'buy' || $flags[] = 'not_for_sale';
-            $item['price'] === $d['price'] || $flags[] = 'wrong_price';
-            $item['needs'] === null || $item['needs'] === $id || isset($this->owned[$item['needs']]) || $flags[] = 'locked_item';
-        }
+        $item['get'] === 'buy' || $flags[] = 'not_for_sale';
+        $item['price'] === $d['price'] || $flags[] = 'wrong_price';
+        $item['needs'] === null || $item['needs'] === $id || isset($this->owned[$item['needs']]) || $flags[] = 'locked_item';
         $d['price'] <= $this->balance || $flags[] = 'cannot_afford';
         $v = $this->verdict($flags);
         if ($v[0] !== null) {
@@ -375,7 +444,7 @@ final class Apply
         $this->spent += $pay;
         $grant = 'buy:' . $e['id'];
         $this->rows['wallet_ledger'][] = [$this->user, $grant, 'spend', 'shop', -$pay, $pay === $d['price'] ? null : $d['price'], $this->balance,
-            ($pay === $d['price'] ? 0 : 1) | ($flags ? 2 : 0) | ($e['late'] ? 4 : 0), $id, Clock::sql($e['at']), $this->now];
+            ($pay === $d['price'] ? 0 : 1) | self::marks2($flags, $e), $id, Clock::sql($e['at']), $this->now];
         $this->buys[] = $grant;
         $this->owned[$id] = true;
         $this->day($e['day'], 'coins_spent', $pay);
@@ -501,6 +570,8 @@ final class Apply
         $amount <= $max || $flags[] = 'over_event_max';
         ($this->minutes[intdiv($at, 60000)] ?? 0) + $amount <= $this->rules->minuteMax() || $flags[] = 'over_minute';
         ($this->days[$this->dayOf($e)] ?? 0) + $amount <= $this->rules->dayMax() || $flags[] = 'over_day';
+        // The same ceiling for the day the coins ARRIVE, whatever day the events name: a made-up date gets around the line above, not this one.
+        $this->got['coins'] + $this->add['coins'] + $amount <= $this->rules->dayMax() || $flags[] = 'over_today';
         return $flags;
     }
 
@@ -512,10 +583,11 @@ final class Apply
         }
         $this->balance += $amount;
         $this->earned += $amount;
+        $this->add['coins'] += $amount;
         $minute = intdiv($e['at'], 60000);
         $this->minutes[$minute] = ($this->minutes[$minute] ?? 0) + $amount;
         $this->days[$e['day']] = ($this->days[$e['day']] ?? 0) + $amount;
-        $this->rows['wallet_ledger'][] = [$this->user, $grant, 'earn', $source, $amount, null, $this->balance, ($flags ? 2 : 0) | ($e['late'] ? 4 : 0), $ref,
+        $this->rows['wallet_ledger'][] = [$this->user, $grant, 'earn', $source, $amount, null, $this->balance, self::marks2($flags, $e), $ref,
             Clock::sql($e['at']), $this->now];
         $this->day($e['day'], 'coins_earned', $amount);
         if (isset(Catalog::payouts()[$game])) {
@@ -525,10 +597,10 @@ final class Apply
         return true;
     }
 
-    private function claim(string $key, array $e, bool $forever): void
+    private function claim(string $key, array $e, bool $forever, int $coins = 0): void
     {
         $this->claims[$key] = true;
-        $this->rows['once_claims'][] = [$this->user, $key, $e['day'], (int) $forever, $e['bin'], Clock::sql($e['at'])];
+        $this->rows['once_claims'][] = [$this->user, $key, $e['day'], (int) $forever, $coins, $e['bin'], Clock::sql($e['at'])];
     }
 
     public static function collectKey(array $d, string $day): string
@@ -560,12 +632,6 @@ final class Apply
         $day['last'] = $day['last'] === null ? $at : max($day['last'], $at);
     }
 
-    /** @return array{0:string, 1:int} the counter of events stored for this account today (UTC), in Core's table of counters */
-    private function dayBucket(): array
-    {
-        return ["sync_ev:86400:u$this->user", intdiv(intdiv($this->nowMs, 1000), 86400) * 86400];
-    }
-
     private static function marks(int $n): string
     {
         return implode(', ', array_fill(0, max(1, $n), '?'));
@@ -583,8 +649,9 @@ final class Apply
         }
         $this->insert('sync_events', 'user_id, eid, result, reason, received_at', $r['sync_events']);
         $this->insert('sync_flags', 'user_id, eid, kind, reasons, enforced, amount, payload, occurred_at, received_at', $r['sync_flags']);
-        $db->run('INSERT INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE hits = LEAST(hits + VALUES(hits), 60000)',
-            [...$this->dayBucket(), count($r['sync_events'])]);
+        $db->run('INSERT INTO sync_days (user_id, day, events, bytes, coins, santa, flags) VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE
+            events = LEAST(events + VALUES(events), 65535), bytes = LEAST(bytes + VALUES(bytes), 4000000000), coins = LEAST(coins + VALUES(coins), 4000000000),
+            santa = LEAST(santa + VALUES(santa), 65535), flags = LEAST(flags + VALUES(flags), 65535)', [$u, $this->today, ...array_values($this->add)]);
 
         if ($r['wallet_ledger']) {
             $before = $this->balance - $this->earned + $this->spent;
@@ -602,7 +669,7 @@ final class Apply
                 WHERE user_id = ? AND grant_id IN (" . self::marks(count($this->buys)) . ')', [$u, ...$this->buys]);
         }
         $this->insert('inventory', 'user_id, item_id, source, acquired_at', $r['inventory']);
-        $this->insert('once_claims', 'user_id, claim_key, local_day, forever, eid, claimed_at', $r['once_claims']);
+        $this->insert('once_claims', 'user_id, claim_key, local_day, forever, coins, eid, claimed_at', $r['once_claims']);
         $this->insert('game_sessions', 'user_id, class_id, client_sid, game_id, started_at, local_day, duration_s, quit, score, right_first, total_q, coins', $r['game_sessions']);
         $this->writeAnswers($r['answer_events'], $r['answer_details']);
         $this->writeTotals();

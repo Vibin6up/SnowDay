@@ -5,8 +5,9 @@
 -- ---------------------------------------------------------------- every event a browser has sent, once
 
 -- The exactly-once key of the sync: one row per event id per account, written in the same transaction as everything the
--- event changed. A second arrival finds its row and changes nothing. Kept 90 days; an event older than 60 days is
--- refused whatever it is, so a row is never missed after it has gone (server/INTERFACE.md, "The same batch ten times").
+-- event changed. A second arrival finds its row and changes nothing. A row is small and is kept 400 days, far longer
+-- than the answers and the flagged events (90): nothing about a device's clock or the time inside an id is trusted, so
+-- the row itself is what keeps an old event from counting again (server/INTERFACE.md, "The promise").
 CREATE TABLE sync_events (
   user_id     INT UNSIGNED NOT NULL,
   eid         BINARY(16) NOT NULL,
@@ -20,7 +21,8 @@ CREATE TABLE sync_events (
 
 -- An event the coin rules found unlikely, or one the server could not place (a skill it does not know). With the flag
 -- ledger_enforce off it counted all the same (enforced = 0); with it on it was refused (enforced = 1). For the owner:
--- cheating or a bug. payload is the event as it was sent, 1 KB at most, and may hold a question's words: 90 days.
+-- cheating or a bug. payload holds only the fields the format knows, each checked and cut to its length (never a field
+-- the server does not know), and may hold a question's words: 90 days. 200 rows for one account in one day at most.
 CREATE TABLE sync_flags (
   id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id     INT UNSIGNED NOT NULL,
@@ -40,15 +42,35 @@ CREATE TABLE sync_flags (
 
 -- Things that happen once for a child on every device together: a find of the day ("c:2027-01-04:flake2"), a find for
 -- ever ("c:*:ach:first_coin"), one present of one Santa fly-by ("s:<fly-by>", its bonus question "s:<fly-by>:q"), a
--- gift that was shown ("g:<gift number>"). forever = 1 rows stay; the others go 90 days after local_day.
+-- gift that was shown ("g:<gift number>"). forever = 1 rows stay; the others go 90 days after local_day. coins is what
+-- the claim paid: Santa pays on four visits a day at most (D78). Only keys of server/once.json and twelve fly-bys a day
+-- can be taken, so a child's rows are few.
 CREATE TABLE once_claims (
   user_id    INT UNSIGNED NOT NULL,
   claim_key  VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   local_day  DATE NOT NULL,
   forever    TINYINT(1) NOT NULL DEFAULT 0,
+  coins      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   eid        BINARY(16) NOT NULL,
   claimed_at DATETIME NOT NULL,
   PRIMARY KEY (user_id, claim_key),
   KEY ix_once_claims_day (local_day),
   CONSTRAINT fk_once_claims_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What arrived from one account on one school day (the day the SERVER received it, whatever the device says about
+-- when it happened): the daily limits of the sync count here. events and bytes stop a flood (the rest waits on the
+-- device), coins and santa are the ceilings that a made-up date cannot get around, flags caps the rows of sync_flags.
+-- Kept 90 days.
+CREATE TABLE sync_days (
+  user_id INT UNSIGNED NOT NULL,
+  day     DATE NOT NULL,
+  events  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  bytes   INT UNSIGNED NOT NULL DEFAULT 0,
+  coins   INT UNSIGNED NOT NULL DEFAULT 0,
+  santa   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  flags   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day),
+  KEY ix_sync_days_day (day),
+  CONSTRAINT fk_sync_days_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

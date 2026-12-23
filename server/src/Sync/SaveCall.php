@@ -18,8 +18,10 @@ final class SaveCall
         $nowMs = Clock::ms();
         $state = State::of($app, $who, $nowMs, null, true);
         $games = [];
-        foreach ($app->db->all('SELECT game_id, plays, best_score FROM game_stats WHERE user_id = ? ORDER BY game_id', [$who['id']]) as $row) {
-            $games[$row['game_id']] = ['plays' => (int) $row['plays'], 'best' => (int) $row['best_score']];
+        foreach ($app->db->all('SELECT game_id, plays, best_score FROM game_stats WHERE user_id = ? ORDER BY game_id LIMIT 100', [$who['id']]) as $row) {
+            if (isset(Catalog::games()[$row['game_id']])) {
+                $games[$row['game_id']] = ['plays' => (int) $row['plays'], 'best' => (int) $row['best_score']];
+            }
         }
         return Response::json([
             'server_time' => $nowMs,

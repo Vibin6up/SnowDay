@@ -462,5 +462,13 @@ once_claims,user_id,E2,P-09
 once_claims,claim_key,E2,P-09
 once_claims,local_day,E2,P-09
 once_claims,forever,E2,P-09
+once_claims,coins,E2,P-09
 once_claims,eid,E2,P-09
 once_claims,claimed_at,E2,P-09
+sync_days,user_id,E4,P-09
+sync_days,day,E4,P-09
+sync_days,events,E4,P-09
+sync_days,bytes,E4,P-09
+sync_days,coins,E4,P-09
+sync_days,santa,E4,P-09
+sync_days,flags,E4,P-09
