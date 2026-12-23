@@ -2835,6 +2835,11 @@
       optRow("optTime", [["cycle", "Cycle gently"], ["morning", "Morning"], ["midday", "Midday"], ["afternoon", "Afternoon"], ["twilight", "Twilight"]],
         (k) => (S.timeOfDay || "cycle") === k, (k) => { S.timeOfDay = k; applyTownTimeOfDay(k); });
     }
+    if (!$("optSanta")) {   // its row is made here, after the time of day, so the page itself needs no change
+      const h = el("h3", "", "Santa visits"), about = el("p", "", "About every 10 minutes of play, three presents fall in the village. Each child opens one: 5 coins and a bonus question. With Santa off, a mail plane brings the same presents.");
+      const row = el("div", "opt-row"); row.id = "optSanta"; $("optTime").after(h, about, row);
+    }
+    optRow("optSanta", [[true, "Santa brings them"], [false, "Mail plane brings them"]], (k) => (S.santaVisits !== false) === k, (k) => { S.santaVisits = k; });
     if ($("optUnlock")) {
       optRow("optUnlock", [[false, "Earn with rides & coins"], [true, "Unlock all mini-games"]], (k) => !!S.unlockAllGames === k, (k) => { S.unlockAllGames = k; });
     }

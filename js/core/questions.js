@@ -322,6 +322,27 @@
   }
 
   /**
+   * One extra question out in town (Santa's), on the normal card, one try. The caller pauses the game and pays.
+   * o = { question, place: "santa", visit, onAnswer(right) }. It is recorded like any other, and once more in the queue
+   * for the server with its place, so that reports can tell it from a game's questions. Resolves like Q.round.
+   */
+  Q.bonus = function (o) {
+    const q = o.question, t0 = performance.now(); q.place = o.place;
+    return Q.round({
+      count: 1, question: q,
+      onAnswer(right) {
+        const p = player();
+        if (p) {
+          p.pendingSync.push({ type: "answer", place: o.place, visit: o.visit, skill: q.skill, grade: q.grade, right, ms: Math.round(performance.now() - t0), day: SD.save.dayKey(), t: Date.now() });
+          if (p.pendingSync.length > 200) p.pendingSync.splice(0, p.pendingSync.length - 200);
+          SD.save.persist();
+        }
+        if (o.onAnswer) o.onAnswer(right);
+      }
+    });
+  };
+
+  /**
    * Show a question break.
    * o = { count, retry:false, onAnswer(firstTry)? , inWorld?, audioSafe?, question? }
    *   question     ask this question object first (from ctx.nextQuestion) instead of drawing one
