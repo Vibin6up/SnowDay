@@ -84,7 +84,7 @@ def stars_of(right, total, grade):
 
 # ---- small openings in the served game files, for the bot only (the files on disk are not touched)
 PATCH = {
-    "js/games/sled.js": [("      const report = (extra) => { if (HOOK)", "      window.__chase={fl,get SZ(){return SZ},set tx(v){tx=v},get rs(){return rs},get phase(){return phase}};\n      const report = (extra) => { if (HOOK)")],
+    "js/games/sled.js": [("      const report = (extra) => { if (HOOK)", "      window.__chase={fl,get SZ(){return SZ},set tx(v){if(!goReq)tx=v},get rs(){return rs},get phase(){return phase}};\n      const report = (extra) => { if (HOOK)")],
     "js/games/delivery.js": [("      function syncInstanced() {", "      window.__chase={fl:parcelsPool,get SZ(){return PZ},set tx(v){tx=v},get rs(){return rs},get phase(){return phase}};\n      function syncInstanced() {")],
     "js/games/skating.js": [("      function reportTestState() {", "      window.__skate=()=>({x:kx,z:kz,v:Math.hypot(vx,vz),put(x,z){kx=prevKx=x;kz=prevKz=z;vx=vz=0;hasTarget=false}});\n      function reportTestState() {")],
     "js/games/snowball.js": [("autoT = U.rand(0.55, 1.0); autoAim();", "autoT = U.rand(0.55, 1.0) * 1.4; autoAim();"), ("aim.y += U.rand(-0.3, 0.3);", "aim.y += U.rand(-0.3, 0.3) * 2;")],
@@ -164,7 +164,7 @@ BOT = r"""(function(){
   if(o.farm&&t-s.t0>o.farm){SD.Games.quit();return}
   const w=want();['sled','delivery'].forEach(k=>{if(window[HK[k]])window[HK[k]].steer=w?'right':'wrong'});if(window[HK.cocoa])SD_COCOA_TEST.auto=w?true:'wrong';
   // fast = as fast as the honest-try rule (QUX-05) lets an answer count
-  const think=s.sure?9:o.fast&&q?(SD.Q.minReadMs?SD.Q.minReadMs(q)/1000:1):o.thinks?o.thinks[rec%o.thinks.length]:o.think;if(window[HK.cocoa])SD_COCOA_TEST.th=think;
+  const think=s.sure?9:o.fast&&q?(SD.Q.minReadMs?SD.Q.minReadMs(q)/1000:1):o.thinks?o.thinks[rec%o.thinks.length]:o.think;if(window[HK.cocoa])SD_COCOA_TEST.th=think;if(window[HK.sled]&&!o.idle)SD_SLED_TEST.think=think;      // the sled goes when the child says Go: after thinking, or as soon as a guesser may
   const c=$('qCard');if(c.classList.contains('open')&&!s.openT&&!$('qAnswers').classList.contains('wait'))s.openT=t;
   if(c.classList.contains('open')){const nb=$('qNext');
    if(!nb.hidden){if(!s.nb)s.nb=t;else if(t-s.nb>o.read)nb.click()}
