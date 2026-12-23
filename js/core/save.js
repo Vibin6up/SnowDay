@@ -297,6 +297,20 @@
     return out;
   }
 
+  /** Question levels set apart from the grade: one code per subject (SD.Q.setLevels), never the level itself (D73). */
+  function normQs(q) {
+    const out = {}; ["math", "ela"].forEach((s) => { if (/^[0-9a-f]{8}$/.test(obj(q)[s])) out[s] = q[s]; });
+    return Object.keys(out).length ? out : undefined;
+  }
+
+  /* What a child at the picture questions still has to practise, numbers only: { n: answers so far, at: { spot: [right,
+     wrong, need, due] } }. What a spot is and how it is used: SD.Practice in js/skills/pictures.js. */
+  function normPractice(x) {
+    const at = {}, num = (v, top) => Math.min(top, Math.max(0, Math.floor(+v || 0)));
+    Object.keys(obj(obj(x).at)).forEach((k) => { const a = x.at[k]; if (/^([0-9]|[1-4][0-9]|5[01])$/.test(k) && Array.isArray(a)) at[k] = [num(a[0], 9999), num(a[1], 9999), num(a[2], 9), num(a[3], 1e9)]; });
+    return Object.keys(at).length ? { n: num(x.n, 1e9), at } : undefined;
+  }
+
   const MAX_BOUGHT = 20;
   function normBought(l) {
     return (Array.isArray(l) ? l : []).filter((x) => x && typeof x.i === "string" && x.i && +x.p >= 0 && +x.t > 0).map((x) => ({ i: x.i, p: Math.round(+x.p), t: +x.t, b: String(x.b || "") })).slice(-MAX_BOUGHT);
@@ -319,6 +333,7 @@
       classId: p.classId || null,   // never an email address or a Google id: this browser is shared
       grade,
       subject: SUBJECTS.includes(p.subject) ? p.subject : "both",
+      qs: normQs(p.qs), practice: normPractice(p.practice),
       lockedByTeacher: !!p.lockedByTeacher,
       look: SD.Kid.normLook(p.look),
       coins: Math.max(0, Math.floor(+p.coins || 0)),
@@ -489,6 +504,7 @@
   }
   const PLAYER_RULES = {
     coins: mAdd, owned: mList, achievements: mList, unseenGoals: mList, look: mPick, clock: mClock, townFound: mFound, bought: mBought, updatedAt: mMax,
+    practice: (b, m, t, win) => mMap(b, m, t, win, { n: mMax }),
     pendingSync: (b, m, t) => mList(b, m, t).sort((x, y) => ((x && x.t) || 0) - ((y && y.t) || 0)).slice(-200),
     stats: (b, m, t, win) => mMap(b, m, t, win, {
       plays: mAdd, skills: mAdd, daily: mAdd, topStars: mAdd,
@@ -1490,6 +1506,13 @@
     const h = p.haste = normHaste(p.haste), was = h.open;
     h.open = on ? Date.now() : 0; S.persist();
     return was;
+  };
+  /** The active player's practice record (see normPractice). change(record) may change it; it is then saved. */
+  S.practice = function (change) {
+    const p = S.player; if (!p) return { n: 0, at: {} };
+    const x = p.practice || { n: 0, at: {} };
+    if (change) { change(x); p.practice = normPractice(x); touch(p); S.persist(); }
+    return x;
   };
   /**
    * Called when a game ends. score is whatever the game counts (hits, fish, cups...).
