@@ -1,0 +1,37 @@
+/* Picture login: the bar and the marks in the class page, its windows, and the cards on paper. Fetched with pictures-*.js. */
+.pic-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:var(--s1) var(--s4); padding:6px var(--s4) 6px var(--s5); margin-bottom:var(--s3); } .pic-bar+.card{ margin-top:0; } .pic-bar>.row:first-child{ flex:1 1 360px; flex-wrap:nowrap; } .pic-bar.warm{ background:var(--sun-tint); box-shadow:inset 0 0 0 1.5px #E3B63A,var(--raised); } .pic-bar .row{ gap:var(--s2); }
+.pic-guess{ flex-basis:100%; display:flex; gap:var(--s2); align-items:center; padding-bottom:2px; } .pic-guess .i{ color:var(--stop); } .pic-guess a{ display:inline-block; padding:6px 0; font-weight:700; }
+.pill.stop{ background:var(--stop-tint); color:#A01D2D; font-weight:700; } .note.warm{ background:var(--sun-tint); }
+.roster tbody th:has(.pic-badge) .who{ display:inline-flex; width:auto; max-width:calc(100% - 172px); vertical-align:middle; } .roster tbody th:has(.pic-badge):not(:has(.btn)) .who{ max-width:calc(100% - 104px); }
+.roster tbody th:has(.pic-look):has(.btn) .who{ max-width:calc(100% - 200px); }
+.pic-badge{ display:inline-flex; align-items:center; gap:6px; margin-left:6px; vertical-align:middle; } .pic-badge .btn{ min-height:40px; padding:4px 12px; font-size:15px; } .pic-look{ display:inline-grid; color:var(--sun-deep); }
+.pic-do{ margin-top:var(--s4); }
+
+/* ---------- the pictures ---------- */
+.pic-row{ display:flex; justify-content:center; gap:3%; } .pic-row li{ flex:0 1 31%; min-width:0; text-align:center; } .pic-row.of4 li{ flex-basis:22.7%; } .pic-art{ display:block; } .pic-art svg{ display:block; width:100%; height:100%; }
+.pic-part{ padding-bottom:var(--s3); border-bottom:3px solid var(--ice); } .pic-part h3{ font:600 19px/1.3 var(--display); } .pic-part .row{ margin-top:var(--s3); } .pic-shown{ margin-top:var(--s3); padding:var(--s3); border-radius:var(--r2); background:var(--ice-tint); } .pic-shown .pic-row{ justify-content:flex-start; } .pic-shown .pic-art{ width:84px; height:84px; margin:0 auto; } .pic-shown .pic-row li{ flex:0 0 112px; }
+
+/* ---------- the windows ---------- */
+dialog.pic-wide{ max-width:min(660px,calc(100vw - 24px)); } dialog.pic-sheet{ max-width:min(860px,calc(100vw - 24px)); }
+.pic-list textarea{ display:block; width:100%; padding:10px 14px; border:1.5px solid var(--edge); border-radius:var(--r1); font:16px/1.5 var(--read); color:var(--ink); resize:vertical; } .pic-list textarea:focus{ outline:3px solid var(--sky); outline-offset:0; } .pic-list textarea[aria-invalid]{ border-color:var(--stop); }
+.pic-names{ display:grid; grid-template-columns:1fr 1fr; gap:0 var(--s5); } .pic-names li{ display:flex; align-items:center; gap:var(--s2); min-height:44px; padding:2px 0; border-top:1px solid #DDE8F4; } .pic-names small{ display:block; font-size:14px; line-height:1.35; color:var(--ink-soft); } .pic-names .bad{ grid-column:1/-1; padding:4px 0 4px 12px; border-radius:var(--r1); background:var(--stop-tint); } .pic-names .bad small{ color:var(--stop); } .pic-names .typed{ overflow-wrap:anywhere; }
+.private span b{ color:#fff; } .private span{ color:#E3EDFA; }
+.pic-opts{ display:flex; flex-wrap:wrap; gap:var(--s3) var(--s4); margin:var(--s4) 0; } .pic-opts h3{ font-size:16px; margin-bottom:6px; } .pic-who{ display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:0 var(--s4); margin:0 0 var(--s4); padding:var(--s1) var(--s3); border:1.5px solid var(--line); border-radius:var(--r2); max-height:210px; overflow:auto; } .pic-who .tick{ min-height:40px; align-items:center; }
+.sheet-view{ margin-top:var(--s3); padding:var(--s3); border-radius:var(--r2); background:#D5E0EC; } .sheet-view .card-page{ zoom:var(--fit,.98); margin:0 auto; } .sheet-view .card-page+.card-page{ margin-top:8mm; }
+
+/* ---------- the cards, in millimetres. A page is a little lower than the paper leaves free, so it never runs over. ---------- */
+#cards-paper{ display:none; }
+.card-page{ display:grid; grid-template-columns:1fr 1fr; align-content:start; width:190mm; background:#fff; color:#000; outline:1px dashed #555; outline-offset:-1px; }
+.card-page.letter{ --tall:256mm; width:195mm; } .card-page.a4{ --tall:274mm; } .per8{ grid-auto-rows:calc(var(--tall)/4); } .per10{ grid-auto-rows:calc(var(--tall)/5); }
+.login-card{ display:flex; flex-direction:column; justify-content:space-between; min-width:0; overflow:hidden; padding:3mm 4mm 2.5mm; border-bottom:1px dashed #555; border-right:1px dashed #555; break-inside:avoid; font-family:var(--read); }
+.login-card header{ display:flex; align-items:flex-end; justify-content:space-between; gap:3mm; border-bottom:.5mm solid #000; padding-bottom:1mm; } .lc-name{ font:600 6.2mm/1.1 var(--display); min-width:0; overflow-wrap:anywhere; } .lc-name.long{ font-size:4.4mm; } .lc-code{ flex:none; text-align:right; } .lc-code small{ display:block; font-size:2.6mm; line-height:1.1; } .lc-code b{ font:600 6mm/1.1 var(--display); letter-spacing:.05em; white-space:nowrap; }
+.login-card .pic-art{ width:24mm; height:24mm; margin:0 auto; } .per8 .of4 .pic-art{ width:20mm; height:20mm; } .per10 .pic-art{ width:18.5mm; height:18.5mm; } .per10 .of4 .pic-art{ width:16.5mm; height:16.5mm; } .login-card .pic-word{ display:block; font-size:3.7mm; line-height:1.2; margin-top:.8mm; font-weight:700; white-space:nowrap; } .login-card .of4 .pic-word{ font-size:3.2mm; white-space:normal; } .login-card .pic-word b{ display:inline-block; min-width:4.6mm; border-radius:50%; background:#000; color:#fff; font:600 3.2mm/4.6mm var(--display); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+.lc-how{ font-size:2.9mm; line-height:1.25; }
+@page cards-letter{ size:letter; margin:10mm; } @page cards-a4{ size:A4; margin:10mm; }
+@media print{
+  body:has(>#cards-paper){ background:#fff; } body:has(>#cards-paper)>:not(#cards-paper){ display:none!important; }
+  #cards-paper{ display:block; } #cards-paper.letter{ page:cards-letter; } #cards-paper.a4{ page:cards-a4; } #cards-paper .card-page{ margin:0 auto; } #cards-paper .card-page+.card-page{ break-before:page; }
+}
+@media (max-width:820px){ .sheet-view .card-page{ --fit:.8; } }
+@media (max-width:700px){ .pic-names{ grid-template-columns:1fr; } .sheet-view{ padding:var(--s2); } .sheet-view .card-page{ --fit:.43; } .pic-bar{ padding:var(--s2) var(--s4); } .pic-bar .row{ flex-wrap:nowrap; } .pic-bar .btn{ padding:8px 12px; } .pic-bar .row+.row .btn .i{ display:none; } .pic-shown .pic-row li{ flex:0 1 31%; } .pic-shown .pic-art{ width:64px; height:64px; } }
+@media (forced-colors:active){ .pill.stop{ border:1px solid; } }

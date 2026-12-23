@@ -18,6 +18,8 @@ function lastDay(d, tz) {
   return days <= 0 ? "Today" : days === 1 ? "Yesterday" : new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 const HUES = ["#1C5FAF", "#1F7A48", "#9A4B12", "#7A3E9D", "#0E6E7C", "#A8324A"];
+/** What picture login adds to this list (pictures-class.js), or null. */
+const cardsUi = () => (S.room.cards && S.room.cards.picture_login ? S.room.cards.ui : null);
 const Face = ({ s }) => { const n = nameOf(s); return html`<span class="face" aria-hidden="true" style=${{ background: S.hide ? "#5C677D" : HUES[[...s.id].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length] }}>${S.hide ? n.slice(8) : n.charAt(0)}</span>`; };
 
 export function Roster({ canEdit, onBig }) {
@@ -34,17 +36,18 @@ export function Roster({ canEdit, onBig }) {
 
   const letIn = quiet(async (x) => { await change(x.id, { status: "active", own_settings: 0, appearance_grade: info.grade }, () => api.admit(cid, x.id)); didIt(`${nameOf(x)} is in the class.`, () => change(x.id, { status: "removed" }, () => api.remove(cid, x.id))); });
   const allIn = quiet(async () => { let n = 0; for (const x of asks) { await change(x.id, { status: "active", own_settings: 0, appearance_grade: info.grade }, () => api.admit(cid, x.id)); n++; } didIt(`${plural(n, "student is", "students are")} in the class.`); });
-  const menu = (x) => [
+  const cards = cardsUi(), menu = (x) => [
     { label: "Open the private panel", icon: "sliders", run: () => openChild(x.id) },
     canEdit && { label: "Change the name", icon: "pencil", run: () => setAsk(["rename", x]) },
     canEdit && { label: "Move to another class", icon: "swap", run: () => setAsk(["move", x]) },
+    ...(cards && canEdit ? cards.menu(x) : []),
     canEdit && { label: "Take out of the class", icon: "out", danger: true, run: () => setAsk(["remove", x]) }];
   const head = (id, text, tip) => html`<th scope="col" class=${tip ? "has-tip" : null} aria-sort=${sort[0] === id ? (sort[1] > 0 ? "ascending" : "descending") : null}><button type="button" onClick=${() => setSort([id, sort[0] === id ? -sort[1] : 1])}>${text}<${Icon} n="down" s="14" /></button>${tip}</th>`;
   const Ask = ask && { rename: Rename, move: Move, remove: Remove, no: SayNo }[ask[0]];
 
   return html`${asks.length > 0 && html`<section class=${"card asks" + (asks.length === 1 ? " one" : "")} aria-label="Waiting to join"><div class="row spread"><h2>${plural(asks.length, "student wants", "students want")} to join</h2>${asks.length > 1 && canEdit && html`<${Button} icon="check" onClick=${allIn}>Let everyone in</${Button}>`}</div>
       ${asks.map((x) => html`<div class="list-row" key=${x.id}><${Face} s=${x} /><b class="grow">${nameOf(x)}</b>${canEdit && html`<${Button} kind="main" onClick=${() => letIn(x)}>Let in</${Button}><${Button} kind="quiet" onClick=${() => setAsk(["no", x])}>Say no</${Button}>`}</div>`)}</section>`}
-    ${!active.length && !gone.length ? html`<section class="card empty"><img src="img/village.svg" alt="" width="280" height="150" /><h2>No students yet</h2><p>Put the code on the board. Students go to <b>${location.host}</b>, sign in and type it. They show up here by themselves.</p><${Button} kind="main" icon="big" cls="tall" onClick=${onBig}>Show the code</${Button}></section>`
+    ${!active.length && !gone.length ? cards ? cards.none(onBig) : html`<section class="card empty"><img src="img/village.svg" alt="" width="280" height="150" /><h2>No students yet</h2><p>Put the code on the board. Students go to <b>${location.host}</b>, sign in and type it. They show up here by themselves.</p><${Button} kind="main" icon="big" cls="tall" onClick=${onBig}>Show the code</${Button}></section>`
       : html`<section class="card table-card"><div class="tools"><h2>${kind === "gone" ? "Taken out" : "Students"} <span class="soft">${rows.length}</span></h2>
         <input class="search" type="search" aria-label="Find a student" placeholder="Find a student" value=${find} onInput=${(e) => setFind(e.currentTarget.value)} />
         <div class="filters" role="group" aria-label="Which students">${[["all", `All ${active.length}`], own.length && ["own", html`<${Mark} /> Own settings ${own.length}`], gone.length && ["gone", `Taken out ${gone.length}`]].filter(Boolean).map(([v, t]) => html`<button type="button" key=${v} aria-pressed=${String(kind === v)} class=${kind === v ? "on" : ""} onClick=${() => setShow(v)}>${t}</button>`)}</div>
@@ -56,10 +59,10 @@ export function Roster({ canEdit, onBig }) {
         <tbody>${rows.map((x) => { const f = liveFacts(x) || {}, n = nameOf(x); return html`<tr key=${x.id}>
           <th scope="row"><button type="button" class="who" onClick=${() => openChild(x.id)}><${Face} s=${x} /><span class="clip">${n}</span>
             ${x.own_settings > 0 && html`<span class="own" title="Settings of their own. Open the private panel to see them."><${Mark} label=${plural(x.own_settings, "own setting")} /><span aria-hidden="true">${x.own_settings}</span></span>`}</button>
-            ${!s.hide && twice.has(x.display_name.toLowerCase()) && html`<small class="warn">Same name as another student</small>`}</th>
+            ${!s.hide && twice.has(x.display_name.toLowerCase()) && html`<small class="warn">Same name as another student</small>`}${cards && cards.badge(x)}</th>
           <td data-l="Grade Level">Grade ${x.appearance_grade}</td>${live ? LIVE.map(([k, t]) => html`<td key=${k} data-l=${t}>${f[k] ?? "–"}</td>`) : html`<td class="soon" aria-hidden="true">–</td>`}<td data-l="Last played">${lastDay(f.last || x.last_active_day, info.tz)}</td>
           <td class="more"><${Menu} label=${`More for ${n}`} items=${menu(x)} /></td></tr>`; })}</tbody></table>`}</section>`}
-    ${s.child && html`<${StudentPanel} key=${s.child.sid} canEdit=${canEdit} />`}
+    ${s.child && html`<${StudentPanel} key=${s.child.sid} canEdit=${canEdit} cards=${cards} />`}
     ${Ask && html`<${Ask} x=${ask[1]} onClose=${() => setAsk(null)} />`}`;
 }
 
@@ -76,12 +79,12 @@ function Rename({ x, onClose }) {
     } catch (e) { setError(sayError(e)); }
   };
   return html`<${Dialog} title="Change the name" onClose=${onClose} foot=${html`<${Button} onClick=${onClose}>Cancel</${Button}><${Button} kind="main" onClick=${save}>Save</${Button}>`}>
-    <form onSubmit=${(e) => { e.preventDefault(); e.currentTarget.closest("dialog").querySelector(".btn.main").click(); }}><${Field} label=${S.hide ? `New name for ${nameOf(x)}` : "Name other students see"} hint="A first name and a last initial work well. Leave out full last names." value=${name} error=${error} onInput=${(v) => { setName(v); setError(""); }} maxlength="24" autocomplete="off" spellcheck="false" data-first="1" /></form></${Dialog}>`;
+    <form onSubmit=${(e) => { e.preventDefault(); e.currentTarget.closest("dialog").querySelector(".btn.main").click(); }}><${Field} label=${S.hide ? `New name for ${nameOf(x)}` : "Name other students see"} hint="A first name and a last initial work well. Leave out full last names." value=${name} error=${error} onInput=${(v) => { setName(v); setError(""); }} maxlength="24" autocomplete="off" spellcheck="false" data-first="1" /></form>${cardsUi() && cardsUi().note("rename", x)}</${Dialog}>`;
 }
 function Remove({ x, onClose }) {
   const { cid } = S.room, n = nameOf(x);
   return html`<${Confirm} title=${`Take ${n} out of the class?`} yes="Take out" danger onClose=${onClose} onYes=${async () => { await change(x.id, { status: "removed" }, () => api.remove(cid, x.id)); set({ child: null }); didIt(`${n} is out of the class.`, () => change(x.id, { status: "active" }, () => api.admit(cid, x.id))); }}>
-    <p>${n} keeps their character and coins. You can bring them back from “Taken out”.</p></${Confirm}>`;
+    <p>${n} keeps their character and coins. You can bring them back from “Taken out”.</p>${cardsUi() && cardsUi().note("remove", x)}</${Confirm}>`;
 }
 function SayNo({ x, onClose }) {
   const { cid } = S.room, n = nameOf(x);
@@ -94,5 +97,5 @@ function Move({ x, onClose }) {
   return html`<${Confirm} title=${`Move ${n} to another class`} yes="Move" disabled=${!to} onClose=${onClose} onYes=${async () => { await change(x.id, { status: "left" }, () => api.move(cid, x.id, to).then(() => null)); set({ child: null });
       didIt(`${n} is now in ${target.name}.`, async () => { await api.move(to, x.id, cid); await freshRoom(); }); }}>
     <div class="choices left">${others.map((c) => html`<label class=${"choice" + (c.id === to ? " on" : "")} key=${c.id}><input type="radio" name="to" checked=${c.id === to} onChange=${() => setTo(c.id)} /><span><b>${c.name}</b><small>Grade ${c.grade} · ${plural(c.students, "student")}</small></span></label>`)}</div>
-    <p class="hint">They keep their character and coins, and get the settings of the new class. Their own settings stay behind.</p></${Confirm}>`;
+    <p class="hint">They keep their character and coins, and get the settings of the new class. Their own settings stay behind.</p>${cardsUi() && cardsUi().note("move", x, target)}</${Confirm}>`;
 }

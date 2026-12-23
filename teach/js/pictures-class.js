@@ -1,0 +1,78 @@
+/* Picture login on the page of a class: the bar above the list, the marks in the list, and the part in a child's private panel.
+   The bar and the list may be on a projector: they say who is locked out, never which pictures anybody has. */
+import { useEffect, useState } from "./vendor/hooks.js";
+import { S, nameOf, oops, sayError, usePoll, useS } from "./state.js";
+import { Button, Icon, Menu, html, plural } from "./ui.js";
+import { PictureRow, PrintIcon, Windows, calls, drawWith, freshCards, lockedOnes, looksReady, pictures, unlock, unlockAll, when } from "./pictures-kit.js";
+
+let open = () => {};                                     // opens a window of the bar, which is there as long as the list is
+const mayEdit = () => S.room.info.my_role !== "viewer";
+const quiet = (work) => async () => { try { await work(); } catch (e) { oops(e, quiet(work)); freshCards(); } };
+const MANY = 5;                                          // so many locked at once is no accident
+
+export function CardsBar() {
+  const s = useS(), { cid, info, cards, students, cardsLost } = s.room, [win, setWin] = useState(null);
+  open = setWin;
+  useEffect(() => { freshCards(); }, [cid, info.login_mode]);
+  usePoll(freshCards, 15000);
+  if (!cards) return cardsLost ? html`<section class="card pic-bar"><p class="grow">The picture cards did not load.</p><${Button} icon="fresh" onClick=${freshCards}>Try again</${Button}></section>` : null;
+  if (!cards.allowed) return html`<section class="card pic-bar"><${Icon} n="lock" /><p class="grow">Picture cards are switched off for all of Snow Day, so students cannot sign in with them now. The owner of the site can switch them on again.</p></section>`;
+  const locked = lockedOnes().length, guess = locked >= MANY || cards.alert_at || cards.students.some((x) => x.attention), edit = mayEdit(), any = students.some((x) => x.status === "active");
+  const bar = locked > 0 ? html`<${Icon} n="lock" /><p class="grow"><b>${plural(locked, "student is", "students are")} locked out.</b> <span class="soft">${locked === 1 ? "The card is" : "Their cards are"} still good.</span></p>
+        ${edit && html`<${Button} kind="main" onClick=${quiet(unlockAll)}>${locked === 1 ? "Unlock" : "Unlock all"}</${Button}>`}`
+    : html`<p class="grow"><b>Picture cards</b> <span class="soft">${cards.students.length ? `${plural(cards.students.length, "student has a card", "students have cards")}.` : "Nobody has a card yet."}</span></p>`;
+  if (!edit && !locked || !any && !locked) return html`<${Windows} win=${win} open=${setWin} />`;
+  return html`<section class=${"card pic-bar" + (locked ? " warm" : "")} aria-label="Picture cards"><div class="row" role="status">${bar}</div>
+      ${edit && html`<div class="row"><${Button} icon="plus" onClick=${() => setWin(["add", "many"])}>Add students</${Button}><${Button} disabled=${!cards.students.length} onClick=${() => setWin(["print", null])}><${PrintIcon} />Print cards</${Button}>
+        <${Menu} label="More for picture cards" items=${[{ label: "Add one student", icon: "plus", run: () => setWin(["add", "one"]) }, cards.students.length > 0 && { label: "New pictures for everyone", icon: "fresh", danger: true, run: () => setWin(["renewAll"]) },
+          { label: "How students sign in", icon: "door", run: () => { location.hash = `#/c/${cid}/setup`; } }]} /></div>`}
+      ${guess && html`<p class="pic-guess"><${Icon} n="alert" s="18" /><span>Someone may be guessing.${edit && html` You can <a href=${`#/c/${cid}/setup`}>make a new class code</a>.`}</span></p>`}</section>
+    <${Windows} win=${win} open=${setWin} />`;
+}
+
+// ---------- what the list of students asks for (roster.js) ----------
+const cardOf = (x) => S.room.cards && S.room.cards.of.get(x.id);
+drawWith({
+  badge(x) {
+    const c = cardOf(x), n = nameOf(x);
+    if (!c || !c.locked && !c.attention) return null;
+    return html`<span class="pic-badge">${c.locked && html`<span class="pill stop"><${Icon} n="lock" s="14" />Locked</span>${mayEdit() && html`<${Button} aria-label=${`Unlock ${n}`} onClick=${quiet(() => unlock(x))}>Unlock</${Button}>`}`}
+      ${c.attention && html`<span class="pic-look" title="Look at the picture card in the private panel"><${Icon} n="info" s="18" /><span class="sr">Look at the picture card in the private panel</span></span>`}</span>`;
+  },
+  menu: (x) => (cardOf(x) ? [{ label: "Print the card", icon: "box", run: () => open(["print", [x.id]]) }, { label: "New pictures", icon: "fresh", run: () => open(["renew", x]) }] : []),
+  /** One more sentence in the windows for renaming, taking out and moving a child with a card. */
+  note(what, x, to) {
+    if (!cardOf(x)) return null;
+    const off = to && (!to.login_mode || to.login_mode === "google");
+    const text = { rename: "The picture card still shows the old name. Print it again after you save.", remove: "Their picture card stops working now. It works again if you bring them back. Nothing is deleted.",
+      move: !to ? "" : off ? `${to.name} does not use picture cards, so this student could not sign in there. Switch picture cards on for that class first.` : "Print a new card after the move: the class code on it changes. The pictures stay the same." }[what];
+    return text && html`<p class=${off ? "note warm" : "hint"}>${text}</p>`;
+  },
+  /** An empty class. Without a class of Google accounts there is nobody to wait for. */
+  none: (onBig) => html`<section class="card empty"><img src="img/village.svg" alt="" width="280" height="150" /><h2>No students yet</h2>
+    ${mayEdit() ? html`<p>Paste your class list. Every student gets a card with pictures to sign in with.</p><div class="row center"><${Button} kind="main" icon="plus" cls="tall" onClick=${() => open(["add", "many"])}>Add students</${Button}>${S.room.info.login_mode === "both" && html`<${Button} icon="big" cls="tall" onClick=${onBig}>Show the code</${Button}>`}</div>` : html`<p>The teacher of this class has not added anybody yet.</p>`}</section>`,
+  panel: (x) => (cardOf(x) ? html`<${CardPart} key=${x.id} x=${x} />` : null)
+});
+
+/** In the private panel. The pictures come only after "Show pictures", and live only here. */
+function CardPart({ x }) {
+  const s = useS(), c = cardOf(x), tz = s.room.info.tz, n = nameOf(x), [seen, setSeen] = useState(null), [error, setError] = useState(""), [win, setWin] = useState(null), edit = mayEdit();
+  const show = async () => {
+    setError("");
+    try {
+      const [all, { cards }] = await Promise.all([pictures(), calls().cards(s.room.cid), looksReady(null)]), mine = cards.find((k) => k.id === x.id);
+      if (!mine) throw Object.assign(new Error("This student has no card in this class now."), { code: "gone" });
+      setSeen({ all, ids: mine.pictures });
+    } catch (e) { setError(sayError(e)); }
+  };
+  if (!c) return null;
+  return html`<section class="plain pic-part" aria-label="Picture card"><h3>Picture card${c.locked && html` <span class="pill stop"><${Icon} n="lock" s="14" />Locked</span>`}</h3>
+    <p>${c.wrong_tries ? html`${plural(c.wrong_tries, "wrong try", "wrong tries")} since the card was made, the last one ${when(c.last_wrong_at, tz)}.` : "No wrong tries since the card was made."}
+      ${c.attention && html` <b>Somebody may be guessing. New pictures stop that.</b>`}${c.locked && !c.attention && " After five wrong tries in a row the card waits for you."}</p>
+    ${seen && !s.hide && html`<div class="pic-shown">${seen.ids ? html`<${PictureRow} ids=${seen.ids} all=${seen.all} />` : html`<p>These pictures cannot be read any more. Give ${n} new pictures.</p>`}</div>`}
+    ${error && html`<p class="error" role="alert">${error}</p>`}
+    ${edit && html`<div class="row">${c.locked && html`<${Button} kind="main" onClick=${quiet(() => unlock(x))}>Unlock</${Button}>`}
+      ${s.hide ? html`<p class="hint">Show names first to see or print the card.</p>` : html`<${Button} icon=${seen ? "eyeoff" : "eye"} onClick=${seen ? () => setSeen(null) : show}>${seen ? "Hide pictures" : "Show pictures"}</${Button}>
+        <${Button} onClick=${() => { setSeen(null); setWin(["print", [x.id]]); }}><${PrintIcon} />Print the card</${Button}>`}
+      <${Button} icon="fresh" onClick=${() => { setSeen(null); setWin(["renew", x]); }}>New pictures</${Button}></div>`}<${Windows} win=${win} open=${setWin} /></section>`;
+}
