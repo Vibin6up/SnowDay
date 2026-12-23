@@ -10,7 +10,7 @@ const plain = (x) => JSON.parse(JSON.stringify(x));
 function visits(saved) {
   const a = loadGame({ saved }); a.SD.save.load();
   const first = plain({ players: a.SD.save.players, settings: a.SD.save.settings });
-  a.SD.save.persist();
+  a.SD.save.persist(); a.SD.save.flush();   // persist() alone writes a moment later
   const b = loadGame({ saved: a.storage.getItem(SAVE_KEY) }); b.SD.save.load();
   return { SD: a.SD, first, second: plain({ players: b.SD.save.players, settings: b.SD.save.settings }) };
 }

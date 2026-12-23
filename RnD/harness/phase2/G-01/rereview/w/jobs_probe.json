@@ -1,0 +1,7 @@
+[["bakery", {"kind":"d-quickknown","grade":3,"seq":[0,1,0,1,0],"thinks":[15,3,15,3,15],"read":3,"deco":8}],
+ ["bakery", {"kind":"typ-3of5-fastdeco","grade":3,"seq":[1,0,1,0,1],"thinks":[8,8,8,8,8],"read":3,"deco":3}],
+ ["bakery", {"kind":"leave2-wrong-then-quickright","grade":3,"seq":[0,1],"thinks":[12,3],"read":3,"deco":8,"quitAt":2}],
+ ["snowman", {"kind":"d-quickknown","grade":3,"seq":[0,1,0,1],"thinks":[15,3,15,3],"read":3,"roll":6,"pick":3,"photo":3}],
+ ["studio", {"kind":"strong-firstwrong","grade":3,"seq":[0,1,1],"thinks":[3,3,3],"read":2,"compose":20}],
+ ["snowball", {"kind":"typ-3of5-ready-now","grade":3,"seq":[1,0,1,0,1],"thinks":[6,6,6,6,6],"read":3,"ready":2}],
+ ["snowball", {"kind":"typ-3of5-auto","grade":3,"seq":[1,0,1,0,1],"thinks":[8,8,8,8,8],"read":3}]]
