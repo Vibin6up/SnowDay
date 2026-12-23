@@ -182,7 +182,7 @@ export function oops(e, retry) {
   toast(sayError(e), { kind: "bad", action: retry && (e.status === 0 || e.status >= 500) ? { label: "Try again", run: retry } : null });
 }
 
-// ---------- addresses: #/ , #/new , #/c/<class id>[/start|/settings|/setup|/reports/...] ----------
+// ---------- addresses: #/ , #/new , #/c/<class id>[/start|/settings|/setup|/reports] ----------
 export function route() {
   const [a, b, c] = location.hash.replace(/^#\/?/, "").split("/");
   if (a === "c" && b && c === "start") return { page: "start", cid: b };
