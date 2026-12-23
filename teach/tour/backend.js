@@ -102,7 +102,7 @@ const CALLS = [
   ["GET", "/students/:k/settings", (r, k) => yes(childView(r, k))],
   ["PATCH", "/students/:k/settings", (r, k, b) => { put(k.set, b.set); put(k.rules, b.skills); put(k.extra, b.extra); return yes(childView(r, k)); }],
   ["DELETE", "/students/:k/settings", (r, k) => { k.set = {}; k.rules = {}; k.extra = {}; return yes(childView(r, k)); }],
-  ["GET", "/roster", (r) => yes({ picture_login: hasCards(r), allowed: who.cards, alert_at: null, students: hasCards(r) ? inClass(r).map((k) => ({ id: k.id, locked: false, wrong_tries: 0, last_wrong_at: null, attention: false })) : [] })],
+  ["GET", "/roster", (r) => yes({ picture_login: hasCards(r), allowed: who.cards, alert_at: null, students: hasCards(r) ? inClass(r).map((k) => ({ id: k.id, locked: false, wrong_tries: 0, last_wrong_at: null, attention: false })) : [], no_card: hasCards(r) ? [] : inClass(r).map((k) => k.id) })],
   ["POST", "/roster/paste", (r, k, b) => paste(r, b)],
   ["GET", "/roster/cards", (r) => yes(cardsOf(r))],
   ["POST", "/students/:k/roster/reset", (r, k) => { k.turn = (k.turn || 0) + 1; return yes({ code: r.code, card: card(r, k) }); }],
