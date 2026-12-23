@@ -63,7 +63,7 @@ final class Roster
      */
     private static function attempt(Call $call, Db $db, int $classId, int $userId, array $pictures): Response|ApiError
     {
-        $user = $db->one("SELECT id, role FROM users WHERE id = ? AND status = 'active' AND auth_type = 'roster' FOR UPDATE", [$userId]);
+        $user = $db->one("SELECT id, role FROM users WHERE id = ? AND status = 'active' AND role = 'student' FOR UPDATE", [$userId]);
         $row = $db->one("SELECT r.pin_pictures, r.failed_count FROM roster_credentials r JOIN enrollments e ON e.user_id = r.user_id
             WHERE r.user_id = ? AND e.class_id = ? AND e.status = 'active'", [$userId, $classId]);
         if ($user === null || $row === null) {
@@ -123,15 +123,15 @@ final class Roster
      * picture login, an archived class and a paused teacher. Codes that do not work are counted for the network. Over the limit
      * a right code that was never used there gets the same slow_down as a wrong one, or the limit would tell which are right.
      */
-    private static function classOf(Call $call, string $typed, bool $flood): int
+    private static function classOf(Call $call, string $typed, bool $flood, bool $anyLogin = false): int
     {
         // "------" is no code, but it is asked for all the same: a typing mistake takes as long as a wrong code.
         $class = $call->app->db->one("SELECT c.id, c.login_mode, c.flags_json FROM classes c JOIN users t ON t.id = c.owner_user_id
-            WHERE c.join_code = ? AND c.status = 'active' AND c.login_mode <> 'google' AND t.status = 'active' AND (t.role = 'owner' OR t.approval = 'approved')",
+            WHERE c.join_code = ? AND c.status = 'active' AND t.status = 'active' AND (t.role = 'owner' OR t.approval = 'approved')" . ($anyLogin ? '' : " AND c.login_mode <> 'google'"),
             [Codes::tidy($typed) ?? '------']);
         $limits = $call->app->limits;
         $site = $limits->site($call->request->ip);
-        $good = $class !== null && self::isOn($call->app, $class);
+        $good = $class !== null && ($anyLogin || self::isOn($call->app, $class));
         // Asked for a wrong code as well, about class 0, so that both take the same steps.
         $seen = $limits->remembers('roster_seen', self::seenAs($call, $good ? (int) $class['id'] : 0));
         if (!$seen) {
@@ -149,6 +149,15 @@ final class Roster
         self::holdBack($call, $classId);
         self::remember($call, $classId);
         return $classId;
+    }
+
+    /**
+     * For the question "Join this class?" (Classes\JoinCalls::look): the class of a code, whichever way its children sign in. The
+     * same steps and the same counters as for the names, so asking here gives nobody one guess more.
+     */
+    public static function lookUp(Call $call, string $typed): int
+    {
+        return self::classOf($call, $typed, self::isFlood($call), anyLogin: true);
     }
 
     /** One class on one network has a ceiling, for a machine that asks without end. It lasts for the rest of the minute, and the teacher sees it. */
@@ -195,11 +204,11 @@ final class Roster
         }
     }
 
-    /** @return list<array{id: int, display_name: string}> */
+    /** Everybody in the class with pictures, also children who came with Google (D89). @return list<array{id: int, display_name: string}> */
     private static function children(Db $db, int $classId): array
     {
         return $db->all("SELECT u.id, u.display_name FROM enrollments e JOIN users u ON u.id = e.user_id JOIN roster_credentials r ON r.user_id = u.id
-            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.auth_type = 'roster' ORDER BY u.display_name, u.id", [$classId]);
+            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student' ORDER BY u.display_name, u.id", [$classId]);
     }
 
     /** Says nothing about the child, and fits only this class and the next 15 minutes. $front: the end, and 6 random bytes. */

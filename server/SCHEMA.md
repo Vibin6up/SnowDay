@@ -65,6 +65,7 @@ Rows and bytes are per student and school year unless said.
 | `domain_rules` | Owner: how a school's email domain is treated. Also the pilot fence | `id` | `created_by` → NULL |
 | `domain_rule_approves` (`0006_owner_domains.sql`) | A `staff` rule with a row here is a **staff ending**: a new teacher on exactly that domain is approved at once (D88). No row = asked, and waits | `rule_id` | rule deleted → row deleted |
 | `auto_approvals` (`0006_owner_domains.sql`) | Who was approved that way: the domain, when, and the number of the rule (which may be gone). The list "joined automatically" | `user_id` | user deleted, or made a student → row deleted |
+| `google_links` (`0007_link_google.sql`) | "Add Google" to a picture child (D89): one row per child, a request that waits for the teacher (`pending`, 14 days) or a link that was approved and can be undone (`linked`). While it waits: the Google id, the keyed fingerprint and the domains, as `users` has them, never the address (D32); with the yes they move to `users` and are emptied here. No, taking back, running out or leaving the class deletes the row | `user_id`; unique `public_id`, `google_sub` | child deleted → row deleted; `approved_by` → NULL |
 | `teacher_codes`, `teacher_code_redemptions` | Codes that approve an adult, hashed; who used which | `id`; (`code_id`, `user_id`) | code or user deleted → redemption deleted |
 | `roster_credentials` | Picture-password sign-in (D3). `pin_pictures` is encrypted, not hashed, so that the teacher can read it (D50; `src/Auth/Pictures.php`). `failed_count` 5 = locked until the teacher resets; `locked_until` is not used. It names no class: the child's class is their enrollment | `user_id` | user deleted → row deleted |
 
@@ -452,7 +453,7 @@ A street's reply reads the residents' `house:%` rows with their profiles: a shor
 | Step | Statement | Why |
 |---|---|---|
 | 1 | `delete_student_1_preassignment` | A role the owner pre-set for this person's email is found by the same fingerprint. Without this the fingerprint would outlive the account (D32) |
-| 2 | `delete_student_2_account` | The foreign keys remove the child from 26 tables: the four of the sync (seen events, flagged events, once-only keys, the day's counters), sessions, picture password, enrollments, both settings tables, profile, inventory, badges, game stats, skill progress, wallet, ledger, gift rows and week counts, games, answers (and through them the question texts), the three totals, here-now, alerts, suggestions |
+| 2 | `delete_student_2_account` | The foreign keys remove the child from 27 tables: the four of the sync (seen events, flagged events, once-only keys, the day's counters), sessions, picture password, request or link to Google, enrollments, both settings tables, profile, inventory, badges, game stats, skill progress, wallet, ledger, gift rows and week counts, games, answers (and through them the question texts), the three totals, here-now, alerts, suggestions |
 
 Tested: the student has rows in every column tied to a student before, and afterwards the id is found in no column of
 any table except the audit entry that says it was deleted. For a very large account the job may first delete the

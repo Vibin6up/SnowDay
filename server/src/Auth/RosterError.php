@@ -15,7 +15,7 @@ final class RosterError
         'picture_login_off' => [409, 'Picture login is not switched on for this class.'],
         'school_not_open' => [403, 'Snow Day is not set up for your school yet, so no students can be added. Ask the owner of Snow Day to add your school.'],
         'roster_changed' => [409, 'The class has changed since you looked. Check the list once more.'],
-        'not_picture_child' => [409, 'This student does not sign in with pictures.'],
+        'not_picture_child' => [409, 'This student has no pictures yet. Make a card for them first.'],
     ];
 
     /** @param array<string,string> $fields */

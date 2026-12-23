@@ -46,14 +46,34 @@ final class RosterNames
                         break;
                     }
                 }
-                for ($n = 2; $name === null; $n++) {
-                    $name = isset($used[$small("$r[short] $n")]) ? null : "$r[short] $n";
-                }
+                $name ??= self::numbered($r['short'], $used);
                 $used[$small($name)] = true;
             }
             $out[] = ['line' => $r['line'], 'display_name' => $name, 'changed' => $name !== $r['short'], 'problem' => $r['problem']];
         }
         return $out;
+    }
+
+    /**
+     * The name on the list for a child who came with Google and gets pictures now: the one they have (made from the profile name,
+     * never from an address, or typed by the teacher), with a number when a classmate has it. Nothing more of a last name is known.
+     * @param list<string> $taken
+     */
+    public static function free(string $name, array $taken): string
+    {
+        $used = array_fill_keys(array_map(mb_strtolower(...), $taken), true);
+        return isset($used[mb_strtolower($name)]) ? self::numbered($name, $used) : $name;
+    }
+
+    /** "Maya R. 2", or the next number that is free. @param array<string,true> $used in small letters */
+    private static function numbered(string $name, array $used): string
+    {
+        for ($n = 2; ; $n++) {
+            $try = rtrim(mb_substr($name, 0, Names::MAX - strlen(" $n"))) . " $n";
+            if (!isset($used[mb_strtolower($try)])) {
+                return $try;
+            }
+        }
     }
 
     /** @return array{short: ?string, longer: ?string, problem: ?string} */
