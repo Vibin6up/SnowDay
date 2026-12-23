@@ -26,8 +26,8 @@ when the page logs `console.error`, so read its output.
 ```
 python3 tools/make_web.py       # -> dist/snowday/ and dist/snowday-web.zip
 ```
-The build turns the testing cheat off, loads three.js from the site itself, adds `.htaccess` and the licence files,
-and asks search engines not to index the game (`--index` allows it, `--cheats` keeps the cheat).
+The build loads three.js from the site itself, adds `.htaccess` and the licence files,
+and asks search engines not to index the game (`--index` allows it).
 To release, unzip `snowday-web.zip` into the web host's folder so that `index.html` sits where the game should open.
 
 ## Folders

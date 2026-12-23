@@ -16,6 +16,7 @@ final class Flags
         'accounts_mode' => [['off', 'optional', 'required'], 'off'],
         'guest_play' => [self::ON_OFF, 'on'],
         'allow_classless_students' => [self::ON_OFF, 'on'],
+        'student_signup' => [['pilot', 'open'], 'pilot'],   // pilot: only a school with a "student" domain rule, see INTERFACE.md
         'picture_login' => [self::ON_OFF, 'off'],
         'answers_upload' => [self::ON_OFF, 'off'],
         'wallet_authority' => [['device', 'shadow', 'server'], 'device'],

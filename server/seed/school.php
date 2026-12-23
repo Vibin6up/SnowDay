@@ -60,13 +60,21 @@ function seed_school(array $catalog, DateTimeImmutable $now, int $seed): array
     $absentFrom = $today->modify('monday this week')->modify('-7 days');
     $absentTo = $absentFrom->modify('+4 days');
 
-    $out = array_fill_keys(['skills', 'users', 'classes', 'class_staff', 'class_settings', 'enrollments',
-        'student_settings', 'game_sessions', 'answer_events'], []);
+    $out = array_fill_keys(['skills', 'skill_standards', 'users', 'classes', 'class_staff', 'class_settings', 'enrollments',
+        'student_settings', 'wallets', 'game_sessions', 'answer_events'], []);
 
     foreach ($catalog['skills'] as $i => $s) {
         $out['skills'][] = ['skill_key' => $i + 1, 'skill_id' => $s['id'], 'subject' => $s['subject'], 'name' => $s['name'],
-            'standards_version' => $s['standards_version'], 'standard_code' => $s['standard_code'],
-            'grade_lo' => $s['grade_lo'], 'grade_hi' => $s['grade_hi']];
+            'strand' => $s['strand'], 'grade_lo' => $s['grade_lo'], 'grade_hi' => $s['grade_hi']];
+    }
+    // The standard code belongs to a skill AND a question grade (some skills change code from grade to grade, and
+    // two have none in the 2023 set). An answer copies the code of the grade it was asked at.
+    $keyOf = array_column($out['skills'], 'skill_key', 'skill_id');
+    $codeOf = [];
+    foreach ($catalog['skill_standards'] as $c) {
+        $out['skill_standards'][] = ['skill_key' => $keyOf[$c['skill_id']], 'question_grade' => $c['question_grade'],
+            'standards_version' => $c['standards_version'], 'standard_code' => $c['standard_code']];
+        $codeOf[$keyOf[$c['skill_id']]][$c['question_grade']] = $c['standard_code'];
     }
     $poolFor = function (string $subject, int $grade) use ($out): array {
         static $made = [];
@@ -107,6 +115,8 @@ function seed_school(array $catalog, DateTimeImmutable $now, int $seed): array
             $moved = $n === SEED_MOVED_STUDENT;
             $student = $user($id, 'student', SEED_NAMES[$k] . ' ' . chr(65 + $c) . '.', sprintf('seed-student-%03d', $n), null, $opened);
             $out['enrollments'][] = ['class_id' => $classId, 'user_id' => $id, 'status' => 'active', 'joined_at' => $sql($opened)];
+            // Every student has a wallet row from the start: it is the row that coin grants lock and add to.
+            $out['wallets'][] = ['user_id' => $id, 'balance' => 0, 'updated_at' => $sql($opened)];
             if ($moved) {
                 $out['student_settings'][] = ['class_id' => $classId, 'user_id' => $id, 'appearance_grade' => null,
                     'q_grade_math' => $grade + 1, 'q_grade_ela' => null, 'updated_by' => $teacherId, 'updated_at' => $sql($movedAt)];
@@ -149,7 +159,7 @@ function seed_school(array $catalog, DateTimeImmutable $now, int $seed): array
                     $t = $t->modify('+' . ($rnd->getInt(20, 50) + intdiv($ms, 1000)) . ' seconds');
                     $out['answer_events'][] = ['user_id' => $id, 'eid' => $uuid($t), 'class_id' => $classId,
                         'occurred_at' => $sql($t), 'local_day' => $day, 'skill_key' => $skill['skill_key'],
-                        'standard_code' => $skill['standard_code'], 'subject' => $subject, 'question_grade' => $qGrade,
+                        'standard_code' => $codeOf[$skill['skill_key']][$qGrade], 'subject' => $subject, 'question_grade' => $qGrade,
                         'correct_first' => (int) $ok, 'attempts' => $ok ? 1 : 2, 'response_ms' => $ms, 'game_id' => $game,
                         'client_sid' => $sid, 'received_at' => $sql($t->modify('+5 seconds'))];
                 }
