@@ -17,9 +17,9 @@
   let prevPaused = null;
   let bannerHiddenByBoard = false;
 
-  let tool = "pen"; // "pen" | "eraser"
+  let tool = "pen"; // "pen" | "eraser" | "type"
   let penColor = COLORS[0].hex;
-  let strokes = []; // [{ erase:bool, color:string, width:number, pts:[[x,y], ...] }]
+  let strokes = []; // [{ erase:bool, color:string, width:number, pts:[[x,y], ...], text?:string, size?:px }]
   let activeStroke = null;
   let activePtrId = null;
 
@@ -42,7 +42,7 @@
     const st = document.createElement("style");
     st.id = "sdWhiteboardFallback";
     st.textContent = [
-      ":where(#mathBoard){position:fixed;z-index:45;left:50%;transform:translateX(-50%);width:min(960px,calc(100vw - 24px));display:flex;flex-direction:column;background:#ffffff;border:4px solid #1d2b4f;border-radius:24px;box-shadow:0 8px 0 #1d2b4f,0 18px 34px rgba(22,40,92,.28);overflow:hidden}",
+      ":where(#mathBoard){position:fixed;z-index:44;display:flex;flex-direction:column;background:#ffffff;border:4px solid #1d2b4f;border-radius:24px;box-shadow:0 8px 0 #1d2b4f,0 18px 34px rgba(22,40,92,.28);overflow:hidden}",
       ":where(#mathBoard[hidden]){display:none}",
       ":where(.mb-tools){display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:#eef6ff;border-bottom:3px solid #1d2b4f;flex:none}",
       ":where(.mb-title){font-weight:800;font-size:15px;color:#1d2b4f;margin-right:auto;white-space:nowrap}",
@@ -129,84 +129,41 @@
     return makeParsedBinary(m[1], m[2], m[3]);
   }
 
-  function extractWordProblem(text) {
-    if (!text) return null;
-    const s = String(text);
-    // Avoid confusing clock times (3:15), fractions (3/4), or non-arithmetic comparison/rounding prompts
-    if (/\d\s*[:\/]\s*\d/.test(s)) return null;
-    if (/\b(compare|round|nearest|skip\s*count|count\s*by|prime|factor|multiple|perimeter|volume|sequence|pattern)\b/i.test(s)) {
-      return null;
-    }
+  /** The number an answer choice stands for ("1,240", "$3.50", "3/4", "1 1/2", "24 cm"), or NaN. */
+  function numOf(raw) {
+    const s = cleanHtml(raw).replace(/,(?=\d{3})/g, "");
+    let m = /^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/.exec(s);
+    if (m) return (+m[1] || 0) + m[2] / m[3];
+    m = /^\$?\s*(\d+(?:\.\d+)?|\.\d+)\s*(?:¢|[a-z]+(?: [a-z]+)*)?$/i.exec(s);
+    return m ? parseFloat(m[1]) : NaN;
+  }
 
-    // Remove ordinals like 1st, 2nd, 3rd, 4th before extracting operand numbers
-    const stripped = s.replace(/\b\d+(?:st|nd|rd|th)\b/gi, " ");
-    const nums = stripped.match(/\b\d{1,3}(?:,\d{3})*(?:\.\d+)?\b|\b\d+(?:\.\d+)?\b/g);
-    if (!nums || nums.length !== 2) return null;
-
-    const aStr = nums[0];
-    const bStr = nums[1];
-    const aNum = parseFloat(aStr.replace(/,/g, ""));
-    const bNum = parseFloat(bStr.replace(/,/g, ""));
-    if (!Number.isFinite(aNum) || !Number.isFinite(bNum)) return null;
-
-    const lower = s.toLowerCase();
-    const hasGroupsMul = /\b(groups?\s+of|rows?\s+of|columns?\s+of|times\s+as\s+many|multiplied\s+by)\b/.test(lower) ||
-      (/\beach\b/.test(lower) && /\b(altogether|in\s+all|total|how\s+many\s+(?:in\s+all|altogether|total)|boxes?|bags?|packs?|baskets?|rows?|shelves?|trays?|crates?)\b/.test(lower) &&
-        !/\b(shared|share|equally|split|divided|divide|each\s+(?:kid|child|person|friend|student|box|bag|group)\s+get|how\s+many\s+(?:each|in\s+each))\b/.test(lower));
-
-    if (hasGroupsMul) {
-      return makeParsedBinary(aStr, "×", bStr);
-    }
-
-    const hasDiv = /\b(shared|share\s+equally|split\s+equally|divided|divide|how\s+many\s+(?:each|in\s+each)|each\s+(?:kid|child|person|friend|student|team|group)\s+gets?)\b/.test(lower);
-    if (hasDiv && bNum !== 0) {
-      const dividend = aNum >= bNum ? aStr : bStr;
-      const divisor = aNum >= bNum ? bStr : aStr;
-      if (parseFloat(divisor.replace(/,/g, "")) > 0) {
-        return makeParsedBinary(dividend, "÷", divisor);
-      }
-    }
-
-    const hasSub = /\b(gives?|gave|left|remain(?:s|ing)?|spent|spend|ate|eat(?:s|en)?|lost|lose|fewer|take\s+away|took\s+away|away|difference|how\s+many\s+more|how\s+much\s+more|shorter|older|younger|less\s+than)\b/.test(lower);
-    if (hasSub) {
-      // For comparison ("how many more") or "gives ... left", ensure larger operand is on top for vertical subtraction
-      const top = aNum >= bNum ? aStr : bStr;
-      const bot = aNum >= bNum ? bStr : aStr;
-      return makeParsedBinary(top, "−", bot);
-    }
-
-    const hasAdd = /\b(altogether|in\s+all|total|combined|sum|plus|buys?|bought|gets?|got|finds?|found|adds?|added|collects?|collected|more)\b/.test(lower);
-    if (hasAdd) {
-      return makeParsedBinary(aStr, "+", bStr);
-    }
-
-    return null;
+  /** True only when working the set-up out gives the question's own right answer. */
+  function leadsToAnswer(p, q) {
+    const right = (q.answers || []).find((a) => a.correct);
+    if (!p || !right) return false;
+    const said = cleanHtml(right.text != null && right.text !== "" ? right.text : right.html);
+    const a = numOf(p.kind === "division" ? p.dividend : p.a), b = numOf(p.kind === "division" ? p.divisor : p.b);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || (p.op === "÷" && !b) || (p.op === "−" && a < b)) return false;
+    const rem = /^(\d+)\s*(?:R|remainder)\s*(\d+)$/i.exec(said);
+    if (rem) return p.op === "÷" && Math.floor(a / b) === +rem[1] && a % b === +rem[2];
+    const want = numOf(said), got = p.op === "+" ? a + b : p.op === "−" ? a - b : p.op === "×" ? a * b : a / b;
+    return Number.isFinite(want) && Math.abs(got - want) < 1e-6;
   }
 
   /**
-   * Parse a question's body (stripping tags), title, and speak text to extract a vertical math problem,
-   * long-division layout, word-problem arithmetic, or clean prompt statement for the scratchpad header.
+   * What the board draws for a question: a sum in columns, long division, or just the question's words.
+   * Only the body and title are read (the read-aloud text spells out multi-step problems in a way that looks like one
+   * step), and a set-up is used only if it gives the right answer. Anything else shows the plain question.
    */
   function parseVerticalMath(q) {
     if (!q) return { kind: "prompt", text: "Math Scratchpad" };
-    const bodyText = cleanHtml(q.body || "");
-    const titleText = cleanHtml(q.title || "");
-    const speakText = cleanHtml(q.speak || "");
-
-    const fromBody = extractBinary(bodyText);
-    if (fromBody) return fromBody;
-
-    const fromTitle = extractBinary(titleText);
-    if (fromTitle) return fromTitle;
-
-    const fromSpeak = extractBinary(speakText);
-    if (fromSpeak) return fromSpeak;
-
-    const fromWord = extractWordProblem(titleText) || extractWordProblem(bodyText) || extractWordProblem(speakText);
-    if (fromWord) return fromWord;
-
-    const prompt = titleText || bodyText.replace(/\?$/, "").trim() || speakText.replace(/\?$/, "").trim() || "Math Scratchpad";
-    return { kind: "prompt", text: prompt };
+    const title = cleanHtml(q.title), body = cleanHtml(q.body);
+    const p = [extractBinary(body), extractBinary(title)].find((x) => leadsToAnswer(x, q));
+    if (p) return p;
+    const words = (t) => t.toLowerCase().match(/[a-z0-9.]*[a-z0-9]/g) || [], known = words(title);
+    const more = words(body).every((w) => known.includes(w)) ? "" : body;     // a body that only repeats the title is left out
+    return { kind: "prompt", text: [title, more].filter(Boolean).join("  ") || "Math Scratchpad" };
   }
 
   /* ---------- Digit / column alignment & background drawing ---------- */
@@ -277,10 +234,10 @@
     const anyDot = sa.hasDot || sb.hasDot;
     const maxFrac = anyDot ? Math.max(sa.fracPart.length, sb.fracPart.length) : 0;
     const prodLen = p.op === "×" && !anyDot
-      ? String(Math.abs(parseInt(sa.intPart || "0", 10) * parseInt(sb.intPart || "0", 10))).length
-      : 0;
+      ? sa.intPart.length + sb.intPart.length
+      : 0;      // the most digits the answer can have, never how many it does have
     const sumLen = p.op === "+" && !anyDot
-      ? String(Math.abs(parseInt(sa.intPart || "0", 10) + parseInt(sb.intPart || "0", 10))).length
+      ? Math.max(sa.intPart.length, sb.intPart.length) + 1
       : 0;
     const maxInt = Math.max(sa.intPart.length, sb.intPart.length, prodLen, sumLen);
     const totalCols = maxInt + (anyDot ? 1 + maxFrac : 0);
@@ -600,9 +557,25 @@
     }
   }
 
+  const typeFont = (px) => `700 ${px}px "Andika", "Trebuchet MS", sans-serif`;
+
+  /** Where the drawn problem sits, and how big it is, so the child's work can move with it when the board changes size. */
+  function anchor() {
+    const p = animProblem || parsed || parseVerticalMath(curQ);
+    if (p.kind === "vertical") { const L = getVerticalLayout(viewW, viewH, p, 0); return [L.digitsStartX, L.topBaseline, L.fs]; }
+    if (p.kind === "division") { const D = getDivisionLayout(viewW, viewH, p, false); return [D.dividendX, D.numBaseline, D.fs]; }
+    return [0, 0, Math.min(viewW / 900, viewH / 240)];
+  }
+
   function drawStrokeOn(g, s) {
     if (!s || !s.pts || !s.pts.length) return;
     g.save();
+    if (s.text) {
+      g.font = typeFont(s.size); g.fillStyle = s.color; g.textAlign = "left"; g.textBaseline = "middle";
+      g.fillText(s.text, s.pts[0][0], s.pts[0][1]);
+      g.restore();
+      return;
+    }
     g.lineCap = "round";
     g.lineJoin = "round";
     g.lineWidth = s.width;
@@ -659,12 +632,20 @@
     if (!cv) return;
     const r = cv.getBoundingClientRect();
     const w = Math.max(240, Math.round(r.width || 640));
-    const h = Math.max(140, Math.round(r.height || 240));
+    const h = Math.max(60, Math.round(r.height || 240));
     const nextDpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2);
     if (!force && w === viewW && h === viewH && nextDpr === dpr && cv.width === Math.round(w * nextDpr)) return;
+    const was = strokes.length && viewW ? anchor() : null;
     viewW = w;
     viewH = h;
     dpr = nextDpr;
+    if (was) {
+      const now = anchor(), k = now[2] / was[2];
+      strokes.forEach((st) => {
+        st.pts = st.pts.map((q) => [now[0] + (q[0] - was[0]) * k, now[1] + (q[1] - was[1]) * k]);
+        if (st.size) st.size *= k;
+      });
+    }
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(h * dpr);
     ensureOffscreen(w, h, dpr);
@@ -684,6 +665,9 @@
     });
     const er = board.querySelector('[data-mb-tool="eraser"],[data-tool="eraser"],[data-tool="erase"],#mbErase');
     if (er) er.setAttribute("aria-pressed", String(tool === "eraser"));
+    const ty = $("mbType");
+    if (ty) ty.setAttribute("aria-pressed", String(tool === "type"));
+    if (tool !== "type") endTyping();
   }
 
   function stopPtrLeak(el) {
@@ -692,6 +676,47 @@
     ["pointerdown", "pointerup", "mousedown", "touchstart"].forEach((evt) => {
       el.addEventListener(evt, (e) => { e.stopPropagation(); });
     });
+  }
+
+  /* ---------- Typing: click a spot, type, Enter goes to the next line ---------- */
+  let typer = null;
+  function endTyping() {
+    if (!typer) return;
+    const t = typer; typer = null;
+    const text = t.el.value.trim();
+    if (text) strokes.push({ text, color: t.color, size: t.size, width: 1, pts: [[t.x, t.y]] });
+    t.el.remove();
+    renderInk();
+    composite();
+  }
+  function startTyping(x, y) {
+    endTyping();
+    const size = Math.max(22, Math.min(32, Math.round(viewH * 0.12))), el = document.createElement("input");
+    y = Math.max(size * 0.7, Math.min(viewH - size * 0.7, y));
+    x = Math.max(4, Math.min(viewW - 60, x));
+    el.type = "text"; el.className = "mb-typer"; el.maxLength = 40; el.autocomplete = "off"; el.spellcheck = false;
+    el.setAttribute("aria-label", "Type numbers and signs on the board");
+    el.style.cssText = `left:${x - 4}px;top:${y - size * 0.7}px;height:${size * 1.4}px;font:${typeFont(size)};color:${penColor}`;
+    el.addEventListener("input", () => {
+      const at = el.selectionStart;
+      el.value = el.value.replace(/[*x]/gi, "×").replace(/-/g, "−");
+      el.setSelectionRange(at, at);
+    });
+    // keys typed here belong to the board: they must not steer the game, answer the card or close the board
+    ["keydown", "keyup"].forEach((n) => el.addEventListener(n, (e) => {
+      e.stopPropagation();
+      if (n === "keyup") return;
+      if (e.key === "Escape") { e.preventDefault(); endTyping(); }
+      else if (e.key === "Enter") {
+        e.preventDefault();
+        const any = !!el.value.trim();
+        endTyping();
+        if (any) startTyping(x, y + size * 1.3);
+      }
+    }));
+    typer = { el, x, y, size, color: penColor };
+    $("mbCanvas").parentNode.appendChild(el);
+    el.focus({ preventScroll: true });
   }
 
   function initDom() {
@@ -733,12 +758,35 @@
     if (!domReady) {
       domReady = true;
 
+      // One row of tools (the room goes to the canvas), a Type button, a row for the question and its choices in the
+      // in-world games, and a place for the question's picture beside the canvas.
+      const head = board.querySelector(".mb-head"), bar = board.querySelector(".mb-bar"), wrap = board.querySelector(".mb-wrap"), er = board.querySelector('[data-tool="erase"]');
+      if (head && bar && wrap) {
+        head.appendChild(bar);
+        if ($("mbClose")) $("mbClose").hidden = true;       // Done, in the same corner, does the same
+        const row = document.createElement("div"), pic = document.createElement("div"), ask = document.createElement("div");
+        row.className = "mb-row"; pic.className = "mb-pic"; pic.id = "mbPic"; ask.className = "mb-ask"; ask.id = "mbAsk";
+        board.insertBefore(ask, wrap); board.insertBefore(row, wrap); row.appendChild(pic); row.appendChild(wrap);
+      }
+      if (er) {
+        const ty = er.cloneNode(false);
+        ty.removeAttribute("data-tool"); ty.id = "mbType"; ty.textContent = "Type";
+        ty.setAttribute("aria-label", "Type on the board: pick a spot, then use the keyboard");
+        er.before(ty);
+        ty.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (SD.A && SD.A.sfx && SD.A.sfx.tap) SD.A.sfx.tap();
+          tool = tool === "type" ? "pen" : "type";
+          syncToolUI();
+        });
+      }
+
       board.querySelectorAll("[data-mb-color],[data-color],[data-col]").forEach((btn) => {
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
           if (SD.A && SD.A.sfx && SD.A.sfx.tap) SD.A.sfx.tap();
           penColor = btn.dataset.mbColor || btn.dataset.color || btn.dataset.col || COLORS[0].hex;
-          tool = "pen";
+          if (tool !== "type") tool = "pen";
           syncToolUI();
         });
       });
@@ -776,6 +824,7 @@
         if (e.button != null && e.button !== 0 && e.pointerType === "mouse") return;
         e.preventDefault();
         e.stopPropagation();
+        if (tool === "type") { startTyping.apply(null, pt(e)); return; }
         if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (_) {} }
         activePtrId = e.pointerId;
         const p = pt(e);
@@ -845,7 +894,7 @@
 
       if (typeof window !== "undefined") {
         window.addEventListener("resize", () => {
-          if (isOpenState) { Whiteboard.positionBoard(); resizeCanvases(); }
+          if (isOpenState) Whiteboard.positionBoard();
         });
         window.addEventListener("keydown", (e) => {
           if (isOpenState && e.key === "Escape") { e.preventDefault(); Whiteboard.close(); }
@@ -972,60 +1021,133 @@
     return g >= 2;
   };
 
-  Whiteboard.canShowBanner = function () {
-    return !!(curQ && curMode === "world" && Whiteboard.canShow(curQ));
+  /** The banner gets the Board button only while it shows the question itself, not on "Tap the bowl!" and the like. */
+  Whiteboard.canShowBanner = function (text) {
+    if (text === undefined) { const b = $("banner"), t = $("bannerText"); text = b && t && b.classList.contains("show") ? t.textContent : ""; }
+    return !!(curQ && curMode === "world" && curQ.title && String(text).includes(curQ.title) && Whiteboard.canShow(curQ));
   };
 
-  /**
-   * Position #mathBoard without covering #qCard answers (in card mode) or #banner (in world mode),
-   * and share the top band side-by-side when SD.MathTools is open.
-   */
-  Whiteboard.positionBoard = function () {
-    const board = $("mathBoard");
-    if (!board) return;
+  /* ---------- Placement ----------
+     On the card: while the board or a chart is open the card takes the window below the HUD (class "work"): one line of
+     title, the tools, then the answers at full size. The board and the chart share the middle, so they cover nothing.
+     The numbers go in --w* variables, so what layoutCard() in questions.js chose is still there afterwards.
+     In a game: the board takes everything below the question banner (the game is paused) and lists the choices. */
+  const WANT = 300;                 // px between title and answers that give a canvas of 220 or more
+  const cardIsOpen = () => { const c = $("qCard"); return !!(c && c.classList.contains("open")); };
+  const later = () => requestAnimationFrame(() => Whiteboard.positionBoard());
+
+  function stopWork() {
     const card = $("qCard");
-    const cardOpen = !!(card && card.classList.contains("open"));
-    const mt = SD.MathTools;
-    const winW = (typeof window !== "undefined" && window.innerWidth) || 1280;
-    const toolsOpen = !!(mt && typeof mt.isOpen === "function" && mt.isOpen());
-    const sideBySide = toolsOpen && winW >= 880;
-    const sideInfo = sideBySide && typeof mt.getReservedWidth === "function" ? mt.getReservedWidth() : 0;
+    if (!card || !card.classList.contains("work")) return;
+    card.classList.remove("work", "work-board", "work-idle", "work-wrap");
+    const q = curQ;
+    // the card lays itself out again when the window changes size
+    requestAnimationFrame(() => { if (cardIsOpen() && curQ === q && !card.classList.contains("work")) window.dispatchEvent(new Event("resize")); });
+  }
 
-    board.style.position = "fixed";
-    if (sideBySide) {
-      const mtW = Math.min(480, Math.max(320, sideInfo || Math.round(winW * 0.40)));
-      const availW = Math.max(300, Math.min(620, winW - mtW - 36));
-      board.style.left = "12px";
-      board.style.right = "";
-      board.style.transform = "none";
-      board.style.width = availW + "px";
-    } else {
-      board.style.left = "50%";
-      board.style.right = "";
-      board.style.transform = "translateX(-50%)";
-      board.style.width = "min(960px, calc(100vw - 24px))";
+  /** Give the card its work layout and return the free space between title and answers. */
+  function cardSlot(hudBottom) {
+    const card = $("qCard"), box = $("qAnswers"), title = $("qTitle"), feed = $("qFeed"), next = $("qNext");
+    const W = window.innerWidth, H = window.innerHeight, n = box.children.length || 1, long = /long|rows/.test(box.dataset.size || "");
+    const set = (k, v) => card.style.setProperty(k, v);
+    card.classList.remove("dock-fix");
+    card.classList.add("work");
+    card.classList.toggle("work-board", isOpenState);
+    card.classList.toggle("work-idle", !(feed && feed.textContent.trim()) && !(next && !next.hidden));
+    set("--wcols", long || W < 700 ? Math.min(2, n) : n);
+    const texts = Array.from(box.querySelectorAll(".ans-t")), lp = parseFloat(getComputedStyle(card).getPropertyValue("--lp")) || 1;
+    const below = hudBottom > 12 && H >= 560 ? hudBottom + 8 : 8;
+    let slot = null;
+    for (const [top, k] of [[below, 1], [8, 1], [8, 0.85], [8, 0.7]]) {
+      set("--wh", Math.round(H - top - 14) + "px");
+      set("--wk", k);
+      card.classList.remove("work-wrap");
+      let px = Math.max(20, Math.min(34, Math.max(22, W * 0.022) * lp) * k);
+      const fits = () => { set("--wt", px + "px"); return title.scrollWidth <= title.clientWidth + 1; };
+      while (!fits() && px > 16) px = Math.max(16, px - 1);
+      if (!fits()) { px = 18; card.classList.add("work-wrap"); set("--wt", "18px"); }     // too long for one line at a size that can be read
+      texts.forEach((t) => (t.style.fontSize = ""));
+      let a = texts.length ? parseFloat(getComputedStyle(texts[0]).fontSize) : 0;
+      while (a > 16 && texts.some((t) => t.scrollWidth > t.clientWidth + 1)) { a = Math.max(16, a * 0.93); texts.forEach((t) => (t.style.fontSize = a + "px")); }
+      const h = card.querySelector(".q-head").getBoundingClientRect(), b = box.getBoundingClientRect();
+      slot = { x: h.left, y: h.bottom + 6, w: h.width, h: b.top - 8 - h.bottom - 6 };
+      if (slot.h >= WANT) break;
     }
+    return slot;
+  }
 
-    if (cardOpen) {
-      const winH = (typeof window !== "undefined" && window.innerHeight) || 768;
-      const hud = $("hud");
-      const hudBottom = (hud && !hud.hidden) ? hud.getBoundingClientRect().bottom : 0;
-      const topPx = hudBottom > 12 ? Math.round(hudBottom + 8) : 8;
-      const qRect = card.getBoundingClientRect();
-      const estTop = winH - Math.min(card.offsetHeight || 360, Math.round(winH * 0.62)) - 18;
-      const safeTop = qRect.top > winH - 60 ? estTop : Math.min(qRect.top, estTop + 40);
-      const h = Math.max(196, Math.min(370, Math.round(safeTop - topPx - 10)));
-      board.style.top = topPx + "px";
-      board.style.height = h + "px";
-    } else {
-      const b = $("banner");
-      const bRect = b && b.classList.contains("show") ? b.getBoundingClientRect() : null;
-      const topPx = bRect && bRect.bottom > 20 ? Math.round(bRect.bottom + 10) : 92;
-      const winH = (typeof window !== "undefined" && window.innerHeight) || 768;
-      const h = Math.max(200, Math.min(400, Math.round(winH - topPx - 20)));
-      board.style.top = topPx + "px";
-      board.style.height = h + "px";
+  /** Beside a chart the picture stays on the card: make it fit what the chart leaves. */
+  function fitPicture(right) {
+    const card = $("qCard"), b = $("qBody"), kid = b.firstElementChild;
+    card.style.setProperty("--wdock", right + "px");
+    for (let z = 1.3; z >= 0.4; z -= 0.1) {
+      card.style.setProperty("--wbz", z.toFixed(2));
+      if (!kid || (kid.getBoundingClientRect().height <= b.clientHeight + 1 && b.scrollWidth <= b.clientWidth + 1)) return;
     }
+  }
+
+  /** The question and its choices on the board, for games whose answers are out in the scene behind it. */
+  function fillAsk(withTitle) {
+    const ask = $("mbAsk");
+    if (!ask) return;
+    ask.textContent = "";
+    if (curMode !== "world" || !curQ) return;
+    if (withTitle) { const t = document.createElement("b"); t.textContent = curQ.title; ask.appendChild(t); }
+    // a cocoa order that is counted in marshmallows has no choices to show
+    const list = curQ.answers || [];      // with more than four, the game shows only some of them
+    if (list.length <= 4 && !document.querySelector("#coLayer .co-mode")) list.forEach((a) => {
+      const c = document.createElement("span");
+      if (a.html) c.innerHTML = a.html; else c.textContent = a.text;
+      ask.appendChild(c);
+    });
+  }
+
+  /** The picture sits beside the canvas when the board could not draw the problem itself. */
+  function fillPicture(boardW) {
+    const pic = $("mbPic");
+    if (!pic) return;
+    const inner = boardW - 26, w = Math.max(200, Math.min(330, inner - 930));
+    const show = !!(curQ && curQ.body && /<svg|<img/i.test(curQ.body) && parsed && parsed.kind === "prompt" && inner - w >= 400);
+    pic.hidden = !show;
+    if (!show) { pic.textContent = ""; pic._q = null; return; }
+    pic.style.width = w + "px";
+    if (pic._q !== curQ) { pic._q = curQ; pic.innerHTML = curQ.body; }
+    const kid = pic.firstElementChild;
+    for (let z = 1.2; kid && z >= 0.3; z -= 0.1) {
+      kid.style.zoom = z;
+      const r = kid.getBoundingClientRect();
+      if (r.height <= pic.clientHeight + 1 && pic.scrollWidth <= pic.clientWidth + 1) break;
+    }
+  }
+
+  /** Place the board and the open chart (math_tools.js calls this too). */
+  Whiteboard.positionBoard = function () {
+    const board = $("mathBoard"), dock = SD.MathTools && SD.MathTools.dock ? SD.MathTools.dock() : null;
+    const onCard = cardIsOpen();
+    if (!board || !(isOpenState || (onCard && dock))) { stopWork(); return false; }
+    const W = window.innerWidth, H = window.innerHeight, hud = $("hud"), banner = $("banner");
+    const hudBottom = hud && !hud.hidden ? hud.getBoundingClientRect().bottom : 0;
+    let slot;
+    if (onCard) slot = cardSlot(hudBottom);
+    else {
+      stopWork();
+      const keep = H >= 520 && Whiteboard.canShowBanner();     // the question banner stays when there is room for it
+      if (banner && !keep && !bannerHiddenByBoard) { bannerHiddenByBoard = true; banner.style.visibility = "hidden"; }
+      const y = keep ? banner.offsetTop + banner.offsetHeight + 12 : hudBottom > 12 && H >= 560 ? hudBottom + 8 : 8, w = Math.min(1360, W - 24);
+      slot = { x: (W - w) / 2, y, w, h: H - y - 14 };
+      fillAsk(!keep);
+    }
+    const beside = !!dock && slot.w >= 640;
+    const dockW = !dock ? 0 : Math.min(dock.collapsed ? 300 : dock.kind === "mult" ? 470 : 400, beside ? slot.w * 0.46 : slot.w);
+    if (dock) dock.place({ x: slot.x + slot.w - dockW, y: slot.y, w: dockW, h: slot.h });
+    if (!isOpenState) { if (onCard) fitPicture(beside ? dockW + 10 : 0); return true; }
+    const w = slot.w - (beside ? dockW + 8 : 0);
+    board.style.cssText = `left:${slot.x}px;top:${slot.y}px;width:${w}px;height:${slot.h}px`;
+    board.classList.toggle("mb-narrow", w < 760);
+    if (onCard) fillAsk(false);
+    fillPicture(w);
+    resizeCanvases();
+    return true;
   };
 
   Whiteboard.stopAnimation = function () {
@@ -1054,6 +1176,7 @@
    */
   Whiteboard.animateMultSolution = function (a, b, op, hooks) {
     Whiteboard.stopAnimation();
+    if (curQ) return Promise.resolve();        // it writes the answer on the board: never while a question is up
     hooks = hooks || {};
     const myToken = animToken;
     const norm = normOp(op || "×");
@@ -1205,7 +1328,9 @@
       Whiteboard.stopAnimation();
       strokes = [];
       activeStroke = null;
+      if (typer) { typer.el.value = ""; endTyping(); }
       if (inkCanvas) renderInk();
+      if (typeof requestAnimationFrame === "function") later();        // the card has the new question by then
     }
 
     if (!curQ && SD.MathTools && typeof SD.MathTools.hideAll === "function") {
@@ -1266,30 +1391,13 @@
     board.classList.add("open");
     Whiteboard.positionBoard();
     resizeCanvases(true);
-    if (SD.MathTools && typeof SD.MathTools.positionDock === "function") {
-      SD.MathTools.positionDock();
-    }
-    if (typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(() => {
-        if (isOpenState) {
-          Whiteboard.positionBoard();
-          resizeCanvases();
-          if (SD.MathTools && typeof SD.MathTools.positionDock === "function") SD.MathTools.positionDock();
-        }
-      });
-    }
-    setTimeout(() => {
-      if (isOpenState) {
-        Whiteboard.positionBoard();
-        resizeCanvases();
-        if (SD.MathTools && typeof SD.MathTools.positionDock === "function") SD.MathTools.positionDock();
-      }
-    }, 480);
+    later();
     return true;
   };
 
   Whiteboard.close = function () {
     Whiteboard.stopAnimation();
+    endTyping();
     const board = $("mathBoard");
     const wasOpen = isOpenState;
     isOpenState = false;
@@ -1312,9 +1420,9 @@
     if (titleEl) titleEl.textContent = "Math Whiteboard";
     const doneEl = $("mbDone");
     if (doneEl) doneEl.textContent = "Done ✓";
-    if (SD.MathTools && typeof SD.MathTools.positionDock === "function") {
-      SD.MathTools.positionDock();
-    }
+    // in a game a chart is opened with the board, over the scene, so it goes away with it
+    if (wasOpen && !cardIsOpen() && SD.MathTools && SD.MathTools.close) SD.MathTools.close();
+    Whiteboard.positionBoard();
   };
 
   Whiteboard.toggle = function () {
@@ -1323,6 +1431,7 @@
   };
 
   Whiteboard.undo = function () {
+    endTyping();
     if (!strokes.length) return;
     strokes.pop();
     renderInk();
@@ -1338,9 +1447,15 @@
   };
 
   Whiteboard.isOpen = () => isOpenState;
+  Whiteboard.mode = () => curMode;
   Whiteboard.isAnimating = () => animActive;
 
   if (typeof document !== "undefined") {
+    // The card's layout changes under the open board when feedback appears, a font arrives or the window is resized.
+    const watch = () => { if (cardIsOpen() && $("qCard").classList.contains("work")) later(); };
+    if ($("qFeed")) new MutationObserver(watch).observe($("qFeed"), { childList: true, attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("resize", watch);
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", watch);
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wireTriggerButtons);
     else wireTriggerButtons();
   }

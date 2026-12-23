@@ -84,7 +84,8 @@
     $("bannerText").textContent = text; b.classList.add("show");
     bannerSay = speakText ? (speakText === true ? String(text) : String(speakText)) : "";
     h.hidden = !bannerSay; b.classList.toggle("can-hear", !!bannerSay);
-    if (bd) bd.hidden = !(SD.Whiteboard && SD.Whiteboard.canShowBanner && SD.Whiteboard.canShowBanner());
+    if (bd) bd.hidden = !(SD.Whiteboard && SD.Whiteboard.canShowBanner && SD.Whiteboard.canShowBanner(text));     // only when the banner is the question
+    if (SD.MathTools && SD.MathTools.syncButtons) SD.MathTools.syncButtons();
     if (bannerSay) A.say(bannerSay);
     if (ms !== 0) bannerT = setTimeout(() => b.classList.remove("show"), ms || 2400);
   };
