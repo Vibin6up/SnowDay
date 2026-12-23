@@ -197,8 +197,9 @@ for name, url in (("options", "options"), ("summary 90d", "summary?" + q90), ("s
     rows.append((name, r.status_code, ms, len(r.content), before, top))
     print(f"note  {name:26} {r.status_code}  {ms:7.0f} ms  {len(r.content) / 1024:9.0f} KB  worker memory {before:5.0f} -> {top:5.0f} MB" + ("" if r.status_code == 200 else "  " + r.text[:160]))
 ok(all(r[1] == 200 for r in rows), "every call answers for the big class")
-slow = [(r[0], round(r[2])) for r in rows if r[2] > 2000]
-ok(not slow, f"none takes over 2 s on this computer" + (f"  GOT {slow}" if slow else ""))
+# Review 2: 2 s for what a page waits for; a file of a whole year (30 an hour at most, made on disk) may take 10 s.
+slow = [(r[0], round(r[2])) for r in rows if r[2] > (10000 if r[0].startswith("file") else 2000)]
+ok(not slow, f"no report takes over 2 s and no file over 10 s on this computer" + (f"  GOT {slow}" if slow else ""))
 heavy = [(r[0], round(r[5])) for r in rows if r[5] > 128]
 ok(not heavy, "no worker grows past 128 MB (a usual limit on shared hosting)" + (f"  GOT {heavy}" if heavy else ""))
 # several at once, as an impatient teacher with five tabs would
