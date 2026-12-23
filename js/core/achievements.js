@@ -243,6 +243,18 @@
     });
   });
 
+  /* With Santa visits switched off (teacher settings) a mail plane drops supply packages: the goal for opening one, and
+     its group's name, then speak of the post. Same goal, same reward. */
+  function wordsWithoutSanta(o, words) {
+    Object.keys(words).forEach((k) => {
+      const usual = o[k];
+      Object.defineProperty(o, k, { enumerable: true, configurable: true, get: () => (SD.save && SD.save.settings && SD.save.settings.santaVisits === false ? words[k] : usual) });
+    });
+  }
+  wordsWithoutSanta(BY_ID.santa_gift, { title: "Special Delivery!", name: "Special Delivery!", icon: "📦", young: "Open a supply package!", older: "Open a supply package from the mail plane!" });
+  const POST_GROUP = "Winter Post!";
+  GROUPS.forEach((grp) => { if (grp.id === "northpole") { wordsWithoutSanta(grp, { title: POST_GROUP, name: POST_GROUP, icon: "✉️" }); grp.items.forEach((it) => wordsWithoutSanta(it, { groupTitle: POST_GROUP, groupIcon: "✉️" })); } });
+
   /* ---------- Per-session tracking helpers ---------- */
   const streakByPlayer = Object.create(null);
   const lookSnap = Object.create(null);
@@ -279,17 +291,9 @@
     return sum;
   }
 
+  /** Games finished with every star: a saved counter (save.js), because the sync queue is emptied when saves sync. */
   function totalTopStars(p) {
-    if (!p || !Array.isArray(p.pendingSync)) return 0;
-    let cnt = 0;
-    for (let i = 0; i < p.pendingSync.length; i++) {
-      const s = p.pendingSync[i];
-      if (!s || s.type !== "session" || s.quit) continue;
-      const st = Number(s.stars) || 0;
-      const mx = Number(s.maxStars) || 0;
-      if (st > 0 && mx > 0 && st >= mx) cnt++;
-    }
-    return cnt;
+    return Math.max(0, Number(p && p.stats && p.stats.topStars) || 0);
   }
 
   function refreshBadgeDOM(p) {
@@ -624,6 +628,7 @@
     markSeen,
     groupProgress,
     progress,
-    goalText
+    goalText,
+    wordsWithoutSanta
   };
 })(window.SD);
