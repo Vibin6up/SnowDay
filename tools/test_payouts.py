@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Proves what every game round really pays: plays the real games with a virtual clock and a bot, and compares the wallet
 with the rule worked out again below. The rates come from tests/payouts.json, and the page must hold the same ones.
-Needs what tools/shot.py needs (headless Chrome). About 15 minutes with a graphics card.
+Needs what tools/shot.py needs (headless Chrome). About 9 minutes with a graphics card, two browsers.
 
 Usage:  python3 tools/test_payouts.py [--before COMMIT] [--only play,extra,bots,personas] [--games sled,cocoa]
 --before COMMIT also plays an older commit with the same bot and prints coins per game, old against new
@@ -23,7 +23,7 @@ Usage:  python3 tools/test_payouts.py [--before COMMIT] [--only play,extra,bots,
 The clock is tools/playbot.py's. The bot is its own: this test needs a child who gives a fixed row of right and wrong
 answers, takes time to think, chases pickups and can leave halfway.
 """
-import argparse, itertools, json, math, os, random, statistics, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, itertools, json, math, os, random, statistics, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import playbot, shot
 
@@ -234,7 +234,8 @@ def play(plays, root):
             need("SD.App.mode==='hub'&&!document.getElementById('fade').classList.contains('on')", 90, "the town")
         enter(); page = b.ev("SD.Games.REWARDS||null")
         if page and page != RATES: bad.append("the page does not hold the rates of tests/payouts.json")
-        for gr in GRADES: LUCK[gr] = {w: b.ev(f"__luck({gr},{json.dumps(w)})") for w in (True, False)}
+        for gr in GRADES:
+            if gr not in LUCK: LUCK[gr] = {w: b.ev(f"__luck({gr},{json.dumps(w)})") for w in (True, False)}
         def one(g, o):
             b.ev(f"window.__r=null;__play({json.dumps(g)},{json.dumps(o)}).then(r=>{{window.__r=r}});0")
             need("window.__r", 400, f"the end of {g} {o}")
@@ -381,7 +382,16 @@ def main():
                         jobs.append((f"spree {way} {leave}", g, o))
     if "personas" in only: jobs += persona_jobs(games)
     n0 = len(jobs)
-    got, bad = play([(g, o) for _, g, o in jobs] + (pace if a.before else []), a.root)
+    # a fresh browser now and then (hundreds of rounds in one page fill its memory), two at a time. The personas stay
+    # together: what the card remembers of a child goes from game to game
+    plays, cuts = [(g, o) for _, g, o in jobs] + (pace if a.before else []), [0]
+    first = next((i for i, j in enumerate(jobs) if "who" in j[2] and not j[0].startswith("spree")), len(jobs))
+    while cuts[-1] < first: cuts.append(min(first, cuts[-1] + 80))
+    if first < len(jobs): cuts.append(len(jobs))
+    if len(plays) > cuts[-1]: cuts.append(len(plays))
+    with concurrent.futures.ThreadPoolExecutor(1 if a.before else 2) as pool:
+        parts = list(pool.map(lambda c: play(plays[c[0]:c[1]], a.root), zip(cuts, cuts[1:])))
+    got, bad = [x for g, _ in parts for x in g], [x for _, b in parts for x in b]
     fails += bad
     if "bots" in only: fails += two_tabs(a.root)
     TABLE = ("zero", "all", "mix", "quit"); BOTS = ("idle", "guess", "careful", "leave 1", "leave all")
