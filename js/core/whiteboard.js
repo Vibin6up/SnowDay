@@ -5,7 +5,9 @@
    SD.Whiteboard.setQuestion(q, mode)     the question now on screen. mode "card" | "world" (in a game's own scene) | "lesson"
    SD.Whiteboard.setPick(q, list, pick)   for a question outside the card: the answers on offer, and pick(i), which must do what
                                           the child's own tap, steering or catch would have done. On the card the workspace
-                                          presses the card's own buttons, so coins, second try and records are the card's. */
+                                          presses the card's own buttons, so coins, second try and records are the card's.
+   SD.Whiteboard.setPick(q, null, null, { back, note })   the game's answer is something to do, not a choice: the workspace then
+                                          offers no answers, only the button back and one line that says what to do. */
 (function (SD) {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -82,7 +84,7 @@
     // fetched ahead while the child reads the first question, so that it opens at once and a lost connection matters less
     if (curQ && !ahead && !got[FILE]) ahead = setTimeout(() => { load().catch(() => {}); }, 1500);
   };
-  Whiteboard.setPick = function (q, list, pick) { how = q && q === curQ ? { q, list, pick } : null; };
+  Whiteboard.setPick = function (q, list, pick, task) { how = q && q === curQ ? { q, list, pick, task } : null; };
 
   /* ---------- Open and close ---------- */
   function hold() {        // the game stands still under it; under the card and in a lesson it stands still already
@@ -110,7 +112,8 @@
     isOpenState = true; since = performance.now();
     board.hidden = false; board.classList.add("open"); document.body.classList.add("ws-on");
     SD.Workspace.show(board, q, {
-      mode: curMode, list: (how && how.list) || q.answers, pick: how ? how.pick : null,
+      mode: curMode, list: curMode === "card" ? q.answers : how && how.pick ? how.list : [], pick: how ? how.pick : null,
+      task: curMode === "card" || how && how.pick ? null : how && how.task || { back: "Back to the game", note: "Answer in the game." },
       close: Whiteboard.close
     });
     Whiteboard.positionBoard();

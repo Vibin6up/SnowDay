@@ -342,9 +342,9 @@
       <div class="ws-main"><div class="ws-rail" role="toolbar" aria-label="Tools"></div><div class="ws-area"><div class="ws-board"><div class="ws-sheet"><canvas aria-hidden="true"></canvas></div></div>
       <p class="ws-hint" aria-hidden="true"></p><div class="ws-scroll" hidden></div><div class="ws-menu" hidden><b>Pick a grid. Then type your numbers.</b></div></div>
       <div class="ws-side"><div class="ws-pic" tabindex="0"><div class="ws-picin"></div><div class="ws-more" aria-hidden="true">▼ more</div></div><div class="ws-pad" role="group" aria-label="Number keys" hidden></div></div></div>
-      <footer class="ws-foot"><div class="ws-say"><div class="ws-feed"></div><button type="button" class="btn green ws-next" hidden></button></div><div class="ws-answers" role="group" aria-label="Your answer"></div><button type="button" class="ws-tap" aria-label="Tap to hear the question" hidden>${svg(ICON.hear)}</button><button type="button" class="btn green ws-check">Check ✓</button></footer>`;
+      <footer class="ws-foot"><div class="ws-say"><div class="ws-feed"></div><button type="button" class="btn green ws-next" hidden></button></div><div class="ws-answers" role="group" aria-label="Your answer"></div><button type="button" class="ws-tap" aria-label="Tap to hear the question" hidden>${svg(ICON.hear)}</button><p class="ws-note" hidden></p><button type="button" class="btn green ws-done" hidden></button><button type="button" class="btn green ws-check">Check ✓</button></footer>`;
     ui = { tools: {}, grid: null, cw: 0, ch: 0, dpr: 1 };
-    ["head", "back", "count", "q", "eq", "hear", "main", "rail", "area", "board", "sheet", "hint", "scroll", "menu", "pic", "picin", "more", "eqin", "tap", "pad", "foot", "say", "feed", "next", "answers", "check"].forEach((n) => { ui[n] = root.querySelector(".ws-" + n); });
+    ["head", "back", "count", "q", "eq", "hear", "main", "rail", "area", "board", "sheet", "hint", "scroll", "menu", "pic", "picin", "more", "eqin", "tap", "pad", "foot", "say", "feed", "next", "answers", "check", "note", "done"].forEach((n) => { ui[n] = root.querySelector(".ws-" + n); });
     ui.title = $("wsTitle"); ui.canvas = root.querySelector("canvas"); ui.ctx = ui.canvas.getContext("2d");
     tool("type", "Type", 0, () => { endTyping(); W.tool = "type"; typeFree(); });
     tool("pen", "Pen", 0, choose("pen"));
@@ -380,9 +380,10 @@
     ui.back.onclick = () => { A.sfx.tap(); o.close(); };
     ui.hear.onclick = () => {
       A.unlock();
-      if (o.mode === "card") ($("qCard").querySelector(".q-tap") || $("qHear")).click(); else A.say(Q.speechParts(q, true), true);
+      if (o.mode === "card") ($("qCard").querySelector(".q-tap") || $("qHear")).click(); else A.say(Q.speechParts(q, !o.task), true);
     };
     ui.tap.onclick = () => ui.hear.click();
+    ui.done.onclick = () => ui.back.click();
     ui.check.onclick = check; ui.next.onclick = () => $("qNext").click();
     const more = () => { ui.more.hidden = ui.pic.scrollHeight - ui.pic.scrollTop - ui.pic.clientHeight < 14; };
     ui.moreNow = more; ui.pic.addEventListener("scroll", more); ui.more.onclick = () => ui.pic.scrollBy(0, ui.pic.clientHeight * 0.7);
@@ -407,7 +408,8 @@
     ui.picin.innerHTML = !same && !inHead ? body : ""; ui.pic.hidden = same || inHead;
     ui.pic.className = "ws-pic " + (pic && text.length < 80 ? "small" : "read");
     ui.pic.setAttribute("aria-label", pic ? "Picture for the question" : "Text for the question");
-    ui.answers.innerHTML = "";
+    ui.answers.innerHTML = ""; ui.answers.hidden = !!o.task; ui.note.hidden = ui.done.hidden = !o.task;
+    if (o.task) { ui.note.textContent = o.task.note; ui.done.textContent = o.task.back; }
     const longest = Math.max.apply(null, o.list.map((a) => (a.html ? 0 : String(a.text).length)));
     ui.answers.className = "ws-answers" + (longest > 16 ? " long" : "") + (o.list.some((a) => a.html) ? " pics" : ""); ui.answers.style.setProperty("--n", o.list.length);
     ui.buttons = o.list.map((a, i) => {
@@ -444,7 +446,7 @@
     if (!o) return;
     const T = ui.tools, on = (id, yes) => T[id].setAttribute("aria-pressed", String(!!yes));
     on("type", W.tool === "type"); on("pen", W.tool === "pen"); on("erase", W.tool === "erase"); on("click", clickDraw); on("pad", padOn); on("cross", crossing);
-    T.type.hidden = !words(); T.grid.hidden = T.pad.hidden = !math(); T.click.hidden = !mouseSeen && matchMedia("(pointer:coarse)").matches;
+    T.cross.hidden = !!o.task; T.type.hidden = !words(); T.grid.hidden = T.pad.hidden = !math(); T.click.hidden = !mouseSeen && matchMedia("(pointer:coarse)").matches;
     T.undo.disabled = !W.old.length && !(typer && typer.box.value); T.redo.disabled = !W.undone.length; T.clear.disabled = !W.items.length && !typer;
     T.ink.querySelector("i").style.background = INKS[ink][1]; T.ink.querySelector("span").textContent = INKS[ink][0]; T.ink.setAttribute("aria-label", `Color: ${INKS[ink][0]}. Press for the next color.`);
     const charts = o.mode !== "lesson" && SD.MathTools && SD.MathTools.toolsForQuestion ? SD.MathTools.toolsForQuestion(q) : [];
@@ -457,12 +459,12 @@
     ui.buttons.forEach((b, i) => {
       const a = o.list[i], c = card && a.el ? a.el.classList : null;
       ["right", "wrong", "reveal", "reading"].forEach((n) => b.classList.toggle(n, !!c && c.contains(n)));
-      b.disabled = over || !!c && c.contains("wrong") || !card && !o.pick;
+      b.disabled = over || !!c && c.contains("wrong");
       if (b.disabled && W.sel === i) W.sel = -1;
       b.setAttribute("aria-pressed", String(W.sel === i)); b.classList.toggle("no", W.crossed.includes(i)); b.setAttribute("aria-label", b._say + (W.crossed.includes(i) ? ", crossed out" : ""));
     });
     ui.check.hidden = over || !card && !o.pick; ui.check.disabled = W.sel < 0 || !go;
-    const feed = card ? $("qFeed") : null, said = feed && feed.textContent.trim() ? feed.innerHTML : !card && !o.pick ? "Pick your answer in the game." : "", nx = $("qNext"), more = card && !nx.hidden;
+    const feed = card ? $("qFeed") : null, said = feed && feed.textContent.trim() ? feed.innerHTML : "", nx = $("qNext"), more = card && !nx.hidden;
     if (ui.feed._h !== said) { ui.feed._h = said; ui.feed.innerHTML = said; }
     ui.feed.className = "ws-feed " + (feed ? feed.className : "");
     ui.tap.hidden = !(card && $("qCard").classList.contains("need-tap"));
@@ -486,8 +488,8 @@
     if (!ui.next.hidden) return [ui.next];
     if (!ui.menu.hidden) return live(Array.from(ui.menu.querySelectorAll("button")));
     if (part === "pad" && padOn) return live(Array.from(ui.pad.querySelectorAll("button")));
-    if (part === "tools") return live(["grid", "type", "pad", "undo", "redo", "clear", "hundreds", "mult", "cross"].filter((id) => id !== "type" || math()).map((id) => ui.tools[id])).concat(live([ui.answers]));
-    const list = live(crossing ? ui.buttons : ui.buttons.concat(ui.tap, ui.check, ui.hear, ui.back, ui.rail, ui.pad));
+    if (part === "tools") return live(["grid", "type", "pad", "undo", "redo", "clear", "hundreds", "mult", "cross"].filter((id) => id !== "type" || math()).map((id) => ui.tools[id])).concat(live([o.task ? ui.done : ui.answers]));
+    const list = live(crossing ? ui.buttons : ui.buttons.concat(ui.tap, ui.done, ui.check, ui.hear, ui.back, ui.rail, ui.pad));
     if (W.sel >= 0 && !ui.check.disabled) { const i = list.indexOf(ui.check); return list.slice(i).concat(list.slice(0, i)); }
     return list;
   }
@@ -534,6 +536,7 @@
   }
   /** Short answers as big as their buttons allow, one size for all. */
   function fitChoices() {
+    if (!ui.buttons.length) return;
     const spans = ui.buttons.map((b) => b.lastElementChild); if (ui.answers.classList.contains("long") || ui.answers.classList.contains("pics")) return;
     const low = root.classList.contains("low"); let px = Math.round((low ? 22 : Math.max(24, Math.min(40, window.innerWidth * 0.028))) * (low ? 1 : print()));
     const wide = () => spans.some((x) => x.scrollWidth > x.clientWidth + 1);
@@ -603,6 +606,8 @@
       ui.canvas.style.cssText = ui.sheet.style.cssText = `width:${sw}px;height:${sh}px`;
     }
     ui.scroll.hidden = sw <= view.w && sh <= view.h; ui.scroll.classList.toggle("sx", sw > view.w); ui.scroll.classList.toggle("sy", sh > view.h);
+    // the speed numbers (?perf=1) lie at the foot of the work, away from every button
+    const p = document.documentElement.style, a = ui.area.getBoundingClientRect(); p.setProperty("--ws-px", a.left + 8 + "px"); p.setProperty("--ws-pb", window.innerHeight - a.bottom + 8 + "px");
     paint();
   }
   /** Bring the place being typed in into sight. */
@@ -619,7 +624,7 @@
     q = question; o = opts; root = board;
     if (!ui) build();
     if (fresh) kept.set(q, { items: [], old: [], undone: [], sel: -1, crossed: [], tool: q.pics || touching ? "pen" : "type", from: Q.shownMs() + (o.mode === "world" ? Q.rushWait() * 1000 : 0) });
-    W = kept.get(q); at = null; typer = null; stroke = null; padOn = false; crossing = false; latched = false; part = scanOn = ""; mine = false; ui.sig = ""; zoomFor = ""; ui.menu.hidden = true; fingers.clear(); dockNow = null;
+    W = kept.get(q); at = null; typer = null; stroke = null; padOn = false; crossing = false; latched = false; part = scanOn = ""; mine = false; ui.sig = ""; zoomFor = ""; ui.menu.hidden = true; ui.next.hidden = true; fingers.clear(); dockNow = null;
     fillQuestion(); draw(); ui.board.scrollTo(0, 0);
     const wait = W.from - Q.shownMs(); if (wait > 0) setTimeout(sync, wait + 20);
     root.focus({ preventScroll: true });

@@ -6,6 +6,8 @@ Usage:  python3 tools/test_workspace.py [part ...]      Exit code 0 = pass, 1 = 
 
   games   in each of the nine games: the Board button is there and can be pressed, the page opens over the stopped game with
           the question and its choices, and an answer picked there pays, records and goes on as one given in the game does
+  tasks   where the game wants something done (marshmallows in the mug) the board offers no answers; a pick made before the mugs
+          are ready; the speed numbers (?perf=1), the first-time tour, the bakery and the studio on a phone on its side
   town    Santa's question and the refresher lesson
   card    typing, drawing, undo, redo, eraser, clear, keeping the work, a wrong and a right answer against the plain card (first
           try, second try, explanation, Next), the card's own waits, keyboard only, ELA, picture questions, no set-up drawn
@@ -67,8 +69,8 @@ def seed(grade=4, subject="math", **st):
 # a voice that "speaks" at once: headless browsers have none
 VOICE = """(function(){window.SpeechSynthesisUtterance=function(t){this.text=t};Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{speaking:false,paused:false,pending:false,cancel(){},pause(){},resume(){},addEventListener(){},getVoices:()=>[],
  speak(u){setTimeout(()=>{if(u.onstart)u.onstart();setTimeout(()=>{if(u.onend)u.onend()},60)},5)}}})})();"""
-def browser(w=1366, h=768, s=None, clock=False, voice=""):
-    return shot.Browser({"w": w, "h": h, "seed": s or seed(), "inject": (playbot.INJECT if clock else "") + voice, "outDir": OUT})
+def browser(w=1366, h=768, s=None, clock=False, voice="", path="index.html"):
+    return shot.Browser({"path": path, "w": w, "h": h, "seed": s or seed(), "inject": (playbot.INJECT if clock else "") + voice, "outDir": OUT})
 def enter(b):
     need(b, "window.SD&&SD.App&&SD.Games&&document.querySelector('#playerGrid button')", 60, "the title")
     b.ev("window.SD_TOWN_TEST={noIntro:true};" + HELP + "window.__setup&&__setup();__hook();document.querySelector('#playerGrid button').click();0")
@@ -124,11 +126,49 @@ def games():
                 if g == "fishing": b.ev("window.__reel=setInterval(()=>{const x=[...document.querySelectorAll('#actions button')].find(x=>/reel/i.test(x.textContent));if(x)x.click()},50);0")
                 need(b, "__recs.length", 60, f"the answer in {g}"); time.sleep(0.3)
                 rec, coins = b.ev("__recs[0]"), b.ev("SD.save.player.coins-__c")
-                check(rec[1] == ok, f"{g}: picked {ok}, recorded {rec}"); check(rec[2] >= 500, f"{g}: the time in the workspace is not counted: {rec[2]} ms")
+                check(rec[1] == ok and b.ev("__recs.length") == 1, f"{g}: picked {ok}, recorded {b.ev('__recs')}"); check(rec[2] >= 500, f"{g}: the time in the workspace is not counted: {rec[2]} ms")
                 check(coins == (FIRST[g] if ok else 0), f"{g}: {'right' if ok else 'wrong'} answer paid {coins}")
                 if not scene and not ok: check(b.ev("SD.Whiteboard.isOpen()&&!document.querySelector('.ws-next').hidden&&document.querySelectorAll('.ws-ans.reveal').length===1&&__ws().texts[0]==='12'"), f"{g}: no explanation beside the work")
                 print(f"  {g:9}{'scene' if scene else 'card':6}{'right' if ok else 'wrong':6} coins {coins}  {rec[0]}", flush=True)
                 b.ev("clearInterval(window.__reel);window.__arm=false;window.__draw=0;SD.Games.quit();window.__turbo=true;0"); need(b, "window.__p&&SD.App.mode==='hub'", 60, "the way back to town"); quiet(b, g)
+
+def tasks():
+    print("\ntasks, tour, speed numbers", flush=True)
+    ask = MAKE + "SD.Q.next=()=>__made('What is 3 + 4?',['6','7','8'],{skill:'m1_add20',grade:1});0"
+    for build in (True, False):
+        with browser(s=seed(1, cocoaBuild=build)) as b:
+            enter(b); b.ev(ask)
+            if build:
+                b.ev("SD.App.startGame('cocoa');0"); need(b, "SD.Whiteboard.mode()==='world'&&__board().length===1&&document.querySelector('#coLayer .co-mode')", 60, "a marshmallow order"); time.sleep(0.4)
+                tap(b, ".co-bub.show .co-board-btn"); need(b, "SD.Whiteboard.isOpen()", 10, "the board"); time.sleep(0.4)
+                check(b.ev("!document.querySelectorAll('.ws-ans').length&&!$i('mathBoard').querySelector('.ws-check').getClientRects().length&&__see('.ws-done')==='ok'&&__see('.ws-note')==='ok'&&/marshmallows in the mug/.test(document.querySelector('.ws-note').textContent)&&document.querySelector('.ws-done').textContent==='Back to the cocoa'"), "a marshmallow order offers answers, or no way back")
+                typed(b, "3+4"); b.key("Escape"); b.shot("marshmallows.png")
+                for w, h in ((390, 844), (844, 390), (1366, 768)): b.fit(w, h); time.sleep(0.3); check(b.ev("__see('.ws-done')==='ok'&&__see('.ws-note')==='ok'"), f"{w}x{h}: the way back to the cocoa")
+                tap(b, ".ws-done"); check(b.ev("!SD.Whiteboard.isOpen()&&!SD.E.paused&&!__recs.length"), "back to the cocoa"); need(b, "document.querySelectorAll('#actions button').length>=4", 10, "the marshmallow buttons"); time.sleep(0.8)
+                for t in ("Add 5", "Add 1", "Add 1", "Serve"): b.ev(f"[...document.querySelectorAll('#actions button')].find(x=>x.textContent.includes('{t}')).click();0"); time.sleep(0.15)
+                need(b, "__recs.length===1&&__recs[0][1]", 5, "the marshmallows as the answer")
+            else:       # opened, picked and checked in the same moment the order appears: the pick must not be lost
+                b.ev("SD.Whiteboard.setQuestion(__made('x',['1','2']),'world');SD.Whiteboard.open();0"); need(b, "SD.Whiteboard.isOpen()", 10, "the board once"); b.ev("SD.Whiteboard.setQuestion(null);SD.App.startGame('cocoa');0")
+                b.ev("window.__at=0;(()=>{const p=SD.Whiteboard.setPick;SD.Whiteboard.setPick=function(){p.apply(this,arguments);if(__at++)return;SD.Whiteboard.open();__pick(true).click();document.querySelector('.ws-check').click()}})();0"); need(b, "window.__at", 60, "an early pick"); need(b, "__recs.length===1&&__recs[0][1]", 10, "the early pick as the answer")
+            quiet(b, "cocoa")
+    with browser(path="index.html?perf=1") as b:
+        enter(b); need(b, "$i('perfPanel')", 20, "the speed numbers"); b.cdp("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5})
+        over = "(()=>{const p=$i('perfPanel').getBoundingClientRect();return [...document.querySelectorAll('.ws button,.ws h2,.ws-pic')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.left<p.right&&r.right>p.left&&r.top<p.bottom&&r.bottom>p.top}).map(e=>e.className)})()"
+        for w, h in ((1366, 768), (1366, 600), (768, 1024), (390, 844), (844, 390)):
+            b.fit(w, h); card(b, TWO); b.ev("SD.Whiteboard.open();0"); time.sleep(0.4); check(b.ev(over) == [], f"{w}x{h}: the speed numbers lie on {b.ev(over)}")
+            tool(b, "pad", "touch"); time.sleep(0.3); check(b.ev(over) == [], f"{w}x{h}, number keys: the speed numbers lie on {b.ev(over)}")
+            if h == 768: b.shot("speed-numbers.png")
+        b.ev("SD.Q.cancel();0"); time.sleep(0.2); check(b.ev("Math.round($i('perfPanel').getBoundingClientRect().top)===96"), "the speed numbers do not go back"); quiet(b, "speed numbers")
+    with browser(s=seed(1)) as b:       # a new child: the tour is on
+        need(b, "window.SD&&SD.App&&document.querySelector('#playerGrid button')", 60, "the title"); b.ev(HELP + "__hook();document.querySelector('#playerGrid button').click();0"); need(b, "SD.App.mode==='hub'", 60, "town")
+        need(b, "window.SD_TOUR&&document.querySelector('.fr-card')&&!document.querySelector('.fr-card').hidden", 60, "the tour"); card(b, TWO); time.sleep(0.8); check(b.ev("document.querySelector('.fr-card').hidden&&document.querySelector('.fr-ring').hidden"), "the tour lies over a question"); open_ws(b); time.sleep(0.6)
+        check(b.ev("document.querySelector('.fr-card').hidden&&document.querySelector('.fr-ring').hidden&&!document.querySelector('#qBoardBtn.fr-target,.ws .fr-target')"), "the tour lies over the board, or points at it"); answer(b, True); need(b, "window.__res&&__res.correct===1", 6, "the answer"); need(b, "!document.querySelector('.fr-card').hidden", 15, "the tour again after the question"); quiet(b, "tour")
+    with browser(844, 390) as b:
+        enter(b); b.cdp("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5})
+        for g in ("studio", "bakery"):
+            b.ev(f"SD.App.startGame('{g}');0"); need(b, "SD.Q.isOpen()&&!$i('qAnswers').classList.contains('wait')", 90, f"a question in {g}"); check(b.ev("[...document.querySelectorAll('#qAnswers .ans,#qHear')].every(e=>__see(e)==='ok')"), f"{g}: the card on a phone on its side"); b.shot(f"{g}-card-side.png"); open_ws(b, "touch"); b.shot(f"{g}-board-side.png")
+            answer(b, True, "touch"); need(b, "__recs.length", 6, "the answer"); b.ev("SD.Games.quit();__recs.length=0;0"); need(b, "SD.App.mode==='hub'", 30, "town")
+        quiet(b, "phone on its side")
 
 def town():
     print("\ntown", flush=True)
@@ -397,7 +437,7 @@ def lost():
             print(f"  {what}{', fetched ahead' if early else ''}", flush=True)
 
 if __name__ == "__main__":
-    parts = {"games": games, "town": town, "card": card_, "sums": sums, "sizes": sizes, "pics": pics, "charts": charts, "switch": switch, "press": press, "lost": lost}
+    parts = {"games": games, "tasks": tasks, "town": town, "card": card_, "sums": sums, "sizes": sizes, "pics": pics, "charts": charts, "switch": switch, "press": press, "lost": lost}
     for n in sys.argv[1:] or parts: parts[n]()
     print("\n" + ("FAIL" if fails else "PASS"))
     for f in fails[:40]: print("  -", f)
