@@ -240,4 +240,38 @@
   approves each link, or links are only allowed when the Google account's domain matches a student ending); (c) game:
   an "Add Google sign-in" button for picture-login children (P-11 screens); (d) teacher page: shows which children
   have Google, pictures, or both, with "undo link".
+- **From the P-11 builder (in-game sign-in screens, 12-23):**
+  - **F-19 account saves must:** take over the local `acct-<id>` profiles; keep them out of backups; clear
+    unreadable-save copies at sign-out. Until F-19 merges, accounts stay OFF for real children ("Not you?" erases a
+    device-only save; the title's "saved to your school account" is not yet true).
+  - **P-13 settings:** only the appearance grade, subjects and supports from `/me/config` are applied today; question
+    grades and all other class settings are not.
+  - **Server (small job):** a call that returns a class's display name for a valid class code BEFORE joining, so a
+    first join can confirm "Join Mrs K's class?" (rate-limited like the roster names call; nothing for a wrong code).
+  - **Tools:** `make_web.py` must ship `legal/` and `teach/img/pictures/` (the owner-server builder is shipping
+    `teach/`; check it covers these); `shot.py` should ignore `/api/` 404s.
+  - Pictures are sent only on "Go" (also for 3), so Undo works on the last one; `INTERFACE` says after the third:
+    update the interface note if the reviewer agrees.
+  - Not verified anywhere yet: the real Google button (look, popup-close detection), a real Chromebook, screen readers;
+    one-switch users cannot press Google's own button.
+- **Santa / mail plane lines that still need a recorded or generated voice (from the W-05 builder, 12-23; amounts vary
+  by grade):** Santa: "Santa dropped three presents. Pick one!" / "A present is waiting by your door!" / "A present
+  from Santa! Plus 5 coins!" / "A shiny ornament from Santa!" / "Santa has a question for you!" / "A present is waiting
+  for you! Say Open your present." Mail plane: "Look up! The mail plane is flying overhead!" / "The mail plane dropped
+  three supply packages. Pick one!" / "A supply package is waiting by your door!" / "A supply package from the mail
+  plane! Plus 5 coins!" / "A letter with a pretty stamp from the mail plane!" / "The mail plane has a question for
+  you!" / "A supply package is waiting for you! Say Open your package." Both: "Get it right for 20 coins more!" /
+  "Say yes, or no thanks." / "Great thinking! Plus 20 coins!" / "Great thinking!" / "You keep your 5 coins!"
+  Already recorded: "Look up! Santa's sleigh is flying overhead!"
+- **Santa off (W-05):** renamed in words only: Santa hat → Red pom-pom hat; Santa coat → Red winter coat; Inflatable
+  Santa → Giant Inflatable Winter Friend; Mini Rudolph: blurb only. The MODELS still look like Santa items: art work.
+- **D93 gifts:** the owner-server switch `student_gift_week` (0-3) no longer fits; reshape to "coin gift 5, once per
+  classmate per week" and "2 small cosmetic items per week" when gifting is built (W package), default ON.
+- **P-15 builder's requests (12-23):** privacy pages must mention exports (kept 30 days) and pre-restore copies (7 days);
+  cloud saves needs `expect/sync.php`, map entries, `Sync\Retention::purge` in `Nightly.php` and `sync_body()`; the gate
+  stays red until every new call or reply field has its row (owner-server rows: owner-only GET summary, auto-joined,
+  teacher-codes/refused; `owner!` PATCH domain-rules/{rule}; new tables `domain_rule_approves`, `auto_approvals`).
+- **Owner-server builder (12-23):** `schema_test.php` fails when run after `test_teach.py` (audit rows left behind): a
+  test-order problem to fix; `parent_approval` is now the strings "on"/"off"; a student ending on a Workspace name beats
+  staff sub-domains; adults already waiting stay waiting when a staff ending is added.
 
