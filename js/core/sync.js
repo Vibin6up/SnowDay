@@ -155,6 +155,7 @@
   /** save.js: in front of every write. */
   function before(p) {
     if (!p.box) return;
+    if (p.look && p.look.grade != null) p.look.grade = p.grade;   // the character's size is the class's, also when the look came from the server without one
     const c = p.cloud, tell = (key) => { if (!c.ev.includes(key)) { c.ev.push(key); add(p, "collect", { key }); } };
     p.achievements.forEach((id) => tell("ach:" + id));
     list(SD.Ach && SD.Ach.GROUPS).forEach((g) => { if (g.reward && p.owned.includes(g.reward.key)) tell("reward:" + g.id); });
@@ -172,7 +173,7 @@
   const pick = (o, keys) => { const r = {}; keys.forEach((k) => { if (obj(o)[k] !== undefined) r[k] = o[k]; }); return r; };
   const SECTIONS = {
     // The look has the grade of the character's size in it. It comes from the class, and no save may hold one (D60, D73).
-    look: { get: (p) => { const l = Object.assign({}, p.look); delete l.grade; return l; }, set: (p, v) => { p.look = SD.Kid.normLook(Object.assign({}, v, { grade: p.look && p.look.grade != null ? p.look.grade : p.grade })); } },
+    look: { get: (p) => { const l = Object.assign({}, p.look); delete l.grade; return l; }, set: (p, v) => { p.look = SD.Kid.normLook(Object.assign({}, v, { grade: p.grade })); } },
     equip: {
       get(p) {
         const e = copy(p.equip); Object.values(obj(e.petMeta)).forEach((x) => { if (x.name && !petNames().includes(x.name)) delete x.name; });   // a typed name stays here (D104)

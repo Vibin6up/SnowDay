@@ -114,6 +114,11 @@ test("a new device starts from the server's copy; sound follows the child and do
   await U.signOut(); assert.equal(U.S.settings.musicVolume, 0.28); assert.equal(JSON.parse(E.store.get("snowDay.device.v1")).musicVolume, 0.28);
 });
 
+test("the character's size is the class's, whatever look comes from the server", async () => {
+  const W = cloudWorld(), D = W.device(), T = await D.tab({ app: "title" }); await T.signIn("kid1", { look: { hat: "bear" } }); T.me().grade = 2; T.S.persist(); await W.run(9000); assert.equal(T.me().look.grade, 2);
+  assert.doesNotMatch(JSON.stringify(W.server.of("kid1").sections), /grade/); await T.signOut(); await T.signIn("kid1"); T.me().grade = 2; T.S.persist(); await W.run(4000); assert.equal(T.me().look.grade, 2);
+});
+
 test("a typed pet name stays on the computer; a name of the game's list follows the child", async () => {
   const W = cloudWorld(), D = W.device(), T = await D.tab({ app: "title" }); await T.signIn("kid1"); T.SD.Pets = { NAMES: ["Biscuit"] };
   T.S.setPetName("fox", "Zorbla"); T.S.setPetName("cat", "Biscuit"); T.S.setPetGender("fox", "boy"); await W.run(9000);
