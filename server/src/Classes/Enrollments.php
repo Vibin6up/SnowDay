@@ -74,16 +74,30 @@ final class Enrollments
         $db->run("UPDATE enrollments SET status = 'left' WHERE user_id = ? AND class_id <> ? AND status = 'pending'", [$userId, $butClass]);
     }
 
+    /**
+     * The teacher's "no" to a request: the code stops working for this child. ended_at and end_reason stay as they were, because
+     * no membership ended. So one rule holds everywhere: end_reason = "teacher_removed" means that this class's teacher took out
+     * a child who was in the class, and only such a child may be taken back without the code.
+     */
+    public static function refuse(Db $db, int $classId, int $userId): void
+    {
+        $db->run("UPDATE enrollments SET status = 'removed' WHERE class_id = ? AND user_id = ? AND status = 'pending'", [$classId, $userId]);
+    }
+
+    /** A request that ran out: as if it had never been made. An earlier member is "left" again. */
+    public static function dropRequest(Db $db, int $classId, int $userId): void
+    {
+        $db->run("DELETE FROM enrollments WHERE class_id = ? AND user_id = ? AND status = 'pending' AND ended_at IS NULL", [$classId, $userId]);
+        $db->run("UPDATE enrollments SET status = 'left' WHERE class_id = ? AND user_id = ? AND status = 'pending'", [$classId, $userId]);
+    }
+
     /** The child leaves. Coins, things and the player's save stay with the child; the class's settings for them stop counting. */
     public static function end(Db $db, int $classId, int $userId, string $status, string $reason, int $by, ?string $now = null): void
     {
         $now ??= Work::now();
-        $was = self::find($db, $classId, $userId)['status'] ?? '';
         $db->run('UPDATE enrollments SET status = ?, ended_at = ?, ended_by = ?, end_reason = ? WHERE class_id = ? AND user_id = ?',
             [$status, $now, $by, $reason, $classId, $userId]);
-        if ($was === 'active') {
-            self::freezeGrades($db, $classId, $userId);
-        }
+        self::freezeGrades($db, $classId, $userId);
         $db->run('UPDATE teacher_alerts SET resolved_at = ? WHERE class_id = ? AND user_id = ? AND resolved_at IS NULL', [$now, $classId, $userId]);
     }
 

@@ -224,6 +224,38 @@ same([$c['id'], 0, null], [$slow->call('GET', '/me')['json']['class']['id'], $t-
 same([409, 'confirm_move'], said($join($slow, $a['code'])), 'asking again begins with the question');
 same([202, 'waiting', 'active'], [...said(move($slow, $a['code'])), $t->call('POST', "/teacher/classes/{$a['id']}/students/{$sid('slow')}/admit", [])['json']['student']['status']], 'and then works');
 
+echo "- taking back without the code: only who was in this class and was taken out by its teacher\n";
+$do = fn (string $what, string $name) => ($r = $t->call('POST', "/teacher/classes/{$a['id']}/students/{$sid($name)}/$what", []))['json']['student']['status'] ?? said($r)[1];
+$old = fn (string $name) => $s->run('UPDATE enrollments SET joined_at = ? WHERE class_id = ? AND user_id = ?', [gmdate('Y-m-d H:i:s', time() - 40 * 86400), $s->idOf($a), $s->user($name)['id']]);
+$ex = $s->person('ex');
+$join($ex, $a['code']);
+$old('ex');
+same(['request_expired', 'not_in_class', 'not_found'], [$do('admit', 'ex'), $do('remove', 'ex'), $do('admit', 'ex')], 'expired: admit, remove, admit: no way in');
+same([[], 0], [$s->enrollment($a, 'ex'), $s->live('ex')], 'the old request is gone');
+$ex2 = $s->person('ex2');
+$join($ex2, $c['code']);
+move($ex2, $a['code']);
+$old('ex2');
+same(['not_in_class', 'not_found'], [$do('remove', 'ex2'), $do('admit', 'ex2')], 'the same for a child of another class');
+$t2->call('POST', "/teacher/classes/{$c['id']}/students/{$sid('ex2')}/remove", []);
+same(['not_found', 0], [$do('admit', 'ex2'), $s->live('ex2')], 'also once that child has no class');
+$asks = $s->person('asks');
+$join($asks, $a['code']);
+same(['removed', [403, 'removed']], [$do('remove', 'asks'), said($join($asks, $a['code']))], 'a live request, turned down: the code is no use');
+same(['left', 0, 'code_needed'], [$do('admit', 'asks'), $s->live('asks'), $do('admit', 'asks')], 'admitting only lifts that: never a member');
+same([[202, 'waiting'], 'active'], [said($join($asks, $a['code'])), $do('admit', 'asks')], 'the child asks again, and the teacher says yes');
+same(['removed', 'active'], [$do('remove', 'asks'), $do('admit', 'asks')], 'a member who was taken out is taken back');
+move($asks, $c['code']);
+$join($asks, $a['code']);
+move($asks, $a['code']);
+same('removed', $do('remove', 'asks'), 'a member who moved away and asked again, turned down');
+$t2->call('POST', "/teacher/classes/{$c['id']}/students/{$sid('asks')}/remove", []);
+same(['left', 'code_needed', 0], [$do('admit', 'asks'), $do('admit', 'asks'), $s->live('asks')], 'left by their own choice: only with the code');
+move($ex2, $a['code']);
+$s->run("UPDATE enrollments SET ended_at = '2026-10-01 12:00:00', end_reason = 'moved' WHERE class_id = ? AND user_id = ?", [$s->idOf($a), $s->user('ex2')['id']]);
+$old('ex2');
+same(['not_in_class', 'code_needed'], [$do('remove', 'ex2'), $do('admit', 'ex2')], 'an earlier member whose request ran out is "left" again');
+
 echo "- no seat, no yes\n";
 $late = $s->person('late');
 $join($late, $a['code']);

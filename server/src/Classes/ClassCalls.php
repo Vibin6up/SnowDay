@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace SnowDay\Classes;
 
-use SnowDay\Auth\Names;
 use SnowDay\Core\{ApiError, Call, Db, Response};
 
 /** A teacher's classes (PLAT-41, PLAT-63). App has checked already that the caller is on the staff of {cid}. */
@@ -137,14 +136,15 @@ final class ClassCalls
             foreach ($members() as $userId) {
                 Work::lockUser($db, $userId);
             }
-            $now = Work::now();                            // the same time on the class and on its members: restore() goes by it
-            foreach ($members() as $userId) {              // read again: one may have moved away while we waited for the locks
+            $now = Work::now();
+            $out = $members();
+            foreach ($out as $userId) {                    // read again: one may have moved away while we waited for the locks
                 Enrollments::end($db, $id, $userId, 'left', 'class_archived', $call->caller->userId, $now);
             }
             // Requests stay as they are: nobody can answer one while the class is archived.
             $db->run("UPDATE classes SET status = 'archived', join_code = NULL, archived_at = ?, purge_after = ?, updated_at = ? WHERE id = ?",
                 [$now, self::day($class['tz'], self::RESTORE_DAYS), $now, $id]);
-            Work::audit($call, 'class.archived', $id, 'class', $id);
+            Work::audit($call, 'class.archived', $id, 'class', $id, ['sent_out' => $out]);      // restore() reads it
         });
         return Response::json(self::one($call, $id));
     }
@@ -170,8 +170,13 @@ final class ClassCalls
             }
             $db->run("UPDATE classes SET status = 'active', archived_at = NULL, purge_after = NULL, updated_at = ? WHERE id = ?", [Work::now(), $id]);
             self::giveCode($db, $id);
-            foreach ($db->all("SELECT user_id, joined_at FROM enrollments WHERE class_id = ? AND status = 'left' AND end_reason = 'class_archived' AND ended_at = ? ORDER BY user_id",
-                [$id, $class['archived_at']]) as $row) {
+            // Whom THIS archiving sent out is in its line of the log. A date would not do: two archivings can share a second.
+            $event = $db->one("SELECT details FROM audit_log WHERE class_id = ? AND action = 'class.archived' ORDER BY id DESC LIMIT 1", [$id]);
+            $out = json_decode($event['details'] ?? '', true)['sent_out'] ?? [];
+            foreach ($db->all("SELECT user_id, joined_at FROM enrollments WHERE class_id = ? AND status = 'left' AND end_reason = 'class_archived' ORDER BY user_id", [$id]) as $row) {
+                if (!in_array($row['user_id'], $out, true)) {
+                    continue;
+                }
                 $user = Work::lockUser($db, $row['user_id']);
                 if ($user['status'] !== 'deleted' && $user['role'] === 'student' && Enrollments::current($db, $row['user_id']) === null) {
                     Enrollments::enter($db, $id, $row['user_id'], $call->caller->userId);
@@ -266,7 +271,7 @@ final class ClassCalls
             $room = is_string($room) ? trim($room) : $room;
             // It stands on the lodge as "Room 12 Lodge" (D24). null or "" takes it away.
             $out['room_number'] = $room === null || $room === '' ? null : (is_string($room) && preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9 -]{0,6}[A-Za-z0-9])?$/D', $room)
-                && (self::isPlainRoom($room) || self::className($room) !== null) ? $room : $f->problem('room_number', 'Use up to 8 letters and numbers, such as 12 or B-204, and no rude words.'));
+                && self::className($room) !== null ? $room : $f->problem('room_number', 'Use up to 8 letters and numbers, such as 12 or B-204, and no rude words.'));
         }
         if (array_key_exists('tz', $sent)) {
             $out['tz'] = in_array($sent['tz'], timezone_identifiers_list(), true) ? $sent['tz'] : $f->problem('tz', 'Pick a time zone from the list.');
@@ -285,66 +290,10 @@ final class ClassCalls
         return $out;
     }
 
-    /**
-     * The children see class names, and the room number stands on the lodge, so both go through the filter for names. That one
-     * knows letters only; here words are also read with their marks taken out ("sh-it"), with numbers as the letters they look
-     * like ("sh1t"), and put together when they come in bits ("f u c k", "sh it"). Longer words are never put together: "Kids
-     * Who Read" is a good name. Null when it may not be used.
-     */
+    /** Class names and room numbers, which children see: tidied, or null when they may not be used. SeenText has the filter. */
     public static function className(string $text): ?string
     {
-        $text = trim((string) preg_replace('/\s+/u', ' ', strtr($text, ['’' => "'", '‘' => "'", '–' => '-'])));
-        if (!preg_match("/^(?=.*[\\p{L}0-9])(?:[\\p{L}0-9 .'&-]\\p{M}{0,2}){1,40}$/Du", $text) || mb_strlen($text) > 40
-            || preg_match('/[\x{34F}\x{115F}\x{1160}\x{17B4}\x{17B5}\x{180B}-\x{180F}\x{3164}\x{FFA0}\x{FE00}-\x{FE0F}\x{E0100}-\x{E01EF}]/u', $text)) {      // letters and marks that nobody sees
-            return null;
-        }
-        $bits = [];
-        foreach (explode(' ', $text) as $token) {
-            foreach (preg_split('/[^\p{L}\p{M}]+/u', $token, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
-                if (!self::isGoodWord($word)) {
-                    return null;
-                }
-            }
-            $token = (string) preg_replace("/[.'&-]+/", '', $token);
-            if (!self::isGoodWord($token)) {
-                return null;
-            }
-            $bits[] = $token;
-        }
-        foreach ($bits as $i => $bit) {
-            $run = '';
-            for ($k = $i; $k < count($bits) && mb_strlen($bits[$k]) <= 2; $k++) {
-                $run .= $bits[$k];
-                // One letter and numbers, "A 55", is a room.
-                if ($k > $i && preg_match_all('/\p{L}/u', $run) >= 2 && !self::isGoodWord($run)) {
-                    return null;
-                }
-            }
-        }
-        return $text;
-    }
-
-    /**
-     * "12", "A55", "B-204", "204B": a real room, whatever its numbers look like. With letters on both sides ("B204A") it goes
-     * through the filter like any other text, because "SH1T" and "P00P" are written that way too.
-     */
-    private static function isPlainRoom(string $room): bool
-    {
-        return preg_match('/^(?:[A-Za-z]{1,2}[ -]?)?[0-9]{1,4}$|^[0-9]{1,4}[ -]?[A-Za-z]$/D', $room) === 1;
-    }
-
-    private static function isGoodWord(string $word): bool
-    {
-        if (!preg_match('/\p{L}/u', $word)) {
-            return true;                    // "455" is a room, and nothing else
-        }
-        foreach ([['1' => 'i'], ['1' => 'l']] as $one) {
-            $read = strtr($word, $one + ['0' => 'o', '3' => 'e', '4' => 'a', '5' => 's', '7' => 't', '8' => 'b', '9' => 'g']);
-            if (Names::clean((string) preg_replace('/[0-9]+/', '', $read), 60) === null) {
-                return false;
-            }
-        }
-        return true;
+        return SeenText::clean($text);
     }
 
     private static function used(Db $db, int $userId): int

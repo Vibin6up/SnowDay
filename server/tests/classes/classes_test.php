@@ -39,8 +39,11 @@ same('any', $make($home)['json']['domain_lock'], "a parent's class is open to an
 $own = $make($home)['json'];
 same([422, 422], [$make($home, ['domain_lock' => 'org'])['status'], $home->call('PATCH', "/teacher/classes/{$own['id']}", ['domain_lock' => 'org'])['status']], 'and without a school there is nothing to lock to');
 same('any', $make($s->person('mum', 'parent'))['json']['domain_lock'], 'also for a parent with a school account');
-foreach (['Kids Who Read', 'K-5 STEM', '1st Period', 'Room 455', 'Open Island', 'Ms. Do It All', '10-12 A'] as $good) {
+foreach (['Kids Who Read', 'Kids-Who-Read', 'K-5 STEM', '1st Period', 'Room 455', 'Open Island', 'Ms. Do It All', '10-12 A', 'Class 4 Unit 2', "Mrs. Shi's Tigers", 'Grade 4 SS', 'A55', 'Room A55', 'B-204'] as $good) {
     same($good, ClassCalls::className($good), "a good name: $good");
+}
+foreach (['f uck', 'shi t', 'sh1 t', 'f ucking', 'sh 17', 's h17', 'who re', 'A55 Kids', 'Room SH17'] as $rude) {
+    same(null, ClassCalls::className($rude), "refused: $rude");
 }
 same(["Fr\u{E9}d\u{E9}ric's Room", null], [ClassCalls::className("Fr\u{E9}d\u{E9}ric's Room"), ClassCalls::className("a\u{300}\u{300}\u{300}\u{300}")], 'accents, but no towers of them');
 
@@ -102,6 +105,11 @@ same(2, $t->call('GET', $at)['json']['students'], 'who was in is still in');
 foreach (['A55', 'B-204', '12', '204B', 'A 55', 'B204A', 'Library', 'Gym 2'] as $room) {
     same([200, $room], [($r = $t->call('PATCH', $at, ['room_number' => $room]))['status'], $r['json']['room_number'] ?? null], "a room: $room");
 }
+
+foreach (['SH17', 'T175', 'TW47', 'B0085', '8008S', '717S'] as $room) {
+    same(422, $t->call('PATCH', $at, ['room_number' => $room])['status'], "no room: $room");
+}
+same('Gym 2', $t->call('GET', $at)['json']['room_number'], 'the last good one stands');
 
 echo "- the children\n";
 $one = fn (string $name) => "$at/students/{$sid($name)}";
@@ -222,6 +230,22 @@ $r = $t->call('POST', "$at/restore", []);
 same([200, 'active', 1, true], [$r['status'], $r['json']['status'], $r['json']['students'], !in_array($r['json']['code'], [null, $new], true)], 'back with a new code and the child who has no other class');
 same(['pending', 'pending', 'left', 0, 0], [$s->enrollment($a, 'ask')['status'], $s->enrollment($a, 'once')['status'], $s->enrollment($a, 'left')['status'], $s->live('once'), $s->live('left')], 'who only asked still only asks, and who left before stays out');
 same([$a['id'], $xc['id']], [$stay->call('GET', '/me')['json']['class']['id'], $late->call('GET', '/me')['json']['class']['id']], 'who went elsewhere stays there');
+
+echo "- two archivings in one second\n";
+$quick = $s->person('quick');
+$q = $make($s->person('t4', 'teacher'), ['name' => 'Quick Room'])['json'];
+$t4 = $s->signIn('seed-tc-t4');
+$qa = "/teacher/classes/{$q['id']}";
+$quick->call('POST', '/me/class/join', ['code' => $q['code']]);
+$first = $s->person('first');
+$first->call('POST', '/me/class/join', ['code' => $q['code']]);
+$t4->call('POST', "$qa/archive", []);
+$quick->call('POST', '/me/class/join', ['code' => $xc['code']]);
+same(1, $t4->call('POST', "$qa/restore", [])['json']['students'], 'one comes back, one has joined another class');
+$x->call('POST', "/teacher/classes/{$xc['id']}/students/{$sid('quick')}/remove", []);
+$t4->call('POST', "$qa/archive", []);
+$s->run('UPDATE enrollments e JOIN classes c ON c.id = e.class_id SET e.ended_at = c.archived_at WHERE c.id = ?', [$s->idOf($q)]);
+same([1, 1, 0], [$t4->call('POST', "$qa/restore", [])['json']['students'], $s->live('first'), $s->live('quick')], 'the second restore brings back only whom the second archiving sent out');
 
 echo "- delete\n";
 // The statements are the schema's own.

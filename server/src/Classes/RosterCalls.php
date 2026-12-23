@@ -69,20 +69,18 @@ final class RosterCalls
             if ($status === 'pending' && $row['joined_at'] <= Enrollments::requestsSince($call->app->config)) {
                 throw ClassError::of('request_expired');
             }
-            // Who went away by their own choice, or was elsewhere when the class came back, returns with the code and not otherwise.
-            if ($status === 'left' && $row['end_reason'] !== 'teacher_removed') {
-                throw ClassError::of('code_needed');
-            }
-            $now = Enrollments::current($db, $userId);
-            if ($now !== null && $status === 'removed') {
-                // The child is somebody else's. This only lifts the block: the class code works for them again.
+            // The one rule: without the code a teacher takes back only a child they themselves had taken out of this class
+            // (see Enrollments::refuse). Not one who moved away, nor one who only ever asked.
+            $tookOut = $row['end_reason'] === 'teacher_removed';
+            $elsewhere = Enrollments::current($db, $userId) !== null;
+            if ($status === 'removed' && (!$tookOut || $elsewhere)) {
+                // This only lifts the block: the class code works for them again.
                 $db->run("UPDATE enrollments SET status = 'left' WHERE class_id = ? AND user_id = ?", [$classId, $userId]);
                 Work::audit($call, 'student.unblocked', $classId, 'user', $userId);
                 return;
             }
-            // Only a child who typed this class's code, and said yes to the move, may be taken out of another class.
-            if ($now !== null && $status !== 'pending') {
-                throw ClassError::of('in_another_class');
+            if ($status === 'left' && (!$tookOut || $elsewhere)) {
+                throw ClassError::of($tookOut ? 'in_another_class' : 'code_needed');
             }
             if (Enrollments::isFull($db, $class)) {
                 throw ClassError::of('class_full');
@@ -98,16 +96,28 @@ final class RosterCalls
     /** Out of the class, or "no" to a request. The code does not work for this child until the teacher admits them. */
     public static function remove(Call $call): Response
     {
-        return self::act($call, function (Db $db, int $classId, int $userId, string $status) use ($call): void {
+        $ranOut = false;
+        return self::act($call, function (Db $db, int $classId, int $userId, string $status) use ($call, &$ranOut): void {
+            $ranOut = false;                 // the transaction may run twice
             if ($status === 'removed') {
                 return;
             }
             if ($status === 'left') {
                 throw ClassError::of('not_in_class');
             }
+            if ($status === 'pending') {
+                $ranOut = Enrollments::find($db, $classId, $userId)['joined_at'] <= Enrollments::requestsSince($call->app->config);
+                if ($ranOut) {
+                    Enrollments::dropRequest($db, $classId, $userId);
+                } else {
+                    Enrollments::refuse($db, $classId, $userId);
+                    Work::audit($call, 'student.refused', $classId, 'user', $userId);
+                }
+                return;
+            }
             Enrollments::end($db, $classId, $userId, 'removed', 'teacher_removed', $call->caller->userId);
             Work::audit($call, 'student.removed', $classId, 'user', $userId);
-        });
+        }, $ranOut);
     }
 
     /**
@@ -152,8 +162,8 @@ final class RosterCalls
         return Response::json(['student' => self::row($call->app->db, $toId, $userId)]);
     }
 
-    /** Locks the class and the child, reads the enrollment as it is now, runs $work and answers with the child's row. */
-    private static function act(Call $call, callable $work): Response
+    /** Locks the class and the child, reads the enrollment as it is now, runs $work and answers with the child's row, or "not in your class" when $work set $notHere. */
+    private static function act(Call $call, callable $work, bool &$notHere = false): Response
     {
         $classId = (int) $call->class['id'];
         $userId = (int) $call->student['id'];
@@ -163,6 +173,9 @@ final class RosterCalls
             $status = Enrollments::find($db, $classId, $userId)['status'] ?? throw ApiError::of('not_found');
             $work($db, $classId, $userId, $status, $class, $user);
         });
+        if ($notHere) {
+            throw ClassError::of('not_in_class');       // only now: thrown inside, it would undo the clearing up
+        }
         return Response::json(['student' => self::row($call->app->db, $classId, $userId)]);
     }
 
