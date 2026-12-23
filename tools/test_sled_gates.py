@@ -38,7 +38,9 @@ class Sled:
     def ready(self):
         self.run.need("__slope.rs==='ask'&&!document.querySelector('#actions').hidden", 60, "a question"); time.sleep(.8); seen.add(self.b.ev("__slope.nAns"))
     def recs(self, n=1, secs=12): self.b.wait_for(f"__recs.length>={n}", secs); time.sleep(.6); return self.b.ev("__recs.slice()")
-    def quiet(self, secs=2): time.sleep(secs); return self.b.ev("__slope.rs==='ask'&&!__slope.go") and self.b.ev("__recs.length")
+    def quiet(self, secs=2):
+        """How many answers are recorded after a while; -1 when the gates no longer wait."""
+        time.sleep(secs); return self.b.ev("__slope.rs==='ask'&&!__slope.go?__recs.length:-1")
     def lanes(self):
         """The right lane and the wrong one farthest from it. The sled is put in front of the wrong one, and the picture comes after it."""
         r, n = self.b.ev("[__slope.right,__slope.nAns]"); w = 0 if r * 2 >= n else n - 1; self.b.ev(f"__slope.put(__slope.gx[{w}]);0"); time.sleep(1); return r, (w if w != r else (r + 1) % n)
