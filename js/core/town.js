@@ -54,7 +54,7 @@
     snowman: { id: "snowman", ent: [-76, 6], dir: [-1, 0], arch: 2.4, sign: [-77.5, 10.2] },
     sled: { id: "sled", ent: [88, -14], dir: [1, 0], arch: 2.9, sign: [89.5, -18.5] },
     fishing: { id: "fishing", ent: [44, 41], dir: n2(1, 0.55), arch: 2.5, sign: [41.5, 44.5], face: [34, 33], swing: 1.25 },
-    cocoa: { id: "cocoa", ent: [33, 4], dir: [1, 0], sign: [33.5, 0.0], face: [16, 5] },
+    cocoa: { id: "cocoa", ent: [33, 4], dir: [1, 0], out: -0.85, sign: [33.5, 0.0], face: [16, 5] },
     skating: { id: "skating", ent: [-18, 40], dir: [0, 1], arch: 2.5, sign: [-21.6, 40.8] },
     studio: { id: "studio", ent: [-50, -3], dir: n2(-6, -5), sign: [-46.2, -3.8] },
     delivery: { id: "delivery", ent: [84, 12], dir: [1, 0], arch: 2.6, sign: [85.2, 8.2] },
@@ -1627,6 +1627,9 @@
     const c = SD.Account && SD.Account.config && SD.Account.config.settings;
     return (c && c.firstRunTutorial != null ? c : SD.save.settings || {}).firstRunTutorial !== false;
   }
+  Town.tourOn = tourOn;
+  /** Nothing may interrupt now: the front-door scene, or the first tour (four minutes at most). A Brain Boost waits for it (js/main.js). */
+  Town.isIntro = () => !!st && (st.intro || !!(Town.tour && Town.tour.holds()));
   /** Is this child new, or in the middle of the tour? A child who played before there was a tour is not sent through it. */
   Town.needsTour = function (p) {
     if (!p || !tourOn() || (SD.Access && SD.Access.is("blind")) || (window.SD_TOWN_TEST || {}).noIntro) return false;
@@ -1634,7 +1637,7 @@
     if (seen.tour) return !seen.tour.done;
     return !(p.coins > 0 || some(p.owned) || some(p.achievements) || some(seen) || some(p.stats.plays) || some(p.stats.skills));
   };
-  function startTour(s, again) {
+  function startTour(s, asked) {
     s.tour = true;
     tourFile = tourFile || new Promise((ok, no) => {
       const l = document.createElement("link"), f = document.createElement("script");
@@ -1642,7 +1645,10 @@
       f.src = "js/core/firstrun.js" + STAMP; f.onload = ok; f.onerror = () => { tourFile = null; l.remove(); f.remove(); no(); };   // offline: next time
       document.head.appendChild(f);
     });
-    tourFile.then(() => { if (st === s) SD.FirstRun.start(s, again, { findPath, groundHeight, hideCard, hasOpenModal }); }, () => { s.tour = false; });
+    tourFile.then(() => { if (st === s) SD.FirstRun.start(s, asked, { findPath, groundHeight, hideCard, hasOpenModal, HOME }); }, () => {
+      s.tour = false;
+      const p = s.player; if (Town.needsTour(p)) { (p.townSeen = p.townSeen || {}).tour = p.townSeen.tour || { v: 1, step: 0 }; SD.save.persist(); }   // still owed to this child, also after a game
+    });
   }
 
   /* ---------------- State of one visit ---------------- */
@@ -3636,10 +3642,10 @@
     E.pointerHandler = (e) => pointer(s, e);
     hud(true); refreshMap(s); Town.refreshEmotes(player); refreshRides(s);
 
-    if (Town.needsTour(player) || (Town.tour && Town.tour.again && Town.tour.id === player.id)) startTour(s); else Town.tour = null;
+    if (Town.needsTour(player) || (Town.tour && Town.tour.asked && Town.tour.id === player.id)) startTour(s); else Town.tour = null;
     const at = opts.at && PLACES[opts.at] ? PLACES[opts.at] : null, test = window.SD_TOWN_TEST || {};
     if (at && at.id !== "home") {
-      const back = Math.atan2(-at.dir[0], -at.dir[1]); kid.place(at.ent[0] - at.dir[0] * 2.4, at.ent[1] - at.dir[1] * 2.4, back + 0.5); s.yaw = back + 0.85;
+      const back = Math.atan2(-at.dir[0], -at.dir[1]); kid.place(at.ent[0] - at.dir[0] * 2.4, at.ent[1] - at.dir[1] * 2.4, back + 0.5); s.yaw = back + (at.out || 0.85);   // out: where the sign would stand between the child and the camera
       s.armed[at.id] = false; if (opts.at === "lodge") s.armed.rideshop = false;
       snapCam(s);
       mem.seen[at.id] = true; remember(player);
@@ -4815,7 +4821,7 @@
       [97, 64, 0.95], [102, 61, 0.82], [104, 46, 0.95], [104, 19, 0.9]
     ].forEach(([x, z, sc]) => o.push(pineAt(x, z, sc)));
     o.push("</g>");
-    return `<svg viewBox="${MAPV.x} ${MAPV.z} ${MAPV.w} ${MAPV.h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${o.join("")}</svg>`;
+    return `<svg viewBox="${MAPV.x} ${MAPV.z} ${MAPV.w} ${MAPV.h}" preserveAspectRatio="none" aria-hidden="true">${o.join("")}</svg>`;
   }
   const MAP_AT = {
     home: [0, -45.5], snowball: [-51, 51], snowman: [-86, 5.5], sled: [90, -18],

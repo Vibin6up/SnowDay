@@ -8,6 +8,12 @@
 .fr-hear,.fr-x{ font-size:27px; line-height:1; }
 .fr-show{ animation:frPulse 1.4s ease-in-out infinite; }
 .fr-go{ min-width:112px; }
+/* the grown-ups' way out: quiet, and it fills up while it is held */
+.fr-quiet{ position:relative; width:52px; height:52px; border-width:2px; border-color:#7c8fb0; color:#4a5b85; background:linear-gradient(#ffcf4a,#ffcf4a) 0 100%/100% 0 no-repeat,#fff; box-shadow:none; font-size:18px; touch-action:none; -webkit-touch-callout:none; }
+.fr-quiet:active{ transform:none; box-shadow:none; }
+.fr-quiet.holding{ background-size:100% 100%,auto; transition:background-size 1.5s linear; }
+.fr-quiet small{ position:absolute; right:0; bottom:calc(100% + 1px); font:600 13px/1 var(--display); white-space:nowrap; visibility:hidden; }
+.fr-quiet.told small{ visibility:visible; }
 /* well done: a sticker, bigger than the rest */
 .fr-big .fr-pic{ width:128px; height:128px; border-color:#f2a900; box-shadow:0 0 0 7px var(--sun),0 0 0 11px var(--ink); margin:12px 8px 12px 12px; animation:frSticker .6s cubic-bezier(.2,1.6,.4,1) both; }
 
@@ -15,6 +21,7 @@
 .fr-ring{ position:fixed; z-index:53; left:0; top:0; box-sizing:border-box; padding:0; border:6px solid #ffb422; border-radius:999px; background:none; pointer-events:none; box-shadow:0 0 0 3px var(--ink),0 0 26px 8px rgba(255,190,40,.8),inset 0 0 0 2px var(--ink); }
 .fr-ring::after{ content:""; position:absolute; inset:-6px; border:5px solid #ffcf4a; border-radius:inherit; animation:frWave 1.5s ease-out infinite; }
 .fr-ring.in-town{ pointer-events:auto; z-index:24; background:rgba(255,207,74,.35); }
+.fr-ring.soon{ opacity:0; pointer-events:none; }
 .fr-ring.on-map{ border-radius:30px; }
 .fr-target:focus-visible,.fr-ring:focus-visible,.fr-go:focus-visible{ outline:none; }   /* the ring says it */
 .fr-ring i{ position:absolute; left:50%; bottom:-30px; font:normal 40px/1 sans-serif; filter:drop-shadow(0 2px 2px rgba(20,32,66,.5)); transform:translateX(-50%); animation:frHand 1.1s ease-in-out infinite; }
@@ -31,8 +38,9 @@
   .fr-pic{ width:58px; height:58px; border-width:3px; }
   .fr-big .fr-pic{ width:76px; height:76px; }
   .fr-text{ font-size:20px; } .fr-help{ font-size:17px; }
-  .fr-btns{ gap:8px; } .fr-btns .icon-btn{ width:48px; height:48px; } .fr-btns .btn{ min-height:48px; padding:0 14px; min-width:0; }
+  .fr-btns{ gap:8px; } .fr-btns .icon-btn{ width:48px; height:48px; flex:none; } .fr-btns .btn{ min-height:48px; padding:0 14px; min-width:0; }
 }
+@media (max-height:480px){ .fr-card{ max-width:calc(100vw - 150px); } }   /* room for the ring beside it */
 @media (max-width:520px){ .fr-card{ flex-wrap:wrap; } .fr-mid{ flex:1 1 130px; } .fr-btns{ flex:1 1 100%; justify-content:flex-end; } }
 @keyframes frIn{ from{ opacity:0; transform:scale(.94); } }
 @keyframes frWave{ to{ transform:scale(1.35); opacity:0; } }
