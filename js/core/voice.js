@@ -326,7 +326,7 @@
     if (typeof s.cancelIdle === "function") try { s.cancelIdle(); } catch (e) {}
     if (typeof window !== "undefined" && s.onKey) window.removeEventListener("keydown", s.onKey, false);
     if (s.rec) {
-      try { s.rec.onresult = s.rec.onerror = s.rec.onend = s.rec.onstart = null; s.rec.abort(); } catch (e) {}
+      try { s.rec.onresult = s.rec.onerror = s.rec.onend = s.rec.onstart = null; s.rec.abort(); } catch (e) { SD.Diag.soft("voice stop", e); }
       s.rec = null;
     }
     updateVoiceBar(null, "", "", false);
@@ -381,7 +381,7 @@
       // Pause recognition while TTS responds so mic doesn't hear speaker output
       s.pausedForSpeech = true;
       if (s.rec) {
-        try { s.rec.abort(); } catch (e) {}
+        try { s.rec.abort(); } catch (e) { SD.Diag.soft("voice stop", e); }
         s.rec = null;
       }
       if (typeof opts.onCommand === "function") opts.onCommand(cmd);
@@ -405,6 +405,7 @@
         rec.continuous = true;
         rec.maxAlternatives = 3;
       } catch (e) {
+        SD.Diag.soft("voice start", e);
         s.micDenied = true;
         updateVoiceBar("⌨️ Voice shortcuts", "", kbHint, true);
         return;
@@ -463,6 +464,7 @@
       try {
         rec.start();
       } catch (e) {
+        SD.Diag.soft("voice start", e);
         s.micDenied = true;
         updateVoiceBar("⌨️ Mic off", "", kbHint, true);
       }
