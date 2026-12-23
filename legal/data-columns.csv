@@ -457,7 +457,7 @@ sync_flags,enforced,E4,P-09
 sync_flags,amount,E4,P-09
 sync_flags,occurred_at,E4,P-09
 sync_flags,received_at,E4,P-09
-sync_flags,payload,D2,P-09
+sync_flags,payload,E4,P-09
 once_claims,user_id,E2,P-09
 once_claims,claim_key,E2,P-09
 once_claims,local_day,E2,P-09
@@ -472,3 +472,4 @@ sync_days,bytes,E4,P-09
 sync_days,coins,E4,P-09
 sync_days,santa,E4,P-09
 sync_days,flags,E4,P-09
+sync_days,dropped,E4,P-09

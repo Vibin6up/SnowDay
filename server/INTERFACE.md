@@ -508,9 +508,9 @@ server's copy (C1). Three calls. The game-side client (`js/core/net.js` and the 
 
 | Call | Sign-in | Send | Reply |
 |---|---|---|---|
-| `POST /sync` | any, not waiting for a class code or for approval | A batch, below. 256 KB and 200 events at most | `200`, below. `409 wrong_account`, `413 too_many_events`, `413 too_large`, `422 invalid`, `429 slow_down`, `403 needs_class_code`, `503` |
+| `POST /sync` | any, not waiting for a class code or for approval | A batch, below. 256 KB and 200 events at most | `200`, below. `409 wrong_account`, `413 too_many_events`, `413 too_many_sections`, `413 too_large`, `400 bad_request`, `422 invalid`, `429 slow_down`, `403 needs_class_code`, `503` |
 | `GET /me/save` | the same | | `{server_time, account, wallet, inventory, sections: {name: {rev, value}}, once, gifts, games: {<game id>: {plays, best}}}`: all five sections, the rest as in a sync reply |
-| `GET /teacher/classes/{cid}/live` | class staff | | `{server_time, day, students: [{id, here_now, place, game, questions_today, coins, last_seen}]}` |
+| `GET /teacher/classes/{cid}/live` | class staff | | `{server_time, day, students: [{id, here_now, place, game, questions_today, coins, last_seen}]}`, and `cut: true` should the list ever be too long for one reply |
 
 Adults may play too: an approved teacher, parent or the owner syncs like a child, into a wallet marked as test play, and is in no class total.
 
@@ -522,16 +522,16 @@ POST /api/v1/sync
    {"id": "0193f6a2-7c1e-7b3a-9d2e-4f5a6b7c8d9e", "seq": 41, "t": 1798991990000, "type": "answer",
     "d": {"skill": "ab011015", "q": "7 x 8 = ?", "choices": ["54", "56", "64"], "picked": "56", "right": "56", "ok": true, "tries": 1, "ms": 4200, "game": "sled", "ctx": "card"}},
    {"id": "0193f6a2-7c20-7111-8a00-1b2c3d4e5f60", "seq": 42, "t": 1798991990050, "type": "coins", "d": {"amount": 3, "reason": "answer", "place": "sled"}}],
- "sections": {"look": {"rev": 4, "value": {"hair": "brown", "hat": "hat:bear"}}, "porch": {"rev": 2}}}
+ "sections": {"look": {"rev": 4, "value": {"hairStyle": "ponytail", "hat": "hat:bear"}}, "porch": {"rev": 2}}}
 ```
 | Field | Type | Meaning |
 |---|---|---|
 | `account` | text, required | `user.id` of `GET /me` **as it was when the queue was made**. Kept with the queue on the device. Another account signed in = `409 wrong_account`, nothing read |
 | `client_time` | whole number, required | The device's clock **at the moment of sending**, unix ms, read from the same clock as every `t`. The server dates an event by its own clock less `client_time - t`: see "A wrong clock" |
-| `build` | optional | The game's version: one to four numbers with dots, and at most six small letters or digits after a `-` (`2027.01.3`, `1.4.0-rc1`). Anything else is `422 invalid` |
+| `build` | optional | The game's version, **16 letters at most**: one to four numbers with dots, then if wanted `-` and one of `a`, `b`, `rc`, `dev`, `pilot`, `test` with up to three digits (`2027.01.3`, `2027.01.15-rc1`). It is for the owner's report and **never a reason to refuse**: anything else, of any length or type, is kept as `other` |
 | `config_version` | text, optional | The `version` of the config the device has. The reply then has the whole config only when it differs |
 | `events` | list, optional, 200 at most | Things that happened. Order does not matter |
-| `sections` | object, optional | Things chosen, by section name |
+| `sections` | object, optional, 8 names at most | Things chosen, by section name. More names: `413 too_many_sections`, nothing stored |
 
 **An event** is `{id, seq, t, type, d}`:
 - `id`: a **UUID** (36 letters with hyphens; capitals and small letters are the same id), made by the device when the thing happens and stored with it. `crypto.randomUUID()` is fine; a version 7 id
@@ -545,7 +545,7 @@ POST /api/v1/sync
 | `coins` | `amount` 1 to 500; `reason`: `answer` (learning coins: a right answer), `play` (in a game, not for an answer), `finish` (end-of-game bonus), `found` (lying about in town or a game), `bonus` (weekly bonus and the like); `place`: a game id of `tests/payouts.json`, or `town` | One ledger row; the balance goes up. Base coins, before any grade scaling (D37). A place the server does not know is flagged and stands in the ledger as `other` |
 | `purchase` | `item`: an id of `server/catalog.json` (an old alias is fine), **else `unknown_item`**; `price` 0 to 100000: base coins the device charged | One ledger row, the balance goes down, the item is owned |
 | `collect` | `key`: **a key of `server/once.json`, else `unknown_key`**: `flake1`, `flake2`, `flake3` (the golden snowflakes of the town: once each school day, 1 coin), `ach:<achievement id>` and `reward:<achievement group>` (once for good). `coins` 0 to 500, optional. `scope` and `item` may be sent and decide nothing | Takes the key. Pays `coins` as found coins, at most what the list has for the key. **The prize is the server's:** `reward:<group>` gives the item `server/once.json` names for that group, whatever the device says |
-| `santa` | `flyby`: the id of this fly-by, the same in every tab and on every device: 1 to 24 of `a-z 0-9 _ -`, no colon (make it from the school day and the fly-by's number: `d20270104-2`); `present` 0 to 2: which one; `part`: `catch` (default) or `bonus` (the bonus question); `coins` 0 to 500 (0: an ornament, no coins) | Takes the fly-by (or its bonus) once, pays `coins`. One present for each child and fly-by (D70). The rule for Santa's coins is under "Every code". Twelve fly-bys a school day at most (`claim_limit`) |
+| `santa` | `flyby`: the id of this fly-by, the same in every tab and on every device: **`d<school day as 8 digits>-<number of the visit>`, such as `d20270104-2`**. That form is stored and comes back in `once.today` as it is. Any other id of 1 to 24 of `a-z 0-9 _ -` is taken too and still counts once, but is kept only as a digest (`x` and 12 hex digits), which is what `once.today` then shows: a word a device made up is stored nowhere; `present` 0 to 2: which one; `part`: `catch` (default) or `bonus` (the bonus question); `coins` 0 to 500 (0: an ornament, no coins) | Takes the fly-by (or its bonus) once, pays `coins`. One present for each child and fly-by (D70). **Santa pays on four visits a school day: 5 for the present and 20 for its bonus question, 100 a day at most; the bonus question pays only when the present of the same visit paid, and an ornament visit pays nothing** ("Every code"). Twelve fly-bys a school day at most (`claim_limit`) |
 | `game_end` | `sid`: a UUID made when the game starts; `game`: a game id of `server/catalog.json`, **else `unknown_game`**; `secs` 0 to 14400; `score`, `right`, `total`, `coins`, `quit`: optional | One play: plays, best score, time. The coins of the game travel as `coins` events; `coins` here is only for the record |
 | `session` | `kind`: `start`, `beat` (every sync while playing), `end`; `place`: `town`, `lodge`, `home`, `game`, `shop` or `menu`; `game`: a game id; `secs` 0 to 600: active seconds since the last one; `tier`: `low`, `mid` or `high`; `fps`: optional. **A `place`, `game` or `tier` that is none of these is left out** (the event still counts): the live view shows ids of these lists and nothing a child could type | "Here now" for the teacher, and active minutes |
 | `gift_received` | `gift`: the `id` of a gift in `gifts` | The child has seen it: it is not sent again |
@@ -557,13 +557,16 @@ POST /api/v1/sync
 | `skill` | 8 hex letters, required | A token this server does not know is kept as "unknown" (`ok`, flag `unknown_skill`), in no total |
 | `ok` | true/false, required | Right at the first try |
 | `game` | word, required | Where: a game id of `server/catalog.json`, or `town`, `lodge`, `home`. Any other word is kept as `other` |
-| `q`, `choices`, `picked`, `right` | text 200; list of 12 texts of 40 at most; text 40; text 40 | The question as shown, the choices, the first pick, the right answer. Longer text is cut. Kept 90 days (D34) |
-| `picked2`, `final_ok`, `tries` | text 40; true/false; 1 to 50 (default 1) | The second pick, right in the end, how many tries |
+| `q`, `choices`, `right` | text 200; list of 12 texts of 40 at most; text 40 | The question as the game made it, its choices, the right answer. Longer text is cut. Kept 90 days (D34), for the child's teacher. These three are the only free text the sync stores at all. Half an emoji or a broken byte in any of them: `bad_text` |
+| `picked`, `picked2` | text 40 | The first and the second pick. **Kept only when it is one of `choices`, or a number** (digits with `. , : / % $ + - * = < >` and spaces: a time, a price, a fraction). Anything else a child typed is stored as `other`: typed words are in no table |
+| `final_ok`, `tries` | true/false; 1 to 50 (default 1) | Right in the end, how many tries |
 | `ms`, `wms` | 0 to 600000 | Time to the first answer; time the whiteboard was open |
 | `ctx` | `card` (default), `inworld`, `santa`, `refresher`, `placement`, `review`, `mp`, `event` | Where the question came up. `refresher` and `placement` are stored and in no total |
 | `rt` | `choice` (default), `typed`, `order`, `build`, `numline`, `tiles`, `inworld`, `voice` | How it was answered |
 | `ra`, `wb`, `rushed`, `no_answer`, `timed_out` | true/false, default false | Read-aloud used, whiteboard used, answered too fast to have read it, no answer given, time ran out. A rushed answer is stored and counted apart; one with no answer is stored and in no total |
-| `hints`, `sid`, `item`, `err`, `err2` | 0 to 50; the `sid` of the game; 40 of `A-Z a-z 0-9 _ . : -`; word 24; word 24 | Optional: hints used, the play it belongs to, the question's id in the bank, the kind of mistake |
+| `hints`, `sid` | 0 to 50; the `sid` of the game | Optional: hints used, the play it belongs to |
+| `item` | digits, in up to three groups of 12 joined by `.`, `:` or `-` (`417`, `12.99812`) | Optional: the question's number in its bank, or the seed it was made from. Never a skill id (D73). Anything else is stored as `other` |
+| `err`, `err2` | a word of the server's list of mistakes (`Sync\Catalog::MISTAKES`; the question bank adds its tags there) | Optional: the kind of mistake. A word that is not on the list is stored as `other` |
 
 ### The reply
 ```
@@ -575,14 +578,18 @@ POST /api/v1/sync
  "once": {"day": "2027-01-04", "today": ["collect:flake3", "santa:d20270104-2"], "ever": ["collect:ach:first_coin"]},
  "gifts": [{"id": "g4be0c1d2e3f4a5b6", "coins": 25, "reason": "great_effort", "at": 1798990000000}]}
 ```
-- `results` has one entry for each event, **in the order sent**. `id` is null when the event's id was not one. `r` is:
+- **`results` is always there and always complete**, whatever else is: one entry for each event, **in the order sent**. `id` is null when the event's id was not one. `r` is:
 
 | `r` | Means | The device |
 |---|---|---|
 | `ok` | It counts now. `flags`, when there, lists what was unlikely about it (pilot: counted and reported) | Removes it from the queue |
 | `dup` | The server had it already; nothing changed. `was`: `ok` or `refused`, the first verdict | Removes it |
-| `refused` | It will never count, however often it is sent. `code` says why. **Never for the device's clock, and never for anything the device cannot help**: a refusal means a bug in the game or a made-up event | Removes it. Takes `wallet` and `inventory` of this reply as the truth when the server decides (see "Coins") |
-| `held` | Not stored, and not the event's fault. `code`: `answers_off` (answer storage is switched off), `daily_limit` (the account's budget for today is used up), `day_full` (today's coins are full; only with `ledger_enforce` on), `try_later`. Always with `retry_after`: seconds | **Keeps it**, with the same `id`, and sends it again after `retry_after` seconds (for `daily_limit` and `day_full` that is the start of the next school day). Held is never dropped |
+| `refused` | It will never count, however often it is sent. `code` says why. **Never for the device's clock, and never for anything the device cannot help**: a refusal means a bug in the game or a made-up event | **Drop**: removes it and never sends it again. Takes `wallet` and `inventory` of this reply as the truth when the server decides (see "Coins") |
+| `held` | Not stored, and not the event's fault. `code`: `answers_off` (answer storage is switched off), `daily_limit` (the account's budget for today is used up), `try_later`; and only with `ledger_enforce` on: `day_full` (today's coins are full), `coins_held` (a purchase whose coins wait), `clock_wait` (its time is a guess). Always with `retry_after`: seconds | **Hold**: keeps it, with the same `id`, and sends it again after `retry_after` seconds (for `daily_limit`, `day_full` and `coins_held` that is the start of the next school day). Held is never dropped by the server; a device may drop an event that was held on 30 days in a row, and reports that to `/client-errors` |
+
+- **`partial: true`** (rare): the verdicts are complete, but a part of the rest could not be read or would not fit, and is **missing** from this reply: any of `wallet`, `inventory`, `sections`, `config`, `once`, `gifts`. The device
+  takes `results` as always, changes nothing for a part that is missing, and gets it with the next sync (a section it tried to save has no answer: it sends that section again) or from `GET /me/save`. Once events are stored the
+  server always answers 200 with their verdicts: no fault after that point can turn a stored batch into an error the device would send again for ever.
 
 - `wallet.balance` is the sum of the ledger: base coins. `inventory`: every item id the account owns, sorted.
 - `sections`: an answer for each name that was sent, below.
@@ -593,22 +600,28 @@ POST /api/v1/sync
 - `next_sync_s`: wait this long before the next sync. At least 5 seconds between two, whatever happens.
 
 ### Every code
+**What the device does with each code** is one of three things, and every code below says which. **Drop**: take the event out of the queue and never send it again. **Hold**: keep it, with the same `id`, and send it again after
+`retry_after`. **Retry**: nothing was looked at; send again as the row says. No code leaves a queue that can never empty: one bad event is dropped by itself and never blocks the events beside it.
+
 Whole batch (the usual error shape, nothing stored):
 | Code | Status | The device |
 |---|---|---|
-| `wrong_account` | 409 | **Never sends this queue under this sign-in.** Keeps it for its own account, 14 days at most, and tells nobody |
-| `too_many_events` | 413 | `fields.max_events` says how many fit: sends the queue in pieces |
-| `too_large` | 413 | Halves the batch and sends again |
-| `invalid` | 422 | A bug: `fields` names `account`, `client_time`, `events`, `sections`, `build` or `config_version`. Keeps the queue, reports to `/client-errors`, tries again with the next start |
-| `needs_class_code` | 403 | Shows "enter your class code"; keeps the queue |
-| `forbidden` | 403 | An adult who waits for approval: plays on the device only |
-| `slow_down`, `maintenance` | 429, 503 | Waits `retry_after` seconds (and at least 30), then sends the same queue. Keeps playing |
-| `not_signed_in`, `accounts_off` | 401, 503 | Plays on the device; keeps the queue for the next sign-in of the same account |
+| `wrong_account` | 409 | **Hold, under its own account: never sends this queue under this sign-in.** Keeps it for the account that made it, 14 days at most, and tells nobody |
+| `too_many_events` | 413 | **Retry in pieces**: `fields.max_events` says how many fit |
+| `too_many_sections` | 413 | **Retry without the extra names**: `fields.max_sections` says how many names fit (there are five) |
+| `too_large` | 413 | **Retry in halves** |
+| `bad_request` | 400 | The body could not be read at all (cut off, not JSON). **Retry in halves, never the same bytes twice**; sections go in a request of their own. A batch of ONE event that still gets this: **Drop** that event and report it to `/client-errors`. So a broken event is found and dropped in a few steps, and the rest of the queue goes through. (Half an emoji or a broken byte in a text does not get this: see `bad_text`) |
+| `invalid` | 422 | A bug: `fields` names `account`, `client_time`, `events` or `config_version`. The same rule as `bad_request`: **Retry in halves**; a batch of one that still gets it is **dropped** and reported |
+| `needs_class_code` | 403 | **Hold**: shows "enter your class code"; keeps the queue |
+| `forbidden` | 403 | **Hold**: an adult who waits for approval plays on the device only |
+| `slow_down`, `maintenance` | 429, 503 | **Retry** the same queue after `retry_after` seconds (and at least 30). Keeps playing |
+| `not_signed_in`, `accounts_off` | 401, 503 | **Hold**: plays on the device; keeps the queue for the next sign-in of the same account |
 
-One event, `refused`, always:
+One event, `refused`, always. **The device: Drop, every one of them.** The first nine are found when the event is read: nothing of it is kept, sending it again gets the same answer, and `sync_days.dropped` counts it for the owner.
 | Code | Why |
 |---|---|
 | `bad_event` | A field is missing, of the wrong type or out of range; or the event is not an object |
+| `bad_text` | A text of an answer (`q`, a choice, `picked`, `picked2`, `right`) holds half an emoji (a lone `\ud83d`, which is what `JSON.stringify` writes for a text that was cut in the middle of one) or a byte that is no UTF-8. Only this event is refused: the others of the batch count. Cut texts by whole characters (`Array.from(text).slice(0, n).join("")`) and it never happens |
 | `bad_id` | `id` is not a UUID |
 | `bad_amount` | `amount`, `coins` or `price` is not a whole number in its range (below zero, a fraction, text, too big) |
 | `unknown_type` | `type` is not one of the eight |
@@ -621,8 +634,12 @@ One event, `refused`, always:
 | `wallet_full` | The balance would pass 1,000,000 |
 
 One event, unlikely. **During the pilot (`ledger_enforce` off) these come as `flags` on an `ok` event: it counts, and the owner gets a report.** With `ledger_enforce` on, a `coins`, `purchase`, `collect`
-or `santa` event with a flag is `refused`, `code` is its first flag, and nothing changes. Two exceptions, in every mode: the notes `late`, `future`, `clock` and `unknown_skill` never refuse anything; and an event whose only
-flag is `over_today` is not refused but `held` with `day_full`, and counts on a later day. An answer, a play or a heartbeat is never refused for a flag.
+or `santa` event with a flag is `refused` (**Drop**), `code` is its first flag, and nothing changes. In every mode the notes `late`, `future`, `clock` and `unknown_skill` never refuse anything, and an answer, a play or a heartbeat is
+never refused for a flag. And three cases are not refused but `held` (**Hold**), because the event may be honest and the server cannot tell yet:
+- `day_full`: its only flag is `over_today`. It counts on a later day.
+- `clock_wait`: its time is a guess (note `future` or `clock`) and all that is wrong is `over_minute` or `over_day`. A rate judged on a guessed time takes no coins away; it comes again in ten minutes.
+- `coins_held`: a purchase whose only flag is `cannot_afford`, while coins of this account wait for tomorrow (today's coins are full, or coin events of the same batch were held). It is paid when they are in.
+
 | Flag | Why |
 |---|---|
 | `over_event_max` | More than this place pays at once. In a game: twice the figure of `tests/payouts.json` (`answer`: its highest for one answer; `play` and `found`: 1; `finish`: the top bonus). 25 for `town`, 150 for `bonus` (the weekly bonus), what `server/once.json` has for a `collect` key, 5 for a Santa present, 20 for its bonus question. A raised `earn_rate` raises them |
@@ -634,10 +651,17 @@ flag is `over_today` is not refused but `held` with `day_full`, and counts on a 
 | `not_a_prize` | A `collect` that names an `item` other than the one `server/once.json` gives for its key. The list's prize is what is given |
 | `once_taken` | The key, the fly-by or its bonus was taken already, on any device |
 | `no_catch` | A Santa bonus without the present of the same fly-by |
-| `late`, `future`, `clock` | Notes, never a refusal. After the correction by `client_time` it happened over 7 days ago (believed); over 2 minutes ahead of now, or over 60 days ago (not believed: dated at the moment it arrived). See "A wrong clock". An answer's verdict does not carry these: its row has the mark |
+| `unpaid_visit` | A Santa bonus with coins for a fly-by whose present paid nothing: an ornament visit (the fifth of a day and later) pays no bonus either. So a day of Santa is 4 x (5 + 20) = 100 base coins at most |
+| `late`, `future`, `clock` | Notes, never a refusal. After the correction by `client_time` it happened over 7 days ago (believed); over 2 minutes ahead of now, or over 60 days ago (not believed: its time is a guess, see "A wrong clock"). An answer's verdict does not carry these: its row has the mark |
 | `unknown_skill` | An answer whose token this server does not know. Never refused |
 
-One section: `unknown_section`, `bad_section`, `section_too_big`, below.
+One section (in `sections` of the reply; a section is no queue, so none of these can hold anything up):
+| Code | Why | The device |
+|---|---|---|
+| `bad_section` | The value is no object, is over 8 levels deep, names a skill, a standard or a question grade, has no whole `rev`; or the sections could not be read at all (then under the name `other`) | **Drop this save**: keeps its own copy, reports to `/client-errors`, and sends the section again only when the child changes it |
+| `section_too_big` | Over the bytes of its section | The same |
+| `unknown_section` | A name that is none of the five. Answered once for all such names, under `other`, with `n`: how many | **Drop**: stops sending that name |
+| `conflict`, `take` | Not refusals: the server has another revision | Takes the server's `value` and `rev` |
 
 ### Sections
 `look` (2048 bytes), `equip` (4096), `porch` (8192: porch, yard and house), `prefs` (2048: what the child may change for themselves), `progress` (16384: tutorial steps, places seen, which games are open). The game decides what is
@@ -646,8 +670,14 @@ inside. Coins and items are never in a section.
   `{"r": "conflict", "rev", "value"}` with the server's copy. The device takes that copy; the last save the server accepted wins, section by section. The same `value` again (a reply was lost) is `ok` with the revision it has.
 - `{"rev": n}` with no value is "this is what I have". The answer is there only when the server has another revision: `{"r": "take", "rev", "value"}`. A new section starts at `rev` 0 and `{}`.
 - Send a section only when it changed, and `{"rev": n}` for the others at the start of a session and every few minutes.
-- `value` is an object, 8 levels deep at most. Keys: 1 to 48 of `A-Z a-z 0-9 _ . : -`. Texts: 64 at most of `A-Z a-z 0-9 _ . : # , + / -`, **no space**: ids, colours, switches, never a sentence a child typed. No skill id, no standard code, no key
-  `grade` and none that starts with `q_grade` or `question_grade` (D73). Else `{"r": "refused", "code": "bad_section"}`; over its bytes `section_too_big`; a name that is none of the five `unknown_section`. The other sections of the request are not held up.
+- `value` is an object, 8 levels deep at most. No skill id, no standard code, no key `grade` and none that starts with `q_grade` or `question_grade` (D73). Else `{"r": "refused", "code": "bad_section"}`; over its bytes
+  `section_too_big`. The other sections of the request are not held up.
+- **A section holds the game's own ids, numbers and switches, and nothing a child typed** (D60, D73). A text, and the name of a field, is stored only when it is one of: a word of `server/words.json` (every id word of the game's scripts: `ponytail`,
+  `mini_pine`, `hairStyle`, `porchLeft`; made by `python3 tools/export_words.py`), an id of `server/catalog.json` or a key of `server/once.json`, a colour (`#f2c9a0`), a number or a date as text, or empty. **Any other text is stored as `other`,
+  and a field with any other name is left out.** The save is still `ok`, and `cleaned` in its answer says how many texts and fields that were: `{"r": "ok", "rev": 5, "cleaned": 2}`. The device keeps its own copy as it is; another device gets
+  the cleaned one, and the game's own "is this a known id" checks turn `other` into the default. So: a pet's name the child typed, the name of a system voice, a sentence hidden in dots (`you.are.silly`) do not travel. A new look, item or save
+  field in the game needs `export_words.py` run in the same commit; `server/tests/sync/` fails until then.
+- A request names 8 sections at most (`413 too_many_sections`). A name that is none of the five is never said back: all of them together get one answer, `"other": {"r": "refused", "code": "unknown_section", "n": 3}`.
 
 ### The promise: every event counts once
 The same batch sent ten times, in any order, in pieces, at the same moment from two devices, or again a week later, changes coins, items, answers and totals **once**. All that one event does is stored together or not at all. One broken event
@@ -662,10 +692,13 @@ does not stop the others of its batch. Two devices of one account end with the s
 A Chromebook's clock may be days ahead or a year behind, and no child can mend it. **No event is refused, held or dropped for its time or for the time in its id.**
 - The device sends `t` (its clock when it happened) and `client_time` (its clock when it sends). The server takes `client_time - t`, how long ago it was, which is right whatever the clock shows, and counts that back from **its own** clock. A device
   that is three days ahead, 61 days behind or at the year 1970 gets every event taken, counted once and dated right (`tests/sync/attacks_test.php`, part 5).
-- Only a clock that was **set between** the event and the sending makes that sum wrong. Then: a result over 2 minutes ahead of now is dated now (`future`); one over 60 days back is dated now (`clock`); one over 7 days back is believed (`late`: a real
-  week offline looks the same). All three are notes on an `ok`.
+- Only a clock that was **set between** the event and the sending makes that sum wrong. Then: a result over 7 days back is believed (`late`: a real week offline looks the same). A result over 2 minutes ahead of now (`future`) or over 60 days
+  back (`clock`) is not believed, and its time is a **guess**: the newest such event of the batch is taken to have happened now, and each other one as long before it as the device's own clock says they were apart, which is right whatever the
+  clock showed. So forty minutes of play stay forty minutes and no ceiling sees them as one moment. All three are notes on an `ok`.
+- **A corrected clock costs no coins.** With `ledger_enforce` on, an event whose time is such a guess is never refused for `over_minute` or `over_day`: it is `held` with `clock_wait` and looked at again. (`tests/sync/round2_test.php`, part 5:
+  40 minutes of play on a clock a year behind, set right before the sync, keeps all its coins.)
 - So the device must read `t` and `client_time` from the same clock (`Date.now()`), and need not know the right time.
-- Ceilings hold against made-up dates because they count twice: by the day an event names and by the day it arrives (`over_today`, `santa_limit`).
+- Ceilings hold against made-up dates because they count twice: by the day an event names and by the day it arrives (`over_today`, `santa_limit`). A guess cannot be used to get around them either: `over_today` counts what arrives, whatever its time.
 
 ### Offline, and two children on one Chromebook
 - The queue belongs to the account that made it: store it under `account` (`sd.queue.<account>`), and send it only while `GET /me` gives that same id. A guest's play has no account and is never sent; whether a guest's save is taken into a new account is the game's
@@ -688,22 +721,32 @@ Every change of coins is a ledger row, and the balance is their sum. During the 
 5. The queue under its account id, kept through sign-out, reload and offline days; sections with their revisions; `config_version`.
 6. One sync at a time for each device (wait for the reply or 20 seconds), `next_sync_s` apart, one more on `pagehide` with `fetch(..., {keepalive: true})` and at most 60 KB.
 7. Nothing in a section or an event that says a skill id, a question grade or a standard code.
+8. Texts cut by whole characters (`Array.from(text).slice(0, n).join("")`), never in the middle of an emoji (`bad_text`). Nothing a child typed in a section: a pet's name and the like stay on the device, or become a pick from a list of the game's.
+9. What to do with each code: "Every code" says Drop, Hold or Retry for every one. An event that gets a code this list does not have is held and reported to `/client-errors`.
 
 ### Limits
-- One batch: 200 events, 256 KB. One event's `d`: 2048 bytes for an answer, 512 for the others. One event: 500 coins, a price of 100000 at most. One wallet: 1,000,000.
+- One batch: 200 events, 8 section names, 256 KB. One event's `d`: 2048 bytes for an answer, 512 for the others. One event: 500 coins, a price of 100000 at most. One wallet: 1,000,000. `build`: 16 letters.
+  Every stored field is tried at its longest in `tests/sync/round2_test.php`, part 1.
 - One account, on one school day (counted by the day things **arrive**, in `sync_days`): **2000 stored events and 1.5 MB** (1,572,864 bytes) of `d` as sent; over either, the rest is `held: daily_limit` with `retry_after` to the next school day.
-  12 syncs a minute for all its devices together. 200 rows a day on the owner's list of unlikely events (later ones still carry their flags in the reply). One network (a school): 3000 syncs a minute.
+  12 syncs a minute for all its devices together, 20 `GET /me/save` a minute, and 40 a minute of the live view for one teacher (`429 slow_down`). 200 rows a day on the owner's list of unlikely events (later ones still carry their flags
+  in the reply). One network (a school): 3000 syncs a minute.
 - **What one account can hold has an end**, because every list comes from the server's own tables: items of `server/catalog.json` (145 today; a reply lists 400 at most), keys of `server/once.json` (3 a day, 25 for good), 12 fly-bys and
   12 bonus questions a school day, 9 games, 5 sections of 32,768 bytes together, 20 waiting gifts in one reply. Measured on an account that holds all of it (`tests/sync/attacks_test.php`, which fails when a number is passed):
 
-| Reply | Largest, stated | Measured |
+| Reply | Largest, a hard ceiling | Measured |
 |---|---|---|
-| `GET /me/save` | **48 KB** | 38.9 KB |
-| `POST /sync`, 200 flagged events from a device with no section and no config | **96 KB** | 65.0 KB |
-| `POST /sync` with nothing to send and nothing new to get | **12 KB** | 5.7 KB |
+| `GET /me/save` | **48 KB** | 38.4 KB |
+| `POST /sync`, 200 flagged events from a device with no section and no config | **96 KB** | 64.5 KB |
+| `POST /sync` with nothing to send and nothing new to get | **12 KB** (stated, not a ceiling of its own) | 5.5 KB |
+| `GET /teacher/classes/{cid}/live` | **64 KB** | 35.2 KB for a class of 255, the most seats a class has |
 
-- One sync is one transaction of a bounded number of statements, whatever the batch: 42 at most for a full batch of every kind with a section saved (52 with the sign-in check, the flags and both limits around it), 13 with nothing to send.
-  Which kinds of events a batch has moves that by one or two; how many it has moves nothing. `tests/sync/limits_test.php` measures it and fails when 200 events take more than 10.
+- **The ceilings are checked on the way out of every call** (`Sync\Reply`), not only measured. A sync reply that would pass 96 KB leaves parts out, in this order, until it fits, and says `partial: true`: `sections`, `config`,
+  `inventory`, `gifts`, `once`; the verdicts always stay. A live list that would pass 64 KB is cut and says `cut: true`. A reply that is still too big is not sent (500, with its size in the log). A made-up section name is
+  never said back, so no request can make its own reply big: 12,000 made-up names get `413` in 67 bytes.
+- One sync is one transaction of a bounded number of statements, whatever the batch: 42 at most for a full batch of every kind with a section saved (52 with the sign-in check, the flags and both limits around it), 13 with nothing to send;
+  one more when the batch had events that were refused at reading (the day's count of them). Which kinds of events a batch has moves that by one or two; how many it has moves nothing. `tests/sync/limits_test.php` measures it and fails when 200
+  events take more than 10. For its ceilings a batch reads the ledger only in the stretches of time its events are in: 12 stretches and 5,000 rows at most, however far apart the events are.
+- A day's total of coins in the report tables (`daily_student_stats.coins_earned`, `coins_spent`, `daily_game_stats.coins`) stops at 65,535, the most its column holds; the wallet and the ledger are exact beyond that.
 - A database that is away or held up gives `503 maintenance` with `Retry-After` within 5 seconds, and nothing half done.
 
 ### Live facts for the teacher
@@ -714,14 +757,18 @@ rushed ones included. `coins`: the balance. `last_seen`: unix ms, or null. No na
 ### For the packages that build on this
 - The nightly job (P-15) calls `Sync\Retention::purge($db)` until every number it returns is under 5000: event ids go after 400 days; flagged events, a day's keys and a day's counters after 90. It takes no time from its caller: it reads the
   **database's** clock, notes each run in `app_kv` (`sync.purged_at`), and when that clock is more than 36 hours past the last run, or behind it, it deletes nothing and returns `held: clock_jumped` until a person has looked and calls
-  `purge($db, true)`. The first run ever only notes the time (`held: first_run`).
+  `purge($db, true)`. The first run ever only notes the time (`held: first_run`). **A held clean-up is not silent:** every run that was not held writes `cron.sync_purge` (unix seconds) to `app_kv`, the mark `GET /health` reads for a
+  nightly job, so the site turns unwell 26 hours after the last good run; a held run writes a line to the error log and `sync.purge_held` (since when; `Sync\Retention::held($db)` reads it). The nightly job should treat `held: clock_jumped` as a failed step.
 - **Where a child's rows are** (for the deletion scripts and the export; every one has `user_id` with `ON DELETE CASCADE`, except where said): `sync_events`, `sync_flags`, `sync_days`, `once_claims`, `wallets`, `wallet_ledger`, `inventory`,
   `player_profiles`, `game_sessions`, `game_stats`, `answer_events`, `answer_details` (through `answer_id`), `daily_student_stats`, `daily_skill_stats`, `daily_game_stats`, `skill_state`, `student_live`; read here and written by the gifts
-  package: `gift_recipients`; and `users.last_active_day`. In `rate_limits` one bucket name carries an account's number: **`sync:60:u<user id>`** (the 12 syncs a minute; the row is gone a minute later). `sync_ip:60:<keyed hash>` is a network, not a
+  package: `gift_recipients`; and `users.last_active_day`. In `rate_limits` three bucket names carry an account's number: **`sync:60:u<user id>`**, **`save:60:u<user id>`** and **`live:60:u<user id>`** (the row is gone a minute later). `sync_ip:60:<keyed hash>` is a network, not a
   person. The day's count of events is in `sync_days`, not in `rate_limits`.
-- The owner's page reads `sync_flags` (SCHEMA.md) for unlikely events; `enforced = 1` were refused.
+- The owner's page reads `sync_flags` (SCHEMA.md) for unlikely events; `enforced = 1` were refused. Its `payload` holds numbers, switches and words of the server's own lists only (a game, a place, an item, a find; a fly-by by day and number
+  or as a digest): never a question, an answer, or any other text a device sent. `sync_days.dropped` counts, for each account and day, the events that were refused at reading and left no other trace.
+- **Nothing a child types or makes up is stored by this package** (D60, D73; `tests/sync/round2_test.php`, part 4, sends a marked word in every field and searches every table). The one free text kept is the question as the game made it
+  (`answer_details`: its words, its choices, its right answer), which D34 keeps for 90 days for the child's teacher.
 - Gifts: the giving call writes `gifts`, `gift_recipients`, the wallet and a ledger row `gift:<id>` in one piece of work; the child's side (waiting gifts, "seen") is here.
 - The payout table the rules read is `server/payouts.json`, a copy of `tests/payouts.json` made by `python3 tools/export_payouts.py`; the once-only finds are `server/once.json`, made by `python3 tools/export_once.py` from `js/core/town.js`
-  (`Town.addSecret`) and the achievements of `server/catalog.json`. `--check` of both runs in the tests and fails when a copy is stale. The weekly bonus (150), a town payment (25) and Santa's numbers are not in a table yet: they are in `Sync/Rules.php`.
+  (`Town.addSecret`) and the achievements of `server/catalog.json`. The words a save section may hold are `server/words.json`, made by `python3 tools/export_words.py` from the game's scripts. `--check` of all three runs in the tests and fails when a copy is stale. The weekly bonus (150), a town payment (25) and Santa's numbers are not in a table yet: they are in `Sync/Rules.php`.
 - `Sync\SyncCall::sync($app, $userId, $batch, $sections)` is the whole sync without the web around it, for tests and for a local back end.
 <!-- P-09: end -->
