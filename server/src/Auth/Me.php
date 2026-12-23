@@ -22,7 +22,7 @@ final class Me
     public static function data(App $app, int $userId, array $session): array
     {
         $user = $app->db->one('SELECT public_id, role, approval, email, display_name, needs_code FROM users WHERE id = ?', [$userId]);
-        $class = $user['role'] !== 'student' ? null : $app->db->one("SELECT c.public_id, c.name, c.flags_json FROM enrollments e
+        $class = $user['role'] !== 'student' ? null : $app->db->one("SELECT c.public_id, c.name, c.room_number, c.flags_json FROM enrollments e
             JOIN classes c ON c.id = e.class_id WHERE e.live_user = ? AND c.status = 'active'", [$userId]);
         $csrf = $session['csrf'];
         unset($session['csrf']);
@@ -35,7 +35,7 @@ final class Me
                 (bool) $user['needs_code'] => self::NEEDS_CODE,
                 default => null,
             },
-            'class' => $class === null ? null : ['id' => $class['public_id'], 'name' => $class['name']],
+            'class' => $class === null ? null : ['id' => $class['public_id'], 'name' => $class['name'], 'room_number' => $class['room_number']],
             'csrf' => $csrf,
             'session' => $session,
             'flags' => array_intersect_key($app->flags->forClass($class['flags_json'] ?? null), array_flip(
