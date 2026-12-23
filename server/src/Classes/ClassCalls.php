@@ -8,7 +8,7 @@ use SnowDay\Core\{ApiError, Call, Db, Response};
 /** A teacher's classes (PLAT-41, PLAT-63). App has checked already that the caller is on the staff of {cid}. */
 final class ClassCalls
 {
-    public const MOST_STUDENTS = 60;
+    private const SEATS = 40;                // of a new class
     private const RESTORE_DAYS = 30;
 
     /** What PATCH and POST take besides name, grade, room_number and tz: column => [least, most] or the words allowed. */
@@ -16,7 +16,7 @@ final class ClassCalls
         'join_mode' => ['open', 'approve', 'locked'],
         'domain_lock' => ['org', 'any'],
         'login_mode' => ['google', 'roster', 'both'],
-        'max_students' => [1, self::MOST_STUDENTS],
+        'max_students' => [1, 255],          // and never past the owner's limit, see read()
         'student_session_days' => [0, 30],
         'lots_per_neighborhood' => [1, 30],
         'presence_cap' => [1, 30],
@@ -30,7 +30,7 @@ final class ClassCalls
         $me = $call->caller->userId;
         $may = $call->caller->isApproved();
         $rows = !$may ? [] : $call->app->db->all(self::select($call) . " WHERE s.user_id = ? AND c.status <> 'deleted' ORDER BY c.status, c.name, c.id", [$me]);
-        return Response::json(['classes' => array_map(self::show(...), $rows), 'may_create' => $may,
+        return Response::json(['classes' => array_map(fn (array $c): array => self::show($call, $c), $rows), 'may_create' => $may,
             'limit' => (int) $call->app->db->one('SELECT class_limit FROM users WHERE id = ?', [$me])['class_limit'],
             'used' => self::used($call->app->db, $me)]);
     }
@@ -58,7 +58,7 @@ final class ClassCalls
             $tz = $in['tz'] ?? $call->app->config->get('default_tz') ?? 'UTC';
             $today = new \DateTimeImmutable('now', new \DateTimeZone($tz));
             $now = Work::now();
-            $row = $in + ['owner_user_id' => $me, 'join_mode' => 'open',
+            $row = $in + ['owner_user_id' => $me, 'join_mode' => 'open', 'max_students' => min(self::SEATS, Enrollments::seatCap($call->app->config)),
                 'lots_per_neighborhood' => $call->app->flags->get('default_lots'), 'presence_cap' => $call->app->flags->get('default_presence_cap'),
                 'school_year' => (int) $today->format('Y') - ((int) $today->format('n') < 7 ? 1 : 0), 'created_at' => $now, 'updated_at' => $now];
             $row = ['domain_lock' => $lock, 'org_hd' => $teacher['hd'], 'tz' => $tz] + $row;
@@ -234,16 +234,18 @@ final class ClassCalls
 
     private static function one(Call $call, int $id): array
     {
-        return self::show($call->app->db->one(self::select($call) . ' WHERE s.user_id = ? AND c.id = ?', [$call->caller->userId, $id]) ?? throw ApiError::of('not_found'));
+        return self::show($call, $call->app->db->one(self::select($call) . ' WHERE s.user_id = ? AND c.id = ?', [$call->caller->userId, $id]) ?? throw ApiError::of('not_found'));
     }
 
-    private static function show(array $c): array
+    private static function show(Call $call, array $c): array
     {
         $out = ['id' => $c['public_id'], 'name' => $c['name'], 'grade' => $c['grade'], 'room_number' => $c['room_number'], 'status' => $c['status'],
             'my_role' => $c['my_role'], 'code' => Codes::show($c['join_code']), 'students' => $c['students'], 'waiting' => $c['waiting'], 'school' => $c['org_hd']];
         foreach (array_keys(self::SIMPLE) as $name) {
             $out[$name] = $c[$name];
         }
+        $out['max_students_cap'] = Enrollments::seatCap($call->app->config);
+        $out['max_students'] = min($c['max_students'], $out['max_students_cap']);
         foreach (self::YES_NO as $name) {
             $out[$name] = (bool) $c[$name];
         }
@@ -276,7 +278,7 @@ final class ClassCalls
         if (array_key_exists('tz', $sent)) {
             $out['tz'] = in_array($sent['tz'], timezone_identifiers_list(), true) ? $sent['tz'] : $f->problem('tz', 'Pick a time zone from the list.');
         }
-        foreach (self::SIMPLE as $name => $allowed) {
+        foreach (['max_students' => [1, Enrollments::seatCap($call->app->config)]] + self::SIMPLE as $name => $allowed) {
             if (array_key_exists($name, $sent)) {
                 $out[$name] = is_int($allowed[0]) ? $f->number($name, $allowed[0], $allowed[1]) : $f->choice($name, $allowed);
             }

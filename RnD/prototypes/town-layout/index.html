@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snow Day: three layouts for the new town</title>
+<style>
+  :root { --ink:#111827; --soft:#4b5563; --line:#d1d5db; --rec:#fff7d6; --recline:#b7791f; --bg:#f3f6fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:1800px; margin:0 auto; padding:24px 20px 60px; }
+  h1 { font-size:30px; margin:0 0 4px; }
+  h2 { font-size:22px; margin:34px 0 10px; }
+  p.lead { color:var(--soft); max-width:1000px; margin:0 0 18px; }
+  .maps { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:14px; }
+  @media (max-width:1200px) { .maps { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  @media (max-width:640px) { .maps { grid-template-columns:1fr; } }
+  figure { margin:0; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
+  figure.rec { border:3px solid var(--recline); }
+  figure a { display:block; height:0; padding-bottom:66.6%; position:relative; overflow:hidden; background:#b4bfce; }
+  figure img { position:absolute; left:-1.1%; top:-6.5%; width:102.2%; }
+  figcaption { padding:10px 12px 12px; }
+  figcaption b { font-size:18px; display:block; }
+  figcaption span { color:var(--soft); font-size:14.5px; }
+  .tag { display:inline-block; background:var(--recline); color:#fff; font-size:12.5px; font-weight:700; padding:1px 8px; border-radius:99px; margin-left:6px; vertical-align:2px; }
+  .wrap { overflow-x:auto; background:#fff; border:1px solid var(--line); border-radius:10px; }
+  table { border-collapse:collapse; width:100%; min-width:900px; font-size:15px; }
+  th, td { padding:8px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  thead th { background:#1f2a47; color:#fff; position:sticky; top:0; }
+  tbody th { font-weight:600; width:25%; }
+  td.rec, thead th.rec { background:var(--rec); color:var(--ink); }
+  thead th.rec { border-bottom:3px solid var(--recline); }
+  small { color:var(--soft); font-weight:400; }
+  .cols { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; }
+  @media (max-width:1000px) { .cols { grid-template-columns:1fr; } }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card h3 { margin:0 0 6px; font-size:18px; }
+  .card ul { margin:6px 0 0; padding-left:20px; }
+  .card li { margin:3px 0; }
+  .pick { background:var(--rec); border:2px solid var(--recline); border-radius:10px; padding:14px 18px; max-width:1100px; }
+  ol.q li { margin:8px 0; max-width:1000px; }
+  .files a { margin-right:16px; }
+  footer { color:var(--soft); font-size:14px; margin-top:30px; max-width:1000px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Three layouts for the new town</h1>
+<p class="lead">Today's town and three options, all drawn at the same scale (6 pixels to a metre, north up). Click a map to open it full size: each has its legend, a scale bar, and walking and riding times underneath. The grey dashed outline on each option is today's town for comparison.</p>
+
+<div class="maps">
+  <figure><a href="today.png"><img src="today.png" alt="Top-down map of today's town: nine houses on a crescent north of a small square, games at the ends of two loops"></a>
+    <figcaption><b>Today</b><span>224 x 156 m. Nine lots on a one-sided crescent; only lot 0 is a real home.</span></figcaption></figure>
+  <figure class="rec"><a href="option-A.png"><img src="option-A.png" alt="Option A map: ten houses in a ring round the plaza tree, five roads leading out to five districts, a loop trail, a mitten-shaped lake"></a>
+    <figcaption><b>A: Star Wreath <span class="tag">recommended</span></b><span>Ten homes ring the tree in five pairs. Five lit roads lead out like a star to five play districts.</span></figcaption></figure>
+  <figure><a href="option-B.png"><img src="option-B.png" alt="Option B map: one long street with five houses on each side of a central plaza, a long lake to the south with a loop path"></a>
+    <figcaption><b>B: Lantern Street</b><span>One long street through the plaza, Lodge at one end, Sled Hill at the other, a long lake in front.</span></figcaption></figure>
+  <figure><a href="option-C.png"><img src="option-C.png" alt="Option C map: three circles in a row, a home circle of ten houses, a town square with shops, and a big round lake"></a>
+    <figcaption><b>C: Sleeping Snowman</b><span>Three round rooms in a row: home circle, town square, big lake. From the sky it is a snowman.</span></figcaption></figure>
+</div>
+
+<h2>Key numbers</h2>
+<div class="wrap">
+<table>
+<thead><tr><th></th><th>Today</th><th class="rec">A: Star Wreath</th><th>B: Lantern Street</th><th>C: Sleeping Snowman</th></tr></thead>
+<tbody>
+<tr><th>Playable size</th><td>224 x 156 m</td><td class='rec'>320 x 256 m</td><td>390 x 196 m</td><td>400 x 208 m</td></tr>
+<tr><th>Area against today</th><td>1.00</td><td class='rec'>2.24</td><td>2.15</td><td>2.33</td></tr>
+<tr><th>House lots</th><td>9, one playable</td><td class='rec'>10, all equal</td><td>10</td><td>10</td></tr>
+<tr><th>Porch to the tree, nearest / farthest lot</th><td>43 / 89 m</td><td class='rec'>39 / 42 m</td><td>48 / 98 m</td><td>81 / 157 m</td></tr>
+<tr><th>Home porch to a game door, average</th><td>100 m, 20 s</td><td class='rec'>124 m, 25 s</td><td>159 m, 32 s</td><td>182 m, 36 s</td></tr>
+<tr><th>Tree to a game door, average</th><td>55 m, 11 s</td><td class='rec'>111 m, 22 s</td><td>141 m, 28 s</td><td>67 m, 13 s</td></tr>
+<tr><th>Longest walk, on foot / snowmobile / reindeer</th><td>189 m: 38 / 11 / 9 s</td><td class='rec'>275 m: 55 / 17 / 13 s</td><td>357 m: 71 / 22 / 17 s</td><td>299 m: 60 / 18 / 14 s</td></tr>
+<tr><th>A house on both sides</th><td>5 of 9 lots</td><td class='rec'>all 10</td><td>4 of 10</td><td>all 10</td></tr>
+<tr><th>Ramps / secret spots</th><td>7 / 3</td><td class='rec'>8 / 25</td><td>8 / 25</td><td>8 / 26</td></tr>
+<tr><th>Santa: worst walk to a present zone</th><td>no zones today</td><td class='rec'>30 s (average 14 s)</td><td>26 s (average 13 s)</td><td>30 s (average 14 s)</td></tr>
+<tr><th>Worst view, weakest Chromebooks<br><small>budget 75 draws / 100k triangles</small></th><td>212 / 230k measured</td><td class='rec'>65 / 61k estimated</td><td>67 / 64k estimated</td><td>66 / 65k estimated</td></tr>
+<tr><th>Worst view, usual Chromebooks<br><small>budget 130 draws / 185k triangles</small></th><td></td><td class='rec'>78 / 106k estimated</td><td>80 / 107k estimated</td><td>81 / 113k estimated</td></tr>
+<tr><th>Walk grid cells (1 m)</th><td>39,176</td><td class='rec'>88,976</td><td>83,616</td><td>90,640</td></tr>
+<tr><th>Trees inside / lamps</th><td>50 / 17</td><td class='rec'>382 / 46</td><td>278 / 39</td><td>541 / 30</td></tr>
+<tr><th>Shape from the sky</th><td>none</td><td class='rec'>a star in a wreath</td><td>a street and a lake</td><td>a snowman</td></tr>
+</tbody>
+</table>
+</div>
+<p><small>Walks are the shortest step-free route on a 1 m grid at the game's own speeds (walk 5 m per second; skates x1.45, skis x1.9, snowboard x2.5, snowmobile x3.3, reindeer x4.3). "Estimated" cost is a count of what falls in view priced with the art plan's triangle allowances, with ten decorated houses and eleven avatars present; it is for comparing layouts and must be measured on the Chromebooks before art is built.</small></p>
+
+<h2>The recommendation</h2>
+<div class="pick">
+<b>Build A, Star Wreath.</b> It is the only layout where no child gets an unlucky lot: every porch is 8 seconds from the tree and has a house on both sides. The plaza is everyone's front garden, so it really is where the class meets. It is more than twice today's area, yet the average walk from home to a game grows only from 20 to 25 seconds. A child who cannot read can stand at the tree, turn, and see a landmark at the end of each of five roads. All three options fit the Chromebook budget in the estimate, so cost does not decide between them.
+</div>
+
+<h2>The three ideas in short</h2>
+<div class="cols">
+  <div class="card"><h3>A: Star Wreath</h3>
+    <ul><li>Best for: equal lots, meeting at the tree, finding the way, flying round the tree.</li>
+    <li>Weak spot: five roads can look alike; neighbours are across a lane (28 m) or a road (35 m).</li>
+    <li>Grows to 15 or 20 lots with a second ring in the Pine Belt.</li></ul></div>
+  <div class="card"><h3>B: Lantern Street</h3>
+    <ul><li>Best for: looking like a real street, the simplest map ("along the street or round the lake"), easy to lengthen.</li>
+    <li>Weak spot: end lots are twice as far from the tree as middle lots; the longest walks (71 seconds end to end).</li>
+    <li>The lake is cheap to draw and fun to cross on skates.</li></ul></div>
+  <div class="card"><h3>C: Sleeping Snowman</h3>
+    <ul><li>Best for: a home close that belongs to the class, the picture from the sky, the lightest first load.</li>
+    <li>Weak spot: the tree is 16 to 31 seconds from home; one bridge out of the home circle.</li>
+    <li>Shops stand round the square, 6 seconds from the tree.</li></ul></div>
+</div>
+
+<h2>Six questions for the owner</h2>
+<ol class="q">
+  <li><b>Which layout?</b> Suggested: A, Star Wreath.</li>
+  <li><b>How much bigger?</b> Suggested: as drawn (320 x 256 m, 2.2 times today's area), then decide after walking a grey-box version. It can go 15 % either way.</li>
+  <li><b>On the weakest Chromebooks, may houses more than 60 m away be a simple coloured block with their lights?</b> Suggested: yes.</li>
+  <li><b>Flying limits:</b> ceiling at 20 m, no landing inside anyone's yard or on a porch, doors only work on foot. Suggested: yes to all three.</li>
+  <li><b>Santa's presents</b> always land in the same three marked clearings and wait 2 minutes instead of 90 seconds. Suggested: yes.</li>
+  <li><b>The cocoa stand</b> leaves the plaza and joins the bakery, so the plaza holds only the tree, fire ring, bandstand and Sleigh Stop. Suggested: yes.</li>
+</ol>
+
+<h2>The full write-up</h2>
+<p class="files"><a href="00-today.md">00-today.md</a><a href="options.md">options.md</a><a href="recommendation.md">recommendation.md</a><a href="numbers.json">numbers.json</a></p>
+<footer>Maps and numbers are made by <code>tools/make_maps.py</code> from <code>tools/layouts.py</code>. Nothing here has been run in the game or on a Chromebook yet.</footer>
+</main>
+</body>
+</html>

@@ -255,7 +255,7 @@ fetch('/api/v1/auth/test', {method: 'POST', headers: {'Content-Type': 'applicati
 
 ## Classes
 **class**: `{id, name*, grade*, room_number*, status: "active"/"archived", my_role: "owner"/"coteacher"/"viewer", code, students, waiting, school, join_mode*, domain_lock*,
-login_mode*, max_students*, student_session_days*, lots_per_neighborhood*, presence_cap*, move_cooldown_min*, allow_guest*, keep_next_year*, tz*, school_year,
+login_mode*, max_students*, max_students_cap, student_session_days*, lots_per_neighborhood*, presence_cap*, move_cooldown_min*, allow_guest*, keep_next_year*, tz*, school_year,
 created_at, archived_at, restore_until}`. `PATCH` changes the ones marked *; any other name is refused (`invalid`).
 - `name`: 40 letters, numbers, spaces and `. ' - &`, through the name filter, which also reads `sh1t`, `sh-it`, `shi t` and `f u c k`.
   `room_number`: up to 8 letters and numbers, same filter, or null (the sign says "Room 12 Lodge", D24).
@@ -263,14 +263,16 @@ created_at, archived_at, restore_until}`. `PATCH` changes the ones marked *; any
 - `join_mode`: `open`, `approve` (children wait for a yes), `locked`. `domain_lock`: `org` (only `school`, the teacher's Google school) or `any`. It starts as
   `org`, or as `any` for parents and for a Google account without a school. A class of `school.example` also takes `student.school.example`
   and every other name inside it, never a name above it (`k12.in.us` is not in `msd.k12.in.us`).
-- `max_students` 1 to 60 (40), `lots_per_neighborhood` 1 to 30 (D15), `presence_cap` 1 to 30, `move_cooldown_min` 0 to 1440, `student_session_days` 0 to 30 (0 = one school day).
+- `max_students` 1 to `max_students_cap` (40). The cap is the owner's, for every class: `max_class_size` in the private config, 60 when it is not set. A teacher sets any limit up to it
+  (PLAT-33), and a cap that is lowered later counts at once.
+- `lots_per_neighborhood` 1 to 30 (D15), `presence_cap` 1 to 30, `move_cooldown_min` 0 to 1440, `student_session_days` 0 to 30 (0 = one school day).
 - A new `grade` moves the class's three grades with it, except one that was set apart. Children's own settings stay.
 - `restore_until` is a day, `2027-01-31`: 30 days after archiving. Restoring brings back the children that this archiving sent out,
   except those who are in another class by then.
 
-**student**: `{id, display_name, name_made_up, login: "google"/"roster", status, joined_at, ended_at, end_reason, last_active_day, coins, appearance_grade, q_grade: {math, ela}, overrides}`.
-`name_made_up`: Google gave no usable name, so the teacher should type one. `overrides` lists what is set for this child alone. For a child who is not `active` here, coins,
-last day and grades are null: they are not this teacher's any more, or not yet. No email, ever.
+**student**: `{id, display_name, status, last_active_day, appearance_grade, own_settings}`, in the roster and as the answer of the calls for one child. A roster may stand on a
+projector, and no student may see the level of their questions (D60): so no question grade, and `own_settings` only counts what is set for this child alone, without
+saying what. The per-child settings call has the detail. For a child who is not `active` here the last three are null: they are not this teacher's any more, or not yet.
 
 ### Entering a code
 Send what was typed; capitals, spaces and the dash do not matter. The signs are `C D F H J K M N P R T V W X 2 3 4 6 7 9`.
@@ -293,7 +295,7 @@ child holds until that child comes in by code again (D60).
 - **Viewer**: looks. **Co-teacher**: everything but archive, restore and delete. **Owner**: everything.
 - **Moving** a child needs edit rights in both classes, the child in the first one now, and the *owner of the first class* on the staff of the new one (owner or co-teacher). So a
   co-teacher moves children between classes they share with the owner, never into a class of their own (`owner_must_move`).
-- **Admitting** works for a request (`pending`) and for a child who was in this class and whom its teacher took out (`end_reason: "teacher_removed"`). Everybody else comes back only
+- **Admitting** works for a request (`pending`) and for a child who was in this class and whom its teacher took out. Everybody else comes back only
   with the code (`code_needed`): who moved away, was elsewhere when the class was restored, or only asked and was turned down. A `removed` child who was turned down, or is in another
   class now, is only unblocked: they become `left`, and the code works again.
 - **A request** lasts 14 days (`join_request_days` in the private config). After that it is not listed or counted and cannot be admitted (`request_expired`) or turned down (`not_in_class`); the child may ask again.
@@ -304,3 +306,75 @@ child holds until that child comes in by code again (D60).
   and marks archived ones whose `purge_after` has passed. A job that archives classes writes the `class.archived` line of the log as `ClassCalls::archive()` does: `restore` reads
   from its `sent_out` who comes back. It also removes `app_kv` rows `move.%` older than 10 minutes.
 - A teacher's question grades and other settings per child are P-08's, at addresses of their own.
+
+<!-- P-08: start -->
+## Settings
+The one list is `server/config/settings.php`: name, type, allowed values, default, scope, who may change it. A key that is not there does not exist. A value counts in this order:
+**the child's own, then the class's, then the site's**. The server works it out; a browser gets only the result.
+
+| Call | Sign-in | Send | Reply |
+|---|---|---|---|
+| `GET /me/config` | student | Optional `If-None-Match`: the last `ETag` | `200 {version, settings, skills}` and an `ETag`, or `304` with no body when nothing changed |
+| `GET /teacher/classes/{cid}/settings` | class staff | | `{settings: {key: {value, from}}, skills: [skill], children_with_own, list}` |
+| `PATCH /teacher/classes/{cid}/settings` | class, not a viewer | `{set?, skills?, standards?, clear_children?}` | As `GET`, and `children: {changed, left_alone, cleared, over_focus_limit}`. This is "Set all" |
+| `GET /teacher/classes/{cid}/students/{sid}/settings` | class staff | | `{student, settings: {key: {value, from, own, class_value}}, skills: [skill]}`. `409 not_in_class` |
+| `PATCH /teacher/classes/{cid}/students/{sid}/settings` | class, not a viewer | `{set?, skills?, standards?, extra?}`; `null` takes one own value away | As `GET` |
+| `DELETE /teacher/classes/{cid}/students/{sid}/settings` | class, not a viewer | `{}` | As `GET`: everything as the class has it |
+
+`GET /me` also gives `class.room_number` (or null), for the lodge sign (D24).
+
+### What the child's browser gets, and why
+```
+{"version": "0f3a...", "settings": {"appearance_grade": 5, "qCount": 5, "santa": true, ...}, "skills": {"math": [{"t": "1c0e93b2"}, {"t": "ab011015", "r": 1}], "ela": [...]}}
+```
+- **No question grade, level, skill id, standard code, or where a value came from** (D60). `appearance_grade` is the looks-like grade: character size, coins and stars need it. It is null for a child
+  without a class who has not picked a grade yet; then `skills` is `{}` and the game asks (`PATCH /me`).
+- `skills` is the whole list of what may be asked. A subject that is not there is not asked. `t` stands for one skill at one question grade; the list is sorted by `t`, byte by byte (in JS plain `<` on the strings, never as numbers: `298707e5` comes before `61847998`), which says nothing. `r` is there only for a skill
+  to ask often (`1`) or only now and then (`2`).
+- **How the game reads `t`.** Once, at the start, it makes a table of every pair of a skill and a grade that it has: `SD.Q.realSkills()` and each skill's `grades`, 116 pairs today (114 with a standard code). The key is
+  FNV-1a, 32 bits, of `"<skill id>:<grade>"`, as 8 small hex digits. `m4_mult` at 4 is `ab011015`.
+  ```
+  function token(id, grade) {
+    let h = 0x811c9dc5;
+    for (const c of id + ":" + grade) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+    return (h >>> 0).toString(16).padStart(8, "0");
+  }
+  ```
+  A `t` that is not in the table is skipped: an older copy of the game does not have that skill.
+- **The sync and the answer log (P-09, P-10) send this same `t`** for a question, never a skill id with a question grade, and no reply to a child may hold those. The server finds the way back with `Settings\SkillList::fromToken()`.
+- **The limit.** This stops anybody reading the level off the network traffic. It is no secret: a child who reads the game's source can make the same table. Only choosing the questions on the server, a later package, closes that. Two children
+  can also see that their lists differ, or are longer or shorter, but not which is higher. The game never shows a `t`, a skill id or a grade.
+- `version` is made from the rest. It changes when, and only when, something in the config does. A playing browser asks again at each sync, sends the `ETag` by hand (replies are
+  `no-store`), and applies a change at the next question break, never in the middle of a question.
+- Volumes, music, effects and graphics stay on the device. There is no voice to choose. The child may change `speechRate` for the session, and turn on `captions`, `largePrint` and `highContrast` for themselves; the server does not
+  store that here.
+
+### Changing
+- `set` is `{key: value}` with the exact type: `"5"` is not `5`. In a class, `null` goes back to the site's value; the three grades and `subject_mode` cannot be null there. One wrong key and nothing is saved; `error.fields` names each.
+- `skills` is `{skill id: "auto" / "focus" / "review" / "off" / null}`, `standards` is `{"3.CA.6": rule}` and means every skill with that code at the question grade of this class or child. A skill named by itself
+  wins. An id or code the game does not know is refused (`skills.<id>`, `standards.<code>` in `fields`). So is switching on a skill that has no questions at the question grade; `off` and `null` are fine at any grade. A new
+  question grade in the same call counts first.
+- `extra` (one child only) is `{skill id: grade}` and adds a skill from another grade on top, such as `{"m3_area": 3}` for a child at grade 5; `null` takes it off. It must be a skill and grade that the game has. The class's "off" does
+  not stop it, the child's own does.
+- Focus: four skills in a subject at most, for a class and for a child (`fields.skills`). When a later class change would bring a child above four, the child's own come first and the last ones of the class count as auto for that child:
+  the reply counts such children in `children.over_focus_limit`, and in the child's own call those skills have `over_limit: true`, `rule: "auto"`, `from: "class"`.
+- `422 all_skills_off`: a subject in use would have no skill left. A child can still end there through a new class or grade: then the other subject is asked, or, with nothing left at all, every skill of the grade.
+- **Set all** leaves children's own values alone. With `clear_children: true` it takes away the ones for the keys and skills that were sent, and no others. `changed`: children for whom the game now plays differently.
+  `left_alone`: children who keep an own value for something that was sent. `cleared`: children who lost one. With several keys in one call a child can be in two of them.
+- `children_with_own` is `[{id, own: 3}]`: who has settings of their own, and how many. Which ones, and the question grades, are only in the child's own call: the class page and the roster (`own_settings`, the same count) may be on a projector.
+- A child's `value` is what really counts, `from` says why, and `own` is what was set for this child (null: nothing). They differ for `voice` while the class has `voiceAnswers` off.
+- `skill` is `{id, subject, name, strand, grades, available, extra_grade, standard_code, rule, from, over_limit}`. `standard_code` is the one at the question grade that counts here (or at `extra_grade`), null when there is none (D65). `list` has what the controls need: `{key, label,
+  group, type, allowed, default, scope, who, support}`.
+- The owner, on the staff of a class, also gets `site`: `[{key, flag, value, label, ...}]`, the numbers for the whole site that only the owner changes (`SettingsList::site()`).
+- The three grades: the child's `appearance_grade` can be set here or with the roster's `PATCH`; it is one value. A class code still takes it away (D60).
+- "Start this class with the settings from this computer" (PLAT-67): the page sends the device's `qCount`, `fightRound`, `calmMode`, `cocoaBuild`, `roamLimit`, `unlockAllGames`, `currencyMode`, `timeOfDay`, `speechRate`, `readAloud` and `readChoices` as `set`, and
+  each skill that is `false` there as `"off"`, right after making the class.
+
+### For the packages that build on this
+- The sync (P-09): `Settings\Resolver::forStudent($app, $userId)` gives the config; put its `version` in every sync reply, and the config when the browser's version differs.
+- A server check of a switch (gifts, emotes, `social` for the ticket) reads `Resolver::values(Store::ofClass(...), Store::ofChildren(...)[$userId])`.
+- A new setting is one entry in the list, and nothing else. Whoever writes settings does it with `Store::save()` inside `Work::run()`, holding the class: it writes the log.
+- The owner's numbers are flags: `teacher_gift_week` (coins, 0 to 200) and `student_gift_week` (gifts, 0 to 3), which can go below what D43 and D44 say and never above, because the database refuses it.
+  P-47 and the gifts package read them with `$app->flags->get()`. `earnRate` in the config is the flag `earn_rate`, percent, 25 to 400, 100 = the normal pace (D37).
+- The log: `settings.class` and `settings.child`, one line for each change, `{key, old, new}`; null = not set, `skill:<id>` for a rule, `extra:<id>` for a skill from another grade.
+<!-- P-08: end -->
