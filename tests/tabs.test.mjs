@@ -88,10 +88,17 @@ test("a change overwritten in the same instant survives sleep, and its tab being
   }
 });
 
-test("hidden tabs do not write the save over and over", () => {
+test("a change in a hidden tab is stored at once, and one still waiting when the tab is hidden or put to sleep", () => {
+  for (const how of ["visibilitychange", "freeze", "pagehide"]) {
+    const X = world({ save: one(0) }), a = X.tab(); a.S.addCoins(1); a.S.flush(); a.S.addCoins(7); assert.equal(coins(X), 1);
+    a.hidden = true; a.fire(how); assert.equal(coins(X), 8, how); a.S.addCoins(2); assert.equal(coins(X), 10);
+  }
+});
+
+test("hidden tabs write only for their own changes", () => {
   const W = world({ save: one(0) }), tabs = Array.from({ length: 40 }, () => W.tab()); tabs.slice(1).forEach((t) => { t.hidden = true; });
   for (let i = 0; i < 30; i++) { tabs.forEach((t) => t.S.addCoins(1)); W.run(1000); }
-  tabs.forEach((t) => assert.ok(t.writes <= (t.hidden ? 4 : 16), "" + t.writes)); W.run(30000); assert.equal(coins(W), 1200);
+  tabs.forEach((t) => assert.ok(t.writes <= (t.hidden ? 31 : 17), "" + t.writes)); W.run(30000); assert.equal(coins(W), 1200);
   const idle = W.tab(); idle.hidden = true; tabs[0].S.addCoins(1); W.run(20000); assert.equal(idle.writes, 0);
 });
 

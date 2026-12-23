@@ -9,6 +9,15 @@ import argparse, json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot
 
+class OldAndNew(shot.Handler):
+    """/old/ is the same game with the save.js from before F-07: what a tab left open over that update runs."""
+    def do_GET(self):
+        if self.path.startswith("/old/"):
+            self.path = self.path[4:]
+            if self.path.split("?")[0] == "/js/core/save.js": self.path = "/tests/fixtures/save-before-f07.js"
+        super().do_GET()
+shot.Handler = OldAndNew
+
 FAILS = []
 def ok(name, good, info=""):
     print("PASS" if good else "FAIL", name, info, flush=True)
@@ -85,6 +94,29 @@ def main():
         n = b.ev("(v=>JSON.parse(v.slice(v.indexOf('|')+1)).players.length)(localStorage.getItem('snowDay.v1.bak'))")
         press("Start fresh"); b.shot("fresh.png"); asked = b.ev("document.getElementById('saveNotice').textContent"); press("Go back")
         back = press("Bring back"); ok("unreadable save: spare copy kept, offered again, 30 players back", n == 30 and "cannot be undone" in asked and back and b.ev("SD.save.players.length") == 31, f"{n} {asked}")
+        # an old-version tab writes over newer coins: put right at once, nothing lost or paid twice
+        start(save(pl(1, 100))); to(first); b.call("POST", "/url", {"url": b.origin + "/old/index.html"})
+        if not b.wait_for("window.SD&&SD.App&&SD.App.mode==='title'", 90): sys.exit("FAIL: the old version's title did not come")
+        b.ev("SD.save.player=SD.save.players[0];1"); old = b.ev("typeof SD.save.sync") == "undefined"; second = tab()
+        b.ev("for(let i=0;i<10;i++){SD.save.addCoins(3);SD.save.flush()}SD.save.buy('pet:fox',80)"); time.sleep(1)
+        to(first); b.ev("SD.save.addCoins(2);1"); time.sleep(3); p = disk(); to(second); b.ev("SD.save.addCoins(1);SD.save.flush();1"); time.sleep(1)
+        to(first); b.ev("SD.save.recordAnswer('add',true,300);1"); time.sleep(3); q = disk()
+        ok("old-version tab beside a new one", old and [p["coins"], q["coins"]] == [52, 53] and p["owned"] == q["owned"] == ["pet:fox"], str((p["coins"], q["coins"], q["owned"])))
+
+        # a tab killed in the background (the browser may do that at any time) keeps what was earned
+        def kill(h):
+            to(h)
+            try: b.call("POST", "/goog/cdp/execute", {"cmd": "Page.crash", "params": {}}, timeout=6)
+            except Exception: pass
+            try: b.call("DELETE", "/window", timeout=6)
+            except Exception: pass
+            to(first); time.sleep(1)
+        start(save(pl(1, 100))); hide = "Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));"
+        soon = lambda js, ms: f"new Promise(r=>setTimeout(()=>{{{js};r(1)}},{ms}))"
+        h = tab(); b.ev(hide + "SD.save.addCoins(1);" + soon("SD.save.addCoins(7)", 300)); time.sleep(3); kill(h); c1 = disk()["coins"]
+        h = tab(); b.ev("SD.save.addCoins(1);SD.save.flush();SD.save.addCoins(7);" + soon(hide, 500)); time.sleep(1); kill(h); c2 = disk()["coins"]
+        ok("award in a hidden tab, and award just before the tab is hidden: stored when the tab is killed", [c1, c2] == [108, 116], str([c1, c2]))
+
         # no room: the shop says so and nothing changes; a newer version's save: the tab asks to be refreshed and never writes
         start(save(pl(1, 100))); r = b.ev("(()=>{const o=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')};const r=SD.save.buy('pet:fox',80);Storage.prototype.setItem=o;return [r,SD.save.player.coins,document.getElementById('saveNotice').textContent]})()")
         b.shot("notbought.png"); ok("full storage: nothing bought, child told", r[:2] == [False, 100] and "nothing was bought" in r[2], str(r))

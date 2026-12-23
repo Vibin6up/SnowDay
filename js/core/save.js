@@ -988,11 +988,12 @@
   }
   S.flush = flush;
 
-  /** Save soon: at most one write every 2 s (10 s in a hidden tab), and one for everything changed in the same moment. now = true (purchases): at once. */
+  /** Save soon: at most one write every 2 s, and one for everything changed in the same moment. At once with now = true
+     (purchases) and in a hidden tab, whose timers the browser slows down and which it may close without a word. */
   S.persist = function (now) {
     dirty = true;
     if (!loaded || outdated) return;   // before loading: S.load() writes it, after reading what is stored
-    if (now === true) flush(); else schedule(0);
+    if (now === true || document.hidden) flush(); else schedule(0);
   };
   function schedule(extra) {
     if (timer) return;
@@ -1001,6 +1002,7 @@
   }
   const leave = () => { if (S.player && S.saveClock() && !rewrite) return; if (dirty || rewrite) flush(); };
   window.addEventListener("pagehide", leave);
+  document.addEventListener("freeze", leave);   // the browser puts a hidden tab to sleep
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { if (dirty || rewrite) flush(); return; }
     clearTimeout(timer); timer = 0; sync(); if (dirty || rewrite) schedule(0);
