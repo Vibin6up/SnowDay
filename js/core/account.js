@@ -214,13 +214,14 @@
   /** While it is not known who is signed in, the title offers nobody: it would change under a finger. */
   const hold = (yes) => { const c = document.querySelector("#title .title-card"); if (c) c.style.visibility = yes ? "hidden" : ""; };
   const HOUR = 36e5;
-  function start() {
+  /** quiet: asked again behind a title that is in use already, so nothing changes there until the answer is a good one. */
+  function start(quiet) {
     if (!possible) return Promise.resolve();
     if (booting) return booting;
     const known = readMark();
     // A site without our server answers 404, and the browser writes that in its console whatever we do. So ask once an hour at most.
     if (!known.on && Math.abs(Date.now() - (known.none || 0)) < HOUR) return Promise.resolve();
-    if (known.on) { A.state = "wait"; if (!SD.AccountUI) { hold(true); loadScreens().then(changed, () => {}).then(() => hold(false)); } }
+    if (known.on && !quiet) { A.state = "wait"; if (!SD.AccountUI) { hold(true); loadScreens().then(changed, () => {}).then(() => hold(false)); } }
     bootAt = Date.now();
     booting = (async () => {
       try {
@@ -252,8 +253,8 @@
     A.user = { id: m.id, role: m.adult ? "teacher" : "student", approval: "none", name: p.name, needsCode: false };
     A.state = "in"; A.connected = false;
   }
-  /** Ask again when the title comes back and the server was away before. */
-  A.retry = () => { if (A.state === "off" && readMark().on && Date.now() - bootAt > 20000) start(); };
+  /** Ask again when the server was away or too slow before: when the title comes back, and now and then while it is open. */
+  A.retry = () => { if (A.state === "off" && readMark().on && Date.now() - bootAt > 20000) start(true); };
   /** A sign of life: is the sign-in still good, has the teacher changed something or let the child in? */
   A.beat = async function () {
     if (A.state !== "in" || A.expired || booting) return;
@@ -270,6 +271,7 @@
   };
   let beatAt = Date.now();
   setInterval(() => {
+    if (!document.hidden && SD.App && SD.App.mode === "title") A.retry();
     if (document.hidden || Date.now() - beatAt < (A.connected ? 60000 : 15000)) return;
     beatAt = Date.now(); A.beat();
   }, 5000);
