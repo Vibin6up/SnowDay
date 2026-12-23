@@ -1,10 +1,11 @@
-# The classroom pilot: six sheets
+# The classroom pilot: seven sheets
 
 Open a sheet in the browser and print it (Ctrl+P, US Letter, black and white is fine). Read them in this order.
 
 | Sheet | For | When | Paper |
 |---|---|---|---|
 | [2-practice-days.html](2-practice-days.html) | the owner | December 29 to 31 | a few pages |
+| [7-legal-words-to-approve.html](7-legal-words-to-approve.html) | the owner | December 30, before the real site goes online | 2 pages |
 | [1-go-no-go.html](1-go-no-go.html) | the owner | January 2 | 1 page |
 | [3-teacher-first-day.html](3-teacher-first-day.html) | every pilot teacher | the day before | 1 page |
 | [5-family-note.html](5-family-note.html) | families | before the first day, after its blanks are filled in | 1 page |
