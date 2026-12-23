@@ -67,15 +67,15 @@ export function LinkPart({ x, canEdit }) {
   const s = useS(), { links, info } = s.room, [win, setWin] = useState(null), n = nameOf(x);
   useEffect(() => { freshLinks(); }, [x.id]);
   usePoll(poll, 15000);
-  const row = links && links.of.get(x.id), g = row && (row.linked || row.request), window = html`<${Window} win=${win} open=${setWin} />`;
-  if (!g) return window;                                 // the answer to an Undo may still be on the screen
-  const seen = s.hide ? html`<p class="hint">Show names first to see the Google account.</p>` : html`<${About} g=${g} />`;
-  return html`<section class="plain pic-part" aria-label="Google"><h3>Google <span class=${"pill" + (row.linked ? "" : " warm")}>${row.linked ? "Added" : "Waiting for you"}</span></h3>
+  const row = links && links.of.get(x.id), g = row && (row.linked || row.request);
+  const seen = g && (s.hide ? html`<p class="hint">Show names first to see the Google account.</p>` : html`<${About} g=${g} />`);
+  // The window has its own place: it goes on saying what an Undo did when there is nothing left above it.
+  return html`${g && html`<section class="plain pic-part" aria-label="Google"><h3>Google <span class=${"pill" + (row.linked ? "" : " warm")}>${row.linked ? "Added" : "Waiting for you"}</span></h3>
     ${row.linked ? html`<p>${n} can also sign in with Google. Approved ${when(g.approved_at, info.tz)}.</p>${seen}<p class="hint">${ONLY_UNDO}</p>
         ${canEdit && html`<div class="row"><${Button} icon="undo" onClick=${() => setWin(["undo", x, g])}>Undo the Google link</${Button}></div>`}`
       : html`<p>${n} asks to add a Google account. Asked ${when(g.asked_at, info.tz)}.</p>${seen}
-        ${canEdit && html`<div class="row"><${Button} kind="main" onClick=${() => setWin(["approve", x, g])}>Approve</${Button}><${Button} onClick=${() => setWin(["refuse", x, g])}>Not this child</${Button}></div>`}`}
-    ${window}</section>`;
+        ${canEdit && html`<div class="row"><${Button} kind="main" onClick=${() => setWin(["approve", x, g])}>Approve</${Button}><${Button} onClick=${() => setWin(["refuse", x, g])}>Not this child</${Button}></div>`}`}</section>`}
+    <${Window} win=${win} open=${setWin} />`;
 }
 /** Nothing to do about Google: one line at the end of the panel. */
 export function LinkNone({ x }) {
