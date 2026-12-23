@@ -93,7 +93,8 @@ final class RosterTeacher
             $id = (int) $class['id'];
             $userId = self::lockChild($call, $db, $id, mayLack: true);
             self::renew($call, $db, $id, $userId, Roster::length($db, $id));
-            return ['code' => Codes::show($class['join_code']), 'card' => self::card($call->app, self::rows($db, $id, $userId)[0] ?? throw ApiError::of('not_found'))];
+            return ['code' => Codes::show($class['join_code']), 'card' => self::card($call->app, self::rows($db, $id, $userId)[0] ?? throw ApiError::of('not_found')),
+                'linked' => GoogleLinkTeacher::linkOf($db, $userId)];
         }));
     }
 
@@ -107,7 +108,7 @@ final class RosterTeacher
             foreach (self::lockAll($db, $id, array_column(self::everyone($db, $id), 'user_id')) as $userId) {
                 self::renew($call, $db, $id, $userId, $length);
             }
-            return ['code' => Codes::show($class['join_code']), 'cards' => array_map(fn (array $r): array => self::card($call->app, $r), self::rows($db, $id))];
+            return ['code' => Codes::show($class['join_code']), 'linked' => GoogleLinkTeacher::linkedIn($db, $id), 'cards' => array_map(fn (array $r): array => self::card($call->app, $r), self::rows($db, $id))];
         }));
     }
 

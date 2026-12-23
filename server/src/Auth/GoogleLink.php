@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Auth;
 
-use SnowDay\Classes\{ClassError, Enrollments, Work};
+use SnowDay\Classes\{ClassError, Enrollments, JoinCalls, Work};
 use SnowDay\Core\{ApiError, App, Call, Db, Response};
 
 /**
@@ -25,10 +25,15 @@ final class GoogleLink
         $db = $call->app->db;
         $me = $call->caller->userId;
         $google = $db->one('SELECT google_sub FROM users WHERE id = ?', [$me])['google_sub'] !== null;
-        $row = $db->one("SELECT asked_at, expires_at, google_name FROM google_links WHERE user_id = ? AND state = 'pending' AND expires_at > ?", [$me, Work::now()]);
+        $row = $db->one("SELECT asked_at, expires_at, google_name, google_sub FROM google_links WHERE user_id = ? AND state = 'pending' AND expires_at > ?", [$me, Work::now()]);
         return Response::json(['google' => $google,
-            'waiting' => $row === null ? null : ['asked_at' => Work::ms($row['asked_at']), 'expires_at' => Work::ms($row['expires_at']), 'google_name' => $row['google_name']],
+            'waiting' => $row === null ? null : self::forChild($db, $row),
             'can_ask' => !$google && $row === null && $call->app->config->googleClientId !== null && Enrollments::current($db, $me) !== null]);
+    }
+
+    private static function forChild(Db $db, array $row): array
+    {
+        return ['asked_at' => Work::ms($row['asked_at']), 'expires_at' => Work::ms($row['expires_at']), 'google_name' => $row['google_name'], 'own_player' => EmptyPlayer::state($db, $row['google_sub'])];
     }
 
     public static function ask(Call $call): Response
@@ -75,15 +80,14 @@ final class GoogleLink
             self::tidy($call->app->db);
             $row = Work::run($call->app->db, fn (Db $db): array => self::write($call, $db, $who, $childId, $classId));
         } catch (ApiError $e) {
-            if (in_array($e->errorCode, ['google_taken', 'google_not_for_players'], true)) {
+            if (in_array($e->errorCode, ['google_taken', 'google_not_for_players', 'google_has_player'], true)) {
                 self::audit($call, 'google_link.blocked', $classId ?? (int) (Enrollments::current($call->app->db, $childId)['id'] ?? 0), $childId, ['why' => $e->errorCode]);
             }
             $e->headers += $used;
             throw $e;
         }
         return Response::json(['state' => 'waiting'] + ($classId === null
-            ? ['asked_at' => Work::ms($row['asked_at']), 'expires_at' => Work::ms($row['expires_at']), 'google_name' => $row['google_name']]
-            : ['request' => GoogleLinkTeacher::show($row)]), 202, $used);
+            ? self::forChild($call->app->db, $row) : ['request' => GoogleLinkTeacher::show($call->app->db, $row)]), 202, $used);
     }
 
     /** Holds the child's row: whoever changes the child's class, pictures or link holds it too. */
@@ -109,13 +113,14 @@ final class GoogleLink
         if ($db->one('SELECT user_id FROM google_links WHERE user_id = ?', [$childId]) !== null) {
             throw GoogleLinkError::of('link_waiting');
         }
+        // An empty player of the Google account's own is no reason to refuse: the teacher is asked about it with the yes.
         $why = self::problem($call->app, $who);
         if ($why !== null) {
-            throw GoogleLinkError::of($why);
+            throw self::no($why);
         }
         $row = ['user_id' => $childId, 'public_id' => Accounts::publicId(), 'state' => 'pending', 'started' => $classId === null ? 'child' : 'teacher', 'google_sub' => $who->sub,
-            'email_hmac' => $who->fingerprint, 'email_domain' => $who->domain, 'hd' => $who->hd, 'google_name' => $who->nameSource === 'google' ? $who->name : null,
-            'google_account' => self::kind($call, $who), 'asked_at' => $now, 'expires_at' => gmdate('Y-m-d H:i:s', time() + self::DAYS * 86400)];
+            'email_hmac' => $who->fingerprint, 'email_domain' => $who->domain, 'hd' => $who->hd, 'google_name' => $who->nameSource === 'google' && !$who->nameIsMail ? $who->name : null,
+            'google_account' => self::kind($call, $who, $class), 'asked_at' => $now, 'expires_at' => gmdate('Y-m-d H:i:s', time() + self::DAYS * 86400)];
         try {
             $db->run('INSERT INTO google_links (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')', array_values($row));
         } catch (\PDOException $e) {
@@ -127,14 +132,19 @@ final class GoogleLink
 
     /**
      * Why this Google account may not become a child's, or null. Asked when the child asks and again with the yes. "Taken" does not say
-     * by whom, nor whether that account is a child's, a grown-up's, waiting, denied or paused.
+     * by whom: a grown-up's, waiting, denied, paused or closed. Only a player in use is told apart, because a child who began on the front
+     * page has to understand it; whoever holds the Google account could see that by signing in.
+     *
+     * The owner's rules are asked with the address in hand, when the child asks. The address is not kept (D32), so with the yes they are
+     * asked again only where no pattern has a say: a new staff ending still counts, and a student told by a pattern is not judged blind.
      */
     public static function problem(App $app, Identity $who): ?string
     {
         $db = $app->db;
         $now = Work::now();
+        $own = EmptyPlayer::of($db, $who->sub);
         // An adult's address counts too, whatever its Google id: two accounts must not share it.
-        if ($db->one('SELECT id FROM users WHERE google_sub = ?', [$who->sub]) !== null
+        if (($own !== null && ($own['role'] !== 'student' || $own['status'] !== 'active'))
             || $db->one("SELECT id FROM users WHERE email_hmac = ? AND role <> 'student' LIMIT 1", [$who->fingerprint]) !== null) {
             return 'google_taken';
         }
@@ -149,37 +159,67 @@ final class GoogleLink
             $isAdults = $isAdults || $db->one("SELECT id FROM domain_rules WHERE domain = ? AND outcome = 'staff' AND local_pattern IS NULL LIMIT 1", [substr((string) strrchr($who->email, '@'), 1)]) !== null;
         }
         // "staff", whatever kind of it the owner's rules know, and "blocked".
-        $rule = (string) (new Accounts($app, ''))->rule($who);
-        return $isAdults || str_starts_with($rule, 'staff') || $rule === 'blocked' ? 'google_not_for_players' : null;
+        $accounts = new Accounts($app, '');
+        $rule = $who->email === '' && $accounts->needsAddress($who) ? '' : (string) $accounts->rule($who);
+        if ($isAdults || str_starts_with($rule, 'staff') || $rule === 'blocked') {
+            return 'google_not_for_players';
+        }
+        return $own !== null && !EmptyPlayer::isEmpty($db, (int) $own['id']) ? 'google_has_player' : null;
     }
 
-    /** What the teacher is told in place of the address: a student ending of a school, another school or company, or anybody's own account. */
-    private static function kind(Call $call, Identity $who): string
+    /** The refusal, with what a screen needs to say what happened and what to do. */
+    public static function no(string $why): ApiError
     {
-        if ((new Accounts($call->app, $call->request->ip))->rule($who) === 'student' || ($who->hd !== null && preg_match('/(^|\.)students?(\.|$)/D', $who->domain ?? '') === 1)) {
-            return 'student';
-        }
-        return $who->hd !== null ? 'school' : 'personal';
+        return GoogleLinkError::of($why, $why === 'google_has_player' ? ['own_player' => 'used', 'what_to_do' => 'ask_teacher'] : []);
     }
 
     /**
-     * At the sign-in: this Google account waits for a teacher's yes. Signing in now would make it an account of its own, and then it
-     * could never be added to the child.
+     * What the teacher is told in place of the address: "student" only when the owner's rules say so, or when it is a student ending inside
+     * this class's own school. "student" in some other Workspace's name proves nothing: anybody can buy one, so that is "school"
+     * (any school or company), and "personal" is anybody's own account.
+     */
+    private static function kind(Call $call, Identity $who, int $classId): string
+    {
+        $says = (new Accounts($call->app, $call->request->ip))->studentBy($who);
+        if ($says === 'domain') {
+            $school = $call->app->db->one('SELECT COALESCE(c.org_hd, t.hd) AS hd FROM classes c JOIN users t ON t.id = c.owner_user_id WHERE c.id = ?', [$classId])['hd'] ?? null;
+            $says = JoinCalls::sameSchool($who->hd, $school) ? $says : null;
+        }
+        return $says !== null ? 'student' : ($who->hd !== null ? 'school' : 'personal');
+    }
+
+    /**
+     * At the sign-in: this Google account waits for a teacher's yes. Signing in now would make it an account of its own, which would be in
+     * the way. Only while there is a teacher who can answer: the child must be in a class.
      */
     public static function holdBack(App $app, Identity $who): void
     {
-        if ($app->db->one("SELECT l.user_id FROM google_links l LEFT JOIN users u ON u.google_sub = l.google_sub
+        if ($app->db->one("SELECT l.user_id FROM google_links l JOIN enrollments e ON e.live_user = l.user_id LEFT JOIN users u ON u.google_sub = l.google_sub
             WHERE l.google_sub = ? AND l.state = 'pending' AND l.expires_at > ? AND u.id IS NULL", [$who->sub, Work::now()]) !== null) {
             throw GoogleLinkError::of('google_waiting');
         }
     }
 
-    /** Requests that ran out keep nothing of the Google account. The nightly job calls this too; here a few go at a time, one by one. */
-    public static function tidy(Db $db, int $most = 20): int
+    /** Nobody is there to answer any more: the child was taken out, or the class was archived. For Enrollments::end(), which holds the child's row. */
+    public static function close(Db $db, int $userId, int $classId): void
     {
+        if ($db->run("DELETE FROM google_links WHERE user_id = ? AND state = 'pending'", [$userId]) === 1) {
+            $db->run("INSERT INTO audit_log (actor_id, actor_role, action, class_id, target_type, target_id, created_at) VALUES (NULL, 'system', 'google_link.closed', ?, 'user', ?, ?)",
+                [$classId, $userId, Work::now()]);
+        }
+    }
+
+    /**
+     * Requests that ran out, or whose child is in no class, keep nothing of the Google account. Owner\WaitingCleanup calls this every
+     * night; when somebody asks, a few go at a time. One by one, by key, so nobody waits long.
+     */
+    public static function tidy(Db $db, int $most = 20, ?int $now = null): int
+    {
+        $now = gmdate('Y-m-d H:i:s', $now ?? time());
+        $due = "state = 'pending' AND (expires_at <= ? OR NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.live_user = google_links.user_id))";
         $gone = 0;
-        foreach ($db->all("SELECT user_id FROM google_links WHERE state = 'pending' AND expires_at <= ? LIMIT $most", [$now = Work::now()]) as $old) {
-            $gone += $db->run("DELETE FROM google_links WHERE user_id = ? AND state = 'pending' AND expires_at <= ?", [$old['user_id'], $now]);
+        foreach ($db->all("SELECT user_id FROM google_links WHERE $due LIMIT $most", [$now]) as $old) {
+            $gone += $db->run("DELETE FROM google_links WHERE user_id = ? AND $due", [$old['user_id'], $now]);
         }
         return $gone;
     }

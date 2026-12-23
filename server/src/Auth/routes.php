@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use SnowDay\Auth\{GoogleLink, GoogleLinkTeacher, Me, Roster, RosterTeacher, SignIn, TestSignIn};
+use SnowDay\Auth\{EmptyPlayer, GoogleLink, GoogleLinkTeacher, Me, Roster, RosterTeacher, SignIn, TestSignIn};
 use SnowDay\Core\Route;
 
 $child = '/teacher/classes/{cid}/students/{sid}';
@@ -41,5 +41,6 @@ return [
     new Route('POST', '/owner/google-links/{request}/approve', 'owner!', [GoogleLinkTeacher::class, 'ownerApprove'], $any, maxBody: 1024),
     new Route('POST', '/owner/google-links/{request}/refuse', 'owner!', [GoogleLinkTeacher::class, 'ownerRefuse'], $any, maxBody: 1024),
     new Route('DELETE', '/owner/google-links/{uid}', 'owner!', [GoogleLinkTeacher::class, 'ownerUndo'], $any, maxBody: 1024),
+    new Route('POST', '/owner/users/{uid}/remove-empty', 'owner!', [EmptyPlayer::class, 'ownerRemove'], $any, maxBody: 1024),
     ...TestSignIn::routes(),                 // POST /auth/test, on a developer's computer only
 ];
