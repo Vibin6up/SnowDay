@@ -174,7 +174,7 @@ BOT = r"""(function(){
   if(g==='fishing'){const h=SD_FISH_TEST,p=h.state&&h.state.phase;if(p==='choose'&&t-qAt>think)h.pick(w);if(p==='bite'){if(!s.b)s.b=t;else if(t-s.b>.6){h.reel();s.b=0}}else s.b=0;
    if(p==='gold'){if(!s.g)s.g=t;else if(t-s.g>1.2)h.pick('gold')}else s.g=0}
   // composing: a change to the tune every o.note seconds; a child in a hurry picks the fastest speed
-  if(g==='studio'&&o.note&&SD_STUDIO_TEST.state.phase==='compose'){if(!s.nt){s.nt=t;s.tn=0;if(o.fast)SD_STUDIO_TEST.api.setBpm(136)}else if(t-s.nt>o.note){s.nt=t;s.tn++;SD_STUDIO_TEST.api.toggle(s.tn%5,s.tn%8)}}
+  if(g==='studio'&&o.note&&(SD_STUDIO_TEST.state||{}).phase==='compose'){if(!s.nt){s.nt=t;s.tn=0;if(o.fast)SD_STUDIO_TEST.api.setBpm(136)}else if(t-s.nt>o.note){s.nt=t;s.tn++;SD_STUDIO_TEST.api.toggle(s.tn%5,s.tn%8)}}
   if(g==='snowball'&&o.ready!=null&&t-s.t0>o.ready&&SD_SNOW_TEST.state&&SD_SNOW_TEST.state.phase==='build'&&!s.rdy){s.rdy=1;SD_SNOW_TEST.api.ready()}
   if(g==='snowman'){const h=SD_SNOWMAN_TEST;
    if(h.phase==='roll'){if(!s.roll)s.roll=t+o.roll;if(t>s.roll){if(h.nballs()>=(o.fast?2:3))h.endRoll();else h.stack([.95,.75,.6][h.nballs()]);s.roll=t+o.roll}}
@@ -562,6 +562,7 @@ def main():
         tmp.cleanup()
 
     print("\n" + ("PASS" if not fails else "FAIL"))
+    fails = list(dict.fromkeys(fails))
     for f in fails[:40]: print("  -", f)
     sys.exit(1 if fails else 0)
 
