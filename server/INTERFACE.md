@@ -46,21 +46,21 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `POST /auth/logout` | any | `{}` | `204`. The page then also calls Google's `disableAutoSelect()` |
 | `POST /auth/logout-all` | any | `{}` | `204`; ends the sessions on every device |
 | `GET /me` | any | | `{user: {id, role, approval, display_name, needs_code, email?}, notice, class: {id, name} or null, csrf, session: {expires_at, idle_expires_at, elevated_until}, flags}` |
-| `POST /me/class/join` | any | `{code, confirm_move?, i_am_student?}` | `200 {state: "joined", class: {id, name, room_number}, config_rev, needs_house}` or `202 {state: "waiting", class}`. See "Classes" |
+| `POST /me/class/join` | any | `{code, confirm_move?, i_am_student?}`; `confirm_move` is the token of the question | `200 {state: "joined", class: {id, name, room_number}, config_rev, needs_house}` or `202 {state: "waiting", class}`. See "Classes" |
 | `PATCH /me` | student | `{grade}`, 1 to 5: the one grade question of a child with no class | As `GET /me`. `409 grade_locked` once it was answered or after any class, `403 needs_class_code` |
 | `GET /teacher/classes` | teacher, parent, owner | | `{classes: [class], may_create, limit, used}`. An adult who waits for approval gets `may_create: false` and no classes. Archived classes are in the list |
 | `POST /teacher/classes` | approved | `{name, grade}` and anything `PATCH` takes | `201` the class. `409 class_limit_reached` |
 | `GET /teacher/classes/{cid}` | class staff | | The class and `turned_away: {wrong_school, class_full}`: children in the last 30 days |
 | `PATCH /teacher/classes/{cid}` | class, not a viewer | Any of the fields marked * below | The class |
 | `POST /teacher/classes/{cid}/regenerate-code` | class, not a viewer | `{}` | `{code}`. The old code stops at once; nobody leaves |
-| `POST /teacher/classes/{cid}/archive` | class owner | `{}` | The class, now without a code or children |
+| `POST /teacher/classes/{cid}/archive` | class owner | `{}` | The class, now without a code or children. Requests wait, and nobody can answer them until it is back |
 | `POST /teacher/classes/{cid}/restore` | class owner | `{}` | The class with a new code. `409 restore_window_passed`, `class_limit_reached` |
 | `DELETE /teacher/classes/{cid}` | class owner | `{confirm}`: the class name, typed exactly | `202 {deleted: true, finished}`; for good. `409 archive_first` |
 | `GET /teacher/classes/{cid}/students` | class staff | `?status=active` (default), `pending`, `removed`, `left`, `all` | `{students: [student]}` |
 | `PATCH /teacher/classes/{cid}/students/{sid}` | class, not a viewer | `{display_name?, appearance_grade?}`; grade `null` = as the class | `{student}`. `409 not_in_class` |
-| `POST /teacher/classes/{cid}/students/{sid}/admit` | class, not a viewer | `{}` | `{student}`. `409 class_full`, `in_another_class` |
+| `POST /teacher/classes/{cid}/students/{sid}/admit` | class, not a viewer | `{}` | `{student}`. `409 class_full`, `in_another_class`, `code_needed`, `request_expired`. See "Who may do what" |
 | `POST /teacher/classes/{cid}/students/{sid}/remove` | class, not a viewer | `{}` | `{student}`. Also the "no" to a request. `409 not_in_class` |
-| `POST /teacher/classes/{cid}/students/{sid}/move` | class, not a viewer | `{to_class}`, another class of the caller | `{student}`, as in the new class. `409 class_full`, `not_in_class` |
+| `POST /teacher/classes/{cid}/students/{sid}/move` | class, not a viewer | `{to_class}`, another class of the caller | `{student}`, as in the new class. `409 class_full`, `not_in_class`, `403 owner_must_move` |
 | `POST /auth/test` | none | `{google_id, keep?}`, such as `seed-teacher-1` | As a sign-in. **Local copy only**: elsewhere the address does not exist. See below |
 
 ## Signing in
@@ -138,13 +138,16 @@ fetch('/api/v1/auth/test', {method: 'POST', headers: {'Content-Type': 'applicati
 **class**: `{id, name*, grade*, room_number*, status: "active"/"archived", my_role: "owner"/"coteacher"/"viewer", code, students, waiting, school, join_mode*, domain_lock*,
 login_mode*, max_students*, student_session_days*, lots_per_neighborhood*, presence_cap*, move_cooldown_min*, allow_guest*, keep_next_year*, tz*, school_year,
 created_at, archived_at, restore_until}`. `PATCH` changes the ones marked *; any other name is refused (`invalid`).
-- `name`: 40 letters, numbers, spaces and `. ' - &`, through the name filter. `room_number`: up to 8 letters and numbers, or null (the sign says "Room 12 Lodge", D24).
+- `name`: 40 letters, numbers, spaces and `. ' - &`, through the name filter, which also reads `sh1t`, `sh-it` and `f u c k`.
+  `room_number`: up to 8 letters and numbers, same filter, or null (the sign says "Room 12 Lodge", D24).
 - `code` is shown as `KTM-4R7`, null when archived. The page makes the link itself: `/?join=KTM-4R7`.
 - `join_mode`: `open`, `approve` (children wait for a yes), `locked`. `domain_lock`: `org` (only `school`, the teacher's Google school) or `any`. It starts as
-  `org`, or as `any` for parents and for a Google account without a school. A school name and one inside it are the same school: `student.school.example` and `school.example`.
+  `org`, or as `any` for parents and for a Google account without a school. A class of `school.example` also takes `student.school.example`
+  and every other name inside it, never a name above it (`k12.in.us` is not in `msd.k12.in.us`).
 - `max_students` 1 to 60 (40), `lots_per_neighborhood` 1 to 30 (D15), `presence_cap` 1 to 30, `move_cooldown_min` 0 to 1440, `student_session_days` 0 to 30 (0 = one school day).
 - A new `grade` moves the class's three grades with it, except one that was set apart. Children's own settings stay.
-- `restore_until` is a day, `2027-01-31`: 30 days after archiving. Restoring brings back the children who are in no other class.
+- `restore_until` is a day, `2027-01-31`: 30 days after archiving. Restoring brings back the children that this archiving sent out,
+  except those who are in another class by then.
 
 **student**: `{id, display_name, name_made_up, login: "google"/"roster", status, joined_at, ended_at, end_reason, last_active_day, coins, appearance_grade, q_grade: {math, ela}, overrides}`.
 `name_made_up`: Google gave no usable name, so the teacher should type one. `overrides` lists what is set for this child alone. For a child who is not `active` here, coins,
@@ -160,15 +163,23 @@ Send what was typed; capitals, spaces and the dash do not matter. The signs are 
 | `404 code_not_found` | Wrong, archived, deleted, or the teacher is paused: the same reply for all |
 | `403 wrong_school`, `409 class_full`, `403 joining_locked` | As they say |
 | `403 removed` | The teacher took this child out, or said no |
-| `409 confirm_move` | The child is in another class (D11). `error.fields` has the two names, `{from, to}`. Ask, then send again with `confirm_move: true`. Also asked before waiting |
-| `403 not_a_student` | A grown-up's account. While its `approval` is `pending`, offer "I'm a student, I have a class code" and send `i_am_student: true`: the account becomes a student's, its address is deleted, and the reply also has `me` with a new `csrf`. In the pilot only for a school with a `student` rule (`domain_blocked`) |
+| `409 confirm_move` | The child is in another class (D11). `error.fields` is `{from, to, token}`: the two class names, and the "yes". Ask, then send the code again with `confirm_move: token`. The token is good once, for 10 minutes, for this child and these two classes; with any other value the question comes again. Also asked before waiting |
+| `403 not_a_student` | A grown-up's account. While its `approval` is `pending`, offer "I'm a student, I have a class code" and send `i_am_student: true`: the account becomes a student's, its address is deleted, and the reply also has `me` with a new `csrf`. The owner's `domain_rules` decide as at sign-in: `staff` or `blocked` for this address is refused (`domain_blocked`), and in the pilot it must be `student` |
 | `429 slow_down` | Five wrong codes in 15 minutes or 20 in a day, per account; or a fourth move in a day. Right codes do not count |
 
 Joining gives the child the class's grades. The child is never told one, and `PATCH /me` is closed from then on, also after leaving. A teacher's `appearance_grade` for one
 child holds until that child comes in by code again (D60).
 
+### Who may do what
+- **Viewer**: looks. **Co-teacher**: everything but archive, restore and delete. **Owner**: everything.
+- **Moving** a child needs edit rights in both classes, the child in the first one now, and the *owner of the first class* on the staff of the new one (owner or co-teacher). So a
+  co-teacher moves children between classes they share with the owner, never into a class of their own (`owner_must_move`).
+- **Admitting** works for a request (`pending`) and for a child this class's teacher removed. A child who moved away, or was elsewhere when the class was restored, comes back only
+  with the code (`code_needed`), whatever happened to them since. A removed child who is in another class now is only unblocked: they become `left`, and the code works again.
+- **A request** lasts 14 days (`join_request_days` in the private config). After that it is not listed or counted and cannot be admitted (`request_expired`); the child may ask again.
+
 ### For the packages that build on this
 - Whoever puts a child in a class or takes one out (P-07, P-17, P-19) does it with `Enrollments::enter()` and `end()` inside `Work::run()`, which says in what order to lock.
 - `Classes\Purge::run($db, $classId, $seconds)` deletes a class marked `deleted` and can be stopped and started. The nightly job (P-15) calls it for every class still marked so,
-  and marks archived ones whose `purge_after` has passed.
+  and marks archived ones whose `purge_after` has passed. It also removes `app_kv` rows `move.%` older than 10 minutes.
 - A teacher's question grades and other settings per child are P-08's, at addresses of their own.

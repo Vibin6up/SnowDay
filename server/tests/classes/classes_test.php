@@ -27,7 +27,8 @@ ok(!str_contains($r['text'], '"' . $s->idOf($a) . '"') && !isset($a['owner_user_
 $s->flag('default_lots', '15');
 same(15, ($b = $make($t, ['tz' => 'America/Chicago', 'domain_lock' => 'any'])['json'])['lots_per_neighborhood'], 'lots follow the site default (D15)');
 same(['America/Chicago', 'any'], [$b['tz'], $b['domain_lock']], 'another zone, open to any school');
-foreach (['no name' => ['name' => ''], 'a long name' => ['name' => str_repeat('a', 41)], 'a rude name' => ['name' => 'Shit Room'], 'markup' => ['name' => '<b>Room</b>'], 'only dots' => ['name' => '...'],
+foreach (['no name' => ['name' => ''], 'a long name' => ['name' => str_repeat('a', 41)], 'a rude name' => ['name' => 'Shit Room'], 'rude in bits' => ['name' => 'f u c k'], 'rude with numbers' => ['name' => 'Class of sh1t'], 'rude with a dash' => ['name' => 'sh-it'], 'rude in two' => ['name' => 'sh it'],
+    'a rude room in numbers' => ['room_number' => 'P00P'], 'a rude room in bits' => ['room_number' => 's h-i t'], 'an unseen letter' => ['name' => "Ro\u{3164}om"], 'markup' => ['name' => '<b>Room</b>'], 'only dots' => ['name' => '...'],
     'an emoji' => ['name' => "Room \u{1F600}"], 'hidden signs' => ['name' => "Ro\u{200B}om"], 'grade 6' => ['grade' => 6], 'grade "3"' => ['grade' => '3'], 'a zone that is none' => ['tz' => 'Mars/Base'], 'a list as zone' => ['tz' => ['UTC']],
     'a long room' => ['room_number' => '123456789'], 'a rude room' => ['room_number' => 'POOP'], 'a room with signs' => ['room_number' => '1<2'], 'a word nobody knows' => ['owner_user_id' => 1], 'too many children' => ['max_students' => 61]] as $what => $wrong) {
     $r = $make($t, $wrong);
@@ -35,7 +36,12 @@ foreach (['no name' => ['name' => ''], 'a long name' => ['name' => str_repeat('a
 }
 $home = $s->person('home', 'parent', ['hd' => null, 'email_domain' => 'gmail.com']);
 same('any', $make($home)['json']['domain_lock'], "a parent's class is open to any school");
-same(422, $make($home, ['domain_lock' => 'org'])['status'], 'and without a school there is nothing to lock to');
+$own = $make($home)['json'];
+same([422, 422], [$make($home, ['domain_lock' => 'org'])['status'], $home->call('PATCH', "/teacher/classes/{$own['id']}", ['domain_lock' => 'org'])['status']], 'and without a school there is nothing to lock to');
+same('any', $make($s->person('mum', 'parent'))['json']['domain_lock'], 'also for a parent with a school account');
+foreach (['Kids Who Read', 'K-5 STEM', '1st Period', 'Room 455', 'Open Island', 'Ms. Do It All', '10-12 A'] as $good) {
+    same($good, ClassCalls::className($good), "a good name: $good");
+}
 same(["Fr\u{E9}d\u{E9}ric's Room", null], [ClassCalls::className("Fr\u{E9}d\u{E9}ric's Room"), ClassCalls::className("a\u{300}\u{300}\u{300}\u{300}")], 'accents, but no towers of them');
 
 echo "- who may make one\n";
@@ -44,6 +50,8 @@ same([403, 'forbidden'], said($make($waiting)), 'a teacher who waits for approva
 same([200, [], false], [($r = $waiting->call('GET', '/teacher/classes'))['status'], $r['json']['classes'], $r['json']['may_create']], 'but may ask, and is told');
 $s->run("UPDATE users SET approval = 'approved' WHERE google_sub = 'seed-tc-waiting'");
 same(201, $make($waiting)['status'], 'approved: yes, at once');
+$s->run("UPDATE users SET approval = 'revoked' WHERE google_sub = 'seed-tc-waiting'");
+same([[], 403], [$waiting->call('GET', '/teacher/classes')['json']['classes'], $make($waiting)['status']], 'approval taken back: no classes shown, none made');
 
 echo "- ten at most\n";
 $ten = $s->person('ten', 'teacher');
@@ -109,16 +117,27 @@ same(['id', 'display_name', 'name_made_up', 'login', 'status', 'joined_at', 'end
     'a roster row: no email, no Google id');
 
 echo "- a child who left belongs to another teacher\n";
-$kid->call('POST', '/me/class/join', ['code' => $xc['code'], 'confirm_move' => true]);
+$s->run("UPDATE users SET last_active_day = '2026-12-01' WHERE google_sub = 'seed-tc-kid'");
+same('2026-12-01', array_column($t->call('GET', "$at/students")['json']['students'], 'last_active_day', 'id')[$sid('kid')], 'while in: with the last day');
+move($kid, $xc['code']);
+same([null, null], [($gone = array_column($t->call('GET', "$at/students?status=left")['json']['students'], null, 'id')[$sid('kid')])['last_active_day'], $gone['coins']], 'gone: without it');
 same($xc['id'], $kid->call('GET', '/me')['json']['class']['id'], 'the child has moved');
-same([[409, 'not_in_class'], [409, 'not_in_class'], [409, 'in_another_class'], [409, 'not_in_class']], [said($t->call('PATCH', $one('kid'), ['display_name' => 'Gone'])), said($t->call('POST', $one('kid') . '/remove', [])),
+same([[409, 'not_in_class'], [409, 'not_in_class'], [409, 'code_needed'], [409, 'not_in_class']], [said($t->call('PATCH', $one('kid'), ['display_name' => 'Gone'])), said($t->call('POST', $one('kid') . '/remove', [])),
     said($t->call('POST', $one('kid') . '/admit', [])), said($t->call('POST', $one('kid') . '/move', ['to_class' => $b['id']]))], 'the old teacher cannot rename, remove, take back or move them');
 same(['Maya', $xc['id']], [$s->user('kid')['display_name'], $kid->call('GET', '/me')['json']['class']['id']], 'nothing changed');
 $t->call('POST', $one('late') . '/remove', []);
 $late->call('POST', '/me/class/join', ['code' => $xc['code']]);
 same([200, 'left'], [($r = $t->call('POST', $one('late') . '/admit', []))['status'], $r['json']['student']['status']], 'admitting a removed child who is elsewhere only lifts the block');
 same($xc['id'], $late->call('GET', '/me')['json']['class']['id'], 'the child stays where they are');
-same([200, 'joined'], said($late->call('POST', '/me/class/join', ['code' => $new, 'confirm_move' => true])), 'and can come back with the code');
+same([409, 'in_another_class'], said($t->call('POST', $one('late') . '/admit', [])), 'asking again does not fetch them');
+same([200, 'joined'], said(move($late, $new)), 'and can come back with the code');
+$closed = $s->person('closed');
+$closed->call('POST', '/me/class/join', ['code' => $new]);
+$seen = fn () => in_array($sid('closed'), array_column($t->call('GET', "$at/students?status=all")['json']['students'], 'id'), true);
+$was = $seen();
+$s->run("UPDATE users SET status = 'deleted' WHERE google_sub = 'seed-tc-closed'");
+same([true, false], [$was, $seen()], 'a deleted account is in no list');
+$s->run("DELETE FROM users WHERE google_sub = 'seed-tc-closed'");
 
 echo "- between two classes of one teacher\n";
 $r = $t->call('POST', $one('late') . '/move', ['to_class' => $b['id']]);
@@ -160,10 +179,17 @@ $staff = fn (string $role) => $s->run('INSERT INTO class_staff (class_id, user_i
 $staff('viewer');
 same([200, 200, 403, 403, 403], [$ten->call('GET', $at)['status'], $ten->call('GET', "$at/students")['status'], $ten->call('PATCH', $at, ['name' => 'No'])['status'], $ten->call('POST', "$at/regenerate-code", [])['status'],
     $ten->call('POST', $one('late') . '/remove', [])['status']], 'a viewer only looks');
+same([403, 403, 403], [$ten->call('PATCH', $one('late'), ['display_name' => 'Nope'])['status'], $ten->call('POST', $one('late') . '/admit', [])['status'], $ten->call('POST', $one('late') . '/move', ['to_class' => $b['id']])['status']], 'and renames, admits and moves nobody');
 same(404, $t->call('POST', $one('late') . '/move', ['to_class' => $xc['id']])['status'], 'and a teacher cannot push a child into a class that is not theirs');
 $staff('coteacher');
 same([200, 403, 403, 403], [$ten->call('PATCH', $at, ['name' => 'Fir Room'])['status'], $ten->call('POST', "$at/archive", [])['status'], $ten->call('POST', "$at/restore", [])['status'], $ten->call('DELETE', $at, ['confirm' => 'Fir Room'])['status']],
     'a co-teacher edits, but does not archive or delete');
+$tens = $ten->call('GET', '/teacher/classes')['json']['classes'];
+$tens = array_values(array_filter($tens, fn ($c) => $c['my_role'] === 'owner' && $c['status'] === 'active'))[0];
+same([403, 'owner_must_move'], said($ten->call('POST', $one('late') . '/move', ['to_class' => $tens['id']])), "nor takes a child into a class that is theirs alone");
+same($a['id'], $late->call('GET', '/me')['json']['class']['id'], 'the child stayed');
+$s->run("INSERT INTO class_staff (class_id, user_id, staff_role, added_at) VALUES (?, ?, 'coteacher', UTC_TIMESTAMP())", [$s->idOf($b), $s->user('ten')['id']]);
+same([200, 200], [$ten->call('POST', $one('late') . '/move', ['to_class' => $b['id']])['status'], $t->call('POST', $back, ['to_class' => $a['id']])['status']], "between two of the owner's classes that they share: yes");
 
 echo "- archive and restore\n";
 $stay = $s->person('stay');
@@ -171,9 +197,16 @@ $stay->call('POST', '/me/class/join', ['code' => $new]);
 $t->call('PATCH', $at, ['join_mode' => 'approve']);
 $ask = $s->person('ask');
 $ask->call('POST', '/me/class/join', ['code' => $new]);
+// A member until an earlier archiving, elsewhere when the class came back, and now only asking.
+$once = $s->person('once');
+$s->run("INSERT INTO enrollments (class_id, user_id, status, joined_at, ended_at, end_reason) VALUES (?, ?, 'left', '2026-09-01 12:00:00', '2026-10-01 12:00:00', 'class_archived')", [$s->idOf($a), $s->user('once')['id']]);
+same([409, 'code_needed'], said($t->call('POST', $one('once') . '/admit', [])), 'who did not come back with an earlier restore needs the code');
+$once->call('POST', '/me/class/join', ['code' => $new]);
+$left = $s->person('left');
+$s->run("INSERT INTO enrollments (class_id, user_id, status, joined_at, ended_at, end_reason) VALUES (?, ?, 'left', '2026-09-01 12:00:00', '2026-10-01 12:00:00', 'class_archived')", [$s->idOf($a), $s->user('left')['id']]);
 same([409, 'archive_first'], said($t->call('DELETE', $at, ['confirm' => 'Fir Room'])), 'a running class is not deleted');
 $r = $t->call('POST', "$at/archive", []);
-same([200, 'archived', null, 0, 0], [$r['status'], $r['json']['status'], $r['json']['code'], $r['json']['students'], $r['json']['waiting']], 'archived: no code, no children, no requests');
+same([200, 'archived', null, 0, 2], [$r['status'], $r['json']['status'], $r['json']['code'], $r['json']['students'], $r['json']['waiting']], 'archived: no code and no children; the two requests wait');
 same((new DateTimeImmutable('now', new DateTimeZone('America/New_York')))->modify('+30 days')->format('Y-m-d'), $r['json']['restore_until'], 'for 30 days');
 same([null, 4, 1, 'class_archived'], [$stay->call('GET', '/me')['json']['class'], ($u = $s->user('stay'))['self_grade'], $u['frozen_q_math'], $s->enrollment($a, 'stay')['end_reason']], 'the children keep the grades they had');
 same([409, 409, 409, 409], [$t->call('PATCH', $at, ['name' => 'Y'])['status'], $t->call('POST', "$at/regenerate-code", [])['status'], $t->call('POST', $one('stay') . '/admit', [])['status'], $t->call('POST', "$at/archive", [])['status']], 'nothing changes in an archived class');
@@ -183,6 +216,7 @@ same([409, 'restore_window_passed'], said($t->call('POST', "$at/restore", [])), 
 $s->run('UPDATE classes SET purge_after = ? WHERE id = ?', [$r['json']['restore_until'], $s->idOf($a)]);
 $r = $t->call('POST', "$at/restore", []);
 same([200, 'active', 1, true], [$r['status'], $r['json']['status'], $r['json']['students'], !in_array($r['json']['code'], [null, $new], true)], 'back with a new code and the child who has no other class');
+same(['pending', 'pending', 'left', 0, 0], [$s->enrollment($a, 'ask')['status'], $s->enrollment($a, 'once')['status'], $s->enrollment($a, 'left')['status'], $s->live('once'), $s->live('left')], 'who only asked still only asks, and who left before stays out');
 same([$a['id'], $xc['id']], [$stay->call('GET', '/me')['json']['class']['id'], $late->call('GET', '/me')['json']['class']['id']], 'who went elsewhere stays there');
 
 echo "- delete\n";

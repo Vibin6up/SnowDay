@@ -10,7 +10,14 @@ final class Enrollments
 {
     public static function find(Db $db, int $classId, int $userId): ?array
     {
-        return $db->one('SELECT status, ended_at FROM enrollments WHERE class_id = ? AND user_id = ?', [$classId, $userId]);
+        return $db->one('SELECT status, joined_at, ended_at, end_reason FROM enrollments WHERE class_id = ? AND user_id = ?', [$classId, $userId]);
+    }
+
+    /** A request the teacher did not answer in time (config "join_request_days", 14 when it is not set) counts as never made. */
+    public static function requestsSince(\SnowDay\Core\PrivateConfig $config): string
+    {
+        $days = $config->get('join_request_days');
+        return gmdate('Y-m-d H:i:s', time() - (is_int($days) && $days > 0 ? $days : 14) * 86400);
     }
 
     /** The class this child is in now, or null. A pending request does not count. */
@@ -68,9 +75,9 @@ final class Enrollments
     }
 
     /** The child leaves. Coins, things and the player's save stay with the child; the class's settings for them stop counting. */
-    public static function end(Db $db, int $classId, int $userId, string $status, string $reason, int $by): void
+    public static function end(Db $db, int $classId, int $userId, string $status, string $reason, int $by, ?string $now = null): void
     {
-        $now = Work::now();
+        $now ??= Work::now();
         $was = self::find($db, $classId, $userId)['status'] ?? '';
         $db->run('UPDATE enrollments SET status = ?, ended_at = ?, ended_by = ?, end_reason = ? WHERE class_id = ? AND user_id = ?',
             [$status, $now, $by, $reason, $classId, $userId]);

@@ -18,7 +18,9 @@ final class RosterCalls
         if (!in_array($status, ['active', 'pending', 'removed', 'left', 'all'], true)) {
             throw ApiError::of('invalid', null, ['status' => 'Pick one of the choices.']);
         }
-        return Response::json(['students' => self::rows($call->app->db, (int) $call->class['id'], $status === 'all' ? '' : 'AND e.status = ?', $status === 'all' ? [] : [$status])]);
+        return Response::json(['students' => self::rows($call->app->db, (int) $call->class['id'],
+            "AND (e.status <> 'pending' OR e.joined_at > ?)" . ($status === 'all' ? '' : ' AND e.status = ?'),
+            [Enrollments::requestsSince($call->app->config), ...($status === 'all' ? [] : [$status])])]);
     }
 
     /** Rename (D4), and the looks-like grade (D60). Question grades are P-08's. */
@@ -53,7 +55,7 @@ final class RosterCalls
         });
     }
 
-    /** Let in a child who asked, or take back one who left or was removed. */
+    /** Let in a child who asked, or take back one whom this class's teacher had removed. */
     public static function admit(Call $call): Response
     {
         return self::act($call, function (Db $db, int $classId, int $userId, string $status, array $class, array $user) use ($call): void {
@@ -62,6 +64,14 @@ final class RosterCalls
             }
             if ($user['status'] === 'deleted') {
                 throw ApiError::of('not_found');
+            }
+            $row = Enrollments::find($db, $classId, $userId);
+            if ($status === 'pending' && $row['joined_at'] <= Enrollments::requestsSince($call->app->config)) {
+                throw ClassError::of('request_expired');
+            }
+            // Who went away by their own choice, or was elsewhere when the class came back, returns with the code and not otherwise.
+            if ($status === 'left' && $row['end_reason'] !== 'teacher_removed') {
+                throw ClassError::of('code_needed');
             }
             $now = Enrollments::current($db, $userId);
             if ($now !== null && $status === 'removed') {
@@ -100,7 +110,10 @@ final class RosterCalls
         });
     }
 
-    /** To another class of the same teacher. The answer is the child's row in the new class. */
+    /**
+     * To another class the caller may edit. The owner of the class the child leaves must be able to edit the new one too: so a
+     * co-teacher may move children between classes they share with the owner, but not into a class of their own.
+     */
     public static function move(Call $call): Response
     {
         $f = $call->fields();
@@ -124,6 +137,10 @@ final class RosterCalls
             Work::lockUser($db, $userId);
             if ((Enrollments::find($db, $fromId, $userId)['status'] ?? '') !== 'active') {
                 throw ClassError::of('not_in_class');
+            }
+            if ($db->one("SELECT user_id FROM class_staff WHERE class_id = ? AND user_id = ? AND staff_role IN ('owner', 'coteacher')",
+                [$toId, $class[$fromId]['owner_user_id']]) === null) {
+                throw ClassError::of('owner_must_move');
             }
             if (Enrollments::isFull($db, $class[$toId])) {
                 throw ClassError::of('class_full');

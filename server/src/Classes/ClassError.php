@@ -22,6 +22,9 @@ final class ClassError
         'archive_first' => [409, 'Archive this class before you delete it.'],
         'restore_window_passed' => [409, 'This class was archived too long ago to bring back.'],
         'not_in_class' => [409, 'This student is not in your class now.'],
+        'code_needed' => [409, 'This student left your class. They can come back by entering your class code.'],
+        'request_expired' => [409, 'This student asked too long ago. Have them enter your class code again.'],
+        'owner_must_move' => [403, "Only the owner of this class can move a student there."],
         'in_another_class' => [409, 'This student is in another class now. They can come back by entering your class code.'],
     ];
 
@@ -31,9 +34,9 @@ final class ClassError
         return new ApiError($status, $code, $message);
     }
 
-    /** D11: the question before a move. Both names go along in "fields", for the two big buttons. */
-    public static function confirmMove(string $from, string $to): ApiError
+    /** D11: the question before a move. Both names go along in "fields", for the two big buttons, and $token is the "yes". */
+    public static function confirmMove(string $from, string $to, string $token): ApiError
     {
-        return new ApiError(409, 'confirm_move', "Move from $from to $to? Your house and your class settings will change.", null, ['from' => $from, 'to' => $to]);
+        return new ApiError(409, 'confirm_move', "Move from $from to $to? Your house and your class settings will change.", null, ['from' => $from, 'to' => $to, 'token' => $token]);
     }
 }

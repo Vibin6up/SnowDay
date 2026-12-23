@@ -48,6 +48,7 @@ final class School
         $a->exec("DELETE FROM sessions WHERE id > $this->lastSession");
         $a->exec("DELETE FROM audit_log WHERE id > $this->lastAudit");
         $a->exec("DELETE FROM rate_limits WHERE bucket LIKE 'join:%' OR bucket LIKE 'class_move:%'");
+        $a->exec("DELETE FROM app_kv WHERE k LIKE 'move.%'");
     }
 
     public function flag(string $name, string $v): void
@@ -130,6 +131,13 @@ final class School
         } while ($running);
         return array_map(fn ($c) => ['status' => curl_getinfo($c, CURLINFO_RESPONSE_CODE), 'json' => json_decode((string) curl_multi_getcontent($c), true)], $all);
     }
+}
+
+/** Enters a code and says yes to the question when it comes. */
+function move(Browser $b, string $code): array
+{
+    $r = $b->call('POST', '/me/class/join', ['code' => $code]);
+    return isset($r['json']['error']['fields']['token']) ? $b->call('POST', '/me/class/join', ['code' => $code, 'confirm_move' => $r['json']['error']['fields']['token']]) : $r;
 }
 
 /** [status, code or state] */

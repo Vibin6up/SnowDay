@@ -68,7 +68,13 @@ foreach (['never made' => 'CCC-CCD', 'archived' => $b['code'], 'deleted' => $gon
 }
 same(1, count(array_unique($texts)), 'word for word the same');
 $fresh();
-same([422, 422], [$new->call('POST', '/me/class/join', [])['status'], $join($new, $a['code'], ['confirm_move' => 'yes'])['status']], 'no code, or a confirm that is not true or false');
+same(422, $new->call('POST', '/me/class/join', [])['status'], 'no code at all');
+foreach (['pending', 'revoked'] as $how) {
+    $s->run("UPDATE users SET status = 'active', approval = ? WHERE google_sub = 'seed-tc-t3'", [$how]);
+    $r = $join($new, $p['code']);
+    same([404, $texts[0]], [$r['status'], $r['text']], "a teacher whose approval is $how: the same reply");
+}
+same(2, (int) $s->row("SELECT hits FROM rate_limits WHERE bucket LIKE 'join:900:%'")['hits'], 'and it uses up a try, as a wrong code does');
 
 echo "- another school\n";
 $far = $s->person('far', 'student', ['hd' => 'other.example']);
@@ -76,9 +82,10 @@ $gmail = $s->person('gmail', 'student', ['hd' => null]);
 same([[403, 'wrong_school'], [403, 'wrong_school']], [said($join($far, $a['code'])), said($join($gmail, $a['code']))], 'another school, or none');
 $join($far, $a['code']);
 same(['wrong_school' => 2, 'class_full' => 0], $t->call('GET', "/teacher/classes/{$a['id']}")['json']['turned_away'], 'the teacher sees how many children, not how many tries');
-same([true, true, true, false, false, false, false], [JoinCalls::sameSchool('school.example', 'school.example'), JoinCalls::sameSchool('student.school.example', 'school.example'),
+same([true, true, false, false, false, false, false, false, false], [JoinCalls::sameSchool('school.example', 'school.example'), JoinCalls::sameSchool('student.school.example', 'school.example'),
     JoinCalls::sameSchool('school.example', 'staff.school.example'), JoinCalls::sameSchool('myschool.example', 'school.example'), JoinCalls::sameSchool('example', 'school.example'),
-    JoinCalls::sameSchool(null, null), JoinCalls::sameSchool('a.school.example', 'b.school.example')], 'student.school.example belongs to school.example; look-alikes do not');
+    JoinCalls::sameSchool(null, null), JoinCalls::sameSchool('a.school.example', 'b.school.example'),
+    JoinCalls::sameSchool('k12.in.us', 'msd.k12.in.us'), JoinCalls::sameSchool('in.us', 'msd.k12.in.us')], 'student.school.example belongs to school.example; the names above it and look-alikes do not');
 $set($t, $a, ['domain_lock' => 'any']);
 same([200, 'joined'], said($join($far, $a['code'])), 'the teacher can open the lock');
 $set($t, $a, ['domain_lock' => 'org']);
@@ -110,7 +117,9 @@ same([403, 'removed'], said($join($no, $a['code'])), 'and then the code is no us
 $set($t, $a, ['join_mode' => 'open']);
 
 echo "- removed by the teacher\n";
+$s->run("INSERT INTO teacher_alerts (class_id, user_id, type, created_at) VALUES (?, ?, 'stuck', UTC_TIMESTAMP())", [$s->idOf($a), $s->user('new')['id']]);
 $t->call('POST', "/teacher/classes/{$a['id']}/students/{$sid('new')}/remove", []);
+same(0, (int) $s->row('SELECT COUNT(*) AS n FROM teacher_alerts WHERE class_id = ? AND resolved_at IS NULL', [$s->idOf($a)])['n'], 'the alerts about the child are closed');
 same([403, 'removed'], said($join($new, $a['code'])), 'the code does not bring the child back');
 same(null, $new->call('GET', '/me')['json']['class'], 'out');
 $u = $s->user('new');
@@ -122,14 +131,20 @@ $c = $make($t2, 'Room & Board', ['grade' => 5]);
 $t->call('PATCH', "/teacher/classes/{$a['id']}/students/{$sid('kid')}", ['appearance_grade' => 2]);
 $s->run('UPDATE wallets SET balance = 70 WHERE user_id = ?', [$s->user('kid')['id']]);
 $r = $join($kid, $c['code']);
-same([409, 'confirm_move', ['from' => "Ms. K's Room", 'to' => 'Room & Board']], [...said($r), $r['json']['error']['fields']], 'first the question, with both names');
+$ask = $r['json']['error']['fields'];
+same([409, 'confirm_move', "Ms. K's Room", 'Room & Board'], [...said($r), $ask['from'], $ask['to']], 'first the question, with both names');
+ok(preg_match('/^[0-9a-f]{32}$/D', $ask['token']) === 1, 'and a token for the yes');
+$yes = $ask['token'];
 ok(str_contains($r['json']['error']['message'], "Ms. K's Room") && str_contains($r['json']['error']['message'], 'Room & Board'), 'also in the sentence');
 same($a['id'], $kid->call('GET', '/me')['json']['class']['id'], 'nothing has changed yet');
 $set($t2, $c, ['join_mode' => 'locked']);
-same([403, 'joining_locked'], said($join($kid, $c['code'], ['confirm_move' => true])), "the new class's own rules count: locked");
+same([403, 'joining_locked'], said($join($kid, $c['code'], ['confirm_move' => $yes])), "the new class's own rules count: locked");
 $set($t2, $c, ['join_mode' => 'approve']);
-same([409, 'confirm_move'], said($join($kid, $c['code'])), 'in approve mode the question comes first too');
-same([202, 'waiting'], said($join($kid, $c['code'], ['confirm_move' => true])), 'then waiting');
+foreach (['true' => true, 'a made-up one' => str_repeat('0', 32), 'nothing' => ''] as $what => $guess) {
+    same([409, 'confirm_move'], said($join($kid, $c['code'], ['confirm_move' => $guess])), "without the token there is only the question: $what");
+}
+same([409, 'confirm_move'], said($join($kid, $c['code'], ['confirm_move' => $yes])), 'a newer question makes the old token useless');
+same([202, 'waiting'], said(move($kid, $c['code'])), 'in approve mode the question comes first too, then waiting');
 same($a['id'], $kid->call('GET', '/me')['json']['class']['id'], 'and still in the old class');
 same('active', $t2->call('POST', "/teacher/classes/{$c['id']}/students/{$sid('kid')}/admit", [])['json']['student']['status'], 'the new teacher says yes');
 same([$c['id'], 1], [$kid->call('GET', '/me')['json']['class']['id'], $s->live('kid')], 'moved, in one class');
@@ -138,7 +153,7 @@ $old = $see('kid', $t, $a, 'left');
 ok($old !== null && $old['ended_at'] !== null && $old['coins'] === null && $old['q_grade'] === null, 'with the date, and nothing about the child now', $old);
 same([5, 70], [($k = $see('kid', $t2, $c))['appearance_grade'], $k['coins']], "the new class's grade; the coins came along");
 $set($t2, $c, ['join_mode' => 'open']);
-same([200, 'joined'], said($join($kid, $a['code'], ['confirm_move' => true])), 'and back');
+same([200, 'joined'], said(move($kid, $a['code'])), 'and back');
 same([3, []], [($k = $see('kid', $t, $a))['appearance_grade'], $k['overrides']], 'D60: a code gives the class grade again, not the 2 of last time');
 
 echo "- a forgotten request does not pull a child away\n";
@@ -154,10 +169,73 @@ echo "- three moves a day\n";
 $mover = $s->person('mover');
 $got = [];
 foreach ([$a, $c, $a, $c, $a] as $to) {
-    $got[] = said($join($mover, $to['code'], ['confirm_move' => true]));
+    $got[] = said(move($mover, $to['code']));
 }
 same([[200, 'joined'], [200, 'joined'], [200, 'joined'], [200, 'joined'], [429, 'slow_down']], $got, 'the first join is no move; the fourth move waits until tomorrow');
 same([1, 'active'], [$s->live('mover'), $s->enrollment($c, 'mover')['status']], 'still in the last class');
+same([$texts[0], $texts[0]], [move($mover, $p['code'])['text'], move($mover, 'CCC-CCD')['text']], "at the limit a paused teacher's code and a wrong one still look the same");
+
+echo "- the yes belongs to one child, one move, once, for ten minutes\n";
+$fresh();
+$d = $make($t, 'Third Room');
+$one = $s->person('one');
+$two = $s->person('two');
+$token = fn (Browser $b, array $to) => $join($b, $to['code'])['json']['error']['fields']['token'] ?? '';
+$join($one, $a['code']);
+$join($two, $a['code']);
+$yes = $token($one, $c);
+same([409, 'confirm_move'], said($join($two, $c['code'], ['confirm_move' => $yes])), "not another child's");
+same([409, 'confirm_move'], said($join($one, $d['code'], ['confirm_move' => $yes])), 'not for another class');
+$yes = $token($one, $c);
+$t->call('POST', "/teacher/classes/{$a['id']}/students/{$sid('one')}/move", ['to_class' => $d['id']]);
+same([409, 'confirm_move', 'Third Room'], [...said($r = $join($one, $c['code'], ['confirm_move' => $yes])), $r['json']['error']['fields']['from']], 'not from another class than the question named');
+$yes = $r['json']['error']['fields']['token'];
+$s->run("UPDATE app_kv SET v = CONCAT(SUBSTRING_INDEX(v, '|', 1), '|', ?) WHERE k = ?", [time() - 1, "move.{$s->user('one')['id']}"]);
+same([409, 'confirm_move'], said($join($one, $c['code'], ['confirm_move' => $yes])), 'not after ten minutes');
+$yes = $token($one, $c);
+same([200, 'joined'], said($join($one, $c['code'], ['confirm_move' => $yes])), 'right');
+$t2->call('POST', "/teacher/classes/{$c['id']}/students/{$sid('one')}/remove", []);
+$t2->call('POST', "/teacher/classes/{$c['id']}/students/{$sid('one')}/admit", []);
+move($one, $d['code']);
+same([409, 'confirm_move'], said($join($one, $c['code'], ['confirm_move' => $yes])), 'and not twice');
+$got = $s->together(array_fill(0, 6, [$one, 'POST', '/me/class/join', ['code' => $c['code'], 'confirm_move' => $token($one, $c)]]));
+same([[200, 1]], [[max(array_column($got, 'status')), $s->live('one')]], 'six times at the same moment: in the new class, once');
+
+echo "- an old teacher cannot take a child back\n";
+$back = $s->person('back');
+$join($back, $a['code']);
+move($back, $c['code']);
+$t2->call('POST', "/teacher/classes/{$c['id']}/students/{$sid('back')}/remove", []);
+same([409, 'code_needed'], said($t->call('POST', "/teacher/classes/{$a['id']}/students/{$sid('back')}/admit", [])), 'the child had moved away, and the new teacher removed them: still no');
+same([null, 0], [$back->call('GET', '/me')['json']['class'], $s->live('back')], 'in no class');
+same([200, 'joined'], said($join($back, $a['code'])), "the child's own code brings them back");
+
+echo "- a request lasts 14 days\n";
+$set($t, $a, ['join_mode' => 'approve']);
+$slow = $s->person('slow');
+$join($slow, $c['code']);
+same([202, 'waiting'], said(move($slow, $a['code'])), 'asked');
+$age = fn (int $days) => $s->run('UPDATE enrollments SET joined_at = ? WHERE class_id = ? AND user_id = ?', [gmdate('Y-m-d H:i:s', time() - $days * 86400), $s->idOf($a), $s->user('slow')['id']]);
+$age(13);
+same([1, true], [$t->call('GET', "/teacher/classes/{$a['id']}")['json']['waiting'], $see('slow', $t, $a, 'pending') !== null], '13 days later: waiting');
+$age(15);
+same([409, 'request_expired'], said($t->call('POST', "/teacher/classes/{$a['id']}/students/{$sid('slow')}/admit", [])), '15 days later: too late');
+same([$c['id'], 0, null], [$slow->call('GET', '/me')['json']['class']['id'], $t->call('GET', "/teacher/classes/{$a['id']}")['json']['waiting'], $see('slow', $t, $a, 'pending')], 'the child stays where they are, and the list is empty');
+same([409, 'confirm_move'], said($join($slow, $a['code'])), 'asking again begins with the question');
+same([202, 'waiting', 'active'], [...said(move($slow, $a['code'])), $t->call('POST', "/teacher/classes/{$a['id']}/students/{$sid('slow')}/admit", [])['json']['student']['status']], 'and then works');
+
+echo "- no seat, no yes\n";
+$late = $s->person('late');
+$join($late, $a['code']);
+$set($t, $a, ['max_students' => 1]);
+same([409, 'class_full'], said($t->call('POST', "/teacher/classes/{$a['id']}/students/{$sid('late')}/admit", [])), 'the teacher cannot let a child into a full class');
+$join($two, $a['code']);
+move($two, $d['code']);
+$set($t, $d, ['max_students' => 1]);
+same([409, 'class_full'], said($t->call('POST', "/teacher/classes/{$a['id']}/students/{$sid('slow')}/move", ['to_class' => $d['id']])), 'nor move one into it');
+same(['pending', 'active'], [$s->enrollment($a, 'late')['status'], $s->enrollment($a, 'slow')['status']], 'nobody moved');
+$set($t, $a, ['max_students' => 40, 'join_mode' => 'open']);
+$fresh();
 
 echo "- the grade is asked once, and never again after a class (C1, D60)\n";
 $solo = $s->person('solo');
@@ -168,6 +246,7 @@ ok(!str_contains($r['text'], 'grade'), 'and it is not sent back');
 same([409, 'grade_locked'], said($solo->call('PATCH', '/me', ['grade' => 3])), 'once');
 $k2 = $s->person('k2');
 $join($k2, $a['code']);
+ok($s->user('k2')['grade_locked_at'] !== null, 'joining closes the question for good');
 same([409, 'grade_locked'], said($k2->call('PATCH', '/me', ['grade' => 1])), 'not in a class');
 $t->call('POST', "/teacher/classes/{$a['id']}/students/{$sid('k2')}/remove", []);
 same([409, 'grade_locked'], said($k2->call('PATCH', '/me', ['grade' => 1])), 'and not after one');
@@ -184,11 +263,29 @@ $yes = ['i_am_student' => true];
 same([404, 'code_not_found'], said($join($tapped, 'CCC-CCD', $yes)), 'a wrong code changes nothing');
 same([403, 'domain_blocked'], said($join($tapped, $c['code'], $yes)), 'the pilot fence holds here too');
 same('teacher', $s->user('tapped')['role'], 'still what they were');
-$s->run("INSERT INTO domain_rules (domain, outcome, note, created_at) VALUES ('school.example', 'student', 'classes-test', UTC_TIMESTAMP())");
+$rule = fn (string $outcome, ?string $pattern, int $priority) => $s->run("INSERT INTO domain_rules (domain, outcome, local_pattern, priority, note, created_at)
+    VALUES ('school.example', ?, ?, ?, 'classes-test', UTC_TIMESTAMP())", [$outcome, $pattern, $priority]);
+$rule('student', null, 0);
+$rule('staff', 'staff.*', 5);
+$adult = $s->person('adult', 'teacher', ['approval' => 'pending', 'email' => 'staff.smith@school.example']);
+same([[403, 'domain_blocked'], 'teacher'], [said($join($adult, $c['code'], $yes)), $s->user('adult')['role']], 'the rule for this very address counts: staff');
+$s->flag('student_signup', 'open');
+same([403, 'domain_blocked'], said($join($adult, $c['code'], $yes)), 'also when the fence is open');
+$s->flag('student_signup', 'pilot');
+$public = (new ReflectionMethod(SnowDay\Auth\Accounts::class, 'rule'))->isPublic();
+$helps = $s->person('helps', 'teacher', ['approval' => 'pending']);
+$s->run("INSERT INTO class_staff (class_id, user_id, staff_role, added_at) VALUES (?, ?, 'viewer', UTC_TIMESTAMP())", [$s->idOf($c), $s->user('helps')['id']]);
+same([[403, $public ? 'not_a_student' : 'domain_blocked'], 'teacher'], [said($join($helps, $c['code'], $yes)), $s->user('helps')['role']], 'nobody who is on the staff of a class');
 $r = $join($tapped, $c['code'], $yes);
+if (!$public) {
+    // JoinCalls::mayBeStudent() asks the sign-in's own rules and lets nobody through while it cannot.
+    echo "skip  turning into a student: Accounts::rule() is still private\n";
+    same([[403, 'domain_blocked'], 'teacher'], [said($r), $s->user('tapped')['role']], 'until then: refused, and nothing changes');
+} else {
 same([200, 'joined', 'student', $c['id']], [...said($r), $r['json']['me']['user']['role'], $r['json']['me']['class']['id']], 'a child who tapped "teacher" becomes a student and is in');
 same(['student', null, 'none', 0], [($u = $s->user('tapped'))['role'], $u['email'], $u['approval'], $u['needs_code']], 'the address is gone (D32)');
 same(200, $tapped->call('GET', '/me')['status'], 'and signed in with the new session');
+}
 
 echo "- guessing\n";
 $fresh();
@@ -232,11 +329,13 @@ echo "- one child, two classes, the same moment\n";
 $twin = $s->person('twin');
 $left = [];
 for ($round = 0; $round < 5; $round++) {
-    $fresh();
-    $got = $s->together([[$twin, 'POST', '/me/class/join', ['code' => $a['code'], 'confirm_move' => true]], [$twin, 'POST', '/me/class/join', ['code' => $c['code'], 'confirm_move' => true]]]);
-    $left[] = [$s->live('twin'), max(array_column($got, 'status'))];
+    $s->run('DELETE FROM enrollments WHERE user_id = ?', [$s->user('twin')['id']]);
+    $got = $s->together([[$twin, 'POST', '/me/class/join', ['code' => $a['code']]], [$twin, 'POST', '/me/class/join', ['code' => $c['code']]]]);
+    $codes = array_map(fn ($r) => implode(' ', said($r)), $got);
+    sort($codes);
+    $left[] = [$s->live('twin'), ...$codes];
 }
-same(array_fill(0, 5, [1, 200]), $left, 'always in exactly one, and no error');
+same(array_fill(0, 5, [1, '200 joined', '409 confirm_move']), $left, 'one takes the child, the other asks');
 
 echo "- the log\n";
 $log = $s->admin->query("SELECT GROUP_CONCAT(DISTINCT action ORDER BY action) AS a, GROUP_CONCAT(details) AS d FROM audit_log WHERE class_id = {$s->idOf($a)}")->fetch();

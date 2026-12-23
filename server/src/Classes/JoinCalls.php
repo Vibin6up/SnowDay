@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Classes;
 
-use SnowDay\Auth\{Accounts, AuthError, Me, SignIn};
+use SnowDay\Auth\{Accounts, AuthError, Identity, Me, SignIn};
 use SnowDay\Core\{ApiError, Call, Response};
 
 /** What a player does about classes: enter a code (PLAT-33), and pick a grade once while there is no class (PLAT-32). */
@@ -16,7 +16,7 @@ final class JoinCalls
         $who = $limits->user($me);
         $f = $call->fields();
         $code = Codes::tidy($f->text('code', 40));
-        $sure = self::yes($call, $f, 'confirm_move');
+        $token = is_string($call->body['confirm_move'] ?? null) ? $call->body['confirm_move'] : '';     // anything else is no "yes": the question comes
         $child = self::yes($call, $f, 'i_am_student');
         $f->done();
 
@@ -33,19 +33,16 @@ final class JoinCalls
         if ($class === null) {
             throw ClassError::of('code_not_found');
         }
-        $moving = false;
         try {
             if (!$isStudent) {
                 self::becomeStudent($call, $code);
-            } elseif ($sure && ($now = Enrollments::current($call->app->db, $me)) !== null && $now['id'] !== $class['id']) {
-                $limits->hit('class_move', $who);           // three moves a day
-                $moving = true;
             }
-            $done = Work::run($call->app->db, fn () => self::enter($call, $code, $sure));
+            $reply = Work::run($call->app->db, fn () => self::enter($call, $code, $token));
+            if (isset($reply['ask'])) {
+                [$from, $to] = $reply['ask'];
+                throw ClassError::confirmMove($from['name'], $to['name'], MoveToken::make($call->app->db, $me, (int) $from['id'], (int) $to['id']));
+            }
         } catch (ApiError $e) {
-            if ($moving) {
-                $limits->refund('class_move', $who);
-            }
             if ($e->errorCode !== 'code_not_found') {
                 $limits->refund('join', $who);
             }
@@ -53,11 +50,6 @@ final class JoinCalls
             throw $e;
         }
         $limits->refund('join', $who);
-        if ($moving && !$done['moved']) {
-            $limits->refund('class_move', $who);
-        }
-
-        $reply = $done['reply'];
         $headers = [];
         if (!$isStudent) {
             // The old session was a grown-up's and has ended with the role.
@@ -70,9 +62,9 @@ final class JoinCalls
 
     /**
      * One try, inside the transaction: every row of PLAT-33's table, then the change. With $look nothing is changed.
-     * @return array{reply: array<string,mixed>, moved: bool}
+     * @return array<string,mixed> the reply, or {ask: [the old class, the new one]} when the child must say yes first
      */
-    private static function enter(Call $call, string $code, bool $sure, bool $look = false): array
+    private static function enter(Call $call, string $code, string $token, bool $look = false): array
     {
         $db = $call->app->db;
         $class = $db->one("SELECT * FROM classes WHERE join_code = ? AND status = 'active' FOR UPDATE", [$code]) ?? throw ClassError::of('code_not_found');
@@ -90,7 +82,7 @@ final class JoinCalls
         $row = Enrollments::find($db, $classId, $me);
         $status = $row['status'] ?? '';
         if ($status === 'active') {
-            return ['reply' => self::joined($call, $class), 'moved' => false];
+            return self::joined($call, $class);
         }
         if ($status === 'removed') {
             throw ClassError::of('removed');
@@ -98,8 +90,8 @@ final class JoinCalls
         if ($class['domain_lock'] === 'org' && !self::sameSchool($user['hd'], $class['org_hd'])) {
             throw ClassError::of('wrong_school');
         }
-        $waiting = ['reply' => ['state' => 'waiting', 'class' => self::classOf($class)], 'moved' => false];
-        if ($status === 'pending' && $class['join_mode'] !== 'open') {
+        $waiting = ['state' => 'waiting', 'class' => self::classOf($class)];
+        if ($status === 'pending' && $class['join_mode'] !== 'open' && $row['joined_at'] > Enrollments::requestsSince($call->app->config)) {
             return $waiting;
         }
         if ($class['join_mode'] === 'locked') {
@@ -110,11 +102,16 @@ final class JoinCalls
         }
         // Asked in "approve" mode as well: the teacher's yes will move the child later, without another question.
         $old = Enrollments::current($db, $me);
-        if ($old !== null && !$sure) {
-            throw ClassError::confirmMove($old['name'], $class['name']);
+        if ($old !== null && !MoveToken::spend($db, $token, $me, (int) $old['id'], $classId)) {
+            return ['ask' => [$old, $class]];
         }
         if ($look) {
             return $waiting;
+        }
+        if ($old !== null && $class['join_mode'] === 'open') {
+            // Three moves a day. Counted inside the transaction on purpose: the count stays only when the move does, and the
+            // limit speaks last, so that it tells nothing about a code.
+            $call->app->limits->hit('class_move', $call->app->limits->user($me));
         }
         Enrollments::forceClassLook($db, $classId, $me);
         if ($class['join_mode'] === 'approve') {
@@ -127,7 +124,7 @@ final class JoinCalls
         if ($from !== null) {
             Work::audit($call, 'class.moved_out', $from, 'user', $me);
         }
-        return ['reply' => self::joined($call, $class), 'moved' => $from !== null];
+        return self::joined($call, $class);
     }
 
     /** Checks everything first, so that a refused code leaves the account as it was. */
@@ -135,29 +132,42 @@ final class JoinCalls
     {
         $db = $call->app->db;
         $me = $call->caller->userId;
-        Work::run($db, fn () => self::enter($call, $code, false, look: true));
-        // The pilot fence (INTERFACE.md) also stands here: this makes a new student account.
-        if ($call->app->flags->get('student_signup') !== 'open' && $db->one("SELECT r.id FROM users u JOIN domain_rules r
-            ON r.domain IN (u.email_domain, u.hd) WHERE u.id = ? AND r.outcome = 'student' LIMIT 1", [$me]) === null) {
+        Work::run($db, fn () => self::enter($call, $code, '', look: true));
+        $accounts = new Accounts($call->app, $call->request->ip);
+        if (!self::mayBeStudent($call, $accounts)) {
             throw AuthError::of('domain_blocked');
         }
         if ($db->one('SELECT id FROM classes WHERE owner_user_id = ? LIMIT 1', [$me]) !== null
             || $db->one('SELECT class_id FROM class_staff WHERE user_id = ? LIMIT 1', [$me]) !== null) {
             throw ClassError::of('not_a_student');
         }
-        (new Accounts($call->app, $call->request->ip))->becomeStudent($me, 'code', 1);
+        $accounts->becomeStudent($me, 'code', 1);
+    }
+
+    /**
+     * This makes a new student account, so the owner's rules decide as they do at sign-in: the first rule that fits the address
+     * counts. In the pilot it must say "student" (the fence, INTERFACE.md); later "staff" and "blocked" still say no.
+     */
+    private static function mayBeStudent(Call $call, Accounts $accounts): bool
+    {
+        // Accounts::rule() is the one place that reads the rules. While it is private nobody can be let through here.
+        if (!is_callable([$accounts, 'rule'])) {
+            return false;
+        }
+        $u = $call->app->db->one('SELECT google_sub, email, email_hmac, email_domain, hd, display_name, name_source FROM users WHERE id = ?', [$call->caller->userId]);
+        $says = $accounts->rule(Identity::fromArray(['sub' => $u['google_sub'], 'fp' => bin2hex((string) $u['email_hmac']), 'domain' => $u['email_domain'],
+            'hd' => $u['hd'], 'name' => $u['display_name'], 'name_source' => $u['name_source']], (string) $u['email']));
+        return $says === 'student' || ($says === null && $call->app->flags->get('student_signup') === 'open');
     }
 
     /**
      * Is the child's Google school the class's school? Districts often put students one name down (student.school.example), so
-     * a name and one inside it count as the same: whoever runs school.example also hands out what stands before it.
+     * names inside the class's own count too: whoever runs school.example hands those out. Never the other way round, or
+     * everybody in k12.in.us would be in every school below it.
      */
     public static function sameSchool(?string $child, ?string $class): bool
     {
-        if ($child === null || $class === null || !str_contains($child, '.') || !str_contains($class, '.')) {
-            return false;
-        }
-        return $child === $class || str_ends_with($child, ".$class") || str_ends_with($class, ".$child");
+        return $child !== null && $class !== null && str_contains($class, '.') && ($child === $class || str_ends_with($child, ".$class"));
     }
 
     /** The class page tells the teacher how many were turned away. One line a day for each child. */
