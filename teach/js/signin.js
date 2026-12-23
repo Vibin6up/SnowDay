@@ -11,10 +11,11 @@ export function after(reply, onRole) {
   return undefined;
 }
 
-/** Google's button. On a developer's own computer, where no Google is set up, the seeded test accounts instead. */
-export function SignInBox({ onRole }) {
+/** Google's button. On a developer's own computer, where no Google is set up, the seeded test accounts instead.
+    The owner's page starts with another test account, and has no "Keep me signed in": the server never keeps the owner. */
+export function SignInBox({ onRole, tester = "seed-teacher-1", mayStay = true }) {
   const [stay, setStay] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false), [draw, setDraw] = useState(0);
-  const [test, setTest] = useState("seed-teacher-1"), place = useRef(), keep = useRef(false);
+  const [test, setTest] = useState(tester), place = useRef(), keep = useRef(false);
   keep.current = stay;
   const client = S.boot && S.boot.google_client_id, local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 
@@ -46,7 +47,7 @@ export function SignInBox({ onRole }) {
       <${Field} label="Test account" hint="Only on a developer's computer" value=${test} onInput=${setTest} spellcheck="false" autocomplete="off" />
       <${Button} type="submit" kind="main" busy=${busy}>Sign in</${Button}></form>`}
     ${!local && !client && html`<p class="note">Google sign-in is not set up here yet. Please try again later.</p>`}
-    <label class="tick"><input type="checkbox" checked=${stay} onChange=${(e) => setStay(e.currentTarget.checked)} /><span>Keep me signed in on this computer<small>Leave this off on a shared computer.</small></span></label>
+    ${mayStay && html`<label class="tick"><input type="checkbox" checked=${stay} onChange=${(e) => setStay(e.currentTarget.checked)} /><span>Keep me signed in on this computer<small>Leave this off on a shared computer.</small></span></label>`}
     ${error && html`<p class="error box" role="alert">${error}${client && html` <button type="button" class="link" onClick=${() => { setError(""); setDraw(draw + 1); }}>Show the button again</button>`}</p>`}</div>`;
 }
 let script = null;

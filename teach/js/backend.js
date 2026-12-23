@@ -89,7 +89,9 @@ export function createApi(backend, hooks) {
     setAll: (cid, body) => call("PATCH", at(cid) + "/settings", body),
     child: (cid, sid) => call("GET", at(cid, sid) + "/settings"),
     changeChild: (cid, sid, body) => call("PATCH", at(cid, sid) + "/settings", body),
-    clearChild: (cid, sid) => call("DELETE", at(cid, sid) + "/settings", {})
+    clearChild: (cid, sid) => call("DELETE", at(cid, sid) + "/settings", {}),
+    /** More named calls, kept in a file of their own (the owner's: owner-api.js). */
+    more: (make) => make(call)
   };
 }
 

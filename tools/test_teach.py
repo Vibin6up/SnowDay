@@ -284,7 +284,7 @@ def errors():
         p.restart("seed-p12-kidlost"); ok(p.sees("This page is for teachers"), "a child is sent on kindly"); p.shot("child-1366.png"); ok(p.wait("location.pathname==='/'", 12), "and lands in the game")
         p.restart(); p.wait("document.querySelector('.test-in')"); p.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
         ok(p.ev("parseFloat(getComputedStyle(document.querySelector('.btn')).transitionDuration)<.001"), "reduced motion is respected")
-        p.restart("seed-owner"); ok(p.sees("My classes"), "the owner gets the class pages"); p.press("Owner"); ok(p.sees("This page is being built"), "and the link to the owner's page")
+        p.restart("seed-owner"); ok(p.sees("My classes"), "the owner gets the class pages"); p.press("Owner"); ok(p.sees("Private page"), "and the link to the owner's page")
 
 STORES = """(async()=>({local:{...localStorage},session:{...sessionStorage},caches:await caches.keys(),idb:(await indexedDB.databases()).map(d=>d.name),sw:(await navigator.serviceWorker.getRegistrations()).length}))()"""
 def storage():

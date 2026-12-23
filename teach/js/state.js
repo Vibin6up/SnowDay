@@ -8,6 +8,7 @@ const EMPTY = {
   drafts: {},                                  // class id -> settings changed but not saved yet
   child: null,                                 // the private panel: { sid, data, error }
   big: null,                                   // the class whose code is on the projector ("Show big")
+  office: null,                                // what the owner's page knows (owner-office.js)
   undo: null, toasts: [], asking: null, idle: false,
   hides: 0, naps: 0                            // part of the screens' keys: a new number starts them afresh, with nothing left open
 };
@@ -33,9 +34,9 @@ export async function connect() {
   api = createApi(await pickBackend(), {
     online: (yes) => { if (S.online !== yes) set({ online: yes }); },
     // One question for all calls that were refused at the same time. A different person signing in must not send them.
-    signIn: () => {
+    signIn: (e) => {
       if (!S.me) return Promise.resolve(false);
-      if (!S.asking) { let done; const answer = new Promise((r) => { done = r; }); set({ asking: { done, answer } }); }
+      if (!S.asking) { let done; const answer = new Promise((r) => { done = r; }); set({ asking: { done, answer, why: e.code } }); }
       return S.asking.answer;
     },
     switched: (me) => { takeOver(me); toast("Another account signed in on this browser. This page now belongs to it.", { kind: "bad" }); }
