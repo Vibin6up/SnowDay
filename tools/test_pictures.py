@@ -88,8 +88,8 @@ class Page(T.Page):
         html = self.ev("document.documentElement.outerHTML"); said = self.ev(T.ALL + "(null)")
         found = [w for w in ("pic-art", "img/pictures", "pic-word", "login-card", "cards-paper", "data:image/svg") if w in html] + [s[:40] for s in said if len(w := re.findall(r"(?i)(?<![\w-])(cup of cocoa|shovel|" + "|".join(IDS) + r")(?![\w-])", s)) > 1 or w and re.fullmatch(r"\W*\d?\W*" + w[0] + r"\W*", s)]
         ok(not found, f"{where}: no picture and no name of one in the page {found or ''}")
-        if replies:
-            bad = [u for u, t in self.ev("__got") if re.search(r'"pictures"\s*:|"(' + "|".join(IDS) + ')"', t)]
+        if replies:                                    # "pictures": true in /google-links only says that a child has some
+            bad = [u for u, t in self.ev("__got") if re.search(r'"pictures"\s*:(?!\s*(?:true|false))|"(' + "|".join(IDS) + ')"', t)]
             ok(not bad and len(self.ev("__got")) > 2, f"{where}: none in the server's replies either {bad or ''}")
 
 KIDS28 = ["Rivera, Maya", "Maya Rivera", "Maya Ross", "Okafor, Sam", "Lee W.", "12. Aspen Dale", "José Núñez", "Zoë O'Brien", "Anne-Marie Smith", "\"Kit Kane\"", "Juniper Hall", "Rowan Ellis", "Birch Evans", "Hazel Frost",
