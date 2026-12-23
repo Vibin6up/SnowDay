@@ -63,6 +63,18 @@ final class AccountCalls
         return Response::json(['accounts' => array_map(self::show(...), $page), 'next' => count($rows) > self::PAGE ? end($page)['public_id'] : null]);
     }
 
+    /** Adults a staff ending approved (D88), the newest first, also those paused or denied since. "?after=" goes on from an id. */
+    public static function autoJoined(Call $call): Response
+    {
+        $after = $call->request->query['after'] ?? '';
+        [$more, $v] = is_string($after) && $after !== '' ? [' AND (j.joined_at < p.joined_at OR (j.joined_at = p.joined_at AND j.user_id < p.user_id))', [preg_match('/^[a-z0-9]{12}$/D', $after) ? $after : '']] : ['', []];
+        $from = $more === '' ? '' : ' JOIN (SELECT a.user_id, a.joined_at FROM auto_approvals a JOIN users o ON o.id = a.user_id WHERE o.public_id = ?) p';
+        $rows = $call->app->db->all(self::SELECT . "$from WHERE j.user_id IS NOT NULL AND u.role <> 'student' AND u.status <> 'deleted'$more ORDER BY j.joined_at DESC, j.user_id DESC LIMIT " . self::PAGE + 1, $v);
+        $page = array_slice($rows, 0, self::PAGE);
+        return Response::json(['accounts' => array_map(fn (array $u): array => self::show($u) + ['ending' => $u['joined_domain'], 'joined_at' => Work::ms($u['joined_at'])], $page),
+            'next' => count($rows) > self::PAGE ? end($page)['public_id'] : null]);
+    }
+
     public static function get(Call $call): Response
     {
         $db = $call->app->db;
@@ -73,17 +85,20 @@ final class AccountCalls
             fn (array $c): array => ['id' => $c['public_id'], 'name' => $c['name'], 'status' => $c['status'], 'staff_role' => $c['staff_role']], $classes)]);
     }
 
-    private const SELECT = "SELECT u.id, u.public_id, u.auth_type, u.role, u.approval, u.approved_via, u.approved_at, u.status, u.display_name, u.email, u.email_domain,
+    private const SELECT = "SELECT u.id, u.public_id, u.auth_type, u.role, u.approval, u.approved_via, u.approved_at, u.approved_by, u.status, u.display_name, u.email, u.email_domain,
         u.hd, u.class_limit, u.created_at, u.last_login_at, u.last_active_day, c.public_id AS class_id, c.name AS class_name,
-        (SELECT COUNT(*) FROM classes o WHERE o.owner_user_id = u.id AND o.status <> 'deleted') AS owned
-        FROM users u LEFT JOIN enrollments e ON e.live_user = u.id LEFT JOIN classes c ON c.id = e.class_id";
+        (SELECT COUNT(*) FROM classes o WHERE o.owner_user_id = u.id AND o.status <> 'deleted') AS owned,
+        j.user_id AS joined, j.domain AS joined_domain, j.joined_at
+        FROM users u LEFT JOIN auto_approvals j ON j.user_id = u.id LEFT JOIN enrollments e ON e.live_user = u.id LEFT JOIN classes c ON c.id = e.class_id";
 
     /** A student has no address to show: the database refuses to hold one. */
     private static function show(array $u): array
     {
         $adult = $u['role'] !== 'student';
         $approved = $adult && $u['approval'] === 'approved';
-        return ['id' => $u['public_id'], 'role' => $u['role'], 'approval' => $u['approval'], 'approved_via' => $approved ? $u['approved_via'] : null,
+        // Nobody's name on the approval: the ending did it. Once the owner approves by hand, it is the owner's.
+        $via = $u['joined'] !== null && $u['approved_via'] === 'owner' && $u['approved_by'] === null ? 'staff_ending' : $u['approved_via'];
+        return ['id' => $u['public_id'], 'role' => $u['role'], 'approval' => $u['approval'], 'approved_via' => $approved ? $via : null,
             'approved_at' => $approved ? Work::ms($u['approved_at']) : null, 'status' => $u['status'], 'display_name' => $u['display_name'],
             'email' => $adult ? $u['email'] : null, 'domain' => $u['email_domain'], 'workspace' => $u['hd'], 'login' => $u['auth_type'],
             'class' => $adult || $u['class_id'] === null ? null : ['id' => $u['class_id'], 'name' => $u['class_name']],
