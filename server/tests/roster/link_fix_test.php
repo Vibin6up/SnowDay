@@ -63,7 +63,7 @@ $request = fn (string $public) => array_column($t->call('GET', "$at/google-links
 
 echo "- the undo and a sign-in at the same moment\n";
 $m = $sit('Maya R.');
-$ghosts = $undone = 0;
+$ghosts = $undone = $made = 0;
 $uid = (int) $at_($mid)['id'];
 for ($round = 0; $round < 40; $round++) {
     $drop($mid);
@@ -71,7 +71,7 @@ for ($round = 0; $round < 40; $round++) {
     $m = $sit('Maya R.');
     $who = $person("race$round");
     $ask($m, $who);
-    $yes($mid);
+    $made += (int) ($yes($mid)['status'] === 200);
     $calls = [];
     for ($i = 0, $each = $round % 2 ? 7 : 1; $i < $each; $i++) {
         $b = new Browser($s->sites[$i % 4] . '/api/v1');
@@ -83,7 +83,7 @@ for ($round = 0; $round < 40; $round++) {
     $undone += (int) ($at_($mid)['google_sub'] === null);
     $ghosts += (int) $s->row('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND revoked_at IS NULL', [$uid])['n'];
 }
-same([40, 0], [$undone, $ghosts], 'forty undos with one and with seven sign-ins of the Google account beside them: no session of the child is left');
+same([40, 40, 0], [$made, $undone, $ghosts], 'forty undos with one and with seven sign-ins of the Google account beside them: no session of the child is left');
 
 echo "- a school that tells students by a pattern\n";
 $rule('mixed.example', 'student', '[0-9]+', 10);
