@@ -7,7 +7,7 @@ import { Icon, Loading, Safe, Toasts, Trouble, Welcome, html, lazy } from "./ui.
 
 // Each screen is fetched when it is first shown, so that the page opens fast.
 const SignIn = lazy(() => import("./signin.js").then((m) => m.SignIn));
-const SignInAgain = lazy(() => import("./signin.js").then((m) => m.SignInAgain));
+const SignInAgain = lazy(() => import("./again.js").then((m) => m.SignInAgain));
 const Child = lazy(() => import("./door.js").then((m) => m.Child));
 const Waiting = lazy(() => import("./door.js").then((m) => m.Waiting));
 const Shell = lazy(() => import("./shell.js").then((m) => m.Shell));

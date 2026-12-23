@@ -2,7 +2,8 @@
 import { useEffect, useState } from "../js/vendor/hooks.js";
 import { S } from "../js/state.js";
 import { draftSize } from "../js/room.js";
-import { Button, Confirm, Icon, html } from "../js/ui.js";
+import { Button, Icon, html } from "../js/ui.js";
+import { Confirm } from "../js/windows.js";
 import { chaptersFor, minutes } from "./steps.js";
 import { inTour, leave, looksReady, seen, tick } from "./kit.js";
 

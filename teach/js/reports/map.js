@@ -1,7 +1,8 @@
 /* The mastery map: students down, skills across. On a projector the same question is answered without students: how many stand where. */
 import { useMemo, useRef } from "../vendor/hooks.js";
 import { go } from "../state.js";
-import { Button, Icon, Pick, html, plural } from "../ui.js";
+import { Button, Icon, html, plural } from "../ui.js";
+import { Pick } from "../windows.js";
 import { query, turn, write } from "./address.js";
 import { Ball, BandLegend, Some, Trend, useNote } from "./charts.js";
 import { BANDS, Frame, SUBJECT, TRENDS, bandWord, codeOf, short, useReport } from "./data.js";

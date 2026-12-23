@@ -1,6 +1,7 @@
 /* The cover and "Please sign in again", fetched when they are needed. */
 import { S, set, showNames, signOut, useS } from "./state.js";
-import { Button, Dialog, Icon, html } from "./ui.js";
+import { Button, Icon, html } from "./ui.js";
+import { Dialog } from "./windows.js";
 import { SignInBox } from "./signin.js";
 import { doing } from "./owner-office.js";
 

@@ -8,13 +8,14 @@ const MakeStudent = lazy(() => import("./owner-parts.js").then((m) => m.MakeStud
 
 export function Home() {
   useS();
-  const [lost, setLost] = useState(null), [Extras, setExtras] = useState(null), list = known("pending");
+  const [lost, setLost] = useState(null), [Extras, setExtras] = useState(null), [half, setHalf] = useState(false), list = known("pending");
   const load = () => { setLost(null); return loadPending().catch((e) => { if (S.me) setLost(e); }); };
-  useEffect(() => { load(); import("./owner-extras.js").then(setExtras, () => {}); }, []);
+  const more = () => import("./owner-extras.js").then((m) => { setExtras(m); setHalf(false); }, () => setHalf(true));
+  useEffect(() => { load(); more(); }, []);
   return html`<div class="head"><div><h1>Needs you</h1><p>${!list ? "" : list.pending.length ? `${plural(list.pending.length, "person waits", "people wait")} for your answer.` : "You are all caught up."}</p></div></div>
     ${Extras && html`<${Extras.Start} />`}
     ${list ? html`<${Queue} list=${list} Extras=${Extras} />` : lost ? html`<${Trouble} error=${lost} retry=${load} />` : html`<${Loading} what="Looking who is waiting" />`}
-    ${Extras && html`<${Extras.Numbers} />`}`;
+    ${Extras ? html`<${Extras.Numbers} />` : half && html`<p class="note" role="alert">Part of this page did not load. Check the internet. <${Button} onClick=${more}>Try again</${Button}></p>`}`;
 }
 function Queue({ list, Extras }) {
   const [busy, setBusy] = useState(false), [ask, setAsk] = useState(null), open = list.parents_open;

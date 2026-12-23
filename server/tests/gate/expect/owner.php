@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 $in = fn (string $before, string $keys): string => preg_replace('/(\S+)/', "$before.$1", $keys);
 $account = 'id role approval approved_via approved_at status display_name email domain workspace login class class.id class.name classes_owned class_limit created_at last_login_at last_active_day can_change';
-$one = 'account ' . $in('account', $account) . ' classes classes.[] classes.[].id classes.[].name classes.[].status classes.[].staff_role';
+$one = 'account ' . $in('account', $account) . ' classes classes.[] classes.[].id classes.[].name classes.[].status classes.[].staff_role can_remove';
 $code = 'id label ends_with state grants class_limit max_uses uses bound bound_domain created_at expires_at revoked_at';
 $preset = 'id hint role approval created_at expires_at';
 $rule = 'id domain outcome local_pattern priority note created_at accounts accounts.owner accounts.teachers accounts.parents accounts.waiting accounts.denied accounts.students accounts.picture_students';
