@@ -1,0 +1,8 @@
+{"players":[
+ {"id":"two1","v":2,"name":"Cleo","grade":3,"subject":"math","coins":210,"look":{"type":"girl","skin":1,"hair":2,"hairStyle":"long","suit":"none"},
+  "owned":["ride:skates","ride:skis","pet:fox","pet:fox"],"equip":{"ride":"skis","pet":"fox"},
+  "porch":{"door":"classic","yardProp":"snow_lantern"},
+  "stats":{"plays":{"fishing":2},"best":{},"skills":{"m3_mult":[3,4]},
+   "daily":{"2025-12-01":{"skills":{"m3_mult":[3,4,21000]},"games":2,"coins":18}}},
+  "pendingSync":[],"created":1764000000000,"updatedAt":1764600000000}],
+ "settings":{"v":2,"skills":{"m3_area":false},"qCount":5,"fightRound":120,"speechRate":0.8,"currencyMode":"auto"}}
