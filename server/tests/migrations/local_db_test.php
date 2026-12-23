@@ -42,17 +42,28 @@ $db->commit();
 $count = fn (string $sql, array $v = []) => (int) (($st = $db->prepare($sql))->execute($v) ? $st->fetchColumn() : 0);
 mt_same(count($data['answer_events']), $count('SELECT COUNT(*) FROM answer_events'), count($data['answer_events']) . ' answers are in');
 
+$queries = mt_queries();
 echo "- the same rules hold\n";
 $student = (int) $db->query("SELECT id FROM users WHERE google_sub = 'seed-student-001'")->fetchColumn();
 $teacher = (int) $db->query("SELECT id FROM users WHERE google_sub = 'seed-teacher-1'")->fetchColumn();
 $try = fn (string $sql, array $v = []) => mt_refused(fn () => $db->prepare($sql)->execute($v));
 mt_ok($try("UPDATE users SET email = 'someone@example.test' WHERE id = ?", [$student]) !== '', 'a student row with an email address is refused (D32)');
 mt_ok($try("UPDATE users SET email = 'someone@example.test' WHERE id = ?", [$teacher]) === '', 'a teacher row may hold one');
-mt_ok($try("INSERT INTO enrollments (class_id, user_id, status, joined_at) VALUES (2, ?, 'active', '2027-01-15 15:00:00')", [$student]) !== '', 'a second live class is refused (D11)');
+mt_ok($try("INSERT INTO enrollments (class_id, user_id, status, joined_at) VALUES (2, ?, 'active', '2027-01-15 15:00:00')", [$student]) !== '', 'being active in a second class is refused (D11)');
+mt_ok($try("INSERT INTO enrollments (class_id, user_id, status, joined_at) VALUES (2, ?, 'pending', '2027-01-15 15:00:00')", [$student]) === '', 'asking to join it is allowed');
 $db->exec("UPDATE enrollments SET status = 'left' WHERE class_id = 1 AND user_id = $student");
-mt_ok($try("INSERT INTO enrollments (class_id, user_id, status, joined_at) VALUES (2, ?, 'active', '2027-01-15 15:00:00')", [$student]) === '', 'after leaving the first class, the second is fine');
+mt_ok($try("UPDATE enrollments SET status = 'active' WHERE class_id = 2 AND user_id = ?", [$student]) === '', 'after leaving the first class, the second becomes active');
+mt_ok($try("INSERT INTO class_staff (class_id, user_id, staff_role, added_at) VALUES (1, ?, 'owner', '2027-01-15 15:00:00')", [$teacher + 1]) !== '', 'a class cannot have two owners');
+mt_ok($try("INSERT INTO role_preassignments (email_hmac, email_hint, role, created_at, expires_at) VALUES (x'01', 'ma…@school.example', 'student', '2027-01-15', '2027-01-15')") !== '', 'a role pre-set for a student cannot keep part of the name (D32)');
+mt_ok($try("UPDATE answer_events SET question_grade = 9 WHERE user_id = ? AND local_day = '2027-01-14'", [$student]) !== '', 'question grade 9 is refused');
+mt_ok($try("INSERT INTO gift_week_totals (user_id, week_start, given) VALUES (?, '2027-01-10', 150) ON CONFLICT (user_id, week_start) DO UPDATE SET given = given + 150", [$student]) === ''
+    && $try("INSERT INTO gift_week_totals (user_id, week_start, given) VALUES (?, '2027-01-10', 150) ON CONFLICT (user_id, week_start) DO UPDATE SET given = given + 150", [$student]) !== '',
+    'the second teacher gift of 150 in a week is refused (D43)');
 mt_ok($try("INSERT INTO class_settings (class_id, appearance_grade, q_grade_math, q_grade_ela, game_json, updated_at) VALUES (1, 3, 3, 3, 'not json', '2027-01-15 15:00:00')") !== '', 'text that is not JSON is refused');
-mt_ok($try("INSERT INTO wallets (user_id, balance, updated_at) VALUES (?, -1, '2027-01-15 15:00:00')", [$student]) !== '', 'a balance below zero is refused');
+mt_ok($try('UPDATE wallets SET balance = balance - 1 WHERE user_id = ?', [$student]) !== '', 'a balance below zero is refused');
+$spend = $db->prepare($queries['wallet_spend']['sql']);
+$spend->execute(['user_id' => $student, 'cost' => 5, 'cost2' => 5, 'cost3' => 5, 'now' => '2027-01-15 15:00:00']);
+mt_same(0, $spend->rowCount(), 'the spend statement takes nothing from an empty wallet');
 
 $grant = "INSERT INTO wallet_ledger (user_id, grant_id, kind, source, amount, balance_after, occurred_at, created_at) VALUES (?, ?, 'earn', 'game_result', 12, 12, '2027-01-15 15:00:00', '2027-01-15 15:00:00')";
 mt_ok($try($grant, [$student, 'ev:one']) === '', 'a coin grant goes in');
@@ -61,12 +72,12 @@ mt_ok(str_contains($try('UPDATE wallet_ledger SET amount = 500 WHERE user_id = ?
 
 echo "- the roll-up and the delete rules are the same SQL\n";
 $day = $db->query("SELECT local_day FROM answer_events WHERE user_id = (SELECT id FROM users WHERE google_sub = 'seed-student-005') AND question_grade = 4 ORDER BY local_day LIMIT 1")->fetchColumn();
-$queries = mt_queries();
-$db->prepare($queries['rollup_build_class_day']['sql'])->execute(['class_id' => 1, 'day' => $day]);
+$db->prepare($queries['rollup_build_class_day']['sql'])->execute(['class_id' => 1, 'day' => $day, 'raw_kept_from' => '2026-12-01']);
 mt_same($count('SELECT COUNT(*) FROM answer_events WHERE class_id = 1 AND local_day = ?', [$day]), $count('SELECT SUM(total) FROM daily_skill_stats WHERE local_day = ?', [$day]), "one class's day of totals adds up to its answers");
 mt_same(2, $count("SELECT COUNT(DISTINCT question_grade) FROM daily_skill_stats WHERE local_day = ? AND user_id = (SELECT id FROM users WHERE google_sub = 'seed-student-005')", [$day]),
     'the child who changed grade at midday has totals for both grades');
-$db->prepare($queries['delete_student']['sql'])->execute(['user_id' => $student]);
+$db->prepare($queries['delete_student_1_preassignment']['sql'])->execute(['user_id' => $student]);
+$db->prepare($queries['delete_student_2_account']['sql'])->execute(['user_id' => $student]);
 $left = 0;
 foreach ($db->query("SELECT m.name AS t, c.name AS c FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND c.name IN ('user_id', 'live_user')") as $r) {
     $left += $count("SELECT COUNT(*) FROM {$r['t']} WHERE {$r['c']} = ?", [$student]);

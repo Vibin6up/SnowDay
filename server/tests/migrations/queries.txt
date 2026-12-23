@@ -16,7 +16,7 @@ FROM sessions
 WHERE token_hash = :token_hash;
 
 -- name: current_class
--- Which class is this student in now? uq_enr_one_live.
+-- Which class is this student in now? uq_enr_one_live. (A pending request for another class is not "in".)
 SELECT class_id, status
 FROM enrollments
 WHERE live_user = :user_id;
@@ -36,8 +36,34 @@ WHERE e.class_id = :class_id AND e.status = 'active'
 ORDER BY u.display_name;
 
 -- name: coin_balance
--- What the game and the roster show. The wallet row is also the lock every grant takes (SELECT ... FOR UPDATE).
+-- What the game and the roster show. wallets primary key.
 SELECT balance, lifetime_earned, lifetime_spent, rev
+FROM wallets
+WHERE user_id = :user_id;
+
+-- ---- Coins. Every change is ONE transaction of two statements: change the wallet in a single statement that
+-- ---- cannot go wrong whatever another connection does, then add the ledger row. If the ledger row is refused as a
+-- ---- duplicate (uq_ledger_grant), roll the transaction back: it was a retry, answer with the first result.
+-- ---- Never read the balance first and write it back: under MySQL and older MariaDB two readers both see the old one.
+
+-- name: wallet_earn
+-- engine: mysql
+-- Adds coins, and makes the wallet row if the child somehow has none. Amounts are passed twice (one name, one use).
+INSERT INTO wallets (user_id, balance, lifetime_earned, rev, updated_at)
+VALUES (:user_id, :amount, :amount2, 1, :now)
+ON DUPLICATE KEY UPDATE balance = balance + :amount3, lifetime_earned = lifetime_earned + :amount4, rev = rev + 1, updated_at = :now2;
+
+-- name: wallet_spend
+-- Takes coins only if they are there. 1 row changed = paid; 0 rows = not enough (answer 402, write nothing).
+UPDATE wallets
+SET balance = balance - :cost, lifetime_spent = lifetime_spent + :cost2, rev = rev + 1, updated_at = :now
+WHERE user_id = :user_id AND balance >= :cost3;
+
+-- name: ledger_add
+-- The row for what just happened. balance_after is read from the wallet row this transaction has just changed and
+-- still holds locked. :amount is signed (a spend is negative).
+INSERT INTO wallet_ledger (user_id, grant_id, kind, source, amount, requested, balance_after, flags, ref_id, occurred_at, created_at)
+SELECT user_id, :grant_id, :kind, :source, :amount, :requested, balance, :flags, :ref_id, :occurred_at, :now
 FROM wallets
 WHERE user_id = :user_id;
 
@@ -53,11 +79,46 @@ SELECT COUNT(*) AS grants, COALESCE(SUM(amount), 0) AS coins, MAX(occurred_at) A
 FROM wallet_ledger
 WHERE user_id = :user_id AND source = :source AND occurred_at >= :since;
 
+-- name: gift_week_add
+-- engine: mysql
+-- D43: one statement both counts and limits. ck_gift_week_totals_cap refuses it when the week would pass 200, also
+-- when two teachers give at the same moment: the second waits for the first, then is refused. On that error give
+-- nothing (or read teacher_gifts_this_week and offer what is left). :week_start is the Sunday of the class's week.
+INSERT INTO gift_week_totals (user_id, week_start, given)
+VALUES (:user_id, :week_start, :amount)
+ON DUPLICATE KEY UPDATE given = given + :amount2;
+
+-- name: gift_week_take_back
+-- Undo of a gift frees that much of the gift's own week.
+UPDATE gift_week_totals SET given = given - :amount WHERE user_id = :user_id AND week_start = :week_start AND given >= :amount2;
+
 -- name: teacher_gifts_this_week
--- D43, asked while the wallet row is locked: 200 a week from all staff together. ix_gift_recipients_week.
-SELECT COALESCE(SUM(amount - taken_back), 0) AS given
-FROM gift_recipients
+-- For the popup at 100 and for "what is left". The limit itself is gift_week_add, not this read.
+SELECT given
+FROM gift_week_totals
 WHERE user_id = :user_id AND week_start = :week_start;
+
+-- name: ledger_guard_state
+-- For the health page: are the ledger triggers there? Written by bin/guards.php (the API's user cannot see triggers).
+SELECT v AS state, updated_at FROM app_kv WHERE k = 'guard.ledger';
+
+-- ---- The nightly fold of old coin rows (PLAT-83): one child, one month, in one transaction, on a connection that
+-- ---- has run  SET @snowday_ledger_fold = 1  (the delete guard lets nothing else delete, and "earn" rows only).
+-- ---- Fold only months older than the oldest event the sync still accepts, so no late row can arrive afterwards.
+
+-- name: fold_ledger_1_summary
+-- engine: mysql
+-- One summary row per source with the same total (flag 8). Its grant_id makes a second run of the same month fail.
+INSERT INTO wallet_ledger (user_id, grant_id, kind, source, amount, balance_after, flags, occurred_at, created_at)
+SELECT user_id, CONCAT('fold:', :month, ':', source), 'earn', source, SUM(amount), MAX(balance_after), 8, MAX(occurred_at), :now
+FROM wallet_ledger
+WHERE user_id = :user_id AND kind = 'earn' AND (flags & 8) = 0 AND occurred_at >= :month_from AND occurred_at < :month_to
+GROUP BY user_id, source;
+
+-- name: fold_ledger_2_remove
+-- The rows the summary replaced. The sum of the ledger is the same before and after.
+DELETE FROM wallet_ledger
+WHERE user_id = :user_id AND kind = 'earn' AND (flags & 8) = 0 AND occurred_at >= :month_from AND occurred_at < :month_to;
 
 -- name: needs_me_skill_rows_today
 -- "Who needs me today", input 1: today's totals per child and skill. ix_dss_class.
@@ -124,7 +185,9 @@ ON DUPLICATE KEY UPDATE
 
 -- name: rollup_clear_class_day
 -- The nightly rebuild of one class's day from the raw answers, step 1 (class 0 = children with no class). ix_dss_class.
-DELETE FROM daily_skill_stats WHERE class_id = :class_id AND local_day = :day;
+-- :raw_kept_from is the oldest day whose raw answers are all still there (today minus 90, plus a day to spare). An
+-- older day is never touched: its raw rows are gone, and a rebuild would erase totals that are kept for the year.
+DELETE FROM daily_skill_stats WHERE class_id = :class_id AND local_day = :day AND local_day >= :raw_kept_from;
 
 -- name: rollup_build_class_day
 -- Step 2. ix_ans_class_day. An answer is in the totals unless it is "no answer", refresher practice, placement or
@@ -144,7 +207,8 @@ SELECT user_id, local_day, class_id, skill_key, question_grade, level,
        SUM(CASE WHEN rushed = 0 AND hints_used > 0 THEN 1 ELSE 0 END),
        SUM((1 - rushed) * whiteboard)
 FROM answer_events
-WHERE class_id = :class_id AND local_day = :day AND no_answer = 0 AND ctx NOT IN ('lesson', 'placement') AND (flags & 1) = 0
+WHERE class_id = :class_id AND local_day = :day AND local_day >= :raw_kept_from
+  AND no_answer = 0 AND ctx NOT IN ('lesson', 'placement') AND (flags & 1) = 0
 GROUP BY user_id, local_day, class_id, skill_key, question_grade, level;
 
 -- name: purge_old_answers
@@ -157,12 +221,33 @@ DELETE FROM answer_events WHERE local_day < :cutoff LIMIT 5000;
 -- Finished games go after 180 days. ix_gs_day.
 DELETE FROM game_sessions WHERE local_day < :cutoff LIMIT 5000;
 
--- ---- Deleting one class (D34: 30 days after it is archived). Run in this order; repeat a LIMIT step until it
--- ---- deletes nothing. Steps 2-6 are the tables that hold "the class at that moment" with no foreign key.
+-- ---- D34 for children with no class (class 0): their daily totals are kept for the school year like a class's,
+-- ---- then go. :cutoff is the first day of the school year that is still kept. ix_dss_class, ix_dst_class, ix_dgs_class.
+
+-- name: purge_classless_skill_totals
+-- engine: mysql
+DELETE FROM daily_skill_stats WHERE class_id = 0 AND local_day < :cutoff LIMIT 5000;
+
+-- name: purge_classless_student_totals
+-- engine: mysql
+DELETE FROM daily_student_stats WHERE class_id = 0 AND local_day < :cutoff LIMIT 5000;
+
+-- name: purge_classless_game_totals
+-- engine: mysql
+DELETE FROM daily_game_stats WHERE class_id = 0 AND local_day < :cutoff LIMIT 5000;
+
+-- ---- Deleting one class (D34: 30 days after it is archived). THE ONLY SUPPORTED WAY. Run in this order; repeat a
+-- ---- LIMIT step until it deletes nothing. Steps 2-6 are the tables that hold "the class at that moment" with no
+-- ---- foreign key; a test fails if such a table exists without a step here, and where triggers are allowed the
+-- ---- database refuses step 7 while any of their rows is left.
 
 -- name: delete_class_1_roster_accounts
--- Picture-password children exist only inside their class, so their accounts go with it.
-DELETE FROM users WHERE auth_type = 'roster' AND id IN (SELECT user_id FROM roster_credentials WHERE class_id = :class_id);
+-- A picture-password child exists only inside a class, so the account goes with the class, unless the child has
+-- ever been in another class that still exists (moved to it, or came from it): then the account stays.
+DELETE FROM users
+WHERE auth_type = 'roster'
+  AND id IN (SELECT user_id FROM enrollments WHERE class_id = :class_id)
+  AND id NOT IN (SELECT user_id FROM enrollments WHERE class_id <> :class_id2);
 
 -- name: delete_class_2_answers
 -- engine: mysql
@@ -185,11 +270,16 @@ DELETE FROM daily_student_stats WHERE class_id = :class_id LIMIT 5000;
 DELETE FROM daily_game_stats WHERE class_id = :class_id LIMIT 5000;
 
 -- name: delete_class_7_the_class
--- The foreign keys take the rest: staff, invites, enrollments, settings, skill rules, picture passwords, alerts,
--- suggestions, gifts and who received them.
+-- The foreign keys take the rest: staff, invites, enrollments, settings, skill rules, alerts, suggestions, gifts and
+-- who received them.
 DELETE FROM classes WHERE id = :class_id;
 
--- ---- Deleting one student: one statement. Every table that holds the child hangs off users by a foreign key.
+-- ---- Deleting one account: two statements, in this order.
 
--- name: delete_student
+-- name: delete_student_1_preassignment
+-- A role the owner pre-set for this person's email is found by the same fingerprint and goes too (D32).
+DELETE FROM role_preassignments WHERE email_hmac = (SELECT email_hmac FROM users WHERE id = :user_id);
+
+-- name: delete_student_2_account
+-- Every table that holds the child hangs off users by a foreign key.
 DELETE FROM users WHERE id = :user_id AND role = 'student';

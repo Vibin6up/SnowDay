@@ -169,11 +169,8 @@ def php(script, *args):
     if r.returncode: sys.exit(r.returncode)
 
 def migrate():
-    has_files = any(f.endswith(".sql") for f in os.listdir(os.path.join(ROOT, "server", "migrations")))
-    if has_files and admin("SHOW TABLES LIKE 'dev_stopgap_schema'", DBNAME):
-        print("the real schema has arrived: dropping the temporary tables (fake data only)", flush=True)
-        drop_database()
     php("migrate.php")
+    php("guards.php")        # triggers are a step of their own: a host may refuse them, and migrations must not wait
 
 def drop_database():
     admin(f"DROP DATABASE IF EXISTS {DBNAME}; CREATE DATABASE {DBNAME} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")
@@ -269,6 +266,13 @@ def check():
     try: n = int(admin("SELECT COUNT(*) FROM users WHERE role = 'student'", DBNAME)) if admin("SHOW TABLES LIKE 'users'", DBNAME) else 0
     except ValueError: n = 0
     say(n == 150, f"seed data: {n} students" + ("" if n else " (run: python3 server/dev.py seed)"))
+    # Asked as the database's admin, who can see triggers; the API reads the recorded word in app_kv instead.
+    have_kv = admin("SHOW TABLES LIKE 'app_kv'", DBNAME)
+    for guard, names in (("ledger", ("wallet_ledger_no_update", "wallet_ledger_no_delete")), ("class_delete", ("classes_no_orphans",))):
+        found = admin("SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema = DATABASE() AND trigger_name IN ('%s')" % "','".join(names), DBNAME)
+        noted = admin(f"SELECT v FROM app_kv WHERE k = 'guard.{guard}'", DBNAME) if have_kv else ""
+        active = found == str(len(names))
+        say(active and noted == "active", f"{guard} guard: {'active' if active else 'missing'}" + ("" if noted == ("active" if active else "missing") else f" (but recorded as {noted or 'nothing'}: run migrate)"))
     sys.exit(1 if bad else 0)
 
 def down():

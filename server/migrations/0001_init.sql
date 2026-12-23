@@ -6,10 +6,13 @@
 --   * The database never reads the clock. No DEFAULT CURRENT_TIMESTAMP, no ON UPDATE: the server code passes every time
 --     (UTC), so tests can shift the date and a local database behaves the same.
 --   * No query looks inside a JSON column, and nothing is indexed or generated from one.
---   * A CHECK only compares columns of its own row, and never sits on a column that a foreign key may change.
+--   * A CHECK only compares columns of its own row, and never sits on a column that a foreign key may change
+--     (ON DELETE SET NULL). No functions in a CHECK except LIKE.
+--   * Tables only. The ledger's triggers are not here: a host may refuse triggers, and no table may wait for one.
+--     server/bin/guards.php adds them where the database allows it.
 --   * "class_id ... DEFAULT 0" with no foreign key means "the class at that moment; 0 = none" (events and totals).
 --     Every other class_id and user_id is a real foreign key.
--- Never edit this file after it is merged: add 0003_..., 0004_...
+-- Never edit this file after it is merged: add 0002_..., 0003_...
 
 -- ---------------------------------------------------------------- identity
 
@@ -78,7 +81,9 @@ CREATE TABLE sessions (
   UNIQUE KEY uq_sessions_token (token_hash),
   KEY ix_sessions_user (user_id, revoked_at),
   KEY ix_sessions_expiry (abs_expires_at),
-  CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+  CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  -- Only the 15-minute pre-signup session has nobody behind it.
+  CONSTRAINT ck_sessions_user CHECK ((kind = 'pre' AND user_id IS NULL) OR (kind <> 'pre' AND user_id IS NOT NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE role_preassignments (
@@ -93,7 +98,9 @@ CREATE TABLE role_preassignments (
   PRIMARY KEY (id),
   UNIQUE KEY uq_preassign_email (email_hmac),
   KEY ix_preassign_created_by (created_by),
-  CONSTRAINT fk_preassign_created_by FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+  CONSTRAINT fk_preassign_created_by FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL,
+  -- D32: for a student the hint is the domain only ("@school.example"), never part of the name before the @.
+  CONSTRAINT ck_preassign_student_hint CHECK (role <> 'student' OR email_hint LIKE '@%')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE domain_rules (
@@ -187,9 +194,12 @@ CREATE TABLE class_staff (
   class_id   INT UNSIGNED NOT NULL,
   user_id    INT UNSIGNED NOT NULL,
   staff_role ENUM('owner','coteacher','viewer') NOT NULL,
+  -- One owner per class: this holds the class id only on the owner's row, and it is unique.
+  owner_class INT UNSIGNED GENERATED ALWAYS AS (CASE WHEN staff_role = 'owner' THEN class_id END) STORED,
   added_by   INT UNSIGNED NULL,
   added_at   DATETIME NOT NULL,
   PRIMARY KEY (class_id, user_id),
+  UNIQUE KEY uq_class_staff_one_owner (owner_class),
   KEY ix_class_staff_user (user_id),
   KEY ix_class_staff_added_by (added_by),
   CONSTRAINT fk_class_staff_class FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE CASCADE,
@@ -220,8 +230,9 @@ CREATE TABLE enrollments (
   class_id    INT UNSIGNED NOT NULL,
   user_id     INT UNSIGNED NOT NULL,
   status      ENUM('pending','active','left','removed') NOT NULL,
-  -- D11, one class at a time: this holds the student's id only while the row is live, and it is unique.
-  live_user   INT UNSIGNED GENERATED ALWAYS AS (CASE WHEN status IN ('pending','active') THEN user_id END) STORED,
+  -- D11, one class at a time: this holds the student's id only on the active row, and it is unique.
+  -- A pending row (waiting for the new teacher) does not count: the child stays in the old class until let in.
+  live_user   INT UNSIGNED GENERATED ALWAYS AS (CASE WHEN status = 'active' THEN user_id END) STORED,
   joined_at   DATETIME NOT NULL,
   ended_at    DATETIME NULL,
   ended_by    INT UNSIGNED NULL,
@@ -237,7 +248,6 @@ CREATE TABLE enrollments (
 
 CREATE TABLE roster_credentials (
   user_id      INT UNSIGNED NOT NULL,
-  class_id     INT UNSIGNED NOT NULL,
   badge_hash   BINARY(32) NULL,
   -- D50: kept readable on purpose, so the teacher can show a child their three pictures and print login cards.
   pin_pictures VARCHAR(12) CHARACTER SET ascii COLLATE ascii_bin NULL,
@@ -246,9 +256,7 @@ CREATE TABLE roster_credentials (
   rotated_at   DATETIME NOT NULL,
   PRIMARY KEY (user_id),
   UNIQUE KEY uq_roster_badge (badge_hash),
-  KEY ix_roster_class (class_id),
-  CONSTRAINT fk_roster_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-  CONSTRAINT fk_roster_class FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE CASCADE
+  CONSTRAINT fk_roster_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------- skills (filled from the game's catalogue on deploy)
@@ -258,8 +266,6 @@ CREATE TABLE skills (
   skill_id          VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   subject           ENUM('math','ela') NOT NULL,
   name              VARCHAR(96) NOT NULL,
-  standards_version VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'IN-2023',
-  standard_code     VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   strand            VARCHAR(48) NULL,
   grade_lo          TINYINT UNSIGNED NOT NULL,
   grade_hi          TINYINT UNSIGNED NOT NULL,
@@ -268,14 +274,17 @@ CREATE TABLE skills (
   UNIQUE KEY uq_skills_id (skill_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- The standard a skill practises at each question grade, in each set of standards. The only home of the codes.
+-- NULL = that set has no code for this skill at this grade.
 CREATE TABLE skill_standards (
   skill_key         SMALLINT UNSIGNED NOT NULL,
-  standards_version VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   question_grade    TINYINT UNSIGNED NOT NULL,
-  standard_code     VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  PRIMARY KEY (skill_key, standards_version, question_grade),
+  standards_version VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  standard_code     VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  PRIMARY KEY (skill_key, question_grade, standards_version),
   KEY ix_skill_standards_code (standards_version, standard_code),
-  CONSTRAINT fk_skill_standards_skill FOREIGN KEY (skill_key) REFERENCES skills (skill_key) ON DELETE CASCADE
+  CONSTRAINT fk_skill_standards_skill FOREIGN KEY (skill_key) REFERENCES skills (skill_key) ON DELETE CASCADE,
+  CONSTRAINT ck_skill_standards_grade CHECK (question_grade BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------- settings
@@ -437,7 +446,8 @@ CREATE TABLE skill_state (
   days_seen      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   updated_at     DATETIME NOT NULL,
   PRIMARY KEY (user_id, skill_key, question_grade),
-  CONSTRAINT fk_skill_state_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+  CONSTRAINT fk_skill_state_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT ck_skill_state_grade CHECK (question_grade BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------- coins
@@ -454,7 +464,8 @@ CREATE TABLE wallets (
   CONSTRAINT fk_wallets_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Rows are only ever added (0002 refuses UPDATE). uq_ledger_grant is what stops a retry from paying twice.
+-- Rows are only ever added. uq_ledger_grant is what stops a retry from paying twice. Where the database allows
+-- triggers, server/bin/guards.php makes it refuse UPDATE, REPLACE and DELETE of a row as well.
 CREATE TABLE wallet_ledger (
   id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id       INT UNSIGNED NOT NULL,
@@ -481,7 +492,6 @@ CREATE TABLE gifts (
   target       ENUM('class','group','student') NOT NULL,
   amount       SMALLINT UNSIGNED NOT NULL,
   reason_code  VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  note         VARCHAR(120) NULL,
   recipients   SMALLINT UNSIGNED NOT NULL,
   created_at   DATETIME NOT NULL,
   undone_at    DATETIME NULL,
@@ -496,8 +506,7 @@ CREATE TABLE gifts (
   CONSTRAINT fk_gifts_undone_by FOREIGN KEY (undone_by) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- One row per child per gift. D43: SUM(amount - taken_back) for (user_id, week_start) may never pass 200.
--- week_start is the Sunday of that week in the class's time zone, so the count resets on Saturday night.
+-- One row per child per gift: what that child got, and the week it counts in (needed to undo it).
 CREATE TABLE gift_recipients (
   gift_id    INT UNSIGNED NOT NULL,
   user_id    INT UNSIGNED NOT NULL,
@@ -509,6 +518,18 @@ CREATE TABLE gift_recipients (
   CONSTRAINT fk_gift_recipients_gift FOREIGN KEY (gift_id) REFERENCES gifts (id) ON DELETE CASCADE,
   CONSTRAINT fk_gift_recipients_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT ck_gift_recipients_amount CHECK (amount BETWEEN 1 AND 200 AND taken_back <= amount)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- D43: coins all staff together have given one child in one week. The CHECK is the limit: the gift adds to "given"
+-- in one statement, and the database refuses the statement that would pass 200, whoever else gives at that moment.
+-- week_start is the Sunday of the week in the class's time zone, so the count starts again on Saturday night.
+CREATE TABLE gift_week_totals (
+  user_id    INT UNSIGNED NOT NULL,
+  week_start DATE NOT NULL,
+  given      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, week_start),
+  CONSTRAINT fk_gift_week_totals_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT ck_gift_week_totals_cap CHECK (given <= 200)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------- what happened: games and answers
@@ -544,7 +565,8 @@ CREATE TABLE answer_events (
   occurred_at    DATETIME NOT NULL,
   local_day      DATE NOT NULL,
   skill_key      SMALLINT UNSIGNED NOT NULL,
-  standard_code  VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  -- Copied from skill_standards for this skill and QUESTION grade when the answer arrives. NULL = it has no code.
+  standard_code  VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NULL,
   subject        ENUM('math','ela') NOT NULL,
   question_grade TINYINT UNSIGNED NOT NULL,
   level          TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -577,7 +599,8 @@ CREATE TABLE answer_events (
   UNIQUE KEY uq_ans_eid (user_id, eid),
   KEY ix_ans_class_day (class_id, local_day, skill_key),
   KEY ix_ans_day (local_day),
-  CONSTRAINT fk_ans_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+  CONSTRAINT fk_ans_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT ck_ans_grade CHECK (question_grade BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- What was asked, for the "recent questions" list. Goes when its answer row goes.
@@ -611,7 +634,8 @@ CREATE TABLE daily_skill_stats (
   wb_count       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, local_day, class_id, skill_key, question_grade, level),
   KEY ix_dss_class (class_id, local_day, skill_key),
-  CONSTRAINT fk_dss_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+  CONSTRAINT fk_dss_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT ck_dss_grade CHECK (question_grade BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE daily_student_stats (
@@ -708,7 +732,8 @@ CREATE TABLE level_suggestions (
   KEY ix_sugg_decided_by (decided_by),
   CONSTRAINT fk_sugg_class FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE CASCADE,
   CONSTRAINT fk_sugg_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-  CONSTRAINT fk_sugg_decided_by FOREIGN KEY (decided_by) REFERENCES users (id) ON DELETE SET NULL
+  CONSTRAINT fk_sugg_decided_by FOREIGN KEY (decided_by) REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT ck_sugg_grades CHECK (from_grade BETWEEN 1 AND 5 AND to_grade BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------- records and housekeeping
