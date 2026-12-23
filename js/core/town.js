@@ -223,7 +223,7 @@
   };
   // For tests/town-grid.test.mjs, which compares these grids with the old cell-by-cell code.
   Town.gridParts = {
-    CELL, GX0, GZ0, NX, NZ, PAD, grid, airGrid, obstacles, creekObs, inBounds, start: PLACES.home.ent, build: buildGrid,
+    CELL, GX0, GZ0, NX, NZ, PAD, grid, airGrid, obstacles, creekObs, inBounds, start: PLACES.home.ent, build: buildGrid, flood: floodGrid, los, stalled,
     buildTown() { if (!STATIC) STATIC = buildStatic(); }
   };
   function nearestFree(x, z) {
@@ -236,7 +236,33 @@
     }
     return best || [PLACES.home.ent[0], PLACES.home.ent[1]];
   }
-  function los(ax, az, bx, bz) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.25); for (let i = 0; i <= n; i++) { const t = n ? i / n : 0; if (blockedGround(ax + (bx - ax) * t, az + (bz - az) * t)) return false; } return true; }
+  /* True when every cell the straight line passes through is open. The walker follows that line exactly and is put
+     back whenever it enters a closed cell, so checking points along the way is not enough: a clipped corner between
+     two of them left the child jittering there for good. Through a corner point, both cells beside it must be open. */
+  function los(ax, az, bx, bz) {
+    const u = (ax - GX0) / CELL, v = (az - GZ0) / CELL, du = (bx - GX0) / CELL - u, dv = (bz - GZ0) / CELL - v;
+    let i = Math.floor(u), j = Math.floor(v), left = Math.abs(Math.floor(u + du) - i), down = Math.abs(Math.floor(v + dv) - j);
+    const si = du > 0 ? 1 : -1, sj = dv > 0 ? 1 : -1;
+    const shut = (c, r) => c < 0 || r < 0 || c >= NX || r >= NZ || grid[r * NX + c] === 1;
+    // tu, tv: how far along the line (0..1) the next column and the next row begin
+    let tu = left ? (du > 0 ? i + 1 - u : u - i) / Math.abs(du) : Infinity, tv = down ? (dv > 0 ? j + 1 - v : v - j) / Math.abs(dv) : Infinity;
+    if (shut(i, j)) return false;
+    while (left || down) {
+      const corner = left && down && Math.abs(tu - tv) < 1e-9;
+      if (corner && (shut(i + si, j) || shut(i, j + sj))) return false;
+      const across = corner || !down || (left && tu < tv), along = corner || !across;
+      if (across) { i += si; left--; tu = left ? tu + 1 / Math.abs(du) : Infinity; }
+      if (along) { j += sj; down--; tv = down ? tv + 1 / Math.abs(dv) : Infinity; }
+      if (shut(i, j)) return false;
+    }
+    return true;
+  }
+  /* A second without getting nearer the next point means the child is caught on something. w is kept by the caller. */
+  function stalled(w, x, z, goal, dt) {
+    const d = Math.hypot(goal.x - x, goal.z - z);
+    if (w.goal !== goal || d < w.best - 0.05) { w.goal = goal; w.best = d; w.t = 0; } else w.t += dt;
+    return w.t >= 1;
+  }
   const gS = new Float32Array(NX * NZ), came = new Int32Array(NX * NZ), closed = new Uint8Array(NX * NZ);
   function findPath(x0, z0, x1, z1) {
     const a = nearestFree(x0, z0), b = nearestFree(x1, z1);
@@ -3111,7 +3137,7 @@
     dyn.add(porchAnchor);
 
     const s = st = {
-      kid, opts, player, mem, dyn, porchAnchor, door: null, porchExtras: null, pet: null, ringMat: null, goRes: null, path: null, onArrive: null, steer: false, press: null,
+      kid, opts, player, mem, dyn, porchAnchor, door: null, porchExtras: null, pet: null, ringMat: null, goRes: null, path: null, onArrive: null, watch: {}, replanned: false, steer: false, press: null,
       yaw: 0, yawGoal: null, camS: 1, camOff: 0, camMode: camModePref, gOff: 0, gSc: 1, clearT: 9, side: 1, hintWait: 0, cardDrop: 1.2, hudT: 0, hudB: 96, dockT: 0, camRate: 4,
       lookUp: false, lookUpK: 0, camPitch: 0, inflatables: [], icicleDrops: null, spotRings: [], spotGroup: null, spotArmed: {}, lastInfHum: 0, creekJumpGoal: null,
       cine: null, token: {}, card: null, armed: {}, t: 0, lastX: 0, lastZ: 0, stepD: 0, foot: 0, idleT: 0, breathT: 1.4, hintT: 0, lodT: 0, cullT: 0, cardK: 0,
@@ -3462,7 +3488,7 @@
   function walkTo(s, x, z, onArrive, showMark) {
     const p = s.kid.root.position;
     if (s.goRes) { const r = s.goRes; s.goRes = null; r(false); }
-    s.path = findPath(p.x, p.z, x, z); s.onArrive = onArrive || null; s.kid.goal = null; s.steer = false;
+    s.path = findPath(p.x, p.z, x, z); s.onArrive = onArrive || null; s.kid.goal = null; s.steer = false; s.replanned = false;
     const end = s.path[s.path.length - 1];
     if (showMark) { s.mark.position.set(end.x, 0.06, end.z); s.markT = 1; } else hideMark(s);
     if (!s.walked) { s.walked = true; SD.UI.banner(""); }
@@ -3742,6 +3768,11 @@
       if (!kid.goal && !s.path.length) { const f = s.onArrive; s.path = null; s.onArrive = null; hideMark(s); if (f) f(); }
     }
     if (!s.intro && blocked(p.x, p.z) && (!s.path || (s.jumpY < 0.32 && blockedGround(p.x, p.z)))) { const f = nearestFree(p.x, p.z); p.x = f[0]; p.z = f[1]; }
+    // caught on the way: plan again from here, and if that does not help either, stop rather than jitter
+    if (s.path && kid.goal && !s.steer && !s.intro && stalled(s.watch, p.x, p.z, kid.goal, dt)) {
+      const to = s.path.length ? s.path[s.path.length - 1] : kid.goal;
+      if (s.replanned) stop(s); else { s.replanned = true; s.path = findPath(p.x, p.z, to.x, to.z); kid.goal = null; }
+    }
     if (s.creekJumpGoal) {
       if (p.x >= 32.5 || !s.path) s.creekJumpGoal = null;
       else if (s.grounded && s.jumpY <= 0.02 && p.x >= 27.6 && p.x < 30.0) s.jumpBuf = 0.14;

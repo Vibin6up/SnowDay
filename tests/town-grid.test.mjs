@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 import { loadGame, seededRandom } from "./lib/game.mjs";
 import { referenceGrid } from "./lib/grid-reference.mjs";
 
+// The quick run tries a few sets; SD_FULL=1 tries them all (nightly, and whenever the grid code changes).
+const FULL = !!process.env.SD_FULL, SETS = FULL ? 200 : 10, AREAS = FULL ? 60 : 9;
+
 const { SD } = loadGame();
 const Town = SD.Town, T = Town.gridParts;
 T.buildTown();   // the real builder, run once: it fills the obstacle lists and builds the grid
@@ -76,9 +79,9 @@ test("the real town: same blocked cells as the old code", () => {
   assert.ok(closed(T.grid) < T.grid.length, "somewhere must be open");
 });
 
-test("200 random obstacle sets: same blocked cells as the old code", () => {
+test(`${SETS} random obstacle sets: same blocked cells as the old code`, () => {
   const r = seededRandom(1010);
-  for (let n = 0; n < 200; n++) {
+  for (let n = 0; n < SETS; n++) {
     const set = randomSet(r, n % 20 ? 90 : 400);   // mostly small: the old code is slow
     load(set.obstacles, set.creek);
     T.build();
@@ -98,7 +101,7 @@ test("redoing one area after adding or removing an obstacle equals a full rebuil
   const r = seededRandom(2020);
   const outline = (o) => { const ex = o.r ?? o.hw, ez = o.r ?? o.hd; return [o.x - ex, o.z - ez, o.x + ex, o.z + ez]; };
   let changed = 0;
-  for (let n = 0; n < 60; n++) {
+  for (let n = 0; n < AREAS; n++) {
     const set = n % 3 ? randomSet(r) : town;
     const list = r() < 0.2 ? "creek" : "obstacles";
     const extra = randomSet(r);
@@ -119,7 +122,36 @@ test("redoing one area after adding or removing an obstacle equals a full rebuil
     matchesFullRebuild(`set ${n}, after removing`);
     same(T.grid, before, `set ${n}, back where it started`);
   }
-  assert.ok(changed > 10, `only ${changed} additions changed anything`);
+  assert.ok(changed > AREAS / 6, `only ${changed} additions changed anything`);
+});
+
+test("redoing an area also redoes the cells within the walking margin of it", () => {
+  // Something is slipped into a cell just past each side of the rectangle: it shows only if that cell was redone.
+  load([], []);
+  T.build();
+  const cell = (x, z) => Math.floor((z - T.GZ0) / T.CELL) * T.NX + Math.floor((x - T.GX0) / T.CELL);
+  for (const [side, x, z, area] of [["west", 9.5, 0.5, [10.2, -2, 14, 2]], ["east", 14.5, 0.5, [10, -2, 13.8, 2]],
+    ["north", 12.5, -2.5, [10, -1.8, 14, 2]], ["south", 12.5, 2.5, [10, -2, 14, 1.8]]]) {
+    assert.equal(T.grid[cell(x, z)], 0, side);
+    T.obstacles.push({ x, z, hw: 0.1, hd: 0.1, h: 1, raw: true });
+    Town.rebuildGridArea(...area);
+    assert.equal(T.grid[cell(x, z)], 1, `${side}: the margin was not redone`);
+  }
+  load(town.obstacles, town.creek);
+});
+
+test("the flood does not leak from the right edge of the map into the next row", () => {
+  // A hand-made map with an open right column (the real map's edge is always closed) and a walled-in pocket at the
+  // start of the next row, which only a wrap around the edge could reach.
+  const at = (i, j) => j * T.NX + i;
+  const start = at(Math.floor((T.start[0] - T.GX0) / T.CELL), Math.floor((T.start[1] - T.GZ0) / T.CELL));
+  const map = new Uint8Array(T.NX * T.NZ), row = 5;
+  for (const n of [at(1, row), at(0, row - 1), at(0, row + 1)]) map[n] = 1;
+  map[at(T.NX - 1, T.NZ - 1)] = 1;   // or a wrapping flood would run off the end of the map and never stop
+  assert.equal(map[start], 0);
+  T.flood(map);
+  assert.equal(map[at(T.NX - 1, row - 1)], 0, "the right column is reachable");
+  assert.equal(map[at(0, row)], 1, "the pocket is not");
 });
 
 test("a gap closed and opened again reaches far from the rectangle", () => {
