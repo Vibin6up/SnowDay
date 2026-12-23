@@ -88,6 +88,14 @@ final class School
         return $b;
     }
 
+    /** Removed from a class, or the class was archived: the child was signed out (P-07). The same browser signs in once more. */
+    public function again(Browser $b, string $name): void
+    {
+        $b->call('GET', '/me')['status'] === 401 || ok(false, "$name was signed out");
+        $b->cookies = [];
+        $b->call('POST', '/auth/test', ['google_id' => "seed-tc-$name"]);
+    }
+
     public function user(string $name): array
     {
         return $this->row('SELECT * FROM users WHERE google_sub = ?', ["seed-tc-$name"]);

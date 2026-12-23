@@ -133,7 +133,7 @@
 - **Public history carries a personal address:** every commit before 12-22 evening has the owner's personal
   Gmail as author/committer. New commits use GitHub's no-reply address. Rewriting the old history (replace the
   address in all commits, force-push) is the owner's call and must happen when NO agent branch is in flight.
-- **History rewrite APPROVED by the owner (12-22):** replace the old personal address in every commit with the
+- **History rewrite DONE 12-22 evening** (all 28 branches, 240 commits, files unchanged, force-pushed; backup bundle in `/run/media/superinodez/SSD1/snow-day/backups/`). Original note: **History rewrite APPROVED by the owner (12-22):** replace the old personal address in every commit with the
   project address now in the repo config (author and committer; also the GitHub no-reply commits made in
   between), across ALL local refs including agent branches, then force-push `main`. Only when no agent is
   running. Steps: bundle backup outside the repo → rewrite (`git filter-branch --env-filter` over `--all`, or
@@ -145,3 +145,99 @@
 - **Town layout design delivered** (`prototypes/town-layout/`, three options, recommendation A "Star Wreath"); costs
   are counted estimates, not measurements: grey-box walk on real Chromebooks comes before any art. Awaiting the
   owner's choice.
+- **Old commit ids changed on 12-22 evening** (history rewrite). Any commit id written in notes or briefs before then
+  no longer exists on GitHub; branch names and merge titles are unchanged.
+
+- **First GitHub check run (12-23 04:19 UTC): green.** PHP 8.2 and 8.4 with MariaDB 11.8 pass. Smoke part 1 took
+  8 m 48 s against a 10-minute limit (part 2: 3 m 39 s): rebalance the two halves in `tools/ci/smoke_part.py`.
+  MySQL 8.4 (informational) fails at Migrate: read the annotation after the next push; the host's panel says
+  "MySQL" but shared Hostinger plans normally run MariaDB: confirm the real version in phpMyAdmin.
+- **MySQL 8.4 migrate error (from CI, 12-23):** `0001_init.sql failed part way: SQLSTATE[HY000] 1215 Cannot add foreign
+  key constraint`. Likely a foreign key that points at a column without its own unique key (MySQL 8.4 refuses that by
+  default, `restrict_fk_on_non_standard_key`; MariaDB allows it) or a type/collation mismatch. Fix only matters if the
+  host turns out to be MySQL: waiting for the owner's phpMyAdmin "Server version" line. Nothing is deployed, so
+  0001 may still be corrected in place.
+- **Server tests depend on a clean database:** `run.php` fails (`schema_test`, `sign_in_test`) after the teacher page's
+  browser test has used the same instance (stale `audit_log` rows). Make the tests independent of earlier use (P-15).
+- **Host database confirmed by the owner (12-23): MariaDB 12.3.4** (the panel calls it MySQL). Local and CI tests ran on
+  11.8; a 12.3 CI job was added as informational: make it required once green. The MySQL 8.4 foreign-key error is
+  therefore NOT a pilot blocker (keep the job informational; fix when cheap). One staging database exists, empty.
+- **Host facts from the owner (12-23):** PHP 8.3 (so the "host runs 8.2" lines in server docs are stale: correct them);
+  MariaDB 12.3; SSH is available on the plan but switched off: the owner enables it at deploy time (non-standard
+  port; the address and account ids stay out of the repo); two databases exist, live and staging, both empty, external
+  connections off (good: only the site itself can reach them). GitHub secret protection and push protection are ON.
+  Cron jobs: AVAILABLE (panel form; "PHP" kind = fixed `/usr/bin/php /home/<account>/` prefix + a path the owner types + five schedule drop-downs; "Custom" kind = free command). Still unknown: trigger rights for the database users.
+- **Google Cloud project:** the owner could not create one yet (creation did not go through). If he was signed in with
+  the school account, the district may block project creation: use a personal or business Google account instead.
+  Needed about a week before the pilot; nothing built depends on it until real sign-in is tried.
+- **Safety gate package (P-15) built, in review.** After it merges: the cloud-saves package must add its expectation rows
+  (`server/tests/gate/expect/sync.php`), its tables in `server/bin/data/map.php`, their 90-day nightly clean-up and a
+  `sync_body()` for the load test: the gate and the delete test stay red until the first two exist. Owner screens
+  (approve teachers, the school's `student` rule) are still not on `main` and are needed before Jan 4.
+- **Possible flaky gate stage:** the P-15 builder saw `npm run verify` fail once on a skating payout and pass on rerun
+  (on `main`'s payout code; the payout package in fix round replaces it). If it shows again after that merges, trace it.
+- **Teacher web app merged (12-23).** Not wired yet: `liveFacts()` (the "Coming soon" column) waits for
+  `GET /api/v1/teacher/classes/{cid}/live` from the cloud-saves package. The server's focus-limit message still says
+  "reading skills": change to "ELA skills" (D76) in the settings code. The page half of picture login must show: locked
+  badge, Unlock, Unlock all, wrong tries since the card was made.
+- **Cloud saves, server half built (in security review).** Its requests: add `tools/export_payouts.py --check` to
+  `tests/verify.mjs`; add town and bonus payouts to `tests/payouts.json`; the privacy pages must say that a flagged
+  event can hold a question's words for 90 days; the owner page should list flagged coin events; the nightly job must
+  call `Sync\Retention::purge` (never before 90 days). Not built there: answer implausibility flags, Santa's
+  10-minute spacing on the server, ownership check of equipped items.
+- **Picture login review (12-23):** fix round sent (right codes and pictures never rate-limited; unlock and unlock-all;
+  wrong tries visible; archive/remove end sessions). Later idea, not built: count wrong tries from networks the class
+  has never used separately, so an outsider with the code can only block sign-in from outside school.
+- **Payout rule:** struggling honest child lands at 66-67% of a typical child's coins (target lowered to 65%: skill
+  matters by the owner's design). A fishing round stalled three times in early test runs, cause unknown, not seen since.
+- **A second flaky gate stage:** the picture-login builder saw `npm run verify` fail once on a "cocoa geometry leak" and
+  pass on re-run, with no game files changed. Together with the skating payout flake this needs tracing once the
+  memory-leak and payout packages are merged (is the leak check racing a late texture or geometry release?).
+- **Picture login requests:** the nightly job must expire `rate_limits` rows by `window_start`; `security.html` still
+  says pictures are not scrambled (they are encrypted now).
+- **Save safety limits to remember:** an old-version tab's own award is lost if no open tab knows all newer changes; a tab
+  showing the "refresh" card drops its unwritten changes. `ui.js:1020` and `town.js:4370` still say "not enough" when
+  storage is full (the toast is replaced, the town's spoken line is not).
+- **Santa fix round done (12-23), waits for the save-safety merge.** Still open after it merges: presents wait 3
+  minutes anywhere on today's map (the owner's "fixed clearings, 2 minutes" is for the NEW town, D77); shop items still
+  mention Santa when Santa is off; all new spoken lines need recording (Santa and mail-plane versions); a device clock
+  once set far ahead leaves ornaments only until that date (server ledger is the real cap).
+- **Cloud saves review (12-23):** fix round sent (six items). In shadow mode a child with developer tools can still give
+  themselves coins that a new device loads: accepted for the pilot because pilot accounts reset (D80).
+- **MySQL 8.4 error 1215, likely cause:** `class_staff.fk_class_staff_class` and `enrollments.fk_enr_user`: CASCADE on
+  the base column of a STORED generated column.
+- **Third flaky sighting:** a software-drawing `npm run verify` failed once on bakery ("3 more geometries"), passed alone.
+  Same family as the cocoa one: the leak check, not the games, is the suspect.
+- **K level (D85/D86) and the wider first-time sequence (D84)** need package numbers in the master plan (fresh numbers:
+  W-30..32 are taken). Research on phoneme clips: `22-phoneme-audio-sources.md` when the agent reports.
+- **Letter-sound recordings (D86):** the owner records on 12-24 following `23-phoneme-recording-plan.md` (four long
+  files with spoken item codes; raw files to `/run/media/superinodez/SSD1/snow-day/audio-inbox/`, never the repo). To
+  build when they arrive: a cutter (split on silence, map to codes in order, pick the best of three takes, match
+  loudness by ear-safe peak/RMS rules, 50 ms pads, 5-10 ms fades), and a review page that plays every clip with
+  OK / redo marks. Wrong clips get re-recorded with the same set-up.
+- **Owner page built (12-23), in review.** Server calls it asks for (queue a small server builder when a slot frees; each
+  new route also needs a safety-gate expectation row): `PUT /owner/flags` to accept `parent_approval` (NEEDED FOR THE
+  PILOT since parents are in it, D79; until then the owner would have to run `flags.php parent_approval on` on the
+  host), `earn_rate`, `teacher_gift_week`, `student_gift_week`, with `GET` returning them; `GET /owner/summary`
+  (counts); `GET /owner/teacher-codes/refused`; `PATCH /owner/domain-rules/{rule}` (edit in one step instead of
+  remove-then-add); `dev-router.php` to serve `/teach/owner/` (and `/legal/*`); `tools/make_web.py` to ship `teach/`.
+- **Save safety merged (12-23).** Known limit: an ordinary mid-game award in a visible tab can be lost if the tab
+  crashes within about 2 s (end-of-game awards, purchases, golden snowflakes and hidden tabs write at once).
+- **For the queued owner-server job (D87):** widen the generic student rule from "`student`/`students` as a whole part of
+  the domain" to "the domain contains `student`" (still Google-vouched domains only, never gmail.com), with tests for
+  `students-school.example`, `k12student.school.example`, and non-matches; and let the owner flip `student_signup`
+  between `pilot` and `open` with a plain-words warning (already in `PUT /owner/flags`).
+- **For the queued owner-server job and the owner page fix round (D88):** owner-entered staff domains that approve
+  teachers automatically (exact domain only; student entries win; Workspace domains only; logged; listed as "joined
+  automatically" with suspend). Page: on the school screen, two plain questions: "What comes after the @ for your
+  students?" and "What comes after the @ for your teachers and staff? (they become teachers without waiting for you)".
+- **D89 follow-up (queue after P-11 and the picture pages merge; server part needs a Fable security review):**
+  (a) server: every enrolled child has a picture-login entry, including children who joined with Google (teacher can
+  print a card for anyone); (b) server: `link Google to this child` call, started from a picture session or by the
+  teacher, one Google identity per child, refused when the identity already belongs to another account, logged,
+  undoable by the teacher, sealed address only; think about account-takeover (a classmate who knows the pictures must
+  not be able to tie THEIR Google account to someone else's house without the teacher seeing it: suggest the teacher
+  approves each link, or links are only allowed when the Google account's domain matches a student ending); (c) game:
+  an "Add Google sign-in" button for picture-login children (P-11 screens); (d) teacher page: shows which children
+  have Google, pictures, or both, with "undo link".
+
