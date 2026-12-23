@@ -77,6 +77,7 @@ $special = [
     'role_preassignments' => ['id' => MARK + 8, 'email_hmac' => $d->value('SELECT email_hmac FROM users WHERE id = ?', [$child]), 'email_hint' => '@desk.example', 'role' => 'student'],
     'teacher_code_redemptions' => ['code_id' => MARK + 7],
     'enrollments' => ['class_id' => $class, 'status' => 'active'],
+    'auto_approvals' => ['rule_id' => 1],
     'gift_recipients' => ['gift_id' => MARK + 6, 'taken_back' => 0],
     'answer_details' => 'its answer',
     'audit_log' => ['target_type' => 'user', 'target_id' => $child, 'actor_id' => $child, 'action' => 'settings.child'],

@@ -211,8 +211,9 @@ def main():
     key = f"{HOME}/{ONE}/backup.key"
     if os.path.exists(key): sys.exit(f"{key} exists; this test makes and removes its own")
     dev(TWO, "up"); dev(TWO, "reset")
-    # The fake school has the same ids every time, so a list from an earlier run would rightly delete its class again.
-    forget = lambda: [os.remove(f) for f in [f"{HOME}/{TWO}/deletions.log"] if os.path.exists(f)]
+    # The fake school has the same ids every time, so a list from an earlier run would rightly delete its class again;
+    # and a restore that a killed run left open would rightly stop every backup.
+    forget = lambda: [os.remove(f) for f in [f"{HOME}/{TWO}/deletions.log", f"{HOME}/{TWO}/RESTORE-NOT-FINISHED"] if os.path.exists(f)]
     forget()
     try:
         if "promise" in sys.argv: return promise()

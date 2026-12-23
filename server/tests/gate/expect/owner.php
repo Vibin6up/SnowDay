@@ -6,7 +6,9 @@ $account = 'id role approval approved_via approved_at status display_name email 
 $one = 'account ' . $in('account', $account) . ' classes classes.[] classes.[].id classes.[].name classes.[].status classes.[].staff_role';
 $code = 'id label ends_with state grants class_limit max_uses uses bound bound_domain created_at expires_at revoked_at';
 $preset = 'id hint role approval created_at expires_at';
-$rule = 'id domain outcome local_pattern priority note created_at';
+$rule = 'id domain outcome local_pattern priority note created_at accounts accounts.owner accounts.teachers accounts.parents accounts.waiting accounts.denied accounts.students accounts.picture_students';
+$waited = 'waiting_teachers waiting_teachers.[] ' . $in('waiting_teachers.[]', 'id display_name email asked_at') . ' more';
+$flags = 'flags flags.student_signup flags.parent_approval flags.earn_rate flags.teacher_gift_week flags.student_coin_gift flags.student_item_gifts_week allowed allowed.*';
 $standing = 'role approval may_create_classes class_limit message note can_enter_code asked_at removed_after approved_at';
 
 // Calls of the owner's page that wait for their branch (P-16, second half).
@@ -16,9 +18,13 @@ $coming = array_map(fn (array $row): array => $row + ['coming' => 'P-16'], [
     'GET /owner/auto-joined' => ['for' => 'site owner', 'keys' => 'accounts accounts.[] ' . $in('accounts.[]', "$account ending joined_at") . ' next'],
     'GET /owner/teacher-codes/refused' => ['for' => 'site owner', 'keys' => 'refused refused.[] refused.[].at refused.[].reason refused.[].account refused.[].account.* refused.[].code refused.[].code.*'],
     'PATCH /owner/domain-rules/{rule}' => ['for' => 'site owner, fresh', 'body' => ['note' => 'gate two'],
-        'keys' => 'rule ' . $in('rule', "$rule approve") . ' waiting_teachers waiting_teachers.[] waiting_teachers.[].* more'],
-    'GET /owner/domain-rules/{rule}/waiting-teachers' => ['for' => 'site owner', 'keys' => 'waiting_teachers waiting_teachers.[] waiting_teachers.[].* more'],
-    'POST /owner/domain-rules/{rule}/waiting-teachers/approve' => ['for' => 'site owner, fresh', 'body' => ['ids' => ['{waiting}']], 'keys' => 'approved approved.[] approved.[].* skipped skipped.[] skipped.[].*'],
+        'keys' => 'rule ' . $in('rule', $rule) . " $waited"],
+    'GET /owner/domain-rules/{rule}/waiting-teachers' => ['for' => 'site owner', 'keys' => $waited],
+    'POST /owner/domain-rules/{rule}/waiting-teachers/approve' => ['for' => 'site owner, fresh', 'body' => ['accounts' => ['{waiting}']], 'keys' => "approved approved.[] skipped skipped.[] $waited",
+        'before' => function (World $w): void {
+            $w->db->exec("UPDATE domain_rules SET domain = 'gate-school.example', outcome = 'staff' WHERE id = " . World::ROW);
+            $w->db->exec('REPLACE INTO domain_rule_approves (rule_id, created_at) VALUES (' . World::ROW . ", '2026-12-01 08:00:00')");
+        }],
 ]);
 
 return $coming + [
@@ -45,9 +51,9 @@ return $coming + [
     'DELETE /owner/preassignments/{preset}' => ['for' => 'site owner, fresh', 'body' => [], 'ok' => 204, 'keys' => ''],
 
     'GET /owner/domain-rules' => ['for' => 'site owner', 'keys' => 'rules rules.[] ' . $in('rules.[]', $rule)],
-    'POST /owner/domain-rules' => ['for' => 'site owner, fresh', 'body' => ['domain' => 'gate-new.example', 'outcome' => 'student'], 'ok' => 201, 'keys' => 'rule ' . $in('rule', $rule)],
+    'POST /owner/domain-rules' => ['for' => 'site owner, fresh', 'body' => ['domain' => 'gate-new.example', 'outcome' => 'student'], 'ok' => 201, 'keys' => 'rule ' . $in('rule', $rule) . " $waited"],
     'DELETE /owner/domain-rules/{rule}' => ['for' => 'site owner, fresh', 'body' => [], 'ok' => 204, 'keys' => ''],
 
-    'GET /owner/flags' => ['for' => 'site owner', 'keys' => 'flags flags.student_signup flags.parent_approval'],
-    'PUT /owner/flags' => ['for' => 'site owner, fresh', 'body' => ['student_signup' => 'open'], 'keys' => 'flags flags.student_signup flags.parent_approval'],
+    'GET /owner/flags' => ['for' => 'site owner', 'keys' => $flags],
+    'PUT /owner/flags' => ['for' => 'site owner, fresh', 'body' => ['student_signup' => 'open'], 'keys' => $flags],
 ];

@@ -20,7 +20,7 @@ $run = fn (string ...$args): array => $at($now, ...$args);
 $state = function () use ($d): string {
     $out = [];
     foreach ($d->pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()")->fetchAll(PDO::FETCH_COLUMN) as $t) {
-        $rows = $d->pdo->query("SELECT * FROM $t" . ($t === 'app_kv' ? " WHERE k NOT LIKE 'nightly.%' AND k <> 'cron.nightly'" : ''))->fetchAll();
+        $rows = $d->pdo->query("SELECT * FROM $t" . ($t === 'app_kv' ? " WHERE k NOT LIKE 'nightly.%' AND k <> 'cron.nightly' AND k NOT LIKE 'sync.%'" : ''))->fetchAll();
         $out[$t] = hash('sha256', serialize($rows));
     }
     return json_encode($out);
@@ -124,7 +124,7 @@ Deletions::note('student', 2, 'x', 'x', $now - 99 * 86400);
 $before = $state();
 [$code, $text] = $run('--dry-run');
 ok($code === 0 && $state() === $before && str_contains($text, 'Nothing was done'), '--dry-run changes nothing', $text);
-$numbers = fn (string $text): array => array_values(array_filter(array_map(fn ($l) => preg_replace(['/\s+/', '/, left alone \d+/'], [' ', ''], $l), explode("\n", $text)), fn ($l) => str_starts_with($l, 'ok')));
+$numbers = fn (string $text): array => array_values(array_filter(array_map(fn ($l) => preg_replace(['/\s+/', '/, left alone \d+/'], [' ', ''], $l), explode("\n", $text)), fn ($l) => str_starts_with($l, 'ok') && !str_starts_with($l, 'ok seen events')));      // the sync counts by its own clock
 $promised = $numbers($text);
 [$code, $text] = $run();
 ok($code === 0, 'the job ends well', $text);
@@ -149,7 +149,7 @@ same(0, (int) $d->value("SELECT COUNT(*) FROM answer_details WHERE question_text
 same(['gate179'], $d->pdo->query("SELECT game_id FROM game_sessions WHERE game_id LIKE 'gate%'")->fetchAll(PDO::FETCH_COLUMN), 'games after 180 days');
 same([1, 2], [(int) $d->value("SELECT COUNT(*) FROM daily_student_stats WHERE user_id = $kid AND class_id = 0"), (int) $d->value("SELECT COUNT(*) FROM daily_student_stats WHERE user_id = $kid AND class_id = $live")], 'totals without a class: last year\'s; those of a class stay with the class');
 same([false, true], [$there('client_errors', 50), $there('client_errors', 51)], 'crash reports after 30 days');
-same(['flag.student_signup', 'google.certs', 'move.2', 'nonce.b'], $d->pdo->query("SELECT k FROM app_kv WHERE k NOT LIKE 'cron.%' AND k NOT LIKE 'nightly.%' ORDER BY k")->fetchAll(PDO::FETCH_COLUMN), 'open questions and nonces after 10 minutes, nothing else in app_kv');
+same(['flag.student_signup', 'google.certs', 'move.2', 'nonce.b'], $d->pdo->query("SELECT k FROM app_kv WHERE k NOT LIKE 'cron.%' AND k NOT LIKE 'nightly.%' AND k NOT LIKE 'sync.%' ORDER BY k")->fetchAll(PDO::FETCH_COLUMN), 'open questions and nonces after 10 minutes, nothing else in app_kv');
 same(['desk:new'], $d->pdo->query("SELECT bucket FROM rate_limits WHERE bucket LIKE 'desk:%'")->fetchAll(PDO::FETCH_COLUMN), 'counters after a day');
 same(['gate.month' => 0, 'gate.now' => 1, 'gate.young' => 0], array_map(intval(...), $d->pdo->query("SELECT action, ip_hmac IS NOT NULL FROM audit_log WHERE action LIKE 'gate.%' ORDER BY action")->fetchAll(PDO::FETCH_KEY_PAIR)),
     'the record after 2 years; network addresses in it after 30 days');

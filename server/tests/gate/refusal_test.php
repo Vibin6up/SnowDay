@@ -338,7 +338,7 @@ foreach ($routes as $name => $route) {
             $query = $extra ? '?' . http_build_query($extra) : '';
             $r = $w->send($route->method, $path . $query, $caller, $changes ? $extra + (array) $body : null, $more);
             // New rows and codes are random, so only what is not is compared: who is in which class, whose settings, whose account.
-            $state = $changes ? preg_replace('/"(token_hash|csrf_secret|public_id|join_code|code_hash|created_at|updated_at|joined_at|ended_at|revoked_at|archived_at|code_rotated_at|purge_after|grade_locked_at|id)":("[^"]*"|\d+)/', '',
+            $state = $changes ? preg_replace('/"(token_hash|csrf_secret|public_id|join_code|code_hash|created_at|updated_at|joined_at|ended_at|revoked_at|archived_at|code_rotated_at|purge_after|grade_locked_at|seen_at|occurred_at|started_at|acquired_at|unlocked_at|id)":("[^"]*"|\d+)/', '',
                 array_filter($w->state(), fn ($l) => preg_match('/^(users|classes|class_staff|class_settings|enrollments|student_\w+|class_skill_rules|wallets|wallet_ledger|inventory|player_profiles) /', $l))) : [];
             return [$r, $strip($r['text']), $state];
         };
