@@ -105,7 +105,7 @@ $s->run('UPDATE wallets SET balance = 55 WHERE user_id = ?', [$at_($mid)['id']])
 same(['google' => false, 'waiting' => null, 'can_ask' => true], $m->call('GET', '/me/google-link')['json'], 'she may ask');
 $mine = $person('maya', 'Maya', 'Rowe', 'school.example', '123456@student.school.example');
 $r = $ask($m, $mine);
-same([202, ['state', 'asked_at', 'expires_at', 'google_name'], 'waiting', 'Maya R.'], [$r['status'], array_keys($r['json']), $r['json']['state'], $r['json']['google_name']], 'asked');
+same([202, ['state', 'asked_at', 'expires_at', 'google_name', 'own_player'], 'waiting', 'Maya R.'], [$r['status'], array_keys($r['json']), $r['json']['state'], $r['json']['google_name']], 'asked');
 $askReply = $r['text'];
 ok(abs($r['json']['expires_at'] - (time() + 14 * 86400) * 1000) < 60000, 'for 14 days');
 same([null, null, 'roster'], [$at_($mid)['google_sub'], $at_($mid)['email_hmac'], $at_($mid)['auth_type']], 'nothing about the child has changed');
@@ -118,11 +118,11 @@ same([false, true], [$m->call('GET', '/me/google-link')['json']['can_ask'], $m->
 same([409, 'link_waiting'], said($ask($m, $person('other'))), 'a second request does not take the place of the first');
 $see = $rows($t, $at)[$mid];
 $req = $see['request'];
-same([false, true, null, ['id', 'asked_at', 'expires_at', 'started_by', 'google_name', 'google_account'], 'child', 'Maya R.', 'student'], [$see['google'], $see['pictures'], $see['linked'], array_keys($req), $req['started_by'], $req['google_name'],
+same([false, true, null, ['id', 'asked_at', 'expires_at', 'started_by', 'google_name', 'google_account', 'own_player'], 'child', 'Maya R.', 'student'], [$see['google'], $see['pictures'], $see['linked'], array_keys($req), $req['started_by'], $req['google_name'],
     $req['google_account']], 'the teacher sees for whom, when, the profile name, and that it is a student ending');
 same(1, $t->call('GET', $at)['json']['google_waiting'], 'and a number on the class');
 $r = $t->call('POST', "$at/students/$mid/google-link/{$req['id']}/approve", []);
-same([200, ['google' => true]], [$r['status'], $r['json']], 'yes');
+same([200, true, false, 'Maya R.'], [$r['status'], $r['json']['google'], $r['json']['removed_empty_player'], $r['json']['linked']['google_name']], 'yes, and what can be undone');
 same(200, $m->call('GET', '/me')['status'], 'the child plays on');
 $in = $enter($mine);
 same([200, $mid, 55], [$in[0], $in[1], (int) $s->row('SELECT balance FROM wallets WHERE user_id = ?', [$at_($mid)['id']])['balance']], 'Google now leads to the same child, with the coins');
@@ -138,7 +138,7 @@ same([409, 'link_gone'], said($t->call('POST', "$at/students/$mid/google-link/{$
 same(['google_link.asked', 'google_link.approved'], $acts($mid), 'both are in the log');
 
 echo "- undo\n";
-same([200, ['google' => false]], [($r = $t->call('DELETE', "$at/students/$mid/google-link", []))['status'], $r['json']], 'undone');
+same([200, ['google' => false, 'can_sign_in' => true]], [($r = $t->call('DELETE', "$at/students/$mid/google-link", []))['status'], $r['json']], 'undone');
 same([401, 401], [$m->call('GET', '/me')['status'], $in[2]->call('GET', '/me')['status']], 'every session of the child ends');
 $row = $at_($mid);
 same(['roster', null, null, null, 'school.example', []], [$row['auth_type'], $row['google_sub'], $row['email_hmac'], $row['email_domain'], $row['hd'], $link($mid)], 'nothing of the Google account is left');
@@ -146,7 +146,9 @@ same([], $s->row("SELECT id FROM users WHERE google_sub = 'test-link-maya'"), 'a
 $again = $enter($mine);
 ok($again[0] === 200 && $again[1] !== $mid, 'that school account is a new player now, like any other of the school, and never this child');
 same(200, $m->signIn($code, 'Maya R.', $maya['pictures'])['status'], 'the pictures still lead to her');
-same([409, 'google_taken'], said($ask($m, $mine)), 'and it cannot be added again while it has that account of its own');
+$r = $ask($m, $mine);
+same([202, 'empty'], [$r['status'], $r['json']['own_player']], 'and it can still be added again: that player is empty');
+$m->call('DELETE', '/me/google-link', []);
 $s->run("DELETE FROM users WHERE google_sub = 'test-link-maya'");
 same([409, 'not_linked'], said($t->call('DELETE', "$at/students/$mid/google-link", [])), 'twice');
 same([409, 'not_linked'], said($t->call('DELETE', "$at/students/$gid/google-link", [])), 'a child who joined with Google cannot lose the account that way');
@@ -175,7 +177,7 @@ $odd = $person('odd', 'shit', '123');
 $ask($m, $odd);
 same(null, $rows($t, $at)[$mid]['request']['google_name'], 'a profile name that cannot be used is not shown');
 $m->call('DELETE', '/me/google-link', []);
-same(['google_link.asked', 'google_link.approved', 'google_link.undone', 'google_link.blocked', 'google_link.asked', 'google_link.refused', 'google_link.asked', 'google_link.cancelled', 'google_link.asked', 'google_link.asked', 'google_link.cancelled'], $acts($mid), 'every step is in the log');
+same(['google_link.asked', 'google_link.approved', 'google_link.undone', 'google_link.asked', 'google_link.cancelled', 'google_link.asked', 'google_link.refused', 'google_link.asked', 'google_link.cancelled', 'google_link.asked', 'google_link.asked', 'google_link.cancelled'], $acts($mid), 'every step is in the log');
 
 echo "- Google accounts that belong to somebody\n";
 $zoe = new Pad();
@@ -190,8 +192,8 @@ $make = function (string $n, string $role, array $more) use ($s, $person): array
     return $who;
 };
 $texts = [];
-foreach (['a student' => ['student', []], 'a teacher' => ['teacher', []], 'a waiting adult' => ['parent', ['approval' => 'pending']], 'a denied adult' => ['teacher', ['approval' => 'revoked']],
-    'a paused student' => ['student', ['status' => 'suspended']], 'a closed account' => ['student', ['status' => 'deleted']]] as $what => [$role, $more]) {
+foreach (['a teacher' => ['teacher', []], 'a waiting adult' => ['parent', ['approval' => 'pending']], 'a denied adult' => ['teacher', ['approval' => 'revoked']],
+    'a paused student' => ['student', ['status' => 'suspended']], 'a closed account' => ['student', ['status' => 'deleted']], 'a paused adult' => ['parent', ['status' => 'suspended']]] as $what => [$role, $more]) {
     $clean();
     $who = $make('has' . count($texts), $role, $more);
     $had = $s->row('SELECT * FROM users WHERE google_sub = ?', [$who['sub']]);
@@ -201,7 +203,7 @@ foreach (['a student' => ['student', []], 'a teacher' => ['teacher', []], 'a wai
 }
 same(1, count(array_unique($texts)), 'with the same words for each');
 $clean();
-$who = $person('has1');
+$who = $person('has0');
 same([409, 'google_taken'], said($ask($zoe, ['sub' => 'test-link-new-number'] + $who)), "a grown-up's address with another Google id");
 $ask($m, $person('wanted'));
 same([409, 'google_taken'], said($ask($zoe, $person('wanted'))), 'one that another child waits for');
@@ -221,7 +223,8 @@ $later = $person('later');
 $ask($zoe, $later);
 $make('later', 'student', []);
 $req = $rows($t, $at)[$zid]['request'];
-same([[409, 'google_taken'], [], null], [said($t->call('POST', "$at/students/$zid/google-link/{$req['id']}/approve", [])), $link($zid), $at_($zid)['google_sub']], 'it became somebody\'s account while it waited: the yes is refused and the request goes');
+$s->run("UPDATE users SET role = 'teacher', approval = 'pending' WHERE google_sub = 'test-link-later'");
+same([[409, 'google_taken'], [], null], [said($t->call('POST', "$at/students/$zid/google-link/{$req['id']}/approve", [])), $link($zid), $at_($zid)['google_sub']], 'it became a grown-up\'s while it waited: the yes is refused and the request goes');
 $clean();
 $ask($zoe, $two = $person('two', hd: 'turned.example'));
 $rule('turned.example', 'staff');
@@ -334,8 +337,8 @@ $id = $fresh();
 $t->call('POST', "$at/students/$ada/remove", []);
 same([[409, 'not_in_class'], [409, 'link_gone'], 0], [said($t->call('POST', "$at/students/$ada/google-link/$id/approve", [])), said($s->signIn('seed-tc-boss')->call('POST', "/owner/google-links/$id/approve", [])),
     $t->call('GET', $at)['json']['google_waiting']], 'taken out: nobody can say yes');
+same([[], 'google_link.closed'], [$link($ada), array_slice($acts($ada), -1)[0]], 'and the request is over, with a line in the log');
 $t->call('POST', "$at/students/$ada/admit", []);
-same(200, $t->call('POST', "$at/students/$ada/google-link/$id/refuse", [])['status'], 'taken back: it is there again');
 $back();
 $fresh();
 $uid = (int) $at_($ada)['id'];
@@ -439,7 +442,7 @@ for ($round = 0; $round < 8; $round++) {
     $b1 = $browser('Sam P.', $code, $cards['Sam P.']);
     $r = $s->together([$call($b1, $person("w$round")), [$t, 'POST', "$at/students/$sam/remove", []]]);
     $state = $whole();
-    $r[1]['status'] === 200 && $state === ($r[0]['status'] === 202 ? 'waiting' : 'none') && in_array($r[0]['status'], [202, 401, 409], true) || $odds[] = ['asking and removing', array_column($r, 'status'), $state];
+    $r[1]['status'] === 200 && $state === 'none' && in_array($r[0]['status'], [202, 401, 409], true) || $odds[] = ['asking and removing', array_column($r, 'status'), $state];
     $t->call('POST', "$at/students/$sam/admit", []);
 }
 same([], $odds, 'yes with undo, with no, with taking back, with a move, and asking while being taken out, eight times each: always one or the other, never half');
@@ -479,6 +482,6 @@ foreach ([...glob("$dir/*.log"), ...glob("$dir/logs/*")] as $file) {
 }
 ok(str_contains($log, 'google-link/{request}/approve') && !preg_match('/private-|test-link|Rivera|Maya|gmail/', $log), 'nor in the log');
 $said = array_unique(array_column($s->admin->query("SELECT details FROM audit_log WHERE action LIKE 'google_link.%' AND details IS NOT NULL")->fetchAll(), 'details'));
-ok($said && !array_filter($said, fn ($d) => !preg_match('/^\{("(started|account|why)":"(child|teacher|student|school|personal|google_taken|google_not_for_players)",?)+\}$/D', $d)), 'the audit log has words from our own lists only', $said);
+ok($said && !array_filter($said, fn ($d) => !preg_match('/^\{("(started|account|why)":"(child|teacher|student|school|personal|google_taken|google_has_player|google_not_for_players)",?)+\}$/D', $d)), 'the audit log has words from our own lists only', $said);
 
 finish();
