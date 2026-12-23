@@ -497,6 +497,7 @@
         if (f.children[0]) f.children[0].material = clusterMat;
         return f;
       });
+      clusterTpl.forEach((t) => { t.visible = false; ctx.add(t); });   // hidden, so that the shapes of a template no patch wears at the end are freed too
       const treeTpl = [0, 1].map((v) => S.forest([[0, 0, 1, v * 2]]));
       const rockGeo = (() => {
         const l = [{ g: P.disc(1.25), c: SHADE, p: [0, 0.05, 0], r: P.onSlope }];

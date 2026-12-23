@@ -10,6 +10,10 @@ test-results/
 # secrets, server code and database dumps never go in this public repo
 .env*
 config.php
+# the owner's answers for the privacy pages: only the made-up example may be here
+*legal-values*
+legal/values*.json
+!legal/values.example.json
 server/vendor/
 *.sql
 *.sql.gz

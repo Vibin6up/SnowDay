@@ -64,11 +64,26 @@ const JOBS = {
   extra: files("tools", ".py").filter((f) => /^test_/.test(path.basename(f))).map((f) => [f, () => run("python3", f)])
 };
 
-const results = [], start = Date.now(), secs = (t) => ((Date.now() - t) / 1000).toFixed(1).padStart(6) + " s";
+/* Parts that sometimes fail for no fault of the change being tested: "smoke/delivery": "what is seen, and who is on it". A last resort:
+   it changes no result, it only says so on the last line. Keep it empty: find the cause instead. */
+const KNOWN_FLAKY = {};
+/** The names of what failed. The smoke run is one step of many parts, and its results.json says which. */
+function failedParts(name, since) {
+  if (name !== "smoke") return [name];
+  try {
+    const f = path.join(ROOT, "test-results/smoke/results.json");
+    if (fs.statSync(f).mtimeMs < since) return [name];   // of an earlier run: this one stopped before it wrote its own
+    const stages = [...new Set(JSON.parse(fs.readFileSync(f, "utf8")).problems.map((p) => "smoke/" + p[0]))];
+    return stages.length ? stages : [name];
+  } catch (e) { return [name]; }
+}
+
+const results = [], failed = [], start = Date.now(), secs = (t) => ((Date.now() - t) / 1000).toFixed(1).padStart(6) + " s";
 for (const step of STEPS.filter((s) => want.includes(s))) for (const [name, job] of JOBS[step]) {
   console.log(`\n== ${name}`);
   const t0 = Date.now(), ok = await job();
   results.push(`${ok ? "ok  " : "FAIL"} ${name.padEnd(28)} ${secs(t0)}`);
-  if (!ok) process.exitCode = 1;
+  if (!ok) { process.exitCode = 1; failed.push(...failedParts(name, t0)); }
 }
 console.log("\n== result\n" + results.join("\n") + `\n${process.exitCode ? "FAIL" : "ok  "} ${"all".padEnd(28)} ${secs(start)}`);
+if (failed.length) console.log("failed: " + failed.map((p) => p + (Object.hasOwn(KNOWN_FLAKY, p) ? ` (KNOWN FLAKY: ${KNOWN_FLAKY[p]})` : " (not on the known-flaky list)")).join(", "));

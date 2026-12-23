@@ -758,6 +758,7 @@
       let vx = 0, vz = 0, heading = Math.PI;
       let carveLean = 0, carveStepAcc = 0, sprayAcc = 0;
       let tx = 0, tz = 5.4, hasTarget = false, dragging = false;
+      let aimGate = -1;     // the gate the child tapped. The way there may lead through another one: that is not an answer
 
       kid.place(kx, kz, Math.PI);
       if (typeof kid.setRide === "function") kid.setRide("skates");
@@ -780,7 +781,6 @@
       let gateAge = 0;
       let explainVisited = false, wrongT = 0;
       let q = null, qShownAt = 0, qRecorded = false, rightGateIdx = 0;
-      let picked = -1;           // the gate chosen in the workspace: the kid skates there, past the others, until the child steers
       let starArcPhase = 0;
       let finT = 0, ended = false, finSpun = false, confAcc = 0;
       const keys = { u: false, d: false, l: false, r: false };
@@ -791,7 +791,8 @@
         if (!k || !ctx.alive || SD.Q.isOpen()) return;
         if (e.target && e.target.closest && e.target.closest("input,textarea")) return;
         keys[k] = true;
-        hasTarget = false; picked = -1;
+        hasTarget = false;
+        aimGate = -1;
         e.preventDefault();
       };
       const onKeyUp = (e) => {
@@ -844,6 +845,8 @@
         tx = p[0];
         tz = p[1];
         hasTarget = true;
+        const aimed = gates.find((g) => g.active && Math.hypot(g.x - x, g.z - z) < GATE_HW);
+        aimGate = aimed ? aimed.idx : -1;
         if (showRing) {
           tapRing.position.set(tx, 0.036, tz);
           tapRing.scale.setScalar(0.5);
@@ -855,7 +858,6 @@
       ctx.onPointer((e) => {
         if (phase === "finish") return;
         if (e.type === "down") {
-          picked = -1;
           const hit = e.hit(gateHitObjs);
           if (hit && hit.object && hit.object.userData.gateIdx != null) {
             const g = gates[hit.object.userData.gateIdx];
@@ -1002,6 +1004,7 @@
         qShownAt = T;
         qRecorded = false;
         explainVisited = false;
+        aimGate = -1;
         const wait = SD.Q.rushWait();     // after hasty wrong answers the question stands alone for a moment, then the gates rise
         gateAge = -wait;
         roundState = "active";
@@ -1022,6 +1025,7 @@
           // orient gate opening generally toward rink center/player
           G.ry = Math.atan2(-G.x, -G.z + 2.5);
           G.pulse = 0;
+          G.crossing = false;
           G.active = true;
           setGateVisual(G, 0);
           G.grp.position.set(G.x, 0, G.z);
@@ -1034,8 +1038,8 @@
         spawnFigure8Stars();
         updateChips();
 
-        picked = -1;
-        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => { if (roundState === "active" && !qRecorded) { picked = i; setTapTarget(gates[i].x, gates[i].z, true); } });
+        // an answer picked in the workspace is a tap on its gate: a gate crossed on the way does not count
+        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => { if (roundState === "active" && !qRecorded) { setTapTarget(gates[i].x, gates[i].z, true); } });
         const title = q.title || q.speak || "Skate through the right gate!";
         ctx.banner(title, 0, q.speak || title);
         if (SD.Q && SD.Q.speechParts && ctx.settings && ctx.settings.readChoices !== false && q.speakChoices !== false) {
@@ -1103,8 +1107,8 @@
           }
           return;
         }
-        if (roundState !== "active" || qRecorded || (picked >= 0 && G.idx !== picked)) return;
-        qRecorded = true; picked = -1;
+        if (roundState !== "active" || qRecorded) return;
+        qRecorded = true;
         const worked = SD.Whiteboard ? SD.Whiteboard.spent() : 0;      // the clock of the game stood still meanwhile
         const ms = Math.max(100, Math.round(((T - qShownAt) * 1000) / TS) + worked);
         const ok = G.idx === rightGateIdx;
@@ -1402,8 +1406,10 @@
               const plz = pdx * s + pdz * c;
 
               if (Math.abs(lx) <= GATE_HW - 0.05 && (Math.abs(lz) <= 0.95 || (plz * lz <= 0 && Math.abs(plz) < 2.4))) {
-                handleGatePass(G);
-              } else if (Math.abs(lz) < 0.5 && Math.abs(lx) > GATE_HW - 0.05 && Math.abs(lx) < GATE_HW + 0.42) {
+                if (roundState === "active" && aimGate >= 0 && aimGate !== i) G.crossing = true;   // only on the way: it stays so until the skater is out again
+                if (!G.crossing) handleGatePass(G);
+              } else G.crossing = false;
+              if (Math.abs(lx) > GATE_HW - 0.05 && Math.abs(lz) < 0.5 && Math.abs(lx) < GATE_HW + 0.42) {
                 // soft pillar deflection
                 const side = lx >= 0 ? 1 : -1;
                 const push = (GATE_HW + 0.42 - Math.abs(lx)) * side;

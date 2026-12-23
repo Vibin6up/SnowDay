@@ -1335,13 +1335,69 @@
     out.x = (p.x + 1) / 2 * window.innerWidth; out.y = (1 - p.y) / 2 * window.innerHeight; out.behind = p.z > 1; return out;
   };
 
+  /* ---------- Lost picture ----------
+     The browser may take the graphics away (a weak Chromebook short of memory, an iPad with the tab in the background).
+     Game time then stands still behind "One moment…". three.js uploads everything again when the graphics come back; we
+     go on one quality level lower for this visit (the teacher's setting stays). E.lost says if it is gone now. */
+  E.lost = false;
+  let waitCard = null, waitTimer = 0, waitBack = null;
+  function showWait(on) {
+    if (!waitCard) {
+      waitCard = document.createElement("section"); waitCard.id = "waitCard"; waitCard.className = "screen dim"; waitCard.style.zIndex = 90; waitCard.tabIndex = -1;
+      waitCard.setAttribute("role", "alertdialog"); waitCard.setAttribute("aria-label", "One moment…");
+      waitCard.innerHTML = '<div class="card dialog"><h2>One moment…</h2><p>The picture is coming back.</p><button type="button" class="btn green" hidden>Reload</button></div>';
+      waitCard.querySelector("button").onclick = () => location.reload();
+      document.body.appendChild(waitCard);
+    }
+    const btn = waitCard.querySelector("button");
+    clearTimeout(waitTimer); btn.hidden = true;
+    if (!on) { waitCard.hidden = true; if (waitBack && waitBack.isConnected) waitBack.focus({ preventScroll: true }); waitBack = null; return; }
+    waitBack = document.activeElement; waitCard.hidden = false; waitCard.focus({ preventScroll: true });
+    const offer = () => {
+      if (document.hidden) { waitTimer = setTimeout(offer, 1000); return; }   // nobody is looking: the button can wait
+      btn.hidden = false; btn.focus({ preventScroll: true });
+    };
+    waitTimer = setTimeout(offer, 5000);
+  }
+  cvs.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();   // without this the browser never gives the graphics back
+    if (E.lost) return;
+    E.lost = true; SD.Diag.note("graphics lost"); showWait(true);
+  });
+  cvs.addEventListener("webglcontextrestored", () => {   // three.js was told first and is ready again
+    const autoUltra = E.ultra && E.quality === "auto";
+    ultraDrops = 3;      // no climbing back to ultra in this visit
+    try { if (autoUltra) ultraMode(false); else E.applyQuality({ ultra: "high", high: "auto" }[E.quality] || "low"); }
+    catch (e) { SD.Diag.caught("graphics back", e); }
+    E.lost = false; SD.Diag.note("graphics back");   // the card goes once a frame is drawn
+  });
+
+  /* ---------- Watchdog: a pause that nothing on the screen explains ends by itself ---------- */
+  const PAUSE_MAX = 60;
+  let quiet = 0, quietSeen = 0;
+  const dialogUp = () => SD.Q.isOpen() || Array.from(document.querySelectorAll('.screen,.side,#saveNotice,[role="dialog"]:not(#townCard):not(#audioMixer)')).some((el) => !el.hidden && el.getClientRects().length > 0);
+  function watchPause(raw) {
+    if (!E.paused || E.lost) { quiet = quietSeen = 0; return; }
+    quiet += Math.min(1, raw);
+    if (quiet - quietSeen < 1) return;   // looks at the page once a second
+    quietSeen = quiet;
+    if (dialogUp()) quiet = quietSeen = 0;
+    else if (quiet > PAUSE_MAX) { quiet = quietSeen = 0; SD.Diag.note("pause without a dialog"); E.paused = false; }
+  }
+
   /* ---------- Main loop ---------- */
   let last = performance.now(), slowSum = 0, slowN = 0, slowRuns = 0, fastRuns = 0, basePr = 1, frameN = 0;
   renderer.info.autoReset = false;   // counted per frame here, so the numbers cover the shadow and post passes too
   E.fps = 60;
+  /* Nothing that throws may stop the picture or the other updaters: each has its own catch, and the frame is always drawn. */
   function frame(now) {
     requestAnimationFrame(frame);
     const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now;
+    try { tick(raw, dt); } catch (e) { SD.Diag.caught("frame", e); }
+    if (E.lost) return;
+    try { draw(); if (waitCard && !waitCard.hidden) showWait(false); } catch (e) { SD.Diag.caught("draw", e); }
+  }
+  function tick(raw, dt) {
     // Auto quality. Frames longer than 0.25 s (hidden/background tab, a load hitch) and hidden pages are ignored, so a
     // throttled background tab never downgrades the game. Two slow 2-second windows in a row step quality down; three
     // fast windows in a row step it back up, so a temporary slowdown is not permanent.
@@ -1377,12 +1433,16 @@
       } else { slowRuns = 0; fastRuns = 0; ultraRuns = 0; }
       slowSum = 0; slowN = 0;
     }
-    if (!E.paused) {
+    watchPause(raw);
+    if (!E.paused && !E.lost) {
       E.time += dt;
-      for (let i = waits.length - 1; i >= 0; i--) if (waits[i].t <= E.time) waits.splice(i, 1)[0].r();
+      for (let i = waits.length - 1; i >= 0; i--) if (waits[i].t <= E.time) { const w = waits.splice(i, 1)[0]; try { w.r(); } catch (e) { SD.Diag.caught("timer", e); } }
       if (todOn) { todT = E.worldClock.sky; applyTimeOfDay(todT); }
     }
-    for (let i = updaters.length - 1; i >= 0; i--) if (updaters[i](E.paused ? 0 : dt, E.time) === "done") updaters.splice(i, 1);
+    for (let i = updaters.length - 1; i >= 0; i--) {
+      const fn = updaters[i]; if (!fn) continue;   // one that ran before took others off the list
+      try { if (fn(E.paused || E.lost ? 0 : dt, E.time) === "done") E.offUpdate(fn); } catch (e) { SD.Diag.caught("updater", e); }
+    }
     uTime.value += dt;
     sdSunDirU.value.copy(sun.position).normalize();
     updateWeather(dt);
@@ -1397,6 +1457,8 @@
       auroraU.uAlpha.value = af * af * (3 - 2 * af) * 0.68;
     }
     if (sunGlow.visible) sunGlow.position.copy(camera.position).addScaledVector(E.SUN_DIR, 230);
+  }
+  function draw() {
     renderer.info.reset();
     if (E.ultra) renderUltra();
     else { if (shOn && frameN++ % 12 === 0) tagShadows(); renderer.render(scene, camera); }

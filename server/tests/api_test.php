@@ -128,6 +128,8 @@ $clear();
 $cron = fn (string $job, int $ago) => $admin->exec("REPLACE INTO app_kv VALUES ('cron.$job', '" . (time() - $ago) . "', UTC_TIMESTAMP())");       // what they mean for health: gate/health_test.php
 
 echo "- crash reports\n";
+hold_limits();
+$admin->exec("DELETE FROM rate_limits WHERE bucket LIKE 'client_error%'");
 $crash = ['build' => 'api-test', 'message' => 'Boom for kid@school.example.test', 'stack' => "Error: Boom\n at f (https://h.test/js/a.js:1:2)"];
 foreach ([1, 2] as $_) {
     http('POST', "$api/client-errors", $crash);

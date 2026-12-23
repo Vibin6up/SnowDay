@@ -20,7 +20,8 @@ import glob, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "server", "words.json")
-SKIP = ("js/lib/", "js/skills/", "js/core/questions.js", "js/core/standards_lessons.js", "js/core/remediation.js", "js/core/math_tools.js")
+SKIP = ("js/lib/", "js/skills/", "js/core/questions.js", "js/core/standards_lessons.js", "js/core/remediation.js", "js/core/math_tools.js",
+        "js/core/perf.js")   # the speed numbers (F-09): nothing of them is ever in a save
 WORD = r"[A-Za-z][A-Za-z0-9_]{0,31}"
 # Save fields that the server must keep whatever this copy of the game writes: the practice record of the K questions
 # ({n, at}, js/core/save.js) and the first-time tour (townSeen.tour = {v, step, done}, js/core/town.js).

@@ -52,6 +52,10 @@ def finish_of(g, slope="bunny"):
     f = RATES["games"][g]["finish"]
     return f[slope] if isinstance(f, dict) else f
 
+def bonus_secs(right, total):
+    """The snowball fight's bonus round: 2 minutes times the share right, 20 s at least (bonusSeconds in snowball.js)."""
+    return max(20, 120 * right / total)
+
 def pickup_coins(g, got):
     n = 0
     for kind, p in RATES["games"][g]["pickups"].items():
@@ -458,7 +462,7 @@ def main():
         wrong = max(RATES["wrongSecs"], read) - 1.1 if g in CARD else 0      # a right answer moves on after 1.1 s
         for seq in itertools.product((0, 1), repeat=n):
             k = sum(seq); w = p ** k * (1 - p) ** (n - k)
-            t = max(wait, r["secs"] + (base_k - k) * wrong + (20 * (k - base_k) if g == "snowball" else 0))   # a right answer makes that game 20 s longer
+            t = max(wait, r["secs"] + (base_k - k) * wrong + (bonus_secs(k, n) - bonus_secs(base_k, n) if g == "snowball" else 0))   # right answers make that game longer
             if g == "cocoa": pickups = {"vip": seq[2] + seq[5], "perfect": k == n}     # a VIP counts when served right; they come 2nd-4th and 6th-7th
             coins += w * rule(g, k, n, pickups, slope, secs=t, tune=tune)[0]; secs += w * t
         return coins, secs
@@ -522,7 +526,7 @@ def main():
                 def one(g):
                     r = people[name][g][0][1]; n = len(ANSWERS[g]); gr = GRADES[(games.index(g) + list(READ).index(name)) % 3]
                     seq = [rng.random() < p for _ in range(n)]; k = sum(seq); base = r["right"]
-                    t = r["secs"] + (base - k) * (max(RATES["wrongSecs"], READ[name]) - 1.1 if g in CARD else 0) + (20 * (k - base) if g == "snowball" else 0)
+                    t = r["secs"] + (base - k) * (max(RATES["wrongSecs"], READ[name]) - 1.1 if g in CARD else 0) + (bonus_secs(k, n) - bonus_secs(base, n) if g == "snowball" else 0)
                     got = {"vip": seq[2] + seq[5], "perfect": k == n} if g == "cocoa" else r["counts"]
                     return rule(g, k, n, got, SLOPE[gr], secs=t)[0], t, rule(g, k, n, got, SLOPE[gr], secs=t, tune=g == "studio")[0]
                 for mins in (15, 20):

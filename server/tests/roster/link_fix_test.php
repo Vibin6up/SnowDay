@@ -24,7 +24,7 @@ $wipe = function () use ($s): void {
 $wipe();
 register_shutdown_function($wipe);
 $clean = function () use ($s): void {
-    steady();
+    hold_limits();
     no_limits($s);
     $s->run("DELETE FROM rate_limits WHERE bucket LIKE 'join:%' OR bucket LIKE 'auth_google%'");
 };
@@ -176,7 +176,7 @@ same(422, $yes($lid, ['confirm' => 'yes'])['status'], 'confirm is true or false'
 $r = $yes($lid, ['confirm' => true]);
 same([200, true, []], [$r['status'], $r['json']['removed_empty_player'], $at_($own)], 'confirmed: the empty one goes, and the link is made');
 same([200, $lid], array_slice($enter($first), 0, 2), 'in one step');
-same(1, (int) $s->row("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'user.removed_empty'")['n'], 'with a line in the log');
+same(1, (int) $s->row("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'user.removed_empty' AND id > $s->lastAudit")['n'], 'with a line in the log');
 
 echo "- a player that is not empty stays, whatever is in it\n";
 $drop($bid);
