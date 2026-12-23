@@ -15,7 +15,7 @@ Usage:  python3 tools/perf_lap.py                       run, write test-results/
 Exit code: 0 inside the budget (or nothing to compare with, which it says), 1 over it or a place failed, 2 wrong use.
 What is compared, and how much is allowed on top, is in the budget file ("allowed"), with the reason. The counts (draw calls,
 triangles, textures, shapes, programs) do not depend on how fast or busy the computer is. Times are compared only on the
-machine they were taken on. The lap runs with a fixed graphics level (&hold=1), or a busy moment would change the counts.
+machine they were taken on, and never with software drawing. The lap runs with a fixed graphics level (&hold=1), or a busy moment would change the counts.
 """
 import argparse, datetime, json, os, re, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -29,10 +29,11 @@ def load(path):
     with open(path, encoding="utf-8") as fh: return json.load(fh)
 
 def machine_of(report, budgets):
-    """Name of the machine in the budget file whose graphics chip made this report; (name, True), or a stand-in for the counts (name, False)."""
+    """Name of the machine in the budget file whose graphics chip made this report; (name, True),
+    or a stand-in for the counts (name, False). Software drawing is always counts only: its times follow how busy the processor is."""
     soft = bool(SOFTWARE.search(report["chip"]))
     for name, m in budgets["machines"].items():
-        if m.get("chip") == report["chip"]: return name, not soft or m.get("host") == host()
+        if m.get("chip") == report["chip"]: return name, not soft
     for name, m in budgets["machines"].items():
         if m.get("chip") and bool(SOFTWARE.search(m["chip"])) == soft and m.get("headless"): return name, False
     return None, False
@@ -134,13 +135,13 @@ def main():
     if a.set:
         if bad or any(r.get("error") for x in laps or [report] for r in x["rows"]) or any(x.get("quick") or x.get("stopped") or x.get("errors") for x in laps or [report]): print("perf_lap: this lap was short, stopped or had a problem, so it is no budget. " + "; ".join(bad)); sys.exit(1)
         set_budget(a.set, report, budgets, len(laps) or 1); print(f"budget of {a.set} written to {os.path.relpath(BUDGETS, shot.ROOT)}"); return
-    name, times = (a.name, True) if a.name else machine_of(report, budgets)
+    name, times = (a.name, not SOFTWARE.search(report["chip"])) if a.name else machine_of(report, budgets)
     m = budgets["machines"].get(name) if name else None
     if report.get("quick"): print("short lap: not compared"); bad += [f"{r['name']}: {r['error']}" for r in report["rows"] if r.get("error")]
     elif not m or not m.get("places"): print(f"no budget yet for {name or report['chip']}: nothing compared"); bad += [f"{r['name']}: {r['error']}" for r in report["rows"] if r.get("error")]
     else:
         bad += compare(report, m, budgets["allowed"], times)
-        print(f"compared with {name}" + ("" if times else ", counts only (another computer)"))
+        print(f"compared with {name}" + ("" if times else ", counts only (" + ("software drawing" if SOFTWARE.search(report["chip"]) else "another computer") + ")"))
     for p in bad: print("FAIL " + p)
     print("perf_lap: " + (f"FAIL, {len(bad)} problem(s)" if bad else "ok"))
     sys.exit(1 if bad else 0)
