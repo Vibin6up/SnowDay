@@ -64,18 +64,19 @@ not a real code.
 The safety gate (`server/gate/…`, P-15) is being changed by another builder: do NOT edit it. List the gate
 expectation rows your new routes need in your final report.
 
-## 7. As built (server builder, 2026-12-23)
+## 7. As built (server builder, 2026-12-23, after the security review)
 `server/INTERFACE.md` between the P-16 marks has every field. What differs from the text above, or goes further:
-- The outcome for D88 is the word `staff_approved`; `staff` stays "asked, and waits". Both are refused for public mail.
-- The `409` codes are `ending_in_use` (student ending) and, added here, `students_use_ending`: a `staff_approved` ending that
-  existing students use also needs `confirm: true`, because a new child there could answer "teacher".
-- The counts come in `error.fields`: `owner, teachers, parents, waiting, denied, students`. `denied` is an addition.
-- An ending that contains `student`, or an `xn--` one, cannot be `staff_approved`.
-- A student rule that matches only through the Workspace name also beats a staff ending. So with a student rule for
-  `school.example`, staff at `staff.school.example` need a rule with a pattern or a role set beforehand.
+- Outcome for D88: `staff_approved`; `staff` stays "asked, and waits". Both are refused for public mail.
+- `409` questions, all in one refusal, answered with `confirm: true`: `ending_in_use`, `confirm_staff_ending` (always, for a
+  staff ending), `rules_overlap`. `error.fields` = `reasons, counts, rules, says_student`. `students_use_ending` is gone.
+- `409 ending_is_both`: `student` (any pattern) and `staff_approved` on one ending. Never, confirmed or not.
+- Precedence: own domain before the Workspace around it; equally near, student before staff; blocked and "wait" before a staff
+  ending whatever the priority; the word "student" last. So an ending with "student" in it may be a staff ending, once confirmed.
+- D94: `GET /owner/domain-rules/{rule}/waiting-teachers`, `POST .../waiting-teachers/approve` with `{accounts: [id]}`.
+- D93, D95: `student_gift_week` became `student_coin_gift` (0-10, 5) and `student_item_gifts_week` (0-5, 2). Migration `0006`
+  moves a stored value: 0 → both 0; 1 or 2 → that many items; 3, the old most → the defaults.
 - A new Google account on an address that already belongs to a student, or to a paused, closed or denied account, waits.
   The clean-up keeps a denied account while its ending is `staff_approved`.
-- Adults already waiting when a staff ending is made go on waiting.
-- `GET /owner/flags` now says `"on"/"off"` for `parent_approval` (it was true/false) and gives `earn_rate` as a factor.
-- The server's "accounts are off" answer never named a script. The words are in the page: `teach/js/owner-main.js`, `owner-site.js`.
+- `GET /owner/flags` says `"on"/"off"` for `parent_approval` and gives `earn_rate` as a factor.
+- The "accounts are off" words with a script's name are in the page (`teach/js/owner-main.js`, `owner-site.js`), not the server.
 - `tools/make_web.py` leaves out `it-sheet.html`, `school-letter-optional.html` and `data-columns.csv` of `legal/`.
