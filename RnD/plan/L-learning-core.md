@@ -124,6 +124,7 @@ out waiting for Michael and the machine time of voice rendering, which is listed
     Skipped for switch, voice and blind modes.
   - Focus moves to the title on open; keys 1-4 and A-D choose, Enter confirms, R reads again. Letter badges for all.
   - Sentence answers 64 px high; grade 1 passages 26 px; passage line height 1.5.
+  - **(D78)** After a wrong answer the explanation stays 4 seconds before Next works (it can still be read aloud again). A child who rushes several wrong answers gets the short "Take your time!" pause.
 - Files touched: `js/core/questions.js`, `css/style.css`, `css/curriculum.css`
 - Depends on: agree with the UI workstream who edits the card for UI-01 (proposal: this package does)
 - Size: 1.5 h, Opus
@@ -261,6 +262,7 @@ out waiting for Michael and the machine time of voice rendering, which is listed
   - The core returns `credit: first | retry | none`; the economy workstream sets the coins for each.
   - `Q.single({context})` serves one untimed question outside a game, for Santa's bonus (D51).
   - Card shows the round's reward filling; a bigger moment for "fixed it on the second try".
+  - **(D78)** The shared "after a miss" panel holds Next for 4 seconds, in every game.
 - Files touched: `js/core/questions.js`, `js/core/feedback.js` (new), games, `js/skills/*.js` (feedback text)
 - Depends on: L-08, L-09, L-11
 - Size: 2 h, Opus
@@ -347,6 +349,8 @@ out waiting for Michael and the machine time of voice rendering, which is listed
   - Until L-29, focus = three times the weight, review = one third.
   - Skill list, codes and tool ids exported for the server and dashboard.
   - Guest play keeps today's device settings.
+  - **(D85)** Question grade per subject may be **K**, below 1. It is private to the teacher and never changes the Grade Level (looks).
+  - **(D81)** A teacher's lock on a child's level is part of the resolved list.
 - Files touched: `js/core/questions.js`, `js/core/learn_config.js` (new), `tools/export_catalog`
 - Depends on: L-01, L-04, L-15; PLAT-55, PLAT-62
 - Size: 1 h, Opus
@@ -534,12 +538,12 @@ out waiting for Michael and the machine time of voice rendering, which is listed
     same skill returns 3-5 questions after a miss; no item repeats within 60 questions.
   - Start with simple rules (up at 8 of the last 10 over two days, down at 3 misses in 4). The ability estimate runs
     silently beside it and takes over after a few weeks of real data.
-  - Skill prerequisites from 08's skill graph. The teacher's rules, floors and caps always win.
+  - Skill prerequisites from 08's skill graph. The teacher's rules, locks, floors and caps always win.
   - **Badge by growth** (asked for by W-30): a skill also earns its badge when the child climbs two levels above where
     they started and holds it on two different days, with 20+ counted answers. Starting value, tuned by simulation.
   - The same function runs in the game and on the server, tested with shared examples.
-  - Whether levels move by themselves inside the teacher's grade is an owner question (below). Until answered, level
-    moves are suggestions only.
+  - **(D81)** The game may move a child one step at a time between easier and harder questions, inside the grade **and across grades**. The teacher is told, sees it in reports and can lock the child's level. The child never sees a level.
+  - **(D85)** Moves may go between K and 1.
 - Files touched: `js/core/learner/` (new), a PHP twin with the platform workstream
 - Depends on: L-09, L-14, L-17, L-18; PLAT-54 (`skill_state`)
 - Size: 2 h, **Fable**
@@ -553,7 +557,8 @@ out waiting for Michael and the machine time of voice rendering, which is listed
   - 10-12 placement questions per subject blended into the first two games. The child is told nothing.
   - Suggestions "ready to move up" and "needs support" with their evidence, using DASH-22's thresholds; rushed answers
     left out; one open suggestion per subject; "Not yet" hides it for 14 days.
-  - Nothing changes until the teacher clicks.
+  - A locked child changes only when the teacher clicks (D81).
+  - **(D81)** Level moves may happen by themselves (L-29) unless the child is locked; suggestions remain as the teacher's notice and for locked children.
 - Files touched: `js/core/learner/`, server job with the platform workstream
 - Depends on: L-29; PLAT-58 (`level_suggestions`), DASH-22 cards
 - Size: 1 h, Opus
@@ -633,15 +638,45 @@ out waiting for Michael and the machine time of voice rendering, which is listed
 - Covers: D40, D29, D51 (question part), D48 (Class Blizzard, Neighborhood Tree), MP-105 (question side)
 - What changes:
   - `Q.session({count, poolMs})`: pooled time (30 s x questions), workspace and one retry allowed inside it, calm
-    notice in the last 20 s, unanswered counts as not correct, returns the share correct.
+    notice in the last 20 s, unanswered counts as not correct (except Untimed, D91), returns the share correct.
   - `Q.single({context})` for Santa's bonus question, at the child's own level and untimed. That one
     call ships early, in S1 with L-12. W-05 changes Santa in S0, so it uses today's question card until then.
   - Class Blizzard: each child answers at their own level; the projector shows only the class total.
+  - **(D91)** In the pooled break an Untimed child's unreached questions are left out of the group average; a right answer on the second try counts half.
 - Files touched: `js/core/questions.js`
 - Depends on: L-12, L-29; the multiplayer workstream
 - Size: 1 h, Opus
 - Done when: four scripted players with different speeds get the right pooled cut-off and share; no player's answers or
   level appear in any network message.
+
+### L-37 The K question level, with picture answers
+- Stage: S4 (may move earlier if the owner asks for a short K before the pilot)
+- Pilot: no, after the pilot
+- Covers: D85, D86 (question side)
+- What changes:
+  - **(D85)** One extra question level "K", below 1, for Math and ELA separately. A question level only: private to the teacher, never a Grade Level; the child looks like their class.
+  - **(D85)** Content follows Indiana's kindergarten standards. ELA: letter names, letter sounds, first sound of a spoken word, rhyme, blending short words by ear, a few sight words. Math: counting to 20, small amounts at a glance (dots, ten frames), more / fewer, number recognition, one more / one less, adding and taking away within 5 then 10 with pictures, shapes, sorting, patterns.
+  - **(D85)** Every K question is audio-first, with picture answers, three choices, no reading and no timer. Same coins as any level.
+  - **(D85, D81)** Auto level may move a child between K and 1. Teacher screens offer K in the Math and ELA question grade.
+  - **(D86)** Letter-sound questions are part of K, using the clips from L-38. Until those are in, K uses whole spoken words and letter names only.
+- Files touched: `content/items/k/`, `js/skills/`, `js/core/questions.js`, `server/config/settings.php`, `teach/students/`
+- Depends on: L-14, L-22 (double review), L-27 (recorded voice), A-43 (picture set); L-29 for auto moves
+- Size: 4 h, Opus writers, reviewers as L-22
+- Done when: a child set to K plays every game with the sound on and no reading needed; no K card shows a level or a timer; reports show K skills with their standard codes.
+
+### L-38 Letter-sound clips: cut, check and load
+- Stage: S4 (the cutter and review page can be built as soon as recordings arrive)
+- Pilot: no, after the pilot
+- Covers: D86
+- What changes:
+  - **(D86)** Use an open-licensed American English phoneme set only if it is good enough; otherwise the owner's own recordings (`23-phoneme-recording-plan.md`).
+  - **(D86)** Pure sounds (/m/, not "muh"), even loudness, one voice.
+  - A cutter (split on silence, match to the item codes, best take, even loudness, short fades) and a review page that plays every clip with OK / redo marks.
+  - **No clip reaches a child until a teacher's ear has passed it.** Raw recordings never go into the repository.
+- Files touched: `tools/voice/phonemes/`, `assets/audio/phonemes/`, `THIRD-PARTY-NOTICES.md` if a set is borrowed
+- Depends on: the recordings or a licence check (`22-phoneme-audio-sources.md`)
+- Size: 1 h, Opus
+- Done when: every sound in the list has one approved clip; an unapproved clip is never built into the game.
 
 ### Totals
 | Stage | Packages | Agent-hours |
@@ -654,6 +689,7 @@ out waiting for Michael and the machine time of voice rendering, which is listed
 | S5 | none | 0 |
 | S6 | L-36 (1) | 1 |
 | **All** | **36** | **about 64.5, plus roughly 5-12 h of voice rendering (unmeasured)** |
+| Added 12-23 (D85, D86): L-37, L-38 | 2 | 5 (not in the total above) |
 
 ## Finding coverage table
 "G" is the audio workstream. Other workstreams are named by their audit file.
@@ -796,7 +832,7 @@ GC-14 and GC-18 (games), GC-29 and GC-30 (Cocoa and Bakery redesign, using L-19 
 - Optional: read the flag list of ELA items the two reviewers disagreed on.
 
 ## Open questions for the owner
-1. Inside the grade you set, may the game move a child between easier and harder questions by itself (recommended), or
+1. **Settled (D81): yes, inside the grade and across grades, one step at a time, with a teacher lock.** Was: may the game move a child between easier and harder questions by itself (recommended), or
    should even that wait for your click?
 2. Should the public repo's history be cleaned of the old voice clips, or is removing them going forward enough?
 

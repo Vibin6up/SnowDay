@@ -2876,6 +2876,7 @@
       this.look = normLook(look);
       this.M = {};
       this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body);
+      this.root.sdMats = this.M;   // so that E.dispose also frees the limbs' other material (cloth or plush suit), which no mesh wears right now
       /* rig: lowers the hips when the kid sits (see solve) and solves knees/elbows right before drawing, so poses a
          game sets after update() still get bent limbs. */
       this.rig = new THREE.Group(); this.body.add(this.rig);
@@ -4198,6 +4199,7 @@
     dispose() { E.dispose(this.root); if (this.faceTex) this.faceTex.dispose(); }
   }
 
+  let angelTex = null;   // the soft edge: the same picture for every angel
   /** Sculpted 1-draw-call snow-angel ground impression with smooth radial alpha-feathered snow-berm and glacier-blue trough. */
   function makeSnowAngelMesh() {
     const X0 = -1.24, X1 = 1.24, Z0 = -1.32, Z1 = 1.18;
@@ -4252,7 +4254,7 @@
       g.setIndex(I); g.computeVertexNormals();
       return g;
     });
-    const alphaTex = E.canvasTex ? E.canvasTex(128, 128, (g, S) => {
+    const alphaTex = angelTex || (angelTex = E.canvasTex(128, 128, (g, S) => {
       const img = g.createImageData(S, S), data = img.data;
       for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
         const u = (px + 0.5) / S, v = 1 - (py + 0.5) / S, d = sdAngel(lerp(X0, X1, u), lerp(Z0, Z1, v));
@@ -4261,10 +4263,10 @@
         data[idx] = data[idx + 1] = data[idx + 2] = a; data[idx + 3] = 255;
       }
       g.putImageData(img, 0, 0);
-    }) : null;
-    if (alphaTex) alphaTex.userData = { shared: true };
+    }));
+    alphaTex.userData = { shared: true };
     const mat = E.soft(new THREE.MeshLambertMaterial({
-      vertexColors: true, alphaMap: alphaTex, transparent: !!alphaTex, depthWrite: !alphaTex, emissive: 0x000000
+      vertexColors: true, alphaMap: alphaTex, transparent: true, depthWrite: false, emissive: 0x000000
     }), { rim: 0, fill: 0, sparkle: false, snow: false });
     const m = new THREE.Mesh(geo, mat);
     m.position.y = 0.005; m.renderOrder = 2;
@@ -4302,6 +4304,9 @@
     const tilt = F[3] != null ? F[3] : 0.07;
     st.cam.position.set(0, fy + fd * tilt, fd); st.cam.lookAt(0, fy, 0);
     const oldT = R.getRenderTarget(), oldA = R.getClearAlpha(); R.getClearColor(st.col);
+    /* three.js refreshes bones and changed shapes once per frame number, and the main loop counts the frames: without a new
+       number the second picture in a frame would show this kid with the arms and legs of the first */
+    R.info.render.frame++;
     R.setRenderTarget(st.rt); R.setClearColor(0x000000, 0); R.clear(); R.render(st.scene, st.cam);
     R.readRenderTargetPixels(st.rt, 0, 0, st.S, st.S, st.buf);
     R.setRenderTarget(oldT); R.setClearColor(st.col, oldA);

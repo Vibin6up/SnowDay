@@ -76,6 +76,8 @@ activity. `saved` is milestone B, so going back from live to safe is a setting, 
   - Lodge sign ("Rainwater Lodge" or "Room N Lodge") and street sign text come from class data.
   - Intro walk, Frosty, mailbox, bell and yard obstacles move into lot coordinates.
   - Not signed in: the child is on lot 4 and the other nine are friendly scenery houses.
+  - **(D74)** Lot positions come from the town layout file (W-38), ten lots in each of the three layouts; do not build fixed positions.
+  - **(D92, D96)** The lot record also holds roof and theme.
 - Files touched: `js/world/town.js` (or its successor modules), town asset kit
 - Depends on: town module split (ARCH-02), house models (ART-11, VIS-19), house tiers (TOWN-22)
 - Size: 24 h, Opus
@@ -143,6 +145,7 @@ activity. `saved` is milestone B, so going back from live to safe is a setting, 
   - Lights are glow shapes with shader twinkle, never real lights. Bulbs per string: 60 / 30 / 12.
   - One house built per frame, nearest first. If one porch takes over 8 ms at 4x, split it.
   - Street and far versions exported offline by the Blender pipeline for every decoration.
+  - **(D77)** On the weakest Chromebooks a house beyond about 60 m may be a coloured block with lights.
 - Files touched: `js/world/town.js` porch code, decoration assets
 - Depends on: M-03; decoration models (ART-11)
 - Size: 20 h, Opus
@@ -195,6 +198,8 @@ activity. `saved` is milestone B, so going back from live to safe is a setting, 
   - Decorations, house tier, colour, jingle and stickers move with the child.
   - When the last lot is taken a new street opens and shows a "New!" ribbon.
   - Sleigh Stop shelter in town and a Streets button on the map. Visiting has no wait. A Home button stays on screen.
+  - **(D75)** At most one move an hour, only into an open lot; a teacher's move is free and does not start the hour.
+  - **(D74)** A house keeps its lot number if the teacher changes the layout.
 - Files touched: new picker UI, door card, `js/world/town.js`
 - Depends on: M-09; PLAT-62 endpoints; UI components (UI-10); DASH-15 for teacher placement
 - Size: 16 h, Opus
@@ -211,6 +216,7 @@ activity. `saved` is milestone B, so going back from live to safe is a setting, 
   - Silent floating notes over a house that has a jingle, and a plate reading "♪ Ava's jingle", so it is
     discoverable from the road and works with the sound off.
   - Silent under questions, cards, read-aloud and Eyes up. Child choice: everyone's / mine only / off. Class switch.
+  - **(D82)** Keep the small floating notes over a house with a tune, visible from the road (this replaces the part of ruling R15 that dropped them). The tune plays only on the porch.
 - Files touched: `js/world/town.js`, `js/core/audio.js`
 - Depends on: M-09; jingle format and server check (AUD-10, AUD-31, AUD-33)
 - Size: 6 h, Sonnet
@@ -394,10 +400,13 @@ activity. `saved` is milestone B, so going back from live to safe is a setting, 
     minutes per child, so switching streets cannot find extra Santas.
   - **Each child has their own sack: 5 coins for catching it, then a bonus question at their own level for 20 more.**
     A wrong answer keeps the 5. The shared "open it together" present from F12 is dropped.
-  - Your sack waits until the next flight, so nobody has to run and a child inside a game does not miss out.
+  - Presents wait 2 minutes at the fixed clearings (D77); W-05's rule for a child inside a game still applies.
   - Claims go through the website with a signed event token and can pay only once.
   - Squall: same clock; everyone shelters together; pay per the economy plan. Golden snowflakes stay personal.
   - Teacher off-switch.
+  - **(D70)** 3 presents fall, spread out; each child takes any one and the other two vanish for that child only.
+  - **(D77)** Three fixed present clearings per layout; presents wait 2 minutes.
+  - **(D78)** At most 4 paid visits a day. With Santa off, a mail plane drops supply packages under the same rules, with no holiday look or words.
 - Files touched: `server/rt/events.js`, Santa code in `js/world/town.js`, claim endpoint (file 11)
 - Depends on: M-13; server wallet (PLAT-56); solo Santa rules (economy workstream)
 - Size: 14 h, Opus
@@ -475,12 +484,13 @@ activity. `saved` is milestone B, so going back from live to safe is a setting, 
   - Each child answers their own questions at their own hidden level with the normal card, read-aloud and workspace.
     Every player in a match gets the same number (class setting; suggest 4).
   - **Pooled time: 30 s x the number of questions.** No clock until the last 20 s, then a calm "Last one: finish this
-    question". No new question in the last 10 s. Unanswered counts as not correct.
+    question". No new question in the last 10 s. Unanswered counts as not correct (except Untimed, D91).
   - The break ends the moment everyone is done.
   - **Bonus = average share correct x 120 s, never under 20 s.** Right first try counts 1, right on the retry counts
-    half (a setting).
+    half (D91).
   - Only the length is announced, rounded to 5 s. Others never see who was right, or who is slow.
   - The child's own card shows their right answers adding bonus time for everyone.
+  - **(D91)** An Untimed child's unreached questions are left out of the average; second-try right answers count half (fixed, not a setting).
 - Files touched: snowball flow, question card end-cleanly hook, `server/rt/match.js`
 - Depends on: M-27; question card and retry (QUX-01, WB-01)
 - Size: 14 h, Opus
@@ -567,17 +577,17 @@ activity. `saved` is milestone B, so going back from live to safe is a setting, 
 - Stage: S6
 - Covers: D44, D38, C3
 - What changes:
-  - Give a decoration you own to a classmate at their mailbox, even when they are offline. It leaves your collection
-    and arrives gift-wrapped with your name.
-  - **At most 3 gifts a week in total**, checked by the website; same Saturday-night reset as teacher gifts (assumed).
-  - **Class switch**, off until the teacher turns it on (assumed; to confirm).
-  - Only items the friend does not have can be given. No "ask for a gift" button, no coins, no trades.
+  - **(D93, D95)** At a classmate's mailbox, even when they are offline: give 5 of your own coins, or buy them a new
+    small cosmetic at shop price. It arrives gift-wrapped with your name; your own things stay yours.
+  - **(D93)** One coin gift per classmate per week; 2 item gifts per week; checked by the website; resets Saturday night.
+  - **Class switch**, on by default; the teacher can turn it off (D93).
+  - Only items the friend does not have; no pets or vehicles. No "ask for a gift" button, no trades; never called a tip.
   - Founder hat: standing near a friend without one shows "Share your hat?". Both keep one. It does not use up a gift.
     The Founding badge can never be shared. Others see the hat's firework.
 - Files touched: mailbox UI, gift endpoint and table (file 11), dashboard switch
 - Depends on: M-19, M-18; server inventory (PLAT-54, PLAT-56); founder hat and badge (economy, characters)
 - Size: 14 h, Opus
-- Done when: a fourth gift in the week is refused by the server; hat shares do not count; with the switch off the
+- Done when: a third item gift, or a second coin gift to the same classmate, is refused by the server; hat shares do not count; with the switch off the
   option is absent
 
 ### M-35 Snowball Meadow
@@ -821,7 +831,7 @@ The other findings in files 01, 02 and 04 are not source items for this workstre
 
 ## Open questions for the owner
 1. Which server: Hostinger (about $12 a month on renewal, slightly over your $10) or a $5-6 one elsewhere?
-2. Gifts between students: start switched off until the teacher turns them on, and reset the 3-a-week count on
+2. **Settled (D93): on by default; limits as in M-34.** Was: start switched off until the teacher turns them on, and reset the 3-a-week count on
    Saturday night like teacher gifts? (Both assumed.)
 3. In the snowball bonus, should a right answer on the second try count as half? (Assumed yes.)
 
@@ -915,7 +925,7 @@ The other findings in files 01, 02 and 04 are not source items for this workstre
 
 **More to do together (later)**
 - Neighborhood Tree: every right answer on the street adds a light; a full tree brings a small gift and a light show (new)
-- Give a classmate a decoration you own, up to 3 gifts a week, with a class on/off switch (new)
+- Give a classmate 5 of your coins (once a week each) or buy them a small item (2 a week); on unless the teacher turns it off (new) (D93, D95)
 - Share the founder hat with a friend standing nearby; the founder badge stays yours alone (new)
 - Snowball Meadow: a roped-off spot to toss snowballs just for fun; you can close it (new)
 - Skate Together: friends draw one big glowing picture on the ice (new)
