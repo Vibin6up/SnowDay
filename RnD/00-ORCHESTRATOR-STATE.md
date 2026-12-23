@@ -6,14 +6,16 @@ Standing rules are in memory (`project_snowday_swarm_rules.md`) and in `00-BUILD
 ## Rules in force
 - At most 8 agents alive. No idle slots: refill a freed slot in the same turn. Stop new launches at 90% weekly usage
   (last reading: 69% all models, 74% Fable; resets 12-25 20:00 UTC). Prefer Opus or Sonnet for new launches; Fable
-  only for security reviews of accounts, coins and children's data.
+  only for security reviews of accounts, coins and children's data. **Builders are Opus 5.6 (or Fable) by default;
+  Sonnet only for builds I judge truly mundane (owner, 12-23).**
 - Authorised to BUILD: quick fixes and the sign-in / pilot slice only (pilot January 4). Everything else is
   design and decisions until the owner directs.
 - **Agents never end their turn to wait** (wait script `~/.cache/snowday-tools/waitfor`; rule is in both briefs).
   Every new agent prompt must say: read the brief including the section "Never end your turn to wait".
   If a "waiting on its own background work" notice still arrives: do not write the owner a status line for it;
   resend the rule to that agent. Monitor with `~/.cache/snowday-tools/wakecount` at every usage check (baseline:
-  54 such notices before the fix at 12-23 06:20 UTC; the figure 168 quoted to the owner was a wrong count) and report
+  27 genuine notices before the fix at 12-23 06:20 UTC; the figures 168 and 54 quoted to the owner were over-counts
+  that included text quoting the phrase; the counter now counts only genuine notices and names the agent) and report
   the "since the fix" number to the owner with each usage reading.
 - Graphics-card launcher for agents: `export CHROME=$HOME/.cache/snowday-tools/chrome-gpu`.
 - Merges: `git merge --no-ff` into `main`, verify from a fresh clone (`npm run verify`; server:
@@ -31,22 +33,18 @@ CI: the host's pair (PHP 8.3 + MariaDB 12.3) is a required job. MySQL 8.4 inform
 ## Agents in flight (8)
 | What | Agent id | Branch | When it reports |
 |---|---|---|---|
-| G-01 payout rule, builder (fix round 3: session rush guard, re-entry pacing, `nextLockMs`, fishing timeout) | `ab480a21e6a481801` | `worktree-agent-ab480a21e6a481801` | Launch a Fable re-review (coins): three-bot table, best guess ≤ 0.9 × careful in every cell, nothing withheld from honest play, personas, struggling ≥ 65% of typical. Then merge. |
+| G-01 payout rule: builder done (`4faca0d`), **Opus re-review running** | reviewer `a27ddace40797b9ea`; builder `ab480a21e6a481801` | `worktree-agent-ab480a21e6a481801` | PASS: merge, fresh-clone verify, push, then start P-13. Fixes: send to the builder. Open point: studio jingle round reaches .99 at grade 1 (once a day). |
 | F-12 memory leaks, Opus reviewer (long runs) | `a7ac1d0ad2bb31cd4` | reviews `worktree-agent-ac6bd14ee23256570` | Send findings to the F-12 builder (`ac6bd14ee23256570`) or merge. Ask it about the flaky leak check (cocoa, bakery "more geometries" seen 3 times by other agents). |
 | P-15 safety gate, builder (fix round: 11 items + rate_limits expiry + go/no-go step) | `a8144e7951b08c5ba` | `worktree-agent-a8144e7951b08c5ba` | Short re-review (Opus) of items 1-7, then merge. After merge: ask the cloud-saves builder to add its gate rows and map rows. |
 | P-11 in-game sign-in screens, Opus builder | `a172d254c3c0d7cd1` | its worktree branch | Opus review (child-facing UI, forbidden words, no student email), then merge. |
 | P-09 cloud saves server, Fable builder (fix round: 6 items) | `ab158743d5e416ec2` | `worktree-agent-ab158743d5e416ec2` | Fable re-review using the scripts in `/tmp/claude-1000/s/487352783984/scratchpad/P09-review-z4w8n/attacks/` (may be gone after a reboot), then merge. Then wire the teacher page's `liveFacts()` to `/live`, and start P-10 and F-19. |
 | W-05 Santa, builder (merging `main` with save safety; 4 tabs = 1 payment; neutral shop names; list of spoken lines) | `aa60944f744bec39e` | `worktree-agent-aa60944f744bec39e` | My own check from a fresh clone (`tools/test_santa.py`, `test_tabs.py`, `npm run verify`), then merge. Send the owner the mail-plane screenshots. |
 | P-07 teacher picture-login pages, Opus builder | `aaa3786ccc5d4585d` | its worktree branch | Opus review (pictures never on class screens, print view, unlock), then merge. |
-| P-16 owner page, Opus reviewer | `a7f85ef6c05b83584` | reviews `worktree-agent-a72307d756fad6cc6` | Send fixes to the owner-page builder (`a72307d756fad6cc6`): plain wording (owner did not understand "student rule is missing"), two-question school screen (D87, D88), test addresses must be obviously fake, lazy-load to get under 60 KB. |
+| P-16 owner SERVER calls, Opus builder (started 12-23) | `aaa30762138d64a95` | its worktree branch | Contract: `plan/P-16-owner-server-contract.md`. On report: Fable security review (role escalation, look-alike domains, races), merge, give its gate rows to the P-15 builder. |
+| P-16 owner PAGE: reviewed, **fix round NOT yet sent** (no free slot) | builder `a72307d756fad6cc6` | `worktree-agent-a72307d756fad6cc6` | At the next free slot send it `reviews/P-16-owner-page-review-1.md` + the contract (code against the contract; real calls once the server half merges). Then short Opus re-review, merge. |
 
 ## Queued, start when a slot frees (in this order)
-1. **Owner-server job** (Opus; files `server/src/Owner/`, auth domain logic, `server/dev-router.php`, `tools/make_web.py`):
-   `PUT/GET /owner/flags` incl. `parent_approval` (pilot needs it: parents are in, D79), `earn_rate`, gift limits;
-   `GET /owner/summary`; `GET /owner/teacher-codes/refused`; `PATCH /owner/domain-rules/{rule}`; generic student rule
-   widened to "domain contains student" (D87); **staff domains that approve teachers automatically** (D88);
-   serve `/teach/owner/` and `/legal/*` locally; ship `teach/` in the web build; accept old time-zone names;
-   "reading skills" → "ELA skills" in the focus-limit message. Needs a Fable security review (role escalation).
+1. P-16 owner PAGE fix round (see the table above); the owner-server job is now running.
 2. P-13 hidden question level in the game (after G-01 merges; touches `js/core/questions.js`).
 3. P-10 answer logging and F-19 account saves / `js/core/net.js` (after P-09 merges).
 4. Letter-sound clip cutter and review page (when the owner's recordings arrive in
