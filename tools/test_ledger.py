@@ -66,7 +66,10 @@ def honest(want):
             for i in range(5):
                 r = p.fast("if(!await __until(__landed,2400))return{error:'no visit',s:__s()};return __take({answer:'right'})", 400, "down"); paid.append(r.get("paid")); ok("error" not in r, f"Santa's visit {i + 1} came by itself and a present was reached", r)
             R.mode = ""; ok(paid == [25, 25, 25, 25, 0], "four visits pay, the fifth leaves an ornament", paid)
-            p.honest("Santa", "a day's five visits, with their questions", 100)
+            # Forty minutes of town time: a snow flurry may come on its own meanwhile and pay 3 for a warm-up, 2 for a flake. That is not Santa's.
+            at = int(value(f"SELECT IFNULL(MAX(id), 0) FROM wallet_ledger WHERE user_id IN {MINE}")); p.honest("Santa", "a day's five visits, with their questions")
+            rows = [x.split("\t") for x in sql(f"SELECT source, amount FROM wallet_ledger WHERE user_id IN {MINE} AND id > {at}").split("\n")[1:] if x]
+            other = [r for r in rows if not r[0].startswith("santa_")]; ok(sum(int(r[1]) for r in rows if r[0].startswith("santa_")) == 100 and all(r[1] in ("2", "3") for r in other), "Santa paid 100, and nothing else paid but a flurry", other or rows)
         if "shop" in want:
             for item, price in (("ride:skates", 30), ("trail:frost", None)):
                 price = price or next(i["price"] for i in json.load(open(T.ROOT + "/server/catalog.json"))["items"] if i["id"] == item)
