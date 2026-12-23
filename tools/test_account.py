@@ -114,8 +114,12 @@ class Page(driver.Browser):
     def __init__(self, path="/", google=False, w=1366, h=600, **more):
         self.inject = EARS + (GIS if google else ""); self.path = path
         super().__init__({"w": w, "h": h, "url": SITE + "/legal/none", "outDir": OUT, "args": ["--lang=en-US"], **more})
+        self.expect(r"\[request\] 404 .*/legal/none$", "an empty page of the site, to begin on"); self.refused("401", "me", "the page asks who is signed in, and nobody is yet")
         self.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": self.inject})
         self.go(path)
+    def refused(self, codes, path, why):
+        """The server's answers that this part of the test asks for: only these codes, only on this path below /api/v1/."""
+        self.expect(rf"\[request\] ({codes}) {re.escape(SITE)}/api/v1/{path}(\?|$)", why)
     def go(self, path="/", settle=True):
         self.call("POST", "/url", {"url": "about:blank"}); self.call("POST", "/url", {"url": SITE + path})
         self.wait("window.SD&&SD.App&&SD.App.mode==='title'&&!document.getElementById('title').hidden", 60, "the title")
@@ -254,6 +258,8 @@ def code():
     print("\n== class codes: the link, wrong, full, closed, moving, waiting ==")
     no_limits(); person("kid", "Willow B."); person("ask", "Aspen D.")
     with Page("/?x=1&join=" + ROOM["fir"]["code"] + "#top") as p:
+        p.refused("404|429", r"me/class/join", "codes that do not exist, until it is too many")
+        p.refused("403|409", r"me/class/join", "a class that is full or closed, or another class already")
         p.name = "class codes"
         ok(p.ev("location.href") == SITE + "/?x=1#top" and p.ev("history.length") >= 1, "the code is gone from the address bar at once")
         p.card("code"); ok("Is this your class code?" in p.text() and p.ev("document.querySelector('.acct-code').innerText.replace(/\\W/g,'')") == ROOM["fir"]["code"].replace("-", ""), "the link fills the code in and asks")
@@ -329,6 +335,7 @@ def adults():
         ok(value("SELECT CONCAT(role, IFNULL(email, '-')) FROM users WHERE google_sub='p11-ivy'") == "student-" and p.player()["grade"] == 2 and p.ev(no_picker), "a child who tapped “teacher” becomes a student with a class code")
     flag("student_signup", "pilot")
     with Page(google=True) as p:
+        p.refused("403", r"auth/google", "a school that is not in the pilot")
         p.name = "a school that is not open"
         p.google("p11-kim", "kim.secret@student.other.example", "Kim", "Day", hd="student.other.example"); p.card("stop"); ok("not open for this account" in p.text(), "a school that is not in the pilot: kind words"); p.look("blocked")
     GOOGLE.off()
@@ -373,6 +380,7 @@ def closed():
     print("\n== Google's window closes without signing in ==")
     GOOGLE.on()
     with Page(google=True) as p:
+        p.refused("400", r"auth/google", "a broken answer from Google")
         p.name = "closed window"
         p.wait("document.getElementById('fakeGoogle')"); p.press("G Sign in with Google"); p.ev("window.dispatchEvent(new Event('focus'));0")
         p.card("closed"); t = p.text(); ok("Your school may need to allow Snow Day. Show this to your teacher" in t and "I have a class code" in t, "the note for the teacher, and the class code beside it"); p.look("window-closed", zoom=True)
@@ -389,6 +397,9 @@ def expired():
     person("exp", "Rowan F."); person("oth", "Hazel G."); [Person("seed-p11-" + w)("POST", "/me/class/join", {"code": ROOM["fir"]["code"]}) for w in ("exp", "oth")]
     out = lambda: sql("DELETE FROM sessions WHERE user_id=(SELECT id FROM users WHERE google_sub='seed-p11-exp')")
     with Page() as p:
+        p.refused("401", r"me/config", "the sign-in was taken away")
+        p.refused("503", r"(bootstrap|me|me/config)", "the maintenance switch is on")
+        p.expect(r"\[request\] net::ERR_(CONNECTION_REFUSED|CONNECTION_RESET|CONTENT_LENGTH_MISMATCH)", "the test stops the web server, also in the middle of a file")
         p.name = "expired and offline"
         p.test_sign_in("seed-p11-exp"); p.sees("Fir Room"); p.press("Play"); p.dress(); p.ev("SD.save.addCoins(11)")
         out(); p.ev("SD.Account.beat()"); p.card("again"); ok("Your snow day is safe" in p.text() and p.ev("SD.E.paused&&SD.save.player.coins===11"), "a gentle card; the player and the coins are there"); p.look("sign-in-again", zoom=True)
