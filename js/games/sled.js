@@ -32,6 +32,9 @@
   };
   const SPAWN_Z = -125, GATE_Z = -95, KILL_Z = SZ + 16, CL_KILL = SZ + 40;   // things spawn far behind the brow
   const CREST_Z = -58;                   // further away than this the crest hides even a tall tree on a jump: not drawn
+  /* Seconds of game time (a slow picture cannot shorten them) before a new question takes any tap, key, switch or drag: the
+     gates need 0.7 to rise. What comes sooner was meant for something else. */
+  const SETTLE = 0.8;
   const HOLD_NEAR = 21;                  // nearer on a phone on its side, or the answers are too small to read
   const HOLD = 29;                       // the answer gates wait on the crest this far ahead while the question is up
   const CAM_B = 8.4, CAM_H = 6.9, PITCH = Math.tan(25.0 * Math.PI / 180);  // ride camera: pulled back & slightly higher for wider downhill visibility
@@ -1025,7 +1028,7 @@
           const onButton = e.target && e.target.closest && e.target.closest("button,a,input,select,textarea");
           if (!down || e.repeat || (onButton && (k === "Enter" || k === " "))) return;     // that key belongs to the button
           if (phase === "intro" && pick) { startRunNow(); e.preventDefault(); }
-          else if (phase === "run" && rs === "ask") { wantGo(); e.preventDefault(); }
+          else if (phase === "run" && rs === "ask") { if (T >= openT) wantGo(); e.preventDefault(); }
           return;
         }
         if (down && e.repeat) { if (/^(Arrow(Left|Right)|[adAD])$/.test(k)) e.preventDefault(); return; }     // a key held since before the question does not choose
@@ -1038,19 +1041,26 @@
       ctx.onPointer((e) => {
         if (phase !== "run") return;
         if (e.type !== "move" || drag) touched = true;     // a pointer that only passes over is not steering
-        if (e.type === "down") drag = SD.Access && SD.Access.isScanning && SD.Access.isScanning() ? null : { x: e.x, tx0: tx, moved: 0, old: false, at: T };     // one switch: a tap anywhere picks the lit button and does not steer
+        if (e.type === "down") drag = scanning() ? null : { x: e.x, tx0: tx, moved: 0, old: false, at: T };     // one switch: a tap anywhere picks the lit button and never steers
         else if (e.type === "move" && drag) {
           drag.moved = Math.max(drag.moved, Math.abs(e.x - drag.x));
-          if (drag.moved < 10 || locked) return;
+          if (drag.moved < 10 || locked || T < stillT) return;
           tx = U.clamp(drag.tx0 + (e.x - drag.x) * (2 * XMAX) / (0.55 * window.innerWidth), -XMAX, XMAX);
-          if (!drag.old && open()) choose(nearestLane(tx), false);
+          if (!drag.old && drag.at >= openT && open()) choose(nearestLane(tx), false);
         }
         else if (e.type === "up" && drag) {
           const d = drag, right = e.x >= window.innerWidth / 2; drag = null;
-          if (d.moved >= 10 || locked || (d.old && open())) return;      // a finger that was down before the question came has not chosen
-          if (!open()) { tx = U.clamp(tx + (right ? 2.6 : -2.6), -XMAX, XMAX); return; }
-          const hit = gateAt(e);
-          if (hit) { choose(hit.lane, hit.sign && d.at >= readT); return; }
+          if (d.moved >= 10) return;
+          // the second half of a double tap: the same spot again within a second, and the first tap was an answer or came too soon.
+          // The gates have moved under the finger meanwhile, so it may meet another one
+          const again = tapped.used && T - tapped.t < 1 * TS && Math.hypot(e.x - tapped.x, e.y - tapped.y) < 40;
+          tapped.x = e.x; tapped.y = e.y; tapped.t = T; tapped.used = true;
+          if (rs !== "ask" && rs !== "gates") { tx = U.clamp(tx + (right ? 2.6 : -2.6), -XMAX, XMAX); return; }
+          if (again || !open() || d.old || d.at < openT || T < stillT) return;      // a finger that was down before the gates could be read has not chosen
+          const hit = gateAt(e), said = goReq || rs === "gates";
+          if (hit && (hit.sign || !said)) { const go = hit.sign && d.at >= readT; tapped.used = go || said; choose(hit.lane, go); return; }
+          if (said) return;                     // after Go only another gate changes the choice
+          tapped.used = false;
           let lane = right ? nAns - 1 : 0;      // on the snow: one gate over, to that side. It is marked, and Go says yes to it
           for (let k = 0; k < nAns; k++) { const i = right ? nAns - 1 - k : k; if (right ? gx[i] > tx + 1 : gx[i] < tx - 1) lane = i; }
           choose(lane, false);
@@ -1076,8 +1086,10 @@
       /* The choice: aim = the gate chosen for this question (-1 = none yet), pickT = when it was last chosen or confirmed.
          goReq = the child has said Go; the gates come once the question can have been read (readT). locked = the gates are
          so near that the right one may be lit: no other choice from here. */
+      let openT = 0, stillT = 0, decided = null;       // openT: no input counts for a question before this; stillT: no tap counts until then; decided: the question already recorded
+      const tapped = { x: 0, y: 0, t: -9, used: false };
       let aim = -1, pickT = 0, goReq = false, readT = 0, locked = false, goShown = false, waitN = 0, waitD = 0, pick = null;
-      const open = () => phase === "run" && !locked && (rs === "ask" || rs === "gates");
+      const open = () => phase === "run" && !locked && ((rs === "ask" && T >= openT) || rs === "gates");
       const calm = () => !!(E.reduceMotion || (ctx.settings && ctx.settings.calmMode));
       let flLeft = FLAKES_A_ROUND[tier.id];     // snowflakes still to be laid out before the next question
       /** May another snowflake be laid out? Never so many in a run that the pickups could pay a third coin. */
@@ -1282,7 +1294,8 @@
         nAns = ans.length; rightLane = Math.max(0, ans.findIndex((a) => a.correct));
         askT = T; rs = "ask"; rowZ = SZ - (window.innerHeight < 430 ? HOLD_NEAR : HOLD); rowT = T;
         flLeft = FLAKES_A_ROUND[tier.id]; goReq = goShown = locked = false; aim = -1; waitN = 0; keys.l = keys.r = false; if (drag) drag.old = true; waitD = dist + 4;
-        readT = T + Math.max(0.8, (ctx.Q.minReadMs ? ctx.Q.minReadMs(q) / 1000 : 0), ctx.Q.rushWait ? ctx.Q.rushWait() : 0) * TS;     // after hasty wrong answers the gates wait a moment longer
+        openT = T + SETTLE * TS;
+        readT = T + Math.max(SETTLE, (ctx.Q.minReadMs ? ctx.Q.minReadMs(q) / 1000 : 0), ctx.Q.rushWait ? ctx.Q.rushWait() : 0) * TS;     // after hasty wrong answers the gates wait a moment longer
         const spread = nAns >= 4 ? 6.55 : nAns === 3 ? 8.6 : 10.4, sc = nAns >= 4 ? 1.06 : nAns === 3 ? 1.28 : 1.48;   // bold and readable with open snow between lanes, clear below #banner
         for (let i = 0; i < 4; i++) {
           const G = gates[i];
@@ -1294,7 +1307,7 @@
         // nothing may wait right behind the gate line or block answer gates
         for (const o of obs) if (o.on && o.z > rowZ - (o.kind === "ramp" ? 15 : 8) && o.z < rowZ + 5) o.z = rowZ - (o.kind === "ramp" ? 16 : 8) - Math.random() * 4;
         for (const f of fl) if (f.on && f.z > rowZ - 8 && f.z < rowZ + 4) f.z = rowZ - 8 - Math.random() * 4;
-        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => choose(i, true));      // picked on the board = a tap on that gate
+        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => choose(i, true, true));      // picked on the Board = a tap on that gate
         say(q.title, 0, q.speak || q.title);
         const st = ctx.settings || {}, names = [];
         for (let i = 0; i < nAns; i++) names.push(`${LANE_NAME[i]}: ${gates[i].text}`);
@@ -1324,8 +1337,9 @@
       const nearestLane = (x) => { let b = 0; for (let i = 1; i < nAns; i++) if (Math.abs(x - gx[i]) < Math.abs(x - gx[b])) b = i; return b; };
       function paintGate(i) { const G = gates[i]; drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, G.green ? 1 : i === aim ? 2 : 0); G.tex.needsUpdate = true; }
       /** The child chooses gate i, by tap, steering, switch or on the Board. go = and that is the answer: come. */
-      function choose(i, go) {
-        if (!open() || !(i >= 0 && i < nAns)) return;
+      /** sure = from the Board or a switch button: made on purpose, so it is never dropped, and a tap that follows at once is not another choice. */
+      function choose(i, go, sure) {
+        if (!(open() || (sure && phase === "run" && rs === "ask")) || !(i >= 0 && i < nAns)) return;
         touched = true;
         if (i !== aim) {
           const was = aim; aim = i; pickT = T; gates[i].pulse = 1;
@@ -1334,6 +1348,7 @@
           for (let k = 0; k < nAns; k++) gates[k].line.material.opacity = k === i ? 1 : 0.35;
           if (was < 0 && goShown && !go) showGo();
         }
+        if (sure) stillT = T + 0.6 * TS;
         if (go) wantGo();
       }
       /** Go: only with a chosen gate. Without one the gates wave and go on waiting, wherever the sled stands. */
@@ -1346,7 +1361,7 @@
       /** "Pick a gate" until one is chosen, then Go!. For switch scanning one button for each gate instead, since one switch cannot steer. */
       function showGo() {
         goShown = true;
-        if (scanning()) ctx.actions(ans.map((a, i) => ({ label: `${LANE_NAME[i]}: ${gates[i].text}`, kind: "white", onClick: () => choose(i, true) })));
+        if (scanning()) ctx.actions(ans.map((a, i) => ({ label: `${LANE_NAME[i]}: ${gates[i].text}`, kind: "white", onClick: () => choose(i, true, true) })));
         else ctx.actions([aim < 0 ? { label: "Pick a gate 👆", kind: "white", onClick: wantGo } : { label: "Go! ▶", kind: "green", onClick: wantGo }]);
       }
       function showGates() {     // here they come
@@ -1384,6 +1399,8 @@
         kid.react("oops");
       }
       function judge() {
+        if (!q || decided === q) return;      // one record for each question, whatever happens
+        decided = q;
         const ok = aim === rightLane, rightText = gates[rightLane].text;      // the chosen gate: the row waited until the sled was in front of it
         const ms = Math.round((pickT - askT) * 1000 / TS) + (SD.Whiteboard ? SD.Whiteboard.spent() : 0);
         // a right answer always pays; a ride nobody has steered yet earns nothing on top (no finish bonus, no pickups)
@@ -1515,6 +1532,7 @@
 
         // steering
         if (phase === "run") {
+          if (rs === "ask" && T < openT) keys.l = keys.r = false;
           const kd = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
           if (kd && !locked) { tx = U.clamp(tx + kd * 12 * dt, -XMAX, XMAX); touched = true; choose(nearestLane(tx), false); }
           if (HOOK && HOOK.steer && open() && (rs === "gates" || T > askT + (HOOK.think != null ? HOOK.think * TS : HOLD_T - 1))) {
