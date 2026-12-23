@@ -13,13 +13,13 @@ What it does
              2. fast: tools/playbot.py plays the game to its own end with every answer right, then back to town. What it
                 paid must match tests/payouts.json, and the results card must show the same number.
   app        first visit: make a player, town, lodge twice, every closet tab, title, reload (the player is still there)
-  loops      fast: 10 lodge trips, then 5 rounds of 10 classmates who come, walk about and leave
+  loops      fast: 6 rounds of 10 player cards, 10 lodge trips, 6 rounds of 10 classmates who come, walk about and leave
 What makes it fail (exit code 1)
   a page error or console.error; a file the page asks for that is missing; a screen that does not open in time;
   a game that ends itself, shows "Let's try another game" or never reaches its end; a picture that stops being drawn;
   a payout that is not the one in tests/payouts.json;
-  a texture, shape or material that a visit to a game or the lodge, or a round of classmates, leaves behind: not one is
-  allowed. The message says where it was made. tools/leakwatch.py explains what counts.
+  a texture, shape, material, listener or canvas that a visit to a game or the lodge, or a round of classmates, leaves
+  behind every time (or every second time): not one is allowed. The message says where it was made. tools/leakwatch.py explains what counts.
 Pictures of every screen and results.json go to test-results/smoke/ (not in git). The outside network is blocked, so a
 run also shows that the game works offline.
 """
@@ -179,17 +179,28 @@ class Run:
 
     def left_behind(self, act):
         """Do something, then list what it made that is still held although nothing shows it."""
-        self.b.ev("__leaks.mark()"); act(); return self.b.ev("__leaks.left()")
-    def leaks(self, name, visit):
-        """The first of something may fill a store that is kept on purpose (Santa's sleigh, when he happens to fly over).
-        A leak comes back every time; so one clean time is enough."""
-        for _ in range(3):
-            left = self.left_behind(visit)
-            if not any(left["counts"].values()): return
-        self.leaked(left, name)
+        self.b.ev("__leaks.mark()"); act()
+        if self.b.is_chrome: self.b.cdp("HeapProfiler.collectGarbage")   # so that only canvases somebody still holds are counted
+        left = self.b.ev("__leaks.left()")
+        if not self.b.is_chrome: left["counts"]["canvases"] = 0; left["where"] = {w: n for w, n in left["where"].items() if not w.startswith("canvases:")}
+        return left
+    def leaks(self, name, visit, n=2):
+        """n visits, then n more: at least two at a time (a leak may come only every second visit). The first of something may fill a store that is
+        kept on purpose; a leak comes back from the same line of code, so only a line seen in both halves counts.
+        New names in the stores must come with every single visit: a gift in its fifth colour is not a leak."""
+        half = lambda: self.left_behind(lambda: [visit() for _ in range(n)])
+        a = half()
+        if not any(a["counts"].values()): return
+        b = half(); old = a["where"]
+        b["where"] = {w: k for w, k in b["where"].items() if w in old and (not w.startswith("stores:") or min(k, old[w]) >= n)}
+        for k in b["counts"]:
+            if k in ("scenes", "hidden"): b["counts"][k] = min(a["counts"][k], b["counts"][k])   # only totals, no lines
+            else: b["counts"][k] = sum(v for w, v in b["where"].items() if w.startswith(k + ":"))
+        if os.environ.get("SD_LEAK_LOG"): print(f"  second half, {name}: {b}", flush=True)
+        self.leaked(b, name)
     def leaked(self, left, when):
         for k, v in left["counts"].items():
-            if v: self.note(f"leak: {v} more {k} after {when}. " + "; ".join(f"{n} x {w}" for w, n in left["where"].items() if w.startswith(k))[:500])
+            if v > 0: self.note(f"leak: {v} more {k} after {when}. " + "; ".join(f"{n} x {w}" for w, n in left["where"].items() if w.startswith(k))[:500])
 
     def loops(self):
         """What a child does all day, many times over. The first two rounds fill the stores."""
@@ -204,9 +215,10 @@ class Run:
             # near enough for the detailed kid, far enough for the simple ones; and everybody makes a snow angel
             b.ev("(function (p) { for (var i = 0; i < 10; i++) SD.Town.updateRemote('fake' + i, p.x + i * 2, p.z + 2, 0, 'snowangel'); })(SD.Town.test.state())"); secs(6)
             b.ev("SD.Town.test.fakeRemotes(0)"); secs(1)
-        for what, act, n in (("lodge trips", trip, 10), ("rounds of 10 classmates", classmates, 5)):
+        def cards(): b.ev("for (var i = 0; i < 10; i++) SD.Kid.snapNow(SD.Kid.randomLook(1 + i % 5), 'bust', 96); 0")
+        for what, act, n in (("rounds of 10 cards", cards, 6), ("lodge trips", trip, 10), ("rounds of 10 classmates", classmates, 6)):
             act(); act(); before = b.ev("__leaks.raw()")
-            self.leaks(f"{n - 2} more {what}", lambda: [act() for _ in range(n - 2)]); after = b.ev("__leaks.raw()")
+            self.leaks(f"{n - 2} more {what}", act, (n - 2) // 2); after = b.ev("__leaks.raw()")
             print(f"  {what}: " + ", ".join(f"{k} {before[k]} -> {after[k]}" for k in ("textures", "geometries", "programs", "materials")), flush=True)
         b.ev("window.__turbo = false; window.__draw = 1; 0"); self.check()
 
@@ -260,6 +272,11 @@ class Report:
         with self.lock:
             self.problems.append((stage, text)); print(f"  FAIL {stage}: {text}", flush=True)
 
+OWN = ["app", "loops"]   # the cases that are not a game
+def cases(b):
+    """Every case of this run, by name. tools/ci/smoke_part.py shares them out from this same list."""
+    return OWN + b.ev("SD.Games.list().map(function (g) { return g.id; })")
+
 def main():
     ap = argparse.ArgumentParser(description="Smoke run of the whole game.")
     ap.add_argument("--only", default=""); ap.add_argument("--root", default=""); ap.add_argument("--browser", default=None)
@@ -275,12 +292,11 @@ def main():
     # ask the game itself which games exist, so a new one is tested without touching this file
     first = Run(args, report)
     try:
-        first.open(SEED); games = first.b.ev("SD.Games.list().map(function (g) { return g.id; })"); first.check()
+        first.open(SEED); todo = cases(first.b); games = todo[len(OWN):]; first.check()
     except Exception as e:
         first.check() if first.b else None
         sys.exit(f"smoke: FAIL, the game does not start: {e}")
     finally: first.close()
-    todo = ["app", "loops"] + games
     if args.only:
         want = args.only.split(","); unknown = [w for w in want if w not in todo]
         if unknown: sys.exit(f"smoke: unknown {', '.join(unknown)}. Choose from {', '.join(todo)}")

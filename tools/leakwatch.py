@@ -3,7 +3,8 @@
 INJECT goes into the page before the game's scripts (shot.Browser cfg "inject"). Then, in the page:
   __leaks.mark()   remember this moment
   __leaks.left()   what was made since mark(), is still held, and is not part of anything on show:
-                   {counts: {textures, geometries, materials, scenes, hidden}, where: {"geometries: town.js:123 < main.js:45": 4}}
+                   {counts: {textures, geometries, materials, scenes, hidden, listeners, canvases, stores},
+                    where: {"geometries: town.js:123 < main.js:45": 4}}
   __leaks.raw()    the plain totals: textures, geometries, programs, materials
 
 Why not just compare totals? three.js sends a shape to the card when it is first SEEN. The town has some 300 fixed shapes, so
@@ -12,6 +13,11 @@ Not counted as left behind: whatever hangs in a scene that is drawn (also the sm
 materials in the engine's own stores (E.geo, E.mat, E.basic), of which there is one per name.
 "hidden" = textures three.js counts but that are not ordinary ones (render targets). "materials" also holds back the
 shader program, and E.soft keeps a list of them, so one that is never disposed stays in memory.
+"listeners" = on the window, the document or an element that was there before mark(). "canvases" = held by a script but on no
+page and in no texture in use: collect garbage first (Chrome's HeapProfiler.collectGarbage), or dead ones count too.
+"stores" = new names in E.geo / E.mat / E.basic: fine the first time, a leak when the same visit adds more every time. The
+shapes of kid.js are left out: one for each hat, hair, chin and so on, and random classmates wear something new each time.
+Not seen: something left behind only once; shapes never drawn; plain data (arrays, maps, timers); { once: true } listeners.
 """
 
 INJECT = r"""(function () {
@@ -19,6 +25,21 @@ INJECT = r"""(function () {
   function site() {   // the game's own lines that led here
     return new Error().stack.split('\n').map(function (l) { var m = /([\w.-]+\.js)[^:]*:(\d+):\d+\)?$/.exec(l); return m && !/^three/.test(m[1]) ? m[1] + ':' + m[2] : ''; }).filter(Boolean).slice(0, 4).join(' < ') || 'unknown';
   }
+  /* listeners on things that outlive a scene; the browser itself ignores the same function added twice, so we do too.
+     Only weak links here: a listener's function leads to its whole scene, and holding it would be a leak of our own */
+  var lis = [], cvs = [], stays = new WeakSet(), A = EventTarget.prototype, add = A.addEventListener, rem = A.removeEventListener, mk = Document.prototype.createElement;
+  function capture(o) { return !!(o && (o === true || o.capture)); }
+  function drop(me, t, f, o) { lis = lis.filter(function (l) { return !(l.f.deref() === f && l.t === t && l.c === capture(o) && l.on.deref() === me); }); }
+  A.addEventListener = function (t, f, o) {
+    var me = this || window;
+    if (f && !(o && o.once) && (me === window || me.nodeType)) {
+      if (!lis.some(function (l) { return l.f.deref() === f && l.t === t && l.c === capture(o) && l.on.deref() === me; })) lis.push({ on: new WeakRef(me), t: t, f: new WeakRef(f), c: capture(o), n: ++now, at: site() });
+      if (o && o.signal) add.call(o.signal, 'abort', function () { drop(me, t, f, o); });
+    }
+    return add.apply(me, arguments);
+  };
+  A.removeEventListener = function (t, f, o) { drop(this || window, t, f, o); return rem.apply(this || window, arguments); };
+  Document.prototype.createElement = function (n) { var e = mk.apply(this, arguments); if (/^canvas$/i.test(n)) cvs.push({ r: new WeakRef(e), n: ++now, at: site() }); return e; };
   function birth(o) { if (!born.has(o)) born.set(o, { n: ++now, at: site() }); }
   function hook() {
     var T = window.THREE; Error.stackTraceLimit = 14;
@@ -53,13 +74,23 @@ INJECT = r"""(function () {
   }
   window.__leaks = {
     raw: raw,
-    mark: function () { from = now; base = raw(); return 0; },
+    mark: function () {
+      from = now; base = raw(); stays = new WeakSet([window, document]); document.querySelectorAll('*').forEach(function (e) { stays.add(e); }); return 0;
+    },
     left: function () {
       var r = raw(), used = inUse(), where = {}, counts = { textures: 0, geometries: 0, materials: 0, scenes: r.scenes - base.scenes, hidden: r.hidden - base.hidden };
       ['textures', 'geometries', 'materials'].forEach(function (k) { live[k].forEach(function (o) {
         var b = born.get(o); if (b.n <= from || used.has(o) || k === 'textures' && !onCard(o)) return;
         var i = o.image, name = k + ': ' + (o.isDataTexture ? 'data ' : '') + (i && i.width ? i.width + 'x' + i.height + ' ' : '') + b.at; counts[k]++; where[name] = (where[name] || 0) + 1;
       }); });
+      function more(kind, at) { var k = kind + ': ' + at; counts[kind]++; where[k] = (where[k] || 0) + 1; }
+      counts.listeners = counts.canvases = counts.stores = 0;
+      lis = lis.filter(function (l) { return l.on.deref() && l.f.deref(); });
+      lis.forEach(function (l) { var e = l.on.deref(); if (l.n > from && stays.has(e) && (e === window || e.isConnected)) more('listeners', l.t + ' ' + l.at); });
+      var shown = new Set(); used.forEach(function (o) { if (o.isTexture) shown.add(o.image); });
+      cvs = cvs.filter(function (c) { return c.r.deref(); });
+      cvs.forEach(function (c) { var e = c.r.deref(); if (c.n > from && !e.isConnected && !shown.has(e)) more('canvases', c.at); });
+      [SD.E.stores.geo, SD.E.stores.mat].forEach(function (c) { for (var k in c) { var b = born.get(c[k]); if (b && b.n > from && !/^kid\.js/.test(b.at.replace(/^(engine\.js:\d+ < )+/, ''))) more('stores', b.at); } });
       return { counts: counts, where: where };
     }
   };
