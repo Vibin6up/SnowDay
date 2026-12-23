@@ -4,8 +4,8 @@ import { useEffect, useState } from "./vendor/hooks.js";
 import { openChild } from "./room.js";
 import { S, api, didIt, nameOf, oops, sayError, set, useS } from "./state.js";
 import { Button, Dialog, Loading, Mark, html, lazy, plural } from "./ui.js";
-import { choosable, isPrivate, valueWord } from "./words.js";
-import { PrivateHint, Row, Sections, Tabs } from "./settings.js";
+import { SUBJECTS, choosable, isPrivate, sectionOf, valueWord } from "./words.js";
+import { PrivateHint, Row, Sections, Subject, Tabs } from "./settings.js";
 
 const Skills = lazy(() => import("./skills.js").then((m) => m.Skills));
 
@@ -50,7 +50,7 @@ export function StudentPanel({ canEdit, actions }) {
   };
   const row = (item) => { const x = d.settings[item.key], own = x.own !== null;
     return html`<${Row} key=${item.key} item=${item} value=${x.value} locked=${!canEdit} differs=${own ? valueWord(item, x.class_value) : undefined} onChange=${(v) => change(item.key, v)} note=${own && x.own !== x.value ? "It is switched off for the whole class, so it does not work now." : ""} onReset=${own && canEdit ? () => change(item.key, x.class_value) : null} />`; };
-  const items = list.filter((i) => choosable(i, "child") && d && d.settings[i.key]), grades = items.filter((i) => /grade/.test(i.key)), count = d ? ownOf(d) : 0;
+  const items = list.filter((i) => choosable(i, "child") && d && d.settings[i.key]), grades = items.filter((i) => sectionOf(i) === "grades"), levels = grades.filter(isPrivate), count = d ? ownOf(d) : 0;
   const ruleOf = (id) => { const k = d.skills.find((x) => x.id === id); return k.from === "child" ? k.rule : null; };
   const setRules = (pairs) => {
     const ofClass = new Map(s.room.settings.skills.map((k) => [k.id, k.rule])), to = {}, back = {};
@@ -67,9 +67,10 @@ export function StudentPanel({ canEdit, actions }) {
       <${Button} icon="undo" disabled=${!count} onClick=${clearAll}>Same as the class again</${Button}>`} head=${actions && actions(me)}>
     <${PrivateHint} />
     ${child.error ? html`<p class="error box" role="alert">${sayError(child.error)} <button type="button" class="link" onClick=${() => openChild(child.sid)}>Try again</button></p>` : !d ? html`<${Loading} what="Getting the settings" />` : html`
-      <section class="three" aria-label="The three grades">${grades.map(row)}</section>
-      <${Tabs} value=${tab} onPick=${setTab} tabs=${[["settings", "Settings"], ["support", "Supports"], ["skills", "Skills"]]} />
-      ${tab === "skills" ? html`<${Skills} child skills=${d.skills} locked=${!canEdit} onRules=${setRules} onReset=${(id) => send(child, { skills: { [id]: null } }, { skills: { [id]: ruleOf(id) } })}
-          onExtra=${(id, g) => send(child, { extra: { [id]: g } }, { extra: { [id]: (d.skills.find((k) => k.id === id) || {}).extra_grade || null } })} />`
-        : html`<${Sections} card="plain" items=${items.filter((i) => !grades.includes(i) && (tab === "support") === isPrivate(i))} row=${row} note=${(l) => { const n = l.filter((i) => d.settings[i.key].own !== null).length; return n > 0 && html`<${Mark} label="Different from the class" /> ${n} of their own`; }} />`}`}</${Dialog}>`;
+      <section class="three" aria-label="Grade Level">${grades.filter((i) => !levels.includes(i)).map(row)}</section>
+      ${SUBJECTS.map(([id, title]) => { const level = levels.find((i) => i.key === "q_grade_" + id); return html`<${Subject} key=${id} id=${id} title=${title} skills=${d.skills} level=${level && row(level)}>
+        <${Skills} child subject=${id} skills=${d.skills} locked=${!canEdit} onRules=${setRules} onReset=${(k) => send(child, { skills: { [k]: null } }, { skills: { [k]: ruleOf(k) } })}
+          onExtra=${(k, g) => send(child, { extra: { [k]: g } }, { extra: { [k]: (d.skills.find((x) => x.id === k) || {}).extra_grade || null } })} /></${Subject}>`; })}
+      <${Tabs} value=${tab} onPick=${setTab} tabs=${[["settings", "Settings"], ["support", "Supports"]]} />
+      <${Sections} card="plain" items=${items.filter((i) => !grades.includes(i) && (tab === "support") === isPrivate(i))} row=${row} note=${(l) => { const n = l.filter((i) => d.settings[i.key].own !== null).length; return n > 0 && html`<${Mark} label="Different from the class" /> ${n} of their own`; }} />`}</${Dialog}>`;
 }

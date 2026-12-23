@@ -10,14 +10,17 @@ export const GROUPS = {
   social: ["Playing with others", "What classmates can see and do together."],
   gifts: ["Gifts", "Coins that grown-ups can give."]
 };
+export const SUBJECTS = [["math", "Math"], ["ela", "ELA"]];
+/** Its help stands in a small note instead of a line of text. */
+export const hasTip = (item) => item.key === "appearance_grade";
 const grade = { 1: "1", 2: "2", 3: "3", 4: "4", 5: "5" };
 const min = (s) => (s ? `${s / 60} min` : "Off");
 // key: [name, one line about it, words for its values]
 const WORDS = {
-  appearance_grade: ["Looks like", "The grade other players see: size, coins and stars.", grade],
-  q_grade_math: ["Math questions", "The grade of the math questions. Students never see it.", grade],
-  q_grade_ela: ["Reading questions", "The grade of the reading and writing questions. Students never see it.", grade],
-  subject_mode: ["Subjects", "Which questions come up.", { both: "Both", math: "Math only", ela: "Reading only" }],
+  appearance_grade: ["Grade Level", "Affects player appearance", grade],
+  q_grade_math: ["Question level", "The grade of the math work. Students never see it.", grade],
+  q_grade_ela: ["Question level", "The grade of the ELA work. Students never see it.", grade],
+  subject_mode: ["Subjects", "Which questions come up.", { both: "Both", math: "Math only", ela: "ELA only" }],
   standards_version: ["Standards", "The set of state standards behind the codes.", {}],
   qCount: ["Questions in a break", "How many questions between games.", {}],
   secondTry: ["Second try", "A wrong answer gets a hint and one more try.", {}],
@@ -27,7 +30,7 @@ const WORDS = {
   calmMode: ["Calm games", "Slower games with less rush.", {}],
   cocoaBuild: ["Build the cocoa", "Students build each drink with math models.", {}],
   fightRound: ["First snowball round", "How long the first round lasts when playing alone.", (s) => `${s} s`],
-  currencyMode: ["Coins shown as", "Automatic fits the grade a student looks like.", { auto: "Automatic", small: "Small numbers", big: "Big numbers", dollars: "Dollars" }],
+  currencyMode: ["Coins shown as", "Automatic follows the Grade Level.", { auto: "Automatic", small: "Small numbers", big: "Big numbers", dollars: "Dollars" }],
   timeOfDay: ["Time of day", "One sky for the whole class.", { cycle: "Changes", morning: "Morning", midday: "Midday", afternoon: "Afternoon", twilight: "Twilight" }],
   santa: ["Santa visits", "Santa flies over now and then and drops presents.", {}],
   readAloud: ["Read questions aloud", "The game reads each question out loud.", {}],
@@ -57,6 +60,8 @@ const WORDS = {
   teacherGifts: ["Coin gifts from teachers", "You can give coins to your students.", {}]
 };
 export const labelOf = (item) => (WORDS[item.key] || [item.label])[0];
+/** The same with its subject, for a screen reader: there are two question levels. */
+export const spokenOf = (item) => { const s = SUBJECTS.find(([id]) => item.key === "q_grade_" + id); return s ? `${s[1]} question level` : labelOf(item); };
 export const helpOf = (item) => (WORDS[item.key] || [])[1] || "";
 export function valueWord(item, v) {
   if (v === true) return "On";

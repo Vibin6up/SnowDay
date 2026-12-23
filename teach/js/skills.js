@@ -5,18 +5,18 @@ import { Button, Icon, IconButton, Mark, Pick, html, plural } from "./ui.js";
 
 const RULES = [["auto", "Auto"], ["focus", "Focus"], ["review", "Review"], ["off", "Off"]];
 const MOST = 4;
-const NAMES = { math: "Math", ela: "Reading" };
+const NAMES = { math: "Math", ela: "ELA" };
 
-/** rules: skill id -> rule that is not saved yet. child: the switches of one child (own rules carry a mark, other grades can be added). */
-export function Skills({ skills, rules = {}, onRules, onReset, onExtra, child, locked, wait = {} }) {
-  const [subject, setSubject] = useState("math"), [by, setBy] = useState("topic"), [find, setFind] = useState("");
+/** The switches of one subject. rules: skill id -> rule that is not saved yet. child: the switches of one child (own rules carry a mark, other grades can be added). */
+export function Skills({ subject, skills, rules = {}, onRules, onReset, onExtra, child, locked, wait }) {
+  const [by, setBy] = useState("topic"), [find, setFind] = useState("");
   const rule = (k) => (k.id in rules ? rules[k.id] : k.rule);
   const all = skills.filter((k) => k.subject === subject), usable = all.filter((k) => k.available || k.extra_grade);
   const focus = usable.filter((k) => rule(k) === "focus").length, on = usable.filter((k) => rule(k) !== "off").length;
   const words = find.trim().toLowerCase(), shown = usable.filter((k) => !words || `${k.name} ${k.standard_code || ""}`.toLowerCase().includes(words));
   const pick = (list, r) => {
     const adds = list.filter((k) => rule(k) !== "focus").length;
-    if (r === "focus" && focus + adds > MOST) { toast(`Focus on ${MOST} ${NAMES[subject].toLowerCase()} skills at most. Take one off first.`, { kind: "bad" }); return false; }
+    if (r === "focus" && focus + adds > MOST) { toast(`Focus on ${MOST} ${subject === "math" ? "math" : NAMES[subject]} skills at most. Take one off first.`, { kind: "bad" }); return false; }
     if (r === "off" && on - list.filter((k) => rule(k) !== "off").length < 1) { toast("Leave at least one skill on. To stop a whole subject, use “Subjects”.", { kind: "bad" }); return false; }
     onRules(list.map((k) => [k.id, r]));
     return true;
@@ -30,10 +30,9 @@ export function Skills({ skills, rules = {}, onRules, onReset, onExtra, child, l
       ${child && k.over_limit && html`<p class="over"><${Icon} n="alert" s="15" />The class has this in focus. This student already has ${MOST} in focus, so it counts as Auto.</p>`}</div>
     <div class="set-do">${k.extra_grade ? !locked && html`<${IconButton} icon="x" label=${`Take ${k.name} off again`} onClick=${() => onExtra(k.id, null)} />` : child && k.from === "child" && !locked && html`<${IconButton} icon="undo" label=${`${k.name}: same as the class again`} onClick=${() => onReset(k.id)} />`}
       ${choice([k], k.name)}</div></div>`;
-  return html`<div class="skills"><div class="row spread"><${Pick} label="Subject" value=${subject} onPick=${(v) => { setSubject(v); setFind(""); }} options=${[["math", "Math"], ["ela", "Reading"]]} />
-      <${Pick} label="Sort by" value=${by} onPick=${setBy} options=${[["topic", "By topic"], ["code", "By standard"]]} /></div>
+  return html`<div class="skills"><div class="row spread"><${Pick} label="Sort by" value=${by} onPick=${setBy} options=${[["topic", "By topic"], ["code", "By standard"]]} /></div>
     <p class="legend"><b>Auto</b> the game decides. <b>Focus</b> asks it most. <b>Review</b> now and then. <b>Off</b> never.</p>
-    ${wait[subject] ? html`<p class="note">You changed the grade of these questions. Save that first, then the skills of the new grade show here.</p>` : html`
+    ${wait ? html`<p class="note">You changed the question level. Save that first, then the skills of the new level show here.</p>` : html`
     <div class="row spread"><input class="search" type="search" aria-label="Find a skill or a standard" placeholder="Find a skill or a code" value=${find} onInput=${(e) => setFind(e.currentTarget.value)} />
       <p class="small" role="status">${on} of ${usable.length} on · <b>${focus} of ${MOST} in focus</b></p></div>
     ${sorted.map(([g, list]) => (by === "code" ? html`<div class="skill" key=${g}><div class="set-text"><p class="set-name">${child && list.some((k) => k.from === "child") && html`<${Mark} label="Different from the class" />`}${g}</p>

@@ -16,6 +16,7 @@ const ICONS = {
   eye: "M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
   eyeoff: "M4 4l16 16M9.5 5.9A10 10 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a17 17 0 0 1-3 3.7M6.3 7.5A17 17 0 0 0 2 12s3.6 6.5 10 6.5a10 10 0 0 0 4-.8",
   copy: "M9 9h11v11H9zM5 15H4V4h11v1", big: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", plus: "M12 5v14M5 12h14",
+  info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 11v5.5M12 7.7h.01",
   dots: "M5 12h.01M12 12h.01M19 12h.01", lock: "M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3", undo: "M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3",
   search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13M15.5 15.5 21 21", x: "M6 6l12 12M18 6 6 18", check: "M5 12.5 10 17.5 19.5 7",
   alert: "M12 3.5 22 20.5H2zM12 10v5M12 17.8h.01", down: "M6 9.5l6 6 6-6", pencil: "M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5l3.5 3.5",
@@ -96,6 +97,15 @@ export function Confirm({ title, yes, danger, onYes, onClose, children, disabled
   const run = async () => { setError(""); try { await onYes(); onClose(); } catch (e) { setError(sayError(e)); } };
   return html`<${Dialog} title=${title} onClose=${onClose} foot=${html`<${Button} onClick=${onClose}>Cancel</${Button}><${Button} kind=${danger ? "danger" : "main"} disabled=${disabled} onClick=${run}>${yes}</${Button}>`}>
     ${children}${error && html`<p class="error" role="alert">${error}</p>`}</${Dialog}>`;
+}
+
+/** A small "i" whose note shows on hover, on focus and on a tap. `id` is for aria-describedby of what it explains. */
+export function Tip({ id, about, children }) {
+  const [on, setOn] = useState(false);
+  return html`<span class="tip" onPointerEnter=${(e) => e.pointerType === "mouse" && setOn(true)} onPointerLeave=${(e) => e.pointerType === "mouse" && setOn(false)}>
+    <button type="button" aria-label=${`About ${about}`} aria-describedby=${id} onFocus=${() => setOn(true)} onBlur=${() => setOn(false)} onClick=${() => setOn(true)}
+      onKeyDown=${(e) => { if (e.key === "Escape" && on) { e.preventDefault(); e.stopPropagation(); setOn(false); } }}><${Icon} n="info" s="18" /></button>
+    <span role="tooltip" id=${id} class=${on ? "on" : ""}>${children}</span></span>`;
 }
 
 /** A button with a short list. items: { label, icon, run, danger } or null */

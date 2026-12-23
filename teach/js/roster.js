@@ -3,7 +3,7 @@
 import { useState } from "./vendor/hooks.js";
 import { change, freshRoom, openChild } from "./room.js";
 import { S, api, didIt, go, nameOf, oops, sayError, set, useS } from "./state.js";
-import { Button, Confirm, Dialog, Field, Icon, Mark, Menu, html, lazy, plural, withLooks } from "./ui.js";
+import { Button, Confirm, Dialog, Field, Icon, Mark, Menu, Tip, html, lazy, plural, withLooks } from "./ui.js";
 
 const StudentPanel = lazy(() => withLooks(import("./student.js")).then((m) => m.StudentPanel));
 
@@ -39,7 +39,7 @@ export function Roster({ canEdit, onBig }) {
     canEdit && { label: "Change the name", icon: "pencil", run: () => setAsk(["rename", x]) },
     canEdit && { label: "Move to another class", icon: "swap", run: () => setAsk(["move", x]) },
     canEdit && { label: "Take out of the class", icon: "out", danger: true, run: () => setAsk(["remove", x]) }];
-  const head = (id, text) => html`<th scope="col" aria-sort=${sort[0] === id ? (sort[1] > 0 ? "ascending" : "descending") : null}><button type="button" onClick=${() => setSort([id, sort[0] === id ? -sort[1] : 1])}>${text}<${Icon} n="down" s="14" /></button></th>`;
+  const head = (id, text, tip) => html`<th scope="col" class=${tip ? "has-tip" : null} aria-sort=${sort[0] === id ? (sort[1] > 0 ? "ascending" : "descending") : null}><button type="button" onClick=${() => setSort([id, sort[0] === id ? -sort[1] : 1])}>${text}<${Icon} n="down" s="14" /></button>${tip}</th>`;
   const Ask = ask && { rename: Rename, move: Move, remove: Remove, no: SayNo }[ask[0]];
 
   return html`${asks.length > 0 && html`<section class=${"card asks" + (asks.length === 1 ? " one" : "")} aria-label="Waiting to join"><div class="row spread"><h2>${plural(asks.length, "student wants", "students want")} to join</h2>${asks.length > 1 && canEdit && html`<${Button} icon="check" onClick=${allIn}>Let everyone in</${Button}>`}</div>
@@ -52,12 +52,12 @@ export function Roster({ canEdit, onBig }) {
         <${Button} icon="sliders" onClick=${() => go(`/c/${cid}/settings`)}>Class settings</${Button}></div>
       ${!rows.length ? html`<p class="note">${words ? `No student matches “${find}”.` : "Nobody is in the class now."}</p>` : kind === "gone" ? rows.map((x) => html`<div class="list-row" key=${x.id}><${Face} s=${x} /><div class="grow"><b>${nameOf(x)}</b></div>
           ${canEdit && html`<${Button} icon="undo" onClick=${quiet(async () => { const r = await change(x.id, { status: "active" }, () => api.admit(cid, x.id)); const back = !r.student || r.student.status === "active"; didIt(back ? `${nameOf(x)} is back in the class.` : `${nameOf(x)} can come back by typing the class code.`, back ? () => change(x.id, { status: "removed" }, () => api.remove(cid, x.id)) : null); })}>Bring back</${Button}>`}</div>`)
-      : html`<table class="roster"><thead><tr>${head("name", "Student")}${head("look", "Looks like")}${live ? LIVE.map(([k, t]) => html`<th scope="col" key=${k}>${t}</th>`) : html`<th scope="col" class="soon" title="Here now, questions today and coins">Coming soon</th>`}${head("last", "Last played")}<th scope="col"><span class="sr">More</span></th></tr></thead>
+      : html`<table class="roster"><thead><tr>${head("name", "Student")}${head("look", "Grade Level", html`<${Tip} id="gradecol" about="Grade Level">Affects player appearance</${Tip}>`)}${live ? LIVE.map(([k, t]) => html`<th scope="col" key=${k}>${t}</th>`) : html`<th scope="col" class="soon" title="Here now, questions today and coins">Coming soon</th>`}${head("last", "Last played")}<th scope="col"><span class="sr">More</span></th></tr></thead>
         <tbody>${rows.map((x) => { const f = liveFacts(x) || {}, n = nameOf(x); return html`<tr key=${x.id}>
           <th scope="row"><button type="button" class="who" onClick=${() => openChild(x.id)}><${Face} s=${x} /><span class="clip">${n}</span>
             ${x.own_settings > 0 && html`<span class="own" title="Settings of their own. Open the private panel to see them."><${Mark} label=${plural(x.own_settings, "own setting")} /><span aria-hidden="true">${x.own_settings}</span></span>`}</button>
             ${!s.hide && twice.has(x.display_name.toLowerCase()) && html`<small class="warn">Same name as another student</small>`}</th>
-          <td data-l="Looks like">Grade ${x.appearance_grade}</td>${live ? LIVE.map(([k, t]) => html`<td key=${k} data-l=${t}>${f[k] ?? "–"}</td>`) : html`<td class="soon" aria-hidden="true">–</td>`}<td data-l="Last played">${lastDay(f.last || x.last_active_day, info.tz)}</td>
+          <td data-l="Grade Level">Grade ${x.appearance_grade}</td>${live ? LIVE.map(([k, t]) => html`<td key=${k} data-l=${t}>${f[k] ?? "–"}</td>`) : html`<td class="soon" aria-hidden="true">–</td>`}<td data-l="Last played">${lastDay(f.last || x.last_active_day, info.tz)}</td>
           <td class="more"><${Menu} label=${`More for ${n}`} items=${menu(x)} /></td></tr>`; })}</tbody></table>`}</section>`}
     ${s.child && html`<${StudentPanel} key=${s.child.sid} canEdit=${canEdit} />`}
     ${Ask && html`<${Ask} x=${ask[1]} onClose=${() => setAsk(null)} />`}`;

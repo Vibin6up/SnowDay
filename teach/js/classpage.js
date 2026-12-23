@@ -2,7 +2,7 @@
 import { useEffect } from "./vendor/hooks.js";
 import { draftOf, draftSize, freshRoom, openRoom } from "./room.js";
 import { S, set, toast, usePoll, useS } from "./state.js";
-import { Button, Icon, Loading, Trouble, copyText, html, joinLink, lazy, withLooks } from "./ui.js";
+import { Button, Icon, Loading, Tip, Trouble, copyText, html, joinLink, lazy, withLooks } from "./ui.js";
 import { Roster } from "./roster.js";
 import { labelOf, valueWord } from "./words.js";
 
@@ -30,5 +30,5 @@ export function ClassPage({ cid, tab }) {
 /** What everyone has, in one line. Nothing in it says how hard the questions are. */
 function Everyone({ settings }) {
   const parts = ["appearance_grade", "subject_mode", "qCount", "roamLimit"].map((key) => { const item = settings.list.find((i) => i.key === key); return item && settings.settings[key] ? [labelOf(item), (key === "appearance_grade" ? "Grade " : "") + valueWord(item, settings.settings[key].value)] : null; }).filter(Boolean);
-  return html`<dl class="everyone" aria-label="The whole class">${parts.map(([k, v]) => html`<div key=${k}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`;
+  return html`<dl class="everyone" aria-label="The whole class">${parts.map(([k, v]) => html`<div key=${k}><dt class=${k === "Grade Level" ? "has-tip" : null}>${k}:${k === "Grade Level" && html`<${Tip} id="gradeall" about=${k}>Affects player appearance</${Tip}>`}</dt><dd>${v}</dd></div>`)}</dl>`;
 }

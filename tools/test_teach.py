@@ -150,7 +150,7 @@ def flow():
         ok(not re.search("Maple|Willow|Cedar", p.ev("document.querySelector('.show-big').outerHTML")), "still no names in “Show big”")
         p.shot("showbig-1366.png"); p.press("Close"); p.sees("Willow B."); ok("3 students are in" in p.text(), "three students appeared by themselves")
         p.shot("start-joined-1366.png")
-        p.press("Go to the class"); p.sees("Looks like"); p.wait("document.querySelectorAll('.roster tbody tr').length===3")
+        p.press("Go to the class"); p.sees("Grade Level"); p.wait("document.querySelectorAll('.roster tbody tr').length===3")
 
         p.press("More for Willow B."); p.press("Change the name"); p.fill("Name other students see", "poop"); p.press("Save")
         ok(p.sees("no rude words"), "the name filter's own message is shown")
@@ -165,14 +165,14 @@ def flow():
         p.press("Undo"); ok(p.wait("document.querySelector('[role=radiogroup][aria-label=\"Questions in a break\"] .on').textContent.trim()==='5'"), "undo of “Set all”")
 
         p.press("Students"); p.press("Maple A."); p.sees("Private: close before projecting")
-        p.pick("Looks like", "5"); p.pick("Reading questions", "2"); p.pick("Math questions", "3"); p.pick("Math questions", "4")
+        p.pick("Grade Level", "5"); p.pick("ELA question level", "2"); p.pick("Math question level", "3"); p.pick("Math question level", "4")
         p.press("Supports"); p.press("No timers"); time.sleep(1.2)
-        got = [p.chosen(g) for g in ("Looks like", "Reading questions", "Math questions")]
+        got = [p.chosen(g) for g in ("Grade Level", "ELA question level", "Math question level")]
         ok(got == ["5", "2", "4"], f"the drawer shows the three grades: {got}")
         p.shot("drawer-support-1366.png"); p.press("Close")
         ok(p.wait("document.querySelector('.roster .own')&&document.querySelector('.roster .own').textContent.trim()==='3'"), "the roster shows only the mark and the number 3")
         html = p.ev("document.getElementById('main').innerHTML").lower()
-        leaks = [w for w in ("math questions", "reading questions", "no timers", "question grade", "untimed", "level") if w in html]
+        leaks = [w for w in ("question level", "no timers", "question grade", "untimed", "skills and standards") if w in html]
         ok(not leaks, f"nothing in the class page's HTML says which settings or grades: {leaks or 'clean'}")
         api = Person("seed-p12-new"); cid = api("GET", "/teacher/classes")["classes"][0]["id"]
         kid = next(s for s in api("GET", f"/teacher/classes/{cid}/students")["students"] if s["display_name"] == "Maple A.")
@@ -180,9 +180,9 @@ def flow():
         ok((v["appearance_grade"]["value"], v["q_grade_ela"]["value"], v["q_grade_math"]["value"]) == (5, 2, 4), "the server holds looks 5, reading 2, math 4")
         p.shot("roster-1366.png")
 
-        p.press("Settings"); p.pick("Subjects", "Both"); p.press("Open the private panel"); p.pick("Reading questions", "3")
+        p.press("Settings"); p.pick("Subjects", "Both"); p.press("Open the private panel"); p.pick("ELA question level", "3")
         p.pick("Students with their own settings", "Also clear students' own settings"); p.press("Set all"); ok(p.sees("1 student went back to the class setting"), "“Set all” with “also clear” says how many lost their own")
-        p.press("Skills"); fake = p.ev("document.querySelectorAll('.skill').length"); ok(fake > 5, f"{fake} math skills with their codes for the class")
+        p.press("Math skills and standards"); p.wait("document.querySelector('.skill')"); fake = p.ev("document.querySelectorAll('.skill').length"); ok(fake > 5, f"{fake} math skills with their codes for the class")
         name = p.ev("document.querySelector('.skill [role=radiogroup]').getAttribute('aria-label')"); p.pick(name, "Focus"); p.shot("class-skills-1366.png"); p.press("Set all"); p.sees("Saved"); p.press("Close")
         over_focus(p, api, cid, kid)
 
@@ -204,10 +204,10 @@ def over_focus(p, api, cid, kid):
     """Four skills of the child's own in focus, then the class puts another one in focus."""
     skills = [k["id"] for k in api("GET", f"/teacher/classes/{cid}/settings")["skills"] if k["subject"] == "ela" and k["available"]]
     api("PATCH", f"/teacher/classes/{cid}/students/{kid['id']}/settings", {"skills": {k: "focus" for k in skills[:4]}})
-    p.call("POST", "/refresh"); p.sees("Open the private panel"); p.press("Open the private panel"); p.press("Skills"); p.pick("Subject", "Reading")
+    p.call("POST", "/refresh"); p.sees("Open the private panel"); p.press("Open the private panel"); p.press("ELA skills and standards"); p.wait("document.querySelector('.skill')")
     name = p.ev("[].map.call(document.querySelectorAll('.skill [role=radiogroup]'),e=>e.getAttribute('aria-label')).pop()")
     p.pick(name, "Focus"); p.press("Set all"); ok(p.sees("1 student has focus skills of their own"), "“Set all” says who could not take all focus skills"); p.press("Close")
-    p.press("Students"); p.press("Maple A."); p.press("Skills"); p.pick("Subject", "Reading"); ok(p.sees("so it counts as Auto"), "the skill is marked in the student's drawer")
+    p.press("Students"); p.press("Maple A."); p.press("ELA skills and standards"); p.wait("document.querySelector('.skill')"); ok(p.sees("so it counts as Auto"), "the skill is marked in the student's drawer")
     p.ev("document.querySelector('.over').scrollIntoView({block:'center'})"); p.shot("drawer-over-limit-1366.png")
     p.pick("Sort by", "By standard"); p.shot("drawer-standards-1366.png"); p.press("Close")
 
@@ -237,7 +237,12 @@ def keys():
         to("More for Hazel K."); p.key("Enter"); time.sleep(.2); p.key("ArrowUp"); p.key("Enter"); p.sees("Take Hazel K. out"); to("Take out"); p.key("Enter"); p.sees("Hazel K. is out"); time.sleep(.3)
         to("Undo"); p.key("Enter"); p.wait("document.querySelector('.roster tbody tr')")
         to("HHazel K."); p.key("Enter"); p.sees("Private: close before projecting"); p.wait("document.querySelector('.three')")
-        to("3"); p.key("ArrowRight"); time.sleep(.8); ok(p.chosen("Looks like") == "4", "a grade changed with the arrow keys")
+        to("3"); p.key("ArrowRight"); time.sleep(.8); ok(p.chosen("Grade Level") == "4", "a grade changed with the arrow keys")
+        for _ in range(12):
+            if at() == "About Grade Level": break
+            p.call("POST", "/actions", {"actions": [{"type": "key", "id": "kb", "actions": [{"type": "keyDown", "value": "\ue008"}, {"type": "keyDown", "value": "\ue004"}, {"type": "keyUp", "value": "\ue004"}, {"type": "keyUp", "value": "\ue008"}]}]})
+        ok((p.ev(TIP) or [0])[:2] == ["Affects player appearance", True], "the note opens with the keyboard focus"); p.key("Escape"); ok(p.ev(TIP) is None and p.ev("!!document.querySelector('dialog[open]')"), "Escape closes the note first")
+        d = p.ev("(document.querySelector('[role=radiogroup][aria-label=\"Grade Level\"]').getAttribute('aria-describedby')||'').split(' ').map(i=>(document.getElementById(i)||{}).textContent)"); ok("Affects player appearance" in d, "and a screen reader hears it with the choice")
         p.key("Escape"); ok(p.wait("!document.querySelector('dialog[open]')"), "Escape closes the drawer"); ok(p.wait("document.querySelector('.roster .own')"), "the mark is there")
         to("Settings"); p.key("Enter"); p.sees("Questions in a break"); to("Second try"); p.key("Space"); to("Set all"); p.key("Enter"); ok(p.sees("Saved."), "“Set all” with the keyboard")
         ok(not (e := p.quiet()), f"no console errors {e or ''}")
@@ -308,7 +313,7 @@ def level_words(p, api, cid):
     shown = {w for k, support, w in words if not support}
     supports = {w for k, support, w in words if support and w not in shown} | {i["label"] for i in got["list"] if i["support"] and i["label"] not in usual | shown}
     return sorted(supports | {k["name"] for k in got["skills"]}), sorted({k["id"] for k in got["skills"]})
-RULES = [r"(?i)\b(math|reading|ela|english|questions?)\b\W{0,4}(gr(ade)?\.?|level|lvl)?\W{0,3}[1-5]\b(?!\d)(?! min)", r"(?i)\b(level|lvl|below grade|above grade|remedial|behind)\b", r"\b[K1-5]\.[A-Z]{1,4}\.\d+", r"\b[me][1-5]_\w+", r"q_grade"]
+RULES = [r"(?i)\b(math|reading|ela|english|questions?)\b\W{0,4}(gr(ade)?\.?|level|lvl)?\W{0,3}[1-5]\b(?!\d)(?! min)", r"(?i)(?<!grade )\b(levels?|lvl|below grade|above grade|remedial|behind)\b", r"\b[K1-5]\.[A-Z]{1,4}\.\d+", r"\b[me][1-5]_\w+", r"q_grade"]
 def scan(p, where, names, ids, skip="dialog"):
     said = p.ev(f"{ALL}({json.dumps(skip)})"); found = []
     for s in said:
@@ -336,10 +341,11 @@ def private():
     with Page() as p:
         p.sign_in("seed-p12-priv"); p.sees("Quiet Room"); words, ids = level_words(p, api, cid); ok(len(words) > 80, f"looking for {len(words)} names of skills and supports")
         scan(p, "My classes", words, ids)
+        old = re.compile(r"(?i)looks like|(math|reading) questions|\breading only\b")
         for tab, sign in (("", "Birch E."), ("/start", "Birch E."), ("/settings", "Questions in a break"), ("/setup", "Who can join")): p.ev(at + tab + "'"); p.sees(sign); scan(p, f"class page {tab or '/students'}", words, ids)
         p.press("Show big"); p.wait("document.querySelector('.show-big[open]')"); scan(p, "Show big", words, ids, None); p.press("Close")
         p.ev(at + "'"); p.sees("Birch E."); p.press("More for Birch E."); scan(p, "the menu of a student", words, ids); p.key("Escape")
-        p.press("Birch E."); p.sees("Private: close"); p.wait("document.querySelector('.three')"); scan(p, "behind the open drawer", words, ids); p.press("Supports"); p.press("Sound cues in writing"); p.sees("Saved for"); p.press("Close"); scan(p, "after a change, with its message", words, ids)
+        p.press("Birch E."); p.sees("Private: close"); p.wait("document.querySelector('.three')"); scan(p, "behind the open drawer", words, ids); left = [s for s in p.ev(f"{ALL}(null)") if old.search(s)]; ok(not left, f"no “Looks like” or “Reading questions” is left {left or ''}"); p.press("Supports"); p.press("Sound cues in writing"); p.sees("Saved for"); p.press("Close"); scan(p, "after a change, with its message", words, ids)
 
         def clean_page(what):
             left = [s for s in p.ev(f"{ALL}(null)") if real.search(s)]
@@ -363,7 +369,7 @@ def private():
             for s in steps: p.press(s)
             time.sleep(.4)
         p.press("Names hidden"); p.ev(at + "/settings'"); p.sees("Questions in a break")
-        opened("Open the private panel"); p.sees("Math questions"); nap("the class's private panel")
+        opened("Open the private panel"); p.sees("Question level"); nap("the class's private panel")
         p.press("Students"); p.sees("Birch E."); opened("Birch E."); nap("a student's private panel")
         opened("More for Birch E."); nap("a menu"); opened("More for Birch E.", "Change the name"); nap("the rename window"); opened("More for Birch E.", "Move to another class"); nap("the move window"); opened("More for Birch E.", "Take out of the class"); nap("a question")
         opened("Your account"); nap("the account menu")
@@ -460,15 +466,20 @@ def looks():
             p.press("New class"); p.sees("Make a class"); snap("new"); p.press("Make the class"); p.sees("Give the class a name"); snap("new-errors")
             at = f"location.hash='#/c/{c['id']}"
             p.ev(at + "'"); p.sees("Maple A."); snap("roster")
+            if w > 700:
+                p.press("About Grade Level", 1); time.sleep(.2); ok(p.ev(TIP) == ["Affects player appearance", True, "gradecol"], f"{w}x{h}: the note on the Grade Level column shows on a click, whole and on top"); p.shot(f"tip-{w}.png"); p.ev("document.activeElement.blur()")
+                x, y = p.ev("(function(){var r=document.querySelector('.roster .has-tip button').getBoundingClientRect();return [r.left+20,r.top+r.height/2]})()"); p.pointer([shot.MV(5, 5), shot.MV(x, y)]); time.sleep(.2)
+                ok(p.ev("getComputedStyle(document.querySelector('.roster [role=tooltip]')).visibility") == "visible", f"{w}x{h}: and when the pointer rests on the title")
             p.press("More for Willow B."); snap("menu"); p.press("Move to another class"); snap("move"); p.press("Close")
             p.press(kids[1]["display_name"]); p.sees("Private: close"); p.wait("document.querySelector('.three')"); snap("drawer")
-            p.press("Supports"); snap("drawer-supports"); p.press("Skills"); snap("drawer-skills"); p.press("Close")
-            p.ev(at + "/settings'"); p.sees("Questions in a break"); snap("settings"); p.press("Santa visits"); snap("settings-draft"); p.press("Open the private panel"); p.pick("Math questions", "2"); snap("class-private"); p.press("Close"); p.press("Cancel")
+            p.press("Supports"); snap("drawer-supports"); p.press("Math skills and standards"); p.wait("document.querySelector('.skill')"); snap("drawer-skills"); p.press("Close")
+            p.ev(at + "/settings'"); p.sees("Questions in a break"); snap("settings"); p.press("Santa visits"); snap("settings-draft"); p.press("Open the private panel"); p.pick("Math question level", "2"); snap("class-private"); p.press("Close"); p.press("Cancel")
             p.ev(at + "/setup'"); p.sees("Who can join"); snap("setup"); p.press("New code"); snap("confirm"); p.press("Cancel")
             p.press("Show big"); p.wait("document.querySelector('.show-big[open]')"); snap("showbig")
             ok(p.ev("(function(){var r=document.querySelector('.big-code').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})()"), f"{w}x{h}: the whole code fits on the screen"); p.press("Close")
             ok(not (e := p.quiet()), f"{w}x{h}: no console errors {e or ''}")
 
+TIP = """(function(){var e=document.querySelector('[role=tooltip].on');if(!e)return null;var r=e.getBoundingClientRect(),up=e.style.pointerEvents;var top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return [e.textContent,r.left>=0&&r.right<=innerWidth&&e.contains(top),document.activeElement.getAttribute('aria-describedby')]})()"""
 SMALL = """[].slice.call(([].slice.call(document.querySelectorAll('dialog[open]')).pop()||document).querySelectorAll('button,a.btn,select,input:not([type=radio]):not([type=checkbox]),.pick label')).filter(e=>{var r=e.getBoundingClientRect();return r.width>0&&!e.classList.contains('link')&&!e.closest('thead')&&(r.height<39.5||r.width<39.5)}).map(e=>(e.getAttribute('aria-label')||e.textContent).trim().slice(0,24)+' '+Math.round(e.getBoundingClientRect().width)+'x'+Math.round(e.getBoundingClientRect().height)).slice(0,5)"""
 # Text colour against the nearest solid background. Text over the picture stands on a white card.
 PALE = """(function(){var L=c=>{var v=c.map(x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)});return .2126*v[0]+.7152*v[1]+.0722*v[2]},P=s=>(s.match(/[\\d.]+/g)||[]).map(Number),out=[];

@@ -2,20 +2,20 @@
 import { useState } from "./vendor/hooks.js";
 import { draftOf, draftSize, freshRoom } from "./room.js";
 import { S, api, didIt, oops, set, useS } from "./state.js";
-import { Button, Dialog, Icon, IconButton, Mark, Pick, Switch, html, lazy, plural, useId } from "./ui.js";
-import { SELDOM, choosable, groupOf, helpOf, isPrivate, labelOf, sectionOf, valueWord } from "./words.js";
+import { Button, Dialog, Icon, IconButton, Mark, Pick, Switch, Tip, html, lazy, plural, useId } from "./ui.js";
+import { SELDOM, SUBJECTS, choosable, groupOf, hasTip, helpOf, isPrivate, labelOf, sectionOf, spokenOf, valueWord } from "./words.js";
 
 const Skills = lazy(() => import("./skills.js").then((m) => m.Skills));
 
 /** differs: the class's value in words, when a child has another one. onReset takes the own value away. */
 export function Row({ item, value, onChange, differs, onReset, changed, locked, note }) {
-  const id = useId("r"), name = labelOf(item), help = helpOf(item), off = locked || (item.who !== "teacher" && S.me.user.role !== item.who);
+  const id = useId("r"), name = labelOf(item), spoken = spokenOf(item), tip = hasTip(item), help = tip ? "" : helpOf(item), off = locked || (item.who !== "teacher" && S.me.user.role !== item.who);
   const words = item.type === "yes_no" ? null : item.allowed.map((v) => [v, valueWord(item, v)]);
   return html`<div class=${"set-row" + (words && words.reduce((n, w) => n + Math.max(47, 9 * w[1].length + 27), 0) > 250 ? " tall" : "") + (changed ? " changed" : "")}>
-    <div class="set-text"><p class="set-name">${differs !== undefined && html`<${Mark} label="Different from the class" />`}${name}${changed && html`<span class="pill warm">Not saved</span>`}</p>
+    <div class="set-text"><p class=${"set-name" + (tip ? " has-tip" : "")}>${differs !== undefined && html`<${Mark} label="Different from the class" />`}${name}${tip && html`<${Tip} id=${id + "t"} about=${name}>${helpOf(item)}</${Tip}>`}${changed && html`<span class="pill warm">Not saved</span>`}</p>
       <p class="hint" id=${id}>${help}${differs !== undefined && html` <b>Class: ${differs}.</b>`}${note && html` <b>${note}</b>`}</p></div>
-    <div class="set-do">${onReset && html`<${IconButton} icon="undo" label=${`${name}: same as the class again`} onClick=${onReset} />`}
-      ${words ? html`<${Pick} label=${name} options=${words} value=${value} onPick=${onChange} disabled=${off} describedby=${id} />`
+    <div class="set-do">${onReset && html`<${IconButton} icon="undo" label=${`${spoken}: same as the class again`} onClick=${onReset} />`}
+      ${words ? html`<${Pick} label=${spoken} options=${words} value=${value} onPick=${onChange} disabled=${off} describedby=${tip ? `${id}t ${id}` : id} />`
         : html`<${Switch} label=${name} on=${value === true} onFlip=${onChange} disabled=${off} describedby=${id} />`}</div></div>`;
 }
 
@@ -49,8 +49,8 @@ export function ClassSettings({ canEdit }) {
   const items = settings.list.filter((i) => choosable(i, "class") && !isPrivate(i));
   const row = (i) => html`<${ClassRow} key=${i.key} item=${i} canEdit=${canEdit} />`, grades = items.filter((i) => sectionOf(i) === "grades"), d = draftOf(cid).set;
   return html`<div class="settings-page"><section class="card set-group grades"><h3>Grades</h3>${grades.map(row)}
-      <div class="private-card"><${Icon} n="lock" s="24" /><div><p class="set-name">Question grades, skills and supports</p>
-        <p>These say how hard the questions are. Close the panel before you project.</p></div><${Button} icon="sliders" onClick=${() => setOpen(true)}>Open the private panel</${Button}></div></section>
+      <div class="private-card"><${Icon} n="lock" s="24" /><div><p class="set-name">Math, ELA and supports</p>
+        <p>These are about the work, not about how a student looks. Close the panel before you project.</p></div><${Button} icon="sliders" onClick=${() => setOpen(true)}>Open the private panel</${Button}></div></section>
     <${Sections} items=${items.filter((i) => !grades.includes(i))} row=${row} note=${(list) => list.some((i) => i.key in d) && "Not saved yet"} />
     ${canEdit && html`<${SaveBar} secret=${false} />`}
     ${open && html`<${ClassPrivate} canEdit=${canEdit} onClose=${() => setOpen(false)} />`}</div>`;
@@ -60,15 +60,25 @@ function ClassRow({ item, canEdit }) {
   return html`<${Row} item=${item} value=${changed ? d[item.key] : now} changed=${changed} locked=${!canEdit} onChange=${(v) => draft(cid, "set", item.key, v, now)} />`;
 }
 
-/** The class's own private panel: grades of the questions, supports, skills. */
+/** Math or ELA in a private panel: the level of its questions, and its skills and standards. `level` is the row, children the switches. */
+export function Subject({ id, title, level, skills, rules = {}, children }) {
+  const [open, setOpen] = useState(false), mine = skills.filter((k) => k.subject === id && (k.available || k.extra_grade)), rule = (k) => (k.id in rules ? rules[k.id] : k.rule);
+  const on = mine.filter((k) => rule(k) !== "off").length, focus = mine.filter((k) => rule(k) === "focus").length, own = mine.filter((k) => k.from === "child").length;
+  return html`<section class="plain set-group subject" aria-label=${title}><h3>${title}</h3>${level}
+    <details onToggle=${(e) => setOpen(e.currentTarget.open)}><summary aria-label=${`${title} skills and standards`}><h4>Skills and standards</h4>
+      <small>${own > 0 && html`<${Mark} label="Different from the class" /> `}${on} of ${mine.length} on${focus ? ` · ${focus} in focus` : ""}</small></summary>${open && children}</details></section>`;
+}
+
+/** The class's own private panel: Math, ELA, and the supports. */
 function ClassPrivate({ canEdit, onClose }) {
-  const s = useS(), { cid, settings } = s.room, [tab, setTab] = useState("grades"), d = draftOf(cid);
-  const items = settings.list.filter((i) => choosable(i, "class") && isPrivate(i));
+  const s = useS(), { cid, settings } = s.room, d = draftOf(cid);
+  const items = settings.list.filter((i) => choosable(i, "class") && isPrivate(i)), row = (i) => html`<${ClassRow} key=${i.key} item=${i} canEdit=${canEdit} />`;
   return html`<${Dialog} kind="drawer" title="For the whole class" onClose=${onClose} foot=${canEdit && html`<${SaveBar} secret=${true} />`}>
-    <${PrivateHint} /><${Tabs} value=${tab} onPick=${setTab} tabs=${[["grades", "Grades and supports"], ["skills", "Skills"]]} />
-    ${tab === "grades" ? html`<${Sections} card="plain" items=${items} row=${(i) => html`<${ClassRow} key=${i.key} item=${i} canEdit=${canEdit} />`} />`
-      : html`<${Skills} skills=${settings.skills} rules=${d.skills} locked=${!canEdit} wait=${{ math: "q_grade_math" in d.set, ela: "q_grade_ela" in d.set }}
-          onRules=${(list) => { for (const [id, rule] of list) draft(cid, "skills", id, rule, settings.skills.find((k) => k.id === id).rule); }} />`}</${Dialog}>`;
+    <${PrivateHint} />
+    ${SUBJECTS.map(([id, title]) => { const level = items.find((i) => i.key === "q_grade_" + id); return html`<${Subject} key=${id} id=${id} title=${title} skills=${settings.skills} rules=${d.skills} level=${level && row(level)}>
+      <${Skills} subject=${id} skills=${settings.skills} rules=${d.skills} locked=${!canEdit} wait=${"q_grade_" + id in d.set}
+        onRules=${(list) => { for (const [k, rule] of list) draft(cid, "skills", k, rule, settings.skills.find((x) => x.id === k).rule); }} /></${Subject}>`; })}
+    <${Sections} card="plain" items=${items.filter((i) => sectionOf(i) !== "grades")} row=${row} /></${Dialog}>`;
 }
 export const PrivateHint = () => html`<p class="private"><${Icon} n="lock" s="18" /><b>Private: close before projecting.</b></p>`;
 export const Tabs = ({ tabs, value, onPick }) => html`<div class="tabs" role="group" aria-label="Parts of this panel">${tabs.map(([v, t]) => html`<button type="button" key=${v} class=${v === value ? "on" : ""} aria-pressed=${String(v === value)} onClick=${() => onPick(v)}>${t}</button>`)}</div>`;
