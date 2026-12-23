@@ -74,9 +74,30 @@ def promise():
         REPLACE INTO app_kv VALUES ('flag.accounts_mode', 'optional', '2026-12-01 08:00:00');""")
     t = Web(TWO, "seed-teacher-1")
     ok(t.call("PATCH", f"/teacher/classes/{public}/students/pictureskid2/settings", {"set": {"q_grade_math": 1}})[0] == 200, "the teacher set a grade for the picture child")
+    # A family class (PLAT-80): Ivy, whom the parent's agreement made, and Bo, who had an account before. The parent agreed for both.
+    mum, den, ivy, bo = 7730010, 7730011, 7730012, 7730013
+    sql(TWO, f"""INSERT INTO users (id, public_id, auth_type, google_sub, role, role_source, approval, display_name, created_at) VALUES ({mum}, 'restoremum01', 'google', 'seed-restore-mum', 'parent', 'question', 'approved', 'Pat H.', '2026-12-01 08:00:00'),
+            ({ivy}, 'restoreivy01', 'roster', NULL, 'student', 'roster', 'none', 'Ivy F.', '2026-12-01 08:00:00'), ({bo}, 'restorebo001', 'google', 'seed-restore-bo', 'student', 'domain', 'none', 'Bo C.', '2026-12-01 08:00:00');
+        INSERT INTO classes (id, public_id, owner_user_id, name, grade, join_code, tz, school_year, created_at, updated_at) VALUES ({den}, 'restoreden01', {mum}, 'Den Room', 2, 'CCCDDK', 'America/Indiana/Indianapolis', 2026, '2026-12-01 08:00:00', '2026-12-01 08:00:00');
+        INSERT INTO family_classes VALUES ({den}, '2026-12-01 08:00:00');
+        INSERT INTO class_staff (class_id, user_id, staff_role, added_at) VALUES ({den}, {mum}, 'owner', '2026-12-01 08:00:00');
+        INSERT INTO class_settings (class_id, appearance_grade, q_grade_math, q_grade_ela, game_json, updated_at) VALUES ({den}, 2, 2, 2, '{{}}', '2026-12-01 08:00:00');
+        INSERT INTO enrollments (class_id, user_id, status, joined_at) VALUES ({den}, {ivy}, 'active', '2026-12-01 08:00:00'), ({den}, {bo}, 'active', '2026-12-01 08:00:00');
+        INSERT INTO daily_student_stats (user_id, local_day, class_id, answers) VALUES ({ivy}, '2026-12-02', {den}, 7), ({bo}, '2026-12-02', {den}, 7), ({bo}, '2026-12-01', 0, 3);
+        INSERT INTO parent_agreements (parent_no, child_no, policy_version, made_player, agreed_at) VALUES ({mum}, {ivy}, 2, 1, '2026-12-01 08:00:00'), ({mum}, {bo}, 2, 0, '2026-12-01 08:00:00');""")
+    family = lambda: sql(TWO, f"""SELECT (SELECT COUNT(*) FROM users WHERE id = {ivy}), (SELECT COUNT(*) FROM users WHERE id = {bo} AND status = 'active'), (SELECT COUNT(*) FROM enrollments WHERE class_id = {den}),
+        (SELECT COUNT(*) FROM daily_student_stats WHERE class_id = {den}), (SELECT COUNT(*) FROM daily_student_stats WHERE user_id = {bo} AND class_id = 0), (SELECT COUNT(*) FROM parent_agreements WHERE withdrawn_at IS NULL), (SELECT COUNT(*) FROM parent_agreements WHERE withdrawn_at IS NOT NULL)""").split("\t")
     r = sh(TWO, "backup.sh")
     file = r.stdout.split("written: ")[1].split(" (")[0]
     ok(r.returncode == 0 and "/backups/" in file, "a backup of that day", r.stderr)
+    ok(family() == ["1", "1", "2", "2", "1", "2", "0"], "two children in a family class, with their parent's agreement", family())
+    p, back = Web(TWO, "seed-restore-mum"), []
+    for who, name in (("restoreivy01", "Ivy F."), ("restorebo001", "Bo C.")): back.append(p.call("DELETE", f"/teacher/classes/restoreden01/students/{who}/agreement", {"confirm": name}))
+    ok([(s, d.get("deleted"), d.get("finished")) for s, d in back] == [(200, "player", True), (200, "class", True)], "the parent takes both agreements back on the web page", back)
+    gone = ["0", "1", "0", "0", "1", "0", "2"]
+    ok(family() == gone, "Ivy is gone, Bo is out and keeps what is not of that class, and both agreements have ended", family())
+    ended = lambda: sql(TWO, "SELECT GROUP_CONCAT(CONCAT(child_no, withdrawn_at) ORDER BY id) FROM parent_agreements")
+    when = ended()
     os.makedirs(f"{home}/exports", exist_ok=True)
     open(f"{home}/exports/student-pictureskid2-1.json", "w").close()
     ok(Web(TWO, "seed-owner").call("POST", "/owner/users/emptyplayer2/remove-empty", {}) == (200, {"removed": True}), "the owner removes an empty Google player (Auth/EmptyPlayer.php)")
@@ -95,8 +116,10 @@ def promise():
     w = Watch(TWO); w.start()
     r = sh(TWO, "restore.sh", file, "snowday_local", "--yes")
     w.stop = True; w.join()
-    ok(r.returncode == 0 and "4 deleted before and back again" in r.stdout, "the backup is put back, and the script itself deletes all four again", r.stdout + r.stderr)
+    ok(r.returncode == 0 and "5 deleted before and back again" in r.stdout and "2 agreements of parents taken back before" in r.stdout, "the backup is put back, and the script itself deletes all five again", r.stdout + r.stderr)
     ok(sql(TWO, f"SELECT (SELECT COUNT(*) FROM users WHERE id IN ({kid}, {empty}, {adult}) OR email = 'waits@school.example') + (SELECT COUNT(*) FROM classes WHERE id = {room})") == "0", "neither the child, the empty player, the adult with the address nor the class is there")
+    ok(family() == gone, "in the family class too everything is as the parent left it", family())
+    ok(ended() == when, "and the proof says when each agreement was taken back", (when, ended()))
     ok(w.shut > 20 and not w.open, f"asked {w.shut} times from the first closed moment on: the site never opened again", w.open[:3])
     ok(w.web.call("GET", "/bootstrap")[1].get("error", {}).get("code") == "maintenance" and "flags.php maintenance off" in r.stdout, "it is still in maintenance afterwards, and the last line says how to end that", r.stdout)
     ok(kept() == had + 1, "what was there before the restore is kept beside it")
@@ -123,7 +146,7 @@ def promise():
             r = sh(TWO, "restore.sh", of, "snowday_local", "--yes", typed=typed, SNOWDAY_CONFIG=f"{live}/config.php")
             ok(r.returncode == 1 and "THIS IS THE LIVE DATABASE" in r.stdout and "Nothing was changed" in r.stderr and sql(TWO, "SELECT COUNT(*) FROM audit_log") == was, f"typed {typed.strip()!r}: refused", r.stdout + r.stderr)
         r = sh(TWO, "restore.sh", of, "snowday_local", "--yes", typed="snowday_local\n", SNOWDAY_CONFIG=f"{live}/config.php")
-        ok(r.returncode == 0 and "4 deleted before" in r.stdout, "the whole name typed: done", r.stdout + r.stderr)
+        ok(r.returncode == 0 and "5 deleted before" in r.stdout, "the whole name typed: done", r.stdout + r.stderr)
         r = sh(TWO, "restore.sh", of, "snowday_other", "--yes", SNOWDAY_CONFIG=f"{live}/config.php")
         ok(r.returncode == 1 and "is snowday_local, not snowday_other" in r.stderr, "another database's name is refused", r.stderr)
     finally: shutil.rmtree(live, ignore_errors=True)

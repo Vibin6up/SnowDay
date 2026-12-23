@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace SnowDay\Core;
 
+use SnowDay\Classes\{Agreement, AgreementError};
+
 /** The front controller: takes a Request, runs every shared check in one fixed order, and gives back a Response. */
 final class App
 {
@@ -122,6 +124,9 @@ final class App
                 $line['class'] = (int) $class['id'];
                 if (isset($ids['sid'])) {
                     $student = $this->guard->studentInClass($ids['sid'], $class);
+                    if (!$route->beforeAgreement && Agreement::lacks($this->db, (int) $class['id'], (int) $student['id'])) {
+                        throw AgreementError::of('agreement_needed');
+                    }
                 }
             }
         }

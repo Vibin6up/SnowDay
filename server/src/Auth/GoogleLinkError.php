@@ -17,6 +17,7 @@ final class GoogleLinkError
         'player_not_empty' => [409, 'This player is not empty, or is not a Google player, so it cannot be removed here. Nothing was changed.'],
         'google_taken' => [409, 'This Google account belongs to somebody in Snow Day already. Nothing was changed.'],
         'google_not_for_players' => [403, 'This Google account cannot be used by a player. Pick your own school account, or ask your teacher.'],
+        'family_class' => [403, 'Google cannot be added in a family class. Sign in with the pictures.'],
         'no_class' => [409, 'Enter your class code first. Your teacher has to say yes to this.'],
         'link_gone' => [409, 'This request is not waiting any more. Look at the list again.'],
         'not_linked' => [409, 'No Google account was added to this student.'],

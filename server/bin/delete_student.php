@@ -8,7 +8,7 @@
 declare(strict_types=1);
 require __DIR__ . '/data/cli.php';
 
-use SnowDay\Bin\{ChildData, ClassData, Deletions};
+use SnowDay\Bin\{ChildData, ClassData, Deletions, TakenBack};
 
 sd_cli(function (): void {
     $usage = 'Usage: delete_student.php <child id | class "name"> [--yes] [--dry-run], or --again [--yes]';
@@ -21,8 +21,12 @@ sd_cli(function (): void {
         if (isset($on['list']) && !is_file((string) $on['list'])) {
             throw new RuntimeException("There is no file {$on['list']}");
         }
-        $due = [];
+        $due = $back = [];
         foreach (Deletions::all(isset($on['list']) ? [(string) $on['list']] : []) as $line) {
+            if ($line['kind'] === 'agreement') {
+                TakenBack::isUndone($db, $line) && $back[] = $line;
+                continue;
+            }
             $table = $line['kind'] === 'class' ? 'classes' : 'users';
             $row = $db->one("SELECT id, public_id, created_at FROM $table WHERE id = ?", [$line['id']]);
             // After a restore the database counts on from an older number, so somebody new can have it. The mark tells them apart.
@@ -31,8 +35,14 @@ sd_cli(function (): void {
             }
         }
         echo count($due) . " deleted before and back again:\n" . implode('', array_map(fn ($k) => "  $k\n", array_keys($due)));
-        if (!$due || !sd_may_act($on)) {
+        // Before the deletions, so that the proof of a child who is deleted again says that and when it was taken back.
+        echo count($back) . " agreements of parents taken back before, and counting again\n";
+        if ((!$due && !$back) || !sd_may_act($on)) {
             return;
+        }
+        foreach ($back as $line) {
+            TakenBack::again($db, $line, time());
+            !TakenBack::isUndone($db, $line) || throw new RuntimeException("The agreement for number {$line['id']} still counts. Tell the developer.");
         }
         $left = [];
         foreach ($due as $what => $line) {
@@ -74,6 +84,7 @@ sd_cli(function (): void {
     }
     echo "\nDeleted, and looked for in every table: nothing is left but\n"
         . "  - the note that number $id was deleted (audit_log, data_requests, deletions.log), with no name: needed to delete again after a restore\n"
+        . "  - in a family class: that a parent agreed for number $id, with no name; it goes after two years\n"
         . "  - the server's own log files, which say that number $id made calls; they go after 14 days\n"
         . "  - backups made before now; the oldest goes after about 60 days\n"
         . "  - copies you made yourself outside " . Deletions::folder() . "/exports\n"

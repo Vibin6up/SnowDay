@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use SnowDay\Classes\{ClassCalls, JoinCalls, RosterCalls};
+use SnowDay\Classes\{AgreementCalls, ClassCalls, JoinCalls, RosterCalls};
 use SnowDay\Core\Route;
 
 $class = '/teacher/classes/{cid}';
@@ -24,7 +24,12 @@ return [
 
     new Route('GET', "$class/students", 'class', [RosterCalls::class, 'list']),
     new Route('PATCH', $student, 'class:edit', [RosterCalls::class, 'change'], maxBody: 1024),
-    new Route('POST', "$student/admit", 'class:edit', [RosterCalls::class, 'admit'], maxBody: 1024),
-    new Route('POST', "$student/remove", 'class:edit', [RosterCalls::class, 'remove'], maxBody: 1024),
+    new Route('POST', "$student/admit", 'class:edit', [RosterCalls::class, 'admit'], maxBody: 1024, beforeAgreement: true),
+    new Route('POST', "$student/remove", 'class:edit', [RosterCalls::class, 'remove'], maxBody: 1024, beforeAgreement: true),
     new Route('POST', "$student/move", 'class:edit', [RosterCalls::class, 'move'], maxBody: 1024),
+
+    // A class at home (PLAT-80). Only its owner, the parent, agrees and takes back; a helper may look.
+    new Route('GET', "$class/agreements", 'class', [AgreementCalls::class, 'list']),
+    new Route('POST', "$student/agreement", 'class:owner', [AgreementCalls::class, 'give'], maxBody: 1024, beforeAgreement: true),
+    new Route('DELETE', "$student/agreement", 'class:owner', [AgreementCalls::class, 'withdraw'], maxBody: 1024, beforeAgreement: true),
 ];
