@@ -1,0 +1,74 @@
+/* The one command to run before merging:   npm run verify
+     check   every script parses; the question generators, the standards table and server/catalog.json hold (CHECKS below)
+     test    tests/*.test.mjs (Node's own test runner)
+     smoke   the whole game in headless Chrome, every game played to its end (tools/smoke.py)
+     extra   longer browser checks: every tools/test_*.py. Not part of the default run.
+   npm run verify -- check test     only these steps       npm run verify -- all     all four
+   Every step runs even when an earlier one failed. The exit code is 1 if any failed. No packages to install.
+   Stopping it (Ctrl-C, kill, even kill -9) also stops the step that is running and its browsers. */
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const STEPS = ["check", "test", "smoke", "extra"];
+let want = process.argv.slice(2);
+if (want.includes("all")) want = STEPS;
+if (!want.length) want = ["check", "test", "smoke"];
+const unknown = want.filter((w) => !STEPS.includes(w));
+if (unknown.length) { console.error(`verify: unknown step ${unknown.join(", ")}. Choose from ${STEPS.join(", ")}, all`); process.exit(2); }
+
+let child = null;
+/** Runs a command in its own process group. Our end of its input stays open: when we are gone, however, tools/shot.py sees it close and stops. */
+const run = (cmd, ...args) => new Promise((done) => {
+  child = spawn(cmd, args, { cwd: ROOT, detached: true, stdio: ["pipe", "inherit", "inherit"], env: { ...process.env, ...(cmd === "python3" ? { SD_STOP_WITH_STDIN: "1" } : {}) } });
+  child.stdin.on("error", () => {});
+  child.on("error", (e) => { console.error(`${cmd} did not start: ${e.message}`); done(false); });
+  child.on("exit", (code) => { child = null; done(code === 0); });
+});
+for (const [sig, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) process.on(sig, () => {
+  if (child && child.pid) try { process.kill(-child.pid, "SIGKILL"); } catch (e) { /* already gone */ }
+  console.error("verify: stopped"); process.exit(code);
+});
+const files = (dir, ext) => (fs.existsSync(path.join(ROOT, dir)) ? fs.readdirSync(path.join(ROOT, dir), { recursive: true }) : [])
+  .map((f) => path.join(dir, f)).filter((f) => f.endsWith(ext)).sort();
+
+async function syntax() {
+  let ok = true, n = 0;
+  for (const f of files("js", ".js")) {   // the game: plain scripts
+    n++;
+    try { new vm.Script(fs.readFileSync(path.join(ROOT, f), "utf8"), { filename: f }); }
+    catch (e) { ok = false; console.error(String(e.stack).split("\n    at ")[0]); }
+  }
+  for (const f of [...files("teach", ".js"), ...files("tools", ".mjs"), ...files("tests", ".mjs")]) { n++; if (!await run(process.execPath, "--check", f)) ok = false; }   // modules
+  console.log(`syntax: ${n} scripts ${ok ? "parse" : "checked, some do not parse"}`);
+  return ok;
+}
+function unitTests() {
+  const list = files("tests", ".test.mjs");
+  if (!list.length) { console.error("no tests/*.test.mjs found"); return false; }   // node --test would call that a pass
+  return run(process.execPath, "--test", "--test-reporter=dot", ...list);
+}
+// Checkers that work on a fresh copy with a short history (GitHub checks out only the last commit).
+const CHECKS = [
+  [process.execPath, "tools/check_skills.mjs"],
+  [process.execPath, "tools/check_standards.mjs", "--quiet"],
+  ["python3", "tools/export_catalog.py", "--check"]   // ids and prices. After a wanted change: run it without --check
+];
+const JOBS = {
+  check: [["syntax", syntax], ...CHECKS.map((c) => [c[1], () => run(...c)])],
+  test: [["unit tests", unitTests]],
+  smoke: [["smoke", () => run("python3", "tools/smoke.py")]],
+  extra: files("tools", ".py").filter((f) => /^test_/.test(path.basename(f))).map((f) => [f, () => run("python3", f)])
+};
+
+const results = [], start = Date.now(), secs = (t) => ((Date.now() - t) / 1000).toFixed(1).padStart(6) + " s";
+for (const step of STEPS.filter((s) => want.includes(s))) for (const [name, job] of JOBS[step]) {
+  console.log(`\n== ${name}`);
+  const t0 = Date.now(), ok = await job();
+  results.push(`${ok ? "ok  " : "FAIL"} ${name.padEnd(28)} ${secs(t0)}`);
+  if (!ok) process.exitCode = 1;
+}
+console.log("\n== result\n" + results.join("\n") + `\n${process.exitCode ? "FAIL" : "ok  "} ${"all".padEnd(28)} ${secs(start)}`);

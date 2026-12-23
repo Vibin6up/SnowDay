@@ -1,0 +1,21 @@
+{
+  "about": [
+    "What each game pays for a play with every answer right (grade 3, easiest course), in base coins. tools/smoke.py plays",
+    "each game to its end and compares what the wallet really gained. When a payout rule changes, change it here, only here.",
+    "answers: the payments bigger than 1 coin during play. Exact list where the game has no luck in it; otherwise how many",
+    "         (count), the size of each (each) and their sum (total), as [least, most].",
+    "ones:    1-coin extras during play (stars, parcels, snowflakes, targets), [least, most].",
+    "finish:  paid with the results card, [least, most]."
+  ],
+  "games": {
+    "snowball": { "answers": [], "ones": [0, 30], "finish": [10, 60], "rule": "1 for every 2 hits, 1 per right answer; 1 per bonus target" },
+    "snowman":  { "answers": [], "ones": [0, 0], "finish": [10, 12], "rule": "1 per decoration (6 at most), 1 per right answer (4); 2 for the style" },
+    "sled":     { "answers": [2, 2, 2, 2, 2], "ones": [0, 15], "finish": [0, 0], "rule": "bunny hill: 2 per gate; 1 per 5 snowflakes, 1 per jump trick" },
+    "fishing":  { "answers": { "count": [6, 8], "each": [2, 4], "total": [16, 24] }, "ones": [0, 0], "finish": [0, 0], "rule": "2 per fish, 3 from the third in a row; golden trout 3, treasure 4" },
+    "cocoa":    { "answers": { "count": [8, 8], "each": [2, 8], "total": [22, 60] }, "ones": [0, 0], "finish": [0, 0], "rule": "tips of 2-4, VIP 4-7, and 1 more from the third in a row" },
+    "skating":  { "answers": [2, 2, 3, 3, 3, 3], "ones": [0, 8], "finish": [0, 0], "rule": "2 per gate, 3 from the third in a row; 1 per 3 stars" },
+    "studio":   { "answers": [8], "ones": [0, 0], "finish": [4, 4], "rule": "2 per right answer and 2 for all three; 4 for a saved jingle" },
+    "delivery": { "answers": [3, 3, 4, 4, 4], "ones": [0, 12], "finish": [0, 0], "rule": "3 per cabin, 4 from the third in a row; 1 per 4 parcels" },
+    "bakery":   { "answers": [2, 2, 3, 3, 3], "ones": [0, 0], "finish": [0, 0], "rule": "2 per order, 3 from the third in a row" }
+  }
+}

@@ -18,7 +18,7 @@ final class RateLimiter
         'join' => [[5, 900], [20, 86400]],          // wrong class codes, per account
         'class_move' => [[3, 86400]],
         'teacher_code' => [[5, 3600], [20, 86400]],
-        'teacher_code_ip' => [[50, 3600]],
+        'teacher_code_ip' => [[300, 3600]],         // per network: sixty people of one school with all their tries wrong
         'sync' => [[12, 60]],                       // per session
         'purchase' => [[30, 60]],
         'house_move' => [[6, 86400]],
