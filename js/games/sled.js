@@ -30,6 +30,7 @@
     return y;
   };
   const SPAWN_Z = -125, GATE_Z = -95, KILL_Z = SZ + 16, CL_KILL = SZ + 40;   // things spawn far behind the brow
+  const CREST_Z = -58;                   // further away than this the crest hides even a tall tree on a jump: not drawn
   const HOLD = 29;                       // the answer gates wait on the crest this far ahead while the question is up
   const CAM_B = 8.4, CAM_H = 6.9, PITCH = Math.tan(25.0 * Math.PI / 180);  // ride camera: pulled back & slightly higher for wider downhill visibility
   const SIGN_Y = 3.2;                    // gate board height (above the kid's head on screen, clear of #banner)
@@ -1160,7 +1161,7 @@
         const o = freeObs(kind); if (!o) return null;
         o.z0 = null; o.on = true; o.hit = false; o.wob = 0; o.x = x; o.z = z == null ? SPAWN_Z : z;
         o.s = kind === "tree" ? U.rand(0.75, 1.0) : kind === "ramp" ? (tier.id === "peak" ? 1.12 : 1.0) : 1;
-        o.m.visible = true; o.m.scale.setScalar(o.s); o.m.rotation.set(0, 0, 0);
+        o.m.visible = o.z > CREST_Z; o.m.scale.setScalar(o.s); o.m.rotation.set(0, 0, 0);
         return o;
       }
       function canPlaceFlake(x, z) {
@@ -1550,6 +1551,7 @@
           const behind = o.z - SZ - 1.5;   // once past the sled, sink into the snow so nothing passes through the camera
           const rise = o.z0 == null ? 0 : Math.max(0, 1 - (o.z - o.z0) / 6);     // what comes while the question waits rises out of the snow
           o.m.position.set(o.x, h(o.z) - (behind > 0 ? behind * behind * 0.12 : 0) - rise * 0.9, o.z);
+          o.m.visible = o.z > CREST_Z;
           if (o.wob > 0) { o.wob = Math.max(0, o.wob - dt * 0.9); o.m.rotation.z = Math.sin(T * 17) * 0.22 * o.wob; o.m.rotation.x = Math.cos(T * 13) * 0.08 * o.wob; }
         }
         // 3D crystalline snowflake pickups + soft ground drop shadows
