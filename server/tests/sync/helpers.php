@@ -38,6 +38,8 @@ function skill_token(string $id, int $grade): string
 final class Device
 {
     public int $seq = 0;
+    /** @var array<string,mixed> the last reply */
+    public array $last = [];
 
     public function __construct(public App $app, public readonly int $userId, public readonly string $account)
     {

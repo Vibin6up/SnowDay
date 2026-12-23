@@ -138,7 +138,7 @@ final class Sections
             return true;
         }
         if (is_string($v)) {
-            return preg_match('/^[A-Za-z0-9 _.:#,+\/-]{0,64}$/D', $v) === 1 && !self::tells($v);
+            return preg_match('/^[A-Za-z0-9_.:#,+\/-]{0,64}$/D', $v) === 1 && !self::tells($v);       // no space: a word, never a sentence
         }
         return $v === null || is_bool($v) || is_int($v) || (is_float($v) && is_finite($v));
     }
