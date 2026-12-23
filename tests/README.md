@@ -9,7 +9,7 @@ It runs three steps, always all of them, and exits with 1 when any fails. There 
 | Step | Alone | What it proves |
 |---|---|---|
 | check | `npm run check` | every script parses; every question generator holds its rules at every grade; standard codes hold; `server/catalog.json` has the game's ids and prices |
-| test | `npm test` | saves, coins, catalogue, question picking and skill switches, standard codes, and that every named file exists; in Node without a browser |
+| test | `npm test` | saves, coins, catalogue, question picking and skill switches, standard codes, and that every named file exists; in Node without a browser. Then the browser driver's self-tests: about 40 runs that are broken on purpose must each be reported as failed (`tools/qa/selftest.py`, under a minute) |
 | smoke | `npm run smoke` | in headless Chrome: new player, town, lodge, closet, title, reload; every game left half way, then played to its own end and paid as in `payouts.json`; no errors or new leaks |
 
 `npm run verify -- all` adds the longer browser checks: every file named `tools/test_*.py` (exit code 0 = pass).
@@ -24,7 +24,12 @@ Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with 
 
 - Rules and numbers: `tests/<topic>.test.mjs`. `loadGame()` from `lib/game.mjs` loads the real scripts listed in
   `index.html` with a stand-in page and seeded random numbers. Old saves go in `fixtures/` (made-up names only).
-- Something that needs a real page: `tools/test_<topic>.py`, using `shot.Browser`.
+- Something that needs a real page: `tools/test_<topic>.py`, using `driver.Browser` and `driver.main` of `tools/qa/driver.py`. The
+  driver fails the run by itself on errors in the page, missing files, a lost or single-colour 3D picture, a wait that runs out and a
+  browser that dies; its last line is `RESULT pass|fail <checks> <failed>`. An error the test causes on purpose is declared with
+  `expect(pattern, reason)`. A fault somebody else has to mend: `driver.known(...)`. Never use `shot.Browser` alone: it reports nothing.
+- After a wait that ran out, `test-results/driver/` has a screenshot, the state of the page and the last lines of its console.
+- A quick look at one thing: `python3 tools/shot.py steps.json`, as strict as the rest. Its docstring lists every step.
 - `tools/smoke.py --only bakery` tests one game. It asks the game for its list, so a new game is covered by itself.
   Pictures land in `test-results/smoke/`.
 - The same run fails on anything a game or the lodge leaves in memory, and names the line that made it (`tools/leakwatch.py`).

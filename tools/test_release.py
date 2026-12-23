@@ -9,12 +9,13 @@ import gzip, http.client, json, os, re, shutil, subprocess, sys, tempfile, threa
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools", "release")); sys.path.insert(0, os.path.join(ROOT, "tools"))
 import apache_sim
+from qa import driver
 
 A, B = "v2027.01.1", "v2027.01.2"
 bad = []
 def ok(yes, what, more=""):
     print(("ok    " if yes else "FAIL  ") + what + (f"\n        {str(more).strip()[-1500:]}" if more and not yes else ""), flush=True)
-    if not yes: bad.append(what)
+    if not driver.check(yes, what): bad.append(what)
     return yes
 
 def run(*cmd, cwd=None, env=None, text=None):
@@ -180,11 +181,10 @@ def main(tmp):
     if "--browser" in sys.argv: browser(web, home, switch)
 
 def browser(web, home, switch):
-    import shot
     listen = "document.addEventListener('securitypolicyviolation',function(e){(window.__csp=window.__csp||[]).push(e.violatedDirective+' '+e.blockedURI)})"
     seed = {"players": [{"id": "t", "name": "Ada", "grade": 3, "subject": "both", "coins": 40, "look": {"type": "girl", "skin": 3, "hair": 1, "hairStyle": "buns", "jacket": 5, "pants": 0, "boots": 2}}], "settings": {"v": 3, "roamLimit": 0}}
     with apache_sim.Site(web, home, env={"SNOWDAY_CONFIG": ""}) as site:
-        with shot.Browser({"w": 1366, "h": 600, "url": site.url + "/", "seed": seed}) as b:
+        with driver.Browser({"w": 1366, "h": 600, "url": site.url + "/", "seed": seed}) as b:
             b.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": listen}); b.call("POST", "/refresh")
             ok(b.wait_for("window.SD && SD.App && SD.App.mode === 'title' && SD.Assets.status().pending.length === 0", 60), "browser: the game starts")
             st = b.ev("SD.Assets.status()"); ok(not st["failed"] and len(st["loaded"]) == 6, "browser: every model loads", st)
@@ -193,10 +193,12 @@ def browser(web, home, switch):
                 b.ev(f"SD.App.startGame('{g}')"); ok(b.wait_for("SD.Games.running()", 40), f"browser: {g} starts"); time.sleep(3)
             csp = b.ev("window.__csp || []"); ok(not csp, "browser: the content policy would block nothing", csp)
             err = [e for e in b.errors() if "error" in e.lower()]; ok(not err, "browser: no errors", err)
-        with shot.Browser({"w": 1366, "h": 768, "url": site.url + "/teach/?backend=sample"}) as b:
+        with driver.Browser({"w": 1366, "h": 768, "url": site.url + "/teach/?backend=sample"}) as b:
             ok(b.wait_for("document.querySelector('#app').innerText.length > 40", 30), "browser: the teacher page draws itself")
 
-if __name__ == "__main__":
+def all_of_it():
     with tempfile.TemporaryDirectory(prefix="rel-") as tmp: main(os.path.realpath(tmp))
     print(f"\n{'FAILED: ' + str(len(bad)) if bad else 'ALL RELEASE CHECKS PASSED'}")
     sys.exit(1 if bad else 0)
+
+if __name__ == "__main__": driver.main(all_of_it)

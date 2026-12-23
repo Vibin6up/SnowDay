@@ -1,6 +1,6 @@
 /* The one command to run before merging:   npm run verify
      check   every script parses; the question generators, the standards table and server/catalog.json hold (CHECKS below)
-     test    tests/*.test.mjs (Node's own test runner)
+     test    tests/*.test.mjs (Node's own test runner), and the browser driver's self-tests: a broken run must never pass (tools/qa/selftest.py)
      smoke   the whole game in headless Chrome, every game played to its end (tools/smoke.py)
      extra   longer browser checks: every tools/test_*.py. Not part of the default run.
    npm run verify -- check test     only these steps       npm run verify -- all     all four
@@ -59,7 +59,7 @@ const CHECKS = [
 ];
 const JOBS = {
   check: [["syntax", syntax], ...CHECKS.map((c) => [c[1], () => run(...c)])],
-  test: [["unit tests", unitTests]],
+  test: [["unit tests", unitTests], ["driver self-tests", () => run("python3", "tools/qa/selftest.py")]],
   smoke: [["smoke", () => run("python3", "tools/smoke.py")]],
   extra: files("tools", ".py").filter((f) => /^test_/.test(path.basename(f))).map((f) => [f, () => run("python3", f)])
 };

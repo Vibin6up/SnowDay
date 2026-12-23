@@ -15,6 +15,7 @@ import atexit, base64, json, os, re, shutil, signal, subprocess, sys, tempfile, 
 import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot
+from qa import driver
 
 ROOT = shot.ROOT
 NAME = os.environ.get("SNOWDAY_DEV_NAME") or sys.exit("Set SNOWDAY_DEV_NAME first, so that this never touches another copy.")
@@ -28,7 +29,7 @@ bad, seen, notes = [], set(), []
 
 def ok(yes, what):
     print(("ok    " if yes else "FAIL  ") + what, flush=True)
-    if not yes: bad.append(what)
+    if not driver.check(yes, what): bad.append(what)
     return yes
 
 # ---------- the server side ----------
@@ -109,7 +110,7 @@ FIND = """(function(t){var box=document.getElementById('acctScreen'),d=box&&!box
 FORBIDDEN = [r"\blevels?\b", r"\bgrades?\b", r"\b[1-5]\.[A-Z]{1,3}\.\d", r"\bIN \d", r"@", r"\bstandards?\b", r"\b[45]\d\d\b", r"undefined|null|NaN|\[object", r"[a-z]+_[a-z]+"]
 def forbidden(text, grade_ok=False): return [m.group(0) for f in FORBIDDEN if not (grade_ok and "grades" in f) for m in [re.search(f, text, re.I)] if m]
 
-class Page(shot.Browser):
+class Page(driver.Browser):
     def __init__(self, path="/", google=False, w=1366, h=600, **more):
         self.inject = EARS + (GIS if google else ""); self.path = path
         super().__init__({"w": w, "h": h, "url": SITE + "/legal/none", "outDir": OUT, "args": ["--lang=en-US"], **more})
@@ -119,9 +120,9 @@ class Page(shot.Browser):
         self.call("POST", "/url", {"url": "about:blank"}); self.call("POST", "/url", {"url": SITE + path})
         self.wait("window.SD&&SD.App&&SD.App.mode==='title'&&!document.getElementById('title').hidden", 60, "the title")
         if settle: self.wait("SD.Account.state!=='wait'&&SD.Account.ready.then(()=>true)", 20, "an answer about accounts"); time.sleep(.4)
-    def wait_for(self, expr, secs=10): return super().wait_for(expr, secs * 4)   # this computer is often very busy; a good answer costs no time
+    def maybe(self, expr, secs=10): return super().maybe(expr, secs * 4)   # this computer is often very busy; a good answer costs no time
     def wait(self, js, secs=15, what=None):
-        good = self.wait_for(js, secs)
+        good = self.maybe(js, secs)
         if not good:
             ok(False, "waited in vain for " + (what or js)); self.shot(f"trouble-{len(bad)}.png")
             print("      on screen: " + self.text()[-400:].replace("\n", " / "), self.errors())
@@ -130,7 +131,7 @@ class Page(shot.Browser):
     def sees(self, t, secs=15): return self.wait("(document.getElementById('acctScreen').hidden?document.body:document.getElementById('acctScreen')).innerText.replace(/\\s+/g,' ').toLowerCase().includes(%s)" % json.dumps(t.lower()), secs, f"“{t}”")
     def card(self, name, secs=15):
         """Where the server has the call of D94, a first code is asked about before "joined": say yes."""
-        if name in ("joined", "waiting") and self.wait_for("SD.AccountUI.screen==='ask'||SD.AccountUI.screen===%s" % json.dumps(name), secs) and self.ev("SD.AccountUI.screen") == "ask": self.press("Yes, join")
+        if name in ("joined", "waiting") and self.maybe("SD.AccountUI.screen==='ask'||SD.AccountUI.screen===%s" % json.dumps(name), secs) and self.ev("SD.AccountUI.screen") == "ask": self.press("Yes, join")
         return self.wait(f"SD.AccountUI.screen==={json.dumps(name)}&&!document.querySelector('.acct-card').hasAttribute('aria-busy')", secs, f"the card “{name}”")
     def press(self, t):
         js = f"{FIND}({json.dumps(t)})"
@@ -419,7 +420,7 @@ def guest():
     seed = {"players": [{"id": "g1", "name": "Ada", "grade": 3, "coins": 40, "look": {"type": "girl"}}], "settings": {"v": 3, "roamLimit": 0}}
     SAME = "JSON.stringify(['.lead','#playerGrid','#newBtn','#teacherBtn'].map(q=>document.querySelector('#title '+q).getClientRects().length>0).concat(SD.Account.state,!document.getElementById('acctBox'),document.getElementById('title').className,document.querySelector('.pcard').innerText))"
     for host in ("127.0.0.1", "localhost"):
-        with shot.Browser({"w": 1366, "h": 600, "outDir": OUT, "seed": seed, "inject": EARS}) as b:
+        with driver.Browser({"w": 1366, "h": 600, "outDir": OUT, "seed": seed, "inject": EARS, "expect": [[r"\[request\] 404 .*/api/v1/bootstrap", "a plain file server has no accounts: the game asks once"]] if host == "localhost" else []}) as b:
             if host == "localhost":                                      # here the game does ask, and a plain file server says 404
                 at = b.origin.replace("127.0.0.1", host); b.call("POST", "/url", {"url": at + "/__blank"}); b.ev(f"localStorage.setItem('snowDay.v1',{json.dumps(json.dumps(seed))})"); b.call("POST", "/url", {"url": at + "/"})
             b.wait_for("window.SD&&SD.App&&SD.App.mode==='title'&&!document.getElementById('title').hidden", 60); b.wait_for("SD.Account.state==='off'&&SD.Account.ready.then(()=>true)", 10); time.sleep(.6)
@@ -548,4 +549,4 @@ def main():
         except Exception as e: ok(False, f"{w} stopped: {type(e).__name__}: {e}")
     print("\n" + "\n".join(notes + [f"{len(bad)} failed" if bad else "all good", *(f"  {b}" for b in bad)]))
     sys.exit(1 if bad else 0)
-if __name__ == "__main__": main()
+if __name__ == "__main__": driver.main(main)
