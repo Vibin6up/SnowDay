@@ -137,6 +137,11 @@ def small(t): t.open("Mouse, 1366x600"); t.through("mouse")
 def phone(t):
     t.open("Touch, 390x844", 390, 844, touch=True); t.through("touch", "390x844")
     t.open("Touch, 844x390", 844, 390, touch=True); t.through("touch", "844x390")
+    t.open("Touch, a tablet, 768x1024", 768, 1024, touch=True); t.through("touch", "768x1024")
+    for w, h in ((640, 360), (667, 375), (844, 390), (932, 430), (360, 640), (390, 844), (768, 1024), (820, 1180), (1024, 768), (1366, 600)):
+        t.b.fit(w, h); time.sleep(0.4)
+        out = t.b.ev("[...document.querySelectorAll('#dock button')].filter(e=>e.offsetWidth).filter(e=>{const r=e.getBoundingClientRect();return r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight}).map(e=>e.id)")
+        t.ok(not out, f"every button of the town is on a screen of {w}x{h}", out)
 def show(t):
     t.open("Only Show me, 1366x768"); t.need("SD.FirstRun", "the tour"); t.b.ev("SD.FirstRun.helpAfter=1.5;0"); t.through("show")
 

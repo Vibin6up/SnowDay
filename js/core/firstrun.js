@@ -89,7 +89,12 @@
     q(".fr-x").hidden = !run.again;
     q(".fr-x").onclick = () => { A.sfx.tap(); finish(); };
     q(".fr-hear").onclick = () => { A.unlock(); A.say(v.text.textContent, true); };
-    v.go.onclick = () => { A.unlock(); A.sfx.tap(); if (v.view === "bye") finish(); else { keep(1); tick(); } };
+    v.go.onclick = () => {
+      A.unlock();
+      // Safari lets a page speak only after it spoke once inside a tap. If it stays silent all the same, the written words carry on.
+      try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) { /* no speech here */ }
+      A.sfx.tap(); if (v.view === "bye") finish(); else { keep(1); tick(); }
+    };
     v.show.onclick = () => { A.unlock(); A.sfx.tap(); showMe(); };
     const r = v.ring = document.createElement("button");
     r.type = "button"; r.className = "fr-ring"; r.hidden = true; r.innerHTML = '<i aria-hidden="true">👆</i>';
@@ -174,7 +179,7 @@
     v.view = w; v.said = false; v.domT = 0; v.pathT = 0;
     v.card.hidden = false; v.card.classList.toggle("fr-big", bye); document.body.classList.add("fr-on");
     v.text.textContent = line;
-    v.go.hidden = !(bye || w === "hello"); v.go.textContent = bye ? "Play!" : "Go!";
+    v.go.hidden = !(bye || w === "hello"); v.go.textContent = bye ? "Play!" : "Let’s go!";
     offer(false);
     SD.UI.banner("");
     const my = v, done = () => { if (v === my && v.view === w) v.said = true; };

@@ -1621,6 +1621,7 @@
      Fetched only for a child who needs it, or who asks for it on the Map. How far a child is stands in
      player.townSeen.tour = {v, step, done}: saved, merged between tabs and synced like the places seen. */
   let tourFile = null;
+  const STAMP = (/\?v=[^#]+/.exec((document.currentScript && document.currentScript.src) || "") || [""])[0];   // the build's name on this file: browsers keep scripts for a year
   /** The teacher's setting "firstRunTutorial" (on unless false): the class's when signed in, else this computer's. */
   function tourOn() {
     const c = SD.Account && SD.Account.config && SD.Account.config.settings;
@@ -1637,8 +1638,8 @@
     s.tour = true;
     tourFile = tourFile || new Promise((ok, no) => {
       const l = document.createElement("link"), f = document.createElement("script");
-      l.rel = "stylesheet"; l.href = "css/firstrun.css"; document.head.appendChild(l);
-      f.src = "js/core/firstrun.js"; f.onload = ok; f.onerror = () => { tourFile = null; l.remove(); f.remove(); no(); };   // offline: next time
+      l.rel = "stylesheet"; l.href = "css/firstrun.css" + STAMP; document.head.appendChild(l);
+      f.src = "js/core/firstrun.js" + STAMP; f.onload = ok; f.onerror = () => { tourFile = null; l.remove(); f.remove(); no(); };   // offline: next time
       document.head.appendChild(f);
     });
     tourFile.then(() => { if (st === s) SD.FirstRun.start(s, again, { findPath, groundHeight, hideCard, hasOpenModal }); }, () => { s.tour = false; });

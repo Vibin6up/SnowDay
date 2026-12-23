@@ -33,7 +33,7 @@
   .fr-text{ font-size:20px; } .fr-help{ font-size:17px; }
   .fr-btns{ gap:8px; } .fr-btns .icon-btn{ width:48px; height:48px; } .fr-btns .btn{ min-height:48px; padding:0 14px; min-width:0; }
 }
-@media (max-width:520px){ .fr-card{ flex-wrap:wrap; } .fr-mid{ flex:1 1 200px; } .fr-btns{ flex:1 1 100%; justify-content:flex-end; } }
+@media (max-width:520px){ .fr-card{ flex-wrap:wrap; } .fr-mid{ flex:1 1 130px; } .fr-btns{ flex:1 1 100%; justify-content:flex-end; } }
 @keyframes frIn{ from{ opacity:0; transform:scale(.94); } }
 @keyframes frWave{ to{ transform:scale(1.35); opacity:0; } }
 @keyframes frHand{ 50%{ transform:translate(-50%,-9px); } }
