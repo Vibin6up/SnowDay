@@ -57,7 +57,7 @@ export function AddStudents({ one, onClose, onPrint }) {
   const go = (e) => { e.preventDefault(); e.currentTarget.closest("dialog").querySelector(".btn.main").click(); };
   return html`<${Dialog} kind=${one ? "" : "pic-wide"} title=${one ? "Add one student" : "Add students"} onClose=${onClose} foot=${html`<${Button} onClick=${onClose}>Cancel</${Button}><${Button} kind="main" onClick=${() => check()}>Next</${Button}>`}>
     ${one ? html`<form onSubmit=${go}><${Field} label="Name" hint="First name and last name, or first name and last initial. Only the initial is kept." value=${text} error=${error} onInput=${(v) => { setText(v); setError(""); }} maxlength="100" autocomplete="off" spellcheck="false" data-first="1" /></form>`
-      : html`<div class="field pic-list"><label for=${id}>Names, one on each line</label><textarea id=${id} rows="9" value=${text} placeholder=${"Rivera, Maya\nSam Okafor\nLee W."} autocomplete="off" spellcheck="false" data-first="1" aria-invalid=${error ? "true" : null} aria-describedby=${id + "h"}
+      : html`<div class="field pic-list"><label for=${id}>Names, one on each line</label><textarea data-tour="paste-names" id=${id} rows="9" value=${text} placeholder=${"Rivera, Maya\nSam Okafor\nLee W."} autocomplete="off" spellcheck="false" data-first="1" aria-invalid=${error ? "true" : null} aria-describedby=${id + "h"}
           onInput=${(e) => { setText(e.currentTarget.value); setError(""); }}></textarea>
         <p class="hint" id=${id + "h"}>From a spreadsheet: copy the column with the names and paste it here. “Rivera, Maya” and “Maya Rivera” both become “Maya R.” Please leave out email addresses.</p>
         ${error && html`<p class="error" role="alert">${error}</p>`}</div>`}

@@ -297,7 +297,7 @@
     for (let k = 0; k < list.length && ctx.alive; k++) {
       const spec = String(list[k] || "");
       const [name, arg] = spec.split(":");
-      if (A.sfx[name]) { try { A.sfx[name](arg); } catch (e) {} }
+      if (A.sfx[name]) { try { A.sfx[name](arg); } catch (e) { SD.Diag.soft("game sound", e); } }
       if (k + 1 < list.length) await ctx.wait(0.22);
     }
   }
@@ -314,7 +314,7 @@
         done = true;
         clearTimeout(timer);
         clearTimeout(speechTimer);
-        if (typeof cancelIdle === "function") try { cancelIdle(); } catch (e) {}
+        if (typeof cancelIdle === "function") try { cancelIdle(); } catch (e) { SD.Diag.soft("game speech", e); }
         if (keyFn && typeof window !== "undefined") window.removeEventListener("keydown", keyFn, true);
         if (ctx._onEnd === finish) ctx._onEnd = null;
         resolve();
@@ -461,7 +461,7 @@
       /** Seconds of game time. Never resolves after the game ends, so code after `await ctx.wait()` just stops. */
       wait(s) { return new Promise((r) => E.wait(s).then(() => { if (ctx.alive) r(); })); },
       /** Run fn(dt, t) every frame while this game is running. */
-      every(fn) { const f = E.onUpdate((dt, t) => (ctx.alive ? fn(dt, t) : "done")); return f; },
+      every(fn) { return E.onUpdate((dt, t) => { if (!ctx.alive) return "done"; try { return fn(dt, t); } catch (e) { broken(me, e); return "done"; } }); },
       /** Receive taps and drags on the 3D view: fn(e) with e.type "down" | "move" | "up", e.ground(), e.hit(objs). */
       onPointer(fn) { E.pointerHandler = (e) => { if (ctx.alive && !SD.Q.isOpen() && !(SD.Whiteboard && SD.Whiteboard.isOpen && SD.Whiteboard.isOpen())) fn(e); }; },
       camera(pos, look, snap) { E.setCamera(pos, look, snap); },
@@ -558,20 +558,36 @@
     };
     UI.chips(null); UI.actions([]); UI.banner("");
     if (isBlind) {
-      Promise.resolve(runBlindAdventure(id, ctx)).catch((err) => { console.error(def.id + " blind", err); UI.toast("Oops, that game had a problem"); Games.finish({ title: "Let’s try another game" }); });
+      runBlindAdventure(id, ctx).catch((e) => broken(me, e));
       return;
     }
-    if (def.update) cur.upd = E.onUpdate((dt) => { if (ctx.alive) def.update(dt, ctx); else return "done"; });
-    Promise.resolve(def.enter(ctx)).catch((err) => { console.error(def.id, err); UI.toast("Oops, that game had a problem"); Games.finish({ title: "Let’s try another game" }); });
+    if (def.update) cur.upd = E.onUpdate((dt) => { if (!ctx.alive) return "done"; try { def.update(dt, ctx); } catch (e) { broken(me, e); return "done"; } });
+    new Promise((r) => r(def.enter(ctx))).catch((e) => broken(me, e));
   };
+  /** A game threw: end its round kindly. It is closed like any other round, so the reward table and the record of open
+      rounds decide the coins: what the answers paid stays. A round that was over already is only written down. */
+  function broken(c, e) { SD.Diag.caught("game", e); endBroken(c); }
+  function endBroken(c) {
+    if (cur !== c) return;
+    Games.finish({ title: "Let’s try another game", lines: ["That game got stuck. It wasn’t you!"].concat(c.earned > 0 ? "You keep the coins you earned." : []), total: rewardOf(c.def.id).questions, broken: true });
+  }
+  SD.Diag.onGameError = (id) => { if (cur && cur.def.id === id) endBroken(cur); };
   Games.finish = async function (r) {
     if (!cur) return; const c = cur; cur = null;
     r = r || {};
+    let end;
+    try { end = await close(c, r); }
+    catch (e) { SD.Diag.caught("game end", e); end = { completed: !r.silent, stars: 0, maxStars: 3, coins: c.earned }; }   // the child still gets back to town
+    UI.chips(null);
+    if (c.onEnd) c.onEnd(end);
+  };
+  /** Stop the game, pay what the round still earns, write it down and show the results card. */
+  async function close(c, r) {
     const completed = !r.silent;
     if (SD.save.roundOpen) SD.save.roundOpen(!completed);
     const secs = (SD.Q.shownMs() - c.s0) / 1000;             // with the page on screen
     c.ctx.alive = false; E.pointerHandler = null; E.paused = false;
-    if (typeof c.ctx._onEnd === "function") { try { c.ctx._onEnd(); } catch (e) {} }
+    if (typeof c.ctx._onEnd === "function") { try { c.ctx._onEnd(); } catch (e) { SD.Diag.soft("game exit", e); } }
     if (SD.Q && SD.Q.cancel) SD.Q.cancel();
     if (SD.Whiteboard) {
       if (SD.Whiteboard.close) SD.Whiteboard.close();
@@ -582,15 +598,15 @@
     if (SD.Access && SD.Access.stopScan) SD.Access.stopScan();
     if (r.silent && A && A.hush) A.hush();
     if (c.isBlind && c.ctx.kid) {
-      if (typeof c.ctx.kid.setRide === "function") try { c.ctx.kid.setRide(null); } catch (e) {}
+      if (typeof c.ctx.kid.setRide === "function") try { c.ctx.kid.setRide(null); } catch (e) { SD.Diag.soft("game exit", e); }
       if (typeof c.ctx.kid.pose === "function") c.ctx.kid.pose(null);
     }
-    if (!c.isBlind && c.def.exit) try { c.def.exit(c.ctx); } catch (e) { console.error(e); }
+    if (!c.isBlind && c.def.exit) try { c.def.exit(c.ctx); } catch (e) { SD.Diag.caught("game exit", e); }
     UI.actions([]); UI.banner(""); UI.chips(null);   // the game's HUD (chips, buttons, banner) never sits on the results card
     if (completed) {
       const end = Games.payout(c.def.id, Object.assign({}, c.tally, { total: r.total, pickups: c.pickups, variant: r.variant, secs, work: c.work, daily: c.daily, audio: c.isBlind }));
       pay(c, end.finish + end.pickups + end.daily);
-      if (end.short) r = Object.assign({}, r, { lines: (r.lines || []).concat(rewardOf(c.def.id).work ? "Make more music for the full bonus!" : "Play the whole round for the full bonus!") });
+      if (end.short && !r.broken) r = Object.assign({}, r, { lines: (r.lines || []).concat(rewardOf(c.def.id).work ? "Make more music for the full bonus!" : "Play the whole round for the full bonus!") });
     }
     const player = SD.save.player;
     const gr = (player && player.grade) || (SD.Q && SD.Q.grade && SD.Q.grade()) || 3;
@@ -608,7 +624,7 @@
       maxStars
     }, completed && c.daily ? { daily: c.daily } : null));
     if (completed) {
-      if (SD.Ach && SD.Ach.track) {
+      if (SD.Ach && SD.Ach.track && !r.broken) {
         try {
           SD.Ach.track("game_finish", {
             gameId: c.def.id,
@@ -621,15 +637,14 @@
             score: r.score,
             stats: r
           });
-        } catch (e) {}
+        } catch (e) { SD.Diag.soft("game goals", e); }
       }
       const stop = r.camera === false ? null : celebrate(c.ctx.kid);
       await UI.showResults({ title: r.title || "Nice playing!", lines: r.lines || [], coins, stars, maxStars });
       if (stop) stop();
     }
-    UI.chips(null);
-    if (c.onEnd) c.onEnd({ completed, stars, maxStars, coins });
-  };
+    return { completed, stars, maxStars, coins };
+  }
   /** Results moment: swing the camera round to the kid (left of the card) and keep the kid cheering. Returns stop(). */
   function celebrate(kid) {
     try {

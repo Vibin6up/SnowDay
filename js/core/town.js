@@ -54,7 +54,7 @@
     snowman: { id: "snowman", ent: [-76, 6], dir: [-1, 0], arch: 2.4, sign: [-77.5, 10.2] },
     sled: { id: "sled", ent: [88, -14], dir: [1, 0], arch: 2.9, sign: [89.5, -18.5] },
     fishing: { id: "fishing", ent: [44, 41], dir: n2(1, 0.55), arch: 2.5, sign: [41.5, 44.5], face: [34, 33], swing: 1.25 },
-    cocoa: { id: "cocoa", ent: [33, 4], dir: [1, 0], sign: [33.5, 0.0], face: [16, 5] },
+    cocoa: { id: "cocoa", ent: [33, 4], dir: [1, 0], out: -0.85, sign: [33.5, 0.0], face: [16, 5] },
     skating: { id: "skating", ent: [-18, 40], dir: [0, 1], arch: 2.5, sign: [-21.6, 40.8] },
     studio: { id: "studio", ent: [-50, -3], dir: n2(-6, -5), sign: [-46.2, -3.8] },
     delivery: { id: "delivery", ent: [84, 12], dir: [1, 0], arch: 2.6, sign: [85.2, 8.2] },
@@ -1617,6 +1617,40 @@
   }
   function remember(p) { if (!p) return; SD.save.persist(); mirror(p, true); }
 
+  /* ---------------- The first-time tour (js/core/firstrun.js) ----------------
+     Fetched only for a child who needs it, or who asks for it on the Map. How far a child is stands in
+     player.townSeen.tour = {v, step, done}: saved, merged between tabs and synced like the places seen. */
+  let tourFile = null;
+  const STAMP = (/\?v=[^#]+/.exec((document.currentScript && document.currentScript.src) || "") || [""])[0];   // the build's name on this file: browsers keep scripts for a year
+  /** The teacher's setting "firstRunTutorial" (on unless false): the class's when signed in, else this computer's. */
+  function tourOn() {
+    const c = SD.Account && SD.Account.config && SD.Account.config.settings;
+    return (c && c.firstRunTutorial != null ? c : SD.save.settings || {}).firstRunTutorial !== false;
+  }
+  Town.tourOn = tourOn;
+  /** Nothing may interrupt now: the front-door scene, or the first tour (four minutes at most). A Brain Boost waits for it (js/main.js). */
+  Town.isIntro = () => !!st && (st.intro || !!(Town.tour && Town.tour.holds()));
+  /** Is this child new, or in the middle of the tour? A child who played before there was a tour is not sent through it. */
+  Town.needsTour = function (p) {
+    if (!p || !tourOn() || (SD.Access && SD.Access.is("blind")) || (window.SD_TOWN_TEST || {}).noIntro) return false;
+    const seen = p.townSeen || {}, some = (o) => Object.keys(o || {}).length > 0;
+    if (seen.tour) return !seen.tour.done;
+    return !(p.coins > 0 || some(p.owned) || some(p.achievements) || some(seen) || some(p.stats.plays) || some(p.stats.skills));
+  };
+  function startTour(s, asked) {
+    s.tour = true;
+    tourFile = tourFile || new Promise((ok, no) => {
+      const l = document.createElement("link"), f = document.createElement("script");
+      l.rel = "stylesheet"; l.href = "css/firstrun.css" + STAMP; document.head.appendChild(l);
+      f.src = "js/core/firstrun.js" + STAMP; f.onload = ok; f.onerror = () => { tourFile = null; l.remove(); f.remove(); no(); };   // offline: next time
+      document.head.appendChild(f);
+    });
+    tourFile.then(() => { if (st === s) SD.FirstRun.start(s, asked, { findPath, groundHeight, hideCard, hasOpenModal, HOME }); }, () => {
+      s.tour = false;
+      const p = s.player; if (Town.needsTour(p)) { (p.townSeen = p.townSeen || {}).tour = p.townSeen.tour || { v: 1, step: 0 }; SD.save.persist(); }   // still owed to this child, also after a game
+    });
+  }
+
   /* ---------------- State of one visit ---------------- */
   let st = null;
   const secrets = [], interactives = [], remotes = new Map();
@@ -1625,10 +1659,10 @@
   const ray = new T3.Raycaster(), ndc = new T3.Vector2(), plane = new T3.Plane(new T3.Vector3(0, 1, 0), 0), hitV = new T3.Vector3(), scr = {}, tmpV = new T3.Vector3();
   const camP = new T3.Vector3(), camL = new T3.Vector3(), wantP = new T3.Vector3(), wantL = new T3.Vector3(), arrP = [0, 0, 0], arrL = [0, 0, 0];
   const MODAL_IDS = ["settings", "accessModal", "roamModal", "townMap", "confirm", "create", "audioHub", "mathBoard", "yardSpotModal", "pinPad", "goalsModal", "remediationModal", "results"];
-  function hasOpenModal() {
+  function hasOpenModal(but) {
     for (let i = 0; i < MODAL_IDS.length; i++) {
       const el = $(MODAL_IDS[i]);
-      if (el && !el.hidden) return true;
+      if (el && !el.hidden && MODAL_IDS[i] !== but) return true;
     }
     const qc = $("qCard");
     return !!(qc && qc.classList.contains("open"));
@@ -2243,7 +2277,7 @@
   const SANTA_WAITS_FOR = ["gsPicker", "audioMixer", "emoteWheel", "rideWheel"];   // small panels that do not stop the keys, so not in MODAL_IDS
   /** Is this a good moment? Outside, the child there, nothing open, no flurry, and well clear of a Brain Boost. */
   function santaMayCome(s) {
-    return s.live() && !s.intro && !s.card && !s.squall && !s.asking && childHere() && !hasOpenModal() && !SANTA_WAITS_FOR.some((id) => $(id) && !$(id).hidden) && (!SD.App || !SD.App.clearOfBoost || SD.App.clearOfBoost(SANTA_NEEDS));
+    return s.live() && !s.intro && !s.tour && !s.card && !s.squall && !s.asking && childHere() && !hasOpenModal() && !SANTA_WAITS_FOR.some((id) => $(id) && !$(id).hidden) && (!SD.App || !SD.App.clearOfBoost || SD.App.clearOfBoost(SANTA_NEEDS));
   }
   function santaClock(s, dt) {
     const x = santaRec();
@@ -2518,7 +2552,7 @@
     const c = E.worldClock;
     if (!s.live()) return;
     c.townT += dt;
-    if (s.squall || s.t < 6 || c.flurries >= SQUALLS_A_DAY || c.townT < (c.flurryAt || SQUALL_INTERVAL)) return;
+    if (s.squall || s.tour || s.t < 6 || c.flurries >= SQUALLS_A_DAY || c.townT < (c.flurryAt || SQUALL_INTERVAL)) return;
     if (SD.App && SD.App.clearOfBoost && !SD.App.clearOfBoost(squallSecs())) return;
     c.flurries++; c.flurryAt = c.townT + SQUALL_INTERVAL;
     if (SD.save.saveClock) SD.save.saveClock();   // now, so a crash or reload cannot replay it
@@ -3458,7 +3492,7 @@
       cine: null, token: {}, card: null, armed: {}, t: 0, lastX: 0, lastZ: 0, stepD: 0, foot: 0, idleT: 0, breathT: 1.4, hintT: 0, lodT: 0, cullT: 0, cardK: 0,
       jumpY: 0, jumpVy: 0, groundY: 0, coyote: 0, jumpBuf: 0, landSquash: 0, grounded: true, rampCd: 0,
       santa: null, gifts: [], giftRig: null, flySeed: 0, asking: null, santaWait: null, outside: 0, doorTell: 0, giftHold: 0, sayNext: null, askEnd: null, sled: null, warm: 0, warmT: 0, lookAuto: 0, giftSparkT: 0, mapGiftsOld: false,
-      busy: false, intro: false, walked: false, fakeT: null, snowAngel: null, squall: null, surface: "snow", lastFire: 0, lastJingle: 0, lastJinglePat: null,
+      busy: false, intro: false, tour: false, walked: false, fakeT: null, snowAngel: null, squall: null, surface: "snow", lastFire: 0, lastJingle: 0, lastJinglePat: null,
       live() { return st === s && !s.cine && !s.busy && $("townMap").hidden; }
     };
     const lub = $("lookUpBtn");
@@ -3608,9 +3642,10 @@
     E.pointerHandler = (e) => pointer(s, e);
     hud(true); refreshMap(s); Town.refreshEmotes(player); refreshRides(s);
 
+    if (Town.needsTour(player) || (Town.tour && Town.tour.asked && Town.tour.id === player.id)) startTour(s); else Town.tour = null;
     const at = opts.at && PLACES[opts.at] ? PLACES[opts.at] : null, test = window.SD_TOWN_TEST || {};
     if (at && at.id !== "home") {
-      const back = Math.atan2(-at.dir[0], -at.dir[1]); kid.place(at.ent[0] - at.dir[0] * 2.4, at.ent[1] - at.dir[1] * 2.4, back + 0.5); s.yaw = back + 0.85;
+      const back = Math.atan2(-at.dir[0], -at.dir[1]); kid.place(at.ent[0] - at.dir[0] * 2.4, at.ent[1] - at.dir[1] * 2.4, back + 0.5); s.yaw = back + (at.out || 0.85);   // out: where the sign would stand between the child and the camera
       s.armed[at.id] = false; if (opts.at === "lodge") s.armed.rideshop = false;
       snapCam(s);
       mem.seen[at.id] = true; remember(player);
@@ -3624,6 +3659,7 @@
 
   Town.exit = function () {
     const s = st; if (!s) return;
+    if (Town.tour) Town.tour.leave();
     if (origStep && A.sfx) { A.sfx.step = origStep; origStep = null; }
     if (s.squall) endSquall(s, true);
     clearSantaAndGifts(s);
@@ -3787,8 +3823,9 @@
     s.intro = false; s.busy = false; s.cine = null; s.doorGoal = 0; s.path = null; s.onArrive = null;
     s.kid.place(PLACES.home.ent[0], PLACES.home.ent[1], SPAWN_YAW); s.yaw = SPAWN_YAW; s.camRate = 4; snapCam(s);
     placePetNearKid(s);
-    SD.UI.banner("Tap the snow to walk!", 7000, true);
+    walkTip(s);
   }
+  const walkTip = (s) => { if (!s.tour) SD.UI.banner("Tap the snow to walk!", 7000, true); };   // the tour says it its own way
   function walkLine(s, x, z) { return new Promise((r) => { s.path = [{ x, z }]; s.onArrive = r; s.kid.goal = null; }); }
 
   /* ---------------- Walking ---------------- */
@@ -4444,7 +4481,7 @@
     s.inter.forEach((o) => { if (o.it.update) o.it.update(o, dt, t, s); });
 
     // hint arrow toward nearest unvisited game (only while walking on foot after user input)
-    const hv = s.live() && !s.hideHint && s.ride === "boots" && (s.path || kid.goal);
+    const hv = s.live() && !s.hideHint && !s.tour && s.ride === "boots" && (s.path || kid.goal);
     if (!hv) {
       s.hintTo = null;
       hideHint(s);
@@ -4488,7 +4525,7 @@
         const bob = Math.sin(t * 11) * 0.04;
         wantP.y += bob; wantL.y += bob;
       }
-      if (s.hintWait) { s.hintWait = 0; if (!s.walked) SD.UI.banner("Tap the snow to walk!", 7000, true); }
+      if (s.hintWait) { s.hintWait = 0; if (!s.walked) walkTip(s); }
     } else {
       camGoal(s, dt);
       s.camOff += (s.gOff - s.camOff) * Math.min(1, dt * (s.gOff === 0 ? 1.5 : 3.2)); s.camS += (s.gSc - s.camS) * Math.min(1, dt * (s.gSc < s.camS ? 4 : 1.2));
@@ -4500,7 +4537,7 @@
       wantP.y = Math.min(wantP.y, wantL.y + Math.hypot(wantP.x - wantL.x, wantP.z - wantL.z) * PITCH_MAX);
       if (s.hintWait) {
         s.hintWait += dt;
-        if (camP.distanceTo(wantP) < 0.45 || s.hintWait > 4.5) { s.hintWait = 0; if (!s.walked) SD.UI.banner("Tap the snow to walk!", 7000, true); }
+        if (camP.distanceTo(wantP) < 0.45 || s.hintWait > 4.5) { s.hintWait = 0; if (!s.walked) walkTip(s); }
       }
     }
     s.camRate += (4 - s.camRate) * Math.min(1, dt * 0.5);
@@ -4787,7 +4824,7 @@
       [97, 64, 0.95], [102, 61, 0.82], [104, 46, 0.95], [104, 19, 0.9]
     ].forEach(([x, z, sc]) => o.push(pineAt(x, z, sc)));
     o.push("</g>");
-    return `<svg viewBox="${MAPV.x} ${MAPV.z} ${MAPV.w} ${MAPV.h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${o.join("")}</svg>`;
+    return `<svg viewBox="${MAPV.x} ${MAPV.z} ${MAPV.w} ${MAPV.h}" preserveAspectRatio="none" aria-hidden="true">${o.join("")}</svg>`;
   }
   const MAP_AT = {
     home: [0, -45.5], snowball: [-51, 51], snowman: [-86, 5.5], sled: [90, -18],
@@ -4801,7 +4838,7 @@
     const spots = $("tmSpots"); spots.innerHTML = "";
     ["home"].concat(ENT_IDS).forEach((id) => {
       const pl = PLACES[id], unlocked = id === "home" || pl.shop || !SD.save || !SD.save.ownsGame || SD.save.ownsGame(id, s.player);
-      const b = document.createElement("button");
+      const b = document.createElement("button"); b.dataset.id = id;
       b.className = "tm-spot" + (id !== "home" && unlocked && !s.mem.seen[id] ? " new" : "") + (!unlocked ? " st-locked" : "");
       b.style.cssText = mapPos(MAP_AT[id][0], MAP_AT[id][1]);
       b.innerHTML = `<span class="tm-ic" aria-hidden="true">${unlocked ? pl.icon : "🔒"}</span><span class="tm-lb">${U.esc(pl.name)}</span>`;
@@ -4830,6 +4867,7 @@
     const rw = $("rideWheel"); if (rw) rw.hidden = true;
     refreshMap(s); const p = s.kid.root.position, you = $("tmYou"); you.style.cssText = mapPos(p.x, p.z);
     try { you.firstChild.src = SD.Kid.portrait(s.kid.look, 88); } catch (e) {}
+    again.lastChild.textContent = s.mem.seen.tour ? "Show me around again" : "Show me around";
     $("townMap").hidden = false; A.say("Where do you want to go?");
     const art = $("tmArt").getBoundingClientRect(), R = you.offsetWidth / 2 + 8, rects = Array.prototype.map.call(document.querySelectorAll("#tmSpots .tm-spot"), (b) => b.getBoundingClientRect());
     let mx = art.left + (p.x - MAPV.x) / MAPV.w * art.width, my = art.top + (p.z - MAPV.z) / MAPV.h * art.height; const x0 = mx, y0 = my;
@@ -4838,6 +4876,10 @@
     mx = U.clamp(mx, art.left + R, art.right - R); my = U.clamp(my, art.top + R, art.bottom - R);
     you.style.cssText = "left:" + (mx - art.left).toFixed(1) + "px;top:" + (my - art.top).toFixed(1) + "px";
   }
+  const again = document.createElement("button");
+  again.type = "button"; again.id = "tmTour"; again.className = "btn white small"; again.innerHTML = '<span aria-hidden="true">🦊</span><span></span>';
+  again.onclick = () => { A.sfx.tap(); $("townMap").hidden = true; if (st) startTour(st, true); };
+  $("tmClose").before(again);
   $("mapBtn").onclick = openMap;
   $("tmClose").onclick = () => { A.sfx.tap(); $("townMap").hidden = true; };
   $("townMap").addEventListener("pointerdown", (e) => { if (e.target.id === "townMap") $("townMap").hidden = true; });

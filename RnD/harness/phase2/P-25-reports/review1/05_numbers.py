@@ -74,6 +74,10 @@ for room in ("Aurora Room", "Blizzard Room"):
         n = (datetime.date.fromisoformat(to) - datetime.date.fromisoformat(frm)).days + 1
         bf, bt = (datetime.date.fromisoformat(frm) - datetime.timedelta(n)).isoformat(), (datetime.date.fromisoformat(frm) - datetime.timedelta(1)).isoformat()
         b = mine(cid_n, bf, bt).get("", ZERO)
+        # Review 2: skipped questions of a time before that reaches further back than single answers are kept: null, not a part of them
+        if bf < s["range"]["today"] and (datetime.date.fromisoformat(s["range"]["today"]) - datetime.date.fromisoformat(bf)).days > 89:
+            ok(s["before"]["no_answer"] is None, f"[{label}] the time before begins {bf}, before single answers are kept: its 'no answer' is null")
+            b = dict(b, no_answer=None)
         ok(s["before"]["from"] == bf and s["before"]["to"] == bt and same(s["before"], b) and s["before"]["students_active"] == b["_who"], f"[{label}] the time before ({bf} to {bt}): {b['questions']} questions, {b['first_try']}%, {b['_who']} students" + ("" if same(s["before"], b) else f"  DIFF {diff(s['before'], b)}"))
         play = sql(f"SELECT COALESCE(SUM(a.games),0), COALESCE(SUM(a.play_secs),0), COALESCE(SUM(a.active_secs),0) FROM daily_student_stats a {NOW} WHERE a.class_id = {cid_n} AND a.local_day BETWEEN '{frm}' AND '{to}'")[0]
         ok([s["play"]["games"], s["play"]["play_s"], s["play"]["active_s"]] == [int(x) for x in play], f"[{label}] games and time in games as daily_student_stats has them")
@@ -354,22 +358,34 @@ try:
     ok(same(s["totals"], whole, names), f"180 days: the totals are still everything that was done ({whole['questions']} questions)" + ("" if same(s["totals"], whole, names) else f"  DIFF {diff(s['totals'], whole, names)}"))
     ok(s["totals"]["no_answer"] == left["no_answer"] and s["range"]["no_answer_from"] == cut, f"'no answer' is only what is left ({left['no_answer']} of {whole['no_answer']}), and the reply says from when ({s['range']['no_answer_from']})")
     ok(sum(r["questions"] for r in s["by_game"]) == whole["questions"], f"by game adds up to the total without a filter ({sum(r['questions'] for r in s['by_game'])})")
+    # Review 2: "by game" of a part of the questions comes from the single answers. It may begin later than the page, and must say so.
+    left_math = mine(cid_n, cut, today, more="AND s.subject = 'math'").get("", ZERO)
     sm = get(cid, "summary?subject=math&" + q)
     gsum = sum(r["questions"] for r in sm["by_game"])
-    told = json.dumps(sm["range"])
-    ok(gsum == sm["totals"]["questions"], f"subject=math over 180 days: the games add up to the total  GOT games {gsum}, total {sm['totals']['questions']} (really done: {whole_math['questions']}); the reply's range says {told}")
+    ok(sm["totals"]["questions"] == whole_math["questions"], f"subject=math over 180 days: the total is everything that was done ({whole_math['questions']})")
+    ok(sm.get("by_game_from") == cut and sm["range"]["from"] == day(-179), f"subject=math over 180 days: the reply says that the games begin on {sm.get('by_game_from')} (the page on {sm['range']['from']})")
+    ok(gsum == left_math["questions"], f"subject=math over 180 days: the games add up to what was done from that day on  GOT games {gsum}, mine {left_math['questions']}")
     dg = get(cid, "daily?by=game&subject=math&" + q)
     dsum = sum(r["total"]["questions"] for r in dg["rows"])
-    ok(dsum == whole_math["questions"] or dg["range"]["from"] > day(-179), f"daily?by=game&subject=math over 180 days: {dsum} questions shown of {whole_math['questions']}; the reply says its range begins {dg['range']['from']}")
+    ok(dg["range"]["from"] == cut and dg["range"]["asked_from"] == day(-179) and dsum == left_math["questions"], f"daily?by=game&subject=math over 180 days: {dsum} questions, mine {left_math['questions']}; the reply says its range begins {dg['range']['from']}")
+    old = get(cid, f"summary?subject=math&from={day(-179)}&to={day(-120)}")
+    ok(old.get("by_game_from", 0) is None and old["by_game"] == [], "subject=math, dates all older than the single answers: no games, and by_game_from says null")
+    ok(T.code(f"/teacher/classes/{cid}/reports/daily?by=game&subject=math&from={day(-179)}&to={day(-120)}") == "422 invalid", "and the days by game refuse such dates")
+    nf = get(cid, "summary?" + q)
+    ok(nf.get("by_game_from") == day(-179), "without a filter the games reach as far back as the page")
     sg = get(cid, "summary?game=sled&" + q)
     ok(sg["range"]["from"] == cut and sg["range"]["asked_from"] == day(-179) and sg["before"] is None, f"game=sled: the reply says it begins on {sg['range']['from']} and gives no 'time before'")
     s90 = get(cid, f"summary?from={day(-89)}&to={today}")
     b = s90["before"]
-    print(f"note  90 days: totals no_answer {s90['totals']['no_answer']}, the time before no_answer {b['no_answer']} (its single answers are gone; nothing in 'before' says so)")
+    ok(b["no_answer"] is None and b["questions"] > 0, f"90 days: 'no answer' of the time before is null, since its single answers are gone (questions {b['questions']})")
+    whole_b = get(cid, f"summary?from={day(-29)}&to={today}")["before"]
+    ok(whole_b["no_answer"] is not None, "30 days: the time before is whole, so its 'no answer' is a number")
     pid = sql(f"SELECT u.public_id FROM users u WHERE u.google_sub = 'seed-report-026'")[0][0]
     one = get(cid, f"students/{pid}?{q}"); onem = get(cid, f"students/{pid}?subject=ela&{q}")
     ok(sum(g["questions"] for g in one["games"]) == one["totals"]["questions"], "one student, 180 days: games add up to the total")
-    ok(sum(g["questions"] for g in onem["games"]) == onem["totals"]["questions"], f"one student, subject=ela, 180 days: games add up to the total  GOT games {sum(g['questions'] for g in onem['games'])}, total {onem['totals']['questions']}")
+    uid = sql("SELECT id FROM users WHERE google_sub = 'seed-report-026'")[0][0]
+    mine_ela = mine(cid_n, cut, today, more=f"AND s.subject = 'ela' AND a.user_id = {uid}").get("", ZERO)
+    ok(onem.get("games_from") == cut and sum(g["questions"] for g in onem["games"]) == mine_ela["questions"], f"one student, subject=ela, 180 days: the games begin on {onem.get('games_from')} and add up to what was done since  GOT {sum(g['questions'] for g in onem['games'])}, mine {mine_ela['questions']}, total {onem['totals']['questions']}")
     mat = get(cid, "matrix?limit=100&" + q)
     ok(sum(c["questions"] for r in mat["rows"] for c in r["cells"]) == whole["questions"], "the map still counts every question of the 180 days")
 finally:
