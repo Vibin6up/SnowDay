@@ -120,19 +120,67 @@ foreach (['Poop', 'Maya2', '', str_repeat('a', 25), "\u{202E}Maya", '<i>'] as $w
     $r = $t->call('PATCH', $one('kid'), ['display_name' => $wrong]);
     $wrong === "\u{202E}Maya" ? same('Maya', $r['json']['student']['display_name'] ?? null, 'hidden signs are taken out') : same(422, $r['status'], 'not as a name: ' . json_encode($wrong));
 }
-same([5, ['appearance_grade']], [($r = $t->call('PATCH', $one('kid'), ['appearance_grade' => 5])['json']['student'])['appearance_grade'], $r['overrides']], 'the looks-like grade of one child (D60)');
-same([4, 1, 4], [$r['q_grade']['math'] === 1 ? 4 : 0, $r['q_grade']['math'], $r['q_grade']['ela']], 'the question grades are apart from it');
-same([4, []], [($r = $t->call('PATCH', $one('kid'), ['appearance_grade' => null])['json']['student'])['appearance_grade'], $r['overrides']], 'and back to the class');
+same([5, 1], [($r = $t->call('PATCH', $one('kid'), ['appearance_grade' => 5])['json']['student'])['appearance_grade'], $r['own_settings']], 'the looks-like grade of one child (D60)');
+same([4, 0], [($r = $t->call('PATCH', $one('kid'), ['appearance_grade' => null])['json']['student'])['appearance_grade'], $r['own_settings']], 'and back to the class');
 same([422, 422, 422], [$t->call('PATCH', $one('kid'), ['appearance_grade' => 0])['status'], $t->call('PATCH', $one('kid'), ['q_grade_math' => 2])['status'], $t->call('GET', "$at/students?status=x")['status']], 'nothing else');
 same(422, $t->call('GET', "$at/students?status[]=active")['status'], 'a list as status');
-same(['id', 'display_name', 'name_made_up', 'login', 'status', 'joined_at', 'ended_at', 'end_reason', 'last_active_day', 'coins', 'appearance_grade', 'q_grade', 'overrides'], array_keys($t->call('GET', "$at/students")['json']['students'][0]),
-    'a roster row: no email, no Google id');
+
+echo "- a roster on a projector (D60)\n";
+$kidId = $s->user('kid')['id'];
+$skill = $s->row('SELECT skill_key, skill_id, name FROM skills ORDER BY skill_key LIMIT 1');
+$s->run("REPLACE INTO student_settings (class_id, user_id, appearance_grade, q_grade_math, subject_mode, game_json, access_json, updated_at)
+    VALUES (?, ?, 5, 2, 'math', '{\"santa\": false, \"gone\": null}', '{\"secret_support\": true, \"slow\": 2}', UTC_TIMESTAMP())", [$s->idOf($a), $kidId]);
+$s->run("INSERT INTO student_skill_rules (class_id, user_id, skill_key, rule, updated_at) VALUES (?, ?, ?, 'off', UTC_TIMESTAMP())", [$s->idOf($a), $kidId, $skill['skill_key']]);
+$list = $t->call('GET', "$at/students");
+$row = array_column($list['json']['students'], null, 'id')[$sid('kid')];
+same(['id', 'display_name', 'status', 'last_active_day', 'appearance_grade', 'own_settings'], array_keys($row), 'these six and nothing else');
+same([5, 7], [$row['appearance_grade'], $row['own_settings']], 'the looks-like grade, and how many settings are the child\'s own');
+$kid->call('GET', '/me');
+$replies = ['the roster' => $list, 'every state' => $t->call('GET', "$at/students?status=all"), 'the class' => $t->call('GET', $at), 'the classes' => $t->call('GET', '/teacher/classes'),
+    'a changed class' => $t->call('PATCH', $at, ['name' => 'Fir Room']), 'a renamed child' => $t->call('PATCH', $one('kid'), ['display_name' => 'Maya']), 'an admitted child' => $t->call('POST', $one('kid') . '/admit', []),
+    'the child\'s own /me' => $kid->last, 'joining again' => $kid->call('POST', '/me/class/join', ['code' => $new]), 'the question before a move' => $kid->call('POST', '/me/class/join', ['code' => $xc['code']]),
+    'the grade question' => $kid->call('PATCH', '/me', ['grade' => 1])];
+$secret = '/q_grade|question|subject_mode|secret_support|santa|overrides|skill|' . preg_quote($skill['skill_id'], '/') . '/i';
+foreach ($replies as $what => $r) {
+    ok($r['status'] < 500 && $r['json'] !== null && !preg_match($secret, $r['text']), "no question grade and no setting by name: $what", $r['text']);
+}
+foreach (["the child's own /me", 'joining again', 'the question before a move'] as $what) {
+    ok(!preg_match('/grade"|own_settings/', $replies[$what]['text']), "and no grade at all: $what", $replies[$what]['text']);
+}
+$s->run('DELETE FROM student_settings WHERE user_id = ?', [$kidId]);
+$s->run('DELETE FROM student_skill_rules WHERE user_id = ?', [$kidId]);
+
+echo "- seats: the teacher's limit under the owner's\n";
+same([60, 60, 422], [$t->call('GET', $at)['json']['max_students_cap'], $t->call('PATCH', $at, ['max_students' => 60])['json']['max_students'], $t->call('PATCH', $at, ['max_students' => 61])['status']], 'up to 60 while the owner says nothing');
+$small = sys_get_temp_dir() . '/snowday-classes-' . bin2hex(random_bytes(6));
+mkdir($small, 0700);
+register_shutdown_function(static fn () => exec('rm -rf ' . escapeshellarg($small)));
+file_put_contents("$small/config.php", '<?php return ' . var_export(['max_class_size' => 3] + require $s->config, true) . ';');
+$site = test_server("$small/config.php") . '/api/v1';
+$there = function (string $sub) use ($site): Browser {
+    $b = new Browser($site);
+    $b->call('POST', '/auth/test', ['google_id' => $sub]);
+    return $b;
+};
+$t3 = $there('seed-tc-t1');
+same([3, 3], [($r = $t3->call('GET', $at)['json'])['max_students_cap'], $r['max_students']], 'the owner says 3: the 60 of before is worth 3');
+same([422, 422, 200, 200], [$t3->call('PATCH', $at, ['max_students' => 4])['status'], $make($t3, ['max_students' => 4])['status'], $t3->call('PATCH', $at, ['max_students' => 2])['status'], $t3->call('PATCH', $at, ['max_students' => 3])['status']],
+    'a teacher cannot go past it, also with a new class, but may go below');
+$m = $make($t3, ['name' => 'Small Room'])['json'];
+same(3, $m['max_students'], 'a new class starts at the limit');
+$s->run('UPDATE classes SET max_students = 60 WHERE id = ?', [$s->idOf($m)]);
+$got = [];
+for ($i = 1; $i <= 4; $i++) {
+    $s->person("seat$i");
+    $got[] = said($there("seed-tc-seat$i")->call('POST', '/me/class/join', ['code' => $m['code']]))[1];
+}
+same(['joined', 'joined', 'joined', 'class_full'], $got, 'and joining stops there, whatever the row says');
 
 echo "- a child who left belongs to another teacher\n";
 $s->run("UPDATE users SET last_active_day = '2026-12-01' WHERE google_sub = 'seed-tc-kid'");
 same('2026-12-01', array_column($t->call('GET', "$at/students")['json']['students'], 'last_active_day', 'id')[$sid('kid')], 'while in: with the last day');
 move($kid, $xc['code']);
-same([null, null], [($gone = array_column($t->call('GET', "$at/students?status=left")['json']['students'], null, 'id')[$sid('kid')])['last_active_day'], $gone['coins']], 'gone: without it');
+same([null, null], [($gone = array_column($t->call('GET', "$at/students?status=left")['json']['students'], null, 'id')[$sid('kid')])['last_active_day'], $gone['own_settings']], 'gone: without it');
 same($xc['id'], $kid->call('GET', '/me')['json']['class']['id'], 'the child has moved');
 same([[409, 'not_in_class'], [409, 'not_in_class'], [409, 'code_needed'], [409, 'not_in_class']], [said($t->call('PATCH', $one('kid'), ['display_name' => 'Gone'])), said($t->call('POST', $one('kid') . '/remove', [])),
     said($t->call('POST', $one('kid') . '/admit', [])), said($t->call('POST', $one('kid') . '/move', ['to_class' => $b['id']]))], 'the old teacher cannot rename, remove, take back or move them');
