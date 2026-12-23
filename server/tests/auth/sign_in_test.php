@@ -76,7 +76,7 @@ $new = fn () => new Browser($api);
 echo "- while accounts are off\n";
 same([503, 'accounts_off'], brief($new()->call('POST', '/auth/nonce', [])), 'no sign-in');
 $flag('accounts_mode', 'optional');
-$gone = fn (string $name): string => "$name=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0";
+$gone = fn (string $name): string => "$name=; Path=" . ($name === 'sd_mail' ? '/api/v1/auth' : '/') . '; HttpOnly; SameSite=Lax; Max-Age=0';
 
 echo "- the contract, with accounts on\n";
 $fits = function (mixed $got, mixed $want) use (&$fits): bool {
@@ -172,7 +172,7 @@ same([], $user('test-teacher'), 'and has no account yet');
 $pre = $row("SELECT * FROM sessions WHERE kind = 'pre' ORDER BY id DESC LIMIT 1");
 ok(!str_contains($pre['pre_claims'], '@') && !str_contains($pre['pre_claims'], 'Hill') && str_contains($pre['pre_claims'], 'grownups.example'), 'what is kept meanwhile: no address, no last name', $pre['pre_claims']);
 $sealed = $t->cookies['sd_mail'] ?? '';
-ok(preg_match('/^sd_mail=\d{10}\.[A-Za-z0-9_-]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=900$/D', cookie_line($r, 'sd_mail')) === 1
+ok(preg_match('/^sd_mail=\d{10}\.[A-Za-z0-9_-]+; Path=\/api\/v1\/auth; HttpOnly; SameSite=Lax; Max-Age=900$/D', cookie_line($r, 'sd_mail')) === 1
     && !str_contains($sealed, '@') && !str_contains((string) base64_decode(strtr(substr($sealed, 11), '-_', '+/')), 'test-teacher'), 'the address waits in the browser, sealed');
 same(900, strtotime($pre['abs_expires_at']) - strtotime($pre['created_at']), 'for 15 minutes');
 same([401, 'not_signed_in'], brief($t->call('GET', '/me')), 'half signed in is not signed in');
@@ -433,6 +433,11 @@ same([400, 'bad_token'], brief($p->call('POST', '/auth/google', ['credential' =>
 $r = $p->call('POST', '/auth/google', ['credential' => $real->token($p->nonce(), $kidIs, [], 'real')]);
 ok($r['status'] === 200 && preg_match('/^__Host-sd=[0-9a-f]{64}; Path=\/; HttpOnly; SameSite=Lax; Secure$/D', cookie_line($r, '__Host-sd')) === 1, 'the cached key does, and the session cookie is Secure', $r['text']);
 same(200, $p->call('GET', '/me')['status'], 'and works');
+$q = new Browser($live, $from);
+$r = $q->call('POST', '/auth/google', ['credential' => $real->token($q->nonce(), ['sub' => 'test-live', 'email' => 'live@grownups.example', 'hd' => 'grownups.example'], [], 'real')]);
+ok(preg_match('/^__Secure-sd_mail=[^;]+; Path=\/api\/v1\/auth; HttpOnly; SameSite=Lax; Secure; Max-Age=900$/D', cookie_line($r, '__Secure-sd_mail')) === 1, 'the sealed address goes to the /auth/ calls only', $r['headers']['set-cookie']);
+$r = $q->call('POST', '/auth/role', $yes);
+same(['signed_in', '__Secure-sd_mail=; Path=/api/v1/auth; HttpOnly; SameSite=Lax; Secure; Max-Age=0'], [$r['json']['state'], cookie_line($r, '__Secure-sd_mail')], 'opens there, and is removed under the same name and path');
 same(403, $p->call('POST', '/auth/logout', [], ["X-SD-CSRF: $p->csrf", 'Sec-Fetch-Site: cross-site'])['status'], 'not from another site');
 
 // Each half of the gate alone. The address is there on a local copy only ...
