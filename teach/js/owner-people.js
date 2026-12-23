@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
 import { S, sayError, useS } from "./state.js";
 import { Button, Confirm, Dialog, Field, Icon, Loading, Pick, Switch, Trouble, html, plural } from "./ui.js";
-import { Choose, ParentsOff, Part, ROLE, Sends, act, day, desk, fail, here, loadPending, schoolOf, useLoad, said } from "./owner-office.js";
+import { ParentsOff, schoolOf } from "./owner-extras.js";
+import { act, day, desk, fail, here, loadPending, said } from "./owner-office.js";
+import { Choose, Part, ROLE, Sends, Who, useLoad } from "./owner-parts.js";
 
 /** Where an account stands, in one word: [word, look]. */
 const standing = (a) => (a.status === "suspended" ? ["Paused", "bad"] : a.role === "student" ? ["Active", ""] : { approved: ["Approved", "good"], pending: ["Waiting", "warm"], revoked: ["Not approved", "bad"] }[a.approval] || ["Active", ""]);
@@ -68,11 +70,11 @@ export function Person({ uid, onClose, onChange }) {
           ${paused ? html`<${Button} kind="main" onClick=${() => quick(`Restore ${a.display_name}`, { status: "active" }, `${a.display_name} can sign in again.`)}>Restore</${Button}>` : html`<${Button} onClick=${() => setAsk("pause")}>Pause</${Button}>`}</div>
         <div class="set-row"><div class="set-text"><p class="set-name">Sign out everywhere</p><p class="hint">For a lost computer, or one left open. They can sign in again.</p></div><${Button} onClick=${() => setAsk("out")}>Sign out</${Button}></div>
         ${ask === "role" && html`<${ChangeRole} a=${a} change=${change} onClose=${() => setAsk("")} />`}
-        ${ask === "revoke" && html`<${Confirm} title=${`Take the approval of ${a.display_name} back?`} yes="Take it back" danger onClose=${() => setAsk("")} onYes=${() => change(`Take the approval of ${a.display_name} back`, { approval: "revoked" }, `${a.display_name} is not approved any more.`, { approval: "approved" })}>
+        ${ask === "revoke" && html`<${Confirm} title="Take the approval back?" yes="Take it back" danger onClose=${() => setAsk("")} onYes=${() => change(`Take the approval of ${a.display_name} back`, { approval: "revoked" }, `${a.display_name} is not approved any more.`, { approval: "approved" })}><${Who} a=${a} />
           <p>They cannot make new classes or class codes. Classes they have now stay. You can approve them again at any time.</p></${Confirm}>`}
-        ${ask === "pause" && html`<${Confirm} title=${`Pause ${a.display_name}?`} yes="Pause" danger onClose=${() => setAsk("")} onYes=${() => change(`Pause ${a.display_name}`, { status: "suspended" }, `${a.display_name} is paused.`, { status: "active" })}>
+        ${ask === "pause" && html`<${Confirm} title="Pause this account?" yes="Pause" danger onClose=${() => setAsk("")} onYes=${() => change(`Pause ${a.display_name}`, { status: "suspended" }, `${a.display_name} is paused.`, { status: "active" })}><${Who} a=${a} />
           <p>They are signed out now on every computer, and cannot sign in until you restore the account.${a.classes_owned ? " Nobody can join their classes meanwhile. Students who are in stay in." : ""} Nothing is deleted.</p></${Confirm}>`}
-        ${ask === "out" && html`<${Confirm} title=${`Sign ${a.display_name} out everywhere?`} yes="Sign out everywhere" danger onClose=${() => setAsk("")} onYes=${async () => { await act(`Sign ${a.display_name} out everywhere`, () => desk.signOutAll(a.id)); said(`${a.display_name} is signed out everywhere.`); }}>
+        ${ask === "out" && html`<${Confirm} title="Sign out everywhere?" yes="Sign out everywhere" danger onClose=${() => setAsk("")} onYes=${async () => { await act(`Sign ${a.display_name} out everywhere`, () => desk.signOutAll(a.id)); said(`${a.display_name} is signed out everywhere.`); }}><${Who} a=${a} />
           <p>Every computer where they are signed in asks them to sign in again. Work that is not saved yet may be lost.</p></${Confirm}>`}`}`; }}</${Part}></${Dialog}>`;
 }
 
@@ -82,7 +84,7 @@ function ChangeRole({ a, change, onClose }) {
     : a.role === "student" && a.login === "roster" ? "This student signs in with pictures. Such an account can only be a student." : a.role === "student" && a.class ? `This student is in the class ${a.class.name}. The teacher must take them out first.` : "";
   const may = !paused && !(role === "parent" && closed), go = () => (role === "student" ? change(`Make ${a.display_name} a student`, { role }, `${a.display_name} is a student now.`)
     : change(`Make ${a.display_name} a ${role}`, { role, ...(may ? { approval: yes ? "approved" : "pending" } : a.approval === "approved" ? { approval: "pending" } : {}) }, `${a.display_name} is a ${role} now.`, a.role === "student" ? null : { role: a.role, approval: a.approval }));
-  return html`<${Confirm} title=${`Change the role of ${a.display_name}`} yes="Change the role" danger=${role === "student" && a.role !== "student"} disabled=${role === a.role || !!stuck} onClose=${onClose} onYes=${go}>
+  return html`<${Confirm} title="Change the role" yes="Change the role" danger=${role === "student" && a.role !== "student"} disabled=${role === a.role || !!stuck} onClose=${onClose} onYes=${go}><${Who} a=${a} />
     <${Pick} label="Role" options=${["student", "teacher", "parent"].map((r) => [r, ROLE[r]])} value=${role} onPick=${setRole} />
     ${role === a.role ? html`<p class="hint gap">They are a ${role} now. Pick another role.</p>` : stuck ? html`<p class="error box" role="alert">${stuck}</p>` : html`<div class="note"><b>What happens</b><ul class="dots">
       ${role === "student" ? html`<li>Their email address is deleted from Snow Day.</li><li>They lose their approval, and stop helping in other people's classes.</li>` : html`${a.role === "student" && html`<li>We see their email address after their next sign-in.</li>`}<li>${may && yes ? `They can make classes as a ${role}.` : "They wait on your list until you approve them."}</li>`}
@@ -113,10 +115,10 @@ function Before() {
         ${role === "teacher" && html`<div class="set-row"><div class="set-text"><p class="set-name">Approve at the first sign-in</p><p class="hint">Off: they wait on your list.</p></div><${Switch} label="Approve at the first sign-in" on=${yes} onFlip=${setYes} /></div>`}
         ${role === "parent" && html`<p class="hint">A parent always waits for your yes after signing in.</p>`}
         ${errors.all && html`<p class="error box" role="alert">${errors.all}</p>`}<div class="row end"><${Button} kind="main" id="save-preset" onClick=${save}>Save</${Button}></div><${Sends} /></form>
-      <p class="note"><b>We do not keep the address.</b> We turn it into a scrambled fingerprint that cannot be read back, and keep a short hint for you. Both are deleted at the first sign-in, or after 90 days.</p></section>
+      <p class="note"><b>We do not keep the address.</b> We turn it into a scrambled form that cannot be read back, and keep a short hint for you. Both are deleted at the first sign-in, or after 90 days.</p></section>
     <section class="card list"><h2>Waiting for their first sign-in</h2><${Part} of=${list} what="Getting the list">${(all) => (all.length ? all.map((p) => html`<div class="list-row" key=${p.id}><div><b class="any">${p.hint}</b><small>${ROLE[p.role]}${p.approval === "approved" ? ", approved right away" : p.role === "student" ? "" : ", then waits for you"} · Kept until ${day(p.expires_at)}</small></div>
       <${Button} aria-label=${`Remove ${p.hint}`} onClick=${() => setAsk(p)}>Remove</${Button}></div>`) : html`<p class="soft">Nobody yet. The addresses you add show up here as a short hint.</p>`)}</${Part}>
       <p class="hint gap">Is somebody missing here who should be a student? If an account exists already, a role set here changes nothing. Look under “Find somebody”.</p></section></div>
-    ${ask && html`<${Confirm} title="Remove this role?" yes="Remove" danger onClose=${() => setAsk(null)} onYes=${async () => { await act("Remove a role set beforehand", () => desk.dropPreset(ask.id)); list.put(list.data.filter((x) => x.id !== ask.id)); said("Removed."); }}><p><b class="any">${ask.hint}</b> will be asked who they are, like everybody else, or follow your school rules.</p></${Confirm}>`}
+    ${ask && html`<${Confirm} title="Remove this role?" yes="Remove" danger onClose=${() => setAsk(null)} onYes=${async () => { await act("Remove a role set beforehand", () => desk.dropPreset(ask.id)); list.put(list.data.filter((x) => x.id !== ask.id)); said("Removed."); }}><p><b class="any">${ask.hint}</b> is asked who they are, like everybody else, unless your school emails say it.</p></${Confirm}>`}
     ${who && html`<${Person} uid=${who} onClose=${() => setWho(null)} />`}`;
 }

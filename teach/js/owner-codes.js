@@ -2,7 +2,10 @@
 import { useState } from "./vendor/hooks.js";
 import { sayError, toast, useS } from "./state.js";
 import { Button, Confirm, Dialog, Field, Icon, Pick, copyText, html, lazy, plural, withLooks } from "./ui.js";
-import { Choose, ParentsOff, Part, Sends, act, day, desk, keep, known, useLoad, said } from "./owner-office.js";
+import { ParentsOff } from "./owner-extras.js";
+import { act, ago, day, desk, keep, known, said } from "./owner-office.js";
+import { Choose, Part, Sends, useLoad } from "./owner-parts.js";
+import { flags as readFlags, refusedCodes } from "./owner-contract.js";
 
 const Person = lazy(() => withLooks(import("./owner-people.js")).then((m) => m.Person));
 const STATE = { open: ["Works", "good"], used_up: ["Used up", ""], expired: ["Too old", ""], revoked: ["Stopped", ""] };
@@ -19,13 +22,20 @@ export function Codes() {
         : html`<section class="card list codes"><h2>Codes that work</h2>${open.length ? open.map(row) : html`<p class="soft">None right now.</p>`}</section>
           ${old.length > 0 && html`<section class="card list codes"><h2>Codes that no longer work</h2>${(all ? old : old.slice(0, FEW)).map(row)}${!all && old.length > FEW && html`<${Button} onClick=${() => setAll(true)}>Show all ${old.length}</${Button}>`}</section>`}`; }}</${Part}>
     <section class="card tellme"><h2>“My code did not work”</h2><p>A teacher always reads the same sentence, whatever is wrong: “That code did not work. Check it, or wait for approval.” This keeps strangers from guessing.</p>
-      <p>Ask for the last four letters, and find the code in your lists. If it still works there, it was typed wrong, or it is tied to somebody else. Wrong tries are written down on the server, but this page cannot show them yet.</p></section>
+      <p>Ask for the last four letters, and find the code in your lists. If it still works there, it was typed wrong, or it is tied to somebody else.</p><${Refused} onPerson=${setWho} /></section>
     ${make && html`<${Make} onClose=${() => setMake(false)} onMade=${(r) => { setMake(false); keep({ fresh: r }); list.load(); }} onLost=${list.load} />`}
     ${known("fresh") && !make && html`<${Fresh} made=${known("fresh")} onClose=${() => keep({ fresh: null })} />`}
     ${who && html`<${Person} uid=${who} onClose=${() => setWho(null)} />`}
     ${ask && html`<${Confirm} title="Stop this code?" yes="Stop the code" danger onClose=${() => setAsk(null)} onYes=${async () => { put((await act("Stop a teacher code", () => desk.stopCode(ask.id))).teacher_code); said("The code is stopped."); }}>
       <p>${ask.label ? html`The code <b>${ask.label}</b>` : "The code"} ending in <b>${ask.ends_with}</b> stops working now. This cannot be undone, but you can make a new one.</p>
       ${ask.uses > 0 && html`<p>${ask.uses === 1 ? "The person who used it stays" : `The ${ask.uses} people who used it stay`} approved. To change that, open “Who used it” and pick the person.</p>`}</${Confirm}>`}`;
+}
+
+const WHY = { wrong: "no such code", unknown: "no such code", used: "already used up", used_up: "already used up", expired: "too old", revoked: "stopped", used_before: "used it before", wrong_person: "tied to somebody else", wrong_kind: "for the other kind of adult", not_waiting: "the account was not waiting" };
+/** The newest tries that did not work. Left out while the server cannot tell. */
+function Refused({ onPerson }) {
+  const { data } = useLoad(() => refusedCodes());
+  return data && html`<h3 class="gap">Newest tries that did not work</h3>${data.length ? html`<ul class="refused">${data.map((r, i) => html`<li key=${i}>${r.id ? html`<button type="button" class="link any" onClick=${() => onPerson(r.id)}>${r.name}</button>` : html`<span>Somebody</span>`}<span>${WHY[r.why] || "did not work"}</span><span class="small">${day(r.at)}, ${ago(r.at)}</span></li>`)}</ul>` : html`<p class="soft">None.</p>`}`;
 }
 
 function Row({ c, onStop, onPerson }) {
@@ -46,7 +56,7 @@ function Users({ id, uses, onPerson }) {
 
 function Make({ onClose, onMade, onLost }) {
   const [label, setLabel] = useState(""), [many, setMany] = useState(false), [count, setCount] = useState("10"), [days, setDays] = useState(30), [tie, setTie] = useState(""), [to, setTo] = useState("");
-  const [grants, setGrants] = useState("teacher"), [limit, setLimit] = useState("10"), [errors, setErrors] = useState({}), flags = useLoad(() => desk.flags()), several = many && tie !== "bound_email";
+  const [grants, setGrants] = useState("teacher"), [limit, setLimit] = useState("10"), [errors, setErrors] = useState({}), flags = useLoad(() => readFlags()), several = many && tie !== "bound_email", [sure, setSure] = useState(false), risky = several && !tie;
   const send = async () => {
     const n = Number(count), wrong = {};
     if (several && !(Number.isInteger(n) && n >= 2 && n <= 500)) wrong.max_uses = "Type a number from 2 to 500.";
@@ -60,17 +70,19 @@ function Make({ onClose, onMade, onLost }) {
       if (e.status === 0) onLost();
     }
   };
-  return html`<${Dialog} title="Make a teacher code" onClose=${onClose} foot=${html`<${Button} onClick=${onClose}>Cancel</${Button}><${Button} kind="main" id="make-code" onClick=${send}>Make the code</${Button}>`}>
+  return html`<${Dialog} title="Make a teacher code" onClose=${onClose} foot=${html`<${Button} onClick=${onClose}>Cancel</${Button}><${Button} kind="main" id="make-code" disabled=${risky && !sure} onClick=${send}>Make the code</${Button}>`}>
     <form onSubmit=${(e) => { e.preventDefault(); document.getElementById("make-code").click(); }}>
       <${Field} label="A note for yourself" hint="Like “for Mrs. Lee”. Only you see it." value=${label} error=${errors.label} onInput=${setLabel} maxlength="80" autocomplete="off" data-first="1" />
       <div class="field"><span class="label">Who may use it?</span><${Pick} label="Who may use it?" options=${[["", "Anyone with the code"], ["bound_email", "One address"], ["bound_domain", "One school"]]} value=${tie} onPick=${(v) => { setTie(v); setTo(""); setErrors({}); }} />
-        ${!tie && html`<p class="hint">Fine for an email to one teacher. Tie it to a school before you print it.</p>`}</div>
+        ${!tie && !several && html`<p class="hint">Fine for an email to one teacher.</p>`}</div>
       ${tie === "bound_email" && html`<${Field} key="e" label="The teacher's email address" hint="We do not keep the address, so write a note above. The code works one time." value=${to} error=${errors.bound_email} onInput=${setTo} type="email" autocomplete="off" />`}
       ${tie === "bound_domain" && html`<${Field} key="d" label="The school's ending" hint="The part after the @, like school.example" value=${to} error=${errors.bound_domain} onInput=${setTo} autocomplete="off" autocapitalize="none" spellcheck="false" />`}
       ${tie !== "bound_email" && html`<div class="field"><span class="label">How many people?</span><${Pick} label="How many people?" options=${[[false, "One"], [true, "More than one"]]} value=${many} onPick=${setMany} /></div>`}
-      ${several && html`<${Field} cls="short" label="At most" value=${count} error=${errors.max_uses} onInput=${setCount} inputmode="numeric" maxlength="3" autocomplete="off" />`}
-      <div class="field"><span class="label">How long does it work?</span><${Pick} label="How long does it work?" options=${[[7, "7 days"], [30, "30 days"], [90, "90 days"]]} value=${days} onPick=${setDays} />${errors.expires_in_days && html`<p class="error">${errors.expires_in_days}</p>`}</div>
-      ${flags.data && html`<div class="field"><span class="label">Who is it for?</span>${flags.data.parent_approval ? html`<${Pick} label="Who is it for?" options=${[["teacher", "A teacher"], ["parent", "A parent"], ["any", "Either"]]} value=${grants} onPick=${setGrants} />` : html`<p class="hint">Teachers. <${ParentsOff} /></p>`}</div>`}
+      ${several && html`<${Field} cls="short" label="At most" value=${count} error=${errors.max_uses} onInput=${(v) => { setCount(v); setSure(false); }} inputmode="numeric" maxlength="3" autocomplete="off" />`}
+      ${risky && html`<div class="error box" role="alert"><p>Anyone who gets this code can become a ${grants === "teacher" ? "teacher" : grants === "parent" ? "parent" : "teacher or parent"}: up to ${count || "?"} people, for ${days} days. If it is passed on, strangers get in too.</p><p>It is safer to pick <b>One school</b> above.</p></div>
+        <label class="tick"><input type="checkbox" checked=${sure} onChange=${(e) => setSure(e.currentTarget.checked)} /><span>I understand. Make it for anyone.</span></label>`}
+      <div class="field"><span class="label">How long does it work?</span><${Pick} label="How long does it work?" options=${[[7, "7 days"], [30, "30 days"], [90, "90 days"]]} value=${days} onPick=${(v) => { setDays(v); setSure(false); }} />${errors.expires_in_days && html`<p class="error">${errors.expires_in_days}</p>`}</div>
+      ${flags.data && html`<div class="field"><span class="label">Who is it for?</span>${flags.data.parent_approval.value ? html`<${Pick} label="Who is it for?" options=${[["teacher", "A teacher"], ["parent", "A parent"], ["any", "Either"]]} value=${grants} onPick=${setGrants} />` : html`<p class="hint">Teachers. <${ParentsOff} onDone=${flags.put} /></p>`}</div>`}
       <${Choose} cls="short" label="Most classes each" options=${Array.from({ length: 10 }, (_, i) => [String(i + 1), String(i + 1)])} value=${limit} onPick=${setLimit} />
       ${errors.all && html`<p class="error box" role="alert">${errors.all}</p>`}<${Sends} /></form></${Dialog}>`;
 }

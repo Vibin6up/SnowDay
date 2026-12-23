@@ -11,6 +11,7 @@ export class ApiError extends Error {
     this.code = error.code;
     this.fields = error.fields || null;
     this.retryAfter = error.retry_after || null;
+    this.said = error;                           // the whole reply, for the few refusals that carry more
   }
 }
 

@@ -1,45 +1,60 @@
-/* "Site settings": the switches of the whole site in plain words. Most can only be turned on the server, with the script flags.php. */
-import { S, api } from "./state.js";
-import { Icon, html } from "./ui.js";
-import { Part, desk, here, useLoad } from "./owner-office.js";
+/* "Site settings": the switches of the whole site in plain words. What the server lets this page change has a control, with the
+   limits the server gives; the rest names the script on the server. */
+import { useState } from "./vendor/hooks.js";
+import { api, sayError } from "./state.js";
+import { Button, Dialog, Field, html, lazy } from "./ui.js";
+import { act, here, said } from "./owner-office.js";
+import { Part, Sends, useLoad } from "./owner-parts.js";
+import { flags, setFlag } from "./owner-contract.js";
 
-const onOff = (v) => (v ? "On" : "Off");
-// flag: [name, what it means, words for its value, an example for the script]
+const ParentsSwitch = lazy(() => import("./owner-parents.js").then((m) => m.ParentsSwitch));
+const onOff = (v) => (v ? "On" : "Off"), oneOf = (words) => (v) => words[v] || String(v);
+/** The earning speed is a percent (100) or a factor (1); its upper limit tells which. */
+const speed = (v, f) => ((f && f.max ? f.max : v) > 10 ? `${v}%` : v === 1 ? "Normal" : `${v} times normal`);
+// name: [title, what it means, its value in words, an example for the script]
 const GROUPS = [
   ["Who gets in", [
-    ["accounts_mode", "Accounts", "Optional: people can sign in or play as a guest. Required: everybody signs in.", (v) => ({ off: "Off", optional: "Optional", required: "Required" })[v] || v, "optional"],
-    ["student_signup", "New students", "Which schools can make new student accounts.", (v) => (v === "pilot" ? "Only my school" : "Every school"), null],
+    ["accounts_mode", "Accounts", "Optional: people can sign in or play as a guest. Required: everybody signs in.", oneOf({ off: "Off", optional: "Optional", required: "Required" }), "optional"],
+    ["student_signup", "New students", "Which schools can make new student accounts.", oneOf({ pilot: "Only my school", open: "Every school" })],
     ["parent_approval", "Parents can be approved", "On: you can approve parents. An approved parent can make a class for their own children, for example a homeschool class.", onOff, "on"],
-    ["guest_play", "Guest play", "People can play without signing in. Their game stays on that one computer.", onOff, "off"],
-    ["allow_classless_students", "Playing without a class", "A student can play before they have a class code.", onOff, "off"],
-    ["picture_login", "Picture login", "Children without a Google account sign in with a class code and pictures.", onOff, "on"]]],
+    ["guest_play", "Guest play", "People can play without signing in. Their game stays on that one computer.", onOff],
+    ["allow_classless_students", "Playing without a class", "A student can play before they have a class code.", onOff],
+    ["picture_login", "Picture login", "Children without a Google account sign in with a class code and pictures.", onOff]]],
   ["Learning and coins", [
-    ["answers_upload", "Answers go to the server", "Needed for reports. Off: answers stay on each student's computer.", onOff, "on"],
-    ["wallet_authority", "Who counts the coins", "The server count is the strict one: it stops made-up coins.", (v) => ({ device: "Each computer", shadow: "Both, to compare", server: "The server" })[v] || v, "server"],
-    ["earn_rate", "Earning speed", "How fast students earn coins. 100% is the normal speed.", (v) => `${v}%`, "100"],
-    ["teacher_gift_week", "Gifts from teachers", "The most coins a teacher can give one student in a week. 200 at most.", (v) => `${v} coins`, "200"],
-    ["student_gift_week", "Gifts between students", "How many gifts a student can send in a week. 3 at most.", (v) => `${v} a week`, "3"]]],
+    ["answers_upload", "Answers go to the server", "Needed for reports. Off: answers stay on each student's computer.", onOff],
+    ["wallet_authority", "Who counts the coins", "The server count is the strict one: it stops made-up coins.", oneOf({ device: "Each computer", shadow: "Both, to compare", server: "The server" }), "server"],
+    ["earn_rate", "Earning speed", "How fast students earn coins.", speed, "100"],
+    ["teacher_gift_week", "Gifts from teachers", "The most coins a teacher can give one student in a week.", (v) => `${v} coins`, "200"],
+    ["student_gift_week", "Gifts between students", "How many gifts a student can send in a week.", (v) => `${v} a week`, "3"]]],
   ["Playing together", [
-    ["neighborhoods", "Neighborhoods", "Classmates have houses on the same streets.", (v) => ({ off: "Off", saved: "Houses only", live: "Live, together" })[v] || v, "saved"],
-    ["mp_snowball", "Snowball fights together", "Classmates play the snowball game against each other.", onOff, "on"]]]
+    ["neighborhoods", "Neighborhoods", "Classmates have houses on the same streets.", oneOf({ off: "Off", saved: "Houses only", live: "Live, together" }), "saved"],
+    ["mp_snowball", "Snowball fights together", "Classmates play the snowball game against each other.", onOff]]]
 ];
 
 async function load() {
-  const boot = await api.bootstrap(), flags = await desk.flags();
-  const values = { ...boot.flags, accounts_mode: boot.accounts_mode, guest_play: boot.guest_play, picture_login: boot.picture_login, ...flags };
-  // The numbers come only with the settings of a class the owner is in. Without one they are not known here.
-  try {
-    const mine = (await api.classes()).classes[0];
-    if (mine) for (const one of (await api.classSettings(mine.id)).site || []) values[one.flag] = one.value;
-  } catch (e) { if (!S.me) throw e; }
-  return values;
+  const boot = await api.bootstrap(), only = (o) => Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value }]));
+  return { ...only({ ...boot.flags, accounts_mode: boot.accounts_mode, guest_play: boot.guest_play, picture_login: boot.picture_login }), ...await flags() };
 }
 
 export function Site() {
-  const of = useLoad(load);
+  const of = useLoad(load), [edit, setEdit] = useState(null), put = (f) => of.put({ ...of.data, ...f });
+  const change = (row, f) => (row[0] === "student_signup" ? html`<a class="btn" href=${here("school")}>Change</a>` : f.can && (typeof f.value === "boolean" || typeof f.value === "number") ? html`<${Button} aria-label=${`Change: ${row[1]}`} onClick=${() => setEdit(row)}>Change</${Button}>` : null);
   return html`<div class="head"><div><h1>Site settings</h1><p>How Snow Day works for every class.</p></div></div>
-    <p class="note"><${Icon} n="lock" s="18" /> A setting marked “on the server” cannot be changed on this page yet. It is changed with a script named <b>flags.php</b>. Send the line shown there to the person who looks after your server.</p>
-    <${Part} of=${of} what="Getting the settings">${(values) => GROUPS.map(([title, rows]) => html`<section class="card site" key=${title}><h2>${title}</h2>${rows.map(([flag, name, about, word, example]) => { const v = values[flag]; return html`<div class="set-row" key=${flag}>
-      <div class="set-text"><p class="set-name">${name}</p><p class="hint">${about}</p>${example !== null && html`<p class="hint script">On the server, for example: <code>flags.php ${flag} ${typeof v === "boolean" ? (v ? "off" : "on") : example}</code>${typeof v === "boolean" ? ` turns it ${v ? "off" : "on"}` : ""}</p>`}</div>
-      <div class="set-do">${v === undefined ? html`<span class="soft">Not shown here yet</span>` : html`<b class=${"value" + (v === true ? " good" : "")}>${word(v)}</b>`}${example === null && html`<a class="btn" href=${here("school")}>Change</a>`}</div></div>`; })}</section>`)}</${Part}>`;
+    <${Part} of=${of} what="Getting the settings">${(all) => GROUPS.map(([title, rows]) => html`<section class="card site" key=${title}><h2>${title}</h2>${rows.map((row) => { const [name, label, about, word, example] = row, f = all[name] || {}, v = f.value, button = change(row, f); return html`<div class="set-row" key=${name}>
+      <div class="set-text"><p class="set-name">${label}</p><p class="hint">${about}</p>${!button && html`<p class="hint script">Changed on the server with a script: <code>flags.php ${name} ${typeof v === "boolean" ? (v ? "off" : "on") : example}</code></p>`}</div>
+      <div class="set-do">${v === undefined ? html`<span class="soft">Not available yet</span>` : html`<b class=${"value" + (v === true ? " good" : "")}>${word(v, f)}</b>`}${button}</div></div>`; })}</section>`)}</${Part}>
+    ${edit && (edit[0] === "parent_approval" ? html`<${ParentsSwitch} onClose=${() => setEdit(null)} onDone=${put} />` : html`<${Change} row=${edit} flag=${of.data[edit[0]]} onClose=${() => setEdit(null)} onDone=${put} />`)}`;
+}
+
+function Change({ row: [name, label, about, word], flag, onClose, onDone }) {
+  const [text, setText] = useState(String(flag.value)), [error, setError] = useState(""), { min, max } = flag;
+  const send = async (value) => onDone(await act(`Change: ${label}`, () => setFlag(name, flag, value)));
+  const save = async () => {
+    const value = typeof flag.value === "boolean" ? !flag.value : Number(text.trim().replace(",", ".")), old = flag.value;
+    if (typeof value === "number" && (!text.trim() || !(value >= min && value <= max))) { setError(`Type a number from ${min} to ${max}.`); return; }
+    try { await send(value); onClose(); said(`${label}: ${word(value, flag)}.`, () => send(old)); }
+    catch (e) { setError(e.code === "sign_in_again" ? "You did not sign in again, so nothing was changed." : (e.fields && e.fields[name]) || sayError(e)); }
+  };
+  return html`<${Dialog} title=${label} onClose=${onClose} foot=${html`<${Button} onClick=${onClose}>Cancel</${Button}><${Button} kind="main" id="save-flag" onClick=${save}>${typeof flag.value === "boolean" ? (flag.value ? "Switch it off" : "Switch it on") : "Save"}</${Button}>`}>
+    <p>${about} This counts for every class.</p>${typeof flag.value === "number" ? html`<form onSubmit=${(e) => { e.preventDefault(); document.getElementById("save-flag").click(); }}><${Field} cls="short" label=${`From ${min} to ${max}`} value=${text} error=${error} onInput=${setText} inputmode="decimal" maxlength="6" autocomplete="off" data-first="1" /><${Sends} /></form>` : error && html`<p class="error" role="alert">${error}</p>`}</${Dialog}>`;
 }

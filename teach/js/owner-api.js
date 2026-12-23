@@ -1,13 +1,12 @@
-/* The owner's calls by name (server/INTERFACE.md, "Approving adults, and the owner's controls"). Only the owner's page loads this file. */
-const id = encodeURIComponent;
-export const ownerCalls = (call) => ({
-  pending: () => call("GET", "/owner/pending"),
-  approve: (uid) => call("POST", `/owner/pending/${id(uid)}/approve`, {}),
-  deny: (uid) => call("POST", `/owner/pending/${id(uid)}/deny`, {}),
+/* The owner's calls by name (server/INTERFACE.md, "Approving adults, and the owner's controls"). Only the owner's page loads this
+   file; the few calls of its first screen stand in owner-office.js. */
+import { api } from "./state.js";
+import { desk } from "./owner-office.js";
 
+const id = encodeURIComponent;
+Object.assign(desk, api.more((call) => ({
   find: (what) => call("POST", "/owner/users/find", what),
   account: (uid) => call("GET", `/owner/users/${id(uid)}`),
-  change: (uid, part) => call("PATCH", `/owner/users/${id(uid)}`, part),
   signOutAll: (uid) => call("POST", `/owner/users/${id(uid)}/logout-all`, {}),
 
   codes: () => call("GET", "/owner/teacher-codes").then((r) => r.teacher_codes),
@@ -23,6 +22,7 @@ export const ownerCalls = (call) => ({
   makeRule: (body) => call("POST", "/owner/domain-rules", body),
   dropRule: (n) => call("DELETE", `/owner/domain-rules/${id(n)}`, {}),
 
-  flags: () => call("GET", "/owner/flags").then((r) => r.flags),
-  setFlags: (part) => call("PUT", "/owner/flags", part).then((r) => r.flags)
-});
+  flags: () => call("GET", "/owner/flags"),
+  setFlags: (part) => call("PUT", "/owner/flags", part),
+  raw: call                                    // for owner-contract.js alone
+})));

@@ -1,102 +1,100 @@
-/* "School rules": which addresses are students, which may be teachers, and who may sign up at all. */
+/* "School emails": what comes after the @ of students, and of teachers. Two questions, and nobody needs to know how it works inside. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
-import { sayError, useS } from "./state.js";
+import { S, sayError, usePoll, useS } from "./state.js";
 import { Button, Confirm, Dialog, Field, Icon, Pick, html, plural } from "./ui.js";
-import { Part, Sends, act, desk, here, keep, useLoad, said } from "./owner-office.js";
+import { act, day, desk, here, keep, said } from "./owner-office.js";
+import { Part, Sends, Who, useLoad } from "./owner-parts.js";
+import { addEnding, changeEnding, endings, flags, joinedAlone, setFlag } from "./owner-contract.js";
+import { isShut } from "./owner-extras.js";
 
-const WHAT = { student: ["are students", "New people there go right to the game."], staff: ["may be teachers or parents", "New people there are asked which one, and then wait for your yes or type a code."], blocked: ["cannot sign up", "New people there are turned away. They can still play as a guest."] };
-const NUMBERS = "\\d+";
-const which = (r) => (!r.local_pattern ? "Addresses" : r.local_pattern === NUMBERS ? "Addresses that are only numbers" : `Addresses that match ${r.local_pattern}`);
-const isShut = (rules, signup) => signup === "pilot" && !rules.some((r) => r.outcome === "student");
-const order = (all) => [...all].sort((a, b) => a.domain.localeCompare(b.domain) || b.priority - a.priority);
+const ASK = {
+  student: ["What comes after the @ in your students' school email?", "New people with this ending become students.", "Example: student.myschool.example"],
+  teacher: ["What comes after the @ for your teachers and staff?", "They become teachers without waiting for you.", "Example: myschool.example. Only this exact ending counts."]
+};
+const KIND = { student: "students", teacher: "teachers", asked: "asked if they are a teacher or a parent", blocked: "not let in", other: "handled in their own way" };
+const nameOf = (x) => (x.numbers ? `numbers@${x.ending}` : x.some ? `some addresses at ${x.ending}` : `@${x.ending}`);
 
 export function School() {
   useS();
-  const of = useLoad(async () => { const rules = await desk.rules(), flags = await desk.flags(); keep({ door: isShut(rules, flags.student_signup) ? "shut" : "open" }); return { rules, signup: flags.student_signup }; });
-  const [edit, setEdit] = useState(null), [drop, setDrop] = useState(null), [fence, setFence] = useState(false);
-  return html`<div class="head"><div><h1>School rules</h1><p>The part of an email address after the @ tells us who somebody is.</p></div>${of.data && of.data.rules.length > 0 && html`<${Button} kind="main" icon="plus" onClick=${() => setEdit({ outcome: "staff" })}>Add a rule</${Button}>`}</div>
-    <${Part} of=${of} what="Getting the rules">${({ rules, signup }) => {
-      const pilot = signup === "pilot", put = (part) => { const now = { ...of.data, ...part }; of.put(now); keep({ door: isShut(now.rules, now.signup) ? "shut" : "open" }); };
-      const flip = async (to) => put({ signup: (await act(to === "open" ? "Open sign-up to every school" : "Let only your school sign up", () => desk.setFlags({ student_signup: to }))).student_signup });
-      const last = (r) => pilot && r.outcome === "student" && rules.filter((x) => x.outcome === "student").length === 1;
-      return html`${!rules.some((r) => r.outcome === "student") && html`<section class="card first-steps"><h2>Set up your school</h2><ol class="walk">
-          <li class="now"><b>Step 1: Add your school's student rule</b><p>Look at one student's email address. Copy the part after the @, for example <b>student.school.example</b>. ${pilot ? "Until this rule is here, no new student can sign in." : ""}</p><${Button} kind="main" cls="tall" onClick=${() => setEdit({ outcome: "student" })}>Add the student rule</${Button}></li>
-          <li><b>Step 2: Get your teachers in</b><p>Send each teacher a code, or approve them when they show up under “Needs you”. <a href=${here("codes")}>Teacher codes</a></p></li>
-          <li><b>Step 3: Try it</b><p>Ask one student to sign in. They should land in the game, and a class code from a teacher lets them in the class.</p></li></ol></section>`}
-        ${rules.length > 0 && html`<section class="card list"><h2>Your rules</h2>${order(rules).map((r) => html`<div class="list-row rule" key=${r.id}><div><p class="any">${which(r)} at <b>${r.domain}</b> <span class=${"says " + r.outcome}>${WHAT[r.outcome][0]}</span></p><small class="any">${r.note || WHAT[r.outcome][1]}</small></div>
-          <${Button} aria-label=${`Edit the rule for ${r.domain}`} icon="pencil" onClick=${() => setEdit(r)}>Edit</${Button}><${Button} aria-label=${`Remove the rule for ${r.domain}`} onClick=${() => setDrop(r)}>Remove</${Button}></div>`)}
-          <p class="hint gap">Rules count at the first sign-in. People who have an account keep it as it is. An address without a rule: the person is asked if they are a teacher or a parent.</p></section>`}
-        <section class="card fence"><div class="fence-in"><${Icon} n=${pilot ? "lock" : "door"} s="32" /><div class="grow"><h2>Who may sign up now: ${pilot ? "only my school" : "every school"}</h2>
-          <p>${pilot ? "A new student gets in only when a student rule fits, or when you set the role beforehand. Teachers and parents can sign up and wait for you." : "Any new student can make an account, and so can anybody who says “I'm here to play”."}</p></div><${Button} onClick=${() => setFence(true)}>${pilot ? "Open to every school" : "Only my school"}</${Button}></div></section>
-        ${edit && html`<${Edit} rule=${edit} rules=${rules} pilot=${pilot} onClose=${() => setEdit(null)} onLost=${of.load} onDone=${(r, old) => { put({ rules: [...rules.filter((x) => x.id !== old), r] }); setEdit(null); said(`Saved. New addresses at ${r.domain} ${WHAT[r.outcome][0]}.`); }} />`}
-        ${drop && html`<${Confirm} title="Remove this rule?" yes="Remove the rule" danger onClose=${() => setDrop(null)} onYes=${async () => { await act(`Remove the rule for ${drop.domain}`, () => desk.dropRule(drop.id)); put({ rules: rules.filter((x) => x.id !== drop.id) });
-            said(`The rule for ${drop.domain} is gone.`, async () => { await act(`Bring the rule for ${drop.domain} back`, () => desk.makeRule(bodyOf(drop))); await of.load(); }); }}>
-          <p>${which(drop)} at <b class="any">${drop.domain}</b> will not be ${{ student: "students", staff: "asked about teacher or parent by this rule", blocked: "turned away" }[drop.outcome]} any more. People who have an account keep it.</p>
-          ${last(drop) && html`<p class="error box">This is your only student rule. Without it, no new student can sign in.</p>`}</${Confirm}>`}
-        ${fence && html`<${Confirm} title=${pilot ? "Open sign-up to every school?" : "Let only your school sign up?"} yes=${pilot ? "Open to every school" : "Only my school"} danger onClose=${() => setFence(false)} onYes=${async () => { await flip(pilot ? "open" : "pilot"); said(pilot ? "Every school can sign up now." : "Only your school can sign up now.", () => flip(signup)); }}>
-          ${pilot ? html`<p>Students from any school, and anybody who says “I'm here to play”, can make an account. Your data and your costs can grow. Accounts that exist stay the same.</p>`
-            : html`<p>New students get in only when one of your student rules fits. Everybody else can still play as a guest. Accounts that exist stay the same.</p>${isShut(rules, "pilot") && html`<p class="error box">You have no student rule. No new student can sign in until you add one.</p>`}`}</${Confirm}>`}`; }}</${Part}>`;
+  const of = useLoad(async () => { const list = await endings(), f = await flags(); keep({ shut: isShut(list, f.student_signup.value) }); return { list, signup: f.student_signup }; });
+  const [edit, setEdit] = useState(null), [drop, setDrop] = useState(null), [fence, setFence] = useState(false), pilot = !of.data || of.data.signup.value === "pilot", list = of.data ? of.data.list : [];
+  const put = (part) => { const now = { ...of.data, ...part }; of.put(now); keep({ shut: isShut(now.list, now.signup.value) }); };
+  /** Without an answer nobody knows whether it was saved: the list goes away until the server is asked. */
+  const lost = (e) => { if (e.status === 0 || e.status >= 500) of.doubt(e); else of.load(); };
+  usePoll(of.load, 4000, !!of.error);        // comes back by itself with the connection
+  const saved = (x, id) => { put({ list: [...list.filter((y) => y.id !== (id || x.id)), x] }); setEdit(null); said(`Saved. New people at ${nameOf(x)} are ${KIND[x.who]}.`); };
+  const lastOne = (x) => pilot && x.who === "student" && list.filter((y) => y.who === "student").length === 1;
+  const flip = async (to) => { const f = await act(to === "open" ? "Open sign-up to every school" : "Let only your school sign up", () => setFlag("student_signup", of.data.signup, to)); put({ signup: f.student_signup }); };
+  return html`<div class="head"><div><h1>School emails</h1><p>The end of an email address tells Snow Day who is a student and who is a teacher.</p></div></div>
+    <${Part} of=${of} what="Getting your school emails">${() => html`<p class="note">Many schools need nothing here: when the word “student” is in the ending, like student.myschool.example, new people there are students already.${pilot ? " While only your school may sign up, add your own ending below all the same." : ""}</p>
+      <div class="two">${["student", "teacher"].map((who) => html`<${Question} key=${who} who=${who} list=${list.filter((x) => x.who === who)} onEdit=${setEdit} onDrop=${setDrop} onSaved=${saved} onLost=${lost} />`)}</div>
+      ${list.some((x) => !ASK[x.who]) && html`<section class="card list"><h2>Other endings</h2>${list.filter((x) => !ASK[x.who]).map((x) => html`<${Ending} key=${x.id} x=${x} about=${`New people there are ${KIND[x.who]}.`} onDrop=${setDrop} />`)}</section>`}
+      <${Joined} any=${list.some((x) => x.who === "teacher")} />
+      <section class="card fence"><div class="fence-in"><${Icon} n=${pilot ? "lock" : "door"} s="32" /><div class="grow"><h2>Who may sign up now: ${pilot ? "only my school" : "every school"}</h2>
+        <p>${pilot ? "A new student gets in only with a student ending from your list, or when you set the role beforehand. Teachers and parents can sign up and wait for you." : "Any new student can make an account, and so can anybody who says “I'm here to play”."}</p></div><${Button} onClick=${() => setFence(true)}>${pilot ? "Open to every school" : "Only my school"}</${Button}></div></section>
+      <p class="hint">An ending counts at the first sign-in. People who have an account keep it as it is.</p>`}</${Part}>
+    ${edit && html`<${Dialog} title="Change this ending" onClose=${() => setEdit(null)}><${Form} who=${edit.who} old=${edit} onCancel=${() => setEdit(null)} onSaved=${saved} onLost=${lost} /></${Dialog}>`}
+    ${drop && html`<${Confirm} title="Remove this ending?" yes="Remove it" danger onClose=${() => setDrop(null)} onYes=${async () => {
+        try { await act(`Remove ${nameOf(drop)}`, () => desk.dropRule(drop.id)); } catch (e) { if (e.code !== "not_found") { lost(e); throw e; } }
+        put({ list: list.filter((x) => x.id !== drop.id) }); said(`${nameOf(drop)} is removed.`, async () => { await act(`Bring ${nameOf(drop)} back`, () => addEnding(drop, true)); await of.load(); }); }}>
+      <p>New people at <b class="any">${nameOf(drop)}</b> are not ${KIND[drop.who]} any more. ${drop.who === "teacher" ? "Teachers who are in stay in." : "People who have an account keep it."}</p>
+      ${lastOne(drop) && html`<p class="error box">This is your only student ending. Without it, no new student can sign in.</p>`}</${Confirm}>`}
+    ${fence && of.data && html`<${Confirm} title=${pilot ? "Open sign-up to every school?" : "Let only your school sign up?"} yes=${pilot ? "Open to every school" : "Only my school"} danger onClose=${() => setFence(false)} onYes=${async () => { await flip(pilot ? "open" : "pilot"); said(pilot ? "Every school can sign up now." : "Only your school can sign up now.", () => flip(pilot ? "pilot" : "open")); }}>
+      ${pilot ? html`<p>Students from any school, and anybody who says “I'm here to play”, can make an account. Accounts that exist stay the same.</p>`
+        : html`<p>New students get in only with a student ending from your list. Everybody else can still play as a guest. Accounts that exist stay the same.</p>${isShut(list, "pilot") && html`<p class="error box">You have no student ending. No new student can sign in until you add one.</p>`}`}</${Confirm}>`}`;
 }
 
-const bodyOf = (r) => ({ domain: r.domain, outcome: r.outcome, ...(r.local_pattern ? { local_pattern: r.local_pattern } : {}), priority: r.priority || 0, ...(r.note ? { note: r.note } : {}) });
+function Question({ who, list, onEdit, onDrop, onSaved, onLost }) {
+  const [more, setMore] = useState(false), [ask, then] = ASK[who], open = !list.length || more;
+  return html`<section class=${"card ending-card " + who} aria-label=${who === "student" ? "Students" : "Teachers and staff"}><h2>${ask}</h2><p class="hint gap">${then}</p>
+    ${list.map((x) => html`<${Ending} key=${x.id} x=${x} about=${[typeof x.matched === "number" ? `${plural(x.matched, "person", "people")} so far` : "", x.note].filter(Boolean).join(" · ")} onEdit=${onEdit} onDrop=${onDrop} />`)}
+    ${open ? html`<${Form} who=${who} onCancel=${list.length ? () => setMore(false) : null} onSaved=${(x) => { setMore(false); onSaved(x); }} onLost=${onLost} />` : html`<${Button} icon="plus" onClick=${() => setMore(true)}>Add another ending</${Button}>`}</section>`;
+}
+const Ending = ({ x, about, onEdit, onDrop }) => html`<div class="list-row ending"><div><b class="any">${x.numbers ? "Only numbers " : x.some ? "Some addresses " : ""}@${x.ending}</b>${about && html`<small class="any">${about}</small>`}</div>
+  ${onEdit && !(x.some && !x.numbers) && html`<${Button} aria-label=${`Change ${nameOf(x)}`} onClick=${() => onEdit(x)}>Change</${Button}>`}<${Button} aria-label=${`Remove ${nameOf(x)}`} onClick=${() => onDrop(x)}>Remove</${Button}></div>`;
 
-const goneAlready = (e) => { if (e.code !== "not_found") throw e; };       // a second try after a broken connection
-
-function Edit({ rule, rules, pilot, onClose, onDone, onLost }) {
-  const old = rule.id ? rule : null;
-  const [domain, setDomain] = useState(rule.domain || ""), [outcome, setOutcome] = useState(rule.outcome), [note, setNote] = useState(rule.note || ""), [kind, setKind] = useState(!rule.local_pattern ? "all" : rule.local_pattern === NUMBERS ? "numbers" : "own");
-  const [pattern, setPattern] = useState(rule.local_pattern || ""), [first, setFirst] = useState(String(rule.priority || 0)), [errors, setErrors] = useState({}), [warn, setWarn] = useState(null), [sure, setSure] = useState(false), alarm = useRef();
-  useEffect(() => { if (warn) alarm.current.scrollIntoView({ block: "end" }); }, [warn]);
+/** One ending, new or changed. For students it always asks about teachers: a new teacher there would become a student. */
+function Form({ who, old, onCancel, onSaved, onLost }) {
+  const [text, setText] = useState(old ? old.ending : ""), [shared, setShared] = useState(old ? (old.numbers ? "numbers" : "no") : ""), [error, setError] = useState(""), [all, setAll] = useState(""), [over, setOver] = useState(null), alarm = useRef(), student = who === "student";
+  useEffect(() => { if (over) alarm.current.scrollIntoView({ block: "nearest" }); }, [over]);
   // Somebody may paste a whole address: only its ending counts.
-  const ending = domain.trim().toLowerCase().replace(/^.*@/, "");
-  const touch = (f) => (v) => { f(v); setWarn(null); setSure(false); };
-  const body = bodyOf({ domain: ending, outcome, local_pattern: kind === "all" ? null : kind === "numbers" ? NUMBERS : pattern.trim(), priority: Number(first), note: note.trim() });
+  const ending = text.trim().toLowerCase().replace(/^.*@/, ""), numbers = shared === "numbers", touch = (f) => (v) => { f(v); setError(""); setAll(""); setOver(null); };
+  const save = async (sure) => {
+    setError(""); setAll("");
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(ending)) { setError("Write it like myschool.example, without the part before the @."); return; }
+    if (student && !shared) { setAll("Answer the question about teachers first."); return; }
+    if (student && shared === "yes" && !sure) { setOver({ own: false, teachers: 0, parents: 0, waiting: 0 }); return; }
+    const x = { ending, who, numbers: student && numbers, note: old ? old.note : "" };
+    try { onSaved(await act(`Save ${nameOf(x)}`, () => (old ? changeEnding(old.id, x, sure || numbers) : addEnding(x, sure || numbers))), old && old.id); }
+    catch (e) {
+      if (e.overlap) { setOver(e.overlap); return; }
+      if (e.field) { setError(e.field); return; }
+      if (old && e.code === "not_found") { onLost(e); setAll("Nothing was changed. This ending cannot be changed right now. Add the new ending first, then remove this one."); return; }
+      setAll(e.code === "sign_in_again" ? "You did not sign in again, so nothing was saved." : e.status === 0 ? "No answer came back, so we do not know if it was saved. Look at the list when you are online again." : sayError(e)); onLost(e);
+    }
+  };
+  const seen = over && [[over.teachers, "teacher"], [over.parents, "parent"], [over.waiting, "adult who waits for you", "adults who wait for you"]].filter(([n]) => n).map(([n, one, many]) => plural(n, one, many)).join(", ");
+  return html`<form class="ending-form" onSubmit=${(e) => { e.preventDefault(); e.currentTarget.querySelector(".btn.main").click(); }}>
+    <${Field} label=${student ? "After the @ for students" : "After the @ for teachers"} hint=${ASK[who][2]} value=${text} error=${error} onInput=${touch(setText)} autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="191" data-first=${old ? "1" : null} />
+    ${student && html`<div class="field"><span class="label">Do teachers use this ending too?</span><${Pick} label="Do teachers use this ending too?" options=${[["no", "No, only students"], ["yes", "Yes"], ["numbers", "Yes, but students have numbers"]]} value=${shared} onPick=${touch(setShared)} />
+      ${numbers && html`<p class="hint">Only addresses like 12345@${ending || "myschool.example"} become students. Everybody else there is asked who they are.</p>`}</div>`}
+    ${over && html`<div class="error box" role="alert" ref=${alarm}><p>${over.own ? "Your own address has this ending. " : ""}${seen ? `Already here with this ending: ${seen}. They keep their accounts. ` : ""}<b>Every new teacher with this ending would become a student.</b></p>
+      <p class="after">If students have only numbers before the @, pick “Yes, but students have numbers”. If not, set the role of new teachers first, under <a href=${here("people/before")}>Before they sign in</a>.</p></div>`}
+    ${all && html`<p class="error box" role="alert">${all}</p>`}
+    <div class="row end">${onCancel && html`<${Button} onClick=${onCancel}>Cancel</${Button}>`}${over ? html`<${Button} kind="danger" onClick=${() => save(true)}>Save it anyway</${Button}>` : html`<${Button} kind="main" onClick=${() => save(false)}>${old ? "Save" : student ? "Add student addresses" : "Add teacher addresses"}</${Button}>`}</div><${Sends} /></form>`;
+}
 
-  /** What this could do to people, said before it is saved. */
-  const dangers = async () => {
-    const list = [];
-    if (outcome !== "staff") {
-      const seen = (await desk.find({ domain: ending })).accounts.filter((a) => a.role === "teacher" || a.role === "parent").length;
-      if (outcome === "blocked") list.push(`Nobody new at ${ending} can sign up, teachers too.${seen ? ` The ${plural(seen, "adult")} we know there keep their accounts.` : ""}`);
-      else if (seen) list.push(`${plural(seen, "adult")} we know ${seen === 1 ? "uses" : "use"} an address at ${ending}. They keep their accounts, but every new teacher there would become a student. Before a new teacher signs in, set their role under People.`);
-    }
-    if (old && old.outcome === "student" && pilot && outcome !== "student" && !rules.some((r) => r !== old && r.outcome === "student")) list.push("This was your only student rule. After this change, no new student can sign in.");
-    return list;
-  };
-  const save = async () => {
-    const wrong = {};
-    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(ending)) wrong.domain = "Write it like school.example.";
-    if (kind === "own" && !pattern.trim()) wrong.local_pattern = "Type the pattern, or pick “All of them”.";
-    if (!/^-?\d+$/.test(first.trim())) wrong.priority = "Type a whole number.";
-    setErrors(wrong);
-    if (Object.keys(wrong).length) return;
-    let gone = false;
-    try {
-      if (!warn) { const list = await dangers(); if (list.length) { setWarn(list); return; } }
-      await act(`Save the rule for ${ending}`, async () => {
-        // The server cannot change a rule. The same address twice is refused, so there the old one must go first; otherwise it goes last.
-        const same = old && old.domain === ending && (old.local_pattern || "") === (body.local_pattern || "");
-        if (same) { await desk.dropRule(old.id).catch(goneAlready); gone = true; }
-        const { rule: made } = await desk.makeRule(body);
-        if (old && !same) await desk.dropRule(old.id).catch(goneAlready);
-        onDone(made, old && old.id);
-      });
-    } catch (e) {
-      if (gone) { try { await desk.makeRule(bodyOf(old)); gone = false; } catch { /* said below */ } }
-      if (e.fields) setErrors(e.fields);
-      else setErrors({ all: gone ? "The old rule is gone, and the new one was not saved. Press Save again now." : e.code === "sign_in_again" ? "You did not sign in again, so nothing was saved." : sayError(e) });
-      onLost();
-    }
-  };
-  return html`<${Dialog} title=${old ? "Edit the rule" : outcome === "student" && !rules.length ? "Your school's student rule" : "Add a rule"} onClose=${onClose} foot=${html`<${Button} onClick=${onClose}>Cancel</${Button}><${Button} kind="main" id="save-rule" disabled=${!!warn && !sure} onClick=${save}>${warn ? "Yes, save it" : "Save the rule"}</${Button}>`}>
-    <form onSubmit=${(e) => { e.preventDefault(); document.getElementById("save-rule").click(); }}><${Field} label="Addresses ending in" hint="The part after the @, like student.school.example" value=${domain} error=${errors.domain} onInput=${touch(setDomain)} autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="191" data-first="1" />
-      <div class="choices" role="radiogroup" aria-label="What they are">${Object.entries(WHAT).map(([v, [word, about]]) => html`<label key=${v} class=${"choice" + (outcome === v ? " on" : "")}><input type="radio" name="outcome" checked=${outcome === v} onChange=${() => touch(setOutcome)(v)} /><span><b>${word[0].toUpperCase() + word.slice(1)}</b><small>${about}</small></span></label>`)}</div>
-      <${Field} label="A note for yourself" value=${note} error=${errors.note} onInput=${setNote} maxlength="120" autocomplete="off" />
-      <details class="more" open=${kind !== "all" || first !== "0"}><summary>Only some of the addresses</summary><p class="hint gap">Use this when students and teachers share the same ending.</p>
-        <div class="field"><${Pick} label="Which addresses" options=${[["all", "All of them"], ["numbers", "Only numbers"], ["own", "My own pattern"]]} value=${kind} onPick=${touch(setKind)} />${kind === "numbers" && html`<p class="hint">Like 12345@${ending || "school.example"}. The other addresses follow your other rules.</p>`}</div>
-        ${kind === "own" && html`<${Field} label="Pattern for the part before the @" hint="A regular expression. Ask your helper if you are not sure." value=${pattern} error=${errors.local_pattern} onInput=${touch(setPattern)} maxlength="80" autocomplete="off" spellcheck="false" />`}
-        ${kind !== "own" && errors.local_pattern && html`<p class="error">${errors.local_pattern}</p>`}
-        <${Field} cls="short" label="Order" hint="If two rules fit, the higher number wins. 0 is fine." value=${first} error=${errors.priority} onInput=${touch(setFirst)} maxlength="4" autocomplete="off" /></details>
-      ${warn && html`<div class="error box" role="alert">${warn.map((w) => html`<p key=${w}>${w}</p>`)}</div><label class="tick" ref=${alarm}><input type="checkbox" checked=${sure} onChange=${(e) => setSure(e.currentTarget.checked)} /><span>I understand. Save it anyway.</span></label>`}
-      ${errors.all && html`<p class="error box" role="alert">${errors.all}</p>`}<${Sends} /></form></${Dialog}>`;
+/** Teachers who came in through an ending, without a yes from the owner: here they can be stopped. */
+function Joined({ any }) {
+  const of = useLoad(() => joinedAlone(), [any]), [ask, setAsk] = useState(null), r = of.data;
+  if (!r || (!any && !r.people.length)) return null;       // the server has no such list yet, or there is nothing to say
+  const set = (id, status) => of.put({ ...r, people: r.people.map((x) => (x.id === id ? { ...x, status } : x)) });
+  const turn = async (p, status) => { await act(`${status === "active" ? "Restore" : "Pause"} ${p.display_name}`, () => desk.change(p.id, { status })); set(p.id, status); };
+  const more = async () => { const next = await joinedAlone(r.next); of.put({ ...next, people: [...r.people, ...next.people] }); };
+  return html`<section class="card list joined"><h2>Joined automatically</h2><p class="hint gap">These people became teachers through your teacher ending. If you do not know somebody, pause the account.</p>
+    ${r.people.length ? r.people.map((p) => html`<div class="list-row" key=${p.id}><div><b class="any">${p.display_name}</b><small class="any">${p.email} · ${day(p.at)}</small></div>${p.status === "suspended" && html`<span class="pill bad">Paused</span>`}
+      <${Button} aria-label=${`${p.status === "suspended" ? "Restore" : "Pause"} ${p.display_name}`} onClick=${() => setAsk(p)}>${p.status === "suspended" ? "Restore" : "Pause"}</${Button}></div>`) : html`<p class="soft">Nobody yet.</p>`}
+    ${r.next && html`<div class="row center"><${Button} onClick=${() => more().catch((e) => { if (S.me) of.doubt(e); })}>Show more</${Button}></div>`}
+    ${ask && (ask.status === "suspended" ? html`<${Confirm} title="Restore this account?" yes="Restore" onClose=${() => setAsk(null)} onYes=${async () => { await turn(ask, "active"); said(`${ask.display_name} can sign in again.`); }}><${Who} a=${ask} /><p>They can sign in and make classes again.</p></${Confirm}>`
+      : html`<${Confirm} title="Pause this account?" yes="Pause" danger onClose=${() => setAsk(null)} onYes=${async () => { await turn(ask, "suspended"); said(`${ask.display_name} is paused.`, () => turn(ask, "active")); }}><${Who} a=${ask} /><p>They are signed out now on every computer, and cannot sign in until you restore the account. Nobody can join their classes meanwhile. Nothing is deleted.</p></${Confirm}>`)}</section>`;
 }

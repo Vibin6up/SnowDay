@@ -290,7 +290,9 @@ STORES = """(async()=>({local:{...localStorage},session:{...sessionStorage},cach
 def storage():
     print("\n== names on a projector, and what the browser keeps ==")
     with Page() as p:
-        p.sign_in("seed-teacher-1"); p.press("Pinecone Room"); p.sees("Acorn A."); p.press("Hide names"); p.wait("!document.body.innerText.includes('Acorn')")
+        p.sign_in("seed-teacher-1"); p.sees("Pinecone Room"); p.press("Your account"); time.sleep(.3)
+        link = p.ev("[].filter.call(document.querySelectorAll('a,button,[role=menuitem]'),e=>/owner/i.test((e.getAttribute('href')||'')+' '+e.textContent+' '+(e.getAttribute('aria-label')||''))).map(e=>e.textContent.trim())"); ok(not link and p.ev("!!document.querySelector('[role=menu]')"), f"a teacher sees no link to the owner's page, in the menus neither {link or ''}"); p.key("Escape")
+        p.press("Pinecone Room"); p.sees("Acorn A."); p.press("Hide names"); p.wait("!document.body.innerText.includes('Acorn')")
         ok("Acorn" not in p.ev("document.documentElement.outerHTML") and "Student 1" in p.text(), "“Hide names” takes them out of the page itself"); p.shot("hidden-1366.png")
         during = p.ev(STORES); ok(not re.search("Acorn|Badger|Pinecone|grade", json.dumps(during)), f"kept while signed in: {json.dumps(during)}")
         p.press("Names hidden"); p.sees("Acorn A."); p.press("Acorn A."); p.sees("Private: close")
