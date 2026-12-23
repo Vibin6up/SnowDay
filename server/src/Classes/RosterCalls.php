@@ -1,0 +1,176 @@
+<?php
+declare(strict_types=1);
+
+namespace SnowDay\Classes;
+
+use SnowDay\Auth\Names;
+use SnowDay\Core\{ApiError, Call, Db, Response};
+
+/**
+ * The children of a class. App has checked that {cid} is the caller's class and that {sid} is or was in it. "Was" is why every
+ * change here looks at the enrollment again under a lock: a child who moved away belongs to another teacher now.
+ */
+final class RosterCalls
+{
+    public static function list(Call $call): Response
+    {
+        $status = $call->request->query['status'] ?? 'active';
+        if (!in_array($status, ['active', 'pending', 'removed', 'left', 'all'], true)) {
+            throw ApiError::of('invalid', null, ['status' => 'Pick one of the choices.']);
+        }
+        return Response::json(['students' => self::rows($call->app->db, (int) $call->class['id'], $status === 'all' ? '' : 'AND e.status = ?', $status === 'all' ? [] : [$status])]);
+    }
+
+    /** Rename (D4), and the looks-like grade (D60). Question grades are P-08's. */
+    public static function change(Call $call): Response
+    {
+        $f = $call->fields();
+        foreach (array_diff(array_keys($call->body), ['display_name', 'appearance_grade']) as $other) {
+            $f->problem((string) $other, 'This cannot be changed here.');
+        }
+        $name = null;
+        if (array_key_exists('display_name', $call->body)) {
+            $name = Names::clean($f->text('display_name', 100)) ?? $f->problem('display_name', "Use letters, spaces, ' and - only, " . Names::MAX . ' at most, and no rude words.');
+        }
+        $setsLook = array_key_exists('appearance_grade', $call->body);
+        $look = $f->number('appearance_grade', 1, 5, false);        // null = as the class
+        $f->done();
+        return self::act($call, function (Db $db, int $classId, int $userId, string $status) use ($call, $name, $setsLook, $look): void {
+            if ($status !== 'active') {
+                throw ClassError::of('not_in_class');
+            }
+            $now = Work::now();
+            if ($name !== null) {
+                $db->run("UPDATE users SET display_name = ?, name_source = 'teacher' WHERE id = ?", [$name, $userId]);
+                Work::audit($call, 'student.renamed', $classId, 'user', $userId);
+            }
+            if ($setsLook) {
+                $by = $call->caller->userId;
+                $db->run('INSERT INTO student_settings (class_id, user_id, appearance_grade, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)
+                    ON DUPLICATE KEY UPDATE appearance_grade = ?, rev = rev + 1, updated_by = ?, updated_at = ?', [$classId, $userId, $look, $by, $now, $look, $by, $now]);
+                Work::audit($call, 'student.look_grade', $classId, 'user', $userId, ['grade' => $look]);
+            }
+        });
+    }
+
+    /** Let in a child who asked, or take back one who left or was removed. */
+    public static function admit(Call $call): Response
+    {
+        return self::act($call, function (Db $db, int $classId, int $userId, string $status, array $class, array $user) use ($call): void {
+            if ($status === 'active') {
+                return;
+            }
+            if ($user['status'] === 'deleted') {
+                throw ApiError::of('not_found');
+            }
+            $now = Enrollments::current($db, $userId);
+            if ($now !== null && $status === 'removed') {
+                // The child is somebody else's. This only lifts the block: the class code works for them again.
+                $db->run("UPDATE enrollments SET status = 'left' WHERE class_id = ? AND user_id = ?", [$classId, $userId]);
+                Work::audit($call, 'student.unblocked', $classId, 'user', $userId);
+                return;
+            }
+            // Only a child who typed this class's code, and said yes to the move, may be taken out of another class.
+            if ($now !== null && $status !== 'pending') {
+                throw ClassError::of('in_another_class');
+            }
+            if (Enrollments::isFull($db, $class)) {
+                throw ClassError::of('class_full');
+            }
+            $from = Enrollments::enter($db, $classId, $userId, $call->caller->userId);
+            Work::audit($call, 'student.admitted', $classId, 'user', $userId, $from === null ? [] : ['from_class' => $from]);
+            if ($from !== null) {
+                Work::audit($call, 'class.moved_out', $from, 'user', $userId);
+            }
+        });
+    }
+
+    /** Out of the class, or "no" to a request. The code does not work for this child until the teacher admits them. */
+    public static function remove(Call $call): Response
+    {
+        return self::act($call, function (Db $db, int $classId, int $userId, string $status) use ($call): void {
+            if ($status === 'removed') {
+                return;
+            }
+            if ($status === 'left') {
+                throw ClassError::of('not_in_class');
+            }
+            Enrollments::end($db, $classId, $userId, 'removed', 'teacher_removed', $call->caller->userId);
+            Work::audit($call, 'student.removed', $classId, 'user', $userId);
+        });
+    }
+
+    /** To another class of the same teacher. The answer is the child's row in the new class. */
+    public static function move(Call $call): Response
+    {
+        $f = $call->fields();
+        $to = $f->text('to_class', 64);
+        $f->done();
+        // An id from a body: same check as for one in an address, and only plain letters may reach the database.
+        $target = preg_match('/^[A-Za-z0-9_-]+$/D', $to) ? $call->app->guard->classStaff($call->caller, $to, 'edit') : throw ApiError::of('not_found');
+        $fromId = (int) $call->class['id'];
+        $toId = (int) $target['id'];
+        $userId = (int) $call->student['id'];
+        if ($toId === $fromId) {
+            throw ApiError::of('invalid', null, ['to_class' => 'The student is in this class already.']);
+        }
+        Work::run($call->app->db, function (Db $db) use ($call, $fromId, $toId, $userId): void {
+            $ids = [$fromId, $toId];
+            sort($ids);
+            $class = [];
+            foreach ($ids as $id) {
+                $class[$id] = Work::lockActive($db, $id);
+            }
+            Work::lockUser($db, $userId);
+            if ((Enrollments::find($db, $fromId, $userId)['status'] ?? '') !== 'active') {
+                throw ClassError::of('not_in_class');
+            }
+            if (Enrollments::isFull($db, $class[$toId])) {
+                throw ClassError::of('class_full');
+            }
+            Enrollments::enter($db, $toId, $userId, $call->caller->userId);
+            Work::audit($call, 'student.moved', $toId, 'user', $userId, ['from_class' => $fromId]);
+            Work::audit($call, 'class.moved_out', $fromId, 'user', $userId);
+        });
+        return Response::json(['student' => self::row($call->app->db, $toId, $userId)]);
+    }
+
+    /** Locks the class and the child, reads the enrollment as it is now, runs $work and answers with the child's row. */
+    private static function act(Call $call, callable $work): Response
+    {
+        $classId = (int) $call->class['id'];
+        $userId = (int) $call->student['id'];
+        Work::run($call->app->db, function (Db $db) use ($classId, $userId, $work): void {
+            $class = Work::lockActive($db, $classId);
+            $user = Work::lockUser($db, $userId);
+            $status = Enrollments::find($db, $classId, $userId)['status'] ?? throw ApiError::of('not_found');
+            $work($db, $classId, $userId, $status, $class, $user);
+        });
+        return Response::json(['student' => self::row($call->app->db, $classId, $userId)]);
+    }
+
+    private static function row(Db $db, int $classId, int $userId): array
+    {
+        return self::rows($db, $classId, 'AND e.user_id = ?', [$userId])[0] ?? throw ApiError::of('not_found');
+    }
+
+    /** Coins, last day and grades only for children who are in the class now: the rest is not this teacher's to see. */
+    private static function rows(Db $db, int $classId, string $where, array $values): array
+    {
+        $rows = $db->all("SELECT u.public_id, u.display_name, u.name_source, u.auth_type, u.last_active_day, e.status, e.joined_at, e.ended_at, e.end_reason, w.balance,
+            c.appearance_grade AS c_look, c.q_grade_math AS c_math, c.q_grade_ela AS c_ela, c.subject_mode AS c_mode,
+            s.appearance_grade, s.q_grade_math, s.q_grade_ela, s.subject_mode
+            FROM enrollments e JOIN users u ON u.id = e.user_id JOIN class_settings c ON c.class_id = e.class_id
+            LEFT JOIN student_settings s ON s.class_id = e.class_id AND s.user_id = e.user_id LEFT JOIN wallets w ON w.user_id = e.user_id
+            WHERE e.class_id = ? AND u.status <> 'deleted' $where ORDER BY u.display_name, u.id", [$classId, ...$values]);
+        return array_map(function (array $r): array {
+            $in = $r['status'] === 'active';
+            return ['id' => $r['public_id'], 'display_name' => $r['display_name'], 'name_made_up' => $r['name_source'] === 'auto', 'login' => $r['auth_type'],
+                'status' => $r['status'], 'joined_at' => Work::ms($r['joined_at']), 'ended_at' => Work::ms($r['ended_at']), 'end_reason' => $r['end_reason'],
+                'last_active_day' => $in ? $r['last_active_day'] : null, 'coins' => $in ? (int) $r['balance'] : null,
+                'appearance_grade' => $in ? $r['appearance_grade'] ?? $r['c_look'] : null,
+                'q_grade' => $in ? ['math' => $r['q_grade_math'] ?? $r['c_math'], 'ela' => $r['q_grade_ela'] ?? $r['c_ela']] : null,
+                'overrides' => $in ? array_values(array_filter(['appearance_grade', 'q_grade_math', 'q_grade_ela', 'subject_mode'], fn ($k) => $r[$k] !== null)) : []];
+        }, $rows);
+    }
+}

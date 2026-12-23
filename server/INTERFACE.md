@@ -46,6 +46,21 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `POST /auth/logout` | any | `{}` | `204`. The page then also calls Google's `disableAutoSelect()` |
 | `POST /auth/logout-all` | any | `{}` | `204`; ends the sessions on every device |
 | `GET /me` | any | | `{user: {id, role, approval, display_name, needs_code, email?}, notice, class: {id, name} or null, csrf, session: {expires_at, idle_expires_at, elevated_until}, flags}` |
+| `POST /me/class/join` | any | `{code, confirm_move?, i_am_student?}` | `200 {state: "joined", class: {id, name, room_number}, config_rev, needs_house}` or `202 {state: "waiting", class}`. See "Classes" |
+| `PATCH /me` | student | `{grade}`, 1 to 5: the one grade question of a child with no class | As `GET /me`. `409 grade_locked` once it was answered or after any class, `403 needs_class_code` |
+| `GET /teacher/classes` | teacher, parent, owner | | `{classes: [class], may_create, limit, used}`. An adult who waits for approval gets `may_create: false` and no classes. Archived classes are in the list |
+| `POST /teacher/classes` | approved | `{name, grade}` and anything `PATCH` takes | `201` the class. `409 class_limit_reached` |
+| `GET /teacher/classes/{cid}` | class staff | | The class and `turned_away: {wrong_school, class_full}`: children in the last 30 days |
+| `PATCH /teacher/classes/{cid}` | class, not a viewer | Any of the fields marked * below | The class |
+| `POST /teacher/classes/{cid}/regenerate-code` | class, not a viewer | `{}` | `{code}`. The old code stops at once; nobody leaves |
+| `POST /teacher/classes/{cid}/archive` | class owner | `{}` | The class, now without a code or children |
+| `POST /teacher/classes/{cid}/restore` | class owner | `{}` | The class with a new code. `409 restore_window_passed`, `class_limit_reached` |
+| `DELETE /teacher/classes/{cid}` | class owner | `{confirm}`: the class name, typed exactly | `202 {deleted: true, finished}`; for good. `409 archive_first` |
+| `GET /teacher/classes/{cid}/students` | class staff | `?status=active` (default), `pending`, `removed`, `left`, `all` | `{students: [student]}` |
+| `PATCH /teacher/classes/{cid}/students/{sid}` | class, not a viewer | `{display_name?, appearance_grade?}`; grade `null` = as the class | `{student}`. `409 not_in_class` |
+| `POST /teacher/classes/{cid}/students/{sid}/admit` | class, not a viewer | `{}` | `{student}`. `409 class_full`, `in_another_class` |
+| `POST /teacher/classes/{cid}/students/{sid}/remove` | class, not a viewer | `{}` | `{student}`. Also the "no" to a request. `409 not_in_class` |
+| `POST /teacher/classes/{cid}/students/{sid}/move` | class, not a viewer | `{to_class}`, another class of the caller | `{student}`, as in the new class. `409 class_full`, `not_in_class` |
 | `POST /auth/test` | none | `{google_id, keep?}`, such as `seed-teacher-1` | As a sign-in. **Local copy only**: elsewhere the address does not exist. See below |
 
 ## Signing in
@@ -105,10 +120,10 @@ longer than 12 hours.
 
 ### For the packages that build on this
 - Another way to sign in (P-07): check the person, then `return SignIn::finish($call, ['id' => ..., 'role' => ...])`.
-- Names typed by a teacher (P-06, P-07): `Names::clean($text)` gives the tidy name, or null when it may not be used.
+- Names typed by a teacher (P-07): `Names::clean($text)` gives the tidy name, or null when it may not be used.
 - Finding an account or presetting a role by an address (P-16): `Identity::fingerprintOf($email, $config)`; a preset stores no address. A
   changed role ends that account's sessions by itself. `CookieSessions::revokeAll($userId)` ends them at once.
-- A child who tapped "teacher" (P-06, P-16): `Accounts::becomeStudent()` changes the role and deletes the address.
+- A child who tapped "teacher" (P-16; `POST /me/class/join` does it already): `Accounts::becomeStudent()` changes the role and deletes the address.
 - Nightly job (P-15): delete adults still `pending`, with no class, after 30 days. **Until it exists their addresses stay.** Also remove `app_kv` rows `nonce.%` older than 10 minutes and ended `sessions`. Sign-ins already clear some.
 
 ### Signing in on a local copy
@@ -118,3 +133,42 @@ fetch('/api/v1/auth/test', {method: 'POST', headers: {'Content-Type': 'applicati
 ```
 `seed-owner`, `seed-teacher-1` to `-3` and `seed-student-001` to `-150` work. The tests for Google's own way bring a pretend Google:
 `server/tests/auth/helpers.php`.
+
+## Classes
+**class**: `{id, name*, grade*, room_number*, status: "active"/"archived", my_role: "owner"/"coteacher"/"viewer", code, students, waiting, school, join_mode*, domain_lock*,
+login_mode*, max_students*, student_session_days*, lots_per_neighborhood*, presence_cap*, move_cooldown_min*, allow_guest*, keep_next_year*, tz*, school_year,
+created_at, archived_at, restore_until}`. `PATCH` changes the ones marked *; any other name is refused (`invalid`).
+- `name`: 40 letters, numbers, spaces and `. ' - &`, through the name filter. `room_number`: up to 8 letters and numbers, or null (the sign says "Room 12 Lodge", D24).
+- `code` is shown as `KTM-4R7`, null when archived. The page makes the link itself: `/?join=KTM-4R7`.
+- `join_mode`: `open`, `approve` (children wait for a yes), `locked`. `domain_lock`: `org` (only `school`, the teacher's Google school) or `any`. It starts as
+  `org`, or as `any` for parents and for a Google account without a school. A school name and one inside it are the same school: `student.school.example` and `school.example`.
+- `max_students` 1 to 60 (40), `lots_per_neighborhood` 1 to 30 (D15), `presence_cap` 1 to 30, `move_cooldown_min` 0 to 1440, `student_session_days` 0 to 30 (0 = one school day).
+- A new `grade` moves the class's three grades with it, except one that was set apart. Children's own settings stay.
+- `restore_until` is a day, `2027-01-31`: 30 days after archiving. Restoring brings back the children who are in no other class.
+
+**student**: `{id, display_name, name_made_up, login: "google"/"roster", status, joined_at, ended_at, end_reason, last_active_day, coins, appearance_grade, q_grade: {math, ela}, overrides}`.
+`name_made_up`: Google gave no usable name, so the teacher should type one. `overrides` lists what is set for this child alone. For a child who is not `active` here, coins,
+last day and grades are null: they are not this teacher's any more, or not yet. No email, ever.
+
+### Entering a code
+Send what was typed; capitals, spaces and the dash do not matter. The signs are `C D F H J K M N P R T V W X 2 3 4 6 7 9`.
+
+| Reply | When |
+|---|---|
+| `200 joined` | In, also when the child was in already. `needs_house`: neighborhoods are on, offer a lot |
+| `202 waiting` | The teacher must say yes. The child plays on as before, in the old class if there is one |
+| `404 code_not_found` | Wrong, archived, deleted, or the teacher is paused: the same reply for all |
+| `403 wrong_school`, `409 class_full`, `403 joining_locked` | As they say |
+| `403 removed` | The teacher took this child out, or said no |
+| `409 confirm_move` | The child is in another class (D11). `error.fields` has the two names, `{from, to}`. Ask, then send again with `confirm_move: true`. Also asked before waiting |
+| `403 not_a_student` | A grown-up's account. While its `approval` is `pending`, offer "I'm a student, I have a class code" and send `i_am_student: true`: the account becomes a student's, its address is deleted, and the reply also has `me` with a new `csrf`. In the pilot only for a school with a `student` rule (`domain_blocked`) |
+| `429 slow_down` | Five wrong codes in 15 minutes or 20 in a day, per account; or a fourth move in a day. Right codes do not count |
+
+Joining gives the child the class's grades. The child is never told one, and `PATCH /me` is closed from then on, also after leaving. A teacher's `appearance_grade` for one
+child holds until that child comes in by code again (D60).
+
+### For the packages that build on this
+- Whoever puts a child in a class or takes one out (P-07, P-17, P-19) does it with `Enrollments::enter()` and `end()` inside `Work::run()`, which says in what order to lock.
+- `Classes\Purge::run($db, $classId, $seconds)` deletes a class marked `deleted` and can be stopped and started. The nightly job (P-15) calls it for every class still marked so,
+  and marks archived ones whose `purge_after` has passed.
+- A teacher's question grades and other settings per child are P-08's, at addresses of their own.
