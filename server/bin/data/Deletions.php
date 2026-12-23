@@ -65,9 +65,16 @@ final class Deletions
         }
     }
 
-    private static function write(string $kind, int $id, string $publicId, string $made, int $now): void
+    /** Kind "agreement": nobody was deleted, a parent took an agreement for this child back (TakenBack). */
+    public static function takenBack(int $child, string $publicId, string $made, int $parent, int $at): void
     {
-        $line = json_encode(['at' => gmdate('Y-m-d H:i:s', $now), 'kind' => $kind, 'id' => $id, 'made' => $made, 'mark' => hash('sha256', $publicId)]);
+        self::write('agreement', $child, $publicId, $made, $at, ['parent' => $parent]);
+    }
+
+    /** @param array<string,int> $more */
+    private static function write(string $kind, int $id, string $publicId, string $made, int $now, array $more = []): void
+    {
+        $line = json_encode(['at' => gmdate('Y-m-d H:i:s', $now), 'kind' => $kind, 'id' => $id, 'made' => $made, 'mark' => hash('sha256', $publicId)] + $more);
         $new = !is_file(self::file());
         if (@file_put_contents(self::file(), "$line\n", FILE_APPEND | LOCK_EX) === false) {
             throw new NoteError('Cannot write ' . self::file() . ', so nothing was deleted.');
@@ -93,7 +100,7 @@ final class Deletions
                 throw new NoteError('Line ' . ($n + 1) . ' of the deletion list cannot be read. Ask the developer; nothing was done.');
             }
             if ($one['kind'] === 'kept') {
-                $all = array_filter($all, fn (array $was): bool => [$was['id'], $was['mark']] !== [$one['id'], $one['mark']]);
+                $all = array_filter($all, fn (array $was): bool => $was['kind'] === 'agreement' || [$was['id'], $was['mark']] !== [$one['id'], $one['mark']]);
                 continue;
             }
             $all[] = $one;

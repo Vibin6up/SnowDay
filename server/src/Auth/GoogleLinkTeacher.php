@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Auth;
 
-use SnowDay\Classes\{ClassError, Enrollments, Work};
+use SnowDay\Classes\{Agreement, ClassError, Enrollments, Work};
 use SnowDay\Core\{ApiError, Call, Db, Response};
 
 /**
@@ -23,7 +23,7 @@ final class GoogleLinkTeacher
         $rows = $call->app->db->all("SELECT u.public_id AS child, u.display_name, u.google_sub IS NOT NULL AS google, r.pin_pictures IS NOT NULL AS pictures, l.*
             FROM enrollments e JOIN users u ON u.id = e.user_id LEFT JOIN roster_credentials r ON r.user_id = u.id
             LEFT JOIN google_links l ON l.user_id = u.id AND (l.state = 'linked' OR " . self::WAITS . ")
-            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student' ORDER BY u.display_name, u.id", [Work::now(), $call->class['id']]);
+            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student' AND NOT " . Agreement::BLOCKED . ' ORDER BY u.display_name, u.id', [Work::now(), $call->class['id']]);
         $class = $call->app->db->one('SELECT login_mode, flags_json FROM classes WHERE id = ?', [$call->class['id']]);
         return Response::json(['picture_login' => Roster::isOn($call->app, $class), 'students' => array_map(function (array $r) use ($call): array {
             return ['id' => $r['child'], 'display_name' => $r['display_name'], 'google' => (bool) $r['google'], 'pictures' => (bool) $r['pictures'],
@@ -133,6 +133,10 @@ final class GoogleLinkTeacher
                 $db->run('DELETE FROM google_links WHERE user_id = ?', [$childId]);
                 GoogleLink::audit($call, 'google_link.refused', (int) $classId, $childId);
                 return null;
+            }
+            // Asked in a school class, and the child is in a family class by now: also not with the site owner's yes.
+            if (Enrollments::isFamily($db, (int) $classId)) {
+                throw GoogleLinkError::of('family_class');
             }
             if ($user['google_sub'] !== null) {
                 throw GoogleLinkError::of('has_google');

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Auth;
 
+use SnowDay\Classes\Agreement;
 use SnowDay\Core\{ApiError, Caller, Db, PrivateConfig, Request, Sessions};
 
 /**
@@ -41,7 +42,7 @@ final class CookieSessions implements Sessions
             return null;
         }
         $row = $this->db->one('SELECT s.id, s.user_id, s.kind, s.csrf_secret, s.pre_claims, s.last_seen_at, s.idle_expires_at, s.abs_expires_at,
-            s.elevated_until, s.revoked_at, u.role, u.approval, u.status FROM sessions s LEFT JOIN users u ON u.id = s.user_id
+            s.elevated_until, s.revoked_at, u.role, u.approval, u.status, (u.role = \'student\' AND ' . Agreement::BLOCKED . ') AS blocked FROM sessions s LEFT JOIN users u ON u.id = s.user_id
             WHERE s.token_hash = ?', [self::hash($token)]);
         $now = time();
         if ($row === null || $row['revoked_at'] !== null || self::unix($row['idle_expires_at']) <= $now || self::unix($row['abs_expires_at']) <= $now) {
@@ -53,6 +54,10 @@ final class CookieSessions implements Sessions
         }
         // A role that changed since then needs a new sign-in: the old session has the other kind's lifetime.
         if ($row['status'] !== 'active' || $row['kind'] !== self::kind($row['role'])) {
+            return null;
+        }
+        // In a class at home without the parent's agreement (PLAT-80): not taken back, but dead until there is one.
+        if ($row['blocked']) {
             return null;
         }
         $this->touch($row, $now);
