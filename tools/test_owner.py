@@ -18,12 +18,12 @@ from test_teach import FIND, SIZES, SITE, Person, ok, sql
 ROOT, bad = shot.ROOT, T.bad
 T.OUT = os.path.join(ROOT, "shots/review/P-16")
 FOR_OWNER = os.path.join(ROOT, "shots/review/P-16-for-owner")
-HERE = "/teach/owner/index.html"               # the local web server has no page at "/teach/owner/" (asked of server/dev-router.php)
+HERE = "/teach/owner/"
 SAME = "That code did not work. Check it, or wait for approval."
 
 # ---------- the address bar ----------
 # Every address the page ever had, read after each step. A name or an address there would stay in the browser's history.
-BAR, FINE = set(), re.compile(re.escape(SITE + HERE) + r"(\?blank)?(#/(codes|people(/(before|teacher|parent|student))?|school|site)?)?$")
+BAR, FINE = set(), re.compile(re.escape(SITE + HERE) + r"(index\.html)?(\?blank)?(#/(codes|people(/(before|teacher|parent|student))?|school|site)?)?$")
 RECORD = "(function(){window.__bar=[];['pushState','replaceState'].forEach(function(k){var f=history[k];history[k]=function(){var r=f.apply(this,arguments);__bar.push(location.href);return r}});addEventListener('hashchange',function(e){__bar.push(e.oldURL,e.newURL)})})()"
 class Page(T.Page):
     def look(self):
@@ -40,26 +40,9 @@ class Page(T.Page):
         super().close()
 OWNER_LINK = """[].filter.call(document.querySelectorAll('a,button,[role=menuitem]'),e=>/owner/i.test((e.getAttribute('href')||'')+' '+e.textContent+' '+(e.getAttribute('aria-label')||''))).map(e=>e.textContent.trim())"""
 
-# ---------- calls the server may not have yet ----------
-# A stand-in for plan/P-16-owner-server-contract.md, in the browser of the test only. NAMES is read from the page's own owner-contract.js,
-# so a name that changes there changes here. With the real calls on the server the stand-in is not used.
-STUB = """(function(){var real=window.fetch,X=window.__x={sent:[],n:100,rules:[],fail:0,seen:{'myschool.example':[0,2,1,1,0,0],'staff.myschool.example':[1,3,0,0,1,0],'mixed.myschool.example':[0,0,0,0,0,4]},flags:{student_signup:'pilot',parent_approval:'off',earn_rate:1,teacher_gift_week:140,student_gift_week:2},
- joined:[['Nell B.','nell',0],['Omar T.','omar',1]].map(function(x){return {name:x[0],email:x[1]+'@staff.myschool.example',at:Date.now()-x[2]*864e5,status:'active',role:'teacher',ending:'staff.myschool.example',id:'join'+x[1]}})};
- function put(o,path,v){var k=path.split('.'),l=k.pop();k.forEach(function(x){o=o[x]=o[x]||{}});o[l]=v} function say(s,b){return Promise.resolve(new Response(b===null?null:JSON.stringify(b),{status:s}))}
- window.fetch=function(u,o){var p=String(u).replace(/^.*api.v1/,''),m=(o&&o.method)||'GET',b=o&&o.body?JSON.parse(o.body):{};if(!p.startsWith('/owner/'))return real(u,o);
- return import('/teach/js/owner-contract.js').then(function(c){var N=c.NAMES,E=N.ending,r,i;function bad(s,e){return say(s,{error:e})} if(m!=='GET')X.sent.push([m,p,JSON.parse(JSON.stringify(b))]);
-  if(X.fail&&m!=='GET'){X.fail--;return Promise.reject(new TypeError('gone'))}
-  if(p===N.summary.path){r={};put(r,N.summary.students,412);put(r,N.summary.teachers,9);put(r,N.summary.parents,3);put(r,N.summary.today,57);put(r,N.summary.classes,14);return say(200,r)}
-  if(p===N.refused.path){r=['expired','unknown'].map(function(w,i){var x={};put(x,N.refused.at,Date.now()-36e5*(i+1));put(x,N.refused.why,w);put(x,N.refused.id,'u'+i);put(x,N.refused.name,['Vera M.','Hugo D.'][i]);return x});i={};put(i,N.refused.list,r);return say(200,i)}
-  if(p.startsWith(N.joined.path)){r={};put(r,N.joined.list,X.joined.map(function(j){var x={};['id','name','email','at','status','role','ending'].forEach(function(k){put(x,N.joined[k],j[k])});return x}));put(r,N.joined.next,null);return say(200,r)}
-  if((i=X.joined.find(function(j){return p==='/owner/users/'+j.id}))&&m==='PATCH'){i.status=b.status;return say(200,{account:{},classes:[]})}
-  if(p==='/owner/flags'){if(m==='PUT'){if(b.earn_rate>2)return bad(422,{code:'invalid',message:'x',fields:{earn_rate:'Too much.'}});Object.assign(X.flags,b)}r={};put(r,N.flags.list,X.flags);i={earn_rate:{},teacher_gift_week:{},student_gift_week:{},parent_approval:['off','on'],student_signup:['pilot','open']};
-   [['earn_rate',.5,2,.05],['teacher_gift_week',0,150,1],['student_gift_week',0,2,1]].forEach(function(x){put(i[x[0]],N.flags.min,x[1]);put(i[x[0]],N.flags.max,x[2]);put(i[x[0]],N.flags.step,x[3])});put(r,N.flags.allowed,i);return say(200,r)}
-  if(p.startsWith('/owner/domain-rules')){i=X.rules.findIndex(function(x){return p.endsWith('/'+x.id)});if(m==='GET')return say(200,{rules:X.rules});if(m==='DELETE'){X.rules.splice(i,1);return say(204,null)}
-   var d=b[E.ending],c4=X.seen[d]||[0,0,0,0,0,0],st=b[E.who]==='student',hit=st?c4[0]+c4[1]+c4[2]+c4[3]+c4[4]:b[E.who]==='staff_approved'&&c4[5];if(b[E.part]!=='\\\\d+'&&hit&&!b[E.confirm]){r={code:st?N.overlap.adults:N.overlap.students,message:'x'};['own','teacher','parent','waiting','denied','student'].forEach(function(k,i){put(r,N.overlap[k],c4[i])});return bad(409,r)}
-   delete b[E.confirm];r=Object.assign({id:String(++X.n),note:null,priority:0},i>=0?X.rules[i]:{},b);put(r,E.students,i>=0?5:0);put(r,E.teachers,7);if(i>=0)X.rules[i]=r;else X.rules.push(r);return say(m==='POST'?201:200,{rule:r})}
-  return real(u,o)})}})()"""
-def stub(p): p.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": STUB})
+# The answer gets lost on the way back: the server has done it, the page is never told. For the next call that changes something.
+LOSE = "window.__f=window.__f||window.fetch,window.__lose=1,window.fetch=function(u,o){var go=__f(u,o);if(!window.__lose||!o||o.method==='GET')return go;__lose=0;return go.then(function(){throw new TypeError('gone')})},1"
+SENT = "window.__s=window.__s||window.fetch,window.__sent=[],window.fetch=function(u,o){if(o&&o.method!=='GET')__sent.push([o.method,String(u).replace(/^.*api.v1/,''),JSON.parse(o.body||'{}')]);return __s(u,o)},1"
 
 # ---------- the server side ----------
 ARRIVE = r"""require getenv('SD_ROOT') . '/server/tests/auth/helpers.php';
@@ -91,6 +74,15 @@ def uid(who): return row(f"SELECT public_id FROM users WHERE google_sub = 'seed-
 def flag(name, v): subprocess.run(["php", os.path.join(ROOT, "server/bin/flags.php"), name, v], env=dict(os.environ, SNOWDAY_CONFIG=os.path.join(T.HOME, "config.php")), check=True, stdout=subprocess.DEVNULL)
 OWNER = "(SELECT id FROM users WHERE google_sub = 'seed-owner')"
 def stale(): sql(f"UPDATE sessions SET elevated_until = NULL WHERE user_id = {OWNER};")     # as if 10 minutes had passed
+class Owner:
+    """The owner through the API, signed in once: the server keeps ten sessions of one account, and the page needs its own."""
+    who = None
+    def __call__(self, *a):
+        try: return (self.who or self.new())(*a)
+        except RuntimeError as e:
+            if "sign_in_again" not in str(e) and "not_signed_in" not in str(e): raise
+            return self.new()(*a)
+    def new(self): self.who = Person("seed-owner"); return self.who
 def clean():
     mine = "(SELECT id FROM users WHERE google_sub LIKE 'seed-p16-%')"
     sql(f"DELETE FROM classes WHERE owner_user_id IN {mine}; DELETE FROM users WHERE google_sub LIKE 'seed-p16-%'; DELETE FROM teacher_codes; DELETE FROM role_preassignments; DELETE FROM domain_rules; DELETE FROM rate_limits;")
@@ -219,6 +211,7 @@ def people():
 FORBIDDEN = re.compile(r"(?i)\b(domain|rules?|regular expression|fingerprint|fence|pattern|flags\.php|whitelist)\b")
 def plain(p, what): said = p.ev("document.body.innerText"); found = sorted(set(m[0] for m in FORBIDDEN.finditer(said))); ok(not found, f"{what}: plain words {found or ''}")
 def add_students(p, ending, shared="No, only students"):
+    p.wait("document.querySelector('.ending-card.student')")
     if not p.ev("[].some.call(document.querySelectorAll('.ending-card.student input'),e=>e.type==='text')"): p.press("Add another ending")
     p.fill("After the @ for students", ending)
     if shared: p.pick("Do teachers use this ending too?", shared)
@@ -239,37 +232,51 @@ def school():
         ok(role_of(arrive("77001", "Num Ber", None, "myschool.example")) == ("student", "none"), "a number there is a student"); ok(arrive("ula", "Ula Fern", None, "myschool.example").get("state") == "needs_role", "and a name there is asked")
         p.press("Remove numbers@myschool.example"); p.press("Remove it"); p.sees("is removed"); p.press("Undo"); ok(p.sees("Only numbers @myschool.example"), "removed, and back with undo"); p.press("Remove numbers@myschool.example"); p.press("Remove it"); gone(p, "Only numbers")
         p.press("Remove @student.myschool.example"); ok(p.sees("Without it, no new student can sign in"), "removing the last student ending warns"); time.sleep(.2); p.shot("school-remove-1366.png"); p.press("Cancel")
-        if STAND_IN:
-            p.fill("After the @ for teachers", "staff.myschool.example"); p.press("Add teacher addresses"); ok(p.sees("Until then, send your teachers a code"), "teachers' endings are not on this server yet: said, not hidden behind an error"); ok("Joined automatically" not in p.text(), "and no empty list for them")
-            p.press("Change @student.myschool.example"); p.ev("document.querySelector('dialog[open] input').select()"); p.type("students.myschool.example"); p.press("Save"); ok(p.sees("Nothing was changed"), "nor can an ending be changed: the old one stays"); p.press("Cancel"); ok([r["domain"] for r in Person("seed-owner")("GET", "/owner/domain-rules")["rules"]] == ["student.myschool.example"], "on the server too")
         p.press("Open to every school"); p.sees("Open sign-up to every school?"); time.sleep(.2); p.shot("school-fence-1366.png"); p.press("Open to every school"); ok(p.sees("Who may sign up now: every school") and Person("seed-owner")("GET", "/owner/flags")["flags"]["student_signup"] == "open", "sign-up opens"); p.press("Undo"); ok(p.sees("only my school"), "and closes with undo")
         goto(p, "site", "Earning speed"); t = p.text(); ok("homeschool class" in t and "Ask the person who looks after your server" in t, "site settings: what each means, and who can change what this page cannot"); plain(p, "site settings"); time.sleep(.3); p.shot("site-1366.png")
         ok(not (e := p.quiet(("404", "409", "422"))), f"no console errors {e or ''}")
 
 def contract():
-    print("\n== the newer calls" + (" (a stand-in for the server) ==" if STAND_IN else ", against the server =="))
-    if not STAND_IN: print("      the server has them: this part, which plays its own server, is only for the page's side")
-    clean()
-    with Page(path=HERE + "?blank") as p:
-        stub(p); p.restart("seed-owner", HERE); ok(p.sees("412") and p.ev("[].map.call(document.querySelectorAll('.number'),e=>e.textContent)") == ["9teachers", "3parents", "412students", "14classes", "57students signed in today"], "the numbers come from one call")
+    print("\n== endings that meet people and each other, teachers who waited, switches ==")
+    clean(); me = Owner()
+    for who, name, says in (("ada", "Ada Reed", "teacher"), ("ben", "Ben Ross", "teacher"), ("wes", "Wes Hart", "teacher"), ("mia", "Mia Dunn", "teacher"), ("ron", "Ron Pike", "teacher"), ("pia", "Pia Lund", "parent"), ("dee", "Dee Nash", "teacher")): arrive(who, name, says, "myschool.example")
+    for who in ("ada", "ben"): me("POST", f"/owner/pending/{uid(who)}/approve")
+    me("POST", f"/owner/pending/{uid('dee')}/deny"); rules = lambda: me("GET", "/owner/domain-rules")["rules"]
+    with owner_page() as p:
+        n = me("GET", "/owner/summary"); p.wait("document.querySelector('.numbers')"); shown = p.ev("[].map.call(document.querySelectorAll('.number b'),e=>+e.textContent)")
+        ok(shown == [n["people"]["teachers"], n["people"]["parents"], n["people"]["students"], n["classes"]["active"], n["signed_in_today"]["students"]], f"the numbers are the server's: {shown}")
         ok(not p.ev("performance.getEntriesByType('resource').some(e=>/users.find/.test(e.name))"), "and nobody's record is fetched for them")
-        goto(p, "school", "What comes after"); add_students(p, "myschool.example"); ok(p.sees("Already here with this ending: 2 teachers, 1 parent, 1 adult who waits for you"), "“only students”, but the server knows adults there: it says how many"); time.sleep(.3); p.shot("contract-overlap-1366.png")
-        sent = p.ev("__x.sent"); ok(len(sent) == 1 and "confirm" not in sent[0][2], "asked without the yes first"); p.press("Save it anyway"); ok(p.sees("Saved. New people at @myschool.example") and p.ev("__x.sent.pop()[2].confirm") is True, "then with it")
-        p.press("Add another ending"); p.ev("document.querySelector('.ending-card.student input').focus()"); p.type("staff.myschool.example"); p.pick("Do teachers use this ending too?", "No, only students"); p.press("Add student addresses"); ok(p.sees("Your own address has this ending"), "the owner's own ending is named"); p.press("Cancel")
-        p.press("Change @myschool.example"); p.ev("document.querySelector('dialog[open] input').select()"); p.type("student.myschool.example"); p.ev("__x.sent.length=0,1"); p.press("Save"); p.sees("Saved. New people at @student.myschool.example"); sent = p.ev("__x.sent"); ok([x[0] for x in sent] == ["PATCH"] and p.ev("__x.rules.length") == 1, "a change is one call: nothing is removed first")
-        ok(p.sees("5 students here now"), "with how many people it was for")
-        # The connection goes in the middle: never a list that may be wrong
-        p.press("Change @student.myschool.example"); p.ev("document.querySelector('dialog[open] input').select()"); p.type("pupils.myschool.example"); p.ev("__x.fail=1"); p.press("Save"); ok(p.sees("we do not know if it was saved"), "the answer got lost: it says so"); p.press("Cancel"); ok(p.sees("@student.myschool.example"), "online again: the list is asked for by itself, and is the server's")
-        p.press("Remove @student.myschool.example"); p.ev("window.__keep=__x.rules.slice(),__x.rules.length=0,__x.fail=1"); p.press("Remove it"); p.sees("cannot be reached"); p.press("Cancel"); gone(p, "@student.myschool.example"); ok(True, "removed although the answer was lost: the ending is not shown any more"); p.ev("__x.rules=__keep,1")
-        p.fill("After the @ for teachers", "staff.myschool.example"); p.press("Add teacher addresses"); ok(p.sees("Saved. New people at @staff.myschool.example are teachers"), "the teachers' ending"); p.sees("Joined automatically"); ok("nell@staff.myschool.example" in p.text(), "who joined through it"); time.sleep(.3); p.ev("document.querySelector('.joined').scrollIntoView({block:'center'})"); p.shot("contract-joined-1366.png"); plain(p, "school emails, all parts")
-        p.press("Add another ending", 1); p.fill("After the @ for teachers", "mixed.myschool.example"); p.press("Add teacher addresses"); ok(p.sees("4 students use this ending too"), "a teachers' ending that students use: it warns"); time.sleep(.2); p.shot("contract-students-1366.png"); p.press("Cancel")
-        add_students(p, "myschool.example"); p.press("Save it anyway"); ok(p.sees("Your student ending @myschool.example covers this one too"), "a student ending on the main name wins over a teachers' ending inside it: said beside it"); time.sleep(.2); p.shot("contract-beaten-1366.png")
-        ok("still wait for you under Needs you" in p.text(), "who waited already still waits: said beside the list")
-        p.press("Pause Nell B."); p.sees("Pause this account?"); ok("nell@staff.myschool.example" in p.text(), "pausing names the address"); p.press("Pause"); ok(p.sees("Nell B. is paused") and p.ev("__x.joined[0].status") == "suspended", "paused"); p.press("Undo"); time.sleep(.5); ok(p.ev("__x.joined[0].status") == "active", "and back with undo")
-        goto(p, "site", "Earning speed"); p.press("Change: Parents can be approved"); p.sees("Switch on approving parents?"); p.press("Switch it on"); ok(p.sees("You can approve parents now") and p.ev("__x.flags.parent_approval") == "on", "parents: a real switch")
-        p.press("Change: Gifts from teachers"); ok(p.sees("From 0 to 150"), "the limits are the server's"); p.fill("From 0 to 150", "900"); p.press("Save"); p.sees("Type a number from 0 to 150"); p.fill("From 0 to 150", "120"); p.key("Enter"); ok(p.sees("120 coins") and p.ev("__x.flags.teacher_gift_week") == 120, "and a number inside them is saved"); p.press("Undo"); ok(p.sees("140 coins"), "undone"); time.sleep(.2); p.shot("contract-site-1366.png")
+        goto(p, "school", "What comes after"); p.ev(SENT); add_students(p, "myschool.example"); ok(p.sees("Already here with this ending: 2 teachers, 4 adults who wait for you, 1 adult you denied"), "“only students”, but adults are there: it says how many"); time.sleep(.3); p.shot("contract-overlap-1366.png"); plain(p, "a question")
+        ok(not rules(), "nothing is saved before the yes"); arrive("zed", "Zed Vane", "teacher", "myschool.example"); p.press("Save it anyway"); ok(p.sees("5 adults who wait for you") and not rules(), "somebody came meanwhile: the yes was for something else, so it asks again")
+        p.press("Save it anyway"); ok(p.sees("Saved. New people at @myschool.example") and len(rules()) == 1, "then it is saved")
+        p.press("Change @myschool.example"); p.fill("After the @ for students", "student.myschool.example"); p.ev("__sent.length=0,1"); p.press("Save"); p.sees("Saved. New people at @student.myschool.example"); ok([x[0] for x in p.ev("__sent")] == ["PATCH"] and len(rules()) == 1, "a change is one call: nothing is removed first")
+        # The answer gets lost: never a list that may be wrong
+        p.press("Change @student.myschool.example"); p.fill("After the @ for students", "pupils.myschool.example"); p.ev(LOSE); p.press("Save"); ok(p.sees("we do not know if it was saved"), "the answer got lost: it says so"); p.press("Cancel"); ok(p.sees("@pupils.myschool.example"), "the list is asked for by itself, and is the server's")
+        p.press("Remove @pupils.myschool.example"); p.ev(LOSE); p.press("Remove it"); p.sees("cannot be reached"); p.press("Cancel"); gone(p, "@pupils.myschool.example"); ok(not rules(), "removed although the answer was lost: the ending is not shown any more")
+
+        add_students(p, "student.myschool.example"); p.sees("Saved. New people at @student.myschool.example"); p.fill("After the @ for teachers", "student.myschool.example"); p.press("Add teacher addresses"); ok(p.sees("One ending cannot be for both") and p.ev(f"!{FIND}('Save it anyway')&&!{FIND}('Yes, let')"), "one ending for both: never, and no button to do it all the same"); time.sleep(.2); p.shot("contract-never-1366.png")
+        me("POST", "/owner/domain-rules", {"domain": "oaks.example", "outcome": "student", "local_pattern": "\\d+"}); p.fill("After the @ for teachers", "oaks.example"); p.press("Add teacher addresses"); ok(p.sees("numbers@oaks.example is on your students' list") and p.ev(f"!{FIND}('Save it anyway')&&!{FIND}('Yes, let')"), "also when only the numbers there are students"); time.sleep(.2); p.shot("contract-never-numbers-1366.png")
+        p.press("Add another ending"); p.fill("After the @ for students", "student.myschool.example"); p.pick("Do teachers use this ending too?", "No, only students"); p.press("Add student addresses"); ok(p.sees("is on your list already: new people there are students"), "the same twice: it says what is there"); p.press("Cancel")
+        p.fill("After the @ for teachers", "k12students.example"); p.press("Add teacher addresses"); ok(p.sees("This looks like a student ending") and p.ev(f"!!{FIND}('Save it anyway')"), "“student” in a teachers' ending: a clear warning"); time.sleep(.2); p.shot("contract-says-student-1366.png")
+        me("POST", "/owner/domain-rules", {"domain": "pines.example", "outcome": "student"}); p.fill("After the @ for teachers", "staff.pines.example"); p.press("Add teacher addresses"); ok(p.sees("This ending meets others on your list") and "@staff.pines.example counts" in p.text() and "@pines.example: new people there are students" in p.text(), "two endings that meet: which one counts"); time.sleep(.2); p.shot("contract-meets-1366.png"); plain(p, "every reason")
+
+        p.fill("After the @ for teachers", "myschool.example"); p.press("Add teacher addresses"); ok(p.sees("Everybody who signs in with @myschool.example and says “teacher” gets in at once"), "a teachers' ending always asks first"); p.press("Yes, let them in"); p.sees("Teachers who are waiting already"); time.sleep(.4)
+        t = p.text(); ok(all(w in t for w in ("wes@myschool.example", "mia@myschool.example", "ron@myschool.example", "zed@myschool.example")) and not re.search("Pia|Dee|Ada", t), "who waited already: the teachers, no parent, nobody denied, nobody approved"); ok(p.ev("[].every.call(document.querySelectorAll('.waited input'),i=>i.checked)") and p.ev(f"!!{FIND}('Approve these 4')"), "all ticked, with their number on the button"); p.shot("contract-waited-1366.png")
+        ok(Person("seed-p16-wes")("GET", "/teacher/approval")["approval"] == "pending", "adding the ending alone lets none of them in"); p.press("Everybody"); ok(p.ev(f"{FIND}('Approve').disabled"), "nobody ticked: nothing to press"); p.press("Everybody"); p.press("Ron P."); me("POST", f"/owner/pending/{uid('mia')}/deny")
+        stale(); p.press("Approve these 3"); p.sees("confirm it's you"); p.fill("Test account", "seed-owner"); p.press("Sign in"); ok(p.sees("2 teachers are approved. 1 person was left out"), "approved after one more sign-in; who was denied meanwhile is left out, and it says so"); ok(p.sees("1 teacher still waits"), "and who still waits")
+        ok([Person("seed-p16-" + w)("GET", "/teacher/approval")["approval"] for w in ("wes", "zed", "ron", "mia")] == ["approved", "approved", "pending", "revoked"], "exactly the ticked ones"); ok(p.sees("wes@myschool.example"), "they are under “Joined automatically”")
+        p.press("Teachers who wait"); ok(p.sees("ron@myschool.example"), "the list can be opened again later"); p.press("Not now"); a = arrive("nell", "Nell Birk", "teacher", "myschool.example"); ok(role_of(a) == ("teacher", "approved"), "a new teacher there: in at once"); ok(role_of(arrive("otto", "Otto Lane", "parent", "myschool.example")) == ("parent", "pending"), "a new parent there waits")
+        p.call("POST", "/refresh"); p.sees("nell@myschool.example"); p.press("Pause Nell B."); p.sees("Pause this account?"); ok("nell@myschool.example" in p.text(), "pausing names the address"); p.press("Pause"); p.sees("Nell B. is paused"); ok(refused(lambda: Person("seed-p16-nell")) == (403, "account_suspended"), "paused"); p.press("Undo"); p.sees("Undone"); ok(Person("seed-p16-nell") is not None, "and back with undo")
+
+        goto(p, "site", "Earning speed"); p.press("Change: Parents can be approved"); p.sees("Switch on approving parents?"); p.press("Switch it on"); ok(p.sees("You can approve parents now") and me("GET", "/owner/flags")["flags"]["parent_approval"] == "on", "parents: a real switch"); p.press("Undo"); p.sees("Undone")
+        for name, label, to, words in (("student_coin_gift", "Coins a child can share with each classmate each week", "3", "3 coins"), ("student_item_gifts_week", "Small items a child can give each week", "0 (off)", "Off")):
+            was = me("GET", "/owner/flags")["flags"][name]; p.press(f"Change: {label}"); p.ev(f"(function(){{var s=document.querySelector('dialog[open] select');s.value=[].find.call(s.options,o=>o.text==={json.dumps(to)}).value;s.dispatchEvent(new Event('change',{{bubbles:true}}))}})()"); p.press("Save"); p.sees(f"{label}: {words}"); ok(me("GET", "/owner/flags")["flags"][name] == int(to.split()[0]), f"{label}: {was} to {to}"); p.press("Undo"); p.sees("Undone"); ok(me("GET", "/owner/flags")["flags"][name] == was, "and back")
+        a = me("GET", "/owner/flags")["allowed"]["teacher_gift_week"]; box = f"From {a['min']} to {a['max']}"; p.press("Change: Gifts from teachers"); ok(p.sees(box), "the limits are the server's"); p.fill(box, "900"); p.press("Save"); p.sees("Type a number from"); p.fill(box, "120"); p.key("Enter"); ok(p.sees("Gifts from teachers: 120 coins") and me("GET", "/owner/flags")["flags"]["teacher_gift_week"] == 120, "a number inside them is saved"); p.press("Undo"); p.sees("Undone"); time.sleep(.2); p.ev("[].find.call(document.querySelectorAll('.site h2'),e=>/coins/.test(e.textContent)).scrollIntoView()"); p.shot("contract-gifts-1366.png")
+
+        arrive("vera", "Vera Moss", "teacher", "elsewhere.example"); old = me("POST", "/owner/teacher-codes", {"label": "old"}); sql("UPDATE teacher_codes SET expires_at = UTC_TIMESTAMP() - INTERVAL 1 DAY;"); vera = Person("seed-p16-vera")
+        for c in (old["code"], "T-AAAA-AAAA"): refused(lambda: vera("POST", "/teacher/redeem-code", {"code": c}))
         goto(p, "codes", "Newest tries that did not work"); ok("Vera M." in p.text() and "The code was too old." in p.text() and "There is no such code." in p.text(), "codes that were refused: who, and why"); time.sleep(.2); p.shot("contract-refused-1366.png")
-        ok(not (e := p.quiet()), f"no console errors {e or ''}")
+        ok(not (e := p.quiet(("403", "409"))), f"no console errors {e or ''}")
 
 def again():
     print("\n== a sign-in from the last 10 minutes ==")
@@ -294,7 +301,8 @@ def text():
     print("\n== hostile names and notes stay text ==")
     clean(); arrive("hx", "Hex Ash"); me = Person("seed-owner"); me("POST", "/owner/teacher-codes", {"label": BAD[0]}); me("POST", "/owner/domain-rules", {"domain": "student.school.example", "outcome": "student", "note": BAD[1]}); me("POST", "/owner/preassignments", {"email": "a@school.example", "role": "teacher"})
     code = me("POST", "/owner/teacher-codes", {"label": "used"}); arrive("hy", "Hey Ash"); Person("seed-p16-hy")("POST", "/teacher/redeem-code", {"code": code["code"]})
-    with Page(path="/teach/owner/index.html?blank") as p:
+    me("POST", "/owner/domain-rules", {"domain": "school.example", "outcome": "staff_approved", "confirm": True})
+    with Page(path=HERE + "?blank") as p:
         p.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": HOSTILE}); p.restart("seed-owner", HERE)
         def tame(what, *must):
             time.sleep(.5); hurt = p.ev(HURT); seen = p.ev(f"{T.ALL}(null)"); lost = [m for m in must if not any(m in t for t in seen)]
@@ -303,7 +311,7 @@ def text():
         p.press("It's a student"); tame("a question about a person", BAD[0], BAD[1]); p.press("Cancel")
         goto(p, "codes", "Codes that work"); tame("codes", BAD[0]); p.press("Who used it"); p.wait("document.querySelector('.users li')"); tame("who used a code", BAD[1])
         goto(p, "people", "Find somebody"); p.wait("document.querySelector('.people .who')"); tame("people", BAD[0], BAD[1]); p.ev("document.querySelector('.people .who').click()"); p.wait("document.querySelector('.facts')"); tame("one person", BAD[0], BAD[1], BAD[3]); p.press("Close")
-        goto(p, "people/before", "Waiting for their first"); p.wait("document.querySelector('.list-row')"); tame("roles set beforehand", BAD[0]); goto(p, "school", "What comes after"); p.wait("document.querySelector('.ending')"); tame("school emails", BAD[0], BAD[3])
+        goto(p, "people/before", "Waiting for their first"); p.wait("document.querySelector('.list-row')"); tame("roles set beforehand", BAD[0]); goto(p, "school", "What comes after"); p.wait("document.querySelector('.ending')"); tame("school emails", BAD[0], BAD[3]); p.press("Teachers who wait"); p.wait("document.querySelector('.waited')"); tame("teachers who waited", BAD[0], BAD[1]); p.press("Not now")
         goto(p, "", "Needs you"); p.wait("document.querySelector('.ask')"); p.press("Deny"); p.wait("document.querySelector('.toast')"); tame("a message with a name", f"{BAD[0]} was denied")
 
 def cover():
@@ -390,22 +398,25 @@ def looks():
             goto(p, "codes", "Mrs. Lee"); p.press("Who used it"); p.wait("document.querySelector('.users li')"); snap("look-codes"); p.press("Make a code"); snap("look-make"); p.pick("Who may use it?", "One school"); p.pick("How many people?", "More than one"); snap("look-make-more"); p.press("Cancel")
             goto(p, "people", "Find somebody"); p.wait("document.querySelector('.people .who')"); snap("look-people"); p.fill("Name or email", "Uri"); p.press("Find"); p.wait("document.querySelectorAll('.people tbody tr').length===1"); p.press("Uri H."); p.sees("Hale Room"); snap("look-person"); p.press("Change the role"); p.pick("Role", "Parent"); snap("look-role"); p.press("Cancel"); p.press("Close")
             p.fill("Name or email", "zzz"); p.press("Find"); p.sees("Nobody found"); snap("look-nobody"); goto(p, "people/before", "Waiting for their first"); p.wait("document.querySelector('.list-row')"); snap("look-before")
-            goto(p, "school", "What comes after"); snap("look-school-empty"); add_students(p, "student.myschool.example", "Yes"); p.sees("would become a student"); snap("look-school-warning")
-            for r in ({"domain": "student.school.example", "outcome": "student"}, {"domain": "school.example", "outcome": "student", "local_pattern": "\\d+"}, {"domain": "a-very-long-school-name.k12.example", "outcome": "blocked"}): Person("seed-owner")("POST", "/owner/domain-rules", r)
-            p.call("POST", "/refresh"); p.sees("Only numbers @school.example"); snap("look-school"); goto(p, "site", "Earning speed"); snap("look-site")
+            goto(p, "school", "What comes after"); snap("look-school-empty"); add_students(p, "student.myschool.example", "Yes"); p.sees("would become a student"); snap("look-school-warning"); p.fill("After the @ for teachers", "school.example"); p.press("Add teacher addresses"); p.sees("gets in at once"); snap("look-let-in"); p.press("Yes, let them in"); p.sees("Teachers who are waiting already"); snap("look-waited"); p.press("Not now"); sql("DELETE FROM domain_rules;")
+            for r in ({"domain": "student.school.example", "outcome": "student"}, {"domain": "school.example", "outcome": "student", "local_pattern": "\\d+"}, {"domain": "a-very-long-school-name.k12.example", "outcome": "blocked"}): Person("seed-owner")("POST", "/owner/domain-rules", {**r, "confirm": True})
+            p.call("POST", "/refresh"); p.sees("Only numbers @school.example"); snap("look-school"); goto(p, "site", "Earning speed"); snap("look-site"); p.press("Change: Small items"); snap("look-gift"); p.press("Cancel")
             stale(); goto(p, "codes", "Mrs. Lee"); p.press("Make a code"); p.press("Make the code"); p.sees("confirm it's you"); snap("look-again"); p.fill("Test account", "seed-owner"); p.press("Sign in"); p.sees("Your new code"); snap("look-fresh"); p.press("I saved it")
             p.press("Cover the page"); p.sees("This page is covered"); snap("look-covered"); ok(not (e := p.quiet(("403", "404"))), f"{w}x{h}: no console errors {e or ''}")
     for_owner()
 
 def for_owner():
-    """The pictures the owner looks at: made-up school, every part there."""
-    clean(); arrive("morgan", "Morgan Lake", "teacher", "myschool.example"); arrive("sky", "Sky Winter", "parent", "myschool.example"); T.OUT, keep = FOR_OWNER, T.OUT
-    with Page(path=HERE + "?blank") as p:
-        def pic(name): time.sleep(.5); p.shot(name)
-        stub(p); p.restart("seed-owner", HERE); p.sees("Morgan L."); p.sees("412"); pic("1-home.png"); p.press("Add student addresses"); p.sees("What comes after"); pic("2-school-emails-empty.png")
-        add_students(p, "student.myschool.example"); p.sees("Saved."); p.press("Close this message"); pic("3-one-students-ending.png")
-        p.press("Add another ending"); p.ev("document.querySelector('.ending-card.student input').focus()"); p.type("myschool.example"); p.pick("Do teachers use this ending too?", "No, only students"); p.press("Add student addresses"); p.sees("Already here"); pic("4-overlap-warning.png"); p.press("Cancel")
-        p.fill("After the @ for teachers", "staff.myschool.example"); p.press("Add teacher addresses"); p.sees("Joined automatically"); p.press("Close this message"); p.ev("document.querySelector('.joined').scrollIntoView({block:'center'})"); pic("5-joined-automatically.png")
+    """The pictures the owner looks at: a made-up school on the real local server."""
+    clean(); T.OUT, keep = FOR_OWNER, T.OUT
+    for who, name, says in (("morgan", "Morgan Lake", "teacher"), ("robin", "Robin Teal", "teacher"), ("lee", "Lee Frost", "teacher"), ("sky", "Sky Winter", "parent")): arrive(who, name, says, "myschool.example")
+    with owner_page() as p:
+        def pic(name): p.ev("document.querySelectorAll('.toast-x').forEach(b=>b.click())"); time.sleep(.5); p.shot(name)
+        p.sees("Morgan L."); p.wait("document.querySelector('.numbers')"); pic("1-home.png"); p.press("Add student addresses"); p.sees("What comes after"); pic("2-school-emails-empty.png")
+        add_students(p, "student.myschool.example"); p.sees("Saved."); pic("3-one-students-ending.png")
+        p.press("Add another ending"); add_students(p, "myschool.example"); p.sees("Already here"); pic("4-overlap-question.png"); p.press("Cancel")
+        p.fill("After the @ for teachers", "student.myschool.example"); p.press("Add teacher addresses"); p.sees("cannot be for both"); pic("5-never-allowed.png")
+        p.fill("After the @ for teachers", "myschool.example"); p.press("Add teacher addresses"); p.press("Yes, let them in"); p.sees("Teachers who are waiting already"); p.press("Lee F."); pic("6-teachers-who-waited.png"); p.press("Approve these 2"); p.sees("morgan@myschool.example"); p.ev("document.querySelector('.joined').scrollIntoView({block:'center'})"); pic("7-joined-automatically.png")
+        goto(p, "site", "Earning speed"); p.ev("[].find.call(document.querySelectorAll('.site h2'),e=>/coins/.test(e.textContent)).scrollIntoView();scrollBy(0,-70)"); pic("8-gift-switches.png")
     T.OUT = keep
 
 PARTS = {"door": door, "flow": flow, "people": people, "school": school, "contract": contract, "again": again, "text": text, "cover": cover, "keys": keys, "errors": errors, "budget": budget, "looks": looks}
@@ -417,10 +428,8 @@ def main():
     if Person("seed-owner")("GET", "/owner/teacher-codes")["teacher_codes"]: print("      (teacher codes of this local copy are removed)")
     def back():
         clean(); me = Person("seed-owner")
-        for r in rules: me("POST", "/owner/domain-rules", {k: r[k] for k in ("domain", "outcome", "local_pattern", "priority", "note") if r[k] is not None})
-        flag("student_signup", flags["student_signup"]); flag("parent_approval", "on" if flags["parent_approval"] else "off")
-    global STAND_IN
-    STAND_IN = refused(lambda: Person("seed-owner")("GET", "/owner/summary")) is not None
+        for r in rules: me("POST", "/owner/domain-rules", {k: r[k] for k in ("domain", "outcome", "local_pattern", "priority", "note") if r[k] is not None} | {"confirm": True})
+        flag("student_signup", flags["student_signup"]); flag("parent_approval", flags["parent_approval"])
     clean(); atexit.register(back)
     for w in want:
         try: PARTS[w]()

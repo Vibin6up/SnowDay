@@ -14,7 +14,6 @@ export function Start() {
 }
 
 const TILES = [["teachers", "teacher", "teachers", "people/teacher"], ["parents", "parent", "parents", "people/parent"], ["students", "student", "students", "people/student"], ["classes", "class", "classes"], ["today", "student signed in today", "students signed in today"]];
-/** Not on the page when the server has no numbers. */
 export function Numbers() {
   useS();
   const n = known("numbers"), changed = known("changed");

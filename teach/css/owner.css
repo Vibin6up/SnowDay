@@ -28,6 +28,7 @@
 
 /* school emails, site settings */
 .ending-card h2{ max-width:30ch; } .ending-card>.btn{ margin-top:var(--s3); } .ending-form{ margin-top:var(--s4); } .ending-form .error.box .after{ font-weight:400; color:var(--ink); } .ending-form .error.box a{ font-weight:700; }
+.asks-yes p+p{ margin-top:var(--s2); } .asks-yes .dots{ color:var(--ink); font-weight:400; font-size:16px; } .waited li{ border-top:1px solid var(--line); } .waited .tick{ min-height:52px; align-items:center; } .tick.all{ min-height:44px; align-items:center; }
 .whom{ display:flex; flex-wrap:wrap; align-items:center; gap:2px var(--s3); padding:var(--s3) var(--s4); border-radius:var(--r1); background:var(--paper-2); } .refused li{ display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--s4); min-height:40px; border-top:1px solid var(--line); }
 .owner .two>.card+.card{ margin-top:0; } .owner .two+.card,.owner .card+.hint{ margin-top:var(--s4); } .owner dialog{ text-align:left; font-size:16px; line-height:1.5; }
 .fence-in{ display:flex; align-items:center; gap:var(--s4); } .fence-in .i{ color:var(--sky); } .fence-in .grow{ min-width:0; }

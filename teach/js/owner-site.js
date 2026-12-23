@@ -2,9 +2,9 @@
    limits the server gives. */
 import { useState } from "./vendor/hooks.js";
 import { api, sayError } from "./state.js";
-import { Button, Dialog, Field, html, lazy } from "./ui.js";
+import { Button, Dialog, Field, html, lazy, plural } from "./ui.js";
 import { act, here, said } from "./owner-office.js";
-import { Part, Sends, useLoad } from "./owner-parts.js";
+import { Choose, Part, Sends, useLoad } from "./owner-parts.js";
 import { flags, setFlag } from "./owner-contract.js";
 
 const ParentsSwitch = lazy(() => import("./owner-parents.js").then((m) => m.ParentsSwitch));
@@ -23,8 +23,9 @@ const GROUPS = [
     ["answers_upload", "Answers go to the server", "Needed for reports. Off: answers stay on each student's computer.", onOff],
     ["wallet_authority", "Who counts the coins", "The server count is the strict one: it stops made-up coins.", oneOf({ device: "Each computer", shadow: "Both, to compare", server: "The server" })],
     ["earn_rate", "Earning speed", "How fast students earn coins.", speed],
-    ["teacher_gift_week", "Gifts from teachers", "The most coins a teacher can give one student in a week.", (v) => `${v} coins`],
-    ["student_gift_week", "Gifts between students", "How many gifts a student can send in a week.", (v) => `${v} a week`]]],
+    ["teacher_gift_week", "Gifts from teachers", "The most coins a teacher can give one student in a week.", (v) => (v ? `${v} coins` : "Off")],
+    ["student_coin_gift", "Coins a child can share with each classmate each week", "They come from the child's own coins. 0 switches it off.", (v) => (v ? plural(v, "coin") : "Off")],
+    ["student_item_gifts_week", "Small items a child can give each week", "The child buys them in the shop for a friend. 0 switches it off.", (v) => (v ? plural(v, "item") : "Off")]]],
   ["Playing together", [
     ["neighborhoods", "Neighborhoods", "Classmates have houses on the same streets.", oneOf({ off: "Off", saved: "Houses only", live: "Live, together" })],
     ["mp_snowball", "Snowball fights together", "Classmates play the snowball game against each other.", onOff]]]
@@ -55,5 +56,5 @@ function Change({ row: [name, label, about, word], flag, onClose, onDone }) {
     catch (e) { setError(e.code === "sign_in_again" ? "You did not sign in again, so nothing was changed." : (e.fields && e.fields[name]) || sayError(e)); }
   };
   return html`<${Dialog} title=${label} onClose=${onClose} foot=${html`<${Button} onClick=${onClose}>Cancel</${Button}><${Button} kind="main" id="save-flag" onClick=${save}>${typeof flag.value === "boolean" ? (flag.value ? "Switch it off" : "Switch it on") : "Save"}</${Button}>`}>
-    <p>${about} This counts for every class.</p>${typeof flag.value === "number" ? html`<form onSubmit=${(e) => { e.preventDefault(); document.getElementById("save-flag").click(); }}><${Field} cls="short" label=${`From ${min} to ${max}`} hint=${flag.step && flag.step !== 1 ? `In steps of ${flag.step}. 1 is normal.` : ""} value=${text} error=${error} onInput=${setText} inputmode="decimal" maxlength="6" autocomplete="off" data-first="1" /><${Sends} /></form>` : error && html`<p class="error" role="alert">${error}</p>`}</${Dialog}>`;
+    <p>${about} This counts for every class.</p>${typeof flag.value === "number" && flag.step === 1 && max - min <= 20 ? html`<${Choose} cls="short" label="How many" options=${Array.from({ length: max - min + 1 }, (_, i) => [String(min + i), min + i ? String(min + i) : "0 (off)"])} value=${text} onPick=${setText} />${error && html`<p class="error" role="alert">${error}</p>`}` : typeof flag.value === "number" ? html`<form onSubmit=${(e) => { e.preventDefault(); document.getElementById("save-flag").click(); }}><${Field} cls="short" label=${`From ${min} to ${max}`} hint=${flag.step && flag.step !== 1 ? `In steps of ${flag.step}. 1 is normal.` : ""} value=${text} error=${error} onInput=${setText} inputmode="decimal" maxlength="6" autocomplete="off" data-first="1" /><${Sends} /></form>` : error && html`<p class="error" role="alert">${error}</p>`}</${Dialog}>`;
 }
