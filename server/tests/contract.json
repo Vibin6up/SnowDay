@@ -15,7 +15,9 @@
     {"name": "crash report", "method": "POST", "path": "/client-errors",
      "body": {"build": "contract-test", "message": "Contract test", "device": "contract-test"}, "status": 204},
     {"name": "sign-in while accounts are off", "method": "POST", "path": "/auth/nonce", "body": {}, "status": 503, "code": "accounts_off"},
-    {"name": "who am I while accounts are off", "method": "GET", "path": "/me", "status": 503, "code": "accounts_off"}
+    {"name": "who am I while accounts are off", "method": "GET", "path": "/me", "status": 503, "code": "accounts_off"},
+    {"name": "entering a class code while accounts are off", "method": "POST", "path": "/me/class/join", "body": {"code": "CCC-CCD"}, "status": 503, "code": "accounts_off"},
+    {"name": "a teacher's classes while accounts are off", "method": "GET", "path": "/teacher/classes", "status": 503, "code": "accounts_off"}
   ],
   "accounts_on_about": "The same, for a visitor who is not signed in while accounts_mode is optional or required. server/tests/auth/sign_in_test.php runs them.",
   "accounts_on_cases": [
@@ -26,6 +28,12 @@
     {"name": "the role question, not asked", "method": "POST", "path": "/auth/role", "body": {"answer": "no"}, "status": 401, "code": "not_signed_in"},
     {"name": "closing the role question, not asked", "method": "POST", "path": "/auth/cancel", "body": {}, "status": 401, "code": "not_signed_in"},
     {"name": "signing out, signed out", "method": "POST", "path": "/auth/logout", "body": {}, "status": 401, "code": "not_signed_in"},
-    {"name": "signing out everywhere, signed out", "method": "POST", "path": "/auth/logout-all", "body": {}, "status": 401, "code": "not_signed_in"}
+    {"name": "signing out everywhere, signed out", "method": "POST", "path": "/auth/logout-all", "body": {}, "status": 401, "code": "not_signed_in"},
+    {"name": "entering a class code, signed out", "method": "POST", "path": "/me/class/join", "body": {"code": "CCC-CCD"}, "status": 401, "code": "not_signed_in"},
+    {"name": "picking a grade, signed out", "method": "PATCH", "path": "/me", "body": {"grade": 3}, "status": 401, "code": "not_signed_in"},
+    {"name": "a teacher's classes, signed out", "method": "GET", "path": "/teacher/classes", "status": 401, "code": "not_signed_in"},
+    {"name": "making a class, signed out", "method": "POST", "path": "/teacher/classes", "body": {"name": "Room", "grade": 3}, "status": 401, "code": "not_signed_in"},
+    {"name": "one class, signed out", "method": "GET", "path": "/teacher/classes/nosuchclass1", "status": 401, "code": "not_signed_in"},
+    {"name": "the children of a class, signed out", "method": "GET", "path": "/teacher/classes/nosuchclass1/students", "status": 401, "code": "not_signed_in"}
   ]
 }

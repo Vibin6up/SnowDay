@@ -135,7 +135,8 @@ final class Accounts
     }
 
     /** What the owner's rules say about this address: student, staff, blocked, or null. Highest priority first, then the narrower rule. */
-    private function rule(Identity $who): ?string
+    // Public because joining a class with "I am a student" relies on it (Classes\JoinCalls).
+    public function rule(Identity $who): ?string
     {
         if ($who->domain === null) {
             return null;
