@@ -186,7 +186,7 @@ same(1, count(array_unique(array_map(fn ($c) => $pad->call('POST', '/auth/roster
 
 echo "- wrong codes\n";
 $clean = function () use ($s): void {
-    steady();
+    hold_limits();
     no_limits($s);
     $s->run('UPDATE roster_credentials SET failed_count = 0');
 };
@@ -270,7 +270,7 @@ same([423, ['unlocked' => 30]], [$in->signIn($lc, $last, $lk[$last]['pictures'])
 $ok = array_map(fn ($name) => (new Pad())->signIn($lc, $name, $lk[$name]['pictures'])['status'], array_keys($lk));
 same([200 => 30], array_count_values($ok), 'and all thirty old cards work, same pictures');
 same([200, ['unlocked' => 0]], [$in->call('GET', '/me')['status'], $t->call('POST', "$la/roster/unlock-all", [])['json']], 'who was signed in stayed in; nothing left to unlock');
-same(30, (int) $s->row("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'roster.unlocked'")['n'], 'a line in the log for each');
+same(30, (int) $s->row("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'roster.unlocked' AND id > $s->lastAudit")['n'], 'a line in the log for each');
 $slow = $lk[$last];
 for ($i = 0; $i < 7; $i++) {
     $in->signIn($lc, $last, wrong($slow['pictures']));
@@ -311,16 +311,13 @@ ksort($count);
 same([35, [200 => 140, 401 => 70]], [count($bk), $count], '35 children, three tries each, the names asked for each time: no 429');
 ok(microtime(true) - $start < 120, 'in ' . round(microtime(true) - $start) . ' s');
 $s->run("UPDATE rate_limits SET hits = 1200 WHERE bucket LIKE 'roster\\_flood%'");
-$s->run("INSERT IGNORE INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1200)", ['roster_flood:60:' . roster_app()->limits->site(SCHOOL_IP), intdiv(time(), 60) * 60]);
+$s->run("INSERT IGNORE INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1200)", ['roster_flood:60:' . roster_app()->limits->site(SCHOOL_IP), intdiv(hold_limits(), 60) * 60]);
 $first = array_key_first($bk);
 same([200, 200, 429], [$ask($bc)['status'], (new Pad())->signIn($bc, $first, $bk[$first]['pictures'])['status'], $ask('CCC-CCD')['status']], 'even in a flood of requests a class of this school gets in; an unknown code does not');
 
 echo "- a machine that asks for one class without end\n";
 $clean();
 $quiet = $t->call('GET', $ba)['json']['pictures_attention'];
-while (time() % 60 > 40) {
-    sleep(1);                                   // the ceiling counts by the minute of the clock
-}
 for ($n = 0; ($r = $ask($bc))['status'] === 200 && $n < 400;) {
     $n++;
 }
@@ -488,13 +485,13 @@ foreach ([dirname($s->config) . '/logs', dirname($s->config)] as $folder) {
         $log .= basename($file) === 'web.log' ? '' : file_get_contents($file);
     }
 }
-$audit = json_encode($s->admin->query("SELECT actor_role, action, target_type, details FROM audit_log WHERE action LIKE 'roster.%' OR details LIKE '%roster%'")->fetchAll());
+$audit = json_encode($s->admin->query("SELECT actor_role, action, target_type, details FROM audit_log WHERE id > $s->lastAudit AND (action LIKE 'roster.%' OR details LIKE '%roster%')")->fetchAll());
 ok(str_contains($log, 'POST /auth/roster/sign-in'), 'the log has the calls');
 foreach (['log' => $log, 'audit log' => $audit] as $what => $text) {
     $found = array_filter($secrets, fn ($p) => str_contains($text, implode('","', $p)) || str_contains($text, implode('-', $p)) || str_contains($text, implode(',', $p)));
     ok(!$found && !preg_match('/mitten|penguin|snowman|Maya|Rivera|' . str_replace('-', '-?', $code) . '/', $text), "the $what has no pictures, names or class codes");
 }
-$kinds = array_column($s->admin->query("SELECT DISTINCT action FROM audit_log WHERE action LIKE 'roster.%' ORDER BY action")->fetchAll(), 'action');
+$kinds = array_column($s->admin->query("SELECT DISTINCT action FROM audit_log WHERE action LIKE 'roster.%' AND id > $s->lastAudit ORDER BY action")->fetchAll(), 'action');
 same(['roster.flood', 'roster.locked', 'roster.many_wrong', 'roster.pasted', 'roster.reset', 'roster.unlocked', 'roster.wrong_pictures'], $kinds, 'the audit log has each kind of event');
 
 finish();

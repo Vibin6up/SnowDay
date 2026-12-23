@@ -16,7 +16,11 @@ $make = function (Browser $who, string $name, array $more = []): array {
 $join = fn (Browser $b, string $code, array $more = []) => $b->call('POST', '/me/class/join', ['code' => $code] + $more);
 $set = fn (Browser $who, array $class, array $change) => $who->call('PATCH', "/teacher/classes/{$class['id']}", $change);
 $sid = fn (string $name) => $s->user($name)['public_id'];
-$fresh = fn () => $s->run("DELETE FROM rate_limits WHERE bucket LIKE 'join:%' OR bucket LIKE 'class_move:%'");
+$fresh = function () use ($s): void {
+    hold_limits();
+    $s->run("DELETE FROM rate_limits WHERE bucket LIKE 'join:%' OR bucket LIKE 'class_move:%'");
+};
+$fresh();
 
 echo "- codes\n";
 $wrong = 0;

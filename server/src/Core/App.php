@@ -18,7 +18,7 @@ final class App
     {
         $this->db = new Db($config);
         $this->flags = new Flags($this->db);
-        $this->limits = new RateLimiter($this->db, $config->get('ip_pepper'));
+        $this->limits = new RateLimiter($this->db, $config->get('ip_pepper'), RateLimiter::testClock($config->env));
         $this->guard = new Guard($this->db);
         $this->log = new Log($config->dir . '/logs');
     }

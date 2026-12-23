@@ -52,6 +52,10 @@ def finish_of(g, slope="bunny"):
     f = RATES["games"][g]["finish"]
     return f[slope] if isinstance(f, dict) else f
 
+def bonus_secs(right, total):
+    """The snowball fight's bonus round: 2 minutes times the share right, 20 s at least (bonusSeconds in snowball.js)."""
+    return max(20, 120 * right / total)
+
 def pickup_coins(g, got):
     n = 0
     for kind, p in RATES["games"][g]["pickups"].items():
@@ -87,7 +91,7 @@ PATCH = {
     "js/games/cocoa.js": [("wait(0.25).then(() => { if (cur && cur.waiting) HOOK.answer", "wait(HOOK.th).then(() => { if (cur && cur.waiting) HOOK.answer")],
     "js/games/bakery.js": [("        wait(0.25).then(() => {\n          if (!ctx.alive || phase !== \"decorate\")", "        wait(HOOK.deco).then(() => {\n          if (!ctx.alive || phase !== \"decorate\")")],
     "js/games/fishing.js": [("        TEST.where = (which) => {", "        TEST.reel = reel; TEST.pick = (w) => { const o = w === \"gold\" ? gold : pool.find((f) => f.ans && f.mode !== \"off\" && f.mode !== \"away\" && !!f.ans.correct === !!w); if (o) pick(o); };\n        TEST.where = (which) => {"), ("!TEST && ", "")],
-    "js/games/studio.js": [("const ctxRunning = !!(A.ctx && A.ctx.state === \"running\");", "const ctxRunning = false;      // the sound card keeps real time, the bot does not"), ("      await ctx.wait(0.6);\n      if (ctx.alive) saveAndFinish(false);", "      if (HOOK.untouched) loadPattern(saved) || clearGrid();\n      await ctx.wait(HOOK.compose);\n      if (ctx.alive) saveAndFinish(false);")],
+    "js/games/studio.js": [("const ctxRunning = !!(A.ctx && A.ctx.state === \"running\");", "const ctxRunning = false;      // the sound card keeps real time, the bot does not"), ("      await ctx.wait(0.6);\n      if (ctx.alive) saveAndFinish();", "      if (HOOK.untouched && !loadPattern(saved)) { loadPattern({ steps: JSON.parse(startTune) }); setPlaying(false); }\n      await ctx.wait(HOOK.compose);\n      if (ctx.alive) saveAndFinish();")],
     "js/games/snowman.js": [("grow: (r) => {", "stack: (r) => { if (!cur || cur.busy) return; cur.r = r; cur.mesh.scale.setScalar(r); cur.holder.position.y = r * 0.95; tryStack(); }, endRoll, req: () => theme.req, nballs: () => balls.length, got: () => ({ allPicks: +(document.querySelector('.sm-picks .n').textContent === '0'), theme: +isThemeMatched() }), grow: (r) => {")],
 }
 MISSED = []
@@ -171,7 +175,7 @@ BOT = r"""(function(){
    return}
   if((g==='sled'||g==='delivery')&&o.chase)chase();
   if(g==='skating'&&SD_SKATE_TEST.api){const h=SD_SKATE_TEST;if(!o.farm&&t-qAt>(s.slow?s.lock+SD.Games.REWARDS.rush.secs+.05:think)){if(s.lined!==q){s.lined=q;if(!o.fast)lineUp(w)}h.steer=w?'right':'wrong'}else{h.steer=null;if(o.chase)toStar(t)}}
-  if(g==='fishing'){const h=SD_FISH_TEST,p=h.state&&h.state.phase;if(p==='choose'&&t-qAt>think)h.pick(w);if(p==='bite'){if(!s.b)s.b=t;else if(t-s.b>.6){h.reel();s.b=0}}else s.b=0;
+  if(g==='fishing'){const h=SD_FISH_TEST,p=h.state&&h.state.phase;if(p==='explain'){const b=document.querySelector('#actions button:not(:disabled)');if(b)b.click()}if(p==='choose'&&t-qAt>think)h.pick(w);if(p==='bite'){if(!s.b)s.b=t;else if(t-s.b>.6){h.reel();s.b=0}}else s.b=0;
    if(p==='gold'){if(!s.g)s.g=t;else if(t-s.g>1.2)h.pick('gold')}else s.g=0}
   // composing: a change to the tune every o.note seconds; a child in a hurry picks the fastest speed
   if(g==='studio'&&o.note&&(SD_STUDIO_TEST.state||{}).phase==='compose'){if(!s.nt){s.nt=t;s.tn=0;if(o.fast)SD_STUDIO_TEST.api.setBpm(136)}else if(t-s.nt>o.note){s.nt=t;s.tn++;SD_STUDIO_TEST.api.toggle(s.tn%5,s.tn%8)}}
@@ -458,7 +462,7 @@ def main():
         wrong = max(RATES["wrongSecs"], read) - 1.1 if g in CARD else 0      # a right answer moves on after 1.1 s
         for seq in itertools.product((0, 1), repeat=n):
             k = sum(seq); w = p ** k * (1 - p) ** (n - k)
-            t = max(wait, r["secs"] + (base_k - k) * wrong + (20 * (k - base_k) if g == "snowball" else 0))   # a right answer makes that game 20 s longer
+            t = max(wait, r["secs"] + (base_k - k) * wrong + (bonus_secs(k, n) - bonus_secs(base_k, n) if g == "snowball" else 0))   # right answers make that game longer
             if g == "cocoa": pickups = {"vip": seq[2] + seq[5], "perfect": k == n}     # a VIP counts when served right; they come 2nd-4th and 6th-7th
             coins += w * rule(g, k, n, pickups, slope, secs=t, tune=tune)[0]; secs += w * t
         return coins, secs
@@ -522,7 +526,7 @@ def main():
                 def one(g):
                     r = people[name][g][0][1]; n = len(ANSWERS[g]); gr = GRADES[(games.index(g) + list(READ).index(name)) % 3]
                     seq = [rng.random() < p for _ in range(n)]; k = sum(seq); base = r["right"]
-                    t = r["secs"] + (base - k) * (max(RATES["wrongSecs"], READ[name]) - 1.1 if g in CARD else 0) + (20 * (k - base) if g == "snowball" else 0)
+                    t = r["secs"] + (base - k) * (max(RATES["wrongSecs"], READ[name]) - 1.1 if g in CARD else 0) + (bonus_secs(k, n) - bonus_secs(base, n) if g == "snowball" else 0)
                     got = {"vip": seq[2] + seq[5], "perfect": k == n} if g == "cocoa" else r["counts"]
                     return rule(g, k, n, got, SLOPE[gr], secs=t)[0], t, rule(g, k, n, got, SLOPE[gr], secs=t, tune=g == "studio")[0]
                 for mins in (15, 20):

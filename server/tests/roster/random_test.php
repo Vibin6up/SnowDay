@@ -12,7 +12,7 @@ $failed = fn (string $public) => (int) $s->row('SELECT r.failed_count FROM roste
 
 echo "- the same moment\n";
 $card = pasted($t, $a['at'], 'Tia Moon')['Tia M.'];
-steady();
+hold_limits();
 $right = $wrong = 0;
 for ($round = 0; $round < 5; $round++) {
     no_limits($s);

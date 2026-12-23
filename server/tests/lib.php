@@ -6,6 +6,27 @@ require_once __DIR__ . '/../bin/common.php';
 require_once __DIR__ . '/../src/autoload.php';
 
 $GLOBALS['bad'] = 0;
+putenv('SNOWDAY_LIMIT_CLOCK=' . sys_get_temp_dir() . '/sd-limit-clock-' . getmypid());         // the web servers of a test inherit it
+register_shutdown_function('let_limits_run');
+
+/**
+ * Holds the clock of the limits (Core/RateLimiter.php) still, here and in this test's web servers. They count by windows of the
+ * clock, so a count that runs into the next minute, hour or day starts again at 0 half way. Call it before counting, together
+ * with deleting the old counts. The held time is half a minute into the five minutes of now: the same ten minutes, hour and day.
+ */
+function hold_limits(?int $at = null): int
+{
+    $at ??= intdiv(time(), 300) * 300 + 30;
+    $file = (string) getenv('SNOWDAY_LIMIT_CLOCK');
+    file_put_contents("$file.new", (string) $at);
+    rename("$file.new", $file);              // never half written, also for a server that reads it right now
+    return $at;
+}
+
+function let_limits_run(): void
+{
+    @unlink((string) getenv('SNOWDAY_LIMIT_CLOCK'));
+}
 
 function ok(bool $good, string $what, mixed $got = null): void
 {
