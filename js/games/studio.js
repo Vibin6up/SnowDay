@@ -1,8 +1,8 @@
 /* Mini-game: Porch Jingle Beat Studio (id: "studio").
    Creative + Academic loop:
      Phase 1 — Earn Studio Time & Instruments: 3-question round via ctx.ask({ count: 3 }).
-       Base 60s + 30s per right answer; unlocks instruments (celesta, marimba, synth, bass, sleigh);
-       3/3 right unlocks all 5 instruments.
+      Right answers unlock instruments (celesta, marimba, synth, bass, sleigh); 3/3 unlocks all 5. The instrument of the
+      saved jingle is always unlocked. No composing timer: the class session timer does that job.
        Coins: right answers pay at once; the first jingle of the day that the child changed pays a bonus. So does every round,
        for work on the tune: beats heard while it is new (each change makes the next 16 beats new). Waiting earns nothing.
      Phase 2 — Interactive Pentatonic Beat Grid Overlay:
@@ -10,10 +10,10 @@
          - 5 pentatonic melody rows (degrees 4,3,2,1,0 -> La, So, Mi, Re, Do)
          - 1 Sleigh-Bell / Drum percussion row (inst: "perc")
        Controls: instrument pills, tempo toggle (Slow 88 / Cozy 112 / Peppy 136 BPM),
-       Play/Stop, Cozy Idea, Clear, and Save to My Porch! (SD.save.setPorch({ jingle })).
+       Play/Stop, Cozy Idea, Undo, Clear, and Save to My Porch! (SD.save.setPorch({ jingle })).
    Performance: <45 draw calls (static cabin/stage/bench in 1 merged mesh, 5 xylophone bars,
    1 sleigh drum head, 1 glow mesh, 1 halo mesh, 1 Points burst, S.ground, S.mountains, S.forest).
-   Test hook (harmless when unset): window.SD_STUDIO_TEST = { time, skipQuestions, auto }. */
+   Test hook (harmless when unset): window.SD_STUDIO_TEST = { skipQuestions, auto }. */
 (function (SD) {
   "use strict";
 
@@ -70,6 +70,9 @@
 #sdStudioLayer .bs-pill[aria-pressed="true"]{background:linear-gradient(180deg,#ffe998,#ffcf4a);box-shadow:0 3px 0 var(--ink,#1d2b4f),0 0 0 3px rgba(255,207,74,.45)}
 #sdStudioLayer .bs-pill.locked{background:#edf2f8;border-color:#8b98b5;color:#5d6c8c;box-shadow:0 2px 0 #8b98b5;opacity:.82}
 #sdStudioLayer .bs-opts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#sdStudioLayer .bs-sound{background:#ffe0e3}
+#sdStudioLayer .bs-sound[hidden]{display:none}
+#sdStudioLayer .bs-btn:disabled{opacity:.5}
 #sdStudioLayer .bs-grid-wrap{overflow-x:auto;overflow-y:hidden;padding:2px 2px 3px}
 #sdStudioLayer .bs-grid{
   display:grid;grid-template-columns:clamp(84px,8vw,116px) repeat(var(--cols,8),minmax(0,1fr));
@@ -133,6 +136,12 @@
 @media (max-height:780px){
   #sdStudioLayer .bs-dock{max-height:calc(100vh - 280px);gap:5px;padding:8px 12px}
   #sdStudioLayer .bs-cell,#sdStudioLayer .bs-rlbl{height:32px}
+}
+@media (max-width:520px) and (orientation:portrait){   /* a phone held upright has the height for all six rows */
+  #sdStudioLayer .bs-dock{max-height:calc(100vh - 110px);overflow-y:auto}
+  #sdStudioLayer .bs-grid-wrap{flex:none;overflow-x:auto;touch-action:pan-x pan-y}
+  #sdStudioLayer .bs-grid{min-width:max(100%,calc(var(--cols,8) * 32px + 94px))}
+  #sdStudioLayer .bs-btn{padding:0 10px}
 }
 /* a phone on its side: the note squares get the height, in a box that scrolls both ways; voices and buttons one row each */
 @media (max-height:480px){
@@ -559,12 +568,9 @@
   async function run(ctx) {
     const E = ctx.E, U = ctx.U, A = ctx.A, UI = ctx.UI, kid = ctx.kid;
     const HOOK = window.SD_STUDIO_TEST || null;
-    const TS = (HOOK && +HOOK.time) || 1;
     let phase = "intro";
     let layer = null;
     let correct = 0;
-    let timeLeft = 60;
-    let warnedLow = false;
     let saving = false;
     let playing = false;
     let bpm = 112;
@@ -578,6 +584,8 @@
 
     const melGrid = Array.from({ length: 5 }, () => new Array(16).fill(false));
     const percGrid = new Array(16).fill(false);
+    let startPattern = "";      // the saved jingle as it was loaded (all of it: notes, speed, instrument)
+    const history = [];         // grids before the last changes, for Undo
     let startTune = "", fresh = 0, played = false;   // the notes as they were when composing began; beats still new since the last change; music was started
 
     // 0: celesta, 1: +marimba +synth, 2: +bass, 3: +sleigh
@@ -680,8 +688,9 @@
       stepCount = len;
       const jb = +j.bpm || 112;
       bpm = TEMPOS.reduce((best, t) => (Math.abs(t.bpm - jb) < Math.abs(best - jb) ? t.bpm : best), 112);
-      if (typeof j.inst === "string" && unlocked.has(j.inst)) inst = j.inst;
-      else inst = "celesta";
+      // the child's own tune keeps its instrument, whatever today's quiz unlocked
+      inst = INSTRUMENTS.some((x) => x.id === j.inst) ? j.inst : "celesta";
+      unlocked.add(inst);
 
       for (let i = 0; i < Math.min(16, j.steps.length); i++) {
         const st = j.steps[i];
@@ -794,6 +803,7 @@
 
     function toggleCell(rowKey, col) {
       if (saving || col < 0 || col >= stepCount) return;
+      remember();
       fresh = NEW_BEATS;
       A.unlock();
       if (rowKey === "perc") {
@@ -819,16 +829,35 @@
       refreshAllUI();
     }
 
+    function remember() {
+      history.push({ mel: melGrid.map((row) => row.slice()), perc: percGrid.slice() });
+      if (history.length > 10) history.shift();
+      if (dom) dom.undoBtn.disabled = false;
+    }
+
+    /** Back one change. It does not count as new music: nothing is earned by undoing. */
+    function undo() {
+      if (saving || !history.length) return;
+      A.unlock();
+      A.sfx.tap();
+      const was = history.pop();
+      was.mel.forEach((row, d) => row.forEach((on, c) => { melGrid[d][c] = on; }));
+      was.perc.forEach((on, c) => { percGrid[c] = on; });
+      if (playing) syncAudio(false);
+      refreshAllUI();
+    }
+
     function applyIdea() {
       if (saving) return;
+      remember();
       fresh = NEW_BEATS;
       A.unlock();
       A.sfx.sparkle();
       const idea = makeCozyIdea(stepCount);
       for (let d = 0; d < 5; d++) {
-        for (let c = 0; c < stepCount; c++) melGrid[d][c] = idea.mel[d][c];
+        for (let c = 0; c < 16; c++) melGrid[d][c] = c < stepCount && idea.mel[d][c];
       }
-      for (let c = 0; c < stepCount; c++) percGrid[c] = idea.perc[c];
+      for (let c = 0; c < 16; c++) percGrid[c] = c < stepCount && idea.perc[c];
       kid.react("hop");
       setPlaying(true);
       refreshAllUI();
@@ -836,6 +865,7 @@
 
     function clearGrid() {
       if (saving) return;
+      remember();
       A.unlock();
       A.sfx.tap();
       for (let d = 0; d < 5; d++) melGrid[d].fill(false);
@@ -847,7 +877,6 @@
     function updateChips() {
       if (phase !== "compose" || saving) return;
       ctx.chips([
-        { id: "time", icon: "⏱️", value: UI.clock(timeLeft), label: "Studio", warn: timeLeft <= 15 },
         { id: "inst", icon: "🎹", value: `${unlocked.size}/5`, label: "Voices" },
         { id: "work", icon: "🎶", value: `${Math.floor(ctx.worked() * 100)}%`, label: "New music" }
       ]);
@@ -859,7 +888,6 @@
         phase,
         correct,
         total: 3,
-        timeLeft: +timeLeft.toFixed(2),
         work: ctx.worked(),
         stepCount,
         playing,
@@ -872,12 +900,11 @@
       };
     }
 
-    async function saveAndFinish(fromTimeout) {
+    async function saveAndFinish() {
       if (saving || !ctx.alive) return;
-      let pat = buildPattern();
-      let hasNotes = hasAnyNotes();
+      const pat = buildPattern();
 
-      if (!hasNotes && !fromTimeout) {
+      if (!hasAnyNotes()) {
         A.sfx.tap();
         UI.toast("Tap a few note squares or Cozy Idea first!");
         return;
@@ -885,26 +912,8 @@
 
       saving = true;
       phase = "saving";
-      let savedNew = true;
-      let autoIdeaUsed = false;
-
-      if (!hasNotes && fromTimeout) {
-        const hadPrev = !!(ctx.player && ctx.player.porch && ctx.player.porch.jingle);
-        if (hadPrev) {
-          savedNew = false;
-          pat = ctx.player.porch.jingle;
-        } else {
-          const idea = makeCozyIdea(stepCount);
-          for (let d = 0; d < 5; d++) {
-            for (let c = 0; c < 16; c++) melGrid[d][c] = idea.mel[d][c];
-          }
-          for (let c = 0; c < 16; c++) percGrid[c] = idea.perc[c];
-          pat = buildPattern();
-          autoIdeaUsed = true;
-          hasNotes = true;
-        }
-      }
-
+      // nothing is written over the saved jingle unless the child changed it
+      const savedNew = JSON.stringify(pat) !== startPattern;
       if (savedNew && SD.save && typeof SD.save.setPorch === "function") {
         SD.save.setPorch({ jingle: pat });
       }
@@ -921,11 +930,7 @@
 
       A.sfx.sparkle();
       kid.react("dance");
-      const msg = fromTimeout
-        ? (savedNew
-            ? (autoIdeaUsed ? "Time's up! We saved a cozy surprise jingle to your porch!" : "Time's up! Your Porch Jingle is saved!")
-            : "Time's up! Your saved Porch Jingle is safe!")
-        : "Saved to your porch! Walk by home in town to hear it!";
+      const msg = savedNew ? "Saved to your porch! Walk by home in town to hear it!" : "Your Porch Jingle is still on your porch!";
       ctx.banner(msg, 3000, false);
       syncHook();
 
@@ -934,11 +939,11 @@
 
       const voiceNames = INSTRUMENTS.find((x) => x.id === pat.inst);
       const vLabel = voiceNames ? voiceNames.label : "Celesta Bells";
-      // a day's first new tune pays; saving the same one again, or letting the clock pick one, does not
-      const bonus = savedNew && !autoIdeaUsed && tuneKey(pat) !== startTune ? ctx.daily("jingle", 3) : 0;
+      // a day's first new tune pays; saving the same one again does not
+      const bonus = savedNew && tuneKey(pat) !== startTune ? ctx.daily("jingle", 3) : 0;
       const lines = [
         `Quiz warm-up: ${correct} of 3 right`,
-        savedNew ? `Porch Jingle saved (${pat.steps.length} steps · ${pat.bpm} BPM · ${vLabel})!` : "Your previous Porch Jingle stayed safe!",
+        savedNew ? `Porch Jingle saved (${pat.steps.length} steps · ${pat.bpm} BPM · ${vLabel})!` : "Your Porch Jingle stayed just as it was.",
         correct === 3 ? "All 5 instruments unlocked!" : `Unlocked ${unlocked.size} of 5 studio instruments!`
       ];
       if (bonus) lines.push(`New jingle of the day: ${ctx.money(bonus)}!`);
@@ -1000,6 +1005,22 @@
       const opts = document.createElement("div");
       opts.className = "bs-opts";
       top.appendChild(opts);
+
+      // the jingle is silent with Effects off: say so, with the way back
+      const soundBtn = document.createElement("button");
+      soundBtn.type = "button";
+      soundBtn.className = "bs-pill bs-sound";
+      soundBtn.textContent = "🔇 Sound is off - turn on";
+      soundBtn.hidden = true;
+      soundBtn.onclick = () => {
+        A.unlock();
+        const m = A.mixerState();
+        if (m.sfxVolume <= 0) A.sfxVolume(0.9);
+        A.setSfxMuted(false);
+        if (SD.save.persist) SD.save.persist();
+        if (playing) syncAudio(true);
+      };
+      opts.appendChild(soundBtn);
 
       const stepBtn = document.createElement("button");
       stepBtn.type = "button";
@@ -1134,6 +1155,14 @@
       ideaBtn.onclick = applyIdea;
       tr.appendChild(ideaBtn);
 
+      const undoBtn = document.createElement("button");
+      undoBtn.type = "button";
+      undoBtn.className = "btn white bs-btn";
+      undoBtn.textContent = "↩ Undo";
+      undoBtn.disabled = true;
+      undoBtn.onclick = undo;
+      tr.appendChild(undoBtn);
+
       const clearBtn = document.createElement("button");
       clearBtn.type = "button";
       clearBtn.className = "btn white bs-btn";
@@ -1145,13 +1174,13 @@
       saveBtn.type = "button";
       saveBtn.className = "btn green bs-save";
       saveBtn.textContent = "🏠 Save to My Porch!";
-      saveBtn.onclick = () => saveAndFinish(false);
+      saveBtn.onclick = () => saveAndFinish();
       foot.appendChild(saveBtn);
 
       document.body.appendChild(el);
       layer = el;
       ctx.studioOverlay = el;
-      dom = { el, grid, beats, cells, instBtns, stepBtn, tempoBtn, playBtn, ideaBtn, clearBtn, saveBtn };
+      dom = { el, grid, beats, cells, instBtns, stepBtn, tempoBtn, soundBtn, playBtn, ideaBtn, undoBtn, clearBtn, saveBtn };
     }
 
     // 3D tapping on xylophone bars & sleigh drum
@@ -1170,9 +1199,16 @@
       }
     });
 
-    // Per-frame loop: playhead sync, 3D bar/drum animation, countdown timer
+    // Per-frame loop: playhead sync, 3D bar/drum animation
+    let heldForLeave = false;
     ctx.every((dt) => {
       sceneFx.stepEffects(dt);
+
+      // the music stops while the Leave window is up, and carries on if the child stays
+      const leaving = !document.getElementById("confirm").hidden;
+      if (leaving && playing) { setPlaying(false); heldForLeave = true; }
+      else if (!leaving && heldForLeave) { heldForLeave = false; if (!saving) setPlaying(true); }
+      if (dom && A.mixerState) dom.soundBtn.hidden = A.mixerState().sfxOn;
 
       if (playing && activePattern) {
         const stepDur = 60 / bpm / 2;
@@ -1198,17 +1234,6 @@
         }
       }
 
-      if (phase === "compose" && !saving && !E.paused) {
-        timeLeft = Math.max(0, timeLeft - dt * TS);
-        updateChips();
-        if (timeLeft <= 15 && !warnedLow) {
-          warnedLow = true;
-          ctx.banner("Almost time! Tap Save to My Porch when ready!", 3000, false);
-        }
-        if (timeLeft <= 0) {
-          saveAndFinish(true);
-        }
-      }
       syncHook();
     });
 
@@ -1240,7 +1265,8 @@
         play(on) { setPlaying(on !== false); },
         idea() { applyIdea(); },
         clear() { clearGrid(); },
-        save() { return saveAndFinish(false); }
+        undo() { undo(); },
+        save() { return saveAndFinish(); }
       };
       syncHook();
     }
@@ -1248,7 +1274,7 @@
     /* ---------- Phase 1: Earn Studio Time & Instruments ---------- */
     phase = "ask";
     syncHook();
-    ctx.banner("Answer 3 questions to earn studio time & instruments!", 2800, true);
+    ctx.banner("Answer 3 questions to unlock new instruments!", 2800, true);
     await ctx.wait(0.8);
     if (!ctx.alive) return;
 
@@ -1263,18 +1289,17 @@
     }
 
     applyUnlocks(correct);
-    timeLeft = 60 + correct * 30; // 60s base + 30s per right answer
     if (correct === 3) {
       kid.react("cheer");
       A.sfx.win();
-      ctx.banner("3/3! All 5 voices + 150s!", 3200, "Awesome! You unlocked all 5 instruments!");
+      ctx.banner("3/3! All 5 voices!", 3200, "Awesome! You unlocked all 5 instruments!");
     } else if (correct >= 1) {
       kid.react("hop");
       A.sfx.right();
-      ctx.banner(`${correct}/3 right! +${correct * 30}s studio time & new voices!`, 2800, true);
+      ctx.banner(`${correct}/3 right! New voices unlocked!`, 2800, true);
     } else {
       kid.react("wave");
-      ctx.banner("You earned 60 seconds to compose your Porch Jingle!", 2600, true);
+      ctx.banner("Time to compose your Porch Jingle!", 2600, true);
     }
 
     await ctx.wait(1.0);
@@ -1297,6 +1322,7 @@
     }
 
     startTune = tuneKey(buildPattern());
+    startPattern = saved && hasAnyNotes() ? JSON.stringify(buildPattern()) : "";
     buildOverlay();
     refreshAllUI();
     updateChips();
@@ -1305,7 +1331,7 @@
     if (HOOK && HOOK.auto) {
       applyIdea();
       await ctx.wait(0.6);
-      if (ctx.alive) saveAndFinish(false);
+      if (ctx.alive) saveAndFinish();
     }
   }
 
@@ -1315,7 +1341,7 @@
     icon: "🎵",
     color: 0xffe0f2,
     status: "ready",
-    blurb: "Answer questions to earn studio time & compose your own Porch Jingle!",
+    blurb: "Answer questions to unlock instruments and compose your own Porch Jingle!",
     unlock: { price: 40, label: "Unlock at the Lodge!" },
     enter(ctx) {
       return run(ctx);

@@ -91,7 +91,7 @@ PATCH = {
     "js/games/cocoa.js": [("wait(0.25).then(() => { if (cur && cur.waiting) HOOK.answer", "wait(HOOK.th).then(() => { if (cur && cur.waiting) HOOK.answer")],
     "js/games/bakery.js": [("        wait(0.25).then(() => {\n          if (!ctx.alive || phase !== \"decorate\")", "        wait(HOOK.deco).then(() => {\n          if (!ctx.alive || phase !== \"decorate\")")],
     "js/games/fishing.js": [("        TEST.where = (which) => {", "        TEST.reel = reel; TEST.pick = (w) => { const o = w === \"gold\" ? gold : pool.find((f) => f.ans && f.mode !== \"off\" && f.mode !== \"away\" && !!f.ans.correct === !!w); if (o) pick(o); };\n        TEST.where = (which) => {"), ("!TEST && ", "")],
-    "js/games/studio.js": [("const ctxRunning = !!(A.ctx && A.ctx.state === \"running\");", "const ctxRunning = false;      // the sound card keeps real time, the bot does not"), ("      await ctx.wait(0.6);\n      if (ctx.alive) saveAndFinish(false);", "      if (HOOK.untouched) loadPattern(saved) || clearGrid();\n      await ctx.wait(HOOK.compose);\n      if (ctx.alive) saveAndFinish(false);")],
+    "js/games/studio.js": [("const ctxRunning = !!(A.ctx && A.ctx.state === \"running\");", "const ctxRunning = false;      // the sound card keeps real time, the bot does not"), ("      await ctx.wait(0.6);\n      if (ctx.alive) saveAndFinish();", "      if (HOOK.untouched && !loadPattern(saved)) { loadPattern({ steps: JSON.parse(startTune) }); setPlaying(false); }\n      await ctx.wait(HOOK.compose);\n      if (ctx.alive) saveAndFinish();")],
     "js/games/snowman.js": [("grow: (r) => {", "stack: (r) => { if (!cur || cur.busy) return; cur.r = r; cur.mesh.scale.setScalar(r); cur.holder.position.y = r * 0.95; tryStack(); }, endRoll, req: () => theme.req, nballs: () => balls.length, got: () => ({ allPicks: +(document.querySelector('.sm-picks .n').textContent === '0'), theme: +isThemeMatched() }), grow: (r) => {")],
 }
 MISSED = []
@@ -175,7 +175,7 @@ BOT = r"""(function(){
    return}
   if((g==='sled'||g==='delivery')&&o.chase)chase();
   if(g==='skating'&&SD_SKATE_TEST.api){const h=SD_SKATE_TEST;if(!o.farm&&t-qAt>(s.slow?s.lock+SD.Games.REWARDS.rush.secs+.05:think)){if(s.lined!==q){s.lined=q;if(!o.fast)lineUp(w)}h.steer=w?'right':'wrong'}else{h.steer=null;if(o.chase)toStar(t)}}
-  if(g==='fishing'){const h=SD_FISH_TEST,p=h.state&&h.state.phase;if(p==='choose'&&t-qAt>think)h.pick(w);if(p==='bite'){if(!s.b)s.b=t;else if(t-s.b>.6){h.reel();s.b=0}}else s.b=0;
+  if(g==='fishing'){const h=SD_FISH_TEST,p=h.state&&h.state.phase;if(p==='explain'){const b=document.querySelector('#actions button:not(:disabled)');if(b)b.click()}if(p==='choose'&&t-qAt>think)h.pick(w);if(p==='bite'){if(!s.b)s.b=t;else if(t-s.b>.6){h.reel();s.b=0}}else s.b=0;
    if(p==='gold'){if(!s.g)s.g=t;else if(t-s.g>1.2)h.pick('gold')}else s.g=0}
   // composing: a change to the tune every o.note seconds; a child in a hurry picks the fastest speed
   if(g==='studio'&&o.note&&(SD_STUDIO_TEST.state||{}).phase==='compose'){if(!s.nt){s.nt=t;s.tn=0;if(o.fast)SD_STUDIO_TEST.api.setBpm(136)}else if(t-s.nt>o.note){s.nt=t;s.tn++;SD_STUDIO_TEST.api.toggle(s.tn%5,s.tn%8)}}

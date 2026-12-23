@@ -61,6 +61,7 @@ BOT = r"""(function(){
   if(!$('results').hidden){if(!window.__holdResults)$('resGo').click();return}
   const g=SD.Games.current();
   if(g==='fishing'){const h=SD_FISH_TEST,p=h.state&&h.state.phase;
+   if(p==='explain'){const b=document.querySelector('#actions button:not(:disabled)');if(b)b.click()}
    if(p==='bite')down(0,0);else if(p==='choose'||p==='gold'){const w=h.where(p==='gold'?'gold':!wrongNow());if(w)down(w.x,w.y)}}
   if(g==='snowman'){const h=SD_SNOWMAN_TEST;if(h.phase==='roll'&&h.grow){h.grow([.95,.8,.65][h.info().balls.length]||.6);const b=[...document.querySelectorAll('#actions button')],a=b.find(x=>/ready to decorate/i.test(x.textContent))||b.find(x=>/stack it/i.test(x.textContent));if(a)a.click()}
    else if(h.phase==='decorate'){   // one thing from each row until the picks are gone, then the photo
