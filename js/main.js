@@ -185,11 +185,11 @@
     titleGreeted = false; titlePendingGreet = false;
     UI.hideAll(); if ($("lodgeJumpBtn")) $("lodgeJumpBtn").hidden = true; if ($("lodgeDock")) $("lodgeDock").hidden = true; if ($("lodgeEmoteWheel")) $("lodgeEmoteWheel").hidden = true; SD.Town.exit(); if (SD.Lodge) SD.Lodge.exit(); SD.Hub.exit(); SD.save.player = null; mode = "title";
     // the kid on the title is the player who played last (a random kid on a new computer)
-    const lastP = SD.save.players.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+    const lastP = SD.save.players.filter((p) => !SD.Account || SD.Account.onTitle(p)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
     getKid(lastP ? lastP.look : SD.Kid.randomLook(), lastP ? (lastP.grade || 3) : 3, lastP);
     SD.Hub.enter(kid, () => {}, { noSigns: true }); E.pointerHandler = null;
     titleCamera();
-    UI.renderTitle(enterHub); $("title").hidden = false; if ($("soundBtn")) $("soundBtn").hidden = false;
+    UI.renderTitle(enterHub); if (SD.AccountUI) SD.AccountUI.title(); $("title").hidden = false; if ($("soundBtn")) $("soundBtn").hidden = false;
     A.unlock(); A.music("title");
     if (fade) await UI.fade(false);
     if (mode === "title") playTitleWelcome();
@@ -225,6 +225,15 @@
     A.say("Tap the letters to type your name.");
   };
 
+  /* For the account screens (account_ui.js). who = {name, grade}: dress up for the first time, without the name and grade pages. */
+  App.goTitle = goTitle; App.enterHub = enterHub;
+  App.dressUp = (who, onDone) => {
+    titlePendingGreet = false; mode = "create"; UI.hideAll();
+    getKid(SD.Kid.randomLook(), who.grade); kid.place(SD.Hub.KID_HOME[0], SD.Hub.KID_HOME[1], 0); closeup();
+    UI.openCreator({ kid, account: who, onDone(d) { kid.react("cheer"); A.sfx.cheer(); const p = onDone(d); setTimeout(() => enterHub(p), 700); }, onCancel() { goTitle(false); } });
+    A.say("Pick your clothes.");
+  };
+
   /* ---------- Blind-Assistive Audio Village Hub ---------- */
   let activeHubGames = [], activeHubAnnounce = null;
   function showAudioHub(p) {
@@ -238,7 +247,7 @@
     const cur = SD.Currency;
     const coinsFmt = cur ? cur.formatFull(p.coins, p.grade) : (p.coins + " coins");
     const coinsSay = cur ? cur.say(p.coins, p.grade) : (p.coins + (p.coins === 1 ? " coin" : " coins"));
-    if (status) status.textContent = `${p.name} · ${coinsFmt} · ${UI.gsLabel(p)}`;
+    if (status) status.textContent = `${p.name} · ${coinsFmt}` + (SD.Account && SD.Account.isAccount(p) ? "" : ` · ${UI.gsLabel(p)}`);
 
     const items = [];
     activeHubGames = [];
