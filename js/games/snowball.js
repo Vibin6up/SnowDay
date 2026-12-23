@@ -7,10 +7,10 @@
    (up to 6). Drag along the bottom of the screen (or A/D, Left/Right) to slide along the fort. Space / W throws at
    the nearest kid that is up. Ducking blocks hits when the wall in front has 2 or more blocks.
    Calm Mode (ctx.settings.calmMode): the other kids pop up as targets but never throw.
-   Rewards: 1 coin per 2 hits + 1 per right answer (paid by ctx.finish). Stars come from hits: 5 = 2 stars, 10 = 3.
+   Coins and stars come from the questions; hits and decoys are pickups (SD.Games.REWARDS). 10 hits = the "Sharp Thrower" ribbon.
 
    Look (visual review R2a + R6/AAA upgrades): over-the-shoulder fight camera (the game narrows the camera to 34 degrees and puts it
-   back on exit), sticker readouts (+1, Splat!, star milestones), hit-stop + shake + snow burst on every hit,
+   back on exit), sticker readouts (+1, Splat!, hit milestones), hit-stop + shake + snow burst on every hit,
    a side camera while ducking that shows the hands packing the ball, hit-streak Mega Power Snowballs (every 3 hits),
    Ice-Reinforced fort blocks, a Snowman Decoy bonus target, a gold BONUS chip in the bonus round and a victory pose.
 
@@ -37,11 +37,7 @@
 
   /** Bonus seconds after the question break. Exported so tests can check it. */
   function bonusSeconds(correct) { return 20 + 20 * correct; }
-  /** Stars for the results card: they follow the fight (hits), not only the answers. Exported for tests. */
-  function starsFor(hits, maxStars) {
-    if (maxStars === 5) return hits >= 12 ? 5 : hits >= 9 ? 4 : hits >= 6 ? 3 : hits >= 3 ? 2 : 1;
-    return hits >= 10 ? 3 : hits >= 5 ? 2 : 1;
-  }
+  const SHARP_HITS = 10;   // hits for the "Sharp Thrower" ribbon (throwing has its own prize; stars are for answers)
 
   /** One chunky packed-snow block: sculpted hand-cut snow brick with crisp bevels, subtle organic chisel texture,
       deeper cool-blue recessed contact seam AO shading, and a bright snow cap so stacked blocks read as distinct bricks. */
@@ -76,7 +72,7 @@
   SD.Games.register({
     id: "snowball", name: "Snowball Fight", icon: "❄️", color: 0xbfe0f7, status: "ready",
     blurb: "Build a fort, then win the snowball fight!",
-    bonusSeconds, starsFor,
+    bonusSeconds,
     enter(ctx) {
       const E = ctx.E, THREE = ctx.THREE, U = ctx.U, A = ctx.A, S = ctx.Scenery, kid = ctx.kid, UI = ctx.UI;
       const HOOK = window.SD_SNOW_TEST || null, TS = (HOOK && +HOOK.time) || 1;
@@ -710,8 +706,8 @@
         if (mode !== chipMode) { chipMode = mode; ctx.chips(null); }
         if (phase === "build") ctx.chips([{ id: "time", icon: "⏱️", value: UI.clock(buildLeft), warn: buildLeft <= 5 }, { id: "blocks", icon: "🧊", value: blocksLeft, label: blocksLeft === 1 ? "block" : "blocks" }]);
         else {
-          const st = starsFor(hits, maxStars), pts = hits + bonusPts;
-          const lbl = (bonusPts > 0 ? "pts" : "hits") + (streak >= 2 ? " 🔥" + streak : "") + (st > 1 ? " " + "★".repeat(st) : "");
+          const pts = hits + bonusPts;
+          const lbl = (bonusPts > 0 ? "pts" : "hits") + (streak >= 2 ? " 🔥" + streak : "") + (hits >= SHARP_HITS ? " 🎀" : "");
           ctx.chips([{ id: "time", icon: bonus ? "⭐" : "⏱️", value: UI.clock(timeLeft), label: bonus ? "BONUS" : "", warn: !bonus && phase === "fight" && timeLeft <= 10 },
             { id: "hits", icon: "🎯", value: pts, label: lbl }, { id: "ammo", icon: "", value: "", warn: false }]);
           const t = chipEl("time");
@@ -845,14 +841,12 @@
       }
       function hitDecoy(x, y, z) {
         decoy.st = "hit"; decoy.t = 1.05; decoy.kb = 1; decoy.spin = 0;
-        targetsHit++; bonusPts += 2;
+        targetsHit++; bonusPts += 2; ctx.pickup("decoy");
         hitStop = 0.08; shake(0.18, 0.05); kick = 0.9;
         ring(x, y, z, 14, 3.2, false); flash.position.set(x, y, z + 0.2); flashT = 0.22; flash.visible = true;
         burst(x, y, z, 24, 2.4, 0.9); starBurst(x, y + 0.35, z, 18, true);
         sfx("splat"); sfx("sparkle");
-        ctx.coins(1);
         floatText("+2 BONUS!", x, y + 1.05, z, GOLD, 1.2);
-        floatText("+1 🪙", x + 0.55, y + 0.5, z, "#fff5a8", 0.95);
         popChip("hits");
       }
       function onPlayerHitSuccess(isMega, x, y, z, directFoe, directDecoy, tag) {
@@ -880,7 +874,7 @@
         chips(); report(tag || (isMega ? "megaHit" : "hit"));
       }
       function hitFoe(f, x, y, z, isSplash) {
-        f.st = "hit"; f.t = 1.25; f.kb = 1; f.shook = false; hits++;
+        f.st = "hit"; f.t = 1.25; f.kb = 1; f.shook = false; hits++; ctx.pickup("hit");
         f.k.react("oops");
         if (!isSplash) playFoeVoice(f, "hit");
         for (let i = 0; i < foes.length; i++) { const o = foes[i]; if (o !== f && o.st === "up" && !o.k.act) o.k.react(i % 2 ? "clap" : "thumbsup"); }   // good sports: "nice shot!"
@@ -889,10 +883,10 @@
         sfx("splat"); sfx("ding");
         floatText("+1", x, y + 1.0, z, GOLD, 1.25);
         popChip("hits");
-        if (hits % 2 === 0) setTimeout(() => ctx.alive && sfx("coin"), 180);
-        if (hits === 5 || hits === 10) {
-          setTimeout(() => { if (!ctx.alive) return; sfx("chime"); stickerAt(hits >= 10 ? "★★★ 10 hits!" : "★★ 5 hits!", W() / 2, H() * 0.36, GOLD, 1.1, -4); }, 260);
-          if (hits === 10) setTimeout(() => ctx.alive && sfx("cheer"), 500);
+        if (hits % 10 === 0) setTimeout(() => ctx.alive && sfx("sparkle"), 180);
+        if (hits === 5 || hits === SHARP_HITS) {
+          setTimeout(() => { if (!ctx.alive) return; sfx("chime"); stickerAt(hits >= SHARP_HITS ? "🎀 Sharp Thrower!" : "5 hits!", W() / 2, H() * 0.36, GOLD, 1.1, -4); }, 260);
+          if (hits === SHARP_HITS) setTimeout(() => ctx.alive && sfx("cheer"), 500);
         }
         if (isSplash) { chips(); report("hitFoe"); }
       }
@@ -1431,7 +1425,7 @@
         await wait(2.8);
         duckBox.style.display = "none"; phase = "quiz"; chipMode = ""; ctx.chips(null); report("quiz");
         const r = await ctx.ask({ count: QN, retry: false });
-        correct = r.correct || 0; total = r.total || QN;
+        correct = r.correct || 0; total = r.total || 0;
         bonusSecs = bonusSeconds(correct); ammo = AMMO_MAX; lastAmmo = AMMO_MAX; timeLeft = bonusSecs; bonus = true; phase = "pre"; chips(); report("bonus");
         bonusGlow.style.display = "block";
         const fixed = repairFort(correct);
@@ -1450,22 +1444,21 @@
         A.sfx.cheer && setTimeout(() => ctx.alive && sfx("cheer"), 400);
         await wait(2.8);
         ended = true; report("results");
-        const coins = Math.floor(hits / 2) + correct;
-        const finalStars = starsFor(hits, maxStars);
+        const finalStars = SD.Games.starsFor(correct, total, maxStars);
         if (SD.Ach && SD.Ach.track) {
           try { SD.Ach.track("snowball_win", { hits, bonusPts, bestStreak, stars: finalStars, maxStars, correct, total, won: hits >= 5 }); } catch (e) {}
         }
         ctx.finish({
           title: hits >= 10 ? "Snowball champ!" : hits >= 5 ? "Great throwing!" : "Nice snowball fight!",
           lines: [
-            `Hits: ${hits}` + (finalStars < maxStars ? ` (${finalStars === 1 ? (maxStars === 5 ? 3 : 5) : maxStars === 5 ? (finalStars + 1) * 3 : 10} hits = ${finalStars + 1} stars)` : ""),
+            total ? `Questions right: ${correct} of ${total}` : "",
+            hits >= SHARP_HITS ? `🎀 Sharp Thrower ribbon: ${hits} hits!` : `Hits: ${hits} (${SHARP_HITS} hits = Sharp Thrower ribbon)`,
             bonusPts > 0 ? `Bonus points: +${bonusPts}` + (targetsHit > 0 ? ` (${targetsHit} bonus target${targetsHit === 1 ? "" : "s"})` : "") : "",
             bestStreak >= 2 ? `Best hit streak: ${bestStreak} in a row` : "",
-            `Questions right: ${correct} of ${total}`,
             `Bonus round: ${bonusSecs} seconds`,
             calm ? "Calm Mode was on" : `Snowballs blocked by your fort: ${blocked}`
           ].filter(Boolean),
-          coins, score: (hits + bonusPts) * 10 + correct * 20, stars: finalStars, right: correct, total
+          score: (hits + bonusPts) * 10 + correct * 20, right: correct, total
         });
       }
 

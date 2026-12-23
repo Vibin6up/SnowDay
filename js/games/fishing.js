@@ -3,8 +3,8 @@
    in the banner (read aloud) and 2-4 fish swim under the see-through ice, each with a big answer tag on its back.
    Tap "Drop line" (or just tap a fish), tap a fish to lure it; it swims to the hook, nibbles, then bites (bobber dips).
    Tap "Reel in" (or anywhere) in a forgiving window; grades 1-2 auto-catch when the window ends, grades 3-5 get
-   another bite. Right fish: arcs into the bucket, +2 coins. Wrong fish: flops on the ice and back in, the right fish
-   glows. 6 fish per session, a rare golden bonus fish (+3) after a right catch, then results.
+   another bite. Right fish: arcs into the bucket, coins. Wrong fish: flops on the ice and back in, the right fish
+   glows. 6 fish per session, a rare golden bonus fish after a right catch (a pickup), then results.
 
    Budget: ~70-80 draw calls (kid ~30). Fish come from a fixed pool of 4 (+1 golden); tags are redrawn only when the
    question or tag state changes; the per-frame loop allocates nothing.
@@ -489,7 +489,7 @@
           g.fillStyle = "#ffcf3a"; g.strokeStyle = "#1d2b4f"; g.lineWidth = 7;
           g.beginPath(); g.arc(56, 64, 36, 0, Math.PI * 2); g.fill(); g.stroke();
           g.fillStyle = "#fff3b8"; g.beginPath(); g.arc(56, 64, 21, 0, Math.PI * 2); g.fill();
-          g.lineWidth = 12; g.strokeText("+" + n, 168, 68); g.fillStyle = "#ffd447"; g.fillText("+" + n, 168, 68);
+          const t = ctx.money(n); g.lineWidth = 12; g.strokeText(t, 172, 68, 150); g.fillStyle = "#ffd447"; g.fillText(t, 172, 68, 150);
         }));
       }
       const pop = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false }));
@@ -643,7 +643,9 @@
           for (let i = 0; i < all.length; i++) {
             const o = all[i]; if (!laidOut(o)) continue;
             const x0 = o.x, z0 = o.z;
-            if (o.sy < lay.top) o.z += (lay.top - o.sy) * lay.pxZ;                       // out of the far band (under the banner)
+            // out of the far band (under the banner). Not a fish on its way to the hook: under a tall banner the hole itself
+            // is in that band, and a fish held out of it would never arrive (the round then stood still for good)
+            if (o.sy < lay.top && o.mode !== "lure" && o.mode !== "nibble") o.z += (lay.top - o.sy) * lay.pxZ;
             if (o.mode === "home") {                                                     // (the golden fish may cross the whole screen)
               if (o.sy > lay.bottom) o.z -= (o.sy - lay.bottom) * lay.pxZ;
               if (o.sx < lay.left) o.x += (lay.left - o.sx) * o.wpp; else if (o.sx > lay.right) o.x -= (o.sx - lay.right) * o.wpp;
@@ -834,9 +836,7 @@
         const isChar = !TEST && (Math.random() < 0.25 || (st.round >= 4 && !st.charCaught));
         if (isChar) st.charCaught++;
         const species = isChar ? "Arctic Char" : SPECIES[o.i % SPECIES.length];
-        const baseCoins = isChar ? 3 : 2;
-        const streakBonus = st.streak >= 3 ? 1 : 0;
-        const earned = baseCoins + streakBonus;
+        const gain = ctx.gain(), plus = ctx.money(gain);   // paid when the answer was recorded; the char is only a prettier fish
         burst(BUCKET.x, 0.9, BUCKET.z, isChar ? 34 : 26, "sparkle");
         try {
           if (st.streak >= 2 && SD.A && SD.A.sfx && SD.A.sfx.combo) SD.A.sfx.combo(st.streak);
@@ -844,12 +844,12 @@
           else { if (st.streak < 2) sfx("ding"); sfx("sparkle"); }
         } catch (e) {}
         kid.react("cheer");
-        st.caught++; st.coins += earned; ctx.coins(earned); chips(); coinPop(earned);
+        st.caught++; st.coins += gain; chips(); coinPop(gain);
         const article = /^[aeiou]/i.test(species) ? "an" : "a";
-        const msg = st.streak >= 3 && isChar ? `${st.streak}x Streak! Rare Arctic Char! +${earned} coins!`
-          : st.streak >= 3 ? `${st.streak}x Streak! ${species} +${earned} coins!`
+        const msg = st.streak >= 3 && isChar ? `${st.streak}x Streak! Rare Arctic Char! ${plus}`
+          : st.streak >= 3 ? `${st.streak}x Streak! ${species}! ${plus}`
           : st.streak === 2 ? `2x Streak! Caught ${article} ${species}!`
-          : isChar ? `Rare Arctic Char! ${label ? label + " is right!" : "Great catch!"} +${earned}`
+          : isChar ? `Rare Arctic Char! ${label ? label + " is right!" : "Great catch!"} ${plus}`
           : label ? `Yes! ${label} is right! (${species})` : `Yes! You caught ${article} ${species}!`;
         ctx.banner(msg, 2200);
         await ctx.wait(1.5);
@@ -926,7 +926,7 @@
           if (right) { setTag(right, right.ans.text, "right"); glow(right, true); }
           const lead = useBoot ? `Haha, an old boot! The answer is ${rt}.` : `The answer is ${rt}.`;
           ctx.banner(lead, 0, `The answer is ${rt}.`);
-          await ctx.wait(young ? 4.0 : 3.2);
+          await ctx.wait(ctx.wrongSecs());
           for (let i = 0; i < pool.length; i++) if (pool[i].mode !== "off") sendAway(pool[i]);
           await ctx.wait(0.8);
         }
@@ -943,7 +943,6 @@
         try { if (SD.A && SD.A.sfx && SD.A.sfx.splash) SD.A.sfx.splash(); } catch (e) {}
         burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 24, "splash"); ripple(HOLE.x, HOLE.z);
         const isTreasure = goldKind === "treasure";
-        const bonus = isTreasure ? 4 : 3;
         flyTo(gold, BUCKET.x, 0.75, BUCKET.z, 1.2, 3.0, true).then(() => {
           flyFish = null; lineState = "up"; hideFish(gold);
           if (isTreasure) treasureCaught = true;
@@ -952,8 +951,8 @@
           try { if (SD.A && SD.A.sfx && SD.A.sfx.goldenFlake) SD.A.sfx.goldenFlake(); } catch (e) {}
           sfx("cheer"); sfx("sparkle");
           if (kid.emote) kid.emote("cheer"); else kid.react("cheer");
-          st.coins += bonus; ctx.coins(bonus); coinPop(bonus);
-          ctx.banner(isTreasure ? `Sunken Treasure! +${bonus} bonus coins!` : `Golden Trout! +${bonus} bonus coins!`, 2600, true);
+          ctx.pickup(isTreasure ? "treasure" : "trout");
+          ctx.banner(isTreasure ? "Sunken Treasure! What a find!" : "Golden Trout! What a catch!", 2600, true);
           return ctx.wait(1.7);
         }).then(() => { pushOut(); return ctx.wait(0.7); }).then(() => goldDone && goldDone());
       }
@@ -1059,11 +1058,11 @@
         if (st.charCaught) lines.push(`Rare Arctic Char caught: ${st.charCaught}`);
         if (goldCaught) lines.push("You caught the Golden Trout!");
         if (treasureCaught) lines.push("You found Sunken Treasure!");
-        lines.push(`Coins earned: ${st.coins}`);
         ctx.finish({
           title: st.caught >= 5 ? "Master angler!" : st.caught >= 3 ? "What a catch!" : "Nice fishing!",
           lines,
-          coins: 0,
+          right: st.caught,
+          total: FISH_N,
           score: st.caught * 10 + (st.bestStreak >= 3 ? st.bestStreak * 2 : 0) + (goldCaught ? 5 : 0) + (treasureCaught ? 6 : 0)
         });
       })();
