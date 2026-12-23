@@ -1,0 +1,76 @@
+# Snow Day Phase 2: brief for every build agent
+
+You build ONE work package. Your prompt names it (for example `L-01`) and the files you own.
+
+## Read first (absolute paths; this folder is `/run/media/superinodez/SSD1/snow-day/RnD/`)
+1. `00-DECISIONS.md`: the owner's settled decisions (D1-D61). They override anything else.
+2. Your package in its workstream plan, `plan/<letter>-*.md` (F, A, L, G, W, P, M, Q): "What changes", "Files
+   touched", "Depends on", "Done when". Then the audit sections it points to (`01`-`15` in this folder) for the
+   detail: read those sections, not whole files.
+3. `20-DEVELOPMENT-PLAN.md` section 3 (rulings R1-R16 and X1-X32) only if your package is named there
+   (`grep -n "<your ID>" 20-DEVELOPMENT-PLAN.md`).
+
+## Rules
+- You are in your own git worktree on your own branch. **Write only the files your prompt says you own** (plus new
+  files that clearly belong to your package). If you need a change in a file you do not own, do not make it:
+  describe it in your report under "Requests to other packages".
+- Do not edit anything under `RnD/` in the repo (it is a mirror) or in the outer RnD folder.
+- Keep the game working: no half-finished states, no new console errors. Keep existing saves loading
+  (`js/core/save.js` normalises old saves; if you add a saved field, default it there only if you own `save`).
+- The stack today: plain scripts on a global `SD` namespace, three.js r128, no build step, no ES modules. Do not
+  introduce a framework, a bundler or modules unless your package says so.
+- Plain, short code comments that say why, in the style of the file. No real names or email addresses anywhere.
+  No secrets in the repo (it is public).
+- Students never see grade levels or standard codes. No chat. No free text typed by students that others see.
+- Target window for any layout: 1366x600 usable. Touch and trackpad must work; never require a held drag as the
+  only way to do something.
+- Do not spawn subagents. Do not push. Do not touch `main`, other branches, tags, or git config.
+
+## Tools on this machine
+- `export PATH=$HOME/.local/bin:$PATH` gives Node 26 (`node`, `npm`, `npx`). Python 3.14 with `requests` and PIL.
+  Blender is at `~/.cache/snowday-tools/` (only if your package is art). No sudo.
+- Browser tests: `python3 tools/shot.py steps.json` (headless Chrome; read its docstring). It serves THIS worktree on
+  a free port. Example steps and helper snippets: `RnD/harness/<audit number>/` in this folder holds the scripts
+  each audit used (economy bots in `06`, whiteboard checks in `07`, question generators in `08`, town walks in
+  `10`, accessibility matrices in `14`). Known weakness until Q-01 lands: the driver exits 0 even when the page
+  logs `console.error` or a `waitFor` times out, so read its output; do not trust the exit code.
+- Headless Chrome renders in software: fps is not real. Measure draw calls, triangles, JS time under
+  `{"cdp":["Emulation.setCPUThrottlingRate",{"rate":4}]}`.
+- Put screenshots under `shots/review/<package id>/` (gitignored). Look at your own screenshots.
+
+## Done means
+1. The "Done when" check in your package passes, and you ran it. Evidence in your report: the command, the key
+   output lines, screenshot paths, numbers before and after.
+2. A smoke run still works: title → new or seeded player → town → start and leave each game you touched → no
+   console errors.
+3. You committed your work on your branch in small, clear commits (message starts with the package ID, for example
+   `L-01: skill switches hold in in-world games`). End each commit message with the line
+   `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. The working tree is clean when you finish.
+
+## Your final message (under 300 words)
+Branch name and commit hashes; what changed (bullets); the done-check evidence; anything you could not verify;
+"Requests to other packages" (file, change, why); and any decision you had to make that the plan did not cover.
+If you could not finish, say exactly what is left: do not claim more than you tested.
+
+## Added after wave 1 (read these too)
+- **Databases:** this machine refuses kill signals to `mariadbd` from agent sessions. Start and stop a local
+  database ONLY with `python3 server/dev.py up` / `down` (see `server/README.md`), always with your own
+  `SNOWDAY_DEV_NAME=<package id>` so you never share an instance. Never start `mariadbd` by hand, never delete a
+  data folder while its server runs, and run `down` before you finish. Two stray instances (PIDs 265560, 284891)
+  belong to the owner: leave them alone.
+- **Commit trailer:** end commit messages with `Co-Authored-By: Claude <noreply@anthropic.com>` naming the model
+  that actually did the work (for example `Claude Opus 5.6`).
+- `tools/shot.py` does not collect console errors when given an outside `url`: inject your own collector there.
+- `tools/check_skills.mjs` is broken (crashes at start); do not rely on it. F-02 replaces it.
+- **Check your files are really committed.** This repo sits on a case-insensitive drive (`core.ignorecase=true`),
+  so an ignore pattern such as `config.php` also swallows `Config.php`. Before you report, clone your branch into a
+  temporary folder and run your done-check THERE, not in your worktree. Never name a source file so that it
+  matches a secrets pattern in `.gitignore`.
+- **Never write the whole save from a side path.** A timer, `pagehide` handler or status update must re-read
+  `localStorage` and patch only its own field: another tab may hold newer coins. Test with two tabs.
+- **Scratch space:** the scratchpad folder is shared by every agent. Work only inside your own uniquely named
+  subfolder (`<scratchpad>/<package id>-<random>/`); never delete or overwrite a folder you did not create.
+- **This machine is shared and often overloaded** (up to 8 agents, each driving headless Chrome with software
+  rendering; load averages above 100 on 32 cores have been seen). Run at most TWO browsers at a time yourself,
+  prefer virtual-clock tests over real-time waits, use generous timeouts, and when a run times out re-run it once
+  before calling it a failure (say so in your report). Stop every browser you start.

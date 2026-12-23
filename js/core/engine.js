@@ -25,7 +25,7 @@
   E.reduceMotion = reduceMotion;
   function setFx(on) { if (E.fx !== on) { E.fx = on; fxMats.forEach((m) => { m.needsUpdate = true; }); applyEnv(); } extras(on); }
   /* Extras of the soft look (off on the plain tier): sun glow, ground wisps, screen vignette. */
-  function extras(on) { sunGlow.visible = on; wisps.visible = on && !reduceMotion; vignette.style.display = on ? "block" : "none"; snowU.uFx.value = on ? 1 : 0; }
+  function extras(on) { sunGlow.visible = on; wisps.visible = on && !reduceMotion && uSnowBack.value > 1e3; vignette.style.display = on ? "block" : "none"; snowU.uFx.value = on ? 1 : 0; }
   E.applyQuality = function (name) {
     const q = Q[name] || Q.auto; E.quality = Q[name] ? name : "auto";
     ultraMode(false); ultraRuns = ultraSlow = 0;
@@ -39,6 +39,7 @@
   function resize() {
     renderer.setSize(window.innerWidth, window.innerHeight); camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
     if (E.ultra) sizePost();
+    uSnowPx.value = E.ultra ? ultraPr() : pr;
     uSnowScale.value = window.innerHeight * (E.ultra ? ultraPr() : pr) / (2 * Math.tan(camera.fov * Math.PI / 360));
   }
   window.addEventListener("resize", resize);
@@ -46,6 +47,7 @@
   /* ---------- Sky, fog, light: a cozy winter morning (warm low sun, cool blue shade) ---------- */
   E.SKY_TOP = 0x4f9be6; E.SKY_LOW = 0xe4effb;
   const uTime = { value: 0 }, uSnowScale = { value: 1000 };
+  const uSnowPx = { value: 1 }, uSnowBack = { value: 1e4 };   // drawing pixels per CSS pixel; flakes only fall behind this world z (roofed sets)
   E.uTime = uTime; E.uPointScale = uSnowScale;
   E.SUN_DIR = new THREE.Vector3(-0.56, 0.36, -0.75).normalize();   // where the sun disc sits in the sky
   /* Clouds are painted once on a canvas and scrolled sideways: one texture read per sky pixel. */
@@ -216,21 +218,23 @@
     hemiSky: 0xd6e8ff, hemiGround: 0x6f8ec8, hemi: 0.56, sunColor: 0xffe4b2, sun: 0.72, sunPos: [-7, 11, 8],
     snowShade: 0xa2bfe6, shadow: 0x6884bc, glow: 0.55, nightFactor: 0,
     plain: { hemiSky: 0xe2effe, hemiGround: 0x7695cc, hemi: 0.62, sunColor: 0xffddab, sun: 0.76 } };
-  const twilightPreset = { skyTop: 0x081030, skyMid: 0x1b2c62, skyLow: 0x1e2d5d, sunDir: [-0.67, 0.13, -0.73], fog: 0x1a2550, fogNear: 38, fogFar: 170,
-    hemiSky: 0x526cb8, hemiGround: 0x202c56, hemi: 0.31, sunColor: 0xff9a64, sun: 0.32, sunPos: [-11, 5.2, 6.5],
-    snowShade: 0x5c75b0, shadow: 0x1e2c5c, glow: 0, nightFactor: 1,
-    plain: { hemiSky: 0x5c74bc, hemiGround: 0x2b3668, hemi: 0.38, sunColor: 0xff9a64, sun: 0.37 } };
+  /* Twilight is moonlight: a cool key light, so snow reads blue (about #5F7FC4 lit, #2E3F7A shaded). All warmth comes from
+     windows, lamps and fires; an orange key turned the snow brown. */
+  const twilightPreset = { skyTop: 0x081030, skyMid: 0x1b2c62, skyLow: 0x26397a, sunDir: [-0.67, 0.13, -0.73], fog: 0x22336e, fogNear: 38, fogFar: 170,
+    hemiSky: 0x7a9cf4, hemiGround: 0x2c3c78, hemi: 0.54, sunColor: 0xa4bcf8, sun: 0.29, sunPos: [-11, 5.2, 6.5],
+    snowShade: 0x3f57a0, shadow: 0x4a5fa8, glow: 0, nightFactor: 1,
+    plain: { hemiSky: 0x7c98e6, hemiGround: 0x33458a, hemi: 0.54, sunColor: 0xa9bdf2, sun: 0.30 } };
   const clonePreset = (p) => Object.assign({}, p, { sunDir: p.sunDir.slice(), sunPos: p.sunPos.slice(), plain: p.plain ? Object.assign({}, p.plain) : undefined });
   const ENVS = {
-    morning: clonePreset(dayPreset),
+    morning: Object.assign(clonePreset(dayPreset), { hemiSky: 0xd8e6ff, sunColor: 0xffead0 }),
     day: clonePreset(dayPreset),
     midday: { skyTop: 0x398ae2, skyMid: 0x99cef9, skyLow: 0xdeeffe, sunDir: [-0.36, 0.58, -0.73], fog: 0xd2e7fc, fogNear: 56, fogFar: 205,
-      hemiSky: 0xe0efff, hemiGround: 0x7494ce, hemi: 0.60, sunColor: 0xffecc2, sun: 0.76, sunPos: [-4.5, 15, 7.5],
+      hemiSky: 0xdcecff, hemiGround: 0x7494ce, hemi: 0.54, sunColor: 0xfff5e6, sun: 0.86, sunPos: [-4.5, 15, 7.5],
       snowShade: 0xa8c5eb, shadow: 0x6884bc, glow: 0.45, nightFactor: 0,
-      plain: { hemiSky: 0xe8f3ff, hemiGround: 0x7b9ad2, hemi: 0.66, sunColor: 0xffe6b8, sun: 0.80 } },
+      plain: { hemiSky: 0xe8f3ff, hemiGround: 0x7b9ad2, hemi: 0.57, sunColor: 0xffedd0, sun: 0.58 } },
     afternoon: { skyTop: 0x3d72c8, skyMid: 0xf1bd9c, skyLow: 0xffe0c0, sunDir: [-0.63, 0.22, -0.74], fog: 0xf0d9ce, fogNear: 48, fogFar: 180,
-      hemiSky: 0xd8dbf9, hemiGround: 0x818cc7, hemi: 0.62, sunColor: 0xffcc8c, sun: 0.66, sunPos: [-9, 7.5, 7.5],
-      snowShade: 0xbcc8ea, shadow: 0x6c7ab8, glow: 0.72, nightFactor: 0.35,
+      hemiSky: 0xd2deff, hemiGround: 0x7f93d6, hemi: 0.62, sunColor: 0xffd8a8, sun: 0.66, sunPos: [-9, 7.5, 7.5],
+      snowShade: 0xaec2ee, shadow: 0x6c7ab8, glow: 0.72, nightFactor: 0.35,
       plain: { hemiSky: 0xe2e4fc, hemiGround: 0x8792ce, hemi: 0.68, sunColor: 0xffc378, sun: 0.74 } },
     twilight: clonePreset(twilightPreset),
     dusk: clonePreset(twilightPreset)
@@ -251,8 +255,8 @@
   const windPhase = new THREE.Vector2();
   function applyWeatherFog() {
     if (scene.fog !== fog) return;
-    if (!fogSceneOverride.color) fog.color.set(FOG[0]);
     const sq = curSquall;
+    if (!fogSceneOverride.color) fog.color.set(FOG[0]).multiplyScalar(1 - 0.14 * sq);   // a flurry is grey air: at full brightness far trees turned into white cut-outs
     if (!fogSceneOverride.near) fog.near = sq > 0 ? U.lerp(FOG[1], Math.min(FOG[1], 14), sq) : FOG[1];
     if (!fogSceneOverride.far) fog.far = sq > 0 ? U.lerp(FOG[2], Math.min(FOG[2], 78), sq) : FOG[2];
   }
@@ -442,6 +446,8 @@
     "  sdWn /= max(vec3(1e-5), vec3(dot(sdMm[0], sdMm[0]), dot(sdMm[1], sdMm[1]), dot(sdMm[2], sdMm[2])));",
     "  sdWNorm = normalize(sdMm * sdWn);",
     "#endif"].join("\n");
+  /* Soft shoulder on the lit color: bright snow, stone and wood ease off instead of clipping to flat white. Hue is kept. */
+  const SHOULDER = "{ float sdPk = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); outgoingLight /= 1.0 + max(0.0, sdPk - 0.87) * 0.7; }";
   const FRAG = [
     "#ifdef SD_WPOS",
     "{ float sdDist = length(cameraPosition - sdWPos); vec2 sdG = sdWPos.xz + sdScroll;",
@@ -456,12 +462,12 @@
     "  float sdNdotL = dot(sdN, sdL);",
     "  float sdNdotH = max(0.0, dot(sdN, sdHalf));",
     "  vec3 sdSkyC = mix(vec3(0.68, 0.85, 1.0), vec3(0.28, 0.42, 0.72), sdNight);",
-    "  vec3 sdSunC = mix(vec3(1.0, 0.96, 0.86), vec3(1.0, 0.72, 0.48), sdNight);",
+    "  vec3 sdSunC = mix(vec3(1.0, 0.96, 0.86), vec3(0.66, 0.76, 1.0), sdNight);",
     "#ifdef SD_DETAIL",
     /* snow surface: broad dunes (R, one tile per 32 units) and fine wind ripples (G, fading with distance), plus crisp sunlit snow micro-sparkle. */
     "  float sdA = texture2D(sdSnowTex, sdG * 0.031).r - 0.5;",
     "  float sdB = (texture2D(sdSnowTex, sdG * 0.19).g - 0.5) * (1.0 - smoothstep(12.0, 46.0, sdDist));",
-    "  outgoingLight *= 1.0 + sdA * vec3(0.28, 0.20, 0.12) + sdB * vec3(0.13, 0.09, 0.05);",
+    "  outgoingLight *= 1.0 + max(sdA, 0.0) * 0.16 + min(sdA, 0.0) * vec3(0.28, 0.20, 0.12) + sdB * vec3(0.12, 0.09, 0.06);",
     "  float sdSnowMicro = smoothstep(0.05, 0.28, sdB) * max(0.0, sdNdotL) * (1.0 - smoothstep(10.0, 34.0, sdDist));",
     "  outgoingLight += sdSunC * (sdSnowMicro * 0.11 * (1.0 - sdNight * 0.5));",
     "#endif",
@@ -532,9 +538,9 @@
     "#endif",
     "#if defined(SD_ICE) || defined(SD_SPEC) || defined(SD_GLOSS)",
     "  vec3 sdRefl = reflect(-sdV, sdN);",
-    "  vec3 sdSnowBnc = mix(vec3(0.76, 0.87, 0.98), vec3(0.24, 0.34, 0.56), sdNight);",
+    "  vec3 sdSnowBnc = mix(vec3(0.76, 0.87, 0.98), vec3(0.15, 0.22, 0.42), sdNight);",
     "  vec3 sdSkyZen = mix(vec3(0.42, 0.72, 0.98), vec3(0.12, 0.22, 0.48), sdNight);",
-    "  vec3 sdSkyHor = mix(vec3(0.88, 0.94, 1.0), vec3(0.28, 0.40, 0.66), sdNight);",
+    "  vec3 sdSkyHor = mix(vec3(0.88, 0.94, 1.0), vec3(0.17, 0.25, 0.48), sdNight);",
     "  vec3 sdEnvRefl = mix(sdSnowBnc, mix(sdSkyHor, sdSkyZen, smoothstep(0.0, 0.75, max(0.0, sdRefl.y))), smoothstep(-0.15, 0.35, sdRefl.y));",
     "#endif",
     "#ifdef SD_ICE",
@@ -556,6 +562,7 @@
     "  float sdGlFr = pow(1.0 - sdNdotV, 3.4);",
     "  outgoingLight += (sdSunC * sdGlLobe * 0.78 + sdEnvRefl * sdGlFr * 0.52) * SD_GLOSS_V;",
     "#endif",
+    SHOULDER,   // before the sparkles: only they may reach pure white
     "#ifdef SD_SPARKLE",
     "  vec2 sdP = sdG * 6.8 + sdWPos.y * vec2(4.6, 2.9); vec2 sdI = floor(sdP);",
     "  float sdH = fract(sin(dot(sdI, vec2(12.9898, 78.233))) * 43758.5453);",
@@ -749,7 +756,7 @@
           (gloss > 0 ? "#define SD_GLOSS\n#define SD_GLOSS_V " + gloss.toFixed(2) + "\n" : "") +
           "varying vec3 sdWPos;\nvarying vec3 sdWNorm;\nuniform float sdTime;\nuniform vec2 sdScroll;\nuniform vec3 sdSunDir;\nuniform float sdNight;\n";
         sh.fragmentShader = defs + sh.fragmentShader.replace("#include <envmap_fragment>", FRAG);
-      }
+      } else sh.fragmentShader = sh.fragmentShader.replace("#include <envmap_fragment>", SHOULDER + "\n#include <envmap_fragment>");
     };
     m.customProgramCacheKey = function () {
       return E.fx ? (E.ultra ? "U" : shOn ? "S" : "") + "sd" + rim.toFixed(1) + "/" + fill.toFixed(2) +
@@ -934,7 +941,7 @@
   E.clearWorld = function () {
     E.dispose(E.world); E.world = new THREE.Group(); scene.add(E.world);
     E.snowScroll.value.set(0, 0);
-    E.indoor = false;
+    E.indoor = false; E.snowBehind(null);
     todOn = false; todT = 0; envOverrides = {}; hasEnvOverrides = false;
     fogSceneOverride.color = fogSceneOverride.near = fogSceneOverride.far = false;
     E.setWeather("normal", 0, true);
@@ -949,13 +956,13 @@
     sp[i * 3] = U.rand(-30, 30); sp[i * 3 + 1] = U.rand(0, 20); sp[i * 3 + 2] = U.rand(-30, 20);
     sd[i * 4] = U.rand(0.6, 1.4); sd[i * 4 + 1] = Math.random() < 0.12 ? U.rand(0.3, 0.5) : U.rand(0.1, 0.24); sd[i * 4 + 2] = U.rand(0, 6.28); sd[i * 4 + 3] = Math.random();
   }
-  const snowU = { uTime: uTime, uPhase: { value: 0 }, uScale: uSnowScale, uFx: { value: 1 }, uUltra: { value: 0 }, uSquall: { value: 0 }, uWind: { value: new THREE.Vector2() }, uWindPhase: { value: new THREE.Vector2() } };
+  const snowU = { uTime: uTime, uPhase: { value: 0 }, uScale: uSnowScale, uFx: { value: 1 }, uUltra: { value: 0 }, uSquall: { value: 0 }, uWind: { value: new THREE.Vector2() }, uWindPhase: { value: new THREE.Vector2() }, uPx: uSnowPx, uBack: uSnowBack };
   const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute("position", new THREE.BufferAttribute(sp, 3)); snowGeo.setAttribute("seed", new THREE.BufferAttribute(sd, 4));
   const snow = new THREE.Points(snowGeo, new THREE.ShaderMaterial({
     uniforms: snowU, transparent: true, depthWrite: false,
     vertexShader: [
-      "uniform float uTime; uniform float uPhase; uniform float uScale; uniform float uFx; uniform float uUltra; uniform float uSquall; uniform vec2 uWind; uniform vec2 uWindPhase;",
-      "attribute vec4 seed; varying float vA; varying float vS; varying float vG;",
+      "uniform float uTime; uniform float uPhase; uniform float uScale; uniform float uFx; uniform float uUltra; uniform float uSquall; uniform vec2 uWind; uniform vec2 uWindPhase; uniform float uPx; uniform float uBack;",
+      "attribute vec4 seed; varying float vA; varying float vS; varying float vG; varying vec2 vR;",
       "void main(){",
       "  vec3 p = position;",
       "  p.y = mod(p.y - uPhase * seed.x * 1.3, 20.0);",
@@ -965,22 +972,49 @@
       "  p.x += (sin(uTime * (0.8 + uSquall * 1.1) + seed.z) * 0.5 + sin(uTime * 0.23 + seed.z * 2.0) * 0.9) * (1.0 + uSquall * 0.4 * gust);",
       "  p.z += cos(uTime * (0.6 + uSquall * 0.9) + seed.z * 1.7) * (0.4 + uSquall * 0.3);",
       "  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;",
+      /* three layers by size on screen: tiny far dots, soft medium flakes, and a few near ones drawn as real six-armed
+         flakes. Nothing gets larger than 14 CSS pixels: a flake on the lens read as a grey bubble. */
       "  float d = max(0.1, -mv.z), px = seed.y * uScale / d;",
-      "  gl_PointSize = clamp(px, 1.5, 36.0 + 18.0 * uFx);",
-      "  vS = smoothstep(9.0, 26.0, px) * uFx;",
-      "  vA = smoothstep(0.0, 1.2, p.y) * smoothstep(20.0, 18.0, p.y) * (0.6 + 0.4 * seed.w) * smoothstep(0.4, 2.5, d) * mix(1.0, 0.5, smoothstep(10.0, 36.0, px));",
+      "  float cap = 14.0 * uPx;",
+      "  vS = smoothstep(6.5 * uPx, 9.0 * uPx, px) * uFx;",
+      "  vA = smoothstep(0.0, 1.2, p.y) * smoothstep(20.0, 18.0, p.y) * (0.6 + 0.4 * seed.w) * smoothstep(1.6, 4.5, d);",
       "  vA *= 1.0 + uSquall * 0.18;",
       /* a few flakes catch the sun for a moment */
       "  float g = step(0.9 - 0.14 * uUltra, seed.w) * pow(max(0.0, sin(uTime * 2.6 + seed.z * 9.0)), 12.0) * uFx;",
-      "  vA *= 1.0 + g * 1.2; gl_PointSize *= 1.0 + g * 0.5; vG = g * uUltra * 1.6 * (1.0 - vS);",   // ultra: glinting flakes go brighter than white, so they bloom
+      "  vA *= 1.0 + g * 1.2; gl_PointSize = clamp(px * (1.0 + g * 0.5), 1.5, cap); vG = g * uUltra * 1.6 * (1.0 - vS);",   // ultra: glinting flakes go brighter than white, so they bloom
+      "  float ra = seed.z + uTime * (seed.w - 0.5) * 1.2; vR = vec2(cos(ra), sin(ra));",
+      "  if ((modelMatrix * vec4(p, 1.0)).z > uBack) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; }",
       "}"].join("\n"),
-    /* far flakes: soft dots. Near flakes (vS -> 1): out-of-focus discs, flat inside with a slightly brighter rim. During squall, tilt into diagonal gust streaks. */
-    fragmentShader: "uniform float uSquall; varying float vA; varying float vS; varying float vG; void main(){ vec2 pc = gl_PointCoord - 0.5; float st = uSquall * (1.0 - vS * 0.65); vec2 wd = vec2(0.91, -0.41); float al = dot(pc, wd); vec2 pp = pc - wd * al; pc = pp * (1.0 + st * 0.55) + wd * (al / (1.0 + st * 0.45)); float r = length(pc) * 2.0; float a = mix(smoothstep(1.0, 0.3, r), smoothstep(1.0, 0.84, r) * (0.42 + 0.3 * r * r), vS); gl_FragColor = vec4(vec3(1.0 + vG), a * vA); }"
+    /* near flakes (vS -> 1): the point is folded into one twelfth of a circle, so one arm and one side branch draw all six.
+       During a squall the soft flakes tilt into diagonal gust streaks. */
+    fragmentShader: ["uniform float uSquall; varying float vA; varying float vS; varying float vG; varying vec2 vR;",
+      "void main(){",
+      "  vec2 q = gl_PointCoord - 0.5; vec2 pc = q; float st = uSquall * (1.0 - vS * 0.65); vec2 wd = vec2(0.91, -0.41); float al = dot(pc, wd);",
+      "  vec2 pp = pc - wd * al; pc = pp * (1.0 + st * 0.55) + wd * (al / (1.0 + st * 0.45)); float r = length(pc) * 2.0;",
+      "  float a = smoothstep(1.0, 0.3, r);",
+      "  if (vS > 0.01) {",
+      "    vec2 f = vec2(q.x * vR.x - q.y * vR.y, q.x * vR.y + q.y * vR.x) * 2.0; float l = length(f);",
+      "    float an = abs(mod(atan(f.y, f.x), 1.0472) - 0.5236); vec2 k = l * vec2(cos(an), sin(an));",
+      "    float arm = smoothstep(0.17, 0.05, k.y) * step(k.x, 0.95);",
+      "    vec2 b = k - vec2(0.42, 0.0); float t = clamp(dot(b, vec2(0.5, 0.866)), 0.0, 0.34);",
+      "    float br = smoothstep(0.15, 0.04, length(b - vec2(0.5, 0.866) * t));",
+      "    float fl = max(max(arm, br), smoothstep(0.32, 0.14, l)) * smoothstep(1.0, 0.9, l);",
+      "    a = mix(a, max(fl, 0.22 * smoothstep(1.0, 0.2, l)), vS);",
+      "  }",
+      "  gl_FragColor = vec4(vec3(1.0 + vG), a * vA);",
+      "}"].join("\n")
   }));
   snow.frustumCulled = false; snow.renderOrder = 5; scene.add(snow);
   E.snow = snow;
   /** Center the snowfall box (call when a game's play area is somewhere else). */
-  E.snowAt = function (x, z) { snow.position.set(x, 0, z); };
+  E.snowAt = function (x, z) {
+    snow.position.set(x, 0, z);
+    const g = SD.Games && SD.Games.current && SD.Games.current(); E.snowBehind(ROOFED[g] != null ? ROOFED[g] : null);
+  };
+  /** Roofed sets: snow only falls behind this world z (outside the back windows). null = everywhere. E.clearWorld() resets it. */
+  E.snowBehind = function (z) { uSnowBack.value = z == null ? 1e4 : z; wisps.visible = z == null && E.fx && !reduceMotion; };
+  /* The two games played inside a room whose back wall has windows: they do not call E.snowBehind themselves yet. */
+  const ROOFED = { bakery: -2.6, studio: -2.6 };
 
   /* ---------- Cheap atmosphere (soft tier only): sun glow, wind-blown snow wisps, screen vignette ---------- */
   /* Sun glow: one additive sprite at the sun, drawn over the scene, so hills, trees and roofs near the sun bloom a little. */
@@ -997,7 +1031,7 @@
   for (let i = 0; i < WN_MAX; i++) { wsd[i * 4] = Math.random(); wsd[i * 4 + 1] = U.rand(-16, 12); wsd[i * 4 + 2] = U.rand(0.7, 1.3); wsd[i * 4 + 3] = U.rand(0, 6.28); }
   const wispGeo = new THREE.BufferGeometry(); wispGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(WN_MAX * 3), 3)); wispGeo.setAttribute("seed", new THREE.BufferAttribute(wsd, 4));
   wispGeo.setDrawRange(0, WN_BASE);
-  const wispU = { uTime: uTime, uPhase: { value: 0 }, uScale: uSnowScale, uSquall: { value: 0 }, uWind: { value: new THREE.Vector2() } };
+  const wispU = { uTime: uTime, uPhase: { value: 0 }, uScale: uSnowScale, uSquall: { value: 0 }, uWind: { value: new THREE.Vector2() }, uNight: E.nightFactor };
   const wisps = new THREE.Points(wispGeo, new THREE.ShaderMaterial({
     uniforms: wispU, transparent: true, depthWrite: false,
     vertexShader: [
@@ -1011,7 +1045,7 @@
       "  float d = max(0.1, -mv.z); gl_PointSize = min(160.0, 5.0 * seed.z * (1.0 + 0.3 * uSquall) * uScale / d);",
       "  vA = smoothstep(0.0, 0.2, k) * smoothstep(1.0, 0.8, k) * smoothstep(3.0, 9.0, d) * (0.3 + 0.28 * uSquall); vP = seed.w + uTime * (0.7 + 1.1 * uSquall);",
       "}"].join("\n"),
-    fragmentShader: "varying float vA; varying float vP; void main(){ vec2 d = gl_PointCoord - 0.5; float y = d.y + 0.035 * sin(d.x * 9.0 + vP); float a = (1.0 - smoothstep(0.1, 0.5, abs(d.x))) * exp(-y * y * 420.0); if (a < 0.01) discard; gl_FragColor = vec4(1.0, 1.0, 1.0, a * vA); }"
+    fragmentShader: "uniform float uNight; varying float vA; varying float vP; void main(){ vec2 d = gl_PointCoord - 0.5; float y = d.y + 0.035 * sin(d.x * 9.0 + vP); float a = (1.0 - smoothstep(0.1, 0.5, abs(d.x))) * exp(-y * y * 420.0); if (a < 0.01) discard; gl_FragColor = vec4(mix(vec3(1.0), vec3(0.55, 0.68, 0.98), uNight), a * vA * (1.0 - 0.45 * uNight)); }"
   }));
   wisps.frustumCulled = false; wisps.renderOrder = 4; snow.add(wisps);
   function updateSnowRange() {
