@@ -31,6 +31,7 @@ Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with 
 - `tools/smoke.py --only bakery` tests one game. It asks the game for its list, so a new game is covered by itself.
   Pictures land in `test-results/smoke/`.
 - The same run fails on anything a game or the lodge leaves in memory, and names the line that made it (`tools/leakwatch.py`).
+- `python3 tools/perf_lap.py` runs the speed lap (`?perf=lap`) and compares it with `perf/budgets.json`. About 8 minutes, not part of `verify`. See `docs/SPEED-TEST.md`.
 - `tools/playbot.py` holds the virtual clock and the bot that plays a game to its end. A game that pays differently on
   purpose: change `payouts.json`. A changed price or item: `python3 tools/export_catalog.py` writes the catalogue again.
 
