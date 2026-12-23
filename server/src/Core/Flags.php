@@ -26,6 +26,7 @@ final class Flags
         'default_presence_cap' => [[1, 30], '10'],
         'min_build' => ['/^[\w.-]{0,16}$/D', ''],           // "" = any copy of the game may play
         'maintenance' => [self::ON_OFF, 'off'],
+        'earn_rate' => [[25, 400], '100'],                  // D37: percent of the normal earning pace
     ];
 
     /** What one class may have different, for pilots (classes.flags_json). */

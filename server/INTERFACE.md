@@ -185,3 +185,58 @@ child holds until that child comes in by code again (D60).
   and marks archived ones whose `purge_after` has passed. A job that archives classes writes the `class.archived` line of the log as `ClassCalls::archive()` does: `restore` reads
   from its `sent_out` who comes back. It also removes `app_kv` rows `move.%` older than 10 minutes.
 - A teacher's question grades and other settings per child are P-08's, at addresses of their own.
+
+<!-- P-08: start -->
+## Settings
+The one list is `server/config/settings.php`: name, type, allowed values, default, scope, who may change it. A key that is not there does not exist. A value counts in this order:
+**the child's own, then the class's, then the site's**. The server works it out; a browser gets only the result.
+
+| Call | Sign-in | Send | Reply |
+|---|---|---|---|
+| `GET /me/config` | student | Optional `If-None-Match`: the last `ETag` | `200 {version, settings, skills}` and an `ETag`, or `304` with no body when nothing changed |
+| `GET /teacher/classes/{cid}/settings` | class staff | | `{settings: {key: {value, from}}, skills: [skill], children_with_own, list}` |
+| `PATCH /teacher/classes/{cid}/settings` | class, not a viewer | `{set?, skills?, standards?, clear_children?}` | As `GET`, and `children: {changed, left_alone, cleared}`. This is "Set all" |
+| `GET /teacher/classes/{cid}/students/{sid}/settings` | class staff | | `{student, settings: {key: {value, from, class_value}}, skills: [skill]}`. `409 not_in_class` |
+| `PATCH /teacher/classes/{cid}/students/{sid}/settings` | class, not a viewer | `{set?, skills?, standards?}`; `null` takes one own value away | As `GET` |
+| `DELETE /teacher/classes/{cid}/students/{sid}/settings` | class, not a viewer | `{}` | As `GET`: everything as the class has it |
+
+`GET /me` also gives `class.room_number` (or null), for the lodge sign (D24).
+
+### What the child's browser gets, and why
+```
+{"version": "0f3a...", "settings": {"appearance_grade": 5, "qCount": 5, "santa": true, ...}, "skills": {"math": [{"id": "m4_mult", "step": 0}, {"id": "m4_factors", "step": 0, "rule": "focus"}], "ela": [...]}}
+```
+- **No question grade, level, standard code, or where a value came from.** `appearance_grade` is the looks-like grade: character size, coins and stars need it. It is null for a child
+  without a class who has not picked a grade yet; then `skills` is `{}` and the game asks (`PATCH /me`).
+- `skills` is the whole list of what may be asked. A subject that is not there is not asked. The browser makes the questions itself, and 34 skills make different ones for different
+  grades, so each comes with its `step`: the place in the skill's own `grades`, from 0. `sk.make(sk.grades[step])` is the question. **Never show an id or a step on screen.** The ids are the game's own
+  (`m4_mult`), so somebody who reads the network traffic and the game's code can still work the level out; nobody can read it off the game.
+- `rule` is there only when it is not "auto": `focus` (often) or `review` (now and then).
+- `version` is made from the rest. It changes when, and only when, something in the config does. A playing browser asks again at each sync, sends the `ETag` by hand (replies are
+  `no-store`), and applies a change at the next question break, never in the middle of a question.
+- Volumes, music, effects and graphics stay on the device. There is no voice to choose. The child may change `speechRate` for the session, and turn on `captions`, `largePrint` and `highContrast` for themselves; the server does not
+  store that here.
+
+### Changing
+- `set` is `{key: value}` with the exact type: `"5"` is not `5`. In a class, `null` goes back to the site's value; the three grades and `subject_mode` cannot be null there. One wrong key and nothing is saved; `error.fields` names each.
+- `skills` is `{skill id: "auto" / "focus" / "review" / "off" / null}`, `standards` is `{"3.CA.6": rule}` and means every skill with that code at the question grade of this class or child. A skill named by itself
+  wins. An id or code the game does not know is refused (`skills.<id>`, `standards.<code>` in `fields`). So is switching on a skill that has no questions at the question grade; `off` and `null` are fine at any grade. A new
+  question grade in the same call counts first.
+- `422 all_skills_off`: a subject in use would have no skill left. A child can still end there through a new class or grade: then the other subject is asked, or, with nothing left at all, every skill of the grade.
+- **Set all** leaves children's own values alone. With `clear_children: true` it takes away the ones for the keys and skills that were sent, and no others. `changed`: children for whom the game now plays differently.
+  `left_alone`: children who keep an own value for something that was sent. `cleared`: children who lost one. With several keys in one call a child can be in two of them.
+- `children_with_own` is `[{id, settings: [key], skills: [id]}]`: who has something of their own, for the marks and for "4 students keep their own". Accommodations (`support: true` in `list`) are left out, because that page may be
+  on a projector; they are only in the child's own call.
+- `skill` is `{id, subject, name, strand, grades, available, standard_code, rule, from}`. `standard_code` is the one at the question grade that counts here, null when there is none (D65). `list` has what the controls need: `{key, label,
+  group, type, allowed, default, scope, who, support}`.
+- The three grades: the child's `appearance_grade` can be set here or with the roster's `PATCH`; it is one value. A class code still takes it away (D60).
+- "Start this class with the settings from this computer" (PLAT-67): the page sends the device's `qCount`, `fightRound`, `calmMode`, `cocoaBuild`, `roamLimit`, `unlockAllGames`, `currencyMode`, `timeOfDay`, `speechRate`, `readAloud` and `readChoices` as `set`, and
+  each skill that is `false` there as `"off"`, right after making the class.
+
+### For the packages that build on this
+- The sync (P-09): `Settings\Resolver::forStudent($app, $userId)` gives the config; put its `version` in every sync reply, and the config when the browser's version differs.
+- A server check of a switch (gifts, emotes, `social` for the ticket) reads `Resolver::values(Store::ofClass(...), Store::ofChildren(...)[$userId])`.
+- A new setting is one entry in the list, and nothing else. Whoever writes settings does it with `Store::save()` inside `Work::run()`, holding the class: it writes the log.
+- `earnRate` in the config is the flag `earn_rate`, percent, 25 to 400, 100 = the normal pace (D37).
+- The log: `settings.class` and `settings.child`, one line for each change, `{key, old, new}`; null = not set, `skill:<id>` for a skill.
+<!-- P-08: end -->

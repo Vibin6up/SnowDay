@@ -1,0 +1,70 @@
+<?php
+declare(strict_types=1);
+
+namespace SnowDay\Settings;
+
+/** Reads server/config/settings.php, and says whether a value may be saved. */
+final class SettingsList
+{
+    /** @return array<string,array<string,mixed>> */
+    public static function all(): array
+    {
+        static $list = null;
+        return $list ??= require __DIR__ . '/../../config/settings.php';
+    }
+
+    /** The settings that can have a value of their own in this place: "class" or "child". @return array<string,array<string,mixed>> */
+    public static function of(string $scope): array
+    {
+        return array_filter(self::all(), fn ($one) => !isset($one['home']) && in_array($scope, $one['scope'], true));
+    }
+
+    /** What the dashboard needs to draw its controls. @return list<array<string,mixed>> */
+    public static function describe(): array
+    {
+        $out = [];
+        foreach (self::of('class') + self::of('child') as $key => $one) {
+            $out[] = ['key' => $key, 'support' => $one['support'] ?? false] + array_intersect_key($one, array_flip(['label', 'group', 'type', 'allowed', 'default', 'scope', 'who']));
+        }
+        return $out;
+    }
+
+    /** Why this may not be saved, naming the key, or null. A null value means "no value of its own". */
+    public static function problem(string $key, mixed $value, string $scope, string $role): ?string
+    {
+        $one = self::all()[$key] ?? null;
+        $name = '"' . mb_substr($key, 0, 40) . '"';
+        $settable = $one !== null && isset(self::of($scope)[$key]);
+        return match (true) {
+            $one === null => "$name is not a setting.",
+            isset($one['removed']) => "$name is gone. {$one['removed']}",
+            isset($one['home']) => "$name is changed in another place: {$one['home']}.",
+            $one['scope'] === ['device'] => "$name stays on the device and is not saved here.",
+            $one['who'] === 'nobody' => "$name cannot be changed.",
+            $one['who'] === 'owner' && $role !== 'owner' => "Only the owner can change $name.",
+            !$settable => "$name can be set for " . ($scope === 'child' ? 'a whole class' : 'one student') . ' only.',
+            $value === null && $scope === 'class' && self::isColumn($key) => "$name needs a value for the class.",
+            $value !== null && !self::fits($one, $value) => "$name must be " . self::words($one['allowed']) . '.',
+            default => null,
+        };
+    }
+
+    /** Exact, so that 1 is not true and "5" is not 5. */
+    public static function fits(array $one, mixed $value): bool
+    {
+        return in_array($value, $one['allowed'], true);
+    }
+
+    /** Kept in a column of its own, not in game_json. */
+    public static function isColumn(string $key): bool
+    {
+        return str_contains($key, '_');
+    }
+
+    private static function words(array $allowed): string
+    {
+        $words = array_map(fn ($v) => is_string($v) ? $v : json_encode($v), $allowed);
+        $last = array_pop($words);
+        return $words ? implode(', ', $words) . " or $last" : $last;
+    }
+}
