@@ -221,7 +221,7 @@ $boss = $s->person('boss', 'owner');
 $s->run('INSERT INTO class_staff (class_id, user_id, staff_role, added_at) VALUES (?, ?, ?, UTC_TIMESTAMP())', [$s->idOf($a), $s->user('boss')['id'], 'coteacher']);
 same([200, 422], [$boss->call('PATCH', $at, ['set' => ['standards_version' => 'IN-2023']])['status'], $t->call('PATCH', $at, ['set' => ['standards_version' => 'IN-2023']])['status']], 'the standards set is the owner\'s to change (D5)');
 same([[], [5, 10, 25, 50], 'owner', 'owner', false], [array_diff(array_column($t->call('GET', $at)['json']['list'], 'key'), array_keys($list)), $list['teacherGiftAmounts']['default'], $list['teacherGiftWeekMost']['who'],
-    $list['studentGiftWeekMost']['who'], $list['studentGifts']['default']], 'gift limits as decided (D43, D44)');
+    $list['studentCoinGift']['who'], $list['studentGifts']['default']], 'gift limits as decided (D43, D44)');
 same([true, true, false], [($c = $config('leo')['settings'])['santa'], $c['toolNumberLine'], $c['studentGifts']], 'Santa on, tools open, gifts between students off');
 $t->call('PATCH', $of('leo'), ['set' => ['voice' => true, 'toolMultTable' => false]]);
 same([true, false, true], [($c = $config('leo')['settings'])['voice'], $c['toolMultTable'], $config('ana')['settings']['toolMultTable']], 'a microphone for one child, and the times table off for that child only');
@@ -393,10 +393,10 @@ $drop();
 
 echo "- the owner's numbers\n";
 $site = array_column($boss->call('GET', $at)['json']['site'], null, 'key');
-same([['teacherGiftWeekMost', 'studentGiftWeekMost', 'earnRate'], [200, 3, 100], ['owner']], [array_keys($site), array_column($site, 'value'), array_values(array_unique(array_column($site, 'who')))], 'the owner sees them');
+same([['teacherGiftWeekMost', 'studentCoinGift', 'studentItemGiftsWeekMost', 'earnRate'], [200, 5, 2, 100], ['owner']], [array_keys($site), array_column($site, 'value'), array_values(array_unique(array_column($site, 'who')))], 'the owner sees them');
 same(false, isset($t->call('GET', $at)['json']['site']), 'a teacher does not');
 $flag = $app->flags;
-foreach (['teacher_gift_week' => ['0', '200', '201'], 'student_gift_week' => ['0', '3', '4'], 'earn_rate' => ['25', '400', '401']] as $name => [$low, $high, $over]) {
+foreach (['teacher_gift_week' => ['0', '200', '201'], 'student_coin_gift' => ['0', '10', '11'], 'student_item_gifts_week' => ['0', '5', '6'], 'earn_rate' => ['25', '400', '401']] as $name => [$low, $high, $over]) {
     $flag->set($name, $low);
     $got = [$flag->get($name)];
     $flag->set($name, $high);

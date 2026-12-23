@@ -14,7 +14,8 @@ final class Switches
         'parent_approval' => ['on', 'off'],          // D79: parents are in the pilot. The checked consent text comes first (PLAT-80)
         'earn_rate' => [0.5, 2.0, 0.05],             // 1 = the normal pace. The flag holds percent
         'teacher_gift_week' => [0, 200, 1],
-        'student_gift_week' => [0, 3, 1],
+        'student_coin_gift' => [0, 10, 1],           // D93: 0 = no coin gifts. Once a week for each classmate is the gifts' own rule
+        'student_item_gifts_week' => [0, 5, 1],
     ];
 
     public static function get(Call $call): Response
