@@ -1495,6 +1495,11 @@
     setTimeout(next, 40);                              // ~40 ms after cancel() so the first syllable isn't clipped
     return my;
   };
+  // Safari lets a page speak only after it spoke once inside a tap, and say() speaks a moment later: so say nothing, once, in the first tap.
+  ["click", "keydown"].forEach((n) => window.addEventListener(n, function first() {
+    window.removeEventListener(n, first, true);
+    try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; if (!speechSynthesis.speaking) speechSynthesis.speak(u); } catch (e) { /* no speech here */ }
+  }, true));
   A.hush = function () {
     token++;
     keep = [];
