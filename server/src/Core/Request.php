@@ -7,6 +7,7 @@ final class Request
 {
     /** @var array<string,string> names in lower case */
     public readonly array $headers;
+    private ?string $read = null;
 
     /**
      * @param string $path the part after /api/v1, such as "/health"; "" when the address is not ours
@@ -90,15 +91,19 @@ final class Request
         if ((int) $this->header('Content-Length') > $max) {
             throw ApiError::of('too_large');
         }
-        $raw = is_string($this->input) ? $this->input : (string) stream_get_contents($this->input, $max + 1);
+        // Kept, because the stream can be read once only and the sync reads its body a second time (objects stay objects).
+        $raw = $this->read ??= is_string($this->input) ? $this->input : (string) stream_get_contents($this->input, $max + 1);
         if (strlen($raw) > $max) {
             throw ApiError::of('too_large');
         }
         return $raw;
     }
 
-    /** The JSON object in the body. Only application/json, so a plain web form on another site cannot send one. */
-    public function json(int $max): array
+    /**
+     * The JSON object in the body. Only application/json, so a plain web form on another site cannot send one.
+     * With $mend a broken character does not lose the message: it arrives as U+FFFD, and the receiver decides about that one text.
+     */
+    public function json(int $max, bool $mend = false): array
     {
         $raw = $this->rawBody($max);
         $type = strtolower(trim(explode(';', $this->header('Content-Type'))[0]));
@@ -108,7 +113,21 @@ final class Request
         try {
             return json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
-            throw ApiError::of('bad_request');
+            try {
+                return $mend ? json_decode(self::mended($raw), true, 32, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE) : throw ApiError::of('bad_request');
+            } catch (\JsonException) {
+                throw ApiError::of('bad_request');
+            }
         }
+    }
+
+    /**
+     * JSON text in which half an emoji (a "\ud83d" with no partner, which is what a browser writes when a text was cut
+     * in the middle of one) is written as U+FFFD instead. Escapes are read left to right, so "\\ud83d" stays what it is.
+     */
+    public static function mended(string $raw): string
+    {
+        return (string) preg_replace_callback('/\\\\(?:u[dD][89abAB][0-9a-fA-F]{2}\\\\u[dD][c-fC-F][0-9a-fA-F]{2}|u([dD][89a-fA-F][0-9a-fA-F]{2})|.)/s',
+            fn (array $m): string => isset($m[1]) && $m[1] !== '' ? '\\ufffd' : $m[0], $raw);
     }
 }

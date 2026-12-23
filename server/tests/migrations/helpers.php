@@ -155,5 +155,10 @@ function mt_to_sqlite(string $mysql): array
         }
         $out[] = "CREATE TABLE $table (\n  " . implode(",\n  ", $lines) . "\n)";
     }
+    // An index added later is the one change to a table there is so far.
+    preg_match_all('/ALTER TABLE (\w+) ADD (UNIQUE )?KEY (\w+) (\([^)]*\));/', $mysql, $keys, PREG_SET_ORDER);
+    foreach ($keys as [, $table, $unique, $name, $columns]) {
+        $after[] = "CREATE {$unique}INDEX $name ON $table $columns";
+    }
     return array_merge($out, $after);
 }
