@@ -67,7 +67,7 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `DELETE /teacher/classes/{cid}/students/{sid}/agreement` | class owner | `{confirm}`: the child's name as shown | `{withdrawn: true, deleted: "player"/"class"/"nothing", finished}`. `409 no_agreement` |
 | `POST /auth/test` | none | `{google_id, keep?}`, such as `seed-teacher-1` | As a sign-in. **Local copy only**: elsewhere the address does not exist. See below |
 | `GET /me/tour` | teacher, parent, owner | | `{offered, done: [chapter]}`: what this adult has seen of the dashboard's guided tour, on any computer. Also while waiting for approval |
-| `PUT /me/tour` | teacher, parent, owner | `{done?: [chapter], clear?: true}` | As `GET`. Adds ticks; `clear` takes all of them away first. Any call, also `{}`, sets `offered` for good: the page sends `{}` before the tour opens by itself on the first visit, and opens it only after a good reply. Chapters: `start`, `class`, `students`, `child`, `settings`, `help` (the list in `src/Tour/TourCalls.php` and in `teach/tour/steps.js` must be the same) |
+| `PUT /me/tour` | teacher, parent, owner | `{done?: [chapter], clear?: true}` | As `GET`. Adds ticks; `clear` takes all of them away first. Any call, also `{}`, sets `offered` for good: the page sends `{}` before the tour opens by itself on the first visit of an approved teacher or parent (never the owner, never while waiting), and opens it only after a good reply. Chapters: `start`, `class`, `students`, `child`, `settings`, `help` (the list in `src/Tour/TourCalls.php` and in `teach/tour/steps.js` must be the same) |
 
 <!-- P-16: start -->
 ## Approving adults, and the owner's controls
