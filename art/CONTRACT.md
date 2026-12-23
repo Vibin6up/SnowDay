@@ -284,3 +284,6 @@ Exit 0 pass, 1 fail, 2 cannot run.
 8. **A-26 (inclusion).** Decides the variety shapes list, skin and hair choices, head coverings (hair slot) and
    devices; this contract gives it parameters, not looks.
 9. **A-11 (materials).** May add a small shared matcap or face-detail texture. Kit files stay texture-free either way.
+10. **The build (`tools/make_web.py`).** It copies all of `assets/` into the built game, so `assets/kit/` (421 KB today)
+    is copied too although nothing loads it. Until A-17 turns the kit on, the build should skip `assets/kit`; that is a
+    one-line change in a tool this package does not own.

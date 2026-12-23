@@ -240,6 +240,9 @@ any real Chromebook GPU, so read it as a ceiling, and as a comparison with today
 | today's kid beside the new bust, large | 12 (3) | 13,806 | 5,461 (0) | 1.6 | 61.5 |
 | **today's town, for scale** | 241 | 392,619 | 45 textures | | about 500 |
 
+Software timings move with whatever else the machine is doing: a second run in a fresh clone on a busy machine gave
+126 ms for the day props at high quality and 17 ms at low. The ratio is the finding, not the absolute number.
+
 Reading: on software drawing the cost is pixels, not triangles (the empty sky alone is 26 ms; the far level saves
 little). The per-pixel clay shader is the expensive part, so the **low quality level matters more than detail
 levels** for the weakest machines: it makes the props 2.6 times cheaper, and the stress page 3.7 times together with the mid detail level. Today's
