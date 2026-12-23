@@ -144,8 +144,8 @@ final class Accounts
     }
 
     /**
-     * The rule that counts: highest priority first, then the narrower one. But a student ending beats a staff ending whatever
-     * their order (D88): a grown-up taken for a child is a nuisance, a child taken for a teacher is not.
+     * The rule that counts. A rule for the address's own domain comes before one that only fits the Workspace around it. Among
+     * rules that are equally near, highest priority first, then the narrower one; but see nearest().
      * @param bool $hold nobody can change or remove these rules until the transaction ends
      * @return array{id: int, outcome: string}|null
      */
@@ -154,47 +154,65 @@ final class Accounts
         if ($who->domain === null) {
             return null;
         }
-        $childsName = SchoolDomain::isStudent($who);
-        $first = null;
+        $own = $around = [];
+        $sure = true;            // is there nothing about children on this very domain that the pattern matcher could not settle?
         foreach ($this->app->db->all('SELECT r.id, r.domain, r.local_pattern, r.outcome, a.rule_id FROM domain_rules r LEFT JOIN domain_rule_approves a ON a.rule_id = r.id
-            WHERE r.domain IN (?, ?) ORDER BY r.priority DESC, r.local_pattern IS NULL, r.domain = ? DESC, r.id' . ($hold ? ' LOCK IN SHARE MODE' : ''),
-            [$who->domain, $who->hd ?? $who->domain, $who->domain]) as $rule) {
-            if ($rule['local_pattern'] !== null && !self::fits($rule['local_pattern'], $who->email)) {
+            WHERE r.domain IN (?, ?) ORDER BY r.priority DESC, r.local_pattern IS NULL, r.id' . ($hold ? ' LOCK IN SHARE MODE' : ''), [$who->domain, $who->hd ?? $who->domain]) as $rule) {
+            $exact = $rule['domain'] === $who->domain;
+            $ending = $rule['local_pattern'] === null;
+            $approves = $rule['rule_id'] !== null;
+            $fits = $ending ? 1 : self::match($rule['local_pattern'], $who->email);
+            // One ending is never both students and approved teachers. The owner's calls refuse that; rows written by hand must not approve either.
+            $sure = $sure && !($exact && ($fits === false || $rule['outcome'] === 'student'));
+            if ($fits !== 1 || ($approves && (!$ending || !$exact || $who->hd === null || $rule['outcome'] !== 'staff' || SchoolDomain::isPublicMail($who->domain)))) {
                 continue;
             }
-            $ending = $rule['local_pattern'] === null;
-            $exact = $rule['domain'] === $who->domain;
-            $approves = $rule['rule_id'] !== null;
-            if ($approves && (!$ending || !$exact || $who->hd === null || $childsName || $rule['outcome'] !== 'staff' || SchoolDomain::isPublicMail($who->domain))) {
-                continue;               // the owner's calls refuse most of these; a row written by hand must not approve anybody either
-            }
-            if ($rule['outcome'] === 'staff' && $ending && !$exact && $childsName) {
+            if ($rule['outcome'] === 'staff' && $ending && !$exact && SchoolDomain::isStudent($who)) {
                 continue;               // a rule for the district says nothing about its student.… names
             }
             $rule = ['id' => (int) $rule['id'], 'outcome' => $approves ? 'staff_approved' : $rule['outcome'], 'ending' => $ending];
-            $first ??= $rule;
-            if (!$first['ending'] || !in_array($first['outcome'], ['staff', 'staff_approved'], true)) {
-                return $first;
-            }
-            if ($rule['outcome'] === 'student') {
-                return $rule;
-            }
+            $exact ? $own[] = $rule : $around[] = $rule;
         }
-        return $first;
+        $rule = self::nearest($own ?: $around);
+        return $rule !== null && $rule['outcome'] === 'staff_approved' && !$sure ? ['outcome' => 'staff'] + $rule : $rule;
+    }
+
+    /**
+     * Among equally near rules, in their order: a staff ending gives way to everything else whatever its priority (D88), and
+     * where a student and a staff pattern both fit, it is a student. A grown-up taken for a child is a nuisance, a child taken
+     * for a teacher is not. Letting in at once comes last of all.
+     * @param list<array{id: int, outcome: string, ending: bool}> $rules
+     */
+    private static function nearest(array $rules): ?array
+    {
+        $staffEnding = fn (array $r): bool => $r['ending'] && in_array($r['outcome'], ['staff', 'staff_approved'], true);
+        $others = array_values(array_filter($rules, fn (array $r): bool => !$staffEnding($r)));
+        if ($others) {
+            $students = $others[0]['outcome'] !== 'staff' ? [] : array_values(array_filter($others, fn (array $r): bool => $r['outcome'] === 'student' && !$r['ending']));
+            return $students[0] ?? $others[0];
+        }
+        $asks = array_values(array_filter($rules, fn (array $r): bool => $r['outcome'] === 'staff'));
+        return $asks[0] ?? $rules[0] ?? null;
     }
 
     /** Does the part before the @ fit a rule's pattern? One with a mistake in it fits nobody. */
     public static function fits(string $pattern, string $email): bool
     {
-        return @preg_match('~^(?:' . str_replace('~', '\~', $pattern) . ')$~Di', substr($email, 0, (int) strrpos($email, '@'))) === 1;
+        return self::match($pattern, $email) === 1;
+    }
+
+    /** 1, 0, or false when the pattern has a mistake in it or takes too long. */
+    private static function match(string $pattern, string $email): int|false
+    {
+        return @preg_match('~^(?:' . str_replace('~', '\~', $pattern) . ')$~Di', substr($email, 0, (int) strrpos($email, '@')));
     }
 
     /**
      * The rule that approves this new teacher at once, or null: they wait like everybody. Asked again here, inside the
      * transaction that makes the account, because up to 15 minutes passed since the role question. A new Google account on an
-     * address that already belongs to a student, or to somebody paused, closed or denied, does not get around that.
+     * address that already belongs to a student, or to somebody paused, closed or denied, does not get around that. Only inside a transaction: the rules are held until it ends. Owner\WaitingTeachers asks it too.
      */
-    private function approvingRule(Identity $who): ?int
+    public function approvingRule(Identity $who): ?int
     {
         $rule = $this->ruling($who, hold: true);
         if (($rule['outcome'] ?? '') !== 'staff_approved') {

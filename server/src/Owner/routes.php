@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 use SnowDay\Core\Route;
-use SnowDay\Owner\{AccountCalls, Approval, DomainRules, Presets, Summary, Switches, TeacherCodes, Waiting};
+use SnowDay\Owner\{AccountCalls, Approval, DomainRules, Presets, Summary, Switches, TeacherCodes, Waiting, WaitingTeachers};
 
 // "owner" looks, "owner!" changes: that one also needs a sign-in from the last 10 minutes.
 $account = 'any account is the owner\'s to use; AccountCalls::lock() refuses the owner\'s own';
@@ -38,6 +38,8 @@ return [
     new Route('GET', '/owner/domain-rules', 'owner', [DomainRules::class, 'list']),
     new Route('POST', '/owner/domain-rules', 'owner!', [DomainRules::class, 'create'], maxBody: 2048),
     new Route('PATCH', '/owner/domain-rules/{rule}', 'owner!', [DomainRules::class, 'change'], $row, maxBody: 2048),
+    new Route('GET', '/owner/domain-rules/{rule}/waiting-teachers', 'owner', [WaitingTeachers::class, 'list'], $row),
+    new Route('POST', '/owner/domain-rules/{rule}/waiting-teachers/approve', 'owner!', [WaitingTeachers::class, 'approve'], $row, maxBody: 8192),
     new Route('DELETE', '/owner/domain-rules/{rule}', 'owner!', [DomainRules::class, 'delete'], $row, maxBody: 1024),
 
     new Route('GET', '/owner/flags', 'owner', [Switches::class, 'get']),

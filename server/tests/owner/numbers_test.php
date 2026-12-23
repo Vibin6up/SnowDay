@@ -12,9 +12,9 @@ $fields = fn (array $r): array => array_keys($r['json']['error']['fields'] ?? []
 
 echo "- the switches\n";
 $r = $owner->call('GET', '/owner/flags')['json'];
-same(['student_signup' => 'pilot', 'parent_approval' => 'off', 'earn_rate' => 1, 'teacher_gift_week' => 200, 'student_gift_week' => 3], $r['flags'], 'their values');
+same(['student_signup' => 'pilot', 'parent_approval' => 'off', 'earn_rate' => 1, 'teacher_gift_week' => 200, 'student_coin_gift' => 5, 'student_item_gifts_week' => 2], $r['flags'], 'their values');
 same(['student_signup' => ['pilot', 'open'], 'parent_approval' => ['on', 'off'], 'earn_rate' => ['min' => 0.5, 'max' => 2, 'step' => 0.05], 'teacher_gift_week' => ['min' => 0, 'max' => 200, 'step' => 1],
-    'student_gift_week' => ['min' => 0, 'max' => 3, 'step' => 1]], json_decode(json_encode($r['allowed'], JSON_PRESERVE_ZERO_FRACTION & 0), true), 'and what they may be');
+    'student_coin_gift' => ['min' => 0, 'max' => 10, 'step' => 1], 'student_item_gifts_week' => ['min' => 0, 'max' => 5, 'step' => 1]], json_decode(json_encode($r['allowed'], JSON_PRESERVE_ZERO_FRACTION & 0), true), 'and what they may be');
 $r = $put(['earn_rate' => 1.15, 'parent_approval' => 'on']);
 same([200, 1.15, 'on', 200], [$r['status'], $r['json']['flags']['earn_rate'], $r['json']['flags']['parent_approval'], $r['json']['flags']['teacher_gift_week']], 'any part of them');
 same(['115', 'on'], array_map(fn ($k) => $o->row('SELECT v FROM app_kv WHERE k = ?', ["flag.$k"])['v'], ['earn_rate', 'parent_approval']), 'stored as the game reads them: percent');
@@ -24,15 +24,30 @@ same(2, $o->audits('owner.flag_changed'), 'none for what stays the same');
 $o->make('mum', 'parent');
 same(true, $owner->call('GET', '/owner/pending')['json']['pending'][0]['can_approve'] ?? null, 'parents can be approved now');
 foreach ([['earn_rate' => 0.45], ['earn_rate' => 2.05], ['earn_rate' => 1.01], ['earn_rate' => '1'], ['earn_rate' => true], ['earn_rate' => null], ['earn_rate' => []], ['earn_rate' => 1e300], ['parent_approval' => true],
-    ['parent_approval' => 'yes'], ['teacher_gift_week' => 201], ['teacher_gift_week' => -1], ['teacher_gift_week' => 1.5], ['student_gift_week' => 4], ['student_gift_week' => '2'], ['student_signup' => 'all'],
+    ['parent_approval' => 'yes'], ['teacher_gift_week' => 201], ['teacher_gift_week' => -1], ['teacher_gift_week' => 1.5], ['student_coin_gift' => 11], ['student_coin_gift' => '5'], ['student_item_gifts_week' => 6], ['student_item_gifts_week' => -1], ['student_gift_week' => 2], ['student_signup' => 'all'],
     ['accounts_mode' => 'off'], ['wallet_authority' => 'server']] as $part) {
     same([422, array_keys($part)], [($r = $put($part))['status'], $fields($r)], 'refused: ' . json_encode($part));
 }
-same([422, 422], [$put([])['status'], $put(['student_gift_week' => 1, 'teacher_gift_week' => 999])['status']], 'nothing, or one good and one bad');
-same(3, $owner->call('GET', '/owner/flags')['json']['flags']['student_gift_week'], 'then the good one is not kept either');
-foreach ([['earn_rate' => 0.5], ['earn_rate' => 2], ['teacher_gift_week' => 0], ['teacher_gift_week' => 200], ['student_gift_week' => 0], ['student_gift_week' => 3], ['parent_approval' => 'off']] as $part) {
+same([422, 422], [$put([])['status'], $put(['student_coin_gift' => 1, 'teacher_gift_week' => 999])['status']], 'nothing, or one good and one bad');
+same(5, $owner->call('GET', '/owner/flags')['json']['flags']['student_coin_gift'], 'then the good one is not kept either');
+foreach ([['earn_rate' => 0.5], ['earn_rate' => 2], ['teacher_gift_week' => 0], ['teacher_gift_week' => 200], ['student_coin_gift' => 0], ['student_coin_gift' => 10], ['student_item_gifts_week' => 0], ['student_item_gifts_week' => 5], ['parent_approval' => 'off']] as $part) {
     same([200, $part[key($part)] == ($r = $put($part))['json']['flags'][key($part)]], [$r['status'], true], 'both ends: ' . json_encode($part));
 }
+
+echo "- a stored value of the old gift switch\n";
+$sql = implode("\n", array_filter(explode(";\n", preg_replace('/--[^\n]*/', '', (string) file_get_contents(__DIR__ . '/../../migrations/0006_owner_domains.sql'))), fn ($one) => str_contains($one, 'app_kv')));
+$steps = array_map('trim', preg_split('/\n(?=INSERT|DELETE)/', trim($sql)));
+same(3, count($steps), 'the three statements of the migration');
+foreach (['0' => [0, 0], '1' => [5, 1], '2' => [5, 2], '3' => [5, 2]] as $was => $want) {
+    $o->run("DELETE FROM app_kv WHERE k LIKE 'flag.student_%gift%'");
+    $o->flag('student_gift_week', (string) $was);
+    foreach ($steps as $one) {
+        $o->run(rtrim($one, ';'));
+    }
+    $f = $owner->call('GET', '/owner/flags')['json']['flags'];
+    same([...$want, []], [$f['student_coin_gift'], $f['student_item_gifts_week'], $o->row("SELECT * FROM app_kv WHERE k = 'flag.student_gift_week'")], "$was a week");
+}
+$o->run("DELETE FROM app_kv WHERE k LIKE 'flag.student_%gift%'");
 
 echo "- refused codes\n";
 $o->run('DELETE FROM audit_log WHERE action = ?', ['teacher_code.refused']);

@@ -122,7 +122,7 @@ All five go when the user goes. None of them names a class.
 | `gifts` | One row per teacher gift action: amount, a preset reason code (no free text), undo | `id` | per class |
 | `gift_recipients` | One row per child per gift, with the week it counts in | (`gift_id`, `user_id`) | per gift |
 | `gift_week_totals` | Coins all staff have given one child in one week, with the check `given <= 200` (D43) | (`user_id`, `week_start`) | one a week at most |
-| `student_gift_week_totals` | Gifts one child has sent to classmates in one week, with the check `given <= 3` (D44). Empty until P-47 switches gifts on | (`user_id`, `week_start`) | one a week at most |
+| `student_gift_week_totals` | Gifts one child has sent to classmates in one week, with the check `given <= 3` (D44; D93 changes the limits, see below). Empty until P-47 switches gifts on | (`user_id`, `week_start`) | one a week at most |
 
 ### What happened: games and answers
 | Table | What it holds | Key | Rows, bytes |
@@ -163,6 +163,7 @@ The queries are in `server/tests/migrations/queries.txt` by these names. `schema
 | `users.ix_users_hmac` | Owner finds an account by typing an email; a pre-set role is matched at first sign-in |
 | `users.ix_users_role` (role, approval, status) | Owner's list of adults waiting for approval |
 | `users.ix_users_domain` | "Delete this school"; owner search by domain |
+| `users.ix_users_ending`, `users.ix_users_workspace`, `users.ix_users_here`, `audit_log.ix_audit_action` (`0006_owner_domains.sql`) | The owner's numbers: accounts on each email ending, who was here today, refused codes. All read from the index alone |
 | `users.ix_users_idle` (status, last_active_day) | Nightly: accounts with no class idle 90 days; soft-deleted accounts due for removal |
 | `sessions.uq_sessions_token` | `session_by_token`: every signed-in request |
 | `sessions.ix_sessions_user` | Sign out everywhere; suspend |
@@ -309,7 +310,8 @@ same transaction. For a class gift, read `teacher_gifts_this_week` to offer each
 refusal as "someone else just gave": read again. Undo runs `gift_week_take_back` for the gift's own `week_start` and
 raises `gift_recipients.taken_back`. The 200 stays a constant; there is no setting.
 
-**Gifts between students: 3 a week per giver (D44).** The same pattern, already built: `student_gift_week_add` adds 1
+**Gifts between students.** D93 and D95 replaced the 3 a week: a coin gift once a week for each classmate (`student_coin_gift` coins) and `student_item_gifts_week` items, 0 to 5. The gifts package must
+reshape this table for it: its check still stops at 3. What is there now: the same pattern, already built: `student_gift_week_add` adds 1
 to `student_gift_week_totals.given` and `ck_student_gift_week_cap` refuses the fourth, also when two arrive at once
 (tested with two connections). Run it first in the gift's transaction, so a refused gift rolls everything back. A
 founder-hat share (D38) does not run it. Whether a class allows gifts at all is the `game_json` switch, off until the

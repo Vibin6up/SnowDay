@@ -38,7 +38,7 @@ final class Summary
             'signed_in_today' => $here,
             'classes' => ['active' => (int) ($classes['active'] ?? 0), 'archived' => (int) ($classes['archived'] ?? 0)],
             'codes' => ['unused' => (int) $codes['unused'], 'used' => (int) $codes['used'], 'refused_last_7_days' => (int) $db->one(
-                "SELECT COUNT(*) AS n FROM audit_log WHERE target_type = 'teacher_code' AND action = 'teacher_code.refused' AND created_at > ?", [Work::now(-7 * 86400)])['n']],
+                "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'teacher_code.refused' AND created_at > ?", [Work::now(-7 * 86400)])['n']],
             'as_of' => Work::ms(Work::now()),
         ]);
     }

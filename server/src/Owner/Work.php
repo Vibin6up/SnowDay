@@ -54,10 +54,19 @@ final class Work
     public static function note(Fields $f, string $name, int $max): ?string
     {
         $text = $f->text($name, $max, false);
+        if (self::hasHiddenSigns($text)) {
+            return $f->problem($name, 'Only one line of ordinary text.');
+        }
         if (str_contains($text, '@')) {
             return $f->problem($name, 'Leave email addresses out of notes.');
         }
         return $text === '' ? null : $text;
+    }
+
+    /** Line breaks, control signs, and the signs that turn the reading direction around: text could look like something else. Joiners and marks that languages need are fine. */
+    public static function hasHiddenSigns(string $text): bool
+    {
+        return preg_match('/[\p{Cc}\x{2028}\x{2029}\x{202A}-\x{202E}\x{2066}-\x{2069}\x{FFF9}-\x{FFFB}]/u', $text) !== 0;
     }
 
     /** A school's domain as Google writes it (small letters, no @ or dot at the ends), or null with the problem noted. */

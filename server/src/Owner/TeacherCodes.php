@@ -49,7 +49,7 @@ final class TeacherCodes
     {
         $rows = $call->app->db->all("SELECT a.details, a.created_at, u.public_id, u.role, u.display_name, IF(u.role = 'student', NULL, u.email) AS email,
             t.id AS code_id, t.label, t.code_hint FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id AND u.status <> 'deleted' LEFT JOIN teacher_codes t ON t.id = a.target_id
-            WHERE a.target_type = 'teacher_code' AND a.action = 'teacher_code.refused' ORDER BY a.id DESC LIMIT 50");
+            WHERE a.action = 'teacher_code.refused' ORDER BY a.created_at DESC, a.id DESC LIMIT 50");
         return Response::json(['refused' => array_map(fn (array $r): array => [
             'at' => Work::ms($r['created_at']),
             'reason' => json_decode((string) $r['details'], true)['why'] ?? 'unknown',

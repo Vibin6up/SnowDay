@@ -67,8 +67,9 @@ final class AccountCalls
     public static function autoJoined(Call $call): Response
     {
         $after = $call->request->query['after'] ?? '';
-        [$more, $v] = is_string($after) && $after !== '' ? [' AND u.id < (SELECT p.id FROM users p WHERE p.public_id = ?)', [preg_match('/^[a-z0-9]{12}$/D', $after) ? $after : '']] : ['', []];
-        $rows = $call->app->db->all(self::SELECT . " WHERE j.user_id IS NOT NULL AND u.role <> 'student' AND u.status <> 'deleted'$more ORDER BY u.id DESC LIMIT " . self::PAGE + 1, $v);
+        [$more, $v] = is_string($after) && $after !== '' ? [' AND (j.joined_at < p.joined_at OR (j.joined_at = p.joined_at AND j.user_id < p.user_id))', [preg_match('/^[a-z0-9]{12}$/D', $after) ? $after : '']] : ['', []];
+        $from = $more === '' ? '' : ' JOIN (SELECT a.user_id, a.joined_at FROM auto_approvals a JOIN users o ON o.id = a.user_id WHERE o.public_id = ?) p';
+        $rows = $call->app->db->all(self::SELECT . "$from WHERE j.user_id IS NOT NULL AND u.role <> 'student' AND u.status <> 'deleted'$more ORDER BY j.joined_at DESC, j.user_id DESC LIMIT " . self::PAGE + 1, $v);
         $page = array_slice($rows, 0, self::PAGE);
         return Response::json(['accounts' => array_map(fn (array $u): array => self::show($u) + ['ending' => $u['joined_domain'], 'joined_at' => Work::ms($u['joined_at'])], $page),
             'next' => count($rows) > self::PAGE ? end($page)['public_id'] : null]);
