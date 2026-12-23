@@ -119,6 +119,10 @@ final class JoinCalls
         if ($status === 'removed') {
             throw ClassError::of('removed');
         }
+        // Before anything is asked or stored: the school class is not even mentioned as something to leave.
+        if (Enrollments::staysInSchool($db, $classId, $me)) {
+            throw ClassError::of('family_code');
+        }
         if ($class['domain_lock'] === 'org' && !self::sameSchool($user['hd'], $class['org_hd'])) {
             throw ClassError::of('wrong_school');
         }
@@ -201,7 +205,7 @@ final class JoinCalls
     /** The class page tells the teacher how many were turned away. One line a day for each child. */
     private static function noteBlocked(Call $call, int $classId, string $why): void
     {
-        if (!in_array($why, ['wrong_school', 'class_full'], true)) {
+        if (!in_array($why, ['wrong_school', 'class_full', 'family_code'], true)) {
             return;
         }
         $me = $call->caller->userId;

@@ -23,7 +23,7 @@ return [
 
     'GET /teacher/classes' => ['for' => 'adult', 'keys' => 'classes classes.[] ' . preg_replace('/(\S+)/', 'classes.[].$1', $class) . ' may_create limit used'],
     'POST /teacher/classes' => ['for' => 'approved adult', 'body' => ['name' => 'Fresh Snow', 'grade' => 3], 'ok' => 201, 'keys' => $class],
-    'GET /teacher/classes/{cid}' => ['for' => 'class', 'keys' => "$class turned_away turned_away.wrong_school turned_away.class_full"],
+    'GET /teacher/classes/{cid}' => ['for' => 'class', 'keys' => "$class turned_away turned_away.wrong_school turned_away.class_full turned_away.in_school_class"],
     'PATCH /teacher/classes/{cid}' => ['for' => 'class, not a viewer', 'body' => ['room_number' => '12'], 'keys' => $class],
     'POST /teacher/classes/{cid}/regenerate-code' => ['for' => 'class, not a viewer', 'body' => [], 'keys' => 'code'],
     'POST /teacher/classes/{cid}/archive' => ['for' => 'class owner', 'body' => [], 'keys' => $class],

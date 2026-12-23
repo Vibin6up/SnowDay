@@ -85,10 +85,11 @@ final class ClassCalls
     {
         $id = (int) $call->class['id'];
         $blocked = array_column($call->app->db->all("SELECT action, COUNT(DISTINCT target_id) AS n FROM audit_log
-            WHERE class_id = ? AND created_at > ? AND action IN ('join.wrong_school', 'join.class_full') GROUP BY action",
+            WHERE class_id = ? AND created_at > ? AND action IN ('join.wrong_school', 'join.class_full', 'join.family_code') GROUP BY action",
             [$id, gmdate('Y-m-d H:i:s', time() - 30 * 86400)]), 'n', 'action');
         return Response::json(self::one($call, $id) + ['turned_away' => [
-            'wrong_school' => (int) ($blocked['join.wrong_school'] ?? 0), 'class_full' => (int) ($blocked['join.class_full'] ?? 0)]]);
+            'wrong_school' => (int) ($blocked['join.wrong_school'] ?? 0), 'class_full' => (int) ($blocked['join.class_full'] ?? 0),
+            'in_school_class' => (int) ($blocked['join.family_code'] ?? 0)]]);
     }
 
     public static function change(Call $call): Response

@@ -51,7 +51,7 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `PATCH /me` | student | `{grade}`, 1 to 5: the one grade question of a child with no class | As `GET /me`. `409 grade_locked` once it was answered or after any class, `403 needs_class_code` |
 | `GET /teacher/classes` | teacher, parent, owner | | `{classes: [class], may_create, limit, used}`. An adult who waits for approval gets `may_create: false` and no classes. Archived classes are in the list |
 | `POST /teacher/classes` | approved | `{name, grade}` and anything `PATCH` takes | `201` the class. `409 class_limit_reached` |
-| `GET /teacher/classes/{cid}` | class staff | | The class and `turned_away: {wrong_school, class_full}`: children in the last 30 days |
+| `GET /teacher/classes/{cid}` | class staff | | The class and `turned_away: {wrong_school, class_full, in_school_class}`: children in the last 30 days |
 | `PATCH /teacher/classes/{cid}` | class, not a viewer | Any of the fields marked * below | The class |
 | `POST /teacher/classes/{cid}/regenerate-code` | class, not a viewer | `{}` | `{code}`. The old code stops at once; nobody leaves |
 | `POST /teacher/classes/{cid}/archive` | class owner | `{}` | The class, now without a code or children. All its children are signed out. Requests wait, and nobody can answer them until it is back |
@@ -327,6 +327,7 @@ Send what was typed; capitals, spaces and the dash do not matter. The signs are 
 | `202 waiting` | The teacher must say yes. The child plays on as before, in the old class if there is one |
 | `404 code_not_found` | Wrong, archived, deleted, or the teacher is paused: the same reply for all |
 | `403 wrong_school`, `409 class_full`, `403 joining_locked` | As they say |
+| `403 family_code` | The child is in a school class, and the code is a family class's (below). Nothing is asked or stored |
 | `403 removed` | The teacher took this child out, or said no |
 | `409 confirm_move` | The child is in another class (D11). `error.fields` is `{from, to, token}`: the two class names, and the "yes". Ask, then send the code again with `confirm_move: token`. The token is good once, for 10 minutes, for this child and these two classes; with any other value the question comes again. Also asked before waiting |
 | `403 not_a_student` | A grown-up's account. While its `approval` is `pending`, offer "I'm a student, I have a class code" and send `i_am_student: true`: the account becomes a student's, its address is deleted, and the reply also has `me` with a new `csrf`. The owner's `domain_rules` decide as at sign-in: `staff` or `blocked` for this address is refused (`domain_blocked`), and in the pilot it must be `student` |
@@ -334,6 +335,10 @@ Send what was typed; capitals, spaces and the dash do not matter. The signs are 
 
 Joining gives the child the class's grades. The child is never told one, and `PATCH /me` is closed from then on, also after leaving. A teacher's `appearance_grade` for one
 child holds until that child comes in by code again (D60).
+
+**Family classes** (D115). A class whose owner's role is `parent` now is a family class; every other one is a school class. A child who is in a school class cannot go into a family class: not with the code (`403 family_code`), not by
+`/admit` of an older request, nor by `/move` (`409 in_school_class`, in words for the grown-up). The school class stays as it is. `Enrollments::enter()` refuses it too, so a new way in cannot forget it. The other way is an ordinary move:
+a child of a family class who enters a school class's code is asked `confirm_move` and goes. A child in no class may join a family class.
 
 ### Asking first (D94)
 Before a child's first join: `POST /me/class/look` with the code, ask "Join {class.name}?", and on yes send the same code to `POST /me/class/join`. The reply is the class's name and nothing else: no teacher's name (the game shows

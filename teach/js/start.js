@@ -36,7 +36,7 @@ export function NewClass() {
       location.replace(`#/c/${c.id}/start`);      // its own address: a reload stays here, and "Back" does not offer the empty form
     } catch (e) { setErrors(e.fields && (e.fields.name || e.fields.grade || e.fields.room_number) ? e.fields : { all: sayError(e) }); }
   };
-  return html`<div class="narrow"><${Steps} at=${1} /><section class="card roomy"><h1>Make a class</h1>
+  return html`<div class="narrow"><${Steps} at=${1} /><section class="card roomy"><h1>Make a class</h1>${S.me.user.role === "parent" && html`<p class="note">During the pilot a class of your own is only for looking around. Please do not add a child to it. A child in a school class stays there, and your code does not work for them.</p>`}
     <form ref=${form} onSubmit=${(e) => { e.preventDefault(); e.currentTarget.querySelector(".btn.main").click(); }}>
       <${Field} label="Class name" hint="Students see this name when they join." value=${name} error=${errors.name} onInput=${setName} maxlength="40" autocomplete="off" placeholder="Mitten Room" data-tour="new-name" autofocus />
       <div class=${"field" + (errors.grade ? " wrong" : "")} data-tour="new-grade"><span class="label" id="gl">Grade</span><${Pick} cls="large" label="Grade" options=${GRADES} value=${grade} describedby="gh" onPick=${setGrade} />

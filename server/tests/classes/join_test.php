@@ -81,7 +81,7 @@ $far = $s->person('far', 'student', ['hd' => 'other.example']);
 $gmail = $s->person('gmail', 'student', ['hd' => null]);
 same([[403, 'wrong_school'], [403, 'wrong_school']], [said($join($far, $a['code'])), said($join($gmail, $a['code']))], 'another school, or none');
 $join($far, $a['code']);
-same(['wrong_school' => 2, 'class_full' => 0], $t->call('GET', "/teacher/classes/{$a['id']}")['json']['turned_away'], 'the teacher sees how many children, not how many tries');
+same(['wrong_school' => 2, 'class_full' => 0, 'in_school_class' => 0], $t->call('GET', "/teacher/classes/{$a['id']}")['json']['turned_away'], 'the teacher sees how many children, not how many tries');
 same([true, true, false, false, false, false, false, false, false], [JoinCalls::sameSchool('school.example', 'school.example'), JoinCalls::sameSchool('student.school.example', 'school.example'),
     JoinCalls::sameSchool('school.example', 'staff.school.example'), JoinCalls::sameSchool('myschool.example', 'school.example'), JoinCalls::sameSchool('example', 'school.example'),
     JoinCalls::sameSchool(null, null), JoinCalls::sameSchool('a.school.example', 'b.school.example'),

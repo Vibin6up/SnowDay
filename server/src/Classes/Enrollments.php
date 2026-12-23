@@ -27,6 +27,16 @@ final class Enrollments
         return $db->one('SELECT c.id, c.name FROM enrollments e JOIN classes c ON c.id = e.class_id WHERE e.live_user = ?', [$userId]);
     }
 
+    /**
+     * Is this child in a school class now, and $classId a family class, one whose owner's role is "parent"? Then the child stays where they
+     * are (D115): a parent's code must not take a child away from their teacher. The other way round is an ordinary move.
+     */
+    public static function staysInSchool(Db $db, int $classId, int $userId): bool
+    {
+        return $db->one("SELECT e.user_id FROM enrollments e JOIN classes c ON c.id = e.class_id JOIN users o ON o.id = c.owner_user_id
+            WHERE e.live_user = ? AND o.role <> 'parent' AND EXISTS (SELECT 1 FROM classes f JOIN users p ON p.id = f.owner_user_id WHERE f.id = ? AND p.role = 'parent')", [$userId, $classId]) !== null;
+    }
+
     /** The owner's limit for every class: "max_class_size" in the private config, 60 when it is not set (PLAT-33). */
     public static function seatCap(\SnowDay\Core\PrivateConfig $config): int
     {
@@ -42,13 +52,17 @@ final class Enrollments
 
     /**
      * Put the child in this class, out of any other (D11). Gives back the id of the class they left, or null.
-     * $by: the account that did it. All checks are the caller's.
+     * $by: the account that did it. All checks are the caller's, but one, which no way into a class may forget: nobody goes from a
+     * school class into a family class (D115).
      */
     public static function enter(Db $db, int $classId, int $userId, int $by): ?int
     {
         $old = self::current($db, $userId);
         if ($old !== null && (int) $old['id'] === $classId) {
             return null;
+        }
+        if (self::staysInSchool($db, $classId, $userId)) {
+            throw ClassError::of('in_school_class');
         }
         if ($old !== null) {
             self::end($db, (int) $old['id'], $userId, 'left', 'moved', $by);        // first: only one active row may exist
