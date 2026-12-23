@@ -353,17 +353,16 @@ def tabs(t):
     if not t.b.ev("!!SD.save.collectOnce"):
         print("  --    skipped: this version of save.js has no collect-once call"); return
     b = t.b
-    t.run("await __fly({seed:4242});SD.save.saveClock();return 0")
+    # a tab that is not being tested stands still: on the fast clock hours would pass in it
+    def at(w, js): b.call("POST", "/window", {"handle": w}); b.ev("window.__turbo=true;0"); return t.run(js.replace("return", "window.__turbo=false;return"))
+    t.run("await __fly({seed:4242});SD.save.saveClock();SD.save.flush();window.__turbo=false;return 0")
     wins = [b.call("GET", "/window")]
     for _ in range(3):
-        w = b.call("POST", "/window/new", {"type": "tab"})["handle"]; b.call("POST", "/window", {"handle": w}); b.call("POST", "/url", {"url": b.url}); wins.append(w); t.boot()
-    seen = []
-    for w in wins: b.call("POST", "/window", {"handle": w}); seen.append(t.run("await __until(()=>__landed()||!__s().fly,40);return __s().gifts.length"))
-    # every tab gets its child onto a present in the same moment, then answers
+        w = b.call("POST", "/window/new", {"type": "tab"})["handle"]; b.call("POST", "/window", {"handle": w}); b.call("POST", "/url", {"url": b.url}); wins.append(w); t.boot(); b.ev("window.__turbo=false;0")
+    seen = [at(w, "await __until(()=>__landed()||!__s().fly,40);return __s().gifts.length") for w in wins]
+    # tab after tab puts its child on a present and answers right
     go = "const g=__s().gifts.find(g=>g.key!=='door');if(g)SD.Town.test.place(g.x,g.z);await __until(()=>__s().asking==='offer',6);const o=__s().asking;if(o){await __pause(1);document.getElementById('cfYes').click();await __until(()=>document.getElementById('qCard').classList.contains('open'),10);await __pause(1.5);__q().answers.find(a=>a.correct).el.click();await __until(()=>!__s().asking,20)}return o"
-    offers = []
-    for w in wins: b.call("POST", "/window", {"handle": w}); offers.append(t.run(go))
-    time.sleep(3)
+    offers = [at(w, go) for w in wins]
     end = b.ev("(()=>{SD.save.flush&&SD.save.flush();const p=JSON.parse(localStorage.getItem('snowDay.v1')).players[0];return{coins:p.coins,n:p.clock.santa.n,took:p.clock.santa.took,door:p.clock.santa.door}})()")
     t.ok(seen == [3, 3, 3, 3], "all four tabs show the same fly-by", seen)
     t.ok(end == {"coins": 125, "n": 1, "took": 4242, "door": 0} and sum(o == "offer" for o in offers) == 1, "one of them is paid, once", json.dumps([end, offers]))
