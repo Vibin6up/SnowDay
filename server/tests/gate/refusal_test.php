@@ -86,7 +86,8 @@ $level = function (array $r, array $row) use ($levelWords, $names, &$sent): arra
 
 /** Every header a reply may carry. A new one is looked at by a person first, as every new name in a body is. */
 $headersAllowed = ['cache-control', 'x-litespeed-cache-control', 'content-security-policy', 'cross-origin-resource-policy', 'x-content-type-options', 'x-frame-options', 'referrer-policy',
-    'content-type', 'x-request-id', 'set-cookie', 'etag', 'retry-after', 'host', 'date', 'connection', 'content-length'];
+    'content-type', 'x-request-id', 'set-cookie', 'etag', 'retry-after', 'host', 'date', 'connection', 'content-length',
+    'content-disposition'];                          // a file's name: its kind and its dates (reports_test.php)
 
 /** What every reply must have, whatever it says. */
 $shape = function (array $r) use ($names, $headersAllowed): array {
@@ -148,7 +149,7 @@ foreach ($routes as $name => $route) {
     $new = isset($row['new']);
     $who = Audience::table($row['for']);
     $changes = $route->changesThings();
-    $path = $address($route->pattern, $row['ids'] ?? []);
+    $path = $address($route->pattern, $row['ids'] ?? []) . (isset($row['query']) ? "?{$row['query']}" : '');
     $before = $row['before'] ?? null;
     $ready = function () use ($w, $before): void {
         $w->back();
@@ -269,7 +270,11 @@ foreach ($routes as $name => $route) {
         }
         if ($route->method === 'GET') {
             foreach (['DELETE', 'PATCH', 'POST'] as $method) {
-                $r = $w->send('GET', "$path?_method=$method", $best, null, ['headers' => ["X-HTTP-Method-Override: $method", "X-HTTP-Method: $method", "X-Method-Override: $method"]]);
+                $headers = ['headers' => ["X-HTTP-Method-Override: $method", "X-HTTP-Method: $method", "X-Method-Override: $method"]];
+                $r = $w->send('GET', $path . (isset($row['query']) ? '&' : '?') . "_method=$method", $best, null, $headers);
+                if ($r['status'] === 422 && isset($r['json']['error']['fields']['_method'])) {
+                    $r = $w->send('GET', $path, $best, null, $headers);         // a call that refuses every name it does not know (the reports): then the headers alone
+                }
                 $new || $r['status'] === ($row['ok'] ?? 200) || $fail($name, "GET that says it is $method, as $best: {$say($r)}, must be the plain GET");
             }
         }
@@ -338,10 +343,10 @@ foreach ($routes as $name => $route) {
             continue;
         }
         $strip = fn (string $text): string => (string) preg_replace('/"(server_time|(idle_)?expires_at|asked_at|approved_at|created_at|archived_at|csrf|code|id|pictures)":("[^"]*"|\d+|\[[^\]]*\])/', '', $text);      // new or random each time
-        $once = function (array $extra) use ($changes, $ready, $w, $route, $path, $caller, $bodyFor, $strip): array {
+        $once = function (array $extra) use ($row, $changes, $ready, $w, $route, $path, $caller, $bodyFor, $strip): array {
             $changes && $ready();
             [$body, $more] = $bodyFor($caller);
-            $query = $extra ? '?' . http_build_query($extra) : '';
+            $query = $extra ? (isset($row['query']) ? '&' : '?') . http_build_query($extra) : '';
             $r = $w->send($route->method, $path . $query, $caller, $changes ? $extra + (array) $body : null, $more);
             // New rows and codes are random, so only what is not is compared: who is in which class, whose settings, whose account.
             $state = $changes ? preg_replace('/"(token_hash|csrf_secret|public_id|join_code|code_hash|created_at|updated_at|joined_at|ended_at|revoked_at|archived_at|code_rotated_at|purge_after|grade_locked_at|seen_at|occurred_at|started_at|acquired_at|unlocked_at|id)":("[^"]*"|\d+)/', '',

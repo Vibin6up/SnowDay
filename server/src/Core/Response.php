@@ -5,11 +5,13 @@ namespace SnowDay\Core;
 
 final class Response
 {
-    /** @param array<string,string|list<string>> $headers a list sends the header once for each: only Set-Cookie needs that */
+    /** @param array<string,string|list<string>> $headers a list sends the header once for each: only Set-Cookie needs that
+     *  @param resource|null $file an open file that is sent in place of $body: for a reply too long to stand in memory */
     public function __construct(
         public readonly int $status,
         public readonly string $body = '',
         public readonly array $headers = [],
+        public readonly mixed $file = null,
     ) {
     }
 
@@ -38,7 +40,16 @@ final class Response
         if ($this->status === 204) {
             header_remove('Content-Type');
         } elseif ($withBody) {
-            echo $this->body;
+            if ($this->file === null) {
+                echo $this->body;
+                return;
+            }
+            header('Content-Length: ' . fstat($this->file)['size']);
+            while (ob_get_level() > 0) {
+                ob_end_clean();                  // a buffer of the host would collect the whole file after all
+            }
+            rewind($this->file);
+            fpassthru($this->file);
         }
     }
 }
