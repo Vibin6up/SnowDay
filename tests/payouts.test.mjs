@@ -85,6 +85,7 @@ test("work: the bonus grows with it, quick and right is no substitute, and the d
   assert.deepEqual(daily({ first: 4, work: 50 }), [4, 0, true]);
   assert.deepEqual(daily({ first: 4, work: 250 }), [8, 6, false]);
   assert.deepEqual(daily({ first: 1, work: 100 }), [4, 3, false], "with care, like the bonus");
+  assert.equal(daily({ first: 0, work: 100 })[1], 0, "the daily one needs a right answer");
   assert.deepEqual(daily({ first: 0, honest: 0, work: 100 }), [0, 0, false], "nothing tried");
   delete T.work; delete T.daily;
 });

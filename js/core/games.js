@@ -29,7 +29,7 @@
        finish        bonus for finishing. A map = one amount per variant (sled slopes), "variant" is the default one
        pickups       kind: { per, pay }: "pay" coins for every "per" collected ("up" rounds a part up)
        pickupCap     the most all pickups together can pay in a round (and never more than the right answers)
-       daily         kind: { pay }: paid once a day, for a round's work done in full (see work)
+       daily         kind: { pay }: paid once a day, for a round's work done in full (see work) and a right answer
      Right answers pay at once, always, and leaving keeps them. Only what comes on top at the end depends on the round:
        care          the finish bonus grows with the share of right answers: full from "full" on, never under "least"
        minSecs       the finish bonus and the pickups grow with the time played, up to this many seconds, unless the share
@@ -113,7 +113,7 @@
       const round = (x) => Math.round(x + 1e-9);
       finish = round(bonus * time * done); pickups = round(got * time);
       short = finish + pickups < round(bonus) + got;
-      if (o.daily && done === 1) daily = round(T.daily[o.daily].pay * care);
+      if (o.daily && done === 1 && first > 0) daily = round(T.daily[o.daily].pay * care);
     }
     return { answers, finish, pickups, daily, total: answers + finish + pickups + daily, short };
   };

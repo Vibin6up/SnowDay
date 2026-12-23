@@ -39,7 +39,7 @@
     "fishing": {"answers": [2, 2, 2, 2, 2, 2], "ones": [0, 0], "finish": [2, 5], "most": 17, "rule": "finish 2; golden trout 2, treasure 3, 3 at most together"},
     "cocoa": {"answers": [2, 2, 2, 2, 2, 2, 2, 2], "ones": [0, 0], "finish": [5, 5], "most": 21, "rule": "finish 2; 1 per VIP (2 of them), perfect shift 1"},
     "skating": {"answers": [2, 2, 2, 2, 2, 2], "ones": [0, 0], "finish": [1, 3], "most": 15, "rule": "finish 1; 1 per 3 stars, 2 at most"},
-    "studio": {"answers": [2, 2, 2], "ones": [0, 0], "finish": [0, 6], "most": 16, "rule": "finish 6 for 200 beats of music heard after changes to the tune, less for less (the smoke bot saves at once: 0); 4 more for the first new jingle of the day"},
+    "studio": {"answers": [2, 2, 2], "ones": [0, 0], "finish": [0, 6], "most": 16, "rule": "finish 6 for 200 beats of music heard after changes to the tune, less for less (the smoke bot saves at once: 0); 4 more for the first new jingle of the day, with a right answer"},
     "delivery": {"answers": [2, 2, 2, 2, 2], "ones": [0, 0], "finish": [3, 6], "most": 16, "rule": "finish 3; 1 per 4 parcels, 3 at most"},
     "bakery": {"answers": [2, 2, 2, 2, 2], "ones": [0, 0], "finish": [8, 8], "most": 18, "rule": "finish 5 (3 in audio rounds); 1 per 2 decorated cookies, rounded up (3); both grow with time up to 120 s"}
   }
