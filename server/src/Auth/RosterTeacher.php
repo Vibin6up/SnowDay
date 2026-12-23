@@ -21,7 +21,7 @@ final class RosterTeacher
             'alert_at' => Work::ms(RosterWatch::lastAlert($db, $id)),
             'students' => array_map(fn (array $c): array => ['id' => $c['public_id'], 'locked' => $c['locked'], 'wrong_tries' => $c['wrong_tries'],
                 'last_wrong_at' => Work::ms($c['last_wrong_at']), 'attention' => $c['attention']], array_values(RosterWatch::children($db, $id))),
-            'without_pictures' => array_values(array_column($lack, 'public_id'))]);
+            'no_card' => array_values(array_column($lack, 'public_id'))]);
     }
 
     /** A list of names becomes children with pictures: all of them, or none. With "dry_run" nothing is made. */

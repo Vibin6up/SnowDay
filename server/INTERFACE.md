@@ -326,7 +326,7 @@ none today), room, school, or whether the class is full or closed; joining says 
 |---|---|---|---|
 | `POST /auth/roster/names` | none | `{code}` as typed | `{taps, names: [{handle, display_name}]}`. `taps`: how many places the pad draws, 3 or 4. Nothing else about the children. `code_not_found`, `slow_down` |
 | `POST /auth/roster/sign-in` | none | `{code, handle, pictures: ["fox", "sled", "fox"]}`, in order, three or four | `{state: "signed_in", me}`, exactly as after Google. Errors below |
-| `GET /teacher/classes/{cid}/roster` | class staff | | `{picture_login, allowed, alert_at, students: [{id, locked, wrong_tries, last_wrong_at, attention}], without_pictures: [id]}`: the children with pictures, and those who have none yet; `id` as in `/students`. `allowed: false`: the owner has it off. See "What the class page shows" |
+| `GET /teacher/classes/{cid}/roster` | class staff | | `{picture_login, allowed, alert_at, students: [{id, locked, wrong_tries, last_wrong_at, attention}], no_card: [id]}`: the children with pictures, and those who have none yet; `id` as in `/students`. `allowed: false`: the owner has it off. See "What the class page shows" |
 | `POST /teacher/classes/{cid}/roster/paste` | class, not a viewer | `{names, dry_run: true}`, then `{names, students}` | See "The list". `200` the preview, `201 {students: [{id, display_name}], seats_left}` |
 | `GET /teacher/classes/{cid}/roster/cards` | class, not a viewer | | `{code, cards: [card]}`, by name. **Shows the pictures**: only on the print sheet and when the teacher asks, never on a page that may be on a projector |
 | `POST /teacher/classes/{cid}/roster/give-all` | class, not a viewer | `{}` | `{code, made: [id], cards}`: a card for everybody who has none. `cards` is the whole class. Nobody else's pictures change and nobody is signed out |
@@ -412,7 +412,7 @@ A handle says nothing about the child, is new in every reply, and works for 15 m
 to the site's owner. So the pilot school needs that row for picture login too. With `open`, every approved teacher may. **The school lock:** the child gets the teacher's school, and enters a code of another school's class as little as a Google child does.
 
 ### Children who came with Google
-They are on the class's list from their first card on (`give-all`, `reset-all` or `reset`), and sign in with either to **the same account**: house, coins, progress. Offer `give-all` while `without_pictures` is not empty, also after a new child joined.
+They are on the class's list from their first card on (`give-all`, `reset-all` or `reset`), and sign in with either to **the same account**: house, coins, progress. Offer `give-all` while `no_card` is not empty, also after a new child joined.
 The class's `login_mode` must be `both` or `roster`; neither keeps Google out.
 
 **The name on the list** is the child's `display_name`, as everywhere: made at the first Google sign-in from the profile's first name and the initial of the last, through the name filter (`Names::fromGoogle`), or a made-up snow name, or what the teacher typed. Never

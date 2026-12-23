@@ -56,7 +56,7 @@ $g = as_pad($s->person('g1'));                          // "Maya R." too
 $g->call('POST', '/me/class/join', ['code' => $code]);
 $gid = $s->user('g1')['public_id'];
 $s->run('UPDATE wallets SET balance = 77 WHERE user_id = ?', [$s->user('g1')['id']]);
-same([1, [$gid]], [count(array_filter((new Pad())->names($code), fn ($h, $n) => $n === 'Maya R.', ARRAY_FILTER_USE_BOTH)), $t->call('GET', "$at/roster")['json']['without_pictures']], 'not on the pad yet, and the class page knows');
+same([1, [$gid]], [count(array_filter((new Pad())->names($code), fn ($h, $n) => $n === 'Maya R.', ARRAY_FILTER_USE_BOTH)), $t->call('GET', "$at/roster")['json']['no_card']], 'not on the pad yet, and the class page knows');
 $before = cards($t, $at);
 $leo = new Pad();
 $leo->signIn($code, 'Leo K.', $cards['Leo K.']['pictures']);
@@ -209,7 +209,7 @@ $m->call('DELETE', '/me/google-link', []);
 $rule = fn (string $domain, string $outcome) => $s->run("INSERT INTO domain_rules (domain, outcome, priority, note, created_at) VALUES (?, ?, 0, 'classes-test', UTC_TIMESTAMP())", [$domain, $outcome]);
 $rule('staff.school.example', 'staff');
 $rule('shut.example', 'blocked');
-$s->run("INSERT INTO role_preassignments (email_hmac, email_hint, role, approval, created_at, expires_at) VALUES (?, 'li…@link-test.example', 'teacher', 'approved', UTC_TIMESTAMP(), '2099-01-01')", [Identity::fingerprintOf('private-soon@gmail.com', roster_app()->config)]);
+$s->run("INSERT INTO role_preassignments (email_hmac, email_hint, role, approval, created_at, expires_at) VALUES (?, 'li…@link-test.example', 'teacher', 'approved', UTC_TIMESTAMP(), '2099-01-01')", [Identity::fingerprintOf($person('soon')['email'], roster_app()->config)]);
 foreach (['a staff ending' => $person('st', hd: 'school.example', email: 'ann@staff.school.example'), 'a staff ending Google does not vouch for' => $person('st2', email: 'ann@staff.school.example'), 'a blocked school' => $person('bl', hd: 'shut.example'),
     'a teacher named beforehand' => $person('soon'), "the owner's address" => $person('boss', hd: 'example.test', email: 'Boss@example.test')] as $what => $who) {
     $clean();
