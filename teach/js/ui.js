@@ -21,7 +21,7 @@ const ICONS = {
   search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13M15.5 15.5 21 21", x: "M6 6l12 12M18 6 6 18", check: "M5 12.5 10 17.5 19.5 7",
   alert: "M12 3.5 22 20.5H2zM12 10v5M12 17.8h.01", down: "M6 9.5l6 6 6-6", pencil: "M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5l3.5 3.5",
   swap: "M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4", out: "M14 4h6v16h-6M4 12h11M11 8l4 4-4 4", bin: "M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13",
-  box: "M3 5h18v4H3zM5 9v11h14V9M10 13h4", play: "M8 5l11 7-11 7z", fresh: "M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5", key: "M8 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8M11 12.5 20 4M16 8l3 3"
+  chart: "M4 20h16M7 16v-5M12 16V5M17 16V8", box: "M3 5h18v4H3zM5 9v11h14V9M10 13h4", play: "M8 5l11 7-11 7z", fresh: "M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5", key: "M8 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8M11 12.5 20 4M16 8l3 3"
 };
 export const Icon = ({ n, s = 20 }) => html`<svg class="i" width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor"
   stroke-width=${n === "dots" ? 3.5 : 2} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${ICONS[n]} /></svg>`;

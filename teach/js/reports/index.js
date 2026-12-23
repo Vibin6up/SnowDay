@@ -1,0 +1,62 @@
+/* The reports of one class: which view, the filter bar, printing and files. Fetched when "Reports" is opened for the first time. */
+import { useEffect, useState } from "../vendor/hooks.js";
+import { S, oops, showNames, toast, useS } from "../state.js";
+import { isSample } from "../backend.js";
+import { Button, Icon, Menu, html, lazy } from "../ui.js";
+import { filtered, range, query, turn, useAddress, write, NO_FILTERS } from "./address.js";
+import { Frame, forget, full, saveFile, short, span, useReport } from "./data.js";
+import { FilterBar, inWords } from "./filters.js";
+
+const VIEWS = { class: ["Class overview", lazy(() => import("./overview.js").then((m) => m.Overview))], skills: ["Skills by day", lazy(() => import("./skills.js").then((m) => m.SkillsView))],
+  map: ["Mastery map", lazy(() => import("./map.js").then((m) => m.MapView))], students: ["Students", lazy(() => import("./students.js").then((m) => m.StudentsView))], student: ["Student report", lazy(() => import("./student.js").then((m) => m.StudentView))] };
+const FILES = [["class_skills", "Skills of the class"], ["class_days", "Days of the class"], ["students", "Every student"], ["student_skills", "Every student by skill"], ["student_days", "Every student by day"]];
+
+let looks = null;
+export const ready = () => (looks || (looks = new Promise((ok, no) => {
+  const l = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "css/reports.css", onload: ok, onerror: () => { looks = null; l.remove(); no(new Error("css")); } });
+  document.head.append(l);
+}))).then(() => Reports);
+
+export function Reports(p) {
+  return isSample ? html`<section class="card empty"><h2>No reports in the sample</h2><p>Sign in with a class of your own to see its reports.</p></section>` : html`<${Real} ...${p} />`;
+}
+function Real({ room }) {
+  const s = useS(), a = useAddress(), [levels, setLevels] = useState(false), options = useReport(a.cid, "options"), o = options.data;
+  useEffect(() => forget, []);
+  const safe = s.hide || a.big, one = a.view === "student", clear = () => turn(NO_FILTERS), [, View] = VIEWS[a.view];
+  const who = one && o && (o.students.find((x) => x.id === a.sid) || {}).name;
+  const save = async (kind) => {
+    const more = { kind };
+    if (one) more.students = a.sid;
+    try { await saveFile(a.cid, query(a, o.today, { safe, one, more })); toast("The file is saved. It holds student records: keep it where only you can open it."); } catch (e) { oops(e); }
+  };
+  const files = FILES.filter(([id]) => (safe ? /^class/.test(id) : one ? /^student_/.test(id) : true));
+  const closed = safe && (one || a.view === "students");
+  return html`<section class=${"reports" + (safe ? " safe" : "") + " v-" + a.view} aria-label="Reports">
+    ${o && !closed && html`<header class="rp-paper"><h1>${one ? who || "Student report" : room.name}</h1><p><b>${VIEWS[a.view][0]}</b>${one ? ` · ${room.name}` : ""} · ${span(...range(a, o.today))}</p><p>${inWords(a, o, { safe, levels: one || levels })}</p><p>Snow Day · printed ${full(o.today)}${safe ? "" : " · student records, for school use only"}</p></header>`}
+    <div class="rp-head"><nav class="rp-views" aria-label="Reports">${["class", "skills", "map", "students"].map((v) => html`<a key=${v} href=${write({ ...a, view: v, sort: "" })} aria-current=${a.view === v || one && v === "students" ? "page" : null}>${VIEWS[v][0]}</a>`)}</nav>
+      <span class="grow"></span>
+      ${!one && !safe && html`<${Button} kind="quiet" icon="lock" aria-pressed=${String(levels)} cls=${levels ? "on" : ""} onClick=${() => setLevels(!levels)}>${levels ? "Hide levels" : "Question levels"}</${Button}>`}
+      ${(!one || a.big) && html`<${Button} kind="quiet" icon=${safe ? "eyeoff" : "big"} aria-pressed=${String(safe)} cls=${safe ? "on" : ""} disabled=${s.hide} title=${s.hide ? "On, because names are hidden" : "No names and no question levels"} onClick=${() => { setLevels(false); turn({ big: !a.big }); }}>Projector view</${Button}>`}
+      ${o && !closed && html`<${Menu} label="Download a file" icon="down" text="Download" items=${files.map(([id, word]) => ({ label: one ? (id === "student_days" ? "This student by day" : "This student by skill") : word, icon: "down", run: () => save(id) }))} /><${Button} kind="quiet" onClick=${() => print()}><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H3.5V8h17v9H17M7 14h10v7H7z" /></svg>Print</${Button}>`}</div>
+    ${closed ? html`<section class="card empty"><${Icon} n="eyeoff" s="48" /><h2>For your own screen only</h2><p>${one ? "This report is about one student" : "This list names every student"}, so it stays closed while ${s.hide ? "names are hidden" : "the projector view is on"}.</p>
+        <${Button} kind="main" onClick=${async () => { if (a.big) turn({ big: false }, true); if (S.hide) await showNames(); }}>${s.hide ? "Show names" : "Turn projector view off"}</${Button}></section>`
+      : html`<${Frame} of=${options} tall=${520}>${() => html`<${FilterBar} a=${a} options=${o} safe=${safe} />
+        ${safe && html`<p class="rp-safe"><${Icon} n="eyeoff" s="18" />Safe to project: no names and no question levels. Whatever fewer than ${o.rules.few_students} students did is left out.${a.students.length || a.levels.length ? " The filters for students and question levels rest meanwhile." : ""}</p>`}
+        <${View} key=${a.view + a.sid + safe} a=${a} o=${o} room=${room} safe=${safe} levels=${levels && !safe} showLevels=${() => setLevels(true)} clear=${clear} />`}</${Frame}>`}</section>`;
+}
+
+/** What the numbers are about, in one line, with whatever is not whole about them. */
+export function About({ a, o, data }) {
+  const r = data.range, b = data.before, notes = [];
+  if (r.asked_from < r.from) notes.push(`Answers by game are kept 90 days, so this begins on ${short(r.from)}.`);
+  if (o.first_day && b && o.first_day > b.from && o.first_day <= b.to) notes.push(`The class began on ${short(o.first_day)}, so the time before is not whole.`);
+  if (r.no_answer_from > r.from) notes.push(`Skipped questions are known from ${short(r.no_answer_from)} on.`);
+  return html`<p class="rp-about"><b>${span(r.from, r.to)}</b>${b && b.questions > 0 ? ` compared with ${span(b.from, b.to)}` : ""}${notes.map((n) => html`<span key=${n}> · ${n}</span>`)}</p>`;
+}
+/** Nothing in these dates: say so, and offer the way on. */
+export function Nothing({ a, o, safe }) {
+  if (!o.first_day) return html`<section class="card empty"><img src="img/village.svg" alt="" width="240" height="128" /><h2>No answers yet</h2><p>The first numbers show here as soon as students have answered questions in the game.</p></section>`;
+  return html`<section class="card empty"><${Icon} n="flake" s="48" /><h2>No questions in these dates</h2><p>${filtered(a, safe) ? "Nothing fits all of the filters. Try fewer, or more days." : "Nobody answered questions on these days."}</p><div class="row center">
+    ${a.days !== "90" && html`<${Button} kind="main" onClick=${() => turn({ days: "90", from: "", to: "" })}>Show the last 90 days</${Button}>`}${filtered(a, safe) && html`<${Button} onClick=${() => turn(NO_FILTERS)}>Clear filters</${Button}>`}</div></section>`;
+}

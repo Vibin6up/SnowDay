@@ -80,6 +80,11 @@ $csv = function (array $q, string $room = 'blizzard') use ($r, $all): array {
     $head = array_shift($lines);
     return ['r' => $got, 'head' => $head, 'rows' => array_map(fn ($l) => array_combine($head, $l), $lines)];
 };
+foreach ([[], ['subject' => 'math']] as $q) {
+    $b = $json('blizzard', 'summary', $q + ['from' => $s->row('SELECT DATE_SUB(MAX(local_day), INTERVAL 6 DAY) d FROM daily_student_stats')['d']])['before'];
+    $then = $json('blizzard', 'summary', $q + ['from' => $b['from'], 'to' => $b['to']]);
+    same([$then['students_active'], $then['totals']['questions']], [$b['students_active'], $b['questions']], 'the time before = the same days asked for by themselves, students too');
+}
 $total = $json('blizzard', 'summary')['totals'];
 foreach (['students', 'student_skills', 'student_days', 'class_skills', 'class_days'] as $kind) {
     $file = $csv(['kind' => $kind]);

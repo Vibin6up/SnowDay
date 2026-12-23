@@ -886,7 +886,7 @@ What the numbers mean, in words for a teacher: `server/REPORTS.md`. An example r
 | Call | Beside the filters | What comes back |
 |---|---|---|
 | `/options` | | What the filter bar offers: `today`, `first_day` with anything in it (or null), `answers_from`, `subjects`, `skills` with their `levels` and standard codes, `levels`, `games`, `students` (id, name), and the numbers of the `rules` |
-| `/summary` | `safe` | `totals`; `before`: the same for the equally long time just before; `students`, `students_active`, `days_active`; `play` (games, seconds); `by_subject`, `by_level`, `by_game` |
+| `/summary` | `safe` | `totals`; `before`: the same for the equally long time just before, with its own `students_active`; `students`, `students_active`, `days_active`; `play` (games, seconds); `by_subject`, `by_level`, `by_game` |
 | `/daily` | `by`, `safe` | By day beside the total. `by`: `all` (default), `student`, `subject`, `skill`, `level`, `game`. A row has its name, `students`, `total`, and `cells`: `[place in "days", questions, right_first, right_second, wrong, rushed, no_answer]` in the order of `columns`. By student: paged, everybody is in it |
 | `/skills` | `safe` | A row for each skill and level: counts, `students`, `bands` and `trends` (how many students in each), `trend` of the class |
 | `/students` | paged | A row for each student: counts, `active_days`, `last_day`, `bands` (how many skills in each), and `math` and `ela` with the `level` they work at and the trend there |

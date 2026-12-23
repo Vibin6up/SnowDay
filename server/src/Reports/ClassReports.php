@@ -48,10 +48,13 @@ final class ClassReports
         // One game: single answers. A time before that is not whole any more would look like a rise.
         $compare = $f->game === null || $bFrom >= $f->rawFrom;
         $total = $before = Counts::NONE;
-        $subjects = $levels = $who = $days = [];
+        $subjects = $levels = $who = $whoBefore = $days = [];
         foreach (Source::skillDays($db, $f, $compare ? $bFrom : $f->from, $f->to) as $r) {
             if ($r[Source::DAY] < $f->from) {
                 Counts::add($before, $r);
+                if ($r[Source::TOTAL] > 0) {
+                    $whoBefore[$r[Source::USER]] = true;
+                }
                 continue;
             }
             Counts::add($total, $r);
@@ -76,7 +79,7 @@ final class ClassReports
         $lines = fn (array $of, callable $name): array => array_values(array_map(fn ($k, $g) => $name($k) + ['students' => count($g['who'])] + Counts::show($g['sum']),
             array_keys($of), $of));
         return Response::json($f->show() + ['students' => count($f->students), 'students_active' => count($who), 'days_active' => count($days),
-            'totals' => Counts::show($total), 'before' => $compare ? ['from' => $bFrom, 'to' => $bTo] + Counts::show($before) : null, 'play' => $play,
+            'totals' => Counts::show($total), 'before' => $compare ? ['from' => $bFrom, 'to' => $bTo, 'students_active' => count($whoBefore)] + Counts::show($before) : null, 'play' => $play,
             'by_subject' => self::kept($f, $lines($subjects, fn ($s) => ['subject' => $s])),
             'by_level' => $f->safe ? null : $lines($levels, fn ($l) => ['level' => $l, 'level_name' => Filters::levelName($l)]),
             'by_game' => self::kept($f, self::games($db, $f))]);
