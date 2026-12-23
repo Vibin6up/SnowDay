@@ -253,6 +253,10 @@ Things that are broken today. These come before anything is rebuilt.
 - Undo and saved outfits in the closet. **(new)**
 - "Surprise" no longer changes the whole look.
 
+### Added 12-23
+- Headphones sit in front of poofs and big hair; neither gets squashed. (D83)
+- One body shape for now; pet collars are a color choice. (D83)
+
 ## 6. Each mini-game
 
 ### All nine games
@@ -459,6 +463,13 @@ All other prices stay as they are, including the big ones.
 - How fast coins are earned is one setting (slow, normal, fast) that the owner can change for everyone without a new version. **(new) (decided)**
 - Pretend players re-check the coin balance before launch, and real play is checked after two weeks.
 
+### Added 12-23
+- Weekly bonus is 150 coins for playing on three different days. (D81)
+- Any two Today rows earn 30 coins; all three also earn a sticker or badge the child picks. (D81)
+- Children can give a classmate 5 of their own coins (once a week each) or buy them a small item (2 a week). No pets or vehicles. On unless you turn it off. (D93, D95) (after the pilot)
+- The Star Roof unlocks several special roofs to buy; Snow Castle turns the fence into snow-fort walls. (D92) (after the pilot)
+- Big house themes to buy, all moving or lit up: gingerbread, ice palace, log lodge, snow fort, toy workshop, northern lights tower, treehouse, aquarium, cat house, dog house. Your decorations stay. (D96) (after the pilot)
+
 ## 8. Questions and learning
 
 ### Tries, hints and feedback
@@ -518,6 +529,12 @@ All other prices stay as they are, including the big ones.
 - One idea per page, with a big picture.
 - "Not now" is allowed, unless the teacher makes lessons required. **(new)**
 - Practice questions in a lesson are recorded.
+
+### Added 12-23
+- A "K" question level below grade 1, for Math and ELA: everything is spoken, answers are pictures, three choices, no timer. Only you see it. (D85) (after the pilot)
+- Letter-sound practice with clean recorded sounds, checked by a teacher's ear first. (D86) (after the pilot)
+- The game can move a child to easier or harder questions by itself; you are told and can lock it. (D81)
+- After a wrong answer the explanation stays 4 seconds; rushing gets a "Take your time!" pause. (D78)
 
 ## 9. The workspace (whiteboard)
 
@@ -680,6 +697,13 @@ All other prices stay as they are, including the big ones.
 - They also get a founder hat that shoots a New Year's firework when clicked, ready the day accounts start. **(new) (decided)**
 - The founder hat can be shared with a nearby friend who does not have one. The badge never spreads. **(new) (decided)**
 
+### Added 12-23
+- A first-time walk-through: open the map, fast-travel, see the lodge, your house, the shop and how to start a game. Under five minutes, no reading needed. (D84)
+- Three town layouts, a bigger town with ten houses, and the cocoa stand on its own street. (D74, D77, D78) (after the pilot)
+- The reindeer flies (up to 30 m) and can land on roofs and lawns; pets ride along. (D69, D71, D77) (after the pilot)
+- Ramp jumps and other travel goals. (D72) (after the pilot)
+- Three presents fall each visit and each child takes one. Santa pays at most 4 times a day; with Santa off, a mail plane drops supply packages. (D70, D78)
+
 ## 12. Sign-in and accounts
 
 ### Signing in
@@ -704,6 +728,15 @@ All other prices stay as they are, including the big ones.
 ### New web address
 - The game moves to its own web address, and the old link still works. **(decided)**
 - Children who already play keep their characters after the move, and their Founding Snow Friend proof is saved.
+
+### Added 12-23
+- Every child has a picture login, even with Google; Google can be added later to the same child, and you can undo it. (D89) (for the pilot)
+- A first class code asks "Join this class?" and shows its name. (D94) (for the pilot)
+- You choose 3 or 4 pictures for your class. (D79) (for the pilot)
+- A school address with "student" in its domain counts as a student; you can also enter your own school's domains. (D87)
+- You can enter a staff domain so those adults become teachers without waiting; waiting teachers from it are approved after you confirm. (D88, D94)
+- Pilot coins and items will start fresh when the game opens wider; children and teachers are told up front. (D80)
+- Sound settings follow the child. (D82)
 
 ## 13. Teacher dashboard and reports
 
@@ -766,6 +799,12 @@ All other prices stay as they are, including the big ones.
 - A "quiet" or "solo" setting for a child who needs space. Other children are not told. **(new)**
 - A Raise Hand button for students that quietly shows on the dashboard. **(new)**
 - Class events on every street at once: aurora night, lantern walk, tree lighting, group snowman, shared question goal, everyone to one game. **(new)**
+
+### Added 12-23
+- A guided tour of the dashboard for teachers and parents, with a made-up class, 5 to 10 minutes, replayable from Help. (D90) (for the pilot)
+- The page says "Grade Level" for how a child looks, and "Math" and "ELA" for the questions. (D76) (for the pilot)
+- The family page leaves out question grade levels unless you share them. (D94)
+- You choose the town layout for each neighborhood and can move a house any time; children can move once an hour. (D74, D75) (after the pilot)
 
 ## 14. Owner master dashboard
 - Approve or refuse waiting teachers and parents, and create teacher codes to email. **(new) (you asked)**
@@ -1097,41 +1136,41 @@ A small slice of stage 3 is built alongside stages 1 and 2, so classrooms can st
 - [ ] Read the list of reading questions the two AI reviewers disagreed on.
 
 ## 22. Choices still open
-If you say nothing, the plan uses the default.
+Answered questions are marked. Only 24 is still open; if you say nothing, its default is used.
 
 ### Learning
-1. May the game move a child between easier and harder questions by itself, inside the grade you set? **Default: no, it only suggests until you say yes.** (Recommended: yes, inside the grade.)
-2. In a shared snowball question break, should a child set to Untimed have unreached questions left out of the group average, instead of counted as not correct? **Default: yes, left out.**
-3. In the shared snowball bonus, should a right answer on the second try count as half? **Default: yes.**
-4. May skill badges, which unlock Star Roof and Snow Castle Trim, also be earned by clear improvement? **Default: yes.**
-5. Should the family page leave out the question grade level unless the teacher adds it? **Default: yes, leave it out.**
+1. May the game move a child between easier and harder questions by itself, inside the grade you set? **Answered:** Yes, inside the grade and across grades, one step at a time; you are told and can lock a child (D81).
+2. In a shared snowball question break, should a child set to Untimed have unreached questions left out of the group average, instead of counted as not correct? **Answered:** Yes, left out (D91).
+3. In the shared snowball bonus, should a right answer on the second try count as half? **Answered:** Yes, half (D91).
+4. May skill badges, which unlock Star Roof and Snow Castle Trim, also be earned by clear improvement? **Answered:** Yes, clear improvement counts too (D92).
+5. Should the family page leave out the question grade level unless the teacher adds it? **Answered:** Yes, left out unless the teacher shares it (D94).
 
 ### Coins and rewards
-6. Should paid Santa visits stop at 4 a day, with an ornament after that? **Default: yes.**
-7. When Santa is switched off, should a mail plane bring the same coins and question? **Default: yes.**
-8. A child who plays only three short sessions a week and finds questions hard needs about 13 weeks for the full set of large upgrades. Fine, or raise the weekly bonus from 100 to 130? **Default: keep 100.**
-9. The weekly bonus counts three different days. Do any classes play twice in one day? **Default: count days.**
-10. Which part of the Today card pays the 30 coins? Two plans disagree: one pays for all three rows, the other for the play and learn rows only. **Default: play and learn only, so a shy child is not pushed to share.**
-11. Should gifts between students start switched off until a teacher turns them on, with the 3-a-week count resetting Saturday night? **Default: yes to both.**
-12. May pilot children keep their coins and items when the game opens more widely? **Default: yes.**
+6. Should paid Santa visits stop at 4 a day, with an ornament after that? **Answered:** Yes, 4 a day (D78).
+7. When Santa is switched off, should a mail plane bring the same coins and question? **Answered:** Yes; it drops supply packages (D78).
+8. A child who plays only three short sessions a week and finds questions hard needs about 13 weeks for the full set of large upgrades. Fine, or raise the weekly bonus from 100 to 130? **Answered:** The weekly bonus is raised to 150 (D81).
+9. The weekly bonus counts three different days. Do any classes play twice in one day? **Answered:** It counts three different days (D81).
+10. Which part of the Today card pays the 30 coins? Two plans disagree: one pays for all three rows, the other for the play and learn rows only. **Answered:** Any 2 of the 3 rows pay 30; all 3 also earn a sticker or badge the child picks (D81).
+11. Should gifts between students start switched off until a teacher turns them on, with the 3-a-week count resetting Saturday night? **Answered:** Gifts start on; 5 coins once a week per classmate, 2 bought items a week (D93, D95).
+12. May pilot children keep their coins and items when the game opens more widely? **Answered:** No: pilot accounts start fresh, keeping the look, with the founder badge and hat (D80).
 
 ### Look and play
-13. **Settled (D83):** headphones go in front of the poofs; the poofs move back slightly in the models if needed.
-14. Offer three body builds, shown as pictures without words? **Default: yes.**
-15. Change pet "boy / girl" collars to a color choice? **Default: yes.**
-16. **Settled (decided 12-22):** the grade chip is removed from the student's screen. A student who joins with a class code takes the class's appearance grade, and the teacher can change it per student afterwards for multi-grade classes. No grade, level or subject label is shown to students anywhere.
-17. Remove the Beat Studio composing timer and rely on the class timer? **Default: yes.**
-18. May snowmen and cookies show to classmates automatically, with a teacher hide button? They cannot contain words or drawings. **Default: yes.**
-19. Should a child's volume settings stay on the Chromebook or follow the child? The plans disagree. **Default: stay on the Chromebook.**
-20. Should floating notes also mark houses that have a tune, so children can spot them from the road? The tune itself would still play only on the porch. The plans disagree. **Default: notes show only while on the porch.**
+13. Headphones on poofs and big hair? **Answered:** Headphones go in front of the poofs (D83).
+14. Offer three body builds, shown as pictures without words? **Answered:** One body build for now (D83).
+15. Change pet "boy / girl" collars to a color choice? **Answered:** Yes, a color choice (D83).
+16. The grade chip on the student's screen? **Answered:** Removed; you set it on the teacher page (D60).
+17. Remove the Beat Studio composing timer and rely on the class timer? **Answered:** Yes, removed (D83).
+18. May snowmen and cookies show to classmates automatically, with a teacher hide button? They cannot contain words or drawings. **Answered:** Yes, they show, and you can hide any one (D82).
+19. Should a child's volume settings stay on the Chromebook or follow the child? The plans disagree. **Answered:** They follow the child (D82).
+20. Should floating notes also mark houses that have a tune, so children can spot them from the road? The tune itself would still play only on the porch. The plans disagree. **Answered:** Yes, small notes show from the road; the tune plays on the porch (D82).
 
 ### Accounts, address and project
-21. Which web address: snowday.6uplabs.com? **Default: yes.**
-22. May you, as owner, open another teacher's class to help, view-only, with a reason the teacher can see? **Default: yes.**
-23. Who is the second owner of the Google sign-in project, in case you lose access? **No default: a name is needed.**
-24. Which small server: Hostinger (one bill, reported at about $6.50 a month at first and about $12 on renewal, over your $10) or another company at about $5-6? Prices are not verified. **Default: Hostinger.**
-25. What license for the public project? "All rights reserved" lets people read it but not reuse it. An open license cannot be taken back. **Default: all rights reserved.**
-26. Should the old voice clips and voice engine also be wiped from the project's public history? This is disruptive. **Default: no, only remove them from now on.**
+21. Which web address: snowday.6uplabs.com? **Answered:** The signed-in game gets its own subdomain; today's game stays untouched until it is proven (D79).
+22. May you, as owner, open another teacher's class to help, view-only, with a reason the teacher can see? **Answered:** Yes, and you may change things; every visit is logged and shown to the teacher (D80).
+23. Who is the second owner of the Google sign-in project, in case you lose access? **No default: a name is needed.** **Answered:** Your own personal Google account (D82).
+24. Which small server: Hostinger (one bill, reported at about $6.50 a month at first and about $12 on renewal, over your $10) or another company at about $5-6? Prices are not verified. **Default: Hostinger.** **Still open.**
+25. What license for the public project? "All rights reserved" lets people read it but not reuse it. An open license cannot be taken back. **Answered:** All rights reserved (D80).
+26. Should the old voice clips and voice engine also be wiped from the project's public history? This is disruptive. **Answered:** No, only removed from now on (D94).
 
 ## 23. What is not in this plan
 

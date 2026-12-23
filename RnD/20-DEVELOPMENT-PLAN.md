@@ -991,6 +991,34 @@ Extra evidence for single packages is listed under the wave. Owner tests are lis
 
 *While this wave is built (it needs only what earlier waves merged):* **Owner test T6**: snowball match on three Chromebooks (M-32): clocks side by side, a very slow answerer, relay stopped mid-round. Decides whether shared snowball opens to classes.
 
+### 5.6 Packages added on 12-23 (decisions D62-D96)
+
+Where this section, `00-DECISIONS.md` or a package's "(D##)" line disagrees with an older ruling, table or default in this document (for example R7, R15, X19, section 6 on school approval, or section 10), the decision wins. Nothing already built is reordered.
+
+**Pilot slice (needed by January 4).** These run beside the last pilot waves (8 and 9), after the packages they depend on.
+
+| Package | What | Stage | Model | Plan-hours | Place |
+|---|---|---|---|---|---|
+| P-49 | Picture login and Google together (D89) | S2 | Opus, Fable review | 8 | after P-07, P-11, P-16 |
+| P-50 | Guided tour of the teacher and parent dashboard (D90) | S2 | Opus | 10 | after the pages it points at (P-07, P-12, P-16) |
+
+Pilot work added to existing packages: P-06 and P-11 ("Join …'s class?"), P-07 (3 or 4 pictures), P-11, P-14, P-15, Q-22 (tell pilot families the reset), P-12 (wording), P-16 (parents, school domains, automatic teachers, waiting teachers).
+
+**After the pilot.**
+
+| Package | What | Stage | Model | Plan-hours | Place |
+|---|---|---|---|---|---|
+| W-38 | The new town: one engine, three layouts (D68, D74, D77) | S3 | Fable + Opus | 40 | design and grey-box **before wave 25** (A-34), and so before M-03 (wave 31) and A-33 |
+| W-39 | The reindeer flies; pets ride along (D69, D71) | S3 | Opus | 16 | after W-38 and W-23 |
+| W-40 | Travel goals and stunts (D72) | S3 | Opus | 10 | after W-38, W-26, W-27 |
+| A-57 | Special roofs, snow-fort walls, house themes: art (D92, D96) | S3 | Opus + Fable | 40 | after A-38 (wave 35) |
+| W-41 | Special roofs and themes: buy and place (D92, D96) | S3 | Opus | 10 | after W-21 (wave 33) and A-57 |
+| L-37 | The K question level (D85) | S4 | Opus | 20 | after L-14, L-27; auto moves with L-29 (wave 36) |
+| L-38 | Letter-sound clips (D86) | S4 | Opus | 5 | the cutter as soon as recordings arrive |
+| P-51 | Pilot reset (D80) | S4 | Opus | 4 | before the game opens wider |
+
+These ten packages add about 163 plan-hours to the totals in sections 1 and 4, which are not recounted here. L and P sizes are converted by the factor of section 4.1.
+
 ### 5.4 Stage S7: standalone offline edition (D61, R16)
 
 **Conclusion.** Seven new packages, about 120 hours, built only when S0 to S6 are live and solid. It stays that small only if three rules are kept from the first server package on.
@@ -1287,36 +1315,36 @@ Also watched, below the top twelve: Hostinger shared hosting limits (cron, SSH, 
 
 ## 10. Open choices for the owner
 
-**Conclusion.** 25 choices are open and one needs a name, not a default. Numbers 1-26 are the same as section 22 of `21-REVIEW-BULLETS.md`, with the same defaults (R15). Numbers 27-37 were found while merging the plans. If Michael says nothing, the default is built.
+**Conclusion (updated 12-23).** Most of 1-26 are now settled (marked below); 24 is still open. Numbers 1-26 are the same as section 22 of `21-REVIEW-BULLETS.md`, with the same defaults (R15). Numbers 27-37 were found while merging the plans. If Michael says nothing, the default is built.
 
 | # | Choice | Default the plan builds | Packages |
 |---|---|---|---|
-| 1 | May the game move a child between easier and harder questions by itself, inside the grade the teacher set? | No: it only suggests (recommended: yes) | L-29, L-30, P-32 |
-| 2 | Shared snowball: leave an Untimed child's unreached questions out of the group average? | Yes | M-28, L-36 |
-| 3 | Shared snowball bonus: a right answer on the second try counts half? | Yes | M-28 |
-| 4 | Skill badges may also be earned by clear improvement? | Yes (R6) | L-29, W-30 |
-| 5 | Family page leaves out the question grade unless the teacher adds it? | Yes | P-35 |
-| 6 | Paid Santa visits stop at 4 a day, ornament after that? | Yes (R3) | W-05, G-02 |
-| 7 | Mail plane with the same coins and question when Santa is off? | Yes | W-05, W-28 |
-| 8 | Weekly bonus 100 or 130? | 100 | G-08 |
-| 9 | Weekly bonus counts three different days? | Days | G-08 |
-| 10 | Which rows of the Today card pay the 30 coins? | Play and learn only | G-08, W-10 |
-| 11 | Student gifts off until a teacher turns them on; count resets Saturday night? | Yes to both (R7) | P-47, M-34 |
-| 12 | Pilot children keep coins and items when the game opens wider? | Yes | P-22, G-09 |
+| 1 | May the game move a child between easier and harder questions by itself, inside the grade the teacher set? | **Settled (D81):** yes, inside the grade and across grades; the teacher can lock | L-29, L-30, P-32 |
+| 2 | Shared snowball: leave an Untimed child's unreached questions out of the group average? | **Settled (D91):** yes | M-28, L-36 |
+| 3 | Shared snowball bonus: a right answer on the second try counts half? | **Settled (D91):** yes | M-28 |
+| 4 | Skill badges may also be earned by clear improvement? | **Settled (D92):** yes | L-29, W-30 |
+| 5 | Family page leaves out the question grade unless the teacher adds it? | **Settled (D94):** yes, unless the teacher shares it | P-35 |
+| 6 | Paid Santa visits stop at 4 a day, ornament after that? | **Settled (D78):** yes | W-05, G-02 |
+| 7 | Mail plane with the same coins and question when Santa is off? | **Settled (D78):** yes, supply packages | W-05, W-28 |
+| 8 | Weekly bonus 100 or 130? | **Settled (D81):** 150 | G-08 |
+| 9 | Weekly bonus counts three different days? | **Settled (D81):** three different days | G-08 |
+| 10 | Which rows of the Today card pay the 30 coins? | **Settled (D81):** any 2 of 3 rows; all 3 add a sticker or badge | G-08, W-10 |
+| 11 | Student gifts off until a teacher turns them on; count resets Saturday night? | **Settled (D93):** on by default; 5-coin gift and 2 item gifts | P-47, M-34 |
+| 12 | Pilot children keep coins and items when the game opens wider? | **Settled (D80):** no, pilot accounts reset; look, badge and hat kept | P-22, G-09 |
 | 13 | Headphones on poofs and big hair | **Settled (D83):** in front of the poofs; move the poofs back slightly in the models if needed | A-05, A-22 |
-| 14 | Three body builds, shown as pictures without words? | Yes | A-14, A-19 |
-| 15 | Pet collars by colour, not "boy / girl"? | Yes | A-32, W-22 |
+| 14 | Three body builds, shown as pictures without words? | **Settled (D83):** one build for now | A-14, A-19 |
+| 15 | Pet collars by colour, not "boy / girl"? | **Settled (D83):** yes | A-32, W-22 |
 | 16 | Grade chip | **Settled by D60:** removed; teacher-side only | A-04, L-06, P-13 |
-| 17 | Remove the Beat Studio composing timer? | Yes | G-47 |
-| 18 | Snowmen and cookies show to classmates automatically, with a teacher hide button? | Yes | G-26·2, P-42 |
-| 19 | Volume settings stay on the Chromebook or follow the child? | Stay on the Chromebook | G-55, F-07 |
-| 20 | Floating notes on houses with a tune, visible from the road? | No: only on the porch | M-11, G-54 |
-| 21 | Web address | `snowday.6uplabs.com` | F-04, F-05 |
-| 22 | Owner may open another teacher's class, view-only, with a visible reason? | Yes | P-16, P-30 |
-| 23 | **Second owner of the Google sign-in project** | **No default. A name is needed before the pilot** | P-05 |
+| 17 | Remove the Beat Studio composing timer? | **Settled (D83):** yes | G-47 |
+| 18 | Snowmen and cookies show to classmates automatically, with a teacher hide button? | **Settled (D82):** yes | G-26·2, P-42 |
+| 19 | Volume settings stay on the Chromebook or follow the child? | **Settled (D82):** follow the child | G-55, F-07 |
+| 20 | Floating notes on houses with a tune, visible from the road? | **Settled (D82):** yes, notes visible from the road | M-11, G-54 |
+| 21 | Web address | **Settled (D79):** its own subdomain; the public game stays untouched until proven | F-04, F-05 |
+| 22 | Owner may open another teacher's class, view-only, with a visible reason? | **Settled (D80):** yes, and may change things, all logged | P-16, P-30 |
+| 23 | **Second owner of the Google sign-in project** | **Settled (D82):** the owner's own personal account | P-05 |
 | 24 | Which small server for live play | Hostinger (prices unverified) | M-12 |
-| 25 | Licence for the public project | All rights reserved | F-01 |
-| 26 | Wipe old voice clips from the public history? | No (R12) | F-01, L-16 |
+| 25 | Licence for the public project | **Settled (D80):** all rights reserved | F-01 |
+| 26 | Wipe old voice clips from the public history? | **Settled (D94):** no rewrite | F-01, L-16 |
 | 27 | Answering by voice (microphone) | Off until a teacher turns it on; a notice to families first (D57) | L-07, Q-38, P-14 |
 | 28 | The 20-minute earnings taper for children set to Untimed or switch access | Counted in questions answered, not minutes | G-08 |
 | 29 | The two new places (Weather Station, Post Office sorting room) | Built last, after S6, and only if usage allows | W-35, W-36, A-56 |

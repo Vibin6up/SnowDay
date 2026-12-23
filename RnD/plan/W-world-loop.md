@@ -100,9 +100,12 @@ missed day, a wrong answer or a short visit. Everything works alone and gets bet
   - The camera tips up by itself for 2 s when he appears, so the child sees the sleigh without the Look Up button.
   - The answer is recorded like any other (place = "santa") so it reaches reports. The 20 count as learning coins;
     only the 5 count against any daily limit on found coins.
-  - Teacher switch "Santa visits", on by default. Off: a mail plane drops the same gift with the same question, so no
+  - Teacher switch "Santa visits", on by default. Off: a mail plane drops supply packages with the same question (D78), so no
     class earns less.
   - Built so the time, path and drop spot can come from outside (a seed and a start time), for the shared version.
+  - **(D70, D77)** Each fly-by drops 3 presents, spread out. A child takes any one; the other two vanish for that child only, never for others. Present spots and the wait follow the map: in the new town (W-38), three fixed clearings per layout and presents wait 2 minutes.
+  - **(D78)** Santa pays on at most 4 visits a day; after that an ornament only.
+  - **(D78)** With Santa off, the mail plane drops **supply packages**: same coins, question, timing and pick-one rule, with no holiday look or words.
 - Files touched: `js/core/town.js`, `js/core/questions.js` (a town caller), `js/core/save.js`, teacher settings
 - Depends on: W-04; economy workstream for the ledger entry; M-23 builds the shared version in S5
 - Size: 7 h, Opus
@@ -183,8 +186,8 @@ missed day, a wrong answer or a short visit. Everything works alone and gets bet
 - What changes (detail: file 10, LOOP-06):
   - At the door scene's mailbox, read aloud, three picture rows: **Play** (one game for a due skill), **Learn** ("Answer
     10 questions" as ten snowflakes that fill), **Make or share** (place a decoration, change the jingle, wave).
-  - All three done: about **30 coins** (economy), the porch star lights up. Paid once per local day.
-  - **Weekly bonus:** the third play day of the week pays about **100 coins** (economy). A play day counts when one
+  - Any two rows done: **30 coins**, the porch star lights up (D81). Paid once per local day.
+  - **Weekly bonus:** the third play day of the week pays **150 coins** (D81). A play day counts when one
     game is finished with at least half its questions tried, so it does not need the full card. Any three days count.
     The week starts when Saturday ends, the same reset as teacher gifts (D43).
   - No streaks, no "you missed a day", unfinished rows vanish silently at midnight. The weekly progress shows as three
@@ -192,6 +195,8 @@ missed day, a wrong answer or a short visit. Everything works alone and gets bet
   - Rapid guesses do not fill snowflakes (GA-22, ECO-10 rule).
   - Row 1 resumes unfinished work ("Finish your snowman") when a game supports it.
   - Door scene: full length on the first sign-in of the day, 2 s after that, with a visible Skip.
+  - **(D81)** **Any 2 of the 3 rows** earn the 30 coins and light the porch star. All 3 rows also earn a sticker or badge the child chooses (a short picture choice, never coins).
+  - **(D81)** The weekly bonus counts three different days and pays **150** coins.
 - Files touched: new `loop/today` module, `js/core/town.js` (intro), `js/core/save.js`
 - Depends on: W-03; economy workstream for amounts and the gentle slow-down after 20 minutes; server payout in S2
   (local until then)
@@ -230,6 +235,7 @@ missed day, a wrong answer or a short visit. Everything works alone and gets bet
   - **Added by the owner (D84):** the guide teaches the Map: open it, fast-travel once; then a short look at the lodge,
     the child's own house, the shop and one game door ("this is how you start a game"). Driven by the layout data
     file so it works in all three town layouts. Replayable from the menu.
+  - **(D84)** The whole sequence stays under five minutes, shows at least the lodge and how to start a game, and teaches by pointing so a child who cannot read needs no words. Uses today's map until W-38 lands.
 - Files touched: new `loop/firstrun` module, `js/core/town.js`, `js/games/cocoa.js` (short mode)
 - Depends on: W-01, W-13
 - Size: 14 h, Opus
@@ -249,6 +255,7 @@ missed day, a wrong answer or a short visit. Everything works alone and gets bet
     visit. One highlighted suggestion.
   - A landmark per game tall enough to see over the trees is art work: handed to workstream A with VIS-18. W supplies
     the list and positions.
+  - **(D74)** The Map picture and the guide arrow are generated from the town layout data file (W-38), so they work in all three layouts.
 - Files touched: `js/core/town.js`, `css/town.css`, `index.html`
 - Depends on: UI workstream for final styling; works on today's look first
 - Size: 9 h, Opus
@@ -387,6 +394,9 @@ missed day, a wrong answer or a short visit. Everything works alone and gets bet
   - The house keeps the same ground area at every step, so lots, collisions and performance stay fixed.
   - A short building scene (snow burst, hammering, reveal) and a sticker for each step. Steps are never lost.
   - Bought at the front door, as D49 says; it is the one purchase made outside the Lodge.
+  - **(D92)** The Star Roof badge step also unlocks a **small family of special roofs** to buy, not one roof.
+  - **(D92)** The Snow Castle step includes a big upgrade: the yard fence becomes **snow-fort walls**.
+  - **(D92, D96)** Buying and placing the special roofs and big house themes is W-41; their art is A-57.
 - Files touched: new `home/ladder` module, `js/core/save.js`, catalogue
 - Depends on: W-18; workstream A for house models per step (Blender); economy for final prices; MP-68 for the
   decoration budget with 8 spots
@@ -486,6 +496,7 @@ missed day, a wrong answer or a short visit. Everything works alone and gets bet
   - Finds a first grader can name: a lost mitten to return to a townsperson, animal tracks to follow, a shape or sight
     word hunt the teacher can choose from a list.
   - All spots pass the access check (W-24).
+  - **(D74)** Secrets are the same set with the same ids in every layout, in different places (from the layout data file), so no child has to move house to finish a collection.
 - Files touched: `js/core/town.js` (secrets), save
 - Depends on: W-26, W-25
 - Size: 6 h, Sonnet
@@ -543,6 +554,7 @@ missed day, a wrong answer or a short visit. Everything works alone and gets bet
   - Badges appear on the album's Skills page and as lights on the house. Neighbours see lights, never a number.
   - Star Roof opens at 5 badges, Snow Castle Trim at 10 badges plus 1,500 coins. The ladder's progress bar counts them.
   - Mastery unlocks looks only, never a game or a slope.
+  - **(D92)** Badges are also earned by clear improvement (settled). The Star Roof unlock opens a family of roofs to buy; the Snow Castle unlock turns the fence into snow-fort walls (W-21, W-41).
 - Files touched: album and ladder modules, server badge event
 - Depends on: learner model and mastery rule (DASH-31, CUR-05); W-21, W-26
 - Size: 9 h, Opus
@@ -633,7 +645,69 @@ Parked, not planned: Ice Block Builder, Frosty Library, Clock Tower, Winter Mark
 house interiors, fall and spring packs. Pick after children have used the first two new places.
 
 **Totals:** S0 8 packages, 35 h. S1 6, 66 h. S2 3, 22 h. S3 13, 147 h. S4 3, 26 h. S5 1, 10 h. S6 3, 52 h.
+Added 12-23 (all after the pilot): W-38 to W-41, about 76 h; the totals here do not include them.
 37 packages, about 358 agent-hours (plus about 16 h for the four later events in W-31).
+
+### Added 12-23: town layouts, flying, travel goals and house themes
+All four are after the pilot. Hours are first guesses.
+
+### W-38 The new town: one engine, three layouts
+- Stage: S3 (design and grey-box first: before M-03, A-34 and any town art)
+- Pilot: no, after the pilot
+- Covers: D68, D74, D77, D78 (cocoa stand), D75 (same lot number on a new map)
+- What changes:
+  - **(D74)** One town engine reads a layout data file: roads, lots, doors, ramps, secrets, Santa zones, water, flying edge. Ground, walk grid, Map picture, guide arrows and tests are all generated from that file.
+  - **(D74)** Three layouts, one per neighborhood in rotation: Star Wreath, then Sleeping Snowman, then Lantern Street, repeating. Same buildings, houses, props, landmarks, district names, lamp colours, secrets and travel goals; only positions, roads and water differ. Unlucky lots in the second and third are evened out before use.
+  - **(D68, D77)** Room for 10 thoughtfully placed houses; about 2.5 times today's area. Drawing distance is limited; on the weakest Chromebooks, houses beyond about 60 m may be a coloured block with lights.
+  - **(D77)** Roofs and lawns have landing spots; three fixed present clearings per layout; presents wait 2 minutes.
+  - **(D78)** The Hot Cocoa stand moves off the plaza to its own street.
+  - **(D74)** The teacher's choice of layout per neighborhood (P-41, P-42) reseats each house on the same lot number.
+- Files touched: new `town/layouts/` data and loader, `js/core/town.js` (or its successor modules)
+- Depends on: town module split (F-17), F-10 (walk grid); M-03 builds its lots from this file
+- Size: 40 h, Fable for design, Opus to build
+- Done when: all three layouts load from data alone; every lot, door, secret and clearing is reachable on foot, by ride and by wheelchair; all three are grey-boxed and walked and flown on real Chromebooks before any art, and hold 30 fps.
+
+### W-39 The reindeer flies, and pets ride along
+- Stage: S3
+- Pilot: no, after the pilot
+- Covers: D69, D71, D77
+- What changes:
+  - **(D69, D77)** The reindeer takes off, flies and lands under a **30 m ceiling**, stopped by the map edge; camera and ground shadow follow.
+  - **(D77)** A game door works when the child lands right at it. Children may land on each other's roofs and lawns; a landing never moves, breaks or hides a decoration, and nobody can get stuck or block a door.
+  - **(D71)** On the reindeer, snowmobile and other fast rides the pet rides behind or on the shoulders; bird pets fly alongside; it gets off and follows on foot.
+  - Publishes the flying state so classmates see the flight (M-22).
+- Files touched: `js/core/rides.js`, `js/core/town.js`, `js/core/pets.js`
+- Depends on: W-38, W-23; seat and shoulder points from A-31 and A-32
+- Size: 16 h, Opus
+- Done when: scripted flights in all three layouts never leave the map or end stuck; landing at every door opens its game; a wheelchair user flies with the same controls.
+
+### W-40 Travel goals and stunts
+- Stage: S3
+- Pilot: no, after the pilot
+- Covers: D72
+- What changes:
+  - **(D72)** A ramp jump with each kind of ride, corners of the map, animal tracks, and the three golden snowflakes improved (daily places, sparkle and sound when near, never collected twice).
+  - Each goal shows in the rebuilt album (W-26). Prizes are decorations, wearables and emotes; coins stay tiny.
+  - Same goal ids in every layout.
+- Files touched: new `town/stunts` module, layout data, `js/core/achievements.js`
+- Depends on: W-38, W-26, W-27
+- Size: 10 h, Opus
+- Done when: each goal completes once, on every ride including the wheelchair equivalents, in all three layouts.
+
+### W-41 Special roofs and big house themes: buy and place
+- Stage: S3 (after the ladder), with A-57
+- Pilot: no, after the pilot
+- Covers: D92, D96
+- What changes:
+  - **(D92)** Once Star Roof is earned, a small family of special roofs can be bought. Once Snow Castle is earned, the fence becomes snow-fort walls.
+  - **(D96)** Big whole-house themes to buy: Gingerbread house, Ice palace, Log cabin lodge, Snow fort castle, Toy workshop, Northern lights observatory, Treehouse in a giant pine, Aquarium house, Cat house, Dog house; one or two more wacky ones only after the owner picks them.
+  - **(D96)** A theme changes walls, roof and trim only. It never hides or replaces placed decorations, lights, yard items or the porch jingle. Every theme is animated or has a light show.
+  - Owned themes are kept and can be swapped; the choice travels with the house record so neighbours see it.
+  - Prices sit inside the 6-12 week pacing (G-13, G-14).
+- Files touched: `home/ladder` module, catalogue, `js/core/save.js`
+- Depends on: W-21, A-57, G-13; house record in M-03 and P-41
+- Size: 10 h, Opus
+- Done when: each theme is bought, survives a reload and shows on the street, with a fully decorated yard unchanged and visible.
 
 ## Finding coverage table
 
@@ -803,8 +877,8 @@ house interiors, fall and spring packs. Pick after children have used the first 
 - "One more minute" is allowed once, and the scolding message is gone.
 - The first game finished after a Brain Boost gives a sticker. (new)
 - A Today card at the start, read aloud: one game to play, ten questions to answer, one thing to make or share. (new)
-- Finishing the Today card earns about 30 coins and lights the porch star. (new)
-- The third play day of a week earns about 100 coins, on any three days. (new)
+- Finishing any two rows of the Today card earns 30 coins and lights the porch star; all three also earn a sticker or badge the child picks. (new) (D81)
+- The third play day of a week earns 150 coins, on any three different days. (new) (D81)
 - Missing a day costs nothing and is never mentioned.
 - The opening door scene is short after the first time each day and shows a Skip button.
 - A wrap-up ends each session: soft bell, evening sky, coins saved, a short recap, and the child goes in for the night. (new)
