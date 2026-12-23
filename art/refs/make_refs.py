@@ -42,7 +42,7 @@ def bust(x, y, band, tone, shapes, lod=0, hat=False, ry=0.0):
 
 TONE_A = {"skin": P.SKIN_TONES[2], "hair": "#6E4123", "eye": "#3F7FD0", "main": "#3FA7A0", "trim": "#FFF0D8"}
 TONE_B = {"skin": P.SKIN_TONES[6], "hair": "#2A1E17", "eye": "#5A3620", "main": "#E4574F", "trim": "#FFC54D", "hat": "#8E5BD0", "hat2": "#FFF0D8"}
-LAUGH = dict(K.EXPRESSIONS["laugh"])
+LAUGH = dict(K.EXPRESSIONS["happy"])
 
 
 def jobs():
@@ -56,7 +56,7 @@ def jobs():
             for ei, sh in enumerate((dict(K.EXPRESSIONS["neutral"]), LAUGH)):
                 heads += bust(((bi * 2 + ei) - 2.5) * 0.74 + (bi - 1) * 0.10, (1 - ti) * 1.0, band, tone, sh, ry=-0.3 if ei else 0.3)
     turn = sum((bust((i - 2) * 0.74, 0, "g23", TONE_A, sh, lod=l, ry=ry) for i, (ry, sh, l) in enumerate(
-        ((0.0, {}, 0), (0.75, {}, 0), (1.5708, {}, 0), (0.3, {"x_blinkL": 1, "x_blinkR": 1, "x_smile": 0.5}, 0), (0.0, {}, 1)))), [])
+        ((0.0, {}, 0), (0.75, {}, 0), (1.5708, {}, 0), (0.3, {"x_blinkL": 1, "x_blinkR": 1, "x_smile": 0.5}, 0), (-0.3, dict(K.EXPRESSIONS["laugh"]), 0)))), [])
     cam = lambda y, d, fov, x=0.25: {"cam": [x, y + 0.25, d], "look": [0, y, 0], "fov": fov}
     return {"tiles": [
         dict(name="mat_day", preset="golden", w=1800, h=360, ground=True, items=[{"id": "ref_materials", "lod": 0, "at": [0, 0, 0]}], **cam(0.22, 7.5, 8.0, 0.0)),
@@ -78,11 +78,11 @@ def small(img, colours=160):
     return img.convert("RGB").quantize(colours, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
 
-def save_photo(img, path, width=1600):
+def save_photo(img, path, width=1120):
     """Rendered sheets: scaled to a reading size and saved as JPEG."""
     if img.size[0] > width:
         img = img.resize((width, round(img.size[1] * width / img.size[0])), Image.LANCZOS)
-    img.convert("RGB").save(path, quality=84, optimize=True, progressive=True)
+    img.convert("RGB").save(path, quality=70, optimize=True, progressive=True)
 
 
 def palette_board(tiles, out):
@@ -235,7 +235,7 @@ def main():
         strip(tiles, ["props_pair", "props_lods"], "props_day_night.jpg", out,
               ["Blender review render: golden-hour day and northern-lights night", "Detail levels, near / mid / far: lantern 742 / 400 / 128 triangles, snowman 786 / 392 / 148, wool hat 576 / 282 / 84"])
         strip(tiles, ["heads", "turn"], "head_study.jpg", out,
-              ["Sculpted head study: K-1, grades 2-3, grades 4-5 · two skin tones · neutral and laugh", "Front, three-quarter, side, blink, and the mid detail level"])
+              ["Sculpted head, designed face: K-1, grades 2-3, grades 4-5 · two skin tones · neutral and big smile", "Front, three-quarter, side, blink, laugh"])
         if os.environ.get("ART_KEEP_TILES"):
             shutil.copytree(tiles, os.environ["ART_KEEP_TILES"], dirs_exist_ok=True)
         for f in sorted(os.listdir(out)):

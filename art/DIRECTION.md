@@ -40,7 +40,7 @@ are sculpted, appealing, clearly stylised characters with real faces, not balloo
 6. **Skin: 8 tones, hair: 10 colours (three are play colours), eyes: 6.** `palette.py` checks that every skin tone
    keeps contrast against its own shade, lips and brows in every preset (`python3 art/palette.py`, exit 0).
 
-## 3. Surfaces: one shader, ten recipes
+## 3. Surfaces: one shader, eleven recipes
 
 A model never brings a material. Each triangle names a **family**, and the one shared shader turns that into light
 behaviour (numbers in `palette.FAMILIES`; Blender review renders read the same table, so the two pictures agree).
@@ -56,7 +56,8 @@ behaviour (numbers in `palette.FAMILIES`; Blender review renders read the same t
 | glow | gives light, ignores shade, stronger at night | 0.60 | panes, flames, bulbs |
 | skin | one smooth turn from light to shade, warm shade, no grain | 0.70 | skin |
 | hair | broad sheen | 0.65 | hair, brows, fur |
-| gloss | tight bright highlight | 0.08 | eyes, wet noses |
+| gloss | tight bright highlight | 0.08 | wet noses, glazed things |
+| eye | keeps half its own colour whatever the light; no highlight but the painted one | 0.30 | eyes: whites stay white in shade and at night |
 
 Rules for making things look hand-made (helpers in `art/clay.py`):
 
@@ -119,6 +120,26 @@ character than today's "balloon look", with "better chin/facial features sculpte
 - **Never a copy** of any studio's or game's characters or their signature design tricks. Our own shapes.
 - Friendly and readable at 64 px comes first. Where structure and readability fight, readability wins.
 
+**How: a sculpted head that carries a designed face** (the result of two studies, section 12)
+
+The first study modelled the face the anatomical way (eyeballs in sockets, a cut mouth with teeth). It had structure
+and less charm than today's kid. The charm of a child character is in a *graphic* face: big simple eyes, a clean
+smile, soft blush, nothing fussy. So the rule is: **sculpt the head, design the face.**
+
+1. The head is sculpted clay: cranium, full cheeks, a small defined chin, a soft jaw, a button nose with a bridge,
+   a soft brow, ears, a neck. This is what the profile and the three-quarter view show.
+2. The eyes are designed shapes that lie on the face in a shallow dish: white, a large iris that nearly fills the
+   opening from lid to lid, a pupil, ONE crisp highlight on the same side of both eyes, a near-black upper lid line
+   with a small flick. They have their own clean outline (16 sides at the near level).
+3. The closed mouth is one clean near-black line in a pressed-in smile with lifted corners, over a soft lower lip.
+   There is no mouth cavity. The open mouth is a rounded dark shape with one soft band of upper teeth and a tongue,
+   folded under the lip line when shut. Never single teeth, never a flat bar.
+4. A smile is corners up + cheeks up + lower lids up. The lower lids are what makes a smile look felt.
+5. Brows are single soft shapes, level with a gentle arch. Never lower at the outside than at the inside.
+6. Lines that carry the face (lid line, smile line) are near black on every skin tone: a maroon line vanishes on
+   deep skin tones. Brows take the hair colour.
+7. The far detail level is designed, not only decimated: a bigger iris (18 %), a wider, thicker, more curved smile.
+
 ## 6. Grade bands: three bodies, one head size
 
 Children's heads grow little from age 5 to 11; their bodies grow a lot. So the bands are **not scaled copies**:
@@ -136,6 +157,10 @@ starting values that A-14 owns).
 | face | round cheeks, short chin (−0.072), small nose | middle (−0.085) | longer jaw and chin (−0.100), slimmer cheeks, longer nose |
 | body | round tummy, short limbs, big hands for the arm | | longer limbs, visible waist, shoulders wider than hips |
 
+**One head size for all bands still holds** after the second study: what changes with age is below the brow. K-1 gets
+fuller cheeks, a shorter chin and eyes about 8 % bigger (scaled about their fixed centres); grades 4-5 get a longer
+lower face, slimmer cheeks and eyes about 7 % smaller. The cranium, the ears and the eye centres do not move.
+
 Students never see a grade label; a band is only a body. Wearables fit every band because the head is one size and
 the body is one skeleton with three bone tables (`CONTRACT.md` 6 and 8).
 
@@ -147,9 +172,10 @@ the body is one skeleton with three bone tables (`CONTRACT.md` 6 and 8).
    things: two dark eyes with one catch light each, and a mouth. So: iris and pupil dark and large; one painted
    catch light at upper left of each eye, never removed; the mouth line and brows at least 1.5 px thick at 64 px,
    which means a **darker lip line and brow than realism would paint**.
-3. **Eyes fail first.** Eyes are spheres in sockets, spaced one eye apart, looking very slightly inward. Lids cover
-   the top fifth of the iris at rest (wide open eyes with white all round look startled). The white is a warm
-   off-white and is shaded by the lid. Both eyes must look at the same point; gaze is two bones.
+3. **Eyes fail first.** Eyes are big designed shapes (section 5), low on the face and wide apart, looking very
+   slightly inward. The upper lid line rests on the top of the iris (white all round looks startled). The white is
+   a warm off-white that stays white in shade and at night (surface family `eye`). Both eyes must look at the same
+   point; gaze is two bones.
 4. **Expression interface**: named shapes blended live (`x_blinkL, x_blinkR, x_smile, x_open, x_ooh, x_frown,
    x_wide, x_squint, x_browUp, x_browDown, x_browSad, x_cheek`); eight expressions are weight lists over them
    (`kitspec.EXPRESSIONS`). A smile must move cheeks and lower lids, not only mouth corners. Blink is automatic.
@@ -193,7 +219,7 @@ the body is one skeleton with three bone tables (`CONTRACT.md` 6 and 8).
 - **Format**: 20 bytes a vertex, positions as 16-bit integers (`KHR_mesh_quantization`, which the game's vendored
   r128 loader reads with no decoder), three detail levels a file. No Draco, meshopt or KTX2: no decoder is vendored.
 - **Low quality level** (`?q=low` in the viewer): the same shader works out the light per vertex and the pixel
-  stage is a single mix. Measured on software drawing it is 2.6 times cheaper for the same picture of small things.
+  stage is a single mix. Measured on software drawing it is 2.8 times cheaper for the same picture of small things.
 
 ## 10. Budgets, with reasons
 
@@ -216,8 +242,8 @@ Per class, triangles at near / mid / far and file size (table in `CONTRACT.md` 5
 - **Shapes: 8 blended at once** (r128's limit), so an expression uses at most 6 channels plus 2 blinks.
 - **Textures: 0 bytes from the kit**; shared: one 64×64 grain (5,461 bytes with small copies). A-11 may add at most
   two 256×256 shared textures.
-- **Bytes**: the whole first slice (7 files, 21 detail levels) is 397 KB raw, about 152 KB gzipped. The head is the
-  large one (237 KB raw, 65 KB gzipped) because every shape stores every vertex; sparse shapes would cut that by
+- **Bytes**: the whole first slice (7 files, 21 detail levels) is 417 KB raw, about 166 KB gzipped. The head is the
+  large one (242 KB raw, 70 KB gzipped) because every shape stores every vertex; sparse shapes would cut that by
   about 60 % and are the first optimisation for A-14.
 
 ## 11. What was measured
@@ -228,24 +254,24 @@ any real Chromebook GPU, so read it as a ceiling, and as a comparison with today
 
 | page | draw calls (kit) | triangles | texture bytes (kit) | graphics card, ms | software, ms |
 |---|---|---|---|---|---|
-| empty sky (floor of the measurement) | 1 (0) | 528 | 5,461 (0) | 0.3 | 25.7 |
-| three props, day | 10 (6) | 7,314 | 9,557 (0) | 0.6 | 58.0 |
-| three props, northern lights | 10 (6) | 7,314 | 9,557 (0) | 0.6 | 69.7 |
-| three props, far level | 10 (6) | 1,607 | 9,557 (0) | 0.9 | 45.8 |
-| three props, low quality, day / night | 10 (6) | 7,314 | 4,096 (0) | 0.5 / 0.5 | 21.9 / 29.0 |
-| 40 rows of props (stress), high | 283 (240) | 270,096 | 9,557 (0) | 3.4 | 331.7 |
-| 40 rows, low quality, mid level | 283 (240) | 131,336 | 4,096 (0) | 4.6 | 90.3 |
-| 12 heads with hair and coats, day / night | 37 (36) | 55,272 | 5,461 (0) | 1.2 / 1.2 | 106.6 / 131.7 |
-| 12 heads, low quality, mid level | 37 (36) | 26,100 | 0 (0) | 1.1 | 31.4 |
-| today's kid beside the new bust, large | 12 (3) | 13,806 | 5,461 (0) | 1.6 | 61.5 |
+| empty sky (floor of the measurement) | 1 (0) | 528 | 5,461 (0) | 0.4 | 17.7 |
+| three props, day | 10 (6) | 7,576 | 9,557 (0) | 0.7 | 37.3 |
+| three props, northern lights | 10 (6) | 7,576 | 9,557 (0) | 0.6 | 45.5 |
+| three props, far level | 10 (6) | 1,636 | 9,557 (0) | 0.6 | 33.6 |
+| three props, low quality, day / night | 10 (6) | 7,576 | 4,096 (0) | 0.4 / 0.5 | 13.3 / 19.4 |
+| 40 rows of props (stress), high | 283 (240) | 280,576 | 9,557 (0) | 3.5 | 229.3 |
+| 40 rows, low quality, mid level | 283 (240) | 138,536 | 4,096 (0) | 3.2 | 53.1 |
+| 12 heads with hair and coats, day / night | 37 (36) | 58,632 | 5,461 (0) | 0.9 / 1.1 | 79.4 / 87.1 |
+| 12 heads, low quality, mid level | 37 (36) | 28,344 | 0 (0) | 0.6 | 19.5 |
+| today's kid beside the new bust, large | 12 (3) | 14,086 | 5,461 (0) | 1.0 | 44.5 |
 | **today's town, for scale** | 241 | 392,619 | 45 textures | | about 500 |
 
-Software timings move with whatever else the machine is doing: a second run in a fresh clone on a busy machine gave
-126 ms for the day props at high quality and 17 ms at low. The ratio is the finding, not the absolute number.
+Software timings move with whatever else the machine is doing: runs on a busy machine were up to three times as slow
+(37 to 126 ms for the day props at high quality, 13 to 22 ms at low). The ratio is the finding, not the absolute number.
 
-Reading: on software drawing the cost is pixels, not triangles (the empty sky alone is 26 ms; the far level saves
+Reading: on software drawing the cost is pixels, not triangles (the empty sky alone is 18 ms; the far level saves
 little). The per-pixel clay shader is the expensive part, so the **low quality level matters more than detail
-levels** for the weakest machines: it makes the props 2.6 times cheaper, and the stress page 3.7 times together with the mid detail level. Today's
+levels** for the weakest machines: it makes the props 2.8 times cheaper, and the stress page 4.3 times together with the mid detail level. Today's
 town takes about half a second a frame on the same software path, so the budgets in section 10 are a large step in
 the right direction, but only a real Chromebook can confirm the frame rate (F-21 should measure on one).
 
@@ -265,37 +291,39 @@ on softness, the scarf and the night picture, not on idea.
 **Wool hat**: reads as knit thanks to real ribs on the cuff and a bobble; stripes recolour. The dome is too smooth
 to say "wool" up close: it needs a few knit rows as geometry or the shared detail texture.
 
-**Sculpted head** (2,740 / 1,254 / 314 triangles; 8 shapes; with study hair and coat: 3 draw calls, 0 texture bytes):
+**Sculpted head, first study** (eyeballs in sockets, a cut mouth with teeth; kept in the owner's comparison sheet):
+structure yes, charm no. The resting mouth looked uncertain, the laugh was a grimace with a tooth bar, the brows
+read worried, the eye whites went blue in shade, the hair was a blob, and at town size today's kid read better.
 
-- *Clearly better than today at closet size and larger*: a real skull shape, cheeks, a chin that differs by band, a
-  button nose with a bridge, lids over real eyeballs, lips, ears, teeth and tongue, a blink that closes properly.
-  In profile it is a child's head; today's is a ball with a painted face.
-- *Not better at town size (36 px)*: today's flat, high-contrast face (big dark eyes, a clear smile line) reads
-  **more clearly** than the new one, whose mouth becomes a faint smudge and whose lids grey the eyes. This is the
-  most important finding: rule 7.2 (darker, thicker lip line and brows; lids must not shade the whites at distance)
-  is not met by the study, and the far level should simplify the face on purpose instead of only decimating it.
-- *Appeal*: in the browser at large size, **today's kid is still the cuter face** (big clean eyes, a clear
-  smile). The new head has the better form and the weaker charm: its brows slant slightly, so the resting face reads
-  a little worried, which breaks rule 7.1, and under the northern-lights preset its skin goes mauve.
-- *Eyes*: sit well in the sockets and the catch lights help, but they stare: lids are too even, there is no gaze,
-  and at some angles the two eyes do not quite agree. The whites turn blue in shade in the browser (lavender at
-  night): the shader needs an eye rule (whites take at most half of the shade colour).
-- *Mouth*: the weakest area. The closed mouth has small pinched creases at the corners and a slightly jagged
-  line; the laugh opens like a hatch, with a flat tooth band, and reads goofy rather than joyful.
-- *Hair*: a helmet-like stand-in with blotchy streaks. It proves the fit rules, not a hairstyle.
-- *Band differences* are visible side by side but subtle; K-1 should be rounder and softer still.
-- *Surface*: vertex-colour blush and baked shade are coarse at this triangle count; skin needed its own handling in
-  the browser shader (no grain, no bands) to stop looking pock-marked.
-- *Browser against Blender*: forms and colours match; the browser picture is flatter (no bounced light, no soft
-  shadows), which is expected and acceptable for props, and is where the face loses most of its softness.
+**Sculpted head, second study: designed face** (2,724 / 1,296 / 314 triangles; 8 shapes; with hair and coat 3 draw
+calls, 0 texture bytes). Three passes. Beside today's kid, at the same sizes, in the browser:
+
+- *Large (380 px head)*: **better than today's kid.** A real head shape with a chin, cheeks and a nose in profile;
+  big clear eyes with one highlight; a clean smile; the smile reaches the eyes; the laugh reads as joy.
+- *Closet size (170 px)*: **better.** Eyes and smile are stronger than today's and the head has form.
+- *Town size (36 px)*: **better by a small margin, at the far detail level.** Two eyes with whites read more
+  clearly than today's and the smile is a visible arc where today's is a dot. At the near detail level the smile
+  line is too thin for 36 px, so the town must use the far level (as it would anyway).
+- *Northern lights*: whites stay white and the face reads; the skin still goes mauve (the light is blue). A warm
+  fill or a rule for skin at night belongs to A-11.
+
+What is still off, plainly:
+
+- The jaw outline shows its triangles at the lower cheek (1,800 triangles of skin is thin for a hero head).
+- Lids are layered pieces that slide over the eye. In the game's renderer they are invisible until they move; in a
+  ray-traced picture their edges show as faint rings, and a half-raised lower lid is a shape, not a fold of skin.
+- The eyes cannot turn yet: with designed eyes the gaze is an iris that slides, which needs its own two shapes.
+- The laugh's corners are a little sharp and the open mouth is flat: fine from the front, thin from the side.
+- The hair is now a designed, simple style made of a few large locks with a clean hairline, but it is one style, it
+  covers most of the forehead, and the locks are softer than drawn hair clumps would be.
+- Blush and shade are still per-vertex and coarse. The skin has no warm light from below the chin.
 
 **Would the props look better in today's town?** The lantern and the night look: yes. The snowman and hat: about
 level, and they would look out of place beside today's harder, shinier objects until the whole set changes. The
 value of this package is the pipeline, the contract and the budgets, not three props.
 
-**Top weaknesses, in order**: (1) the face has structure but not yet charm, and at town size it reads worse than
-today's; (2) mouth corners, the laugh and the worried brows; (3) hair is a placeholder, and blush, shade and eye
-whites are coarse in the browser without any texture or eye rule.
+**Top weaknesses, in order**: (1) the head's silhouette and lids are script-quality, not sculptor-quality;
+(2) the eyes do not turn and the open mouth is flat; (3) one hair style, soft locks, coarse per-vertex blush.
 
 ## 13. Scripts, hand sculpting and paid tools
 
@@ -311,15 +339,34 @@ one pair of hands, and 4 to 6 hair styles. The artist works in Blender (free) on
 vertex order, the anchors and the fit skull, and the result comes in through `tools/art.sh import`, which runs the
 same contract checker. No game code changes (D58). Nothing needs to be bought: Blender's sculpt tools are enough.
 A paid sculpting tool is only worth it if the artist already works in one. Nothing needs to be downloaded. If no
-artist is available, A-14 should give the face three more script passes aimed at the list in section 12 and accept
-a result that is good at closet size and simplified at town size.
+artist is available, the second study shows scripts can reach "better than today's kid" at every size; what they do
+not reach is the last polish of a hero piece.
+
+**What a hand sculpt or a paid tool would still add**: a smooth, intentional jaw and cheek outline; real lid folds
+and a lower lid that bunches when smiling; an open mouth with depth; hair locks with flow and a hairline designed
+per style; hands. **What to ask a sculptor or a tool for, so the result drops into the contract** (give them
+`art/CONTRACT.md` sections 2, 8 and 10 and the file `assets/kit/kid_head_study.glb` as the size and anchor guide):
+one stylised child head and neck, front, side and three-quarter views agreed first as drawings; neutral pose,
+mouth closed in a slight smile, eyes open; Y up, +Z out of the face, origin at the head pivot, 0.48 units from chin
+to crown; cranium within 0.006 of the fit skull above the hat line and the 11 fixed anchors within 0.002; quad
+topology with edge loops round the eyes and mouth and along the jaw, at most 2,800 triangles when triangulated,
+plus hand-made 1,300 and 320 versions named `_lod0`, `_lod1`, `_lod2`; eyes, lids, brows and mouth parts as
+separate pieces inside the same mesh; no textures and no UVs needed: flat vertex colours, with material names
+giving the surface family and palette slot (`skin+slot_skin`, `eye`, `hair+slot_hair`); shape keys with the same
+vertex order named `x_blinkL, x_blinkR, x_smile, x_open, x_squint, x_browUp, x_browDown, x_browSad, x_ooh,
+x_frown, x_wide, x_cheek` and `v_bandK1, v_band45`; empties named `sock_<anchor>`; delivered as one `.blend` (or
+`.glb`) with sculpt source kept. Hair: 4 to 6 styles in four variants each (`open, band, cap, perch`) against the
+same fit skull, at most 1,500 triangles. Hands: one pair, mitten and bare, at most 300 triangles each.
+`tools/art.sh import FILE ID CLASS` then converts and checks it. (Today's import reads colours, families, slots,
+detail levels and sockets; reading shape keys is a small addition A-14 must make first.)
 
 ## 14. What the next packages do first
 
 - **A-11 (materials)**: move `art/viewer/clay.js` into the game's material and quality system; keep the low path;
   decide on one shared detail texture; measure on a real Chromebook.
-- **A-14 (bodies and heads)**: fix town-size readability first (rule 7.2, a designed far-level face), then the
-  mouth, then gaze bones; sparse shapes; bodies for three bands on the 25-bone skeleton; hands.
+- **A-14 (bodies and heads)**: take the second study's recipe (sculpted head, designed face) as the base; add the
+  gaze (sliding iris), the missing channels, sparse shapes and shape keys in `import`; smooth the jaw outline;
+  bodies for three bands on the 25-bone skeleton; hands.
 - **A-15 (hair)**: real styles in four variants each, including big and textured hair, tested under headphones
   (band), a cap and nothing; coverings in the hair slot.
 - **A-16 (hats and head items)**: headphones, glasses and an ear device first, because they prove the band, the

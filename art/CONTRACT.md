@@ -69,7 +69,7 @@ run out long before triangles do; textures also need UV unwrapping by script (fr
   player or a house theme can change with no new model: `skin, skin_warm, hair, hair_light, eye, main, trim, legs,
   boot, mitten, hat, hat2, accent, metal, fluff`. A vertex names two slots and a mix between them (stripes, blush,
   hair streaks). The shader looks the 16 colours up in a uniform array: recolouring is one uniform write.
-- **Surface family** (`_SD` byte 3): `clay, snow, wool, wood, metal, ice, glow, skin, hair, gloss`. Ten recipes in
+- **Surface family** (`_SD` byte 3): `clay, snow, wool, wood, metal, ice, glow, skin, hair, gloss, eye`. Eleven recipes in
   one shader (table in `art/palette.py`, pictures in `art/refs/palette_material_board.jpg`). **Every triangle has
   exactly one family** (the writer splits vertices at family borders; the checker tests it).
 - Baked shade (alpha) is cool-tinted in the shader, never grey; skin gets a warm shade.
@@ -147,14 +147,15 @@ Head space is the `head` bone's frame: origin at the pivot where the skull sits 
 - **The hat line** is a tilted plane, `y = 0.153 + 0.389 · z`: 0.235 at the front of the forehead, 0.147 above the
   ears, 0.06 at the back. Above it is hat country; below are the face, the ears and the nape.
 - **Fixed anchors** (the sockets of section 7), the same for every head and every grade band: crown (0, 0.395,
-  −0.015) · brow (0, 0.168, 0.214) · noseBridge (0, 0.108, 0.200) · eyes (±0.088, 0.105, 0.128), eyeball radius
-  0.060 for fitting · ears (±0.222, 0.085, −0.020) · cheeks (±0.135, 0.020, 0.150) · nape (0, 0.020, −0.215) ·
-  mouth (0, −0.022, 0.222). The checker allows 0.002.
+  −0.015) · brow (0, 0.168, 0.223) · noseBridge (0, 0.092, 0.217) · eyes (±0.096, 0.088, 0.182), eye radius
+  0.060 for fitting · ears (±0.222, 0.085, −0.020) · cheeks (±0.135, 0.020, 0.181) · nape (0, 0.020, −0.215) ·
+  mouth (0, −0.034, 0.215). The checker allows 0.002. (Eyes sit low and wide on purpose: child proportions.)
 - **`chin` moves** with the grade band and with face variety (K-1 y = −0.072, grades 2-3 −0.085, grades 4-5
   −0.100): read it from the head's manifest entry (`anchors.chin`).
 - **The head is one size at every grade band.** Children's heads grow little between 5 and 11; their bodies grow a
-  lot. Bands change the face below the eye line only (jaw, chin, cheeks, nose length, neck), through the two
-  required shapes `v_bandK1` and `v_band45`. So **anything that fits the fit skull fits every grade**, and the
+  lot. Bands change the face only (jaw, chin, cheeks, nose length, neck, and the SIZE of the eyes about their fixed
+  centres: about 8 % bigger for K-1, 7 % smaller for grades 4-5), through the two required shapes `v_bandK1` and
+  `v_band45`. The cranium, the ears and every anchor but `chin` stay put. So **anything that fits the fit skull fits every grade**, and the
   owner's check "all wearables at all grade sizes" is true by construction for the head, and a body check for the rest.
 
 Hair, hats, bands, glasses and devices are made against the fit skull and the anchors **only**, never against a
@@ -188,8 +189,8 @@ Rules for every item on the head:
 - In front of the face (within 55° of straight ahead) nothing on the head top hangs below **y = 0.212**: brows stay
   visible under every hat, so expressions always read.
 - Head-top items stay inside radius 0.62 and top 1.05 from the head origin (closet frame, name tag).
-- **Glasses** stay inside the box (−0.235, 0.050, 0.020) to (0.235, 0.165, 0.275), rest on `noseBridge` and their
-  arms end at the ear anchors: clear of cap rims (hat line 0.147 at the ears is above the arms at 0.105) and of ear cups.
+- **Glasses** stay inside the box (−0.235, 0.030, 0.020) to (0.235, 0.165, 0.275), rest on `noseBridge` and their
+  arms end at the ear anchors: clear of cap rims (hat line 0.147 at the ears is above the arms at 0.088) and of ear cups.
 - **Ear devices** live in a ball of radius 0.060 at (±0.205, 0.120, −0.060), at most 0.022 thick: behind and above
   the ear, outside the ear-cup zone's centre, under a cap's rim. Headphones' cups are hollow there by rule.
 - Body items are skinned to the child skeleton, so they follow the band's bone table; their rule is a clearance
@@ -211,8 +212,10 @@ self-test shrinks the wool hat into the head, drops it over the brows and moves 
   `v_chinRound, v_chinPoint, v_chinSquare, v_cheekFull, v_noseWide, v_noseButton, v_eyeWide, v_earOut`. A child's
   face is a few numbers in their look; A-26 (inclusion) decides the list and the defaults. Variety never moves a
   fixed anchor or the cranium, so it can never break a fit.
-- **Eyes** are real eyeballs (geometry, family `gloss`) with iris slot `eye` and painted catch lights. Gaze is the
-  two eye bones. Lids are a separate small piece inside the head mesh driven by the blink channels.
+- **Eyes** are pieces of the head mesh in family `eye` (which keeps whites white in shade and at night): white, an
+  iris in slot `eye`, a pupil and one painted highlight. Lids are separate small pieces driven by the blink, squint
+  and smile channels. Gaze is the two eye bones: a head may turn an eyeball with them or slide a flat iris; the game
+  only sets the bone.
 - **Skin tone** is palette slot `skin` (8 tones today, any colour later) with `skin_warm` derived from it by
   `palette.skin_warm()` (lips, blush, ears, nose tip). The checker's palette test requires every tone to stay
   readable in every preset's shade. Hair is slot `hair` + `hair_light`; brows and lashes use the hair slot.
@@ -284,6 +287,6 @@ Exit 0 pass, 1 fail, 2 cannot run.
 8. **A-26 (inclusion).** Decides the variety shapes list, skin and hair choices, head coverings (hair slot) and
    devices; this contract gives it parameters, not looks.
 9. **A-11 (materials).** May add a small shared matcap or face-detail texture. Kit files stay texture-free either way.
-10. **The build (`tools/make_web.py`).** It copies all of `assets/` into the built game, so `assets/kit/` (421 KB today)
-    is copied too although nothing loads it. Until A-17 turns the kit on, the build should skip `assets/kit`; that is a
-    one-line change in a tool this package does not own.
+10. **The build (`tools/make_web.py`).** It leaves `assets/kit/` out of the built game (`SKIP_PATHS`) because no page
+    loads it yet, and `tools/ci/dist_size.py` stops if any kit file is in the built copy. The package that loads the
+    kit (F-23 or A-17) removes both lines.
