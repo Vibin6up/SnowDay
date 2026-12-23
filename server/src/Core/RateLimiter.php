@@ -19,6 +19,14 @@ final class RateLimiter
         'class_move' => [[3, 86400]],
         'teacher_code' => [[5, 3600], [20, 86400]],
         'teacher_code_ip' => [[300, 3600]],         // per network: sixty people of one school with all their tries wrong
+        // Picture login (Auth/Roster.php, INTERFACE.md). Wrong class codes and wrong pictures; right ones are taken back.
+        'roster_code_dev' => [[10, 900], [30, 86400]],              // per browser
+        'roster_code_net' => [[120, 600], [1000, 86400]],
+        'roster_names' => [[60, 600]],                              // name lists shown, per browser
+        'roster_names_ip' => [[900, 600]],                          // the same, per network
+        'roster_try_dev' => [[10, 600], [20, 3600], [40, 86400]],
+        'roster_try_cls' => [[30, 600], [60, 3600], [100, 86400]],  // per class and network
+        'roster_try_net' => [[150, 600], [600, 3600]],
         'sync' => [[12, 60]],                       // per session
         'purchase' => [[30, 60]],
         'house_move' => [[6, 86400]],
