@@ -15,7 +15,7 @@ final class Pictures
 {
     /** id => the word that is spoken and printed. What is stored depends on the order and the number of them: never change either. */
     public const LIST = ['snowman' => 'snowman', 'sled' => 'sled', 'mitten' => 'mitten', 'star' => 'star', 'penguin' => 'penguin', 'fox' => 'fox',
-        'owl' => 'owl', 'fish' => 'fish', 'cookie' => 'cookie', 'cocoa' => 'cup of cocoa', 'gift' => 'present', 'tree' => 'tree'];
+        'owl' => 'owl', 'fish' => 'fish', 'cookie' => 'cookie', 'cocoa' => 'cup of cocoa', 'gift' => 'shovel', 'tree' => 'tree'];
     /** Of a class whose teacher did not choose. */
     public const LENGTH = 3;
     private const CIPHER = 'aes-256-gcm';

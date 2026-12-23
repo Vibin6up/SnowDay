@@ -95,6 +95,7 @@ function seed_reports(PDO $pdo, DateTimeImmutable $now, int $seed = 1225): array
             return (int) $pdo->lastInsertId();
         };
         $teacher = $person('seed-report-teacher', 'teacher', 'Teacher R.', 'reports@school.example');
+        $insert('staff_tour', [['user_id' => $teacher, 'chapter' => 'offered', 'seen_at' => $sql($first)]]);       // as in school.php: the guided tour does not open by itself
         $rooms = [];
         foreach ([['Aurora Room', 3], ['Blizzard Room', 5]] as [$name, $grade]) {
             $insert('classes', [['public_id' => $letters('abcdefghijkmnpqrstuvwxyz23456789', 12), 'owner_user_id' => $teacher, 'name' => $name, 'grade' => $grade,
