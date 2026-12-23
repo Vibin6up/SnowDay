@@ -31,11 +31,15 @@ final class Accounts
     {
         $user = $this->find($who->sub);
         if ($user !== null) {
+            if ($user['role'] !== 'student') {
+                $this->refreshAddress((int) $user['id'], $who);
+            }
             // Signed in once before the address in the config was right: without this the owner could never get in.
             if ($user['role'] !== 'owner' && $this->isOwner($who)) {
-                $this->app->db->transaction(function ($db) use ($user): void {
+                $this->app->db->transaction(function ($db) use ($user, $who): void {
                     $db->run("UPDATE users SET role = 'owner', role_source = 'owner', approval = 'approved', approved_via = 'owner',
                         approved_at = ?, needs_code = 0 WHERE id = ?", [self::now(), $user['id']]);
+                    $this->refreshAddress((int) $user['id'], $who);
                     $this->audit('user.role_changed', (int) $user['id'], 'owner', 'owner');
                 });
                 $user['role'] = 'owner';
@@ -61,29 +65,58 @@ final class Accounts
         if ($rule === 'blocked') {
             throw AuthError::of('domain_blocked');
         }
-        $fenced = $this->app->db->one("SELECT id FROM domain_rules WHERE domain = '*' AND outcome = 'blocked' LIMIT 1") !== null;
-        $school = $rule === null && $who->domain !== null && str_contains($who->domain, 'student');
+        // The whole word between two dots: "nonstudent-alumni.example" is no student domain.
+        $school = $rule === null && preg_match('/(^|\.)students?(\.|$)/D', $who->domain ?? '') === 1;
         if ($rule === 'student' || $school) {
-            if ($school && $fenced) {
+            if ($school && !$this->isOpen()) {
                 throw AuthError::of('domain_blocked');
             }
             return $this->create($who, 'student', $school ? 'domain' : 'rule',
                 ['needs_code' => (int) !$this->app->flags->get('allow_classless_students')]);
         }
-        $ask = ['answers' => $rule === 'staff' ? ['teacher', 'parent'] : ['teacher', 'parent', 'no'], 'fenced' => $fenced];
+        $ask = ['answers' => $rule === 'staff' ? ['teacher', 'parent'] : ['teacher', 'parent', 'no']];
         return null;
     }
 
-    /** The answer to the role question becomes an account. $ask is what enter() said. */
-    public function answer(Identity $who, array $ask, string $answer, ?int $consentVersion): array
+    /** The pilot fence (P-05, D59). Closed unless the owner opened it: a forgotten setting must not let the world in. */
+    private function isOpen(): bool
+    {
+        return $this->app->flags->get('student_signup') === 'open';
+    }
+
+    /** The answer to the role question becomes an account. */
+    public function answer(Identity $who, string $answer, ?int $consentVersion): array
     {
         if ($answer === 'no') {
-            if ($ask['fenced']) {
+            if (!$this->isOpen()) {
                 throw AuthError::of('domain_blocked');
             }
             return $this->create($who, 'student', 'question', ['needs_code' => 1]);
         }
         return $this->create($who, $answer, 'question', ['approval' => 'pending', 'consent_version' => $consentVersion, 'consent_at' => self::now()]);
+    }
+
+    /**
+     * A teacher or parent account becomes a student's: a child who tapped "teacher" (PLAT-31). For P-06 and P-16. The address
+     * goes with the role, and the old session ends by itself. The caller makes sure the account owns no class.
+     */
+    public function becomeStudent(int $userId, string $source, int $needsCode = 0): void
+    {
+        $this->app->db->transaction(function ($db) use ($userId, $source, $needsCode): void {
+            $changed = $db->run("UPDATE users SET role = 'student', role_source = ?, email = NULL, approval = 'none', approved_via = NULL, approved_at = NULL,
+                approved_by = NULL, consent_version = NULL, consent_at = NULL, needs_code = ? WHERE id = ? AND role IN ('teacher', 'parent')",
+                [$source, $needsCode, $userId]);
+            if ($changed === 1) {
+                $this->audit('user.role_changed', $userId, 'student', $source);
+            }
+        });
+    }
+
+    /** Adults only: the owner must see whom he approves. People get a new address and keep the account. */
+    private function refreshAddress(int $userId, Identity $who): void
+    {
+        $this->app->db->run("UPDATE users SET email = ?, email_hmac = ?, email_domain = ?, hd = ? WHERE id = ? AND role <> 'student'",
+            [$who->email, $who->fingerprint, $who->domain, $who->hd, $userId]);
     }
 
     /**
@@ -111,7 +144,7 @@ final class Accounts
             ORDER BY priority DESC, local_pattern IS NULL, domain = ? DESC, id', [$who->domain, $who->hd ?? $who->domain, $who->domain]) as $rule) {
             // A pattern with a mistake in it matches nobody.
             if ($rule['local_pattern'] === null
-                || @preg_match('~^(?:' . str_replace('~', '\~', $rule['local_pattern']) . ')$~Di', $who->localPart) === 1) {
+                || @preg_match('~^(?:' . str_replace('~', '\~', $rule['local_pattern']) . ')$~Di', substr($who->email, 0, (int) strrpos($who->email, '@'))) === 1) {
                 return $rule['outcome'];
             }
         }
@@ -121,7 +154,10 @@ final class Accounts
     /** @param array<string,mixed> $more columns of users */
     private function create(Identity $who, string $role, string $source, array $more, ?int $preset = null): array
     {
-        $row = $more + ['google_sub' => $who->sub, 'email_hmac' => $who->fingerprint, 'email_domain' => $who->domain,
+        if ($role !== 'student' && $who->email === '') {
+            throw new \LogicException('an adult account needs its address');
+        }
+        $row = $more + ['google_sub' => $who->sub, 'email' => $role === 'student' ? null : $who->email, 'email_hmac' => $who->fingerprint, 'email_domain' => $who->domain,
             'hd' => $who->hd, 'role' => $role, 'role_source' => $source, 'display_name' => $who->name, 'name_source' => $who->nameSource,
             'public_id' => self::publicId(), 'created_at' => self::now()];
         try {

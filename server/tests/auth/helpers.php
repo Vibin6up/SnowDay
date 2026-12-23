@@ -65,7 +65,10 @@ final class Browser
             $headers[] = 'Cookie: ' . implode('; ', array_map(fn ($k, $v) => "$k=$v", array_keys($this->cookies), $this->cookies));
         }
         $r = http($method, $this->api . $path, $body, [...$this->headers, ...$headers]);
-        if (preg_match('/^([^=]+)=([^;]*)(.*)$/', $r['headers']['set-cookie'] ?? '', $m)) {
+        foreach (explode("\n", $r['headers']['set-cookie'] ?? '') as $line) {
+            if (!preg_match('/^([^=]+)=([^;]*)(.*)$/', $line, $m)) {
+                continue;
+            }
             if ($m[2] === '' || str_contains($m[3], 'Max-Age=0')) {
                 unset($this->cookies[$m[1]]);
             } else {
@@ -86,6 +89,17 @@ final class Browser
     {
         return $this->call('POST', '/auth/google', ['credential' => $google->token($this->nonce(), $person)] + $more);
     }
+}
+
+/** The Set-Cookie line for one cookie, or "". */
+function cookie_line(array $r, string $name): string
+{
+    foreach (explode("\n", $r['headers']['set-cookie'] ?? '') as $line) {
+        if (str_starts_with($line, "$name=")) {
+            return $line;
+        }
+    }
+    return '';
 }
 
 function brief(array $r): array

@@ -142,7 +142,7 @@ final class CookieSessions implements Sessions
 
     // ---------- cookies ----------
 
-    /** One of our cookies: "sd" (the session) or "sd_nonce". */
+    /** One of our cookies: "sd" (the session), "sd_nonce" or "sd_mail". */
     public function cookie(Request $request, string $name): string
     {
         foreach (explode(';', $request->header('Cookie')) as $pair) {

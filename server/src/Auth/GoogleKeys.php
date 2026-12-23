@@ -8,12 +8,13 @@ use SnowDay\Core\{ApiError, Db};
 /**
  * Google's own keys, kept in app_kv ("google.certs") for as long as Google's Cache-Control allows. Google changes them every
  * few weeks: a key id we do not know means one look for newer ones, at most once a minute, so made-up ids cannot make this
- * server call Google over and over.
+ * server call Google over and over. Nor does it while Google is away: after a failed try the next one waits a minute too.
  */
 final class GoogleKeys implements KeySource
 {
     public const URL = 'https://www.googleapis.com/oauth2/v3/certs';
     private const ROW = 'google.certs';
+    private const FAILED = 'google.certs.failed';   // unix seconds of the last failed try
     private const LOOK_AGAIN_S = 60;
     private const STALE_S = 86400;           // while Google does not answer, yesterday's keys still do
 
@@ -34,6 +35,11 @@ final class GoogleKeys implements KeySource
         if ($saved && $saved['expires'] > $now && ($key !== null || $saved['fetched'] > $now - self::LOOK_AGAIN_S)) {
             return $key;
         }
+        $stale = $key !== null && $saved['expires'] > $now - self::STALE_S ? $key : null;
+        $failed = (int) ($this->db->one('SELECT v FROM app_kv WHERE k = ?', [self::FAILED])['v'] ?? 0);
+        if ($failed > $now - self::LOOK_AGAIN_S) {
+            return $stale ?? throw ApiError::of('maintenance', 30);
+        }
         try {
             [$page, $keep] = ($this->fetch)(self::URL);
             $keys = FixedKeys::pems((array) json_decode($page, true));
@@ -42,16 +48,18 @@ final class GoogleKeys implements KeySource
             }
         } catch (\RuntimeException $e) {
             error_log('Snow Day sign-in: Google\'s keys could not be fetched: ' . $e->getMessage());
-            if ($key !== null && $saved['expires'] > $now - self::STALE_S) {
-                return $key;
-            }
-            throw ApiError::of('maintenance', 30);
+            $this->save(self::FAILED, (string) $now, $now);
+            return $stale ?? throw ApiError::of('maintenance', 30);
         }
-        $row = json_encode(['fetched' => $now, 'expires' => $now + max(300, min($keep, 86400)), 'keys' => $keys], JSON_THROW_ON_ERROR);
-        $at = gmdate('Y-m-d H:i:s', $now);
-        $this->db->run('INSERT INTO app_kv (k, v, updated_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE v = ?, updated_at = ?',
-            [self::ROW, $row, $at, $row, $at]);
+        $this->save(self::ROW, json_encode(['fetched' => $now, 'expires' => $now + max(300, min($keep, 86400)), 'keys' => $keys],
+            JSON_THROW_ON_ERROR), $now);
         return $keys[$kid] ?? null;
+    }
+
+    private function save(string $k, string $v, int $now): void
+    {
+        $at = gmdate('Y-m-d H:i:s', $now);
+        $this->db->run('INSERT INTO app_kv (k, v, updated_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE v = ?, updated_at = ?', [$k, $v, $at, $v, $at]);
     }
 
     /** @return array{string, int} */

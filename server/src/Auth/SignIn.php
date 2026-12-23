@@ -28,42 +28,57 @@ final class SignIn
         $f = $call->fields();
         $token = $f->text('credential', 8192);
         $f->done();
+        try {
+            return self::googleReply($call, $token, $clientId);
+        } catch (ApiError $e) {
+            $e->headers['Set-Cookie'] = self::gone($call, 'sd_nonce');      // every try starts with a new number
+            throw $e;
+        }
+    }
+
+    private static function googleReply(Call $call, string $token, string $clientId): Response
+    {
         $limits = $call->app->limits;
         $network = $limits->network($call->request->ip);
-        $limits->hit('auth_google', $network);
-
         $sessions = self::sessions($call);
         $nonce = new Nonce($call->app->config, $call->app->db);
         try {
             $claims = IdToken::check($token, $clientId, self::keys($call),
                 fn (string $n): bool => $nonce->spend($n, $sessions->cookie($call->request, 'sd_nonce'), time()), time());
         } catch (ApiError $e) {
-            // Counted after the check, not before: a token cannot be guessed, and one child's broken browser must not
-            // lock out the school that shares its address. Only the broken tries themselves are slowed down.
+            // Junk has a counter of its own, and only junk is refused by it: a token cannot be guessed, and one computer
+            // that sends rubbish must not lock out the school that shares its address.
             if ($e->errorCode !== 'maintenance') {          // Google's keys are away: nobody's fault
                 $limits->hit('auth_google_bad', $network);
             }
             throw $e;
         }
+        $limits->hit('auth_google', $network);
         $who = Identity::fromClaims($claims, $call->app->config);
         $keep = ($call->body['keep'] ?? false) === true;
         $user = (new Accounts($call->app, $call->request->ip))->enter($who, $ask);
         if ($user !== null) {
-            return self::finish($call, $user, $keep);
+            return self::finish($call, $user, $keep, ['sd_nonce']);
         }
         $made = $sessions->startPre(['who' => $who->toArray(), 'ask' => $ask, 'keep' => $keep], $call->request,
             Accounts::network($call->app, $call->request->ip));
         return Response::json(['state' => 'needs_role', 'display_name' => $who->name, 'answers' => $ask['answers'],
-            'csrf' => $made['session']['csrf'], 'expires_at' => $made['session']['expires_at']], 200, ['Set-Cookie' => $made['cookie']]);
+            'csrf' => $made['session']['csrf'], 'expires_at' => $made['session']['expires_at']], 200, ['Set-Cookie' => [
+                $made['cookie'],
+                $sessions->setCookie(SealedAddress::COOKIE, SealedAddress::seal($who, $call->app->config, time()), SealedAddress::LIFE_S),
+                ...self::gone($call, 'sd_nonce'),
+            ]]);
     }
 
     /** "Are you a teacher or a parent?" */
     public static function role(Call $call): Response
     {
         $sessions = self::sessions($call);
+        $open = $sessions->peekPre($call->caller);
         $f = $call->fields();
-        $answer = $f->choice('answer', $sessions->peekPre($call->caller)['ask']['answers']);
+        $answer = $f->choice('answer', $open['ask']['answers']);
         $version = null;
+        $email = '';
         if ($answer !== null && $answer !== 'no') {
             $version = $f->number('consent_version', 1, 65535);
             if (($call->body['adult'] ?? null) !== true) {
@@ -71,9 +86,18 @@ final class SignIn
             }
         }
         $f->done();
+        if ($answer !== 'no') {
+            $email = SealedAddress::open($sessions->cookie($call->request, SealedAddress::COOKIE), Identity::fromArray($open['who']), $call->app->config, time())
+                ?? throw AuthError::of('token_expired');
+        }
         $kept = $sessions->takePre($call->caller);
-        $user = (new Accounts($call->app, $call->request->ip))->answer(Identity::fromArray($kept['who']), $kept['ask'], $answer, $version);
-        return self::finish($call, $user, $kept['keep']);
+        try {
+            $user = (new Accounts($call->app, $call->request->ip))->answer(Identity::fromArray($kept['who'], $email), $answer, $version);
+        } catch (ApiError $e) {
+            $e->headers['Set-Cookie'] = self::gone($call, 'sd', SealedAddress::COOKIE);
+            throw $e;
+        }
+        return self::finish($call, $user, $kept['keep'], [SealedAddress::COOKIE]);
     }
 
     /** The role question was closed: nothing about the person stays. */
@@ -81,7 +105,7 @@ final class SignIn
     {
         $sessions = self::sessions($call);
         $sessions->takePre($call->caller);
-        return new Response(204, '', ['Set-Cookie' => $sessions->setCookie('sd', '')]);
+        return new Response(204, '', ['Set-Cookie' => self::gone($call, 'sd', SealedAddress::COOKIE)]);
     }
 
     public static function logout(Call $call): Response
@@ -101,15 +125,22 @@ final class SignIn
     /**
      * The end of every way to sign in: P-07's picture password calls this too, once the pictures are right.
      * @param array<string,mixed> $user id and role, from Accounts
+     * @param list<string> $clear cookies that have done their work
      */
-    public static function finish(Call $call, array $user, bool $keep = false): Response
+    public static function finish(Call $call, array $user, bool $keep = false, array $clear = []): Response
     {
         $sessions = self::sessions($call);
         $made = $sessions->start($user, $keep, $call->request, Accounts::network($call->app, $call->request->ip));
         $call->app->db->run('UPDATE users SET last_login_at = ? WHERE id = ?', [gmdate('Y-m-d H:i:s'), $user['id']]);
         $sessions->markDay((int) $user['id']);
         return Response::json(['state' => 'signed_in', 'me' => Me::data($call->app, (int) $user['id'], $made['session'])], 200,
-            ['Set-Cookie' => $made['cookie']]);
+            ['Set-Cookie' => [$made['cookie'], ...self::gone($call, ...$clear)]]);
+    }
+
+    /** @return list<string> the Set-Cookie lines that remove these */
+    private static function gone(Call $call, string ...$names): array
+    {
+        return array_map(fn (string $name): string => self::sessions($call)->setCookie($name, ''), $names);
     }
 
     private static function clientId(Call $call): string

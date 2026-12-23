@@ -5,7 +5,7 @@ namespace SnowDay\Auth;
 
 use SnowDay\Core\{App, Call, Response};
 
-/** "Who am I?" The first call after the page loads. Never a grade, an email address or a Google id. */
+/** "Who am I?" The first call after the page loads. Never a grade or a Google id. An email address only for an adult, their own. */
 final class Me
 {
     /** The owner's own words (C1). The dashboard shows this line to an adult who waits for approval. */
@@ -21,14 +21,15 @@ final class Me
     /** @param array<string,mixed> $session from CookieSessions::describe() */
     public static function data(App $app, int $userId, array $session): array
     {
-        $user = $app->db->one('SELECT public_id, role, approval, display_name, needs_code FROM users WHERE id = ?', [$userId]);
+        $user = $app->db->one('SELECT public_id, role, approval, email, display_name, needs_code FROM users WHERE id = ?', [$userId]);
         $class = $user['role'] !== 'student' ? null : $app->db->one("SELECT c.public_id, c.name, c.flags_json FROM enrollments e
             JOIN classes c ON c.id = e.class_id WHERE e.live_user = ? AND c.status = 'active'", [$userId]);
         $csrf = $session['csrf'];
         unset($session['csrf']);
         return [
             'user' => ['id' => $user['public_id'], 'role' => $user['role'], 'approval' => $user['approval'],
-                'display_name' => $user['display_name'], 'needs_code' => (bool) $user['needs_code']],
+                'display_name' => $user['display_name'], 'needs_code' => (bool) $user['needs_code']]
+                + ($user['role'] === 'student' ? [] : ['email' => $user['email']]),
             'notice' => match (true) {
                 $user['approval'] === 'pending' => self::WAITING,
                 (bool) $user['needs_code'] => self::NEEDS_CODE,

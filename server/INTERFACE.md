@@ -45,7 +45,7 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `POST /auth/cancel` | role question open | `{}` | `204`; everything about the person is removed |
 | `POST /auth/logout` | any | `{}` | `204`. The page then also calls Google's `disableAutoSelect()` |
 | `POST /auth/logout-all` | any | `{}` | `204`; ends the sessions on every device |
-| `GET /me` | any | | `{user: {id, role, approval, display_name, needs_code}, notice, class: {id, name} or null, csrf, session: {expires_at, idle_expires_at, elevated_until}, flags}` |
+| `GET /me` | any | | `{user: {id, role, approval, display_name, needs_code, email?}, notice, class: {id, name} or null, csrf, session: {expires_at, idle_expires_at, elevated_until}, flags}` |
 | `POST /auth/test` | none | `{google_id, keep?}`, such as `seed-teacher-1` | As a sign-in. **Local copy only**: elsewhere the address does not exist. See below |
 
 ## Signing in
@@ -54,8 +54,8 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 3. `POST /auth/nonce`, draw Google's button with that `nonce` and `google_client_id`, then `POST /auth/google` with the
    `credential`. Without a `google_client_id` in the server's config both calls answer `accounts_off`.
 4. `needs_role`: ask "Are you a teacher or a parent?" and offer only what `answers` lists: `teacher`, `parent`, and usually `no`
-   ("No, I'm here to play"). Send the reply's `csrf` with `/auth/role` or `/auth/cancel`. After 15 minutes, or a reload of the
-   page, start again at 3; no account has been made yet.
+   ("No, I'm here to play"). Send the reply's `csrf` with `/auth/role` or `/auth/cancel`. After 15 minutes
+   (`token_expired` or `not_signed_in`), or a reload of the page, start again at 3; no account has been made yet.
 5. `signed_in`: students go to the game, teachers, parents and the owner to the dashboard.
 
 `me` in detail:
@@ -65,27 +65,32 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
   code is entered the server keeps who they are and nothing else: calls that save anything must refuse them.
 - Times are unix milliseconds. `idle_expires_at` is null when there is no idle limit; `elevated_until` is the end of the owner's
   10 minutes for `owner!` calls, or null. After `sign_in_again`, sign in with Google once more.
-- There is no email address, Google id or grade in it, for anybody. Later packages add their own keys (house, wallet, save).
+- `email` is there for adults only, their own address. A student's is never sent, nor stored. There is no Google id or grade for anybody. Later packages add their own keys (house, wallet, save).
 
 | Code | Status | When |
 |---|---|---|
 | `bad_token` | 400 | Not a token of Google's for this site |
-| `token_expired` | 401 | Too old |
+| `token_expired` | 401 | Too old; from `/auth/role`: the sealed address cookie is gone or over 15 minutes old |
 | `nonce_mismatch` | 409 | Used before, over 5 minutes, or another browser. Get a new nonce and draw the button again |
 | `email_unverified` | 403 | Google has not checked the address |
 | `account_suspended`, `account_closed` | 403 | Paused by the owner; deleted and not yet removed |
-| `domain_blocked` | 403 | This school is not let in. Offer guest play |
-| `slow_down` | 429 | 600 sign-ins, or 60 broken ones, from one network in 10 minutes |
+| `domain_blocked` | 403 | This school, or this new player, is not let in. Offer guest play |
+| `slow_down` | 429 | From one network in 10 minutes: more than 600 good sign-ins, or more than 60 broken ones. Each counter refuses only its own kind |
 
 ### Who becomes what (first match counts)
 Known Google id: that account. Then, for a new one: `owner_email` of the private config: the owner, pinned from then on to that
-Google id (`app_kv` `owner_sub`). A row in `role_preassignments`. The highest rule in `domain_rules`. A domain with "student" in
-it: a student. Everybody else is asked. All but the first need a domain that Google itself vouches for: a Workspace account
+Google id (`app_kv` `owner_sub`). A row in `role_preassignments`. The highest rule in `domain_rules`. A domain
+with `student` or `students` as a whole word between two dots (`student.school.example`): a student. Everybody else is asked. All but the first need a domain that Google itself vouches for: a Workspace account
 (`hd`) or Gmail. So `owner_email` must be one of those two.
 
-**The pilot fence** is one row in `domain_rules`: domain `*`, outcome `blocked`. New student accounts then come only from a domain with
-its own `student` rule, or from a role the owner set beforehand. Accounts that exist, and adults, are not affected. Without the row every
-student domain is open (D33).
+**The pilot fence** is the flag `student_signup`, and it is closed by default. `pilot`: a new student or player account is made only when a
+`student` rule in `domain_rules` matches the address, or the owner set the role beforehand; everybody else gets `domain_blocked` and guest
+play. `open`: every student domain, and "no" to the role question (D10, D33). Accounts that exist, and adults, are not affected. **So the
+pilot needs one `domain_rules` row for the school before the first child signs in.**
+
+**Email addresses.** An adult's is kept in `users.email`, so that the owner knows whom he approves, and follows a change at Google. A student's
+is never written down: only a keyed fingerprint and the domain. While the role question is open the address is in no table either; the
+browser carries it encrypted in the cookie `sd_mail` for 15 minutes.
 
 ### Sessions
 | Who | Without use | At most |
@@ -101,9 +106,10 @@ longer than 12 hours.
 ### For the packages that build on this
 - Another way to sign in (P-07): check the person, then `return SignIn::finish($call, ['id' => ..., 'role' => ...])`.
 - Names typed by a teacher (P-06, P-07): `Names::clean($text)` gives the tidy name, or null when it may not be used.
-- Finding an account or presetting a role by an address (P-16): `Identity::fingerprintOf($email, $config)`; never store the address. A
+- Finding an account or presetting a role by an address (P-16): `Identity::fingerprintOf($email, $config)`; a preset stores no address. A
   changed role ends that account's sessions by itself. `CookieSessions::revokeAll($userId)` ends them at once.
-- Nightly job: remove `app_kv` rows `nonce.%` older than 10 minutes and ended `sessions`. Sign-ins already clear some.
+- A child who tapped "teacher" (P-06, P-16): `Accounts::becomeStudent()` changes the role and deletes the address.
+- Nightly job (P-15): delete adults still `pending`, with no class, after 30 days. **Until it exists their addresses stay.** Also remove `app_kv` rows `nonce.%` older than 10 minutes and ended `sessions`. Sign-ins already clear some.
 
 ### Signing in on a local copy
 Switch accounts on (`flags.php accounts_mode optional`, see README.md), then from a page of the site:

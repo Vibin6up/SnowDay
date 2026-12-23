@@ -4,8 +4,8 @@
 declare(strict_types=1);
 require __DIR__ . '/helpers.php';
 
-use SnowDay\Auth\{CookieSessions, Identity, Me};
-use SnowDay\Core\{App, PrivateConfig, Request, Response, Route, Router};
+use SnowDay\Auth\{Accounts, CookieSessions, Identity, Me, TestSignIn};
+use SnowDay\Core\{App, Call, PrivateConfig, Request, Response, Route, Router};
 
 $values = require test_config_path();
 $admin = sd_pdo($values, 'migrate');
@@ -76,6 +76,7 @@ $new = fn () => new Browser($api);
 echo "- while accounts are off\n";
 same([503, 'accounts_off'], brief($new()->call('POST', '/auth/nonce', [])), 'no sign-in');
 $flag('accounts_mode', 'optional');
+$gone = fn (string $name): string => "$name=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0";
 
 echo "- the contract, with accounts on\n";
 $fits = function (mixed $got, mixed $want) use (&$fits): bool {
@@ -94,6 +95,22 @@ foreach (json_decode((string) file_get_contents(dirname(__DIR__) . '/contract.js
         && (!isset($case['fields']) || array_keys($r['json']['error']['fields'] ?? []) === $case['fields']), "{$case['name']}: {$case['status']}", [$r['status'], $r['text']]);
 }
 
+echo "- the pilot fence is closed until the owner opens it\n";
+$from = fn (string $sub, string $email, ?string $hd) => $new()->google($google, ['sub' => $sub, 'email' => $email, 'hd' => $hd]);
+same(0, (int) $row('SELECT COUNT(*) AS n FROM domain_rules')['n'], 'no rule and no setting at all');
+same([403, 'domain_blocked'], brief($from('test-f1', 'x@student.anywhere.example', 'anywhere.example')), 'a student of any school: guest play');
+$f = $new();
+same('needs_role', $f->google($google, ['sub' => 'test-f2', 'email' => 'f2@grownups.example', 'hd' => 'grownups.example'])['json']['state'], 'adults are asked');
+same([403, 'domain_blocked'], brief($r = $f->call('POST', '/auth/role', ['answer' => 'no'])), 'and "no" makes no account');
+same([[], []], [$user('test-f1'), $user('test-f2')], 'nothing is stored');
+same([$gone('sd'), $gone('sd_mail')], [cookie_line($r, 'sd'), cookie_line($r, 'sd_mail')], 'and the browser keeps nothing');
+$flag('student_signup', 'nonsense');
+same([403, 'domain_blocked'], brief($from('test-f1', 'x@student.anywhere.example', 'anywhere.example')), 'a damaged setting keeps it closed');
+$rule('pilot.example', 'student');
+same('signed_in', $from('test-f3', 'a@pilot.example', 'pilot.example')['json']['state'], 'a school with a "student" rule gets in');
+$admin->exec('DELETE FROM domain_rules');
+$flag('student_signup', 'open');
+
 echo "- a student of a student domain\n";
 $kidIs = ['sub' => 'test-kid', 'email' => '123456@Student.school.example', 'hd' => 'school.example'];
 $kid = $new();
@@ -106,7 +123,8 @@ same([200, 'signed_in'], brief($r), 'is signed in at once');
 $me = $r['json']['me'];
 same(['student', 'none', 'Maya R.', false, null, null], [$me['user']['role'], $me['user']['approval'], $me['user']['display_name'], $me['user']['needs_code'], $me['notice'], $me['class']],
     'as a student who may play solo (D33)');
-ok(preg_match('/^sd=[0-9a-f]{64}; Path=\/; HttpOnly; SameSite=Lax$/D', $r['headers']['set-cookie']) === 1, 'cookie: HttpOnly, SameSite, gone when the browser closes');
+same($gone('sd_nonce'), cookie_line($r, 'sd_nonce'), 'the nonce cookie is cleared after use');
+ok(preg_match('/^sd=[0-9a-f]{64}; Path=\/; HttpOnly; SameSite=Lax$/D', cookie_line($r, 'sd')) === 1, 'cookie: HttpOnly, SameSite, gone when the browser closes');
 $u = $user('test-kid');
 same([null, 'domain', 'student.school.example', 'school.example', 'google'], [$u['email'], $u['role_source'], $u['email_domain'], $u['hd'], $u['name_source']], 'the row: no email');
 ok($u['email_hmac'] === Identity::fingerprintOf('123456@student.school.example', $config), 'the fingerprint of the address is there');
@@ -143,6 +161,7 @@ $b = $new();
 $t = $google->token($b->nonce(), ['sub' => 'test-no']);
 $t[-20] = $t[-20] === 'A' ? 'B' : 'A';
 same([400, 'bad_token'], brief($b->call('POST', '/auth/google', ['credential' => $t])), 'a tampered signature: 400 bad_token');
+same($gone('sd_nonce'), cookie_line($b->last, 'sd_nonce'), 'a refusal clears the nonce cookie too');
 same([], $user('test-no'), 'none of them made an account');
 
 echo "- somebody else: the role question\n";
@@ -152,17 +171,36 @@ same([200, 'needs_role', 'Dana H.', ['teacher', 'parent', 'no']], [...brief($r),
 same([], $user('test-teacher'), 'and has no account yet');
 $pre = $row("SELECT * FROM sessions WHERE kind = 'pre' ORDER BY id DESC LIMIT 1");
 ok(!str_contains($pre['pre_claims'], '@') && !str_contains($pre['pre_claims'], 'Hill') && str_contains($pre['pre_claims'], 'grownups.example'), 'what is kept meanwhile: no address, no last name', $pre['pre_claims']);
+$sealed = $t->cookies['sd_mail'] ?? '';
+ok(preg_match('/^sd_mail=\d{10}\.[A-Za-z0-9_-]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=900$/D', cookie_line($r, 'sd_mail')) === 1
+    && !str_contains($sealed, '@') && !str_contains((string) base64_decode(strtr(substr($sealed, 11), '-_', '+/')), 'test-teacher'), 'the address waits in the browser, sealed');
 same(900, strtotime($pre['abs_expires_at']) - strtotime($pre['created_at']), 'for 15 minutes');
 same([401, 'not_signed_in'], brief($t->call('GET', '/me')), 'half signed in is not signed in');
 same([403, 'forbidden'], brief($t->call('POST', '/auth/role', ['answer' => 'no'], [])), 'an answer without the CSRF header');
 same([422, ['consent_version', 'adult']], [($r = $t->call('POST', '/auth/role', ['answer' => 'teacher']))['status'], array_keys($r['json']['error']['fields'])], 'a teacher must accept the terms and be an adult');
 same(422, $t->call('POST', '/auth/role', ['answer' => 'owner'])['status'], '"owner" is no answer');
-$r = $t->call('POST', '/auth/role', ['answer' => 'teacher', 'adult' => true, 'consent_version' => 1]);
+$yes = ['answer' => 'teacher', 'adult' => true, 'consent_version' => 1];
+foreach (['' => 'missing', substr($sealed, 0, -3) . 'AAA' => 'changed', (time() + 9999) . substr($sealed, 10) => 'given a later end'] as $cookie => $what) {
+    $t->cookies['sd_mail'] = (string) $cookie;
+    same([401, 'token_expired'], brief($t->call('POST', '/auth/role', $yes)), "sealed address $what: start again");
+}
+[$other] = $ask('test-other');
+$t->cookies['sd_mail'] = $other->cookies['sd_mail'];
+same([401, 'token_expired'], brief($t->call('POST', '/auth/role', $yes)), "somebody else's sealed address");
+same([], $user('test-teacher'), 'no account came of it');
+$t->cookies['sd_mail'] = $sealed;
+$r = $t->call('POST', '/auth/role', $yes);
+same($gone('sd_mail'), cookie_line($r, 'sd_mail'), 'the sealed address is cleared after use');
 same([200, 'signed_in', 'teacher', 'pending'], [...brief($r), $r['json']['me']['user']['role'], $r['json']['me']['user']['approval']], 'teacher: waits for approval');
 same('Enter teacher code or await approval to unlock class code generation.', $r['json']['me']['notice'], 'with the exact message of C1');
 $u = $user('test-teacher');
-same([null, 'question', 1, true], [$u['email'], $u['role_source'], $u['consent_version'], $u['consent_at'] !== null], 'the row: consent, and no email for adults either');
-same(0, (int) $row("SELECT COUNT(*) AS n FROM sessions WHERE kind = 'pre' AND revoked_at IS NULL")['n'], 'the 15-minute record is gone');
+same(['test-teacher@grownups.example', 'question', 1, true], [$u['email'], $u['role_source'], $u['consent_version'], $u['consent_at'] !== null], 'the row: consent, and the address, so that the owner knows whom he approves');
+same('test-teacher@grownups.example', $r['json']['me']['user']['email'], 'an adult sees their own address');
+$ask('test-teacher', ['email' => 'dana.new@grownups.example']);
+$u2 = $user('test-teacher');
+same(['dana.new@grownups.example', true], [$u2['email'], $u2['email_hmac'] === Identity::fingerprintOf('dana.new@grownups.example', $config)], 'a new address is taken over at the next sign-in');
+$ask('test-teacher');
+same(0, (int) $row("SELECT COUNT(*) AS n FROM sessions WHERE pre_claims LIKE '%test-teacher%'")['n'], 'the 15-minute record is gone');
 $s = $row('SELECT * FROM sessions WHERE user_id = ?', [$u['id']]);
 same([43200, 7200], [strtotime($s['abs_expires_at']) - strtotime($s['created_at']), strtotime($s['idle_expires_at']) - strtotime($s['created_at'])], '12 hours, 2 without use');
 
@@ -173,17 +211,33 @@ same(['parent', 'pending', Me::WAITING], [$r['json']['me']['user']['role'], $r['
 $twin = clone $n;
 $r = $n->call('POST', '/auth/role', ['answer' => 'no']);
 same(['student', 'none', true, Me::NEEDS_CODE], [$r['json']['me']['user']['role'], $r['json']['me']['user']['approval'], $r['json']['me']['user']['needs_code'], $r['json']['me']['notice']], '"No": a player who needs a class code (D10)');
-same('question', $user('test-no-one')['role_source'], 'noted as the answer to the question');
+same(['question', null], [($u = $user('test-no-one'))['role_source'], $u['email']], 'noted as the answer to the question, without an address');
+ok(!isset($r['json']['me']['user']['email']) && cookie_line($r, 'sd_mail') === $gone('sd_mail'), 'and the sealed address is gone');
 same([401, 'not_signed_in'], brief($twin->call('POST', '/auth/role', ['answer' => 'teacher', 'adult' => true, 'consent_version' => 1])), 'a second answer comes too late');
 [$c] = $ask('test-cancel');
 same(204, $c->call('POST', '/auth/cancel', [])['status'], 'closing the question');
-same([[], [], 0], [$c->cookies['sd'] ?? [], $user('test-cancel'), (int) $row("SELECT COUNT(*) AS n FROM sessions WHERE pre_claims LIKE '%test-cancel%'")['n']], 'leaves nothing behind');
+same([[], [], 0], [array_intersect_key($c->cookies, ['sd' => 1, 'sd_mail' => 1]), $user('test-cancel'), (int) $row("SELECT COUNT(*) AS n FROM sessions WHERE pre_claims LIKE '%test-cancel%'")['n']], 'leaves nothing behind');
 [$a] = $ask('test-tabs');
 [$b2] = $ask('test-tabs');
 $a->call('POST', '/auth/role', ['answer' => 'no']);
 same(['signed_in', 'student'], [($r = $b2->call('POST', '/auth/role', ['answer' => 'teacher', 'adult' => true, 'consent_version' => 1]))['json']['state'], $r['json']['me']['user']['role']], 'two tabs: the first answer counts');
 [, $r] = $ask('test-fake', ['email' => 'x@student.school.example', 'hd' => null]);
 same('needs_role', $r['json']['state'], 'a student address that Google does not vouch for (no Workspace) is asked too');
+[, $r] = $ask('test-alumni', ['email' => 'x@nonstudent-alumni.example', 'hd' => 'nonstudent-alumni.example']);
+same('needs_role', $r['json']['state'], '"student" inside a longer word is not a student domain');
+[, $r] = $ask('test-plural', ['email' => 'x@students.school.example', 'hd' => 'school.example']);
+same('student', $r['json']['me']['user']['role'] ?? null, 'but "students" is');
+
+echo "- a child who tapped teacher\n";
+[$c] = $ask('test-oops');
+$c->call('POST', '/auth/role', $yes);
+$app = new App($config, new Router([]), new CookieSessions($config));
+(new Accounts($app, '127.0.0.1'))->becomeStudent($user('test-oops')['id'], 'question');
+$u = $user('test-oops');
+same(['student', 'none', null, null], [$u['role'], $u['approval'], $u['email'], $u['consent_at']], 'becomes a student: the address is deleted');
+same(401, $c->call('GET', '/me')['status'], 'and the teacher session is over');
+[, $r] = $ask('test-oops');
+same(['student', null], [$r['json']['me']['user']['role'], $user('test-oops')['email']], 'the next sign-in does not bring it back');
 
 echo "- the owner\n";
 $bossIs = ['sub' => 'test-boss', 'email' => 'the.boss@example.test', 'hd' => 'example.test'];
@@ -192,6 +246,7 @@ same('needs_role', $r['json']['state'], 'the address without a Workspace behind 
 $boss = $new();
 $r = $boss->google($google, $bossIs, ['keep' => true]);
 same(['signed_in', 'owner', 'approved', null], [$r['json']['state'], $r['json']['me']['user']['role'], $r['json']['me']['user']['approval'], $r['json']['me']['notice']], 'is recognised by the address in the private config');
+same('the.boss@example.test', $user('test-boss')['email'], 'with the address');
 same('test-boss', $row("SELECT v FROM app_kv WHERE k = 'owner_sub'")['v'] ?? null, 'and pinned to that Google id');
 $s = $row('SELECT * FROM sessions WHERE user_id = ?', [$user('test-boss')['id']]);
 same([43200, 1800, 600], array_map(fn ($k) => strtotime($s[$k]) - strtotime($s['created_at']), ['abs_expires_at', 'idle_expires_at', 'elevated_until']), '12 hours, 30 minutes without use, 10 for dangerous things; "keep" does nothing');
@@ -201,8 +256,13 @@ $admin->exec("DELETE FROM app_kv WHERE k = 'owner_sub'");
 $admin->exec("DELETE FROM users WHERE google_sub = 'test-boss'");
 [$early] = $ask('test-boss', ['email' => 'early@example.test', 'hd' => 'example.test']);
 $early->call('POST', '/auth/role', ['answer' => 'teacher', 'adult' => true, 'consent_version' => 1]);
-same('owner', $new()->google($google, $bossIs)['json']['me']['user']['role'], 'an owner who was first taken for a teacher becomes the owner');
+same(['owner', 'the.boss@example.test'], [$new()->google($google, $bossIs)['json']['me']['user']['role'], $user('test-boss')['email']], 'an owner who was first taken for a teacher becomes the owner');
 same(401, $early->call('GET', '/me')['status'], 'and the old teacher session has ended');
+$admin->exec("DELETE FROM app_kv WHERE k = 'owner_sub'");
+$admin->exec("DELETE FROM users WHERE google_sub = 'test-boss'");
+[$early] = $ask('test-boss', ['email' => 'early@example.test', 'hd' => 'example.test']);
+$early->call('POST', '/auth/role', ['answer' => 'no']);
+same(['owner', 'the.boss@example.test'], [$new()->google($google, $bossIs)['json']['me']['user']['role'], $user('test-boss')['email']], 'so does one first taken for a player, now with an address');
 
 echo "- roles set by the owner before the first sign-in\n";
 $preset = fn (string $email, string $role, string $approval, string $ends = '2099-01-01') => $admin->prepare('INSERT INTO role_preassignments
@@ -219,7 +279,7 @@ same(['student', false], [$r['json']['me']['user']['role'], $r['json']['me']['us
 same('needs_role', $r['json']['state'], 'one that has run out does nothing');
 same(1, (int) $row("SELECT COUNT(*) AS n FROM role_preassignments WHERE email_hint = '@preset-test.example'")['n'], 'used ones are gone');
 
-echo "- domain rules and the pilot fence\n";
+echo "- domain rules, and the fence beside them\n";
 $at = fn (string $sub, string $email, string $hd) => $new()->google($google, ['sub' => $sub, 'email' => $email, 'hd' => $hd]);
 $rule('closed.example', 'blocked');
 $rule('pilot.example', 'staff');
@@ -229,21 +289,21 @@ same([403, 'domain_blocked'], brief($at('test-r1', 'a@closed.example', 'closed.e
 same(['teacher', 'parent'], $at('test-r2', 'ms.hill@pilot.example', 'pilot.example')['json']['answers'], 'a staff domain: no "No"');
 same('rule', [$at('test-r3', '20311@pilot.example', 'pilot.example'), $user('test-r3')['role_source'] ?? null][1], 'numbers before the @: a student');
 same('needs_role', $at('test-r4', 'a@broken.example', 'broken.example')['json']['state'], 'a rule with a mistake in it matches nobody');
-$rule('*', 'blocked');
-same([403, 'domain_blocked'], brief($at('test-r5', '1@student.far.example', 'far.example')), 'fence: a student of another school');
-same('signed_in', $at('test-r6', '20312@pilot.example', 'pilot.example')['json']['state'], 'fence: a student of the pilot school gets in');
-[$f, $r] = $ask('test-r7');
-same('needs_role', $r['json']['state'], 'fence: other adults are still asked');
-same([403, 'domain_blocked'], brief($f->call('POST', '/auth/role', ['answer' => 'no'])), 'fence: but no new player account');
-same([], $user('test-r7'), 'and nothing is stored');
-same('signed_in', $new()->google($google, $kidIs)['json']['state'], 'fence: a student who already has an account comes in');
+$flag('student_signup', 'pilot');
+same('signed_in', $at('test-r6', '20312@pilot.example', 'pilot.example')['json']['state'], 'fence closed: a student of the pilot school gets in');
+same([403, 'domain_blocked'], brief($at('test-r5', '1@student.far.example', 'far.example')), 'one of another school does not');
+$preset('test-pre-in@grownups.example', 'student', 'none');
+[, $r] = $ask('test-pre-in');
+same('student', $r['json']['me']['user']['role'] ?? null, 'a child the owner named does');
+same('signed_in', $new()->google($google, $kidIs)['json']['state'], 'and one who already has an account');
+$flag('student_signup', 'open');
 $admin->exec('DELETE FROM domain_rules');
 $flag('allow_classless_students', 'off');
 same(true, $at('test-r8', '1@student.far.example', 'far.example')['json']['me']['user']['needs_code'], 'solo play switched off: a school student needs a code first');
 
 echo "- keep me signed in, and running out\n";
 [$k] = $ask('test-teacher', [], ['keep' => true]);
-ok(str_contains($k->last['headers']['set-cookie'], 'Max-Age=1209600'), 'a teacher who asks: the cookie stays 14 days');
+ok(str_contains(cookie_line($k->last, 'sd'), 'Max-Age=1209600'), 'a teacher who asks: the cookie stays 14 days');
 $tid = $user('test-teacher')['id'];
 $s = $row('SELECT * FROM sessions WHERE user_id = ? ORDER BY id DESC LIMIT 1', [$tid]);
 same([1209600, 1209600], [strtotime($s['abs_expires_at']) - strtotime($s['created_at']), strtotime($s['idle_expires_at']) - strtotime($s['created_at'])], '14 days, without the two-hour rule');
@@ -285,7 +345,7 @@ $class = $row("SELECT c.id FROM classes c JOIN enrollments e ON e.class_id = c.i
 $admin->exec("UPDATE classes SET student_session_days = 30 WHERE id = {$class['id']}");
 $r = $new()->call('POST', '/auth/test', ['google_id' => 'seed-student-001']);
 $admin->exec("UPDATE classes SET student_session_days = 0 WHERE id = {$class['id']}");
-ok(str_contains($r['headers']['set-cookie'], 'Max-Age=2592000'), 'a class can choose 30 days for its students');
+ok(str_contains(cookie_line($r, 'sd'), 'Max-Age=2592000'), 'a class can choose 30 days for its students');
 for ($i = 0; $i < 12; $i++) {
     $ask('test-parent');
 }
@@ -371,9 +431,31 @@ $real = new PretendGoogle('real');
 $cache($real);
 same([400, 'bad_token'], brief($p->call('POST', '/auth/google', ['credential' => $google->token($n, $kidIs)])), 'keys written in the config count for nothing');
 $r = $p->call('POST', '/auth/google', ['credential' => $real->token($p->nonce(), $kidIs, [], 'real')]);
-ok($r['status'] === 200 && preg_match('/^__Host-sd=[0-9a-f]{64}; Path=\/; HttpOnly; SameSite=Lax; Secure$/D', $r['headers']['set-cookie']) === 1, 'the cached key does, and the session cookie is Secure', $r['text']);
+ok($r['status'] === 200 && preg_match('/^__Host-sd=[0-9a-f]{64}; Path=\/; HttpOnly; SameSite=Lax; Secure$/D', cookie_line($r, '__Host-sd')) === 1, 'the cached key does, and the session cookie is Secure', $r['text']);
 same(200, $p->call('GET', '/me')['status'], 'and works');
 same(403, $p->call('POST', '/auth/logout', [], ["X-SD-CSRF: $p->csrf", 'Sec-Fetch-Site: cross-site'])['status'], 'not from another site');
+
+// Each half of the gate alone. The address is there on a local copy only ...
+$envOf = function (string $path, callable $work): mixed {
+    $was = getenv('SNOWDAY_CONFIG');
+    putenv("SNOWDAY_CONFIG=$path");
+    try {
+        return $work(PrivateConfig::load(dirname(__DIR__, 2), ''));
+    } finally {
+        putenv("SNOWDAY_CONFIG=$was");
+    }
+};
+$staging = $write('staging', ['env' => 'staging', 'origins' => ['https://test.example.test'], 'cookie' => ['secure' => true]]);
+same([1, 0, 0], array_map(fn ($p) => $envOf($p, fn () => count(TestSignIn::routes())), [$path, $prod, $staging]), 'gate 1: the route exists locally only');
+// ... and the handler, called without the route, asks again: the kind of server, then the caller's computer.
+$knock = fn (string $path, string $ip): string => $envOf($path, function (PrivateConfig $c) use ($ip): string {
+    $sessions = new CookieSessions($c);
+    $app = new App($c, new Router([]), $sessions);
+    $sessions->connect($app->db);
+    return refusal(fn () => TestSignIn::post(new Call($app, new Request('POST', '/auth/test', [], [], '', $ip), [], ['google_id' => 'seed-owner'], null, null, null)));
+});
+same(['', 'not_found', 'not_found', 'not_found'], [$knock($path, '127.0.0.1'), $knock($path, '192.0.2.7'), $knock($prod, '127.0.0.1'), $knock($staging, '127.0.0.1')],
+    'gate 2: only this computer, and only on a local copy');
 
 echo "- too many broken tries\n";
 $admin->exec("DELETE FROM rate_limits WHERE bucket LIKE 'auth_google%'");
@@ -385,10 +467,19 @@ for ($i = 1; $i <= 61; $i++) {
     }
 }
 same([429, 'slow_down'], brief($r), 'the 61st waits');
+for ($i = 1; $i <= 600; $i++) {
+    $b->call('POST', '/auth/google', ['credential' => 'x.y.z']);
+}
+same(429, $b->last['status'], '600 more from one computer wait as well');
 same('signed_in', $new()->google($google, $kidIs)['json']['state'], 'a good sign-in from the same school still works');
+$admin->exec("UPDATE rate_limits SET hits = 600 WHERE bucket LIKE 'auth_google:%'");
+same([429, 'slow_down'], brief($new()->google($google, $kidIs)), 'good ones have their own limit, 600');
 
-echo "- no email address anywhere\n";
-same($before, $addresses(), 'no table has one more than the fake school brought');
+echo "- where an email address stands\n";
+$after = $addresses();
+$adults = (int) $row("SELECT COUNT(*) AS n FROM users WHERE google_sub LIKE 'test-%' AND role <> 'student'")['n'];
+ok($adults > 2 && $after === ['users.email' => $before['users.email'] + $adults] + $before, 'one for each adult, in users.email, and nowhere else', [$before, $after, $adults]);
+same(0, (int) $row("SELECT COUNT(*) AS n FROM users WHERE role = 'student' AND email IS NOT NULL")['n'], 'none for a student');
 $logs = implode('', array_map('file_get_contents', [...glob("$odd/*/logs/*") ?: [], ...glob("$odd/*/*.log") ?: []]));
 ok(strlen($logs) > 5000 && !str_contains($logs, '@'), 'no log has an @', strlen($logs));
 ok(!str_contains($logs, 'Maya') && !str_contains($logs, 'test-kid') && !str_contains($logs, 'example') && !str_contains($logs, 'eyJ'), 'nor a name, a Google id, a domain or a token');

@@ -31,13 +31,14 @@ final class IdToken
         }
         $claims = self::json($parts[1]);
         if (($claims['aud'] ?? null) !== $clientId || !in_array($claims['iss'] ?? null, self::ISSUERS, true)
+            || (isset($claims['azp']) && $claims['azp'] !== $clientId)      // made for another app of the same family
             || !is_int($claims['exp'] ?? null) || !is_int($claims['iat'] ?? null)) {
             throw AuthError::of('bad_token');
         }
         if ($claims['exp'] <= $now) {
             throw AuthError::of('token_expired');
         }
-        if ($claims['iat'] > $now + self::CLOCK_S) {
+        if ($claims['iat'] > $now + self::CLOCK_S || (isset($claims['nbf']) && (!is_int($claims['nbf']) || $claims['nbf'] > $now + self::CLOCK_S))) {
             throw AuthError::of('bad_token');
         }
         if (!is_string($claims['nonce'] ?? null) || !$spendNonce($claims['nonce'])) {

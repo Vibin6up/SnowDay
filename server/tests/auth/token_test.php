@@ -1,9 +1,9 @@
 <?php
-/* Google's token and keys, and the names made from it. Needs the local copy for the key cache. */
+/* Google's token and keys, and who it speaks of. Needs the local copy for the key cache. */
 declare(strict_types=1);
 require __DIR__ . '/helpers.php';
 
-use SnowDay\Auth\{FixedKeys, GoogleKeys, Identity, IdToken, Names, Nonce};
+use SnowDay\Auth\{FixedKeys, GoogleKeys, Identity, IdToken, Nonce};
 use SnowDay\Core\{Db, PrivateConfig};
 
 putenv('SNOWDAY_CONFIG=' . test_config_path());
@@ -19,6 +19,7 @@ $check = fn (string $token, ?callable $spend = null, ?int $at = null): string =>
 echo "- tokens\n";
 same('', $check($google->token('n')), 'a good token passes');
 same('', $check($google->token('n', [], [], 'k2')), 'also with the other key');
+same('', $check($google->token('n', ['azp' => CLIENT_ID, 'nbf' => $now - 300])), 'also with azp and nbf, as Google sends them');
 same('', $check($google->token('n', ['iss' => 'accounts.google.com'])), 'also with the short issuer');
 $good = $google->token('n');
 [$h, $c, $s] = explode('.', $good);
@@ -41,6 +42,9 @@ foreach ([
     'a list of audiences' => $google->token('n', ['aud' => [CLIENT_ID]]),
     'no audience' => $google->token('n', ['aud' => null]),
     'another issuer' => $google->token('n', ['iss' => 'https://accounts.google.com.evil.test']),
+    'made for another app (azp)' => $google->token('n', ['azp' => 'other.apps.googleusercontent.com']),
+    'not valid yet (nbf)' => $google->token('n', ['nbf' => $now + 120]),
+    'an nbf that is text' => $google->token('n', ['nbf' => 'now']),
     'no end' => $google->token('n', ['exp' => null]),
     'an end that is text' => $google->token('n', ['exp' => '9999999999']),
     'made in the future' => $google->token('n', ['iat' => $now + 120]),
@@ -84,7 +88,7 @@ $db->run("DELETE FROM app_kv WHERE k LIKE 'nonce.%'");
 
 echo "- Google's keys\n";
 $kept = $db->one("SELECT v, updated_at FROM app_kv WHERE k = 'google.certs'");
-$db->run("DELETE FROM app_kv WHERE k = 'google.certs'");
+$db->run("DELETE FROM app_kv WHERE k LIKE 'google.certs%'");
 $calls = 0;
 $page = json_encode((new PretendGoogle('old'))->keySet());
 $away = false;
@@ -102,6 +106,9 @@ ok($ask('new', $now + 7300) !== null && $calls === 3, 'a new key is found by its
 $away = true;
 ini_set('error_log', '/dev/null');
 ok($ask('old', $now + 7300 + 8000) !== null, 'while Google is away, known keys go on for a day');
+$was = $calls;
+ok($ask('old', $now + 7300 + 8030) !== null && refusal(fn () => $ask('other', $now + 7300 + 8030)) === 'maintenance' && $calls === $was, 'a failed try is remembered: no new one for a minute');
+ok($ask('old', $now + 7300 + 8061) !== null && $calls === $was + 1, 'then one more');
 same('maintenance', refusal(fn () => $ask('old', $now + 7300 + 7200 + 86401)), 'and not longer');
 $away = false;
 $page = '{"keys": []}';
@@ -110,7 +117,7 @@ ini_restore('error_log');
 $weak = openssl_pkey_get_details(openssl_pkey_new(['private_key_bits' => 1024, 'private_key_type' => OPENSSL_KEYTYPE_RSA]))['rsa'];
 same([], FixedKeys::pems(['keys' => [['kid' => 'w', 'kty' => 'RSA', 'n' => PretendGoogle::b64($weak['n']), 'e' => 'AQAB'], ['kid' => 'x', 'kty' => 'EC'], 'junk']]),
     'weak and foreign keys are left out');
-$db->run("DELETE FROM app_kv WHERE k = 'google.certs'");
+$db->run("DELETE FROM app_kv WHERE k LIKE 'google.certs%'");
 if ($kept) {
     $db->run("INSERT INTO app_kv (k, v, updated_at) VALUES ('google.certs', ?, ?)", array_values($kept));
 }
@@ -125,18 +132,5 @@ ok($who(['email' => ' A@Gmail.com'])->fingerprint === Identity::fingerprintOf('a
 ok(!str_contains(json_encode($who(['email' => 'a.b@gmail.com'])->toArray()), '@') && !str_contains(json_encode($who(['email' => 'a.b@gmail.com'])->toArray()), 'a.b'),
     'what is kept during the role question has no part of the address');
 same('bad_token', refusal(fn () => $who(['email' => 'nothing'])), 'an address without @');
-
-echo "- names\n";
-foreach ([['Maya', 'Rivera', 'Maya R.'], ['MAYA', 'RIVERA', 'Maya R.'], ['maya', 'de la cruz', 'Maya D.'], ['Mary Jane', 'Watson', 'Mary Jane W.'],
-    ['Maya 2031', '', 'Maya'], ['Maya J', 'Rivera', 'Maya R.'], ['Maya (Grade 3)', 'Rivera', 'Maya R.'], ['Maya', '1234567', 'Maya'], ['José', 'Ñandú', 'José Ñ.'],
-    ['D’Andre', "O'Neil", "D'Andre O."], ['Anne-Marie', 'Smith', 'Anne-Marie S.'], ['Christopherson-Bartholomew', 'X', 'Christopherson X.'],
-    ['Harshit', 'Patel', 'Harshit P.'], ['Dick', 'Grayson', 'Dick G.'], ['Nazia', 'Khan', 'Nazia K.'], ['', '', 'Sam B.', 'Sam Lee Brown']] as $case) {
-    same([$case[2], 'google'], Names::fromGoogle($case[0], $case[1], $case[3] ?? null), "\"$case[0]\" \"$case[1]\" is \"$case[2]\"");
-}
-foreach (['123456', '', '   ', 'Fuck', 'F-u-c-k', 'Fuuuck', 'Shít', '<b>Maya</b>', "Z\u{0351}\u{0351}\u{0351}\u{0351}a", '😀', '../..', 'maya@school.example', null, ['x']] as $given) {
-    [$name, $source] = Names::fromGoogle($given, 'Rivera', null);
-    ok($source === 'auto' && preg_match('/^[A-Z][a-z]+ [A-Z][a-z]+$/D', $name) === 1 && Names::clean($name) === $name, json_encode($given) . " becomes a snow name ($name)");
-}
-same([null, null, 'Big Mike', 'Maya'], [Names::clean(str_repeat('a', 25)), Names::clean('Maya!'), Names::clean(' Big  Mike '), Names::clean('maya')], "the filter for a teacher's typing");
 
 finish();
