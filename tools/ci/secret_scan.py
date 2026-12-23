@@ -61,6 +61,7 @@ def key_kind(key):
 def fake_value(v):
     """A stand-in, a variable or a value read from somewhere else: not a secret."""
     low = v.strip().lower()
+    if re.fullmatch(r"/.*\|.*/[a-z]*", low): return True          # a search pattern: /one|two/i
     if any(w in low for w in ("change_me", "changeme", "example", "placeholder", "dummy", "fake", "not-a-real", "xxxx", "****")): return True
     if low.startswith(("$", "<", "{", "%", "getenv", "process.env", "os.environ", "config")) or "${" in low: return True
     return len(low) == 1 or low in ("", "0", "1", "true", "false", "yes", "no", "null", "none") or (len(low) > 2 and len(set(low)) <= 2)
@@ -176,6 +177,7 @@ def selftest():
         "private and documentation addresses": ("a.yml", "a: 127.0.0.1\nb: 10.1.2.3\nc: 192.168.0.9\nd: 172.16.5.4\ne: 169.254.1.1\nf: 192.0.2.7\ng: 203.0.113.9\nh: 0.0.0.0"),
         "version numbers": ("a.sh", "chrome version 158.0.8127.88; tool v93.184.216.34; 159.0.0.0"),
         "stand-in addresses": ("a.php", "$net('1.2.3.4') !== $net('9.9.9.9')"),
+        "a search pattern": ("a.php", "$sec" + "ret = '/grade|santa|skill/i';"),
         "a choice of words": ("a.js", 'ok ? "pa' + 'ss" : "fail"'),
         "a variable": ("a.yml", "  token: ${{ secrets.SOMETHING }}"),
         "a picture name": ("a.css", "url(star@2x.png)"),
