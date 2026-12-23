@@ -1334,7 +1334,7 @@
     return !!(p && Array.isArray(p.owned) && p.owned.includes(itemId));
   };
   /** Equip an item id into an equip slot (deletes if null/empty/"none"/"boots"). Persists. Returns true when updated. */
-  S.equipItem = function (slot, id) {
+  const equip = S.equipItem = function (slot, id) {   // equip: for this file, without the goal that achievements.js hangs on S.equipItem
     const p = S.player; if (!p || !slot || typeof slot !== "string") return false;
     p.equip = p.equip || {};
     if (slot === "petColors" || slot === "suitColors" || slot === "petMeta") {
@@ -1345,85 +1345,39 @@
     else p.equip[slot] = String(id);
     touch(p); S.persist(); return true;
   };
-  /** Return saved pet color/breed variant for species, falling back to SD.Pets.defaultVariant(species). */
-  S.petVariantOf = function (species, p) {
-    p = p || S.player;
-    const def = (SD.Pets && SD.Pets.defaultVariant) ? SD.Pets.defaultVariant(species) : "default";
-    if (!species || species === "none") return def || "default";
-    const saved = p && p.equip && p.equip.petColors && typeof p.equip.petColors[species] === "string"
-      ? p.equip.petColors[species] : null;
-    if (saved) {
-      const list = SD.Pets && SD.Pets.VARIANTS && SD.Pets.VARIANTS[species];
-      if (!list || list.some((v) => v.id === saved)) return saved;
-    }
-    return def || "default";
-  };
-  /** Persist a pet color/breed variant choice for species on the active player. */
-  S.setPetVariant = function (species, variantId) {
-    const p = S.player; if (!p || !species || species === "none") return false;
-    p.equip = p.equip || {};
-    if (!p.equip.petColors || typeof p.equip.petColors !== "object" || Array.isArray(p.equip.petColors)) p.equip.petColors = {};
-    const val = typeof variantId === "string" && variantId.trim() ? variantId.trim().slice(0, 32) : "";
-    if (!val || val === "default") delete p.equip.petColors[species];
-    else p.equip.petColors[species] = val;
-    if (!Object.keys(p.equip.petColors).length) delete p.equip.petColors;
-    touch(p); S.persist(); return true;
-  };
-  /** Return saved animal-suit color variant for suitId, falling back to SD.Pets.defaultVariant(suitId). */
-  S.suitVariantOf = function (suitId, p) {
-    p = p || S.player;
-    const def = (SD.Pets && SD.Pets.defaultVariant) ? SD.Pets.defaultVariant(suitId) : "default";
-    if (!suitId || suitId === "none") return def || "default";
-    const saved = p && p.equip && p.equip.suitColors && typeof p.equip.suitColors[suitId] === "string"
-      ? p.equip.suitColors[suitId] : null;
-    if (saved) {
-      const list = SD.Pets && SD.Pets.VARIANTS && SD.Pets.VARIANTS[suitId];
-      if (!list || list.some((v) => v.id === saved)) return saved;
-    }
-    return def || "default";
-  };
-  /** Persist an animal-suit color variant choice for suitId on the active player. */
-  S.setSuitVariant = function (suitId, variantId) {
-    const p = S.player; if (!p || !suitId || suitId === "none") return false;
-    p.equip = p.equip || {};
-    if (!p.equip.suitColors || typeof p.equip.suitColors !== "object" || Array.isArray(p.equip.suitColors)) p.equip.suitColors = {};
-    const val = typeof variantId === "string" && variantId.trim() ? variantId.trim().slice(0, 32) : "";
-    if (!val || val === "default") delete p.equip.suitColors[suitId];
-    else p.equip.suitColors[suitId] = val;
-    if (!Object.keys(p.equip.suitColors).length) delete p.equip.suitColors;
-    touch(p); S.persist(); return true;
-  };
+  /* The color or breed the player picked for each pet (equip.petColors) and each animal suit (equip.suitColors); without a pick,
+     or when that one is not made any more, SD.Pets.defaultVariant(id). A set function is true when stored. */
+  function variants(slot) {
+    return [function (id, p) {
+      p = p || S.player;
+      const P = SD.Pets || {}, saved = id && id !== "none" && obj(obj(p && p.equip)[slot])[id], list = (P.VARIANTS || {})[id];
+      return typeof saved === "string" && saved && (!list || list.some((v) => v.id === saved)) ? saved : (P.defaultVariant && P.defaultVariant(id)) || "default";
+    }, function (id, v) {
+      const p = S.player; if (!p || !id || id === "none") return false;
+      v = typeof v === "string" ? v.trim().slice(0, 32) : "";
+      const all = Object.assign({}, obj(obj(p.equip)[slot]), { [id]: v });
+      if (!v || v === "default") delete all[id];
+      return equip(slot, all);
+    }];
+  }
+  [S.petVariantOf, S.setPetVariant] = variants("petColors");
+  [S.suitVariantOf, S.setSuitVariant] = variants("suitColors");
   /** The pet's name ("" = none). From the list of js/data/pet_names.js, which the pet page fetches; or an old typed one. */
   S.petNameOf = function (species, p) {
     p = p || S.player;
     const m = obj(obj(p && p.equip && p.equip.petMeta)[species]);
     return m.n != null ? (SD.PET_NAMES || [])[m.n] || "" : m.name || "";
   };
-  /** Name the current player's pet: n = the name's place in the list. */
-  S.setPetName = function (species, n) {
-    const p = S.player; if (!p || !species || species === "none" || !(SD.PET_NAMES || [])[n]) return false;
-    const meta = Object.assign({}, obj(obj(p.equip).petMeta)); meta[species] = Object.assign({}, meta[species], { n });
-    return S.equipItem("petMeta", meta);
-  };
-  /** Return saved pet collar gender ("boy" | "girl", default "girl") for species. */
-  S.petGenderOf = function (species, p) {
-    p = p || S.player;
-    if (!species || species === "none") return "girl";
-    const meta = p && p.equip && p.equip.petMeta && p.equip.petMeta[species];
-    return meta && meta.gender === "boy" ? "boy" : "girl";
-  };
-  /** Persist pet collar gender ("boy" | "girl") for species on the active player. */
-  S.setPetGender = function (species, gender) {
+  function setPet(species, what) {
     const p = S.player; if (!p || !species || species === "none") return false;
-    const g = gender === "boy" ? "boy" : "girl";
-    p.equip = p.equip || {};
-    if (!p.equip.petMeta || typeof p.equip.petMeta !== "object" || Array.isArray(p.equip.petMeta)) p.equip.petMeta = {};
-    const entry = (p.equip.petMeta[species] && typeof p.equip.petMeta[species] === "object" && !Array.isArray(p.equip.petMeta[species]))
-      ? p.equip.petMeta[species] : {};
-    entry.gender = g;
-    p.equip.petMeta[species] = entry;
-    touch(p); S.persist(); return true;
-  };
+    const meta = obj(obj(p.equip).petMeta);
+    return equip("petMeta", Object.assign({}, meta, { [species]: Object.assign({}, meta[species], what) }));
+  }
+  /** Name the current player's pet: n = the name's place in the list. */
+  S.setPetName = (species, n) => !!(SD.PET_NAMES || [])[n] && setPet(species, { n });
+  /** The pet's collar: "boy" or "girl" (the default). */
+  S.petGenderOf = (species, p) => (obj(obj(obj((p || S.player || {}).equip).petMeta)[species]).gender === "boy" ? "boy" : "girl");
+  S.setPetGender = (species, gender) => setPet(species, { gender: gender === "boy" ? "boy" : "girl" });
   /** Merge allowed porch decoration / jingle fields into current player's porch, persist, and return p.porch. */
   S.setPorch = function (fields) {
     const p = S.player; if (!p) return null;
