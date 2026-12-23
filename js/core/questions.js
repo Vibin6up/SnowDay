@@ -277,7 +277,7 @@
   };
   /* Time the page was really on screen, in ms. Waits count this one: a wait cannot run out in a hidden tab. */
   let hiddenAt = document.hidden ? performance.now() : null, hiddenFor = 0;
-  document.addEventListener("visibilitychange", () => {
+  window.addEventListener("visibilitychange", () => {
     if (document.hidden) { if (hiddenAt == null) hiddenAt = performance.now(); }
     else if (hiddenAt != null) { hiddenFor += performance.now() - hiddenAt; hiddenAt = null; }
   });
