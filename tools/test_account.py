@@ -26,8 +26,8 @@ state = lambda: json.load(open(os.path.join(HOME, "state.json"), encoding="utf-8
 SITE = f"http://localhost:{state()['web_port']}"
 bad, seen, notes = [], set(), []
 
-def ok(yes, what):
-    print(("ok    " if yes else "FAIL  ") + what, flush=True)
+def ok(yes, what, info=""):
+    print(("ok    " if yes else "FAIL  ") + what + (f"   {info}" if info != "" and not yes else ""), flush=True)
     if not yes: bad.append(what)
     return yes
 
@@ -118,10 +118,12 @@ class Page(shot.Browser):
         super().__init__({"w": w, "h": h, "url": SITE + "/legal/none", "outDir": OUT, "args": ["--lang=en-US"], **more})
         self.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": self.inject})
         self.go(path)
-    def go(self, path="/", settle=True):
+    def go(self, path="/", settle=True, yes=True):
+        """yes: a child who is still signed in answers the question "Are you ...?" (the part "who" looks at that question itself)."""
         self.call("POST", "/url", {"url": "about:blank"}); self.call("POST", "/url", {"url": SITE + path})
         self.wait("window.SD&&SD.App&&SD.App.mode==='title'&&!document.getElementById('title').hidden", 60, "the title")
         if settle: self.wait("SD.Account.state!=='wait'&&SD.Account.ready.then(()=>true)", 20, "an answer about accounts"); time.sleep(.4)
+        if settle and yes and self.ev("!!document.querySelector('#acctBox .acct-who')"): self.ev("document.querySelector('#acctBox .acct-who button').click();0"); time.sleep(.3)
     def wait_for(self, expr, secs=10): return super().wait_for(expr, secs * 4)   # this computer is often very busy; a good answer costs no time
     def wait(self, js, secs=15, what=None):
         good = self.wait_for(js, secs)
@@ -150,9 +152,13 @@ class Page(shot.Browser):
         self.ev(f"document.querySelector('#acctScreen input').value={json.dumps(who)};0"); self.press("Sign in")
     def google(self, *who, press=True, **more):
         """Tap Google's button, and let pretend Google answer the page."""
+        self.choose_google()
         self.wait("document.getElementById('fakeGoogle')&&window.__gis", 15, "Google's button")
         if press: self.press("G Sign in with Google")
         nonce = self.ev("__gis.nonce"); self.ev(f"__gis.callback({{credential:{json.dumps(GOOGLE.token(nonce, *who, **more))}}});0")
+    def choose_google(self):
+        """Our own button first: only then is Google's script there."""
+        if not self.ev("!!document.getElementById('fakeGoogle')"): self.press("Sign in with Google")
     def dress(self):
         """Through the look pages to the town."""
         self.wait("SD.App.mode==='create'&&!document.getElementById('create').hidden", 20, "the dressing page")
@@ -375,7 +381,7 @@ def closed():
     GOOGLE.on()
     with Page(google=True) as p:
         p.name = "closed window"
-        p.wait("document.getElementById('fakeGoogle')"); p.press("G Sign in with Google"); p.ev("window.dispatchEvent(new Event('focus'));0")
+        p.choose_google(); p.wait("document.getElementById('fakeGoogle')"); p.press("G Sign in with Google"); p.ev("window.dispatchEvent(new Event('focus'));0")
         p.card("closed"); t = p.text(); ok("Your school may need to allow Snow Day. Show this to your teacher" in t and "I have a class code" in t, "the note for the teacher, and the class code beside it"); p.look("window-closed", zoom=True)
         p.ev("__gis.callback({credential:'broken'});0"); p.card("signin"); p.sees("That did not work. Please try the button again."); p.look("late-refusal"); ok(True, "Google's answer comes late and is refused: said on the screen"); p.press("Back"); p.sees("I have a class code")
         p.press("I have a class code"); p.card("code"); p.press("Back"); p.sees("Or play on this computer")
@@ -531,7 +537,57 @@ def signs():
     ok(re.findall(r"'(\w+)' => '", pics) == [x["id"] for x in names], "the twelve pictures are the server's, in its order")
     ok("console." not in js, "the screens write nothing to the console")
 
-PARTS = {"signs": signs, "built": built, "new": new_student, "code": code, "adults": adults, "notyou": not_you, "closed": closed, "expired": expired, "guest": guest, "keys": keys, "pictures": pictures}
+def who():
+    print("\n== “Are you ...?”: a fresh start with somebody signed in, and ten minutes without a touch ==")
+    person("w", "Tansy P."); Person("seed-p11-w")("POST", "/me/class/join", {"code": ROOM["fir"]["code"]})
+    out = "window.SD&&SD.App&&SD.App.mode==='title'&&!SD.Account.user&&SD.Account.state==='out'"
+    skip = lambda ms: "(()=>{const n=Date.now;Date.now=()=>n()+%d;return 0})()" % ms          # the clock of the page goes on
+    with Page() as p:
+        p.name = "who is there"
+        p.test_sign_in("seed-p11-w"); p.sees("Hi, Tansy!"); ok(p.ev("!document.querySelector('.acct-who')"), "just signed in: not asked again")
+        p.press("Play"); p.dress(); p.ev("SD.save.addCoins(6);0")
+        p.go("/", yes=False); t = p.text(); ok("Are you Tansy?" in t and "Play" not in t and "Hi," not in t, "a fresh start: asked first, no Play", t[:200]); ok("Are you Tansy?" in p.ev("__said.slice(-1)[0]||''") and "No, I’m not" in p.ev("__said.slice(-1)[0]||''"), "and aloud, with both answers")
+        r = p.ev("[].map.call(document.querySelectorAll('.acct-who button'),b=>{const r=b.getBoundingClientRect(),c=getComputedStyle(b);return [Math.round(r.width),Math.round(r.height),c.backgroundImage+c.backgroundColor]})"); ok(len(r) == 2 and abs(r[0][0] - r[1][0]) < 3 and r[0][1:] == r[1][1:] and r[0][1] >= 60, "two equal buttons", r); p.look("who-title", zoom=True)
+        p.press("Yes, I’m Tansy"); p.sees("Hi, Tansy!"); p.press("Play"); p.town()
+        p.ev(skip(590000)); time.sleep(1.2); ok(p.ev("SD.AccountUI.screen===null"), "nine minutes and fifty seconds: nothing")
+        p.ev(skip(11000)); ok(p.card("who") and p.ev("SD.E.paused"), "ten minutes without a touch in the town: asked, and the town stands still"); p.look("who-town")
+        p.ev("SD.E.paused=false;0"); time.sleep(1); ok(p.ev("SD.E.paused"), "nothing behind the card starts it again"); p.ev("window.dispatchEvent(new Event('pointermove'));0"); ok(p.ev("SD.AccountUI.screen==='who'"), "a touch elsewhere does not answer it")
+        p.press("Yes, I’m Tansy"); ok(p.wait("SD.AccountUI.screen===null&&!SD.E.paused", 5) and p.player()["coins"] == 6, "yes: goes on where it was")
+        p.ev("SD.App.startGame('sled');0"); p.wait("SD.Games.current()==='sled'", 40)
+        p.ev(skip(590000)); p.ev("window.dispatchEvent(new Event('keydown'));0"); p.ev(skip(20000)); time.sleep(1.2); ok(p.ev("SD.AccountUI.screen===null"), "a key in between starts the ten minutes again")
+        p.ev("SD.A.__s=SD.A.isSpeaking;SD.A.isSpeaking=()=>true;0"); p.ev(skip(600000)); time.sleep(1.5); ok(p.ev("SD.AccountUI.screen===null"), "not while something is being said"); p.ev("SD.A.isSpeaking=SD.A.__s;0")
+        ok(p.card("who") and p.ev("SD.E.paused&&SD.Games.current()==='sled'"), "in a game: asked, the game stands still"); p.ev("SD.save.addCoins(3);0")
+        p.press("No, I’m not"); p.wait(out, 40, "the title, signed out"); time.sleep(1); ok("Tansy" not in p.storage() and p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401, "no: signed out properly, also at the server")
+        ok(value("SELECT balance FROM wallets w JOIN users u ON u.id=w.user_id WHERE u.google_sub='seed-p11-w'") == "9", "and the coins of the game had been sent")
+        p.test_sign_in("seed-p11-w"); p.sees("Hi, Tansy!"); p.go("/", yes=False); p.press("No, I’m not"); p.wait(out, 40); time.sleep(.6); ok("Tansy" not in p.text(), "no at a fresh start: signed out, nobody's name")
+        p.test_sign_in("seed-p11-w"); p.sees("Hi, Tansy!"); p.ev(skip(601000)); p.sees("Are you Tansy?"); ok(True, "ten minutes on the title: asked there too")
+
+def left_open():
+    print("\n== “Sign out” that the server has not heard ==")
+    teach = "document.body.innerText"
+    with Page() as p:
+        p.name = "not signed out yet"
+        p.test_sign_in("seed-p11-teach"); p.wait("location.pathname==='/teach/'&&" + teach + ".includes('Fir Room')", 25, "the classes"); p.go("/"); p.sees("Robin T.")
+        web_stop(); p.press("Sign out"); p.press("Yes, sign out"); p.sees("You are NOT signed out yet"); t = p.text(); ok("close this browser" in t and "Try again" in t, "a grown-up is told in plain words, and what to do"); p.look("not-signed-out", zoom=True)
+        ok("NOT signed out" in " ".join(p.ev("__said")) and "sd_here" not in p.ev("document.cookie") and p.ev("!SD.Account.user"), "said aloud too; here nobody is signed in any more")
+        p.press("Try again"); p.sees("Still not connected"); web_start()
+        p.call("POST", "/url", {"url": SITE + "/teach/"}); p.wait(teach + ".length>40", 25); time.sleep(1.5)
+        ok(p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401 and "Fir Room" not in p.ev(teach), "the next person opens the teacher page: the old sign-in ends first, no class is shown")
+        ok("out" not in p.ev("localStorage.getItem('snowDay.account.v1')"), "and the mark is gone")
+        p.go("/"); p.test_sign_in("seed-p11-teach"); p.wait("location.pathname==='/teach/'&&" + teach + ".includes('Fir Room')", 25); p.ev("[...document.querySelectorAll('button')].find(b=>/Your account/.test(b.getAttribute('aria-label')||b.textContent)).click();0"); time.sleep(.6); web_stop(); p.ev("[...document.querySelectorAll('button,[role=menuitem]')].find(b=>/^Sign out$/.test(b.textContent.trim())).click();0"); time.sleep(1.5)
+        ok(p.ev("(JSON.parse(localStorage.getItem('snowDay.account.v1'))||{}).out") == 2, "“Sign out” on the teacher page without a network leaves the same mark"); web_start(); p.go("/"); ok(p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401, "and the game ends it")
+    person("lo", "Wren L.")
+    with Page() as p:
+        p.name = "a child, and nobody touches the page"
+        p.test_sign_in("seed-p11-lo"); p.sees("Hi, Wren!"); web_stop(); p.press("Not you?"); p.press("Yes, sign out"); p.sees("Ask a grown-up"); ok("Wren" not in p.storage(), "a child is told to ask a grown-up; no name left"); p.look("not-signed-out-child")
+        web_start(); n = "SELECT COUNT(*) FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.google_sub='seed-p11-lo' AND s.revoked_at IS NULL"
+        for _ in range(40):
+            if value(n) == "0": break
+            time.sleep(.5)
+        ok(value(n) == "0", "the server is back: the page ends the sign-in by itself"); p.wait("window.SD&&SD.App&&SD.App.mode==='title'&&SD.Account.state==='out'&&!document.querySelector('.acct-undone')", 30, "the ordinary title")
+        flag("maintenance", "on"); p.ev("localStorage.setItem('snowDay.account.v1',JSON.stringify({on:1,out:1}));0"); p.go("/"); ok(p.sees("You are NOT signed out yet"), "still said after a reload while the server is closed"); flag("maintenance", "off")
+
+PARTS = {"who": who, "left": left_open, "signs": signs, "built": built, "new": new_student, "code": code, "adults": adults, "notyou": not_you, "closed": closed, "expired": expired, "guest": guest, "keys": keys, "pictures": pictures}
 def main():
     global GOOGLE
     want = sys.argv[1:] or list(PARTS)

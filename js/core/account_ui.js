@@ -563,6 +563,7 @@
     if (undone) notYet(undone);
     if (s === "wait") box.appendChild(el("p", "acct-big", "Getting ready…"));
     else if (me) mine();
+    else if (undone) { if (guests) box.appendChild(el("p", "acct-or", "Or play on this computer")); }   // no new sign-in before the old one is over
     else if (out) signedOut(guests);
     if (s === "off" || s === "wait") { if (undone && drawnAs !== "undone") { drawnAs = "undone"; A.say(textOf(box)); } return; }
     const tag = (undone ? "undone" : s + sure) + (Acc.user ? Acc.user.id + Acc.user.needsCode : "") + asGuest;

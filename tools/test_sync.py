@@ -8,12 +8,12 @@ Usage:  export SNOWDAY_DEV_NAME=<a name of your own>
         python3 server/dev.py down
 
 Between the browser and the server stands a small relay (Relay), so that a test can lose a request, lose an answer, hold one
-back or cut the line. It changes nothing in what passes. After every part the server's wallet, items and ledger must be what the game shows.
+back or cut the line. The game's page gets the content policy of the real site from it, blocking, and three.js from lib/ as there. After every part the server's wallet, items and ledger must be what the game shows.
 It makes its own children (seed-f19-...) and removes them. Exit 1 when a check fails."""
 import requests
 import atexit, http.client, http.server, json, os, re, subprocess, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import playbot, shot
+import make_web, playbot, shot
 
 ROOT = shot.ROOT
 NAME = os.environ.get("SNOWDAY_DEV_NAME") or sys.exit("Set SNOWDAY_DEV_NAME first, so that this never touches another copy.")
@@ -47,7 +47,8 @@ class Hand(http.server.BaseHTTPRequestHandler):
             if R.mode == "down": return self.cut()
         c = http.client.HTTPConnection("127.0.0.1", WEB, timeout=60)
         c.request(self.command, self.path, body or None, {k: v for k, v in self.headers.items() if k.lower() not in ("connection", "accept-encoding")})
-        r = c.getresponse(); data = r.read(); c.close()
+        r = c.getresponse(); data = r.read(); c.close(); page = self.path.split("?")[0] == "/"
+        if page: data = re.sub(rb'<script src="https://cdnjs[^>]+></script>\s*<script>window\.THREE.*?</script>\'\);</script>|<script src="https://cdnjs[^>]+></script>\s*<script>window\.THREE[^\n]*', b'<script src="lib/three.min.js"></script>', data)
         if sync and R.mode == "after": self.hold("after")
         if sync and R.mode == "lose": return self.cut()
         try:
@@ -55,6 +56,7 @@ class Hand(http.server.BaseHTTPRequestHandler):
             for k, v in r.getheaders():
                 if k.lower() not in ("content-length", "connection", "transfer-encoding"): self.send_header(k, v)
             self.send_header("Cache-Control", "no-store") if not api else None
+            if page: self.send_header("Content-Security-Policy", make_web.CSP)
             self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
         except OSError: self.close_connection = True          # the tab is gone
     def hold(self, mode):
@@ -77,11 +79,13 @@ def server(who):
     items = [x for x in sql(f"SELECT item_id FROM inventory WHERE user_id = {u} ORDER BY item_id").split("\n") if ":" in x]
     return {"balance": n[0], "rows": n[1], "distinct": n[2], "sum": n[3], "items": items}
 
+# What the policy blocked, over reloads: read by blocked()
+CSP_EARS = "document.addEventListener('securitypolicyviolation',e=>{try{localStorage.testCsp=(localStorage.testCsp||'')+e.violatedDirective+' '+e.blockedURI+'; '}catch(x){}});"
 class Page(shot.Browser):
     def __init__(self, seed=None):
         self.crashed = False
         super().__init__({"w": 1366, "h": 600, "url": SITE + "/legal/none", "args": ["--lang=en-US"], "outDir": os.path.join(ROOT, "shots/review/F-19")})
-        self.start = "window.SD_TOWN_TEST={noIntro:true};" + (f"if(!localStorage.getItem('snowDay.v1'))localStorage.setItem('snowDay.v1',{json.dumps(json.dumps(seed))});" if seed else "")
+        self.start = CSP_EARS + "window.SD_TOWN_TEST={noIntro:true};" + (f"if(!localStorage.getItem('snowDay.v1'))localStorage.setItem('snowDay.v1',{json.dumps(json.dumps(seed))});" if seed else "")
         self.arm()
     def arm(self): self.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": self.start})
     def need(self, js, secs, what):
@@ -104,6 +108,11 @@ class Page(shot.Browser):
         print("      not sent:", r, self.errors()); return False
     def me(self): return self.ev("(p=>p&&({id:p.id,coins:p.coins,owned:p.owned.slice().sort(),look:p.look,porch:p.porch,box:p.box.length}))(SD.save.players.find(p=>SD.Account.isAccount(p)))")
     def disk(self): return self.ev("JSON.stringify(Object.entries(localStorage))")
+    def close(self):
+        try:
+            if self.sid: b = self.ev("localStorage.testCsp||''"); ok(not b, "the content policy blocked nothing the game does", b) if b else None
+        except Exception: pass
+        super().close()
     def queue(self): return self.ev("SD.Sync.openStore().then(s=>s.all(SD.save.account||'')).then(l=>l.length)")
     def tab(self):
         h = self.call("POST", "/window/new", {"type": "tab"})["handle"]; self.call("POST", "/window", {"handle": h}); self.arm(); return h
