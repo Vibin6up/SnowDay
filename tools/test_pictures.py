@@ -69,6 +69,14 @@ class Page(T.Page):
         self.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": EARS})
         self.call("POST", "/url", {"url": SITE + path})
         if who: self.sign_in(WHO + who)
+    def press(self, t, n=0):
+        """As in test_teach.py, once the control stands still: a panel slides in, and on a busy computer that takes a while."""
+        where, was = f"(function(){{var e={T.FIND}({json.dumps(t)},{n});if(!e)return 0;var r=e.getBoundingClientRect();return [r.left,r.top,document.getAnimations().filter(a=>a.playState==='running'&&a.effect.getComputedTiming().iterations===1).length]}})()", None
+        for _ in range(60):
+            now = self.ev(where)
+            if now and now == was and not now[2]: break
+            was = now; time.sleep(.05)
+        super().press(t, n)
     def to(self, room, tab="", sign=None):
         self.ev(f"location.hash='#/c/{room.id}{tab}',1"); self.sees(sign or ("Who can join" if tab else "Students")); time.sleep(.2)
         if tab == "/setup": self.sees("How students sign in")
