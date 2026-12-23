@@ -1624,7 +1624,7 @@
   Town.FULL_MAX = FULL_MAX;
   const ray = new T3.Raycaster(), ndc = new T3.Vector2(), plane = new T3.Plane(new T3.Vector3(0, 1, 0), 0), hitV = new T3.Vector3(), scr = {}, tmpV = new T3.Vector3();
   const camP = new T3.Vector3(), camL = new T3.Vector3(), wantP = new T3.Vector3(), wantL = new T3.Vector3(), arrP = [0, 0, 0], arrL = [0, 0, 0];
-  const MODAL_IDS = ["settings", "accessModal", "roamModal", "townMap", "confirm", "create", "audioHub", "mathBoard"];
+  const MODAL_IDS = ["settings", "accessModal", "roamModal", "townMap", "confirm", "create", "audioHub", "mathBoard", "yardSpotModal", "pinPad", "goalsModal", "remediationModal", "results"];
   function hasOpenModal() {
     for (let i = 0; i < MODAL_IDS.length; i++) {
       const el = $(MODAL_IDS[i]);
@@ -1860,11 +1860,15 @@
   /* ---------------- Santa's fly-by (or the mail plane's): three presents, one for each child ----------------
      Two halves, kept apart so a whole street can share a fly-by later:
        shared     x.fly = { seed, at }. The seed gives the three drop spots, the path and the times (flybyPlan); `at` is
-                  the second it started. Town.flyby({ seed, ago }) starts one from outside.
+                  when it started, on x.p. Town.flyby({ seed, ago }) starts one from outside.
        this child x.took (the seed of the fly-by they took a present from), x.n (paid today), x.door (the seed of
                   a missed one whose present waits at home), x.orn (ornaments ever). Taking a present changes only these.
-     x is kept inside the saved world clock, whose `santaAt` is the play second of the next visit. */
+     x is kept inside the saved world clock, but has its own two counters, because the clock's start over at midnight:
+     x.p = seconds played, x.t = the same without the time nobody touched anything. x.last and x.due are the last and the
+     next visit on x.t. Only x.n starts over on a new day. */
   const SANTA_FIRST = [180, 360], SANTA_GAP = [600, 840], SANTA_BACK = [20, 40];   // seconds of play; wait after coming outside
+  const SANTA_IDLE = 60;       // a minute without a tap, move or key: the child is away and x.t stands still
+  const PLAN_MS = 3;           // time per frame for working out the next drop spots
   const SANTA_PAY = 5, SANTA_BONUS = 20, SANTA_PAID_A_DAY = 4;
   const SANTA_LIFE = 180;      // the presents of one fly-by are gone this long after it began
   const SANTA_NEEDS = 36;      // flight and a walk to a present; no Brain Boost within 40 s of that
@@ -1876,8 +1880,12 @@
 
   function normSanta(x) {
     x = x && typeof x === "object" ? x : {};
-    const num = (v) => (isFinite(+v) && +v > 0 ? Math.floor(+v) : 0);
-    return { day: typeof x.day === "string" ? x.day : "", n: num(x.n), door: num(x.door), orn: num(x.orn), took: num(x.took), fly: x.fly && num(x.fly.seed) ? { seed: num(x.fly.seed), at: Math.max(0, +x.fly.at || 0) } : null };
+    const num = (v) => (isFinite(+v) && +v > 0 ? +v : 0), int = (v) => Math.floor(num(v));
+    return {
+      day: typeof x.day === "string" ? x.day : "", n: int(x.n), door: int(x.door), orn: int(x.orn), took: int(x.took),
+      fly: x.fly && int(x.fly.seed) ? { seed: int(x.fly.seed), at: +x.fly.at || 0 } : null,
+      p: num(x.p), t: num(x.t), due: num(x.due), last: x.last != null && isFinite(+x.last) ? +x.last : -1e6
+    };
   }
   /* save.js drops fields it does not know from the clock when it loads a save. Until it keeps `clock.santa` itself, read
      that part from the saved text before main.js loads the save, and hand it back to the players right after. */
@@ -1889,25 +1897,45 @@
   document.addEventListener("DOMContentLoaded", () => {
     (SD.save.players || []).forEach((p) => { if (p.clock) p.clock.santa = normSanta(p.clock.santa || santaSaved[p.id]); });
   });
-  /** This child's Santa record on the world clock. A new day starts the count again; a present left lying goes to the door. */
+  const seededRnd = (a) => () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const santaGap = (seed) => SANTA_GAP[0] + (SANTA_GAP[1] - SANTA_GAP[0]) * seededRnd(seed ^ 0x6a9)();   // from the seed, so that two tabs agree
+  /** Seconds to the first visit of a day: made from the child and the day, so that two tabs agree here too. */
+  function firstWait(day) {
+    let h = 7; for (const ch of day + ((SD.save.player && SD.save.player.id) || "")) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0;
+    return SANTA_FIRST[0] + (SANTA_FIRST[1] - SANTA_FIRST[0]) * seededRnd(h)();
+  }
+  /** This child's Santa record on the world clock. A LATER day (never an earlier one) starts the paid count again, and its first visit still keeps the distance from the last. */
   function santaRec() {
     const c = E.worldClock, x = c.santa || (c.santa = normSanta(null)), day = c.day || "";
-    if (x.day !== day) {
-      if (x.fly && x.took !== x.fly.seed) x.door = x.fly.seed;
-      x.day = day; x.n = 0; x.fly = null; x.took = 0;
-    }
-    if (!c.santaAt) c.santaAt = U.rand(SANTA_FIRST[0], SANTA_FIRST[1]);
+    if (day > x.day || !x.due) { if (day > x.day) { x.day = day; x.n = 0; } x.due = Math.max(x.t + firstWait(x.day), x.last + SANTA_GAP[0]); }
+    if (x.due < x.last + SANTA_GAP[0]) x.due = x.last + SANTA_GAP[1];
+    if (x.t < x.last) x.t = x.last;                 // another tab was further on
+    if (x.fly && x.p < x.fly.at) x.p = x.fly.at;
     return x;
   }
+  /** Let the clock notice midnight first, so that the day cannot change halfway through a visit or a payment. */
+  const rollDay = () => { const p = SD.save.player; if (p && SD.save.clockOf) SD.save.clockOf(p); };
+  /** A visit has happened, `ago` seconds back: the next is 10 to 14 minutes of play after it. */
+  const visitDone = (x, seed, ago) => { x.last = Math.max(x.last, x.t - (ago || 0)); x.due = Math.max(x.due, x.last + santaGap(seed)); };
+  /* Both counters follow the world clock's play seconds, in every mode. */
+  let lastTouch = 0, tickClock = null, tickPlay = 0;
+  const touched = () => { lastTouch = performance.now(); };
+  ["pointerdown", "pointermove", "keydown", "wheel", "click"].forEach((e) => window.addEventListener(e, touched, { capture: true, passive: true }));   // click: also from voice and switch
+  const childHere = () => performance.now() - lastTouch < SANTA_IDLE * 1000;
+  E.onUpdate(() => {
+    const c = E.worldClock, x = c.santa, d = c === tickClock ? c.play - tickPlay : 0;
+    tickClock = c; tickPlay = c.play;
+    if (!x || !(d > 0 && d < 2)) return;
+    x.p += d; if (childHere()) x.t += d;
+  });
   const saveSanta = () => { if (SD.save.saveClock) SD.save.saveClock(); };
 
   /* Where the three presents land. Nothing here is tied to today's map: it reads the walking grid and the places. */
-  const seededRnd = (a) => () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   /** Walking distance from cell `from` to every cell, in fifths of a cell (5 straight, 7 across a corner). 65535 = no way. */
-  function walkField(from) {
+  function* walkField(from) {
     const d = new Uint16Array(NX * NZ).fill(65535), ring = [[], [], [], [], [], [], [], []];
     d[from] = 0; ring[0].push(from);
-    for (let c = 0, left = 1; left; c++) {
+    for (let c = 0, left = 1, done = 0; left; c++) {
       const b = ring[c & 7];
       for (let k = 0; k < b.length; k++) {
         const n = b[k]; if (d[n] !== c) continue;
@@ -1918,7 +1946,8 @@
           const q = c + (di && dj ? 7 : 5); if (q < d[m]) { d[m] = q; ring[q & 7].push(m); left++; }
         }
       }
-      left -= b.length; b.length = 0;
+      left -= b.length; done += b.length; b.length = 0;
+      if (done > 2000) { done = 0; yield; }
     }
     return d;
   }
@@ -1937,7 +1966,7 @@
      A generator: it yields after each slow step, so the town can spread the work over many frames. */
   function* giftSpots(seed) {
     const rand = seededRnd(seed), spots = [], open = [], STEPS = 25, STARTS = 6;
-    for (let n = 0; n < grid.length; n++) if (!grid[n]) { open.push(n); const i = n % NX, j = (n - i) / NX; if (i % 4 === 0 && j % 4 === 0 && giftSpotOk(i, j)) spots.push(n); }
+    for (let n = 0; n < grid.length; n++) { if ((n & 1023) === 1023) yield; if (grid[n]) continue; open.push(n); const i = n % NX, j = (n - i) / NX; if (i % 4 === 0 && j % 4 === 0 && giftSpotOk(i, j)) spots.push(n); }
     yield;
     const at = (n) => [cx(n % NX), cz(Math.floor(n / NX))];
     const closest = (x, z) => { let b = spots[0], bd = 1e9; spots.forEach((n) => { const p = at(n), d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; b = n; } }); return b; };
@@ -1945,24 +1974,28 @@
     let best = null, worst = 1e9;
     for (let turn = 0; ; turn++) {
       const step = turn % STEPS;
-      if (!step) for (let k = 0; k < 3; k++) { at3[k] = spots[Math.floor(rand() * spots.length)]; f[k] = walkField(at3[k]); yield; }
+      if (!step) for (let k = 0; k < 3; k++) { at3[k] = spots[Math.floor(rand() * spots.length)]; f[k] = yield* walkField(at3[k]); yield; }
       let far = 0, p = at3[0];
-      for (let q = 0; q < open.length; q++) { const n = open[q], v = Math.min(f[0][n], f[1][n], f[2][n]); if (v > far) { far = v; p = n; } }
+      for (let q = 0; q < open.length; q++) { if ((q & 8191) === 8191) yield; const n = open[q], v = Math.min(f[0][n], f[1][n], f[2][n]); if (v > far) { far = v; p = n; } }
+      yield;
       if (far < worst) { worst = far; best = at3.slice(); }
       if (worst / 5 * CELL <= SANTA_WALK_SECS * WALK || turn >= STEPS * STARTS) break;
       let k = 0; for (let q = 1; q < 3; q++) if (f[q][p] < f[k][p]) k = q;
       const a = at(at3[k]), b = at(p), pull = 0.45 * (1 - step / STEPS) + 0.04;
-      at3[k] = closest(a[0] + (b[0] - a[0]) * pull, a[1] + (b[1] - a[1]) * pull); f[k] = walkField(at3[k]);
+      at3[k] = closest(a[0] + (b[0] - a[0]) * pull, a[1] + (b[1] - a[1]) * pull); f[k] = yield* walkField(at3[k]);
       yield;
     }
     return { spots: best.map(at), secs: +(worst / 5 * CELL / WALK).toFixed(2) };
   }
   let santaPlan = null, santaPlanning = null;   // the last finished plan; the one being worked out { seed, work }
-  /** One slow step towards the plan for this seed. True when it is ready. */
-  function planStep(seed) {
+  /** Work on the plan for this seed for about `ms` (left out: until it is done). True when it is ready. */
+  function planStep(seed, ms) {
     if (santaPlan && santaPlan.seed === seed) return true;
     if (!santaPlanning || santaPlanning.seed !== seed) santaPlanning = { seed, work: giftSpots(seed) };
-    const r = santaPlanning.work.next(); if (!r.done) return false;
+    const t0 = performance.now(); let r;
+    do { r = santaPlanning.work.next(); } while (!r.done && (ms == null || performance.now() - t0 < ms));
+    if (Town.test.onPlanStep) Town.test.onPlanStep(performance.now() - t0);
+    if (!r.done) return false;
     santaPlanning = null;
     // fly over them in the order that makes the shortest trip, in either direction
     const S3 = r.value.spots, rand = seededRnd(seed ^ 0x5eed), gap = (a, b) => Math.hypot(S3[a][0] - S3[b][0], S3[a][1] - S3[b][1]);
@@ -1976,9 +2009,9 @@
     santaPlan = { seed, spots, secs: r.value.secs, curve, dur, drops: [50, 100, 150].map((q) => L[q] / len * dur) };
     return true;
   }
-  function flybyPlan(seed) { while (!planStep(seed)); return santaPlan; }
-  /** The seed of the visit that is due at c.santaAt: known beforehand, so its plan can be worked out quietly. */
-  const nextSeed = () => (Math.floor(E.worldClock.santaAt * 1000) % 0x7ffffff0) + 1;
+  function flybyPlan(seed) { planStep(seed); return santaPlan; }
+  /** The seed of the visit that is due at x.due: known beforehand, so its plan can be worked out quietly. */
+  const nextSeed = () => (Math.floor(santaRec().due * 1000) % 0x7ffffff0) + 1;
 
   function makeFallbackSleigh() {
     const grp = new T3.Group(), P = [], L = [], legs = [];
@@ -2114,46 +2147,60 @@
   function clearSantaAndGifts(s) {
     if (s.santa && s.santa.obj.parent) E.dispose(s.santa.obj);
     if (s.giftRig) E.dispose(s.giftRig.root);
-    s.santa = s.giftRig = null; s.gifts.length = 0; s.flySeed = 0;
+    if (s.sled) E.dispose(s.sled.obj);
+    s.santa = s.giftRig = s.sled = null; s.gifts.length = 0; s.flySeed = 0;
     if (s.asking) {   // leaving town with the offer or its question open
       if (s.asking === "offer") $("confirm").hidden = true;
       if (s.asking === "question" && SD.Q.cancel) SD.Q.cancel();
-      if (SD.Access && SD.Access.stopScan) SD.Access.stopScan();
+      if (s.askEnd) s.askEnd();
       s.asking = null; E.paused = false;
     }
   }
 
+  const makeSled = () => { const plane = !santaOn(); return { plane, obj: plane ? makeMailPlane() : typeof S.santaSleigh === "function" ? S.santaSleigh() : makeFallbackSleigh() }; };
+  /* Building the sleigh and drawing the presents for the first time took a quarter of a second on a slow computer. While
+     a visit is on its way this does one part every few frames: the box, the sleigh, then each mesh drawn once at size 0. */
+  const WARM_PARTS = 5;
+  function warmUp(s) {
+    if (s.warm >= WARM_PARTS) return true;
+    if (++s.warmT < 4) return false;
+    s.warmT = 0;
+    if (s.warm === 0) S.giftBox(1);
+    else if (s.warm === 1) s.sled = makeSled();
+    else { const R = giftRig(s); [R.box, R.chute, R.glow].forEach((m, i) => { m.visible = i === s.warm - 2; }); R.root.visible = true; }
+    s.warm++;
+    return false;
+  }
   /** Put this fly-by in the sky and on the snow, as far along as the clock says. */
   function mountFlyby(s) {
-    const x = santaRec(), plan = flybyPlan(x.fly.seed), t = E.worldClock.play - x.fly.at;
+    const x = santaRec(), plan = flybyPlan(x.fly.seed), t = x.p - x.fly.at;
     s.flySeed = x.fly.seed;
     if (s.santa) { E.dispose(s.santa.obj); s.santa = null; }
     s.gifts = s.gifts.filter((g) => g.key === "door");
     if (x.took !== x.fly.seed) plan.spots.forEach((p, k) => addGift(s, k, p, plan.drops[k]));
     if (t >= plan.dur) return;
-    const plane = !santaOn(), obj = plane ? makeMailPlane() : typeof S.santaSleigh === "function" ? S.santaSleigh() : makeFallbackSleigh();
+    const plane = !santaOn(), obj = (s.sled && s.sled.plane === plane ? s.sled : makeSled()).obj; s.sled = null;
     obj.rotation.order = "YXZ"; s.dyn.add(obj);
     // The child is told, and shown, when he is near enough to make out: about 42 away, or as near as he will come.
     const p = s.kid.root.position; let seenAt = 0, near = 1e9;
     for (let q = 0; q <= 40; q++) { plan.curve.getPointAt(q / 40, santaTmpPos); const d = Math.hypot(santaTmpPos.x - p.x, santaTmpPos.z - p.z); if (d < near - 0.5 && near > 42) { near = d; seenAt = q / 40 * plan.dur; } }
-    s.santa = { obj, plan, plane, prevYaw: null, bank: 0, trailT: 0, tellAt: t > 1 ? Infinity : Math.max(0, seenAt - 1) };
+    s.santa = { obj, plan, plane, prevYaw: null, bank: 0, trailT: 0, tellAt: t < plan.dur * 0.7 ? Math.max(t, seenAt - 1) : Infinity };
   }
-  /** Start a fly-by now. o.seed and o.ago (seconds since it began) come from outside when a street shares one. */
-  function startFlyby(s, o) {
+  /** Start a fly-by. o.seed and o.ago (seconds since it began) come from outside when a street shares one. False when it is over already. */
+  function startFlyby(o) {
     o = o || {};
-    const c = E.worldClock, x = santaRec();
+    rollDay();
+    const x = santaRec(), ago = Math.max(0, +o.ago || 0), seed = Math.max(1, Math.floor(o.seed || nextSeed()));
+    if (ago >= SANTA_LIFE) return false;
+    if (x.fly && x.fly.seed === seed) return true;            // hearing of the same one twice changes nothing
     if (x.fly && x.took !== x.fly.seed) x.door = x.fly.seed;   // the last one was never taken
-    x.fly = { seed: Math.max(1, Math.floor(o.seed || nextSeed())), at: Math.max(0, c.play - (o.ago || 0)) };
-    c.santaAt = Math.max(c.santaAt, x.fly.at + U.rand(SANTA_GAP[0], SANTA_GAP[1]));
+    x.fly = { seed, at: x.p - ago };                          // below zero for one that began before this child came
+    visitDone(x, seed, ago);
     saveSanta();   // now, so that no reload can bring the same visit back
-    mountFlyby(s);
-  }
-  Town.flyby = function (o) {
-    if (!st || !st.live()) return false;
-    const f = santaRec().fly;
-    if (!f || !o || f.seed !== o.seed) startFlyby(st, o);   // hearing of the same one twice changes nothing
     return true;
-  };
+  }
+  /** For a shared street. The fly-by joins in at the right point, also when the child comes outside in the middle of it. */
+  Town.flyby = (o) => (SD.save.player ? startFlyby(o) : false);
   function tellFlyby(s) {
     const plane = s.santa.plane;
     if (!E.reduceMotion) s.lookAuto = 2.2;   // the camera tips up by itself; the button is there for longer
@@ -2161,35 +2208,45 @@
     SD.UI.toast(plane ? "✈️ The mail plane is dropping 3 presents! Pick one!" : "🎅 Santa is dropping 3 presents! Pick one!");
     if (SD.Access && SD.Access.cue) SD.Access.cue(plane ? "✈️" : "🎅", plane ? "Mail plane overhead!" : "Santa's sleigh overhead!");
     A.say(plane ? "Look up! The mail plane is flying overhead!" : "Look up! Santa's sleigh is flying overhead!");
+    s.sayNext = { at: s.t + 3.8, text: plane ? "The mail plane dropped three presents. Pick one!" : "Santa dropped three presents. Pick one!" };   // for children who cannot read the words above
   }
-  /** Is this a good moment? Outside, nothing open, no flurry, and well clear of a Brain Boost. */
+  const SANTA_WAITS_FOR = ["gsPicker", "audioMixer", "emoteWheel", "rideWheel"];   // small panels that do not stop the keys, so not in MODAL_IDS
+  /** Is this a good moment? Outside, the child there, nothing open, no flurry, and well clear of a Brain Boost. */
   function santaMayCome(s) {
-    const rm = $("remediationModal");
-    return s.live() && !s.intro && !s.card && !s.squall && !s.asking && !hasOpenModal() && (!rm || rm.hidden) && (!SD.App || !SD.App.clearOfBoost || SD.App.clearOfBoost(SANTA_NEEDS));
+    return s.live() && !s.intro && !s.card && !s.squall && !s.asking && childHere() && !hasOpenModal() && !SANTA_WAITS_FOR.some((id) => $(id) && !$(id).hidden) && (!SD.App || !SD.App.clearOfBoost || SD.App.clearOfBoost(SANTA_NEEDS));
   }
   function santaClock(s, dt) {
-    const c = E.worldClock, x = santaRec();
-    if (x.fly && c.play - x.fly.at >= SANTA_LIFE) {   // over: a present nobody took waits at the door, one at most
-      const missed = x.took !== x.fly.seed;
-      if (missed) { x.door = x.fly.seed; s.doorTell = 2; }
+    const x = santaRec();
+    if (x.fly && x.p - x.fly.at >= SANTA_LIFE) {   // over: a present nobody took waits at the door, one at most
+      if (x.took !== x.fly.seed) { x.door = x.fly.seed; s.doorTell = 2; }
       x.fly = null; saveSanta();
     }
-    if (!x.fly && s.flySeed) { s.flySeed = 0; fadeGifts(s, (g) => g.key !== "door"); }   // over, or midnight passed
-    if (x.fly && s.flySeed !== x.fly.seed) mountFlyby(s);   // back in town, or back after a reload, in the middle of one
+    if (!x.fly && s.flySeed) { s.flySeed = 0; fadeGifts(s, (g) => g.key !== "door"); }
+    if (x.fly && x.took === x.fly.seed) fadeGifts(s, (g) => g.key !== "door");   // taken, here or in another tab
+    if (!x.door) fadeGifts(s, (g) => g.key === "door");
     if (!s.intro && !s.busy) s.outside += dt;
-    if (c.play >= c.santaAt) {
+    const flying = x.fly && s.flySeed !== x.fly.seed, due = x.t >= x.due, hub = $("audioHub");
+    // The plan is worked out a little in every frame: long before the visit, or while a visit that is due waits for its moment.
+    const ready = flying || due || s.outside > 5 ? planStep(flying ? x.fly.seed : nextSeed(), PLAN_MS) : false;
+    const warm = ready && !x.fly && warmUp(s);
+    if (flying && ready) mountFlyby(s);   // a new one, or back in town in the middle of one
+    if (due) {
       if (s.santaWait == null) s.santaWait = s.outside < 1 ? U.rand(SANTA_BACK[0], SANTA_BACK[1]) : 0;   // it was due before they came out
-      if (s.outside >= Math.max(6, s.santaWait) && santaMayCome(s)) { s.santaWait = null; startFlyby(s); }
-      else if (c.play - c.santaAt > SANTA_GIVE_UP) { x.door = nextSeed(); s.doorTell = 2; c.santaAt = c.play + U.rand(SANTA_GAP[0], SANTA_GAP[1]); saveSanta(); }
-    } else if ((s.planT -= dt) <= 0 && s.outside > 5) { s.planT = 0.4; planStep(nextSeed()); }
-    if (x.door && !s.gifts.some((g) => g.key === "door")) addGift(s, "door", doorSpot());
+      const waited = s.outside >= Math.max(6, s.santaWait);
+      const leave = () => { rollDay(); const seed = nextSeed(); x.door = seed; visitDone(x, seed); s.santaWait = null; saveSanta(); };
+      if (hub && !hub.hidden) { if (waited && !s.asking) { leave(); if (Town.onPresent) Town.onPresent(); } }   // the listening menu: straight to the door
+      else if (waited && (warm || (ready && x.fly && !flying)) && santaMayCome(s)) { s.santaWait = null; startFlyby(); }
+      else if (x.t - x.due > SANTA_GIVE_UP) { leave(); s.doorTell = 2; }
+    }
+    if (x.door && !s.gifts.some((g) => g.key === "door" && !g.gone) && s.gifts.length < 4) addGift(s, "door", doorSpot());
     if (s.doorTell > 0 && s.live() && !s.asking && !hasOpenModal() && (s.doorTell -= dt) <= 0 && x.door) {
       SD.UI.toast("🎁 A present is waiting by your door!"); A.say("A present is waiting by your door!");
     }
+    if (s.sayNext && s.t >= s.sayNext.at) { if (!s.asking && x.fly && x.took !== x.fly.seed) A.say(s.sayNext.text); s.sayNext = null; }
   }
   function updateSantaAndGifts(s, dt, t) {
     santaClock(s, dt);
-    const x = santaRec(), tt = x.fly ? E.worldClock.play - x.fly.at : 0, calm = E.reduceMotion;
+    const x = santaRec(), tt = x.fly ? x.p - x.fly.at : 0, calm = E.reduceMotion;
     if (s.asking && s.asking !== "open") E.paused = true;   // the whiteboard lets go of the pause when it closes
     if (s.santa) {
       const sn = s.santa, u = Math.min(1, tt / sn.plan.dur), ud = sn.obj.userData;
@@ -2210,7 +2267,7 @@
       if (tt >= sn.tellAt && s.live() && !s.card) { sn.tellAt = Infinity; tellFlyby(s); }
       if (u >= 1 || !x.fly) { E.dispose(sn.obj); s.santa = null; s.lookUp = false; }
     }
-    if (!s.gifts.length) { if (s.giftRig) { E.dispose(s.giftRig.root); s.giftRig = null; } return; }
+    if (!s.gifts.length) { if (s.giftRig) s.giftRig.root.visible = s.warm > 2 && s.warmT < 2; return; }
     const R = giftRig(s), p = s.kid.root.position; let falling = false;
     for (let i = 0; i < 4; i++) {
       const g = s.gifts[i]; let y = 0, k = 0, kGlow = 0, kChute = 0, wx = 0, wz = 0;
@@ -2233,12 +2290,12 @@
       R.glow.setMatrixAt(i, M4.compose(V3.set(wx, 0, wz), Q4, SC.set(kGlow, k, kGlow)));
     }
     R.box.instanceMatrix.needsUpdate = R.chute.instanceMatrix.needsUpdate = R.glow.instanceMatrix.needsUpdate = true;
-    R.chute.visible = falling; R.glowMat.opacity = calm ? 0.9 : 0.86 + 0.14 * Math.sin(t * 2.4);
+    R.root.visible = R.box.visible = R.glow.visible = true; R.chute.visible = falling; R.glowMat.opacity = calm ? 0.9 : 0.86 + 0.14 * Math.sin(t * 2.4);
     if (!calm && (s.giftSparkT -= dt) <= 0) {
       s.giftSparkT = 0.35;
       s.gifts.forEach((g) => { if (g.landed && !g.gone && Math.hypot(g.x - p.x, g.z - p.z) < 45) emitSkySparkle(s, g.x, U.rand(0.8, 3), g.z, 1); });
     }
-    if (s.live() && !s.asking && !s.intro && !s.card && !hasOpenModal()) {
+    if (s.live() && !s.asking && !s.intro && !s.card && s.t >= s.giftHold && !hasOpenModal()) {
       const g = s.gifts.find((q) => q.landed && !q.gone && Math.hypot(p.x - q.x, p.z - q.z) < GIFT_REACH && p.y < 1.5);
       if (g) openGift(s, g);
     }
@@ -2246,14 +2303,27 @@
     if (s.mapGiftsOld) mapGifts(s);
   }
 
+  const listening = () => !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
   /** Open a present: 5 coins at once, a moment to see it (and the other two fade), then the bonus question. */
   async function openGift(s, g) {
-    const x = santaRec(), door = g.key === "door", visit = String(door ? x.door : x.fly.seed), pays = x.n < SANTA_PAID_A_DAY;
-    if (door) x.door = 0; else x.took = x.fly.seed;   // before any coin moves: this child has had theirs
-    s.asking = "open"; s.busy = true; stop(s); s.press = null; s.steer = false;
+    rollDay(); if (SD.save.sync) SD.save.sync();   // another tab may have opened it
+    const x = santaRec(), door = g.key === "door", seed = door ? x.door : x.fly && x.took !== x.fly.seed ? x.fly.seed : 0;
+    if (!seed) return;
+    // What the child has had changes together with the coins, in one write, or not at all.
+    const was = { n: x.n, took: x.took, door: x.door, orn: x.orn }, pays = x.n < SANTA_PAID_A_DAY, id = "santa:" + x.day + ":" + seed;
+    if (door) x.door = 0; else x.took = seed;
+    if (pays) x.n++; else x.orn++;
+    if (SD.save.collectOnce) {
+      if (!SD.save.collectOnce(id, pays ? SANTA_PAY : 0)) {
+        const f = SD.save.player && SD.save.player.townFound;
+        if (!f || !f.ids.includes(id)) { Object.assign(santaRec(), was); s.giftHold = s.t + 10; }   // it could not be stored: it stays there, try again soon
+        return;                                                                                   // else another tab was first
+      }
+    } else if (pays) SD.save.addCoins(SANTA_PAY); else saveSanta();
+    if (pays && SD.save.player) SD.UI.setCoins(SD.save.player.coins, true);
+    s.asking = "open"; s.busy = true; stop(s); s.press = null; s.steer = false; s.sayNext = null;
     keys.u = keys.d = keys.l = keys.r = keys.pu = keys.pd = false;
-    const q = pays ? SD.Q.next() : null;   // null: the teacher has every skill off
-    if (pays) { x.n++; SD.UI.setCoins(SD.save.addCoins(SANTA_PAY), true); } else { x.orn++; saveSanta(); }   // coins save the clock too
+    const q = pays ? SD.Q.next() : null, say = (text) => A.say(text, listening());   // q null: the teacher has every skill off
     burst(s, g.x, 0.5, g.z, 18); emitSkySparkle(s, g.x, 0.8, g.z, 12);
     g.gone = true; g.k = 0; s.mapGiftsOld = true;
     if (!door) fadeGifts(s, (o) => o.key !== "door");
@@ -2262,47 +2332,80 @@
     const from = santaWord("from Santa", "from the mail plane");
     if (pays) {
       SD.UI.toast("🎁 A present " + from + "! " + fmtDeltaWords(SANTA_PAY) + "!");
-      A.say("A present " + from + "! Plus " + fmtSayAmount(SANTA_PAY) + "!");
+      say("A present " + from + "! Plus " + fmtSayAmount(SANTA_PAY) + "!");
     } else {
       SD.UI.toast("🎄 A shiny ornament " + from + "!" + (x.orn > 1 ? " You have " + x.orn + "!" : ""));
-      A.say("A shiny ornament " + from + "!");
+      say("A shiny ornament " + from + "!");
     }
     if (santaOn() && SD.Ach && SD.Ach.track) try { SD.Ach.track("santa_gift"); } catch (e) { console.error(e); }
     // the pause below holds the Brain Boost back; when that is only seconds away, skip the moment before it
     const r = SD.App && SD.App.roamState ? SD.App.roamState() : null;
-    if (!(q && r && r.limit && r.limit - r.sec < 4)) await E.wait(1.6);
+    if (!(q && r && r.limit && r.limit - r.sec < 4)) await E.wait(listening() ? 3.5 : 1.6);
     if (st !== s) return;
     s.busy = false;
-    if (q) { await askBonus(s, q, visit); if (st !== s) return; }
+    if (q) { await askBonus(s, q, id, say); if (st !== s) return; }
     s.asking = null;
   }
-  async function askBonus(s, q, visit) {
+  async function askBonus(s, q, visit, say) {
     E.paused = true; s.asking = "offer";
-    const head = santaWord("Santa has a question for you!", "The mail plane brought you a question!"), keep = SD.Currency.formatFull(SANTA_PAY);
-    const yes = $("cfYes"), no = $("cfNo"), scan = SD.Access && SD.Access.current ? SD.Access.current().switchScan : 0;
+    const head = santaWord("Santa has a question for you!", "The mail plane brought you a question!"), keep = SD.Currency.formatFull(SANTA_PAY), more = "Get it right for " + fmtSayAmount(SANTA_BONUS) + " more!";
+    const box = $("confirm"), yes = $("cfYes"), no = $("cfNo"), back = document.activeElement, Acc = SD.Access;
+    const voice = listening() || !!(Acc && Acc.is && Acc.is("voice")), scan = Acc && Acc.current ? Acc.current().switchScan : 0;
     const answer = SD.UI.confirm(head, "Get it right for " + SD.Currency.formatFull(SANTA_BONUS) + " more! You keep your " + keep + " either way.", "Yes, please!",
       { no: "No thanks", kind: "green", pic: '<span style="font-size:58px;line-height:1.1" aria-hidden="true">' + santaWord("🎅", "✈️") + "❓</span>" });
-    A.say(head + " Get it right for " + fmtSayAmount(SANTA_BONUS) + " more!");
-    // a tap or key meant for walking must not answer
-    yes.disabled = no.disabled = true;
-    setTimeout(() => { yes.disabled = no.disabled = false; if (scan > 0 && st === s && s.asking === "offer") SD.Access.startScan([yes, no], (b) => b.click()); }, 600);
+    /* The keys stay on the card while it is open, starting on Yes. A tap or key in the first moment was meant for walking. */
+    let ready = false, stopVoice = null;
+    const halt = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+    const guard = (e) => {
+      if (s.asking === "question") { if (e.type === "keydown" && e.key === " ") e.stopPropagation(); return; }   // Space presses the answer; it must not open the listening menu
+      if (e.type === "click") { if (!ready && box.contains(e.target)) halt(e); return; }
+      if (e.key === "Tab") { halt(e); (document.activeElement === yes ? no : yes).focus(); return; }
+      if (e.key === "Escape") { halt(e); if (ready) no.click(); return; }
+      if (e.key !== "Enter" && e.key !== " ") return;
+      if (!ready) halt(e); else if (!box.contains(document.activeElement)) { halt(e); yes.focus(); }
+    };
+    window.addEventListener("keydown", guard, true); window.addEventListener("click", guard, true);
+    const closeOffer = () => { if (stopVoice) { stopVoice(); stopVoice = null; } if (Acc && Acc.stopScan) Acc.stopScan(); };
+    s.askEnd = () => { closeOffer(); window.removeEventListener("keydown", guard, true); window.removeEventListener("click", guard, true); s.askEnd = null; };
+    yes.focus({ preventScroll: true });
+    say(head + " " + more + (voice ? " Say yes, or no thanks." : ""));
+    if (Acc && Acc.announce) Acc.announce(head + " " + more);
+    setTimeout(() => {
+      ready = true; if (st !== s || s.asking !== "offer") return;
+      if (voice && SD.Voice && SD.Voice.listenChoices) stopVoice = SD.Voice.listenChoices({ prompt: head, items: [{ label: "Yes", aliases: ["yes please", "okay", "sure"], onPick: () => yes.click() }, { label: "No thanks", aliases: ["no", "no thank you"], onPick: () => no.click() }] });
+      if (scan > 0) Acc.startScan([yes, no], (b) => b.click());
+    }, 600);
     const want = await answer;
-    if (SD.Access && SD.Access.stopScan) SD.Access.stopScan();
     if (st !== s) return;
-    A.sfx.tap();
+    closeOffer(); A.sfx.tap();
+    if (back && back !== document.body && back.isConnected && back.getClientRects().length) back.focus({ preventScroll: true }); else document.activeElement.blur();
     if (want) {
       s.asking = "question";
-      let won = false;
-      await SD.Q.bonus({ question: q, place: "santa", visit, onAnswer(ok) { if (ok) { won = true; SD.UI.setCoins(SD.save.addCoins(SANTA_BONUS), true); } } });
+      let won = false, paid = false;
+      const pay = () => { if (SD.save.collectOnce) return SD.save.collectOnce(visit + ":q", SANTA_BONUS); SD.save.addCoins(SANTA_BONUS); return true; };   // once, also when two tabs ask
+      await SD.Q.bonus({ question: q, place: "santa", visit, onAnswer(ok) { if (ok) { won = true; paid = pay(); SD.UI.setCoins(SD.save.player.coins, true); } } });
       if (st !== s) return;
       const p = s.kid.root.position;
       if (won) {
         burst(s, p.x, 1.2, p.z, 22); emitSkySparkle(s, p.x, 2.2, p.z, 24); s.kid.react("cheer"); if (A.sfx.cheer) A.sfx.cheer();
-        SD.UI.toast("🎉 " + fmtDeltaWords(SANTA_BONUS) + "! Great thinking!"); A.say("Great thinking! Plus " + fmtSayAmount(SANTA_BONUS) + "!");
-      } else { SD.UI.toast("🎁 You keep your " + keep + "!"); A.say("You keep your " + fmtSayAmount(SANTA_PAY) + "!"); }
+        SD.UI.toast("🎉 " + (paid ? fmtDeltaWords(SANTA_BONUS) + "! " : "") + "Great thinking!"); say("Great thinking!" + (paid ? " Plus " + fmtSayAmount(SANTA_BONUS) + "!" : ""));
+      } else { SD.UI.toast("🎁 You keep your " + keep + "!"); say("You keep your " + fmtSayAmount(SANTA_PAY) + "!"); }
     }
+    if (s.askEnd) s.askEnd();
     E.paused = false;
   }
+  /* The listening menu (main.js showAudioHub) has no walking, so it opens the present from its own list. Town.onPresent
+     is called when one arrives. */
+  Town.presentWaiting = () => { if (!st) return false; const x = santaRec(); return !!(x.door || (x.fly && x.took !== x.fly.seed)); };
+  Town.asking = () => !!(st && st.asking);
+  /** Open the waiting present where the child is. The same coins, question and daily count. Resolves when all is said. */
+  Town.openPresent = async function () {
+    const s = st; if (!s || s.asking || !Town.presentWaiting()) return false;
+    const key = santaRec().door ? "door" : 0, p = s.kid.root.position;
+    await openGift(s, s.gifts.find((g) => g.key === key && !g.gone) || { key, x: p.x, z: p.z });
+    if (listening()) await U.sleep(2800);
+    return st === s;
+  };
 
   /* ---------------- Snow Squall Weather Events + Golden Snowflakes ---------------- */
   function getFlakeHaloMat() {
@@ -3308,7 +3411,7 @@
       lookUp: false, lookUpK: 0, camPitch: 0, inflatables: [], icicleDrops: null, spotRings: [], spotGroup: null, spotArmed: {}, lastInfHum: 0, creekJumpGoal: null,
       cine: null, token: {}, card: null, armed: {}, t: 0, lastX: 0, lastZ: 0, stepD: 0, foot: 0, idleT: 0, breathT: 1.4, hintT: 0, lodT: 0, cullT: 0, cardK: 0,
       jumpY: 0, jumpVy: 0, groundY: 0, coyote: 0, jumpBuf: 0, landSquash: 0, grounded: true, rampCd: 0,
-      santa: null, gifts: [], giftRig: null, flySeed: 0, asking: null, santaWait: null, outside: 0, planT: 0, doorTell: 0, lookAuto: 0, giftSparkT: 0, mapGiftsOld: false,
+      santa: null, gifts: [], giftRig: null, flySeed: 0, asking: null, santaWait: null, outside: 0, doorTell: 0, giftHold: 0, sayNext: null, askEnd: null, sled: null, warm: 0, warmT: 0, lookAuto: 0, giftSparkT: 0, mapGiftsOld: false,
       busy: false, intro: false, walked: false, fakeT: null, snowAngel: null, squall: null, surface: "snow", lastFire: 0, lastJingle: 0, lastJinglePat: null,
       live() { return st === s && !s.cine && !s.busy && $("townMap").hidden; }
     };
@@ -4965,13 +5068,13 @@
       s.kid.goal = null;
       return true;
     },
-    santa(o) { if (!st) return false; skipIntro(); startFlyby(st, Object.assign({ seed: U.randi(1, 1e9) }, o)); return true; },
+    santa(o) { if (!st) return false; skipIntro(); return startFlyby(Object.assign({ seed: U.randi(1, 1e9) }, o)); },
     flybyPlan: (seed) => { const p = flybyPlan(seed); return { spots: p.spots, secs: p.secs, limit: SANTA_WALK_SECS, dur: p.dur, drops: p.drops }; },
     giftSpotOk: (x, z) => giftSpotOk(ci(x), cj(z)),
     santaState() {
-      const s = st; if (!s) return null; const c = E.worldClock, x = santaRec();
-      return { play: c.play, santaAt: c.santaAt, n: x.n, door: x.door, orn: x.orn, fly: x.fly && { seed: x.fly.seed, at: x.fly.at }, took: !!x.fly && x.took === x.fly.seed, sleigh: s.santa ? (s.santa.plane ? "plane" : "santa") : null,
-        gifts: s.gifts.filter((g) => !g.gone).map((g) => ({ key: g.key, x: g.x, z: g.z, landed: g.landed })), asking: s.asking, lookUpK: s.lookUpK };
+      const s = st; if (!s) return null; const x = santaRec();
+      return { day: x.day, p: x.p, t: x.t, due: x.due, last: x.last, n: x.n, door: x.door, orn: x.orn, fly: x.fly && { seed: x.fly.seed, at: x.fly.at }, took: !!x.fly && x.took === x.fly.seed, sleigh: s.santa ? (s.santa.plane ? "plane" : "santa") : null,
+        gifts: s.gifts.filter((g) => !g.gone).map((g) => ({ key: g.key, x: g.x, z: g.z, landed: g.landed })), asking: s.asking, lookUpK: s.lookUpK, planned: !!santaPlan && santaPlan.seed === nextSeed(), outside: s.outside, wait: s.santaWait };
     },
     squall() { if (!st) return false; skipIntro(); startSquall(st); return true; },
     endSquall() { if (!st || !st.squall) return false; endSquall(st); return true; },
