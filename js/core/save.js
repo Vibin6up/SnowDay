@@ -674,6 +674,7 @@
   function store(text) {
     try { localStorage.setItem(KEY, text); return; } catch (e) {
       const bak = localStorage.getItem(BAK_KEY); if (!bak) throw e;
+      localStorage.setItem(BAK_KEY, bak);   // throws when the browser refuses every write: then keep the copy, it could not be put back
       localStorage.removeItem(BAK_KEY);
       try { localStorage.setItem(KEY, text); } catch (e2) { try { localStorage.setItem(BAK_KEY, bak); } catch (e3) {} throw e2; }
     }
