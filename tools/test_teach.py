@@ -56,6 +56,10 @@ def person(who, name, role="student", approval=None):
         (LEFT(MD5('{who}'), 12), 'seed-p12-{who}', '{role}', '{'question' if adult else 'domain'}', '{approval or ('pending' if adult else 'none')}',
          {f"'{who}@school.example'" if adult else 'NULL'}, 'school.example', '{name}', UTC_TIMESTAMP());""")
 
+def no_tour():
+    """The guided tour opens by itself on an adult's first visit (tools/test_tour.py). Here everybody has seen it."""
+    sql("INSERT IGNORE INTO staff_tour (user_id, chapter, seen_at) SELECT id, 'offered', UTC_TIMESTAMP() FROM users WHERE role <> 'student';")
+
 def web_stop():
     os.killpg(state()["web_pid"], signal.SIGTERM); time.sleep(1)
 def web_start(): dev("up")
@@ -67,7 +71,7 @@ FIND = """(function(t,n){var d=[].slice.call(document.querySelectorAll('dialog[o
  var h=all.filter(function(e){return x(e)===t});if(!h.length)h=all.filter(function(e){return x(e).indexOf(t)===0});if(!h.length)h=all.filter(function(e){return x(e).indexOf(t)>=0});return h[n||0]||null})"""
 
 class Page(shot.Browser):
-    clicks = 0
+    clicks, first_visit = 0, False
     def __init__(self, w=1366, h=768, path="/teach/", **more):
         super().__init__({"w": w, "h": h, "url": SITE + path, "outDir": OUT, "args": ["--lang=en-US"], **more})
     def note_urls(self):
@@ -107,6 +111,7 @@ class Page(shot.Browser):
         self.click(x, y); self.clicks += 1; time.sleep(.15)
     def chosen(self, group): return self.ev(f"(function(){{var e=document.querySelector('[role=radiogroup][aria-label={json.dumps(group)}] .on');return e&&e.textContent.trim()}})()")
     def sign_in(self, who):
+        if not self.first_visit: no_tour()
         self.wait("document.querySelector('.test-in')"); self.fill("Test account", who); self.press("Sign in")
     def restart(self, who=None, path="/teach/"):
         self.note_urls(); self.cdp("Network.clearBrowserCookies"); self.ev("localStorage.clear()")
@@ -531,7 +536,7 @@ def main():
     if any(w not in PARTS for w in want): sys.exit(__doc__)
     os.makedirs(OUT, exist_ok=True)
     subprocess.run(["php", os.path.join(ROOT, "server/bin/flags.php"), "accounts_mode", "optional"], env=dict(os.environ, SNOWDAY_CONFIG=os.path.join(HOME, "config.php")), check=True, stdout=subprocess.DEVNULL)
-    clean(); atexit.register(clean)
+    clean(); atexit.register(clean); no_tour()
     for w in want:
         try: PARTS[w]()
         except Exception as e: ok(False, f"{w} stopped: {type(e).__name__}: {e}")

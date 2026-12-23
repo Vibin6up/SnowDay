@@ -1,6 +1,6 @@
 /* What the page knows, in memory only: nothing about students is ever put in the browser's storage. */
 import { useEffect, useState } from "./vendor/hooks.js";
-import { createApi, pickBackend } from "./backend.js";
+import { createApi, isTour, pickBackend } from "./backend.js";
 
 const EMPTY = {
   me: null, standing: null, classes: null,     // classes: the reply of GET /teacher/classes
@@ -88,7 +88,7 @@ if (tabs) tabs.onmessage = ({ data }) => { if (!S.me) return; if (data === "out"
 document.addEventListener("visibilitychange", () => { if (!document.hidden) look(); });
 
 // ---------- names on a projector ----------
-const remember = () => { try { localStorage.setItem(PREF, JSON.stringify({ hide: S.hide })); } catch { /* storage switched off */ } };
+const remember = () => { if (!isTour) try { localStorage.setItem(PREF, JSON.stringify({ hide: S.hide })); } catch { /* storage switched off */ } };
 /** Covers every name. "Show big" stays up: it never holds one, and it stands on the board while children join. Other windows, menus, the private panels and half-typed boxes all close, because any of them may hold one. */
 export function hideNames(idle = false) {
   dropToasts();
@@ -105,7 +105,7 @@ export async function showNames() {
   set({ hide: false, idle: false });
   remember();
 }
-try { S.hide = JSON.parse(localStorage.getItem(PREF) || "{}").hide === true; } catch { /* nothing kept */ }
+if (!isTour) try { S.hide = JSON.parse(localStorage.getItem(PREF) || "{}").hide === true; } catch { /* nothing kept */ }
 
 /** The name to show, or "Student 4" while names are hidden. The number stays the same while the page is open. */
 export function nameOf(s) {

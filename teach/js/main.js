@@ -1,6 +1,8 @@
 /* The dashboard starts here: who is it, and which screen do they get. */
 import { render } from "./vendor/preact.js";
-import { api, connect, set, useS } from "./state.js";
+import { useEffect } from "./vendor/hooks.js";
+import { isSample } from "./backend.js";
+import { S, api, connect, set, useS } from "./state.js";
 import { Icon, Loading, Safe, Toasts, Trouble, Welcome, html, lazy } from "./ui.js";
 
 // Each screen is fetched when it is first shown, so that the page opens fast.
@@ -22,8 +24,14 @@ async function boot() {
   } catch (e) { set({ screen: "lost", lost: e }); }
 }
 
+/** The guided tour opens by itself on an adult's first visit. It is marked as shown before it opens, so it can never come back by itself; without that mark it waits for the next visit. */
+async function firstVisit(id) {
+  try { if (!(await api.tour("GET")).offered && (await api.tour("PUT", {})).offered && S.me && S.me.user.id === id) location.assign("?tour=start"); } catch { /* another time */ }
+}
+
 function App() {
-  const s = useS();
+  const s = useS(), me = s.me && s.me.user;
+  useEffect(() => { if (me && me.role !== "student" && !isSample) firstVisit(me.id); }, [me && me.id]);
   if (s.screen === "loading") return html`<${Welcome}><${Loading} what="Opening Snow Day" /></${Welcome}>`;
   if (s.screen === "lost") return html`<${Welcome}><${Trouble} error=${s.lost} retry=${boot} /></${Welcome}>`;
   if (s.screen === "off") return html`<${Welcome}><h1>Not open yet</h1><p class="lead">Teacher accounts are not switched on yet. The game is ready to play.</p><div class="choices"><a class="btn main tall" href="/"><${Icon} n="play" />Go to the game</a></div></${Welcome}>`;

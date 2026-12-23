@@ -1,5 +1,5 @@
 /* The guided tour: the light on one control, and the card beside it. Fetched with the tour (kit.js). */
-[data-tour]{ scroll-margin:120px 0 24px; }
+.tour-top{ display:flex; align-items:center; justify-content:space-between; gap:var(--s3); }
 .tour-shade,.tour-cover,.tour-ring{ position:fixed; z-index:30; } .tour-shade{ inset:0; }
 .tour-ring{ pointer-events:none; border-radius:var(--r2); box-shadow:0 0 0 3px var(--sun),0 0 0 200vmax rgba(16,28,64,.62); } .tour-ring.dark{ box-shadow:0 0 0 200vmax rgba(16,28,64,.62); }
 .tour-ring.act{ animation:tour-glow 1.6s ease-in-out infinite; } @keyframes tour-glow{ 50%{ box-shadow:0 0 0 7px var(--sun),0 0 0 200vmax rgba(16,28,64,.62); } }
@@ -9,5 +9,10 @@
 .tour-bar{ position:fixed; left:50%; bottom:var(--s3); transform:translateX(-50%); z-index:6; display:flex; align-items:center; gap:var(--s3); width:max-content; max-width:calc(100vw - 16px); padding:8px 10px 8px 20px; border-radius:var(--r3); background:var(--night); color:#fff; box-shadow:var(--floating); } .tour-bar .btn{ color:var(--ink); } .tour-bar :focus-visible{ outline-color:var(--sun); }
 .tour-list{ margin-top:var(--s3); } .tour-list li{ display:flex; align-items:center; gap:var(--s3); padding:var(--s3) 0; border-top:1px solid var(--line); } .tour-list li>div{ flex:1; min-width:0; } .tour-list small{ display:block; font-size:14px; color:var(--ink-soft); }
 .tour-num{ display:grid; place-items:center; width:32px; height:32px; flex:none; border-radius:50%; background:var(--ice); font-weight:700; } .tour-num.done{ background:var(--go); color:#fff; }
+.tour-card .tour-top .link{ min-height:40px; flex:none; font-size:14px; font-weight:400; }
+/* Where the usual card does not fit (a zoomed page, a low window): over the whole width, the buttons beside the words. */
+.tour-card.low{ width:calc(100vw - 16px); padding:var(--s1) var(--s4) var(--s2); font-size:14px; line-height:1.35; } .tour-card.low h2{ font-size:17px; margin:0 0 2px; } .tour-card.low .tour-act{ margin-top:2px; padding:2px 10px; } .tour-card.low .row{ margin-top:var(--s1); }
+@media (min-width:560px){ .tour-card.low{ display:grid; grid-template-columns:1fr auto; column-gap:var(--s4); } .tour-card.low>.tour-top{ grid-column:1/-1; } .tour-card.low>h2,.tour-card.low>#tour-text{ grid-column:1; } .tour-card.low>.row{ grid-column:2; grid-row:2/4; align-self:end; } }
+@media (max-height:700px),(max-width:700px){ .touring .strip{ position:static; } } @media (max-height:480px){ .touring .top{ position:static; } }
 @media (max-width:700px){ .tour-card{ padding:var(--s3) var(--s4); font-size:15px; } .tour-bar p{ display:none; } .tour-bar{ padding:8px; } .tour-list li{ flex-wrap:wrap; } .tour-list li>div{ flex-basis:70%; } }
 @media (forced-colors:active){ .tour-ring{ outline:4px solid Highlight; } .tour-card,.tour-bar{ border:2px solid; } }
