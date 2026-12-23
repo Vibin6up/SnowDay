@@ -1,0 +1,51 @@
+{
+ "about": "Made by tools/export_once.py from js/core/town.js and server/catalog.json. Never edit by hand.",
+ "day": {
+  "flake1": {
+   "coins": 1
+  },
+  "flake2": {
+   "coins": 1
+  },
+  "flake3": {
+   "coins": 1
+  }
+ },
+ "ever": {
+  "ach:ans_10": {},
+  "ach:cocoa_pro": {},
+  "ach:creek_jump": {},
+  "ach:custom_outfit": {},
+  "ach:first_board": {},
+  "ach:first_coin": {},
+  "ach:first_emote": {},
+  "ach:first_ski": {},
+  "ach:fishing_bonus": {},
+  "ach:pet_animal": {},
+  "ach:pet_rudolph": {},
+  "ach:refresher_hero": {},
+  "ach:santa_gift": {},
+  "ach:save_jingle": {},
+  "ach:snowball_master": {},
+  "ach:snowman_art": {},
+  "ach:streak_10": {},
+  "ach:stunt_ramp": {},
+  "ach:top_stars_3": {},
+  "ach:yard_deco": {},
+  "reward:games": {
+   "item": "jacket:aurora_cape"
+  },
+  "reward:northpole": {
+   "item": "porch:yard:gold_snowglobe"
+  },
+  "reward:scholar": {
+   "item": "pack:galaxy_pack"
+  },
+  "reward:starter": {
+   "item": "hat:aurora_crown"
+  },
+  "reward:trails": {
+   "item": "emote:frostcomet"
+  }
+ }
+}

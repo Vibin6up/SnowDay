@@ -1,0 +1,157 @@
+{
+ "about": "Made by tools/export_payouts.py from tests/payouts.json. Never edit by hand.",
+ "games": {
+  "bakery": {
+   "answers": [
+    2,
+    2,
+    3,
+    3,
+    3
+   ],
+   "ones": [
+    0,
+    0
+   ],
+   "finish": [
+    0,
+    0
+   ]
+  },
+  "cocoa": {
+   "answers": {
+    "count": [
+     8,
+     8
+    ],
+    "each": [
+     2,
+     8
+    ],
+    "total": [
+     22,
+     60
+    ]
+   },
+   "ones": [
+    0,
+    0
+   ],
+   "finish": [
+    0,
+    0
+   ]
+  },
+  "delivery": {
+   "answers": [
+    3,
+    3,
+    4,
+    4,
+    4
+   ],
+   "ones": [
+    0,
+    12
+   ],
+   "finish": [
+    0,
+    0
+   ]
+  },
+  "fishing": {
+   "answers": {
+    "count": [
+     6,
+     8
+    ],
+    "each": [
+     2,
+     4
+    ],
+    "total": [
+     16,
+     24
+    ]
+   },
+   "ones": [
+    0,
+    0
+   ],
+   "finish": [
+    0,
+    0
+   ]
+  },
+  "skating": {
+   "answers": [
+    2,
+    2,
+    3,
+    3,
+    3,
+    3
+   ],
+   "ones": [
+    0,
+    8
+   ],
+   "finish": [
+    0,
+    0
+   ]
+  },
+  "sled": {
+   "answers": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "ones": [
+    0,
+    15
+   ],
+   "finish": [
+    0,
+    0
+   ]
+  },
+  "snowball": {
+   "answers": [],
+   "ones": [
+    0,
+    30
+   ],
+   "finish": [
+    10,
+    60
+   ]
+  },
+  "snowman": {
+   "answers": [],
+   "ones": [
+    0,
+    0
+   ],
+   "finish": [
+    10,
+    12
+   ]
+  },
+  "studio": {
+   "answers": [
+    8
+   ],
+   "ones": [
+    0,
+    0
+   ],
+   "finish": [
+    4,
+    4
+   ]
+  }
+ }
+}

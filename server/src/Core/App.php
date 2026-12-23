@@ -100,7 +100,7 @@ final class App
             if (!$request->isSameOrigin($this->config->origins)) {
                 throw ApiError::of('forbidden');
             }
-            $body = $request->json($route->maxBody);
+            $body = $request->json($route->maxBody, $route->mendText);
         }
         if (!$route->duringMaintenance && $this->flags->get('maintenance')) {
             throw ApiError::of('maintenance', 60);

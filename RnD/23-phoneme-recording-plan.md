@@ -244,3 +244,31 @@ Everything else (microphone technique, room treatment, coaching on individual so
 **Afterwards:** the files go to the build PC folder named in section 8. They must not be uploaded to the public
 GitHub project or to any other public place.
 
+---
+
+## 12. Added 12-23: what the cutting tool needs from the recording
+
+The tool that cuts the long recordings into clips was built and tried on computer-made test sound (never yet on a real
+voice). Its trials say these five habits matter most:
+
+1. **Leave about 5 seconds of silence between items**, and about 2 seconds between the takes inside one item. This
+   matters most: with short gaps one cough made a whole part "not sure"; with long gaps only that one item was.
+2. **Say the item code in one breath** ("A thirteen"). A pause longer than half a second inside the code splits it.
+3. **After a mistake say "again"**, then repeat the whole item from its code.
+4. **Stay silent for 2 seconds at the start and at the end of every file.**
+5. **Test recording first (10 to 15 seconds):** 5 seconds of silence, then a sharp "BAT!", then a soft "fff" and "sss".
+   Run the set-up check on it before recording everything.
+
+No clap or marker is needed (it would count as an extra sound).
+
+Commands (run from the game's folder on the PC that has the project, once the tool is merged):
+
+- Set-up check on the test recording: `python3 tools/audio/cut_clips.py --check /path/to/test.wav`
+- Cut everything in the inbox folder: `python3 tools/audio/cut_clips.py`
+- Listen: double-click `review.html` in the `cut` folder inside the inbox, mark OK / redo, press "Save my marks"
+- Apply the marks: `python3 tools/audio/cut_clips.py --marks ~/Downloads/marks.json` (it prints a short redo sheet)
+
+What the tool cannot judge: whether a sound is the RIGHT sound (only ears can; it only warns when a clip is much longer
+or buzzier than the others, which can mean "buh" instead of /b/). Very soft sounds (f, th, p) may stay a little quieter
+than the rest so room noise is not turned up; the report names them. Export as WAV (not MP3).
+
