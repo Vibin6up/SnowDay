@@ -227,6 +227,11 @@
   #sdBakeryLayer .bk-groups{grid-template-columns:1fr;gap:6px}
   #sdBakeryLayer .bk-sc-box{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 }
+/* fingers: nothing under 44 px (js/core/phone.js, tools/test_touch.py) */
+@media (any-pointer:coarse){
+  #sdBakeryLayer .bk-mini-btn,#sdBakeryLayer .bk-box-btn,#sdBakeryLayer .bk-shape,#sdBakeryLayer .bk-top{min-height:46px}
+  #sdBakeryLayer .bk-frost{width:46px;height:46px}
+}
 /* a phone on its side: the buttons stay in one row on top, the choices scroll under them, the cookie stays in sight above */
 @media (max-height:480px){
   #sdBakeryLayer .bk-bar{max-height:56vh;bottom:calc(env(safe-area-inset-bottom,0px) + 6px);gap:6px;padding:6px 10px 8px;border-radius:20px}
@@ -239,6 +244,7 @@
   #sdBakeryLayer .bk-frost{width:44px;height:44px}
   #sdBakeryLayer .bk-shape,#sdBakeryLayer .bk-top{min-height:44px}
 }
+@media (max-height:480px),(max-width:520px){ .banner.show ~ #sdBakeryLayer .bk-tray-hint{opacity:0} }   /* no room for both */
 @media (prefers-reduced-motion:reduce){
   #sdBakeryLayer .bk-bar,#sdBakeryLayer .bk-sc-card,.bk-fly,.bk-pop{transition:opacity .15s}
   #sdBakeryLayer .bk-tray-hint.show,#sdBakeryLayer .bk-frost.pulse{animation:none}
@@ -1510,7 +1516,7 @@
       if (phase === "decorate" && hintEl.classList.contains("show")) {
         hintV.set(PLATE_POS[0], PLATE_POS[1] + 0.78, PLATE_POS[2]);
         E.toScreen(hintV, hintSp);
-        const hx = Math.round(hintSp.x), hy = Math.round(hintSp.y);
+        const hx = Math.round(hintSp.x), hy = Math.min(Math.round(hintSp.y), window.innerHeight - barEl.offsetHeight - 42);   // never behind the buttons
         if (hx !== lastHintX || hy !== lastHintY) {
           lastHintX = hx; lastHintY = hy;
           hintEl.style.left = hx + "px";

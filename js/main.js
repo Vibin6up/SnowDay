@@ -98,11 +98,11 @@
   E.onUpdate((dt) => {
     const now = performance.now(), gone = (now - lastT) / 1000, real = Math.min(0.05, gone); lastT = now;
     // Play time: town, lodge, closet and games, with question cards (they pause the game) but not other pauses.
-    if (mode !== "title" && mode !== "create" && (!E.paused || SD.Q.isOpen())) {
+    if (mode !== "title" && mode !== "create" && !E.held && (!E.paused || SD.Q.isOpen())) {
       const add = Math.min(0.5, gone);
       E.tickWorldClock(add); if ((clockSaveT += add) >= CLOCK_SAVE_SECS) saveClock();
     }
-    if (kid) kid.update(E.paused && SD.Q.isOpen() && !kid.goal ? real : dt);
+    if (kid) kid.update(E.paused && SD.Q.isOpen() && !kid.goal && !E.held ? real : dt);
     if (mode === "hub" || mode === "lodge") {
       const limit = +(SD.save.settings && SD.save.settings.roamLimit || 0);
       const blindMode = !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
@@ -379,7 +379,14 @@
     else openCloset(startTab);
   }
   /** at: a game id = come back at that game's entrance; "home" = by the front gate, no door scene; nothing = leave the front door. */
+  let askedToKeep = false;
+  /** Safari deletes what a page saved after 7 days without a visit, unless the page asked to keep it. Firefox would show a question: not there. */
+  function askToKeep() {
+    if (askedToKeep || !navigator.storage || !navigator.storage.persist || /firefox/i.test(navigator.userAgent)) return;
+    askedToKeep = true; try { navigator.storage.persist().catch(() => {}); } catch (e) {}
+  }
   async function enterHub(p, noFade, at) {
+    askToKeep();
     if (mode === "title" || mode === "create") { E.worldClock = SD.save.clockOf(p, true); boostAt = E.worldClock.play; }
     if (mode === "title") { titlePendingGreet = false; if (A.hush) A.hush(); }
     A.unlock();
@@ -606,7 +613,8 @@
       }
     }
   }
-  window.addEventListener("pointerdown", onFirstGesture);
+  // on an iPad or iPhone a finger going down is not yet a "real" tap that may start sound: lifting it, or the click, is
+  ["pointerdown", "pointerup", "click"].forEach((t) => window.addEventListener(t, onFirstGesture));
   window.addEventListener("keydown", onFirstGesture);
 
   E.start();

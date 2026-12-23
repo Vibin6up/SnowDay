@@ -38,7 +38,7 @@
 }
 *,*::before,*::after{ box-sizing:inherit; }
 html,body{ height:100%; margin:0; overflow:hidden; background:linear-gradient(180deg,#4f9be6 0%,#a9d4f7 45%,#e4effb 100%); }
-body{ font-family:var(--read); color:var(--ink); -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; touch-action:none; }
+body{ font-family:var(--read); color:var(--ink); -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; -webkit-touch-callout:none; touch-action:none; }
 button{ font:inherit; color:inherit; cursor:pointer; touch-action:manipulation; }
 button:focus-visible{ outline:5px solid var(--sun); outline-offset:4px; }
 [hidden]{ display:none !important; }
@@ -97,7 +97,7 @@ button:focus-visible{ outline:5px solid var(--sun); outline-offset:4px; }
   animation:bob 4.5s ease-in-out infinite;
 }
 /* the letters themselves: snow white on top, icy blue below (same words, laid over the outline) */
-.logo::after{ content:"Snow Day" / ""; position:absolute; inset:0; padding:inherit; font-family:"Sniglet","Fredoka",sans-serif; font-weight:800; -webkit-text-stroke:0; text-shadow:none;
+.logo::after{ content:"Snow Day"; content:"Snow Day" / ""; position:absolute; inset:0; padding:inherit; font-family:"Sniglet","Fredoka",sans-serif; font-weight:800; -webkit-text-stroke:0; text-shadow:none;
   background:linear-gradient(180deg,#ffffff 0%,#ffffff 44%,#d6edff 56%,#8fcdfc 80%,#58a6ee 100%); -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent; }
 /* sparkles beside the logo */
 .logo::before{ content:""; position:absolute; z-index:-1; inset:-.1em -.55em; pointer-events:none; opacity:.95;
@@ -195,15 +195,36 @@ button:focus-visible{ outline:5px solid var(--sun); outline-offset:4px; }
 .chip.warn{ background:linear-gradient(180deg,#fff0f1,var(--red-2)); }
 .chip .lbl{ font-size:.6em; font-weight:400; font-family:var(--read); }
 #soundBtn{ position:fixed; z-index:35; top:calc(env(safe-area-inset-top,0px) + 14px); right:16px; }
-/* a phone held upright: the whole bar fits, and nothing lies under the sound button */
+/* Smaller boxes: always on a phone, and in a game whose boxes do not fit in one row (js/core/phone.js picks the step). */
+.hud-group:last-child{ flex:none; } .hud .chip{ white-space:nowrap; }
+.hud.hud-fit .hud-group,.hud.hud-fit .chip{ flex:none; }
+.hud.hud-s{ gap:6px; padding:0 66px 0 10px; } .hud.hud-s .hud-group{ gap:6px; }
+.hud.hud-s .icon-btn,.hud.hud-s ~ #soundBtn{ width:48px; height:48px; flex:none; } .hud.hud-s ~ #soundBtn{ right:10px; }
+.hud.hud-s .chip{ min-height:48px; gap:5px; padding:2px 10px 2px 5px; border-width:3px; font-size:17px; } .hud.hud-s .chip img{ width:34px; height:34px; } .hud.hud-s .chip .coin{ font-size:26px; }
+.hud.hud-xs #gameChips .lbl{ display:none; } .hud.hud-xs #nameChip{ width:48px; padding:0 4px; gap:0; font-size:0; }
+.hud.hud-2{ flex-wrap:wrap; row-gap:9px; } .hud.hud-2 #gameChips{ order:3; flex:1 1 100%; flex-wrap:wrap; justify-content:center; margin-right:-56px; } .hud.hud-2 #gameChips .chip{ min-height:40px; font-size:15px; }
+.hud.hud-2 #nameChip{ flex:0 1 auto; overflow:hidden; } .hud.hud-2 .hud-group:first-child{ flex:0 1 auto; min-width:0; }
+.hud.hud-s ~ .banner{ top:calc(env(safe-area-inset-top,0px) + 74px); } .hud.hud-2 ~ .banner{ top:calc(env(safe-area-inset-top,0px) + 122px); }
 @media (max-width:520px){
   .hud{ gap:6px; padding:0 66px 0 10px; } .hud-group{ gap:6px; min-width:0; }
   .hud .icon-btn,#soundBtn{ width:48px; height:48px; flex:none; } #soundBtn{ right:10px; }
   .hud .chip{ min-height:48px; gap:5px; padding:2px 10px 2px 5px; border-width:3px; font-size:17px; } .hud .chip img{ width:34px; height:34px; } .hud .chip .coin{ font-size:26px; }
   .banner{ width:max-content; }
-  .hud-group:first-child{ flex:0 1 auto; } .hud-group:last-child{ flex:none; } #nameChip{ flex:0 1 auto; min-width:0; overflow:hidden; white-space:nowrap; }
+  .hud-group:first-child{ flex:0 1 auto; } #nameChip{ flex:0 1 auto; min-width:0; overflow:hidden; }
   .hud .gs-pill{ width:48px; padding:0; justify-content:center; font-size:0; gap:0; } .gs-pill .gs-em{ font-size:24px; }
+  /* the question gets a line of its own: beside four buttons it broke into one letter a line */
+  .q-head{ flex-wrap:wrap; gap:8px 10px; } .q-head .q-title{ order:9; flex:1 1 100%; } .q-head .icon-btn{ width:50px; height:50px; } .q-count{ min-width:50px; height:50px; } #qHear{ margin-left:auto; }
 }
+/* a phone on its side: a low banner, and one low row of game buttons */
+@media (max-height:480px){ .banner{ width:max-content; max-width:92vw; padding:5px 18px; font-size:21px; } .banner-hear{ width:46px; height:46px; } .actions{ flex-wrap:nowrap; bottom:calc(env(safe-area-inset-bottom,0px) + 10px); gap:10px; } .actions .btn{ min-height:52px; padding:0 18px; font-size:18px; white-space:nowrap; } }
+
+/* "Turn your phone sideways" (js/core/phone.js) */
+#turnCard{ position:fixed; inset:0; z-index:85; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; padding:24px; text-align:center; background:linear-gradient(180deg,#bfe2ff,#eef7ff 70%,#fff); outline:none; touch-action:none; }
+#turnCard svg{ width:min(74vw,44vh); height:auto; fill:none; stroke:var(--ink); stroke-width:7; stroke-linecap:round; stroke-linejoin:round; }
+#turnCard .tn-up{ opacity:.38; } #turnCard .tn-side rect{ fill:#fff; } #turnCard .tn-side circle{ fill:var(--sun); stroke-width:5; } #turnCard .tn-side .tn-snow{ fill:#9ed1f7; stroke:none; } #turnCard .tn-arrow{ stroke:#d93a48; stroke-width:10; }
+#turnCard h2{ margin:0; font:700 clamp(28px,8.5vw,40px)/1.15 var(--display); }
+@media (prefers-reduced-motion:no-preference){ body:not(.a11y-calm) #turnCard .tn-arrow{ animation:tnArrow 1.5s ease-in-out infinite; } }
+@keyframes tnArrow{ 50%{ transform:translate(6px,6px); } }
 #soundBtn .s-off,.mix-mute .s-off{ display:none; }
 #soundBtn[aria-pressed="false"],.mix-mute[aria-pressed="false"]{ background:radial-gradient(circle at 50% 22%,#f4f6fa 0 38%,#dde2ea 100%); color:var(--miss); }
 #soundBtn[aria-pressed="false"] .s-on,.mix-mute[aria-pressed="false"] .s-on{ display:none; }
@@ -493,15 +514,8 @@ button:focus-visible{ outline:5px solid var(--sun); outline-offset:4px; }
 .shop-card .pet-var-dot{ width:13px; height:13px; }
 .pet-var-btn[aria-pressed="true"] .pet-var-dot{ box-shadow:0 0 0 2px #fff, 0 0 0 3.5px #2b6cb0, inset 0 0 0 1px rgba(24,38,76,.28); }
 .pet-meta-box{ display:flex; flex-direction:column; gap:5px; margin-top:5px; }
-.pet-name-in{
-  width:100%; min-width:0; min-height:32px; padding:4px 10px;
-  border:2px solid var(--ink); border-radius:999px; background:#fff;
-  font-family:var(--read); font-weight:600; font-size:13.5px; color:var(--ink);
-  box-shadow:inset 0 2px 0 rgba(143,190,240,.22); outline:none;
-  -webkit-user-select:text; user-select:text;
-}
-.pet-name-in::placeholder{ color:var(--ink-2); opacity:.7; font-weight:400; }
-.pet-name-in:focus{ border-color:#2b6cb0; box-shadow:0 0 0 3px var(--sun), inset 0 2px 0 rgba(143,190,240,.22); }
+.pet-name-btn{ min-height:44px; max-width:100%; padding:4px 14px; border:2.5px solid var(--ink); border-radius:999px; background:linear-gradient(180deg,#fffdf0,#ffe59a); box-shadow:0 3px 0 var(--ink), var(--hi); font:600 clamp(15px,1.1vw,17px)/1.1 var(--display); color:var(--ink); align-self:flex-start; overflow-wrap:anywhere; }
+.pet-name-btn:active{ transform:translateY(2px); box-shadow:0 1px 0 var(--ink); }
 .pet-gender-row{ display:flex; flex-wrap:wrap; gap:5px; }
 .shop-card .ride-price{ padding:2px 10px 2px 6px; font-size:clamp(15px,1.15vw,18px); }
 .shop-card .ride-price.is-money{ padding:2px 10px; }

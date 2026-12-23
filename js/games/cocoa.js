@@ -803,6 +803,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       if (bubTarget) {
         // the bubble's tail tip sits just above the customer's head; a bubble too tall for the room above grows up and to the
         // left (over the awning) instead of down over the heads in the line (R5 #4)
+        if (last.w !== window.innerWidth) { last.w = window.innerWidth; bubH = bubEl.offsetHeight; bubW = bubEl.offsetWidth; }   // the device was turned
         const p = bubTarget.root.position, s = toScr(p.x, BUB_HEAD, p.z);
         let x = s.x - 52, y = s.y - bubH - BUB_TAIL;
         if (y < BUB_TOP) { y = BUB_TOP; x = s.x - bubW + 52; }

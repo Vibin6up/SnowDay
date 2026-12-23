@@ -736,7 +736,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
         if (!cur.busy) rollStep(dt);
         const p = cur.holder.position; ballShadow.position.set(p.x, 0.02, p.z); ballShadow.scale.setScalar(cur.r * 0.95);
         if (!cur.moving && !kid.goal && !cur.busy) { const kp = kid.root.position; kid.faceTo(Math.atan2(p.x - kp.x, p.z - kp.z)); }
-        if (hintEl.classList.contains("show")) { scr.set(p.x, p.y + cur.r * 0.2, p.z).project(E.camera); hintEl.style.left = ((scr.x + 1) / 2 * window.innerWidth).toFixed(0) + "px"; hintEl.style.top = ((1 - scr.y) / 2 * window.innerHeight).toFixed(0) + "px"; }
+        if (hintEl.classList.contains("show")) { scr.set(p.x, p.y + cur.r * 0.2, p.z).project(E.camera); hintEl.style.left = ((scr.x + 1) / 2 * window.innerWidth).toFixed(0) + "px"; hintEl.style.top = Math.min((1 - scr.y) / 2 * window.innerHeight, window.innerHeight - hintEl.offsetHeight * 1.08 - 6).toFixed(0) + "px"; }
         ringT += dt;
         const below = under(), fit = fitOf(cur.r, below), fits = fit === 0 && !cur.busy;
         glow.visible = fits; if (fits) { glow.position.copy(p); glow.scale.setScalar(cur.r * 1.08); }
