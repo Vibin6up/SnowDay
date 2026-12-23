@@ -1,5 +1,13 @@
 # Who may do what: one row for every call
 
+**How to add your rows** (a new call, a new name in a reply, a new table):
+1. Run `SNOWDAY_DEV_NAME=<name> php server/tests/run.php`. Every `NO ROW` line prints a row to start from, every "names that no row lists" the names.
+2. New calls: put the rows into a file of your own here, `<area>.php`, which returns the list. `google_link.php` is an example with everything in it.
+3. A new table: one line in `server/bin/data/map.php`: `$mine(...)` when it has rows about a child (`$secret(...)` for keys), `$none('what it holds')` when not.
+   Something that must be removed after some time: a step in `server/bin/data/Nightly.php`, and its name in the list of `nightly_test.php`.
+4. A call every playing browser makes: add it to `STUDENT` or `TEACHER` in `server/tests/gate/load_test.py`.
+5. Run it again until it is clean. Change the row only if the server is right: ask of each name whether a child, or a projector, may show it.
+
 `refusal_test.php` reads every file here. A call of the server without a row fails the test, and so does a row whose call is
 gone. A package adds a file of its own (`<area>.php`), so two packages never change the same one. The failure prints a row to
 start from; think about it, do not just paste it: the row is the review.

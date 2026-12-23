@@ -156,10 +156,26 @@ jobs:
           path: test-results/dist-size.json
           retention-days: 30
 
+  release:
+    name: release tools, rehearsed on a make-believe host
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.3" # the host's
+          extensions: pdo_mysql, mbstring, openssl
+          coverage: none
+          tools: none
+      - run: python3 tools/test_release.py
+
   server:
     name: server on ${{ matrix.name }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20 # the tests take about 7 on a desktop computer
     # MySQL has not passed here yet: it reports and does not block. Remove "informational" once it has.
     continue-on-error: ${{ matrix.informational }}
     strategy:

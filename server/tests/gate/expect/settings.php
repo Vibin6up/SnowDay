@@ -14,7 +14,7 @@ foreach (require __DIR__ . '/../../../config/settings.php' as $key => $one) {
 $mine = array_diff($mine, ['settings.teacherGiftWeekMost', 'settings.studentGiftWeekMost']);
 
 return [
-    'GET /me/config' => ['for' => 'student', 'keys' => 'version settings ' . implode(' ', $mine) . ' settings.earnRate skills skills.math skills.math.[] skills.math.[].t skills.math.[].r
+    'GET /me/config' => ['for' => 'student', 'keys' => 'version qs qs.math qs.ela settings ' . implode(' ', $mine) . ' settings.earnRate skills skills.math skills.math.[] skills.math.[].t skills.math.[].r
         skills.ela skills.ela.[] skills.ela.[].t skills.ela.[].r'],
     'GET /teacher/classes/{cid}/settings' => ['for' => 'class', 'keys' => $class],
     'PATCH /teacher/classes/{cid}/settings' => ['for' => 'class, not a viewer', 'body' => ['set' => ['qCount' => 4]],

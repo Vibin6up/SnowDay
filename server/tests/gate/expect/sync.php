@@ -16,7 +16,7 @@ $batch = fn (World $w, string $caller): array => ['body' => ['account' => World:
 return [
     'POST /sync' => ['for' => 'signed in', 'body' => $batch, 'own' => 'account client_time build config_version events sections', 'but' => $waits,
         'keys' => "$common next_sync_s results results.[] " . $list('results.[]', 'id r code was retry_after flags flags.[]') . " sections$sections
-            config config.version config.settings config.settings.* config.skills config.skills.*"],
+            config config.version config.qs config.qs.math config.qs.ela config.settings config.settings.* config.skills config.skills.*"],
     'GET /me/save' => ['for' => 'signed in', 'but' => $waits, 'keys' => "$common sections$sections games games.*"],
     'GET /teacher/classes/{cid}/live' => ['for' => 'class', 'projector' => true, 'has' => ['student', 'pictures_a'],
         'keys' => 'server_time day students students.[] ' . $list('students.[]', 'id here_now place game questions_today coins last_seen')],

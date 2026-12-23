@@ -1,5 +1,5 @@
 <?php
-/* Puts the game's skills and their standard codes (server/catalog.json) into the database. Part of every deploy, after the
+/* Puts the game's skills and their standard codes (server/catalog.json, and config/k_skills.php for level K) into the database. Part of every deploy, after the
    migrations; "seed.php" does it for a local copy. Can be run any number of times. Nothing is removed: a skill the game
    no longer has is marked "retired", because old answers still point at it.
    Usage: php server/bin/load_skills.php [--dry-run] */
@@ -12,7 +12,8 @@ sd_cli(function (): void {
     [$words, $on] = sd_args(['dry-run'], [], 'Usage: load_skills.php [--dry-run]');
     $words === [] || throw new RuntimeException('Usage: load_skills.php [--dry-run]');
     [, $db] = sd_open();
-    $catalog = json_decode((string) file_get_contents(__DIR__ . '/../catalog.json'), true, 32, JSON_THROW_ON_ERROR);
+    // With level K, as seed.php and the settings have them.
+    $catalog = SnowDay\Settings\SkillList::withK(json_decode((string) file_get_contents(__DIR__ . '/../catalog.json'), true, 32, JSON_THROW_ON_ERROR));
     $write = function (Db $db) use ($catalog, $on): array {
         $n = ['new' => 0, 'changed' => 0, 'retired' => 0, 'codes_written' => 0];
         $have = array_column($db->all('SELECT * FROM skills FOR UPDATE'), null, 'skill_id');
