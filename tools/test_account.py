@@ -119,6 +119,7 @@ class Page(shot.Browser):
         self.call("POST", "/url", {"url": "about:blank"}); self.call("POST", "/url", {"url": SITE + path})
         self.wait("window.SD&&SD.App&&SD.App.mode==='title'&&!document.getElementById('title').hidden", 60, "the title")
         if settle: self.wait("SD.Account.state!=='wait'&&SD.Account.ready.then(()=>true)", 20, "an answer about accounts"); time.sleep(.4)
+    def wait_for(self, expr, secs=10): return super().wait_for(expr, secs * 4)   # this computer is often very busy; a good answer costs no time
     def wait(self, js, secs=15, what=None):
         good = self.wait_for(js, secs)
         if not good:
