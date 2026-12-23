@@ -12,6 +12,7 @@
    home     it is changed at another address, which also checks it; here it is only named, so that nobody makes a second one
    flag     one value for the whole site, kept in Core/Flags.php, which also knows what is allowed. Only the owner sees and changes it
    removed  an old setting of the game that has no successor
+   names    words for values that need one in a message: the question level K is stored as 0
    Names with an underscore are columns of class_settings / student_settings. The others keep the name the game uses. */
 declare(strict_types=1);
 
@@ -28,14 +29,15 @@ $home = fn (string $label, string $where, array $scope, string $who): array => [
 $gone = fn (string $why): array => ['label' => $why, 'type' => 'removed', 'scope' => [], 'who' => 'nobody', 'group' => 'removed', 'removed' => $why];
 
 $both = ['class', 'child'];
+$level = ['browser' => false, 'names' => [0 => '0 (K)']];       // K, below grade 1 (D85): spoken questions with pictures
 $classPage = 'PATCH /teacher/classes/{cid}';
 $support = ['support' => true];
 
 return [
     // Three grades that have nothing to do with each other (D60). Without a class: users.self_grade and frozen_q_*.
     'appearance_grade' => $oneOf('Looks like', [1, 2, 3, 4, 5], null, $both, 'questions'),
-    'q_grade_math' => $oneOf('Math questions', [1, 2, 3, 4, 5], null, $both, 'questions', ['browser' => false]),
-    'q_grade_ela' => $oneOf('Reading questions', [1, 2, 3, 4, 5], null, $both, 'questions', ['browser' => false]),
+    'q_grade_math' => $oneOf('Math questions', [0, 1, 2, 3, 4, 5], null, $both, 'questions', $level),
+    'q_grade_ela' => $oneOf('Reading questions', [0, 1, 2, 3, 4, 5], null, $both, 'questions', $level),
     'subject_mode' => $oneOf('Subjects', ['both', 'math', 'ela'], 'both', $both, 'questions', ['browser' => false]),
     'standards_version' => $oneOf('Standards', ['IN-2023'], 'IN-2023', ['class'], 'questions', ['who' => 'owner', 'browser' => false]),     // D5
     'qCount' => $oneOf('Questions in a break', [3, 4, 5], 5, $both, 'questions'),
@@ -50,11 +52,13 @@ return [
     'currencyMode' => $oneOf('Coins shown as', ['auto', 'small', 'big', 'dollars'], 'auto', ['class'], 'play'),
     'timeOfDay' => $oneOf('Time of day', ['cycle', 'morning', 'midday', 'afternoon', 'twilight'], 'cycle', ['class'], 'play'),     // one sky for the class
     'santa' => $yesNo('Santa visits', true, ['class'], 'play'),                                       // D51
+    'firstRunTutorial' => $yesNo('Show the first-time tour to new students', true, ['class'], 'play'),     // D84, D97
 
     'readAloud' => $yesNo('Read questions aloud', true, $both, 'reading'),
     'readChoices' => $yesNo('Read the choices too', true, $both, 'reading'),
     'speechRate' => $oneOf('Reading speed', [0.8, 0.93, 1.05], 0.93, $both, 'reading'),               // the child may change it for the session (D63)
     'quietStart' => $yesNo('Quiet class: start muted', false, ['class'], 'reading'),
+    'questionVoice' => $oneOf('Spoken questions: play by themselves (auto) or wait for a tap (tap)', ['auto', 'tap'], 'auto', $both, 'reading'),     // D105
     'voiceAnswers' => $yesNo('Microphone answers allowed', true, ['class'], 'reading', ['browser' => false]),     // D57: off beats a child's own "voice"
 
     // Accommodations. Four of them also make sense for a whole class.

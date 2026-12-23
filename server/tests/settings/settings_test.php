@@ -30,6 +30,13 @@ $grades = fn (array $r) => [$v($r, 'appearance_grade'), $v($r, 'q_grade_ela'), $
 $fields = fn (array $r) => [$r['status'], array_keys($r['json']['error']['fields'] ?? [])];
 // The game's side of the bargain, built from the catalogue and not with the server's own code: token => "skill id:grade".
 $game = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/catalog.json'), true);
+// The ten K skills of the game, written out here on purpose. K is a letter in the token.
+$kSkills = ['m0_count' => 'K.NS.3', 'm0_number' => 'K.NS.2', 'm0_next' => 'K.NS.1', 'm0_compare' => 'K.NS.5', 'm0_shapes' => 'K.G.1', 'm0_add' => 'K.CA.1', 'm0_sub' => 'K.CA.1',
+    'e0_letters' => 'K.RF.3', 'e0_first' => 'K.RF.6', 'e0_sounds' => 'K.RF.7'];
+foreach ($kSkills as $id => $code) {
+    $game['skills'][] = ['id' => $id];
+    $game['skill_standards'][] = ['skill_id' => $id, 'question_grade' => 'K'];
+}
 $table = [];
 foreach ($game['skill_standards'] as $row) {
     $h = 0x811c9dc5;
@@ -70,7 +77,7 @@ same($before, $config('leo'), "a classmate's config is the same as before");
 echo "- what the child's browser gets\n";
 $mine = $kids['maya']->call('GET', '/me/config');
 $c = $mine['json'];
-same(['version', 'settings', 'skills'], array_keys($c), 'three parts');
+same(['version', 'settings', 'qs', 'skills'], array_keys($c), 'four parts');
 same([$asked('math', 4), $asked('ela', 2)], [$ids($c, 'math'), $ids($c, 'ela')], 'the grade 4 math skills and the grade 2 reading skills');
 same(5, $c['settings']['appearance_grade'], 'the looks-like grade, for size and coins');
 ok($silent($mine['text']), 'no skill id, question grade, level, standard code or source of a value', $mine['text']);
@@ -79,7 +86,7 @@ array_walk_recursive($c, function ($value, $key) use (&$keys): void {
     is_int($value) && $keys[$key] = true;
 });
 same(['appearance_grade', 'earnRate', 'fightRound', 'qCount', 'roamLimit', 'switchScan'], (function () use ($keys) { $k = array_keys($keys); sort($k); return $k; })(), 'every whole number in it is one of these');
-same([116, 'ab011015'], [count($table), array_search('m4_mult:4', $table, true)], 'the game\'s table: 116 pairs of a skill and a grade, no two alike');
+same([126, 'ab011015'], [count($table), array_search('m4_mult:4', $table, true)], 'the game\'s table: 126 pairs of a skill and a grade, no two alike');
 $at4 = array_unique(array_map(fn ($p) => substr($p, -1), array_keys($pairs($c, 'math'))));
 $at2 = array_unique(array_map(fn ($p) => substr($p, -1), array_keys($pairs($c, 'ela'))));
 same([['4'], ['2']], [array_values($at4), array_values($at2)], 'with it the game finds the right questions');
@@ -89,7 +96,7 @@ usort($sorted, strcmp(...));
 same([$sorted, [['t']]], [$tokens, array_values(array_unique(array_map(array_keys(...), $c['skills']['ela']), SORT_REGULAR))], 'in the order of the tokens, and nothing else about a skill');
 same([['id' => 'm4_mult', 'grade' => 4], null, null], [SkillList::fromToken('ab011015'), SkillList::fromToken('ab011016'), SkillList::fromToken('m4_mult')], 'the server finds the way back');
 same(['298707e5', '61847998', '7673e566'], array_column(Resolver::inOrder([['t' => '7673e566'], ['t' => '61847998', 'r' => 1], ['t' => '298707e5']]), 't'), 'tokens that look like numbers are sorted as text');
-$wrong = array_filter($table, fn ($pair, $token) => implode(':', SkillList::fromToken((string) $token) ?? []) !== $pair, ARRAY_FILTER_USE_BOTH);
+$wrong = array_filter($table, fn ($pair, $token) => preg_replace('/:0$/', ':K', implode(':', SkillList::fromToken((string) $token) ?? [])) !== $pair, ARRAY_FILTER_USE_BOTH);
 same([[], count($game['skill_standards'])], [$wrong, count($table)], 'from every token to exactly its own pair');
 $twins = ['t439599' => ['codes' => [1 => null]], 't622382' => ['codes' => [1 => null]]];
 try {
@@ -373,6 +380,54 @@ foreach ([[1, 1], [1, 5], [2, 4], [3, 3], [5, 1], [5, 5]] as [$ela, $math]) {
 $t->call('DELETE', $of('sam'), []);
 $t->call('PATCH', $at, ['skills' => ['m5_mult' => null, 'e5_tone' => null]]);
 
+echo "- the question level K (D85)\n";
+$code = fn (string $pair) => hash('fnv1a32', $pair);
+$level = fn (string $name) => $config($name)['qs'];
+same(['math' => $code('math:5'), 'ela' => $code('ela:5')], $level('sam'), 'the level of each subject travels as a code');
+$r = $t->call('PATCH', $of('sam'), ['set' => ['q_grade_math' => 0]]);
+same([200, [5, 5, 0], 5], [$r['status'], $grades($r), $r['json']['settings']['q_grade_math']['class_value']], 'math at K, which is 0; ELA and looks stay');
+$r = $kids['sam']->call('GET', '/me/config');
+$mathK = array_keys(array_filter($kSkills, fn ($id) => $id[0] === 'm', ARRAY_FILTER_USE_KEY));
+same([$mathK, $asked('ela', 5)], [$ids($r['json'], 'math'), $ids($r['json'], 'ela')], 'the seven K math skills and no other math; ELA as before');
+same(['math' => $code('math:K'), 'ela' => $code('ela:5')], $r['json']['qs'], 'and the code of "math:K"');
+ok($silent($r['text']) && !preg_match('/"K"|:0[,}\]]\s*"?(?:math|ela)/', $r['text']), 'nothing readable says K', $r['text']);
+$t->call('PATCH', $of('sam'), ['extra' => ['m3_area' => 3]]);
+same([true, $code('math:K')], [isset($pairs($config('sam'), 'math')['m3_area:3']), $level('sam')['math']], 'a skill added from grade 3 does not change the level');
+same([422, ['extra.m0_count']], $fields($t->call('PATCH', $of('leo'), ['extra' => ['m0_count' => 0]])), 'a K skill cannot be added to another level');
+$t->call('PATCH', $of('sam'), ['extra' => ['m3_area' => null], 'skills' => ['m0_add' => 'off', 'm0_count' => 'focus']]);
+same([false, 1, 0], [isset(($p = $pairs($config('sam'), 'math'))['m0_add:K']), $p['m0_count:K'], $p['m0_shapes:K']], 'off, focus and auto for K skills');
+$r = $t->call('PATCH', $at, ['skills' => ['m0_shapes' => 'off', 'e0_first' => 'focus']]);
+$row = array_column($r['json']['skills'], null, 'id');
+same([200, ['off', false, 'K.G.1', [0]], 'focus'], [$r['status'], [$row['m0_shapes']['rule'], $row['m0_shapes']['available'], $row['m0_shapes']['standard_code'], $row['m0_shapes']['grades']], $row['e0_first']['rule']],
+    'a grade 5 class can set its K skills too, and the teacher sees their codes');
+same([false, $plain], [isset($pairs($config('sam'), 'math')['m0_shapes:K']), $pairs($config('leo'), 'math')], 'that reaches the child at K, and nobody else');
+same([200, 200], [$t->call('PATCH', $at, ['skills' => ['m0_shapes' => 'auto', 'e0_first' => null]])['status'], $t->call('PATCH', $at, ['standards' => ['K.CA.1' => 'off']])['status']], 'on again; by standard');
+same('off', array_column($t->call('GET', $at)['json']['skills'], 'rule', 'id')['m0_sub'], 'K.CA.1 is adding and taking away');
+$t->call('PATCH', $at, ['standards' => ['K.CA.1' => null]]);
+same([422, 'all_skills_off'], said($t->call('PATCH', $of('sam'), ['skills' => array_fill_keys($mathK, 'off')])), 'not every K math skill off for a child at K');
+$r = $t->call('PATCH', $at, ['set' => ['q_grade_ela' => 0]]);
+same([200, 0, $code('ela:K')], [$r['status'], $v($r, 'q_grade_ela'), $level('leo')['ela']], 'a whole class can be at K');
+$t->call('PATCH', $at, ['set' => ['q_grade_ela' => 5]]);
+$r = $t->call('PATCH', $at, ['set' => ['appearance_grade' => 0, 'q_grade_math' => 'K', 'q_grade_ela' => 6]]);
+same([422, ['appearance_grade', 'q_grade_math', 'q_grade_ela']], $fields($r), 'nobody looks like K; the value is 0, not "K"; 6 is none');
+same('"q_grade_math" must be 0 (K), 1, 2, 3, 4 or 5.', $r['json']['error']['fields']['q_grade_math'], 'said in words');
+$t->call('DELETE', $of('sam'), []);
+// Once the game's own files are here, both sides must have the same ten.
+$js = dirname(__DIR__, 3) . '/js/skills/pictures.js';
+if (is_file($js)) {
+    preg_match_all('/\bid: "([me]0_\w+)".*?\bcode: "(K\.[A-Z]+\.\d+)"/', (string) file_get_contents($js), $m);
+    same($kSkills, array_combine($m[1], $m[2]), 'the ids and codes of js/skills/pictures.js');
+}
+
+echo "- the first-time tour and spoken questions\n";
+$c = $config('leo')['settings'];
+same([true, 'auto'], [$c['firstRunTutorial'], $c['questionVoice']], 'the tour is shown and questions speak by themselves, unless the teacher says otherwise');
+same(200, $t->call('PATCH', $at, ['set' => ['firstRunTutorial' => false, 'questionVoice' => 'tap']])['status'], 'both can be changed for a class');
+$t->call('PATCH', $of('ana'), ['set' => ['questionVoice' => 'auto']]);
+same([[false, 'tap'], [false, 'auto']], array_map(fn ($n) => [($c = $config($n)['settings'])['firstRunTutorial'], $c['questionVoice']], ['leo', 'ana']), 'and reach the game; one child can hear them at once');
+same([422, 422], [$t->call('PATCH', $of('ana'), ['set' => ['firstRunTutorial' => true]])['status'], $t->call('PATCH', $at, ['set' => ['questionVoice' => true]])['status']], 'the tour is for a whole class; the voice is one of two words');
+$t->call('PATCH', $at, ['set' => ['firstRunTutorial' => null, 'questionVoice' => null], 'clear_children' => true]);
+
 echo "- a skill the game does not have (any more)\n";
 $drop = function () use ($s): void {
     foreach (['class_skill_rules', 'student_skill_rules'] as $rules) {
@@ -457,6 +512,8 @@ $c = $config('new');
 $s->run("UPDATE users SET self_grade = 5, frozen_q_math = 3, frozen_q_ela = 1 WHERE google_sub = 'seed-tc-new'");
 $frozen = $config('new');
 same([5, $asked('math', 3), $asked('ela', 1)], [$frozen['settings']['appearance_grade'], $ids($frozen, 'math'), $ids($frozen, 'ela')], 'three frozen grades, each its own');
+$s->run("UPDATE users SET frozen_q_math = 0 WHERE google_sub = 'seed-tc-new'");
+same([$mathK, $code('math:K')], [$ids($config('new'), 'math'), $config('new')['qs']['math']], 'K stays too, after the class');
 same([2, $asked('math', 2), $asked('ela', 2)], [$c['settings']['appearance_grade'], $ids($c, 'math'), $ids($c, 'ela')], 'after the grade question: that grade for all three');
 
 echo "- the same moment, and an archived class\n";

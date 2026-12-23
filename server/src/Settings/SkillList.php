@@ -5,9 +5,14 @@ namespace SnowDay\Settings;
 
 use SnowDay\Core\Db;
 
-/** The game's skills and their standard codes, from server/catalog.json (exported from SD.Standards). */
+/**
+ * The game's skills and their standard codes, from server/catalog.json (exported from SD.Standards), and the ten of the question
+ * level "K" from server/config/k_skills.php. K is the number 0 wherever a question grade is kept.
+ */
 final class SkillList
 {
+    public const K = 0;
+
     /** @var array<string,array{id:string, grade:int}> token => the pair it stands for */
     private static array $pairs = [];
 
@@ -16,7 +21,7 @@ final class SkillList
     {
         static $list = null;
         if ($list === null) {
-            $file = json_decode((string) file_get_contents(__DIR__ . '/../../catalog.json'), true, 16, JSON_THROW_ON_ERROR);
+            $file = self::withK(json_decode((string) file_get_contents(__DIR__ . '/../../catalog.json'), true, 16, JSON_THROW_ON_ERROR));
             $list = [];
             foreach ($file['skills'] as $s) {
                 $list[$s['id']] = ['subject' => $s['subject'], 'name' => $s['name'], 'strand' => $s['strand'], 'codes' => []];
@@ -33,6 +38,24 @@ final class SkillList
         return $list;
     }
 
+    /** The catalogue with the ten K skills after its own, in the same form. */
+    public static function withK(array $catalog): array
+    {
+        $version = $catalog['skills'][0]['standards_version'];
+        foreach (require __DIR__ . '/../../config/k_skills.php' as [$id, $subject, $name, $strand, $code]) {
+            $catalog['skills'][] = ['id' => $id, 'subject' => $subject, 'name' => $name, 'standards_version' => $version, 'standard_code' => $code,
+                'strand' => $strand, 'grade_lo' => self::K, 'grade_hi' => self::K, 'in_world' => false];
+            $catalog['skill_standards'][] = ['skill_id' => $id, 'question_grade' => self::K, 'standards_version' => $version, 'standard_code' => $code];
+        }
+        return $catalog;
+    }
+
+    /** One of the ten that are asked at the level K and at no other. */
+    public static function isK(string $id): bool
+    {
+        return self::has($id, self::K);
+    }
+
     /** Does the game have questions of this skill at this question grade? */
     public static function has(string $id, ?int $grade): bool
     {
@@ -42,10 +65,11 @@ final class SkillList
     /**
      * What the browser gets instead of a skill and a grade (D60). The game makes the same table from its own skills, so this
      * must stay exactly: FNV-1a, 32 bits, of "<skill id>:<question grade>", as 8 small hex digits.
+     * K is the letter there, not the 0 it is stored as. With "math" or "ela" for the id it is the code of a level ("qs").
      */
     public static function token(string $id, int $grade): string
     {
-        return hash('fnv1a32', "$id:$grade");
+        return hash('fnv1a32', "$id:" . ($grade === self::K ? 'K' : $grade));
     }
 
     /** The way back, for answers that a browser reports. @return array{id:string, grade:int}|null null = not one of the game's */
@@ -71,10 +95,10 @@ final class SkillList
         return $out;
     }
 
-    /** The skills that practise this standard. $gradeOf: subject => question grade. @return list<string> */
+    /** The skills that practise this standard. $gradeOf: subject => question grade. A kindergarten code counts at any. @return list<string> */
     public static function withCode(string $code, array $gradeOf): array
     {
-        return array_keys(array_filter(self::all(), fn ($s) => ($s['codes'][$gradeOf[$s['subject']]] ?? null) === $code));
+        return array_keys(array_filter(self::all(), fn ($s) => ($s['codes'][$gradeOf[$s['subject']]] ?? $s['codes'][self::K] ?? null) === $code));
     }
 
     /**

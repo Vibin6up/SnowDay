@@ -242,6 +242,20 @@ same(['pet' => 'pet:fox', 'petMeta' => ['fox' => ['name' => 'other', 'gender' =>
 ok(!preg_match('/Maya|Elm|poo|secret|meet/i', $stored . json_encode($browser['olga']->call('GET', '/me/save')['json'])), 'none of those words is in the table or in the save');
 same(['equip' => ['r' => 'ok', 'rev' => 1, 'cleaned' => 4]], $sec2(['equip' => ['rev' => 1, 'value' => $typed]]), 'the same document again changes nothing: it is the stored one once cleaned');
 
+// The practice record of the K questions (D106) and the first-time tour: kept, as numbers, and never bigger than its limits.
+$practice = ['n' => 41, 'at' => ['0' => [3, 1, 2, 44], '51' => [1, 0, 0, 0]]];
+$tour = ['tour' => ['v' => 1, 'step' => 4, 'done' => 1]];
+same(['progress' => ['r' => 'ok', 'rev' => 1]], $sec2(['progress' => ['rev' => 0, 'value' => ['practice' => $practice, 'townSeen' => $tour]]]), 'practice and the tour are saved, nothing cleaned');
+$kept = fn () => json_decode($s->row('SELECT progress_json FROM player_profiles WHERE user_id = ?', [$id('olga')])['progress_json'], true);
+same([$sorted($practice), $sorted($tour)], [$sorted($kept()['practice']), $sorted($kept()['townSeen'])], 'as they were');
+$big = ['n' => 5e12, 'at' => array_fill(0, 400, [99999, -3, 77, 2e10]) + ['m' => [1, 1, 1, 1]], 'note' => 'hi'];
+same(['r' => 'ok', 'rev' => 2], array_diff_key($sec2(['progress' => ['rev' => 1, 'value' => ['practice' => $big]]])['progress'], ['cleaned' => 1]), 'a record that is far too big is cut');
+same([52, [9999, 0, 9, 1000000000], ['at', 'n'], true], [count(($p = $kept()['practice'])['at']), $p['at'][7], array_keys($sorted($p)), strlen(json_encode($p)) < 1700], '52 spots, each number within its limit, no other field');
+foreach (['a sentence', ['at' => 'x'], ['n' => 3, 'at' => ['4' => 'text', '9' => [1, 2]]]] as $i => $odd) {
+    $sec2(['progress' => ['rev' => 2 + $i, 'value' => ['practice' => $odd, 'steps' => $i]]]);
+    ok(!isset($kept()['practice']) && $kept()['steps'] === $i, 'a practice record that is none is left out, the rest is saved');
+}
+
 // Two devices save the same section at the same moment: one wins, the other is told.
 $body = fn (string $hair) => ['account' => $d->account, 'client_time' => Clock::ms(), 'events' => [], 'sections' => ['look' => ['rev' => 2, 'value' => ['hair' => $hair]]]];
 $replies = $s->together([[$browser['noel'], 'POST', '/sync', $body('red')], [$browser['noel'], 'POST', '/sync', $body('blue')]]);
@@ -396,6 +410,10 @@ same([6, 6], [$tot['answers'], $tot['details']], 'six rows with their texts; the
 $kept = $s->row("SELECT kind, reasons, payload FROM sync_flags WHERE user_id = ?", [$id('ivy')]);
 same(['answer', 'unknown_skill', ['game' => 'sled', 'ctx' => 'inworld', 'how' => 'inworld', 'ok' => true, 'tries' => 1]], [$kept['kind'], $kept['reasons'], array_intersect_key(json_decode($kept['payload'], true), array_flip(['game', 'ctx', 'how', 'ok', 'tries']))],
     'it is noted beside them, as unknown: where and how it was answered');
+same(['ok'], $send($pet, [$pet->answer(['skill' => skill_token('e0_first', 'K'), 'q' => 'Which one starts like sun?', 'ok' => true], $t0)]), 'an answer to a K question');
+same([['e0_first', 0, 'K.RF.6', 'ela', 0, 0]], $s->admin->query('SELECT k.skill_id, a.question_grade, a.standard_code, a.subject, t.question_grade, d.question_grade FROM answer_events a JOIN skills k ON k.skill_key = a.skill_key
+    JOIN skill_state t ON t.user_id = a.user_id AND t.skill_key = a.skill_key JOIN daily_skill_stats d ON d.user_id = a.user_id AND d.skill_key = a.skill_key WHERE a.user_id = ' . $id('olga'))->fetchAll(PDO::FETCH_NUM),
+    'is kept with its kindergarten code at question grade 0, in the progress and in the totals of the day');
 ok(!str_contains($kept['payload'], 'newer') && !isset(json_decode($kept['payload'], true)['q']), 'the note holds no word of the question or of the answer', $kept['payload']);
 $sum = $s->row('SELECT SUM(total) AS total, SUM(right_first) AS right_first, SUM(got_there) AS got_there, SUM(rapid_count) AS rapid, SUM(wb_count) AS wb, SUM(help_count) AS help, SUM(ms_count) AS timed
     FROM daily_skill_stats WHERE user_id = ?', [$id('ivy')]);
