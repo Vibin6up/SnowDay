@@ -27,6 +27,9 @@ final class Flags
         'default_presence_cap' => [[1, 30], '10'],
         'min_build' => ['/^[\w.-]{0,16}$/D', ''],           // "" = any copy of the game may play
         'maintenance' => [self::ON_OFF, 'off'],
+        'earn_rate' => [[25, 400], '100'],                  // D37: percent of the normal earning pace
+        'teacher_gift_week' => [[0, 200], '200'],           // D43: coins; the owner may lower it, the database refuses more than 200
+        'student_gift_week' => [[0, 3], '3'],               // D44: gifts; the same, 3
     ];
 
     /** What one class may have different, for pilots (classes.flags_json). */

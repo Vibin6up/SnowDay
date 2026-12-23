@@ -74,3 +74,22 @@ If you could not finish, say exactly what is left: do not claim more than you te
   rendering; load averages above 100 on 32 cores have been seen). Run at most TWO browsers at a time yourself,
   prefer virtual-clock tests over real-time waits, use generous timeouts, and when a run times out re-run it once
   before calling it a failure (say so in your report). Stop every browser you start.
+- **The gate exists now:** `npm run verify` (syntax, answer-key and catalogue checks, unit tests, a real play-through
+  smoke run of all nine games; about 4-5 minutes; `export PATH=$HOME/.local/bin:$PATH`) must exit 0 from a fresh
+  clone before you report, for any package that changes game files. If your change alters a number the gate pins
+  (payouts in `tests/payouts.json`, catalogue, standards), update that file in the same commit and say so.
+- **/tmp is memory-backed and has a quota** (it filled once with ~2,000 leftover browser profile folders and broke
+  running agents). `tools/shot.py` and `tools/smoke.py` now clean up after themselves: use them rather than your
+  own driver code; delete your fresh clones and large scratch files when you finish; never leave a browser running.
+
+- **Use the graphics card for test browsers (about 3x faster, far less CPU):**
+  `export CHROME=$HOME/.cache/snowday-tools/chrome-gpu` before `tools/shot.py`, `tools/smoke.py`, `npm run verify`,
+  `tools/check_luma.py` and the like. It is a launcher outside the repo that swaps software drawing for the card's
+  OpenGL mode; the repo default stays software drawing (GitHub's runners have no card). Measured on `main`: the full
+  gate 76 s instead of 248 s, the brightness check 1 min 43 s instead of about 9 min, same results. If a failure
+  appears ONLY with the launcher, repeat once without it (`unset CHROME`) and report both. Performance numbers
+  meant to stand for a Chromebook are still taken with CPU throttling and must say which drawing mode was used.
+  Do not use `--use-angle=vulkan`: in headless mode it loses the graphics context in the wardrobe and snowman.
+- **Commit author address:** the repo's `user.email` is the owner's chosen project address (set in the repo config). Never set or pass another
+  author or committer email (`git -c user.email=…`, `--author`, `GIT_AUTHOR_EMAIL`); never write a real address
+  in a commit message or trailer other than the model's `noreply@anthropic.com` line.

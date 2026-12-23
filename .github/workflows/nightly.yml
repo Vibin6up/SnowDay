@@ -1,0 +1,59 @@
+# The second browser, once a night. It reports and never blocks: the game is made for Chrome on Chromebooks.
+name: nightly Firefox
+
+on:
+  schedule:
+    - cron: "23 8 * * *" # 08:23 UTC, the middle of the night in Indiana
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firefox:
+    name: smoke run in Firefox (report only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install -r tools/ci/requirements.txt
+      - name: Play every game in Firefox
+        id: play
+        continue-on-error: true
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          export GECKODRIVER="$GECKOWEBDRIVER/geckodriver"
+          firefox --version
+          # headless Firefox only draws WebGL when there is a display, so give it a virtual one
+          command -v xvfb-run >/dev/null || sudo apt-get install -y -q xvfb
+          jobs=$(( $(nproc) / 2 ))
+          xvfb-run -a python3 tools/smoke.py --browser firefox --jobs "$(( jobs < 1 ? 1 : jobs ))" 2>&1 | tee firefox-smoke.txt
+      - name: Say how it went
+        shell: bash
+        run: |
+          {
+            echo "Firefox smoke run: ${{ steps.play.outcome }}"
+            echo '```'
+            grep -E '^(ok  |FAIL|  FAIL|smoke:)' firefox-smoke.txt || echo "no output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.play.outcome }}" != success ]; then echo "::warning::The Firefox smoke run failed; see the summary."; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: firefox-smoke
+          path: |
+            firefox-smoke.txt
+            test-results/smoke/
+          if-no-files-found: warn
+          retention-days: 14
