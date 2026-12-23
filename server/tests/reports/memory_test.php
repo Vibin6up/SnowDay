@@ -37,7 +37,9 @@ $s->run("INSERT INTO daily_skill_stats (user_id, local_day, class_id, skill_key,
     SELECT u.id, DATE_SUB(?, INTERVAL d.seq DAY), ?, k.skill_key, 3, 6, 4, 5, 1, 8, 30000, 6, 1, 0 FROM seq_0_to_365 d JOIN (SELECT skill_key FROM skills WHERE skill_key IN ($skills)) k JOIN $kids", [$today, $class]);
 $many = (int) $s->row('SELECT COUNT(*) n FROM daily_skill_stats WHERE class_id = ?', [$class])['n'];
 
-$port = 20000 + random_int(0, 20000);
+$free = stream_socket_server('tcp://127.0.0.1:0');              // a port that is free now, from the system
+$port = (int) substr(stream_socket_get_name($free, false), 10);
+fclose($free);
 $root = dirname(__DIR__, 3);
 $web = proc_open([PHP_BINARY, '-d', 'memory_limit=128M', '-d', 'output_buffering=4096', '-S', "127.0.0.1:$port", '-t', $root, "$root/server/dev-router.php"],
     [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes, $root, ['SNOWDAY_CONFIG' => $s->config] + getenv());
@@ -45,9 +47,10 @@ register_shutdown_function(function () use ($web): void {
     proc_terminate($web);
     proc_close($web);
 });
-for ($i = 0; $i < 100 && !@fsockopen('127.0.0.1', $port); $i++) {
+for ($i = 0; $i < 600 && !@fsockopen('127.0.0.1', $port); $i++) {
     usleep(50_000);
 }
+ok($i < 600, 'the small web server is up');
 $teacherHere = $s->signIn('seed-report-teacher');
 $small = new Browser("http://127.0.0.1:$port/api/v1");
 $small->cookies = $teacherHere->cookies;
