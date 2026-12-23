@@ -419,7 +419,7 @@ def main():
         else:       # a round played to its end: the mix, the bots and the personas
             asked = min(5, n) if o.get("blind") else n
             # the log has whole seconds, the game counted exactly: half a second either way can round to another coin
-            may = [rule(g, r["right"], asked, {} if o.get("blind") else r["counts"], "bunny" if o.get("blind") else slope, asked, r["log"]["secs"] + d, bool(o.get("blind")), tune=g == "studio" and not any(x in kind for x in ("nothing composed", "second"))) for d in (0, -.5, .5)]
+            may = [rule(g, r["right"], asked, {} if o.get("blind") else r["counts"], "bunny" if o.get("blind") else slope, asked, r["log"]["secs"] + d, bool(o.get("blind")), tune=g == "studio" and not o.get("blind") and not any(x in kind for x in ("nothing composed", "second"))) for d in (0, -.5, .5)]
             want, short = next((x for x in may if x == (paid, bool({MESSAGE, MORE_MUSIC} & set(res.get("lines", []))))), may[0])
             check(r["rec"] == asked, f"{name}: {r['rec']} answers")
             check(res.get("stars") == stars_of(r["right"], asked, gr), f"{name}: stars {res.get('stars')}")
