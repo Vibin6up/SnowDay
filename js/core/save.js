@@ -291,6 +291,12 @@
     return out;
   }
 
+  /** Question levels set apart from the grade: one code per subject (SD.Q.setLevels), never the level itself (D73). */
+  function normQs(q) {
+    const out = {}; ["math", "ela"].forEach((s) => { if (/^[0-9a-f]{8}$/.test(obj(q)[s])) out[s] = q[s]; });
+    return Object.keys(out).length ? out : undefined;
+  }
+
   const MAX_BOUGHT = 20;
   function normBought(l) {
     return (Array.isArray(l) ? l : []).filter((x) => x && typeof x.i === "string" && x.i && +x.p >= 0 && +x.t > 0).map((x) => ({ i: x.i, p: Math.round(+x.p), t: +x.t, b: String(x.b || "") })).slice(-MAX_BOUGHT);
@@ -313,6 +319,7 @@
       classId: p.classId || null,   // never an email address or a Google id: this browser is shared
       grade,
       subject: SUBJECTS.includes(p.subject) ? p.subject : "both",
+      qs: normQs(p.qs),
       lockedByTeacher: !!p.lockedByTeacher,
       look: SD.Kid.normLook(p.look),
       coins: Math.max(0, Math.floor(+p.coins || 0)),

@@ -1455,6 +1455,7 @@
     }
     const my = ++token; parts = Array.isArray(parts) ? parts : [parts];
     try { if (SD.TTS && SD.TTS.stop) SD.TTS.stop(); } catch (e) {}
+    if (SD.Clips) SD.Clips.stop();
     try { speechSynthesis.cancel(); } catch (e) {}
     keep = [];
     clearTimeout(idleTimer); idleTimer = null;
@@ -1466,6 +1467,12 @@
       if (my !== token) return;
       if (i >= parts.length) { finishSpeech(); if (o.onDone) o.onDone(); if (o.onEnd) o.onEnd(); return; }
       const idx = i++, p = parts[idx];
+      if (p && p.clip) {                               // a recorded sound, by its item code (js/skills/pictures.js)
+        lastSpeak = Date.now() + 1500; if (o.onPart) o.onPart(idx);
+        if (SD.Clips) SD.Clips.play(p.clip, (ok) => { if (my !== token) return; if (ok || !parts.clipFail) next(); else { finishSpeech(); parts.clipFail(); } });
+        else if (parts.clipFail) { finishSpeech(); parts.clipFail(); } else next();
+        return;
+      }
       if (p && typeof p === "object") { lastSpeak = Date.now() + (+p.pause || 300); setTimeout(next, +p.pause || 300); return; }
       if (!p) { next(); return; }
       try {
@@ -1491,6 +1498,7 @@
   A.hush = function () {
     token++;
     keep = [];
+    if (SD.Clips) SD.Clips.stop();
     try { if (SD.TTS && SD.TTS.stop) SD.TTS.stop(); } catch (e) {}
     try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
     finishSpeech();
