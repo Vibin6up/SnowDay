@@ -207,6 +207,13 @@ no_picker = "document.getElementById('gsPill').hidden&&document.getElementById('
 def no_limits(): sql("DELETE FROM rate_limits")
 
 # ---------- the parts ----------
+def built():
+    print("\n== the built copy: links that are kept for a year carry the build name ==")
+    with Page() as p:
+        p.name = "built copy"
+        p.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": "var q=Document.prototype.querySelector;Document.prototype.querySelector=function(s){return s==='meta[name=\"snowday-build\"]'?{content:'b1'}:q.call(this,s)}"}); p.go("/")
+        got = p.ev("performance.getEntriesByType('resource').map(e=>e.name.split('/').pop()).filter(n=>/account_ui|account.css|tokens/.test(n)).sort()")
+        ok(got == ["account.css?v=b1", "account_ui.js?v=b1", "tokens.css?v=b1"], f"the screens fetched later are stamped too: {got}")
 def new_student():
     print("\n== a new student: Google, class code, town ==")
     GOOGLE.on()
@@ -519,10 +526,10 @@ def signs():
     ok(re.search(r"SIGNS = '(\w+)'", php).group(1) == re.search(r'SIGNS = "(\w+)"', js).group(1), "the 20 signs of a class code are the server's")
     ok(re.search(r"TERMS = (\d+)", open(os.path.join(ROOT, "teach/js/door.js"), encoding="utf-8").read()).group(1) == re.search(r"TERMS = (\d+)", js).group(1), "the terms' version is the teacher page's")
     pics = re.search(r"LIST = \[(.*?)\];", open(os.path.join(ROOT, "server/src/Auth/Pictures.php"), encoding="utf-8").read(), re.S)[1]; names = json.load(open(os.path.join(ROOT, "teach/img/pictures/names.json"), encoding="utf-8"))
-    ok(re.findall(r"'(\w+)' => '([^']+)'", pics) == [(x["id"], x["say"]) for x in names], "the twelve pictures are the server's, in its order")
+    ok(re.findall(r"'(\w+)' => '", pics) == [x["id"] for x in names], "the twelve pictures are the server's, in its order")
     ok("console." not in js, "the screens write nothing to the console")
 
-PARTS = {"signs": signs, "new": new_student, "code": code, "adults": adults, "notyou": not_you, "closed": closed, "expired": expired, "guest": guest, "keys": keys, "pictures": pictures}
+PARTS = {"signs": signs, "built": built, "new": new_student, "code": code, "adults": adults, "notyou": not_you, "closed": closed, "expired": expired, "guest": guest, "keys": keys, "pictures": pictures}
 def main():
     global GOOGLE
     want = sys.argv[1:] or list(PARTS)

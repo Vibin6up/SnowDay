@@ -201,13 +201,15 @@
   const possible = /^https?:$/.test(location.protocol) && location.hostname !== "127.0.0.1";
   /* The screens (account_ui.js and its styles) are fetched only where accounts are on: everybody else's first visit stays small. */
   let screens = null;
+  /* Browsers keep js/ and css/ for a year on the real site (tools/make_web.py), so these links need its ?v=<build> as well. */
+  const stamped = (file) => { const m = document.querySelector('meta[name="snowday-build"]'); return m ? `${file}?v=${m.content}` : file; };
   const loadScreens = () => screens || (screens = new Promise((ok, no) => {
     const css = (href, first) => new Promise((done) => {
-      const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; l.onload = l.onerror = done;
+      const l = document.createElement("link"); l.rel = "stylesheet"; l.href = stamped(href); l.onload = l.onerror = done;
       // tokens.css goes in front: the game's own style.css uses some of the same names, and must win
       if (first) document.head.insertBefore(l, document.querySelector("link[rel=stylesheet]")); else document.head.appendChild(l);
     });
-    const s = document.createElement("script"); s.src = "js/core/account_ui.js";
+    const s = document.createElement("script"); s.src = stamped("js/core/account_ui.js");
     s.onerror = () => { screens = null; s.remove(); no({ code: "offline", status: 0 }); }; s.onload = ok;
     Promise.all([css("css/tokens.css", true), css("css/account.css"), pageReady]).then(() => document.body.appendChild(s));
   }));
