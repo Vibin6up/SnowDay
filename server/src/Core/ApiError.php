@@ -20,6 +20,9 @@ final class ApiError extends \RuntimeException
         'accounts_off' => [503, 'Accounts are not switched on yet. You can keep playing.'],
     ];
 
+    /** @var array<string,string|list<string>> sent with the refusal, such as a cookie that must go */
+    public array $headers = [];
+
     /** @param array<string,string> $fields */
     public function __construct(
         public readonly int $status,
@@ -41,7 +44,7 @@ final class ApiError extends \RuntimeException
     public function response(): Response
     {
         $error = ['code' => $this->errorCode, 'message' => $this->getMessage()];
-        $headers = [];
+        $headers = $this->headers;
         if ($this->retryAfter !== null) {
             $error['retry_after'] = $this->retryAfter;
             $headers['Retry-After'] = (string) $this->retryAfter;

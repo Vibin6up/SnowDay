@@ -1,7 +1,7 @@
 /* Snow Day core: Calm Post-Game Remediation & Teacher Alert System (SD.Remediation).
    Tracks per-skill consecutive misses on SD.save.player.skillStreaks, queues a calm
    standard-aligned refresher mini-lesson after 5 consecutive misses on a skill,
-   notifies Teacher Alerts (+ optional HTTPS webhook), and guides the student through
+   notifies Teacher Alerts (kept on this device; nothing is sent anywhere), and guides the student through
    a gentle worked visual example + 1 no-pressure practice problem on return to the Village. */
 (function (SD) {
   "use strict";
@@ -44,7 +44,8 @@
    * is just the closest one. Worked out from skill and grade each time, so codes stored in old saves are never shown.
    */
   function standardFor(skillId, grade, stored) {
-    const S = SD.Standards, byGrade = S && S.CODES[skillId];
+    // own entries only: a skill id such as "constructor" must not find Object.prototype
+    const S = SD.Standards, byGrade = S && Object.prototype.hasOwnProperty.call(S.CODES, skillId) ? S.CODES[skillId] : null;
     if (!byGrade) {   // a skill that is not in the table (the practice fallbacks): nothing better than what was stored
       const old = stored && stored !== "Indiana Academic Standard" ? stored : "";
       return { code: old, label: old, note: "" };
@@ -75,20 +76,6 @@
     return { sk, lesson, name };
   }
 
-  function sendWebhook(payload) {
-    const settings = SD.save && SD.save.settings;
-    const url = settings && typeof settings.teacherWebhookUrl === "string" ? settings.teacherWebhookUrl.trim() : "";
-    if (!url || !/^https:\/\//i.test(url) || typeof fetch !== "function") return;
-    try {
-      fetch(url, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        body: JSON.stringify(payload)
-      }).catch(() => {});
-    } catch (e) {}
-  }
-
   function emitTeacherAlert(p, skillId, name, grade) {
     const settings = (SD.save && SD.save.settings) || {};
     if (settings.notifyRemediation === false) return null;
@@ -117,18 +104,6 @@
         else if (typeof res === "string") alertObj.id = res;
       } catch (e) {}
     }
-
-    sendWebhook({
-      event: "remediation_triggered",
-      playerId: alertObj.playerId,
-      playerName: studentName,
-      grade,
-      skillId,
-      skillName: name,
-      standard: stdLabel,
-      message,
-      timestamp: alertObj.timestamp
-    });
 
     return alertObj.id;
   }

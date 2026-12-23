@@ -18,6 +18,8 @@ PUBLIC = {"privacy.html", "terms.html", "retention.html", "security.html", "data
 # Not created in the pilot (P plan, P-04). When they are, remove them here and add them to the data list.
 LATER = {"neighborhoods", "houses", "matches", "match_players"}
 NOT_COLUMNS = {"PRIMARY", "UNIQUE", "KEY", "INDEX", "CONSTRAINT", "FOREIGN", "CHECK", "FULLTEXT"}
+# The migration runner (server/bin/migrate.php) makes this table itself, so no migration file shows it.
+RUNNER = {("schema_migrations", c) for c in ("version", "name", "sha256", "applied_at")}
 
 
 def sql_columns(text):
@@ -77,7 +79,7 @@ def main(args):
     bad += [f"data-list.html: no line {i}" for i in sorted(used - items)]
     bad += [f"data-list.html: line {i} has no stored column" for i in sorted(items - used)]
     if sql:
-        real = {c for f in sql for c in sql_columns(Path(f).read_text(encoding="utf-8"))}
+        real = {c for f in sql for c in sql_columns(Path(f).read_text(encoding="utf-8"))} | RUNNER
         gone = mapped - real
         if any(f.endswith(".md") for f in sql):  # a plan file cannot show the columns P-04 adds later
             gone -= {(r["table"], r["column"]) for r in rows if r["source"] == "P-04 plan"}

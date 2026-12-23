@@ -13,6 +13,19 @@
     {"name": "crash report without fields", "method": "POST", "path": "/client-errors", "body": {}, "status": 422, "code": "invalid",
      "fields": ["build", "message"]},
     {"name": "crash report", "method": "POST", "path": "/client-errors",
-     "body": {"build": "contract-test", "message": "Contract test", "device": "contract-test"}, "status": 204}
+     "body": {"build": "contract-test", "message": "Contract test", "device": "contract-test"}, "status": 204},
+    {"name": "sign-in while accounts are off", "method": "POST", "path": "/auth/nonce", "body": {}, "status": 503, "code": "accounts_off"},
+    {"name": "who am I while accounts are off", "method": "GET", "path": "/me", "status": 503, "code": "accounts_off"}
+  ],
+  "accounts_on_about": "The same, for a visitor who is not signed in while accounts_mode is optional or required. server/tests/auth/sign_in_test.php runs them.",
+  "accounts_on_cases": [
+    {"name": "a nonce for Google's button", "method": "POST", "path": "/auth/nonce", "body": {}, "status": 200, "shape": {"nonce": "string"}},
+    {"name": "Google's reply is missing", "method": "POST", "path": "/auth/google", "body": {}, "status": 422, "code": "invalid", "fields": ["credential"]},
+    {"name": "Google's reply is not one", "method": "POST", "path": "/auth/google", "body": {"credential": "contract-test"}, "status": 400, "code": "bad_token"},
+    {"name": "who am I, signed out", "method": "GET", "path": "/me", "status": 401, "code": "not_signed_in"},
+    {"name": "the role question, not asked", "method": "POST", "path": "/auth/role", "body": {"answer": "no"}, "status": 401, "code": "not_signed_in"},
+    {"name": "closing the role question, not asked", "method": "POST", "path": "/auth/cancel", "body": {}, "status": 401, "code": "not_signed_in"},
+    {"name": "signing out, signed out", "method": "POST", "path": "/auth/logout", "body": {}, "status": 401, "code": "not_signed_in"},
+    {"name": "signing out everywhere, signed out", "method": "POST", "path": "/auth/logout-all", "body": {}, "status": 401, "code": "not_signed_in"}
   ]
 }
