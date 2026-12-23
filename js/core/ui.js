@@ -118,6 +118,7 @@
   let pinOkUntil = 0;
   /** Resolves true once the teacher PIN is entered (or it was entered in the last 5 minutes), false on Cancel. */
   UI.askPin = function () {
+    if (SD.Account && SD.Account.user) return Promise.resolve(false);   // signed in: the teacher page has the settings, no PIN here
     if (Date.now() < pinOkUntil) return Promise.resolve(true);
     return new Promise((done) => {
       const pad = $("pinPad"), dots = $("pinDots"), keys = $("pinKeys");
@@ -399,7 +400,7 @@
   /* ---------- Title ---------- */
   UI.renderTitle = function (onPick) {
     const G = $("playerGrid");
-    const list = SD.save.players.slice().sort((a, b) => a.name.localeCompare(b.name));
+    const list = SD.save.players.filter((p) => !SD.Account || SD.Account.onTitle(p)).sort((a, b) => a.name.localeCompare(b.name));
     let search = $("titleSearch");
     if (!search && G && G.parentNode) {
       search = document.createElement("input");
@@ -745,10 +746,11 @@
     const tabs = isLodge
       ? (sec ? sec.tabs.slice() : TABS_LODGE.slice())
       : editing ? TABS_CLOSET.slice()
+      : o.account ? ["me", "face", "hair", "clothes", "extras"]     // account = {name, grade}: both are already settled
       : ["name", "grade", "me", "face", "hair", "clothes", "extras"];
-    const initGrade = hasP ? (o.player.grade || 3) : 3;
+    const initGrade = hasP ? (o.player.grade || 3) : (o.account && o.account.grade) || 3;
     const initSubj = hasP ? (o.player.subject || "both") : "both";
-    const draft = Object.assign({ name: hasP ? o.player.name : (isLodge ? "Player" : ""), grade: initGrade, subject: initSubj }, hasP ? o.player.look : o.kid.look);
+    const draft = Object.assign({ name: hasP ? o.player.name : (isLodge ? "Player" : o.account ? o.account.name : ""), grade: initGrade, subject: initSubj }, hasP ? o.player.look : o.kid.look);
     if (draft.suit && draft.suit !== "none" && !draft.suitVariant && SD.save && typeof SD.save.suitVariantOf === "function") {
       draft.suitVariant = SD.save.suitVariantOf(draft.suit, o.player);
     }
@@ -758,7 +760,7 @@
     C.tab = C.tabs.includes(o.startTab) ? o.startTab : C.tabs[0];
     if (hasP) C.rideView = SD.save.rideOf(o.player);
     if (o.kid && draft.suitVariant && typeof o.kid.setLook === "function") o.kid.setLook(draft);
-    if (o.kid && typeof o.kid.setGrade === "function") o.kid.setGrade(hasP ? (o.player.grade || 3) : 3);
+    if (o.kid && typeof o.kid.setGrade === "function") o.kid.setGrade(initGrade);
     $("createTitle").textContent = isLodge
       ? (sec ? sec.title : "Timber Lodge Boutique")
       : editing ? (o.startTab === "rides" && C.tab === "rides" ? "Ride Shop" : "Change your look")
@@ -811,7 +813,7 @@
       steps = document.createElement("div"); steps.id = "cSteps"; steps.className = "c-steps";
       T.parentNode.insertBefore(steps, T);
     }
-    if (!C || C.editing) { steps.hidden = true; steps.innerHTML = ""; return; }
+    if (!C || C.editing || !C.tabs.includes("name")) { steps.hidden = true; steps.innerHTML = ""; return; }
     steps.hidden = false;
     const stage = C.tab === "name" ? 0 : C.tab === "grade" ? 1 : 2;
     steps.innerHTML = ["1. Name", "2. Grade", "3. Look"].map((lbl, i) => {
@@ -2577,7 +2579,7 @@
   }
 
   function renderPlayers() {
-    const T = $("ptable"), P = SD.save.players, all = SD.Q.realSkills().length ? SD.Q.realSkills() : SD.Q.skills;
+    const T = $("ptable"), P = SD.save.players.filter((p) => !SD.Account || !SD.Account.isAccount(p)), all = SD.Q.realSkills().length ? SD.Q.realSkills() : SD.Q.skills;
     T.innerHTML = "";
     if (!P.length) { T.innerHTML = `<tr><td>No players yet.</td></tr>`; return; }
     T.appendChild(el("tr", null, "<th>Player</th><th>Grade</th><th>Subject</th><th title='Locked hides the grade picker in the yard'>Lock</th><th>Access</th><th>Coins</th><th>Games</th><th>Skills</th><th></th>"));
