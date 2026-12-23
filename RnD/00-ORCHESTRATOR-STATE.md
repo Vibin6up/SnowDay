@@ -45,6 +45,9 @@ CI: the host's pair (PHP 8.3 + MariaDB 12.3) is a required job. MySQL 8.4 inform
 
 ## Queued, start when a slot frees (in this order)
 1. F-12 fix round to its builder (see the table above).
+1b. **Teacher AND parent dashboard guided tour (D90)**, Opus builder: start once the picture-login pages AND the owner page have merged
+   (it touches `teach/` and spotlights those screens; one owner per file). New lazy module + sample class + `staff_prefs`
+   'tour seen' flag on the server (small migration) + test that every step's target exists. Pilot teachers need it by Jan 4.
 2. P-13 hidden question level in the game (after G-01 merges; touches `js/core/questions.js`).
 3. P-10 answer logging and F-19 account saves / `js/core/net.js` (after P-09 merges).
 4. Letter-sound clip cutter and review page (when the owner's recordings arrive in
