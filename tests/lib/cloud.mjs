@@ -48,7 +48,8 @@ export class Server {
     const secs = {};
     for (const [n, s] of Object.entries(b.sections || {})) {
       const have = a.sections[n] || { rev: 0, value: {} };
-      if (!("value" in s)) { if (s.rev !== have.rev) secs[n] = { r: "take", ...copy(have) }; }
+      if (/"(q_?|question_?)?grade/i.test(JSON.stringify(s.value || {}))) secs[n] = { r: "refused", code: "bad_section" };
+      else if (!("value" in s)) { if (s.rev !== have.rev) secs[n] = { r: "take", ...copy(have) }; }
       else if (canon(s.value) === canon(have.value)) secs[n] = { r: "ok", rev: have.rev };
       else if (s.rev === have.rev) { a.sections[n] = { rev: have.rev + 1, value: copy(s.value) }; secs[n] = { r: "ok", rev: have.rev + 1 }; }
       else secs[n] = { r: "conflict", ...copy(have) };
@@ -101,7 +102,7 @@ export function cloudWorld({ seed = 1 } = {}) {
       };
       if (D.idb) { ctx.IDBKeyRange = { bound: (a) => a[0] }; ctx.indexedDB = { open() { const rq = {}; Promise.resolve().then(() => { rq.result = fakeDb(D, step, () => T.dead); if (!T.dead) rq.onsuccess(); }); return rq; } }; }
       T.awake = 0; ctx.window = ctx;
-      ctx.SD = { Kid: { normLook: (l) => ({ skin: 1, ...l }) }, App: { mode: app, enterHub() {} }, Games: { cur: null, current: () => ctx.SD.Games.cur, start(id) { ctx.SD.Games.cur = id; ctx.SD.App.mode = "game"; } }, Ach: { GROUPS } };
+      ctx.SD = { Kid: { normLook: (l) => ({ skin: 1, grade: 3, ...l }) }, App: { mode: app, enterHub() {} }, Games: { cur: null, current: () => ctx.SD.Games.cur, start(id) { ctx.SD.Games.cur = id; ctx.SD.App.mode = "game"; } }, Ach: { GROUPS } };
       vm.createContext(ctx); vm.runInContext("Math", ctx).random = rnd;
       base.forEach((s) => s.runInContext(ctx)); T.ctx = ctx; T.SD = ctx.SD; T.S = ctx.SD.save; T.S.onNotice = () => true; T.S.load();
       T.fire = (n, e = {}) => (T.on[n] || []).forEach((f) => f(e));

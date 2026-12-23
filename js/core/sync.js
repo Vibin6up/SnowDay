@@ -170,7 +170,8 @@
   const petNames = () => (SD.Pets && Array.isArray(SD.Pets.NAMES) ? SD.Pets.NAMES : []);
   const pick = (o, keys) => { const r = {}; keys.forEach((k) => { if (obj(o)[k] !== undefined) r[k] = o[k]; }); return r; };
   const SECTIONS = {
-    look: { get: (p) => p.look, set: (p, v) => { p.look = SD.Kid.normLook(v); } },
+    // The look has the grade of the character's size in it. It comes from the class, and no save may hold one (D60, D73).
+    look: { get: (p) => { const l = Object.assign({}, p.look); delete l.grade; return l; }, set: (p, v) => { p.look = SD.Kid.normLook(Object.assign({}, v, { grade: p.look && p.look.grade != null ? p.look.grade : p.grade })); } },
     equip: {
       get(p) {
         const e = copy(p.equip); Object.values(obj(e.petMeta)).forEach((x) => { if (x.name && !petNames().includes(x.name)) delete x.name; });   // a typed name stays here (D104)
@@ -402,7 +403,6 @@
       S.flush();
       if (p === S.player) { if (p.coins !== coins) P.changed(coins); if (canon([p.look, p.equip, p.owned]) !== kid) P.showOwned(); }
       list(r.gifts).forEach((g) => { if (g && g.id && !left.some((e) => e.type === "gift_received" && e.d.gift === g.id)) tell("gift", g); });
-      count(p, left);
     }
     // Last: were this lost, the same events would go again and be answered "dup".
     const q = await getStore(), at = Date.now();
@@ -412,7 +412,7 @@
     } catch (e) { store = undefined; }
     hold.forEach(([e, w]) => holds.set(e.id, { at, w })); done.forEach((x) => holds.delete(x));
     const had = new Set(done.concat(hold.map(([e]) => e.id))), more = batch.length > 0 && rows.some((e) => !had.has(e.id) && over(e.hold || holds.get(e.id)));
-    setGap(LEAST_GAP); dueAt = nowS() + (more ? DRAIN_GAP : Math.max(LEAST_GAP, +r.next_sync_s || 30)); show();
+    if ((p = me()) && S.account === id) count(p, left); setGap(LEAST_GAP); dueAt = nowS() + (more ? DRAIN_GAP : Math.max(LEAST_GAP, +r.next_sync_s || 30)); show();
     return more ? "more" : "sent";
   }
   /** The answers for the sections. marks: what was sent, so a change made meanwhile goes up next time. */
@@ -426,8 +426,9 @@
   }
   /** The batch as a whole was not taken: INTERFACE.md, "Every code". Nothing leaves the queue here but one event that is alone to blame. */
   async function failed(id, e, batch, secs, marks) {
+    if (S.account !== id) return "gone";                 // signed out meanwhile: what this answer says is not about the child who is here now
     const n = batch.length, some = Object.keys(secs).length > 0, half = Math.max(1, Math.ceil(n / 2)); let wait = 0;
-    const p = S.account === id ? me() : null;
+    const p = me();
     offline = e.status === 0 || e.status >= 500;
     if (e.code === "wrong_account" || e.code === "not_signed_in" || e.code === "accounts_off" || e.code === "needs_class_code") { blocked = e.code; offline = e.code === "accounts_off"; }
     else if (e.code === "forbidden") blocked = e.code;
@@ -441,7 +442,7 @@
       else if (n === 1) {
         // One event alone. Is it the event? A batch with nothing in it tells: if that is refused too, every event would be thrown away for a fault of the game.
         await SD.U.sleep(LEAST_GAP * 1000); let same = "";
-        try { await Net.post("/sync", JSON.stringify({ account: id, client_time: Math.max(1, Date.now()), events: [] })); } catch (x) { same = x.code; }
+        try { await Net.post("/sync", body(id, [], null)); } catch (x) { same = x.code; }
         if (!same) { await drop(id, batch[0]); Net.report("dropped " + batch[0].type + " " + e.code); } else if (same === e.code) { Net.report("every batch " + e.code); wait = 600; }
       } else if (some && p) { Object.keys(marks).forEach((k) => { secOf(p, k).x = marks[k]; }); S.flush(); Net.report("sections " + e.code); }
       else wait = 600;
@@ -492,10 +493,11 @@
   /** Events: "state" (see C.state), "config" ({version, settings, skills}: the teacher changed something), "gift" ({id, coins, reason}: show it, then C.giftSeen(id)). Returns a function that ends it. */
   C.on = (what, fn) => { (ears[what] = ears[what] || []).push(fn); return () => { ears[what] = ears[what].filter((f) => f !== fn); }; };
   const tell = (what, x) => list(ears[what]).forEach((fn) => { try { fn(x); } catch (e) { console.error(e); } });
-  function count(p, rows) { waitingN = waitingNow(S.account, rows, []).filter((e) => e.type !== "session").length; sections = dirtySections(p).length; }
+  function count(p, rows) { waitingN = waitingNow(S.account, rows, []).filter((e) => e.type !== "session" && over(e.hold || holds.get(e.id))).length; sections = dirtySections(p).length; }
   /* word: "off" (no account is open) | "saved" (the server has everything) | "saving" (on its way) | "offline" (kept here, goes
      when the server can be reached) | "signin" (kept here, goes when this child signs in again) | "device" (kept here: a class
-     code or a grown-up's approval is missing). waiting: events and choices the server does not have. */
+     code or a grown-up's approval is missing). waiting: events and choices the server does not have. What it asked to have later
+     (its answer list is switched off, today's coins are full) is not in the number: nobody has to wait for that. */
   C.state = { word: "off", waiting: 0, code: "" };
   function show() {
     const p = me(), box = p ? p.box.filter((e) => e.type !== "session").length : 0, n = Math.max(waitingN, box) + sections;
@@ -586,8 +588,8 @@
       if (p && !blocked) { add(p, "session", { kind: "end", secs: Math.min(600, Math.round(active)) }); active = 0; }
       while (S.account === id && !blocked && nowS() < end) {
         const g = readGap(); if (!over(g)) { if (g.w > 8) break; await SD.U.sleep(250); continue; }
-        const x = await run({ quiet: true }, 3000);
-        if (x === "failed" || x === "gone" || x === "idle") break;
+        const x = await Promise.race([run({ quiet: true }, 3000), SD.U.sleep(Math.max(0, end - nowS()) * 1000)]);   // a server that hangs holds nobody up
+        if (x === undefined || x === "failed" || x === "gone" || x === "idle") break;
         if (x === "sent" && me() && !me().box.length && !dirtySections(me()).length) break;
       }
     })().catch(() => {}).then(bye).then(settle);

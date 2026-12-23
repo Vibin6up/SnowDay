@@ -216,6 +216,14 @@ test("the owner starts an account afresh: the game follows, coins and things", a
   const { W, D, T, a } = await start(); T.S.addCoins(60); T.S.buy("ride:skates", 30); await settled(W, [T], D); Object.assign(a, { balance: 0, rev: 0, items: new Set(), ledger: [] }); await W.run(GO); assert.equal(T.me().coins, 0); assert.equal(T.me().owned.length, 0);
 });
 
+test("signing out while a sync hangs: over in 8 seconds, and its late answer does not touch the next child", async () => {
+  const { W, D, T } = await start(); await W.run(GO); T.S.addCoins(5); const handle = W.server.handle.bind(W.server); let hang = true, free = [];
+  const f = T.ctx.fetch; T.ctx.fetch = (u, o) => (hang && u.endsWith("/sync") ? new Promise((ok, no) => free.push(() => f(u, o).then(ok, no))) : f(u, o));
+  const t = W.real; assert.ok(await T.signOut()); assert.ok(W.real - t < 10000, "8 seconds at most"); assert.equal(T.S.account, null);
+  hang = false; W.server.session = "kid2"; await T.signIn("kid2"); T.S.addCoins(2); free.forEach((x) => x()); await W.run(GO * 2); assert.equal(T.SD.Sync.state.word, "saved"); assert.equal(T.me().coins, 2); assert.equal(W.server.of("kid2").balance, 2);
+  await T.signOut(); W.server.session = "kid1"; await T.signIn("kid1"); assert.equal((await settled(W, [T], D)).balance, 5);
+});
+
 test("a full storage: signing out still takes the save away, and the coins wait in the queue", async () => {
   const { W, D, T } = await start(); await W.run(GO); D.online = false; T.S.addCoins(5); await W.run(GO); D.full = true; await T.signOut(); assert.equal(T.S.account, null); D.full = false; T.kill(); D.online = true;
   const U = await D.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); assert.equal((await settled(W, [U], D)).balance, 5);
