@@ -168,11 +168,20 @@ test("the character's size is the class's, whatever look comes from the server",
   assert.doesNotMatch(JSON.stringify(W.server.of("kid1").sections), /grade/); await T.signOut(); await T.signIn("kid1"); T.me().grade = 2; T.S.persist(); await W.run(4000); assert.equal(T.me().look.grade, 2);
 });
 
-test("a pet name is a place in the list and follows the child; one typed before stays on the computer", async () => {
+test("a pet name from the list follows the child both ways; one typed before stays on the computer and nothing of the server takes it away", async () => {
   const W = cloudWorld(), D = W.device(), T = await D.tab({ app: "title" }); await T.signIn("kid1"); T.SD.PET_NAMES = ["Biscuit", "Snowball"];
-  T.S.equipItem("petMeta", { fox: { name: "Zorbla" } }); assert.equal(T.S.setPetName("cat", 1), true); assert.equal(T.S.setPetName("cat", "Zorbla"), false); T.S.setPetGender("fox", "boy"); await W.run(9000);
-  const v = W.server.of("kid1").sections.equip.value; assert.deepEqual(plain(v.petMeta), { fox: { gender: "boy" }, cat: { n: 1 } }); assert.equal(T.S.petNameOf("fox"), "Zorbla"); assert.equal(T.S.petNameOf("cat"), "Snowball");
-  assert.doesNotMatch(JSON.stringify(W.server.requests), /Zorbla|Fern/);
+  T.S.equipItem("petMeta", { fox: { name: "Zorbla" } }); assert.equal(T.S.setPetName("cat", "Snowball"), true); assert.equal(T.S.setPetName("cat", "Zorbla"), false); T.S.setPetGender("fox", "boy"); await W.run(9000);
+  const of = () => W.server.of("kid1").sections.equip; assert.deepEqual(plain(of().value.petMeta), { fox: { gender: "boy" }, cat: { name: "Snowball" } });
+  // the other device has the name at once, without the list, and picks another
+  const U = await W.device().tab({ app: "title" }); await U.signIn("kid1"); assert.equal(U.S.petNameOf("cat"), "Snowball"); assert.equal(U.S.petNameOf("fox"), "");
+  U.SD.PET_NAMES = ["Biscuit", "Snowball"]; assert.equal(U.S.setPetName("cat", "Biscuit"), true); await W.run(9000); await U.signOut();
+  T.S.addCoins(1); await W.run(400000); assert.equal(T.S.petNameOf("cat"), "Biscuit"); assert.equal(T.S.petNameOf("fox"), "Zorbla");
+  // what an older server made of a name it did not know, and no name at all
+  for (const petMeta of [{ fox: { name: "other", gender: "girl" }, cat: { name: "other" } }, {}]) {
+    const s = of(); s.value = Object.assign({}, s.value, { petMeta }); s.rev++; T.S.addCoins(1); await W.run(400000);
+    assert.equal(T.S.petNameOf("fox"), "Zorbla"); assert.equal(T.S.petNameOf("cat"), "Biscuit");
+  }
+  assert.doesNotMatch(JSON.stringify(W.server.requests), /Zorbla|listed/);
 });
 
 test("an account save that cannot be read comes back from the server, with the events that were still in it", async () => {

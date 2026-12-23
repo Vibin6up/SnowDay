@@ -131,7 +131,7 @@
           const nm = raw.name.trim().slice(0, 16);
           if (nm) entry.name = nm;
         }
-        if (raw.n >= 0 && raw.n < 999) { entry.n = Math.floor(raw.n); delete entry.name; }   // place in SD.PET_NAMES. A name typed before D104 stays until one is picked
+        if (raw.listed && entry.name) entry.listed = 1;   // picked from the list: it follows the child. One typed before D104 stays on this device
         if (raw.gender === "boy" || raw.gender === "girl") entry.gender = raw.gender;
         if (Object.keys(entry).length) pm[sp] = entry;
       });
@@ -1360,19 +1360,18 @@
   }
   [S.petVariantOf, S.setPetVariant] = variants("petColors");
   [S.suitVariantOf, S.setSuitVariant] = variants("suitColors");
-  /** The pet's name ("" = none). From the list of js/data/pet_names.js, which the pet page fetches; or an old typed one. */
+  /** The pet's name ("" = none). Picked from js/core/pet_names.js, or an old typed one. */
   S.petNameOf = function (species, p) {
     p = p || S.player;
-    const m = obj(obj(p && p.equip && p.equip.petMeta)[species]);
-    return m.n != null ? (SD.PET_NAMES || [])[m.n] || "" : m.name || "";
+    return obj(obj(p && p.equip && p.equip.petMeta)[species]).name || "";
   };
   function setPet(species, what) {
     const p = S.player; if (!p || !species || species === "none") return false;
     const meta = obj(obj(p.equip).petMeta);
     return equip("petMeta", Object.assign({}, meta, { [species]: Object.assign({}, meta[species], what) }));
   }
-  /** Name the current player's pet: n = the name's place in the list. */
-  S.setPetName = (species, n) => !!(SD.PET_NAMES || [])[n] && setPet(species, { n });
+  /** Name the current player's pet: only a name of the list (SD.PET_NAMES, fetched by whoever shows it) is taken. */
+  S.setPetName = (species, name) => (SD.PET_NAMES || []).includes(name) && setPet(species, { name, listed: 1 });
   /** The pet's collar: "boy" or "girl" (the default). */
   S.petGenderOf = (species, p) => (obj(obj(obj((p || S.player || {}).equip).petMeta)[species]).gender === "boy" ? "boy" : "girl");
   S.setPetGender = (species, gender) => setPet(species, { gender: gender === "boy" ? "boy" : "girl" });

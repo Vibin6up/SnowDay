@@ -241,6 +241,9 @@ same(['pet' => 'pet:fox', 'petMeta' => ['fox' => ['name' => 'other', 'gender' =>
     json_decode($stored, true), 'stored: the ids, colours and numbers as they were, "other" for each made-up text, the made-up field gone');
 ok(!preg_match('/Maya|Elm|poo|secret|meet/i', $stored . json_encode($browser['olga']->call('GET', '/me/save')['json'])), 'none of those words is in the table or in the save');
 same(['equip' => ['r' => 'ok', 'rev' => 1, 'cleaned' => 4]], $sec2(['equip' => ['rev' => 1, 'value' => $typed]]), 'the same document again changes nothing: it is the stored one once cleaned');
+$listed = ['petMeta' => ['fox' => ['name' => 'Frosty', 'gender' => 'girl'], 'cat' => ['name' => 'Zinnia']]];
+$sec2(['equip' => ['rev' => 1, 'value' => $listed]]);
+same($listed, json_decode($s->row('SELECT equip_json FROM player_profiles WHERE user_id = ?', [$id('olga')])['equip_json'], true), 'pet names picked from the list (js/core/pet_names.js) are kept as they are');
 
 // The practice record of the K questions (D106) and the first-time tour: kept, as numbers, and never bigger than its limits.
 $practice = ['n' => 41, 'at' => ['0' => [3, 1, 2, 44], '51' => [1, 0, 0, 0]]];

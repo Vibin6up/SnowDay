@@ -254,12 +254,14 @@
     look: { get: (p) => { const l = Object.assign({}, p.look); delete l.grade; return l; }, set: (p, v) => { p.look = SD.Kid.normLook(Object.assign({}, v, { grade: p.grade })); } },
     equip: {
       get(p) {
-        const e = copy(p.equip); Object.values(obj(e.petMeta)).forEach((x) => { delete x.name; });   // a name typed before D104 stays here; a picked one is a number (n)
+        const e = copy(p.equip); Object.values(obj(e.petMeta)).forEach((x) => { if (!x.listed) delete x.name; delete x.listed; });   // a name typed before D104 stays here, one from the list goes along
         return e;
       },
       set(p, v) {
-        const names = obj(p.equip.petMeta); v = copy(v);
-        Object.keys(names).forEach((k) => { if (names[k].name && obj(obj(v.petMeta)[k]).n == null) { v.petMeta = obj(v.petMeta); v.petMeta[k] = Object.assign(obj(v.petMeta[k]), { name: names[k].name }); } });
+        // The server's name wins, for it holds only names of the list. None there, or one it did not know ("other"), never takes away ours.
+        const ours = obj(p.equip.petMeta); v = copy(v); const pets = v.petMeta = obj(v.petMeta);
+        Object.values(pets).forEach((x) => { if (x.name && x.name !== "other") x.listed = 1; else delete x.name; });
+        Object.keys(ours).forEach((k) => { if (ours[k].name && !obj(pets[k]).name) pets[k] = Object.assign(obj(pets[k]), { name: ours[k].name, listed: ours[k].listed }); });
         p.equip = S.normPlayer({ equip: v }).equip;
       }
     },

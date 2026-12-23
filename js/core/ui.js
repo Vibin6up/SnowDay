@@ -1533,7 +1533,7 @@
   function renderPets(wrap) {
     const p = C.player, S = SD.save, list = SD.Pets && Array.isArray(SD.Pets.LIST) ? SD.Pets.LIST : [];
     shopHead(wrap, "Bring a <b>snowy pet</b> buddy along!", p);
-    if (!SD.PET_NAMES && !UI.petNamesAsked) (UI.petNamesAsked = S.script("js/data/pet_names.js").then(() => { if (C && C.player === p && wrap.isConnected) renderPage(); })).catch(() => { UI.petNamesAsked = null; });   // without it: today's names stay
+    if (!SD.PET_NAMES && !UI.petNamesAsked) (UI.petNamesAsked = S.script("js/core/pet_names.js").then(() => { if (C && C.player === p && wrap.isConnected) renderPage(); })).catch(() => { UI.petNamesAsked = null; });   // without it: today's names stay
     const cur = (p.equip && p.equip.pet) || "none";
     const grid = document.createElement("div"); grid.className = "shop-grid"; wrap.appendChild(grid);
     list.forEach((pt) => {
@@ -1581,21 +1581,21 @@
       }
       if (pt.id !== "none") {
         const metaBox = document.createElement("div"); metaBox.className = "pet-meta-box";
-        // The names come from a list (D104), nothing is typed. The save keeps the place in the list.
+        // The names come from a list (D104), nothing is typed.
         const nameRow = document.createElement("div"); nameRow.className = "pet-gender-row";
         const nameIn = document.createElement("select"), names = SD.PET_NAMES || [];
         nameIn.className = "pet-name-in"; nameIn.setAttribute("aria-label", `Name for ${pt.name}`);
         const opt = (text, v) => { const o = document.createElement("option"); o.value = v; o.textContent = text; nameIn.appendChild(o); };
         opt(curCustomName && !names.includes(curCustomName) ? curCustomName : "Pick a name…", "");
-        names.map((n, i) => [n, i]).sort((x, y) => (x[0] < y[0] ? -1 : 1)).forEach(([n, i]) => opt(n, i));
-        nameIn.value = names.includes(curCustomName) ? String(names.indexOf(curCustomName)) : "";
+        names.slice().sort().forEach((n) => opt(n, n));
+        nameIn.value = names.includes(curCustomName) ? curCustomName : "";
         const mix = document.createElement("button"); mix.type = "button"; mix.className = "pet-var-btn"; mix.textContent = "🎲 Surprise me";
         mix.setAttribute("aria-label", `Any name for ${pt.name}`);
-        mix.onclick = (e) => { e.stopPropagation(); if (!names.length) return; A.unlock(); nameIn.value = String(Math.floor(Math.random() * names.length)); nameIn.dispatchEvent(new Event("change")); A.sfx.tap(); };
+        mix.onclick = (e) => { e.stopPropagation(); if (!names.length) return; A.unlock(); nameIn.value = names[Math.floor(Math.random() * names.length)]; nameIn.dispatchEvent(new Event("change")); A.sfx.tap(); };
         nameIn.addEventListener("pointerdown", (e) => e.stopPropagation());
         nameIn.addEventListener("click", (e) => e.stopPropagation());
         nameIn.addEventListener("change", () => {
-          if (nameIn.value !== "" && S.setPetName(pt.id, +nameIn.value)) A.say(petDisplayName(pt, p), true);
+          if (nameIn.value !== "" && S.setPetName(pt.id, nameIn.value)) A.say(petDisplayName(pt, p), true);
           if (nameEl) nameEl.textContent = petDisplayName(pt, p);
           if (SD.Lodge && SD.Lodge.refreshPlayer) SD.Lodge.refreshPlayer();
         });
