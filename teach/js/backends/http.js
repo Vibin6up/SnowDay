@@ -2,10 +2,12 @@
 export function httpBackend(base = "/api/v1") {
   return {
     name: "server",
-    async send({ method, path, body }) {
+    async send({ method, path, body, csrf }) {
+      const headers = {};
+      if (body !== undefined) headers["Content-Type"] = "application/json";
+      if (csrf) headers["X-SD-CSRF"] = csrf;
       const res = await fetch(base + path, {
-        method, credentials: "same-origin", cache: "no-store",
-        headers: body === undefined ? {} : { "Content-Type": "application/json" },
+        method, headers, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(20000),
         body: body === undefined ? undefined : JSON.stringify(body)
       });
       const text = await res.text();
