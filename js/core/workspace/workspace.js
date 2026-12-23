@@ -364,6 +364,19 @@
     const back = el("button", "ws-toans", "▲ Answers"); back.type = "button"; back.onpointerdown = (e) => e.preventDefault(); back.onclick = () => padKey("done"); ui.pad.prepend(back);
     // the last thing used decides whether the page's own number keys come up (a touch Chromebook has both)
     root.addEventListener("pointerdown", (e) => { touching = e.pointerType !== "mouse"; }, true);
+    // browsers send no click after a long touch, but small children press long: the button is pressed then as well, once
+    let held = null, made = null, madeAt = 0, late = 0;
+    root.addEventListener("pointerdown", (e) => { const b = e.pointerType !== "mouse" && e.target.closest && e.target.closest("button"); held = b ? { b, x: e.clientX, y: e.clientY } : null; }, true);
+    root.addEventListener("pointercancel", () => { held = null; }, true);
+    root.addEventListener("pointerup", (e) => {
+      const h = held; held = null; if (!h || Math.hypot(e.clientX - h.x, e.clientY - h.y) > 24) return;
+      clearTimeout(late); late = setTimeout(() => { late = 0; if (o && h.b.isConnected && !h.b.disabled && h.b.getClientRects().length) { made = h.b; madeAt = performance.now(); h.b.click(); } }, 90);
+    }, true);
+    root.addEventListener("click", (e) => {
+      if (!e.isTrusted) return;
+      if (late) { clearTimeout(late); late = 0; } else if (made && made.contains(e.target) && performance.now() - madeAt < 700) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+    root.addEventListener("contextmenu", (e) => { if (touching) e.preventDefault(); });
     ui.back.onclick = () => { A.sfx.tap(); o.close(); };
     ui.hear.onclick = () => {
       A.unlock();
@@ -407,13 +420,8 @@
         W.crossed = yes ? W.crossed.concat(i) : W.crossed.filter((x) => x !== i); if (W.sel === i) W.sel = -1; sync();
         if (SD.Access && SD.Access.announce) SD.Access.announce(`Choice ${i + 1} ${yes ? "crossed out" : "not crossed out any more"}.`);
       };
-      let from = null, done = -1e9;             // browsers send no click after a long touch, so a touch counts when it lifts
-      b.onpointerdown = (e) => { from = e.pointerType === "mouse" ? null : [e.clientX, e.clientY]; };
-      b.onpointercancel = () => { from = null; };
-      b.onpointerup = (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 24 && !b.disabled) { done = performance.now(); choose(); } from = null; };
       b.oncontextmenu = (e) => { e.preventDefault(); if (!touching) cross(); };
-      b.onclick = () => { if (performance.now() - done > 700) choose(); };
-      const choose = () => {
+      b.onclick = () => {
         if (crossing) { A.sfx.tap(); cross(); return; }
         W.sel = W.sel === i ? -1 : i; W.crossed = W.crossed.filter((x) => x !== i); A.unlock(); A.sfx.tap(); sync();
         if (q.pics && W.sel === i && o.mode === "card" && a.wrap) { const s = a.wrap.querySelector(".ans-say"); if (s) s.click(); }      // a child who cannot read yet hears the pick
@@ -553,7 +561,7 @@
     const n = ui.picin.getBoundingClientRect(), M = ui.main.getBoundingClientRect(), padW = padOn && !tall ? ui.pad.offsetWidth + 8 : 0, padH = padOn && !tall ? ui.pad.offsetHeight + 8 : 0;
     const rail = tall ? 0 : ui.rail.offsetWidth + 8, frame = 22, across = M.width - rail, chart = dockNow ? 0.4 : 0.5;
     const z = (w, h) => Math.max(0.1, Math.min(want, (w - frame) / (n.width + 2 * extra), (h - frame) / n.height));
-    const top = z(across - padW, tall ? Math.max(M.height * 0.3, Math.min(M.height * 0.45, M.height - 240)) : M.height * (low ? 0.45 : 0.42)), side = tall ? 0 : z(Math.max(padW - 8, across * chart), M.height - padH);
+    const top = z(across - padW, tall ? Math.max(M.height * 0.3, Math.min(M.height * 0.45, M.height - 240)) : Math.max(M.height * 0.42, Math.min(M.height * 0.58, M.height - (low ? 122 : 178)))), side = tall ? 0 : z(Math.max(padW - 8, across * chart), M.height - padH);
     const topRoom = (across - padW) * (M.height - n.height * top - frame), sideRoom = (across - Math.max(padW, n.width * side + 2 * extra * side + frame + 8)) * M.height;
     const up = tall || top > side * 1.04 || top >= side * 0.96 && topRoom > sideRoom, Z = up ? top : side;
     root.classList.toggle("pictop", up && !tall); ui.picin.style.zoom = Z;

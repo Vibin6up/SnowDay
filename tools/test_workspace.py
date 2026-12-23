@@ -76,7 +76,7 @@ def enter(b):
 def tap(b, css, kind="mouse"):
     how = b.ev(f"__see({json.dumps(css)})"); check(how == "ok", f"{css} cannot be pressed: {how}")
     if how == "ok": b.click(*b.ev(f"__mid({json.dumps(css)})"), kind)
-    time.sleep(0.12)
+    time.sleep(0.12 if kind == "mouse" else 0.2)
 def tool(b, t, kind="mouse"):
     b.ev(f"document.querySelector('.ws-tool[data-tool={t}]').scrollIntoView({{block:'nearest',inline:'nearest'}});0"); tap(b, f".ws-tool[data-tool={t}]", kind)
 def typed(b, keys):
@@ -361,6 +361,7 @@ def press():
         enter(b); b.cdp("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5}); card(b, TWO); open_ws(b, "touch")
         x, y = b.ev("__mid(__pick(true))"); b.pointer([shot.MV(x, y), shot.DN, {"type": "pause", "duration": 900}, shot.UP], "touch"); time.sleep(0.2)
         check(b.ev("__pick(true).getAttribute('aria-pressed')==='true'&&!document.querySelector('.ws-ans.no')&&!document.querySelector('.ws-check').disabled"), "a slow press does not choose")
+        x, y = b.ev("__mid('.ws-tool[data-tool=erase]')"); b.pointer([shot.MV(x, y), shot.DN, {"type": "pause", "duration": 900}, shot.UP], "touch"); time.sleep(0.3); check(b.ev("document.querySelector('.ws-board').dataset.tool") == "erase", "a slow press on a tool does nothing")
         tool(b, "cross", "touch"); tap(b, ".ws-ans:nth-child(3)", "touch"); check(b.ev("/crossed out/.test(document.querySelector('.ws-ans.no').getAttribute('aria-label'))&&__pick(true).getAttribute('aria-pressed')==='true'"), "Cross out"); tap(b, ".ws-ans:nth-child(3)", "touch"); check(b.ev("!document.querySelector('.ws-ans.no')&&document.querySelectorAll('.ws-ans')[2].getAttribute('aria-pressed')==='true'"), "a crossed-out answer cannot be chosen")
         x, y = b.ev("__mid('.ws-ans:nth-child(1)')"); b.pointer([shot.MV(x, y), {"type": "pointerDown", "button": 2}, {"type": "pointerUp", "button": 2}]); time.sleep(0.2); check(b.ev("document.querySelectorAll('.ws-ans')[0].classList.contains('no')"), "a right click does not cross out")
         # must be heard first
