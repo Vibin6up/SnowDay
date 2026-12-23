@@ -45,6 +45,8 @@
 .acct-hero{ font-size:76px; line-height:1.1; text-align:center; }
 .acct-foot{ display:flex; flex-wrap:wrap; gap:var(--s3); align-items:center; }
 .acct-foot:empty{ display:none; }
+.acct-go.ready{ outline:4px solid var(--sun); outline-offset:3px; animation:acct-ready 1.1s ease-in-out infinite; }
+@keyframes acct-ready{ 50%{ transform:scale(1.08); } }
 .acct-foot .acct-go{ margin-left:auto; min-width:150px; }
 .acct-msg{ align-self:center; padding:8px 18px; border-radius:var(--r2); background:var(--sun-tint); border:2px solid var(--sun-deep); color:var(--ink); font-size:20px; line-height:1.3; text-align:center; }
 .acct-tick{ display:flex; gap:var(--s3); align-items:center; font-size:19px; line-height:1.5; }
@@ -104,4 +106,4 @@
   .acct-picrow{ gap:8px; } .acct-pic{ min-height:84px; } .acct-pic img{ width:46px; height:46px; } .acct-pic small{ font-size:14px; }
   .acct-mine img{ width:88px; height:88px; }
 }
-@media (prefers-reduced-motion:reduce){ .acct-card{ animation:none; } }
+@media (prefers-reduced-motion:reduce){ .acct-card,.acct-go.ready{ animation:none; } }

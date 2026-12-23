@@ -224,7 +224,12 @@
       const id = window.google.accounts.id;
       id.initialize({ client_id: client, nonce, auto_select: false, use_fedcm_for_button: true, callback(r) {
         got = true; clearTimeout(t); window.removeEventListener("focus", back);
-        signIn(() => Acc.google(r.credential), (m) => { googleButton(box, tell); tell(m); });
+        signIn(() => Acc.google(r.credential), (m) => {
+          // The answer can come after "Show this to your teacher" has covered or replaced this button: say it where it can be seen.
+          if (box.isConnected && (!open() || root.contains(box))) { googleButton(box, tell); tell(m); }
+          else if (now && now.id === "closed") signInCard("", m);
+          else { UI.toast(m); A.say(m); }
+        });
       } });
       box.innerHTML = "";
       const place = el("div", "acct-gsi"); box.appendChild(place);
@@ -251,7 +256,10 @@
       if (Acc.user.id !== was) SD.App.goTitle(true); else UI.toast("You are signed in again!");
       return;
     }
-    if (Acc.isAdult()) { location.assign(TEACH); return; }
+    if (Acc.isAdult()) {
+      if (flow.code || Acc.joinCode) { flow.code = ""; adultLinkCard(); } else location.assign(TEACH);
+      return;
+    }
     if (flow.code) { const c = flow.code; flow.code = ""; codeCard(c, true); return; }
     if (Acc.user.needsCode || Acc.joinCode) { codeCard(Acc.joinCode); return; }
     close();
@@ -266,11 +274,12 @@
         add(el("p", "acct-small"), document.createTextNode("Teachers: "), link("how to allow Snow Day at your school", "/legal/it-sheet.html")));
     } });
   }
-  function signInCard(why) {
+  function signInCard(why, wrong) {
     show("signin", { title: why ? "Almost there!" : "Sign in", back: close, cls: "acct-mid", build(body) {
       add(body, el("p", "acct-big", why || "Tap the button. Then pick your school account."));
       const g = el("div"); body.appendChild(g); const tell = message(body); googleButton(g, tell);
-    } });
+      if (wrong) tell(wrong);
+    }, quiet: !!wrong });
   }
   /** A developer's computer has no Google button: the made-up school signs in by its test names. Never on the real site. */
   function standIn() {
@@ -283,6 +292,16 @@
   }
   function stopCard(text) {
     show("stop", { title: "Let’s get help", back: close, backText: "OK", cls: "acct-mid", build(body) { body.appendChild(el("p", "acct-big", text)); } });
+  }
+
+  /** A grown-up opened a class link or typed a class code. Nothing about the account may change by that. */
+  function adultLinkCard() {
+    const leave = () => { Acc.joinCode = ""; close(); };
+    show("adultlink", { title: "Class codes are for students", back: leave, backText: "OK", cls: "acct-mid", build(body) {
+      add(body, el("p", "acct-big", `You are signed in with a grown-up account (${Acc.user.name}). Nothing was changed.`),
+        el("p", "acct-big", "To let a child join, sign out first. Then the child signs in and types the code."),
+        add(el("div", "acct-row"), button("Open the teacher page", "btn green", () => location.assign(TEACH)), button("Sign out", "btn white", byeCard)));
+    } });
   }
 
   /** The question to an account that is not from a student address. */
@@ -312,23 +331,24 @@
     t = String(t || ""); const m = /[?&]join=([^&#\s]+)/i.exec(t); if (m) t = m[1];
     return t.toUpperCase().split("").filter((c) => SIGNS.includes(c)).join("").slice(0, 6);
   };
+  const TAP_GO = "Now tap the green Go button.";       // for children who cannot read what the button says
   const spell = (c) => c.split("").join(". ") + ".";
   /** given: a code to start with. goNow: the child typed it a moment ago, before signing in, so send it at once. */
-  function codeCard(given, goNow) {
+  function codeCard(given, goNow, asStudent) {
     let code = tidy(given), slots, go, tell, keys = [], tools = [];
     const fromLink = !!given && given === Acc.joinCode;
     const draw = () => {
       slots.forEach((s, i) => { s.textContent = code[i] || ""; s.classList.toggle("on", !!code[i]); s.classList.toggle("next", i === code.length); });
-      slots[0].parentNode.setAttribute("aria-label", code ? "Your code: " + spell(code) : "Your code is empty"); go.disabled = code.length < 6;
+      slots[0].parentNode.setAttribute("aria-label", code ? "Your code: " + spell(code) : "Your code is empty"); go.disabled = code.length < 6; go.classList.toggle("ready", code.length === 6);
     };
     const type = (c) => {
       if (code.length >= 6) return;
       code += c; tell(""); draw();
-      if (code.length === 6) { A.say(spell(code)); go.focus({ preventScroll: true }); rescan(); } else A.say(c);
+      if (code.length === 6) { A.say([spell(code), TAP_GO]); go.focus({ preventScroll: true }); rescan(); } else A.say(c);
     };
     const undo = () => { code = code.slice(0, -1); tell(""); draw(); };
     const leave = () => { Acc.joinCode = ""; close(); };
-    const send = () => { if (code.length === 6) busy(() => useCode(code, tell)); };
+    const send = () => { if (code.length === 6) busy(() => useCode(code, tell, { asStudent })); };
     show("code", { title: fromLink ? "Is this your class code?" : "Type the class code", back: leave, cls: "acct-pad", quiet: goNow,
       focus: () => (code.length === 6 ? go : null),
       key(e) {
@@ -338,7 +358,7 @@
         else if (c.length === 1 && SIGNS.includes(c)) { A.sfx.tap(); type(c); }
         else if (/^[A-Z0-9]$/.test(c)) tell(`Class codes never have ${/[AEFHILMNORSX8]/.test(c) ? "an" : "a"} ${c}. Look again.`);
       },
-      paste(t) { const c = tidy(t); if (c) { code = c; tell(""); draw(); if (code.length === 6) { A.say(spell(code)); go.focus(); } } },
+      paste(t) { const c = tidy(t); if (c) { code = c; tell(""); draw(); if (code.length === 6) { A.say([spell(code), TAP_GO]); go.focus(); } } },
       rows: () => [...keys, tools, [go], [root.querySelector(".acct-ear")], [root.querySelector(".acct-back")]],
       build(body, foot) {
         const line = el("div", "acct-code"); line.setAttribute("role", "img");
@@ -355,15 +375,23 @@
       } });
     if (goNow) send();
   }
-  /** What a finished code does: join when signed in, otherwise the names of a class with picture login. */
-  async function useCode(code, tell, token) {
+  /** What a finished code does: join when signed in, otherwise the names of a class with picture login.
+      o = {asked: the child said yes to the class, token: the yes to moving, asStudent: a grown-up's account that belongs to a child} */
+  async function useCode(code, tell, o) {
+    o = o || {};
     if (Acc.state === "in" && !Acc.expired) {
+      if (Acc.isAdult() && !o.asStudent) { adultLinkCard(); return; }
       try {
-        const r = await Acc.join(code, token); Acc.joinCode = "";
+        if (!o.asked && !Acc.klass) {                  // a child who is in a class already gets the question about moving instead
+          const c = await Acc.lookUp(code);
+          if (c || o.asStudent) { askCard(code, c, o); return; }
+        }
+        const r = await Acc.join(code, o.token, o.asStudent); Acc.joinCode = "";
         if (r.waiting) waitCard(); else joinedCard(r.name);
       } catch (e) {
         if (e.code === "confirm_move") moveCard(code, e.fields);
         else if (e.code === "not_signed_in") { flow.code = code; signInCard("Sign in to join your class."); }
+        else if (e.code === "slow_down" && o.token) tell("You have changed classes three times today. That is enough for one day. You are still in your class, and you can move tomorrow.");
         else tell(e.code === "slow_down" && e.retry > 3600 ? "That was a lot of tries. Ask your teacher for help." : wordsFor(e));
       }
       return;
@@ -381,13 +409,23 @@
       } else tell(wordsFor(e));
     }
   }
+  /** Asked before the first class is joined. c = {name, teacher}, or null when the server cannot say. */
+  function askCard(code, c, o) {
+    const no = () => { Acc.joinCode = ""; close(); };
+    show("ask", { title: !c ? "Join this class?" : c.teacher ? `Join ${c.teacher}’s class?` : `Join ${c.name}?`, back: null, cls: "acct-mid", build(body) {
+      if (c && c.teacher && c.name) body.appendChild(el("p", "acct-big", c.name));
+      if (o.asStudent) body.appendChild(el("p", "acct-big", "Your account is a grown-up account now. It will be a student account."));
+      const row = el("div", "acct-row"); body.appendChild(row); const tell = message(body); now.back = no;
+      add(row, button("Yes, join", "btn green", () => busy(() => useCode(code, tell, { asked: true, asStudent: o.asStudent }))), button("No", "btn white", no));
+    } });
+  }
   function moveCard(code, f) {
     show("move", { title: `Move to ${f.to}?`, back: null, cls: "acct-mid", build(body) {
       add(body, el("p", "acct-big", `You are in ${f.from} now. Your house and your class settings will change.`));
       const row = el("div", "acct-row"); body.appendChild(row); const tell = message(body);
       const stay = () => { Acc.joinCode = ""; close(); };
       now.back = stay;
-      add(row, button("Yes, move me", "btn green", () => busy(() => useCode(code, tell, f.token))), button("No, stay", "btn white", stay));
+      add(row, button("Yes, move me", "btn green", () => busy(() => useCode(code, tell, { token: f.token }))), button("No, stay", "btn white", stay));
     } });
   }
   function joinedCard(name) {
@@ -419,9 +457,11 @@
     const draw = () => {
       slots.forEach((s, i) => { const p = picked[i]; s.innerHTML = p ? art(p) : ""; s.classList.toggle("on", !!p); s.classList.toggle("next", i === picked.length); });
       slots[0].parentNode.setAttribute("aria-label", `${picked.length} of ${most} pictures picked`);
-      undo.disabled = !picked.length; go.disabled = picked.length < 3;    // an older card may have three pictures in a class of four
+      undo.disabled = !picked.length; go.disabled = picked.length < 3; go.classList.toggle("ready", picked.length === most);    // an older card may have three pictures in a class of four
     };
-    const pick = (p) => { if (picked.length >= most) return; picked.push(p.id); tell(""); draw(); if (picked.length === most) { go.focus({ preventScroll: true }); rescan(); } };
+    const pick = (p) => { if (picked.length >= most) return; picked.push(p.id); tell(""); draw();
+      if (picked.length >= 3) A.say([p.say + ".", picked.length === most ? TAP_GO : "Is that all? Then tap the green Go button."]);
+      if (picked.length === most) { go.focus({ preventScroll: true }); rescan(); } };
     const send = () => busy(() => signIn(async () => {
       try { return await Acc.rosterSignIn(code, who.handle, picked.slice()); }
       catch (e) {
@@ -483,8 +523,8 @@
   }
   function byeCard() {
     show("bye", { title: "Sign out?", back: close, backText: "No, stay", cls: "acct-mid", build(body) {
-      add(body, el("p", "acct-big", "We will take your player off this computer."));
-      add(body, add(el("div", "acct-row"), button("Yes, sign out", "btn red", () => busy(async () => { 
+      add(body, el("p", "acct-big", Acc.player() ? "We will put your player away. Sign in here again to get it back." : "You can sign in again any time."));
+      add(body, add(el("div", "acct-row"), button("Yes, sign out", "btn red", () => busy(async () => {
         if (SD.App.mode !== "title") { close(); await SD.App.goTitle(true); }   // the town must not run without its player
         await Acc.signOut(); close();
       }))));
@@ -513,6 +553,7 @@
     T.classList.toggle("acct-wait", s === "wait"); T.classList.toggle("acct-me", me); T.classList.toggle("acct-out", out); T.classList.toggle("acct-noguest", out && !guests);
     box.hidden = s === "off";
     if (open()) return;                                // drawn when the card closes
+    if (s === "in" && Acc.expired) { Acc.leave(); return; }   // whoever is here next must sign in; Acc.leave draws this again
     box.innerHTML = ""; drawn++; clearTimeout(redrawT);
     if (s === "wait") box.appendChild(el("p", "acct-big", "Getting ready…"));
     else if (me) mine();
@@ -521,10 +562,10 @@
     const tag = s + (Acc.user ? Acc.user.id + Acc.user.needsCode : "") + asGuest;
     if (tag !== drawnAs) { drawnAs = tag; if (s === "in" && !out) A.say(textOf(box)); }
     applyProfile(); rescan();
-    if (Acc.joinCode && SD.App.mode === "title") codeCard(Acc.joinCode);
+    if (Acc.joinCode && SD.App.mode === "title") { if (Acc.isAdult()) adultLinkCard(); else codeCard(Acc.joinCode); }
   }
   function signedOut(guests) {
-    const save = el("p", "acct-save"); add(save, document.createTextNode("Your character, coins and house are saved to your school account. "), link("Privacy", PRIVACY));
+    const save = el("p", "acct-save"); add(save, document.createTextNode((Acc.wasEnded ? "Sign in again to get your player back. " : "") + "For now, your character, coins and house are saved on this computer. "), link("Privacy", PRIVACY));
     const row = el("div", "acct-row"), g = el("div"); const signedAlready = Acc.state === "in";
     if (!signedAlready) row.appendChild(g);
     row.appendChild(button("I have a class code", "btn", () => codeCard(Acc.joinCode)));
@@ -540,13 +581,11 @@
     if (Acc.notice) words.appendChild(el("p", "", Acc.notice));
     if (Acc.waiting && !Acc.klass) words.appendChild(el("p", "", "Waiting for your teacher to let you in."));
     if (!Acc.connected) words.appendChild(el("p", "acct-off", OFFLINE));
-    if (Acc.expired) words.appendChild(el("p", "acct-off", "You are signed out. Sign in again."));
     card.appendChild(words); box.appendChild(earButton(box)); box.appendChild(card);
     const row = el("div", "acct-row"), low = el("div", "acct-row"); add(box, row, low);
-    if (Acc.expired) { const g = el("div"); row.appendChild(g); googleButton(g, message(box)); }
     if (adult) {
       add(row, button("Open the teacher page", "btn green", () => location.assign(TEACH)), button("Teacher test play", "btn", play));
-      if (Acc.user.approval === "pending") low.appendChild(button("I’m a student, I have a class code", "btn white small", () => codeCard("")));
+      if (Acc.user.approval === "pending") low.appendChild(button("I’m a student, I have a class code", "btn white small", () => codeCard("", false, true)));
       low.appendChild(button("Sign out", "btn white small", byeCard));
       return;
     }
@@ -579,6 +618,9 @@
   const line = el("div", "acct-line"); line.id = "acctLine"; line.hidden = true; line.setAttribute("role", "status"); document.body.appendChild(line);
   const out = el("div", "mix-row acct-mix"), whoAmI = el("span", "acct-mixname"); out.hidden = true;
   add(out, whoAmI, button("Sign out", "btn white small", () => { $("audioMixer").hidden = true; byeCard(); })); $("audioMixer").appendChild(out);
+  /* D89: the place for "Add Google sign-in" (a child with pictures ties a Google account to the same player). Not built yet: its
+     server call is still to be designed. Put the button into this row, which belongs to the signed-in part of the sound menu. */
+  const addGoogle = el("div", "mix-row acct-mix"); addGoogle.id = "acctAddGoogle"; addGoogle.hidden = true; out.after(addGoogle);
   function tick() {
     const mode = SD.App ? SD.App.mode : "title", on = mode !== "title" && mode !== "create" && Acc.playing();
     const words = !on ? "" : [Acc.isAdult() ? "Teacher test play" : "", Acc.expired ? "Signed out: your progress is saved on this Chromebook for now" : !Acc.connected ? OFFLINE : ""].filter(Boolean).join(" · ");
