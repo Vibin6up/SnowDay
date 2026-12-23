@@ -39,3 +39,5 @@ dialog.show-big{ width:100vw; height:100dvh; max-width:none; max-height:none; bo
 }
 @media (forced-colors:active){ .tabs .on{ outline:2px solid; } }
 @media (min-width:701px) and (max-height:640px){ .steps{ margin-bottom:var(--s3); } .narrow form{ margin-top:var(--s2); } }
+/* Two children who could be meant (links.js) */
+.links-asks .warn{ padding:0; color:#704800; font-weight:700; } .links-who{ margin:var(--s2) 0 var(--s3); gap:var(--s2); } .links-who .choice{ padding:var(--s2) var(--s4); }

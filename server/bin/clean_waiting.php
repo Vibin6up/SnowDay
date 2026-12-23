@@ -7,7 +7,10 @@ require __DIR__ . '/common.php';
 require __DIR__ . '/../src/autoload.php';
 
 sd_cli(function (): void {
-    $db = new SnowDay\Core\Db(SnowDay\Core\PrivateConfig::load(dirname(__DIR__), ''));
+    require_once __DIR__ . '/data/Deletions.php';
+    $config = SnowDay\Core\PrivateConfig::load(dirname(__DIR__), '');
+    SnowDay\Bin\Deletions::$folder = $config->dir;
+    $db = new SnowDay\Core\Db($config);
     $done = SnowDay\Owner\WaitingCleanup::run($db, time());
     echo "removed {$done['accounts']} waiting accounts, kept {$done['skipped']} that are not for this job, removed {$done['presets']} old presets and {$done['links']} old requests to add Google\n";
     if (!$done['finished']) {

@@ -4,7 +4,7 @@
 Usage:  export SNOWDAY_DEV_NAME=p-50
         python3 server/dev.py up && python3 server/dev.py seed
         python3 tools/test_tour.py                 all checks, screenshots in shots/review/P-50-for-owner/
-        python3 tools/test_tour.py walk first      only these parts (names sample walk keys safe apart first unsaved waiting budget)
+        python3 tools/test_tour.py walk first      only these parts (names sample panels walk keys safe apart first unsaved waiting budget)
         python3 tools/test_tour.py write-sample    take the list of settings and skills of the server into teach/tour/sample-settings.js
         python3 server/dev.py down
 
@@ -112,6 +112,16 @@ def sample():
     letters = re.search(r"'([A-Z0-9]{15,})'", open(os.path.join(ROOT, "server/src/Classes/Codes.php"), encoding="utf-8").read())
     made = set(re.findall(r'"(SAM-\w+)"', open(os.path.join(ROOT, "teach/tour/backend.js"), encoding="utf-8").read()))
     ok(letters and made and all(set(c[:3]) - set(letters[1]) for c in made), f"no made-up class code can be a real one: {sorted(made)}")
+
+def panels():
+    print("\n== what a class page asks for is answered in the tour ==")
+    who = person("panels"); flag("picture_login", "on")
+    try:
+        with Page(who=who) as p:
+            p.sees("Sample class"); p.ev("location.hash='#/c/sample',1"); p.sees("Birch C.", 20)
+            p.ev("(function(){var t=document.getElementById('tour');if(t)t.style.display='none';[].find.call(document.querySelectorAll('.roster .who'),e=>e.textContent.includes('Birch C.')).click()})(),1"); ok(p.sees("Birch C. joined with Google and signs in with it, or with pictures"), "the private panel ends with a true line about Google"); ok("did not load" not in p.ev("document.body.innerText"), "and nothing is missing")
+            asked = p.ev("""Promise.all([import('/teach/js/state.js')]).then(([s])=>s.api.more(c=>Promise.all([c('POST','/teacher/classes/sample/roster/reset-all',{}),c('POST','/teacher/classes/sample/students/sample-1/roster/reset',{}),c('POST','/teacher/classes/sample/roster/give-all',{})])).then(a=>[a[0].linked,a[1].linked,a[2].made]))"""); ok(asked == [[], None, []], f"new pictures and first cards answer as the server does: {asked}")
+    finally: flag("picture_login", "off")
 
 SHOTS = {"teacher": {"class-card", "big-code", "add-students", "set-q_grade_math", "set-all", "hide-names"}, "parent": {"class-card", "class-code", "set-appearance_grade"}}
 def step(c, i): return f"chapter {c['id']}, step {i + 1} “{c['steps'][i]['title']}”"
@@ -259,14 +269,37 @@ def unsaved():
         p.sees("Questions in a break"); p.pick("Questions in a break", "3"); p.sees("Not saved"); p.press("Tour"); p.press("Start the tour"); ok(p.sees("Leave your changes?"), "the tour asks before it drops them"); p.shot("unsaved.png"); p.press("Cancel"); time.sleep(.3)
         p.ev(f"location.hash='#/c/{c['id']}/settings'"); p.sees("Questions in a break"); ok(p.chosen("Questions in a break") == "3" and "Not saved" in p.text(), "“Cancel” keeps them"); p.press("Tour"); p.press("Start the tour"); p.press("Start the tour"); ok(p.card("Welcome to Snow Day"), "and a yes starts the tour")
 
+CLOSED = "location.search===''&&!document.querySelector('.tour-card')"
+def approve(who): sql(f"UPDATE users SET approval = 'approved', approved_via = 'owner', approved_at = UTC_TIMESTAMP(), class_limit = 10 WHERE google_sub = '{who}';")
 def waiting():
     print("\n== an adult who waits for approval ==")
+    words = "Enter teacher code or await approval to unlock class code generation."
+    def stays(p, what): p.sees(words); time.sleep(1.5); ok(words in p.text() and p.ev(CLOSED), what)
     for role in ("teacher", "parent"):
         who = person("wait-" + role, role, "pending")
         with Page(who=who, path="/teach/", first_visit=True) as p:
-            ok(p.card("While you wait for a yes"), f"{role}: the tour opens by itself, with a card about the wait"); plan = p.plan(); first = plan[0]["steps"][0]; ok(not (w := p.spot(first)), f"and points at the note {w}"); ok(("teacher code" in first["text"]) == (role == "teacher"), "in the right words"); p.shot(f"waiting-{role}.png")
-            p.go(); ok(p.card("Welcome to Snow Day"), "then the tour as for everybody"); p.key("Escape"); p.wait("location.search===''"); ok(p.sees("Try the game"), "leaving it leads back to the waiting page"); time.sleep(1.5); ok(p.ev("location.search===''"), "where it does not open again"); p.press("Tour"); ok(p.sees("Your account is waiting for approval"), "but “Tour” does")
-            ok(Person(who)("GET", "/teacher/approval")["approval"] == "pending", "and they still wait")
+            stays(p, f"{role}: the waiting page comes first, not the tour"); ok(role == "parent" or p.ev("!!document.querySelector('.code-box input')"), "with the box for the code"); ok(p.ev(f"!!{T.FIND}('Take the tour')"), "and offers the tour"); p.shot(f"waiting-page-{role}.png")
+            ok(Person(who)("GET", "/me/tour")["offered"] is False, "looking at it counts for nothing yet")
+        with Page(who=who, path="/teach/", first_visit=True) as p:
+            stays(p, "coming back the next day: the same page"); p.press("Take the tour"); ok(p.card("While you wait for a yes"), "one press opens the tour, with a card about the wait"); plan = p.plan(); first = plan[0]["steps"][0]; ok(not (w := p.spot(first)), f"which points at the note {w}"); ok(("teacher code" in first["text"]) == (role == "teacher"), "in the right words"); p.shot(f"waiting-{role}.png")
+            p.go(); ok(p.card("Welcome to Snow Day"), "then the tour as for everybody"); p.key("Escape"); p.wait("location.search===''"); stays(p, "leaving it leads back to the waiting page"); ok(Person(who)("GET", "/teacher/approval")["approval"] == "pending", "and they still wait")
+            approve(who); p.call("POST", "/refresh"); p.sees("My classes"); time.sleep(1.5); ok(p.ev(CLOSED), "approved later: closed while waiting, so it does not open by itself")
+    who = person("wait-yes", "teacher", "pending")
+    with Page(who=who, path="/teach/", first_visit=True) as p:
+        stays(p, "another one, who does not take the tour"); approve(who); p.call("POST", "/refresh"); ok(p.card("Welcome to Snow Day"), "approved: the first visit after that opens it"); p.key("Escape"); p.wait("location.search===''"); p.sees("My classes"); p.call("POST", "/refresh"); p.sees("My classes"); time.sleep(1.5); ok(p.ev(CLOSED), "once")
+    who = person("wait-code", "teacher", "pending"); code = Person("seed-owner")("POST", "/owner/teacher-codes", {"label": "p-50 test", "max_uses": 1})["code"]
+    with Page(path="/", first_visit=True) as p:
+        # From the game's title: signed in there, then sent to the teacher page.
+        ok(p.ev("fetch('/api/v1/auth/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({google_id:%s})}).then(r=>r.status)" % json.dumps(who)) == 200, "signed in on the game's page"); p.ev("location.assign('/teach/'),1"); stays(p, "sent on from there: the waiting page")
+        p.fill("Teacher code", code); p.press("Unlock"); ok(p.card("Welcome to Snow Day"), "a good code: now the tour opens by itself"); p.press("Leave the tour"); ok(p.sees("Your class is three steps away"), "and behind it are the classes")
+    known = Person("seed-teacher-1")("GET", "/me/tour"); ok(known["offered"], "the teachers of the fake school are not new: no tour by itself")
+    sql("DELETE FROM teacher_codes WHERE label = 'p-50 test'; DELETE FROM staff_tour WHERE user_id = (SELECT id FROM users WHERE google_sub = 'seed-owner');")
+    with Page(who="seed-owner", path="/teach/", first_visit=True) as p:
+        p.sees("My classes"); time.sleep(1.5); ok(p.ev(CLOSED), "the owner: never by itself"); ok(p.ev(f"!!{T.FIND}('Tour')"), "but it is in the menu")
+    who, boss = person("look-only"), person("boss"); c = Person(boss)("POST", "/teacher/classes", {"name": "Shared Room", "grade": 2})
+    sql(f"INSERT INTO class_staff (class_id, user_id, staff_role, added_by, added_at) SELECT c.id, u.id, 'viewer', c.owner_user_id, UTC_TIMESTAMP() FROM classes c JOIN users u ON u.google_sub = '{who}' WHERE c.public_id = '{c['id']}';")
+    with Page(who=who, path="/teach/", first_visit=True) as p:
+        ok(p.card("Welcome to Snow Day"), "a colleague who may only look: once, like every approved teacher"); p.key("Escape"); p.wait("location.search===''"); p.press("Shared Room"); ok(p.sees("You can look, not change"), "then the shared class"); p.call("POST", "/refresh"); p.sees("You can look, not change"); time.sleep(1.5); ok(p.ev(CLOSED), "and not again")
 
 def budget():
     print("\n== what is loaded, and when ==")
@@ -276,7 +309,7 @@ def budget():
         p.press("Tour"); p.sees("Take one chapter"); got = sorted(u.split("/tour/")[1] for u in p.ev("performance.getEntriesByType('resource').map(e=>e.name)") if "/teach/tour/" in u); ok("engine.js" not in got and "sample-settings.js" not in got, f"the list of chapters brings its words only: {got}")
         size = {f: os.path.getsize(os.path.join(ROOT, "teach/tour", f)) for f in sorted(os.listdir(os.path.join(ROOT, "teach/tour")))}; print(f"      teach/tour: {size}, {sum(size.values()):,} bytes")
 
-PARTS = {"names": names, "sample": sample, "walk": walk, "keys": keys, "safe": safe, "apart": apart, "first": first, "unsaved": unsaved, "waiting": waiting, "budget": budget}
+PARTS = {"names": names, "sample": sample, "panels": panels, "walk": walk, "keys": keys, "safe": safe, "apart": apart, "first": first, "unsaved": unsaved, "waiting": waiting, "budget": budget}
 def main():
     want = sys.argv[1:] or list(PARTS)
     flag("accounts_mode", "optional"); clean()

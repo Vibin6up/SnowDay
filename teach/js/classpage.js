@@ -8,6 +8,7 @@ import { labelOf, valueWord } from "./words.js";
 
 const ClassSettings = lazy(() => withLooks(import("./settings.js")).then((m) => m.ClassSettings));
 const CardsBar = lazy(() => import("./pictures-kit.js").then((k) => k.looksReady(import("./pictures-class.js"))).then((m) => m.CardsBar));
+const LinksBar = lazy(() => withLooks(import("./links.js")).then((m) => m.LinksBar));
 const Setup = lazy(() => withLooks(import("./setup.js")).then((m) => m.Setup));
 
 export function ClassPage({ cid, tab }) {
@@ -18,6 +19,8 @@ export function ClassPage({ cid, tab }) {
   if (room && room.error) return html`<${Trouble} error=${room.error} retry=${() => openRoom(cid)}><a class="btn quiet" href="#/">My classes</a></${Trouble}>`;
   if (!room || !room.info) return html`<${Loading} what="Opening the class" />`;
   const c = room.info, canEdit = c.my_role !== "viewer" && c.status === "active", asks = room.students.filter((x) => x.status === "pending").length;
+  const cards = c.login_mode && c.login_mode !== "google";
+  if (cards || c.google_waiting > 0) room.asksGoogle = true;          // stays for this visit: a window of it may be open when the last one is answered
   const link = (id, icon, text, more) => html`<a href=${`#/c/${cid}${id ? "/" + id : ""}`} aria-current=${tab === (id || "students") ? "page" : null}><${Icon} n=${icon} />${text}${more}</a>`;
   return html`<div class="class-head"><div class="class-name"><h1>${c.name}</h1><p>Grade ${c.grade}${c.room_number ? ` · Room ${c.room_number}` : ""}${c.my_role === "viewer" ? " · You can look, not change" : ""}</p>${tab === "students" && c.status === "active" && html`<${Everyone} settings=${room.settings} />`}</div>
       ${c.code && html`<div class="code-tile" data-tour="class-code"><div><small>${c.join_mode === "locked" ? html`<${Icon} n="lock" s="13" /> Joining is locked` : "Class code"}</small><b class="code">${c.code}</b></div>
@@ -25,7 +28,7 @@ export function ClassPage({ cid, tab }) {
     <nav class="tabbar" data-tour="class-tabs" aria-label="Parts of this class">${link("", "people", "Students", asks > 0 && html`<b class="count" title="Waiting to join">${asks}</b>`)}
       ${link("settings", "sliders", "Settings", draftSize(draftOf(cid)) > 0 && html`<b class="count" title="Changes that are not saved">!</b>`)}${link("setup", "door", "Code and class")}</nav>
     ${c.status !== "active" ? html`<section class="card empty"><h2>This class is archived</h2><p>Bring it back from “My classes” to use it again.</p><a class="btn main" href="#/">My classes</a></section>`
-      : tab === "settings" ? html`<${ClassSettings} canEdit=${canEdit} />` : tab === "setup" ? html`<${Setup} canEdit=${canEdit} />` : html`${c.login_mode && c.login_mode !== "google" && html`<${CardsBar} />`}<${Roster} canEdit=${canEdit} onBig=${() => set({ big: cid })} />`}`;
+      : tab === "settings" ? html`<${ClassSettings} canEdit=${canEdit} />` : tab === "setup" ? html`<${Setup} canEdit=${canEdit} />` : html`${room.asksGoogle && html`<${LinksBar} quiet canEdit=${canEdit} />`}${cards && html`<${CardsBar} />`}<${Roster} canEdit=${canEdit} onBig=${() => set({ big: cid })} />`}`;
 }
 
 /** What everyone has, in one line. Nothing in it says how hard the questions are. */

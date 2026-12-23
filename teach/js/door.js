@@ -59,7 +59,8 @@ export function Waiting() {
     <p class="banner"><${Icon} n="key" /><b>${st.message}</b></p>${st.note && html`<p>${st.note}</p>`}
     ${st.can_enter_code && html`<${CodeBox} label="Teacher code" hint="It looks like T-7KQM-X4RP. Small letters and spaces are fine." button="Unlock" send=${async (code) => letIn(await api.redeem(code))} />`}
     ${st.asked_at && html`<p class="small">You asked on ${day(st.asked_at)}. There is nothing else you need to do. This page opens by itself when you are approved.${st.removed_after ? ` If nobody answers, this account is removed after ${day(st.removed_after)}.` : ""}</p>`}
-    <hr /><div class="row"><a class="btn" href="/" target="_blank" rel="noopener"><${Icon} n="play" />Try the game</a><a class="btn" href="?tour=1#/tour">Tour</a><${Button} kind="quiet" icon="out" onClick=${signOut}>Sign out</${Button}></div>
+    ${st.approval === "pending" && html`<div class="note row"><p class="grow">See how it all works while you wait.</p><a class="btn" href="?tour=start">Take the tour</a></div>`}
+    <hr /><div class="row"><a class="btn" href="/" target="_blank" rel="noopener"><${Icon} n="play" />Try the game</a><${Button} kind="quiet" icon="out" onClick=${signOut}>Sign out</${Button}></div>
     ${st.approval === "pending" && (child ? html`<${CodeBox} label="Class code" hint="Your teacher has it. It looks like KTM-4R7." button="Join my class" send=${async (code) => { await api.iAmStudent(code); location.assign("/"); }} />`
       : html`<p class="small"><button type="button" class="link" onClick=${() => setChild(true)}>I'm a student, and I have a class code</button></p>`)}</${Welcome}>`;
 }
