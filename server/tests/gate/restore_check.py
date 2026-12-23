@@ -309,8 +309,9 @@ def main():
         for i in range(20): open(os.path.join(folder, f"snowday-daily-202001{i + 1:02d}-030000.sql.gz"), "w").close()
         for i in range(12): open(os.path.join(folder, f"snowday-weekly-202001{i + 1:02d}-030000.sql.gz"), "w").close()
         sh(ONE, "backup.sh", folder)
-        n = lambda kind: len([f for f in os.listdir(folder) if f.startswith(f"snowday-{kind}-")])
-        ok(n("daily") == 14 and n("weekly") == 8, "14 daily and 8 weekly files are kept", (n("daily"), n("weekly")))
+        n = lambda kind: len({f.split("-")[2] for f in os.listdir(folder) if f.startswith(f"snowday-{kind}-")})
+        today = lambda: [f for f in os.listdir(folder) if f.startswith("snowday-") and "-2020" not in f]
+        ok(n("daily") == 14 and n("weekly") == 8 and len(today()) >= 3, "the files of 14 days and of 8 Sundays are kept, and all of today's", (n("daily"), n("weekly"), today()))
         r = sh(ONE, "backup.sh", os.path.join(SERVER, "backups"))
         shutil.rmtree(os.path.join(SERVER, "backups"), ignore_errors=True)
         ok(r.returncode == 1, "a folder inside the repository is refused", r.stdout)

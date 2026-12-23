@@ -367,6 +367,8 @@ final class World
         return $marks;
     }
 
+    private const HEX32 = '/^[0-9a-f]{32}$/D';
+
     /**
      * The places of a reply that are random by design: once in many runs one of them holds the seven digits of somebody's number
      * by chance. Each is left out only while it looks exactly as here, so a number put there on purpose ("req-7700021") is still found.
@@ -383,8 +385,8 @@ final class World
         ],
         'json' => [
             'csrf' => '/^[0-9a-f]{64}$/D',                               // Auth/CookieSessions.php: a fingerprint with a secret key
-            'nonce' => '/^[0-9a-f]{32}$/D',                              // Auth/Nonce.php
-            'token' => '/^[0-9a-f]{32}$/D',                              // Classes/MoveToken.php: the "yes" for one move
+            'nonce' => self::HEX32,                                      // Auth/Nonce.php
+            'token' => self::HEX32,                                      // Classes/MoveToken.php: the "yes" for one move
             'handle' => '/^[A-Za-z0-9_-]{16,40}$/D',                     // Auth/Roster.php: a time, random bytes and a fingerprint
         ],
     ];
