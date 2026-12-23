@@ -69,8 +69,10 @@ for room in ("Aurora Room", "Blizzard Room"):
         s = T.get(path(cid, f"summary?{rng}&safe=1&skills={skill}"))[1]
         d = T.get(path(cid, f"daily?by=all&{rng}&safe=1&skills={skill}"))[1]
         shown = sum(c[1] for row in d["rows"] for c in row["cells"])
-        ok(s["totals"]["questions"] == 0 and shown == 0, f"skill {skill}, practised by {n} student(s): the projector form gives no totals for them"
-           + f"  GOT summary totals {s['totals']['questions']} questions, {s['totals']['right_first']} right first, students_active {s['students_active']}; daily by=all shows {shown} questions on {len(d['rows'][0]['cells']) if d['rows'] else 0} days")
+        # Review 2: the form now says "few" and gives null in place of every number
+        hidden = s["few"] is True and s["totals"] is None and s["students_active"] is None and s["days_active"] is None and s["by_subject"] == [] and s["by_game"] == [] and d["rows"] == []
+        ok(hidden and shown == 0, f"skill {skill}, practised by {n} student(s): the projector form gives no totals for them and says 'few'"
+           + ("" if hidden else f"  GOT summary totals {s['totals']}, students_active {s['students_active']}; daily by=all shows {shown} questions"))
     # one day on which fewer than 5 children played at all
     thin = sql(f"""SELECT d.local_day, COUNT(DISTINCT d.user_id) n, SUM(d.total) FROM daily_skill_stats d JOIN enrollments e ON e.user_id = d.user_id AND e.class_id = d.class_id AND e.status = 'active'
                    WHERE d.class_id = {cid_n} AND d.local_day >= '{start}' AND d.total > 0 GROUP BY 1 HAVING n < 5 ORDER BY n LIMIT 1""")
@@ -79,12 +81,14 @@ for room in ("Aurora Room", "Blizzard Room"):
         d = T.get(path(cid, f"daily?by=all&from={day}&to={day}&safe=1"))[1]
         s = T.get(path(cid, f"summary?from={day}&to={day}&safe=1"))[1]
         got = sum(c[1] for row in d["rows"] for c in row["cells"])
-        ok(got == 0 and s["totals"]["questions"] == 0, f"{day}, when only {n} student(s) answered: the projector form shows nothing of that day  GOT daily {got}, summary {s['totals']['questions']} questions")
+        ok(got == 0 and s["totals"] is None and s["few"] is True, f"{day}, when only {n} student(s) answered: the projector form shows nothing of that day  GOT daily {got}, summary {s['totals']}")
     else:
         note("no day with fewer than 5 students in the seed")
     # a cell kept because 5 children have a row, though fewer have counted questions
     d = T.get(path(cid, f"daily?by=skill&{rng}&safe=1"))[1]
     keyof = {r[1]: r[0] for r in sql("SELECT skill_key, skill_id FROM skills")}
+    # Review 2: the projector form names a skill by a code; the list of the filter bar says which skill that is
+    keyof.update({k["code"]: keyof[k["skill"]] for k in T.get(path(cid, "options"))[1]["skills"] if k["skill"] in keyof})
     thin_cells = 0
     for row in d["rows"]:
         per = {r[0]: int(r[1]) for r in sql(f"""SELECT d.local_day, COUNT(DISTINCT d.user_id) FROM daily_skill_stats d JOIN enrollments e ON e.user_id = d.user_id AND e.class_id = d.class_id AND e.status = 'active'
