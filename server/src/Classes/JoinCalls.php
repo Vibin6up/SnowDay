@@ -103,6 +103,9 @@ final class JoinCalls
         $classId = (int) $class['id'];
         $user = Work::lockUser($db, $call->caller->userId);
         $me = (int) $user['id'];
+        if ($user['status'] === 'deleted') {
+            throw ApiError::of('not_found');                // closed while we waited for the lock
+        }
         // The codes of a teacher who is paused or no longer approved let nobody in, and do not say why.
         $teacher = $db->one('SELECT role, approval, status FROM users WHERE id = ?', [$class['owner_user_id']]);
         if ($teacher['status'] !== 'active' || ($teacher['approval'] !== 'approved' && $teacher['role'] !== 'owner')) {
@@ -119,14 +122,21 @@ final class JoinCalls
         if ($status === 'removed') {
             throw ClassError::of('removed');
         }
+        // Before anything is asked or stored: the school class is not even mentioned as something to leave.
+        if (Enrollments::staysInSchool($db, $classId, $me)) {
+            throw ClassError::of('family_code');
+        }
         if ($class['domain_lock'] === 'org' && !self::sameSchool($user['hd'], $class['org_hd'])) {
             throw ClassError::of('wrong_school');
         }
         $waiting = ['state' => 'waiting', 'class' => self::classOf($class)];
-        if ($status === 'pending' && $class['join_mode'] !== 'open' && $row['joined_at'] > Enrollments::requestsSince($call->app->config)) {
+        // A class at home: the child waits for the parent's agreement, however the class takes others (PLAT-80). Only the request is stored.
+        $lacks = Agreement::lacks($db, $classId, $me);
+        $closed = Enrollments::isFamily($db, $classId) && !Agreement::isOpen($call->app);
+        if ($status === 'pending' && ($class['join_mode'] !== 'open' || $lacks) && !$closed && $row['joined_at'] > Enrollments::requestsSince($call->app->config)) {
             return $waiting;
         }
-        if ($class['join_mode'] === 'locked') {
+        if ($class['join_mode'] === 'locked' || $closed) {                 // closed family classes take nobody, and then nothing is stored
             throw ClassError::of('joining_locked');
         }
         if (Enrollments::isFull($db, $class, $call->app->config)) {
@@ -140,13 +150,13 @@ final class JoinCalls
         if ($look) {
             return $waiting;
         }
-        if ($old !== null && $class['join_mode'] === 'open') {
+        if ($old !== null && $class['join_mode'] === 'open' && !$lacks) {
             // Three moves a day. Counted inside the transaction on purpose: the count stays only when the move does, and the
             // limit speaks last, so that it tells nothing about a code.
             $call->app->limits->hit('class_move', $call->app->limits->user($me));
         }
         Enrollments::forceClassLook($db, $classId, $me);
-        if ($class['join_mode'] === 'approve') {
+        if ($class['join_mode'] === 'approve' || $lacks) {
             Enrollments::request($db, $classId, $me);
             Work::audit($call, 'class.join_asked', $classId, 'user', $me);
             return $waiting;
@@ -201,7 +211,7 @@ final class JoinCalls
     /** The class page tells the teacher how many were turned away. One line a day for each child. */
     private static function noteBlocked(Call $call, int $classId, string $why): void
     {
-        if (!in_array($why, ['wrong_school', 'class_full'], true)) {
+        if (!in_array($why, ['wrong_school', 'class_full', 'family_code'], true)) {
             return;
         }
         $me = $call->caller->userId;

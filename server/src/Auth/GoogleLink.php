@@ -28,7 +28,7 @@ final class GoogleLink
         $row = $db->one("SELECT asked_at, expires_at, google_name, google_sub FROM google_links WHERE user_id = ? AND state = 'pending' AND expires_at > ?", [$me, Work::now()]);
         return Response::json(['google' => $google,
             'waiting' => $row === null ? null : self::forChild($db, $row),
-            'can_ask' => !$google && $row === null && $call->app->config->googleClientId !== null && Enrollments::current($db, $me) !== null]);
+            'can_ask' => !$google && $row === null && $call->app->config->googleClientId !== null && ($class = Enrollments::current($db, $me)) !== null && !Enrollments::isFamily($db, (int) $class['id'])]);
     }
 
     private static function forChild(Db $db, array $row): array
@@ -103,6 +103,10 @@ final class GoogleLink
         }
         if ($class === 0) {
             throw GoogleLinkError::of('no_class');              // nobody there who could say yes
+        }
+        // A Google account of a school could end up with a player at home, on a parent's word alone (D115). So: no links here at all.
+        if (Enrollments::isFamily($db, $class)) {
+            throw GoogleLinkError::of('family_class');
         }
         if ($user['google_sub'] !== null) {
             throw GoogleLinkError::of('has_google');

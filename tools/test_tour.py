@@ -162,7 +162,7 @@ def walk():
                     plan = p.plan(); total = sum(c["seconds"] for c in plan); ok(150 < total < 660, f"{role}: {len(plan)} chapters, {sum(len(c['steps']) for c in plan)} steps, about {total / 60:.1f} minutes for a calm reader")
                     words = " ".join(f"{s['title']} {s['text']} {s.get('act') or ''}" for c in plan for s in c["steps"]); ok(role == "teacher" or not re.search(r"(?i)\bstudents\b(?! is)|classmate|on the board", words), "a parent reads about children, not about students")
                     ok(len(p.taken) == len(SHOTS[role]), f"screenshots of {len(p.taken)} steps")
-                    p.go(); ok(p.wait("location.search===''&&!document.getElementById('tour')"), "“Go to my classes” leaves the tour"); ok(p.sees("Let's set up your first class") and "sample class" not in p.text().lower(), "and the sample is gone")
+                    p.go(); ok(p.wait("location.search===''&&!document.getElementById('tour')"), "“Go to my classes” leaves the tour"); ok(p.sees("Have a look around" if role == "parent" else "Let's set up your first class") and "sample class" not in p.text().lower(), "and the sample is gone")
                     p.ev("location.hash='#/tour'"); p.sees("Take one chapter"); ok(p.wait(f"document.querySelectorAll('.tour-num.done').length==={len(plan)}"), "every chapter has its tick"); p.shot(f"{role}-list.png")
                 ok(not (e := p.sick()), f"{role} {size[0]}: no console errors {e or ''}")
     flag("picture_login", "off")
@@ -255,7 +255,7 @@ def first():
         p.sees("My classes"); time.sleep(1.5); ok(p.ev("location.search===''"), "nor on a second computer"); p.press("Tour"); ok(p.wait("document.querySelectorAll('.tour-num.done').length===1"), "which shows the tick of the first")
         p.press("Go on"); ok(p.card(plan[1]["steps"][0]["title"]), "“Go on” takes the next chapter"); p.press("Leave the tour"); p.wait("location.search===''"); p.press("Tour"); p.press("Start again"); ok(p.card("Welcome to Snow Day"), "“Start again” begins at the start"); ok(Person(who)("GET", "/me/tour") == {"offered": True, "done": []}, "with no ticks")
     with Page(PHONE, other, "/teach/", first_visit=True) as p:
-        ok(p.card("Welcome to Snow Day"), "a parent's first visit, on a phone"); p.key("Escape"); p.wait("location.search===''"); p.sees("My classes"); time.sleep(1.5); ok(p.ev("location.search===''"), "Escape is an answer for good"); p.press("Your account"); p.press("Tour"); ok(p.sees("Take one chapter"), "and the way back is in the menu of the account")
+        ok(p.card("Welcome to Snow Day"), "a parent's first visit, on a phone"); p.key("Escape"); p.wait("location.search===''"); p.sees("Have a look around"); time.sleep(1.5); ok(p.ev("location.search===''"), "Escape is an answer for good"); p.press("Your account"); p.press("Tour"); ok(p.sees("Take one chapter"), "and the way back is in the menu of the account")
     # The mark cannot be kept: rather no tour today than one that comes back for ever.
     bad = person("first3")
     with Page(path="/teach/?blank", first_visit=True) as p:
@@ -273,9 +273,10 @@ CLOSED = "location.search===''&&!document.querySelector('.tour-card')"
 def approve(who): sql(f"UPDATE users SET approval = 'approved', approved_via = 'owner', approved_at = UTC_TIMESTAMP(), class_limit = 10 WHERE google_sub = '{who}';")
 def waiting():
     print("\n== an adult who waits for approval ==")
-    words = "Enter teacher code or await approval to unlock class code generation."
     def stays(p, what): p.sees(words); time.sleep(1.5); ok(words in p.text() and p.ev(CLOSED), what)
-    for role in ("teacher", "parent"):
+    for role in ("parent", "teacher"):                   # the adults after these two are teachers
+        # A parent has no box for a code while parents are switched off, so the page does not ask for one.
+        words = "Enter teacher code or await approval to unlock class code generation." if role == "teacher" else "Parent accounts are not open yet."
         who = person("wait-" + role, role, "pending")
         with Page(who=who, path="/teach/", first_visit=True) as p:
             stays(p, f"{role}: the waiting page comes first, not the tour"); ok(role == "parent" or p.ev("!!document.querySelector('.code-box input')"), "with the box for the code"); ok(p.ev(f"!!{T.FIND}('Take the tour')"), "and offers the tour"); p.shot(f"waiting-page-{role}.png")

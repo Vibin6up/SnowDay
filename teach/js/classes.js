@@ -1,8 +1,9 @@
 /* "My classes": a card for each class, and the archived ones below (archived.js, fetched when there are any). */
 import { useEffect } from "./vendor/hooks.js";
-import { go, loadClasses, usePoll, useS } from "./state.js";
+import { S, go, loadClasses, usePoll, useS } from "./state.js";
 import { Button, Icon, html, lazy, plural } from "./ui.js";
 
+const FamilyStart = lazy(() => import("./family.js").then((m) => m.FamilyStart));
 const Archived = lazy(() => import("./archived.js").then((m) => m.Archived));
 export const HOW = { open: "Anyone with the code can join", approve: "You say yes to each student", locked: "Joining is locked" };
 
@@ -11,6 +12,7 @@ export function Home() {
   const active = classes.filter((c) => c.status === "active"), old = classes.filter((c) => c.status !== "active");
   useEffect(() => { loadClasses().catch(() => {}); }, []);
   usePoll(() => loadClasses().catch(() => {}), 30000);
+  if (!classes.length && S.me.user.role === "parent") return html`<${FamilyStart} />`;
   return html`<div class="head"><div><h1>My classes</h1><p>${active.length ? `${plural(used, "class", "classes")} of ${limit}` : "Let's set up your first class."}</p></div>
       ${active.length > 0 && html`<${Button} kind="main" icon="plus" data-tour="new-class" disabled=${!may_create || used >= limit} onClick=${() => go("/new")}>New class</${Button}>`}</div>
     ${active.length > 0 && used >= limit && html`<p class="note">You have as many classes as your account allows. Archive one to make room.</p>`}
