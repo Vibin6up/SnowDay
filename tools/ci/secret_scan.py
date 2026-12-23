@@ -8,7 +8,7 @@ Usage:  python3 tools/ci/secret_scan.py             every file git tracks, and n
 Exit code 1 when something is found. The value itself is never printed: build logs are public too.
 It looks at the files as they are now, not at older commits.
 """
-import os, re, subprocess, sys
+import ipaddress, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -28,27 +28,64 @@ SHAPES = [
     ("Google key", r"\bAIza[0-9A-Za-z_-]{35}|\bGOCSPX-[0-9A-Za-z_-]{20,}|\bya29\.[0-9A-Za-z_-]{30,}"),
     ("Slack token", r"\bxox[abprs]-[0-9A-Za-z-]{20,}"),
     ("signed token", r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"),
+    ("Slack webhook", r"hooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9_/-]{20,}"),
+    ("Discord webhook", r"discord(?:app)?\.com/api/webhooks/\d{5,}/[A-Za-z0-9_-]{20,}"),
+    ("npm token", r"\bnpm_[A-Za-z0-9]{36,}"),
     ("password inside an address", r"\b[a-z][a-z0-9+]*://[^\s/:'\"$<{]+:[^\s/@'\"$<{]{3,}@"),
 ]
 SHAPES = [(name, re.compile(rx)) for name, rx in SHAPES]
 
-WORD = r"(?:password|passwd|secret|token|pepper|api[_-]?key|csrf[_-]?key|private[_-]?key|client[_-]?secret|access[_-]?key)"
-# name = "value"   name: 'value'   'name' => 'value'
-QUOTED = re.compile(r"(?i)" + WORD + r"[A-Za-z0-9_]*['\"]?\]?\s*(?:=>|:=|=|:)\s*(['\"])([^'\"]{8,})\1")
+WORD = r"(?:secret|token|pepper|api[_-]?key|csrf[_-]?key|private[_-]?key|client[_-]?secret|access[_-]?key)"
+# name = "value"   name: 'value'   'name' => 'value'   $name = "value"
+ASSIGN = re.compile(r"""([A-Za-z_][A-Za-z0-9_-]*)['"]?\]?\s*(?:=>|:=|=(?!=)|:)\s*(['"])((?:(?!\2).)*)\2""")
+CHOICE = re.compile(r"""\?\s*['"]$""")
+DEFINE = re.compile(r"""\bdefine\s*\(\s*(['"])([A-Za-z0-9_]+)\1\s*,\s*(['"])((?:(?!\3).)*)\3""")
+# new PDO with the password written out as the third argument
+PDO = re.compile(r"""\bnew\s+\\?PDO\s*\(\s*[^,]+,\s*[^,]+,\s*(['"])((?:(?!\1).)*)\1""")
 # NAME=value, the .env way: capitals, no quotes needed
-ENV_LINE = re.compile(r"^\s*(?:export\s+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|PEPPER|API_?KEY|PRIVATE_KEY|ACCESS_KEY)[A-Z0-9_]*\s*=\s*([^\s#]{6,})")
+ENV_LINE = re.compile(r"^\s*(?:export\s+)?([A-Z0-9_]+)=([^\s#]+)")
 # name: value in settings files, where quotes are optional
-PLAIN = re.compile(r"(?i)^\s*-?\s*[A-Za-z0-9_-]*" + WORD + r"[A-Za-z0-9_-]*\s*:\s*([^\s#'\"]{8,})\s*(?:#.*)?$")
+PLAIN = re.compile(r"^\s*-?\s*([A-Za-z0-9_-]+)\s*:\s*([^\s#'\"]+)\s*(?:#.*)?$")
 SETTINGS = (".yml", ".yaml", ".env", ".ini", ".cfg", ".conf", ".toml", ".properties")
+CONFIG_FILES = SETTINGS + (".sh", ".php", ".htaccess")
+IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w]|\.\d)")
+VERSION_WORDS = re.compile(r"(?i)version|chrome/|firefox/|mozilla|user-?agent")
 BAD_NAMES = re.compile(r"(?i)^(?:\.env(?:\..*)?|config\.php|id_(?:rsa|dsa|ecdsa|ed25519)|.*\.(?:pem|key|p12|pfx|sql|sql\.gz))$")
 
+def key_kind(key):
+    """"password" for a name that holds a password, "secret" for another secret, else None. "compass" is neither."""
+    words = [w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", key)]
+    if words and (words[-1] in ("pass", "passwd", "password", "pwd") or "password" in words): return "password"
+    return "secret" if re.search("(?i)" + WORD, key) else None
+
 def fake_value(v):
-    """A stand-in, a variable or a piece of code: not a secret."""
-    low = v.lower()
-    if any(w in low for w in ("change_me", "example", "placeholder", "dummy", "fake", "not-a-real", "xxxx", "****")): return True
-    if v.startswith(("$", "<", "{", "%")) or "${" in v: return True
-    if len(set(v)) <= 2: return True
-    return " " in v            # a sentence, such as an error message
+    """A stand-in, a variable or a value read from somewhere else: not a secret."""
+    low = v.strip().lower()
+    if any(w in low for w in ("change_me", "changeme", "example", "placeholder", "dummy", "fake", "not-a-real", "xxxx", "****")): return True
+    if low.startswith(("$", "<", "{", "%", "getenv", "process.env", "os.environ", "config")) or "${" in low: return True
+    return len(low) == 1 or low in ("", "0", "1", "true", "false", "yes", "no", "null", "none") or (len(low) > 2 and len(set(low)) <= 2)
+
+def secret_value(key, v):
+    """Does this name with this value look like a real secret written down?"""
+    kind = key_kind(key)
+    if not kind or fake_value(v) or v.lower() == key.lower(): return False
+    if kind == "password": return True                  # a password may be short or have spaces
+    return len(v) >= 8 and " " not in v                 # elsewhere those are words and messages
+
+# Addresses used as stand-ins everywhere (counting up, or a well-known public name service): nobody's own server.
+STAND_IN_ADDRESSES = {"1.2.3.4", "5.6.7.8", "1.1.1.1", "8.8.8.8", "9.9.9.9"}
+
+def public_addresses(line):
+    """IPv4 addresses on the open internet: not this computer, a home network or the documentation ranges."""
+    if VERSION_WORDS.search(line): return []
+    out = []
+    for m in IPV4.finditer(line):
+        before, text = line[:m.start()], m.group(0)
+        if before.endswith(("v", "V")) or text.endswith(".0.0") or text in STAND_IN_ADDRESSES: continue
+        try: ip = ipaddress.ip_address(text)
+        except ValueError: continue
+        if ip.is_global and not ip.is_multicast: out.append(text)
+    return out
 
 def fake_address(address, domain):
     d = domain.lower()
@@ -56,12 +93,14 @@ def fake_address(address, domain):
     if d == "gmail.com" and len(address.split("@")[0].replace(".", "")) < 6: return True
     return address.lower() in FAKE_ADDRESSES or d in FAKE_DOMAINS or d.endswith(FAKE_ENDINGS)
 
-def redact(v): return f"{v[:3]}... ({len(v)} characters)"
+def redact(v): return f"({len(v)} characters)"
 
 def scan_text(path, text):
     """[(line number, rule, redacted)] for one file."""
     found = []
-    settings = path.lower().endswith(SETTINGS) or os.path.basename(path).startswith(".env")
+    low, base = path.lower(), os.path.basename(path)
+    settings = low.endswith(SETTINGS) or base.startswith(".env")
+    config = low.endswith(CONFIG_FILES) or base.startswith(".env") or "deploy" in low
     for n, line in enumerate(text.split("\n"), 1):
         for name, rx in SHAPES:
             for m in rx.finditer(line):
@@ -69,14 +108,19 @@ def scan_text(path, text):
         for m in EMAIL.finditer(line):
             if m.group(2).lower() not in FILE_ENDINGS and not fake_address(m.group(0), m.group(1)):
                 found.append((n, "email address", "...@" + m.group(1)))
-        values = [m.group(2) for m in QUOTED.finditer(line)]
+        if config:
+            found += [(n, "public IP address", redact(a)) for a in public_addresses(line)]
+        # (a ? "pass" : "fail" is a choice between two words, not a name and its value)
+        pairs = [(m.group(1), m.group(3)) for m in ASSIGN.finditer(line) if not CHOICE.search(line[:m.start()])]
+        pairs += [(m.group(2), m.group(4)) for m in DEFINE.finditer(line)]
+        pairs += [("password", m.group(2)) for m in PDO.finditer(line)]
         m = ENV_LINE.match(line)
-        if m: values.append(m.group(1).strip("'\""))
+        if m and m.group(2)[0] not in "'\"": pairs.append((m.group(1), m.group(2)))
         if settings:
             m = PLAIN.match(line)
-            if m: values.append(m.group(1))
-        for v in dict.fromkeys(values):
-            if not fake_value(v): found.append((n, "value given to a secret", redact(v)))
+            if m: pairs.append((m.group(1), m.group(2)))
+        for v in dict.fromkeys(v for k, v in pairs if secret_value(k, v)):
+            found.append((n, "value given to a secret", redact(v)))
     return found
 
 def scan_file(path):
@@ -102,14 +146,37 @@ def selftest():
     bad = {
         "a token": ("a.js", "var k = '" + "gh" + "p_" + token + "';"),
         "a private key": ("a.txt", "-----BEGIN " + "RSA PRIVATE KEY-----"),
-        "a password in quotes": ("a.php", "'password' => '" + token[:14] + "',"),
+        "a password in quotes": ("a.php", "'pass" + "word' => '" + token[:14] + "',"),
         "a .env line": (".env", "DB_PASS" + "WORD=" + token[:14]),
         "a settings value": ("a.yml", "  api_" + "key: " + token[:14]),
+        "a Slack webhook": ("a.js", "'https://hooks." + "slack.com/services/T0ABCDEF1/B0ABCDEF2/" + token[:24] + "'"),
+        "a Discord webhook": ("a.js", "'https://discord" + ".com/api/webhooks/123456789012345678/" + token + "'"),
+        "an npm token": ("a.txt", "np" + "m_" + token),
+        "an FTP address with a password": ("a.txt", "ft" + "p://deploy:" + token[:9] + "@files.school.example"),
+        "an SFTP address with a password": ("a.txt", "sft" + "p://deploy:" + token[:9] + "@files.school.example"),
+        "a server address in a settings file": ("a.yml", "  host: " + ".".join(["93", "184", "216", "34"])),
+        "a server address in a script": ("deploy.sh", "rsync site/ web@" + ".".join(["45", "33", "32", "156"]) + ":site/"),
+        "an unquoted database pass line": (".env", "DB_PA" + "SS=" + token[:10]),
+        "a 'pass' entry": ("a.php", "'pa" + "ss' => '" + token[:10] + "',"),
+        "a short password": ("a.php", "'pass" + "word' => '" + token[:5] + "',"),
+        "a password with spaces": ("a.php", "'pass" + "word' => 'blue " + "horse 42',"),
+        "a $db_pass variable": ("a.php", "$db_pa" + "ss = '" + token[:10] + "';"),
+        "a defined password": ("a.php", "define('DB_" + "PASSWORD', '" + token[:10] + "');"),
+        "a password given to PDO": ("a.php", "$d = new " + "PDO($dsn, 'web', '" + token[:10] + "');"),
         "a real-looking address": ("a.md", "write to jordan.rivera" + "@" + "springfield-schools.org today"),
     }
     good = {
         "an example address": ("a.md", "owner@example.test teacher@school.example a@example.com " + "noreply@" + "anthropic.com"),
         "a stand-in": ("a.php", "'password' => 'CHANGE_ME_app', 'csrf_key' => 'CHANGE_ME',"),
+        "empty passwords": ("a.php", "'password' => '', $db_pass = \"\"; define('DB_PASSWORD', '');"),
+        "placeholders": ("a.php", "'pass' => 'changeme', 'password' => 'example', 'pwd' => '<password>', 'password' => '%DB_PASS%',"),
+        "values read from elsewhere": ("a.php", "'password' => getenv('DB_PASS'), $db_pass = $config['db']['password']; new PDO($dsn, $user, $password);"),
+        "placeholder settings": (".env", "DB_PASS=\nDB_PASSWORD=changeme\nAPI_TOKEN=<token>\nSMTP_PASS=%PASS%\nPASSWORD=$OTHER"),
+        "words that only contain pass": ("a.js", "compass: 'north', bypass = 'yes please'"),
+        "private and documentation addresses": ("a.yml", "a: 127.0.0.1\nb: 10.1.2.3\nc: 192.168.0.9\nd: 172.16.5.4\ne: 169.254.1.1\nf: 192.0.2.7\ng: 203.0.113.9\nh: 0.0.0.0"),
+        "version numbers": ("a.sh", "chrome version 158.0.8127.88; tool v93.184.216.34; 159.0.0.0"),
+        "stand-in addresses": ("a.php", "$net('1.2.3.4') !== $net('9.9.9.9')"),
+        "a choice of words": ("a.js", 'ok ? "pa' + 'ss" : "fail"'),
         "a variable": ("a.yml", "  token: ${{ secrets.SOMETHING }}"),
         "a picture name": ("a.css", "url(star@2x.png)"),
         "a Gmail name too short to exist": ("a.php", "'email' => 'a.b" + "@" + "gmail.com'"),

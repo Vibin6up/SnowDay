@@ -20,6 +20,10 @@ $admin = new PDO($dsn, getenv('CI_DB_ADMIN_USER') ?: 'root', getenv('CI_DB_ADMIN
 $admin->exec("SET GLOBAL time_zone = '+00:00'");
 $admin->exec('SET GLOBAL character_set_server = utf8mb4');
 $admin->exec('SET GLOBAL collation_server = utf8mb4_unicode_ci');
+// MySQL keeps a binary log and then lets only a super user make triggers (the guards). MariaDB has no log here.
+if (stripos((string) $admin->query('SELECT VERSION()')->fetchColumn(), 'mariadb') === false) {
+    $admin->exec('SET GLOBAL log_bin_trust_function_creators = 1');
+}
 
 $name = 'snowday_ci';
 $admin->exec("CREATE DATABASE IF NOT EXISTS $name CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
