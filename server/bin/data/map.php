@@ -79,6 +79,7 @@ return [
     'domain_rules' => $none('school domains'),
     'domain_rule_approves' => $none('which school domains let teachers in without waiting'),
     'auto_approvals' => $mine('rule_id'),          // a grown-up's account that became a student's
+    'staff_tour' => $mine(),                       // the same: which chapters of the dashboard's tour they had seen as a grown-up
     'teacher_codes' => $none('codes for grown-ups'),
     'skills' => $none('the list of skills'),
     'skill_standards' => $none('the state\'s standard codes'),
