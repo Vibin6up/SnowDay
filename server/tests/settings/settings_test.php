@@ -445,6 +445,7 @@ same([5, true], [$c['appearance_grade'], $c['untimed']], 'back by code: the clas
 
 echo "- a child without a class\n";
 $t->call('POST', "/teacher/classes/{$a['id']}/students/{$sid('maya')}/remove", []);
+$s->again($kids['maya'], 'maya');
 $c = $config('maya');
 same([5, 5, $asked('ela', 2), $asked('math', 5)], [$c['settings']['appearance_grade'], $c['settings']['qCount'], $ids($c, 'ela'), $ids($c, 'math')], 'taken out: the last grades stay, the rest is the site\'s');
 $kids['new'] = $s->person('new');
