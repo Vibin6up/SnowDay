@@ -72,7 +72,7 @@ def rule(g, right, tried, pickups, slope="bunny", total=None, secs=1e9, audio=Fa
         bonus *= min(1, tried / total) * care
     got = min(pickup_coins(g, pickups), T["pickupCap"], right + second)
     end = half_up(bonus * time * work) + half_up(got * time)
-    daily = half_up(T["daily"]["jingle"]["pay"] * care) if tune and "daily" in T and work == 1 and tried else 0
+    daily = half_up(T["daily"]["jingle"]["pay"] * care) if tune and "daily" in T and work == 1 and right else 0
     return RATES["first"] * right + RATES["retry"] * second + end + daily, end < half_up(bonus) + got
 
 def stars_of(right, total, grade):
