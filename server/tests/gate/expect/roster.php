@@ -25,12 +25,13 @@ return array_map(fn (array $row): array => $row + ['before' => $open], [
                 'cookie' => explode(';', $names['headers']['set-cookie'] ?? 'none=1')[0]];
         }],
     'GET /teacher/classes/{cid}/roster' => ['for' => 'class', 'has' => ['pictures_a'], 'projector' => true, 'keys' => 'picture_login allowed students students.[] students.[].id students.[].locked
-        students.[].wrong_tries students.[].last_wrong_at students.[].attention alert_at'],
+        students.[].wrong_tries students.[].last_wrong_at students.[].attention alert_at no_card no_card.[]'],
     'POST /teacher/classes/{cid}/roster/paste' => ['for' => 'class, not a viewer', 'body' => ['names' => 'Berry, Blue', 'students' => 3], 'ok' => 201,
         'keys' => 'students students.[] students.[].id students.[].display_name seats_left'],
     'GET /teacher/classes/{cid}/roster/cards' => ['for' => 'class, not a viewer', 'pictures' => true, 'has' => ['pictures_a'], 'keys' => 'code cards cards.[] ' . str_replace('card.', 'cards.[].', substr($card, 5))],
-    'POST /teacher/classes/{cid}/students/{sid}/roster/reset' => ['for' => 'class, not a viewer', 'pictures' => true, 'has' => ['pictures_a'], 'ids' => ['sid' => '{pictures_a}'], 'body' => [], 'keys' => "code $card"],
-    'POST /teacher/classes/{cid}/roster/reset-all' => ['for' => 'class, not a viewer', 'pictures' => true, 'has' => ['pictures_a'], 'body' => [], 'keys' => 'code cards cards.[] ' . str_replace('card.', 'cards.[].', substr($card, 5))],
+    'POST /teacher/classes/{cid}/students/{sid}/roster/reset' => ['for' => 'class, not a viewer', 'pictures' => true, 'has' => ['pictures_a'], 'ids' => ['sid' => '{pictures_a}'], 'body' => [], 'keys' => "code $card linked linked.approved_at linked.google_name linked.google_account"],
+    'POST /teacher/classes/{cid}/roster/reset-all' => ['for' => 'class, not a viewer', 'pictures' => true, 'has' => ['pictures_a'], 'body' => [], 'keys' => 'code linked linked.[] cards cards.[] ' . str_replace('card.', 'cards.[].', substr($card, 5))],
+    'POST /teacher/classes/{cid}/roster/give-all' => ['for' => 'class, not a viewer', 'pictures' => true, 'has' => ['pictures_a'], 'body' => [], 'keys' => 'code made made.[] cards cards.[] ' . str_replace('card.', 'cards.[].', substr($card, 5))],
     'POST /teacher/classes/{cid}/roster/{sid}/unlock' => ['for' => 'class, not a viewer', 'ids' => ['sid' => '{pictures_a}'], 'body' => [], 'keys' => 'unlocked'],
     'POST /teacher/classes/{cid}/roster/unlock-all' => ['for' => 'class, not a viewer', 'body' => [], 'keys' => 'unlocked'],
     'DELETE /teacher/classes/{cid}/students/{sid}/roster' => ['for' => 'class, not a viewer', 'ids' => ['sid' => '{pictures_a}'], 'body' => [], 'ok' => 204, 'keys' => ''],

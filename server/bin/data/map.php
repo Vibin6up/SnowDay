@@ -22,6 +22,7 @@ $none = fn (string $why): array => ['who' => null, 'why' => $why];
 return [
     // ---- who they are
     'users' => ['who' => 'id = :id', 'goes' => 'by hand', 'hide' => ['id', 'approved_by']] + $secret('email_hmac', 'google_sub'),
+    'google_links' => $mine('public_id', 'approved_by') + $secret('google_sub', 'email_hmac'),      // a Google account a child asked to add
     'sessions' => $mine('id') + $secret('token_hash', 'csrf_secret', 'ip_hmac', 'pre_claims'),
     'roster_credentials' => $mine() + $secret('badge_hash', 'pin_pictures'),
     'role_preassignments' => ['who' => 'email_hmac = (SELECT email_hmac FROM users WHERE id = :id)', 'goes' => 'by hand', 'hide' => ['id', 'created_by']] + $secret('email_hmac'),
@@ -56,10 +57,10 @@ return [
     'student_live' => $mine(),
 
     // ---- the sync (P-09)
-    'sync_events' => ['coming' => 'P-09'] + $mine('eid'),
-    'sync_flags' => ['coming' => 'P-09'] + $mine('id', 'eid'),
-    'once_claims' => ['coming' => 'P-09'] + $mine('eid'),
-    'sync_days' => ['coming' => 'P-09'] + $mine(),
+    'sync_events' => $mine('eid'),
+    'sync_flags' => $mine('id', 'eid'),
+    'once_claims' => $mine('eid'),
+    'sync_days' => $mine(),
 
     // ---- records and small state
     'audit_log' => ['who' => "((target_type = 'user' AND target_id = :id) OR actor_id = :id)", 'goes' => 'emptied', 'hide' => ['id', 'actor_id', 'target_id']] + $secret('ip_hmac'),

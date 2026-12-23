@@ -20,7 +20,7 @@ $run = fn (string ...$args): array => $at($now, ...$args);
 $state = function () use ($d): string {
     $out = [];
     foreach ($d->pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()")->fetchAll(PDO::FETCH_COLUMN) as $t) {
-        $rows = $d->pdo->query("SELECT * FROM $t" . ($t === 'app_kv' ? " WHERE k NOT LIKE 'nightly.%' AND k <> 'cron.nightly' AND k NOT LIKE 'sync.%'" : ''))->fetchAll();
+        $rows = $d->pdo->query("SELECT * FROM $t" . ($t === 'app_kv' ? " WHERE k NOT LIKE 'nightly.%' AND k NOT LIKE 'cron.%' AND k NOT LIKE 'sync.%'" : ''))->fetchAll();
         $out[$t] = hash('sha256', serialize($rows));
     }
     return json_encode($out);

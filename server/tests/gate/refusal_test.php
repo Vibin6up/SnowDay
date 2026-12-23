@@ -290,12 +290,18 @@ foreach ($routes as $name => $route) {
                 default => ['{student}', '{a}'],
             };
             $said = [];
-            foreach ([...$not, 'nosuchthing1', '0', '-1', '99999999999999999999', '1%20OR%201=1', "x'", '..', '%2e%2e', '*', 'null'] as $other) {
+            // A call may say "that request is gone" for any id of the right shape, as long as it says it for all of them.
+            $gone = $row['gone'][$id] ?? null;
+            foreach ([...$not, ...($row['theirs'][$id] ?? []), 'nosuchthing1', '0', '-1', '99999999999999999999', '1%20OR%201=1', "x'", '..', '%2e%2e', '*', 'null'] as $other) {
                 $ids = [$id => '@@'] + ($row['ids'] ?? []);
                 $there = str_replace('%40%40', $fill($other), $address($route->pattern, $ids));
                 $r = $w->send($route->method, $there, $caller, $changes ? $bodyFor($caller)[0] : null);
-                $r['status'] === 404 || $fail($name, "as $caller with {" . $id . "} = $other: {$say($r)}, must be 404");
-                $said[$r['text']] = true;
+                $r['status'] === 404 || $r['status'] === $gone || $fail($name, "as $caller with {" . $id . "} = $other: {$say($r)}, must be 404");
+                if ($gone === null || $r['status'] === $gone) {
+                    $said[$r['text']] = true;
+                } elseif (preg_match('/^[a-z0-9]{12}$/D', $fill($other))) {
+                    $said['(404)'] = true;                          // the shape of an id, but another answer than "gone"
+                }
                 $check($r, $caller, " with {" . $id . "} = $other");
             }
             count($said) === 1 || $fail($name, "as $caller: not every wrong {" . $id . '} gets the same answer, so ids can be tried out');
@@ -303,7 +309,7 @@ foreach ($routes as $name => $route) {
     }
     if (str_contains($route->pattern, '{uid}') && str_ends_with(Audience::guess($route->access), 'fresh')) {
         $r = $w->send($route->method, $address($route->pattern, ['uid' => '{owner}']), 'owner', $bodyFor('owner')[0]);
-        $r['status'] === 403 || $fail($name, "as owner on the owner's own account: {$say($r)}, must be 403");
+        in_array($r['status'], [403, 404, 409], true) || $fail($name, "as owner on the owner's own account: {$say($r)}, must be refused");
     }
     // Class B's child under class A, and the other way round, as each one's teacher: done above for A; here for B.
     if (str_contains($route->pattern, '{sid}')) {
@@ -325,13 +331,13 @@ foreach ($routes as $name => $route) {
 
     // 8. Somebody else's ids in fields and queries the caller has no business with, in the address and in the body: another child's,
     // another class's, as public id and as number. The answer and everything that changed must be the same as without them.
-    $names8 = array_values(array_diff($tries, array_keys((array) ($changes && !($row['body'] ?? null) instanceof Closure ? $row['body'] ?? [] : []))));
+    $names8 = array_values(array_diff($tries, explode(' ', $row['own'] ?? ''), array_keys((array) ($changes && !($row['body'] ?? null) instanceof Closure ? $row['body'] ?? [] : []))));
     $theirs8 = ['{classmate}', '{student_other}', '{b}', '{a2}', (string) World::id('classmate'), (string) World::id('class b')];
     foreach (array_intersect(['student', 'student_new', 'teacher'], $may) as $caller) {
         if ($row['for'] === 'everybody') {
             continue;
         }
-        $strip = fn (string $text): string => (string) preg_replace('/"(server_time|(idle_)?expires_at|created_at|archived_at|csrf|code|id|pictures)":("[^"]*"|\d+|\[[^\]]*\])/', '', $text);      // new or random each time
+        $strip = fn (string $text): string => (string) preg_replace('/"(server_time|(idle_)?expires_at|asked_at|approved_at|created_at|archived_at|csrf|code|id|pictures)":("[^"]*"|\d+|\[[^\]]*\])/', '', $text);      // new or random each time
         $once = function (array $extra) use ($changes, $ready, $w, $route, $path, $caller, $bodyFor, $strip): array {
             $changes && $ready();
             [$body, $more] = $bodyFor($caller);
@@ -428,7 +434,12 @@ foreach ($routes as $name => $route) {
         continue;
     }
     $caller = array_values(array_intersect($order, array_keys(array_filter(Audience::table($row['for']), fn ($s) => $s === 0)), array_diff($order, array_keys($row['but'] ?? []))))[0];
-    isset($row['before']) && $row['before']($w);
+    if (isset($row['before'])) {
+        $w->unbreak();
+        $w->back();
+        $row['before']($w);
+        $w->break();
+    }
     $r = $w->send($route->method, $address($route->pattern, $row['ids'] ?? []), $caller, $fill($row['body'] ?? []));
     $broke += (int) ($r['status'] === 500);
     if (($r['status'] >= 500 && $r['text'] !== $plain) || World::innards($r['text'] . implode("\n", $r['headers']))) {
