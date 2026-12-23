@@ -108,13 +108,13 @@ foreach (array_chunk($all, 200) as $piece) {
 }
 same([], array_values(array_filter($said, fn ($x) => !str_starts_with((string) $x, 'ok'))), count($all) . ' events: the whole catalogue (' . count($items) . ' items), ' . count($finds) . ' finds, 12 fly-bys with their bonus, '
     . count(Catalog::games()) . ' games: all taken while the flag only reports');
-$full = function (int $limit): stdClass {
+// Filled with what a section may hold, so nothing of it is cleaned away: numbers as names, the longest item id as the text.
+$longest = array_reduce(array_keys(Catalog::items()), fn (string $a, $b) => strlen((string) $b) > strlen($a) ? (string) $b : $a, '');
+$full = function (int $limit) use ($longest): stdClass {
     $v = [];
-    for ($n = 0; strlen((string) json_encode((object) ($v + [sprintf('k%04d', $n) => str_repeat('x', 64)]))) <= $limit; $n++) {
-        $v[sprintf('k%04d', $n)] = str_repeat('x', 64);
+    for ($n = 100000000000000; strlen((string) json_encode((object) ($v + ["$n" => $longest]))) <= $limit; $n++) {
+        $v["$n"] = $longest;
     }
-    $left = $limit - strlen((string) json_encode((object) $v));
-    $left >= 7 && $v['z'] = str_repeat('y', $left - 7);
     return (object) $v;
 };
 $sections = [];
@@ -122,8 +122,9 @@ foreach (Sections::LIMITS as $name => $limit) {
     $sections[$name] = ['rev' => 0, 'value' => $full($limit)];
 }
 $d->send([], ['sections' => $sections]);
-same(array_values(Sections::LIMITS), array_map(fn ($n) => strlen($s->row("SELECT {$n}_json AS j FROM player_profiles WHERE user_id = ?", [$id('max')])['j']), array_keys(Sections::LIMITS)),
-    'every section is as long as a section may be: ' . array_sum(Sections::LIMITS) . ' bytes together');
+$stored = array_map(fn ($n) => strlen($s->row("SELECT {$n}_json AS j FROM player_profiles WHERE user_id = ?", [$id('max')])['j']), array_keys(Sections::LIMITS));
+ok(!array_filter(array_map(fn ($have, $limit) => $have > $limit || $have < $limit - 80, $stored, array_values(Sections::LIMITS))),
+    'every section is as long as a section may be, to within one entry: ' . array_sum($stored) . ' of ' . array_sum(Sections::LIMITS) . ' bytes together', $stored);
 for ($g = 0; $g < 25; $g++) {
     $s->run('INSERT INTO gifts (id, class_id, from_user_id, target, amount, reason_code, recipients, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)',
         [980000 + $g, $s->idOf($room), $id('t1'), 'student', 5, 'great_effort', Clock::sql($now)]);
@@ -220,18 +221,19 @@ same([200, 250, true], [$count('SELECT COUNT(*) FROM sync_flags WHERE user_id = 
 // ---------------------------------------------------------------- 3. the live view
 echo "- 3. the live view shows ids of the server's lists and never a child's words\n";
 $d = $dev('quin');
-same(['ok', '422'], [$send($d, [$d->ev('session', ['kind' => 'beat', 'place' => 'poop', 'game' => 'ms_lee_stinks', 'tier' => 'lol', 'secs' => 20])])[0],
-    (string) $browser['quin']->call('POST', '/sync', ['account' => $d->account, 'client_time' => time() * 1000, 'events' => [], 'build' => 'u.r.all.losers'])['status']],
-    'a heartbeat from a made-up place, in a made-up game, on a made-up kind of device is taken as a heartbeat; a build that is no version number is refused');
-same([null, null, null, null], array_values($s->row('SELECT place, game_id, device_tier, build FROM student_live WHERE user_id = ?', [$id('quin')])), 'none of the words is stored');
+// The web's sync first: it writes the real time, and this file's clock stands at noon, so the heartbeat after it is what "here now" reads.
+same(['200', 'ok'], [(string) $browser['quin']->call('POST', '/sync', ['account' => $d->account, 'client_time' => time() * 1000, 'events' => [], 'build' => 'u.r.all.losers'])['status'],
+    $send($d, [$d->ev('session', ['kind' => 'beat', 'place' => 'poop', 'game' => 'ms_lee_stinks', 'tier' => 'lol', 'secs' => 20])])[0]],
+    'a heartbeat from a made-up place, in a made-up game, on a made-up kind of device is taken as a heartbeat; a build that is no version number refuses nothing');
+same([null, null, null, 'other'], array_values($s->row('SELECT place, game_id, device_tier, build FROM student_live WHERE user_id = ?', [$id('quin')])), 'none of the words is stored: the build is "other"');
 // Should such a row ever exist (an older version wrote it, or another program), the view still shows none of it.
 $s->run("UPDATE student_live SET place = 'poop', game_id = 'ms_lee_stinks' WHERE user_id = ?", [$id('quin')]);
 $class = $s->row('SELECT id, public_id, tz FROM classes WHERE public_id = ?', [$room['id']]);
-$live = LiveCall::get(new Call($app, new Request('GET', '/x'), [], [], null, $class, null))->body;
+$live = LiveCall::get(new Call($app, new Request('GET', '/x'), [], [], new \SnowDay\Core\Caller('staff', 0, 1, 'teacher'), $class, null))->body;
 $row = array_column(json_decode($live, true)['students'], null, 'id')[$s->user('quin')['public_id']];
 same([true, null, null, false], [$row['here_now'], $row['place'], $row['game'], str_contains($live, 'poop') || str_contains($live, 'stinks') || str_contains($live, 'lol')], 'and the teacher\'s page gets "here now" and nothing to read out');
 $send($d, [$d->ev('session', ['kind' => 'beat', 'place' => 'game', 'game' => 'cocoa', 'tier' => 'mid'])]);
-$live = json_decode(LiveCall::get(new Call($app, new Request('GET', '/x'), [], [], null, $class, null))->body, true);
+$live = json_decode(LiveCall::get(new Call($app, new Request('GET', '/x'), [], [], new \SnowDay\Core\Caller('staff', 0, 1, 'teacher'), $class, null))->body, true);
 $shown = [];
 foreach ($live['students'] as $st) {
     $shown[] = [$st['place'], $st['game']];

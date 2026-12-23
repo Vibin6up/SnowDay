@@ -190,8 +190,11 @@ $r = $browser['leo']->call('POST', '/sync', ['client_time' => Clock::ms(), 'even
 same([422, ['account']], [$r['status'], array_keys($r['json']['error']['fields'] ?? [])], 'a batch that names no account is not taken either');
 same($before, [$totals('maya'), $totals('leo')], 'still nothing');
 same(['ok', 'ok'], $send($maya, $queue), 'under Maya it counts');
-same(['invalid', 'invalid', 'invalid', 'too_many_events'], [$send($maya, [], ['client_time' => 'now']), $send($maya, [], ['events' => ['a' => 1]]), $send($maya, [], ['build' => 'x y']),
-    $send($maya, array_fill(0, 201, $queue[0]))], 'a batch with a wrong field, or 201 events, is refused whole');
+same(['invalid', 'invalid', 'too_many_events', 'too_many_sections'], [$send($maya, [], ['client_time' => 'now']), $send($maya, [], ['events' => ['a' => 1]]),
+    $send($maya, array_fill(0, 201, $queue[0])), $send($maya, [], ['sections' => array_fill_keys(['look', 'equip', 'porch', 'prefs', 'progress', 's6', 's7', 's8', 's9'], ['rev' => 0])])],
+    'a batch with a wrong field, 201 events or nine section names is refused whole');
+same([[], 'other'], [$send($maya, [], ['build' => 'x y']), $s->row('SELECT build FROM student_live WHERE user_id = ?', [$id('maya')])['build']],
+    'a version that is not written the known way refuses nothing: it is kept as "other"');
 $codes['invalid'] = true;
 
 // ---------------------------------------------------------------- sections
@@ -199,7 +202,7 @@ echo "- sections: the last accepted write wins, an older device is told\n";
 $d = $dev('noel', false);
 $sec = fn (array $sections) => ($send($d, [], ['sections' => $sections]) ?: 1) ? $sorted(json_decode(json_encode($d->last['sections']), true)) : null;
 same($sorted(['look' => ['r' => 'ok', 'rev' => 1], 'porch' => ['r' => 'ok', 'rev' => 1]]),
-    $sec(['look' => ['rev' => 0, 'value' => ['hair' => 'brown', 'skin' => '#f2c9a0', 'hat' => 'hat:bear']], 'porch' => ['rev' => 0, 'value' => ['door' => 'red', 'spots' => new stdClass(), 'steps' => [1, 0, 3]]]]),
+    $sec(['look' => ['rev' => 0, 'value' => ['hair' => 'gold', 'skin' => '#f2c9a0', 'hat' => 'hat:bear']], 'porch' => ['rev' => 0, 'value' => ['door' => 'red', 'spots' => new stdClass(), 'steps' => [1, 0, 3]]]]),
     'two sections saved, revision 1 each');
 same(['look' => ['r' => 'ok', 'rev' => 2]], $sec(['look' => ['rev' => 1, 'value' => ['hair' => 'black', 'hat' => 'hat:bear']]]), 'a change on top of revision 1 gives 2');
 same($sorted(['look' => ['r' => 'conflict', 'rev' => 2, 'value' => ['hair' => 'black', 'hat' => 'hat:bear']]]), $sec(['look' => ['rev' => 1, 'value' => ['hair' => 'green']]]),
@@ -213,19 +216,32 @@ same(['look' => 2, 'porch' => 2, 'prefs' => 0], array_map(fn ($x) => $x['rev'] ?
 same('take', $d->last['sections']->look['r'] ?? null, 'marked "take"');
 ok(str_contains(json_encode($d->last), '"spots":{}'), 'an empty object comes back as {} and not as []', json_encode($d->last['sections']));
 $refused = $sec([
-    'look' => ['rev' => 2, 'value' => ['note' => 'my name is Maya and I live on Elm Street']],
+    'look' => ['rev' => 2, 'value' => 'my name is Maya and I live on Elm Street'],
     'equip' => ['rev' => 0, 'value' => ['pet' => 'pet:fox', 'practice' => ['m3_mult' => 2]]],
     'porch' => ['rev' => 2, 'value' => ['big' => array_fill(0, 3000, 'porch:door:gold')]],
     'prefs' => ['rev' => 0, 'value' => [1, 2]],
     'progress' => ['rev' => 0, 'value' => ['seen' => ['2.CA.2']]],
     'homework' => ['rev' => 0, 'value' => ['a' => 1]],
 ]);
-same($sorted(['look' => 'bad_section', 'equip' => 'bad_section', 'porch' => 'section_too_big', 'prefs' => 'bad_section', 'progress' => 'bad_section', 'homework' => 'unknown_section']),
-    array_map(fn ($x) => $x['code'] ?? $x['r'], $refused), 'refused: a sentence, a skill id, 30 KB, a list, a standard code, a section nobody knows');
+same($sorted(['look' => 'bad_section', 'equip' => 'bad_section', 'porch' => 'section_too_big', 'prefs' => 'bad_section', 'progress' => 'bad_section', 'other' => 'unknown_section']),
+    array_map(fn ($x) => $x['code'] ?? $x['r'], $refused), 'refused: a text where a document belongs, a skill id, 30 KB, a list, a standard code, a section nobody knows');
+ok(!str_contains(json_encode($d->last['sections']), 'homework') && $d->last['sections']->other['n'] === 1, 'the name nobody knows is not said back: it is counted under "other"');
 same(['bad_section', 'bad_section', 'bad_section'], [$sec(['look' => ['rev' => 2, 'value' => ['q_grade_math' => 2]]])['look']['code'], $sec(['look' => ['value' => ['a' => 1]]])['look']['code'],
     $sec(['look' => ['rev' => 2, 'value' => ['a' => ['b' => ['c' => ['d' => ['e' => ['f' => ['g' => ['h' => ['i' => 1]]]]]]]]]]])['look']['code']], 'and a question grade, a write with no revision, nine levels deep');
 same([2, 2], [(int) $s->row('SELECT look_rev FROM player_profiles WHERE user_id = ?', [$id('noel')])['look_rev'], (int) $s->row('SELECT porch_rev FROM player_profiles WHERE user_id = ?', [$id('noel')])['porch_rev']],
     'none of that changed a stored section');
+// Words a child made up: the section is saved, the words are not (D60, D73).
+$pet = $dev('olga', false);
+$sec2 = fn (array $sections) => ($send($pet, [], ['sections' => $sections]) ?: 1) ? json_decode(json_encode($pet->last['sections']), true) : null;
+$typed = ['pet' => 'pet:fox', 'petMeta' => ['fox' => ['name' => 'Maya of Elm Street', 'gender' => 'girl']], 'petColors' => ['fox' => '#ff8800', 'cat' => 'zz.you.are.a.poo.head'],
+    'my_secret_note' => 'gold', 'steps' => [1, 'celesta', 'meet.me.at.4', 2.5, true, null]];
+same(['equip' => ['r' => 'ok', 'rev' => 1, 'cleaned' => 4]], $sec2(['equip' => ['rev' => 0, 'value' => $typed]]), 'a pet\'s name, a sentence with dots and a made-up field: saved, and the answer says 4 things were cleaned');
+$stored = $s->row('SELECT equip_json FROM player_profiles WHERE user_id = ?', [$id('olga')])['equip_json'];
+same(['pet' => 'pet:fox', 'petMeta' => ['fox' => ['name' => 'other', 'gender' => 'girl']], 'petColors' => ['fox' => '#ff8800', 'cat' => 'other'], 'steps' => [1, 'celesta', 'other', 2.5, true, null]],
+    json_decode($stored, true), 'stored: the ids, colours and numbers as they were, "other" for each made-up text, the made-up field gone');
+ok(!preg_match('/Maya|Elm|poo|secret|meet/i', $stored . json_encode($browser['olga']->call('GET', '/me/save')['json'])), 'none of those words is in the table or in the save');
+same(['equip' => ['r' => 'ok', 'rev' => 1, 'cleaned' => 4]], $sec2(['equip' => ['rev' => 1, 'value' => $typed]]), 'the same document again changes nothing: it is the stored one once cleaned');
+
 // Two devices save the same section at the same moment: one wins, the other is told.
 $body = fn (string $hair) => ['account' => $d->account, 'client_time' => Clock::ms(), 'events' => [], 'sections' => ['look' => ['rev' => 2, 'value' => ['hair' => $hair]]]];
 $replies = $s->together([[$browser['noel'], 'POST', '/sync', $body('red')], [$browser['noel'], 'POST', '/sync', $body('blue')]]);
@@ -358,7 +374,7 @@ $d = $dev('ivy');
 $t0 = Clock::ms() - 600000;
 $answers = [
     $d->answer(['q' => 'Which is a noun?', 'choices' => ['run', 'dog', 'blue'], 'picked' => 'run', 'right' => 'dog', 'ok' => false, 'final_ok' => true, 'tries' => 2, 'ms' => 9100,
-        'skill' => skill_token('e3_partsofspeech', 3), 'game' => 'cocoa', 'ctx' => 'card', 'ra' => true, 'wb' => false, 'hints' => 1, 'err' => 'verb_for_noun', 'picked2' => 'dog'], $t0),
+        'skill' => skill_token('e3_partsofspeech', 3), 'game' => 'cocoa', 'ctx' => 'card', 'ra' => true, 'wb' => false, 'hints' => 1, 'err' => 'near_fact', 'err2' => 'you_are_silly', 'item' => 'ms.lee.stinks', 'picked2' => 'dog'], $t0),
     $d->answer(['ok' => true, 'ms' => 250, 'rushed' => true], $t0 + 1000),
     $d->answer(['ok' => true, 'wb' => true, 'ms' => 6400], $t0 + 2000),
     $d->answer(['ok' => false, 'ctx' => 'refresher'], $t0 + 3000),
@@ -369,16 +385,18 @@ $answers = [
 same(['ok', 'ok', 'ok', 'ok', 'ok', 'ok+unknown_skill', 'ok'], $send($d, $answers), 'seven answers: a second try, a rushed one, the whiteboard, a refresher, Santa, a skill this server does not know, no answer');
 $row = $s->row('SELECT a.*, d.question_text, d.choices, d.right_answer, k.skill_id FROM answer_events a JOIN answer_details d ON d.answer_id = a.id JOIN skills k ON k.skill_key = a.skill_key
     WHERE a.user_id = ? ORDER BY a.id LIMIT 1', [$id('ivy')]);
-same(['Which is a noun?', ['run', 'dog', 'blue'], 'run', 'dog', 'dog', 0, 1, 2, 9100, 'cocoa', 'break', 1, 0, 1, 'verb_for_noun', $s->idOf($roomA)],
+same(['Which is a noun?', ['run', 'dog', 'blue'], 'run', 'dog', 'dog', 0, 1, 2, 9100, 'cocoa', 'break', 1, 0, 1, 'near_fact', 'other', 'other', $s->idOf($roomA)],
     [$row['question_text'], json_decode($row['choices'], true), $row['picked'], $row['second_picked'], $row['right_answer'], (int) $row['correct_first'], (int) $row['final_correct'], (int) $row['attempts'],
-        (int) $row['response_ms'], $row['game_id'], $row['ctx'], (int) $row['read_aloud'], (int) $row['whiteboard'], (int) $row['hints_used'], $row['error_tag'], (int) $row['class_id']],
-    'a row shows the question, the choices, what was picked first and then, the right answer, tries, time, game, read-aloud, and the class of the moment');
+        (int) $row['response_ms'], $row['game_id'], $row['ctx'], (int) $row['read_aloud'], (int) $row['whiteboard'], (int) $row['hints_used'], $row['error_tag'], $row['error_tag2'], $row['item_id'], (int) $row['class_id']],
+    'a row shows the question, the choices, what was picked first and then, the right answer, tries, time, game, read-aloud, the kind of mistake when the server knows it ("other" when not), and the class of the moment');
 same(['e3_partsofspeech', 3, '3.W.7', 'ela', (new DateTimeImmutable('now', new DateTimeZone(ZONE)))->format('Y-m-d')], [$row['skill_id'], (int) $row['question_grade'], $row['standard_code'], $row['subject'], $row['local_day']],
     'the token became the skill, its question grade and that grade\'s standard, on the school day of the class');
 $tot = $totals('ivy');
 same([6, 6], [$tot['answers'], $tot['details']], 'six rows with their texts; the unknown skill is not among them');
 $kept = $s->row("SELECT kind, reasons, payload FROM sync_flags WHERE user_id = ?", [$id('ivy')]);
-same(['answer', 'unknown_skill', 'From a newer game'], [$kept['kind'], $kept['reasons'], json_decode($kept['payload'], true)['q']], 'it is kept whole beside them, as unknown, until the catalogue knows it');
+same(['answer', 'unknown_skill', ['game' => 'sled', 'ctx' => 'inworld', 'how' => 'inworld', 'ok' => true, 'tries' => 1]], [$kept['kind'], $kept['reasons'], array_intersect_key(json_decode($kept['payload'], true), array_flip(['game', 'ctx', 'how', 'ok', 'tries']))],
+    'it is noted beside them, as unknown: where and how it was answered');
+ok(!str_contains($kept['payload'], 'newer') && !isset(json_decode($kept['payload'], true)['q']), 'the note holds no word of the question or of the answer', $kept['payload']);
 $sum = $s->row('SELECT SUM(total) AS total, SUM(right_first) AS right_first, SUM(got_there) AS got_there, SUM(rapid_count) AS rapid, SUM(wb_count) AS wb, SUM(help_count) AS help, SUM(ms_count) AS timed
     FROM daily_skill_stats WHERE user_id = ?', [$id('ivy')]);
 same([3, 2, 3, 1, 1, 1, 2], array_map('intval', array_values($sum)), 'totals: 3 counted (2 right at once, 3 in the end), 1 rushed counted apart; the refresher and the unanswered one in none');
@@ -464,7 +482,7 @@ $d = $dev('ivy');
 $send($d, [$d->ev('session', ['kind' => 'beat', 'place' => 'game', 'game' => 'cocoa', 'secs' => 20, 'tier' => 'mid', 'fps' => 48])], ['build' => '2027.01.3']);
 $live = function () use ($app, $s, $roomA, $id): array {
     $class = $s->row('SELECT id, public_id, tz FROM classes WHERE public_id = ?', [$roomA['id']]);
-    return json_decode(LiveCall::get(new Call($app, new Request('GET', '/x'), [], [], null, $class, null))->body, true);
+    return json_decode(LiveCall::get(new Call($app, new Request('GET', '/x'), [], [], new \SnowDay\Core\Caller('staff', 0, 1, 'teacher'), $class, null))->body, true);
 };
 $row = fn (string $name) => array_column($live()['students'], null, 'id')[$s->user($name)['public_id']];
 same(['id', 'here_now', 'place', 'game', 'questions_today', 'coins', 'last_seen'], array_keys($row('ivy')), 'one row per child of the class');
@@ -552,6 +570,8 @@ ok((new ReflectionMethod(Retention::class, 'purge'))->getNumberOfParameters() ==
 $j = json_decode(json_encode(State_of_maya($app, $s)), true);
 same([['collect:ach:first_coin', 'collect:reward:starter'], []], [$j['once']['ever'], $j['once']['today']], 'a find for good is still there a week on; the finds of that old day are not today\'s');
 Clock::$fixedMs = null;
+// A test leaves no mark of a nightly job behind: GET /health would call this copy unwell a day later.
+$s->run("DELETE FROM app_kv WHERE k IN ('cron.sync_purge', 'sync.purge_held')");
 
 // ---------------------------------------------------------------- nothing a child can read says a level
 echo "- no skill, grade or standard in anything a child gets or reads back\n";
@@ -579,15 +599,17 @@ same([], $tells($stored), 'nor does any stored row that a child reads back: sect
 
 // ---------------------------------------------------------------- every code
 echo "- every refusal code of the interface was reached\n";
-// The codes this file does not reach are reached in attacks_test.php: over_today, day_full, santa_limit, santa_soon, clock.
+// The codes this file does not reach are reached in attacks_test.php (over_today, day_full, santa_limit, santa_soon, clock)
+// and in round2_test.php (bad_text, unpaid_visit, coins_held, clock_wait).
 $listed = ['bad_event', 'bad_id', 'bad_amount', 'unknown_type', 'event_too_big', 'unknown_item', 'unknown_key', 'unknown_game', 'already_owned', 'session_seen', 'unknown_gift', 'wallet_full', 'claim_limit',
     'over_event_max', 'over_minute', 'over_day', 'over_today', 'unknown_place', 'not_for_sale', 'wrong_price', 'cannot_afford', 'locked_item', 'once_taken', 'no_catch', 'not_a_prize', 'late', 'future',
-    'answers_off', 'daily_limit', 'try_later', 'unknown_skill', 'unknown_section', 'bad_section', 'section_too_big', 'wrong_account', 'too_many_events', 'invalid'];
+    'answers_off', 'daily_limit', 'try_later', 'unknown_skill', 'unknown_section', 'bad_section', 'section_too_big', 'wrong_account', 'too_many_events', 'too_many_sections', 'invalid'];
 same([[], []], [array_values(array_diff($listed, array_keys($codes))), array_values(array_diff(array_keys($codes), $listed))], count($listed) . ' codes, each seen in this file; none seen that is not listed');
 $doc = (string) file_get_contents(dirname(__DIR__, 2) . '/INTERFACE.md');
-same([], array_values(array_filter([...$listed, 'day_full', 'santa_limit', 'santa_soon', 'clock', 'needs_class_code', 'too_large', 'slow_down', 'take', 'conflict'], fn ($c) => !str_contains($doc, "`$c`"))), 'and INTERFACE.md names every one');
+same([], array_values(array_filter([...$listed, 'day_full', 'santa_limit', 'santa_soon', 'clock', 'needs_class_code', 'too_large', 'slow_down', 'take', 'conflict', 'bad_text', 'unpaid_visit', 'coins_held', 'clock_wait', 'bad_request'], fn ($c) => !str_contains($doc, "`$c`"))), 'and INTERFACE.md names every one');
 same([], array_values(array_filter(['too_old', 'id_in_future'], fn ($c) => str_contains($doc, "`$c`"))), 'and no code that refused an event for its clock is left');
-foreach (['export_payouts.py' => 'server/payouts.json is the copy of tests/payouts.json that the rules read', 'export_once.py' => 'server/once.json lists the finds of js/core/town.js and the achievements of server/catalog.json'] as $tool => $what) {
+foreach (['export_payouts.py' => 'server/payouts.json is the copy of tests/payouts.json that the rules read', 'export_once.py' => 'server/once.json lists the finds of js/core/town.js and the achievements of server/catalog.json',
+    'export_words.py' => 'server/words.json lists the id words of the game\'s scripts'] as $tool => $what) {
     same('', trim((string) shell_exec('python3 ' . escapeshellarg(dirname(__DIR__, 3) . "/tools/$tool") . ' --check 2>&1 | grep -v "up to date"')), $what);
 }
 

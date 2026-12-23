@@ -100,7 +100,7 @@ function sync_totals(School $s, int $userId): array
 /** Removes what the sync counted in Core's table of tries, so a test is not slowed by the limits it is not about. */
 function sync_forget_limits(School $s): void
 {
-    $s->run("DELETE FROM rate_limits WHERE bucket LIKE 'sync%'");
+    $s->run("DELETE FROM rate_limits WHERE bucket LIKE 'sync%' OR bucket LIKE 'save%' OR bucket LIKE 'live%'");
 }
 
 /** Forgets what arrived from the test's children today: the day's budget of events, bytes and coins starts again. */

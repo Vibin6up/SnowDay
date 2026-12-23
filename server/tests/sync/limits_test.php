@@ -116,14 +116,14 @@ same(['413 too_large', '413 too_many_events', '200'], [
 same(['max_events' => '200'], $r['json']['error']['fields'], 'the refusal says how many fit, so the game can cut its batch');
 same($before['balance'] + 200, sync_totals($s, $uid('maya'))['balance'], 'only the batch of 200 counted');
 $deep = str_repeat('{"a":', 40) . '1' . str_repeat('}', 40);
-same(['400 bad_request', '400 bad_request', '400 bad_request', '400 bad_request', '422 invalid', '422 invalid'], [
+same(['400 bad_request', '409 wrong_account', '400 bad_request', '400 bad_request', '422 invalid', '422 invalid'], [
     $said($raw('{"account":"x","client_time":1,"events":[],"deep":' . $deep . '}')),
     $said($raw("{\"account\":\"x\xff\xfe\",\"client_time\":1,\"events\":[]}")),
     $said($raw('[1,2,3]')),
     $said($raw('{"account":')),
     $said($maya->call('POST', '/sync', ['account' => ['$ne' => null], 'client_time' => Clock::ms(), 'events' => []])),
     $said($maya->call('POST', '/sync', $batch($maya, [], ['client_time' => -5]))),
-], 'JSON 40 levels deep, bytes that are not UTF-8, a list, half a body, an object where the account belongs, a time below zero');
+], 'JSON 40 levels deep, bytes that are not UTF-8 in the account (mended, and then it is nobody\'s account), a list, half a body, an object where the account belongs, a time below zero');
 $evil = ["'); DROP TABLE answer_events; --", '<script>alert(1)</script>', "line one\nline\ttwo\x07", 'snow ⛄ and 😀 a pile of them', str_repeat('ж', 400)];
 $events = array_map(fn ($q) => $dev->answer(['q' => $q, 'choices' => [mb_substr($q, 0, 40), 'b'], 'picked' => mb_substr($q, 0, 60), 'right' => "1' OR '1'='1"]), $evil);
 $r = $maya->call('POST', '/sync', $batch($maya, [...$events, $dev->answer(['game' => "sled' --"]), $dev->answer(['ctx' => "card' OR 1=1"]),
