@@ -286,7 +286,7 @@
 
   const MAX_BOUGHT = 20;
   function normBought(l) {
-    return (Array.isArray(l) ? l : []).filter((x) => x && typeof x.i === "string" && x.i && +x.p >= 0 && +x.t > 0).map((x) => ({ i: x.i, p: Math.round(+x.p), t: +x.t })).slice(-MAX_BOUGHT);
+    return (Array.isArray(l) ? l : []).filter((x) => x && typeof x.i === "string" && x.i && +x.p >= 0 && +x.t > 0).map((x) => ({ i: x.i, p: Math.round(+x.p), t: +x.t, b: String(x.b || "") })).slice(-MAX_BOUGHT);
   }
   /** Did this finished game earn every star? */
   const allStars = (s) => !!s && s.type === "session" && !s.quit && +s.stars > 0 && +s.maxStars > 0 && +s.stars >= +s.maxStars;
@@ -324,7 +324,7 @@
         topStars: normTopStars(stats.topStars, p.pendingSync)
       },
       pendingSync: Array.isArray(p.pendingSync) ? p.pendingSync.slice(-200) : [],
-      bought: normBought(p.bought),   // the last purchases {i: item, p: price, t: time}, so tabs can settle who paid for what
+      bought: normBought(p.bought),   // the last purchases {i: item, p: price, t: time, b: tab}, so tabs can settle who paid for what
       // paid: coins already given for a find, so the same find in two tabs pays once
       townFound: p.townFound && typeof p.townFound === "object" ? { day: String(p.townFound.day || ""), ids: normUniqueIds(p.townFound.ids), paid: Object.assign({}, obj(p.townFound.paid)) } : undefined,
       townSeen: p.townSeen && typeof p.townSeen === "object" ? JSON.parse(JSON.stringify(p.townSeen)) : undefined,
@@ -370,22 +370,25 @@
   S.normSettings = normSettings;
 
   /* ---------- Reading and writing the save ----------
-     The whole save is one string, and several tabs can have it open. Each write carries w = {t, by, cut, seen}: `seen`
-     says, for each tab, which of its writes this copy includes, as [number of its last write, time of it]. Before writing,
-     a tab checks whether the stored text is still the one it knows. If not, it adds its own changes (what differs from
-     `synced`) to the stored copy instead of writing its old copy over it. If two tabs write in the same instant, the one
-     whose write got lost sees that in `seen` (the storage event brings it) and adds it again from `log`.
-     A change must never be added twice, so a write counts as lost only when that is certain: tabs that have not written
-     for a while are dropped from `seen`, and `cut` is the newest write time dropped that way. A tab that is missing can
-     only have lost writes newer than `cut`. */
-  const ME = U.uid();
-  const WRITE_GAP = 2000, RETRY_GAP = 10000, LOG_MS = 60000, MAX_LOG = 40, SEEN_MS = 600000, MAX_SEEN = 200;
+     The whole save is one string, and several tabs can have it open. Every write that changes something is numbered per
+     tab (1, 2, 3 ...), and its change is kept as a small difference (`known`). A stored text says which changes it holds:
+       w = {by, g, cut, seen: {tab: [number of its newest change in here, g of that change]}},  d = the newest changes
+     A change is added to a text if, and only if, its number is higher than the one in `seen`. So none can be counted twice
+     or lost, whatever order the texts arrive in. When two tabs write in the same instant one text is gone, but the storage
+     event still brings its `d`, so every open tab can add the missing change again, even if the tab that made it is closed.
+     g counts writes over all tabs (each write is one higher than any its tab has seen). It says which of two choices is
+     newer and which tabs have been silent longest; only the newest MAX_SEEN tabs stay in `seen`, and `cut` is the highest g
+     dropped that way: a change up to there, from a tab not in `seen`, counts as added. The clock decides nothing here:
+     Chromebook clocks jump. */
+  let ME = U.uid();
+  const WRITE_GAP = 2000, HIDDEN_GAP = 10000, RETRY_GAP = 10000, MAX_SEEN = 200, KEEP_MINE = 3000, KEEP_OTHERS = 50;
   let lastRaw = null;         // the stored text as this tab last read or wrote it
   let synced = new Map();     // player id -> JSON of the player in that text
   let baseRaw = null;         // set while `synced` still has to be made from this text (see makeBase)
   let syncedSet = "", syncedDev = "{}", devMoved = false;   // devMoved: the device choices have their own key
   let loaded = false, lastW = null, removed = false;
-  let seen = {}, cut = 0, seq = 0, log = [];   // log: this tab's last writes [{seq, t, p: {id: [before, after]}, s: [before, after]}]
+  let seen = {}, cut = 0, G = 0, seq = 0;   // what `synced` holds; the highest g met; the number of this tab's newest change
+  const known = new Map();    // tab -> its changes, oldest first: {b: tab, n: number, g, c: JSON of {p: {player id: [before, after]}, s: [before, after]}}
   let dirty = false, rewrite = false, timer = 0, lastTry = 0, failing = false, unsafeRaw = null;
 
   const isObj = (o) => !!o && typeof o === "object" && !Array.isArray(o);
@@ -434,9 +437,10 @@
     if (m.day !== t.day) return m.day > t.day ? m : t;
     return { day: t.day, ids: mList(b && b.day === t.day ? b.ids : [], m.ids, t.ids), paid: Object.assign({}, m.paid, t.paid) };
   }
+  const buyOrder = (x, y) => x.t - y.t || (x.b < y.b ? -1 : x.b > y.b ? 1 : 0);   // the same in every tab, also in the same millisecond
   function mBought(b, m, t) {   // recent purchases, one per item
-    const has = (l, x) => (l || []).some((y) => y.i === x.i);
-    return (t || []).filter((x) => has(m, x) || !has(b, x)).concat((m || []).filter((x) => !has(b, x) && !has(t, x))).sort((x, y) => x.t - y.t).slice(-MAX_BOUGHT);
+    const at = (l, x) => (l || []).find((y) => y.i === x.i), first = (x, y) => (y && buyOrder(y, x) < 0 ? y : x);
+    return (t || []).filter((x) => at(m, x) || !at(b, x)).map((x) => first(x, at(m, x))).concat((m || []).filter((x) => !at(b, x) && !at(t, x))).sort(buyOrder).slice(-MAX_BOUGHT);
   }
   function mAlerts(b, m, t, win) {   // teacher alerts, by id
     const by = (l) => { const o = {}; (Array.isArray(l) ? l : []).forEach((a) => { if (a && a.id) o[a.id] = a; }); return o; };
@@ -477,7 +481,60 @@
       out.bought = out.bought.filter((y) => y.i !== x.i); out.owned = out.owned.filter((id) => id !== x.i);
     }
     out.coins = Math.max(0, coins);
+    return onlyOwned(out, b, m, t);
+  }
+  const LOOK_OF = { hat: "hat", jacket: "jacketStyle", pack: "backpack", suit: "suit" };   // item kind -> field of the look
+  /** Take off and put away what is not owned any more after a merge (a purchase that went back to the shop). */
+  function onlyOwned(out, b, m, t) {
+    const own = new Set(out.owned), eq = obj(out.equip), was = obj(b.equip);
+    ["ride", "pet", "trail"].forEach((k) => {
+      if (!eq[k] || own.has(k + ":" + eq[k])) return;
+      if (was[k] && own.has(k + ":" + was[k])) eq[k] = was[k]; else delete eq[k];
+    });
+    if (eq.sledPaint && !own.has("ride:snowmobile")) delete eq.sledPaint;
+    new Set([].concat(b.owned || [], m.owned || [], t.owned || [])).forEach((key) => {
+      if (own.has(key)) return;
+      const [kind, a, c] = String(key).split(":"), f = LOOK_OF[kind], look = out.look, pr = out.porch;
+      if (f && look && look[f] === a) {
+        const prev = b.look && b.look[f];
+        out.look = SD.Kid.normLook(Object.assign({}, look, { [f]: prev && prev !== a && (prev === "none" || own.has(kind + ":" + prev)) ? prev : undefined }, kind === "suit" ? { suitVariant: undefined } : {}));
+      }
+      if (!pr || (kind !== "porch" && kind !== "yard")) return;
+      const cat = kind === "yard" ? "yard" : a, id = kind === "yard" ? a : c;
+      if (cat === "yard" || cat === "yardProp") {
+        Object.keys(obj(pr.spots)).forEach((sp) => { if (pr.spots[sp] === id) pr.spots[sp] = "none"; });
+        if (pr.yardProp === id) pr.yardProp = "none";
+      } else if (pr[cat] === id) pr[cat] = PORCH_DEFAULT[cat];
+    });
     return out;
+  }
+
+  /* The difference between two states, small enough to keep and to send along: [b, m] with only what changed, in a form the
+     merge rules above take as "before" and "mine". Undefined when nothing changed. */
+  const AS_LIST = ["owned", "achievements", "unseenGoals", "pendingSync"], AS_ONE = ["look", "clock", "townFound", "jingle"];
+  function diff(b, m, key) {
+    if (same(b, m)) return undefined;
+    if (AS_LIST.includes(key) && Array.isArray(b) && Array.isArray(m)) {
+      const B = new Set(b.map((x) => JSON.stringify(x))), M = new Set(m.map((x) => JSON.stringify(x)));
+      return [b.filter((x) => !M.has(JSON.stringify(x))), m.filter((x) => !B.has(JSON.stringify(x)))];
+    }
+    if (AS_ONE.includes(key) || !isObj(b) || !isObj(m)) return [b, m];
+    const out = [{}, {}];
+    unionKeys(b, m).forEach((k) => {
+      const d = diff(b[k], m[k], k); if (!d) return;
+      if (d[0] !== undefined) out[0][k] = d[0];
+      if (d[1] !== undefined) out[1][k] = d[1];
+    });
+    return out;
+  }
+  /** A change of one player; the purchases always go along, the merge needs all of them to settle who paid. */
+  function playerDiff(b, m) {
+    if (b == null || m == null) return [b == null ? null : {}, m == null ? null : m];
+    const d = diff(b, m); d[0].bought = b.bought; d[1].bought = m.bought;
+    // Items worn or placed after they were bought: name them on both sides (= no change), so onlyOwned() knows they had to be bought.
+    const had = m.bought.filter((x) => m.owned.includes(x.i) && !(d[1].owned || []).includes(x.i)).map((x) => x.i);
+    if (had.length && (d[1].look || d[1].porch)) { d[0].owned = (d[0].owned || []).concat(had); d[1].owned = (d[1].owned || []).concat(had); }
+    return d;
   }
   const mSettings = (b, m, t, win) => mMap(b, m, t, win, { teacherAlerts: mAlerts });
 
@@ -518,7 +575,7 @@
   function readSave(raw) {
     let d; try { d = JSON.parse(raw); } catch (e) { return null; }
     if (!d || !Array.isArray(d.players)) return null;
-    const ids = {}, out = { players: [], settings: obj(d.settings), w: isObj(d.w) && isObj(d.w.seen) && Object.values(d.w.seen).every(Array.isArray) ? d.w : null, damaged: 0 };
+    const ids = {}, out = { players: [], settings: obj(d.settings), w: isObj(d.w) && isObj(d.w.seen) && d.w.g > 0 && Object.values(d.w.seen).every(Array.isArray) ? d.w : null, d: d.d, damaged: 0 };
     d.players.forEach((p, i) => {
       if (!isObj(p)) { out.damaged++; return; }
       // no id (very old saves) or a repeated one: give it the same new id in every tab
@@ -575,7 +632,7 @@
   S.onNotice = null;
   let bar = null, fullShownAt = 0;
   function notice(kind, info) {
-    if (kind === "full") { if (Date.now() - fullShownAt < 120000) return; fullShownAt = Date.now(); }
+    if (kind === "full") { if (Math.abs(Date.now() - fullShownAt) < 120000) return; fullShownAt = Date.now(); }
     try { if (S.onNotice && S.onNotice(kind, NOTICES[kind], info || {})) return; } catch (e) {}
     if (!document.body) return;
     if (bar) bar.remove();
@@ -664,7 +721,7 @@
     if (d) {
       S.players = d.players.map(tryNorm).filter(Boolean); S.settings = normSettings(d.settings);
       bad = d.damaged > 0 || S.players.length < d.players.length;
-      if (d.w) { seen = Object.assign({}, d.w.seen); cut = +d.w.cut || 0; lastW = d.w; }
+      if (d.w) { seen = Object.assign({}, d.w.seen); cut = +d.w.cut || 0; G = d.w.g; lastW = d.w; learn(d.d); }
       // An older save: the next write brings it up to date even if nothing else changed. Fields that must not stay in this
       // browser (see normPlayer, normSettings) are left out of the spare copy too.
       const priv = "teacherWebhookUrl" in d.settings || d.players.some((p) => p.email || p.googleSub);
@@ -687,71 +744,128 @@
     notice("corrupt", { goodDay: d && d.players.length ? g.day : null });
   }
 
-  /** Does this tab's copy include every write that the copy with mark w includes? */
-  const covers = (w) => Object.keys(w.seen).every((k) => (seen[k] ? seen[k][0] >= w.seen[k][0] : w.seen[k][1] <= cut));
-  /** My logged writes that the copy with mark w certainly does not include. */
-  const lostIn = (w) => log.filter((e) => (w.seen[ME] ? e.seq > w.seen[ME][0] : e.t > (+w.cut || 0)) && Date.now() - e.t < LOG_MS);
+  /** Remember the changes that came along with a text. */
+  function learn(list) {
+    (Array.isArray(list) ? list : []).forEach((e) => {
+      if (!isObj(e) || typeof e.b !== "string" || !(e.n > 0) || !(e.g > 0) || !isObj(e.c) || e.b === ME) return;
+      const l = known.get(e.b) || []; if (l.some((x) => x.n === e.n)) return;
+      l.push({ b: e.b, n: e.n, g: e.g, c: JSON.stringify(e.c) }); l.sort((x, y) => x.n - y.n);
+      known.set(e.b, l.slice(-KEEP_OTHERS));
+    });
+    if (known.size > MAX_SEEN) {   // forget the tabs that have been silent longest
+      const last = (l) => l[l.length - 1].g;
+      [...known].filter(([b]) => b !== ME).sort((x, y) => last(x[1]) - last(y[1])).slice(0, known.size - MAX_SEEN).forEach(([b]) => known.delete(b));
+    }
+  }
+  /** The known changes that a text with mark w does not hold, in the order they were made. */
+  function missing(w) {
+    const out = [];
+    known.forEach((list, by) => {
+      const at = w.seen[by]; let n = at ? at[0] : 0;
+      list.forEach((e) => {
+        if (e.n <= n) return;
+        if (!at && e.g <= w.cut) { n = e.n; return; }   // from a tab dropped from the list: counts as added
+        if (by === ME || e.n === n + 1) { out.push(e); n = e.n; }   // another tab's changes only without a gap
+      });
+    });
+    return out.sort((x, y) => x.g - y.g || (x.b < y.b ? -1 : 1));
+  }
+  /** Does a text with mark a hold every change that one with mark b holds? */
+  const covers = (a, b) => Object.keys(b.seen).every((k) => (a.seen[k] ? a.seen[k][0] >= b.seen[k][0] : b.seen[k][1] <= a.cut));
+  const plus = (sn, list) => { const o = Object.assign({}, sn); list.forEach((e) => { o[e.b] = [e.n, e.g]; }); return o; };
+  const mark = () => ({ seen, cut });
 
   /** The stored text is not the one this tab knows: take its news in and keep this tab's own changes on top. */
   function absorb(raw) {
-    makeBase();
-    const d = readSave(raw);
+    const d = readSave(raw), w = d && d.w;
     if (!d || d.damaged) {   // this tab still has the players, so there is nothing to ask unless there was before
       const asked = undecided(); keepCorrupt(raw);
       if (!asked && !unsafeRaw && S.players.length) decide();
     }
     if (!d) { lastRaw = raw; rewrite = true; return; }
-    // Older than what is already here: write over it. (Same w as the text I know but other content = edited by hand: take it.)
-    if (d.w && covers(d.w) && !same(d.w, lastW)) { lastRaw = raw; lastW = d.w; rewrite = true; return; }
-    const me = S.player, coins = me && me.coins, bought = me && me.bought ? me.bought.map((x) => x.i) : [];
-    // my writes this copy does not have. A copy without w comes from an older version of the game: nothing to compare.
-    const lost = d.w ? lostIn(d.w) : [];
-    const newer = (e) => e.t > d.w.t || (e.t === d.w.t && ME > d.w.by);
+    const edited = w && same(w, lastW);   // the mark I know but other content: edited by hand, take it
+    lastRaw = raw; lastW = w;
+    if (!w) { merge(d, null, []); rewrite = true; return; }   // from an older version of the game: nothing to compare
+    learn(d.d); G = Math.max(G, w.g);
+    if (w.seen[ME] && w.seen[ME][0] > seq) { ME = U.uid(); seq = 0; }   // another tab has my id
+    if (!edited && !covers(w, mark())) {   // it misses changes that are in here
+      const add = missing(mark());
+      if (covers({ seen: plus(seen, add), cut }, w)) { mine(add); rewrite = true; return; }   // and I know all it has: mine is the fuller one
+    } else if (!edited && covers(mark(), w)) { rewrite = false; return; }   // the same
+    const add = missing(w);
+    merge(d, w, add); rewrite = add.length > 0;
+  }
+  /** Add known changes to what this tab has. */
+  function mine(add) {
+    if (!add.length) return;
+    merge({ players: [...synced.values()].map(parse), settings: parse(syncedSet) }, { seen, cut, g: lastW ? lastW.g : 0, by: "" }, add);
+  }
+  /** Make base d (with mark w) plus the changes in add the new common state, and put this tab's unsaved changes on top. */
+  function merge(d, w, add) {
+    const me = S.player, coins = me && me.coins, bought = me && me.bought ? me.bought.filter((x) => x.b === ME).map((x) => x.i) : [];
+    const newer = (e) => e.g > w.g || (e.g === w.g && e.b > w.by), adds = add.map((e) => ({ e, c: JSON.parse(e.c) }));
     const theirs = new Map(d.players.map((p) => [p.id, p])), live = new Map(S.players.map((p) => [p.id, p]));
     const next = [], nextSynced = new Map(), wasHere = !!me && live.has(me.id);
-    new Set([...theirs.keys(), ...live.keys(), ...lost.flatMap((e) => Object.keys(e.p))]).forEach((id) => {
-      const mine = live.get(id), was = synced.get(id), rawT = theirs.get(id);
-      let t = rawT;
-      if (t && JSON.stringify(t) === was && !lost.some((e) => e.p[id])) {   // nothing new about this player
-        if (mine) next.push(mine);
+    new Set([...theirs.keys(), ...live.keys(), ...adds.flatMap((x) => Object.keys(x.c.p))]).forEach((id) => {
+      const mineP = live.get(id), was = synced.get(id);
+      let t = theirs.get(id);
+      if (t && JSON.stringify(t) === was && !adds.some((x) => x.c.p[id])) {   // nothing new about this player
+        if (mineP) next.push(mineP);
         nextSynced.set(id, was); return;
       }
       if (t) { const n = tryNorm(t); t = n ? JSON.parse(JSON.stringify(n)) : undefined; }
-      lost.forEach((e) => {
-        const c = e.p[id]; if (!c) return;
-        if (c[1] == null) t = undefined;
-        else if (t && c[0] == null) t = newer(e) ? parse(c[1]) : t;   // brought back from a file in both tabs
-        else if (t) t = mPlayer(parse(c[0]), parse(c[1]), t, newer(e));
-        else if (c[0] == null) t = parse(c[1]);
+      adds.forEach(({ e, c }) => {
+        const ch = c.p[id]; if (!ch) return;
+        if (ch[1] == null) t = undefined;
+        else if (ch[0] == null) { if (!t || newer(e)) t = ch[1]; }   // new, or brought back from a file in both tabs
+        else if (t) t = mPlayer(ch[0], ch[1], t, newer(e));
       });
-      if (!t && mine && was != null && d.w) return;   // removed in the other tab
+      if (t) t = JSON.parse(JSON.stringify(t));
+      if (!t && mineP && was != null && w) return;   // removed in the other tab
       if (t) nextSynced.set(id, JSON.stringify(t));
-      if (!mine) { if (t && was == null) next.push(normPlayer(t)); return; }   // new there, or removed here
-      if (t) putInto(mine, mPlayer(was == null ? t : parse(was), JSON.parse(JSON.stringify(mine)), t, true));
-      next.push(mine);
+      if (!mineP) { if (t && was == null) next.push(normPlayer(t)); return; }   // new there, or removed here
+      if (t) putInto(mineP, mPlayer(was == null ? t : parse(was), JSON.parse(JSON.stringify(mineP)), t, true));
+      next.push(mineP);
     });
     S.players.length = 0; next.forEach((p) => S.players.push(p));
     const dev = JSON.parse(devJSON()), strip = (o) => { DEVICE_FIELDS.forEach((k) => { delete o[k]; }); return o; };
     let ts = strip(JSON.parse(JSON.stringify(normSettings(d.settings))));
-    lost.forEach((e) => { if (e.s) ts = mSettings(parse(e.s[0]), parse(e.s[1]), ts, newer(e)); });
+    adds.forEach(({ e, c }) => { if (c.s) ts = mSettings(c.s[0], c.s[1], ts, newer(e)); });
     const ms = mSettings(syncedSet ? parse(syncedSet) : ts, JSON.parse(setJSON()), ts, true);
-    syncedSet = JSON.stringify(ts); putInto(S.settings, Object.assign(ms, dev));
-    synced = nextSynced; lastRaw = raw; lastW = d.w;
-    if (d.w) { const mine = seen[ME]; seen = Object.assign({}, d.w.seen); cut = +d.w.cut || 0; if (seq && mine) seen[ME] = mine; }
-    rewrite = lost.length > 0 || !d.w;
+    syncedSet = JSON.stringify(ts); putInto(S.settings, JSON.parse(JSON.stringify(Object.assign(ms, dev))));
+    synced = nextSynced;
+    if (w) { seen = plus(w.seen, add); cut = +w.cut || 0; }
     changed(coins);
-    if (me && bought.some((i) => !me.bought.some((x) => x.i === i) && !me.owned.includes(i))) notice("undone");
+    if (me && bought.some((i) => !me.owned.includes(i))) { notice("undone"); setTimeout(showOwned, 0); }
     if (me && !removed && !S.players.includes(me) && wasHere) { removed = true; if (SD.E) SD.E.paused = true; notice("removed"); }
-    // a purchase that had been lost goes back at once
-    return lost.some((e) => Object.values(e.p).some((c) => c[0] && c[1] && JSON.stringify(parse(c[0]).bought) !== JSON.stringify(parse(c[1]).bought)));
+  }
+  /** A purchase went back to the shop: the pet, ride and clothes on screen follow. */
+  function showOwned() {
+    const p = S.player; if (!p) return;
+    [() => SD.App.kid.setLook(p.look), () => SD.Town.refreshPet(p), () => SD.Town.setRide(S.rideOf(p), true), () => SD.Lodge.refreshPlayer()].forEach((f) => { try { f(); } catch (e) {} });
+  }
+
+  /** Bring this tab up to date with the stored text and with changes that arrived but are in no text any more. */
+  function pull() {
+    const raw = localStorage.getItem(KEY);
+    makeBase();
+    if (raw && raw !== lastRaw) absorb(raw);
+    else { const add = missing(mark()); if (add.length) { mine(add); rewrite = true; } }
+    return raw;
+  }
+  /** After pull(): write if the stored text misses something. A lost purchase at once, my other changes soon; another tab's a little later, as it will usually do that itself. */
+  function repair() {
+    if (!rewrite) return;
+    const lost = lastW ? missing(lastW) : [], own = lost.filter((e) => e.b === ME);
+    if (own.some((e) => e.buy)) flush();
+    else schedule(own.length || !lastW ? 0 : 1000 + Math.random() * 3000);
   }
 
   /** Take in what another tab saved. Cheap when nothing changed (one read and compare, no parsing). */
   function sync() {
     if (!loaded) return;
-    let now = false;
-    try { const raw = localStorage.getItem(KEY); if (raw && raw !== lastRaw) now = absorb(raw); } catch (e) {}
-    if (rewrite) S.persist(now === true);
+    try { pull(); } catch (e) {}
+    repair();
   }
   S.sync = sync;
 
@@ -769,33 +883,39 @@
       try { localStorage.setItem(KEY, text); } catch (e2) { try { localStorage.setItem(BAK_KEY, bak); } catch (e3) {} throw e2; }
     }
   }
+  /** The newest changes of all tabs, for tabs that miss them (big ones stay with the tab that made them). */
+  function newest(e) {
+    const all = e ? [e] : []; let room = 8000;
+    known.forEach((l) => all.push(...l.slice(-12)));
+    return all.sort((x, y) => y.g - x.g).slice(0, 12).filter((x) => x.c.length < 4000 && (room -= x.c.length) > 0)
+      .map((x) => '{"b":' + JSON.stringify(x.b) + ',"n":' + x.n + ',"g":' + x.g + ',"c":' + x.c + "}").join(",");
+  }
   /** Write now what is waiting. Returns true when everything is stored. */
   function flush() {
     clearTimeout(timer); timer = 0;
     if (!loaded) return false;
     lastTry = Date.now();
     try {
-      makeBase();
-      const raw = localStorage.getItem(KEY);
-      if (raw && raw !== lastRaw) absorb(raw);
+      const raw = pull();
       if (unsafeRaw && !keepCorrupt(unsafeRaw)) return failed();
-      const strs = S.players.map((p) => JSON.stringify(p)), set = setJSON(), next = new Map(), e = { seq: seq + 1, t: Date.now(), p: {}, s: null };
-      S.players.forEach((p, i) => { next.set(p.id, strs[i]); if (synced.get(p.id) !== strs[i]) e.p[p.id] = [synced.get(p.id), strs[i]]; });
-      synced.forEach((v, id) => { if (!next.has(id)) e.p[id] = [v, null]; });
-      if (set !== syncedSet) e.s = [syncedSet, set];
-      const news = !!e.s || Object.keys(e.p).length > 0;
+      const strs = S.players.map((p) => JSON.stringify(p)), set = setJSON(), next = new Map(), c = { p: {}, s: null };
+      let buy = false;
+      S.players.forEach((p, i) => {
+        const was = synced.get(p.id); next.set(p.id, strs[i]); if (was === strs[i]) return;
+        const d = c.p[p.id] = playerDiff(parse(was), parse(strs[i]));
+        if (d[0] && !same(d[0].bought, d[1].bought)) buy = true;
+      });
+      synced.forEach((v, id) => { if (!next.has(id)) c.p[id] = [{}, null]; });
+      if (set !== syncedSet) c.s = diff(parse(syncedSet), parse(set)) || null;
+      const news = !!c.s || Object.keys(c.p).length > 0;
       if (news || rewrite || !raw) {
-        const see = Object.assign({}, seen); let cutNow = cut; delete see[ME];
-        Object.keys(see).sort((x, y) => see[y][1] - see[x][1]).forEach((k, i) => {
-          if (i >= MAX_SEEN || e.t - see[k][1] > SEEN_MS) { cutNow = Math.max(cutNow, see[k][1]); delete see[k]; }
-        });
-        see[ME] = [e.seq, e.t];
-        const w = { t: e.t, by: ME, cut: cutNow, seen: see };
-        const text = '{"w":' + JSON.stringify(w) + ',"players":[' + strs.join(",") + '],"settings":' + set + "}";
+        const g = G + 1, e = news ? { b: ME, n: seq + 1, g, c: JSON.stringify(c), buy } : null, see = plus(seen, e ? [e] : []); let cutNow = cut;
+        Object.keys(see).sort((x, y) => see[y][1] - see[x][1]).slice(MAX_SEEN).forEach((k) => { cutNow = Math.max(cutNow, see[k][1]); delete see[k]; });
+        const w = { by: ME, g, cut: cutNow, seen: see };
+        const text = '{"w":' + JSON.stringify(w) + ',"d":[' + newest(e) + '],"players":[' + strs.join(",") + '],"settings":' + set + "}";
         store(text);
-        lastRaw = text; lastW = w; synced = next; syncedSet = set; seen = see; cut = cutNow; seq = e.seq; rewrite = false;
-        if (news) log.push(e);
-        log = log.filter((x) => e.t - x.t < LOG_MS).slice(-MAX_LOG);
+        lastRaw = text; lastW = w; synced = next; syncedSet = set; seen = see; cut = cutNow; G = g; rewrite = false;
+        if (e) { seq = e.n; known.set(ME, (known.get(ME) || []).concat(e).slice(-KEEP_MINE)); }
       }
       writeDevice();
       dirty = false; S.canSave = true;
@@ -805,26 +925,41 @@
   }
   S.flush = flush;
 
-  /** Save soon: at most one write every 2 s, and one for everything changed in the same moment. now = true (purchases): at once. */
+  /** Save soon: at most one write every 2 s (10 s in a hidden tab), and one for everything changed in the same moment. now = true (purchases): at once. */
   S.persist = function (now) {
     dirty = true;
     if (!loaded) return;   // S.load() writes it, after reading what is stored
-    if (now === true || document.hidden) { flush(); return; }
-    if (!timer) timer = setTimeout(flush, Math.max(0, lastTry + (failing ? RETRY_GAP : WRITE_GAP) - Date.now()));
+    if (now === true) flush(); else schedule(0);
   };
-  const leave = () => { if (S.player && S.saveClock()) return; if (dirty) flush(); };
+  function schedule(extra) {
+    if (timer) return;
+    const gap = failing ? RETRY_GAP : document.hidden ? HIDDEN_GAP : WRITE_GAP;
+    timer = setTimeout(flush, Math.min(gap, Math.max(0, lastTry + gap - Date.now())) + extra);   // min: the clock may have been set back
+  }
+  const leave = () => { if (S.player && S.saveClock() && !rewrite) return; if (dirty || rewrite) flush(); };
   window.addEventListener("pagehide", leave);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) { if (dirty) flush(); } else sync(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { if (dirty || rewrite) flush(); return; }
+    clearTimeout(timer); timer = 0; sync(); if (dirty || rewrite) schedule(0);
+  });
   window.addEventListener("pageshow", (e) => { if (e.persisted) sync(); });
+  /** Only the start of a stored text: {w, d}. */
+  function head(raw) {
+    const i = raw && raw.startsWith('{"w":') ? raw.indexOf(',"players":[') : -1;
+    try { const h = i > 0 ? JSON.parse(raw.slice(0, i) + "}") : null; return h && isObj(h.w) && isObj(h.w.seen) && h.w.g > 0 ? h : null; } catch (e) { return null; }
+  }
   window.addEventListener("storage", (e) => {
     if (!loaded) return;
     if (e.key === DEVICE_KEY) { pullDevice(); return; }
     if (e.key !== KEY || !e.newValue || e.newValue === lastRaw) return;
-    // Only the start of the text is needed to see whether this write missed one of mine.
-    const m = /^\{"w":(\{.*?\}\})/.exec(e.newValue.slice(0, 12000));
-    let w = null; try { w = m && JSON.parse(m[1]); } catch (err) {}
-    if (w && w.seen && lostIn(w).length) { const now = absorb(e.newValue); if (rewrite) S.persist(now === true); }
-    else if (!document.hidden) sync();   // a hidden tab catches up when it is shown, or before it writes
+    const h = head(e.newValue);
+    if (h) { learn(h.d); G = Math.max(G, h.w.g); }
+    if (document.hidden) {   // a hidden tab catches up when it is shown or writes, unless the stored text misses something
+      let raw = null; try { raw = localStorage.getItem(KEY); } catch (err) {}
+      const now = raw === e.newValue ? h : head(raw);
+      if (now && !missing(now.w).length) return;
+    }
+    sync();
   });
 
   S.exportJSON = () => JSON.stringify({ players: S.players, settings: JSON.parse(setJSON()) }, null, 2);
@@ -982,7 +1117,7 @@
     price = Math.max(0, Math.round(+price || 0));
     if (p.owned.includes(itemId) || p.coins < price) return false;
     p.coins -= price; p.owned.push(String(itemId));
-    p.bought = (p.bought || []).concat({ i: String(itemId), p: price, t: Date.now() }).slice(-MAX_BOUGHT);
+    p.bought = (p.bought || []).concat({ i: String(itemId), p: price, t: Date.now(), b: ME }).slice(-MAX_BOUGHT);
     touch(p); S.persist(true); return true;
   };
   /**
@@ -994,7 +1129,7 @@
     if (!L || typeof L.request !== "function") return Promise.resolve(S.buy(itemId, price));
     return L.request("snowDay.buy", () => {
       const ok = S.buy(itemId, price);
-      return ok ? U.sleep(80).then(() => ok) : ok;   // time for the write to reach the other tabs before one of them may buy
+      return ok ? U.sleep(80).then(() => { sync(); return S.owns(itemId); }) : ok;   // time for the write to reach the other tabs before one of them may buy
     });
   };
   /**

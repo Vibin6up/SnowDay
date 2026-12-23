@@ -47,6 +47,12 @@ def main():
         time.sleep(3); c = [disk()["coins"]]; time.sleep(40); c.append(disk()["coins"])
         ok(f"{a.tabs} tabs earn 1 coin each: after 3 s and 43 s", c == [a.tabs] * 2, str(c))
 
+        # clock set back 11 minutes in every tab between two of the first tab's writes, then 11 idle minutes (the clock set on)
+        start(save(pl(1, 0))); second = tab()
+        shift = lambda ms: [(to(h), b.ev(f"window.__n=window.__n||Date.now.bind(Date);window.__off=(window.__off||0)+({ms});Date.now=()=>window.__n()+window.__off;1")) for h in (first, second)]
+        to(first); b.ev("SD.save.addCoins(10);SD.save.flush()"); shift(-660000); to(first); b.ev("SD.save.addCoins(1);SD.save.flush()"); shift(660000)
+        to(second); b.ev("SD.save.addCoins(1);SD.save.flush()"); time.sleep(5); c = disk()["coins"]; ok("clock set back between writes: no coin twice", c == 12, str(c))
+
         start(save(pl(1, 100))); second = tab()
         for h in (first, second): to(h); b.ev("document.querySelector('#playerGrid button').click()"); ok("tab in town", b.wait_for("SD.App.mode==='hub'&&SD.App.kid", 90)); time.sleep(2)
         for h in (first, second):
@@ -54,9 +60,12 @@ def main():
         p = disk(); ok("one golden snowflake, two tabs: paid once", p["coins"] == 101 and p["townFound"]["ids"] == ["flake3"], str((p["coins"], p["townFound"])))
 
         start(save(pl(1, 100))); second = tab(); at = int(time.time() * 1000) + 3000
-        for h, item in ((first, "ride:skis"), (second, "pet:fox")):
-            to(h); b.ev(f"setTimeout(()=>{{const e={at};while(Date.now()<e);window.__r=SD.save.buy('{item}',80)}},Math.max(0,{at}-Date.now()-40));1")
+        for h, item, slot in ((first, "trail:gold", "trail"), (second, "pet:fox", "pet")):
+            to(h); b.ev(f"setTimeout(()=>{{const e={at};while(Date.now()<e);window.__r=SD.save.buy('{item}',80);if(window.__r)SD.save.equipItem('{slot}','{item.split(':')[1]}')}},Math.max(0,{at}-Date.now()-40));1")
         time.sleep(7); p = disk(); ok("two plain purchases in the same instant: one stays", p["coins"] == 20 and len(p["owned"]) == 1, str((p["coins"], p["owned"])))
+        told = []
+        for h in (first, second): to(h); told.append(b.ev("!!document.getElementById('saveNotice')")); eq = b.ev("SD.save.player.equip"); ok("  only what is owned is on", [f"{k}:{v}" for k, v in eq.items()] == p["owned"], str(eq))
+        ok("  one tab is told", sorted(told) == [False, True] and p["equip"] == eq, str(told))
         start(save(pl(1, 100))); second = tab()
         r = []
         for h, item in ((first, "ride:skis"), (second, "pet:fox")): to(h); b.ev(f"SD.save.buyAsync('{item}',80).then(v=>window.__r=v);1")

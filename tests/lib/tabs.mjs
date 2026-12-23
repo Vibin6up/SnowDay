@@ -11,7 +11,7 @@ export const player = (i, coins = 0, more = {}) => ({ id: "p" + i, name: "Kid" +
 export function world({ save, extra = {}, lag = 0, locks = false, seed = 1 } = {}) {
   const store = new Map(Object.entries(extra)), tabs = [], rnd = seededRandom(seed);
   if (save !== undefined) store.set(SAVE_KEY, typeof save === "string" ? save : JSON.stringify(save));
-  let now = Date.UTC(2027, 0, 11, 16), lockChain = Promise.resolve();
+  let now = Date.UTC(2027, 0, 11, 16), lockChain = Promise.resolve(), awake = 0;   // awake: timers do not follow the clock when it is changed
   const W = { store, tabs, notices: [], get now() { return now; }, set now(t) { now = t; } };
   W.tab = ({ load = true } = {}) => {
     const T = { timers: [], queue: [], view: new Map(store), hidden: false, closed: false, on: {}, writes: 0 }; let ids = 0;
@@ -26,7 +26,7 @@ export function world({ save, extra = {}, lag = 0, locks = false, seed = 1 } = {
     const listen = (n, f) => (T.on[n] = T.on[n] || []).push(f);
     const ctx = {
       console, localStorage, Date: Clock, addEventListener: listen, document: { get hidden() { return T.hidden; }, body: null, addEventListener: listen },
-      setTimeout: (f, ms) => { T.timers.push({ id: ++ids, at: now + Math.max(0, ms || 0), f }); return ids; },
+      setTimeout: (f, ms) => { T.timers.push({ id: ++ids, at: awake + Math.max(0, ms || 0), f }); return ids; },
       clearTimeout: (id) => { T.timers = T.timers.filter((t) => t.id !== id); },
       navigator: locks ? { locks: { request: (_, f) => { const p = lockChain.then(f); lockChain = p.catch(() => {}); return p; } } } : {}
     };
@@ -43,11 +43,11 @@ export function world({ save, extra = {}, lag = 0, locks = false, seed = 1 } = {
   /** Let ms pass: storage events arrive and due timers run. */
   W.run = (ms, step = 20) => {
     for (let t = 0; t < ms; t += step) {
-      now += step;
+      now += step; awake += step;
       tabs.forEach((T) => {
-        if (T.closed) return;
+        if (T.closed || T.frozen) return;
         if (!lag || rnd() < lag) T.events();
-        const due = T.timers.filter((x) => x.at <= now); T.timers = T.timers.filter((x) => x.at > now); due.forEach((x) => x.f());
+        const due = T.timers.filter((x) => x.at <= awake); T.timers = T.timers.filter((x) => x.at > awake); due.forEach((x) => x.f());
       });
     }
   };

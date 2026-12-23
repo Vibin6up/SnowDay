@@ -34,17 +34,17 @@ test("random earning, answers and page loads in up to 25 tabs add up exactly", (
 test("a tab whose name was dropped from the list never adds its coins again", () => {
   const W = world({ save: one(0) }), a = W.tab(), b = W.tab();
   a.S.addCoins(10); a.S.flush(); W.run(100);
-  const d = W.disk(), mine = d.w.by; d.w.cut = d.w.seen[mine][1]; delete d.w.seen[mine];   // dropped far too early, or a wrong clock
-  d.w.seen.other = [1, W.now + 1]; d.w.t = W.now + 1; d.w.by = "other"; d.players[0].coins += 5;
+  const d = W.disk(), mine = d.w.by; d.w.cut = d.w.seen[mine][1]; delete d.w.seen[mine];
+  d.w.g++; d.w.seen.other = [1, d.w.g]; d.w.by = "other"; d.players[0].coins += 5; d.d = [];
   W.store.set("snowDay.v1", JSON.stringify(d)); a.queue.push({ key: "snowDay.v1", newValue: JSON.stringify(d) });
   W.run(20000); assert.equal(coins(W), 15);
   b.S.addCoins(1); W.run(5000); assert.equal(coins(W), 16);
 });
 
-test("100 page loads in a row, each earning a coin, keep the list and the sum right", () => {
+test("250 page loads in a row, each earning a coin, keep the list and the sum right", () => {
   const W = world({ save: one(0) }), a = W.tab(); a.S.addCoins(10); W.run(100);
-  for (let i = 0; i < 100; i++) { const b = W.tab(); b.S.addCoins(1); W.run(i % 2 ? 400 : 20000, 100); b.close(); }
-  W.run(5000); assert.equal(coins(W), 110); assert.ok(Object.keys(W.disk().w.seen).length < 70);
+  for (let i = 0; i < 250; i++) { const b = W.tab(); b.S.addCoins(1); W.run(i % 2 ? 400 : 20000, 100); b.close(); }
+  W.run(5000); assert.equal(coins(W), 260); a.S.addCoins(1); W.run(5000); assert.equal(coins(W), 261); assert.equal(Object.keys(W.disk().w.seen).length, 200);
 });
 
 test("a golden snowflake pays once, one tab after the other or both at once", () => {
@@ -55,6 +55,63 @@ test("a golden snowflake pays once, one tab after the other or both at once", ()
     const p = W.disk().players[0]; assert.equal(p.coins, 102); assert.deepEqual([...p.townFound.ids].sort(), ["flake1", "flake3"]);
     assert.equal(Object.values(p.stats.daily)[0].coins, 2);
     assert.equal(a.S.player.coins, 102); assert.equal(b.S.player.coins, 102);
+  }
+});
+
+const MIN = 60000;
+test("a clock set back or forward by minutes, hours or days never adds or loses a coin", () => {
+  for (const jump of [-11, -700, -3000, 11, 700, 3000]) {
+    const W = world({ save: one(0) }), a = W.tab(), b = W.tab();
+    a.S.addCoins(10); a.S.flush(); W.run(100); W.now += jump * MIN;
+    a.S.addCoins(1); a.S.flush(); W.run(10 * MIN, 1000); b.S.addCoins(1); W.run(5000); assert.equal(coins(W), 12, jump + " min");
+    W.now -= 2 * jump * MIN; a.S.addCoins(1); W.run(20000); assert.equal(coins(W), 13, "saved soon after the jump");
+  }
+  for (let seed = 1; seed <= 6; seed++) {
+    const W = world({ save: one(0), lag: 0.3, seed }); let sum = 0; for (let i = 0; i < 6; i++) W.tab();
+    for (let i = 0; i < 80; i++) {
+      const c = 1 + Math.floor(W.rnd() * 5); W.tabs[Math.floor(W.rnd() * 6)].S.addCoins(c); sum += c; W.run(20 + W.rnd() * 900);
+      if (W.rnd() < 0.2) W.now += (W.rnd() - 0.5) * [20, 600, 8000][i % 3] * MIN;
+      assert.ok(coins(W) <= sum);
+    }
+    W.run(20000); assert.equal(coins(W), sum, "seed " + seed);
+  }
+});
+
+test("a change overwritten in the same instant survives sleep, and its tab being closed", () => {
+  for (const what of ["sleep", "close"]) {
+    const W = world({ save: one(0), lag: 1e-6 }), a = W.tab(), b = W.tab();
+    a.S.addCoins(5); b.S.addCoins(2); a.S.flush();
+    if (what === "close") { a.S.addCoins(1); a.close(); } else a.frozen = true;
+    b.S.flush(); W.run(30 * MIN, 1000); a.frozen = false;
+    for (let i = 0; i < 3; i++) { [a, b].forEach((t) => t.closed || t.events()); W.run(6000); }
+    assert.equal(coins(W), what === "close" ? 8 : 7, what);
+  }
+});
+
+test("hidden tabs do not write the save over and over", () => {
+  const W = world({ save: one(0) }), tabs = Array.from({ length: 40 }, () => W.tab()); tabs.slice(1).forEach((t) => { t.hidden = true; });
+  for (let i = 0; i < 30; i++) { tabs.forEach((t) => t.S.addCoins(1)); W.run(1000); }
+  tabs.forEach((t) => assert.ok(t.writes <= (t.hidden ? 4 : 16), "" + t.writes)); W.run(30000); assert.equal(coins(W), 1200);
+  const idle = W.tab(); idle.hidden = true; tabs[0].S.addCoins(1); W.run(20000); assert.equal(idle.writes, 0);
+});
+
+test("what went back to the shop is not left on: pet, ride, trail, clothes, porch", () => {
+  const put = {
+    "pet:fox": (S) => S.equipItem("pet", "fox"), "ride:skis": (S) => S.equipRide("skis"), "trail:gold": (S) => S.equipItem("trail", "gold"),
+    "hat:crown": (S) => { S.player.look = { skin: 1, hat: "crown" }; S.persist(); }, "suit:cat": (S) => { S.player.look = { skin: 1, suit: "cat" }; S.persist(); },
+    "porch:door:gold": (S) => S.setPorch({ door: "gold" }), "porch:yard:snowdog": (S) => S.setYardSpot("lawnLeft", "snowdog")
+  };
+  for (const [item, use] of Object.entries(put)) for (const later of [0, 1]) for (const lag of [0.2, 1e-6]) {
+    const W = world({ save: one(100, { owned: ["pet:owl"], equip: { pet: "owl" } }), lag }), a = W.tab(), b = W.tab();
+    a.S.buy("game:studio", 80); W.now += later; if (b.S.buy(item, 80)) use(b.S);
+    for (let i = 0; i < 4; i++) { W.run(3000); a.events(); b.events(); }
+    const gone = !W.disk().players[0].owned.includes(item); if (later) assert.ok(gone, item);
+    const told = W.notices.filter((n) => n.kind === "undone").map((n) => n.tab); assert.deepEqual(told, [gone ? 1 : 0], "only the tab that lost it is told");
+    for (const p of [W.disk().players[0], a.S.player, b.S.player]) {
+      assert.equal(p.coins, 20); assert.equal(p.owned.length, 2);
+      const on = JSON.stringify([p.equip, p.look, p.porch]).includes('"' + item.split(":").pop() + '"');
+      assert.equal(on, !gone, item + " " + JSON.stringify(p.equip)); if (gone || !item.startsWith("pet")) assert.equal(p.equip.pet, "owl");
+    }
   }
 });
 
