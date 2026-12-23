@@ -3,6 +3,10 @@
 (function (SD) {
   "use strict";
   const U = SD.U, KEY = "snowDay.v1";
+  const DEVICE_KEY = "snowDay.device.v1";   // sound, picture and voice choices of this computer: never part of a player's save
+  const BAK_KEY = "snowDay.v1.bak";         // the last save that opened fine, renewed on the first visit of each day
+  const CORRUPT_KEY = "snowDay.v1.corrupt.";   // + time: raw text of a save that could not be read. Never deleted here.
+  const DEVICE_FIELDS = ["quality", "sound", "music", "musicVolume", "sfxVolume", "voiceName"];
   const SUBJECTS = ["ela", "math", "both"];
   const RATES = [0.8, 0.93, 1.05];          // Slow / Normal / Brisk
   const DEFAULT_SETTINGS = {
@@ -26,7 +30,6 @@
     roamLimit: 180,        // Brain Boost timer in seconds between games (0 = Off / Free Play)
     timeOfDay: "cycle",    // "cycle" | pinned mood ("morning", "midday", "afternoon", "twilight")
     notifyRemediation: true,
-    teacherWebhookUrl: "",
     teacherAlerts: []
   };
   const CURRENCY_MODES = ["auto", "small", "big", "dollars"];
@@ -280,13 +283,22 @@
     return out;
   }
 
+  /** Did this finished game earn every star? */
+  const allStars = (s) => !!s && s.type === "session" && !s.quit && +s.stars > 0 && +s.maxStars > 0 && +s.stars >= +s.maxStars;
+  /* Games finished with every star. Older saves had no counter: count them once from the sync queue, which will be emptied
+     when saves sync. */
+  function normTopStars(n, queue) {
+    if (n != null && isFinite(+n)) return Math.max(0, Math.floor(+n));
+    return Array.isArray(queue) ? queue.filter(allStars).length : 0;
+  }
+
   function normPlayer(p) {
     p = p || {};
     const stats = obj(p.stats);
     const grade = clampGrade(p.grade);
     return {
-      id: p.id || U.uid(), name: String(p.name || "Player").slice(0, 14), v: 2,
-      googleSub: p.googleSub || null, email: p.email || null, classId: p.classId || null,
+      id: p.id ? String(p.id) : U.uid(), name: String(p.name || "Player").slice(0, 14), v: 2,
+      classId: p.classId || null,   // never an email address or a Google id: this browser is shared
       grade,
       subject: SUBJECTS.includes(p.subject) ? p.subject : "both",
       lockedByTeacher: !!p.lockedByTeacher,
@@ -303,7 +315,8 @@
       unseenGoals: normUniqueIds(p.unseenGoals),
       stats: {
         plays: Object.assign({}, obj(stats.plays)), best: Object.assign({}, obj(stats.best)),
-        skills: Object.assign({}, obj(stats.skills)), daily: normDaily(stats.daily)
+        skills: Object.assign({}, obj(stats.skills)), daily: normDaily(stats.daily),
+        topStars: normTopStars(stats.topStars, p.pendingSync)
       },
       pendingSync: Array.isArray(p.pendingSync) ? p.pendingSync.slice(-200) : [],
       townFound: p.townFound && typeof p.townFound === "object" ? { day: String(p.townFound.day || ""), ids: Array.isArray(p.townFound.ids) ? p.townFound.ids.slice() : [] } : undefined,
@@ -337,7 +350,7 @@
     out.roamLimit = ROAM_LIMITS.includes(rl) ? rl : DEFAULT_SETTINGS.roamLimit;
     out.timeOfDay = typeof out.timeOfDay === "string" && out.timeOfDay.trim() ? out.timeOfDay.trim() : "cycle";
     out.notifyRemediation = s.notifyRemediation !== false;
-    out.teacherWebhookUrl = typeof s.teacherWebhookUrl === "string" ? s.teacherWebhookUrl.trim().slice(0, 500) : "";
+    delete out.teacherWebhookUrl;   // removed: it could send a child's name to any address
     out.teacherAlerts = Array.isArray(s.teacherAlerts)
       ? s.teacherAlerts.filter((x) => x && typeof x === "object").slice(0, MAX_TEACHER_ALERTS).map(normTeacherAlert)
       : [];
@@ -349,22 +362,380 @@
   }
   S.normSettings = normSettings;
 
+  /* ---------- Reading and writing the save ----------
+     The whole save is one string, and two tabs can have it open. Each write carries w = {t, by, seen}: `seen` says, for
+     each tab, up to which of its writes this copy includes. Before writing, a tab checks whether the stored text is still
+     the one it knows. If not, it adds its own changes (what differs from `synced`) to the stored copy instead of writing
+     its old copy over it. If two tabs write in the same instant, the one whose write got lost sees that in `seen` (the
+     storage event brings it) and adds it again from `log`. */
+  const ME = U.uid();
+  const WRITE_GAP = 2000, RETRY_GAP = 10000, LOG_MS = 60000, MAX_SEEN = 12;
+  let lastRaw = null;         // the stored text as this tab last read or wrote it
+  let synced = new Map();     // player id -> JSON of the player in that text
+  let syncedSet = "", syncedDev = "{}", devMoved = false;   // devMoved: the device choices have their own key
+  let loaded = false, lastW = null, settingsLost = "";
+  let seen = {}, seq = 0, log = [];   // log: this tab's last writes [{seq, t, p: {id: [before, after]}, s: [before, after]}]
+  let dirty = false, rewrite = false, timer = 0, lastTry = 0, failing = false, unsafeRaw = null;
+
+  const isObj = (o) => !!o && typeof o === "object" && !Array.isArray(o);
+  const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+  const parse = (str) => (str == null ? undefined : JSON.parse(str));
+
+  /* Three-way merges. b = before, m = mine, t = theirs, win = on a real conflict mine is the newer one. */
+  const unionKeys = (...os) => Object.keys(Object.assign({}, ...os));
+  function mAdd(b, m, t) {   // counters: both tabs' additions count
+    if (isObj(m) || isObj(t)) {
+      const out = {}; b = obj(b); m = obj(m); t = obj(t);
+      unionKeys(t, m).forEach((k) => { out[k] = mAdd(b[k], m[k], t[k]); });
+      return out;
+    }
+    if (Array.isArray(m) || Array.isArray(t)) {
+      b = b || []; m = m || []; t = t || [];
+      return Array.from({ length: Math.max(m.length, t.length) }, (_, i) => mAdd(b[i], m[i], t[i]));
+    }
+    return Math.max(0, (+t || 0) + (+m || 0) - (+b || 0));
+  }
+  function mList(b, m, t) {   // lists without repeats: keep theirs, add what I added, drop what I dropped
+    const str = (l) => (Array.isArray(l) ? l : []).map((x) => JSON.stringify(x));
+    const B = new Set(str(b)), M = str(m), T = str(t), hasM = new Set(M), hasT = new Set(T);
+    return T.filter((x) => hasM.has(x) || !B.has(x)).concat(M.filter((x) => !B.has(x) && !hasT.has(x))).map(parse);
+  }
+  const mPick = (b, m, t, win) => (same(m, b) ? t : same(t, b) || win ? m : t);
+  const mMax = (b, m, t) => Math.max(+m || 0, +t || 0);
+  function mMap(b, m, t, win, rules) {
+    if (!isObj(m) || !isObj(t)) return mPick(b, m, t, win);
+    const out = {}; b = obj(b); rules = rules || {};
+    unionKeys(t, m).forEach((k) => {
+      const v = rules[k] ? rules[k](b[k], m[k], t[k], win) : mMap(b[k], m[k], t[k], win);
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  }
+  function mClock(b, m, t, win) {
+    m = normClock(m); t = normClock(t);
+    if (m.day !== t.day) return m.day > t.day ? m : t;
+    const out = Object.assign({}, same(m, normClock(b)) || !win ? t : m);
+    ["play", "townT", "flurryAt", "flurries", "santaAt", "last"].forEach((k) => { out[k] = Math.max(m[k], t[k]); });
+    return out;
+  }
+  function mFound(b, m, t) {   // today's town finds
+    if (!m || !t) return m || t;
+    if (m.day !== t.day) return m.day > t.day ? m : t;
+    return { day: t.day, ids: mList(b && b.day === t.day ? b.ids : [], m.ids, t.ids) };
+  }
+  function mAlerts(b, m, t, win) {   // teacher alerts, by id
+    const by = (l) => { const o = {}; (Array.isArray(l) ? l : []).forEach((a) => { if (a && a.id) o[a.id] = a; }); return o; };
+    const B = by(b), M = by(m), T = by(t), out = [];
+    unionKeys(T, M).forEach((id) => {
+      if (B[id] && (!M[id] || !T[id])) return;   // cleared in one tab
+      out.push(M[id] && T[id] ? mMap(B[id], M[id], T[id], win) : M[id] || T[id]);
+    });
+    return out.sort((x, y) => (y.timestamp || 0) - (x.timestamp || 0)).slice(0, MAX_TEACHER_ALERTS);
+  }
+  const PLAYER_RULES = {
+    coins: mAdd, owned: mList, achievements: mList, unseenGoals: mList, look: mPick, clock: mClock, townFound: mFound, updatedAt: mMax,
+    pendingSync: (b, m, t) => mList(b, m, t).sort((x, y) => ((x && x.t) || 0) - ((y && y.t) || 0)).slice(-200),
+    stats: (b, m, t, win) => mMap(b, m, t, win, {
+      plays: mAdd, skills: mAdd, daily: mAdd, topStars: mAdd,
+      best: (b2, m2, t2) => { const o = {}; unionKeys(obj(t2), obj(m2)).forEach((k) => { o[k] = mMax(0, obj(m2)[k], obj(t2)[k]); }); return o; }
+    }),
+    porch: (b, m, t, win) => mMap(b, m, t, win, { jingle: mPick })
+  };
+  const mPlayer = (b, m, t, win) => mMap(b, m, t, win, PLAYER_RULES);
+  const mSettings = (b, m, t, win) => mMap(b, m, t, win, { teacherAlerts: mAlerts });
+
+  /** Put val into the live object: the town, the clock and the menus hold on to these objects, so they must stay the same ones. */
+  function putInto(live, val) {
+    Object.keys(live).forEach((k) => { if (!(k in val)) delete live[k]; });
+    Object.keys(val).forEach((k) => {
+      const a = live[k], v = val[k];
+      if (k !== "look" && isObj(a) && isObj(v)) putInto(a, v);
+      else if (Array.isArray(a) && Array.isArray(v)) { a.length = 0; v.forEach((x) => a.push(x)); }
+      else live[k] = v;
+    });
+  }
+
+  /** The settings as saved with the players: without this computer's own choices. */
+  function setJSON() {
+    const o = Object.assign({}, S.settings); DEVICE_FIELDS.forEach((k) => { delete o[k]; });
+    return JSON.stringify(o);
+  }
+  function devJSON() { const o = {}; DEVICE_FIELDS.forEach((k) => { o[k] = S.settings[k]; }); return JSON.stringify(o); }
+  function readDevice() {
+    try { const d = JSON.parse(localStorage.getItem(DEVICE_KEY)); return isObj(d) ? d : null; } catch (e) { return null; }
+  }
+  /** Take over the stored device choices, except the ones changed here and not saved yet. */
+  function pullDevice() {
+    const d = readDevice(); if (!d) return;
+    const was = JSON.parse(syncedDev), n = normSettings(Object.assign({ v: 3 }, d));
+    DEVICE_FIELDS.forEach((k) => { if (!(k in d)) return; if (same(S.settings[k], was[k])) S.settings[k] = n[k]; was[k] = n[k]; });
+    syncedDev = JSON.stringify(was); devMoved = true;
+  }
+  function writeDevice() {
+    if (devMoved && devJSON() === syncedDev) return;
+    pullDevice();
+    const now = devJSON(); localStorage.setItem(DEVICE_KEY, now); syncedDev = now; devMoved = true;
+  }
+
+  /** Stored text -> {players, settings, w, damaged}, or null when it is not a save. One broken player never costs the others. */
+  function readSave(raw) {
+    let d; try { d = JSON.parse(raw); } catch (e) { return null; }
+    if (!d || !Array.isArray(d.players)) return null;
+    const ids = {}, out = { players: [], settings: obj(d.settings), w: isObj(d.w) && isObj(d.w.seen) ? d.w : null, damaged: 0 };
+    d.players.forEach((p, i) => {
+      if (!isObj(p)) { out.damaged++; return; }
+      // no id (very old saves) or a repeated one: give it the same new id in every tab
+      let id = p.id ? String(p.id) : "old" + i + "-" + (p.created || 0);
+      while (ids[id]) id += "x";
+      ids[id] = 1; if (p.id !== id) p.id = id;
+      out.players.push(p);
+    });
+    return out;
+  }
+  const tryNorm = (p) => { try { return normPlayer(p); } catch (e) { return null; } };
+
+  /** Keep the raw text of a save that could not be read. False = there was no room, so nothing may write over it. */
+  function keepCorrupt(raw) {
+    unsafeRaw = raw;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k.startsWith(CORRUPT_KEY) && localStorage.getItem(k) === raw) { unsafeRaw = null; return true; }
+      }
+      const k = CORRUPT_KEY + Date.now();
+      localStorage.setItem(k, raw);
+      if (localStorage.getItem(k) === raw) { unsafeRaw = null; return true; }
+    } catch (e) {}
+    return false;
+  }
+
+  /* ---------- Telling the child ---------- */
+  const NOTICES = {
+    corrupt: "Some saved players could not be opened. Nothing was erased: a copy is kept. Please tell your teacher.",
+    full: "This Chromebook can’t save right now. Please tell your teacher, and keep this page open.",
+    ok: "Saving works again!"
+  };
+  /** Set this to show the messages another way: S.onNotice(kind, text, info), kind "corrupt" | "full" | "ok". Return true when shown. */
+  S.onNotice = null;
+  let bar = null, fullShownAt = 0;
+  function notice(kind, info) {
+    if (kind === "full") { if (Date.now() - fullShownAt < 120000) return; fullShownAt = Date.now(); }
+    try { if (S.onNotice && S.onNotice(kind, NOTICES[kind], info || {})) return; } catch (e) {}
+    if (!document.body) return;
+    if (bar) bar.remove();
+    bar = document.createElement("div");
+    const me = bar;
+    bar.id = "saveNotice"; bar.setAttribute("role", "alert");
+    bar.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;box-sizing:border-box;width:max-content;max-width:min(680px,94vw);" +
+      "display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;padding:10px 16px;border-radius:16px;background:#fff8e1;color:#3b2a00;" +
+      "border:3px solid " + (kind === "ok" ? "#2e7d32" : "#b26a00") + ";font:600 18px/1.35 Andika,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3)";
+    const text = document.createElement("span"); text.style.flex = "1 1 300px"; text.textContent = NOTICES[kind]; bar.appendChild(text);
+    const btn = (label, fn) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = fn;
+      b.style.cssText = "min-height:44px;padding:6px 16px;border:0;border-radius:12px;background:#1f5fa8;color:#fff;font:inherit;cursor:pointer";
+      bar.appendChild(b);
+    };
+    if (kind === "corrupt" && info && info.goodDay) {
+      btn("Bring back players from " + info.goodDay, () => {
+        const n = S.restoreGood(); text.textContent = n ? "Players are back: " + n + "." : "No players could be brought back.";
+        bar && bar.querySelector("button").remove();
+      });
+    }
+    btn("OK", () => { me.remove(); if (bar === me) bar = null; });
+    document.body.appendChild(bar);
+    if (kind === "ok") setTimeout(() => { me.remove(); if (bar === me) bar = null; }, 4000);
+  }
+
+  /** {day, raw} of the last good copy, or null. */
+  function goodCopy() {
+    try {
+      const v = localStorage.getItem(BAK_KEY); if (!v) return null;
+      const i = v.indexOf("|"); return { day: v.slice(0, i), raw: v.slice(i + 1) };
+    } catch (e) { return null; }
+  }
+  function keepGood(raw) {
+    try {
+      const day = S.dayKey(), old = localStorage.getItem(BAK_KEY);
+      if (!old || !old.startsWith(day + "|")) localStorage.setItem(BAK_KEY, day + "|" + raw);
+    } catch (e) {}   // no room for a spare copy: the save itself matters more
+  }
+  /** Add the players of the last good copy that are not here now (nobody here is changed). Returns how many came back. */
+  S.restoreGood = function () {
+    const g = goodCopy(), d = g && readSave(g.raw); if (!d) return 0;
+    const add = d.players.filter((p) => !S.players.some((q) => q.id === p.id)).map(tryNorm).filter(Boolean);
+    if (settingsLost && settingsLost === setJSON()) {   // the teacher's settings were lost too, and nobody has set new ones
+      const dev = JSON.parse(devJSON()); putInto(S.settings, Object.assign(normSettings(d.settings), dev));
+    }
+    add.forEach((p) => S.players.push(p));
+    S.persist(true); changed();
+    return add.length;
+  };
+
+  /** Other parts show coins and players: refresh them after another tab's changes came in. */
+  function changed(coins) {
+    const UI = SD.UI; if (!UI) return;
+    try { if (S.player && coins != null && S.player.coins !== coins && UI.setCoins) UI.setCoins(S.player.coins); } catch (e) {}
+    try { if (UI.onPlayersChanged) UI.onPlayersChanged(); } catch (e) {}
+  }
+
+  function remember(raw) {   // the state in memory is the state in raw
+    lastRaw = raw; synced = new Map(S.players.map((p) => [p.id, JSON.stringify(p)])); syncedSet = setJSON();
+  }
+
   S.load = function () {
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { S.canSave = false; }
+    if (raw) {
+      const d = readSave(raw), good = goodCopy();
+      let bad = !d;
+      if (d) {
+        S.players = d.players.map(tryNorm).filter(Boolean); S.settings = normSettings(d.settings);
+        bad = d.damaged > 0 || S.players.length < d.players.length;
+        if (d.w) { seen = Object.assign({}, d.w.seen); lastW = d.w; }
+      }
+      if (bad) { keepCorrupt(raw); notice("corrupt", { goodDay: good && good.day }); }
+      else {
+        // fields that must not stay in this browser (see normPlayer, normSettings): the next write leaves them out, even if nothing else changed
+        rewrite = "teacherWebhookUrl" in d.settings || d.players.some((p) => p.email || p.googleSub);
+        const good1 = rewrite ? S.exportJSON() : raw;
+        if (S.players.length) setTimeout(() => keepGood(good1), 3000);   // not during start-up
+      }
+    }
+    remember(raw);
+    if (raw && !S.players.length) settingsLost = syncedSet;
+    // Older saves kept this computer's choices with the settings: S.settings has them already, and the first write moves them.
+    syncedDev = devJSON(); pullDevice(); loaded = true;
+    try { localStorage.setItem(KEY + ".test", "1"); localStorage.removeItem(KEY + ".test"); } catch (e) { S.canSave = false; }
+  };
+
+  /** Does copy `a` include every write that copy `b` includes? */
+  const covers = (a, b) => Object.keys(b).every((k) => (a[k] || 0) >= b[k]);
+
+  /** The stored text is not the one this tab knows: take its news in and keep this tab's own changes on top. */
+  function absorb(raw) {
+    const d = readSave(raw);
+    if (!d) { keepCorrupt(raw); lastRaw = raw; rewrite = true; return; }
+    // Older than what is already here: write over it. (Same w as the text I know but other content = edited by hand: take it.)
+    if (d.w && covers(seen, d.w.seen) && !same(d.w, lastW)) { lastRaw = raw; lastW = d.w; rewrite = true; return; }
+    if (d.damaged) keepCorrupt(raw);
+    const now = Date.now(), coins = S.player && S.player.coins;
+    // my writes this copy does not have. A copy without w comes from an older version of the game: nothing to compare.
+    const has = d.w ? d.w.seen[ME] || 0 : Infinity, lost = log.filter((e) => e.seq > has && now - e.t < LOG_MS);
+    const newer = (e) => e.t > d.w.t || (e.t === d.w.t && ME > d.w.by);
+    const theirs = new Map(d.players.map((p) => [p.id, p])), live = new Map(S.players.map((p) => [p.id, p]));
+    const next = [], nextSynced = new Map();
+    new Set([...theirs.keys(), ...live.keys(), ...lost.flatMap((e) => Object.keys(e.p))]).forEach((id) => {
+      const mine = live.get(id), was = synced.get(id), rawT = theirs.get(id);
+      let t = rawT;
+      if (t && JSON.stringify(t) === was && !lost.some((e) => e.p[id])) {   // nothing new about this player
+        if (mine) next.push(mine);
+        nextSynced.set(id, was); return;
+      }
+      if (t) { const n = tryNorm(t); t = n ? JSON.parse(JSON.stringify(n)) : undefined; }
+      lost.forEach((e) => {
+        const c = e.p[id]; if (!c) return;
+        if (c[1] == null) t = undefined;
+        else if (t && c[0] == null) t = newer(e) ? parse(c[1]) : t;   // brought back from a file in both tabs
+        else if (t) t = mPlayer(parse(c[0]), parse(c[1]), t, newer(e));
+        else if (c[0] == null) t = parse(c[1]);
+      });
+      if (!t && mine && was != null && d.w) return;   // removed in the other tab
+      if (t) nextSynced.set(id, JSON.stringify(t));
+      if (!mine) { if (t && was == null) next.push(normPlayer(t)); return; }   // new there, or removed here
+      if (t) putInto(mine, mPlayer(was == null ? t : parse(was), JSON.parse(JSON.stringify(mine)), t, true));
+      next.push(mine);
+    });
+    S.players.length = 0; next.forEach((p) => S.players.push(p));
+    const dev = JSON.parse(devJSON()), strip = (o) => { DEVICE_FIELDS.forEach((k) => { delete o[k]; }); return o; };
+    let ts = strip(JSON.parse(JSON.stringify(normSettings(d.settings))));
+    lost.forEach((e) => { if (e.s) ts = mSettings(parse(e.s[0]), parse(e.s[1]), ts, newer(e)); });
+    const ms = mSettings(syncedSet ? parse(syncedSet) : ts, JSON.parse(setJSON()), ts, true);
+    syncedSet = JSON.stringify(ts); putInto(S.settings, Object.assign(ms, dev));
+    synced = nextSynced; lastRaw = raw; lastW = d.w;
+    if (d.w) { seen = Object.assign({}, d.w.seen); if (seq) seen[ME] = seq; }
+    if (lost.length || !d.w) rewrite = true;
+    changed(coins);
+  }
+
+  /** Take in what another tab saved. Cheap when nothing changed (one read and compare, no parsing). */
+  function sync() {
+    if (!loaded) return;
+    try { const raw = localStorage.getItem(KEY); if (raw && raw !== lastRaw) absorb(raw); } catch (e) {}
+    if (rewrite) S.persist();
+  }
+  S.sync = sync;
+
+  function failed() {
+    S.canSave = false; failing = true; dirty = true; notice("full");
+    clearTimeout(timer); timer = setTimeout(flush, RETRY_GAP);   // room may be made later
+    return false;
+  }
+  /** setItem that gives up the spare copy when there is no room for the save itself. */
+  function store(text) {
+    try { localStorage.setItem(KEY, text); return; } catch (e) {
+      const bak = localStorage.getItem(BAK_KEY); if (!bak) throw e;
+      localStorage.removeItem(BAK_KEY);
+      try { localStorage.setItem(KEY, text); } catch (e2) { try { localStorage.setItem(BAK_KEY, bak); } catch (e3) {} throw e2; }
+    }
+  }
+  /** Write now what is waiting. Returns true when everything is stored. */
+  function flush() {
+    if (!loaded) return false;
+    clearTimeout(timer); timer = 0; lastTry = Date.now();
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const d = JSON.parse(raw);
-        if (d && Array.isArray(d.players)) { S.players = d.players.map(normPlayer); S.settings = normSettings(d.settings); }
+      if (raw && raw !== lastRaw) absorb(raw);
+      if (unsafeRaw && !keepCorrupt(unsafeRaw)) return failed();
+      const strs = S.players.map((p) => JSON.stringify(p)), set = setJSON(), next = new Map(), e = { seq: seq + 1, t: Date.now(), p: {}, s: null };
+      S.players.forEach((p, i) => { next.set(p.id, strs[i]); if (synced.get(p.id) !== strs[i]) e.p[p.id] = [synced.get(p.id), strs[i]]; });
+      synced.forEach((v, id) => { if (!next.has(id)) e.p[id] = [v, null]; });
+      if (set !== syncedSet) e.s = [syncedSet, set];
+      const news = !!e.s || Object.keys(e.p).length > 0;
+      if (news || rewrite || !raw) {
+        const see = Object.assign({}, seen); delete see[ME]; see[ME] = e.seq;   // newest last, the oldest drop out
+        Object.keys(see).slice(0, -MAX_SEEN).forEach((k) => { delete see[k]; });
+        const w = { t: e.t, by: ME, seen: see };
+        const text = '{"w":' + JSON.stringify(w) + ',"players":[' + strs.join(",") + '],"settings":' + set + "}";
+        store(text);
+        lastRaw = text; lastW = w; synced = next; syncedSet = set; seen = see; seq = e.seq; rewrite = false;
+        if (news) log.push(e);
+        log = log.filter((x) => e.t - x.t < LOG_MS).slice(-MAX_SEEN);
       }
-      localStorage.setItem(KEY + ".test", "1"); localStorage.removeItem(KEY + ".test");
-    } catch (e) { S.canSave = false; }
+      writeDevice();
+      dirty = false; S.canSave = true;
+      if (failing) { failing = false; fullShownAt = 0; notice("ok"); }
+      return true;
+    } catch (e) { return failed(); }
+  }
+  S.flush = flush;
+
+  /** Save soon: at most one write every 2 s, and one for everything changed in the same moment. now = true (purchases): at once. */
+  S.persist = function (now) {
+    dirty = true;
+    if (now === true || document.hidden) { flush(); return; }
+    if (!timer) timer = setTimeout(flush, Math.max(0, lastTry + (failing ? RETRY_GAP : WRITE_GAP) - Date.now()));
   };
-  S.persist = function () { try { localStorage.setItem(KEY, JSON.stringify({ players: S.players, settings: S.settings })); } catch (e) { S.canSave = false; } };
-  S.exportJSON = () => JSON.stringify({ players: S.players, settings: S.settings }, null, 2);
+  const leave = () => { if (S.player && S.saveClock()) return; if (dirty) flush(); };
+  window.addEventListener("pagehide", leave);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { if (dirty) flush(); } else sync(); });
+  window.addEventListener("pageshow", (e) => { if (e.persisted) sync(); });
+  window.addEventListener("storage", (e) => {
+    if (!loaded) return;
+    if (e.key === DEVICE_KEY) { pullDevice(); return; }
+    if (e.key !== KEY || !e.newValue || e.newValue === lastRaw) return;
+    // Only the start of the text is needed to see whether this write missed one of mine.
+    const m = /^\{"w":(\{.*?\}\})/.exec(e.newValue.slice(0, 1500));
+    let w = null; try { w = m && JSON.parse(m[1]); } catch (err) {}
+    if (w && seq && (w.seen[ME] || 0) < seq) { absorb(e.newValue); if (rewrite) S.persist(); }
+    else if (!document.hidden) sync();   // a hidden tab catches up when it is shown, or before it writes
+  });
+
+  S.exportJSON = () => JSON.stringify({ players: S.players, settings: JSON.parse(setJSON()) }, null, 2);
   S.importJSON = function (text) {
-    const d = JSON.parse(text);
-    if (!d || !Array.isArray(d.players)) throw new Error("Not a Snow Day backup");
-    S.players = d.players.map(normPlayer); S.settings = normSettings(d.settings); S.persist();
+    const d = readSave(text);
+    if (!d) throw new Error("Not a Snow Day backup");
+    const dev = JSON.parse(devJSON());   // this computer keeps its own volume, picture and voice
+    S.players = d.players.map(normPlayer); S.settings = Object.assign(normSettings(d.settings), dev); S.persist(true);
   };
 
   /** Local calendar day "YYYY-MM-DD" (the classroom's day, not UTC). */
@@ -389,22 +760,20 @@
     return c;
   };
   /**
-   * Save only the current player's clock, into the save as it is on disk now. Another tab may have saved coins since this
-   * one loaded, so this never writes S.players. Same-day counts never go down (the other tab may be further on).
+   * Save the current player's clock now (with anything else still waiting). flush() merges with what another tab saved, so
+   * this cannot take back its coins; same-day counts never go down.
    */
+  let clockSaved = "";
   S.saveClock = function () {
-    const p = S.player; if (!p || !p.clock) return false;
-    const c = S.clockOf(p); c.last = Date.now();
-    try {
-      const d = JSON.parse(localStorage.getItem(KEY));
-      const q = d && Array.isArray(d.players) && d.players.find((x) => x && x.id === p.id);
-      if (!q) return false;
-      const was = normClock(q.clock);
-      if (was.day === c.day) ["play", "townT", "flurryAt", "flurries", "santaAt"].forEach((k) => { c[k] = Math.max(c[k], was[k]); });
-      q.clock = c;
-      localStorage.setItem(KEY, JSON.stringify(d));
-      return true;
-    } catch (e) { return false; }
+    const p = S.player; if (!p || !p.clock || !S.players.includes(p)) return false;
+    const c = S.clockOf(p), key = p.id + JSON.stringify(Object.assign({}, c, { last: 0 }));
+    if (!dirty && key === clockSaved) return true;   // page close asks twice
+    // the save was cleared by someone: a clock alone must not bring it back
+    if (!dirty) try { if (lastRaw && localStorage.getItem(KEY) == null) return false; } catch (e) { return false; }
+    c.last = Date.now();
+    if (!flush()) return false;
+    clockSaved = p.id + JSON.stringify(Object.assign({}, c, { last: 0 }));
+    return true;
   };
   function today(p) {
     const k = S.dayKey();
@@ -512,10 +881,11 @@
    */
   S.buy = function (itemId, price) {
     const p = S.player; if (!p || !itemId) return false;
+    sync();   // coins may have been spent in another tab
     price = Math.max(0, Math.round(+price || 0));
     if (p.owned.includes(itemId) || p.coins < price) return false;
     p.coins -= price; p.owned.push(String(itemId));
-    touch(p); S.persist(); return true;
+    touch(p); S.persist(true); return true;
   };
   /** Does player p (default: current) own ride id? Boots (and no ride) are always owned. */
   S.ownsRide = function (id, p) {
@@ -707,7 +1077,9 @@
     p.stats.plays[gameId] = (p.stats.plays[gameId] || 0) + 1;
     if (score != null && score > (p.stats.best[gameId] || 0)) p.stats.best[gameId] = score;
     today(p).games++;
-    p.pendingSync.push(Object.assign({ type: "session", game: gameId, score: score == null ? null : score, day: S.dayKey(), t: Date.now() }, session || {}));
+    const entry = Object.assign({ type: "session", game: gameId, score: score == null ? null : score, day: S.dayKey(), t: Date.now() }, session || {});
+    p.pendingSync.push(entry);
+    if (allStars(entry)) p.stats.topStars = (p.stats.topStars || 0) + 1;
     if (p.pendingSync.length > 200) p.pendingSync.splice(0, p.pendingSync.length - 200);
     touch(p); S.persist();
   };
