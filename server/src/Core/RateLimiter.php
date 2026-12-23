@@ -19,7 +19,8 @@ final class RateLimiter
         'class_move' => [[3, 86400]],
         'teacher_code' => [[5, 3600], [20, 86400]],
         'teacher_code_ip' => [[300, 3600]],         // per network: sixty people of one school with all their tries wrong
-        'sync' => [[12, 60]],                       // per session
+        'sync' => [[12, 60]],                       // per account, all its devices together
+        'sync_ip' => [[3000, 60]],                  // per network: a whole school shares one address
         'purchase' => [[30, 60]],
         'house_move' => [[6, 86400]],
         'rt_ticket' => [[30, 600]],

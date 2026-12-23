@@ -7,6 +7,7 @@ final class Request
 {
     /** @var array<string,string> names in lower case */
     public readonly array $headers;
+    private ?string $read = null;
 
     /**
      * @param string $path the part after /api/v1, such as "/health"; "" when the address is not ours
@@ -90,7 +91,8 @@ final class Request
         if ((int) $this->header('Content-Length') > $max) {
             throw ApiError::of('too_large');
         }
-        $raw = is_string($this->input) ? $this->input : (string) stream_get_contents($this->input, $max + 1);
+        // Kept, because the stream can be read once only and the sync reads its body a second time (objects stay objects).
+        $raw = $this->read ??= is_string($this->input) ? $this->input : (string) stream_get_contents($this->input, $max + 1);
         if (strlen($raw) > $max) {
             throw ApiError::of('too_large');
         }

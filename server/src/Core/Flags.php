@@ -30,6 +30,7 @@ final class Flags
         'earn_rate' => [[25, 400], '100'],                  // D37: percent of the normal earning pace
         'teacher_gift_week' => [[0, 200], '200'],           // D43: coins; the owner may lower it, the database refuses more than 200
         'student_gift_week' => [[0, 3], '3'],               // D44: gifts; the same, 3
+        'ledger_enforce' => [self::ON_OFF, 'off'],          // P-09: off = an unlikely coin event counts and is reported; on = it is refused
     ];
 
     /** What one class may have different, for pilots (classes.flags_json). */
