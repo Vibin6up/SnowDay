@@ -9,16 +9,14 @@
      - Each round: solve an academic bakery question (ctx.ask({ count: 1 })) to bake a warm batch.
      - Each cookie starts in its order's shape. Every child frosts and sprinkles it (big buttons, or tap the
        3D plate / baking tray); a right answer adds the premium toppings.
-     - Tap "Box It! ✨" to pack the cookie into a festive ribbon gift box, earn +2 coins (+1 streak bonus on 3+ streak),
-       and make the kid cheer. Coins are for right answers only.
+     - Tap "Box It! ✨" to pack the cookie into a festive ribbon gift box, and make the kid cheer. Right answers pay at once;
+       boxed cookies and finishing pay a little at the end.
      - Finish all 5 orders with a celebratory "Bakery Box Showcase" and ctx.finish(...).
    Test hook (harmless when unset): window.SD_BAKERY_TEST = { time, skipQuestions, auto }. */
 (function (SD) {
   "use strict";
 
   const TOTAL_ORDERS = 5;
-  const BASE_COINS = 2;
-  const STREAK_BONUS = 1;
   const COUNTER_Y = 1.06;
   const DECK_Y = 0.28;
   const KID_POS = { x: -1.95, z: -0.78, face: 0.28 };
@@ -955,7 +953,6 @@
     let rightCount = 0;
     let streak = 0;
     let bestStreak = 0;
-    let coinsEarned = 0;
     let totalToppingsPlaced = 0;
     let lastHadStreak = false;
     let ovenFlare = 0;
@@ -1028,10 +1025,10 @@
       }
       const list = [
         { id: "orders", icon: "🍪", value: `${boxedCookies.length}/${TOTAL_ORDERS}`, label: "boxed" },
-        { id: "coins", icon: "🪙", value: fmtTotal(coinsEarned), label: "earned" }
+        { id: "coins", icon: "🪙", value: fmtTotal(ctx.earned()), label: "earned" }
       ];
       if (hasStreak) {
-        list.push({ id: "streak", icon: streak >= 3 ? "🔥" : "⭐", value: `${streak}x`, label: streak >= 3 ? "+1 bonus" : "streak" });
+        list.push({ id: "streak", icon: streak >= 3 ? "🔥" : "⭐", value: `${streak}x`, label: "streak" });
       }
       ctx.chips(list);
     }
@@ -1049,7 +1046,7 @@
         right: rightCount,
         streak,
         bestStreak,
-        coins: coinsEarned,
+        coins: ctx.earned(),
         frostingUnlocked: phase === "decorate", // every cookie can be frosted
         premium,
         undoSteps: undoStack.length,
@@ -1284,7 +1281,7 @@
     function renderBar() {
       const order = ORDERS[roundIdx] || ORDERS[0];
       const streakBadge = streak >= 2
-        ? `<span class="bk-streak">${streak >= 3 ? "🔥" : "⭐"} ${streak}x Streak${streak >= 3 ? " (+1 bonus)" : ""}</span>`
+        ? `<span class="bk-streak">${streak >= 3 ? "🔥" : "⭐"} ${streak}x Streak</span>`
         : "";
       const shapeBtns = SHAPES.map((s) => `
         <button type="button" class="bk-shape" data-shape="${s.id}" aria-pressed="${curShape === s.id}" aria-label="${U.esc(s.label)} shape">
@@ -1431,8 +1428,9 @@
       }
     }
 
-    function flyCoinsFromBox(gain) {
-      projV.set(BOX_POS[0], BOX_POS[1] + 0.55, BOX_POS[2]);
+    /** Coins fly from a spot in the kitchen to the coin counter. */
+    function flyCoins(gain, from) {
+      projV.set(from[0], from[1] + 0.55, from[2]);
       E.toScreen(projV, sp);
       const chip = document.getElementById("coinChip");
       const r = chip ? chip.getBoundingClientRect() : { left: window.innerWidth - 120, top: 20, height: 60 };
@@ -1606,6 +1604,7 @@
         sfx("right");
         if (streak >= 2) sfx("combo", streak);
         kid.react(streak >= 3 ? "cheer" : "hop");
+        flyCoins(ctx.gain(), OVEN_POS);
         ctx.banner("Fresh out of the oven! Frost & decorate your cookie!", 2800, true);
       } else {
         streak = 0;
@@ -1656,6 +1655,7 @@
         img: snap
       };
       boxedCookies.push(recipe);
+      if (curFrosting || toppingCountTotal()) ctx.pickup("cookie");
 
       // Animate Festive Gift Box opening & cookie arcing in
       scene.giftGrp.visible = true;
@@ -1703,13 +1703,9 @@
       });
 
       if (premium) {
-        const gain = BASE_COINS + (streak >= 3 ? STREAK_BONUS : 0);
-        coinsEarned += gain;
-        ctx.coins(gain);
-        flyCoinsFromBox(gain);
         kid.react("cheer");
         sfx("cheer");
-        ctx.banner(streak >= 3 ? `🔥 ${streak}x Streak! Boxed! ${fmtDelta(gain)}` : `✨ Cookie boxed! ${fmtDelta(gain)}`, 2200);
+        ctx.banner(streak >= 3 ? `🔥 ${streak}x Streak! Boxed!` : "✨ Cookie boxed!", 2200);
       } else {
         kid.react("wave");
         ctx.banner("Cookie packed! Ready for the next order!", 1800);
@@ -1756,7 +1752,7 @@
       <div class="bk-sc-box">${cardsHtml}</div>
       <div class="bk-sc-stats">
         <span class="bk-stat-pill">🍪 ${rightCount} of ${TOTAL_ORDERS} Orders Right</span>
-        <span class="bk-stat-pill">🪙 ${U.esc(fmtDelta(coinsEarned))} Earned</span>
+        <span class="bk-stat-pill">🪙 ${U.esc(fmtDelta(ctx.earned()))} for right orders</span>
         ${bestStreak >= 2 ? `<span class="bk-stat-pill">🔥 Best Streak: ${bestStreak}x</span>` : ""}
       </div>
       <button type="button" class="btn green" data-act="done">Collect Rewards! ✨</button>
@@ -1790,11 +1786,9 @@
         `Orders right: ${rightCount} of ${TOTAL_ORDERS}`,
         bestStreak >= 2 ? `Best streak: ${bestStreak}x in a row!` : "Every cookie looked delicious!"
       ],
-      coins: 0,
-      earned: coinsEarned,
       right: rightCount,
       total: TOTAL_ORDERS,
-      score: coinsEarned * 10 + totalToppingsPlaced * 2 + bestStreak * 5
+      score: rightCount * 20 + totalToppingsPlaced * 2 + bestStreak * 5
     });
   }
 
