@@ -238,8 +238,9 @@
   let activeHubGames = [], activeHubAnnounce = null;
   function showAudioHub(p) {
     const hub = $("audioHub"), grid = $("ahubGrid"), status = $("ahubStatus"), voiceBtn = $("ahubVoiceBtn"), exitBtn = $("ahubExit");
-    if (!hub || !grid || !p || mode !== "hub") return;
+    if (!hub || !grid || !p || mode !== "hub" || SD.Town.asking()) return;   // a present is being opened, with its question
     cleanupAssistive();
+    SD.Town.onPresent = () => { if (!hub.hidden) showAudioHub(p); };   // say the new list when one arrives
     const allGames = SD.Games && SD.Games.list ? SD.Games.list() : [];
     const unlocked = allGames.filter((g) => !SD.save.ownsGame || SD.save.ownsGame(g.id, p));
     const games = (unlocked.length ? unlocked : allGames).slice(0, 9);
@@ -260,6 +261,14 @@
       items.push(item);
       activeHubGames.push(item);
     });
+    const present = SD.Town.presentWaiting();
+    if (present) {
+      items.push({
+        badge: present.icon, icon: present.icon, label: present.label,
+        aliases: present.aliases,
+        action: async () => { if (hub.hidden) return; cleanupAssistive(); await SD.Town.openPresent(); if (SD.save.player === p && hub.hidden) showAudioHub(p); }
+      });
+    }
     if (SD.Lodge) {
       items.push({
         badge: "🏔️", icon: "🏔️", label: "Timber Lodge",
@@ -276,7 +285,7 @@
     const announce = () => {
       const gameSpoken = games.map((g, i) => `${i + 1}, ${g.name}`).join(". ");
       const tail = SD.Lodge ? "Or say Timber Lodge, Closet, Repeat, or Back to Title." : "Or say Closet, Repeat, or Back to Title.";
-      const summary = `Welcome to Snow Day Village, ${p.name}! You have ${coinsSay}. Press 1 to ${games.length}, or say a game name: ${gameSpoken}. ${tail}`;
+      const summary = `Welcome to Snow Day Village, ${p.name}! You have ${coinsSay}. Press 1 to ${games.length}, or say a game name: ${gameSpoken}. ${present ? present.say + " " : ""}${tail}`;
       if (A.say) A.say(summary, true);
       if (SD.Access && SD.Access.announce) SD.Access.announce(summary);
     };
