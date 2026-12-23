@@ -27,6 +27,7 @@ Next, the private settings of the server. The folder that contains `public_html`
    three long random values use a password maker, 40 characters each, and keep a copy in your password manager.
    At `origins` type the address exactly: `https://GAME-ADDRESS`, nothing after it.
 7. Set that file's permissions to `600`.
+8. Upload `tools/release/snowday-run.php` to the app folder, beside `snowday-private`. It starts the server's jobs.
 
 If the practice address has the **same** app folder as the real one, stop and ask: they would share one database.
 
@@ -69,9 +70,9 @@ If the practice address has the **same** app folder as the real one, stop and as
    Also look yourself: `https://GAME-ADDRESS/releases/NAME/` opens the new game. (Signing in does not work there; that is
    right.)
 4. **Bring the database up to date.** Panel → Cron Jobs → add a job with this command, let it run **once**, read its
-   output, then delete the job. Do the same with `guards.php` in place of `migrate.php`.
+   output, then delete the job. Do the same again with the word `guards` in place of `migrate`.
    ```
-   php /home/ACCOUNT/domains/YOUR-SITE/snowday-app-NAME/bin/migrate.php
+   php /home/ACCOUNT/domains/YOUR-SITE/snowday-run.php NAME migrate
    ```
 5. **Go live.** In the web folder open the file `.htaccess` (File Manager → settings → show hidden files).
    - *First time ever:* paste everything from `3-htaccess.txt` **below** whatever is there. Save.
@@ -125,8 +126,9 @@ going back or after the repair is live: its pages can still be opened by someone
 ## 5. Now and then
 
 - Keep the live release and the one before. Delete older ones: both folders, or `sh switch.sh tidy`.
-- **Scheduled jobs** should not name a version. `snowday-run.php` starts the job of whichever release is live. Upload it
-  once to the app folder (SSH: `install` does it) and use, in the panel's cron form:
+- **Scheduled jobs** never name a version or a `snowday-app-NAME` folder: that folder is deleted one day and the job
+  would stop. `snowday-run.php` (part 1, step 8) starts the job of whichever release is live, so you set this up once.
+  Panel → Cron Jobs, once a night, with this command (the practice address needs its own job, with its own two folders):
   ```
   php /home/ACCOUNT/domains/YOUR-SITE/snowday-run.php /home/ACCOUNT/domains/YOUR-SITE/public_html/NAME-OF-WEB-FOLDER clean_waiting
   ```
