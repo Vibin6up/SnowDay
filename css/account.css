@@ -1,0 +1,109 @@
+/* Snow Day: signing in, class codes, picture login and the signed-in title (P-11). Colours, space and corners by role from
+   tokens.css; buttons and cards are the game's own (.card, .btn). Every target is 44 px or more, also at 1024 x 600. */
+
+/* ---------- The title card ---------- */
+.acct-title{ position:relative; width:100%; display:flex; flex-direction:column; align-items:center; gap:var(--s3); }
+.acct-title p{ margin:0; }
+.acct-title .acct-ear{ position:absolute; right:-14px; top:-64px; }
+.acct-wait .lead,.acct-wait .players,.acct-wait #titleSearch,.acct-wait #newBtn,.acct-wait .teacher-btn,
+.acct-me .lead,.acct-me .players,.acct-me #titleSearch,.acct-me #newBtn,.acct-me .teacher-btn,
+.acct-out .lead,.acct-noguest .players,.acct-noguest #titleSearch,.acct-noguest #newBtn,.acct-noguest .teacher-btn{ display:none !important; }
+.acct-save{ max-width:34em; text-align:center; font-size:18px; line-height:1.35; }
+.acct-link{ padding:11px 4px; white-space:nowrap; color:var(--sky-link); font-weight:700; text-underline-offset:3px; border-radius:var(--r1); }
+#title,#acctScreen{ --sky-link:#1C5FAF; }              /* tokens' --sky: the game still uses that name for a lighter blue */
+.acct-link:focus-visible,.acct-tick input:focus-visible{ outline:4px solid var(--sun); outline-offset:2px; box-shadow:0 0 0 3px var(--ink); }
+.acct-row{ display:flex; flex-wrap:wrap; gap:var(--s4); justify-content:center; align-items:center; }
+.acct-col{ display:flex; flex-direction:column; gap:var(--s4); align-items:stretch; width:min(420px,100%); margin:0 auto; }
+.acct-or{ display:flex; align-items:center; gap:var(--s3); width:100%; color:var(--ink-soft); font-size:18px; }
+.acct-or::before,.acct-or::after{ content:""; flex:1; height:2px; background:var(--line); }
+.acct-google{ gap:var(--s3); padding:0 26px; }
+.acct-g{ width:30px; height:30px; flex:none; }
+.acct-gbox{ min-height:70px; display:flex; align-items:center; justify-content:center; }
+.acct-gsi{ width:338px; height:58px; }                 /* Google draws its button 40 px high: too small for a finger */
+.acct-gsi > *{ transform:scale(1.3); transform-origin:0 0; }
+
+.acct-mine{ display:flex; align-items:center; gap:var(--s5); padding:var(--s3) var(--s4); text-align:left; }
+.acct-mine img{ width:132px; height:132px; flex:none; border-radius:50%; border:4px solid var(--ink); background:var(--ice); }
+.acct-hi p{ font-size:20px; line-height:1.35; }
+.acct-hi .acct-name-big{ font-family:var(--display); font-weight:700; font-size:clamp(30px,2.8vw,42px); line-height:1.1; overflow-wrap:anywhere; }
+.acct-play{ min-width:220px; }
+.acct-off{ color:var(--sun-deep); font-weight:700; }
+
+/* ---------- The cards ---------- */
+.acct{ padding:12px; }
+.acct-card{ width:min(980px,100%); max-height:100%; display:flex; flex-direction:column; gap:var(--s3); padding:18px 26px 22px; animation:rise .3s cubic-bezier(.2,1.2,.4,1) both; }
+.acct-mid{ width:min(700px,100%); }
+.acct-wide{ width:min(1160px,100%); }
+.acct-pad{ width:min(720px,100%); }
+.acct-head{ display:flex; align-items:center; justify-content:space-between; gap:var(--s4); }
+.acct-head h2{ flex:1; margin:0; font-family:var(--display); font-weight:700; font-size:clamp(26px,2.5vw,36px); line-height:1.12; outline:none; overflow-wrap:anywhere; }
+.acct-ear{ flex:none; width:52px; height:52px; }
+.acct-body{ flex:1 1 auto; min-height:0; overflow:auto; touch-action:pan-y; display:flex; flex-direction:column; gap:var(--s4); padding:6px 12px 14px; }
+.acct-body p{ margin:0; }
+.acct-big{ font-size:clamp(20px,1.7vw,24px); line-height:1.4; text-align:center; }
+.acct-small{ font-size:16px; text-align:center; color:var(--ink-soft); }
+.acct-hero{ font-size:76px; line-height:1.1; text-align:center; }
+.acct-foot{ display:flex; flex-wrap:wrap; gap:var(--s3); align-items:center; }
+.acct-foot:empty{ display:none; }
+.acct-go.ready{ outline:4px solid var(--sun); outline-offset:3px; animation:acct-ready 1.1s ease-in-out infinite; }
+@keyframes acct-ready{ 50%{ transform:scale(1.08); } }
+.acct-foot .acct-go{ margin-left:auto; min-width:150px; }
+.acct-msg{ align-self:center; padding:8px 18px; border-radius:var(--r2); background:var(--sun-tint); border:2px solid var(--sun-deep); color:var(--ink); font-size:20px; line-height:1.3; text-align:center; }
+.acct-tick{ display:flex; gap:var(--s3); align-items:center; font-size:19px; line-height:1.5; }
+.acct-tick input{ width:44px; height:44px; flex:none; margin:0; accent-color:var(--go); }
+.acct-card[aria-busy] .acct-body{ opacity:.7; }
+
+/* class code */
+.acct-code,.acct-slots{ display:flex; justify-content:center; align-items:center; gap:10px; }
+.acct-code i,.acct-slots i{ width:58px; height:62px; display:grid; place-items:center; border:3px solid var(--edge); border-radius:var(--r2); background:#fff; font:700 38px/1 var(--display); }
+.acct-code i.on,.acct-slots i.on{ border-color:var(--ink); background:var(--ice-tint); }
+.acct-code i.next,.acct-slots i.next{ border-color:var(--ink); box-shadow:0 0 0 4px var(--sun); }
+.acct-code b{ font-size:30px; }
+.acct-keys{ display:flex; flex-direction:column; gap:10px; }
+.acct-keyrow{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; border-radius:var(--r2); }
+.acct-keys .key{ min-height:56px; font:700 28px/1 var(--display); }
+
+/* names and pictures */
+.acct-names{ display:grid; grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); gap:10px; }
+.acct-name{ min-height:54px; padding:4px 10px; border:3px solid var(--ink); border-radius:var(--r2); background:var(--paper); box-shadow:0 3px 0 var(--ink); font:700 20px/1.1 var(--read); overflow-wrap:anywhere; }
+.acct-names.many{ gap:8px; } .acct-names.many .acct-name{ min-height:46px; }
+.acct-slots i{ width:74px; height:74px; }
+.acct-pics{ display:flex; flex-direction:column; gap:12px; }
+.acct-picrow{ display:grid; grid-template-columns:repeat(6,1fr); gap:12px; border-radius:var(--r3); }
+.acct-pic{ min-height:112px; padding:6px 4px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; border:3px solid var(--ink); border-radius:var(--r3); background:var(--paper); box-shadow:0 4px 0 var(--ink); }
+.acct-pic img{ width:64px; height:64px; } .acct-slots img{ width:60px; height:60px; } .acct-pic small{ font:700 17px/1.1 var(--read); }
+.acct-name:active,.acct-pic:active{ transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
+.acct .gs-row{ margin:4px 0; }
+
+/* ---------- During play ---------- */
+.acct-line{ position:fixed; z-index:24; left:18px; top:calc(env(safe-area-inset-top,0px) + 88px); max-width:min(560px,60vw); padding:5px 14px; border-radius:var(--round); background:rgba(24,38,76,.88); color:#fff; font:700 16px/1.3 var(--read); pointer-events:none; }
+.acct-mix{ justify-content:space-between; }
+.acct-mixname{ font:700 18px/1.2 var(--read); overflow-wrap:anywhere; }
+
+/* ---------- Small windows, and 200% zoom (a 1366 x 600 window is then 683 x 300) ---------- */
+@media (max-height:640px){
+  .acct-title{ gap:10px; }
+  #title.acct-out .title-card,#title.acct-me .title-card{ padding-top:26px; padding-bottom:16px; gap:6px; }
+  #title.acct-out .logo{ font-size:clamp(44px,5vw,70px); }
+  .acct-title .btn,.acct-row .btn{ min-height:60px; }
+  .acct-hero{ font-size:60px; }
+  .acct-pad .acct-body,.acct-wide .acct-body{ gap:10px; padding-bottom:8px; } .acct-pad{ padding-top:14px; padding-bottom:18px; }
+  .acct-code i{ height:52px; } .acct-keys{ gap:9px; } .acct-keys .key{ min-height:48px; } .acct-msg{ padding:4px 16px; font-size:19px; }
+}
+@media (max-width:1100px){
+  .title-card .acct-row .btn{ font-size:19px; padding:0 18px; }
+  .acct-gsi{ width:300px; height:52px; } .acct-gsi > *{ transform:scale(1.15); }
+}
+@media (max-width:760px),(max-height:460px){
+  #title.acct-out,#title.acct-me{ align-items:flex-start; overflow:auto; touch-action:pan-y; }
+  #title.acct-out{ flex-direction:column; } #title.acct-out .teacher-btn{ position:static; margin:0 auto 12px; }
+  #title.acct-out .title-card,#title.acct-me .title-card{ width:100%; max-height:none; margin-top:22px; flex:none; }
+  .acct-title .acct-ear{ top:-52px; right:-6px; }
+  .acct{ align-items:flex-start; overflow:auto; touch-action:pan-y; }
+  .acct-card{ max-height:none; margin:auto 0; padding:12px 14px 16px; } .acct-body{ overflow:visible; }
+  .acct-code i{ width:44px; height:50px; font-size:30px; } .acct-code,.acct-slots,.acct-keyrow,.acct-keys{ gap:6px; }
+  .acct-keys .key{ min-height:46px; }
+  .acct-picrow{ gap:8px; } .acct-pic{ min-height:84px; } .acct-pic img{ width:46px; height:46px; } .acct-pic small{ font-size:14px; }
+  .acct-mine img{ width:88px; height:88px; }
+}
+@media (prefers-reduced-motion:reduce){ .acct-card,.acct-go.ready{ animation:none; } }
