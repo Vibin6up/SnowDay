@@ -94,10 +94,10 @@ final class Pad
     }
 }
 
-/** Three pictures that are not these. */
+/** As many pictures, but not these. */
 function wrong(array $pictures): array
 {
-    return [$pictures[0] === 'fox' ? 'owl' : 'fox', $pictures[1], $pictures[2]];
+    return [$pictures[0] === 'fox' ? 'owl' : 'fox', ...array_slice($pictures, 1)];
 }
 
 /** @return array{class: array, at: string, code: string} a class with picture login */

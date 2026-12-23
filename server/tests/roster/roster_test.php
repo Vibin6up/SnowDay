@@ -17,7 +17,7 @@ $ga = "/teacher/classes/{$g['id']}";
 same('google', $g['login_mode'], 'a new class has it off');
 same([409, 'picture_login_off'], said($t->call('POST', "$ga/roster/paste", ['names' => 'Maya', 'dry_run' => true])), 'no names');
 same([409, 'picture_login_off'], said($t->call('GET', "$ga/roster/cards")), 'no cards');
-same(['picture_login' => false, 'allowed' => true, 'students' => []], $t->call('GET', "$ga/roster")['json'], 'and the page can say why');
+same(['picture_login' => false, 'allowed' => true, 'alert_at' => null, 'students' => []], $t->call('GET', "$ga/roster")['json'], 'and the page can say why');
 ['at' => $at, 'code' => $code, 'class' => $class] = picture_class($t);
 $s->flag('picture_login', 'off');
 same([[409, 'picture_login_off'], [404, 'code_not_found']], [said($t->call('POST', "$at/roster/paste", ['names' => 'Maya', 'dry_run' => true])), said((new Pad())->call('POST', '/auth/roster/names', ['code' => $code]))], 'the owner switches it off for all');
@@ -83,7 +83,7 @@ echo "- a child signs in\n";
 $maya = $cards['Maya Ri.'];
 $pad = new Pad();
 $r = $pad->call('POST', '/auth/roster/names', ['code' => strtolower($code)]);
-same([200, ['names']], [$r['status'], array_keys($r['json'])], 'the names, also for a code in small letters');
+same([200, ['taps', 'names'], 3], [$r['status'], array_keys($r['json']), $r['json']['taps']], 'the names, also for a code in small letters');
 ok(!array_filter($r['json']['names'], fn ($n) => array_keys($n) !== ['handle', 'display_name'] || !preg_match('/^[\w-]{24}$/D', $n['handle'])), 'a name and a handle each, nothing else');
 $sorted = $want;
 $shown = array_column($r['json']['names'], 'display_name');
@@ -94,7 +94,7 @@ $namesReply = $r['text'];
 $first = array_column($r['json']['names'], 'handle', 'display_name');
 ok(!array_intersect($first, $pad->names($code)), 'new handles every time');
 ok(!array_filter($cards, fn ($c) => str_contains($namesReply, $c['id'])), "no child's id");
-ok(preg_match('/^sd_pad=[0-9a-f]{32}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=86400$/D', $r['headers']['Set-Cookie']) === 1, 'the cookie of the browser');
+ok(!isset($r['headers']['Set-Cookie']), 'and no cookie before the sign-in');
 $r = $pad->call('POST', '/auth/roster/sign-in', ['code' => $code, 'handle' => $first['Maya Ri.'], 'pictures' => $maya['pictures']]);
 $signReply = $r['text'];
 same([200, 'signed_in', $maya['id'], 'student', 'Maya Ri.', $class['id']], [$r['status'], $r['json']['state'], $r['json']['me']['user']['id'], $r['json']['me']['user']['role'], $r['json']['me']['user']['display_name'], $r['json']['me']['class']['id']],
@@ -104,10 +104,10 @@ same([200, 200], [$pad->call('GET', '/me')['status'], $pad->call('GET', '/me/con
 $config = $pad->call('GET', '/me/config')['text'];
 same([403, 'forbidden'], said($pad->call('GET', "$at/roster/cards")), 'who sees no cards');
 same(24, strlen($first['Leo K.']), 'a handle is 24 signs');
-foreach (['another browser' => [new Pad(), $code], 'another class' => [$pad, picture_class($t)['code']]] as $what => [$p, $c]) {
+foreach (['another class' => [$pad, picture_class($t)['code']]] as $what => [$p, $c]) {
     same([409, 'names_again'], said($p->call('POST', '/auth/roster/sign-in', ['code' => $c, 'handle' => $first['Maya Ri.'], 'pictures' => $maya['pictures']])), "a handle does not work in $what");
 }
-foreach (['none' => null, 'two' => ['fox', 'fox'], 'an unknown one' => ['fox', 'fox', 'cat'], 'numbers' => [1, 2, 3], 'a word' => 'fox'] as $what => $p) {
+foreach (['none' => null, 'two' => ['fox', 'fox'], 'five' => ['fox', 'fox', 'fox', 'fox', 'fox'], 'an unknown one' => ['fox', 'fox', 'cat'], 'numbers' => [1, 2, 3], 'a word' => 'fox'] as $what => $p) {
     same([422, ['pictures']], [($r = $pad->call('POST', '/auth/roster/sign-in', ['code' => $code, 'handle' => $first['Leo K.'], 'pictures' => $p]))['status'], array_keys($r['json']['error']['fields'])], "pictures: $what");
 }
 same(0, (int) $s->row('SELECT SUM(failed_count) AS n FROM roster_credentials')['n'], 'none of that counts as a wrong try');
@@ -162,9 +162,7 @@ $s->run("UPDATE users SET status = 'suspended' WHERE google_sub = 'seed-tc-t3'")
 $answers = $times = [];
 for ($i = 0; $i < 40; $i++) {
     foreach ($cases as $what => $c) {
-        if ($i % 5 === 0) {
-            no_limits($s);
-        }
+        no_limits($s);
         $p = new Pad();
         $start = hrtime(true);
         $r = $p->call('POST', '/auth/roster/names', ['code' => $c]);
@@ -181,92 +179,157 @@ $median = array_map(function (array $a): float {
 }, $times);
 echo '      median ms: ' . json_encode(array_map(fn ($m) => round($m, 2), $median)) . "\n";
 ok(max($median) - min($median) < max(5.0, min($median) * 0.5), 'and about the same time', $median);
+no_limits($s);
 $h = $pad->names($code)['Maya Ri.'];
 same(1, count(array_unique(array_map(fn ($c) => $pad->call('POST', '/auth/roster/sign-in', ['code' => $c, 'handle' => $h, 'pictures' => ['fox', 'fox', 'fox']])['text'], $cases))), 'the sign-in call says the same for each as well');
 
-echo "- limits on codes\n";
-steady(30);
-no_limits($s);
-$p = new Pad();
-$p->names($code);
-$n = 0;
-while (said($p->call('POST', '/auth/roster/names', ['code' => 'CCC-CCD']))[1] === 'code_not_found') {
-    $n++;
-}
-same(10, $n, 'one browser: 10 wrong codes in 15 minutes');
-same([429, 200], [$p->call('POST', '/auth/roster/names', ['code' => $code])['status'], (new Pad())->call('POST', '/auth/roster/names', ['code' => $code])['status']], 'then it waits, and the browser beside it does not');
-no_limits($s);
-for ($n = 0; said((new Pad())->call('POST', '/auth/roster/names', ['code' => 'CCC-CCD']))[1] === 'code_not_found';) {
-    $n++;
-}
-same(120, $n, 'one network, a new browser each time: 120 in 10 minutes');
-same([429, 200], [(new Pad())->call('POST', '/auth/roster/names', ['code' => $code])['status'], (new Pad('203.0.113.9'))->call('POST', '/auth/roster/names', ['code' => $code])['status']], 'another network is not touched');
-no_limits($s);
-$p = new Pad();
-for ($n = 0; $p->call('POST', '/auth/roster/names', ['code' => $code])['status'] === 200;) {
-    $n++;
-}
-same(60, $n, 'one browser sees 60 lists in 10 minutes');
-
-echo "- limits on pictures: how many children can one device lock?\n";
-['at' => $la, 'code' => $lc] = picture_class($t);
-$lk = pasted($t, $la, implode("\n", array_map(fn ($i) => 'Kid ' . chr(65 + $i) . '.', range(0, 25))));
-$attack = function (bool $newBrowser, string $ip) use ($s, $lc, $lk): int {
-    $p = new Pad($ip);
-    $refused = 0;
-    foreach ($lk as $name => $card) {
-        for ($i = 0; $i < 5; $i++) {
-            if ($newBrowser) {
-                $p = new Pad($ip);
-            }
-            $r = $p->signIn($lc, $name, wrong($card['pictures']));
-            if ($r['status'] === 429 && ++$refused > 3) {
-                break 2;
-            }
-        }
-    }
-    return (int) $s->row('SELECT COUNT(*) AS n FROM roster_credentials r JOIN enrollments e ON e.user_id = r.user_id JOIN classes c ON c.id = e.class_id WHERE c.join_code = ? AND r.failed_count >= 5', [str_replace('-', '', $lc)])['n'];
-};
+echo "- wrong codes\n";
 $clean = function () use ($s): void {
     steady();
     no_limits($s);
     $s->run('UPDATE roster_credentials SET failed_count = 0');
 };
-// Ten minutes go by: only the counters of ten minutes start again.
-$later = fn () => $s->admin->exec("DELETE FROM rate_limits WHERE bucket LIKE 'roster%:600:%'");
+$ask = fn (string $c, string $ip = SCHOOL_IP) => (new Pad($ip))->call('POST', '/auth/roster/names', ['code' => $c]);
+['at' => $na, 'code' => $nc] = picture_class($t);
+pasted($t, $na, 'Una Fern')['Una F.'];
 $clean();
-same(2, $attack(false, SCHOOL_IP), 'one browser in 10 minutes: 10 wrong tries, 2 children');
+$ask($code);                                    // the school has used this class before
+for ($n = 0; said($ask('CCC-CCD'))[1] === 'code_not_found';) {
+    $n++;
+}
+same(20, $n, 'one network: 20 codes that do not work in 10 minutes');
+$r = $ask('CCC-CCD');
+$unseen = $ask($nc);
+same([429, 'slow_down'], said($r), 'then "slow down"');
+ok($unseen['text'] === $r['text'] || abs($unseen['json']['error']['retry_after'] - $r['json']['error']['retry_after']) <= 1 && $unseen['json']['error']['code'] === 'slow_down',
+    'letter for letter the same for a real class that was never used in this network');
+same([200, 200], [$ask($code)['status'], $ask($nc, '203.0.113.9')['status']], 'a class that was used here goes on, and another network is not touched');
+same([429, 200], [$ask('CCC-CCD')['status'], (new Pad())->signIn($code, 'Maya Ri.', $new['pictures'])['status']], 'as does signing in');
+$t2pad = as_pad($t);
+$t2pad->call('GET', "$na/roster/cards");
+same(200, $ask($nc)['status'], 'a teacher who opens the cards in that network opens it for the class');
+$row = $s->admin->query("SELECT bucket, window_start FROM rate_limits WHERE bucket LIKE 'roster\\_seen%'")->fetchAll();
+ok(count($row) === 3 && !array_filter($row, fn ($x) => !preg_match('/^roster_seen:s[0-9a-f]{16}$/D', $x['bucket']) || abs($x['window_start'] - time() - 29.5 * 86400) > 86400), 'remembered as a hash, for 30 days', $row);
+$s->run("UPDATE rate_limits SET window_start = ? WHERE bucket LIKE 'roster\\_seen%'", [time() - 1]);
+same(429, $ask($code)['status'], 'and no longer');
 $clean();
-same(6, $attack(true, SCHOOL_IP), 'the same device, throwing away its cookie each time: 30 wrong tries in the class, 6 children');
-same([429, 200], [(new Pad())->signIn($lc, 'Kid Z.', $lk['Kid Z.']['pictures'])['status'], (new Pad('203.0.113.9'))->signIn($lc, 'Kid Z.', $lk['Kid Z.']['pictures'])['status']],
-    'the class then waits in that network, and only there');
-same(200, (new Pad())->signIn($code, 'Maya Ri.', $new['pictures'])['status'], 'the class next door goes on');
-$later();
-$attack(true, SCHOOL_IP);
-$later();
-same(12, $attack(true, SCHOOL_IP), 'in a whole hour: 60 wrong tries, 12 children');
+foreach (range(0, 20) as $i) {
+    $last = $ask('CCC-CCD', sprintf('2001:db8:7:%x::1', $i));
+}
+same([429, 404], [$last['status'], $ask('CCC-CCD', '2001:db8:8::1')['status']], 'an IPv6 /48 is one network');
+
+echo "- the review's attacks\n";
+$clean();
+$ask($g2 = picture_class($t)['code']);
+for ($i = 0; $i < 125; $i++) {
+    $ask('CCC-CCD');
+}
+same([200, 200], [$ask($g2)['status'], $ask($nc, '203.0.113.9')['status']], "125 wrong lookups, then another class's right code: in");
+['at' => $la, 'code' => $lc] = picture_class($t);
+$lk = pasted($t, $la, implode("\n", array_map(fn ($i) => ['Ada', 'Ben', 'Cal', 'Dee', 'Eli', 'Fay', 'Gil', 'Hal', 'Ida', 'Joe'][$i % 10] . ' ' . 'XYZ'[intdiv($i, 10)] . '.', range(0, 29))));
 $clean();
 $p = new Pad();
-$n = 0;
-foreach (range(1, 4) as $round) {
-    foreach ($lk as $name => $card) {
-        $r = $p->signIn($lc, $name, wrong($card['pictures']));
-        if ($r['status'] === 429) {
-            break;
-        }
-        $n++;
+$got = [];
+foreach (array_slice(array_keys($lk), 0, 6) as $name) {
+    for ($i = 0; $i < 5; $i++) {
+        $got[] = $p->signIn($lc, $name, wrong($lk[$name]['pictures']))['status'];
     }
-    $later();
 }
-same(20, $n, 'one browser that keeps its cookie: 20 wrong tries an hour, so 4 children at most');
+$last = array_keys($lk)[29];
+same([[401 => 24, 423 => 6], 200], [array_count_values($got), $p->signIn($lc, $last, $lk[$last]['pictures'])['status']], '30 wrong sign-ins, then a right one: in');
+ok(abs($t->call('GET', "$la/roster")['json']['alert_at'] - time() * 1000) < 60000, 'the teacher is told of many wrong tries');
+same(1, (int) $s->row("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'roster.many_wrong' AND class_id = (SELECT id FROM classes WHERE join_code = ?)", [str_replace('-', '', $lc)])['n'], 'once');
 $clean();
-$p = new Pad();
-for ($i = 0; $i < 25; $i++) {
-    $last = $p->signIn($lc, 'Kid A.', $lk['Kid A.']['pictures']);
+$in = new Pad();
+$in->signIn($lc, $last, $lk[$last]['pictures']);
+$got = [];
+$k = 0;
+foreach ($lk as $name => $card) {
+    for ($i = 0; $i < 5; $i++) {
+        $got[] = (new Pad('192.0.2.' . (1 + $k++ % 5)))->signIn($lc, $name, wrong($card['pictures']))['status'];
+    }
 }
-same(200, $last['status'], 'right pictures are never counted: 25 times on one shared computer');
-$rules = $s->admin->query("SELECT bucket, hits FROM rate_limits WHERE bucket LIKE 'roster\\_try%' AND hits > 0")->fetchAll();
-same([], $rules, 'and leave nothing in the counters');
+same([401 => 120, 423 => 30], array_count_values($got), '150 wrong tries from five addresses: all 30 locked');
+$c = $t->call('GET', $la)['json'];
+same([30, 6], [$c['pictures_locked'], $c['pictures_attention']], 'the class says how many are locked, and that six have had ten wrong tries by now');
+same([423, ['unlocked' => 30]], [$in->signIn($lc, $last, $lk[$last]['pictures'])['status'], $t->call('POST', "$la/roster/unlock-all", [])['json']], 'one tap');
+$ok = array_map(fn ($name) => (new Pad())->signIn($lc, $name, $lk[$name]['pictures'])['status'], array_keys($lk));
+same([200 => 30], array_count_values($ok), 'and all thirty old cards work, same pictures');
+same([200, ['unlocked' => 0]], [$in->call('GET', '/me')['status'], $t->call('POST', "$la/roster/unlock-all", [])['json']], 'who was signed in stayed in; nothing left to unlock');
+same(30, (int) $s->row("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'roster.unlocked'")['n'], 'a line in the log for each');
+$slow = $lk[$last];
+for ($i = 0; $i < 7; $i++) {
+    $in->signIn($lc, $last, wrong($slow['pictures']));
+    $i % 3 === 2 && $in->signIn($lc, $last, $slow['pictures']);
+}
+$see1 = fn () => array_column($t->call('GET', "$la/roster")['json']['students'], null, 'id')[$slow['id']];
+$c = $see1();
+same([false, 12, true], [$c['locked'], $c['wrong_tries'], $c['attention']], '12 wrong tries, a few at a time between good sign-ins: never locked, and seen');
+ok(abs($c['last_wrong_at'] - time() * 1000) < 60000, 'with the time of the last');
+same([0, 7], [($c = $t->call('GET', $la)['json'])['pictures_locked'], $c['pictures_attention']], 'also in the class');
+$s->run("UPDATE audit_log SET created_at = created_at - INTERVAL 8 DAY WHERE action = 'roster.wrong_pictures' AND target_id = (SELECT id FROM users WHERE public_id = ?)", [$slow['id']]);
+same([12, false], [($c = $see1())['wrong_tries'], $c['attention']], 'eight days later the number stands, the mark goes');
+$t->call('POST', "$la/roster/{$slow['id']}/unlock", []);
+same(12, $see1()['wrong_tries'], 'unlocking does not hide it');
+$slow = $t->call('POST', "$la/students/{$slow['id']}/roster/reset", [])['json']['card'];
+same([0, null], [($c = $see1())['wrong_tries'], $c['last_wrong_at']], 'new pictures: from nothing again');
+for ($i = 0; $i < 5; $i++) {
+    $in->signIn($lc, $last, wrong($slow['pictures']));
+}
+same([['unlocked' => 1], 200, 5], [$t->call('POST', "$la/roster/{$slow['id']}/unlock", [])['json'], $in->signIn($lc, $last, $slow['pictures'])['status'], $see1()['wrong_tries']], 'unlocking one child');
+
+echo "- a class of 35 in two minutes, one address\n";
+['at' => $ba, 'code' => $bc] = picture_class($t);
+$bk = pasted($t, $ba, implode("\n", array_map(fn ($i) => 'Kid ' . chr(65 + $i % 26) . chr(97 + intdiv($i, 26)) . 'x', range(0, 34))));
+$clean();
+$start = microtime(true);
+$got = [];
+foreach ($bk as $name => $card) {
+    $p = new Pad();
+    foreach ([wrong($card['pictures']), wrong($card['pictures']), $card['pictures']] as $try) {
+        $got[] = $p->call('POST', '/auth/roster/names', ['code' => $bc])['status'];
+        $got[] = $p->signIn($bc, $name, $try)['status'];
+    }
+}
+$count = array_count_values($got);
+ksort($count);
+same([35, [200 => 140, 401 => 70]], [count($bk), $count], '35 children, three tries each, the names asked for twice each time: no 429');
+ok(microtime(true) - $start < 120, 'in ' . round(microtime(true) - $start) . ' s');
+$s->run("UPDATE rate_limits SET hits = 1200 WHERE bucket LIKE 'roster\\_flood%'");
+$s->run("INSERT IGNORE INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1200)", ['roster_flood:60:' . roster_app()->limits->site(SCHOOL_IP), intdiv(time(), 60) * 60]);
+$first = array_key_first($bk);
+same([200, 200, 429], [$ask($bc)['status'], (new Pad())->signIn($bc, $first, $bk[$first]['pictures'])['status'], $ask('CCC-CCD')['status']], 'even in a flood of requests a class of this school gets in; an unknown code does not');
+
+echo "- three pictures or four, as the teacher likes\n";
+$clean();
+['at' => $pa, 'code' => $pc, 'class' => $pcl] = picture_class($t);
+same([3, 0], [$pcl['pin_length'], $pcl['pictures_other_length']], 'three at first');
+$tim = pasted($t, $pa, 'Tim Oak')['Tim O.'];
+foreach ([2, 5, '4', null] as $wrongLength) {
+    same(422, $t->call('PATCH', $pa, ['pin_length' => $wrongLength])['status'], 'not ' . json_encode($wrongLength));
+}
+$r = $t->call('PATCH', $pa, ['pin_length' => 4, 'name' => 'Four Room'])['json'];
+same([4, 1, 'Four Room'], [$r['pin_length'], $r['pictures_other_length'], $r['name']], 'four from now on, and one child has an old card');
+$liv = pasted($t, $pa, 'Liv Ash')['Liv A.'];
+same([3, 4], [count(cards($t, $pa)['Tim O.']['pictures']), count($liv['pictures'])], 'the old card has three, a new one four');
+same([200, 200, 4], [(new Pad())->signIn($pc, 'Tim O.', $tim['pictures'])['status'], (new Pad())->signIn($pc, 'Liv A.', $liv['pictures'])['status'], $ask($pc)['json']['taps']], 'both work, and the pad has four places');
+$three = array_slice($liv['pictures'], 0, 3);
+$a1 = (new Pad())->signIn($pc, 'Liv A.', $three);
+$a2 = (new Pad())->signIn($pc, 'Liv A.', wrong($liv['pictures']));
+same([401, '4', '3'], [$a1['status'], $a1['json']['error']['fields']['tries_left'], $a2['json']['error']['fields']['tries_left']], 'three against four is one wrong try like any other');
+same(str_replace('"4"', '"3"', $a1['text']), $a2['text'], 'with the same words');
+same([401, 401], [(new Pad())->signIn($pc, 'Tim O.', [...$tim['pictures'], 'fox'])['status'], (new Pad())->signIn($pc, 'Tim O.', ['snowman', ...$tim['pictures']])['status']], 'and four against three');
+$t->call('PATCH', $pa, ['pin_length' => 3]);
+same([4, 1], [$ask($pc)['json']['taps'], $t->call('GET', $pa)['json']['pictures_other_length']], 'back to three: four places while one card still has four');
+$t->call('PATCH', $pa, ['pin_length' => 4]);
+$p = new Pad();
+$p->signIn($pc, 'Tim O.', $tim['pictures']);
+$r = $t->call('POST', "$pa/roster/reset-all", [])['json'];
+same([$pc, [4, 4]], [$r['code'], array_map(fn ($c) => count($c['pictures']), $r['cards'])], 'new cards for all: four on each');
+same([401, 401, 0], [$p->call('GET', '/me')['status'], $p->signIn($pc, 'Tim O.', $tim['pictures'])['status'], $t->call('GET', $pa)['json']['pictures_other_length']], 'the old card and the sessions are over');
+foreach ([$liv, ...$r['cards']] as $c) {
+    $secrets[] = $c['pictures'];
+}
 
 echo "- who may call what\n";
 $clean();
@@ -274,9 +337,13 @@ $owner = $s->person('boss', 'owner');
 $wait = $s->person('waiting', 'teacher', ['approval' => 'pending']);
 $see = $s->person('viewer', 'teacher');
 $co = $s->person('co', 'teacher');
+no_limits($s);
 $cid = $s->idOf($class);
+['at' => $ea, 'class' => $empty] = picture_class($t);
 foreach (['viewer' => 'viewer', 'co' => 'coteacher'] as $name => $role) {
-    $s->run('INSERT INTO class_staff (class_id, user_id, staff_role, added_at) VALUES (?, ?, ?, UTC_TIMESTAMP())', [$cid, $s->user($name)['id'], $role]);
+    foreach ([$cid, $s->idOf($empty)] as $one) {
+        $s->run('INSERT INTO class_staff (class_id, user_id, staff_role, added_at) VALUES (?, ?, ?, UTC_TIMESTAMP())', [$one, $s->user($name)['id'], $role]);
+    }
 }
 $out = new Browser($s->sites[0] . '/api/v1');
 $child = $s->signIn('seed-tc-gkid');
@@ -287,6 +354,9 @@ foreach ([
     'POST /roster/paste' => ['POST', "$at/roster/paste", ['names' => 'Tom', 'dry_run' => true], [401, 403, 403, 404, 403, 200, 200, 404]],
     'GET /roster/cards' => ['GET', "$at/roster/cards", null, [401, 403, 403, 404, 403, 200, 200, 404]],
     'POST /roster/reset' => ['POST', "$zoe/reset", [], [401, 403, 403, 404, 403, 200, 200, 404]],
+    'POST /roster/{sid}/unlock' => ['POST', "$at/roster/{$cards['Zoe']['id']}/unlock", [], [401, 403, 403, 404, 403, 200, 200, 404]],
+    'POST /roster/unlock-all' => ['POST', "$at/roster/unlock-all", [], [401, 403, 403, 404, 403, 200, 200, 404]],
+    'POST /roster/reset-all' => ['POST', "$ea/roster/reset-all", [], [401, 403, 403, 404, 403, 200, 200, 404]],
     'POST /auth/roster/names' => ['POST', '/auth/roster/names', ['code' => $code], array_fill(0, 8, 200)],
     'POST /auth/roster/sign-in' => ['POST', '/auth/roster/sign-in', ['code' => $code, 'handle' => 'x', 'pictures' => ['fox', 'fox', 'fox']], array_fill(0, 8, 409)],
 ] as $what => [$method, $path, $body, $expect]) {
@@ -338,7 +408,7 @@ same([409, 'not_in_class'], said($t->call('POST', "$at/students/{$sean['id']}/ro
 same(200, $t->call('POST', "$at/students/{$sean['id']}/admit", [])['status'], 'taken back');
 same(200, $p->signIn($code, 'Sean O.', $sean['pictures'])['status'], 'with the same card');
 $t->call('POST', "$at/students/{$sean['id']}/remove", []);
-same([200, null, 409], [($r = $p->call('GET', '/me'))['status'], $r['json']['class'], $p->signIn($code, 'Sean O.', $sean['pictures'])['status']], "the older /remove works too: the session lasts out its day without a class, a new sign-in is not possible");
+same([401, 409], [$p->call('GET', '/me')['status'], $p->signIn($code, 'Sean O.', $sean['pictures'])['status']], 'with /remove as well: signed out at once, and no way in');
 ['at' => $ma, 'code' => $mc, 'class' => $mcl] = picture_class($t);
 $ana = $cards['Ana C.'];
 $h = ($p = new Pad())->names($code)['Ana C.'];
@@ -350,9 +420,14 @@ same([[404, 'code_not_found'], 200, [409, 'picture_login_off'], false], [said($p
     'switched off: no new sign-in, no cards; who is in plays on');
 $t->call('PATCH', $ma, ['login_mode' => 'roster']);
 $t->call('POST', "$ma/archive", []);
-same([409, 'class_archived'], said($t->call('GET', "$ma/roster/cards")), 'archived: no cards');
+same([401, 'not_signed_in'], said($p->call('GET', '/me')), 'archived: the child is signed out at once');
+same([409, 'class_archived'], said($t->call('GET', "$ma/roster/cards")), 'and there are no cards');
 $back = $t->call('POST', "$ma/restore", [])['json']['code'];
 same(200, $p->signIn($back, 'Ana C.', $ana['pictures'])['status'], 'restored: the same pictures, a new code');
+$t->call('POST', "$ma/archive", []);
+$t->call('DELETE', $ma, ['confirm' => 'Pine Room']);
+same([401, 'not_signed_in'], said($p->call('GET', '/me')), 'deleted: signed out');
+['at' => $ma, 'code' => $back] = picture_class($t);
 $t->call('POST', "$ma/regenerate-code", []);
 same([404, 'code_not_found'], said($p->call('POST', '/auth/roster/names', ['code' => $back])), 'a new class code ends the one on the cards');
 $ben = $cards['Ben C.'];
@@ -367,7 +442,10 @@ same(3, count($t->call('POST', "$at/students/{$cards['Eva D.']['id']}/roster/res
 echo "- nothing shows what it should not\n";
 $status = $t->call('GET', "$at/roster")['text'];
 foreach (['the names before sign-in' => $namesReply, 'the sign-in' => $signReply, "the child's settings" => $config, 'the paste' => $pasteReply, 'the class page' => $status, 'the roster' => $t->call('GET', "$at/students")['text']] as $what => $text) {
-    ok(!preg_match('/"(?:' . implode('|', array_keys(Pictures::LIST)) . ')"|pictures|pin_|q_grade|question_grade|"grade"|"level"/', $text), "$what: no pictures, no question grade");
+    ok(!preg_match('/"(?:' . implode('|', array_keys(Pictures::LIST)) . ')"|pictures"|pin_|q_grade|question_grade|"grade"|"level"/', $text), "$what: no pictures, no question grade");
+}
+foreach ([$namesReply, $signReply, $config] as $text) {
+    ok(!preg_match('/wrong_tries|last_wrong|attention|locked|pin_length|alert/', $text), 'and to a child nothing about wrong tries');
 }
 $plain = $s->admin->query("SELECT r.user_id, r.pin_pictures FROM roster_credentials r JOIN users u ON u.id = r.user_id WHERE u.auth_type = 'roster'")->fetchAll();
 $key = roster_app()->config;
@@ -386,6 +464,6 @@ foreach (['log' => $log, 'audit log' => $audit] as $what => $text) {
     ok(!$found && !preg_match('/mitten|penguin|snowman|Maya|Rivera|' . str_replace('-', '-?', $code) . '/', $text), "the $what has no pictures, names or class codes");
 }
 $kinds = array_column($s->admin->query("SELECT DISTINCT action FROM audit_log WHERE action LIKE 'roster.%' ORDER BY action")->fetchAll(), 'action');
-same(['roster.locked', 'roster.pasted', 'roster.reset', 'roster.wrong_pictures'], $kinds, 'the audit log has each kind of event');
+same(['roster.locked', 'roster.many_wrong', 'roster.pasted', 'roster.reset', 'roster.unlocked', 'roster.wrong_pictures'], $kinds, 'the audit log has each kind of event');
 
 finish();

@@ -21,7 +21,7 @@ for ($round = 0; $round < 5; $round++) {
     for ($i = 0; $i < 12; $i++) {
         $p = new Browser($s->sites[0] . '/api/v1');
         $handle = $p->call('POST', '/auth/roster/names', ['code' => $a['code']])['json']['names'][0]['handle'];
-        $p->cookies = ['sd' => 'none; sd_pad=' . $p->cookies['sd_pad']];
+        $p->cookies = ['sd' => 'none'];
         $calls[] = [$p, 'POST', '/auth/roster/sign-in', ['code' => $a['code'], 'handle' => $handle, 'pictures' => wrong($card['pictures'])]];
     }
     $got = array_count_values(array_map(fn ($r) => $r['status'], $s->together($calls)));
@@ -43,7 +43,7 @@ for ($round = 0; $round < 10; $round++) {
     for ($i = 0; $i < 3; $i++) {
         $p = new Browser($s->sites[0] . '/api/v1');
         $names = array_column($p->call('POST', '/auth/roster/names', ['code' => $a['code']])['json']['names'], 'handle', 'display_name');
-        $p->cookies = ['sd' => 'none; sd_pad=' . $p->cookies['sd_pad']];
+        $p->cookies = ['sd' => 'none'];
         $calls[] = [$p, 'POST', '/auth/roster/sign-in', ['code' => $a['code'], 'handle' => $names['Tia M.'], 'pictures' => $card['pictures']]];
     }
     array_splice($calls, 1, 0, [[$teacher, 'POST', "{$a['at']}/students/{$card['id']}/roster/reset", []]]);
@@ -68,11 +68,16 @@ $expect = function (array $r, int $status, string $what) use ($mistake): array {
     return $r;
 };
 $did = [];
+$length = [3, 3];
 for ($i = 0; $i < 1000 && count($wrongs) < 5; $i++) {
     no_limits($s);
     for ($step = mt_rand(2, 4); $step > 0; $step--) {
         $in = array_keys(array_filter($kids, fn ($k) => $k['class'] !== null));
         $outside = array_keys(array_filter($kids, fn ($k) => $k['class'] === null));
+        if (mt_rand(0, 9) === 0) {           // the teacher changes the number of pictures: only new cards follow
+            $which = mt_rand(0, 1);
+            $expect($t->call('PATCH', $classes[$which]['at'], ['pin_length' => $length[$which] = mt_rand(3, 4)]), 200, 'pin_length');
+        }
         $act = count($in) < 5 ? 'paste' : ['paste', 'reset', 'right', 'right', 'wrong', 'wrong', 'wrong', 'old', 'remove', 'admit', 'move'][mt_rand(0, 10)];
         $c = mt_rand(0, 1);
         $here = count(array_filter($kids, fn ($k) => $k['class'] === $c));
@@ -94,6 +99,7 @@ for ($i = 0; $i < 1000 && count($wrongs) < 5; $i++) {
         $at = $classes[$k['last']]['at'] . "/students/$id";
         if ($act === 'reset') {
             $card = $expect($t->call('POST', "$at/roster/reset", []), 200, 'reset')['json']['card'];
+            count($card['pictures']) === $length[$k['class']] || $mistake('a new card of the wrong length', $card);
             [$k['old'], $k['pictures'], $k['wrong']] = [$k['pictures'], $card['pictures'], 0];
             $s->row('SELECT s.id FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.public_id = ? AND s.revoked_at IS NULL LIMIT 1', [$id]) === [] || $mistake('a session after a reset', $id);
         } elseif ($act === 'remove') {

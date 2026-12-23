@@ -54,18 +54,26 @@ foreach ($ids as $a) {
     }
 }
 same([0, 1728], [$broken, count($seen)], 'all 1,728 are sealed in 12 signs and come back the same');
+$broken = 0;
+for ($n = 0; $n < 20736; $n++) {
+    $four = [$ids[intdiv($n, 1728)], $ids[intdiv($n, 144) % 12], $ids[intdiv($n, 12) % 12], $ids[$n % 12]];
+    $broken += (int) (Pictures::open(Pictures::seal($four, 77, $config), 77, $config) !== $four);
+}
+same(0, $broken, 'and so do all 20,736 sets of four');
+same([true, false, false, false], [Pictures::same(['snowman', 'fox', 'fox', 'fox'], ['snowman', 'fox', 'fox', 'fox']), Pictures::same(['fox', 'fox', 'fox'], ['snowman', 'fox', 'fox', 'fox']),
+    Pictures::same(['fox', 'fox', 'fox'], ['fox', 'fox', 'fox', 'fox']), Pictures::same(['snowman', 'snowman', 'snowman'], ['snowman', 'snowman', 'snowman', 'snowman'])], 'three are never the same as four');
 $sealed = Pictures::seal(['fox', 'owl', 'sled'], 77, $config);
 same([null, null, null, null], [Pictures::open($sealed, 78, $config), Pictures::open(strrev($sealed), 77, $config), Pictures::open('3-11-7', 77, $config), Pictures::open(null, 77, $config)],
     "another child's, a damaged one, plain text and nothing do not open");
 ok(Pictures::seal(['fox', 'owl', 'sled'], 77, $config) !== $sealed, 'the same three look different each time');
 $count = array_fill_keys($ids, 0);
 for ($i = 0; $i < 4000; $i++) {
-    foreach (Pictures::pick() as $id) {
+    foreach (Pictures::pick(3) as $id) {
         $count[$id]++;
     }
 }
 ok(min($count) > 850 && max($count) < 1150, 'each picture comes up about 1,000 times in 12,000', $count);
-$valid = array_map(Pictures::areValid(...), [['fox', 'fox', 'fox'], ['fox', 'owl'], ['fox', 'owl', 'sled', 'sled'], ['fox', 'owl', 'cat'], 'fox', null, ['a' => 'fox', 'b' => 'fox', 'c' => 'fox'], [1, 2, 3], [['fox'], 'fox', 'fox']]);
-same([true, false, false, false, false, false, false, false, false], $valid, 'three known ids, nothing else');
+$valid = array_map(Pictures::areValid(...), [['fox', 'fox', 'fox'], ['fox', 'owl'], ['fox', 'owl', 'sled', 'sled'], ['fox', 'owl', 'sled', 'sled', 'fox'], ['fox', 'owl', 'cat'], 'fox', null, ['a' => 'fox', 'b' => 'fox', 'c' => 'fox'], [1, 2, 3], [['fox'], 'fox', 'fox']]);
+same([true, false, true, false, false, false, false, false, false, false], $valid, 'three or four known ids, nothing else');
 
 finish();

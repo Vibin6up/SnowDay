@@ -53,13 +53,13 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `GET /teacher/classes/{cid}` | class staff | | The class and `turned_away: {wrong_school, class_full}`: children in the last 30 days |
 | `PATCH /teacher/classes/{cid}` | class, not a viewer | Any of the fields marked * below | The class |
 | `POST /teacher/classes/{cid}/regenerate-code` | class, not a viewer | `{}` | `{code}`. The old code stops at once; nobody leaves |
-| `POST /teacher/classes/{cid}/archive` | class owner | `{}` | The class, now without a code or children. Requests wait, and nobody can answer them until it is back |
+| `POST /teacher/classes/{cid}/archive` | class owner | `{}` | The class, now without a code or children. All its children are signed out. Requests wait, and nobody can answer them until it is back |
 | `POST /teacher/classes/{cid}/restore` | class owner | `{}` | The class with a new code. `409 restore_window_passed`, `class_limit_reached` |
 | `DELETE /teacher/classes/{cid}` | class owner | `{confirm}`: the class name, typed exactly | `202 {deleted: true, finished}`; for good. `409 archive_first` |
 | `GET /teacher/classes/{cid}/students` | class staff | `?status=active` (default), `pending`, `removed`, `left`, `all` | `{students: [student]}` |
 | `PATCH /teacher/classes/{cid}/students/{sid}` | class, not a viewer | `{display_name?, appearance_grade?}`; grade `null` = as the class | `{student}`. `409 not_in_class` |
 | `POST /teacher/classes/{cid}/students/{sid}/admit` | class, not a viewer | `{}` | `{student}`. `409 class_full`, `in_another_class`, `code_needed`, `request_expired`. See "Who may do what" |
-| `POST /teacher/classes/{cid}/students/{sid}/remove` | class, not a viewer | `{}` | `{student}`. Also the "no" to a request. `409 not_in_class` |
+| `POST /teacher/classes/{cid}/students/{sid}/remove` | class, not a viewer | `{}` | `{student}`. The child is signed out everywhere. Also the "no" to a request, which signs nobody out. `409 not_in_class` |
 | `POST /teacher/classes/{cid}/students/{sid}/move` | class, not a viewer | `{to_class}`, another class of the caller | `{student}`, as in the new class. `409 class_full`, `not_in_class`, `403 owner_must_move` |
 | `POST /auth/test` | none | `{google_id, keep?}`, such as `seed-teacher-1` | As a sign-in. **Local copy only**: elsewhere the address does not exist. See below |
 
@@ -255,7 +255,7 @@ fetch('/api/v1/auth/test', {method: 'POST', headers: {'Content-Type': 'applicati
 
 ## Classes
 **class**: `{id, name*, grade*, room_number*, status: "active"/"archived", my_role: "owner"/"coteacher"/"viewer", code, students, waiting, school, join_mode*, domain_lock*,
-login_mode*, max_students*, max_students_cap, student_session_days*, lots_per_neighborhood*, presence_cap*, move_cooldown_min*, allow_guest*, keep_next_year*, tz*, school_year,
+login_mode*, pin_length*, pictures_locked, pictures_attention, pictures_other_length, max_students*, max_students_cap, student_session_days*, lots_per_neighborhood*, presence_cap*, move_cooldown_min*, allow_guest*, keep_next_year*, tz*, school_year,
 created_at, archived_at, restore_until}`. `PATCH` changes the ones marked *; any other name is refused (`invalid`).
 - `name`: 40 letters, numbers, spaces and `. ' - &`, through the name filter, which also reads `sh1t`, `sh-it`, `shi t` and `f u c k`.
   `room_number`: up to 8 letters and numbers, same filter, or null (the sign says "Room 12 Lodge", D24).
@@ -309,28 +309,31 @@ child holds until that child comes in by code again (D60).
 
 <!-- P-07: start -->
 ## Picture login
-For classes that cannot use Google (D3): a child types the class code, taps their name and taps three pictures. **Off by default, twice:** the owner's flag `picture_login`
+For classes that cannot use Google (D3): a child types the class code, taps their name and taps three or four pictures. **Off by default, twice:** the owner's flag `picture_login`
 (`php server/bin/flags.php picture_login on`, off = off for every class) and the class's own `login_mode`, `roster` or `both`, set with `PATCH /teacher/classes/{cid}`.
 
 | Call | Sign-in | Send | Reply |
 |---|---|---|---|
-| `POST /auth/roster/names` | none | `{code}` as typed | `{names: [{handle, display_name}]}` and a cookie. Nothing else about the children. `code_not_found`, `slow_down` |
-| `POST /auth/roster/sign-in` | none | `{code, handle, pictures: ["fox", "sled", "fox"]}`, in order | `{state: "signed_in", me}`, exactly as after Google. Errors below |
-| `GET /teacher/classes/{cid}/roster` | class staff | | `{picture_login, allowed, students: [{id, locked}]}`: the children with pictures; `id` as in `/students`. `allowed: false`: the owner has it off. No pictures, so fit for a projector |
+| `POST /auth/roster/names` | none | `{code}` as typed | `{taps, names: [{handle, display_name}]}`. `taps`: how many places the pad draws, 3 or 4. Nothing else about the children. `code_not_found`, `slow_down` |
+| `POST /auth/roster/sign-in` | none | `{code, handle, pictures: ["fox", "sled", "fox"]}`, in order, three or four | `{state: "signed_in", me}`, exactly as after Google. Errors below |
+| `GET /teacher/classes/{cid}/roster` | class staff | | `{picture_login, allowed, alert_at, students: [{id, locked, wrong_tries, last_wrong_at, attention}]}`: the children with pictures; `id` as in `/students`. `allowed: false`: the owner has it off. See "What the class page shows" |
 | `POST /teacher/classes/{cid}/roster/paste` | class, not a viewer | `{names, dry_run: true}`, then `{names, students}` | See "The list". `200` the preview, `201 {students: [{id, display_name}], seats_left}` |
 | `GET /teacher/classes/{cid}/roster/cards` | class, not a viewer | | `{code, cards: [card]}`, by name. **Shows the pictures**: only on the print sheet and when the teacher asks, never on a page that may be on a projector |
-| `POST /teacher/classes/{cid}/students/{sid}/roster/reset` | class, not a viewer | `{}` | `{code, card}`: new pictures. The old ones, the lock and all sessions of the child end at once |
-| `DELETE /teacher/classes/{cid}/students/{sid}/roster` | class, not a viewer | `{}` | `204`. As `/remove`, and the child is signed out too. `/admit` takes them back, with the same pictures |
+| `POST /teacher/classes/{cid}/students/{sid}/roster/reset` | class, not a viewer | `{}` | `{code, card}`: new pictures, as many as the class has now (`pin_length`). The old ones, the lock and all sessions of the child end at once |
+| `POST /teacher/classes/{cid}/roster/reset-all` | class, not a viewer | `{}` | `{code, cards}`: the same for every picture child of the class |
+| `POST /teacher/classes/{cid}/roster/{sid}/unlock` | class, not a viewer | `{}` | `{unlocked: 1}`, or 0 when there was nothing to clear. The child may try again with **the same pictures**; sessions and `wrong_tries` stay |
+| `POST /teacher/classes/{cid}/roster/unlock-all` | class, not a viewer | `{}` | `{unlocked: 30}`: the same for the whole class |
+| `DELETE /teacher/classes/{cid}/students/{sid}/roster` | class, not a viewer | `{}` | `204`. As `/remove`; for picture children only. `/admit` takes them back, with the same pictures |
 
-**card**: `{id, display_name, pictures: [three ids], locked}`. `pictures` is null when the server cannot read them (its `csrf_key` was changed): offer a reset.
+**card**: `{id, display_name, pictures: [three or four ids], locked}`. `pictures` is null when the server cannot read them (its `csrf_key` was changed): offer a reset.
 
 | Code | Status | When |
 |---|---|---|
 | `code_not_found` | 404 | A wrong code, a class without picture login, an archived one, a paused teacher: the same reply for all, so the pad cannot say which |
-| `names_again` | 409 | The handle is over 15 minutes old, from another browser, or the child is not in the class now. Ask for the names again |
+| `names_again` | 409 | The handle is over 15 minutes old, or the child is not in the class now. Ask for the names again |
 | `wrong_pictures` | 401 | `error.fields.tries_left` is `"4"` to `"1"`. It does not mean "signed out" |
-| `locked` | 423 | "Ask your teacher." The fifth wrong try gives this too, and every try after it, right or wrong, on any device, until the teacher resets |
-| `picture_login_off` | 409 | Paste, cards and reset while it is off. Removing works |
+| `locked` | 423 | "Ask your teacher." The fifth wrong try gives this too, and every try after it, right or wrong, on any device, until the teacher unlocks or resets |
+| `picture_login_off` | 409 | Paste, cards and reset while it is off. Unlocking and removing work |
 | `school_not_open` | 403 | Paste, while the pilot fence is closed (below) |
 | `roster_changed` | 409 | `students` is not the number of children in the class now: preview again |
 | `not_picture_child` | 409 | Reset or `DELETE` for a child who uses Google |
@@ -346,25 +349,40 @@ The game draws them and says the word. The ids and their order are fixed (`Auth\
 | `mitten` | mitten | `owl` | owl | `gift` | present |
 | `star` | star | `fish` | fish | `tree` | tree |
 
-The server picks three at random, in order; the same one may come twice. That makes 12 x 12 x 12 = **1,728**. The pad must let a picture be tapped twice and show how many were tapped.
+The server picks them at random, in order; the same one may come twice.
 
-### Why guessing does not work, and what a nuisance can do
-Five guesses at one child: 5 in 1,728, or 0.3%; then the child is locked. A right try sets the count back to nothing. Only wrong tries count; one refused by a limit is not looked at and not counted.
+**Three or four** is the teacher's choice for each class: `pin_length` in `PATCH` and in every reply about the class, 3 when nothing was chosen. Three make 12 x 12 x 12 = **1,728**, four **20,736**. It counts for *new* cards.
+Cards that exist keep their own number and go on working until they are reset; `pictures_other_length` in the class says how many those are (offer `reset-all`). `taps` is 4 when the class has four, or while any card of it still has four.
+**The pad:** draw `taps` places. With 4, show a "Go" button from the third picture on, because an older card may have three; with 3, send after the third. Let a picture be tapped twice. The wrong number of pictures is one wrong try, with the same words as any other.
 
-| Limit on wrong tries | 10 minutes | An hour | A day |
-|---|---|---|---|
-| Per child, on all devices together | 5, then until the reset | | |
-| Per browser (cookie `sd_pad`, a random number kept for a day) | 10 | 20 | 40 |
-| Per class, from one network | 30 | 60 | 100 |
-| Per network | 150 | 600 | |
+### Who can be kept out, and by whom
+**The only thing that ever refuses right pictures is the child's own lock:** five wrong tries, on all devices together. A right try sets that count back. Five guesses at one child: 5 in 1,728 (0.3%), or 5 in 20,736 (0.02%).
+Nothing else about wrong pictures refuses anybody. When a class has had 30 in 10 minutes, or a network 150, the class page is told (`alert_at`), and the log.
 
-- **The worst from one school computer:** in an hour of the clock it locks 4 children (20 wrong tries), or 12 of a class (60) when it throws its cookies away between tries. Somebody who knows the codes of ten classes: 120 in the school (600). The windows are fixed, so 60 minutes
-  across a full hour can hold twice that. At the limit of a class, picture login for that class waits, in that network only, until the 10 minutes, the hour or the day of the counter ends. Who is signed in plays on, and Google sign-in
-  is not touched. It needs the class code: a new code (`regenerate-code`) stops an outsider. The audit log has a line for each wrong try and each lock.
-- 100 wrong tries a day spread over a class, four for each child so that nobody locks, get into *somebody's* game with a chance of about 6% a day. What is there: a first name, an initial, a game.
-- **Wrong class codes:** 10 in 15 minutes and 30 a day per browser, 120 in 10 minutes and 1,000 a day per network, on both calls together. There are 64 million codes. When a network is over, right codes wait as well: otherwise the
-  limit would tell which are right. So 120 wrong codes sent on purpose hold up new picture sign-ins in that network for up to 10 minutes. Lists shown: 60 in 10 minutes per browser, 900 per network.
-- A handle says nothing about the child, is new in every reply, and works for 15 minutes with this code and this browser only. So the browser must take cookies.
+**What a nuisance can do:** whoever has the class code can lock its children, all 30 in seconds. `unlock-all` is the one-tap cure, and all cards stay good; a new class code (`regenerate-code`) keeps an outsider from doing it again.
+
+**Class codes that do not work** are counted per network (an IPv4 address, an IPv6 /48): 20 in 10 minutes of the clock. After that, until those 10 minutes end, `slow_down` for every code **except of a class that was used in that network in the last 30 days**: its names were
+asked for, a child signed in, or a teacher opened its cards there. Such a class is never refused, whatever anybody else in the network does. Only a class that is quite new to the network can have to wait, 10 minutes at most: opening its cards at school once prevents that.
+Its memory is one row in `rate_limits` for each class and network, a keyed hash of the two, with no address in it.
+
+**What somebody who tries out codes learns:**
+- Within the limit: whether a code is a class with picture login. 20 tries in 10 minutes, **2,880 a day** for each network, among 64 million codes: with 1,000 such classes, one found in about 22 days. A hit shows a list of first names with an initial.
+- Over the limit: `slow_down` for wrong codes and for real classes new to that network, the same reply. A class already used **in the guesser's own network** still answers. So for those few classes the number of tries has no limit but the server's speed: at 100 a second, 8.6 million
+  a day; with ten classes in the building, one or two found a day. That is the price of never shutting a class out, and it is open only to somebody inside the school's network, where the code is on the board. From anywhere else such classes are like all others.
+
+**A flood:** over 1,200 requests a minute from one network, everything gets `slow_down` but the names of a class known there, and a sign-in with such a class's code and a good handle. A class of 35 makes some 200 in two minutes. These counters protect
+children from each other, not the server from a flood of requests: that is the host's part.
+
+**Slow guessing** shows: `wrong_tries` counts since the pictures were last set, and only new pictures set it back; not a good sign-in, and not `unlock`. No reply to a child has any of it.
+
+A handle says nothing about the child, is new in every reply, and works for 15 minutes with this class only. Nothing is stored in the browser before the sign-in.
+
+### What the class page shows
+- **Locked** beside a child with `locked`, with **Unlock** (`.../unlock`) as the first choice and "New pictures" (`reset`) as the second. When `pictures_locked` of the class is 2 or more: **Unlock all**.
+- For a child with `attention` (10 or more wrong tries in 7 days): "12 wrong tries, the last one today at 10:14. Somebody may be guessing. Give new pictures?" with `wrong_tries` and `last_wrong_at`. Without `attention` the number is only in the child's own panel: a few are normal.
+- `alert_at` (null, or a time within the last day): "Many wrong pictures at once. If children cannot get in, tap Unlock all."
+- `pictures_locked` and `pictures_attention` in the class, also in the list of classes, for a badge. The lines about guessing name a child, so not on a projector.
+- The choice of 3 or 4, and with `pictures_other_length` above 0: "8 children still have cards with 3 pictures. They work. Make new cards for everybody?"
 
 ### The list
 `names` is the pasted text, one name on each line, 300 lines at most: `Rivera, Maya`, `Maya Rivera` or `Maya`. Numbers in front, quotes and "Jr." are dropped; every name goes through the name filter.
@@ -383,12 +401,12 @@ to the site's owner. So the pilot school needs that row for picture login too. W
 | | |
 |---|---|
 | removed with `DELETE .../roster` | Out of the class, signed out, not in the names or on a card. Account, coins and pictures stay for `/admit` |
-| removed with `/remove` | The same, but a session that is open lasts out its day, without a class |
-| moved to another class | Same pictures, the new class's code: print a new card. When the new class has picture login off, the child cannot sign in there until it is on: warn the teacher |
+| removed with `/remove` | The same |
+| moved to another class | Same pictures, also when the new class has another `pin_length`; the new class's code: print a new card. When the new class has picture login off, the child cannot sign in there until it is on: warn the teacher |
 | the child enters another class's code while signed in | As for any student, with the same trap |
 | renamed, or the class code changes | The pictures stay; the card shows the old name or code |
 | picture login is switched off | Nobody new gets in; who is signed in stays so until the session ends. Switched on again: the same pictures |
-| the class is archived | Code and names are gone, sessions last out their day. Restored: same children, same pictures, a new code |
+| the class is archived | Code and names are gone, everybody is signed out. Restored: same children, same pictures, a new code |
 | the class is deleted | The account, coins and pictures go too, unless the child was ever in another class that still exists |
 | the child asked to join another class | The request ends after 14 days like any other; the child stays where they are. The nightly clean-up of adults never touches picture children |
 | in no class for 90 days | Removed with the unused accounts, once the nightly job for those exists (SCHEMA.md) |
@@ -404,7 +422,8 @@ decide about the Google address as at any sign-in. Not built because the Google 
 - The game's pad (P-11): show it only when `GET /bootstrap` says `picture_login`. Never keep the pictures or the names on the device.
 - The session is a student's like any other: `student_session_days`, `/me`, `/me/config` and the sync need nothing special. `GET /me` does not say how the child signed in.
 - Somebody who changes `roster_credentials` holds the child's `users` row, as `Roster::attempt()` does.
-- The log of changes: `roster.pasted` (how many), `roster.reset`, `roster.wrong_pictures`, `roster.locked`, besides `user.created` and `student.removed`. Never the pictures.
+- `wrong_tries` is counted from the lines `roster.wrong_pictures` after the last `roster.reset`: a job that shortens `audit_log` shortens it too. The nightly clean-up of `rate_limits` must go by `window_start`: rows `roster_seen:` have the day they end there.
+- The log of changes: `roster.pasted` (how many), `roster.reset`, `roster.unlocked`, `roster.wrong_pictures`, `roster.locked`, `roster.many_wrong`, `roster.many_wrong_net`, besides `user.created` and `student.removed`. Never the pictures.
 <!-- P-07: end -->
 
 <!-- P-08: start -->
