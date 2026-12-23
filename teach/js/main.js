@@ -24,7 +24,7 @@ async function boot() {
   } catch (e) { set({ screen: "lost", lost: e }); }
 }
 
-/** An adult's first visit opens the tour. Marked as shown first, so that it can never come back by itself. */
+/** An approved adult's first visit opens the tour (who waits sees the waiting page, which offers it). Marked as shown first, so that it can never come back by itself. */
 async function firstVisit(id) {
   const tour = (...a) => api.more((_, send) => send(a[0], "/me/tour", a[1]));
   try { if (!(await tour("GET")).offered && (await tour("PUT", {})) && S.me?.user.id === id) location.assign("?tour=start"); } catch { /* next visit */ }
@@ -32,7 +32,7 @@ async function firstVisit(id) {
 
 function App() {
   const s = useS(), me = s.me && s.me.user;
-  useEffect(() => { if (me && me.role !== "student" && !isSample) firstVisit(me.id); }, [me && me.id]);
+  useEffect(() => { if (me && me.approval === "approved" && me.role !== "owner" && !isSample) firstVisit(me.id); }, [me && me.id + me.approval]);
   if (s.screen === "loading") return html`<${Welcome}><${Loading} what="Opening Snow Day" /></${Welcome}>`;
   if (s.screen === "lost") return html`<${Welcome}><${Trouble} error=${s.lost} retry=${boot} /></${Welcome}>`;
   if (s.screen === "off") return html`<${Welcome}><h1>Not open yet</h1><p class="lead">Teacher accounts are not switched on yet. The game is ready to play.</p><div class="choices"><a class="btn main tall" href="/"><${Icon} n="play" />Go to the game</a></div></${Welcome}>`;
