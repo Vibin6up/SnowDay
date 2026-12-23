@@ -5,6 +5,8 @@ import { change, freshRoom, openChild } from "./room.js";
 import { S, api, didIt, go, nameOf, oops, sayError, set, useS } from "./state.js";
 import { Button, Confirm, Dialog, Field, Icon, Mark, Menu, Tip, html, lazy, plural, withLooks } from "./ui.js";
 
+/** An added Google account goes on after a child is taken out: links.js says so. */
+const Leaving = lazy(() => import("./links.js").then((m) => m.Leaving));
 const StudentPanel = lazy(() => withLooks(import("./student.js")).then((m) => m.StudentPanel));
 
 /** The one place for live numbers. null = nothing yet, and the list has one narrow "Coming soon" column. Once the call for them
@@ -12,7 +14,7 @@ const StudentPanel = lazy(() => withLooks(import("./student.js")).then((m) => m.
 export const liveFacts = (student) => null;          // eslint-disable-line no-unused-vars
 const LIVE = [["here", "Here now"], ["questions", "Questions today"], ["coins", "Coins"]];
 
-function lastDay(d, tz) {
+export function lastDay(d, tz) {
   if (!d) return "Not yet";
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date()), days = Math.round((Date.parse(today) - Date.parse(d)) / 86400000);
   return days <= 0 ? "Today" : days === 1 ? "Yesterday" : new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -84,7 +86,7 @@ function Rename({ x, onClose }) {
 function Remove({ x, onClose }) {
   const { cid } = S.room, n = nameOf(x);
   return html`<${Confirm} title=${`Take ${n} out of the class?`} yes="Take out" danger onClose=${onClose} onYes=${async () => { await change(x.id, { status: "removed" }, () => api.remove(cid, x.id)); set({ child: null }); didIt(`${n} is out of the class.`, () => change(x.id, { status: "active" }, () => api.admit(cid, x.id))); }}>
-    <p>${n} keeps their character and coins. You can bring them back from “Taken out”.</p>${cardsUi() && cardsUi().note("remove", x)}</${Confirm}>`;
+    <p>${n} keeps their character and coins. You can bring them back from “Taken out”.</p>${cardsUi() && cardsUi().note("remove", x)}<${Leaving} quiet x=${x} /></${Confirm}>`;
 }
 function SayNo({ x, onClose }) {
   const { cid } = S.room, n = nameOf(x);

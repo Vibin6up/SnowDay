@@ -984,9 +984,10 @@
       const onBlur = () => { keys.l = keys.r = false; };
       window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKey); window.addEventListener("blur", onBlur);
       let drag = null, touched = false;     // touched = the child has steered on this ride
+      let picked = -1;                      // the lane chosen in the workspace: the sled steers there by itself until the child steers
       ctx.onPointer((e) => {
         if (phase !== "run") return;
-        if (e.type !== "move" || drag) touched = true;     // a pointer that only passes over is not steering
+        if (e.type !== "move" || drag) { touched = true; picked = -1; }     // a pointer that only passes over is not steering
         if (e.type === "down") drag = { x: e.x, tx0: tx, moved: 0 };
         else if (e.type === "move" && drag) { drag.moved = Math.max(drag.moved, Math.abs(e.x - drag.x)); tx = U.clamp(drag.tx0 + (e.x - drag.x) * (2 * XMAX) / (0.55 * window.innerWidth), -XMAX, XMAX); }
         else if (e.type === "up" && drag) { if (drag.moved < 10) tx = U.clamp(tx + (e.x < window.innerWidth / 2 ? -2.6 : 2.6), -XMAX, XMAX); drag = null; }
@@ -1176,6 +1177,8 @@
         // nothing may wait right behind the gate line or block answer gates
         for (const o of obs) if (o.on && o.z > rowZ - (o.kind === "ramp" ? 15 : 8) && o.z < rowZ + 5) o.z = rowZ - (o.kind === "ramp" ? 16 : 8) - Math.random() * 4;
         for (const f of fl) if (f.on && f.z > rowZ - 8 && f.z < rowZ + 4) f.z = rowZ - 8 - Math.random() * 4;
+        picked = -1;
+        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => { if (rs === "ask" || rs === "gates") { picked = i; touched = true; } });
         say(q.title, 0, q.speak || q.title);
         sfx("whoosh");
         report("ask");
@@ -1240,12 +1243,13 @@
       function judge() {
         let lane = -1;
         for (let i = 0; i < nAns; i++) if (Math.abs(sx - gx[i]) < GATE_HW * gates[i].sc + 0.25) lane = i;
-        const ok = lane === rightLane, ms = Math.round((T - askT) * 1000 / TS), rightText = gates[rightLane].text;
+        if (picked >= 0) lane = picked;             // chosen too late to get there: the choice still counts
+        const ok = lane === rightLane, ms = Math.round((T - askT) * 1000 / TS) + (SD.Whiteboard ? SD.Whiteboard.spent() : 0), rightText = gates[rightLane].text;
         // a right answer always pays; a ride nobody has steered yet earns nothing on top (no finish bonus, no pickups)
         const noInput = !touched;
         q.picked = gates[lane] && gates[lane].text;
         try { ctx.Q.record(q, ok, ms, { noInput }); } catch (e) { console.error(e); }
-        roundI++; rs = "after"; lastPassT = T; nextAskT = Math.max(askT + roundGap, T + 3.5 * a11yT);
+        picked = -1; roundI++; rs = "after"; lastPassT = T; nextAskT = Math.max(askT + roundGap, T + 3.5 * a11yT);
         const G = gates[rightLane];
         setGreen(G, rightLane); G.pulse = 1;
         choiceSpeech = "";
@@ -1378,7 +1382,8 @@
         // steering
         if (phase === "run") {
           const kd = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
-          if (kd) { tx = U.clamp(tx + kd * 12 * dt, -XMAX, XMAX); touched = true; }
+          if (kd) { tx = U.clamp(tx + kd * 12 * dt, -XMAX, XMAX); touched = true; picked = -1; }
+          if (picked >= 0) tx = gx[picked];
           if (HOOK && HOOK.steer && (rs === "gates" || (rs === "ask" && T > askT + HOLD_T - 1))) { tx = gx[HOOK.steer === "wrong" ? (rightLane + 1) % nAns : rightLane]; touched = true; }
         }
         const want = U.clamp((tx - sx) * 7, -12, 12);

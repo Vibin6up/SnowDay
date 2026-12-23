@@ -907,6 +907,7 @@
       const keys = { l: false, r: false };
       let phase = "intro", rs = "idle";
       let launchRequested = false, touched = false;     // touched = the child has steered or pressed Deliver on this ride
+      let picked = -1;                                  // the lane chosen in the workspace: the ride steers there by itself until the child steers
       function requestDeliver() {
         if (phase === "run" && rs === "ask") { launchRequested = true; touched = true; }
       }
@@ -928,7 +929,7 @@
       let drag = null;
       ctx.onPointer((e) => {
         if (phase !== "run") return;
-        if (e.type !== "move" || drag) touched = true;     // a pointer that only passes over is not steering
+        if (e.type !== "move" || drag) { touched = true; picked = -1; }     // a pointer that only passes over is not steering
         if (e.type === "down") {
           drag = { x: e.x, tx0: tx, moved: 0 };
         } else if (e.type === "move" && drag) {
@@ -1132,6 +1133,8 @@
         }
 
         clearTrailNear(rowZ, 15);
+        picked = -1;
+        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => { if (rs === "ask" || rs === "deliver") { picked = i; touched = true; requestDeliver(); } });
         say(`Stop ${stopI + 1} (${cName}): ${q.title}`, 0, q.speak || q.title);
         sfx("whoosh");
         report("ask");
@@ -1263,9 +1266,10 @@
       }
 
       function judge() {
-        const lane = nearestLane();
+        const lane = picked >= 0 ? picked : nearestLane();      // chosen too late to get there: the choice still counts
         const ok = lane === rightLane;
-        const ms = Math.round((T - askT) * 1000 / TS);
+        const ms = Math.round((T - askT) * 1000 / TS) + (SD.Whiteboard ? SD.Whiteboard.spent() : 0);
+        picked = -1;
         const rightText = gates[rightLane].text;
         // a right answer always pays; a ride nobody has steered yet earns nothing on top (no finish bonus, no pickups)
         const noInput = !touched;
@@ -1424,7 +1428,8 @@
         // Steering
         if (phase === "run") {
           const kd = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
-          if (kd) { tx = U.clamp(tx + kd * 13 * dt, -XMAX, XMAX); touched = true; }
+          if (kd) { tx = U.clamp(tx + kd * 13 * dt, -XMAX, XMAX); touched = true; picked = -1; }
+          if (picked >= 0) tx = gx[picked];
           if (HOOK && HOOK.steer && (rs === "deliver" || (rs === "ask" && T > askT + (HOOK.autoDeliver ? 0.35 : LEAD)))) {
             touched = true;
             tx = gx[HOOK.steer === "wrong" ? (rightLane + 1) % nAns : rightLane];

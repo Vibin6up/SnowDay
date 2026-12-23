@@ -64,7 +64,7 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `POST /teacher/classes/{cid}/students/{sid}/move` | class, not a viewer | `{to_class}`, another class of the caller | `{student}`, as in the new class. `409 class_full`, `not_in_class`, `403 owner_must_move` |
 | `POST /auth/test` | none | `{google_id, keep?}`, such as `seed-teacher-1` | As a sign-in. **Local copy only**: elsewhere the address does not exist. See below |
 | `GET /me/tour` | teacher, parent, owner | | `{offered, done: [chapter]}`: what this adult has seen of the dashboard's guided tour, on any computer. Also while waiting for approval |
-| `PUT /me/tour` | teacher, parent, owner | `{done?: [chapter], clear?: true}` | As `GET`. Adds ticks; `clear` takes all of them away first. Any call, also `{}`, sets `offered` for good: the page sends `{}` before the tour opens by itself on the first visit, and opens it only after a good reply. Chapters: `start`, `class`, `students`, `child`, `settings`, `help` (the list in `src/Tour/TourCalls.php` and in `teach/tour/steps.js` must be the same) |
+| `PUT /me/tour` | teacher, parent, owner | `{done?: [chapter], clear?: true}` | As `GET`. Adds ticks; `clear` takes all of them away first. Any call, also `{}`, sets `offered` for good: the page sends `{}` before the tour opens by itself on the first visit of an approved teacher or parent (never the owner, never while waiting), and opens it only after a good reply. Chapters: `start`, `class`, `students`, `child`, `settings`, `help` (the list in `src/Tour/TourCalls.php` and in `teach/tour/steps.js` must be the same) |
 
 <!-- P-16: start -->
 ## Approving adults, and the owner's controls
@@ -220,7 +220,7 @@ names. They are listed, never approved by saving the rule. After the owner has s
 200 at a time; `more`: there are others.
 
 ### For the nightly job
-`php server/bin/clean_waiting.php` (or `Owner\WaitingCleanup::run($db, time())`) removes, with the stored address, adults who signed up 30 days ago or more and were never approved: still
+`php server/bin/clean_waiting.php` (or `Owner\WaitingCleanup::run($db, time())`, with `Deletions::$folder` set: each removal is noted in `deletions.log`) removes, with the stored address, adults who signed up 30 days ago or more and were never approved: still
 waiting, or denied, and requests to add a Google account that ran out ("Adding Google to a picture child"). What the owner does meanwhile does not restart the 30 days. It also removes presets that ran out, or whose address belongs to an adult's account by now. **Skipped and counted** in its output, whatever their age: anybody
 approved now or ever (also when set back to waiting or denied since), anybody whose role the owner set (so every former student), paused accounts, denied ones whose ending is a staff ending now, and anybody with a class, a part in
 one as helper or student, a wallet, coins or answers. The address of a skipped account stays until the owner decides. It exits 1 when something went wrong or time ran out; run it again.
@@ -396,13 +396,13 @@ none today), room, school, or whether the class is full or closed; joining says 
 | `class_full`, `not_in_class`, `class_archived` | 409 | As under "Classes" |
 
 ### The twelve pictures
-The game draws them and says the word. The ids and their order are fixed (`Auth\Pictures::LIST`).
+The game draws them and says the word. The ids and their order are fixed (`Auth\Pictures::LIST`). `gift` shows a snow shovel: the id stays, because cards that are made already hold it.
 
 | id | say and print | id | say and print | id | say and print |
 |---|---|---|---|---|---|
 | `snowman` | snowman | `penguin` | penguin | `cookie` | cookie |
 | `sled` | sled | `fox` | fox | `cocoa` | cup of cocoa |
-| `mitten` | mitten | `owl` | owl | `gift` | present |
+| `mitten` | mitten | `owl` | owl | `gift` | shovel |
 | `star` | star | `fish` | fish | `tree` | tree |
 
 The server picks them at random, in order; the same one may come twice.
@@ -494,7 +494,7 @@ A child who began with pictures can add a Google account to the **same** account
 | `GET /owner/google-links` | owner | | `{requests: [request and {student: {id, display_name}, class: {id, name} or null}], more}`, the longest wait first, 200 at most |
 | `POST /owner/google-links/{request}/approve`, `.../refuse` | owner, fresh | `{}` | As the teacher's |
 | `DELETE /owner/google-links/{uid}` | owner, fresh | `{}` | As the teacher's; `{uid}` is the student's id. Also for a child who is in no class |
-| `POST /owner/users/{uid}/remove-empty` | owner, fresh | `{}` | `{removed: true}`: deletes an **empty** Google player for good. `409 player_not_empty` for anybody else |
+| `POST /owner/users/{uid}/remove-empty` | owner, fresh | `{}` | `{removed: true}`: deletes an **empty** Google player for good. Noted in `deletions.log` beside the private config, as every deletion, so that a restored backup does not bring it back. `409 player_not_empty` for anybody else |
 
 **request**: `{id, asked_at, expires_at, started_by: "child"/"teacher", google_name, google_account, own_player: "empty"/"used"/null}`. `google_waiting` in the class is how many wait, for a badge.
 - `google_name`: the Google profile's name as the game would write it ("Leo K."); null when it cannot be used, or when it is just the name of the mailbox. Anybody can choose the name of a private account.
@@ -899,3 +899,51 @@ rushed ones included. `coins`: the balance. `last_seen`: unix ms, or null. No na
   (`Town.addSecret`) and the achievements of `server/catalog.json`. The words a save section may hold are `server/words.json`, made by `python3 tools/export_words.py` from the game's scripts. `--check` of all three runs in the tests and fails when a copy is stale. The weekly bonus (150), a town payment (25) and Santa's numbers are not in a table yet: they are in `Sync/Rules.php`.
 - `Sync\SyncCall::sync($app, $userId, $batch, $sections)` is the whole sync without the web around it, for tests and for a local back end.
 <!-- P-09: end -->
+
+<!-- P-25: begin -->
+## Reports
+What the numbers mean, in words for a teacher: `server/REPORTS.md`. An example reply of every call: `server/tests/contract.json`, `reports`. All are `GET` under `/teacher/classes/{cid}/reports`, for the staff of the class
+(viewers too; a parent for a class of their own). Never for a student's session (`forbidden`); another class is `not_found`.
+
+| Call | Beside the filters | What comes back |
+|---|---|---|
+| `/options` | | What the filter bar offers: `today`, `first_day` with anything in it (or null), `answers_from`, `subjects`, `skills` with their `levels` and standard codes, `levels`, `games`, `students` (id, name), and the numbers of the `rules` |
+| `/summary` | `safe` | `totals`; `before`: the same for the equally long time just before, with its own `students_active` (`no_answer` null when that time is not whole); `students`, `students_active`, `days_active`; `play` (games, seconds); `by_subject`, `by_level`, `by_game`, `by_game_from`; `few`, `few_why`, `few_before` (see `safe`) |
+| `/daily` | `by`, `safe` | By day beside the total. `by`: `all` (default), `student`, `subject`, `skill`, `level`, `game`. A row has its name, `students`, `total`, and `cells`: `[place in "days", questions, right_first, right_second, wrong, rushed, no_answer]` in the order of `columns`. By student: paged, everybody is in it |
+| `/skills` | `safe` | A row for each skill and level: counts, `students`, `bands` and `trends` (how many students in each), `trend` of the class |
+| `/students` | paged | A row for each student: counts, `active_days`, `last_day`, `bands` (how many skills in each), and `math` and `ela` with the `level` they work at and the trend there |
+| `/matrix` | paged | The mastery map: `skills` across; `rows` of students with `cells` `{skill, level, questions, right_first, first_try, band, score, answers, days, last_day, trend}`. A skill at two levels is two cells. No cell = never practised |
+| `/students/{sid}` | | One student: `totals`, `before`, `active_days`, `play` (games, seconds, coins), `subjects` with every level worked at and when, `strongest` and `next_steps` (three skills at most), `skills` with mastery, trend and `days` (cells as in `/daily`, with the date itself), `days`, `games` |
+| `/students/{sid}/answers` | `limit` 1 to 100 (50), `after` | The single questions, newest first: `question`, `choices`, `picked`, `second_picked`, `right_answer`, `result` (`right_first`, `right_second`, `wrong`, `no_answer`), `rushed`, `counts` (false: in no total), `hints`, `whiteboard`, `game`... `next`: send it as `after`; null = the end |
+| `/export.csv` | `kind`, `safe` | A CSV file, made on disk and sent whole, so a year of a full class fits a host with 128 MB. `kind`: `students`, `student_skills`, `student_days` (day by skill), `class_skills`, `class_days`. `safe` for the last two. 30 an hour; the log notes each. A plain link works: `<a href download>` |
+
+**Filters**, the same for all, all optional: `from`, `to` (`2027-01-15`; default the last 14 days, a year at most; a day to come becomes today), `students` (ids, with commas), `subject` (`math`, `ela`), `skills` (ids), `levels`
+(`K,1,2`; `0` is K too), `game`. 60 ids at most in one list. `limit` (1 to 100, default 60) and `offset` where it says "paged"; `next` is the next offset or null. A filter that is unknown or wrong: `422 invalid`, `fields` names it.
+Every reply repeats them: `range` `{from, to, asked_from, today, no_answer_from}` and `filters`.
+
+- **Counts** are always `questions`, `right_first`, `right_second`, `wrong`, `rushed`, `no_answer`, `first_try` (percent), `answer_s`, `average_s`, `helped` (with a hint), `whiteboard`. `questions` = the next three added up; `rushed` and `no_answer` stand beside
+  them. **`first_try` is null below 5 questions: write "3 of 4", or "not enough answers yet".** Never work out a percentage in the page.
+- **Mastery** is `{band, score, answers, days, last_day}`: `band` is `none`, `not_enough`, `help`, `getting`, `ontrack` or `mastered`; `score` is null for the first two. It stands on the last day of the range, whatever the first day is.
+- **Trend** is `{trend, before, now}`: `improving`, `steady`, `slipping`, `not_enough`; the two percentages of the halves, or null.
+- **Levels** are numbers, 0 is K: show `level_name`. The list may grow; read it from `/options`.
+- **One game** (`game=`): from the single answers, so 90 days back at most (`range.from` is then later than `asked_from`; show that). No mastery and no trend (null), `before` is null when its time is not whole, and `/matrix` refuses it.
+  **"By game" with a filter on skills, subject or level** is from single answers as well: `by_game_from` (one student: `games_from`) is the first day it knows, null when all of it is too old; `/daily?by=game` then says
+  so in `range.from`, and refuses dates that are all too old. Print it when it is later than `range.from`.
+  `by=game` with no filter on skills, subject or levels knows questions and right first tries only: the other cells are null. With such a filter `by_game` goes 90 days back at most and has no `plays`.
+- `play` is null with a filter on subject, skills, levels or game: time in games belongs to a whole day.
+- `no_answer` is known from `range.no_answer_from` on. When that is later than `from`, say so.
+- **Days without anything are not in `days`.** Leave a gap; do not draw a zero.
+- **A skill** has an `id` (`skill`) and a `code` (8 letters, `/options` gives both). `skills=` takes either. Put only the code into an address: an id begins with its level (D73).
+- **`safe=1`: the form for a projector.** No student, no level (`by_level` null), no standard code, the code in place of a skill's id, and **no number about fewer than 5 students** with a counted question. Lines: `withheld` says how many are
+  missing; days: `withheld_days`; `/summary` as a whole: `few` true, and `totals`, `students_active`, `days_active`, `play` null, the lists empty; the time before: `few_before` true and `before` null.
+  A whole reply is withheld as well (`few` true, in all of them) when the filter would let somebody subtract: when one picked skill by itself, or everything a filter on skills, subject or game leaves
+  out, is about 1 to 4 students in these dates. `few_why` then names the kind of filter: `skills`, `subject`, `game`. **Not closed, and accepted:** two date ranges typed by hand that differ by a day,
+  and two charts compared box by box. In `bands` and `trends` a group of 1 to 4 is null, and so is the next smallest when the number could be worked out from the others: write "some". Everything else about reports is for the teacher's own screen: with "Hide names"
+  or "Show big" on, ask with `safe=1`. A call without that form answers `422`.
+- **Who is in it:** students active in the class now, with what they did while in this class (`REPORTS.md`). A student who left: `409 not_in_class`; in the filter `students`: `422`, in the same words as an id that never was. An archived class: `409 class_archived`.
+- `429 slow_down` after 90 reports in a minute. Wait until the teacher stops moving a filter before you ask.
+
+### For the packages that build on this
+- `Reports\Source` has every query, `Filters` decides whose numbers may be read, `Counts` and `Progress` hold the rules. A new report uses these four; it does not write a second definition.
+- For the tests and the screens: `python3 server/dev.py seed-reports` adds two classes with 8 weeks of play. `server/README.md` names the students to look at.
+<!-- P-25: end -->

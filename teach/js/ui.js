@@ -174,7 +174,7 @@ export function lazy(load) {
     // It may have arrived for an earlier copy of this screen, between our first drawing and now.
     useEffect(() => { if (Part) setState("here"); else fetchIt(); }, []);
     if (Part) return html`<${Part} ...${props} />`;
-    return state === "lost" ? html`<${Trouble} error=${{ status: 0, code: "offline", message: "This part of the page did not load. Check the internet and try again." }} retry=${fetchIt} />` : html`<${Loading} />`;
+    return state === "lost" ? html`<${Trouble} error=${{ status: 0, code: "offline", message: "This part of the page did not load. Check the internet and try again." }} retry=${fetchIt} />` : props.quiet ? null : html`<${Loading} />`;
   };
 }
 /** A mistake in one screen must not leave a blank page. */

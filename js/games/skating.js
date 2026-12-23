@@ -1038,6 +1038,8 @@
         spawnFigure8Stars();
         updateChips();
 
+        // an answer picked in the workspace is a tap on its gate: a gate crossed on the way does not count
+        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => { if (roundState === "active" && !qRecorded) { setTapTarget(gates[i].x, gates[i].z, true); } });
         const title = q.title || q.speak || "Skate through the right gate!";
         ctx.banner(title, 0, q.speak || title);
         if (SD.Q && SD.Q.speechParts && ctx.settings && ctx.settings.readChoices !== false && q.speakChoices !== false) {
@@ -1107,9 +1109,10 @@
         }
         if (roundState !== "active" || qRecorded) return;
         qRecorded = true;
-        const ms = Math.max(100, Math.round(((T - qShownAt) * 1000) / TS));
+        const worked = SD.Whiteboard ? SD.Whiteboard.spent() : 0;      // the clock of the game stood still meanwhile
+        const ms = Math.max(100, Math.round(((T - qShownAt) * 1000) / TS) + worked);
         const ok = G.idx === rightGateIdx;
-        q.tapMs = Math.round((gateAge * 1000) / TS);     // from when the gates stood
+        q.tapMs = Math.round((gateAge * 1000) / TS) + worked;     // from when the gates stood
         q.picked = G.text;
         try { ctx.Q.record(q, ok, ms); } catch (e) { console.error(e); }
 

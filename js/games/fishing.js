@@ -1070,6 +1070,7 @@
         pool.forEach((o) => { o.num = 0; o.key = ""; });
         ans.forEach((a, i) => { const o = order[i]; o.num = byX.indexOf(i) + 1; setTag(o, a.text, ""); startFish(o, a, homes[i]); });
         setPhase("choose");
+        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => pick(order[i]));      // the workspace taps the fish
         if (SD.Q.speechParts && ctx.settings && ctx.settings.readChoices !== false && q.speakChoices !== false) { try { A.say(SD.Q.speechParts(q, true)); } catch (e) { /* speech optional */ } }
         qAt = Date.now(); actionsFor();
         const ok = await new Promise((r) => { roundDone = r; });
