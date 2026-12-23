@@ -19,7 +19,10 @@ sd_cli(function (): void {
         $dsn[$k] = $v;
     }
     $quote = fn (string $v): string => '"' . addcslashes($v, "\\\"") . '"';
-    $lines = ['[client]', 'user=' . $quote($config->get('db', 'migrate_user')), 'password=' . $quote($config->get('db', 'migrate_password'))];
+    $lines = ['[client]'];
+    foreach (['user', 'password'] as $option) {
+        $lines[] = "$option=" . $quote($config->get('db', "migrate_$option"));
+    }
     foreach (['host' => 'host', 'port' => 'port', 'unix_socket' => 'socket'] as $k => $option) {
         isset($dsn[$k]) && $lines[] = "$option=" . $quote($dsn[$k]);
     }
