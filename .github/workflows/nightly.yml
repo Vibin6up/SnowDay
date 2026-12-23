@@ -34,8 +34,10 @@ jobs:
         run: |
           export GECKODRIVER="$GECKOWEBDRIVER/geckodriver"
           firefox --version
+          # headless Firefox only draws WebGL when there is a display, so give it a virtual one
+          command -v xvfb-run >/dev/null || sudo apt-get install -y -q xvfb
           jobs=$(( $(nproc) / 2 ))
-          python3 tools/smoke.py --browser firefox --jobs "$(( jobs < 1 ? 1 : jobs ))" 2>&1 | tee firefox-smoke.txt
+          xvfb-run -a python3 tools/smoke.py --browser firefox --jobs "$(( jobs < 1 ? 1 : jobs ))" 2>&1 | tee firefox-smoke.txt
       - name: Say how it went
         shell: bash
         run: |
