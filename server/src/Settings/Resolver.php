@@ -105,8 +105,8 @@ final class Resolver
 
     /**
      * The config of one child, complete, for GET /me/config and for a sync reply. Never a question grade, a skill's id, a
-     * standard code or where a value came from (D60). "version" is made from the rest, so it changes when, and only when, something in it does.
-     * @return array{version:string, settings:array<string,mixed>, skills:object}
+     * standard code or where a value came from (D60). "qs" is a code for the level of each subject, made like those of the skills. "version" is made from the rest, so it changes when, and only when, something in it does.
+     * @return array{version:string, settings:array<string,mixed>, qs:object, skills:object}
      */
     public static function forStudent(App $app, int $userId): array
     {
@@ -125,7 +125,7 @@ final class Resolver
         return self::config($class, $child, $app->flags->get('earn_rate'));
     }
 
-    /** @return array{version:string, settings:array<string,mixed>, skills:object} */
+    /** @return array{version:string, settings:array<string,mixed>, qs:object, skills:object} */
     public static function config(array $class, array $child, int $earnRate): array
     {
         $values = self::values($class, $child);
@@ -137,15 +137,17 @@ final class Resolver
         }
         $settings['earnRate'] = $earnRate;
 
-        $skills = [];
+        $skills = $levels = [];
         foreach (self::served($class, $child) as $subject => $pool) {
             foreach ($pool as $pair => $rule) {
                 [$id, $grade] = explode(':', $pair);
                 $skills[$subject][] = ['t' => SkillList::token($id, (int) $grade)] + (isset(self::NUMBER[$rule]) ? ['r' => self::NUMBER[$rule]] : []);
             }
             $skills[$subject] = self::inOrder($skills[$subject]);
+            // An added skill has a grade of its own, so the list alone does not say which level the subject is at.
+            $levels[$subject] = SkillList::token($subject, $values["q_grade_$subject"]['value']);
         }
-        $config = ['settings' => $settings, 'skills' => (object) $skills];
+        $config = ['settings' => $settings, 'qs' => (object) $levels, 'skills' => (object) $skills];
         return ['version' => substr(hash('sha256', json_encode($config, JSON_THROW_ON_ERROR)), 0, 16)] + $config;
     }
 
