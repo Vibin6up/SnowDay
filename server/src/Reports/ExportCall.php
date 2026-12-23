@@ -26,6 +26,11 @@ final class ExportCall
         $f = Filters::read($call, ['kind'], false, self::KINDS[$kind]);
         $call->app->limits->hit('export', $call->app->limits->user($call->caller->userId));
         $db = $call->app->db;
+        // The mark in front tells Excel that the file is UTF-8, or it breaks the accents in names.
+        // On disk from 1 MB on, and finished before the first byte is sent: a failure is still an honest error, not half a file.
+        $file = fopen('php://temp/maxmemory:1048576', 'w+b');
+        fwrite($file, "\u{FEFF}");
+        $lines = 0;
         [$head, $rows] = match ($kind) {
             'students' => self::students(new Cells($db, $f)),
             'student_skills' => self::studentSkills(new Cells($db, $f)),
@@ -33,14 +38,14 @@ final class ExportCall
             'class_skills' => self::classSkills(new Cells($db, $f, ClassReports::perDay($perDay)), $perDay),
             'class_days' => self::classDays($call, $f),
         };
-        Work::audit($call, 'report.exported', $f->classId, 'class', $f->classId, ['kind' => $kind, 'from' => $f->from, 'to' => $f->to, 'rows' => count($rows)]);
-        // The mark in front tells Excel that the file is UTF-8, or it breaks the accents in names.
-        $text = "\u{FEFF}" . self::line($head);
+        fwrite($file, self::line($head));
         foreach ($rows as $row) {
-            $text .= self::line($row);
+            fwrite($file, self::line($row));
+            $lines++;
         }
-        return new Response(200, $text, ['Content-Type' => 'text/csv; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="snow-day-' . str_replace('_', '-', $kind) . "-{$f->from}-to-{$f->to}.csv\""]);
+        Work::audit($call, 'report.exported', $f->classId, 'class', $f->classId, ['kind' => $kind, 'from' => $f->from, 'to' => $f->to, 'rows' => $lines]);
+        return new Response(200, '', ['Content-Type' => 'text/csv; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="snow-day-' . str_replace('_', '-', $kind) . "-{$f->from}-to-{$f->to}.csv\""], $file);
     }
 
     /** One line of the file. Numbers stand as they are; every text is quoted. */
@@ -101,30 +106,29 @@ final class ExportCall
         return [['From', 'To', 'Student', 'Subject', 'Skill', 'Question level', 'Standard', ...array_keys(self::COUNTS), 'Mastery', 'Mastery score', 'Trend'], $rows];
     }
 
-    /** The long file: a line for each child, day, skill and level. */
+    /** The long file: a line for each child, day, skill and level. Child by child, so only one child's year is in memory at a time. */
     private static function studentDays(Call $call, Filters $f): array
     {
-        $rows = [];
-        foreach (Source::skillDays($call->app->db, $f, $f->from, $f->to) as $r) {
-            // A question without an answer is a row of its own: put beside the others of its day.
-            $rows[sprintf('%010d', $r[0]) . "$r[1]:$r[2]:$r[3]"][] = $r;
-        }
-        $out = [];
-        foreach ($rows as $parts) {
-            $sum = Counts::NONE;
-            foreach ($parts as $r) {
-                Counts::add($sum, $r);
+        $rows = function () use ($call, $f): \Generator {
+            foreach ($f->students as $user => $s) {
+                $one = clone $f;
+                $one->students = [$user => $s];
+                $sums = [];
+                foreach (Source::skillDays($call->app->db, $one, $f->from, $f->to) as $r) {
+                    // A question without an answer is a row of its own: put beside the others of its day.
+                    $key = "$r[1]:" . sprintf('%05d:%02d', $r[2], $r[3]);
+                    $sums[$key] ??= Counts::NONE;
+                    Counts::add($sums[$key], $r);
+                }
+                ksort($sums);
+                foreach ($sums as $key => $sum) {
+                    [$day, $skill, $level] = explode(':', $key);
+                    $k = $f->skill((int) $skill, (int) $level);
+                    yield [$day, $s['name'], ...self::skill($k), self::level($k['level_name']), $k['standard_code'], ...self::counts(Counts::show($sum))];
+                }
             }
-            $skill = $f->skill($r[2], $r[3]);
-            $out[$r[0]][] = [$r[1], $f->students[$r[0]]['name'], ...self::skill($skill), self::level($skill['level_name']), $skill['standard_code'], ...self::counts(Counts::show($sum))];
-        }
-        $ordered = [];
-        foreach ($f->students as $user => $_) {
-            $mine = $out[$user] ?? [];
-            usort($mine, fn ($a, $b) => $a[0] <=> $b[0]);
-            array_push($ordered, ...$mine);
-        }
-        return [['Day', 'Student', 'Subject', 'Skill', 'Question level', 'Standard', ...array_keys(self::COUNTS)], $ordered];
+        };
+        return [['Day', 'Student', 'Subject', 'Skill', 'Question level', 'Standard', ...array_keys(self::COUNTS)], $rows()];
     }
 
     private static function classSkills(Cells $cells, array $perDay): array

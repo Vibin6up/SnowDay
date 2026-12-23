@@ -1,6 +1,6 @@
 /* What a report shows is written in the address, so a view can be bookmarked and Back works:
      #/c/<class>/reports/<view>[/<student>]?days=30&subject=math&...
-   The filters stay when the view changes. */
+   The filters stay when the view changes. Skills stand there by their codes, never by an id, which begins with a question level. */
 import { useEffect, useState } from "../vendor/hooks.js";
 
 export const PRESETS = [["today", "Today", 1], ["7", "Last 7 days", 7], ["30", "Last 30 days", 30], ["90", "Last 90 days", 90]];

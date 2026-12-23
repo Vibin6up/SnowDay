@@ -85,10 +85,11 @@ final class StudentReports
                 Counts::add($sum, $r);
             }
             $before = ['from' => $bFrom, 'to' => $bTo] + Counts::show($sum);
+            $before['no_answer'] = $f->rawFrom > $bFrom ? null : $before['no_answer'];      // those of the older days are not known any more
         }
         return Response::json(['student' => $f->students[$user]] + $f->show() + ['totals' => Counts::show($total), 'before' => $before, 'active_days' => $cells->activeDays($user),
             'play' => $play, 'subjects' => $subjects, 'strongest' => self::pick($skills, true), 'next_steps' => self::pick($skills, false), 'columns' => ['day', ...Counts::COLUMNS],
-            'skills' => $skills, 'days' => $days, 'games' => array_map(fn ($g) => array_diff_key($g, ['students' => 0]), ClassReports::games($db, $f))]);
+            'skills' => $skills, 'days' => $days, 'games' => array_map(fn ($g) => array_diff_key($g, ['students' => 0]), ClassReports::games($db, $f)), 'games_from' => $f->gamesFrom()]);
     }
 
     /** The single questions, newest first: what was asked, what the child chose, what was right. As long as they are kept. */

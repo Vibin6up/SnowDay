@@ -4,8 +4,8 @@ import { go } from "../state.js";
 import { Button, Icon, Pick, html, plural } from "../ui.js";
 import { query, turn, write } from "./address.js";
 import { Ball, BandLegend, Trend, useNote } from "./charts.js";
-import { BANDS, Frame, SUBJECT, TRENDS, bandWord, short, useReport } from "./data.js";
-import { About, Nothing } from "./index.js";
+import { BANDS, Frame, SUBJECT, TRENDS, bandWord, codeOf, short, useReport } from "./data.js";
+import { About, Nothing, TooFew } from "./index.js";
 import { Withheld } from "./overview.js";
 
 export function MapView(p) {
@@ -17,7 +17,7 @@ export function MapView(p) {
 function SafeMap({ a, o, clear }) {
   const of = useReport(a.cid, "skills" + query(a, o.today, { safe: true }));
   return html`<${Frame} of=${of} tall=${600} clear=${clear}>${(d) => { const rows = d.rows.filter((r) => Object.values(r.bands).some(Boolean)).sort((x, y) => y.bands.help - x.bands.help || y.bands.getting - x.bands.getting);
-    if (!rows.length) return html`<${Nothing} a=${a} o=${o} safe />`;
+    if (!rows.length) return d.withheld ? html`<${TooFew} o=${o} />` : html`<${Nothing} a=${a} o=${o} safe />`;
     return html`<${About} a=${a} o=${o} data=${d} /><section class="card rp-card"><h2>How well the class knows each skill</h2><p class="small">The number of students in each group.</p>
       <table class="rp-table rp-safemap"><thead><tr><th scope="col">Skill</th>${BANDS.map(([id, word]) => html`<th scope="col" key=${id}><${Ball} band=${id} /> ${word}</th>`)}</tr></thead>
         <tbody>${rows.map((r) => html`<tr key=${r.skill}><th scope="row">${r.name}<small>${SUBJECT[r.subject]}</small></th>${BANDS.map(([id]) => html`<td key=${id} class=${r.bands[id] ? "b-" + id : ""}>${r.bands[id] || html`<span class="soft">0</span>`}</td>`)}</tr>`)}</tbody></table>
@@ -41,7 +41,7 @@ function Grid({ a, o, d, levels }) {
     d.skills = [...d.skills].sort((x, y) => late(x) - late(y));
     return { rows: list, skills: [...d.skills.filter((s) => s.subject === "math"), ...d.skills.filter((s) => s.subject !== "math")] };
   }, [d]);
-  const by = skills.some((s) => s.skill === a.sort) || a.sort === "help" ? a.sort : "";
+  const by = a.sort === "help" ? "help" : (skills.find((s) => codeOf(o, s.skill) === a.sort) || { skill: "" }).skill;
   const sorted = !by ? rows : [...rows].sort((x, y) => (by === "help" ? y.help - x.help : rank(x.by[by] && x.by[by][0]) - rank(y.by[by] && y.by[by][0])) || x.name.localeCompare(y.name));
   if (!skills.length) return html`<${Nothing} a=${a} o=${o} />`;
   const math = skills.filter((s) => s.subject === "math").length;
@@ -50,7 +50,7 @@ function Grid({ a, o, d, levels }) {
     const cells = at.r.by[at.s.skill];
     note.show(at.td, html`<b>${at.r.name}</b><p>${at.s.name}</p>${!cells ? html`<p>Never practised</p>` : cells.map((c, i) => html`<div key=${i} class="rp-note-part">${cells.length > 1 && html`<p><b>${levels ? `Level ${c.level || "K"}` : i ? "At another question level" : "At the newest question level"}</b></p>`}
       <p><${Ball} band=${c.band} /> <b>${bandWord[c.band]}${c.score === null ? "" : `, ${c.score}`}</b></p><p>${plural(c.answers, "answer")} on ${plural(c.days, "day")}${c.last_day ? `, last on ${short(c.last_day)}` : ""}</p><p>In these dates: ${c.questions ? `${c.right_first} of ${c.questions} right first try` : "no questions"}</p><p>Trend: ${TRENDS[c.trend]}</p></div>`)}`); };
-  const open = (e) => { const at = cellAt(e); if (at && at.r.by[at.s.skill]) go(write({ ...a, view: "student", sid: at.r.id, sort: "", skills: [at.s.skill] }).slice(1)); };
+  const open = (e) => { const at = cellAt(e); if (at && at.r.by[at.s.skill]) go(write({ ...a, view: "student", sid: at.r.id, sort: "", skills: [codeOf(o, at.s.skill)] }).slice(1)); };
   // One stop for Tab; the arrow keys walk from cell to cell.
   const keys = (e) => {
     const at = cellAt(e); if (!at) return;
@@ -67,7 +67,7 @@ function Grid({ a, o, d, levels }) {
       <${BandLegend} none />
       <div class="rp-scroll rp-mapbox" ref=${box} onScroll=${note.hide}><table class="rp-map" aria-label="Mastery map" onPointerOver=${tell} onPointerLeave=${note.hide} onFocusIn=${tell} onFocusOut=${note.hide} onClick=${open} onKeyDown=${keys}>
         <thead><tr class="subj"><th class="stick" rowspan="2" scope="col">Student</th>${math > 0 && html`<th colspan=${math} scope="colgroup"><span>Math</span></th>`}${math < skills.length && html`<th colspan=${skills.length - math} scope="colgroup" class="ela"><span>ELA</span></th>`}</tr>
-          <tr>${skills.map((s, i) => html`<th scope="col" key=${s.skill} class=${"sk" + (i === math && math ? " ela" : "")} aria-sort=${by === s.skill ? "ascending" : null}><button type="button" title=${`${s.name}: sort by this skill`} aria-label=${`${s.name}: sort, weakest first`} onClick=${() => turn({ sort: by === s.skill ? "" : s.skill }, true)}><span>${s.name}</span></button></th>`)}</tr></thead>
+          <tr>${skills.map((s, i) => html`<th scope="col" key=${s.skill} class=${"sk" + (i === math && math ? " ela" : "")} aria-sort=${by === s.skill ? "ascending" : null}><button type="button" title=${`${s.name}: sort by this skill`} aria-label=${`${s.name}: sort, weakest first`} onClick=${() => turn({ sort: by === s.skill ? "" : codeOf(o, s.skill) }, true)}><span>${s.name}</span></button></th>`)}</tr></thead>
         <tbody>${sorted.map((r, y) => html`<tr key=${r.id}><th scope="row" class="stick"><a href=${write({ ...a, view: "student", sid: r.id, sort: "" })}>${r.name}</a></th>${skills.map((s, x) => { const c = (r.by[s.skill] || [])[0];
           return html`<td key=${s.skill} data-r=${y} data-c=${x} tabindex=${x || y ? -1 : 0} class=${(c ? "b-" + c.band : "none") + (x === math && math ? " ela" : "")} aria-label=${say(r, s)}>${c ? html`<${Ball} band=${c.band} s="13" />${c.score === null ? "" : c.score}${levels && html`<small>L${c.level || "K"}</small>`}` : "·"}</td>`; })}</tr>`)}</tbody>
         <tfoot><tr><th class="stick" scope="row">Need help</th>${skills.map((s, i) => { const n = rows.filter((r) => r.by[s.skill] && r.by[s.skill][0].band === "help").length; return html`<td key=${s.skill} class=${i === math && math ? "ela" : ""}>${n || html`<span class="soft">0</span>`}</td>`; })}</tr></tfoot></table></div>

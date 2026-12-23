@@ -266,12 +266,115 @@ same([null, true], [($x = $json('blizzard', 'summary', ['safe' => '1']))['by_lev
 same(array_fill(0, 8, 422), array_map(fn ($what) => $r->teacher->call('GET', "/teacher/classes/$b/reports/$what" . (str_contains($what, '?') ? '&' : '?') . 'safe=1')['status'],
     ['students', 'matrix', "students/$sid", 'daily?by=student', 'daily?by=level', 'skills?levels=2', "summary?students=$sid", 'export.csv?kind=students']), 'whatever is about one child or a level has no such form');
 
+// The rule of five holds for every figure, not only for lines. Checked against the totals themselves, whatever the filter.
+$rows = function (string $sql, array $v = []) use ($db): array {
+    $st = $db->prepare($sql);
+    $st->execute($v);
+    return $st->fetchAll(PDO::FETCH_ASSOC);
+};
+$today = (new DateTimeImmutable('now', new DateTimeZone(SEED_TZ)));
+$back = fn (int $n): string => $today->modify("-$n days")->format('Y-m-d');
+$numbers = 0;
+$leaks = [];
+$tooFew = 0;
+$recount = function (int $class, string $more, array $v) use ($rows): array {
+    $q = $rows("SELECT d.user_id, d.local_day, SUM(d.total) t FROM daily_skill_stats d JOIN skills k ON k.skill_key = d.skill_key
+        JOIN enrollments e ON e.user_id = d.user_id AND e.class_id = d.class_id AND e.status = 'active' WHERE d.class_id = ? AND d.total > 0 AND d.local_day BETWEEN ? AND ? $more GROUP BY 1, 2", [$class, ...$v]);
+    $days = [];
+    foreach ($q as $x) {
+        $days[$x['local_day']][$x['user_id']] = (int) $x['t'];
+    }
+    return $days;
+};
+foreach (['aurora', 'blizzard'] as $room) {
+    $class = $idOf($room);
+    $asks = [];
+    foreach ($rows('SELECT DISTINCT k.skill_id FROM daily_skill_stats d JOIN skills k ON k.skill_key = d.skill_key WHERE d.class_id = ?', [$class]) as $k) {
+        $asks[] = [['skills' => $k['skill_id'], 'from' => $back(55), 'to' => $back(0)], ' AND k.skill_id = ?', [$back(55), $back(0), $k['skill_id']]];
+    }
+    for ($d = 1; $d < 30; $d++) {
+        foreach (['', 'math', 'ela'] as $subject) {
+            $asks[] = [['from' => $back($d), 'to' => $back($d)] + ($subject === '' ? [] : ['subject' => $subject]), $subject === '' ? '' : ' AND k.subject = ?', [$back($d), $back($d), ...($subject === '' ? [] : [$subject])]];
+        }
+    }
+    foreach ($asks as $i => [$q, $more, $v]) {
+        $i % 20 === 0 && report_forget_limits($s);
+        $days = $recount($class, $more, $v);
+        $who = count(array_replace([], ...array_values($days)));
+        $x = $r->get($room, 'summary', $q + ['safe' => '1'])['json'];
+        $all1 = $r->get($room, 'daily', $q + ['safe' => '1', 'by' => 'all'])['json'];
+        $numbers++;
+        $tooFew += (int) ($who > 0 && $who < 5);
+        $hidden = $x['totals'] === null && $x['students_active'] === null && $x['days_active'] === null && $x['by_subject'] === [] && $x['by_game'] === [] && $all1['rows'] === [] && $x['few'];
+        if ($who > 0 && $who < 5 && !$hidden || $who >= 5 && ($x['few'] || $x['students_active'] !== $who)) {
+            $leaks[] = [$q, $who, $x['totals']];
+        }
+        // the time before, by itself
+        $n = (int) (new DateTimeImmutable($q['from']))->diff(new DateTimeImmutable($q['to']))->days + 1;
+        $old = $recount($class, $more, [(new DateTimeImmutable($q['from']))->modify("-$n days")->format('Y-m-d'), (new DateTimeImmutable($q['from']))->modify('-1 day')->format('Y-m-d'), ...array_slice($v, 2)]);
+        $whoOld = count(array_replace([], ...array_values($old)));
+        if ($whoOld > 0 && $whoOld < 5 && ($x['before'] !== null || !$x['few_before'])) {
+            $leaks[] = [$q, 'before', $whoOld];
+        }
+        foreach ($all1['rows'] as $row) {
+            $shown = [];
+            foreach ($row['cells'] as $c) {
+                $shown[] = $day = $all1['days'][$c[0]];
+                count($days[$day] ?? []) >= 5 || $leaks[] = [$q, $day, $c];
+            }
+            $left = array_diff_key($days, array_flip($shown));
+            $left && count(array_replace([], ...array_values($left))) < 5 && $leaks[] = [$q, 'total minus the days shown', array_keys($left)];
+        }
+    }
+}
+same([], array_slice($leaks, 0, 3), "$numbers filters and single days, $tooFew of them about one to four children: no total, no day, no time before of fewer than five");
+ok($tooFew > 5, 'and there were such cases to find');
+report_forget_limits($s);
+$edge = $r->kid(3);
+$sat = $s->row("SELECT MAX(local_day) d FROM answer_events a JOIN answer_details x ON x.answer_id = a.id WHERE a.user_id = ? AND x.question_text LIKE 'Midnight 00:10%'", [$edge['id']])['d'];
+$month = $r->get('aurora', 'daily', ['by' => 'all', 'safe' => '1', 'from' => $back(20), 'to' => $back(0)])['json'];
+ok(!in_array($sat, $month['days'], true) && $month['withheld_days'] >= 2, "a day on which one child played alone ($sat) is not there, nor can it be worked out: {$month['withheld_days']} days are left out", $month['days']);
+$level = '/"[me]\d_\w+"|"level":\d|level_name":"/';
+foreach (['summary', 'summary?skills=e2_contractions,m5_volume', 'daily?by=all&skills=e2_contractions', 'daily?by=skill', 'skills', 'skills?game=sled'] as $what) {
+    $got = $r->teacher->call('GET', "/teacher/classes/$b/reports/$what" . (str_contains($what, '?') ? '&' : '?') . "safe=1&from=$from")['text'];
+    ok(!preg_match($level, $got, $m), "$what: no skill id, which would begin with its level", $m);
+}
+$codes = array_map(Filters::code(...), array_keys(SnowDay\Settings\SkillList::all()));
+ok(count(array_unique($codes)) === count($codes) && !array_filter($codes, fn ($c) => isset(SnowDay\Settings\SkillList::all()[$c])), count($codes) . ' skills, as many different codes');
+same($json('blizzard', 'summary', ['skills' => 'm5_volume,e2_contractions'])['totals'], $json('blizzard', 'summary', ['skills' => Filters::code('m5_volume') . ',' . Filters::code('e2_contractions')])['totals'], 'a skill may be asked for by its code');
+
+echo "- the edge of a school day\n";
+foreach (['23:50' => [(new DateTimeImmutable($sat))->modify('-1 day')->format('Y-m-d'), $sat], '00:10' => [$sat, $sat]] as $time => [$day, $utc]) {
+    $a = $s->row("SELECT a.occurred_at, a.local_day FROM answer_events a JOIN answer_details x ON x.answer_id = a.id WHERE a.user_id = ? AND x.question_text LIKE 'Midnight $time%'", [$edge['id']]);
+    same([$utc, $day], [substr($a['occurred_at'], 0, 10), $a['local_day']], "an answer at $time in the class: $utc in UTC, the school day $day");
+    $list = $r->get('aurora', "students/{$edge['public_id']}/answers", ['from' => $day, 'to' => $day, 'limit' => 100])['json']['answers'];
+    same(1, count(array_filter($list, fn ($x) => str_starts_with((string) $x['question'], "Midnight $time"))), "and the report of $day alone has it");
+}
+same(1, $r->get('aurora', 'summary', ['from' => $sat, 'to' => $sat])['json']['totals']['questions'], 'on the Saturday it is the only question, so the one before midnight is not in it');
+
+echo "- by game, with a filter: only as far back as single answers are kept, and the reply says so\n";
+$raw = $back(89);
+$x = $r->get('blizzard', 'summary', ['subject' => 'math', 'from' => $back(179)])['json'];
+same([$back(179), $raw], [$x['range']['from'], $x['by_game_from']], 'the totals reach back 180 days, the games 90, and both are said');
+same([$back(179), $back(179)], array_values(array_intersect_key($r->get('blizzard', 'summary', ['from' => $back(179)])['json'], ['by_game_from' => 0]) + ['f' => $back(179)]), 'without such a filter the games reach as far as the rest');
+$x = $r->get('blizzard', 'daily', ['by' => 'game', 'subject' => 'math', 'from' => $back(179)])['json']['range'];
+same([$raw, $back(179)], [$x['from'], $x['asked_from']], 'day by day: the range is the one that is covered');
+same(null, $r->get('blizzard', 'summary', ['subject' => 'math', 'from' => $back(179), 'to' => $back(120)])['json']['by_game_from'], 'all of it too old: null');
+same(422, $r->get('blizzard', 'daily', ['by' => 'game', 'subject' => 'math', 'from' => $back(179), 'to' => $back(120)])['status'], 'and day by day it is refused');
+same($raw, $r->get('blizzard', "students/$sid", ['subject' => 'ela', 'from' => $back(179)])['json']['games_from'], 'the same for one student');
+same(null, $r->get('blizzard', 'summary', ['from' => $back(80)])['json']['before']['no_answer'], 'skipped questions of a time before that is not whole: null');
+$s->run("UPDATE users SET status = 'deleted' WHERE id = ?", [$kid['id']]);
+same([404, false], [$r->get('blizzard', "students/$sid")['status'] === 200 ? 200 : 404, in_array($sid, array_column($r->get('blizzard', 'options')['json']['students'], 'id'), true)], 'an account marked as deleted is in no report');
+$s->run("UPDATE users SET status = 'active' WHERE id = ?", [$kid['id']]);
+report_forget_limits($s);
+
 echo "- the queries use their keys\n";
 $app = sync_app($s);
 $make = fn (array $q): Filters => Filters::read(new Call($app, new Request('GET', '/x', [], $q + ['from' => (new DateTimeImmutable('now', new DateTimeZone(SEED_TZ)))->modify('-89 days')->format('Y-m-d')]), [], [],
     new Caller('staff', 1, 1, 'teacher', 'approved'), ['id' => $idOf('blizzard'), 'tz' => SEED_TZ], null));
 $f = $make([]);
 $sled = $make(['game' => 'sled']);
+$mathDays = $make(['subject' => 'math', 'from' => $back(9)]);       // ten days: about the share one class has of a real table
 $kids = array_keys($f->students);
 $db->query('ANALYZE TABLE answer_events, daily_skill_stats, daily_student_stats, daily_game_stats')->fetchAll();
 $heavy = [
@@ -280,6 +383,7 @@ $heavy = [
     'games of the children' => [Source::gameTotalsSql($f), [...$kids, $f->from, $f->to, $f->classId], 'daily_game_stats', ['PRIMARY', 'ix_dgs_class']],
     'questions without an answer' => [Source::missedSql($f), [$f->classId, $f->from, $f->to, ...$kids], 'a', ['ix_ans_missed']],
     'one game' => [Source::gameSql($sled), [$f->classId, 'sled', $sled->from, $sled->to, ...$kids], 'a', ['ix_ans_class_game']],
+    'by game, a part of the questions' => [Source::gamePartsSql($mathDays), [$mathDays->classId, $mathDays->from, $mathDays->to, ...$kids, ...$mathDays->skillKeys], 'a', ['ix_ans_class_day', 'ix_ans_class_game', 'ix_ans_missed']],
     'single answers of a child' => [Source::answersSql($f, false), [(int) $kid['id'], $f->classId, $f->from, $f->to, 51], 'a', ['uq_ans_eid']],
 ];
 foreach ($heavy as $name => [$sql, $values, $table, $keys]) {

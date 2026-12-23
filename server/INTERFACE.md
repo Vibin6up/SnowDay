@@ -895,14 +895,14 @@ What the numbers mean, in words for a teacher: `server/REPORTS.md`. An example r
 | Call | Beside the filters | What comes back |
 |---|---|---|
 | `/options` | | What the filter bar offers: `today`, `first_day` with anything in it (or null), `answers_from`, `subjects`, `skills` with their `levels` and standard codes, `levels`, `games`, `students` (id, name), and the numbers of the `rules` |
-| `/summary` | `safe` | `totals`; `before`: the same for the equally long time just before, with its own `students_active`; `students`, `students_active`, `days_active`; `play` (games, seconds); `by_subject`, `by_level`, `by_game` |
+| `/summary` | `safe` | `totals`; `before`: the same for the equally long time just before, with its own `students_active` (`no_answer` null when that time is not whole); `students`, `students_active`, `days_active`; `play` (games, seconds); `by_subject`, `by_level`, `by_game`, `by_game_from`; `few`, `few_before` (see `safe`) |
 | `/daily` | `by`, `safe` | By day beside the total. `by`: `all` (default), `student`, `subject`, `skill`, `level`, `game`. A row has its name, `students`, `total`, and `cells`: `[place in "days", questions, right_first, right_second, wrong, rushed, no_answer]` in the order of `columns`. By student: paged, everybody is in it |
 | `/skills` | `safe` | A row for each skill and level: counts, `students`, `bands` and `trends` (how many students in each), `trend` of the class |
 | `/students` | paged | A row for each student: counts, `active_days`, `last_day`, `bands` (how many skills in each), and `math` and `ela` with the `level` they work at and the trend there |
 | `/matrix` | paged | The mastery map: `skills` across; `rows` of students with `cells` `{skill, level, questions, right_first, first_try, band, score, answers, days, last_day, trend}`. A skill at two levels is two cells. No cell = never practised |
 | `/students/{sid}` | | One student: `totals`, `before`, `active_days`, `play` (games, seconds, coins), `subjects` with every level worked at and when, `strongest` and `next_steps` (three skills at most), `skills` with mastery, trend and `days` (cells as in `/daily`, with the date itself), `days`, `games` |
 | `/students/{sid}/answers` | `limit` 1 to 100 (50), `after` | The single questions, newest first: `question`, `choices`, `picked`, `second_picked`, `right_answer`, `result` (`right_first`, `right_second`, `wrong`, `no_answer`), `rushed`, `counts` (false: in no total), `hints`, `whiteboard`, `game`... `next`: send it as `after`; null = the end |
-| `/export.csv` | `kind`, `safe` | A CSV file. `kind`: `students`, `student_skills`, `student_days` (day by skill), `class_skills`, `class_days`. `safe` for the last two. 30 an hour; the log notes each. A plain link works: `<a href download>` |
+| `/export.csv` | `kind`, `safe` | A CSV file, made on disk and sent whole, so a year of a full class fits a host with 128 MB. `kind`: `students`, `student_skills`, `student_days` (day by skill), `class_skills`, `class_days`. `safe` for the last two. 30 an hour; the log notes each. A plain link works: `<a href download>` |
 
 **Filters**, the same for all, all optional: `from`, `to` (`2027-01-15`; default the last 14 days, a year at most; a day to come becomes today), `students` (ids, with commas), `subject` (`math`, `ela`), `skills` (ids), `levels`
 (`K,1,2`; `0` is K too), `game`. 60 ids at most in one list. `limit` (1 to 100, default 60) and `offset` where it says "paged"; `next` is the next offset or null. A filter that is unknown or wrong: `422 invalid`, `fields` names it.
@@ -914,11 +914,15 @@ Every reply repeats them: `range` `{from, to, asked_from, today, no_answer_from}
 - **Trend** is `{trend, before, now}`: `improving`, `steady`, `slipping`, `not_enough`; the two percentages of the halves, or null.
 - **Levels** are numbers, 0 is K: show `level_name`. The list may grow; read it from `/options`.
 - **One game** (`game=`): from the single answers, so 90 days back at most (`range.from` is then later than `asked_from`; show that). No mastery and no trend (null), `before` is null when its time is not whole, and `/matrix` refuses it.
+  **"By game" with a filter on skills, subject or level** is from single answers as well: `by_game_from` (one student: `games_from`) is the first day it knows, null when all of it is too old; `/daily?by=game` then says
+  so in `range.from`, and refuses dates that are all too old. Print it when it is later than `range.from`.
   `by=game` with no filter on skills, subject or levels knows questions and right first tries only: the other cells are null. With such a filter `by_game` goes 90 days back at most and has no `plays`.
 - `play` is null with a filter on subject, skills, levels or game: time in games belongs to a whole day.
 - `no_answer` is known from `range.no_answer_from` on. When that is later than `from`, say so.
 - **Days without anything are not in `days`.** Leave a gap; do not draw a zero.
-- **`safe=1`: the form for a projector.** No student, no level (`by_level` null), no standard code, and no line or day-cell with fewer than 5 students; `withheld` says how many lines are missing. Everything else about reports is for the teacher's own screen: with "Hide names"
+- **A skill** has an `id` (`skill`) and a `code` (8 letters, `/options` gives both). `skills=` takes either. Put only the code into an address: an id begins with its level (D73).
+- **`safe=1`: the form for a projector.** No student, no level (`by_level` null), no standard code, the code in place of a skill's id, and **no number about fewer than 5 students** with a counted question. Lines: `withheld` says how many are
+  missing; days: `withheld_days`; `/summary` as a whole: `few` true, and `totals`, `students_active`, `days_active`, `play` null, the lists empty; the time before: `few_before` true and `before` null. Everything else about reports is for the teacher's own screen: with "Hide names"
   or "Show big" on, ask with `safe=1`. A call without that form answers `422`.
 - **Who is in it:** students active in the class now, with what they did while in this class (`REPORTS.md`). A student who left: `409 not_in_class`; in the filter `students`: `422`, in the same words as an id that never was. An archived class: `409 class_archived`.
 - `429 slow_down` after 90 reports in a minute. Wait until the teacher stops moving a filter before you ask.

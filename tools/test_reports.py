@@ -4,8 +4,8 @@
 Usage:  export SNOWDAY_DEV_NAME=p-26
         python3 server/dev.py up && python3 server/dev.py seed && python3 server/dev.py seed-reports
         python3 tools/test_reports.py              all checks, screenshots in shots/review/P-26/
-        python3 tools/test_reports.py views map    only these parts (views filters few map safe student paper files roles refused keys sizes)
-        python3 tools/test_reports.py owner        the eight pictures for the owner, in shots/review/reports-for-owner/
+        python3 tools/test_reports.py views map    only these parts (views filters few games map safe student paper files roles refused keys sizes)
+        python3 tools/test_reports.py owner        the ten pictures for the owner, in shots/review/reports-for-owner/
         python3 server/dev.py down
 
 It uses the page driver of tools/test_teach.py and its made-up accounts (seed-p12-...), which it removes. The two report classes are
@@ -106,6 +106,14 @@ def filters():
         p.pick("Subject", "ELA"); time.sleep(.9); p.wait(READY); moves = set(p.ev("__moves")); ok(moves == {a[0]} or max(moves) - min(moves) <= 24 and -1 not in moves, f"new numbers come without a jump (tiles at {sorted(moves)})")
         fine(p, "filters", ("422",))
 
+def games():
+    print("\n== by game, further back than single answers are kept ==")
+    with start() as p:
+        t = get("options")["today"]; since = get("options")["answers_from"]; opened(p, f"class?from={T_plus(t, -170)}&to={t}&subject=math"); note = p.ev("[...document.querySelectorAll('.rp-since')].map(e=>e.innerText).join(' ')")
+        ok("90 days only" in note and str(int(since[8:])) + ", " + since[:4] in note, f"the page says where “By game” begins: {note}")
+        p.pick("Show the days", "By game"); time.sleep(.8); p.wait(READY); ok(p.ev("document.querySelectorAll('.rp-since').length") == 2, "the days by game say it too")
+        opened(p, f"class?from={T_plus(t, -170)}&to={t}"); ok(not p.ev("!!document.querySelector('.rp-since')"), "without a filter there is nothing to say"); fine(p, "by game")
+
 def few():
     print("\n== not enough answers yet ==")
     one = next(s for s in get("options", small)["students"] if s["name"].startswith("Badger"))
@@ -160,6 +168,24 @@ def safe():
         ok(p.ev("document.querySelector('.reports').classList.contains('safe')&&!!document.querySelector('.rp-safemap')"), "“Hide names” is on: the projector view is on by itself"); t = p.ev("document.querySelector('.reports').innerText"); ok(not any(n in t for n in names) and "rest meanwhile" in t, "no names, and the filters for students and levels rest")
         opened(p, f"student/{kids['Acorn S.']}", wait="document.body.innerText.includes('For your own screen only')"); ok(not any(n in p.ev("document.querySelector('.reports').innerText") for n in names), "a student's own report stays closed too"); p.press("Show names"); time.sleep(.6); p.wait(READY); ok("Acorn S. answered" in report(p), "until names are shown again")
         fine(p, "projector view")
+        # what only one child has done: no number of it, on any view, and nothing in the page or its address that says a level
+        lone = next(k for k in get("options", small)["skills"] if k["skill"] == "e0_letters"); acorn = next(s for s in get("options", small)["students"] if s["name"] == "Acorn R.")
+        hints = lambda: re.findall(r"\b[me]\d_\w+|levels=|students=\w+|" + acorn["id"], p.ev("document.documentElement.outerHTML+location.href"))
+        for v in ("class", "skills", "map"):
+            opened(p, f"{v}?days=90&skills=e0_letters&big=1", small); t = report(p); ok("Too few students to show on the board" in t and not p.ev("document.querySelectorAll('.rp-tiles,.rp-chart,.rp-table').length"), f"{v}, a skill only one student has: “Too few students to show on the board”, and no number")
+            ok(not hints() and lone["code"] in at(p), f"{v}: the address and the page have the skill's code, no id {hints()[:3] or ''}")
+        opened(p, f"class?days=90&levels=K&students={acorn['id']}", small); ok("levels=K" in at(p) and acorn["id"] in at(p), "a student and a level picked"); p.press("Projector view"); time.sleep(.7); p.wait(READY); ok(not hints() and "rest meanwhile" in report(p), f"projector view: neither is in the address or the page {hints()[:3] or ''}")
+        p.press("Mastery map"); time.sleep(.6); p.wait(READY); ok(not hints(), "nor after going to another view"); p.press("Projector view"); time.sleep(.7); p.wait(READY); ok("levels=K" in at(p) and acorn["id"] in at(p) and "Acorn R." in report(p), "they come back when it is turned off")
+        opened(p, f"student/{acorn['id']}?days=90", small); ok("Level K" in report(p) or "level K" in report(p), "that student's own report says level K"); p.press("Hide names"); time.sleep(.7); p.wait(READY); ok(not hints() and "about one student" in report(p), "names hidden: the student's id is gone from the address"); p.press("Show names", 0) if p.ev("[...document.querySelectorAll('.reports button')].some(b=>b.textContent.includes('Show names'))") else None; time.sleep(.7); p.wait(READY); ok("Acorn R. answered" in report(p), "and back")
+        fine(p, "too few students")
+    # After signing out nothing of the reports is left in the page's memory. In a page of its own, counted only at the end: what the driver has
+    # pressed or counted it holds on to, and that would be found again.
+    with start() as p:
+        for v in (f"student/{acorn['id']}", "class?days=90", "map", "map?big=1", "students", "skills"): opened(p, v, small)
+        p.press("Your account"); p.press("Sign out"); p.wait("document.querySelector('.test-in')"); time.sleep(1)
+        proto = p.cdp("Runtime.evaluate", {"expression": "Object.prototype"})["result"]["objectId"]; objs = p.cdp("Runtime.queryObjects", {"prototypeObjectId": proto})["objects"]["objectId"]
+        left = p.cdp("Runtime.callFunctionOn", {"objectId": objs, "returnByValue": True, "functionDeclaration": "function(){var n=0;for(var i=0;i<this.length;i++){try{if(/^[A-Z][a-z]+ R\\.$/.test(this[i].name))n++}catch(e){}}return n}"})["result"]["value"]
+        ok(left == 0, f"after signing out no student is left in the page's memory ({left})")
 
 def student():
     print("\n== one student ==")
@@ -248,7 +274,7 @@ def sizes():
                 a, z = sum(map(len, raw)), sum(len(gzip.compress(r)) for r in raw); ok(z < 45000, f"the reports, fetched when they are opened: {len(files)} files, {a:,} bytes raw, {z:,} gzip")
 
 def owner():
-    print("\n== eight pictures for the owner ==")
+    print("\n== ten pictures for the owner ==")
     os.makedirs(OWNER, exist_ok=True); f = lambda n: os.path.join(OWNER, n)
     with start() as p:
         opened(p); time.sleep(.6); picture(p, f("1-class-overview.png"), True)
@@ -260,9 +286,12 @@ def owner():
         opened(p); time.sleep(.6); open(os.path.join(OUT, "owner.pdf"), "wb").write(paper_of(p))
     subprocess.run(["pdftoppm", "-r", "90", "-png", "-f", "1", "-l", "1", "-singlefile", os.path.join(OUT, "owner.pdf"), f("7-print-preview")], check=True)
     with start(390, 844) as p: opened(p); time.sleep(.6); picture(p, f("8-phone.png"), True)
-    ok(len([x for x in os.listdir(OWNER) if x.endswith(".png")]) == 8, "eight pictures in " + OWNER)
+    with start() as p:
+        opened(p, "class?days=90&skills=e0_letters&big=1", small); picture(p, f("9-too-few-students.png"))
+        kid = next(s["id"] for s in get("options", small)["students"] if s["name"] == "Acorn R."); opened(p, f"student/{kid}", small); p.wait("document.querySelectorAll('.rp-answers li').length>5"); picture(p, f("10-student-on-level-K.png"), True, 4200)
+    ok(len([x for x in os.listdir(OWNER) if x.endswith(".png")]) == 10, "ten pictures in " + OWNER)
 
-PARTS = dict(views=views, filters=filters, few=few, map=mastery_map, safe=safe, student=student, paper=paper, files=files, roles=roles, refused=refused, keys=keys, sizes=sizes)
+PARTS = dict(views=views, filters=filters, few=few, games=games, map=mastery_map, safe=safe, student=student, paper=paper, files=files, roles=roles, refused=refused, keys=keys, sizes=sizes)
 def main():
     global api, room, small
     want = sys.argv[1:] or list(PARTS); every = dict(PARTS, owner=owner)

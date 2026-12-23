@@ -103,7 +103,10 @@ final class Filters
             $f->skillRows[(int) $s['skill_key']] = ['id' => $s['skill_id'], 'subject' => $s['subject'], 'name' => $s['name'], 'strand' => $s['strand']];
         }
         $keyOf = array_flip(array_column(array_map(fn ($k, $s) => [$k, $s['id']], array_keys($f->skillRows), $f->skillRows), 1, 0));
-        $f->skills = $list('skills');
+        // A skill may be named by its id or by its code (code()).
+        $ids = array_values(array_unique([...array_keys(SkillList::all()), ...array_column($f->skillRows, 'id')]));
+        $byCode = array_combine(array_map(self::code(...), $ids), $ids);
+        $f->skills = array_values(array_unique(array_map(fn ($x) => $byCode[$x] ?? $x, $list('skills'))));
         foreach ($f->skills as $id) {
             isset($keyOf[$id]) || isset(SkillList::all()[$id]) || $bad->problem('skills', 'One of these is not a skill of the game.');
         }
@@ -118,8 +121,7 @@ final class Filters
         $game = $text('game');
         if ($game !== '') {
             isset(ClassReports::gameNames()[$game]) ? $f->game = $game : $bad->problem('game', 'This is not a game of Snow Day.');
-            $f->from = max($f->from, $f->rawFrom);
-            $f->to >= $f->from || $bad->problem('to', 'Answers by game are kept ' . self::RAW_DAYS . ' days. Pick later days.');
+            $f->fromAnswers($bad);
         }
 
         // ---- children
@@ -128,7 +130,7 @@ final class Filters
             throw ClassError::of('class_archived');      // its children are nobody's here until it is restored
         }
         foreach ($db->all("SELECT u.id, u.public_id, u.display_name FROM enrollments e JOIN users u ON u.id = e.user_id
-            WHERE e.class_id = ? AND e.status = 'active' AND u.role = 'student' ORDER BY u.display_name, u.id", [$f->classId]) as $u) {
+            WHERE e.class_id = ? AND e.status = 'active' AND u.role = 'student' AND u.status <> 'deleted' ORDER BY u.display_name, u.id", [$f->classId]) as $u) {
             $f->students[(int) $u['id']] = ['id' => $u['public_id'], 'name' => $u['display_name']];
         }
         $ids = $list('students');
@@ -188,8 +190,30 @@ final class Filters
         return ['range' => ['from' => $this->from, 'to' => $this->to, 'asked_from' => $this->asked, 'today' => $this->today,
                 // Before this day nobody knows how many questions were left without an answer.
                 'no_answer_from' => max($this->from, $this->rawFrom)],
-            'filters' => ['subject' => $this->subject, 'skills' => $this->skills, 'levels' => $this->levels, 'game' => $this->game,
+            'filters' => ['subject' => $this->subject, 'skills' => $this->safe ? array_map(self::code(...), $this->skills) : $this->skills, 'levels' => $this->levels, 'game' => $this->game,
                 'students' => $this->picked ? array_column($this->students, 'id') : [], 'safe' => $this->safe]];
+    }
+
+    /**
+     * What stands for a skill wherever a class may see it: in a reply for the big screen, and in the page's address. An id begins with
+     * its subject and grade ("e0_letters"); this says nothing. Like the codes of the settings (D73), but for the skill at every level.
+     */
+    public static function code(string $id): string
+    {
+        return hash('fnv1a32', "report:$id");
+    }
+
+    /** From this day on single answers must do for this report: with $game, or "by game" of a part of the questions. */
+    public function fromAnswers(Fields $bad): void
+    {
+        $this->from = max($this->from, $this->rawFrom);
+        $this->to >= $this->from || $bad->problem('to', 'Answers by game are kept ' . self::RAW_DAYS . ' days. Pick later days.');
+    }
+
+    /** The first day the lines "by game" know, or null when the range is older than all of it. */
+    public function gamesFrom(): ?string
+    {
+        return !$this->narrows() ? $this->from : ($this->to < $this->rawFrom ? null : max($this->from, $this->rawFrom));
     }
 
     public static function levelName(int $level): string
@@ -201,7 +225,7 @@ final class Filters
     public function skill(int $key, ?int $level = null): array
     {
         $s = $this->skillRows[$key] ?? ['id' => 'unknown', 'subject' => 'math', 'name' => 'Unknown skill', 'strand' => null];
-        return ['skill' => $s['id'], 'name' => $s['name'], 'subject' => $s['subject'], 'strand' => $s['strand']]
+        return ['skill' => $this->safe ? self::code($s['id']) : $s['id'], 'name' => $s['name'], 'subject' => $s['subject'], 'strand' => $s['strand']]
             + ($level === null ? [] : ['level' => $level, 'level_name' => self::levelName($level), 'standard_code' => SkillList::all()[$s['id']]['codes'][$level] ?? null]);
     }
 }

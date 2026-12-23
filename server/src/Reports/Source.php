@@ -79,11 +79,16 @@ final class Source
         if ($f->skillKeys === null && !$f->levels) {
             yield from self::stream($db, self::gameTotalsSql($f), [...self::values($f, $f->from, $f->to), ...($f->game === null ? [] : [$f->game])]);
         } elseif ($f->to >= $f->rawFrom) {
-            $values = [$f->classId, max($f->from, $f->rawFrom), $f->to, ...self::picks($f), ...($f->game === null ? [] : [$f->game])];
-            yield from self::stream($db, 'SELECT a.user_id, a.local_day, a.game_id, COUNT(*), SUM(a.correct_first), -1, -1 FROM answer_events a
-                WHERE a.class_id = ? AND a.local_day BETWEEN ? AND ? AND a.user_id IN (' . self::marks($f->students) . ')' . self::narrow($f) . ($f->game === null ? '' : ' AND a.game_id = ?')
-                . ' AND a.rushed = 0 AND ' . self::COUNTED . ' GROUP BY a.user_id, a.local_day, a.game_id LIMIT ' . (self::MOST_ROWS + 1), $values, true);
+            yield from self::stream($db, self::gamePartsSql($f), [$f->classId, max($f->from, $f->rawFrom), $f->to, ...self::picks($f), ...($f->game === null ? [] : [$f->game])], true);
         }
+    }
+
+    /** The games of a part of the questions: from the answers themselves. ix_ans_class_day. */
+    public static function gamePartsSql(Filters $f): string
+    {
+        return 'SELECT a.user_id, a.local_day, a.game_id, COUNT(*), SUM(a.correct_first), -1, -1 FROM answer_events a
+            WHERE a.class_id = ? AND a.local_day BETWEEN ? AND ? AND a.user_id IN (' . self::marks($f->students) . ')' . self::narrow($f) . ($f->game === null ? '' : ' AND a.game_id = ?')
+            . ' AND a.rushed = 0 AND ' . self::COUNTED . ' GROUP BY a.user_id, a.local_day, a.game_id LIMIT ' . (self::MOST_ROWS + 1);
     }
 
     /** The primary key of daily_game_stats. */

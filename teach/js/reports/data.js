@@ -1,6 +1,6 @@
 /* Getting reports and saying what is in them. Numbers come from the server as they are shown: a page never works out a percentage. */
 import { useEffect, useRef, useState } from "../vendor/hooks.js";
-import { S, api, sayError, waitWords } from "../state.js";
+import { api, sayError, waitWords } from "../state.js";
 import { ApiError } from "../backend.js";
 import { Button, Icon, html } from "../ui.js";
 import { plusDays } from "./address.js";
@@ -114,7 +114,8 @@ export const bandWord = Object.fromEntries(BANDS);
 export const TRENDS = { improving: "Improving", steady: "Steady", slipping: "Slipping", not_enough: "Not enough answers yet" };
 /** First try in words: the percentage from the server, or the counts when it gives none. */
 export const firstTry = (r) => (r.first_try !== null ? `${r.first_try}%` : r.questions ? `${r.right_first} of ${r.questions}` : "–");
-export const safeNow = (a) => S.hide || a.big;
+/** The code of a skill for the address; what is no skill of the list stays as it is. */
+export const codeOf = (o, id) => { const k = id && o && o.skills.find((x) => x.skill === id); return k ? k.code : id; };
 /** Marks the skills that stand in a list twice, once for each question level. Which level is said only when `levels` is on. */
 export function levelNotes(rows, levels) {
   const n = new Map(), seen = new Map();

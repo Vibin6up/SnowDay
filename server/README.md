@@ -105,8 +105,8 @@ Its daily totals are not seeded: they must come from the same code that will mak
 
 **Two classes for the report pages:** `python3 server/dev.py seed-reports`, after `seed`, adds Aurora Room (grade 3) and Blizzard Room (grade 5) with 25 children
 each, 8 weeks of play and their totals. Run it again to bring the dates up to today, or with `--remove` to take them out. Sign in as
-`seed-report-teacher`. To look at: `seed-report-001` (Acorn R., on the level K in ELA, once the database has that level), `-002` (Badger R., has barely
-played), `-026` (Acorn S., a fifth grader on grade 2 ELA, improving), `-027` (Badger S., slipping in math), `-028` (Birch S., came from the other
+`seed-report-teacher`. To look at: `seed-report-001` (Acorn R., on the level K in ELA), `-002` (Badger R., has barely
+played), `-003` (Birch R., has an answer ten minutes before and one ten after midnight), `-026` (Acorn S., a fifth grader on grade 2 ELA, improving), `-027` (Badger S., slipping in math), `-028` (Birch S., came from the other
 class half way), `-029` (Bramble S., moved up a level in math). What is in it: `server/seed/reports.php`.
 
 ## The schema, and the guards step

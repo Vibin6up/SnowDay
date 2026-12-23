@@ -62,8 +62,8 @@ function Several({ label, any, one, many, name, groups, value, find }) {
 }
 
 export function FilterBar({ a, options, safe }) {
-  const skills = options.skills.filter((k) => !a.subject || k.subject === a.subject), strands = (subject) => { const by = new Map(); for (const k of skills) if (k.subject === subject) { const t = `${SUBJECT[subject]}: ${k.strand || "Other"}`; by.set(t, [...(by.get(t) || []), [k.skill, k.name]]); } return [...by]; };
-  const setSubject = (subject) => turn({ subject, skills: a.skills.filter((id) => { const k = options.skills.find((x) => x.skill === id); return k && (!subject || k.subject === subject); }) });
+  const skills = options.skills.filter((k) => !a.subject || k.subject === a.subject), strands = (subject) => { const by = new Map(); for (const k of skills) if (k.subject === subject) { const t = `${SUBJECT[subject]}: ${k.strand || "Other"}`; by.set(t, [...(by.get(t) || []), [k.code, k.name]]); } return [...by]; };
+  const setSubject = (subject) => turn({ subject, skills: a.skills.filter((id) => { const k = options.skills.find((x) => x.code === id); return k && (!subject || k.subject === subject); }) });
   const one = a.view === "student";
   return html`<div class="rp-filters" role="group" aria-label="Filters"><${Dates} a=${a} options=${options} />
     <${Pick} cls="rp-subject" label="Subject" value=${a.subject} onPick=${setSubject} options=${[["", "All"], ["math", "Math"], ["ela", "ELA"]]} />
@@ -78,7 +78,7 @@ export function FilterBar({ a, options, safe }) {
 export function inWords(a, options, { safe, levels }) {
   const name = (list, key, id) => (list.find((x) => x[key] === id) || {}).name || id, out = [];
   if (a.subject) out.push(`Subject: ${SUBJECT[a.subject]}`);
-  if (a.skills.length) out.push(`Skills: ${a.skills.map((id) => name(options.skills, "skill", id)).join(", ")}`);
+  if (a.skills.length) out.push(`Skills: ${a.skills.map((id) => name(options.skills, "code", id)).join(", ")}`);
   if (a.game) out.push(`Game: ${name(options.games, "game", a.game)}`);
   if (!safe && a.levels.length) out.push(levels ? `Question level: ${a.levels.join(", ")}` : plural(a.levels.length, "question level") + " chosen");
   if (!safe && a.view !== "student" && a.students.length) out.push(`Students: ${a.students.map((id) => name(options.students, "id", id)).join(", ")}`);

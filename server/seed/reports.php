@@ -6,6 +6,7 @@
    The children to look at:
      -001 Acorn     Aurora    ELA on the level K, math on 1
      -002 Badger    Aurora    has barely played: six questions on two days
+     -003 Birch     Aurora    has two answers at the edge of a day, ten minutes before and ten after midnight in the class
      -026 Acorn     Blizzard  a fifth grader on grade 2 ELA, far below and clearly improving
      -027 Badger    Blizzard  slipping in math since four weeks ago
      -028 Birch     Blizzard  came from Aurora Room four weeks ago: Blizzard's teacher page must not know what was before
@@ -18,7 +19,7 @@ require_once __DIR__ . '/school.php';
 require_once __DIR__ . '/../src/autoload.php';
 
 use SnowDay\Settings\SkillList;
-use SnowDay\Sync\Mastery;
+use SnowDay\Sync\{Clock, Mastery};
 
 const SEED_REPORT_LIKE = 'seed-report-%';
 const SEED_REPORT_WEEKS = 8;
@@ -156,6 +157,7 @@ function seed_reports(PDO $pdo, DateTimeImmutable $now, int $seed = 1225): array
                         'ended_at' => $gone ? $sql($half) : null, 'end_reason' => $gone ? 'moved' : null]]);
                 }
             }
+            $n === 3 && $edge = $user;
             $insert('wallets', [['user_id' => $user, 'balance' => 0, 'updated_at' => $sql($now)]]);
             $own && $insert('student_settings', [['class_id' => $rooms[$room]['id'], 'user_id' => $user, ...$own, 'updated_by' => $teacher, 'updated_at' => $sql($first)]]);
 
@@ -202,6 +204,21 @@ function seed_reports(PDO $pdo, DateTimeImmutable $now, int $seed = 1225): array
                         'duration_s' => $t->getTimestamp() - $at->getTimestamp(), 'right_first' => $ok1, 'total_q' => $total, 'coins' => 10 + 2 * $ok1];
                 }
             }
+        }
+        // Two answers at the edge of a school day: ten minutes before midnight in the class, when it is tomorrow already in UTC, and ten
+        // minutes after. Their day comes from the server's own clock rule, not from here. All dice are thrown by now: nothing else moves.
+        // It is the last Friday and the Saturday after it, on which nobody else plays: also a day with one child alone.
+        $friday = array_values(array_filter($days, fn ($d) => $d->format('N') === '5' && $d->modify('+1 day') < $today));
+        $friday = $friday[count($friday) - 1];
+        foreach (['23:50' => $friday, '00:10' => $friday->modify('+1 day')] as $time => $day) {
+            $at = new DateTimeImmutable($day->format('Y-m-d') . " $time", $tz);
+            $id = 'm3_mult';
+            $eid = $uuid($at);
+            $answers[] = ['user_id' => $edge, 'eid' => $eid, 'class_id' => $rooms[0]['id'], 'occurred_at' => $sql($at), 'local_day' => Clock::day($at->getTimestamp() * 1000, SEED_TZ), 'skill_key' => $keyOf[$id],
+                'standard_code' => SkillList::all()[$id]['codes'][3], 'subject' => 'math', 'question_grade' => 3, 'correct_first' => 1, 'final_correct' => 1, 'attempts' => 1, 'timed_out' => 0,
+                'rushed' => 0, 'no_answer' => 0, 'response_ms' => 4000, 'hints_used' => 0, 'whiteboard' => 0, 'picked' => '12', 'second_picked' => null, 'game_id' => 'sled', 'ctx' => 'break',
+                'client_sid' => $uuid($at), 'received_at' => $sql($at->modify('+5 seconds'))];
+            $details[$eid] = ["Midnight $time: 3 x 4 = ?", '["7","12","34"]', '12'];
         }
         $insert('answer_events', $answers);
         $insert('game_sessions', $sessions);

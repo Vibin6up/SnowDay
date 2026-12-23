@@ -7,16 +7,16 @@ import { query, turn, write } from "./address.js";
 import { Band, Columns, RateBar, Tile, Trend } from "./charts.js";
 import { Frame, SUBJECT, addUp, bandWord, num, short, slotsOf, stepsOf, useReport } from "./data.js";
 import { About, Nothing } from "./index.js";
-import { Rates, countTiles, daysIn } from "./overview.js";
+import { Rates, countTiles, daysIn, gamesSince } from "./overview.js";
 import { DayGrid } from "./skills.js";
 
-export function StudentView({ a, o, clear }) {
+export function StudentView({ a, o, room, clear }) {
   const q = query(a, o.today, { one: true }), of = useReport(a.cid, `students/${encodeURIComponent(a.sid)}${q}`), known = o.students.some((s) => s.id === a.sid);
   return html`<div class="rp-who"><a class="btn quiet" href=${write({ ...a, view: "students" })}><${Icon} n="undo" />All students</a>
       <label><span class="sr">Student</span><select value=${known ? a.sid : ""} onChange=${(e) => go(write({ ...a, sid: e.currentTarget.value }).slice(1))}>${!known && html`<option value="">Pick a student</option>`}${o.students.map((s) => html`<option key=${s.id} value=${s.id}>${s.name}</option>`)}</select></label>
       <p class="small"><${Icon} n="lock" s="15" /> Private: this page shows question levels. Close it before projecting.</p></div>
     <${Frame} of=${of} tall=${1000} clear=${clear}>${(d) => html`<${Profile} a=${a} o=${o} d=${d} clear=${clear} />
-      <${Answers} key=${q} cid=${a.cid} sid=${a.sid} q=${q} o=${o} />`}</${Frame}>`;
+      <${Answers} key=${q} cid=${a.cid} sid=${a.sid} q=${q} o=${o} tz=${room.tz} />`}</${Frame}>`;
 }
 
 const words = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`);
@@ -43,13 +43,13 @@ function Profile({ a, o, d }) {
     <section class="card rp-card"><h2>Every skill</h2><p class="small">Mastery looks back up to 180 days, so a skill can stand here without questions in these dates.</p><table class="rp-table rp-skills rp-every"><thead><tr><th scope="col">Skill</th><th scope="col">Right first try</th><th scope="col" class="n">Right of all</th>${!a.game && html`<th scope="col">Mastery</th><th scope="col">Trend</th><th scope="col" class="n">Last practised</th>`}</tr></thead>
       <tbody>${d.skills.map((s) => html`<tr key=${s.skill + s.level}><th scope="row">${s.name}<small>${SUBJECT[s.subject]} · level ${s.level_name}${s.standard_code ? ` · ${s.standard_code}` : ""}</small></th><td class="bar"><${RateBar} row=${s} /></td><td class="n">${s.questions ? `${s.right_first} of ${s.questions}` : "–"}</td>
         ${!a.game && html`<td class="m">${s.mastery && bandWord[s.mastery.band] ? html`<${Band} band=${s.mastery.band} />${s.mastery.score !== null && html` <b>${s.mastery.score}</b>`}` : "–"}</td><td class="t"><${Trend} t=${s.trend} /></td><td class="n">${s.mastery && s.mastery.last_day ? short(s.mastery.last_day) : "–"}</td>`}</tr>`)}</tbody></table></section>
-    ${d.games.length > 0 && html`<div class="rp-notpaper"><${Rates} title="By game" rows=${d.games} games=${d.games.some((g) => g.plays !== null)} /></div>`}`;
+    ${d.games.length > 0 && html`<div class="rp-notpaper"><${Rates} title="By game" rows=${d.games} games=${d.games.some((g) => g.plays !== null)} since=${gamesSince(d.range, d.games_from)} /></div>`}`;
 }
 
 const RESULT = { right_first: ["check", "Right first try"], right_second: ["fresh", "Right second try"], wrong: ["x", "Wrong"], no_answer: ["dots", "No answer"] };
 const PAGE = 20;
 /** The single questions, newest first, twenty at a time. */
-function Answers({ cid, sid, q, o }) {
+function Answers({ cid, sid, q, o, tz }) {
   const [s, setS] = useState({ list: [], next: "", error: null, busy: false });
   const more = async (from, list) => {
     setS((x) => ({ ...x, busy: true, error: null }));
@@ -57,7 +57,7 @@ function Answers({ cid, sid, q, o }) {
     catch (error) { setS((x) => ({ ...x, error, busy: false })); }
   };
   useEffect(() => { more("", []); }, []);
-  const when = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+  const when = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz });
   return html`<section class="card rp-card rp-answers"><h2>Recent questions</h2><p class="small">Newest first. Single questions are kept for 90 days, back to ${short(o.answers_from)}.</p>
     ${s.list.length > 0 && html`<ol>${s.list.map((x) => { const [icon, word] = RESULT[x.result]; return html`<li key=${x.at + x.skill + x.question} class=${x.result}><p class="rp-when">${short(x.day)}, ${when.format(new Date(x.at))}<small>${x.game_name || ""}</small></p>
         <div class="rp-q"><p><b>${x.question || "The words of this question were not kept."}</b></p>${x.choices && html`<p class="small">Choices: ${x.choices.join(" · ")}</p>`}<p class="small">${x.name} · level ${x.level_name}${x.whiteboard ? " · used the workspace" : ""}${x.hints ? " · with a hint" : ""}${x.answer_s !== null ? ` · ${x.answer_s} s` : ""}</p></div>

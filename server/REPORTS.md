@@ -45,8 +45,9 @@ A guess is right one time in three or four, so a number around 30 can be plain g
 *For builders.* `S = 0.93 S + right`, `N = 0.93 N + 1`, `score = (S + 1.5) / (N + 2)`: version 1 of DASH-31, as in
 `src/Sync/Mastery.php`. The reports work it out from the daily totals of the class (`src/Reports/Progress.php`), not from
 `skill_state`: that table goes with the student from class to class, and a new teacher sees only what was done in their own class.
-The totals do not say in which order a day's answers came, so they count as evenly mixed. The two can therefore differ by a few points on a day with
-both right and wrong answers; pages show the reports' number only.
+The totals do not say in which order a day's answers came, so they count as evenly mixed. The two can therefore differ by about two points, and near a
+line that is another **band**: in about 3 of 100 student-skills the game says "Getting there" where the report says "On track", or the other way round.
+Report pages show the reports' number only. A message about a badge tells what the game decided, from the game's own number.
 
 ## Trend: "Is it getting better?"
 
@@ -75,8 +76,11 @@ the server keeps it as 0. Question levels are for the teacher only. Students nev
 ## The big screen
 
 Some reports have a form that may stand on a projector (`safe=1`). It names no student, no question level and no standard code
-(a code begins with a grade), and leaves out every line, and every day of a line, with fewer than 5 students. The reports about single students have no
-such form.
+(a code begins with a grade; a skill's id does too, so here a skill has a code that says nothing). **No number in it is about fewer than 5 students**: not a line, not a
+day, not the totals, not the time before, whatever the filter. A student counts here with at least one question that counts. When too few are left, the page says
+"Too few students to show on the board". And when what is left out of a list would still be about fewer than 5, the smallest other line goes too, or the total minus
+the rest would tell. This holds inside one list; somebody who adds up different charts of different dates can still work something out.
+The reports about single students have no such form.
 
 ## Whose answers are in a report
 
@@ -88,4 +92,5 @@ such form.
 
 Daily totals are kept for the school year. Single questions (what was asked and chosen), "No answer" and everything filtered by **one game** come from the
 single answers, which are deleted after 90 days.
+"By game" together with a filter on subject, skill or level comes from them too: it then begins later than the rest of the page, and the page says on which day.
 Mastery and trend are not shown for one game: a skill is practised in all of them.
