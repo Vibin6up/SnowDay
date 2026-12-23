@@ -194,9 +194,9 @@ $s->run("UPDATE app_kv SET v = CONCAT(SUBSTRING_INDEX(v, '|', 1), '|', ?) WHERE 
 same([409, 'confirm_move'], said($join($one, $c['code'], ['confirm_move' => $yes])), 'not after ten minutes');
 $yes = $token($one, $c);
 same([200, 'joined'], said($join($one, $c['code'], ['confirm_move' => $yes])), 'right');
-$t2->call('POST', "/teacher/classes/{$c['id']}/students/{$sid('one')}/remove", []);
-$t2->call('POST', "/teacher/classes/{$c['id']}/students/{$sid('one')}/admit", []);
-move($one, $d['code']);
+// Back as before the move, without a new question: the used token must be dead by itself.
+$s->run('DELETE FROM enrollments WHERE class_id = ? AND user_id = ?', [$s->idOf($c), $s->user('one')['id']]);
+$s->run("UPDATE enrollments SET status = 'active' WHERE class_id = ? AND user_id = ?", [$s->idOf($d), $s->user('one')['id']]);
 same([409, 'confirm_move'], said($join($one, $c['code'], ['confirm_move' => $yes])), 'and not twice');
 $got = $s->together(array_fill(0, 6, [$one, 'POST', '/me/class/join', ['code' => $c['code'], 'confirm_move' => $token($one, $c)]]));
 same([[200, 1]], [[max(array_column($got, 'status')), $s->live('one')]], 'six times at the same moment: in the new class, once');
