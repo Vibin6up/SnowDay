@@ -5,7 +5,8 @@
   const U = SD.U, KEY = "snowDay.v1";
   const DEVICE_KEY = "snowDay.device.v1";   // sound, picture and voice choices of this computer: never part of a player's save
   const BAK_KEY = "snowDay.v1.bak";         // the last save that opened fine, renewed on the first visit of each day
-  const CORRUPT_KEY = "snowDay.v1.corrupt.";   // + time: raw text of a save that could not be read. Never deleted here.
+  const CORRUPT_KEY = "snowDay.v1.corrupt.";   // + time: raw text of a save that could not be read. Kept 30 days, see dropOldCorrupt.
+  const DECIDED_KEY = "snowDay.v1.corruptDone";   // time of the last "bring back" or "start fresh"
   const DEVICE_FIELDS = ["quality", "sound", "music", "musicVolume", "sfxVolume", "voiceName"];
   const SUBJECTS = ["ela", "math", "both"];
   const RATES = [0.8, 0.93, 1.05];          // Slow / Normal / Brisk
@@ -283,6 +284,10 @@
     return out;
   }
 
+  const MAX_BOUGHT = 20;
+  function normBought(l) {
+    return (Array.isArray(l) ? l : []).filter((x) => x && typeof x.i === "string" && x.i && +x.p >= 0 && +x.t > 0).map((x) => ({ i: x.i, p: Math.round(+x.p), t: +x.t })).slice(-MAX_BOUGHT);
+  }
   /** Did this finished game earn every star? */
   const allStars = (s) => !!s && s.type === "session" && !s.quit && +s.stars > 0 && +s.maxStars > 0 && +s.stars >= +s.maxStars;
   /* Games finished with every star. Older saves had no counter: count them once from the sync queue, which will be emptied
@@ -319,7 +324,9 @@
         topStars: normTopStars(stats.topStars, p.pendingSync)
       },
       pendingSync: Array.isArray(p.pendingSync) ? p.pendingSync.slice(-200) : [],
-      townFound: p.townFound && typeof p.townFound === "object" ? { day: String(p.townFound.day || ""), ids: Array.isArray(p.townFound.ids) ? p.townFound.ids.slice() : [] } : undefined,
+      bought: normBought(p.bought),   // the last purchases {i: item, p: price, t: time}, so tabs can settle who paid for what
+      // paid: coins already given for a find, so the same find in two tabs pays once
+      townFound: p.townFound && typeof p.townFound === "object" ? { day: String(p.townFound.day || ""), ids: normUniqueIds(p.townFound.ids), paid: Object.assign({}, obj(p.townFound.paid)) } : undefined,
       townSeen: p.townSeen && typeof p.townSeen === "object" ? JSON.parse(JSON.stringify(p.townSeen)) : undefined,
       clock: normClock(p.clock),
       created: p.created || Date.now(), updatedAt: p.updatedAt || p.created || Date.now()
@@ -363,18 +370,22 @@
   S.normSettings = normSettings;
 
   /* ---------- Reading and writing the save ----------
-     The whole save is one string, and two tabs can have it open. Each write carries w = {t, by, seen}: `seen` says, for
-     each tab, up to which of its writes this copy includes. Before writing, a tab checks whether the stored text is still
-     the one it knows. If not, it adds its own changes (what differs from `synced`) to the stored copy instead of writing
-     its old copy over it. If two tabs write in the same instant, the one whose write got lost sees that in `seen` (the
-     storage event brings it) and adds it again from `log`. */
+     The whole save is one string, and several tabs can have it open. Each write carries w = {t, by, cut, seen}: `seen`
+     says, for each tab, which of its writes this copy includes, as [number of its last write, time of it]. Before writing,
+     a tab checks whether the stored text is still the one it knows. If not, it adds its own changes (what differs from
+     `synced`) to the stored copy instead of writing its old copy over it. If two tabs write in the same instant, the one
+     whose write got lost sees that in `seen` (the storage event brings it) and adds it again from `log`.
+     A change must never be added twice, so a write counts as lost only when that is certain: tabs that have not written
+     for a while are dropped from `seen`, and `cut` is the newest write time dropped that way. A tab that is missing can
+     only have lost writes newer than `cut`. */
   const ME = U.uid();
-  const WRITE_GAP = 2000, RETRY_GAP = 10000, LOG_MS = 60000, MAX_SEEN = 12;
+  const WRITE_GAP = 2000, RETRY_GAP = 10000, LOG_MS = 60000, MAX_LOG = 40, SEEN_MS = 600000, MAX_SEEN = 200;
   let lastRaw = null;         // the stored text as this tab last read or wrote it
   let synced = new Map();     // player id -> JSON of the player in that text
+  let baseRaw = null;         // set while `synced` still has to be made from this text (see makeBase)
   let syncedSet = "", syncedDev = "{}", devMoved = false;   // devMoved: the device choices have their own key
-  let loaded = false, lastW = null, settingsLost = "";
-  let seen = {}, seq = 0, log = [];   // log: this tab's last writes [{seq, t, p: {id: [before, after]}, s: [before, after]}]
+  let loaded = false, lastW = null, removed = false;
+  let seen = {}, cut = 0, seq = 0, log = [];   // log: this tab's last writes [{seq, t, p: {id: [before, after]}, s: [before, after]}]
   let dirty = false, rewrite = false, timer = 0, lastTry = 0, failing = false, unsafeRaw = null;
 
   const isObj = (o) => !!o && typeof o === "object" && !Array.isArray(o);
@@ -397,8 +408,8 @@
   }
   function mList(b, m, t) {   // lists without repeats: keep theirs, add what I added, drop what I dropped
     const str = (l) => (Array.isArray(l) ? l : []).map((x) => JSON.stringify(x));
-    const B = new Set(str(b)), M = str(m), T = str(t), hasM = new Set(M), hasT = new Set(T);
-    return T.filter((x) => hasM.has(x) || !B.has(x)).concat(M.filter((x) => !B.has(x) && !hasT.has(x))).map(parse);
+    const B = new Set(str(b)), M = str(m), T = str(t), hasM = new Set(M);
+    return T.filter((x) => hasM.has(x) || !B.has(x)).concat(M.filter((x) => !B.has(x))).filter((x, i, a) => a.indexOf(x) === i).map(parse);
   }
   const mPick = (b, m, t, win) => (same(m, b) ? t : same(t, b) || win ? m : t);
   const mMax = (b, m, t) => Math.max(+m || 0, +t || 0);
@@ -421,7 +432,11 @@
   function mFound(b, m, t) {   // today's town finds
     if (!m || !t) return m || t;
     if (m.day !== t.day) return m.day > t.day ? m : t;
-    return { day: t.day, ids: mList(b && b.day === t.day ? b.ids : [], m.ids, t.ids) };
+    return { day: t.day, ids: mList(b && b.day === t.day ? b.ids : [], m.ids, t.ids), paid: Object.assign({}, m.paid, t.paid) };
+  }
+  function mBought(b, m, t) {   // recent purchases, one per item
+    const has = (l, x) => (l || []).some((y) => y.i === x.i);
+    return (t || []).filter((x) => has(m, x) || !has(b, x)).concat((m || []).filter((x) => !has(b, x) && !has(t, x))).sort((x, y) => x.t - y.t).slice(-MAX_BOUGHT);
   }
   function mAlerts(b, m, t, win) {   // teacher alerts, by id
     const by = (l) => { const o = {}; (Array.isArray(l) ? l : []).forEach((a) => { if (a && a.id) o[a.id] = a; }); return o; };
@@ -433,7 +448,7 @@
     return out.sort((x, y) => (y.timestamp || 0) - (x.timestamp || 0)).slice(0, MAX_TEACHER_ALERTS);
   }
   const PLAYER_RULES = {
-    coins: mAdd, owned: mList, achievements: mList, unseenGoals: mList, look: mPick, clock: mClock, townFound: mFound, updatedAt: mMax,
+    coins: mAdd, owned: mList, achievements: mList, unseenGoals: mList, look: mPick, clock: mClock, townFound: mFound, bought: mBought, updatedAt: mMax,
     pendingSync: (b, m, t) => mList(b, m, t).sort((x, y) => ((x && x.t) || 0) - ((y && y.t) || 0)).slice(-200),
     stats: (b, m, t, win) => mMap(b, m, t, win, {
       plays: mAdd, skills: mAdd, daily: mAdd, topStars: mAdd,
@@ -441,7 +456,29 @@
     }),
     porch: (b, m, t, win) => mMap(b, m, t, win, { jingle: mPick })
   };
-  const mPlayer = (b, m, t, win) => mMap(b, m, t, win, PLAYER_RULES);
+  /* Coins add up, except where both tabs did the same one-time thing (that counts once) or together spent more than there
+     was (then the latest purchase goes back to the shop: no item for coins that were already used). */
+  function mPlayer(b, m, t, win) {
+    const out = mMap(b, m, t, win, PLAYER_RULES); b = obj(b);
+    let coins = (+t.coins || 0) + (+m.coins || 0) - (+b.coins || 0);
+    const mf = m.townFound, tf = t.townFound, bf = b.townFound;
+    if (mf && tf && mf.day === tf.day) {
+      const old = bf && bf.day === mf.day ? bf.ids : [];
+      new Set(mf.ids).forEach((id) => {
+        const pay = (!old.includes(id) && tf.ids.includes(id) && +obj(mf.paid)[id]) || 0, d = out.stats && out.stats.daily && out.stats.daily[mf.day];
+        coins -= pay; if (pay && d) d.coins = Math.max(0, d.coins - pay);
+      });
+    }
+    const wasBought = (x) => (b.bought || []).some((y) => y.i === x.i);
+    (m.bought || []).forEach((x) => { if (!wasBought(x) && (t.bought || []).some((y) => y.i === x.i)) coins += x.p; });
+    const fresh = (out.bought || []).filter((x) => !wasBought(x));
+    while (coins < 0 && fresh.length) {
+      const x = fresh.pop(); coins += x.p;
+      out.bought = out.bought.filter((y) => y.i !== x.i); out.owned = out.owned.filter((id) => id !== x.i);
+    }
+    out.coins = Math.max(0, coins);
+    return out;
+  }
   const mSettings = (b, m, t, win) => mMap(b, m, t, win, { teacherAlerts: mAlerts });
 
   /** Put val into the live object: the town, the clock and the menus hold on to these objects, so they must stay the same ones. */
@@ -481,7 +518,7 @@
   function readSave(raw) {
     let d; try { d = JSON.parse(raw); } catch (e) { return null; }
     if (!d || !Array.isArray(d.players)) return null;
-    const ids = {}, out = { players: [], settings: obj(d.settings), w: isObj(d.w) && isObj(d.w.seen) ? d.w : null, damaged: 0 };
+    const ids = {}, out = { players: [], settings: obj(d.settings), w: isObj(d.w) && isObj(d.w.seen) && Object.values(d.w.seen).every(Array.isArray) ? d.w : null, damaged: 0 };
     d.players.forEach((p, i) => {
       if (!isObj(p)) { out.damaged++; return; }
       // no id (very old saves) or a repeated one: give it the same new id in every tab
@@ -494,28 +531,47 @@
   }
   const tryNorm = (p) => { try { return normPlayer(p); } catch (e) { return null; } };
 
+  /** Times of the kept unreadable saves, newest first. */
+  function corruptTimes() {
+    const out = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(CORRUPT_KEY)) out.push(+k.slice(CORRUPT_KEY.length) || 0); }
+    return out.sort((x, y) => y - x);
+  }
+  const decidedAt = () => +localStorage.getItem(DECIDED_KEY) || 0;
+  /** Is there an unreadable save nobody has decided about (bring players back, or start fresh)? The spare copy must stay as it is until then. */
+  function undecided() { try { return !!unsafeRaw || corruptTimes().some((t) => t > decidedAt()); } catch (e) { return true; } }
+  function decide() { try { localStorage.setItem(DECIDED_KEY, String(Math.max(Date.now(), corruptTimes()[0] || 0))); } catch (e) {} }
   /** Keep the raw text of a save that could not be read. False = there was no room, so nothing may write over it. */
   function keepCorrupt(raw) {
     unsafeRaw = raw;
     try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k.startsWith(CORRUPT_KEY) && localStorage.getItem(k) === raw) { unsafeRaw = null; return true; }
-      }
-      const k = CORRUPT_KEY + Date.now();
+      const had = corruptTimes().find((t) => localStorage.getItem(CORRUPT_KEY + t) === raw);
+      if (had && had > decidedAt()) { unsafeRaw = null; return true; }
+      if (had) localStorage.removeItem(CORRUPT_KEY + had);   // the same damage again after a decision: ask again
+      const k = CORRUPT_KEY + Math.max(Date.now(), decidedAt() + 1);
       localStorage.setItem(k, raw);
       if (localStorage.getItem(k) === raw) { unsafeRaw = null; return true; }
     } catch (e) {}
     return false;
+  }
+  /** Unreadable saves are big: keep the 3 newest, and those already decided about for 30 days. */
+  function dropOldCorrupt() {
+    try {
+      const done = decidedAt();
+      corruptTimes().forEach((t, i) => { if (i >= 3 || (t <= done && Date.now() - t > 30 * 864e5)) localStorage.removeItem(CORRUPT_KEY + t); });
+    } catch (e) {}
   }
 
   /* ---------- Telling the child ---------- */
   const NOTICES = {
     corrupt: "Some saved players could not be opened. Nothing was erased: a copy is kept. Please tell your teacher.",
     full: "This Chromebook can’t save right now. Please tell your teacher, and keep this page open.",
-    ok: "Saving works again!"
+    ok: "Saving works again!",
+    undone: "Those coins were already used in another tab, so the last thing you bought went back to the shop.",
+    removed: "This player was taken off this Chromebook in another tab. Let’s go back to the start."
   };
-  /** Set this to show the messages another way: S.onNotice(kind, text, info), kind "corrupt" | "full" | "ok". Return true when shown. */
+  /** Set this to show the messages another way: S.onNotice(kind, text, info), kind "corrupt" | "full" | "ok" | "undone" | "removed". Return true when shown.
+     "corrupt" needs the choice between S.restoreGood() and S.startFresh(); after "removed" the page has to reload. */
   S.onNotice = null;
   let bar = null, fullShownAt = 0;
   function notice(kind, info) {
@@ -535,15 +591,24 @@
       b.style.cssText = "min-height:44px;padding:6px 16px;border:0;border-radius:12px;background:#1f5fa8;color:#fff;font:inherit;cursor:pointer";
       bar.appendChild(b);
     };
-    if (kind === "corrupt" && info && info.goodDay) {
-      btn("Bring back players from " + info.goodDay, () => {
-        const n = S.restoreGood(); text.textContent = n ? "Players are back: " + n + "." : "No players could be brought back.";
-        bar && bar.querySelector("button").remove();
+    const close = () => { me.remove(); if (bar === me) bar = null; };
+    const say = (t) => { text.textContent = t; me.querySelectorAll("button").forEach((b) => b.remove()); };
+    const offer = () => {
+      say(NOTICES.corrupt);
+      btn("Bring back the players from " + info.goodDay, () => {
+        const n = S.restoreGood(); say(n ? "Players are back: " + n + "." : "All the players in the copy are already here."); btn("OK", close);
       });
-    }
-    btn("OK", () => { me.remove(); if (bar === me) bar = null; });
+      btn("Not now", close);   // asked again on the next visit
+      btn("Start fresh…", () => {
+        say("Grown-ups: start fresh? The players saved on " + info.goodDay + " will not be offered again, and their copy will be replaced. This cannot be undone.");
+        btn("Go back", offer); btn("Yes, start fresh without them", () => { S.startFresh(); close(); });
+      });
+    };
     document.body.appendChild(bar);
-    if (kind === "ok") setTimeout(() => { me.remove(); if (bar === me) bar = null; }, 4000);
+    if (kind === "corrupt" && info && info.goodDay) { offer(); return; }
+    if (kind === "removed") { btn("OK", () => location.reload()); setTimeout(() => location.reload(), 8000); return; }
+    btn("OK", () => { if (kind === "corrupt") decide(); close(); });   // corrupt without a spare copy: nothing to choose
+    if (kind === "ok") setTimeout(close, 4000);
   }
 
   /** {day, raw} of the last good copy, or null. */
@@ -555,6 +620,7 @@
   }
   function keepGood(raw) {
     try {
+      if (undecided()) return;
       const day = S.dayKey(), old = localStorage.getItem(BAK_KEY);
       if (!old || !old.startsWith(day + "|")) localStorage.setItem(BAK_KEY, day + "|" + raw);
     } catch (e) {}   // no room for a spare copy: the save itself matters more
@@ -563,13 +629,17 @@
   S.restoreGood = function () {
     const g = goodCopy(), d = g && readSave(g.raw); if (!d) return 0;
     const add = d.players.filter((p) => !S.players.some((q) => q.id === p.id)).map(tryNorm).filter(Boolean);
-    if (settingsLost && settingsLost === setJSON()) {   // the teacher's settings were lost too, and nobody has set new ones
-      const dev = JSON.parse(devJSON()); putInto(S.settings, Object.assign(normSettings(d.settings), dev));
+    const dev = JSON.parse(devJSON()), now = setJSON(), plain = normSettings(null); DEVICE_FIELDS.forEach((k) => { delete plain[k]; });
+    if (now === JSON.stringify(plain)) {   // the teacher's settings were lost too, and nobody has set new ones
+      putInto(S.settings, Object.assign(normSettings(d.settings), dev));
     }
     add.forEach((p) => S.players.push(p));
-    S.persist(true); changed();
+    if (flush()) decide();
+    changed();
     return add.length;
   };
+  /** Go on without the players of the last good copy (a grown-up's choice). */
+  S.startFresh = decide;
 
   /** Other parts show coins and players: refresh them after another tab's changes came in. */
   function changed(coins) {
@@ -578,52 +648,67 @@
     try { if (UI.onPlayersChanged) UI.onPlayersChanged(); } catch (e) {}
   }
 
-  function remember(raw) {   // the state in memory is the state in raw
-    lastRaw = raw; synced = new Map(S.players.map((p) => [p.id, JSON.stringify(p)])); syncedSet = setJSON();
+  /* What the players looked like in the stored text, to tell later what this tab changed. Made from the text itself when
+     first needed or when the page is idle, not while the game starts. */
+  function makeBase() {
+    if (baseRaw == null) return;
+    const d = readSave(baseRaw); baseRaw = null;
+    if (d) d.players.forEach((p) => { const n = tryNorm(p); if (n) synced.set(n.id, JSON.stringify(n)); });
   }
+  const idle = (fn) => setTimeout(() => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 5000 }) : fn()), 2000);
 
   S.load = function () {
-    let raw = null;
+    let raw = null, bad = false, good = null;
     try { raw = localStorage.getItem(KEY); } catch (e) { S.canSave = false; }
-    if (raw) {
-      const d = readSave(raw), good = goodCopy();
-      let bad = !d;
-      if (d) {
-        S.players = d.players.map(tryNorm).filter(Boolean); S.settings = normSettings(d.settings);
-        bad = d.damaged > 0 || S.players.length < d.players.length;
-        if (d.w) { seen = Object.assign({}, d.w.seen); lastW = d.w; }
-      }
-      if (bad) { keepCorrupt(raw); notice("corrupt", { goodDay: good && good.day }); }
-      else {
-        // fields that must not stay in this browser (see normPlayer, normSettings): the next write leaves them out, even if nothing else changed
-        rewrite = "teacherWebhookUrl" in d.settings || d.players.some((p) => p.email || p.googleSub);
-        const good1 = rewrite ? S.exportJSON() : raw;
-        if (S.players.length) setTimeout(() => keepGood(good1), 3000);   // not during start-up
-      }
-    }
-    remember(raw);
-    if (raw && !S.players.length) settingsLost = syncedSet;
+    const d = raw ? readSave(raw) : null;
+    if (d) {
+      S.players = d.players.map(tryNorm).filter(Boolean); S.settings = normSettings(d.settings);
+      bad = d.damaged > 0 || S.players.length < d.players.length;
+      if (d.w) { seen = Object.assign({}, d.w.seen); cut = +d.w.cut || 0; lastW = d.w; }
+      // An older save: the next write brings it up to date even if nothing else changed. Fields that must not stay in this
+      // browser (see normPlayer, normSettings) are left out of the spare copy too.
+      const priv = "teacherWebhookUrl" in d.settings || d.players.some((p) => p.email || p.googleSub);
+      rewrite = priv || !d.w;
+      if (!bad && S.players.length) good = priv ? S.exportJSON() : raw;
+    } else bad = !!raw;
+    if (bad) keepCorrupt(raw);
+    lastRaw = baseRaw = raw; synced = new Map(); syncedSet = setJSON();
     // Older saves kept this computer's choices with the settings: S.settings has them already, and the first write moves them.
     syncedDev = devJSON(); pullDevice(); loaded = true;
     try { localStorage.setItem(KEY + ".test", "1"); localStorage.removeItem(KEY + ".test"); } catch (e) { S.canSave = false; }
+    if (raw || bad) askAboutLost();
+    idle(() => { makeBase(); if (good) keepGood(good); dropOldCorrupt(); });
+    if (dirty) S.persist();   // asked for before the save was read
   };
+  /** On every visit until someone decides: offer the players of the spare copy. */
+  function askAboutLost() {
+    if (!undecided()) return;
+    const g = goodCopy(), d = g && readSave(g.raw);
+    notice("corrupt", { goodDay: d && d.players.length ? g.day : null });
+  }
 
-  /** Does copy `a` include every write that copy `b` includes? */
-  const covers = (a, b) => Object.keys(b).every((k) => (a[k] || 0) >= b[k]);
+  /** Does this tab's copy include every write that the copy with mark w includes? */
+  const covers = (w) => Object.keys(w.seen).every((k) => (seen[k] ? seen[k][0] >= w.seen[k][0] : w.seen[k][1] <= cut));
+  /** My logged writes that the copy with mark w certainly does not include. */
+  const lostIn = (w) => log.filter((e) => (w.seen[ME] ? e.seq > w.seen[ME][0] : e.t > (+w.cut || 0)) && Date.now() - e.t < LOG_MS);
 
   /** The stored text is not the one this tab knows: take its news in and keep this tab's own changes on top. */
   function absorb(raw) {
+    makeBase();
     const d = readSave(raw);
-    if (!d) { keepCorrupt(raw); lastRaw = raw; rewrite = true; return; }
+    if (!d || d.damaged) {   // this tab still has the players, so there is nothing to ask unless there was before
+      const asked = undecided(); keepCorrupt(raw);
+      if (!asked && !unsafeRaw && S.players.length) decide();
+    }
+    if (!d) { lastRaw = raw; rewrite = true; return; }
     // Older than what is already here: write over it. (Same w as the text I know but other content = edited by hand: take it.)
-    if (d.w && covers(seen, d.w.seen) && !same(d.w, lastW)) { lastRaw = raw; lastW = d.w; rewrite = true; return; }
-    if (d.damaged) keepCorrupt(raw);
-    const now = Date.now(), coins = S.player && S.player.coins;
+    if (d.w && covers(d.w) && !same(d.w, lastW)) { lastRaw = raw; lastW = d.w; rewrite = true; return; }
+    const me = S.player, coins = me && me.coins, bought = me && me.bought ? me.bought.map((x) => x.i) : [];
     // my writes this copy does not have. A copy without w comes from an older version of the game: nothing to compare.
-    const has = d.w ? d.w.seen[ME] || 0 : Infinity, lost = log.filter((e) => e.seq > has && now - e.t < LOG_MS);
+    const lost = d.w ? lostIn(d.w) : [];
     const newer = (e) => e.t > d.w.t || (e.t === d.w.t && ME > d.w.by);
     const theirs = new Map(d.players.map((p) => [p.id, p])), live = new Map(S.players.map((p) => [p.id, p]));
-    const next = [], nextSynced = new Map();
+    const next = [], nextSynced = new Map(), wasHere = !!me && live.has(me.id);
     new Set([...theirs.keys(), ...live.keys(), ...lost.flatMap((e) => Object.keys(e.p))]).forEach((id) => {
       const mine = live.get(id), was = synced.get(id), rawT = theirs.get(id);
       let t = rawT;
@@ -652,16 +737,21 @@
     const ms = mSettings(syncedSet ? parse(syncedSet) : ts, JSON.parse(setJSON()), ts, true);
     syncedSet = JSON.stringify(ts); putInto(S.settings, Object.assign(ms, dev));
     synced = nextSynced; lastRaw = raw; lastW = d.w;
-    if (d.w) { seen = Object.assign({}, d.w.seen); if (seq) seen[ME] = seq; }
-    if (lost.length || !d.w) rewrite = true;
+    if (d.w) { const mine = seen[ME]; seen = Object.assign({}, d.w.seen); cut = +d.w.cut || 0; if (seq && mine) seen[ME] = mine; }
+    rewrite = lost.length > 0 || !d.w;
     changed(coins);
+    if (me && bought.some((i) => !me.bought.some((x) => x.i === i) && !me.owned.includes(i))) notice("undone");
+    if (me && !removed && !S.players.includes(me) && wasHere) { removed = true; if (SD.E) SD.E.paused = true; notice("removed"); }
+    // a purchase that had been lost goes back at once
+    return lost.some((e) => Object.values(e.p).some((c) => c[0] && c[1] && JSON.stringify(parse(c[0]).bought) !== JSON.stringify(parse(c[1]).bought)));
   }
 
   /** Take in what another tab saved. Cheap when nothing changed (one read and compare, no parsing). */
   function sync() {
     if (!loaded) return;
-    try { const raw = localStorage.getItem(KEY); if (raw && raw !== lastRaw) absorb(raw); } catch (e) {}
-    if (rewrite) S.persist();
+    let now = false;
+    try { const raw = localStorage.getItem(KEY); if (raw && raw !== lastRaw) now = absorb(raw); } catch (e) {}
+    if (rewrite) S.persist(now === true);
   }
   S.sync = sync;
 
@@ -673,7 +763,7 @@
   /** setItem that gives up the spare copy when there is no room for the save itself. */
   function store(text) {
     try { localStorage.setItem(KEY, text); return; } catch (e) {
-      const bak = localStorage.getItem(BAK_KEY); if (!bak) throw e;
+      const bak = localStorage.getItem(BAK_KEY); if (!bak || undecided()) throw e;
       localStorage.setItem(BAK_KEY, bak);   // throws when the browser refuses every write: then keep the copy, it could not be put back
       localStorage.removeItem(BAK_KEY);
       try { localStorage.setItem(KEY, text); } catch (e2) { try { localStorage.setItem(BAK_KEY, bak); } catch (e3) {} throw e2; }
@@ -681,9 +771,11 @@
   }
   /** Write now what is waiting. Returns true when everything is stored. */
   function flush() {
+    clearTimeout(timer); timer = 0;
     if (!loaded) return false;
-    clearTimeout(timer); timer = 0; lastTry = Date.now();
+    lastTry = Date.now();
     try {
+      makeBase();
       const raw = localStorage.getItem(KEY);
       if (raw && raw !== lastRaw) absorb(raw);
       if (unsafeRaw && !keepCorrupt(unsafeRaw)) return failed();
@@ -693,14 +785,17 @@
       if (set !== syncedSet) e.s = [syncedSet, set];
       const news = !!e.s || Object.keys(e.p).length > 0;
       if (news || rewrite || !raw) {
-        const see = Object.assign({}, seen); delete see[ME]; see[ME] = e.seq;   // newest last, the oldest drop out
-        Object.keys(see).slice(0, -MAX_SEEN).forEach((k) => { delete see[k]; });
-        const w = { t: e.t, by: ME, seen: see };
+        const see = Object.assign({}, seen); let cutNow = cut; delete see[ME];
+        Object.keys(see).sort((x, y) => see[y][1] - see[x][1]).forEach((k, i) => {
+          if (i >= MAX_SEEN || e.t - see[k][1] > SEEN_MS) { cutNow = Math.max(cutNow, see[k][1]); delete see[k]; }
+        });
+        see[ME] = [e.seq, e.t];
+        const w = { t: e.t, by: ME, cut: cutNow, seen: see };
         const text = '{"w":' + JSON.stringify(w) + ',"players":[' + strs.join(",") + '],"settings":' + set + "}";
         store(text);
-        lastRaw = text; lastW = w; synced = next; syncedSet = set; seen = see; seq = e.seq; rewrite = false;
+        lastRaw = text; lastW = w; synced = next; syncedSet = set; seen = see; cut = cutNow; seq = e.seq; rewrite = false;
         if (news) log.push(e);
-        log = log.filter((x) => e.t - x.t < LOG_MS).slice(-MAX_SEEN);
+        log = log.filter((x) => e.t - x.t < LOG_MS).slice(-MAX_LOG);
       }
       writeDevice();
       dirty = false; S.canSave = true;
@@ -713,6 +808,7 @@
   /** Save soon: at most one write every 2 s, and one for everything changed in the same moment. now = true (purchases): at once. */
   S.persist = function (now) {
     dirty = true;
+    if (!loaded) return;   // S.load() writes it, after reading what is stored
     if (now === true || document.hidden) { flush(); return; }
     if (!timer) timer = setTimeout(flush, Math.max(0, lastTry + (failing ? RETRY_GAP : WRITE_GAP) - Date.now()));
   };
@@ -725,9 +821,9 @@
     if (e.key === DEVICE_KEY) { pullDevice(); return; }
     if (e.key !== KEY || !e.newValue || e.newValue === lastRaw) return;
     // Only the start of the text is needed to see whether this write missed one of mine.
-    const m = /^\{"w":(\{.*?\}\})/.exec(e.newValue.slice(0, 1500));
+    const m = /^\{"w":(\{.*?\}\})/.exec(e.newValue.slice(0, 12000));
     let w = null; try { w = m && JSON.parse(m[1]); } catch (err) {}
-    if (w && seq && (w.seen[ME] || 0) < seq) { absorb(e.newValue); if (rewrite) S.persist(); }
+    if (w && w.seen && lostIn(w).length) { const now = absorb(e.newValue); if (rewrite) S.persist(now === true); }
     else if (!document.hidden) sync();   // a hidden tab catches up when it is shown, or before it writes
   });
 
@@ -886,7 +982,34 @@
     price = Math.max(0, Math.round(+price || 0));
     if (p.owned.includes(itemId) || p.coins < price) return false;
     p.coins -= price; p.owned.push(String(itemId));
+    p.bought = (p.bought || []).concat({ i: String(itemId), p: price, t: Date.now() }).slice(-MAX_BOUGHT);
     touch(p); S.persist(true); return true;
+  };
+  /**
+   * S.buy() while no other tab can buy: resolves to true when bought. Use this one in shops (await it). Two plain S.buy()
+   * calls in two tabs in the same instant can both say yes; when the tabs merge, the later one is undone (see mPlayer).
+   */
+  S.buyAsync = function (itemId, price) {
+    const L = typeof navigator !== "undefined" && navigator.locks;
+    if (!L || typeof L.request !== "function") return Promise.resolve(S.buy(itemId, price));
+    return L.request("snowDay.buy", () => {
+      const ok = S.buy(itemId, price);
+      return ok ? U.sleep(80).then(() => ok) : ok;   // time for the write to reach the other tabs before one of them may buy
+    });
+  };
+  /**
+   * Something that can be collected once a day (a golden snowflake): true when it is new, and then coins are paid. Reads
+   * what other tabs found first; if two tabs still take it in the same instant, the merge pays it once.
+   */
+  S.collectOnce = function (id, coins) {
+    const p = S.player; if (!p || !id) return false;
+    sync();
+    const f = p.townFound || (p.townFound = { day: S.dayKey(), ids: [], paid: {} });
+    if (f.ids.includes(id)) return false;
+    f.ids.push(id);
+    if (coins > 0) { (f.paid || (f.paid = {}))[id] = coins; S.addCoins(coins); }
+    touch(p); S.persist(true);
+    return true;
   };
   /** Does player p (default: current) own ride id? Boots (and no ride) are always owned. */
   S.ownsRide = function (id, p) {
