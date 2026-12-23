@@ -5,6 +5,7 @@ One schema for accounts, classes, saves, coins, answers and reports.
 | Made by | What |
 |---|---|
 | `server/migrations/0001_init.sql` | 42 tables, and nothing but tables. Plain SQL that MySQL 8, MariaDB 10.6+ and a local SQLite database can all hold |
+| `server/migrations/0002_sync.sql` | 3 tables of the sync (P-09): `sync_events`, `sync_flags`, `once_claims`. See "The sync" |
 | `server/bin/guards.php` | Three triggers, added **after** the migrations and only where the database allows it. See "Guards" |
 | `server/bin/migrate.php` | `schema_migrations`, the runner's own list of applied files |
 
@@ -132,6 +133,18 @@ All five go when the user goes. None of them names a class.
 | `daily_game_stats` | Totals per child, day, class and game | all four | about 3 a day |
 | `student_live` | One row per child, overwritten at each sync: the dashboard's "here now" | `user_id` | 1 |
 
+### The sync (P-09, migration 0002)
+| Table | What it holds | Key | Rows |
+|---|---|---|---|
+| `sync_events` | Every event id the server has taken from a device, with its verdict (`ok` or `refused` and why). **This is what makes an event count once**: all that an event does is written in the same transaction as its row here | (`user_id`, `eid`) | about 60 a play day, **kept 90 days** |
+| `sync_flags` | The events that looked unlikely (INTERFACE.md, "Every code"), for the owner: kind, reasons, amount, the event's `d` as sent (1 KB at most), and whether it was refused (`enforced`). Also an answer whose skill token this server does not know | `id` | few; kept 90 days |
+| `once_claims` | Once-only keys: `c:<school day>:<key>` a find of that day, `c:*:<key>` a find for ever (`forever = 1`: achievements), `s:<fly-by>` a Santa present, `s:<fly-by>:q` its bonus question, `g:<gift id>` a gift the child has seen | (`user_id`, `claim_key`) | a few a day; day keys kept 90 days, `forever` with the account |
+
+All three go when the user goes, and none names a class. Event ids are UUID version 7: the time in the id is why 90 days of `sync_events` are enough. The server refuses an id made over 60 days ago, so a row that is gone can never be
+needed again (`Sync\Events::TOO_OLD_MS`, `Sync\Retention`). The ledger's own key (`ev:<id>`, `buy:<id>`, `santa:<fly-by>:catch`) is a second lock for coins.
+What the sync writes elsewhere, all inside the one transaction of a batch: `wallets` and `wallet_ledger` (sources `learn`, `play`, `finish`, `found`, `bonus`, `santa_catch`, `santa_question`, `shop`; `flags` 1 = paid less than asked, 2 = unlikely,
+4 = late; `ref_id` = the place, the item or the key), `inventory`, `game_sessions`, `game_stats`, `answer_events` (`flags` 2 = late), `answer_details`, the three daily totals, `skill_state`, and after it `player_profiles`, `student_live`, `users.last_active_day`.
+
 ### For the teacher, and records
 | Table | What it holds | Key | When its parent goes |
 |---|---|---|---|
@@ -205,6 +218,10 @@ The queries are in `server/tests/migrations/queries.txt` by these names. `schema
 | `data_requests.ix_requests_status` | Open requests, oldest first |
 | `client_errors.uq_client_errors` | The same crash counts up instead of adding rows |
 | every `..._by`, `ix_gifts_from` | The foreign key that sets the column to NULL when that adult's account is deleted |
+| `sync_events` primary key (`user_id`, `eid`) | The sync: "which of these 200 ids have I seen?", one read by key for a batch |
+| `sync_events.ix_sync_events_received`, `sync_flags.ix_sync_flags_received`, `once_claims.ix_once_claims_day` | The nightly clean-up after 90 days |
+| `sync_flags.ix_sync_flags_user` | The owner's page: the flagged events of one account, newest first |
+| `once_claims` primary key (`user_id`, `claim_key`) | The sync: the keys a batch asks for; and all keys of one child for a save (a child has few) |
 
 Indexes audit 11 had and this schema does not, with the reason:
 - `answer_events (user_id, occurred_at)`: event ids are UUID v7, which begin with the time, so `uq_ans_eid` already
@@ -420,13 +437,14 @@ A street's reply reads the residents' `house:%` rows with their profiles: a shor
 | A "No" account with no class code (D10) | 30 days | Nightly, `ix_users_idle` |
 | A student with no class, picture-password accounts included | 90 days after last activity | Nightly, `ix_users_idle` |
 | Sessions, rate limits, crash reports | Hours to 30 days | Nightly |
+| Seen event ids, flagged events, once-only keys of a day (migration 0002) | 90 days, **never less** (an id is refused after 60) | `Sync\Retention::purge()`, 5,000 at a time, by `ix_sync_events_received`, `ix_sync_flags_received`, `ix_once_claims_day`. To be called by the nightly job (P-15) |
 | Audit log | 2 years | Nightly, oldest ids first |
 
 ### Deleting one account: two statements, in this order
 | Step | Statement | Why |
 |---|---|---|
 | 1 | `delete_student_1_preassignment` | A role the owner pre-set for this person's email is found by the same fingerprint. Without this the fingerprint would outlive the account (D32) |
-| 2 | `delete_student_2_account` | The foreign keys remove the child from 22 tables: sessions, picture password, enrollments, both settings tables, profile, inventory, badges, game stats, skill progress, wallet, ledger, gift rows and week counts, games, answers (and through them the question texts), the three totals, here-now, alerts, suggestions |
+| 2 | `delete_student_2_account` | The foreign keys remove the child from 25 tables: the three of the sync (seen events, flagged events, once-only keys), sessions, picture password, enrollments, both settings tables, profile, inventory, badges, game stats, skill progress, wallet, ledger, gift rows and week counts, games, answers (and through them the question texts), the three totals, here-now, alerts, suggestions |
 
 Tested: the student has rows in every column tied to a student before, and afterwards the id is found in no column of
 any table except the audit entry that says it was deleted. For a very large account the job may first delete the
