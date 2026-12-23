@@ -33,7 +33,21 @@ top of `dev.py` lists every command, where files are kept, and how two checkouts
 | `server/INTERFACE.md` | the one interface the game and the dashboard use | P-03 on |
 | `teach/` (public) | the dashboard: static files only, no server-made pages | P-12 |
 
-On the host, `api/`, `teach/` and the game go in the web root. The contents of `server/` go above it, in `~/snowday-app/`.
+On the host every release has two folders of its own (`docs/RELEASE.md`; made by `tools/release/release.py`):
+
+| Folder on the host | Holds |
+|---|---|
+| `<web folder>/releases/<version>/` | the game, `teach/`, `legal/` and `api/` |
+| `<app folder>/snowday-app-<version>/` | `server/`, without the tests, `seed/`, `dev.py`, `dev-router.php` and the notes. The app folder is the one that contains `public_html` |
+
+One line in `<web folder>/.htaccess` names the live version. The release's own `api/index.php` looks only for the
+`snowday-app-<version>` it was made with, so game and server always change together. A new file in `server/` is shipped by
+itself; `tools/test_release.py` proves that every file the code opens is in the release. (A plain `npm run build` copy, the
+emergency way, still looks for a folder called `snowday-app`.)
+
+**Scheduled jobs** on the host never name a version. `snowday-run.php`, in the app folder, runs a file of the live
+release's `bin/`: `php <app folder>/snowday-run.php <web folder> clean_waiting`. Options go behind the name of the job.
+
 `server/.htaccess` refuses every request, in case the folder is ever uploaded to the wrong place.
 
 ## Adding a call
@@ -61,13 +75,17 @@ also beside a class check, needs a written sentence (`ownCheck`) that says how t
   `SNOWDAY_CONFIG=~/.local/share/snowday-dev/<name>/config.php php server/bin/flags.php accounts_mode optional`
 - Logs: `logs/` beside the private config, 14 days. Never log a message, a body or an id from an address.
 - Tests: `SNOWDAY_DEV_NAME=<name> php server/tests/run.php`, after `up` and `seed`.
-- Dashboard headers: `Core/Headers.php`. The local server sends them; for the host, the release writes `teach/.htaccess`
-  with `php server/bin/teach_htaccess.php`.
+- **The safety gate** is `tests/gate/`. A new call, or a new name in a reply, is red until it has its row: [tests/gate/expect/README.md](tests/gate/expect/README.md).
+  A new table is red until `bin/data/map.php` says what it holds. Two longer checks need a second database and are not in `run.php`: `tests/gate/restore_check.py`
+  and `tests/gate/runbook_check.py`. After changing the gate itself: `tests/gate/plant_faults.py`. What the owner does with the scripts: [RUNBOOK.md](RUNBOOK.md).
+- Dashboard headers: `Core/Headers.php`. The local server sends them; for the host, `tools/make_web.py` writes
+  `teach/.htaccess` with `php server/bin/teach_htaccess.php`.
 
 ## Rules
 - **Private config.** `config.example.php` shows the shape with fake values. The real file is
-  `~/snowday-private/config.php` on the host: in the account's home folder, beside `~/snowday-app/` (where the contents
-  of `server/` go) and never inside `public_html`. `SNOWDAY_CONFIG` names another place when `HOME` is not set.
+  `snowday-private/config.php` on the host: in the app folder, beside the `snowday-app-<version>` folders, and never inside
+  `public_html`. The API looks there first, then in `~/snowday-private/`. `migrate.php` and `guards.php` look only in
+  `~/snowday-private/` or where `SNOWDAY_CONFIG` says; `snowday-run.php` sets that for them.
   Locally `dev.py` writes one with random passwords outside the project. The tools refuse a config inside `server/`
   itself or anywhere in a git checkout, because this repository is public. Test: `php server/tests/config_guard_test.php`.
 - **`origins`** in the private config lists the site's own address; staging and production do not start without it. No
@@ -96,6 +114,7 @@ A deploy runs two commands, in this order:
 php server/bin/migrate.php     # the numbered files that are not applied yet
 php server/bin/guards.php      # the triggers that guard the coin ledger and class deletion
 ```
+On the host: `sh switch.sh migrate`, or `php snowday-run.php <version> migrate` and then `guards`, before the switch.
 `guards.php` is not a migration on purpose: a host may refuse triggers, and that must never stop a migration. It can
 be run any number of times, records `guard.ledger` and `guard.class_delete` = `active` or `missing` in `app_kv`, and
 exits 0 either way (`--status` only looks, `--require` exits 1 when one is missing). `dev.py migrate` runs both, and

@@ -341,10 +341,12 @@ $shift($newest('test-boss'), 700);
 same([200, null], [($r = $boss->call('GET', '/me'))['status'], $r['json']['session']['elevated_until']], 'the owner after 700 s: in, but dangerous things ask again');
 $shift($newest('test-boss'), 1801);
 same(401, $boss->call('GET', '/me')['status'], 'the owner after 30 idle minutes: out');
-$class = $row("SELECT c.id FROM classes c JOIN enrollments e ON e.class_id = c.id JOIN users u ON u.id = e.user_id WHERE u.google_sub = 'seed-student-001'");
+// Any child of the fake school who is in a class now: somebody may have moved the first one.
+$class = $row("SELECT c.id, u.google_sub AS child, c.student_session_days AS days FROM classes c JOIN enrollments e ON e.class_id = c.id AND e.status = 'active' JOIN users u ON u.id = e.user_id
+    WHERE c.status = 'active' AND u.status = 'active' AND u.google_sub LIKE 'seed-student-%' ORDER BY u.id LIMIT 1");
 $admin->exec("UPDATE classes SET student_session_days = 30 WHERE id = {$class['id']}");
-$r = $new()->call('POST', '/auth/test', ['google_id' => 'seed-student-001']);
-$admin->exec("UPDATE classes SET student_session_days = 0 WHERE id = {$class['id']}");
+$r = $new()->call('POST', '/auth/test', ['google_id' => $class['child']]);
+$admin->exec("UPDATE classes SET student_session_days = {$class['days']} WHERE id = {$class['id']}");
 ok(str_contains(cookie_line($r, 'sd'), 'Max-Age=2592000'), 'a class can choose 30 days for its students');
 for ($i = 0; $i < 12; $i++) {
     $ask('test-parent');
@@ -387,7 +389,7 @@ $admin->exec("UPDATE users SET status = 'active' WHERE google_sub = 'test-kid'")
 
 echo "- the local test sign-in\n";
 $people = [];
-foreach (['seed-owner' => 'owner', 'seed-teacher-1' => 'teacher', 'seed-student-001' => 'student'] as $id => $role) {
+foreach (['seed-owner' => 'owner', 'seed-teacher-1' => 'teacher', $class['child'] => 'student'] as $id => $role) {
     $people[$role] = $new();
     $r = $people[$role]->call('POST', '/auth/test', ['google_id' => $id]);
     same(['signed_in', $role], [$r['json']['state'], $r['json']['me']['user']['role']], $id);
@@ -396,7 +398,7 @@ ok(is_string($people['student']->last['json']['me']['class']['name']), 'a studen
 same([404, 404], [$new()->call('POST', '/auth/test', ['google_id' => 'seed-nobody'])['status'], $new()->call('POST', '/auth/test', ['google_id' => 'test-kid'])['status']], 'only accounts of the fake school');
 
 echo "- a real session at every kind of call\n";
-$class = $row("SELECT c.public_id FROM classes c JOIN users u ON u.id = c.owner_user_id WHERE u.google_sub = 'seed-teacher-1' LIMIT 1")['public_id'];
+$class = $row("SELECT c.public_id FROM classes c JOIN users u ON u.id = c.owner_user_id WHERE u.google_sub = 'seed-teacher-1' AND c.status = 'active' LIMIT 1")['public_id'];
 $fine = fn () => Response::json(['fine' => true]);
 $guarded = ['/t/staff' => 'staff', '/t/approved' => 'staff+', '/t/classes/{cid}' => 'class', '/t/owner' => 'owner', '/t/danger' => 'owner!'];
 $routes = [new Route('GET', '/t/student', 'student', $fine), new Route('GET', '/t/pre', 'pre', $fine)];

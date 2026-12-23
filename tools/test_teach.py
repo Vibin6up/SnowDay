@@ -84,10 +84,18 @@ class Page(shot.Browser):
         return good
     def text(self): return self.ev("(function(){var d=[].slice.call(document.querySelectorAll('dialog[open]')).pop();return (d||document.body).innerText})()")
     def sees(self, t, secs=12): return self.wait("document.body.innerText.toLowerCase().includes(%s)" % json.dumps(t.lower()), secs, f"“{t}”")
+    def still(self, js):
+        """Until this control stands still: a panel slides in, and on a busy computer that takes a while."""
+        where, was = f"(function(){{var e={js};if(!e)return 0;var r=e.getBoundingClientRect();return [r.left,r.top,document.getAnimations().filter(a=>a.playState==='running'&&a.effect.getComputedTiming().iterations===1).length]}})()", None
+        for _ in range(60):
+            now = self.ev(where)
+            if now and now == was and not now[2]: break
+            was = now; time.sleep(.05)
     def press(self, t, n=0):
         """A real mouse click on the control with these words."""
         js = f"{FIND}({json.dumps(t)},{n})"
         if not self.wait(js, 12, f"a control “{t}”"): raise RuntimeError(f"no control “{t}”")
+        self.still(js)
         self.ev(f"(function(){{var e={js};var r=e.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-10)e.scrollIntoView({{block:'center'}})}})()")
         x, y = self.ev(f"(function(){{var r={js}.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}})()")
         self.click(x, y); self.clicks += 1; time.sleep(.12)
@@ -103,6 +111,7 @@ class Page(shot.Browser):
         js = f"[].slice.call(document.querySelectorAll('[role=radiogroup][aria-label={json.dumps(group)}] label')).filter(e=>e.textContent.trim()==={json.dumps(word)}).pop()"
         self.wait(js, 12, f"“{word}” in “{group}”")
         self.ev(js + ".scrollIntoView({block:'center'})")
+        self.still(js)
         x, y = self.ev(f"(function(){{var r={js}.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}})()")
         self.click(x, y); self.clicks += 1; time.sleep(.15)
     def chosen(self, group): return self.ev(f"(function(){{var e=document.querySelector('[role=radiogroup][aria-label={json.dumps(group)}] .on');return e&&e.textContent.trim()}})()")
@@ -314,13 +323,15 @@ def errors():
         p.restart("seed-p12-kidlost"); ok(p.sees("This page is for teachers"), "a child is sent on kindly"); p.shot("child-1366.png"); ok(p.wait("location.pathname==='/'", 12), "and lands in the game")
         p.restart(); p.wait("document.querySelector('.test-in')"); p.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
         ok(p.ev("parseFloat(getComputedStyle(document.querySelector('.btn')).transitionDuration)<.001"), "reduced motion is respected")
-        p.restart("seed-owner"); ok(p.sees("My classes"), "the owner gets the class pages"); p.press("Owner"); ok(p.sees("This page is being built"), "and the link to the owner's page")
+        p.restart("seed-owner"); ok(p.sees("My classes"), "the owner gets the class pages"); p.press("Owner"); ok(p.sees("Private page"), "and the link to the owner's page")
 
 STORES = """(async()=>({local:{...localStorage},session:{...sessionStorage},caches:await caches.keys(),idb:(await indexedDB.databases()).map(d=>d.name),sw:(await navigator.serviceWorker.getRegistrations()).length}))()"""
 def storage():
     print("\n== names on a projector, and what the browser keeps ==")
     with Page() as p:
-        p.sign_in("seed-teacher-1"); p.press("Pinecone Room"); p.sees("Acorn A."); p.press("Hide names"); p.wait("!document.body.innerText.includes('Acorn')")
+        p.sign_in("seed-teacher-1"); p.sees("Pinecone Room"); p.press("Your account"); time.sleep(.3)
+        link = p.ev("[].filter.call(document.querySelectorAll('a,button,[role=menuitem]'),e=>/owner/i.test((e.getAttribute('href')||'')+' '+e.textContent+' '+(e.getAttribute('aria-label')||''))).map(e=>e.textContent.trim())"); ok(not link and p.ev("!!document.querySelector('[role=menu]')"), f"a teacher sees no link to the owner's page, in the menus neither {link or ''}"); p.key("Escape")
+        p.press("Pinecone Room"); p.sees("Acorn A."); p.press("Hide names"); p.wait("!document.body.innerText.includes('Acorn')")
         ok("Acorn" not in p.ev("document.documentElement.outerHTML") and "Student 1" in p.text(), "“Hide names” takes them out of the page itself"); p.shot("hidden-1366.png")
         during = p.ev(STORES); ok(not re.search("Acorn|Badger|Pinecone|grade", json.dumps(during)), f"kept while signed in: {json.dumps(during)}")
         p.press("Names hidden"); p.sees("Acorn A."); p.press("Acorn A."); p.sees("Private: close")
