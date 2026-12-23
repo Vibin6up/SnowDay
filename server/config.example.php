@@ -11,7 +11,9 @@ return [
         'migrate_user' => 'CHANGE_ME_migrate',   // schema rights; used only by bin/migrate.php and bin/seed.php
         'migrate_password' => 'CHANGE_ME',
     ],
+    'origins' => ['https://CHANGE_ME'],    // the site's own address, such as https://game.example.test. Not used when env is local
     'owner_email' => 'owner@example.test',
+    'default_tz' => 'America/Indiana/Indianapolis',   // the time zone a new class gets (classes.tz), and the one used for a child with no class
     'email_pepper' => 'CHANGE_ME',         // 32+ random characters. Generate once and keep a copy: changing it orphans the stored email hashes
     'ip_pepper' => 'CHANGE_ME',
     'csrf_key' => 'CHANGE_ME',

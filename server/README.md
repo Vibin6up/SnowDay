@@ -21,13 +21,14 @@ top of `dev.py` lists every command, where files are kept, and how two checkouts
 
 | Place | Holds | Filled by |
 |---|---|---|
-| `api/` (project root, public) | `index.php` and `.htaccess` only | P-03 |
-| `server/src/` | API classes, namespace `SnowDay\` | P-03, P-05 and later |
+| `api/` (project root, public) | `index.php` and `.htaccess` only | done (P-03) |
+| `server/src/Core/` | what every call shares: checks, errors, config, database, flags, limits, headers, log | P-03 |
+| `server/src/<Area>/` | the calls of one area and its `routes.php`, namespace `SnowDay\<Area>` | `System/` is here; P-05 and later |
 | `server/migrations/` | `0001_init.sql`, `0002_...`: plain SQL, never edited after merge | P-04 |
-| `server/bin/` | `migrate.php`, `seed.php`, `common.php` (config and database for the tools) | here |
-| `server/seed/` | `school.php`, the fake school; `stopgap_schema.sql`, temporary tables until P-04 | here |
-| `server/tests/` | PHP tests | P-03 on |
-| `server/dev-router.php`, `server/dev/` | the local web server's rules; a stand-in health endpoint until P-03 | here |
+| `server/bin/` | `migrate.php`, `guards.php` (run after it, see below), `seed.php`, `flags.php`, `teach_htaccess.php`, `common.php` (config and database for the tools) | here |
+| `server/seed/` | `school.php`, the fake school | here |
+| `server/tests/` | `run.php` runs every `*_test.php`; `contract.json` is the interface as data | P-03 on |
+| `server/dev-router.php` | the local web server's rules | here |
 | `server/catalog.json` | ids, prices, skills: made by `python3 tools/export_catalog.py`, never by hand | here, then G-07 |
 | `server/INTERFACE.md` | the one interface the game and the dashboard use | P-03 on |
 | `teach/` (public) | the dashboard: static files only, no server-made pages | P-12 |
@@ -35,12 +36,40 @@ top of `dev.py` lists every command, where files are kept, and how two checkouts
 On the host, `api/`, `teach/` and the game go in the web root. The contents of `server/` go above it, in `~/snowday-app/`.
 `server/.htaccess` refuses every request, in case the folder is ever uploaded to the wrong place.
 
+## Adding a call
+1. In `src/<Area>/routes.php` return a list of `Route`: method, address, who may call, `[Class::class, 'method']`. The
+   folder is picked up by itself. `src/System/` is the example.
+2. The method is static, takes a `Call` and returns a `Response`. To refuse, throw `ApiError`.
+3. Add the call to `INTERFACE.md`, and to `tests/contract.json` when it needs no sign-in.
+
+By the time the method runs, `Core/App.php` has checked, in this order: address, same site, size, JSON, maintenance, accounts
+switched on, signed in, role, CSRF, class staff, student in class. Ids in an address use the names listed in `Core/Route.php`.
+`{cid}` cannot be registered without the class check (or the owner role), nor `{sid}` without the class check; every other id,
+also beside a class check, needs a written sentence (`ownCheck`) that says how the handler checks it. Still checked by hand: a student or class named in a query or a body
+(`$call->app->guard`), and that a row such as `{alert}` belongs to the class in the address.
+
+- Sign-in: P-05 writes a class for the `Core/Sessions.php` interface and puts it in `App::serve()` in place of `NoSessions`.
+- Guess limits: `$call->app->limits`; the rules are the list in `Core/RateLimiter.php`. Count first, `refund()` a right answer.
+- **Behind a CDN or proxy** all visitors would share one network limit: there is no trusted-proxy setting. A sent
+  `X-Forwarded-For` is ignored on purpose, because anyone can write one. Add a setting before putting a proxy in front.
+- Crash reports: 60 a day per device id, 200 a day per network without one, 3,000 a day per network in all. A device id is
+  only the sender's word, so someone who makes up new ones can still fill the 3,000 of their own network, and a school's
+  classmates share it. The harm is lost crash reports until the next day, nothing else.
+- Flags: the list is in `Core/Flags.php`. Until the owner's console can change them:
+  `SNOWDAY_CONFIG=~/.local/share/snowday-dev/<name>/config.php php server/bin/flags.php accounts_mode optional`
+- Logs: `logs/` beside the private config, 14 days. Never log a message, a body or an id from an address.
+- Tests: `SNOWDAY_DEV_NAME=<name> php server/tests/run.php`, after `up` and `seed`.
+- Dashboard headers: `Core/Headers.php`. The local server sends them; for the host, the release writes `teach/.htaccess`
+  with `php server/bin/teach_htaccess.php`.
+
 ## Rules
 - **Private config.** `config.example.php` shows the shape with fake values. The real file is
   `~/snowday-private/config.php` on the host: in the account's home folder, beside `~/snowday-app/` (where the contents
   of `server/` go) and never inside `public_html`. `SNOWDAY_CONFIG` names another place when `HOME` is not set.
   Locally `dev.py` writes one with random passwords outside the project. The tools refuse a config inside `server/`
   itself or anywhere in a git checkout, because this repository is public. Test: `php server/tests/config_guard_test.php`.
+- **`origins`** in the private config lists the site's own address; staging and production do not start without it. No
+  source file may be called `config.php` in any capitals: git ignores that name, and a test checks it.
 - **Two database users,** locally as on the host: `snowday_app` reads and writes rows, `snowday_migrate` may change tables.
 - **Seed data loads only when the config says `env` = `local`.** Staging and production are refused.
 - After a price, item or skill changes in the game, run `python3 tools/export_catalog.py` and commit the file.
@@ -56,7 +85,19 @@ that P-05 adds. Special cases:
 
 Daily totals are not seeded: they must come from the same code that will make the real ones (P-04, P-10).
 
-## When P-04 adds the schema
-Put the `.sql` file in `server/migrations/` and run `python3 server/dev.py migrate`. It drops the temporary tables and
-applies yours. `seed` then lists every column that `seed/school.php` fills and your schema lacks. Fix those, then delete
-`seed/stopgap_schema.sql`, the branch in `bin/seed.php` that loads it, and the `dev_stopgap_schema` check in `dev.py`.
+## The schema, and the guards step
+The tables are `server/migrations/0001_init.sql`; `server/SCHEMA.md` explains every one. To change the schema add
+`0002_<what>.sql` (a merged file is never edited) and run `python3 server/dev.py migrate`.
+
+A deploy runs two commands, in this order:
+```
+php server/bin/migrate.php     # the numbered files that are not applied yet
+php server/bin/guards.php      # the triggers that guard the coin ledger and class deletion
+```
+`guards.php` is not a migration on purpose: a host may refuse triggers, and that must never stop a migration. It can
+be run any number of times, records `guard.ledger` and `guard.class_delete` = `active` or `missing` in `app_kv`, and
+exits 0 either way (`--status` only looks, `--require` exits 1 when one is missing). `dev.py migrate` runs both, and
+`dev.py check` prints `ledger guard: active` or `missing`. What protects the ledger when it is missing is in
+`SCHEMA.md` under "Guards".
+
+`seed` names every column that `seed/school.php` fills and the schema lacks, so a schema change shows what to fix there.

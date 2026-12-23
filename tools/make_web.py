@@ -1,11 +1,9 @@
 """Build the upload-ready copy of Snow Day for a static web host (Hostinger / Apache / LiteSpeed).
 
 Usage:  python tools/make_web.py            -> dist/snowday/ and dist/snowday-web.zip
-        python tools/make_web.py --cheats   -> same, but keeps the "snowtest" coin cheat on (private testing)
         python tools/make_web.py --index    -> lets search engines index the game (default: noindex)
 
 What it changes in the copy (the source tree is never touched):
-  * js/main.js     TEST_CHEATS = false (unless --cheats)
   * index.html     three.js loads from lib/three.min.js on your own site instead of cdnjs
   * .htaccess      file types, caching, compression, noindex
   * licences       LICENSE and the third-party notices go out with the libraries and fonts they cover
@@ -74,7 +72,7 @@ def patch(path, pattern, repl, what):
         fh.write(s2)
 
 def main():
-    cheats, index = "--cheats" in sys.argv, "--index" in sys.argv
+    index = "--index" in sys.argv
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
     os.makedirs(OUT)
@@ -87,8 +85,6 @@ def main():
     for src, dst in NOTICES.items():
         shutil.copy2(os.path.join(ROOT, src), os.path.join(OUT, dst))
 
-    if not cheats:
-        patch("js/main.js", r"const TEST_CHEATS = true", "const TEST_CHEATS = false", "the test cheat")
     patch("index.html",
           r'<script src="https://cdnjs\.cloudflare\.com/ajax/libs/three\.js/r128/three\.min\.js"></script>\s*<script>window\.THREE\|\|document\.write\([^\n]*\);</script>',
           '<script src="lib/three.min.js"></script>', "the three.js tag")
@@ -105,7 +101,7 @@ def main():
                 z.write(full, os.path.relpath(full, OUT).replace(os.sep, "/"))
                 files += 1; size += os.path.getsize(full)
     print(f"dist/snowday: {files} files, {size / 1e6:.1f} MB  |  dist/snowday-web.zip: {os.path.getsize(ZIP) / 1e6:.1f} MB")
-    print(f"cheat: {'ON (testing copy)' if cheats else 'off'}  |  search engines: {'allowed' if index else 'noindex'}")
+    print(f"search engines: {'allowed' if index else 'noindex'}")
 
 if __name__ == "__main__":
     main()

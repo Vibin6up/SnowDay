@@ -3,7 +3,10 @@
    Two ways for a game to use questions:
      1. SD.Q.round({count}) shows the question card for a "question break" and resolves with how many were right.
      2. SD.Q.next({inWorld:true}) returns one question object so the game can show the answers in its own world
-        (sled gates, fish, cocoa cups). The game then calls SD.Q.record(q, firstTryCorrect, responseMs). */
+        (sled gates, fish, cocoa cups). The game then calls SD.Q.record(q, firstTryCorrect, responseMs).
+        It returns null when no allowed skill has short answers. Games use ctx.nextQuestion() (games.js), which
+        then hands them a question for the card instead.
+   A skill the teacher switched off is never asked, in either way. */
 (function (SD) {
   "use strict";
   const U = SD.U, A = SD.A, $ = U.$;
@@ -82,25 +85,18 @@
 
   /**
    * The skills Q.next() picks from for grade/subject/inWorld (defaults: the active player's).
-   * Order of preference: real skills turned on at this grade; turned-on skills at the nearest grade;
-   * any real skill at this grade; the fallback skills.
+   * The allowed skills come first: turned on, right subject, this grade (or the nearest grade that has one on).
+   * Only then inWorld narrows them down, so a game never reaches past the teacher's switches for a short question.
+   * Empty = nothing allowed fits. The fallback skills count only while no real skill is installed.
    */
   Q.pool = function (o) {
     o = o || {};
     const grade = o.grade || Q.grade(), subject = o.subject || Q.subject();
-    const fit = (s) => (subject === "both" || s.subject === subject) && (!o.inWorld || s.inWorld);
-    const real = Q.realSkills().filter(fit);
-    let list = real.filter((s) => Q.isOn(s) && s.grades.includes(grade));
-    if (!list.length) {
-      const on = real.filter(Q.isOn);
-      const dist = (s) => Math.min.apply(null, s.grades.map((g) => Math.abs(g - grade)));
-      const best = on.length ? Math.min.apply(null, on.map(dist)) : 0;
-      list = on.filter((s) => dist(s) === best);
-    }
-    if (!list.length) list = real.filter((s) => s.grades.includes(grade));
-    if (!list.length) list = real;
-    if (!list.length) { list = skills.filter((s) => s.fallback && fit(s)); if (!list.length) list = skills.filter((s) => s.fallback); }
-    return list;
+    const real = Q.realSkills();
+    const on = (real.length ? real : skills).filter((s) => Q.isOn(s) && (subject === "both" || s.subject === subject));
+    const dist = (s) => Math.min.apply(null, s.grades.map((g) => Math.abs(g - grade)));
+    const best = Math.min.apply(null, on.map(dist));
+    return on.filter((s) => dist(s) === best && (!o.inWorld || s.inWorld));
   };
   /** True when the player's recent first-try accuracy on this skill is under 75% (4+ tries): it gets 2x weight. */
   Q.isTricky = function (id) {
@@ -108,9 +104,9 @@
     const a = SD.save.skillAccuracy(id);
     return a.total >= 4 && a.right / a.total < 0.75;
   };
-  function bagKey(o) {
+  function bagKey(o, grade) {
     const p = player(), on = settings().skills || {};
-    return [p ? p.id : "-", Q.grade(), Q.subject(), o.inWorld ? 1 : 0, skills.length, Object.keys(on).filter((k) => on[k] === false).sort().join(",")].join("|");
+    return [p ? p.id : "-", grade, o.subject || Q.subject(), o.inWorld ? 1 : 0, skills.length, Object.keys(on).filter((k) => on[k] === false).sort().join(",")].join("|");
   }
   function isAudioSafe(q) {
     if (!q || !Array.isArray(q.answers)) return false;
@@ -130,7 +126,7 @@
     q.skill = sk.id;
     q.subject = sk.subject;
     q.grade = grade;
-    q.standard = sk.standard || "";
+    q.standard = SD.Standards.code(sk.id, grade);   // the code for the grade asked, "" if there is none
     return q;
   }
 
@@ -153,13 +149,16 @@
   };
 
   /**
-   * One question for the active player. o = { inWorld, audioSafe } (inWorld:true = short answers for gates/fish/mugs).
+   * One question for the active player. o = { inWorld, audioSafe, grade, subject } (inWorld:true = short answers for
+   * gates/fish/mugs). Returns null when no allowed skill fits.
    * A shuffled bag per filter set lets skills take turns; tricky skills are in the bag twice.
    * The question gets q.skill (id), q.subject, q.grade, and q.standard.
    */
   Q.next = function (o) {
-    o = o || {};
-    const key = bagKey(o), grade = Q.grade();
+    const grade = (o && o.grade) || Q.grade();      // one grade for the pool, the bag and the question itself
+    o = Object.assign({}, o, { grade });
+    const pool = Q.pool(o); if (!pool.length) return null;
+    const key = bagKey(o, grade);
     const needAudioSafe = !!(o && o.audioSafe) || !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
     const maxTries = needAudioSafe ? 14 : 6;
     let audioSkips = 0, softFallback = null;
@@ -167,7 +166,7 @@
       let bag = bags[key];
       if (!bag || !bag.length) {
         bag = [];
-        Q.pool(o).forEach((s) => { bag.push(s.id); if (Q.isTricky(s.id)) bag.push(s.id); });
+        pool.forEach((s) => { bag.push(s.id); if (Q.isTricky(s.id)) bag.push(s.id); });
         U.shuffle(bag); bags[key] = bag;
       }
       // avoid the same skill twice in a row when there is a choice
@@ -185,9 +184,8 @@
       return q;
     }
     if (softFallback) { softFallback.shownAt = performance.now(); return softFallback; }
-    const fbSk = skills.find((s) => s.fallback);
-    const fb = fbSk ? makeQuestion(fbSk, grade) : null;
-    if (fb) { fb.shownAt = performance.now(); return fb; }
+    // a skill's generator kept failing: any other allowed skill will do
+    for (const s of pool) { const q = Q.fromSkill(s.id, grade); if (q) { lastSkill = s.id; return q; } }
     return null;
   };
   /**
@@ -262,10 +260,13 @@
 
   /**
    * Show a question break.
-   * o = { count, retry:false, onAnswer(firstTry)? , inWorld?, audioSafe? }
+   * o = { count, retry:false, onAnswer(firstTry)? , inWorld?, audioSafe?, question? }
+   *   question     ask this question object first (from ctx.nextQuestion) instead of drawing one
    *   retry:false  one try each; a wrong answer shows the right one and explains (best for time-bank games)
    *   retry:true   keep trying until right; only first tries count as correct
    * Resolves { correct, total, results:[{skill, correct, ms}] }.
+   * With every skill off it asks nothing: the card says "Your teacher is picking questions" (once per game) and
+   * resolves { correct:0, total:0, results:[], none:true }.
    */
   Q.round = function (o) {
     o = o || {};
@@ -295,6 +296,39 @@
         resolve({ correct, total, results });
       };
 
+      /** Nothing may be asked: say so on the card, with one OK button. */
+      const showNone = () => {
+        const end = () => {
+          if (settled) return;
+          settled = true; activeCancel = null; stopInputs();
+          card.classList.remove("open"); current = null; A.hush();
+          resolve({ correct, total: results.length, results, none: true });
+        };
+        if (Q.session && Q.session.noneShown) { end(); return; }
+        if (Q.session) Q.session.noneShown = true;
+        const q = current = { title: Q.NONE_TEXT, speak: Q.NONE_TEXT + ".", speakChoices: false, answers: [] };
+        if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null, null);
+        if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
+        const qbb = $("qBoardBtn"); if (qbb) qbb.hidden = true;
+        $("qCount").textContent = "❄️"; $("qTitle").textContent = q.title;
+        $("qBody").innerHTML = ""; $("qBody").classList.remove("dup"); $("qAnswers").innerHTML = ""; setFeed(); $("qFeed").textContent = "No questions right now.";
+        card.classList.remove("has-rows");
+        const nb = $("qNext"); nb.textContent = "OK"; nb.hidden = false;
+        nb.onclick = () => { A.unlock(); A.sfx.tap(); end(); };
+        card.scrollTop = 0; card.classList.add("open");
+        const Acc = SD.Access, scan = Acc && Acc.current ? Acc.current().switchScan : 0;
+        if (Acc && Acc.announce) Acc.announce(q.speak);
+        A.say(Q.speechParts(q, false), !!(Acc && Acc.is && Acc.is("blind")));
+        advKeyFn = (e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          const cf = $("confirm"), st = $("settings");
+          if ((cf && !cf.hidden) || (st && !st.hidden)) return;
+          e.preventDefault(); e.stopPropagation(); nb.click();
+        };
+        window.addEventListener("keydown", advKeyFn, true);
+        if (scan > 0 && Acc.startScan) Acc.startScan([nb], () => nb.click());
+      };
+
       const nextQ = () => {
         if (settled) return;
         stopInputs();
@@ -309,7 +343,9 @@
           setTimeout(() => resolve({ correct, total, results }), 350);
           return;
         }
-        const q = Q.next({ inWorld: !!o.inWorld, audioSafe: !!o.audioSafe }); current = q; let tries = 0, done = false, firstMs = null;
+        const q = (i === 0 && o.question) || Q.next({ inWorld: !!o.inWorld, audioSafe: !!o.audioSafe });
+        if (!q) { showNone(); return; }
+        current = q; let tries = 0, done = false, firstMs = null;
         const Acc = SD.Access;
         const blind = !!(Acc && Acc.is && Acc.is("blind"));
         const dyslexia = !!(Acc && Acc.is && Acc.is("dyslexia"));
@@ -541,6 +577,8 @@
   }
   /** The player's kid joins in: "cheer" / "hop" when right, "oops" when wrong. */
   function kidReact(type) { const k = SD.App && SD.App.kid; if (k && k.react && !k.goal) k.react(type); }
+  /** What a child sees when the teacher has every skill switched off. */
+  Q.NONE_TEXT = "Your teacher is picking questions";
   Q.isOpen = () => card.classList.contains("open");
 
   SD.Q = Q;
