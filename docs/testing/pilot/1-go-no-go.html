@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Go or no-go, January 2</title>
+<link rel="stylesheet" href="sheet.css">
+<style>@page { margin: 0.4in; }</style>
+</head>
+<body class="tight dense">
+<h1>Go or no-go: Saturday, January 2</h1>
+<p>Fill it in after the night jobs of January 2. Check the <b>real</b> address, unless a line says otherwise. Circle Yes or No. "Not sure" counts as No.
+"<span class="if">If switched on</span>" means: skip the line when that piece is not part of the pilot.</p>
+<h2>A1. The game. One No here: DELAY.</h2>
+<table>
+<tr><th class="n"></th><th style="width:1.6in">Check</th><th>How, in under a minute</th><th class="yn">Answer</th></tr>
+<tr><td class="n">1</td><td><b>The K level works</b></td><td>Practice notes for Acorn A.: every question was spoken, had pictures to tap, and needed no reading.</td><td class="yn">Yes &nbsp; No</td></tr>
+<tr><td class="n">2</td><td><b>The first-time tutorial works</b></td><td>Practice notes: all three test children got to the end, or could stop it, and nobody got stuck.</td><td class="yn">Yes &nbsp; No</td></tr>
+<tr><td class="n">3</td><td><b>The game itself runs</b></td><td>Practice notes: nothing is left that stops play, even for a child who does not sign in.</td><td class="yn">Yes &nbsp; No</td></tr>
+</table>
+<h2>A2. Signing in, and children's information. One No here: START AS GUESTS.</h2>
+<table>
+<tr><th class="n"></th><th style="width:1.6in">Check</th><th>How, in under a minute</th><th class="yn">Answer</th></tr>
+<tr><td class="n">4</td><td><b>The safety list is done</b></td><td>Open <code>server/RUNBOOK.md</code>, last part, "Go or no-go". Every line with a ● is ticked. (The parents line may stay open: see 13.)</td><td class="yn">Yes &nbsp; No</td></tr>
+<tr><td class="n">5</td><td><b>The two night jobs ran</b></td><td>The real site is up since December 31. Open <code>GAME-ADDRESS/api/v1/health</code> on the morning of January 1 and again on January 2. Both times: <code>"nightly":"ok"</code> and <code>"backup":"ok"</code>.</td><td class="yn">Yes &nbsp; No</td></tr>
+<tr><td class="n">6</td><td><b>The privacy pages are ready</b></td><td>Open <code>GAME-ADDRESS/legal/privacy.html</code>. No yellow blanks are left. A test email to the address on it reached you.</td><td class="yn">Yes &nbsp; No</td></tr>
+<tr><td class="n">7</td><td><b>Every pilot teacher can get in</b></td><td>Owner page &gt; People. Each pilot teacher is there and says "Approved".</td><td class="yn">Yes &nbsp; No</td></tr>
+<tr><td class="n">8</td><td><b>Picture cards work</b></td><td>Sign in with one printed card. You see "Hi," and the name. Practice notes: 3 of 3 children got in on both devices, and nobody saw another child's things.</td><td class="yn">Yes &nbsp; No</td></tr>
+</table>
+<h2>B. Extra pieces. One No here: START WITHOUT THAT PIECE.</h2>
+<table>
+<tr><th class="n"></th><th style="width:1.75in">Check</th><th>How</th><th style="width:2.35in">If No</th><th class="yn">Answer</th></tr>
+<tr><td class="n">9</td><td>Coins follow the child, <span class="if">if account saves are switched on</span></td><td>Practice notes: the same coins on both devices.</td><td>Each child keeps one school computer. Pick sentence B in the family note.</td><td class="yn">Yes &nbsp; No &nbsp; Skip</td></tr>
+<tr><td class="n">10</td><td>Letter sounds, <span class="if">if your recordings are in</span></td><td>Listen to three. Each is a clean sound: /m/, not "muh".</td><td>Class &gt; Settings &gt; "Open the private panel" &gt; ELA &gt; "Skills and standards": set "Letter sounds" to Off, then "Set all".</td><td class="yn">Yes &nbsp; No &nbsp; Skip</td></tr>
+<tr><td class="n">11</td><td>Reports, <span class="if">if switched on</span></td><td>Open Reports for the practice class. You see the questions the test children answered.</td><td>Tell teachers: no reports yet. Use the observation sheet.</td><td class="yn">Yes &nbsp; No &nbsp; Skip</td></tr>
+<tr><td class="n">12</td><td>Dashboard tour, <span class="if">if switched on</span></td><td>Teacher page &gt; Tour. The first chapter runs to its end.</td><td>Show the other teachers around yourself, 10 minutes.</td><td class="yn">Yes &nbsp; No &nbsp; Skip</td></tr>
+<tr><td class="n">13</td><td>Parent classes, <span class="if">if the parent agreement step is live</span></td><td>Sign in as a test parent. Before a child can be added, you must agree for your own child. The privacy page's part "When a parent runs a class at home" is approved.</td><td>Leave "Parents can be approved" Off. <b>Switch it on only when the parent agreement step is live.</b> Have the parts about classes at home taken out of the <code>legal/</code> pages first (line 6).</td><td class="yn">Yes &nbsp; No</td></tr>
+<tr><td class="n">14</td><td>Google for children, <span class="if">if switched on</span></td><td>One student test account got in with Google.</td><td>Cards only. Every child has one anyway.</td><td class="yn">Yes &nbsp; No &nbsp; Skip</td></tr>
+<tr><td class="n">15</td><td>iPad and iPhone</td><td>Your Apple checklist has no step that stops play.</td><td>Chromebooks and computers only. Say so in the family note.</td><td class="yn">Yes &nbsp; No</td></tr>
+</table>
+<table>
+<tr><th style="width:2.1in">Decide: take the first line that fits</th><th>What happens on January 4</th></tr>
+<tr><td>☐ <b>DELAY</b><br>any No in A1</td><td>Nobody starts. Pick a day a few days later: <span class="line short"></span>. Guest play does not help here: a guest cannot get the K level. Have it fixed, then fill in this sheet again.</td></tr>
+<tr><td>☐ <b>GO AS GUESTS</b> until it is fixed<br>A1 all Yes, any No in A2</td><td>Children play <b>without signing in</b>. Type <code>php ~/snowday-app/bin/flags.php accounts_mode off</code>. Hand out no cards. Tell the teachers to use the box "If we start as guests". Accounts start on the day A2 is all Yes.</td></tr>
+<tr><td>☐ <b>GO</b><br>A1 and A2 all Yes</td><td>Children sign in with their cards. Leave out every piece with a No in B, and tell the teachers which: <span class="line"></span></td></tr>
+</table>
+</body>
+</html>

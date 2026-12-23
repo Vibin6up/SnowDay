@@ -65,7 +65,7 @@ export function StudentPanel({ canEdit, actions, cards }) {
     return send(child, null, back);
   };
   return html`<${Dialog} kind="drawer" title=${nameOf(me)} onClose=${close} foot=${d && canEdit && html`<span class="small">${count ? plural(count, "setting") + " of their own" : "Everything is as the class has it."}</span>
-      <${Button} icon="undo" disabled=${!count} onClick=${clearAll}>Same as the class again</${Button}>`} head=${actions && actions(me)}>
+      <${Button} icon="undo" data-tour="same-again" disabled=${!count} onClick=${clearAll}>Same as the class again</${Button}>`} head=${actions && actions(me)}>
     <${PrivateHint} />${cards && cards.panel(me)}
     <${LinkPart} x=${me} canEdit=${canEdit} />
     ${child.error ? html`<p class="error box" role="alert">${sayError(child.error)} <button type="button" class="link" onClick=${() => openChild(child.sid)}>Try again</button></p>` : !d ? html`<${Loading} what="Getting the settings" />` : html`

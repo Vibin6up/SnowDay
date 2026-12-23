@@ -25,7 +25,9 @@ const ANSWERS = [
   [/\/settings$/, () => ({ settings: values(false), skills: SKILLS, children_with_own: [], list: LIST })]
 ];
 
-export function sampleBackend() {
+/** With ?tour= it is the guided tour, whose classes can be changed (teach/tour/). */
+export async function sampleBackend() {
+  if (new URLSearchParams(location.search).has("tour")) return (await import("../../tour/backend.js")).tourBackend();
   return {
     name: "sample",
     async send({ method, path }) {

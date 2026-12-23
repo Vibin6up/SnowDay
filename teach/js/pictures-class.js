@@ -24,8 +24,8 @@ export function CardsBar() {
         ${edit && html`<${Button} kind="main" onClick=${quiet(unlockAll)}>${locked === 1 ? "Unlock" : "Unlock all"}</${Button}>`}`
     : html`<p class="grow"><b>Picture cards</b> <span class="soft">${cards.students.length ? `${plural(cards.students.length, "student has a card", "students have cards")}.` : "Nobody has a card yet."}</span></p>`;
   if (!edit && !locked || !any && !locked) return html`<${Windows} win=${win} open=${setWin} />`;
-  return html`<section class=${"card pic-bar" + (locked ? " warm" : "")} aria-label="Picture cards"><div class="row" role="status">${bar}</div>
-      ${edit && html`<div class="row"><${Button} icon="plus" onClick=${() => setWin(["add", "many"])}>Add students</${Button}><${Button} disabled=${!cards.students.length} onClick=${() => setWin(["print", null])}><${PrintIcon} />Print cards</${Button}>
+  return html`<section data-tour="cards-bar" class=${"card pic-bar" + (locked ? " warm" : "")} aria-label="Picture cards"><div class="row" role="status">${bar}</div>
+      ${edit && html`<div class="row"><${Button} icon="plus" data-tour="add-students" onClick=${() => setWin(["add", "many"])}>Add students</${Button}><${Button} data-tour="print-cards" disabled=${!cards.students.length} onClick=${() => setWin(["print", null])}><${PrintIcon} />Print cards</${Button}>
         <${Menu} label="More for picture cards" items=${[{ label: "Add one student", icon: "plus", run: () => setWin(["add", "one"]) }, cards.students.length > 0 && { label: "New pictures for everyone", icon: "fresh", danger: true, run: () => setWin(["renewAll"]) },
           { label: "How students sign in", icon: "door", run: () => { location.hash = `#/c/${cid}/setup`; } }]} /></div>`}
       ${edit && cards.no_card.length > 0 && html`<div class="row pic-none"><p class="grow">${plural(cards.no_card.length, "student has", "students have")} no picture card yet, so only Google lets them in.</p><${Button} icon="plus" onClick=${makeFirst(setWin)}>${cards.no_card.length === 1 ? "Make the card" : "Make their cards"}</${Button}></div>`}

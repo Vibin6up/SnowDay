@@ -35,7 +35,7 @@ export function ShowBig({ cid, onClose }) {
   const path = m.map((r, y) => r.map((on, x) => (on ? `M${x + 4} ${y + 4}h1v1h-1z` : "")).join("")).join("");
   return html`<dialog ref=${box} class="show-big" aria-label="Class code for the projector" onCancel=${(e) => { e.preventDefault(); onClose(); }}>
     <button type="button" class="btn big-close" onClick=${onClose}><${Icon} n="x" />Close</button>
-    <div class="big-in"><p class="big-where">Go to <b>${location.host}</b> and type</p><p class="big-code" ref=${word}>${c.code || "No code"}</p>
+    <div class="big-in"><p class="big-where">Go to <b>${location.host}</b> and type</p><p class="big-code" data-tour="big-code" ref=${word}>${c.code || "No code"}</p>
       <div class="big-row"><svg class="big-qr" viewBox=${`0 0 ${n} ${n}`} role="img" aria-label="Picture code of the join link" shape-rendering="crispEdges"><rect width=${n} height=${n} fill="#fff" /><path d=${path} fill="#1D2B4F" /></svg>
         <p class="big-count" role="status"><b>${c.students}</b><span>${c.students === 1 ? "student has joined" : "students have joined"}</span></p></div></div></dialog>`;
 }

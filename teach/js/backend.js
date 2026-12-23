@@ -91,12 +91,12 @@ export function createApi(backend, hooks) {
     changeChild: (cid, sid, body) => call("PATCH", at(cid, sid) + "/settings", body),
     clearChild: (cid, sid) => call("DELETE", at(cid, sid) + "/settings", {}),
     /** Named calls from other files (owner-api.js). */
-    more: (make) => make(call)
+    more: (make) => make(call, send)
   };
 }
 
 /** The real server, or made-up data with /teach/?backend=sample (no server needed). */
-export const isSample = new URLSearchParams(location.search).get("backend") === "sample";
+export const isSample = /[?&](tour|backend=sample)\b/.test(location.search);
 export async function pickBackend() {
   return isSample ? (await import("./backends/sample.js")).sampleBackend() : httpBackend();
 }
