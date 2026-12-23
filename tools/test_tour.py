@@ -4,7 +4,7 @@
 Usage:  export SNOWDAY_DEV_NAME=p-50
         python3 server/dev.py up && python3 server/dev.py seed
         python3 tools/test_tour.py                 all checks, screenshots in shots/review/P-50-for-owner/
-        python3 tools/test_tour.py walk first      only these parts (names sample walk keys safe apart first unsaved waiting budget)
+        python3 tools/test_tour.py walk first      only these parts (names sample panels walk keys safe apart first unsaved waiting budget)
         python3 tools/test_tour.py write-sample    take the list of settings and skills of the server into teach/tour/sample-settings.js
         python3 server/dev.py down
 
@@ -112,6 +112,16 @@ def sample():
     letters = re.search(r"'([A-Z0-9]{15,})'", open(os.path.join(ROOT, "server/src/Classes/Codes.php"), encoding="utf-8").read())
     made = set(re.findall(r'"(SAM-\w+)"', open(os.path.join(ROOT, "teach/tour/backend.js"), encoding="utf-8").read()))
     ok(letters and made and all(set(c[:3]) - set(letters[1]) for c in made), f"no made-up class code can be a real one: {sorted(made)}")
+
+def panels():
+    print("\n== what a class page asks for is answered in the tour ==")
+    who = person("panels"); flag("picture_login", "on")
+    try:
+        with Page(who=who) as p:
+            p.sees("Sample class"); p.ev("location.hash='#/c/sample',1"); p.sees("Birch C.", 20)
+            p.ev("(function(){var t=document.getElementById('tour');if(t)t.style.display='none';[].find.call(document.querySelectorAll('.roster .who'),e=>e.textContent.includes('Birch C.')).click()})(),1"); ok(p.sees("Birch C. joined with Google and signs in with it, or with pictures"), "the private panel ends with a true line about Google"); ok("did not load" not in p.ev("document.body.innerText"), "and nothing is missing")
+            asked = p.ev("""Promise.all([import('/teach/js/state.js')]).then(([s])=>s.api.more(c=>Promise.all([c('POST','/teacher/classes/sample/roster/reset-all',{}),c('POST','/teacher/classes/sample/students/sample-1/roster/reset',{}),c('POST','/teacher/classes/sample/roster/give-all',{})])).then(a=>[a[0].linked,a[1].linked,a[2].made]))"""); ok(asked == [[], None, []], f"new pictures and first cards answer as the server does: {asked}")
+    finally: flag("picture_login", "off")
 
 SHOTS = {"teacher": {"class-card", "big-code", "add-students", "set-q_grade_math", "set-all", "hide-names"}, "parent": {"class-card", "class-code", "set-appearance_grade"}}
 def step(c, i): return f"chapter {c['id']}, step {i + 1} “{c['steps'][i]['title']}”"
@@ -299,7 +309,7 @@ def budget():
         p.press("Tour"); p.sees("Take one chapter"); got = sorted(u.split("/tour/")[1] for u in p.ev("performance.getEntriesByType('resource').map(e=>e.name)") if "/teach/tour/" in u); ok("engine.js" not in got and "sample-settings.js" not in got, f"the list of chapters brings its words only: {got}")
         size = {f: os.path.getsize(os.path.join(ROOT, "teach/tour", f)) for f in sorted(os.listdir(os.path.join(ROOT, "teach/tour")))}; print(f"      teach/tour: {size}, {sum(size.values()):,} bytes")
 
-PARTS = {"names": names, "sample": sample, "walk": walk, "keys": keys, "safe": safe, "apart": apart, "first": first, "unsaved": unsaved, "waiting": waiting, "budget": budget}
+PARTS = {"names": names, "sample": sample, "panels": panels, "walk": walk, "keys": keys, "safe": safe, "apart": apart, "first": first, "unsaved": unsaved, "waiting": waiting, "budget": budget}
 def main():
     want = sys.argv[1:] or list(PARTS)
     flag("accounts_mode", "optional"); clean()

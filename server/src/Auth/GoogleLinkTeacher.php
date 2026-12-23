@@ -122,9 +122,9 @@ final class GoogleLinkTeacher
         $confirm = $call->body['confirm'] ?? false;
         is_bool($confirm) || $f->problem('confirm', 'This must be true or false.');
         $f->done();
-        $removed = false;
-        $why = Work::run($call->app->db, function (Db $db) use ($call, $classId, $childId, $yes, $confirm, &$removed): ?string {
-            $removed = false;                   // the transaction may run twice
+        $removed = null;
+        $why = EmptyPlayer::noting($call, function (Db $db) use ($call, $classId, $childId, $yes, $confirm, &$removed): ?string {
+            $removed = null;                    // the transaction may run twice
             $user = $yes ? self::lock($db, $classId, $childId) : self::lockLoosely($db, $classId, $childId);
             // Looked up by the request and the child together, and only now, under the lock.
             $row = $db->one('SELECT l.* FROM google_links l WHERE l.user_id = ? AND l.public_id = ? AND ' . self::WAITS, [$childId, $call->ids['request'], Work::now()])
@@ -142,22 +142,24 @@ final class GoogleLinkTeacher
                 // It can never come true now, so it goes. Said after the transaction: thrown in here, it would bring the request back.
                 $db->run('DELETE FROM google_links WHERE user_id = ?', [$childId]);
                 GoogleLink::audit($call, 'google_link.blocked', $classId, $childId, ['why' => $why]);
+                $removed === null || EmptyPlayer::note($removed);
                 return $why;
             }
             $db->run("UPDATE google_links SET state = 'linked', google_sub = NULL, email_hmac = NULL, email_domain = NULL, hd = NULL, approved_by = ?, approved_at = ? WHERE user_id = ?",
                 [$call->caller->userId, Work::now(), $childId]);
             GoogleLink::audit($call, 'google_link.approved', $classId, $childId, ['account' => $row['google_account']]);
+            $removed === null || EmptyPlayer::note($removed);          // after everything that can still fail
             return null;
         });
         return $why !== null ? throw GoogleLink::no($why)
-            : Response::json(['google' => $yes] + ($yes ? ['removed_empty_player' => $removed, 'linked' => self::linkOf($call->app->db, $childId)] : []));
+            : Response::json(['google' => $yes] + ($yes ? ['removed_empty_player' => $removed !== null, 'linked' => self::linkOf($call->app->db, $childId)] : []));
     }
 
     /**
      * The Google id moves into the child's row. From then on the child is a Google child like any other, with pictures. "hd" stays the
      * school the teacher's list gave: a private account must not lock the child out of the own school's classes.
      */
-    private static function tie(Call $call, Db $db, array $row, bool $confirm, bool &$removed): ?string
+    private static function tie(Call $call, Db $db, array $row, bool $confirm, ?array &$removed): ?string
     {
         $who = Identity::fromArray(['sub' => $row['google_sub'], 'fp' => bin2hex($row['email_hmac']), 'domain' => $row['email_domain'], 'hd' => $row['hd'], 'name' => '', 'name_source' => 'auto']);
         $own = EmptyPlayer::of($db, $who->sub, lock: true);          // held, so that nothing can be saved in it between the look and the end
@@ -169,8 +171,7 @@ final class GoogleLinkTeacher
             if (!$confirm) {
                 throw GoogleLinkError::of('google_has_empty_player', ['own_player' => 'empty', 'confirm' => 'remove_and_link']);        // the request goes on waiting
             }
-            EmptyPlayer::remove($call, $db, (int) $own['id']);
-            $removed = true;
+            $removed = EmptyPlayer::remove($call, $db, (int) $own['id']);
         }
         try {
             $db->run("UPDATE users SET auth_type = 'google', google_sub = ?, email_hmac = ?, email_domain = ? WHERE id = ?", [$who->sub, $who->fingerprint, $who->domain, $row['user_id']]);

@@ -1,5 +1,6 @@
 /* Picture login: the bar and the marks in the class page, its windows, and the cards on paper. Fetched with pictures-*.js. */
 .pic-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:var(--s1) var(--s4); padding:6px var(--s4) 6px var(--s5); margin-bottom:var(--s3); } .pic-bar+.card{ margin-top:0; } .pic-bar>.row:first-child{ flex:1 1 360px; flex-wrap:nowrap; } .pic-bar.warm{ background:var(--sun-tint); box-shadow:inset 0 0 0 1.5px #E3B63A,var(--raised); } .pic-bar .row{ gap:var(--s2); }
+.pic-none{ flex-basis:100%; padding-bottom:4px; }
 .pic-guess{ flex-basis:100%; display:flex; gap:var(--s2); align-items:center; padding-bottom:2px; } .pic-guess .i{ color:var(--stop); } .pic-guess a{ display:inline-block; padding:6px 0; font-weight:700; }
 .pill.stop{ background:var(--stop-tint); color:#A01D2D; font-weight:700; } .note.warm{ background:var(--sun-tint); }
 .roster tbody th:has(.pic-badge) .who{ display:inline-flex; width:auto; max-width:calc(100% - 172px); vertical-align:middle; } .roster tbody th:has(.pic-badge):not(:has(.btn)) .who{ max-width:calc(100% - 104px); }

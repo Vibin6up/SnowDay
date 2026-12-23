@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Auth;
 
+use SnowDay\Bin\Deletions;
 use SnowDay\Classes\Work;
 use SnowDay\Core\{ApiError, Call, Db, Response};
 
@@ -56,22 +57,44 @@ final class EmptyPlayer
         return true;
     }
 
-    /** The caller holds the row and has asked isEmpty(). The two steps of SCHEMA.md, "Deleting one account"; the sessions go with it. */
-    public static function remove(Call $call, Db $db, int $userId): void
+    /**
+     * The caller holds the row and has asked isEmpty(). The two steps of SCHEMA.md, "Deleting one account"; the sessions go with it.
+     * @return array what note() needs, once everything else of the transaction is done
+     */
+    public static function remove(Call $call, Db $db, int $userId): array
     {
+        $user = $db->one('SELECT id, public_id, created_at FROM users WHERE id = ?', [$userId]);
         $db->run('DELETE FROM role_preassignments WHERE email_hmac = (SELECT email_hmac FROM users WHERE id = ?)', [$userId]);
         $db->run('DELETE FROM users WHERE id = ?', [$userId]);
         Work::audit($call, 'user.removed_empty', 0, 'user', $userId);
+        return $user;
+    }
+
+    /**
+     * As every other deletion (P-15): noted outside the database, so that it is done again after a backup is restored. The last step of the
+     * transaction, which runs inside noting(): when it cannot be written nothing was deleted, and when nothing was deleted it does not count.
+     */
+    public static function note(array $user): void
+    {
+        Deletions::note('student', (int) $user['id'], $user['public_id'], $user['created_at'], time());
+    }
+
+    /** Work::run() for a transaction that may end in note(). */
+    public static function noting(Call $call, callable $work): mixed
+    {
+        require_once __DIR__ . '/../../bin/data/Deletions.php';
+        Deletions::$folder = $call->app->config->dir;
+        return Deletions::settled($call->app->db, fn (): mixed => Work::run($call->app->db, $work));
     }
 
     public static function ownerRemove(Call $call): Response
     {
-        Work::run($call->app->db, function (Db $db) use ($call): void {
+        self::noting($call, function (Db $db) use ($call): void {
             $user = $db->one("SELECT id FROM users WHERE public_id = ? AND status <> 'deleted' FOR UPDATE", [$call->ids['uid']]) ?? throw ApiError::of('not_found');
             if (!self::isEmpty($db, (int) $user['id'])) {
                 throw GoogleLinkError::of('player_not_empty');
             }
-            self::remove($call, $db, (int) $user['id']);
+            self::note(self::remove($call, $db, (int) $user['id']));
         });
         return Response::json(['removed' => true]);
     }
