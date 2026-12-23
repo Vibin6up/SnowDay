@@ -1,10 +1,9 @@
 /* The three-step start: name and grade, show the code, students appear. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
 import { openRoom, freshRoom } from "./room.js";
-import { S, api, go, loadClasses, nameOf, putClass, sayError, toast, usePoll, useS } from "./state.js";
-import { Button, Field, Icon, Pick, Trouble, copyText, html, joinLink, lazy, plural, withLooks } from "./ui.js";
+import { S, set, api, go, loadClasses, nameOf, putClass, sayError, toast, usePoll, useS } from "./state.js";
+import { Button, Field, Icon, Pick, Trouble, copyText, html, joinLink, plural } from "./ui.js";
 
-const ShowBig = lazy(() => withLooks(import("./big.js")).then((m) => m.ShowBig));
 const GRADES = [1, 2, 3, 4, 5].map((g) => [g, String(g)]);
 // Browsers still give some places their old names, which the server's list does not have.
 const OLD_ZONES = { "America/Indianapolis": "America/Indiana/Indianapolis", "America/Louisville": "America/Kentucky/Louisville", "America/Buenos_Aires": "America/Argentina/Buenos_Aires" };
@@ -49,7 +48,7 @@ export function NewClass() {
 
 /** Steps 2 and 3. The class exists by now, so this screen can be opened again at any time. */
 export function CodeReady({ cid }) {
-  const s = useS(), [big, setBig] = useState(false), title = useRef();
+  const s = useS(), title = useRef();
   useEffect(() => { openRoom(cid); if (title.current) title.current.focus(); }, []);
   usePoll(freshRoom, 4000);
   const c = s.classes.classes.find((x) => x.id === cid), room = s.room && s.room.cid === cid ? s.room : null;
@@ -57,9 +56,8 @@ export function CodeReady({ cid }) {
   if (!c || !c.code) return html`<${Trouble} error=${{ status: 404, code: "not_found", message: "This class is not in your list, or it is archived." }}><a class="btn main" href="#/">My classes</a></${Trouble}>`;
   return html`<div class="narrow"><${Steps} at=${n ? 3 : 2} /><section class="card roomy center-text"><h1 ref=${title} tabindex="-1">${c.name} is ready</h1><p class="lead">Students go to <b>${location.host}</b>, sign in, and type this code:</p>
       <p class="code huge">${c.code}</p>
-      <div class="row center"><${Button} kind="main" icon="big" cls="tall" onClick=${() => setBig(true)}>Show big</${Button}><${Button} icon="copy" cls="tall" onClick=${() => copyText(joinLink(c.code), "The join link is copied.", toast)}>Copy the join link</${Button}></div></section>
+      <div class="row center"><${Button} kind="main" icon="big" cls="tall" onClick=${() => set({ big: cid })}>Show big</${Button}><${Button} icon="copy" cls="tall" onClick=${() => copyText(joinLink(c.code), "The join link is copied.", toast)}>Copy the join link</${Button}></div></section>
     <section class="card roomy"><h2 role="status">${n ? `${plural(n, "student is", "students are")} in` : "Waiting for the first student"}</h2>
       ${n ? html`<ul class="chips">${inside.map((x) => html`<li key=${x.id} class="chip pop">${nameOf(x)}</li>`)}</ul>` : html`<p class="wait-line"><i class="snow" aria-hidden="true"></i>Names appear here by themselves as students join.</p>`}
-      <div class="row end"><a class="btn" href=${"#/c/" + cid}>Go to the class</a></div></section>
-    ${big && html`<${ShowBig} cid=${cid} onClose=${() => setBig(false)} />`}</div>`;
+      <div class="row end"><a class="btn" href=${"#/c/" + cid}>Go to the class</a></div></section></div>`;
 }

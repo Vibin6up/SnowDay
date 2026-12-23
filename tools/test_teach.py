@@ -366,7 +366,14 @@ def private():
         opened("Open the private panel"); p.sees("Math questions"); nap("the class's private panel")
         p.press("Students"); p.sees("Birch E."); opened("Birch E."); nap("a student's private panel")
         opened("More for Birch E."); nap("a menu"); opened("More for Birch E.", "Change the name"); nap("the rename window"); opened("More for Birch E.", "Move to another class"); nap("the move window"); opened("More for Birch E.", "Take out of the class"); nap("a question")
-        opened("Your account"); nap("the account menu"); opened("Show big"); nap("“Show big”")
+        opened("Your account"); nap("the account menu")
+        for tab in ("", "/start"):
+            p.ev(at + tab + "'"); p.sees("Birch E."); opened("Show big"); p.wait("document.querySelector('.show-big[open]')"); p.ev("__late+=21*60000")
+            ok(p.wait("document.querySelector('#main').parentNode.innerText.includes('Names were covered')", 12) and p.ev("!!document.querySelector('.show-big[open] .big-code')"), f"idle{tab and ' in the three steps'}: “Show big” stays up"); clean_page("and the page behind it is covered")
+            time.sleep(5.5); ok(p.ev("!!document.querySelector('.show-big[open]')"), "it is still up a while later")
+            p.press("Close"); ok(p.wait("!document.querySelector('dialog[open]')") and "Names were covered" in p.text(), "closing it lands on the covered page"); clean_page("after closing it")
+            p.press("Show names"); p.wait("!document.body.innerText.includes('Names were covered')")
+        p.ev(at + "'"); p.sees("Birch E.")
 
         p.press("Hide names"); time.sleep(.3); sql("DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE google_sub = 'seed-p12-priv');")
         p.press("Names hidden"); ok(p.sees("Please sign in again"), "showing names with a dead sign-in: the server is asked first"); clean_page("while it asks")

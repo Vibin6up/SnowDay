@@ -20,7 +20,7 @@ export function ShowBig({ cid, onClose }) {
       clearInterval(t); document.removeEventListener("fullscreenchange", left);
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       set({ layers: S.layers.filter((x) => x !== mark) });
-      setTimeout(() => { if (from && from.isConnected) from.focus(); });
+      setTimeout(() => { const back = from && from.isConnected ? from : document.getElementById("main"); if (back) back.focus(); });
     };
   }, []);
   // Wide letters (W, M) need smaller type than narrow ones: as big as fits, never cut off.

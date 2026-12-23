@@ -7,6 +7,7 @@ const EMPTY = {
   room: null,                                  // the class on screen: { cid, info, students, settings }
   drafts: {},                                  // class id -> settings changed but not saved yet
   child: null,                                 // the private panel: { sid, data, error }
+  big: null,                                   // the class whose code is on the projector ("Show big")
   undo: null, toasts: [], asking: null, idle: false,
   hides: 0, naps: 0                            // part of the screens' keys: a new number starts them afresh, with nothing left open
 };
@@ -88,7 +89,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) look
 
 // ---------- names on a projector ----------
 const remember = () => { try { localStorage.setItem(PREF, JSON.stringify({ hide: S.hide })); } catch { /* storage switched off */ } };
-/** Covers every name. Windows, menus, the private panels and half-typed boxes all close, because any of them may hold one. */
+/** Covers every name. "Show big" stays up: it never holds one, and it stands on the board while children join. Other windows, menus, the private panels and half-typed boxes all close, because any of them may hold one. */
 export function hideNames(idle = false) {
   dropToasts();
   if (S.undo) S.undo.text = "Undo the last change";          // it still works, but its words may hold a name

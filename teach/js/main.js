@@ -13,6 +13,7 @@ const Waiting = lazy(() => import("./door.js").then((m) => m.Waiting));
 const Home = lazy(() => import("./classes.js").then((m) => m.Home));
 const NewClass = lazy(() => withLooks(import("./start.js")).then((m) => m.NewClass));
 const CodeReady = lazy(() => withLooks(import("./start.js")).then((m) => m.CodeReady));
+const ShowBig = lazy(() => withLooks(import("./big.js")).then((m) => m.ShowBig));
 const ClassPage = lazy(() => import("./classpage.js").then((m) => m.ClassPage));
 
 async function boot() {
@@ -44,7 +45,7 @@ function Shell() {
   const load = () => { setLost(null); return loadClasses().catch((e) => { if (S.me) setLost(e); }); };
   useEffect(() => {
     load();
-    const turn = () => { const to = route(); set({ child: null }); setAt(to); scrollTo(0, 0); setTimeout(() => { const m = document.getElementById("main"); if (m && !document.querySelector("dialog[open]")) m.focus({ preventScroll: true }); }); };
+    const turn = () => { const to = route(); set({ child: null, big: null }); setAt(to); scrollTo(0, 0); setTimeout(() => { const m = document.getElementById("main"); if (m && !document.querySelector("dialog[open]")) m.focus({ preventScroll: true }); }); };
     addEventListener("hashchange", turn);
     return () => removeEventListener("hashchange", turn);
   }, []);
@@ -68,6 +69,7 @@ function Shell() {
       ${s.idle && html`<div class="strip" role="status"><${Icon} n="eyeoff" /><span>Names were covered because nobody used this page for 20 minutes.</span><${Button} onClick=${showNames}>Show names</${Button}></div>`}
       <main id="main" tabindex="-1"><${Safe} key=${at.page + (at.cid || "") + (at.page === "new" ? s.naps : s.hides)}>${lost && !s.classes ? html`<${Trouble} error=${lost} retry=${load} />` : !s.classes ? html`<${Loading} what="Getting your classes" />`
         : at.page === "new" ? html`<${NewClass} />` : at.page === "start" ? html`<${CodeReady} cid=${at.cid} />` : at.page === "class" ? html`<${ClassPage} key=${at.cid} cid=${at.cid} tab=${at.tab} />` : html`<${Home} />`}</${Safe}></main></div>
+    ${s.big && html`<${ShowBig} key=${s.big} cid=${s.big} onClose=${() => set({ big: null })} />`}
   </div>`;
 }
 
