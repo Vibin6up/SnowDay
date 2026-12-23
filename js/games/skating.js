@@ -1,8 +1,8 @@
 /* Mini-game: Ice Skating ("skating").
    Question pattern: SKATE THROUGH ANSWER GATES. 6 rounds on a cozy frozen winter rink.
    Each round: question shown in the banner (+ read aloud), 3-4 glowing Ice Arch Gates spaced around the rink,
-   and 4 floating Ice Stars arranged in a figure-8 arc (+1 bonus coin per 3 stars).
-   Right gate: celebratory spin trick, sparkle particle burst, combo SFX, +2 coins (+1 bonus on 3+ streak).
+   and 4 floating Ice Stars arranged in a figure-8 arc (one set per question; pickups pay at the end).
+   Right gate: celebratory spin trick, sparkle particle burst, combo SFX, coins.
    Wrong gate: gentle snow puff + wrong SFX, highlights right gate green + explains cleanly, records once per question.
    Chromebook-lean: <70 draw calls, merged static rink scenery, single THREE.Points particle pool, fixed gate/star pools. */
 (function (SD) {
@@ -776,10 +776,9 @@
       let streak = 0;
       let bestStreak = 0;
       let starsCollected = 0;
-      let coinsEarned = 0;
       let stateT = 0;
       let gateAge = 0;
-      let explainVisited = false;
+      let explainVisited = false, wrongT = 0;
       let q = null, qShownAt = 0, qRecorded = false, rightGateIdx = 0;
       let starArcPhase = 0;
       let finT = 0, ended = false, finSpun = false, confAcc = 0;
@@ -825,7 +824,7 @@
           stars: starsCollected,
           streak,
           bestStreak,
-          coins: coinsEarned,
+          coins: ctx.earned(),
           x: +kx.toFixed(2),
           z: +kz.toFixed(2),
           speed: +Math.hypot(vx, vz).toFixed(2)
@@ -1001,7 +1000,8 @@
         qShownAt = T;
         qRecorded = false;
         explainVisited = false;
-        gateAge = 0;
+        const wait = SD.Q.rushWait();     // after hasty wrong answers the question stands alone for a moment, then the gates rise
+        gateAge = -wait;
         roundState = "active";
 
         const pts = layoutGates(ans.length);
@@ -1055,14 +1055,11 @@
         updateChips();
         reportTestState();
       }
-      /** Right answer: coins, a spin and sparkles. label = the answer to show ("" after the card, which showed it). */
+      /** Right answer (already paid when it was recorded): a spin and sparkles. label = the answer to show ("" after the card, which showed it). */
       function skateRight(label) {
         rightCount++;
         streak++;
         bestStreak = Math.max(bestStreak, streak);
-        const gain = 2 + (streak >= 3 ? 1 : 0);
-        coinsEarned += gain;
-        ctx.coins(gain);
         roundState = "celebrate";
         stateT = 1.55 * a11yT;
 
@@ -1072,8 +1069,8 @@
         else sfx("right");
         if (streak >= 3 && A && A.sfx && A.sfx.sparkle) sfx("sparkle");
 
-        const streakTag = streak >= 3 ? `  🔥 x${streak} (+1 bonus!)` : streak === 2 ? "  ✨ x2" : "";
-        ctx.banner(`Yes!${label ? " " + label : ""}${streakTag}  +${gain}`, 1500);
+        const streakTag = streak >= 3 ? `  🔥 x${streak}` : streak === 2 ? "  ✨ x2" : "";
+        ctx.banner(`Yes!${label ? " " + label : ""}${streakTag}  ${ctx.money(ctx.gain())}`, 1500);
       }
       /** Wrong answer: a wobble in a puff of snow. */
       function skateWrong() {
@@ -1098,7 +1095,7 @@
             kid.react("hop");
             burstSparkles(G.x, 1.4, G.z, 22, 4.2);
             ctx.banner("That’s it! ✨", 1000);
-            stateT = Math.min(stateT, 0.75);
+            stateT = Math.min(stateT, Math.max(0.75, wrongT + ctx.wrongSecs() * TS - T));     // the explanation still stays its time
           }
           return;
         }
@@ -1106,6 +1103,7 @@
         qRecorded = true;
         const ms = Math.max(100, Math.round(((T - qShownAt) * 1000) / TS));
         const ok = G.idx === rightGateIdx;
+        q.tapMs = Math.round((gateAge * 1000) / TS);     // from when the gates stood
         try { ctx.Q.record(q, ok, ms); } catch (e) { console.error(e); }
 
         const rightG = gates[rightGateIdx];
@@ -1119,7 +1117,8 @@
           setGateVisual(G, 2);
           setGateVisual(rightG, 1);
           rightG.pulse = 1;
-          stateT = (young ? 4.2 : 3.4) * a11yT;
+          stateT = Math.max(young ? 4.2 : 3.4, ctx.wrongSecs()) * a11yT;
+          wrongT = T;
 
           const ex = q.explain ? plain(q.explain) : "";
           const exSay = q.explainSay ? plain(q.explainSay) : ex;
@@ -1134,13 +1133,12 @@
         st.active = false;
         st.grp.visible = false;
         starsCollected++;
+        ctx.pickup("star");
         burstSparkles(st.x, 1.15, st.z, 18, 3.8);
         if (starsCollected % 3 === 0) {
-          coinsEarned += 1;
-          ctx.coins(1);
           sfx("jingle");
           if (roundState !== "celebrate" && roundState !== "explain") {
-            ctx.banner("3 Ice Stars! ⭐ +1 bonus coin!", 1600);
+            ctx.banner("3 Ice Stars! ⭐", 1600);
           }
         } else {
           if (A && A.sfx && A.sfx.chime) sfx("chime");
@@ -1149,10 +1147,7 @@
         if (!kid.act) kid.react("hop");
         updateChips();
         reportTestState();
-        // if all stars on rink are collected, spawn a fresh figure-8 wave
-        if (phase === "play" && iceStars.every((s) => !s.active)) {
-          spawnFigure8Stars();
-        }
+        // no new stars here: the next set comes with the next question, so skating past the question never pays
       }
 
       function finishGame() {
@@ -1167,12 +1162,9 @@
           `Ice Stars collected: ${starsCollected}`
         ];
         if (bestStreak >= 2) lines.push(`Best streak: ${bestStreak} in a row`);
-        lines.push(`Coins earned: ${coinsEarned}`);
         ctx.finish({
           title,
           lines,
-          coins: 0,
-          earned: coinsEarned,
           right: rightCount,
           total: ROUNDS,
           score: rightCount * 12 + starsCollected * 3 + bestStreak * 4
@@ -1232,7 +1224,7 @@
         }
 
         // intro -> Round 1
-        if (phase === "intro" && T >= 1.35) {
+        if (phase === "intro" && T >= Math.max(1.35, ctx.settle())) {
           phase = "play";
           startRound();
         }

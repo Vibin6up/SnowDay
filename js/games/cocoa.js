@@ -4,7 +4,7 @@
    - Pick the mug: answers hang on tags under mugs on the counter; tap the right one (every skill, always for ELA).
    - Build it: when the right answer is a whole number 1-20, tap marshmallows into the big cup, then "Serve".
    Right: the kid garnishes the mug with Whipped Cream + a Candy Cane (steam puff + pour), slides it over, the customer
-   drinks, hops (hearts; the line claps) and drops coins into the tip jar (+2 base, +4 VIP double tip, +1 bonus at 3+ streak).
+   drinks, hops (hearts; the line claps) and drops the tip into the jar (the same for every right order).
    Wrong: "Hmm, I ordered ___", resets streak, the right mug glows, the customer still gets plain cocoa smiling (no tip).
    Performance: all static scenery is merged into ONE vertex-colored mesh; answer tags share one canvas atlas;
    marshmallows are one InstancedMesh per cup; Whipped Cream + Candy Cane toppers share cached merged geometry (0-2 calls);
@@ -14,7 +14,7 @@
    Test hook (harmless when unset): window.SD_COCOA_TEST = { time, vip, auto } -> writes .state, exposes .where/.answer. */
 (function (SD) {
   "use strict";
-  const SHIFT = 8, TIP = 2, TIP_MAX = 4, VIP_TIP = 4, VIP_TIP_MAX = 7, STREAK_BONUS = 1, MAX_BUILD = 20;
+  const SHIFT = 8, TIP = 2, MAX_BUILD = 20;
   const MUG_COLORS = [0xd93a48, 0x3f8fe0, 0xf2b21b, 0x3fa56b, 0x9b5fd0, 0xff7f3f];
   const NAMES = ["Maya", "Leo", "Ava", "Sam", "Zoe", "Max", "Lily", "Noah", "Ella", "Omar", "Ruby", "Finn", "Nia", "Jack", "Ivy", "Theo", "Rosa", "Ben", "Kai", "Mila"];
   const THANKS_LINES = [
@@ -841,8 +841,8 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     function chips() {
       const hasStreak = streak >= 2;
       if (hasStreak !== lastHadStreak) { lastHadStreak = hasStreak; if (!hasStreak) ctx.chips(null); }
-      const list = [{ id: "cust", icon: "🧑", value: served + "/" + SHIFT, label: "served" }, { id: "tips", icon: "🪙", value: tips, label: "tips" }];
-      if (hasStreak) list.push({ id: "streak", icon: streak >= 3 ? "🔥" : "⭐", value: streak + "x", label: streak >= 3 ? "+1 bonus" : "streak" });
+      const list = [{ id: "cust", icon: "🧑", value: served + "/" + SHIFT, label: "served" }, { id: "tips", icon: "🪙", value: SD.Currency ? SD.Currency.format(tips) : tips, label: "tips" }];
+      if (hasStreak) list.push({ id: "streak", icon: streak >= 3 ? "🔥" : "⭐", value: streak + "x", label: "streak" });
       list.push({ id: "clock", icon: "🕒", value: clockStr() });
       ctx.chips(list);
       syncHook();
@@ -1139,7 +1139,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       ctx.Q.record(q, ok, ms);
       await finishOrder(c, q, ok, ans, rightA);
     }
-    /** Serve the drink and pay the tip. ans = the mug picked and rightA = the right answer, in "pick" mode only. */
+    /** Serve the drink and show the tip. ans = the mug picked and rightA = the right answer, in "pick" mode only. */
     async function finishOrder(c, q, ok, ans, rightA) {
       served++;
       let give;
@@ -1155,14 +1155,12 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       } else { give = cur.cup; }
       if (ok) {
         right++; streak++; if (streak > bestStreak) bestStreak = streak;
-        if (c.vip) vipServed++;
+        if (c.vip) { vipServed++; ctx.pickup("vip"); }
         sfx("right");
         if (streak >= 2 && SD.A && SD.A.sfx && SD.A.sfx.combo) SD.A.sfx.combo(streak);
-        const baseTip = c.vip ? U.randi(VIP_TIP, VIP_TIP_MAX) : U.randi(TIP, TIP_MAX);
-        const streakBonus = streak >= 3 ? STREAK_BONUS : 0;
-        const earnedTip = baseTip + streakBonus;
-        const vipYum = c.vip ? `<div class="co-vip-badge">⭐ VIP Bonus Tip!</div>` : "";
-        const streakBadge = streak >= 2 ? `<div class="co-streak-badge">${streak >= 3 ? "🔥" : "⭐"} ${streak}x Streak!${streakBonus ? " +1 bonus tip!" : ""}</div>` : "";
+        const tip = ctx.gain(), tipText = ctx.money(tip);   // paid when the answer was given; here it drops into the jar
+        const vipYum = c.vip ? `<div class="co-vip-badge">⭐ VIP served!</div>` : "";
+        const streakBadge = streak >= 2 ? `<div class="co-streak-badge">${streak >= 3 ? "🔥" : "⭐"} ${streak}x Streak!</div>` : "";
         bubble(c, who(c) + vipYum + `<div class="co-say">Yes! That’s my order! 😋</div>` + streakBadge, (c.vip ? "vip " : "") + "yum");
         clearCounter(give); if (cur.mode === "build") endBuild();
         await serve(give, c, true);
@@ -1174,16 +1172,15 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         lastThanksIdx = idx;
         const line = THANKS_LINES[idx];
         const gender = c.kid && c.kid.look && c.kid.look.type === "girl" ? "girl" : "boy";
-        const tipLine = c.vip ? `+${earnedTip} VIP tip! 🪙` : streakBonus ? `+${earnedTip} coins (${streak}x streak)! 🪙` : `+${earnedTip} coin tip! 🪙`;
+        const tipLine = `${tipText} tip! 🪙`;
         bubble(c, who(c) + `<div class="co-say">${U.esc(line)}</div><div class="co-sub">${U.esc(tipLine)}</div>` + streakBadge, (c.vip ? "vip " : "") + "yum");
         bubEl.dataset.say = line;
         if (SD.A && SD.A.playVoiceClip) SD.A.playVoiceClip("cocoa:thanks_" + idx, gender, line); else say(line);
         await wait(0.3); c.reach = 0.8;
-        await tipToJar(c, earnedTip);
-        tips += earnedTip; jarFill(); chips(); flyCoin(earnedTip);
-        popTip(c.vip ? `⭐ +${earnedTip} VIP!` : streakBonus ? `🔥 +${earnedTip}!` : `+${earnedTip} 🪙`, c.vip || streakBonus > 0);
-        await wait(0.7); ctx.coins(earnedTip);
-        await wait(0.45);
+        await tipToJar(c, tip);
+        tips += tip; jarFill(); chips(); flyCoin(tip);
+        popTip(`${tipText} 🪙`, c.vip);
+        await wait(1.15);
       } else {
         streak = 0; chips();
         sfx("wrong"); c.kid.react("oops");
@@ -1298,14 +1295,16 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     if (tips > 0) { await wait(0.5); jarBounce(); sfx("sparkle"); flyCoin(Math.min(8, Math.ceil(tips / TIP) * 2)); }
     await wait(tips > 0 ? 2.1 : 2.4);
     syncHook();
+    if (right === SHIFT) ctx.pickup("perfect");
+    const tipWord = SD.Currency ? SD.Currency.formatFull(tips) : `${tips} coins`;
     ctx.finish({
       title: right === SHIFT ? "Perfect shift!" : "Shift over!",
       lines: [
         `You served ${SHIFT} customers.`,
         `Right orders: ${right} of ${SHIFT}`,
-        bestStreak >= 2 ? `Tips earned: ${tips} coins · Best streak: ${bestStreak}x` : `Tips earned: ${tips} coins`
+        bestStreak >= 2 ? `Tips earned: ${tipWord} · Best streak: ${bestStreak}x` : `Tips earned: ${tipWord}`
       ],
-      coins: 0, score: right, right, total: SHIFT
+      score: right, right, total: SHIFT
     });
   }
 

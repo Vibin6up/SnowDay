@@ -1,21 +1,46 @@
 {
   "about": [
-    "What each game pays for a play with every answer right (grade 3, easiest course), in base coins. tools/smoke.py plays",
-    "each game to its end and compares what the wallet really gained. When a payout rule changes, change it here, only here.",
-    "answers: the payments bigger than 1 coin during play. Exact list where the game has no luck in it; otherwise how many",
-    "         (count), the size of each (each) and their sum (total), as [least, most].",
-    "ones:    1-coin extras during play (stars, parcels, snowflakes, targets), [least, most].",
-    "finish:  paid with the results card, [least, most]."
+    "What each game pays, in base coins. The game reads its numbers from one place: SD.Games.REWARDS in js/core/games.js.",
+    "This file pins them, so that a change is always on purpose: tests/payouts.test.mjs fails when any single value differs.",
+    "rates:   the whole table, value for value (what each field means is explained above REWARDS).",
+    "games:   what a play with every answer right pays (grade 3, easiest course). tools/smoke.py plays it and compares the wallet:",
+    "answers: the payments bigger than 1 coin during play, one for each right answer.",
+    "ones:    1-coin payments during play, [least, most]. None: pickups pay at the end.",
+    "finish:  paid with the results card: finish bonus and pickups, [least, most]. A range where luck or steering decides.",
+    "most:    the largest round possible (sled: per slope; studio: with the jingle of the day)."
   ],
+  "rates": {
+    "first": 2,
+    "retry": 1,
+    "finishShare": 0.5,
+    "care": {"full": 0.75, "least": 0.55},
+    "ramp": 2,
+    "wrongSecs": 4,
+    "rush": {"secs": 4.5, "of": 7, "some": 3, "wait": 4, "many": 5, "longWait": 6},
+    "reentry": {"within": 30, "secs": 12},
+    "audioFinish": 3,
+    "stars": {"3": [0.5, 0.75], "5": [0.33, 0.6, 0.75, 0.92]},
+    "games": {
+      "sled": {"questions": 5, "finish": {"bunny": 2, "pine": 3, "peak": 4}, "variant": "bunny", "pickupCap": 3, "pickups": {"flake": {"per": 20, "pay": 1}}},
+      "skating": {"questions": 6, "finish": 1, "pickupCap": 2, "pickups": {"star": {"per": 3, "pay": 1}}},
+      "delivery": {"questions": 5, "finish": 3, "pickupCap": 3, "pickups": {"parcel": {"per": 4, "pay": 1}}},
+      "fishing": {"questions": 6, "finish": 2, "pickupCap": 3, "pickups": {"trout": {"per": 1, "pay": 2}, "treasure": {"per": 1, "pay": 3}}},
+      "snowball": {"questions": 5, "finish": 8, "pickupCap": 3, "pickups": {"hit": {"per": 10, "pay": 1}, "decoy": {"per": 2, "pay": 1}}},
+      "cocoa": {"questions": 8, "finish": 2, "pickupCap": 3, "pickups": {"vip": {"per": 1, "pay": 1}, "perfect": {"per": 1, "pay": 1}}},
+      "bakery": {"questions": 5, "finish": 5, "minSecs": 120, "pickupCap": 3, "pickups": {"cookie": {"per": 2, "pay": 1, "up": true}}},
+      "snowman": {"questions": 4, "finish": 3, "minSecs": 95, "pickupCap": 3, "pickups": {"allPicks": {"per": 1, "pay": 1}, "theme": {"per": 1, "pay": 2}}},
+      "studio": {"questions": 3, "finish": 6, "work": 200, "pickupCap": 0, "pickups": {}, "daily": {"jingle": {"pay": 4}}}
+    }
+  },
   "games": {
-    "snowball": { "answers": [], "ones": [0, 30], "finish": [10, 60], "rule": "1 for every 2 hits, 1 per right answer; 1 per bonus target" },
-    "snowman":  { "answers": [], "ones": [0, 0], "finish": [10, 12], "rule": "1 per decoration (6 at most), 1 per right answer (4); 2 for the style" },
-    "sled":     { "answers": [2, 2, 2, 2, 2], "ones": [0, 15], "finish": [0, 0], "rule": "bunny hill: 2 per gate; 1 per 5 snowflakes, 1 per jump trick" },
-    "fishing":  { "answers": { "count": [6, 8], "each": [2, 4], "total": [16, 24] }, "ones": [0, 0], "finish": [0, 0], "rule": "2 per fish, 3 from the third in a row; golden trout 3, treasure 4" },
-    "cocoa":    { "answers": { "count": [8, 8], "each": [2, 8], "total": [22, 60] }, "ones": [0, 0], "finish": [0, 0], "rule": "tips of 2-4, VIP 4-7, and 1 more from the third in a row" },
-    "skating":  { "answers": [2, 2, 3, 3, 3, 3], "ones": [0, 8], "finish": [0, 0], "rule": "2 per gate, 3 from the third in a row; 1 per 3 stars" },
-    "studio":   { "answers": [8], "ones": [0, 0], "finish": [4, 4], "rule": "2 per right answer and 2 for all three; 4 for a saved jingle" },
-    "delivery": { "answers": [3, 3, 4, 4, 4], "ones": [0, 12], "finish": [0, 0], "rule": "3 per cabin, 4 from the third in a row; 1 per 4 parcels" },
-    "bakery":   { "answers": [2, 2, 3, 3, 3], "ones": [0, 0], "finish": [0, 0], "rule": "2 per order, 3 from the third in a row" }
+    "snowball": {"answers": [2, 2, 2, 2, 2], "ones": [0, 0], "finish": [8, 11], "most": 21, "rule": "finish 8 (3 in audio rounds); 1 per 10 hits or 2 decoys, 3 at most"},
+    "snowman": {"answers": [2, 2, 2, 2], "ones": [0, 0], "finish": [3, 6], "most": 14, "rule": "finish 3; every pick used 1, theme matched 2; both grow with time up to 95 s"},
+    "sled": {"answers": [2, 2, 2, 2, 2], "ones": [0, 0], "finish": [2, 5], "most": {"bunny": 15, "pine": 16, "peak": 17}, "rule": "finish 2 / 3 / 4 by slope; 1 per 20 snowflakes, 3 at most"},
+    "fishing": {"answers": [2, 2, 2, 2, 2, 2], "ones": [0, 0], "finish": [2, 5], "most": 17, "rule": "finish 2; golden trout 2, treasure 3, 3 at most together"},
+    "cocoa": {"answers": [2, 2, 2, 2, 2, 2, 2, 2], "ones": [0, 0], "finish": [5, 5], "most": 21, "rule": "finish 2; 1 per VIP (2 of them), perfect shift 1"},
+    "skating": {"answers": [2, 2, 2, 2, 2, 2], "ones": [0, 0], "finish": [1, 3], "most": 15, "rule": "finish 1; 1 per 3 stars, 2 at most"},
+    "studio": {"answers": [2, 2, 2], "ones": [0, 0], "finish": [0, 6], "most": 16, "rule": "finish 6 for 200 beats of music heard after changes to the tune, less for less (the smoke bot saves at once: 0); 4 more for the first new jingle of the day"},
+    "delivery": {"answers": [2, 2, 2, 2, 2], "ones": [0, 0], "finish": [3, 6], "most": 16, "rule": "finish 3; 1 per 4 parcels, 3 at most"},
+    "bakery": {"answers": [2, 2, 2, 2, 2], "ones": [0, 0], "finish": [8, 8], "most": 18, "rule": "finish 5 (3 in audio rounds); 1 per 2 decorated cookies, rounded up (3); both grow with time up to 120 s"}
   }
 }
