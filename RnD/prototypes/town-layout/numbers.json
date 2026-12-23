@@ -1,0 +1,3499 @@
+{
+ "today": {
+  "key": "today",
+  "title": "TODAY: the town as built",
+  "bound": {
+   "x0": -112,
+   "x1": 112,
+   "z0": -78,
+   "z1": 78,
+   "cornerRadius": 16
+  },
+  "plaza": {
+   "rect": [
+    4,
+    3.5,
+    34,
+    32
+   ]
+  },
+  "tree": [
+   4,
+   4
+  ],
+  "lots": [
+   {
+    "lot": 0,
+    "x": 0,
+    "z": -51.5,
+    "ry": 0.0,
+    "porch": [
+     0.0,
+     -45.7
+    ],
+    "gate": [
+     0.0,
+     -38.0
+    ]
+   },
+   {
+    "lot": 1,
+    "x": -27.0,
+    "z": -56.2,
+    "ry": 0.16,
+    "porch": [
+     -26.08,
+     -50.47
+    ],
+    "gate": [
+     -24.9,
+     -43.17
+    ]
+   },
+   {
+    "lot": 2,
+    "x": -53.5,
+    "z": -45.2,
+    "ry": 0.26,
+    "porch": [
+     -52.01,
+     -39.59
+    ],
+    "gate": [
+     -50.77,
+     -34.96
+    ]
+   },
+   {
+    "lot": 3,
+    "x": -79.5,
+    "z": -39.5,
+    "ry": 0.42,
+    "porch": [
+     -77.13,
+     -34.2
+    ],
+    "gate": [
+     -75.18,
+     -29.82
+    ]
+   },
+   {
+    "lot": 4,
+    "x": 27.5,
+    "z": -47.2,
+    "ry": -0.18,
+    "porch": [
+     26.46,
+     -41.49
+    ],
+    "gate": [
+     25.6,
+     -36.77
+    ]
+   },
+   {
+    "lot": 5,
+    "x": 54.0,
+    "z": -54.8,
+    "ry": -0.25,
+    "porch": [
+     52.57,
+     -49.18
+    ],
+    "gate": [
+     50.73,
+     -42.01
+    ]
+   },
+   {
+    "lot": 6,
+    "x": 78.5,
+    "z": -40.5,
+    "ry": -0.44,
+    "porch": [
+     76.03,
+     -35.25
+    ],
+    "gate": [
+     73.99,
+     -30.91
+    ]
+   },
+   {
+    "lot": 7,
+    "x": -75.0,
+    "z": 55.2,
+    "ry": 2.862,
+    "porch": [
+     -73.4,
+     49.63
+    ],
+    "gate": [
+     -72.82,
+     47.61
+    ]
+   },
+   {
+    "lot": 8,
+    "x": 76.5,
+    "z": 56.8,
+    "ry": -2.962,
+    "porch": [
+     75.46,
+     51.09
+    ],
+    "gate": [
+     75.09,
+     49.03
+    ]
+   }
+  ],
+  "places": [
+   {
+    "id": "rideshop",
+    "name": "Lodge (shop)",
+    "kind": "shop",
+    "door": [
+     -24.6,
+     0.4
+    ],
+    "building": [
+     -28,
+     -8,
+     17.2,
+     12.4,
+     -21.8
+    ],
+    "district": null
+   },
+   {
+    "id": "snowball",
+    "name": "Snowball",
+    "kind": "game",
+    "door": [
+     -48,
+     36
+    ],
+    "building": null,
+    "district": null
+   },
+   {
+    "id": "snowman",
+    "name": "Snowman",
+    "kind": "game",
+    "door": [
+     -76,
+     6
+    ],
+    "building": [
+     -88,
+     0.5,
+     6.4,
+     4.8,
+     -17.2
+    ],
+    "district": null
+   },
+   {
+    "id": "sled",
+    "name": "Sled Hill",
+    "kind": "game",
+    "door": [
+     88,
+     -14
+    ],
+    "building": [
+     95,
+     -24,
+     5.0,
+     4.4,
+     -14.3
+    ],
+    "district": null
+   },
+   {
+    "id": "fishing",
+    "name": "Ice Fishing",
+    "kind": "game",
+    "door": [
+     44,
+     41
+    ],
+    "building": [
+     63,
+     53,
+     3.6,
+     3.6,
+     0
+    ],
+    "district": null
+   },
+   {
+    "id": "cocoa",
+    "name": "Hot Cocoa",
+    "kind": "game",
+    "door": [
+     33,
+     4
+    ],
+    "building": [
+     37,
+     4.5,
+     3.7,
+     5.3,
+     0
+    ],
+    "district": null
+   },
+   {
+    "id": "skating",
+    "name": "Skating",
+    "kind": "game",
+    "door": [
+     -18,
+     40
+    ],
+    "building": null,
+    "district": null
+   },
+   {
+    "id": "studio",
+    "name": "Beat Studio",
+    "kind": "game",
+    "door": [
+     -50,
+     -3
+    ],
+    "building": [
+     -56,
+     -8,
+     4.4,
+     3.4,
+     -31.5
+    ],
+    "district": null
+   },
+   {
+    "id": "delivery",
+    "name": "Delivery Rally",
+    "kind": "game",
+    "door": [
+     84,
+     12
+    ],
+    "building": null,
+    "district": null
+   },
+   {
+    "id": "bakery",
+    "name": "Cookie Bakery",
+    "kind": "game",
+    "door": [
+     82,
+     34
+    ],
+    "building": [
+     88.5,
+     34,
+     4.6,
+     5.6,
+     0
+    ],
+    "district": null
+   }
+  ],
+  "features": [
+   {
+    "name": "Fire pit",
+    "x": 16.5,
+    "z": 6.5
+   },
+   {
+    "name": "Gazebo + bell",
+    "x": -6,
+    "z": 36
+   },
+   {
+    "name": "Playground",
+    "x": -66,
+    "z": 12
+   },
+   {
+    "name": "Snowball forts",
+    "x": -48,
+    "z": 48
+   },
+   {
+    "name": "Rink (r 5)",
+    "x": -18,
+    "z": 50
+   }
+  ],
+  "meadow": null,
+  "ramps": [
+   {
+    "n": 1,
+    "name": "Ramp 1",
+    "x": -23.2,
+    "z": -29.7,
+    "headingDeg": 86.4,
+    "sizedFor": "any",
+    "targetM": 0
+   },
+   {
+    "n": 2,
+    "name": "Ramp 2",
+    "x": 18.3,
+    "z": -30.0,
+    "headingDeg": 91.8,
+    "sizedFor": "any",
+    "targetM": 0
+   },
+   {
+    "n": 3,
+    "name": "Ramp 3",
+    "x": -47.8,
+    "z": 22.2,
+    "headingDeg": 188.2,
+    "sizedFor": "any",
+    "targetM": 0
+   },
+   {
+    "n": 4,
+    "name": "Ramp 4",
+    "x": 79.2,
+    "z": -15.9,
+    "headingDeg": 151.8,
+    "sizedFor": "any",
+    "targetM": 0
+   },
+   {
+    "n": 5,
+    "name": "Ramp 5",
+    "x": 70.6,
+    "z": 29.9,
+    "headingDeg": 178.1,
+    "sizedFor": "any",
+    "targetM": 0
+   },
+   {
+    "n": 6,
+    "name": "Ramp 6",
+    "x": 17.9,
+    "z": 23.1,
+    "headingDeg": 100.0,
+    "sizedFor": "any",
+    "targetM": 0
+   },
+   {
+    "n": 7,
+    "name": "Ramp 7 (Big Air)",
+    "x": 72.5,
+    "z": -4.6,
+    "headingDeg": 95.3,
+    "sizedFor": "any",
+    "targetM": 0
+   }
+  ],
+  "secrets": [
+   {
+    "n": 1,
+    "name": "Golden snowflake 1",
+    "x": -90.0,
+    "z": -24.0,
+    "district": "west"
+   },
+   {
+    "n": 2,
+    "name": "Golden snowflake 2",
+    "x": 86.0,
+    "z": 44.0,
+    "district": "east"
+   },
+   {
+    "n": 3,
+    "name": "Golden snowflake 3",
+    "x": -38.0,
+    "z": 60.0,
+    "district": "south"
+   }
+  ],
+  "santaZones": [],
+  "bridges": [
+   [
+    34,
+    33
+   ]
+  ],
+  "lamps": 17,
+  "numbers": {
+   "width": 224,
+   "height": 156,
+   "area": 34724,
+   "area_vs_today": 1.0,
+   "free_cells": 32818,
+   "grid_cells": 39648,
+   "unreachable_cells": 0,
+   "farthest_from_tree": 137,
+   "lot_to_tree": {
+    "0": 43,
+    "1": 59,
+    "2": 67,
+    "3": 89,
+    "4": 47,
+    "5": 66,
+    "6": 81,
+    "7": 88,
+    "8": 83
+   },
+   "longest": {
+    "m": 189,
+    "a": "lot 3 porch",
+    "b": "lot 8 porch"
+   },
+   "rows": [
+    [
+     "Home porch (lot 0) to the tree",
+     43
+    ],
+    [
+     "Farthest other house to the tree (lot 3)",
+     89
+    ],
+    [
+     "Tree to Lodge (shop)",
+     22
+    ],
+    [
+     "Tree to Snowball",
+     57
+    ],
+    [
+     "Tree to Snowman",
+     73
+    ],
+    [
+     "Tree to Sled Hill",
+     84
+    ],
+    [
+     "Tree to Ice Fishing",
+     48
+    ],
+    [
+     "Tree to Hot Cocoa",
+     22
+    ],
+    [
+     "Tree to Skating",
+     37
+    ],
+    [
+     "Tree to Beat Studio",
+     49
+    ],
+    [
+     "Tree to Delivery Rally",
+     76
+    ],
+    [
+     "Tree to Cookie Bakery",
+     83
+    ],
+    [
+     "Longest walk: lot 3 porch to lot 8 porch",
+     189
+    ]
+   ],
+   "ramp_problems": [],
+   "secret_problems": [],
+   "secrets_per_district": {
+    "west": 1,
+    "east": 1,
+    "south": 1
+   },
+   "secrets": 3,
+   "counts": {
+    "lot_houses": 9,
+    "hat_trees": 0,
+    "other_buildings": 9,
+    "trees_inside": 50,
+    "trees_rim": 109,
+    "lamps": 17,
+    "ramps": 7,
+    "bridges": 1,
+    "props": 49
+   },
+   "road_m": 553,
+   "path_m": 269,
+   "cost": {
+    "low": {
+     "worst_tris": {
+      "draws": 62,
+      "tris": 58500,
+      "seen": {
+       "tree": 8,
+       "bldg": 0,
+       "prop": 5,
+       "lamp": 3,
+       "house": 5,
+       "ent": 0
+      },
+      "at": [
+       48,
+       -62
+      ],
+      "heading": 210
+     },
+     "worst_draws": {
+      "draws": 69,
+      "tris": 44500,
+      "at": [
+       -72,
+       2
+      ],
+      "heading": 120
+     },
+     "home": {
+      "draws": 60,
+      "tris": 53500,
+      "seen": {
+       "tree": 4,
+       "bldg": 0,
+       "prop": 7,
+       "lamp": 1,
+       "house": 4,
+       "ent": 0
+      }
+     },
+     "plaza": {
+      "draws": 57,
+      "tris": 46400,
+      "seen": {
+       "tree": 6,
+       "bldg": 1,
+       "prop": 6,
+       "lamp": 3,
+       "house": 3,
+       "ent": 1
+      }
+     },
+     "budget": [
+      75,
+      100000
+     ]
+    },
+    "medium": {
+     "worst_tris": {
+      "draws": 77,
+      "tris": 99700,
+      "seen": {
+       "tree": 11,
+       "bldg": 0,
+       "prop": 12,
+       "lamp": 6,
+       "house": 7,
+       "ent": 1
+      },
+      "at": [
+       48,
+       -54
+      ],
+      "heading": 240
+     },
+     "worst_draws": {
+      "draws": 84,
+      "tris": 83200,
+      "at": [
+       -80,
+       58
+      ],
+      "heading": 30
+     },
+     "home": {
+      "draws": 68,
+      "tris": 88800,
+      "seen": {
+       "tree": 8,
+       "bldg": 0,
+       "prop": 9,
+       "lamp": 2,
+       "house": 4,
+       "ent": 0
+      }
+     },
+     "plaza": {
+      "draws": 69,
+      "tris": 85200,
+      "seen": {
+       "tree": 12,
+       "bldg": 1,
+       "prop": 11,
+       "lamp": 7,
+       "house": 4,
+       "ent": 1
+      }
+     },
+     "budget": [
+      130,
+      185000
+     ]
+    }
+   },
+   "pins_min_m": 22.5,
+   "map_px_per_m": 2.54,
+   "pins_min_px": 57,
+   "analysis_seconds": 3.2
+  }
+ },
+ "A": {
+  "key": "A",
+  "title": "OPTION A: STAR WREATH",
+  "bound": {
+   "x0": -160,
+   "x1": 160,
+   "z0": -128,
+   "z1": 128,
+   "cornerRadius": 70
+  },
+  "plaza": {
+   "c": [
+    0.0,
+    0.0
+   ],
+   "r": 16,
+   "green": 26
+  },
+  "tree": [
+   0.0,
+   0.0
+  ],
+  "lots": [
+   {
+    "lot": 0,
+    "x": 17.44,
+    "z": -47.92,
+    "ry": -0.349,
+    "porch": [
+     15.87,
+     -43.6
+    ],
+    "gate": [
+     12.38,
+     -34.02
+    ]
+   },
+   {
+    "lot": 1,
+    "x": 40.19,
+    "z": -31.4,
+    "ry": -0.908,
+    "porch": [
+     36.56,
+     -28.57
+    ],
+    "gate": [
+     28.53,
+     -22.29
+    ]
+   },
+   {
+    "lot": 2,
+    "x": 50.97,
+    "z": 1.78,
+    "ry": -1.606,
+    "porch": [
+     46.37,
+     1.62
+    ],
+    "gate": [
+     36.18,
+     1.26
+    ]
+   },
+   {
+    "lot": 3,
+    "x": 42.28,
+    "z": 28.52,
+    "ry": -2.164,
+    "porch": [
+     38.47,
+     25.95
+    ],
+    "gate": [
+     30.01,
+     20.24
+    ]
+   },
+   {
+    "lot": 4,
+    "x": 14.06,
+    "z": 49.02,
+    "ry": -2.862,
+    "porch": [
+     12.79,
+     44.6
+    ],
+    "gate": [
+     9.98,
+     34.8
+    ]
+   },
+   {
+    "lot": 5,
+    "x": -14.06,
+    "z": 49.02,
+    "ry": 2.862,
+    "porch": [
+     -12.79,
+     44.6
+    ],
+    "gate": [
+     -9.98,
+     34.8
+    ]
+   },
+   {
+    "lot": 6,
+    "x": -42.28,
+    "z": 28.52,
+    "ry": 2.164,
+    "porch": [
+     -38.47,
+     25.95
+    ],
+    "gate": [
+     -30.01,
+     20.24
+    ]
+   },
+   {
+    "lot": 7,
+    "x": -50.97,
+    "z": 1.78,
+    "ry": 1.606,
+    "porch": [
+     -46.37,
+     1.62
+    ],
+    "gate": [
+     -36.18,
+     1.26
+    ]
+   },
+   {
+    "lot": 8,
+    "x": -40.19,
+    "z": -31.4,
+    "ry": 0.908,
+    "porch": [
+     -36.56,
+     -28.57
+    ],
+    "gate": [
+     -28.53,
+     -22.29
+    ]
+   },
+   {
+    "lot": 9,
+    "x": -17.44,
+    "z": -47.92,
+    "ry": 0.349,
+    "porch": [
+     -15.87,
+     -43.6
+    ],
+    "gate": [
+     -12.38,
+     -34.02
+    ]
+   }
+  ],
+  "places": [
+   {
+    "id": "rideshop",
+    "name": "Lodge (shops)",
+    "kind": "shop",
+    "door": [
+     0,
+     -97
+    ],
+    "building": [
+     0,
+     -108,
+     20,
+     13,
+     0
+    ],
+    "district": "north"
+   },
+   {
+    "id": "studio",
+    "name": "Beat Studio",
+    "kind": "game",
+    "door": [
+     -30,
+     -91
+    ],
+    "building": [
+     -36,
+     -100,
+     8,
+     6,
+     -20
+    ],
+    "district": "north"
+   },
+   {
+    "id": "sled",
+    "name": "Sled Hill",
+    "kind": "game",
+    "door": [
+     127.4,
+     -41.4
+    ],
+    "building": [
+     126,
+     -58,
+     6,
+     5,
+     20
+    ],
+    "district": "north-east"
+   },
+   {
+    "id": "delivery",
+    "name": "Delivery Rally",
+    "kind": "game",
+    "door": [
+     96,
+     -52
+    ],
+    "building": [
+     99,
+     -64,
+     10,
+     7,
+     0
+    ],
+    "district": "north-east"
+   },
+   {
+    "id": "fishing",
+    "name": "Ice Fishing",
+    "kind": "game",
+    "door": [
+     96,
+     75
+    ],
+    "building": [
+     106,
+     88,
+     4,
+     4,
+     0
+    ],
+    "district": "south-east"
+   },
+   {
+    "id": "skating",
+    "name": "Skating",
+    "kind": "game",
+    "door": [
+     74,
+     83
+    ],
+    "building": [
+     65,
+     80,
+     6,
+     4,
+     15
+    ],
+    "district": "south-east"
+   },
+   {
+    "id": "snowball",
+    "name": "Snowball",
+    "kind": "game",
+    "door": [
+     -64,
+     90
+    ],
+    "building": [
+     -66,
+     105,
+     16,
+     9,
+     0
+    ],
+    "district": "south-west"
+   },
+   {
+    "id": "snowman",
+    "name": "Snowman",
+    "kind": "game",
+    "door": [
+     -28,
+     96
+    ],
+    "building": [
+     -25,
+     107,
+     8,
+     6,
+     0
+    ],
+    "district": "south-west"
+   },
+   {
+    "id": "cocoa",
+    "name": "Hot Cocoa",
+    "kind": "game",
+    "door": [
+     -97,
+     -47
+    ],
+    "building": [
+     -101,
+     -58,
+     6,
+     5,
+     0
+    ],
+    "district": "north-west"
+   },
+   {
+    "id": "bakery",
+    "name": "Cookie Bakery",
+    "kind": "game",
+    "door": [
+     -115.1,
+     -37.4
+    ],
+    "building": [
+     -126.5,
+     -41.1,
+     9,
+     7,
+     18
+    ],
+    "district": "north-west"
+   },
+   {
+    "id": "weather",
+    "name": "future: Weather Station",
+    "kind": "future",
+    "door": [
+     40,
+     -100
+    ],
+    "building": null,
+    "district": "north"
+   },
+   {
+    "id": "post",
+    "name": "future: Snow Post Office",
+    "kind": "future",
+    "door": [
+     -128,
+     -18
+    ],
+    "building": null,
+    "district": "north-west"
+   }
+  ],
+  "features": [
+   {
+    "name": "Sleigh Stop",
+    "x": 5.5,
+    "z": -21
+   },
+   {
+    "name": "Fire ring",
+    "x": 7.2,
+    "z": 19.7
+   },
+   {
+    "name": "Bandstand + bell",
+    "x": -7.2,
+    "z": 19.7
+   },
+   {
+    "name": "Lookout",
+    "x": 47.0,
+    "z": -59.7
+   },
+   {
+    "name": "Snow maze",
+    "x": 81.1,
+    "z": 28.7
+   },
+   {
+    "name": "Wishing well",
+    "x": 5.5,
+    "z": 68
+   },
+   {
+    "name": "Playground",
+    "x": -78.1,
+    "z": 16.7
+   },
+   {
+    "name": "Bird-feeder grove",
+    "x": -52.0,
+    "z": -60.7
+   },
+   {
+    "name": "Lift tower",
+    "x": 143,
+    "z": -49
+   }
+  ],
+  "meadow": [
+   -101,
+   82,
+   28,
+   18,
+   0
+  ],
+  "ramps": [
+   {
+    "n": 1,
+    "name": "Bunny Bump",
+    "x": -99.5,
+    "z": -10,
+    "headingDeg": 186,
+    "sizedFor": "skates",
+    "targetM": 8
+   },
+   {
+    "n": 2,
+    "name": "Ski Kicker",
+    "x": 99.5,
+    "z": -10,
+    "headingDeg": 174,
+    "sizedFor": "skis",
+    "targetM": 11
+   },
+   {
+    "n": 3,
+    "name": "Board Table",
+    "x": 95,
+    "z": 38,
+    "headingDeg": 216,
+    "sizedFor": "snowboard",
+    "targetM": 15
+   },
+   {
+    "n": 4,
+    "name": "Big Air",
+    "x": 124,
+    "z": -8,
+    "headingDeg": 165,
+    "sizedFor": "snowmobile",
+    "targetM": 21
+   },
+   {
+    "n": 5,
+    "name": "Creek Leap",
+    "x": -128,
+    "z": 14,
+    "headingDeg": 198,
+    "sizedFor": "any",
+    "targetM": 6
+   },
+   {
+    "n": 6,
+    "name": "Lake Launch",
+    "x": 46,
+    "z": 112,
+    "headingDeg": 80,
+    "sizedFor": "any",
+    "targetM": 12
+   },
+   {
+    "n": 7,
+    "name": "Sky Ramp",
+    "x": -60,
+    "z": -84,
+    "headingDeg": 276,
+    "sizedFor": "reindeer",
+    "targetM": 0
+   },
+   {
+    "n": 8,
+    "name": "Twin Rollers",
+    "x": 58,
+    "z": -85,
+    "headingDeg": 80,
+    "sizedFor": "any",
+    "targetM": 5
+   }
+  ],
+  "secrets": [
+   {
+    "n": 1,
+    "name": "Star stone under the big tree",
+    "x": 8.0,
+    "z": 0.7,
+    "district": "plaza"
+   },
+   {
+    "n": 2,
+    "name": "Humming lamp on Wreath Circle",
+    "x": 22.3,
+    "z": 7.3,
+    "district": "homes ring"
+   },
+   {
+    "n": 3,
+    "name": "The class snowman's lost button",
+    "x": -20.8,
+    "z": 2.9,
+    "district": "homes ring"
+   },
+   {
+    "n": 4,
+    "name": "Sleigh Stop bell",
+    "x": 9.5,
+    "z": -22,
+    "district": "plaza"
+   },
+   {
+    "n": 5,
+    "name": "Lookout telescope",
+    "x": 51.0,
+    "z": -62.7,
+    "district": "pine belt"
+   },
+   {
+    "n": 6,
+    "name": "Middle of the snow maze",
+    "x": 81.1,
+    "z": 28.7,
+    "district": "pine belt"
+   },
+   {
+    "n": 7,
+    "name": "Wishing well coin",
+    "x": 9,
+    "z": 70,
+    "district": "pine belt"
+   },
+   {
+    "n": 8,
+    "name": "Buried sled at the playground",
+    "x": -85.8,
+    "z": 14.6,
+    "district": "pine belt"
+   },
+   {
+    "n": 9,
+    "name": "Bird feeder to fill",
+    "x": -56.0,
+    "z": -60.7,
+    "district": "pine belt"
+   },
+   {
+    "n": 10,
+    "name": "Owl in the hollow pine",
+    "x": -20,
+    "z": -118,
+    "district": "north"
+   },
+   {
+    "n": 11,
+    "name": "Weather vane behind the Lodge",
+    "x": 20,
+    "z": -119,
+    "district": "north"
+   },
+   {
+    "n": 12,
+    "name": "Music stones",
+    "x": -48,
+    "z": -92,
+    "district": "north"
+   },
+   {
+    "n": 13,
+    "name": "Fox den at the hill foot",
+    "x": 137,
+    "z": -22,
+    "district": "north-east"
+   },
+   {
+    "n": 14,
+    "name": "Old sled in the drift",
+    "x": 112,
+    "z": -78,
+    "district": "north-east"
+   },
+   {
+    "n": 15,
+    "name": "Paw prints by the garage",
+    "x": 84,
+    "z": -64,
+    "district": "north-east"
+   },
+   {
+    "n": 16,
+    "name": "Frozen waterfall",
+    "x": 52,
+    "z": 106,
+    "district": "south-east"
+   },
+   {
+    "n": 17,
+    "name": "Singing ice hole",
+    "x": 112,
+    "z": 100,
+    "district": "south-east"
+   },
+   {
+    "n": 18,
+    "name": "Lantern rock",
+    "x": 126,
+    "z": 82,
+    "district": "south-east"
+   },
+   {
+    "n": 19,
+    "name": "Snowman family",
+    "x": -8,
+    "z": 112,
+    "district": "south-west"
+   },
+   {
+    "n": 20,
+    "name": "Snow-angel field",
+    "x": -84,
+    "z": 104,
+    "district": "south-west"
+   },
+   {
+    "n": 21,
+    "name": "Lost mitten by the bridge",
+    "x": -47,
+    "z": 64,
+    "district": "south-west"
+   },
+   {
+    "n": 22,
+    "name": "End of the cookie-crumb trail",
+    "x": -142,
+    "z": -30,
+    "district": "north-west"
+   },
+   {
+    "n": 23,
+    "name": "Tower of cocoa cups",
+    "x": -110,
+    "z": -72,
+    "district": "north-west"
+   },
+   {
+    "n": 24,
+    "name": "Tiny door in the big pine",
+    "x": -124,
+    "z": -4,
+    "district": "north-west"
+   },
+   {
+    "n": 25,
+    "name": "Rabbit village",
+    "x": -146,
+    "z": 36,
+    "district": "west woods"
+   }
+  ],
+  "santaZones": [
+   {
+    "x": -38.0,
+    "z": -65.8,
+    "r": 9
+   },
+   {
+    "x": 76,
+    "z": 8,
+    "r": 9
+   },
+   {
+    "x": -65.8,
+    "z": 38.0,
+    "r": 9
+   }
+  ],
+  "bridges": [
+   [
+    -41.7,
+    57.4
+   ],
+   [
+    0.0,
+    82.0
+   ],
+   [
+    25.7,
+    92.5
+   ],
+   [
+    -81.8,
+    54.3
+   ],
+   [
+    33.0,
+    96.0
+   ]
+  ],
+  "lamps": 46,
+  "numbers": {
+   "width": 320,
+   "height": 256,
+   "area": 77714,
+   "area_vs_today": 2.24,
+   "free_cells": 74495,
+   "grid_cells": 88976,
+   "unreachable_cells": 0,
+   "farthest_from_tree": 187,
+   "lot_to_tree": {
+    "0": 42,
+    "1": 40,
+    "2": 39,
+    "3": 41,
+    "4": 42,
+    "5": 42,
+    "6": 41,
+    "7": 40,
+    "8": 40,
+    "9": 42
+   },
+   "longest": {
+    "m": 275,
+    "a": "Sled Hill",
+    "b": "Snowball Meadow"
+   },
+   "rows": [
+    [
+     "Home porch to the tree: nearest lot (2)",
+     39
+    ],
+    [
+     "Home porch to the tree: farthest lot (0)",
+     42
+    ],
+    [
+     "Tree to Lodge (shops)",
+     90
+    ],
+    [
+     "Tree to Beat Studio",
+     95
+    ],
+    [
+     "Tree to Sled Hill",
+     137
+    ],
+    [
+     "Tree to Delivery Rally",
+     110
+    ],
+    [
+     "Tree to Ice Fishing",
+     120
+    ],
+    [
+     "Tree to Skating",
+     106
+    ],
+    [
+     "Tree to Snowball",
+     109
+    ],
+    [
+     "Tree to Snowman",
+     108
+    ],
+    [
+     "Tree to Hot Cocoa",
+     108
+    ],
+    [
+     "Tree to Cookie Bakery",
+     123
+    ],
+    [
+     "Tree to Snowball Meadow",
+     122
+    ],
+    [
+     "Longest walk: Sled Hill to Snowball Meadow",
+     275
+    ]
+   ],
+   "santa_max_m": 148,
+   "santa_mean_m": 70,
+   "santa_max_s": 30,
+   "santa_mean_s": 14,
+   "santa_from_lots_s": [
+    13,
+    11,
+    7,
+    9,
+    16,
+    11,
+    7,
+    9,
+    8,
+    7
+   ],
+   "ramp_problems": [],
+   "secret_problems": [],
+   "secrets_per_district": {
+    "plaza": 2,
+    "homes ring": 2,
+    "pine belt": 5,
+    "north": 3,
+    "north-east": 3,
+    "south-east": 3,
+    "south-west": 3,
+    "north-west": 3,
+    "west woods": 1
+   },
+   "secrets": 25,
+   "counts": {
+    "lot_houses": 10,
+    "hat_trees": 0,
+    "other_buildings": 11,
+    "trees_inside": 382,
+    "trees_rim": 288,
+    "lamps": 46,
+    "ramps": 8,
+    "bridges": 5,
+    "props": 90
+   },
+   "road_m": 654,
+   "path_m": 1159,
+   "cost": {
+    "low": {
+     "worst_tris": {
+      "draws": 61,
+      "tris": 61300,
+      "seen": {
+       "tree": 24,
+       "bldg": 0,
+       "prop": 5,
+       "lamp": 1,
+       "house": 4,
+       "ent": 0
+      },
+      "at": [
+       16,
+       -62
+      ],
+      "heading": 120
+     },
+     "worst_draws": {
+      "draws": 65,
+      "tris": 47300,
+      "at": [
+       -32,
+       -126
+      ],
+      "heading": 150
+     },
+     "home": {
+      "draws": 55,
+      "tris": 55600,
+      "seen": {
+       "tree": 18,
+       "bldg": 0,
+       "prop": 4,
+       "lamp": 3,
+       "house": 2,
+       "ent": 0
+      }
+     },
+     "plaza": {
+      "draws": 56,
+      "tris": 51700,
+      "seen": {
+       "tree": 7,
+       "bldg": 0,
+       "prop": 11,
+       "lamp": 4,
+       "house": 2,
+       "ent": 0
+      }
+     },
+     "budget": [
+      75,
+      100000
+     ]
+    },
+    "medium": {
+     "worst_tris": {
+      "draws": 66,
+      "tris": 105800,
+      "seen": {
+       "tree": 11,
+       "bldg": 0,
+       "prop": 13,
+       "lamp": 12,
+       "house": 10,
+       "ent": 0
+      },
+      "at": [
+       -72,
+       2
+      ],
+      "heading": 90
+     },
+     "worst_draws": {
+      "draws": 78,
+      "tris": 89800,
+      "at": [
+       -48,
+       -22
+      ],
+      "heading": 330
+     },
+     "home": {
+      "draws": 64,
+      "tris": 91800,
+      "seen": {
+       "tree": 9,
+       "bldg": 0,
+       "prop": 21,
+       "lamp": 8,
+       "house": 4,
+       "ent": 0
+      }
+     },
+     "plaza": {
+      "draws": 65,
+      "tris": 98300,
+      "seen": {
+       "tree": 16,
+       "bldg": 0,
+       "prop": 19,
+       "lamp": 6,
+       "house": 4,
+       "ent": 0
+      }
+     },
+     "budget": [
+      130,
+      185000
+     ]
+    }
+   },
+   "pins_min_m": 27.7,
+   "map_px_per_m": 1.6,
+   "pins_min_px": 44,
+   "analysis_seconds": 11.9
+  }
+ },
+ "B": {
+  "key": "B",
+  "title": "OPTION B: LANTERN STREET",
+  "bound": {
+   "x0": -195,
+   "x1": 195,
+   "z0": -98,
+   "z1": 98,
+   "cornerRadius": 44
+  },
+  "plaza": {
+   "c": [
+    0.0,
+    -30.0
+   ],
+   "r": 24,
+   "green": 24
+  },
+  "tree": [
+   0.0,
+   -30.0
+  ],
+  "lots": [
+   {
+    "lot": 0,
+    "x": -99.8,
+    "z": -50.53,
+    "ry": 0.069,
+    "porch": [
+     -99.48,
+     -45.94
+    ],
+    "gate": [
+     -98.77,
+     -35.57
+    ]
+   },
+   {
+    "lot": 1,
+    "x": -74.67,
+    "z": -51.98,
+    "ry": 0.016,
+    "porch": [
+     -74.6,
+     -47.38
+    ],
+    "gate": [
+     -74.44,
+     -36.98
+    ]
+   },
+   {
+    "lot": 2,
+    "x": -48.96,
+    "z": -51.23,
+    "ry": -0.055,
+    "porch": [
+     -49.21,
+     -46.64
+    ],
+    "gate": [
+     -49.78,
+     -36.25
+    ]
+   },
+   {
+    "lot": 3,
+    "x": 61.69,
+    "z": -51.81,
+    "ry": 0.033,
+    "porch": [
+     61.84,
+     -47.22
+    ],
+    "gate": [
+     62.19,
+     -36.82
+    ]
+   },
+   {
+    "lot": 4,
+    "x": 87.68,
+    "z": -51.4,
+    "ry": -0.065,
+    "porch": [
+     87.38,
+     -46.81
+    ],
+    "gate": [
+     86.7,
+     -36.43
+    ]
+   },
+   {
+    "lot": 5,
+    "x": 97.19,
+    "z": -10.63,
+    "ry": 3.073,
+    "porch": [
+     97.51,
+     -15.21
+    ],
+    "gate": [
+     98.22,
+     -25.59
+    ]
+   },
+   {
+    "lot": 6,
+    "x": 74.05,
+    "z": -11.98,
+    "ry": 3.126,
+    "porch": [
+     74.12,
+     -16.58
+    ],
+    "gate": [
+     74.28,
+     -26.98
+    ]
+   },
+   {
+    "lot": 7,
+    "x": 51.14,
+    "z": -11.29,
+    "ry": -3.087,
+    "porch": [
+     50.89,
+     -15.88
+    ],
+    "gate": [
+     50.32,
+     -26.27
+    ]
+   },
+   {
+    "lot": 8,
+    "x": -63.02,
+    "z": -11.84,
+    "ry": 3.108,
+    "porch": [
+     -62.86,
+     -16.43
+    ],
+    "gate": [
+     -62.52,
+     -26.83
+    ]
+   },
+   {
+    "lot": 9,
+    "x": -85.01,
+    "z": -11.48,
+    "ry": -3.076,
+    "porch": [
+     -85.31,
+     -16.08
+    ],
+    "gate": [
+     -85.99,
+     -26.45
+    ]
+   }
+  ],
+  "places": [
+   {
+    "id": "rideshop",
+    "name": "Lodge (shops)",
+    "kind": "shop",
+    "door": [
+     -167,
+     -37
+    ],
+    "building": [
+     -180,
+     -40,
+     13,
+     20,
+     0
+    ],
+    "district": "lodge end"
+   },
+   {
+    "id": "studio",
+    "name": "Beat Studio",
+    "kind": "game",
+    "door": [
+     -138,
+     -36.5
+    ],
+    "building": [
+     -138,
+     -49,
+     8,
+     6,
+     0
+    ],
+    "district": "lodge end"
+   },
+   {
+    "id": "snowman",
+    "name": "Snowman",
+    "kind": "game",
+    "door": [
+     -140,
+     -23.5
+    ],
+    "building": [
+     -140,
+     -10,
+     8,
+     6,
+     0
+    ],
+    "district": "lodge end"
+   },
+   {
+    "id": "cocoa",
+    "name": "Hot Cocoa",
+    "kind": "game",
+    "door": [
+     136,
+     -36
+    ],
+    "building": [
+     136,
+     -47,
+     6,
+     5,
+     0
+    ],
+    "district": "hill end"
+   },
+   {
+    "id": "bakery",
+    "name": "Cookie Bakery",
+    "kind": "game",
+    "door": [
+     140,
+     -23
+    ],
+    "building": [
+     140,
+     -10,
+     9,
+     7,
+     0
+    ],
+    "district": "hill end"
+   },
+   {
+    "id": "delivery",
+    "name": "Delivery Rally",
+    "kind": "game",
+    "door": [
+     168,
+     -26
+    ],
+    "building": [
+     178,
+     -14,
+     10,
+     7,
+     0
+    ],
+    "district": "hill end"
+   },
+   {
+    "id": "sled",
+    "name": "Sled Hill",
+    "kind": "game",
+    "door": [
+     171,
+     -42
+    ],
+    "building": [
+     164,
+     -56,
+     6,
+     5,
+     0
+    ],
+    "district": "hill end"
+   },
+   {
+    "id": "skating",
+    "name": "Skating",
+    "kind": "game",
+    "door": [
+     0,
+     79
+    ],
+    "building": [
+     0,
+     90,
+     9,
+     5,
+     0
+    ],
+    "district": "south shore"
+   },
+   {
+    "id": "fishing",
+    "name": "Ice Fishing",
+    "kind": "game",
+    "door": [
+     100,
+     68
+    ],
+    "building": [
+     84,
+     60,
+     4,
+     4,
+     0
+    ],
+    "district": "south shore"
+   },
+   {
+    "id": "snowball",
+    "name": "Snowball",
+    "kind": "game",
+    "door": [
+     -118,
+     66
+    ],
+    "building": [
+     -134,
+     76,
+     16,
+     9,
+     -25
+    ],
+    "district": "south shore"
+   },
+   {
+    "id": "post",
+    "name": "Mail carrier's cottage (future Snow Post Office)",
+    "kind": "future",
+    "door": [
+     -38,
+     -21
+    ],
+    "building": [
+     -38,
+     -10,
+     9,
+     6,
+     0
+    ],
+    "district": "homes"
+   },
+   {
+    "id": "guide",
+    "name": "Guide's cottage",
+    "kind": "future",
+    "door": [
+     38,
+     -39
+    ],
+    "building": [
+     38,
+     -50,
+     9,
+     6,
+     0
+    ],
+    "district": "homes"
+   },
+   {
+    "id": "weather",
+    "name": "future: Weather Station",
+    "kind": "future",
+    "door": [
+     40,
+     -66
+    ],
+    "building": null,
+    "district": "back woods"
+   }
+  ],
+  "features": [
+   {
+    "name": "Sleigh Stop",
+    "x": -27,
+    "z": -43
+   },
+   {
+    "name": "Fire ring",
+    "x": 13,
+    "z": -15
+   },
+   {
+    "name": "Bandstand + bell",
+    "x": -16,
+    "z": -13
+   },
+   {
+    "name": "Tree Pier",
+    "x": 0,
+    "z": 17
+   },
+   {
+    "name": "Lantern Island",
+    "x": 22,
+    "z": 46
+   },
+   {
+    "name": "Star Lookout",
+    "x": -6,
+    "z": -90
+   },
+   {
+    "name": "Playground",
+    "x": -158,
+    "z": -66
+   },
+   {
+    "name": "Lift tower",
+    "x": 186,
+    "z": -58
+   }
+  ],
+  "meadow": [
+   -156,
+   42,
+   28,
+   18,
+   0
+  ],
+  "ramps": [
+   {
+    "n": 1,
+    "name": "Bunny Bump",
+    "x": -141,
+    "z": -75.5,
+    "headingDeg": 104,
+    "sizedFor": "skates",
+    "targetM": 8
+   },
+   {
+    "n": 2,
+    "name": "Ski Kicker",
+    "x": 14,
+    "z": -78.5,
+    "headingDeg": 89,
+    "sizedFor": "skis",
+    "targetM": 11
+   },
+   {
+    "n": 3,
+    "name": "Board Table",
+    "x": 100,
+    "z": -79,
+    "headingDeg": 92,
+    "sizedFor": "snowboard",
+    "targetM": 15
+   },
+   {
+    "n": 4,
+    "name": "Big Air",
+    "x": 121,
+    "z": 40,
+    "headingDeg": 266,
+    "sizedFor": "snowmobile",
+    "targetM": 21
+   },
+   {
+    "n": 5,
+    "name": "Creek Leap",
+    "x": -160,
+    "z": -12,
+    "headingDeg": 180,
+    "sizedFor": "any",
+    "targetM": 6
+   },
+   {
+    "n": 6,
+    "name": "Jump Dock",
+    "x": -42,
+    "z": 80,
+    "headingDeg": 20,
+    "sizedFor": "any",
+    "targetM": 12
+   },
+   {
+    "n": 7,
+    "name": "Sky Ramp",
+    "x": 0,
+    "z": -57,
+    "headingDeg": 0,
+    "sizedFor": "reindeer",
+    "targetM": 0
+   },
+   {
+    "n": 8,
+    "name": "Twin Rollers",
+    "x": -84,
+    "z": 42,
+    "headingDeg": 100,
+    "sizedFor": "any",
+    "targetM": 5
+   }
+  ],
+  "secrets": [
+   {
+    "n": 1,
+    "name": "Owl in the hollow pine",
+    "x": -184,
+    "z": -64,
+    "district": "lodge end"
+   },
+   {
+    "n": 2,
+    "name": "Music stones",
+    "x": -150,
+    "z": -58,
+    "district": "lodge end"
+   },
+   {
+    "n": 3,
+    "name": "Snowman family",
+    "x": -126,
+    "z": -4,
+    "district": "lodge end"
+   },
+   {
+    "n": 4,
+    "name": "Buried sled at the playground",
+    "x": -164,
+    "z": -72,
+    "district": "back woods"
+   },
+   {
+    "n": 5,
+    "name": "Tiny door in the big pine",
+    "x": -84,
+    "z": -90,
+    "district": "back woods"
+   },
+   {
+    "n": 6,
+    "name": "Lookout telescope",
+    "x": -10,
+    "z": -92,
+    "district": "back woods"
+   },
+   {
+    "n": 7,
+    "name": "Bird feeder to fill",
+    "x": 46,
+    "z": -91,
+    "district": "back woods"
+   },
+   {
+    "n": 8,
+    "name": "Old sled in the drift",
+    "x": 132,
+    "z": -86,
+    "district": "back woods"
+   },
+   {
+    "n": 9,
+    "name": "Humming lamp on Lantern Street",
+    "x": -80,
+    "z": -27.5,
+    "district": "homes"
+   },
+   {
+    "n": 10,
+    "name": "Letter box for the mail carrier",
+    "x": -31,
+    "z": -19,
+    "district": "homes"
+   },
+   {
+    "n": 11,
+    "name": "The class snowman's lost button",
+    "x": 68,
+    "z": -38.5,
+    "district": "homes"
+   },
+   {
+    "n": 12,
+    "name": "Star stone under the big tree",
+    "x": 8,
+    "z": -27,
+    "district": "plaza"
+   },
+   {
+    "n": 13,
+    "name": "Sleigh Stop bell",
+    "x": -23,
+    "z": -45,
+    "district": "plaza"
+   },
+   {
+    "n": 14,
+    "name": "End of the Tree Pier",
+    "x": 0,
+    "z": 22,
+    "district": "plaza"
+   },
+   {
+    "n": 15,
+    "name": "Lantern Island light",
+    "x": 25,
+    "z": 49,
+    "district": "lake"
+   },
+   {
+    "n": 16,
+    "name": "Singing ice hole",
+    "x": -60,
+    "z": 40,
+    "district": "lake"
+   },
+   {
+    "n": 17,
+    "name": "Frozen waterfall",
+    "x": -118,
+    "z": 26,
+    "district": "lake"
+   },
+   {
+    "n": 18,
+    "name": "Skaters' figure-eight",
+    "x": 60,
+    "z": 34,
+    "district": "lake"
+   },
+   {
+    "n": 19,
+    "name": "Lost mitten on the south shore",
+    "x": -70,
+    "z": 86,
+    "district": "south shore"
+   },
+   {
+    "n": 20,
+    "name": "Snow-angel field",
+    "x": -150,
+    "z": 62,
+    "district": "south shore"
+   },
+   {
+    "n": 21,
+    "name": "Lantern rock",
+    "x": 62,
+    "z": 86,
+    "district": "south shore"
+   },
+   {
+    "n": 22,
+    "name": "Fox den at the hill foot",
+    "x": 150,
+    "z": -62,
+    "district": "hill end"
+   },
+   {
+    "n": 23,
+    "name": "Paw prints by the garage",
+    "x": 187,
+    "z": 0,
+    "district": "hill end"
+   },
+   {
+    "n": 24,
+    "name": "End of the cookie-crumb trail",
+    "x": 156,
+    "z": 6,
+    "district": "hill end"
+   },
+   {
+    "n": 25,
+    "name": "Rabbit village",
+    "x": 150,
+    "z": 62,
+    "district": "hill end"
+   }
+  ],
+  "santaZones": [
+   {
+    "x": -126,
+    "z": 3,
+    "r": 8
+   },
+   {
+    "x": -13,
+    "z": 2.5,
+    "r": 6
+   },
+   {
+    "x": 125,
+    "z": 3,
+    "r": 8
+   }
+  ],
+  "bridges": [
+   [
+    -122.8,
+    28.1
+   ],
+   [
+    123.1,
+    29.6
+   ]
+  ],
+  "lamps": 39,
+  "numbers": {
+   "width": 390,
+   "height": 196,
+   "area": 74778,
+   "area_vs_today": 2.15,
+   "free_cells": 71583,
+   "grid_cells": 83616,
+   "unreachable_cells": 0,
+   "farthest_from_tree": 225,
+   "lot_to_tree": {
+    "0": 98,
+    "1": 74,
+    "2": 48,
+    "3": 61,
+    "4": 86,
+    "5": 96,
+    "6": 72,
+    "7": 49,
+    "8": 60,
+    "9": 83
+   },
+   "longest": {
+    "m": 357,
+    "a": "Sled Hill",
+    "b": "Snowball Meadow"
+   },
+   "rows": [
+    [
+     "Home porch to the tree: nearest lot (2)",
+     48
+    ],
+    [
+     "Home porch to the tree: farthest lot (0)",
+     98
+    ],
+    [
+     "Tree to Lodge (shops)",
+     161
+    ],
+    [
+     "Tree to Beat Studio",
+     132
+    ],
+    [
+     "Tree to Snowman",
+     134
+    ],
+    [
+     "Tree to Hot Cocoa",
+     131
+    ],
+    [
+     "Tree to Cookie Bakery",
+     136
+    ],
+    [
+     "Tree to Delivery Rally",
+     162
+    ],
+    [
+     "Tree to Sled Hill",
+     168
+    ],
+    [
+     "Tree to Skating",
+     102
+    ],
+    [
+     "Tree to Ice Fishing",
+     134
+    ],
+    [
+     "Tree to Snowball",
+     150
+    ],
+    [
+     "Tree to Snowball Meadow",
+     173
+    ],
+    [
+     "Longest walk: Sled Hill to Snowball Meadow",
+     357
+    ]
+   ],
+   "santa_max_m": 129,
+   "santa_mean_m": 67,
+   "santa_max_s": 26,
+   "santa_mean_s": 13,
+   "santa_from_lots_s": [
+    12,
+    14,
+    13,
+    17,
+    13,
+    7,
+    12,
+    14,
+    12,
+    10
+   ],
+   "ramp_problems": [],
+   "secret_problems": [],
+   "secrets_per_district": {
+    "lodge end": 3,
+    "back woods": 5,
+    "homes": 3,
+    "plaza": 3,
+    "lake": 4,
+    "south shore": 3,
+    "hill end": 4
+   },
+   "secrets": 25,
+   "counts": {
+    "lot_houses": 10,
+    "hat_trees": 0,
+    "other_buildings": 13,
+    "trees_inside": 278,
+    "trees_rim": 312,
+    "lamps": 39,
+    "ramps": 8,
+    "bridges": 2,
+    "props": 89
+   },
+   "road_m": 425,
+   "path_m": 1203,
+   "cost": {
+    "low": {
+     "worst_tris": {
+      "draws": 61,
+      "tris": 64400,
+      "seen": {
+       "tree": 3,
+       "bldg": 0,
+       "prop": 11,
+       "lamp": 6,
+       "house": 10,
+       "ent": 0
+      },
+      "at": [
+       -96,
+       -46
+      ],
+      "heading": 120
+     },
+     "worst_draws": {
+      "draws": 67,
+      "tris": 46900,
+      "at": [
+       -168,
+       -62
+      ],
+      "heading": 120
+     },
+     "home": {
+      "draws": 57,
+      "tris": 55300,
+      "seen": {
+       "tree": 7,
+       "bldg": 0,
+       "prop": 7,
+       "lamp": 5,
+       "house": 7,
+       "ent": 0
+      }
+     },
+     "plaza": {
+      "draws": 58,
+      "tris": 50400,
+      "seen": {
+       "tree": 6,
+       "bldg": 0,
+       "prop": 7,
+       "lamp": 6,
+       "house": 4,
+       "ent": 0
+      }
+     },
+     "budget": [
+      75,
+      100000
+     ]
+    },
+    "medium": {
+     "worst_tris": {
+      "draws": 70,
+      "tris": 107400,
+      "seen": {
+       "tree": 18,
+       "bldg": 0,
+       "prop": 11,
+       "lamp": 7,
+       "house": 5,
+       "ent": 0
+      },
+      "at": [
+       -72,
+       -6
+      ],
+      "heading": 0
+     },
+     "worst_draws": {
+      "draws": 80,
+      "tris": 78700,
+      "at": [
+       192,
+       10
+      ],
+      "heading": 300
+     },
+     "home": {
+      "draws": 71,
+      "tris": 89800,
+      "seen": {
+       "tree": 19,
+       "bldg": 1,
+       "prop": 9,
+       "lamp": 9,
+       "house": 7,
+       "ent": 0
+      }
+     },
+     "plaza": {
+      "draws": 69,
+      "tris": 92000,
+      "seen": {
+       "tree": 13,
+       "bldg": 1,
+       "prop": 11,
+       "lamp": 8,
+       "house": 5,
+       "ent": 0
+      }
+     },
+     "budget": [
+      130,
+      185000
+     ]
+    }
+   },
+   "pins_min_m": 29.4,
+   "map_px_per_m": 2.06,
+   "pins_min_px": 61,
+   "analysis_seconds": 14.4
+  }
+ },
+ "C": {
+  "key": "C",
+  "title": "OPTION C: SLEEPING SNOWMAN",
+  "bound": {
+   "x0": -200,
+   "x1": 200,
+   "z0": -104,
+   "z1": 104,
+   "cornerRadius": 50
+  },
+  "plaza": {
+   "c": [
+    -6.0,
+    0.0
+   ],
+   "r": 26,
+   "green": 26
+  },
+  "tree": [
+   -6.0,
+   0.0
+  ],
+  "lots": [
+   {
+    "lot": 0,
+    "x": -81.06,
+    "z": 19.12,
+    "ry": -1.99,
+    "porch": [
+     -85.27,
+     17.25
+    ],
+    "gate": [
+     -96.59,
+     12.2
+    ]
+   },
+   {
+    "lot": 1,
+    "x": -98.4,
+    "z": 39.42,
+    "ry": -2.566,
+    "porch": [
+     -100.91,
+     35.56
+    ],
+    "gate": [
+     -107.66,
+     25.16
+    ]
+   },
+   {
+    "lot": 2,
+    "x": -124.0,
+    "z": 47.0,
+    "ry": -3.142,
+    "porch": [
+     -124.0,
+     42.4
+    ],
+    "gate": [
+     -124.0,
+     30.0
+    ]
+   },
+   {
+    "lot": 3,
+    "x": -149.6,
+    "z": 39.42,
+    "ry": 2.566,
+    "porch": [
+     -147.09,
+     35.56
+    ],
+    "gate": [
+     -140.34,
+     25.16
+    ]
+   },
+   {
+    "lot": 4,
+    "x": -166.94,
+    "z": 19.12,
+    "ry": 1.99,
+    "porch": [
+     -162.73,
+     17.25
+    ],
+    "gate": [
+     -151.41,
+     12.2
+    ]
+   },
+   {
+    "lot": 5,
+    "x": -166.94,
+    "z": -19.12,
+    "ry": 1.152,
+    "porch": [
+     -162.73,
+     -17.25
+    ],
+    "gate": [
+     -151.41,
+     -12.2
+    ]
+   },
+   {
+    "lot": 6,
+    "x": -149.6,
+    "z": -39.42,
+    "ry": 0.576,
+    "porch": [
+     -147.09,
+     -35.56
+    ],
+    "gate": [
+     -140.34,
+     -25.16
+    ]
+   },
+   {
+    "lot": 7,
+    "x": -124.0,
+    "z": -47.0,
+    "ry": 0.0,
+    "porch": [
+     -124.0,
+     -42.4
+    ],
+    "gate": [
+     -124.0,
+     -30.0
+    ]
+   },
+   {
+    "lot": 8,
+    "x": -98.4,
+    "z": -39.42,
+    "ry": -0.576,
+    "porch": [
+     -100.91,
+     -35.56
+    ],
+    "gate": [
+     -107.66,
+     -25.16
+    ]
+   },
+   {
+    "lot": 9,
+    "x": -81.06,
+    "z": -19.12,
+    "ry": -1.152,
+    "porch": [
+     -85.27,
+     -17.25
+    ],
+    "gate": [
+     -96.59,
+     -12.2
+    ]
+   }
+  ],
+  "places": [
+   {
+    "id": "rideshop",
+    "name": "Lodge (shops)",
+    "kind": "shop",
+    "door": [
+     -30.7,
+     -24.7
+    ],
+    "building": [
+     -39.9,
+     -33.9,
+     20,
+     13,
+     -45
+    ],
+    "district": "town square"
+   },
+   {
+    "id": "bakery",
+    "name": "Cookie Bakery",
+    "kind": "game",
+    "door": [
+     18.0,
+     -24.0
+    ],
+    "building": [
+     25.1,
+     -31.1,
+     9,
+     7,
+     45
+    ],
+    "district": "town square"
+   },
+   {
+    "id": "cocoa",
+    "name": "Hot Cocoa",
+    "kind": "game",
+    "door": [
+     18.0,
+     24.0
+    ],
+    "building": [
+     24.4,
+     30.4,
+     6,
+     5,
+     -45
+    ],
+    "district": "town square"
+   },
+   {
+    "id": "studio",
+    "name": "Beat Studio",
+    "kind": "game",
+    "door": [
+     -30.0,
+     24.0
+    ],
+    "building": [
+     -37.1,
+     31.1,
+     8,
+     6,
+     45
+    ],
+    "district": "town square"
+   },
+   {
+    "id": "sled",
+    "name": "Sled Hill",
+    "kind": "game",
+    "door": [
+     -6,
+     -90
+    ],
+    "building": [
+     -22,
+     -92,
+     6,
+     5,
+     0
+    ],
+    "district": "north arm"
+   },
+   {
+    "id": "delivery",
+    "name": "Delivery Rally",
+    "kind": "game",
+    "door": [
+     8,
+     -76
+    ],
+    "building": [
+     20,
+     -84,
+     10,
+     7,
+     0
+    ],
+    "district": "north arm"
+   },
+   {
+    "id": "snowball",
+    "name": "Snowball",
+    "kind": "game",
+    "door": [
+     -6,
+     80
+    ],
+    "building": [
+     -6,
+     94,
+     16,
+     9,
+     0
+    ],
+    "district": "south arm"
+   },
+   {
+    "id": "snowman",
+    "name": "Snowman",
+    "kind": "game",
+    "door": [
+     16,
+     74
+    ],
+    "building": [
+     24,
+     85,
+     8,
+     6,
+     0
+    ],
+    "district": "south arm"
+   },
+   {
+    "id": "fishing",
+    "name": "Ice Fishing",
+    "kind": "game",
+    "door": [
+     108,
+     -44
+    ],
+    "building": [
+     118,
+     -28,
+     4,
+     4,
+     0
+    ],
+    "district": "lake"
+   },
+   {
+    "id": "skating",
+    "name": "Skating",
+    "kind": "game",
+    "door": [
+     108,
+     50
+    ],
+    "building": [
+     98,
+     60,
+     9,
+     5,
+     25
+    ],
+    "district": "lake"
+   },
+   {
+    "id": "weather",
+    "name": "future: Weather Station",
+    "kind": "future",
+    "door": [
+     -30,
+     -80
+    ],
+    "building": null,
+    "district": "north arm"
+   },
+   {
+    "id": "post",
+    "name": "future: Snow Post Office",
+    "kind": "future",
+    "door": [
+     44,
+     -12
+    ],
+    "building": null,
+    "district": "town square"
+   }
+  ],
+  "features": [
+   {
+    "name": "Sleigh Stop (the carrot nose)",
+    "x": -124.0,
+    "z": -6.0
+   },
+   {
+    "name": "Class snowman",
+    "x": -131.0,
+    "z": 6.0
+   },
+   {
+    "name": "Fire ring",
+    "x": 8.0,
+    "z": 17.0
+   },
+   {
+    "name": "Bandstand + bell",
+    "x": -21.0,
+    "z": 17.0
+   },
+   {
+    "name": "Scarf Bridge (red roof)",
+    "x": -61,
+    "z": -8
+   },
+   {
+    "name": "Lantern Island",
+    "x": 140,
+    "z": 6
+   },
+   {
+    "name": "Lake pier",
+    "x": 74,
+    "z": 1
+   },
+   {
+    "name": "Playground",
+    "x": -46,
+    "z": -58
+   },
+   {
+    "name": "Hat clearing",
+    "x": -187,
+    "z": 0
+   },
+   {
+    "name": "Lift tower",
+    "x": 10,
+    "z": -97
+   }
+  ],
+  "meadow": [
+   -40,
+   86,
+   28,
+   16,
+   0
+  ],
+  "ramps": [
+   {
+    "n": 1,
+    "name": "Bunny Bump",
+    "x": 36,
+    "z": -72.5,
+    "headingDeg": 90,
+    "sizedFor": "skates",
+    "targetM": 8
+   },
+   {
+    "n": 2,
+    "name": "Ski Kicker",
+    "x": 44,
+    "z": 71.5,
+    "headingDeg": 90,
+    "sizedFor": "skis",
+    "targetM": 11
+   },
+   {
+    "n": 3,
+    "name": "Board Table",
+    "x": 140,
+    "z": -80,
+    "headingDeg": 255,
+    "sizedFor": "snowboard",
+    "targetM": 15
+   },
+   {
+    "n": 4,
+    "name": "Big Air",
+    "x": 160,
+    "z": -58,
+    "headingDeg": 350,
+    "sizedFor": "snowmobile",
+    "targetM": 21
+   },
+   {
+    "n": 5,
+    "name": "Scarf Leap",
+    "x": -36,
+    "z": 57,
+    "headingDeg": 268,
+    "sizedFor": "any",
+    "targetM": 6
+   },
+   {
+    "n": 6,
+    "name": "Lake Launch",
+    "x": 80,
+    "z": 40,
+    "headingDeg": 58,
+    "sizedFor": "any",
+    "targetM": 12
+   },
+   {
+    "n": 7,
+    "name": "Sky Ramp",
+    "x": 152,
+    "z": 72,
+    "headingDeg": 255,
+    "sizedFor": "reindeer",
+    "targetM": 0
+   },
+   {
+    "n": 8,
+    "name": "Twin Rollers",
+    "x": 70,
+    "z": -70,
+    "headingDeg": 112,
+    "sizedFor": "any",
+    "targetM": 5
+   }
+  ],
+  "secrets": [
+   {
+    "n": 1,
+    "name": "The class snowman's lost button",
+    "x": -115.0,
+    "z": 8.0,
+    "district": "home circle"
+   },
+   {
+    "n": 2,
+    "name": "Humming lamp on Snowman Circle",
+    "x": -130.5,
+    "z": 17.9,
+    "district": "home circle"
+   },
+   {
+    "n": 3,
+    "name": "Sleigh Stop bell",
+    "x": -120.0,
+    "z": -9.0,
+    "district": "home circle"
+   },
+   {
+    "n": 4,
+    "name": "Tiny door in the big pine",
+    "x": -188,
+    "z": 6,
+    "district": "home circle"
+   },
+   {
+    "n": 5,
+    "name": "Rabbit village in the hat",
+    "x": -190,
+    "z": -22,
+    "district": "home circle"
+   },
+   {
+    "n": 6,
+    "name": "Lost mitten on Scarf Bridge",
+    "x": -66,
+    "z": 5,
+    "district": "scarf creek"
+   },
+   {
+    "n": 7,
+    "name": "Frozen waterfall",
+    "x": -60,
+    "z": -52,
+    "district": "scarf creek"
+   },
+   {
+    "n": 8,
+    "name": "Buried sled at the playground",
+    "x": -50,
+    "z": -64,
+    "district": "scarf creek"
+   },
+   {
+    "n": 9,
+    "name": "Star stone under the big tree",
+    "x": 3,
+    "z": 3,
+    "district": "town square"
+   },
+   {
+    "n": 10,
+    "name": "Music stones",
+    "x": -50,
+    "z": 22,
+    "district": "town square"
+   },
+   {
+    "n": 11,
+    "name": "End of the cookie-crumb trail",
+    "x": 40,
+    "z": -44,
+    "district": "town square"
+   },
+   {
+    "n": 12,
+    "name": "Tower of cocoa cups",
+    "x": 42,
+    "z": 28,
+    "district": "town square"
+   },
+   {
+    "n": 13,
+    "name": "Fox den at the hill foot",
+    "x": -40,
+    "z": -92,
+    "district": "north arm"
+   },
+   {
+    "n": 14,
+    "name": "Lookout telescope",
+    "x": -34,
+    "z": -84,
+    "district": "north arm"
+   },
+   {
+    "n": 15,
+    "name": "Paw prints by the garage",
+    "x": 32,
+    "z": -90,
+    "district": "north arm"
+   },
+   {
+    "n": 16,
+    "name": "Snowman family",
+    "x": 36,
+    "z": 92,
+    "district": "south arm"
+   },
+   {
+    "n": 17,
+    "name": "Snow-angel field",
+    "x": -58,
+    "z": 92,
+    "district": "south arm"
+   },
+   {
+    "n": 18,
+    "name": "Bird feeder to fill",
+    "x": -22,
+    "z": 50,
+    "district": "south arm"
+   },
+   {
+    "n": 19,
+    "name": "Lantern Island light",
+    "x": 144,
+    "z": 9,
+    "district": "lake"
+   },
+   {
+    "n": 20,
+    "name": "Singing ice hole",
+    "x": 150,
+    "z": -24,
+    "district": "lake"
+   },
+   {
+    "n": 21,
+    "name": "End of the lake pier",
+    "x": 79,
+    "z": 1,
+    "district": "lake"
+   },
+   {
+    "n": 22,
+    "name": "Skaters' figure-eight",
+    "x": 120,
+    "z": 30,
+    "district": "lake"
+   },
+   {
+    "n": 23,
+    "name": "Old sled in the drift",
+    "x": 176,
+    "z": -70,
+    "district": "stunt park"
+   },
+   {
+    "n": 24,
+    "name": "Owl in the hollow pine",
+    "x": 170,
+    "z": 80,
+    "district": "whispering woods"
+   },
+   {
+    "n": 25,
+    "name": "Lantern rock",
+    "x": 190,
+    "z": 10,
+    "district": "whispering woods"
+   },
+   {
+    "n": 26,
+    "name": "Wishing well coin",
+    "x": 124,
+    "z": 88,
+    "district": "whispering woods"
+   }
+  ],
+  "santaZones": [
+   {
+    "x": -122.0,
+    "z": 10.0,
+    "r": 7
+   },
+   {
+    "x": -6,
+    "z": 20.5,
+    "r": 4.5
+   },
+   {
+    "x": 112,
+    "z": 4,
+    "r": 10
+   }
+  ],
+  "bridges": [
+   [
+    -61.0,
+    0.0
+   ]
+  ],
+  "lamps": 30,
+  "numbers": {
+   "width": 400,
+   "height": 208,
+   "area": 81054,
+   "area_vs_today": 2.33,
+   "free_cells": 78609,
+   "grid_cells": 90640,
+   "unreachable_cells": 0,
+   "farthest_from_tree": 224,
+   "lot_to_tree": {
+    "0": 81,
+    "1": 105,
+    "2": 128,
+    "3": 149,
+    "4": 157,
+    "5": 157,
+    "6": 150,
+    "7": 129,
+    "8": 106,
+    "9": 82
+   },
+   "longest": {
+    "m": 299,
+    "a": "lot 5 porch",
+    "b": "Skating"
+   },
+   "rows": [
+    [
+     "Home porch to the tree: nearest lot (0)",
+     81
+    ],
+    [
+     "Home porch to the tree: farthest lot (5)",
+     157
+    ],
+    [
+     "Tree to Lodge (shops)",
+     28
+    ],
+    [
+     "Tree to Cookie Bakery",
+     28
+    ],
+    [
+     "Tree to Hot Cocoa",
+     28
+    ],
+    [
+     "Tree to Beat Studio",
+     29
+    ],
+    [
+     "Tree to Sled Hill",
+     83
+    ],
+    [
+     "Tree to Delivery Rally",
+     74
+    ],
+    [
+     "Tree to Snowball",
+     73
+    ],
+    [
+     "Tree to Snowman",
+     76
+    ],
+    [
+     "Tree to Ice Fishing",
+     125
+    ],
+    [
+     "Tree to Skating",
+     127
+    ],
+    [
+     "Tree to Snowball Meadow",
+     82
+    ],
+    [
+     "Longest walk: lot 5 porch to Skating",
+     299
+    ]
+   ],
+   "santa_max_m": 150,
+   "santa_mean_m": 70,
+   "santa_max_s": 30,
+   "santa_mean_s": 14,
+   "santa_from_lots_s": [
+    8,
+    7,
+    7,
+    7,
+    9,
+    11,
+    11,
+    11,
+    11,
+    10
+   ],
+   "ramp_problems": [],
+   "secret_problems": [],
+   "secrets_per_district": {
+    "home circle": 5,
+    "scarf creek": 3,
+    "town square": 4,
+    "north arm": 3,
+    "south arm": 3,
+    "lake": 4,
+    "stunt park": 1,
+    "whispering woods": 3
+   },
+   "secrets": 26,
+   "counts": {
+    "lot_houses": 10,
+    "hat_trees": 66,
+    "other_buildings": 11,
+    "trees_inside": 541,
+    "trees_rim": 306,
+    "lamps": 30,
+    "ramps": 8,
+    "bridges": 1,
+    "props": 93
+   },
+   "road_m": 477,
+   "path_m": 834,
+   "cost": {
+    "low": {
+     "worst_tris": {
+      "draws": 56,
+      "tris": 65000,
+      "seen": {
+       "tree": 38,
+       "bldg": 0,
+       "prop": 0,
+       "lamp": 0,
+       "house": 3,
+       "ent": 0
+      },
+      "at": [
+       -120,
+       50
+      ],
+      "heading": 90
+     },
+     "worst_draws": {
+      "draws": 66,
+      "tris": 60000,
+      "at": [
+       -88,
+       -30
+      ],
+      "heading": 90
+     },
+     "home": {
+      "draws": 53,
+      "tris": 54200,
+      "seen": {
+       "tree": 39,
+       "bldg": 0,
+       "prop": 2,
+       "lamp": 1,
+       "house": 2,
+       "ent": 0
+      }
+     },
+     "plaza": {
+      "draws": 55,
+      "tris": 48000,
+      "seen": {
+       "tree": 8,
+       "bldg": 1,
+       "prop": 7,
+       "lamp": 3,
+       "house": 0,
+       "ent": 2
+      }
+     },
+     "budget": [
+      75,
+      100000
+     ]
+    },
+    "medium": {
+     "worst_tris": {
+      "draws": 68,
+      "tris": 112900,
+      "seen": {
+       "tree": 45,
+       "bldg": 0,
+       "prop": 13,
+       "lamp": 7,
+       "house": 10,
+       "ent": 0
+      },
+      "at": [
+       -112,
+       74
+      ],
+      "heading": 0
+     },
+     "worst_draws": {
+      "draws": 81,
+      "tris": 93300,
+      "at": [
+       -88,
+       -14
+      ],
+      "heading": 90
+     },
+     "home": {
+      "draws": 64,
+      "tris": 94600,
+      "seen": {
+       "tree": 47,
+       "bldg": 0,
+       "prop": 11,
+       "lamp": 7,
+       "house": 4,
+       "ent": 0
+      }
+     },
+     "plaza": {
+      "draws": 71,
+      "tris": 85300,
+      "seen": {
+       "tree": 34,
+       "bldg": 2,
+       "prop": 7,
+       "lamp": 4,
+       "house": 10,
+       "ent": 2
+      }
+     },
+     "budget": [
+      130,
+      185000
+     ]
+    }
+   },
+   "pins_min_m": 31.3,
+   "map_px_per_m": 1.95,
+   "pins_min_px": 61,
+   "analysis_seconds": 18.0
+  }
+ }
+}

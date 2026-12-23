@@ -1,0 +1,15 @@
+const { world, pl } = require("./sim.js"); const root = process.argv[2] || "new";
+const K = "snowDay.v1", BAK = K + ".bak";
+const class30 = () => ({ players: Array.from({ length: 30 }, (_, i) => pl(i + 1, 100 + i)), settings: { v: 3, qCount: 8 } });
+const W = world(root), good = JSON.stringify(class30()); 
+const T0 = W.tab(); const today = T0.S.dayKey(W.now); T0.kill();
+W.seed(good, { [BAK]: today + "|" + good });
+const a = W.tab({ pick: 0 }); W.run(4000);
+let used = 0; W.store.forEach((v, k) => { used += k.length + v.length; }); W.quota = used + 20;
+const set = W.store.set.bind(W.store), del = W.store.delete.bind(W.store);
+W.store.set = (k, v) => { console.log("  set", k, v.length); return set(k, v); }; W.store.delete = (k) => { console.log("  rm", k); return del(k); };
+const ls = a.ctx.localStorage, osi = ls.setItem; ls.setItem = (k, v) => { try { return osi(k, v); } catch (e) { console.log("  REFUSED", k, String(v).length); throw e; } };
+console.log("keys", Array.from(W.store.entries()).map(([k, v]) => k + ":" + v.length).join(" "), "quota", W.quota);
+a.S.recordAnswer("skill_1", true, 500); a.S.addCoins(3); W.run(300);
+console.log("notices", JSON.stringify(W.notices), "canSave", a.S.canSave, "keys", Array.from(W.store.entries()).map(([k, v]) => k + ":" + v.length).join(" "));
+W.run(11000); console.log("after retry: notices", JSON.stringify(W.notices.map(x=>x[1])), "canSave", a.S.canSave, "keys", Array.from(W.store.entries()).map(([k, v]) => k + ":" + v.length).join(" "));

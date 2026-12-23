@@ -256,7 +256,70 @@
     }
   };
 
-  const CB_BADGES = ["A ●", "B ▲", "C ■", "D ★"];
+  const LETTERS = "ABCD", SHAPES = "●▲■★";
+  const LOCK_MS = 600;            // a tap this soon after the card appears was not meant for it
+  const NEXT_LOCK_MS = 800;       // the second half of a double tap must not skip the explanation
+  let keyFn = null;               // keys for the question on the card (null = none)
+  /* Rushed wrong taps in a row, whose they are, and whether that child's next question opens with "Take your time!".
+     On a shared computer none of it may pass to the next child. */
+  let rushed = { id: null, n: 0, slow: false };
+  const playerId = () => { const p = player(); return p ? p.id : null; };
+  const myRush = () => (rushed.id === playerId() ? rushed : (rushed = { id: playerId(), n: 0, slow: false }));
+  if (SD.Access && SD.Access.onChange) SD.Access.onChange(() => { myRush(); relayout(); });   // new player or new print size
+
+  /** The least time a child needs to read this question. A faster first tap counts as rushed. */
+  Q.minReadMs = function (q) {
+    const d = document.createElement("div"); d.innerHTML = q.body || "";
+    d.querySelectorAll("svg").forEach((x) => x.remove());
+    const text = q.title + (sameText(d, q.title) ? "" : " " + d.textContent);
+    return Math.max(800, 120 * text.split(/\s+/).filter(Boolean).length);
+  };
+  /** Count a wrong tap; true when it is the third rushed one in a row (the count then starts again). */
+  function countRush(isRushed) {
+    const r = myRush();
+    r.n = isRushed ? r.n + 1 : 0;
+    if (r.n < 3) return false;
+    r.n = 0; return true;
+  }
+  /** Run fn once the browser has really painted (a slow computer can take a second), or after 1.5 s at the latest. */
+  function afterPaint(fn) {
+    let ran = false; const go = () => { if (!ran) { ran = true; fn(); } };
+    requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 1500);
+  }
+  function closeCard() {
+    const had = card.contains(document.activeElement);
+    card.classList.remove("open"); current = null; keyFn = null; onRelayout = null; A.hush();
+    if (had) {
+      document.activeElement.blur();
+      if (focusBack && focusBack.isConnected && !focusBack.disabled && focusBack.getClientRects().length) focusBack.focus({ preventScroll: true });
+    }
+    focusBack = null;
+  }
+  let focusBack = null;           // what had the focus before the card opened
+  function openCard() {
+    const f = document.activeElement;
+    if (!Q.isOpen() && f && f !== document.body && !card.contains(f)) focusBack = f;
+    if (!card.querySelector(".q-home")) addHome();
+    card.classList.add("open");
+  }
+  /* The card can cover the Home button at the top of the screen, so it has its own. It asks before leaving, like that one. */
+  function addHome() {
+    const h = $("homeBtn"), b = document.createElement("button");
+    b.className = "icon-btn q-home"; b.type = "button"; b.setAttribute("aria-label", "Go back");
+    b.innerHTML = h ? h.innerHTML : "🏠";
+    b.onclick = () => { if (h && Q.isOpen()) h.click(); };
+    card.querySelector(".q-head").prepend(b);
+  }
+  /** Tab goes round the card (and a chart or whiteboard opened over it), never to the game behind. */
+  function trapTab(e) {
+    const list = [card, $("mathBoard"), $("mathToolsDock")].filter((x) => x && !x.hidden)
+      .reduce((all, x) => all.concat(Array.from(x.querySelectorAll('button,input,select,[tabindex="0"]'))), [])
+      .filter((x) => !x.disabled && x.getClientRects().length);
+    if (!list.length) return;
+    const at = list.indexOf(document.activeElement), n = list.length;
+    e.preventDefault(); e.stopPropagation();
+    list[at < 0 ? (e.shiftKey ? n - 1 : 0) : (at + (e.shiftKey ? n - 1 : 1)) % n].focus({ preventScroll: true });
+  }
 
   /**
    * Show a question break.
@@ -292,7 +355,7 @@
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null, null);
         if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
         const qbb = $("qBoardBtn"); if (qbb) qbb.hidden = true;
-        card.classList.remove("open"); current = null; A.hush();
+        closeCard();
         resolve({ correct, total, results });
       };
 
@@ -301,7 +364,7 @@
         const end = () => {
           if (settled) return;
           settled = true; activeCancel = null; stopInputs();
-          card.classList.remove("open"); current = null; A.hush();
+          closeCard();
           resolve({ correct, total: results.length, results, none: true });
         };
         if (Q.session && Q.session.noneShown) { end(); return; }
@@ -312,10 +375,9 @@
         const qbb = $("qBoardBtn"); if (qbb) qbb.hidden = true;
         $("qCount").textContent = "❄️"; $("qTitle").textContent = q.title;
         $("qBody").innerHTML = ""; $("qBody").classList.remove("dup"); $("qAnswers").innerHTML = ""; setFeed(); $("qFeed").textContent = "No questions right now.";
-        card.classList.remove("has-rows");
-        const nb = $("qNext"); nb.textContent = "OK"; nb.hidden = false;
+        const nb = $("qNext"); nb.textContent = "OK"; nb.hidden = false; keyFn = null; onRelayout = null;
         nb.onclick = () => { A.unlock(); A.sfx.tap(); end(); };
-        card.scrollTop = 0; card.classList.add("open");
+        openCard(); layoutCard("No questions right now.", "OK");
         const Acc = SD.Access, scan = Acc && Acc.current ? Acc.current().switchScan : 0;
         if (Acc && Acc.announce) Acc.announce(q.speak);
         A.say(Q.speechParts(q, false), !!(Acc && Acc.is && Acc.is("blind")));
@@ -339,7 +401,7 @@
           if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null, null);
           if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
           const qbb = $("qBoardBtn"); if (qbb) qbb.hidden = true;
-          card.classList.remove("open"); current = null; A.hush();
+          closeCard();
           setTimeout(() => resolve({ correct, total, results }), 350);
           return;
         }
@@ -351,19 +413,37 @@
         const dyslexia = !!(Acc && Acc.is && Acc.is("dyslexia"));
         const voiceOn = !!(Acc && Acc.is && Acc.is("voice"));
         const scanRate = Acc && Acc.current ? Acc.current().switchScan : 0;
+        const assisted = blind || voiceOn || scanRate > 0;      // these answer without tapping: no tap locks for them
+        const minRead = Q.minReadMs(q), slow = myRush().slow && !assisted; rushed.slow = false;
 
         card.classList.toggle("g-low", (q.grade || Q.grade()) <= 2);
         $("qCount").textContent = `${i + 1}/${total}`;
         const qt = $("qTitle");
-        qt.textContent = q.title;
+        qt.textContent = q.title; qt.tabIndex = -1;
         qt.classList.toggle("read-ruler", dyslexia);
         const qb = $("qBody"); qb.innerHTML = q.body || "";
         qb.classList.toggle("dup", sameText(qb, q.title));     // a body that only repeats the title is dropped
         setFeed();
         const nb = $("qNext"); nb.hidden = true;
         const box = $("qAnswers"); box.innerHTML = "";
+        // Answers wait until the card has been on screen for a moment. A tap that began before that does nothing.
+        let ready = assisted, readyTimer = null;
+        const unlockIn = (ms) => {
+          if (assisted || done) return;
+          ready = false; box.classList.add("wait"); clearTimeout(readyTimer);
+          readyTimer = setTimeout(() => {
+            if (current !== q) return;
+            ready = true; box.classList.remove("wait", "slow");
+            if ($("qFeed").classList.contains("slow")) setFeed();
+          }, ms);
+        };
+        const takeYourTime = () => {
+          $("qFeed").className = "feedback slow"; $("qFeed").innerHTML = '<b class="fb-word">⏳ Take your time!</b>';
+          box.classList.add("slow"); unlockIn(2000);
+        };
+        const SLOW_SAY = ["Take your time!", { pause: 350 }];
+        box.classList.toggle("wait", !assisted); box.classList.remove("slow");
         const canHear = q.speakChoices !== false;
-        box.classList.toggle("has-say", canHear);
 
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(q, "card");
         if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(q);
@@ -373,11 +453,12 @@
         // the longest answer sets the size for every button in this question
         const longest = Math.max.apply(null, q.answers.map((a) => (a.html ? 0 : String(a.text).length)));
         const size = longest > 16 ? "long" : longest > 5 ? "mid" : "";
-        // sentences (over 16 characters) stack as full-width rows: two per row, or one per row when they are long
-        const rows = size === "long" ? (longest > 38 ? "rows1" : "rows2") : "";
-        box.classList.toggle("rows1", rows === "rows1"); box.classList.toggle("rows2", rows === "rows2"); card.classList.toggle("has-rows", !!rows);
+        // sentences (over 16 characters) go two to a row, or one to a row when they are long (see layoutCard)
+        box.dataset.size = size === "long" && longest > 38 ? "rows" : size;
 
+        let gone = false;
         const advanceNow = () => {
+          if (gone) return; gone = true;      // two quick taps on Next are one Next
           stopInputs();
           i++;
           nextQ();
@@ -437,27 +518,35 @@
           const w = document.createElement("div"); w.className = "ans-wrap";
           const b = document.createElement("button"); b.className = "ans";
           if (a.html) { b.innerHTML = a.html; b.classList.add("pic"); }
-          else { b.textContent = a.text; if (size) b.classList.add(size); }
+          else {
+            const t = document.createElement("span"); t.className = "ans-t"; t.textContent = a.text;
+            b.appendChild(t); if (size) b.classList.add(size);
+          }
           const cb = document.createElement("span");
           cb.className = "cb-badge";
           cb.setAttribute("aria-hidden", "true");
-          cb.textContent = CB_BADGES[idx] || String.fromCharCode(65 + idx);
+          cb.innerHTML = `${LETTERS[idx] || idx + 1}<span class="cb-shape">${SHAPES[idx] || ""}</span>`;
           b.prepend(cb);
           b.setAttribute("aria-label", `Choice ${idx + 1}: ${Q.choiceSay(a)}`);
-          a.el = b; a.wrap = w; w.appendChild(b);
+          a.el = b; a.wrap = w;
           if (canHear) {
             const s = document.createElement("button"); s.className = "ans-say"; s.innerHTML = speakerSvg;
             s.setAttribute("aria-label", "Hear this answer");
             s.onclick = (e) => { e.stopPropagation(); A.unlock(); A.say(Q.choiceSay(a), true); };
             w.appendChild(s);
           }
+          w.appendChild(b);
           b.onclick = () => {
-            if (done) return; tries++; A.unlock(); A.hush();
-            if (firstMs == null) firstMs = Math.round(performance.now() - t0);
+            if (done || !ready || b.disabled) return; tries++; A.unlock(); A.hush();
+            const now = performance.now();
+            if (firstMs == null) { firstMs = Math.round(now - t0); q.rushed = !assisted && firstMs < minRead; }
+            const hasty = !assisted && (tries === 1 ? q.rushed : now - lastTap < 800);
+            lastTap = now;
+            const slowDown = countRush(hasty && !a.correct);
             if (a.correct) {
-              done = true; stopInputs(); b.classList.add("right"); badge(a, true); lock(); A.sfx.right(); fill(q);
+              done = true; stopInputs(); b.classList.add("right"); badge(a, true); lock(); A.sfx.right(); fill(q); refitBody();
               const first = tries === 1; if (first) correct++;
-              results.push({ skill: q.skill, correct: first, ms: firstMs }); Q.record(q, first, firstMs);
+              results.push({ skill: q.skill, correct: first, ms: firstMs, rushed: !!q.rushed }); Q.record(q, first, firstMs);
               const winWord = first ? "Yes!" : "That’s it!";
               setFeed("good", winWord, ""); confetti(b); kidReact(first ? "cheer" : "hop");
               if (Acc && Acc.cue) Acc.cue("🎉", first ? "Correct!" : "Got it!");
@@ -480,20 +569,25 @@
               if (Acc && Acc.cue) Acc.cue("💡", "Not quite");
               if (o.retry) {
                 setFeed("bad", "Not quite.", "Try again!");
-                A.say("Not quite. Try again!", blind || dyslexia);
+                if (slowDown) A.say(["Not quite."].concat(SLOW_SAY, dyslexia ? Q.speechParts(q, true) : []), dyslexia && A.on);
+                else A.say("Not quite. Try again!", blind || dyslexia);
                 if (Acc && Acc.announce) Acc.announce("Not quite. Try again!");
+                if (slowDown) takeYourTime();
                 bindChoiceInputs();
                 return;
               }
-              done = true; stopInputs(); lock(); fill(q); results.push({ skill: q.skill, correct: false, ms: firstMs }); Q.record(q, false, firstMs);
+              done = true; rushed.slow = slowDown; stopInputs(); lock(); fill(q); results.push({ skill: q.skill, correct: false, ms: firstMs, rushed: !!q.rushed }); Q.record(q, false, firstMs);
               q.answers.forEach((x) => { if (x.correct) { x.el.classList.add("reveal"); badge(x, true); } });
               const expSay = "Not quite. " + (q.explainSay || strip(q.explain || ""));
               setFeed("info", "Not quite.", q.explain);
               A.say(expSay, blind || dyslexia);
               if (Acc && Acc.announce) Acc.announce(expSay);
               if (o.onAnswer) o.onAnswer(false);
-              nb.textContent = i + 1 >= total ? "Done" : "Next"; nb.hidden = false;
-              nb.onclick = () => { A.sfx.tap(); advanceNow(); };
+              nb.textContent = nextLabel; nb.hidden = false; refitBody();
+              const nextAt = performance.now();
+              nb.onclick = () => { if (!assisted && performance.now() - nextAt < NEXT_LOCK_MS) return; A.sfx.tap(); advanceNow(); };
+              nb.classList.toggle("wait", !assisted); setTimeout(() => nb.classList.remove("wait"), NEXT_LOCK_MS);
+              if (!blind && !(scanRate > 0)) nb.focus({ preventScroll: true });      // those two have their own Next keys below
               if (blind || scanRate > 0) {
                 advKeyFn = (e) => {
                   if (e.key === "Enter" || e.key === " " || e.code === "Space") {
@@ -509,13 +603,29 @@
           };
           box.appendChild(w);
         });
-        card.scrollTop = 0; card.classList.add("open"); fitAnswers();
-        const t0 = performance.now();
+        const nextLabel = i + 1 >= total ? "Done" : "Next";
+        const place = () => { if (!done) layoutCard(o.retry ? "Try again!" : q.explain, nextLabel); else refitBody(); };
+        openCard(); place();
+        onRelayout = () => { place(); if (!done && ready) unlockIn(LOCK_MS); };    // the answers may have moved
+        qt.focus({ preventScroll: true });
+        let t0 = performance.now(), lastTap = 0;
+        if (!assisted) afterPaint(() => { if (current === q && !done) { t0 = performance.now(); if (!slow) unlockIn(LOCK_MS); } });
+        keyFn = assisted ? null : (e) => {           // voice, switch and blind modes have their own keys
+          const k = e.key.toLowerCase(), n = "1234".includes(k) ? +k - 1 : "abcd".indexOf(k);
+          if (k === "enter" || k === " ") {
+            if (e.repeat) e.preventDefault();        // a held key answers once
+            else if (!nb.hidden && !(e.target && e.target.closest && e.target.closest("button"))) { e.preventDefault(); nb.click(); }
+          } else if (k === "r") $("qHear").click();
+          else if (n >= 0 && q.answers[n]) { if (!done) q.answers[n].el.focus({ preventScroll: true }); }
+          else return;
+          e.stopPropagation();                       // the game under the card steers with some of these keys
+        };
         const btns = q.answers.map((a) => a.el), parts = Q.speechParts(q, true);
         const glow = (n) => btns.forEach((b, j) => b.classList.toggle("reading", j === n && !done));
         if (Acc && Acc.announce) Acc.announce(q.speak || q.title);
         // long choices are read one by one: light up each one while it is read
-        A.say(parts, blind || dyslexia, { onPart: (k) => glow(parts.choiceAt[k] != null ? parts.choiceAt[k] : -1), onDone: () => glow(-1) });
+        if (slow) { takeYourTime(); A.say(SLOW_SAY.concat(parts), dyslexia && A.on); }
+        else A.say(parts, blind || dyslexia, { onPart: (k) => glow(parts.choiceAt[k] != null ? parts.choiceAt[k] : -1), onDone: () => glow(-1) });
         bindChoiceInputs();
       };
       nextQ();
@@ -547,21 +657,123 @@
     const f = $("qFeed"); f.className = "feedback " + (kind || "");
     f.innerHTML = kind ? `<span class="fb-icon">${kind === "good" ? TICK : CROSS}</span><span class="fb-text"><b class="fb-word">${U.esc(word)}</b>${html || ""}</span>` : "";
   }
-  /** Shrink answer text until it fits its button (one size for the whole row). Sentences (.long) wrap instead. */
+  /* ---------- Fitting the card to the window ----------
+     The answers and the Next button must always be on screen, whatever the question, window, zoom or print size.
+     layoutCard() tries the full size first, then a smaller picture, then the picture beside the answers, then smaller
+     text, and takes the first that fits. It runs before the card is painted and saves room for the explanation.
+     Nothing to be read gets too small: passages stay at 18 px or more, and numbers and labels in pictures at LABEL_PX
+     (about 16 real pixels at 150% zoom; the clock is then 110 px wide). If even that does not fit, the body scrolls. */
+  const WORD_PX = 18, LABEL_PX = 11;
+  let bodyLeast = 0.5;            // the smallest --bz the body on the card may have
+  let onRelayout = null;          // re-places the open card (window resized, a font arrived, print size changed)
+  const setVar = (k, v) => card.style.setProperty(k, v);
+  const over = (el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
+  const bodyShown = () => { const b = $("qBody"); return !!b.firstChild && !b.classList.contains("dup"); };
+
+  /** Shrink answer text until every word fits its button (one size for the whole set). Returns the size it kept
+      (1 = full size), or 0 when a word is too long even at 18 px. */
   function fitAnswers() {
-    const list = Array.from($("qAnswers").querySelectorAll(".ans:not(.pic):not(.long)"));
-    if (!list.length) return;
-    list.forEach((b) => (b.style.fontSize = ""));
-    let min = Infinity;
-    list.forEach((b) => {
-      let px = parseFloat(getComputedStyle(b).fontSize) || 40, g = 0;
-      while (b.scrollWidth > b.clientWidth + 1 && px > 16 && g++ < 20) { px *= 0.93; b.style.fontSize = px + "px"; }
-      min = Math.min(min, px);
-    });
-    list.forEach((b) => (b.style.fontSize = min + "px"));
+    const list = Array.from($("qAnswers").querySelectorAll(".ans-t"));
+    list.forEach((t) => (t.style.fontSize = ""));
+    if (!list.length) return 1;
+    const full = parseFloat(getComputedStyle(list[0]).fontSize) || 40; let px = full;
+    const wide = () => list.some((t) => t.scrollWidth > t.clientWidth + 1);
+    while (wide() && px > 18) { px = Math.max(18, px * 0.93); list.forEach((t) => (t.style.fontSize = px + "px")); }
+    return wide() ? 0 : px / full;
   }
-  window.addEventListener("resize", () => { if (Q.isOpen()) fitAnswers(); });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (Q.isOpen()) fitAnswers(); });
+  function bodyFits() {
+    const b = $("qBody"), kid = b.firstElementChild;      // measured by its box: tall glyphs hang over a tight line
+    return !bodyShown() || ((!kid || kid.getBoundingClientRect().height <= b.clientHeight + 1) && b.scrollWidth <= b.clientWidth + 1);
+  }
+  function cardFits() {
+    const head = card.querySelector(".q-head").getBoundingClientRect(), box = $("qAnswers");
+    return !over(card) && bodyFits() && (!box.firstChild || box.getBoundingClientRect().top >= head.bottom - 1);
+  }
+  /** Largest body size between lo and hi that fits; false when even lo does not. */
+  function fitBody(lo, hi) {
+    const at = (z) => { setVar("--bz", z.toFixed(3)); return cardFits(); };
+    if (at(hi)) return true;
+    if (!bodyShown() || lo >= hi || !at(lo)) return false;
+    for (let g = 0; g < 5; g++) { const m = (lo + hi) / 2; if (at(m)) lo = m; else hi = m; }
+    return at(lo);
+  }
+  function layoutCard(explain, nextLabel) {
+    const box = $("qAnswers"), foot = card.querySelector(".q-foot"), n = box.children.length, size = box.dataset.size;
+    const H = window.innerHeight, low = H <= 520, tall = Math.min(H - 20, 900), normal = low ? tall : Math.min(Math.round(H * 0.86), 720);
+    const cols = (side) => {
+      if (size === "rows") return 1;
+      const w = side ? Math.min(620, window.innerWidth / 2) : Math.min(1000, window.innerWidth);
+      if (size === "long") return w >= 680 ? 2 : 1;
+      return w >= 780 ? n : n === 4 ? (w >= 400 ? 2 : 1) : w >= 560 ? n : 1;
+    };
+    // a stand-in for the foot after a wrong answer, never painted: it shows how much room the explanation takes
+    const ghost = document.createElement("div"); ghost.className = "q-foot"; ghost.setAttribute("aria-hidden", "true"); ghost.style.visibility = "hidden";
+    ghost.innerHTML = `<div class="feedback"><span class="fb-icon"></span><span class="fb-text"><b class="fb-word">Not quite.</b>${explain || ""}</span></div><span class="btn green">${nextLabel}</span>`;
+    foot.style.minHeight = ""; $("qBody").classList.remove("scroll"); $("qBody").removeAttribute("tabindex"); card.appendChild(ghost);
+    const words = Array.from($("qBody").querySelectorAll(".ela-card,.ela-sent"));
+    const lp = parseFloat(getComputedStyle(card).getPropertyValue("--lp")) || 1;
+    setVar("--bz", 1);
+    const labels = Array.from($("qBody").querySelectorAll("svg text")).filter((t) => /[\w?]/.test(t.textContent)).map((t) => {   // not the emoji in arrays
+      const s = t.ownerSVGElement, r = s.getBoundingClientRect(), v = s.viewBox.baseVal;
+      return parseFloat(t.getAttribute("font-size")) * Math.min(r.height / v.height, r.width / v.width);
+    });
+    const smallest = (list, px) => (list.length ? px / Math.min.apply(null, list) : 0);
+    const least = bodyLeast = Math.max(Math.min(1, smallest(words.map((e) => parseFloat(getComputedStyle(e).fontSize)), WORD_PX)), smallest(labels, LABEL_PX), words.length ? 0 : 0.5);
+    const attempt = (side, k, h, lo) => {
+      card.classList.toggle("q-side", side); setVar("--k", k); setVar("--mh", h + "px");
+      const c = cols(side) || 1; setVar("--cols", c);
+      let kept = fitAnswers();
+      if (kept < 0.8 && c > 2) { setVar("--cols", c === 4 ? 2 : 1); kept = fitAnswers(); }   // long words get wider buttons
+      return kept > 0 && fitBody(Math.max(lo, least), Math.max(least, lp * (side && words.length ? 1.35 : 1)));   // short passages grow into the space beside the answers
+    };
+    const sideOk = bodyShown() && window.innerWidth >= 700;
+    const plan = [];
+    // smaller words come before a picture under 70% of its size
+    [[normal, [1, 0.9, 0.8], 0.7], [tall, [0.9, 0.8, 0.7, 0.6], 0.7], [tall, [0.8, 0.7, 0.6, 0.5], 0.5]].forEach(([h, ks, lo]) => ks.forEach((k) => {
+      plan.push([false, k, h, lo]); if (sideOk) plan.push([true, k, h, lo]);
+    }));
+    card.classList.remove("q-tight");
+    if (!plan.some((p) => attempt.apply(null, p))) {      // the last (smallest) stays, packed closer, and the body scrolls
+      card.classList.add("q-tight"); setVar("--bz", bodyLeast); fitAnswers(); scrollBody();
+    }
+    foot.style.minHeight = Math.ceil(ghost.getBoundingClientRect().height) + "px";
+    ghost.remove(); card.scrollTop = 0; $("qBody").scrollTop = 0;
+    placeDock();
+  }
+  function scrollBody() { const b = $("qBody"); b.classList.add("scroll"); b.tabIndex = 0; }
+  /** The charts (math_tools.js) open at the top right, at least 150 px tall. If that would reach the answers, move them. */
+  function placeDock() {
+    const box = $("qAnswers"), root = document.documentElement.style, hud = $("hud"), head = card.querySelector(".q-head").getBoundingClientRect();
+    card.classList.remove("dock-fix"); if (!box.firstChild) return;
+    const a = box.getBoundingClientRect(), hb = hud && !hud.hidden ? hud.getBoundingClientRect().bottom : 0, side = card.classList.contains("q-side");
+    if (a.top >= (hb > 12 ? hb + 8 : 8) + 160) return;
+    const end = side ? card.querySelector(".q-foot").getBoundingClientRect().top - 8 : a.top - 16, top = end - head.bottom >= 150 ? head.bottom : 8;
+    root.setProperty("--dock-top", Math.round(top) + "px"); root.setProperty("--dock-h", Math.round(end - top) + "px");
+    root.setProperty("--dock-w", Math.round(a.left - 24) + "px");
+    card.classList.add("dock-fix");
+  }
+  /** After an answer the filled-in body or a new tool button may need more room: only the body gives way. */
+  function refitBody() {
+    const b = $("qBody"), now = parseFloat(card.style.getPropertyValue("--bz")) || 1;
+    if (b.classList.contains("scroll") || fitBody(Math.min(bodyLeast, now), now)) return;
+    if (b.querySelector("[data-fill]") && sameText(b, $("qTitle").textContent)) b.classList.add("dup");
+    else scrollBody();
+  }
+  const relayout = () => { if (Q.isOpen() && onRelayout) onRelayout(); };
+  window.addEventListener("resize", relayout);
+  if (document.fonts && document.fonts.load) {
+    // the card's fonts are asked for now, so the first question does not change shape when one arrives late
+    ["400 20px Andika", "700 20px Andika", "600 20px Fredoka", "700 20px SDDigits"].forEach((f) => { document.fonts.load(f, "Aa1").catch(() => {}); });
+    if (document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", relayout);
+  }
+  window.addEventListener("keydown", (e) => {
+    if (!Q.isOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const modal = ["confirm", "settings", "accessModal", "pinPad"].some((id) => $(id) && !$(id).hidden);
+    if (e.key === "Tab" && !modal) { trapTab(e); return; }
+    if (!keyFn || modal) return;
+    if (e.target && e.target.closest && e.target.closest("input,textarea,select,[contenteditable]")) return;
+    keyFn(e);
+  }, true);
   /** A small burst of paper bits from the right answer. Skipped when the computer asks for less motion. */
   function confetti(el) {
     const fx = $("fx"); if (!fx || (SD.E && SD.E.reduceMotion)) return;
