@@ -916,12 +916,12 @@
     else { const add = missing(mark()); if (add.length) { mine(add); rewrite = true; } }
     return raw;
   }
-  /** After pull(): write if the stored text misses something. A lost purchase at once, my other changes soon; another tab's a little later, as it will usually do that itself. */
+  /** After pull(): write if the stored text misses something. A lost purchase and a save from an old version at once, my other changes soon; another tab's a little later, as it will usually do that itself. */
   function repair() {
     if (!rewrite) return;
     const lost = lastW ? missing(lastW) : [], own = lost.filter((e) => e.b === ME);
-    if (own.some((e) => e.buy)) flush();
-    else schedule(own.length || !lastW ? 0 : 1000 + Math.random() * 3000);
+    if (!lastW || own.some((e) => e.buy)) flush();   // !lastW: an old version wrote over everything, also when this tab is hidden
+    else schedule(own.length ? 0 : 1000 + Math.random() * 3000);
   }
 
   /** Take in what another tab saved. Cheap when nothing changed (one read and compare, no parsing). */

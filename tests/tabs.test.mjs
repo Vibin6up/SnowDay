@@ -208,7 +208,8 @@ test("a tab with the version from before this one, in every order: nothing overw
     { // open since before the update
       const W = world({ save: one(100), lag }), o = W.tab({ old: true }), n = W.tab(); W.run(3000);
       for (let i = 0; i < 20; i++) { n.S.addCoins(3); W.run(2500); } assert.equal(n.S.buy("pet:fox", 80), true); W.run(3000);
-      for (let i = 0; i < 4; i++) { o.S.addCoins(2); W.run(9000); n.S.addCoins(1); W.run(9000); }
+      n.hidden = true; o.S.addCoins(2); W.run(lag ? 1000 : 100); assert.equal(coins(W), 82, "put right at once, also by a hidden tab"); n.hidden = false; W.run(9000); n.S.addCoins(1); W.run(9000);
+      for (let i = 0; i < 3; i++) { o.S.addCoins(2); W.run(9000); n.S.addCoins(1); W.run(9000); }
       const p = W.disk().players[0]; assert.equal(p.coins, 92); assert.deepEqual(p.owned, ["pet:fox"]); assert.equal(W.notices.length, 0);
     }
     for (const first of ["closed", "hidden", "visible"]) { // opened after the new version wrote
