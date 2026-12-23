@@ -198,8 +198,8 @@ same([200, 'joined'], said($join($one, $c['code'], ['confirm_move' => $yes])), '
 $s->run('DELETE FROM enrollments WHERE class_id = ? AND user_id = ?', [$s->idOf($c), $s->user('one')['id']]);
 $s->run("UPDATE enrollments SET status = 'active' WHERE class_id = ? AND user_id = ?", [$s->idOf($d), $s->user('one')['id']]);
 same([409, 'confirm_move'], said($join($one, $c['code'], ['confirm_move' => $yes])), 'and not twice');
-$got = $s->together(array_fill(0, 6, [$one, 'POST', '/me/class/join', ['code' => $c['code'], 'confirm_move' => $token($one, $c)]]));
-same([[200, 1]], [[max(array_column($got, 'status')), $s->live('one')]], 'six times at the same moment: in the new class, once');
+$got = $s->together(array_fill(0, 4, [$one, 'POST', '/me/class/join', ['code' => $c['code'], 'confirm_move' => $token($one, $c)]]));
+same([[200, 1]], [[max(array_column($got, 'status')), $s->live('one')]], 'four times at the same moment (five open tries are the limit): in the new class, once');
 
 echo "- an old teacher cannot take a child back\n";
 $back = $s->person('back');
