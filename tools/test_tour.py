@@ -273,9 +273,10 @@ CLOSED = "location.search===''&&!document.querySelector('.tour-card')"
 def approve(who): sql(f"UPDATE users SET approval = 'approved', approved_via = 'owner', approved_at = UTC_TIMESTAMP(), class_limit = 10 WHERE google_sub = '{who}';")
 def waiting():
     print("\n== an adult who waits for approval ==")
-    words = "Enter teacher code or await approval to unlock class code generation."
     def stays(p, what): p.sees(words); time.sleep(1.5); ok(words in p.text() and p.ev(CLOSED), what)
-    for role in ("teacher", "parent"):
+    for role in ("parent", "teacher"):                   # the adults after these two are teachers
+        # A parent has no box for a code while parents are switched off, so the page does not ask for one.
+        words = "Enter teacher code or await approval to unlock class code generation." if role == "teacher" else "Parent accounts are not open yet."
         who = person("wait-" + role, role, "pending")
         with Page(who=who, path="/teach/", first_visit=True) as p:
             stays(p, f"{role}: the waiting page comes first, not the tour"); ok(role == "parent" or p.ev("!!document.querySelector('.code-box input')"), "with the box for the code"); ok(p.ev(f"!!{T.FIND}('Take the tour')"), "and offers the tour"); p.shot(f"waiting-page-{role}.png")
