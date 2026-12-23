@@ -64,8 +64,9 @@
   /* ---------- An account's part of a player (save.js calls these) ---------- */
   /* at, rev: the server's clock and the wallet's number in the newest reply. sec: section -> {r: revision, h: what was the
      same on both sides, x: what the server refused}. ev: once-only things already told. fly: Santa's visits {d: day, s: {seed:
-     number}, m: highest number known}. gap: days that have answers the server was never sent. n: the last event's seq. */
-  const fresh = (c) => { c = obj(c); const f = obj(c.fly); return { n: +c.n || 0, at: +c.at || 0, rev: +c.rev || 0, sec: obj(c.sec), ev: list(c.ev), fly: { d: String(f.d || ""), s: obj(f.s), m: +f.m || 0 }, gap: list(c.gap), cfg: String(c.cfg || "") }; };
+     number}, m: highest number known}. gap: days that have answers the server was never sent. n: the last event's seq. q: 1 while the queue in IndexedDB has
+     events: should the browser not open it, the coins on the screen must not be worked out without them. */
+  const fresh = (c) => { c = obj(c); const f = obj(c.fly); return { n: +c.n || 0, at: +c.at || 0, rev: +c.rev || 0, sec: obj(c.sec), ev: list(c.ev), fly: { d: String(f.d || ""), s: obj(f.s), m: +f.m || 0 }, gap: list(c.gap), cfg: String(c.cfg || ""), q: c.q ? 1 : 0 }; };
   const isEvent = (e) => !!e && typeof e.id === "string" && typeof e.type === "string" && e.t > 0 && !!e.d && typeof e.d === "object";
   function norm(p) { return String(p.id).startsWith(TAG) ? { box: list(p.box).filter(isEvent), cloud: fresh(p.cloud) } : null; }
   const both = (b, m, t) => list(t).filter((x) => list(m).includes(x) || !list(b).includes(x)).concat(list(m).filter((x) => !list(b).includes(x) && !list(t).includes(x)));
@@ -77,7 +78,7 @@
   P.rules.cloud = function (b, m, t) {
     b = fresh(b); m = fresh(m); t = fresh(t);
     const late = m.at > t.at || (m.at === t.at && canon(m.sec) !== canon(b.sec)) ? m : t, f = m.fly.d > t.fly.d ? m.fly : t.fly;
-    return { n: Math.max(m.n, t.n), at: late.at, rev: late.rev, sec: late.sec, cfg: late.cfg, ev: both(b.ev, m.ev, t.ev), gap: both(b.gap, m.gap, t.gap),
+    return { n: Math.max(m.n, t.n), at: late.at, rev: late.rev, sec: late.sec, cfg: late.cfg, q: m.q !== b.q ? m.q : t.q, ev: both(b.ev, m.ev, t.ev), gap: both(b.gap, m.gap, t.gap),
       fly: m.fly.d === t.fly.d ? { d: f.d, s: Object.assign({}, m.fly.s, t.fly.s), m: Math.max(m.fly.m, t.fly.m) } : f };
   };
 
@@ -289,7 +290,7 @@
   /** Every event of the account that has no answer yet, in the order they happened. null: the queue cannot be read now. */
   async function gather(id) {
     const q = await getStore(), p = own(id), box = p ? p.box.slice() : [];
-    if (!q) return { rows: box, readable: true };
+    if (!q) { const some = !!(p && p.cloud.q); if (some) store = undefined; return { rows: box, readable: !some }; }   // try again next time
     let rows;
     try {
       rows = (await q.all(id)).sort((x, y) => x.n - y.n);
@@ -299,6 +300,7 @@
       rows = rows.concat(more);
     } catch (e) { store = undefined; return { rows: box, readable: false }; }
     const now = own(id), moved = new Set(box.map((e) => e.id));
+    if (now && rows.length) now.cloud.q = 1;
     if (now && moved.size && S.account === id) { now.box = now.box.filter((e) => !moved.has(e.id)); S.flush(); }
     return { rows, readable: true };
   }
@@ -371,7 +373,7 @@
     if (!o.quiet) beat(p);
     const { rows, readable } = await gather(id);
     if (S.account !== id || !(p = me())) return "gone";
-    const poll = o.poll || nowS() - polled > POLL, batch = nextBatch(rows, limit, MAX_BYTES), secs = apart && batch.length ? {} : sectionsToSend(p, poll);
+    const poll = o.poll || nowS() - polled > POLL, batch = nextBatch(readable ? rows : rows.filter((e) => e.type !== "purchase"), limit, MAX_BYTES), secs = apart && batch.length ? {} : sectionsToSend(p, poll);
     count(p, rows);
     if (!batch.length && !Object.keys(secs).length) return "idle";
     const marks = {}; Object.keys(secs).forEach((n) => { if (secs[n].value) marks[n] = hash(canon(secs[n].value)); });
@@ -399,7 +401,7 @@
       const gone = new Set(done); p.box = p.box.filter((e) => !gone.has(e.id));
       refused.forEach((e) => { if (e.type === "answer") missed(p, e); });
       if (r.config && r.config.version && r.config.version !== p.cloud.cfg) { if (r.config.settings) { p.cloud.cfg = r.config.version; tell("config", r.config); } }
-      if (readable) trim(p, left);
+      if (readable) { trim(p, left); if (!left.length) p.cloud.q = 0; }
       S.flush();
       if (p === S.player) { if (p.coins !== coins) P.changed(coins); if (canon([p.look, p.equip, p.owned]) !== kid) P.showOwned(); }
       list(r.gifts).forEach((g) => { if (g && g.id && !left.some((e) => e.type === "gift_received" && e.d.gift === g.id)) tell("gift", g); });

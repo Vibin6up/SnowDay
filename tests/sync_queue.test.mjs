@@ -224,6 +224,12 @@ test("signing out while a sync hangs: over in 8 seconds, and its late answer doe
   await T.signOut(); W.server.session = "kid1"; await T.signIn("kid1"); assert.equal((await settled(W, [T], D)).balance, 5);
 });
 
+test("the queue cannot be opened for a while: the coins stay on the screen, a purchase waits for the coins before it", async () => {
+  const { W, D, T } = await start(); T.S.addCoins(4); await W.run(GO); D.online = false; T.S.addCoins(30); await W.run(GO); assert.ok(D.q.size > 0); T.kill(); D.online = true; D.idb = false;
+  const U = await D.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); U.SD.App.mode = "hub"; U.S.buy("ride:skates", 30); U.S.addCoins(1); await W.run(GO * 2); assert.equal(U.me().coins, 5); assert.equal(W.server.of("kid1").balance, 5, "4 + 1: no purchase yet"); assert.equal(W.server.of("kid1").items.size, 0);
+  U.kill(); D.idb = true; const V = await D.tab(); V.SD.App.mode = "title"; await V.signIn("kid1"); assert.equal((await settled(W, [V], D)).balance, 5); assert.ok(V.me().owned.includes("ride:skates"));
+});
+
 test("a full storage: signing out still takes the save away, and the coins wait in the queue", async () => {
   const { W, D, T } = await start(); await W.run(GO); D.online = false; T.S.addCoins(5); await W.run(GO); D.full = true; await T.signOut(); assert.equal(T.S.account, null); D.full = false; T.kill(); D.online = true;
   const U = await D.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); assert.equal((await settled(W, [U], D)).balance, 5);
