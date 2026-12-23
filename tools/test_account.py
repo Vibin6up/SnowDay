@@ -284,6 +284,11 @@ def adults():
         p.google("p11-sam", "sam.secret@gmail.com", "Sam", "Lee"); p.card("role"); p.press("No, I’m here to play"); p.card("code")
         p.press("Back"); p.sees("Ask your teacher or grown-up for a class code"); p.look("title-needs-code")
         p.press("Play on this computer"); ok(p.wait("document.getElementById('newBtn').getClientRects().length>0", 5), "without a code: guest play on this computer")
+    with Page(google=True) as p:
+        p.name = "a child who tapped teacher"
+        p.google("p11-ivy", "ivy.secret@office.example", "Ivy", "Moss", hd="office.example"); p.card("role"); p.press("I’m a teacher"); p.press("I am an adult"); p.press("Make my account"); p.wait("location.pathname==='/teach/'", 20)
+        p.go("/"); p.press("I’m a student, I have a class code"); p.tap_code(ROOM["fir"]["code"]); p.press("Go"); p.card("joined"); p.press("Let’s go!"); p.dress()
+        ok(value("SELECT CONCAT(role, IFNULL(email, '-')) FROM users WHERE google_sub='p11-ivy'") == "student-" and p.player()["grade"] == 2 and p.ev(no_picker), "a child who tapped “teacher” becomes a student with a class code")
     flag("student_signup", "pilot")
     with Page(google=True) as p:
         p.name = "a school that is not open"
@@ -309,6 +314,12 @@ def not_you():
         ok(pid not in s and "Juniper" not in s and pid[5:] not in s, "nothing of the account is left in the storage"); ok("Ada" in s and "40" in s, "the guest player is untouched")
         ok(p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401 and p.ev("!SD.Account.user"), "signed out at the server too")
         p.go("/"); ok("Juniper" not in p.text() and "Ada" in p.text(), "after a reload: the guests, and nobody signed in")
+        p.test_sign_in("seed-p11-bye"); p.sees("Fir Room"); p.press("Play"); p.dress(); one = p.call("GET", "/window")                         # two tabs
+        two = p.call("POST", "/window/new", {"type": "tab"})["handle"]; p.call("POST", "/window", {"handle": two}); p.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": p.inject}); p.go("/"); p.fit(1366, 600)
+        p.ev("(function(){var d=JSON.parse(localStorage.getItem('snowDay.v1'));d.players.find(x=>x.id==='g1').coins=77;localStorage.setItem('snowDay.v1',JSON.stringify(d))})()")   # a third tab saved coins meanwhile
+        p.press("Not you?"); p.press("Yes, sign out"); p.sees("I have a class code"); p.call("POST", "/window", {"handle": one})
+        ok(p.wait("window.SD&&SD.App&&SD.App.mode==='title'&&SD.Account.state==='out'", 30), "signed out in another tab: this one goes back to the title")
+        time.sleep(1); ok(pid not in p.storage() and '"coins":77' in p.ev("localStorage.getItem('snowDay.v1')"), "and does not write the player back; coins another tab saved are kept")
 
 def closed():
     print("\n== Google's window closes without signing in ==")
