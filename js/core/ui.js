@@ -2873,6 +2873,7 @@
     syncMixerUI();
     optRow("optRate", [[0.8, "Slow"], [0.93, "Normal"], [1.05, "Brisk"]], (k) => S.speechRate === k, (k) => { S.speechRate = k; A.say("This is how fast I will read.", true); });
     optRow("optQuality", [["auto", "Automatic"], ["low", "Fastest (older Chromebooks)"], ["high", "Sharpest"], ["ultra", "Ultra (fast computers)"]], (k) => S.quality === k, (k) => { S.quality = k; SD.E.applyQuality(k); });
+    U.speed($("optQuality"));   // F-09 hook: speed numbers and speed lap
     renderVoices();
     renderPlayers();
   }

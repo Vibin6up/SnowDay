@@ -17,4 +17,14 @@ window.SD = window.SD || {};
   /** Promise that resolves after ms. Use SD.E.wait(seconds) inside games instead, so pausing works. */
   U.sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   SD.U = U;
+  /* F-09 hook: the speed numbers (js/core/perf.js) are fetched only for ?perf=1 or ?perf=lap in the address, here, before
+     save.js runs, or from a button behind the teacher PIN (ui.js). A child without either never loads that file. */
+  U.speed = (row) => {
+    const m = document.querySelector('meta[name="snowday-build"]'), src = "js/core/perf.js" + (m ? "?v=" + m.content : "");
+    if (!row) return document.write(`<script src="${src}"></script>`);
+    const add = (text, fn) => { const b = document.createElement("button"); b.className = "opt"; b.textContent = text; b.onclick = fn; row.appendChild(b); };
+    add("Speed numbers on or off", () => { if (SD.Perf) return SD.Perf.toggle(); const s = document.createElement("script"); s.src = src; document.body.appendChild(s); });
+    add("Speed lap (7 minutes)", () => location.assign("?perf=lap"));
+  };
+  if (window.location && /[?&]perf=(1|lap)\b/.test(location.search)) U.speed();
 })(window.SD);
