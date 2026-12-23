@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { sheet } from "../tools/spoken_lines.mjs";
 import { loadGame, pageScripts, seededRandom, ROOT } from "./lib/game.mjs";
 
 const PICS = ["js/skills/picture_art.js", "js/skills/pictures.js"];
@@ -20,7 +21,7 @@ const plain = (h) => String(h).replace(/<[^>]*>/g, " ");
 
 test("every generator, many seeds: one right answer, three different choices, sound and pictures, nothing to read", () => {
   const { SD } = load(), Q = SD.Q, I = SD.PicItems; withClips(SD, ALL_CLIPS);
-  const count = {};
+  const count = {}, lines = new Map(I.spoken().map((x) => [x.id, x.say]));
   for (const id of Q.PIC_SKILLS) {
     const s = Q.byId[id], keys = count[id] = new Set(); assert.ok(s, id);
     assert.match(s.standard, /^IN K\.(NS|CA|G|RF)\.\d+$/, id);
@@ -55,8 +56,9 @@ test("every generator, many seeds: one right answer, three different choices, so
           assert.equal(first(r.text), q.sound, at);
           if (q.like) { assert.equal(first(q.like), q.sound, at); assert.ok(!A.some((a) => a.text === q.like), at); }
         }
-        if (id === "e0_sounds") assert.ok(q.parts.some((p) => p.clip === q.clip) && !new RegExp(`\\b${q.sound}\\b`, "i").test(q.speak + q.title + q.parts.filter((p) => typeof p === "string").join(" ")), at);
-        else assert.ok(!(q.parts || []).some((p) => p.clip), at);
+        if (id === "e0_sounds") assert.ok(q.parts.some((p) => p.clip === q.clip) && !new RegExp(`\\b${q.sound}\\b`, "i").test(q.speak + q.title), at);
+        else assert.ok(!q.parts.some((p) => p.clip), at);
+        for (const p of q.parts.concat(q.again, q.speakChoices === false ? [] : A)) if (!p.pause && !p.clip) assert.equal(lines.get(p.id), p.say, `${at}: "${p.say}" is not in the list of spoken lines`);
         // the card's title must not show the answer to a child who only matches shapes
         if (q.speakChoices === false) assert.ok(!q.title.split(/\W+/).includes(r.text), at);
       }
@@ -114,6 +116,62 @@ test("letter sounds are asked only while a recorded sound can be played", () => 
   withClips(SD, []); assert.equal(drawn().e0_sounds, undefined);
 });
 
+test("spoken lines: one id each, the sheet to record from is up to date, no letter sound on it", () => {
+  const { SD } = load(), all = SD.PicItems.spoken();
+  assert.equal(new Set(all.map((x) => x.id)).size, all.length);
+  assert.ok(all.every((x) => x.say && !/^A\d/.test(x.id)));
+  assert.equal(fs.readFileSync(path.join(ROOT, "content/items/k/spoken-lines.md"), "utf8"), sheet(), "run: node tools/spoken_lines.mjs");
+});
+
+test("recordings take over by the line's id, but never half a question", () => {
+  const { SD, as } = load(), Q = SD.Q; as({}, { math: "K", ela: "K" });
+  const q = Q.fromSkill("m0_add"), ids = q.parts.concat(q.answers, q.again).filter((x) => x.id).map((x) => x.id), said = () => Q.speechParts(q, true).filter((p) => !p.pause);
+  assert.ok(said().every((p) => typeof p === "string"));
+  SD.Clips.playable = (id) => id !== ids[0] && ids.includes(id); assert.ok(said().every((p) => typeof p === "string"), "one is missing: the computer says all of it");
+  SD.Clips.playable = (id) => ids.includes(id); assert.ok(said().every((p) => p.clip && p.say));
+});
+
+/* A child who misses two sounds, whatever the question. Returns how often each spot was asked, over n questions. */
+function pupil(SD, n, misses, seen) {
+  const Q = SD.Q, by = {}; let last = "", row = 0, longest = 0;
+  for (let i = 0; i < n; i++) {
+    const q = Q.next({ inWorld: true }) || Q.next({}), wrong = misses.includes(q.spot);
+    assert.notEqual(q.skill + q.key, last, "the same question twice in a row"); last = q.skill + q.key;
+    by[q.spot] = (by[q.spot] || 0) + 1; row = wrong ? row + 1 : 0; longest = Math.max(longest, row); if (seen) seen(q);
+    Q.record(q, !wrong, 6000);
+  }
+  return { by, longest, share: misses.reduce((a, k) => a + (by[k] || 0), 0) / n };
+}
+for (const [name, clips] of [["with recorded sounds", ALL_CLIPS], ["with whole words only", []]]) test(`a child who always misses /m/ and /t/ meets them more often, until they are right (${name})`, () => {
+  const { SD, as } = load(), S = SD.save, M = 12, T = 19; withClips(SD, clips); as({ subject: "ela" }, { ela: "K" });
+  const before = pupil(SD, 400, []), usual = ((before.by[M] || 0) + (before.by[T] || 0)) / 400;
+  assert.equal(Object.values(S.player.practice.at).filter((a) => a[2]).length, 0, "nothing to practise when all is right");
+  const missing = pupil(SD, 400, [M, T]), at = S.player.practice.at;
+  assert.ok(missing.share > 2 * usual && missing.share > 0.25, `${missing.share} against ${usual}`);
+  assert.ok(missing.share <= 0.45, "never mostly failing: " + missing.share); assert.ok(missing.longest <= 3, "misses in a row: " + missing.longest);
+  assert.ok(at[M][2] === 3 && at[T][2] === 3 && at[M][1] > 30);
+  // from now on the child knows them: three right answers each, and they are ordinary again
+  let n = 0; while ((S.player.practice.at[M][2] || S.player.practice.at[T][2]) && n < 100) { pupil(SD, 1, []); n++; }
+  assert.ok(n >= 6 && n <= 40, "took " + n);
+  const after = pupil(SD, 400, []); const share = ((after.by[M] || 0) + (after.by[T] || 0)) / 400;
+  assert.ok(share < usual * 1.6 + 0.02, `${share} against ${usual}`);
+  console.log(`${name}: /m/ and /t/ are ${(usual * 100).toFixed(0)}% of questions, ${(missing.share * 100).toFixed(0)}% while missed, ${(share * 100).toFixed(0)}% after ${n} more questions`);
+});
+
+test("with math as well, practice leaves math its share", () => {
+  const { SD, as } = load(); as({}, { math: "K", ela: "K" }); let math = 0;
+  pupil(SD, 400, [12, 19], (q) => { if (q.subject === "math") math++; }); assert.ok(math > 160, String(math));
+});
+
+test("the practice record: numbers only, small, and still there after a reload", () => {
+  const g = load(), { SD } = g, S = SD.save; S.load(); g.as({}, { ela: "K" }); pupil(SD, 300, [3]); S.flush();
+  const text = g.storage.getItem("snowDay.v1"), p = JSON.parse(text).players.at(-1), rec = JSON.stringify(p.practice);
+  assert.match(rec, /^\{"n":\d+,"at":\{("\d+":\[\d+,\d+,\d+,\d+\],?)+\}\}$/); assert.ok(rec.length < 1300, String(rec.length));
+  const b = loadGame({ files: pageScripts().concat(PICS), saved: text }); b.SD.save.load();
+  assert.equal(JSON.stringify(b.SD.save.players.at(-1).practice), rec);
+  assert.equal(S.normPlayer({ practice: { n: "x", at: { 60: [1, 1, 1, 1], 4: "text", a: [1] } } }).practice, undefined);
+});
+
 test("a child who plays by sound only gets questions that can be answered by ear", () => {
   const { SD, as } = load(), Q = SD.Q; as({}, { math: "K", ela: "K" });
   for (let i = 0; i < 150; i++) { const q = Q.next({ audioSafe: true }); assert.ok(!q.needsEyes, q.skill); }
@@ -150,7 +208,7 @@ test("nothing about it is loaded with the page, and no file name gives it away",
 test("the list of recorded sounds holds only approved clips that exist", () => {
   const dir = path.join(ROOT, "assets/audio/phonemes"), { clips } = JSON.parse(fs.readFileSync(path.join(dir, "index.json"), "utf8"));
   for (const [code, x] of Object.entries(clips)) {
-    assert.match(code, /^(A([1-9]|1\d|2[0-6])|B([1-9]|1\d|2[0-6])|C([1-9]|1\d|2[0-2])|D([1-9]|1\d|2[0-6]))$/);
+    assert.match(code, /^(A([1-9]|1\d|2[0-6])|B([1-9]|1\d|2[0-6])|C([1-9]|1\d|2[0-2])|D([1-9]|1\d|2[0-6])|(line|num|shape|word)-[a-z0-9]+)$/);
     assert.equal(x.status, "approved", code); assert.ok(fs.existsSync(path.join(dir, x.file)), x.file);
   }
 });

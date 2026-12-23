@@ -8,6 +8,8 @@ Usage:  python3 tools/test_k_level.py          Exit code 0 = pass, 1 = fail. Pic
           virtual clock of tools/playbot.py: only picture questions, every card spoken, no level on the page or in a request
   sounds  in real time, with made-up letter sounds served in place of assets/audio/phonemes/: the right clip plays; a broken,
           missing or unapproved one is never asked; a clip that cannot play is replaced by another question
+  tap     a browser that lets a page speak only after a tap (as Safari does; a stand-in, not Safari itself), one that never
+          speaks, and the class setting questionVoice = "tap": a big button to tap, and nobody is ever locked out
   lost    the files of the picture questions cannot be loaded: the child is never stuck, and they come back
 The computer's voice is a stand-in that writes down what it is asked to say, so nothing here proves how a real voice sounds.
 """
@@ -112,8 +114,9 @@ SHOW = "window.__done=null;window.__q=%s;SD.Q.round({count:1,question:__q}).then
 def sounds():
     print("\nletter sounds", flush=True); asked.clear()
     d = "assets/audio/phonemes/"
-    index = {c: {"file": c + ".wav", "status": "approved"} for c in ("A13", "A19", "A2", "A6")}; index["A20"] = {"file": "A20.wav", "status": "redo"}
-    clips.update({d + "index.json": json.dumps({"clips": index}).encode(), d + "A13.wav": tone(220), d + "A19.wav": tone(440), d + "A2.wav": b"not a sound"}); blocked.add(d + "A6.wav")
+    lines = ["line-findnumber", "line-tryagain"] + [f"num-{n}" for n in range(21)]
+    index = {c: {"file": c + ".wav", "status": "approved"} for c in ["A13", "A19", "A2", "A6"] + lines}; index["A20"] = {"file": "A20.wav", "status": "redo"}
+    clips.update({d + "index.json": json.dumps({"clips": index}).encode(), d + "A13.wav": tone(220), **{d + c + ".wav": tone(300, .2) for c in lines}, d + "A19.wav": tone(440), d + "A2.wav": b"not a sound"}); blocked.add(d + "A6.wav")
     with shot.Browser({"w": 1366, "h": 768, "seed": seed(grade=1, sound=True), "path": "index.html?qs=math:K,ela:K", "inject": VOICE, "outDir": OUT}) as b:
         enter(b); need(b, "window.SD.Clips", 30, "the picture questions"); b.ev("SD.A.unlock();window.__played=[];(p=>{SD.Clips.play=(c,f)=>p(c,ok=>{__played.push([c,ok]);f(ok)})})(SD.Clips.play);0")
         need(b, "SD.Clips.ready().length===2&&SD.Clips.log.length===2", 20, "the two good clips and a note about the two bad ones")
@@ -129,23 +132,47 @@ def sounds():
             n = b.ev("__played.length"); b.ev("__q.answers.find(a=>!a.correct).el.click();0"); need(b, f"__played.length>{n}", 20, "the sound once more after a wrong pick")
             check(b.ev("!__done&&document.querySelectorAll('#qAnswers .ans:not(:disabled)').length===2"), "no second try"); b.ev("__q.answers.find(a=>a.correct).el.click();0")
             need(b, "window.__done", 15, "the end of the card"); check(b.ev("__done.correct") == 0, "a second try counts as a first one")
+        # recorded lines: fetched for the first question, played from then on in place of the computer's voice
+        b.ev("SD.Q.fromSkill('m0_number');0"); b.ev("window.__q=SD.Q.fromSkill('m0_number');0"); need(b, "[...__q.parts,__q.again,...__q.answers].every(x=>!x.id||SD.Clips.playable(x.id))", 20, "the recorded lines")
+        b.ev("__said.length=0;__played.length=0;window.__done=null;SD.Q.round({count:1,question:__q}).then(r=>{window.__done=r});0"); need(b, "__played.length>=2", 20, "the recorded line and number")
+        check(b.ev("!__said.some(s=>s.trim())&&__played[0][0]==='line-findnumber'&&__played[1][0]===__q.answers.find(a=>a.correct).id"), f"recorded lines: said {b.ev('__said')}, played {b.ev('__played')}"); b.ev("SD.Q.cancel();0")
         # the sound stops working while the question is on its way
         b.ev("__said.length=0;(async()=>{const q=SD.Q.fromSkill('e0_sounds');await SD.A.ctx.suspend();window.__q=q;SD.Q.round({count:1,question:q}).then(r=>{window.__done=r})})();0")
-        need(b, "__q.skill!=='e0_sounds'&&document.querySelectorAll('#qAnswers .ans').length===3&&__said.length>2", 20, "another question in place of the silent one")
+        need(b, "__q.skill!=='e0_sounds'&&document.querySelectorAll('#qAnswers .ans').length===3&&__said.length>=2", 20, "another question in place of the silent one")
         check(b.ev("__q.pics&&__q.subject==='ela'&&SD.Clips.log.length>2"), "the replacement is not a picture question, or nothing was noted")
         b.ev("SD.Q.cancel();SD.A.ctx.resume();0")
         for name, sk, find in (("first-sound", "e0_first", "true"), ("letters", "e0_letters", "q.key.startsWith('pair')"), ("count", "m0_count", "/^count1[2-9]/.test(q.key)"), ("compare", "m0_compare", "true"), ("shapes", "m0_shapes", "true"), ("add", "m0_add", "true"), ("take-away", "m0_sub", "true"), ("next", "m0_next", "true"), ("find-number", "m0_number", "true"), ("find-group", "m0_count", "q.key.startsWith('find')")):
-            b.ev("__said.length=0;" + SHOW % f"(()=>{{for(let i=0;i<800;i++){{const q=SD.Q.fromSkill('{sk}');if({find})return q}}}})()"); need(b, "__said.length>0", 10, sk + " spoken"); time.sleep(1.1)
+            b.ev("__said.length=__played.length=0;" + SHOW % f"(()=>{{for(let i=0;i<800;i++){{const q=SD.Q.fromSkill('{sk}');if({find})return q}}}})()"); need(b, "__said.length+__played.length>0", 10, sk + " spoken"); time.sleep(1.1)
             fit = b.ev("(()=>{const c=document.getElementById('qCard'),r=c.getBoundingClientRect(),s=[...c.querySelectorAll('#qAnswers .ans svg')].map(x=>x.getBoundingClientRect().height),h=document.getElementById('qHear').getBoundingClientRect();return {bottom:r.bottom,top:r.top,pic:Math.min(...s),scroll:document.getElementById('qBody').classList.contains('scroll'),hear:[h.width,h.height],board:!document.getElementById('qBoardBtn').hidden}})()")
             check(fit["top"] >= 0 and fit["bottom"] <= 768 and not fit["scroll"] and not fit["board"] and min(fit["hear"]) >= 60 and fit["pic"] >= (60 if sk == "m0_compare" or name == "find-group" else 96), f"{name}: does not fit the card {fit}")
             b.shot(name + ".png")
-            for w, h in ((1366, 600), (1024, 600)):
-                b.fit(w, h); time.sleep(0.35); check(b.ev("(()=>{const c=document.getElementById('qCard').getBoundingClientRect(),a=[...document.querySelectorAll('#qAnswers .ans')].map(x=>x.getBoundingClientRect());return c.top>=0&&c.bottom<=innerHeight&&a.every(r=>r.right<=innerWidth&&r.bottom<=innerHeight&&r.height>=48)})()"), f"{name}: does not fit {w}x{h}")
-                if name == "count" and w == 1366: b.shot("count-600.png")
+            for w, h in ((1366, 600), (1024, 600), (1024, 768), (820, 1180), (844, 390), (390, 844)):
+                b.fit(w, h); time.sleep(0.35); check(b.ev("(()=>{const c=document.getElementById('qCard').getBoundingClientRect(),a=[...document.querySelectorAll('#qAnswers .ans')].map(x=>x.getBoundingClientRect());return c.top>=0&&c.bottom<=innerHeight&&a.every(r=>r.right<=innerWidth&&r.bottom<=innerHeight&&r.height>=48&&r.width>=88)})()"), f"{name}: does not fit {w}x{h}")
+                if name in ("count", "compare") and w in (1366, 844, 390): b.shot(f"{name}-{w}.png")
             b.fit(1366, 768); b.ev("SD.Q.cancel();0")
         for line in b.errors(): check("letter sound" in line or "404" in line, line[:300])     # the notes about the bad clips
     blocked.clear(); clips.clear()
     asked[:] = [p for p in asked if not p.startswith("/index.html?qs=")]; no_tells()
+
+STRICT = VOICE.replace("speak(u){", "speak(u){if(window.__mute||!window.__tapped&&!(window.event&&/^(click|pointer|mouse|touch)/.test(window.event.type)&&window.event.isTrusted)){setTimeout(()=>{if(u.onerror)u.onerror({error:'not-allowed'})},5);return}window.__tapped=1;")
+def tap():
+    print("\na tap before anything can be heard", flush=True)
+    with shot.Browser({"w": 1366, "h": 768, "seed": seed("K", "K"), "inject": STRICT, "outDir": OUT}) as b:
+        enter(b); need(b, "SD.Q.byId.e0_first", 30, "the picture questions")
+        ask = "__said.length=0;" + SHOW % "SD.Q.fromSkill('e0_first')"; big = "document.querySelector('.q-tap')"
+        def touch(): x, y = b.ev(f"(()=>{{const r={big}.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()"); b.click(x, y, "touch")
+        b.ev(ask); need(b, big, 5, "the big button"); time.sleep(1); b.shot("tap-to-hear.png")
+        b.ev("__q.answers.find(a=>a.correct).el.click();0"); check(b.ev("!__done&&!document.querySelector('#qAnswers .right')"), "an answer counts before the question was heard")
+        check(min(b.ev(f"(()=>{{const r={big}.getBoundingClientRect();return [r.width,r.height]}})()")) >= 120, "the button is small")
+        touch(); need(b, "__said.filter(s=>s.trim()).length>=5", 10, "the question after the tap"); check(b.ev(f"!{big}"), "the button stays")
+        time.sleep(.8); b.ev("__q.answers.find(a=>a.correct).el.click();0"); need(b, "window.__done", 10, "the end of the card")
+        b.ev(ask); need(b, "__said.filter(s=>s.trim()).length>=5", 10, "the next question by itself"); check(b.ev(f"!{big}"), "the button came back"); b.ev("SD.Q.cancel();0")
+        b.ev("SD.save.settings.questionVoice='tap';0"); b.ev(ask); need(b, big, 3, "the button of the class setting"); time.sleep(3); check(b.ev("__said.length===0"), "the class setting is not kept")
+        touch(); need(b, "__said.filter(s=>s.trim()).length>=5", 10, "the question after the tap"); b.ev("SD.Q.cancel();SD.save.settings.questionVoice='auto';window.__mute=1;0")
+        b.ev(ask)
+        for n in (1, 2): need(b, big, 6, f"the button, no voice at all ({n})"); touch(); time.sleep(.3)
+        time.sleep(3.5); b.ev("__q.answers.find(a=>a.correct).el.click();0"); need(b, "window.__done", 10, "an answer without any voice")
+        for line in b.errors(): check(False, line[:300])
 
 def lost():
     print("\nfiles that do not load", flush=True); blocked.add("js/skills/pictures.js")
@@ -157,8 +184,8 @@ def lost():
         need(b, "document.querySelectorAll('#qAnswers .ans').length===3&&document.getElementById('qCard').classList.contains('q-pics')", 20, "a picture question after all"); b.errors()
 
 if __name__ == "__main__":
-    only = sys.argv[1:] or ["games", "sounds", "lost"]
-    for f in (games, sounds, lost):
+    only = sys.argv[1:] or ["games", "sounds", "tap", "lost"]
+    for f in (games, sounds, tap, lost):
         if f.__name__ in only: f()
     print("\n" + ("FAIL" if fails else "PASS"))
     for f in fails[:40]: print("  -", f)

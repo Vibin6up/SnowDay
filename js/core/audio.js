@@ -1469,7 +1469,7 @@
       const idx = i++, p = parts[idx];
       if (p && p.clip) {                               // a recorded sound, by its item code (js/skills/pictures.js)
         lastSpeak = Date.now() + 1500; if (o.onPart) o.onPart(idx);
-        if (SD.Clips) SD.Clips.play(p.clip, (ok) => { if (my !== token) return; if (ok || !parts.clipFail) next(); else { finishSpeech(); parts.clipFail(); } });
+        if (SD.Clips) SD.Clips.play(p.clip, (ok) => { if (my !== token) return; if (!ok && p.say) { parts[idx] = p.say; i = idx; next(); } else if (ok || !parts.clipFail) next(); else { finishSpeech(); parts.clipFail(); } });
         else if (parts.clipFail) { finishSpeech(); parts.clipFail(); } else next();
         return;
       }

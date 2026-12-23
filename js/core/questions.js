@@ -165,10 +165,10 @@
     return bodyOk && ansOk && !q.needsEyes;
   }
 
-  function makeQuestion(sk, grade) {
+  function makeQuestion(sk, grade, spot) {      // spot: the letter or sound a picture question should practise
     if (!sk || typeof sk.make !== "function") return null;
     let q = null;
-    try { q = sk.make(grade); } catch (e) { console.error("skill " + sk.id, e); return null; }
+    try { q = spot == null ? sk.make(grade) : sk.make(grade, null, spot); } catch (e) { console.error("skill " + sk.id, e); return null; }
     if (!q || !Array.isArray(q.answers) || q.answers.filter((a) => a.correct).length !== 1) {
       if (q) console.warn("skill " + sk.id + " needs exactly one correct answer");
       return null;
@@ -216,12 +216,19 @@
     const pool = Q.pool(o); if (!pool.length || pool.every(isPic) && o.inWorld) return null;
     const key = bagKey(o), who = key.split("|").slice(0, 3).join("|");
     if (owed && !o.inWorld) {
-      const sk = byId[owed.id], q = owed.who === who && pool.includes(sk) ? makeQuestion(sk, "K") : null; owed = null;
+      const sk = byId[owed.id], q = owed.who === who && pool.includes(sk) ? makeQuestion(sk, "K", owed.spot) || makeQuestion(sk, "K") : null; owed = null;
       if (q) { lastSkill = sk.id; q.shownAt = performance.now(); return q; }
     }
     const needAudioSafe = !!(o && o.audioSafe) || !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
     const maxTries = needAudioSafe ? 14 : 6;
     let audioSkips = 0, softFallback = null;
+    /* A letter or sound this child missed comes back first, when its turn has come (SD.Practice in pictures.js). */
+    const again = SD.Practice && pool.some(isPic) ? SD.Practice.due(pool.filter(isPic).map((s) => s.id), needAudioSafe) : null;
+    if (again) {
+      if (o.inWorld) { owed = { who, id: again.id, spot: again.spot }; return null; }
+      const q = makeQuestion(byId[again.id], "K", again.spot);
+      if (q) { lastSkill = again.id; q.shownAt = performance.now(); return q; }
+    }
     for (let tries = 0; tries < maxTries; tries++) {
       let bag = bags[key];
       if (!bag || !bag.length) {
@@ -269,6 +276,7 @@
     noteRush(ok, q && q.tapMs != null ? q.tapMs : responseMs);
     if (Q.session) { Q.session.total++; if (ok) Q.session.right++; }
     if (SD.save && SD.save.recordAnswer) SD.save.recordAnswer(skillId, ok, responseMs);
+    if (q && q.pics && SD.Practice) SD.Practice.note(q, ok);
     if (SD.Remediation && SD.Remediation.recordAnswer && !(q && q.pics)) {     // the refresher lessons are for children who read
       try { SD.Remediation.recordAnswer(skillId, ok, q); } catch (e) {}
     }
@@ -288,9 +296,16 @@
     return t.replace(/×/g, " times ").replace(/÷/g, " divided by ").replace(/−/g, " minus ").replace(/(\d)\s*=\s*(\d)/g, "$1 equals $2")
       .replace(/^\s*<\s*$/, "less than").replace(/^\s*>\s*$/, "greater than").replace(/^\s*=\s*$/, "equal to").replace(/\s+/g, " ").trim();
   };
+  /** How a picture question says its lines { id, say }: by recordings when every one of them is there, else by the
+      computer's voice. Never half and half. */
+  Q.spoken = function (q) {
+    const C = SD.Clips, all = q.pics ? q.parts.concat(q.answers, q.again).filter((x) => x.id) : [];
+    const rec = !!C && all.length > 0 && all.every((x) => C.playable(x.id));
+    return (x) => (!x.id ? x : rec ? { clip: x.id, say: x.say } : x.say);
+  };
   /** Speech parts for a question: the stem, and (readChoices on, speakChoices not false) a pause and the choices. */
   Q.speechParts = function (q, withChoices) {
-    const parts = q.parts ? q.parts.slice() : [q.speak || q.title];
+    const line = Q.spoken(q), parts = q.parts ? q.parts.map(line) : [q.speak || q.title];
     parts.clipFail = q.clipFail;               // what to do when a recorded sound in it cannot be played
     parts.choiceAt = {};                       // part index -> answer index, when choices are read one by one
     const forceChoices = SD.Access && SD.Access.is && (SD.Access.is("blind") || SD.Access.is("dyslexia"));
@@ -299,7 +314,7 @@
       parts.push({ pause: 450 });
       const short = said.every((s) => s.split(" ").length <= 3 && !/[.?!]$/.test(s));
       if (short && said.length > 1 && !q.pics) parts.push("Is it " + said.slice(0, -1).join(", ") + (said.length > 2 ? "," : "") + " or " + said[said.length - 1] + "?");
-      else said.forEach((s, i) => { if (i) parts.push({ pause: 250 }); parts.choiceAt[parts.length] = i; parts.push(s); });
+      else said.forEach((s, i) => { if (i) parts.push({ pause: 250 }); parts.choiceAt[parts.length] = i; parts.push(q.pics ? line(q.answers[i]) : s); });
     }
     return parts;
   };
@@ -309,7 +324,10 @@
   let current = null;
   let activeCancel = null;
   const speakerSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>';
-  $("qHear").onclick = () => { if (current) { A.unlock(); A.say(Q.speechParts(current, true), true); } };
+  $("qHear").onclick = () => { if (current) { A.unlock(); if (current.pics) tapSpeech(); A.say(Q.speechParts(current, true), true); } };
+  /* Some browsers (Safari above all) let a page speak only after a tap, and then only if the first words are asked for
+     inside that tap. An empty line opens the door; A.say() speaks a moment later. */
+  function tapSpeech() { try { if (window.speechSynthesis && !A.isSpeaking()) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {} }
 
   Q.cancel = function () {
     if (typeof activeCancel === "function") {
@@ -392,7 +410,7 @@
   }
   function closeCard() {
     const had = card.contains(document.activeElement);
-    card.classList.remove("open"); current = null; keyFn = null; onRelayout = null; A.hush();
+    card.classList.remove("open", "need-tap"); card.querySelectorAll(".q-tap").forEach((x) => x.remove()); current = null; keyFn = null; onRelayout = null; A.hush();
     if (had) {
       document.activeElement.blur();
       if (focusBack && focusBack.isConnected && !focusBack.disabled && focusBack.getClientRects().length) focusBack.focus({ preventScroll: true });
@@ -678,12 +696,12 @@
           if (canHear) {
             const s = document.createElement("button"); s.className = "ans-say"; s.innerHTML = speakerSvg;
             s.setAttribute("aria-label", "Hear this answer");
-            s.onclick = (e) => { e.stopPropagation(); A.unlock(); A.say(Q.choiceSay(a), true); };
+            s.onclick = (e) => { e.stopPropagation(); A.unlock(); A.say(q.pics ? [Q.spoken(q)(a)] : Q.choiceSay(a), true); };
             w.appendChild(s);
           }
           w.appendChild(b);
           b.onclick = () => {
-            if (done || !ready || b.disabled) return; tries++; A.unlock(); A.hush();
+            if (done || !ready || b.disabled || card.classList.contains("need-tap")) return; tries++; A.unlock(); A.hush();
             const now = performance.now();
             if (firstMs == null) { firstMs = Math.round(now - t0); q.tapMs = Math.round(openAt == null ? now - t0 : Q.shownMs() - openAt); q.rushed = !assisted && firstMs < minRead; }
             const hasty = !assisted && (tries === 1 ? q.rushed : now - lastTap < 800);
@@ -716,7 +734,7 @@
               if (o.retry) {
                 setFeed("bad", "Not quite.", "Try again!");
                 if (slowDown) A.say(["Not quite."].concat(SLOW_SAY, dyslexia || q.pics ? Q.speechParts(q, true) : []), !!q.pics || dyslexia && A.on);
-                else A.say(q.pics ? Object.assign(["Not quite. Try again!", { pause: 350 }].concat(Q.speechParts(q, false)), { clipFail: q.clipFail }) : "Not quite. Try again!", mustHear);
+                else A.say(q.pics ? Object.assign([Q.spoken(q)(q.again), { pause: 350 }].concat(Q.speechParts(q, false)), { clipFail: q.clipFail }) : "Not quite. Try again!", mustHear);
                 if (Acc && Acc.announce) Acc.announce("Not quite. Try again!");
                 if (slowDown) takeYourTime();
                 bindChoiceInputs();
@@ -783,7 +801,29 @@
         const glow = (n) => btns.forEach((b, j) => b.classList.toggle("reading", j === n && !done));
         if (Acc && Acc.announce) Acc.announce(q.speak || q.title);
         // long choices are read one by one: light up each one while it is read
-        if (slow) { takeYourTime(guard); A.say(Object.assign(SLOW_SAY.concat(parts), { clipFail: q.clipFail }), blind || !!q.pics || (dyslexia && A.on)); }
+        /* A picture question must be heard. When nothing has started to speak after a while (the browser wants a tap first), or
+           the class setting questionVoice is "tap", a big button covers the answers until it is tapped. If there is still no
+           voice after two taps it stays away: the child is never locked out. */
+        let heard = false, taps = 0, listen = null;
+        const untap = () => { card.classList.remove("need-tap"); card.querySelectorAll(".q-tap").forEach((x) => x.remove()); };
+        const hearing = (p) => {
+          if (listen) listen(); heard = false;
+          const quiet = () => { if (current === q && !done && !heard) needTap(); };
+          listen = afterShown(2500, quiet);
+          A.say(p, true, { onPart: (k) => { heard = true; untap(); glow(p.choiceAt && p.choiceAt[k] != null ? p.choiceAt[k] : -1); }, onDone: () => { glow(-1); quiet(); } });
+        };
+        const needTap = () => {
+          if (assisted || taps >= 2 || card.querySelector(".q-tap")) return;
+          const t = document.createElement("button"); t.type = "button"; t.className = "q-tap"; t.setAttribute("aria-label", "Tap to hear the question"); t.innerHTML = speakerSvg;
+          t.onclick = () => { taps++; untap(); A.unlock(); tapSpeech(); if (ready) unlockIn(LOCK_MS); hearing(Q.speechParts(q, true)); };
+          card.classList.add("need-tap"); card.appendChild(t); t.focus({ preventScroll: true });
+        };
+        untap();
+        if (q.pics) {
+          if (slow) takeYourTime(guard);
+          if (settings().questionVoice === "tap" && !assisted) needTap();
+          else hearing(slow ? Object.assign(SLOW_SAY.concat(parts), { clipFail: q.clipFail }) : parts);
+        } else if (slow) { takeYourTime(guard); A.say(SLOW_SAY.concat(parts), blind || (dyslexia && A.on)); }
         else A.say(parts, mustHear, { onPart: (k) => glow(parts.choiceAt[k] != null ? parts.choiceAt[k] : -1), onDone: () => glow(-1) });
         bindChoiceInputs();
       };
