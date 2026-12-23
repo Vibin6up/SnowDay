@@ -9,6 +9,7 @@
  *   stop()                                            -> void
  *   isSpeaking()                                      -> boolean
  *   status()                                          -> object
+ *   wake()                                            -> void (SD.A.wake calls it: a clip the system paused goes on)
  */
 (function (SD) {
   "use strict";
@@ -44,13 +45,16 @@
 
   function getAudioCtx() {
     const A = SD.A;
-    if (A && A.ctx) {
-      if (A.ctx.state === "suspended" && typeof document !== "undefined" && !document.hidden) {
-        try { A.ctx.resume().catch(() => {}); } catch (e) {}
-      }
-      return A.ctx;
-    }
-    return null;
+    if (!A || !A.ctx) return null;
+    if (A.ctx.state !== "running") A.wake();
+    return A.ctx;
+  }
+
+  /** A phone call or lock screen pauses an <audio> clip and it never ends by itself: play on. */
+  function wake() {
+    const el = activeAudioEl;
+    if (!el || !el.paused || el.ended || !el.currentTime) return;     // not started yet: its own play() is still under way
+    try { const p = el.play(); if (p && typeof p.catch === "function") p.catch(() => {}); } catch (e) {}
   }
 
   function getVoiceOut(ctx) {
@@ -411,7 +415,7 @@
         u.onend = u.onerror = finish;
         activeSpeaking = true;
         fallbackUtters.push(u);
-        window.speechSynthesis.speak(u);
+        SD.A.utter(u, () => token === activeToken && !done, finish);
       } catch (e) {
         if (token === activeToken) activeSpeaking = false;
         resolve(false);
@@ -523,6 +527,7 @@
     speak,
     stop,
     isSpeaking,
-    status
+    status,
+    wake
   };
 })(window.SD = window.SD || {});

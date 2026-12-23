@@ -27,6 +27,8 @@
   const OVEN_POS = [-3.35, 1.32, -1.25];
   const CAM_POS = [0.15, 3.35, 7.5];
   const CAM_LOOK = [0.15, 1.48, -0.3];
+  const CAM_LOOK_SHORT = [0.15, 0.3, -0.3];   // a phone on its side: the plate moves up, clear of the buttons
+  const isShort = () => window.innerHeight <= 480;
 
   // the one topping every cookie gets; the others are the reward for a right answer
   const BASIC_TOPPING = "sprinkles";
@@ -224,6 +226,18 @@
 @media (max-width:940px){
   #sdBakeryLayer .bk-groups{grid-template-columns:1fr;gap:6px}
   #sdBakeryLayer .bk-sc-box{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+}
+/* a phone on its side: the buttons stay in one row on top, the choices scroll under them, the cookie stays in sight above */
+@media (max-height:480px){
+  #sdBakeryLayer .bk-bar{max-height:56vh;bottom:calc(env(safe-area-inset-bottom,0px) + 6px);gap:6px;padding:6px 10px 8px;border-radius:20px}
+  #sdBakeryLayer .bk-head{flex:none;flex-wrap:nowrap}
+  #sdBakeryLayer .bk-tip,#sdBakeryLayer .bk-streak{display:none}
+  #sdBakeryLayer .bk-actions{flex-wrap:nowrap}
+  #sdBakeryLayer .bk-mini-btn,#sdBakeryLayer .bk-box-btn{min-height:44px;padding:0 10px;font-size:14px;white-space:nowrap}
+  #sdBakeryLayer .bk-groups{grid-template-columns:1fr 1fr 1fr;min-height:0;overflow-y:auto;touch-action:pan-y}
+  #sdBakeryLayer .bk-grp{padding:5px 7px 8px}
+  #sdBakeryLayer .bk-frost{width:44px;height:44px}
+  #sdBakeryLayer .bk-shape,#sdBakeryLayer .bk-top{min-height:44px}
 }
 @media (prefers-reduced-motion:reduce){
   #sdBakeryLayer .bk-bar,#sdBakeryLayer .bk-sc-card,.bk-fly,.bk-pop{transition:opacity .15s}
@@ -976,7 +990,8 @@
 
     kid.place(KID_POS.x, KID_POS.z, KID_POS.face);
     kid.root.position.y = DECK_Y;
-    ctx.camera(CAM_POS, CAM_LOOK, true);
+    let short = isShort();
+    ctx.camera(CAM_POS, short ? CAM_LOOK_SHORT : CAM_LOOK, true);
 
     kid.poseHook = (k, dt) => {
       if (k.act) return;
@@ -1300,6 +1315,7 @@
         </button>`;
       }).join("") + (premium ? "" : `<span class="bk-more">Right answers add stars, mallows &amp; pearls.</span>`);
 
+      const old = barEl.querySelector(".bk-groups"), at = old ? old.scrollTop : 0;   // on a low screen the choices scroll: stay there
       barEl.innerHTML = `
         <div class="bk-head">
           <div class="bk-title-wrap">
@@ -1319,6 +1335,7 @@
           <div class="bk-grp"><div class="bk-lbl"><span>Frosting</span><span>${U.esc(curFrosting ? (FROSTINGS.find((f) => f.id === curFrosting) || {}).name : "Pick flavor")}</span></div><div class="bk-row bk-frosts">${frostBtns}</div></div>
           <div class="bk-grp"><div class="bk-lbl"><span>${premium ? "3D Toppings" : "Topping"}</span><span>Tap plate too!</span></div><div class="bk-row">${topBtns}</div></div>
         </div>`;
+      if (at) barEl.querySelector(".bk-groups").scrollTop = at;
 
       barEl.querySelectorAll("[data-shape]").forEach((b) => {
         b.onclick = () => {
@@ -1478,6 +1495,7 @@
       scene.ovenGlowMat.opacity = 0.42 + 0.14 * Math.sin(t * 7.5) + ovenFlare * 0.42;
       scene.ovenGlow.scale.setScalar(1 + 0.08 * Math.sin(t * 9.2) + ovenFlare * 0.35);
 
+      if (short !== isShort()) { short = !short; ctx.camera(CAM_POS, short ? CAM_LOOK_SHORT : CAM_LOOK, true); }   // the phone was turned
       if (phase === "decorate" && hintEl.classList.contains("show")) {
         hintV.set(PLATE_POS[0], PLATE_POS[1] + 0.78, PLATE_POS[2]);
         E.toScreen(hintV, hintSp);

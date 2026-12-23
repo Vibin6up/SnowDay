@@ -5,6 +5,8 @@
  *
  * API
  *   SD.A.unlock()            create/resume the AudioContext (call from a tap; main.js does on the first pointerdown)
+ *   SD.A.wake()              start sound again after the browser stopped it (runs by itself: page shown again, next tap)
+ *   SD.A.utter(u, still, lost)  hand one utterance to the browser's voice and notice when it is silently dropped
  *   SD.A.sfx.<name>()        shared effects; games may add their own (SD.A.sfx.myName = () => {...})
  *   SD.A.tone / SD.A.noise   low-level helpers (same signatures as before; now routed through the shared bus)
  *   SD.A.ctx / SD.A.out      the AudioContext / the sfx bus input node (null until unlocked). Check SD.A.live().
@@ -87,13 +89,22 @@
         lastSfxLvl = sfxLvl;
       } catch (e) { G = null; }
     }
-    if (ctx && ctx.state === "suspended" && !document.hidden) {
+    A.wake();
+    if (ctx && G) tick();
+  };
+  /* A lock screen, a phone call or another tab stops all sound. iPads and iPhones then say "interrupted", a state of their
+     own, and may refuse to start again before the next tap. So: ask in every state but running and closed, whenever the
+     page comes back and at every tap. The music plan, running clips and paused voices then go on where they were. */
+  A.wake = function () {
+    if (document.hidden) return;
+    if (ctx && ctx.state !== "running" && ctx.state !== "closed") {
       try {
         const p = ctx.resume();
         if (p && typeof p.catch === "function") p.catch(() => {});
       } catch (e) {}
     }
-    if (ctx && G) tick();
+    try { if (window.speechSynthesis && speechSynthesis.paused) speechSynthesis.resume(); } catch (e) {}
+    if (SD.TTS && SD.TTS.wake) SD.TTS.wake();
   };
   function live() {
     const s = settings();
@@ -1260,11 +1271,15 @@
   }
   setInterval(tick, 100);
   document.addEventListener("visibilitychange", () => {
+    A.wake();
     if (!ctx) return;
     tick();
     if (document.hidden) setTimeout(() => { if (document.hidden && ctx.state === "running") ctx.suspend(); }, 500);
-    else if (ctx.state === "suspended") ctx.resume();
   });
+  window.addEventListener("pageshow", () => A.wake());
+  window.addEventListener("focus", () => A.wake());
+  // For a finger, touchend and click are the events every browser counts as a tap; pointerdown is not.
+  ["touchend", "click", "keydown"].forEach((ev) => window.addEventListener(ev, () => { A.wake(); openSpeech(); }, { capture: true, passive: true }));
 
   /* ---------- Offline renders (tests): swap in an OfflineAudioContext, schedule, render, measure. ---------- */
   function measure(buf) {
@@ -1346,9 +1361,47 @@
   };
   /** The native SpeechSynthesisVoice read-aloud will use. */
   A.voice = function () {
+    if (!all.length) {                                // some browsers fill the list late and never say so: look again
+      let now = []; try { now = speechSynthesis.getVoices() || []; } catch (e) {}
+      if (now.length) loadVoices();
+    }
     const name = voicePick();
     if (name) { const v = all.find((x) => x.name === name); if (v) return v; }
     return voices[0] || null;
+  };
+
+  /* iPads and iPhones drop every spoken line, without an error, until the page has spoken once inside a tap. So the first
+     tap anywhere speaks an empty line. Nothing is assumed: until one has really been taken, the next taps try again
+     (a few times only, for browsers without any voice). */
+  let speechOpen = false, openTries = 0, openLine = null;
+  function openSpeech() {
+    const syn = window.speechSynthesis;
+    if (speechOpen || openTries >= 6 || !syn || !window.SpeechSynthesisUtterance) return;
+    try {
+      if (syn.speaking || syn.pending) return;         // a real line is on its way
+      const u = openLine = new SpeechSynthesisUtterance(" ");
+      u.volume = 0; openTries++;
+      u.onstart = u.onend = () => { speechOpen = true; openLine = null; };
+      syn.speak(u);
+    } catch (e) {}
+  }
+  const LOST_MS = 1500;
+  /**
+   * Speak u. When the browser neither starts it nor keeps it waiting, it was dropped: once speech has been opened by a tap
+   * meanwhile it is spoken again, else lost() is called, so that no caller (and no turned-down music) waits for a line
+   * that never comes. still() says whether the line is still wanted. Set u.onstart, onend and onerror before.
+   */
+  A.utter = function (u, still, lost) {
+    let timer = 0;
+    ["onstart", "onend", "onerror"].forEach((k) => { const fn = u[k]; u[k] = (e) => { clearTimeout(timer); if (k === "onstart") speechOpen = true; if (fn) fn(e); }; });
+    const go = (wasOpen) => {
+      timer = setTimeout(() => {
+        if (!still() || speechSynthesis.speaking || speechSynthesis.pending) return;
+        if (speechOpen && !wasOpen) go(true); else lost();
+      }, LOST_MS);
+      speechSynthesis.speak(u);
+    };
+    go(speechOpen);
   };
 
   let token = 0, keep = [], ttsSpeaking = false, idleFns = [], idleTimer = null, stuckTimer = null;
@@ -1489,7 +1542,7 @@
         u.onstart = () => { lastSpeak = Date.now(); if (my === token && o.onPart) o.onPart(idx); };
         u.onend = u.onerror = () => { clearTimeout(stuckTimer); stuckTimer = null; next(); };
         keep.push(u);                                  // Chrome drops onend if the utterance is garbage-collected
-        speechSynthesis.speak(u);
+        A.utter(u, () => my === token, u.onend);
       } catch (e) { clearTimeout(stuckTimer); stuckTimer = null; next(); }
     };
     setTimeout(next, 40);                              // ~40 ms after cancel() so the first syllable isn't clipped
