@@ -143,6 +143,9 @@ def main():
     key = f"{HOME}/{ONE}/backup.key"
     if os.path.exists(key): sys.exit(f"{key} exists; this test makes and removes its own")
     dev(TWO, "up"); dev(TWO, "reset")
+    # The fake school has the same ids every time, so a list from an earlier run would rightly delete its class again.
+    forget = lambda: [os.remove(f) for f in [f"{HOME}/{TWO}/deletions.log"] if os.path.exists(f)]
+    forget()
     try:
         if "promise" in sys.argv: return promise()
         r = sh(ONE, "backup.sh", folder)
@@ -202,7 +205,7 @@ def main():
         if os.path.exists(key): os.remove(key)
         for d in ("backups", "before-restore"): shutil.rmtree(f"{HOME}/{TWO}/{d}", ignore_errors=True)
         shutil.rmtree(folder, ignore_errors=True)
-        dev(TWO, "reset"); dev(TWO, "down")
+        forget(); dev(TWO, "reset"); dev(TWO, "down")
 
 main()
 print(f"\n{bad} FAILED" if bad else "\nall good")
