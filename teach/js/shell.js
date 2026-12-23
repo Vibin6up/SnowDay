@@ -1,6 +1,6 @@
 /* The frame around the classes: the rail, the top bar, and which class page is open. Fetched once somebody is signed in. */
 import { useEffect, useState } from "./vendor/hooks.js";
-import { S, go, hideNames, loadClasses, route, set, showNames, signOut, useS } from "./state.js";
+import { S, go, hideNames, loadClasses, set, showNames, signOut, useS } from "./state.js";
 import { isSample } from "./backend.js";
 import { Button, Icon, Loading, Menu, Safe, Trouble, html, lazy, withLooks } from "./ui.js";
 
@@ -11,6 +11,12 @@ const ShowBig = lazy(() => withLooks(import("./big.js")).then((m) => m.ShowBig))
 const Tour = lazy(() => import("../tour/home.js").then((m) => m.Tour));
 const ClassPage = lazy(() => import("./classpage.js").then((m) => m.ClassPage));
 
+// ---------- addresses: #/ , #/new , #/c/<class id>[/start|/settings|/setup|/reports] ----------
+function route() {
+  const [a, b, c] = location.hash.replace(/^#\/?/, "").split("/");
+  if (a === "c" && b && c === "start") return { page: "start", cid: b };
+  return a === "c" && b ? { page: "class", cid: b, tab: /^(settings|setup|reports)$/.test(c) ? c : "students" } : { page: a === "new" ? "new" : "home" };
+}
 const where = () => (location.hash === "#/tour" ? { page: "tour" } : route());
 export function Shell() {
   const s = useS(), [at, setAt] = useState(where()), [lost, setLost] = useState(null);

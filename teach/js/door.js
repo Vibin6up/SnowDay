@@ -1,7 +1,8 @@
 /* Between signing in and "My classes": the one question to a new adult, waiting for approval, and children who came here. */
 import { useEffect, useState } from "./vendor/hooks.js";
 import { S, api, sayError, set, signOut, signedIn, toast, useS, waitWords } from "./state.js";
-import { Button, Field, Icon, Loading, Trouble, Welcome, html, plural } from "./ui.js";
+import { Button, Icon, Loading, Trouble, Welcome, html, plural } from "./ui.js";
+import { Field } from "./windows.js";
 import { after } from "./signin.js";
 
 const TERMS = 1;                               // the version of legal/terms.html an adult accepts here

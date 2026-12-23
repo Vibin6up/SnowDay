@@ -227,9 +227,12 @@ $t->call('PATCH', $at, ['set' => ['santa' => null]]);
 $boss = $s->person('boss', 'owner');
 $s->run('INSERT INTO class_staff (class_id, user_id, staff_role, added_at) VALUES (?, ?, ?, UTC_TIMESTAMP())', [$s->idOf($a), $s->user('boss')['id'], 'coteacher']);
 same([200, 422], [$boss->call('PATCH', $at, ['set' => ['standards_version' => 'IN-2023']])['status'], $t->call('PATCH', $at, ['set' => ['standards_version' => 'IN-2023']])['status']], 'the standards set is the owner\'s to change (D5)');
-same([[], [5, 10, 25, 50], 'owner', 'owner', false], [array_diff(array_column($t->call('GET', $at)['json']['list'], 'key'), array_keys($list)), $list['teacherGiftAmounts']['default'], $list['teacherGiftWeekMost']['who'],
-    $list['studentCoinGift']['who'], $list['studentGifts']['default']], 'gift limits as decided (D43, D44)');
-same([true, true, false], [($c = $config('leo')['settings'])['santa'], $c['toolNumberLine'], $c['studentGifts']], 'Santa on, tools open, gifts between students off');
+same([[], [5, 10, 25, 50], 'owner', 'owner', true], [array_diff(array_column($t->call('GET', $at)['json']['list'], 'key'), array_keys($list)), $list['teacherGiftAmounts']['default'], $list['teacherGiftWeekMost']['who'],
+    $list['studentCoinGift']['who'], $list['studentGifts']['default']], 'gift limits as decided (D43, D93)');
+same([true, true, true], [($c = $config('leo')['settings'])['santa'], $c['toolNumberLine'], $c['studentGifts']], 'Santa on, tools open, gifts between students on (D93)');
+$t->call('PATCH', $at, ['set' => ['studentGifts' => false]]);
+same(false, $config('leo')['settings']['studentGifts'], 'until the teacher switches them off');
+$t->call('PATCH', $at, ['set' => ['studentGifts' => null]]);
 $t->call('PATCH', $of('leo'), ['set' => ['voice' => true, 'toolMultTable' => false]]);
 same([true, false, true], [($c = $config('leo')['settings'])['voice'], $c['toolMultTable'], $config('ana')['settings']['toolMultTable']], 'a microphone for one child, and the times table off for that child only');
 $r = $t->call('GET', $of('leo'))['json']['settings']['voice'];

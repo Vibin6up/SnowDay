@@ -86,7 +86,7 @@ return [
     'emotes' => $yesNo('Emotes', true, $both, 'social'),
     'porchJingles' => $yesNo('Porch jingles', true, $both, 'social'),
     'snowballMeadow' => $yesNo('Snowball meadow open', true, ['class'], 'social'),                    // D45
-    'studentGifts' => $yesNo('Gifts between students', false, ['class'], 'social'),                   // D44
+    'studentGifts' => $yesNo('Gifts between students', true, ['class'], 'social'),                    // D93: on, the teacher can switch it off
     'teacherGifts' => $yesNo('Coin gifts from teachers', true, ['class'], 'gifts', ['browser' => false]),
 
     // The owner may lower the teachers' weekly limit; the decided 200 is the most, and the database refuses anything above it.

@@ -1,6 +1,7 @@
 /* Skills: how each one goes for the class, and right answers beside all questions for each skill on each day. */
 import { useEffect, useRef, useState } from "../vendor/hooks.js";
-import { Button, Pick, html } from "../ui.js";
+import { Button, html } from "../ui.js";
+import { Pick } from "../windows.js";
 import { query, turn, write } from "./address.js";
 import { BandBar, BandLegend, Legend, MiniStack, Some, RateBar, Trend } from "./charts.js";
 import { Frame, SUBJECT, addUp, codeOf, keyOf, levelNotes, num, slotWords, stepsOf, useReport } from "./data.js";
