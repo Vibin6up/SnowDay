@@ -4,8 +4,6 @@ Usage:  python tools/make_web.py            -> dist/snowday/ and dist/snowday-we
         python tools/make_web.py --index    -> lets search engines index the game (default: noindex)
 
 What it changes in the copy (the source tree is never touched):
-  * js/main.js     TEST_CHEATS = false, always: the built site has no way to turn the "snowtest" coin cheat on.
-                   (To test with it, run the source on your own computer and add ?cheats=1: see js/main.js.)
   * index.html     three.js loads from lib/three.min.js on your own site instead of cdnjs
   * .htaccess      file types, caching, compression, noindex
   * licences       LICENSE and the third-party notices go out with the libraries and fonts they cover
@@ -75,8 +73,6 @@ def patch(path, pattern, repl, what):
 
 def main():
     index = "--index" in sys.argv
-    if "--cheats" in sys.argv:
-        sys.exit("make_web: --cheats is gone. Test with the source on your own computer and ?cheats=1 (see js/main.js).")
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
     os.makedirs(OUT)
@@ -89,7 +85,6 @@ def main():
     for src, dst in NOTICES.items():
         shutil.copy2(os.path.join(ROOT, src), os.path.join(OUT, dst))
 
-    patch("js/main.js", r"const TEST_CHEATS = [^;]*;", "const TEST_CHEATS = false;", "the test cheat")
     patch("index.html",
           r'<script src="https://cdnjs\.cloudflare\.com/ajax/libs/three\.js/r128/three\.min\.js"></script>\s*<script>window\.THREE\|\|document\.write\([^\n]*\);</script>',
           '<script src="lib/three.min.js"></script>', "the three.js tag")
@@ -106,7 +101,7 @@ def main():
                 z.write(full, os.path.relpath(full, OUT).replace(os.sep, "/"))
                 files += 1; size += os.path.getsize(full)
     print(f"dist/snowday: {files} files, {size / 1e6:.1f} MB  |  dist/snowday-web.zip: {os.path.getsize(ZIP) / 1e6:.1f} MB")
-    print(f"cheat: off  |  search engines: {'allowed' if index else 'noindex'}")
+    print(f"search engines: {'allowed' if index else 'noindex'}")
 
 if __name__ == "__main__":
     main()

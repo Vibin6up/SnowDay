@@ -591,30 +591,6 @@
   window.addEventListener("pointerdown", onFirstGesture);
   window.addEventListener("keydown", onFirstGesture);
 
-  /* PLAYTEST CHEAT (the owner asked for it): type "snowtest" outside a text box for +100 coins, not counted in the
-     teacher's daily earned-coins stats. Developer only, and off unless both are true: the page is served from this
-     computer (localhost, 127.0.0.1 or [::1]) and the address ends in ?cheats=1. To test: `python3 tools/serve.py`,
-     then add ?cheats=1 to the address. tools/make_web.py sets TEST_CHEATS to false in the uploaded copy. */
-  const TEST_CHEATS = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
-    && new URLSearchParams(location.search).get("cheats") === "1";
-  const CHEAT_WORD = "snowtest";
-  let cheatBuf = "";
-  if (TEST_CHEATS) document.addEventListener("keydown", (e) => {
-    const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-    if (!e.key || e.key.length !== 1) return;
-    cheatBuf = (cheatBuf + e.key.toLowerCase()).slice(-CHEAT_WORD.length);
-    if (cheatBuf !== CHEAT_WORD) return;
-    cheatBuf = "";
-    const p = SD.save.player;
-    if (!p) { UI.toast("Pick a player first, then type it again."); return; }
-    p.coins += 100; p.updatedAt = Date.now(); SD.save.persist();
-    UI.setCoins(p.coins, true); A.sfx.coin();
-    const C = SD.Currency;
-    const delta = C ? C.formatDelta(100, p.grade) : "+100";
-    const now = C ? C.formatFull(p.coins, p.grade) : String(p.coins);
-    UI.toast("Test rewards! " + delta + " (now " + now + ")");
-  });
-
   E.start();
   goTitle(false);
 })(window.SD);
