@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 namespace SnowDay\Auth;
 
-use SnowDay\Core\{ApiError, Call, Response};
+use SnowDay\Classes\Work;
+use SnowDay\Core\{ApiError, Call, Db, Response};
 
 /** The calls under /auth/. */
 final class SignIn
@@ -24,20 +25,22 @@ final class SignIn
     /** Google's reply, brought by the browser. The token itself is not kept or logged. */
     public static function google(Call $call): Response
     {
-        $clientId = self::clientId($call);
+        self::clientId($call);
         $f = $call->fields();
         $token = $f->text('credential', 8192);
         $f->done();
         try {
-            return self::googleReply($call, $token, $clientId);
+            return self::googleReply($call, $token);
         } catch (ApiError $e) {
             $e->headers['Set-Cookie'] = self::gone($call, 'sd_nonce');      // every try starts with a new number
             throw $e;
         }
     }
 
-    private static function googleReply(Call $call, string $token, string $clientId): Response
+    /** Who Google says it is, with every check and counter. For signing in, and for adding Google to a child (GoogleLink). */
+    public static function person(Call $call, string $token): Identity
     {
+        $clientId = self::clientId($call);
         $limits = $call->app->limits;
         $network = $limits->network($call->request->ip);
         $sessions = self::sessions($call);
@@ -54,11 +57,24 @@ final class SignIn
             throw $e;
         }
         $limits->hit('auth_google', $network);
-        $who = Identity::fromClaims($claims, $call->app->config);
+        return Identity::fromClaims($claims, $call->app->config);
+    }
+
+    private static function googleReply(Call $call, string $token): Response
+    {
+        $who = self::person($call, $token);
+        GoogleLink::holdBack($call->app, $who);
+        $sessions = self::sessions($call);
         $keep = ($call->body['keep'] ?? false) === true;
-        $user = (new Accounts($call->app, $call->request->ip))->enter($who, $ask);
-        if ($user !== null) {
-            return self::finish($call, $user, $keep, ['sd_nonce']);
+        $accounts = new Accounts($call->app, $call->request->ip);
+        for ($try = 1; ($user = $accounts->enter($who, $ask)) !== null; $try++) {
+            $done = self::finishAs($call, $who, $user, $keep, ['sd_nonce']);
+            if ($done !== null) {
+                return $done;
+            }
+            if ($try === 3) {
+                throw AuthError::of('token_expired');
+            }
         }
         $made = $sessions->startPre(['who' => $who->toArray(), 'ask' => $ask, 'keep' => $keep], $call->request,
             Accounts::network($call->app, $call->request->ip));
@@ -92,12 +108,27 @@ final class SignIn
         }
         $kept = $sessions->takePre($call->caller);
         try {
-            $user = (new Accounts($call->app, $call->request->ip))->answer(Identity::fromArray($kept['who'], $email), $answer, $version);
+            GoogleLink::holdBack($call->app, Identity::fromArray($kept['who']));
+            $who = Identity::fromArray($kept['who'], $email);
+            $user = (new Accounts($call->app, $call->request->ip))->answer($who, $answer, $version);
+            return self::finishAs($call, $who, $user, $kept['keep'], [SealedAddress::COOKIE]) ?? throw AuthError::of('token_expired');
         } catch (ApiError $e) {
             $e->headers['Set-Cookie'] = self::gone($call, 'sd', SealedAddress::COOKIE);
             throw $e;
         }
-        return self::finish($call, $user, $kept['keep'], [SealedAddress::COOKIE]);
+    }
+
+    /**
+     * The end of a sign-in with Google: makes the session while holding the account's row, and only if the row still has this Google
+     * id. A teacher who undoes a link holds the same row, so the undo comes wholly before, or it sees this session and ends it. Null: the
+     * account is not this Google account's any more (or was paused): the caller looks again.
+     */
+    private static function finishAs(Call $call, Identity $who, array $user, bool $keep, array $clear): ?Response
+    {
+        return Work::run($call->app->db, function (Db $db) use ($call, $who, $user, $keep, $clear): ?Response {
+            $now = $db->one("SELECT id, role FROM users WHERE id = ? AND google_sub = ? AND status = 'active' FOR UPDATE", [$user['id'], $who->sub]);
+            return $now === null ? null : self::finish($call, $now, $keep, $clear);
+        });
     }
 
     /** The role question was closed: nothing about the person stays. */

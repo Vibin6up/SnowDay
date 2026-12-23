@@ -118,6 +118,29 @@ final class Names
         return self::isRude($text) ? null : $text;
     }
 
+    /**
+     * Is the first name just what stands before the @? Some schools fill the profile that way ("krivera"), and it would put a part of
+     * the address on the list of names. Numbers and marks do not count; without a last name, numbers around it in the address do not
+     * either ("krivera27"). A name that is an id with numbers in it is refused by clean() already.
+     */
+    public static function isMailName(string $given, string $family, string $email): bool
+    {
+        $at = strrpos($email, '@');
+        if (!$at) {
+            return false;
+        }
+        $bare = fn (string $text, string $keep): string => (string) preg_replace("/[^$keep]+/u", '', mb_strtolower(self::plain($text)));
+        $local = substr($email, 0, $at);
+        $first = preg_split('/\s+/u', self::plain($given))[0] ?? '';
+        foreach ([$given, $first] as $name) {
+            $name = $bare($name, '\p{L}\p{N}');
+            if ($name !== '' && ($name === $bare($local, '\p{L}\p{N}') || (trim($family) === '' && $name === $bare($local, '\p{L}')))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** One way to write each letter: full-width, bold and other special forms become the plain one, invisible signs go. */
     private static function plain(string $text): string
     {

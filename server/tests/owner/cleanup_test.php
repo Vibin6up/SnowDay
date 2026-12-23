@@ -93,7 +93,7 @@ same([0, 0, $all], [$done['accounts'], $done['skipped'], $left()], 'after 29 day
 same([2, false, false, true, true], [$done['presets'], $presetThere(str_repeat('a', 32)), $presetThere($taken), $presetThere($print), $presetThere(str_repeat('b', 32))], 'a preset that ran out does, and one whose address is an approved adult\'s; one with three days left does not');
 same('pending', $o->row('SELECT approval FROM role_preassignments WHERE email_hmac = ?', [str_repeat('c', 32)])['approval'], 'a parent approved beforehand by hand waits after all');
 $done = WaitingCleanup::run($db, $now + 31 * $day);
-same(['accounts' => count($goes), 'skipped' => count($notApproved), 'presets' => 0, 'finished' => true], $done, 'after 31 days: the six who only waited; the others are counted');
+same(['accounts' => count($goes), 'skipped' => count($notApproved), 'presets' => 0, 'links' => 0, 'finished' => true], $done, 'after 31 days: the six who only waited; the others are counted');
 same(array_values(array_diff($all, $goes)), $left(), 'exactly those: ' . implode(', ', $goes));
 same([true, false], [$presetThere(str_repeat('b', 32)), $presetThere($print)], 'the preset of a removed account goes with it, no other');
 same(0, (int) $o->row("SELECT COUNT(*) AS n FROM users WHERE email LIKE 'go-%'")['n'], 'the addresses are gone');
@@ -136,6 +136,6 @@ $o->make('n-old', 'teacher', ['created_at' => $at(-31)]);
 $o->make('n-young', 'teacher', ['created_at' => $at(-29)]);
 $o->run('UPDATE users SET created_at = ? WHERE google_sub = ?', [$at(-31), 'seed-ow-stay-paused']);
 exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($bin) . ' 2>&1', $out, $code);
-same([0, ['removed 1 waiting accounts, kept 1 that are not for this job, removed 0 old presets'], [], true], [$code, $out, $o->user('n-old'), $o->user('n-young') !== []], 'php server/bin/clean_waiting.php');
+same([0, ['removed 1 waiting accounts, kept 1 that are not for this job, removed 0 old presets and 0 old requests to add Google'], [], true], [$code, $out, $o->user('n-old'), $o->user('n-young') !== []], 'php server/bin/clean_waiting.php');
 
 finish();
