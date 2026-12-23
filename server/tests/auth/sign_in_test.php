@@ -463,6 +463,7 @@ same(['', 'not_found', 'not_found', 'not_found'], [$knock($path, '127.0.0.1'), $
     'gate 2: only this computer, and only on a local copy');
 
 echo "- too many broken tries\n";
+hold_limits();
 $admin->exec("DELETE FROM rate_limits WHERE bucket LIKE 'auth_google%'");
 $b = $new();
 for ($i = 1; $i <= 61; $i++) {

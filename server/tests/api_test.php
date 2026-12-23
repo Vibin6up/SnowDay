@@ -136,6 +136,8 @@ same([503, false, true], [$r['status'], $r['json']['ok'], $r['json']['db']], 'a 
 $clear();
 
 echo "- crash reports\n";
+hold_limits();
+$admin->exec("DELETE FROM rate_limits WHERE bucket LIKE 'client_error%'");
 $crash = ['build' => 'api-test', 'message' => 'Boom for kid@school.example.test', 'stack' => "Error: Boom\n at f (https://h.test/js/a.js:1:2)"];
 foreach ([1, 2] as $_) {
     http('POST', "$api/client-errors", $crash);

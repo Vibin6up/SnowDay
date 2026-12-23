@@ -11,7 +11,8 @@ final class School
     /** @var list<string> several web servers, because PHP's own answers one request at a time */
     public array $sites = [];
     private array $kept;
-    private int $lastAudit;
+    /** The log lines of this test are those with a higher number. The copy may have older ones, of other tests or of somebody trying things. */
+    public readonly int $lastAudit;
     private int $lastSession;
 
     public function __construct(int $servers = 1)

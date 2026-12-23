@@ -29,7 +29,7 @@ $t = $s->person('t1', 'teacher');
 $x = $s->person('t2', 'teacher');
 $s->run("UPDATE users SET class_limit = 30 WHERE google_sub = 'seed-tc-t1'");
 $clean = function () use ($s): void {
-    steady();
+    hold_limits();
     no_limits($s);
     $s->run("DELETE FROM rate_limits WHERE bucket LIKE 'join:%' OR bucket LIKE 'auth_google%'");
 };
@@ -481,7 +481,7 @@ foreach ([...glob("$dir/*.log"), ...glob("$dir/logs/*")] as $file) {
     $log .= file_get_contents($file);
 }
 ok(str_contains($log, 'google-link/{request}/approve') && !preg_match('/private-|test-link|Rivera|Maya|gmail/', $log), 'nor in the log');
-$said = array_unique(array_column($s->admin->query("SELECT details FROM audit_log WHERE action LIKE 'google_link.%' AND details IS NOT NULL")->fetchAll(), 'details'));
+$said = array_unique(array_column($s->admin->query("SELECT details FROM audit_log WHERE action LIKE 'google_link.%' AND details IS NOT NULL AND id > $s->lastAudit")->fetchAll(), 'details'));
 ok($said && !array_filter($said, fn ($d) => !preg_match('/^\{("(started|account|why)":"(child|teacher|student|school|personal|google_taken|google_has_player|google_not_for_players)",?)+\}$/D', $d)), 'the audit log has words from our own lists only', $said);
 
 finish();
