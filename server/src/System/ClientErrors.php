@@ -26,8 +26,8 @@ final class ClientErrors
         $device === ''
             ? $limits->hit('client_error_no', $limits->network($call->request->ip))
             : $limits->hit('client_error', $limits->secret('d', $device));
-        $message = mb_substr(self::scrub($message), 0, 300);
-        $stack = mb_substr(self::scrub($stack), 0, 1500);
+        $message = mb_substr(CrashReports::withoutNames($call->app->db, self::scrub($message)), 0, 300);
+        $stack = mb_substr(CrashReports::withoutNames($call->app->db, self::scrub($stack)), 0, 1500);
         $call->app->db->run('INSERT INTO client_errors (build, sig, message, stack, ua_family, seen, first_at, last_at)
             VALUES (?, ?, ?, ?, ?, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP())
             ON DUPLICATE KEY UPDATE seen = seen + 1, last_at = UTC_TIMESTAMP()', [

@@ -126,12 +126,9 @@ going back or after the repair is live: its pages can still be opened by someone
 ## 5. Now and then
 
 - Keep the live release and the one before. Delete older ones: both folders, or `sh switch.sh tidy`.
-- **Scheduled jobs** never name a version or a `snowday-app-NAME` folder: that folder is deleted one day and the job
-  would stop. `snowday-run.php` (part 1, step 8) starts the job of whichever release is live, so you set this up once.
-  Panel → Cron Jobs, once a night, with this command (the practice address needs its own job, with its own two folders):
-  ```
-  php /home/ACCOUNT/domains/YOUR-SITE/snowday-run.php /home/ACCOUNT/domains/YOUR-SITE/public_html/NAME-OF-WEB-FOLDER clean_waiting
-  ```
+- **Scheduled jobs:** two, once a night: `nightly.php` (removes what may not be kept) and `backup.php`. Exactly what to type, and what the site's
+  `/api/v1/health` says about them, is in `server/RUNBOOK.md`, "Every night: two jobs". They run the release that a link in your home folder points at:
+  after **every** "live" and "back" do step 3 of "Putting a new version online" there.
 - **"3D models are sent uncompressed"** in the check: the game works, but each first visit costs 1.7 MB more. Make the
   release again with `--packed-models` added, first for the practice address.
 - **The content policy** only reports for now. After two weeks without "Content Security Policy" lines in the browser's

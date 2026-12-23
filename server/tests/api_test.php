@@ -125,15 +125,7 @@ same([503, 'maintenance'], [($r = http('GET', "$api/bootstrap"))['status'], $r['
 same(200, http('GET', "$api/health")['status'], 'but not health');
 $clear();
 
-echo "- nightly jobs\n";
-$cron = fn (int $ago) => $admin->exec("REPLACE INTO app_kv VALUES ('cron.test', '" . (time() - $ago) . "', UTC_TIMESTAMP())");
-$cron(3600);
-$r = http('GET', "$api/health");
-ok($r['status'] === 200 && abs($r['json']['cron_age_s'] - 3600) < 5, 'a job an hour ago is fine', $r['json']);
-$cron(27 * 3600);
-$r = http('GET', "$api/health");
-same([503, false, true], [$r['status'], $r['json']['ok'], $r['json']['db']], 'a job 27 hours ago is not');
-$clear();
+$cron = fn (string $job, int $ago) => $admin->exec("REPLACE INTO app_kv VALUES ('cron.$job', '" . (time() - $ago) . "', UTC_TIMESTAMP())");       // what they mean for health: gate/health_test.php
 
 echo "- crash reports\n";
 $crash = ['build' => 'api-test', 'message' => 'Boom for kid@school.example.test', 'stack' => "Error: Boom\n at f (https://h.test/js/a.js:1:2)"];
@@ -267,6 +259,15 @@ set_error_handler(fn ($l, $m, $f, $n) => throw new ErrorException($m, 0, $l, $f,
 same('500 server_error', $ask('GET', '/t/warning', null), 'a PHP warning');
 restore_error_handler();
 same('500 server_error', $ask('GET', '/t/sql', null), 'broken SQL');
+$app = new App(PrivateConfig::load(dirname(__DIR__), ''), new Router($routes), new NoSessions());
+foreach (['/t/warning', '/t/sql'] as $at) {
+    set_error_handler(fn ($l, $m, $f, $n) => throw new ErrorException($m, 0, $l, $f, $n));      // as App::run() does
+    $r = $app->handle(new Request('GET', $at));
+    restore_error_handler();
+    same(['{"error":{"code":"server_error","message":"Something went wrong. Try again in a moment."}}', 1, []],
+        [$r->body, preg_match('/^[0-9a-f]{12}$/D', $r->headers['X-Request-Id'] ?? ''), array_values(array_diff(array_keys($r->headers), ['Content-Type', 'X-Request-Id']))],
+        "$at: the reply is one plain sentence: no SQL, no path, no stack trace, no number in a header");
+}
 $log = (string) file_get_contents(dirname($path) . '/logs/api-' . gmdate('Y-m-d') . '.log');
 ok(str_contains($log, '"sql_state":"42000"') && !str_contains($log, 'secret_word'), 'the log has the kind of error, not its text');
 ok(str_contains($log, '"route":"GET /teacher/classes/{cid}"') && !str_contains($log, $mine['public_id']) && !str_contains($log, 'school.example') && !str_contains($log, '127.0.0.1'),
@@ -278,7 +279,7 @@ $odd = sys_get_temp_dir() . '/snowday-api-' . bin2hex(random_bytes(6));
 mkdir($odd, 0700);
 file_put_contents("$odd/config.php", '<?php return ' . var_export(['db' => ['dsn' => 'mysql:host=127.0.0.1;port=1;dbname=x'] + $values['db']] + $values, true) . ';');
 $down = test_server("$odd/config.php");
-same([503, ['ok' => false, 'db' => false, 'migration' => null, 'cron_age_s' => null]],
+same([503, ['ok' => false, 'db' => false, 'migration' => null, 'cron_age_s' => null, 'jobs' => null]],
     [($r = http('GET', "$down/api/v1/health"))['status'], $r['json']], 'database away: health is red in its usual shape');
 same([503, 'maintenance'], [($r = http('GET', "$down/api/v1/bootstrap"))['status'], $r['json']['error']['code']], 'database away: bootstrap 503');
 same(404, http('GET', "$down/api/v1/nothing")['status'], 'database away: an unknown address needs none');
@@ -316,6 +317,8 @@ $host = function (string $app) use ($odd, $root, $prod): array {
     file_put_contents("$top/router.php", '<?php require __DIR__ . "/home/kid/domains/site/public_html/api/index.php";');
     return ["$top/router.php", "$top/home/kid"];
 };
+$cron('nightly', 60);
+$cron('backup', 60);                                 // on the real site health is green only when both ran
 foreach (['home/kid/snowday-app' => 200, 'home/kid/domains/site/snowday-app' => 200, 'home/snowday-app' => 503, 'snowday-app' => 503] as $app => $want) {
     [$router, $home] = $host($app);
     $at = test_server("$home/none", $router, ['SNOWDAY_CONFIG' => '', 'HOME' => $home]);
