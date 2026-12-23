@@ -109,7 +109,7 @@ export function Tip({ id, about, children }) {
 }
 
 /** A button with a short list. items: { label, icon, run, danger } or null */
-export function Menu({ label, icon = "dots", text, items, cls = "" }) {
+export function Menu({ label, icon = "dots", text, items, cls = "", tour }) {
   const [open, setOpen] = useState(false), box = useRef(), up = useRef(false);
   const list = items.filter(Boolean);
   const close = (focus) => { setOpen(false); if (focus) box.current.querySelector("button").focus(); };
@@ -130,7 +130,7 @@ export function Menu({ label, icon = "dots", text, items, cls = "" }) {
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
     else if (e.key === "Tab") setOpen(false);
   };
-  return html`<div class=${"menu " + cls} ref=${box} onKeyDown=${keys}>
+  return html`<div class=${"menu " + cls} data-tour=${tour} ref=${box} onKeyDown=${keys}>
     <button type="button" class=${text ? "btn quiet" : "icon-btn"} aria-haspopup="menu" aria-expanded=${String(open)} aria-label=${label} title=${text ? null : label}
       onClick=${() => { up.current = false; setOpen(!open); }}><${Icon} n=${icon} />${text}</button>
     ${open && html`<div class="menu-list" role="menu" aria-label=${label}>${list.map((x) => html`<button type="button" role="menuitem" tabindex="-1" key=${x.label} class=${x.danger ? "red" : ""}

@@ -96,7 +96,9 @@ export function createApi(backend, hooks) {
 }
 
 /** The real server, or made-up data with /teach/?backend=sample (no server needed). */
-export const isSample = new URLSearchParams(location.search).get("backend") === "sample";
+const query = new URLSearchParams(location.search), isTour = query.has("tour");
+export const isSample = isTour || query.get("backend") === "sample";
 export async function pickBackend() {
+  if (isTour) return (await import("../tour/backend.js")).tourBackend();
   return isSample ? (await import("./backends/sample.js")).sampleBackend() : httpBackend();
 }

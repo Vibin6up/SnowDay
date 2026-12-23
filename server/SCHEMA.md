@@ -64,6 +64,7 @@ Rows and bytes are per student and school year unless said.
 | `domain_rules` | Owner: how a school's email domain is treated. Also the pilot fence | `id` | `created_by` → NULL |
 | `teacher_codes`, `teacher_code_redemptions` | Codes that approve an adult, hashed; who used which | `id`; (`code_id`, `user_id`) | code or user deleted → redemption deleted |
 | `roster_credentials` | Picture-password sign-in (D3). `pin_pictures` is encrypted, not hashed, so that the teacher can read it (D50; `src/Auth/Pictures.php`). `failed_count` 5 = locked until the teacher resets; `locked_until` is not used. It names no class: the child's class is their enrollment | `user_id` | user deleted → row deleted |
+| `staff_tour` (`0008_tour_seen.sql`) | The dashboard's guided tour: one row for each chapter an adult has finished, and the row `offered` once it was offered. Adults only; the chapters are a closed list (`src/Tour/TourCalls.php`) | (`user_id`, `chapter`) | user deleted → row deleted |
 
 ### Classes
 | Table | What it holds | Key | When its parent goes |

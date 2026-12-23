@@ -38,8 +38,8 @@ export function NewClass() {
   };
   return html`<div class="narrow"><${Steps} at=${1} /><section class="card roomy"><h1>Make a class</h1>
     <form ref=${form} onSubmit=${(e) => { e.preventDefault(); e.currentTarget.querySelector(".btn.main").click(); }}>
-      <${Field} label="Class name" hint="Students see this name when they join." value=${name} error=${errors.name} onInput=${setName} maxlength="40" autocomplete="off" placeholder="Mitten Room" autofocus />
-      <div class=${"field" + (errors.grade ? " wrong" : "")}><span class="label" id="gl">Grade</span><${Pick} cls="large" label="Grade" options=${GRADES} value=${grade} describedby="gh" onPick=${setGrade} />
+      <${Field} label="Class name" hint="Students see this name when they join." value=${name} error=${errors.name} onInput=${setName} maxlength="40" autocomplete="off" placeholder="Mitten Room" data-tour="new-name" autofocus />
+      <div class=${"field" + (errors.grade ? " wrong" : "")} data-tour="new-grade"><span class="label" id="gl">Grade</span><${Pick} cls="large" label="Grade" options=${GRADES} value=${grade} describedby="gh" onPick=${setGrade} />
         <p class=${errors.grade ? "error" : "hint"} id="gh" role=${errors.grade ? "alert" : null}>${errors.grade || "Everyone starts here. You can change it for one student later."}</p></div>
       <${Field} label="Room number (you can skip this)" hint="It goes on the lodge sign in the game: “Room 12 Lodge”." value=${room} error=${errors.room_number} onInput=${setRoom} maxlength="8" autocomplete="off" cls="short" />
       ${errors.all && html`<p class="error box" role="alert">${errors.all}</p>`}

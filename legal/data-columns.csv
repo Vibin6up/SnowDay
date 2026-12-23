@@ -443,3 +443,6 @@ schema_migrations,sha256,F3,P-04
 student_gift_week_totals,user_id,E4,P-04
 student_gift_week_totals,week_start,E4,P-04
 student_gift_week_totals,given,E4,P-04
+staff_tour,user_id,A9,P-50
+staff_tour,chapter,A9,P-50
+staff_tour,seen_at,A9,P-50
