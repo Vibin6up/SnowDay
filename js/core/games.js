@@ -495,6 +495,7 @@
         };
         try { return await SD.Q.round(o2); }
         finally {
+          o2.onAnswer = null;      // the card's last buttons and speech still hold o2: do not let them hold this game's scene
           if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null, null);
           if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
           E.paused = false;
