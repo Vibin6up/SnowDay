@@ -372,7 +372,7 @@ def budget():
     size = lambda fs: (sum(len(f) for f in fs), sum(len(gzip.compress(f)) for f in fs)); read = lambda *fs: [open(os.path.join(ROOT, "teach", f), "rb").read() for f in fs]
     js = [f"js/{f}" for f in sorted(os.listdir(os.path.join(ROOT, "teach/js"))) if f.startswith("pictures-")]
     for f in js + ["css/pictures.css"]: a, z = size(read(f)); print(f"      {f}: {a:,} bytes raw, {z:,} gzip")
-    a, z = size(read(*js, "css/pictures.css")); ok(z < 19000, f"all code for these screens: {a:,} raw, {z:,} gzip"); a, z = size(read(*[f"img/pictures/{i}.svg" for i in IDS], "img/pictures/names.json")); ok(a < 12000, f"the twelve drawings and their words: {a:,} raw, {z:,} gzip")
+    a, z = size(read(*js, "css/pictures.css")); ok(z < 19500, f"all code for these screens: {a:,} raw, {z:,} gzip"); a, z = size(read(*[f"img/pictures/{i}.svg" for i in IDS], "img/pictures/names.json")); ok(a < 12000, f"the twelve drawings and their words: {a:,} raw, {z:,} gzip")
     server = re.search(r"LIST = \[(.*?)\];", open(os.path.join(ROOT, "server/src/Auth/Pictures.php"), encoding="utf-8").read(), re.S)[1]; words = re.findall(r"'(\w+)' => '([^']+)'", server)
     ok([i for i, _ in words] == IDS and words == LIST, "names.json has the server's ids, order and words")
     with Page() as p:

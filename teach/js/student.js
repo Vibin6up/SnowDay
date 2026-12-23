@@ -7,6 +7,9 @@ import { Button, Dialog, Loading, Mark, html, lazy, plural } from "./ui.js";
 import { SUBJECTS, choosable, isPrivate, sectionOf, valueWord } from "./words.js";
 import { PrivateHint, Row, Sections, Subject, Tabs } from "./settings.js";
 
+// Google for a child with pictures (D89): added, asked for, or not.
+const LinkPart = lazy(() => import("./links.js").then((m) => m.LinkPart));
+
 const Skills = lazy(() => import("./skills.js").then((m) => m.Skills));
 
 const find = (sid) => S.room && S.room.students.find((x) => x.id === sid);
@@ -66,6 +69,7 @@ export function StudentPanel({ canEdit, actions, cards }) {
   return html`<${Dialog} kind="drawer" title=${nameOf(me)} onClose=${close} foot=${d && canEdit && html`<span class="small">${count ? plural(count, "setting") + " of their own" : "Everything is as the class has it."}</span>
       <${Button} icon="undo" disabled=${!count} onClick=${clearAll}>Same as the class again</${Button}>`} head=${actions && actions(me)}>
     <${PrivateHint} />${cards && cards.panel(me)}
+    <${LinkPart} quiet x=${me} canEdit=${canEdit} />
     ${child.error ? html`<p class="error box" role="alert">${sayError(child.error)} <button type="button" class="link" onClick=${() => openChild(child.sid)}>Try again</button></p>` : !d ? html`<${Loading} what="Getting the settings" />` : html`
       <section class="three" aria-label="Grade Level">${grades.filter((i) => !levels.includes(i)).map(row)}</section>
       ${SUBJECTS.map(([id, title]) => { const level = levels.find((i) => i.key === "q_grade_" + id); return html`<${Subject} key=${id} id=${id} title=${title} skills=${d.skills} level=${level && row(level)}>

@@ -43,6 +43,7 @@ drawWith({
       ${c.attention && html`<span class="pic-look" title="Look at the picture card in the private panel"><${Icon} n="info" s="18" /><span class="sr">Look at the picture card in the private panel</span></span>`}</span>`;
   },
   menu: (x) => (cardOf(x) ? [{ label: "Print the card", icon: "box", run: () => open(["print", [x.id]]) }, { label: "New pictures", icon: "fresh", run: () => open(["renew", x]) }] : []),
+  renew: (x) => open(["renew", x]),
   /** One more sentence in the windows for renaming, taking out and moving a child with a card. */
   note(what, x, to) {
     if (!cardOf(x)) return null;

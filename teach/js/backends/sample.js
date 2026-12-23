@@ -19,6 +19,7 @@ const ANSWERS = [
   [/^\/me$/, () => ({ user: { id: "sample", role: "teacher", approval: "approved", display_name: "Sample teacher" }, csrf: "sample" })],
   [/^\/teacher\/classes$/, () => ({ classes: [CLASS], may_create: false, limit: 2, used: 1 })],
   [/^\/teacher\/classes\/sample$/, () => CLASS],
+  [/\/google-links$/, () => ({ picture_login: false, students: STUDENTS.map(({ id, display_name }) => ({ id, display_name, google: true, pictures: false, linked: null, request: null })) })],
   [/\/students\?/, () => ({ students: STUDENTS })],
   [/\/students\/\w+\/settings$/, () => ({ settings: values(true), skills: SKILLS })],
   [/\/settings$/, () => ({ settings: values(false), skills: SKILLS, children_with_own: [], list: LIST })]

@@ -1,10 +1,10 @@
-/* Picture login, the teacher's side: what its screens share. This file and the other pictures-*.js are fetched only for a class
-   that uses picture cards, or when "Code and class" is open. A child's pictures are the way into their account: they are never
+/* Picture login, the teacher's side: what its screens share. The other pictures-*.js are fetched only for a class
+   that uses picture cards, or when "Code and class" is open; this file also with links.js. A child's pictures are the way into their account: they are never
    kept in S, only inside the one window that shows them, and they go when it closes. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
 import { S, api, dropToasts, nameOf, oops, sayError, set, showNames, toast, useS } from "./state.js";
 import { freshRoom } from "./room.js";
-import { Button, Dialog, html, panelLooks, plural } from "./ui.js";
+import { Button, Dialog, html, lazy, panelLooks, plural } from "./ui.js";
 
 // ---------- the calls ----------
 export const calls = () => api.more((call) => {
@@ -137,18 +137,21 @@ export function Windows({ win, open }) {
   return null;
 }
 
+/** New pictures do not put out a Google account that was approved by mistake: links.js says so when there is one. */
+const Warn = lazy(() => import("./links.js").then((m) => m.Warn));
+
 /** New pictures for one student (x), or for everyone. When the answer is lost, the cards themselves tell whether it happened. */
 function Renew({ x, onClose, onPrint }) {
   const s = useS(), { cid, info, cards } = s.room, count = cards ? cards.students.length : 0, [error, setError] = useState(""), before = useRef(null), n = x && nameOf(x);
-  const done = async (many, lost) => {
+  const done = async (many, held, lost) => {
     before.current = null; await freshBoth();
-    onPrint(x ? [x.id] : null, (lost ? "The answer got lost on the way, but the new pictures were made. " : "") + (x ? `${n} has new pictures. Print the new card now, and throw the old one away.` : `${plural(many, "student has", "students have")} new pictures. Print the new cards now, and throw the old ones away.`));
+    onPrint(x ? [x.id] : null, (lost ? "The answer got lost on the way, but the new pictures were made. " : "") + (x ? `${n} has new pictures. Print the new card now, and throw the old one away.` : `${plural(many, "student has", "students have")} new pictures. Print the new cards now, and throw the old ones away.`) + (held ? " A Google account that was added can still sign in: only Undo in the private panel ends that." : ""));
   };
   /** @returns true when it did happen */
   const look = async () => {
     const now = printOf((await calls().cards(cid)).cards), was = before.current, changed = [...was].filter(([id, p]) => now.has(id) && now.get(id) !== p && (!x || id === x.id)).length;
     if (!changed) return false;
-    await done(changed, true); return true;
+    await done(changed, false, true); return true;
   };
   const UNSURE = `Snow Day did not answer. The new pictures may have been made, and then the old ${x ? "card does" : "cards do"} not work any more. Check the internet, then press “Look again”.`;
   const run = async () => {
@@ -158,7 +161,7 @@ function Renew({ x, onClose, onPrint }) {
       const was = printOf((await calls().cards(cid)).cards);
       before.current = was;
       const r = x ? await calls().renew(cid, x.id) : await calls().renewAll(cid);
-      await done(x ? 1 : r.cards.length);
+      await done(x ? 1 : r.cards.length, x ? r.linked : r.linked.length);
     } catch (e) {
       if (!before.current) { setError(sayError(e)); return; }                  // nothing was sent yet
       if (!isLost(e)) { before.current = null; setError(sayError(e)); return; }
@@ -171,5 +174,5 @@ function Renew({ x, onClose, onPrint }) {
     ${x ? html`<p>The old card stops working now. If ${n} is playing, the game asks them to sign in again.</p><p>Their character and coins stay. You can print the new card next.</p>`
       : html`<p>${count === 1 ? "The one card" : `All ${count} cards`} of this class stop working now. Students who are playing with a card are asked to sign in again.</p>
         <p>Each new card has ${info.pin_length} pictures. Characters and coins stay. You need to print and hand out the new cards.</p>`}
-    ${error && html`<p class="error" role="alert">${error}</p>`}</${Dialog}>`;
+    <${Warn} quiet x=${x} />${error && html`<p class="error" role="alert">${error}</p>`}</${Dialog}>`;
 }
