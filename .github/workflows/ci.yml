@@ -77,11 +77,6 @@ jobs:
         run: |
           jobs=$(( $(nproc) / 2 ))
           npm run smoke -- --jobs "$(( jobs < 1 ? 1 : jobs ))"
-      - name: Draw calls, triangles, programs and textures (report only)
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        timeout-minutes: 5
-        run: python3 tools/ci/scene_stats.py
       - name: Keep the numbers and three screens
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -89,7 +84,6 @@ jobs:
           name: smoke-summary
           path: |
             test-results/smoke/results.json
-            test-results/stats.json
             test-results/smoke/title.jpg
             test-results/smoke/town.jpg
             test-results/smoke/lodge.jpg
@@ -103,6 +97,30 @@ jobs:
           path: test-results/
           if-no-files-found: warn
           retention-days: 14
+
+  # Its own job, so that the smoke run stays quick. A report: a failure here never turns the run red.
+  numbers:
+    name: draw calls and triangles (report only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install -r tools/ci/requirements.txt
+      - run: bash tools/ci/browser.sh
+      - run: python3 tools/ci/scene_stats.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: scene-numbers
+          path: test-results/stats.json
+          if-no-files-found: warn
+          retention-days: 30
 
   build:
     name: build the web copy
