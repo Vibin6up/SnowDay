@@ -27,7 +27,7 @@ Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with 
 - Something that needs a real page: `tools/test_<topic>.py`, using `shot.Browser`.
 - `tools/smoke.py --only bakery` tests one game. It asks the game for its list, so a new game is covered by itself.
   Pictures land in `test-results/smoke/`.
-- Known leaks are named in `KNOWN_LEAKS` in `tools/smoke.py`; take them out when they are fixed.
+- The same run fails on anything a game or the lodge leaves in memory, and names the line that made it (`tools/leakwatch.py`).
 - `tools/playbot.py` holds the virtual clock and the bot that plays a game to its end. A game that pays differently on
   purpose: change `payouts.json`. A changed price or item: `python3 tools/export_catalog.py` writes the catalogue again.
 

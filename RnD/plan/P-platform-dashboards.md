@@ -130,13 +130,15 @@ start accounts later: D9 puts quality before the date.
   - The checks of PLAT-21 in that order (signature, audience, issuer, expiry, one-time nonce, verified email, trusted
     domain), Google's button only, scopes `openid email profile`.
   - Opaque cookie sessions, CSRF header and origin check, lifetimes of PLAT-24. Nothing about Google is kept in the browser.
-  - Roles: owner by private config, then pinned to that Google id; "student" in a trusted domain → student; everyone else is
+  - Roles: owner by private config, then pinned to that Google id; a trusted domain containing "student" → student (D87); everyone else is
     asked "teacher, parent, or here to play?". "No" → a player account that stores identity only until a class code (D10).
   - Pending adults see one page with the exact message of C1. Teacher codes and approval arrive in P-16.
   - Display name = first name + last initial, filtered; "Frosty Fox" style name when Google gives nothing usable.
   - **Pilot fence:** while the privacy pack is unfinished, production accepts new student accounts only from the pilot
     school's domain (a domain rule kept in the database, never in the repo). Others see guest play. D33's solo play with
     cloud saves then opens to all school domains by removing the rule.
+  - **(D87)** A trusted (Google-vouched) domain that CONTAINS "student" or "students" in any position means student, never for public mail. The owner types any other school domain himself; none is in code. While new student sign-up is `pilot`, only owner-entered domains make new student accounts.
+  - **(D82)** The second owner of the Google project is the owner's own personal account; he adds it himself and it is written in no file.
 - Files touched: `server/src/Auth/`, `server/tests/auth/`
 - Depends on: P-03, P-04, O-4
 - Size: 1.5 agent-hours, Opus
@@ -153,6 +155,7 @@ start accounts later: D9 puts quality before the date.
   - A second code moves the student after a confirm that names both classes (D11).
   - Student grade: chosen once if class-less, then never changeable by the student; a class replaces it.
   - Teacher actions: rename a student, remove and re-admit, lock joining, new code, room number.
+  - **(D94)** A child's first class-code entry shows the class's name and asks "Join …'s class?" before joining. A valid code reveals only that name; a wrong one reveals nothing; guess limits apply.
 - Files touched: `server/src/Classes/`
 - Depends on: P-05
 - Size: 1 agent-hour, Opus
@@ -163,13 +166,15 @@ start accounts later: D9 puts quality before the date.
 - Stage: S2
 - Covers: PLAT-25, DASH-10 (cards, paste a list), PLAT-61 (roster calls); D3, D50
 - What changes:
-  - Teacher pastes names ("Rivera, Maya" becomes "Maya R."), each child gets three pictures of twelve. The teacher can
+  - Teacher pastes names ("Rivera, Maya" becomes "Maya R."), each child gets three or four pictures (D79) of twelve. The teacher can
     see and reset them (D50) and print eight cards to a page in clear black and white.
-  - Child: class code → tap your name → tap three pictures. Five wrong tries lock that child until the teacher resets.
+  - Child: class code → tap your name → tap their pictures. Five wrong tries lock that child until the teacher resets.
   - The name list is reachable **before** sign-in by anyone holding a valid class code. So this call gets its own guess limits
     per device and per network, works only for classes with picture login on, and shows names without results or grades.
   - In the pilot slice because the district's Google setting may not be changed by Jan 4 (PLAT-23). It bypasses the Google
     setting only: **it does not replace the school's approval (O-7).** Printed QR badges follow in P-19.
+  - **(D79)** The teacher chooses 3 or 4 pictures per class (default 3).
+  - **(D89)** Every child has a picture login and card, including children who joined with Google. A class set to picture login still accepts Google sign-in. Tying Google to a child is P-49.
 - Files touched: `server/src/Auth/Roster.php`, `teach/` print sheet, picture art from the game's own set
 - Depends on: P-06, P-12
 - Size: 1 agent-hour, Opus
@@ -182,11 +187,14 @@ start accounts later: D9 puts quality before the date.
 - What changes:
   - Order: child's own setting → class → site default, resolved on the server; the browser gets one flat result.
   - Implement the "Every setting" table of file 13 as one server list with name, type, scope and who may change it.
-    Unknown keys are refused. New keys: Santa on/off (default on), student gifts (default off), porch jingles, town
+    Unknown keys are refused. New keys: Santa on/off (default on), student gifts (default on, D93), porch jingles, town
     snowballs, emotes, allowed helper tools, save workspace work, social on / quiet / solo.
   - Three separate grades: looks like, math questions, reading questions.
   - "Set all" writes the class value and leaves children's own settings alone unless told to clear them; the reply counts both.
-  - Volume, graphics and voice choice stay on the device.
+  - Graphics and voice choice stay on the device; sound settings follow the child (D82).
+  - **(D93)** Student gifts default to **on**; the teacher can turn them off.
+  - **(D82)** A child's music volume, voice volume and voice speed are saved to the account and follow the child.
+  - **(D81, D85)** Question grade may be K; a level lock per child and subject is a setting.
 - Files touched: `server/src/Settings/`, `server/config/settings.php`
 - Depends on: P-04, P-06
 - Size: 1 agent-hour, Opus
@@ -246,6 +254,9 @@ start accounts later: D9 puts quality before the date.
   - Accounts skip the name tab; class members skip the grade question; no PIN screen or grade picker while signed in.
   - Before the button, one line says what is saved, with a Privacy link. All screens fit 1366x600 and work by keyboard, touch and
     switch scanning.
+  - **(D94)** First class-code entry asks "Join …'s class?" with the class's name.
+  - **(D80)** Tell pilot children up front, in the game, that coins and items start fresh when the game opens wider (the look stays; badge and hat are given).
+  - **(D89)** A picture-login child can add Google sign-in from their own signed-in session (button built with P-49).
 - Files touched: new `js/core/account_ui.js`; `js/core/ui.js`, `js/main.js`, `index.html`, `css/`
 - Depends on: P-05 to P-09. The UI redesign restyles these screens later
 - Size: 1.5 agent-hours, Opus
@@ -260,11 +271,12 @@ start accounts later: D9 puts quality before the date.
   - A light app at `/teach/` on the same address: Preact + htm copied into the repo, no 3D, no outside requests, under 60 KB of script.
   - Three-step start: name and grade → show the code → students appear as they join. "Show big" for the projector with a QR code
     and a count, no names.
-  - Roster: name, here now, questions today, looks-like grade, math grade, reading grade, coins. Rename, remove, undo.
+  - Roster: name, here now, questions today, Grade Level, Math grade, ELA grade (D76), coins. Rename, remove, undo.
   - Class defaults panel, plus the three grades per child with a ◆ mark where a child differs from the class.
   - "Here now" comes from the last sync (`student_live`) and says so; it is not live tracking.
   - Hide-names button; names covered after 20 idle minutes; no student data kept in the browser.
   - The owner gets the same class pages ("My classes").
+  - **(D76)** Wording: "Grade Level" with hover help "Affects player appearance"; the two question grades sit under the headings "Math" and "ELA" (never "Reading"), in the private panel.
 - Files touched: `teach/`, shared `css/tokens.css`
 - Depends on: P-05, P-06, P-08. Uses the design tokens (UI-10) when they exist; until then its own copy of file 03's values
 - Size: 2 agent-hours, Opus (Fable for a layout pass)
@@ -293,6 +305,8 @@ start accounts later: D9 puts quality before the date.
   - Each states "draft, not legal advice" to Michael until he or the district's reviewer accepts it.
   - Public pages at stable addresses, because Google's form asks for them. A `privacy@` address placeholder; the real one is
     added on the server, not in the repo.
+  - **(D79)** Teachers and parents are both in the pilot: the parent wording is checked before parent approval is switched on.
+  - **(D80)** The contact is a dedicated privacy address on the project's domain (a marked blank until the owner creates it). The pilot hand-out says the pilot coins and items will reset.
 - Files touched: `legal/` page templates, `teach/` footer, title-screen link
 - Depends on: P-04 for the exact data list; O-6, O-7
 - Size: 0.75 agent-hours, Opus
@@ -307,7 +321,8 @@ start accounts later: D9 puts quality before the date.
     accounts; nightly backup and one real restore onto staging.
   - Load test: 60 fake students for 10 minutes on staging, within PLAT-16's time budgets.
   - Rehearsal on the 3 Chromebooks at home: Google sign-in, picture card, two children on one device, Wi-Fi off and on, lid closed.
-  - Go / no-go list on one page. **Any "no" on school approval, deletion, backup or the refusal test means guest play that day.**
+  - Go / no-go list on one page. **Any "no" on deletion, backup or the refusal test means guest play that day.**
+  - **(D79, D80)** The go / no-go list adds: parent wording checked (before parent approval is on), the signed-in game on its own subdomain with the public game untouched, and pilot families and teachers told about the later reset. School approval is not needed for the owner's district (D62).
 - Files touched: `server/tests/`, `server/bin/`, `server/RUNBOOK.md`
 - Depends on: P-02 to P-14; O-1 to O-9 (O-5 only if students use Google)
 - Size: 1.5 agent-hours, Opus; a separate agent reviews security
@@ -324,6 +339,11 @@ start accounts later: D9 puts quality before the date.
     address (stored as a fingerprint), domain rules.
   - Role changes and codes need a Google sign-in from the last 10 minutes. No screen can create or demote an owner.
   - Parents can be approved only once the parent-consent wording has been checked (PLAT-80).
+  - **(D79)** Parents are in the pilot: `parent_approval` is an owner switch, on only after the parent wording is checked.
+  - **(D87)** The owner types school domains by hand; the generic "contains student" rule works beside them. The page uses plain words (never "rule", "flag" or "fence").
+  - **(D88)** The owner can enter a staff domain whose adults become teachers at once: exact domain only, never sub-domains; student endings win; school Workspace domains only; logged and listed as "joined automatically" with one-tap suspend; removing it keeps those already in.
+  - **(D94)** When a teachers-and-staff ending is added, adults from it who were already waiting and said "teacher" are approved too, after the owner sees the list and confirms. Parents and denied people stay as they are.
+  - **(D80)** The owner may open any teacher's class to help and change things there; every visit and change is logged and shown to that teacher with the reason.
 - Files touched: `server/src/Owner/`, `teach/owner/`
 - Depends on: P-05, P-12
 - Size: 1.5 agent-hours, Opus
@@ -337,6 +357,9 @@ start accounts later: D9 puts quality before the date.
   - Student side panel: Overview, Settings, Skills, Support, Log. Reset one setting or all.
   - Tick several children: Set, Skills, Move, Gift, Reset, in one transaction; 10-second Undo on every change.
   - Accessibility per child, kept off projectable screens and out of bulk exports. Helper tools limited per class or child (D27).
+  - **(D76)** Uses the labels "Grade Level" ("Affects player appearance"), "Math" and "ELA".
+  - **(D81)** A lock on each child's question level, per subject, and a mark when the game has moved a level.
+  - **(D85)** Math and ELA question grades offer K.
 - Files touched: `teach/students/`, `server/src/Settings/`
 - Depends on: P-12, P-08
 - Size: 2 agent-hours, Opus
@@ -491,8 +514,9 @@ start accounts later: D9 puts quality before the date.
 - Stage: S2
 - Covers: PLAT-94, PLAT-35, DASH-45, DASH-62, DASH-64, PLAT-13; D18, D37
 - What changes: green / amber / red health page (database size, nightly jobs, sync errors, last backup), device speed tiers from Chromebooks,
-  weekly usage as counts, quiet classes, site defaults and flags, announcements to teachers, and a read-only, reasoned, logged 60-minute
-  support view that the teacher can see happened.
+  weekly usage as counts, quiet classes, site defaults and flags, announcements to teachers, and a reasoned, logged 60-minute
+  support view, in which the owner may change things (D80), that the teacher can see happened.
+  - **(D80)** The owner's support view may also **change** things in the teacher's class. Every visit and change is logged and shown to that teacher with the reason.
 - Files touched: `teach/owner/`, `server/src/Owner/`
 - Depends on: P-16, F-27 (reports sent by the game)
 - Size: 1.5 agent-hours, Opus
@@ -513,8 +537,8 @@ start accounts later: D9 puts quality before the date.
 ### P-32 Level suggestions
 - Stage: S4
 - Covers: DASH-22, PLAT-58 (`level_suggestions`), DASH-50 item 10 (level history); D7
-- What changes: "looks ready for grade 5 math" and "needs support" cards with Move / Not yet / Look closer; nothing changes until the
-  teacher clicks; "Not yet" hides it for 14 days; prerequisite hints in the picker; the child is told nothing.
+- What changes: "looks ready for grade 5 math" and "needs support" cards with Move / Not yet / Look closer; for a locked child nothing changes until the teacher clicks; "Not yet" hides it for 14 days; prerequisite hints in the picker; the child is told nothing.
+  - **(D81)** The game may already move a child's level by itself, across grades too: the card tells the teacher what moved, offers Undo and Lock, and suggests (not applies) changes for locked children. Reports show every move.
 - Files touched: `server/src/Reports/Suggest.php`, `teach/today/`, `teach/skills/`
 - Depends on: P-25; skill graph from the learning workstream
 - Size: 1 agent-hour, Opus
@@ -545,6 +569,7 @@ start accounts later: D9 puts quality before the date.
 - Covers: DASH-41
 - What changes: one printable page per child in plain words: going well, working on, one thing to try at home, teacher comment. No levels, codes,
   percentages or coins unless the teacher ticks the grade level on. Whole class in one print.
+  - **(D94, D76)** The family page leaves out the grade level of the child's questions unless the teacher shares it.
 - Files touched: `teach/print/`
 - Depends on: P-28
 - Size: 0.75 agent-hours, Sonnet
@@ -607,6 +632,9 @@ start accounts later: D9 puts quality before the date.
   - Streets of 10 lots as a class setting; claim settled by the database; a new street opens with the last lot; house moves once an hour; visiting free.
   - Neighborhood data for drawing a street, and a class people list (names, looks, pets) so the relay never needs a name.
   - Pet names are not sent to other children until W-08's picked-name list has replaced typed names. House colour and house-ladder tier travel with the child.
+  - **(D74)** Each neighborhood stores its layout; the default rotates Star Wreath, Sleeping Snowman, Lantern Street. A change for a street with houses needs a confirm and reseats each house on the same lot number.
+  - **(D75)** A student moves at most once an hour, only into an open lot. A teacher's move needs no wait and does not start the student's hour.
+  - **(D92, D96)** The house record also carries the roof and theme.
 - Files touched: `server/src/Neighborhoods/`
 - Depends on: P-20; town rebuilt for data-driven lots (neighborhood workstream)
 - Size: 1.5 agent-hours, Opus
@@ -617,6 +645,8 @@ start accounts later: D9 puts quality before the date.
 - Covers: DASH-15, PLAT-57 item 7; D15, D17, D41
 - What changes: streets and lots with drag or "Move to…", fill evenly, keep apart, lot count and people-present settings, drop in as a visible
   teacher with a badge and no house.
+  - **(D74)** The teacher picks the layout for each neighborhood, or one for all; changing a street that has houses asks to confirm.
+  - **(D75)** Teacher moves are free at any time and do not start the child's hour.
 - Files touched: `teach/neighborhoods/`
 - Depends on: P-41, P-33 (keep apart)
 - Size: 1.5 agent-hours, Opus
@@ -669,12 +699,15 @@ start accounts later: D9 puts quality before the date.
 ### P-47 Gifts between students, and sharing the founder hat
 - Stage: S6
 - Covers: D38, D44
-- What changes: give a decoration you bought to a classmate, at most 3 a week in total, reset with the teacher-gift week; class switch, off until the teacher turns it on;
-  no messages, never coins; the receiver can put it away; shown in the class log. The founder hat can be shared with a nearby child without counting toward the 3; the badge cannot.
+- What changes: two kinds of gift, on by default; the teacher can turn them off (D93).
+  - **(D93, D95)** A coin gift of exactly 5 coins out of the giver's own coins (none are created), at most once per classmate per week. Never called a tip.
+  - **(D93, D95)** An item gift: the giver BUYS a new small cosmetic at shop price for the friend and keeps their own things. At most 2 a week. No pets or vehicles.
+  - Week resets Saturday night. The server enforces both limits; gifts are logged and visible to the teacher; no messages. The owner switch `student_gift_week` is reshaped to these two limits.
+  - The founder hat can be shared with a nearby child without counting toward any limit; the badge cannot.
 - Files touched: `server/src/Gifts/`, `teach/setup/`; gift screens in the game
 - Depends on: P-41, P-20, P-22
 - Size: 1 agent-hour, Opus
-- Done when: the fourth gift in a week is refused, hat shares are not counted, and the switch acts at the next sync.
+- Done when: a second coin gift to the same classmate and a third item gift in a week are refused, hat shares are not counted, and the switch acts at the next sync.
 
 ### P-48 Class events from the dashboard
 - Stage: S6
@@ -685,6 +718,48 @@ start accounts later: D9 puts quality before the date.
 - Depends on: P-44, P-45
 - Size: 1 agent-hour, Opus
 - Done when: one click starts the same event on every street of the class and Stop ends it.
+
+### P-49 Picture login and Google together
+- Stage: S2
+- Pilot: yes (needed by January 4)
+- Covers: D89
+- What changes:
+  - **(D89)** Every child has a picture login, with or without Google. A picture-login class still accepts Google sign-in; a child who joined with Google gets pictures and a printed card.
+  - **(D89)** A picture-login child can tie a Google account to the SAME child record (same house, coins, progress; no second account), from their own signed-in picture session or from the teacher's student panel.
+  - Confirmed by the Google handshake, refused if that Google account already belongs to another child, logged, shown to the teacher (who stays in the loop) and can be undone by the teacher. No student email is stored (D32).
+  - Screens: "Add Google sign-in" in the game; teacher page shows Google, pictures or both and any pending link; owner page the same for help.
+- Files touched: `server/src/Auth/`, a migration, `js/core/account_ui.js`, `teach/`, `teach/owner/`, `legal/data-columns.csv`
+- Depends on: P-05, P-07, P-11, P-16
+- Size: 1.5 agent-hours, Opus; Fable security review
+- Done when: a child ties Google and signs in both ways to the same house and coins; a Google account already in use is refused; the teacher sees and undoes the link; no address is stored.
+
+### P-50 Guided tour of the teacher and parent dashboard
+- Stage: S2
+- Pilot: yes (needed by January 4)
+- Covers: D90
+- What changes:
+  - **(D90)** For teachers AND parents; a parent's tour uses home wording ("your child") and skips chapters a one-child home class does not need.
+  - A spotlight tour on the real pages: dim the rest, point at one control, one or two plain sentences, Next / Back / Skip.
+  - Short chapters: getting around; making a class and the class code; sign-in cards and picture login; class settings and grade level; one student's settings and question levels; coins and gifts; reports and filters; live view and Show big; getting help. About 5-10 minutes in all. A chapter appears only when its feature exists.
+  - Runs on a built-in SAMPLE class: no real child's name or data, nothing real is changed.
+  - Starts by itself on the first visit, can be skipped, replayable (whole or one chapter) from a Help button; "seen" is remembered on the account.
+  - Keyboard and screen-reader usable; loaded only when it runs.
+- Files touched: `teach/tour/` (new), `teach/` Help button, `staff_prefs` migration
+- Depends on: P-12, P-07, P-16 (the pages it points at)
+- Size: 2 agent-hours, Opus
+- Done when: a first-time teacher and parent each get it once; it follows them to another device; a test fails if any step points at a control that no longer exists; first-load size is unchanged.
+
+### P-51 Pilot reset when the game opens wider
+- Stage: S4 (before the game opens beyond the pilot)
+- Pilot: no, after the pilot (the up-front notice is pilot work: P-11, P-14, P-15, Q-22)
+- Covers: D80, D38
+- What changes:
+  - **(D80)** An owner-only, planned step, never automatic: back up, then reset pilot accounts' coins and bought items. The look carries over.
+  - **(D80, D38)** Pilot children get the Founding Snow Friend badge and the firework hat, the same as old device saves.
+- Files touched: `server/bin/`, `server/RUNBOOK.md`
+- Depends on: P-20, P-22, A-18, W-17
+- Size: 0.75 agent-hours, Opus; separate review
+- Done when: on a copy, the reset leaves looks, classes and answers, clears coins and items, grants badge and hat once, and the backup restores.
 
 ## Finding coverage table
 | ID | Goes to |
@@ -818,6 +893,7 @@ start accounts later: D9 puts quality before the date.
 ## Conflicts and choices
 | Topic | The two sides | Choice and reason |
 |---|---|---|
+| Since 12-23 | Lines below that conflict with D62-D96 are out of date | `00-DECISIONS.md` wins |
 | Teacher gift limits | PLAT-56: 500 a gift, 2,000 a day. DASH-13: 100 a gift, 200 a week, resets Monday, owner can edit. File 06: 50 a week | **D43:** 5/10/25/50, popup at 100, 200 a week fixed in code, resets Saturday night |
 | Old saves | PLAT-67: import items, goals and up to 3,000 coins. File 06: 400 coins and all items | **D38:** look only, plus badge and hat |
 | Santa | PLAT-56: 25 coins, 3 a day. ECO-01: 5 coins, 2 a day. File 06's 20-coin daily town cap | **D51:** 5 + 20, at most every 10 minutes. The town cap must exclude the bonus question or it would block the second visit; for the economy workstream to set |
@@ -861,9 +937,9 @@ point to `11-platform-accounts-backend.md` in this folder.
 
 ## Open questions for the owner
 1. Is the January class **your own class**, with you as its only teacher? The pilot slice assumes so. If a colleague runs it, P-16 joins the slice.
-2. May pilot children keep their coins and items when the game opens more widely? (Recommended: yes.)
-3. Student-to-student gifts start **off** until a teacher turns them on. OK? (D44 left this to confirm.)
-4. May you, as owner, open another teacher's class to help, read-only, with a reason, and with the teacher able to see that you did? (Recommended.)
+2. **Settled (D80): no, pilot accounts start fresh; they keep the look and get the badge and hat.**
+3. **Settled (D93): gifts start on; the teacher can turn them off.**
+4. **Settled (D80): yes, and you may change things; every visit and change is logged and shown to the teacher.**
 5. The family page leaves out the question grade level unless a teacher ticks it on, because it goes home with the child. OK?
 6. Who is the second owner of the Google sign-in project, in case you lose access?
 

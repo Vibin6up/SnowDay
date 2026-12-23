@@ -1,0 +1,76 @@
+--- repo/server/src/Sync/Apply.php	2026-12-23 01:58:03.656955113 -0500
++++ faultcopy/server/src/Sync/Apply.php	2026-12-23 02:10:40.129910642 -0500
+@@ -639,6 +639,34 @@
+ 
+     // ------------------------------------------------------------------ after: one statement of many rows for each table
+ 
++
++    /** REVIEW ONLY (not in the branch): die, throw or stall at a named step, as the file SD_FAULT_FILE says: "<kill|throw|pdo1062|pdo1213|sleep> <step> [count]". */
++    public static function fault(string $step): void
++    {
++        $f = getenv('SD_FAULT_FILE');
++        if (!$f || !is_file($f)) { return; }
++        $fh = fopen($f, 'c+'); flock($fh, LOCK_EX);
++        $parts = explode(' ', trim((string) stream_get_contents($fh)));
++        if (count($parts) < 2 || $parts[1] !== $step || (int) ($parts[2] ?? 1) <= 0) { flock($fh, LOCK_UN); fclose($fh); return; }
++        $parts[2] = (int) ($parts[2] ?? 1) - 1;
++        ftruncate($fh, 0); rewind($fh); fwrite($fh, implode(' ', $parts)); fflush($fh); flock($fh, LOCK_UN); fclose($fh);
++        match ($parts[0]) {
++            'kill' => posix_kill(getmypid(), 9),
++            'throw' => throw new \RuntimeException('injected'),
++            'pdo1062' => throw self::pdo(1062, '23000'),
++            'pdo1213' => throw self::pdo(1213, '40001'),
++            'sleep' => sleep(8),
++            default => null,
++        };
++    }
++
++    private static function pdo(int $n, string $state): \PDOException
++    {
++        $e = new \PDOException('injected', 0);
++        $e->errorInfo = [$state, $n, 'injected'];
++        return $e;
++    }
++
+     private function write(): void
+     {
+         $db = $this->db;
+@@ -662,6 +690,7 @@
+             if ($done !== 1) {
+                 throw new \RuntimeException('The wallet changed under its own lock.');
+             }
++            self::fault('after:wallets');
+         }
+         if ($this->buys) {
+             // The item and the row that paid for it, in one statement (inventory.ledger_id).
+@@ -673,6 +702,7 @@
+         $this->insert('game_sessions', 'user_id, class_id, client_sid, game_id, started_at, local_day, duration_s, quit, score, right_first, total_q, coins', $r['game_sessions']);
+         $this->writeAnswers($r['answer_events'], $r['answer_details']);
+         $this->writeTotals();
++        self::fault('after:all');
+     }
+ 
+     private function writeAnswers(array $answers, array $details): void
+@@ -749,5 +779,6 @@
+         $one = '(' . self::marks(count($rows[0])) . ')';
+         $this->db->run("INSERT INTO $table ($columns) VALUES " . implode(', ', array_fill(0, count($rows), $one)) . ($onTwice === '' ? '' : " ON DUPLICATE KEY UPDATE $onTwice"),
+             array_merge(...array_map('array_values', $rows)));
++        self::fault("after:$table");
+     }
+ }
+--- repo/server/src/Sync/SyncCall.php	2026-12-23 01:58:03.657574612 -0500
++++ faultcopy/server/src/Sync/SyncCall.php	2026-12-23 02:10:40.130008814 -0500
+@@ -63,11 +63,13 @@
+         [$good, $results] = Events::read($events);
+         $apply = new Apply($app, $who, $nowMs, $nowMs - $sent);
+         self::applyAll($apply, $good, $results);
++        Apply::fault('after:commit');
+         ksort($results);
+         $now = Clock::sql($nowMs);
+         [$sectionReply] = Sections::apply($app->db, $userId, $sections, $now);
+         self::seen($app->db, $who, $apply->live, $build, $nowMs);
+ 
++        Apply::fault('after:sections');
+         $state = State::of($app, $who, $nowMs);
+         $config = Resolver::forStudent($app, $userId);
+         return [

@@ -91,6 +91,7 @@ six-year-old for one clear choice at a time. Drawing a kid costs a Chromebook 2 
   - Hair and Face tabs hide the hat on the preview; new kids start hatless.
   - Delivery: hands meet the handlebars (trace `delivery.js:733` first; cause unverified). Step stool at the bakery counter for small kids.
   - Skate idle leans forward; owl hovers at shoulder height; goggle strap hides under a hood.
+  - **(D83)** Headphones on poofs and big hair sit IN FRONT of the poofs, so neither is spoiled; move the poofs back slightly in the model if needed. The band never sinks into the hair.
 - Files touched: `js/core/kid.js`, `pets.js`, `ui.js`, `js/games/delivery.js`, `bakery.js`
 - Depends on: A-06; F-12 fixes stale thumbnails. A bridge only: the S3 set replaces it, so do not extend it.
 - Size: 7 h, Opus
@@ -211,10 +212,11 @@ six-year-old for one clear choice at a time. Drawing a kid costs a Chromebook 2 
 - Stage: S1
 - Covers: D58, D19, D21, CHAR-33, CHAR-25 (builds)
 - What changes: *review loop*
-  - New design sheets from scratch: turnarounds for grades 1 to 5, three builds, and a line-up of eight to ten varied starter kids that replace Boy / Girl.
+  - New design sheets from scratch: turnarounds for grades 1 to 5, one body build (D83), and a line-up of eight to ten varied starter kids that replace Boy / Girl.
   - Three clearly different directions for head, face and body shape are drawn and rendered in clay; the Fable reviewer picks one with written reasons.
   - Proportions (starting values): 3.0 / 3.25 / 3.55 / 4.05 / 4.45 heads tall; legs 38 / 41 / 44 / 48 / 51 % of height; arms long enough to reach handlebars and the top of the head; grades 4-5 with slightly wider shoulders.
   - Blockouts checked at 120 px behind the town camera, where kids are mostly seen.
+  - **(D83)** One body build for now; three builds are parked in `00-FUTURE-IDEAS.md`.
 - Files touched: `art/refs/characters/`, `art/kid/`
 - Depends on: A-07, A-08, A-10
 - Size: 12 h, Fable
@@ -326,6 +328,7 @@ six-year-old for one clear choice at a time. Drawing a kid costs a Chromebook 2 
 - What changes: *review loop*
   - The 15 hats redesigned: beanie, earmuffs, beanie with earmuffs, bear, cat ears, trapper, antlers, Santa, elf, top hat, crown, wizard, halo, ice crown, aurora crown; plus the founder hat.
   - Trapper with a thin cuff and wide flaps; Santa with a long swinging tip; bear with a thinner trim.
+  - **(D83)** Headphones and earmuff bands go in front of poofs and big hair; move the poofs back slightly in the models if needed.
 - Files touched: `art/hats/`
 - Depends on: A-20, A-21 (can overlap)
 - Size: 8 h, Opus with Fable review
@@ -454,7 +457,7 @@ six-year-old for one clear choice at a time. Drawing a kid costs a Chromebook 2 
 - What changes: *review loop*
   - Penguin, bunny, cat, dog, cardinal, snowman, polar cub, fox, owl, reindeer, husky and yeti on two shared skeletons; all 43 colour variants.
   - Clips each: idle, move, sit, sleep, cheer, look at kid, three tricks, one helper action. Flyers hover by the child's shoulder.
-  - Collars by colour instead of "boy / girl". Pets never look hungry, sick or lonely.
+  - Collars are a colour choice, not "boy / girl" (D83). Pets never look hungry, sick or lonely.
 - Files touched: `art/pets/`, `packages/avatar/pets`
 - Depends on: A-08; W-22 (tricks and jobs)
 - Size: 14 h, Opus with Fable review; Fable builds fox and dog first
@@ -483,6 +486,7 @@ six-year-old for one clear choice at a time. Drawing a kid costs a Chromebook 2 
   - "PLAY!" shows within 25 m; beyond it, a floating icon.
   - Plaza: hero tree whose lights can grow (W-32, M-33), fire ring, benches, stalls, snowflake paving.
   - Lamps, signs, fences and the rest of about 60 props, instanced. Roofs with thick snow and icicles.
+  - **(D74, D78)** Positions come from the town layout file (W-38): one set of landmarks, props, district names and lamp colours serves all three layouts. The cocoa stand is on its own street, off the plaza.
 - Files touched: `art/props/`, `art/buildings/entrances/`
 - Depends on: A-11, A-13, F-22, W-13 (positions)
 - Size: 14 h, Opus; Fable for the nine landmarks
@@ -520,7 +524,9 @@ six-year-old for one clear choice at a time. Drawing a kid costs a Chromebook 2 
   - Every home item redesigned to read from the road: doors, wreaths, lights on sagging wires, icicles, lanterns, mats, mailboxes, all yard pieces. Mailbox moves 1.5 units outward; Frosty can be swapped.
   - Near, street and far versions of each decoration for M-07.
   - Ten lots with fence, path and hedges; body and default colour vary, so neighbours never match. Friendly empty lots. Streets differ by door colours, tree mix and lamps.
-  - A small music box on the porch; notes float **only while a child stands on that porch** (D52).
+  - A small music box on the porch; the tune plays only on the porch (D52); the notes are visible from the road (D82).
+  - **(D74)** Ten lots in each of the three layouts, placed from W-38's layout file.
+  - **(D82)** A house with a tune shows small floating music notes visible from the road.
 - Files touched: `art/buildings/homes/`, `art/buildings/street/`, `art/props/porch/`
 - Depends on: A-08, A-11, M-03, M-07, W-18, W-19
 - Size: 18 h, Opus with Fable review
@@ -534,6 +540,7 @@ six-year-old for one clear choice at a time. Drawing a kid costs a Chromebook 2 
   - Add-on pieces on shared sockets, because steps can be earned out of order (W-21). Plot size never changes; ramps stay at every step.
   - Each step changes the outline or the light at street distance.
   - Front-door screen: six pictures of **the child's own** house, about 200 px each, all visible at 1366 wide, with price or badge goal and progress bar. A short building moment.
+  - **(D92)** Also: the fence-becomes-snow-fort-walls look on the Snow Castle step. The family of special roofs and the big themes are A-57.
 - Files touched: `art/buildings/homes/steps/`, `packages/ui/screens/houseladder`
 - Depends on: A-37, W-21, W-30, G-13 (prices)
 - Size: 14 h, Fable for designs, Opus to build
@@ -704,6 +711,20 @@ six-year-old for one clear choice at a time. Drawing a kid costs a Chromebook 2 
 - Done when: nothing scores under 4 of 5, all picture tests and budgets pass, and no old file is used.
 
 ---
+### A-57 Special roofs, snow-fort walls and big house themes: art
+- Stage: S3 (Blender rebuild)
+- Pilot: no, after the pilot
+- Covers: D92, D96
+- What changes: *review loop*
+  - **(D92)** A small family of special roofs, and snow-fort walls that replace the yard fence.
+  - **(D96)** Themes: Gingerbread house, Ice palace, Log cabin lodge, Snow fort castle, Toy workshop, Northern lights observatory, Treehouse in a giant pine, Aquarium house, Cat house with lots of cats, Dog house with lots of dogs. One or two more (candidates: rocket house, giant snow-globe house, music-box house) only if the owner picks them.
+  - Each is animated or has a light show, is fun, and leaves every decoration socket, yard item and light visible on all house bodies.
+  - Near, street and far versions; calm and reduced-motion settings still the animation.
+- Files touched: `art/buildings/homes/themes/`, `art/buildings/homes/steps/`
+- Depends on: A-08, A-37, A-38
+- Size: 40 h, Opus with Fable design and review
+- Done when: accepted by the review loop; each theme reads from the road by day and night with a fully decorated yard, and ten themed houses stay inside M-07's budget.
+
 ## Stage S5: neighborhoods
 
 ### A-52 Neighborhood screens
