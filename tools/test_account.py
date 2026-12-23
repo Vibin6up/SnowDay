@@ -142,9 +142,14 @@ class Page(shot.Browser):
         js = f"{FIND}({json.dumps(t)})"
         if not self.wait(f"{js}&&!{js}.disabled", 15, f"a button “{t}”"): raise RuntimeError(f"no button “{t}”")
         self.wait_for("[].every.call(document.querySelectorAll('.acct-card,.title-card'),c=>c.getAnimations().every(a=>a.playState==='finished'))", 5)   # a card that still slides in would be missed
-        self.ev(js + ".scrollIntoView({block:'nearest'})")
-        x, y = self.ev(f"(function(){{var r={js}.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}})()")
-        self.click(x, y); time.sleep(.2)
+        for _ in range(4):      # on a busy computer the page may still move between the measuring and the click: only a click that missed the button is repeated
+            self.ev("if(!window.__hears){window.__hears=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button,a,label');if(b)window.__hit=(b.getAttribute('aria-label')||b.textContent||'').replace(/\\s+/g,' ').trim()},true)};window.__hit='';0")
+            self.ev(js + ".scrollIntoView({block:'nearest'})")
+            x, y = self.ev(f"(function(){{var r={js}.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}})()")
+            self.click(x, y); time.sleep(.2)
+            hit = self.ev("window.__hit")
+            if hit is None or hit.startswith(t) or not self.ev(f"!!{js}"): break      # None: the click went to another page
+            print(f"      the click meant for “{t}” missed (it met “{hit}”): once more", flush=True)
     def tap_code(self, code):
         for c in code.replace("-", ""): self.press(c)
     def test_sign_in(self, who):
