@@ -184,9 +184,9 @@ def card_():
         check(not bad, f"{len(bad)} skills: {bad[:8]}"); quiet(b, "card")
     # a game whose questions have a second try: wrong, then right, all in the workspace, pays the second-try coin once
     s = seed(1, "both"); s["players"][0]["qs"] = {"math": code("math:K"), "ela": code("ela:K")}
-    with browser(s=s) as b:
-        enter(b); need(b, "SD.Q.byId.m0_count", 20, "the picture questions"); b.ev("SD.App.startGame('snowball');window.__c=SD.save.player.coins;0")
-        need(b, "SD.Q.isOpen()&&__q.q&&__q.q.pics&&document.querySelectorAll('#qAnswers .ans').length===3", 60, "the first card"); open_ws(b); coins = []
+    with browser(s=s, clock=True) as b:
+        enter(b); need(b, "SD.Q.byId.m0_count", 20, "the picture questions"); b.ev("window.__botOff=true;window.__turbo=true;SD.App.startGame('snowball');window.__c=SD.save.player.coins;0")
+        need(b, "SD.Q.isOpen()&&__q.q&&__q.q.pics&&document.querySelectorAll('#qAnswers .ans').length===3&&!$i('qAnswers').classList.contains('wait')", 60, "the first card"); b.ev("window.__turbo=false;0"); time.sleep(0.4); open_ws(b); coins = []
         for ok in (False, True):
             for _ in range(3):
                 if b.ev("!$i('qCard').classList.contains('need-tap')"): break
