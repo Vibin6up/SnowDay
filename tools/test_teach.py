@@ -55,6 +55,7 @@ def person(who, name, role="student", approval=None):
     sql(f"""INSERT INTO users (public_id, google_sub, role, role_source, approval, email, email_domain, display_name, created_at) VALUES
         (LEFT(MD5('{who}'), 12), 'seed-p12-{who}', '{role}', '{'question' if adult else 'domain'}', '{approval or ('pending' if adult else 'none')}',
          {f"'{who}@school.example'" if adult else 'NULL'}, 'school.example', '{name}', UTC_TIMESTAMP());""")
+    if adult: no_tour()
 
 def no_tour():
     """The guided tour opens by itself on an adult's first visit (tools/test_tour.py). Here everybody has seen it."""

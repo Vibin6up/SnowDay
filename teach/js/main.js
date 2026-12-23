@@ -24,9 +24,9 @@ async function boot() {
   } catch (e) { set({ screen: "lost", lost: e }); }
 }
 
-/** The guided tour opens by itself on an adult's first visit. It is marked as shown before it opens, so it can never come back by itself; without that mark it waits for the next visit. */
+/** An adult's first visit opens the tour. Marked as shown first, so that it can never come back by itself. */
 async function firstVisit(id) {
-  try { if (!(await api.tour("GET")).offered && (await api.tour("PUT", {})).offered && S.me && S.me.user.id === id) location.assign("?tour=start"); } catch { /* another time */ }
+  try { if (!(await api.tour("GET")).offered && (await api.tour("PUT", {})) && S.me?.user.id === id) location.assign("?tour=start"); } catch { /* next visit */ }
 }
 
 function App() {
