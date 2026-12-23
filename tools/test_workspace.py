@@ -103,7 +103,7 @@ def open_ws(b, kind="mouse"):
 
 def games():
     print("\nthe nine games", flush=True); asked.clear()
-    with browser(clock=True) as b:
+    with browser(s=seed(cocoaBuild=False), clock=True) as b:       # orders to build by hand: see tasks
         enter(b); check(not any("workspace" in p for p in asked), "the workspace is fetched before it is wanted")
         for i, g in enumerate(WORLD + CARD):
             for ok in (True, False):
