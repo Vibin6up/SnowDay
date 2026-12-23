@@ -65,9 +65,10 @@ def promise():
     print("- a class deleted on the web page stays deleted after a restore", flush=True)
     home = f"{HOME}/{TWO}"
     room, public = sql(TWO, "SELECT id, public_id FROM classes WHERE name = 'Icicle Room'").split("\t")
-    kid = "7730001"
+    kid, empty = "7730001", "7730002"
     sql(TWO, f"""INSERT INTO users (id, public_id, auth_type, role, role_source, display_name, created_at) VALUES ({kid}, 'pictureskid2', 'roster', 'student', 'roster', 'Pebble Q.', '2026-12-01 08:00:00');
         INSERT INTO enrollments (class_id, user_id, status, joined_at) VALUES ({room}, {kid}, 'active', '2026-12-01 08:00:00');
+        INSERT INTO users (id, public_id, google_sub, role, role_source, display_name, created_at) VALUES ({empty}, 'emptyplayer2', 'gate-empty-2', 'student', 'domain', 'Frosty Fox', '2026-12-01 08:00:00');
         DELETE FROM app_kv WHERE k = 'flag.maintenance';
         REPLACE INTO app_kv VALUES ('flag.accounts_mode', 'optional', '2026-12-01 08:00:00');""")
     t = Web(TWO, "seed-teacher-1")
@@ -77,6 +78,7 @@ def promise():
     ok(r.returncode == 0 and "/backups/" in file, "a backup of that day", r.stderr)
     os.makedirs(f"{home}/exports", exist_ok=True)
     open(f"{home}/exports/student-pictureskid2-1.json", "w").close()
+    ok(Web(TWO, "seed-owner").call("POST", "/owner/users/emptyplayer2/remove-empty", {}) == (200, {"removed": True}), "the owner removes an empty Google player (Auth/EmptyPlayer.php)")
     a = t.call("POST", f"/teacher/classes/{public}/archive", {})[0]
     b = t.call("DELETE", f"/teacher/classes/{public}", {"confirm": "Icicle Room"})
     ok(a == 200 and b == (202, {"deleted": True, "finished": True}), "the teacher archives and deletes the class on the web page", (a, b))
@@ -90,8 +92,8 @@ def promise():
     w = Watch(TWO); w.start()
     r = sh(TWO, "restore.sh", file, "snowday_local", "--yes")
     w.stop = True; w.join()
-    ok(r.returncode == 0 and "2 deleted before and back again" in r.stdout, "the backup is put back, and the script itself deletes both again", r.stdout + r.stderr)
-    ok(sql(TWO, f"SELECT (SELECT COUNT(*) FROM users WHERE id = {kid}) + (SELECT COUNT(*) FROM classes WHERE id = {room})") == "0", "neither the child nor the class is there")
+    ok(r.returncode == 0 and "3 deleted before and back again" in r.stdout, "the backup is put back, and the script itself deletes all three again", r.stdout + r.stderr)
+    ok(sql(TWO, f"SELECT (SELECT COUNT(*) FROM users WHERE id IN ({kid}, {empty})) + (SELECT COUNT(*) FROM classes WHERE id = {room})") == "0", "neither the child, the empty player nor the class is there")
     ok(w.shut > 20 and not w.open, f"asked {w.shut} times from the first closed moment on: the site never opened again", w.open[:3])
     ok(w.web.call("GET", "/bootstrap")[1].get("error", {}).get("code") == "maintenance" and "flags.php maintenance off" in r.stdout, "it is still in maintenance afterwards, and the last line says how to end that", r.stdout)
     ok(kept() == had + 1, "what was there before the restore is kept beside it")
@@ -118,7 +120,7 @@ def promise():
             r = sh(TWO, "restore.sh", of, "snowday_local", "--yes", typed=typed, SNOWDAY_CONFIG=f"{live}/config.php")
             ok(r.returncode == 1 and "THIS IS THE LIVE DATABASE" in r.stdout and "Nothing was changed" in r.stderr and sql(TWO, "SELECT COUNT(*) FROM audit_log") == was, f"typed {typed.strip()!r}: refused", r.stdout + r.stderr)
         r = sh(TWO, "restore.sh", of, "snowday_local", "--yes", typed="snowday_local\n", SNOWDAY_CONFIG=f"{live}/config.php")
-        ok(r.returncode == 0 and "2 deleted before" in r.stdout, "the whole name typed: done", r.stdout + r.stderr)
+        ok(r.returncode == 0 and "3 deleted before" in r.stdout, "the whole name typed: done", r.stdout + r.stderr)
         r = sh(TWO, "restore.sh", of, "snowday_other", "--yes", SNOWDAY_CONFIG=f"{live}/config.php")
         ok(r.returncode == 1 and "is snowday_local, not snowday_other" in r.stderr, "another database's name is refused", r.stderr)
     finally: shutil.rmtree(live, ignore_errors=True)
