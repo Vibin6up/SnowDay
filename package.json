@@ -1,0 +1,15 @@
+{
+  "name": "snow-day",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Checks and tests for Snow Day. The game itself needs no build step and no packages.",
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "verify": "node tests/verify.mjs",
+    "check": "node tests/verify.mjs check",
+    "test": "node tests/verify.mjs test",
+    "smoke": "python3 tools/smoke.py",
+    "build": "python3 tools/make_web.py"
+  }
+}

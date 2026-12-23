@@ -27,33 +27,37 @@ final class Names
 
     /** Letters that are a plain one with something on it, or that look like one (Cyrillic, Greek). For finding rude words only. */
     private const LOOKS_LIKE = [
-        'a' => 'àáâãäåāăąǎǟǡǻȁȃȧαаḁạảấầẩẫậắằẳẵặⱥ',
-        'b' => 'ƀьḃḅḇ',
-        'c' => 'çćĉċčȼϲсḉ',
-        'd' => 'ðďđɖԁḋḍḏḑḓ',
-        'e' => 'èéêëēĕėęěǝȅȇȩɇəεеєḕḗḙḛḝẹẻẽếềểễệ',
-        'f' => 'ƒғḟ',
-        'g' => 'ĝğġģǥǧǵԍḡ',
-        'h' => 'ĥħȟһḣḥḧḩḫẖ',
-        'i' => 'ìíîïĩīĭįıǐȉȋιіїḭḯỉị',
-        'j' => 'ĵǰј',
-        'k' => 'ķƙǩκкḱḳḵ',
-        'l' => 'ĺļľŀłƚӏḷḹḻḽ',
-        'm' => 'мḿṁṃ',
-        'n' => 'ñńņňŋǹηпṅṇṉṋ',
-        'o' => 'òóôõöøōŏőơǒǫǭȍȏȫȭȯȱοσоṍṏṑṓọỏốồổỗộớờởỡợ',
-        'p' => 'ƥρрṕṗ',
-        'q' => 'ԛ',
-        'r' => 'ŕŗřȑȓɍṙṛṝṟ',
-        's' => 'śŝşšſșѕṡṣṥṧṩ',
-        't' => 'ţťŧțτтṫṭṯṱẗ',
-        'u' => 'ùúûüũūŭůűųưǔǖǘǚǜȕȗʉυṳṵṷṹṻụủứừửữự',
-        'v' => 'νѵṽṿ',
-        'w' => 'ŵωԝẁẃẅẇẉẘ',
-        'x' => 'χхẋẍ',
-        'y' => 'ýÿŷƴȳγуүẏẙỳỵỷỹ',
-        'z' => 'źżžƶẑẓẕ',
+        'a' => 'àáâãäåæāăąǎǟǡǻȁȃȧʌαаѧӑӓӕḁạảấầẩẫậắằẳẵặⱥǽǣά',
+        'b' => 'ƀƃƅɓβбвьѣḃḅḇ',
+        'c' => 'çćĉċčƈȼɔͼϲсḉҫҁ',
+        'd' => 'ðďđƌƍȡɖɗԁḋḍḏḑḓẟԃ',
+        'e' => 'èéêëēĕėęěǝȅȇȩɇəɛεеѐёєҽӗәӛḕḗḙḛḝẹẻẽếềểễệέԑ',
+        'f' => 'ƒϝғḟẝӻ',
+        'g' => 'ĝğġģǥǧǵɠԍḡ',
+        'h' => 'ĥħȟнђћңһӈӊԋԧḣḥḧḩḫẖⱨ',
+        'i' => 'ìíîïĩīĭįıǀǐȉȋɨɩΐίιϊіїḭḯỉị',
+        'j' => 'ĵǰȷɉϳј',
+        'k' => 'ķĸƙǩκϰкқҝҟҡӄԟḱḳḵ',
+        'l' => 'ĺļľŀłƚȴӏḷḹḻḽⱡ',
+        'm' => 'мӎḿṁṃ',
+        'n' => 'ñńņňŋƞǹȵɲήηπпҥԥṅṇṉṋ',
+        'o' => 'òóôõöøōŏőœơǒǫǭȍȏȫȭȯȱɵοσόоӧөṍṏṑṓọỏốồổỗộớờởỡợǿ',
+        'p' => 'þƥƿρрҏᵽṕṗ',
+        'q' => 'ɋԛ',
+        'r' => 'ŕŗřȑȓɍʀгяґṙṛṝṟѓӷ',
+        's' => 'śŝşšſșȿʂςѕṡṣṥṧṩẛẜƨƽ',
+        't' => 'ţťŧƫƭțȶʈτтҭṫṭṯṱẗⱦԏ',
+        'u' => 'ùúûüũūŭůűųưǔǖǘǚǜȕȗɯʉʋΰμυϋύцџṳṵṷṹṻụủứừửữựʊ',
+        'v' => 'νѵѷṽṿỽ',
+        'w' => 'ŵωώшщѡԝẁẃẅẇẉẘ',
+        'x' => 'χхҳӽӿẋẍ',
+        'y' => 'ýÿŷƴȳɏʏγучўүұӯӱӳẏẙỳỵỷỹỿҹ',
+        'z' => 'źżžƶȥɀʐζẑẓẕ',
+        'ss' => 'ß',
     ];
+
+    /** Small letters that look like another one as a capital: Η, Ν, Υ. */
+    private const CAPITALS = ['η' => 'h', 'ή' => 'h', 'ν' => 'n', 'υ' => 'y', 'ύ' => 'y'];
 
     /** One alphabet for the whole name: a mixed one is how look-alike letters are smuggled in. Latin without phonetic signs. */
     private const ALPHABETS = ['A-Za-zÀ-ÖØ-öø-ɏəḀ-ỿ', '\p{Cyrillic}', '\p{Greek}', '\p{Arabic}', '\p{Hebrew}', '\p{Armenian}', '\p{Georgian}',
@@ -148,17 +152,17 @@ final class Names
                 $plainOf += array_fill_keys(mb_str_split($others), $letter);
             }
         }
-        $plain = strtr((string) preg_replace('/\p{M}+/u', '', mb_strtolower($text)), $plainOf);
-        foreach (preg_split('/[^\p{L}]+/u', $plain) ?: [] as $word) {
-            if (in_array($word, self::BAD_WORDS, true)) {
+        $small = (string) preg_replace('/\p{M}+/u', '', mb_strtolower($text));
+        foreach ([$plainOf, self::CAPITALS + $plainOf] as $letters) {
+            $plain = strtr($small, $letters);
+            if (array_intersect(preg_split('/[^\p{L}]+/u', $plain) ?: [], self::BAD_WORDS)) {
                 return true;
             }
-        }
-        $joined = (string) preg_replace('/[^\p{L}]+/u', '', $plain);
-        foreach (self::BAD_PARTS as $part) {
-            $loose = implode('+', str_split($part)) . '+';
-            if (preg_match("/$loose/u", $joined)) {
-                return true;
+            $joined = (string) preg_replace('/[^\p{L}]+/u', '', $plain);
+            foreach (self::BAD_PARTS as $part) {
+                if (preg_match('/' . implode('+', str_split($part)) . '+/u', $joined)) {
+                    return true;
+                }
             }
         }
         return false;

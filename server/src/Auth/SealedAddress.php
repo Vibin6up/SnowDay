@@ -13,6 +13,7 @@ use SnowDay\Core\PrivateConfig;
 final class SealedAddress
 {
     public const COOKIE = 'sd_mail';
+    public const PATH = '/api/v1/auth';
     public const LIFE_S = 900;
     private const CIPHER = 'aes-256-gcm';
 

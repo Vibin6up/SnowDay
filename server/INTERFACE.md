@@ -90,7 +90,7 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `email_unverified` | 403 | Google has not checked the address |
 | `account_suspended`, `account_closed` | 403 | Paused by the owner; deleted and not yet removed |
 | `domain_blocked` | 403 | This school, or this new player, is not let in. Offer guest play |
-| `slow_down` | 429 | From one network in 10 minutes: more than 600 good sign-ins, or more than 60 broken ones. Each counter refuses only its own kind |
+| `slow_down` | 429 | From one network in 10 minutes: more than 600 good sign-ins, or more than 60 broken ones. Each counter refuses only its own kind. **For the sign-in screen (P-11):** while somebody on the network floods it, a child's own failed try also gets this, with a long `retry_after`. Do not show the wait or lock the button: a good sign-in still works, so let the child try again at once with a new nonce and a fresh token |
 
 ### Who becomes what (first match counts)
 Known Google id: that account. Then, for a new one: `owner_email` of the private config: the owner, pinned from then on to that
@@ -105,7 +105,7 @@ pilot needs one `domain_rules` row for the school before the first child signs i
 
 **Email addresses.** An adult's is kept in `users.email`, so that the owner knows whom he approves, and follows a change at Google. A student's
 is never written down: only a keyed fingerprint and the domain. While the role question is open the address is in no table either; the
-browser carries it encrypted in the cookie `sd_mail` for 15 minutes.
+browser carries it encrypted in the cookie `__Secure-sd_mail` (`Path=/api/v1/auth`; `sd_mail` on a local copy) for 15 minutes.
 
 ### Sessions
 | Who | Without use | At most |
