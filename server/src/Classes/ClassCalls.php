@@ -286,7 +286,7 @@ final class ClassCalls
                 && self::className($room) !== null ? $room : $f->problem('room_number', 'Use up to 8 letters and numbers, such as 12 or B-204, and no rude words.'));
         }
         if (array_key_exists('tz', $sent)) {
-            $out['tz'] = in_array($sent['tz'], timezone_identifiers_list(), true) ? $sent['tz'] : $f->problem('tz', 'Pick a time zone from the list.');
+            $out['tz'] = ZoneNames::tidy($sent['tz']) ?? $f->problem('tz', 'Pick a time zone from the list.');
         }
         foreach (['max_students' => [1, Enrollments::seatCap($call->app->config)]] + self::SIMPLE as $name => $allowed) {
             if (array_key_exists($name, $sent)) {

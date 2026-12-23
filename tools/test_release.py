@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""The release tools, start to finish, on this PC: build two releases from tags, put them on a make-believe host, switch, go
+back, break an upload, and ask the site for its headers. No network, no real host. Needs git, php, unzip; about a minute.
+
+Usage:  python3 tools/test_release.py              everything but the browser
+        python3 tools/test_release.py --browser    also open the game and /teach/ from the make-believe host in Chrome
+Exit code 1 when a check fails. The host is played by tools/release/apache_sim.py (read there what that proves)."""
+import gzip, http.client, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools", "release")); sys.path.insert(0, os.path.join(ROOT, "tools"))
+import apache_sim
+
+A, B = "v2027.01.1", "v2027.01.2"
+bad = []
+def ok(yes, what, more=""):
+    print(("ok    " if yes else "FAIL  ") + what + (f"\n        {str(more).strip()[-1500:]}" if more and not yes else ""), flush=True)
+    if not yes: bad.append(what)
+    return yes
+
+def run(*cmd, cwd=None, env=None, text=None):
+    r = subprocess.run(cmd, cwd=cwd, env={**os.environ, **(env or {})}, input=text, capture_output=True, text=True)
+    return r.returncode, r.stdout + r.stderr
+
+def get(site, path, gz=True, method="GET", **headers):
+    u = urllib.parse.urlsplit(site.url); c = http.client.HTTPConnection(u.hostname, u.port, timeout=30)
+    c.request(method, path, headers={"Accept-Encoding": "gzip" if gz else "identity", **{k.replace("_", "-"): v for k, v in headers.items()}})
+    r = c.getresponse(); body = r.read(); h = {}
+    for k, v in r.getheaders(): h.setdefault(k.lower(), []).append(v)
+    c.close(); return r.status, h, body
+
+def build_of(site):
+    s, h, b = get(site, "/", gz=False); m = re.search(rb'snowday-build" content="([^"]+)"', b)
+    return m[1].decode() if s == 200 and m else f"answer {s}"
+
+def main(tmp):
+    # ---------- a copy of the project with two tagged versions. The files as they are now, committed or not. ----------
+    repo = os.path.join(tmp, "repo"); os.makedirs(repo)
+    names = subprocess.run(["git", "-C", ROOT, "ls-files", "-co", "--exclude-standard", "-z"], capture_output=True, check=True).stdout.decode().split("\0")
+    for f in names:
+        if f and not f.startswith(("RnD/", "shots/", "docs/history/")) and os.path.isfile(os.path.join(ROOT, f)):
+            os.makedirs(os.path.dirname(os.path.join(repo, f)), exist_ok=True); shutil.copy2(os.path.join(ROOT, f), os.path.join(repo, f))
+    def git(*a):
+        code, out = run("git", *a, cwd=repo, env={"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.test", "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.test"})
+        if code: raise RuntimeError(out)
+        return out
+    git("init", "-q"); git("add", "-A", "-f"); git("commit", "-qm", "one")
+    maker = [sys.executable, os.path.join(repo, "tools/release/release.py")]
+    code, out = run(*maker); ok(code != 0 and "no version tag" in out, "no release from a commit without a tag", out)
+    git("tag", A)
+    with open(os.path.join(repo, "js/stray.js"), "w") as fh: fh.write("//\n")
+    code, out = run(*maker); ok(code != 0 and "not committed" in out, "no release while a file is not committed", out)
+    os.remove(os.path.join(repo, "js/stray.js"))
+    with open(os.path.join(repo, "js/stray.log"), "w") as fh: fh.write("ignored by git\n")
+    code, out = run(*maker); ok(code == 0, f"release {A} is made from its clean tag", out)
+    rel = lambda n: os.path.join(repo, "dist/release", n)
+    sums = open(os.path.join(rel(A), "SHA256SUMS")).read(); run(*maker)
+    ok(open(os.path.join(rel(A), "SHA256SUMS")).read() == sums, "making it again gives exactly the same files")
+    with open(os.path.join(repo, "js/main.js"), "a") as fh: fh.write("\n/* version two */\n")
+    with open(os.path.join(repo, "server/src/autoload.php"), "a") as fh: fh.write("header('X-Test-Server: two');\n")
+    git("commit", "-qam", "two"); git("tag", B)
+    code, out = run(*maker); ok(code == 0, f"release {B} is made", out)
+    code, out = run(*maker, "--practice", "--packed-models"); ok(code == 0 and "release p-" in out, "a practice release needs no tag", out)
+    P = re.search(r"release (p-\w+)", out)[1]
+
+    # ---------- the make-believe host ----------
+    home = os.path.join(tmp, "home"); app = os.path.join(home, "domains/example.test"); web = os.path.join(app, "public_html/game")
+    os.makedirs(web); os.makedirs(os.path.join(home, "snowday-private")); os.makedirs(os.path.join(app, "snowday-private"))
+    conf = os.path.join(home, "snowday-private/release.conf")
+    with open(conf, "w") as fh: fh.write(f"WEB={web}\nAPP={app}\n")
+    private = os.path.join(app, "snowday-private/config.php")
+    # no database answers here: the server's own "short break" reply still carries its headers
+    with open(private, "w") as fh:
+        fh.write("<?php return ['env' => 'local', 'db' => ['dsn' => 'mysql:host=127.0.0.1;port=1;dbname=none', 'user' => 'nobody', 'password' => 'placeholder'],"
+                 + "".join(f"'{k}' => str_repeat('x', 40)," for k in ("email_pepper", "ip_pepper", "csrf_key")) + "];\n")
+    before = open(private).read()
+    with open(os.path.join(web, ".htaccess"), "w") as fh: fh.write("# the panel's own line\nOptions -Indexes")   # no line end, as some panels leave it
+    env = {"HOME": home, "SNOWDAY_RELEASE_CONF": "", "SNOWDAY_CONFIG": ""}; env["SNOWDAY_RELEASE_CONF"] = conf
+    def upload(n):
+        to = os.path.join(home, "snowday-uploads", n); shutil.rmtree(to, ignore_errors=True); shutil.copytree(rel(n), to); return to
+    def switch(n, what): return run("sh", os.path.join(home, "snowday-uploads", n, "switch.sh"), what, env=env)
+    checker = os.path.join(repo, "tools/release/check_site.py")
+    def check(site, n, *more): return run(sys.executable, checker, site.url, "--release", rel(n), "--no-api", *more)
+
+    upload(A)
+    with apache_sim.Site(web, home, env={"SNOWDAY_CONFIG": ""}) as site:
+        code, out = switch(A, "live"); ok(code != 0 and "Nothing has changed" in out, "a release that is not installed cannot go live", out)
+        code, out = switch(A, "install"); ok(code == 0, "install the first release", out)
+        ok(get(site, "/")[0] == 403, "installing shows visitors nothing")
+        code, out = check(site, A, "--preview"); ok(code == 0, "check_site --preview passes before the switch", out)
+        code, out = switch(A, "live"); ok(code == 0 and build_of(site) == A, "the first release is live", out)
+        ok(open(os.path.join(web, ".htaccess")).read().startswith("# the panel's own line\nOptions -Indexes\n"), "the panel's own lines are kept")
+        code, out = check(site, A); ok(code == 0 and "note" not in out, "check_site passes on the live site", out)
+
+        # ---------- headers, looked at here too, not only through check_site ----------
+        s, h, _ = get(site, "/"); ok(h["cache-control"] == ["no-cache"] and "content-security-policy-report-only" in h and "content-security-policy" not in h, "game page: no-cache, policy only reports", h)
+        s, h, b = get(site, f"/js/main.js?v={A}"); ok(h["cache-control"] == ["public, max-age=31536000, immutable"] and h.get("content-encoding") == ["gzip"], "script: a year, compressed", h)
+        s2, h2, b2 = get(site, f"/js/main.js?v={A}", If_None_Match=h["etag"][0]); ok(s2 == 304 and not b2, "asking again gives 304")
+        s, h, b = get(site, "/assets/models/hero_cottage.glb"); ok(h.get("content-encoding") == ["gzip"] and gzip.decompress(b)[:4] == b"glTF" and len(b) < 200000, "model: compressed", h)
+        s, h, _ = get(site, "/teach/js/main.js"); ok(h["cache-control"] == ["no-cache"] and len(h["content-security-policy"]) == 1 and "content-security-policy-report-only" not in h, "teach: its own headers win", h)
+        s, h, _ = get(site, "/teach/owner/"); ok(s == 200 and h["cache-control"] == ["no-cache"], "the owner page opens", s)
+        s, h, _ = get(site, "/legal/privacy.html"); ok(s == 200 and "x-frame-options" in h, "the privacy page opens with safe headers", s)
+        s, h, b = get(site, "/api/v1/health"); ok(set(h["cache-control"]) == {"no-store"} and set(h["content-security-policy"]) == {"default-src 'none'; frame-ancestors 'none'"} and b[:1] == b"{", "server replies keep their own headers", (s, h, b[:200]))
+        ok("x-test-server" not in h, "the first release runs its own server code")
+        for path, want in (("/releases/", 403), (f"/releases/{A}/api/v1/health", 404), (f"/%72eleases/{A}/api/v1/health", 404), ("/.git/config", 403), ("/.htaccess", 403), ("/js/", 403), ("/js/nothing.js", 404)):
+            s, h, _ = get(site, path); ok(s == want and "immutable" not in str(h.get("cache-control")), f"{path.replace(A, '<release>')} answers {want}", (s, h))
+
+        # ---------- broken uploads ----------
+        up = upload(B); z = os.path.join(up, "1-site.zip")
+        with open(z, "r+b") as fh: fh.truncate(os.path.getsize(z) // 2)
+        code, out = switch(B, "install"); ok(code != 0 and "Nothing has changed" in out and build_of(site) == A, "half an upload is refused, the site stays", out)
+        ok(sorted(os.listdir(os.path.join(web, "releases"))) == [A], "and leaves nothing behind", os.listdir(os.path.join(web, "releases")))
+        up = upload(B); code, out = switch(B, "install"); ok(code == 0 and build_of(site) == A, "the second release is installed, the first still live", out)
+        lost = os.path.join(web, "releases", B, "js/core/town.js"); keep = open(lost, "rb").read(); os.remove(lost)
+        code, out = switch(B, "live"); ok(code != 0 and build_of(site) == A, "a release that lost a file cannot go live", out)
+        code, out = check(site, B, "--preview"); ok(code != 0 and "town.js" in out, "check_site --preview finds the missing file", out)
+        with open(lost, "wb") as fh: fh.write(keep[:-1])
+        code, out = switch(B, "live"); ok(code != 0 and build_of(site) == A, "nor one with a cut-off file", out)
+        with open(lost, "wb") as fh: fh.write(keep)
+
+        # ---------- switching while visitors come in: every answer is one release or the other ----------
+        seen, stop_it = [], threading.Event()
+        def visitor():
+            while not stop_it.is_set(): seen.append(build_of(site))
+        crowd = [threading.Thread(target=visitor) for _ in range(4)]
+        for t in crowd: t.start()
+        time.sleep(0.3); outs = []
+        for what in ("live", "back", "live", "back", "live"): outs.append(switch(B, what)); time.sleep(0.1)
+        stop_it.set(); [t.join() for t in crowd]
+        ok(all(c == 0 for c, _ in outs) and set(seen) == {A, B}, f"five switches under {len(seen)} visits: always one whole release", (outs, set(seen)))
+        ok(build_of(site) == B and get(site, "/api/v1/health")[1].get("x-test-server") == ["two"], "game and server code changed together")
+        ok(b"version two" not in get(site, f"/js/main.js?v={A}", gz=False)[2] and b"version two" in get(site, f"/js/main.js?v={B}", gz=False)[2], "a page opened before the switch still gets its own scripts")
+        code, out = check(site, B); ok(code == 0, "check_site passes on the second release", out)
+        code, out = check(site, A); ok(code != 0, "and notices when another release is live than you think")
+
+        # ---------- going back ----------
+        code, out = switch(B, "back"); ok(code == 0 and build_of(site) == A, "back: the first release is live again", out)
+        ok("x-test-server" not in get(site, "/api/v1/health")[1], "with its own server code"); code, out = check(site, A); ok(code == 0, "check_site passes after going back", out)
+        text = open(os.path.join(web, ".htaccess")).read()   # by hand, as in the panel: one name on one line
+        ok(text.count(f"releases/{A}/") == 1, "the live release is named on one line only")
+        with open(os.path.join(web, ".htaccess"), "w") as fh: fh.write(text.replace(f"releases/{A}/", f"releases/{B}/"))
+        ok(build_of(site) == B, "changing that line by hand switches too")
+        with open(os.path.join(app, f"snowday-app-{B}/bin/hello.php"), "w") as fh: fh.write("<?php echo 'job of two ', $argv[1];")
+        code, out = run("php", os.path.join(app, "snowday-run.php"), web, "hello", "x"); ok(code == 0 and out == "job of two x", "a scheduled job runs from the live release", out)
+        code, _ = run("php", os.path.join(app, "snowday-run.php"), web, "../../x"); ok(code != 0, "and only from its bin folder")
+        os.remove(os.path.join(app, f"snowday-app-{B}/bin/hello.php"))
+
+        # ---------- models the host will not compress; tidying ----------
+        upload(P); code, out = switch(P, "install"); code2, out2 = switch(P, "live"); ok(code == code2 == 0 and build_of(site) == P, "the practice release goes live", out + out2)
+        code, out = check(site, P); ok(code == 0 and "note" not in out, "check_site passes with ready-made compressed models", out)
+        s, h, b = get(site, "/assets/models/hero_cottage.glb", gz=False); ok(b[:4] == b"glTF" and "content-encoding" not in h, "a browser that takes no gzip gets the plain model", h)
+        code, out = switch(P, "tidy"); left = sorted(os.listdir(os.path.join(web, "releases"))); ok(code == 0 and left == sorted([B, P]), "tidy keeps the live and the previous release", (out, left))
+        ok(open(private).read() == before, "the private config was not touched")
+
+    # ---------- hosts that lack something ----------
+    with apache_sim.Site(web, home, litespeed=True, env={"SNOWDAY_CONFIG": ""}) as site:
+        code, out = check(site, P); ok(code == 0 and "ok    3D models are compressed" in out, "a LiteSpeed-like host: all good with --packed-models", out)
+        s, h, _ = get(site, "/api/v1/health"); ok(h["cache-control"] == ["no-store"], "and server replies are still never stored", h)
+        switch(P, "back"); code, out = check(site, B); ok(code == 0 and "note  3D models are sent uncompressed" in out, "without it: works, with a note about the models", out)
+    for gone, want in (("mod_headers", 200), ("mod_deflate", 200), ("mod_filter", 200), ("mod_mime", 200), ("mod_rewrite", 403)):
+        with apache_sim.Site(web, home, [gone]) as site:
+            s, h, b = get(site, "/"); s2, _, m = get(site, "/assets/models/hero_cottage.glb")
+            ok(s == want and (want != 200 or s2 == 200), f"a host without {gone}: the site {'opens' if want == 200 else 'does not open'}", (s, s2, b[:200]))
+
+    code, out = run(sys.executable, os.path.join(repo, "tools/make_web.py"))
+    with apache_sim.Site(os.path.join(repo, "dist/snowday"), home, ["mod_rewrite"]) as site:
+        s, h, _ = get(site, "/"); s2, _, _ = get(site, "/js/main.js"); ok(code == 0 and s == s2 == 200, "the emergency copy (dist/snowday-web.zip) opens even without mod_rewrite", (out, s, s2))
+
+    if "--browser" in sys.argv: browser(web, home, switch)
+
+def browser(web, home, switch):
+    import shot
+    listen = "document.addEventListener('securitypolicyviolation',function(e){(window.__csp=window.__csp||[]).push(e.violatedDirective+' '+e.blockedURI)})"
+    seed = {"players": [{"id": "t", "name": "Ada", "grade": 3, "subject": "both", "coins": 40, "look": {"type": "girl", "skin": 3, "hair": 1, "hairStyle": "buns", "jacket": 5, "pants": 0, "boots": 2}}], "settings": {"v": 3, "roamLimit": 0}}
+    with apache_sim.Site(web, home, env={"SNOWDAY_CONFIG": ""}) as site:
+        with shot.Browser({"w": 1366, "h": 600, "url": site.url + "/", "seed": seed}) as b:
+            b.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": listen}); b.call("POST", "/refresh")
+            ok(b.wait_for("window.SD && SD.App && SD.App.mode === 'title' && SD.Assets.status().pending.length === 0", 60), "browser: the game starts")
+            st = b.ev("SD.Assets.status()"); ok(not st["failed"] and len(st["loaded"]) == 6, "browser: every model loads", st)
+            b.ev("document.querySelector('#playerGrid button').click()"); ok(b.wait_for("SD.App.mode === 'hub'", 60), "browser: a player walks into town")
+            for g in ("sled", "cocoa"):
+                b.ev(f"SD.App.startGame('{g}')"); ok(b.wait_for("SD.Games.running()", 40), f"browser: {g} starts"); time.sleep(3)
+            csp = b.ev("window.__csp || []"); ok(not csp, "browser: the content policy would block nothing", csp)
+            err = [e for e in b.errors() if "error" in e.lower()]; ok(not err, "browser: no errors", err)
+        with shot.Browser({"w": 1366, "h": 768, "url": site.url + "/teach/?backend=sample"}) as b:
+            ok(b.wait_for("document.querySelector('#app').innerText.length > 40", 30), "browser: the teacher page draws itself")
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="rel-") as tmp: main(os.path.realpath(tmp))
+    print(f"\n{'FAILED: ' + str(len(bad)) if bad else 'ALL RELEASE CHECKS PASSED'}")
+    sys.exit(1 if bad else 0)

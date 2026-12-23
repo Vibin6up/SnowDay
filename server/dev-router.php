@@ -12,17 +12,17 @@ if ($path === '/api' || str_starts_with($path, '/api/')) {
     return true;
 }
 
-if ($path === '/teach') {
-    header('Location: /teach/', true, 302);
+if (in_array($path, ['/teach', '/teach/owner'], true)) {
+    header("Location: $path/", true, 302);
     return true;
 }
 
 $file = match ($path) {
     '/' => '/index.html',
-    '/teach/' => '/teach/index.html',
+    '/teach/', '/teach/owner/' => $path . 'index.html',
     default => $path,
 };
-$public = preg_match('#^/(index\.html|(css|js|lib|assets|teach)/.+)$#', $file)
+$public = preg_match('#^/(index\.html|(css|js|lib|assets|teach)/.+|legal/[\w-]+\.(html|css))$#', $file)
     && !preg_match('#(^|/)\.|\\\\|\.(php|py|md|log)$#i', $file)
     && is_file($root . $file);
 if (!$public) {

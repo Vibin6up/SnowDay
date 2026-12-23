@@ -40,7 +40,7 @@ function send(child, body, back, guess) {
   return child.wait;
 }
 
-export function StudentPanel({ canEdit, actions }) {
+export function StudentPanel({ canEdit, actions, cards }) {
   const s = useS(), child = s.child, me = find(child.sid), [tab, setTab] = useState("settings"), d = child.data, close = () => set({ child: null });
   useEffect(() => { if (!me) close(); }, [!me]);
   if (!me) return null;
@@ -65,7 +65,7 @@ export function StudentPanel({ canEdit, actions }) {
   };
   return html`<${Dialog} kind="drawer" title=${nameOf(me)} onClose=${close} foot=${d && canEdit && html`<span class="small">${count ? plural(count, "setting") + " of their own" : "Everything is as the class has it."}</span>
       <${Button} icon="undo" disabled=${!count} onClick=${clearAll}>Same as the class again</${Button}>`} head=${actions && actions(me)}>
-    <${PrivateHint} />
+    <${PrivateHint} />${cards && cards.panel(me)}
     ${child.error ? html`<p class="error box" role="alert">${sayError(child.error)} <button type="button" class="link" onClick=${() => openChild(child.sid)}>Try again</button></p>` : !d ? html`<${Loading} what="Getting the settings" />` : html`
       <section class="three" aria-label="Grade Level">${grades.filter((i) => !levels.includes(i)).map(row)}</section>
       ${SUBJECTS.map(([id, title]) => { const level = levels.find((i) => i.key === "q_grade_" + id); return html`<${Subject} key=${id} id=${id} title=${title} skills=${d.skills} level=${level && row(level)}>

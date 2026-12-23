@@ -58,6 +58,12 @@ domain_rules,priority,B9,file 11
 domain_rules,note,B9,file 11
 domain_rules,created_by,B9,file 11
 domain_rules,created_at,B9,file 11
+domain_rule_approves,rule_id,B9,P-16
+domain_rule_approves,created_at,B9,P-16
+auto_approvals,user_id,A5,P-16
+auto_approvals,rule_id,A5,P-16
+auto_approvals,domain,A2,P-16
+auto_approvals,joined_at,A5,P-16
 teacher_codes,id,B7,file 11
 teacher_codes,code_hash,B7,file 11
 teacher_codes,code_hint,B7,file 11

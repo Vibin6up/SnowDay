@@ -1,0 +1,17 @@
+# BEGIN SNOW DAY (which release is live; everything outside this block belongs to the host's panel)
+# To go live or go back by hand: change the name on the ONE line under "LIVE", then save. See docs/RELEASE.md.
+# previous: __PREVIOUS__
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # hidden files are never served; the host's own certificate checks are
+  RewriteRule (^|/)\.(?!well-known(/|$)) - [F]
+  RewriteRule ^(releases|\.well-known)(/|$) - [L]
+  RewriteRule ^(teach|teach/owner|legal)$ %{REQUEST_URI}/ [R=302,L]
+  # a page opened just before a switch still gets the scripts it was made with, as long as that release is here
+  RewriteCond %{QUERY_STRING} ^v=([vp][\w.-]*)$
+  RewriteCond %{DOCUMENT_ROOT}/releases/%1/release.json -f
+  RewriteRule ^((js|css|lib)/.+)$ releases/%1/$1 [L]
+  # LIVE:
+  RewriteRule ^(.*)$ releases/__LIVE__/$1 [L]
+</IfModule>
+# END SNOW DAY
