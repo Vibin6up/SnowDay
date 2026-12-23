@@ -392,13 +392,13 @@ none today), room, school, or whether the class is full or closed; joining says 
 | `class_full`, `not_in_class`, `class_archived` | 409 | As under "Classes" |
 
 ### The twelve pictures
-The game draws them and says the word. The ids and their order are fixed (`Auth\Pictures::LIST`).
+The game draws them and says the word. The ids and their order are fixed (`Auth\Pictures::LIST`). `gift` shows a snow shovel: the id stays, because cards that are made already hold it.
 
 | id | say and print | id | say and print | id | say and print |
 |---|---|---|---|---|---|
 | `snowman` | snowman | `penguin` | penguin | `cookie` | cookie |
 | `sled` | sled | `fox` | fox | `cocoa` | cup of cocoa |
-| `mitten` | mitten | `owl` | owl | `gift` | present |
+| `mitten` | mitten | `owl` | owl | `gift` | shovel |
 | `star` | star | `fish` | fish | `tree` | tree |
 
 The server picks them at random, in order; the same one may come twice.

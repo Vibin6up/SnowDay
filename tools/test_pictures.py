@@ -86,7 +86,7 @@ class Page(T.Page):
     def no_pictures(self, where, replies=True):
         """Nothing on this screen, or sent for it, says which pictures anybody has."""
         html = self.ev("document.documentElement.outerHTML"); said = self.ev(T.ALL + "(null)")
-        found = [w for w in ("pic-art", "img/pictures", "pic-word", "login-card", "cards-paper", "data:image/svg") if w in html] + [s[:40] for s in said if len(w := re.findall(r"(?i)(?<![\w-])(cup of cocoa|present|" + "|".join(IDS) + r")(?![\w-])", s)) > 1 or w and re.fullmatch(r"\W*\d?\W*" + w[0] + r"\W*", s)]
+        found = [w for w in ("pic-art", "img/pictures", "pic-word", "login-card", "cards-paper", "data:image/svg") if w in html] + [s[:40] for s in said if len(w := re.findall(r"(?i)(?<![\w-])(cup of cocoa|shovel|" + "|".join(IDS) + r")(?![\w-])", s)) > 1 or w and re.fullmatch(r"\W*\d?\W*" + w[0] + r"\W*", s)]
         ok(not found, f"{where}: no picture and no name of one in the page {found or ''}")
         if replies:
             bad = [u for u, t in self.ev("__got") if re.search(r'"pictures"\s*:|"(' + "|".join(IDS) + ')"', t)]
@@ -285,7 +285,7 @@ def lost():
         p.press("More for picture cards"); p.press("New pictures for everyone"); lose(p, "reset-all$", blind=9); p.press(f"Make {len(new)} new cards"); p.sees("may have been made"); p.press("Cancel"); ok(p.sees("Print the cards again before you use them"), "closed without looking: the message stays"); p.ev("window.fetch=__real,1")
 
 def stale():
-    print("\n== changed in another tab, put away and brought back, and a child with Google ==")
+    print("\n== changed in another tab, put away and brought back, and children who came with Google ==")
     api = teacher("stale"); room = Room(api, "Tab Room", KIDS28[10:14]); one = sorted(room.cards())[0]; ids = {s["display_name"]: s["id"] for s in api("GET", room.at + "/students")["students"]}
     renew1 = lambda n: api("POST", f"{room.at}/students/{ids[n]}/roster/reset"); shown = "[].map.call(document.querySelectorAll('.pic-shown .pic-word'),w=>w.lastChild.textContent.trim())"
     with Page(who="stale") as p:
@@ -297,16 +297,16 @@ def stale():
         p.press(one); p.press("Show pictures"); p.wait("document.querySelector('.pic-shown .pic-row')"); renew1(one); p.ev("dispatchEvent(new Event('focus')),1"); ok(p.sees("These pictures changed. Show them again."), "the private panel too"); p.press("Show pictures"); p.wait("document.querySelector('.pic-shown .pic-row')"); ok([ID_OF[w] for w in p.ev(shown)] == room.cards()[one], "and shows the new ones then"); p.press("Close"); p.closed()
 
         sql(f"INSERT INTO users (public_id, google_sub, role, role_source, approval, email_domain, hd, display_name, created_at) VALUES (LEFT(MD5('{WHO}kid'), 12), '{WHO}kid', 'student', 'domain', 'none', 'pines.example', 'pines.example', 'Gale G.', UTC_TIMESTAMP());")
-        Person(WHO + "kid")("POST", "/me/class/join", {"code": room.code}); p.sees("Gale G.", 25); has = any(s["id"] not in ids.values() for s in room.status()["students"])
-        p.press("Gale G."); p.sees("Picture card")
-        if has: ok(p.sees("Show pictures"), "a child with Google has a card like any other")
-        else:
-            ok(p.sees("Picture card not available yet for this student"), "a child with Google: one plain sentence"); ok("Show pictures" not in p.text(), "and nothing to press"); p.shot("google-child-1366.png"); p.press("Close"); p.closed(); p.press("Print cards"); ok(p.sees("1 student has no picture card yet"), "the print window counts them"); p.press("Cancel"); p.closed()
-            # The list says there is a card, the server still refuses: no error either. And once the server gives one, the controls are there.
-            gale = next(s["id"] for s in api("GET", room.at + "/students")["students"] if s["display_name"] == "Gale G.")
-            p.ev("""window.__real=window.fetch,window.fetch=function(u,o){return __real(u,o).then(function(r){return /\\/roster$/.test(u)?r.json().then(function(b){b.students.push({id:'%s',locked:true,wrong_tries:5,last_wrong_at:Date.now(),attention:false});return new Response(JSON.stringify(b))}):r})},1""" % gale)
-            ok(p.wait(f"{T.FIND}('Unlock Gale G.')", 25), "when the server lists a card for them, the controls appear"); p.press("Unlock Gale G."); ok(p.sees("Picture card not available yet") and not p.ev("!!document.querySelector('.toast.bad')"), "a refusal is said plainly, not as an error"); p.press("More for Gale G."); p.press("New pictures"); p.press("Make new pictures"); ok(p.sees("Picture card not available yet for this student"), "in the window too"); p.press("Cancel"); p.ev("window.fetch=__real,1")
-        p.closed() if not has else p.press("Close")
+        gale = Person(WHO + "kid"); gale("POST", "/me/class/join", {"code": room.code}); p.sees("Gale G.", 25)
+        ok(p.sees("1 student has no picture card yet", 25), "a child who joined with Google has no card yet, and the bar says so"); p.press("Print cards"); ok(p.sees("1 student has no picture card yet"), "the print window counts them too"); p.press("Cancel"); p.closed()
+        p.press("Gale G."); p.sees("Picture card"); ok("No picture card yet" in p.text() and "Show pictures" not in p.text(), "the private panel: none yet, and nothing to show"); p.shot("google-child-1366.png")
+        lose(p, "reset$", done=False); p.press("Make a picture card"); ok(p.sees("Snow Day cannot be reached") and "Gale G." not in room.cards(), "the call never arrived: it says so, and there is no card"); p.ev("window.fetch=__real,1")
+        lose(p, "reset$"); p.press("Make a picture card"); ok(p.sees("The card is made") and len(p.ev("__posts")) == 1, "the answer got lost: the page finds the card, and asked once"); p.ev("window.fetch=__real,1")
+        p.press("Show the card"); ok(p.sees("1 card on 1 page"), "and the card can be printed"); p.press("Close"); time.sleep(.3); pics = room.cards()["Gale G."]
+        ok(p.sees("Show pictures"), "from now on a card like any other"); ok(child(room.code, "Gale G.", pics)[0] == 200 and gale("GET", "/me")["user"]["id"] == Person(WHO + "kid")("GET", "/me")["user"]["id"], "the pictures let the child in, and Google does too"); p.press("Close"); p.closed(); ok(p.wait("!document.querySelector('.pic-none')"), "the bar says nothing more")
+        for i, n in enumerate(("Haze H.", "Iris I.")):
+            sql(f"INSERT INTO users (public_id, google_sub, role, role_source, approval, email_domain, hd, display_name, created_at) VALUES (LEFT(MD5('{WHO}kid{i}'), 12), '{WHO}kid{i}', 'student', 'domain', 'none', 'pines.example', 'pines.example', '{n}', UTC_TIMESTAMP());"); Person(f"{WHO}kid{i}")("POST", "/me/class/join", {"code": room.code})
+        before = room.cards(); p.sees("2 students have no picture card yet", 25); p.shot("google-children-1366.png"); p.press("Make their cards"); ok(p.sees("2 new cards are made"), "two more: one press for both"); now = room.cards(); ok({"Haze H.", "Iris I."} <= set(now) and all(now[n] == before[n] for n in before), "nobody else's card changed"); p.press("Cancel"); p.closed()
 
         old = room.code; p.to(room, "/setup"); p.press("Archive this class"); ok("print the cards again" in p.text(), "archiving says what happens to the cards"); p.shot("archive-1366.png"); p.press("Archive"); p.sees("Archived classes"); p.press("Bring back"); ok(p.sees("Print the picture cards again"), "bringing it back says to print again"); p.shot("restored-1366.png")
         p.to(room, "/setup"); p.press("Archive this class"); p.press("Archive"); p.sees("Archived classes"); p.press("Undo"); ok(p.sees("Print the picture cards again"), "with Undo too"); ok(room.code != old, "the code is another one")
@@ -374,7 +374,7 @@ def budget():
     for f in js + ["css/pictures.css"]: a, z = size(read(f)); print(f"      {f}: {a:,} bytes raw, {z:,} gzip")
     a, z = size(read(*js, "css/pictures.css")); ok(z < 19000, f"all code for these screens: {a:,} raw, {z:,} gzip"); a, z = size(read(*[f"img/pictures/{i}.svg" for i in IDS], "img/pictures/names.json")); ok(a < 12000, f"the twelve drawings and their words: {a:,} raw, {z:,} gzip")
     server = re.search(r"LIST = \[(.*?)\];", open(os.path.join(ROOT, "server/src/Auth/Pictures.php"), encoding="utf-8").read(), re.S)[1]; words = re.findall(r"'(\w+)' => '([^']+)'", server)
-    ok([i for i, _ in words] == IDS and all(a == b or a == ("gift", "present") for a, b in zip(words, LIST)), "names.json has the server's ids and order, and its words (the picture “gift” is a shovel now; the server's list may still say present)")
+    ok([i for i, _ in words] == IDS and words == LIST, "names.json has the server's ids, order and words")
     with Page() as p:
         p.wait("document.querySelector('.test-in')"); p.sign_in("seed-teacher-1"); p.sees("Pinecone Room"); p.press("Pinecone Room"); p.sees("Acorn A."); ok(not [u for u in p.ev("performance.getEntriesByType('resource').map(e=>e.name)") if "pictures" in u], "a class without picture cards fetches none of it")
 

@@ -16,6 +16,7 @@ export const calls = () => api.more((call) => {
     cards: (cid) => call("GET", at(cid, "roster/cards")),
     renew: (cid, sid) => call("POST", at(cid, `students/${kid(sid)}/roster/reset`), {}),
     renewAll: (cid) => call("POST", at(cid, "roster/reset-all"), {}),
+    giveAll: (cid) => call("POST", at(cid, "roster/give-all"), {}),
     unlock: (cid, sid) => call("POST", at(cid, `roster/${kid(sid)}/unlock`), {}),
     unlockAll: (cid) => call("POST", at(cid, "roster/unlock-all"), {})
   };
@@ -23,9 +24,6 @@ export const calls = () => api.more((call) => {
 
 /** No answer, or a broken one: the server may have done the work all the same. Then the page looks before it says or sends anything more. */
 export const isLost = (e) => e.status === 0 && e.code === "offline" || e.status >= 500;
-export const NO_CARD = "Picture card not available yet for this student.";
-/** The words for a failure. A student who has only a Google sign-in on the server is not an error of anybody's. */
-export const plain = (e) => (e.code === "not_picture_child" ? NO_CARD : sayError(e));
 /** Which cards are what they were? Compared inside the window that asked, never kept. */
 export const printOf = (cards) => new Map(cards.map((c) => [c.id, JSON.stringify(c.pictures)]));
 /** Somebody comes back to this window: another tab, or a colleague, may have changed something meanwhile. */
@@ -59,6 +57,19 @@ export const lockedOnes = () => (S.room.cards ? S.room.cards.students.filter((x)
 
 /** Both are asked again: the class counts its cards of the other length. */
 export const freshBoth = () => Promise.all([freshCards(), freshRoom()]);
+
+/** The first card for one student (x) or for everybody who has none, as after joining with Google. It never touches a card that is there.
+    @returns {Promise<string[]>} whose cards to print now */
+export async function firstCards(x) {
+  await freshCards();                                    // a colleague may have made it meanwhile
+  const { cid, cards } = S.room, ids = x ? [x.id] : cards.no_card, left = () => S.room.cardsLost || ids.some((id) => !S.room.cards.of.has(id));
+  if (left()) {
+    try { await (x ? calls().renew(cid, x.id) : calls().giveAll(cid)); }
+    catch (e) { if (!isLost(e)) throw e; await freshCards(); if (left()) throw e; }          // the answer got lost: is the card there?
+  }
+  await freshBoth();
+  return ids;
+}
 
 // ---------- the pictures ----------
 let art = null;
@@ -149,8 +160,8 @@ function Renew({ x, onClose, onPrint }) {
       const r = x ? await calls().renew(cid, x.id) : await calls().renewAll(cid);
       await done(x ? 1 : r.cards.length);
     } catch (e) {
-      if (!before.current) { setError(plain(e)); return; }                  // nothing was sent yet
-      if (!isLost(e)) { before.current = null; setError(plain(e)); return; }
+      if (!before.current) { setError(sayError(e)); return; }                  // nothing was sent yet
+      if (!isLost(e)) { before.current = null; setError(sayError(e)); return; }
       try { if (!await look()) { before.current = null; setError(`Snow Day did not answer, and nothing has changed: the old ${x ? "card still works" : "cards still work"}. You can try again.`); } }
       catch { setError(UNSURE); }
     }
