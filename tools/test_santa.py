@@ -362,7 +362,8 @@ def there(t):
 
     t.open("He waits for every window", save())
     ids = ["settings", "accessModal", "roamModal", "townMap", "confirm", "mathBoard", "goalsModal", "remediationModal", "results", "create", "gsPicker", "audioMixer", "emoteWheel", "rideWheel"]
-    r = t.run("""const out={},$=i=>document.getElementById(i),up=()=>SD.E.worldClock.santa.fly;await __pause(8);
+    r = t.run("""const out={},$=i=>document.getElementById(i),up=()=>SD.E.worldClock.santa.fly;await __pause(8);SD.E.worldClock.flurries=99;   // no snow flurry of its own in here: he waits for those, too (below)
+     
       const one=async(name,open,shut)=>{const x=SD.E.worldClock.santa;x.fly=null;x.door=0;await __pause(.3);open();await __pause(.2);x.last=-1e6;x.due=x.t;await __pause(25);const early=!!up();await shut();out[name]=[early,await __until(up,20)]};
       for(const id of %s)await one(id,()=>{$(id).hidden=false},()=>{$(id).hidden=true});
       await one('yard editor',()=>SD.UI.openYardSpot('lawnLeft','Left Front Lawn',()=>{}),()=>{$('yardSpotModal').hidden=true});
@@ -372,6 +373,9 @@ def there(t):
     t.ok(all(v == [False, True] for v in r.values()), f"{len(r)} windows and panels: no visit while open, one soon after", [k for k, v in r.items() if v != [False, True]] or "")
     r = t.run("const x=SD.E.worldClock.santa;x.fly=null;x.door=0;SD.App.enterLodge();await __until(()=>SD.App.mode==='lodge'&&!document.getElementById('fade').classList.contains('on'),40);x.last=-1e6;x.due=x.t;await __pause(90);const inside=!!x.fly||!!x.door;document.getElementById('homeBtn').click();await __until(()=>SD.App.mode==='hub'&&__s(),40);const p=x.p;await __until(()=>x.fly,90);return{inside,wait:x.fly&&x.fly.at-p}")
     t.ok(not r["inside"] and 19 <= r["wait"] <= 46, "due inside the lodge: he waits, and comes 20 to 40 s after the child is outside", f"{r['wait']:.0f} s")
+    r = t.run("""const x=SD.E.worldClock.santa,sq=()=>SD.Town.test.state().squall;await __until(()=>!x.fly,300);x.door=0;await __pause(1);SD.Town.test.squall();await __pause(1);x.last=-1e6;x.due=x.t;
+      let during=false;await __until(()=>{if(sq()&&x.fly)during=true;return !sq()},90);const p=x.p;await __until(()=>x.fly,30);return{during,after:x.fly?x.fly.at-p:null}""")
+    t.ok(not r["during"] and r["after"] is not None, "due in a snow flurry: he waits until it is over, then comes", json.dumps(r))
 
 
 def keyboard(t):
