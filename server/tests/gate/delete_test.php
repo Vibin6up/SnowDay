@@ -84,7 +84,8 @@ ok(!str_contains($raw, (string) $friend) && !str_contains($raw, (string) $child)
 ok(str_contains($raw, "How many has $name?") && str_contains($raw, 'Desk Room 4'), 'the questions and the name of the class are');
 ok(array_reduce($files, fn ($ok, $f) => $ok && (fileperms($f) & 0777) === 0600 && !str_contains(basename($f), 'Zanz'), true) && (fileperms("$d->folder/exports") & 0777) === 0700, 'only this account can read the files, and their names tell no name');
 ok(str_contains((string) file_get_contents($files[1]), "Name in the game: $name"), 'the summary is plain words');
-[$code, $text] = $d->script('export_student.php', $public, '--yes', '--out=' . dirname(__DIR__));
+mkdir("$d->folder/checkout/.git", 0700, true);
+[$code, $text] = $d->script('export_student.php', $public, '--yes', "--out=$d->folder/checkout/files");
 ok($code === 1 && str_contains($text, 'public repository'), 'it refuses to write inside the repository', $text);
 
 echo "- delete\n";
