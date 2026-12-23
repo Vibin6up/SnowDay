@@ -335,7 +335,7 @@
         if (p) {
           p.pendingSync.push({ type: "answer", place: o.place, visit: o.visit, skill: q.skill, grade: q.grade, right, ms: Math.round(performance.now() - t0), day: SD.save.dayKey(), t: Date.now() });
           if (p.pendingSync.length > 200) p.pendingSync.splice(0, p.pendingSync.length - 200);
-          SD.save.persist();
+          SD.save.persist(true);
         }
         if (o.onAnswer) o.onAnswer(right);
       }

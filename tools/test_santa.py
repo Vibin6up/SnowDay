@@ -53,7 +53,7 @@ HELP = r"""(function(){
    if(o.answer==='no')$('cfNo').click();else{$('cfYes').click();
     await __until(()=>$('qCard').classList.contains('open')&&q,10);await __pause(1.2);out.home=!!document.querySelector('#qCard .q-home');
     if(o.answer==='home'){document.querySelector('#qCard .q-home').click();return out}
-    const a=q.answers.find(a=>!!a.correct===(o.answer==='right'));a.el.click();out.atAnswer=SD.save.player.coins-c0;
+    const a=q.answers.find(a=>!!a.correct===(o.answer==='right'));a.el.click();out.atAnswer=SD.save.player.coins-c0;out.onDisk=JSON.parse(localStorage.getItem('snowDay.v1')).players[0].coins-c0;
     if(o.answer!=='right'){out.explained=$('qFeed').textContent.length>12;await __until(()=>!$('qNext').hidden,5);await __pause(1.2);$('qNext').click()}}
    await __until(free,20)}
   out.toast=$('toast').textContent;out.paid=SD.save.player.coins-c0;out.rec=__rec.slice(r0);out.running=!SD.E.paused;
@@ -150,7 +150,7 @@ def pay(t):
             rec = r["rec"]
             t.ok(len(rec) == 1 and rec[0]["place"] == "santa" and rec[0]["grade"] == 3 and rec[0]["ok"] == (answer == "right"), "  recorded once, place santa, the child's own grade", json.dumps(rec))
             t.ok(r["home"], "  the card has its Home button")
-        if answer == "right": t.ok(r["atAnswer"] == 25, "  the 20 are paid with the answer, not when the card closes")
+        if answer == "right": t.ok(r["atAnswer"] == r["onDisk"] == 25, "  the 20 are paid and stored with the answer, not when the card closes")
         if answer == "wrong": t.ok(r["explained"] and "keep your" in r["toast"], "  explained, and the child is told the 5 stay", r["toast"])
         if answer == "no": t.ok(not r["rec"], "  no answer is recorded")
     q = t.b.ev("SD.save.player.pendingSync.filter(x=>x.type==='answer').map(x=>[x.place,x.right])")
@@ -257,6 +257,9 @@ def switches(t):
     t.b.ev("document.querySelectorAll('#optSanta button')[1].click();document.getElementById('settingsDone').click();0")
     t.ok(on == ["true", "false"] and t.b.ev("SD.save.settings.santaVisits") is False, "the switch is in the teacher settings, on at first", on)
     t.reload()
+    r = t.run("""const all=()=>{const o=[],L=SD.Kid.LOOK,P=SD.PORCH_CATALOG;[SD.Pets.LIST,SD.Kid.SUITS,SD.Rides.LIST,SD.Rides.TRAILS].concat(Object.values(SD.Kid.GEAR_SHOP),Object.values(P)).forEach(l=>l.forEach(i=>o.push([i.name,i.icon,i.blurb].join(' '))));[L.hats,L.jacketStyles,L.backpacks].forEach(l=>l.forEach(x=>o.push(x[1])));return o.filter(x=>/santa|🎅/i.test(x))};
+      const off=all();SD.save.settings.santaVisits=true;const on=all().length;SD.save.settings.santaVisits=false;return{off,on}""")
+    t.ok(not r["off"] and r["on"] >= 6, "no shop item or closet choice speaks of Santa; with the switch on they do again", json.dumps(r))
     r = t.run("""const seen=new Set(),said=new Set(),kinds=new Set(),shown=new Set(),bad=[];const say=SD.A.say;SD.A.say=function(x){said.add(String(x));return say.apply(this,arguments)};const toast=SD.UI.toast;SD.UI.toast=function(x){if(x)said.add(String(x));return toast.apply(this,arguments)};
       const cue=SD.Access.cue;SD.Access.cue=function(a,b){said.add(a+' '+b);return cue.apply(this,arguments)};
       const sf=SD.A.sfx.santaFlyover,go=SD.A.sfx.giftOpen;let bells=0;SD.A.sfx.santaFlyover=function(){bells++;return sf.apply(this,arguments)};SD.A.sfx.giftOpen=function(){bells++;return go.apply(this,arguments)};
@@ -363,8 +366,6 @@ def blind(t):
 
 def tabs(t):
     t.open("Four tabs, one payment", save())
-    if not t.b.ev("!!SD.save.collectOnce"):
-        print("  --    skipped: this version of save.js has no collect-once call"); return
     b = t.b
     # a tab that is not being tested stands still: on the fast clock hours would pass in it
     def at(w, js): b.call("POST", "/window", {"handle": w}); b.ev("window.__turbo=true;0"); return t.run(js.replace("return", "window.__turbo=false;return"))
@@ -375,10 +376,24 @@ def tabs(t):
     seen = [at(w, "await __until(()=>__landed()||!__s().fly,40);return __s().gifts.length") for w in wins]
     # tab after tab puts its child on a present and answers right
     go = "const g=__s().gifts.find(g=>g.key!=='door');if(g)SD.Town.test.place(g.x,g.z);await __until(()=>__s().asking==='offer',6);const o=__s().asking;if(o){await __pause(1);document.getElementById('cfYes').click();await __until(()=>document.getElementById('qCard').classList.contains('open'),10);await __pause(1.5);__q().answers.find(a=>a.correct).el.click();await __until(()=>!__s().asking,20)}return o"
-    offers = [at(w, go) for w in wins]
-    end = b.ev("(()=>{SD.save.flush&&SD.save.flush();const p=JSON.parse(localStorage.getItem('snowDay.v1')).players[0];return{coins:p.coins,n:p.clock.santa.n,took:p.clock.santa.took,door:p.clock.santa.door}})()")
-    t.ok(seen == [3, 3, 3, 3], "all four tabs show the same fly-by", seen)
-    t.ok(end == {"coins": 125, "n": 1, "took": 4242, "door": 0} and sum(o == "offer" for o in offers) == 1, "one of them is paid, once", json.dumps([end, offers]))
+    offers = [at(wins[0], go)]
+    others = [at(w, "await __until(()=>!__s().gifts.length,5);return[__s().gifts.length,__s().took,SD.save.player.coins]") for w in wins[1:]]
+    t.ok(others == [[0, True, 125]] * 3, "taken in one tab, the presents fade in the others, which show the same coins", others)
+    offers += [at(w, go) for w in wins[1:]]
+    time.sleep(3)
+    end = b.ev("(()=>{SD.save.flush();const p=JSON.parse(localStorage.getItem('snowDay.v1')).players[0];return{coins:p.coins,n:p.clock.santa.n,took:p.clock.santa.took,door:p.clock.santa.door,asked:p.pendingSync.filter(x=>x.place==='santa').length}})()")
+    t.ok(seen == [3, 3, 3, 3], "all four tabs showed the same fly-by", seen)
+    t.ok(end == {"coins": 125, "n": 1, "took": 4242, "door": 0, "asked": 1} and sum(o == "offer" for o in offers) == 1, "one payment and one bonus question in all", json.dumps([end, offers]))
+    # a tab that dies in the very moment a present is taken
+    b.call("POST", "/window", {"handle": wins[1]})
+    b.ev("window.__turbo=true;0"); t.run("await __fly({seed:4343});window.__turbo=false;return 0")
+    disk = "(()=>{const p=JSON.parse(localStorage.getItem('snowDay.v1')).players[0];return[p.coins,p.clock.santa.n,p.clock.santa.took]})()"
+    took = b.ev("new Promise(r=>{const g=__s().gifts.find(g=>g.key!=='door');SD.Town.test.place(g.x,g.z);const f=()=>__s().asking?r(%s):requestAnimationFrame(f);f()})" % disk)
+    try: b.cdp("Page.crash")
+    except Exception: pass   # the tab cannot answer any more
+    b.call("POST", "/window", {"handle": wins[0]}); time.sleep(1); after = b.ev(disk)
+    t.ok(took == after == [130, 2, 4343], "a tab that crashes right after taking a present: the 5 coins are stored, and the count with them", [took, after])
+    wins = [w for w in b.call("GET", "/window/handles") if w != wins[1]]; wins.sort(key=lambda w: w != b.call("GET", "/window"))
     for w in wins[1:]: b.call("POST", "/window", {"handle": w}); b.call("DELETE", "/window")
     b.call("POST", "/window", {"handle": wins[0]})
 

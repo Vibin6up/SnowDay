@@ -1902,16 +1902,6 @@
       p: num(x.p), t: num(x.t), due: num(x.due), last: x.last != null && isFinite(+x.last) ? +x.last : -1e6
     };
   }
-  /* save.js drops fields it does not know from the clock when it loads a save. Until it keeps `clock.santa` itself, read
-     that part from the saved text before main.js loads the save, and hand it back to the players right after. */
-  const santaSaved = {};
-  try {
-    const d = JSON.parse(localStorage.getItem("snowDay.v1"));
-    d.players.forEach((p) => { if (p && p.id && p.clock && p.clock.santa) santaSaved[p.id] = p.clock.santa; });
-  } catch (e) { /* no save yet, or storage is off */ }
-  document.addEventListener("DOMContentLoaded", () => {
-    (SD.save.players || []).forEach((p) => { if (p.clock) p.clock.santa = normSanta(p.clock.santa || santaSaved[p.id]); });
-  });
   const seededRnd = (a) => () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const santaGap = (seed) => SANTA_GAP[0] + (SANTA_GAP[1] - SANTA_GAP[0]) * seededRnd(seed ^ 0x6a9)();   // from the seed, so that two tabs agree
   /** Seconds to the first visit of a day: made from the child and the day, so that two tabs agree here too. */
@@ -1921,7 +1911,7 @@
   }
   /** This child's Santa record on the world clock. A LATER day (never an earlier one) starts the paid count again, and its first visit still keeps the distance from the last. */
   function santaRec() {
-    const c = E.worldClock, x = c.santa || (c.santa = normSanta(null)), day = c.day || "";
+    const c = E.worldClock, x = c.santa && c.santa.p != null ? c.santa : (c.santa = normSanta(c.santa)), day = c.day || "";
     if (day > x.day || !x.due) { if (day > x.day) { x.day = day; x.n = 0; } x.due = Math.max(x.t + firstWait(x.day), x.last + SANTA_GAP[0]); }
     if (x.due < x.last + SANTA_GAP[0]) x.due = x.last + SANTA_GAP[1];
     if (x.t < x.last) x.t = x.last;                 // another tab was further on
@@ -1940,7 +1930,7 @@
   E.onUpdate(() => {
     const c = E.worldClock, x = c.santa, d = c === tickClock ? c.play - tickPlay : 0;
     tickClock = c; tickPlay = c.play;
-    if (!x || !(d > 0 && d < 2)) return;
+    if (!x || x.p == null || !(d > 0 && d < 2)) return;
     x.p += d; if (childHere()) x.t += d;
   });
   const saveSanta = () => { if (SD.save.saveClock) SD.save.saveClock(); };
@@ -2342,6 +2332,12 @@
     if (s.mapGiftsOld) mapGifts(s);
   }
 
+  /** Coins for one thing, once, in whichever tab: stored at once, with everything else that changed. Without the call (a save.js from before it, still in the browser's cache) they are simply added. */
+  function claim(id, coins) {
+    if (SD.save.collectOnce) return SD.save.collectOnce(id, coins);
+    if (coins) SD.save.addCoins(coins);
+    SD.save.persist(true); return true;
+  }
   const listening = () => !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
   /** Open a present: 5 coins at once, a moment to see it (and the other two fade), then the bonus question. */
   async function openGift(s, g) {
@@ -2352,13 +2348,11 @@
     const was = { n: x.n, took: x.took, door: x.door, orn: x.orn }, pays = x.n < SANTA_PAID_A_DAY, id = "santa:" + x.day + ":" + seed;
     if (door) x.door = 0; else x.took = seed;
     if (pays) x.n++; else x.orn++;
-    if (SD.save.collectOnce) {
-      if (!SD.save.collectOnce(id, pays ? SANTA_PAY : 0)) {
-        const f = SD.save.player && SD.save.player.townFound;
-        if (!f || !f.ids.includes(id)) { Object.assign(santaRec(), was); s.giftHold = s.t + 10; }   // it could not be stored: it stays there, try again soon
-        return;                                                                                   // else another tab was first
-      }
-    } else if (pays) SD.save.addCoins(SANTA_PAY); else saveSanta();
+    if (!claim(id, pays ? SANTA_PAY : 0)) {
+      const f = SD.save.player && SD.save.player.townFound;
+      if (!f || !f.ids.includes(id)) { Object.assign(santaRec(), was); s.giftHold = s.t + 10; }   // it could not be stored: it stays there, try again soon
+      return;                                                                                   // else another tab was first
+    }
     if (pays && SD.save.player) SD.UI.setCoins(SD.save.player.coins, true);
     s.asking = "open"; s.busy = true; stop(s); s.press = null; s.steer = false; s.sayNext = null;
     keys.u = keys.d = keys.l = keys.r = keys.pu = keys.pd = false;
@@ -2421,8 +2415,7 @@
     if (want) {
       s.asking = "question";
       let won = false, paid = false;
-      const pay = () => { if (SD.save.collectOnce) return SD.save.collectOnce(visit + ":q", SANTA_BONUS); SD.save.addCoins(SANTA_BONUS); return true; };   // once, also when two tabs ask
-      await SD.Q.bonus({ question: q, place: "santa", visit, onAnswer(ok) { if (ok) { won = true; paid = pay(); SD.UI.setCoins(SD.save.player.coins, true); } } });
+      await SD.Q.bonus({ question: q, place: "santa", visit, onAnswer(ok) { if (ok) { won = true; paid = claim(visit + ":q", SANTA_BONUS); SD.UI.setCoins(SD.save.player.coins, true); } } });
       if (st !== s) return;
       const p = s.kid.root.position;
       if (won) {
@@ -2716,6 +2709,16 @@
   ];
   const HOME_MAILBOX_POS = [2.3, 0, 13.8];
   Town.PORCH_DECO_CATALOG = PORCH_DECO_CATALOG;
+  /* Shop items that speak of Santa, renamed while his visits are off. Only the words and the icon: the models stay as they are. */
+  if (SD.Ach && SD.Ach.wordsWithoutSanta) {
+    const swap = SD.Ach.wordsWithoutSanta, item = (list, id) => (list || []).find((x) => x.id === id) || {}, pair = (list, id) => list.find((x) => x[0] === id) || [];
+    swap(item(PORCH_DECO_CATALOG.yard, "inf_santa"), { name: "Giant Inflatable Winter Friend", icon: "🎈", blurb: "Jolly giant inflatable waving hello!" });
+    swap(item(SD.Kid.GEAR_SHOP.hat, "santa"), { name: "Red pom-pom hat", blurb: "Lush crimson cap with fluffy white fur cuff and pom-pom." });
+    swap(item(SD.Kid.GEAR_SHOP.jacket, "santa_coat"), { name: "Red winter coat" });
+    swap(pair(SD.Kid.LOOK.hats, "santa"), { 1: "Red pom-pom hat" });
+    swap(pair(SD.Kid.LOOK.jacketStyles, "santa_coat"), { 1: "Red winter coat" });
+    swap(item(SD.Pets && SD.Pets.LIST, "reindeer"), { blurb: "A cheerful scout with a bright glowing ruby nose and jingle bell!" });
+  }
   Town.HOME_SPOTS = HOME_SPOTS;
 
   let _vinylMat = null, _crystalMat = null;

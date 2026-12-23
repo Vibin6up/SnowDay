@@ -628,6 +628,7 @@
     markSeen,
     groupProgress,
     progress,
-    goalText
+    goalText,
+    wordsWithoutSanta
   };
 })(window.SD);
