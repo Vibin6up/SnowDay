@@ -85,6 +85,7 @@ foreach ([[], ['subject' => 'math']] as $q) {
     $then = $json('blizzard', 'summary', $q + ['from' => $b['from'], 'to' => $b['to']]);
     same([$then['students_active'], $then['totals']['questions']], [$b['students_active'], $b['questions']], 'the time before = the same days asked for by themselves, students too');
 }
+report_forget_limits($s);
 $total = $json('blizzard', 'summary')['totals'];
 foreach (['students', 'student_skills', 'student_days', 'class_skills', 'class_days'] as $kind) {
     $file = $csv(['kind' => $kind]);
