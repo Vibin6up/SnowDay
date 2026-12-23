@@ -41,7 +41,7 @@ BOT = r"""(function(){
   const c=SD.save.addCoins;SD.save.addCoins=function(){const p=SD.save.player,a=p?p.coins:0,r=c.apply(this,arguments);if(p&&p.coins!==a)paid.push(p.coins-a);return r};
   const e=SD.Games.finish;SD.Games.finish=function(){if(SD.Games.running())played=paid.length;return e.apply(this,arguments)};
   const s=SD.UI.showResults;SD.UI.showResults=function(r){card={title:r.title,coins:r.coins,stars:r.stars};return s.apply(this,arguments)};
-  // __draw: 0 = no pictures (fastest), 1 = every frame, 45 = every 45th
+  // __draw: 0 = no pictures (fastest), 1 = every frame, 90 = every 90th
   const d=SD.E.renderer.render;SD.E.renderer.render=function(){if(!window.__draw||frames++%window.__draw)return;
    d.apply(this,arguments);if(window.__turbo){const g=this.getContext();g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4))}}};   // reading a pixel waits until it is drawn
  const lesson=()=>{const m=$('remediationModal');return !!m&&!m.hidden};

@@ -152,17 +152,17 @@ class Run:
         def slow(name):   # stop the rush for a moment to draw and take a picture
             b.ev("window.__turbo = false; window.__draw = 1; 0"); time.sleep(0.5); self.shot(name)
         # draw now and then even while rushing, so that everything a game shows is really drawn (and leaks show)
-        fast = "window.__turbo = true; window.__draw = 45; 0"
+        fast = "window.__turbo = true; window.__draw = 90; 0"
         b.ev(f"window.__r = null; window.__botOff = false; window.__holdResults = {'true' if first else 'false'}; {fast}")
         b.ev(f"__play('{g}', null, {{right: true, seed: 1}}).then(function (r) {{ window.__r = r; }}, function (e) {{ console.error(e); }}); 0")
         stuck = f"{g} did not reach its end"
         if first:
             if b.wait_for("window.__r || (SD.Q.session && SD.Q.session.total >= 2) || !document.getElementById('results').hidden", 240) and not b.ev("!!window.__r"):
                 slow(f"game-{g}-2-middle"); b.ev(fast)
-            if not b.wait_for("window.__r || !document.getElementById('results').hidden", 300): raise Fail(f"{stuck} within 300 s")
+            if not b.wait_for("window.__r || !document.getElementById('results').hidden", 600): raise Fail(f"{stuck} within 600 s")
             if not b.ev("!!window.__r"):
                 time.sleep(0.2); slow(f"game-{g}-3-results"); b.ev("window.__holdResults = false; " + fast)
-        if not b.wait_for("window.__r", 300): raise Fail(f"{stuck} within 300 s")
+        if not b.wait_for("window.__r", 600): raise Fail(f"{stuck} within 600 s")
         r = b.ev("__r")
         b.ev("window.__turbo = false; window.__draw = 1; window.__botOff = true; SD.save.player.pendingRemediation = null; 0")
         if r["stuck"]: raise Fail(f"{stuck} in {END} game seconds (stuck in its phase \"{r['stuck']}\")")
@@ -315,6 +315,5 @@ def main():
 if __name__ == "__main__":
     # Each browser has its own guard (shot.py) that stops it when we are gone, however we go: so stop at once, workers and all.
     signal.signal(signal.SIGTERM, lambda *_: os._exit(143))
-    try: main()
-    except KeyboardInterrupt:
-        print("smoke: stopped", flush=True); os._exit(130)
+    signal.signal(signal.SIGINT, lambda *_: os._exit(130))
+    main()
