@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Words for classes at home - not in use</title></head>
+<body>
+<h1>Words for classes at home, kept until the owner opens them</h1>
+<p>DRAFT, not legal advice, and not on the site. The pilot's privacy page says that classes at home are not open (D115). The parent's agreement step (PLAT-80) is built,
+and it shows parents the part of the privacy page called <code>home-class</code>. While the page has no such part, the server takes no agreement and no child into a family class (<code>Agreement::IN_POLICY</code>), and <code>legal/check_legal.py</code> fails when the page and the server do not say the same.</p>
+<p>To open them: the owner (and a lawyer or the district) approves the text; it goes into <code>legal/privacy.html</code> after "Parent accounts during the pilot"; the row below goes into the table of
+<code>legal/retention.html</code>; the pilot sentences in the privacy page, the terms, the IT sheet, the data list and <code>teach/js/family.js</code> and <code>start.js</code> that say "not open" change with it; and the page's
+version becomes 2, as <code>Agreement::VERSION</code> already is (the pilot's page is version 1, and no agreement to it counts), and <code>Agreement::IN_POLICY</code> becomes true in the same change. The check refuses the part without the row in the retention page. The other home-class sentences of the terms and the security page are in the history of those files, before the change for D115.</p>
+<hr>
+<h2 id="home-class">When a parent runs a class at home</h2>
+<p>A parent can ask us for an account to run a small class for their own children. We approve each parent, or give them a code, before they can make a class. In a class at home, no school is involved: <strong>the parent decides for their own child.</strong> <mark>[OWNER TO APPROVE; LAWYER OR DISTRICT TO REVIEW]</mark></p>
+<ul>
+<li><strong>Who agrees.</strong> Before we collect anything about a child in a class at home, the child's parent or legal guardian must read what we collect and agree to it. We keep a record of who agreed, when, and to which version of this policy. A parent can agree only for their own child, not for a friend's or a neighbor's. <mark>[OWNER TO APPROVE; LAWYER OR DISTRICT TO REVIEW]</mark></li>
+<li><strong>What we collect.</strong> The same things as for a student in a school class, listed in the next part, and for the same reasons. Where this policy says "the teacher", it means the parent who runs the class. <mark>[OWNER TO APPROVE; LAWYER OR DISTRICT TO REVIEW]</mark></li>
+<li><strong>Who sees it.</strong> The parent who runs the class, the other children in it as described below, and we. The school does not see a class at home. <mark>[OWNER TO APPROVE; LAWYER OR DISTRICT TO REVIEW]</mark></li>
+<li><strong>See, correct or delete it.</strong> The parent can see the class and change a child's name and settings on the teacher page. To delete one child's information, take back your agreement for that child on the teacher page. For a copy, write to <mark>[PRIVACY CONTACT EMAIL]</mark>. We check that it is really the parent who asks. To delete the whole class, archive it and then choose "Delete for good". A child who signs in with Google keeps an account after that, so write to us if it should go too. <mark>[OWNER TO APPROVE; LAWYER OR DISTRICT TO REVIEW]</mark></li>
+<li><strong>Change your mind.</strong> A parent can take back their agreement for a child at any time, on the teacher page or by writing to the same address. The child is signed out and leaves the class. If the parent made the player, we delete all of it. If the child had an account before, or is or was in another class, we delete what the class at home collected: answers, games, totals and settings. The player stays, with its name, character, grade and coins, and the other class keeps its own. The child can still play without an account. <mark>[OWNER TO APPROVE; LAWYER OR DISTRICT TO REVIEW]</mark></li>
+<li><strong>One class at a time.</strong> A child who is in a school class stays in it, and cannot join a class at home. A child in a class at home leaves it when they join a school class. The game asks first. For now, only children with an account of a school that uses Snow Day, or children added by a parent whose own account is from such a school, can be in a class at home. <mark>[OWNER TO APPROVE; LAWYER OR DISTRICT TO REVIEW]</mark></li>
+</ul>
+<hr>
+<h2>For the table in retention.html</h2>
+<p>The page should also say that a list kept outside the database, so that a restored backup can be cleaned again, holds two account numbers and the time of each agreement taken back, and that nothing shortens it.</p>
+<table><tr id="agreement-record"><td>Record that a parent agreed for their child: who, when, and which version of the policy <mark>[OWNER TO APPROVE; LAWYER OR DISTRICT TO REVIEW]</mark></td><td>To prove the agreement</td><td><mark>[OWNER TO CONFIRM: BUILT AS: UNTIL THE CHILD'S ACCOUNT IS DELETED, THEN 2 YEARS WITHOUT NAMES]</mark></td></tr></table>
+</body>
+</html>

@@ -31,6 +31,8 @@ final class Route
      *        It cannot replace the class check. Not typed as string, or PHP would quietly turn true into "1"
      * @param bool $always answer even while accounts_mode is off. Maintenance still stops it
      * @param bool $duringMaintenance answer during maintenance as well
+     * @param bool $beforeAgreement for {sid}: also about a child in a family class whose parent has not agreed (PLAT-80). Only agreeing, letting in and
+     *        taking out are; every other call about such a child is refused by App, a new one too
      * @param bool $mendText take a body with a broken character in it (Request::json): the sync, where one bad text must not lose a whole queue
      */
     public function __construct(
@@ -43,6 +45,7 @@ final class Route
         public readonly bool $duringMaintenance = false,
         public readonly int $maxBody = self::MAX_BODY,
         public readonly bool $mendText = false,
+        public readonly bool $beforeAgreement = false,
     ) {
         $wrong = self::mistake($method, $pattern, $access, $ownCheck);
         if ($wrong !== '') {

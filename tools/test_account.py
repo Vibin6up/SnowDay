@@ -212,6 +212,7 @@ def classes():
         c = t("POST", "/teacher/classes", {"name": name, "grade": grade, "domain_lock": "any"})
         if more: t("PATCH", f"/teacher/classes/{c['id']}", more)
         ROOM[key] = c
+    person("mum", "Dana P.", "parent"); ROOM["family"] = Person("seed-p11-mum")("POST", "/teacher/classes", {"name": "Den Room", "grade": 2})
     person("first", "Cedar C."); Person("seed-p11-first")("POST", "/me/class/join", {"code": ROOM["full"]["code"]})
 no_picker = "document.getElementById('gsPill').hidden&&document.getElementById('gsPicker').hidden&&SD.save.player.lockedByTeacher"
 def no_limits(): sql("DELETE FROM rate_limits")
@@ -270,7 +271,8 @@ def code():
         p.test_sign_in("seed-p11-kid"); p.card("joined"); ok("Fir Room" in p.text(), "after signing in the class is joined"); p.press("Let’s go!"); p.dress()
         ok(ROOM["fir"]["code"] not in p.storage() and "join=" not in p.ev("location.href"), "the code is not stored and not in the address")
         p.press_id("homeBtn"); p.title()
-        for key, room, words in (("wrong", "CCC-CCC", "That code did not work."), ("full", ROOM["full"]["code"], "This class is full."), ("closed", ROOM["shut"]["code"], "Your teacher has closed this class")):
+        for key, room, words in (("wrong", "CCC-CCC", "That code did not work."), ("full", ROOM["full"]["code"], "This class is full."), ("closed", ROOM["shut"]["code"], "Your teacher has closed this class"),
+                                 ("family", ROOM["family"]["code"], "This code is for a family class. Stay in your school class.")):
             p.go("/?join=" + room); p.card("code"); p.press("Go"); p.sees(words); p.look("code-" + key)
         p.go("/?join=" + ROOM["elm"]["code"]); p.card("code"); p.press("Go"); p.card("move")
         t = p.text(); ok("Move to Elm Room?" in t and "You are in Fir Room now" in t, "in another class already: both names, two big buttons"); p.look("move", zoom=True)

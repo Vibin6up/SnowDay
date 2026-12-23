@@ -32,6 +32,7 @@
     code_not_found: "That code did not work. Check it with your teacher.",
     wrong_school: "This code is for a different school. Ask your teacher.",
     class_full: "This class is full. Please tell your teacher.",
+    family_code: "This code is for a family class. Stay in your school class.",
     joining_locked: "Your teacher has closed this class for now.",
     removed: "Please ask your teacher about this class.",
     not_a_student: "This is a grown-up account. Only players type a class code.",

@@ -132,7 +132,8 @@ release that is on the host never changes.
    It must end with **ALL GOOD**. If it does not, delete `releases/NAME`, upload again. Nothing has changed for visitors.
    Also look yourself: `https://GAME-ADDRESS/releases/NAME/` opens the new game. (Signing in does not work there; that is
    right.)
-4. **Bring the database up to date.** Panel → Cron Jobs → add a job with this command, let it run **once**, read its
+4. **Bring the database up to date.** First run the word `class_kinds` in place of `migrate` in the command below: it lists the classes that
+   could be a parent's or a teacher's, and says what to do. (On the first release there are none: "No class to decide about".) Then: Panel → Cron Jobs → add a job with this command, let it run **once**, read its
    output, then delete the job. Do the same again with the word `guards` in place of `migrate`.
    ```
    php /home/ACCOUNT/domains/YOUR-SITE/snowday-run.php NAME migrate
@@ -163,6 +164,7 @@ release that is on the host never changes.
    ```
    cd ~/snowday-uploads/NAME
    sh switch.sh install       # checks every file; visitors notice nothing
+   php /home/ACCOUNT/domains/YOUR-SITE/snowday-run.php NAME class_kinds   # lists classes to look at first; none on the first release
    sh switch.sh migrate       # the database
    sh switch.sh live          # the switch
    ```
