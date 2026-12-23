@@ -34,8 +34,9 @@ final class AccountCalls
         };
         $like = fn (string $text): string => addcslashes($text, '\\%_');
         if (str_contains($q, '@')) {
-            // Adults only: a student is never looked up by address, and an empty answer does not say that one exists.
-            $and("u.role <> 'student' AND (u.email_hmac = ? OR u.email LIKE ?)", Identity::fingerprintOf($q, $call->app->config), $like($q) . '%');
+            // Adults with a stored address only: a student is never looked up by address, nor one who was until now, whose fingerprint is
+            // still a student's. An empty answer does not say that one exists.
+            $and("u.role <> 'student' AND u.email IS NOT NULL AND (u.email_hmac = ? OR u.email LIKE ?)", Identity::fingerprintOf($q, $call->app->config), $like($q) . '%');
         } elseif ($q !== '') {
             $and("(u.display_name LIKE ? OR (u.role <> 'student' AND u.email LIKE ?))", '%' . $like($q) . '%', $like($q) . '%');
         }

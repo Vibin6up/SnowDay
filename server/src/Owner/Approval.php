@@ -54,13 +54,12 @@ final class Approval
         }
 
         // Counted before looking, taken back when the code was right: guesses sent at the same moment all count, and only wrong
-        // ones stay counted. A try the network's limit stops was not looked at, so it costs the account nothing.
+        // ones stay counted. A try that a limit stops was not looked at and is taken back too: pressing on for an hour must not use up the day.
         $limits = $call->app->limits;
         $who = $limits->user($call->caller->userId);
         $network = $limits->network($call->request->ip);
-        $limits->hit('teacher_code', $who);
         try {
-            $limits->hit('teacher_code_ip', $network);
+            $limits->hit('teacher_code', $who);
         } catch (ApiError $e) {
             $limits->refund('teacher_code', $who);
             throw $e;
@@ -69,6 +68,12 @@ final class Approval
             $limits->refund('teacher_code', $who);
             $limits->refund('teacher_code_ip', $network);
         };
+        try {
+            $limits->hit('teacher_code_ip', $network);
+        } catch (ApiError $e) {
+            $takeBack();
+            throw $e;
+        }
 
         $code = TeacherCodes::tidy($typed);
         $codeId = null;

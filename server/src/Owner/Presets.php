@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Owner;
 
 use SnowDay\Auth\Identity;
-use SnowDay\Core\{ApiError, Call, Db, Response};
+use SnowDay\Core\{ApiError, Call, Db, Flags, Response};
 
 /** "When this address first signs in, make it a teacher" (PLAT-35). The address becomes a fingerprint and a hint, and is forgotten. */
 final class Presets
@@ -12,10 +12,31 @@ final class Presets
     private const DAYS = 90;
     private const HINT = 40;                 // role_preassignments.email_hint
 
+    /** An account that takes the preset's place: an adult's whose address is stored. One without says nothing about it (D32). */
+    private const HOLDER = "role <> 'student' AND email IS NOT NULL";
+
     public static function list(Call $call): Response
     {
+        self::tidy($call->app->db);              // so that the list shows what a sign-in would do
         $rows = $call->app->db->all('SELECT * FROM role_preassignments WHERE expires_at > ? ORDER BY id DESC LIMIT 500', [Work::now()]);
         return Response::json(['preassignments' => array_map(self::show(...), $rows)]);
+    }
+
+    /**
+     * Rows that must not count. A parent is not approved beforehand while parents are held: no call writes such a row, but one put
+     * into the table by hand would. And a preset can never apply once its address belongs to an adult's account. Also nightly.
+     * @return int how many presets were removed
+     */
+    public static function tidy(Db $db): int
+    {
+        if ((new Flags($db))->get('parent_approval') !== true) {
+            $db->run("UPDATE role_preassignments SET approval = 'pending' WHERE role = 'parent' AND approval = 'approved'");
+        }
+        $gone = 0;
+        foreach ($db->all('SELECT id FROM role_preassignments WHERE email_hmac IN (SELECT email_hmac FROM users WHERE ' . self::HOLDER . ')') as $row) {
+            $gone += $db->run('DELETE FROM role_preassignments WHERE id = ?', [$row['id']]);
+        }
+        return $gone;
     }
 
     /** The same address again replaces what was set for it. */
@@ -44,9 +65,9 @@ final class Presets
         if (hash_equals(Identity::fingerprintOf((string) $config->get('owner_email'), $config), $print)) {
             throw OwnerError::of('is_owner');
         }
-        // Adults only. That a student has this address is not said (D32): the preset is stored like any other, and sign-in never asks
-        // for it while that account exists.
-        $there = $call->app->db->one("SELECT public_id FROM users WHERE email_hmac = ? AND role <> 'student' ORDER BY id LIMIT 1", [$print]);
+        // That a student has this address, or somebody who was one, is not said (D32): the preset is stored like any other, and sign-in
+        // never asks for it while that account exists.
+        $there = $call->app->db->one('SELECT public_id FROM users WHERE email_hmac = ? AND ' . self::HOLDER . ' ORDER BY id LIMIT 1', [$print]);
         if ($there !== null) {
             throw OwnerError::of('account_exists', ['account' => $there['public_id']]);
         }
