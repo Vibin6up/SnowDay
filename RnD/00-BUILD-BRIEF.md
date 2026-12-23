@@ -118,3 +118,12 @@ context just to read "still waiting". That burns the owner's usage for nothing. 
   own in it and work only inside that folder. Never delete by pattern in the shared folder (`rm *.log` there removed
   another agent's files once): remove only your own folder, by its full name.
 
+- The graphics card may be shared with the owner's own program (from 12-23). If a timing-sensitive browser check fails while using the graphics launcher, rerun that check once with software drawing (`unset CHROME`) before calling it a failure, and say which way it passed.
+- **Keep test files OFF `/tmp` (owner's rule, 12-23).** `/tmp` on this PC is memory: leftovers there ate 14 GB of RAM.
+  At the start of your work run:
+  `export MYTMP=/run/media/superinodez/SSD1/snow-day/agent-tmp/<a-folder-name-of-your-own>; mkdir -p "$MYTMP"; export TMPDIR="$MYTMP"`
+  and put every clone, log, browser profile and scratch file under `$MYTMP` (not in `/tmp`, not in the shared
+  scratchpad). Set `TMPDIR` in every shell command that starts a test or a browser, since shell state does not carry
+  between your commands. Always quit browsers through the test tools (a killed browser leaves its profile folder
+  behind). As your LAST step before the final report: `rm -rf "$MYTMP"` (your own folder, by its full name) and say in
+  the report that you did. A local sweeper also deletes browser folders unused for 45 minutes; do not rely on it.
