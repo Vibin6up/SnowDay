@@ -427,6 +427,7 @@ def lost():
             elif "empty" in what: wrong[file] = "text/javascript" if file == js else "text/css"
             else: blocked.add(file)
             with browser() as b:
+                if file in blocked: b.expect(r"\[request\] 404 .*/" + file.replace(".", r"\."), "taken away to see what the child is told")
                 enter(b); b.ev("SD.App.startGame('sled');0"); need(b, "SD.Whiteboard.mode()==='world'&&__board().length===1", 60, "a sled question")
                 if early: time.sleep(2.2)
                 b.ev("__board()[0].click();0"); time.sleep(0.05)
