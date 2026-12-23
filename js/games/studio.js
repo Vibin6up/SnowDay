@@ -139,7 +139,8 @@
 }
 @media (max-width:520px) and (orientation:portrait){   /* a phone held upright has the height for all six rows */
   #sdStudioLayer .bs-dock{max-height:calc(100vh - 110px);overflow-y:auto}
-  #sdStudioLayer .bs-grid-wrap{flex:none}
+  #sdStudioLayer .bs-grid-wrap{flex:none;overflow-x:auto;touch-action:pan-x pan-y}
+  #sdStudioLayer .bs-grid{min-width:max(100%,calc(var(--cols,8) * 32px + 94px))}
   #sdStudioLayer .bs-btn{padding:0 10px}
 }
 /* a phone on its side: the note squares get the height, in a box that scrolls both ways; voices and buttons one row each */
