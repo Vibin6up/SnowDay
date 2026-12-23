@@ -186,6 +186,7 @@ same([[409, 'not_in_class'], [409, 'not_in_class'], [409, 'code_needed'], [409, 
     said($t->call('POST', $one('kid') . '/admit', [])), said($t->call('POST', $one('kid') . '/move', ['to_class' => $b['id']]))], 'the old teacher cannot rename, remove, take back or move them');
 same(['Maya', $xc['id']], [$s->user('kid')['display_name'], $kid->call('GET', '/me')['json']['class']['id']], 'nothing changed');
 $t->call('POST', $one('late') . '/remove', []);
+$s->again($late, 'late');
 $late->call('POST', '/me/class/join', ['code' => $xc['code']]);
 same([200, 'left'], [($r = $t->call('POST', $one('late') . '/admit', []))['status'], $r['json']['student']['status']], 'admitting a removed child who is elsewhere only lifts the block');
 same($xc['id'], $late->call('GET', '/me')['json']['class']['id'], 'the child stays where they are');
@@ -267,6 +268,8 @@ $s->run("INSERT INTO enrollments (class_id, user_id, status, joined_at, ended_at
 same([409, 'archive_first'], said($t->call('DELETE', $at, ['confirm' => 'Fir Room'])), 'a running class is not deleted');
 $r = $t->call('POST', "$at/archive", []);
 same([200, 'archived', null, 0, 2], [$r['status'], $r['json']['status'], $r['json']['code'], $r['json']['students'], $r['json']['waiting']], 'archived: no code and no children; the two requests wait');
+$s->again($stay, 'stay');
+$s->again($late, 'late');
 same((new DateTimeImmutable('now', new DateTimeZone('America/New_York')))->modify('+30 days')->format('Y-m-d'), $r['json']['restore_until'], 'for 30 days');
 same([null, 4, 1, 'class_archived'], [$stay->call('GET', '/me')['json']['class'], ($u = $s->user('stay'))['self_grade'], $u['frozen_q_math'], $s->enrollment($a, 'stay')['end_reason']], 'the children keep the grades they had');
 same([409, 409, 409, 409], [$t->call('PATCH', $at, ['name' => 'Y'])['status'], $t->call('POST', "$at/regenerate-code", [])['status'], $t->call('POST', $one('stay') . '/admit', [])['status'], $t->call('POST', "$at/archive", [])['status']], 'nothing changes in an archived class');
@@ -288,6 +291,7 @@ $quick->call('POST', '/me/class/join', ['code' => $q['code']]);
 $first = $s->person('first');
 $first->call('POST', '/me/class/join', ['code' => $q['code']]);
 $t4->call('POST', "$qa/archive", []);
+$s->again($quick, 'quick');
 $quick->call('POST', '/me/class/join', ['code' => $xc['code']]);
 same(1, $t4->call('POST', "$qa/restore", [])['json']['students'], 'one comes back, one has joined another class');
 $x->call('POST', "/teacher/classes/{$xc['id']}/students/{$sid('quick')}/remove", []);

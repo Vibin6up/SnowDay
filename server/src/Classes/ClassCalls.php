@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Classes;
 
+use SnowDay\Auth\{Roster, RosterWatch, SignIn};
 use SnowDay\Core\{ApiError, Call, Db, Response};
 
 /** A teacher's classes (PLAT-41, PLAT-63). App has checked already that the caller is on the staff of {cid}. */
@@ -58,6 +59,8 @@ final class ClassCalls
             $tz = $in['tz'] ?? $call->app->config->get('default_tz') ?? 'UTC';
             $today = new \DateTimeImmutable('now', new \DateTimeZone($tz));
             $now = Work::now();
+            $pictures = $in['pin_length'] ?? null;          // has a table of its own
+            unset($in['pin_length']);
             $row = $in + ['owner_user_id' => $me, 'join_mode' => 'open', 'max_students' => min(self::SEATS, Enrollments::seatCap($call->app->config)),
                 'lots_per_neighborhood' => $call->app->flags->get('default_lots'), 'presence_cap' => $call->app->flags->get('default_presence_cap'),
                 'school_year' => (int) $today->format('Y') - ((int) $today->format('n') < 7 ? 1 : 0), 'created_at' => $now, 'updated_at' => $now];
@@ -70,6 +73,7 @@ final class ClassCalls
             $db->run("INSERT INTO class_staff (class_id, user_id, staff_role, added_by, added_at) VALUES (?, ?, 'owner', ?, ?)", [$id, $me, $me, $now]);
             $db->run("INSERT INTO class_settings (class_id, appearance_grade, q_grade_math, q_grade_ela, game_json, updated_by, updated_at)
                 VALUES (?, ?, ?, ?, '{}', ?, ?)", [$id, $in['grade'], $in['grade'], $in['grade'], $me, $now]);
+            $pictures === null || self::setPictures($db, $id, $pictures);
             Work::audit($call, 'class.created', $id, 'class', $id);
             return $id;
         });
@@ -95,12 +99,17 @@ final class ClassCalls
             if (($in['domain_lock'] ?? '') === 'org' && $class['org_hd'] === null) {
                 $in['org_hd'] = $db->one('SELECT hd FROM users WHERE id = ?', [$class['owner_user_id']])['hd'] ?? throw self::noSchool();
             }
+            $class['pin_length'] = Roster::length($db, $id);
             $changed = array_filter($in, fn ($v, $k) => $class[$k] !== $v, ARRAY_FILTER_USE_BOTH);
             if (!$changed) {
                 return;
             }
-            $db->run('UPDATE classes SET ' . implode(', ', array_map(fn ($k) => "$k = ?", array_keys($changed))) . ', updated_at = ? WHERE id = ?',
-                [...array_values($changed), Work::now(), $id]);
+            if (isset($changed['pin_length'])) {
+                self::setPictures($db, $id, $changed['pin_length']);        // for new cards: those that exist go on working
+            }
+            $columns = array_diff_key($changed, ['pin_length' => 0]);
+            $db->run('UPDATE classes SET ' . implode('', array_map(fn ($k) => "$k = ?, ", array_keys($columns))) . 'updated_at = ? WHERE id = ?',
+                [...array_values($columns), Work::now(), $id]);
             if (isset($changed['grade'])) {
                 // The class's defaults follow, but not one the teacher has set apart (math questions of another grade). Children's
                 // own settings stay as they are.
@@ -140,6 +149,7 @@ final class ClassCalls
             $out = $members();
             foreach ($out as $userId) {                    // read again: one may have moved away while we waited for the locks
                 Enrollments::end($db, $id, $userId, 'left', 'class_archived', $call->caller->userId, $now);
+                SignIn::sessions($call)->revokeAll((int) $userId);
             }
             // Requests stay as they are: nobody can answer one while the class is archived.
             $db->run("UPDATE classes SET status = 'archived', join_code = NULL, archived_at = ?, purge_after = ?, updated_at = ? WHERE id = ?",
@@ -249,7 +259,7 @@ final class ClassCalls
         foreach (self::YES_NO as $name) {
             $out[$name] = (bool) $c[$name];
         }
-        return $out + ['tz' => $c['tz'], 'school_year' => $c['school_year'], 'created_at' => Work::ms($c['created_at']),
+        return $out + RosterWatch::counts($call->app, (int) $c['id']) + ['tz' => $c['tz'], 'school_year' => $c['school_year'], 'created_at' => Work::ms($c['created_at']),
             'archived_at' => Work::ms($c['archived_at']), 'restore_until' => $c['status'] === 'archived' ? $c['purge_after'] : null];
     }
 
@@ -259,7 +269,7 @@ final class ClassCalls
         $f = $call->fields();
         $sent = $call->body;
         $out = [];
-        foreach (array_diff(array_keys($sent), ['name', 'grade', 'room_number', 'tz'], array_keys(self::SIMPLE), self::YES_NO) as $name) {
+        foreach (array_diff(array_keys($sent), ['name', 'grade', 'room_number', 'tz', 'pin_length'], array_keys(self::SIMPLE), self::YES_NO) as $name) {
             $f->problem((string) $name, 'This cannot be changed here.');
         }
         if ($new || array_key_exists('name', $sent)) {
@@ -283,6 +293,9 @@ final class ClassCalls
                 $out[$name] = is_int($allowed[0]) ? $f->number($name, $allowed[0], $allowed[1]) : $f->choice($name, $allowed);
             }
         }
+        if (array_key_exists('pin_length', $sent)) {
+            $out['pin_length'] = $f->number('pin_length', 3, 4);
+        }
         foreach (self::YES_NO as $name) {
             if (array_key_exists($name, $sent)) {
                 $out[$name] = is_bool($sent[$name]) ? (int) $sent[$name] : $f->problem($name, 'This must be true or false.');
@@ -301,6 +314,12 @@ final class ClassCalls
     private static function used(Db $db, int $userId): int
     {
         return (int) $db->one("SELECT COUNT(*) AS n FROM classes WHERE owner_user_id = ? AND status = 'active'", [$userId])['n'];
+    }
+
+    private static function setPictures(Db $db, int $id, int $length): void
+    {
+        $db->run('INSERT INTO class_pictures (class_id, pin_length, updated_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE pin_length = ?, updated_at = ?',
+            [$id, $length, Work::now(), $length, Work::now()]);
     }
 
     private static function giveCode(Db $db, int $id): string

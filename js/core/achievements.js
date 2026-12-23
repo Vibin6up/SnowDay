@@ -291,17 +291,9 @@
     return sum;
   }
 
+  /** Games finished with every star: a saved counter (save.js), because the sync queue is emptied when saves sync. */
   function totalTopStars(p) {
-    if (!p || !Array.isArray(p.pendingSync)) return 0;
-    let cnt = 0;
-    for (let i = 0; i < p.pendingSync.length; i++) {
-      const s = p.pendingSync[i];
-      if (!s || s.type !== "session" || s.quit) continue;
-      const st = Number(s.stars) || 0;
-      const mx = Number(s.maxStars) || 0;
-      if (st > 0 && mx > 0 && st >= mx) cnt++;
-    }
-    return cnt;
+    return Math.max(0, Number(p && p.stats && p.stats.topStars) || 0);
   }
 
   function refreshBadgeDOM(p) {
