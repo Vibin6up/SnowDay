@@ -109,14 +109,30 @@
 
   /* A number: 3/4, 1,240, $3.50. An operation: a sign, a hyphen or slash between numbers, or the word. */
   const NUM = "(?:\\$\\s*)?(?:\\d+\\s*/\\s*\\d+|\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)";
-  const OP = "(?:[+−×*÷]|(?<=\\d\\s*)-(?=\\s*\\d)|(?<=\\d)\\s\\/\\s(?=\\d)|(?<=\\d\\s)x(?=\\s\\d)|\\b(?:plus|minus|times|multiplied\\s+by|divided\\s+by)\\b)";
-  const count = (text, re) => (text.match(new RegExp(re, "gi")) || []).length;
+  const OP = /[+−×*÷]|-(?=\s*\d)|\s\/\s(?=\d)|x(?=\s\d)|\b(?:plus|minus|times|multiplied\s+by|divided\s+by)\b/gi;
+  /* What must stand before a hyphen, slash or x to make it an operation. Checked by hand: a lookbehind in the pattern is a
+     syntax error on iPads before iOS 16.4, and then no question opens at all. */
+  const BEFORE = { "-": /\d\s*$/, "/": /\d$/, x: /\d\s$/ };
+  const countNum = (text) => (text.match(new RegExp(NUM, "gi")) || []).length;
+  /** Every operation in a text: [{ at, op }]. */
+  function findOps(text) {
+    const found = [];
+    let m; OP.lastIndex = 0;
+    while ((m = OP.exec(text))) {
+      const need = BEFORE[m[0].trim().toLowerCase()];
+      if (need && !need.test(text.slice(0, m.index))) OP.lastIndex = m.index + 1;
+      else found.push({ at: m.index, op: m[0] });
+    }
+    return found;
+  }
 
   /** The set-up in a text that holds exactly one operation on exactly two numbers; null for anything else. */
   function extractBinary(text) {
-    if (count(text, OP) !== 1 || count(text, NUM) !== 2) return null;
-    const m = new RegExp(`(${NUM})\\s*(${OP})\\s*(${NUM})`, "i").exec(text);
-    return m ? makeParsedBinary(m[1], m[2], m[3]) : null;
+    const ops = findOps(text);
+    if (ops.length !== 1 || countNum(text) !== 2) return null;
+    const { at, op } = ops[0];
+    const a = new RegExp(`(${NUM})\\s*$`, "i").exec(text.slice(0, at)), b = new RegExp(`^\\s*(${NUM})`, "i").exec(text.slice(at + op.length));
+    return a && b ? makeParsedBinary(a[1], op, b[1]) : null;
   }
 
   /** The number an answer choice stands for ("1,240", "$3.50", "3/4", "1 1/2", "24 cm"), or NaN. */
@@ -150,7 +166,7 @@
     if (!q) return { kind: "prompt", text: "Math Scratchpad" };
     const title = cleanHtml(q.title), body = cleanHtml(q.body);
     // two steps, or a question about the numbers and not their exact result: only its words
-    const plain = [title, body].some((t) => count(t, OP) > 1) || /\b(?:estimat\w*|round\w*|nearest|about|almost|clos\w+|compar\w+)\b/i.test(title + " " + body);
+    const plain = [title, body].some((t) => findOps(t).length > 1) || /\b(?:estimat\w*|round\w*|nearest|about|almost|clos\w+|compar\w+)\b/i.test(title + " " + body);
     const p = !plain && [extractBinary(body), extractBinary(title)].find((x) => leadsToAnswer(x, q));
     if (p) return p;
     const squash = (t) => t.toLowerCase().replace(/[\s?=_]+/g, ""), words = (t) => t.toLowerCase().match(/[a-z0-9.]*[a-z0-9]/g) || [], known = words(title);

@@ -134,6 +134,17 @@
   #sdStudioLayer .bs-dock{max-height:calc(100vh - 280px);gap:5px;padding:8px 12px}
   #sdStudioLayer .bs-cell,#sdStudioLayer .bs-rlbl{height:32px}
 }
+/* a phone on its side: the note squares get the height, in a box that scrolls both ways; voices and buttons one row each */
+@media (max-height:480px){
+  #sdStudioLayer .bs-dock{max-height:none;top:calc(env(safe-area-inset-top,0px) + 76px);bottom:calc(env(safe-area-inset-bottom,0px) + 6px);gap:4px;padding:5px 8px 7px;border-radius:18px;border-width:3px}
+  #sdStudioLayer .bs-top,#sdStudioLayer .bs-foot{flex:none;flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;padding-bottom:3px}
+  #sdStudioLayer .bs-insts,#sdStudioLayer .bs-opts,#sdStudioLayer .bs-tr{flex:none;flex-wrap:nowrap}
+  #sdStudioLayer .bs-pill{min-height:44px}
+  #sdStudioLayer .bs-btn,#sdStudioLayer .bs-save{min-height:44px;padding:0 12px;font-size:15px;white-space:nowrap;flex:none}
+  #sdStudioLayer .bs-grid-wrap{flex:1 1 auto;min-height:0;overflow:auto;touch-action:pan-x pan-y}
+  #sdStudioLayer .bs-grid{min-width:max(100%,calc(var(--cols,8) * 48px + 94px))}
+  #sdStudioLayer .bs-cell,#sdStudioLayer .bs-rlbl{height:38px}
+}
 @media (prefers-reduced-motion:reduce){
   #sdStudioLayer .bs-dock{animation:none}
   #sdStudioLayer .bs-pill,#sdStudioLayer .bs-cell,#sdStudioLayer .bs-rlbl{transition:none}
