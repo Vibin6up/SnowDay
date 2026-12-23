@@ -60,7 +60,8 @@ HELP = r"""(function(){const $=(i)=>document.getElementById(i);
   else{q=copy(T.list[T.at++]);if(q){q.grade=T.look;delete q.standard;q.shownAt=performance.now()}}
   __reseed(1000+(T.mode==='write'?T.list.length:T.at));return q};
  window.__snaps=[];window.__asks=[];
- window.__watch=()=>{const w=SD.Whiteboard.setQuestion;let was=null;SD.Whiteboard.setQuestion=function(q,m){if(q&&__tape.mode)[q.speak||q.title,...(q.parts||[]).map(x=>x.say)].forEach(x=>{if(x)__asks.push(x)});if(q&&q!==was&&__tape.mode)setTimeout(()=>{__snaps.push([q.title,m,__snap(),__words()])},700);was=q;return w.apply(this,arguments)};
+ // what the voice is asked to say, with its pauses and any speed of its own (whether another line cuts it short is chance)
+ window.__told=[];window.__watch=()=>{const say=SD.A.say;SD.A.say=function(...a){if(__tape.mode)__told.push(JSON.stringify(a));return say.apply(this,a)};const w=SD.Whiteboard.setQuestion;let was=null;SD.Whiteboard.setQuestion=function(q,m){if(q&&__tape.mode)[q.speak||q.title,...(q.parts||[]).map(x=>x.say)].forEach(x=>{if(x)__asks.push(x)});if(q&&q!==was&&__tape.mode)setTimeout(()=>{__snaps.push([q.title,m,__snap(),__words()])},700);was=q;return w.apply(this,arguments)};
   const r=SD.UI.showResults;SD.UI.showResults=function(){const p=r.apply(this,arguments);if(__tape.mode)__snaps.push(['results','results',__snap(),__words()]);return p}};
 })();"""
 
@@ -86,8 +87,9 @@ def around(snaps):
     (the words are read by tells())."""
     seen = set()
     for _, _, lines, _ in snaps:
+        asks = any(x.startswith("banner <div class=") and "can-hear" in x for x in lines)      # else the banner holds a passing message
         for x in lines:
-            if x.startswith(("qCard ", "toast ")): continue
+            if x.startswith(("qCard ", "toast ")) or x.startswith("banner ") and not asks: continue
             x = re.sub(r"class=([^=>]*?)(?= [a-z-]+=|>)", lambda m: "class=" + " ".join(sorted(set(m[1].split()) - {"pop"})), x)
             seen.add(re.sub(r'(aria-label|title|data-num)=.*?(?= [a-z-]+=|>)|"[^"]*"(?=  )| \d+x\d+$', "", x, flags=re.S))
     return seen
@@ -148,10 +150,10 @@ def games():
                 runs = []
                 for mode in ("write", "play"):
                     levels = f"{json.dumps(math)},{json.dumps(ela)}" if mode == "write" else "null,null"
-                    b.ev(f"SD.save.player.coins=0;SD.save.player.stats={{plays:{{}},best:{{}},skills:{{}},daily:{{}},topStars:{{}}}};__as({look},{levels});__tape.mode='{mode}';__tape.at=0;__tape.look={look};{'__tape.list=[];' if mode == 'write' else ''}__snaps.length=__said.length=__asks.length=0;__reseed(77);window.__r=null;__play('{g}').then(r=>{{__tape.mode='';window.__r=r}});0")
+                    b.ev(f"SD.save.player.coins=0;SD.save.player.stats={{plays:{{}},best:{{}},skills:{{}},daily:{{}},topStars:{{}}}};__as({look},{levels});__tape.mode='{mode}';__tape.at=0;__tape.look={look};{'__tape.list=[];' if mode == 'write' else ''}__snaps.length=__said.length=__asks.length=__told.length=0;__reseed(77);window.__r=null;__play('{g}').then(r=>{{__tape.mode='';window.__r=r}});0")
                     need(b, "window.__r", 300, "the end of " + g)
-                    runs.append((b.ev("__r"), b.ev("__snaps"), b.ev("__said")))
-                (ra, sa, va), (rz, sz, vz) = runs
+                    runs.append((b.ev("__r"), b.ev("__snaps"), b.ev("__said"), set(b.ev("__told"))))
+                (ra, sa, va, ta), (rz, sz, vz, tz) = runs
                 cards_ = sum(1 for s in sa if s[1] != "results"); check(ra["ok"] and rz["ok"], f"{g}: did not finish ({ra['stuck']}, {rz['stuck']})")
                 check(cards_ >= 1 and any(s[1] == "results" for s in sa), f"{g}: no question or no results card was seen")
                 bad = 0
@@ -161,7 +163,7 @@ def games():
                     if d and bad == 1: check(False, f"{g}, shown as {look}, “{a[0]}”: {len(d)} things differ, like {d[0]}")
                     t = tells(a[3], look); check(not t, f"{g}, “{a[0]}”: the screen says {t[:3]}")
                 odd = around(sa) ^ around(sz); check(not odd, f"{g}, shown as {look}: something around the question is not the same: {sorted(odd)[:3]}")
-                asks = b.ev("__asks"); a, z = ({x for x in v if any(x.startswith(k + " | ") or len(k) > 15 and k in x for k in asks)} for v in (va, vz))
+                asks = b.ev("__asks"); a, z = ({x for x in v if any(json.dumps(k, ensure_ascii=False)[:-1 if len(k) > 15 else None] in x for k in asks)} for v in (ta, tz))
                 check(a and a == z, f"{g}: the questions are spoken in another way: {sorted(a ^ z)[:3]}")
                 check(not tells(va, look), f"{g}: said aloud: {tells(va, look)[:3]}"); check(len({x.split(' | ')[1] for x in va}) <= 1, f"{g}: more than one reading speed")
                 print(f"  {g:9} questions {cards_:2}  screens compared {len(sa):2}  different {bad:2}  lines spoken {len(va)}", flush=True)
