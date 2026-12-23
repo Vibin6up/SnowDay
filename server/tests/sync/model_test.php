@@ -155,7 +155,16 @@ final class Model
                 if ($paid) {
                     $before = array_filter($ofDay, fn ($c) => $c[1]);
                     (count($before) >= 4 || ($this->santaArrived[$today] ?? 0) >= 4) && $flags[] = 'santa_limit';
-                    array_filter($before, fn ($c) => abs($c[2] - $at) < 480000) && $flags[] = 'santa_soon';
+                    // Any three paid presents, this one among them, within six minutes (D100: one at the door and one on the ground are fine).
+                    $t = array_column($before, 2);
+                    foreach ($t as $i => $a) {
+                        foreach (array_slice($t, $i + 1) as $b) {
+                            if (max($a, $b, $at) - min($a, $b, $at) < 360000) {
+                                $flags[] = 'santa_soon';
+                                break 2;
+                            }
+                        }
+                    }
                 }
                 $d['coins'] > 0 && $earns($d['coins'], $bonus ? 20 : 5);
                 $then = function () use ($key, $first, $bonus, $paid, $d, $day, $today, $at): void {

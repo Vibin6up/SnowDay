@@ -635,12 +635,12 @@
       const keep = { name: C.draft.name, grade: C.draft.grade, subject: C.draft.subject, suit: C.draft.suit };
       C.draft = Object.assign(SD.Kid.randomLook(), keep);
       if (!C.editing) {
-        if (!isStarterGear("hat", C.draft.hat)) C.draft.hat = "none";
+        C.draft.hat = "none";
         if (!isStarterGear("jacket", C.draft.jacketStyle)) C.draft.jacketStyle = "puffer";
         if (!isStarterGear("pack", C.draft.backpack)) C.draft.backpack = "none";
       }
       C.touched = {};
-      C.kid.setLook(C.draft);
+      dressKid();
       if (typeof C.kid.react === "function") C.kid.react("hop");
       if (A.sfx && A.sfx.sparkle) A.sfx.sparkle();
       renderPage();
@@ -759,6 +759,7 @@
       prevFacing: o.kid ? o.kid.facing : 0, tabs, touched: {}, draft };
     C.tab = C.tabs.includes(o.startTab) ? o.startTab : C.tabs[0];
     if (hasP) C.rideView = SD.save.rideOf(o.player);
+    if (!editing && draft.hat !== "none") { draft.hat = "none"; if (o.kid && typeof o.kid.setLook === "function") o.kid.setLook(draft); }   // a new kid starts without a hat: hair comes first
     if (o.kid && draft.suitVariant && typeof o.kid.setLook === "function") o.kid.setLook(draft);
     if (o.kid && typeof o.kid.setGrade === "function") o.kid.setGrade(initGrade);
     $("createTitle").textContent = isLodge
@@ -777,6 +778,7 @@
   };
   UI.closeCreator = function () {
     const prev = C;
+    if (C && C.bare && C.kid) { C.bare = ""; C.kid.setLook(C.draft); }
     detachCreatorControls();
     $("create").hidden = true; $("cpages").dataset.tab = ""; C = null;
     if (prev && prev.kid) {
@@ -789,6 +791,18 @@
     }
   };
 
+  /* The kid on show wears the draft, but not a hat (or an animal hood) that would hide what this page is for. Only the picture
+     changes: the draft keeps the hat, and it is back on the next page. */
+  const BARE = { hair: { hat: "none", suit: "none" }, face: { hat: "none" } };
+  function hiddenHere() {
+    const o = C && BARE[C.tab]; if (!o) return "";
+    return o.suit && C.draft.suit && C.draft.suit !== "none" ? "suit" : (!C.draft.suit || C.draft.suit === "none") && C.draft.hat && C.draft.hat !== "none" ? "hat" : "";
+  }
+  function dressKid() {
+    if (!C || !C.kid || typeof C.kid.setLook !== "function") return;
+    const what = hiddenHere(); C.bare = what;
+    C.kid.setLook(what ? Object.assign({}, C.draft, BARE[C.tab]) : C.draft);
+  }
   const REACT = { type: "hop", hairStyle: "hop", hat: "hop", jacketStyle: "spin", jacket: "spin", scarf: "spin", pants: "hop", boots: "hop", grade: "hop" };
   function setVal(key, v) {
     const same = C.draft[key] === v;
@@ -802,7 +816,7 @@
     }
     // boy / girl suggests a hair style and a jacket, until the player has picked their own
     if (key === "type" && !C.editing) { const d = SD.Kid.TYPE_DEFAULTS[v] || {}; Object.keys(d).forEach((k) => { if (!C.touched[k]) C.draft[k] = d[k]; }); }
-    C.kid.setLook(C.draft);
+    dressKid();
     if (REACT[key] && !same && !(C.kid.act && C.kid.act.type === "spin")) C.kid.react(REACT[key]);
     renderPage();
   }
@@ -930,6 +944,10 @@
     const wrap = document.createElement("div"); wrap.className = "cpage cpage-" + C.tab; box.appendChild(wrap);
     if (C.view !== C.tab) frameKid(false);
     showRide();
+    if ((C.bare || "") !== hiddenHere()) dressKid();
+    const off = C.bare ? `Your ${C.bare} is off so you can see your ${C.tab === "hair" ? "hair" : "face"}. It comes right back!`
+      : C.tab === "extras" && C.draft.suit && C.draft.suit !== "none" ? "Hats hide under your animal suit. Take the suit off to see your hat." : "";
+    if (off) { const n = document.createElement("p"); n.className = "c-note"; n.textContent = off; wrap.appendChild(n); }
     if (C.tab === "face") {
       FACE_GROUPS.forEach((grp) => {
         const sec = document.createElement("div"); sec.className = "face-sec";
@@ -1265,7 +1283,7 @@
         const equipGear = () => {
           A.unlock(); A.sfx.tap();
           C.draft[slotKey] = it.id;
-          C.kid.setLook(C.draft);
+          dressKid();
           if (C.player) { C.player.look = SD.Kid.normLook(C.draft); C.player.updatedAt = Date.now(); if (S && S.persist) S.persist(); }
           C.kid.react && C.kid.react(slotKey === "hat" ? "hop" : "spin");
           renderPage();
@@ -1280,7 +1298,7 @@
             name: it.name, price, p, itemId: key, picHtml: gearPicHtml(it, slotKey, frame, icon),
             onBought() {
               C.draft[slotKey] = it.id;
-              C.kid.setLook(C.draft);
+              dressKid();
               if (C.player) { C.player.look = SD.Kid.normLook(C.draft); C.player.updatedAt = Date.now(); if (S && S.persist) S.persist(); }
               UI.toast("Got " + it.name + "!");
               A.say("You got " + it.name + "!", true);
@@ -1385,7 +1403,7 @@
               const wasOn = C.draft.suit === s.id;
               C.draft.suit = s.id;
               C.draft.suitVariant = v.id;
-              if (C.kid && typeof C.kid.setLook === "function") C.kid.setLook(C.draft);
+              dressKid();
               if (!wasOn) renderPage();
             }
           };
@@ -1399,7 +1417,7 @@
         C.draft.suit = s.id;
         if (varId) C.draft.suitVariant = varId;
         else delete C.draft.suitVariant;
-        C.kid.setLook(C.draft);
+        dressKid();
         C.kid.react && C.kid.react("hop");
         renderPage();
         A.say(s.id === "none" ? "Back in your winter clothes." : `${s.name} equipped!`, true);
@@ -1423,7 +1441,7 @@
               } else {
                 delete C.draft.suitVariant;
               }
-              C.kid.setLook(C.draft);
+              dressKid();
               if (C.player) {
                 C.player.look = SD.Kid.normLook(C.draft);
                 C.player.updatedAt = Date.now();
@@ -2879,6 +2897,7 @@
     syncMixerUI();
     optRow("optRate", [[0.8, "Slow"], [0.93, "Normal"], [1.05, "Brisk"]], (k) => S.speechRate === k, (k) => { S.speechRate = k; A.say("This is how fast I will read.", true); });
     optRow("optQuality", [["auto", "Automatic"], ["low", "Fastest (older Chromebooks)"], ["high", "Sharpest"], ["ultra", "Ultra (fast computers)"]], (k) => S.quality === k, (k) => { S.quality = k; SD.E.applyQuality(k); });
+    U.speed($("optQuality"));   // F-09 hook: speed numbers and speed lap
     renderVoices();
     renderPlayers();
   }

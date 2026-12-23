@@ -295,13 +295,12 @@ $d = $dev('uma');
 $got = $send($d, [
     $visit($d, 'a1', $now - 6 * 900000), $visit($d, 'a1', $now - 6 * 900000 + 9000, 20, true),
     $visit($d, 'a2', $now - 5 * 900000, 6), $visit($d, 'a2', $now - 5 * 900000 + 9000, 21, true),
-    $visit($d, 'a3', $now - 5 * 900000 + 180000),
-    $visit($d, 'a4', $now - 3 * 900000),
+    $visit($d, 'a3', $now - 5 * 900000 + 60000), $visit($d, 'a4', $now - 5 * 900000 + 180000),
     $visit($d, 'a5', $now - 2 * 900000), $visit($d, 'a5', $now - 2 * 900000 + 9000, 20, true),
     $visit($d, 'a6', $now - 900000, 0),
 ]);
-same(['ok', 'ok', 'ok+over_event_max', 'ok+over_event_max', 'ok+santa_soon', 'ok', 'ok+santa_limit', 'ok', 'ok'], $got,
-    'a present of 6 and a bonus of 21 are over the most; a paid visit three minutes after another is too soon; the fifth paid visit of a day is one too many; an unpaid one (an ornament) is always fine');
+same(['ok', 'ok', 'ok+over_event_max', 'ok+over_event_max', 'ok', 'ok+santa_soon', 'ok+santa_limit', 'ok', 'ok'], $got,
+    'a present of 6 and a bonus of 21 are over the most; one from the door a minute after one from the ground is fine (D100), a third within six minutes is too soon; the fifth paid visit of a day is one too many; an unpaid one (an ornament) is always fine');
 $d = $dev('vera');
 $back = [];
 for ($day = 0; $day < 3; $day++) {
@@ -312,10 +311,10 @@ for ($day = 0; $day < 3; $day++) {
 same(['ok' => 4, 'ok+santa_limit' => 8], $tally($send($d, $back)), 'four paid visits today, and four each on two made-up days before: four are paid for, whatever days they name. The limit is also of the day they ARRIVE');
 $enforce(true);
 $d = $dev('walt');
-$got = $send($d, [$visit($d, 'c1', $now - 5 * 900000), $visit($d, 'c2', $now - 5 * 900000 + 60000), $visit($d, 'c3', $now - 4 * 900000), $visit($d, 'c4', $now - 3 * 900000), $visit($d, 'c5', $now - 2 * 900000),
+$got = $send($d, [$visit($d, 'c1', $now - 5 * 900000), $visit($d, 'c2', $now - 5 * 900000 + 60000), $visit($d, 'c3', $now - 5 * 900000 + 300000), $visit($d, 'c4', $now - 3 * 900000), $visit($d, 'c5', $now - 2 * 900000),
     $visit($d, 'c6', $now - 900000), $visit($d, 'c6', $now - 900000 + 5000, 20, true), $visit($d, 'c7', $now - 400000, 5, true)]);
-same(['ok', 'refused:santa_soon+santa_soon', 'ok', 'ok', 'ok', 'refused:santa_limit+santa_limit', 'refused:no_catch+no_catch', 'refused:no_catch+no_catch'], $got,
-    'enforced: too soon, the fifth, and a bonus for a present that was not caught are refused');
+same(['ok', 'ok', 'refused:santa_soon+santa_soon', 'ok', 'ok', 'refused:santa_limit+santa_limit', 'refused:no_catch+no_catch', 'refused:no_catch+no_catch'], $got,
+    'enforced: the third within six minutes, the fifth, and a bonus for a present that was not caught are refused');
 same(20, $totals('walt')['balance'], 'four presents of 5: twenty coins');
 $enforce(false);
 same([500, 1000000], [Events::MAX_COINS, Apply::WALLET_MAX], 'one event carries at most 500 coins and a wallet at most a million (their refusals are in sync_test.php)');

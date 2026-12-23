@@ -76,6 +76,7 @@
   const S = { players: [], settings: Object.assign({}, DEFAULT_SETTINGS), canSave: true, player: null, SUBJECTS, RATES, ACCESS_DEFAULT };
 
   const clampGrade = (g) => { g = Math.round(+g); return g >= 1 && g <= 5 ? g : 3; };
+  const soft = (e) => { if (SD.Diag) SD.Diag.soft("save", e); };
   const obj = (o) => (o && typeof o === "object" && !Array.isArray(o) ? o : {});
 
   function normDaily(d) {
@@ -701,7 +702,7 @@
   function notice(kind, info) {
     if (outdated && kind !== "update") return;
     if (kind === "full") { if (Math.abs(Date.now() - fullShownAt) < 120000) return; fullShownAt = Date.now(); }
-    try { if (S.onNotice && S.onNotice(kind, NOTICES[kind], info || {})) return; } catch (e) {}
+    try { if (S.onNotice && S.onNotice(kind, NOTICES[kind], info || {})) return; } catch (e) { soft(e); }
     if (!document.body) return;
     if (bar) bar.remove();
     bar = document.createElement("div");
@@ -749,7 +750,7 @@
       if (S.account || undecided()) return;
       const day = S.dayKey(), old = localStorage.getItem(BAK_KEY);
       if (!old || !old.startsWith(day + "|")) localStorage.setItem(BAK_KEY, day + "|" + raw);
-    } catch (e) {}   // no room for a spare copy: the save itself matters more
+    } catch (e) { soft(e); }   // no room for a spare copy: the save itself matters more
   }
   /** Add the players of the last good copy that are not here now (nobody here is changed). Returns how many came back. */
   S.restoreGood = function () {
@@ -982,7 +983,7 @@
   /** Take in what another tab saved. Cheap when nothing changed (one read and compare, no parsing). */
   function sync() {
     if (!loaded) return;
-    try { pull(); } catch (e) {}
+    try { pull(); } catch (e) { soft(e); }
     repair();
   }
   S.sync = sync;
@@ -1037,10 +1038,10 @@
         if (e) { seq = e.n; known.set(ME, (known.get(ME) || []).concat(e).slice(-KEEP_MINE)); }
       }
       dirty = false; S.canSave = true;
-      try { writeDevice(); } catch (e) { failed(); return true; }   // the players are stored; the volume and such follow later
+      try { writeDevice(); } catch (e) { soft(e); failed(); return true; }   // the players are stored; the volume and such follow later
       if (failing) { failing = false; fullShownAt = 0; notice("ok"); }
       return true;
-    } catch (e) { return failed(); }
+    } catch (e) { soft(e); return failed(); }
   }
   S.flush = flush;
 

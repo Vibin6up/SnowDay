@@ -32,15 +32,6 @@ function no_limits(School $s): void
     $s->admin->exec("DELETE FROM rate_limits WHERE bucket LIKE 'roster\\_%'");
 }
 
-/** The counters begin again at every five minutes of the clock or a multiple of it. Do not start counting just before. */
-function steady(int $seconds = 15): void
-{
-    $left = 300 - time() % 300;
-    if ($left < $seconds) {
-        sleep($left);
-    }
-}
-
 function roster_app(): App
 {
     static $config = null, $router = null;

@@ -71,14 +71,21 @@ def honest(want):
                 ok(p.ev(f"SD.save.buyAsync('{item}',{price})"), f"bought {item} for {price}"); p.honest("shop", item, -price)
 
 def door():
-    """KNOWN FAULT of the server's rule, shown and not counted as a failure: a present that was not taken waits at the child's door, and may
-    honestly be opened a minute after the next one. Sync/Apply.php calls two paid presents within 8 minutes "santa_soon"."""
-    print("\n== a present that waited at the door, ledger_enforce on =="); clean(); child("ledger", "Linnet J.")
-    with Player() as p:
-        p.start += playbot.INJECT + HELP; p.arm(); p.flagged = p.had = 0; p.go(); p.sign_in("ledger"); p.play(); p.ready()
-        r = p.fast("await __until(__landed,2400);await __until(()=>__landed()&&__s().gifts.some(g=>g.key==='door'),2400);const a=await __take({answer:'right'});await __pause(12);const b=await __take({door:true,answer:'right'});return [a.paid,b.paid,a.error||b.error||'']", 400)
-        p.sync(); s = server("ledger")["balance"]; soon = value(f"SELECT COUNT(*) FROM sync_flags WHERE user_id IN {MINE} AND reasons LIKE '%santa_soon%'"); R.told.clear()
-        print(f"KNOWN {'(gone now: take this note out)' if soon == '0' else ''} the game paid {r[:2]}, the server holds {s}: {soon} present(s) refused as santa_soon {r[2]}")
+    """D100: a present nobody took waits at the door, one and never two; the next one lies on the ground meanwhile. Opened in any order, close together."""
+    print("\n== presents at the door and on the ground, ledger_enforce on ==")
+    waits = "await __until(()=>__landed()&&__s().gifts.some(g=>g.key==='door'),2400)"
+    for name, visits, want in (
+        ("the door, then the ground; then the ground, then the door",
+         waits + ";const a=await __take({door:true,answer:'right'});const b=await __take({answer:'right'});" + waits + ";const c=await __take({answer:'right'});const d=await __take({door:true,answer:'right'});return [a,b,c,d]", [25] * 4),
+        ("two visits missed: one present at the door, and the first one stays",
+         "await __until(()=>__s().door,2400);const one=__s().door;await __until(__landed,2400);await __until(()=>!__s().fly,600);const two=__s().door,n=__s().gifts.filter(g=>g.key==='door').length;" + waits
+         + ";const a=await __take({door:true,answer:'right'});const b=await __take({answer:'right'});return [a,b,{paid:one===two&&n===1?0:'the door changed'}]", [25, 25, 0]),
+        ("one taken at the last moment, the next as soon as it is there",
+         "await __until(__landed,2400);await __until(()=>__s().p-__s().fly.at>150,300);const a=await __take({answer:'right'});await __until(__landed,2400);const b=await __take({answer:'right'});return [a,b]", [25, 25])):
+        clean(); child("ledger", "Linnet J.")
+        with Player() as p:
+            p.start += playbot.INJECT + HELP; p.arm(); p.flagged = p.had = 0; p.go(); p.sign_in("ledger"); p.play(); p.ready()
+            r = p.fast(visits, 500); ok([x.get("paid") for x in r] == want, name + ": each paid as it should", r); p.honest("Santa", name)
 
 def forged():
     """The review's cases (RnD/harness/phase2/F-19/review1: forge_http.py, probes.py forge), with the strict ledger."""

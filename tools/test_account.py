@@ -282,7 +282,7 @@ def code():
             p.go("/?join=" + ROOM[key]["code"]); p.press("Go"); p.card("move"); p.press("Yes, move me"); p.card("joined")
         p.go("/?join=" + ROOM["fir"]["code"]); p.press("Go"); p.card("move"); p.press("Yes, move me"); p.sees("You have changed classes three times today"); ok("lot of tries" not in p.text() and "You are still in your class" in p.text(), "a fourth move in a day: the real reason"); p.look("move-enough")
         for _ in range(6):
-            p.go("/?join=XXX-XXX"); p.press("Go"); time.sleep(.5)
+            p.go("/?join=XXX-XXX"); p.press("Go"); p.wait_for("/that code did not work|wait a minute/i.test(document.getElementById('acctScreen').innerText)")   # leaving before the answer: the try may not count
         p.sees("Let’s wait a minute"); ok(not re.search(r"slow_down|429|\d{3}", p.text().split("Go")[0]), "too many wrong codes: kind words, no number"); p.look("code-slow"); no_limits()
     person("newkid", "Alder J.")
     with Page() as p:                                                    # the server's call is not merged yet: this page answers it itself
@@ -553,6 +553,18 @@ def who():
         p.go("/", yes=False); p.press("No, I’m not"); p.wait(out, 40, "the title, signed out"); time.sleep(1); ok("Tansy" not in p.text() + p.storage() and p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401, "no: signed out properly, nobody's name, also at the server")
         ok(value("SELECT balance FROM wallets w JOIN users u ON u.id=w.user_id WHERE u.google_sub='seed-p11-w'") == "6", "and the coins had been sent")
 
+def first_time():
+    print("\n== a brand-new child: signs in, dresses, learns the town; and after a fresh start is asked first ==")
+    person("ft", "Robin F."); Person("seed-p11-ft")("POST", "/me/class/join", {"code": ROOM["fir"]["code"]})
+    with Page() as p:
+        p.name = "first time"; p.inject = p.inject.replace("window.SD_TOWN_TEST={noIntro:true};", ""); p.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": "window.SD_TOWN_TEST={};"}); p.go("/")
+        p.test_sign_in("seed-p11-ft"); p.sees("Hi, Robin!"); ok(p.ev("!document.querySelector('.acct-who')"), "no question right after signing in"); p.press("Play")
+        p.wait("SD.App.mode==='create'&&!document.getElementById('create').hidden", 20, "the dressing page")
+        for _ in p.ev("[].map.call(document.querySelectorAll('#ctabs .tab'),b=>b.textContent)"): p.press_id("createGo")
+        ok(p.wait("window.SD_TOUR", 60), "after dressing up the first-time tour begins"); at = p.ev("SD_TOUR.step"); p.ev("SD.save.flush();0")
+        p.go("/", yes=False); ok("Are you Robin?" in p.text() and not p.ev("window.SD_TOUR||null"), "a fresh start in the middle of it: first the question, no tour behind it")
+        p.press("Yes, I’m Robin"); p.press("Play"); ok(p.wait("window.SD_TOUR", 60) and p.ev("SD_TOUR.step") == at, "then the tour goes on where it was", (at, p.ev("window.SD_TOUR&&SD_TOUR.step")))
+
 def left_open():
     print("\n== “Sign out” that the server has not heard ==")
     teach = "document.body.innerText"
@@ -578,7 +590,7 @@ def left_open():
         ok(value(n) == "0", "the server is back: the page ends the sign-in by itself"); p.wait("window.SD&&SD.App&&SD.App.mode==='title'&&SD.Account.state==='out'&&!document.querySelector('.acct-undone')", 30, "the ordinary title")
         flag("maintenance", "on"); p.ev("localStorage.setItem('snowDay.account.v1',JSON.stringify({on:1,out:1}));0"); p.go("/"); ok(p.sees("You are NOT signed out yet"), "still said after a reload while the server is closed"); flag("maintenance", "off")
 
-PARTS = {"who": who, "left": left_open, "signs": signs, "built": built, "new": new_student, "code": code, "adults": adults, "notyou": not_you, "closed": closed, "expired": expired, "guest": guest, "keys": keys, "pictures": pictures}
+PARTS = {"who": who, "first": first_time, "left": left_open, "signs": signs, "built": built, "new": new_student, "code": code, "adults": adults, "notyou": not_you, "closed": closed, "expired": expired, "guest": guest, "keys": keys, "pictures": pictures}
 def main():
     global GOOGLE
     want = sys.argv[1:] or list(PARTS)

@@ -28,12 +28,15 @@
   const GOLD = 0xffc93a;
   const CAM = [0, 10.4, 15.6], LOOK = [0, -0.4, -0.3];
 
+  /** Skill explains are HTML (e.g. "567 &gt; 562"); the banner shows plain text. */
+  const plain = (h) => new DOMParser().parseFromString(String(h).replace(/<br\s*\/?>/gi, " "), "text/html").body.textContent.replace(/\s+/g, " ").trim();
+
   /* ---------- canvas art ---------- */
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   /** Answer tag: a speech bubble with a pointer down to the fish. state: "", "chosen", "right", "wrong", "gold".
       The border keeps the fish's own colour while it swims ("" and "chosen"); "chosen" (heading for the lure) adds
       a warm glow and a hook badge instead of recolouring the border. */
-  function drawTag(g, text, css, state) {
+  function drawTag(g, text, css, state, num, focus) {
     const W = 512, H = 256; g.clearRect(0, 0, W, H);
     const fill = state === "right" ? "#e9ffe9" : state === "wrong" ? "#e6eaf0" : state === "gold" ? "#fff6d2" : "#ffffff";
     const ring = state === "right" ? "#1fa64a" : state === "gold" ? "#e9a300" : state === "wrong" ? "#8a94a6" : css;
@@ -45,7 +48,7 @@
     rr(g, x, y, w, h, 60); g.fillStyle = ring; g.fill();
     rr(g, x + 16, y + 16, w - 32, h - 32, 46); g.fillStyle = fill; g.fill();
     let size = 150; const font = (s) => `900 ${s}px SDDigits, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif`;
-    g.font = font(size); while (size > 40 && g.measureText(text).width > w - 70) { size -= 6; g.font = font(size); }
+    g.font = font(size); while (size > 40 && g.measureText(text).width > w - (num ? 180 : 70)) { size -= 6; g.font = font(size); }
     g.textAlign = "center"; g.textBaseline = "middle";
     g.fillStyle = state === "wrong" ? "#5b6577" : "#10203f"; g.fillText(text, W / 2, y + h / 2 + size * 0.04);
     if (state === "right" || state === "wrong") {
@@ -58,6 +61,14 @@
       g.beginPath(); g.arc(W - 52, 46, 38, 0, 7); g.fillStyle = "#ffc93a"; g.fill(); g.lineWidth = 6; g.strokeStyle = "#10203f"; g.stroke();
       g.strokeStyle = "#10203f"; g.lineWidth = 9; g.lineCap = "round"; g.beginPath();
       g.moveTo(W - 50, 22); g.lineTo(W - 50, 52); g.arc(W - 61, 52, 11, 0, Math.PI, false); g.lineTo(W - 74, 44); g.stroke();
+    }
+    if (focus) {   // keyboard highlight: a dashed ring (a shape, not only a colour)
+      g.save(); g.setLineDash([30, 16]); g.lineWidth = 14; g.strokeStyle = "#10203f"; rr(g, x + 7, y + 7, w - 14, h - 14, 54); g.stroke();
+      g.lineDashOffset = 23; g.strokeStyle = "#ffc93a"; g.stroke(); g.restore();
+    }
+    if (num) {     // the number key that picks this fish
+      g.beginPath(); g.arc(52, 46, 38, 0, 7); g.fillStyle = "#10203f"; g.fill(); g.lineWidth = 5; g.strokeStyle = "#fff"; g.stroke();
+      g.font = font(54); g.fillStyle = "#fff"; g.fillText(String(num), 52, 49);
     }
   }
   function px(v) { return (v / (POND + 0.4) + 1) * 256; }     // world x/z -> ice/water canvas pixel (512)
@@ -139,6 +150,9 @@
     g.fillStyle = "#e8443a"; g.font = '900 80px "Arial Black", system-ui, sans-serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("!", 64, 68);
   }
 
+  // a phone on its side: a smaller banner, so a question or an explanation does not hide the fish
+  const CSS_SHORT = "@media (max-height:520px){body.sd-fishing #banner{max-width:min(720px,94vw)}body.sd-fishing #bannerText{font-size:clamp(14px,4.2vh,18px);line-height:1.2}}";
+
   SD.Games.register({
     id: "fishing", name: "Ice Fishing", icon: "🎣", color: 0xd3f2df, status: "ready",
     blurb: "Catch the fish with the right answer!",
@@ -149,6 +163,8 @@
       const TEST = window.SD_FISH_TEST || null;
       const st = { phase: "intro", round: 0, caught: 0, coins: 0, streak: 0, bestStreak: 0, charCaught: 0 };
       if (TEST) TEST.state = st;
+      if (!document.getElementById("sdFishCss")) { const el = document.createElement("style"); el.id = "sdFishCss"; el.textContent = CSS_SHORT; document.head.appendChild(el); }
+      document.body.classList.add("sd-fishing");
       const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tipW = new THREE.Vector3(), handW = new THREE.Vector3();
 
       /* ===== world ===== */
@@ -249,7 +265,8 @@
         const m = E.soft(new THREE.MeshLambertMaterial({
           vertexColors: true,
           emissive: col === GOLD ? 0x5c4000 : 0x000000
-        }), { rim: 0.72, fill: 0.08 });
+        }), { rim: 0.3, fill: 0.02 });
+        m.transparent = true;      // drawn after the ice sheet (renderOrder below), so the ice does not wash the fish out
         const softCompile = m.onBeforeCompile, softKey = m.customProgramCacheKey;
         const underU = { value: 1 };
         m.userData.uFishUnder = underU;
@@ -266,10 +283,11 @@
               "float sdSub = clamp(uFishUnder * smoothstep(0.06, -0.10, vFishY), 0.0, 1.0);\n" +
               "if (sdSub > 0.001) {\n" +
               "  float sdEdge = pow(vFishRim, 1.45);\n" +
-              "  float sdLuma = dot(outgoingLight, vec3(0.3, 0.59, 0.11));\n" +
-              "  vec3 sdCool = mix(outgoingLight * vec3(0.66, 0.84, 0.98), vec3(sdLuma) * vec3(0.45, 0.74, 0.94), 0.22);\n" +
+              "  vec3 sdDeep = outgoingLight * 0.74;\n" +
+              "  vec3 sdCool = max(mix(vec3(dot(sdDeep, vec3(0.3, 0.59, 0.11))), sdDeep, 1.6), 0.0);\n" +   // saturated, so a fish stands out from the pale ice
               "  float sdShimmer = 0.95 + 0.05 * sin(vFishY * 14.0 + uFishTime * 2.4);\n" +
-              "  outgoingLight = mix(outgoingLight, mix(sdCool * sdShimmer, uFishWater, 0.22 + 0.32 * sdEdge), sdSub);\n" +
+              "  outgoingLight = mix(outgoingLight, mix(sdCool * sdShimmer, uFishWater, 0.04 + 0.1 * sdEdge), sdSub);\n" +
+              "  outgoingLight = mix(outgoingLight, vec3(1.0), smoothstep(0.6, 0.82, vFishRim) * sdSub);\n" +   // bright outline
               "}\n" +
               "gl_FragColor = vec4( outgoingLight, diffuseColor.a );");
         };
@@ -366,15 +384,15 @@
       function makeFish(i, col, css) {
         const g = new THREE.Group(); g.rotation.order = "YXZ";
         const mat = makeFishMat(col);
-        const body = E.mesh(bodyGeoFor(col), mat); body.userData.noShadow = true; g.add(body);
-        const tail = E.mesh(tailGeoFor(col), mat, 0, 0, -0.56); tail.userData.noShadow = true; g.add(tail);
-        g.scale.setScalar(1.3); g.visible = false; ctx.add(g);
+        const body = E.mesh(bodyGeoFor(col), mat); body.userData.noShadow = true; body.renderOrder = 3; g.add(body);
+        const tail = E.mesh(tailGeoFor(col), mat, 0, 0, -0.56); tail.userData.noShadow = true; tail.renderOrder = 3; g.add(tail);
+        g.scale.setScalar(1.5); g.visible = false; ctx.add(g);
         const cv = document.createElement("canvas"); cv.width = 512; cv.height = 256;
         const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
         const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
         tag.center.set(0.5, 0); tag.scale.set(2.5, 1.25, 1); tag.renderOrder = 20 + i; tag.visible = false; ctx.add(tag);
         const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: col === GOLD ? 0xffd23a : 0x3dff6e, transparent: true, opacity: 0, depthWrite: false })); glow.scale.setScalar(3.6); glow.renderOrder = 1; glow.visible = false; ctx.add(glow);
-        return { i, g, body, tail, mat, underU: mat.userData.uFishUnder, tag, tex, cv, glow, col, css, ans: null, text: "", tagState: null, mode: "off", x: 0, y: FISH_Y, z: 0, h: 0, hx: 0, hz: 0, ph: 0, sp: 0.35, wig: 0, speed: 0, tx: 0, tz: 0, glowOn: false, sx: -999, sy: -999, wpp: 0.01 };
+        return { i, g, body, tail, mat, underU: mat.userData.uFishUnder, tag, tex, cv, glow, col, css, ans: null, text: "", tagState: null, mode: "off", x: 0, y: FISH_Y, z: 0, h: 0, hx: 0, hz: 0, ph: 0, sp: 0.35, wig: 0, speed: 0, tx: 0, tz: 0, glowOn: false, num: 0, key: "", sx: -999, sy: -999, wpp: 0.01 };
       }
       const pool = COLS.map((c, i) => makeFish(i, c, CSS[i]));
       const gold = makeFish(9, GOLD, "#e9a300");
@@ -391,7 +409,7 @@
         P.push({ g: new THREE.OctahedronGeometry(0.08, 0), c: 0x3ef0d0, p: [0, 0.16, 0.33] });
         return E.merge(P);
       }), gold.mat);
-      chestMesh.visible = false; chestMesh.userData.noShadow = true; gold.g.add(chestMesh);
+      chestMesh.visible = false; chestMesh.userData.noShadow = true; chestMesh.renderOrder = 3; gold.g.add(chestMesh);
       // Silly Old Boot gag prop (1 merged draw call, visible only during the miss gag)
       const oldBoot = E.mesh(E.geo("fi.boot", () => {
         const P = [];
@@ -402,13 +420,18 @@
         P.push({ g: new THREE.BoxGeometry(0.36, 0.1, 0.24), c: 0x262933, p: [0, 0.02, -0.14] });
         return E.merge(P);
       }), makeFishMat(0x5c4232));
-      oldBoot.scale.setScalar(1.1); oldBoot.visible = false; oldBoot.userData.noShadow = true; ctx.add(oldBoot);
+      oldBoot.scale.setScalar(1.1); oldBoot.visible = false; oldBoot.userData.noShadow = true; oldBoot.renderOrder = 3; ctx.add(oldBoot);
       const bootProxy = { g: oldBoot, x: HOLE.x, y: FISH_Y, z: HOLE.z, h: 0 };
       const all = pool.concat([gold]);
+      // keyboard: the highlighted fish, and whether to show the number keys (a mouse-and-keyboard machine, or once a key is used)
+      let hi = null, keys = !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
       function setTag(o, text, state) {
-        if (o.text === text && o.tagState === state) return;
-        o.text = text; o.tagState = state; drawTag(o.cv.getContext("2d"), text, o.css, state); o.tex.needsUpdate = true;
+        const num = keys ? o.num : 0, key = [text, state, num, o === hi].join("|");
+        if (o.key === key) return;
+        o.key = key; o.text = text; o.tagState = state; drawTag(o.cv.getContext("2d"), text, o.css, state, num, o === hi); o.tex.needsUpdate = true;
       }
+      const redraw = (o) => { if (o && o.tagState != null) setTag(o, o.text, o.tagState); };
+      function highlight(o) { const old = hi; hi = o; redraw(old); redraw(o); }
       // a caught fish peeks out of the bucket
       const peek = new THREE.Group(); peek.rotation.order = "YXZ";
       const peekBody = E.mesh(bodyGeoFor(COLS[0]), E.vmat()); peekBody.scale.setScalar(0.62); peek.add(peekBody);
@@ -599,7 +622,7 @@
         lay.th = U.clamp(Math.round(H * 0.085), 54, 104); lay.tw = lay.th * 2;
         let top = 100;                                                     // below the HUD chips
         if (b && b.classList.contains("show") && b.offsetHeight) top = Math.max(top, b.offsetTop + b.offsetHeight + 40);   // offsetTop ignores the slide-in transform
-        lay.bottom = H - Math.max(130, H * 0.17);                          // above the action buttons
+        lay.bottom = H - (H < 520 ? 80 : Math.max(130, H * 0.17));         // above the action buttons (a phone on its side needs the room)
         lay.top = Math.min(top + lay.th, lay.bottom - 40);
         lay.left = 16 + lay.tw / 2; lay.right = W - 16 - lay.tw / 2;
         const a = toScr(0, TAG_Y, 0).y, c = toScr(0, TAG_Y, 2).y;
@@ -627,7 +650,7 @@
       function project(o, tanH, H) {
         tv2.copy(o.tag.position).applyMatrix4(E.camera.matrixWorldInverse);
         o.wpp = 2 * Math.max(0.5, -tv2.z) * tanH / H;                    // world units per screen px at this depth
-        const wh = lay.th * o.wpp; o.tag.scale.set(wh * 2, wh, 1);
+        const wh = lay.th * o.wpp * (o === hi ? 1.12 : 1); o.tag.scale.set(wh * 2, wh, 1);
         toScr(o.tag.position.x, o.tag.position.y, o.tag.position.z); o.sx = scr.x; o.sy = scr.y;
       }
       function layoutTags(dt) {
@@ -769,6 +792,7 @@
 
       /* ===== round flow ===== */
       let phase = "intro", q = null, qAt = 0, chosen = null, nibbleFish = null, nibbleT = 0, biteWin = 0, firstPickMs = 0;
+      let missed = 0, goNext = () => {};
       let goldKind = "trout", bonusCount = 0, goldTried = false, troutSeen = false, treasureSeen = false, goldCaught = false, treasureCaught = false, wrongCount = 0, roundDone = null, goldDone = null;
       const setPhase = (p) => { phase = p; st.phase = p; };
       const chips = () => ctx.chips([
@@ -797,6 +821,43 @@
         nibbleFish = null; chosen = o; o.mode = "lure"; setTag(o, o.ans.text, "chosen"); sfx("pop");
         setPhase("lure"); if (lineState === "up") dropLine(); actionsFor();
       }
+      /* ----- keyboard: arrows or Tab move between fish, Enter / Space drops and reels, 1-4 pick ----- */
+      const selectable = () => pool.filter((o) => o.ans && o.mode !== "off" && o.mode !== "away" && o.mode !== "held").sort((a, b) => a.num - b.num);
+      function onKey(e) {
+        if (!ctx.alive || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || E.paused) return;
+        const k = e.key, enter = k === "Enter" || k === " ", step = k === "ArrowRight" || k === "ArrowDown" ? 1 : k === "ArrowLeft" || k === "ArrowUp" ? -1 : k === "Tab" ? (e.shiftKey ? -1 : 1) : 0;
+        if (!enter && !step && !/^[1-4]$/.test(k)) return;
+        const open = (id) => { const el = document.getElementById(id); return el && !el.hidden; };
+        if (SD.Q.isOpen() || (SD.Whiteboard && SD.Whiteboard.isOpen && SD.Whiteboard.isOpen()) || open("confirm") || open("settings") || open("results")) return;
+        const onButton = e.target && e.target.closest && e.target.closest("button, a, input, select, textarea");
+        if (onButton && (enter || k === "Tab")) return;            // a focused button keeps its own keys
+        if (!keys) { keys = true; pool.forEach(redraw); }
+        const choosing = phase === "choose" || phase === "lure" || phase === "nibble";
+        if (enter) {
+          e.preventDefault(); if (e.repeat) return;
+          if (phase === "bite") reel();
+          else if (phase === "gold") pick(gold);
+          else if (phase === "explain") goNext();
+          else if (choosing && hi && hi !== chosen) pick(hi);
+          else if (phase === "choose" && lineState === "up") { dropLine(); ctx.actions([]); }
+          return;
+        }
+        if (!choosing) return;
+        const list = selectable(); if (!list.length) return;
+        if (step) {
+          const at = list.indexOf(hi), to = at < 0 ? (step > 0 ? 0 : list.length - 1) : at + step;
+          // Tab past the last fish goes on to the buttons, so the keyboard is never trapped in the pond
+          if (k === "Tab" && (to < 0 || to >= list.length)) { highlight(null); return; }
+          e.preventDefault(); if (onButton) e.target.blur();
+          highlight(list[(to + list.length) % list.length]); sfx("tick");
+        } else {
+          const o = list.find((f) => f.num === +k);
+          if (o) { e.preventDefault(); highlight(o); pick(o); }
+        }
+      }
+      window.addEventListener("keydown", onKey);
+      ctx.offKeys = () => window.removeEventListener("keydown", onKey);
+
       function onArrive(o) {
         if (o === gold) { reelGold(); return; }
         if (o !== chosen) return;
@@ -809,7 +870,7 @@
         setPhase("bite"); st.bites = (st.bites || 0) + 1; biteWin = young ? 4.0 : 3.0; biteSpr.visible = true; sfx("bump"); sfx("splash"); ripple(HOLE.x, HOLE.z); burst(HOLE.x, ICE_Y + 0.05, HOLE.z, 6, "splash"); actionsFor();
       }
       function biteTimeout() {
-        if (young) { reel(); return; }
+        if (young || ++missed >= 2) { reel(); return; }      // two bites missed: it reels itself in
         biteSpr.visible = false; setPhase("nibble"); nibbleT = 1.2; actionsFor();
       }
       function flyTo(o, x1, y1, z1, dur, peakH, withReel) {
@@ -874,7 +935,7 @@
       }
       /** No allowed skill has short answers for the fish tags: ask on the card, then fish out the result. */
       async function playCardRound(cq) {
-        st.round++; chips(); chosen = null; nibbleFish = null; setPhase("card"); ctx.actions([]);
+        st.round++; chips(); chosen = null; nibbleFish = null; setPhase("card"); ctx.actions([]); highlight(null); pool.forEach((o) => { o.num = 0; });
         const ok = await ctx.askCard(cq);
         setPhase("reel");
         burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 22, "splash"); ripple(HOLE.x, HOLE.z);
@@ -905,33 +966,48 @@
         if (ok) {
           await landFish(o, o.ans.text);
         } else {
-          st.streak = 0; wrongCount++; chips();
+          st.streak = 0; wrongCount++; chips(); setPhase("explain");
           const fx = HOLE.x + 1.15, fz = HOLE.z + 0.35;
           const useBoot = !TEST && (wrongCount % 2 === 1);
-          if (useBoot) {
-            setTag(o, o.ans.text, "wrong"); sendAway(o);
-            await bootGag(fx, fz);
-          } else {
-            flyFish = o;
-            await flyTo(o, fx, 0.18, fz, 0.8, 1.6, true);
-            flyFish = null; lineState = "up"; sfx("splat"); kid.react("oops");
-            const h0 = o.h;
-            await tween(1.2, (k) => { o.y = 0.18 + Math.abs(Math.sin(k * Math.PI * 3)) * 0.4 * (1 - k * 0.6); o.g.rotation.set(0, h0, Math.sin(k * Math.PI * 6) * 1.2); });
-            sfx("bump");
-            await flyTo(o, HOLE.x, FISH_Y, HOLE.z, 0.6, 0.9, false);
-            setTag(o, o.ans.text, "wrong"); sendAway(o);
-          }
-          sfx("splash"); burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 14, "splash"); ripple(HOLE.x, HOLE.z);
+          // the right fish and the reason at once; the joke plays beside them
           const right = pool.find((f) => f.ans && f.ans.correct && f.mode !== "off");
-          const rt = right ? right.ans.text : (q.answers.find((a) => a.correct) || {}).text;
+          const rt = right ? right.ans.text : (q.answers.find((c) => c.correct) || {}).text;
+          highlight(null);
           if (right) { setTag(right, right.ans.text, "right"); glow(right, true); }
-          const lead = useBoot ? `Haha, an old boot! The answer is ${rt}.` : `The answer is ${rt}.`;
-          ctx.banner(lead, 0, `The answer is ${rt}.`);
-          await ctx.wait(ctx.wrongSecs());
+          const ex = q.explain ? plain(q.explain) : "", exSay = q.explainSay ? plain(q.explainSay) : ex;
+          ctx.banner(`${useBoot ? "Haha, an old boot! " : ""}The answer is ${rt}. ${ex}`, 0, `The answer is ${rt}. ${exSay}`);
+          const next = waitNext();
+          const joke = async () => {
+            if (useBoot) { setTag(o, o.ans.text, "wrong"); sendAway(o); await bootGag(fx, fz); }
+            else {
+              flyFish = o;
+              await flyTo(o, fx, 0.18, fz, 0.8, 1.6, true);
+              flyFish = null; lineState = "up"; sfx("splat"); kid.react("oops");
+              const h0 = o.h;
+              await tween(1.2, (k) => { o.y = 0.18 + Math.abs(Math.sin(k * Math.PI * 3)) * 0.4 * (1 - k * 0.6); o.g.rotation.set(0, h0, Math.sin(k * Math.PI * 6) * 1.2); });
+              sfx("bump");
+              await flyTo(o, HOLE.x, FISH_Y, HOLE.z, 0.6, 0.9, false);
+              setTag(o, o.ans.text, "wrong"); sendAway(o);
+            }
+            sfx("splash"); burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 14, "splash"); ripple(HOLE.x, HOLE.z);
+          };
+          await Promise.all([joke(), next]);
+          ctx.banner("");
           for (let i = 0; i < pool.length; i++) if (pool[i].mode !== "off") sendAway(pool[i]);
           await ctx.wait(0.8);
         }
         roundDone(ok);
+      }
+      /** The explanation stays until Next; the button wakes up after the core's wrong-answer pause. */
+      function waitNext() {
+        return new Promise((res) => {
+          let ready = false;
+          goNext = () => { if (!ready) return; ready = false; ctx.actions([]); res(); };
+          ctx.actions([{ label: "Next ▶", kind: "green", onClick: () => goNext() }]);
+          const b = document.querySelector("#actions button");
+          if (b) { b.disabled = true; b.style.opacity = 0.55; }
+          ctx.wait(ctx.wrongSecs()).then(() => { ready = true; if (b) { b.disabled = false; b.style.opacity = ""; if (keys) b.focus(); } });
+        });
       }
       function sendAway(o) {
         const a = Math.atan2(o.z, o.x) + U.rand(-0.3, 0.3); o.tx = Math.cos(a) * (POND + 1); o.tz = Math.sin(a) * (POND + 1); o.mode = "away";
@@ -985,11 +1061,14 @@
         if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(q);
         let ans = q.answers.slice();
         if (ans.length > pool.length) { const c = ans.find((a) => a.correct); ans = [c].concat(U.shuffle(ans.filter((a) => a !== c)).slice(0, pool.length - 1)); U.shuffle(ans); }
-        st.round++; chips(); chosen = null; nibbleFish = null; firstPickMs = 0;
+        st.round++; chips(); chosen = null; nibbleFish = null; firstPickMs = 0; missed = 0; hi = null;
         ctx.banner(q.title, 0, q.speak || q.title);
         const homes = homesFor(ans.length);
         const order = U.shuffle(pool.slice());
-        ans.forEach((a, i) => { const o = order[i]; setTag(o, a.text, ""); startFish(o, a, homes[i]); });
+        pool.forEach((o) => { o.ans = null; });          // a fish still swimming off keeps no old answer
+        const byX = ans.map((a, i) => i).sort((i, j) => homes[i][0] - homes[j][0]);
+        pool.forEach((o) => { o.num = 0; o.key = ""; });
+        ans.forEach((a, i) => { const o = order[i]; o.num = byX.indexOf(i) + 1; setTag(o, a.text, ""); startFish(o, a, homes[i]); });
         setPhase("choose");
         if (SD.Q.speechParts && ctx.settings && ctx.settings.readChoices !== false && q.speakChoices !== false) { try { A.say(SD.Q.speechParts(q, true)); } catch (e) { /* speech optional */ } }
         qAt = Date.now(); actionsFor();
@@ -1069,6 +1148,8 @@
       })();
     },
     exit(ctx) {
+      if (ctx.offKeys) ctx.offKeys();
+      document.body.classList.remove("sd-fishing");
       if (ctx.restoreKid) ctx.restoreKid();
       if (window.SD_FISH_TEST) window.SD_FISH_TEST.where = null;
     }
