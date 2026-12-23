@@ -11,8 +11,8 @@ $waited = 'waiting_teachers waiting_teachers.[] ' . $in('waiting_teachers.[]', '
 $flags = 'flags flags.student_signup flags.parent_approval flags.earn_rate flags.teacher_gift_week flags.student_coin_gift flags.student_item_gifts_week allowed allowed.*';
 $standing = 'role approval may_create_classes class_limit message note can_enter_code asked_at removed_after approved_at';
 
-// Calls of the owner's page that wait for their branch (P-16, second half).
-$coming = array_map(fn (array $row): array => $row + ['coming' => 'P-16'], [
+// The owner's page, second half.
+$page = [
     'GET /owner/summary' => ['for' => 'site owner', 'keys' => 'people people.students people.teachers people.parents people.waiting people.paused signed_in_today signed_in_today.students signed_in_today.adults
         classes classes.active classes.archived codes codes.unused codes.used codes.refused_last_7_days as_of'],
     'GET /owner/auto-joined' => ['for' => 'site owner', 'keys' => 'accounts accounts.[] ' . $in('accounts.[]', "$account ending joined_at") . ' next'],
@@ -25,9 +25,9 @@ $coming = array_map(fn (array $row): array => $row + ['coming' => 'P-16'], [
             $w->db->exec("UPDATE domain_rules SET domain = 'gate-school.example', outcome = 'staff' WHERE id = " . World::ROW);
             $w->db->exec('REPLACE INTO domain_rule_approves (rule_id, created_at) VALUES (' . World::ROW . ", '2026-12-01 08:00:00')");
         }],
-]);
+];
 
-return $coming + [
+return $page + [
     // The waiting adult's own two. A good code after a "no" is answered like a wrong one.
     'GET /teacher/approval' => ['for' => 'adult', 'keys' => $standing],
     'POST /teacher/redeem-code' => ['for' => 'adult', 'body' => ['code' => World::TEACHER_CODE], 'keys' => $standing,

@@ -76,8 +76,8 @@ return [
     'class_skill_rules' => $none('skill rules of a whole class'),
     'gifts' => $none('how much was given to a class or to how many children; who got it is in gift_recipients'),
     'domain_rules' => $none('school domains'),
-    'domain_rule_approves' => ['coming' => 'P-16'] + $none('which school domains let teachers in without waiting'),
-    'auto_approvals' => ['coming' => 'P-16'] + $mine('rule_id'),          // a grown-up's account that became a student's
+    'domain_rule_approves' => $none('which school domains let teachers in without waiting'),
+    'auto_approvals' => $mine('rule_id'),          // a grown-up's account that became a student's
     'teacher_codes' => $none('codes for grown-ups'),
     'skills' => $none('the list of skills'),
     'skill_standards' => $none('the state\'s standard codes'),
