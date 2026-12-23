@@ -118,3 +118,20 @@ context just to read "still waiting". That burns the owner's usage for nothing. 
   own in it and work only inside that folder. Never delete by pattern in the shared folder (`rm *.log` there removed
   another agent's files once): remove only your own folder, by its full name.
 
+- The graphics card may be shared with the owner's own program (from 12-23). If a timing-sensitive browser check fails while using the graphics launcher, rerun that check once with software drawing (`unset CHROME`) before calling it a failure, and say which way it passed.
+- **Keep test files OFF `/tmp` (owner's rule, 12-23).** `/tmp` on this PC is memory: leftovers there ate 14 GB of RAM.
+  At the start of your work run:
+  `export MYTMP=/run/media/superinodez/SSD1/snow-day/agent-tmp/<a-folder-name-of-your-own>; export TMPDIR=$HOME/.sdt/<a-name-of-at-most-8-characters>; mkdir -p "$MYTMP" "$TMPDIR"`
+  and put every clone, log, browser profile and scratch file under `$MYTMP` (not in `/tmp`, not in the shared
+  scratchpad). Set `TMPDIR` in every shell command that starts a test or a browser, since shell state does not carry
+  between your commands. Always quit browsers through the test tools (a killed browser leaves its profile folder
+  behind). As your LAST step before the final report: `rm -rf "$MYTMP"` (your own folder, by its full name) and say in
+  the report that you did. A local sweeper also deletes browser folders unused for 45 minutes; do not rely on it.
+- **CORRECTION 12-23 (read this): `TMPDIR` must be a SHORT path.** The test browser and the local database make a
+  socket file under `TMPDIR`, and a socket's full path may be at most 108 characters. A long `TMPDIR` (for example a
+  folder under `.../snow-day/agent-tmp/...` or under the shared scratchpad) makes every browser test fail with
+  "browser did not start ... Chrome instance exited" and `server/dev.py up` fail with "The database stopped by itself".
+  That is not a fault in the code under test. So: clones, logs and scratch files go in `$MYTMP` (the SSD folder, any
+  length); `TMPDIR` is `$HOME/.sdt/<at most 8 characters>` (a real disk, not memory). Delete BOTH folders, by their
+  full names, as your last step. If `server/dev.py up` says the database stopped by itself after such a failed start,
+  delete that copy's folder `/var/tmp/snowday-dev-1000/<your SNOWDAY_DEV_NAME>` (your own name only) and start again.

@@ -59,19 +59,19 @@ All values are stored base units. Display only: grades 1-2 x1, grade 3 x10, grad
 | Daily golden snowflakes | 1 each | 1 each | 3 a day |
 | Squall: warm-up / golden flake | 15 / 20 each | 3 / 2 each (7 in all) | 2 squalls a day |
 | All town finds together (not Santa) | none | - | **10 a day** |
-| **Today goal** (D54) | none | **30**: 10 for the first finished game + 20 for ten honest answers | once a day |
-| **Third play day of the week** (D54) | none | **100** | once a week, Sunday to Saturday night |
+| **Today goal** (D54, D81) | none | **30** for any 2 of the 3 rows; all 3 add a chosen sticker or badge | once a day |
+| **Third play day of the week** (D54, D81) | none | **150** | once a week, Sunday to Saturday night |
 | Refresher lesson finished | 0 | 5 | 2 a day |
 | Skill mastered (dashboard rule) | 0 | 15 | once per skill |
 | Growth on a skill (up 10 points, 8+ tries, 14 days) | 0 | 5 | 2 a week |
 | Teacher gift (D43) | none | presets 5 / 10 / 25 / 50 | popup at 100; **200 per student per week, hard-coded**, resets Saturday night |
-| Student gift (D44) | none | a decoration, never coins | 3 a week, class switch |
+| Student gift (D93, D95) | none | 5 of the giver's own coins, or a small cosmetic bought for a friend | 1 coin gift per classmate and 2 items a week; on by default |
 | Multiplayer snowball (M-31) | none | same snowball rule for every child, both sides | the normal daily taper |
 | "snowtest" cheat | 100 | off in source; owner grant instead | - |
 
 **Taper (D54):** game-round totals are paid at 60% (rounded up) after 20 active minutes in a day. Santa, Today, weekly
 and learning bonuses are never tapered. A student with extended time gets the threshold multiplied by the same
-factor. **Server safety net:** 200 coins an hour, 300 a day, gifts and the weekly 100 excluded; normal play never
+factor. **Server safety net:** 200 coins an hour, 300 a day, gifts and the weekly 150 excluded; normal play never
 reaches it. All of it except the 200 gift limit is server configuration, with a slow / normal / fast pace setting.
 
 ### What a round pays (typical child)
@@ -171,6 +171,7 @@ finds do not. A rapid guesser gets about 13 a session, all from Santa and town.
   - Sack: 5 coins at once, then "Bonus question?" on the normal question card at the child's own level, with the teacher's skill switches respected. Right = +20 with a small show. Wrong = explanation and "You keep your 5!".
   - A missed sack waits by the child's door until picked up (one at most), so choosing a learning game never costs a visit.
   - After 4 paid visits in a day he drops an ornament only. `santa` setting on / off, default on.
+  - **(D70, D77)** 3 presents per fly-by, one per child. **(D78)** At most 4 paid visits a day, then an ornament; with Santa off a mail plane drops supply packages with the same coins, question, timing and pick-one rule.
 - Files touched: `js/core/town.js`, `save.js`, `questions.js` (caller only)
 - Depends on: W-04, W-05. W-05 and M-23 should take these timings (W-05 says 3-5 and 10-13 min; M-23 says 10-14).
 - Size: 1 h, Sonnet (numbers and test; the build is W-05's 7 h)
@@ -238,11 +239,12 @@ finds do not. A rapid guesser gets about 13 a session, all from Santa and town.
 - Stage: S1 (local), S2 (server). **Card and mittens built in W-10**
 - Covers: D53, D54, ECO-15, LOOP-17 (coins)
 - What changes:
-  - Today 10 + 20; third play day 100 (a play day = one finished round with half its questions tried, as in W-10); refresher 5; mastery 15; growth 5.
+  - Today 30 for any two rows (D81); third play day 150 (D81) (a play day = one finished round with half its questions tried, as in W-10); refresher 5; mastery 15; growth 5.
   - No streaks, no "you missed a day"; the week resets quietly on Saturday night.
   - Taper at 20 active minutes. Message: "Your coin jar is filling slowly now. Stickers and badges still count!"
+  - **(D81)** Any 2 of the 3 Today rows earn 30 coins; all 3 also earn a sticker or badge the child chooses. The weekly bonus is **150** for three different days. Re-check the 6-12 week pacing for strong daily players (G-14).
 - Files touched: `games.js`, `save.js`, HUD
-- Depends on: G-01, G-07, W-10 (the 30 is paid by the Play and Learn rows; the "make or share" row lights the porch star and pays no coins), P-25 (mastery rule)
+- Depends on: G-01, G-07, W-10 (any two rows pay the 30, D81), P-25 (mastery rule)
 - Size: 3 h, Opus
 - Done when: a simulated month of 3, 4 and 5 days a week matches the pacing table within 10%.
 
@@ -275,12 +277,12 @@ finds do not. A rapid guesser gets about 13 a session, all from Santa and town.
 - Stage: S6
 - Covers: D44, ECO-22 (gift row)
 - What changes:
-  - Give a decoration you bought: it leaves your things and goes to theirs. Never coins, rides, pets, house steps, free or earned items.
-  - 3 a week per giver, founder-hat share not counted, class switch (default off until confirmed). Preset wrapping, no text. The receiver can put it away.
+  - **(D93, D95)** Items: the giver buys a new small cosmetic for the friend at shop price and keeps their own things. No pets, vehicles, house steps or earned items. Coins: 5 of the giver's own, once per classmate per week.
+  - 2 item gifts a week per giver, founder-hat share not counted, on by default with a teacher off-switch (D93). Preset wrapping, no text. The receiver can put it away.
 - Files touched: gift endpoint, gift dialog
 - Depends on: **M-34 and P-47 build it**; G marks which catalogue items can be given and tests the economy side
 - Size: 1 h, Sonnet
-- Done when: the fourth gift is refused kindly; no item or coin is ever duplicated in a two-client test.
+- Done when: the third item gift and a second coin gift to one classmate are refused kindly; no item or coin is ever duplicated in a two-client test.
 
 ### G-12 "Saving for..." and shop tiers
 - Stage: S3
@@ -310,6 +312,7 @@ finds do not. A rapid guesser gets about 13 a session, all from Santa and town.
 | Second copies of yard items | half price | about 415 |
 
   - No renting, upkeep, trading, random boxes or timers. ECO's coin-funded class project is dropped: D48's tree grows from right answers.
+  - **(D92, D96)** Add the special roof family and the big house themes (W-41, A-57), priced inside the 6-12 week pacing.
 - Files touched: `catalog.json`, art packs, stand code
 - Depends on: art; W-21 builds the ladder and W-31 the seasonal events; G-07
 - Size: 8 h (catalogue and in-game hooks; models are art's), Opus
@@ -322,6 +325,7 @@ finds do not. A rapid guesser gets about 13 a session, all from Santa and town.
   - Move audit 06's bots (kept in `RnD/harness/06/`) into `tools/bots/` and re-run weak, average, strong and guesser over all nine games and a full session.
   - After two pilot weeks, compare real coins per minute, accuracy, retry success, Santa catches and games per session with the model; tune `rewards.json`.
   - Watch grade 1 against grade 5 income. If they differ by more than 15%, adjust finish bonuses, not per-question pay.
+  - **(D81, D92, D93)** The bot check uses the 150 weekly bonus, theme and roof prices and gift spending.
 - Files touched: `tools/bots/`, a small report script
 - Depends on: G-01 to G-05; pilot data from platform
 - Size: 5 h, Sonnet
@@ -710,6 +714,7 @@ finds do not. A rapid guesser gets about 13 a session, all from Santa and town.
   - Instruments in the saved jingle always stay unlocked; nothing is overwritten unless the pattern changed.
   - No compose timer; the class timer does that job. Undo; Cozy Idea can be undone and clears cells 9-16.
   - "Sound is off - turn on" button when Effects are muted. Stop the loop when the Leave window opens (unverified today).
+  - **(D83)** Removing the composing timer is settled; the class session timer still applies.
 - Files touched: `js/games/studio.js`
 - Depends on: G-01 (save bonus once a day)
 - Size: 3 h, Sonnet
@@ -840,6 +845,7 @@ mug). Main theme: eight singable bars, F major, 80 BPM, celesta; its first four 
   - Plays twice with an ending, then rests 30 s for that listener; the doorbell replays it. Music dips to about 35%, not 6%.
   - Drifting note and caption "Maya R.'s jingle". Kids can mute others' jingles; teachers can mute for the class; off in Sensory Calm. Silent during questions and read-aloud.
   - Stored packed, 64 bytes at most: version, tempo index, instrument index, step bits. No text. Teacher can clear one.
+  - **(D82)** A house with a tune shows small floating notes visible from the road; the tune itself still plays only on the porch.
 - Files touched: jingle player, `town.js`, server check
 - Depends on: M-11 (neighbors' porches), platform, G-47
 - Size: 4 h, Opus
@@ -853,6 +859,7 @@ mug). Main theme: eight singable bars, F major, 80 BPM, celesta; its first four 
   - Volume saved per student, default 60%. Class sound: all / voice only / silent.
   - Every event has a caption, and critical ones an on-screen sign (bite, buzzer, incoming ball). Spoken lines show as text. The build fails if one is missing.
   - Sensory Calm drops buzzers and crowds, softens starts, holds one music layer, mutes others' jingles.
+  - **(D82)** Music, voice volume and voice speed follow the child to any device (with the account save).
 - Files touched: audio data, sound popover, `access.js`
 - Depends on: G-50, UI, dashboard, platform; L (reader volume and speed)
 - Size: 7 h, Opus
@@ -1086,7 +1093,7 @@ Packages that span stages are counted in their first stage; hours are split roug
 - After two pilot weeks, look at the pacing report and pick slow / normal / fast.
 
 ## Open questions for the owner
-1. A child who plays only 3 short sessions a week and finds questions hard needs about 13 weeks for the whole large set. Fine, or raise the weekly bonus from 100 to 130?
+1. **Settled (D81): the weekly bonus is 150.** Was: a child who plays only 3 short sessions a week and finds questions hard needs about 13 weeks for the whole large set. Fine, or raise the weekly bonus from 100 to 130?
 2. The third-session bonus counts three different *days*. Do any of your classes play twice on one day?
 3. Remove the Beat Studio composing timer and rely on the class timer? (Plan assumes yes.)
 4. May snowmen and cookies appear to classmates automatically, with a teacher hide button? (Plan assumes yes; they cannot contain words or drawings.)
@@ -1109,7 +1116,7 @@ Packages that span stages are counted in their first stage; hours are split roug
 - Coins for right answers are kept even if a child has to leave mid-game.
 - A typical 15-20 minute session earns about 100 coins, mostly from learning.
 - Finishing the daily goal gives 30 coins (new).
-- The third day of play in a week gives 100 coins, and missing days never costs anything (new).
+- The third day of play in a week gives 150 coins (D81), and missing days never costs anything (new).
 - After about 20 minutes in a day, game coins slow down gently (new).
 - Finishing a refresher lesson, mastering a skill or improving a lot gives bonus coins (new).
 - Large upgrades take about 6 to 13 weeks, depending on how often and how long a child plays.

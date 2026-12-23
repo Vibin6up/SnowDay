@@ -274,4 +274,11 @@
 - **Owner-server builder (12-23):** `schema_test.php` fails when run after `test_teach.py` (audit rows left behind): a
   test-order problem to fix; `parent_approval` is now the strings "on"/"off"; a student ending on a Workspace name beats
   staff sub-domains; adults already waiting stay waiting when a staff ending is added.
+- **D89/D94 server job built (12-23), calls** (T = `/teacher/classes/{cid}`, S = `T/students/{sid}`): `POST /me/class/look
+  {code}` → `{class:{name}}`; `POST T/roster/give-all` → `{code, made:[id], cards}`; `GET T/roster` adds `no_card:[id]`,
+  class adds `google_waiting`; `GET|POST|DELETE /me/google-link`; `GET T/google-links`; `POST S/google-link`;
+  `POST S/google-link/{request}/approve|refuse`; `DELETE S/google-link`; `GET /owner/google-links` + approve/refuse/delete.
+  Trap to explain in the UI: a Google account that already signed in on its own (even empty) cannot be added; after an
+  undo, a school account's next sign-in makes a new empty player. Teacher page and owner page need screens for pending
+  links (not built). The dashboard tour (D90) should cover it.
 

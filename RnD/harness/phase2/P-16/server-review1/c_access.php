@@ -228,6 +228,7 @@ note('switched off, then that parent arrives', $u ? [$u['role'], $u['approval']]
 $put(['student_signup' => 'open']);
 note('open: child at students-x.example', says($o, 'e-k1', 'no', 'k@students-x.example', 'x.example'));
 note('open: anybody with a Workspace says "no"', says($o, 'e-k2', 'no', 'k@anything.example', 'anything.example'));
+// k@gmail.com cannot exist (Gmail names have 6+ signs): nobody's real address.
 note('open: a private Gmail says "no"', says($o, 'e-k3', 'no', 'k@gmail.com', null));
 $put(['student_signup' => 'pilot']);
 note('pilot: the same', says($o, 'e-k4', 'no', 'k2@anything.example', 'anything.example'));

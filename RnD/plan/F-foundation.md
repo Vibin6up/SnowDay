@@ -60,9 +60,10 @@ Counts and bytes are hard gates in CI. Times use loose limits, because CI machin
   - Move old notes (`DESIGN*`, `REVIEW-*`, `ROADMAP-AAA.md`, `PORTFOLIO-SCORECARD.md`, `STATE.md`) to `docs/history/`. Keep a short current `docs/STATUS.md`.
   - Remove the neural voice files: `assets/voices/`, `lib/ort*`, `lib/espeak/` (about 85 MB, and eSpeak is GPL). In the **same commit** drop the voice-engine tag from `index.html`, its patch in `make_web.py` (which exits if its pattern is missing) and the offline voice row in the picker. Recorded clips and the browser voice stay.
   - Add `THIRD-PARTY-NOTICES.md` with full licence texts for three.js, GLTFLoader and the five fonts. Read each licence at its source; do not write it from memory.
-  - Add `LICENSE` once the owner picks (see questions). Until then the README says "no licence granted yet".
+  - Add `LICENSE`: all rights reserved (D80).
   - `.gitignore`: add `node_modules/`, `.env*`, `config.php`, `*.sql`, `*.sql.gz`, `server/vendor/`, `test-results/`.
   - Do not rewrite git history: deleted files stay in old commits (`.git` is 77 MB). CI uses shallow clones. The 206 `edge-tts` clips stay until audio replaces them.
+  - **(D80, D94)** `LICENSE` says all rights reserved. Old voice clips and engine are removed going forward only; public history is not rewritten for them.
 - Files touched: root files, `lib/`, `assets/voices/`, `index.html`, `tools/make_web.py`, `js/core/tts.js`, `js/core/audio.js`
 - Depends on: owner's licence choice (only the `LICENSE` file waits)
 - Size: 3 h, Sonnet
@@ -122,6 +123,7 @@ Counts and bytes are hard gates in CI. Times use loose limits, because CI machin
   - Both addresses share one site, so browsers should allow this read. Prove it in Chrome, Firefox and on one Chromebook first. Fallback: a one-tap "Bring my kid" button on the old page.
   - Never put save data in a web address (it holds names). Treat the import as untrusted: it goes through `normSettings`/`normPlayer` and stays on the device. It only runs if the new address has no save.
   - Mark imported players `legacy: true` so accounts can grant look, badge and hat later (PLAT-67, platform). Leave the old save where it is.
+  - **(D79)** The signed-in version goes on its own subdomain; today's public game stays untouched until the new one is proven. Build and test the hand-off first, but switch on the "We moved!" forward only then.
 - Files touched: `web/moved/`, `js/core/save.js`, `tools/make_web.py`
 - Depends on: F-04; owner: subdomain name, creation, and a check that school filters allow it
 - Size: 4 h, Opus
