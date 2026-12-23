@@ -20,7 +20,7 @@ import glob, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "server", "words.json")
-SKIP = ("js/lib/", "js/boot/", "js/skills/", "js/core/questions.js", "js/core/standards_lessons.js", "js/core/remediation.js", "js/core/math_tools.js")
+SKIP = ("js/lib/", "js/skills/", "js/core/questions.js", "js/core/standards_lessons.js", "js/core/remediation.js", "js/core/math_tools.js")
 WORD = r"[A-Za-z][A-Za-z0-9_]{0,31}"
 # Save fields that the server must keep whatever this copy of the game writes: the practice record of the K questions
 # ({n, at}, js/core/save.js) and the first-time tour (townSeen.tour = {v, step, done}, js/core/town.js).
@@ -33,7 +33,7 @@ def wanted():
     files = sorted(glob.glob(os.path.join(ROOT, "js", "**", "*.js"), recursive=True))
     for path in files:
         name = os.path.relpath(path, ROOT).replace(os.sep, "/")
-        if name.startswith(SKIP):
+        if name.startswith(SKIP + ("js/boot/",)):   # js/boot: the start screens (Q-04), never in a save
             continue
         with open(path, encoding="utf-8") as fh:
             for m in FOUND.finditer(fh.read()):
