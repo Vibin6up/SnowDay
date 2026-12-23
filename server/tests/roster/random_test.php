@@ -158,7 +158,7 @@ $should = array_map(fn ($k) => $k['pictures'], array_filter($kids, fn ($k) => $k
 ksort($now);
 ksort($should);
 ok($now === $should, 'and every card shows the pictures the child has');
-same(0, (int) $s->row('SELECT COUNT(*) AS n FROM roster_credentials r LEFT JOIN users u ON u.id = r.user_id WHERE u.id IS NULL OR u.auth_type <> \'roster\'')['n'], 'no pictures without a child');
+same(0, (int) $s->row('SELECT COUNT(*) AS n FROM roster_credentials r LEFT JOIN users u ON u.id = r.user_id WHERE u.id IS NULL OR u.role <> \'student\'')['n'], 'no pictures without a child');
 
 echo "- a class deleted for good\n";
 $t->call('POST', "{$a['at']}/archive", []);
