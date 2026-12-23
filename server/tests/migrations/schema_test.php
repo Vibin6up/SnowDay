@@ -11,6 +11,10 @@ $col = fn (string $sql, array $v = []) => ($st = $db->prepare($sql))->execute($v
 $one = fn (string $sql, array $v = []) => $col($sql, $v)[0] ?? null;
 $try = fn (string $sql, array $v = [], ?PDO $on = null) => mt_refused(fn () => ($on ?? $db)->prepare($sql)->execute($v));
 $now = '2027-01-15 20:00:00';
+// What was there before: other tests, a browser or a person may have used this copy, so only what this test changes is counted.
+$counts = fn () => array_map(intval(...), $db->query("SELECT 'classes', COUNT(*) FROM classes UNION ALL SELECT 'wallets', COUNT(*) FROM wallets UNION ALL SELECT 'coins', COALESCE(SUM(balance), 0) FROM wallets
+    UNION ALL SELECT 'totals', COUNT(*) FROM daily_skill_stats UNION ALL SELECT 'students', COUNT(*) FROM users WHERE role = 'student' UNION ALL SELECT 'enrollments', COUNT(*) FROM enrollments
+    UNION ALL SELECT 'audit', COUNT(*) FROM audit_log")->fetchAll(PDO::FETCH_KEY_PAIR));
 $queries = mt_queries();
 echo '- ' . $one('SELECT VERSION()') . "\n";
 
@@ -74,9 +78,13 @@ if (!$one("SELECT 1 FROM users WHERE google_sub = 'seed-owner'")) {
     mt_finish();
 }
 $id = fn (string $sub) => (int) $one('SELECT id FROM users WHERE google_sub = ?', [$sub]);
-[$student, $moved, $teacher, $teacher2] = [$id('seed-student-001'), $id('seed-student-005'), $id('seed-teacher-1'), $id('seed-teacher-2')];
-$class = (int) $one('SELECT class_id FROM enrollments WHERE user_id = ?', [$student]);
-$other = (int) $one('SELECT id FROM classes WHERE owner_user_id = ? ORDER BY id LIMIT 1', [$teacher2]);
+[$moved, $teacher, $teacher2] = [$id('seed-student-005'), $id('seed-teacher-1'), $id('seed-teacher-2')];
+// Any seeded child who is in a class of teacher 1 now and has only ever been there: somebody may have moved the first one.
+[$student, $class] = $db->query("SELECT u.id, e.class_id FROM users u JOIN enrollments e ON e.live_user = u.id JOIN classes c ON c.id = e.class_id
+    WHERE u.google_sub LIKE 'seed-student-%' AND u.id <> $moved AND c.owner_user_id = $teacher AND c.status = 'active' AND (SELECT COUNT(*) FROM enrollments o WHERE o.user_id = u.id) = 1
+    AND EXISTS (SELECT 1 FROM answer_events a WHERE a.user_id = u.id AND a.class_id = c.id) ORDER BY u.id LIMIT 1")->fetch(PDO::FETCH_NUM) ?: [0, 0];
+$other = (int) $one("SELECT id FROM classes WHERE owner_user_id = ? AND status = 'active' ORDER BY id LIMIT 1", [$teacher2]);
+$was = $counts();
 $today = $one('SELECT MAX(local_day) FROM answer_events WHERE class_id = ?', [$class]);
 $days = $col('SELECT DISTINCT local_day FROM answer_events ORDER BY 1');
 $skill = (int) $one('SELECT skill_key FROM skills WHERE grade_lo <= 3 AND grade_hi >= 4 LIMIT 1');
@@ -290,11 +298,26 @@ try {
 } finally {
     $wipe();
 }
-mt_same([0, 0, 0], [(int) $one('SELECT COUNT(*) FROM wallet_ledger'), (int) $one('SELECT COUNT(*) FROM gift_week_totals'), (int) $one('SELECT COUNT(*) FROM student_gift_week_totals')], 'deleting the test accounts took their ledger rows with them (the account path still works under the guard)');
+mt_same([0, 0, 0], [(int) $one('SELECT COUNT(*) FROM wallet_ledger WHERE user_id BETWEEN 900000 AND 900099'), (int) $one('SELECT COUNT(*) FROM gift_week_totals WHERE user_id BETWEEN 900000 AND 900099'), (int) $one('SELECT COUNT(*) FROM student_gift_week_totals WHERE user_id BETWEEN 900000 AND 900099')], 'deleting the test accounts took their ledger rows with them (the account path still works under the guard)');
 
 // ---------------------------------------------------------------- roll-up
 echo "- daily totals from answers\n";
 $db->beginTransaction();
+// Only the fake school as it was loaded, whatever a person or another test has added since. All of it comes back with the rollback.
+$extra = ["SELECT id FROM users WHERE google_sub IS NULL OR google_sub NOT REGEXP '^seed-(owner|teacher-[123]|student-[0-9]{3})$'",
+    "SELECT id FROM classes WHERE owner_user_id NOT IN (SELECT id FROM users WHERE google_sub REGEXP '^seed-teacher-[123]$') OR id > 6"];
+[$people, $rooms] = array_map(fn ($sql) => implode(',', $col($sql)) ?: '0', $extra);
+foreach (['answer_events', 'game_sessions', 'daily_skill_stats', 'daily_student_stats', 'daily_game_stats'] as $t) {
+    $db->exec("DELETE FROM $t WHERE user_id IN ($people) OR class_id IN ($rooms)" . (str_starts_with($t, 'daily') ? ' OR 1 = 1' : ''));
+}
+$db->exec("DELETE FROM classes WHERE id IN ($rooms)");
+$db->exec("DELETE FROM users WHERE id IN ($people)");
+foreach (['answer_details', 'sessions', 'role_preassignments', 'audit_log', 'data_requests', 'student_live', 'skill_state', 'player_profiles', 'inventory', 'achievements_unlocked', 'game_stats', 'student_skill_rules',
+    'class_skill_rules', 'student_settings', 'gifts', 'gift_week_totals', 'student_gift_week_totals', 'class_invites', 'teacher_alerts', 'level_suggestions'] as $t) {
+    $db->exec("DELETE FROM $t");
+}
+$inside = (int) $one('SELECT COUNT(*) FROM classes');
+$days = $col('SELECT DISTINCT local_day FROM answer_events ORDER BY 1');
 foreach ($db->query('SELECT DISTINCT class_id, local_day AS day FROM answer_events')->fetchAll() as $classDay) {
     mt_run($db, 'rollup_clear_class_day', $classDay + ['raw_kept_from' => $days[0]]);
     mt_run($db, 'rollup_build_class_day', $classDay + ['raw_kept_from' => $days[0]]);
@@ -478,11 +501,10 @@ mt_same([count($kids), count($kids), count($kids)], [(int) $one("SELECT COUNT(*)
 mt_ok((int) $one("SELECT COUNT(*) FROM wallet_ledger WHERE user_id IN ($in)") > 0 && (int) $one("SELECT COUNT(*) FROM answer_events WHERE user_id IN ($in)") === 0,
     'their coin history stays, their answers in that class are gone');
 $deleteClass($other);
-mt_same([null, null, 4], [$one('SELECT 1 FROM users WHERE id = 900002'), $one('SELECT 1 FROM users WHERE id = 900003'), (int) $one('SELECT COUNT(*) FROM classes')],
-    'deleting their last class takes those two accounts as well; four classes are untouched');
+mt_same([null, null, -2], [$one('SELECT 1 FROM users WHERE id = 900002'), $one('SELECT 1 FROM users WHERE id = 900003'), (int) $one('SELECT COUNT(*) FROM classes') - $inside],
+    'deleting their last class takes those two accounts as well; no third class is touched');
 $db->rollBack();
-mt_same([150, 0, 0, 150], [(int) $one('SELECT COUNT(*) FROM wallets'), (int) $one('SELECT SUM(balance) FROM wallets'), (int) $one('SELECT COUNT(*) FROM daily_skill_stats'), (int) $one("SELECT COUNT(*) FROM users WHERE role = 'student'")],
-    'everything this test wrote is undone');
+mt_same($was, $counts(), 'everything this test wrote is undone');
 mt_same(0, (int) $one("SELECT COUNT(*) FROM users WHERE id >= 900000"), 'and no test account is left');
 
 // ---------------------------------------------------------------- tables that come later

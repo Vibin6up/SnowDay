@@ -175,7 +175,7 @@ jobs:
   server:
     name: server on ${{ matrix.name }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20 # the tests take about 7 on a desktop computer
     # MySQL has not passed here yet: it reports and does not block. Remove "informational" once it has.
     continue-on-error: ${{ matrix.informational }}
     strategy:
@@ -268,6 +268,45 @@ jobs:
           path: test-results/server/
           if-no-files-found: warn
           retention-days: 14
+
+  # The owner's scripts on a whole computer: they start databases of their own with server/dev.py, so they need MariaDB's programs here
+  # and not in a container. Puts a backup back, breaks a restore off in the middle, and types every command of RUNBOOK.md.
+  restore:
+    name: backup, restore and runbook
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SNOWDAY_DEV_NAME: ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.3"
+          extensions: pdo_mysql, mbstring, curl, openssl, intl
+          coverage: none
+          tools: none
+      - name: MariaDB's programs instead of the MySQL that is on the runner
+        run: |
+          sudo systemctl stop mysql || true
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get purge -y -q 'mysql-server*' 'mysql-client*' mysql-common || true
+          sudo rm -rf /var/lib/mysql /etc/mysql
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q mariadb-server mariadb-client
+          sudo systemctl stop mariadb || true
+          mariadbd --version || /usr/sbin/mariadbd --version
+          # setup-php's php is not in /usr/bin, where the runbook's cron form expects it
+          [ -x /usr/bin/php ] || sudo ln -s "$(command -v php)" /usr/bin/php
+      - name: Start a local copy and load the fake school
+        run: python3 server/dev.py up && python3 server/dev.py seed
+      - name: A backup comes back, deleted children do not, a broken-off restore is no backup
+        run: python3 server/tests/gate/restore_check.py
+      - name: Every command of the runbook works as written
+        run: python3 server/tests/gate/runbook_check.py
+      - name: Stop it
+        if: ${{ always() }}
+        run: python3 server/dev.py down || true
 
   # Placeholder for the dashboard's own tests (its scripts are already syntax-checked by "npm run check").
   teach:
