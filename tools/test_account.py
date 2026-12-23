@@ -509,6 +509,7 @@ def pictures():
         t("POST", f"/teacher/classes/{c['id']}/roster/paste", {"names": "Rivera, Maya\nBo Chan", "students": 0})
         cards = {k["display_name"]: k for k in t("GET", f"/teacher/classes/{c['id']}/roster/cards")["cards"]}
         with Page() as p:
+            p.refused("401|423", r"auth/roster/sign-in", "wrong pictures, until the card is locked")
             p.name = f"picture login, {n} pictures"
             right = cards["Maya R."]["pictures"]; pad(p, ["fox" if right[0] != "fox" else "owl"] + right[1:], "Maya R.", n, code=c["code"], right=right, unlock=lambda: t("POST", f"/teacher/classes/{c['id']}/roster/{cards['Maya R.']['id']}/unlock"))
             ok(p.player()["grade"] == n and p.player()["name"] == "Maya R.", "signed in with pictures: in the town with the class's grade")

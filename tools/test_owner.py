@@ -425,6 +425,7 @@ def for_owner():
     clean(); T.OUT, keep = FOR_OWNER, T.OUT
     for who, name, says in (("morgan", "Morgan Lake", "teacher"), ("robin", "Robin Teal", "teacher"), ("lee", "Lee Frost", "teacher"), ("sky", "Sky Winter", "parent")): arrive(who, name, says, "myschool.example")
     with owner_page() as p:
+        p.refused("409", r"owner/domain-rules", "the server asks before two rules meet")
         def pic(name): p.ev("document.querySelectorAll('.toast-x').forEach(b=>b.click())"); time.sleep(.5); p.shot(name)
         p.sees("Morgan L."); p.wait("document.querySelector('.numbers')"); pic("1-home.png"); p.press("Add student addresses"); p.sees("What comes after"); pic("2-school-emails-empty.png")
         add_students(p, "student.myschool.example"); p.sees("Saved."); pic("3-one-students-ending.png")
