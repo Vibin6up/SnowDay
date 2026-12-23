@@ -74,6 +74,8 @@ these calls can change, pause, sign out or make an owner (`is_owner`).
 |---|---|---|---|
 | `GET /teacher/approval` | teacher, parent, owner | | **standing** |
 | `POST /teacher/redeem-code` | teacher, parent | `{code}` as typed | `200` **standing**, now approved. Then ask `GET /me` again. `code_invalid`, `already_approved`, `parents_closed`, `slow_down` |
+| `GET /owner/summary` | owner | | The numbers of the first page, see below |
+| `GET /owner/auto-joined` | owner | `?after=` an account id | `{accounts: [account + {ending, joined_at}], next}`: adults a staff ending approved, newest first, 50 at a time; also those paused or denied since |
 | `GET /owner/pending` | owner | | `{pending: [waiting], more, parents_open}`, the longest wait first, 200 at most; `more`: there are others |
 | `POST /owner/pending/{uid}/approve` | owner, fresh | `{class_limit?}`, 1 to 10 (10) | `{account, classes}`. `not_waiting`, `parents_closed`, `account_paused` |
 | `POST /owner/pending/{uid}/deny` | owner, fresh | `{}` | `{account, classes}`. `not_waiting` |
@@ -83,16 +85,20 @@ these calls can change, pause, sign out or make an owner (`is_owner`).
 | `POST /owner/users/{uid}/logout-all` | owner, fresh | `{}` | `204` |
 | `GET /owner/teacher-codes` | owner | | `{teacher_codes: [teacher_code]}`, newest first, the last 500 |
 | `POST /owner/teacher-codes` | owner, fresh | See "Teacher codes" | `201 {code, teacher_code}`. **`code` is shown this once** and cannot be asked for again |
+| `GET /owner/teacher-codes/refused` | owner | | `{refused: [{at, reason, account, code}]}`, the newest 50. See "Teacher codes" |
 | `GET /owner/teacher-codes/{code}` | owner | `{code}` is the `id`, not the code itself | `{teacher_code, used_by: [{id, display_name, email, approval, at}]}` |
 | `POST /owner/teacher-codes/{code}/revoke` | owner, fresh | `{}` | `{teacher_code}`. No new uses; whoever used it stays approved (`PATCH` each one with `approval: "revoked"` to change that). Twice is fine |
 | `GET /owner/preassignments` | owner | | `{preassignments: [preset]}`, those still in force |
 | `POST /owner/preassignments` | owner, fresh | `{email, role, approval?}` | `201 {preassignment: preset}`. `account_exists` |
 | `DELETE /owner/preassignments/{preset}` | owner, fresh | `{}` | `204` |
 | `GET /owner/domain-rules` | owner | | `{rules: [rule]}` |
-| `POST /owner/domain-rules` | owner, fresh | `{domain, outcome, local_pattern?, priority?, note?}` | `201 {rule}`. `rule_exists` |
+| `POST /owner/domain-rules` | owner, fresh | `{domain, outcome, local_pattern?, priority?, note?, confirm?}` | `201 {rule, waiting_teachers, more}`. `rule_exists`, `ending_is_both`, and the three questions `ending_in_use`, `confirm_staff_ending`, `rules_overlap` |
+| `PATCH /owner/domain-rules/{rule}` | owner, fresh | Any of the same fields; `local_pattern: null` takes a pattern away | `{rule, waiting_teachers, more}`, same `id`. One step: the old rule or the new one, never none. Refusals as for `POST` |
+| `GET /owner/domain-rules/{rule}/waiting-teachers` | owner | | `{waiting_teachers: [{id, display_name, email, asked_at}], more}`. See "Teachers who waited already" |
+| `POST /owner/domain-rules/{rule}/waiting-teachers/approve` | owner, fresh | `{accounts: [id]}`, 1 to 200 ids from that list | `{approved: [id], skipped: [id], waiting_teachers, more}`: the last two are who is left. `not_staff_ending` |
 | `DELETE /owner/domain-rules/{rule}` | owner, fresh | `{}` | `204`. Accounts that exist stay |
-| `GET /owner/flags` | owner | | `{flags: {student_signup: "pilot"/"open", parent_approval: true/false}}` |
-| `PUT /owner/flags` | owner, fresh | `{student_signup}` | As `GET`. `parent_approval` cannot be changed here |
+| `GET /owner/flags` | owner | | `{flags, allowed}`, see "Site switches" |
+| `PUT /owner/flags` | owner, fresh | Any of the switches | As `GET`. All of it or, with one bad value, nothing |
 
 | Code | Status | When |
 |---|---|---|
@@ -106,7 +112,26 @@ these calls can change, pause, sign out or make an owner (`is_owner`).
 | `in_class` | 409 | Student to adult: the child is in a class, or waits to be let into one. The teacher removes them first |
 | `picture_account` | 409 | A picture-password account can only be a student |
 | `account_exists` | 409 | Somebody signed in with this address already. `error.fields.account` is the id. Only for adults whose address is stored: for the address of a student, or of an adult who was a student and has not signed in since, the reply is an ordinary `201`, so nobody learns whose it is |
-| `rule_exists` | 409 | The same domain and pattern: remove the old rule first |
+| `rule_exists` | 409 | There is another rule for the same domain and pattern: `error.fields.rules[0]` |
+| `ending_is_both` | 409 | `student` (also with a pattern) and `staff_approved` on one ending. Never, `confirm` or not; `error.fields.rules[0]` is the other rule. Offer `staff`: they are asked and wait for a yes |
+| `ending_in_use` | 409 | A question: a `student` rule on an ending that grown-ups use, or the owner |
+| `confirm_staff_ending` | 409 | A question, **always** asked when a rule becomes `staff_approved` or such a rule gets another ending |
+| `rules_overlap` | 409 | A question: this rule and another one reach the same people, and only the nearer one counts for them |
+| `not_staff_ending` | 409 | The rule is not `staff_approved` any more. Load the list again |
+
+**The three questions** carry everything there is to confirm at once: `error.fields` is `{reasons: [code], counts: {owner, teachers, parents, waiting, denied, students, picture_students}, rules: [{id, domain, outcome,
+local_pattern, priority, wins}], says_student}`. `error.code` is the first of `reasons`; show all of them. `wins` is `this` (the rule being saved counts) or `other`. `picture_students` are children without a Google
+account in classes of that school. `says_student`: a staff ending with the word "student" in it. After a yes send the same call with `confirm: true`; the audit log keeps that, the reasons and the numbers.
+
+### Site switches
+`flags`: `{student_signup: "pilot"/"open", parent_approval: "on"/"off", earn_rate, teacher_gift_week, student_coin_gift, student_item_gifts_week}`. `allowed` has the same names: a list of the words that may be sent, or
+`{min, max, step}` for a number. `earn_rate` is a factor, 1 = the normal pace (the flag behind it holds percent). `student_coin_gift`
+(0 to 10, 5): coins in a gift from a child to a classmate, 0 = no coin gifts. `student_item_gifts_week` (0 to 5, 2): small items a child may give away in a week (D93, D95). A bad value or an unknown name is `invalid` with the name in `error.fields`.
+
+### The numbers of the first page
+`GET /owner/summary`: `{people: {students, teachers, parents, waiting, paused}, signed_in_today: {students, adults}, classes: {active, archived}, codes: {unused, used, refused_last_7_days}, as_of}`.
+`teachers` and `parents` are approved; `paused` is anybody paused and in no other number; denied accounts and the owner are in none. `signed_in_today` is everybody who was here, in the site's time zone.
+`unused`: nobody used it and it still works. `used`: used at least once.
 
 ### The 10 minutes
 They start with the owner's sign-in and are **fixed: working does not extend them** (the session itself lives on, so looking still works). `session.elevated_until` of `GET /me` is the
@@ -134,7 +159,7 @@ Google Workspace, null for a personal account. **`domain` null: Google does not 
 how many approved adults share the domain. `email` can be null for somebody who was a student until now: it comes with their next sign-in.
 `can_approve` is false for parents while they are held.
 
-**account**: `{id, role, approval, approved_via: "code"/"owner"/null, approved_at, status: "active"/"suspended", display_name, email, domain, workspace, login: "google"/"roster",
+**account**: `{id, role, approval, approved_via: "code"/"owner"/"staff_ending"/null, approved_at, status: "active"/"suspended", display_name, email, domain, workspace, login: "google"/"roster",
 class: {id, name} or null, classes_owned, class_limit, created_at, last_login_at, last_active_day, can_change}`. For a student `email` and `class_limit` are null;
 `class` is for students. `can_change` is false for the owner: offer no controls. `last_active_day` is a day, `2027-01-31`.
 
@@ -153,17 +178,19 @@ class: {id, name} or null, classes_owned, class_limit, created_at, last_login_at
 - "It's a student" beside Deny is `{role: "student"}`.
 
 **Parents are held** by the flag `parent_approval`, off until the parent-consent wording is checked (PLAT-80). Until then nobody can approve one, by code or by click, and a
-preset never does. They may sign up and wait. It is switched with `php server/bin/flags.php parent_approval on`, not from a screen.
+preset never does. They may sign up and wait. The owner switches it with `PUT /owner/flags`.
 
 ### Teacher codes
 To make one, all optional: `{label, grants, class_limit, max_uses, expires_in_days, bound_email, bound_domain}`.
-- `label`: a note for the owner, 80 letters, no `@`. `grants`: `teacher` (the default), `parent`, `any`. `class_limit` 1 to 10 (10). `max_uses` 1 to 500 (1).
+- `label`: a note for the owner, 80 letters, no `@`, one line without control or direction signs (as the `note` of a rule, 120). `grants`: `teacher` (the default), `parent`, `any`. `class_limit` 1 to 10 (10). `max_uses` 1 to 500 (1).
   `expires_in_days` 1 to 90 (30); offer 7, 30 and 90.
 - `bound_email` or `bound_domain`, not both. The address is kept as a fingerprint only and never shown again, so suggest a `label`; it takes one use.
   A tied code works only for a Google Workspace or Gmail address. `bound_domain` fits the domain or the Workspace, exactly.
 
 **teacher_code**: `{id, label, ends_with, state: "open"/"used_up"/"expired"/"revoked", grants, class_limit, max_uses, uses, bound: "address"/"domain"/null, bound_domain,
-created_at, expires_at, revoked_at}`. `ends_with` is the last four signs. `code` looks like `T-7KQM-X4RP`: eight signs of `A-Z 2-9` without `I L O`.
+created_at, expires_at, revoked_at}`. `ends_with` is the last four signs.
+**A refused try**: `reason` `unknown` (no such code), `used_up`, `expired`, `revoked`, `wrong_kind`, `wrong_person`, `used_before` (by the same person) or `not_waiting`; `account` `{id, role, display_name, email}` or
+null when it is gone, `email` null for a student; `code` `{id, label, ends_with}` or null when there is no such code. What was typed is never kept. `code` looks like `T-7KQM-X4RP`: eight signs of `A-Z 2-9` without `I L O`.
 
 "Copy email text" is made by the page, which knows its own address: "Here is your Snow Day teacher code: {code}. Sign in with your Google account at {address of /teach/},
 choose Teacher, and enter the code. It works until {expires_at}."
@@ -172,14 +199,28 @@ choose Teacher, and enter the code. It works until {expires_at}."
 **preset**: `{id, hint, role, approval, created_at, expires_at}`. `role` student, teacher, parent; `approval` `approved` (the default for teachers), `pending` (always for parents: `approved` is `invalid`), or `none` for students. Used at
 the first sign-in, for Workspace and Gmail addresses only, or gone after 90 days. The same address again replaces it. `hint` is `da…@school.example`, for a student `@school.example`.
 
-**rule**: `{id, domain, outcome, local_pattern, priority, note, created_at}`. `outcome` `student`, `staff` (asked "teacher or parent?", no "No"), `blocked`. `local_pattern`: a regular expression
+**rule**: `{id, domain, outcome, local_pattern, priority, note, created_at, accounts}`. `outcome` `student`, `staff` (asked "teacher or parent?", no "No"; they wait), `staff_approved` (asked the same; a teacher
+is approved at once, a parent waits), `blocked`. `accounts` `{owner, teachers, parents, waiting, denied, students, picture_students}`: how many accounts there are on this ending; null for a rule with a pattern. `local_pattern`: a regular expression
 for the part before the `@`, such as `\d+` for addresses that are numbers; without `@`. `priority` -100 to 100 (0): the highest is tried first, then the one with a pattern.
-A `student` rule is what lets the pilot school's children in while `student_signup` is `pilot`; it is refused for gmail.com.
+A `student` rule is what lets the pilot school's children in while `student_signup` is `pilot`; it is refused for gmail.com and other public mail, and so are both kinds
+of `staff` rule. The ending is tidied: capitals, spaces around it, an `@` before and a dot after it.
+
+**Staff endings** (`staff_approved`, D88). Only for the exact domain of the address (not a name below it, nor the Workspace around it), only for Workspace accounts, and without a pattern. An ending in
+letters of another alphabet (`xn--`) is refused. It never approves somebody whose address already belongs to a student, or to a paused, closed or denied account. The rule is asked again when the person answers
+"teacher", so one removed meanwhile approves nobody. Removing the rule changes nobody.
+
+**Which rule counts.** 1. A rule for the address's own domain comes before one for the Workspace around it (`staff` on `staff.school.example` before `student` on `school.example`). 2. Equally near: the highest `priority`, then
+the one with a pattern; but where a student and a staff rule meet it is a student, and `blocked`, a `student` rule and a "wait" pattern always count before a staff ending, whatever its priority. 3. Last of all the word "student"
+in the domain: any rule for exactly that domain counts before it; a `staff` rule for the school around it does not. A pattern that has a mistake or takes too long approves nobody.
+
+**Teachers who waited already** (D94). `waiting_teachers` are those who said "teacher" themselves, wait, and would be let in by this very rule if they came now: no parents, nobody denied, paused or a student, nobody a "wait" pattern
+names. They are listed, never approved by saving the rule. After the owner has seen them, send their ids. Whoever does not fit any more is in `skipped`. The approved ones are under `auto-joined` too, with `approved_via` `owner`.
+200 at a time; `more`: there are others.
 
 ### For the nightly job
 `php server/bin/clean_waiting.php` (or `Owner\WaitingCleanup::run($db, time())`) removes, with the stored address, adults who signed up 30 days ago or more and were never approved: still
 waiting, or denied. What the owner does meanwhile does not restart the 30 days. It also removes presets that ran out, or whose address belongs to an adult's account by now. **Skipped and counted** in its output, whatever their age: anybody
-approved now or ever (also when set back to waiting or denied since), anybody whose role the owner set (so every former student), paused accounts, and anybody with a class, a part in
+approved now or ever (also when set back to waiting or denied since), anybody whose role the owner set (so every former student), paused accounts, denied ones whose ending is a staff ending now, and anybody with a class, a part in
 one as helper or student, a wallet, coins or answers. The address of a skipped account stays until the owner decides. It exits 1 when something went wrong or time ran out; run it again.
 <!-- P-16: end -->
 
@@ -214,8 +255,8 @@ one as helper or student, a wallet, coins or answers. The address of a skipped a
 
 ### Who becomes what (first match counts)
 Known Google id: that account. Then, for a new one: `owner_email` of the private config: the owner, pinned from then on to that
-Google id (`app_kv` `owner_sub`). A row in `role_preassignments`. The highest rule in `domain_rules`. A domain
-with `student` or `students` as a whole word between two dots (`student.school.example`): a student. Everybody else is asked. All but the first need a domain that Google itself vouches for: a Workspace account
+Google id (`app_kv` `owner_sub`). A row in `role_preassignments`. The highest rule in `domain_rules`. A Workspace
+domain with `student` anywhere in it (`students.school.example`, `k12student.example`): a student (D87). See "Which rule counts". Everybody else is asked. All but the first need a domain that Google itself vouches for: a Workspace account
 (`hd`) or Gmail. So `owner_email` must be one of those two.
 
 **The pilot fence** is the flag `student_signup`, and it is closed by default. `pilot`: a new student or player account is made only when a
@@ -553,7 +594,7 @@ The one list is `server/config/settings.php`: name, type, allowed values, defaul
 - The sync (P-09): `Settings\Resolver::forStudent($app, $userId)` gives the config; put its `version` in every sync reply, and the config when the browser's version differs.
 - A server check of a switch (gifts, emotes, `social` for the ticket) reads `Resolver::values(Store::ofClass(...), Store::ofChildren(...)[$userId])`.
 - A new setting is one entry in the list, and nothing else. Whoever writes settings does it with `Store::save()` inside `Work::run()`, holding the class: it writes the log.
-- The owner's numbers are flags: `teacher_gift_week` (coins, 0 to 200) and `student_gift_week` (gifts, 0 to 3), which can go below what D43 and D44 say and never above, because the database refuses it.
+- The owner's numbers are flags: `teacher_gift_week` (coins, 0 to 200; the database refuses more), `student_coin_gift` (coins, 0 to 10) and `student_item_gifts_week` (0 to 5) (D93, D95). Once a week for each classmate is a rule of the gifts package.
   P-47 and the gifts package read them with `$app->flags->get()`. `earnRate` in the config is the flag `earn_rate`, percent, 25 to 400, 100 = the normal pace (D37).
 - The log: `settings.class` and `settings.child`, one line for each change, `{key, old, new}`; null = not set, `skill:<id>` for a rule, `extra:<id>` for a skill from another grade.
 <!-- P-08: end -->

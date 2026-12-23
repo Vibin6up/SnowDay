@@ -420,8 +420,10 @@ $traces = function (string $kind, int $id) use ($columns, $one): array {
 
 echo "- deleting one student\n";
 // Every column that ties a row to a student must have had a row, or the test proves nothing about it.
-$staffOnly = ['class_staff.user_id', 'class_invites.invited_by', 'teacher_code_redemptions.user_id', 'roster_credentials.user_id'];
+$staffOnly = ['class_staff.user_id', 'class_invites.invited_by', 'teacher_code_redemptions.user_id', 'auto_approvals.user_id', 'roster_credentials.user_id'];
 $tied = array_values(array_diff(array_keys(array_filter($fk, fn ($rule) => $rule === 'users CASCADE')), $staffOnly));
+// Lines that other test scripts left about these two would be counted as ours. Undone with the rest at the end.
+$db->exec("DELETE FROM audit_log WHERE created_at <> '$now' AND ($student IN (actor_id, target_id) OR class_id = $class)");
 $had = $traces('user', $student);
 mt_same([], array_values(array_diff($tied, array_keys($had))), 'before: the student has rows in all ' . count($tied) . ' columns tied to a student (' . array_sum($had) . ' rows)');
 $db->exec('SAVEPOINT before_student');
