@@ -26,6 +26,11 @@ HELP = r"""(function(){
   __setup();window.__botOff=true;window.SD_TOWN_TEST={noIntro:true};window.__log=[];window.__boosts=[];
   const w=SD.Whiteboard.setQuestion;SD.Whiteboard.setQuestion=function(x){if(x)q=x;return w.apply(this,arguments)};
   const rec=SD.Q.record;window.__rec=[];SD.Q.record=function(x,ok){__rec.push({skill:x.skill,grade:x.grade,place:x.place||null,ok});return rec.apply(this,arguments)};
+  // Golden snowflakes and flurries pay too when the walk happens to cross them. Those coins are counted apart, by payment, so
+  // __coins() is the wallet without them and any coin nobody can explain still shows.
+  const more=(id,n)=>{localStorage.testOther=__other()+n;(window.__finds=window.__finds||[]).push([id,n])},add=SD.save.addCoins,once=SD.save.collectOnce;
+  SD.save.addCoins=function(n){const r=add.apply(this,arguments);more('addCoins',n);return r};
+  SD.save.collectOnce=function(id,n){const r=once.apply(this,arguments);if(r&&!/^santa:/.test(id))more(id,n);return r};
   // every fly-by that begins, in seconds of play; every Brain Boost; presents waiting at the door
   window.__doorMost=0;let last=null,boost=false;
   setInterval(()=>{const s=__s();if(s){if(s.fly&&s.fly.seed!==last){last=s.fly.seed;if(!__log.some(v=>v.seed===last))__log.push({seed:last,at:s.fly.at,t:s.last,day:SD.E.worldClock.day})}
@@ -34,17 +39,18 @@ HELP = r"""(function(){
  window.__enter=async()=>{document.querySelector('#playerGrid button').click();return town()};
  window.__exit=async()=>{$('homeBtn').click();return __until(()=>SD.App.mode==='title'&&!$('fade').classList.contains('on'),30)};
  window.__game=async(g,secs)=>{SD.App.startGame(g);await __until(()=>SD.Games.running(),40);await __pause(secs);SD.Games.quit();return town()};
+ window.__other=()=>+localStorage.testOther||0;window.__coins=()=>SD.save.player.coins-__other();
  window.__q=()=>q;
  const free=()=>{const s=__s();return s&&!s.asking};
  /* Walk to a present and through its cards. o = {to:[x,z] | door, answer:'right'|'wrong'|'no'}. */
  window.__take=async function(o){
   const s=__s(),k=SD.Town.test.state(),g=o.door?s.gifts.find(g=>g.key==='door'):s.gifts.filter(g=>g.key!=='door').sort((a,b)=>Math.hypot(a.x-k.x,a.z-k.z)-Math.hypot(b.x-k.x,b.z-k.z))[0];
   if(!g)return{error:'no present'};
-  const c0=SD.save.player.coins,out={before:c0,skill:null},r0=__rec.length,t0=__vt();q=null;
+  const c0=__coins(),out={before:c0,skill:null},r0=__rec.length,t0=__vt();q=null;
   const going=()=>{const n=$('townCard');if(n&&!n.hidden)$('tcNo').click();SD.Town.test.walkTo([g.x,g.z])};
   going();let again=__vt();
   if(!await __until(()=>{if(__s().asking)return true;if(__vt()-again>8){again=__vt();going()}return false},90))return{error:'never got there',at:SD.Town.test.state()};
-  out.secs=+(__vt()-t0).toFixed(1);out.caught=SD.save.player.coins-c0;
+  out.secs=+(__vt()-t0).toFixed(1);out.caught=__coins()-c0;
   out.left=__s().gifts.filter(g=>g.key!=='door').length;out.x=g.x;out.z=g.z;
   await __until(()=>__s().asking==='offer'||free(),20);
   out.offer=__s().asking==='offer';out.paused=SD.E.paused;
@@ -53,10 +59,10 @@ HELP = r"""(function(){
    if(o.answer==='no')$('cfNo').click();else{$('cfYes').click();
     await __until(()=>$('qCard').classList.contains('open')&&q,10);await __pause(1.2);out.home=!!document.querySelector('#qCard .q-home');
     if(o.answer==='home'){document.querySelector('#qCard .q-home').click();return out}
-    const a=q.answers.find(a=>!!a.correct===(o.answer==='right'));a.el.click();out.atAnswer=SD.save.player.coins-c0;out.onDisk=JSON.parse(localStorage.getItem('snowDay.v1')).players[0].coins-c0;
+    const a=q.answers.find(a=>!!a.correct===(o.answer==='right'));a.el.click();out.atAnswer=__coins()-c0;out.onDisk=JSON.parse(localStorage.getItem('snowDay.v1')).players[0].coins-__other()-c0;
     if(o.answer!=='right'){out.explained=$('qFeed').textContent.length>12;await __until(()=>!$('qNext').hidden,5);await __pause(1.2);$('qNext').click()}}
    await __until(free,20)}
-  out.toast=$('toast').textContent;out.paid=SD.save.player.coins-c0;out.rec=__rec.slice(r0);out.running=!SD.E.paused;
+  out.toast=$('toast').textContent;out.paid=__coins()-c0;out.rec=__rec.slice(r0);out.running=!SD.E.paused;
   return out};
  /** A fly-by now, and wait until the presents are down. */
  window.__fly=async(o)=>{SD.Town.test.santa(o);return __until(()=>{const f=__s().gifts.filter(g=>g.key!=='door');return f.length===3&&f.every(g=>g.landed)},60)};
@@ -138,6 +144,9 @@ def where(t):
 
 
 def pay(t):
+    t.open("Other finds are told apart", save())
+    r = t.run("const c=SD.save.player_coins;const f=[-90,-24];SD.Town.test.place(f[0]+4,f[1]);await SD.Town.test.walkTo(f);await __pause(2);return[__finds||[],__coins(),__other()]".replace("const c=SD.save.player_coins;", ""))
+    t.ok(r == [[["flake1", 1]], 100, 1], "a golden snowflake pays 1 and is not taken for Santa's", r)
     t.open("What a present pays", save())
     for answer, want in (("right", 25), ("wrong", 5), ("no", 5)):
         r = t.run("await __fly();return __take({answer:'%s'})" % answer)
@@ -164,36 +173,36 @@ def pay(t):
 
 def one_each(t):
     t.open("One present for each child, by any route", save())
-    r = t.run("""await __fly();const all=__s().gifts.slice(),one=await __take({answer:'no'}),c=SD.save.player.coins,rest=all.filter(g=>Math.hypot(g.x-one.x,g.z-one.z)>1),got=[];
+    r = t.run("""await __fly();const all=__s().gifts.slice(),one=await __take({answer:'no'}),c=__coins(),rest=all.filter(g=>Math.hypot(g.x-one.x,g.z-one.z)>1),got=[];
       const seed=__s().fly.seed;
-      for(const g of rest){SD.Town.test.walkTo([g.x,g.z]);await __until(()=>{const k=SD.Town.test.state();return Math.hypot(k.x-g.x,k.z-g.z)<.6},60);await __pause(2);got.push(SD.save.player.coins-c)}
+      for(const g of rest){SD.Town.test.walkTo([g.x,g.z]);await __until(()=>{const k=SD.Town.test.state();return Math.hypot(k.x-g.x,k.z-g.z)<.6},60);await __pause(2);got.push(__coins()-c)}
       SD.Town.setRide&&SD.Town.setRide('skis',true);
-      for(const g of rest){SD.Town.test.place(g.x+6,g.z);await __pause(.3);SD.Town.test.walkTo([g.x,g.z]);await __pause(4);got.push(SD.save.player.coins-c)}
+      for(const g of rest){SD.Town.test.place(g.x+6,g.z);await __pause(.3);SD.Town.test.walkTo([g.x,g.z]);await __pause(4);got.push(__coins()-c)}
       for(const g of rest){let near=null,bd=1e9;Object.values(SD.Town.PLACES).forEach(p=>{const d=Math.hypot(p.ent[0]-g.x,p.ent[1]-g.z);if(d<bd){bd=d;near=p.id}});
        SD.Town.test.place(-near.length,-34);await Promise.race([SD.Town.goTo(near),__pause(40)]);const n=document.getElementById('townCard');if(!n.hidden)document.getElementById('tcNo').click();
-       SD.Town.test.walkTo([g.x,g.z]);await __pause(25);got.push(SD.save.player.coins-c)}
+       SD.Town.test.walkTo([g.x,g.z]);await __pause(25);got.push(__coins()-c)}
       return{one,got,rest,open:!!__s().fly&&__s().fly.seed===seed,c}""")
     t.ok(r["one"].get("paid") == 5 and len(r["rest"]) == 2, "one taken, two left where they fell", r["one"].get("paid"))
     t.ok(not any(r["got"]), "on foot, on skis and by Map travel the other two give nothing", r["got"])
-    r = t.run("""const d=SD.E.worldClock.play;await __fly();const all=__s().gifts.map(g=>[g.x,g.z]),one=await __take({answer:'no'});return{all,one,c:SD.save.player.coins,seed:__s().fly.seed}""")
+    r = t.run("""const d=SD.E.worldClock.play;await __fly();const all=__s().gifts.map(g=>[g.x,g.z]),one=await __take({answer:'no'});return{all,one,c:__coins(),seed:__s().fly.seed}""")
     t.reload()
-    a = t.run("""const s=__s();const c=SD.save.player.coins;for(const g of %s){SD.Town.test.place(g[0],g[1]);await __pause(1.5)}return{same:s.fly&&s.fly.seed===%d,took:s.took,gifts:s.gifts.length,got:SD.save.player.coins-c,c}""" % (json.dumps(r["all"]), r["seed"]))
+    a = t.run("""const s=__s();const c=__coins();for(const g of %s){SD.Town.test.place(g[0],g[1]);await __pause(1.5)}return{same:s.fly&&s.fly.seed===%d,took:s.took,gifts:s.gifts.length,got:__coins()-c,c}""" % (json.dumps(r["all"]), r["seed"]))
     t.ok(a["same"] and a["took"] and a["c"] == r["c"] and not a["got"] and not a["gifts"], "nor after a reload in the middle of the fly-by", json.dumps(a))
     r = t.run("await __fly();return{seed:__s().fly.seed,g:__s().gifts.map(g=>[g.x,g.z])}")
     t.reload()
     a = t.run("await __pause(1);const s=__s();return{seed:s.fly&&s.fly.seed,g:s.gifts.map(g=>[g.x,g.z])}")
     t.ok(a == r, "a reload before taking one keeps the same three presents", json.dumps([r, a]) if a != r else "")
     r = t.run("const x=await __take({answer:'right'});return x"); t.ok(r.get("paid") == 25, "and one of them can still be taken", r.get("paid"))
-    r = t.run("""await __exit();await __enter();await __fly();const w=await __take({answer:'home'}),c=SD.save.player.coins;
+    r = t.run("""await __exit();await __enter();await __fly();const w=await __take({answer:'home'}),c=__coins();
       await __until(()=>SD.App.mode==='title'&&!document.getElementById('fade').classList.contains('on'),30);const open=document.getElementById('qCard').classList.contains('open');await __enter();await __pause(3);
-      return{open,kept:SD.save.player.coins===c,paused:SD.E.paused,gifts:__s().gifts.length}""")
+      return{open,kept:__coins()===c,paused:SD.E.paused,gifts:__s().gifts.length}""")
     t.ok(r == {"open": False, "kept": True, "paused": False, "gifts": 0}, "Home on the bonus card leaves cleanly and the 5 stay", json.dumps(r))
 
 
 def timing(t):
     t.open("How often he comes: 20 minutes, taking every present", save())
     r = t.run("""const paid=[];let n=0;while(SD.E.worldClock.play<1200){await __until(()=>__landed()||SD.E.worldClock.play>=1200,1300);if(__landed())paid.push((await __take({answer:n++%2?'wrong':'right'})).paid)}
-      return{log:__log,paid,coins:SD.save.player.coins,play:SD.E.worldClock.play}""")
+      return{log:__log,paid,coins:__coins(),play:SD.E.worldClock.play}""")
     at = [v["at"] for v in r["log"]]
     t.ok(1 <= len(at) <= 2, "1 or 2 visits in 20 minutes", ", ".join(f"{a / 60:.1f} min" for a in at))
     t.ok(bool(at) and 180 <= at[0] <= 375, "the first comes 3 to 6 minutes in")
@@ -336,7 +345,7 @@ def keyboard(t):
     at = []
     for _ in range(3): t.b.key("Tab"); at.append(t.b.ev("document.activeElement.id"))
     t.ok(at == ["cfNo", "cfYes", "cfNo"], "Tab stays on the two buttons", at)
-    t.b.key("Enter"); r = t.run("await __until(()=>!__s().asking,20);return[document.activeElement.id,SD.save.player.coins]")
+    t.b.key("Enter"); r = t.run("await __until(()=>!__s().asking,20);return[document.activeElement.id,__coins()]")
     t.ok(r == ["mapBtn", 105], "Enter on No thanks closes it; the focus is back where it was", r)
 
 
@@ -354,10 +363,10 @@ def blind(t):
     seed = save(); seed["players"][0]["access"] = {"blind": True}
     t.open("The listening menu", seed)
     r = t.run("""const $=i=>document.getElementById(i),btn=()=>[...document.querySelectorAll('#ahubGrid button')].find(b=>/Open your present/.test(b.textContent)),said=[],say=SD.A.say;SD.A.say=function(x){said.push(String(x));return say.apply(this,arguments)};
-      const out={menu:!$('audioHub').hidden,before:!!btn()};await __until(btn,500);out.at=__s().last;out.fly=!!__s().fly;out.told=said.some(x=>/present is waiting/i.test(x));const pay=async(yes)=>{const c=SD.save.player.coins;btn().click();
+      const out={menu:!$('audioHub').hidden,before:!!btn()};await __until(btn,500);out.at=__s().last;out.fly=!!__s().fly;out.told=said.some(x=>/present is waiting/i.test(x));const pay=async(yes)=>{const c=__coins();btn().click();
        await __until(()=>__s().asking==='offer',20);await __pause(1);const f=document.activeElement.id;$(yes?'cfYes':'cfNo').click();
        if(yes){await __until(()=>$('qCard').classList.contains('open'),10);await __pause(1.5);const b=[...document.querySelectorAll('#qAnswers .ans')];document.querySelector('#qAnswers .ans').dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true,cancelable:true}));out.space=$('audioHub').hidden;(__q().answers.find(a=>a.correct)).el.click()}
-       await __until(()=>!$('audioHub').hidden,40);return[f,SD.save.player.coins-c,!!btn()]};
+       await __until(()=>!$('audioHub').hidden,40);return[f,__coins()-c,!!btn()]};
       out.a=await pay(true);out.offer=said.some(x=>/question for you.*Say yes/i.test(x));await __until(btn,1000);out.gap=__s().last-out.at;out.b=await pay(false);out.rec=__rec.map(x=>x.place);return out""")
     t.ok(r["menu"] and not r["before"] and 180 <= r["at"] <= 410 and not r["fly"] and r["told"], "a present comes to the menu at Santa's times, and is announced", f"{r['at'] / 60:.1f} min")
     t.ok(r["a"] == ["cfYes", 25, False] and r["offer"] and r["space"] and r["rec"] == ["santa"], "opened from the menu: 5 and the spoken question, 25 in all, then the menu again", json.dumps(r["a"]))
@@ -377,7 +386,7 @@ def tabs(t):
     # tab after tab puts its child on a present and answers right
     go = "const g=__s().gifts.find(g=>g.key!=='door');if(g)SD.Town.test.place(g.x,g.z);await __until(()=>__s().asking==='offer',6);const o=__s().asking;if(o){await __pause(1);document.getElementById('cfYes').click();await __until(()=>document.getElementById('qCard').classList.contains('open'),10);await __pause(1.5);__q().answers.find(a=>a.correct).el.click();await __until(()=>!__s().asking,20)}return o"
     offers = [at(wins[0], go)]
-    others = [at(w, "await __until(()=>!__s().gifts.length,5);return[__s().gifts.length,__s().took,SD.save.player.coins]") for w in wins[1:]]
+    others = [at(w, "await __until(()=>!__s().gifts.length,5);return[__s().gifts.length,__s().took,__coins()]") for w in wins[1:]]
     t.ok(others == [[0, True, 125]] * 3, "taken in one tab, the presents fade in the others, which show the same coins", others)
     offers += [at(w, go) for w in wins[1:]]
     time.sleep(3)
