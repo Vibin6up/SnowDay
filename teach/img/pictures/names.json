@@ -1,0 +1,14 @@
+[
+  {"id": "snowman", "say": "snowman"},
+  {"id": "sled", "say": "sled"},
+  {"id": "mitten", "say": "mitten"},
+  {"id": "star", "say": "star"},
+  {"id": "penguin", "say": "penguin"},
+  {"id": "fox", "say": "fox"},
+  {"id": "owl", "say": "owl"},
+  {"id": "fish", "say": "fish"},
+  {"id": "cookie", "say": "cookie"},
+  {"id": "cocoa", "say": "cup of cocoa"},
+  {"id": "gift", "say": "shovel"},
+  {"id": "tree", "say": "tree"}
+]
