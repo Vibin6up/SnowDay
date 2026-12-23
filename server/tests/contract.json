@@ -21,7 +21,10 @@
     {"name": "entering a class code while accounts are off", "method": "POST", "path": "/me/class/join", "body": {"code": "CCC-CCD"}, "status": 503, "code": "accounts_off"},
     {"name": "a teacher's classes while accounts are off", "method": "GET", "path": "/teacher/classes", "status": 503, "code": "accounts_off"},
     {"name": "pictures: the names of a class while accounts are off", "method": "POST", "path": "/auth/roster/names", "body": {"code": "CCC-CCD"}, "status": 503, "code": "accounts_off"},
-    {"name": "a child's settings while accounts are off", "method": "GET", "path": "/me/config", "status": 503, "code": "accounts_off"}
+    {"name": "a child's settings while accounts are off", "method": "GET", "path": "/me/config", "status": 503, "code": "accounts_off"},
+    {"name": "a sync while accounts are off", "method": "POST", "path": "/sync", "body": {"account": "nosuchperson", "client_time": 1, "events": []}, "status": 503, "code": "accounts_off"},
+    {"name": "a save for a new device while accounts are off", "method": "GET", "path": "/me/save", "status": 503, "code": "accounts_off"},
+    {"name": "the live facts of a class while accounts are off", "method": "GET", "path": "/teacher/classes/nosuchclass1/live", "status": 503, "code": "accounts_off"}
   ],
   "accounts_on_about": "The same, for a visitor who is not signed in while accounts_mode is optional or required. server/tests/auth/sign_in_test.php runs them.",
   "accounts_on_cases": [
@@ -66,6 +69,9 @@
     {"name": "set all, signed out", "method": "PATCH", "path": "/teacher/classes/nosuchclass1/settings", "body": {"set": {"qCount": 3}}, "status": 401, "code": "not_signed_in"},
     {"name": "one child's own settings, signed out", "method": "GET", "path": "/teacher/classes/nosuchclass1/students/nosuchchild1/settings", "status": 401, "code": "not_signed_in"},
     {"name": "changing one child, signed out", "method": "PATCH", "path": "/teacher/classes/nosuchclass1/students/nosuchchild1/settings", "body": {"set": {"qCount": 3}}, "status": 401, "code": "not_signed_in"},
-    {"name": "one child back to the class, signed out", "method": "DELETE", "path": "/teacher/classes/nosuchclass1/students/nosuchchild1/settings", "body": {}, "status": 401, "code": "not_signed_in"}
+    {"name": "one child back to the class, signed out", "method": "DELETE", "path": "/teacher/classes/nosuchclass1/students/nosuchchild1/settings", "body": {}, "status": 401, "code": "not_signed_in"},
+    {"name": "a sync, signed out", "method": "POST", "path": "/sync", "body": {"account": "nosuchperson", "client_time": 1, "events": []}, "status": 401, "code": "not_signed_in"},
+    {"name": "a save for a new device, signed out", "method": "GET", "path": "/me/save", "status": 401, "code": "not_signed_in"},
+    {"name": "the live facts of a class, signed out", "method": "GET", "path": "/teacher/classes/nosuchclass1/live", "status": 401, "code": "not_signed_in"}
   ]
 }
