@@ -109,9 +109,10 @@
     });
   };
 
-  /* ---------- Teacher PIN (Michael 12-09, classroom testing) ----------
+  /* ---------- Teacher PIN (the owner's classroom testing) ----------
      Teacher settings and the grade/subject picker ask for this PIN so kids can't change timers or grades.
-     Stopgap until the teacher dashboard and Google sign-in exist. After a right PIN it stays open for 5 minutes. */
+     Only a speed bump (anyone can read it in this file): a stopgap until the teacher dashboard and Google sign-in exist.
+     After a right PIN it stays open for 5 minutes. */
   const TEACHER_PIN = "1225", PIN_GRACE_MS = 5 * 60 * 1000;
   let pinOkUntil = 0;
   /** Resolves true once the teacher PIN is entered (or it was entered in the last 5 minutes), false on Cancel. */
@@ -233,11 +234,9 @@
      Same setting as the teacher's voice dropdown (settings.voiceName; "" = Auto / best voice). */
   function voiceChoices() {
     const list = A.voices ? A.voices() : [], out = [];
-    const builtin = list.find((v) => v && v.id === "builtin");
-    if (builtin) out.push({ value: "builtin", label: A.voiceLabel(builtin) });
     out.push({ value: "", label: "Best voice" });
     const seen = {};
-    list.filter((v) => v && v.id !== "builtin").forEach((v) => {
+    list.forEach((v) => {
       let label = A.voiceLabel(v);
       if (seen[label]) label += " " + (++seen[label]); else seen[label] = 1;
       out.push({ value: v.name, label });
@@ -253,7 +252,7 @@
     const name = $("mixVoiceName"); if (!name) return;
     const ch = voiceChoices(), c = ch[currentVoiceIndex(ch)] || ch[0];
     name.textContent = c ? c.label : "Best voice";
-    name.title = c && c.value && c.value !== "builtin" ? c.value : "";
+    name.title = c && c.value ? c.value : "";
     const one = ch.length < 2;
     $("mixVoicePrev").disabled = one; $("mixVoiceNext").disabled = one;
   }
@@ -2378,7 +2377,7 @@
   }
   const pct = (a) => (a && a[1] ? `${Math.round(a[0] / a[1] * 100)}% (${a[0]}/${a[1]})` : "–");
   const SUBJ_NAMES = { math: "Math", ela: "Reading (ELA)" };
-  let skillGrade = 3; const openRows = new Set();
+  let skillGrade = 3, skillMsg = null; const openRows = new Set();
   function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function smallBtn(label, fn) { const b = el("button", "opt small", esc(label)); b.onclick = () => { A.sfx.tap(); fn(); SD.save.persist(); renderSettings(); }; return b; }
 
@@ -2393,29 +2392,53 @@
     });
     const box = $("skillBox"); box.innerHTML = "";
     const inGrade = all.filter((s) => s.grades.includes(skillGrade));
-    const setAll = (list, v) => list.forEach((s) => { if (v) delete S.skills[s.id]; else S.skills[s.id] = false; });
+    /* One skill per subject always stays on (any grade): with none, students would have no questions at all.
+       A refused change leaves every switch alone and shows skillMsg next to the button that was pressed. */
+    const setAll = (list, v, at) => {
+      if (!v) {
+        const subj = ["math", "ela"].find((k) => list.some((s) => s.subject === k && SD.Q.isOn(s)) && !all.some((s) => s.subject === k && SD.Q.isOn(s) && !list.includes(s)));
+        if (subj) {
+          const other = subj === "math" ? "Reading" : "Math";
+          skillMsg = { at, text: `Nothing changed. At least one ${SUBJ_NAMES[subj]} skill has to stay on, so turn another one on first. Want only ${other} questions? Set each player’s Subject to ${other} in the Players table, lower on this page.` };
+          return;
+        }
+      }
+      list.forEach((s) => { if (v) delete S.skills[s.id]; else S.skills[s.id] = false; });
+    };
+    const msg = skillMsg; skillMsg = null;
+    const note = (parent, at) => { if (msg && msg.at === at) { const n = el("p", "sk-warn", esc(msg.text)); n.setAttribute("role", "alert"); parent.appendChild(n); } };
     const top = el("div", "sk-bar"); top.appendChild(el("span", "sk-note", `Grade ${skillGrade}: ${inGrade.length} skills`));
     top.appendChild(smallBtn(`All on (grade ${skillGrade})`, () => setAll(inGrade, true)));
-    top.appendChild(smallBtn(`All off (grade ${skillGrade})`, () => setAll(inGrade, false)));
-    box.appendChild(top);
+    top.appendChild(smallBtn(`All off (grade ${skillGrade})`, () => setAll(inGrade, false, "top")));
+    box.appendChild(top); note(box, "top");
     if (!real.length) box.appendChild(el("p", "sk-note", "The full skill bank isn’t installed yet, so players get simple practice questions."));
     ["math", "ela"].forEach((subj) => {
       const list = inGrade.filter((s) => s.subject === subj); if (!list.length) return;
       const sec = el("div", "sk-subject"), head = el("div", "sk-head");
       head.appendChild(el("h4", null, `${SUBJ_NAMES[subj]} <small>${list.filter(SD.Q.isOn).length}/${list.length} on</small>`));
-      head.appendChild(smallBtn("All on", () => setAll(list, true))); head.appendChild(smallBtn("All off", () => setAll(list, false)));
-      sec.appendChild(head);
-      if (!list.some(SD.Q.isOn)) sec.appendChild(el("p", "sk-warn", `No ${SUBJ_NAMES[subj]} skills are on for grade ${skillGrade}. Players in grade ${skillGrade} get the nearest grade’s skills instead.`));
+      head.appendChild(smallBtn("All on", () => setAll(list, true))); head.appendChild(smallBtn("All off", () => setAll(list, false, subj)));
+      sec.appendChild(head); note(sec, subj);
+      if (!all.some((s) => s.subject === subj && SD.Q.isOn(s))) sec.appendChild(el("p", "sk-warn", `Every ${SUBJ_NAMES[subj]} skill is off in every grade, so no ${SUBJ_NAMES[subj]} questions are asked. Turn at least one on.`));
+      else if (!list.some(SD.Q.isOn)) {
+        // what Q.pool does: this grade's skills in the player's subjects, else the nearest grade's
+        const other = subj === "math" ? "ela" : "math", otherOn = inGrade.some((s) => s.subject === other && SD.Q.isOn(s));
+        sec.appendChild(el("p", "sk-warn", `No ${SUBJ_NAMES[subj]} skills are on for grade ${skillGrade}. Grade ${skillGrade} players with Subject set to ${SUBJ[subj][1]} get the nearest grade’s ${SUBJ_NAMES[subj]} skills. Players set to Both get ${otherOn ? `only ${SUBJ_NAMES[other]} questions` : "the nearest grade’s skills in either subject"}.`));
+      }
       const groups = []; list.forEach((s) => { if (!groups.includes(s.group)) groups.push(s.group); });
       groups.forEach((gname) => {
         sec.appendChild(el("div", "sk-group", esc(gname)));
         const R = el("div", "opt-row"); sec.appendChild(R);
+        const near = [];   // codes that are only the closest one: starred, with the reason under the row
         list.filter((s) => s.group === gname).forEach((s) => {
-          const b = el("button", "opt sk-opt", `${esc(s.name)}${s.standard ? ` <small>${esc(s.standard)}</small>` : ""}${s.grades.length > 1 ? ` <small>gr ${s.grades.join(",")}</small>` : ""}`);
+          const st = SD.Remediation.standardFor(s.id, skillGrade, s.standard);
+          if (st.note) near.push(`* ${s.name}: ${st.code} is the closest match only (${st.note}).`);
+          const b = el("button", "opt sk-opt", `${esc(s.name)}${st.label ? ` <small>${esc(st.label)}${st.note ? "*" : ""}</small>` : ""}${s.grades.length > 1 ? ` <small>gr ${s.grades.join(",")}</small>` : ""}`);
           b.setAttribute("aria-pressed", String(SD.Q.isOn(s)));
-          b.onclick = () => { A.sfx.tap(); if (SD.Q.isOn(s)) S.skills[s.id] = false; else delete S.skills[s.id]; SD.save.persist(); renderSkills(); };
+          b.onclick = () => { A.sfx.tap(); setAll([s], !SD.Q.isOn(s), subj + "/" + gname); SD.save.persist(); renderSkills(); };
           R.appendChild(b);
         });
+        near.forEach((t) => sec.appendChild(el("p", "sk-note", esc(t))));
+        note(sec, subj + "/" + gname);
       });
       box.appendChild(sec);
     });
@@ -2426,21 +2449,10 @@
     if (!sel) return;
     sel.innerHTML = "";
     const add = (v, label) => { const o = document.createElement("option"); o.value = v; o.textContent = label; sel.appendChild(o); };
-    const builtin = list.find((v) => v && v.id === "builtin");
-    const others = list.filter((v) => v && v.id !== "builtin");
-    if (builtin) add("builtin", builtin.name || "Built-in Natural (Offline)");
-    add("", others[0] ? `Auto (best: ${others[0].name})` : "Auto (best voice)");
-    others.forEach((v) => add(v.name, v.name));
-    if (S.voiceName === "__builtin__" || (builtin && S.voiceName === builtin.name)) {
-      S.voiceName = "builtin";
-      SD.save.persist();
-    }
-    if (!S.voiceName && builtin) {
-      S.voiceName = "builtin";
-      SD.save.persist();
-    }
-    const pick = A.voicePick ? A.voicePick() : S.voiceName;
-    if (pick && pick !== "builtin" && !others.some((v) => v.name === pick)) {
+    add("", list[0] ? `Auto (best: ${list[0].name})` : "Auto (best voice)");
+    list.forEach((v) => add(v.name, v.name));
+    const pick = A.voicePick();   // an old save's removed built-in voice reads as "" (Auto)
+    if (pick && !list.some((v) => v.name === pick)) {
       add(pick, pick + " (not on this computer)");
     }
     sel.value = pick || "";
@@ -2637,17 +2649,19 @@
     const s = String(v == null ? "" : v);
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
+  /** The standard column of the CSV and the printed report. */
+  function alertStandard(v) { return v.note ? `${v.label} (closest match only: ${v.note})` : v.label; }
   function exportTeacherAlertsCsv(alerts) {
     const header = ["Date", "Student", "Grade", "Skill", "Indiana Standard", "Status", "Read", "Summary"];
-    const rows = alerts.map((a) => [
+    const rows = alerts.map((a) => [a, SD.Remediation.alertView(a)]).map(([a, v]) => [
       a.timestamp ? new Date(a.timestamp).toISOString() : "",
       a.studentName || a.playerName || "Student",
       a.grade != null ? `Grade ${a.grade}` : "",
       a.skillName || a.skillId || "",
-      a.standard || "",
+      alertStandard(v),
       a.resolved ? "Refresher Passed" : "Practice Needed",
       a.read ? "Read" : "Unread",
-      a.message || ""
+      v.message
     ].map(csvCell).join(","));
     const csv = [header.map(csvCell).join(",")].concat(rows).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -2666,10 +2680,10 @@
       ? alerts.map((a) => {
           const name = esc(a.studentName || a.playerName || "Student");
           const gr = a.grade != null ? `Grade ${esc(String(a.grade))}` : "";
-          const std = esc(a.standard || "—");
+          const v = SD.Remediation.alertView(a), std = esc(alertStandard(v) || "—");
           const st = a.resolved ? "✓ Refresher Passed" : "Practice Needed";
           const dt = esc(formatAlertTime(a.timestamp));
-          const msg = esc(a.message || "");
+          const msg = esc(v.message);
           return `<tr><td>${name}</td><td>${gr}</td><td>${std}</td><td>${st}</td><td>${dt}</td><td>${msg}</td></tr>`;
         }).join("")
       : `<tr><td colspan="6">No student refresher alerts recorded yet.</td></tr>`;
@@ -2772,22 +2786,6 @@
     };
     ctrls.appendChild(notifyBtn);
 
-    const whRow = el("div", "ta-webhook-row");
-    const whLbl = el("label", "ta-webhook-lbl", "Teacher Alert Webhook URL:");
-    whLbl.setAttribute("for", "taWebhookInput");
-    const whIn = document.createElement("input");
-    whIn.id = "taWebhookInput";
-    whIn.type = "url";
-    whIn.className = "ta-webhook-input";
-    whIn.placeholder = "https://your-school-webhook.example/alerts (optional)";
-    whIn.value = typeof S.teacherWebhookUrl === "string" ? S.teacherWebhookUrl : "";
-    whIn.onchange = () => {
-      S.teacherWebhookUrl = whIn.value.trim();
-      SD.save.persist();
-    };
-    whRow.appendChild(whLbl);
-    whRow.appendChild(whIn);
-    ctrls.appendChild(whRow);
     card.appendChild(ctrls);
 
     const listEl = el("div", "ta-list");
@@ -2802,12 +2800,13 @@
         const top = el("div", "ta-item-top");
         top.appendChild(el("span", "ta-student", esc(studentName)));
         if (a.grade != null) top.appendChild(el("span", "ta-pill", `Grade ${esc(String(a.grade))}`));
-        if (a.standard) top.appendChild(el("span", "ta-pill ta-std-pill", esc(a.standard)));
+        const v = SD.Remediation.alertView(a);
+        if (v.label) top.appendChild(el("span", "ta-pill ta-std-pill", esc(v.note ? `${v.label} (closest match)` : v.label)));
         top.appendChild(el("span", "ta-pill ta-status-pill " + (resolved ? "is-passed" : "is-pending"), resolved ? "✓ Refresher Passed" : "Practice Needed"));
         if (isUnread) top.appendChild(el("span", "ta-pill ta-new-pill", "New"));
         top.appendChild(el("span", "ta-time", esc(formatAlertTime(a.timestamp))));
         item.appendChild(top);
-        if (a.message) item.appendChild(el("p", "ta-msg", esc(a.message)));
+        if (v.message) item.appendChild(el("p", "ta-msg", esc(v.message)));
         listEl.appendChild(item);
       });
     }

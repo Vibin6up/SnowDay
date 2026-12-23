@@ -11,6 +11,261 @@
   const r2 = (n) => Math.round(n * 100) / 100;
   const V = () => SD.Vis || null;
 
+  /* =========================================================================
+     Standard codes (SD.Standards). Teacher-facing only: students never see them.
+     One code per skill and question grade, checked against the IDOE 2023 grade documents.
+     The exact code where one exists; otherwise the nearest one, listed in CLOSEST with a NOTE saying what it
+     leaves out; null where nothing is near.
+     The 2026 math set (from 2027-28) is not here; it will be a second table under its own version.
+     It lives in this file because the skill files need it and this is already loaded before them.
+     ========================================================================= */
+  const CODES = {
+    m1_add20: { 1: "1.CA.1", 2: "1.CA.1" },
+    m1_sub20: { 1: "1.CA.1", 2: "1.CA.1" },
+    m1_tensones: { 1: "1.NS.2" },
+    m1_compare: { 1: "1.NS.4", 2: "2.NS.5" },
+    m1_time: { 1: "1.M.2" },
+    m1_coins: { 1: "1.M.3" },
+    m1_shapes: { 1: "1.G.1" },
+    m2_add100: { 2: "2.CA.2" },
+    m2_sub100: { 2: "2.CA.2" },
+    m2_skip: { 2: "2.NS.1" },
+    m2_placevalue: { 2: "2.NS.4" },
+    m2_time5: { 2: "2.M.4" },
+    m2_coins: { 2: "2.M.6" },
+    m2_arrays: { 2: "2.G.3", 3: "3.CA.3" },
+    m3_addsub: { 3: "3.CA.1" },
+    m3_mult: { 3: "3.CA.6", 4: "3.CA.6" },
+    m3_div: { 3: "3.CA.6", 4: "3.CA.6" },
+    m3_round: { 3: "3.NS.6", 4: "4.NS.7" },
+    m3_fractions: { 3: "3.NS.2" },
+    m3_area: { 3: "3.M.5", 4: "4.M.4" },
+    m3_perimeter: { 3: "3.M.6", 4: "4.M.4" },
+    m3_time1: { 3: "3.M.3" },
+    m4_addsub: { 4: "3.CA.1", 5: "3.CA.1" },
+    m4_mult: { 4: "4.CA.1" },
+    m4_divrem: { 4: "4.CA.2" },
+    m4_factors: { 4: "4.CA.4", 5: "4.CA.4" },
+    m4_fracEquiv: { 4: "4.NS.3", 5: "4.NS.3" },
+    m4_fracCompare: { 4: "4.NS.4" },
+    m4_fracAddLike: { 4: "4.CA.6" },
+    m4_decimals: { 4: "4.NS.5" },
+    m4_angles: { 4: "4.G.2", 5: "4.G.2" },
+    m5_mult: { 5: "5.CA.2" },
+    m5_div: { 5: "5.CA.1" },
+    m5_fracUnlike: { 5: "5.CA.3" },
+    m5_fracWhole: { 5: "5.CA.5" },
+    m5_decPlace: { 5: "5.NS.1" },
+    m5_decOps: { 5: "5.CA.9" },
+    m5_order: { 5: null },
+    m5_volume: { 5: "5.M.4" },
+    m5_convert: { 4: "4.M.2", 5: "5.M.1" },
+    e1_begin: { 1: "1.RF.3" },
+    e1_ending: { 1: "1.RF.3" },
+    e1_blends: { 1: "1.RF.2", 2: "2.W.8" },
+    e1_vowels: { 1: "1.RF.5", 2: "2.RF.2" },
+    e1_rhyme: { 1: null },
+    e1_sight: { 1: "1.W.8" },
+    e1_punctuation: { 1: "1.W.8", 2: "2.W.8" },
+    e1_synonyms: { 1: "1.RC.10", 2: "2.RC.12" },
+    e2_vowelteams: { 2: "2.RF.2" },
+    e2_rcontrolled: { 2: "2.W.8", 3: "3.RF.1" },
+    e2_compound: { 2: "2.RF.3" },
+    e2_contractions: { 2: "2.RF.3", 3: "3.RF.4" },
+    e2_plurals: { 2: "2.W.7", 3: "3.W.8" },
+    e2_affixmeaning: { 2: "2.RF.3" },
+    e2_affixwords: { 2: "2.RF.3" },
+    e2_wordtypes: { 2: "2.W.7" },
+    e2_keydetail: { 2: "2.RC.1", 3: "3.RC.1" },
+    e3_partsofspeech: { 3: "3.W.7", 4: "4.W.6" },
+    e3_homophones: { 3: "3.W.8", 4: "4.W.7", 5: "5.W.7" },
+    e3_irregularpast: { 3: "3.W.7", 4: "3.W.7" },
+    e3_affixes: { 3: "3.RC.13" },
+    e3_affixwords: { 3: "3.RC.13", 4: "4.RC.12" },
+    e3_contextclues: { 3: "3.RC.11", 4: "4.RC.10", 5: "5.RC.11" },
+    e3_causeeffect: { 3: "3.RC.6" },
+    e3_mainidea: { 3: "3.RC.5", 4: "4.RC.5" },
+    e4_roots: { 4: "4.RC.12", 5: "5.RC.13" },
+    e4_figurative: { 4: "4.RC.13" },
+    e4_idioms: { 4: "4.RC.13", 5: "5.RC.14" },
+    e4_agreement: { 4: "4.W.6", 5: "5.W.6" },
+    e4_commas: { 4: "4.W.7", 5: "5.W.7" },
+    e4_shades: { 4: "4.RC.11", 5: "5.RC.12" },
+    e4_inference: { 4: "4.RC.1", 5: "5.RC.1" },
+    e5_morphology: { 5: "5.RC.13" },
+    e5_affixes: { 5: "5.RC.13" },
+    e5_tense: { 5: "5.W.6" },
+    e5_conjunctions: { 5: "4.W.6" },
+    e5_figurative: { 5: "5.RC.14" },
+    e5_tone: { 5: "5.RC.14" },
+    e5_evidence: { 5: "5.RC.6" },
+    e5_theme: { 5: "5.RC.2" },
+  };
+  // Skills (or skill:grade) whose code is only the nearest one. Each needs a note saying what the code leaves out.
+  const CLOSEST = [
+    "m1_add20:2",
+    "m1_sub20:2",
+    "m2_arrays:2",
+    "m3_mult:4",
+    "m3_div:4",
+    "m4_addsub",
+    "m4_factors:5",
+    "m4_fracEquiv:5",
+    "m4_angles:5",
+    "m5_mult",
+    "m5_decPlace",
+    "e1_sight",
+    "e2_affixmeaning",
+    "e2_affixwords",
+    "e3_partsofspeech:4",
+    "e3_homophones:5",
+    "e3_irregularpast:4",
+    "e4_agreement",
+    "e4_commas:4",
+    "e5_conjunctions",
+    "e5_tone",
+  ];
+  // What a teacher should know about a code: the lettered part it means, or why it is only the closest. Same keys.
+  const NOTES = {
+    "m1_add20:2": "grade 2 has no within-20 standard",
+    "m1_sub20:2": "grade 2 has no within-20 standard",
+    "m2_arrays:2": "equal groups (about 40% of draws) are not in 2.G.3, which is rows and columns of squares",
+    "m3_mult:4": "grade 4 has no facts standard",
+    "m3_div:4": "grade 4 has no facts standard",
+    "m4_addsub": "no grade 4 or 5 whole-number add/subtract standard",
+    "m4_factors:5": "no grade 5 factors standard",
+    "m4_fracEquiv:5": "no grade 5 equivalent-fraction standard",
+    "m4_angles:5": "no grade 5 angle standard",
+    "m5_mult": "no grade 5 standard for computing products; this one is word problems",
+    "m5_decPlace": "5.NS.1 is comparing and ordering: digit value (about 55% of draws) and rounding decimals are not covered",
+    "m5_order": "order of operations is not in the 2023 list",
+    "e1_blends:2": "part c.I",
+    "e1_rhyme": "rhyme is not in the 2023 grade 1 list",
+    "e1_sight": "part c.III; the standard is about spelling these words",
+    "e1_punctuation:1": "part b.I",
+    "e1_punctuation:2": "part b.I",
+    "e2_rcontrolled:2": "part c.I",
+    "e2_plurals:2": "part a",
+    "e2_plurals:3": "part c.I",
+    "e2_affixmeaning": "2.RF.3 is about decoding these words, not their meaning",
+    "e2_affixwords": "2.RF.3 is about decoding these words, not their meaning",
+    "e2_wordtypes": "parts a to c",
+    "e3_partsofspeech:3": "parts a to c",
+    "e3_partsofspeech:4": "parts a to d; covers parts of speech in writing, not naming them",
+    "e3_homophones:3": "part c.II",
+    "e3_homophones:4": "part c",
+    "e3_homophones:5": "part c; grade 5 names spelling patterns, not homophones",
+    "e3_irregularpast:3": "part b",
+    "e3_irregularpast:4": "part b of the grade 3 standard; grade 4 does not name irregular verbs",
+    "e4_agreement": "agreement is not named",
+    "e4_commas:4": "part b.II; 5 of the 8 sentence patterns are not named in 4.W.7",
+    "e4_commas:5": "part b.II",
+    "e5_tense": "part a.I",
+    "e5_conjunctions": "part e of a grade 4 standard; grade 5 names correlative conjunctions",
+    "e5_tone": "tone and mood are not named; 5.RC.14 is about how words give meaning",
+  };
+  // Short wording copied from the standard, for teacher screens and for checking the table. … marks a skip.
+  const TEXT = {
+    "1.CA.1": "Demonstrate fluency with addition facts and the corresponding subtraction facts within 20.",
+    "1.G.1": "Distinguish between defining attributes of two- and three-dimensional shapes",
+    "1.M.2": "Tell and write time to the nearest half-hour and relate time to events",
+    "1.M.3": "Identify the value of a penny, nickel, dime, and a collection of pennies, nickels, and dimes.",
+    "1.NS.2": "Model place value concepts of two-digit numbers, multiples of 10, and equivalent forms of whole numbers using objects and drawings.",
+    "1.NS.4": "Use place value understanding to compare two two-digit numbers based on meanings of the tens and ones digits",
+    "1.RC.10": "Define and sort words into categories (e.g., antonyms, living things, synonyms).",
+    "1.RF.2": "Blend sounds, including consonant blends, to produce single- and multi-syllable words.",
+    "1.RF.3": "Identify and produce beginning, middle (medial), and final sounds in single-syllable words.",
+    "1.RF.5": "Use letter-sound knowledge of single consonants (hard and soft sounds), short and long vowels",
+    "1.W.8": "Demonstrate command of capitalization, punctuation, and spelling … Correctly using a period, question mark, and exclamation mark at the end of a sentence. … Correctly spelling common irregularly-spelled, grade-appropriate words",
+    "2.CA.2": "Using number sense and place value strategies, add and subtract within 1,000, including composing and decomposing tens and hundreds.",
+    "2.G.3": "Partition a rectangle into rows and columns of same-size (unit) squares and count to find the total number of same-size squares.",
+    "2.M.4": "Tell and write time to the nearest five minutes from analog clocks, using a.m. and p.m.",
+    "2.M.6": "Find the value of a collection of pennies, nickels, dimes, quarters, and dollars.",
+    "2.NS.1": "Count by ones, twos, fives, tens, and hundreds up to at least 1,000 from any given number.",
+    "2.NS.4": "Model place value concepts of three-digit numbers, multiples of 100, and equivalent forms of whole numbers using objects and drawings.",
+    "2.NS.5": "Use place value understanding to compare two three-digit numbers based on meanings of the hundreds, tens, and ones digits",
+    "2.RC.1": "Ask and answer questions about the main idea and key details in a text to demonstrate comprehension.",
+    "2.RC.12": "Identify relationships among words, including common synonyms and antonyms",
+    "2.RF.2": "Apply knowledge of short and long vowels (including vowel teams) when reading regularly-spelled, one-syllable words.",
+    "2.RF.3": "Decode multisyllabic words composed of base, prefixes, and suffixes; read contractions",
+    "2.W.7": "Demonstrate command of English grammar and usage … irregular plural nouns",
+    "2.W.8": "Demonstrate command of capitalization, punctuation, and spelling … Correctly using a period, question mark, or exclamation mark at the end of a sentence. … Correctly spelling words with short and long vowel sounds, r-controlled vowels, and consonant-blend patterns.",
+    "3.CA.1": "Fluently add and subtract multi-digit whole numbers using strategies and algorithms based on place value",
+    "3.CA.3": "Model the concept of multiplication of whole numbers using equal-sized groups, arrays, area models, and equal intervals on a number line.",
+    "3.CA.6": "Demonstrate fluency with mastery of multiplication facts and corresponding division facts of 0 to 10.",
+    "3.M.3": "Tell and write time to the nearest minute and measure time intervals in minutes.",
+    "3.M.5": "Find the area of a rectangle with whole-number side lengths by modeling with unit squares",
+    "3.M.6": "Find perimeters of polygons given the side lengths or given an unknown side length.",
+    "3.NS.2": "Model unit fractions as the quantity formed by 1 part when a whole is partitioned into equal parts",
+    "3.NS.6": "Use place value understanding to round two- and three-digit whole numbers to the nearest 10 or 100.",
+    "3.RC.1": "Ask and answer questions to demonstrate comprehension of a text, referring explicitly to the text",
+    "3.RC.5": "Determine the main idea of a text; recount the key details and explain how they support the main idea.",
+    "3.RC.6": "Describe the relationship between a series of historical events, scientific ideas or concepts, or steps in processes",
+    "3.RC.11": "Apply context clues (e.g., word, phrase, and sentence-level context)",
+    "3.RC.13": "Use a known word as a clue to the meaning of an unknown word with the same root, and identify when an affix is added to a known root word.",
+    "3.RF.1": "Understand the six major syllable patterns (CVC, CVr, V, VV, VCe, Cle) to aid in decoding unknown words.",
+    "3.RF.4": "Read multisyllabic words composed of roots and related prefixes and suffixes; read irregular contractions",
+    "3.W.7": "Demonstrate command of English grammar and usage … Writing sentences that use regular and irregular verbs",
+    "3.W.8": "Demonstrate command of capitalization, punctuation, and spelling … for adding affixes to base words … homophones/ homographs",
+    "4.CA.1": "Multiply a whole number of up to four digits by a one-digit whole number and multiply two two-digit numbers",
+    "4.CA.2": "Find whole-number quotients and remainders with up to four-digit dividends and one-digit divisors",
+    "4.CA.4": "Investigate the mathematical relationship between factors and multiples for whole numbers from 1-100",
+    "4.CA.6": "Add and subtract fractions with common denominators using visual fraction models.",
+    "4.G.2": "Identify, describe, and draw rays, angles (right, acute, obtuse), and perpendicular and parallel lines",
+    "4.M.2": "Within given measurement systems, convert larger units to smaller units",
+    "4.M.4": "Apply the area and perimeter formulas for rectangles to solve real-world and other mathematical problems.",
+    "4.NS.3": "Use fraction models to represent two equivalent fractions with attention to how the number and size of the parts differ",
+    "4.NS.4": "Compare two fractions with different numerators and different denominators",
+    "4.NS.5": "Write tenths and hundredths in decimal and fraction notations.",
+    "4.NS.7": "Use place value understanding to round multi-digit whole numbers to any given place value.",
+    "4.RC.1": "Refer to details and examples in a text when explaining what a text says explicitly and when drawing inferences",
+    "4.RC.5": "Determine the main idea of a text and explain how it is supported by key details; summarize the text.",
+    "4.RC.10": "Apply context clues (e.g., word, phrase, sentence, and paragraph context)",
+    "4.RC.11": "Identify relationships among words, including more complex homographs, homonyms, synonyms, antonyms, and multiple meanings.",
+    "4.RC.12": "Apply knowledge of word structure elements (e.g., suffixes, prefixes, common Greek and Latin affixes and roots)",
+    "4.RC.13": "Determine how words and phrases provide meaning to works of literature, including figurative language",
+    "4.W.6": "Demonstrate command of English grammar and usage … using coordinating and subordinating conjunctions (e.g., yet, nor, so) correctly.",
+    "4.W.7": "Demonstrate command of capitalization, punctuation, and spelling … Correctly using quotation marks and commas to mark direct speech. … homophones/homographs",
+    "5.CA.1": "Find whole-number quotients and remainders with up to four-digit dividends and two-digit divisors",
+    "5.CA.2": "Solve real-world problems involving multiplication and division of whole numbers",
+    "5.CA.3": "Add and subtract fractions and mixed numbers with unlike denominators using strategies or the standard algorithm.",
+    "5.CA.5": "Use visual fraction models to multiply a fraction by a fraction or a whole number.",
+    "5.CA.9": "Add, subtract, multiply, and divide decimals to hundredths, using models or drawings",
+    "5.M.1": "Convert among different-sized standard measurement units within a given measurement system",
+    "5.M.4": "Find the volume of a right rectangular prism with whole-number side lengths by packing it with unit cubes",
+    "5.NS.1": "Use a number line to compare and order fractions, mixed numbers, and decimals to thousandths.",
+    "5.RC.1": "Quote accurately from a text when explaining what a text says explicitly and when drawing inferences",
+    "5.RC.2": "Determine the theme of a story, play, or poem from details in the text",
+    "5.RC.6": "Determine two or more main ideas of a text and explain how they are supported by key details",
+    "5.RC.11": "Select and apply context clues",
+    "5.RC.12": "Identify relationships among words, including multiple meanings, synonyms and antonyms, homographs, metaphors, similes, and analogies.",
+    "5.RC.13": "Apply knowledge of word structure elements, known words, and word patterns to determine meaning (e.g., word origins, common Greek and Latin affixes and roots, parts of speech).",
+    "5.RC.14": "Determine how words and phrases provide meaning to works of literature, including imagery, symbolism, and figurative language",
+    "5.W.6": "Demonstrate command of English grammar and usage … Writing sentences that use the correct (e.g., I have walked, I had walked, I will have walked) verb tenses.",
+    "5.W.7": "Demonstrate command of capitalization, punctuation, and spelling … Using a comma for appositives … Applying correct spelling patterns and generalizations in writing.",
+  };
+
+  SD.Standards = {
+    version: "IN-2023",
+    CODES, CLOSEST, NOTES, TEXT,
+    /** The note for a skill at a question grade, and whether its code is only the nearest one. */
+    note(skillId, grade) { return NOTES[`${skillId}:${grade}`] || NOTES[skillId] || ""; },
+    closest(skillId, grade) { return CLOSEST.includes(`${skillId}:${grade}`) || CLOSEST.includes(skillId); },
+    /** "IN 2.NS.5" for a skill at a question grade (nearest grade the skill has; lowest if none given), or "". */
+    code(skillId, grade) {
+      const byGrade = CODES[skillId];
+      if (!byGrade) return "";
+      const have = Object.keys(byGrade).map(Number);
+      const want = Number(grade) || have[0];
+      const g = have.reduce((best, x) => (Math.abs(x - want) < Math.abs(best - want) ? x : best));
+      return byGrade[g] ? "IN " + byGrade[g] : "";
+    },
+    /** The fields a skill registers with. */
+    fields(skillId) {
+      return { standard: this.code(skillId), standards: CODES[skillId] || {}, standardsVersion: this.version };
+    }
+  };
+
   function svgWrap(w, h, inner, label) {
     return `<svg class="sl-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img"${label ? ` aria-label="${esc(label)}"` : ' aria-hidden="true"'} font-family="${FONT}">${inner}</svg>`;
   }
@@ -391,7 +646,7 @@
   const ALL = {
     /* -------------------- MATH (40) -------------------- */
     m1_add20: {
-      skillId: "m1_add20", standard: "IN 1.CA.1", title: "Adding Within 20 (Make a 10!)", gradeBand: "Grades 1–2",
+      skillId: "m1_add20", title: "Adding Within 20 (Make a 10!)", gradeBand: "Grades 1–2",
       whatItMeans: "When we add two numbers, we put their amounts together to find the total.",
       steps: [
         "Step 1: Start with the bigger number in the first ten-frame.",
@@ -407,7 +662,7 @@
       }
     },
     m1_sub20: {
-      skillId: "m1_sub20", standard: "IN 1.CA.1", title: "Subtracting Within 20", gradeBand: "Grades 1–2",
+      skillId: "m1_sub20", title: "Subtracting Within 20", gradeBand: "Grades 1–2",
       whatItMeans: "Subtracting means taking away part of a group and counting how many are left.",
       steps: [
         "Step 1: Show the starting number on the ten-frames.",
@@ -423,7 +678,7 @@
       }
     },
     m1_tensones: {
-      skillId: "m1_tensones", standard: "IN 1.NS.2", title: "Tens and Ones", gradeBand: "Grade 1",
+      skillId: "m1_tensones", title: "Tens and Ones", gradeBand: "Grade 1",
       whatItMeans: "In a two-digit number, the left digit tells how many groups of ten, and the right digit tells how many extra ones.",
       steps: [
         "Step 1: Count the tall ten-rods (each rod is worth 10).",
@@ -439,7 +694,7 @@
       }
     },
     m1_compare: {
-      skillId: "m1_compare", standard: "IN 1.NS.4", title: "Comparing Numbers (<, >, =)", gradeBand: "Grades 1–2",
+      skillId: "m1_compare", title: "Comparing Numbers (<, >, =)", gradeBand: "Grades 1–2",
       whatItMeans: "We compare two numbers to see which is smaller (<), bigger (>), or the same (=).",
       steps: [
         "Step 1: Look at the biggest place first (tens for 2-digit, hundreds for 3-digit).",
@@ -455,7 +710,7 @@
       }
     },
     m1_time: {
-      skillId: "m1_time", standard: "IN 1.M.2", title: "Time to the Hour & Half Hour", gradeBand: "Grade 1",
+      skillId: "m1_time", title: "Time to the Hour & Half Hour", gradeBand: "Grade 1",
       whatItMeans: "An analog clock uses a short red hour hand and a long minute hand to show the time.",
       steps: [
         "Step 1: Look at the long minute hand: 12 means :00 (o'clock), and 6 means :30 (half past).",
@@ -471,7 +726,7 @@
       }
     },
     m1_coins: {
-      skillId: "m1_coins", standard: "IN 1.M.3", title: "Pennies, Nickels, and Dimes", gradeBand: "Grade 1",
+      skillId: "m1_coins", title: "Pennies, Nickels, and Dimes", gradeBand: "Grade 1",
       whatItMeans: "Each coin has its own value: a penny is 1¢, a nickel is 5¢, and a dime is 10¢.",
       steps: [
         "Step 1: Start with the biggest-value coins first (dimes = 10¢).",
@@ -487,7 +742,7 @@
       }
     },
     m1_shapes: {
-      skillId: "m1_shapes", standard: "IN 1.G.1", title: "2D Shape Attributes", gradeBand: "Grade 1",
+      skillId: "m1_shapes", title: "2D Shape Attributes", gradeBand: "Grade 1",
       whatItMeans: "Flat 2D shapes are named by counting their straight sides and corners (vertices).",
       steps: [
         "Step 1: Check if the shape has straight sides or is curved like a circle.",
@@ -503,7 +758,7 @@
       }
     },
     m2_add100: {
-      skillId: "m2_add100", standard: "IN 2.CA.1", title: "Adding Within 100", gradeBand: "Grade 2",
+      skillId: "m2_add100", title: "Adding Within 100", gradeBand: "Grade 2",
       whatItMeans: "Add two-digit numbers by adding the tens and ones, and regrouping 10 ones into 1 ten when needed.",
       steps: [
         "Step 1: Add the ones digits together first.",
@@ -519,7 +774,7 @@
       }
     },
     m2_sub100: {
-      skillId: "m2_sub100", standard: "IN 2.CA.1", title: "Subtracting Within 100", gradeBand: "Grade 2",
+      skillId: "m2_sub100", title: "Subtracting Within 100", gradeBand: "Grade 2",
       whatItMeans: "Subtract two-digit numbers by taking away ones and tens—and trading 1 ten for 10 ones if the top ones digit is smaller.",
       steps: [
         "Step 1: Look at the ones column first.",
@@ -535,7 +790,7 @@
       }
     },
     m2_skip: {
-      skillId: "m2_skip", standard: "IN 2.NS.1", title: "Skip Counting Patterns", gradeBand: "Grade 2",
+      skillId: "m2_skip", title: "Skip Counting Patterns", gradeBand: "Grade 2",
       whatItMeans: "Skip counting adds the exact same jump every single step along a number pattern.",
       steps: [
         "Step 1: Find how much the pattern jumps from the first number to the second.",
@@ -551,7 +806,7 @@
       }
     },
     m2_placevalue: {
-      skillId: "m2_placevalue", standard: "IN 2.NS.4", title: "3-Digit Place Value", gradeBand: "Grade 2",
+      skillId: "m2_placevalue", title: "3-Digit Place Value", gradeBand: "Grade 2",
       whatItMeans: "Every digit in a 3-digit number sits in the hundreds, tens, or ones place, which decides what it is worth.",
       steps: [
         "Step 1: Read the places from left to right: Hundreds, Tens, Ones.",
@@ -567,7 +822,7 @@
       }
     },
     m2_time5: {
-      skillId: "m2_time5", standard: "IN 2.M.5", title: "Time to 5 Minutes", gradeBand: "Grade 2",
+      skillId: "m2_time5", title: "Time to 5 Minutes", gradeBand: "Grade 2",
       whatItMeans: "Each big number on the clock stands for 5 minutes for the long minute hand.",
       steps: [
         "Step 1: Look at the short red hand to see which hour it has passed.",
@@ -583,7 +838,7 @@
       }
     },
     m2_coins: {
-      skillId: "m2_coins", standard: "IN 2.M.7", title: "Counting Coins Up to $1", gradeBand: "Grade 2",
+      skillId: "m2_coins", title: "Counting Coins Up to $1", gradeBand: "Grade 2",
       whatItMeans: "Count mixed coins smoothly by starting with quarters (25¢) and working down to pennies (1¢).",
       steps: [
         "Step 1: Line up coins from biggest value to smallest: quarters (25¢), dimes (10¢), nickels (5¢), pennies (1¢).",
@@ -599,7 +854,7 @@
       }
     },
     m2_arrays: {
-      skillId: "m2_arrays", standard: "IN 2.CA.5", title: "Equal Groups and Arrays", gradeBand: "Grades 2–3",
+      skillId: "m2_arrays", title: "Equal Groups and Arrays", gradeBand: "Grades 2–3",
       whatItMeans: "An array arranges objects into equal rows so we can count by the same group size each row.",
       steps: [
         "Step 1: Count how many equal rows there are.",
@@ -615,7 +870,7 @@
       }
     },
     m3_addsub: {
-      skillId: "m3_addsub", standard: "IN 3.CA.1", title: "Add & Subtract Within 1,000", gradeBand: "Grade 3",
+      skillId: "m3_addsub", title: "Add & Subtract Within 1,000", gradeBand: "Grade 3",
       whatItMeans: "Line up ones, tens, and hundreds vertically and work from right to left, regrouping when needed.",
       steps: [
         "Step 1: Start in the ones column on the right.",
@@ -631,7 +886,7 @@
       }
     },
     m3_mult: {
-      skillId: "m3_mult", standard: "IN 3.CA.5", title: "Multiplication Facts (0–10)", gradeBand: "Grades 3–4",
+      skillId: "m3_mult", title: "Multiplication Facts (0–10)", gradeBand: "Grades 3–4",
       whatItMeans: "Multiplication is fast adding of equal groups: a × b means a groups of b.",
       steps: [
         "Step 1: Picture equal rows or groups (e.g., 4 rows of 6).",
@@ -647,7 +902,7 @@
       }
     },
     m3_div: {
-      skillId: "m3_div", standard: "IN 3.CA.5", title: "Division Facts", gradeBand: "Grades 3–4",
+      skillId: "m3_div", title: "Division Facts", gradeBand: "Grades 3–4",
       whatItMeans: "Division splits a total into equal groups—it is the opposite (inverse) of multiplication.",
       steps: [
         "Step 1: Read total ÷ groups.",
@@ -663,7 +918,7 @@
       }
     },
     m3_round: {
-      skillId: "m3_round", standard: "IN 3.NS.6", title: "Rounding to 10, 100, or 1,000", gradeBand: "Grades 3–4",
+      skillId: "m3_round", title: "Rounding to 10, 100, or 1,000", gradeBand: "Grades 3–4",
       whatItMeans: "Rounding finds which friendly benchmark number (ten, hundred, or thousand) a number is closest to.",
       steps: [
         "Step 1: Underline the rounding place and look one digit to its right.",
@@ -679,7 +934,7 @@
       }
     },
     m3_fractions: {
-      skillId: "m3_fractions", standard: "IN 3.NS.2", title: "Fractions on Bars & Number Lines", gradeBand: "Grade 3",
+      skillId: "m3_fractions", title: "Fractions on Bars & Number Lines", gradeBand: "Grade 3",
       whatItMeans: "A fraction names equal parts of one whole: the bottom (denominator) is total equal parts, and the top (numerator) is parts counted.",
       steps: [
         "Step 1: Count ALL equal parts in the whole shape or between 0 and 1 → bottom number.",
@@ -695,7 +950,7 @@
       }
     },
     m3_area: {
-      skillId: "m3_area", standard: "IN 3.M.6", title: "Area of Rectangles", gradeBand: "Grades 3–4",
+      skillId: "m3_area", title: "Area of Rectangles", gradeBand: "Grades 3–4",
       whatItMeans: "Area measures how many square units cover the inside of a flat shape.",
       steps: [
         "Step 1: Find the length (how many squares across) and width (how many rows down).",
@@ -711,7 +966,7 @@
       }
     },
     m3_perimeter: {
-      skillId: "m3_perimeter", standard: "IN 3.M.7", title: "Perimeter Around a Shape", gradeBand: "Grades 3–4",
+      skillId: "m3_perimeter", title: "Perimeter Around a Shape", gradeBand: "Grades 3–4",
       whatItMeans: "Perimeter is the total distance all the way around the outside edge of a shape.",
       steps: [
         "Step 1: Write down the length of every side around the outside.",
@@ -727,7 +982,7 @@
       }
     },
     m3_time1: {
-      skillId: "m3_time1", standard: "IN 3.M.3", title: "Time to the Exact Minute", gradeBand: "Grade 3",
+      skillId: "m3_time1", title: "Time to the Exact Minute", gradeBand: "Grade 3",
       whatItMeans: "Count by 5s to the big hour mark, then count single tiny tick marks to tell time to the exact minute.",
       steps: [
         "Step 1: Read the short hour hand (the number it just passed).",
@@ -743,7 +998,7 @@
       }
     },
     m4_addsub: {
-      skillId: "m4_addsub", standard: "IN 4.CA.1", title: "Multi-Digit Add & Subtract", gradeBand: "Grades 4–5",
+      skillId: "m4_addsub", title: "Multi-Digit Add & Subtract", gradeBand: "Grades 4–5",
       whatItMeans: "Line up numbers by place value—ones under ones, thousands under thousands—and regroup across columns.",
       steps: [
         "Step 1: Line up the ones place carefully on the right.",
@@ -759,7 +1014,7 @@
       }
     },
     m4_mult: {
-      skillId: "m4_mult", standard: "IN 4.CA.1", title: "Multi-Digit Multiplication", gradeBand: "Grade 4",
+      skillId: "m4_mult", title: "Multi-Digit Multiplication", gradeBand: "Grade 4",
       whatItMeans: "Break big numbers apart by place value, multiply each part, and add the partial products together.",
       steps: [
         "Step 1: Split the big number into tens and ones (e.g., 24 = 20 + 4).",
@@ -775,7 +1030,7 @@
       }
     },
     m4_divrem: {
-      skillId: "m4_divrem", standard: "IN 4.CA.2", title: "Division with Remainders", gradeBand: "Grade 4",
+      skillId: "m4_divrem", title: "Division with Remainders", gradeBand: "Grade 4",
       whatItMeans: "When a total doesn't split evenly into equal groups, the leftover amount (smaller than the divisor) is the remainder.",
       steps: [
         "Step 1: Find the closest multiple of the divisor without going over.",
@@ -791,7 +1046,7 @@
       }
     },
     m4_factors: {
-      skillId: "m4_factors", standard: "IN 4.CA.4", title: "Factors, Multiples & Primes", gradeBand: "Grades 4–5",
+      skillId: "m4_factors", title: "Factors, Multiples & Primes", gradeBand: "Grades 4–5",
       whatItMeans: "Factors multiply together to make a number; multiples are skip-counts of a number; primes have only 1 and themselves as factors.",
       steps: [
         "Step 1: Factors divide a number evenly (2 × 6 = 12 → 2 and 6 are factors of 12).",
@@ -807,7 +1062,7 @@
       }
     },
     m4_fracEquiv: {
-      skillId: "m4_fracEquiv", standard: "IN 4.NS.3", title: "Equivalent Fractions", gradeBand: "Grades 4–5",
+      skillId: "m4_fracEquiv", title: "Equivalent Fractions", gradeBand: "Grades 4–5",
       whatItMeans: "Equivalent fractions name the exact same amount of a whole using different-sized pieces.",
       steps: [
         "Step 1: Check how the denominator changed (multiplied or divided by what number?).",
@@ -823,7 +1078,7 @@
       }
     },
     m4_fracCompare: {
-      skillId: "m4_fracCompare", standard: "IN 4.NS.4", title: "Comparing Fractions", gradeBand: "Grade 4",
+      skillId: "m4_fracCompare", title: "Comparing Fractions", gradeBand: "Grade 4",
       whatItMeans: "To compare two fractions fairly, compare them using the same denominator, same numerator, or benchmark 1/2.",
       steps: [
         "Step 1: If denominators match, the bigger numerator is greater.",
@@ -839,7 +1094,7 @@
       }
     },
     m4_fracAddLike: {
-      skillId: "m4_fracAddLike", standard: "IN 4.CA.6", title: "Add & Subtract Like Fractions", gradeBand: "Grade 4",
+      skillId: "m4_fracAddLike", title: "Add & Subtract Like Fractions", gradeBand: "Grade 4",
       whatItMeans: "When denominators match, the pieces are the same size—so add or subtract ONLY the numerators and keep the denominator!",
       steps: [
         "Step 1: Check that both fractions have the exact same denominator.",
@@ -855,7 +1110,7 @@
       }
     },
     m4_decimals: {
-      skillId: "m4_decimals", standard: "IN 4.NS.5", title: "Decimals to Hundredths", gradeBand: "Grade 4",
+      skillId: "m4_decimals", title: "Decimals to Hundredths", gradeBand: "Grade 4",
       whatItMeans: "Tenths (/10) sit one place after the decimal point; hundredths (/100) sit two places after the decimal point.",
       steps: [
         "Step 1: Tenths = 1 digit after the dot (3/10 = 0.3 = 0.30).",
@@ -871,7 +1126,7 @@
       }
     },
     m4_angles: {
-      skillId: "m4_angles", standard: "IN 4.G.2", title: "Acute, Right & Obtuse Angles", gradeBand: "Grades 4–5",
+      skillId: "m4_angles", title: "Acute, Right & Obtuse Angles", gradeBand: "Grades 4–5",
       whatItMeans: "Compare how wide an angle opens against a 90° square corner (like the corner of a book).",
       steps: [
         "Step 1: Right angle = exact square corner (90°).",
@@ -887,7 +1142,7 @@
       }
     },
     m5_mult: {
-      skillId: "m5_mult", standard: "IN 5.CA.2", title: "Multi-Digit Multiplication", gradeBand: "Grade 5",
+      skillId: "m5_mult", title: "Multi-Digit Multiplication", gradeBand: "Grade 5",
       whatItMeans: "Multiply by the ones digit first, then multiply by the tens digit (putting a 0 placeholder!), and add both rows.",
       steps: [
         "Step 1: Multiply the top number by the bottom ones digit.",
@@ -903,7 +1158,7 @@
       }
     },
     m5_div: {
-      skillId: "m5_div", standard: "IN 5.CA.1", title: "Multi-Digit Division", gradeBand: "Grade 5",
+      skillId: "m5_div", title: "Multi-Digit Division", gradeBand: "Grade 5",
       whatItMeans: "Break the dividend apart chunk by chunk (Estimate → Multiply → Subtract → Bring down).",
       steps: [
         "Step 1: Look at the first digits big enough to hold the divisor.",
@@ -919,7 +1174,7 @@
       }
     },
     m5_fracUnlike: {
-      skillId: "m5_fracUnlike", standard: "IN 5.CA.3", title: "Add & Subtract Unlike Fractions", gradeBand: "Grade 5",
+      skillId: "m5_fracUnlike", title: "Add & Subtract Unlike Fractions", gradeBand: "Grade 5",
       whatItMeans: "Before adding or subtracting fractions with different denominators, rewrite them with a common denominator.",
       steps: [
         "Step 1: Find a common multiple of both denominators.",
@@ -935,7 +1190,7 @@
       }
     },
     m5_fracWhole: {
-      skillId: "m5_fracWhole", standard: "IN 5.CA.5", title: "Multiply a Fraction by a Whole", gradeBand: "Grade 5",
+      skillId: "m5_fracWhole", title: "Multiply a Fraction by a Whole", gradeBand: "Grade 5",
       whatItMeans: "Multiplying a whole number times a fraction repeats that fraction (or takes that fraction OF the whole).",
       steps: [
         "Step 1: Multiply the whole number by the numerator (top).",
@@ -951,7 +1206,7 @@
       }
     },
     m5_decPlace: {
-      skillId: "m5_decPlace", standard: "IN 5.NS.5", title: "Decimal Place Value & Rounding", gradeBand: "Grade 5",
+      skillId: "m5_decPlace", title: "Decimal Place Value & Rounding", gradeBand: "Grade 5",
       whatItMeans: "Places to the right of the decimal point go tenths (0.1), hundredths (0.01), thousandths (0.001).",
       steps: [
         "Step 1: Count places right of the decimal point: 1st = tenths, 2nd = hundredths, 3rd = thousandths.",
@@ -967,7 +1222,7 @@
       }
     },
     m5_decOps: {
-      skillId: "m5_decOps", standard: "IN 5.CA.9", title: "Decimal Operations", gradeBand: "Grade 5",
+      skillId: "m5_decOps", title: "Decimal Operations", gradeBand: "Grade 5",
       whatItMeans: "Add/subtract decimals by lining up the decimal points; multiply/divide by ×10/100/1,000 by shifting digits.",
       steps: [
         "Step 1: Adding or subtracting? Line up the decimal points and fill empty places with 0.",
@@ -983,7 +1238,7 @@
       }
     },
     m5_order: {
-      skillId: "m5_order", standard: "IN 5.CA.11", title: "Order of Operations", gradeBand: "Grade 5",
+      skillId: "m5_order", title: "Order of Operations", gradeBand: "Grade 5",
       whatItMeans: "Math expressions follow a strict order so everyone gets the same answer.",
       steps: [
         "Step 1: Parentheses ( ) FIRST — solve everything inside them.",
@@ -999,7 +1254,7 @@
       }
     },
     m5_volume: {
-      skillId: "m5_volume", standard: "IN 5.M.4", title: "Volume of Rectangular Prisms", gradeBand: "Grade 5",
+      skillId: "m5_volume", title: "Volume of Rectangular Prisms", gradeBand: "Grade 5",
       whatItMeans: "Volume counts how many unit cubes fill a 3D box inside.",
       steps: [
         "Step 1: Find the cubes in the bottom layer: length × width.",
@@ -1015,7 +1270,7 @@
       }
     },
     m5_convert: {
-      skillId: "m5_convert", standard: "IN 5.M.1", title: "Measurement Conversions", gradeBand: "Grades 4–5",
+      skillId: "m5_convert", title: "Measurement Conversions", gradeBand: "Grades 4–5",
       whatItMeans: "Converting changes a measurement from bigger units to smaller units (×) or smaller units to bigger units (÷).",
       steps: [
         "Step 1: Recall how many small units fit in 1 big unit (e.g., 1 ft = 12 in, 1 m = 100 cm, 1 hr = 60 min).",
@@ -1033,7 +1288,7 @@
 
     /* -------------------- ELA (40) -------------------- */
     e1_begin: {
-      skillId: "e1_begin", standard: "IN 1.RF.3", title: "Beginning Sounds", gradeBand: "Grade 1",
+      skillId: "e1_begin", title: "Beginning Sounds", gradeBand: "Grade 1",
       whatItMeans: "Listen to the very first sound your mouth makes when you say a word out loud.",
       steps: [
         "Step 1: Say the picture word slowly out loud.",
@@ -1049,7 +1304,7 @@
       }
     },
     e1_ending: {
-      skillId: "e1_ending", standard: "IN 1.RF.3", title: "Ending Sounds", gradeBand: "Grade 1",
+      skillId: "e1_ending", title: "Ending Sounds", gradeBand: "Grade 1",
       whatItMeans: "Listen closely to the very last sound you hear at the end of a word.",
       steps: [
         "Step 1: Say the word slowly and tap the last sound.",
@@ -1065,7 +1320,7 @@
       }
     },
     e1_blends: {
-      skillId: "e1_blends", standard: "IN 1.RF.2", title: "Consonant Blends", gradeBand: "Grades 1–2",
+      skillId: "e1_blends", title: "Consonant Blends", gradeBand: "Grades 1–2",
       whatItMeans: "A consonant blend is two consonants right next to each other where you still hear BOTH sounds smoothly.",
       steps: [
         "Step 1: Say the word slowly and listen to the first two consonant sounds.",
@@ -1081,7 +1336,7 @@
       }
     },
     e1_vowels: {
-      skillId: "e1_vowels", standard: "IN 1.RF.5", title: "Short and Long Vowels", gradeBand: "Grades 1–2",
+      skillId: "e1_vowels", title: "Short and Long Vowels", gradeBand: "Grades 1–2",
       whatItMeans: "A short vowel makes a quick sound (hat, bed); a long vowel says its own letter name (cake, bike).",
       steps: [
         "Step 1: Say the word out loud and listen to the middle vowel sound.",
@@ -1097,7 +1352,7 @@
       }
     },
     e1_rhyme: {
-      skillId: "e1_rhyme", standard: "IN 1.RF.3", title: "Rhyming Words", gradeBand: "Grade 1",
+      skillId: "e1_rhyme", title: "Rhyming Words", gradeBand: "Grade 1",
       whatItMeans: "Rhyming words sound the same from the vowel to the very end of the word.",
       steps: [
         "Step 1: Say the word and listen to its ending chunk (like -ow in snow).",
@@ -1113,7 +1368,7 @@
       }
     },
     e1_sight: {
-      skillId: "e1_sight", standard: "IN 1.RF.7", title: "Sight Words", gradeBand: "Grade 1",
+      skillId: "e1_sight", title: "Sight Words", gradeBand: "Grade 1",
       whatItMeans: "Sight words pop up everywhere in books—some have tricky spellings you know by looking closely at every letter.",
       steps: [
         "Step 1: Read the sentence and think about what word makes sense.",
@@ -1129,7 +1384,7 @@
       }
     },
     e1_punctuation: {
-      skillId: "e1_punctuation", standard: "IN 1.W.8", title: "End Punctuation (. ? !)", gradeBand: "Grades 1–2",
+      skillId: "e1_punctuation", title: "End Punctuation (. ? !)", gradeBand: "Grades 1–2",
       whatItMeans: "Every sentence ends with a mark that matches its job: telling (.), asking (?), or big feeling (!).",
       steps: [
         "Step 1: Does it tell a fact or calm idea? Use a period (.).",
@@ -1145,7 +1400,7 @@
       }
     },
     e1_synonyms: {
-      skillId: "e1_synonyms", standard: "IN 1.RC.10", title: "Synonyms and Antonyms", gradeBand: "Grades 1–2",
+      skillId: "e1_synonyms", title: "Synonyms and Antonyms", gradeBand: "Grades 1–2",
       whatItMeans: "Synonyms mean almost the SAME thing; antonyms mean complete OPPOSITES.",
       steps: [
         "Step 1: Check the question: does it ask for SAME (synonym) or OPPOSITE (antonym)?",
@@ -1161,7 +1416,7 @@
       }
     },
     e2_vowelteams: {
-      skillId: "e2_vowelteams", standard: "IN 2.RF.2", title: "Vowel Teams", gradeBand: "Grade 2",
+      skillId: "e2_vowelteams", title: "Vowel Teams", gradeBand: "Grade 2",
       whatItMeans: "Two vowels (or vowel + letter) team up to make one vowel sound, like ai in rain or oa in boat.",
       steps: [
         "Step 1: Say the word slowly and listen for the vowel sound in the middle.",
@@ -1177,7 +1432,7 @@
       }
     },
     e2_rcontrolled: {
-      skillId: "e2_rcontrolled", standard: "IN 2.RF.1", title: "R-Controlled Vowels (Bossy R)", gradeBand: "Grades 2–3",
+      skillId: "e2_rcontrolled", title: "R-Controlled Vowels (Bossy R)", gradeBand: "Grades 2–3",
       whatItMeans: "When R comes right after a vowel (ar, or, er, ir, ur), the R bosses the vowel into a new sound.",
       steps: [
         "Step 1: Hear /ar/ like car? Spell it ar. Hear /or/ like fork? Spell it or.",
@@ -1193,7 +1448,7 @@
       }
     },
     e2_compound: {
-      skillId: "e2_compound", standard: "IN 2.RF.3", title: "Compound Words", gradeBand: "Grade 2",
+      skillId: "e2_compound", title: "Compound Words", gradeBand: "Grade 2",
       whatItMeans: "A compound word glues two real smaller words together to make one new word.",
       steps: [
         "Step 1: Split the big word right between the two smaller words.",
@@ -1209,7 +1464,7 @@
       }
     },
     e2_contractions: {
-      skillId: "e2_contractions", standard: "IN 2.RF.3", title: "Contractions", gradeBand: "Grades 2–3",
+      skillId: "e2_contractions", title: "Contractions", gradeBand: "Grades 2–3",
       whatItMeans: "A contraction squishes two words together using an apostrophe (’) to stand in for dropped letters.",
       steps: [
         "Step 1: Keep the first word (except will not → won't).",
@@ -1225,7 +1480,7 @@
       }
     },
     e2_plurals: {
-      skillId: "e2_plurals", standard: "IN 2.W.7", title: "Singular & Plural Nouns", gradeBand: "Grades 2–3",
+      skillId: "e2_plurals", title: "Singular & Plural Nouns", gradeBand: "Grades 2–3",
       whatItMeans: "Singular means one; plural means more than one, and endings change depending on the word.",
       steps: [
         "Step 1: Most nouns just add -s (sled → sleds).",
@@ -1241,7 +1496,7 @@
       }
     },
     e2_affixmeaning: {
-      skillId: "e2_affixmeaning", standard: "IN 2.RF.3", title: "Prefixes & Suffixes (Meaning)", gradeBand: "Grade 2",
+      skillId: "e2_affixmeaning", title: "Prefixes & Suffixes (Meaning)", gradeBand: "Grade 2",
       whatItMeans: "Adding a prefix (un-, re-) to the front or a suffix (-ful) to the back changes the base word's meaning.",
       steps: [
         "Step 1: Split the word into its affix and base word.",
@@ -1257,7 +1512,7 @@
       }
     },
     e2_affixwords: {
-      skillId: "e2_affixwords", standard: "IN 2.RF.3", title: "Building Words with un-, re-, -ful", gradeBand: "Grade 2",
+      skillId: "e2_affixwords", title: "Building Words with un-, re-, -ful", gradeBand: "Grade 2",
       whatItMeans: "Pick the right prefix or suffix to match the meaning you want to say.",
       steps: [
         "Step 1: Look for the clue word in the meaning: “not” → un-, “again” → re-, “full of” → -ful.",
@@ -1273,7 +1528,7 @@
       }
     },
     e2_wordtypes: {
-      skillId: "e2_wordtypes", standard: "IN 2.W.7", title: "Nouns, Verbs & Adjectives", gradeBand: "Grade 2",
+      skillId: "e2_wordtypes", title: "Nouns, Verbs & Adjectives", gradeBand: "Grade 2",
       whatItMeans: "Words have different jobs in a sentence: naming things (nouns), showing action (verbs), or describing (adjectives).",
       steps: [
         "Step 1: Noun = person, place, or thing (snowman, hill).",
@@ -1289,7 +1544,7 @@
       }
     },
     e2_keydetail: {
-      skillId: "e2_keydetail", standard: "IN 2.RC.1", title: "Key Details in a Story", gradeBand: "Grades 2–3",
+      skillId: "e2_keydetail", title: "Key Details in a Story", gradeBand: "Grades 2–3",
       whatItMeans: "Key details answer Who, What, Where, When, and Why right inside the story.",
       steps: [
         "Step 1: Read the question word first (Who? Where? What color? What did they do?).",
@@ -1305,7 +1560,7 @@
       }
     },
     e3_partsofspeech: {
-      skillId: "e3_partsofspeech", standard: "IN 3.W.7", title: "Parts of Speech", gradeBand: "Grades 3–4",
+      skillId: "e3_partsofspeech", title: "Parts of Speech", gradeBand: "Grades 3–4",
       whatItMeans: "Tell whether a highlighted word is a noun, verb, adjective, adverb, or pronoun by its job in the sentence.",
       steps: [
         "Step 1: Noun = names a person/place/thing; Pronoun = replaces a noun (he, she, they, we).",
@@ -1321,7 +1576,7 @@
       }
     },
     e3_homophones: {
-      skillId: "e3_homophones", standard: "IN 3.W.8", title: "Homophones (to/too/two, there/their/they're)", gradeBand: "Grades 3–5",
+      skillId: "e3_homophones", title: "Homophones (to/too/two, there/their/they're)", gradeBand: "Grades 3–5",
       whatItMeans: "Homophones sound identical when spoken, so you must check the meaning in the sentence to choose the right spelling.",
       steps: [
         "Step 1: Look at apostrophes first: they're = they are, you're = you are, it's = it is.",
@@ -1337,7 +1592,7 @@
       }
     },
     e3_irregularpast: {
-      skillId: "e3_irregularpast", standard: "IN 3.W.7", title: "Irregular Past Tense Verbs", gradeBand: "Grades 3–4",
+      skillId: "e3_irregularpast", title: "Irregular Past Tense Verbs", gradeBand: "Grades 3–4",
       whatItMeans: "Some verbs don't add -ed for the past—they change their spelling completely (run → ran, go → went).",
       steps: [
         "Step 1: Spot the past time clue (Yesterday, Last night, Earlier).",
@@ -1353,7 +1608,7 @@
       }
     },
     e3_affixes: {
-      skillId: "e3_affixes", standard: "IN 3.RF.2", title: "Prefixes & Suffixes (Meaning)", gradeBand: "Grade 3",
+      skillId: "e3_affixes", title: "Prefixes & Suffixes (Meaning)", gradeBand: "Grade 3",
       whatItMeans: "Prefixes and suffixes carry fixed meanings that unlock unfamiliar words.",
       steps: [
         "Step 1: Separate the prefix or suffix from the base word.",
@@ -1369,7 +1624,7 @@
       }
     },
     e3_affixwords: {
-      skillId: "e3_affixwords", standard: "IN 3.RF.2", title: "Build Words with Prefixes & Suffixes", gradeBand: "Grades 3–4",
+      skillId: "e3_affixwords", title: "Build Words with Prefixes & Suffixes", gradeBand: "Grades 3–4",
       whatItMeans: "Match a definition to the word built from the right prefix or suffix plus its base.",
       steps: [
         "Step 1: Find the clue phrase: “before” → pre-, “wrongly” → mis-, “not” → un-/dis-, “person who” → -er.",
@@ -1385,7 +1640,7 @@
       }
     },
     e3_contextclues: {
-      skillId: "e3_contextclues", standard: "IN 3.RC.11", title: "Context Clues", gradeBand: "Grades 3–5",
+      skillId: "e3_contextclues", title: "Context Clues", gradeBand: "Grades 3–5",
       whatItMeans: "Nearby words and examples in a sentence act like clues to reveal what a tricky word means.",
       steps: [
         "Step 1: Re-read the whole sentence (and the sentence before or after).",
@@ -1401,7 +1656,7 @@
       }
     },
     e3_causeeffect: {
-      skillId: "e3_causeeffect", standard: "IN 3.RC.6", title: "Cause and Effect", gradeBand: "Grade 3",
+      skillId: "e3_causeeffect", title: "Cause and Effect", gradeBand: "Grade 3",
       whatItMeans: "The CAUSE is WHY something happened; the EFFECT is WHAT happened because of it.",
       steps: [
         "Step 1: Ask: Is the question asking WHY (the Cause) or WHAT HAPPENED (the Effect)?",
@@ -1417,7 +1672,7 @@
       }
     },
     e3_mainidea: {
-      skillId: "e3_mainidea", standard: "IN 3.RC.5", title: "Main Idea vs. Details", gradeBand: "Grades 3–4",
+      skillId: "e3_mainidea", title: "Main Idea vs. Details", gradeBand: "Grades 3–4",
       whatItMeans: "The main idea is the big umbrella idea the WHOLE passage is about—not just one small fact.",
       steps: [
         "Step 1: Read all the sentences and ask: what topic connects EVERY sentence?",
@@ -1433,7 +1688,7 @@
       }
     },
     e4_roots: {
-      skillId: "e4_roots", standard: "IN 4.RF.2", title: "Greek & Latin Roots", gradeBand: "Grades 4–5",
+      skillId: "e4_roots", title: "Greek & Latin Roots", gradeBand: "Grades 4–5",
       whatItMeans: "Many big English words share ancient Greek or Latin root pieces that carry a steady meaning.",
       steps: [
         "Step 1: Spot the highlighted root inside the word (like tele, bio, therm, port).",
@@ -1449,7 +1704,7 @@
       }
     },
     e4_figurative: {
-      skillId: "e4_figurative", standard: "IN 4.RC.13", title: "Simile, Metaphor & Idiom", gradeBand: "Grade 4",
+      skillId: "e4_figurative", title: "Simile, Metaphor & Idiom", gradeBand: "Grade 4",
       whatItMeans: "Writers use figurative comparisons and sayings to paint vivid pictures instead of plain literal words.",
       steps: [
         "Step 1: Look for “like” or “as” comparing two things → SIMILE.",
@@ -1465,7 +1720,7 @@
       }
     },
     e4_idioms: {
-      skillId: "e4_idioms", standard: "IN 4.RC.13", title: "Understanding Idioms", gradeBand: "Grades 4–5",
+      skillId: "e4_idioms", title: "Understanding Idioms", gradeBand: "Grades 4–5",
       whatItMeans: "An idiom is a colorful expression whose true meaning is different from what the single words literally say.",
       steps: [
         "Step 1: Notice that the literal picture would be silly (cats and dogs falling from clouds!).",
@@ -1481,7 +1736,7 @@
       }
     },
     e4_agreement: {
-      skillId: "e4_agreement", standard: "IN 4.W.6", title: "Subject–Verb Agreement", gradeBand: "Grades 4–5",
+      skillId: "e4_agreement", title: "Subject–Verb Agreement", gradeBand: "Grades 4–5",
       whatItMeans: "A singular subject (1) takes a singular verb (often ends in -s); a plural subject (2+) takes a plural verb (no -s).",
       steps: [
         "Step 1: Find the TRUE subject (ignore extra phrases like “of mittens”).",
@@ -1497,7 +1752,7 @@
       }
     },
     e4_commas: {
-      skillId: "e4_commas", standard: "IN 4.W.7", title: "Commas & Quotation Marks", gradeBand: "Grades 4–5",
+      skillId: "e4_commas", title: "Commas & Quotation Marks", gradeBand: "Grades 4–5",
       whatItMeans: "Commas separate items in a list, dates, cities/states, opening words, and spoken quotes.",
       steps: [
         "Step 1: Put commas between 3+ items in a list, between day and year, and after city/state.",
@@ -1513,7 +1768,7 @@
       }
     },
     e4_shades: {
-      skillId: "e4_shades", standard: "IN 4.RC.11", title: "Shades of Meaning", gradeBand: "Grades 4–5",
+      skillId: "e4_shades", title: "Shades of Meaning", gradeBand: "Grades 4–5",
       whatItMeans: "Words with similar meanings can range from mild/weak to very strong/intense.",
       steps: [
         "Step 1: Line the words up on a thermometer from mildest to strongest.",
@@ -1529,7 +1784,7 @@
       }
     },
     e4_inference: {
-      skillId: "e4_inference", standard: "IN 4.RC.1", title: "Making Inferences", gradeBand: "Grades 4–5",
+      skillId: "e4_inference", title: "Making Inferences", gradeBand: "Grades 4–5",
       whatItMeans: "An inference combines clues the author gives with what you already know to figure out what isn't directly stated.",
       steps: [
         "Step 1: Notice the clues in the character's actions, face, or setting.",
@@ -1545,7 +1800,7 @@
       }
     },
     e5_morphology: {
-      skillId: "e5_morphology", standard: "IN 5.RF.1", title: "Roots & Affixes (Word Meaning)", gradeBand: "Grade 5",
+      skillId: "e5_morphology", title: "Roots & Affixes (Word Meaning)", gradeBand: "Grade 5",
       whatItMeans: "Decode big multi-part words by breaking them into prefix + root + suffix and combining each part's meaning.",
       steps: [
         "Step 1: Break the word into its prefix, root, and suffix pieces.",
@@ -1561,7 +1816,7 @@
       }
     },
     e5_affixes: {
-      skillId: "e5_affixes", standard: "IN 5.RF.1", title: "Prefixes, Suffixes & Roots", gradeBand: "Grade 5",
+      skillId: "e5_affixes", title: "Prefixes, Suffixes & Roots", gradeBand: "Grade 5",
       whatItMeans: "Prefixes attach to the start, suffixes to the end, and roots hold the core meaning of a word family.",
       steps: [
         "Step 1: Check whether you're looking at a prefix (front-), suffix (-back), or root.",
@@ -1577,7 +1832,7 @@
       }
     },
     e5_tense: {
-      skillId: "e5_tense", standard: "IN 5.W.6", title: "Verb Tenses & Tense Shifts", gradeBand: "Grade 5",
+      skillId: "e5_tense", title: "Verb Tenses & Tense Shifts", gradeBand: "Grade 5",
       whatItMeans: "Verb tenses show WHEN an action happens (past, present, future, or perfect), and sentences shouldn't shift tenses without reason.",
       steps: [
         "Step 1: Find time clue words (yesterday, right now, tomorrow, by the time).",
@@ -1593,7 +1848,7 @@
       }
     },
     e5_conjunctions: {
-      skillId: "e5_conjunctions", standard: "IN 5.W.6", title: "Conjunctions", gradeBand: "Grade 5",
+      skillId: "e5_conjunctions", title: "Conjunctions", gradeBand: "Grade 5",
       whatItMeans: "Conjunctions connect ideas and show HOW they relate—contrast (but), cause (because), result (so), or time (until).",
       steps: [
         "Step 1: Read both halves of the sentence carefully.",
@@ -1609,7 +1864,7 @@
       }
     },
     e5_figurative: {
-      skillId: "e5_figurative", standard: "IN 5.RC.14", title: "Figurative Language", gradeBand: "Grade 5",
+      skillId: "e5_figurative", title: "Figurative Language", gradeBand: "Grade 5",
       whatItMeans: "Authors use similes, metaphors, personification, and hyperbole to make descriptions vivid and memorable.",
       steps: [
         "Step 1: Simile = compares using like/as; Metaphor = says one thing IS another.",
@@ -1625,8 +1880,8 @@
       }
     },
     e5_tone: {
-      skillId: "e5_tone", standard: "IN 5.RC.14", title: "Tone and Mood", gradeBand: "Grade 5",
-      whatItMeans: "Tone is the author's attitude or feeling shown through word choices and details in a passage.",
+      skillId: "e5_tone", title: "Tone and Mood", gradeBand: "Grade 5",
+      whatItMeans: "Tone is the author's attitude, shown through word choices and details. Mood is the feeling a passage gives you as you read it.",
       steps: [
         "Step 1: Underline strong descriptive words and verbs (creaked, roared, grinned, sighed).",
         "Step 2: Ask: how do those words make the scene feel?",
@@ -1635,13 +1890,13 @@
       example: {
         prompt: "“The fire popped softly. Everyone sipped cocoa under thick blankets.”",
         visual: { type: "clue_highlight", before: "The fire", target: "popped softly.", after: "Everyone sipped cocoa under thick blankets.", clues: ["popped softly", "cocoa", "thick blankets"], meaning: "cozy" },
-        highlight: "Soft fire + cocoa + blankets → cozy tone",
+        highlight: "Soft fire + cocoa + blankets → cozy mood",
         answer: "cozy",
-        summary: "Warm, gentle details create a cozy tone."
+        summary: "Warm, gentle details create a cozy mood."
       }
     },
     e5_evidence: {
-      skillId: "e5_evidence", standard: "IN 5.RC.6", title: "Main Idea & Supporting Evidence", gradeBand: "Grade 5",
+      skillId: "e5_evidence", title: "Main Idea & Supporting Evidence", gradeBand: "Grade 5",
       whatItMeans: "Evidence is the exact sentence or fact from the text that PROVES a claim or supports the main idea.",
       steps: [
         "Step 1: Read the claim carefully so you know what needs proving.",
@@ -1657,7 +1912,7 @@
       }
     },
     e5_theme: {
-      skillId: "e5_theme", standard: "IN 5.RC.2", title: "Theme and Inference", gradeBand: "Grade 5",
+      skillId: "e5_theme", title: "Theme and Inference", gradeBand: "Grade 5",
       whatItMeans: "The theme is the big life lesson or message the character learns—true for anyone, not just one story detail.",
       steps: [
         "Step 1: Look at the problem the character faced and how they changed or solved it.",
@@ -1682,6 +1937,9 @@
     const isEla = (sk && sk.subject === "ela") || String(skillId).startsWith("e");
     return isEla ? ALL.e1_rhyme : ALL.m1_add20;
   }
+
+  // every lesson carries its skill's code at its lowest grade
+  Object.keys(ALL).forEach((id) => { ALL[id].standard = SD.Standards.code(id); });
 
   SD.Lessons = {
     ALL,

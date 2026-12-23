@@ -823,6 +823,75 @@
           }
         });
       }
+      /** Right answer: the fish flies into the bucket, with coins. label = the answer to show ("" after the card). */
+      async function landFish(o, label) {
+        flyFish = o; o.tag.visible = false; pushIn();
+        for (let i = 0; i < pool.length; i++) if (pool[i] !== o && pool[i].mode !== "off") { sendAway(pool[i]); pool[i].tag.visible = false; }
+        await flyTo(o, BUCKET.x, 0.75, BUCKET.z, 1.15, 1.9, true);
+        flyFish = null; lineState = "up"; hideFish(o); peekBody.geometry = bodyGeoFor(o.col); peekTail.geometry = tailGeoFor(o.col); peek.visible = true;
+        st.streak++;
+        if (st.streak > st.bestStreak) st.bestStreak = st.streak;
+        const isChar = !TEST && (Math.random() < 0.25 || (st.round >= 4 && !st.charCaught));
+        if (isChar) st.charCaught++;
+        const species = isChar ? "Arctic Char" : SPECIES[o.i % SPECIES.length];
+        const baseCoins = isChar ? 3 : 2;
+        const streakBonus = st.streak >= 3 ? 1 : 0;
+        const earned = baseCoins + streakBonus;
+        burst(BUCKET.x, 0.9, BUCKET.z, isChar ? 34 : 26, "sparkle");
+        try {
+          if (st.streak >= 2 && SD.A && SD.A.sfx && SD.A.sfx.combo) SD.A.sfx.combo(st.streak);
+          if (isChar && SD.A && SD.A.sfx && SD.A.sfx.goldenFlake) SD.A.sfx.goldenFlake();
+          else { if (st.streak < 2) sfx("ding"); sfx("sparkle"); }
+        } catch (e) {}
+        kid.react("cheer");
+        st.caught++; st.coins += earned; ctx.coins(earned); chips(); coinPop(earned);
+        const article = /^[aeiou]/i.test(species) ? "an" : "a";
+        const msg = st.streak >= 3 && isChar ? `${st.streak}x Streak! Rare Arctic Char! +${earned} coins!`
+          : st.streak >= 3 ? `${st.streak}x Streak! ${species} +${earned} coins!`
+          : st.streak === 2 ? `2x Streak! Caught ${article} ${species}!`
+          : isChar ? `Rare Arctic Char! ${label ? label + " is right!" : "Great catch!"} +${earned}`
+          : label ? `Yes! ${label} is right! (${species})` : `Yes! You caught ${article} ${species}!`;
+        ctx.banner(msg, 2200);
+        await ctx.wait(1.5);
+        pushOut();
+        await ctx.wait(0.7);
+      }
+      /** Wrong answer, funny version: an old boot comes up, flops at (fx, fz) and falls back in. */
+      async function bootGag(fx, fz) {
+        bootProxy.x = HOLE.x; bootProxy.y = FISH_Y; bootProxy.z = HOLE.z; bootProxy.h = 0;
+        oldBoot.position.set(HOLE.x, FISH_Y, HOLE.z);
+        oldBoot.visible = true; flyFish = bootProxy;
+        await flyTo(bootProxy, fx, 0.2, fz, 0.8, 1.5, true);
+        flyFish = null; lineState = "up"; sfx("splat"); kid.react("oops");
+        await tween(1.0, (k) => {
+          bootProxy.y = 0.2 + Math.abs(Math.sin(k * Math.PI * 2.5)) * 0.35 * (1 - k * 0.6);
+          oldBoot.position.set(bootProxy.x, bootProxy.y, bootProxy.z);
+          oldBoot.rotation.set(0, 0.4, Math.sin(k * Math.PI * 5) * 0.9);
+        });
+        sfx("bump");
+        await flyTo(bootProxy, HOLE.x, FISH_Y, HOLE.z, 0.55, 0.85, false);
+        oldBoot.visible = false;
+      }
+      /** No allowed skill has short answers for the fish tags: ask on the card, then fish out the result. */
+      async function playCardRound(cq) {
+        st.round++; chips(); chosen = null; nibbleFish = null; setPhase("card"); ctx.actions([]);
+        const ok = await ctx.askCard(cq);
+        setPhase("reel");
+        burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 22, "splash"); ripple(HOLE.x, HOLE.z);
+        if (ok) {
+          const o = U.pick(pool);
+          startFish(o, null, [HOLE.x, HOLE.z]); o.x = HOLE.x; o.z = HOLE.z;   // straight up from the hole
+          await landFish(o, "");
+        } else {
+          st.streak = 0; wrongCount++; chips();
+          ctx.banner("Not quite. Haha, an old boot!", 0, true);
+          await bootGag(HOLE.x + 1.15, HOLE.z + 0.35);
+          sfx("splash"); burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 14, "splash"); ripple(HOLE.x, HOLE.z);
+          await ctx.wait(1.2);
+        }
+        ctx.banner("");
+        return ok;
+      }
       async function reel() {
         if (phase !== "bite" || !chosen) return;
         setPhase("reel"); biteWin = 0; biteSpr.visible = false; ctx.actions([]); nibbleFish = null;
@@ -833,55 +902,14 @@
         try { if (SD.A && SD.A.sfx && SD.A.sfx.splash) SD.A.sfx.splash(); } catch (e) {}
         burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 22, "splash"); ripple(HOLE.x, HOLE.z);
         if (ok) {
-          flyFish = o; o.tag.visible = false; pushIn();
-          for (let i = 0; i < pool.length; i++) if (pool[i] !== o && pool[i].mode !== "off") { sendAway(pool[i]); pool[i].tag.visible = false; }
-          await flyTo(o, BUCKET.x, 0.75, BUCKET.z, 1.15, 1.9, true);
-          flyFish = null; lineState = "up"; hideFish(o); peekBody.geometry = bodyGeoFor(o.col); peekTail.geometry = tailGeoFor(o.col); peek.visible = true;
-          st.streak++;
-          if (st.streak > st.bestStreak) st.bestStreak = st.streak;
-          const isChar = !TEST && (Math.random() < 0.25 || (st.round >= 4 && !st.charCaught));
-          if (isChar) st.charCaught++;
-          const species = isChar ? "Arctic Char" : SPECIES[o.i % SPECIES.length];
-          const baseCoins = isChar ? 3 : 2;
-          const streakBonus = st.streak >= 3 ? 1 : 0;
-          const earned = baseCoins + streakBonus;
-          burst(BUCKET.x, 0.9, BUCKET.z, isChar ? 34 : 26, "sparkle");
-          try {
-            if (st.streak >= 2 && SD.A && SD.A.sfx && SD.A.sfx.combo) SD.A.sfx.combo(st.streak);
-            if (isChar && SD.A && SD.A.sfx && SD.A.sfx.goldenFlake) SD.A.sfx.goldenFlake();
-            else { if (st.streak < 2) sfx("ding"); sfx("sparkle"); }
-          } catch (e) {}
-          kid.react("cheer");
-          st.caught++; st.coins += earned; ctx.coins(earned); chips(); coinPop(earned);
-          const article = /^[aeiou]/i.test(species) ? "an" : "a";
-          const msg = st.streak >= 3 && isChar ? `${st.streak}x Streak! Rare Arctic Char! +${earned} coins!`
-            : st.streak >= 3 ? `${st.streak}x Streak! ${species} +${earned} coins!`
-            : st.streak === 2 ? `2x Streak! Caught ${article} ${species}!`
-            : isChar ? `Rare Arctic Char! ${o.ans.text} is right! +${earned}`
-            : `Yes! ${o.ans.text} is right! (${species})`;
-          ctx.banner(msg, 2200);
-          await ctx.wait(1.5);
-          pushOut();
-          await ctx.wait(0.7);
+          await landFish(o, o.ans.text);
         } else {
           st.streak = 0; wrongCount++; chips();
           const fx = HOLE.x + 1.15, fz = HOLE.z + 0.35;
           const useBoot = !TEST && (wrongCount % 2 === 1);
           if (useBoot) {
             setTag(o, o.ans.text, "wrong"); sendAway(o);
-            bootProxy.x = HOLE.x; bootProxy.y = FISH_Y; bootProxy.z = HOLE.z; bootProxy.h = 0;
-            oldBoot.position.set(HOLE.x, FISH_Y, HOLE.z);
-            oldBoot.visible = true; flyFish = bootProxy;
-            await flyTo(bootProxy, fx, 0.2, fz, 0.8, 1.5, true);
-            flyFish = null; lineState = "up"; sfx("splat"); kid.react("oops");
-            await tween(1.0, (k) => {
-              bootProxy.y = 0.2 + Math.abs(Math.sin(k * Math.PI * 2.5)) * 0.35 * (1 - k * 0.6);
-              oldBoot.position.set(bootProxy.x, bootProxy.y, bootProxy.z);
-              oldBoot.rotation.set(0, 0.4, Math.sin(k * Math.PI * 5) * 0.9);
-            });
-            sfx("bump");
-            await flyTo(bootProxy, HOLE.x, FISH_Y, HOLE.z, 0.55, 0.85, false);
-            oldBoot.visible = false;
+            await bootGag(fx, fz);
           } else {
             flyFish = o;
             await flyTo(o, fx, 0.18, fz, 0.8, 1.6, true);
@@ -950,7 +978,9 @@
 
       /* ----- one question ----- */
       async function playRound() {
-        q = ctx.Q.next({ inWorld: true });
+        const nq = ctx.nextQuestion();
+        if (nq.card) return playCardRound(nq.q);
+        q = nq;
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(q, "world");
         if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(q);
         let ans = q.answers.slice();
@@ -1005,7 +1035,7 @@
       (async function session() {
         ctx.camera([0, 15, 21], [0, 0, -2.5], true); ctx.camera(CAM, LOOK);
         chips();
-        ctx.banner("Ice fishing! Catch the fish with the right answer.", 2600, true);
+        ctx.banner("Ice fishing! Right answers catch fish.", 2600, true);
         await ctx.wait(3.0);
         for (let r = 0; r < FISH_N; r++) {
           const ok = await playRound();

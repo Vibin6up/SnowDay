@@ -1,10 +1,10 @@
 /* Mini-game: Snowman Workshop.  Spec: DESIGN.md, "Game 2: Snowman Workshop" (+ DESIGN_v2 "Game 2").
    Question pattern: UNLOCKS. 2 free decoration picks + 1 per right answer in one question break.
    Flow: optional Workshop Theme Request -> roll snowballs (drag; they grow, spin and leave a track)
-   -> stack 2-5 on the stand ("too big!" hint) -> "Ready to decorate" -> question break -> decorate from the tray
+   -> stack 2-5 on the stand (a dotted ring shows the size that fits; Squish / Take one off) -> "Ready to decorate" -> question break -> decorate from the tray
    -> photo moment -> results.
    Coins: 1 per decoration placed (up to 6) + 1 per right answer + 2 Style Bonus if matching the optional theme.
-   Test hook (harmless): set window.SD_SNOWMAN_TEST = {} before starting; it gets .phase, .ball(), .stand(), .at(x,z). */
+   Test hook (harmless): set window.SD_SNOWMAN_TEST = {} before starting; it gets .phase, .ball(), .stand(), .at(x,z), .grow(r), .info(). */
 (function (SD) {
   "use strict";
   /** Example snowman from a list of ball sizes (kept for other code that wants a quick snowman). */
@@ -19,13 +19,19 @@
   const STAND = { x: 4.6, z: -1.3 }, STAND_R = 1.5, STAND_TOP = 0.36, ZONE = STAND_R + 0.75;
   const FIELD = { x0: -10.5, x1: 9.5, z0: -6.0, z1: 5.6 };
   const TRACK = { x0: -12.5, z0: -7.8, w: 24.5, d: 15.6 };
-  const R0 = 0.45, RMAX = 1.25, MIN_STACK = 0.55, GROW = 0.024, SPEED = 6.5, MAX_BALLS = 5, QCOUNT = 4, COIN_CAP = 6, STYLE_BONUS = 2;
+  const R0 = 0.45, RMAX = 1.25, MIN_STACK = 0.55, BOTTOM_MIN = 0.75, GROW = 0.024, SPEED = 6.5, MAX_BALLS = 5, QCOUNT = 4, COIN_CAP = 6, STYLE_BONUS = 2;
   const WORKBENCH = { x: 1.35, z: -3.55, ry: 0.22 }, CRATE = { x: -1.05, z: -2.75, ry: -0.35 };
   const PILE = { x: -4.7, z: -2.0, ry: 0.55 }, SLED = { x: -5.9, z: 1.2, ry: 0.75 };
   const PROPS = [[WORKBENCH.x, WORKBENCH.z, 1.55], [CRATE.x, CRATE.z, 1.1], [PILE.x, PILE.z, 1.15], [SLED.x, SLED.z, 1.0]];
   const SPAWNS = [[-1.35, 1.85], [-3.0, 0.65], [0.25, 2.35], [-2.7, 2.55], [1.35, 0.95]];
   const REF_HEAD = 0.66, REF_BODY = 0.9;   // ball sizes of a typical 3-ball snowman: decorations never get smaller than 0.75x of that
   const featK = (r, ref) => Math.max(1, 0.75 * ref / r);
+  /* Which sizes can go on top of `below` (null = the stand). Every limit is a share of the ball underneath, so a
+     squished ball (0.8x) always fits and no stack can reach a state with no legal next ball. */
+  const minFit = (below) => (below ? Math.min(MIN_STACK, below.r * 0.72) : BOTTOM_MIN);
+  const maxFit = (below) => (below ? below.r * 0.96 : RMAX);
+  const fitOf = (r, below) => (r < minFit(below) ? -1 : r > maxFit(below) ? 1 : 0);   // -1 too small, 0 fits, 1 too big
+  const goalR = (below) => (below ? below.r * 0.8 : BOTTOM_MIN);                       // the size the dotted ring shows
 
   /* ---------- optional workshop theme requests (at most 2 items so any round can finish it) ---------- */
   const THEMES = [
@@ -71,6 +77,7 @@
 
   const CSS = `
 #smLayer{position:fixed;inset:0;pointer-events:none;z-index:23}
+body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /* keeps Stack, Take one off and Ready on one row */
 #smLayer .sm-hint{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;transform:translate(-50%,8%);opacity:0;transition:opacity .25s;font-size:58px;filter:drop-shadow(0 4px 0 rgba(29,43,79,.3))}
 #smLayer .sm-hint.show{opacity:1}
 #smLayer .sm-hint span{display:block;animation:smPoke 1.1s ease-in-out infinite}
@@ -126,7 +133,7 @@
 #smLayer .sm-cap{font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(30px,3.1vw,50px);text-align:center;padding:8px 0 0;color:var(--ink,#1d2b4f);line-height:1.1}
 #smLayer .sm-by{text-align:center;font-weight:700;color:var(--ink-2,#4a5b85);padding:4px 0 14px;font-size:clamp(15px,1.25vw,20px)}
 #smLayer .sm-bonus{margin:-4px auto 14px;display:inline-block;padding:4px 14px;border-radius:999px;background:linear-gradient(180deg,#ffe588,#ffcf4a);border:3px solid var(--ink,#1d2b4f);box-shadow:0 3px 0 var(--ink,#1d2b4f);font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(14px,1.2vw,18px);color:var(--ink,#1d2b4f);animation:smBump .45s ease-out}
-@media (max-width: 980px), (max-aspect-ratio: 23/20){#smLayer .sm-theme{bottom:calc(env(safe-area-inset-bottom,0px) + 98px);max-width:min(300px,82vw)}}
+@media (max-width: 1500px), (max-aspect-ratio: 23/20){#smLayer .sm-theme{bottom:calc(env(safe-area-inset-bottom,0px) + 98px);max-width:min(300px,82vw)}}
 @keyframes smPoke{0%,100%{transform:translateY(0)}50%{transform:translateY(14px)}}
 @keyframes smBump{0%{transform:scale(1.12)}100%{transform:scale(1)}}
 @keyframes smShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
@@ -362,7 +369,7 @@
     /* ----- HTML layer ----- */
     injectCss();
     const layer = document.createElement("div"); layer.id = "smLayer";
-    layer.innerHTML = `<div class="sm-hint"><span>👆</span><b>Drag me!</b></div>` +
+    layer.innerHTML = `<div class="sm-hint"><span>👆</span><b>Tap or drag!</b></div>` +
       `<div class="sm-theme" role="status" aria-live="polite"><span class="th-ic" aria-hidden="true">${theme.icon}</span><div class="th-txt"><span class="th-k">Workshop Request <span class="th-tag">+${STYLE_BONUS} 🪙</span></span><span class="th-name">${U.esc(theme.name)}</span><span class="th-sub">${U.esc(theme.reqLabel)}</span></div></div>` +
       `<div class="sm-tray"></div><div class="sm-flash"></div>`;
     document.body.appendChild(layer);
@@ -470,6 +477,13 @@
       fragmentShader: "uniform float uFill; uniform vec3 uCol; uniform float uA; varying vec2 vUv;\nvoid main(){ vec2 d = vUv - 0.5; float r = length(d) * 2.0; if (r < 0.70 || r > 1.0) discard;\n float a = atan(d.x, -d.y) / 6.2831853 + 0.5; float on = step(a, uFill);\n float line = 1.0 - smoothstep(0.73, 0.76, r) + smoothstep(0.94, 0.97, r);\n vec3 c = mix(mix(vec3(0.93, 0.96, 1.0), uCol, on), vec3(0.11, 0.17, 0.31), line);\n float al = mix(mix(0.55, 1.0, on), 0.85, line) * smoothstep(1.0, 0.985, r) * smoothstep(0.70, 0.715, r);\n gl_FragColor = vec4(c, al * uA); }"
     }), 0, 0.035, 0);
     meter.rotation.x = -Math.PI / 2; meter.renderOrder = 3; meter.visible = false; ctx.add(meter);
+    // dotted ring where the next ball will sit, drawn at the size that fits (turns green when the rolling ball does)
+    const ringCv = document.createElement("canvas"); ringCv.width = ringCv.height = 256;
+    { const c = ringCv.getContext("2d"); c.lineCap = "round"; c.setLineDash([20, 27.1]); c.strokeStyle = "#fff"; c.lineWidth = 11; c.beginPath(); c.arc(128, 128, 120, 0, Math.PI * 2); c.stroke(); }
+    const fitMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(ringCv), transparent: true, depthTest: false, depthWrite: false });
+    const fitRing = new THREE.Sprite(fitMat); fitRing.renderOrder = 5; fitRing.visible = false; ctx.add(fitRing);
+    // green glow around the rolling ball while it fits (its own mesh: the snow material is shared with the stack)
+    const glow = E.mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x34cf68, transparent: true, opacity: 0.34, depthWrite: false })); glow.visible = false; ctx.add(glow);
     ctx.add(fx.pts);
     const sm = new THREE.Group(); sm.position.set(STAND.x, 0, STAND.z); ctx.add(sm);   // the snowman being built
 
@@ -484,8 +498,10 @@
     function newBall(x, z, r) {
       const holder = new THREE.Group(), mesh = E.mesh(ballGeo, ballMat); mesh.scale.setScalar(r); mesh.rotation.set(U.rand(0, 6), U.rand(0, 6), 0);
       holder.add(mesh); holder.position.set(x, r * 0.95, z); ctx.add(holder);
-      return { holder, mesh, r, busy: false, dist: 0, crunch: 0, packAcc: 0, paintAcc: 0, sprayAcc: 0, lx: null, ly: 0, said: false, tooBig: false, stackOnArrive: false, moving: false };
+      return rolling(holder, mesh, r);
     }
+    function rolling(holder, mesh, r) { return { holder, mesh, r, r0: Math.min(r, R0), busy: false, crunch: 0, packAcc: 0, paintAcc: 0, sprayAcc: 0, lx: null, ly: 0, said: false, warned: false, stackOnArrive: false, moving: false }; }
+    const under = () => balls[balls.length - 1];
 
     /* ----- tiny tween system (driven by ctx.every, so it stops when the game ends) ----- */
     const tweens = [];
@@ -497,8 +513,9 @@
     function rollActions() {
       if (phase !== "roll") return;
       const list = [];
-      if (cur && cur.tooBig && balls.length) list.push({ label: "🤏 Squish it smaller", kind: "white", onClick: squish });
-      else if (cur && !cur.busy && cur.r >= MIN_STACK) list.push({ label: "⬆️ Stack it", kind: "white", onClick: () => tryStack() });
+      if (cur && !cur.busy && fitOf(cur.r, under()) > 0) list.push({ label: "🤏 Squish it smaller", kind: "white", onClick: squish });
+      else if (cur && !cur.busy && cur.r >= (balls.length ? minFit(under()) : MIN_STACK)) list.push({ label: "⬆️ Stack it", kind: "white", onClick: () => tryStack() });
+      if (cur && !cur.busy && balls.length) list.push({ label: "↩️ Take one off", kind: "white", onClick: unstack });
       if (balls.length >= 2) list.push({ label: "✨ Ready to decorate", kind: "green", onClick: () => endRoll() });
       ctx.actions(list);
     }
@@ -546,12 +563,12 @@
     let endRollRes = null;
     function spawn() {
       const [x, z] = SPAWNS[spawnI++ % SPAWNS.length];
-      cur = newBall(x, z, R0); target.set(x, 0, z);
+      cur = newBall(x, z, balls.length ? Math.min(R0, under().r * 0.72) : R0); target.set(x, 0, z);   // small stacks start with a small ball
       cur.mesh.scale.setScalar(0.01);
       const b = cur; b.busy = true;
       tween(0.4, (k) => b.mesh.scale.setScalar(b.r * Math.max(0.01, easeBack(k)))).then(() => { b.busy = false; rollActions(); });
       fx.burst(x, 0.3, z, 12, 0xffffff, "puff", 0.7); sfx("pop");
-      ballShadow.visible = true; meter.visible = true; meterU.uA.value = 0; perfectSaid = false;
+      ballShadow.visible = true; meter.visible = true; meterU.uA.value = 0;
     }
     function clampField(v) { v.x = U.clamp(v.x, FIELD.x0, FIELD.x1); v.z = U.clamp(v.z, FIELD.z0, FIELD.z1); return v; }
     const inZone = (x, z) => Math.hypot(x - STAND.x, z - STAND.z) < ZONE;
@@ -582,10 +599,16 @@
       pushOutProps(p, b.r * 0.8);
       axis.set(mz, 0, -mx).normalize(); q.setFromAxisAngle(axis, step / b.r); b.mesh.quaternion.premultiply(q);
       if (b.r < RMAX) {
-        const was = b.r; b.r = Math.min(RMAX, b.r + step * GROW); b.mesh.scale.setScalar(b.r); p.y = b.r * 0.95;
-        if (was < MIN_STACK && b.r >= MIN_STACK) rollActions();
+        const was = b.r, below = under();
+        // A ball that fits stops at the biggest size that fits while it is being dragged or is bound for the stand,
+        // so it can't outgrow the stack on the way. (A drag counts from the start: its end point isn't known yet.)
+        const held = below && was <= maxFit(below) && (dragging || b.stackOnArrive || inZone(target.x, target.z));
+        b.r = Math.min(held ? maxFit(below) : RMAX, b.r + step * GROW); b.mesh.scale.setScalar(b.r); p.y = b.r * 0.95;
+        const fit = fitOf(b.r, below);
+        if (fit !== fitOf(was, below) || (!below && was < MIN_STACK && b.r >= MIN_STACK)) rollActions();
+        if (fit > 0 && !b.warned) { b.warned = true; sfx("bump"); ctx.banner("Now it’s too big. Tap Squish!", 3000, true); }
         b.packAcc += step; if (b.packAcc > 2.2) { b.packAcc = 0; sfx("snowPack"); }
-        if (b.r >= RMAX) { fx.burst(p.x, p.y + b.r, p.z, 10, 0xffe48a, "spark"); sfx("ding"); sfx("snowPack"); ctx.banner("That’s as big as it gets!", 2200); }
+        if (b.r >= RMAX) { fx.burst(p.x, p.y + b.r, p.z, 10, 0xffe48a, "spark"); sfx("ding"); sfx("snowPack"); if (fit <= 0) ctx.banner("That’s as big as it gets!", 2200); }
       }
       if (!b.said) sizeHint(b);
       b.paintAcc += step; if (b.paintAcc > 0.07) { b.paintAcc = 0; paint(b); }
@@ -600,21 +623,30 @@
       kid.goal = kg;
     }
     function sizeHint(b) {
-      const below = balls[balls.length - 1];
-      if (!below && b.r >= 0.95) { b.said = true; perfect(b); ctx.banner("Great big bottom ball! Drag it to the stand.", 3200, true); }
-      else if (below && b.r >= Math.max(MIN_STACK, below.r * 0.72) && b.r <= below.r * 0.96) { b.said = true; perfect(b); ctx.banner("Perfect size! Drag it to the stand.", 3000, true); }
+      const below = under();
+      if (fitOf(b.r, below) !== 0) return;
+      b.said = true; perfect(b);
+      ctx.banner(below ? "Just right! Tap the stand to stack it." : "Big enough for the bottom! Tap the stand.", 3200, true);
     }
-    let perfectSaid = false, startGlow = true;
+    let startGlow = true;
     function perfect(b) {
-      if (perfectSaid) return; perfectSaid = true;
       const p = b.holder.position; fx.burst(p.x, 0.25, p.z, 14, 0x7dffa8, "spark", 0.8 + b.r * 0.4); sfx("chime");
+    }
+    /** Change the rolling ball's size in place, with a squash so it reads as packing or squishing. */
+    function resize(b, r1) {
+      const r0 = b.r, p = b.holder.position;
+      fx.burst(p.x, p.y, p.z, 18, 0xffffff, "puff", 0.9);
+      return tween(0.5, (k) => { const r = r0 + (r1 - r0) * k, s = 1 - Math.sin(Math.PI * k) * 0.3, w = 1 / Math.sqrt(s); b.r = r; b.mesh.scale.setScalar(r); b.holder.scale.set(w, s, w); p.y = r * 0.95 * s; })
+        .then(() => { b.holder.scale.set(1, 1, 1); });
     }
     async function tryStack() {
       const b = cur; if (!b || b.busy || phase !== "roll") return;
-      if (b.r < MIN_STACK) { ctx.banner("Roll it a little bigger first!", 2400, true); kid.react("oops"); return; }
-      const below = balls[balls.length - 1];
-      if (below && b.r > below.r * 0.96) return tooBig(b);   // same size or bigger: a column, not a snowman
+      const below = under(), fit = fitOf(b.r, below);
+      if (below && fit < 0) { ctx.banner("Roll it a little bigger first!", 2400, true); kid.react("oops"); return; }
+      if (fit > 0) return tooBig(b);   // same size or bigger: a column, not a snowman
       b.busy = true; ctx.actions([]); hintEl.classList.remove("show"); meter.visible = false;
+      const packed = fit < 0;          // a small bottom ball is grown for the kid, never refused
+      if (packed) { dragging = false; sfx("snowPack"); ctx.banner("Make a big one for the bottom! Packing on more snow.", 2400, true); await resize(b, BOTTOM_MIN); await ctx.wait(0.4); if (phase !== "roll") return; }
       const p = b.holder.position, x0 = p.x, z0 = p.z, y0 = p.y;
       const y1 = below ? below.y + below.r * 0.78 + b.r * 0.8 : STAND_TOP + b.r * 0.9, x1 = STAND.x, z1 = STAND.z, lift = 1.1 + Math.max(0, y1 - y0) * 0.35;
       kid.speed = 5; kid.walkTo(STAND.x - STAND_R - 1.7, STAND.z + 1.2).then(() => kid.faceTo(Math.atan2(STAND.x - kid.root.position.x, STAND.z - kid.root.position.z)));
@@ -636,12 +668,12 @@
       rollCam(false);
       const n = balls.length;
       if (n >= MAX_BALLS) { await ctx.wait(0.8); ctx.banner("Five snowballs! What a tall snowman!", 2600, true); await ctx.wait(1.2); endRoll(); return; }
-      ctx.banner(n === 1 ? "Now roll a smaller one for on top!" : n === 2 ? "A snowman! Add more, or tap Ready to decorate." : `${n} snowballs! Keep going, or decorate.`, 3200, true);
+      ctx.banner(n === 1 ? (packed ? "A big bottom! Now roll a smaller one for on top." : "Now roll a smaller one for on top!") : n === 2 ? "A snowman! Add more, or tap Ready to decorate." : `${n} snowballs! Keep going, or decorate.`, 3200, true);
       await ctx.wait(0.8); if (phase !== "roll") return; kid.speed = 7.5; spawn();
     }
     async function tooBig(b) {
-      b.tooBig = true; b.busy = true; b.stackOnArrive = false; dragging = false; ctx.actions([]);
-      ctx.banner("Too big! Roll a smaller ball for on top, or squish this one.", 3800, true); sfx("bump"); kid.react("oops");
+      b.busy = true; b.stackOnArrive = false; dragging = false; ctx.actions([]);
+      ctx.banner("Too big for on top! Tap Squish.", 3800, true); sfx("bump"); kid.react("oops");
       // bounce away from the stand toward the middle of the field (never into the bench), two hops, rolling as it goes
       const p = b.holder.position, x0 = p.x, z0 = p.z, cx = -0.6, cz = 0.9, vx = cx - STAND.x, vz = cz - STAND.z, vd = Math.hypot(vx, vz), dd = ZONE + b.r + 1.1;
       const x1 = U.clamp(STAND.x + vx / vd * dd, FIELD.x0, FIELD.x1), z1 = U.clamp(STAND.z + vz / vd * dd, FIELD.z0, FIELD.z1);
@@ -652,13 +684,24 @@
       target.set(p.x, 0, p.z); b.lx = null; b.busy = false; kid.speed = 7.5; rollActions();
     }
     async function squish() {
-      const b = cur, below = balls[balls.length - 1]; if (!b || b.busy || !below) return;
-      b.busy = true; ctx.actions([]); sfx("snowPack");
-      const r0 = b.r, r1 = Math.max(MIN_STACK, below.r * 0.8), p = b.holder.position;
-      fx.burst(p.x, p.y, p.z, 18, 0xffffff, "puff", 0.9);
-      await tween(0.5, (k) => { const r = r0 + (r1 - r0) * k, s = 1 - Math.sin(Math.PI * k) * 0.3, w = 1 / Math.sqrt(s); b.r = r; b.mesh.scale.setScalar(r); b.holder.scale.set(w, s, w); p.y = r * 0.95 * s; });
-      b.holder.scale.set(1, 1, 1); b.tooBig = false; b.said = true; b.busy = false; sfx("pop"); perfect(b);
-      ctx.banner("Now it fits! Drag it to the stand.", 2600, true); rollActions();
+      const b = cur, below = under(); if (!b || b.busy || !below) return;
+      b.busy = true; b.stackOnArrive = false; dragging = false; ctx.actions([]); sfx("snowPack");
+      await resize(b, goalR(below));
+      const p = b.holder.position; target.set(p.x, 0, p.z); b.said = true; b.warned = false; b.busy = false; sfx("pop"); perfect(b);   // stay put, or it rolls on and outgrows the fit again
+      ctx.banner("Now it fits! Tap the stand to stack it.", 2600, true); rollActions();
+    }
+    /** Undo a stack: the top ball hops back down and is the rolling ball again (the unused one goes away). */
+    async function unstack() {
+      const old = cur; if (!old || old.busy || phase !== "roll" || !balls.length) return;
+      dragging = false; ctx.actions([]); sfx("whoosh");
+      const op = old.holder.position; fx.burst(op.x, op.y, op.z, 14, 0xffffff, "puff", 0.7); E.dispose(old.holder);
+      const o = balls.pop(), b = rolling(o.holder, o.mesh, o.r); cur = b; b.busy = true; b.said = true;
+      const p = b.holder.position, [x1, z1] = SPAWNS[0], y0 = o.y, y1 = b.r * 0.95;
+      ctx.add(b.holder); b.holder.scale.set(1, 1, 1); p.set(STAND.x, y0, STAND.z); target.set(x1, 0, z1);
+      ballChip(); ballShadow.visible = true; meter.visible = true; meterU.uA.value = 0;
+      await tween(0.6, (k) => { const e = k * k * (3 - 2 * k); p.set(STAND.x + (x1 - STAND.x) * e, y0 + (y1 - y0) * e + Math.sin(Math.PI * k) * 1.4, STAND.z + (z1 - STAND.z) * e); b.mesh.rotation.x -= 0.08; });
+      b.busy = false; sfx("snowPack"); rollActions();
+      ctx.banner("Took one off! Roll it, or tap the stand to put it back.", 3000, true);
     }
     function endRoll() {
       if (phase !== "roll" || balls.length < 2) return;
@@ -693,18 +736,25 @@
         if (!cur.moving && !kid.goal && !cur.busy) { const kp = kid.root.position; kid.faceTo(Math.atan2(p.x - kp.x, p.z - kp.z)); }
         if (hintEl.classList.contains("show")) { scr.set(p.x, p.y + cur.r * 0.2, p.z).project(E.camera); hintEl.style.left = ((scr.x + 1) / 2 * window.innerWidth).toFixed(0) + "px"; hintEl.style.top = ((1 - scr.y) / 2 * window.innerHeight).toFixed(0) + "px"; }
         ringT += dt;
-        const ready = cur.r >= MIN_STACK && !cur.tooBig, near = inZone(p.x, p.z) || (dragging && inZone(target.x, target.z));
+        const below = under(), fit = fitOf(cur.r, below), fits = fit === 0 && !cur.busy;
+        glow.visible = fits; if (fits) { glow.position.copy(p); glow.scale.setScalar(cur.r * 1.08); }
+        { const rf = goalR(below), y = below ? below.y + below.r * 0.78 + rf * 0.8 : STAND_TOP + rf * 0.9;
+          fitRing.visible = true; fitRing.position.set(STAND.x, y, STAND.z); fitRing.scale.setScalar(rf * 2.15); fitMat.color.setHex(fits ? 0x1fa750 : 0x1d2b4f); }
+        const ready = fit === 0, near = inZone(p.x, p.z) || (dragging && inZone(target.x, target.z));
         ringMat.opacity = ready ? (near ? 1 : 0.6 + 0.3 * Math.sin(ringT * 4)) : 0;
         if (meter.visible) {
-          const below = balls[balls.length - 1], lo = below ? Math.max(MIN_STACK, below.r * 0.72) : 0.95, big = cur.tooBig || (below && cur.r > below.r * 0.96);
-          const fill = big || startGlow ? 1 : U.clamp((cur.r - R0) / (lo - R0), 0, 1), good = !big && !startGlow && fill >= 1;
+          const lo = minFit(below), big = fit > 0;
+          const fill = big || startGlow || fit === 0 ? 1 : U.clamp((cur.r - cur.r0) / Math.max(0.01, lo - cur.r0), 0, 1), good = !big && !startGlow && fit === 0;
           meterU.uFill.value += (fill - meterU.uFill.value) * Math.min(1, dt * 10);
           meterU.uCol.value.setHex(startGlow ? 0xffc93a : big ? 0xff6a3d : good ? 0x34cf68 : 0x5aaeff);
           meterU.uA.value = Math.min(startGlow ? 0.85 + 0.15 * Math.sin(ringT * 5) : 1, meterU.uA.value + dt * 3);
           meter.position.set(p.x, 0.035, p.z); meter.scale.setScalar((cur.r * 1.45 + 0.22) * (good ? 1 + 0.04 * Math.sin(ringT * 8) : 1));
           if (startGlow && (glowT += dt) > 0.45) { glowT = 0; const a = Math.random() * 6.283, R = cur.r * 1.45 + 0.2; fx.burst(p.x + Math.cos(a) * R, 0.12, p.z + Math.sin(a) * R, 2, 0xffe48a, "spark", 0.45); }
         }
-      } else if (ringMat.opacity) ringMat.opacity = Math.max(0, ringMat.opacity - dt * 2);
+      } else {
+        fitRing.visible = glow.visible = false;
+        if (ringMat.opacity) ringMat.opacity = Math.max(0, ringMat.opacity - dt * 2);
+      }
       if (phase === "roll" && cur) { camFx += (U.clamp((cur.holder.position.x - 0.4) * 0.25, -1.5, 1.2) - camFx) * Math.min(1, dt * 1.2); rollCam(false); }
       if (phase === "ask") askFrame();
       if (zoomT > 0 && (zoomT -= dt) <= 0 && zoomBack) zoomBack();
@@ -722,7 +772,7 @@
       at: (x, z) => toScr(x, 0, z), stand: () => toScr(STAND.x, 0.3, STAND.z),
       ball: () => (cur ? toScr(cur.holder.position.x, cur.holder.position.y, cur.holder.position.z) : null),
       grow: (r) => { if (cur) { cur.r = r; cur.mesh.scale.setScalar(r); cur.holder.position.y = r * 0.95; rollActions(); } },
-      info: () => ({ phase, theme: theme.id, themeMatched: isThemeMatched(), balls: balls.map((b) => +b.r.toFixed(2)), cur: cur ? +cur.r.toFixed(2) : 0, calls: E.renderer.info.render.calls, tris: E.renderer.info.render.triangles })
+      info: () => ({ phase, theme: theme.id, themeMatched: isThemeMatched(), balls: balls.map((b) => +b.r.toFixed(2)), cur: cur ? +cur.r.toFixed(2) : 0, fit: cur ? fitOf(cur.r, under()) : null, calls: E.renderer.info.render.calls, tris: E.renderer.info.render.triangles })
     });
 
     /* ===== 1. intro + rolling ===== */
@@ -732,7 +782,7 @@
     await ctx.wait(0.5);
     setPhase("roll"); spawn();
     themeEl.classList.add("show");
-    ctx.banner("Drag the snowball to roll it! It gets bigger as it rolls.", 4200, true);
+    ctx.banner("Tap the snow or drag the ball to roll it. It gets bigger!", 4200, true);
     await ctx.wait(0.45); hintEl.classList.add("show");
     await new Promise((r) => { endRollRes = r; });
 
@@ -944,7 +994,7 @@
     const stars = Math.max(nDeco >= 2 ? 2 : 1, 1 + (balls.length >= 3 ? 1 : 0) + (nDeco >= 3 ? 1 : 0));
     const lines = [`You built a snowman with ${balls.length} snowballs.`, `${nDeco} decoration${nDeco === 1 ? "" : "s"}: +${decoCoins} coin${decoCoins === 1 ? "" : "s"}`, `${correct} of ${total} answers right: +${correct} coin${correct === 1 ? "" : "s"}`];
     if (themeMatched) lines.push(`${theme.icon} ${theme.name} Style Bonus: +${STYLE_BONUS} coins!`);
-    if (stars < 3) lines.push(balls.length < 3 && nDeco < 3 ? "3 snowballs + 3 decorations = 3 stars!" : balls.length < 3 ? "Stack 3 snowballs for 3 stars!" : "3 decorations = 3 stars!");
+    if (stars < 3) lines.push(balls.length < 3 && nDeco < 3 ? "3 snowballs + 3 decorations = more stars!" : balls.length < 3 ? "Stack 3 snowballs for more stars!" : "3 decorations = more stars!");
     const totalCoins = decoCoins + correct + styleBonus;
     cheerT = setInterval(() => { try { kid.react("cheer", { hold: true }); } catch (e) { /* kid gone */ } }, 2400);
     const fin = ctx.finish({ title: `${name} is ready!`, lines, coins: totalCoins, score: totalCoins, stars, camera: false });

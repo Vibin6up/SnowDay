@@ -22,26 +22,24 @@ sd_cli(function (): void {
     foreach ($pdo->query('SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE()') as $r) {
         $have[$r['t']][$r['c']] = true;
     }
-    if (!isset($have['users']) && !glob(__DIR__ . '/../migrations/*.sql')) {
-        sd_run_sql_file($pdo, __DIR__ . '/../seed/stopgap_schema.sql');
-        echo "no migrations yet: made the temporary tables of seed/stopgap_schema.sql\n";
-    } else {
-        // Name every mismatch at once, so a schema change shows exactly what to fix in seed/school.php.
-        $wrong = [];
-        foreach ($data as $table => $rows) {
-            if (!isset($have[$table])) {
-                $wrong[] = "table $table";
-                continue;
-            }
-            foreach (array_keys($rows[0]) as $column) {
-                if (!isset($have[$table][$column])) {
-                    $wrong[] = "$table.$column";
-                }
+    if (!isset($have['users'])) {
+        throw new RuntimeException('The database has no tables yet. Run the migrations first (python3 server/dev.py migrate).');
+    }
+    // Name every mismatch at once, so a schema change shows exactly what to fix in seed/school.php.
+    $wrong = [];
+    foreach ($data as $table => $rows) {
+        if (!isset($have[$table])) {
+            $wrong[] = "table $table";
+            continue;
+        }
+        foreach (array_keys($rows[0]) as $column) {
+            if (!isset($have[$table][$column])) {
+                $wrong[] = "$table.$column";
             }
         }
-        if ($wrong) {
-            throw new RuntimeException('The database has no ' . implode(', ', $wrong) . '. Update server/seed/school.php to the schema.');
-        }
+    }
+    if ($wrong) {
+        throw new RuntimeException('The database has no ' . implode(', ', $wrong) . '. Update server/seed/school.php to the schema.');
     }
 
     $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');       // only so the old rows can go in any order; back on for the inserts

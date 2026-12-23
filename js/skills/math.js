@@ -1,5 +1,5 @@
 /* Snow Day skills: Math, grades 1-5 (DESIGN_v2 6.2 and the Math column of the section 7 matrix). Card C2.
-   40 skills. Ids "m<grade>_<name>"; standard codes use the 2023 Indiana domains NS, CA, G, M, DA.
+   40 skills. Ids "m<grade>_<name>"; standard codes (2023 Indiana) come from SD.Standards.
    Wrong answers are likely mistakes (forgot to regroup, off by one group, reversed digits, wrong place, added instead of
    multiplied). Pictures come from SD.Vis (js/core/visuals.js). Every skill's make(grade) is checked by
    `node tools/check_skills.mjs js/skills/math.js`.
@@ -100,52 +100,10 @@
   const symHtml = (s) => (s === "<" ? "&lt;" : s === ">" ? "&gt;" : "=");
 
   const GROUP = { NS: "Number Sense", CA: "Computation & Algebraic Thinking", G: "Geometry", M: "Measurement", DA: "Data Analysis" };
-  const STD = {
-    m1_add20: "IN 1.CA.1",
-    m1_sub20: "IN 1.CA.1",
-    m1_tensones: "IN 1.NS.2",
-    m1_compare: "IN 1.NS.4",
-    m1_time: "IN 1.M.2",
-    m1_coins: "IN 1.M.3",
-    m1_shapes: "IN 1.G.1",
-    m2_add100: "IN 2.CA.1",
-    m2_sub100: "IN 2.CA.1",
-    m2_skip: "IN 2.NS.1",
-    m2_placevalue: "IN 2.NS.4",
-    m2_time5: "IN 2.M.5",
-    m2_coins: "IN 2.M.7",
-    m2_arrays: "IN 2.CA.5",
-    m3_addsub: "IN 3.CA.1",
-    m3_mult: "IN 3.CA.5",
-    m3_div: "IN 3.CA.5",
-    m3_round: "IN 3.NS.6",
-    m3_fractions: "IN 3.NS.2",
-    m3_area: "IN 3.M.6",
-    m3_perimeter: "IN 3.M.7",
-    m3_time1: "IN 3.M.3",
-    m4_addsub: "IN 4.CA.1",
-    m4_mult: "IN 4.CA.1",
-    m4_divrem: "IN 4.CA.2",
-    m4_factors: "IN 4.CA.4",
-    m4_fracEquiv: "IN 4.NS.3",
-    m4_fracCompare: "IN 4.NS.4",
-    m4_fracAddLike: "IN 4.CA.6",
-    m4_decimals: "IN 4.NS.5",
-    m4_angles: "IN 4.G.2",
-    m5_mult: "IN 5.CA.2",
-    m5_div: "IN 5.CA.1",
-    m5_fracUnlike: "IN 5.CA.3",
-    m5_fracWhole: "IN 5.CA.5",
-    m5_decPlace: "IN 5.NS.5",
-    m5_decOps: "IN 5.CA.9",
-    m5_order: "IN 5.CA.11",
-    m5_volume: "IN 5.M.4",
-    m5_convert: "IN 5.M.1"
-  };
   function add(id, name, grades, dom, inWorld, make) {
     const lo = Math.min.apply(null, grades), top = Math.max.apply(null, grades);
     Q.addSkill({
-      id, name, subject: "math", grades, standard: STD[id] || `IN ${grades[0]}.${dom}`, group: GROUP[dom], inWorld,
+      id, name, subject: "math", grades, ...SD.Standards.fields(id), group: GROUP[dom], inWorld,
       make(grade) {
         const q = make(Math.max(lo, Math.min(top, grade || lo)));
         q.speak = sayify(q.speak || q.title);

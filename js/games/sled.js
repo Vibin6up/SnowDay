@@ -1149,7 +1149,7 @@
       }
       function quiet() {
         if (finish.on || phase !== "run") return true;
-        if (rs === "ask") return true;          // the far side of the crest waits with the gates (see "hold" in the loop)
+        if (rs === "ask" || rs === "card") return true;          // the far side of the crest waits with the gates (see "hold" in the loop)
         if (rs === "gates") return false;
         return roundI >= ROUNDS;
       }
@@ -1160,7 +1160,9 @@
          sled at its speed (about 2 s). The total time to answer matches the old 'lead + far approach'. */
       const HOLD_T = (LEAD + 4.5) * a11yT;
       function ask() {
-        q = ctx.Q.next({ inWorld: true }); ans = q.answers.slice();
+        const nq = ctx.nextQuestion();
+        if (nq.card) { askOnCard(nq.q); return; }
+        q = nq; ans = q.answers.slice();
         if (ans.length > 4) { const c = ans.find((a) => a.correct) || ans[0]; ans = U.shuffle(U.shuffle(ans.filter((a) => a !== c)).slice(0, 3).concat([c])); }
         nAns = ans.length; rightLane = Math.max(0, ans.findIndex((a) => a.correct));
         askT = T; rs = "ask"; rowZ = SZ - HOLD; rowT = T;
@@ -1178,6 +1180,16 @@
         say(q.title, 0, q.speak || q.title);
         sfx("whoosh");
         report("ask");
+      }
+      /** No allowed skill has short answers for the gates: ask on the card (the ride pauses), then ride the result. */
+      async function askOnCard(cq) {
+        rs = "card"; nAns = 0; askT = T;
+        for (const G of gates) G.grp.visible = false;
+        const ok = await ctx.askCard(cq);
+        roundI++; rs = "after"; lastPassT = T; nextAskT = T + Math.max(3.5 * a11yT, roundGap - HOLD_T);
+        if (ok) rideRight("");
+        else { rideWrong(); say("Not quite. Keep riding!", 1900 * a11yT, true); }
+        chips(); report(ok ? "right" : "wrong");
       }
       const refreshGates = () => {
         if (!ctx.alive) return;
@@ -1199,6 +1211,34 @@
       }
       function setGreen(G, i) { if (G.green) return; G.green = true; drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, 1); G.tex.needsUpdate = true; G.pulse = 1; }
       let laterT = -1, laterText = "";
+      /** Right answer: coins and a boost. label = the answer to show ("" after the card, which showed it already). */
+      function rideRight(label) {
+        streak++; if (streak > bestStreak) bestStreak = streak;
+        const gain = tier.gateCoins;
+        right++; coinsEarned += gain; ctx.coins(gain);
+        sfx("right"); sfx("boost", "whoosh");
+        if (streak >= 2 && SD.A && SD.A.sfx && SD.A.sfx.combo) SD.A.sfx.combo(streak);
+        boostT = 2.4; fovKick = 1; slowT = 0; shake = Math.max(shake, E.reduceMotion ? 0 : 0.22);
+        sparkBurst(sx, h(SZ) + 0.35, SZ + 0.85, 24, 4.2);
+        ringBurst(sx, h(SZ) + 0.35, SZ + 0.85, 22, 1.9, 4.5);
+        flash(0x8dff8a, 0.8);
+        const streakTag = streak >= 2 ? `  🔥 x${streak}` : "";
+        const ansLabel = label && /[a-zA-Z]/.test(label) ? '"' + label + '"' : label;
+        say(`Nice! ✓${ansLabel ? " " + ansLabel : ""}${streakTag}  ⭐ +${gain}`, 1900, `Nice! ${label}`.trim());
+        kid.react("cheer");
+        if (roundI < ROUNDS && Math.random() < (tier.id === "peak" ? 0.85 : tier.id === "pine" ? 0.55 : 0.45)) {
+          spawnRamp(-58, U.rand(-5, 5));
+        }
+      }
+      /** Wrong answer: the sled slows with a snow-puff bump. */
+      function rideWrong() {
+        streak = 0;
+        sfx("wrong"); sfx("splat");
+        slowT = 1.7; v *= 0.7; boostT = 0; shake = 0.6;
+        hopV = Math.max(hopV, 4.2);                                  // a snow-puff bump
+        puffBurst(sx, h(SZ) + 0.6, SZ - 1, 30, 3.4); puffBurst(sx, h(SZ) + 0.3, SZ + 0.5, 14, 2.2);
+        kid.react("oops");
+      }
       function judge() {
         let lane = -1;
         for (let i = 0; i < nAns; i++) if (Math.abs(sx - gx[i]) < GATE_HW * gates[i].sc + 0.25) lane = i;
@@ -1211,28 +1251,10 @@
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
         if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
         if (ok) {
-          streak++; if (streak > bestStreak) bestStreak = streak;
-          const gain = tier.gateCoins;
-          right++; coinsEarned += gain; ctx.coins(gain);
-          sfx("right"); sfx("boost", "whoosh");
-          if (streak >= 2 && SD.A && SD.A.sfx && SD.A.sfx.combo) SD.A.sfx.combo(streak);
-          boostT = 2.4; fovKick = 1; slowT = 0; shake = Math.max(shake, E.reduceMotion ? 0 : 0.22);
-          sparkBurst(G.x, h(rowZ) + SIGN_Y * G.sc, rowZ, 34, 6.2); sparkBurst(sx, h(SZ) + 0.35, SZ + 0.85, 24, 4.2);
-          ringBurst(sx, h(SZ) + 0.35, SZ + 0.85, 22, 1.9, 4.5);
-          flash(0x8dff8a, 0.8);
-          const streakTag = streak >= 2 ? `  🔥 x${streak}` : "";
-          const ansLabel = /[a-zA-Z]/.test(rightText) ? '"' + rightText + '"' : rightText;
-          say(`Nice! ✓ ${ansLabel}${streakTag}  ⭐ +${gain}`, 1900, `Nice! ${rightText}`);
-          kid.react("cheer");
-          if (roundI < ROUNDS && Math.random() < (tier.id === "peak" ? 0.85 : tier.id === "pine" ? 0.55 : 0.45)) {
-            spawnRamp(-58, U.rand(-5, 5));
-          }
+          sparkBurst(G.x, h(rowZ) + SIGN_Y * G.sc, rowZ, 34, 6.2);
+          rideRight(rightText);
         } else {
-          streak = 0;
-          sfx("wrong"); sfx("splat");
-          slowT = 1.7; v *= 0.7; boostT = 0; shake = 0.6;
-          hopV = Math.max(hopV, 4.2);                                  // a snow-puff bump
-          puffBurst(sx, h(SZ) + 0.6, SZ - 1, 30, 3.4); puffBurst(sx, h(SZ) + 0.3, SZ + 0.5, 14, 2.2);
+          rideWrong();
           // the right gate pops out in front of the kid, green with a tick, so the right answer is seen
           G.fly = 0; G.fx = G.x; G.fz = rowZ;
           holdT = 1.6 * a11yT; holdG = G;                                      // the camera holds on the green right gate
@@ -1241,7 +1263,6 @@
           const ex = q.explain ? plain(q.explain) : "", exSay = q.explainSay ? plain(q.explainSay) : ex;
           if (ex) say(`Not quite. ${ex}`, Math.min(12000, (3200 + ex.length * 45) * a11yT), `Not quite. ${exSay}`);
           else { say("Not quite.", 1300 * a11yT, "Not quite."); laterT = T + 1.2 * TS * a11yT; laterText = rightText; }
-          kid.react("oops");
         }
         chips(); report(ok ? "right" : "wrong");
       }

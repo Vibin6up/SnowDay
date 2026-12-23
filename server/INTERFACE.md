@@ -26,7 +26,7 @@ Screens call named functions of the adapter, such as `api.health()`. They never 
   Codes of one call only are listed with that call.
 - A call that changes something is POST, PUT, PATCH or DELETE with a JSON object as its body (`{}` when there is nothing to
   say) and `Content-Type: application/json`. Over the web it must come from the site's own pages, and after sign-in it
-  carries `X-SD-CSRF` (P-05). A body is 256 KB at most, less where a call says so.
+  carries `X-SD-CSRF`, the `csrf` value of the last sign-in reply or `GET /me`. A body is 256 KB at most, less where a call says so.
 - Optional: `X-SD-Build`, the version of the game or dashboard, for the log. Every web reply has an `X-Request-Id` to find it
   there.
 - Being signed out, switched off, broken or slow never stops the game: any answer but a good one means "play as today".
@@ -39,3 +39,82 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `GET /health` | none | | `200 {ok, db, migration, cron_age_s}`; the same shape with `ok: false` and `503` when the database is down or a nightly job is over 26 hours late. `cron_age_s` is null until a job has run |
 | `GET /bootstrap` | none | | `{accounts_mode: "off"/"optional"/"required", google_client_id, guest_play, picture_login, min_build, server_time, flags: {allow_classless_students, answers_upload, wallet_authority: "device"/"shadow"/"server", neighborhoods: "off"/"saved"/"live", mp_snowball}}`. The rest are true/false; `google_client_id` and `min_build` may be null. No good answer within 4 seconds means `off` |
 | `POST /client-errors` | none | `{build, message, stack?, device?}`, 16 KB at most | `204`. `device` is the random id the game made for this browser; 60 reports a day each. Without it, 200 a day for the whole network. Send no names |
+| `POST /auth/nonce` | none | `{}` | `{nonce}` and a cookie, good for 5 minutes and one sign-in. Ask for a new one each time Google's button is drawn |
+| `POST /auth/google` | none | `{credential, keep?}`: what Google's button gave back; `keep: true` = "Keep me signed in on this computer" (teachers and parents only) | `{state: "signed_in", me}`, `me` as in `GET /me`; or `{state: "needs_role", display_name, answers, csrf, expires_at}`. Errors below |
+| `POST /auth/role` | role question open | `{answer, adult?, consent_version?}`. `answer` is one of `answers`. Teacher and parent need `adult: true` and the number of the terms they accepted | `{state: "signed_in", me}`. `domain_blocked` when "no" is closed during the pilot |
+| `POST /auth/cancel` | role question open | `{}` | `204`; everything about the person is removed |
+| `POST /auth/logout` | any | `{}` | `204`. The page then also calls Google's `disableAutoSelect()` |
+| `POST /auth/logout-all` | any | `{}` | `204`; ends the sessions on every device |
+| `GET /me` | any | | `{user: {id, role, approval, display_name, needs_code, email?}, notice, class: {id, name} or null, csrf, session: {expires_at, idle_expires_at, elevated_until}, flags}` |
+| `POST /auth/test` | none | `{google_id, keep?}`, such as `seed-teacher-1` | As a sign-in. **Local copy only**: elsewhere the address does not exist. See below |
+
+## Signing in
+1. `GET /bootstrap`. With `accounts_mode` `off`, stop: today's game.
+2. `GET /me`. `200`: signed in. `401`: show the sign-in screen.
+3. `POST /auth/nonce`, draw Google's button with that `nonce` and `google_client_id`, then `POST /auth/google` with the
+   `credential`. Without a `google_client_id` in the server's config both calls answer `accounts_off`.
+4. `needs_role`: ask "Are you a teacher or a parent?" and offer only what `answers` lists: `teacher`, `parent`, and usually `no`
+   ("No, I'm here to play"). Send the reply's `csrf` with `/auth/role` or `/auth/cancel`. After 15 minutes
+   (`token_expired` or `not_signed_in`), or a reload of the page, start again at 3; no account has been made yet.
+5. `signed_in`: students go to the game, teachers, parents and the owner to the dashboard.
+
+`me` in detail:
+- `role` is `student`, `teacher`, `parent` or `owner`; `approval` is `none` (students), `pending`, `approved` or `revoked`.
+- `notice` is a sentence to show, or null. A waiting adult gets "Enter teacher code or await approval to unlock class code
+  generation."; a player who needs a class code (`needs_code`) gets "Ask your teacher or grown-up for a class code." Until that
+  code is entered the server keeps who they are and nothing else: calls that save anything must refuse them.
+- Times are unix milliseconds. `idle_expires_at` is null when there is no idle limit; `elevated_until` is the end of the owner's
+  10 minutes for `owner!` calls, or null. After `sign_in_again`, sign in with Google once more.
+- `email` is there for adults only, their own address. A student's is never sent, nor stored. There is no Google id or grade for anybody. Later packages add their own keys (house, wallet, save).
+
+| Code | Status | When |
+|---|---|---|
+| `bad_token` | 400 | Not a token of Google's for this site |
+| `token_expired` | 401 | Too old; from `/auth/role`: the sealed address cookie is gone or over 15 minutes old |
+| `nonce_mismatch` | 409 | Used before, over 5 minutes, or another browser. Get a new nonce and draw the button again |
+| `email_unverified` | 403 | Google has not checked the address |
+| `account_suspended`, `account_closed` | 403 | Paused by the owner; deleted and not yet removed |
+| `domain_blocked` | 403 | This school, or this new player, is not let in. Offer guest play |
+| `slow_down` | 429 | From one network in 10 minutes: more than 600 good sign-ins, or more than 60 broken ones. Each counter refuses only its own kind |
+
+### Who becomes what (first match counts)
+Known Google id: that account. Then, for a new one: `owner_email` of the private config: the owner, pinned from then on to that
+Google id (`app_kv` `owner_sub`). A row in `role_preassignments`. The highest rule in `domain_rules`. A domain
+with `student` or `students` as a whole word between two dots (`student.school.example`): a student. Everybody else is asked. All but the first need a domain that Google itself vouches for: a Workspace account
+(`hd`) or Gmail. So `owner_email` must be one of those two.
+
+**The pilot fence** is the flag `student_signup`, and it is closed by default. `pilot`: a new student or player account is made only when a
+`student` rule in `domain_rules` matches the address, or the owner set the role beforehand; everybody else gets `domain_blocked` and guest
+play. `open`: every student domain, and "no" to the role question (D10, D33). Accounts that exist, and adults, are not affected. **So the
+pilot needs one `domain_rules` row for the school before the first child signs in.**
+
+**Email addresses.** An adult's is kept in `users.email`, so that the owner knows whom he approves, and follows a change at Google. A student's
+is never written down: only a keyed fingerprint and the domain. While the role question is open the address is in no table either; the
+browser carries it encrypted in the cookie `sd_mail` for 15 minutes.
+
+### Sessions
+| Who | Without use | At most |
+|---|---|---|
+| Student | no limit | 12 hours, or the days set for the class (`student_session_days`) |
+| Teacher, parent | 2 hours | 12 hours |
+| The same with "keep me signed in" | no limit | 14 days |
+| Owner | 30 minutes | 12 hours |
+
+The cookie is `__Host-sd` (`sd` on a local copy): HttpOnly, Secure, SameSite=Lax. It goes when the browser closes, unless the session is
+longer than 12 hours.
+
+### For the packages that build on this
+- Another way to sign in (P-07): check the person, then `return SignIn::finish($call, ['id' => ..., 'role' => ...])`.
+- Names typed by a teacher (P-06, P-07): `Names::clean($text)` gives the tidy name, or null when it may not be used.
+- Finding an account or presetting a role by an address (P-16): `Identity::fingerprintOf($email, $config)`; a preset stores no address. A
+  changed role ends that account's sessions by itself. `CookieSessions::revokeAll($userId)` ends them at once.
+- A child who tapped "teacher" (P-06, P-16): `Accounts::becomeStudent()` changes the role and deletes the address.
+- Nightly job (P-15): delete adults still `pending`, with no class, after 30 days. **Until it exists their addresses stay.** Also remove `app_kv` rows `nonce.%` older than 10 minutes and ended `sessions`. Sign-ins already clear some.
+
+### Signing in on a local copy
+Switch accounts on (`flags.php accounts_mode optional`, see README.md), then from a page of the site:
+```
+fetch('/api/v1/auth/test', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{"google_id": "seed-teacher-1"}'})
+```
+`seed-owner`, `seed-teacher-1` to `-3` and `seed-student-001` to `-150` work. The tests for Google's own way bring a pretend Google:
+`server/tests/auth/helpers.php`.
