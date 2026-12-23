@@ -27,3 +27,12 @@ anything: report only.** Your prompt gives the package ID, the worktree path and
 Verdict: **PASS**, **PASS WITH FIXES** or **FAIL**. Then: required fixes as a numbered list (file:line, what is
 wrong, what to do); optional suggestions separately; what you ran and what you saw; anything you could not
 verify. Be specific enough that the builder can fix each item without asking.
+
+- **Use the graphics card for test browsers (about 3x faster, far less CPU):**
+  `export CHROME=$HOME/.cache/snowday-tools/chrome-gpu` before `tools/shot.py`, `tools/smoke.py`, `npm run verify`,
+  `tools/check_luma.py` and the like. It is a launcher outside the repo that swaps software drawing for the card's
+  OpenGL mode; the repo default stays software drawing (GitHub's runners have no card). Measured on `main`: the full
+  gate 76 s instead of 248 s, the brightness check 1 min 43 s instead of about 9 min, same results. If a failure
+  appears ONLY with the launcher, repeat once without it (`unset CHROME`) and report both. Performance numbers
+  meant to stand for a Chromebook are still taken with CPU throttling and must say which drawing mode was used.
+  Do not use `--use-angle=vulkan`: in headless mode it loses the graphics context in the wardrobe and snowman.
