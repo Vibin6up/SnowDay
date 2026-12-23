@@ -64,7 +64,7 @@ Rows and bytes are per student and school year unless said.
 | `role_preassignments` | Owner: "when this email first signs in, give it this role". The fingerprint, and a hint: masked for an adult, **the bare domain for a student** (a check: one `@`, at the start, a dot after it, no `*`, `…` or space, so `@jo***@school.example` is refused) | `id`; unique `email_hmac` | deleted with the account by `delete_student_1_preassignment`; `created_by` → NULL |
 | `domain_rules` | Owner: how a school's email domain is treated. Also the pilot fence | `id` | `created_by` → NULL |
 | `teacher_codes`, `teacher_code_redemptions` | Codes that approve an adult, hashed; who used which | `id`; (`code_id`, `user_id`) | code or user deleted → redemption deleted |
-| `roster_credentials` | Picture-password sign-in (D3). `pin_pictures` is readable on purpose (D50). It names no class: the child's class is their enrollment | `user_id` | user deleted → row deleted |
+| `roster_credentials` | Picture-password sign-in (D3). `pin_pictures` is encrypted, not hashed, so that the teacher can read it (D50; `src/Auth/Pictures.php`). `failed_count` 5 = locked until the teacher resets; `locked_until` is not used. It names no class: the child's class is their enrollment | `user_id` | user deleted → row deleted |
 
 ### Classes
 | Table | What it holds | Key | When its parent goes |
@@ -88,6 +88,7 @@ row, else NULL, with a unique index. So a child is active in at most one class.
 |---|---|---|---|
 | `class_settings` | The class's three grades (looks-like, math, reading), subject mix, standards set, and `game_json` | `class_id` | class deleted → row deleted |
 | `student_settings` | One child's differences from the class. NULL = use the class value. `access_json` = support settings | (`class_id`, `user_id`) | class or user deleted → row deleted |
+| `class_pictures` (`0003_roster.sql`) | How many pictures a new picture-password card of the class has, 3 or 4. No row = 3 | `class_id` | class deleted → row deleted |
 | `class_skill_rules`, `student_skill_rules` | auto / focus / review / off per skill, with `until_day` for a focus that ends | (`class_id`, [`user_id`,] `skill_key`) | class or user deleted → row deleted |
 
 Order: the child's own value, then the class, then the site default. `game_json` holds every switch that is not a

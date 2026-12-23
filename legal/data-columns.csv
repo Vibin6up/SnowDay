@@ -106,6 +106,9 @@ classes,archived_at,C1,file 11
 classes,purge_after,C1,file 11
 classes,created_at,C1,file 11
 classes,updated_at,C1,file 11
+class_pictures,class_id,C1,P-07
+class_pictures,pin_length,C1,P-07
+class_pictures,updated_at,C1,P-07
 class_staff,class_id,C2,file 11
 class_staff,user_id,C2,file 11
 class_staff,staff_role,C2,file 11
