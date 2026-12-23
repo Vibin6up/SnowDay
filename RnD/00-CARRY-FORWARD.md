@@ -74,3 +74,68 @@
 - **L-06 / L-10 (whiteboard), SERIOUS:** at 1366x600 the whiteboard hides the question title on 29 of 47 math
   cards (L-05 review). The owner's whiteboard complaints are the full-screen workspace package; the stopgap
   (L-06/L-07) must at least stop covering the title.
+- **Design text to correct (D32 wins: students are never found by address):** `13-teacher-master-dashboards.md`
+  DASH-60 (about line 724), `11-platform-accounts-backend.md` PLAT-35 item 1 and PLAT-64 `GET /owner/users ?q=`
+  (search is a POST; students by name, class or school domain only). PLAT-34: codes use a KEYED hash.
+- **P-15 (nightly job):** call `server/bin/clean_waiting.php`; mark archived classes past `purge_after` deleted and
+  run `Classes\Purge::run()`. Until then nothing is cleaned up.
+- **Owner page (teach/owner, later half of P-16):** owner changes need a Google sign-in from the last 10 minutes
+  (fixed window): the page re-signs in and replays the action.
+- **Hosting check before the pilot:** production web-server access logs must not record request bodies; the app's
+  database user can alter audit rows (no call does): ask whether the host allows a second, narrower DB user.
+- **Pilot check:** the real hosted-domain values Google sends for the district's staff and student accounts decide
+  the class school lock and the `student` domain rule; confirm with one real sign-in each.
+- **Shops (ui.js `confirmShopBuy`, town.js `tcPlay`):** switch to `await SD.save.buyAsync(...)` (F-07) so two tabs
+  cannot both buy with the same coins; until then the later purchase is undone with a message.
+- **P-15:** jobs that archive classes must write `sent_out` in the `class.archived` log line (restore reads it);
+  delete `app_kv` rows `move.%` older than 10 minutes. **Settings package (P-08):** `room_number` in `/me`.
+- **Schema request (next migration):** unique key on `domain_rules` (domain + pattern, NULL as a value).
+  **Auth:** check `parent_approval` in `Accounts::enter()` if approved parent presets are wanted; optional actor
+  argument for `becomeStudent()` audit rows.
+- **F-06 (crash safety) test case:** headless Chrome with `--use-angle=vulkan --enable-features=Vulkan
+  --ignore-gpu-blocklist` loses the WebGL context in the wardrobe ("closet") and the snowman game ("Error creating
+  WebGL context", `getShaderInfoLog` null → `TypeError … 'trim'`, "Framebuffer not complete"): a ready-made way to
+  reproduce context loss on demand. The game must recover instead of throwing.
+- **Q-01 / test tools:** add a proper `SD_GPU=1` switch to `tools/shot.py` (today a launcher outside the repo,
+  `~/.cache/snowday-tools/chrome-gpu`, swaps the flags).
+- **New packages to add to the master plan (owner, 12-22):** **W-30 Town layout redesign** (D68: 10 lots, spread
+  out, distance-limited drawing; before M-03 and before the art overhaul's town pieces; F-10's
+  `rebuildGridArea` and the walk grid must follow the new map); **W-31 Flying reindeer** (D69: flight ceiling,
+  edges, landing rules, camera, multiplayer view). **W-05 (Santa, S0):** drop 3 presents, child may collect 1 per
+  fly-by (D70), so the solo and shared versions match; M-23 follows D70.
+- **W-31 also covers D71:** pet rides behind / on shoulders, bird pets fly alongside; needs a mount point per pet
+  type on the two pet skeletons and per ride (art workstream: pets and rides share skeletons, so add the seat and
+  shoulder attachment points when those models are rebuilt).
+- **D70 final (W-05 now, M-23 later):** 3 presents spread across the map; each child may take any one; the other
+  two vanish for that child only (per-child state, never a race).
+- **D72: widen W-26 (sticker album = the rebuilt achievements window; prizes are decorations, wearables, emotes)
+  and W-27 (more secrets; golden snowflakes improved); new W-32 travel stunts and goals (ramp jump per ride type,
+  corners of the map, tracks).** Ramps and stunt spots belong in the W-30 town redesign; pet attachment points
+  (D71) in the art overhaul's pet and ride models.
+
+- **Hidden level over the network (D60, from the P-08 review):** the child's config carries one opaque token per
+  (skill, question grade); **P-13** builds the same token table in the game and never draws an id or level;
+  **P-09 / P-10** upload the token, not skill id + question grade. Limit: a child who reads the game's source can
+  map tokens back; only **server-side question selection** (later package) closes that fully.
+- **P-08 leftovers for others:** production needs a loader for `skills` / `skill_standards` (deploy / P-15);
+  `staff_prefs` table for `notifyRemediation` (next migration); owner page needs a call to change `earn_rate`;
+  `Resolver::forStudent()` version in each sync reply (P-09); helper-tool keys `toolHundredsChart`, `toolMultTable`…
+  must match L-15's tool ids.
+- **G-08 (Today card):** reviewer suggests 20 coins, not 30, so a typical session stays near 100 (G-01 review).
+- **Bakery:** intermittent "4 more geometries after every visit" in the smoke leak check (F-03 review is tracing it).
+- **D73:** owner: source-code reading by children is not a concern; server-side question selection is NOT required
+  for hiding the level. Still required everywhere: nothing level-revealing on screen, in `localStorage` in readable
+  form where avoidable, in URLs, console logs, error reports or network bodies (P-09, P-10, P-13, F-06 diagnostics).
+
+- **Walking by tap (from F-10):** passing another game's door opens its card and stops the walk (18 of 272 planned
+  paths, e.g. a Snowman Park tap routed past the Studio). Suppress entrance cards while walking to a different
+  destination (W-13 "one arrow, readable map" or the W-05 town work).
+- **Public history carries a personal address:** every commit before 12-22 evening has the owner's personal
+  Gmail as author/committer. New commits use GitHub's no-reply address. Rewriting the old history (replace the
+  address in all commits, force-push) is the owner's call and must happen when NO agent branch is in flight.
+- **History rewrite APPROVED by the owner (12-22):** replace the old personal address in every commit with the
+  project address now in the repo config (author and committer; also the GitHub no-reply commits made in
+  between), across ALL local refs including agent branches, then force-push `main`. Only when no agent is
+  running. Steps: bundle backup outside the repo → rewrite (`git filter-branch --env-filter` over `--all`, or
+  filter-repo) → check 0 commits carry the old address and trees are unchanged (`git diff` old tip vs new tip is
+  empty) → force-push → re-verify from a fresh clone of GitHub. Pushes are HELD until then.
