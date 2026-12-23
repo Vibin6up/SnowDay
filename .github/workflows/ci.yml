@@ -113,19 +113,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # The quicker of the tools/test_*.py. The long ones, and those that need the server, run at night: nightly.yml.
+  # Two of the tools/test_*.py: short, and their checks do not depend on how fast the runner draws. All others run at night: nightly.yml.
   browser:
-    name: browser tests, ${{ matrix.name }}
+    name: clothes and skill switches in Chrome
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: clothes and phones
-            tests: test_fit test_apple
-          - name: tabs and skill switches
-            tests: test_tabs test_skill_switches
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,12 +127,12 @@ jobs:
           python-version: "3.12"
       - run: python3 -m pip install -r tools/ci/requirements.txt
       - run: bash tools/ci/browser.sh
-      - run: python3 tools/qa/run.py ${{ matrix.tests }}
+      - run: python3 tools/qa/run.py test_fit test_skill_switches
       - name: Keep the pictures when it failed
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-${{ strategy.job-index }}
+          name: browser-tests
           path: |
             test-results/
             shots/review/
