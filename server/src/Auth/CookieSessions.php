@@ -156,17 +156,21 @@ final class CookieSessions implements Sessions
 
     /**
      * The Set-Cookie line. Without $maxAge it goes when the browser closes, which is right on a shared computer. "" clears it.
-     * With __Host- the browser itself insists on Secure, on this exact host, and on the whole site as its path.
+     * With __Host- the browser itself insists on Secure, on this exact host, and on the whole site as its path. The sealed
+     * address is wanted by the /auth/ calls only, so it gives up __Host- for a narrow path and travels nowhere else.
      */
     public function setCookie(string $name, string $value, ?int $maxAge = null): string
     {
-        return $this->cookieName($name) . "=$value; Path=/; HttpOnly; SameSite=Lax" . ($this->config->https ? '; Secure' : '')
+        return $this->cookieName($name) . "=$value; Path=" . ($name === SealedAddress::COOKIE ? SealedAddress::PATH : '/') . '; HttpOnly; SameSite=Lax' . ($this->config->https ? '; Secure' : '')
             . ($value === '' ? '; Max-Age=0' : ($maxAge === null ? '' : "; Max-Age=$maxAge"));
     }
 
     private function cookieName(string $name): string
     {
-        return ($this->config->https ? '__Host-' : '') . $name;     // plain http on this computer cannot use the prefix
+        if (!$this->config->https) {
+            return $name;                    // plain http on this computer cannot use the prefixes
+        }
+        return ($name === SealedAddress::COOKIE ? '__Secure-' : '__Host-') . $name;
     }
 
     // ---------- rows ----------
