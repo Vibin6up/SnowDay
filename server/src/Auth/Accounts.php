@@ -66,16 +66,35 @@ final class Accounts
         if ($rule === 'blocked') {
             throw AuthError::of('domain_blocked');
         }
-        $school = $rule === null && SchoolDomain::isStudent($who);
-        if ($rule === 'student' || $school) {
+        $says = $this->studentBy($who);
+        if ($says !== null) {
+            $school = $says === 'domain';
             if ($school && !$this->isOpen()) {
                 throw AuthError::of('domain_blocked');
             }
-            return $this->create($who, 'student', $school ? 'domain' : 'rule',
+            return $this->create($who, 'student', $says,
                 ['needs_code' => (int) !$this->app->flags->get('allow_classless_students')]);
         }
         $ask = ['answers' => in_array($rule, ['staff', 'staff_approved'], true) ? ['teacher', 'parent'] : ['teacher', 'parent', 'no']];
         return null;
+    }
+
+    /**
+     * What makes this address a student's: "rule" (the owner's), "domain" (the ending has "student" in it and no rule speaks), or null.
+     * Signing in and adding Google to a picture child (GoogleLink) both ask here, so they cannot disagree. "domain" alone proves
+     * little: anybody can own such a name. Signing in takes it only without the pilot fence.
+     */
+    public function studentBy(Identity $who): ?string
+    {
+        $rule = $this->rule($who);
+        return $rule === 'student' ? 'rule' : ($rule === null && SchoolDomain::isStudent($who) ? 'domain' : null);
+    }
+
+    /** Has a rule with a pattern a say about these domains? Then nobody can be judged without the address. */
+    public function needsAddress(Identity $who): bool
+    {
+        return $who->domain !== null && $this->app->db->one('SELECT id FROM domain_rules WHERE domain IN (?, ?) AND local_pattern IS NOT NULL LIMIT 1',
+            [$who->domain, $who->hd ?? $who->domain]) !== null;
     }
 
     /** The pilot fence (P-05, D59). Closed unless the owner opened it: a forgotten setting must not let the world in. */
@@ -104,6 +123,10 @@ final class Accounts
     public function becomeStudent(int $userId, string $source, int $needsCode = 0): void
     {
         $this->app->db->transaction(function ($db) use ($userId, $source, $needsCode): void {
+            $was = $db->one("SELECT email, display_name FROM users WHERE id = ? AND role IN ('teacher', 'parent') FOR UPDATE", [$userId]);
+            if ($was !== null && Names::isMailName($was['display_name'], '', (string) $was['email'])) {
+                $db->run("UPDATE users SET display_name = ?, name_source = 'auto' WHERE id = ?", [Names::snowName(), $userId]);      // other children see it from now on
+            }
             $changed = $db->run("UPDATE users SET role = 'student', role_source = ?, email = NULL, approval = 'none', approved_via = NULL, approved_at = NULL,
                 approved_by = NULL, consent_version = NULL, consent_at = NULL, needs_code = ? WHERE id = ? AND role IN ('teacher', 'parent')",
                 [$source, $needsCode, $userId]);
@@ -228,8 +251,10 @@ final class Accounts
         if ($role !== 'student' && $who->email === '') {
             throw new \LogicException('an adult account needs its address');
         }
+        // What other children see may not be the name of the mailbox (D32). A grown-up's address is known to the owner anyway.
+        [$name, $nameSource] = $role === 'student' && $who->nameIsMail ? [Names::snowName(), 'auto'] : [$who->name, $who->nameSource];
         $row = $more + ['google_sub' => $who->sub, 'email' => $role === 'student' ? null : $who->email, 'email_hmac' => $who->fingerprint, 'email_domain' => $who->domain,
-            'hd' => $who->hd, 'role' => $role, 'role_source' => $source, 'display_name' => $who->name, 'name_source' => $who->nameSource,
+            'hd' => $who->hd, 'role' => $role, 'role_source' => $source, 'display_name' => $name, 'name_source' => $nameSource,
             'public_id' => self::publicId(), 'created_at' => self::now()];
         try {
             return $this->app->db->transaction(function ($db) use ($who, $row, $role, $source, $preset, $mayBeApproved): array {

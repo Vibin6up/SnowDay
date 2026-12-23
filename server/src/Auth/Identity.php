@@ -22,6 +22,7 @@ final class Identity
         public readonly string $name,
         public readonly string $nameSource,
         public readonly string $email,        // "" after fromArray() without one
+        public readonly bool $nameIsMail = false,       // the profile's first name is what stands before the @: never show it to children
     ) {
     }
 
@@ -42,7 +43,9 @@ final class Identity
         $sure = ($hd !== null || in_array($domain, self::GMAIL, true)) && preg_match(self::DOMAIN, $domain)
             && !preg_match('/[^\x21-\x7E]/', (string) strrchr(trim($claims['email']), '@'));
         [$name, $source] = Names::fromGoogle($claims['given_name'] ?? null, $claims['family_name'] ?? null, $claims['name'] ?? null);
-        return new self($claims['sub'], self::fingerprintOf($email, $config), $sure ? $domain : null, $hd, $name, $source, $email);
+        return new self($claims['sub'], self::fingerprintOf($email, $config), $sure ? $domain : null, $hd, $name, $source, $email,
+            Names::isMailName(is_string($claims['given_name'] ?? null) ? $claims['given_name'] : (is_string($claims['name'] ?? null) ? $claims['name'] : ''),
+                is_string($claims['family_name'] ?? null) ? $claims['family_name'] : '', $email));
     }
 
     /** The fingerprint of an address, for finding an account or presetting a role without keeping the address (D32). */
@@ -55,12 +58,12 @@ final class Identity
     public function toArray(): array
     {
         return ['sub' => $this->sub, 'fp' => bin2hex($this->fingerprint), 'domain' => $this->domain, 'hd' => $this->hd,
-            'name' => $this->name, 'name_source' => $this->nameSource];
+            'name' => $this->name, 'name_source' => $this->nameSource, 'name_is_mail' => $this->nameIsMail];
     }
 
     public static function fromArray(array $a, string $email = ''): self
     {
-        return new self($a['sub'], (string) hex2bin($a['fp']), $a['domain'], $a['hd'], $a['name'], $a['name_source'], $email);
+        return new self($a['sub'], (string) hex2bin($a['fp']), $a['domain'], $a['hd'], $a['name'], $a['name_source'], $email, $a['name_is_mail'] ?? false);
     }
 
     private static function tidy(string $email): string
