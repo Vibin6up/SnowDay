@@ -1,0 +1,222 @@
+/* The way of an event from the game to the server (F-19): every coin counts once, whatever happens in between, and every
+   refusal is obeyed as server/INTERFACE.md, "Every code", says. The server here is a stand-in (lib/cloud.mjs); the real one is
+   used by tools/test_sync.py. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { cloudWorld, DAY } from "./lib/cloud.mjs";
+
+const GO = 40000;   // time for the next sync
+const start = async (o) => { const W = cloudWorld(o), D = W.device(o), T = await D.tab({ app: "hub" }); T.S.player = null; T.SD.App.mode = "title"; await T.signIn("kid1"); T.SD.App.mode = "hub"; return { W, D, T, a: W.server.of("kid1") }; };
+const err = (status, code, more) => ({ status, body: { error: { code, message: "x", ...more } } });
+/** The end every story must have: the same coins and things on both sides, each event once, nothing left behind. */
+async function settled(W, tabs, D, ms = 200000) {
+  const a = W.server.of("kid1"); await W.run(ms, 500);
+  const ids = a.ledger.map((x) => x.id); assert.equal(new Set(ids).size, ids.length, "each event is in the ledger once");
+  assert.equal(a.ledger.reduce((n, x) => n + x.n, 0), a.balance);
+  tabs.forEach((T) => { assert.equal(T.me().coins, a.balance, "the game shows what the server has"); assert.deepEqual([...T.me().owned].sort(), [...a.items].sort()); assert.equal(T.SD.Sync.state.word, "saved"); });
+  [].concat(D).forEach((d) => assert.equal([...d.q.values()].filter((r) => r.type !== "session").length, 0, "the queue is empty")); return a;
+}
+
+test("earning, buying, finding and placing: the ledger has each coin once, with its reason", async () => {
+  const { W, D, T } = await start(); T.S.addCoins(50); T.S.buy("ride:skates", 30); T.S.collectOnce("flake1", 1); T.S.setYardSpot("porchLeft", "snow_lantern"); T.S.equipRide("skates");
+  T.SD.Games.start("sled"); T.S.addCoins(2); T.SD.Games.cur = null; T.S.addCoins(4); T.S.recordGame("sled", 9, { secs: 61.4, right: 1, total: 1, coins: 6 }); T.SD.App.mode = "hub";
+  const a = await settled(W, [T], D); assert.equal(a.balance, 27); assert.deepEqual(a.ledger.map((x) => x.why), ["found", "shop", "flake1", "answer", "finish"]); assert.equal(a.plays, 1);
+  assert.equal(a.sections.porch.value.spots.porchLeft, "snow_lantern"); assert.equal(a.sections.equip.value.ride, "skates");
+});
+
+test("the answer is lost again and again: the batch is sent again and changes nothing", async () => {
+  const { W, D, T } = await start(); let lost = 10; const handle = W.server.handle.bind(W.server);
+  W.server.handle = (...x) => { const r = handle(...x); return x[1] === "/sync" && lost-- > 0 ? { lost: true } : r; };
+  T.S.addCoins(10); T.S.buy("hat:bear", 5); W.server.price = {}; const a = await settled(W, [T], D, 5e6); assert.equal(a.balance, 5); assert.ok(lost <= 0);
+  const times = {}; W.server.requests.forEach((b) => b.events.forEach((e) => { times[e.id] = (times[e.id] || 0) + 1; })); assert.ok(Math.max(...Object.values(times)) >= 10);
+});
+
+test("a tab killed before each single thing it does, during play and sending, then opened again: no coin lost, none made", async () => {
+  let ended = false;
+  for (let k = 1; k < 120 && !ended; k++) {
+    const { W, D, T } = await start({ seed: k }); await W.run(2000); T.killAt = D.steps + k; let earned = 0; const earn = (n) => { if (!T.dead) { T.S.addCoins(n); earned += n; } };
+    earn(40); await W.run(5000); if (!T.dead) T.S.buy("ride:skates", 30); earn(7); await W.run(GO); if (!T.dead) T.S.collectOnce("flake2", 1); earn(5); await W.run(GO); ended = !T.dead; T.kill();
+    const file = JSON.parse(D.store.get("snowDay.acct.kid1")).players[0], U = await D.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); const a = await settled(W, [U], D);
+    assert.ok(a.balance >= file.coins, `step ${k}: ${a.balance} on the server, ${file.coins} were stored`); assert.ok(a.balance + (a.items.has("ride:skates") ? 30 : 0) <= earned + 1, "step " + k);
+  }
+  assert.ok(ended, "every step was tried");
+});
+
+test("out-of-order answers: an old answer changes no coins", async () => {
+  const { W, T } = await start(); T.S.addCoins(10); await W.run(GO); const C = T.SD.Sync.parts, p = T.me();
+  C.apply(p, { server_time: p.cloud.at - 5000, wallet: { balance: 3, rev: 0 }, inventory: [], once: {} }, [], []); assert.equal(p.coins, 10);
+  C.apply(p, { server_time: p.cloud.at + 5000, wallet: { balance: 12, rev: 3 }, inventory: ["hat:bear"], once: {} }, [{ id: "w", type: "coins", d: { amount: 4 } }], []); assert.equal(p.coins, 16); assert.ok(p.owned.includes("hat:bear"));
+  C.apply(p, { server_time: p.cloud.at + 9000, once: {} }, [], []); assert.equal(p.coins, 16, "a part that is missing changes nothing");
+});
+
+test("a partial answer: the verdicts count, the missing parts stay and come later", async () => {
+  const { W, D, T } = await start(); const handle = W.server.handle.bind(W.server); let n = 2;
+  W.server.handle = (...x) => { const r = handle(...x); if (x[1] === "/sync" && n-- > 0) { ["wallet", "inventory", "sections", "once", "gifts", "config"].forEach((k) => delete r.body[k]); r.body.partial = true; } return r; };
+  T.S.addCoins(9); await W.run(1500); assert.equal(T.me().coins, 9); await settled(W, [T], D); assert.ok(W.server.of("kid1").sections.look);
+});
+
+test("a week offline, a reload every day, then online: everything arrives once", async () => {
+  const { W, D, T } = await start(); await W.run(GO); D.online = false; let tab = T, sum = 0;
+  for (let d = 0; d < 7; d++) { for (let i = 0; i < 20; i++) { tab.S.addCoins(3); sum += 3; tab.S.recordAnswer("m4_mult", true, 800); await W.run(1000); } assert.match(tab.SD.Sync.state.word, /offline|saving/); tab.close(); W.real += DAY; tab = await D.tab(); tab.SD.App.mode = "title"; await tab.signIn("kid1"); tab.SD.App.mode = "hub"; assert.equal(tab.me().coins, sum); }
+  await W.run(GO); assert.equal(tab.SD.Sync.state.word, "offline"); D.online = true; tab.fire("online"); const a = await settled(W, [tab], D); assert.equal(a.balance, sum); assert.equal(a.answers, 140);
+});
+
+test("the clock goes back a day, or forward a year, while coins, purchases and waits are open", async () => {
+  for (const jump of [-DAY, 365 * DAY, -400 * DAY]) {
+    const { W, D, T } = await start(); W.server.verdict = null; T.S.addCoins(40); await W.run(1000); D.skew = jump; T.S.buy("ride:skates", 30); T.S.addCoins(5); await W.run(2000); D.skew = 0; T.S.addCoins(1);
+    const a = await settled(W, [T], D); assert.equal(a.balance, 16, "jump " + jump); assert.equal(a.ledger.find((x) => x.why === "shop").n, -30, "the purchase never went before its coins");
+    let held = 1; W.server.verdict = (e) => (e.type === "coins" && held-- > 0 ? { r: "held", code: "try_later", retry_after: 600 } : null); D.skew = 365 * DAY; T.S.addCoins(2); await W.run(GO); D.skew = 0; assert.equal((await settled(W, [T], D)).balance, 18, "a wait begun in the wrong year ends");
+  }
+});
+
+test("a queue of 5,000 events goes out in order, in batches of at most 200 and 256 KB, at least 5 seconds apart", async () => {
+  const { W, D, T } = await start(); await W.run(GO); D.online = false; let sum = 0;
+  for (let i = 0; i < 5000; i++) { if (i % 2) { T.S.addCoins(1); sum++; } else T.S.recordAnswer("m4_mult", i % 3 > 0, 700); if (i % 500 === 499) await W.run(700000, 5000); }
+  assert.ok(D.q.size >= 4900); assert.equal(T.me().box.length < 700, true); D.online = true; T.fire("online"); W.server.requests.length = 0; let at = 0; const handle = W.server.handle.bind(W.server);
+  W.server.handle = (m, u, h, b) => { if (u === "/sync") { assert.ok(b.length <= 262144); assert.ok(W.real - at >= 4900, "apart"); at = W.real; } return handle(m, u, h, b); };
+  const a = await settled(W, [T], D, 900000); assert.equal(a.balance, sum); assert.equal(a.answers, 2500); assert.ok(W.server.requests.every((b) => b.events.length <= 200));
+});
+
+test("two tabs of one child, earning and buying at once: the sum of both, no thing for coins that were spent", async () => {
+  const { W, D, T } = await start(); T.S.addCoins(40); await W.run(3000); const U = await D.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); U.SD.App.mode = "hub";
+  assert.equal(U.me().coins, 40); T.S.addCoins(3); U.S.addCoins(4); await W.run(3000); assert.equal(T.me().coins, 47); assert.equal(U.me().coins, 47);
+  T.S.buyAsync("ride:skates", 30); U.S.buyAsync("hat:bear", 20); await W.run(3000); const a = await settled(W, [T, U], D); assert.equal(a.balance, 17); assert.equal(a.items.size, 1);
+  T.S.collectOnce("flake1", 1); U.S.collectOnce("flake1", 1); assert.equal((await settled(W, [T, U], D)).balance, 18);
+});
+
+test("random play in up to six tabs that come, go and die: both sides always end the same", async () => {
+  for (let seed = 1; seed <= 6; seed++) for (const o of [{}, { idb: false }, { locks: false }]) {
+    const { W, D, T } = await start({ seed, ...o }); let tabs = [T]; const r = (n) => Math.floor(((seed * 7919 + W.real * 31 + tabs.length * 17) % 1000) / 1000 * n); let i = 0;
+    for (i = 0; i < 90; i++) {
+      const t = tabs[(i * 5 + seed) % tabs.length], what = (i * 7 + seed * 3 + r(5)) % 12;
+      if (what < 6) t.S.addCoins(1 + (i % 4)); else if (what === 6) t.S.buy(["ride:skates", "pet:fox", "hat:bear"][i % 3], [30, 75, 20][i % 3]); else if (what === 7) D.online = !D.online; else if (what === 8) t.S.recordAnswer("m4_mult", true, 500);
+      else if (what === 9 && tabs.length < 6) { const n = await D.tab(); n.SD.App.mode = "title"; await n.signIn("kid1"); if (n.me()) { n.SD.App.mode = "hub"; tabs.push(n); } }
+      else if (what === 10 && tabs.length > 1) { t.close(); tabs = tabs.filter((x) => x !== t); } else if (what === 11 && tabs.length > 1) { t.kill(); tabs = tabs.filter((x) => x !== t); }
+      await W.run(500 + (i % 7) * 4000, 500);
+    }
+    D.online = true; tabs.forEach((t) => t.fire("online")); await settled(W, tabs, D, 900000);
+  }
+});
+
+test("two devices of one child on one day, in turn and at once: the sum of both", async () => {
+  const { W, D, T } = await start(); T.S.addCoins(20); await W.run(GO); const E = W.device(), U = await E.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); U.SD.App.mode = "hub"; assert.equal(U.me().coins, 20);
+  D.online = false; T.S.addCoins(5); U.S.addCoins(6); T.S.player.look.hat = "fox"; T.S.persist(); U.S.player.look.hat = "bear"; U.S.persist(); await W.run(GO); assert.equal(U.me().coins, 26); D.online = true; T.fire("online");
+  T.S.collectOnce("flake3", 1); U.S.collectOnce("flake3", 1);
+  const a = await settled(W, [T, U], [D, E], 700000); assert.equal(a.balance, 32, "the snowflake of the day counts once"); assert.equal(T.me().look.hat, "bear", "the last look the server took"); assert.equal(U.me().look.hat, "bear");
+  assert.equal(T.S.collectOnce("flake3", 1), false);
+});
+
+test("both devices buy the same thing: paid once, the second price comes back", async () => {
+  const { W, D, T } = await start(); T.S.addCoins(50); await W.run(GO); const E = W.device(), U = await E.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); U.SD.App.mode = "hub";
+  D.online = E.online = false; T.S.buy("ride:skates", 30); U.S.buy("ride:skates", 30); await W.run(3000); D.online = E.online = true; T.fire("online"); U.fire("online");
+  const a = await settled(W, [T, U], [D, E], 700000); assert.equal(a.balance, 20); assert.equal(a.ledger.filter((x) => x.why === "shop").length, 1);
+});
+
+/* ---------- every code of INTERFACE.md ---------- */
+const refusedCodes = ["bad_event", "bad_text", "bad_id", "bad_amount", "unknown_type", "event_too_big", "unknown_item", "unknown_key", "unknown_game", "claim_limit", "already_owned", "session_seen", "unknown_gift", "wallet_full",
+  "over_event_max", "over_minute", "over_day", "over_today", "santa_limit", "santa_soon", "unknown_place", "not_for_sale", "wrong_price", "locked_item", "cannot_afford", "not_a_prize", "once_taken", "no_catch", "unpaid_visit"];
+const heldCodes = ["answers_off", "daily_limit", "try_later", "day_full", "coins_held", "clock_wait"];
+const batchCodes = ["wrong_account", "too_many_events", "too_many_sections", "too_large", "bad_request", "invalid", "needs_class_code", "forbidden", "slow_down", "maintenance", "not_signed_in", "accounts_off"];
+const sectionCodes = ["bad_section", "section_too_big", "unknown_section", "conflict", "take"], notes = ["late", "future", "clock", "unknown_skill"];
+
+test("the lists below have every code of the interface", () => {
+  const text = fs.readFileSync(new URL("../server/INTERFACE.md", import.meta.url), "utf8"), part = text.slice(text.indexOf("### Every code"), text.indexOf("### Sections"));
+  const found = new Set(part.split("\n").filter((l) => l.startsWith("| `")).flatMap((l) => [...l.split("|")[1].matchAll(/`([a-z_]+)`/g)].map((m) => m[1])));
+  const known = new Set([...refusedCodes, ...heldCodes, ...batchCodes, ...sectionCodes, ...notes]); assert.deepEqual([...found].filter((c) => !known.has(c)), []); assert.ok(found.size > 40);
+});
+
+for (const code of refusedCodes) test("refused " + code + ": dropped, never sent again, and the server's coins and things are taken", async () => {
+  const { W, D, T } = await start(); T.S.addCoins(50); await W.run(GO); const type = /item|sale|price|afford|owned/.test(code) ? "purchase" : "coins"; W.server.verdict = (e) => (e.type === type ? { r: "refused", code } : null);
+  T.S.buy("ride:skates", 30); T.S.addCoins(4); T.S.recordAnswer("m4_mult", true, 500); await W.run(GO); const sent = () => W.server.requests.flatMap((b) => b.events).filter((e) => e.type === type).length, n = sent();
+  const a = await settled(W, [T], D); assert.equal(sent(), n, "not sent again"); assert.equal(a.balance, type === "purchase" ? 54 : 20); assert.equal(a.answers, 1, "the others of the batch count"); if (type === "purchase") assert.notEqual(T.me().equip.ride, "skates");
+});
+
+for (const code of [...heldCodes, "a_code_of_next_year"]) test("held " + code + ": kept with its id, not before its time, and the coins stay on the screen", async () => {
+  const { W, D, T } = await start(); let hold = true; W.server.verdict = (e) => (hold && e.type === "coins" ? { r: code[1] === "_" ? "later" : "held", code, retry_after: 900 } : null);
+  T.S.addCoins(8); await W.run(GO); const ids = () => W.server.requests.flatMap((b) => b.events).filter((e) => e.type === "coins").map((e) => e.id); assert.equal(ids().length, 1); await W.run(500000, 500); assert.equal(ids().length, 1, "not before 15 minutes are over"); assert.equal(T.me().coins, 8);
+  hold = false; const a = await settled(W, [T], D, 700000); assert.equal(a.balance, 8); assert.equal(new Set(ids()).size, 1);
+});
+
+test("too_many_events, too_large: in pieces", async () => {
+  for (const [status, code, max] of [[413, "too_many_events", 30], [413, "too_large", 30], [413, "too_many_events", 7]]) {
+    const { W, D, T } = await start(); await W.run(GO); W.server.fault = (b) => (b.events.length > max ? err(status, code, code === "too_large" ? {} : { fields: { max_events: String(max) } }) : null);
+    for (let i = 0; i < 120; i++) T.S.addCoins(1); assert.equal((await settled(W, [T], D, 700000)).balance, 120);
+  }
+});
+
+test("bad_request, invalid: in halves; the one broken event is dropped and reported, all others arrive", async () => {
+  for (const code of ["bad_request", "invalid"]) {
+    const { W, D, T } = await start(); await W.run(GO); for (let i = 0; i < 50; i++) T.S.addCoins(1); T.S.addCoins(13); for (let i = 0; i < 50; i++) T.S.addCoins(1);
+    W.server.fault = (b) => (b.events.some((e) => e.d.amount === 13) ? err(code === "invalid" ? 422 : 400, code) : null);
+    const a = await settled(W, [T], D, 700000); assert.equal(a.balance, 100); assert.equal(T.me().coins, 100); assert.ok(W.server.reports.some((x) => x.includes("dropped coins " + code)));
+  }
+});
+
+test("invalid for every batch is a fault of the game, not of the events: nothing is thrown away", async () => {
+  const { W, D, T } = await start(); await W.run(GO); let broken = true; W.server.fault = () => (broken ? err(422, "invalid", { fields: { client_time: "x" } }) : null);
+  for (let i = 0; i < 40; i++) T.S.addCoins(2); await W.run(3e6, 1000); assert.equal(W.server.of("kid1").balance, 0); assert.equal(T.me().coins, 80); assert.ok(W.server.requests.length < 40, "and the server is not hammered: " + W.server.requests.length);
+  broken = false; assert.equal((await settled(W, [T], D, 3e6)).balance, 80);
+});
+
+test("too_many_sections, and sections that are refused: the events count, a section is not sent again until it changes", async () => {
+  { const { W, D, T } = await start(); W.server.fault = (b) => (Object.keys(b.sections || {}).length > 2 ? err(413, "too_many_sections", { fields: { max_sections: "2" } }) : null); T.S.addCoins(1); const a = await settled(W, [T], D); assert.equal(Object.keys(a.sections).length, 4, "all but the empty one"); }
+  for (const code of ["bad_section", "section_too_big"]) {
+    const { W, T } = await start(); const handle = W.server.handle.bind(W.server); let bad = true; W.server.handle = (...x) => { const r = handle(...x); if (x[1] === "/sync" && bad && r.body.sections && r.body.sections.look) r.body.sections.look = { r: "refused", code }; return r; };
+    const sent = () => W.server.requests.filter((b) => b.sections && b.sections.look && b.sections.look.value).length; await W.run(GO); assert.equal(sent(), 1); await W.run(200000); assert.equal(sent(), 1); bad = false; T.S.player.look.hat = "bear"; T.S.persist(); await W.run(GO); assert.equal(sent(), 2);
+  }
+});
+
+for (const [status, code] of [[409, "wrong_account"], [403, "needs_class_code"], [403, "forbidden"], [401, "not_signed_in"], [503, "accounts_off"]]) test(code + ": the queue is kept, nothing more is sent, and it goes at the next sign-in", async () => {
+  const { W, D, T } = await start(); await W.run(GO); T.S.addCoins(6); W.server.fault = () => err(status, code); await W.run(GO); const n = W.server.requests.length; await W.run(400000, 500); assert.equal(W.server.requests.length, n);
+  assert.equal(T.SD.Sync.state.word, { wrong_account: "signin", not_signed_in: "signin", accounts_off: "offline" }[code] || "device"); assert.equal(T.me().coins, 6); assert.ok(T.SD.Sync.state.waiting >= 1);
+  W.server.fault = null; await T.signIn("kid1"); assert.equal((await settled(W, [T], D)).balance, 6);
+});
+
+test("forbidden because another tab signed in again: the new proof is fetched and the same batch goes once more", async () => {
+  const { W, D, T } = await start(); await W.run(GO); W.server.csrf = "proof2"; T.S.addCoins(3); assert.equal((await settled(W, [T], D)).balance, 3);
+});
+
+for (const [status, code] of [[429, "slow_down"], [503, "maintenance"]]) test(code + ": waits as long as it is told, 30 seconds at least, also after a reload", async () => {
+  const { W, D, T } = await start(); await W.run(GO); for (const wait of [5, 120]) {
+    let n = 0; W.server.fault = () => { n++; return err(status, code, { retry_after: wait }); }; T.S.addCoins(1); await W.run(GO); assert.equal(n, wait === 5 ? 1 : n); const at = n; if (wait === 120) { T.close(); const U = await D.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); await W.run(60000); assert.equal(n, at); W.server.fault = null; assert.equal((await settled(W, [U], D, 400000)).balance, 2); } else { W.server.fault = null; await W.run(GO); }
+  }
+});
+
+test("a server that fails or cannot be reached: longer and longer waits, a filter's page is no answer", async () => {
+  for (const r of [{ status: 500, body: { error: { code: "server_error" } } }, { status: 200, body: "<html>blocked by the school</html>" }, { lost: true }]) {
+    const { W, D, T } = await start(); await W.run(GO); T.S.addCoins(4); let n = 0; W.server.fault = () => { n++; return r; }; await W.run(3.6e6, 1000); assert.ok(n >= 5 && n < 16, n + " tries in an hour"); assert.equal(T.SD.Sync.state.word, "offline"); assert.equal(T.me().coins, 4);
+    W.server.fault = null; assert.equal((await settled(W, [T], D, 5e6)).balance, 4);
+  }
+});
+
+test("one event the server falls over: the others get through, it waits and is not lost", async () => {
+  const { W, D, T } = await start(); await W.run(GO); for (let i = 0; i < 20; i++) T.S.addCoins(1); T.S.addCoins(13); let on = true; W.server.fault = (b) => (on && b.events.some((e) => e.d.amount === 13) ? err(500, "server_error") : null);
+  await W.run(1.5e7, 2000); assert.ok(W.server.of("kid1").balance >= 20); assert.equal(T.me().coins, 33); on = false; assert.equal((await settled(W, [T], D, 5e6)).balance, 33);
+});
+
+test("history older than 60 days goes only after the server has it", async () => {
+  const { W, D, T } = await start(); const day = (n) => T.S.dayKey(W.real - n * DAY), p = T.me(), old = { skills: { m4_mult: [1, 2, 900] }, games: 1, coins: 4 };
+  D.online = false; D.skew = -70 * DAY; T.S.recordAnswer("m4_mult", true, 500); T.S.addCoins(2); D.skew = 0; p.stats.daily[day(65)] = { ...old }; p.stats.daily[day(59)] = { ...old }; p.stats.daily[day(66)] = { ...old }; p.cloud.gap.push(day(66)); T.S.flush();
+  await W.run(GO); assert.ok(p.stats.daily[day(70)], "not sent yet: kept"); assert.ok(p.stats.daily[day(65)]); D.online = true; T.fire("online"); await settled(W, [T], D);
+  assert.equal(p.stats.daily[day(70)], undefined); assert.equal(p.stats.daily[day(65)], undefined); assert.ok(p.stats.daily[day(59)]); assert.ok(p.stats.daily[day(66)], "a day the server never got stays");
+});
+
+test("what is sent names no skill, grade, level or child", async () => {
+  const { W, D, T } = await start(); T.SD.Q = undefined; T.S.recordAnswer("m4_mult", true, 500); T.S.recordAnswer("e3_vocab", false, 500); T.S.recordGame("sled", 3, { secs: 9, daily: "jingle" }); await settled(W, [T], D);
+  const text = JSON.stringify(W.server.requests); assert.doesNotMatch(text, /m4_|e3_|grade|level|Fern|standard/i); assert.equal(T.SD.Sync.token("m4_mult", 4), "ab011015"); assert.equal(W.server.of("kid1").sections.progress.value.jingleDay, T.S.dayKey());
+});
+
+test("closing the page sends what is new, once, and never a purchase before its coins", async () => {
+  const { W, D, T } = await start(); await W.run(GO + 10000); T.S.addCoins(35); T.S.buy("ride:skates", 30); T.close(); assert.equal(W.server.of("kid1").balance, 35);
+  const U = await D.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); assert.equal((await settled(W, [U], D)).balance, 5);
+});
+
+test("the owner starts an account afresh: the game follows, coins and things", async () => {
+  const { W, D, T, a } = await start(); T.S.addCoins(60); T.S.buy("ride:skates", 30); await settled(W, [T], D); Object.assign(a, { balance: 0, rev: 0, items: new Set(), ledger: [] }); await W.run(GO); assert.equal(T.me().coins, 0); assert.equal(T.me().owned.length, 0);
+});
+
+test("a full storage: signing out still takes the save away, and the coins wait in the queue", async () => {
+  const { W, D, T } = await start(); await W.run(GO); D.online = false; T.S.addCoins(5); await W.run(GO); D.full = true; await T.signOut(); assert.equal(T.S.account, null); D.full = false; T.kill(); D.online = true;
+  const U = await D.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); assert.equal((await settled(W, [U], D)).balance, 5);
+});

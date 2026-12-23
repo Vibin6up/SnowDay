@@ -1,0 +1,678 @@
+/* Snow Day core: the save of a signed-in account (F-19). Fetched by SD.save.cloud() at the first sign-in, never by guests.
+
+   WHERE THINGS ARE
+     snowDay.acct.<id>     the open account's save: the format, the two-tab rules and the marks of save.js. One player, "acct-<id>".
+                           Two parts of that player are this file's:
+                             box    events that happened and are in no other place yet
+                             cloud  what is known about the server's copy (see fresh())
+     IndexedDB snowDay.sync
+        q                  the queue: one row for each event, by [account, event id]. n: its place, hold: when it may go again
+        s                  after a sign-out: choices that could not be sent (sections), and when that was
+     snowDay.sealed.<id>   the same on its way to IndexedDB, or for good in a browser without one
+     snowDay.sync.v1       when this browser last sent, for all tabs: no reload can make it send too often
+   WHAT HAPPENS TO AN EVENT (a coin, a purchase, an answer ...)
+     1. save.js calls note(): the event gets its id and goes into the box, in the same write as the coins it explains.
+     2. A cycle moves the box to the queue, sends the oldest events, and takes out those the server has an answer for.
+     It is in one place or in two, never in none, and its id never changes: the server counts an id once. So a tab may die
+     anywhere in between. Only one tab runs a cycle at a time.
+   COINS are the server's balance plus every event it has not answered for. They are worked out new from those two after each
+   reply and never added up from replies, so a reply that comes twice, late or never makes no coin and loses none.
+   FOR OTHER FILES (in save.js, so they are there before this one is fetched)
+     SD.save.signIn(me)    me = the reply of GET /me, or {user: {id}} when the server is away. Resolves when S.players has that
+                           account's player and no other, or nobody if it has none yet. Again and again is fine.
+     SD.save.signOut(o)    sends what is waiting (8 s at most; not at all with {send: false}), takes the account's save off this
+                           computer and opens the guests' file. Then resolves.
+     S.x                   what save.js calls: norm(player) reads this file's part of a player, before(player) runs in front of
+                           each write, note(type, d) adds an event to the player, undo(event) takes it back.
+     SD.Sync.on, .state, .giftSeen   for the screens, below.
+   The format of what is sent, and what to do with each code, is server/INTERFACE.md, "Sync". */
+(function (SD) {
+  "use strict";
+  const S = SD.save, Net = SD.Net, P = S.parts;
+  const TAG = "acct-", FILE = "snowDay.acct.", SEAL = "snowDay.sealed.", GAP = "snowDay.sync.v1", MARK = "snowDay.account.v1", MIRROR = "snowDay.town.v1";
+  const MONEY = ["coins", "purchase", "collect", "santa"], DAY = 864e5;
+  const MAX_EVENTS = 200, MAX_BYTES = 190000, LAST_BYTES = 58000;   // one batch; the one while the page closes
+  const LEAST_GAP = 5, DRAIN_GAP = 6, POLL = 300, KEEP_DAYS = 60, SEALED_DAYS = 14;
+  const C = {};
+  const obj = (o) => (o && typeof o === "object" && !Array.isArray(o) ? o : {}), list = (l) => (Array.isArray(l) ? l : []);
+  const copy = (o) => JSON.parse(JSON.stringify(o));
+  /** The same text for the same content, whatever the order of its fields. */
+  const canon = (v) => (Array.isArray(v) ? "[" + v.map(canon).join() + "]" : v && typeof v === "object" ? "{" + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])).join() + "}" : JSON.stringify(v));
+  /** 128 bits of a text, as 32 hex digits (cyrb128). Not a secret: it only has to be the same in every tab. */
+  function hash(text) {
+    let a = 1779033703, b = 3144134277, c = 1013904242, d = 2773480762;
+    for (let i = 0; i < text.length; i++) {
+      const k = text.charCodeAt(i);
+      a = b ^ Math.imul(a ^ k, 597399067); b = c ^ Math.imul(b ^ k, 2869860233); c = d ^ Math.imul(c ^ k, 951274213); d = a ^ Math.imul(d ^ k, 2716044179);
+    }
+    a = Math.imul(c ^ (a >>> 18), 597399067); b = Math.imul(d ^ (b >>> 22), 2869860233); c = Math.imul(a ^ (c >>> 17), 951274213); d = Math.imul(b ^ (d >>> 19), 2716044179);
+    return [a ^ b ^ c ^ d, b ^ a, c ^ a, d ^ a].map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+  }
+  const asId = (h, v) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${v}${h.slice(13, 16)}-${"89ab"[parseInt(h[16], 16) & 3]}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  function newId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    return asId([...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, "0")).join(""), "4");
+  }
+  /** The id of something that can happen only once: the same in every tab, so the server counts it once even if two tabs tell it. */
+  const onceId = (account, what) => asId(hash(account + "|" + what), "8");
+  const size = (t) => new TextEncoder().encode(t).length;
+  /** Whole characters only: half an emoji would be refused (bad_text). */
+  const cut = (t, n) => Array.from(String(t)).slice(0, n).join("");
+  const own = (id) => S.players.find((p) => p.id === TAG + id);
+  const me = () => (S.account ? own(S.account) : undefined);
+
+  /* ---------- An account's part of a player (save.js calls these) ---------- */
+  /* at, rev: the server's clock and the wallet's number in the newest reply. sec: section -> {r: revision, h: what was the
+     same on both sides, x: what the server refused}. ev: once-only things already told. fly: Santa's visits {d: day, s: {seed:
+     number}, m: highest number known}. gap: days that have answers the server was never sent. n: the last event's seq. */
+  const fresh = (c) => { c = obj(c); const f = obj(c.fly); return { n: +c.n || 0, at: +c.at || 0, rev: +c.rev || 0, sec: obj(c.sec), ev: list(c.ev), fly: { d: String(f.d || ""), s: obj(f.s), m: +f.m || 0 }, gap: list(c.gap), cfg: String(c.cfg || "") }; };
+  const isEvent = (e) => !!e && typeof e.id === "string" && typeof e.type === "string" && e.t > 0 && !!e.d && typeof e.d === "object";
+  function norm(p) { return String(p.id).startsWith(TAG) ? { box: list(p.box).filter(isEvent), cloud: fresh(p.cloud) } : null; }
+  const both = (b, m, t) => list(t).filter((x) => list(m).includes(x) || !list(b).includes(x)).concat(list(m).filter((x) => !list(b).includes(x) && !list(t).includes(x)));
+  P.lists.push("box");
+  P.rules.box = function (b, m, t) {        // both tabs' new events, each id once; what one tab has moved to the queue is gone
+    const ids = (l) => new Set(list(l).map((e) => e.id)), B = ids(b), M = ids(m), T = ids(t);
+    return list(t).filter((e) => M.has(e.id) || !B.has(e.id)).concat(list(m).filter((e) => !B.has(e.id) && !T.has(e.id))).sort((x, y) => x.seq - y.seq);
+  };
+  P.rules.cloud = function (b, m, t) {
+    b = fresh(b); m = fresh(m); t = fresh(t);
+    const late = m.at > t.at || (m.at === t.at && canon(m.sec) !== canon(b.sec)) ? m : t, f = m.fly.d > t.fly.d ? m.fly : t.fly;
+    return { n: Math.max(m.n, t.n), at: late.at, rev: late.rev, sec: late.sec, cfg: late.cfg, ev: both(b.ev, m.ev, t.ev), gap: both(b.gap, m.gap, t.gap),
+      fly: m.fly.d === t.fly.d ? { d: f.d, s: Object.assign({}, m.fly.s, t.fly.s), m: Math.max(m.fly.m, t.fly.m) } : f };
+  };
+
+  const FULL = 2000;                        // the box, in a browser without IndexedDB: localStorage has room for no more
+  function add(p, type, d, id) {
+    const e = { id: id || newId(), seq: ++p.cloud.n, t: Math.max(1, Date.now()), type, d };
+    if (p.box.length >= FULL) {
+      const old = p.box.findIndex((x) => x.type === "session");
+      if (old >= 0) p.box.splice(old, 1);
+      else if (type === "answer" || type === "session") { missed(p, e); return null; }
+    }
+    if (!p.box.some((x) => x.id === e.id)) p.box.push(e);
+    return e;
+  }
+  const missed = (p, e) => { const k = S.dayKey(e.t); if (!p.cloud.gap.includes(k)) p.cloud.gap.push(k); };
+
+  /* Which game it is: SD.Games.current() is empty already when the end of a game is paid. */
+  let game = "", sid = "", question = null;
+  const inGame = () => !!(SD.App && SD.App.mode === "game");
+  if (SD.Games && SD.Games.start) { const go = SD.Games.start; SD.Games.start = function (id) { game = id; sid = newId(); return go.apply(this, arguments); }; }
+  if (SD.Q && SD.Q.record) {                // save.js is told only the skill; the question itself is here
+    const go = SD.Q.record;
+    SD.Q.record = function (q, first, ms, extra) { question = q && typeof q === "object" ? { q, rushed: !!(q.rushed || (extra && extra.rushed)) } : null; try { return go.apply(this, arguments); } finally { question = null; } };
+  }
+  const place = () => (inGame() ? "game" : { title: "menu", create: "menu", hub: "town", lodge: "lodge", closet: "shop" }[SD.App && SD.App.mode] || "town");
+  /** The code of a skill at a question grade (server/INTERFACE.md, "Settings"). Only this leaves the browser, never the two (D73). */
+  function token(id, grade) { let h = 0x811c9dc5; for (const c of id + ":" + grade) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193); return (h >>> 0).toString(16).padStart(8, "0"); }
+  C.token = token;
+
+  function answerOf(p, a) {
+    const q = question && question.q, d = { skill: token(a.skill, (q && q.grade) || p.grade), ok: a.right, game: inGame() ? game || "town" : place() === "lodge" ? "lodge" : "town", ctx: "card" };
+    if (isFinite(+a.ms) && +a.ms > 0) d.ms = Math.min(600000, Math.round(+a.ms));
+    if (inGame() && sid) d.sid = sid;
+    if (!q) return d;
+    d.ctx = q.place === "santa" ? "santa" : q.inWorld ? "inworld" : "card"; if (question.rushed) d.rushed = true;
+    const say = (x) => cut(x.text != null && x.text !== "" ? x.text : x.say || "", 40), right = list(q.answers).find((x) => x && x.correct);
+    d.q = cut(String(q.title || "").replace(/<[^>]*>/g, ""), 200);
+    if (list(q.answers).length && q.answers.length <= 12) d.choices = q.answers.map(say);
+    if (right) d.right = say(right);
+    if (size(JSON.stringify(d)) > 1900) delete d.choices;
+    return d;
+  }
+  /** save.js: something happened to the open account's player. Returns the event, for undo(). */
+  function note(type, d) {
+    const p = S.player || me(), id = S.account; if (!p || p.id !== TAG + id) return null;
+    let e = null; setTimeout(show, 0);
+    if (type === "coins") {
+      const playing = SD.Games && SD.Games.current && SD.Games.current();
+      const why = inGame() ? { reason: playing ? "answer" : "finish", place: playing || game } : { reason: "found", place: "town" };
+      for (let left = d.amount; left > 0; left -= 500) e = add(p, "coins", Object.assign({ amount: Math.min(500, left) }, why));
+    } else if (type === "purchase") e = add(p, type, d);
+    else if (type === "collect") {
+      const santa = /^santa:([^:]*):(\d+)(:q)?$/.exec(d.id);
+      if (/^flake[1-3]$/.test(d.id)) e = add(p, type, { key: d.id, coins: d.coins }, onceId(id, d.id + "|" + S.dayKey()));   // the daily finds of server/once.json
+      else if (santa) e = add(p, "santa", { flyby: flyby(p, santa[1], santa[2]), part: santa[3] ? "bonus" : "catch", coins: d.coins }, onceId(id, d.id));
+      else if (d.coins > 0) e = add(p, "coins", { amount: d.coins, reason: "found", place: "town" });
+    } else if (type === "answer") e = add(p, type, answerOf(p, d));
+    else if (type === "game_end") {
+      const n = (x, max) => Math.max(0, Math.min(max, Math.round(+x || 0)));
+      e = add(p, type, { sid: sid || newId(), game: d.game, secs: n(d.secs, 14400), right: n(d.right, 999), total: n(d.total, 999), coins: n(d.coins, 65535), quit: !!d.quit, ...(d.score != null && isFinite(+d.score) ? { score: Math.round(+d.score) } : {}) });
+      sid = ""; if (!offline) dueAt = Math.min(dueAt, nowS() + 2);
+    }
+    return e;
+  }
+  /** The server's name of a Santa visit: day and number. The number of a visit is given at its first present, after the highest one known here. */
+  function flyby(p, day, seed) {
+    const f = p.cloud.fly.d === day ? p.cloud.fly : (p.cloud.fly = { d: day, s: {}, m: 0 });
+    if (!f.s[seed]) f.s[seed] = f.m = f.m + 1;
+    return "d" + day.replace(/\D/g, "") + "-" + f.s[seed];
+  }
+  /** save.js: it could not be stored, so it did not happen. */
+  function undo(e) { const p = me(); if (p) p.box = p.box.filter((x) => x.id !== e.id); }
+
+  /** save.js: in front of every write. */
+  function before(p) {
+    if (!p.box) return;
+    const c = p.cloud, tell = (key) => { if (!c.ev.includes(key)) { c.ev.push(key); add(p, "collect", { key }); } };
+    p.achievements.forEach((id) => tell("ach:" + id));
+    list(SD.Ach && SD.Ach.GROUPS).forEach((g) => { if (g.reward && p.owned.includes(g.reward.key)) tell("reward:" + g.id); });
+    if (p.box.some((e) => e.type === "purchase")) {   // two tabs bought at once and one purchase went back to the shop (save.js, mPlayer)
+      const had = new Set(); p.box = p.box.filter((e) => e.type !== "purchase" || (p.owned.includes(e.d.item) && !had.has(e.d.item) && had.add(e.d.item)));
+    }
+    const today = S.dayKey();
+    Object.keys(p.stats.daily).forEach((k) => { const d = p.stats.daily[k]; if (k !== today && !d.games && !d.coins && !Object.values(d.skills).some((a) => a[1])) delete p.stats.daily[k]; });   // trimmed in another tab
+  }
+  S.x = { norm, before, note, undo };
+
+  /* ---------- What the child chose: five small documents ---------- */
+  const PREFS = ["sound", "music", "musicVolume", "sfxVolume", "speechRate"], OWN_ACCESS = ["largePrint", "highContrast", "captions"];   // D82, and INTERFACE "Settings"
+  const petNames = () => (SD.Pets && Array.isArray(SD.Pets.NAMES) ? SD.Pets.NAMES : []);
+  const pick = (o, keys) => { const r = {}; keys.forEach((k) => { if (obj(o)[k] !== undefined) r[k] = o[k]; }); return r; };
+  const SECTIONS = {
+    look: { get: (p) => p.look, set: (p, v) => { p.look = SD.Kid.normLook(v); } },
+    equip: {
+      get(p) {
+        const e = copy(p.equip); Object.values(obj(e.petMeta)).forEach((x) => { if (x.name && !petNames().includes(x.name)) delete x.name; });   // a typed name stays here (D104)
+        return e;
+      },
+      set(p, v) {
+        const names = obj(p.equip.petMeta); v = copy(v);
+        Object.keys(names).forEach((k) => { if (names[k].name && !obj(obj(v.petMeta)[k]).name) { v.petMeta = obj(v.petMeta); v.petMeta[k] = Object.assign(obj(v.petMeta[k]), { name: names[k].name }); } });
+        p.equip = S.normPlayer({ equip: v }).equip;
+      }
+    },
+    porch: { get: (p) => p.porch, set: (p, v) => { p.porch = S.normPorch(v); } },
+    prefs: {
+      get: (p) => Object.assign(pick(S.settings, PREFS), { access: pick(p.access, OWN_ACCESS) }),
+      set(p, v) {
+        const s = S.normSettings(Object.assign({}, S.settings, pick(v, PREFS))), a = SD.A; PREFS.forEach((k) => { S.settings[k] = s[k]; });
+        p.access = S.normAccess(Object.assign({}, p.access, pick(v.access, OWN_ACCESS)));
+        try { a.musicVolume(s.musicVolume); a.sfxVolume(s.sfxVolume); } catch (e) { /* no sound yet */ }
+      }
+    },
+    /* Counted or collected on every device: put together, not replaced. */
+    progress: {
+      get: (p) => ({ seen: Object.keys(obj(p.townSeen)).filter((k) => p.townSeen[k]).sort(), topStars: p.stats.topStars || 0, orn: +obj(obj(p.clock).santa).orn || 0, ...(p.jingleDay ? { jingleDay: p.jingleDay } : {}) }),
+      set(p, v) {
+        p.townSeen = obj(p.townSeen); list(v.seen).forEach((k) => { if (k !== "other") p.townSeen[k] = true; });
+        p.stats.topStars = Math.max(p.stats.topStars || 0, +v.topStars || 0);
+        if (+v.orn > 0) { p.clock.santa = obj(p.clock.santa); p.clock.santa.orn = Math.max(+p.clock.santa.orn || 0, +v.orn); }
+        if (typeof v.jingleDay === "string" && v.jingleDay > (p.jingleDay || "") && v.jingleDay <= S.dayKey()) p.jingleDay = v.jingleDay;
+      }
+    }
+  };
+  const print = (name, p) => hash(canon(SECTIONS[name].get(p)));
+  const secOf = (p, name) => p.cloud.sec[name] || (p.cloud.sec[name] = { r: 0, h: "" });
+  const dirtySections = (p) => Object.keys(SECTIONS).filter((n) => { const c = secOf(p, n), h = print(n, p); return h !== c.h && h !== c.x; });
+  /** The server's copy of a section comes in. */
+  function takeSection(p, name, s) {
+    if (!SECTIONS[name] || !isFinite(+s.rev)) return;
+    const c = secOf(p, name), v = obj(s.value); c.r = +s.rev; delete c.x;
+    if (!Object.keys(v).length) { c.h = ""; return; }        // nothing there yet: ours goes up
+    SECTIONS[name].set(p, v);
+    c.h = name === "progress" && canon(SECTIONS.progress.get(p)) !== canon(v) ? "" : print(name, p);   // "": this device knew more, so it goes up
+  }
+
+  /* ---------- What the server says comes into the save ---------- */
+  const worth = (e) => (e.type === "coins" ? e.d.amount : e.type === "purchase" ? -e.d.price : e.type === "collect" || e.type === "santa" ? e.d.coins || 0 : 0);
+  const sum = (events) => events.reduce((n, e) => n + worth(e), 0);
+  const rewardOf = (key) => { const g = list(SD.Ach && SD.Ach.GROUPS).find((x) => "reward:" + x.id === key); return g && g.reward && g.reward.key; };
+  /** waiting: every event of this account without an answer (null: they cannot all be read now, so the coins stay as they are). gone: refused events. */
+  function apply(p, r, waiting, gone) {
+    const c = p.cloud, w = r.wallet; if (!(r.server_time >= c.at)) return;       // an older reply than one that was here already
+    const reset = w && w.rev < c.rev;                                        // the owner started this account afresh (D80)
+    c.at = r.server_time;
+    if (w && isFinite(w.balance) && waiting) { p.coins = Math.max(0, Math.floor(w.balance + sum(waiting))); c.rev = w.rev; }
+    if (Array.isArray(r.inventory) && waiting) {
+      const items = r.inventory.filter((x) => typeof x === "string"), due = waiting.map((e) => (e.type === "purchase" ? e.d.item : e.type === "collect" ? rewardOf(e.d.key) : null)).filter(Boolean);
+      const lost = new Set(gone.filter((e) => e.type === "purchase").map((e) => e.d.item)), was = { owned: p.owned.slice() };
+      const next = [...new Set((reset ? [] : p.owned.filter((x) => !lost.has(x))).concat(items, due))];
+      if (next.length !== p.owned.length || next.some((x) => !p.owned.includes(x))) { p.owned.splice(0, p.owned.length, ...next); P.onlyOwned(p, was, was, was); }
+    }
+    const o = obj(r.once), today = o.day === S.dayKey();
+    list(o.ever).forEach((k) => { k = String(k).slice(8); if (!c.ev.includes(k)) c.ev.push(k); if (k.startsWith("ach:") && !p.achievements.includes(k.slice(4))) p.achievements.push(k.slice(4)); });
+    if (today) {
+      let paid = 0; if (!p.townFound || p.townFound.day !== o.day) p.townFound = { day: o.day, ids: [], paid: {} };
+      list(o.today).forEach((k) => {
+        const v = /^santa:d\d{8}-(\d+)$/.exec(k);
+        if (v) { paid++; if (c.fly.d !== o.day) c.fly = { d: o.day, s: {}, m: 0 }; c.fly.m = Math.max(c.fly.m, +v[1]); }
+        else if (k.startsWith("collect:") && !p.townFound.ids.includes(k.slice(8))) p.townFound.ids.push(k.slice(8));
+      });
+      const x = p.clock.santa; if (x && x.day === o.day) x.n = Math.max(+x.n || 0, paid);   // presents of other devices count for the four a day
+    }
+    Object.entries(obj(r.games)).forEach(([g, v]) => { p.stats.plays[g] = Math.max(p.stats.plays[g] || 0, +v.plays || 0); p.stats.best[g] = Math.max(p.stats.best[g] || 0, +v.best || 0); });
+  }
+  /** History older than 60 days goes, but only days of which the server has everything. */
+  function trim(p, waiting) {
+    const last = S.dayKey(Date.now() - KEEP_DAYS * DAY), oldest = waiting.reduce((k, e) => { const d = S.dayKey(e.t); return d < k ? d : k; }, "9999");
+    Object.keys(p.stats.daily).forEach((k) => { if (k < last && k < oldest && !p.cloud.gap.includes(k)) delete p.stats.daily[k]; });
+  }
+
+  /* ---------- The queue ---------- */
+  /** IndexedDB, or null where there is none (then the box is the queue). Every write has reached the disk when it resolves. */
+  C.openStore = function () {
+    return new Promise((done) => {
+      const none = setTimeout(() => done(null), 4000); let rq;
+      try { rq = indexedDB.open("snowDay.sync", 1); } catch (e) { clearTimeout(none); done(null); return; }
+      rq.onupgradeneeded = () => { rq.result.createObjectStore("q", { keyPath: ["a", "id"] }); rq.result.createObjectStore("s", { keyPath: "a" }); };
+      rq.onerror = () => { clearTimeout(none); done(null); };
+      rq.onsuccess = () => {
+        clearTimeout(none);
+        const db = rq.result, of = (a) => IDBKeyRange.bound([a], [a, []]);
+        db.onversionchange = () => db.close();
+        const run = (mode, fn) => new Promise((ok, no) => {
+          const t = db.transaction(["q", "s"], mode, { durability: "strict" }); let out;
+          t.oncomplete = () => ok(out && "result" in out ? out.result : undefined); t.onerror = t.onabort = () => no(t.error || new Error("store"));
+          out = fn(t.objectStore("q"), t.objectStore("s"));
+        });
+        done({
+          all: (a) => run("readonly", (q) => q.getAll(of(a))),
+          put: (rows) => run("readwrite", (q) => { rows.forEach((r) => q.put(r)); }),
+          del: (a, ids) => run("readwrite", (q) => { ids.forEach((id) => q.delete([a, id])); }),
+          sealed: (a) => run("readonly", (q, s) => s.get(a)),
+          seals: () => run("readonly", (q, s) => s.getAll()),
+          seal: (rec) => run("readwrite", (q, s) => { s.put(rec); }),
+          unseal: (a) => run("readwrite", (q, s) => { s.delete(a); })
+        });
+      };
+    });
+  };
+  let store;                                // undefined: not opened yet
+  const getStore = async () => (store !== undefined ? store : (store = await C.openStore()));
+  const holds = new Map();                  // for events that are only in the box: id -> {at, w}
+  const nowS = () => performance.now() / 1000;   // for waits in this page: no change of the clock moves it
+  /** at + w seconds are over. A clock that was set back before `at` ends the wait: else it could last a year. */
+  const over = (h) => !h || Date.now() < h.at || Date.now() >= h.at + h.w * 1000;
+
+  /** Every event of the account that has no answer yet, in the order they happened. null: the queue cannot be read now. */
+  async function gather(id) {
+    const q = await getStore(), p = own(id), box = p ? p.box.slice() : [];
+    if (!q) return { rows: box, readable: true };
+    let rows;
+    try {
+      rows = (await q.all(id)).sort((x, y) => x.n - y.n);
+      const have = new Set(rows.map((r) => r.id)); let n = rows.length ? rows[rows.length - 1].n : 0;
+      const more = box.filter((e) => !have.has(e.id)).map((e) => ({ a: id, n: ++n, id: e.id, seq: e.seq, t: e.t, type: e.type, d: e.d }));
+      if (more.length) await q.put(more);
+      rows = rows.concat(more);
+    } catch (e) { store = undefined; return { rows: box, readable: false }; }
+    const now = own(id), moved = new Set(box.map((e) => e.id));
+    if (now && moved.size && S.account === id) { now.box = now.box.filter((e) => !moved.has(e.id)); S.flush(); }
+    return { rows, readable: true };
+  }
+  /** Events of now (moved ones may still be in the box of another tab), without those in `without`. */
+  function waitingNow(id, rows, without) {
+    const p = own(id), have = new Set(without); return rows.concat(p ? p.box : []).filter((e) => !have.has(e.id) && have.add(e.id));
+  }
+
+  /* ---------- One tab at a time ---------- */
+  /** Run fn while no other tab of this browser is in here. Not run (undefined) when another one is, unless wait ms are given. */
+  async function alone(fn, wait) {
+    const L = navigator.locks;
+    if (L && L.request) {
+      if (!wait) return L.request("snowDay.sync", { ifAvailable: true }, (l) => (l ? fn() : undefined));
+      const stop = new AbortController(), t = setTimeout(() => stop.abort(), wait);
+      return L.request("snowDay.sync", { signal: stop.signal }, () => { clearTimeout(t); return fn(); }).catch((e) => { if (e && e.name === "AbortError") return undefined; throw e; });
+    }
+    /* An old browser: a note in the storage. Two tabs could still both think it is theirs; then both send the same ids, which counts once. */
+    const KEY = GAP + ".tab", read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }, mine = newId(), end = nowS() + (wait || 0) / 1000;
+    while (!over(read())) { if (nowS() >= end) return undefined; await SD.U.sleep(200); }
+    try { localStorage.setItem(KEY, JSON.stringify({ by: mine, at: Date.now(), w: 40 })); } catch (e) { /* full: go on */ }
+    try { return await fn(); } finally { const l = read(); if (l && l.by === mine) localStorage.removeItem(KEY); }
+  }
+  const readGap = () => { try { return JSON.parse(localStorage.getItem(GAP)); } catch (e) { return null; } };
+  const setGap = (w) => { try { localStorage.setItem(GAP, JSON.stringify({ at: Date.now(), w })); } catch (e) { /* the page's own wait is left */ } };
+
+  /* ---------- Sending ---------- */
+  let limit = MAX_EVENTS, apart = false, names = 8, fails = 0, dueAt = 0, polled = -1e9, active = 0, blocked = "", sending = false, offline = false, waitingN = 0, sections = 0;
+  /**
+   * The next batch: coins and what they paid for first (in their order), then the rest. The server puts a batch in the order
+   * of `t`; where the clock was set back a purchase would come before the coins that paid for it, so the batch ends there.
+   */
+  function nextBatch(rows, most, bytes) {
+    const due = rows.filter((e) => over(e.hold || holds.get(e.id))), out = [], money = due.filter((e) => MONEY.includes(e.type)); let room = bytes, t = 0;
+    for (const e of money.concat(due.filter((x) => !MONEY.includes(x.type)))) {
+      const m = MONEY.includes(e.type), n = size(JSON.stringify(e.d)) + 140;
+      if (out.length >= most || n > room) break;
+      if (m && e.t < t) break;
+      if (m) t = e.t;
+      room -= n; out.push(e);
+    }
+    return out;
+  }
+  const wire = (e) => ({ id: e.id, seq: e.seq, t: e.t, type: e.type, d: e.d });
+  function body(id, events, secs) {
+    const p = own(id), b = { account: id, client_time: Math.max(1, Date.now()), build: Net.build, events: events.map(wire) };
+    if (p && p.cloud.cfg) b.config_version = p.cloud.cfg;
+    if (secs && Object.keys(secs).length) b.sections = secs;
+    return JSON.stringify(b);
+  }
+  function sectionsToSend(p, poll) {
+    const out = {}; dirtySections(p).slice(0, names).forEach((n) => { out[n] = { rev: secOf(p, n).r, value: copy(SECTIONS[n].get(p)) }; });
+    if (poll) Object.keys(SECTIONS).forEach((n) => { if (!out[n] && Object.keys(out).length < names) out[n] = { rev: secOf(p, n).r }; });
+    return out;
+  }
+  function beat(p) {
+    const playing = S.player === p && !document.hidden; if (!playing || (offline && active < 600)) return;
+    add(p, "session", { kind: "beat", place: place(), secs: Math.min(600, Math.round(active)), ...(inGame() && game ? { game } : {}) }); active = 0;
+  }
+
+  /**
+   * One sync: move the box, send one batch, take the answer in. Resolves to "sent", "more" (there is more to send now),
+   * "idle" (nothing to do), "failed" or "gone" (the account is not open any more). Runs only inside alone().
+   */
+  async function cycle(o) {
+    const id = S.account; let p = me(); if (!id || !p) return "gone";
+    if (blocked) return "failed";
+    if (!over(readGap())) return "failed";
+    S.sync(); p = me(); if (!p) return "gone";
+    if (!o.quiet) beat(p);
+    const { rows, readable } = await gather(id);
+    if (S.account !== id || !(p = me())) return "gone";
+    const poll = o.poll || nowS() - polled > POLL, batch = nextBatch(rows, limit, MAX_BYTES), secs = apart && batch.length ? {} : sectionsToSend(p, poll);
+    count(p, rows);
+    if (!batch.length && !Object.keys(secs).length) return "idle";
+    const marks = {}; Object.keys(secs).forEach((n) => { if (secs[n].value) marks[n] = hash(canon(secs[n].value)); });
+    sending = true; show(); setGap(LEAST_GAP);
+    let r;
+    try {
+      r = await Net.post("/sync", body(id, batch, secs));
+      if (!r || r.account !== id || !Array.isArray(r.results)) throw { code: "server_error", status: 502, fields: {}, retry: 0 };
+    } catch (e) { sending = false; if (e instanceof Error) { Net.report("fault " + e.name); e = { code: "server_error", status: 502, fields: {} }; } return failed(id, e, batch, secs, marks); }
+    sending = false; offline = false; fails = 0;
+    if (limit < MAX_EVENTS) limit = Math.min(MAX_EVENTS, limit * 2); else apart = false;
+    if (poll) polled = nowS();
+    const done = [], refused = [], hold = [], byId = new Map(batch.map((e) => [e.id, e]));
+    r.results.forEach((x, i) => {
+      const e = (x && x.id && byId.get(String(x.id).toLowerCase())) || (x && x.id == null ? batch[i] : null); if (!e) return;
+      if (x.r === "ok" || x.r === "dup") { done.push(e.id); if (x.was === "refused") refused.push(e); }
+      else if (x.r === "refused") { done.push(e.id); refused.push(e); if (x.code !== "already_owned" && x.code !== "claim_limit") Net.report("refused " + e.type + " " + x.code); }
+      else { hold.push([e, Math.max(30, +x.retry_after || 600)]); if (x.r !== "held") Net.report("unknown answer"); }
+    });
+    const left = waitingNow(id, rows, done);
+    if (S.account === id && (p = me())) {
+      const coins = p.coins, kid = canon([p.look, p.equip, p.owned]);
+      apply(p, r, readable ? left : null, refused);
+      answers(p, r, marks);
+      const gone = new Set(done); p.box = p.box.filter((e) => !gone.has(e.id));
+      refused.forEach((e) => { if (e.type === "answer") missed(p, e); });
+      if (r.config && r.config.version && r.config.version !== p.cloud.cfg) { if (r.config.settings) { p.cloud.cfg = r.config.version; tell("config", r.config); } }
+      if (readable) trim(p, left);
+      S.flush();
+      if (p === S.player) { if (p.coins !== coins) P.changed(coins); if (canon([p.look, p.equip, p.owned]) !== kid) P.showOwned(); }
+      list(r.gifts).forEach((g) => { if (g && g.id && !left.some((e) => e.type === "gift_received" && e.d.gift === g.id)) tell("gift", g); });
+      count(p, left);
+    }
+    // Last: were this lost, the same events would go again and be answered "dup".
+    const q = await getStore(), at = Date.now();
+    try {
+      if (q && done.length) await q.del(id, done);
+      if (q && hold.length) await q.put(hold.filter(([e]) => e.a).map(([e, w]) => Object.assign({}, e, { hold: { at, w } })));
+    } catch (e) { store = undefined; }
+    hold.forEach(([e, w]) => holds.set(e.id, { at, w })); done.forEach((x) => holds.delete(x));
+    const had = new Set(done.concat(hold.map(([e]) => e.id))), more = batch.length > 0 && rows.some((e) => !had.has(e.id) && over(e.hold || holds.get(e.id)));
+    setGap(LEAST_GAP); dueAt = nowS() + (more ? DRAIN_GAP : Math.max(LEAST_GAP, +r.next_sync_s || 30)); show();
+    return more ? "more" : "sent";
+  }
+  /** The answers for the sections. marks: what was sent, so a change made meanwhile goes up next time. */
+  function answers(p, r, marks) {
+    Object.entries(obj(r.sections)).forEach(([n, a]) => {
+      if (!a) return;
+      if (a.r === "conflict" || a.r === "take") { takeSection(p, n, a); return; }
+      if (a.r === "ok" && marks[n]) { const c = secOf(p, n); c.r = +a.rev; c.h = marks[n]; delete c.x; }
+      if (a.r === "refused") { Net.report("section " + n + " " + a.code); Object.keys(marks).filter((m) => m === n || (n === "other" && !obj(r.sections)[m])).forEach((m) => { secOf(p, m).x = marks[m]; }); }
+    });
+  }
+  /** The batch as a whole was not taken: INTERFACE.md, "Every code". Nothing leaves the queue here but one event that is alone to blame. */
+  async function failed(id, e, batch, secs, marks) {
+    const n = batch.length, some = Object.keys(secs).length > 0, half = Math.max(1, Math.ceil(n / 2)); let wait = 0;
+    const p = S.account === id ? me() : null;
+    offline = e.status === 0 || e.status >= 500;
+    if (e.code === "wrong_account" || e.code === "not_signed_in" || e.code === "accounts_off" || e.code === "needs_class_code") { blocked = e.code; offline = e.code === "accounts_off"; }
+    else if (e.code === "forbidden") blocked = e.code;
+    else if (e.code === "slow_down" || e.code === "maintenance") wait = Math.max(30, e.retry || 0);
+    else if (e.code === "too_many_events" && n > 1) { limit = Math.max(1, Math.min(+e.fields.max_events || half, n - 1)); wait = LEAST_GAP; }
+    else if (e.code === "too_many_sections") { names = Math.max(1, Math.min(+e.fields.max_sections || 1, names - 1)); wait = LEAST_GAP; }
+    else if (["too_large", "bad_request", "invalid", "too_many_events"].includes(e.code)) {
+      wait = LEAST_GAP;
+      if (n && some) apart = true;                       // the sections go by themselves
+      else if (n > 1) limit = half;
+      else if (n === 1) {
+        // One event alone. Is it the event? A batch with nothing in it tells: if that is refused too, every event would be thrown away for a fault of the game.
+        await SD.U.sleep(LEAST_GAP * 1000); let same = "";
+        try { await Net.post("/sync", JSON.stringify({ account: id, client_time: Math.max(1, Date.now()), events: [] })); } catch (x) { same = x.code; }
+        if (!same) { await drop(id, batch[0]); Net.report("dropped " + batch[0].type + " " + e.code); } else if (same === e.code) { Net.report("every batch " + e.code); wait = 600; }
+      } else if (some && p) { Object.keys(marks).forEach((k) => { secOf(p, k).x = marks[k]; }); S.flush(); Net.report("sections " + e.code); }
+      else wait = 600;
+    } else {
+      fails++; wait = Math.min(600, 15 * Math.pow(2, Math.min(fails, 6)));   // no answer, or a fault of the server: 30 s, a minute, two ... ten
+      if (e.status >= 500 && fails >= 3) {               // it may be one event: smaller and smaller, and one that is alone waits an hour
+        if (n > 1) limit = half;
+        else if (n === 1) { const h = { at: Date.now(), w: 3600 }, q = await getStore(); holds.set(batch[0].id, h); if (q && batch[0].a) await q.put([Object.assign({}, batch[0], { hold: h })]).catch(() => {}); limit = MAX_EVENTS; }
+      }
+      wait *= 0.75 + Math.random() * 0.5;                // a whole class must not come back in the same second
+    }
+    if (wait) setGap(Math.min(wait, offline && e.status === 0 ? LEAST_GAP : wait));   // without a network nobody was asked: a reload may try at once
+    dueAt = nowS() + Math.max(LEAST_GAP, wait); show();
+    return "failed";
+  }
+  async function drop(id, e) {
+    const p = own(id), q = await getStore(); if (q) await q.del(id, [e.id]).catch(() => {});
+    if (p) { p.box = p.box.filter((x) => x.id !== e.id); if (e.type === "answer") missed(p, e); S.flush(); }
+  }
+  let running = null;
+  /** Sync now if nobody else is at it. */
+  function run(o, wait) {
+    if (running) return running;
+    return (running = alone(() => cycle(o || {}), wait).catch((e) => { sending = false; dueAt = nowS() + 60; Net.report("fault " + (e && e.name)); return "failed"; }).then((x) => { running = null; if (x === "idle") { dueAt = nowS() + 30; } else if (x === undefined) dueAt = nowS() + 10; show(); return x; }));
+  }
+  C.now = (o) => run(o);
+  /** Something changed for the better (the network is back, the page is looked at): soon, but not all of a class at once. */
+  function wake() { if (offline || blocked === "forbidden" || blocked === "needs_class_code") { dueAt = Math.min(dueAt, nowS() + 1 + Math.random() * 3); fails = Math.min(fails, 1); if (blocked) blocked = ""; } }
+  let lastTick = nowS();
+  function tick() {
+    const t = nowS(), gone = Math.min(5, t - lastTick); lastTick = t;
+    if (!S.account) { if (later) later(); return; }
+    const p = me(); if (!p) return;
+    if (S.player === p && !document.hidden && SD.App && SD.App.mode !== "title") active += gone;
+    if (t < dueAt || running || blocked) return;
+    if (document.hidden && !p.box.length && !waitingN) return;
+    run({ quiet: S.player !== p });
+  }
+  function leaving() {                      // the page closes: what is still in the box goes along, unless a sync has just been
+    const p = me(); if (!p || blocked || running || !p.box.length || !over(readGap())) return;
+    // No purchase: its coins may still be in the queue, and the server would take only what is there.
+    const batch = nextBatch(p.box.filter((e) => e.type !== "purchase"), MAX_EVENTS, LAST_BYTES);
+    if (batch.length) { setGap(LEAST_GAP); Net.last("/sync", body(S.account, batch, null)); }
+  }
+
+  /* ---------- For the screens: one word, and how much is waiting ---------- */
+  const ears = {};
+  /** Events: "state" (see C.state), "config" ({version, settings, skills}: the teacher changed something), "gift" ({id, coins, reason}: show it, then C.giftSeen(id)). Returns a function that ends it. */
+  C.on = (what, fn) => { (ears[what] = ears[what] || []).push(fn); return () => { ears[what] = ears[what].filter((f) => f !== fn); }; };
+  const tell = (what, x) => list(ears[what]).forEach((fn) => { try { fn(x); } catch (e) { console.error(e); } });
+  function count(p, rows) { waitingN = waitingNow(S.account, rows, []).filter((e) => e.type !== "session").length; sections = dirtySections(p).length; }
+  /* word: "off" (no account is open) | "saved" (the server has everything) | "saving" (on its way) | "offline" (kept here, goes
+     when the server can be reached) | "signin" (kept here, goes when this child signs in again) | "device" (kept here: a class
+     code or a grown-up's approval is missing). waiting: events and choices the server does not have. */
+  C.state = { word: "off", waiting: 0, code: "" };
+  function show() {
+    const p = me(), box = p ? p.box.filter((e) => e.type !== "session").length : 0, n = Math.max(waitingN, box) + sections;
+    const word = !S.account ? "off" : blocked === "wrong_account" || blocked === "not_signed_in" ? "signin" : blocked === "needs_class_code" || blocked === "forbidden" ? "device" : offline || blocked ? "offline" : sending || n ? "saving" : "saved";
+    if (word === C.state.word && n === C.state.waiting) return;
+    C.state = { word, waiting: S.account ? n : 0, code: blocked }; tell("state", C.state);
+  }
+  C.giftSeen = (gift) => { const p = me(); if (p) { add(p, "gift_received", { gift }); S.persist(); } };
+
+  /* ---------- Signing out, and what is left behind ---------- */
+  const keysOf = (start) => { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(start)) out.push(k); } return out; };
+  const accountsHere = () => [...new Set(keysOf(FILE).map((k) => k.slice(FILE.length).split(".")[0]))];
+  const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  /** The events in a text that cannot be read as a save any more: each is small and in one piece. */
+  function salvage(text) {
+    const out = new Map(), at = /\{"id":"[0-9a-f-]{36}","seq":/g; let m;
+    while ((m = at.exec(text || ""))) {
+      let deep = 0, quoted = false;
+      for (let i = m.index; i < Math.min(text.length, m.index + 6000); i++) {
+        const c = text[i];
+        if (quoted) { if (c === "\\") i++; else if (c === '"') quoted = false; continue; }
+        if (c === '"') quoted = true; else if (c === "{") deep++;
+        else if (c === "}" && !--deep) { try { const e = JSON.parse(text.slice(m.index, i + 1)); if (isEvent(e)) out.set(e.id, e); } catch (x) { /* that one is lost */ } break; }
+      }
+    }
+    return [...out.values()].sort((x, y) => x.seq - y.seq);
+  }
+  /** What the server does not have of this account, as one text without a name in it, in the storage before anything is taken away. p: its player, or null. */
+  function seal(id, p, more) {
+    const old = readJSON(SEAL + id), events = new Map(); const secs = Object.assign({}, old && old.sections);
+    list(old && old.events).concat(p ? p.box : [], more || []).filter(isEvent).forEach((e) => events.set(e.id, wire(e)));
+    if (p) dirtySections(p).forEach((n) => { secs[n] = { rev: secOf(p, n).r, value: SECTIONS[n].get(p) }; });
+    if (store === null && !events.size && !Object.keys(secs).length) return true;   // else settle() looks what the queue still has, and starts its 14 days
+    const text = JSON.stringify({ at: Date.now(), events: [...events.values()], sections: secs });
+    try { localStorage.setItem(SEAL + id, text); return localStorage.getItem(SEAL + id) === text; } catch (e) { /* no room next to the save itself */ }
+    const file = localStorage.getItem(FILE + id);
+    try { localStorage.removeItem(FILE + id); localStorage.setItem(SEAL + id, text); return true; }
+    catch (e) { if (file != null) try { localStorage.setItem(FILE + id, file); } catch (x) { /* it was there a moment ago */ } return false; }
+  }
+  /** Everything of one account off this computer: its save, copies that could not be read, the town's note of it. */
+  function wipe(id) {
+    keysOf(FILE + id).filter((k) => k === FILE + id || k.startsWith(FILE + id + ".")).forEach((k) => localStorage.removeItem(k));
+    const m = readJSON(MIRROR); if (m && m[TAG + id]) { delete m[TAG + id]; try { localStorage.setItem(MIRROR, JSON.stringify(m)); } catch (e) { localStorage.removeItem(MIRROR); } }
+  }
+  const unread = (id) => keysOf(FILE + id + ".corrupt.").flatMap((k) => salvage(localStorage.getItem(k)));
+  /** Saves of accounts that are not signed in (a page that died while signing out, a sign-in that ran out): seal and wipe. */
+  function sweep(keep) {
+    accountsHere().filter((id) => id !== keep && id !== S.account).forEach((id) => {
+      const raw = localStorage.getItem(FILE + id), d = readJSON(FILE + id); let p = null;
+      try { p = S.normPlayer(d.players.find((x) => x.id === TAG + id)); if (p.id !== TAG + id) p = null; } catch (e) { p = null; }
+      const live = copy(pick(S.settings, PREFS)); if (d) Object.assign(S.settings, pick(d.settings, PREFS));   // its own sound settings, not those of now
+      const kept = seal(id, p, unread(id).concat(p ? [] : salvage(raw))); Object.assign(S.settings, live);
+      if (kept) wipe(id);
+    });
+  }
+  /** Sealed texts go into the queue's own store, under their account. */
+  async function settle() {
+    const q = await getStore(); if (!q) return;
+    try {
+      for (const k of keysOf(SEAL)) {
+        const id = k.slice(SEAL.length), text = localStorage.getItem(k), d = readJSON(k); if (!d) { localStorage.removeItem(k); continue; }
+        const rows = await q.all(id), have = new Set(rows.map((r) => r.id)); let n = rows.reduce((x, r) => Math.max(x, r.n), 0);
+        await q.put(list(d.events).filter((e) => isEvent(e) && !have.has(e.id)).map((e) => Object.assign({ a: id, n: ++n }, wire(e))));
+        if (rows.length || list(d.events).length || Object.keys(obj(d.sections)).length) await q.seal({ a: id, at: d.at, sections: obj(d.sections) });
+        if (localStorage.getItem(k) === text) localStorage.removeItem(k);
+      }
+      /* 14 days (INTERFACE.md, "wrong_account"): then what says something about a child goes: answers, plays, choices. Coins,
+         purchases and finds are numbers under a random id; they stay, so that no holiday costs a child anything. */
+      for (const s of await q.seals()) {
+        if (s.a === S.account || Date.now() - s.at < SEALED_DAYS * DAY) continue;
+        await q.del(s.a, (await q.all(s.a)).filter((r) => !MONEY.includes(r.type)).map((r) => r.id)); await q.unseal(s.a);
+      }
+    } catch (e) { store = undefined; }     // they stay where they are
+  }
+  /** See SD.save.signOut. The part up to the guests' file runs at once when nothing is to be sent. */
+  C.signOut = function (o) {
+    const id = S.account; later = null;
+    if (!id) { sweep(signedIn()); return settle(); }
+    const bye = () => {
+      if (S.account !== id) return; const p = me();
+      S.flush(); const kept = seal(id, p, unread(id)); S.use(null, true);
+      if (kept) wipe(id);                    // no room at all: its file stays, nobody else is shown it, and sweep() tries again
+      blocked = ""; offline = false; fails = 0; waitingN = sections = active = 0; limit = MAX_EVENTS; apart = false; Net.id = Net.csrf = ""; show();
+    };
+    if (o && o.send === false) { bye(); return settle(); }
+    return (async () => {
+      const end = nowS() + 8, p = me();
+      if (p && !blocked) { add(p, "session", { kind: "end", secs: Math.min(600, Math.round(active)) }); active = 0; }
+      while (S.account === id && !blocked && nowS() < end) {
+        const g = readGap(); if (!over(g)) { if (g.w > 8) break; await SD.U.sleep(250); continue; }
+        const x = await run({ quiet: true }, 3000);
+        if (x === "failed" || x === "gone" || x === "idle") break;
+        if (x === "sent" && me() && !me().box.length && !dirtySections(me()).length) break;
+      }
+    })().catch(() => {}).then(bye).then(settle);
+  };
+  const signedIn = () => { const m = obj(readJSON(MARK)); return m.id && !m.out ? m.id : ""; };
+
+  /* ---------- Signing in ---------- */
+  /** Before F-19 a signed-in player was kept among the guests, and the server was told nothing. Its coins and things become events now, each once. */
+  function adopt(old, id) {
+    const p = S.normPlayer(Object.assign({}, old, { box: [], cloud: {} })), prize = list(SD.Ach && SD.Ach.GROUPS).map((g) => g.reward && g.reward.key);
+    const paid = (item) => { const x = list(old.bought).find((y) => y.i === item); return x ? x.p : 0; }, items = p.owned.filter((x) => !prize.includes(x));
+    let i = 0; for (let left = p.coins + items.reduce((n, x) => n + paid(x), 0); left > 0; left -= 500) add(p, "coins", { amount: Math.min(500, left), reason: "bonus", place: "town" }, onceId(id, "adopt|" + i++));
+    items.forEach((item) => add(p, "purchase", { item, price: paid(item) }, onceId(id, "adopt|" + item)));
+    before(p); p.cloud.gap = Object.keys(p.stats.daily);
+    return p;
+  }
+  /** Take such players out of the guests' file, its changes and its spare copy. Returns {account: player}. */
+  function takeOver() {
+    const out = {}, is = (id) => String(id).startsWith(TAG); if (S.account) return out;
+    S.players.filter((p) => is(p.id)).forEach((p) => { out[p.id.slice(TAG.length)] = copy(p); });
+    if (!Object.keys(out).length) return out;
+    for (const [id, p] of Object.entries(out)) { out[id] = adopt(p, id); if (!seal(id, out[id])) return {}; }   // safe before it leaves
+    S.players = S.players.filter((p) => !is(p.id));
+    P.known.forEach((l) => l.forEach((e) => { const c = JSON.parse(e.c); Object.keys(c.p || {}).filter(is).forEach((k) => { delete c.p[k]; }); e.c = JSON.stringify(c); }));
+    S.settings.teacherAlerts = list(S.settings.teacherAlerts).filter((a) => !is(a.playerId));
+    S.flush();
+    try {
+      const BAK = "snowDay.v1.bak", b = localStorage.getItem(BAK), i = b ? b.indexOf("|") : -1;
+      if (i > 0 && b.includes(TAG)) { const d = JSON.parse(b.slice(i + 1)); d.players = d.players.filter((p) => !is(p.id)); d.d = []; localStorage.setItem(BAK, b.slice(0, i + 1) + JSON.stringify(d)); }
+    } catch (e) { /* the spare copy is made new tomorrow */ }
+    return out;
+  }
+  let later = null, signing = null;
+  /** SD.save.signIn. Asked again for the open account (every few minutes) it only takes the new proof. */
+  C.signIn = async function (who) {
+    const id = who && who.user && who.user.id; if (!id || !/^[A-Za-z0-9_-]{1,64}$/.test(id) || who.user.needs_code) return;
+    while (signing) await signing.catch(() => {});
+    if (who.csrf) Net.csrf = who.csrf;
+    if (S.account === id && Net.id === id) { if (blocked) { blocked = ""; dueAt = 0; } if (me()) return; }
+    return (signing = open(id, who).finally(() => { signing = null; }));
+  };
+  async function open(id, who) {
+    if (S.account && S.account !== id) await C.signOut({ send: false });
+    // A guest who is in the middle of playing is not thrown out: the account opens when the title is there again.
+    if (!S.account && S.player && SD.App && SD.App.mode !== "title") {
+      later = () => { if (S.player) return; later = null; C.signIn(who).then(() => { try { SD.UI.renderTitle(SD.App.enterHub); if (SD.AccountUI) SD.AccountUI.title(); } catch (e) { /* no title */ } }, () => {}); };
+      return;
+    }
+    later = null; Net.id = id; Net.csrf = who.csrf || "";
+    const old = S.account ? {} : takeOver();
+    sweep(id); await settle();
+    if (S.account !== id && !S.use(id)) return;
+    blocked = ""; offline = false; fails = 0; dueAt = 0; polled = -1e9; limit = MAX_EVENTS; apart = false;
+    const q = await getStore(); let kept = null, rows = [];
+    try { if (q) { kept = await q.sealed(id); rows = (await q.all(id)).sort((x, y) => x.n - y.n); } else { const d = readJSON(SEAL + id); if (d) { kept = d; rows = list(d.events); } } } catch (e) { store = undefined; }
+    let p = me(); const made = !p;
+    if (!p) {
+      let srv = null; try { srv = await Net.send("GET", "/me/save", undefined, 8000); } catch (e) { /* then it is asked with the first sync */ }
+      if (S.account !== id) return;
+      p = me();                              // another tab may have been first
+      const look = srv && srv.account === id && obj(obj(srv.sections).look), left = obj(obj(kept && kept.sections).look).value;
+      if (!p && (old[id] || left || (look && look.rev > 0))) {
+        p = S.normPlayer(Object.assign({}, old[id], left && { look: left }, { id: TAG + id, name: who.user.display_name || "Player", box: [], cloud: old[id] ? Object.assign({}, old[id].cloud, { sec: {} }) : {} }));
+        S.players.push(p);
+      }
+      if (p && look) { apply(p, srv, waitingNow(id, rows, []), []); Object.keys(SECTIONS).forEach((n) => { if (srv.sections[n]) takeSection(p, n, srv.sections[n]); }); }
+      else if (p && rows.length && !old[id]) p.coins = Math.max(p.coins, sum(rows));
+    }
+    if (p) {
+      // Choices that could not be sent at the last sign-out: with the revision they were made on. If the server has moved on since, its copy wins.
+      if (made) Object.entries(obj(kept && kept.sections)).forEach(([n, s]) => { if (!SECTIONS[n] || !s || (secOf(p, n).r > 0 && secOf(p, n).r !== s.rev)) return; try { SECTIONS[n].set(p, s.value); secOf(p, n).r = s.rev; secOf(p, n).h = ""; } catch (e) { /* the server's stays */ } });
+      const lost = unread(id); if (lost.length) { const have = new Set(p.box.concat(rows).map((e) => e.id)); p.box = p.box.concat(lost.filter((e) => !have.has(e.id))); }
+      if (!q) { const have = new Set(p.box.map((e) => e.id)); p.box = p.box.concat(rows.filter((e) => !have.has(e.id))); }
+      if (S.flush()) { keysOf(FILE + id + ".corrupt.").forEach((k) => localStorage.removeItem(k)); if (q) await q.unseal(id).catch(() => {}); else localStorage.removeItem(SEAL + id); }
+      count(p, rows);
+    }
+    try { SD.A.musicVolume(S.settings.musicVolume); SD.A.sfxVolume(S.settings.sfxVolume); } catch (e) { /* no sound yet */ }
+    try { if (navigator.storage && navigator.storage.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); } catch (e) { /* asks nobody; Firefox would ask the child */ }
+    show();
+  }
+
+  setInterval(tick, 1000);
+  window.addEventListener("online", wake);
+  window.addEventListener("pagehide", () => { S.sync(); leaving(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); else if (S.account && !running) { const p = me(); if (p && p.box.length) dueAt = 0; } });
+  Object.assign(C, { cycle, gather, sweep, settle, seal, salvage, tick, onceId, parts: { nextBatch, apply, fresh, SECTIONS, sum } });
+  SD.Sync = C;
+})(window.SD);
