@@ -409,6 +409,8 @@ def press():
         b.ev("SD.Whiteboard.open();0"); time.sleep(0.4); b.shot("tap-to-hear.png"); hear(b); time.sleep(0.8); check(b.ev("document.querySelector('.ws-tap').hidden"), "the prompt stays"); answer(b, True, "touch"); need(b, "window.__res&&__res.correct===1", 6, "the answer after hearing")
         # print size, and a sign that there is more to read
         size = "parseFloat(getComputedStyle($i('wsTitle')).fontSize)"; q = "__made('What is 7 + 5?',['11','12','13'])"
+        # shown as grade 4, like the question: the card's words are bigger for a child shown as grade 1 or 2 (L-06), the workspace's are not yet
+        b.ev("SD.save.player.grade=4;0")
         print_size(b, "normal"); card(b, q); b.ev("SD.Whiteboard.open();0"); time.sleep(0.2); one = b.ev(size); check(one >= b.ev("parseFloat(getComputedStyle($i('qTitle')).fontSize)") * 0.95, "the question is smaller than on the card"); print_size(b, "xlarge"); card(b, q); b.ev("SD.Whiteboard.open();0"); time.sleep(0.2); check(b.ev(size) > one * 1.25, "extra-large print does not enlarge the question"); print_size(b, "normal")
         b.fit(390, 844); card(b, LONG); b.ev("SD.Whiteboard.open();0"); time.sleep(0.3); check(b.ev("__see('.ws-more')==='ok'"), "nothing says there is more to read"); b.shot("more.png"); b.ev("document.querySelector('.ws-pic').scrollTo(0,9999);0"); time.sleep(0.2); check(b.ev("document.querySelector('.ws-more').hidden"), "the sign stays at the end")
         # upright: answers and number keys together on a tablet, a clear way back on a small phone

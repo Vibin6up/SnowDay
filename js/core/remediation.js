@@ -1,15 +1,20 @@
 /* Snow Day core: Calm Post-Game Remediation & Teacher Alert System (SD.Remediation).
-   Tracks per-skill consecutive misses on SD.save.player.skillStreaks, queues a calm
-   standard-aligned refresher mini-lesson after 5 consecutive misses on a skill,
-   notifies Teacher Alerts (kept on this device; nothing is sent anywhere), and guides the student through
-   a gentle worked visual example + 1 no-pressure practice problem on return to the Village. */
+   Keeps the last 4 answers of every skill. 3 misses among them and a short refresher lesson waits for the child: a
+   worked visual example + 1 no-pressure practice problem, on return to the Village, one lesson at a time.
+   Teacher Alerts are notified (kept on this device; nothing is sent anywhere).
+   What the child sees and hears names no level, no code and no reason (D60, L-06; tools/test_level_hidden.py). */
 (function (SD) {
   "use strict";
 
-  const MISS_THRESHOLD = 5;
-  let pendingSkillId = null;
-  let pendingGrade = 3;
-  let pendingAlertId = null;
+  const LAST = 4, MISSES = 3;          // the refresher waits after MISSES misses among the LAST tries on a skill
+  /* player.skillStreaks[skill] is one number: NEW + a bit for each of the last 4 tries (1 = missed, the latest lowest)
+     + WAITS while its lesson stands in line behind the one in player.pendingRemediation. Numbers below NEW come from
+     older saves, which counted the misses in a row. */
+  const NEW = 1 << LAST, WAITS = NEW << 1, TRIES = NEW - 1;
+  const history = (n) => { n = Math.floor(+n || 0); return n >= NEW ? n : NEW | ((1 << Math.min(LAST, Math.max(0, n))) - 1); };
+  const missesIn = (n) => { let c = 0; for (let b = n & TRIES; b; b >>= 1) c += b & 1; return c; };
+  const INTRO = "Let’s take a quick peek at this together!";
+  let notNow = null;      // the player who said "Not now": asked again once more questions have been answered
 
   const esc = (s) => (SD.U && SD.U.esc)
     ? SD.U.esc(s)
@@ -81,7 +86,7 @@
     if (settings.notifyRemediation === false) return null;
     const st = standardFor(skillId, grade), stdLabel = st.label;
     const studentName = (p && p.name) || "Student";
-    const message = `${studentName} missed ${MISS_THRESHOLD} questions of ${name} in a row and triggered a refresher lesson for additional practice.${standardSentence(st)}`;
+    const message = `${studentName} missed ${MISSES} of the last ${LAST} questions of ${name} and triggered a refresher lesson for additional practice.${standardSentence(st)}`;
 
     const alertObj = {
       id: (SD.U && SD.U.uid) ? SD.U.uid() : ("rem_" + Date.now()),
@@ -134,63 +139,59 @@
     }
   }
 
-  function syncPendingFromPlayer(p) {
-    if (pendingSkillId) return;
-    if (p && p.pendingRemediation && p.pendingRemediation.skillId) {
-      pendingSkillId = p.pendingRemediation.skillId;
-      pendingGrade = p.pendingRemediation.grade || p.grade || 3;
-      pendingAlertId = p.pendingRemediation.alertId || null;
-    }
-  }
-
-  function clearPending(p) {
-    pendingSkillId = null;
-    pendingAlertId = null;
-    const pl = activePlayer(p);
-    if (pl && pl.pendingRemediation) {
-      delete pl.pendingRemediation;
-      if (SD.save && typeof SD.save.persist === "function") {
-        try { SD.save.persist(); } catch (e) {}
-      }
-    }
-  }
-
-  /**
-   * Track consecutive misses per skillId on SD.save.player.
-   * Any right answer resets p.skillStreaks[skillId] = 0.
-   * Five misses in a row queues a post-game refresher lesson + emits a Teacher Alert.
-   */
-  function recordAnswer(skillId, correct, q) {
-    const p = activePlayer();
-    if (!p || !skillId) return;
-    if (!p.skillStreaks || typeof p.skillStreaks !== "object" || Array.isArray(p.skillStreaks)) {
-      p.skillStreaks = {};
-    }
-
-    if (correct) {
-      p.skillStreaks[skillId] = 0;
-    } else {
-      p.skillStreaks[skillId] = (Number(p.skillStreaks[skillId]) || 0) + 1;
-      if (p.skillStreaks[skillId] >= MISS_THRESHOLD) {
-        const info = skillInfo(skillId);
-        const grade = (q && q.grade) || p.grade || 3;
-        const standard = (q && q.standard) || standardFor(skillId, grade).code;
-        pendingSkillId = skillId;
-        pendingGrade = grade;
-        p.skillStreaks[skillId] = 0;
-        pendingAlertId = emitTeacherAlert(p, skillId, info.name, grade);
-        p.pendingRemediation = {
-          skillId,
-          grade,
-          standard,
-          alertId: pendingAlertId
-        };
-      }
-    }
-
+  function persist() {
     if (SD.save && typeof SD.save.persist === "function") {
       try { SD.save.persist(); } catch (e) {}
     }
+  }
+  const streaksOf = (p) => (p.skillStreaks && typeof p.skillStreaks === "object" && !Array.isArray(p.skillStreaks) ? p.skillStreaks : (p.skillStreaks = {}));
+
+  /** The lesson to show next: { skillId, alertId }, or null. The next one in line moves up when there is none. */
+  function pendingOf(p) {
+    if (!p) return null;
+    if (p.pendingRemediation && p.pendingRemediation.skillId) return p.pendingRemediation;
+    const s = streaksOf(p), id = Object.keys(s).find((k) => s[k] & WAITS);
+    if (!id) return null;
+    s[id] = NEW;
+    return (p.pendingRemediation = { skillId: id, alertId: null });
+  }
+  /** This lesson is done with (seen, or not wanted any more). The skill starts from nothing. */
+  function drop(p) {
+    if (!p || !p.pendingRemediation) return;
+    streaksOf(p)[p.pendingRemediation.skillId] = NEW;
+    delete p.pendingRemediation;
+    persist();
+  }
+  /** Forget every waiting lesson. */
+  function clearPending(p) {
+    const pl = activePlayer(p); if (!pl) return;
+    const s = streaksOf(pl); Object.keys(s).forEach((k) => { if (s[k] & WAITS) s[k] = NEW; });
+    drop(pl);
+  }
+
+  /** Note one answer (first try) of the active player; the third miss among the last four puts the lesson in line. */
+  function recordAnswer(skillId, correct, q) {
+    const p = activePlayer();
+    if (!p || !skillId) return;
+    notNow = null;
+    const s = streaksOf(p), was = history(s[skillId]), head = p.pendingRemediation;
+    let now = NEW | (was & WAITS) | ((was << 1 | (correct ? 0 : 1)) & TRIES);
+    const waiting = !!(was & WAITS) || !!head && head.skillId === skillId;
+    if (!correct && !waiting && missesIn(now) >= MISSES) {
+      const alertId = emitTeacherAlert(p, skillId, skillInfo(skillId).name, (q && q.grade) || p.grade || 3);
+      // the level is not kept here (D73): the lesson asks SD.Q for it when it opens
+      if (head && head.skillId) { now = NEW | WAITS; delete s[skillId]; }      // written again below, as the last in line
+      else { now = NEW; p.pendingRemediation = { skillId, alertId }; }
+    }
+    s[skillId] = now;
+    persist();
+  }
+
+  /** The level this child gets this skill's questions at, now. */
+  function levelOf(skillId) {
+    const Q = SD.Q, sk = Q && Q.byId && Q.byId[skillId], p = activePlayer();
+    const lv = sk && Q.level ? Q.level(sk.subject) : null;
+    return lv && lv !== "K" ? lv : (p && p.grade) || 3;
   }
 
   function buildQuestion(skillId, grade) {
@@ -235,7 +236,7 @@
         '  <div class="remed-head">',
         '    <div class="remed-title-wrap">',
         '      <div class="remed-badges" id="remedBadges"></div>',
-        '      <h2 id="remedTitle">Hey! Looks like this kind of problem was a little tricky — let’s take a quick peek together!</h2>',
+        '      <h2 id="remedTitle">' + INTRO + '</h2>',
         '    </div>',
         '    <button type="button" class="btn white small remed-hear" id="remedHear">🔊 Hear Again</button>',
         '  </div>',
@@ -244,6 +245,7 @@
         '    <div class="remed-practice" id="remedPractice" hidden></div>',
         '  </div>',
         '  <div class="remed-foot" id="remedFoot">',
+        '    <button type="button" class="btn white" id="remedLater">Not now</button>',
         '    <button type="button" class="btn green" id="remedTryBtn">Try One Quick Problem</button>',
         '    <button type="button" class="btn white" id="remedDoneBtn" hidden>Back to Neighborhood</button>',
         '  </div>',
@@ -295,17 +297,16 @@
       if (SD.E) SD.E.paused = true;
 
       const badgesEl = modal.querySelector("#remedBadges");
-      const titleEl = modal.querySelector("#remedTitle");
       const hearBtn = modal.querySelector("#remedHear");
       const conceptEl = modal.querySelector("#remedConcept");
       const practiceEl = modal.querySelector("#remedPractice");
       const scrollEl = modal.querySelector("#remedScroll");
       const tryBtn = modal.querySelector("#remedTryBtn");
       const doneBtn = modal.querySelector("#remedDoneBtn");
+      const laterBtn = modal.querySelector("#remedLater");
 
-      titleEl.textContent = "Hey! Looks like this kind of problem was a little tricky — let’s take a quick peek together!";
       // students never see standard codes or grade levels
-      badgesEl.innerHTML = `<span class="remed-pill skill">${esc(info.name)}</span>`;
+      badgesEl.innerHTML = `<span class="remed-pill skill">${esc(lesson.title || info.name)}</span>`;
 
       conceptEl.innerHTML = renderConceptMarkup(lesson, info);
       conceptEl.classList.remove("is-rehighlighted");
@@ -315,20 +316,22 @@
       tryBtn.disabled = false;
       doneBtn.hidden = true;
       doneBtn.disabled = false;
+      laterBtn.hidden = false;
 
       let settled = false;
       let closeTimer = null;
 
-      const finish = (passed) => {
+      const finish = (later) => {
         if (settled) return;
         settled = true;
         clearTimeout(closeTimer);
         if (SD.A && typeof SD.A.hush === "function") SD.A.hush();
-        clearPending(player);
+        if (later) notNow = player && player.id;
+        else if (player && player.pendingRemediation && player.pendingRemediation.skillId === skillId) drop(player);
         if (SD.Whiteboard && SD.Whiteboard.mode() === "lesson") SD.Whiteboard.setQuestion(null);
         modal.hidden = true;
         if (SD.E) SD.E.paused = wasPaused;
-        resolve(passed !== undefined ? true : true);
+        resolve(true);
       };
 
       const lessonSpeech = [
@@ -344,7 +347,12 @@
 
       doneBtn.onclick = () => {
         if (SD.A && SD.A.sfx && SD.A.sfx.tap) SD.A.sfx.tap();
-        finish(false);
+        finish();
+      };
+
+      laterBtn.onclick = () => {
+        if (SD.A && SD.A.sfx && SD.A.sfx.tap) SD.A.sfx.tap();
+        finish(true);
       };
 
       tryBtn.onclick = () => {
@@ -352,7 +360,7 @@
         if (SD.A && typeof SD.A.hush === "function") SD.A.hush();
         const q = buildQuestion(skillId, grade);
         if (!q) {
-          finish(false);
+          finish();
           return;
         }
         tryBtn.hidden = true;
@@ -395,6 +403,7 @@
           btn.onclick = () => {
             if (answered) return;
             answered = true;
+            laterBtn.hidden = true;
             if (boardBtn) { boardBtn.hidden = true; SD.Whiteboard.setQuestion(null); }
             if (SD.A && typeof SD.A.unlock === "function") SD.A.unlock();
             if (SD.A && typeof SD.A.hush === "function") SD.A.hush();
@@ -420,7 +429,7 @@
               }
               doneBtn.hidden = false;
               clearTimeout(closeTimer);
-              closeTimer = setTimeout(() => finish(true), 1700);
+              closeTimer = setTimeout(() => finish(), 1700);
             } else {
               btn.classList.add("wrong");
               const allBtns = Array.from(ansBox.querySelectorAll("button"));
@@ -466,12 +475,7 @@
       }
       modal.hidden = false;
       if (scrollEl) scrollEl.scrollTop = 0;
-      speakClip(
-        "narrator:remed_intro",
-        "narrator",
-        "It looks like you might not be too sure about this kind of problem — let's take a look real quick together!",
-        true
-      );
+      if (SD.A && typeof SD.A.say === "function") SD.A.say(INTRO);
     });
   }
 
@@ -481,29 +485,27 @@
    */
   function maybeShow(player) {
     const p = activePlayer(player);
-    syncPendingFromPlayer(p);
-    if (!pendingSkillId) return Promise.resolve(false);
-    // the teacher switched this skill off since the misses: drop the refresher (the teacher alert stays)
-    // so does a child whose questions in this subject are pictures now: these lessons have to be read
-    const sk = SD.Q && SD.Q.byId && SD.Q.byId[pendingSkillId];
-    if (SD.Q && SD.Q.isOn && (!SD.Q.isOn({ id: pendingSkillId }) || sk && SD.Q.level(sk.subject) === "K")) { clearPending(p); return Promise.resolve(false); }
-    const skillId = pendingSkillId;
-    const grade = pendingGrade || (p && p.grade) || 3;
-    const alertId = pendingAlertId;
-    return openModal(skillId, grade, alertId, p);
+    if (p && notNow === p.id) return Promise.resolve(false);
+    for (let next; (next = pendingOf(p));) {
+      // the teacher switched this skill off since the misses: drop the refresher (the teacher alert stays)
+      // so does a child whose questions in this subject are pictures now: these lessons have to be read
+      const id = next.skillId, sk = SD.Q && SD.Q.byId && SD.Q.byId[id];
+      if (SD.Q && SD.Q.isOn && (!SD.Q.isOn({ id }) || sk && SD.Q.level(sk.subject) === "K")) { drop(p); continue; }
+      return openModal(id, levelOf(id), next.alertId || null, p);
+    }
+    return Promise.resolve(false);
   }
 
   SD.Remediation = {
-    MISS_THRESHOLD,
+    LAST, MISSES,
     recordAnswer,
     maybeShow,
-    hasPending: (p) => { syncPendingFromPlayer(activePlayer(p)); return !!pendingSkillId; },
+    hasPending: (p) => !!pendingOf(activePlayer(p)),
     clearPending,
     standardFor,
     alertView,
     openLesson: (skillId, grade) => {
-      const p = activePlayer();
-      return openModal(skillId, grade || (p && p.grade) || 3, null, p);
+      return openModal(skillId, grade || levelOf(skillId), null, activePlayer());
     }
   };
 })(window.SD = window.SD || {});
