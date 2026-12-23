@@ -1,0 +1,4045 @@
+{
+"rates": {
+"audioFinish": 3,
+"finishShare": 0.5,
+"first": 2,
+"games": {
+"bakery": {
+"finish": 5,
+"minSecs": 100,
+"pickupCap": 3,
+"pickups": {
+"cookie": {
+"pay": 1,
+"per": 2,
+"up": true
+}
+},
+"questions": 5,
+"quickSecs": 5
+},
+"cocoa": {
+"finish": 2,
+"pickupCap": 3,
+"pickups": {
+"perfect": {
+"pay": 1,
+"per": 1
+},
+"vip": {
+"pay": 1,
+"per": 1
+}
+},
+"questions": 8
+},
+"delivery": {
+"finish": 3,
+"pickupCap": 3,
+"pickups": {
+"parcel": {
+"pay": 1,
+"per": 4
+}
+},
+"questions": 5
+},
+"fishing": {
+"finish": 2,
+"pickupCap": 3,
+"pickups": {
+"treasure": {
+"pay": 3,
+"per": 1
+},
+"trout": {
+"pay": 2,
+"per": 1
+}
+},
+"questions": 6
+},
+"skating": {
+"finish": 1,
+"pickupCap": 2,
+"pickups": {
+"star": {
+"pay": 1,
+"per": 3
+}
+},
+"questions": 6
+},
+"sled": {
+"finish": {
+"bunny": 2,
+"peak": 4,
+"pine": 3
+},
+"pickupCap": 3,
+"pickups": {
+"flake": {
+"pay": 1,
+"per": 20
+}
+},
+"questions": 5,
+"variant": "bunny"
+},
+"snowball": {
+"finish": 8,
+"minSecs": 100,
+"minSecsPer": {
+"asked": 9,
+"right": 20
+},
+"pickupCap": 3,
+"pickups": {
+"decoy": {
+"pay": 1,
+"per": 2
+},
+"hit": {
+"pay": 1,
+"per": 10
+}
+},
+"questions": 5
+},
+"snowman": {
+"finish": 3,
+"minSecs": 75,
+"pickupCap": 3,
+"pickups": {
+"allPicks": {
+"pay": 1,
+"per": 1
+},
+"theme": {
+"pay": 2,
+"per": 1
+}
+},
+"questions": 4,
+"quickSecs": 5
+},
+"studio": {
+"daily": {
+"jingle": {
+"minSecs": 50,
+"pay": 4
+}
+},
+"finish": 0,
+"minSecs": 55,
+"pickupCap": 0,
+"pickups": {},
+"questions": 3,
+"quickSecs": 5
+}
+},
+"quickRight": 0.75,
+"retry": 1
+},
+"got": [
+{
+"confirmText": "",
+"daily": 4,
+"diskCoins": 4,
+"done": true,
+"fin": {
+"args": {
+"asked": 3,
+"audio": false,
+"first": 2,
+"honest": 3,
+"pickups": {},
+"retry": 0,
+"secs": 14.619,
+"total": 3
+},
+"noTime": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 4
+},
+"res": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": false,
+"total": 4
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "studio",
+"hud": {},
+"log": {
+"coins": 4,
+"maxStars": 3,
+"quit": false,
+"right": 2,
+"secs": 15,
+"stars": 2,
+"total": 3
+},
+"memCoins": 4,
+"nLogs": 1,
+"opt": {
+"compose": 0.6,
+"grade": 1,
+"kind": "x-flush-lastslow",
+"read": 0.3,
+"seq": [
+1,
+0,
+1
+],
+"thinks": [
+1,
+1,
+5.2
+]
+},
+"payTimes": [
+4.3,
+12
+],
+"pays": [
+"2",
+"2"
+],
+"pill": null,
+"rec": 3,
+"recLog": [
+1,
+0,
+1
+],
+"res": {
+"chip": "4",
+"coinsText": "+4\u00a0coins",
+"head": "Porch Jingle Saved!",
+"lines": [
+"Quiz warm-up: 2 of 3 right",
+"Porch Jingle saved (8 steps \u00b7 112 BPM \u00b7 Celesta Bells)!",
+"Unlocked 4 of 5 studio instruments!"
+],
+"stars": "2 of 3 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 15,
+"secsAll": 21.2,
+"seen": [
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "2",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 4.3,
+"wallet": 2
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "2",
+"feed": "",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 6.4,
+"wallet": 2
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "4",
+"feed": "Yes!",
+"k": 3,
+"ok": 1,
+"paidNow": 2,
+"since": 5.2,
+"t": 12,
+"wallet": 4
+}
+],
+"wallet": 4
+},
+{
+"confirmText": "",
+"daily": 2,
+"diskCoins": 6,
+"done": true,
+"fin": {
+"args": {
+"asked": 3,
+"audio": false,
+"first": 1,
+"honest": 3,
+"pickups": {},
+"retry": 0,
+"secs": 13.86,
+"total": 3
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": false,
+"total": 2
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "studio",
+"hud": {},
+"log": {
+"coins": 2,
+"maxStars": 3,
+"quit": false,
+"right": 1,
+"secs": 14,
+"stars": 1,
+"total": 3
+},
+"memCoins": 6,
+"nLogs": 1,
+"opt": {
+"compose": 0.6,
+"grade": 1,
+"kind": "x-flush-lastslow",
+"read": 0.3,
+"seq": [
+0,
+1,
+0
+],
+"thinks": [
+1,
+1,
+5.2
+]
+},
+"payTimes": [
+65.8
+],
+"pays": [
+"2"
+],
+"pill": null,
+"rec": 3,
+"recLog": [
+0,
+1,
+0
+],
+"res": {
+"chip": "6",
+"coinsText": "+2\u00a0coins",
+"head": "Porch Jingle Saved!",
+"lines": [
+"Quiz warm-up: 1 of 3 right",
+"Porch Jingle saved (8 steps \u00b7 112 BPM \u00b7 Celesta Bells)!",
+"Unlocked 3 of 5 studio instruments!"
+],
+"stars": "1 of 3 stars"
+},
+"resultsShown": 1,
+"right": 1,
+"secs": 14.3,
+"secsAll": 20.4,
+"seen": [
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "4",
+"feed": "",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 58.1,
+"wallet": 0
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "4",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 59.5,
+"wallet": 0
+},
+{
+"banner": "1/3 right! +30s studio time & new voices!\n  \u270f\ufe0f Board",
+"chip": "6",
+"feed": "Not quite.The long hand points to 6, so it is half",
+"k": 3,
+"ok": 0,
+"paidNow": 2,
+"since": 5.2,
+"t": 65.8,
+"wallet": 2
+}
+],
+"wallet": 2
+},
+{
+"confirmText": "",
+"daily": 0,
+"diskCoins": 6,
+"done": true,
+"fin": {
+"args": {
+"asked": 3,
+"audio": false,
+"first": 2,
+"honest": 3,
+"pickups": {},
+"retry": 0,
+"secs": 10.428,
+"total": 3
+},
+"noTime": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 4
+},
+"res": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": false,
+"total": 4
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "studio",
+"hud": {},
+"log": {
+"coins": 0,
+"maxStars": 3,
+"quit": false,
+"right": 2,
+"secs": 10,
+"stars": 2,
+"total": 3
+},
+"memCoins": 6,
+"nLogs": 1,
+"opt": {
+"compose": 0.6,
+"grade": 1,
+"kind": "x-fast",
+"read": 0.3,
+"seq": [
+0,
+1,
+1
+],
+"thinks": [
+1,
+1,
+1
+]
+},
+"payTimes": [],
+"pays": [],
+"pill": null,
+"rec": 3,
+"recLog": [
+0,
+1,
+1
+],
+"res": {
+"chip": "6",
+"coinsText": "",
+"head": "Porch Jingle Saved!",
+"lines": [
+"Quiz warm-up: 2 of 3 right",
+"Porch Jingle saved (8 steps \u00b7 112 BPM \u00b7 Celesta Bells)!",
+"Unlocked 4 of 5 studio instruments!"
+],
+"stars": "2 of 3 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 10.9,
+"secsAll": 17,
+"seen": [
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "6",
+"feed": "",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 86.9,
+"wallet": 0
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "6",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 88.3,
+"wallet": 0
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "6",
+"feed": "Yes!",
+"k": 3,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 90.4,
+"wallet": 0
+}
+],
+"wallet": 0
+},
+{
+"confirmText": "You keep the coins you\u2019ve already earned.",
+"daily": 2,
+"diskCoins": 8,
+"done": true,
+"fin": null,
+"finishCalls": 1,
+"forced": false,
+"game": "studio",
+"hud": {},
+"log": {
+"coins": 2,
+"maxStars": 3,
+"quit": true,
+"right": 1,
+"secs": 2,
+"stars": 0,
+"total": 1
+},
+"memCoins": 8,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-leave1",
+"quitAt": 1,
+"read": 0.3,
+"seq": [
+1,
+0,
+0
+],
+"thinks": [
+1,
+1,
+1
+]
+},
+"payTimes": [
+123
+],
+"pays": [
+"2"
+],
+"pill": null,
+"rec": 1,
+"recLog": [
+1
+],
+"res": null,
+"resultsShown": 0,
+"right": 1,
+"secs": 4.4,
+"secsAll": 4.4,
+"seen": [
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "8",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 123,
+"wallet": 2
+}
+],
+"wallet": 2
+},
+{
+"confirmText": "You keep the coins you\u2019ve already earned.",
+"daily": 4,
+"diskCoins": 12,
+"done": true,
+"fin": null,
+"finishCalls": 1,
+"forced": false,
+"game": "studio",
+"hud": {},
+"log": {
+"coins": 4,
+"maxStars": 3,
+"quit": true,
+"right": 2,
+"secs": 6,
+"stars": 0,
+"total": 3
+},
+"memCoins": 12,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-leave2",
+"quitAt": 3,
+"read": 0.3,
+"seq": [
+1,
+1,
+0
+],
+"thinks": [
+1,
+1,
+1
+]
+},
+"payTimes": [
+156.6,
+158.7
+],
+"pays": [
+"2",
+"2"
+],
+"pill": null,
+"rec": 3,
+"recLog": [
+1,
+1,
+0
+],
+"res": null,
+"resultsShown": 0,
+"right": 2,
+"secs": 8.6,
+"secsAll": 8.6,
+"seen": [
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "10",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 156.6,
+"wallet": 2
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "12",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 158.7,
+"wallet": 4
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "12",
+"feed": "Not quite.\u201cgum\u201d and \u201cjam\u201d both end with the \u201cm\u201d so",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 160.9,
+"wallet": 4
+}
+],
+"wallet": 4
+},
+{
+"confirmText": "",
+"daily": 6,
+"diskCoins": 18,
+"done": true,
+"fin": {
+"args": {
+"asked": 3,
+"audio": false,
+"first": 1,
+"honest": 3,
+"pickups": {},
+"retry": 0,
+"secs": 64.251,
+"total": 3
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "studio",
+"hud": {},
+"log": {
+"coins": 6,
+"daily": "jingle",
+"maxStars": 3,
+"quit": false,
+"right": 1,
+"secs": 64,
+"stars": 1,
+"total": 3
+},
+"memCoins": 18,
+"nLogs": 1,
+"opt": {
+"compose": 51,
+"grade": 1,
+"kind": "x-wait-jingle",
+"read": 0.3,
+"seq": [
+0,
+1,
+0
+],
+"thinks": [
+1,
+1,
+5.2
+]
+},
+"payTimes": [
+198.9,
+253.6
+],
+"pays": [
+"2",
+"4x"
+],
+"pill": null,
+"rec": 3,
+"recLog": [
+0,
+1,
+0
+],
+"res": {
+"chip": "18",
+"coinsText": "+6\u00a0coins",
+"head": "Porch Jingle Saved!",
+"lines": [
+"Quiz warm-up: 1 of 3 right",
+"Porch Jingle saved (8 steps \u00b7 112 BPM \u00b7 Celesta Bells)!",
+"Unlocked 3 of 5 studio instruments!",
+"New jingle of the day: +4!"
+],
+"stars": "1 of 3 stars"
+},
+"resultsShown": 1,
+"right": 1,
+"secs": 64.7,
+"secsAll": 70.8,
+"seen": [
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "12",
+"feed": "",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 191.2,
+"wallet": 0
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "12",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 192.6,
+"wallet": 0
+},
+{
+"banner": "1/3 right! +30s studio time & new voices!\n  \u270f\ufe0f Board",
+"chip": "14",
+"feed": "Not quite.The short hand points to 1 and the long ",
+"k": 3,
+"ok": 0,
+"paidNow": 2,
+"since": 5.2,
+"t": 198.9,
+"wallet": 2
+}
+],
+"wallet": 6
+},
+{
+"confirmText": "",
+"daily": 4,
+"diskCoins": 22,
+"done": true,
+"fin": {
+"args": {
+"asked": 3,
+"audio": false,
+"first": 0,
+"honest": 3,
+"pickups": {},
+"retry": 0,
+"secs": 67.683,
+"total": 3
+},
+"noTime": {
+"answers": 0,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 0
+},
+"res": {
+"answers": 0,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 0
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "studio",
+"hud": {},
+"log": {
+"coins": 4,
+"daily": "jingle",
+"maxStars": 3,
+"quit": false,
+"right": 0,
+"secs": 68,
+"stars": 1,
+"total": 3
+},
+"memCoins": 22,
+"nLogs": 1,
+"opt": {
+"compose": 51,
+"grade": 1,
+"kind": "x-wait-jingle-none-right-2calm",
+"read": 0.3,
+"seq": [
+0,
+0,
+0
+],
+"thinks": [
+1,
+5.2,
+5.2
+]
+},
+"payTimes": [
+344.2
+],
+"pays": [
+"4x"
+],
+"pill": null,
+"rec": 3,
+"recLog": [
+0,
+0,
+0
+],
+"res": {
+"chip": "22",
+"coinsText": "+4\u00a0coins",
+"head": "Porch Jingle Saved!",
+"lines": [
+"Quiz warm-up: 0 of 3 right",
+"Porch Jingle saved (8 steps \u00b7 112 BPM \u00b7 Celesta Bells)!",
+"Unlocked 1 of 5 studio instruments!",
+"New jingle of the day: +4!"
+],
+"stars": "1 of 3 stars"
+},
+"resultsShown": 1,
+"right": 0,
+"secs": 68.1,
+"secsAll": 74.3,
+"seen": [
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "18",
+"feed": "",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 278.3,
+"wallet": 0
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "18",
+"feed": "",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 5.2,
+"t": 283.9,
+"wallet": 0
+},
+{
+"banner": "You earned 60 seconds to compose your Porch Jingle!\n  \u270f\ufe0f Board",
+"chip": "18",
+"feed": "Not quite.This is the word \u201cmany\u201d. Look at every l",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 5.2,
+"t": 289.5,
+"wallet": 0
+}
+],
+"wallet": 4
+},
+{
+"confirmText": "",
+"daily": 4,
+"diskCoins": 26,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 2,
+"honest": 5,
+"pickups": {
+"cookie": 5
+},
+"retry": 0,
+"secs": 36.465,
+"total": 5
+},
+"noTime": {
+"answers": 4,
+"finish": 5,
+"pickups": 2,
+"played": true,
+"total": 11
+},
+"res": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": false,
+"total": 4
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "bakery",
+"hud": {
+"boxed": 5,
+"coins": 4,
+"right": 2
+},
+"log": {
+"coins": 4,
+"maxStars": 3,
+"quit": false,
+"right": 2,
+"secs": 36,
+"stars": 1,
+"total": 5
+},
+"memCoins": 26,
+"nLogs": 1,
+"opt": {
+"deco": 0.6,
+"grade": 1,
+"kind": "x-flush-lastslow",
+"read": 0.3,
+"seq": [
+0,
+1,
+0,
+1,
+0
+],
+"thinks": [
+1,
+1,
+1,
+1,
+5.2
+]
+},
+"payTimes": [
+396.8
+],
+"pays": [
+"4"
+],
+"pill": [
+"\ud83c\udf6a 2 of 5 Orders Right",
+"\ud83e\ude99 +4 for right orders"
+],
+"rec": 5,
+"recLog": [
+0,
+1,
+0,
+1,
+0
+],
+"res": {
+"chip": "26",
+"coinsText": "+4\u00a0coins",
+"head": "Sweet Baking!",
+"lines": [
+"Cookies baked & boxed: 5 of 5",
+"Orders right: 2 of 5",
+"Every cookie looked delicious!"
+],
+"stars": "1 of 3 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 36.9,
+"secsAll": 43,
+"seen": [
+{
+"banner": "Nice try! You can still frost it and add sprinkles!\n  \u270f\ufe0f Board",
+"chip": "22",
+"feed": "Not quite.\u201cmitt\u201d and \u201cpot\u201d both end with the \u201ct\u201d s",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 369.4,
+"wallet": 0
+},
+{
+"banner": "Order 2 of 5: Starlight Sugar! Solve to bake!\n  \u270f\ufe0f Board",
+"chip": "22",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 374.8,
+"wallet": 0
+},
+{
+"banner": "Nice try! You can still frost it and add sprinkles!\n  \u270f\ufe0f Board",
+"chip": "22",
+"feed": "Not quite.Count the straight sides: 4. A trapezoid",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 381,
+"wallet": 0
+},
+{
+"banner": "Order 4 of 5: Gingerbread Joy! Solve to bake!\n  \u270f\ufe0f Board",
+"chip": "22",
+"feed": "Yes!",
+"k": 4,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 386.4,
+"wallet": 0
+},
+{
+"banner": "Nice try! You can still frost it and add sprinkles!\n  \u270f\ufe0f Board",
+"chip": "26",
+"feed": "Not quite.\u201csock\u201d and \u201csoap\u201d both start with the \u201cs",
+"k": 5,
+"ok": 0,
+"paidNow": 4,
+"since": 5.2,
+"t": 396.8,
+"wallet": 4
+}
+],
+"wallet": 4
+},
+{
+"confirmText": "",
+"daily": 0,
+"diskCoins": 26,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 2,
+"honest": 5,
+"pickups": {
+"cookie": 5
+},
+"retry": 0,
+"secs": 32.274,
+"total": 5
+},
+"noTime": {
+"answers": 4,
+"finish": 5,
+"pickups": 2,
+"played": true,
+"total": 11
+},
+"res": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": false,
+"total": 4
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "bakery",
+"hud": {
+"boxed": 5,
+"coins": 0,
+"right": 2
+},
+"log": {
+"coins": 0,
+"maxStars": 3,
+"quit": false,
+"right": 2,
+"secs": 32,
+"stars": 1,
+"total": 5
+},
+"memCoins": 26,
+"nLogs": 1,
+"opt": {
+"deco": 0.6,
+"grade": 1,
+"kind": "x-fast",
+"read": 0.3,
+"seq": [
+0,
+1,
+0,
+1,
+0
+],
+"thinks": [
+1,
+1,
+1,
+1,
+1
+]
+},
+"payTimes": [],
+"pays": [],
+"pill": [
+"\ud83c\udf6a 2 of 5 Orders Right",
+"\ud83e\ude99 +0 for right orders"
+],
+"rec": 5,
+"recLog": [
+0,
+1,
+0,
+1,
+0
+],
+"res": {
+"chip": "26",
+"coinsText": "",
+"head": "Sweet Baking!",
+"lines": [
+"Cookies baked & boxed: 5 of 5",
+"Orders right: 2 of 5",
+"Every cookie looked delicious!"
+],
+"stars": "1 of 3 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 32.7,
+"secsAll": 38.7,
+"seen": [
+{
+"banner": "Nice try! You can still frost it and add sprinkles!\n  \u270f\ufe0f Board",
+"chip": "26",
+"feed": "Not quite.10 \u2212 7 = 3. Take away 7 and count what i",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 451.3,
+"wallet": 0
+},
+{
+"banner": "Order 2 of 5: Starlight Sugar! Solve to bake!\n  \u270f\ufe0f Board",
+"chip": "26",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 456.7,
+"wallet": 0
+},
+{
+"banner": "Nice try! You can still frost it and add sprinkles!\n  \u270f\ufe0f Board",
+"chip": "26",
+"feed": "Not quite.9 tens is more than 4 tens. So 94 > 49.",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 462.9,
+"wallet": 0
+},
+{
+"banner": "Order 4 of 5: Gingerbread Joy! Solve to bake!\n  \u270f\ufe0f Board",
+"chip": "26",
+"feed": "Yes!",
+"k": 4,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 468.3,
+"wallet": 0
+},
+{
+"banner": "Nice try! You can still frost it and add sprinkles!\n  \u270f\ufe0f Board",
+"chip": "26",
+"feed": "Not quite.\u201cflower\u201d starts with \u201cfl\u201d: f and l blend",
+"k": 5,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 474.4,
+"wallet": 0
+}
+],
+"wallet": 0
+},
+{
+"confirmText": "",
+"daily": 11,
+"diskCoins": 37,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 2,
+"honest": 5,
+"pickups": {
+"cookie": 5
+},
+"retry": 0,
+"secs": 106.689,
+"total": 5
+},
+"noTime": {
+"answers": 4,
+"finish": 5,
+"pickups": 2,
+"played": true,
+"total": 11
+},
+"res": {
+"answers": 4,
+"finish": 5,
+"pickups": 2,
+"played": true,
+"total": 11
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "bakery",
+"hud": {
+"boxed": 5,
+"coins": 0,
+"right": 2
+},
+"log": {
+"coins": 11,
+"maxStars": 3,
+"quit": false,
+"right": 2,
+"secs": 107,
+"stars": 1,
+"total": 5
+},
+"memCoins": 37,
+"nLogs": 1,
+"opt": {
+"deco": 15.5,
+"grade": 1,
+"kind": "x-wait100",
+"read": 0.3,
+"seq": [
+0,
+1,
+0,
+1,
+0
+],
+"thinks": [
+1,
+1,
+1,
+1,
+1
+]
+},
+"payTimes": [
+643.1,
+643.1
+],
+"pays": [
+"4x",
+"7x"
+],
+"pill": [
+"\ud83c\udf6a 2 of 5 Orders Right",
+"\ud83e\ude99 +0 for right orders"
+],
+"rec": 5,
+"recLog": [
+0,
+1,
+0,
+1,
+0
+],
+"res": {
+"chip": "37",
+"coinsText": "+11\u00a0coins",
+"head": "Sweet Baking!",
+"lines": [
+"Cookies baked & boxed: 5 of 5",
+"Orders right: 2 of 5",
+"Every cookie looked delicious!"
+],
+"stars": "1 of 3 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 107.1,
+"secsAll": 113.2,
+"seen": [
+{
+"banner": "Nice try! You can still frost it and add sprinkles!\n  \u270f\ufe0f Board",
+"chip": "26",
+"feed": "Not quite.\u201chome\u201d has a long o: the o says its name",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 538.7,
+"wallet": 0
+},
+{
+"banner": "Order 2 of 5: Starlight Sugar! Solve to bake!\n  \u270f\ufe0f Board",
+"chip": "26",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 559,
+"wallet": 0
+},
+{
+"banner": "Nice try! You can still frost it and add sprinkles!\n  \u270f\ufe0f Board",
+"chip": "26",
+"feed": "Not quite.The long hand points to 6, so it is half",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 580,
+"wallet": 0
+},
+{
+"banner": "Order 4 of 5: Gingerbread Joy! Solve to bake!\n  \u270f\ufe0f Board",
+"chip": "26",
+"feed": "Yes!",
+"k": 4,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 600.3,
+"wallet": 0
+},
+{
+"banner": "Nice try! You can still frost it and add sprinkles!\n  \u270f\ufe0f Board",
+"chip": "26",
+"feed": "Not quite.A trapezoid has 4 sides. Only two of the",
+"k": 5,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 621.4,
+"wallet": 0
+}
+],
+"wallet": 11
+},
+{
+"confirmText": "You keep the coins you\u2019ve already earned.",
+"daily": 2,
+"diskCoins": 39,
+"done": true,
+"fin": null,
+"finishCalls": 1,
+"forced": false,
+"game": "bakery",
+"hud": {
+"boxed": 0,
+"coins": 0,
+"right": 0
+},
+"log": {
+"coins": 2,
+"maxStars": 3,
+"quit": true,
+"right": 1,
+"secs": 2,
+"stars": 0,
+"total": 1
+},
+"memCoins": 39,
+"nLogs": 1,
+"opt": {
+"deco": 0.6,
+"grade": 1,
+"kind": "x-leave1",
+"quitAt": 1,
+"read": 0.3,
+"seq": [
+1,
+0
+],
+"thinks": [
+1,
+1
+]
+},
+"payTimes": [
+683.2
+],
+"pays": [
+"2"
+],
+"pill": null,
+"rec": 1,
+"recLog": [
+1
+],
+"res": null,
+"resultsShown": 0,
+"right": 1,
+"secs": 4.8,
+"secsAll": 4.8,
+"seen": [
+{
+"banner": "Order 1 of 5: Snowflake Crunch! Solve to bake!\n  \u270f\ufe0f Board",
+"chip": "39",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 683.2,
+"wallet": 2
+}
+],
+"wallet": 2
+},
+{
+"confirmText": "",
+"daily": 16,
+"diskCoins": 55,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 4,
+"honest": 5,
+"pickups": {
+"cookie": 5
+},
+"retry": 0,
+"secs": 33.792,
+"total": 5
+},
+"noTime": {
+"answers": 8,
+"finish": 5,
+"pickups": 3,
+"played": true,
+"total": 16
+},
+"res": {
+"answers": 8,
+"finish": 5,
+"pickups": 3,
+"played": true,
+"total": 16
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "bakery",
+"hud": {
+"boxed": 5,
+"coins": 8,
+"right": 4
+},
+"log": {
+"coins": 16,
+"maxStars": 3,
+"quit": false,
+"right": 4,
+"secs": 34,
+"stars": 3,
+"total": 5
+},
+"memCoins": 55,
+"nLogs": 1,
+"opt": {
+"deco": 0.6,
+"grade": 1,
+"kind": "x-4of5-fast",
+"read": 0.3,
+"seq": [
+1,
+1,
+0,
+1,
+1
+],
+"thinks": [
+1,
+1,
+1,
+1,
+1
+]
+},
+"payTimes": [
+720.7,
+726.9,
+738.4,
+744.6,
+752.2
+],
+"pays": [
+"2",
+"2",
+"2",
+"2",
+"8x"
+],
+"pill": [
+"\ud83c\udf6a 4 of 5 Orders Right",
+"\ud83e\ude99 +8 for right orders",
+"\ud83d\udd25 Best Streak: 2x"
+],
+"rec": 5,
+"recLog": [
+1,
+1,
+0,
+1,
+1
+],
+"res": {
+"chip": "55",
+"coinsText": "+16\u00a0coins",
+"head": "Cozy Cookie Chef!",
+"lines": [
+"Cookies baked & boxed: 5 of 5",
+"Orders right: 4 of 5",
+"Best streak: 2x in a row!"
+],
+"stars": "3 of 3 stars"
+},
+"resultsShown": 1,
+"right": 4,
+"secs": 34.2,
+"secsAll": 40.3,
+"seen": [
+{
+"banner": "Order 1 of 5: Snowflake Crunch! Solve to bake!\n  \u270f\ufe0f Board",
+"chip": "41",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 720.7,
+"wallet": 2
+},
+{
+"banner": "Order 2 of 5: Starlight Sugar! Solve to bake!\n  \u270f\ufe0f Board",
+"chip": "43",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 726.9,
+"wallet": 4
+},
+{
+"banner": "Nice try! You can still frost it and add sprinkles!\n  \u270f\ufe0f Board",
+"chip": "43",
+"feed": "Not quite.\u201crock\u201d and \u201cstone\u201d mean almost the same ",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 733,
+"wallet": 4
+},
+{
+"banner": "Order 4 of 5: Gingerbread Joy! Solve to bake!\n  \u270f\ufe0f Board",
+"chip": "45",
+"feed": "Yes!",
+"k": 4,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 738.4,
+"wallet": 6
+},
+{
+"banner": "Order 5 of 5: Cozy Mittens! Solve to bake!\n  \u270f\ufe0f Board",
+"chip": "47",
+"feed": "Yes!",
+"k": 5,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 744.6,
+"wallet": 8
+}
+],
+"wallet": 16
+},
+{
+"confirmText": "",
+"daily": 4,
+"diskCoins": 59,
+"done": true,
+"fin": {
+"args": {
+"asked": 4,
+"audio": false,
+"first": 2,
+"honest": 4,
+"pickups": {
+"allPicks": 1,
+"theme": 1
+},
+"retry": 0,
+"secs": 26.103,
+"total": 4
+},
+"noTime": {
+"answers": 4,
+"finish": 3,
+"pickups": 2,
+"played": true,
+"total": 9
+},
+"res": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": false,
+"total": 4
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "snowman",
+"hud": {},
+"log": {
+"coins": 4,
+"maxStars": 3,
+"quit": false,
+"right": 2,
+"secs": 26,
+"stars": 2,
+"total": 4
+},
+"memCoins": 59,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-flush-lastslow",
+"photo": 0.5,
+"pick": 0.3,
+"read": 0.3,
+"roll": 0.5,
+"seq": [
+0,
+1,
+1,
+0
+],
+"thinks": [
+1,
+1,
+1,
+5.2
+]
+},
+"payTimes": [
+827.3
+],
+"pays": [
+"4"
+],
+"pill": null,
+"rec": 4,
+"recLog": [
+0,
+1,
+1,
+0
+],
+"res": {
+"chip": "59",
+"coinsText": "+4\u00a0coins",
+"head": "Royal Frosty is ready!",
+"lines": [
+"You built a snowman with 2 snowballs.",
+"4 decorations",
+"2 of 4 answers right",
+"\ud83d\udc51 Royal Frosty: you matched the request!",
+"More right answers = more stars!"
+],
+"stars": "2 of 3 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 26.5,
+"secsAll": 32.7,
+"seen": [
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "55",
+"feed": "",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 817.4,
+"wallet": 0
+},
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "55",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 818.8,
+"wallet": 0
+},
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "55",
+"feed": "Yes!",
+"k": 3,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 820.9,
+"wallet": 0
+},
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "59",
+"feed": "Not quite.\u201cspider\u201d starts with \u201csp\u201d: s and p blend",
+"k": 4,
+"ok": 0,
+"paidNow": 4,
+"since": 5.2,
+"t": 827.3,
+"wallet": 4
+}
+],
+"wallet": 4
+},
+{
+"confirmText": "",
+"daily": 0,
+"diskCoins": 59,
+"done": true,
+"fin": {
+"args": {
+"asked": 4,
+"audio": false,
+"first": 2,
+"honest": 4,
+"pickups": {
+"allPicks": 1,
+"theme": 1
+},
+"retry": 0,
+"secs": 21.912,
+"total": 4
+},
+"noTime": {
+"answers": 4,
+"finish": 3,
+"pickups": 2,
+"played": true,
+"total": 9
+},
+"res": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": false,
+"total": 4
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "snowman",
+"hud": {},
+"log": {
+"coins": 0,
+"maxStars": 3,
+"quit": false,
+"right": 2,
+"secs": 22,
+"stars": 2,
+"total": 4
+},
+"memCoins": 59,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-fast",
+"photo": 0.5,
+"pick": 0.3,
+"read": 0.3,
+"roll": 0.5,
+"seq": [
+0,
+1,
+1,
+0
+],
+"thinks": [
+1,
+1,
+1,
+1
+]
+},
+"payTimes": [],
+"pays": [],
+"pill": null,
+"rec": 4,
+"recLog": [
+0,
+1,
+1,
+0
+],
+"res": {
+"chip": "59",
+"coinsText": "",
+"head": "Silly Buddy is ready!",
+"lines": [
+"You built a snowman with 2 snowballs.",
+"4 decorations",
+"2 of 4 answers right",
+"\ud83c\udf08 Silly Buddy: you matched the request!",
+"More right answers = more stars!"
+],
+"stars": "2 of 3 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 22.3,
+"secsAll": 28.4,
+"seen": [
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "59",
+"feed": "",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 892.5,
+"wallet": 0
+},
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "59",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 893.9,
+"wallet": 0
+},
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "59",
+"feed": "Yes!",
+"k": 3,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 896.1,
+"wallet": 0
+},
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "59",
+"feed": "Not quite.\u201cring\u201d and \u201crun\u201d both start with the \u201cr\u201d",
+"k": 4,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 898.2,
+"wallet": 0
+}
+],
+"wallet": 0
+},
+{
+"confirmText": "",
+"daily": 12,
+"diskCoins": 71,
+"done": true,
+"fin": {
+"args": {
+"asked": 4,
+"audio": false,
+"first": 3,
+"honest": 4,
+"pickups": {
+"allPicks": 1,
+"theme": 1
+},
+"retry": 0,
+"secs": 23.001,
+"total": 4
+},
+"noTime": {
+"answers": 6,
+"finish": 3,
+"pickups": 3,
+"played": true,
+"total": 12
+},
+"res": {
+"answers": 6,
+"finish": 3,
+"pickups": 3,
+"played": true,
+"total": 12
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "snowman",
+"hud": {},
+"log": {
+"coins": 12,
+"maxStars": 3,
+"quit": false,
+"right": 3,
+"secs": 23,
+"stars": 3,
+"total": 4
+},
+"memCoins": 71,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-3of4-fast",
+"photo": 0.5,
+"pick": 0.3,
+"read": 0.3,
+"roll": 0.5,
+"seq": [
+1,
+1,
+0,
+1
+],
+"thinks": [
+1,
+1,
+1,
+1
+]
+},
+"payTimes": [
+966.6,
+968.7,
+972.2,
+980.6
+],
+"pays": [
+"2",
+"2",
+"2",
+"6x"
+],
+"pill": null,
+"rec": 4,
+"recLog": [
+1,
+1,
+0,
+1
+],
+"res": {
+"chip": "71",
+"coinsText": "+12\u00a0coins",
+"head": "Royal Frosty is ready!",
+"lines": [
+"You built a snowman with 2 snowballs.",
+"5 decorations",
+"3 of 4 answers right",
+"\ud83d\udc51 Royal Frosty: you matched the request!",
+"More right answers = more stars!"
+],
+"stars": "3 of 3 stars"
+},
+"resultsShown": 1,
+"right": 3,
+"secs": 23.4,
+"secsAll": 29.5,
+"seen": [
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "61",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 966.6,
+"wallet": 2
+},
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "63",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 968.7,
+"wallet": 4
+},
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "63",
+"feed": "",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 970.9,
+"wallet": 4
+},
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "65",
+"feed": "Yes!",
+"k": 4,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 972.2,
+"wallet": 6
+}
+],
+"wallet": 12
+},
+{
+"confirmText": "",
+"daily": 9,
+"diskCoins": 80,
+"done": true,
+"fin": {
+"args": {
+"asked": 4,
+"audio": false,
+"first": 2,
+"honest": 4,
+"pickups": {
+"allPicks": 1,
+"theme": 1
+},
+"retry": 0,
+"secs": 81.411,
+"total": 4
+},
+"noTime": {
+"answers": 4,
+"finish": 3,
+"pickups": 2,
+"played": true,
+"total": 9
+},
+"res": {
+"answers": 4,
+"finish": 3,
+"pickups": 2,
+"played": true,
+"total": 9
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "snowman",
+"hud": {},
+"log": {
+"coins": 9,
+"maxStars": 3,
+"quit": false,
+"right": 2,
+"secs": 81,
+"stars": 2,
+"total": 4
+},
+"memCoins": 80,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-wait75",
+"photo": 60,
+"pick": 0.3,
+"read": 0.3,
+"roll": 0.5,
+"seq": [
+0,
+1,
+1,
+0
+],
+"thinks": [
+1,
+1,
+1,
+1
+]
+},
+"payTimes": [
+1083.7,
+1083.7
+],
+"pays": [
+"4x",
+"5x"
+],
+"pill": null,
+"rec": 4,
+"recLog": [
+0,
+1,
+1,
+0
+],
+"res": {
+"chip": "80",
+"coinsText": "+9\u00a0coins",
+"head": "Silly Buddy is ready!",
+"lines": [
+"You built a snowman with 2 snowballs.",
+"4 decorations",
+"2 of 4 answers right",
+"\ud83c\udf08 Silly Buddy: you matched the request!",
+"More right answers = more stars!"
+],
+"stars": "2 of 3 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 81.8,
+"secsAll": 88,
+"seen": [
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "71",
+"feed": "",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 1011.3,
+"wallet": 0
+},
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "71",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 1012.7,
+"wallet": 0
+},
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "71",
+"feed": "Yes!",
+"k": 3,
+"ok": 1,
+"paidNow": 0,
+"since": 1,
+"t": 1014.8,
+"wallet": 0
+},
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "71",
+"feed": "Not quite.\u201chand\u201d and \u201ccloud\u201d both end with the \u201cd\u201d",
+"k": 4,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 1017,
+"wallet": 0
+}
+],
+"wallet": 9
+},
+{
+"confirmText": "You keep the coins you\u2019ve already earned.",
+"daily": 2,
+"diskCoins": 82,
+"done": true,
+"fin": null,
+"finishCalls": 1,
+"forced": false,
+"game": "snowman",
+"hud": {},
+"log": {
+"coins": 2,
+"maxStars": 3,
+"quit": true,
+"right": 1,
+"secs": 9,
+"stars": 0,
+"total": 1
+},
+"memCoins": 82,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-leave1",
+"quitAt": 1,
+"read": 0.3,
+"roll": 0.5,
+"seq": [
+1,
+0
+],
+"thinks": [
+1,
+1
+]
+},
+"payTimes": [
+1150.1
+],
+"pays": [
+"2"
+],
+"pill": null,
+"rec": 1,
+"recLog": [
+1
+],
+"res": null,
+"resultsShown": 0,
+"right": 1,
+"secs": 11.5,
+"secsAll": 11.5,
+"seen": [
+{
+"banner": "Answer questions to unlock decorations!\n  \u270f\ufe0f Board",
+"chip": "82",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 1150.1,
+"wallet": 2
+}
+],
+"wallet": 2
+},
+{
+"confirmText": "",
+"daily": 17,
+"diskCoins": 99,
+"done": true,
+"fin": {
+"args": {
+"asked": 3,
+"audio": false,
+"first": 3,
+"honest": 3,
+"pickups": {
+"decoy": 7,
+"hit": 17
+},
+"retry": 0,
+"secs": 171.204,
+"total": 3
+},
+"noTime": {
+"answers": 6,
+"finish": 8,
+"pickups": 3,
+"played": true,
+"total": 17
+},
+"res": {
+"answers": 6,
+"finish": 8,
+"pickups": 3,
+"played": true,
+"total": 17
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "snowball",
+"hud": {
+"decoys": 7,
+"hits": 17
+},
+"log": {
+"coins": 17,
+"maxStars": 3,
+"quit": false,
+"right": 3,
+"secs": 171,
+"stars": 3,
+"total": 3
+},
+"memCoins": 99,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-fast-q3-3of3",
+"qCount": 3,
+"read": 0.3,
+"ready": 1,
+"seq": [
+1,
+1,
+1
+],
+"thinks": [
+1,
+1,
+1
+]
+},
+"payTimes": [
+1252.5,
+1254.6,
+1256.8,
+1350.1
+],
+"pays": [
+"2",
+"2",
+"2",
+"11x"
+],
+"pill": null,
+"rec": 3,
+"recLog": [
+1,
+1,
+1
+],
+"res": {
+"chip": "99",
+"coinsText": "+17\u00a0coins",
+"head": "Snowball champ!",
+"lines": [
+"Questions right: 3 of 3",
+"\ud83c\udf80 Sharp Thrower ribbon: 17 hits!",
+"Bonus points: +14 (7 bonus targets)",
+"Best hit streak: 2 in a row",
+"Bonus round: 80 seconds",
+"Snowballs blocked by your fort: 7"
+],
+"stars": "3 of 3 stars"
+},
+"resultsShown": 1,
+"right": 3,
+"secs": 171.6,
+"secsAll": 177.7,
+"seen": [
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "84",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 1252.5,
+"wallet": 2
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "86",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 1254.6,
+"wallet": 4
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "88",
+"feed": "Yes!",
+"k": 3,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 1256.8,
+"wallet": 6
+}
+],
+"wallet": 17
+},
+{
+"confirmText": "",
+"daily": 4,
+"diskCoins": 103,
+"done": true,
+"fin": {
+"args": {
+"asked": 3,
+"audio": false,
+"first": 2,
+"honest": 3,
+"pickups": {
+"decoy": 8,
+"hit": 16
+},
+"retry": 0,
+"secs": 150.381,
+"total": 3
+},
+"noTime": {
+"answers": 4,
+"finish": 8,
+"pickups": 2,
+"played": true,
+"total": 14
+},
+"res": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": false,
+"total": 4
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "snowball",
+"hud": {
+"decoys": 8,
+"hits": 16
+},
+"log": {
+"coins": 4,
+"maxStars": 3,
+"quit": false,
+"right": 2,
+"secs": 150,
+"stars": 2,
+"total": 3
+},
+"memCoins": 103,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-fast-q3-2of3",
+"qCount": 3,
+"read": 0.3,
+"ready": 1,
+"seq": [
+1,
+1,
+0
+],
+"thinks": [
+1,
+1,
+1
+]
+},
+"payTimes": [
+1473.1,
+1475.2
+],
+"pays": [
+"2",
+"2"
+],
+"pill": null,
+"rec": 3,
+"recLog": [
+1,
+1,
+0
+],
+"res": {
+"chip": "103",
+"coinsText": "+4\u00a0coins",
+"head": "Snowball champ!",
+"lines": [
+"Questions right: 2 of 3",
+"\ud83c\udf80 Sharp Thrower ribbon: 16 hits!",
+"Bonus points: +16 (8 bonus targets)",
+"Best hit streak: 2 in a row",
+"Bonus round: 60 seconds",
+"Snowballs blocked by your fort: 7"
+],
+"stars": "2 of 3 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 150.8,
+"secsAll": 156.9,
+"seen": [
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "101",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 1473.1,
+"wallet": 2
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "103",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 1475.2,
+"wallet": 4
+},
+{
+"banner": "2 right! 60 bonus seconds!\n  \u270f\ufe0f Board",
+"chip": "103",
+"feed": "Not quite.\u201cstar\u201d starts with \u201cst\u201d: s and t blend t",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 1477.3,
+"wallet": 4
+}
+],
+"wallet": 4
+},
+{
+"confirmText": "",
+"daily": 4,
+"diskCoins": 107,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 2,
+"honest": 5,
+"pickups": {
+"decoy": 9,
+"hit": 16
+},
+"retry": 0,
+"secs": 153.219,
+"total": 5
+},
+"noTime": {
+"answers": 4,
+"finish": 8,
+"pickups": 2,
+"played": true,
+"total": 14
+},
+"res": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": false,
+"total": 4
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "snowball",
+"hud": {
+"decoys": 9,
+"hits": 16
+},
+"log": {
+"coins": 4,
+"maxStars": 3,
+"quit": false,
+"right": 2,
+"secs": 153,
+"stars": 1,
+"total": 5
+},
+"memCoins": 107,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-fast-q5-2of5",
+"read": 0.3,
+"ready": 1,
+"seq": [
+1,
+0,
+0,
+1,
+0
+],
+"thinks": [
+1,
+1,
+1,
+1,
+1
+]
+},
+"payTimes": [
+1657.1,
+1662
+],
+"pays": [
+"2",
+"2"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+0,
+0,
+1,
+0
+],
+"res": {
+"chip": "107",
+"coinsText": "+4\u00a0coins",
+"head": "Snowball champ!",
+"lines": [
+"Questions right: 2 of 5",
+"\ud83c\udf80 Sharp Thrower ribbon: 16 hits!",
+"Bonus points: +20 (9 bonus targets)",
+"Best hit streak: 4 in a row",
+"Bonus round: 60 seconds",
+"Snowballs blocked by your fort: 9"
+],
+"stars": "1 of 3 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 153.6,
+"secsAll": 159.8,
+"seen": [
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "105",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 1657.1,
+"wallet": 2
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "105",
+"feed": "",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 1659.2,
+"wallet": 2
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "105",
+"feed": "",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 1660.6,
+"wallet": 2
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "107",
+"feed": "Yes!",
+"k": 4,
+"ok": 1,
+"paidNow": 2,
+"since": 1,
+"t": 1662,
+"wallet": 4
+},
+{
+"banner": "2 right! 60 bonus seconds!\n  \u270f\ufe0f Board",
+"chip": "107",
+"feed": "Not quite.The long hand points to 6, so it is half",
+"k": 5,
+"ok": 0,
+"paidNow": 0,
+"since": 1,
+"t": 1664.2,
+"wallet": 4
+}
+],
+"wallet": 4
+},
+{
+"confirmText": "",
+"daily": 6,
+"diskCoins": 113,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 3,
+"honest": 5,
+"pickups": {
+"decoy": 7,
+"hit": 37
+},
+"retry": 0,
+"secs": 195.921,
+"total": 5
+},
+"noTime": {
+"answers": 6,
+"finish": 8,
+"pickups": 3,
+"played": true,
+"total": 17
+},
+"res": {
+"answers": 6,
+"finish": 0,
+"pickups": 0,
+"played": false,
+"total": 6
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "snowball",
+"hud": {
+"decoys": 7,
+"hits": 37
+},
+"log": {
+"coins": 6,
+"maxStars": 5,
+"quit": false,
+"right": 3,
+"secs": 196,
+"stars": 3,
+"total": 5
+},
+"memCoins": 113,
+"nLogs": 1,
+"opt": {
+"grade": 3,
+"kind": "x-honestfast-q5-3of5",
+"read": 2,
+"ready": 3,
+"seq": [
+1,
+0,
+1,
+1,
+0
+],
+"thinks": [
+4,
+4,
+4,
+4,
+4
+]
+},
+"payTimes": [
+1833,
+1844.2,
+1849.3
+],
+"pays": [
+"2",
+"2",
+"2"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+0,
+1,
+1,
+0
+],
+"res": {
+"chip": "1,130",
+"coinsText": "+60\u00a0coins",
+"head": "Snowball champ!",
+"lines": [
+"Questions right: 3 of 5",
+"\ud83c\udf80 Sharp Thrower ribbon: 37 hits!",
+"Bonus points: +16 (7 bonus targets)",
+"Best hit streak: 3 in a row",
+"Bonus round: 80 seconds",
+"Snowballs blocked by your fort: 7"
+],
+"stars": "3 of 5 stars"
+},
+"resultsShown": 1,
+"right": 3,
+"secs": 196.3,
+"secsAll": 202.4,
+"seen": [
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "1,090",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 4,
+"t": 1833,
+"wallet": 2
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "1,090",
+"feed": "Not quite.815 is exactly halfway between 810 and 8",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 4,
+"t": 1838.1,
+"wallet": 2
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "1,110",
+"feed": "Yes!",
+"k": 3,
+"ok": 1,
+"paidNow": 2,
+"since": 4,
+"t": 1844.2,
+"wallet": 4
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "1,130",
+"feed": "Yes!",
+"k": 4,
+"ok": 1,
+"paidNow": 2,
+"since": 4,
+"t": 1849.3,
+"wallet": 6
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "1,130",
+"feed": "Not quite.Un- means not. \u201cunfair\u201d means not fair.",
+"k": 5,
+"ok": 0,
+"paidNow": 0,
+"since": 4,
+"t": 1854.5,
+"wallet": 6
+}
+],
+"wallet": 6
+},
+{
+"confirmText": "",
+"daily": 14,
+"diskCoins": 127,
+"done": true,
+"fin": {
+"args": {
+"asked": 3,
+"audio": false,
+"first": 2,
+"honest": 3,
+"pickups": {
+"decoy": 8,
+"hit": 31
+},
+"retry": 0,
+"secs": 177.408,
+"total": 3
+},
+"noTime": {
+"answers": 4,
+"finish": 8,
+"pickups": 2,
+"played": true,
+"total": 14
+},
+"res": {
+"answers": 4,
+"finish": 8,
+"pickups": 2,
+"played": true,
+"total": 14
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "snowball",
+"hud": {
+"decoys": 8,
+"hits": 31
+},
+"log": {
+"coins": 14,
+"maxStars": 5,
+"quit": false,
+"right": 2,
+"secs": 177,
+"stars": 3,
+"total": 3
+},
+"memCoins": 127,
+"nLogs": 1,
+"opt": {
+"grade": 3,
+"kind": "x-honest-q3-2of3",
+"qCount": 3,
+"read": 3,
+"ready": 3,
+"seq": [
+1,
+1,
+0
+],
+"thinks": [
+8,
+8,
+8
+]
+},
+"payTimes": [
+2074.8,
+2083.9,
+2168.9
+],
+"pays": [
+"2",
+"2",
+"10x"
+],
+"pill": null,
+"rec": 3,
+"recLog": [
+1,
+1,
+0
+],
+"res": {
+"chip": "1,270",
+"coinsText": "+140\u00a0coins",
+"head": "Snowball champ!",
+"lines": [
+"Questions right: 2 of 3",
+"\ud83c\udf80 Sharp Thrower ribbon: 31 hits!",
+"Bonus points: +20 (8 bonus targets)",
+"Best hit streak: 5 in a row",
+"Bonus round: 60 seconds",
+"Snowballs blocked by your fort: 10"
+],
+"stars": "3 of 5 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 177.8,
+"secsAll": 183.9,
+"seen": [
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "1,150",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 8,
+"t": 2074.8,
+"wallet": 2
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "1,170",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 2,
+"since": 8,
+"t": 2083.9,
+"wallet": 4
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "1,170",
+"feed": "Not quite.\u201cI\u201d is a pronoun. A pronoun takes the pl",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 8,
+"t": 2093.1,
+"wallet": 4
+}
+],
+"wallet": 14
+},
+{
+"confirmText": "",
+"daily": 11,
+"diskCoins": 138,
+"done": true,
+"fin": {
+"args": {
+"asked": 3,
+"audio": false,
+"first": 1,
+"honest": 3,
+"pickups": {
+"decoy": 5,
+"hit": 26
+},
+"retry": 0,
+"secs": 159.786,
+"total": 3
+},
+"noTime": {
+"answers": 2,
+"finish": 8,
+"pickups": 1,
+"played": true,
+"total": 11
+},
+"res": {
+"answers": 2,
+"finish": 8,
+"pickups": 1,
+"played": true,
+"total": 11
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "snowball",
+"hud": {
+"decoys": 5,
+"hits": 26
+},
+"log": {
+"coins": 11,
+"maxStars": 5,
+"quit": false,
+"right": 1,
+"secs": 160,
+"stars": 2,
+"total": 3
+},
+"memCoins": 138,
+"nLogs": 1,
+"opt": {
+"grade": 3,
+"kind": "x-honest-q3-1of3",
+"qCount": 3,
+"read": 3,
+"seq": [
+0,
+1,
+0
+],
+"thinks": [
+8,
+8,
+8
+]
+},
+"payTimes": [
+2299.9,
+2364.4
+],
+"pays": [
+"2",
+"9x"
+],
+"pill": null,
+"rec": 3,
+"recLog": [
+0,
+1,
+0
+],
+"res": {
+"chip": "1,380",
+"coinsText": "+110\u00a0coins",
+"head": "Snowball champ!",
+"lines": [
+"Questions right: 1 of 3",
+"\ud83c\udf80 Sharp Thrower ribbon: 26 hits!",
+"Bonus points: +14 (5 bonus targets)",
+"Best hit streak: 4 in a row",
+"Bonus round: 40 seconds",
+"Snowballs blocked by your fort: 18"
+],
+"stars": "2 of 5 stars"
+},
+"resultsShown": 1,
+"right": 1,
+"secs": 160.2,
+"secsAll": 166.3,
+"seen": [
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "1,270",
+"feed": "Not quite.Add the ones, then the tens, then the hu",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 8,
+"t": 2288.8,
+"wallet": 0
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "1,290",
+"feed": "Yes!",
+"k": 2,
+"ok": 1,
+"paidNow": 2,
+"since": 8,
+"t": 2299.9,
+"wallet": 2
+},
+{
+"banner": "Time\u2019s up! Question break!\n  \u270f\ufe0f Board",
+"chip": "1,290",
+"feed": "Not quite.The passage tells us: It was near the fi",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 8,
+"t": 2309,
+"wallet": 2
+}
+],
+"wallet": 11
+},
+{
+"confirmText": "",
+"daily": 4,
+"diskCoins": 142,
+"done": true,
+"fin": {
+"args": {
+"asked": 3,
+"audio": false,
+"first": 2,
+"honest": 3,
+"pickups": {},
+"retry": 0,
+"secs": 68.475,
+"total": 3
+},
+"noTime": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 4
+},
+"res": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 4
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "studio",
+"hud": {},
+"log": {
+"coins": 4,
+"maxStars": 5,
+"quit": false,
+"right": 2,
+"secs": 68,
+"stars": 3,
+"total": 3
+},
+"memCoins": 142,
+"nLogs": 1,
+"opt": {
+"compose": 35,
+"grade": 3,
+"kind": "x-honest-jingle-35s",
+"read": 3,
+"seq": [
+1,
+0,
+1
+],
+"thinks": [
+8,
+8,
+8
+]
+},
+"payTimes": [
+2389.7,
+2409.9
+],
+"pays": [
+"2",
+"2"
+],
+"pill": null,
+"rec": 3,
+"recLog": [
+1,
+0,
+1
+],
+"res": {
+"chip": "1,420",
+"coinsText": "+40\u00a0coins",
+"head": "Porch Jingle Saved!",
+"lines": [
+"Quiz warm-up: 2 of 3 right",
+"Porch Jingle saved (16 steps \u00b7 112 BPM \u00b7 Celesta Bells)!",
+"Unlocked 4 of 5 studio instruments!"
+],
+"stars": "3 of 5 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 68.9,
+"secsAll": 75,
+"seen": [
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "1,400",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 8,
+"t": 2389.7,
+"wallet": 2
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "1,400",
+"feed": "Not quite.The whole has 2 equal parts and 1 is sha",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 8,
+"t": 2398.9,
+"wallet": 2
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "1,420",
+"feed": "Yes!",
+"k": 3,
+"ok": 1,
+"paidNow": 2,
+"since": 8,
+"t": 2409.9,
+"wallet": 4
+}
+],
+"wallet": 4
+},
+{
+"confirmText": "",
+"daily": 8,
+"diskCoins": 150,
+"done": true,
+"fin": {
+"args": {
+"asked": 3,
+"audio": false,
+"first": 2,
+"honest": 3,
+"pickups": {},
+"retry": 0,
+"secs": 85.47,
+"total": 3
+},
+"noTime": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 4
+},
+"res": {
+"answers": 4,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 4
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "studio",
+"hud": {},
+"log": {
+"coins": 8,
+"daily": "jingle",
+"maxStars": 5,
+"quit": false,
+"right": 2,
+"secs": 85,
+"stars": 3,
+"total": 3
+},
+"memCoins": 150,
+"nLogs": 1,
+"opt": {
+"compose": 52,
+"grade": 3,
+"kind": "x-honest-jingle-52s",
+"read": 3,
+"seq": [
+1,
+0,
+1
+],
+"thinks": [
+8,
+8,
+8
+]
+},
+"payTimes": [
+2492.6,
+2512.8,
+2569.2
+],
+"pays": [
+"2",
+"2",
+"4x"
+],
+"pill": null,
+"rec": 3,
+"recLog": [
+1,
+0,
+1
+],
+"res": {
+"chip": "1,500",
+"coinsText": "+80\u00a0coins",
+"head": "Porch Jingle Saved!",
+"lines": [
+"Quiz warm-up: 2 of 3 right",
+"Porch Jingle saved (16 steps \u00b7 112 BPM \u00b7 Celesta Bells)!",
+"Unlocked 4 of 5 studio instruments!",
+"New jingle of the day: +40!"
+],
+"stars": "3 of 5 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 85.9,
+"secsAll": 91.9,
+"seen": [
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "1,440",
+"feed": "Yes!",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 8,
+"t": 2492.6,
+"wallet": 2
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "1,440",
+"feed": "Not quite.\u201cTo\u201d goes with an action or a place: to ",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 8,
+"t": 2501.7,
+"wallet": 2
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "1,460",
+"feed": "Yes!",
+"k": 3,
+"ok": 1,
+"paidNow": 2,
+"since": 8,
+"t": 2512.8,
+"wallet": 4
+}
+],
+"wallet": 8
+},
+{
+"confirmText": "",
+"daily": 4,
+"diskCoins": 154,
+"done": true,
+"fin": {
+"args": {
+"asked": 3,
+"audio": false,
+"first": 0,
+"honest": 3,
+"pickups": {},
+"retry": 0,
+"secs": 89.298,
+"total": 3
+},
+"noTime": {
+"answers": 0,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 0
+},
+"res": {
+"answers": 0,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 0
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "studio",
+"hud": {},
+"log": {
+"coins": 4,
+"daily": "jingle",
+"maxStars": 5,
+"quit": false,
+"right": 0,
+"secs": 89,
+"stars": 1,
+"total": 3
+},
+"memCoins": 154,
+"nLogs": 1,
+"opt": {
+"compose": 52,
+"grade": 3,
+"kind": "x-honest-0right-slow-jingle-52s",
+"read": 3,
+"seq": [
+0,
+0,
+0
+],
+"thinks": [
+8,
+8,
+8
+]
+},
+"payTimes": [
+2668.3
+],
+"pays": [
+"4x"
+],
+"pill": null,
+"rec": 3,
+"recLog": [
+0,
+0,
+0
+],
+"res": {
+"chip": "1,540",
+"coinsText": "+40\u00a0coins",
+"head": "Porch Jingle Saved!",
+"lines": [
+"Quiz warm-up: 0 of 3 right",
+"Porch Jingle saved (16 steps \u00b7 112 BPM \u00b7 Celesta Bells)!",
+"Unlocked 1 of 5 studio instruments!",
+"New jingle of the day: +40!"
+],
+"stars": "1 of 5 stars"
+},
+"resultsShown": 1,
+"right": 0,
+"secs": 89.7,
+"secsAll": 95.8,
+"seen": [
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "1,500",
+"feed": "Not quite.\u201cfreeze\u201d is a tricky verb. In the past i",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 8,
+"t": 2587.9,
+"wallet": 0
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "1,500",
+"feed": "Not quite.Count by 5s to the 2 (10 minutes), then ",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 8,
+"t": 2598.9,
+"wallet": 0
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "1,500",
+"feed": "Not quite.\u201cthey are\u201d becomes \u201cthey're\u201d. The apostr",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 8,
+"t": 2610,
+"wallet": 0
+}
+],
+"wallet": 4
+},
+{
+"confirmText": "",
+"daily": 0,
+"diskCoins": 154,
+"done": true,
+"fin": {
+"args": {
+"asked": 3,
+"audio": false,
+"first": 0,
+"honest": 3,
+"pickups": {},
+"retry": 0,
+"secs": 69.795,
+"total": 3
+},
+"noTime": {
+"answers": 0,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 0
+},
+"res": {
+"answers": 0,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 0
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "studio",
+"hud": {},
+"log": {
+"coins": 0,
+"maxStars": 5,
+"quit": false,
+"right": 0,
+"secs": 70,
+"stars": 1,
+"total": 3
+},
+"memCoins": 154,
+"nLogs": 1,
+"opt": {
+"compose": 52,
+"grade": 3,
+"kind": "x-honest-0right-fastish-jingle-52s",
+"read": 1.5,
+"seq": [
+0,
+0,
+0
+],
+"thinks": [
+3,
+3,
+3
+]
+},
+"payTimes": [],
+"pays": [],
+"pill": null,
+"rec": 3,
+"recLog": [
+0,
+0,
+0
+],
+"res": {
+"chip": "1,540",
+"coinsText": "",
+"head": "Porch Jingle Saved!",
+"lines": [
+"Quiz warm-up: 0 of 3 right",
+"Porch Jingle saved (16 steps \u00b7 112 BPM \u00b7 Celesta Bells)!",
+"Unlocked 1 of 5 studio instruments!"
+],
+"stars": "1 of 5 stars"
+},
+"resultsShown": 1,
+"right": 0,
+"secs": 70.2,
+"secsAll": 76.4,
+"seen": [
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "1,540",
+"feed": "Not quite.5 \u00d7 6 = 30, so 30 \u00f7 5 = 6.",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 3,
+"t": 2697.6,
+"wallet": 0
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "1,540",
+"feed": "Not quite.Perimeter is the distance all the way ar",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 3,
+"t": 2702.1,
+"wallet": 0
+},
+{
+"banner": "Answer 3 questions to earn studio time & instruments!\n  \u270f\ufe0f Board",
+"chip": "1,540",
+"feed": "Not quite.6 rows of 6 is 6 + 6 + 6 + 6 + 6 + 6 = 3",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 3,
+"t": 2706.7,
+"wallet": 0
+}
+],
+"wallet": 0
+},
+{
+"confirmText": "",
+"daily": 0,
+"diskCoins": 154,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 0,
+"honest": 0,
+"pickups": {
+"flake": 47
+},
+"retry": 0,
+"secs": 91.245,
+"total": 5,
+"variant": "pine"
+},
+"noTime": {
+"answers": 0,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 0
+},
+"res": {
+"answers": 0,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 0
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "sled",
+"hud": {
+"coins": 0,
+"flakes": 45,
+"right": 0,
+"tricks": 1
+},
+"log": {
+"coins": 0,
+"maxStars": 5,
+"quit": false,
+"right": 0,
+"secs": 91,
+"stars": 1,
+"total": 5
+},
+"memCoins": 154,
+"nLogs": 1,
+"opt": {
+"cap": 200,
+"grade": 3,
+"idle": 1,
+"kind": "x-idle",
+"slope": "pine"
+},
+"payTimes": [],
+"pays": [],
+"pill": null,
+"rec": 5,
+"recLog": [
+0,
+0,
+0,
+0,
+0
+],
+"res": {
+"chip": "1,540",
+"coinsText": "",
+"head": "Nice ride!",
+"lines": [
+"\ud83c\udfbf Slope: Pine Run",
+"Right gates: 0 of 5",
+"Jump tricks: 1",
+"Snowflakes caught: 47"
+],
+"stars": "1 of 5 stars"
+},
+"resultsShown": 1,
+"right": 0,
+"secs": 91.7,
+"secsAll": 97.7,
+"seen": [
+{
+"banner": "Not quite. 519 is between 500 and 600. It is closer to 500.\n  \u270f\ufe0f Board",
+"chip": "1,540",
+"feed": "Not quite.6 rows of 6 is 6 + 6 + 6 + 6 + 6 + 6 = 3",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 2827.1,
+"wallet": 0
+},
+{
+"banner": "Not quite. 7 \u00d7 8 = 56, so 56 \u00f7 7 = 8.\n  \u270f\ufe0f Board",
+"chip": "1,540",
+"feed": "Not quite.6 rows of 6 is 6 + 6 + 6 + 6 + 6 + 6 = 3",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 2843.1,
+"wallet": 0
+},
+{
+"banner": "Not quite. \u201ccar\u201d is spelled with \u201car\u201d, like in \u201ccar\u201d.\n  \u270f\ufe0f Board",
+"chip": "1,540",
+"feed": "Not quite.6 rows of 6 is 6 + 6 + 6 + 6 + 6 + 6 = 3",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 2859.1,
+"wallet": 0
+},
+{
+"banner": "Not quite. Subtract the ones, then the tens, then the hundreds. Trade from the next place ",
+"chip": "1,540",
+"feed": "Not quite.6 rows of 6 is 6 + 6 + 6 + 6 + 6 + 6 = 3",
+"k": 4,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 2875.1,
+"wallet": 0
+},
+{
+"banner": "Not quite. \u201cisn't\u201d is short for \u201cis not\u201d.\n  \u270f\ufe0f Board",
+"chip": "1,540",
+"feed": "Not quite.6 rows of 6 is 6 + 6 + 6 + 6 + 6 + 6 = 3",
+"k": 5,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 2891.1,
+"wallet": 0
+}
+],
+"wallet": 0
+},
+{
+"confirmText": "",
+"daily": 0,
+"diskCoins": 154,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 0,
+"honest": 0,
+"pickups": {
+"parcel": 16
+},
+"retry": 0,
+"secs": 106.557,
+"total": 5
+},
+"noTime": {
+"answers": 0,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 0
+},
+"res": {
+"answers": 0,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 0
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "delivery",
+"hud": {
+"coins": 0,
+"parcels": 16,
+"right": 1
+},
+"log": {
+"coins": 0,
+"maxStars": 5,
+"quit": false,
+"right": 1,
+"secs": 107,
+"stars": 1,
+"total": 5
+},
+"memCoins": 154,
+"nLogs": 1,
+"opt": {
+"cap": 200,
+"grade": 3,
+"idle": 1,
+"kind": "x-idle"
+},
+"payTimes": [],
+"pays": [],
+"pill": null,
+"rec": 5,
+"recLog": [
+0,
+0,
+0,
+0,
+1
+],
+"res": {
+"chip": "1,540",
+"coinsText": "",
+"head": "Warm Cocoa Delivered!",
+"lines": [
+"Deliveries: 5 of 5 cabins",
+"Right answers: 1 of 5",
+"Cocoa parcels grabbed: 16",
+"Snowdrifts plowed: 2"
+],
+"stars": "1 of 5 stars"
+},
+"resultsShown": 1,
+"right": 1,
+"secs": 107,
+"secsAll": 113.1,
+"seen": [
+{
+"banner": "Not quite. -less means without. So \u201ccareless\u201d means without care.\n  \u270f\ufe0f Board",
+"chip": "1,540",
+"feed": "Not quite.6 rows of 6 is 6 + 6 + 6 + 6 + 6 + 6 = 3",
+"k": 1,
+"ok": 0,
+"paidNow": 0,
+"since": 7.9,
+"t": 2973.9,
+"wallet": 0
+},
+{
+"banner": "Not quite. 3 rows of 2 is 2 + 2 + 2 = 6.\n  \u270f\ufe0f Board",
+"chip": "1,540",
+"feed": "Not quite.6 rows of 6 is 6 + 6 + 6 + 6 + 6 + 6 = 3",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 7.9,
+"t": 2993.3,
+"wallet": 0
+},
+{
+"banner": "Not quite. \u201csee\u201d is a tricky verb. In the past it becomes \u201csaw\u201d, not \u201cseed\u201d.\n  \u270f\ufe0f Board",
+"chip": "1,540",
+"feed": "Not quite.6 rows of 6 is 6 + 6 + 6 + 6 + 6 + 6 = 3",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 7.9,
+"t": 3012.8,
+"wallet": 0
+},
+{
+"banner": "Not quite. 2 groups of 8 make 16. 2 \u00d7 8 = 16.\n  \u270f\ufe0f Board",
+"chip": "1,540",
+"feed": "Not quite.6 rows of 6 is 6 + 6 + 6 + 6 + 6 + 6 = 3",
+"k": 4,
+"ok": 0,
+"paidNow": 0,
+"since": 7.9,
+"t": 3032.2,
+"wallet": 0
+},
+{
+"banner": "Warm cocoa delivered! \n  \u270f\ufe0f Board",
+"chip": "1,540",
+"feed": "Not quite.6 rows of 6 is 6 + 6 + 6 + 6 + 6 + 6 = 3",
+"k": 5,
+"ok": 1,
+"paidNow": 0,
+"since": 7.9,
+"t": 3051.6,
+"wallet": 0
+}
+],
+"wallet": 0
+}
+],
+"errs": []
+}
