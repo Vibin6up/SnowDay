@@ -192,6 +192,10 @@ final class ClassCalls
                 }
                 $user = Work::lockUser($db, $row['user_id']);
                 if ($user['status'] !== 'deleted' && $user['role'] === 'student' && Enrollments::current($db, $row['user_id']) === null) {
+                    if (Agreement::lacks($db, $id, (int) $row['user_id'])) {
+                        Enrollments::request($db, $id, (int) $row['user_id']);          // a class at home by now: the parent agrees first
+                        continue;
+                    }
                     Enrollments::enter($db, $id, $row['user_id'], $call->caller->userId);
                     $db->run('UPDATE enrollments SET joined_at = ? WHERE class_id = ? AND user_id = ?', [$row['joined_at'], $id, $row['user_id']]);
                 }

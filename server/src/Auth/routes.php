@@ -27,7 +27,7 @@ return [
     new Route('POST', '/teacher/classes/{cid}/roster/give-all', 'class:edit', [RosterTeacher::class, 'giveAll'], maxBody: 1024),
     new Route('POST', '/teacher/classes/{cid}/roster/unlock-all', 'class:edit', [RosterTeacher::class, 'unlockAll'], maxBody: 1024),
     new Route('POST', '/teacher/classes/{cid}/roster/{sid}/unlock', 'class:edit', [RosterTeacher::class, 'unlock'], maxBody: 1024),
-    new Route('DELETE', '/teacher/classes/{cid}/students/{sid}/roster', 'class:edit', [RosterTeacher::class, 'remove'], maxBody: 1024),
+    new Route('DELETE', '/teacher/classes/{cid}/students/{sid}/roster', 'class:edit', [RosterTeacher::class, 'remove'], maxBody: 1024, beforeAgreement: true),
     // Adding Google to a picture child (D89). Nothing is tied to the child before a teacher's yes.
     new Route('GET', '/me/google-link', 'student', [GoogleLink::class, 'mine']),
     new Route('POST', '/me/google-link', 'student', [GoogleLink::class, 'ask'], maxBody: 16384),

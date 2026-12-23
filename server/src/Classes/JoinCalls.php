@@ -130,10 +130,13 @@ final class JoinCalls
             throw ClassError::of('wrong_school');
         }
         $waiting = ['state' => 'waiting', 'class' => self::classOf($class)];
-        if ($status === 'pending' && $class['join_mode'] !== 'open' && $row['joined_at'] > Enrollments::requestsSince($call->app->config)) {
+        // A class at home: the child waits for the parent's agreement, however the class takes others (PLAT-80). Only the request is stored.
+        $lacks = Agreement::lacks($db, $classId, $me);
+        $closed = Enrollments::isFamily($db, $classId) && !Agreement::isOpen($call->app);
+        if ($status === 'pending' && ($class['join_mode'] !== 'open' || $lacks) && !$closed && $row['joined_at'] > Enrollments::requestsSince($call->app->config)) {
             return $waiting;
         }
-        if ($class['join_mode'] === 'locked') {
+        if ($class['join_mode'] === 'locked' || $closed) {                 // closed family classes take nobody, and then nothing is stored
             throw ClassError::of('joining_locked');
         }
         if (Enrollments::isFull($db, $class, $call->app->config)) {
@@ -147,13 +150,13 @@ final class JoinCalls
         if ($look) {
             return $waiting;
         }
-        if ($old !== null && $class['join_mode'] === 'open') {
+        if ($old !== null && $class['join_mode'] === 'open' && !$lacks) {
             // Three moves a day. Counted inside the transaction on purpose: the count stays only when the move does, and the
             // limit speaks last, so that it tells nothing about a code.
             $call->app->limits->hit('class_move', $call->app->limits->user($me));
         }
         Enrollments::forceClassLook($db, $classId, $me);
-        if ($class['join_mode'] === 'approve') {
+        if ($class['join_mode'] === 'approve' || $lacks) {
             Enrollments::request($db, $classId, $me);
             Work::audit($call, 'class.join_asked', $classId, 'user', $me);
             return $waiting;

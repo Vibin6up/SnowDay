@@ -498,3 +498,11 @@ sync_days,flags,E4,P-09
 sync_days,dropped,E4,P-09
 family_classes,class_id,C1,D115
 family_classes,made_at,C1,D115
+parent_agreements,id,A10,PLAT-80
+parent_agreements,parent_no,A10,PLAT-80
+parent_agreements,child_no,A10,PLAT-80
+parent_agreements,policy_version,A10,PLAT-80
+parent_agreements,made_player,A10,PLAT-80
+parent_agreements,agreed_at,A10,PLAT-80
+parent_agreements,withdrawn_at,A10,PLAT-80
+parent_agreements,keep_until,A10,PLAT-80

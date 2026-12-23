@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Owner;
 
 use SnowDay\Auth\{Accounts, Identity, SignIn};
+use SnowDay\Classes\Agreement;
 use SnowDay\Core\{ApiError, Call, Caller, Db, Response};
 
 /** The owner finds an account and changes what it may do (PLAT-35, DASH-60). The owner's own account is out of reach of all of it. */
@@ -187,6 +188,7 @@ final class AccountCalls
             if ($newRole && $user['role'] !== 'student' && $db->one("SELECT id FROM classes WHERE owner_user_id = ? AND status <> 'deleted' LIMIT 1", [$id]) !== null) {
                 throw OwnerError::of('role_needs_no_classes');
             }
+            $newRole && Agreement::endOfParent($db, $id, Work::now());
             if ($newRole) {
                 $set['role_source'] = 'owner';
             }

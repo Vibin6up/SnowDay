@@ -61,8 +61,8 @@ final class Enrollments
 
     /**
      * Put the child in this class, out of any other (D11). Gives back the id of the class they left, or null.
-     * $by: the account that did it. All checks are the caller's, but one, which no way into a class may forget: nobody goes from a
-     * school class into a family class (D115).
+     * $by: the account that did it. All checks are the caller's, but two, which no way into a class may forget: nobody goes from a school
+     * class into a family class (D115), and a family class takes nobody without that parent's agreement (PLAT-80, Agreement).
      */
     public static function enter(Db $db, int $classId, int $userId, int $by): ?int
     {
@@ -72,6 +72,9 @@ final class Enrollments
         }
         if (self::staysInSchool($db, $classId, $userId)) {
             throw ClassError::of('in_school_class');
+        }
+        if (Agreement::lacks($db, $classId, $userId)) {
+            throw AgreementError::of('agreement_needed');
         }
         if ($old !== null) {
             self::end($db, (int) $old['id'], $userId, 'left', 'moved', $by);        // first: only one active row may exist
@@ -84,6 +87,8 @@ final class Enrollments
         $db->run('UPDATE users SET needs_code = 0, grade_locked_at = COALESCE(grade_locked_at, ?) WHERE id = ?', [$now, $userId]);
         // Coin grants lock this row, so it must be there.
         $db->run('INSERT INTO wallets (user_id, updated_at) VALUES (?, ?) ON DUPLICATE KEY UPDATE user_id = user_id', [$userId, $now]);
+        Agreement::entered($db, $classId, $userId);
+        Agreement::endLoose($db, $userId, $now);
         return $old === null ? null : (int) $old['id'];
     }
 
@@ -94,6 +99,7 @@ final class Enrollments
         $now = Work::now();
         $db->run("INSERT INTO enrollments (class_id, user_id, status, joined_at) VALUES (?, ?, 'pending', ?)
             ON DUPLICATE KEY UPDATE status = 'pending', joined_at = ?", [$classId, $userId, $now, $now]);
+        Agreement::endLoose($db, $userId, $now);
     }
 
     /**
@@ -114,6 +120,7 @@ final class Enrollments
     public static function refuse(Db $db, int $classId, int $userId): void
     {
         $db->run("UPDATE enrollments SET status = 'removed' WHERE class_id = ? AND user_id = ? AND status = 'pending'", [$classId, $userId]);
+        Agreement::endLoose($db, $userId, Work::now());
     }
 
     /** A request that ran out: as if it had never been made. An earlier member is "left" again. */
@@ -121,6 +128,7 @@ final class Enrollments
     {
         $db->run("DELETE FROM enrollments WHERE class_id = ? AND user_id = ? AND status = 'pending' AND ended_at IS NULL", [$classId, $userId]);
         $db->run("UPDATE enrollments SET status = 'left' WHERE class_id = ? AND user_id = ? AND status = 'pending'", [$classId, $userId]);
+        Agreement::endLoose($db, $userId, Work::now());
     }
 
     /** The child leaves. Coins, things and the player's save stay with the child; the class's settings for them stop counting. */

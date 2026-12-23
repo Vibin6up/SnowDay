@@ -12,7 +12,8 @@ const OLD_ZONES = { "America/Indianapolis": "America/Indiana/Indianapolis", "Ame
 export const nameTaken = (name, but) => ((S.classes && S.classes.classes) || []).some((c) => c.id !== but && c.name.trim().toLowerCase() === name.trim().toLowerCase());
 export const TAKEN = "You already have a class with this name. Pick another one, such as “Period 2”.";
 
-const Steps = ({ at }) => html`<ol class="steps" aria-label="Steps">${["Name and grade", "Show the code", "Students join"].map((t, i) => html`<li key=${t} class=${i + 1 < at ? "done" : i + 1 === at ? "now" : ""} aria-current=${i + 1 === at ? "step" : null}>
+const isParent = () => S.me.user.role === "parent";       // a family class goes on with the parent's agreement, not with a code on the board
+const Steps = ({ at }) => !isParent() && html`<ol class="steps" aria-label="Steps">${["Name and grade", "Show the code", "Students join"].map((t, i) => html`<li key=${t} class=${i + 1 < at ? "done" : i + 1 === at ? "now" : ""} aria-current=${i + 1 === at ? "step" : null}>
   <b>${i + 1 < at ? html`<${Icon} n="check" s="16" />` : i + 1}</b><span>${t}</span></li>`)}</ol>`;
 
 export function NewClass() {
@@ -33,10 +34,10 @@ export function NewClass() {
       catch (e) { if (!(e.fields && e.fields.tz)) throw e; delete body.tz; c = await api.createClass(body); }     // the site's own time zone then
       putClass(c);
       loadClasses().catch(() => {});
-      location.replace(`#/c/${c.id}/start`);      // its own address: a reload stays here, and "Back" does not offer the empty form
+      location.replace(`#/c/${c.id}${isParent() ? "" : "/start"}`);      // its own address: a reload stays here, and "Back" does not offer the empty form
     } catch (e) { setErrors(e.fields && (e.fields.name || e.fields.grade || e.fields.room_number) ? e.fields : { all: sayError(e) }); }
   };
-  return html`<div class="narrow"><${Steps} at=${1} /><section class="card roomy"><h1>Make a class</h1>${S.me.user.role === "parent" && html`<p class="note">During the pilot a class of your own is only for looking around. Please do not add a child to it. A child in a school class stays there, and your code does not work for them.</p>`}
+  return html`<div class="narrow"><${Steps} at=${1} /><section class="card roomy"><h1>Make a class</h1>${isParent() && html`<p class="note">During the pilot a class of your own is only for looking around. Please do not add a child to it. A child in a school class stays there, and your code does not work for them.</p>`}
     <form ref=${form} onSubmit=${(e) => { e.preventDefault(); e.currentTarget.querySelector(".btn.main").click(); }}>
       <${Field} label="Class name" hint="Students see this name when they join." value=${name} error=${errors.name} onInput=${setName} maxlength="40" autocomplete="off" placeholder="Mitten Room" data-tour="new-name" autofocus />
       <div class=${"field" + (errors.grade ? " wrong" : "")} data-tour="new-grade"><span class="label" id="gl">Grade</span><${Pick} cls="large" label="Grade" options=${GRADES} value=${grade} describedby="gh" onPick=${setGrade} />

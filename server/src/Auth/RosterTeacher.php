@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Auth;
 
-use SnowDay\Classes\{ClassError, Codes, Enrollments, JoinCalls, Work};
+use SnowDay\Classes\{Agreement, AgreementError, ClassError, Codes, Enrollments, JoinCalls, Work};
 use SnowDay\Core\{ApiError, App, Call, Db, Response};
 
 /** Picture login, the teacher's side (PLAT-25, DASH-10, D50). App has checked that the caller may edit {cid}. */
@@ -28,7 +28,8 @@ final class RosterTeacher
     public static function paste(Call $call): Response
     {
         $f = $call->fields();
-        foreach (array_diff(array_keys($call->body), ['names', 'dry_run', 'students']) as $other) {
+        $home = Enrollments::isFamily($call->app->db, (int) $call->class['id']);
+        foreach (array_diff(array_keys($call->body), ['names', 'dry_run', 'students', ...($home ? ['agreement'] : [])]) as $other) {
             $f->problem((string) $other, 'This cannot be changed here.');
         }
         $text = $call->body['names'] ?? null;           // not text(): that trims, and the line numbers would be off
@@ -40,13 +41,16 @@ final class RosterTeacher
         $dry = $call->body['dry_run'] ?? false;
         is_bool($dry) || $f->problem('dry_run', 'This must be true or false.');
         $seen = $f->number('students', 0, 255, $dry !== true);
+        $agreed = is_array($call->body['agreement'] ?? null) ? $call->body['agreement'] : [];
+        $version = $home && $dry === false && $agreed ? Agreement::readTick($f, $agreed, 'agreement.') : 0;
         $f->done();
 
-        $reply = Work::run($call->app->db, function (Db $db) use ($call, $text, $dry, $seen): array {
+        $reply = Work::run($call->app->db, function (Db $db) use ($call, $text, $dry, $seen, $agreed, $version, $home): array {
             $class = self::lockOn($call, $db);
             $id = (int) $class['id'];
             $owner = $db->one('SELECT role, status, hd FROM users WHERE id = ?', [$class['owner_user_id']]);
             self::checkSchool($call, $db, $owner);
+            $home && Agreement::mustBeOpen($call, $class);
             $here = array_column($db->all("SELECT u.display_name FROM enrollments e JOIN users u ON u.id = e.user_id WHERE e.class_id = ? AND e.status = 'active'", [$id]), 'display_name');
             $rows = RosterNames::read($text, $here);
             $free = max(0, min((int) $class['max_students'], Enrollments::seatCap($call->app->config)) - count($here));
@@ -64,7 +68,12 @@ final class RosterTeacher
             if (count($rows) > $free) {
                 throw ClassError::of('class_full');
             }
-            $made = array_map(fn (array $r): array => self::create($call, $db, $id, $r['display_name'], $owner['hd']), $rows);
+            // One tick for each child: the lines of the list the parent agreed to.
+            $not = $home ? array_filter($rows, fn (array $r): bool => !in_array($r['line'], (array) ($agreed['lines'] ?? []), true)) : [];
+            if ($not) {
+                throw AgreementError::of('agreement_needed', array_fill_keys(array_map(fn (array $r): string => "line_$r[line]", $not), 'Please agree for this child first.'));
+            }
+            $made = array_map(fn (array $r): array => self::create($call, $db, $id, $r['display_name'], $owner['hd'], $home ? $version : null), $rows);
             Work::audit($call, 'roster.pasted', $id, 'class', $id, ['made' => count($made)]);
             return ['students' => $made, 'seats_left' => $free - count($made)];
         });
@@ -92,6 +101,9 @@ final class RosterTeacher
             $class = self::lockOn($call, $db);
             $id = (int) $class['id'];
             $userId = self::lockChild($call, $db, $id, mayLack: true);
+            if (Agreement::lacks($db, $id, $userId)) {
+                throw AgreementError::of('agreement_needed');
+            }
             self::renew($call, $db, $id, $userId, Roster::length($db, $id));
             return ['code' => Codes::show($class['join_code']), 'card' => self::card($call->app, self::rows($db, $id, $userId)[0] ?? throw ApiError::of('not_found')),
                 'linked' => GoogleLinkTeacher::linkOf($db, $userId)];
@@ -241,25 +253,35 @@ final class RosterTeacher
      */
     private static function checkSchool(Call $call, Db $db, array $owner): void
     {
-        if ($call->app->flags->get('student_signup') === 'open' || $owner['role'] === 'owner') {
-            return;
+        self::schoolIsOpen($call->app, $db, $owner) || throw RosterError::of('school_not_open');
+    }
+
+    /** @param array<string,mixed> $owner role and hd of the class's owner */
+    public static function schoolIsOpen(App $app, Db $db, array $owner): bool
+    {
+        if ($app->flags->get('student_signup') === 'open' || $owner['role'] === 'owner') {
+            return true;
         }
         foreach ($db->all("SELECT domain FROM domain_rules WHERE outcome = 'student'") as $rule) {
             if (JoinCalls::sameSchool($rule['domain'], $owner['hd'])) {      // the school's own name, or its students' (student.school.example)
-                return;
+                return true;
             }
         }
-        throw RosterError::of('school_not_open');
+        return false;
     }
 
-    /** Stored about the child: the short name, the school's domain (for the school lock), the class and the encrypted pictures. */
-    private static function create(Call $call, Db $db, int $classId, string $name, ?string $school): array
+    /**
+     * Stored about the child: the short name, the school's domain (for the school lock), the class and the encrypted pictures.
+     * $agreed: in a class at home, the version of the policy its parent has just agreed to for this child.
+     */
+    private static function create(Call $call, Db $db, int $classId, string $name, ?string $school, ?int $agreed): array
     {
         $public = Accounts::publicId();
         $now = Work::now();
         $db->run("INSERT INTO users (public_id, auth_type, role, role_source, hd, display_name, name_source, created_at) VALUES (?, 'roster', 'student', 'roster', ?, ?, 'teacher', ?)",
             [$public, $school, $name, $now]);
         $userId = (int) $db->pdo()->lastInsertId();
+        $agreed === null || Agreement::record($call, $db, $classId, $userId, $agreed, madePlayer: true);
         $db->run('INSERT INTO roster_credentials (user_id, pin_pictures, rotated_at) VALUES (?, ?, ?)',
             [$userId, Pictures::seal(Pictures::pick(Roster::length($db, $classId)), $userId, $call->app->config), $now]);
         Enrollments::enter($db, $classId, $userId, $call->caller->userId);
@@ -273,20 +295,20 @@ final class RosterTeacher
             'locked' => (int) $r['failed_count'] >= Roster::TRIES];
     }
 
-    /** The children in the class now, with and without pictures ("pictures" null). @return list<array<string,mixed>> */
+    /** The children in the class now, with and without pictures ("pictures" null). Not those a parent has not agreed for: no card is made or shown. @return list<array<string,mixed>> */
     private static function everyone(Db $db, int $classId): array
     {
         return $db->all("SELECT u.id AS user_id, u.public_id, r.user_id AS pictures FROM enrollments e JOIN users u ON u.id = e.user_id
-            LEFT JOIN roster_credentials r ON r.user_id = u.id WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student'
-            ORDER BY u.display_name, u.id", [$classId]);
+            LEFT JOIN roster_credentials r ON r.user_id = u.id WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student' AND NOT " . Agreement::BLOCKED . '
+            ORDER BY u.display_name, u.id', [$classId]);
     }
 
-    /** login_cards_for_class of tests/migrations/queries.txt: only children who are in the class now. */
+    /** login_cards_for_class of tests/migrations/queries.txt: only children who are in the class now, and in a class at home only those with an agreement. */
     private static function rows(Db $db, int $classId, ?int $userId = null): array
     {
         return $db->all("SELECT r.user_id, u.public_id, u.display_name, r.pin_pictures, r.failed_count FROM enrollments e
             JOIN roster_credentials r ON r.user_id = e.user_id JOIN users u ON u.id = e.user_id
-            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student'" . ($userId === null ? '' : ' AND u.id = ?') . '
+            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student' AND NOT " . Agreement::BLOCKED . ($userId === null ? '' : ' AND u.id = ?') . '
             ORDER BY u.display_name, u.id', $userId === null ? [$classId] : [$classId, $userId]);
     }
 }

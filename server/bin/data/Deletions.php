@@ -27,9 +27,10 @@ final class Deletions
         return self::folder() . '/deletions.log';
     }
 
-    public static function note(string $kind, int $id, string $publicId, string $made, int $now): void
+    /** @param array<string,int> $more for the kind "agreement": the parent's number (TakenBack) */
+    public static function note(string $kind, int $id, string $publicId, string $made, int $now, array $more = []): void
     {
-        $line = json_encode(['at' => gmdate('Y-m-d H:i:s', $now), 'kind' => $kind, 'id' => $id, 'made' => $made, 'mark' => hash('sha256', $publicId)]);
+        $line = json_encode(['at' => gmdate('Y-m-d H:i:s', $now), 'kind' => $kind, 'id' => $id, 'made' => $made, 'mark' => hash('sha256', $publicId)] + $more);
         $new = !is_file(self::file());
         if (@file_put_contents(self::file(), "$line\n", FILE_APPEND | LOCK_EX) === false) {
             throw new NoteError('Cannot write ' . self::file() . ', so nothing was deleted.');

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Bin;
 
 use SnowDay\System\CrashReports;
-use SnowDay\Classes\Work;
+use SnowDay\Classes\{Agreement, Work};
 use SnowDay\Core\Db;
 
 /** Everything stored about one child: count it, collect it, delete it, and prove that it is gone. For the command line only. */
@@ -219,7 +219,8 @@ final class ChildData
      * - lines in audit_log, without whom they were about (no number, no details, no network): that a class changed is still true;
      * - one line "student.deleted" and, for a request, one row in data_requests: the account's number and no name. After a backup
      *   is restored the number is what lets us delete the child again;
-     * - gifts to a class: how much and to how many, never to whom.
+     * - gifts to a class: how much and to how many, never to whom;
+     * - that a parent agreed, and took it back: two account numbers, the version and the times, for two more years.
      * @param string $why the word for the audit line: request, idle, closed, class_deleted
      * @return list<string> the exports with this child in them, which are removed too
      */
@@ -252,6 +253,8 @@ final class ChildData
             $db->run('UPDATE audit_log SET actor_id = NULL, ip_hmac = NULL WHERE actor_id = ?', [$id]);
             $db->run("UPDATE data_requests SET target_note = NULL WHERE target_type = 'user' AND target_id = ?", [$id]);
             CrashReports::sweep($db, [$user['display_name'], $user['public_id']]);
+            $db->run('UPDATE parent_agreements SET keep_until = ? WHERE child_no = ? AND keep_until IS NULL', [Nightly::keepAgreement($now), $id]);
+            Agreement::endOfParent($db, $id, $at);                      // when it was a parent's account
             $db->run('DELETE FROM users WHERE id = ?', [$id]);          // the foreign keys take everything else
             $db->run("INSERT INTO audit_log (actor_role, action, target_type, target_id, details, created_at) VALUES (?, ?, 'user', ?, ?, ?)",
                 [$actor, $user['role'] === 'student' ? 'student.deleted' : 'user.deleted', $id, json_encode(['why' => $why]), $at]);
@@ -275,7 +278,7 @@ final class ChildData
             $or = [];
             $values = [];
             if (str_ends_with($d, 'int')) {
-                if ($everywhere || preg_match('/user|_by$|^actor_id$/', $c) || ($t === 'users' && $c === 'id')) {
+                if ($everywhere || preg_match('/user|_by$|^actor_id$|^child_no$/', $c) || ($t === 'users' && $c === 'id')) {
                     $or[] = "`$c` = $id";
                 } elseif ($c === 'target_id') {
                     $or[] = "(`$c` = $id AND target_type = 'user')";
@@ -292,6 +295,7 @@ final class ChildData
             $but = match ("$t.$c") {
                 'audit_log.target_id' => " AND action NOT IN ('student.deleted', 'student.exported')",
                 'data_requests.target_id' => ' AND 1 = 0',
+                'parent_agreements.child_no' => ' AND keep_until IS NULL',          // without a day to go it would stay for ever
                 default => '',
             };
             $st = $pdo->prepare("SELECT COUNT(*) FROM `$t` WHERE (" . implode(' OR ', $or) . ")$but");

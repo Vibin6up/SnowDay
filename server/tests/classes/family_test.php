@@ -4,6 +4,12 @@
 declare(strict_types=1);
 require __DIR__ . '/../roster/helpers.php';
 
+// As if the privacy page had its part for classes at home (Agreement::isOpen), so that only the school class speaks here.
+$folder = sys_get_temp_dir() . '/snowday-fam-' . bin2hex(random_bytes(6));
+mkdir($folder, 0700);
+register_shutdown_function(fn () => exec('rm -rf ' . escapeshellarg($folder)));
+file_put_contents("$folder/config.php", '<?php return ' . var_export(['home_classes' => true] + (require test_config_path()), true) . ';');
+putenv("SNOWDAY_CONFIG=$folder/config.php");
 $s = roster_school();
 $s->flag('parent_approval', 'on');
 $tess = $s->person('tess', 'teacher');
@@ -11,6 +17,10 @@ $pat = $s->person('pat', 'parent');
 $make = fn (Browser $who, string $name, array $more = []): array => $who->call('POST', '/teacher/classes', $more + ['name' => $name, 'grade' => 2, 'login_mode' => 'both'])['json'];
 $pine = $make($tess, 'Pine Room');
 $den = $make($pat, 'Den Room');
+// In a family class the parent must have agreed (agreement_test.php). Here everybody has, so that only the school class speaks.
+$last = (int) $s->row('SELECT COALESCE(MAX(id), 0) AS n FROM parent_agreements')['n'];
+register_shutdown_function(fn () => $s->run("DELETE FROM parent_agreements WHERE id > $last"));
+$agree = fn (string $parent, string $child) => $s->run('INSERT INTO parent_agreements (parent_no, child_no, policy_version, made_player, agreed_at) VALUES (?, ?, 2, 0, UTC_TIMESTAMP())', [$s->user($parent)['id'], $s->user($child)['id']]);
 $join = fn (Browser $b, array $c, array $more = []): array => $b->call('POST', '/me/class/join', ['code' => $c['code']] + $more);
 $sid = fn (string $name): string => (string) $s->user($name)['public_id'];
 $at = fn (array $c, string $name, string $what): string => "/teacher/classes/{$c['id']}/students/{$sid($name)}/$what";
@@ -21,6 +31,8 @@ echo "- with the code\n";
 $kid = $s->person('kid');
 same([200, 'joined'], said($join($kid, $pine)), 'a child joins the class of a teacher');
 $before = $school('kid');
+$agree('pat', 'kid');
+$agree('tess', 'kid');
 foreach (['open', 'approve', 'locked'] as $mode) {
     $pat->call('PATCH', "/teacher/classes/{$den['id']}", ['join_mode' => $mode]);
     $r = $join($kid, $den);
@@ -45,6 +57,7 @@ same(200, $pat->call('POST', $at($den, 'kid', 'remove'), [])['status'], 'saying 
 same($before, $school('kid'), 'and changes nothing at school');
 // Taken out by the parent once, in a school class since.
 $back = $s->person('back');
+$agree('pat', 'back');
 $join($back, $den);
 $pat->call('POST', $at($den, 'back', 'remove'), []);
 $s->again($back, 'back');
@@ -60,11 +73,14 @@ $s->run("DELETE FROM class_staff WHERE class_id = ? AND staff_role = 'coteacher'
 
 echo "- by a list of names\n";
 $many = (int) $s->row('SELECT COUNT(*) AS n FROM users')['n'];
-$cards = pasted($pat, "/teacher/classes/{$den['id']}", 'Maya R.');
+$n = $pat->call('POST', "/teacher/classes/{$den['id']}/roster/paste", ['names' => 'Maya R.', 'dry_run' => true])['json']['students'];
+$pat->call('POST', "/teacher/classes/{$den['id']}/roster/paste", ['names' => 'Maya R.', 'students' => $n, 'agreement' => ['version' => 2, 'guardian' => true, 'lines' => [1]]]);
+$cards = cards($pat, "/teacher/classes/{$den['id']}");
 same([1, $many + 1, true, $before], [count($cards), (int) $s->row('SELECT COUNT(*) AS n FROM users')['n'], $cards['Maya R.']['id'] !== $sid('kid'), $school('kid')], 'the same name on a parent\'s list is a new player, never the child from school');
 
 echo "- the other way round\n";
 $free = $s->person('free');
+$agree('pat', 'free');
 same([200, 'joined'], said($join($free, $den)), 'a child in no class may join a family class');
 $r = $join($free, $pine);
 same([409, 'confirm_move', 'Den Room', 'Pine Room'], [...said($r), $r['json']['error']['fields']['from'], $r['json']['error']['fields']['to']], 'a school class\'s code asks, as always');
@@ -73,14 +89,12 @@ same(['left', 'active'], [$s->enrollment($den, 'free')['status'], $s->enrollment
 same([403, 'family_code'], said($join($free, $den)), 'from then on they stay');
 $loft = $make($pat, 'Loft Room');
 $two = $s->person('two');
+$agree('pat', 'two');
 $join($two, $den);
 same([200, 'joined'], said(move($two, $loft['code'])), 'between two family classes nothing has changed');
 
 echo "- no Google in a family class\n";
 $google = new PretendGoogle('k1');
-$folder = sys_get_temp_dir() . '/snowday-fam-' . bin2hex(random_bytes(6));
-mkdir($folder, 0700);
-register_shutdown_function(fn () => exec('rm -rf ' . escapeshellarg($folder)));
 file_put_contents("$folder/config.php", '<?php return ' . var_export(['google_client_id' => CLIENT_ID, 'google_keys' => $google->keySet()] + (require $s->config), true) . ';');
 putenv("SNOWDAY_CONFIG=$folder/config.php");
 $parent = as_pad($pat);
@@ -127,5 +141,6 @@ $s->run("UPDATE users SET role = 'teacher' WHERE google_sub = 'seed-tc-tess'");
 $tess = $s->signIn('seed-tc-tess');
 $tess->call('POST', "/teacher/classes/{$pine['id']}/archive", []);
 $s->again($kid, 'kid');
+$agree('pat', 'kid');
 same([200, 'joined'], said($join($kid, $den)), 'when the school class is over, the child is free');
 finish();
