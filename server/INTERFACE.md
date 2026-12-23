@@ -877,3 +877,44 @@ rushed ones included. `coins`: the balance. `last_seen`: unix ms, or null. No na
   (`Town.addSecret`) and the achievements of `server/catalog.json`. The words a save section may hold are `server/words.json`, made by `python3 tools/export_words.py` from the game's scripts. `--check` of all three runs in the tests and fails when a copy is stale. The weekly bonus (150), a town payment (25) and Santa's numbers are not in a table yet: they are in `Sync/Rules.php`.
 - `Sync\SyncCall::sync($app, $userId, $batch, $sections)` is the whole sync without the web around it, for tests and for a local back end.
 <!-- P-09: end -->
+
+<!-- P-25: begin -->
+## Reports
+What the numbers mean, in words for a teacher: `server/REPORTS.md`. An example reply of every call: `server/tests/contract.json`, `reports`. All are `GET` under `/teacher/classes/{cid}/reports`, for the staff of the class
+(viewers too; a parent for a class of their own). Never for a student's session (`forbidden`); another class is `not_found`.
+
+| Call | Beside the filters | What comes back |
+|---|---|---|
+| `/options` | | What the filter bar offers: `today`, `first_day` with anything in it (or null), `answers_from`, `subjects`, `skills` with their `levels` and standard codes, `levels`, `games`, `students` (id, name), and the numbers of the `rules` |
+| `/summary` | `safe` | `totals`; `before`: the same for the equally long time just before; `students`, `students_active`, `days_active`; `play` (games, seconds); `by_subject`, `by_level`, `by_game` |
+| `/daily` | `by`, `safe` | By day beside the total. `by`: `all` (default), `student`, `subject`, `skill`, `level`, `game`. A row has its name, `students`, `total`, and `cells`: `[place in "days", questions, right_first, right_second, wrong, rushed, no_answer]` in the order of `columns`. By student: paged, everybody is in it |
+| `/skills` | `safe` | A row for each skill and level: counts, `students`, `bands` and `trends` (how many students in each), `trend` of the class |
+| `/students` | paged | A row for each student: counts, `active_days`, `last_day`, `bands` (how many skills in each), and `math` and `ela` with the `level` they work at and the trend there |
+| `/matrix` | paged | The mastery map: `skills` across; `rows` of students with `cells` `{skill, level, questions, right_first, first_try, band, score, answers, days, last_day, trend}`. A skill at two levels is two cells. No cell = never practised |
+| `/students/{sid}` | | One student: `totals`, `before`, `active_days`, `play` (games, seconds, coins), `subjects` with every level worked at and when, `strongest` and `next_steps` (three skills at most), `skills` with mastery, trend and `days` (cells as in `/daily`, with the date itself), `days`, `games` |
+| `/students/{sid}/answers` | `limit` 1 to 100 (50), `after` | The single questions, newest first: `question`, `choices`, `picked`, `second_picked`, `right_answer`, `result` (`right_first`, `right_second`, `wrong`, `no_answer`), `rushed`, `counts` (false: in no total), `hints`, `whiteboard`, `game`... `next`: send it as `after`; null = the end |
+| `/export.csv` | `kind`, `safe` | A CSV file. `kind`: `students`, `student_skills`, `student_days` (day by skill), `class_skills`, `class_days`. `safe` for the last two. 30 an hour; the log notes each. A plain link works: `<a href download>` |
+
+**Filters**, the same for all, all optional: `from`, `to` (`2027-01-15`; default the last 14 days, a year at most; a day to come becomes today), `students` (ids, with commas), `subject` (`math`, `ela`), `skills` (ids), `levels`
+(`K,1,2`; `0` is K too), `game`. 60 ids at most in one list. `limit` (1 to 100, default 60) and `offset` where it says "paged"; `next` is the next offset or null. A filter that is unknown or wrong: `422 invalid`, `fields` names it.
+Every reply repeats them: `range` `{from, to, asked_from, today, no_answer_from}` and `filters`.
+
+- **Counts** are always `questions`, `right_first`, `right_second`, `wrong`, `rushed`, `no_answer`, `first_try` (percent), `answer_s`, `average_s`, `helped` (with a hint), `whiteboard`. `questions` = the next three added up; `rushed` and `no_answer` stand beside
+  them. **`first_try` is null below 5 questions: write "3 of 4", or "not enough answers yet".** Never work out a percentage in the page.
+- **Mastery** is `{band, score, answers, days, last_day}`: `band` is `none`, `not_enough`, `help`, `getting`, `ontrack` or `mastered`; `score` is null for the first two. It stands on the last day of the range, whatever the first day is.
+- **Trend** is `{trend, before, now}`: `improving`, `steady`, `slipping`, `not_enough`; the two percentages of the halves, or null.
+- **Levels** are numbers, 0 is K: show `level_name`. The list may grow; read it from `/options`.
+- **One game** (`game=`): from the single answers, so 90 days back at most (`range.from` is then later than `asked_from`; show that). No mastery and no trend (null), `before` is null when its time is not whole, and `/matrix` refuses it.
+  `by=game` with no filter on skills, subject or levels knows questions and right first tries only: the other cells are null. With such a filter `by_game` goes 90 days back at most and has no `plays`.
+- `play` is null with a filter on subject, skills, levels or game: time in games belongs to a whole day.
+- `no_answer` is known from `range.no_answer_from` on. When that is later than `from`, say so.
+- **Days without anything are not in `days`.** Leave a gap; do not draw a zero.
+- **`safe=1`: the form for a projector.** No student, no level (`by_level` null), no standard code, and no line or day-cell with fewer than 5 students; `withheld` says how many lines are missing. Everything else about reports is for the teacher's own screen: with "Hide names"
+  or "Show big" on, ask with `safe=1`. A call without that form answers `422`.
+- **Who is in it:** students active in the class now, with what they did while in this class (`REPORTS.md`). A student who left: `409 not_in_class`; in the filter `students`: `422`, in the same words as an id that never was. An archived class: `409 class_archived`.
+- `429 slow_down` after 90 reports in a minute. Wait until the teacher stops moving a filter before you ask.
+
+### For the packages that build on this
+- `Reports\Source` has every query, `Filters` decides whose numbers may be read, `Counts` and `Progress` hold the rules. A new report uses these four; it does not write a second definition.
+- For the tests and the screens: `python3 server/dev.py seed-reports` adds two classes with 8 weeks of play. `server/README.md` names the students to look at.
+<!-- P-25: end -->
