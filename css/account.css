@@ -106,4 +106,9 @@
   .acct-picrow{ gap:8px; } .acct-pic{ min-height:84px; } .acct-pic img{ width:46px; height:46px; } .acct-pic small{ font-size:14px; }
   .acct-mine img{ width:88px; height:88px; }
 }
+/* a phone held upright: each row of six pictures becomes two lines of three, in the same order, so that every picture is on the screen */
+@media (max-width:560px){
+  .acct-picrow{ grid-template-columns:repeat(3,minmax(0,1fr)); } .acct-pics{ gap:8px; }
+  .acct-slots i{ width:58px; height:58px; } .acct-slots img{ width:46px; height:46px; }
+}
 @media (prefers-reduced-motion:reduce){ .acct-card,.acct-go.ready{ animation:none; } }
