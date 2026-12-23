@@ -108,13 +108,6 @@ export async function showNames() {
 }
 try { S.hide = JSON.parse(localStorage.getItem(PREF) || "{}").hide === true; } catch { /* nothing kept */ }
 
-/** The name to show, or "Student 4" while names are hidden. The number stays the same while the page is open. */
-export function nameOf(s) {
-  if (!S.hide) return s.display_name;
-  const all = S.room ? S.room.students : [];
-  return "Student " + (all.map((x) => x.id).sort().indexOf(s.id) + 1);
-}
-
 const IDLE = 20 * 60000;
 let lastUse = Date.now();
 for (const e of ["pointerdown", "keydown", "pointermove", "wheel"]) addEventListener(e, () => { lastUse = Date.now(); }, { passive: true, capture: true });
@@ -182,22 +175,11 @@ export function oops(e, retry) {
   toast(sayError(e), { kind: "bad", action: retry && (e.status === 0 || e.status >= 500) ? { label: "Try again", run: retry } : null });
 }
 
-// ---------- addresses: #/ , #/new , #/c/<class id>[/start|/settings|/setup|/reports] ----------
-export function route() {
-  const [a, b, c] = location.hash.replace(/^#\/?/, "").split("/");
-  if (a === "c" && b && c === "start") return { page: "start", cid: b };
-  return a === "c" && b ? { page: "class", cid: b, tab: /^(settings|setup|reports)$/.test(c) ? c : "students" } : { page: a === "new" ? "new" : "home" };
-}
 export const go = (hash) => { location.hash = hash; };
 
-// ---------- the classes and the class on screen ----------
+// ---------- the classes ----------
 const who = () => S.me && S.me.user.id;
 export async function loadClasses() {
   const me = who(), classes = await api.classes();
   if (me && me === who()) set({ classes });          // signed out meanwhile: nothing comes back on screen
-}
-export function putClass(c) {
-  if (S.classes) S.classes.classes = S.classes.classes.some((x) => x.id === c.id) ? S.classes.classes.map((x) => (x.id === c.id ? { ...x, ...c } : x)) : [...S.classes.classes, c];
-  if (S.room && S.room.cid === c.id) S.room.info = { ...S.room.info, ...c };
-  set({});
 }

@@ -1,7 +1,8 @@
 /* "School emails": what comes after the @ of students, and of teachers. Two questions, and nobody needs to know how it works inside. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
 import { S, sayError, usePoll, useS } from "./state.js";
-import { Button, Confirm, Dialog, Field, Icon, Pick, html, plural } from "./ui.js";
+import { Button, Icon, html, plural } from "./ui.js";
+import { Confirm, Dialog, Field, Pick } from "./windows.js";
 import { act, day, desk, here, keep, said } from "./owner-office.js";
 import { Part, Sends, Who, useLoad } from "./owner-parts.js";
 import { addEnding, changeEnding, endings, flags, joinedAlone, setFlag } from "./owner-contract.js";

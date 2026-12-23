@@ -7,6 +7,7 @@ const id = encodeURIComponent;
 Object.assign(desk, api.more((call) => ({
   find: (what) => call("POST", "/owner/users/find", what),
   account: (uid) => call("GET", `/owner/users/${id(uid)}`),
+  removeEmpty: (uid) => call("POST", `/owner/users/${id(uid)}/remove-empty`, {}),
   signOutAll: (uid) => call("POST", `/owner/users/${id(uid)}/logout-all`, {}),
 
   codes: () => call("GET", "/owner/teacher-codes").then((r) => r.teacher_codes),

@@ -2,9 +2,10 @@
    Nothing here can touch the owner's own account or make another owner: there is no control for it, and the server refuses it. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
 import { S, sayError, useS } from "./state.js";
-import { Button, Confirm, Dialog, Field, Icon, Loading, Pick, Switch, Trouble, html, plural } from "./ui.js";
+import { Button, Icon, Loading, Trouble, html, plural } from "./ui.js";
+import { Confirm, Dialog, Field, Pick, Switch } from "./windows.js";
 import { ParentsOff, schoolOf } from "./owner-extras.js";
-import { act, day, desk, fail, here, loadPending, said } from "./owner-office.js";
+import { act, day, desk, fail, here, keep, loadPending, said } from "./owner-office.js";
 import { Choose, Part, ROLE, Sends, Who, useLoad } from "./owner-parts.js";
 
 /** Where an account stands, in one word: [word, look]. */
@@ -30,7 +31,7 @@ function Finder({ role: first }) {
     catch (e) { if (mine === turn.current && S.me) setError(e); }
   };
   useEffect(() => { look(); return () => { turn.current++; }; }, [role, state]);
-  const bad = error && error.status === 422, changed = (a) => setFound((f) => f && { ...f, accounts: f.accounts.map((x) => (x.id === a.id ? a : x)) });
+  const bad = error && error.status === 422, changed = (a) => setFound((f) => f && { ...f, accounts: f.accounts.map((x) => (x.id === a.id ? a : x)) }), left = () => setFound((f) => f && { ...f, accounts: f.accounts.filter((x) => x.id !== who) });
   return html`<section class="card finder"><form onSubmit=${(e) => { e.preventDefault(); look(); }}>
       <${Field} label="Name or email" value=${q} onInput=${setQ} type="search" autocomplete="off" spellcheck="false" />
       <div class="field by"><span class="label" id="by">In</span><div class="row"><select aria-labelledby="by" value=${by} onChange=${(e) => setBy(e.currentTarget.value)}><option value="class">Class</option><option value="domain">School</option></select>
@@ -44,13 +45,13 @@ function Finder({ role: first }) {
         <tbody>${found.accounts.map((a) => html`<tr key=${a.id}><th scope="row"><button type="button" class="who" onClick=${() => setWho(a.id)}><span class="clip">${a.display_name}</span></button></th>
           <td class="any">${a.role === "student" ? (a.class ? a.class.name : html`<span class="soft">No class</span>`) : a.email || html`<span class="soft">Shows after the next sign-in</span>`}</td><td data-l="Role">${ROLE[a.role]}</td><td data-l="Status"><${Standing} a=${a} /></td><td data-l="Last sign-in">${day(a.last_login_at) || "–"}</td></tr>`)}</tbody></table>
         ${found.next && html`<div class="row center more-people"><${Button} onClick=${() => look(true)}>Show more</${Button}></div>`}</section>`}
-    ${who && html`<${Person} uid=${who} onClose=${() => setWho(null)} onChange=${changed} />`}`;
+    ${who && html`<${Person} uid=${who} onClose=${() => setWho(null)} onChange=${changed} onGone=${left} />`}`;
 }
 
 // ---------- one person ----------
-export function Person({ uid, onClose, onChange }) {
+export function Person({ uid, onClose, onChange, onGone }) {
   const of = useLoad(() => desk.account(uid), [uid]), [ask, setAsk] = useState("");
-  return html`<${Dialog} kind="drawer" title=${of.data ? of.data.account.display_name : "One moment"} onClose=${onClose}><${Part} of=${of} what="Getting the account">${({ account: a, classes }) => {
+  return html`<${Dialog} kind="drawer" title=${of.data ? of.data.account.display_name : "One moment"} onClose=${onClose}><${Part} of=${of} what="Getting the account">${({ account: a, classes, can_remove: empty }) => {
     const put = (r) => { of.put(r); if (onChange) onChange(r.account); loadPending().catch(() => {}); };
     /** Changes the account, says so, and offers the way back when there is one. */
     const change = async (what, part, words, back) => { put(await act(what, () => desk.change(a.id, part))); said(words, back && (async () => put(await act(`Undo for ${a.display_name}`, () => desk.change(a.id, back))))); };
@@ -62,31 +63,36 @@ export function Person({ uid, onClose, onChange }) {
         <div><dt>Signed up</dt><dd>${day(a.created_at)}</dd></div><div><dt>Last sign-in</dt><dd>${day(a.last_login_at) || "Not known"}</dd></div>
         ${a.approved_at && html`<div><dt>Approved</dt><dd>${day(a.approved_at)}, ${{ code: "with a teacher code", staff_ending: "through your teacher ending" }[a.approved_via] || "by you"}</dd></div>`}</dl>
       ${!a.can_change ? html`<p class="note">This is the owner's account. It cannot be changed here.</p>` : html`
-        <div class="set-row"><div class="set-text"><p class="set-name">Role</p><p class="hint">What this person is in Snow Day.</p></div><${Button} onClick=${() => setAsk("role")}>Change the role</${Button}></div>
+        <div class="set-row"><div class="set-text"><p class="set-name">Role</p><p class="hint">${a.classes_owned ? "It cannot change while they have a class." : "What this person is in Snow Day."}</p></div><${Button} onClick=${() => setAsk("role")}>Change the role</${Button}></div>
         ${adult && html`<div class="set-row"><div class="set-text"><p class="set-name">Approval</p><p class="hint" id="approval-hint">${paused ? "Restore the account first." : held && a.approval !== "approved" ? html`<${ParentsOff} />` : a.approval === "approved" ? "May make classes and class codes." : "May not make classes."}</p></div>
           ${a.approval === "approved" ? html`<${Button} onClick=${() => setAsk("revoke")}>Take it back</${Button}>` : html`<${Button} kind="main" disabled=${paused || held} aria-describedby="approval-hint" onClick=${() => quick(`Approve ${a.display_name}`, { approval: "approved" }, `${a.display_name} is approved.`, { approval: a.approval })}>Approve</${Button}>`}</div>`}
         ${adult && a.approval === "approved" && html`<div class="set-row"><div class="set-text"><p class="set-name" id="most">Most classes</p><p class="hint">How many classes they can have at a time.</p></div><select class="tiny" aria-labelledby="most" value=${a.class_limit} onChange=${(e) => { const to = +e.currentTarget.value; quick(`Set the most classes for ${a.display_name}`, { class_limit: to }, `${a.display_name} can have ${plural(to, "class", "classes")}.`, { class_limit: a.class_limit }); }}>${Array.from({ length: 10 }, (_, i) => html`<option key=${i} value=${i + 1}>${i + 1}</option>`)}</select></div>`}
         <div class="set-row"><div class="set-text"><p class="set-name">${paused ? "This account is paused" : "Pause the account"}</p><p class="hint">${paused ? "They cannot sign in." : "They are signed out and cannot sign in until you restore it."}</p></div>
           ${paused ? html`<${Button} kind="main" onClick=${() => quick(`Restore ${a.display_name}`, { status: "active" }, `${a.display_name} can sign in again.`)}>Restore</${Button}>` : html`<${Button} onClick=${() => setAsk("pause")}>Pause</${Button}>`}</div>
         <div class="set-row"><div class="set-text"><p class="set-name">Sign out everywhere</p><p class="hint">For a lost computer, or one left open. They can sign in again.</p></div><${Button} onClick=${() => setAsk("out")}>Sign out</${Button}></div>
+        ${empty && html`<div class="set-row"><div class="set-text"><p class="set-name">Remove this empty account</p><p class="hint">It has no class, no coins and nothing saved. Remove it when it is in the way, for example when this child already plays with a picture login.</p></div><${Button} onClick=${() => setAsk("remove")}>Remove</${Button}></div>`}
         ${ask === "role" && html`<${ChangeRole} a=${a} change=${change} onClose=${() => setAsk("")} />`}
         ${ask === "revoke" && html`<${Confirm} title="Take the approval back?" yes="Take it back" danger onClose=${() => setAsk("")} onYes=${() => change(`Take the approval of ${a.display_name} back`, { approval: "revoked" }, `${a.display_name} is not approved any more.`, { approval: "approved" })}><${Who} a=${a} />
           <p>They cannot make new classes or class codes. Classes they have now stay. You can approve them again at any time.</p></${Confirm}>`}
         ${ask === "pause" && html`<${Confirm} title="Pause this account?" yes="Pause" danger onClose=${() => setAsk("")} onYes=${() => change(`Pause ${a.display_name}`, { status: "suspended" }, `${a.display_name} is paused.`, { status: "active" })}><${Who} a=${a} />
           <p>They are signed out now on every computer, and cannot sign in until you restore the account.${a.classes_owned ? " Nobody can join their classes meanwhile. Students who are in stay in." : ""} Nothing is deleted.</p></${Confirm}>`}
         ${ask === "out" && html`<${Confirm} title="Sign out everywhere?" yes="Sign out everywhere" danger onClose=${() => setAsk("")} onYes=${async () => { await act(`Sign ${a.display_name} out everywhere`, () => desk.signOutAll(a.id)); said(`${a.display_name} is signed out everywhere.`); }}><${Who} a=${a} />
-          <p>Every computer where they are signed in asks them to sign in again. Work that is not saved yet may be lost.</p></${Confirm}>`}`}`; }}</${Part}></${Dialog}>`;
+          <p>Every computer where they are signed in asks them to sign in again. Work that is not saved yet may be lost.</p></${Confirm}>`}
+        ${ask === "remove" && html`<${Confirm} title="Remove this empty account?" yes="Remove for good" danger onClose=${() => setAsk("")} onYes=${async () => { await act(`Remove the empty account of ${a.display_name}`, () => desk.removeEmpty(a.id)); if (onGone) onGone(); keep({ changed: Date.now() }); onClose(); said(`The empty account of ${a.display_name} is removed.`); }}><${Who} a=${a} />
+          <div class="note"><b>What is removed</b><ul class="dots"><li>The account, with the name ${a.display_name} and its link to their Google account.</li><li>Any role you set beforehand for their email address.</li></ul></div>
+          <p><b>This cannot be undone.</b> They are signed out. If they sign in with Google again, a new account starts.</p></${Confirm}>`}`}`; }}</${Part}></${Dialog}>`;
 }
 
 function ChangeRole({ a, change, onClose }) {
   const [role, setRole] = useState(a.role), [yes, setYes] = useState(true), closed = S.office && S.office.pending && !S.office.pending.parents_open, paused = a.status === "suspended";
-  const stuck = role === a.role ? "" : role === "student" && a.classes_owned ? `This account still has ${plural(a.classes_owned, "class", "classes")}. They must delete them first, archived ones too.`
+  // The server's own rule, for every role. Should it know of a class this page does not, its answer stands in the window.
+  const stuck = a.classes_owned ? `The role cannot change while this account has ${plural(a.classes_owned, "class", "classes")}, because a class stays a school class or a family class for good: they must delete them first, archived ones too, and then you can change it here.` : role === a.role ? ""
     : a.role === "student" && a.login === "roster" ? "This student signs in with pictures. Such an account can only be a student." : a.role === "student" && a.class ? `This student is in the class ${a.class.name}. The teacher must take them out first.` : "";
   const may = !paused && !(role === "parent" && closed), go = () => (role === "student" ? change(`Make ${a.display_name} a student`, { role }, `${a.display_name} is a student now.`)
     : change(`Make ${a.display_name} a ${role}`, { role, ...(may ? { approval: yes ? "approved" : "pending" } : a.approval === "approved" ? { approval: "pending" } : {}) }, `${a.display_name} is a ${role} now.`, a.role === "student" ? null : { role: a.role, approval: a.approval }));
   return html`<${Confirm} title="Change the role" yes="Change the role" danger=${role === "student" && a.role !== "student"} disabled=${role === a.role || !!stuck} onClose=${onClose} onYes=${go}><${Who} a=${a} />
     <${Pick} label="Role" options=${["student", "teacher", "parent"].map((r) => [r, ROLE[r]])} value=${role} onPick=${setRole} />
-    ${role === a.role ? html`<p class="hint gap">They are a ${role} now. Pick another role.</p>` : stuck ? html`<p class="error box" role="alert">${stuck}</p>` : html`<div class="note"><b>What happens</b><ul class="dots">
+    ${role === a.role && !stuck ? html`<p class="hint gap">They are a ${role} now. Pick another role.</p>` : stuck ? html`<p class="error box" role="alert">${stuck}</p>` : html`<div class="note"><b>What happens</b><ul class="dots">
       ${role === "student" ? html`<li>Their email address is deleted from Snow Day.</li><li>They lose their approval, and stop helping in other people's classes.</li>` : html`${a.role === "student" && html`<li>We see their email address after their next sign-in.</li>`}<li>${may && yes ? `They can make classes as a ${role}.` : "They wait on your list until you approve them."}</li>`}
       <li>They are signed out, and sign in again.</li></ul></div>`}
     ${role !== a.role && role !== "student" && !stuck && (may ? html`<label class="tick"><input type="checkbox" checked=${yes} onChange=${(e) => setYes(e.currentTarget.checked)} /><span>Approve them right away</span></label>` : html`<p class="hint">${paused ? "A paused account cannot be approved. Restore it first." : html`<${ParentsOff} />`}</p>`)}</${Confirm}>`;

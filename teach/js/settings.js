@@ -2,7 +2,9 @@
 import { useState } from "./vendor/hooks.js";
 import { draftOf, draftSize, freshRoom } from "./room.js";
 import { S, api, didIt, oops, set, useS } from "./state.js";
-import { Button, Dialog, Icon, IconButton, Mark, Pick, Switch, Tip, html, lazy, plural, useId } from "./ui.js";
+import "./class-api.js";
+import { Button, Icon, html, lazy, plural } from "./ui.js";
+import { Dialog, IconButton, Mark, Pick, Switch, Tip, useId } from "./windows.js";
 import { SELDOM, SUBJECTS, choosable, groupOf, hasTip, helpOf, isPrivate, labelOf, sectionOf, spokenOf, valueWord } from "./words.js";
 
 const Skills = lazy(() => import("./skills.js").then((m) => m.Skills));

@@ -241,10 +241,10 @@ $things = [
 $kept = [];
 foreach ($things as $what => [$put, $take]) {
     $s->run($put);
-    $kept[$what] = [EmptyPlayer::isEmpty($db, $oid), said($owner->call('POST', "/owner/users/$own/remove-empty", []))];
+    $kept[$what] = [EmptyPlayer::isEmpty($db, $oid), said($owner->call('POST', "/owner/users/$own/remove-empty", [])), $owner->call('GET', "/owner/users/$own")['json']['can_remove']];
     $s->run($take);
 }
-same(array_fill_keys(array_keys($things), [false, [409, 'player_not_empty']]), $kept, implode(', ', array_keys($things)) . ': the owner cannot remove it either');
+same(array_fill_keys(array_keys($things), [false, [409, 'player_not_empty'], false]), $kept, implode(', ', array_keys($things)) . ': the owner cannot remove it either');
 $s->run($things['coins'][0]);
 $r = $ask($ben, $mine);
 same([[409, 'google_has_player'], ['own_player' => 'used', 'what_to_do' => 'ask_teacher'], []], [said($r), $r['json']['error']['fields'], $link($bid)], 'a child who asks is told what happened and what to do');
@@ -259,6 +259,7 @@ $adult = $s->user('t1')['public_id'];
 same([[409, 'player_not_empty'], [409, 'player_not_empty'], 404], [said($owner->call('POST', "/owner/users/$adult/remove-empty", [])), said($owner->call('POST', "/owner/users/$bid/remove-empty", [])), $owner->call('POST', '/owner/users/nosuchperson/remove-empty', [])['status']],
     'never a grown-up, nor a picture child');
 same([403, 403], [$t->call('POST', "/owner/users/$own/remove-empty", [])['status'], $ben->call('POST', "/owner/users/$own/remove-empty", [])['status']], 'and only the owner may');
+same([true, false, false], array_map(fn ($u) => $owner->call('GET', "/owner/users/$u")['json']['can_remove'], [$own, $adult, $bid]), 'and the account says beforehand whether it can go');
 $was = $at_($own);
 same([200, ['removed' => true], []], [($r = $owner->call('POST', "/owner/users/$own/remove-empty", []))['status'], $r['json'], $at_($own)], 'an empty one goes');
 same([['student', $was['created_at']]], $noted($was), 'noted too when the owner removes it');

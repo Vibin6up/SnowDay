@@ -1,7 +1,9 @@
 /* The archived classes under "My classes": bringing one back, and deleting one for good. */
 import { useState } from "./vendor/hooks.js";
-import { api, didIt, loadClasses, oops, putClass } from "./state.js";
-import { Button, Confirm, Field, Menu, html } from "./ui.js";
+import { api, didIt, loadClasses, oops } from "./state.js";
+import { putClass } from "./class-api.js";
+import { Button, Menu, html } from "./ui.js";
+import { Confirm, Field } from "./windows.js";
 
 const day = (d) => new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" });
 export function Archived({ old }) {
