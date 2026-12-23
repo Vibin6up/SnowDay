@@ -656,7 +656,7 @@ body.a11y-calm .scan-focus{
   font-size:19px;
 }
 
-/* ---------- Grade 2+ Vertical Math Whiteboard (#mathBoard) ---------- */
+/* ---------- Board buttons (the workspace itself: css/workspace.css) ---------- */
 #qBoardBtn{
   flex:none;
   height:54px;
@@ -711,62 +711,7 @@ body.a11y-calm .scan-focus{
 }
 .banner.show #bannerBoard{ pointer-events:auto; }
 
-#mathBoard{
-  position:fixed;
-  z-index:44;
-  display:flex;
-  flex-direction:column;
-  gap:6px;
-  padding:6px 10px 8px;
-  background:var(--paper);
-  border:4px solid var(--ink);
-  border-radius:22px;
-  box-shadow:var(--hi);
-}
-#mathBoard[hidden]{ display:none !important; }
-.mb-head{
-  flex:none;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:10px;
-  min-height:36px;
-}
-.mb-head h2{
-  margin:0;
-  font-family:var(--display);
-  font-weight:700;
-  font-size:clamp(17px,1.55vw,22px);
-  line-height:1.1;
-  color:var(--ink);
-}
-.mb-head .icon-btn{
-  flex:none;
-  width:36px;
-  height:36px;
-  min-width:36px;
-  min-height:36px;
-  padding:6px;
-}
-/* Whiteboard.positionBoard() sets left, top, width and height. */
-.mb-row{ flex:1 1 auto; min-height:0; display:flex; gap:8px; }
-.mb-pic{ flex:none; display:flex; overflow:hidden; border:3px solid var(--ink); border-radius:14px; background:#fff; }
-.mb-pic[hidden]{ display:none; }
-.mb-pic > *{ margin:auto; }
-.mb-pic svg{ max-width:100%; height:auto; }
-.mb-pic .big{ font-weight:700; font-size:54px; line-height:1.05; white-space:nowrap; }
-.mb-ask{ flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-family:var(--read); font-weight:700; font-size:20px; line-height:1.2; color:var(--ink); }
-.mb-ask:empty{ display:none; }
-.mb-ask span{ padding:2px 12px; border:2px solid var(--ink); border-radius:999px; background:#fff4c4; }
-.mb-ask span span{ padding:0; border:0; background:none; }
-.mb-typer{ position:absolute; width:min(300px,60%); padding:0 4px; border:2px dashed var(--ink-2); border-radius:6px; background:rgba(255,255,255,.85); outline:none; }
-.mb-narrow .mb-head h2{ display:none; }
-.mb-narrow .mb-bar{ flex:1; gap:5px; }
-#mathBoard.mb-narrow .mb-bar .btn.small{ padding:0 10px; }
-.mb-ask b{ flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; line-height:1.4; }
-#mathBoard:focus{ outline:none; }
-
-/* The card while the board or a chart is open: one-line title, room for the tools, answers. See positionBoard(). */
+/* The card while a chart is open: one-line title, room for the tools, answers. See positionBoard(). */
 #qCard.open.work{ --k:var(--wk,1) !important; --cols:var(--wcols,4) !important; --bz:var(--wbz,1) !important; --ah:clamp(56px,11vh,84px);
   width:min(1360px,calc(100vw - 24px)); height:var(--wh); max-height:none; overflow:hidden; gap:8px; padding:8px 14px 14px;
   grid-template:"head" auto "body" minmax(0,1fr) "ans" auto "foot" auto / minmax(0,1fr); }
@@ -775,92 +720,14 @@ body.a11y-calm .scan-focus{
 #qCard.open.work .q-foot{ min-height:0 !important; }
 #qCard.open.work.work-idle .q-foot{ display:none; }
 #qCard.open.work .q-body{ margin-right:var(--wdock,0); overflow:auto; }
-#qCard.open.work.work-board .q-body{ display:none; }
 @media (max-width:1100px){ #qCard.open.work .q-count{ display:none; }
   /* the chart buttons come after a few misses: they must not squeeze the title */
   #qCard.open.work .q-head .btn, #qCard.open.work .q-tool-btn{ height:44px; min-height:44px; padding:0 9px; font-size:14px; } }
-.mb-bar{ flex:none; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.mb-dot,.mb-col{
-  flex:none;
-  width:44px;
-  height:44px;
-  padding:0;
-  border-radius:50%;
-  border:3px solid var(--ink);
-  box-shadow:0 2px 0 var(--ink), inset 0 2px 0 rgba(255,255,255,.35);
-  transition:transform .09s;
-  cursor:pointer;
-}
-.mb-col[data-col="#1d2b4f"]{ background:#1d2b4f; }
-.mb-col[data-col="#d93a48"]{ background:#d93a48; }
-.mb-col[data-col="#217a49"]{ background:#217a49; }
-.mb-dot[aria-pressed="true"],
-.mb-dot.on,
-.mb-col[aria-pressed="true"]{
-  box-shadow:inset 0 0 0 4px #ffffff;
-}
-#mathBoard .mb-bar .btn.small{
-  min-height:44px;
-  min-width:44px;
-  padding:0 14px;
-  font-size:16px;
-  border-width:2.5px;
-  box-shadow:0 2px 0 var(--ink), var(--hi);
-}
-body.a11y-large #mathBoard .mb-bar .btn.small,
-body.a11y-xlarge #mathBoard .mb-bar .btn.small{ font-size:19px; }
-.mb-bar .mb-tool[aria-pressed="true"]{
-  background:linear-gradient(180deg,#ffe588 0%,var(--sun) 100%);
-}
-.mb-bar #mbDone,
-.mb-bar .mb-done{
-  margin-left:auto;
-}
-.mb-bar .opt,
-.mb-bar .mb-btn{
-  min-height:34px;
-  padding:0 12px;
-  border:2.5px solid var(--ink);
-  border-radius:999px;
-  background:#ffffff;
-  color:var(--ink);
-  font-family:var(--read);
-  font-weight:600;
-  font-size:14px;
-  line-height:1;
-  box-shadow:0 2px 0 var(--ink);
-}
-.mb-bar .opt:active,
-.mb-bar .mb-btn:active{
-  transform:translateY(2px);
-  box-shadow:0 0 0 var(--ink);
-}
-.mb-bar .mb-done{
-  background:linear-gradient(180deg,#5fd08d 0%,#2f9a5f 100%);
-  color:#ffffff;
-}
-.mb-wrap{
-  position:relative;
-  flex:1 1 auto;
-  min-height:0;
-  min-width:0;
-  border:3px solid var(--ink);
-  border-radius:14px;
-  overflow:hidden;
-  background-color:#ffffff;
-  background-image:
-    radial-gradient(circle,rgba(110,168,229,.45) 1.25px,transparent 1.25px),
-    linear-gradient(90deg,rgba(168,208,245,.28) 1px,transparent 1px);
-  background-size:24px 24px, 48px 48px;
-  box-shadow:inset 0 3px 8px rgba(29,43,79,.08);
-  touch-action:none;
-}
-#mbCanvas{
-  display:block;
-  width:100%;
-  height:100%;
-  touch-action:none;
-  cursor:crosshair;
+/* on a phone the buttons take the first line and the question gets the whole width under them */
+@media (max-width:700px){
+  .q-head{ flex-wrap:wrap; gap:8px; }
+  .q-head .q-title{ order:1; flex:1 0 100%; }
+  .q-head #qHear{ margin-left:auto; }
 }
 @media (max-height:740px){
   #qBoardBtn{ height:46px; padding:0 12px; font-size:15px; }
