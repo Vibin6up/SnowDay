@@ -1303,7 +1303,7 @@ Also watched, below the top twelve: Hostinger shared hosting limits (cron, SSH, 
 | 10 | Which rows of the Today card pay the 30 coins? | Play and learn only | G-08, W-10 |
 | 11 | Student gifts off until a teacher turns them on; count resets Saturday night? | Yes to both (R7) | P-47, M-34 |
 | 12 | Pilot children keep coins and items when the game opens wider? | Yes | P-22, G-09 |
-| 13 | Headphones on an afro | Band partly sunk into the hair | A-05, A-22 |
+| 13 | Headphones on poofs and big hair | **Settled (D83):** in front of the poofs; move the poofs back slightly in the models if needed | A-05, A-22 |
 | 14 | Three body builds, shown as pictures without words? | Yes | A-14, A-19 |
 | 15 | Pet collars by colour, not "boy / girl"? | Yes | A-32, W-22 |
 | 16 | Grade chip | **Settled by D60:** removed; teacher-side only | A-04, L-06, P-13 |

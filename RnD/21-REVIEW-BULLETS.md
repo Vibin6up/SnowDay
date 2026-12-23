@@ -1116,7 +1116,7 @@ If you say nothing, the plan uses the default.
 12. May pilot children keep their coins and items when the game opens more widely? **Default: yes.**
 
 ### Look and play
-13. Headphones on an afro: band partly sunk into the hair, or fully on top? **Default: partly sunk.**
+13. **Settled (D83):** headphones go in front of the poofs; the poofs move back slightly in the models if needed.
 14. Offer three body builds, shown as pictures without words? **Default: yes.**
 15. Change pet "boy / girl" collars to a color choice? **Default: yes.**
 16. **Settled (decided 12-22):** the grade chip is removed from the student's screen. A student who joins with a class code takes the class's appearance grade, and the teacher can change it per student afterwards for multi-grade classes. No grade, level or subject label is shown to students anywhere.
