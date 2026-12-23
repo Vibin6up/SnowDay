@@ -2,7 +2,9 @@
    last button, and then all of them or none. The box may hold last names: it lives only as long as this window. */
 import { useRef, useState } from "./vendor/hooks.js";
 import { S, api, sayError } from "./state.js";
-import { Button, Dialog, Field, Icon, IconButton, html, plural, useId } from "./ui.js";
+import "./class-api.js";
+import { Button, Icon, html, plural } from "./ui.js";
+import { Dialog, Field, IconButton, useId } from "./windows.js";
 import { calls, freshBoth, isLost, useStep } from "./pictures-kit.js";
 
 export function AddStudents({ one, onClose, onPrint }) {

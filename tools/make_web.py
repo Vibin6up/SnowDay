@@ -32,6 +32,9 @@ SHIP_IF_THERE = []                      # nothing optional now: the release ship
 # handed to a school by a person, or our own bookkeeping: not pages of the site
 SKIP_FILES = {"legal/it-sheet.html", "legal/school-letter-optional.html", "legal/data-columns.csv"}
 SKIP_DIRS = {"__pycache__", ".git"}
+# the new art kit (A-07): made and checked in the repo, but no page loads it until the loader package turns it on.
+# tools/ci/dist_size.py stops if any of it is in the built copy. Take the line out in the package that loads the kit.
+SKIP_PATHS = {"assets/kit"}
 # served as .txt so any host shows them in the browser; SKIP_EXT keeps other .md notes out of the site
 NOTICES = {"LICENSE": "LICENSE.txt", "THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.txt"}
 SKIP_EXT = {".py", ".pyc", ".md", ".log", ".blend", ".psd", ".csv"}
@@ -150,7 +153,7 @@ def walk():
 def copy_tree(src):
     for base, dirs, files in os.walk(src):
         rel = os.path.relpath(base, ROOT).replace(os.sep, "/")
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and f"{rel}/{d}" not in SKIP_PATHS]
         os.makedirs(os.path.join(OUT, rel), exist_ok=True)
         for f in files:
             if os.path.splitext(f)[1].lower() in SKIP_EXT or f"{rel}/{f}" in SKIP_FILES:

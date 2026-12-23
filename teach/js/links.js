@@ -2,9 +2,11 @@
    The list on the class page may be on a projector: it has the names of the roster and nothing else. What Google says about the account
    is private, so it shows only in the windows and in a child's private panel. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
-import { S, api, nameOf, sayError, set, toast, usePoll, useS } from "./state.js";
+import { S, api, sayError, set, toast, usePoll, useS } from "./state.js";
+import { nameOf } from "./class-api.js";
 import { freshRoom } from "./room.js";
-import { Button, Dialog, Icon, html, plural } from "./ui.js";
+import { Button, Icon, html, plural } from "./ui.js";
+import { Dialog } from "./windows.js";
 import { Covered, freshCards, isLost, unlock, useStep, when } from "./pictures-kit.js";
 import { lastDay } from "./roster.js";
 

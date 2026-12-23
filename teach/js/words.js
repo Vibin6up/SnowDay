@@ -59,7 +59,7 @@ const WORDS = {
   emotes: ["Emotes", "Waves, cheers and dances. There is no chat.", {}],
   porchJingles: ["Porch jingles", "Short tunes at a student's front door.", {}],
   snowballMeadow: ["Snowball meadow", "A place in town to toss snowballs for fun.", {}],
-  studentGifts: ["Gifts between students", "Up to three small gifts a week.", {}],
+  studentGifts: ["Gifts between students", "Each week, from their own coins: share 5 coins once with each classmate, and buy up to 2 small shop items for friends.", {}],
   teacherGifts: ["Coin gifts from teachers", "You can give coins to your students.", {}]
 };
 export const labelOf = (item) => (WORDS[item.key] || [item.label])[0];

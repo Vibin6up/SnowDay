@@ -1,7 +1,9 @@
 /* "Show big": the class code for the projector. A count, and never a name. */
 import { useLayoutEffect, useRef, useState } from "./vendor/hooks.js";
-import { S, api, putClass, set, useS } from "./state.js";
-import { Icon, html, joinLink } from "./ui.js";
+import { S, api, set, useS } from "./state.js";
+import { putClass } from "./class-api.js";
+import { Icon, html } from "./ui.js";
+import { joinLink } from "./windows.js";
 import { qr } from "./qr.js";
 
 export function ShowBig({ cid, onClose }) {

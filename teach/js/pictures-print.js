@@ -3,8 +3,10 @@
    the browser begins to print, also with Ctrl+P, and taken away when it is done. */
 import { render } from "./vendor/preact.js";
 import { useEffect, useState } from "./vendor/hooks.js";
-import { S, nameOf, sayError } from "./state.js";
-import { Button, Dialog, Icon, Pick, html, plural } from "./ui.js";
+import { S, sayError } from "./state.js";
+import { nameOf } from "./class-api.js";
+import { Button, Icon, html, plural } from "./ui.js";
+import { Dialog, Pick } from "./windows.js";
 import { PictureRow, PrintIcon, calls, isLost, pictures, useReturn, useStep } from "./pictures-kit.js";
 
 const LETTER = /-(US|CA|MX|PH|CO|CL)\b/i;

@@ -3,8 +3,10 @@
    not written here: they are read from legal/privacy.html, so that there is one text and one version. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
 import { freshRoom } from "./room.js";
-import { S, api, nameOf, oops, sayError, set, toast, usePoll, useS } from "./state.js";
-import { Button, Dialog, Field, Icon, Loading, Trouble, html, plural } from "./ui.js";
+import { S, api, oops, sayError, set, toast, usePoll, useS } from "./state.js";
+import { nameOf } from "./class-api.js";
+import { Button, Icon, Loading, Trouble, html, plural } from "./ui.js";
+import { Dialog, Field } from "./windows.js";
 import { Covered, Windows, freshCards, isLost, looksReady, useStep } from "./pictures-kit.js";
 
 const PAGE = "/legal/privacy.html", kid = encodeURIComponent;
