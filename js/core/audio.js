@@ -1279,7 +1279,7 @@
   window.addEventListener("pageshow", () => A.wake());
   window.addEventListener("focus", () => A.wake());
   // For a finger, touchend and click are the events every browser counts as a tap; pointerdown is not.
-  ["touchend", "click", "keydown"].forEach((ev) => window.addEventListener(ev, () => { A.wake(); openSpeech(); }, { capture: true, passive: true }));
+  ["touchend", "click", "keydown"].forEach((ev) => window.addEventListener(ev, (e) => { A.wake(); if (e.isTrusted !== false) openSpeech(); }, { capture: true, passive: true }));
 
   /* ---------- Offline renders (tests): swap in an OfflineAudioContext, schedule, render, measure. ---------- */
   function measure(buf) {
