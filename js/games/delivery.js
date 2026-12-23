@@ -1,12 +1,12 @@
 /* Mini-game: Snowmobile Rally (Delivery).
    Question pattern: CABIN STOPS (5 stops). Between stops, steer across the snowy alpine trail to scoop
-   floating Cocoa Parcels (+1 parcel, +1 bonus coin every 4 parcels), hit Golden Boost Pads (turbo burst),
+   floating Cocoa Parcels (they pay a little at the end), hit Golden Boost Pads (turbo burst),
    and plow through Soft Snowdrifts (celebratory powder puffs, never a crash-out).
    At each of the 5 Cozy Delivery Cabins, steer into the color-coded Answer Mailbox / Porch Gate matching
    ctx.nextQuestion():
      - Right answer: launches warm cocoa parcel to the porch, plays ding + combo chime, refuels turbo boost,
-       and earns +3 delivery tip coins (+1 bonus on 3+ streak).
-     - Wrong answer: shows friendly q.explain, highlights the right answer, cabin still waves warmly (+1 coin).
+       and earns coins.
+     - Wrong answer: shows friendly q.explain, highlights the right answer, cabin still waves warmly (no coins).
 
    How it moves: kid + snowmobile stay at z = PZ (4) steering along x in [-XMAX, XMAX] while the snowy forest
    trail scrolls smoothly toward +z (keeps everything inside the sky dome and fog).
@@ -965,7 +965,7 @@
       let q = null, ans = null, nAns = 0, rightLane = 0;
       let choiceSpeech = "", choiceUntil = 0, laterT = -1, laterText = "";
       let lastPassT = 0, holdT = 0, holdG = null, finCut = false;
-      let right = 0, streak = 0, bestStreak = 0, parcels = 0, driftsPlowed = 0, coinsEarned = 0;
+      let right = 0, streak = 0, bestStreak = 0, parcels = 0, driftsPlowed = 0;
 
       const gx = [0, 0, 0, 0];
       const camP = [0, 0, 0], camL = [0, 0, 0];
@@ -978,7 +978,7 @@
         if (HOOK) {
           HOOK.state = {
             phase, stop: stopI, rs, right, streak, parcels,
-            drifts: driftsPlowed, coins: coinsEarned, boostT: +Math.max(0, boostT).toFixed(2),
+            drifts: driftsPlowed, coins: ctx.earned(), boostT: +Math.max(0, boostT).toFixed(2),
             T: +T.toFixed(1), extra: extra || ""
           };
           if (extra && HOOK.pauseOn === extra) { HOOK.pauseOn = ""; E.paused = true; }
@@ -1161,8 +1161,8 @@
         nextStop();
         if (ok) deliverRight();
         else {
-          const coinTag = deliverWrong();
-          say(`Not quite (${coinTag} cozy wave). On to the next cabin!`, 2400 * a11yT, "Not quite. On to the next cabin!");
+          deliverWrong();
+          say(`Not quite. On to the next cabin!`, 2400 * a11yT, "Not quite. On to the next cabin!");
           report("wrong");
         }
         chips();
@@ -1226,15 +1226,11 @@
         flyParcelMesh.visible = true;
       }
 
-      /** Right answer: coins, turbo and a happy neighbor. */
+      /** Right answer (already paid when it was recorded): turbo and a happy neighbor. */
       function deliverRight() {
         streak++;
         if (streak > bestStreak) bestStreak = streak;
         right++;
-        const bonus = streak >= 3 ? 1 : 0;
-        const gain = 3 + bonus;
-        coinsEarned += gain;
-        ctx.coins(gain);
         turboFuel = 1.0;
         boostT = Math.max(boostT, 2.7);
         fovKick = 1.0;
@@ -1249,25 +1245,21 @@
         kid.react("cheer");
         if (neighbor) neighbor.react("cheer");
 
-        const coinTag = SD.Currency ? SD.Currency.formatDelta(gain, grade) : `+${gain}`;
+        const coinTag = ctx.money(ctx.gain());
         const streakTag = streak >= 3 ? ` 🔥 ${streak}x Streak!` : streak === 2 ? ` ⭐ 2x Streak!` : "";
         say(`Warm cocoa delivered!${streakTag} ${coinTag}`, 2200);
         report("right");
       }
 
-      /** Wrong answer: the cabin still waves warmly, for one coin. Returns the coin text. */
+      /** Wrong answer: the cabin still waves warmly. */
       function deliverWrong() {
         streak = 0;
-        const gain = 1;
-        coinsEarned += gain;
-        ctx.coins(gain);
         sfx("wrong");
         sfx("chime", "tap");
         puffBurst(sx, h(PZ) + 0.5, PZ - 0.8, 18, 2.6);
         flash(0xffd27a, 0.38);
         kid.react("oops");
         if (neighbor) neighbor.react("wave");
-        return SD.Currency ? SD.Currency.formatDelta(gain, grade) : `+${gain}`;
       }
 
       function judge() {
@@ -1289,7 +1281,7 @@
           sparkBurst(G.x, h(rowZ) + SIGN_Y * G.sc, rowZ, 36, 6.8);
           deliverRight();
         } else {
-          const coinTag = deliverWrong();
+          deliverWrong();
 
           // Highlight the right answer gate floating clearly ahead
           G.fly = 0; G.fx = G.x; G.fz = rowZ;
@@ -1298,9 +1290,9 @@
 
           const ex = q.explain ? plain(q.explain) : "", exSay = q.explainSay ? plain(q.explainSay) : ex;
           if (ex) {
-            say(`Not quite (${coinTag} cozy wave). ${ex}`, Math.min(12000, (3400 + ex.length * 45) * a11yT), `Not quite. ${exSay}`);
+            say(`Not quite. ${ex}`, Math.min(12000, (3400 + ex.length * 45) * a11yT), `Not quite. ${exSay}`);
           } else {
-            say(`Not quite — answer: ${rightText} (${coinTag} cozy wave)`, 2400 * a11yT, `Not quite. The answer is ${rightText}.`);
+            say(`Not quite — the answer is ${rightText}.`, 2400 * a11yT, `Not quite. The answer is ${rightText}.`);
             laterT = T + 1.1 * TS * a11yT; laterText = rightText;
           }
           report("wrong");
@@ -1323,8 +1315,6 @@
         ctx.finish({
           title: right >= 4 ? "Super Snowmobile Delivery!" : right >= 2 ? "Cozy Delivery Complete!" : "Warm Cocoa Delivered!",
           lines,
-          coins: 0,
-          earned: coinsEarned,
           right,
           total: TOTAL_STOPS
         });
@@ -1504,12 +1494,11 @@
           if (phase === "run" && p.z >= PZ - 1.1 && pz <= PZ + 0.9 && Math.abs(sx - p.x) < 1.45) {
             p.on = false;
             parcels++;
+            ctx.pickup("parcel");
             sparkBurst(p.x, h(PZ) + 1.0, PZ - 0.3, 12, 3.6);
             if (parcels % 4 === 0) {
-              coinsEarned++;
-              ctx.coins(1);
-              sfx("jingle", "coin");
-              say(`4 Parcels Bonus! +1 🪙`, 1300);
+              sfx("jingle", "chime");
+              say(`${parcels} cocoa parcels! ☕`, 1300);
             } else {
               sfx("marshmallow", "pop");
             }

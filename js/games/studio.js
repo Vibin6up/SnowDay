@@ -2,7 +2,8 @@
    Creative + Academic loop:
      Phase 1 — Earn Studio Time & Instruments: 3-question round via ctx.ask({ count: 3 }).
        Base 60s + 30s per right answer; unlocks instruments (celesta, marimba, synth, bass, sleigh);
-       3/3 right unlocks all 5 instruments + 2 bonus coins.
+       3/3 right unlocks all 5 instruments.
+       Coins: right answers pay at once; the first jingle of the day that the child changed (30 s of composing) pays a bonus.
      Phase 2 — Interactive Pentatonic Beat Grid Overlay:
        8-step (grades 1-2) or 16-step (grades 3-5, toggleable 8/16) step sequencer:
          - 5 pentatonic melody rows (degrees 4,3,2,1,0 -> La, So, Mi, Re, Do)
@@ -564,6 +565,7 @@
 
     const melGrid = Array.from({ length: 5 }, () => new Array(16).fill(false));
     const percGrid = new Array(16).fill(false);
+    let startTune = "", composeT = 0;   // the notes as they were when composing began, and the seconds spent on it
 
     // 0: celesta, 1: +marimba +synth, 2: +bass, 3: +sleigh
     const unlocked = new Set(["celesta"]);
@@ -631,6 +633,13 @@
 
     function buildPattern() {
       return { bpm, inst, root: 72, steps: buildStepsArray(stepCount) };
+    }
+
+    /** The notes only (no speed, instrument or empty end), to tell whether the child changed the tune. */
+    function tuneKey(p) {
+      const s = p.steps.slice();
+      while (s.length && s[s.length - 1] == null) s.pop();
+      return JSON.stringify(s);
     }
 
     function hasAnyNotes() {
@@ -906,16 +915,17 @@
 
       const voiceNames = INSTRUMENTS.find((x) => x.id === pat.inst);
       const vLabel = voiceNames ? voiceNames.label : "Celesta Bells";
-      const bonusStr = SD.Currency ? SD.Currency.formatDelta(2, ctx.grade) : "+2";
+      // a day's first new tune pays; saving the same one again, or letting the clock pick one, does not
+      const bonus = savedNew && !autoIdeaUsed && tuneKey(pat) !== startTune ? ctx.daily("jingle", composeT) : 0;
       const lines = [
         `Quiz warm-up: ${correct} of 3 right`,
         savedNew ? `Porch Jingle saved (${pat.steps.length} steps · ${pat.bpm} BPM · ${vLabel})!` : "Your previous Porch Jingle stayed safe!",
-        correct === 3 ? `All 5 instruments unlocked (${bonusStr} bonus!)` : `Unlocked ${unlocked.size} of 5 studio instruments!`
+        correct === 3 ? "All 5 instruments unlocked!" : `Unlocked ${unlocked.size} of 5 studio instruments!`
       ];
+      if (bonus) lines.push(`New jingle of the day: ${ctx.money(bonus)}!`);
       ctx.finish({
         title: savedNew ? "Porch Jingle Saved!" : "Nice Jamming!",
         lines,
-        coins: savedNew ? 4 : 1,
         score: Math.max(1, countActiveNotes() + correct * 3),
         right: correct,
         total: 3
@@ -1170,6 +1180,7 @@
 
       if (phase === "compose" && !saving && !E.paused) {
         timeLeft = Math.max(0, timeLeft - dt * TS);
+        composeT += dt * TS;
         updateChips();
         if (timeLeft <= 15 && !warnedLow) {
           warnedLow = true;
@@ -1234,14 +1245,10 @@
 
     applyUnlocks(correct);
     timeLeft = 60 + correct * 30; // 60s base + 30s per right answer
-    const qCoins = correct * 2 + (correct === 3 ? 2 : 0);
-    if (qCoins > 0) ctx.coins(qCoins);
-
-    const bonusDisp = SD.Currency ? SD.Currency.formatDelta(2, ctx.grade) : "+2";
     if (correct === 3) {
       kid.react("cheer");
       A.sfx.win();
-      ctx.banner(`3/3! All 5 voices + 150s + ${bonusDisp} bonus!`, 3200, "Awesome! You unlocked all 5 instruments and bonus coins!");
+      ctx.banner("3/3! All 5 voices + 150s!", 3200, "Awesome! You unlocked all 5 instruments!");
     } else if (correct >= 1) {
       kid.react("hop");
       A.sfx.right();
@@ -1270,6 +1277,7 @@
       percGrid[6] = true;
     }
 
+    startTune = tuneKey(buildPattern());
     buildOverlay();
     refreshAllUI();
     updateChips();

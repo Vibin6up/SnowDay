@@ -21,9 +21,103 @@
 
   let cur = null;
 
+  /* ---------- Coins and stars: one rule for every game ----------
+     Every coin a game round pays comes from this table, in stored base coins (currency.js scales what is shown).
+     Numbers are read when they are used, so a later package can change SD.Games.REWARDS (server rates) at any time.
+       first, retry  coins for a right answer on the first try / on the retry after a hint
+       questions     the most answers a round pays for
+       finish        bonus for finishing. A map = one amount per variant (sled slopes), "variant" is the default one
+       pickups       kind: { per, pay }: "pay" coins for every "per" collected ("up" rounds a part up)
+       pickupCap     the most all pickups together can pay in a round (and never more than the right answers)
+       daily         kind: { pay, minSecs }: paid once a day, for something made with at least minSecs of work */
+  const REWARDS = {
+    first: 2, retry: 1,
+    finishShare: 0.5,          // the finish bonus needs this share of the questions honestly tried, right or wrong
+    games: {
+      sled: { questions: 5, finish: { bunny: 2, pine: 3, peak: 4 }, variant: "bunny", pickupCap: 3, pickups: { flake: { per: 20, pay: 1 } } },
+      skating: { questions: 6, finish: 1, pickupCap: 2, pickups: { star: { per: 3, pay: 1 } } },
+      delivery: { questions: 5, finish: 3, pickupCap: 3, pickups: { parcel: { per: 4, pay: 1 } } },
+      fishing: { questions: 6, finish: 2, pickupCap: 3, pickups: { trout: { per: 1, pay: 2 }, treasure: { per: 1, pay: 3 } } },
+      snowball: { questions: 5, finish: 8, pickupCap: 3, pickups: { hit: { per: 10, pay: 1 }, decoy: { per: 2, pay: 1 } } },
+      cocoa: { questions: 8, finish: 2, pickupCap: 3, pickups: { vip: { per: 1, pay: 1 }, perfect: { per: 1, pay: 1 } } },
+      bakery: { questions: 5, finish: 5, pickupCap: 3, pickups: { cookie: { per: 2, pay: 1, up: true } } },
+      snowman: { questions: 4, finish: 3, pickupCap: 3, pickups: { allPicks: { per: 1, pay: 1 }, theme: { per: 1, pay: 2 } } },
+      studio: { questions: 3, finish: 0, pickupCap: 0, pickups: {}, daily: { jingle: { pay: 4, minSecs: 30 } } }
+    }
+  };
+  const NO_REWARD = { questions: 5, finish: 0, pickupCap: 0, pickups: {} };   // a game that is not in the table yet
+  const rewardOf = (id) => REWARDS.games[id] || NO_REWARD;
+
+  /**
+   * What a round is worth, in base coins. Pure: it adds nothing to the wallet.
+   * o = { first, retry   right answers on the first try / on the retry
+   *       honest         questions really tried, right or wrong (rushed taps don't count)
+   *       total          questions in the round (default: the table's)
+   *       pickups        { kind: how many collected }
+   *       variant        for a finish bonus that differs (sled slope)
+   *       finished       false = left early: only the right answers pay }
+   * Returns { answers, finish, pickups, total }.
+   */
+  Games.payout = function (gameId, o) {
+    o = o || {};
+    const T = rewardOf(gameId), n = (v) => Math.max(0, Math.floor(+v || 0));
+    const first = Math.min(T.questions, n(o.first)), retry = Math.min(T.questions - first, n(o.retry));
+    const right = first + retry, honest = n(o.honest), total = o.total != null ? n(o.total) : T.questions;
+    const answers = REWARDS.first * first + REWARDS.retry * retry;
+    let finish = 0, pickups = 0;
+    if (o.finished !== false) {
+      if (honest > 0 && honest >= total * REWARDS.finishShare) {
+        finish = typeof T.finish === "object" ? T.finish[o.variant] != null ? T.finish[o.variant] : T.finish[T.variant] : T.finish;
+      }
+      const got = o.pickups || {};
+      Object.keys(T.pickups).forEach((k) => {
+        const p = T.pickups[k], lots = n(got[k]) / p.per;
+        pickups += p.pay * (p.up ? Math.ceil(lots) : Math.floor(lots));
+      });
+      pickups = Math.min(pickups, T.pickupCap, right);
+    }
+    return { answers, finish, pickups, total: answers + finish + pickups };
+  };
+
+  /** Stars from the share of questions right on the first try: 1-3 (grades 1-2) or 1-5. Nothing asked = 0 (no star row). */
+  function starsFor(right, total, maxStars) {
+    if (!(total > 0)) return 0;
+    const pct = Math.max(0, Math.min(1, right / total));
+    if (maxStars <= 3) return pct >= 0.8 ? 3 : pct >= 0.5 ? 2 : 1;
+    return pct >= 0.92 ? 5 : pct >= 0.78 ? 4 : pct >= 0.60 ? 3 : pct >= 0.35 ? 2 : 1;
+  }
+  Games.REWARDS = REWARDS;
+  Games.starsFor = starsFor;
+
+  /** Put n coins this game earned in the wallet. c.earned is the game's own count: the wallet can also change elsewhere. */
+  function pay(c, n) {
+    if (!(n > 0)) return 0;
+    c.earned += n;
+    UI.setCoins(SD.save.addCoins(n), true);
+    return n;
+  }
+  /**
+   * One answer: "first" (right on the first try), "wrong" (first try wrong) or "retry" (right on the second try, sent
+   * after its "wrong"). Right answers pay here and now, so leaving early keeps them. rushed = tapped too fast to have
+   * been read: pays nothing and is no honest try.
+   */
+  function answered(c, kind, rushed) {
+    const t = c.tally, before = Games.payout(c.def.id, Object.assign({ finished: false }, t)).answers;
+    if (kind !== "retry") { t.asked++; if (!rushed) t.honest++; }
+    if (!rushed && (kind === "first" || kind === "retry")) t[kind]++;
+    c.gain = pay(c, Games.payout(c.def.id, Object.assign({ finished: false }, t)).answers - before);
+    if (c.gain > 0) A.sfx.coin();
+    return c.gain;
+  }
+  /** Was this once-a-day bonus already paid today? The session log in the save remembers it. */
+  function paidToday(gameId, kind) {
+    const p = SD.save.player, day = SD.save.dayKey();
+    return !!(p && p.pendingSync.some((s) => s && s.type === "session" && s.game === gameId && s.day === day && s.daily === kind));
+  }
+
   const BLIND_ADVENTURES = {
     snowball: {
-      music: "snowball", ride: null, coins: 2, react: "throw",
+      music: "snowball", ride: null, react: "throw",
       introSfx: ["snowPack", "whoosh"],
       intro: "Snowball Fight! Pack snowballs and defend your snow fort by answering questions!",
       steps: [
@@ -38,7 +132,7 @@
       finishLine: (r, n) => (r >= Math.ceil(n * 0.6) ? "Your snow fort stood strong!" : "Great snowball hustle!")
     },
     snowman: {
-      music: "snowman", ride: null, coins: 2, react: "hop",
+      music: "snowman", ride: null, react: "hop",
       introSfx: ["crunch", "pop"],
       intro: "Snowman Workshop! Roll big snowballs, stack them up, and dress your snowman!",
       steps: [
@@ -53,7 +147,7 @@
       finishLine: (r) => `You built ${r} frosty pieces of your snowman!`
     },
     sled: {
-      music: "sled", ride: "skis", coins: 2, react: "cheer",
+      music: "sled", ride: "skis", react: "cheer",
       introSfx: ["tick", "tick", "whoosh"],
       intro: "Sled Hill! Ready, set, go! Listen closely as you zoom down the slope toward the answer gates!",
       steps: [
@@ -68,7 +162,7 @@
       finishLine: (r, n) => `You zoomed cleanly through ${r} of ${n} downhill gates!`
     },
     fishing: {
-      music: "fishing", ride: null, coins: 2, react: "cheer",
+      music: "fishing", ride: null, react: "cheer",
       introSfx: ["splash", "reelTick"],
       intro: "Ice Fishing! Cast your line into the frozen pond and listen for a bobber bite!",
       steps: [
@@ -83,7 +177,7 @@
       finishLine: (r) => `You reeled in ${r} sparkling winter fish!`
     },
     cocoa: {
-      music: "cocoa", ride: null, coins: 2, react: "thumbsup",
+      music: "cocoa", ride: null, react: "thumbsup",
       introSfx: ["pour", "marshmallow"],
       intro: "Hot Cocoa Stand! Warm mugs and fluffy marshmallows are ready for chilly customers!",
       steps: [
@@ -98,7 +192,7 @@
       finishLine: (r) => `You served ${r} happy cocoa customers!`
     },
     skating: {
-      music: "cozy", ride: "skates", coins: 2, react: "spin",
+      music: "cozy", ride: "skates", react: "spin",
       introSfx: ["sparkle"],
       intro: "Ice Skating! Lace up your skates and glide smoothly through the frozen pond arches!",
       steps: [
@@ -113,7 +207,7 @@
       finishLine: (r, n) => `You glided through ${r} of ${n} winter ice arches!`
     },
     studio: {
-      music: "cozy", ride: null, coins: 2, react: "dance",
+      music: "cozy", ride: null, react: "dance",
       introSfx: ["chime", "ding"],
       intro: "Porch Jingle Studio! Answer each musical measure to compose a winter chime melody!",
       steps: [
@@ -129,7 +223,7 @@
       finishLine: (r) => `Your musical studio recorded ${r} shining measures!`
     },
     delivery: {
-      music: "sled", ride: "snowmobile", coins: 3, react: "cheer",
+      music: "sled", ride: "snowmobile", react: "cheer",
       introSfx: ["jingle", "boost"],
       intro: "Snowmobile Delivery Rally! Engine purring, sleigh bells ringing — deliver cocoa parcels across the village!",
       steps: [
@@ -144,7 +238,7 @@
       finishLine: (r, n) => `You delivered ${r} of ${n} cocoa parcels on time!`
     },
     bakery: {
-      music: "cocoa", ride: null, coins: 2, react: "clap",
+      music: "cocoa", ride: null, react: "clap",
       introSfx: ["ding", "pop"],
       intro: "Cabin Cookie Bakery! The oven is warm and sugar cookie trays are ready for frosting!",
       steps: [
@@ -212,7 +306,7 @@
   async function runBlindAdventure(id, ctx) {
     const def = ctx.def, kid = ctx.kid, S = ctx.Scenery;
     const adv = BLIND_ADVENTURES[id] || {
-      music: "cozy", ride: null, coins: 2, react: "cheer",
+      music: "cozy", ride: null, react: "cheer",
       introSfx: ["chime"],
       intro: `${def.name}! Listen closely and answer each round to earn winter rewards!`,
       steps: [1, 2, 3, 4, 5].map((n) => ({ sfx: ["tick"], say: `Round ${n}! Get ready for your next question!` })),
@@ -236,13 +330,14 @@
     ctx.camera([0, 2.3, 6.8], [0, 1.3, 0], true);
     if (A.music) A.music(adv.music || "cozy");
 
-    const rounds = Math.max(3, Math.min(5, (ctx.settings && ctx.settings.qCount) || 5));
-    let right = 0, streak = 0, earned = 0;
+    // never more rounds than the game's reward table pays for, so every right answer pays
+    const rounds = Math.min(rewardOf(id).questions, Math.max(3, Math.min(5, (ctx.settings && ctx.settings.qCount) || 5)));
+    let right = 0, streak = 0;
 
     const updateChips = (stepIdx) => {
       const list = [
         { id: "round", icon: def.icon || "❄️", value: `${Math.min(rounds, stepIdx + 1)}/${rounds}`, label: "round" },
-        { id: "coins", icon: "🪙", value: earned, label: "earned" }
+        { id: "coins", icon: "🪙", value: SD.Currency ? SD.Currency.format(ctx.earned()) : ctx.earned(), label: "earned" }
       ];
       if (streak >= 2) list.push({ id: "streak", icon: "🔥", value: `${streak}x`, label: "streak" });
       ctx.chips(list);
@@ -254,7 +349,7 @@
 
     for (let r = 0; r < rounds && ctx.alive; r++) {
       updateChips(r);
-      const step = adv.steps[r % adv.steps.length];
+      const step = adv.steps[r === rounds - 1 ? adv.steps.length - 1 : r % adv.steps.length];   // the last one says it is the last
       await playCueSfx(ctx, step.sfx);
       await speakPromptAndWait(ctx, step.say, def.icon);
       if (!ctx.alive) return;
@@ -264,9 +359,6 @@
       if (res && res.correct > 0) {
         right++;
         streak++;
-        const gain = adv.coins + (streak >= 3 ? 1 : 0);
-        earned += gain;
-        ctx.coins(gain);
         await playCueSfx(ctx, adv.winSfx);
         if (streak >= 2 && A.sfx && A.sfx.combo) A.sfx.combo(streak);
         if (kid && kid.react) kid.react(adv.react || "cheer");
@@ -284,8 +376,6 @@
     ctx.finish({
       title: adv.finishTitle,
       lines: [`${right} of ${rounds} right!`, adv.finishLine(right, rounds)],
-      coins: 0,
-      earned,
       right,
       total: rounds
     });
@@ -305,12 +395,18 @@
       if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(q);
       return q;
     };
-    Qc.record = (q, firstTry, ms, qExtra) => SD.Q.record(q, firstTry, ms, qExtra);
+    /* An answer given in the game's own world: saved, counted and (when right) paid. Returns the coins it paid.
+       A question object can be followed by { rushed: true }. */
+    Qc.record = (q, firstTry, ms, extra) => {
+      SD.Q.record(q, firstTry, ms, extra);
+      return me && cur === me ? answered(me, firstTry ? "first" : "wrong", !!(extra && extra.rushed)) : 0;
+    };
     /* Shown on the card, so the whiteboard and math tools are told by the card itself, not here. */
     const nextQuestion = (o) => {
       o = Object.assign({}, o, { inWorld: true });
       return Qc.next(o) || { card: true, q: SD.Q.next(Object.assign({}, o, { inWorld: false })) };
     };
+    let me = null;            // this game's running state (= cur while it runs)
     const isBlind = !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
     const ctx = {
       def, kid, player, settings: SD.save.settings, alive: true,
@@ -334,10 +430,16 @@
       actions(btns) { if (ctx.alive) UI.actions(btns); },
       /** HUD chips. Cleared by the core before the results card; calls after the game ended are ignored. */
       chips(c) { if (ctx.alive) UI.chips(c); },
-      /** Question break on the card. Pauses game time while open. Resolves {correct,total,results}. */
+      /** Question break on the card. Pauses game time while open. Resolves {correct,total,results}. Each right answer
+          is paid the moment it is given. */
       async ask(o) {
         UI.actions([]); E.paused = true;
-        try { return await SD.Q.round(o || {}); }
+        const o2 = Object.assign({}, o), told = o2.onAnswer;
+        o2.onAnswer = (first) => {
+          if (cur === me) { answered(me, first ? "first" : "wrong"); if (!first && o2.retry) answered(me, "retry"); }   // with retry on, the card only moves on when it is right
+          if (told) told(first);
+        };
+        try { return await SD.Q.round(o2); }
         finally {
           if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null, null);
           if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
@@ -360,26 +462,46 @@
         const stop = () => new Promise(() => {});
         if (!ctx.alive) return stop();
         ctx.banner("");
-        if (!q) { ctx.finish({ title: SD.Q.NONE_TEXT, lines: ["Come back and play again soon!"], coins: 0 }); return stop(); }
+        if (!q) { ctx.finish({ title: SD.Q.NONE_TEXT, lines: ["Come back and play again soon!"] }); return stop(); }
         const r = await ctx.ask({ count: 1, retry: false, question: q });
         return ctx.alive ? r.correct > 0 : stop();
       },
-      coins(n) { const t = SD.save.addCoins(n); UI.setCoins(t, true); if (n > 0) A.sfx.coin(); return t; },
+      /* Coins: games report what happened, the REWARDS table decides what it pays. Answers are reported by
+         ctx.Q.record() and ctx.ask()/askCard() on their own. */
+      /** The child collected or did something that counts as a pickup (a kind from the table). Paid at the end. */
+      pickup(kind, n) { me.pickups[kind] = (me.pickups[kind] || 0) + (n == null ? 1 : n); },
+      /** The most one pickup of this kind can add with the answers right so far (0 when none are). For labels. */
+      pickupWorth(kind) {
+        const p = rewardOf(def.id).pickups[kind];
+        return p ? Math.min(p.pay, rewardOf(def.id).pickupCap, me.tally.first + me.tally.retry) : 0;
+      },
+      /** Ask for a once-a-day bonus (kind from the table) for secs of work. Returns the coins finish() will add: 0 when
+          it was paid today already, was too quick, or no question was answered. */
+      daily(kind, secs) {
+        const d = (rewardOf(def.id).daily || {})[kind];
+        if (!d || secs < d.minSecs || !me.tally.honest || paidToday(def.id, kind)) return 0;
+        me.daily = kind; return d.pay;
+      },
+      /** Coins the last answer paid / coins this game has paid so far. */
+      gain: () => me.gain,
+      earned: () => me.earned,
+      /** A coin change as this child sees money: "+2", "+20" or "+$0.50". */
+      money: (n) => (SD.Currency ? SD.Currency.formatDelta(n) : "+" + n),
       /**
        * End the game and show the results card.
-       * r = { title, lines:[...], coins, score,  earned?, stars?, right?, total?, camera? }
-       *   coins   added to the player now (0 when the game already paid with ctx.coins() as it went)
-       *   earned  optional: coins this game already paid live. Shown on the coin chip, NOT added again.
-       *           Left out = worked out here (coins the player has now minus coins at the start of the game),
-       *           so the chip always shows everything the game earned. A "Coins earned: N" line is dropped.
-       *   stars   optional 1-3. Left out = from right/total (80%+ = 3, 50%+ = 2, else 1), or from this game's
-       *           ctx.Q.record() calls, or from the first "N of M" in lines. No answers at all = no star row.
-       *   camera  false keeps the game's own final camera. Default: the camera moves to the kid, who cheers
-       *           on the left while the card shows on the right.
+       * r = { title, lines:[...], score, right?, total?, variant?, camera? }
+       *   total    questions in the round (default: the table's). The finish bonus needs half of them tried.
+       *   variant  which finish bonus (sled slope)
+       *   camera   false keeps the game's own final camera. Default: the camera moves to the kid, who cheers
+       *            on the left while the card shows on the right.
+       * The finish bonus and pickups are added here. Coins and stars on the card are worked out here too.
        */
       finish(r) { return Games.finish(r || {}); }
     };
-    cur = { def, ctx, onEnd, earned: 0, t0: Date.now(), coins0: player ? player.coins : 0, isBlind };
+    cur = me = {
+      def, ctx, onEnd, isBlind, t0: Date.now(), earned: 0, gain: 0, daily: null,
+      tally: { first: 0, retry: 0, honest: 0, asked: 0 }, pickups: {}
+    };
     UI.chips(null); UI.actions([]); UI.banner("");
     if (isBlind) {
       Promise.resolve(runBlindAdventure(id, ctx)).catch((err) => { console.error(def.id + " blind", err); UI.toast("Oops, that game had a problem"); Games.finish({ title: "Let’s try another game" }); });
@@ -409,23 +531,25 @@
     }
     if (!c.isBlind && c.def.exit) try { c.def.exit(c.ctx); } catch (e) { console.error(e); }
     UI.actions([]); UI.banner(""); UI.chips(null);   // the game's HUD (chips, buttons, banner) never sits on the results card
-    if (r.coins > 0) { SD.save.addCoins(r.coins); UI.setCoins(SD.save.player.coins, true); if (r.silent) A.sfx.coin(); }
+    if (completed) {
+      const end = Games.payout(c.def.id, Object.assign({}, c.tally, { total: r.total, pickups: c.pickups, variant: r.variant }));
+      pay(c, end.finish + end.pickups + (c.daily ? rewardOf(c.def.id).daily[c.daily].pay : 0));
+    }
     const player = SD.save.player;
     const gr = (player && player.grade) || (SD.Q && SD.Q.grade && SD.Q.grade()) || 3;
     const maxStars = gr <= 2 ? 3 : 5;
     const ses = SD.Q.session || { right: 0, total: 0 }; SD.Q.session = null;
-    const gained = Math.max(0, (player ? player.coins : 0) - c.coins0);
-    const coins = r.earned != null ? Math.max(0, +r.earned || 0) + Math.max(0, +r.coins || 0) : gained;
-    const stars = completed ? starsFor(r, ses, maxStars) : 0;
-    SD.save.recordGame(c.def.id, r.score, {
+    const coins = c.earned;
+    const stars = completed ? starsFor(c.tally.first, c.tally.asked && Math.max(c.tally.asked, +r.total || 0), maxStars) : 0;
+    SD.save.recordGame(c.def.id, r.score, Object.assign({
       secs: Math.round((Date.now() - c.t0) / 1000),
       right: ses.right,
       total: ses.total,
-      coins: gained,
+      coins,
       quit: !completed,
       stars,
       maxStars
-    });
+    }, completed && c.daily ? { daily: c.daily } : null));
     if (completed) {
       if (SD.Ach && SD.Ach.track) {
         try {
@@ -449,30 +573,6 @@
     UI.chips(null);
     if (c.onEnd) c.onEnd({ completed, stars, maxStars, coins });
   };
-  /** Stars for the results card (1-3 for Grades 1-2, 1-5 for Grades 3-5): r.stars, r.right/r.total, session, lines, or points/score. */
-  function starsFor(r, ses, maxStars) {
-    if (maxStars == null) {
-      const p = SD.save && SD.save.player;
-      const gr = (p && p.grade) || (SD.Q && SD.Q.grade && SD.Q.grade()) || 3;
-      maxStars = gr <= 2 ? 3 : 5;
-    }
-    if (r.stars != null) return Math.max(0, Math.min(maxStars, Math.round(+r.stars || 0)));
-    let right = +r.right, total = +r.total;
-    if (!(total > 0)) { right = ses.right; total = ses.total; }
-    if (!(total > 0)) { const m = /(\d+) of (\d+)/.exec((r.lines || []).join("\n")); if (m) { right = +m[1]; total = +m[2]; } }
-    let pct = null;
-    if (total > 0) {
-      pct = Math.max(0, Math.min(1, right / total));
-    } else if (+r.maxPoints > 0 && r.points != null) {
-      pct = Math.max(0, Math.min(1, +r.points / +r.maxPoints));
-    } else if (+r.maxScore > 0 && r.score != null) {
-      pct = Math.max(0, Math.min(1, +r.score / +r.maxScore));
-    }
-    if (pct == null) return 0;
-    if (maxStars <= 3) return pct >= 0.8 ? 3 : pct >= 0.5 ? 2 : 1;
-    if (maxStars === 5) return pct >= 0.92 ? 5 : pct >= 0.78 ? 4 : pct >= 0.60 ? 3 : pct >= 0.35 ? 2 : 1;
-    return Math.max(1, Math.min(maxStars, Math.round(pct * maxStars)));
-  }
   /** Results moment: swing the camera round to the kid (left of the card) and keep the kid cheering. Returns stop(). */
   function celebrate(kid) {
     try {
@@ -503,7 +603,7 @@
   Games.stub = function (ctx, note, extra) {
     const show = () => ctx.actions([
       { label: "Try a question break", kind: "white", onClick: async () => { ctx.banner(""); const r = await ctx.ask(); if (extra) await extra(r); else ctx.banner(`You got ${r.correct} of ${r.total} right!`, 3000); if (ctx.alive) show(); } },
-      { label: "Finish", kind: "green", onClick: () => ctx.finish({ title: `${ctx.def.name}`, lines: ["This game isn’t built yet.", note || ""].filter(Boolean), coins: 0 }) }
+      { label: "Finish", kind: "green", onClick: () => ctx.finish({ title: `${ctx.def.name}`, lines: ["This game isn’t built yet.", note || ""].filter(Boolean) }) }
     ]);
     ctx.banner(`${ctx.def.name} is coming soon!`, 3500);
     show();
