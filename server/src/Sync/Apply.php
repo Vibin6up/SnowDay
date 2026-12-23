@@ -31,6 +31,8 @@ final class Apply
     /** Notes about the device's clock or the server's catalogue. They are reported and never a reason to refuse. */
     public const NOTES = ['late', 'future', 'clock', 'unknown_skill'];
     private const SMALL = 65535;                    // the most a small counter column holds
+    private const RANGES = 12;                      // stretches of the ledger one batch reads for its ceilings
+    private const LEDGER_ROWS = 5000;               // and rows, at most
     /** How coins that a device reports are named in the ledger (wallet_ledger.source), by the reason it gives. */
     public const SOURCE = ['answer' => 'learn', 'play' => 'play', 'finish' => 'finish', 'found' => 'found', 'bonus' => 'bonus'];
     private const EARN_SOURCES = ['learn', 'play', 'finish', 'found', 'bonus', 'santa_catch', 'santa_question'];
@@ -58,7 +60,7 @@ final class Apply
     private array $results = [];
     private array $rows = [];                       // table => list of rows
     private array $owned = [];                      // item id => true
-    private array $claims = [];                     // claim key => true
+    private array $claims = [];                     // claim key => the coins it paid
     private array $gifts = [];                      // token => gift number
     private array $sids = [];                       // game session id (bytes) => true
     private array $minutes = [];                    // unix minute => coins earned in it
@@ -67,6 +69,9 @@ final class Apply
     private array $got = [];                        // what had arrived on it before this batch (the sync_days row)
     private array $add = [];                        // and what this batch adds to it
     private array $santa = [];                      // local day => the Santa claims of that day: [bonus, paid, at]
+    private ?int $soon = null;                      // the newest "t" among the events whose time came out ahead of now
+    private ?int $old = null;                       // and among those that came out over 60 days back
+    private int $waits = 0;                         // coin events of this batch that must wait: their coins are not here yet
     private array $skillKeys = [];                  // skill id => number
     private array $skills = [];                     // "key:grade" => the skill_state row, as it will be
     private array $touched = [];                    // "key:grade" => true
@@ -113,6 +118,16 @@ final class Apply
         $this->earned = $this->spent = 0;
         $this->results = $this->rows = $this->owned = $this->claims = $this->gifts = $this->sids = $this->minutes = $this->days = $this->santa = [];
         $this->add = ['events' => 0, 'bytes' => 0, 'coins' => 0, 'santa' => 0, 'flags' => 0];
+        $this->waits = 0;
+        $this->soon = $this->old = null;
+        foreach ($events as $e) {
+            $at = $e['t'] + $this->offsetMs;
+            if ($at > $this->nowMs + Rules::FUTURE_MS) {
+                $this->soon = max($this->soon ?? $e['t'], $e['t']);
+            } elseif ($at < $this->nowMs - Rules::CLOCK_MS) {
+                $this->old = max($this->old ?? $e['t'], $e['t']);
+            }
+        }
         $this->skillKeys = $this->skills = $this->touched = $this->perSkill = $this->perDay = $this->perGame = $this->gameStats = $this->buys = [];
         $db = $this->db;
         $u = $this->user;
@@ -185,7 +200,7 @@ final class Apply
             $days = array_keys($days);
             foreach ($this->db->all("SELECT claim_key, local_day, coins, claimed_at FROM once_claims WHERE user_id = ? AND claim_key LIKE 's:%' AND local_day IN (" . self::marks(count($days)) . ')',
                 [$this->user, ...$days]) as $row) {
-                $this->claims[$row['claim_key']] = true;
+                $this->claims[$row['claim_key']] = (int) $row['coins'];
                 $this->santa[$row['local_day']][] = [str_ends_with($row['claim_key'], ':q'), (int) $row['coins'] > 0, (int) strtotime($row['claimed_at'] . ' UTC') * 1000];
             }
         }
@@ -197,29 +212,50 @@ final class Apply
         }
         $keys = array_values(array_unique($keys));
         if ($keys) {
-            $this->claims += array_fill_keys(array_column($this->db->all('SELECT claim_key FROM once_claims WHERE user_id = ? AND claim_key IN (' . self::marks(count($keys)) . ')',
-                [$this->user, ...$keys]), 'claim_key'), true);
+            foreach ($this->db->all('SELECT claim_key, coins FROM once_claims WHERE user_id = ? AND claim_key IN (' . self::marks(count($keys)) . ')', [$this->user, ...$keys]) as $row) {
+                $this->claims[$row['claim_key']] = (int) $row['coins'];
+            }
         }
     }
 
-    /** What the ledger already holds for the minutes and school days these events fall in: the ceilings count both. */
+    /**
+     * What the ledger already holds for the minutes and school days these events fall in: the ceilings count both.
+     * Only the stretches of time the events are in are read, never the weeks between them: at most RANGES stretches
+     * and LEDGER_ROWS rows, whatever the batch names.
+     */
     private function readEarned(array $events): void
     {
-        $from = PHP_INT_MAX;
-        $to = 0;
-        $days = [];
+        $minutes = $days = [];
         foreach ($events as $e) {
             if (in_array($e['type'], self::LEDGER_KINDS, true)) {
-                $at = $this->at($e)[0];
-                $from = min($from, $at);
-                $to = max($to, $at);
+                $minutes[intdiv($this->at($e)[0], 60000)] = true;
                 $days[$this->dayOf($e)] = true;
             }
         }
-        // ix_ledger_user_source: one short range for each source.
+        ksort($minutes);
+        $minutes = array_keys($minutes);
+        for ($gap = 5; ; $gap *= 4) {
+            $ranges = [];
+            foreach ($minutes as $m) {
+                $last = count($ranges) - 1;
+                if ($last >= 0 && $m - $ranges[$last][1] <= $gap) {
+                    $ranges[$last][1] = $m;
+                } else {
+                    $ranges[] = [$m, $m];
+                }
+            }
+            if (count($ranges) <= self::RANGES) {
+                break;
+            }
+        }
+        $between = $values = [];
+        foreach ($ranges as [$from, $to]) {
+            $between[] = '(occurred_at >= ? AND occurred_at < ?)';
+            array_push($values, Clock::sql($from * 60000), Clock::sql(($to + 1) * 60000));
+        }
+        // ix_ledger_user_source: a short range for each source and stretch.
         foreach ($this->db->all('SELECT occurred_at, amount FROM wallet_ledger WHERE user_id = ? AND source IN (' . self::marks(count(self::EARN_SOURCES)) . ")
-            AND occurred_at >= ? AND occurred_at <= ? AND kind = 'earn'",
-            [$this->user, ...self::EARN_SOURCES, Clock::sql(intdiv($from, 60000) * 60000), Clock::sql($to + 60000)]) as $row) {
+            AND (" . implode(' OR ', $between) . ") AND kind = 'earn' LIMIT " . self::LEDGER_ROWS, [$this->user, ...self::EARN_SOURCES, ...$values]) as $row) {
             $minute = intdiv((int) strtotime($row['occurred_at'] . ' UTC'), 60);
             $this->minutes[$minute] = ($this->minutes[$minute] ?? 0) + (int) $row['amount'];
         }
@@ -262,9 +298,13 @@ final class Apply
             'santa' => $this->santa($e, $timeFlags),
             'session' => $this->session($e),
         };
-        if ($refused === self::WAIT) {
-            // Today's coins are full (ledger_enforce on): nothing was changed and nothing is lost. It counts tomorrow.
-            $this->results[$i] = ['id' => $e['id'], 'r' => 'held', 'code' => 'day_full', 'retry_after' => Clock::untilNextDay($this->nowMs, $this->who['tz']), 'flags' => $flags];
+        if ($refused !== null && $refused[0] === self::WAIT) {
+            // ledger_enforce on, and this cannot be judged yet: today's coins are full (day_full), the coins that pay for
+            // it wait themselves (coins_held), or its time is a guess (clock_wait). Nothing was changed, nothing is lost.
+            $code = substr($refused, 1);
+            $this->waits += (int) ($e['type'] !== 'purchase');
+            $this->results[$i] = ['id' => $e['id'], 'r' => 'held', 'code' => $code,
+                'retry_after' => $code === 'clock_wait' ? self::HELD_S : Clock::untilNextDay($this->nowMs, $this->who['tz']), 'flags' => $flags];
             return;
         }
         $this->rows['seen'][$e['bin']] = ['result' => $refused === null ? 'ok' : 'refused', 'reason' => $refused];
@@ -285,19 +325,28 @@ final class Apply
      * device says it was (the batch's client_time less the event's t, which is right whatever the clock shows) and
      * counts that back from its own clock. A Chromebook that is three days ahead or a year behind gives the right
      * moment this way. Only when its clock was set between the event and the sending does the sum come out wrong:
-     * ahead of now, or over 60 days back. Then the event is dated now, the moment it arrived. No event is refused for
-     * its time, and none in any mode for a note made here.
+     * ahead of now, or over 60 days back. Then the time is a guess: the newest such event of the batch is taken to
+     * have happened now, and the others as long before it as the device's own clock says they were apart (that
+     * distance is right, whatever the clock showed). So twenty minutes of play stay twenty minutes, and no ceiling
+     * sees them as one moment. No event is refused for its time, and none in any mode for a note made here.
      * @return array{0:int, 1:list<string>} unix milliseconds, and the notes
      */
     private function at(array $e): array
     {
         $at = $e['t'] + $this->offsetMs;
         return match (true) {
-            $at > $this->nowMs + Rules::FUTURE_MS => [$this->nowMs, ['future']],
-            $at < $this->nowMs - Rules::CLOCK_MS => [$this->nowMs, ['clock']],
+            $at > $this->nowMs + Rules::FUTURE_MS => [$this->guess($e['t'], $this->soon), ['future']],
+            $at < $this->nowMs - Rules::CLOCK_MS => [$this->guess($e['t'], $this->old), ['clock']],
             $at < $this->nowMs - Rules::LATE_MS => [$at, ['late']],
             default => [min($at, $this->nowMs), []],
         };
+    }
+
+    /** Now, less how long before the newest of its kind this event was. Over a week apart is no play session: then it is now. */
+    private function guess(int $t, ?int $newest): int
+    {
+        $before = max(0, ($newest ?? $t) - $t);
+        return $before > Rules::LATE_MS ? $this->nowMs : $this->nowMs - $before;
     }
 
     private function dayOf(array $e): string
@@ -308,8 +357,8 @@ final class Apply
     private const WAIT = '~';
 
     /**
-     * @return array{0:?string, 1:list<string>} the code it is refused with (null: it counts; WAIT: it must wait for
-     *         tomorrow), and what was unlikely about it. Only with ledger_enforce on is anything refused here.
+     * @return array{0:?string, 1:list<string>} the code it is refused with (null: it counts; WAIT and a code: it must
+     *         wait), and what was unlikely about it. Only with ledger_enforce on is anything refused or made to wait here.
      */
     private function verdict(array $flags): array
     {
@@ -320,7 +369,15 @@ final class Apply
         // "Too much has ARRIVED today" says nothing against the event: a child who played a week without a network
         // brings a week of coins at once. They are let in a day's worth a day, and none is lost.
         $wrong = array_values(array_diff($unlikely, ['over_today']));
-        return [$wrong[0] ?? self::WAIT, $flags];
+        if (!$wrong) {
+            return [self::WAIT . 'day_full', $flags];
+        }
+        // Its time is a guess (the clock was set between play and sending), and all that is wrong is how much was earned
+        // in that guessed minute or day: honest play must not lose coins to a clock. It waits and is looked at again.
+        if (array_intersect($flags, ['future', 'clock']) && !array_diff($wrong, ['over_minute', 'over_day'])) {
+            return [self::WAIT . 'clock_wait', $flags];
+        }
+        return [$wrong[0], $flags];
     }
 
     /** The marks of a ledger row: 2 = unlikely, 4 = its time is a guess (SCHEMA.md). */
@@ -341,7 +398,7 @@ final class Apply
         if ($v[0] !== null) {
             return $v;
         }
-        // A place the server does not know is "other" in the ledger: a child's own words reach no table.
+        // A place the server does not know is "other" in the ledger (Events::read made it so): a child's own words reach no table.
         return $this->earn($e, $d['amount'], self::SOURCE[$d['reason']], $max === null ? Catalog::OTHER : $d['place'], 'ev:' . $e['id'], $flags, $d['place']) ? $v : ['wallet_full', $flags];
     }
 
@@ -387,8 +444,15 @@ final class Apply
         if ($first && count($ofDay) >= Rules::SANTA_CLAIMS_A_DAY) {
             return ['claim_limit', []];         // in every mode: the list of a day's fly-bys cannot grow without end
         }
-        if ($bonus && !isset($this->claims["s:{$d['flyby']}"])) {
-            $flags[] = 'no_catch';              // the bonus question comes only with a present that was caught
+        if ($bonus) {
+            // The bonus question comes only with a present that was caught, and it pays only when that present paid:
+            // after the four paid visits of a day Santa leaves an ornament, and an ornament's question pays nothing (D78).
+            $catch = $this->claims["s:{$d['flyby']}"] ?? null;
+            if ($catch === null) {
+                $flags[] = 'no_catch';
+            } elseif ($catch === 0 && $d['coins'] > 0) {
+                $flags[] = 'unpaid_visit';
+            }
         }
         $paid = !$bonus && $d['coins'] > 0;
         if ($paid) {
@@ -435,6 +499,11 @@ final class Apply
         $item['needs'] === null || $item['needs'] === $id || isset($this->owned[$item['needs']]) || $flags[] = 'locked_item';
         $d['price'] <= $this->balance || $flags[] = 'cannot_afford';
         $v = $this->verdict($flags);
+        if ($v[0] === 'cannot_afford' && ($this->waits > 0 || $this->got['coins'] + $this->add['coins'] >= $this->rules->dayMax())) {
+            // The device had the coins. Here they are not in yet: earlier events of this account wait for tomorrow
+            // (the day's coins are full). The purchase waits with them and is paid when they are in.
+            return [self::WAIT . 'coins_held', $flags];
+        }
         if ($v[0] !== null) {
             return $v;
         }
@@ -599,7 +668,7 @@ final class Apply
 
     private function claim(string $key, array $e, bool $forever, int $coins = 0): void
     {
-        $this->claims[$key] = true;
+        $this->claims[$key] = $coins;
         $this->rows['once_claims'][] = [$this->user, $key, $e['day'], (int) $forever, $coins, $e['bin'], Clock::sql($e['at'])];
     }
 

@@ -16,6 +16,7 @@ final class LiveCall
 
     public static function get(Call $call): Response
     {
+        $call->app->limits->hit('live', $call->app->limits->user($call->caller->userId));
         $nowMs = Clock::ms();
         $class = $call->class;
         $today = Clock::day($nowMs, (string) $class['tz']);
@@ -40,6 +41,16 @@ final class LiveCall
                 'last_seen' => $seen,
             ];
         }
-        return Response::json(['server_time' => $nowMs, 'day' => $today, 'students' => $students]);
+        return Reply::json(self::fit(['server_time' => $nowMs, 'day' => $today, 'students' => $students], Reply::LIVE), Reply::LIVE, 'GET /teacher/classes/{cid}/live');
+    }
+
+    /** A list too long for one reply is cut, and "cut" says so. A class has 255 seats at most, which fit three times over. */
+    public static function fit(array $reply, int $max): array
+    {
+        while (Reply::size($reply) > $max && $reply['students']) {
+            $reply['students'] = array_slice($reply['students'], 0, intdiv(count($reply['students']) * 3, 4));
+            $reply['cut'] = true;
+        }
+        return $reply;
     }
 }

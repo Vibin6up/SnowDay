@@ -21,8 +21,9 @@ CREATE TABLE sync_events (
 
 -- An event the coin rules found unlikely, or one the server could not place (a skill it does not know). With the flag
 -- ledger_enforce off it counted all the same (enforced = 0); with it on it was refused (enforced = 1). For the owner:
--- cheating or a bug. payload holds only the fields the format knows, each checked and cut to its length (never a field
--- the server does not know), and may hold a question's words: 90 days. 200 rows for one account in one day at most.
+-- cheating or a bug. payload holds numbers, switches and words of the server's own lists (a game, a place, an item):
+-- never a question, an answer or any other text from a device (D60, D73). 90 days. 200 rows for one account in one
+-- day at most.
 CREATE TABLE sync_flags (
   id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id     INT UNSIGNED NOT NULL,
@@ -41,7 +42,8 @@ CREATE TABLE sync_flags (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Things that happen once for a child on every device together: a find of the day ("c:2027-01-04:flake2"), a find for
--- ever ("c:*:ach:first_coin"), one present of one Santa fly-by ("s:<fly-by>", its bonus question "s:<fly-by>:q"), a
+-- ever ("c:*:ach:first_coin"), one present of one Santa fly-by ("s:d20270104-2", its bonus question "s:d20270104-2:q";
+-- a fly-by that is not named by day and number is kept as a digest, "s:x9f2c41d07ab3", never as the device's word), a
 -- gift that was shown ("g:<gift number>"). forever = 1 rows stay; the others go 90 days after local_day. coins is what
 -- the claim paid: Santa pays on four visits a day at most (D78). Only keys of server/once.json and twelve fly-bys a day
 -- can be taken, so a child's rows are few.
@@ -61,6 +63,7 @@ CREATE TABLE once_claims (
 -- What arrived from one account on one school day (the day the SERVER received it, whatever the device says about
 -- when it happened): the daily limits of the sync count here. events and bytes stop a flood (the rest waits on the
 -- device), coins and santa are the ceilings that a made-up date cannot get around, flags caps the rows of sync_flags.
+-- dropped counts the events that were refused at reading (a broken text, a made-up item): they leave no other trace.
 -- Kept 90 days.
 CREATE TABLE sync_days (
   user_id INT UNSIGNED NOT NULL,
@@ -70,6 +73,7 @@ CREATE TABLE sync_days (
   coins   INT UNSIGNED NOT NULL DEFAULT 0,
   santa   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   flags   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  dropped SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, day),
   KEY ix_sync_days_day (day),
   CONSTRAINT fk_sync_days_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE

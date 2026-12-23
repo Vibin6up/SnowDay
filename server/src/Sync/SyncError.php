@@ -11,6 +11,7 @@ final class SyncError
     private const LIST = [
         'wrong_account' => [409, 'These saved steps belong to another player. They will be sent when that player signs in.'],
         'too_many_events' => [413, 'That is too much to send at once.'],
+        'too_many_sections' => [413, 'That is too much to send at once.'],
     ];
 
     /** @param array<string,string> $fields */

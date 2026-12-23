@@ -14,6 +14,7 @@ final class SaveCall
     public static function get(Call $call): Response
     {
         $app = $call->app;
+        $app->limits->hit('save', $app->limits->user($call->caller->userId));
         $who = Who::of($app, $call->caller->userId);
         $nowMs = Clock::ms();
         $state = State::of($app, $who, $nowMs, null, true);
@@ -23,7 +24,7 @@ final class SaveCall
                 $games[$row['game_id']] = ['plays' => (int) $row['plays'], 'best' => (int) $row['best_score']];
             }
         }
-        return Response::json([
+        return Reply::json([
             'server_time' => $nowMs,
             'account' => $who['public_id'],
             'wallet' => $state['wallet'],
@@ -32,6 +33,6 @@ final class SaveCall
             'once' => $state['once'],
             'gifts' => $state['gifts'],
             'games' => (object) $games,
-        ]);
+        ], Reply::SAVE, 'GET /me/save');
     }
 }

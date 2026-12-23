@@ -19,6 +19,13 @@ final class Catalog
     public const ASKED_AT = ['town', 'lodge', 'home'];
     public const OTHER = 'other';
     public const TIERS = ['low', 'mid', 'high'];
+    /**
+     * The kinds of mistake an answer may name ("err", "err2"). The question bank (P-10) adds its tags here; a tag that is
+     * not in this list is stored as "other".
+     */
+    public const MISTAKES = ['near_fact', 'no_regroup', 'added_before_dividing', 'off_by_one', 'place_value', 'reversed', 'wrong_operation', 'guess'];
+    /** A fly-by's id as the game makes it: the school day and the number of the visit. Stored as it is; any other id only as its digest. */
+    public const FLYBY = '/^d[0-9]{1,8}-[0-9]{1,2}$/D';
 
     /** @return array<string,true> the ids of the games */
     public static function games(): array
@@ -47,6 +54,12 @@ final class Catalog
     public static function where(string $id): string
     {
         return isset(self::games()[$id]) || in_array($id, self::ASKED_AT, true) ? $id : self::OTHER;
+    }
+
+    /** Where coins were earned, for the ledger: a game, a place, or "other". */
+    public static function place(string $id): string
+    {
+        return isset(self::games()[$id]) || isset(self::payouts()[$id]) || in_array($id, self::PLACES, true) || in_array($id, self::ASKED_AT, true) ? $id : self::OTHER;
     }
 
     /** @return array<string,array{id:string, price:int, get:string, needs:?string}> by id, and by each older id of the same thing */
@@ -82,6 +95,29 @@ final class Catalog
             }
         }
         return $pay;
+    }
+
+    /**
+     * How a fly-by is named in a table: the game's own form (day and number) as it is, anything else as twelve hex
+     * digits made from it. So two tabs still agree on which visit it was, and no word a child chose is kept.
+     */
+    public static function flyby(string $id): string
+    {
+        return preg_match(self::FLYBY, $id) ? $id : 'x' . substr(hash('sha256', $id), 0, 12);
+    }
+
+    /** @return array<string,true> every id word of the game (server/words.json): what a save section may hold as text */
+    public static function words(): array
+    {
+        static $words = null;
+        return $words ??= array_fill_keys(self::file('words.json')['words'], true);
+    }
+
+    /** May this text stand in a save? A word of the game, an id of the catalogue, a find, a colour or a number. Never a word a child made up. */
+    public static function known(string $text): bool
+    {
+        return $text === '' || isset(self::words()[$text]) || isset(self::items()[$text]) || isset(self::once()[$text])
+            || preg_match('/^(?:#[0-9A-Fa-f]{3,8}|-?[0-9]{1,15}(?:\.[0-9]{1,6})?|[0-9]{4}-[0-9]{2}-[0-9]{2})$/D', $text) === 1;
     }
 
     private static function file(string $name): array

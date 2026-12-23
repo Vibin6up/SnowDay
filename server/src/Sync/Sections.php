@@ -11,11 +11,19 @@ use SnowDay\Settings\SkillList;
  * Things chosen: look, equipped items, porch and house, the child's own preferences, progress marks. Each is a small JSON
  * document with a revision. The last accepted write wins, per section; a device that saw an older revision is told to take
  * the server's copy and changes nothing. Coins and items are never here, so no device can write over a balance.
+ *
+ * A section holds the game's own ids, numbers and switches, and nothing a child typed (D60, D73): a text or a field
+ * name is kept only when Catalog::known() has it. Any other text is stored as "other" and any other field is left out;
+ * the answer says how many ("cleaned"). So a pet's name, or a sentence hidden in a made-up field, is in no save.
  */
 final class Sections
 {
     /** name => most bytes as JSON (PLAT-54). The column is <name>_json, its revision <name>_rev. */
     public const LIMITS = ['look' => 2048, 'equip' => 4096, 'porch' => 8192, 'prefs' => 2048, 'progress' => 16384];
+    /** The most names one request may carry: the five there are, and room for a newer game's. More is refused whole, before anything is stored. */
+    public const MAX_NAMES = 8;
+    /** Every name this server does not know is answered once, under this name: a made-up name is never said back. */
+    public const UNKNOWN = 'other';
 
     /**
      * @param object|null $sent {name: {rev, value?}}: with a value it is a write, without one "this is what I have"
@@ -23,12 +31,12 @@ final class Sections
      */
     public static function apply(Db $db, int $userId, ?object $sent, string $now): array
     {
-        $out = $writes = $reads = [];
+        $out = $writes = $reads = $cleaned = [];
         foreach ((array) $sent as $name => $entry) {
             $name = (string) $name;
             $rev = is_object($entry) ? ($entry->rev ?? null) : null;
             if (!isset(self::LIMITS[$name])) {
-                $out[$name] = ['r' => 'refused', 'code' => 'unknown_section'];
+                $out[self::UNKNOWN] = ['r' => 'refused', 'code' => 'unknown_section', 'n' => ($out[self::UNKNOWN]['n'] ?? 0) + 1];
             } elseif (!is_int($rev) || $rev < 0) {
                 $out[$name] = ['r' => 'refused', 'code' => 'bad_section'];
             } elseif (!property_exists($entry, 'value')) {
@@ -36,7 +44,9 @@ final class Sections
             } else {
                 $why = self::problem($entry->value, self::LIMITS[$name]);
                 if ($why === null) {
-                    $writes[$name] = [$rev, $entry->value];
+                    $n = 0;
+                    $writes[$name] = [$rev, self::clean($entry->value, $n)];
+                    $cleaned[$name] = $n;
                 } else {
                     $out[$name] = ['r' => 'refused', 'code' => $why];
                 }
@@ -49,7 +59,7 @@ final class Sections
             $row = $db->one('SELECT * FROM player_profiles WHERE user_id = ?', [$userId]);
             return [$out + self::newer($row, $reads), $row];
         }
-        return Work::run($db, function () use ($db, $userId, $now, $out, $writes, $reads): array {
+        return Work::run($db, function () use ($db, $userId, $now, $out, $writes, $reads, $cleaned): array {
             // The row is the lock: two devices that save at the same moment take turns, and the second sees the first.
             $row = $db->one('SELECT * FROM player_profiles WHERE user_id = ? FOR UPDATE', [$userId]);
             if ($row === null) {
@@ -64,9 +74,10 @@ final class Sections
                 if ($rev === $have && !$same) {
                     $row["{$name}_json"] = $set["{$name}_json"] = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
                     $row["{$name}_rev"] = $set["{$name}_rev"] = $have + 1;
-                    $out[$name] = ['r' => 'ok', 'rev' => $have + 1];
+                    $out[$name] = ['r' => 'ok', 'rev' => $have + 1] + ($cleaned[$name] ? ['cleaned' => $cleaned[$name]] : []);
                 } elseif ($same) {
-                    $out[$name] = ['r' => 'ok', 'rev' => $have];        // sent again after a lost reply, or nothing new: already so
+                    // Sent again after a lost reply, or nothing new: already so.
+                    $out[$name] = ['r' => 'ok', 'rev' => $have] + ($cleaned[$name] ? ['cleaned' => $cleaned[$name]] : []);
                 } else {
                     $out[$name] = ['r' => 'conflict', 'rev' => $have, 'value' => json_decode($row["{$name}_json"])];
                 }
@@ -104,9 +115,44 @@ final class Sections
         return $out;
     }
 
+    /** How many names the request carries, known or not. */
+    public static function count(?object $sent): int
+    {
+        return count((array) $sent);
+    }
+
     /**
-     * Why this document may not be stored, or null. Machine values only: ids, numbers, colours, switches. No sentence a child
-     * typed (others will see porches), and no skill id, standard code or question grade (D73: those never sit in a save).
+     * The document as it is stored: every text that is not a word of the game is "other", every field with another name
+     * is left out. $n counts both.
+     */
+    public static function clean(mixed $v, int &$n): mixed
+    {
+        if (is_object($v)) {
+            $out = [];
+            foreach ((array) $v as $key => $inner) {
+                if (Catalog::known((string) $key)) {
+                    $out[(string) $key] = self::clean($inner, $n);
+                } else {
+                    $n++;
+                }
+            }
+            return (object) $out;
+        }
+        if (is_array($v)) {
+            return array_map(function ($inner) use (&$n) {
+                return self::clean($inner, $n);
+            }, $v);
+        }
+        if (is_string($v) && !Catalog::known($v)) {
+            $n++;
+            return Catalog::OTHER;
+        }
+        return $v;
+    }
+
+    /**
+     * Why this document may not be stored at all, or null. Its shape and size, and no skill id, standard code or question
+     * grade (D73: those never sit in a save). What its texts may be is clean()'s business.
      */
     public static function problem(mixed $value, int $limit): ?string
     {
@@ -127,8 +173,7 @@ final class Sections
                 return false;
             }
             foreach ((array) $v as $key => $inner) {
-                if (is_object($v) && (!preg_match('/^[A-Za-z0-9_.:-]{1,48}$/D', (string) $key) || self::tells((string) $key)
-                    || preg_match('/^(q_?grade|question_?grade|grade$)/i', (string) $key))) {
+                if (is_object($v) && (self::tells((string) $key) || preg_match('/^(q_?grade|question_?grade|grade$)/i', (string) $key))) {
                     return false;
                 }
                 if (!self::fine($inner, $depth + 1)) {
@@ -138,7 +183,7 @@ final class Sections
             return true;
         }
         if (is_string($v)) {
-            return preg_match('/^[A-Za-z0-9_.:#,+\/-]{0,64}$/D', $v) === 1 && !self::tells($v);       // no space: a word, never a sentence
+            return !self::tells($v);
         }
         return $v === null || is_bool($v) || is_int($v) || (is_float($v) && is_finite($v));
     }

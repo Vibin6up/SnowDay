@@ -16,6 +16,9 @@ use SnowDay\Core\Db;
  * empty the list. And the database's clock is not believed blindly either. Each run notes its time; a run that finds
  * the clock more than 36 hours past the last one, or behind it, deletes nothing until a person has looked and calls it
  * with $override. The very first run only notes the time.
+ *
+ * A held clean-up must not stay silent. Every run that was not held writes "cron.sync_purge" (GET /health calls the
+ * site unwell when a job has not run for 26 hours), and a held one writes a line to the error log and "sync.purge_held".
  */
 final class Retention
 {
@@ -23,6 +26,8 @@ final class Retention
     public const KEEP_DAYS = 90;
     public const MAX_STEP_S = 36 * 3600;
     public const MARK = 'sync.purged_at';       // app_kv: unix seconds of the last run, by the database's clock
+    public const RAN = 'cron.sync_purge';       // app_kv: the same, for GET /health
+    public const HELD = 'sync.purge_held';      // app_kv: unix seconds since when the clean-up is held; gone when it runs again
 
     /**
      * @return array<string,int|string> rows removed per table; call it again while a number is 5000. With 'held' =>
@@ -39,7 +44,11 @@ final class Retention
                 return $none + ['held' => 'first_run'];
             }
             if ($now < (int) $last || $now - (int) $last > self::MAX_STEP_S) {
-                return $none + ['held' => 'clock_jumped'];          // the mark stays: every later run is held too, until somebody looks
+                // The mark stays: every later run is held too, until somebody looks. /health turns unwell 26 hours after the last good run.
+                $db->run('INSERT INTO app_kv (k, v, updated_at) VALUES (?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE k = k', [self::HELD, (string) $now]);
+                error_log('Snow Day sync: the nightly clean-up of the sync is HELD: the database clock is ' . ($now - (int) $last) . ' seconds from the last run. '
+                    . 'Nothing is removed until a person has looked and runs Retention::purge with the override.');
+                return $none + ['held' => 'clock_jumped'];
             }
         }
         $ids = gmdate('Y-m-d H:i:s', $now - self::KEEP_IDS_DAYS * 86400);
@@ -54,8 +63,17 @@ final class Retention
         return $gone;
     }
 
+    /** Why the clean-up is held, for a status page: null when it is not. @return array{since:int}|null */
+    public static function held(Db $db): ?array
+    {
+        $since = $db->one('SELECT v FROM app_kv WHERE k = ?', [self::HELD])['v'] ?? null;
+        return $since === null ? null : ['since' => (int) $since];
+    }
+
     private static function note(Db $db, int $now): void
     {
-        $db->run('INSERT INTO app_kv (k, v, updated_at) VALUES (?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE v = VALUES(v), updated_at = VALUES(updated_at)', [self::MARK, (string) $now]);
+        $db->run('INSERT INTO app_kv (k, v, updated_at) VALUES (?, ?, UTC_TIMESTAMP()), (?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE v = VALUES(v), updated_at = VALUES(updated_at)',
+            [self::MARK, (string) $now, self::RAN, (string) $now]);
+        $db->run('DELETE FROM app_kv WHERE k = ?', [self::HELD]);
     }
 }

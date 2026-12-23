@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Sync;
 
-use SnowDay\Core\{ApiError, App, Call, Db, Log, Response, Route};
+use SnowDay\Core\{ApiError, App, Call, Db, Log, Request, Response, Route};
 use SnowDay\Settings\Resolver;
 
 /**
@@ -20,9 +20,21 @@ final class SyncCall
         $app = $call->app;
         $app->limits->hit('sync', $app->limits->user($call->caller->userId));
         $app->limits->hit('sync_ip', $app->limits->network($call->request->ip));
-        // The body once more, with objects kept as objects: {} must come back as {} and not as [].
-        $sections = isset($call->body['sections']) ? (json_decode($call->request->rawBody(Route::MAX_BODY), false, 32)->sections ?? null) : null;
-        return Response::json(self::sync($app, $call->caller->userId, $call->body, $sections));
+        return Reply::json(self::sync($app, $call->caller->userId, $call->body, self::sectionsOf($call)), Reply::SYNC, 'POST /sync');
+    }
+
+    /**
+     * The "sections" of the body once more, with objects kept as objects: {} must come back as {} and not as [].
+     * @return mixed an object, null when none were sent, false when they cannot be read (a name PHP cannot hold)
+     */
+    private static function sectionsOf(Call $call): mixed
+    {
+        if (!isset($call->body['sections'])) {
+            return null;
+        }
+        $raw = $call->request->rawBody(Route::MAX_BODY);
+        $all = json_decode($raw, false, 32) ?? json_decode(Request::mended($raw), false, 32, JSON_INVALID_UTF8_SUBSTITUTE);
+        return is_object($all) && is_object($all->sections ?? null) ? $all->sections : false;
     }
 
     /**
@@ -46,9 +58,12 @@ final class SyncCall
         is_int($sent) && $sent > 0 || $bad['client_time'] = 'This must be the time of the device, in milliseconds.';
         $events = $body['events'] ?? [];
         is_array($events) && array_is_list($events) || $bad['events'] = 'This must be a list.';
-        $sections === null || is_object($sections) || $bad['sections'] = 'This must be an object.';
+        // Sections that are no object, or cannot be read, are answered as one bad section: the events still count.
+        $sections = $sections === null || is_object($sections) ? $sections : false;
+        // The version of the game is for the owner's eyes and never a reason to refuse a child's queue: one that is not
+        // written the known way is kept as "other".
         $build = $body['build'] ?? null;
-        $build === null || (is_string($build) && preg_match('/^\d{1,4}(\.\d{1,4}){0,3}(-[a-z0-9]{1,6})?$/D', $build)) || $bad['build'] = 'This is not a version.';
+        $build = $build === null ? null : (is_string($build) && preg_match(Events::BUILD, $build) ? $build : Catalog::OTHER);
         $had = $body['config_version'] ?? null;
         $had === null || is_string($had) || $bad['config_version'] = 'This must be text.';
         if ($bad) {
@@ -56,6 +71,9 @@ final class SyncCall
         }
         if (count($events) > Events::MAX_EVENTS) {
             throw SyncError::of('too_many_events', ['max_events' => (string) Events::MAX_EVENTS]);
+        }
+        if (is_object($sections) && Sections::count($sections) > Sections::MAX_NAMES) {
+            throw SyncError::of('too_many_sections', ['max_sections' => (string) Sections::MAX_NAMES]);
         }
 
         // A stuck database must not hold a classroom: after five seconds the call ends with 503 and the game keeps its queue.
@@ -65,24 +83,80 @@ final class SyncCall
         self::applyAll($apply, $good, $results);
         ksort($results);
         $now = Clock::sql($nowMs);
-        [$sectionReply] = Sections::apply($app->db, $userId, $sections, $now);
-        self::seen($app->db, $who, $apply->live, $build, $nowMs);
 
-        $state = State::of($app, $who, $nowMs);
-        $config = Resolver::forStudent($app, $userId);
-        return [
-            'server_time' => $nowMs,
-            'next_sync_s' => self::NEXT_SYNC_S,
-            'account' => $who['public_id'],
-            'results' => array_values($results),
-            'wallet' => $state['wallet'],
-            'inventory' => $state['inventory'],
-            'sections' => (object) $sectionReply,
+        // From here on the events are stored, and the device must hear their verdicts whatever else goes wrong: a
+        // reply it never gets is a queue it sends for ever. So nothing below can fail the call once events were handed
+        // in. A part that fails is written to the log and left out of the reply, which then says "partial".
+        $stored = $good !== [];
+        $partial = false;
+        $try = function (\Closure $part, mixed $else) use ($stored, &$partial): mixed {
+            try {
+                return $part();
+            } catch (\Throwable $e) {
+                if (!$stored) {
+                    throw $e;
+                }
+                $partial = true;
+                error_log('Snow Day sync: a step after the events were stored failed: ' . json_encode(Log::describe($e)));
+                return $else;
+            }
+        };
+        $sectionReply = $sections === false ? [Sections::UNKNOWN => ['r' => 'refused', 'code' => 'bad_section', 'n' => 1]]
+            : $try(fn () => Sections::apply($app->db, $userId, $sections, $now)[0], []);
+        self::quietly(fn () => self::seen($app->db, $who, $apply->live, $build, $nowMs));
+        $dropped = count(array_filter($results, fn (array $r): bool => $r['r'] === 'refused' && in_array($r['code'] ?? '', Events::DROPPED, true)));
+        if ($dropped > 0) {
+            // Events that were refused at reading leave no row: this number is all that is kept of them, for the owner.
+            self::quietly(fn () => $app->db->run('INSERT INTO sync_days (user_id, day, dropped) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE dropped = LEAST(dropped + VALUES(dropped), 65535)',
+                [$userId, Clock::day($nowMs, $who['tz']), min($dropped, 65535)]));
+        }
+        $state = $try(fn () => State::of($app, $who, $nowMs), null);
+        $config = $try(fn () => Resolver::forStudent($app, $userId), null);
+
+        $reply = ['server_time' => $nowMs, 'next_sync_s' => self::NEXT_SYNC_S, 'account' => $who['public_id'], 'results' => array_values($results)];
+        if ($state !== null) {
+            $reply += ['wallet' => $state['wallet'], 'inventory' => $state['inventory']];
+        }
+        $reply['sections'] = (object) $sectionReply;
+        if ($config !== null) {
             // The whole config only when the device has another one: that is how a teacher's change arrives.
-            'config' => $had === $config['version'] ? ['version' => $config['version']] : $config,
-            'once' => $state['once'],
-            'gifts' => $state['gifts'],
-        ];
+            $reply['config'] = $had === $config['version'] ? ['version' => $config['version']] : $config;
+        }
+        if ($state !== null) {
+            $reply += ['once' => $state['once'], 'gifts' => $state['gifts']];
+        }
+        return self::fit($reply + ($partial ? ['partial' => true] : []), Reply::SYNC);
+    }
+
+    /**
+     * The reply, made to fit: the verdicts always stay, the other parts are left out one by one until it does, and
+     * "partial" tells the device that what is missing has not changed and comes with a later sync or GET /me/save.
+     * @param array<string,mixed> $reply
+     */
+    public static function fit(array $reply, int $max): array
+    {
+        foreach (['sections', 'config', 'inventory', 'gifts', 'once', 'flags'] as $part) {
+            if (Reply::size($reply) <= $max) {
+                break;
+            }
+            if ($part === 'flags') {
+                $reply['results'] = array_map(fn (array $r): array => array_diff_key($r, ['flags' => 0]), $reply['results']);
+            } else {
+                unset($reply[$part]);
+            }
+            $reply['partial'] = true;
+        }
+        return $reply;
+    }
+
+    /** For what only serves a report: it may fail, the sync may not. */
+    private static function quietly(\Closure $work): void
+    {
+        try {
+            $work();
+        } catch (\Throwable $e) {
+            error_log('Snow Day sync: a note beside the sync could not be written: ' . json_encode(Log::describe($e)));
+        }
     }
 
     /**
