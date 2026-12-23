@@ -2,11 +2,14 @@
    read yet: every question is spoken, has three choices that are pictures, big letters or numbers, and a second try.
    Loaded, with picture_art.js, only for a child who gets them. The file names say nothing about a level on purpose (D73).
 
+   A skill with sound:true is sound practice: Q.next asks one in every three cards (D106).
+
    To add more: words go in WORDS, a new kind of question is one skill({...}) with a make(); nothing else has to change.
    Fields these questions have on top of those in questions.js:
      pics:true    the card's big layout, always spoken, choices named one by one, second try, no refresher lesson, no board
      parts        what is said, one after another: L("howmany"), N(7), WORD("sun") ... = { id, say }, { pause: ms }, or
                   { clip: "A13" }, a letter sound
+     ownPace      the choices are not read out by themselves: numbers said aloud would disturb a child who is counting
      needsEyes    cannot be answered by ear alone: never given to a child who plays by sound only
      key          the same key = the same question; the last few are not asked again
      spot         which letter or sound it practises (see SD.Practice), if any
@@ -59,17 +62,21 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
   const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
   /** Two wrong numbers from a to b: the likely mistakes first, then the nearest ones. */
   const wrongNumbers = (n, likely, a, b) => [...new Set(shuffle(likely).concat(range(a, b).sort((x, y) => Math.abs(x - n) - Math.abs(y - n))))].filter((x) => x !== n && x >= a && x <= b).slice(0, 2);
+  /* The right number stands first, in the middle or last equally often. The place is drawn before the question, because the
+     choices stay in order: the makers below pick a number that has room for `place` smaller ones. */
+  let place = 0;
+  const around = (n) => range(n - place, n - place + 2).filter((v) => v !== n);
   /** Numbers as choices, smallest first: children find their way along a number line. */
   const numbers = (n, wrong) => [n, ...wrong].sort((x, y) => x - y).map((v) => ({ text: String(v), value: v, say: String(v), id: "num-" + v, html: Art.glyph(String(v)), correct: v === n }));
 
   /* ---------- everything the computer's voice says ---------- */
   const LINES = {
     howmany: "How many do you see? Count them.", findgroup: "Find the box with this many.", findnumber: "Find this number.", next: "What number comes next?",
-    more: "Look at the top. Which box has more?", fewer: "Look at the top. Which box has fewer?", findshape: "Find this shape.",
+    more: "Which box has more than the top?", fewer: "Which box has fewer than the top?", findshape: "Find this shape.",
     sides3: "Which shape has three sides?", sides4: "Which shape has four sides?", sides6: "Which shape has six sides?",
     and: "and", altogether: "How many altogether?", takeaway: "Take away", left: "How many are left?",
-    findletter: "Find this letter.", little: "Find the little letter that goes with it.", startsame: "Which one starts the same way?",
-    listen: "Listen.", whichletter: "Which letter makes this sound?", whichsound: "Which one starts with this sound?", tryagain: "Not quite. Try again!"
+    findletter: "Find this letter.", little: "Find the little letter that goes with it.", startsame: "Which one starts with the same sound?",
+    listen: "Listen.", whichletter: "Which letter makes this sound?", whichsound: "Which one starts with this sound?", tryagain: "Not quite. Try again!", notquite: "Not quite.", slow: "Take your time!"
   };
   const L = (k) => ({ id: "line-" + k, say: LINES[k] });
   const N = (n) => ({ id: "num-" + n, say: String(n) });
@@ -87,7 +94,7 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
       /** random: a function like Math.random, for tests. */
       make(_, random, spot) {
         rnd = random || Math.random;
-        let q = null, spare = null;
+        let q = null, spare = null; place = int(0, 2);
         for (let i = 0; i < 30; i++) {
           q = make(spot); if (!q || !last.includes(q.key)) break;
           if (spec.id + q.key !== lastKey) spare = q;      // asked lately, but never twice in a row
@@ -96,9 +103,9 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
         q = q || spare; if (!q) return null;
         last.push(q.key); if (last.length > 6) last.shift();
         lastKey = spec.id + q.key;
-        q = Object.assign({ pics: true, body: "", again: L("tryagain") }, q);
+        q = Object.assign({ pics: true, body: "", again: L("tryagain"), miss: L("notquite"), slow: L("slow") }, q);
         q.speak = q.parts.filter((x) => x.say).map((x) => x.say).join(" ");
-        if (Clips.has("line-tryagain")) Clips.want(q.parts.concat(q.answers, q.again).map((x) => x.id));
+        if (Clips.has("line-tryagain")) Clips.want(q.parts.concat(q.answers, q.again, q.miss, q.slow).map((x) => x.id));
         return q;
       }
     }));
@@ -122,9 +129,9 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
         return { key: "find" + n, title: "Which one matches?", parts: [L("findgroup"), gap(), N(n)], speakChoices: false, needsEyes: true, explain: `This one has ${n}.`,
           answers: list.map((v) => ({ text: String(v), value: v, say: many(t, v), html: pic(v), correct: v === n })) };
       }
-      const n = rnd() < 0.55 ? int(1, 10) : int(11, 20);
-      return { key: "count" + n, title: "How many?", parts: [L("howmany")], needsEyes: true,
-        body: Art.group(t, n), answers: numbers(n, wrongNumbers(n, [n - 1, n + 1], 0, 20)), explain: `There ${n === 1 ? "is" : "are"} ${many(t, n)}.` };
+      const n = rnd() < 0.55 ? int(Math.max(1, place), 10) : int(11, 18 + place);
+      return { key: "count" + n, title: "How many?", parts: [L("howmany")], needsEyes: true, ownPace: true,
+        body: Art.group(t, n), answers: numbers(n, around(n)), explain: `There ${n === 1 ? "is" : "are"} ${many(t, n)}.` };
     }
   });
   skill({
@@ -138,10 +145,10 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
   skill({
     id: "m0_next", name: "What number comes next", subject: "math", group: "Number Sense", code: "K.NS.1",
     make() {
-      const n = int(4, 20), before = [n - 3, n - 2, n - 1];
+      const n = int(4, 18 + place), before = [n - 3, n - 2, n - 1];
       return { key: "next" + n, title: "What comes next?", parts: before.flatMap((v) => [N(v), gap()]).concat(L("next")),
         body: row(before.map((v) => `<span class="pic-num">${v}</span>`).join("") + '<span class="pic-gap"></span>'),
-        answers: numbers(n, wrongNumbers(n, [n + 1, n - 1, n - 2], 1, 20)), explain: `After ${n - 1} comes ${n}.` };
+        answers: numbers(n, around(n)), explain: `After ${n - 1} comes ${n}.` };
     }
   });
   skill({
@@ -175,15 +182,16 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
     make() {
       const t = pick(NAMES), a = int(1, 4), b = int(1, 5 - a), n = a + b;
       return { key: a + "+" + b, title: "How many altogether?", parts: [N(a), L("and"), N(b), gap(), L("altogether")], sum: [a, b],
-        body: row(Art.group(t, a, { h: 84 }) + '<span class="pic-op">+</span>' + Art.group(t, b, { h: 84 })), answers: numbers(n, wrongNumbers(n, [n - 1, n + 1, a, b], 0, 5)), explain: `${a} and ${b} make ${n}.` };
+        body: row(Art.group(t, a, { h: 84 }) + '<span class="pic-op">+</span>' + Art.group(t, b, { h: 84 })), answers: numbers(n, around(n)), explain: `${a} and ${b} make ${n}.` };
     }
   });
+  const TAKE = range(1, 5).flatMap((a) => range(1, a).map((b) => [a, b]));
   skill({
     id: "m0_sub", name: "Taking away within 5", subject: "math", group: "Computation", code: "K.CA.1",
     make() {
-      const t = pick(NAMES), a = int(1, 5), b = int(1, a), n = a - b;
+      const t = pick(NAMES), [a, b] = pick(TAKE.filter(([x, y]) => x - y >= place)), n = a - b;
       return { key: a + "-" + b, title: "How many are left?", parts: [N(a), gap(), L("takeaway"), N(b), gap(), L("left")], sum: [a, -b],
-        body: Art.group(t, a, { gone: b, h: 96 }), answers: numbers(n, wrongNumbers(n, [n - 1, n + 1, a, b], 0, 5)), explain: `${a} take away ${b} is ${n}.` };
+        body: Art.group(t, a, { gone: b, h: 96 }), answers: numbers(n, around(n)), explain: `${a} take away ${b} is ${n}.` };
     }
   });
 
@@ -199,17 +207,17 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
       const l = spot == null ? pick(ABC) : ABC[spot - 26], kind = pick(["big", "small", "pair"]), show = kind === "big" ? big : (x) => x;
       const wrong = [];
       shuffle(ABC).forEach((x) => { if (wrong.length < 2 && ![l, ...wrong].some((y) => sameIn(NAME_ALIKE, x, y) || lookAlike(show(x), show(y)))) wrong.push(x); });
-      return { key: kind + l, spot: 26 + ABC.indexOf(l), title: kind === "pair" ? "Find the same letter." : "Find the letter.", needsEyes: true, speakChoices: false,
+      return { key: kind + l, spot: 26 + ABC.indexOf(l), title: kind === "pair" ? "Find the little letter." : "Find the letter.", needsEyes: true, speakChoices: false,
         parts: kind === "pair" ? [NAME(l), gap(), L("little")] : [L("findletter"), gap(), NAME(l)],
         body: kind === "pair" ? Art.glyph(big(l), { h: 130 }) : "", explain: `This is the letter ${big(l)}.`,
         answers: shuffle([l, ...wrong]).map((x) => ({ text: show(x), say: big(x), html: Art.glyph(show(x), { say: big(x) }), correct: x === l })) };
     }
   });
   /* Words by their first SOUND. Each is the name a six-year-old gives the picture, none starts with a blend, sh, ch, th, x or
-     q. "cup" is left out here because many children say "mug". */
+     q. Left out: "cup" (many children say "mug"), "egg" (many people here say "ayg", so there is no picture for short e). */
   const WORDS = { b: ["ball", "bed", "book", "bus"], k: ["cat", "key", "car"], d: ["dog", "duck", "door"], f: ["fish", "fan", "fork"], h: ["hat", "house", "hand", "heart"], l: ["leaf", "lion", "lemon"],
-    m: ["moon", "mouse", "mushroom"], n: ["nest", "nose"], p: ["pig", "pizza"], r: ["ring", "robot"], s: ["sun", "sock"], t: ["tent", "turtle", "table"], w: ["window", "worm"],
-    a: ["apple"], e: ["egg"], i: ["igloo"], o: ["octopus"], u: ["umbrella"] };
+    m: ["moon", "mouse", "mushroom"], n: ["nest", "nose"], p: ["pig", "pizza"], r: ["ring", "robot"], s: ["sun", "sock"], t: ["tent", "turtle", "table"], w: ["window", "wagon"],
+    a: ["apple"], i: ["igloo"], o: ["octopus"], u: ["umbrella"] };
   const VOWELS = "aeiou", SOUNDS_ALIKE = ["bp", "dt", "kg", "fv", "sz", "mn", "lr", "rw", VOWELS];      // too close for a beginner to tell apart
   const RHYMES = [["cat", "hat"], ["house", "mouse"]];
   const words = Object.keys(WORDS).flatMap((s) => WORDS[s].map((w) => ({ w, s })));
@@ -221,10 +229,10 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
     return out;
   }
   skill({
-    id: "e0_first", name: "First sound in a word", subject: "ela", group: "Letters and sounds", code: "K.RF.6",
+    id: "e0_first", name: "First sound in a word", subject: "ela", group: "Letters and sounds", code: "K.RF.6", sound: true,
     make(spot) {
       const s = spot != null ? ABC[spot] : pick(Object.keys(WORDS).filter((k) => WORDS[k].length > 1)), [a, b] = shuffle(WORDS[s]);
-      return { key: s + a, spot: ABC.indexOf(s), title: "Which one starts the same?", parts: [WORD(a), gap(), L("startsame")],
+      return { key: s + a, spot: ABC.indexOf(s), title: "Which one starts with the same sound?", parts: [WORD(a), gap(), L("startsame")],
         body: Art.draw(a, { h: 130, say: a }), like: a, sound: s, explain: `${a} and ${b} start with the same sound.`,
         answers: shuffle([wordPic({ w: b, s }, true), ...otherWords(s, [a, b]).map((x) => wordPic(x, false))]) };
     }
@@ -284,10 +292,11 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
       }
     };
   })();
-  const SAME_SOUND = ["ckq", "xksz", "wuy"];
+  /* Never together on a letter-sound card: letters that can spell the same sound (city, gem, gym) or are taken for each other. */
+  const SAME_SOUND = ["ck", "cq", "kq", "cs", "cz", "cx", "xk", "xs", "xz", "gj", "dj", "yi", "ye", "yu", "yj", "wu", "wo", "wy", "qw", "qu", "hw", "fp"];
   skill({
     id: "e0_sounds", name: "Letter sounds", subject: "ela", group: "Letters and sounds", code: "K.RF.7",
-    ready: () => Clips.ready().some((c) => c[0] === "A"),
+    sound: true, ready: () => Clips.ready().some((c) => c[0] === "A"),
     make(spot) {
       const codes = Clips.ready().filter((c) => c[0] === "A" && (spot == null || c === "A" + (spot + 1))); if (!codes.length) return null;
       const code = pick(codes), l = ABC[+code.slice(1) - 1]; if (!l) return null;

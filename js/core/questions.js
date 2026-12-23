@@ -204,6 +204,21 @@
    * A shuffled bag per filter set lets skills take turns; tricky skills are in the bag twice.
    * The question gets q.skill (id), q.subject, q.grade, and q.standard.
    */
+  /* A child with picture questions gets both subjects equally often, and a first-sound or letter-sound question at least in
+     every third card (D106). Counted over cards, not per game: some games ask one question at a time. */
+  let mix = { who: null, math: 0, ela: 0, quiet: 9 };       // quiet = cards since the last sound question
+  function share(pool, who) {
+    if (!pool.some(isPic)) return pool;
+    if (mix.who !== who) mix = { who, math: 0, ela: 0, quiet: 9 };
+    const sounds = pool.filter((s) => s.sound); if (sounds.length && mix.quiet >= 2) return sounds;
+    const less = mix.math === mix.ela ? U.pick(["math", "ela"]) : mix.math < mix.ela ? "math" : "ela", part = pool.filter((s) => s.subject === less);
+    return part.length ? part : pool;
+  }
+  function counted(q) {
+    lastSkill = q.skill; q.shownAt = performance.now(); mix[q.subject]++; mix.quiet = byId[q.skill].sound ? 0 : mix.quiet + 1;
+    const least = Math.min(mix.math, mix.ela); mix.math = Math.min(3, mix.math - least); mix.ela = Math.min(3, mix.ela - least);
+    return q;
+  }
   let owed = null;     // a picture question whose turn came while a game asked for a short one: { key, id }
   Q.next = function (o) {
     o = Object.assign({}, o);
@@ -213,12 +228,13 @@
     /* They are only ever on the card. When one is drawn for a game that shows answers in its own world, that game gets
        null, asks again for the card (ctx.nextQuestion) and then gets this one. So both subjects keep their share. */
     o.pics = !!o.inWorld;
-    const pool = Q.pool(o); if (!pool.length || pool.every(isPic) && o.inWorld) return null;
-    const key = bagKey(o), who = key.split("|").slice(0, 3).join("|");
+    const all = Q.pool(o); if (!all.length || all.every(isPic) && o.inWorld) return null;
+    const key0 = bagKey(o), who = key0.split("|").slice(0, 3).join("|");
     if (owed && !o.inWorld) {
-      const sk = byId[owed.id], q = owed.who === who && pool.includes(sk) ? makeQuestion(sk, "K", owed.spot) || makeQuestion(sk, "K") : null; owed = null;
-      if (q) { lastSkill = sk.id; q.shownAt = performance.now(); return q; }
+      const sk = byId[owed.id], q = owed.who === who && all.includes(sk) ? makeQuestion(sk, "K", owed.spot) || makeQuestion(sk, "K") : null; owed = null;
+      if (q) return counted(q);
     }
+    const pool = share(all, who), key = pool === all ? key0 : key0 + "|" + pool.map((s) => s.id).join();
     const needAudioSafe = !!(o && o.audioSafe) || !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
     const maxTries = needAudioSafe ? 14 : 6;
     let audioSkips = 0, softFallback = null;
@@ -227,7 +243,7 @@
     if (again) {
       if (o.inWorld) { owed = { who, id: again.id, spot: again.spot }; return null; }
       const q = makeQuestion(byId[again.id], "K", again.spot);
-      if (q) { lastSkill = again.id; q.shownAt = performance.now(); return q; }
+      if (q) return counted(q);
     }
     for (let tries = 0; tries < maxTries; tries++) {
       let bag = bags[key];
@@ -247,13 +263,11 @@
         if (!softFallback) softFallback = q;
         continue;
       }
-      lastSkill = sk.id;
-      q.shownAt = performance.now();
-      return q;
+      return counted(q);
     }
-    if (softFallback) { softFallback.shownAt = performance.now(); return softFallback; }
+    if (softFallback) return counted(softFallback);
     // a skill's generator kept failing: any other allowed skill will do
-    for (const s of pool) { const q = o.inWorld && isPic(s) ? null : Q.fromSkill(s.id, levelOf(s)); if (q) { lastSkill = s.id; return q; } }
+    for (const s of new Set(pool.concat(all))) { const q = o.inWorld && isPic(s) ? null : Q.fromSkill(s.id, levelOf(s)); if (q) return counted(q); }
     return null;
   };
   /**
@@ -299,7 +313,7 @@
   /** How a picture question says its lines { id, say }: by recordings when every one of them is there, else by the
       computer's voice. Never half and half. */
   Q.spoken = function (q) {
-    const C = SD.Clips, all = q.pics ? q.parts.concat(q.answers, q.again).filter((x) => x.id) : [];
+    const C = SD.Clips, all = q.pics ? q.parts.concat(q.answers, q.again, q.miss, q.slow).filter((x) => x.id) : [];
     const rec = !!C && all.length > 0 && all.every((x) => C.playable(x.id));
     return (x) => (!x.id ? x : rec ? { clip: x.id, say: x.say } : x.say);
   };
@@ -309,7 +323,7 @@
     parts.clipFail = q.clipFail;               // what to do when a recorded sound in it cannot be played
     parts.choiceAt = {};                       // part index -> answer index, when choices are read one by one
     const forceChoices = SD.Access && SD.Access.is && (SD.Access.is("blind") || SD.Access.is("dyslexia"));
-    if (withChoices && q.speakChoices !== false && (settings().readChoices !== false || forceChoices || q.pics)) {
+    if (withChoices && q.speakChoices !== false && !q.ownPace && (settings().readChoices !== false || forceChoices || q.pics)) {
       const said = q.answers.map(Q.choiceSay);
       parts.push({ pause: 450 });
       const short = said.every((s) => s.split(" ").length <= 3 && !/[.?!]$/.test(s));
@@ -446,7 +460,7 @@
   /**
    * One extra question out in town (Santa's), on the normal card, one try. The caller pauses the game and pays.
    * o = { question, place: "santa", visit, onAnswer(right) }. It is recorded like any other, and once more in the queue
-   * for the server with its place, so that reports can tell it from a game's questions. Resolves like Q.round.
+   * for the server with its place (skill and level only as the server's code, D73), so that reports can tell it from a game's questions. Resolves like Q.round.
    */
   Q.bonus = function (o) {
     const q = o.question, t0 = performance.now(); q.place = o.place;
@@ -455,7 +469,7 @@
       onAnswer(right) {
         const p = player();
         if (p) {
-          p.pendingSync.push({ type: "answer", place: o.place, visit: o.visit, skill: q.skill, grade: q.grade, right, ms: Math.round(performance.now() - t0), day: SD.save.dayKey(), t: Date.now() });
+          p.pendingSync.push({ type: "answer", place: o.place, visit: o.visit, code: Q.code(q.skill, q.grade), right, ms: Math.round(performance.now() - t0), day: SD.save.dayKey(), t: Date.now() });
           if (p.pendingSync.length > 200) p.pendingSync.splice(0, p.pendingSync.length - 200);
           SD.save.persist(true);
         }
@@ -571,7 +585,7 @@
         const blind = !!(Acc && Acc.is && Acc.is("blind"));
         const dyslexia = !!(Acc && Acc.is && Acc.is("dyslexia"));
         const mustHear = blind || dyslexia || !!q.pics;      // spoken even when read-aloud is off
-        if (q.pics) q.clipFail = () => { if (current === q && !done && !tries) refill(q, draw({ subject: q.subject })); };   // never a silent card
+        if (q.pics) q.clipFail = () => { mix.quiet = 9; if (current === q && !done && !tries) refill(q, draw({ subject: q.subject })); };   // never a silent card
         const voiceOn = !!(Acc && Acc.is && Acc.is("voice"));
         const scanRate = Acc && Acc.current ? Acc.current().switchScan : 0;
         const assisted = blind || voiceOn || scanRate > 0;      // these answer without tapping: no tap locks for them
@@ -605,7 +619,7 @@
           $("qFeed").className = "feedback slow"; $("qFeed").innerHTML = '<b class="fb-word">⏳ Take your time!</b>';
           box.classList.add("slow"); unlockIn(ms || 2000);
         };
-        const SLOW_SAY = ["Take your time!", { pause: 350 }];
+        const SLOW_SAY = [q.pics ? Q.spoken(q)(q.slow) : "Take your time!", { pause: 350 }];
         box.classList.toggle("wait", !ready); box.classList.remove("slow");
         const canHear = q.speakChoices !== false;
 
@@ -733,7 +747,7 @@
               if (Acc && Acc.cue) Acc.cue("💡", "Not quite");
               if (o.retry) {
                 setFeed("bad", "Not quite.", "Try again!");
-                if (slowDown) A.say(["Not quite."].concat(SLOW_SAY, dyslexia || q.pics ? Q.speechParts(q, true) : []), !!q.pics || dyslexia && A.on);
+                if (slowDown) A.say([q.pics ? Q.spoken(q)(q.miss) : "Not quite."].concat(SLOW_SAY, dyslexia || q.pics ? Q.speechParts(q, true) : []), !!q.pics || dyslexia && A.on);
                 else A.say(q.pics ? Object.assign([Q.spoken(q)(q.again), { pause: 350 }].concat(Q.speechParts(q, false)), { clipFail: q.clipFail }) : "Not quite. Try again!", mustHear);
                 if (Acc && Acc.announce) Acc.announce("Not quite. Try again!");
                 if (slowDown) takeYourTime();

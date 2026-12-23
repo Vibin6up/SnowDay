@@ -17,6 +17,9 @@ const load = () => {
 const withClips = (SD, codes) => { SD.Clips.ready = () => codes; };
 const ALL_CLIPS = Array.from({ length: 26 }, (_, i) => "A" + (i + 1));
 const SEEDS = 40, PER_SEED = 60;
+/* Which letters can spell each letter's sound, written down apart from the game's own list: cat/kite/queen, city, gem, gym,
+   edge, one, rose, nose, box ... The game may leave out more, never less. */
+const SPELL = { a: "a", b: "b", c: "ckqx", d: "d", e: "eay", f: "fv", g: "g", h: "hw", i: "iye", j: "jgd", k: "kcqx", l: "l", m: "m", n: "n", o: "oa", p: "p", q: "qkcw", r: "r", s: "scxz", t: "td", u: "uo", v: "vf", w: "wuoq", x: "xkcsz", y: "yiue", z: "zsx" };
 const plain = (h) => String(h).replace(/<[^>]*>/g, " ");
 
 test("every generator, many seeds: one right answer, three different choices, sound and pictures, nothing to read", () => {
@@ -43,7 +46,7 @@ test("every generator, many seeds: one right answer, three different choices, so
         if (/^(find|more|fewer)/.test(q.key)) for (const a of A) assert.equal(drawn(a.html), a.value, at);
         if (q.key.startsWith("count")) assert.equal(drawn(q.body), r.value, at);
         if (q.than) { assert.equal(drawn(q.body), q.than, at); for (const a of A) assert.equal(q.more ? a.value > q.than : a.value < q.than, !!a.correct, at); }
-        if (q.sum) { assert.equal(q.sum[0] + q.sum[1], r.value, at); for (const v of [q.sum[0], ...A.map((a) => a.value)]) assert.ok(v >= 0 && v <= 5, at); assert.equal(drawn(q.body), q.sum[0] + Math.max(0, q.sum[1]), at); }
+        if (q.sum) { assert.equal(q.sum[0] + q.sum[1], r.value, at); for (const v of [q.sum[0], ...A.map((a) => a.value)]) assert.ok(v >= 0 && v <= 7, at); assert.ok(q.sum[0] <= 5 && r.value <= 5, at); assert.equal(drawn(q.body), q.sum[0] + Math.max(0, q.sum[1]), at); }
         if (q.key.startsWith("next")) assert.equal(+plain(q.body).trim().split(/\s+/).pop() + 1, r.value, at);
         if (id === "m0_shapes") {
           const t = A.map((a) => a.text); assert.ok(!(t.includes("square") && t.includes("rectangle")), at + ": a square is a rectangle");
@@ -56,17 +59,55 @@ test("every generator, many seeds: one right answer, three different choices, so
           assert.equal(first(r.text), q.sound, at);
           if (q.like) { assert.equal(first(q.like), q.sound, at); assert.ok(!A.some((a) => a.text === q.like), at); }
         }
+        if (q.key.startsWith("let")) for (const a of A) if (!a.correct) assert.ok(!SPELL[r.text].includes(a.text) && !SPELL[a.text].includes(r.text), `${at}: ${a.text} can make the sound of ${r.text}`);
         if (id === "e0_sounds") assert.ok(q.parts.some((p) => p.clip === q.clip) && !new RegExp(`\\b${q.sound}\\b`, "i").test(q.speak + q.title), at);
         else assert.ok(!q.parts.some((p) => p.clip), at);
-        for (const p of q.parts.concat(q.again, q.speakChoices === false ? [] : A)) if (!p.pause && !p.clip) assert.equal(lines.get(p.id), p.say, `${at}: "${p.say}" is not in the list of spoken lines`);
+        for (const p of q.parts.concat(q.again, q.miss, q.slow, q.speakChoices === false ? [] : A)) if (!p.pause && !p.clip) assert.equal(lines.get(p.id), p.say, `${at}: "${p.say}" is not in the list of spoken lines`);
         // the card's title must not show the answer to a child who only matches shapes
         if (q.speakChoices === false) assert.ok(!q.title.split(/\W+/).includes(r.text), at);
       }
     }
   }
   console.log("different questions:", Object.entries(count).map(([k, v]) => `${k} ${v.size}`).join(", "));
-  assert.equal(count.e0_letters.size, 78); assert.equal(count.m0_number.size, 21); assert.equal(count.m0_add.size, 10); assert.equal(count.m0_sub.size, 15);
+  assert.equal(count.e0_letters.size, 78); assert.equal(count.m0_count.size, 30); assert.equal(count.m0_number.size, 21); assert.equal(count.m0_add.size, 10); assert.equal(count.m0_sub.size, 15);
 });
+
+test("the right answer stands first, in the middle and last equally often, for every kind", () => {
+  const { SD } = load(), Q = SD.Q; withClips(SD, ALL_CLIPS); const out = [];
+  for (const id of Q.PIC_SKILLS) {
+    const rnd = seededRandom(11), at = {}, N = 6000;
+    for (let i = 0; i < N; i++) { const q = Q.byId[id].make("K", rnd), kind = id + (/^(count|find)/.exec(q.key) || [""])[0]; (at[kind] = at[kind] || [0, 0, 0])[q.answers.findIndex((a) => a.correct)]++; }
+    for (const [kind, n] of Object.entries(at)) { const all = n[0] + n[1] + n[2]; out.push(kind + " " + n.map((x) => Math.round(100 * x / all)).join("/")); for (const x of n) assert.ok(x / all > 0.29 && x / all < 0.38, `${kind}: ${n}`); }
+  }
+  console.log("place of the right answer, %:", out.join(", "));
+});
+
+test("ELA at K: a sound question in every three cards, both subjects equally often, in any kind of game", () => {
+  const names = [];
+  for (const [math, clips] of [["K", 0], ["K", 1], [1, 0], [1, 1], [3, 0]]) for (const world of ["card", "world", "mixed"]) {
+    const { SD, as } = load(), Q = SD.Q; withClips(SD, clips ? ALL_CLIPS : []); as({ grade: 1 }, { math, ela: "K" });
+    let ela = 0, quiet = 0, most = 0; const N = 2000;
+    for (let i = 0; i < N; i++) {
+      const w = world === "world" || world === "mixed" && i % 3 === 0, q = (w && Q.next({ inWorld: true })) || Q.next({}); if (q.subject === "ela") ela++;
+      quiet = /^e0_(first|sounds)$/.test(q.skill) ? 0 : quiet + 1; most = Math.max(most, quiet); Q.record(q, i % 5 > 0, 6000);
+    }
+    const at = `math ${math}, clips ${clips}, ${world}`; assert.ok(most <= 2, `${at}: ${most} cards without a sound`); assert.ok(ela / N > 0.45 && ela / N < 0.55, `${at}: ELA ${ela / N}`); names.push(Math.round(100 * ela / N));
+  }
+  console.log("ELA share, %:", names.join(" "));
+});
+
+test("nobody without K has the mix changed: the picker keeps no count of subjects for them", () => {
+  const { SD, as } = load(); as({ grade: 1 }); const n = { math: 0, ela: 0 };
+  const share = SD.Q.pool({}).filter((s) => s.subject === "math").length / SD.Q.pool({}).length;
+  for (let i = 0; i < 3000; i++) n[SD.Q.next({}).subject]++; assert.ok(Math.abs(n.math / 3000 - share) < 0.04, JSON.stringify(n) + share);
+});
+
+test("counting: the numbers are not read out while the child counts", () => {
+  const { SD, as } = load(), Q = SD.Q; as({}, { math: "K" }); let q; do q = Q.fromSkill("m0_count"); while (!q.key.startsWith("count"));
+  assert.equal(Q.speechParts(q, true).length, 1); assert.notEqual(q.speakChoices, false, "the small speakers stay");
+});
+
+test("no picture for short e", () => { const { SD } = load(); assert.ok(!SD.PicItems.WORDS.e && !SD.PicArt.names.includes("egg")); });
 
 test("the same seed gives the same questions", () => {
   const run = () => { const { SD } = load(), rnd = seededRandom(5); return SD.Q.PIC_SKILLS.filter((id) => id !== "e0_sounds").map((id) => { const q = SD.Q.byId[id].make("K", rnd); return q.key + q.answers.map((a) => a.text); }); };
@@ -125,7 +166,7 @@ test("spoken lines: one id each, the sheet to record from is up to date, no lett
 
 test("recordings take over by the line's id, but never half a question", () => {
   const { SD, as } = load(), Q = SD.Q; as({}, { math: "K", ela: "K" });
-  const q = Q.fromSkill("m0_add"), ids = q.parts.concat(q.answers, q.again).filter((x) => x.id).map((x) => x.id), said = () => Q.speechParts(q, true).filter((p) => !p.pause);
+  const q = Q.fromSkill("m0_add"), ids = q.parts.concat(q.answers, q.again, q.miss, q.slow).filter((x) => x.id).map((x) => x.id), said = () => Q.speechParts(q, true).filter((p) => !p.pause);
   assert.ok(said().every((p) => typeof p === "string"));
   SD.Clips.playable = (id) => id !== ids[0] && ids.includes(id); assert.ok(said().every((p) => typeof p === "string"), "one is missing: the computer says all of it");
   SD.Clips.playable = (id) => ids.includes(id); assert.ok(said().every((p) => p.clip && p.say));
@@ -182,7 +223,7 @@ test("speech: always more than the title, choices named one by one, the recorded
   for (const id of Q.PIC_SKILLS) for (let i = 0; i < 40; i++) {
     const q = Q.fromSkill(id), parts = Q.speechParts(q, true);
     assert.ok(parts.some((p) => typeof p === "string" && p.length > 5), id);
-    assert.equal(Object.keys(parts.choiceAt).length, q.speakChoices === false ? 0 : 3, id);
+    assert.equal(Object.keys(parts.choiceAt).length, q.speakChoices === false || q.ownPace ? 0 : 3, id);
     if (id === "e0_sounds") assert.equal(parts.filter((p) => p.clip).length, 2);
   }
 });

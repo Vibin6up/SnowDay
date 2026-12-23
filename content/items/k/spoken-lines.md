@@ -1,13 +1,13 @@
 # Everything the picture questions say
 
-Written by `node tools/spoken_lines.mjs` from js/skills/pictures.js; do not edit by hand. 115 entries.
+Written by `node tools/spoken_lines.mjs` from js/skills/pictures.js; do not edit by hand. 116 entries.
 
 The computer's voice says these until a recording with the same id is approved: put `<id>.mp3` in assets/audio/phonemes/ and
 list it in index.json there. A question uses recordings only when all of its lines and words have one.
 
 The letter SOUNDS (A1 to A26) are not here: they are only ever recordings.
 
-## Lines (21)
+## Lines (23)
 
 Say each one as a whole, warm and calm. "and" and "Take away" are said between two numbers: "2", "and", "1", "How many altogether?".
 
@@ -17,8 +17,8 @@ Say each one as a whole, warm and calm. "and" and "Take away" are said between t
 | line-findgroup | Find the box with this many. |
 | line-findnumber | Find this number. |
 | line-next | What number comes next? |
-| line-more | Look at the top. Which box has more? |
-| line-fewer | Look at the top. Which box has fewer? |
+| line-more | Which box has more than the top? |
+| line-fewer | Which box has fewer than the top? |
 | line-findshape | Find this shape. |
 | line-sides3 | Which shape has three sides? |
 | line-sides4 | Which shape has four sides? |
@@ -29,11 +29,13 @@ Say each one as a whole, warm and calm. "and" and "Take away" are said between t
 | line-left | How many are left? |
 | line-findletter | Find this letter. |
 | line-little | Find the little letter that goes with it. |
-| line-startsame | Which one starts the same way? |
+| line-startsame | Which one starts with the same sound? |
 | line-listen | Listen. |
 | line-whichletter | Which letter makes this sound? |
 | line-whichsound | Which one starts with this sound? |
 | line-tryagain | Not quite. Try again! |
+| line-notquite | Not quite. |
+| line-slow | Take your time! |
 
 ## Numbers (21)
 
@@ -74,7 +76,7 @@ Flat and complete, not like counting. They are used alone ("7") and in a row ("4
 | shape-hexagon | hexagon |
 | shape-oval | oval |
 
-## Picture words (41)
+## Picture words (40)
 
 Clearly, at normal speed, the first sound easy to hear.
 
@@ -115,9 +117,8 @@ Clearly, at normal speed, the first sound easy to hear.
 | word-turtle | turtle |
 | word-table | table |
 | word-window | window |
-| word-worm | worm |
+| word-wagon | wagon |
 | word-apple | apple |
-| word-egg | egg |
 | word-igloo | igloo |
 | word-octopus | octopus |
 | word-umbrella | umbrella |
