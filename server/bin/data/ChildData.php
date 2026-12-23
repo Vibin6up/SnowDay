@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Bin;
 
+use SnowDay\System\CrashReports;
 use SnowDay\Classes\Work;
 use SnowDay\Core\Db;
 
@@ -14,6 +15,13 @@ final class ChildData
     {
         static $map = null;
         return $map ??= require __DIR__ . '/map.php';
+    }
+
+    /** map() without the tables that are not made yet. @return array<string,array<string,mixed>> */
+    public static function here(Db $db): array
+    {
+        $have = array_column($db->all('SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE()'), 't');
+        return array_filter(self::map(), fn (array $how, string $table): bool => !isset($how['coming']) || in_array($table, $have, true), ARRAY_FILTER_USE_BOTH);
     }
 
     /** Tables of this database that map.php does not name, and columns that name an account but are not covered. Must be empty. */
@@ -28,8 +36,8 @@ final class ChildData
                 $bad["{$r['t']}.user_id"] = "column {$r['t']}.user_id";
             }
         }
-        foreach (array_keys($map) as $table) {
-            if (!$pdo->query("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = " . $pdo->quote($table))->fetchColumn()) {
+        foreach ($map as $table => $how) {
+            if (!isset($how['coming']) && !$pdo->query("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = " . $pdo->quote($table))->fetchColumn()) {
                 $bad[$table] = "table $table is in map.php but not in the database";
             }
         }
@@ -52,7 +60,7 @@ final class ChildData
     public static function count(Db $db, int $id): array
     {
         $out = [];
-        foreach (self::map() as $table => $how) {
+        foreach (self::here($db) as $table => $how) {
             $n = $how['who'] === null ? 0 : (int) $db->one("SELECT COUNT(*) AS n FROM $table WHERE " . self::where($how['who'], $id))['n'];
             if ($n > 0) {
                 $out[$table] = $n;
@@ -104,7 +112,7 @@ final class ChildData
         $skills = array_column($db->all('SELECT skill_key, name FROM skills'), 'name', 'skill_key');
         $classes = array_column($db->all('SELECT id, name FROM classes'), 'name', 'id');
         $out = [];
-        foreach (self::map() as $table => $how) {
+        foreach (self::here($db) as $table => $how) {
             if ($how['who'] === null || $table === 'rate_limits' || $table === 'app_kv') {
                 continue;                                       // counts of tries and an open question: nothing to read
             }
@@ -243,6 +251,7 @@ final class ChildData
             $db->run("UPDATE audit_log SET target_id = NULL, details = NULL, ip_hmac = NULL WHERE target_type = 'user' AND target_id = ?", [$id]);
             $db->run('UPDATE audit_log SET actor_id = NULL, ip_hmac = NULL WHERE actor_id = ?', [$id]);
             $db->run("UPDATE data_requests SET target_note = NULL WHERE target_type = 'user' AND target_id = ?", [$id]);
+            CrashReports::sweep($db, [$user['display_name'], $user['public_id']]);
             $db->run('DELETE FROM users WHERE id = ?', [$id]);          // the foreign keys take everything else
             $db->run("INSERT INTO audit_log (actor_role, action, target_type, target_id, details, created_at) VALUES (?, ?, 'user', ?, ?, ?)",
                 [$actor, $user['role'] === 'student' ? 'student.deleted' : 'user.deleted', $id, json_encode(['why' => $why]), $at]);

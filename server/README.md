@@ -59,6 +59,9 @@ also beside a class check, needs a written sentence (`ownCheck`) that says how t
   `SNOWDAY_CONFIG=~/.local/share/snowday-dev/<name>/config.php php server/bin/flags.php accounts_mode optional`
 - Logs: `logs/` beside the private config, 14 days. Never log a message, a body or an id from an address.
 - Tests: `SNOWDAY_DEV_NAME=<name> php server/tests/run.php`, after `up` and `seed`.
+- **The safety gate** is `tests/gate/`. A new call, or a new name in a reply, is red until it has its row: [tests/gate/expect/README.md](tests/gate/expect/README.md).
+  A new table is red until `bin/data/map.php` says what it holds. Two longer checks need a second database and are not in `run.php`: `tests/gate/restore_check.py`
+  and `tests/gate/runbook_check.py`. After changing the gate itself: `tests/gate/plant_faults.py`. What the owner does with the scripts: [RUNBOOK.md](RUNBOOK.md).
 - Dashboard headers: `Core/Headers.php`. The local server sends them; for the host, the release writes `teach/.htaccess`
   with `php server/bin/teach_htaccess.php`.
 

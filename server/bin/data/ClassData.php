@@ -5,6 +5,7 @@ namespace SnowDay\Bin;
 
 use SnowDay\Classes\{Enrollments, Purge, Work};
 use SnowDay\Core\Db;
+use SnowDay\System\CrashReports;
 
 /** One class: find it, close it, collect it, delete it. For the command line only. */
 final class ClassData
@@ -97,6 +98,9 @@ final class ClassData
             self::$files = [...self::$files, ...ChildData::delete($db, $userId, 'class_deleted', $now, $actor)];
         }
         $class = $db->one('SELECT public_id, created_at FROM classes WHERE id = ?', [$id]);
+        // Crash reports are written without names; this is for one that slipped through. Also the children who keep their account.
+        CrashReports::sweep($db, array_column($db->all('SELECT u.display_name FROM enrollments e JOIN users u ON u.id = e.user_id WHERE e.class_id = ?', [$id]), 'display_name'),
+            [$db->one('SELECT name FROM classes WHERE id = ?', [$id])['name'], $class['public_id']]);
         // Before the class goes, so that a run that stops here is finished by the next one.
         $db->run("UPDATE audit_log SET details = NULL WHERE class_id = ? AND action = 'settings.child'", [$id]);     // the grades and settings of its children
         Deletions::note('class', $id, $class['public_id'], $class['created_at'], $now);
@@ -114,7 +118,7 @@ final class ClassData
     public static function collect(Db $db, array $class): array
     {
         $id = (int) $class['id'];
-        $strip = fn (array $row): array => array_diff_key($row, array_flip(['id', 'class_id', 'owner_user_id', 'updated_by', 'from_user_id', 'undone_by']));
+        $strip = fn (array $row): array => array_diff_key($row, array_flip(['id', 'class_id', 'owner_user_id', 'updated_by', 'from_user_id', 'undone_by', 'join_code']));
         $out = ['class' => $strip($class)];
         $out['staff'] = array_map(fn ($s) => "{$s['display_name']} ({$s['staff_role']})",
             $db->all('SELECT u.display_name, s.staff_role FROM class_staff s JOIN users u ON u.id = s.user_id WHERE s.class_id = ? ORDER BY s.staff_role', [$id]));

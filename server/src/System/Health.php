@@ -28,10 +28,12 @@ final class Health
             return Response::json(['ok' => false, 'db' => false, 'migration' => null, 'cron_age_s' => null, 'jobs' => null], 503);
         }
         $ages = [];
+        $stopped = self::value($db, "SELECT 1 AS x FROM app_kv WHERE k = 'nightly.stopped'") !== null;      // it did not believe the clock, or a restore is open
         foreach ($jobs as $job => $at) {
             $age = $at === null ? null : time() - (int) $at;
             $ages[$job] = $age === null ? null : max(0, $age);
             $jobs[$job] = match (true) {
+                $stopped && $job === 'nightly' => 'stopped',
                 $age === null => 'never',
                 $age > self::CRON_LATE_S || $age < -3600 => 'late',        // a time in the future is no proof either
                 default => 'ok',

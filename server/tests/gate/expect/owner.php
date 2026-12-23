@@ -9,7 +9,19 @@ $preset = 'id hint role approval created_at expires_at';
 $rule = 'id domain outcome local_pattern priority note created_at';
 $standing = 'role approval may_create_classes class_limit message note can_enter_code asked_at removed_after approved_at';
 
-return [
+// Calls of the owner's page that wait for their branch (P-16, second half).
+$coming = array_map(fn (array $row): array => $row + ['coming' => 'P-16'], [
+    'GET /owner/summary' => ['for' => 'site owner', 'keys' => 'people people.students people.teachers people.parents people.waiting people.paused signed_in_today signed_in_today.students signed_in_today.adults
+        classes classes.active classes.archived codes codes.unused codes.used codes.refused_last_7_days as_of'],
+    'GET /owner/auto-joined' => ['for' => 'site owner', 'keys' => 'accounts accounts.[] ' . $in('accounts.[]', "$account ending joined_at") . ' next'],
+    'GET /owner/teacher-codes/refused' => ['for' => 'site owner', 'keys' => 'refused refused.[] refused.[].at refused.[].reason refused.[].account refused.[].account.* refused.[].code refused.[].code.*'],
+    'PATCH /owner/domain-rules/{rule}' => ['for' => 'site owner, fresh', 'body' => ['note' => 'gate two'],
+        'keys' => 'rule ' . $in('rule', "$rule approve") . ' waiting_teachers waiting_teachers.[] waiting_teachers.[].* more'],
+    'GET /owner/domain-rules/{rule}/waiting-teachers' => ['for' => 'site owner', 'keys' => 'waiting_teachers waiting_teachers.[] waiting_teachers.[].* more'],
+    'POST /owner/domain-rules/{rule}/waiting-teachers/approve' => ['for' => 'site owner, fresh', 'body' => ['ids' => ['{waiting}']], 'keys' => 'approved approved.[] approved.[].* skipped skipped.[] skipped.[].*'],
+]);
+
+return $coming + [
     // The waiting adult's own two. A good code after a "no" is answered like a wrong one.
     'GET /teacher/approval' => ['for' => 'adult', 'keys' => $standing],
     'POST /teacher/redeem-code' => ['for' => 'adult', 'body' => ['code' => World::TEACHER_CODE], 'keys' => $standing,

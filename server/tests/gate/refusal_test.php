@@ -173,7 +173,7 @@ foreach ($routes as $name => $route) {
             $fail($name, "as $caller$how: $wrong ({$r['status']})");
         }
         // A refusal names nobody. A child, and somebody not signed in, never learns a level.
-        $leaks = $w->leaks($r, $caller, $r['status'] < 400 || $r['status'] === 409 ? $row['also'] ?? [] : []);
+        $leaks = $w->leaks($r, $caller, $r['status'] < 400 || $r['status'] === 409 ? $row['also'] ?? [] : [], str_contains($name, '{cid}'), ($row['pictures'] ?? false) && $r['status'] < 300);
         if ($leaks) {
             $fail($name, "as $caller$how: the reply ({$r['status']}) has " . implode(', ', array_slice(array_unique($leaks), 0, 4)));
         }
@@ -214,6 +214,9 @@ foreach ($routes as $name => $route) {
             $fail($name, "as $caller: {$say($r)}, must be $want");
         }
         $check($r, $caller, '');
+        foreach ($r['status'] < 300 ? $row['has'] ?? [] : [] as $there) {
+            str_contains($r['text'], World::pid($there)) || $fail($name, "as $caller: $there is not in the reply, so it proves nothing about who else could be");
+        }
         if (!$new && $r['status'] < 300) {
             $adult = !in_array($caller, [...Audience::NOBODY, 'pre', ...Audience::STUDENTS], true);
             $extra = $notListed($r, $row['keys'] . ($adult ? ' ' . ($row['keys_adult'] ?? '') : '') . (str_starts_with($caller, 'owner') && str_contains($name, '/settings') ? ' site.* site' : ''));

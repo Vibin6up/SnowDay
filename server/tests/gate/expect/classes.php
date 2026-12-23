@@ -27,7 +27,7 @@ return [
     'POST /teacher/classes/{cid}/restore' => ['for' => 'class owner', 'body' => [], 'before' => $archive, 'keys' => $class],
     'DELETE /teacher/classes/{cid}' => ['for' => 'class owner', 'body' => ['confirm' => 'Quill Ash Room'], 'before' => $archive, 'ok' => 202, 'keys' => 'deleted finished'],
 
-    'GET /teacher/classes/{cid}/students' => ['for' => 'class', 'projector' => true,
+    'GET /teacher/classes/{cid}/students' => ['for' => 'class', 'projector' => true, 'has' => ['student', 'pictures_a'],
         'keys' => 'students students.[] students.[].id students.[].display_name students.[].status students.[].last_active_day students.[].appearance_grade students.[].own_settings'],
     'PATCH /teacher/classes/{cid}/students/{sid}' => ['for' => 'class, not a viewer', 'body' => ['appearance_grade' => 2], 'keys' => $child, 'projector' => true],
     'POST /teacher/classes/{cid}/students/{sid}/admit' => ['for' => 'class, not a viewer', 'ids' => ['sid' => '{asking}'], 'body' => [], 'keys' => $child, 'projector' => true],

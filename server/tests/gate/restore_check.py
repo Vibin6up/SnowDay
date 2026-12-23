@@ -2,7 +2,7 @@
 """Does a backup really come back? Dump the fake school, restore it into a second database, compare every table.
 
   SNOWDAY_DEV_NAME=<name> python3 server/tests/gate/restore_check.py      needs "dev.py up" and "seed" for <name>
-  ... restore_check.py promise                                            only the second part
+  ... restore_check.py promise | broken                                   only the second part, or the third
 
 The second part is the promise to a parent: backup, a teacher deletes a class on the web page, the backup is put back: the class
 and its picture child are deleted again, and the site was in maintenance from the first moment to the last.
@@ -11,7 +11,7 @@ Starts a second local copy called <name>b for the time of the test, so it is not
 table: the definition, the number of rows and the database's own checksum of all rows; and the three guard triggers. Then the
 same with an encrypted file; and it checks that a broken file, a wrong key and a full database are refused.
 """
-import hashlib, http.client, json, os, re, shutil, subprocess, sys, tempfile, threading, time
+import hashlib, http.client, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 
 SERVER = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ONE = os.environ.get("SNOWDAY_DEV_NAME") or sys.exit("SNOWDAY_DEV_NAME=<name> is needed")
@@ -122,6 +122,74 @@ def promise():
     finally: shutil.rmtree(live, ignore_errors=True)
     for d in ("backups", "before-restore", "exports"): shutil.rmtree(f"{home}/{d}", ignore_errors=True)
 
+def broken_off():
+    """The window closes, or the computer stops, in the middle of a restore: half a database must never pass for a whole one."""
+    print("- a restore that is broken off", flush=True)
+    home = f"{HOME}/{TWO}"; marker = f"{home}/RESTORE-NOT-FINISHED"
+    for d in ("backups", "before-restore"): shutil.rmtree(f"{home}/{d}", ignore_errors=True)
+    dev(TWO, "reset")
+    r = sh(TWO, "backup.sh"); file = r.stdout.split("written: ")[1].split(" (")[0]
+    whole = re.search(r"tables=(\d+) rows=(\d+)", r.stdout)
+    count = lambda: int(sql(TWO, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'snowday_local'"))
+    ok(whole and int(whole[1]) == count(), "the backup says how many tables and rows it has, and it is all of them", r.stdout)
+    files = lambda: sorted(os.listdir(f"{home}/backups"))
+
+    def cut(how):
+        p = subprocess.Popen(["bash", f"{SERVER}/bin/restore.sh", file, "snowday_local", "--yes"], env={**os.environ, "SNOWDAY_CONFIG": f"{home}/config.php"}, start_new_session=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True)
+        full = int(whole[1])
+        until = time.time() + 60
+        while time.time() < until and p.poll() is None and not (os.path.exists(marker) and 3 < count() < full - 5): pass
+        os.killpg(p.pid, how)
+        out = p.communicate()
+        for _ in range(100):            # the database may still be busy with the last statement
+            if "INSERT" not in sql(TWO, "SELECT COALESCE(GROUP_CONCAT(info), '') FROM information_schema.processlist WHERE id <> CONNECTION_ID() AND db = 'snowday_local'"): break
+            time.sleep(0.1)
+        return out, count()
+    for how, said in ((signal.SIGHUP, "the window closes"), (signal.SIGKILL, "the computer stops")):
+        out, n = cut(how)
+        ok(n < int(whole[1]) and os.path.exists(marker), f"{said}: {n} of {whole[1]} tables are there, and RESTORE-NOT-FINISHED lies beside the config", out)
+        if how == signal.SIGHUP: ok("NOT FINISHED" in out[1] and "Run the same command again" in out[1], "it says NOT FINISHED and what to do", out)
+        had = files()
+        r = sh(TWO, "backup.sh")
+        ok(r.returncode == 1 and "RESTORED" in r.stderr and files() == had, "no backup is made of it", r.stdout + r.stderr)
+        r = subprocess.run(["php", f"{SERVER}/bin/nightly.php"], env={**os.environ, "SNOWDAY_CONFIG": f"{home}/config.php"}, capture_output=True, text=True)
+        ok(r.returncode == 1, "the nightly job stands still", r.stdout + r.stderr)
+    os.rename(marker, marker + ".away")
+    r = sh(TWO, "backup.sh")
+    ok(r.returncode == 1 and "not a complete database" in r.stderr and files() == had, "also when somebody removed the note: tables are missing, so it is no backup", r.stdout + r.stderr)
+    r = sh(TWO, "restore.sh", file, "snowday_local", "--yes")
+    ok(r.returncode == 0 and "RESTORED" in r.stdout, "the restore goes through in the end, over half a database without a note", r.stdout + r.stderr)
+    r = sh(TWO, "restore.sh")
+    lines = [l.strip() for l in r.stdout.splitlines()]
+    first = next(i for i, l in enumerate(lines) if l.startswith("/"))
+    ok(lines[first + 1].startswith("nightly backup of") and any(l.startswith("INCOMPLETE, do not use") for l in lines) and any(l.startswith("safety copy") for l in lines)
+       and [i for i, l in enumerate(lines) if l.startswith("INCOMPLETE")][0] > [i for i, l in enumerate(lines) if l.startswith("safety")][-1], "the list: nightly backups first, then safety copies, the incomplete ones last, each with its name", r.stdout)
+    half = next(lines[i - 1] for i, l in enumerate(lines) if l.startswith("INCOMPLETE"))
+    r = sh(TWO, "restore.sh", half, "snowday_local", "--yes")
+    ok(r.returncode == 1 and "not a complete backup" in r.stderr, "an incomplete one is refused", r.stdout + r.stderr)
+    os.rename(marker + ".away", marker)
+    r = sh(TWO, "restore.sh")
+    ok(r.stdout.startswith("AN EARLIER RESTORE WAS NOT FINISHED") and os.path.basename(file) in r.stdout.splitlines()[0], "the list begins with what is still open, and names the file", r.stdout)
+    copies = len(os.listdir(f"{home}/before-restore"))
+    r = sh(TWO, "restore.sh", file, "snowday_local", "--yes")
+    ok(r.returncode == 0 and not os.path.exists(marker) and len(os.listdir(f"{home}/before-restore")) == copies, "run again: RESTORED, the note is gone, and the copy of the old data was not replaced by half a database", r.stdout + r.stderr)
+    r = sh(TWO, "backup.sh"); ok(r.returncode == 0, "and backups are made again", r.stderr)
+
+    print("- rows that are missing, and a clock that jumped", flush=True)
+    t = tempfile.mkdtemp(prefix="snowday-rows-")
+    def compare(dump):
+        for name, text in (("a", "users 154\nanswers 26000\n"), ("b", "users 154\nanswers 26004\n"), ("d", dump)):
+            with open(f"{t}/{name}", "w") as fh: fh.write(text)
+        return subprocess.run(["php", f"{SERVER}/bin/data/db_login.php", "--compare", f"{t}/a", f"{t}/b", f"{t}/d"], env={**os.environ, "SNOWDAY_CONFIG": f"{home}/config.php"}, capture_output=True, text=True).returncode
+    ok([compare("users 154\nanswers 26002\n"), compare("users 154\nanswers 9000\n"), compare("users 154\n"), compare("users 0\nanswers 26000\n")] == [0, 1, 1, 1], "a dump without some rows, a table or all rows of one is no backup")
+    shutil.rmtree(t)
+    for i in range(20): open(f"{home}/backups/snowday-daily-202501{i + 1:02d}-030000.sql.gz", "w").close()
+    open(f"{home}/backups/snowday-daily-20370101-030000.sql.gz", "w").close()
+    r = sh(TWO, "backup.sh")
+    ok(r.returncode == 0 and "NOTE" in r.stdout and len(files()) >= 22, "with a backup from 2037 among them no old one is removed, and it says so", r.stdout + r.stderr)
+    for d in ("backups", "before-restore"): shutil.rmtree(f"{home}/{d}", ignore_errors=True)
+
 def picture(name):
     """table => (definition, rows, checksum), and the triggers"""
     tables = dev(name, "sql", "-N", "-B", text="SHOW TABLES").split()
@@ -148,6 +216,7 @@ def main():
     forget()
     try:
         if "promise" in sys.argv: return promise()
+        if "broken" in sys.argv: return broken_off()
         r = sh(ONE, "backup.sh", folder)
         ok(r.returncode == 0, "backup.sh writes a file", r.stderr)
         plain = [f for f in os.listdir(folder)]
@@ -186,7 +255,9 @@ def main():
         other = os.path.join(folder, "other.key")
         with open(other, "w") as fh: fh.write("wrong")
         r = sh(TWO, "restore.sh", locked[0], "snowday_local", "--yes", BACKUP_KEY=other)
-        ok(r.returncode == 1, "the wrong key is refused", r.stdout)
+        ok(r.returncode == 1 and "does not open this backup" in r.stderr and "bad decrypt" not in r.stderr and "BACKUP_KEY=" in r.stderr, "the wrong key is refused, in plain words", r.stdout + r.stderr)
+        r = sh(TWO, "restore.sh", locked[0], "snowday_local", "--yes")
+        ok(r.returncode == 1 and "its key is not here" in r.stderr and "BACKUP_KEY=" in r.stderr and len(r.stderr.splitlines()) == 3, "and without a key it says how to give it", r.stdout + r.stderr)
         dev(TWO, "sql", text="DELETE FROM answer_events LIMIT 100")
         r = sh(TWO, "restore.sh", locked[0], "snowday_local", "--yes", BACKUP_KEY=key)
         ok(r.returncode == 0, "the right key opens it", r.stderr)
@@ -201,6 +272,7 @@ def main():
         shutil.rmtree(os.path.join(SERVER, "backups"), ignore_errors=True)
         ok(r.returncode == 1, "a folder inside the repository is refused", r.stdout)
         promise()
+        broken_off()
     finally:
         if os.path.exists(key): os.remove(key)
         for d in ("backups", "before-restore"): shutil.rmtree(f"{HOME}/{TWO}/{d}", ignore_errors=True)

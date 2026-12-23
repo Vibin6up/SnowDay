@@ -27,7 +27,7 @@ final class Nightly
 
     private float $end;
 
-    public function __construct(private readonly PrivateConfig $config, private readonly Db $db, private readonly int $now, private readonly bool $dry, float $seconds)
+    public function __construct(private readonly PrivateConfig $config, private readonly Db $db, private readonly int $now, private readonly bool $dry, float $seconds, private readonly bool $accept = false)
     {
         $this->end = microtime(true) + $seconds;
     }
@@ -41,7 +41,7 @@ final class Nightly
         return ['sessions' => 'sessions', 'waiting adults' => 'waiting', 'join requests' => 'requests', 'unused accounts' => 'accounts', 'end of the school year' => 'yearEnd',
             'classes past their 30 days' => 'classes', 'old answers' => 'answers', 'old games' => 'games', 'totals without a class' => 'classless',
             'crash reports' => 'errors', 'small state' => 'state', 'try counters' => 'counters', 'network addresses' => 'networks', 'record of changes' => 'audit',
-            'files with children\'s data' => 'files', 'coin check' => 'coins'];
+            'files with children\'s data' => 'files', 'seen events' => 'sync', 'coin check' => 'coins'];
     }
 
     private function ago(int $seconds): string
@@ -270,34 +270,99 @@ final class Nightly
     }
 
     public const CLOCK_H = 36;
+    private const SLACK_S = 600;                  // two clocks never agree to the second, and a host puts its own right now and then
+
+    /** What this computer says about the time. "boot" and "up": which start of the machine, and seconds since; null where the host hides it. */
+    public static function readClocks(Db $db): array
+    {
+        $up = @file_get_contents('/proc/uptime');
+        $boot = @file_get_contents('/proc/sys/kernel/random/boot_id');
+        return ['php' => time(), 'db' => (int) $db->one('SELECT UNIX_TIMESTAMP(UTC_TIMESTAMP()) AS t')['t'],
+            'boot' => is_string($up) && is_string($boot) ? substr(hash('sha256', trim($boot)), 0, 16) : null, 'up' => is_string($up) ? (int) $up : null];
+    }
+
+    /** The newest time any row carries, or null in an empty database. */
+    public static function newest(Db $db): ?int
+    {
+        $newest = null;
+        foreach (['users' => 'GREATEST(created_at, COALESCE(last_login_at, created_at))', 'classes' => 'updated_at', 'sessions' => 'last_seen_at', 'answer_events' => 'received_at',
+            'audit_log' => "CASE WHEN actor_role <> 'system' THEN created_at END"] as $table => $time) {
+            $at = $db->one("SELECT MAX($time) AS t FROM $table")['t'];
+            $at === null || $newest = max($newest ?? 0, (int) strtotime("$at UTC"));
+        }
+        return $newest;
+    }
+
+    /** What a believed run leaves for the next one. "exact": it worked with the clock itself, not with an earlier moment to be safe. */
+    public static function note(array $c, int $time): array
+    {
+        return ['at' => $time, 'boot' => $c['boot'], 'up' => $c['up'], 'exact' => $time >= min($c['php'], $c['db']) - self::SLACK_S];
+    }
 
     /**
-     * Is this clock to be believed? A wrong one would make everything look old. Compared with the last run, or, the first time
-     * ever, with the newest thing in the database: then the job works as if it were at most 36 hours later than that, so it can
-     * remove only what is old beside the newest row.
-     * @param ?int $last unix seconds of the last run whose clock was believed
-     * @return array{int, string} the time to work with, and why the clock is not believed ("" = it is)
+     * The time to work with, or why no clock here is believed. With a wrong clock everything would look old, so in doubt nothing is
+     * removed, nothing is remembered, and somebody has to look. $good is what the last BELIEVED run noted; a refused one notes nothing,
+     * so however many wrong runs follow each other, the next is measured against the same good time.
+     * - The computer and its database must agree.
+     * - Not before the last good run, nor more than 36 hours after it.
+     * - Not more time gone by than the machine has been running since, where it says so: wrong clocks that creep are seen too.
+     * - Not before the newest row. The very first run has no good time to go by, so it works as if it were the moment of the newest
+     *   row: that moment has surely been. More than 36 hours after that row it stops as well.
+     * @param array{php:int, db:int, boot:?string, up:?int} $c @param ?array{at:int, boot:?string, up:?int, exact:bool} $good from note()
+     * @return array{int, string} unix seconds, and "" or the reason to stop
      */
-    public static function clock(Db $db, int $now, ?int $last): array
+    public static function clock(array $c, ?array $good, ?int $newest, bool $accept = false): array
     {
         $say = fn (int $t): string => gmdate('Y-m-d H:i', $t) . ' UTC';
-        $slack = 300;                             // the host sets its clock right by seconds now and then
-        if ($last !== null) {
-            return [$now, match (true) {
-                $now > $last + self::CLOCK_H * 3600 => "This computer says it is {$say($now)}, but the last run was {$say($last)}, more than " . self::CLOCK_H . ' hours ago.',
-                $now < $last - $slack => "This computer says it is {$say($now)}, but the last run was later: {$say($last)}.",
-                default => '',
-            }];
+        $now = min($c['php'], $c['db']);
+        if (abs($c['php'] - $c['db']) > self::SLACK_S) {
+            return [$now, "This computer says it is {$say($c['php'])}, but its database says {$say($c['db'])}. One of them is wrong. Tell the host; no option helps here."];
         }
-        $newest = 0;
-        foreach (['users' => 'GREATEST(created_at, COALESCE(last_login_at, created_at))', 'classes' => 'updated_at', 'sessions' => 'last_seen_at', 'answer_events' => 'received_at', 'audit_log' => 'created_at'] as $table => $time) {
-            $at = $db->one("SELECT MAX($time) AS t FROM $table")['t'];
-            $newest = max($newest, $at === null ? 0 : (int) strtotime("$at UTC"));
+        if ($accept) {
+            return [$now, ''];
         }
-        if ($newest === 0) {
-            return [$now, ''];                    // an empty database: nothing to lose
+        if ($newest !== null && $now < $newest - self::SLACK_S) {
+            return [$now, "This computer says it is {$say($now)}, but the newest entry in the database is from {$say($newest)}."];
         }
-        return [min($now, $newest + self::CLOCK_H * 3600), $now < $newest - $slack ? "This computer says it is {$say($now)}, but the newest entry in the database is from {$say($newest)}." : ''];
+        if ($good === null) {
+            return $newest === null ? [$now, ''] : [min($now, $newest), $now > $newest + self::CLOCK_H * 3600
+                ? "This is the first run. This computer says it is {$say($now)}, but the newest entry in the database is from {$say($newest)}, more than " . self::CLOCK_H . ' hours ago.' : ''];
+        }
+        $gone = $now - $good['at'];
+        $ran = $c['boot'] !== null && $c['boot'] === $good['boot'] && $c['up'] !== null && $good['up'] !== null ? $c['up'] - $good['up'] : null;
+        // The last good time plus what the machine has run since: the true time is never less. So this is as late as the job may work,
+        // unless a newer row proves more. Where the host hides it, or after a restart, the 36 hours are all there is.
+        $time = $ran === null ? $now : min($now, max($good['at'] + $ran, $newest ?? 0));
+        return [$time, match (true) {
+            $gone < -self::SLACK_S => "This computer says it is {$say($now)}, but the last good run was later: {$say($good['at'])}.",
+            $gone > self::CLOCK_H * 3600 => "This computer says it is {$say($now)}, but the last good run was {$say($good['at'])}, more than " . self::CLOCK_H . ' hours ago.',
+            $ran !== null && $good['exact'] && $gone > $ran + self::SLACK_S => "This computer says it is {$say($now)}, " . round($gone / 3600) . ' hours after the last good run, but it has been running for only ' . round($ran / 3600) . ' hours since then.',
+            default => '',
+        }];
+    }
+
+    /** The sync's own rows (P-09): it keeps to the database's clock and to a mark of its own, so it is told when somebody has looked. */
+    public function sync(): array
+    {
+        if (!class_exists(\SnowDay\Sync\Retention::class)) {
+            return ['not_built_yet' => 1];
+        }
+        if ($this->dry) {
+            return ['not_counted' => 1];
+        }
+        $done = ['sync_events' => 0, 'sync_flags' => 0, 'once_claims' => 0, 'sync_days' => 0];
+        do {
+            $this->hurry();
+            $now = \SnowDay\Sync\Retention::purge($this->db, $this->accept);
+            if (($now['held'] ?? '') === 'clock_jumped') {
+                throw new \RuntimeException('The sync does not believe the clock and kept everything. If the date is right, run the job with --accept-clock-jump.');
+            }
+            unset($now['held']);
+            foreach ($now as $table => $n) {
+                $done[$table] = ($done[$table] ?? 0) + $n;
+            }
+        } while (in_array(self::CHUNK, $now, true));
+        return $done;
     }
 
     /** Only looks: a wallet that is not the sum of its ledger means a fault in the code, or that somebody changed rows by hand. */

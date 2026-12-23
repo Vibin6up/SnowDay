@@ -10,6 +10,47 @@ quotes. Scripts that change something first say what they will do, and act only 
 | `~/snowday-private/` | `config.php` (passwords), `backups/`, `logs/`, `deletions.log`. **Child data, never to be shared:** `backups/`, `exports/` (gone after 30 days), `before-restore/` (gone after 7 days) |
 | the site's own folder | the game, `api/`, `teach/` |
 
+## First time setup
+In this order. The addresses, names and passwords go into `config.php` on the host and into your password manager, never into the project or a chat: the project is public.
+1. **Two databases** (hPanel → Databases): one for the live site, one for staging (the practice site). Each with a user that may only read and write rows, and a second user that may also change tables if the panel allows
+   it (otherwise the same one twice). Remote access stays off.
+2. **The folders.** Upload the contents of the project's `server/` to `~/snowday-app/`; `api/`, `teach/` and the built game to the live site's own folder. For staging the same once more: its `snowday-app/` and
+   `snowday-private/` lie **beside** its `public_html`, not in your home folder.
+3. **The config.** This makes it from the example, readable by you alone, and prints three random keys:
+```
+mkdir -p ~/snowday-private && chmod 700 ~/snowday-private
+[ -s ~/snowday-private/config.php ] || (umask 077; cp ~/snowday-app/config.example.php ~/snowday-private/config.php)
+for k in email_pepper ip_pepper csrf_key; do echo "$k  $(openssl rand -hex 32)"; done
+```
+   Open it with `nano ~/snowday-private/config.php` and replace every `CHANGE_ME`: the database's name, users and passwords, the site's address in `origins`, your own address in `owner_email`, the three keys, Google's client id. `env` is `production`
+   on the live site and `staging` on staging. Keep a copy of the three keys in your password manager: a new `email_pepper` loses the stored fingerprints, a new `csrf_key` makes every picture card useless.
+   Staging gets a config of its own, with its own database and its own keys.
+4. **Tables, skills, headers:** step 3 of "Putting a new version online".
+5. **The two nightly jobs:** "Every night".
+6. **The backup key**, then **the first backup and the first nightly run**, by hand:
+```
+[ -s ~/snowday-private/backup.key ] || (umask 077; openssl rand -hex 32 > ~/snowday-private/backup.key)
+cat ~/snowday-private/backup.key
+php ~/snowday-app/bin/backup.php
+php ~/snowday-app/bin/nightly.php
+```
+   Keep the key in your password manager: without it nobody can open a backup.
+7. **Put that backup into staging, once, before any child plays.** This finds staging's folder and lists the live site's backups; its last line is the command. Staging opens them with the **live** site's key, so `BACKUP_KEY=` stands in front of both:
+```
+STAGING="$(ls -d ~/domains/*/snowday-app | head -n 1)"; echo "$STAGING"
+BACKUP_KEY=~/snowday-private/backup.key bash "$STAGING/bin/restore.sh" ~/snowday-private
+```
+   See "Putting a backup back" for the rest. Staging then holds real names: keep it as closed as the live site.
+8. **Switch things on.** Everything is off at first, and the game plays as before. Picture login, who may sign up, and last of all accounts:
+```
+php ~/snowday-app/bin/flags.php picture_login on
+php ~/snowday-app/bin/flags.php student_signup pilot
+php ~/snowday-app/bin/flags.php accounts_mode optional
+php ~/snowday-app/bin/flags.php
+```
+   `student_signup pilot` lets in children of schools whose student addresses you entered on the owner page, and nobody else; `open` lets in every student address. The last line shows all switches.
+9. Sign in as yourself with Google; the first sign-in with the address in `owner_email` becomes the owner. Enter the school's student addresses, and the staff domain if you want it, on the owner page.
+
 ## Putting a new version online
 1. A backup first, every time:
 ```
@@ -25,7 +66,7 @@ php ~/snowday-app/bin/load_skills.php
 php ~/snowday-app/bin/teach_htaccess.php > "$SITE/teach/.htaccess"
 ```
    `guards.php` may say "missing": the host does not allow that kind of guard, and the server works without.
-4. The first time: the two jobs below. Then open `/api/v1/health` on the site: `"ok":true`. Sign in once as yourself.
+4. Open `/api/v1/health` on the site: `"ok":true`. Sign in once as yourself.
 
 ## Every night: two jobs
 hPanel → Advanced → Cron Jobs. Choose the kind **PHP**. The form has `/usr/bin/php /home/<your account>/` in front already; type only the rest, exactly, with nothing after it:
@@ -48,21 +89,19 @@ echo "/bin/bash $(cd ~/snowday-app/bin && pwd)/backup.sh"
 | `"jobs":{"nightly":"ok","backup":"ok"}` | both ran well in the last 26 hours |
 | `"never"` | that job has never ended well. **Right after the first upload this is normal**: run both by hand (below) and it turns `ok`. The next day it must still be `ok`, or the cron form is wrong |
 | `"late"` | no good run for 26 hours. Read its log in `~/snowday-private/logs/` |
+| `"stopped"` | the nightly job did not believe the clock, or a restore is not finished. It removed nothing. Run it by hand and read what it says |
 
 ```
 php ~/snowday-app/bin/nightly.php --dry-run
 php ~/snowday-app/bin/nightly.php
 php ~/snowday-app/bin/backup.php
 ```
-The first only counts. Twice does no harm. **"Nothing was removed, because with a wrong clock..."**: the job stops when more than 36 hours have passed since its last run. Type `date`. Is the
-date right (the job was off for some days, or a backup was put back)? Then once: `php ~/snowday-app/bin/nightly.php --accept-clock-jump`. Is it wrong? Tell the host, and do not use that option.
+The first only counts. Twice does no harm. **"STOPPED ... with a wrong clock everything would look old"**: it does that when more than 36 hours have passed since its last good run, when the time went backwards, and when the
+computer and its database do not agree. Nothing is lost, however often it happens. Type `date`. Is the date right (the job was off for some days, or a backup was put back)? Then once:
+`php ~/snowday-app/bin/nightly.php --accept-clock-jump`. Is it wrong? Tell the host, and do not use that option.
 
-Encrypt the backups, once. Then show the key and keep it in your password manager: without it nobody can open them.
-```
-[ -s ~/snowday-private/backup.key ] || (umask 077; openssl rand -hex 32 > ~/snowday-private/backup.key)
-cat ~/snowday-private/backup.key
-```
-Once a week download the newest file of `~/snowday-private/backups/` to a private place.
+**Once a week download two files** to a private place: the newest one of `~/snowday-private/backups/`, and `~/snowday-private/deletions.log`. The second is the list of whom you deleted: without it a backup brings
+deleted children back. (The key is in your password manager.)
 
 ## A parent or the school asks for a child's data
 Check with the school that the request is genuine. Answer within 10 business days. The first line shows whom it finds, the second writes two files and says where.
@@ -77,6 +116,7 @@ php ~/snowday-app/bin/export_class.php "Pinecone Room" --yes
 ```
 
 ## A parent or the school asks to delete a child's data
+**One child can only be deleted here, with this script.** There is no button for it: not on the owner page and not on the teacher's ("Remove" there takes a child out of a class and keeps the account).
 Export first if somebody may want a copy: deleting cannot be undone. Within 30 days of the request.
 ```
 php ~/snowday-app/bin/delete_student.php "Pinecone Room" "Acorn A."
@@ -104,9 +144,12 @@ php ~/snowday-app/bin/lock_account.php teacher1@example.test --open --yes
 ```
 
 ## Something is wrong during a lesson: guest play for everybody
-Nobody is signed in, everybody plays as before, nothing is deleted. The second line switches accounts on again.
+Nobody is signed in, everybody plays as before, nothing is deleted.
 ```
 php ~/snowday-app/bin/flags.php accounts_mode off
+```
+When it is mended, accounts go on again:
+```
 php ~/snowday-app/bin/flags.php accounts_mode optional
 ```
 
@@ -117,31 +160,35 @@ php ~/snowday-app/bin/flags.php parent_approval on
 ```
 
 ## Putting a backup back
-Practise with staging first. Everything since that backup is lost. This lists the backups, and its last line is the command:
+Practise with staging first. Everything since that backup is lost. This lists the backups with what each one is; the last line is the command:
 ```
 bash ~/snowday-app/bin/restore.sh
 ```
-1. Copy that last line, put the file you want in it, and run it: it says what it would do. Run it again with ` --yes` at the end. For the live database it asks you to type the database's name.
-2. By itself it then keeps a copy of what was there (7 days), shuts the site (maintenance), puts the backup in, and **deletes again every child and class deleted since**. If it says NOT FINISHED, the site stays shut: run it again or ask the developer.
+**Which file?** The newest "nightly backup" from *before* the trouble began: they stand at the top. A "safety copy" is what was there before an earlier restore: only to undo that restore. "INCOMPLETE" is never the right one, and the script refuses it.
+1. Copy the last line, put the file you chose in it, and run it: it says what it would do. Run it again with ` --yes` at the end. For the live database it asks you to type the database's name.
+2. By itself it then keeps a copy of what was there (7 days), shuts the site (maintenance), puts the backup in, and **deletes again every child and class deleted since**.
 3. Look: it must end with `RESTORED`. Then the last two steps, which nobody does for you:
 ```
 php ~/snowday-app/bin/nightly.php --accept-clock-jump
 php ~/snowday-app/bin/flags.php maintenance off
 ```
-Staging has a folder of its own with its own `snowday-app/` and `snowday-private/`: use the `restore.sh` in there, with the full path of the live site's backup file. It also reads the `deletions.log` that lies one folder above
-the backup file, so leave the file where it is. **Whenever you copy backups somewhere else, copy `deletions.log` with them:** without it nobody knows whom to delete again.
+**It says NOT FINISHED, or the SSH window closed in the middle?** The site stays shut, and nothing is lost: open a new window and **run the same command again**, with the same file. It starts from the beginning. If you do not remember the file, `restore.sh` without anything
+names it in its first line. Until it says `RESTORED` no backup is made, the nightly job stands still, and maintenance must stay on.
+
+**Into staging:** use the `restore.sh` in staging's folder, as in step 7 of "First time setup". An encrypted backup needs the key of the site it comes from: `BACKUP_KEY=~/snowday-private/backup.key` in front of the command, with ` --yes` too. It also reads the `deletions.log` that lies one
+folder above the backup file, so leave the file where it is. **Whenever you copy backups somewhere else, copy `deletions.log` with them.**
 
 ## Go or no-go for January 4
 **A "no" on any line marked ● means guest play that day** (`accounts_mode off`). Tested on December 23 on the build computer unless it says otherwise.
 
 | | | Line | Evidence |
 |---|---|---|---|
-| [x] | ● | Nobody reaches what they should not | `php server/tests/gate/refusal_test.php`: 63 calls, 22 kinds of caller, 5,078 requests, 0 failures. 15 planted faults, 15 caught (`plant_faults.py`) |
+| [x] | ● | Nobody reaches what they should not | `php server/tests/gate/refusal_test.php`: 63 calls, 22 kinds of caller, about 5,100 requests, 0 failures. 21 planted faults in the calls, scripts and jobs, 21 caught (`plant_faults.py`) |
 | [ ] | ● | The same, green on the version that goes online | the run of GitHub's "server" check on that commit: ______ |
 | [x] | ● | A deleted child is gone | `delete_test.php`: rows in all 31 tables that can hold a child; nothing found afterwards in any column or export. Not yet tried on the host |
-| [x] | ● | A backup comes back, and deleted children do not | `restore_check.py`: 43 tables, about 31,400 rows equal in a second database; a class deleted on the web page stays deleted after the restore |
+| [x] | ● | A backup comes back, and deleted children do not | `restore_check.py`: 44 tables, about 31,400 rows equal in a second database; a class deleted on the web page stays deleted after the restore; a restore broken off in the middle never passes for a backup, and goes through when run again |
 | [ ] | ● | A backup of the host comes back into staging | **owner**: date ______ file ______ |
-| [x] | | The nightly job does its work | `nightly_test.php`: every step, twice, with one step broken, and with a wrong clock |
+| [x] | | The nightly job does its work | `nightly_test.php`: every step, twice, with one step broken; ten runs in a row with wrong clocks lost nothing |
 | [ ] | ● | Both jobs ran on the host by themselves | **owner**: `/api/v1/health` says `ok` for both on two mornings: ______ |
 | [x] | | Every command on this page runs as written | `runbook_check.py`, in a copy of the host's folders, from `/`, with no HOME |
 | [x] | | 60 children at once | `load_test.py`, 10 minutes on the build computer: 2,564 calls, 0 errors, p50 7 ms, p95 17 ms, p99 26 ms (budget 60 / 250). No `/sync` in it yet |

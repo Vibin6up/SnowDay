@@ -17,6 +17,8 @@ start from; think about it, do not just paste it: the row is the review.
 | `ids` | other ids for the address, such as `['uid' => '{teacher}']`. Usual: cid = class A, sid = its student, uid = the waiting adult, every other = the prepared row |
 | `swap` | list of `[body, status]`: ids in the body that are not the caller's to use |
 | `also` | people and classes the reply names although the caller did not know them |
+| `pictures` | true: the reply shows login pictures. Everywhere else a row of pictures fails, and those of another class always do |
+| `has` | people who must be in the good reply, so that "nobody else is in it" means something |
 | `projector` | true: the reply may stand on a wall, so no question grade, level or skill in it (D60). Replies to children are always checked |
 | `picks_grade` | true: the child's own "which grade are you in" call may use the word grade |
 | `coming` | the package that will bring this call. The row waits without failing until the call is there; take the word out then |

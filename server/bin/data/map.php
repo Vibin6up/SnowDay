@@ -11,6 +11,7 @@
              'hide' => columns the export leaves out, because they are internal numbers or say something about somebody else
              'secret' => columns that are never exported, whoever asks: they sign somebody in, or could be worked back. The test wants
                        every column with such a name here
+             'coming' => the package that will make the table: until then it may be missing
              'why'  => for a table without child data: what it holds instead] */
 declare(strict_types=1);
 
@@ -20,7 +21,7 @@ $none = fn (string $why): array => ['who' => null, 'why' => $why];
 
 return [
     // ---- who they are
-    'users' => ['who' => 'id = :id', 'goes' => 'by hand', 'hide' => ['id', 'approved_by']] + $secret('email_hmac'),
+    'users' => ['who' => 'id = :id', 'goes' => 'by hand', 'hide' => ['id', 'approved_by']] + $secret('email_hmac', 'google_sub'),
     'sessions' => $mine('id') + $secret('token_hash', 'csrf_secret', 'ip_hmac', 'pre_claims'),
     'roster_credentials' => $mine() + $secret('badge_hash', 'pin_pictures'),
     'role_preassignments' => ['who' => 'email_hmac = (SELECT email_hmac FROM users WHERE id = :id)', 'goes' => 'by hand', 'hide' => ['id', 'created_by']] + $secret('email_hmac'),
@@ -54,6 +55,12 @@ return [
     'daily_game_stats' => $mine(),
     'student_live' => $mine(),
 
+    // ---- the sync (P-09)
+    'sync_events' => ['coming' => 'P-09'] + $mine('eid'),
+    'sync_flags' => ['coming' => 'P-09'] + $mine('id', 'eid'),
+    'once_claims' => ['coming' => 'P-09'] + $mine('eid'),
+    'sync_days' => ['coming' => 'P-09'] + $mine(),
+
     // ---- records and small state
     'audit_log' => ['who' => "((target_type = 'user' AND target_id = :id) OR actor_id = :id)", 'goes' => 'emptied', 'hide' => ['id', 'actor_id', 'target_id']] + $secret('ip_hmac'),
     'data_requests' => ['who' => "target_type = 'user' AND target_id = :id", 'goes' => 'note', 'hide' => ['id', 'requested_by', 'target_id']],
@@ -69,6 +76,8 @@ return [
     'class_skill_rules' => $none('skill rules of a whole class'),
     'gifts' => $none('how much was given to a class or to how many children; who got it is in gift_recipients'),
     'domain_rules' => $none('school domains'),
+    'domain_rule_approves' => ['coming' => 'P-16'] + $none('which school domains let teachers in without waiting'),
+    'auto_approvals' => ['coming' => 'P-16'] + $mine('rule_id'),          // a grown-up's account that became a student's
     'teacher_codes' => $none('codes for grown-ups'),
     'skills' => $none('the list of skills'),
     'skill_standards' => $none('the state\'s standard codes'),

@@ -122,18 +122,7 @@ same([503, 'maintenance'], [($r = http('GET', "$api/bootstrap"))['status'], $r['
 same(200, http('GET', "$api/health")['status'], 'but not health');
 $clear();
 
-echo "- nightly jobs\n";
-$cron = fn (string $job, int $ago) => $admin->exec("REPLACE INTO app_kv VALUES ('cron.$job', '" . (time() - $ago) . "', UTC_TIMESTAMP())");
-$cron('nightly', 3600);
-$cron('backup', 60);
-$r = http('GET', "$api/health");
-ok($r['status'] === 200 && abs($r['json']['cron_age_s'] - 3600) < 5, 'both jobs in the last hour: fine, and the older one\'s age', $r['json']);
-$cron('backup', 27 * 3600);
-$r = http('GET', "$api/health");
-same([503, false, true, ['nightly' => 'ok', 'backup' => 'late']], [$r['status'], $r['json']['ok'], $r['json']['db'], $r['json']['jobs']], 'one of them 27 hours ago is not, and it says which');
-$cron('backup', -7200);
-same('late', http('GET', "$api/health")['json']['jobs']['backup'], 'a time in the future is no proof that it ran');
-$clear();
+$cron = fn (string $job, int $ago) => $admin->exec("REPLACE INTO app_kv VALUES ('cron.$job', '" . (time() - $ago) . "', UTC_TIMESTAMP())");       // what they mean for health: gate/health_test.php
 
 echo "- crash reports\n";
 $crash = ['build' => 'api-test', 'message' => 'Boom for kid@school.example.test', 'stack' => "Error: Boom\n at f (https://h.test/js/a.js:1:2)"];
@@ -333,9 +322,6 @@ foreach (['home/kid/snowday-app' => 200, 'home/kid/domains/site/snowday-app' => 
     $r = http('GET', "$at/api/v1/health");
     same($want, $r['status'], "code in $app: " . ($want === 200 ? 'found' : 'outside the account, not used'));
     if ($want === 200) {
-        $admin->exec("DELETE FROM app_kv WHERE k = 'cron.backup'");
-        same([503, false, ['nightly' => 'ok', 'backup' => 'never']], [($h = http('GET', "$at/api/v1/health"))['status'], $h['json']['ok'], $h['json']['jobs']], 'on the real site a job that never ran is a fault, and it says which');
-        $cron('backup', 60);
         ok(isset($r['headers']['strict-transport-security']), 'with https headers');
         same([403, 422], [http('POST', "$at/api/v1/client-errors", '{}')['status'], http('POST', "$at/api/v1/client-errors", '{}', ['Origin: https://game.example.test'])['status']],
             'only the listed site address may post, whatever the Host says');

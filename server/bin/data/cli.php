@@ -51,16 +51,30 @@ function sd_may_act(array $on): bool
     return false;
 }
 
-/** Tests move the clock with --now=; anywhere else the time is the time. */
-function sd_now(PrivateConfig $config, array $on): int
+/** Lies beside the private config while a restore is not finished: restore.sh makes it before it touches anything. */
+const SD_RESTORE_OPEN = 'RESTORE-NOT-FINISHED';
+
+/**
+ * What the clocks say. Only on a local copy a test may move them: --now= this computer's, --db-now= the database's (or "same"), --up= the
+ * seconds the machine has been running ("hidden": the host does not say).
+ */
+function sd_clocks(PrivateConfig $config, array $on, Db $db): array
 {
-    if (!isset($on['now'])) {
-        return time();
+    $clock = SnowDay\Bin\Nightly::readClocks($db);
+    if (array_intersect_key($on, ['now' => 1, 'db-now' => 1, 'up' => 1]) && $config->env !== 'local') {
+        throw new RuntimeException('--now, --db-now and --up are only for a local copy.');
     }
-    if ($config->env !== 'local') {
-        throw new RuntimeException('--now is only for a local copy.');
+    $read = fn (string $text): int => strtotime("$text UTC") ?: throw new RuntimeException('A time looks like 2027-08-01T03:00:00.');
+    if (isset($on['now'])) {
+        $clock['php'] = $read($on['now']);
     }
-    return strtotime($on['now'] . ' UTC') ?: throw new RuntimeException('--now looks like 2027-08-01T03:00:00.');
+    if (isset($on['db-now'])) {
+        $clock['db'] = $on['db-now'] === 'same' ? $clock['php'] : $read($on['db-now']);
+    }
+    if (isset($on['up'])) {
+        $clock = ['up' => $on['up'] === 'hidden' ? null : (int) $on['up'], 'boot' => $on['up'] === 'hidden' ? null : 'test'] + $clock;
+    }
+    return $clock;
 }
 
 /** A new file that only this user can read, in "exports" beside the private config or in --out. Never where the web or the repository could show it. */
@@ -112,14 +126,14 @@ function sd_logged(string $name, callable $main): never
         }, 1);
         try {
             $main();
+            foreach (glob("$dir/$name-*.log") ?: [] as $old) {        // only after a good run: with a wrong clock every log looks old
+                filemtime($old) < time() - 30 * 86400 && @unlink($old);
+            }
         } catch (Throwable $e) {
             $write('error: ' . $e->getMessage() . "\n");
             throw $e;
         } finally {
             ob_end_flush();
-            foreach (glob("$dir/$name-*.log") ?: [] as $old) {
-                filemtime($old) < time() - 30 * 86400 && @unlink($old);
-            }
         }
     });
 }

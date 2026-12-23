@@ -14,12 +14,13 @@ $day = fn (int $days): string => (new DateTimeImmutable("@$now"))->setTimezone(n
 $there = fn (string $table, int $n): bool => (bool) $d->value("SELECT COUNT(*) FROM $table WHERE id = ?", [MARK + $n]);
 $skill = (int) $d->value('SELECT MIN(skill_key) FROM skills');
 // Something to break one step with, and what it found. The seeded school is young, so nothing of it is due.
-$run = fn (string ...$args): array => $d->script('nightly.php', '--now=' . gmdate('Y-m-d\TH:i:s', $now), ...$args);
+$at = fn (int $t, string ...$more): array => $d->script('nightly.php', '--now=' . gmdate('Y-m-d\TH:i:s', $t), '--db-now=same', '--up=hidden', ...$more);
+$run = fn (string ...$args): array => $at($now, ...$args);
 /** Every table as text, without the notes of the job itself. */
 $state = function () use ($d): string {
     $out = [];
     foreach ($d->pdo->query("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()")->fetchAll(PDO::FETCH_COLUMN) as $t) {
-        $rows = $d->pdo->query("SELECT * FROM $t" . ($t === 'app_kv' ? " WHERE k NOT IN ('nightly.runs', 'cron.nightly')" : ''))->fetchAll();
+        $rows = $d->pdo->query("SELECT * FROM $t" . ($t === 'app_kv' ? " WHERE k NOT LIKE 'nightly.%' AND k <> 'cron.nightly'" : ''))->fetchAll();
         $out[$t] = hash('sha256', serialize($rows));
     }
     return json_encode($out);
@@ -162,36 +163,101 @@ echo "- again, and what it leaves for the owner's page\n";
 [$code, $text] = $run();
 ok($code === 0 && $state() === $after, 'a second run changes nothing', $text);
 $runs = json_decode((string) $d->value("SELECT v FROM app_kv WHERE k = 'nightly.runs'"), true);
+same(['sessions', 'waiting adults', 'join requests', 'unused accounts', 'end of the school year', 'classes past their 30 days', 'old answers', 'old games', 'totals without a class', 'crash reports',
+    'small state', 'try counters', 'network addresses', 'record of changes', 'files with children\'s data', 'seen events', 'coin check'], array_keys($runs[0]['steps']), 'every step ran, and each is written down');
 ok(count($runs) === 2 && $runs[0]['ok'] === true && $runs[1]['steps']['old answers'] === ['ok' => true, 'answers' => 1] && $runs[0]['steps']['old answers']['answers'] === 0, 'nightly.runs has both, the newest first', $runs);
 same((string) $now, $d->value("SELECT v FROM app_kv WHERE k = 'cron.nightly'"), 'cron.nightly has the time, for /health');
 
 ok(str_contains((string) @file_get_contents("$d->folder/logs/nightly-" . gmdate('Y-m-d') . '.log'), 'old answers'), 'it writes its own log, and made the folder for it');
 
 echo "- a wrong clock\n";
-$at = fn (int $t, string ...$more): array => $d->script('nightly.php', '--now=' . gmdate('Y-m-d\TH:i:s', $t), ...$more);
 $is = $state();
 $list = (string) file_get_contents(Deletions::file());
-foreach (['ten years on' => $now + 3650 * 86400, '37 hours on' => $now + 37 * 3600, 'an hour back' => $now - 3600] as $what => $t) {
+$good = $d->value("SELECT v FROM app_kv WHERE k = 'nightly.good'");
+$day = 86400;
+$wrongRuns = ['ten years on' => $now + 3650 * $day, 'and a minute' => $now + 3650 * $day + 60, 'and a day' => $now + 3651 * $day, '37 hours on' => $now + 37 * 3600, 'an hour back' => $now - 3600, 'ten years back' => $now - 3650 * $day,
+    '37 hours on again' => $now + 37 * 3600, '74 hours on' => $now + 74 * 3600, 'forward' => $now + 400 * $day, 'back' => $now - 400 * $day];
+$n = 0;
+foreach ($wrongRuns as $what => $t) {
+    if (++$n === 4) {
+        $d->pdo->exec('RENAME TABLE game_sessions TO game_sessions_away');          // a broken step in between must not help
+    }
     [$code, $text] = $at($t);
-    ok($code === 1 && str_contains($text, 'Nothing was removed') && $state() === $is && (string) file_get_contents(Deletions::file()) === $list, "$what: refused, exit 1, nothing gone", $text);
+    if ($n === 4) {
+        $d->pdo->exec('RENAME TABLE game_sessions_away TO game_sessions');
+    }
+    ok($code === 1 && str_contains($text, 'STOPPED') && str_contains($text, 'Nothing was removed') && $state() === $is && (string) file_get_contents(Deletions::file()) === $list
+        && $d->value("SELECT v FROM app_kv WHERE k = 'nightly.good'") === $good && is_file("$d->folder/exports/new.json") && is_file("$d->folder/before-restore/new.sql.gz"),
+        "wrong run $n in a row, $what: stopped, exit 1, nothing gone, the good time not moved", $text);
 }
-same((string) $now, $d->value("SELECT v FROM app_kv WHERE k = 'cron.nightly'"), 'and it is no good run');
+$is0 = json_decode((string) $d->value("SELECT v FROM app_kv WHERE k = 'nightly.runs'"), true)[0];
+ok($is0['ok'] === false && str_contains($is0['stopped'], 'This computer says') && $d->value("SELECT COUNT(*) FROM app_kv WHERE k = 'nightly.stopped'") == 1, 'the owner\'s list says so, and /health is red at once', $is0);
+[$code, $text] = $d->script('nightly.php', '--now=' . gmdate('Y-m-d\TH:i:s', $now + 3650 * $day), '--accept-clock-jump');
+ok($code === 1 && str_contains($text, 'its database says') && $state() === $is, 'only this computer is wrong, not its database: stopped, whatever option is given', $text);
+[$code, $text] = $run();
+ok($code === 0 && $state() === $is && $d->value("SELECT COUNT(*) FROM app_kv WHERE k = 'nightly.stopped'") == 0, 'then a run with the right clock: goes well, nothing lost, and the warning is gone', $text);
 [$code, $text] = $at($now + 35 * 3600, '--dry-run');
-ok($code === 0 && !str_contains($text, 'NOTE'), '35 hours on is believed', $text);
+ok($code === 0, '35 hours on is believed', $text);
 [$code, $text] = $at($now + 37 * 3600, '--accept-clock-jump', '--dry-run');
-ok($code === 0 && !str_contains($text, 'more than'), '--accept-clock-jump goes on', $text);
-// The first run ever, with a clock ten years ahead: works as if it were 36 hours after the newest row.
-$d->pdo->exec("DELETE FROM app_kv WHERE k IN ('cron.nightly', 'nightly.runs')");
-$answers = (int) $d->value('SELECT COUNT(*) FROM answer_events');
-[$code, $text] = $at($now + 3650 * 86400);
-ok($code === 0 && str_contains($text, 'working as if it were') && (int) $d->value('SELECT COUNT(*) FROM answer_events') >= $answers - 3 && $there('users', 24) && $there('users', 36) && str_starts_with((string) file_get_contents(Deletions::file()), $list),
-    'the very first run with the clock ten years ahead: only what is old beside the newest row goes', $text);
-$d->pdo->exec("DELETE FROM app_kv WHERE k = 'nightly.runs'");
-$d->pdo->exec("REPLACE INTO app_kv VALUES ('cron.nightly', '$now', UTC_TIMESTAMP())");
-[$code] = $run();
+ok($code === 0, '--accept-clock-jump goes on', $text);
+
+// The first run ever.
+$first = fn () => $d->pdo->exec("DELETE FROM app_kv WHERE k = 'cron.nightly' OR k LIKE 'nightly.%'");
+$first();
+foreach ([$now + 3650 * $day, $now + 3650 * $day + 60, $now + 3651 * $day] as $t) {
+    [$code, $text] = $at($t);
+    ok($code === 1 && $state() === $is && str_contains($text, 'first run'), 'the very first runs with the clock ten years ahead: stopped, nothing gone', $text);
+}
+[$code, $text] = $at($now + 30 * 3600);
+ok($code === 0 && $state() === $is && json_decode($d->value("SELECT v FROM app_kv WHERE k = 'nightly.good'"), true)['at'] <= time(), 'a first run 30 hours ahead works as if it were the moment of the newest row, and notes that moment', $text);
+[$code, $text] = $at($now + 3650 * $day);
+ok($code === 1 && $state() === $is, 'and the run after it with a wrong clock is stopped', $text);
+$first();
+touch("$d->folder/" . SD_RESTORE_OPEN);
+[$code, $text] = $run();
+unlink("$d->folder/" . SD_RESTORE_OPEN);
+ok($code === 1 && str_contains($text, 'restore.sh') && $state() === $is, 'while a restore is not finished it stands still', $text);
+$run();
+
+echo "- any order of wrong clocks\n";
+// The rule alone, a million seconds at a time: a true time that goes on, and clocks that lie in every way. Whatever is believed must never
+// be later than the true time, or something would be removed early.
+mt_srand(20270104);
+[$early, $believed, $refused, $held] = [0, 0, 0, 0];
+for ($life = 0; $life < 400; $life++) {
+    $true = 1_800_000_000;
+    $up = 5000;
+    $boot = 0;
+    $good = null;
+    $newest = $true - mt_rand(0, 100000);
+    for ($step = 0; $step < 40; $step++) {
+        $on = [60, 3600, $day, $day, $day, 2 * $day][mt_rand(0, 5)];
+        $true += $on;
+        $up += $on;
+        mt_rand(0, 2) && $newest = $true - mt_rand(0, 80000);                             // somebody played
+        $lie = [0, 0, 0, 35 * 3600, 70 * 3600, $day, 3650 * $day, -$day, -3600, $step * 35 * 3600, 500][mt_rand(0, 10)];
+        $c = ['php' => $true + $lie, 'db' => $true + (mt_rand(0, 4) ? $lie : 0), 'boot' => "b$boot", 'up' => $up];
+        [$time, $why] = Nightly::clock($c, $good, $newest);
+        if ($why !== '') {
+            $refused++;
+            if ($lie !== 0 || $c['db'] !== $true || mt_rand(0, 1)) {
+                continue;
+            }
+            $held++;                                                                       // the owner looks at the date, which is right, and says go on
+            [$time] = Nightly::clock($c, $good, $newest, true);
+        }
+        $believed++;
+        $early += (int) ($time > $true + 1300);                                            // twice ten minutes: clocks are never equal to the second
+        $good = Nightly::note($c, $time);
+    }
+}
+ok($early === 0 && $believed > 3000 && $refused > 3000 && $held > 500, "16,000 nights: $believed believed, $refused stopped, none of the believed ones ahead of the true time", [$early, $believed, $refused, $held]);
+$c = fn (int $t): array => ['php' => $t, 'db' => $t, 'boot' => null, 'up' => null];
+same('', Nightly::clock($c(2_000_000), ['at' => 2_000_000 - 86400, 'boot' => null, 'up' => null, 'exact' => true], 1_900_000)[1], 'an ordinary night');
+same('', Nightly::clock($c(2_000_000), null, null)[1], 'a first night in an empty database');
 
 echo "- one step breaks\n";
-$d->pdo->exec("UPDATE app_kv SET v = '1' WHERE k = 'cron.nightly'");          // the run before still counts for the clock
+$d->pdo->exec("UPDATE app_kv SET v = '1' WHERE k = 'cron.nightly'");
 $d->insert('client_errors', ['id' => MARK + 52, 'build' => 'gate', 'sig' => random_bytes(8), 'message' => 'x', 'first_at' => $ago(60), 'last_at' => $ago(40)]);
 $d->pdo->exec('RENAME TABLE game_sessions TO game_sessions_away');
 try {

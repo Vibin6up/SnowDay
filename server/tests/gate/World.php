@@ -14,6 +14,10 @@ final class World
     public const LOW = 7700000;
     public const HIGH = 7709999;
 
+    private const BY_PICTURES = ['auth_type' => 'roster', 'role_source' => 'roster', 'google_sub' => null, 'email_hmac' => null];
+    /** Their pictures: a row that no other reply can have by chance. */
+    public const PICTURES = ['pictures_a' => ['fox', 'fox', 'sled', 'owl'], 'pictures_a2' => ['owl', 'owl', 'tree', 'fish'], 'pictures_b' => ['gift', 'gift', 'star', 'cookie']];
+
     /** key => number, role, more columns of users. Every name is used nowhere else. */
     private const PEOPLE = [
         'owner' => [1, 'owner', ['approval' => 'approved']],
@@ -34,10 +38,16 @@ final class World
         'taken_out' => [24, 'student', []],
         'student_other' => [25, 'student', []],
         'student_new' => [26, 'student', []],
+        // Every class has a child with a Google account and one who signs in with pictures.
+        'oak_child' => [27, 'student', []],
+        'pictures_a' => [31, 'student', self::BY_PICTURES],
+        'pictures_a2' => [32, 'student', self::BY_PICTURES],
+        'pictures_b' => [33, 'student', self::BY_PICTURES],
     ];
     private const NAMES = ['owner' => 'Quill Ownerly', 'teacher' => 'Quill Teachley', 'coteacher' => 'Quill Cohelper', 'viewer' => 'Quill Lookson', 'teacher_other' => 'Quill Otherby',
         'waiting' => 'Quill Waitley', 'refused' => 'Quill Refuson', 'blocked' => 'Quill Blockley', 'closed' => 'Quill Closeby', 'expired' => 'Quill Expirly', 'ended' => 'Quill Endley',
-        'vanished' => 'Quill Vanishy', 'student' => 'Zibbet Ash', 'classmate' => 'Wobbin Fern', 'asking' => 'Tuffle Reed', 'taken_out' => 'Snippet Moss', 'student_other' => 'Pipkin Yew', 'student_new' => 'Dabble Ivy'];
+        'vanished' => 'Quill Vanishy', 'student' => 'Zibbet Ash', 'classmate' => 'Wobbin Fern', 'asking' => 'Tuffle Reed', 'taken_out' => 'Snippet Moss', 'student_other' => 'Pipkin Yew', 'student_new' => 'Dabble Ivy',
+        'oak_child' => 'Mizzle Oak', 'pictures_a' => 'Fidget Elm', 'pictures_a2' => 'Bumble Oak', 'pictures_b' => 'Tinsel Yew'];
     /** key => number, name, code */
     private const CLASSES = ['a' => [1, 'Quill Ash Room', 'CCCDDF'], 'a2' => [2, 'Quill Oak Room', 'CCCDDH'], 'b' => [3, 'Quill Yew Room', 'CCCDDJ']];
     public const TEACHER_CODE = 'QQGATEQQ';
@@ -47,11 +57,13 @@ final class World
     private const KNOWS = [
         'student' => ['student', 'class a'], 'student_other' => ['student_other', 'class b'], 'student_new' => ['student_new'],
         'waiting' => ['waiting'], 'refused' => ['refused'],
-        'teacher' => ['teacher', 'class a', 'class a2', 'student', 'classmate', 'asking', 'taken_out'],
-        'coteacher' => ['coteacher', 'class a', 'class a2', 'student', 'classmate', 'asking', 'taken_out'],
-        'viewer' => ['viewer', 'class a', 'student', 'classmate', 'asking', 'taken_out'],
-        'teacher_other' => ['teacher_other', 'class b', 'student_other'],
+        'teacher' => ['teacher', 'class a', 'class a2', 'student', 'classmate', 'asking', 'taken_out', 'pictures_a', 'oak_child', 'pictures_a2'],
+        'coteacher' => ['coteacher', 'class a', 'class a2', 'student', 'classmate', 'asking', 'taken_out', 'pictures_a', 'oak_child', 'pictures_a2'],
+        'viewer' => ['viewer', 'class a', 'student', 'classmate', 'asking', 'taken_out', 'pictures_a'],
+        'teacher_other' => ['teacher_other', 'class b', 'student_other', 'pictures_b'],
     ];
+    /** Who and what belongs to another class than A: in the reply to a call about class A nobody of these, also not for a teacher of both. */
+    private const NOT_A = ['class a2', 'oak_child', 'pictures_a2'];
 
     public readonly PDO $db;
     public readonly PrivateConfig $config;
@@ -189,16 +201,21 @@ final class World
                 'email_domain' => 'gate-school.example', 'hd' => 'gate-school.example', 'display_name' => self::NAMES[$key], 'created_at' => $now]]);
             $adult || $this->insert('wallets', [['user_id' => self::LOW + $n, 'balance' => 0, 'updated_at' => $now]]);
         }
+        $this->insert('app_kv', [['k' => 'flag.picture_login', 'v' => 'on', 'updated_at' => $now]]);
+        foreach (self::PICTURES as $key => $pictures) {
+            $this->insert('roster_credentials', [['user_id' => self::id($key), 'pin_pictures' => \SnowDay\Auth\Pictures::seal($pictures, self::id($key), $this->config), 'rotated_at' => $now]]);
+        }
         foreach (self::CLASSES as $key => [$n, $name, $code]) {
             $owner = self::id($key === 'b' ? 'teacher_other' : 'teacher');
             $class = self::LOW + $n;
-            $this->insert('classes', [['id' => $class, 'public_id' => self::pid("class $key"), 'owner_user_id' => $owner, 'name' => $name, 'grade' => 3, 'join_code' => $code, 'join_mode' => 'open',
+            $this->insert('classes', [['id' => $class, 'public_id' => self::pid("class $key"), 'owner_user_id' => $owner, 'name' => $name, 'grade' => 3, 'join_code' => $code, 'join_mode' => 'open', 'login_mode' => 'both',
                 'domain_lock' => 'any', 'org_hd' => 'gate-school.example', 'tz' => 'America/Indiana/Indianapolis', 'school_year' => (int) gmdate('Y') - ((int) gmdate('n') < 7 ? 1 : 0), 'created_at' => $now, 'updated_at' => $now]]);
             $staff = [[$owner, 'owner'], ...($key === 'b' ? [] : [[self::id('coteacher'), 'coteacher']]), ...($key === 'a' ? [[self::id('viewer'), 'viewer']] : [])];
             $this->insert('class_staff', array_map(fn ($s) => ['class_id' => $class, 'user_id' => $s[0], 'staff_role' => $s[1], 'added_by' => $owner, 'added_at' => $now], $staff));
             $this->insert('class_settings', [['class_id' => $class, 'appearance_grade' => 3, 'q_grade_math' => $key === 'b' ? 2 : 4, 'q_grade_ela' => 3, 'game_json' => json_encode(['qCount' => $key === 'b' ? 5 : 3]), 'updated_by' => $owner, 'updated_at' => $now]]);
         }
-        foreach ([['a', 'student', 'active'], ['a', 'classmate', 'active'], ['a', 'asking', 'pending'], ['a', 'taken_out', 'removed'], ['b', 'student_other', 'active'], ['b', 'vanished', 'active']] as [$class, $who, $status]) {
+        foreach ([['a', 'student', 'active'], ['a', 'classmate', 'active'], ['a', 'asking', 'pending'], ['a', 'taken_out', 'removed'], ['b', 'student_other', 'active'], ['b', 'vanished', 'active'],
+            ['a2', 'oak_child', 'active'], ['a', 'pictures_a', 'active'], ['a2', 'pictures_a2', 'active'], ['b', 'pictures_b', 'active']] as [$class, $who, $status]) {
             $this->insert('enrollments', [['class_id' => self::id("class $class"), 'user_id' => self::id($who), 'status' => $status, 'joined_at' => $now,
                 'ended_at' => $status === 'removed' ? $now : null, 'end_reason' => $status === 'removed' ? 'teacher_removed' : null]]);
         }
@@ -217,6 +234,9 @@ final class World
     private function signEverybodyIn(): void
     {
         foreach (array_keys(self::PEOPLE) as $key) {
+            if (isset(self::PICTURES[$key]) || $key === 'oak_child') {
+                continue;                            // they are only there to be seen, or not
+            }
             $b = new Browser($this->api);
             $r = $b->call('POST', '/auth/test', ['google_id' => 'seed-gate-' . str_replace('_', '-', $key)]);
             $r['status'] === 200 || throw new RuntimeException("$key cannot sign in: {$r['text']}");
@@ -347,17 +367,29 @@ final class World
 
     /**
      * What this reply says that this caller may not know. @param list<string> $also people and classes the call may name as well
+     * @param bool $classA the call was about class A alone @param bool $pictures the reply may show pictures, of children of that class
      * @return list<string>
      */
-    public function leaks(array $r, string $caller, array $also = []): array
+    public function leaks(array $r, string $caller, array $also = [], bool $classA = false, bool $pictures = false): array
     {
         $headers = $r['headers'];
         unset($headers['date'], $headers['content-length'], $headers['host']);
         $text = $r['text'] . "\n" . json_encode($r['json'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n" . implode("\n", $headers);
         $found = [];
         $owner = in_array($caller, ['owner', 'owner_stale'], true) && $r['status'] < 300;
+        $knows = [...array_diff(self::KNOWS[$caller] ?? [], $classA ? self::NOT_A : []), ...$also];
+        // Any row of three or four pictures, whoever's: only where the interface shows them, and then never those of another class.
+        $names = implode('|', array_keys(\SnowDay\Auth\Pictures::LIST));
+        if (!$pictures && preg_match("/\\b($names)\\W{1,4}($names)\\W{1,4}($names)\\b/i", $text, $m)) {
+            $found[] = "pictures: \"$m[0]\"";
+        }
+        foreach (self::PICTURES as $who => $row) {
+            if (!in_array($who, $knows, true) && preg_match('/' . implode('\W+', $row) . '/i', $text)) {
+                $found[] = "the pictures of $who";
+            }
+        }
         foreach (self::marks() as $who => $words) {
-            if (!$owner && !in_array($who, [...(self::KNOWS[$caller] ?? []), ...$also], true)) {
+            if (!$owner && !in_array($who, $knows, true)) {
                 foreach ($words as $word) {
                     preg_match('/(?<![\w.+-])' . preg_quote($word, '/') . '(?!\w)/iu', $text) && $found[] = "\"$word\" ($who)";
                 }

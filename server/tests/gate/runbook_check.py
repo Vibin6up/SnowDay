@@ -32,21 +32,29 @@ try:
     os.makedirs(f"{home}/snowday-private", mode=0o700); os.makedirs(f"{home}/domains/game.example.test/public_html/teach")
     subprocess.run(["php", "-r", "$c = ['env' => 'production', 'origins' => ['https://game.example.test'], 'cookie' => ['secure' => true]] + require $argv[1]; file_put_contents($argv[2], '<?php return ' . var_export($c, true) . ';');",
                     "--", os.path.expanduser(f"~/.local/share/snowday-dev/{NAME}/config.php"), f"{home}/snowday-private/config.php"], check=True)
+    # Staging: its own two folders beside its own public_html. For this test it shares the one database there is.
+    beside = f"{home}/domains/staging.example.test"
+    shutil.copytree(f"{home}/snowday-app", f"{beside}/snowday-app"); os.makedirs(f"{beside}/snowday-private", mode=0o700)
+    with open(f"{home}/snowday-private/config.php") as fh: text = fh.read().replace("'env' => 'production'", "'env' => 'staging'")
+    with open(f"{beside}/snowday-private/config.php", "w") as fh: fh.write(text)
     book = open(f"{SERVER}/RUNBOOK.md", encoding="utf-8").read()
     site, restored = "", False
     for block in re.findall(r"^```\n(.*?)^```", book, re.S | re.M):
         for line in block.splitlines():
             r = run(line, site)
             ok(r.returncode == 0, line, r)
+            if line.startswith("STAGING="): site = line; ok(r.stdout.strip() == f"{beside}/snowday-app", "      it finds staging's folder", r)
             if line.startswith("for d in"):
                 site = line; ok(r.stdout.strip().endswith("game.example.test/public_html"), "      it finds the site's folder", r)
-            if line.endswith("restore.sh"):
+            if "restore.sh" in line:
+                staging = "STAGING" in line
                 command = r.stdout.strip().splitlines()[-1].split("bash ", 1)[1]
                 newest = next(l.strip() for l in r.stdout.splitlines() if l.startswith("  /"))
-                command = "bash " + command.replace("<one of these files>", newest)
+                command = ("BACKUP_KEY=~/snowday-private/backup.key " if staging else "") + "bash " + command.replace("<one of these files>", newest)
                 for c in (command, command + " --yes"):
                     r = run(c); ok(r.returncode == 0, f"      the line it prints{' with --yes' if c.endswith('--yes') else ''}", r)
-                ok("RESTORED" in r.stdout and "LIVE DATABASE" in r.stdout, "      RESTORED, after asking for the live database's name", r)
+                ok("RESTORED" in r.stdout and ("LIVE DATABASE" in r.stdout) != staging, "      RESTORED" + (" into staging, with the live site's key" if staging else ", after asking for the live database's name"), r)
+                if staging: run("php ~/snowday-app/bin/flags.php maintenance off")          # one database for both, here
     ok(all(os.listdir(f"{home}/snowday-private/{d}") for d in ("logs", "backups", "before-restore")) and os.path.getsize(f"{home}/domains/game.example.test/public_html/teach/.htaccess") > 500,
        "logs, backups, the safety copy and teach/.htaccess are there")
     print("- as the cron form runs them: /usr/bin/php and a path")

@@ -6,10 +6,38 @@
 declare(strict_types=1);
 require __DIR__ . '/helpers.php';
 
+use SnowDay\Auth\Pictures;
 use SnowDay\Bin\{ChildData, Deletions};
+use SnowDay\Core\PrivateConfig;
 
 $d = new Desk();
-$map = ChildData::map();
+$config = PrivateConfig::load(dirname(__DIR__, 2), '');
+
+/**
+ * Secrets by their value, wherever and under whatever name they stand in an export: every byte of every file is searched, for the value as
+ * it is, as hex, as base64 and as JSON writes it. @param array<string,string|list<string>> $planted a list = login pictures, in order
+ * @return list<string> what was found
+ */
+function secrets_in(string $folder, array $planted): array
+{
+    $found = [];
+    foreach (glob("$folder/*") ?: [] as $file) {
+        $text = (string) file_get_contents($file);
+        foreach ($planted as $what => $value) {
+            if (is_array($value)) {
+                $hit = preg_match('/' . implode('[^a-z]{1,40}', $value) . '/i', $text) === 1;
+            } else {
+                $hit = false;
+                foreach ([$value, bin2hex($value), base64_encode($value), rtrim(strtr(base64_encode($value), '+/', '-_'), '='), trim((string) json_encode($value, JSON_INVALID_UTF8_SUBSTITUTE), '"')] as $form) {
+                    $hit = $hit || ($form !== '' && stripos($text, $form) !== false);
+                }
+            }
+            $hit && $found[] = "$what in " . basename($file);
+        }
+    }
+    return $found;
+}
+$map = ChildData::here($d->db);
 
 echo "- the list of tables\n";
 same([], ChildData::unmapped($d->pdo), 'bin/data/map.php describes every table of the database');
@@ -66,6 +94,17 @@ $d->insert('answer_details', ['answer_id' => $d->value('SELECT id FROM answer_ev
 $d->enroll($old, $child, 'left');
 $d->insert('audit_log', ['actor_id' => $teacher, 'actor_role' => 'teacher', 'action' => 'class.archived', 'class_id' => $old, 'target_type' => 'class', 'target_id' => $old,
     'details' => json_encode(['sent_out' => [$friend, $child]]), 'created_at' => gmdate('Y-m-d H:i:s')]);
+// Keys and secrets with values we know.
+$token = bin2hex(random_bytes(32));
+$row = ['owl', 'owl', 'tree', 'fish'];
+$sealed = Pictures::seal($row, $child, $config);
+$d->pdo->prepare("UPDATE sessions SET token_hash = ? WHERE user_id = $child")->execute([hash('sha256', $token, true)]);
+$d->pdo->prepare("UPDATE roster_credentials SET pin_pictures = ? WHERE user_id = $child")->execute([$sealed]);
+$d->pdo->exec("UPDATE classes SET join_code = 'KTM4R7' WHERE id = $class");
+$bytes = fn (string $table, string $column): string => (string) $d->value("SELECT $column FROM $table WHERE user_id = $child");
+$planted = ['the Google id' => 'seed-zanzi', 'the login pictures' => $row, 'the stored pictures' => $sealed, 'the badge' => $bytes('roster_credentials', 'badge_hash'), 'a session' => $token,
+    'the stored session' => hash('sha256', $token, true), 'its anti-forgery key' => $bytes('sessions', 'csrf_secret'), 'the fingerprint of the address' => (string) $d->value("SELECT email_hmac FROM users WHERE id = $child"),
+    'the class code' => 'KTM4R7', 'the class code as shown' => 'KTM-4R7', 'an address' => 'desk2@desk.example', 'the network' => $bytes('sessions', 'ip_hmac'), 'the old save' => $bytes('player_profiles', 'import_fingerprint')];
 $count = ChildData::count($d->db, $child);
 same([], array_values(array_diff($holds, array_keys($count))), 'the child has rows in all ' . count($holds) . ' tables that can hold one');
 $all = ChildData::leftovers($d->pdo, $child, [$public, $name], true);
@@ -89,6 +128,14 @@ mkdir("$d->folder/checkout/.git", 0700, true);
 ok($code === 1 && str_contains($text, 'public repository'), 'it refuses to write inside the repository', $text);
 
 echo "- nothing secret and nobody else in it\n";
+same([], secrets_in("$d->folder/exports", $planted), 'no key, code, address or login picture of ' . count($planted) . ' planted ones is in the files, under any name');
+$d->script('export_class.php', 'Desk Room 4', '--yes');
+ok(count(glob("$d->folder/exports/class-*")) === 1 && str_contains(implode('', array_map(file_get_contents(...), glob("$d->folder/exports/class-*"))), $public), "the class's export has the child in it");
+same([], secrets_in("$d->folder/exports", $planted), 'nor in the export of the class');
+file_put_contents("$d->folder/exports/zz-control", json_encode(['x' => ['card' => $row], 'y' => bin2hex($planted['the badge'])]));
+same(['the login pictures in zz-control', 'the badge in zz-control'], secrets_in("$d->folder/exports", $planted), 'the search finds them when they are there');
+unlink("$d->folder/exports/zz-control");
+array_map(unlink(...), glob("$d->folder/exports/class-*"));
 $secret = [];
 foreach ($map as $table => $how) {
     foreach ($how['who'] === null ? [] : $d->pdo->query("SELECT column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = '$table'")->fetchAll(PDO::FETCH_COLUMN) as $column) {
@@ -117,6 +164,16 @@ ok(str_contains($raw, $public) && !str_contains($raw, $them) && !str_contains($r
 file_put_contents("$d->folder/exports/class-deskcxxxxxx4-1.json", '{"children":[{"id":"' . $public . '"}]}');
 file_put_contents("$d->folder/exports/class-other-1.json", '{"children":[{"id":"' . $them . '"}]}');
 
+echo "- crash reports\n";
+$report = fn (int $n, string $text) => $d->insert('client_errors', ['id' => MARK + $n, 'build' => 'gate', 'sig' => random_bytes(8), 'message' => $text, 'stack' => 'at town.js:1:2', 'first_at' => gmdate('Y-m-d H:i:s'), 'last_at' => gmdate('Y-m-d H:i:s')]);
+$report(60, "cannot draw the sign of $name");
+$report(61, 'zanzibar is undefined');
+$report(62, 'nothing about anybody');
+$clean = fn (string $text): string => SnowDay\System\CrashReports::withoutNames($d->db, $text);
+same(['no sign for [name] here', '[name] is undefined', 'x of [name] at a.js:3:4', 'TypeError: Cannot read properties of null (reading "position")'],
+    [$clean("no sign for $name here"), $clean('zanzibar is undefined'), $clean('x of Quorin B. at a.js:3:4'), $clean('TypeError: Cannot read properties of null (reading "position")')],
+    'a new report is written without names: of anybody here, the first name alone, and whatever looks like one');
+
 echo "- delete\n";
 $others = fn (): array => [$d->value('SELECT COUNT(*) FROM users'), $d->value('SELECT COUNT(*) FROM answer_events'), $d->value('SELECT COUNT(*) FROM enrollments')];
 $was = $others();
@@ -138,6 +195,7 @@ $d->pdo->exec("DELETE FROM users WHERE id = $twin");
 
 [$code, $text] = $d->script('delete_student.php', $public, '--yes');
 ok($code === 0 && str_contains($text, 'nothing is left but'), 'delete_student.php --yes', $text);
+same([false, false, true], array_map(fn ($n) => (bool) $d->value('SELECT COUNT(*) FROM client_errors WHERE id = ?', [MARK + $n]), [60, 61, 62]), 'the crash reports with the name in them went with the child');
 ok(array_map(basename(...), glob("$d->folder/exports/*")) === ['class-other-1.json'] && substr_count($text, 'removed the export') === 3, "the exports with the child in them are gone too, the class's file as well, and it says so", $text);
 $left = ChildData::leftovers($d->pdo, $child, [$public, $name], true);
 same([], $left, 'searched every column of every table for the number, the id and the name: nothing');
@@ -181,6 +239,7 @@ foreach ([$google, $pictures, $wasElsewhere] as $who) {
 $d->insert('audit_log', ['actor_id' => $teacher, 'actor_role' => 'teacher', 'action' => 'settings.child', 'class_id' => $class, 'target_type' => 'user', 'target_id' => $google,
     'details' => '{"key":"q_grade_math","old":3,"new":2}', 'created_at' => gmdate('Y-m-d H:i:s')]);
 array_map(unlink(...), glob("$d->folder/exports/*"));
+$d->insert('client_errors', ['id' => MARK + 63, 'build' => 'gate', 'sig' => random_bytes(8), 'message' => 'lost Desk 11 in Zanzibar Room', 'first_at' => gmdate('Y-m-d H:i:s'), 'last_at' => gmdate('Y-m-d H:i:s')]);
 [$code, $text] = $d->script('export_class.php', 'zanziclass23', '--yes');
 $json = json_decode((string) @file_get_contents((glob("$d->folder/exports/class-*") ?: [''])[0]), true);
 ok($code === 0 && count($json['children'] ?? []) === 3 && ($json['staff'] ?? []) === ['Desk 2 (owner)'] && isset($json['children'][0]['data']['answer_events']), 'export_class.php: the class, its staff and three children', $text);
@@ -188,6 +247,7 @@ ok($code === 0 && count($json['children'] ?? []) === 3 && ($json['staff'] ?? [])
 ok($code === 0 && str_contains($text, 'Nothing was done') && str_contains($text, 'accounts that go with it') && $d->value('SELECT status FROM classes WHERE id = ?', [$class]) === 'active', 'delete_class.php without --yes only tells', $text);
 [$code, $text] = $d->script('delete_class.php', 'Zanzibar Room', '--yes');
 ok($code === 0, 'delete_class.php --yes', $text);
+same(0, (int) $d->value('SELECT COUNT(*) FROM client_errors WHERE id = ?', [MARK + 63]), 'and a crash report with the class or one of its children in it');
 $found = [];
 foreach ($d->pdo->query("SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND column_name IN ('class_id', 'owner_class', 'id') AND (column_name <> 'id' OR table_name = 'classes')") as $r) {
     $n = $d->value("SELECT COUNT(*) FROM {$r['t']} WHERE {$r['c']} = $class");

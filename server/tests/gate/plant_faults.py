@@ -2,7 +2,8 @@
 """Does the gate see a hole? Copies the server to a scratch folder, breaks one thing at a time and expects the gate to be red
 for the right call. Run it after changing the gate itself.
 
-  SNOWDAY_DEV_NAME=<name> python3 server/tests/gate/plant_faults.py        needs "dev.py up" and "seed" for <name>; about 2 minutes
+  SNOWDAY_DEV_NAME=<name> python3 server/tests/gate/plant_faults.py        needs "dev.py up" and "seed" for <name>; about 5 minutes
+  ... plant_faults.py pictures                                             only those with this word in their name
 """
 import os, re, shutil, subprocess, sys, tempfile
 
@@ -42,10 +43,26 @@ FAULTS = [
      ["POST /teacher/classes/{cid}/archive: when the database breaks", "is not the plain sentence"]),
     ("a 500 with a stack trace from one call only", "src/Classes/ClassCalls.php", "        $in = self::read($call, true);\n", "        try { $call->app->db->one('SELEC x'); } catch (\\Throwable $e) { return new Response(500, (string) $e); }\n        $in = self::read($call, true);\n",
      "POST /teacher/classes", ["the server broke", "something of the server's inside"]),
+    # What the second review asked for: the whole gate, not only the calls. The fifth value names the test when it is not the calls' own.
+    ("the card sheet shows the pictures of other classes' children", "src/Auth/RosterTeacher.php", "WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.auth_type = 'roster'\"", "WHERE (e.class_id = ? OR 1 = 1) AND e.status = 'active' AND u.status = 'active' AND u.auth_type = 'roster'\"", "/roster/cards", ["the pictures of pictures_b", "\"Tinsel Yew\" (pictures_b)"]),
+    ("login pictures in the class's export under another name", "bin/data/ClassData.php", "            // A child who is in the class: everything.",
+     "            $w = $db->one('SELECT pin_pictures FROM roster_credentials WHERE user_id = ?', [$child['id']])['pin_pictures'] ?? null;\n"
+     "            $out['sheet'][] = ['card' => \\SnowDay\\Auth\\Pictures::open($w, (int) $child['id'], \\SnowDay\\Core\\PrivateConfig::load(dirname(__DIR__, 2), ''))];\n            // A child who is in the class: everything.",
+     "=delete_test.php", ["nor in the export of the class"]),
+    ("the delete skips a table", "bin/data/ChildData.php", "            $db->run('DELETE FROM rate_limits WHERE bucket LIKE ?', [\"%:u$id\"]);\n", "", "=delete_test.php", ["searched every column of every table"]),
+    ("a nightly step is left out in silence", "bin/data/Nightly.php", "'crash reports' => 'errors', ", "", "=nightly_test.php", ["every step ran", "crash reports after 30 days"]),
+    ("a nightly step says ok and does nothing", "bin/data/Nightly.php", "['reports' => $this->drop('client_errors', 'last_at < ?', [$this->ago(self::ERROR_DAYS * 86400)])]", "['reports' => 0]", "=nightly_test.php", ["crash reports after 30 days"]),
+    ("a restore opens the site too early", "bin/restore.sh", "{ print \"REPLACE INTO `app_kv` (k, v, updated_at) VALUES (\\047flag.maintenance\\047, \\047on\\047, UTC_TIMESTAMP());\"; flags = 0 }", "{ flags = 0 }",
+     "=restore_check.py promise", ["the backup is put back"]),
+    ("a restore opens the site before the deleting again", "bin/restore.sh", "again=(\"$php\"", "sql \"$name\" -e \"UPDATE app_kv SET v = 'off' WHERE k = 'flag.maintenance'\"; again=(\"$php\"",
+     "=restore_check.py promise", ["the site never opened again"]),
+    ("/health always says ok", "src/System/Health.php", "$ok = !array_diff($jobs, $fine);", "$ok = true;", "=health_test.php", ["neither job ever ran", "the backup 27 hours ago"]),
+    ("exports are kept twice as long", "bin/data/Exports.php", "KEEP_DAYS = 30;", "KEEP_DAYS = 60;", "=nightly_test.php", ["exports after 30 days"]),
+    ("the nightly job notes the time of a clock it did not believe", "bin/nightly.php", "$put('nightly.stopped', $why);", "$put('nightly.good', json_encode(Nightly::note($clock, $clock['db'])));", "=nightly_test.php", ["wrong run 2 in a row"]),
 ]
 
 bad = 0
-for what, file, old, new, only, words in FAULTS:
+for what, file, old, new, only, words in [f for f in FAULTS if len(sys.argv) < 2 or sys.argv[1] in f[0]]:
     top = tempfile.mkdtemp(prefix="snowday-fault-")
     try:
         shutil.copytree(f"{ROOT}/server", f"{top}/server", ignore=shutil.ignore_patterns("__pycache__"))
@@ -54,7 +71,13 @@ for what, file, old, new, only, words in FAULTS:
         text = open(path, encoding="utf-8").read()
         if text.count(old) != 1: sys.exit(f"{file}: the text to break is there {text.count(old)} times. Bring FAULTS up to date: {what}")
         with open(path, "w", encoding="utf-8") as fh: fh.write(text.replace(old, new))
-        r = subprocess.run(["php", f"{top}/server/tests/gate/refusal_test.php", f"--only={only}"], capture_output=True, text=True)
+        gate = f"{top}/server/tests/gate"
+        if only.startswith("="):
+            test, *more = only[1:].split()
+            os.makedirs(f"{top}/legal"); shutil.copy(f"{ROOT}/legal/retention.html", f"{top}/legal/"); shutil.copytree(f"{ROOT}/teach", f"{top}/teach")
+            run = [sys.executable if test.endswith(".py") else "php", f"{gate}/{test}", *more]
+        else: run = ["php", f"{gate}/refusal_test.php", f"--only={only}"]
+        r = subprocess.run(run, capture_output=True, text=True)
         fails = "\n".join(l for l in r.stdout.splitlines() if l.startswith("FAIL"))
         seen = r.returncode == 1 and all(w in fails for w in words)
         bad += not seen
