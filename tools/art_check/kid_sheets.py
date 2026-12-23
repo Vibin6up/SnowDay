@@ -99,6 +99,9 @@ def pages():
     # 4: poses
     add("poses0", "set=poses&band=g23&poses=" + ",".join(POSES[:6]) + "&cols=6", 1500, 540)
     add("poses1", "set=poses&band=g23&poses=" + ",".join(POSES[6:]) + "&cols=6", 1500, 540)
+    for b, h in (("k1", 470), ("g45", 560)):
+        add(f"poses0_{b}", f"set=poses&band={b}&poses=" + ",".join(POSES[:6]) + "&cols=6", 1500, h)
+        add(f"poses1_{b}", f"set=poses&band={b}&poses=" + ",".join(POSES[6:]) + "&cols=6", 1500, h)
     add("bend_k1", "set=poses&band=k1&poses=" + ",".join(BENDS) + "&cols=6&turn=1.2", 1500, 480)
     add("bend_g45", "set=poses&band=g45&poses=" + ",".join(BENDS) + "&cols=6&turn=-2.4", 1500, 560)
     # 5: hair
@@ -182,7 +185,12 @@ def compose(S, out, refs, only):
         tag(bk, "K-1, seen from the side: bending tests", (18, 10), 19, "la")
         tag(bg, "grades 4-5, seen from behind: bending tests", (18, 10), 19, "la")
         tag(p0, "grades 2-3", (18, 10), 19, "la")
-        sheet = stack([p0, p1, bk, bg], title="4. Poses: shoulders, elbows, hips and knees bend cleanly", note="Review poses on the 25-bone skeleton (not game animation). The hand closes round a snowball, a rod and a sled rope.")
+        more = []
+        for b, nm, h in (("k1", "K-1", 470), ("g45", "grades 4-5", 560)):
+            q0, q1 = cells(I(f"poses0_{b}"), [names[n] for n in POSES[:6]], h - 36, 234.4, 17), cells(I(f"poses1_{b}"), [names[n] for n in POSES[6:]], h - 36, 234.4, 17)
+            tag(q0, nm + ": the same poses", (18, 10), 19, "la")
+            more += [q0, q1]
+        sheet = stack([p0, p1, bk, bg] + more, title="4. Poses: shoulders, elbows, hips and knees bend cleanly", note="Review poses on the 25-bone skeleton (not game animation). The hand closes round a snowball, a rod and a sled rope.")
         if out:
             save(sheet, os.path.join(out, "04_poses.jpg"))
         if refs:
