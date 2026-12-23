@@ -116,6 +116,8 @@
   /** The skills of the "K" level, known before their file is loaded, so that the server's skill codes can be read. */
   Q.PIC_SKILLS = ["m0_count", "m0_number", "m0_next", "m0_compare", "m0_shapes", "m0_add", "m0_sub", "e0_letters", "e0_first", "e0_sounds"];
   const PIC_FILES = ["js/skills/picture_art.js", "js/skills/pictures.js"];
+  /* js/ is cached for a year on the live site: these links need the build's ?v= too, like the ones make_web.py stamps. */
+  const stamp = () => { const m = document.querySelector('meta[name="snowday-build"]'); return m && m.content ? "?v=" + encodeURIComponent(m.content) : ""; };
   let pics = null;
   const picsReady = () => !!(byId.m0_count && byId.e0_first);
   const wantsPics = (o) => ["math", "ela"].some((s) => ((o && o.subject) || Q.subject()) !== (s === "math" ? "ela" : "math") && Q.level(s, o && o.grade) === "K");
@@ -123,7 +125,7 @@
   Q.loadPictures = function () {
     if (picsReady()) return Promise.resolve();
     return pics || (pics = PIC_FILES.reduce((before, f) => before.then(() => new Promise((ok, no) => {
-      const s = document.createElement("script"); s.src = f; s.onload = ok; s.onerror = () => { s.remove(); no(new Error("could not load " + f)); };
+      const s = document.createElement("script"); s.src = f + stamp(); s.onload = ok; s.onerror = () => { s.remove(); no(new Error("could not load " + f)); };
       document.head.appendChild(s);
     })), Promise.resolve()).catch((e) => { pics = null; console.warn(e.message); throw e; }));
   };
