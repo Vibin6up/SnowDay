@@ -7,6 +7,17 @@ require_once __DIR__ . '/../../bin/data/cli.php';
 use SnowDay\Bin\Deletions;
 use SnowDay\Core\{Db, PrivateConfig};
 
+/** Stopped from outside (a time limit, Ctrl+C): end in the ordinary way, so that everything that was made is taken away again. */
+function clean_up_when_stopped(): void
+{
+    if (function_exists('pcntl_async_signals')) {
+        pcntl_async_signals(true);
+        foreach ([SIGTERM, SIGINT, SIGHUP] as $signal) {
+            pcntl_signal($signal, static fn () => exit(143));
+        }
+    }
+}
+
 /** The numbers of these tests, far from those of the fake school and of World.php. */
 const MARK = 7720000;
 const MARK_END = 7729999;
@@ -37,6 +48,7 @@ final class Desk
         $this->lastSession = (int) $this->value('SELECT COALESCE(MAX(id), 0) FROM sessions');
         $this->kept = $this->pdo->query('SELECT * FROM app_kv')->fetchAll();
         $this->clean();
+        clean_up_when_stopped();
         register_shutdown_function(function (): void {
             $this->clean();
             foreach ($this->kept as $row) {

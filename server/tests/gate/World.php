@@ -4,6 +4,7 @@
    of the gate starts from the same state. When the test ends, the database is as it was. */
 declare(strict_types=1);
 require_once __DIR__ . '/../auth/helpers.php';
+require_once __DIR__ . '/helpers.php';
 
 use SnowDay\Auth\Identity;
 use SnowDay\Core\PrivateConfig;
@@ -99,6 +100,7 @@ final class World
             // Not the gate's own, from a run that was killed.
             $this->before[$table] = $this->db->query("SELECT * FROM $table" . ($table === 'domain_rules' ? ' WHERE id < ' . self::LOW : ''))->fetchAll();
         }
+        clean_up_when_stopped();
         register_shutdown_function(function (): void {
             $this->unbreak();
             $this->remove();
