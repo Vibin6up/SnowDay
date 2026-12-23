@@ -1,0 +1,11 @@
+import { world, player } from "./h.mjs";
+const root = process.argv[2], n = +process.argv[3], lag = +process.argv[4], gap = +process.argv[5], hide = process.argv[6] === "h";
+const one = (coins) => ({ players: [player(1, coins)], settings: { v: 3 } }); const coins = (W) => W.disk().players[0].coins;
+const W = world({ root, save: one(0), lag, seed: n + gap }); const tabs = Array.from({ length: n }, () => W.tab());
+const writes = () => tabs.reduce((a, t) => a + t.writes, 0); const t0 = Date.now(); const log = [];
+tabs.forEach((t) => { t.S.addCoins(1); if (gap) W.run(gap); });
+if (hide) tabs.slice(1).forEach((t) => t.hide(true));
+let max = 0; const step = (ms, st, name) => { const w0 = writes(); for (let t = 0; t < ms; t += 1000) { W.run(1000, st); max = Math.max(max, coins(W)); } log.push(`${name}: coins ${coins(W)} writes +${writes() - w0}`); };
+step(3000, 20, "3 s"); step(40000, 20, "43 s"); step(660000, 200, "12 min");
+tabs.forEach((t) => { t.S.addCoins(1); }); step(20000, 20, "after all write again"); tabs.forEach((t) => t.hidden && t.hide(false)); step(20000, 20, "shown");
+console.log(`n=${n} lag=${lag} gap=${gap} ${hide ? "hidden" : "visible"} | ${log.join(" | ")} | highest ever ${max} (true ${2 * n}) | ${Math.round((Date.now() - t0) / 1000)} s`);
