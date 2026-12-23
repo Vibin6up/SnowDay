@@ -97,6 +97,8 @@ def gone(p, words, secs=12): return p.wait(f"!document.getElementById('main').in
 # ---------- the parts ----------
 def door():
     print("\n== who gets in ==")
+    page = os.path.join(ROOT, "teach/owner/index.html"); links = re.findall(r'(?:href|src)="([^"#]+)"', open(page, encoding="utf-8").read()); lost = [x for x in links if not os.path.isfile(os.path.join(os.path.dirname(page), x))]
+    ok(len(links) > 8 and not lost and "<base" not in open(page, encoding="utf-8").read(), f"every link of the page counts from its own folder, as tools/make_web.py reads them {lost or ''}")
     arrive("wait", "Sky Winter")
     secret = re.compile("Needs you|Approve|Teacher codes|Site settings|owner@example|Private page")
     with Page() as p:

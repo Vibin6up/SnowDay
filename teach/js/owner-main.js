@@ -3,6 +3,8 @@ import { render } from "./vendor/preact.js";
 import { api, connect, set, useS } from "./state.js";
 import { Loading, Safe, Toasts, Trouble, Welcome, html, lazy } from "./ui.js";
 
+// The pages shared with the teacher app write addresses that count from /teach/.
+document.head.append(Object.assign(document.createElement("base"), { href: new URL("../", import.meta.url) }));
 const Shell = lazy(() => import("./owner-shell.js").then((m) => m.Shell));
 const [Door, Elsewhere, Off] = ["Door", "Elsewhere", "Off"].map((k) => lazy(() => import("./owner-door.js").then((m) => m[k])));
 async function boot() {
