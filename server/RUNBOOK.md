@@ -147,7 +147,8 @@ the backup file, so leave the file where it is. **Whenever you copy backups some
 | [x] | | 60 children at once | `load_test.py`, 10 minutes on the build computer: 2,564 calls, 0 errors, p50 7 ms, p95 17 ms, p99 26 ms (budget 60 / 250). No `/sync` in it yet |
 | [ ] | | 60 children at once on staging, with `/sync` | p95 ______ ms, errors ______, queries for one sync ______ (8 at most) |
 | [ ] | ● | Real Google sign-in: one teacher, one student account | **owner**: ______ (or picture cards, if the district blocks Google) |
-| [ ] | ● | The first teacher is approved and the school has a `student` rule | **owner**: a child of the school can join with the code: ______ |
+| [ ] | ● | The school's **student addresses** are entered on the owner page, and the **staff domain** if its teachers should get in without waiting | **owner**: entered on ______. Never write a school's name into the project: it is public |
+| [ ] | ● | The first teacher is approved, and a child of the school can join with the class code | **owner**: ______ |
 | [ ] | ● | **Parents are in the pilot:** the parent wording on the privacy pages is checked, **before** `parent_approval` is switched on | **owner**: checked by ______ on ______. A "no" here keeps parents waiting; teachers and children can still go |
 | [ ] | ● | 3 Chromebooks at home: sign-in, two children one after the other on one device, Wi-Fi off and on, lid closed | **owner**: ______ |
 | [ ] | | The school's Wi-Fi opens the site | **owner**: ______ |
