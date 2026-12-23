@@ -19,6 +19,8 @@ file_put_contents("$folder/config.php", '<?php return ' . var_export(['google_cl
 putenv("SNOWDAY_CONFIG=$folder/config.php");
 $last = (int) $s->row('SELECT COALESCE(MAX(id), 0) AS n FROM parent_agreements')['n'];
 register_shutdown_function(function () use ($s, $folder, $last): void {
+    // A picture child whose agreement was taken back is in no class, so nobody else finds them.
+    $s->run("DELETE FROM users WHERE auth_type = 'roster' AND id IN (SELECT child_no FROM parent_agreements WHERE id > $last)");
     $s->run("DELETE FROM parent_agreements WHERE id > $last");
     exec('rm -rf ' . escapeshellarg($folder));
 });
