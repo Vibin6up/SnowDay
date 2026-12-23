@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snow Day art kit viewer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2a5c; font: 14px/1.35 system-ui, sans-serif; color: #2b2440; }
+  canvas#view { display: block; width: 100%; height: 100%; }
+  #hud { position: absolute; left: 10px; top: 10px; background: rgba(255, 255, 255, .92); border-radius: 12px; padding: 8px 12px; max-width: 520px; box-shadow: 0 2px 8px rgba(27, 42, 92, .25); }
+  #hud b { font-weight: 700; } #hud .n { font-variant-numeric: tabular-nums; }
+  #bar { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
+  #bar a { background: rgba(255, 255, 255, .92); border-radius: 10px; padding: 6px 10px; color: #2b2440; text-decoration: none; font-weight: 600; }
+  #bar a.on { background: #ffc54d; }
+  .tag { position: absolute; transform: translate(-50%, 0); background: rgba(255, 255, 255, .9); border-radius: 8px; padding: 2px 8px; font-size: 13px; white-space: nowrap; pointer-events: none; }
+  #stage { position: absolute; left: -9999px; top: 0; width: 16px; height: 16px; overflow: hidden; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">loading…</div>
+<div id="bar"></div>
+<div id="tags"></div>
+<div id="stage"></div>
+<!-- the game's own three.js r128 and loader, read in place (nothing here ships with the game) -->
+<script src="../../lib/three.min.js"></script>
+<script src="../../lib/GLTFLoader.js"></script>
+<script src="clay.js"></script>
+<script src="viewer.js"></script>
+</body>
+</html>
