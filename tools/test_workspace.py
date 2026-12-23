@@ -11,7 +11,12 @@ Usage:  python3 tools/test_workspace.py [part ...]      Exit code 0 = pass, 1 = 
           try, second try, explanation, Next), the card's own waits, keyboard only, ELA, picture questions, no set-up drawn
   sums    948 - 915, 34 x 27, 1,368 / 4 and 3.4 + 0.75 in the typed grids, by keyboard only and by touch only
   sizes   Chromebook, touch tablet both ways, phone both ways: nothing cut off or covered, targets big enough, room to work
-  lost    the file cannot be loaded: a word to the child, the game goes on, the next try works
+  pics    every math skill with a picture, at grades 1, 3 and 5 and in seven window sizes, with normal and extra-large print and at
+          150% zoom: labels as big as on the card or at least LABEL px, nothing cut off or covered; equations in one piece
+  charts  both helper charts, on the plain card and on the board, in those sizes: question, answers and every row in sight
+  switch  one-switch scanning: answers, second try, Next, the tools, number keys and Back, and on the card again afterwards
+  press   a slow press chooses, the Cross out tool and a right click cross out, "tap to hear", print size, more to read
+  lost    either file missing, a page in place of the script, or no reply: a word to the child, the game goes on, the next try works
 """
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -23,11 +28,13 @@ LOOK = {"type": "girl", "skin": 3, "hair": 1, "hairStyle": "buns", "jacket": 5, 
 with open(os.path.join(shot.ROOT, "tests", "payouts.json"), encoding="utf-8") as fh: PINS = json.load(fh)
 FIRST, RETRY = {g: v["answers"][0] for g, v in PINS["games"].items()}, PINS["rates"]["retry"]
 
-asked, blocked = [], set()
+asked, blocked, slow, wrong = [], set(), set(), {}
 class Handler(shot.Handler):
     def do_GET(self):
         p = self.path.split("?")[0].lstrip("/"); asked.append(p)
         if p in blocked: return self.send_error(404)
+        if p in slow: time.sleep(11)
+        if p in wrong: self.send_response(200); self.send_header("Content-Type", wrong[p]); self.send_header("Content-Length", "0"); self.end_headers(); return
         return super().do_GET()
 shot.Handler = Handler
 
@@ -57,8 +64,11 @@ def code(name):       # the scrambled name of a question level, as in tools/test
 def seed(grade=4, subject="math", **st):
     return {"players": [{"id": "p1", "name": "Maya", "grade": grade, "subject": subject, "coins": 0, "owned": [], "equip": {}, "look": LOOK}],
             "settings": dict({"v": 3, "sound": False, "music": False, "readAloud": False, "roamLimit": 0, "quality": "low", "unlockAllGames": True}, **st)}
-def browser(w=1366, h=768, s=None, clock=False):
-    return shot.Browser({"w": w, "h": h, "seed": s or seed(), "inject": playbot.INJECT if clock else "", "outDir": OUT})
+# a voice that "speaks" at once: headless browsers have none
+VOICE = """(function(){window.SpeechSynthesisUtterance=function(t){this.text=t};Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{speaking:false,paused:false,pending:false,cancel(){},pause(){},resume(){},addEventListener(){},getVoices:()=>[],
+ speak(u){setTimeout(()=>{if(u.onstart)u.onstart();setTimeout(()=>{if(u.onend)u.onend()},60)},5)}}})})();"""
+def browser(w=1366, h=768, s=None, clock=False, voice=""):
+    return shot.Browser({"w": w, "h": h, "seed": s or seed(), "inject": (playbot.INJECT if clock else "") + voice, "outDir": OUT})
 def enter(b):
     need(b, "window.SD&&SD.App&&SD.Games&&document.querySelector('#playerGrid button')", 60, "the title")
     b.ev("window.SD_TOWN_TEST={noIntro:true};" + HELP + "window.__setup&&__setup();__hook();document.querySelector('#playerGrid button').click();0")
@@ -75,6 +85,10 @@ def typed(b, keys):
 def answer(b, ok, kind="mouse"):
     b.ev(f"document.querySelectorAll('.__t').forEach(x=>x.classList.remove('__t'));__pick({str(ok).lower()}).classList.add('__t');0")
     tap(b, ".ws-ans.__t", kind); need(b, "!document.querySelector('.ws-check').disabled", 8, "the Check button"); tap(b, ".ws-check", kind)
+def hear(b):            # while the card must be heard first, the board shows its own big speaker over the answers, and a tap on it is enough
+    for _ in range(3):
+        if b.ev("!$i('qCard').classList.contains('need-tap')"): break
+        check(b.ev("__see('.ws-tap')==='ok'&&__mid('.ws-tap')[1]>innerHeight*.5"), "no prompt to tap and hear"); tap(b, ".ws-tap"); time.sleep(0.8)
 def quiet(b, where):
     for line in b.errors(): check(False, f"{where}: {line[:300]}")
 MAKE = r"""window.__made=(t,a,o)=>Object.assign({skill:'m_test',subject:'math',grade:4,title:t,answers:a.map((x,i)=>({text:x,correct:i===1})),explain:'Because.'},o||{});"""
@@ -86,7 +100,7 @@ def open_ws(b, kind="mouse"):
     tap(b, "#qBoardBtn", kind); need(b, "SD.Whiteboard.isOpen()", 10, "the workspace"); time.sleep(0.25)
 
 def games():
-    print("\nthe nine games", flush=True)
+    print("\nthe nine games", flush=True); asked.clear()
     with browser(clock=True) as b:
         enter(b); check(not any("workspace" in p for p in asked), "the workspace is fetched before it is wanted")
         for i, g in enumerate(WORLD + CARD):
@@ -188,20 +202,14 @@ def card_():
         enter(b); need(b, "SD.Q.byId.m0_count", 20, "the picture questions"); b.ev("window.__botOff=true;window.__turbo=true;SD.App.startGame('snowball');window.__c=SD.save.player.coins;0")
         need(b, "SD.Q.isOpen()&&__q.q&&__q.q.pics&&document.querySelectorAll('#qAnswers .ans').length===3&&!$i('qAnswers').classList.contains('wait')", 60, "the first card"); b.ev("window.__turbo=false;0"); time.sleep(0.4); open_ws(b); coins = []
         for ok in (False, True):
-            for _ in range(3):
-                if b.ev("!$i('qCard').classList.contains('need-tap')"): break
-                tap(b, ".ws-hear"); time.sleep(0.8)
-            answer(b, ok); time.sleep(0.2); coins.append(b.ev("SD.save.player.coins-__c"))
+            hear(b); answer(b, ok); time.sleep(0.2); coins.append(b.ev("SD.save.player.coins-__c"))
         check(coins == [0, RETRY], f"second try in a game pays {coins}, not {[0, RETRY]}"); quiet(b, "second try"); b.ev("SD.Games.quit();0")
     with browser(s=seed(1)) as b:
         enter(b); b.ev("SD.Q.loadPictures().then(()=>{window.__pics=1});0"); need(b, "window.__pics", 20, "the picture questions")
         card(b, "SD.Q.fromSkill('m0_add')"); b.ev("$i('qCard').querySelectorAll('.q-tap').forEach(x=>x.click());0"); need(b, "!$i('qAnswers').classList.contains('wait')", 8, "the answers"); open_ws(b)
         check(b.ev("document.querySelectorAll('.ws-ans svg').length>=3&&document.querySelector('.ws-tool[data-tool=type]').hidden&&__see('.ws-hear')==='ok'"), "the picture question in the workspace")
         b.drag((500, 300), (560, 360)); check(b.ev("__ink()") > 100, "no drawing on a picture question"); b.shot("pictures.png")
-        for _ in range(3):
-            if b.ev("!$i('qCard').classList.contains('need-tap')"): break
-            tap(b, ".ws-hear"); time.sleep(0.8)
-        answer(b, True); need(b, "window.__res&&__res.correct===1", 6, "the picture answer"); quiet(b, "pictures")
+        hear(b); answer(b, True); need(b, "window.__res&&__res.correct===1", 6, "the picture answer"); quiet(b, "pictures")
 
 GRID = "Object.fromEntries([...document.querySelectorAll('.ws-cell')].filter(c=>c.textContent).map(c=>[c.dataset.r+','+c.dataset.c,c.textContent]))"
 # op, keys on a keyboard, what must stand in which cell ("row,column")
@@ -265,14 +273,130 @@ def sizes():
                 b.ev("SD.Q.cancel();0")
         quiet(b, "sizes")
 
-def lost():
-    print("\nfile not there", flush=True); blocked.add("js/core/workspace/workspace.js")
+LABEL, SIZES = 11, [(1366, 768), (1366, 600), (1024, 768), (768, 1024), (390, 844), (844, 390), (911, 400)]
+# smallest label in a picture, in px on the screen; what of a picture is cut off by its frame or the window
+PIC = r"""window.__lab=(root)=>{const l=[...root.querySelectorAll('svg text')].filter(t=>/[\w?]/.test(t.textContent)).map(t=>{const s=t.ownerSVGElement,r=s.getBoundingClientRect(),v=s.viewBox.baseVal;return parseFloat(t.getAttribute('font-size'))*Math.min(r.height/v.height,r.width/v.width)});return l.length?Math.min(...l):0};
+ window.__cut=(root,frame)=>{const f=frame.getBoundingClientRect(),bad=[];root.querySelectorAll('svg,svg text,img').forEach(x=>{const r=x.getBoundingClientRect();if(r.width&&(r.left<f.left-1||r.right>f.right+1||r.top<f.top-1||r.bottom>f.bottom+1))bad.push((x.textContent||x.tagName).slice(0,12))});return bad.slice(0,3)};
+ window.__sweep=async(grade,smallest)=>{const out={bad:[],pics:0,eqs:0,least:99},wait=(ms)=>new Promise(r=>setTimeout(r,ms)),list=SD.Q.realSkills().filter(s=>s.grades.includes(grade));SD.Q.cancel();
+  for(const s of list){const q=SD.Q.fromSkill(s.id,grade);if(!q)continue;const pic=/<svg|<img/.test(q.body||'');if(!pic&&!q.body)continue;SD.Q.round({count:1,question:q});await wait(30);
+   const card=__lab($i('qBody')),cw=(x=>x?x.getBoundingClientRect().width:0)($i('qBody').querySelector('svg,img'));SD.Whiteboard.open();await wait(40);const say=(t)=>out.bad.push([s.id,...[t].flat()].join(' '));
+   const p=document.querySelector('.ws-pic'),e=document.querySelector('.ws-eq'),ei=document.querySelector('.ws-eqin'),a=document.querySelector('.ws-area').getBoundingClientRect();
+   if(pic&&!p.hidden){out.pics++;const l=__lab(p),c=__cut(p,p);if(l){out.least=Math.min(out.least,l);if(l<Math.min(smallest,card*.98))say(['labels',l.toFixed(1),'card',card.toFixed(1)])}if(c.length&&p.classList.contains('small'))say(['cut',c]);
+    const w=(x=>x?x.getBoundingClientRect().width:0)(p.querySelector('svg,img'));if(innerWidth>=1024&&p.classList.contains('small')&&w<cw*.9)say(['picture',Math.round(w),'card',Math.round(cw)])}
+   if(!e.hidden){out.eqs++;const r=ei.getBoundingClientRect();if(r.left<-1||r.right>innerWidth+1||[...ei.querySelectorAll('*')].some(x=>{const z=x.getBoundingClientRect();return z.right>innerWidth+1||z.left<-1}))say(['equation cut',Math.round(r.left),Math.round(r.right)]);
+    const px=Math.min(...[...ei.querySelectorAll('*'),ei].filter(x=>[...x.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())).map(x=>parseFloat(getComputedStyle(x).fontSize)*(ei.style.zoom||1)));if(px<14)say(['equation',px.toFixed(1),'px'])}
+   if(a.width<300||a.height<110)say(['room',Math.round(a.width),Math.round(a.height)]);
+   [...document.querySelectorAll('.ws-back,.ws-hear,.ws-check,.ws-ans')].forEach(x=>{const m=__see(x);if(m!=='ok')say([x.className,m])});document.querySelectorAll('.ws-ans > span').forEach(x=>{if(x.scrollWidth>x.clientWidth+2)say(['answer cut',x.textContent])});
+   const t=$i('wsTitle');if(t.scrollWidth>t.clientWidth+2||t.getBoundingClientRect().bottom>document.querySelector('.ws-main').getBoundingClientRect().top+3)say('title');SD.Q.cancel();await wait(5)}
+  return out};"""
+def print_size(b, big): b.ev(f"SD.save.player.access=Object.assign({{}},SD.save.player.access,{{largePrint:'{big}'}});SD.Access.apply(SD.save.player);0"); check(b.ev("document.body.classList.contains('a11y-xlarge')") == (big == "xlarge"), "print size not set")
+def pics():
+    print("\npictures and equations", flush=True)
     with browser() as b:
-        enter(b); card(b, TWO); tap(b, "#qBoardBtn"); need(b, "$i('toast').classList.contains('show')&&/did not open/.test($i('toast').textContent)", 8, "a word to the child"); check(b.ev("SD.Q.isOpen()&&!SD.Whiteboard.isOpen()"), "the card is gone")
-        blocked.clear(); b.errors(); open_ws(b); check(b.ev("SD.Whiteboard.isOpen()"), "the second try does not open"); quiet(b, "lost")
+        enter(b); b.ev(PIC + "0")
+        for big in ("normal", "xlarge"):
+            print_size(b, big)
+            for w, h in SIZES:
+                b.fit(w, h); time.sleep(0.3); n, e, least, bad = 0, 0, 99, []
+                for g in (1, 3, 5):
+                    r = b.ev(f"__sweep({g},{LABEL if w < 1000 else 16})"); n += r["pics"]; e += r["eqs"]; least = min(least, r["least"]); bad += r["bad"]
+                print(f"  {w}x{h} {big:7} {n} pictures, {e} equations, smallest label {least:.1f} px, {len(bad)} wrong", flush=True)
+                check(n >= 10 and e >= 8, f"{w}x{h}: only {n} pictures, {e} equations"); check(least >= LABEL - 0.1, f"{w}x{h} {big}: a label of {least:.1f} px"); check(not bad, f"{w}x{h} {big}: {bad[:6]}")
+        print_size(b, "normal"); b.fit(1366, 768)
+        for sk in ("m3_round", "m3_fractions", "m1_coins", "m3_area"): card(b, f"SD.Q.fromSkill('{sk}',{sk[1]})"); open_ws(b); b.shot(f"pic-{sk}.png")
+        quiet(b, "pics")
+
+def charts():
+    print("\nhelper charts", flush=True)
+    look = r"""(()=>{const bad=[],see=(e,n)=>{const m=__see(e);if(m!=='ok')bad.push(n+' '+m)},ws=SD.Whiteboard.isOpen(),p=document.querySelector('#mathToolsDock .mt-panel'),r=p.getBoundingClientRect(),hit=(e,n)=>{const q=e.getBoundingClientRect();if(q.width&&q.left<r.right-2&&q.right>r.left+2&&q.top<r.bottom-2&&q.bottom>r.top+2)bad.push('chart over '+n)};
+     see(p,'chart');see('#mtCloseBtn','close');if(ws){hit($i('wsTitle'),'question');hit(document.querySelector('.ws-hear'),'speaker');hit(document.querySelector('.ws-foot'),'answers');if(innerWidth>=640)hit(document.querySelector('.ws-board'),'board');document.querySelectorAll('.ws-ans').forEach(x=>see(x,'answer'))}
+     else{hit($i('qTitle'),'question');document.querySelectorAll('#qAnswers .ans').forEach(x=>{see(x,'answer');hit(x,'answer')})}
+     const cells=[...p.querySelectorAll('.hc-cell,.mt-cell')].filter(x=>x.getClientRects().length),b=p.querySelector('.mt-body:not([hidden])')||p,last=cells[cells.length-1].getBoundingClientRect();if(ws&&last.bottom>r.bottom+1)bad.push('rows cut '+Math.round(last.bottom-r.bottom));if(ws&&cells.some(x=>x.scrollWidth>x.clientWidth+3))bad.push('numbers cut');if(ws&&!document.querySelector('.ws').classList.contains('tall')){const a=document.querySelector('.ws-area').getBoundingClientRect(),q=document.querySelector('.ws-board').getBoundingClientRect();if(q.width<260||q.height<110)bad.push('board '+[q.width,q.height].map(Math.round))}
+     return {bad,cell:[Math.round(cells[0].getBoundingClientRect().width),Math.round(cells[0].getBoundingClientRect().height)]}})()"""
+    with browser() as b:
+        enter(b); b.ev("SD.save.player.mathScaffold={forcedHundreds:true,forcedMult:true};SD.save.player.grade=3;0")
+        for big in ("normal", "xlarge"):
+            print_size(b, big)
+            for w, h in SIZES:
+                b.fit(w, h); time.sleep(0.2)
+                for kind in ("hundreds", "mult"):
+                    for board in (False, True):
+                        if not board and w < 700: continue          # there the chart lies over the plain card, as before
+                        card(b, TWO); b.ev("SD.MathTools.close();0"); 
+                        if board: b.ev("SD.Whiteboard.open();0"); need(b, "SD.Whiteboard.isOpen()", 10, "the board")
+                        b.ev(f"SD.MathTools.open('{kind}');0"); time.sleep(0.45); r = b.ev(look)
+                        check(not r["bad"], f"{w}x{h} {big}, {kind} {'on the board' if board else 'on the card'}: {r['bad'][:4]}")
+                        if board and big == "normal": b.shot(f"chart-{kind}-{w}x{h}.png")
+                        if board: b.ev("SD.MathTools.close();0"); time.sleep(0.1); check(b.ev("document.querySelector('.ws-area').style.marginRight===''&&SD.Whiteboard.isOpen()"), "the board does not get its room back")
+                print(f"  {w}x{h} {big}  cell {r['cell'][0]} x {r['cell'][1]}", flush=True)
+        # a chart opened from a moving game opens beside the board, and both go away together
+        print_size(b, "normal"); b.fit(1366, 768); b.ev("SD.Q.cancel();SD.App.startGame('sled');0"); need(b, "SD.Whiteboard.mode()==='world'&&__board().length===1", 60, "a sled question")
+        b.ev("SD.MathTools.close();SD.MathTools.toggle('mult');0"); need(b, "SD.Whiteboard.isOpen()", 10, "the board with a chart"); time.sleep(0.5); r = b.ev(look); check(not r["bad"], f"chart in a game: {r['bad'][:4]}")
+        tap(b, ".ws-back"); time.sleep(0.2); check(b.ev("!SD.Whiteboard.isOpen()&&!SD.MathTools.isOpen()&&!SD.E.paused"), "chart and board do not close together"); quiet(b, "charts")
+
+def switch():
+    print("\none switch", flush=True)
+    lit = "(document.querySelector('.ws .scan-focus')||{})"
+    def hit(b, js, what, key="Space"):
+        if not b.wait_for(f"(e=>{js})({lit})", 45): check(False, f"the scan never reaches {what}"); return
+        b.key(key, 15); time.sleep(0.12)
+    s = seed(); s["players"][0]["access"] = {"switchScan": 1500}
+    with browser(s=s) as b:
+        enter(b); check(b.ev("SD.Access.current().switchScan") > 0, "scanning is not on")
+        card(b, TWO, retry=True); b.ev("SD.Whiteboard.open();0"); need(b, "SD.Whiteboard.isOpen()", 10, "the board"); time.sleep(0.3)
+        check(b.ev(f"__see({lit})==='ok'"), "nothing visible is lit"); b.shot("switch.png")
+        hit(b, "e===__pick(false)", "a wrong answer"); check(b.ev(f"{lit}===document.querySelector('.ws-check')"), "the scan does not go on at Check"); hit(b, "e.classList&&e.classList.contains('ws-check')", "Check", "Enter")
+        need(b, "document.querySelectorAll('.ws-ans.wrong').length===1", 5, "the wrong answer"); time.sleep(0.3); check(b.ev(f"__see({lit})==='ok'"), "the scan is lost after a wrong answer")
+        # tools: a grid, digits, undo, back to the answers
+        hit(b, "e.classList&&e.classList.contains('ws-rail')", "the tools"); hit(b, "e.dataset&&e.dataset.tool==='grid'", "Grid"); hit(b, "e.textContent==='+'", "the + grid"); hit(b, "e.dataset&&e.dataset.k==='7'", "the key 7"); check(b.ev(GRID) == {"1,6": "7"}, "a digit by switch"); hit(b, "e.dataset&&e.dataset.k==='done'", "OK")
+        hit(b, "e.classList&&e.classList.contains('ws-back')", "Back"); check(b.ev("!SD.Whiteboard.isOpen()"), "Back by switch"); time.sleep(0.2)
+        check(b.ev("!!document.querySelector('#qCard .scan-focus')"), "the card does not scan again"); b.ev("SD.Whiteboard.open();0"); time.sleep(0.3)
+        hit(b, "e===__pick(true)", "the right answer"); hit(b, "e.classList&&e.classList.contains('ws-check')", "Check"); need(b, "window.__res&&__res.total===1", 6, "the end of the card")
+        time.sleep(0.3); check(b.ev("!SD.Access.isScanning()"), "the scan goes on after the card")
+        card(b, TWO); b.ev("SD.Whiteboard.open();0"); time.sleep(0.3); hit(b, "e===__pick(false)", "a wrong answer"); hit(b, "e.classList&&e.classList.contains('ws-check')", "Check"); time.sleep(1); hit(b, "e.classList&&e.classList.contains('ws-next')", "Next"); need(b, "window.__res&&__res.correct===0", 6, "the end after Next"); quiet(b, "switch")
+
+def press():
+    print("\npresses, prompts, print", flush=True)
+    with browser(s=seed(1, questionVoice="tap"), voice=VOICE) as b:
+        enter(b); b.cdp("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5}); card(b, TWO); open_ws(b, "touch")
+        x, y = b.ev("__mid(__pick(true))"); b.pointer([shot.MV(x, y), shot.DN, {"type": "pause", "duration": 900}, shot.UP], "touch"); time.sleep(0.2)
+        check(b.ev("__pick(true).getAttribute('aria-pressed')==='true'&&!document.querySelector('.ws-ans.no')&&!document.querySelector('.ws-check').disabled"), "a slow press does not choose")
+        tool(b, "cross", "touch"); tap(b, ".ws-ans:nth-child(3)", "touch"); check(b.ev("/crossed out/.test(document.querySelector('.ws-ans.no').getAttribute('aria-label'))&&__pick(true).getAttribute('aria-pressed')==='true'"), "Cross out"); tap(b, ".ws-ans:nth-child(3)", "touch"); check(b.ev("!document.querySelector('.ws-ans.no')&&document.querySelectorAll('.ws-ans')[2].getAttribute('aria-pressed')==='true'"), "a crossed-out answer cannot be chosen")
+        x, y = b.ev("__mid('.ws-ans:nth-child(1)')"); b.pointer([shot.MV(x, y), {"type": "pointerDown", "button": 2}, {"type": "pointerUp", "button": 2}]); time.sleep(0.2); check(b.ev("document.querySelectorAll('.ws-ans')[0].classList.contains('no')"), "a right click does not cross out")
+        # must be heard first
+        b.ev("SD.Q.loadPictures().then(()=>{window.__pics=1});0"); need(b, "window.__pics", 20, "the picture questions"); b.ev("SD.Q.cancel();window.__res=null;window.__ques=SD.Q.fromSkill('m0_add');SD.Q.round({count:1,question:__ques}).then(r=>{window.__res=r});0"); need(b, "$i('qCard').classList.contains('need-tap')", 5, "tap to hear on the card"); time.sleep(0.8)
+        b.ev("SD.Whiteboard.open();0"); time.sleep(0.4); b.shot("tap-to-hear.png"); hear(b); time.sleep(0.8); check(b.ev("document.querySelector('.ws-tap').hidden"), "the prompt stays"); answer(b, True, "touch"); need(b, "window.__res&&__res.correct===1", 6, "the answer after hearing")
+        # print size, and a sign that there is more to read
+        size = "parseFloat(getComputedStyle($i('wsTitle')).fontSize)"; q = "__made('What is 7 + 5?',['11','12','13'])"
+        print_size(b, "normal"); card(b, q); b.ev("SD.Whiteboard.open();0"); time.sleep(0.2); one = b.ev(size); check(one >= b.ev("parseFloat(getComputedStyle($i('qTitle')).fontSize)") * 0.95, "the question is smaller than on the card"); print_size(b, "xlarge"); card(b, q); b.ev("SD.Whiteboard.open();0"); time.sleep(0.2); check(b.ev(size) > one * 1.25, "extra-large print does not enlarge the question"); print_size(b, "normal")
+        b.fit(390, 844); card(b, LONG); b.ev("SD.Whiteboard.open();0"); time.sleep(0.3); check(b.ev("__see('.ws-more')==='ok'"), "nothing says there is more to read"); b.shot("more.png"); b.ev("document.querySelector('.ws-pic').scrollTo(0,9999);0"); time.sleep(0.2); check(b.ev("document.querySelector('.ws-more').hidden"), "the sign stays at the end")
+        # upright: answers and number keys together on a tablet, a clear way back on a small phone
+        for w, h, both in ((768, 1024, True), (390, 844, True), (360, 640, False)):
+            b.fit(w, h); card(b, TWO); b.ev("SD.Whiteboard.open();0"); time.sleep(0.2); tool(b, "type", "touch"); time.sleep(0.2); check(b.ev("__see('.ws-pad [data-k=\"5\"]')") == "ok", f"{w}x{h}: no number keys"); check((b.ev("__see('.ws-ans')") == "ok") == both, f"{w}x{h}: answers with the number keys"); check(b.ev("document.querySelector('.ws-area').clientHeight") >= 150, f"{w}x{h}: no room to work with the keys")
+            if not both: tap(b, ".ws-toans", "touch"); check(b.ev("__see('.ws-ans')") == "ok", f"{w}x{h}: the way back to the answers")
+        quiet(b, "press")
+
+def lost():
+    print("\nfiles not there", flush=True); js, css = "js/core/workspace/workspace.js", "css/workspace.css"
+    for what, file in (("no script", js), ("no styles", css), ("empty script", js), ("empty styles", css), ("no reply", js), ("no reply for the styles", css)):
+        for early in (False, True) if what[:2] == "no" and "reply" not in what else (False,):          # early: the quiet fetch ahead has failed already
+            blocked.clear(); slow.clear(); wrong.clear()
+            if "reply" in what: slow.add(file)
+            elif "empty" in what: wrong[file] = "text/javascript" if file == js else "text/css"
+            else: blocked.add(file)
+            with browser() as b:
+                enter(b); b.ev("SD.App.startGame('sled');0"); need(b, "SD.Whiteboard.mode()==='world'&&__board().length===1", 60, "a sled question")
+                if early: time.sleep(2.2)
+                b.ev("__board()[0].click();0"); time.sleep(0.05)
+                if "reply" in what: time.sleep(0.4); check(b.ev("__see('#boardWait')==='ok'&&SD.E.paused"), f"{what}: no sign while it is on its way"); b.shot("opening.png")
+                need(b, "/did not open/.test($i('toast').textContent)", 12, f"{what}: a word to the child"); check(b.ev("!SD.Whiteboard.isOpen()&&!$i('boardWait')&&!SD.E.paused&&$i('mathBoard').hidden"), f"{what}: the game does not go on")
+                b.ev("SD.Games.quit();0"); need(b, "SD.App.mode==='hub'", 30, "town"); card(b, TWO); b.ev("$i('toast').textContent='';0")
+                if "reply" not in what: tap(b, "#qBoardBtn"); need(b, "/did not open/.test($i('toast').textContent)", 12, f"{what}: a word on the card"); b.ev("__ques.answers[1].el.click();0"); need(b, "window.__res&&__res.correct===1", 6, f"{what}: an answer on the plain card"); card(b, TWO)
+                blocked.clear(); slow.clear(); wrong.clear(); b.errors(); open_ws(b); check(b.ev("getComputedStyle($i('mathBoard')).position==='fixed'&&__see('.ws-check')==='ok'"), f"{what}: the next try does not open"); answer(b, True); need(b, "window.__res&&__res.correct===1", 6, "the answer"); quiet(b, what)
+            print(f"  {what}{', fetched ahead' if early else ''}", flush=True)
 
 if __name__ == "__main__":
-    parts = {"games": games, "town": town, "card": card_, "sums": sums, "sizes": sizes, "lost": lost}
+    parts = {"games": games, "town": town, "card": card_, "sums": sums, "sizes": sizes, "pics": pics, "charts": charts, "switch": switch, "press": press, "lost": lost}
     for n in sys.argv[1:] or parts: parts[n]()
     print("\n" + ("FAIL" if fails else "PASS"))
     for f in fails[:40]: print("  -", f)

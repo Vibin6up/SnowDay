@@ -20,13 +20,36 @@
   /* ---------- Fetching it ---------- */
   /* js/ and css/ are cached for a year on the live site: these links need the build's ?v= too (tools/make_web.py). */
   const stamp = () => { const m = document.querySelector('meta[name="snowday-build"]'); return m && m.content ? "?v=" + encodeURIComponent(m.content) : ""; };
-  let coming = null, ahead = 0;
-  const load = () => coming || (coming = Promise.all([STYLE, FILE].map((f) => new Promise((ok, no) => {
+  const got = {}, coming = {}; let ahead = 0;      // per file: a lost one is fetched again on the next try, the other is kept
+  const fetchOne = (f) => (got[f] ? Promise.resolve() : coming[f] || (coming[f] = new Promise((ok, no) => {
     const css = f === STYLE, x = document.createElement(css ? "link" : "script");
     if (css) { x.rel = "stylesheet"; x.href = f + stamp(); } else x.src = f + stamp();
-    x.onload = ok; x.onerror = () => { x.remove(); no(new Error("could not load " + f)); };
+    x.onload = () => { got[f] = true; ok(); }; x.onerror = () => { coming[f] = null; x.remove(); no(new Error("could not load " + f)); };
     document.head.appendChild(x);
-  }))).catch((e) => { coming = null; throw e; }));
+  })));
+  const load = () => Promise.all([STYLE, FILE].map(fetchOne));
+  /** Both files are in, and are what they should be: without its styles the page would be open but not to be seen. */
+  function isReady() {
+    if (!got[STYLE] || !got[FILE]) return false;
+    const styled = getComputedStyle($("mathBoard")).position === "fixed";
+    if (!SD.Workspace) got[FILE] = coming[FILE] = null;
+    if (!styled) got[STYLE] = coming[STYLE] = null;
+    return styled && !!SD.Workspace;
+  }
+  /* While it is on its way the child sees why the game stands still, and is never kept longer than WAIT. */
+  const WAIT = 8000; let sign = null, limit = 0;
+  function waiting(on) {
+    clearTimeout(limit); if (sign) { sign.remove(); sign = null; }
+    wanted = on; if (!on) return;
+    sign = document.createElement("div"); sign.id = "boardWait"; sign.setAttribute("role", "status"); sign.textContent = "✏️ Opening the board…";
+    sign.style.cssText = "position:fixed;z-index:61;left:50%;top:42%;transform:translate(-50%,-50%);padding:16px 28px;border:4px solid #1d2b4f;border-radius:24px;background:#fff;color:#1d2b4f;font:700 24px Andika,sans-serif;white-space:nowrap";
+    document.body.appendChild(sign); limit = setTimeout(giveUp, WAIT);
+  }
+  function giveUp() {
+    if (!wanted) return;
+    [STYLE, FILE].forEach((f) => { if (!got[f]) coming[f] = null; });      // the next press asks afresh
+    waiting(false); letGo(); SD.UI.toast("The board did not open. Try again!");
+  }
 
   /* ---------- Where the button belongs ---------- */
   /** Every question, math or ELA, for everyone who works on screen. */
@@ -52,12 +75,12 @@
   Whiteboard.setQuestion = function (q, mode) {
     const changed = curQ !== (q || null);
     curQ = q || null; curMode = mode || (q ? "card" : null);
-    if (changed) { wanted = false; how = null; spent = 0; since = performance.now(); requestAnimationFrame(later); }
+    if (changed) { if (wanted) waiting(false); how = null; spent = 0; since = performance.now(); requestAnimationFrame(later); }
     if (!curQ && SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
     if ((changed || !curQ) && (isOpenState || prevPaused !== null)) Whiteboard.close();
     syncButtons();
     // fetched ahead while the child reads the first question, so that it opens at once and a lost connection matters less
-    if (curQ && !coming && !ahead) ahead = setTimeout(() => { ahead = 0; load().catch(() => {}); }, 1500);
+    if (curQ && !ahead && !got[FILE]) ahead = setTimeout(() => { load().catch(() => {}); }, 1500);
   };
   Whiteboard.setPick = function (q, list, pick) { how = q && q === curQ ? { q, list, pick } : null; };
 
@@ -76,11 +99,10 @@
     const board = $("mathBoard"), q = curQ;
     if (!board || isOpenState || !Whiteboard.canShow(q)) return isOpenState;
     if (!cardIsOpen()) hold();
-    if (!SD.Workspace) {
+    if (!isReady()) {
       if (!wanted) {
-        wanted = true;
-        load().then(() => { if (wanted && curQ === q) { wanted = false; Whiteboard.open(); } },
-          () => { if (!wanted) return; wanted = false; letGo(); SD.UI.toast("The board did not open. Try again!"); });
+        waiting(true);
+        load().then(() => { if (!wanted || curQ !== q) return; if (!isReady()) { giveUp(); return; } waiting(false); Whiteboard.open(); }, giveUp);
       }
       return true;
     }
@@ -95,7 +117,7 @@
     return true;
   };
   Whiteboard.close = function () {
-    wanted = false;
+    if (wanted) waiting(false);
     const board = $("mathBoard"), was = isOpenState, f = document.activeElement;
     if (was) {
       const had = !f || f === document.body || board.contains(f);
@@ -110,7 +132,7 @@
     if (was && !cardIsOpen() && SD.MathTools && SD.MathTools.close) SD.MathTools.close();
     Whiteboard.positionBoard();
   };
-  Whiteboard.toggle = () => { if (isOpenState || wanted) Whiteboard.close(); else Whiteboard.open(); };
+  Whiteboard.toggle = () => { if (isOpenState) Whiteboard.close(); else if (!wanted) Whiteboard.open(); };      // a second, impatient press does not call it off
   Whiteboard.isOpen = () => isOpenState;
   Whiteboard.mode = () => curMode;
   /** ms the child has worked on this question in the workspace. Games add it to their own time, which stood still. */

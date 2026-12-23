@@ -1,6 +1,6 @@
 /* The workspace (js/core/workspace/workspace.js). Fetched with it, so none of this is in the first load.
    Layouts: normal = tools left, picture right, answers below; .tall = a phone or tablet held upright; .low = a phone on its side. */
-.ws{ position:fixed; z-index:44; inset:0; display:flex; flex-direction:column; gap:8px; box-sizing:border-box;
+.ws{ --lp:1; position:fixed; z-index:44; inset:0; display:flex; flex-direction:column; gap:8px; box-sizing:border-box;
   padding:calc(env(safe-area-inset-top,0px) + 8px) calc(env(safe-area-inset-right,0px) + 8px) calc(env(safe-area-inset-bottom,0px) + 8px) calc(env(safe-area-inset-left,0px) + 8px);
   background:linear-gradient(180deg,#dcecfb,#eef6ff); color:var(--ink); font-family:var(--read); overscroll-behavior:none; -webkit-user-select:none; user-select:none; }
 .ws.over{ z-index:57; }      /* over the lesson window */
@@ -19,6 +19,7 @@ body.ws-on .toast{ z-index:60; }
 .ws-q h2{ margin:0; font-family:var(--read); font-weight:700; line-height:1.25; }
 .ws-eq{ font-weight:700; font-size:30px; line-height:1.15; }
 .ws-eq .big{ font-weight:700; font-size:36px; line-height:1.1; white-space:nowrap; }
+.ws-eq{ min-width:0; max-width:100%; } .ws-eqin{ display:inline-block; white-space:nowrap; } .ws-eqin.wrap,.ws-eqin.wrap *{ white-space:normal !important; }
 
 .ws-main{ flex:1 1 auto; min-height:0; display:flex; gap:8px; }
 .ws-rail{ flex:none; width:118px; display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:56px; gap:6px; align-content:start; overflow:auto; padding:0 2px 4px 0; scrollbar-width:thin; }
@@ -57,27 +58,36 @@ body.ws-on .toast{ z-index:60; }
 
 .ws-side{ flex:none; display:flex; flex-direction:column; justify-content:flex-end; gap:8px; min-height:0; }
 .ws-pic{ flex:1 1 0; min-height:0; box-sizing:border-box; display:flex; overflow:auto; padding:6px 16px; border:3px solid var(--ink); border-radius:16px; background:#fff; }
-.ws-pic > *{ margin:auto; }
-.ws-pic svg{ max-width:100%; height:auto; overflow:visible; }
+.ws-picin{ margin:auto; } .ws-pic.small .ws-picin{ flex:none; width:max-content; display:flex; align-items:center; justify-content:center; }
+.ws-pic svg{ height:auto; overflow:visible; } .ws-pic.read svg{ max-width:100%; }
+.ws-more{ position:sticky; bottom:-6px; margin:0 -16px -6px; padding:14px 0 4px; text-align:center; font:600 17px var(--display); color:#1c5faf; background:linear-gradient(rgba(255,255,255,0),#fff 45%); cursor:pointer; }
 .ws-pic .big{ font-weight:700; font-size:44px; line-height:1.05; white-space:nowrap; }
-.ws-pic.small{ width:200px; cursor:zoom-in; } .ws-pic.big{ width:42vw; cursor:zoom-out; } .ws-pic.read{ width:40vw; font-size:21px; line-height:1.45; }
+.ws-pic.small{ overflow:hidden; padding:8px; }
+.ws-pic.read{ display:block; width:40vw; font-size:calc(21px * var(--lp)); line-height:1.45; }
 
 .ws-pad{ flex:none; width:300px; display:grid; grid-template-columns:repeat(6,1fr); grid-auto-rows:minmax(44px,64px); gap:5px; align-content:end; }
 .ws-pad button{ padding:0; border:2.5px solid var(--ink); border-radius:12px; background:#e4f2fd; font-size:22px; font-weight:600; }
 .ws-pad .n{ background:#fff; font-size:26px; } .ws-pad .go{ background:#1f7a48; color:#fff; }
-.ws.padding-on .ws-pic{ width:300px; } .ws.low.padding-on .ws-pic{ display:none; }
+.ws.padding-on .ws-pic.read{ width:300px; } .ws.low.padding-on .ws-pic.read{ display:none; }
+.ws-toans{ display:none; grid-column:1/-1; }
+/* a wide picture lies above the work */
+.ws.pictop .ws-main{ display:grid; grid-template:"rail pic pad" auto "rail area pad" minmax(0,1fr) / auto minmax(0,1fr) auto; } .ws.pictop .ws-side{ display:contents; }
+.ws.pictop .ws-rail{ grid-area:rail; } .ws.pictop .ws-area{ grid-area:area; } .ws.pictop .ws-pic{ grid-area:pic; } .ws.pictop .ws-pad{ grid-area:pad; }
+.ws.pictop:not(.padding-on) .ws-main{ grid-template:"rail pic" auto "rail area" minmax(0,1fr) / auto minmax(0,1fr); }
 
-.ws-foot{ flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
+.ws-foot{ position:relative; flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
 .ws-say{ width:100%; display:flex; align-items:center; gap:12px; }
 .ws-feed{ flex:1; min-width:0; max-height:22vh; overflow:auto; font-size:20px; line-height:1.35; }
-.ws-feed .fb-word{ margin-right:8px; } .ws-feed.good{ color:#1f7a48; }
+.ws-feed.good{ color:#1f7a48; } .ws .ws-feed .fb-icon{ width:38px; height:38px; }
+.ws-tap{ position:absolute; z-index:2; inset:0 0 -5px; border:4px solid var(--ink); border-radius:20px; background:var(--sun); } .ws-tap svg{ width:64px; height:64px; animation:ws-tap 1.2s ease-in-out infinite alternate; }
+@keyframes ws-tap{ to{ transform:scale(1.18); } } @media (prefers-reduced-motion:reduce){ .ws-tap svg{ animation:none; } } body.a11y-calm .ws-tap svg{ animation:none; }
 .ws-next.wait{ opacity:.5; }
-.ws-answers{ flex:1; min-width:0; display:grid; grid-template-columns:repeat(var(--n),minmax(0,1fr)); gap:8px; }
-.ws-ans{ position:relative; min-height:72px; padding:6px 12px 6px 46px; border:3px solid var(--ink); border-radius:18px; background:#fff; box-shadow:0 4px 0 var(--ink); font-weight:700; font-size:28px; line-height:1.2; }
+.ws-answers{ font-size:28px; flex:1; min-width:0; display:grid; grid-template-columns:repeat(var(--n),minmax(0,1fr)); gap:8px; }
+.ws-ans{ position:relative; min-height:72px; padding:6px 12px 6px 46px; border:3px solid var(--ink); border-radius:18px; background:#fff; box-shadow:0 4px 0 var(--ink); font-weight:700; font-size:1em; line-height:1.2; }
 .ws button.ws-ans{ font-family:var(--read); }
 .ws-ans > i{ position:absolute; left:8px; top:50%; width:30px; height:30px; margin-top:-15px; border-radius:50%; background:#dcecfb; font:600 17px/30px var(--display); text-align:center; }
-.ws-ans > span{ display:block; overflow-wrap:anywhere; }
-.ws-answers.long .ws-ans{ font-size:19px; text-align:left; min-height:60px; }
+.ws-ans > span{ display:block; white-space:nowrap; } .ws-answers.wrap .ws-ans > span,.ws-answers.long .ws-ans > span,.ws-answers.pics .ws-ans > span{ white-space:normal; overflow-wrap:anywhere; }
+.ws-answers.long .ws-ans{ font-size:calc(19px * var(--lp)); text-align:left; min-height:60px; }
 .ws-answers.pics .ws-ans svg{ max-height:84px; max-width:100%; }
 .ws-ans[aria-pressed="true"]{ background:var(--sun); transform:translateY(-3px); box-shadow:0 7px 0 var(--ink); }
 .ws-ans.reading{ outline:4px solid #4aa3ff; }
@@ -93,10 +103,11 @@ body.ws-on .toast{ z-index:60; }
 .ws.tall .ws-main{ flex-direction:column; } .ws.tall .ws-side{ display:contents; }
 .ws.tall .ws-head{ flex-wrap:nowrap; align-items:flex-start; gap:8px; } .ws.tall .ws-back span{ display:none; }
 .ws.tall .ws-rail{ width:auto; display:flex; overflow:auto hidden; padding:0 0 4px; } .ws.tall .ws-tool{ flex:1 0 56px; height:56px; }
-.ws.tall .ws-pic{ width:auto; flex:0 1 auto; min-height:70px; max-height:22vh; order:-1; } .ws.tall .ws-pic.big,.ws.tall .ws-pic.read{ max-height:34vh; }
-.ws.tall .ws-area{ flex:1 0 170px; } .ws.tall.padding-on .ws-pic{ width:auto; max-height:15vh; }
-.ws.tall .ws-pic > *{ flex:0 1 auto; }
-.ws.tall .ws-pad{ width:auto; grid-auto-rows:50px; } .ws.tall.padding-on .ws-foot{ display:none; }
+.ws.tall .ws-pic{ width:auto; flex:none; order:-1; } .ws.tall .ws-pic.read{ flex:0 1 auto; min-height:70px; max-height:34vh; }
+.ws.tall .ws-area{ flex:1 0 170px; } .ws.tall.padding-on .ws-pic.read{ width:auto; max-height:15vh; }
+.ws.tall .ws-pad{ width:auto; grid-auto-rows:50px; } .ws.tall.nofoot .ws-foot{ display:none; } .ws.tall.nofoot .ws-area{ flex-basis:120px; } .ws.tall.nofoot .ws-pad{ grid-auto-rows:44px; } .ws.tall.nofoot .ws-toans{ display:block; font-size:19px; background:var(--sun); }
+/* the equation gets the whole width, under the buttons */
+.ws.tall .ws-head{ flex-wrap:wrap !important; } .ws.tall .ws-q{ display:contents; } .ws.tall .ws-q h2{ flex:1 1 0; min-width:0; } .ws.tall .ws-eq{ order:5; flex:1 0 100%; text-align:center; }
 .ws.tall .ws-answers{ flex-basis:100%; grid-template-columns:repeat(2,minmax(0,1fr)); } .ws.tall .ws-answers.pics{ grid-template-columns:repeat(var(--n),minmax(0,1fr)); }
 .ws.tall .ws-ans{ min-height:60px; } .ws.tall .ws-check{ width:100%; }
 .ws.tall .ws-answers.pics .ws-ans{ padding:34px 6px 6px; } .ws.tall .ws-answers.pics .ws-ans > i{ top:4px; margin:0; }
@@ -106,15 +117,18 @@ body.ws-on .toast{ z-index:60; }
 .ws.low .ws-eq .big{ font-size:26px; } .ws.low .ws-rail{ grid-auto-rows:46px; gap:4px; }
 .ws.low .ws-tool svg{ width:22px; height:22px; } .ws.low .ws-tool{ font-size:12px; }
 .ws.low .ws-pad{ width:290px; grid-auto-rows:minmax(44px,1fr); align-content:stretch; }
-.ws.low .ws-ans{ min-height:48px; font-size:21px; padding:2px 8px 2px 42px; } .ws.low .ws-answers.long .ws-ans{ min-height:48px; font-size:15px; line-height:1.15; }
+.ws.low .ws-ans{ min-height:48px; padding:2px 8px 2px 42px; } .ws.low .ws-answers.long .ws-ans{ min-height:48px; font-size:15px; line-height:1.15; }
 .ws.low .ws-answers.pics .ws-ans svg{ max-height:52px; }
 .ws.low .ws-check{ min-width:104px; padding:0 14px; } .ws.low .ws-feed{ font-size:16px; }
 .ws.keys .ws-foot,.ws.keys .ws-pic{ display:none; }
 
-@media (max-width:480px){ .ws.tall .ws-ans{ min-height:52px; font-size:24px; } .ws.tall .ws-answers.long .ws-ans{ min-height:52px; padding:3px 6px 3px 34px; font-size:15px; line-height:1.2; }
-  .ws.tall .ws-ans > i{ left:4px; width:26px; height:26px; margin-top:-13px; line-height:26px; } .ws.tall .ws-check{ min-height:48px; padding:0; } .ws.tall .ws-eq,.ws.tall .ws-eq .big{ font-size:28px; } .ws.tall .ws-head{ min-height:52px; } }
+@media (max-width:480px){ .ws.tall .ws-ans{ min-height:52px; } .ws.tall .ws-answers.long .ws-ans{ min-height:52px; padding:3px 6px 3px 34px; font-size:15px; line-height:1.2; }
+  .ws.tall .ws-ans > i{ left:4px; width:26px; height:26px; margin-top:-13px; line-height:26px; } .ws.tall .ws-check{ min-height:48px; padding:0; } .ws.tall .ws-head{ min-height:52px; } }
 
 body.a11y-large .ws-tool,body.a11y-xlarge .ws-tool{ font-size:15px; }
-body.a11y-large .ws:not(.low) .ws-ans{ font-size:32px; } body.a11y-xlarge .ws:not(.low) .ws-ans{ font-size:36px; }
-body.a11y-large .ws:not(.low) .ws-answers.long .ws-ans,body.a11y-xlarge .ws:not(.low) .ws-answers.long .ws-ans{ font-size:23px; }
+body.a11y-large .ws{ --lp:1.18; } body.a11y-xlarge .ws{ --lp:1.34; }
+/* one switch: the ring stays inside what scrolls; a chart on a low screen has its buttons at the side, so that all its rows fit */
+.ws .ws-tool.scan-focus,.ws .ws-rail.scan-focus,.ws .ws-pad button.scan-focus{ outline-offset:-5px !important; box-shadow:0 0 0 3px var(--ink) !important; transform:none; }
+body.ws-low .mt-panel{ flex-direction:row; padding:4px; } body.ws-low .mt-title,body.ws-low .mt-chip,body.ws-low .mt-btn:not(.mt-close){ display:none; } body.ws-low .mt-head{ align-items:flex-start; }
+body.ws-low .mt-body{ height:100%; } body.ws-low .mt-grid,body.ws-low .hc-grid{ box-sizing:border-box; height:100%; grid-auto-rows:minmax(0,1fr); gap:1px; } body.ws-low .mt-cell,body.ws-low .hc-cell{ min-height:0; padding:0; border-width:1px; font-size:11px; }
 @media (prefers-reduced-motion:no-preference){ .ws-ans{ transition:transform .1s; } }

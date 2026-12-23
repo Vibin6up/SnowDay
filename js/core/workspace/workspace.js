@@ -10,6 +10,7 @@
      { t:"ink", col, pts:[[x,y]] }   { t:"text", x, y, text, col }   { t:"grid", x, y, op, w, cells:{ "r,c": char }, out:{ "r,c": 1 } } */
 (function (SD) {
   "use strict";
+  if (SD.Workspace) return;                       // fetched twice after a slow start
   const $ = (id) => document.getElementById(id), A = SD.A, Q = SD.Q;
   const INKS = [["Blue", "#1d2b4f"], ["Red", "#c22a3a"], ["Green", "#1f7a48"]];
   const LINE = 44, UNDOS = 200;
@@ -20,7 +21,7 @@
     type: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>', pen: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', erase: '<path d="M8 20l-5-5L14 4l7 7-9 9zM8 20h12M9 9l7 7"/>',
     click: '<path d="M6 3l12 9-6 1-3 6z"/>', undo: '<path d="M9 6L4 11l5 5M4 11h10a6 6 0 0 1 0 9h-2"/>', redo: '<path d="M15 6l5 5-5 5M20 11H10a6 6 0 0 0 0 9h2"/>',
     clear: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', grid: '<path d="M4 4h16v16H4zM4 12h16M12 4v16"/>', pad: '<path d="M6 6h.1M12 6h.1M18 6h.1M6 12h.1M12 12h.1M18 12h.1M6 18h.1M12 18h.1M18 18h.1" stroke-width="4"/>',
-    hear: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>', back: '<path d="M6 6l12 12M18 6L6 18"/>'
+    cross: '<path d="M4 12h16M7 6h10M7 18h10"/>', hear: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>', back: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
 
   /* ---------- State ---------- */
@@ -30,7 +31,9 @@
   let ink = 0, clickDraw = /CrOS/.test(navigator.userAgent), mouseSeen = false, penSeen = false, touching = matchMedia("(pointer:coarse)").matches;
   let typer = null;                               // { box, x, y, was } the text box being typed in; was = the item it came from
   let at = null;                                  // { g, r, c, back } the grid cell being typed in; g = index of the grid in W.items
-  let padOn = false, view = { w: 0, h: 0 };
+  let padOn = false, crossing = false, view = { w: 0, h: 0 };
+  /** A switch user picks from what lights up, so nothing here may wait for typing or drawing by hand. */
+  const scanning = () => { const C = SD.Access && SD.Access.current && SD.Access.current(); return !!(C && C.switchScan > 0); };
   const math = () => q.subject === "math" && !q.pics, words = () => !q.pics;
 
   /* ---------- Items and undo ---------- */
@@ -71,7 +74,7 @@
     const spot = freeSpot(s.w, s.h); g.x = spot[0]; g.y = spot[1];
     W.tool = "type"; add(g);
     goCell(W.items.length - 1, 1, op === "÷" ? 1 : 6);
-    if (touching) pad(true);
+    if (touching || scanning()) pad(true);
   }
   function goCell(g, r, c) {
     endTyping();
@@ -186,8 +189,8 @@
     typer = { box: b, x: Math.max(0, x), y: Math.max(0, y), was: it, i };
     b.inputMode = touching && math() ? "none" : "text";       // on a touch screen numbers come from the page's own pad
     b.oninput = () => { const p = b.selectionStart, v = nice(b.value); if (v !== b.value) { b.value = v; b.setSelectionRange(p, p); } sizeTyper(); };
-    ui.sheet.appendChild(b); draw(); sizeTyper(); b.focus({ preventScroll: true });
-    if (touching && math()) pad(true);
+    ui.sheet.appendChild(b); draw(); sizeTyper(); if (!scanning()) b.focus({ preventScroll: true });
+    if ((touching || scanning()) && math()) pad(true);
     reveal();
   }
   function sizeTyper() {
@@ -335,13 +338,13 @@
   const choose = (t) => () => { endTyping(); if (stroke) endStroke(); W.tool = t; at = null; if (padOn) pad(false); draw(); };
   function build() {
     root.innerHTML = `<header class="ws-head"><button type="button" class="ws-back">${svg(ICON.back)}<span>Back</span></button><b class="ws-count"></b>
-      <div class="ws-q"><h2 id="wsTitle"></h2><div class="ws-eq"></div></div><button type="button" class="ws-hear" aria-label="Read it to me">${svg(ICON.hear)}</button></header>
+      <div class="ws-q"><h2 id="wsTitle"></h2><div class="ws-eq"><div class="ws-eqin"></div></div></div><button type="button" class="ws-hear" aria-label="Read it to me">${svg(ICON.hear)}</button></header>
       <div class="ws-main"><div class="ws-rail" role="toolbar" aria-label="Tools"></div><div class="ws-area"><div class="ws-board"><div class="ws-sheet"><canvas aria-hidden="true"></canvas></div></div>
       <p class="ws-hint" aria-hidden="true"></p><div class="ws-scroll" hidden></div><div class="ws-menu" hidden><b>Pick a grid. Then type your numbers.</b></div></div>
-      <div class="ws-side"><div class="ws-pic" tabindex="0"></div><div class="ws-pad" role="group" aria-label="Number keys" hidden></div></div></div>
-      <footer class="ws-foot"><div class="ws-say"><div class="ws-feed"></div><button type="button" class="btn green ws-next" hidden></button></div><div class="ws-answers" role="group" aria-label="Your answer"></div><button type="button" class="btn green ws-check">Check ✓</button></footer>`;
+      <div class="ws-side"><div class="ws-pic" tabindex="0"><div class="ws-picin"></div><div class="ws-more" aria-hidden="true">▼ more</div></div><div class="ws-pad" role="group" aria-label="Number keys" hidden></div></div></div>
+      <footer class="ws-foot"><div class="ws-say"><div class="ws-feed"></div><button type="button" class="btn green ws-next" hidden></button></div><div class="ws-answers" role="group" aria-label="Your answer"></div><button type="button" class="ws-tap" aria-label="Tap to hear the question" hidden>${svg(ICON.hear)}</button><button type="button" class="btn green ws-check">Check ✓</button></footer>`;
     ui = { tools: {}, grid: null, cw: 0, ch: 0, dpr: 1 };
-    ["head", "back", "count", "q", "eq", "hear", "main", "rail", "area", "board", "sheet", "hint", "scroll", "menu", "pic", "pad", "foot", "say", "feed", "next", "answers", "check"].forEach((n) => { ui[n] = root.querySelector(".ws-" + n); });
+    ["head", "back", "count", "q", "eq", "hear", "main", "rail", "area", "board", "sheet", "hint", "scroll", "menu", "pic", "picin", "more", "eqin", "tap", "pad", "foot", "say", "feed", "next", "answers", "check"].forEach((n) => { ui[n] = root.querySelector(".ws-" + n); });
     ui.title = $("wsTitle"); ui.canvas = root.querySelector("canvas"); ui.ctx = ui.canvas.getContext("2d");
     tool("type", "Type", 0, () => { endTyping(); W.tool = "type"; typeFree(); });
     tool("pen", "Pen", 0, choose("pen"));
@@ -349,6 +352,7 @@
     tool("click", "Click pen", 0, () => { clickDraw = !clickDraw; if (stroke) endStroke(); W.tool = "pen"; endTyping(); sync(); });
     tool("erase", "Eraser", 0, choose("erase"));
     tool("grid", "Grid", 0, () => { ui.menu.hidden = false; ui.menu.querySelector("button").focus({ preventScroll: true }); });
+    tool("cross", "Cross out", 0, () => { crossing = !crossing; sync(); });
     tool("undo", "Undo", 0, () => step(W.old, W.undone));
     tool("redo", "Redo", 0, () => step(W.undone, W.old));
     tool("clear", "Clear", 0, () => { endTyping(true); at = null; if (W.items.length) set([]); });
@@ -357,6 +361,7 @@
     ["+", "−", "×", "÷"].forEach((op) => { const b = el("button", "ws-op", op); b.type = "button"; b.setAttribute("aria-label", { "+": "Add", "−": "Take away", "×": "Multiply", "÷": "Divide" }[op]); b.onclick = () => { A.sfx.tap(); ui.menu.hidden = true; newGrid(op); }; ui.menu.appendChild(b); });
     [["▲", 0, -1, "up"], ["▼", 0, 1, "down"], ["◀", -1, 0, "left"], ["▶", 1, 0, "right"]].forEach(([t, x, y, n]) => { const b = el("button", x ? "x" : "y", t); b.type = "button"; b.setAttribute("aria-label", "Move the board " + n); b.onclick = () => ui.board.scrollBy(x * 160, y * 160); ui.scroll.appendChild(b); });
     PAD.forEach(([k, t, n]) => { const b = el("button", k === "done" ? "go" : /^\d$/.test(k) ? "n" : ""); b.type = "button"; b.textContent = t || k; b.dataset.k = k; if (n) b.setAttribute("aria-label", n); b.onpointerdown = (e) => e.preventDefault(); b.onclick = () => padKey(k); ui.pad.appendChild(b); });
+    const back = el("button", "ws-toans", "▲ Answers"); back.type = "button"; back.onpointerdown = (e) => e.preventDefault(); back.onclick = () => padKey("done"); ui.pad.prepend(back);
     // the last thing used decides whether the page's own number keys come up (a touch Chromebook has both)
     root.addEventListener("pointerdown", (e) => { touching = e.pointerType !== "mouse"; }, true);
     ui.back.onclick = () => { A.sfx.tap(); o.close(); };
@@ -364,8 +369,10 @@
       A.unlock();
       if (o.mode === "card") ($("qCard").querySelector(".q-tap") || $("qHear")).click(); else A.say(Q.speechParts(q, true), true);
     };
+    ui.tap.onclick = () => ui.hear.click();
     ui.check.onclick = check; ui.next.onclick = () => $("qNext").click();
-    ui.pic.onclick = () => { if (ui.pic.classList.contains("small") || ui.pic.classList.contains("big")) { ui.pic.classList.toggle("big"); ui.pic.classList.toggle("small"); layout(); } };
+    const more = () => { ui.more.hidden = ui.pic.scrollHeight - ui.pic.scrollTop - ui.pic.clientHeight < 14; };
+    ui.moreNow = more; ui.pic.addEventListener("scroll", more); ui.more.onclick = () => ui.pic.scrollBy(0, ui.pic.clientHeight * 0.7);
     ui.board.addEventListener("pointerdown", onDown); ui.board.addEventListener("pointermove", onMove);
     ["pointerup", "pointercancel"].forEach((t) => ui.board.addEventListener(t, onUp));
     ui.board.addEventListener("focusin", (e) => { if (e.target.classList.contains("ws-grid") && !(at && at.g === +e.target.dataset.i)) { ui.grid = null; } });
@@ -383,9 +390,9 @@
     const body = q.body || "", text = plain(body), pic = /<(svg|img|table)/i.test(body), same = !pic && (!text || bare(q.title).includes(bare(text)));
     ui.title.textContent = q.title; ui.count.textContent = o.mode === "card" ? $("qCount").textContent : ""; ui.count.hidden = !ui.count.textContent;
     const inHead = !same && !pic && text.length <= 40;
-    ui.eq.innerHTML = inHead ? body : ""; ui.eq.hidden = !inHead;
-    ui.pic.innerHTML = !same && !inHead ? body : ""; ui.pic.hidden = same || inHead;
-    ui.pic.className = "ws-pic " + (pic && text.length < 80 ? (q.pics ? "big" : "small") : "read");
+    ui.eqin.innerHTML = inHead ? body : ""; ui.eq.hidden = !inHead;
+    ui.picin.innerHTML = !same && !inHead ? body : ""; ui.pic.hidden = same || inHead;
+    ui.pic.className = "ws-pic " + (pic && text.length < 80 ? "small" : "read");
     ui.pic.setAttribute("aria-label", pic ? "Picture for the question" : "Text for the question");
     ui.answers.innerHTML = "";
     const longest = Math.max.apply(null, o.list.map((a) => (a.html ? 0 : String(a.text).length)));
@@ -394,17 +401,24 @@
       const b = el("button", "ws-ans", `<i aria-hidden="true">${LETTERS[i] || i + 1}</i>`), t = el("span"); b.type = "button";
       if (a.html) t.innerHTML = a.html; else t.textContent = a.text;
       b.appendChild(t); b.setAttribute("aria-label", `Choice ${i + 1}: ${Q.choiceSay(a)}`);
-      let hold = 0, held = false;
-      const cross = () => { W.crossed = W.crossed.includes(i) ? W.crossed.filter((x) => x !== i) : W.crossed.concat(i); if (W.sel === i) W.sel = -1; sync(); };
-      b.onpointerdown = () => { held = false; clearTimeout(hold); hold = setTimeout(() => { held = true; cross(); }, 550); };
-      b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(hold);
-      b.oncontextmenu = (e) => { e.preventDefault(); if (!held) { clearTimeout(hold); held = true; cross(); } };
-      b.onclick = () => {
-        if (held) { held = false; return; }
+      // crossing out is its own tool (or a right click, or Delete): a slow press by a small child still chooses
+      const cross = () => {
+        const yes = !W.crossed.includes(i); crossing = false;
+        W.crossed = yes ? W.crossed.concat(i) : W.crossed.filter((x) => x !== i); if (W.sel === i) W.sel = -1; sync();
+        if (SD.Access && SD.Access.announce) SD.Access.announce(`Choice ${i + 1} ${yes ? "crossed out" : "not crossed out any more"}.`);
+      };
+      let from = null, done = -1e9;             // browsers send no click after a long touch, so a touch counts when it lifts
+      b.onpointerdown = (e) => { from = e.pointerType === "mouse" ? null : [e.clientX, e.clientY]; };
+      b.onpointercancel = () => { from = null; };
+      b.onpointerup = (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 24 && !b.disabled) { done = performance.now(); choose(); } from = null; };
+      b.oncontextmenu = (e) => { e.preventDefault(); if (!touching) cross(); };
+      b.onclick = () => { if (performance.now() - done > 700) choose(); };
+      const choose = () => {
+        if (crossing) { A.sfx.tap(); cross(); return; }
         W.sel = W.sel === i ? -1 : i; W.crossed = W.crossed.filter((x) => x !== i); A.unlock(); A.sfx.tap(); sync();
         if (q.pics && W.sel === i && o.mode === "card" && a.wrap) { const s = a.wrap.querySelector(".ans-say"); if (s) s.click(); }      // a child who cannot read yet hears the pick
       };
-      b._cross = cross; ui.answers.appendChild(b); return b;
+      b._cross = cross; b._say = b.getAttribute("aria-label"); ui.answers.appendChild(b); return b;
     });
   }
   /** Can an answer be given now? The card has its own waits (just opened, hurried, must be heard first): they hold here too. */
@@ -421,7 +435,7 @@
   function sync() {
     if (!o) return;
     const T = ui.tools, on = (id, yes) => T[id].setAttribute("aria-pressed", String(!!yes));
-    on("type", W.tool === "type"); on("pen", W.tool === "pen"); on("erase", W.tool === "erase"); on("click", clickDraw); on("pad", padOn);
+    on("type", W.tool === "type"); on("pen", W.tool === "pen"); on("erase", W.tool === "erase"); on("click", clickDraw); on("pad", padOn); on("cross", crossing);
     T.type.hidden = !words(); T.grid.hidden = T.pad.hidden = !math(); T.click.hidden = !mouseSeen && matchMedia("(pointer:coarse)").matches;
     T.undo.disabled = !W.old.length && !(typer && typer.box.value); T.redo.disabled = !W.undone.length; T.clear.disabled = !W.items.length && !typer;
     T.ink.querySelector("i").style.background = INKS[ink][1]; T.ink.querySelector("span").textContent = INKS[ink][0]; T.ink.setAttribute("aria-label", `Color: ${INKS[ink][0]}. Press for the next color.`);
@@ -437,30 +451,113 @@
       ["right", "wrong", "reveal", "reading"].forEach((n) => b.classList.toggle(n, !!c && c.contains(n)));
       b.disabled = over || !!c && c.contains("wrong") || !card && !o.pick;
       if (b.disabled && W.sel === i) W.sel = -1;
-      b.setAttribute("aria-pressed", String(W.sel === i)); b.classList.toggle("no", W.crossed.includes(i));
+      b.setAttribute("aria-pressed", String(W.sel === i)); b.classList.toggle("no", W.crossed.includes(i)); b.setAttribute("aria-label", b._say + (W.crossed.includes(i) ? ", crossed out" : ""));
     });
     ui.check.hidden = over || !card && !o.pick; ui.check.disabled = W.sel < 0 || !go;
     const feed = card ? $("qFeed") : null, said = feed && feed.textContent.trim() ? feed.innerHTML : !card && !o.pick ? "Pick your answer in the game." : "", nx = $("qNext"), more = card && !nx.hidden;
     if (ui.feed._h !== said) { ui.feed._h = said; ui.feed.innerHTML = said; }
-    ui.feed.className = "ws-feed " + (feed ? feed.className.replace("feedback", "") : "");
+    ui.feed.className = "ws-feed " + (feed ? feed.className : "");
+    ui.tap.hidden = !(card && $("qCard").classList.contains("need-tap"));
     if (more) { ui.next.textContent = nx.firstChild ? nx.firstChild.textContent : "Next"; ui.next.classList.toggle("wait", nx.classList.contains("wait") || nx.getAttribute("aria-disabled") === "true"); }
     const first = more && ui.next.hidden; ui.next.hidden = !more; ui.say.hidden = !said && !more;
     if (more && !(document.activeElement && root.contains(document.activeElement) && document.activeElement !== root) || first) ui.next.focus({ preventScroll: true });
     if (over && padOn) padOn = false;
+    rescan();
     const sig = [ui.say.hidden, said.length, padOn].join();
     if (sig !== ui.sig) { ui.sig = sig; cancelAnimationFrame(syncing); syncing = requestAnimationFrame(() => { if (o) layout(); }); }
   }
 
+  /* ---------- One switch ----------
+     The scanner of access.js lights up one thing after another. Here it goes: the answers, Check, hear it, Back, then "Tools"
+     and "Number keys" as one stop each; a press on those goes through what is in them, and the answers are the way out. After
+     a pick it starts at Check. Drawing needs a hand and is left out. The card under this page starts its own scan now and then
+     (the answers open, a second try): that one is taken over at once. */
+  let part = "", scanOn = "", mine = false, count = 0;
+  function stops() {
+    const live = (l) => l.filter((x) => x && !x.disabled && !x.hidden && x.getClientRects().length);
+    if (!ui.next.hidden) return [ui.next];
+    if (!ui.menu.hidden) return live(Array.from(ui.menu.querySelectorAll("button")));
+    if (part === "pad" && padOn) return live(Array.from(ui.pad.querySelectorAll("button")));
+    if (part === "tools") return live(["grid", "type", "pad", "undo", "redo", "clear", "hundreds", "mult", "cross"].filter((id) => id !== "type" || math()).map((id) => ui.tools[id])).concat(live([ui.answers]));
+    const list = live(crossing ? ui.buttons : ui.buttons.concat(ui.tap, ui.check, ui.hear, ui.back, ui.rail, ui.pad));
+    if (W.sel >= 0 && !ui.check.disabled) { const i = list.indexOf(ui.check); return list.slice(i).concat(list.slice(0, i)); }
+    return list;
+  }
+  function press(x) {
+    mine = false; scanOn = "";
+    if (x === ui.rail) part = "tools"; else if (x === ui.pad) part = "pad"; else if (x === ui.answers) part = "";
+    else {
+      const menu = !ui.menu.hidden; x.click();
+      if (!o) return;
+      part = (menu || part === "tools") && padOn ? "pad" : part === "pad" && !padOn || part === "tools" && crossing ? "" : part;
+    }
+    rescan();
+  }
+  function rescan() {
+    if (!o || !scanning()) return;
+    const list = stops(), sig = part + list.map((x) => x._n || (x._n = ++count)).join(), lost = !root.querySelector(".scan-focus");
+    if (sig === scanOn && mine && SD.Access.isScanning() && !lost) return;
+    scanOn = sig; mine = true; SD.Access.startScan(list, press);
+  }
+  function endScan() {
+    part = ""; scanOn = ""; if (!scanning()) return;
+    if (mine) SD.Access.stopScan(); mine = false;
+    if (!o || o.mode !== "card" || !SD.Q.isOpen()) return;
+    // back on the card: go on there, as the card itself does it
+    const nx = $("qNext"), list = nx.hidden ? o.list.map((a) => a.el) : [nx];
+    if (o.list.some((a) => a.el && a.el.classList.contains("right"))) return;
+    setTimeout(() => { if (!o && SD.Q.isOpen() && !SD.Access.isScanning() && list.some((x) => x.getClientRects().length && !x.disabled)) SD.Access.startScan(list, (x) => { if (x && !x.disabled) x.click(); }); });
+  }
+
   /* ---------- Sizes ---------- */
   let dockNow = null;
+  const print = () => parseFloat(getComputedStyle(root).getPropertyValue("--lp")) || 1;      // the child's print size
   function fitTitle() {
-    let px = root.classList.contains("low") ? 22 : window.innerWidth < 480 ? 22 : 30; const most = root.classList.contains("low") ? 1.35 : root.classList.contains("tall") ? 3.9 : 2.7;
-    do { ui.title.style.fontSize = px + "px"; } while (ui.title.scrollHeight > px * 1.25 * most && --px > 16);
+    const low = root.classList.contains("low"), tall = root.classList.contains("tall"), w = window.innerWidth;
+    let px = Math.round((low || w < 480 ? 22 : Math.max(26, Math.min(36, w * 0.022))) * print());
+    const most = low ? 1.35 : tall ? 3.9 : 2.7, room = low ? 60 : 1e9;
+    const over = () => ui.title.scrollHeight > Math.min(px * 1.25 * most, room) || ui.title.scrollWidth > ui.title.clientWidth + 1;
+    do { ui.title.style.fontSize = px + "px"; } while (over() && --px > 16);
+    // an equation stays on one line and in one piece; it only breaks when it would get too small to read
+    if (ui.eq.hidden) return;
+    ui.eqin.classList.remove("wrap"); let z = low ? 1 : print();
+    do { ui.eqin.style.zoom = z; } while (ui.eqin.scrollWidth * (ui.eqin.offsetWidth ? ui.eqin.getBoundingClientRect().width / ui.eqin.offsetWidth : 1) > ui.eq.clientWidth + 1 && (z -= 0.05) > 0.55);
+    if (z <= 0.55) { ui.eqin.classList.add("wrap"); ui.eqin.style.zoom = 0.7; }
   }
-  function fitPic() {
-    const kid = ui.pic.firstElementChild; if (ui.pic.hidden || !kid) return;
-    const read = ui.pic.classList.contains("read");
-    for (let z = read ? 1.15 : 1.8; z >= (read ? 0.9 : 0.35); z -= 0.05) { kid.style.zoom = z; if (ui.pic.scrollHeight <= ui.pic.clientHeight + 1 && ui.pic.scrollWidth <= ui.pic.clientWidth + 1) return; }
+  /** Short answers as big as their buttons allow, one size for all. */
+  function fitChoices() {
+    const spans = ui.buttons.map((b) => b.lastElementChild); if (ui.answers.classList.contains("long") || ui.answers.classList.contains("pics")) return;
+    const low = root.classList.contains("low"); let px = Math.round((low ? 22 : Math.max(24, Math.min(40, window.innerWidth * 0.028))) * (low ? 1 : print()));
+    const wide = () => spans.some((x) => x.scrollWidth > x.clientWidth + 1);
+    ui.answers.classList.remove("wrap"); do { ui.answers.style.fontSize = px + "px"; } while (wide() && --px > 17);
+    ui.answers.classList.toggle("wrap", wide());
+  }
+  /* The picture is as big as on the question card, where the window allows it: a long number line lies above the work, anything
+     else stands beside it, whichever keeps it bigger. */
+  let zoomFor = "", want = 1;
+  function fitPic(low, tall) {
+    root.classList.remove("pictop"); ui.pic.style.cssText = ""; ui.picin.style.zoom = "";
+    if (ui.pic.hidden) return;
+    if (ui.pic.classList.contains("read")) {
+      for (let z = 1.15; z >= 0.9; z -= 0.05) { ui.picin.style.zoom = z; if (ui.pic.scrollHeight <= ui.pic.clientHeight + 1) break; }
+      ui.moreNow(); return;
+    }
+    ui.more.hidden = true;
+    const own = ui.picin.querySelector("svg,img,table"), key = window.innerWidth + "x" + window.innerHeight;
+    if (own && zoomFor !== key) {
+      zoomFor = key; const twin = o.mode === "card" && $("qBody").querySelector("svg,img,table"), r = twin && twin.getBoundingClientRect(), m = own.getBoundingClientRect();
+      want = (r && r.width && m.width ? r.width / m.width : 1) * (q.pics ? 1.5 : 1);       // things to count may be bigger still
+    }
+    let extra = 14;                                                   // names beside a drawing reach past its frame
+    if (own) { const m = own.getBoundingClientRect(); own.querySelectorAll("text").forEach((t) => { const b = t.getBoundingClientRect(); extra = Math.max(extra, m.left - b.left + 8, b.right - m.right + 8); }); }
+    const n = ui.picin.getBoundingClientRect(), M = ui.main.getBoundingClientRect(), padW = padOn && !tall ? ui.pad.offsetWidth + 8 : 0, padH = padOn && !tall ? ui.pad.offsetHeight + 8 : 0;
+    const rail = tall ? 0 : ui.rail.offsetWidth + 8, frame = 22, across = M.width - rail, chart = dockNow ? 0.4 : 0.5;
+    const z = (w, h) => Math.max(0.1, Math.min(want, (w - frame) / (n.width + 2 * extra), (h - frame) / n.height));
+    const top = z(across - padW, tall ? Math.max(M.height * 0.3, Math.min(M.height * 0.45, M.height - 240)) : M.height * (low ? 0.45 : 0.42)), side = tall ? 0 : z(Math.max(padW - 8, across * chart), M.height - padH);
+    const topRoom = (across - padW) * (M.height - n.height * top - frame), sideRoom = (across - Math.max(padW, n.width * side + 2 * extra * side + frame + 8)) * M.height;
+    const up = tall || top > side * 1.04 || top >= side * 0.96 && topRoom > sideRoom, Z = up ? top : side;
+    root.classList.toggle("pictop", up && !tall); ui.picin.style.zoom = Z;
+    ui.pic.style.cssText = up ? `height:${Math.ceil(n.height * Z + frame)}px` : `width:${Math.ceil(Math.max(padW - 8, (n.width + 2 * extra) * Z + frame))}px`;
   }
   /** Everything that depends on the size of the window. dock = the open helper chart (math_tools.js), null = none. */
   function layout(dock) {
@@ -471,15 +568,19 @@
     const tall = w < 700 || h > w * 1.05;
     root.classList.toggle("tall", tall && !(w > h)); root.classList.toggle("low", h < 480 && w > h); root.classList.toggle("keys", keys);
     root.classList.toggle("over", !!($("remediationModal") && !$("remediationModal").hidden));
-    ui.pad.hidden = !padOn; root.classList.toggle("padding-on", padOn);
-    fitTitle();
+    const low = root.classList.contains("low"), up = root.classList.contains("tall");
+    document.body.classList.toggle("ws-low", low);
+    ui.pad.hidden = !padOn; root.classList.toggle("padding-on", padOn); root.classList.remove("nofoot");
+    fitTitle(); fitChoices();
     ui.area.style.marginRight = "";
+    fitPic(low, up);
+    // upright, the answers stay up beside the number keys as long as there is room to work; else a button leads back to them
+    if (padOn && up && (ui.area.clientHeight < 200 || ui.main.scrollHeight > ui.main.clientHeight + 1)) { root.classList.add("nofoot"); fitPic(low, up); }
     if (dockNow) {
-      const m = ui.area.getBoundingClientRect(), beside = m.width >= 640, dw = beside ? Math.min(dockNow.kind === "mult" ? 470 : 400, m.width * 0.46) : m.width;
+      const m = ui.area.getBoundingClientRect(), beside = m.width >= 640, dw = beside ? Math.min(dockNow.kind === "mult" ? 470 : 400, m.width * (low ? 0.55 : 0.46)) : m.width;
       if (beside) ui.area.style.marginRight = dw + 8 + "px";
       dockNow.place({ x: m.right - dw, y: m.top, w: dw, h: m.height });
     }
-    fitPic();
     view = { w: ui.board.clientWidth, h: ui.board.clientHeight };
     // the sheet is as big as the window on it, or as the work when that reaches further (a turned tablet, a long division)
     let sw = view.w, sh = view.h;
@@ -508,16 +609,18 @@
     q = question; o = opts; root = board;
     if (!ui) build();
     if (fresh) kept.set(q, { items: [], old: [], undone: [], sel: -1, crossed: [], tool: q.pics || touching ? "pen" : "type", from: Q.shownMs() + (o.mode === "world" ? Q.rushWait() * 1000 : 0) });
-    W = kept.get(q); at = null; typer = null; stroke = null; padOn = false; latched = false; ui.sig = ""; ui.menu.hidden = true; fingers.clear(); dockNow = null;
+    W = kept.get(q); at = null; typer = null; stroke = null; padOn = false; crossing = false; latched = false; part = scanOn = ""; mine = false; ui.sig = ""; zoomFor = ""; ui.menu.hidden = true; fingers.clear(); dockNow = null;
     fillQuestion(); draw(); ui.board.scrollTo(0, 0);
     const wait = W.from - Q.shownMs(); if (wait > 0) setTimeout(sync, wait + 20);
     root.focus({ preventScroll: true });
   };
-  Workspace.hide = function () { if (stroke) endStroke(); endTyping(); o = null; ui.pic.innerHTML = ui.eq.innerHTML = ui.answers.innerHTML = ""; };
+  Workspace.hide = function () { if (stroke) endStroke(); endTyping(); endScan(); o = null; document.body.classList.remove("ws-low"); ui.picin.innerHTML = ui.eqin.innerHTML = ui.answers.innerHTML = ""; };
   Workspace.layout = (dock) => layout(dock || null);
   /** Every key while the page is open. What is not used here keeps its normal meaning (Enter on a button, typing in the box). */
   Workspace.key = function (e) {
     if (e.isComposing) return;
+    const k0 = e.key;
+    if (scanning() && (k0 === " " || k0 === "Enter")) { e.preventDefault(); const x = root.querySelector(".scan-focus"); if (x && !e.repeat) { SD.Access.stopScan(); press(x); } else rescan(); return; }
     const k = e.key, f = document.activeElement, btn = f && f.closest && f.closest("button"), used = () => e.preventDefault();
     if (e.ctrlKey || e.metaKey) { if (/z/i.test(k) && !e.shiftKey) { used(); step(W.old, W.undone); } else if (/[zy]/i.test(k)) { used(); step(W.undone, W.old); } return; }
     if (k === "Escape") {
