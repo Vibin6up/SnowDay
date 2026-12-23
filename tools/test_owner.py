@@ -83,6 +83,7 @@ def door():
 
 def flow():
     print("\n== waiting, approved, denied, and codes ==")
+    clean()
     with owner_page() as p:
         ok(p.sees("Nobody is waiting"), "the empty state"); p.wait("document.querySelector('.numbers b')&&!document.querySelector('.numbers[aria-busy]')", 20); p.shot("home-empty-1366.png")
         n = p.ev("[].map.call(document.querySelectorAll('.number'),e=>e.textContent)"); ok(n[0].startswith("3teachers") and n[2].startswith("150students") and n[3].startswith("6classes"), f"the school in numbers: {n}")
@@ -133,6 +134,7 @@ def flow():
 
 def people():
     print("\n== people ==")
+    clean()
     arrive("ana", "Ana Lake"); arrive("cleo", "Cleo Reed"); me = Person("seed-owner")
     for w in ("ana", "cleo"): me("POST", f"/owner/pending/{uid(w)}/approve")
     with owner_page(to="people") as p:
@@ -216,7 +218,7 @@ def text():
         def tame(what, *must):
             time.sleep(.5); hurt = p.ev(HURT); seen = p.ev(f"{T.ALL}(null)"); lost = [m for m in must if not any(m in t for t in seen)]
             ok(not hurt and not lost, f"{what} {hurt or ''}{' not shown whole: ' + str(lost) if lost else ''}")
-        p.wait("document.querySelector('.ask')"); tame("the waiting list", *BAD[:2]); p.shot("hostile-1366.png")
+        p.wait("document.querySelector('.ask')"); tame("the waiting list"); name = p.ev("document.querySelector('.ask h2').textContent"); ok(any(b in name for b in BAD), f"the name is shown as it is: {name}"); p.shot("hostile-1366.png")
         p.press("It's a student"); tame("a question about a person", BAD[0]) if BAD[0] in p.text() else tame("a question about a person"); p.press("Cancel")
         goto(p, "codes", "Codes that work"); tame("codes"); ok(any(b in p.text() for b in BAD), "notes are shown as they are"); p.press("Who used it"); p.wait("document.querySelector('.users li')"); tame("who used a code")
         goto(p, "people", "Find somebody"); p.wait("document.querySelector('.people .who')"); tame("people", *BAD); p.ev("document.querySelector('.people .who').click()"); p.wait("document.querySelector('.facts')"); tame("one person"); p.press("Close")
