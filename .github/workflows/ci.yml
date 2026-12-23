@@ -304,6 +304,8 @@ jobs:
         run: python3 server/tests/gate/restore_check.py
       - name: Every command of the runbook works as written
         run: python3 server/tests/gate/runbook_check.py
+      - name: Every command of the release guide, for the practice site and the real one
+        run: python3 server/tests/gate/setup_check.py
       - name: Stop it
         if: ${{ always() }}
         run: python3 server/dev.py down || true

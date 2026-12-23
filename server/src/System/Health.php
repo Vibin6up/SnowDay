@@ -10,6 +10,9 @@ final class Health
 {
     private const CRON_LATE_S = 26 * 3600;
 
+    /** A site that was set up less than a night ago is well although no job has run: "new". After that it is "never", and red. */
+    private const NEW_S = 26 * 3600;
+
     /** Each writes "cron.<job>" = unix seconds when it ended well: bin/nightly.php and bin/backup.sh. Both are wanted. */
     private const JOBS = ['nightly', 'backup'];
 
@@ -27,6 +30,8 @@ final class Health
             error_log('Snow Day health: database error ' . $e->getCode());
             return Response::json(['ok' => false, 'db' => false, 'migration' => null, 'cron_age_s' => null, 'jobs' => null], 503);
         }
+        $since = self::value($db, 'SELECT TIMESTAMPDIFF(SECOND, MIN(applied_at), UTC_TIMESTAMP()) AS x FROM schema_migrations');
+        $new = $since !== null && $since >= 0 && $since <= self::NEW_S;
         $ages = [];
         $stopped = self::value($db, "SELECT 1 AS x FROM app_kv WHERE k = 'nightly.stopped'") !== null;      // it did not believe the clock, or a restore is open
         foreach ($jobs as $job => $at) {
@@ -34,13 +39,13 @@ final class Health
             $ages[$job] = $age === null ? null : max(0, $age);
             $jobs[$job] = match (true) {
                 $stopped && $job === 'nightly' => 'stopped',
-                $age === null => 'never',
+                $age === null => $new && $call->app->config->env !== 'local' ? 'new' : 'never',
                 $age > self::CRON_LATE_S || $age < -3600 => 'late',        // a time in the future is no proof either
                 default => 'ok',
             };
         }
-        // Nobody sets up a nightly job on a developer's computer. Anywhere else one that never ran is a fault, from the first minute.
-        $fine = $call->app->config->env === 'local' ? ['ok', 'never'] : ['ok'];
+        // Nobody sets up a nightly job on a developer's computer. Anywhere else one that never ran is a fault after the first night.
+        $fine = $call->app->config->env === 'local' ? ['ok', 'never'] : ['ok', 'new'];
         $ok = !array_diff($jobs, $fine);
         return Response::json(['ok' => $ok, 'db' => true, 'migration' => $migration, 'cron_age_s' => in_array(null, $ages, true) ? null : max($ages), 'jobs' => $jobs], $ok ? 200 : 503);
     }

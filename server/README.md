@@ -42,8 +42,8 @@ On the host every release has two folders of its own (`docs/RELEASE.md`; made by
 
 One line in `<web folder>/.htaccess` names the live version. The release's own `api/index.php` looks only for the
 `snowday-app-<version>` it was made with, so game and server always change together. A new file in `server/` is shipped by
-itself; `tools/test_release.py` proves that every file the code opens is in the release. (A plain `npm run build` copy, the
-emergency way, still looks for a folder called `snowday-app`.)
+itself; `tools/test_release.py` proves that every file the code opens is in the release. (A plain `npm run build` copy still
+looks for a folder called `snowday-app`; it is not for the host.)
 
 **Scheduled jobs** on the host never name a version. `snowday-run.php`, in the app folder, runs a file of the live
 release's `bin/`: `php <app folder>/snowday-run.php <web folder> clean_waiting`. Options go behind the name of the job.
@@ -77,15 +77,18 @@ also beside a class check, needs a written sentence (`ownCheck`) that says how t
 - Tests: `SNOWDAY_DEV_NAME=<name> php server/tests/run.php`, after `up` and `seed`.
 - **The safety gate** is `tests/gate/`. A new call, or a new name in a reply, is red until it has its row: [tests/gate/expect/README.md](tests/gate/expect/README.md).
   A new table is red until `bin/data/map.php` says what it holds. Two longer checks need a second database and are not in `run.php`: `tests/gate/restore_check.py`
-  and `tests/gate/runbook_check.py`. After changing the gate itself: `tests/gate/plant_faults.py`. What the owner does with the scripts: [RUNBOOK.md](RUNBOOK.md).
+  and `tests/gate/runbook_check.py`. A third, `tests/gate/setup_check.py`, types every command of `docs/RELEASE.md` for two sites in one make-believe account. After changing the gate itself: `tests/gate/plant_faults.py`. What the owner does with the scripts: [RUNBOOK.md](RUNBOOK.md).
 - Dashboard headers: `Core/Headers.php`. The local server sends them; for the host, `tools/make_web.py` writes
   `teach/.htaccess` with `php server/bin/teach_htaccess.php`.
 
 ## Rules
 - **Private config.** `config.example.php` shows the shape with fake values. The real file is
   `snowday-private/config.php` on the host: in the app folder, beside the `snowday-app-<version>` folders, and never inside
-  `public_html`. The API looks there first, then in `~/snowday-private/`. `migrate.php` and `guards.php` look only in
-  `~/snowday-private/` or where `SNOWDAY_CONFIG` says; `snowday-run.php` sets that for them.
+  `public_html`. A release (a server folder with a `release.json`) looks nowhere else.
+  `switch.sh setup` makes it, `bin/check_setup.php` says what is still blank.
+- **Two sites in one account.** `bin/common.php` says how a practice release, the real site's config and a database are kept
+  apart: the kind of the release must fit `env`, and the database carries the address of its site (`site.name` in `app_kv`,
+  written by the first `migrate`). A new script gets both checks by opening the database with `sd_open()`.
   Locally `dev.py` writes one with random passwords outside the project. The tools refuse a config inside `server/`
   itself or anywhere in a git checkout, because this repository is public. Test: `php server/tests/config_guard_test.php`.
 - **`origins`** in the private config lists the site's own address; staging and production do not start without it. No

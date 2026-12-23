@@ -43,7 +43,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 "$php" "$here/data/db_login.php" "$work/login.cnf" > "$work/where"
-{ read -r private; read -r name; read -r env; } < "$work/where"
+{ read -r private; read -r name; read -r env; read -r site || true; } < "$work/where"
 marker="$private/RESTORE-NOT-FINISHED"
 sql() { "$client" --defaults-extra-file="$work/login.cnf" --default-character-set=utf8mb4 "$@"; }
 
@@ -127,7 +127,7 @@ fi
 # The list of what was deleted. A backup of another site comes with that site's list, one folder up from it.
 lists=()
 for list in "$private/deletions.log" "$(dirname "$(dirname "$file")")/deletions.log"; do
-  if [ -s "$list" ] && [ "${lists[0]:-}" != "$list" ]; then lists+=("$list"); fi
+  if [ -s "$list" ] && { [ "${#lists[@]}" = 0 ] || ! [ "${lists[0]}" -ef "$list" ]; }; then lists+=("$list"); fi
 done
 if [ "${#lists[@]}" = 0 ]; then
   echo "NOTE: there is no deletions.log beside the config or the backup. If a child was ever deleted, stop and find that file first."
@@ -159,8 +159,12 @@ echo "- the backup"
 # there is no moment in which the site is open again. (With no flags at all, before that, accounts are off.)
 unpack "$file" | awk '
   /^LOCK TABLES `/ { flags = ($0 ~ /^LOCK TABLES `app_kv` /) }
-  /^UNLOCK TABLES;/ && flags { print "REPLACE INTO `app_kv` (k, v, updated_at) VALUES (\047flag.maintenance\047, \047on\047, UTC_TIMESTAMP());"; flags = 0 }
-  { print }' | sql "$name"
+  /^UNLOCK TABLES;/ && flags { print "REPLACE INTO `app_kv` (k, v, updated_at) VALUES (\047flag.maintenance\047, \047on\047, UTC_TIMESTAMP());"
+    # The backup may come from another site. This database stays the database of this one.
+    print "DELETE FROM `app_kv` WHERE k = \047site.name\047;"
+    if (site != "") print "INSERT INTO `app_kv` (k, v, updated_at) VALUES (\047site.name\047, \047" site "\047, UTC_TIMESTAMP());"
+    flags = 0 }
+  { print }' site="$site" | sql "$name"
 [ "$(sql -N -B "$name" -e "SELECT v FROM app_kv WHERE k = 'flag.maintenance'")" = on ] || { echo "error: maintenance did not stay on" >&2; exit 1; }
 echo "- changes to the tables since then, and the guards"
 "$php" "$here/migrate.php"

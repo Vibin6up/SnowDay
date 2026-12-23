@@ -38,7 +38,9 @@ function sd_open(): array
 {
     $config = PrivateConfig::load(dirname(__DIR__, 2), '');
     Deletions::$folder = $config->dir;
-    return [$config, new Db($config)];
+    $db = new Db($config);
+    $config->env === 'local' || sd_own_database($db->pdo(), sd_site(['env' => $config->env, 'origins' => $config->origins]));
+    return [$config, $db];
 }
 
 /** True when the script may act. Without --yes it only told the plan. */

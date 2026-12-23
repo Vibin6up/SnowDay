@@ -20,6 +20,25 @@ $ask = function (string $url): array {
     return [$r['status'], $r['json']['ok'] ?? null, $r['json']['jobs']['nightly'] ?? null, $r['json']['jobs']['backup'] ?? null];
 };
 $hour = 3600;
+$was = $d->pdo->query('SELECT version, applied_at FROM schema_migrations')->fetchAll(PDO::FETCH_KEY_PAIR);
+$put = $d->pdo->prepare('UPDATE schema_migrations SET applied_at = ? WHERE version = ?');
+$setUp = function (int $ago) use ($was, $put): void {
+    foreach ($was as $version => $_) {
+        $put->execute([gmdate('Y-m-d H:i:s', time() - $ago), $version]);
+    }
+};
+register_shutdown_function(function () use ($was, $put): void {
+    foreach ($was as $version => $at) {
+        $put->execute([$at, $version]);
+    }
+});
+$set('cron.nightly', null);
+$set('cron.backup', null);
+$setUp(60);
+same([200, true, 'new', 'new'], $ask($live), 'a site set up a minute ago, whose jobs had no night yet: ok, and it says new');
+$set('cron.backup', 27 * $hour);
+same([503, false, 'new', 'late'], $ask($live), 'but a late job is late there too');
+$setUp(27 * $hour);
 foreach ([
     // nightly, backup: seconds ago, null = never                                       the real site
     'neither job ever ran' => [null, null, [503, false, 'never', 'never']],

@@ -6,7 +6,7 @@
 # encrypted with it; RUNBOOK.md says how to make the key. Without the key an encrypted backup cannot be opened by anybody.
 # A file is called a backup only when it holds every table and row the database has; it then ends with "-- Snow Day backup complete:
 # tables=44 rows=31000". While a restore is not finished there is nothing worth keeping, and it refuses.
-# Kept: the last 14 daily files and 8 weekly ones (made on Sundays). Nothing is removed on a day when the clock looks wrong.
+# Kept: the files of the last 14 days that have one, and those of 8 Sundays (weekly). Nothing is removed on a day when the clock looks wrong.
 # (restore.sh sets SD_ALLOW_INCOMPLETE=1 for its copy of what it is about to replace: that is kept whatever it is, under its true name.)
 set -euo pipefail
 umask 077
@@ -20,7 +20,7 @@ work="$(mktemp -d)"
 part=
 trap 'rm -rf "$work"; [ -z "$part" ] || rm -f "$part" "$part.enc"' EXIT
 "$php" "$here/data/db_login.php" "$work/login.cnf" > "$work/where"
-{ read -r private; read -r name; read -r _; } < "$work/where"
+{ read -r private; read -r name; read -r _; read -r _ || true; } < "$work/where"
 if [ -e "$private/RESTORE-NOT-FINISHED" ] && [ -z "$any" ]; then
   echo "error: a backup is being put back, or that was broken off, so the database is not whole. No backup was made. Run restore.sh again until it says RESTORED." >&2; exit 1
 fi
@@ -93,8 +93,10 @@ gone=0; [ -z "$last" ] || gone="$(hours "$last" "$now")"
 if [ "$gone" -lt 0 ] || [ "$gone" -gt 36 ]; then
   echo "NOTE  the backup before this one is dated $gone hours from now, so no old one was removed. Is one dated in the future? Then the clock was wrong that day: remove that file."
 else
-  prune() { # kind, how many to keep; the names sort by date
-    find "$folder" -maxdepth 1 -type f -name "snowday-$1-*.sql.gz*" ! -name '*.part*' | sort -r | tail -n +"$(($2 + 1))" | while IFS= read -r old; do rm -f -- "$old"; done
+  prune() { # kind, how many days to keep: by day, so that a second backup on one day pushes no older day out
+    find "$folder" -maxdepth 1 -type f -name "snowday-$1-*.sql.gz*" ! -name '*.part*' | sed -E 's/.*-([0-9]{8})-[0-9]{6}\.sql.*/\1/' | sort -ru | tail -n +"$(($2 + 1))" | while IFS= read -r day; do
+      find "$folder" -maxdepth 1 -type f -name "snowday-$1-$day-*.sql.gz*" ! -name '*.part*' -delete
+    done
   }
   prune daily 14
   prune weekly 8

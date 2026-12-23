@@ -59,7 +59,10 @@ def main():
         missing = [k for k, v in wanted.items() if v not in h.get(k, "")]
         ok(not missing, f"{where}: safe headers", "missing " + ", ".join(missing))
 
-    status, h, body = site.get(top + "/")
+    try: status, h, body = site.get(top + "/")
+    except ssl.SSLError as e: sys.exit(f"FAIL  {a.url} has no valid certificate yet ({e.reason}). Panel: SSL. A new one can take an hour.")
+    except (OSError, http.client.HTTPException) as e: sys.exit(f"FAIL  {a.url} does not answer ({e}). Is it typed rightly? A new address can take some hours until it works everywhere.")
+    if status == 401: sys.exit("FAIL  this address wants a password: add --login YOUR-PRACTICE-LOGIN")
     if status != 200: print(f"FAIL  the first page answers {status}. " + ("Is the release unpacked in the web folder?" if a.preview else "Going back: docs/RELEASE.md")); sys.exit(1)
     page = plain(h, body).decode("utf-8", "replace")
     built = re.search(r'name="snowday-build" content="([^"]*)"', page)
@@ -116,6 +119,11 @@ def main():
         s, h, _ = site.get("/teach"); ok(s in (301, 302) and h.get("location", "").endswith("/teach/") and "releases" not in h["location"], "/teach leads to /teach/", f"{s} {h.get('location')}")
         s, h, b = site.get("/api/v1/health"); has(h, API, "server")
         ok("no-store" in h.get("cache-control", ""), "server: replies are never stored", h.get("cache-control", "none"))
+        jobs = (json.loads(plain(h, b)).get("jobs") if b[:1] == b"{" else None) or {}
+        if not a.no_api and "new" in jobs.values():
+            app = "~/practice-app" if name.startswith("p-") else "~/snowday-app"
+            note(False, "", "FIRST RELEASE: the two night jobs have had no night yet. That is expected. Run them once now, on the host:\n"
+                 f"        php {app}/bin/backup.php\n        php {app}/bin/nightly.php")
         if not a.no_api: ok(s == 200, "the server and its database answer", f"{s} {plain(h, b)[:120]!r}")
         if site.u.scheme == "https" and not site.u.port:
             s, h, _ = site.get("/", scheme="http"); ok(s in (301, 302, 307, 308) and h.get("location", "").startswith("https://"), "http:// leads to https://", f"answer {s}: switch on Force HTTPS in the panel")

@@ -4,13 +4,15 @@
           php server/bin/flags.php accounts_mode optional   change one
    Locally: SNOWDAY_CONFIG=~/.local/share/snowday-dev/<name>/config.php php server/bin/flags.php */
 declare(strict_types=1);
-require __DIR__ . '/common.php';
-require __DIR__ . '/../src/autoload.php';
+require __DIR__ . '/data/cli.php';
 
 sd_cli(function (): void {
     global $argv;
-    $flags = new SnowDay\Core\Flags(new SnowDay\Core\Db(SnowDay\Core\PrivateConfig::load(dirname(__DIR__), '')));
+    $flags = new SnowDay\Core\Flags(sd_open()[1]);
     if (count($argv) === 3) {
+        if (!array_key_exists($argv[1], $flags->all())) {
+            throw new RuntimeException("There is no switch called \"$argv[1]\". Nothing was changed. The switches: " . implode(', ', array_keys($flags->all())));
+        }
         try {
             $flags->set($argv[1], $argv[2]);
         } catch (PDOException $e) {

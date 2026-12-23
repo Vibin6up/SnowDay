@@ -1,6 +1,6 @@
 <?php
 /* For backup.sh and restore.sh: writes the "migrate" user's login where only this account can read it, in the form the database's own
-   programs take, and prints: the folder of the private config, the database's name, then local, staging or production. The password is never on a command line.
+   programs take, and prints: the folder of the private config, the database's name, then local, staging or production, then the site's name (empty for a local copy). The password is never on a command line.
    Usage: php db_login.php <file to write>
           php db_login.php --ran=<job>     notes in the database that a job ended well, for /health
           php db_login.php --clock         exits 1 when this computer and its database do not agree on the time
@@ -27,7 +27,13 @@ sd_cli(function (): void {
         if ($m[1] === 'before' && !getenv('SD_ALLOW_INCOMPLETE')) {
             in_array('schema_migrations', $have, true) || throw new RuntimeException('This is not a complete database: the list of its versions is missing.');
             $made = [];
-            foreach ($db->all('SELECT name FROM schema_migrations') as $done) {
+            $newest = basename((string) max(glob(__DIR__ . '/../../migrations/*.sql') ?: ['']));
+            foreach ($db->all('SELECT name FROM schema_migrations ORDER BY version') as $done) {
+                if ($done['name'] > $newest) {
+                    // After "back" the older release makes the backups of a database that a newer one has changed. A backup is still wanted.
+                    fwrite(STDERR, "NOTE  the database was changed by a newer release ({$done['name']}). This older one keeps all of it, but cannot check that change.\n");
+                    continue;
+                }
                 $sql = (string) @file_get_contents(__DIR__ . '/../../migrations/' . $done['name']);
                 $sql !== '' || throw new RuntimeException("The file of the applied change {$done['name']} is missing here, so nobody can say whether the database is complete.");
                 preg_match_all('/^CREATE TABLE (?:IF NOT EXISTS )?`?(\w+)/m', $sql, $t);
@@ -77,5 +83,5 @@ sd_cli(function (): void {
     }
     umask(0077);
     file_put_contents($argv[1] ?? throw new RuntimeException('which file?'), implode("\n", $lines) . "\n") || throw new RuntimeException("cannot write $argv[1]");
-    echo $config->dir . "\n" . $dsn['dbname'] . "\n" . $config->env . "\n";
+    echo $config->dir . "\n" . $dsn['dbname'] . "\n" . $config->env . "\n" . sd_site(['env' => $config->env, 'origins' => $config->origins]) . "\n";
 });

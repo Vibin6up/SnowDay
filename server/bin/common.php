@@ -12,22 +12,79 @@ function sd_config_is_exposed(string $config, string $server): bool
     return $inside($server) || (file_exists($parent . '/.git') && $inside($parent));
 }
 
+/*
+ * Two sites live in one hosting account: the practice site and the real one. Nothing may work on the other one's data, so three things
+ * must agree, whoever starts a script and from wherever:
+ *   - the release (release.json beside src/, written by tools/release/release.py) is a practice release or a real one;
+ *   - "env" in the private config is staging or production. A release never uses a config that does not lie beside it;
+ *   - the database carries the name of its site, the address in "origins": migrate.php writes it down the first time (app_kv, "site.name").
+ * A local copy ("env" local) has no name and is not checked.
+ */
+
+/** Is this server folder a release, and which kind? null in a checkout. @return array{release:string, practice:bool}|null */
+function sd_release(string $server): ?array
+{
+    $r = json_decode((string) @file_get_contents("$server/release.json"), true);
+    return is_array($r) && isset($r['release'], $r['practice']) ? ['release' => (string) $r['release'], 'practice' => (bool) $r['practice']] : null;
+}
+
+/** Why this release may not work with a config of this kind, or null. */
+function sd_wrong_env(string $server, string $env): ?string
+{
+    $r = sd_release($server);
+    if ($r === null || $env === 'local' || $env === ($r['practice'] ? 'staging' : 'production')) {
+        return null;
+    }
+    return $r['practice']
+        ? "{$r['release']} is a PRACTICE release, but the config beside it belongs to the REAL site (\"env\" is $env). Nothing was changed. The practice site needs its own app folder: docs/RELEASE.md, part 1."
+        : "{$r['release']} is a release for the REAL site, but the config beside it belongs to the PRACTICE site (\"env\" is $env). Nothing was changed. The real site needs its own app folder: docs/RELEASE.md, part 1.";
+}
+
+/** The name of the site: its address without https://. "" for a local copy. */
+function sd_site(array $config): string
+{
+    return ($config['env'] ?? '') === 'local' ? '' : (string) preg_replace('~^https?://~', '', (string) ($config['origins'][0] ?? ''));
+}
+
+/** The name written in the database, or null: a new one, a local one, or one from before names were written. */
+function sd_database_site(PDO $pdo): ?string
+{
+    try {
+        $name = $pdo->query("SELECT v FROM app_kv WHERE k = 'site.name'")->fetchColumn();
+        return $name === false ? null : (string) $name;
+    } catch (PDOException $e) {
+        return $e->getCode() === '42S02' ? null : throw $e;
+    }
+}
+
+/** Stops when the database belongs to another site. */
+function sd_own_database(PDO $pdo, string $site): void
+{
+    $there = $site === '' ? null : sd_database_site($pdo);
+    if ($there !== null && $there !== $site) {
+        throw new RuntimeException("This database belongs to $there, but this config is for $site. Nothing was changed. Look at \"dsn\" in the private config: each site has a database of its own.");
+    }
+}
+
 /** The private config. SNOWDAY_CONFIG wins; otherwise the production place, above the web root: beside the code, or in the home folder. */
 function sd_config(): array
 {
     // The same places in the same order as Core\PrivateConfig: cron may have no HOME, so beside the code comes first.
     $path = getenv('SNOWDAY_CONFIG') ?: dirname(__DIR__, 2) . '/snowday-private/config.php';
-    if (!getenv('SNOWDAY_CONFIG') && !is_file($path)) {
+    $release = sd_release(dirname(__DIR__)) !== null;       // the home folder's config may be the other site's
+    if (!getenv('SNOWDAY_CONFIG') && !is_file($path) && !$release) {
         $path = (getenv('HOME') ?: '') . '/snowday-private/config.php';
     }
     $real = realpath($path);
     if ($real === false) {
-        throw new RuntimeException('No config file. Local: run "python3 server/dev.py up". Host: see server/README.md.');
+        throw new RuntimeException($release ? "There is no config for this site: $path. docs/RELEASE.md, part 1, makes it." : 'No config file. Local: run "python3 server/dev.py up". Host: see server/README.md.');
     }
     if (sd_config_is_exposed($real, dirname(__DIR__))) {
         throw new RuntimeException('The config file is inside the server or project folder. Move it out: this repository is public.');
     }
-    return require $real;
+    $config = require $real;
+    $wrong = sd_wrong_env(dirname(__DIR__), (string) ($config['env'] ?? ''));
+    return $wrong === null ? $config : throw new RuntimeException($wrong);
 }
 
 /** Open the database as the "app" user (data only) or the "migrate" user (may change tables). */

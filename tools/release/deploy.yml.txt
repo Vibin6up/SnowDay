@@ -60,16 +60,15 @@ jobs:
           # shellcheck disable=SC2029 # $up is meant to be filled in here
           ssh site "mkdir -p $up"
           rsync -a --delete "dist/release/$NAME/" "site:$up/"
-          # the practice site and the real one each have their own two lines
-          conf='SNOWDAY_RELEASE_CONF=$HOME/snowday-private/${{ github.ref_type == 'tag' && 'release.conf' || 'practice.conf' }}'
+          # which of the two sites this is follows from the release itself: switch.sh reads ~/snowday-practice.conf or ~/snowday-real.conf
           for step in install migrate live; do
             # shellcheck disable=SC2029
-            ssh site "$conf sh $up/switch.sh $step"
+            ssh site "sh $up/switch.sh $step"
           done
           login=(); if [ -n "$LOGIN" ]; then login=(--login "$LOGIN"); fi
           if ! python3 tools/release/check_site.py "$SITE" --release "dist/release/$NAME" "${login[@]}"; then
             echo "::error::The check failed. Going back to the release before."
             # shellcheck disable=SC2029
-            ssh site "$conf sh $up/switch.sh back"
+            ssh site "sh $up/switch.sh back"
             exit 1
           fi

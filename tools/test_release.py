@@ -130,8 +130,8 @@ def main(tmp):
 
     # ---------- the make-believe host ----------
     home = os.path.join(tmp, "home"); app = os.path.join(home, "domains/example.test"); web = os.path.join(app, "public_html/game")
-    os.makedirs(web); os.makedirs(os.path.join(home, "snowday-private")); os.makedirs(os.path.join(app, "snowday-private"))
-    conf = os.path.join(home, "snowday-private/release.conf")
+    os.makedirs(web); os.makedirs(os.path.join(app, "snowday-private"))
+    conf = os.path.join(home, "both.conf")       # one make-believe site for both kinds of release here; "setup" makes the owner's own
     with open(conf, "w") as fh: fh.write(f"WEB={web}\nAPP={app}\n")
     private = os.path.join(app, "snowday-private/config.php")
     # no database answers here: the server's own "short break" reply still carries its headers
@@ -143,11 +143,31 @@ def main(tmp):
     env = {"HOME": home, "SNOWDAY_RELEASE_CONF": "", "SNOWDAY_CONFIG": ""}; env["SNOWDAY_RELEASE_CONF"] = conf
     def upload(n):
         to = os.path.join(home, "snowday-uploads", n); shutil.rmtree(to, ignore_errors=True); shutil.copytree(rel(n), to); return to
-    def switch(n, what): return run("sh", os.path.join(home, "snowday-uploads", n, "switch.sh"), what, env=env)
+    def switch(n, *what, **more): return run("sh", os.path.join(home, "snowday-uploads", n, "switch.sh"), *what, env={**env, **more})
     checker = os.path.join(repo, "tools/release/check_site.py")
     def check(site, n, *more): return run(sys.executable, checker, site.url, "--release", rel(n), "--no-api", *more)
 
-    upload(A)
+    # ---------- the first steps, and two sites in one account ----------
+    upload(A); upload(P); own = {"SNOWDAY_RELEASE_CONF": ""}
+    code, out = switch(A, "install", **own); ok(code != 0 and "sh switch.sh setup" in out, "before the setup every step says to begin with it", out)
+    code, out = switch(P, "setup", "practice.example", **own); ok(code != 0 and "as a website of its own" in out and not os.path.exists(os.path.join(home, "snowday-practice.conf")), "setup wants a folder of the address's own", out)
+    for a in ("practice.example", "game.example"): os.makedirs(os.path.join(home, "domains", a, "public_html"))
+    keys = []
+    for n, a, kind in ((P, "practice.example", "staging"), (A, "game.example", "production")):
+        code, out = switch(n, "setup", a, **own); at = os.path.join(home, "domains", a, "snowday-private"); text = open(os.path.join(at, "config.php")).read()
+        ok(code == 0 and f"'env' => '{kind}'" in text and f"'https://{a}'" in text and [oct(os.stat(os.path.join(at, f)).st_mode & 0o777) for f in (".", "config.php", "backup.key")] == ["0o700", "0o600", "0o600"], f"setup makes the private folder of the {kind} site, only for this account", out)
+        keys += re.findall(r"'([0-9a-f]{64})'", text) + [open(os.path.join(at, "backup.key")).read()]
+        code, out = switch(n, "setup", a, **own); ok(code == 0 and open(os.path.join(at, "config.php")).read() == text, "again changes nothing", out)
+        code, out = switch(n, "install", **own); code2, out2 = switch(n, "check", **own)
+        ok(code == 0 and code2 == 1 and "the database: fill in dsn, user, password, migrate_user, migrate_password" in out2 and '"owner_email"' in out2 and not re.search("[0-9a-f]{64}", out2), "check names what is still blank, and shows no key", out + out2)
+        code, out = switch(n, "migrate", **own); ok(code == 1 and "the database was not touched" in out, "with blanks left migrate does not begin", out)
+    ok(len(set(keys)) == 8, "every key of both sites is another one")
+    with open(os.path.join(home, "snowday-real.conf"), "w") as fh: fh.write(f"WEB={home}/domains/practice.example/public_html\nAPP={home}/domains/practice.example\n")
+    code, out = switch(A, "install", **own); ok(code != 0 and "belongs to the practice site already" in out, "a real release in the practice site's folder: refused", out)
+    os.remove(os.path.join(home, "snowday-practice.conf")); switch(A, "install", **own)
+    code, out = switch(A, "migrate", **own); ok(code != 0 and "belongs to the PRACTICE site" in out, "and also when the note of the other site is gone: the release and the config do not fit", out)
+    code, out = switch(A, "live", **own); ok(code != 0 and "Nothing has changed" in out, "nor can it go live there", out)
+    shutil.rmtree(os.path.join(home, "domains/practice.example")); shutil.rmtree(os.path.join(home, "domains/game.example")); os.remove(os.path.join(home, "snowday-real.conf"))
     with apache_sim.Site(web, home, env={"SNOWDAY_CONFIG": ""}) as site:
         code, out = switch(A, "live"); ok(code != 0 and "Nothing has changed" in out, "a release that is not installed cannot go live", out)
         code, out = switch(A, "install"); ok(code == 0, "install the first release", out)
@@ -159,7 +179,8 @@ def main(tmp):
         ok(not [f for f in ("bin/seed.php", "bin/seed_reports.php") if os.path.exists(os.path.join(app, f"snowday-app-{A}", f))], "nor the commands that make made-up classes")
         ok(get(site, "/")[0] == 403, "installing shows visitors nothing")
         code, out = check(site, A, "--preview"); ok(code == 0, "check_site --preview passes before the switch", out)
-        code, out = switch(A, "migrate"); ok(code != 0 and "Connection refused" in out, "migrate runs before the switch, with the config beside the server code (no database here)", out)
+        code, out = switch(A, "live"); ok(code != 0 and "Nothing has changed" in out and "sh switch.sh check" in out, "with a config whose database does not answer it cannot go live", out)
+        os.rename(private, private + ".away")     # from here on: a site with the game only. server/tests/gate/setup_check.py has the databases
         code, out = switch(A, "live"); ok(code == 0 and build_of(site) == A, "the first release is live", out)
         ok(open(os.path.join(web, ".htaccess")).read().startswith("# the panel's own line\nOptions -Indexes\n"), "the panel's own lines are kept")
         code, out = check(site, A); ok(code == 0 and "note" not in out, "check_site passes on the live site", out)
@@ -170,6 +191,7 @@ def main(tmp):
         s2, h2, b2 = get(site, f"/js/main.js?v={A}", If_None_Match=h["etag"][0]); ok(s2 == 304 and not b2, "asking again gives 304")
         s, h, b = get(site, "/assets/models/hero_cottage.glb"); ok(h.get("content-encoding") == ["gzip"] and gzip.decompress(b)[:4] == b"glTF" and len(b) < 200000, "model: compressed", h)
         s, h, _ = get(site, "/teach/js/main.js"); ok(h["cache-control"] == ["no-cache"] and len(h["content-security-policy"]) == 1 and "content-security-policy-report-only" not in h, "teach: its own headers win", h)
+        s, h, b = get(site, "/legal/", gz=False); ok(s == 200 and b"<h1>Privacy policy" in b, "/legal/ opens the privacy policy", s)
         s, h, _ = get(site, "/teach/owner/"); ok(s == 200 and h["cache-control"] == ["no-cache"], "the owner page opens", s)
         s, h, b = get(site, "/legal/privacy.html", gz=False); ok(b"<mark" not in b and b"DRAFT" not in b and b"Owner &lt;b&gt;" in b, "with the owner's answers on it, and nothing yellow")
         ok(s == 200 and "x-frame-options" in h, "the privacy page opens with safe headers", s)
@@ -208,6 +230,7 @@ def main(tmp):
 
         # ---------- going back ----------
         code, out = switch(B, "back"); ok(code == 0 and build_of(site) == A, "back: the first release is live again", out)
+        code, out = switch(B, "back"); ok(code != 0 and build_of(site) == A, "back a second time does not go forward to the release you left", out)
         ok("x-test-server" not in get(site, "/api/v1/health")[1], "with its own server code"); code, out = check(site, A); ok(code == 0, "check_site passes after going back", out)
         text = open(os.path.join(web, ".htaccess")).read()   # by hand, as in the panel: one name on one line
         ok(text.count(f"releases/{A}/") == 1, "the live release is named on one line only")
@@ -216,6 +239,7 @@ def main(tmp):
         with open(os.path.join(app, f"snowday-app-{B}/bin/hello.php"), "w") as fh: fh.write("<?php echo 'job of two ', $argv[1];")
         code, out = run("php", os.path.join(app, "snowday-run.php"), web, "hello", "x"); ok(code == 0 and out == "job of two x", "a scheduled job runs from the live release", out)
         code, _ = run("php", os.path.join(app, "snowday-run.php"), web, "../../x"); ok(code != 0, "and only from its bin folder")
+        code, out = run("php", os.path.join(app, "snowday-run.php"), "NAME", "migrate"); ok(code != 0 and '"NAME" is no version' in out and A in out, "the word NAME left in: it says what belongs there", out)
         os.remove(os.path.join(app, f"snowday-app-{B}/bin/hello.php"))
 
         # ---------- models the host will not compress; tidying ----------
@@ -223,14 +247,15 @@ def main(tmp):
         code, out = check(site, P); ok(code == 0 and "note" not in out, "check_site passes with ready-made compressed models", out)
         s, h, b = get(site, "/legal/privacy.html", gz=False); ok(b"DRAFT: not yet approved." in b and b"<mark>[OPERATOR NAME]" in b, "the practice site shows the draft banner")
         s, h, b = get(site, "/assets/models/hero_cottage.glb", gz=False); ok(b[:4] == b"glTF" and "content-encoding" not in h, "a browser that takes no gzip gets the plain model", h)
-        code, out = switch(P, "tidy"); left = sorted(os.listdir(os.path.join(web, "releases"))); ok(code == 0 and left == sorted([B, P]), "tidy keeps the live and the previous release", (out, left))
-        ok(open(private).read() == before, "the private config was not touched")
+        code, out = switch(P, "tidy"); ok(code == 0 and f"would go: {web}/releases/{A}" in out and len(os.listdir(os.path.join(web, "releases"))) == 3, "tidy first says what would go", out)
+        code, out = switch(P, "tidy", "--yes"); left = sorted(os.listdir(os.path.join(web, "releases"))); ok(code == 0 and left == sorted([B, P]), "tidy keeps the live and the previous release", (out, left))
+        os.rename(private + ".away", private); ok(open(private).read() == before, "the private config was not touched")
 
     # ---------- hosts that lack something ----------
     with apache_sim.Site(web, home, litespeed=True, env={"SNOWDAY_CONFIG": ""}) as site:
         code, out = check(site, P); ok(code == 0 and "ok    3D models are compressed" in out, "a LiteSpeed-like host: all good with --packed-models", out)
         s, h, _ = get(site, "/api/v1/health"); ok(h["cache-control"] == ["no-store"], "and server replies are still never stored", h)
-        switch(P, "back"); code, out = check(site, B); ok(code == 0 and "note  3D models are sent uncompressed" in out, "without it: works, with a note about the models", out)
+        os.rename(private, private + ".away"); switch(P, "back"); os.rename(private + ".away", private); code, out = check(site, B); ok(code == 0 and "note  3D models are sent uncompressed" in out, "without it: works, with a note about the models", out)
     for gone, want in (("mod_headers", 200), ("mod_deflate", 200), ("mod_filter", 200), ("mod_mime", 200), ("mod_rewrite", 403)):
         with apache_sim.Site(web, home, [gone]) as site:
             s, h, b = get(site, "/"); s2, _, m = get(site, "/assets/models/hero_cottage.glb")
@@ -239,6 +264,17 @@ def main(tmp):
     code, out = run(sys.executable, os.path.join(repo, "tools/make_web.py"))
     with apache_sim.Site(os.path.join(repo, "dist/snowday"), home, ["mod_rewrite"]) as site:
         s, h, _ = get(site, "/"); s2, _, _ = get(site, "/js/main.js"); ok(code == 0 and s == s2 == 200, "the emergency copy (dist/snowday-web.zip) opens even without mod_rewrite", (out, s, s2))
+
+    worst = os.path.join(tmp, "worst"); os.makedirs(worst); run("unzip", "-q", os.path.join(rel(B), "4-emergency-guests.zip"), "-d", worst)
+    with apache_sim.Site(worst, home, ["mod_rewrite", "mod_headers"]) as site:
+        ok(b"url=guests/" in get(site, "/", gz=False)[2] and get(site, "/guests/")[0] == 200 and get(site, "/guests/js/main.js")[0] == 200 and get(site, "/api/v1/bootstrap")[0] == 404 and sorted(os.listdir(worst)) == ["guests", "index.html"], "the emergency copy for guests opens on a host without anything, and holds no server")
+    code, out = run(sys.executable, checker, "http://127.0.0.1:1", "--release", rel(B)); ok(code != 0 and "does not answer" in out and "Traceback" not in out, "check_site says in a sentence that nobody answers", out)
+    # a test that is killed leaves no web server behind
+    p = subprocess.Popen([sys.executable, os.path.join(ROOT, "tools/release/apache_sim.py"), web, "--port", "0"], stdout=subprocess.PIPE, text=True); p.stdout.readline()
+    mine = lambda: [d for d in os.listdir("/proc") if d.isdigit() and f"-t\0{web}\0".encode() in (open(f"/proc/{d}/cmdline", "rb").read() if os.path.exists(f"/proc/{d}/cmdline") else b"")]
+    had = mine(); p.kill(); p.wait(); t = time.time()
+    while mine() and time.time() - t < 10: time.sleep(0.1)
+    ok(had and not mine(), "a killed test leaves no web server behind", (had, mine()))
 
     if "--browser" in sys.argv: browser(web, home, P)
 

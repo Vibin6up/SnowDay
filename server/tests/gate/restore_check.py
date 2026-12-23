@@ -18,6 +18,7 @@ ONE = os.environ.get("SNOWDAY_DEV_NAME") or sys.exit("SNOWDAY_DEV_NAME=<name> is
 TWO = ONE + "b"
 HOME = os.path.expanduser("~/.local/share/snowday-dev")
 bad = 0
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))       # a time limit: the second copy is stopped all the same
 
 def ok(good, what, got=""):
     global bad
