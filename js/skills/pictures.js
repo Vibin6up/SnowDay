@@ -219,7 +219,7 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
     m: ["moon", "mouse", "mushroom"], n: ["nest", "nose"], p: ["pig", "pizza"], r: ["ring", "robot"], s: ["sun", "sock"], t: ["tent", "turtle", "table"], w: ["window", "wagon"],
     a: ["apple"], i: ["igloo"], o: ["octopus"], u: ["umbrella"] };
   const VOWELS = "aeiou", SOUNDS_ALIKE = ["bp", "dt", "kg", "fv", "sz", "mn", "lr", "rw", VOWELS];      // too close for a beginner to tell apart
-  const RHYMES = [["cat", "hat"], ["house", "mouse"]];
+  const RHYMES = [["cat", "hat"], ["house", "mouse"], ["car", "wagon"]];      // kept apart (the last two look alike)
   const words = Object.keys(WORDS).flatMap((s) => WORDS[s].map((w) => ({ w, s })));
   const wordPic = (x, ok) => ({ text: x.w, say: x.w, id: "word-" + x.w, html: Art.draw(x.w, { h: 150, say: x.w }), correct: ok });
   /** Two pictures whose first sound is clearly another one than s, and different from each other. */
