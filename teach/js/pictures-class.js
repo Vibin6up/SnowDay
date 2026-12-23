@@ -5,7 +5,7 @@ import { S, nameOf, oops, sayError, usePoll, useS } from "./state.js";
 import { Button, Icon, Menu, html, plural } from "./ui.js";
 import { PictureRow, PrintIcon, Windows, calls, drawWith, firstCards, freshCards, lockedOnes, looksReady, pictures, unlock, unlockAll, useReturn, when } from "./pictures-kit.js";
 
-let open = () => {};                                     // opens a window of the bar, which is there as long as the list is
+let open = null;                                         // opens a window of the bar, which is there as long as the list is
 const mayEdit = () => S.room.info.my_role !== "viewer";
 const quiet = (work) => async () => { try { await work(); } catch (e) { oops(e, quiet(work)); freshCards(); } };
 /** First cards (D89: every child has one, also with Google), then the window to print them. show = the setter of that window. */
@@ -15,6 +15,7 @@ const MANY = 5;                                          // so many locked at on
 export function CardsBar() {
   const s = useS(), { cid, info, cards, students, cardsLost } = s.room, [win, setWin] = useState(null);
   open = setWin;
+  useEffect(() => () => { if (open === setWin) open = null; }, []);
   useEffect(() => { freshCards(); }, [cid, info.login_mode]);
   usePoll(freshCards, 15000);
   if (!cards) return cardsLost ? html`<section class="card pic-bar"><p class="grow">The picture cards did not load.</p><${Button} icon="fresh" onClick=${freshCards}>Try again</${Button}></section>` : null;
@@ -43,6 +44,7 @@ drawWith({
       ${c.attention && html`<span class="pic-look" title="Look at the picture card in the private panel"><${Icon} n="info" s="18" /><span class="sr">Look at the picture card in the private panel</span></span>`}</span>`;
   },
   menu: (x) => (cardOf(x) ? [{ label: "Print the card", icon: "box", run: () => open(["print", [x.id]]) }, { label: "New pictures", icon: "fresh", run: () => open(["renew", x]) }] : []),
+  ready: () => !!open,
   renew: (x) => open(["renew", x]),
   /** One more sentence in the windows for renaming, taking out and moving a child with a card. */
   note(what, x, to) {

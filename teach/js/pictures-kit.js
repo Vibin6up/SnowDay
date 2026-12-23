@@ -62,6 +62,7 @@ export const freshBoth = () => Promise.all([freshCards(), freshRoom()]);
     @returns {Promise<string[]>} whose cards to print now */
 export async function firstCards(x) {
   await freshCards();                                    // a colleague may have made it meanwhile
+  if (S.room.cardsLost) throw Object.assign(new Error("Snow Day cannot be reached. Check the internet and try again."), { code: "offline", status: 0 });      // "reset" would replace a card we do not know of
   const { cid, cards } = S.room, ids = x ? [x.id] : cards.no_card, left = () => S.room.cardsLost || ids.some((id) => !S.room.cards.of.has(id));
   if (left()) {
     try { await (x ? calls().renew(cid, x.id) : calls().giveAll(cid)); }
@@ -151,7 +152,7 @@ function Renew({ x, onClose, onPrint }) {
   const look = async () => {
     const now = printOf((await calls().cards(cid)).cards), was = before.current, changed = [...was].filter(([id, p]) => now.has(id) && now.get(id) !== p && (!x || id === x.id)).length;
     if (!changed) return false;
-    await done(changed, false, true); return true;
+    const { links } = S.room; await done(changed, !!links && links.students.some((r) => r.linked && (!x || r.id === x.id)), true); return true;
   };
   const UNSURE = `Snow Day did not answer. The new pictures may have been made, and then the old ${x ? "card does" : "cards do"} not work any more. Check the internet, then press “Look again”.`;
   const run = async () => {
