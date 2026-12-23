@@ -131,6 +131,7 @@ class Page(shot.Browser):
     def press(self, t):
         js = f"{FIND}({json.dumps(t)})"
         if not self.wait(f"{js}&&!{js}.disabled", 15, f"a button “{t}”"): raise RuntimeError(f"no button “{t}”")
+        self.wait_for("[].every.call(document.querySelectorAll('.acct-card,.title-card'),c=>c.getAnimations().every(a=>a.playState==='finished'))", 5)   # a card that still slides in would be missed
         self.ev(js + ".scrollIntoView({block:'nearest'})")
         x, y = self.ev(f"(function(){{var r={js}.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}})()")
         self.click(x, y); time.sleep(.2)
