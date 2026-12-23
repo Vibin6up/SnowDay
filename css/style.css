@@ -624,10 +624,6 @@ button:focus-visible{ outline:5px solid var(--sun); outline-offset:4px; }
 .ta-unread-pill.has-unread{ background:var(--red); border-color:#7d1620; color:#fff; }
 .ta-actions{ display:flex; flex-wrap:wrap; gap:8px; }
 .ta-controls{ display:flex; flex-direction:column; gap:8px; margin-bottom:12px; padding:10px 12px; border-radius:16px; border:2px solid var(--ice-2); background:#fff; }
-.ta-webhook-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-.ta-webhook-lbl{ font:600 15px/1.2 var(--read); color:var(--ink); white-space:nowrap; }
-.ta-webhook-input{ flex:1 1 260px; min-height:42px; padding:6px 14px; border:2.5px solid var(--ink); border-radius:999px; font:400 15px/1.2 var(--read); color:var(--ink); background:#f9fcff; }
-.ta-webhook-input:focus{ outline:4px solid var(--sun); outline-offset:2px; background:#fff; }
 .ta-list{ display:flex; flex-direction:column; gap:8px; max-height:330px; overflow:auto; padding-right:4px; }
 .ta-item{ display:flex; flex-direction:column; gap:6px; padding:10px 14px; border-radius:16px; border:2.5px solid var(--ice-2); background:#fff; }
 .ta-item.ta-unread{ border-color:var(--red); background:#fff8f8; box-shadow:inset 5px 0 0 var(--red); }
