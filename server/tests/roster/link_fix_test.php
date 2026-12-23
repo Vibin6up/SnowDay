@@ -13,6 +13,7 @@ putenv("SNOWDAY_CONFIG=$dir/config.php");
 require __DIR__ . '/helpers.php';
 
 use SnowDay\Auth\{Accounts, EmptyPlayer, GoogleLink, Identity, Names};
+use SnowDay\Bin\Deletions;
 use SnowDay\Owner\WaitingCleanup;
 
 $s = roster_school(4);
@@ -175,16 +176,40 @@ same([[409, 'google_has_empty_player'], ['own_player' => 'empty', 'confirm' => '
 same(422, $yes($lid, ['confirm' => 'yes'])['status'], 'confirm is true or false');
 $noted = function (array $was) use ($dir): array {             // the lines of deletions.log for this account; a restore deletes by them
     $lines = is_file("$dir/deletions.log") ? array_map(fn ($l) => json_decode($l, true), file("$dir/deletions.log")) : [];
-    return array_values(array_map(fn ($l) => [$l['kind'], $l['made']], array_filter($lines, fn ($l) => $l['id'] === (int) $was['id'] && $l['mark'] === hash('sha256', $was['public_id']))));
+    return array_values(array_map(fn ($l) => [$l['kind'], $l['made']], array_filter($lines, fn ($l) => $l['kind'] !== 'kept' && $l['id'] === (int) $was['id'] && $l['mark'] === hash('sha256', $was['public_id']))));
 };
 $was = $at_($own);
 mkdir("$dir/deletions.log");                                     // it cannot be written
 same([500, $own, 'pending'], [$yes($lid, ['confirm' => true])['status'], $at_($own)['public_id'] ?? null, $link($lid)['state']], 'without the note for a restore nothing is removed or linked');
 rmdir("$dir/deletions.log");
+$s->admin->exec("CREATE TRIGGER links_test_fail BEFORE UPDATE ON google_links FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test'");
+try {
+    same([500, $own, 'pending', []], [$yes($lid, ['confirm' => true])['status'], $at_($own)['public_id'] ?? null, $link($lid)['state'], $noted($was)], 'something fails after the removal: nothing is removed, and nothing is noted');
+} finally {
+    $s->admin->exec('DROP TRIGGER links_test_fail');
+}
+require_once dirname(__DIR__, 2) . '/bin/data/Deletions.php';
+Deletions::$folder = $dir;
+$marks = fn (): array => array_column(Deletions::all(), 'mark');
+$try = function (?Throwable $end) use ($s, $was): void {          // the commit itself fails, or the second run of a transaction ends otherwise
+    try {
+        Deletions::settled(roster_app()->db, function () use ($was, $end): void {
+            Deletions::note('student', (int) $was['id'], $was['public_id'], $was['created_at'], time());
+            $end === null || throw $end;
+        });
+    } catch (RuntimeException) {
+    }
+};
+$try(new RuntimeException('commit'));
+same([1, []], [count($noted($was)), $marks()], 'noted, and then not deleted after all: the line is there, and does not count');
+$try(null);
+same([], $marks(), 'the same when the work ends well without the deletion');
+unlink("$dir/deletions.log");
 $r = $yes($lid, ['confirm' => true]);
 same([200, true, []], [$r['status'], $r['json']['removed_empty_player'], $at_($own)], 'confirmed: the empty one goes, and the link is made');
 same([['student', $was['created_at']]], $noted($was), 'and is noted beside the config, so that a restored backup does not bring it back');
 ok(!str_contains((string) @file_get_contents("$dir/deletions.log"), $own), 'without its public id');
+same([hash('sha256', $was['public_id'])], $marks(), 'and it counts');
 same([200, $lid], array_slice($enter($first), 0, 2), 'in one step');
 same(1, (int) $s->row("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'user.removed_empty'")['n'], 'with a line in the log');
 
