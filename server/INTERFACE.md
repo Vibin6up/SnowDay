@@ -64,7 +64,7 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `POST /teacher/classes/{cid}/students/{sid}/move` | class, not a viewer | `{to_class}`, another class of the caller | `{student}`, as in the new class. `409 class_full`, `not_in_class`, `403 owner_must_move` |
 | `POST /auth/test` | none | `{google_id, keep?}`, such as `seed-teacher-1` | As a sign-in. **Local copy only**: elsewhere the address does not exist. See below |
 | `GET /me/tour` | teacher, parent, owner | | `{offered, done: [chapter]}`: what this adult has seen of the dashboard's guided tour, on any computer. Also while waiting for approval |
-| `PUT /me/tour` | teacher, parent, owner | `{done?: [chapter], clear?: true}` | As `GET`. Adds ticks; `clear` takes all of them away first. Any call, also `{}`, sets `offered` for good: the page sends `{}` before the tour opens by itself on the first visit, and opens it only after a good reply. Chapters: `start`, `class`, `students`, `child`, `settings`, `help` (the list in `src/Tour/TourCalls.php` and in `teach/tour/steps.js` must be the same) |
+| `PUT /me/tour` | teacher, parent, owner | `{done?: [chapter], clear?: true}` | As `GET`. Adds ticks; `clear` takes all of them away first. Any call, also `{}`, sets `offered` for good: the page sends `{}` before the tour opens by itself on the first visit of an approved teacher or parent (never the owner, never while waiting), and opens it only after a good reply. Chapters: `start`, `class`, `students`, `child`, `settings`, `help` (the list in `src/Tour/TourCalls.php` and in `teach/tour/steps.js` must be the same) |
 
 <!-- P-16: start -->
 ## Approving adults, and the owner's controls
@@ -220,7 +220,7 @@ names. They are listed, never approved by saving the rule. After the owner has s
 200 at a time; `more`: there are others.
 
 ### For the nightly job
-`php server/bin/clean_waiting.php` (or `Owner\WaitingCleanup::run($db, time())`) removes, with the stored address, adults who signed up 30 days ago or more and were never approved: still
+`php server/bin/clean_waiting.php` (or `Owner\WaitingCleanup::run($db, time())`, with `Deletions::$folder` set: each removal is noted in `deletions.log`) removes, with the stored address, adults who signed up 30 days ago or more and were never approved: still
 waiting, or denied, and requests to add a Google account that ran out ("Adding Google to a picture child"). What the owner does meanwhile does not restart the 30 days. It also removes presets that ran out, or whose address belongs to an adult's account by now. **Skipped and counted** in its output, whatever their age: anybody
 approved now or ever (also when set back to waiting or denied since), anybody whose role the owner set (so every former student), paused accounts, denied ones whose ending is a staff ending now, and anybody with a class, a part in
 one as helper or student, a wallet, coins or answers. The address of a skipped account stays until the owner decides. It exits 1 when something went wrong or time ran out; run it again.
@@ -394,13 +394,13 @@ none today), room, school, or whether the class is full or closed; joining says 
 | `class_full`, `not_in_class`, `class_archived` | 409 | As under "Classes" |
 
 ### The twelve pictures
-The game draws them and says the word. The ids and their order are fixed (`Auth\Pictures::LIST`).
+The game draws them and says the word. The ids and their order are fixed (`Auth\Pictures::LIST`). `gift` shows a snow shovel: the id stays, because cards that are made already hold it.
 
 | id | say and print | id | say and print | id | say and print |
 |---|---|---|---|---|---|
 | `snowman` | snowman | `penguin` | penguin | `cookie` | cookie |
 | `sled` | sled | `fox` | fox | `cocoa` | cup of cocoa |
-| `mitten` | mitten | `owl` | owl | `gift` | present |
+| `mitten` | mitten | `owl` | owl | `gift` | shovel |
 | `star` | star | `fish` | fish | `tree` | tree |
 
 The server picks them at random, in order; the same one may come twice.
@@ -492,7 +492,7 @@ A child who began with pictures can add a Google account to the **same** account
 | `GET /owner/google-links` | owner | | `{requests: [request and {student: {id, display_name}, class: {id, name} or null}], more}`, the longest wait first, 200 at most |
 | `POST /owner/google-links/{request}/approve`, `.../refuse` | owner, fresh | `{}` | As the teacher's |
 | `DELETE /owner/google-links/{uid}` | owner, fresh | `{}` | As the teacher's; `{uid}` is the student's id. Also for a child who is in no class |
-| `POST /owner/users/{uid}/remove-empty` | owner, fresh | `{}` | `{removed: true}`: deletes an **empty** Google player for good. `409 player_not_empty` for anybody else |
+| `POST /owner/users/{uid}/remove-empty` | owner, fresh | `{}` | `{removed: true}`: deletes an **empty** Google player for good. Noted in `deletions.log` beside the private config, as every deletion, so that a restored backup does not bring it back. `409 player_not_empty` for anybody else |
 
 **request**: `{id, asked_at, expires_at, started_by: "child"/"teacher", google_name, google_account, own_player: "empty"/"used"/null}`. `google_waiting` in the class is how many wait, for a badge.
 - `google_name`: the Google profile's name as the game would write it ("Leo K."); null when it cannot be used, or when it is just the name of the mailbox. Anybody can choose the name of a private account.

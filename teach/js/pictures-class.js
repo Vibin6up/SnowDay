@@ -1,18 +1,21 @@
 /* Picture login on the page of a class: the bar above the list, the marks in the list, and the part in a child's private panel.
    The bar and the list may be on a projector: they say who is locked out, never which pictures anybody has. */
 import { useEffect, useState } from "./vendor/hooks.js";
-import { S, nameOf, oops, toast, usePoll, useS } from "./state.js";
+import { S, nameOf, oops, sayError, usePoll, useS } from "./state.js";
 import { Button, Icon, Menu, html, plural } from "./ui.js";
-import { PictureRow, PrintIcon, Windows, NO_CARD, calls, drawWith, freshCards, lockedOnes, looksReady, pictures, plain, unlock, unlockAll, useReturn, when } from "./pictures-kit.js";
+import { PictureRow, PrintIcon, Windows, calls, drawWith, firstCards, freshCards, lockedOnes, looksReady, pictures, unlock, unlockAll, useReturn, when } from "./pictures-kit.js";
 
-let open = () => {};                                     // opens a window of the bar, which is there as long as the list is
+let open = null;                                         // opens a window of the bar, which is there as long as the list is
 const mayEdit = () => S.room.info.my_role !== "viewer";
-const quiet = (work) => async () => { try { await work(); } catch (e) { if (e.code === "not_picture_child") toast(NO_CARD); else oops(e, quiet(work)); freshCards(); } };
+const quiet = (work) => async () => { try { await work(); } catch (e) { oops(e, quiet(work)); freshCards(); } };
+/** First cards (D89: every child has one, also with Google), then the window to print them. show = the setter of that window. */
+const makeFirst = (show, x) => quiet(async () => { const ids = await firstCards(x); show(["print", ids, `${x ? "The card is" : plural(ids.length, "new card is", "new cards are")} made. Print ${ids.length === 1 ? "it" : "them"} now. Google goes on working too.`]); });
 const MANY = 5;                                          // so many locked at once is no accident
 
 export function CardsBar() {
   const s = useS(), { cid, info, cards, students, cardsLost } = s.room, [win, setWin] = useState(null);
   open = setWin;
+  useEffect(() => () => { if (open === setWin) open = null; }, []);
   useEffect(() => { freshCards(); }, [cid, info.login_mode]);
   usePoll(freshCards, 15000);
   if (!cards) return cardsLost ? html`<section class="card pic-bar"><p class="grow">The picture cards did not load.</p><${Button} icon="fresh" onClick=${freshCards}>Try again</${Button}></section>` : null;
@@ -26,6 +29,7 @@ export function CardsBar() {
       ${edit && html`<div class="row"><${Button} icon="plus" data-tour="add-students" onClick=${() => setWin(["add", "many"])}>Add students</${Button}><${Button} data-tour="print-cards" disabled=${!cards.students.length} onClick=${() => setWin(["print", null])}><${PrintIcon} />Print cards</${Button}>
         <${Menu} label="More for picture cards" items=${[{ label: "Add one student", icon: "plus", run: () => setWin(["add", "one"]) }, cards.students.length > 0 && { label: "New pictures for everyone", icon: "fresh", danger: true, run: () => setWin(["renewAll"]) },
           { label: "How students sign in", icon: "door", run: () => { location.hash = `#/c/${cid}/setup`; } }]} /></div>`}
+      ${edit && cards.no_card.length > 0 && html`<div class="row pic-none"><p class="grow">${plural(cards.no_card.length, "student has", "students have")} no picture card yet, so only Google lets them in.</p><${Button} icon="plus" onClick=${makeFirst(setWin)}>${cards.no_card.length === 1 ? "Make the card" : "Make their cards"}</${Button}></div>`}
       ${guess && html`<p class="pic-guess"><${Icon} n="alert" s="18" /><span>Someone may be guessing.${edit && html` You can <a href=${`#/c/${cid}/setup`}>make a new class code</a>.`}</span></p>`}</section>
     <${Windows} win=${win} open=${setWin} />`;
 }
@@ -40,6 +44,8 @@ drawWith({
       ${c.attention && html`<span class="pic-look" title="Look at the picture card in the private panel"><${Icon} n="info" s="18" /><span class="sr">Look at the picture card in the private panel</span></span>`}</span>`;
   },
   menu: (x) => (cardOf(x) ? [{ label: "Print the card", icon: "box", run: () => open(["print", [x.id]]) }, { label: "New pictures", icon: "fresh", run: () => open(["renew", x]) }] : []),
+  ready: () => !!open,
+  renew: (x) => open(["renew", x]),
   /** One more sentence in the windows for renaming, taking out and moving a child with a card. */
   note(what, x, to) {
     if (!cardOf(x)) return null;
@@ -51,8 +57,7 @@ drawWith({
   /** An empty class: a list to paste, or the code on the board. */
   none: (onBig) => html`<section class="card empty"><img src="img/village.svg" alt="" width="280" height="150" /><h2>No students yet</h2>
     ${mayEdit() ? html`<p>Paste your class list, and every student gets a picture card to sign in with. Students with Google can also type the class code.</p><div class="row center"><${Button} kind="main" icon="plus" cls="tall" onClick=${() => open(["add", "many"])}>Add students</${Button}><${Button} icon="big" cls="tall" onClick=${onBig}>Show the code</${Button}></div>` : html`<p>The teacher of this class has not added anybody yet.</p>`}</section>`,
-  /** The server decides who has a card. Whoever has none yet gets one plain sentence, and nothing to press. */
-  panel: (x) => (cardOf(x) ? html`<${CardPart} key=${x.id} x=${x} />` : html`<section class="plain pic-part" aria-label="Picture card"><h3>Picture card</h3><p>${NO_CARD}</p></section>`)
+  panel: (x) => html`<${CardPart} key=${x.id} x=${x} />`
 });
 
 /** In the private panel. The pictures come only after "Show pictures", and live only here. */
@@ -64,12 +69,13 @@ function CardPart({ x }) {
       const [all, { cards }] = await Promise.all([pictures(), calls().cards(s.room.cid), looksReady(null)]), mine = cards.find((k) => k.id === x.id);
       if (!mine) throw Object.assign(new Error("This student has no card in this class now."), { code: "gone" });
       setSeen({ all, ids: mine.pictures });
-    } catch (e) { setError(plain(e)); }
+    } catch (e) { setError(sayError(e)); }
   };
   useReturn(async () => {
     try { const { cards } = await calls().cards(s.room.cid), mine = cards.find((k) => k.id === x.id); if (!mine || JSON.stringify(mine.pictures) !== JSON.stringify(seen.ids)) { setSeen(null); setError("These pictures changed. Show them again."); } } catch { /* no answer: nothing to compare */ }
   }, !!seen);
-  if (!c) return null;
+  // Joined with Google since the last cards were made: the card is one press away.
+  if (!c) return html`<section class="plain pic-part" aria-label="Picture card"><h3>Picture card</h3><p>No picture card yet, so only Google lets ${n} in.</p>${edit && html`<div class="row"><${Button} icon="plus" onClick=${makeFirst(setWin, x)}>Make a picture card</${Button}></div>`}</section>`;
   return html`<section class="plain pic-part" aria-label="Picture card"><h3>Picture card${c.locked && html` <span class="pill stop"><${Icon} n="lock" s="14" />Locked</span>`}</h3>
     <p>${c.wrong_tries ? html`${plural(c.wrong_tries, "wrong try", "wrong tries")} since the card was made, the last one ${when(c.last_wrong_at, tz)}.` : "No wrong tries since the card was made."}
       ${c.attention && html` <b>Somebody may be guessing. New pictures stop that.</b>`}${c.locked && !c.attention && " After five wrong tries in a row the card waits for you."}</p>

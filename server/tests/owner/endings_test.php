@@ -234,6 +234,10 @@ foreach (['kid', 'paused', 'denied'] as $x) {
 }
 $db = new Db(PrivateConfig::load(dirname(__DIR__, 2), ''));
 $person('denied-other', 'teacher', ['approval' => 'revoked', 'email_domain' => 'pine.example']);
+require_once dirname(__DIR__, 2) . '/bin/data/Deletions.php';
+SnowDay\Bin\Deletions::$folder = sys_get_temp_dir() . '/snowday-endings-' . bin2hex(random_bytes(6));
+mkdir(SnowDay\Bin\Deletions::$folder, 0700);
+register_shutdown_function(fn () => exec('rm -rf ' . escapeshellarg((string) SnowDay\Bin\Deletions::$folder)));
 WaitingCleanup::run($db, time() + 31 * 86400);
 same([true, false], [$o->user('denied') !== [], $o->user('denied-other') !== []], 'the clean-up keeps a denied account while its ending lets people in: starting over would undo the "no"');
 
