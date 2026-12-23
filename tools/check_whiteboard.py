@@ -79,13 +79,14 @@ JS = r"""(function(){
   if(r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1)return 'off window';
   for(const [x,y] of [[.5,.5],[.12,.2],[.88,.2],[.12,.8],[.88,.8]]){const t=document.elementFromPoint(r.left+r.width*x,r.top+r.height*y);if(!t||!(t===e||e.contains(t)||(t.contains(e)&&$('qCard').contains(t))))return 'covered by '+(t?t.id||t.className||t.tagName:'nothing')}
   return ''};
- window.__one=async function(){window.__botOff=true;SD.save.player.grade=3;const q=mk(SD.Q.realSkills().find(s=>s.id==='m3_addsub'),3);SD.Q.cancel();SD.Q.round({count:1,question:q});await settle();$('qBoardBtn').click();await settle();
+ window.__one=async function(){window.__botOff=true;SD.save.player.grade=3;const q=mk(SD.Q.realSkills().find(s=>s.id==='m3_addsub'),3);SD.Q.cancel();SD.Q.round({count:1,question:q});await settle();$('qBoardBtn').focus();$('qBoardBtn').click();await settle();
   window.__words=[];const P=CanvasRenderingContext2D.prototype,F=P.fillText;P.fillText=function(t){if(/^(2|3|ar1|4)$/.test(t)&&this.textAlign==='left')__words.push(t);return F.apply(this,arguments)};return {}};
  window.__typed=()=>[...new Set(__words)];
  window.__cards=async function(g,n,big){window.__botOff=true;const skills=SD.Q.realSkills().filter(s=>s.subject==='math'&&s.grades.includes(g)),out={cards:0,checks:0,bad:[],canvas:[],both:[],full:0,kept:0,lines2:0,pics:0};
   SD.save.player.grade=g;SD.save.player.mathScaffold={};SD.save.player.access=Object.assign({},SD.save.player.access,{largePrint:big});if(SD.Access.apply)SD.Access.apply();
   document.body.classList.toggle('a11y-xlarge',big==='xlarge');const MT=SD.MathTools;
-  for(let i=0;i<n;i++){const q=mk(skills[i%skills.length],g);SD.Q.cancel();SD.Q.round({count:1,question:q});await settle();out.cards++;
+  for(let i=0;i<n;i++){const q=mk(skills[i%skills.length],g);SD.save.player.mathScaffold=(i+(i/skills.length|0))%2?{forcedHundreds:true,forcedMult:true}:{};SD.Q.cancel();        // half of them with both chart buttons in the title row, as after a few misses
+   SD.Q.round({count:1,question:q});await settle();out.cards++;
    for(const [board,tool] of [[1,''],[0,'hundreds'],[0,'mult'],[1,'hundreds'],[1,'mult']]){
     if(!!board!==WB().isOpen())WB().toggle();MT.close();if(tool)MT.open(tool);await settle();out.checks++;
     const full=board&&$('mbAsk').querySelector('b'),t=full||$('qTitle'),say=(w,m)=>{if(m)out.bad.push([q.skill,(board?'board ':'')+tool,w,m,plain(q.title).slice(0,50)].join(' | '))};if(full)out.full++;

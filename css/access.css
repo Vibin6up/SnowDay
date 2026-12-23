@@ -771,12 +771,14 @@ body.a11y-calm .scan-focus{
   width:min(1360px,calc(100vw - 24px)); height:var(--wh); max-height:none; overflow:hidden; gap:8px; padding:8px 14px 14px;
   grid-template:"head" auto "body" minmax(0,1fr) "ans" auto "foot" auto / minmax(0,1fr); }
 #qCard.open.work .q-title{ font-size:var(--wt,24px); white-space:nowrap; overflow:hidden; line-height:1.5; padding:0; }
-#qCard.open.work.work-wrap .q-title{ white-space:normal; overflow:visible; line-height:1.15; }
+#qCard.open.work.work-wrap .q-title{ white-space:normal; overflow:visible; line-height:1.5; }
 #qCard.open.work .q-foot{ min-height:0 !important; }
 #qCard.open.work.work-idle .q-foot{ display:none; }
 #qCard.open.work .q-body{ margin-right:var(--wdock,0); overflow:auto; }
 #qCard.open.work.work-board .q-body{ display:none; }
-@media (max-width:1100px){ #qCard.open.work .q-count{ display:none; } }
+@media (max-width:1100px){ #qCard.open.work .q-count{ display:none; }
+  /* the chart buttons come after a few misses: they must not squeeze the title */
+  #qCard.open.work .q-head .btn, #qCard.open.work .q-tool-btn{ height:44px; min-height:44px; padding:0 9px; font-size:14px; } }
 .mb-bar{ flex:none; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .mb-dot,.mb-col{
   flex:none;
