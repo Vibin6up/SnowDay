@@ -1793,7 +1793,8 @@
       m.renderOrder = 1;
     }
     if (m.material && typeof m.material.clone === "function") {
-      m.material = m.material.clone();
+      const first = m.material; m.material = first.clone();
+      if (!first.userData.shared) first.dispose();   // never drawn; E.soft would keep it for good
       m.material.userData = Object.assign({}, m.material.userData, { shared: false });
     }
     return m;
@@ -3119,7 +3120,10 @@
     if (!tod || tod === "cycle") { if (E.cycleTimeOfDay) E.cycleTimeOfDay(true); }
     else { if (E.cycleTimeOfDay) E.cycleTimeOfDay(false); if (E.env) E.env(tod); }
     kid.poseHook = null; kid.shivering = false; kid.airY = 0; kid.airVy = 0; kid.landSquash = 0;
-    if (!STATIC) STATIC = buildStatic();
+    if (!STATIC) {
+      STATIC = buildStatic();
+      STATIC.root.traverse((o) => { if (o.material && o.material.map) o.material.map.userData = { shared: true }; });   // kept for the whole visit, also while the kid plays somewhere else
+    }
     const W = E.world, dyn = new T3.Group(), player = opts.player || SD.save.player, mem = memo(player);
     W.add(STATIC.root); W.add(dyn);
     if (document.fonts) document.fonts.ready.then(() => STATIC.signs.forEach((b) => b.userData.redraw && b.userData.redraw()));
@@ -3208,7 +3212,6 @@
     const ringGeo = E.geo("town.ring", () => new T3.PlaneGeometry(4.24, 4.24));
     const lockBorderGeo = E.geo("town.lockRing", () => new T3.RingGeometry(2.12, 2.34, 40));
     const lockBorderMat = new T3.MeshBasicMaterial({ color: 0x24304a, transparent: true, opacity: 0.78, depthWrite: false });
-    lockBorderMat.userData.shared = true;
     s.pins = [];
     s.pinBox = document.createElement("div"); s.pinBox.className = "town-pins"; document.body.appendChild(s.pinBox);
     ENT_IDS.forEach((id) => {

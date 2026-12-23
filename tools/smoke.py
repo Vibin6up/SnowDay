@@ -2,7 +2,8 @@
 """Smoke run: does the game still start, play and stop everywhere without an error? Headless Chrome, 2 to 5 minutes.
 
 Usage:  python3 tools/smoke.py                      everything
-        python3 tools/smoke.py --only bakery,sled   only these games ("app" = new player, lodge, closet, title)
+        python3 tools/smoke.py --only bakery,sled   only these games ("app" = new player, lodge, closet, title;
+                                                    "loops" = the same thing many times over, for leaks)
         python3 tools/smoke.py --root dist/snowday  test the built copy (run tools/make_web.py first)
         python3 tools/smoke.py --browser firefox    second browser
         --jobs N browsers at once (default: by the number of processor cores)   --play S seconds of real-time play (5)
@@ -12,31 +13,23 @@ What it does
              2. fast: tools/playbot.py plays the game to its own end with every answer right, then back to town. What it
                 paid must match tests/payouts.json, and the results card must show the same number.
   app        first visit: make a player, town, lodge twice, every closet tab, title, reload (the player is still there)
+  loops      fast: 10 lodge trips, then 5 rounds of 10 classmates who come, walk about and leave
 What makes it fail (exit code 1)
   a page error or console.error; a file the page asks for that is missing; a screen that does not open in time;
   a game that ends itself, shows "Let's try another game" or never reaches its end; a picture that stops being drawn;
   a payout that is not the one in tests/payouts.json;
-  textures or geometries that grow by more than 2 every time a game or the lodge is visited (see KNOWN_LEAKS)
+  a texture, shape or material that a visit to a game or the lodge, or a round of classmates, leaves behind: not one is
+  allowed. The message says where it was made. tools/leakwatch.py explains what counts.
 Pictures of every screen and results.json go to test-results/smoke/ (not in git). The outside network is blocked, so a
 run also shows that the game works offline.
 """
 import argparse, json, os, signal, sys, threading, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import playbot, shot
+import leakwatch, playbot, shot
 
 OUT = os.path.join(shot.ROOT, "test-results", "smoke")
 W, H = 1366, 600
-LEAK = 2   # textures or geometries a visit may leave behind
 END = 900  # game seconds a play may take; the slowest needs about 200
-# Leaks we know about: what a visit may leave behind without failing the run. Empty this when F-12 has fixed them.
-# bone_textures: E.dispose never frees the 4 bone textures of a character that is removed (RnD/01, PERF-09), so every
-# return to a part of town with another kid in view leaves some behind. They are counted apart from all other textures.
-KNOWN_LEAKS = {"bone_textures": {"cocoa": 12, "snowball": 12, "": 8}}   # per stage ("" = any other): 4 for each kid left behind; three customers, three rivals
-COUNT_BONES = """(function () {
-  var live = window.__smokeBones = new Set();
-  Object.defineProperty(THREE.Skeleton.prototype, 'boneTexture', { configurable: true, get: function () { return this._smokeBt || null; },
-    set: function (t) { this._smokeBt = t; if (t && t.addEventListener) { live.add(t); t.addEventListener('dispose', function () { live.delete(t); }); } } });
-})()"""
 LOOK = {"type": "girl", "skin": 3, "hair": 1, "hairStyle": "buns", "jacket": 5, "pants": 0, "boots": 2}
 SEED = {"players": [{"id": "smoke", "name": "Ada", "grade": 3, "subject": "both", "coins": 40, "look": LOOK}],
         "settings": {"v": 3, "roamLimit": 0, "quality": "high", "music": False}}   # high: the full look, and no quality change half way
@@ -66,11 +59,10 @@ class Run:
 
     def open(self, seed, inject=""):
         self.close()
-        self.b = shot.Browser({"w": W, "h": H, "outDir": OUT, "seed": seed, "root": self.args.root, "browser": self.args.browser, "inject": inject,
+        self.b = shot.Browser({"w": W, "h": H, "outDir": OUT, "seed": seed, "root": self.args.root, "browser": self.args.browser, "inject": leakwatch.INJECT + inject,
                                "args": ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]})
         self.need("window.SD && SD.App && SD.App.mode === 'title' && !document.getElementById('title').hidden", 60, "the title screen")
         self.b.ev("SD.E.renderer.setPixelRatio(0.5); 0")   # a quarter of the pixels: software drawing is slow, and the errors are the same
-        self.b.ev(COUNT_BONES)
     def close(self):
         if self.b: self.b.close(); self.b = None
 
@@ -84,7 +76,6 @@ class Run:
         for f in dict.fromkeys(self.b.srv.missing): self.note("missing file: " + f)
         self.b.srv.missing.clear()
     def shot(self, name): self.b.shot(name + ".jpg")
-    def memory(self): return self.b.ev("(function(m,n){return {textures: m.textures - n, bone_textures: n, geometries: m.geometries}})(SD.E.renderer.info.memory, __smokeBones.size)")
     def alive(self):
         """The picture is still being drawn (an error in the frame loop can stop it)."""
         a = self.b.ev("SD.E.renderer.info.render.frame")
@@ -186,18 +177,38 @@ class Run:
         if not within(end, rule["finish"]): self.note(f"payout: {end} coins at the end, tests/payouts.json says {rule['finish']}")
         if r["card"]["coins"] != r["gained"]: self.note(f"payout: the results card shows {r['card']['coins']} coins, the wallet gained {r['gained']}")
 
+    def left_behind(self, act):
+        """Do something, then list what it made that is still held although nothing shows it."""
+        self.b.ev("__leaks.mark()"); act(); return self.b.ev("__leaks.left()")
     def leaks(self, name, visit):
-        """Grows on every visit = a leak. The town itself moves (kids, animals), so growth must repeat to count."""
-        grew, before = None, self.memory()
+        """A first visit may fill a store that is kept on purpose (one lamp picture for all lamps). A leak comes back every time."""
         for _ in range(3):
-            visit()
-            now = self.memory(); d = {k: now[k] - before[k] for k in now}; before = now
-            grew = d if grew is None else {k: min(grew[k], d[k]) for k in d}
-            allowed = {k: KNOWN_LEAKS[k].get(name, KNOWN_LEAKS[k][""]) if k in KNOWN_LEAKS else LEAK for k in d}
-            if all(grew[k] <= allowed[k] for k in d): break
-        for k, v in grew.items():
-            if v > allowed[k]: self.note(f"leak: {v} more {k} after every visit" + (f" (known: {allowed[k]})" if k in KNOWN_LEAKS else ""))
-            elif v > LEAK: print(f"  known leak: {name} +{v} {k} per visit", flush=True)
+            left = self.left_behind(visit)
+            if not any(left["counts"].values()): return
+        self.leaked(left, f"every visit to {name}")
+    def leaked(self, left, when):
+        for k, v in left["counts"].items():
+            if v: self.note(f"leak: {v} more {k} after {when}. " + "; ".join(f"{n} x {w}" for w, n in left["where"].items() if w.startswith(k))[:500])
+
+    def loops(self):
+        """What a child does all day, many times over. The first two rounds may fill stores; after them nothing may stay behind."""
+        b = self.b
+        def secs(n): t = b.ev("__vt()"); self.need(f"__vt() > {t + n}", 120, f"{n} game seconds")
+        def trip():
+            b.ev("window.__turbo = true; window.__draw = 5; SD.App.enterLodge(); 0")
+            self.need("SD.App.mode === 'lodge' && !document.getElementById('fade').classList.contains('on')", 60, "the lodge"); secs(3)
+            b.ev("document.getElementById('homeBtn').click()"); self.in_town()
+        def classmates():
+            b.ev("window.__turbo = true; window.__draw = 5; SD.Town.test.fakeRemotes(10)"); secs(3)
+            # near enough for the detailed kid, far enough for the simple ones; and everybody makes a snow angel
+            b.ev("(function (p) { for (var i = 0; i < 10; i++) SD.Town.updateRemote('fake' + i, p.x + i * 2, p.z + 2, 0, 'snowangel'); })(SD.Town.test.state())"); secs(12)
+            b.ev("SD.Town.test.fakeRemotes(0)"); secs(1)
+        for what, act, n in (("lodge trips", trip, 10), ("rounds of 10 classmates", classmates, 5)):
+            act(); act(); before = b.ev("__leaks.raw()")
+            left = self.left_behind(lambda: [act() for _ in range(n - 2)]); after = b.ev("__leaks.raw()")
+            if any(left["counts"].values()): self.leaked(left, f"{n - 2} more {what}")
+            print(f"  {what}: " + ", ".join(f"{k} {before[k]} -> {after[k]}" for k in ("textures", "geometries", "programs", "materials")), flush=True)
+        b.ev("window.__turbo = false; window.__draw = 1; 0"); self.check()
 
     def app(self):
         self.stage = "new player"
@@ -269,7 +280,7 @@ def main():
         first.check() if first.b else None
         sys.exit(f"smoke: FAIL, the game does not start: {e}")
     finally: first.close()
-    todo = ["app"] + games
+    todo = ["app", "loops"] + games
     if args.only:
         want = args.only.split(","); unknown = [w for w in want if w not in todo]
         if unknown: sys.exit(f"smoke: unknown {', '.join(unknown)}. Choose from {', '.join(todo)}")
@@ -288,7 +299,7 @@ def main():
                     if name == "app": run.app()
                     else:
                         if not run.b: run.town()
-                        run.game(name)
+                        run.loops() if name == "loops" else run.game(name)
                 except Exception as e:
                     # say what the page logged first: it is usually the reason for the time-out
                     try: run.check(); run.shot("failed-" + name)
@@ -298,7 +309,7 @@ def main():
                 if name == "app": run.close()
                 times[name] = round(time.time() - t, 1)
                 with lock:
-                    bad = any(p[0] == name for p in problems[had:]) or (name == "app" and any(p[0] not in games for p in problems[had:]))
+                    bad = any(p[0] == name for p in problems[had:]) or (name == "app" and any(p[0] not in games + ["loops"] for p in problems[had:]))
                     print(f"{'FAIL' if bad else 'ok  '} {name:9} {times[name]:5.1f} s", flush=True)
         finally: run.close()
     crew = [threading.Thread(target=work, daemon=True) for _ in range(max(1, min(args.jobs, len(todo))))]
