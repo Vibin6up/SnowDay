@@ -217,7 +217,12 @@ jobs:
           echo "SNOWDAY_CONFIG=$RUNNER_TEMP/snowday-ci/config.php" >> "$GITHUB_ENV"
           php tools/ci/server_setup.php "$RUNNER_TEMP/snowday-ci/config.php"
       - name: Migrate
-        run: php server/bin/migrate.php
+        # On failure the last lines become a public annotation, readable without signing in.
+        run: |
+          set +e
+          php server/bin/migrate.php 2>&1 | tee "$RUNNER_TEMP/migrate.txt"; code=${PIPESTATUS[0]}
+          if [ "$code" != 0 ]; then echo "::error title=migrate failed::$(tail -n 6 "$RUNNER_TEMP/migrate.txt" | tr '\n' ' ' | cut -c1-900)"; fi
+          exit "$code"
       - name: Guards
         run: php server/bin/guards.php --require
       - name: Load the fake school
