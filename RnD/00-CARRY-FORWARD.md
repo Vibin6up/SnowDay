@@ -139,3 +139,9 @@
   running. Steps: bundle backup outside the repo → rewrite (`git filter-branch --env-filter` over `--all`, or
   filter-repo) → check 0 commits carry the old address and trees are unchanged (`git diff` old tip vs new tip is
   empty) → force-push → re-verify from a fresh clone of GitHub. Pushes are HELD until then.
+- **Plan numbering:** D68/D69/D72 name new packages W-30, W-31, W-32, but `plan/W-world-loop.md` already uses those
+  numbers. When the town redesign is added to the master plan, give them the next free numbers and fix the
+  decision rows.
+- **Town layout design delivered** (`prototypes/town-layout/`, three options, recommendation A "Star Wreath"); costs
+  are counted estimates, not measurements: grey-box walk on real Chromebooks comes before any art. Awaiting the
+  owner's choice.
