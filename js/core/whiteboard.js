@@ -1040,7 +1040,7 @@
 
   /** Every math question, except in blind mode: a board to look at is no help there and nothing would explain it. */
   Whiteboard.canShow = function (q) {
-    return !!q && q.subject === "math" && !(SD.Access && SD.Access.is && SD.Access.is("blind"));
+    return !!q && q.subject === "math" && !q.pics && !(SD.Access && SD.Access.is && SD.Access.is("blind"));
   };
 
   /** The banner gets the Board button only while it shows the question itself, not on "Tap the bowl!" and the like. */
