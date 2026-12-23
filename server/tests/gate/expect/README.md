@@ -1,0 +1,21 @@
+# Who may do what: one row for every call
+
+`refusal_test.php` reads every file here. A call of the server without a row fails the test, and so does a row whose call is
+gone. A package adds a file of its own (`<area>.php`), so two packages never change the same one. The failure prints a row to
+start from; think about it, do not just paste it: the row is the review.
+
+    'GET /teacher/classes/{cid}/thing' => ['for' => 'class', 'keys' => 'things things.[] things.[].id'],
+
+| Part | Meaning |
+|---|---|
+| `for` | the audience, one of the names in `Audience.php`. It says for every kind of caller which status they get |
+| `keys` | every name the good reply may have, with dots; `[]` is any entry of a list, `x.*` anything under x. A name that is not here fails: so nothing new reaches a browser unseen |
+| `ok` | status of the good reply, 200 when left out |
+| `body` | what a good call sends. `{a}` `{a2}` `{b}` are class ids, `{student}` a person's id. A function gets the world and the caller, and may give `['body' => ..., 'cookie' => ...]` |
+| `but` | caller => status, for a caller whose good call is answered differently (a child already in another class: 409) |
+| `before` | function(World): prepares the state, such as archiving the class |
+| `ids` | other ids for the address, such as `['uid' => '{teacher}']`. Usual: cid = class A, sid = its student, uid = the waiting adult, every other = the prepared row |
+| `swap` | list of `[body, status]`: ids in the body that are not the caller's to use |
+| `also` | people and classes the reply names although the caller did not know them |
+| `projector` | true: the reply may stand on a wall, so no question grade, level or skill in it (D60). Replies to children are always checked |
+| `picks_grade` | true: the child's own "which grade are you in" call may use the word grade |

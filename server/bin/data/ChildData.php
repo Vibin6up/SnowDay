@@ -1,0 +1,269 @@
+<?php
+declare(strict_types=1);
+
+namespace SnowDay\Bin;
+
+use SnowDay\Classes\Work;
+use SnowDay\Core\Db;
+
+/** Everything stored about one child: count it, collect it, delete it, and prove that it is gone. For the command line only. */
+final class ChildData
+{
+    /** @return array<string,array<string,mixed>> the list of map.php */
+    public static function map(): array
+    {
+        static $map = null;
+        return $map ??= require __DIR__ . '/map.php';
+    }
+
+    /** Tables of this database that map.php does not name, and columns that name an account but are not covered. Must be empty. */
+    public static function unmapped(\PDO $pdo, ?array $map = null): array
+    {
+        $map ??= self::map();
+        $bad = [];
+        foreach ($pdo->query('SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE()') as $r) {
+            if (!isset($map[$r['t']])) {
+                $bad[$r['t']] = "table {$r['t']}";
+            } elseif ($r['c'] === 'user_id' && $map[$r['t']]['who'] === null && $r['t'] !== 'class_staff') {
+                $bad["{$r['t']}.user_id"] = "column {$r['t']}.user_id";
+            }
+        }
+        foreach (array_keys($map) as $table) {
+            if (!$pdo->query("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = " . $pdo->quote($table))->fetchColumn()) {
+                $bad[$table] = "table $table is in map.php but not in the database";
+            }
+        }
+        // A link to an account that is neither the child's own row nor "the grown-up who did it".
+        foreach ($pdo->query("SELECT table_name AS t, column_name AS c FROM information_schema.key_column_usage
+            WHERE table_schema = DATABASE() AND referenced_table_name = 'users'") as $r) {
+            if (!preg_match('/^user_id$|_by$|^from_user_id$|^owner_user_id$/', $r['c'])) {
+                $bad["{$r['t']}.{$r['c']}"] = "column {$r['t']}.{$r['c']}";
+            }
+        }
+        return array_values($bad);
+    }
+
+    private static function where(string $who, int $id): string
+    {
+        return str_replace(':id', (string) $id, $who);
+    }
+
+    /** @return array<string,int> table => rows about this child, only where there are some */
+    public static function count(Db $db, int $id): array
+    {
+        $out = [];
+        foreach (self::map() as $table => $how) {
+            $n = $how['who'] === null ? 0 : (int) $db->one("SELECT COUNT(*) AS n FROM $table WHERE " . self::where($how['who'], $id))['n'];
+            if ($n > 0) {
+                $out[$table] = $n;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The one child somebody means: a public id, or a class and a name. Children who left the class are found as well.
+     * @return array<string,mixed> the row of users
+     */
+    public static function find(Db $db, string $who, string $name = ''): array
+    {
+        if ($name === '') {
+            $user = preg_match('/^[a-z0-9]{12}$/D', $who) ? $db->one('SELECT * FROM users WHERE public_id = ?', [$who]) : null;
+            $user ?? throw new \RuntimeException("There is no account $who. Give the 12 signs of the child's id, or the class and the child's name.");
+        } else {
+            $class = ClassData::find($db, $who);
+            $all = $db->all("SELECT u.*, e.status AS in_class FROM users u JOIN enrollments e ON e.user_id = u.id
+                WHERE e.class_id = ? AND u.role = 'student' AND u.display_name = ? ORDER BY u.id", [$class['id'], $name]);
+            if (count($all) !== 1) {
+                $list = array_map(fn ($u) => "\n  {$u['public_id']}  {$u['display_name']}  ({$u['in_class']})", $all);
+                throw new \RuntimeException($all ? 'More than one child fits. Use the id:' . implode('', $list) : "Nobody called \"$name\" is or was in \"{$class['name']}\".");
+            }
+            $user = $all[0];
+        }
+        if ($user['role'] !== 'student') {
+            throw new \RuntimeException('That account is a grown-up\'s, not a child\'s. If a child chose "teacher" by mistake, the owner first changes the role to student.');
+        }
+        return $user;
+    }
+
+    /** "Maya R. (id abc..., in Pinecone Room)", for the person at the keyboard. Never for a log. */
+    public static function describe(Db $db, array $user): string
+    {
+        $in = $db->one('SELECT c.name FROM enrollments e JOIN classes c ON c.id = e.class_id WHERE e.live_user = ?', [$user['id']]);
+        return "{$user['display_name']} (id {$user['public_id']}, " . ($in === null ? 'in no class now' : "in \"{$in['name']}\"") . ", account since {$user['created_at']} UTC)";
+    }
+
+    // ---------- export ----------
+
+    /**
+     * Every row about the child, readable: numbers of other people are left out, skills and classes get their names.
+     * $class: only what belongs to that class. @return array<string,list<array<string,mixed>>>
+     */
+    public static function collect(Db $db, int $id, ?int $class = null): array
+    {
+        $skills = array_column($db->all('SELECT skill_key, name FROM skills'), 'name', 'skill_key');
+        $classes = array_column($db->all('SELECT id, name FROM classes'), 'name', 'id');
+        $out = [];
+        foreach (self::map() as $table => $how) {
+            if ($how['who'] === null || $table === 'rate_limits' || $table === 'app_kv') {
+                continue;                                       // counts of tries and an open question: nothing to read
+            }
+            $where = self::where($how['who'], $id);
+            if ($class !== null) {
+                if ($table === 'answer_details') {
+                    $where = "answer_id IN (SELECT id FROM answer_events WHERE user_id = $id AND class_id = $class)";
+                } elseif ($db->one("SELECT 1 AS y FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = 'class_id'", [$table])) {
+                    $where .= " AND class_id = $class";
+                } else {
+                    continue;
+                }
+            }
+            $rows = $db->all("SELECT * FROM $table WHERE $where");
+            foreach ($rows as &$row) {
+                $row = array_diff_key($row, array_flip($how['hide']));
+                foreach ($row as $column => $v) {
+                    if ($column === 'skill_key') {
+                        $row['skill'] = $skills[$v] ?? null;
+                        unset($row[$column]);
+                    } elseif ($column === 'class_id') {
+                        $row['class'] = $v === null || $v === 0 ? null : $classes[$v] ?? '(a class that was deleted)';
+                        unset($row[$column]);
+                    } elseif (is_string($v) && preg_match('/(_json|^evidence|^payload|^choices|^pre_claims|^details)$/D', $column)) {
+                        $row[$column] = json_decode($v, true) ?? $v;
+                    } elseif (is_string($v) && !mb_check_encoding($v, 'UTF-8')) {
+                        $row[$column] = bin2hex($v);
+                    }
+                }
+                if (isset($row['details']['sent_out'])) {
+                    $row['details'] = ['sent_out' => 'this child, with the class'];      // the numbers of the classmates
+                }
+            }
+            unset($row);
+            if ($rows) {
+                $out[$table] = $rows;
+            }
+        }
+        return $out;
+    }
+
+    /** The same in plain words, for a parent. @param array<string,list<array<string,mixed>>> $all from collect() */
+    public static function summary(array $all): string
+    {
+        $u = $all['users'][0] ?? [];
+        $w = $all['wallets'][0] ?? null;
+        $lines = [];
+        if ($u) {
+            $lines[] = "Name in the game: {$u['display_name']}";
+            $lines[] = 'Signs in with: ' . ($u['auth_type'] === 'google' ? 'a Google account' . ($u['email_domain'] ? " of {$u['email_domain']}" : '') . '. The email address is not stored.' : 'pictures');
+            $lines[] = "Account since: {$u['created_at']} UTC. Last played: " . ($u['last_active_day'] ?? 'never');
+        }
+        foreach ($all['enrollments'] ?? [] as $e) {
+            $lines[] = "Class: {$e['class']} ({$e['status']}), since {$e['joined_at']} UTC" . ($e['ended_at'] ? ", until {$e['ended_at']} UTC" : '');
+        }
+        if ($w) {
+            $lines[] = "Coins: {$w['balance']} now, {$w['lifetime_earned']} earned and {$w['lifetime_spent']} spent in all";
+        }
+        foreach (['inventory' => 'Things owned', 'achievements_unlocked' => 'Badges', 'game_sessions' => 'Games played in the last 180 days', 'teacher_alerts' => 'Notes to the teacher about this child',
+            'student_settings' => 'Own settings made by the teacher', 'audit_log' => 'Lines in the record of changes'] as $table => $title) {
+            $lines[] = "$title: " . count($all[$table] ?? []);
+        }
+        $answers = $all['answer_events'] ?? [];
+        $lines[] = 'Answers kept (the last 90 days): ' . count($answers);
+        foreach (['math' => 'math', 'ela' => 'reading'] as $subject => $word) {
+            $of = array_filter($answers, fn ($a) => $a['subject'] === $subject);
+            if ($of) {
+                $right = count(array_filter($of, fn ($a) => (int) $a['correct_first'] === 1));
+                $lines[] = "  $word: " . count($of) . " questions, $right right at the first try (" . round(100 * $right / count($of)) . '%)';
+            }
+        }
+        return implode("\n", $lines) . "\n";
+    }
+
+    // ---------- delete ----------
+
+    /**
+     * Removes the child for good, in one transaction. What stays, on purpose:
+     * - lines in audit_log, without whom they were about (no number, no details, no network): that a class changed is still true;
+     * - one line "student.deleted" and, for a request, one row in data_requests: the account's number and no name. After a backup
+     *   is restored the number is what lets us delete the child again;
+     * - gifts to a class: how much and to how many, never to whom.
+     * @param string $why the word for the audit line: request, idle, closed, class_deleted
+     */
+    public static function delete(Db $db, int $id, string $why, int $now, string $actor = 'owner'): void
+    {
+        Work::run($db, function (Db $db) use ($id, $why, $now, $actor): void {
+            $at = gmdate('Y-m-d H:i:s', $now);
+            // The order of all class changes: classes, then the account (Classes\Work).
+            foreach ($db->all('SELECT class_id FROM enrollments WHERE user_id = ? ORDER BY class_id', [$id]) as $row) {
+                Work::lockClass($db, (int) $row['class_id']);
+            }
+            $user = $db->one('SELECT * FROM users WHERE id = ? FOR UPDATE', [$id]) ?? throw new \RuntimeException('That account is gone already.');
+            if ($user['role'] === 'owner' || $db->one('SELECT id FROM classes WHERE owner_user_id = ? LIMIT 1', [$id]) !== null) {
+                throw new \RuntimeException('That account owns the site or a class, so it cannot be deleted here.');
+            }
+            $db->run('DELETE FROM role_preassignments WHERE email_hmac = ?', [$user['email_hmac'] ?? '']);
+            $db->run('DELETE FROM app_kv WHERE k = ?', ["move.$id"]);
+            $db->run('DELETE FROM rate_limits WHERE bucket LIKE ?', ["%:u$id"]);
+            // The numbers of the children an archiving sent out (ClassCalls::archive).
+            foreach ($db->all("SELECT id, details FROM audit_log WHERE action = 'class.archived' AND details LIKE ?", ["%$id%"]) as $line) {
+                $details = json_decode($line['details'], true);
+                if (in_array($id, $details['sent_out'] ?? [], true)) {
+                    $details['sent_out'] = array_values(array_diff($details['sent_out'], [$id]));
+                    $db->run('UPDATE audit_log SET details = ? WHERE id = ?', [json_encode($details), $line['id']]);
+                }
+            }
+            // The details of a line about the child can hold their grades and settings.
+            $db->run("UPDATE audit_log SET target_id = NULL, details = NULL, ip_hmac = NULL WHERE target_type = 'user' AND target_id = ?", [$id]);
+            $db->run('UPDATE audit_log SET actor_id = NULL, ip_hmac = NULL WHERE actor_id = ?', [$id]);
+            $db->run("UPDATE data_requests SET target_note = NULL WHERE target_type = 'user' AND target_id = ?", [$id]);
+            $db->run('DELETE FROM users WHERE id = ?', [$id]);          // the foreign keys take everything else
+            $db->run("INSERT INTO audit_log (actor_role, action, target_type, target_id, details, created_at) VALUES (?, ?, 'user', ?, ?, ?)",
+                [$actor, $user['role'] === 'student' ? 'student.deleted' : 'user.deleted', $id, json_encode(['why' => $why]), $at]);
+            // Last, and inside: when the note cannot be written, nothing was deleted.
+            Deletions::note('student', $id, $user['public_id'], $user['created_at'], $now);
+        });
+    }
+
+    /**
+     * Looks through every column of every table for what is left of a child. Allowed: the notes delete() leaves.
+     * Whole numbers are compared only in columns that hold account numbers, unless $everywhere (for a test whose number is nowhere else).
+     * @param list<string> $words the public id; in a test also the name
+     * @return list<string> "table.column: rows"
+     */
+    public static function leftovers(\PDO $pdo, int $id, array $words, bool $everywhere = false): array
+    {
+        $found = [];
+        $columns = $pdo->query('SELECT table_name AS t, column_name AS c, data_type AS d FROM information_schema.columns WHERE table_schema = DATABASE() ORDER BY 1, ordinal_position')->fetchAll();
+        foreach ($columns as ['t' => $t, 'c' => $c, 'd' => $d]) {
+            $or = [];
+            $values = [];
+            if (str_ends_with($d, 'int')) {
+                if ($everywhere || preg_match('/user|_by$|^actor_id$/', $c) || ($t === 'users' && $c === 'id')) {
+                    $or[] = "`$c` = $id";
+                } elseif ($c === 'target_id') {
+                    $or[] = "(`$c` = $id AND target_type = 'user')";
+                }
+            } elseif (preg_match('/char|text|json|binary|blob/', $d)) {
+                foreach ([...$words, ...($everywhere ? [(string) $id] : [])] as $word) {
+                    $or[] = "INSTR(CAST(`$c` AS CHAR CHARACTER SET utf8mb4), ?) > 0";
+                    $values[] = $word;
+                }
+            }
+            if (!$or) {
+                continue;
+            }
+            $but = match ("$t.$c") {
+                'audit_log.target_id' => " AND action NOT IN ('student.deleted', 'student.exported')",
+                'data_requests.target_id' => ' AND 1 = 0',
+                default => '',
+            };
+            $st = $pdo->prepare("SELECT COUNT(*) FROM `$t` WHERE (" . implode(' OR ', $or) . ")$but");
+            $st->execute($values);
+            $n = (int) $st->fetchColumn();
+            if ($n > 0) {
+                $found[] = "$t.$c: $n";
+            }
+        }
+        return $found;
+    }
+}

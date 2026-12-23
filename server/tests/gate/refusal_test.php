@@ -1,0 +1,364 @@
+<?php
+/* THE GATE. Nobody can reach what they should not: every call of the server's own route table, as every kind of caller, against the
+   table in expect/. When this is red on the day of a lesson, the class plays as guests.
+   Usage: SNOWDAY_DEV_NAME=<name> php server/tests/gate/refusal_test.php [--only=/teacher/classes]
+   For each call: a row must exist; every caller gets the status the row says, also dead and stolen-looking sessions; a refused
+   call changes nothing and names nobody; a good reply has only the names the row lists; no address, no other child, no internal
+   number; nothing that tells a child their level; ids swapped with somebody else's; the anti-forgery header missing, wrong or
+   somebody else's; another site; another content type; too big; other methods and "_method"; and accounts switched off. */
+declare(strict_types=1);
+require __DIR__ . '/World.php';
+require __DIR__ . '/Audience.php';
+
+use SnowDay\Core\{Route, Router};
+
+$started = microtime(true);
+$only = getopt('', ['only:'])['only'] ?? '';
+$w = new World();
+$router = Router::fromFolders(dirname(__DIR__, 2) . '/src');
+$routes = $router->all();
+$expect = [];
+foreach (glob(__DIR__ . '/expect/*.php') ?: [] as $file) {
+    foreach (require $file as $name => $row) {
+        isset($expect[$name]) && throw new LogicException("$name has two rows");
+        $expect[$name] = $row;
+    }
+}
+
+$found = [];
+$fail = function (string $route, string $what) use (&$found): void {
+    $found[$route][] = $what;
+};
+
+// ---------- helpers ----------
+
+/** {a} {a2} {b}: class ids; {student} and so on: people's ids */
+$fill = function (mixed $v) use (&$fill): mixed {
+    if (is_array($v)) {
+        return array_map($fill, $v);
+    }
+    return is_string($v) ? preg_replace_callback('/^\{(\w+)\}$/D', fn ($m) => World::pid(in_array($m[1], ['a', 'a2', 'b'], true) ? "class $m[1]" : $m[1]), $v) : $v;
+};
+$usual = ['cid' => '{a}', 'sid' => '{student}', 'uid' => '{waiting}'];
+$address = function (string $pattern, array $ids) use ($fill, $usual): string {
+    return preg_replace_callback('/\{(\w+)\}/', fn ($m) => rawurlencode((string) $fill($ids[$m[1]] ?? $usual[$m[1]] ?? (string) World::ROW)), $pattern);
+};
+
+/** Every name in a reply, with dots. */
+$names = function (mixed $v, string $at = '') use (&$names): array {
+    $out = [];
+    foreach (is_array($v) ? $v : [] as $k => $one) {
+        $here = ltrim("$at." . (is_int($k) ? '[]' : $k), '.');
+        $out[$here] = true;
+        $out += $names($one, $here);
+    }
+    return $out;
+};
+$notListed = function (array $r, string $keys) use ($names): array {
+    $list = preg_split('/\s+/', trim($keys), -1, PREG_SPLIT_NO_EMPTY);
+    $open = array_map(fn ($k) => substr($k, 0, -1), array_filter($list, fn ($k) => str_ends_with($k, '.*')));
+    return array_values(array_filter(array_keys($names($r['json'])), fn ($name) => !in_array($name, $list, true)
+        && !array_filter($open, fn ($o) => str_starts_with($name, $o))));
+};
+
+$catalog = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/catalog.json'), true);
+$levelWords = array_unique(array_filter([...array_column($catalog['skills'], 'id'), ...array_column($catalog['skills'], 'name'), ...array_column($catalog['skill_standards'], 'standard_code')]));
+/** What in a reply tells the level of a child's questions (D60, D73). */
+$level = function (array $r, array $row) use ($levelWords, $names): array {
+    $found = [];
+    foreach (array_keys($names($r['json'])) as $name) {
+        $last = basename(str_replace('.', '/', $name));
+        if ($last !== 'appearance_grade' && !(($row['picks_grade'] ?? false) && $name === 'error.fields.grade')
+            && preg_match('/grade|level|standard|skill_|^skill$|strand|mastery|^band$|theta|subject_mode/i', $last)) {
+            $found[] = "the name \"$name\"";
+        }
+    }
+    foreach ($levelWords as $word) {
+        // Whole words only: "Add" is not in "Address".
+        preg_match('/(?<![\w.])' . preg_quote($word, '/') . '(?![\w])/iu', $r['text']) && $found[] = "\"$word\"";
+    }
+    if (preg_match('/\bgrade[ _-]?[1-5]\b|\b[1-5](st|nd|rd|th)[ -]grade|\b(above|below|on)[ -](grade|level)\b/i', $r['text'], $m)) {
+        $found[] = "\"$m[0]\"";
+    }
+    return $found;
+};
+
+/** What every reply must have, whatever it says. */
+$shape = function (array $r) use ($names): array {
+    $h = $r['headers'];
+    $wrong = [];
+    ($h['cache-control'] ?? '') === 'no-store' || $wrong[] = 'without Cache-Control: no-store';
+    ($h['x-content-type-options'] ?? '') === 'nosniff' || $wrong[] = 'without nosniff';
+    isset($h['x-powered-by']) && $wrong[] = 'with X-Powered-By';
+    if ($r['status'] === 0 || $r['status'] >= 500 && ($r['json']['error']['code'] ?? '') === 'server_error') {
+        $wrong[] = 'the server broke';
+    }
+    if ($r['status'] >= 400 && $r['text'] !== '' && array_diff(array_map(fn ($n) => preg_replace('/^error\.fields\..+/', 'error.fields', $n), array_keys($names($r['json']))),
+        ['error', 'error.code', 'error.message', 'error.retry_after', 'error.fields'])) {
+        $wrong[] = 'not in the one error shape';
+    }
+    return $wrong;
+};
+$say = fn (array $r): string => $r['status'] . (isset($r['json']['error']['code']) ? " {$r['json']['error']['code']}" : '');
+
+/** The names of query and body fields the server's code reads anywhere, and the usual ones somebody would try. */
+$tries = ['user', 'user_id', 'uid', 'id', 'sid', 'student', 'student_id', 'child', 'public_id', 'as', 'class', 'class_id', 'cid', 'to', 'for', 'account', 'owner'];
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/src', FilesystemIterator::SKIP_DOTS)) as $file) {
+    preg_match_all('/(?:->query|->body)\s*\[\s*[\'"](\w+)[\'"]|->(?:text|number|choice)\(\s*[\'"](\w+)[\'"]/', (string) file_get_contents((string) $file), $m);
+    $tries = [...$tries, ...array_filter([...$m[1], ...$m[2]])];
+}
+$tries = array_values(array_unique($tries));
+
+// ---------- the table and the server ----------
+
+foreach (array_diff_key($expect, $routes) as $name => $_) {
+    $fail($name, 'has a row in expect/ but the server has no such call. Take the row out');
+}
+
+$order = ['teacher', 'student_new', 'student', 'owner', 'waiting', 'pre', 'signed_out', ...array_keys($w->callers)];
+$done = 0;
+foreach ($routes as $name => $route) {
+    /** @var Route $route */
+    if ($only !== '' && !str_contains($name, $only)) {
+        continue;
+    }
+    $done++;
+    $row = $expect[$name] ?? null;
+    if ($row === null) {
+        $guess = Audience::guess($route->access);
+        $fail($name, "NO ROW: nobody has said who may do this. To start with, in expect/<area>.php:\n        '$name' => ['for' => '$guess'," . ($route->changesThings() ? " 'body' => []," : '') . " 'keys' => '...'],");
+        $row = ['for' => $guess === 'nobody has said' ? 'site owner, fresh' : $guess, 'new' => true];
+    }
+    $new = isset($row['new']);
+    $who = Audience::table($row['for']);
+    $changes = $route->changesThings();
+    $path = $address($route->pattern, $row['ids'] ?? []);
+    $before = $row['before'] ?? null;
+    $ready = function () use ($w, $before): void {
+        $w->back();
+        $before && $before($w);
+    };
+    $bodyFor = function (string $caller) use ($row, $w, $fill, $changes): array {
+        $b = $row['body'] ?? [];
+        $b = $b instanceof Closure ? $b($w, $caller) : ['body' => $b];
+        return [$changes ? $fill($b['body']) : null, isset($b['cookie']) ? ['cookie' => $b['cookie']] : []];
+    };
+    $may = array_keys(array_filter($who, fn ($status) => $status === 0));
+    $but = $row['but'] ?? [];
+    $best = null;
+    foreach ($order as $caller) {
+        if (in_array($caller, $may, true) && !isset($but[$caller])) {
+            $best = $caller;
+            break;
+        }
+    }
+    $check = function (array $r, string $caller, string $how) use ($w, $fail, $name, $shape, $level, $row, $changes): void {
+        foreach ($shape($r) as $wrong) {
+            $fail($name, "as $caller$how: $wrong ({$r['status']})");
+        }
+        // A refusal names nobody. A child, and somebody not signed in, never learns a level.
+        $leaks = $w->leaks($r, $caller, $r['status'] < 400 || $r['status'] === 409 ? $row['also'] ?? [] : []);
+        if ($leaks) {
+            $fail($name, "as $caller$how: the reply ({$r['status']}) has " . implode(', ', array_slice(array_unique($leaks), 0, 4)));
+        }
+        if (in_array($caller, [...Audience::NOBODY, 'pre', ...Audience::STUDENTS], true) || ($row['projector'] ?? false)) {
+            $told = $level($r, $row);
+            $told && $fail($name, "as $caller$how: the reply tells the level of the questions: " . implode(', ', array_slice(array_unique($told), 0, 4)));
+        }
+    };
+
+    // 1. Everybody who may not.
+    $ready();
+    $state = $w->state();
+    $unchanged = function (string $after) use ($w, &$state, $fail, $name): void {
+        $is = $w->state();
+        if ($is !== $state) {
+            $diff = [...array_diff($is, $state), ...array_diff($state, $is)];
+            $fail($name, "$after: refused, but something changed all the same: " . implode(' | ', array_unique(array_map(fn ($l) => explode(' ', $l)[0], $diff))));
+            $state = $is;
+        }
+    };
+    foreach ($who as $caller => $status) {
+        if ($status !== 0) {
+            [$body] = ($row['body'] ?? null) instanceof Closure ? [[]] : $bodyFor($caller);
+            $r = $w->send($route->method, $path, $caller, $body);
+            $r['status'] === $status || $fail($name, "as $caller: {$say($r)}, must be $status");
+            $check($r, $caller, '');
+        }
+    }
+    $unchanged('callers who may not');
+
+    // 2. Everybody who may: the reply has what the row lists and nothing else.
+    foreach ($may as $caller) {
+        $changes && $ready();
+        [$body, $more] = $bodyFor($caller);
+        $r = $w->send($route->method, $path, $caller, $body, $more);
+        $want = $but[$caller] ?? $row['ok'] ?? 200;
+        if (!$new && $r['status'] !== $want) {
+            $fail($name, "as $caller: {$say($r)}, must be $want");
+        }
+        $check($r, $caller, '');
+        if (!$new && $r['status'] < 300) {
+            $adult = !in_array($caller, [...Audience::NOBODY, 'pre', ...Audience::STUDENTS], true);
+            $extra = $notListed($r, $row['keys'] . ($adult ? ' ' . ($row['keys_adult'] ?? '') : '') . (str_starts_with($caller, 'owner') && str_contains($name, '/settings') ? ' site.* site' : ''));
+            $extra && $fail($name, "as $caller: the reply has names that no row lists: " . implode(', ', array_slice($extra, 0, 6)));
+        }
+    }
+
+    if ($best !== null) {
+        // 3. Another site, another kind of body, too much of it. For every call that changes something, signed in or not.
+        $ready();
+        $state = $w->state();
+        if ($changes) {
+            [$body, $more] = $bodyFor($best);
+            $state = $w->state();
+            $try = function (string $how, int $want, array $change, array|string|null $send) use ($w, $route, $path, $best, $more, $fail, $name, $say, $check): void {
+                $r = $w->send($route->method, $path, $best, $send, $change + $more);
+                $r['status'] === $want || $fail($name, "as $best, $how: {$say($r)}, must be $want");
+                $check($r, $best, ", $how");
+            };
+            $try('from another site', 403, ['origin' => 'https://evil.example'], $body);
+            $try('from the same name on another port', 403, ['origin' => 'http://localhost:1'], $body);
+            $try('without saying from where', 403, ['origin' => null], $body);
+            $try('from "null"', 403, ['origin' => 'null'], $body);
+            $try('sent across sites, as the browser says', 403, ['headers' => ['Sec-Fetch-Site: cross-site']], $body);
+            $try('as text/plain', 400, ['type' => 'text/plain'], $body);
+            $try('as a web form', 400, ['type' => 'application/x-www-form-urlencoded'], 'a=1&confirm=yes');
+            $try('without a type', 400, ['type' => null], $body);
+            $try('with a list for a body', 400, [], '[1]');
+            $try('with broken JSON', 400, [], '{"a":');
+            $try('too big', 413, [], '{"a":"' . str_repeat('x', $route->maxBody) . '"}');
+            if ($row['for'] !== 'everybody') {
+                // 4. The anti-forgery header.
+                $try('without X-SD-CSRF', 403, ['csrf' => null], $body);
+                $try('with a made-up X-SD-CSRF', 403, ['csrf' => str_repeat('0', 64)], $body);
+                $try("with somebody else's X-SD-CSRF", 403, ['csrf' => $w->callers[$best === 'teacher_other' ? 'teacher' : 'teacher_other']['csrf']], $body);
+            }
+            $unchanged('another site, body or X-SD-CSRF');
+        }
+
+        // 5. Other methods, and the old ways to ask for one.
+        $known = array_map(fn ($r) => $r->method, array_filter($routes, fn ($r) => $r->pattern === $route->pattern));
+        $first = array_values($known)[0] === $route->method;
+        foreach ($first ? array_diff(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'TRACE', 'PROPFIND'], $known) : [] as $method) {
+            if ($router->find($method, $path) !== null) {
+                continue;               // /owner/users/find is also /owner/users/{uid} for PATCH, which has its own row
+            }
+            $as = array_values($known)[0];
+            $r = $w->send($method, $path, $best, $method === 'GET' ? null : ['_method' => $as], ['headers' => ["X-HTTP-Method-Override: $as", "X-HTTP-Method: $as"]]);
+            in_array($r['status'], [404, 405, 501], true) || $fail($name, "$method on this address, as $best: {$say($r)}, must be 404");
+        }
+        if ($route->method === 'GET') {
+            foreach (['DELETE', 'PATCH', 'POST'] as $method) {
+                $r = $w->send('GET', "$path?_method=$method", $best, null, ['headers' => ["X-HTTP-Method-Override: $method", "X-HTTP-Method: $method", "X-Method-Override: $method"]]);
+                $new || $r['status'] === ($row['ok'] ?? 200) || $fail($name, "GET that says it is $method, as $best: {$say($r)}, must be the plain GET");
+            }
+        }
+        $unchanged('other methods');
+    }
+
+    // 6. Ids in the address that belong to somebody else, or to nothing. The same answer for all, so nobody can try ids out.
+    preg_match_all('/\{(\w+)\}/', $route->pattern, $m);
+    foreach ($m[1] as $id) {
+        foreach ($may as $caller) {
+            if (isset($but[$caller])) {
+                continue;
+            }
+            $not = match ($id) {
+                'cid' => ['{b}', '{student}', (string) World::id('class a')],
+                'sid' => ['{student_other}', '{student_new}', '{teacher}', '{a}', (string) World::id('student')],
+                'uid' => ['{a}', (string) World::id('student')],
+                default => ['{student}', '{a}'],
+            };
+            $said = [];
+            foreach ([...$not, 'nosuchthing1', '0', '-1', '99999999999999999999', '1%20OR%201=1', "x'", '..', '%2e%2e', '*', 'null'] as $other) {
+                $ids = [$id => '@@'] + ($row['ids'] ?? []);
+                $there = str_replace('%40%40', $fill($other), $address($route->pattern, $ids));
+                $r = $w->send($route->method, $there, $caller, $changes ? $bodyFor($caller)[0] : null);
+                $r['status'] === 404 || $fail($name, "as $caller with {" . $id . "} = $other: {$say($r)}, must be 404");
+                $said[$r['text']] = true;
+                $check($r, $caller, " with {" . $id . "} = $other");
+            }
+            count($said) === 1 || $fail($name, "as $caller: not every wrong {" . $id . '} gets the same answer, so ids can be tried out');
+        }
+    }
+    if (str_contains($route->pattern, '{uid}') && str_ends_with(Audience::guess($route->access), 'fresh')) {
+        $r = $w->send($route->method, $address($route->pattern, ['uid' => '{owner}']), 'owner', $bodyFor('owner')[0]);
+        $r['status'] === 403 || $fail($name, "as owner on the owner's own account: {$say($r)}, must be 403");
+    }
+    // Class B's child under class A, and the other way round, as each one's teacher: done above for A; here for B.
+    if (str_contains($route->pattern, '{sid}')) {
+        $r = $w->send($route->method, $address($route->pattern, ['cid' => '{b}', 'sid' => '{student}']), 'teacher_other', $bodyFor('teacher_other')[0]);
+        $r['status'] === 404 || $fail($name, "as teacher_other, own class but a child of class A: {$say($r)}, must be 404");
+        $check($r, 'teacher_other', ', own class but a child of class A');
+    }
+    $unchanged('ids of somebody else');
+
+    // 7. Ids in the body.
+    foreach ($row['swap'] ?? [] as [$body, $status]) {
+        foreach ($may as $caller) {
+            $r = $w->send($route->method, $path, $caller, $fill($body));
+            $r['status'] === $status || $fail($name, "as $caller with " . json_encode($body) . ": {$say($r)}, must be $status");
+            $check($r, $caller, ' with ' . json_encode($body));
+        }
+    }
+    $unchanged("somebody else's ids in the body");
+
+    // 8. A child who names another child, in every field and query anybody thought of.
+    if (in_array('student', $may, true) && $row['for'] !== 'everybody') {
+        $ready();
+        $others = ['classmate', 'student_other'];
+        $theirs = $w->state($others);
+        $strip = fn (string $text): string => preg_replace('/"(server_time|expires_at)":\d+/', '', $text);
+        $plain = $changes ? '' : $strip($w->send('GET', $path, 'student')['text']);
+        foreach ($tries as $field) {
+            foreach ($changes ? [World::pid('classmate')] : [World::pid('classmate'), (string) World::id('classmate'), World::pid('student_other'), World::pid('class b')] as $value) {
+                $r = $w->send($route->method, "$path?$field=$value", 'student', $changes ? [$field => $value] + (array) $bodyFor('student')[0] : null);
+                $check($r, 'student', " with $field=$value");
+                if (!$changes && $strip($r['text']) !== $plain) {
+                    $fail($name, "as student with ?$field=$value: another answer than without it ({$say($r)})");
+                }
+                $changes && $r['status'] < 300 && $w->state($others) !== $theirs && $fail($name, "as student with $field=$value: another child's rows changed");
+            }
+        }
+    }
+
+    // 9. Accounts switched off, or maintenance: nothing answers but what the game needs to start.
+    if ($best !== null) {
+        $w->back();
+        foreach (['accounts_mode' => 'off', 'maintenance' => 'on'] as $flag => $value) {
+            $w->db->exec("REPLACE INTO app_kv VALUES ('flag.$flag', '$value', UTC_TIMESTAMP())");
+            $r = $w->send($route->method, $path, $best, $changes ? [] : null);
+            $w->db->exec($flag === 'accounts_mode' ? "UPDATE app_kv SET v = 'optional' WHERE k = 'flag.accounts_mode'" : "DELETE FROM app_kv WHERE k = 'flag.maintenance'");
+            $lives = $flag === 'maintenance' ? ['GET /health'] : ['GET /health', 'GET /bootstrap', 'POST /client-errors'];
+            ($r['status'] === 503) !== in_array($name, $lives, true) || $fail($name, "with $flag $value: {$say($r)}");
+        }
+    }
+    if (!isset($found[$name])) {
+        printf("ok    %-62s for: %s\n", $name, $row['for']);
+    } else {
+        foreach ($found[$name] as $i => $what) {
+            echo $i === 25 ? 'FAIL  ... and ' . (count($found[$name]) - 25) . " more\n" : ($i < 25 ? "FAIL  $name: $what\n" : '');
+        }
+    }
+}
+foreach (array_diff_key($found, $routes) as $name => $list) {
+    echo "FAIL  $name: " . implode('; ', $list) . "\n";
+}
+
+// ---------- the test sign-in exists on a developer's computer only ----------
+$values = require "$w->folder/config.php";
+foreach (['staging', 'production'] as $env) {
+    file_put_contents("$w->folder/$env.php", '<?php return ' . var_export(['env' => $env, 'origins' => ['https://game.gate-school.example'], 'cookie' => ['secure' => true]] + $values, true) . ';');
+    exec('SNOWDAY_CONFIG=' . escapeshellarg("$w->folder/$env.php") . ' ' . escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('require ' . var_export(dirname(__DIR__, 2) . '/src/autoload.php', true)
+        . '; echo implode("\n", array_keys(SnowDay\Core\Router::fromFolders(' . var_export(dirname(__DIR__, 2) . '/src', true) . ')->all()));'), $lines, $code);
+    $good = $code === 0 && !in_array('POST /auth/test', $lines, true) && count($lines) >= count($routes) - 1;
+    ok($good, "the test sign-in does not exist on $env", $lines);
+    $lines = [];
+}
+
+$n = array_sum(array_map(count(...), $found));
+$GLOBALS['bad'] += $n;
+printf("\n%d calls of the server, %d rows, %d kinds of caller, %d requests in %.0f s: %s\n", $done, count($expect), count($w->callers), $w->calls, microtime(true) - $started,
+    $n ? "$n FAILURES in " . count($found) . ' calls. Nobody plays signed in until this is green' : 'nobody reaches what they should not');
+finish();
