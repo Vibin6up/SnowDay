@@ -471,7 +471,8 @@
     segPath(72.5, 30.5, 84.5, 34.0, 3.0)    // East Valley Curve -> Cookie Bakery
   ]);
   /* Roads and footpaths take the scene's light like the snow around them (unlit, they glowed white at night). */
-  const pathMat = (tex, off) => E.soft(new T3.MeshLambertMaterial({ map: tex, color: 0xe9edf4, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: off }), { sparkle: false, snow: false, rim: 0, fill: 0 });
+  const PATH_DAY = new T3.Color(0xe9edf4), PATH_NIGHT = new T3.Color(0xa9b6d6), pathMats = [];   // darker at night: moonlit snow and stone are both blue, so the way needs contrast
+  const pathMat = (tex, off) => { const m = E.soft(new T3.MeshLambertMaterial({ map: tex, color: 0xe9edf4, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: off }), { sparkle: false, snow: false, rim: 0, fill: 0 }); pathMats.push(m); return m; };
   const hash = (i) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
   function flat(list, tex, order, opts) {
     const pos = [], uv = [], idx = [];
@@ -858,6 +859,12 @@
     }));
     ringTexture.userData = { shared: true }; return ringTexture;
   }
+  /* By day a ring covers the snow like paint; toward night it adds to it instead, like light, so warm colors glow on blue snow
+     where paint turned grey. Same material, no extra draw. */
+  const ringGlow = (sh) => {
+    sh.uniforms.uNight = E.nightFactor;
+    sh.fragmentShader = "uniform float uNight;\n" + sh.fragmentShader.replace("#include <premultiplied_alpha_fragment>", "#include <premultiplied_alpha_fragment>\ngl_FragColor.a *= 1.0 - 0.85 * uNight;");
+  };
   function makeLightPoolTex() {
     const N = 128, c = N / 2;
     const t = E.canvasTex(N, N, (g) => {
@@ -2990,7 +2997,7 @@
     if (!badgeLockTex) badgeLockTex = makeBadgeTex("#5b6782", "#353f56", "#b8c5db", "🔒 Locked", "#eef4fc", "rgba(22,32,60,.85)");
     return badgeLockTex;
   }
-  const portalColA = new T3.Color(), portalColB = new T3.Color(0xffd23f), SLATE_ICE = new T3.Color(0x9eb0c8), SLATE_NAVY = new T3.Color(0x3e4c68);
+  const portalColA = new T3.Color(), portalColB = new T3.Color(0xffd23f), SLATE_ICE = new T3.Color(0x9eb0c8), SLATE_NAVY = new T3.Color(0x3e4c68), RING_NIGHT = new T3.Color(0xfff0c4);
   function refreshPortals(s) {
     if (!s || !s.pins) return;
     const playsMap = (s.player && s.player.stats && s.player.stats.plays) || {};
@@ -3010,7 +3017,7 @@
         STATIC.fishingIce.material = state === "locked" ? STATIC.fishingIce.userData.iceMatLocked : STATIC.fishingIce.userData.iceMat;
       }
       if (state === "locked") {
-        pn.ringMat.color.copy(SLATE_NAVY);
+        pn.col.copy(SLATE_NAVY);
         pn.ringMat.opacity = 0.62;
         pn.ring.scale.setScalar(1.0);
         if (arch) {
@@ -3026,7 +3033,7 @@
         pn.badge.scale.set(2.3, 0.86, 1);
       } else if (state === "unplayed") {
         portalColA.setHex(ACCENT[pn.id] || 0xffb422).lerp(portalColB, 0.45);
-        pn.ringMat.color.copy(portalColA);
+        pn.col.copy(portalColA);
         pn.ringMat.opacity = 0.88;
         if (arch) {
           arch.trimMat.color.setHex(ACCENT[pn.id] || 0xffb422).lerp(portalColB, 0.22);
@@ -3039,7 +3046,7 @@
         pn.badgeMat.needsUpdate = true;
         pn.badge.visible = true;
       } else {
-        pn.ringMat.color.setHex(ACCENT[pn.id] || 0xffb422);
+        pn.col.setHex(ACCENT[pn.id] || 0xffb422);
         pn.ringMat.opacity = 0.72;
         if (arch) {
           arch.trimMat.color.setHex(ACCENT[pn.id] || 0xffb422);
@@ -3160,7 +3167,8 @@
     s.pinBox = document.createElement("div"); s.pinBox.className = "town-pins"; document.body.appendChild(s.pinBox);
     ENT_IDS.forEach((id) => {
       const pl = PLACES[id];
-      const ringMat = new T3.MeshBasicMaterial({ color: ACCENT[id] || 0xffb422, map: ringTex(), transparent: true, opacity: 0.8, depthWrite: false });
+      const ringMat = new T3.MeshBasicMaterial({ color: ACCENT[id] || 0xffb422, map: ringTex(), transparent: true, opacity: 0.8, depthWrite: false, premultipliedAlpha: true });
+      ringMat.onBeforeCompile = ringGlow;
       if (!s.ringMat) s.ringMat = ringMat;
       const r = E.mesh(ringGeo, ringMat, pl.ent[0], 0.05, pl.ent[1]);
       r.rotation.x = -Math.PI / 2; r.renderOrder = 2; dyn.add(r);
@@ -3177,7 +3185,7 @@
       el.innerHTML = '<span class="tp-ar" aria-hidden="true"></span><span class="tp-ic" aria-hidden="true">' + pl.icon + "</span>";
       el.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); if (st === s && s.live() && !s.intro) { A.sfx.tap(); Town.goTo(id); } });
       s.pinBox.appendChild(el);
-      s.pins.push({ id, ring: r, ringMat, lockBorder, badge, badgeMat, baseY, state: "played", el, ar: el.firstChild, ph: s.pins.length * 1.3, o: 0 }); s.armed[id] = true;
+      s.pins.push({ id, ring: r, ringMat, col: new T3.Color(), lockBorder, badge, badgeMat, baseY, state: "played", el, ar: el.firstChild, ph: s.pins.length * 1.3, o: 0 }); s.armed[id] = true;
     });
     refreshPortals(s);
 
@@ -4007,10 +4015,13 @@
       const nf = (E.nightFactor && E.nightFactor.value) || 0;
       STATIC.lightPoolMat.opacity = 0.02 + 0.74 * nf * (0.4 + 0.6 * nf) + (E.reduceMotion ? 0 : 0.025 * Math.sin(t * 7.2) * nf);
     }
-    { const nf = (E.nightFactor && E.nightFactor.value) || 0; s.feet.material.color.setRGB(1 - 0.62 * nf, 1 - 0.56 * nf, 1 - 0.36 * nf); }   // unlit prints darken with the snow
+    const nfT = (E.nightFactor && E.nightFactor.value) || 0; for (let i = 0; i < pathMats.length; i++) pathMats[i].color.copy(PATH_DAY).lerp(PATH_NIGHT, nfT);
+    s.feet.material.color.setRGB(1 - 0.62 * nfT, 1 - 0.56 * nfT, 1 - 0.36 * nfT);   // unlit prints darken with the snow
     const camPos = E.camera.position;
     s.pins.forEach((pn) => {
       const by = pn.baseY || 3.65;
+      /* game circles glow at night: their own color warmed and lifted (unlit, so no light is needed); locked ones stay dark */
+      pn.ringMat.color.copy(pn.col); if (nfT > 0 && pn.state !== "locked") pn.ringMat.color.lerp(RING_NIGHT, 0.12 * nfT);
       if (pn.state === "locked") {
         pn.ringMat.opacity = 0.62;
         pn.ring.scale.setScalar(1.0);
@@ -4022,7 +4033,7 @@
           pn.badgeMat.opacity = 0.92 * farFade;
         }
       } else if (pn.state === "unplayed") {
-        pn.ringMat.opacity = E.reduceMotion ? 0.85 : 0.65 + 0.35 * Math.sin(t * 4.2 + pn.ph);
+        pn.ringMat.opacity = E.reduceMotion ? 0.85 : 0.84 + 0.16 * Math.sin(t * 4.2 + pn.ph);
         pn.ring.scale.setScalar(E.reduceMotion ? 1.04 : 1.04 + 0.1 * Math.sin(t * 4.2 + pn.ph));
         if (pn.badge) {
           pn.badge.visible = true;
