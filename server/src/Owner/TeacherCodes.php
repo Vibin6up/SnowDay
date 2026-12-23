@@ -44,6 +44,20 @@ final class TeacherCodes
             'display_name' => $u['display_name'], 'email' => $u['email'], 'approval' => $u['approval'], 'at' => Work::ms($u['redeemed_at'])], $used)]);
     }
 
+    /** The newest tries that did not work. What was typed is not kept anywhere; a real code shows as in the list. */
+    public static function refused(Call $call): Response
+    {
+        $rows = $call->app->db->all("SELECT a.details, a.created_at, u.public_id, u.role, u.display_name, IF(u.role = 'student', NULL, u.email) AS email,
+            t.id AS code_id, t.label, t.code_hint FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id AND u.status <> 'deleted' LEFT JOIN teacher_codes t ON t.id = a.target_id
+            WHERE a.target_type = 'teacher_code' AND a.action = 'teacher_code.refused' ORDER BY a.id DESC LIMIT 50");
+        return Response::json(['refused' => array_map(fn (array $r): array => [
+            'at' => Work::ms($r['created_at']),
+            'reason' => json_decode((string) $r['details'], true)['why'] ?? 'unknown',
+            'account' => $r['public_id'] === null ? null : ['id' => $r['public_id'], 'role' => $r['role'], 'display_name' => $r['display_name'], 'email' => $r['email']],
+            'code' => $r['code_id'] === null ? null : ['id' => (string) $r['code_id'], 'label' => $r['label'], 'ends_with' => $r['code_hint']],
+        ], $rows)]);
+    }
+
     public static function create(Call $call): Response
     {
         $f = $call->fields();

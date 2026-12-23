@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Owner;
 
-use SnowDay\Auth\Accounts;
+use SnowDay\Auth\{Accounts, SchoolDomain};
 use SnowDay\Core\{ApiError, Call, Db, Fields};
 
 /**
@@ -60,11 +60,10 @@ final class Work
         return $text === '' ? null : $text;
     }
 
-    /** A school's domain as Google writes it, or null with the problem noted. */
+    /** A school's domain as Google writes it (small letters, no @ or dot at the ends), or null with the problem noted. */
     public static function domain(Fields $f, string $name): ?string
     {
-        $domain = ltrim(mb_strtolower($f->text($name, 191)), '@');
-        return preg_match('/^(?=.{4,190}$)[a-z0-9-]+(\.[a-z0-9-]+)+$/D', $domain) ? $domain : $f->problem($name, 'Write it like school.example.');
+        return SchoolDomain::tidy($f->text($name, 192)) ?? $f->problem($name, 'Write it like school.example, in plain letters.');
     }
 
     /** An address the owner typed, in small letters. The caller turns it into a fingerprint and forgets it. */

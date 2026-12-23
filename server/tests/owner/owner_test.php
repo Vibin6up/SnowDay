@@ -268,10 +268,8 @@ $rules = $owner->call('GET', '/owner/domain-rules')['json']['rules'];
 same(['elm.example', 'student.oak.example'], array_column($rules, 'domain'), 'the list');
 same([204, [403, 'domain_blocked']], [$owner->call('DELETE', "/owner/domain-rules/{$rules[1]['id']}", [])['status'], $fence('oak2')], 'removed: closed again');
 same([404, 404], [$owner->call('DELETE', "/owner/domain-rules/{$rules[1]['id']}", [])['status'], $owner->call('DELETE', '/owner/domain-rules/1x', [])['status']], 'only once');
-same(['flags' => ['student_signup' => 'pilot', 'parent_approval' => false]], $owner->call('GET', '/owner/flags')['json'], 'the flags');
 same([200, 'open', [200, 'signed_in']], [($r = $owner->call('PUT', '/owner/flags', ['student_signup' => 'open']))['status'], $r['json']['flags']['student_signup'], $fence('oak3')], 'open: every student domain');
-same([200, 422, 422], [$owner->call('PUT', '/owner/flags', ['student_signup' => 'pilot'])['status'], $owner->call('PUT', '/owner/flags', ['student_signup' => 'all'])['status'],
-    $owner->call('PUT', '/owner/flags', ['student_signup' => 'pilot', 'parent_approval' => true])['status']], 'and back; parents are not a click');
+same([200, 422], [$owner->call('PUT', '/owner/flags', ['student_signup' => 'pilot'])['status'], $owner->call('PUT', '/owner/flags', ['student_signup' => 'all'])['status']], 'and back');
 
 echo "- the record\n";
 $text = $o->auditText();

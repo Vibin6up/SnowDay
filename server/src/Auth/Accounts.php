@@ -66,8 +66,7 @@ final class Accounts
         if ($rule === 'blocked') {
             throw AuthError::of('domain_blocked');
         }
-        // The whole word between two dots: "nonstudent-alumni.example" is no student domain.
-        $school = $rule === null && preg_match('/(^|\.)students?(\.|$)/D', $who->domain ?? '') === 1;
+        $school = $rule === null && SchoolDomain::isStudent($who);
         if ($rule === 'student' || $school) {
             if ($school && !$this->isOpen()) {
                 throw AuthError::of('domain_blocked');
@@ -75,7 +74,7 @@ final class Accounts
             return $this->create($who, 'student', $school ? 'domain' : 'rule',
                 ['needs_code' => (int) !$this->app->flags->get('allow_classless_students')]);
         }
-        $ask = ['answers' => $rule === 'staff' ? ['teacher', 'parent'] : ['teacher', 'parent', 'no']];
+        $ask = ['answers' => in_array($rule, ['staff', 'staff_approved'], true) ? ['teacher', 'parent'] : ['teacher', 'parent', 'no']];
         return null;
     }
 
@@ -94,7 +93,8 @@ final class Accounts
             }
             return $this->create($who, 'student', 'question', ['needs_code' => 1]);
         }
-        return $this->create($who, $answer, 'question', ['approval' => 'pending', 'consent_version' => $consentVersion, 'consent_at' => self::now()]);
+        return $this->create($who, $answer, 'question', ['approval' => 'pending', 'consent_version' => $consentVersion, 'consent_at' => self::now()],
+            mayBeApproved: $answer === 'teacher');
     }
 
     /**
@@ -108,6 +108,7 @@ final class Accounts
                 approved_by = NULL, consent_version = NULL, consent_at = NULL, needs_code = ? WHERE id = ? AND role IN ('teacher', 'parent')",
                 [$source, $needsCode, $userId]);
             if ($changed === 1) {
+                $db->run('DELETE FROM auto_approvals WHERE user_id = ?', [$userId]);
                 $this->audit('user.role_changed', $userId, 'student', $source);
             }
         });
@@ -135,26 +136,76 @@ final class Accounts
         return $this->app->db->one("SELECT v FROM app_kv WHERE k = 'owner_sub'")['v'] === $who->sub;
     }
 
-    /** What the owner's rules say about this address: student, staff, blocked, or null. Highest priority first, then the narrower rule. */
+    /** What the owner's rules say about this address: student, staff, staff_approved, blocked, or null. */
     // Public because joining a class with "I am a student" relies on it (Classes\JoinCalls).
     public function rule(Identity $who): ?string
+    {
+        return $this->ruling($who)['outcome'] ?? null;
+    }
+
+    /**
+     * The rule that counts: highest priority first, then the narrower one. But a student ending beats a staff ending whatever
+     * their order (D88): a grown-up taken for a child is a nuisance, a child taken for a teacher is not.
+     * @param bool $hold nobody can change or remove these rules until the transaction ends
+     * @return array{id: int, outcome: string}|null
+     */
+    private function ruling(Identity $who, bool $hold = false): ?array
     {
         if ($who->domain === null) {
             return null;
         }
-        foreach ($this->app->db->all('SELECT local_pattern, outcome FROM domain_rules WHERE domain IN (?, ?)
-            ORDER BY priority DESC, local_pattern IS NULL, domain = ? DESC, id', [$who->domain, $who->hd ?? $who->domain, $who->domain]) as $rule) {
-            // A pattern with a mistake in it matches nobody.
-            if ($rule['local_pattern'] === null
-                || @preg_match('~^(?:' . str_replace('~', '\~', $rule['local_pattern']) . ')$~Di', substr($who->email, 0, (int) strrpos($who->email, '@'))) === 1) {
-                return $rule['outcome'];
+        $childsName = SchoolDomain::isStudent($who);
+        $first = null;
+        foreach ($this->app->db->all('SELECT r.id, r.domain, r.local_pattern, r.outcome, a.rule_id FROM domain_rules r LEFT JOIN domain_rule_approves a ON a.rule_id = r.id
+            WHERE r.domain IN (?, ?) ORDER BY r.priority DESC, r.local_pattern IS NULL, r.domain = ? DESC, r.id' . ($hold ? ' LOCK IN SHARE MODE' : ''),
+            [$who->domain, $who->hd ?? $who->domain, $who->domain]) as $rule) {
+            if ($rule['local_pattern'] !== null && !self::fits($rule['local_pattern'], $who->email)) {
+                continue;
+            }
+            $ending = $rule['local_pattern'] === null;
+            $exact = $rule['domain'] === $who->domain;
+            $approves = $rule['rule_id'] !== null;
+            if ($approves && (!$ending || !$exact || $who->hd === null || $childsName || $rule['outcome'] !== 'staff' || SchoolDomain::isPublicMail($who->domain))) {
+                continue;               // the owner's calls refuse most of these; a row written by hand must not approve anybody either
+            }
+            if ($rule['outcome'] === 'staff' && $ending && !$exact && $childsName) {
+                continue;               // a rule for the district says nothing about its student.… names
+            }
+            $rule = ['id' => (int) $rule['id'], 'outcome' => $approves ? 'staff_approved' : $rule['outcome'], 'ending' => $ending];
+            $first ??= $rule;
+            if (!$first['ending'] || !in_array($first['outcome'], ['staff', 'staff_approved'], true)) {
+                return $first;
+            }
+            if ($rule['outcome'] === 'student') {
+                return $rule;
             }
         }
-        return null;
+        return $first;
+    }
+
+    /** Does the part before the @ fit a rule's pattern? One with a mistake in it fits nobody. */
+    public static function fits(string $pattern, string $email): bool
+    {
+        return @preg_match('~^(?:' . str_replace('~', '\~', $pattern) . ')$~Di', substr($email, 0, (int) strrpos($email, '@'))) === 1;
+    }
+
+    /**
+     * The rule that approves this new teacher at once, or null: they wait like everybody. Asked again here, inside the
+     * transaction that makes the account, because up to 15 minutes passed since the role question. A new Google account on an
+     * address that already belongs to a student, or to somebody paused, closed or denied, does not get around that.
+     */
+    private function approvingRule(Identity $who): ?int
+    {
+        $rule = $this->ruling($who, hold: true);
+        if (($rule['outcome'] ?? '') !== 'staff_approved') {
+            return null;
+        }
+        return $this->app->db->one("SELECT id FROM users WHERE email_hmac = ? AND (role = 'student' OR status <> 'active' OR approval = 'revoked') LIMIT 1",
+            [$who->fingerprint]) === null ? $rule['id'] : null;
     }
 
     /** @param array<string,mixed> $more columns of users */
-    private function create(Identity $who, string $role, string $source, array $more, ?int $preset = null): array
+    private function create(Identity $who, string $role, string $source, array $more, ?int $preset = null, bool $mayBeApproved = false): array
     {
         if ($role !== 'student' && $who->email === '') {
             throw new \LogicException('an adult account needs its address');
@@ -163,7 +214,12 @@ final class Accounts
             'hd' => $who->hd, 'role' => $role, 'role_source' => $source, 'display_name' => $who->name, 'name_source' => $who->nameSource,
             'public_id' => self::publicId(), 'created_at' => self::now()];
         try {
-            return $this->app->db->transaction(function ($db) use ($row, $role, $source, $preset): array {
+            return $this->app->db->transaction(function ($db) use ($who, $row, $role, $source, $preset, $mayBeApproved): array {
+                $rule = $mayBeApproved ? $this->approvingRule($who) : null;
+                if ($rule !== null) {
+                    // approved_by stays empty: nobody looked at this person. AccountCalls::show() goes by that.
+                    $row = ['approval' => 'approved', 'approved_via' => 'owner', 'approved_at' => self::now()] + $row;
+                }
                 $db->run('INSERT INTO users (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')',
                     array_values($row));
                 $id = (int) $db->pdo()->lastInsertId();
@@ -171,6 +227,10 @@ final class Accounts
                     $db->run('DELETE FROM role_preassignments WHERE id = ?', [$preset]);
                 }
                 $this->audit('user.created', $id, $role, $source);
+                if ($rule !== null) {
+                    $db->run('INSERT INTO auto_approvals (user_id, rule_id, domain, joined_at) VALUES (?, ?, ?, ?)', [$id, $rule, $who->domain, self::now()]);
+                    $this->audit('user.approved', $id, $role, $source, ['via' => 'staff_ending', 'rule' => $rule]);
+                }
                 return ['id' => $id, 'role' => $role, 'status' => 'active'];
             });
         } catch (\PDOException $e) {
@@ -180,11 +240,11 @@ final class Accounts
     }
 
     /** Numbers and words from our own lists only: never a name, an address or a domain. */
-    private function audit(string $action, int $userId, string $role, string $source): void
+    private function audit(string $action, int $userId, string $role, string $source, ?array $details = null): void
     {
         $this->app->db->run("INSERT INTO audit_log (actor_id, actor_role, action, target_type, target_id, details, ip_hmac, created_at)
             VALUES (?, ?, ?, 'user', ?, ?, ?, ?)",
-            [$userId, $role, $action, $userId, json_encode(['role' => $role, 'source' => $source]), self::network($this->app, $this->ip), self::now()]);
+            [$userId, $role, $action, $userId, json_encode($details ?? ['role' => $role, 'source' => $source]), self::network($this->app, $this->ip), self::now()]);
     }
 
     /** The 8 bytes of sessions.ip_hmac and audit_log.ip_hmac. */

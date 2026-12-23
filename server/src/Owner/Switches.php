@@ -3,34 +3,71 @@ declare(strict_types=1);
 
 namespace SnowDay\Owner;
 
-use SnowDay\Core\{Call, Db, Response};
+use SnowDay\Core\{Call, Db, Fields, Response};
 
-/**
- * The site-wide switches the owner may turn from a screen. parent_approval is shown but not turned here: it waits for a checked
- * consent text (PLAT-80), so it takes server/bin/flags.php and a decision, not a click.
- */
+/** The site-wide switches the owner may turn from a screen. The bounds may be narrower than those of Core\Flags, never wider. */
 final class Switches
 {
+    /** name => the choices, or [least, most, step] */
+    private const LIST = [
+        'student_signup' => ['pilot', 'open'],
+        'parent_approval' => ['on', 'off'],          // D79: parents are in the pilot. The checked consent text comes first (PLAT-80)
+        'earn_rate' => [0.5, 2.0, 0.05],             // 1 = the normal pace. The flag holds percent
+        'teacher_gift_week' => [0, 200, 1],
+        'student_gift_week' => [0, 3, 1],
+    ];
+
     public static function get(Call $call): Response
     {
-        $flags = $call->app->flags;
-        return Response::json(['flags' => ['student_signup' => $flags->get('student_signup'), 'parent_approval' => $flags->get('parent_approval')]]);
+        $allowed = array_map(fn (array $rule): array => is_string($rule[0]) ? $rule : ['min' => $rule[0], 'max' => $rule[1], 'step' => $rule[2]], self::LIST);
+        return Response::json(['flags' => self::now($call), 'allowed' => $allowed]);
+    }
+
+    /** @return array<string,string|int|float> */
+    private static function now(Call $call): array
+    {
+        $out = [];
+        foreach (array_keys(self::LIST) as $name) {
+            $v = $call->app->flags->get($name);
+            $out[$name] = is_bool($v) ? ($v ? 'on' : 'off') : ($name === 'earn_rate' ? $v / 100 : $v);
+        }
+        return $out;
     }
 
     public static function put(Call $call): Response
     {
         $f = $call->fields();
-        Work::only($call, $f, 'student_signup');
-        $to = $f->choice('student_signup', ['pilot', 'open']);
-        $f->done();
-        $flags = $call->app->flags;
-        $from = $flags->get('student_signup');
-        if ($from !== $to) {
-            Work::run($call->app->db, function (Db $db) use ($call, $flags, $from, $to): void {
-                $flags->set('student_signup', $to);
-                Work::audit($call, 'owner.flag_changed', 'flag', null, ['flag' => 'student_signup', 'from' => $from, 'to' => $to]);
-            });
+        Work::only($call, $f, ...array_keys(self::LIST));
+        $want = [];
+        foreach (array_intersect_key(self::LIST, $call->body) as $name => $rule) {
+            $want[$name] = match (true) {
+                is_string($rule[0]) => $f->choice($name, $rule),
+                $name === 'earn_rate' => self::pace($f, $call->body[$name], $rule),
+                default => $f->number($name, $rule[0], $rule[1]),
+            };
         }
+        if (!$call->body) {
+            $f->problem('flags', 'Say what to change.');
+        }
+        $f->done();
+        Work::run($call->app->db, function (Db $db) use ($call, $want): void {
+            $now = self::now($call);
+            foreach ($want as $name => $to) {
+                if ($now[$name] != $to) {
+                    $call->app->flags->set($name, (string) ($name === 'earn_rate' ? (int) round($to * 100) : $to));
+                    Work::audit($call, 'owner.flag_changed', 'flag', null, ['flag' => $name, 'from' => $now[$name], 'to' => $to]);
+                }
+            }
+        });
         return self::get($call);
+    }
+
+    /** @param array{float, float, float} $rule */
+    private static function pace(Fields $f, mixed $v, array $rule): ?float
+    {
+        [$least, $most, $step] = $rule;
+        $steps = is_int($v) || is_float($v) ? $v / $step : 0.5;
+        return $v >= $least && $v <= $most && abs($steps - round($steps)) < 1e-6 ? round($v, 2)
+            : $f->problem('earn_rate', "This must be a number from $least to $most, in steps of $step.");
     }
 }

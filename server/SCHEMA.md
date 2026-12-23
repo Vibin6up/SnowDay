@@ -62,6 +62,8 @@ Rows and bytes are per student and school year unless said.
 | `sessions` | Signed-in browsers. Only the hash of the cookie. A check: only a `pre` session has no user | `id`; unique `token_hash` | user deleted → row deleted |
 | `role_preassignments` | Owner: "when this email first signs in, give it this role". The fingerprint, and a hint: masked for an adult, **the bare domain for a student** (a check: one `@`, at the start, a dot after it, no `*`, `…` or space, so `@jo***@school.example` is refused) | `id`; unique `email_hmac` | deleted with the account by `delete_student_1_preassignment`; `created_by` → NULL |
 | `domain_rules` | Owner: how a school's email domain is treated. Also the pilot fence | `id` | `created_by` → NULL |
+| `domain_rule_approves` (`0006_owner_domains.sql`) | A `staff` rule with a row here is a **staff ending**: a new teacher on exactly that domain is approved at once (D88). No row = asked, and waits | `rule_id` | rule deleted → row deleted |
+| `auto_approvals` (`0006_owner_domains.sql`) | Who was approved that way: the domain, when, and the number of the rule (which may be gone). The list "joined automatically" | `user_id` | user deleted, or made a student → row deleted |
 | `teacher_codes`, `teacher_code_redemptions` | Codes that approve an adult, hashed; who used which | `id`; (`code_id`, `user_id`) | code or user deleted → redemption deleted |
 | `roster_credentials` | Picture-password sign-in (D3). `pin_pictures` is encrypted, not hashed, so that the teacher can read it (D50; `src/Auth/Pictures.php`). `failed_count` 5 = locked until the teacher resets; `locked_until` is not used. It names no class: the child's class is their enrollment | `user_id` | user deleted → row deleted |
 

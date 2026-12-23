@@ -20,10 +20,13 @@ final class OwnerError
         'in_class' => [409, 'This player is in a class, or has asked to join one. The teacher must take them out first.'],
         'picture_account' => [409, 'This is a picture-password account. It can only be a student.'],
         'account_exists' => [409, 'Somebody has already signed in with this address. Find the account and change it there.'],
+        // With the numbers of DomainRules::people() in "fields". The same call with "confirm": true goes through.
+        'ending_in_use' => [409, 'Grown-ups use this ending too. New people there would all become students.'],
+        'students_use_ending' => [409, 'Students use this ending too. A new student there could say "teacher" and be let in as one.'],
         'rule_exists' => [409, 'There is a rule for this already. Remove it first.'],
     ];
 
-    /** @param array<string,string> $fields */
+    /** @param array<string,string|int> $fields */
     public static function of(string $code, array $fields = []): ApiError
     {
         [$status, $message] = self::LIST[$code];
