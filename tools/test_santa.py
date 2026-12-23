@@ -257,12 +257,25 @@ def switches(t):
     t.b.ev("document.querySelectorAll('#optSanta button')[1].click();document.getElementById('settingsDone').click();0")
     t.ok(on == ["true", "false"] and t.b.ev("SD.save.settings.santaVisits") is False, "the switch is in the teacher settings, on at first", on)
     t.reload()
-    r = t.run("""const seen=new Set(),said=[];const say=SD.A.say;SD.A.say=function(x){said.push(String(x));return say.apply(this,arguments)};const toast=SD.UI.toast;SD.UI.toast=function(x){said.push(String(x));return toast.apply(this,arguments)};
-      const sf=SD.A.sfx.santaFlyover;let bells=0;SD.A.sfx.santaFlyover=function(){bells++;return sf.apply(this,arguments)};
-      const i=setInterval(()=>{const s=__s();if(s&&s.sleigh)seen.add(s.sleigh)},50);await __until(()=>__log.length&&__landed(),500);const at=__log[0].at,a=await __take({answer:'right'});
-      await __fly();const b=await __take({answer:'no'});clearInterval(i);return{seen:[...seen],said:said.filter(x=>/santa/i.test(x)),bells,at,a,b,head:a.head,label:document.getElementById('lookUpBtn').textContent,done:SD.save.player.achievements}""")
-    t.ok(r["seen"] == ["plane"] and not r["said"] and not r["bells"] and "🎅" not in r["label"] and "santa" not in str(r["head"]).lower() and "santa_gift" not in r["done"], "no sleigh, no Santa in any word or sound; the mail plane comes", json.dumps([r["seen"], r["said"], r["head"]]))
-    t.ok(180 <= r["at"] <= 375 and r["a"].get("paid") == 25 and r["b"].get("paid") == 5, "at the same times, with the same 5 and the same question", f"{r['a'].get('paid')}, {r['b'].get('paid')}")
+    r = t.run("""const seen=new Set(),said=new Set(),kinds=new Set(),shown=new Set(),bad=[];const say=SD.A.say;SD.A.say=function(x){said.add(String(x));return say.apply(this,arguments)};const toast=SD.UI.toast;SD.UI.toast=function(x){if(x)said.add(String(x));return toast.apply(this,arguments)};
+      const cue=SD.Access.cue;SD.Access.cue=function(a,b){said.add(a+' '+b);return cue.apply(this,arguments)};
+      const sf=SD.A.sfx.santaFlyover,go=SD.A.sfx.giftOpen;let bells=0;SD.A.sfx.santaFlyover=function(){bells++;return sf.apply(this,arguments)};SD.A.sfx.giftOpen=function(){bells++;return go.apply(this,arguments)};
+      const red=c=>c[0]>.4&&c[0]>c[1]*1.9&&c[0]>c[2]*1.6,green=c=>c[1]>.2&&c[1]>c[0]*1.25&&c[1]>c[2]*1.15,look=()=>{const c=SD.Town.test.santaColors();if(c.kind)kinds.add(c.kind);['flyer','parcels'].forEach(k=>(c[k]||[]).forEach(v=>{if(red(v)||green(v))bad.push([k,...v])}));return(c.flyer||[]).length+(c.parcels||[]).length};
+      const read=()=>['confirm','lookUpBtn','toast','tmSpots','goalsBody'].forEach(i=>{const e=document.getElementById(i);if(e)shown.add(e.innerText+' '+[...e.querySelectorAll('[aria-label]')].map(x=>x.getAttribute('aria-label')).join(' '))});
+      const i=setInterval(()=>{const s=__s();if(s&&s.sleigh)seen.add(s.sleigh);read()},50);await __until(()=>__log.length&&__landed(),500);const at=__log[0].at;let points=look();
+      document.getElementById('mapBtn').click();await __pause(.3);const marks=[...document.querySelectorAll('.tm-gift')].map(b=>b.textContent);read();document.getElementById('tmClose').click();
+      const a=await __take({answer:'right'});await __fly();points+=look();const b=await __take({answer:'no'});await __fly();await __take({answer:'wrong'});await __fly();await __until(()=>!__s().fly,300);await __pause(3);const door=await __take({door:true,answer:'no'});
+      await __fly();look();const letter=await __take({answer:'right'});SD.UI.openGoals(SD.save.player);await __pause(.3);const goal=document.getElementById('goalsBody').innerText;document.getElementById('goalsModal').hidden=true;clearInterval(i);
+      const words=[...said,...shown].filter(x=>/santa|sleigh|present|gift|ornament|christmas|holiday|🎁|🎅|🎄/i.test(x.replace(/golden holiday lawn snowglobe/gi,'')));
+      return{seen:[...seen],words,said:[...said],bells,bad:bad.slice(0,4),points,kinds:[...kinds],marks,at,a,b,door,letter,label:document.getElementById('lookUpBtn').textContent,goal:/Open a supply package/.test(goal),done:SD.save.player.achievements.includes('santa_gift')}""")
+    t.ok(r["seen"] == ["plane"] and not r["bells"] and "✈️" in r["label"], "no sleigh and none of his sounds: the mail plane comes")
+    t.ok(not r["words"], "no Santa, sleigh, present or holiday word or picture in anything said, shown or on the Map, the goals included", json.dumps(r["words"], ensure_ascii=False)[:900] if r["words"] else "")
+    t.ok(r["kinds"] == ["parcel", "letter"] and r["points"] > 500 and not r["bad"], "plain parcels, and a letter once the four are used up; no red or green on plane, parcel or parachute", f"{r['points']} points looked at {r['bad'] or ''}")
+    t.ok(r["marks"] == ["📦"] * 3, "three parcels on the Map", r["marks"])
+    need = ["The mail plane dropped three supply packages. Pick one!", "The mail plane has a question for you!", "A supply package is waiting by your door!"]
+    t.ok(all(any(n in x for x in r["said"]) for n in need), "the lines for the plane are read aloud")
+    t.ok(180 <= r["at"] <= 375 and [r[k].get("paid") for k in ("a", "b", "door", "letter")] == [25, 5, 5, 0], "at the same times, for the same coins, the same four a day", [r[k].get("paid") for k in ("a", "b", "door", "letter")])
+    t.ok(r["goal"] and r["done"], "the goal speaks of a supply package, and is reached")
 
 
 DUE = "const x=SD.E.worldClock.santa;x.last=-1e6;x.due=x.t;"   # a visit is due now
@@ -382,42 +395,44 @@ def smooth(t, again=True):
       const steps=[];SD.Town.test.onPlanStep=ms=>steps.push(ms);
       const tick=()=>{const w=performance.now(),d=w-last;last=w;if(!due){quiet.push(d);if(w-t0>4000){due=true;const x=SD.E.worldClock.santa;x.last=-1e6;x.due=x.t+.01}}else if(!S().fly)f.push(d);else{begun=Math.max(begun,d);if(++after>40)return end()}
        if(w-t0>40000)return end();requestAnimationFrame(tick)};
-      const end=()=>{clearInterval(wait);const m=a=>a.slice().sort((x,y)=>x-y);done({came:!!S().fly,frames:f.length,begun,max:Math.max(...f),usual:Math.max(...quiet),median:m(f)[f.length>>1],step:m(steps)[Math.floor(steps.length*.95)],steps:steps.length})};requestAnimationFrame(tick)})""")
-    good = r["step"] <= 12 and r["max"] <= max(85, r["usual"] * 1.5) and r["begun"] <= 110
+      const end=()=>{clearInterval(wait);const m=a=>a.slice().sort((x,y)=>x-y);done({came:!!S().fly,frames:f.length,begun,max:Math.max(...f),usual:Math.max(...quiet),calm:m(quiet)[quiet.length>>1],median:m(f)[f.length>>1],step:m(steps)[Math.floor(steps.length*.95)],steps:steps.length})};requestAnimationFrame(tick)})""")
+    drawn = r["calm"] < 60   # without a graphics card every frame takes that long anyway: then only the planning itself is judged
+    good = r["step"] <= 12 and (not drawn or (r["max"] <= max(85, r["usual"] * 1.5) and r["begun"] <= 110))
     if not good and again: print("  --    once more: " + json.dumps(r), flush=True); smooth(t, False); return   # another program may have had the computer
     t.ok(r["came"] and r["steps"] > 3, "the plan was made in pieces while he was due", f"{r['steps']} pieces")
     t.ok(good, "and no piece held the picture up", f"95 of 100 pieces under {r['step']:.1f} ms; longest frame {r['max']:.0f} ms, without planning {r['usual']:.0f} ms, median {r['median']:.0f} ms, as he sets off {r['begun']:.0f} ms")
 
 
+def flight(t, name, sky):
+    b = t.b
+    b.ev(f"SD.E.worldClock.sky={sky};window.__draw=1;window.__turbo=false;SD.Town.test.place(2,-14,0.4);0"); time.sleep(2)
+    b.ev("SD.Town.test.santa({seed:4242});0")
+    b.wait_for("__s().lookUpK>0.85", 30); b.shot(f"{name}-1-flyby.png")
+    print("   ", b.ev("({calls:SD.Town.stats().calls,tri:SD.Town.stats().triangles})"))
+    b.wait_for("__s().gifts.some(g=>!g.landed&&SD.E.worldClock.play-__s().fly.at>6)", 20)
+    b.wait_for("__landed()", 40)
+    near = b.ev("(()=>{const k=SD.Town.test.state();return __s().gifts.slice().sort((a,b)=>Math.hypot(a.x-k.x,a.z-k.z)-Math.hypot(b.x-k.x,b.z-k.z))[0]})()")
+    for n, away in ((2, 26), (3, 8)):   # from an open place, looking at it
+        b.ev(f"""(()=>{{const g={json.dumps(near)},T=SD.Town.test;for(let i=0;i<24;i++){{const a=i/24*6.283,x=g.x-Math.sin(a)*{away},z=g.z-Math.cos(a)*{away};
+          if(!T.blocked(x,z)&&SD.Town.gridParts.los(x-Math.sin(a)*9,z-Math.cos(a)*9,g.x,g.z)){{T.place(x,z,a);return i}}}}}})()""")
+        time.sleep(2.5); b.shot(f"{name}-{n}-{'far' if n == 2 else 'near'}.png")
+    cost = "(async()=>{const c=[];for(const on of [true,false]){SD.E.world.traverse(o=>{if(o.isInstancedMesh&&o.count===4)o.layers.set(on?0:5)});await new Promise(r=>setTimeout(r,300));c.push([SD.Town.stats().calls,SD.Town.stats().triangles])}return c})()"
+    print("    calls, triangles with the presents and without:", b.ev(cost))
+    b.ev("SD.E.world.traverse(o=>{if(o.isInstancedMesh&&o.count===4)o.layers.set(0)});0")
+    b.ev("document.getElementById('mapBtn').click();0"); time.sleep(1.2); b.shot(f"{name}-4-map.png")
+    b.ev("document.getElementById('tmClose').click();SD.Town.test.cameraLook([60,75,75],[0,0,0]);0"); time.sleep(1.5); b.shot(f"{name}-5-three.png")
+    b.ev(f"SD.Town.test.resetCamera();SD.Town.test.walkTo([{near['x']},{near['z']}]);0")
+    b.wait_for("__s().asking", 30); time.sleep(0.5); b.shot(f"{name}-6-pick.png")
+    b.wait_for("__s().asking==='offer'", 20); time.sleep(1); b.shot(f"{name}-7-offer.png")
+    b.ev("document.getElementById('cfYes').click();0"); b.wait_for("document.getElementById('qCard').classList.contains('open')", 20); time.sleep(1.5); b.shot(f"{name}-8-bonus.png")
+
+
 def pictures(t):
     """The review pictures, on the real clock with everything drawn."""
     for name, sky in (("day", 0.25), ("twilight", 0.75)):
-        t.open(f"Pictures, {name}", save(quality="auto"))
-        b = t.b
-        b.ev(f"SD.E.worldClock.sky={sky};window.__draw=1;window.__turbo=false;SD.Town.test.place(2,-14,0.4);0"); time.sleep(2)
-        b.ev("SD.Town.test.santa({seed:4242});0")
-        b.wait_for("__s().lookUpK>0.85", 30); b.shot(f"{name}-1-flyby.png")
-        print("   ", b.ev("({calls:SD.Town.stats().calls,tri:SD.Town.stats().triangles})"))
-        b.wait_for("__s().gifts.some(g=>!g.landed&&SD.E.worldClock.play-__s().fly.at>6)", 20)
-        b.wait_for("__landed()", 40)
-        near = b.ev("(()=>{const k=SD.Town.test.state();return __s().gifts.slice().sort((a,b)=>Math.hypot(a.x-k.x,a.z-k.z)-Math.hypot(b.x-k.x,b.z-k.z))[0]})()")
-        for n, away in ((2, 26), (3, 8)):   # from an open place, looking at it
-            b.ev(f"""(()=>{{const g={json.dumps(near)},T=SD.Town.test;for(let i=0;i<24;i++){{const a=i/24*6.283,x=g.x-Math.sin(a)*{away},z=g.z-Math.cos(a)*{away};
-              if(!T.blocked(x,z)&&SD.Town.gridParts.los(x-Math.sin(a)*9,z-Math.cos(a)*9,g.x,g.z)){{T.place(x,z,a);return i}}}}}})()""")
-            time.sleep(2.5); b.shot(f"{name}-{n}-{'far' if n == 2 else 'near'}.png")
-        cost = "(async()=>{const c=[];for(const on of [true,false]){SD.E.world.traverse(o=>{if(o.isInstancedMesh&&o.count===4)o.visible=on});await new Promise(r=>setTimeout(r,300));c.push([SD.Town.stats().calls,SD.Town.stats().triangles])}return c})()"
-        print("    calls, triangles with the presents and without:", b.ev(cost))
-        b.ev("SD.E.world.traverse(o=>{if(o.isInstancedMesh&&o.count===4)o.visible=true});0")
-        b.ev("document.getElementById('mapBtn').click();0"); time.sleep(1.2); b.shot(f"{name}-4-map.png")
-        b.ev("document.getElementById('tmClose').click();SD.Town.test.cameraLook([60,75,75],[0,0,0]);0"); time.sleep(1.5); b.shot(f"{name}-5-three.png")
-        b.ev(f"SD.Town.test.resetCamera();SD.Town.test.walkTo([{near['x']},{near['z']}]);0")
-        b.wait_for("__s().asking", 30); time.sleep(0.5); b.shot(f"{name}-6-pick.png")
-        b.wait_for("__s().asking==='offer'", 20); time.sleep(1); b.shot(f"{name}-7-offer.png")
-        b.ev("document.getElementById('cfYes').click();0"); b.wait_for("document.getElementById('qCard').classList.contains('open')", 20); time.sleep(1.5); b.shot(f"{name}-8-bonus.png")
-    t.open("Pictures, mail plane and door", save(quality="auto", santaVisits=False))
-    b = t.b; b.ev("SD.E.worldClock.sky=0.4;window.__draw=1;window.__turbo=false;SD.Town.test.place(2,-14,0.4);0"); time.sleep(2)
-    b.ev("SD.Town.test.santa({seed:4242});0"); b.wait_for("__s().lookUpK>0.85", 30); b.shot("plane-1.png")
-    b.ev("window.__turbo=true;0"); t.run("await __until(()=>!__s().fly,300);return 0"); b.ev("window.__turbo=false;SD.Town.test.place(0,-36,Math.PI);0"); time.sleep(3); b.shot("door-1.png")
+        t.open(f"Pictures, {name}", save(quality="auto")); flight(t, name, sky)
+    t.open("Pictures, mail plane and door", save(quality="auto", santaVisits=False)); flight(t, "plane", 0.4)
+    b = t.b; t.reload(); t.run("await __fly();await __until(()=>!__s().fly,300);return 0"); b.ev("window.__draw=1;window.__turbo=false;SD.Town.test.place(0,-36,Math.PI);0"); time.sleep(3); b.shot("plane-door.png")
 
 
 def main():

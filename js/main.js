@@ -255,8 +255,8 @@
     const present = SD.Town.presentWaiting();
     if (present) {
       items.push({
-        badge: "🎁", icon: "🎁", label: "Open your present",
-        aliases: ["present", "open present", "open my present", "gift"],
+        badge: present.icon, icon: present.icon, label: present.label,
+        aliases: present.aliases,
         action: async () => { if (hub.hidden) return; cleanupAssistive(); await SD.Town.openPresent(); if (SD.save.player === p && hub.hidden) showAudioHub(p); }
       });
     }
@@ -276,7 +276,7 @@
     const announce = () => {
       const gameSpoken = games.map((g, i) => `${i + 1}, ${g.name}`).join(". ");
       const tail = SD.Lodge ? "Or say Timber Lodge, Closet, Repeat, or Back to Title." : "Or say Closet, Repeat, or Back to Title.";
-      const summary = `Welcome to Snow Day Village, ${p.name}! You have ${coinsSay}. Press 1 to ${games.length}, or say a game name: ${gameSpoken}. ${present ? "A present is waiting for you! Say Open your present. " : ""}${tail}`;
+      const summary = `Welcome to Snow Day Village, ${p.name}! You have ${coinsSay}. Press 1 to ${games.length}, or say a game name: ${gameSpoken}. ${present ? present.say + " " : ""}${tail}`;
       if (A.say) A.say(summary, true);
       if (SD.Access && SD.Access.announce) SD.Access.announce(summary);
     };

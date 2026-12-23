@@ -1876,7 +1876,22 @@
   const SANTA_WALK_SECS = 22;  // from anywhere in town the nearest present is at most this far at walking speed
   const GIFT_FALL = 4.2, GIFT_REACH = 2.1;
   const santaOn = () => !(SD.save && SD.save.settings && SD.save.settings.santaVisits === false);
-  const santaWord = (santa, plane) => (santaOn() ? santa : plane);
+  /* What a child sees and hears. With Santa switched off everything about it is plain winter post: no holiday words, pictures or colours. */
+  const SANTA_THEME = {
+    sky: "🎅", skyCue: "Santa's sleigh overhead!", icon: "🎁",
+    flying: "🎅 Santa is dropping 3 presents! Pick one!", look: "Look up! Santa's sleigh is flying overhead!", pick: "Santa dropped three presents. Pick one!",
+    map: "A present", door: "A present by your door", waits: "A present is waiting by your door!", got: "A present from Santa!",
+    extraIcon: "🎄", extra: "A shiny ornament from Santa!", ask: "Santa has a question for you!",
+    menu: { icon: "🎁", label: "Open your present", say: "A present is waiting for you! Say Open your present.", aliases: ["present", "open present", "open my present", "gift"] }
+  };
+  const PLANE_THEME = {
+    sky: "✈️", skyCue: "Mail plane overhead!", icon: "📦",
+    flying: "✈️ Mail plane! 3 supply packages. Pick one!", look: "Look up! The mail plane is flying overhead!", pick: "The mail plane dropped three supply packages. Pick one!",
+    map: "A supply package", door: "A supply package by your door", waits: "A supply package is waiting by your door!", got: "A supply package from the mail plane!",
+    extraIcon: "💌", extra: "A letter with a pretty stamp from the mail plane!", ask: "The mail plane has a question for you!",
+    menu: { icon: "📦", label: "Open your package", say: "A supply package is waiting for you! Say Open your package.", aliases: ["package", "supply package", "open package", "open my package"] }
+  };
+  const theme = () => (santaOn() ? SANTA_THEME : PLANE_THEME);
 
   function normSanta(x) {
     x = x && typeof x === "object" ? x : {};
@@ -2053,21 +2068,21 @@
   }
   /** The mail plane that comes instead when the teacher has switched Santa off. */
   function makeMailPlane() {
-    const g = new T3.Group(), body = new T3.Group(), prop = new T3.Group(), RED = 0xc62f3d, RED_HI = 0xe8525c, CREAM = 0xf6f1e7, BLUE = 0x2f6fc0;
+    const g = new T3.Group(), body = new T3.Group(), prop = new T3.Group(), BODY = 0x2f6fc0, BODY_HI = 0x5b9be6, CREAM = 0xf6f1e7, TIP = 0xf2b53a;
     body.add(E.mesh(E.geo("town.mailPlane", () => {
       const P = [
-        { g: cyl(0.85, 0.5, 5.4, 12), c: RED, c2: RED_HI, p: [0, 0, -0.4], r: [Math.PI / 2, 0, 0] },
+        { g: cyl(0.85, 0.5, 5.4, 12), c: BODY, c2: BODY_HI, p: [0, 0, -0.4], r: [Math.PI / 2, 0, 0] },
         { g: cyl(0.62, 0.87, 0.9, 12), c: CREAM, p: [0, 0, 2.7], r: [Math.PI / 2, 0, 0] },
         { g: ball(0.3, 8, 6), c: GOLD, p: [0, 0, 3.25] },
         { g: ball(0.62, 10, 7), c: 0x9fd4f2, c2: 0xdff3ff, p: [0, 0.72, 0.5], s: [0.8, 0.75, 1.4] },
         { g: box(9.6, 0.16, 1.7), c: CREAM, c2: 0xffffff, p: [0, -0.5, 0.7] },
         { g: box(9.6, 0.16, 1.7), c: CREAM, c2: 0xffffff, p: [0, 1.75, 0.7] },
         { g: box(3.5, 0.13, 1.0), c: CREAM, c2: 0xffffff, p: [0, 0.15, -2.8] },
-        { g: box(0.14, 1.5, 1.05), c: RED, c2: RED_HI, p: [0, 0.8, -2.85] },
+        { g: box(0.14, 1.5, 1.05), c: BODY, c2: BODY_HI, p: [0, 0.8, -2.85] },
         { g: ball(0.72, 9, 7), c: 0x8a5a30, c2: 0xb98046, p: [0, -1.0, -0.9], s: [0.9, 0.8, 1.1] }   // the mail sack
       ];
       [-1, 1].forEach((k) => {
-        [-0.5, 1.75].forEach((y) => P.push({ g: box(1.3, 0.18, 1.72), c: k < 0 ? RED : BLUE, p: [k * 4.0, y, 0.7] }));
+        [-0.5, 1.75].forEach((y) => P.push({ g: box(1.3, 0.18, 1.72), c: TIP, p: [k * 4.0, y, 0.7] }));
         [2.2, 3.6].forEach((x) => P.push({ g: cyl(0.05, 0.05, 2.25, 5), c: WOOD, p: [k * x, 0.62, 0.7] }));
         P.push({ g: box(0.24, 0.1, 2.6), c: WOOD, c2: 0xb98046, p: [k * 0.75, -1.35, 0.8] }, { g: cyl(0.05, 0.05, 0.8, 5), c: IRON, p: [k * 0.7, -0.95, 0.9] });
       });
@@ -2083,6 +2098,30 @@
     { g: cyl(0.505, 0.505, 0.14, 16), c: GOLD, p: [0, 0.5, 0] },
     { g: cyl(0.13, 0.15, 0.16, 8), c: GOLD, p: [0, 1.04, 0] }
   ]));
+  /** A brown-paper parcel tied with string. */
+  const parcelGeo = () => E.geo("town.parcel", () => { const PAPER = 0xa87a48, PAPER_HI = 0xcaa06a, STRING = 0xf3ead6; return E.merge([
+    { g: box(1.02, 0.78, 0.86), c: PAPER, c2: PAPER_HI, ao: 0.2, p: [0, 0.39, 0] },
+    { g: box(0.05, 0.8, 0.89), c: STRING, p: [0.06, 0.39, 0] }, { g: box(1.05, 0.8, 0.05), c: STRING, p: [0, 0.39, -0.04] },
+    { g: ball(0.07, 6, 5), c: STRING, p: [0.06, 0.82, -0.04] },
+    { g: new T3.TorusGeometry(0.1, 0.02, 5, 9), c: STRING, p: [0.17, 0.83, -0.02], r: [1.3, 0, 0.3] }, { g: new T3.TorusGeometry(0.1, 0.02, 5, 9), c: STRING, p: [-0.05, 0.83, -0.06], r: [1.3, 0, -0.3] },
+    { g: box(0.34, 0.02, 0.24), c: 0xffffff, p: [-0.27, 0.79, 0.22] }, { g: box(0.1, 0.022, 0.1), c: 0x4a86c5, p: [-0.17, 0.792, 0.26] }   // the label and its stamp
+  ]); });
+  /** The letter that comes when the day's paid visits are used up. */
+  const letterGeo = () => E.geo("town.letter", () => E.merge([
+    { g: box(1.1, 0.74, 0.08), c: 0xe9e2d2, c2: 0xffffff, p: [0, 0.45, 0] },
+    { g: box(0.68, 0.035, 0.1), c: 0xb8b0a0, p: [-0.26, 0.6, 0], r: [0, 0, -0.62] }, { g: box(0.68, 0.035, 0.1), c: 0xb8b0a0, p: [0.26, 0.6, 0], r: [0, 0, 0.62] },
+    { g: box(0.2, 0.22, 0.1), c: 0x4a86c5, p: [0.38, 0.24, 0] }, { g: ball(0.07, 7, 5), c: 0xf2b53a, p: [0.38, 0.24, 0.03] }
+  ]));
+  /** The presents' own parachute, its stripes turned blue, white and straw. */
+  const plainChuteGeo = (from) => E.geo("town.plainChute", () => {
+    const g = from.clone(), c = g.attributes.color;
+    for (let i = 0; i < c.count; i++) {
+      const R = c.getX(i), G = c.getY(i), B = c.getZ(i);
+      if (R > G * 1.4 && R > B * 1.4) c.setXYZ(i, 0.29 * R / 0.85, 0.52 * R / 0.85, 0.77 * R / 0.85);
+      else if (G > R * 1.2 && G > B * 1.1) c.setXYZ(i, 0.9 * G / 0.52, 0.8 * G / 0.52, 0.58 * G / 0.52);
+    }
+    return g;
+  });
   /* A soft column of warm light, faint towards the top and the sides, and a ring on the snow. It fades by its own
      colours, so one draw call does for all the presents, and no light is added. */
   const giftGlowGeo = () => E.geo("town.giftGlow", () => {
@@ -2128,16 +2167,16 @@
   /* The presents in view: s.gifts = up to three of the fly-by and the one at the door, each { key, x, z, k, gone, landed }.
      k is its size, 1 to 0 while it fades away. They share three instanced meshes. */
   function giftRig(s) {
-    const kind = santaRec().n >= SANTA_PAID_A_DAY ? "ornament" : "gift";
+    const last = santaRec().n >= SANTA_PAID_A_DAY, kind = santaOn() ? (last ? "ornament" : "gift") : last ? "letter" : "parcel";
     if (s.giftRig && s.giftRig.kind === kind) return s.giftRig;
     if (s.giftRig) E.dispose(s.giftRig.root);
-    const model = S.giftBox(1), root = new T3.Group();
+    const model = S.giftBox(1), chute = model.userData.chute.children[0], root = new T3.Group();
     const add = (geo, mat, order) => { const m = new T3.InstancedMesh(geo, mat, 4); m.frustumCulled = false; m.renderOrder = order || 0; root.add(m); return m; };
     const glowMat = new T3.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T3.DoubleSide });
     s.dyn.add(root);
     return (s.giftRig = {
-      kind, root, glowMat, box: add(kind === "gift" ? model.children[0].geometry : ornamentGeo(), VM()),
-      chute: add(model.userData.chute.children[0].geometry, model.userData.chute.children[0].material), glow: add(giftGlowGeo(), glowMat, 3)
+      kind, root, glowMat, box: add(kind === "gift" ? model.children[0].geometry : ({ ornament: ornamentGeo, parcel: parcelGeo, letter: letterGeo })[kind](), VM()),
+      chute: add(santaOn() ? chute.geometry : plainChuteGeo(chute.geometry), chute.material), glow: add(giftGlowGeo(), glowMat, 3)
     });
   }
   const addGift = (s, key, at, drop) => { s.gifts.push({ key, x: at[0], z: at[1], drop, k: 1, gone: false, landed: drop == null, ph: s.gifts.length * 2.1 }); s.mapGiftsOld = true; };
@@ -2205,10 +2244,10 @@
     const plane = s.santa.plane;
     if (!E.reduceMotion) s.lookAuto = 2.2;   // the camera tips up by itself; the button is there for longer
     if (plane) { if (A.sfx.whoosh) A.sfx.whoosh(); if (A.sfx.chime) A.sfx.chime(); } else if (A.sfx.santaFlyover) A.sfx.santaFlyover();
-    SD.UI.toast(plane ? "✈️ The mail plane is dropping 3 presents! Pick one!" : "🎅 Santa is dropping 3 presents! Pick one!");
-    if (SD.Access && SD.Access.cue) SD.Access.cue(plane ? "✈️" : "🎅", plane ? "Mail plane overhead!" : "Santa's sleigh overhead!");
-    A.say(plane ? "Look up! The mail plane is flying overhead!" : "Look up! Santa's sleigh is flying overhead!");
-    s.sayNext = { at: s.t + 3.8, text: plane ? "The mail plane dropped three presents. Pick one!" : "Santa dropped three presents. Pick one!" };   // for children who cannot read the words above
+    const T = theme(); SD.UI.toast(T.flying);
+    if (SD.Access && SD.Access.cue) SD.Access.cue(T.sky, T.skyCue);
+    A.say(T.look);
+    s.sayNext = { at: s.t + 3.8, text: T.pick };   // for children who cannot read the words above
   }
   const SANTA_WAITS_FOR = ["gsPicker", "audioMixer", "emoteWheel", "rideWheel"];   // small panels that do not stop the keys, so not in MODAL_IDS
   /** Is this a good moment? Outside, the child there, nothing open, no flurry, and well clear of a Brain Boost. */
@@ -2240,7 +2279,7 @@
     }
     if (x.door && !s.gifts.some((g) => g.key === "door" && !g.gone) && s.gifts.length < 4) addGift(s, "door", doorSpot());
     if (s.doorTell > 0 && s.live() && !s.asking && !hasOpenModal() && (s.doorTell -= dt) <= 0 && x.door) {
-      SD.UI.toast("🎁 A present is waiting by your door!"); A.say("A present is waiting by your door!");
+      const T = theme(); SD.UI.toast(T.icon + " " + T.waits); A.say(T.waits);
     }
     if (s.sayNext && s.t >= s.sayNext.at) { if (!s.asking && x.fly && x.took !== x.fly.seed) A.say(s.sayNext.text); s.sayNext = null; }
   }
@@ -2327,17 +2366,17 @@
     burst(s, g.x, 0.5, g.z, 18); emitSkySparkle(s, g.x, 0.8, g.z, 12);
     g.gone = true; g.k = 0; s.mapGiftsOld = true;
     if (!door) fadeGifts(s, (o) => o.key !== "door");
-    if (A.sfx.giftOpen) A.sfx.giftOpen(); else A.sfx.coin();
+    const T = theme();
+    if (santaOn() && A.sfx.giftOpen) A.sfx.giftOpen(); else { A.sfx.pop(); A.sfx.coin(); }   // the first has bells, and a caption about a gift
     s.kid.react("cheer");
-    const from = santaWord("from Santa", "from the mail plane");
     if (pays) {
-      SD.UI.toast("🎁 A present " + from + "! " + fmtDeltaWords(SANTA_PAY) + "!");
-      say("A present " + from + "! Plus " + fmtSayAmount(SANTA_PAY) + "!");
+      SD.UI.toast(T.icon + " " + T.got + " " + fmtDeltaWords(SANTA_PAY) + "!");
+      say(T.got + " Plus " + fmtSayAmount(SANTA_PAY) + "!");
     } else {
-      SD.UI.toast("🎄 A shiny ornament " + from + "!" + (x.orn > 1 ? " You have " + x.orn + "!" : ""));
-      say("A shiny ornament " + from + "!");
+      SD.UI.toast(T.extraIcon + " " + T.extra + (x.orn > 1 ? " You have " + x.orn + "!" : ""));
+      say(T.extra);
     }
-    if (santaOn() && SD.Ach && SD.Ach.track) try { SD.Ach.track("santa_gift"); } catch (e) { console.error(e); }
+    if (SD.Ach && SD.Ach.track) try { SD.Ach.track("santa_gift"); } catch (e) { console.error(e); }
     // the pause below holds the Brain Boost back; when that is only seconds away, skip the moment before it
     const r = SD.App && SD.App.roamState ? SD.App.roamState() : null;
     if (!(q && r && r.limit && r.limit - r.sec < 4)) await E.wait(listening() ? 3.5 : 1.6);
@@ -2348,11 +2387,11 @@
   }
   async function askBonus(s, q, visit, say) {
     E.paused = true; s.asking = "offer";
-    const head = santaWord("Santa has a question for you!", "The mail plane brought you a question!"), keep = SD.Currency.formatFull(SANTA_PAY), more = "Get it right for " + fmtSayAmount(SANTA_BONUS) + " more!";
+    const T = theme(), head = T.ask, keep = SD.Currency.formatFull(SANTA_PAY), more = "Get it right for " + fmtSayAmount(SANTA_BONUS) + " more!";
     const box = $("confirm"), yes = $("cfYes"), no = $("cfNo"), back = document.activeElement, Acc = SD.Access;
     const voice = listening() || !!(Acc && Acc.is && Acc.is("voice")), scan = Acc && Acc.current ? Acc.current().switchScan : 0;
     const answer = SD.UI.confirm(head, "Get it right for " + SD.Currency.formatFull(SANTA_BONUS) + " more! You keep your " + keep + " either way.", "Yes, please!",
-      { no: "No thanks", kind: "green", pic: '<span style="font-size:58px;line-height:1.1" aria-hidden="true">' + santaWord("🎅", "✈️") + "❓</span>" });
+      { no: "No thanks", kind: "green", pic: '<span style="font-size:58px;line-height:1.1" aria-hidden="true">' + T.sky + "❓</span>" });
     /* The keys stay on the card while it is open, starting on Yes. A tap or key in the first moment was meant for walking. */
     let ready = false, stopVoice = null;
     const halt = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -2389,14 +2428,14 @@
       if (won) {
         burst(s, p.x, 1.2, p.z, 22); emitSkySparkle(s, p.x, 2.2, p.z, 24); s.kid.react("cheer"); if (A.sfx.cheer) A.sfx.cheer();
         SD.UI.toast("🎉 " + (paid ? fmtDeltaWords(SANTA_BONUS) + "! " : "") + "Great thinking!"); say("Great thinking!" + (paid ? " Plus " + fmtSayAmount(SANTA_BONUS) + "!" : ""));
-      } else { SD.UI.toast("🎁 You keep your " + keep + "!"); say("You keep your " + fmtSayAmount(SANTA_PAY) + "!"); }
+      } else { SD.UI.toast(T.icon + " You keep your " + keep + "!"); say("You keep your " + fmtSayAmount(SANTA_PAY) + "!"); }
     }
     if (s.askEnd) s.askEnd();
     E.paused = false;
   }
-  /* The listening menu (main.js showAudioHub) has no walking, so it opens the present from its own list. Town.onPresent
-     is called when one arrives. */
-  Town.presentWaiting = () => { if (!st) return false; const x = santaRec(); return !!(x.door || (x.fly && x.took !== x.fly.seed)); };
+  /* The listening menu (main.js showAudioHub) has no walking, so it opens the present from its own list. presentWaiting
+     gives the words for that entry, or null; Town.onPresent is called when one arrives. */
+  Town.presentWaiting = () => { if (!st) return null; const x = santaRec(); return x.door || (x.fly && x.took !== x.fly.seed) ? theme().menu : null; };
   Town.asking = () => !!(st && st.asking);
   /** Open the waiting present where the child is. The same coins, question and daily count. Resolves when all is said. */
   Town.openPresent = async function () {
@@ -3416,6 +3455,7 @@
       live() { return st === s && !s.cine && !s.busy && $("townMap").hidden; }
     };
     const lub = $("lookUpBtn");
+    if (lub) lub.textContent = theme().sky + " Look Up!";
     if (lub && !lub._lookUpBound) {
       lub._lookUpBound = true;
       lub.onclick = () => {
@@ -4243,7 +4283,6 @@
     updateSantaAndGifts(s, dt, t);
     const lub = $("lookUpBtn");
     if (lub) {
-      if (s.santa) lub.textContent = (s.santa.plane ? "✈️" : "🎅") + " Look Up!";
       const show = !!(s.santa && !E.paused && !s.busy);
       lub.hidden = !show;
       lub.setAttribute("aria-pressed", s.lookUp ? "true" : "false");
@@ -4767,9 +4806,9 @@
     s.gifts.forEach((g) => {
       if (g.gone) return;
       const b = document.createElement("button");
-      b.type = "button"; b.className = "tm-gift"; b.setAttribute("aria-label", g.key === "door" ? "A present by your door" : "A present");
+      b.type = "button"; b.className = "tm-gift"; b.setAttribute("aria-label", g.key === "door" ? theme().door : theme().map);
       b.style.cssText = mapPos(g.x, g.z) + ";position:absolute;transform:translate(-50%,-50%);z-index:3;width:44px;height:44px;padding:0;border:3px solid var(--ink);border-radius:50%;background:#ffe9a6;box-shadow:0 0 0 5px rgba(255,207,74,.55),0 3px 0 var(--ink);font-size:24px;line-height:1;cursor:pointer";
-      b.innerHTML = '<span aria-hidden="true">🎁</span>';
+      b.innerHTML = '<span aria-hidden="true">' + theme().icon + "</span>";
       b.onclick = () => { A.sfx.tap(); $("townMap").hidden = true; if (st === s && !s.busy) walkTo(s, g.x, g.z, null, true); };
       spots.appendChild(b);
     });
@@ -5070,6 +5109,12 @@
     },
     santa(o) { if (!st) return false; skipIntro(); return startFlyby(Object.assign({ seed: U.randi(1, 1e9) }, o)); },
     flybyPlan: (seed) => { const p = flybyPlan(seed); return { spots: p.spots, secs: p.secs, limit: SANTA_WALK_SECS, dur: p.dur, drops: p.drops }; },
+    /** Every colour used by what flies and falls, for the check that nothing of the holiday is left with Santa off. */
+    santaColors() {
+      const out = {}; if (!st) return out;
+      [["flyer", st.santa && st.santa.obj], ["parcels", st.giftRig && st.giftRig.root]].forEach(([k, o]) => { out[k] = []; if (o) o.traverse((m) => { const c = m.geometry && m.geometry.attributes.color; for (let i = 0; c && i < c.count; i++) out[k].push([c.getX(i), c.getY(i), c.getZ(i)]); }); });
+      return Object.assign(out, { kind: st.giftRig && st.giftRig.kind });
+    },
     giftSpotOk: (x, z) => giftSpotOk(ci(x), cj(z)),
     santaState() {
       const s = st; if (!s) return null; const x = santaRec();

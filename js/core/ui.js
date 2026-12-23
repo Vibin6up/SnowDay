@@ -2836,10 +2836,10 @@
         (k) => (S.timeOfDay || "cycle") === k, (k) => { S.timeOfDay = k; applyTownTimeOfDay(k); });
     }
     if (!$("optSanta")) {   // its row is made here, after the time of day, so the page itself needs no change
-      const h = el("h3", "", "Santa visits"), about = el("p", "", "About every 10 minutes of play, three presents fall in the village. Each child opens one: 5 coins and a bonus question. With Santa off, a mail plane brings the same presents.");
+      const h = el("h3", "", "Santa visits"), about = el("p", "", "About every 10 minutes of play, Santa drops three presents in the village. Each child opens one: 5 coins and a bonus question. With Santa off, a mail plane drops plain supply packages instead, with the same coins and question.");
       const row = el("div", "opt-row"); row.id = "optSanta"; $("optTime").after(h, about, row);
     }
-    optRow("optSanta", [[true, "Santa brings them"], [false, "Mail plane brings them"]], (k) => (S.santaVisits !== false) === k, (k) => { S.santaVisits = k; });
+    optRow("optSanta", [[true, "Santa with presents"], [false, "Mail plane with supply packages"]], (k) => (S.santaVisits !== false) === k, (k) => { S.santaVisits = k; });
     if ($("optUnlock")) {
       optRow("optUnlock", [[false, "Earn with rides & coins"], [true, "Unlock all mini-games"]], (k) => !!S.unlockAllGames === k, (k) => { S.unlockAllGames = k; });
     }
