@@ -18,6 +18,8 @@ Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with 
 `~/.cache/snowday-browsers`, or set `CHROME` and `CHROMEDRIVER`. It never picks another browser by itself;
 `SD_BROWSER=firefox` asks for one. Stopping a run, even with `kill -9`, stops its browsers too (Linux).
 
+`SD_FULL=1 npm test` also tries every random walking-grid set: run it nightly, or whenever the grid code in `js/core/town.js` changes.
+
 ## Adding a test
 
 - Rules and numbers: `tests/<topic>.test.mjs`. `loadGame()` from `lib/game.mjs` loads the real scripts listed in
