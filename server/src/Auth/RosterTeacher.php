@@ -14,6 +14,7 @@ final class RosterTeacher
     {
         $db = $call->app->db;
         $id = (int) $call->class['id'];
+        Roster::remember($call, $id);           // a new class is known at school before its first child comes
         $class = $db->one('SELECT login_mode, flags_json FROM classes WHERE id = ?', [$id]);
         return Response::json(['picture_login' => Roster::isOn($call->app, $class), 'allowed' => Roster::isAllowed($call->app, $class['flags_json']),
             'alert_at' => Work::ms(RosterWatch::lastAlert($db, $id)),

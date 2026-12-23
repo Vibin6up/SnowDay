@@ -9,6 +9,7 @@ use SnowDay\Auth\{Pictures, RosterNames};
 $s = roster_school();
 $t = $s->person('t1', 'teacher');
 $x = $s->person('t2', 'teacher');
+$s->run("UPDATE users SET class_limit = 30 WHERE google_sub = 'seed-tc-t1'");       // this test makes more classes than a teacher may
 $secrets = [];                                  // every set of pictures seen, to look for in the logs at the end
 
 echo "- switched off until the teacher and the owner want it\n";
@@ -205,11 +206,24 @@ ok($unseen['text'] === $r['text'] || abs($unseen['json']['error']['retry_after']
     'letter for letter the same for a real class that was never used in this network');
 same([200, 200], [$ask($code)['status'], $ask($nc, '203.0.113.9')['status']], 'a class that was used here goes on, and another network is not touched');
 same([429, 200], [$ask('CCC-CCD')['status'], (new Pad())->signIn($code, 'Maya Ri.', $new['pictures'])['status']], 'as does signing in');
+// The same work for both, or the time it takes would tell a real code from a wrong one.
+$work = function (string $c): array {
+    $app = roster_app();
+    $r = $app->handle(new SnowDay\Core\Request('POST', '/auth/roster/names', ['Host' => 'localhost', 'Sec-Fetch-Site' => 'same-origin', 'Content-Type' => 'application/json'], [], json_encode(['code' => $c]), SCHOOL_IP));
+    $n = array_column($app->db->all("SHOW SESSION STATUS WHERE Variable_name IN ('Com_select', 'Com_insert', 'Com_update', 'Com_delete', 'Com_replace', 'Com_stmt_execute')"), 'Value', 'Variable_name');
+    return [$r->status, $n];
+};
+$one = $work('CCC-CCD');
+same($one, $work($nc), 'over the limit a wrong code and a real one take the same queries and writes');
+same([429, '1', '0'], [$one[0], $one[1]['Com_insert'], $one[1]['Com_update']], 'one write, the count of all requests');
 $t2pad = as_pad($t);
+$fresh = picture_class($t);
+$t2pad->call('GET', "{$fresh['at']}/roster");
+same(200, $ask($fresh['code'])['status'], 'a teacher who opens the class page in that network opens it for the class');
 $t2pad->call('GET', "$na/roster/cards");
 same(200, $ask($nc)['status'], 'a teacher who opens the cards in that network opens it for the class');
 $row = $s->admin->query("SELECT bucket, window_start FROM rate_limits WHERE bucket LIKE 'roster\\_seen%'")->fetchAll();
-ok(count($row) === 3 && !array_filter($row, fn ($x) => !preg_match('/^roster_seen:s[0-9a-f]{16}$/D', $x['bucket']) || abs($x['window_start'] - time() - 29.5 * 86400) > 86400), 'remembered as a hash, for 30 days', $row);
+ok(count($row) === 4 && !array_filter($row, fn ($x) => !preg_match('/^roster_seen:s[0-9a-f]{16}$/D', $x['bucket']) || abs($x['window_start'] - time() - 29.5 * 86400) > 86400), 'remembered as a hash, for 30 days', $row);
 $s->run("UPDATE rate_limits SET window_start = ? WHERE bucket LIKE 'roster\\_seen%'", [time() - 1]);
 same(429, $ask($code)['status'], 'and no longer');
 $clean();
@@ -287,18 +301,34 @@ $got = [];
 foreach ($bk as $name => $card) {
     $p = new Pad();
     foreach ([wrong($card['pictures']), wrong($card['pictures']), $card['pictures']] as $try) {
-        $got[] = $p->call('POST', '/auth/roster/names', ['code' => $bc])['status'];
-        $got[] = $p->signIn($bc, $name, $try)['status'];
+        $r = $p->call('POST', '/auth/roster/names', ['code' => $bc]);
+        $got[] = $r['status'];
+        $got[] = $p->call('POST', '/auth/roster/sign-in', ['code' => $bc, 'handle' => array_column($r['json']['names'] ?? [], 'handle', 'display_name')[$name] ?? 'none', 'pictures' => $try])['status'];
     }
 }
 $count = array_count_values($got);
 ksort($count);
-same([35, [200 => 140, 401 => 70]], [count($bk), $count], '35 children, three tries each, the names asked for twice each time: no 429');
+same([35, [200 => 140, 401 => 70]], [count($bk), $count], '35 children, three tries each, the names asked for each time: no 429');
 ok(microtime(true) - $start < 120, 'in ' . round(microtime(true) - $start) . ' s');
 $s->run("UPDATE rate_limits SET hits = 1200 WHERE bucket LIKE 'roster\\_flood%'");
 $s->run("INSERT IGNORE INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1200)", ['roster_flood:60:' . roster_app()->limits->site(SCHOOL_IP), intdiv(time(), 60) * 60]);
 $first = array_key_first($bk);
 same([200, 200, 429], [$ask($bc)['status'], (new Pad())->signIn($bc, $first, $bk[$first]['pictures'])['status'], $ask('CCC-CCD')['status']], 'even in a flood of requests a class of this school gets in; an unknown code does not');
+
+echo "- a machine that asks for one class without end\n";
+$clean();
+$quiet = $t->call('GET', $ba)['json']['pictures_attention'];
+while (time() % 60 > 40) {
+    sleep(1);                                   // the ceiling counts by the minute of the clock
+}
+for ($n = 0; ($r = $ask($bc))['status'] === 200 && $n < 400;) {
+    $n++;
+}
+$wait = $r['json']['error']['retry_after'] ?? 0;
+same([300, 429, true], [$n, $r['status'], $wait >= 1 && $wait < 60], '300 requests a minute for a class, then under a minute of "slow down"');
+same([429, 200, 200], [(new Pad())->signIn($bc, $first, $bk[$first]['pictures'])['status'] === 200 ? 200 : 429, $ask($code)['status'], $ask($bc, '203.0.113.9')['status']], 'names and sign-in together; other classes and other networks go on');
+same(1, (int) $s->row("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'roster.flood' AND class_id = (SELECT id FROM classes WHERE join_code = ?)", [str_replace('-', '', $bc)])['n'], 'one line in the log');
+same([$quiet + 1, true], [$t->call('GET', $ba)['json']['pictures_attention'], $t->call('GET', "$ba/roster")['json']['alert_at'] !== null], 'and the teacher sees it');
 
 echo "- three pictures or four, as the teacher likes\n";
 $clean();
@@ -464,6 +494,6 @@ foreach (['log' => $log, 'audit log' => $audit] as $what => $text) {
     ok(!$found && !preg_match('/mitten|penguin|snowman|Maya|Rivera|' . str_replace('-', '-?', $code) . '/', $text), "the $what has no pictures, names or class codes");
 }
 $kinds = array_column($s->admin->query("SELECT DISTINCT action FROM audit_log WHERE action LIKE 'roster.%' ORDER BY action")->fetchAll(), 'action');
-same(['roster.locked', 'roster.many_wrong', 'roster.pasted', 'roster.reset', 'roster.unlocked', 'roster.wrong_pictures'], $kinds, 'the audit log has each kind of event');
+same(['roster.flood', 'roster.locked', 'roster.many_wrong', 'roster.pasted', 'roster.reset', 'roster.unlocked', 'roster.wrong_pictures'], $kinds, 'the audit log has each kind of event');
 
 finish();

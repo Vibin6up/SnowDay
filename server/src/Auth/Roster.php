@@ -8,8 +8,8 @@ use SnowDay\Core\{ApiError, App, Call, Db, Response};
 
 /**
  * Signing in with a class code, a name and pictures (PLAT-25). Both calls come from somebody nobody knows yet, and a whole school
- * shares one address. So the only thing that refuses pictures is the child's own lock, and what refuses class codes leaves
- * alone every class that was used on that network before: one computer cannot keep a class out.
+ * shares one address. So what refuses pictures is the child's own lock, what refuses class codes leaves alone every
+ * class that was used on that network before, and the ceiling of a class is far above what children do.
  */
 final class Roster
 {
@@ -138,14 +138,31 @@ final class Roster
             if ($flood) {
                 throw ApiError::of('slow_down', 60);
             }
+            // First, and for both: over the limit a real code takes the same steps as a wrong one, or the time would tell.
+            $limits->check('roster_code', $site);
             if (!$good) {
                 $limits->hit('roster_code', $site);
                 throw ClassError::of('code_not_found');
             }
-            $limits->check('roster_code', $site);
         }
-        self::remember($call, (int) $class['id']);
-        return (int) $class['id'];
+        $classId = (int) $class['id'];
+        self::holdBack($call, $classId);
+        self::remember($call, $classId);
+        return $classId;
+    }
+
+    /** One class on one network has a ceiling, for a machine that asks without end. It lasts for the rest of the minute, and the teacher sees it. */
+    private static function holdBack(Call $call, int $classId): void
+    {
+        $limits = $call->app->limits;
+        $who = $limits->secret('k', "$classId|" . $limits->site($call->request->ip));
+        if ($limits->tally('roster_class', $who) <= $limits->most('roster_class')) {
+            return;
+        }
+        if ($limits->first('roster_told', $who)) {
+            self::audit($call, 'roster.flood', $classId, 'class', $classId);
+        }
+        throw ApiError::of('slow_down', max(1, 59 - time() % 60));
     }
 
     /** This class is used on this network. Kept 30 days from the last use, as one keyed hash of the two. */

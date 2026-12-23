@@ -356,19 +356,22 @@ Cards that exist keep their own number and go on working until they are reset; `
 **The pad:** draw `taps` places. With 4, show a "Go" button from the third picture on, because an older card may have three; with 3, send after the third. Let a picture be tapped twice. The wrong number of pictures is one wrong try, with the same words as any other.
 
 ### Who can be kept out, and by whom
-**The only thing that ever refuses right pictures is the child's own lock:** five wrong tries, on all devices together. A right try sets that count back. Five guesses at one child: 5 in 1,728 (0.3%), or 5 in 20,736 (0.02%).
-Nothing else about wrong pictures refuses anybody. When a class has had 30 in 10 minutes, or a network 150, the class page is told (`alert_at`), and the log.
+**What refuses right pictures is the child's own lock:** five wrong tries, on all devices together. A right try sets that count back. Five guesses at one child: 5 in 1,728 (0.3%), or 5 in 20,736 (0.02%).
+No number of wrong pictures refuses anybody else. When a class has had 30 in 10 minutes, or a network 150, the class page is told (`alert_at`), and the log.
 
 **What a nuisance can do:** whoever has the class code can lock its children, all 30 in seconds. `unlock-all` is the one-tap cure, and all cards stay good; a new class code (`regenerate-code`) keeps an outsider from doing it again.
 
 **Class codes that do not work** are counted per network (an IPv4 address, an IPv6 /48): 20 in 10 minutes of the clock. After that, until those 10 minutes end, `slow_down` for every code **except of a class that was used in that network in the last 30 days**: its names were
-asked for, a child signed in, or a teacher opened its cards there. Such a class is never refused, whatever anybody else in the network does. Only a class that is quite new to the network can have to wait, 10 minutes at most: opening its cards at school once prevents that.
+asked for, a child signed in, or its staff opened the class page (`GET .../roster`) or the cards there. Such a class goes on, whatever other codes anybody in the network tries. Only a class that is quite new to the network can have to wait, 10 minutes at most: opening the class page at school once prevents that.
 Its memory is one row in `rate_limits` for each class and network, a keyed hash of the two, with no address in it.
 
 **What somebody who tries out codes learns:**
 - Within the limit: whether a code is a class with picture login. 20 tries in 10 minutes, **2,880 a day** for each network, among 64 million codes: with 1,000 such classes, one found in about 22 days. A hit shows a list of first names with an initial.
 - Over the limit: `slow_down` for wrong codes and for real classes new to that network, the same reply. A class already used **in the guesser's own network** still answers. So for those few classes the number of tries has no limit but the server's speed: at 100 a second, 8.6 million
   a day; with ten classes in the building, one or two found a day. That is the price of never shutting a class out, and it is open only to somebody inside the school's network, where the code is on the board. From anywhere else such classes are like all others.
+
+**One class** has a ceiling of 300 requests a minute from one network, names and sign-ins together (35 children with three tries each make 210). Over it: `slow_down` with a `retry_after` under 60 seconds, for that class in that network only; a machine that keeps it up
+can hold up new sign-ins of the class for as long as it goes on. The teacher sees it: `alert_at`, one more in `pictures_attention` for a day, and `roster.flood` in the log.
 
 **A flood:** over 1,200 requests a minute from one network, everything gets `slow_down` but the names of a class known there, and a sign-in with such a class's code and a good handle. A class of 35 makes some 200 in two minutes. These counters protect
 children from each other, not the server from a flood of requests: that is the host's part.
@@ -381,7 +384,7 @@ A handle says nothing about the child, is new in every reply, and works for 15 m
 - **Locked** beside a child with `locked`, with **Unlock** (`.../unlock`) as the first choice and "New pictures" (`reset`) as the second. When `pictures_locked` of the class is 2 or more: **Unlock all**.
 - For a child with `attention` (10 or more wrong tries in 7 days): "12 wrong tries, the last one today at 10:14. Somebody may be guessing. Give new pictures?" with `wrong_tries` and `last_wrong_at`. Without `attention` the number is only in the child's own panel: a few are normal.
 - `alert_at` (null, or a time within the last day): "Many wrong pictures at once. If children cannot get in, tap Unlock all."
-- `pictures_locked` and `pictures_attention` in the class, also in the list of classes, for a badge. The lines about guessing name a child, so not on a projector.
+- `pictures_locked` and `pictures_attention` (children with `attention`, and one more after a flood) in the class, also in the list of classes, for a badge. The lines about guessing name a child, so not on a projector.
 - The choice of 3 or 4, and with `pictures_other_length` above 0: "8 children still have cards with 3 pictures. They work. Make new cards for everybody?"
 
 ### The list
@@ -423,7 +426,7 @@ decide about the Google address as at any sign-in. Not built because the Google 
 - The session is a student's like any other: `student_session_days`, `/me`, `/me/config` and the sync need nothing special. `GET /me` does not say how the child signed in.
 - Somebody who changes `roster_credentials` holds the child's `users` row, as `Roster::attempt()` does.
 - `wrong_tries` is counted from the lines `roster.wrong_pictures` after the last `roster.reset`: a job that shortens `audit_log` shortens it too. The nightly clean-up of `rate_limits` must go by `window_start`: rows `roster_seen:` have the day they end there.
-- The log of changes: `roster.pasted` (how many), `roster.reset`, `roster.unlocked`, `roster.wrong_pictures`, `roster.locked`, `roster.many_wrong`, `roster.many_wrong_net`, besides `user.created` and `student.removed`. Never the pictures.
+- The log of changes: `roster.pasted` (how many), `roster.reset`, `roster.unlocked`, `roster.wrong_pictures`, `roster.locked`, `roster.many_wrong`, `roster.many_wrong_net`, `roster.flood`, besides `user.created` and `student.removed`. Never the pictures.
 <!-- P-07: end -->
 
 <!-- P-08: start -->

@@ -49,13 +49,19 @@ final class RosterWatch
         $all = self::children($app->db, $classId);
         $length = Roster::length($app->db, $classId);
         return ['pin_length' => $length, 'pictures_other_length' => array_sum(array_diff_key(self::lengths($app, $classId), [$length => 0])),
-            'pictures_locked' => count(array_filter($all, fn (array $c): bool => $c['locked'])), 'pictures_attention' => count(array_filter($all, fn (array $c): bool => $c['attention']))];
+            'pictures_locked' => count(array_filter($all, fn (array $c): bool => $c['locked'])), 'pictures_attention' => count(array_filter($all, fn (array $c): bool => $c['attention'])) + (int) self::wasFlooded($app->db, $classId)];
+    }
+
+    /** Did a machine ask for this class without end, within a day? Counts as one more thing to look at. */
+    private static function wasFlooded(Db $db, int $classId): bool
+    {
+        return $db->one("SELECT id FROM audit_log WHERE class_id = ? AND created_at > ? AND action = 'roster.flood' LIMIT 1", [$classId, gmdate('Y-m-d H:i:s', time() - 86400)]) !== null;
     }
 
     /** When the class, or its network, last had very many wrong tries at once, within a day. */
     public static function lastAlert(Db $db, int $classId): ?string
     {
-        return $db->one("SELECT MAX(created_at) AS at FROM audit_log WHERE class_id = ? AND created_at > ? AND action IN ('roster.many_wrong', 'roster.many_wrong_net')",
+        return $db->one("SELECT MAX(created_at) AS at FROM audit_log WHERE class_id = ? AND created_at > ? AND action IN ('roster.many_wrong', 'roster.many_wrong_net', 'roster.flood')",
             [$classId, gmdate('Y-m-d H:i:s', time() - 86400)])['at'];
     }
 }

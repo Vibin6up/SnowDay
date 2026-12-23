@@ -19,8 +19,10 @@ final class RateLimiter
         'class_move' => [[3, 86400]],
         'teacher_code' => [[5, 3600], [20, 86400]],
         'teacher_code_ip' => [[300, 3600]],         // per network: sixty people of one school with all their tries wrong
-        // Picture login (Auth/Roster.php and INTERFACE.md). None of these refuses a right code of a class seen on that network, or right pictures.
+        // Picture login (Auth/Roster.php and INTERFACE.md). Only roster_class can refuse a class seen on that network, for less than a minute.
         'roster_code' => [[20, 600]],               // class codes that do not work, per site()
+        'roster_class' => [[300, 60]],              // names and sign-ins of one class, per site(): far above a class of 35
+        'roster_told' => [[1, 600]],                // the class page hears of that once in ten minutes
         'roster_flood' => [[1200, 60]],             // every request, per site()
         'roster_net' => [[150, 600]],               // wrong pictures per site(): at the last one the teacher is told, nobody is refused
         'sync' => [[12, 60]],                       // per session
@@ -64,6 +66,12 @@ final class RateLimiter
         $this->db->run('INSERT INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1)
             ON DUPLICATE KEY UPDATE hits = LEAST(hits + 1, 60000)', [$bucket, $start]);
         return (int) $this->db->one('SELECT hits FROM rate_limits WHERE bucket = ? AND window_start = ?', [$bucket, $start])['hits'];
+    }
+
+    /** Is this the first in the rule's window? True for exactly one of many at the same moment. */
+    public function first(string $rule, string $who): bool
+    {
+        return $this->db->run('INSERT IGNORE INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1)', self::slot($rule, $who, self::RULES[$rule][0][1])) === 1;
     }
 
     /** Refuse, as hit() would refuse the next try, but without counting one. */
