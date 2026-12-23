@@ -19,3 +19,4 @@ start from; think about it, do not just paste it: the row is the review.
 | `also` | people and classes the reply names although the caller did not know them |
 | `projector` | true: the reply may stand on a wall, so no question grade, level or skill in it (D60). Replies to children are always checked |
 | `picks_grade` | true: the child's own "which grade are you in" call may use the word grade |
+| `coming` | the package that will bring this call. The row waits without failing until the call is there; take the word out then |

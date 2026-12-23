@@ -111,7 +111,12 @@ $tries = array_values(array_unique($tries));
 
 // ---------- the table and the server ----------
 
-foreach (array_diff_key($expect, $routes) as $name => $_) {
+$waiting = [];
+foreach (array_diff_key($expect, $routes) as $name => $row) {
+    if (isset($row['coming'])) {
+        $waiting[$row['coming']][] = $name;
+        continue;
+    }
     $fail($name, 'has a row in expect/ but the server has no such call. Take the row out');
 }
 
@@ -357,8 +362,11 @@ foreach (['staging', 'production'] as $env) {
     $lines = [];
 }
 
+foreach ($waiting as $package => $names_) {
+    echo "note  $package is not merged yet: " . count($names_) . " rows wait for their calls\n";
+}
 $n = array_sum(array_map(count(...), $found));
 $GLOBALS['bad'] += $n;
-printf("\n%d calls of the server, %d rows, %d kinds of caller, %d requests in %.0f s: %s\n", $done, count($expect), count($w->callers), $w->calls, microtime(true) - $started,
+printf("\n%d calls of the server, %d rows, %d kinds of caller, %d requests in %.0f s: %s\n", $done, count(array_intersect_key($expect, $routes)), count($w->callers), $w->calls, microtime(true) - $started,
     $n ? "$n FAILURES in " . count($found) . ' calls. Nobody plays signed in until this is green' : 'nobody reaches what they should not');
 finish();
