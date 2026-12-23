@@ -109,9 +109,9 @@
   if (!win.addEventListener || !me || !win.CSS || !CSS.supports || !CSS.supports("inset", "0px") || !"".replaceAll) { stop("SD-OLD"); return; }
   if (!draws()) { stop("SD-3D"); return; }
   home = me.src.replace(/js\/boot\/.*$/, "");
-  doc.addEventListener("error", function (e) {   // a file did not come. Files the game asks for later are its own business (async)
+  doc.addEventListener("error", function (e) {   // a file did not come. Those the game asks for later are its own business (async, onerror)
     var t = e.target;
-    if ((t.nodeName === "SCRIPT" && !t.async && ours(t.src)) || (t.nodeName === "LINK" && !win.SD && ours(t.href))) fail("SD-LOAD");
+    if ((t.nodeName === "SCRIPT" && !t.async && ours(t.src)) || (t.nodeName === "LINK" && !t.onerror && ours(t.href))) fail("SD-LOAD");
   }, true);
   win.addEventListener("error", function (e) {
     var m = String(e.message);
