@@ -148,8 +148,17 @@ class Browser:
     def __enter__(self): return self
     def __exit__(self, *a): self.close()
 
+    @staticmethod
+    def _room(mb=200):
+        """A browser without room for its files crashes in ways that look like errors in the game. Say so instead."""
+        try:
+            with tempfile.TemporaryFile() as fh:
+                for _ in range(mb): fh.write(b"\1" * 1048576)
+                fh.flush()
+        except OSError as e: sys.exit(f"shot.py: no room for the browser's files in {tempfile.gettempdir()} ({e.strerror}). Clear it, or set TMPDIR to another folder with a short path.")
     def _start(self):
         cfg, W, H = self.cfg, self.w, self.h
+        self._room()
         if cfg.get("url"):
             self.url = cfg["url"]; self.origin = "/".join(self.url.split("/")[:3])
         else:
