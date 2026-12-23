@@ -32,7 +32,7 @@ final class TeacherCalls
             $new['skills'] = array_filter($new['skills'], fn ($rule) => $rule !== 'auto');
             Store::save($call, $classId, null, $old, $new);
 
-            $count = ['changed' => 0, 'left_alone' => 0, 'cleared' => 0];
+            $count = ['changed' => 0, 'left_alone' => 0, 'cleared' => 0, 'over_focus_limit' => 0];
             foreach (Store::ofChildren($db, $classId) as $userId => $child) {
                 $own = array_intersect_key($child['values'], $sent['set']) || array_intersect_key($child['skills'] + $child['extra'], $skills);
                 $after = $child;
@@ -41,6 +41,7 @@ final class TeacherCalls
                         'extra' => array_diff_key($child['extra'], $skills)];
                     Store::save($call, $classId, $userId, $child, $after);
                 }
+                $count['over_focus_limit'] += (int) (array_column(Resolver::rules($new, $after), 'over_limit') !== []);
                 $count['cleared'] += (int) ($own && $clear);
                 $count['left_alone'] += (int) ($own && !$clear);
                 $count['changed'] += (int) (self::plays($old, $child) !== self::plays($new, $after));
@@ -187,7 +188,8 @@ final class TeacherCalls
         $own = [];
         foreach (Store::ofChildren($db, $classId) as $child) {
             // Only how many: this page may be on a projector, and "reading grade" or "read aloud" beside a name says too much.
-            $n = count($child['values']) + count($child['skills']) + count($child['extra']);
+            // Added skills count as one, as in the roster's own_settings.
+            $n = count($child['values']) + count($child['skills']) + (int) ($child['extra'] !== []);
             if ($n) {
                 $own[] = ['id' => $child['id'], 'own' => $n];
             }
@@ -221,7 +223,7 @@ final class TeacherCalls
             $extra = $child['extra'][$id] ?? null;
             $out[] = ['id' => $id, 'subject' => $s['subject'], 'name' => $s['name'], 'strand' => $s['strand'], 'grades' => array_keys($s['codes']),
                 'available' => SkillList::has($id, $grade), 'extra_grade' => $extra,
-                'standard_code' => $s['codes'][SkillList::has($id, $grade) ? $grade : $extra] ?? null] + $rules[$id];
+                'standard_code' => $s['codes'][SkillList::has($id, $grade) ? $grade : $extra] ?? null] + $rules[$id] + ['over_limit' => false];
         }
         return $out;
     }
