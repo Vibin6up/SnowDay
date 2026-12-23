@@ -398,7 +398,8 @@
    "lamp": "#FFC766",
    "lamp_power": 0.35,
    "ground": "#EEF4FB",
-   "ground_shade": "#B9CDEB"
+   "ground_shade": "#B9CDEB",
+   "skin_keep": 0.3
   },
   "midday": {
    "sun": [
@@ -424,7 +425,8 @@
    "lamp": "#FFC766",
    "lamp_power": 0.0,
    "ground": "#EEF4FB",
-   "ground_shade": "#B9CDEB"
+   "ground_shade": "#B9CDEB",
+   "skin_keep": 0.2
   },
   "golden": {
    "sun": [
@@ -450,7 +452,8 @@
    "lamp": "#FFC766",
    "lamp_power": 0.45,
    "ground": "#F4F0EE",
-   "ground_shade": "#AFC0EA"
+   "ground_shade": "#AFC0EA",
+   "skin_keep": 0.3
   },
   "twilight": {
    "sun": [
@@ -476,7 +479,8 @@
    "lamp": "#FFC060",
    "lamp_power": 1.0,
    "ground": "#C9C4EE",
-   "ground_shade": "#7C82CE"
+   "ground_shade": "#7C82CE",
+   "skin_keep": 0.75
   },
   "aurora": {
    "sun": [
@@ -502,7 +506,8 @@
    "lamp": "#FFB24A",
    "lamp_power": 1.35,
    "ground": "#9CA6EE",
-   "ground_shade": "#5458B4"
+   "ground_shade": "#5458B4",
+   "skin_keep": 0.85
   },
   "indoors": {
    "sun": [
@@ -528,7 +533,8 @@
    "lamp": "#FFB85A",
    "lamp_power": 1.1,
    "ground": "#B07A4E",
-   "ground_shade": "#7A5240"
+   "ground_shade": "#7A5240",
+   "skin_keep": 0.35
   }
  },
  "ao_cool": "#8F9BD9",
