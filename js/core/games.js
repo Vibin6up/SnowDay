@@ -49,7 +49,7 @@
   const REWARDS = {
     first: 2, retry: 1,
     finishShare: 0.5,          // the finish bonus needs this share of the questions honestly tried, and shrinks with it
-    care: { full: 0.75, least: 0.4 },
+    care: { full: 0.75, least: 0.55 },
     ramp: 2,
     wrongSecs: 4,
     rush: { secs: 4.5, of: 7, some: 3, wait: 4, many: 5, longWait: 6 },

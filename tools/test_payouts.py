@@ -536,7 +536,7 @@ def main():
                             coins += c
                         sums.append(coins)
                     total[(name, mins)] = statistics.mean(sums) + 2 * (5 + 20 * p) + 7
-            print("a session of 15 / 20 minutes, with Santa and a flurry: " + ", ".join(f"{n} {total[(n, 15)]:.0f} / {total[(n, 20)]:.0f}" for n in ("strong", "typical", "struggling")))
+            print("a session of 15 / 20 minutes, with Santa and a flurry: " + ", ".join(f"{n} {total[(n, 15)]:.0f} / {total[(n, 20)]:.0f}" for n in ("strong", "typical", "struggling")) + "; struggling as a share of typical " + " / ".join(f"{total[('struggling', m)] / total[('typical', m)]:.1%}" for m in (15, 20)))
             for mins, aim in ((15, 78), (20, 90)):
                 check(abs(total[("typical", mins)] - aim) <= 5, f"a typical child earns {total[('typical', mins)]:.0f} in {mins} minutes, not {aim} (5 more or less)")
                 check(total[("struggling", mins)] >= STRUGGLING_LEAST * total[("typical", mins)], f"a struggling child earns {total[('struggling', mins)] / total[('typical', mins)]:.0%} of a typical one in {mins} minutes, not {STRUGGLING_LEAST:.0%}")
