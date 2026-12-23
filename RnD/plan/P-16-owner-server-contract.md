@@ -14,6 +14,8 @@ Add to what exists (`student_signup: pilot|open`, …):
 - `parent_approval`: `on|off` (NEEDED FOR THE PILOT, D79: parents are in it).
 - `earn_rate`: number, bounds checked on the server (suggest 0.5 to 2.0, step 0.05).
 - `teacher_gift_week`, `student_gift_week`: whole numbers, bounds checked on the server.
+  **(D93, D95)** `student_gift_week` (one number) must later become two limits: one 5-coin gift per classmate per week,
+  and 2 item gifts per week (see P-47).
 `GET` returns every switch with its current value AND its allowed values or bounds, so the page never hard-codes them.
 `PUT` takes any subset; unknown keys and out-of-range values are refused with a field-level error.
 
@@ -47,6 +49,8 @@ not a real code.
   - every automatic approval is written to the audit log with the rule that caused it;
   - `GET /owner/auto-joined` lists adults approved this way (newest first, paged) so the page can show
     "Joined automatically" with a Pause button (pause = the existing account suspend call);
+  - **(D94)** adding a staff ending also approves adults from it who are already waiting and said "teacher", after the
+    owner sees the list and confirms; parents and denied people stay as they are;
   - removing the staff ending does not un-approve people already in; it only stops new ones;
   - a parent is NOT auto-approved by a staff ending unless they pick "teacher" (parents keep the `parent_approval`
     path).
