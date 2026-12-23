@@ -474,7 +474,9 @@
     syncPendingFromPlayer(p);
     if (!pendingSkillId) return Promise.resolve(false);
     // the teacher switched this skill off since the misses: drop the refresher (the teacher alert stays)
-    if (SD.Q && SD.Q.isOn && !SD.Q.isOn({ id: pendingSkillId })) { clearPending(p); return Promise.resolve(false); }
+    // so does a child whose questions in this subject are pictures now: these lessons have to be read
+    const sk = SD.Q && SD.Q.byId && SD.Q.byId[pendingSkillId];
+    if (SD.Q && SD.Q.isOn && (!SD.Q.isOn({ id: pendingSkillId }) || sk && SD.Q.level(sk.subject) === "K")) { clearPending(p); return Promise.resolve(false); }
     const skillId = pendingSkillId;
     const grade = pendingGrade || (p && p.grade) || 3;
     const alertId = pendingAlertId;

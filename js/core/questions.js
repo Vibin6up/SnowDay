@@ -10,7 +10,7 @@
 (function (SD) {
   "use strict";
   const U = SD.U, A = SD.A, $ = U.$;
-  const skills = [], byId = {};
+  const skills = [], byId = {}, isPic = (s) => s.grades.includes("K");
   const Q = { skills, byId };
   let bags = {}, lastSkill = null;   // shuffled skill bags per filter set (see Q.next)
 
@@ -37,8 +37,8 @@
     spec.name = spec.name || spec.id; spec.group = spec.group || "Other";
     skills.push(spec); byId[spec.id] = spec; bags = {};
   };
-  /** Real (non-fallback) skills. */
-  Q.realSkills = () => skills.filter((s) => !s.fallback);
+  /** Real (non-fallback) skills of grades 1 to 5. The picture questions (js/skills/pictures.js) are not among them. */
+  Q.realSkills = () => skills.filter((s) => !s.fallback && !isPic(s));
 
   /* ---------- Helpers skills may use ---------- */
   function opts(ans, cands, n) {
@@ -83,6 +83,55 @@
   Q.subject = () => { const p = player(); return (p && p.subject) || "both"; };
   Q.isOn = (s) => (settings().skills || {})[s.id] !== false;
 
+  /* ---------- Question levels ----------
+     How hard the questions are, for math and ELA apart: 1 to 5 (normally the player's grade), or "K", below 1, for a
+     child who cannot read yet: spoken questions with picture answers. It is private to the teacher (D60, D73), so the
+     save keeps only a code per subject, player.qs = { math, ela }, made like the server's skill codes. "K" is a true
+     value on purpose: `q.grade || other` must keep working. */
+  const LEVELS = ["K", 1, 2, 3, 4, 5];
+  /** The server's code for a pair of names (server/INTERFACE.md): "m0_count:K" -> 8 hex digits. */
+  Q.code = function (id, level) {
+    let h = 0x811c9dc5;
+    for (const c of id + ":" + level) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+    return (h >>> 0).toString(16).padStart(8, "0");
+  };
+  /* For testing, on this computer only: index.html?qs=math:K,ela:2 */
+  const forced = {};
+  if (window.location && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+    (new URLSearchParams(location.search).get("qs") || "").split(",").forEach((x) => { const [s, l] = x.split(":"), v = LEVELS.find((y) => String(y) === l); if (v) forced[s] = v; });
+  }
+  /** The active player's question level in "math" or "ela". ask = the grade a game asks for: it counts only where the
+      teacher has not set a level apart (a game knows just the looks-like grade). */
+  Q.level = function (subject, ask) {
+    const c = ((player() || {}).qs || {})[subject];
+    return forced[subject] || (c && LEVELS.find((l) => Q.code(subject, l) === c)) || ask || Q.grade();
+  };
+  /** Set the active player's levels, { math: "K", ela: 2 }. A subject left out, or null, follows the grade. */
+  Q.setLevels = function (o) {
+    const p = player(); if (!p) return;
+    const qs = {}; ["math", "ela"].forEach((s) => { if (LEVELS.includes(o && o[s])) qs[s] = Q.code(s, o[s]); });
+    if (Object.keys(qs).length) p.qs = qs; else delete p.qs;
+    SD.save.persist(); Q.prepare();
+  };
+  /** The skills of the "K" level, known before their file is loaded, so that the server's skill codes can be read. */
+  Q.PIC_SKILLS = ["m0_count", "m0_number", "m0_next", "m0_compare", "m0_shapes", "m0_add", "m0_sub", "e0_letters", "e0_first", "e0_sounds"];
+  const PIC_FILES = ["js/skills/picture_art.js", "js/skills/pictures.js"];
+  /* js/ is cached for a year on the live site: these links need the build's ?v= too, like the ones make_web.py stamps. */
+  const stamp = () => { const m = document.querySelector('meta[name="snowday-build"]'); return m && m.content ? "?v=" + encodeURIComponent(m.content) : ""; };
+  let pics = null;
+  const picsReady = () => !!(byId.m0_count && byId.e0_first);
+  const wantsPics = (o) => ["math", "ela"].some((s) => ((o && o.subject) || Q.subject()) !== (s === "math" ? "ela" : "math") && Q.level(s, o && o.grade) === "K");
+  /** Fetch the picture questions, once. A failed try can be repeated. */
+  Q.loadPictures = function () {
+    if (picsReady()) return Promise.resolve();
+    return pics || (pics = PIC_FILES.reduce((before, f) => before.then(() => new Promise((ok, no) => {
+      const s = document.createElement("script"); s.src = f + stamp(); s.onload = ok; s.onerror = () => { s.remove(); no(new Error("could not load " + f)); };
+      document.head.appendChild(s);
+    })), Promise.resolve()).catch((e) => { pics = null; console.warn(e.message); throw e; }));
+  };
+  /** Have them ready before the first question, for a child who needs them. Nobody else ever downloads them. */
+  Q.prepare = function () { if (player() && wantsPics() && !picsReady()) Q.loadPictures().catch(() => {}); };
+
   /**
    * The skills Q.next() picks from for grade/subject/inWorld (defaults: the active player's).
    * The allowed skills come first: turned on, right subject, this grade (or the nearest grade that has one on).
@@ -91,12 +140,13 @@
    */
   Q.pool = function (o) {
     o = o || {};
-    const grade = o.grade || Q.grade(), subject = o.subject || Q.subject();
-    const real = Q.realSkills();
-    const on = (real.length ? real : skills).filter((s) => Q.isOn(s) && (subject === "both" || s.subject === subject));
-    const dist = (s) => Math.min.apply(null, s.grades.map((g) => Math.abs(g - grade)));
+    const subject = o.subject || Q.subject(), level = { math: Q.level("math", o.grade), ela: Q.level("ela", o.grade) };
+    const real = skills.filter((s) => !s.fallback);
+    // a child at "K" in a subject gets only its picture questions there, and nobody else ever does
+    const on = (real.length ? real : skills).filter((s) => Q.isOn(s) && (subject === "both" || s.subject === subject) && isPic(s) === (level[s.subject] === "K") && !(s.ready && !s.ready()));
+    const dist = (s) => (isPic(s) ? 0 : Math.min.apply(null, s.grades.map((g) => Math.abs(g - level[s.subject]))));
     const best = Math.min.apply(null, on.map(dist));
-    return on.filter((s) => dist(s) === best && (!o.inWorld || s.inWorld));
+    return on.filter((s) => dist(s) === best && (!o.inWorld || s.inWorld || o.pics && isPic(s)));
   };
   /** True when the player's recent first-try accuracy on this skill is under 75% (4+ tries): it gets 2x weight. */
   Q.isTricky = function (id) {
@@ -104,21 +154,21 @@
     const a = SD.save.skillAccuracy(id);
     return a.total >= 4 && a.right / a.total < 0.75;
   };
-  function bagKey(o, grade) {
+  function bagKey(o) {
     const p = player(), on = settings().skills || {};
-    return [p ? p.id : "-", grade, o.subject || Q.subject(), o.inWorld ? 1 : 0, skills.length, Object.keys(on).filter((k) => on[k] === false).sort().join(",")].join("|");
+    return [p ? p.id : "-", Q.level("math", o.grade) + "/" + Q.level("ela", o.grade), o.subject || Q.subject(), o.inWorld ? 1 : 0, skills.length, Object.keys(on).filter((k) => on[k] === false).sort().join(",")].join("|");
   }
   function isAudioSafe(q) {
     if (!q || !Array.isArray(q.answers)) return false;
     const bodyOk = !q.body || !/<svg/i.test(q.body) || (typeof q.speak === "string" && q.speak.length > 22);
     const ansOk = !q.answers.some((a) => a.html && !a.say);
-    return bodyOk && ansOk;
+    return bodyOk && ansOk && !q.needsEyes;
   }
 
-  function makeQuestion(sk, grade) {
+  function makeQuestion(sk, grade, spot) {      // spot: the letter or sound a picture question should practise
     if (!sk || typeof sk.make !== "function") return null;
     let q = null;
-    try { q = sk.make(grade); } catch (e) { console.error("skill " + sk.id, e); return null; }
+    try { q = spot == null ? sk.make(grade) : sk.make(grade, null, spot); } catch (e) { console.error("skill " + sk.id, e); return null; }
     if (!q || !Array.isArray(q.answers) || q.answers.filter((a) => a.correct).length !== 1) {
       if (q) console.warn("skill " + sk.id + " needs exactly one correct answer");
       return null;
@@ -126,7 +176,7 @@
     q.skill = sk.id;
     q.subject = sk.subject;
     q.grade = grade;
-    q.standard = SD.Standards.code(sk.id, grade);   // the code for the grade asked, "" if there is none
+    q.standard = isPic(sk) ? sk.standard : SD.Standards.code(sk.id, grade);   // the code for the grade asked, "" if there is none
     return q;
   }
 
@@ -137,7 +187,7 @@
   Q.fromSkill = function (skillId, grade) {
     const s = byId[skillId];
     if (!s) return null;
-    const gr = grade || Q.grade();
+    const lv = Q.level(s.subject), gr = isPic(s) ? "K" : grade || (lv === "K" ? Q.grade() : lv);
     for (let tries = 0; tries < 3; tries++) {
       const q = makeQuestion(s, gr);
       if (q) {
@@ -154,14 +204,47 @@
    * A shuffled bag per filter set lets skills take turns; tricky skills are in the bag twice.
    * The question gets q.skill (id), q.subject, q.grade, and q.standard.
    */
+  /* A child with picture questions gets both subjects equally often, and a first-sound or letter-sound question at least in
+     every third card (D106). Counted over cards, not per game: some games ask one question at a time. */
+  let mix = { who: null, math: 0, ela: 0, quiet: 9 };       // quiet = cards since the last sound question
+  function share(pool, who) {
+    if (!pool.some(isPic)) return pool;
+    if (mix.who !== who) mix = { who, math: 0, ela: 0, quiet: 9 };
+    const sounds = pool.filter((s) => s.sound); if (sounds.length && mix.quiet >= 2) return sounds;
+    const less = mix.math === mix.ela ? U.pick(["math", "ela"]) : mix.math < mix.ela ? "math" : "ela", part = pool.filter((s) => s.subject === less);
+    return part.length ? part : pool;
+  }
+  function counted(q) {
+    lastSkill = q.skill; q.shownAt = performance.now(); mix[q.subject]++; mix.quiet = byId[q.skill].sound ? 0 : mix.quiet + 1;
+    const least = Math.min(mix.math, mix.ela); mix.math = Math.min(3, mix.math - least); mix.ela = Math.min(3, mix.ela - least);
+    return q;
+  }
+  let owed = null;     // a picture question whose turn came while a game asked for a short one: { key, id }
   Q.next = function (o) {
-    const grade = (o && o.grade) || Q.grade();      // one grade for the pool, the bag and the question itself
-    o = Object.assign({}, o, { grade });
-    const pool = Q.pool(o); if (!pool.length) return null;
-    const key = bagKey(o, grade);
+    o = Object.assign({}, o);
+    const levelOf = (sk) => Q.level(sk.subject, o.grade);      // the same for the pool, the bag and the question itself
+    /* The picture questions are still on their way: a question to be filled in. Q.round() waits for it. */
+    if (wantsPics(o) && !picsReady()) { Q.loadPictures().catch(() => {}); return o.inWorld ? null : { pending: true, title: "", speak: "", answers: [] }; }
+    /* They are only ever on the card. When one is drawn for a game that shows answers in its own world, that game gets
+       null, asks again for the card (ctx.nextQuestion) and then gets this one. So both subjects keep their share. */
+    o.pics = !!o.inWorld;
+    const all = Q.pool(o); if (!all.length || all.every(isPic) && o.inWorld) return null;
+    const key0 = bagKey(o), who = key0.split("|").slice(0, 3).join("|");
+    if (owed && !o.inWorld) {
+      const sk = byId[owed.id], q = owed.who === who && all.includes(sk) ? makeQuestion(sk, "K", owed.spot) || makeQuestion(sk, "K") : null; owed = null;
+      if (q) return counted(q);
+    }
+    const pool = share(all, who), key = pool === all ? key0 : key0 + "|" + pool.map((s) => s.id).join();
     const needAudioSafe = !!(o && o.audioSafe) || !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
     const maxTries = needAudioSafe ? 14 : 6;
     let audioSkips = 0, softFallback = null;
+    /* A letter or sound this child missed comes back first, when its turn has come (SD.Practice in pictures.js). */
+    const again = SD.Practice && pool.some(isPic) ? SD.Practice.due(pool.filter(isPic).map((s) => s.id), needAudioSafe) : null;
+    if (again) {
+      if (o.inWorld) { owed = { who, id: again.id, spot: again.spot }; return null; }
+      const q = makeQuestion(byId[again.id], "K", again.spot);
+      if (q) return counted(q);
+    }
     for (let tries = 0; tries < maxTries; tries++) {
       let bag = bags[key];
       if (!bag || !bag.length) {
@@ -172,20 +255,19 @@
       // avoid the same skill twice in a row when there is a choice
       if (bag.length > 1 && bag[bag.length - 1] === lastSkill) { const j = U.randi(0, bag.length - 2); [bag[j], bag[bag.length - 1]] = [bag[bag.length - 1], bag[j]]; }
       const sk = byId[bag.pop()]; if (!sk) continue;
-      const q = makeQuestion(sk, grade);
+      if (o.inWorld && isPic(sk)) { owed = { who, id: sk.id }; return null; }
+      const q = makeQuestion(sk, levelOf(sk));
       if (!q) continue;
       if (needAudioSafe && !isAudioSafe(q) && audioSkips < 10) {
         audioSkips++;
         if (!softFallback) softFallback = q;
         continue;
       }
-      lastSkill = sk.id;
-      q.shownAt = performance.now();
-      return q;
+      return counted(q);
     }
-    if (softFallback) { softFallback.shownAt = performance.now(); return softFallback; }
+    if (softFallback) return counted(softFallback);
     // a skill's generator kept failing: any other allowed skill will do
-    for (const s of pool) { const q = Q.fromSkill(s.id, grade); if (q) { lastSkill = s.id; return q; } }
+    for (const s of new Set(pool.concat(all))) { const q = o.inWorld && isPic(s) ? null : Q.fromSkill(s.id, levelOf(s)); if (q) return counted(q); }
     return null;
   };
   /**
@@ -205,9 +287,11 @@
     skillId = skillId || q.skill;
     if (responseMs == null && q && q.shownAt) responseMs = performance.now() - q.shownAt;
     const ok = !!firstTryCorrect;
+    noteRush(ok, q && q.tapMs != null ? q.tapMs : responseMs);
     if (Q.session) { Q.session.total++; if (ok) Q.session.right++; }
     if (SD.save && SD.save.recordAnswer) SD.save.recordAnswer(skillId, ok, responseMs);
-    if (SD.Remediation && SD.Remediation.recordAnswer) {
+    if (q && q.pics && SD.Practice) SD.Practice.note(q, ok);
+    if (SD.Remediation && SD.Remediation.recordAnswer && !(q && q.pics)) {     // the refresher lessons are for children who read
       try { SD.Remediation.recordAnswer(skillId, ok, q); } catch (e) {}
     }
     if (SD.MathTools && SD.MathTools.onAnswer) {
@@ -226,17 +310,25 @@
     return t.replace(/×/g, " times ").replace(/÷/g, " divided by ").replace(/−/g, " minus ").replace(/(\d)\s*=\s*(\d)/g, "$1 equals $2")
       .replace(/^\s*<\s*$/, "less than").replace(/^\s*>\s*$/, "greater than").replace(/^\s*=\s*$/, "equal to").replace(/\s+/g, " ").trim();
   };
+  /** How a picture question says its lines { id, say }: by recordings when every one of them is there, else by the
+      computer's voice. Never half and half. */
+  Q.spoken = function (q) {
+    const C = SD.Clips, all = q.pics ? q.parts.concat(q.answers, q.again, q.miss, q.slow).filter((x) => x.id) : [];
+    const rec = !!C && all.length > 0 && all.every((x) => C.playable(x.id));
+    return (x) => (!x.id ? x : rec ? { clip: x.id, say: x.say } : x.say);
+  };
   /** Speech parts for a question: the stem, and (readChoices on, speakChoices not false) a pause and the choices. */
   Q.speechParts = function (q, withChoices) {
-    const parts = [q.speak || q.title];
+    const line = Q.spoken(q), parts = q.parts ? q.parts.map(line) : [q.speak || q.title];
+    parts.clipFail = q.clipFail;               // what to do when a recorded sound in it cannot be played
     parts.choiceAt = {};                       // part index -> answer index, when choices are read one by one
     const forceChoices = SD.Access && SD.Access.is && (SD.Access.is("blind") || SD.Access.is("dyslexia"));
-    if (withChoices && q.speakChoices !== false && (settings().readChoices !== false || forceChoices)) {
+    if (withChoices && q.speakChoices !== false && !q.ownPace && (settings().readChoices !== false || forceChoices || q.pics)) {
       const said = q.answers.map(Q.choiceSay);
       parts.push({ pause: 450 });
       const short = said.every((s) => s.split(" ").length <= 3 && !/[.?!]$/.test(s));
-      if (short && said.length > 1) parts.push("Is it " + said.slice(0, -1).join(", ") + (said.length > 2 ? "," : "") + " or " + said[said.length - 1] + "?");
-      else said.forEach((s, i) => { if (i) parts.push({ pause: 250 }); parts.choiceAt[parts.length] = i; parts.push(s); });
+      if (short && said.length > 1 && !q.pics) parts.push("Is it " + said.slice(0, -1).join(", ") + (said.length > 2 ? "," : "") + " or " + said[said.length - 1] + "?");
+      else said.forEach((s, i) => { if (i) parts.push({ pause: 250 }); parts.choiceAt[parts.length] = i; parts.push(q.pics ? line(q.answers[i]) : s); });
     }
     return parts;
   };
@@ -246,7 +338,10 @@
   let current = null;
   let activeCancel = null;
   const speakerSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>';
-  $("qHear").onclick = () => { if (current) { A.unlock(); A.say(Q.speechParts(current, true), true); } };
+  $("qHear").onclick = () => { if (current) { A.unlock(); if (current.pics) tapSpeech(); A.say(Q.speechParts(current, true), true); } };
+  /* Some browsers (Safari above all) let a page speak only after a tap, and then only if the first words are asked for
+     inside that tap. An empty line opens the door; A.say() speaks a moment later. */
+  function tapSpeech() { try { if (window.speechSynthesis && !A.isSpeaking()) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {} }
 
   Q.cancel = function () {
     if (typeof activeCancel === "function") {
@@ -265,7 +360,7 @@
   let rushed = { id: null, n: 0, slow: false };
   const playerId = () => { const p = player(); return p ? p.id : null; };
   const myRush = () => (rushed.id === playerId() ? rushed : (rushed = { id: playerId(), n: 0, slow: false }));
-  if (SD.Access && SD.Access.onChange) SD.Access.onChange(() => { myRush(); relayout(); });   // new player or new print size
+  if (SD.Access && SD.Access.onChange) SD.Access.onChange(() => { myRush(); relayout(); Q.prepare(); });   // new player or new print size
 
   /** The least time a child needs to read this question. A faster first tap counts as rushed. */
   Q.minReadMs = function (q) {
@@ -274,12 +369,53 @@
     const text = q.title + (sameText(d, q.title) ? "" : " " + d.textContent);
     return Math.max(800, 120 * text.split(/\s+/).filter(Boolean).length);
   };
+  /* Time the page was really on screen, in ms. Waits count this one: a wait cannot run out in a hidden tab. */
+  let hiddenAt = document.hidden ? performance.now() : null, hiddenFor = 0;
+  window.addEventListener("visibilitychange", () => {
+    if (document.hidden) { if (hiddenAt == null) hiddenAt = performance.now(); }
+    else if (hiddenAt != null) { hiddenFor += performance.now() - hiddenAt; hiddenAt = null; }
+  });
+  Q.shownMs = () => (hiddenAt == null ? performance.now() : hiddenAt) - hiddenFor;
+  /** Run fn after ms on screen. Returns a function that calls it off. */
+  function afterShown(ms, fn) {
+    const end = Q.shownMs() + ms; let t = 0;
+    const go = () => { const left = end - Q.shownMs(); if (left <= 5) fn(); else t = setTimeout(go, document.hidden ? Math.max(300, left) : left); };
+    t = setTimeout(go, ms);
+    return () => clearTimeout(t);
+  }
+  /**
+   * Seconds the next question's answers must wait, because this child has just rushed several wrong answers. The numbers
+   * are SD.Games.REWARDS.rush: "some" fast wrong answers among the last "of" = wait, "many" = longWait. The record is in
+   * the player's save, so it holds from game to game, after a reload and in every tab. Slow answers and right ones push
+   * the fast wrong ones out. A child who reads never meets it. A child who answers within 3 s meets it on about 1 in 300
+   * questions when 95% are right, on 1 in 40 at 90%, on 1 in 7 at 80% (measured in tests/payouts.test.mjs).
+   */
+  Q.rushWait = function () {
+    const R = SD.Games && SD.Games.REWARDS && SD.Games.REWARDS.rush; if (!R || !SD.save || !SD.save.hasteOf) return 0;
+    const n = SD.save.hasteOf().slice(-R.of).filter(Boolean).length;
+    return n >= R.many ? R.longWait : n >= R.some ? R.wait : 0;
+  };
+  /** Remember one answer. ms = time from when it could be given to the first tap. */
+  function noteRush(ok, ms) {
+    const R = SD.Games && SD.Games.REWARDS && SD.Games.REWARDS.rush;
+    if (R && SD.save && SD.save.noteHaste) SD.save.noteHaste(!ok && ms < R.secs * 1000);
+  }
   /** Count a wrong tap; true when it is the third rushed one in a row (the count then starts again). */
   function countRush(isRushed) {
     const r = myRush();
     r.n = isRushed ? r.n + 1 : 0;
     if (r.n < 3) return false;
     r.n = 0; return true;
+  }
+  /** A pale cover on a button that draws back over ms: the button "fills up" until it works. */
+  function fillUp(btn, ms) {
+    const x = document.createElement("span"); x.className = "q-fill"; x.setAttribute("aria-hidden", "true");
+    x.style.cssText = "position:absolute;inset:0;border-radius:inherit;background:rgba(255,255,255,.5);transform-origin:100% 50%;pointer-events:none";
+    btn.appendChild(x);
+    if (!x.animate) return;
+    const from = Q.shownMs(), run = x.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: ms, fill: "forwards" });
+    const back = () => { if (!x.isConnected) document.removeEventListener("visibilitychange", back); else run.currentTime = Math.min(ms, Q.shownMs() - from); };   // it stood still while the page was hidden
+    document.addEventListener("visibilitychange", back);
   }
   /** Run fn once the browser has really painted (a slow computer can take a second), or after 1.5 s at the latest. */
   function afterPaint(fn) {
@@ -288,7 +424,7 @@
   }
   function closeCard() {
     const had = card.contains(document.activeElement);
-    card.classList.remove("open"); current = null; keyFn = null; onRelayout = null; A.hush();
+    card.classList.remove("open", "need-tap"); card.querySelectorAll(".q-tap").forEach((x) => x.remove()); current = null; keyFn = null; onRelayout = null; A.hush();
     if (had) {
       document.activeElement.blur();
       if (focusBack && focusBack.isConnected && !focusBack.disabled && focusBack.getClientRects().length) focusBack.focus({ preventScroll: true });
@@ -324,7 +460,7 @@
   /**
    * One extra question out in town (Santa's), on the normal card, one try. The caller pauses the game and pays.
    * o = { question, place: "santa", visit, onAnswer(right) }. It is recorded like any other, and once more in the queue
-   * for the server with its place, so that reports can tell it from a game's questions. Resolves like Q.round.
+   * for the server with its place (skill and level only as the server's code, D73), so that reports can tell it from a game's questions. Resolves like Q.round.
    */
   Q.bonus = function (o) {
     const q = o.question, t0 = performance.now(); q.place = o.place;
@@ -333,7 +469,7 @@
       onAnswer(right) {
         const p = player();
         if (p) {
-          p.pendingSync.push({ type: "answer", place: o.place, visit: o.visit, skill: q.skill, grade: q.grade, right, ms: Math.round(performance.now() - t0), day: SD.save.dayKey(), t: Date.now() });
+          p.pendingSync.push({ type: "answer", place: o.place, visit: o.visit, code: Q.code(q.skill, q.grade), right, ms: Math.round(performance.now() - t0), day: SD.save.dayKey(), t: Date.now() });
           if (p.pendingSync.length > 200) p.pendingSync.splice(0, p.pendingSync.length - 200);
           SD.save.persist(true);
         }
@@ -344,27 +480,29 @@
 
   /**
    * Show a question break.
-   * o = { count, retry:false, onAnswer(firstTry)? , inWorld?, audioSafe?, question? }
+   * o = { count, retry:false, onAnswer(firstTry)? , inWorld?, audioSafe?, question?, nextLockMs? }
    *   question     ask this question object first (from ctx.nextQuestion) instead of drawing one
    *   retry:false  one try each; a wrong answer shows the right one and explains (best for time-bank games)
    *   retry:true   keep trying until right; only first tries count as correct
+   *   nextLockMs   after a wrong answer, how long the explanation stays before Next works (Next fills up meanwhile).
+   *                In audio (blind) rounds Next also waits until the explanation has been spoken.
    * Resolves { correct, total, results:[{skill, correct, ms}] }.
    * With every skill off it asks nothing: the card says "Your teacher is picking questions" (once per game) and
    * resolves { correct:0, total:0, results:[], none:true }.
    */
   Q.round = function (o) {
     o = o || {};
-    const total = o.count || (SD.save && SD.save.settings.qCount) || 5;
+    const total = o.count || (SD.save && SD.save.settings.qCount) || 5, retry = !!o.retry;
     Q.cancel();
     return new Promise((resolve) => {
       let i = 0, correct = 0, settled = false; const results = [];
-      let stopVoice = null, advTimer = null, advKeyFn = null;
+      let stopVoice = null, advTimer = null, advOff = null, advKeyFn = null;
 
       const stopInputs = () => {
         if (stopVoice) { try { stopVoice(); } catch (e) {} stopVoice = null; }
         if (SD.Voice && SD.Voice.stop) SD.Voice.stop();
         if (SD.Access && SD.Access.stopScan) SD.Access.stopScan();
-        clearTimeout(advTimer); advTimer = null;
+        clearTimeout(advTimer); advTimer = null; if (advOff) { advOff(); advOff = null; }
         if (advKeyFn) { window.removeEventListener("keydown", advKeyFn, true); advKeyFn = null; }
       };
 
@@ -396,7 +534,7 @@
         const qbb = $("qBoardBtn"); if (qbb) qbb.hidden = true;
         $("qCount").textContent = "❄️"; $("qTitle").textContent = q.title;
         $("qBody").innerHTML = ""; $("qBody").classList.remove("dup"); $("qAnswers").innerHTML = ""; setFeed(); $("qFeed").textContent = "No questions right now.";
-        const nb = $("qNext"); nb.textContent = "OK"; nb.hidden = false; keyFn = null; onRelayout = null;
+        const nb = $("qNext"); nb.textContent = "OK"; nb.hidden = false; nb.removeAttribute("aria-disabled"); keyFn = null; onRelayout = null;
         nb.onclick = () => { A.unlock(); A.sfx.tap(); end(); };
         openCard(); layoutCard("No questions right now.", "OK");
         const Acc = SD.Access, scan = Acc && Acc.current ? Acc.current().switchScan : 0;
@@ -412,6 +550,15 @@
         if (scan > 0 && Acc.startScan) Acc.startScan([nb], () => nb.click());
       };
 
+      /** Put a new question in the place of q (the same object: the caller may hold on to it) and show it; null = none. */
+      const refill = (q, n) => {
+        if (settled) return;
+        if (!n || n.pending) { showNone(); return; }
+        const place = q.place; Object.keys(q).forEach((k) => { delete q[k]; }); Object.assign(q, n); if (place) q.place = place;
+        redo = q; nextQ();
+      };
+      const draw = (o2) => Q.next(Object.assign({ audioSafe: !!o.audioSafe }, o2));
+      let redo = null;
       const nextQ = () => {
         if (settled) return;
         stopInputs();
@@ -426,18 +573,27 @@
           setTimeout(() => resolve({ correct, total, results }), 350);
           return;
         }
-        const q = (i === 0 && o.question) || Q.next({ inWorld: !!o.inWorld, audioSafe: !!o.audioSafe });
+        const q = redo || (i === 0 && o.question) || (o.inWorld && draw({ inWorld: true })) || draw(); redo = null;
         if (!q) { showNone(); return; }
+        if (q.pending) {      // at most 12 s, then the child may go on without it
+          Promise.race([Q.loadPictures(), new Promise((ok) => setTimeout(ok, 12000))]).catch(() => {}).then(() => refill(q, draw()));
+          return;
+        }
+        o.retry = retry || !!q.pics;     // a picture question always gets a second try (games.js reads this for the coins)
         current = q; let tries = 0, done = false, firstMs = null;
         const Acc = SD.Access;
         const blind = !!(Acc && Acc.is && Acc.is("blind"));
         const dyslexia = !!(Acc && Acc.is && Acc.is("dyslexia"));
+        const mustHear = blind || dyslexia || !!q.pics;      // spoken even when read-aloud is off
+        if (q.pics) q.clipFail = () => { mix.quiet = 9; if (current === q && !done && !tries) refill(q, draw({ subject: q.subject })); };   // never a silent card
         const voiceOn = !!(Acc && Acc.is && Acc.is("voice"));
         const scanRate = Acc && Acc.current ? Acc.current().switchScan : 0;
         const assisted = blind || voiceOn || scanRate > 0;      // these answer without tapping: no tap locks for them
-        const minRead = Q.minReadMs(q), slow = myRush().slow && !assisted; rushed.slow = false;
+        const guard = Q.rushWait() * 1000, minRead = Q.minReadMs(q);
+        const slow = guard > 0 || (myRush().slow && !assisted); rushed.slow = false;
 
-        card.classList.toggle("g-low", (q.grade || Q.grade()) <= 2);
+        card.classList.toggle("g-low", !!q.pics || (q.grade || Q.grade()) <= 2);
+        card.classList.toggle("q-pics", !!q.pics);
         $("qCount").textContent = `${i + 1}/${total}`;
         const qt = $("qTitle");
         qt.textContent = q.title; qt.tabIndex = -1;
@@ -445,25 +601,26 @@
         const qb = $("qBody"); qb.innerHTML = q.body || "";
         qb.classList.toggle("dup", sameText(qb, q.title));     // a body that only repeats the title is dropped
         setFeed();
-        const nb = $("qNext"); nb.hidden = true;
+        const nb = $("qNext"); nb.hidden = true; nb.removeAttribute("aria-disabled");
         const box = $("qAnswers"); box.innerHTML = "";
         // Answers wait until the card has been on screen for a moment. A tap that began before that does nothing.
-        let ready = assisted, readyTimer = null;
+        let ready = assisted && !guard, callOff = null, openAt = null;     // openAt = when they could first be tapped (Q.shownMs)
         const unlockIn = (ms) => {
-          if (assisted || done) return;
-          ready = false; box.classList.add("wait"); clearTimeout(readyTimer);
-          readyTimer = setTimeout(() => {
+          if ((assisted && !guard) || done) return;
+          ready = false; box.classList.add("wait"); if (callOff) callOff();
+          callOff = afterShown(ms, () => {
             if (current !== q) return;
-            ready = true; box.classList.remove("wait", "slow");
+            ready = true; box.classList.remove("wait", "slow"); if (openAt == null) openAt = Q.shownMs();
+            if (assisted) bindChoiceInputs();
             if ($("qFeed").classList.contains("slow")) setFeed();
-          }, ms);
+          });
         };
-        const takeYourTime = () => {
+        const takeYourTime = (ms) => {
           $("qFeed").className = "feedback slow"; $("qFeed").innerHTML = '<b class="fb-word">⏳ Take your time!</b>';
-          box.classList.add("slow"); unlockIn(2000);
+          box.classList.add("slow"); unlockIn(ms || 2000);
         };
-        const SLOW_SAY = ["Take your time!", { pause: 350 }];
-        box.classList.toggle("wait", !assisted); box.classList.remove("slow");
+        const SLOW_SAY = [q.pics ? Q.spoken(q)(q.slow) : "Take your time!", { pause: 350 }];
+        box.classList.toggle("wait", !ready); box.classList.remove("slow");
         const canHear = q.speakChoices !== false;
 
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(q, "card");
@@ -487,7 +644,7 @@
 
         const bindChoiceInputs = () => {
           stopInputs();
-          if (done) return;
+          if (done || !ready && assisted) return;      // they are bound when the answers open
           if (SD.Voice && (voiceOn || blind)) {
             stopVoice = SD.Voice.listenChoices({
               items: q.answers.map((ans) => ({
@@ -553,14 +710,14 @@
           if (canHear) {
             const s = document.createElement("button"); s.className = "ans-say"; s.innerHTML = speakerSvg;
             s.setAttribute("aria-label", "Hear this answer");
-            s.onclick = (e) => { e.stopPropagation(); A.unlock(); A.say(Q.choiceSay(a), true); };
+            s.onclick = (e) => { e.stopPropagation(); A.unlock(); A.say(q.pics ? [Q.spoken(q)(a)] : Q.choiceSay(a), true); };
             w.appendChild(s);
           }
           w.appendChild(b);
           b.onclick = () => {
-            if (done || !ready || b.disabled) return; tries++; A.unlock(); A.hush();
+            if (done || !ready || b.disabled || card.classList.contains("need-tap")) return; tries++; A.unlock(); A.hush();
             const now = performance.now();
-            if (firstMs == null) { firstMs = Math.round(now - t0); q.rushed = !assisted && firstMs < minRead; }
+            if (firstMs == null) { firstMs = Math.round(now - t0); q.tapMs = Math.round(openAt == null ? now - t0 : Q.shownMs() - openAt); q.rushed = !assisted && firstMs < minRead; }
             const hasty = !assisted && (tries === 1 ? q.rushed : now - lastTap < 800);
             lastTap = now;
             const slowDown = countRush(hasty && !a.correct);
@@ -583,15 +740,15 @@
                 const tok = A.say(winWord, true, { onDone: () => { clearTimeout(advTimer); advTimer = setTimeout(goNext, 450); } });
                 advTimer = setTimeout(goNext, tok ? 3500 : 1200);
               } else {
-                advTimer = setTimeout(advanceNow, 1100);
+                advOff = afterShown(1100, advanceNow);
               }
             } else {
               b.classList.add("wrong"); badge(a, false); b.disabled = true; A.sfx.wrong(); kidReact("oops");
               if (Acc && Acc.cue) Acc.cue("💡", "Not quite");
               if (o.retry) {
                 setFeed("bad", "Not quite.", "Try again!");
-                if (slowDown) A.say(["Not quite."].concat(SLOW_SAY, dyslexia ? Q.speechParts(q, true) : []), dyslexia && A.on);
-                else A.say("Not quite. Try again!", blind || dyslexia);
+                if (slowDown) A.say([q.pics ? Q.spoken(q)(q.miss) : "Not quite."].concat(SLOW_SAY, dyslexia || q.pics ? Q.speechParts(q, true) : []), !!q.pics || dyslexia && A.on);
+                else A.say(q.pics ? Object.assign([Q.spoken(q)(q.again), { pause: 350 }].concat(Q.speechParts(q, false)), { clipFail: q.clipFail }) : "Not quite. Try again!", mustHear);
                 if (Acc && Acc.announce) Acc.announce("Not quite. Try again!");
                 if (slowDown) takeYourTime();
                 bindChoiceInputs();
@@ -605,9 +762,22 @@
               if (Acc && Acc.announce) Acc.announce(expSay);
               if (o.onAnswer) o.onAnswer(false);
               nb.textContent = nextLabel; nb.hidden = false; refitBody();
-              const nextAt = performance.now();
-              nb.onclick = () => { if (!assisted && performance.now() - nextAt < NEXT_LOCK_MS) return; A.sfx.tap(); advanceNow(); };
-              nb.classList.toggle("wait", !assisted); setTimeout(() => nb.classList.remove("wait"), NEXT_LOCK_MS);
+              const nextAt = Q.shownMs(), hold = o.nextLockMs || 0, lockMs = hold || (assisted ? 0 : NEXT_LOCK_MS);
+              let spoken = !(hold && blind), early = false;
+              const mayGo = () => spoken && Q.shownMs() - nextAt >= lockMs - 20;
+              nb.onclick = () => { if (!mayGo()) { early = true; return; } A.sfx.tap(); advanceNow(); };
+              const opened = () => {
+                if (current !== q || gone || !mayGo()) return;
+                nb.classList.remove("wait"); nb.removeAttribute("aria-disabled"); nb.querySelectorAll(".q-fill").forEach((x) => x.remove());
+                if (early && scanRate > 0) nb.click();       // a switch press is hard work: it counts even when early
+              };
+              if (hold) { nb.setAttribute("aria-disabled", "true"); fillUp(nb, hold); } else nb.classList.toggle("wait", lockMs > 0);
+              afterShown(lockMs, opened);
+              if (!spoken) {
+                const said = () => { spoken = true; opened(); };
+                if (A.onIdleSpeech) A.onIdleSpeech(said); else said();
+                setTimeout(said, 25000);                     // speech that never reports its end must not lock the card
+              }
               if (!blind && !(scanRate > 0)) nb.focus({ preventScroll: true });      // those two have their own Next keys below
               if (blind || scanRate > 0) {
                 advKeyFn = (e) => {
@@ -645,8 +815,30 @@
         const glow = (n) => btns.forEach((b, j) => b.classList.toggle("reading", j === n && !done));
         if (Acc && Acc.announce) Acc.announce(q.speak || q.title);
         // long choices are read one by one: light up each one while it is read
-        if (slow) { takeYourTime(); A.say(SLOW_SAY.concat(parts), dyslexia && A.on); }
-        else A.say(parts, blind || dyslexia, { onPart: (k) => glow(parts.choiceAt[k] != null ? parts.choiceAt[k] : -1), onDone: () => glow(-1) });
+        /* A picture question must be heard. When nothing has started to speak after a while (the browser wants a tap first), or
+           the class setting questionVoice is "tap", a big button covers the answers until it is tapped. If there is still no
+           voice after two taps it stays away: the child is never locked out. */
+        let heard = false, taps = 0, listen = null;
+        const untap = () => { card.classList.remove("need-tap"); card.querySelectorAll(".q-tap").forEach((x) => x.remove()); };
+        const hearing = (p) => {
+          if (listen) listen(); heard = false;
+          const quiet = () => { if (current === q && !done && !heard) needTap(); };
+          listen = afterShown(2500, quiet);
+          A.say(p, true, { onPart: (k) => { heard = true; untap(); glow(p.choiceAt && p.choiceAt[k] != null ? p.choiceAt[k] : -1); }, onDone: () => { glow(-1); quiet(); } });
+        };
+        const needTap = () => {
+          if (assisted || taps >= 2 || card.querySelector(".q-tap")) return;
+          const t = document.createElement("button"); t.type = "button"; t.className = "q-tap"; t.setAttribute("aria-label", "Tap to hear the question"); t.innerHTML = speakerSvg;
+          t.onclick = () => { taps++; untap(); A.unlock(); tapSpeech(); if (ready) unlockIn(LOCK_MS); hearing(Q.speechParts(q, true)); };
+          card.classList.add("need-tap"); card.appendChild(t); t.focus({ preventScroll: true });
+        };
+        untap();
+        if (q.pics) {
+          if (slow) takeYourTime(guard);
+          if (settings().questionVoice === "tap" && !assisted) needTap();
+          else hearing(slow ? Object.assign(SLOW_SAY.concat(parts), { clipFail: q.clipFail }) : parts);
+        } else if (slow) { takeYourTime(guard); A.say(SLOW_SAY.concat(parts), blind || (dyslexia && A.on)); }
+        else A.say(parts, mustHear, { onPart: (k) => glow(parts.choiceAt[k] != null ? parts.choiceAt[k] : -1), onDone: () => glow(-1) });
         bindChoiceInputs();
       };
       nextQ();
