@@ -4,7 +4,7 @@
 Usage:  python3 tools/test_sled_gates.py [--only none,early,...] [--root FOLDER]     about 6 minutes. Exit 1 = a check failed.
   none     Go by key and by button without choosing, on five questions in a row at grades 1, 3 and 5, with the sled right in
            front of a gate: the gates wave, nothing starts, nothing is recorded. With 3 answers, too
-  early    a tap on a gate in the first moments of a question, a finger that was down before it, a key held since before it
+  early    a tap on a gate in the first moments of a question (nothing) and before it can have been read (marks it), a finger that was down before it, a key held since before it
   line     a tap on the coloured line on the snow or on the snow itself: marks a gate at most
   choose   each way to choose, from the far side of the slope: exactly one record, and the last choice counts
   twice    double and triple taps on the same spot, 80, 250 and 500 ms apart, at full speed, with every picture 130 ms
@@ -69,12 +69,16 @@ def none(s):
 
 def early(s):
     for kind, js in (("a tap 0.25 s after the question came", "__when(S=>S.rs==='ask'&&S.T-S.askT>.25,S=>__tapGate(S.nAns-1))"),
+                     ("a tap before the question can have been read", "__when(S=>S.rs==='ask'&&S.T-S.askT>1,S=>__tapGate(S.nAns-1))"),
                      ("a finger that was down before the question", "__when(S=>S.phase==='run',S=>{__pt('pointerdown',innerWidth*.6,innerHeight*.7);__when(S=>S.rs==='ask'&&S.T>S.readT+.3,S=>{const p=__gate(S.nAns-1);__pt('pointermove',innerWidth*.6+3,innerHeight*.7);__pt('pointerup',p[0],p[1])})})"),
                      ("a finger that has dragged since before the question", "__when(S=>S.phase==='run',S=>{__pt('pointerdown',innerWidth*.4,innerHeight*.7);__pt('pointermove',innerWidth*.5,innerHeight*.7);__when(S=>S.rs==='ask'&&S.T>S.readT+.3,S=>{__pt('pointermove',innerWidth*.6,innerHeight*.7);__pt('pointerup',innerWidth*.6,innerHeight*.7)})})")):
         good = 0
         for i in range(3):
-            s.start(ask=False); s.b.ev(js + ";0"); s.ready(); n = s.quiet(2); good += n == 0 and (i > 0 or kind[2] == "t" or s.b.ev("__slope.aim") == -1)
-            if kind[2] == "t" and n == 0: s.button(); good -= len(s.recs()) != 1       # it is marked, and Go says yes to it
+            s.b.ev("window.__read=window.__read||SD.Q.minReadMs;SD.Q.minReadMs=" + ("()=>3000" if "read" in kind else "__read") + ";0")
+            s.start(ask=False); s.b.ev(js + ";0"); s.ready(); marked = "read" in kind
+            if marked: s.b.wait_for("__slope.T>__slope.readT", 9)
+            good += s.quiet(2) == 0 and (s.b.ev("__slope.aim") >= 0) == marked
+            if marked: s.button(); good -= len(s.recs()) != 1       # it is marked, and Go says yes to it
             s.leave()
         check(good == 3, kind + " is no answer", f"{good} of 3")
     s.start(ask=False); s.b.wait_for("__slope.phase==='run'", 9)
