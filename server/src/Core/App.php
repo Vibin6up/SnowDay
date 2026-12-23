@@ -28,8 +28,9 @@ final class App
         try {
             $config = PrivateConfig::load($folder, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
             $https = $config->https;
-            // P-05: put the real sessions here.
-            $app = new self($config, Router::fromFolders("$folder/src"), new NoSessions());
+            $sessions = new \SnowDay\Auth\CookieSessions($config);
+            $app = new self($config, Router::fromFolders("$folder/src"), $sessions);
+            $sessions->connect($app->db);        // one database connection for both
         } catch (\Throwable $e) {
             // A plain 503 that says nothing. The reason is in PHP's own error log.
             error_log('Snow Day API: cannot start: ' . ($e instanceof ConfigError ? $e->getMessage() : json_encode(Log::describe($e))));
