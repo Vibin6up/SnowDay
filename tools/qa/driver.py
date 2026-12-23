@@ -90,12 +90,15 @@ def main(fn):
 
 # ---------- the browser ----------
 # Tells us, through console.debug, about every WebGL picture that is lost or refused. It keeps the browser's own functions, so that tests that
-# change the clock, count listeners or listen to the console do not notice it, and holds no canvas in memory.
+# change the clock, count listeners or listen to the console do not notice it, and holds no canvas in memory. A page that tries whether there is
+# 3D at all and gives that picture back, on a canvas that was never shown, has lost nothing.
 WATCH_GL = """(function(){if(window.__sdgl)return;var say=console.debug.bind(console),add=EventTarget.prototype.addEventListener,later=window.setTimeout.bind(window),
  known=new WeakSet(),made=[],P=HTMLCanvasElement.prototype,get=P.getContext;
  Object.defineProperty(window,'__sdgl',{value:function(){return made.map(function(r){return r.deref()}).filter(function(c){return c&&c.isConnected})}});
  P.getContext=function(kind){var c=get.apply(this,arguments),me=this;if(/webgl/.test(kind)){
-  if(c&&!known.has(me)){known.add(me);made.push(new WeakRef(me));add.call(me,'webglcontextlost',function(){say('[sd-gl] the 3D picture was lost ('+(me.id||'canvas')+' '+me.width+'x'+me.height+')')})}
+  if(c&&!known.has(me)){known.add(me);made.push(new WeakRef(me));var ask=c.getExtension,given=false;
+   c.getExtension=function(n){var x=ask.apply(this,arguments);if(x&&n==='WEBGL_lose_context'&&!x.sdSeen){var lose=x.loseContext;Object.defineProperty(x,'sdSeen',{value:1});x.loseContext=function(){given=!me.isConnected;return lose.apply(x,arguments)}}return x};
+   add.call(me,'webglcontextlost',function(){if(given)return;say('[sd-gl] the 3D picture was lost ('+(me.id||'canvas')+' '+me.width+'x'+me.height+')')})}
   if(!c){var ref=new WeakRef(me);later(function(){var e=ref.deref();if(!e||!known.has(e))say('[sd-gl] the browser gave no 3D picture ('+kind+')')},0)}}
  return c}})();"""
 # The biggest 3D picture on the page, and a way to see it without what lies over it. Opacity and not visibility: a hidden button loses the focus.
@@ -247,7 +250,9 @@ class Browser(shot.Browser):
         else: RUN.check(True)
         return not wrong
     def shot(self, name, quality=82): f = super().shot(name, quality); self.listen(); return f
-    def errors(self): self.listen(); return super().errors()
+    def errors(self):
+        """As in shot.py, without the game's note that the picture is slow here (js/boot/notes.js): that is this computer drawing in software."""
+        self.listen(); return [e for e in super().errors() if e != "[console.warn] Snow Day: start SD-SLOW"]
 
     def close(self):
         if self.sid and not self.dead:

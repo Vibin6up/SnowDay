@@ -30,6 +30,8 @@ jobs:
             tests: test_workspace
           - name: Santa and skating gates
             tests: test_santa test_skate_gates
+          - name: crashes and start screens
+            tests: test_crash test_boot
           - name: picture questions and first-time tour
             tests: test_k_level test_firstrun
     steps:
@@ -69,7 +71,7 @@ jobs:
           - name: owner and tour
             tests: test_owner test_tour
           - name: picture login and Google links
-            tests: test_pictures test_links
+            tests: test_pictures test_links test_consent
           - name: accounts and other programs
             tests: test_account decoys
     steps:

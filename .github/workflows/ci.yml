@@ -122,12 +122,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: crashes and clothes
-            tests: test_crash test_fit
-          - name: phones and tabs
-            tests: test_apple test_tabs
-          - name: skill switches
-            tests: test_skill_switches
+          - name: clothes and phones
+            tests: test_fit test_apple
+          - name: tabs and skill switches
+            tests: test_tabs test_skill_switches
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

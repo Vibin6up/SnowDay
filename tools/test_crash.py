@@ -108,7 +108,7 @@ def main():
 
         # the watchdog: 60 seconds without a dialog; an open dialog may take as long as it likes
         ev("SD.Diag.clear();document.getElementById('confirm').hidden=false;SD.E.paused=true;window.__t=__vt();window.__turbo=true;0")
-        need("__vt()>__t+130", "two minutes with a dialog"); ok("a pause with a dialog stays", ev("SD.E.paused") and not log(), str(log()))
+        need("__vt()>__t+130", "two minutes with a dialog", 240); ok("a pause with a dialog stays", ev("SD.E.paused") and not log(), str(log()))
         ev("document.getElementById('confirm').hidden=true;window.__t=__vt();window.__p=setInterval(()=>{if(!SD.E.paused){clearInterval(__p);window.__took=__vt()-__t}},50);0")
         need("window.__took", "a silent pause ends"); ev("window.__turbo=false;0"); took = ev("__took")
         ok("after about 60 s, written down", 59 < took < 64 and [x["where"] for x in log()] == ["pause without a dialog"], str((took, log()))); moving("after the silent pause")

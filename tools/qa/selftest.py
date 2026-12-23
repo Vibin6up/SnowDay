@@ -23,6 +23,7 @@ PAGES = {
     "black": f"{CARD}<script>{GL}{LOOP % 'part(0,0,0,0);part(320,0,0,0)'}</script>",
     "empty": f"{CARD}<script>window.ready=true</script>",
     "lost": f"<script>{SCENE}setTimeout(function(){{gl.getExtension('WEBGL_lose_context').loseContext()}},300)</script>",
+    "freed": f"<script>{SCENE}var t=document.createElement('canvas').getContext('webgl');t.getExtension('WEBGL_lose_context').loseContext()</script>",
     "nogl": f"<script>{SCENE}</script>",
     "never": "<p>still loading</p><script>console.log('waiting for the snow');window.hung=new Promise(function(){})</script>",
 }
@@ -97,7 +98,7 @@ def hold():
     """Waits to be killed; says first where its things are."""
     b = page("good"); b.wait_for("window.ready"); print("HOLD " + json.dumps([shot.family(b.mine), b.tmp]), flush=True); time.sleep(int((sys.argv[3:] or [60])[0]))
 CASES = {
-    "good": (good, None), "declared": (declared, None), "maybe": (maybe, None), "outside": (lambda: simple("outside"), None), "crash_tab": (crash, None),
+    "good": (good, None), "declared": (declared, None), "maybe": (maybe, None), "outside": (lambda: simple("outside"), None), "crash_tab": (crash, None), "freed": (lambda: simple("freed", True), None),
     "throws": (lambda: simple("throws"), "broken on load"), "rejects": (lambda: simple("rejects"), "nobody caught me"), "console": (lambda: simple("says"), "something is wrong"),
     "other_declared": (other_declared, "something is wrong"), "script404": (lambda: simple("script404"), "[request] 404"), "page404": (page404, "[request] 404"),
     "leaves": (leaves, "last words"), "black": (lambda: simple("black", True), "one single colour"), "empty": (lambda: simple("empty", True), "no 3D picture on the page"),
