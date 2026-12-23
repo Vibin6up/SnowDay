@@ -901,3 +901,18 @@ python3 -B legal/check_legal.py server/migrations/*.sql                  # every
   longer depends on the answer: see "Guards".
 - The two-connection tests ran on MariaDB 11.8 with `innodb_snapshot_isolation` ON and OFF. OFF is how MySQL and
   MariaDB before 11.6.2 behave, but those versions themselves were not run.
+
+## Reports (P-25, migration 0010)
+`0010_reports.sql` adds no table and no column, only two indexes on `answer_events`:
+
+| Index | The query that needs it |
+|---|---|
+| `ix_ans_missed` (class_id, no_answer, local_day) | `Reports\Source::missedSql`: questions left without an answer. They are in no daily total; about 1 answer in 30, so the index finds a few hundred rows instead of reading every answer of the class |
+| `ix_ans_class_game` (class_id, game_id, local_day) | `Reports\Source::gameSql`: a report about one game, by skill. The totals by skill do not know the game |
+
+Everything else reads the three daily totals **by their primary keys**: a report names the children of the class, and the rows of one child for a range of days lie side
+by side. That is why the wider index on `daily_skill_stats` (see "Every index") was not needed. Every query also has `class_id = ?`: a total belongs to the class the
+child was in at that moment. `tests/reports/reports_test.php` fails when one of them stops using its key (`--plans` prints the plans).
+
+Measured with 540 children in 18 classes and a whole school year (1.3 million rows in `daily_skill_stats`), a class of 30, on a busy computer with a buffer pool of 64 MB:
+every report over 90 days answers in under 300 ms (the slowest, by skill, 293; the map 280; one child 34), over a year in under 500.

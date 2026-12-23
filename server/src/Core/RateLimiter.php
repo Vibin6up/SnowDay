@@ -34,6 +34,7 @@ final class RateLimiter
         'rt_ticket' => [[30, 600]],
         'gift' => [[20, 86400]],                    // per class
         'export' => [[30, 3600]],
+        'report' => [[90, 60]],                     // the teacher's reports, per account: a filter that is moved asks again
         'client_error' => [[60, 86400]],            // per device
         'client_error_no' => [[200, 86400]],        // per network, reports that name no device
         'client_error_ip' => [[3000, 86400]],       // per network

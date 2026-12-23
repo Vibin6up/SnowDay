@@ -14,6 +14,16 @@ $now = '2027-01-15 20:00:00';
 $queries = mt_queries();
 echo '- ' . $one('SELECT VERSION()') . "\n";
 
+// The numbers below are those of the fake school alone. The two report classes (dev.py seed-reports) step out and come back at the end.
+if ($one("SELECT 1 FROM users WHERE google_sub = 'seed-report-teacher'")) {
+    require_once __DIR__ . '/../../seed/reports.php';
+    seed_reports_remove($db);
+    register_shutdown_function(function (): void {
+        ini_set('memory_limit', '512M');
+        seed_reports(mt_server_db(), new DateTimeImmutable());
+    });
+}
+
 // ---------------------------------------------------------------- shape
 echo "- shape\n";
 $migrated = preg_match_all('/^CREATE TABLE (\w+)/m', mt_migrations(), $m) ? $m[1] : [];

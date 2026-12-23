@@ -43,7 +43,8 @@ sd_cli(function (): void {
     }
 
     $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');       // only so the old rows can go in any order; back on for the inserts
-    foreach (array_keys($data) as $table) {
+    // The totals too: account numbers begin again, and a new child must not find an old one's.
+    foreach ([...array_keys($data), 'answer_details', 'daily_skill_stats', 'daily_student_stats', 'daily_game_stats', 'skill_state'] as $table) {
         $pdo->exec("TRUNCATE TABLE `$table`");
     }
     $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
