@@ -24,5 +24,5 @@ sd_cli(function (): void {
         sd_json(['about' => ['what' => 'Everything Snow Day stores about one class', 'made_at' => gmdate('Y-m-d H:i:s') . ' UTC']] + ClassData::collect($db, $class)));
     ClassData::log($db, 'owner', 'class.exported', $id, time());
     sd_note_request($db, 'export', 'class', $id, time());
-    echo "\nWritten:\n  $file\n";
+    echo "\nWritten:\n  $file\nHand it over and delete it. The nightly job removes it after " . SnowDay\Bin\Exports::KEEP_DAYS . " days; deleting the class, or a child in it, removes it at once.\n";
 });

@@ -1,6 +1,6 @@
 <?php
 /* For backup.sh and restore.sh: writes the "migrate" user's login where only this account can read it, in the form the database's own
-   programs take, and prints: the folder of the private config, then the database's name. The password is never on a command line.
+   programs take, and prints: the folder of the private config, the database's name, then local, staging or production. The password is never on a command line.
    Usage: php db_login.php <file to write>
           php db_login.php --ran=<job>     notes in the database that a job ended well, for /health */
 declare(strict_types=1);
@@ -28,5 +28,5 @@ sd_cli(function (): void {
     }
     umask(0077);
     file_put_contents($argv[1] ?? throw new RuntimeException('which file?'), implode("\n", $lines) . "\n") || throw new RuntimeException("cannot write $argv[1]");
-    echo $config->dir . "\n" . $dsn['dbname'] . "\n";
+    echo $config->dir . "\n" . $dsn['dbname'] . "\n" . $config->env . "\n";
 });

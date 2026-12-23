@@ -11,6 +11,9 @@ final class ClassData
 {
     public const RESTORE_DAYS = 30;           // as in Classes\ClassCalls
 
+    /** @var list<string> exports that went with the classes deleted in this run */
+    public static array $files = [];
+
     /** By public id, by code as the teacher sees it, or by its exact name when only one class has that name. */
     public static function find(Db $db, string $which): array
     {
@@ -90,15 +93,14 @@ final class ClassData
             if (microtime(true) > $end) {
                 return false;
             }
-            ChildData::delete($db, $userId, 'class_deleted', $now, $actor);
+            self::$files = [...self::$files, ...ChildData::delete($db, $userId, 'class_deleted', $now, $actor)];
         }
         $class = $db->one('SELECT public_id, created_at FROM classes WHERE id = ?', [$id]);
-        if (!Purge::run($db, $id, max(0.1, $end - microtime(true)))) {
-            return false;
-        }
+        // Before the class goes, so that a run that stops here is finished by the next one.
         $db->run("UPDATE audit_log SET details = NULL WHERE class_id = ? AND action = 'settings.child'", [$id]);     // the grades and settings of its children
         Deletions::note('class', $id, $class['public_id'], $class['created_at'], $now);
-        return true;
+        self::$files = [...self::$files, ...Exports::forget($class['public_id'])];
+        return Purge::run($db, $id, max(0.1, $end - microtime(true)));
     }
 
     public static function log(Db $db, string $actor, string $action, int $id, int $now, array $details = []): void

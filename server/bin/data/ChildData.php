@@ -120,7 +120,7 @@ final class ChildData
             }
             $rows = $db->all("SELECT * FROM $table WHERE $where");
             foreach ($rows as &$row) {
-                $row = array_diff_key($row, array_flip($how['hide']));
+                $row = array_diff_key($row, array_flip([...$how['hide'], ...($how['secret'] ?? [])]));
                 foreach ($row as $column => $v) {
                     if ($column === 'skill_key') {
                         $row['skill'] = $skills[$v] ?? null;
@@ -143,7 +143,32 @@ final class ChildData
                 $out[$table] = $rows;
             }
         }
-        return $out;
+        return self::withoutOthers($db, $id, $out);
+    }
+
+    /** Nobody else's number or id, wherever a later package may put one: in a reference, an alert's details, a suggestion's evidence. */
+    private static function withoutOthers(Db $db, int $id, array $all): array
+    {
+        preg_match_all('/(?<![A-Za-z0-9])[a-z0-9]{12}(?![A-Za-z0-9])/', (string) json_encode($all, JSON_INVALID_UTF8_SUBSTITUTE), $m);
+        $others = [];
+        foreach (array_chunk(array_values(array_unique($m[0])), 500) as $words) {
+            $found = $db->all('SELECT public_id FROM users WHERE id <> ? AND public_id IN (' . implode(', ', array_fill(0, count($words), '?')) . ')', [$id, ...$words]);
+            array_push($others, ...array_column($found, 'public_id'));
+        }
+        $clean = function (mixed $v) use (&$clean, $others): mixed {
+            if (!is_array($v)) {
+                return is_string($v) ? str_replace($others, '[somebody else]', $v) : $v;
+            }
+            $out = [];
+            foreach ($v as $k => $one) {
+                // A number inside a stored list, such as {"with_user_id": 57}.
+                if (!is_string($k) || !preg_match('/(^|_)(user|student|child|sender|giver|from|to)s?_ids?$|_by$/', $k)) {
+                    $out[is_string($k) ? str_replace($others, '[somebody else]', $k) : $k] = $clean($one);
+                }
+            }
+            return $out;
+        };
+        return $clean($all);
     }
 
     /** The same in plain words, for a parent. @param array<string,list<array<string,mixed>>> $all from collect() */
@@ -188,9 +213,11 @@ final class ChildData
      *   is restored the number is what lets us delete the child again;
      * - gifts to a class: how much and to how many, never to whom.
      * @param string $why the word for the audit line: request, idle, closed, class_deleted
+     * @return list<string> the exports with this child in them, which are removed too
      */
-    public static function delete(Db $db, int $id, string $why, int $now, string $actor = 'owner'): void
+    public static function delete(Db $db, int $id, string $why, int $now, string $actor = 'owner'): array
     {
+        $public = $db->one('SELECT public_id FROM users WHERE id = ?', [$id])['public_id'] ?? throw new \RuntimeException('That account is gone already.');
         Work::run($db, function (Db $db) use ($id, $why, $now, $actor): void {
             $at = gmdate('Y-m-d H:i:s', $now);
             // The order of all class changes: classes, then the account (Classes\Work).
@@ -222,6 +249,7 @@ final class ChildData
             // Last, and inside: when the note cannot be written, nothing was deleted.
             Deletions::note('student', $id, $user['public_id'], $user['created_at'], $now);
         });
+        return Exports::forget($public);
     }
 
     /**

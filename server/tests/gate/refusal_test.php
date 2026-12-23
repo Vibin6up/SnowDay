@@ -4,8 +4,8 @@
    Usage: SNOWDAY_DEV_NAME=<name> php server/tests/gate/refusal_test.php [--only=/teacher/classes]
    For each call: a row must exist; every caller gets the status the row says, also dead and stolen-looking sessions; a refused
    call changes nothing and names nobody; a good reply has only the names the row lists; no address, no other child, no internal
-   number; nothing that tells a child their level; ids swapped with somebody else's; the anti-forgery header missing, wrong or
-   somebody else's; another site; another content type; too big; other methods and "_method"; and accounts switched off. */
+   number, in the headers either; nothing that tells a child their level; ids swapped with somebody else's; the anti-forgery header missing, wrong or
+   somebody else's; another site; another content type; too big; other methods and "_method"; and accounts switched off. Last, the server is broken on purpose: a 500 says one plain sentence. */
 declare(strict_types=1);
 require __DIR__ . '/World.php';
 require __DIR__ . '/Audience.php';
@@ -64,11 +64,12 @@ $notListed = function (array $r, string $keys) use ($names): array {
 $catalog = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/catalog.json'), true);
 $levelWords = array_unique(array_filter([...array_column($catalog['skills'], 'id'), ...array_column($catalog['skills'], 'name'), ...array_column($catalog['skill_standards'], 'standard_code')]));
 /** What in a reply tells the level of a child's questions (D60, D73). */
-$level = function (array $r, array $row) use ($levelWords, $names): array {
+$sent = [];                                         // a refusal may name the field that was sent
+$level = function (array $r, array $row) use ($levelWords, $names, &$sent): array {
     $found = [];
     foreach (array_keys($names($r['json'])) as $name) {
         $last = basename(str_replace('.', '/', $name));
-        if ($last !== 'appearance_grade' && !(($row['picks_grade'] ?? false) && $name === 'error.fields.grade')
+        if ($last !== 'appearance_grade' && !(str_starts_with($name, 'error.fields.') && in_array($last, $sent, true)) && !(($row['picks_grade'] ?? false) && $name === 'error.fields.grade')
             && preg_match('/grade|level|standard|skill_|^skill$|strand|mastery|^band$|theta|subject_mode/i', $last)) {
             $found[] = "the name \"$name\"";
         }
@@ -83,14 +84,24 @@ $level = function (array $r, array $row) use ($levelWords, $names): array {
     return $found;
 };
 
+/** Every header a reply may carry. A new one is looked at by a person first, as every new name in a body is. */
+$headersAllowed = ['cache-control', 'x-litespeed-cache-control', 'content-security-policy', 'cross-origin-resource-policy', 'x-content-type-options', 'x-frame-options', 'referrer-policy',
+    'content-type', 'x-request-id', 'set-cookie', 'etag', 'retry-after', 'host', 'date', 'connection', 'content-length'];
+
 /** What every reply must have, whatever it says. */
-$shape = function (array $r) use ($names): array {
+$shape = function (array $r) use ($names, $headersAllowed): array {
     $h = $r['headers'];
     $wrong = [];
     ($h['cache-control'] ?? '') === 'no-store' || $wrong[] = 'without Cache-Control: no-store';
     ($h['x-content-type-options'] ?? '') === 'nosniff' || $wrong[] = 'without nosniff';
-    isset($h['x-powered-by']) && $wrong[] = 'with X-Powered-By';
-    if ($r['status'] === 0 || $r['status'] >= 500 && ($r['json']['error']['code'] ?? '') === 'server_error') {
+    $new = array_diff(array_keys($h), $headersAllowed);
+    $new && $wrong[] = 'with a header nobody has looked at: ' . implode(', ', $new);
+    // Random, so that it says nothing about who asked or how many there are.
+    preg_match('/^[0-9a-f]{12}$/D', $h['x-request-id'] ?? '') || $wrong[] = 'X-Request-Id is not 12 random signs: ' . ($h['x-request-id'] ?? 'missing');
+    foreach (explode("\n", $h['set-cookie'] ?? '') as $line) {
+        $line === '' || preg_match('/^sd(_nonce|_mail|_pad)?=[A-Za-z0-9._~-]*; Path=\/[a-z0-9\/]*; HttpOnly; SameSite=(Lax|Strict)(; Max-Age=\d+)?$/D', $line) || $wrong[] = "with an odd cookie: $line";
+    }
+    if ($r['status'] === 0 || $r['status'] >= 500 && !in_array($r['json']['error']['code'] ?? '', ['maintenance', 'accounts_off'], true)) {
         $wrong[] = 'the server broke';
     }
     if ($r['status'] >= 400 && $r['text'] !== '' && array_diff(array_map(fn ($n) => preg_replace('/^error\.fields\..+/', 'error.fields', $n), array_keys($names($r['json']))),
@@ -309,21 +320,55 @@ foreach ($routes as $name => $route) {
     }
     $unchanged("somebody else's ids in the body");
 
-    // 8. A child who names another child, in every field and query anybody thought of.
-    if (in_array('student', $may, true) && $row['for'] !== 'everybody') {
-        $ready();
-        $others = ['classmate', 'student_other'];
-        $theirs = $w->state($others);
-        $strip = fn (string $text): string => preg_replace('/"(server_time|expires_at)":\d+/', '', $text);
-        $plain = $changes ? '' : $strip($w->send('GET', $path, 'student')['text']);
-        foreach ($tries as $field) {
-            foreach ($changes ? [World::pid('classmate')] : [World::pid('classmate'), (string) World::id('classmate'), World::pid('student_other'), World::pid('class b')] as $value) {
-                $r = $w->send($route->method, "$path?$field=$value", 'student', $changes ? [$field => $value] + (array) $bodyFor('student')[0] : null);
-                $check($r, 'student', " with $field=$value");
-                if (!$changes && $strip($r['text']) !== $plain) {
-                    $fail($name, "as student with ?$field=$value: another answer than without it ({$say($r)})");
+    // 8. Somebody else's ids in fields and queries the caller has no business with, in the address and in the body: another child's,
+    // another class's, as public id and as number. The answer and everything that changed must be the same as without them.
+    $names8 = array_values(array_diff($tries, array_keys((array) ($changes && !($row['body'] ?? null) instanceof Closure ? $row['body'] ?? [] : []))));
+    $theirs8 = ['{classmate}', '{student_other}', '{b}', '{a2}', (string) World::id('classmate'), (string) World::id('class b')];
+    foreach (array_intersect(['student', 'student_new', 'teacher'], $may) as $caller) {
+        if ($row['for'] === 'everybody') {
+            continue;
+        }
+        $strip = fn (string $text): string => (string) preg_replace('/"(server_time|(idle_)?expires_at|created_at|archived_at|csrf|code|id)":("[^"]*"|\d+)/', '', $text);
+        $once = function (array $extra) use ($changes, $ready, $w, $route, $path, $caller, $bodyFor, $strip): array {
+            $changes && $ready();
+            [$body, $more] = $bodyFor($caller);
+            $query = $extra ? '?' . http_build_query($extra) : '';
+            $r = $w->send($route->method, $path . $query, $caller, $changes ? $extra + (array) $body : null, $more);
+            // New rows and codes are random, so only what is not is compared: who is in which class, whose settings, whose account.
+            $state = $changes ? preg_replace('/"(token_hash|csrf_secret|public_id|join_code|code_hash|created_at|updated_at|joined_at|ended_at|revoked_at|archived_at|code_rotated_at|purge_after|grade_locked_at|id)":("[^"]*"|\d+)/', '',
+                array_filter($w->state(), fn ($l) => preg_match('/^(users|classes|class_staff|class_settings|enrollments|student_\w+|class_skill_rules|wallets|wallet_ledger|inventory|player_profiles) /', $l))) : [];
+            return [$r, $strip($r['text']), $state];
+        };
+        [$r0, $text0, $state0] = $once([]);
+        $changes && $ready();
+        $untouched = $changes ? $w->state() : [];
+        $judge = function (array $extra, string $how) use (&$sent, $once, $r0, $text0, $state0, $untouched, $w, $check, $caller, $fail, $name, $say, $changes): bool {
+            [$r, $text, $state] = $once($extra);
+            $sent = array_keys($extra);
+            $check($r, $caller, $how);
+            $sent = [];
+            if ($r['status'] >= 400) {
+                !$changes || $w->state() === $untouched || $fail($name, "as $caller$how: refused, but something changed all the same");
+                return $r0['status'] >= 400;                // refused as a whole: then each field alone
+            }
+            if ($r['status'] !== $r0['status'] || $text !== $text0) {
+                $fail($name, "as $caller$how: another answer than without it ({$say($r)})");
+            } elseif ($state !== $state0) {
+                $diff = array_unique(array_map(fn ($l) => explode(' ', $l)[0], [...array_diff($state, $state0), ...array_diff($state0, $state)]));
+                $fail($name, "as $caller$how: something else changed than without it: " . implode(', ', $diff));
+            }
+            return true;
+        };
+        foreach ($theirs8 as $value) {
+            $value = $fill($value);
+            $all = true;
+            foreach (array_chunk($names8, 12) as $some) {               // some calls take 1 KB only
+                $all = $judge(array_fill_keys($some, $value), " with $value in " . implode(', ', $some)) && $all;
+            }
+            if (!$all && $caller !== 'teacher' && in_array($value, [World::pid('classmate'), World::pid('class b'), (string) World::id('class b')], true)) {
+                foreach ($names8 as $field) {
+                    $judge([$field => $value], " with $field=$value");
                 }
-                $changes && $r['status'] < 300 && $w->state($others) !== $theirs && $fail($name, "as student with $field=$value: another child's rows changed");
             }
         }
     }
@@ -361,6 +406,35 @@ foreach (['staging', 'production'] as $env) {
     ok($good, "the test sign-in does not exist on $env", $lines);
     $lines = [];
 }
+
+// ---------- when the server itself breaks: one plain sentence, and nothing of its inside ----------
+$plain = SnowDay\Core\ApiError::of('server_error')->response()->body;
+$odd = 'SELECT gate_secret FROM users WHERE id = 7700021 in /home/kid/snowday-app/src/Core/Db.php';
+$app = new SnowDay\Core\App($w->config, new Router(array_map(fn ($kind, $break) => new Route('GET', "/gate/$kind", 'none', $break, always: true), ['sql', 'type', 'plain', 'json'], [
+    fn ($call) => $call->app->db->all('SELEC gate_secret FROM users'), fn ($call) => strlen([]), fn () => throw new RuntimeException($odd), fn () => throw new JsonException($odd)])), new SnowDay\Core\NoSessions());
+foreach (['sql', 'type', 'plain', 'json'] as $kind) {
+    $r = $app->handle(new SnowDay\Core\Request('GET', "/gate/$kind"));
+    ok($r->status === 500 && $r->body === $plain && World::innards(json_encode($r->headers)) === [], "a call that breaks ($kind) answers with the one plain sentence", [$r->status, $r->body]);
+}
+$w->back();
+$w->break();
+$broke = 0;
+foreach ($routes as $name => $route) {
+    $row = $expect[$name] ?? null;
+    if ($row === null || !$route->changesThings() || ($only !== '' && !str_contains($name, $only)) || ($row['body'] ?? null) instanceof Closure) {
+        continue;
+    }
+    $caller = array_values(array_intersect($order, array_keys(array_filter(Audience::table($row['for']), fn ($s) => $s === 0)), array_diff($order, array_keys($row['but'] ?? []))))[0];
+    isset($row['before']) && $row['before']($w);
+    $r = $w->send($route->method, $address($route->pattern, $row['ids'] ?? []), $caller, $fill($row['body'] ?? []));
+    $broke += (int) ($r['status'] === 500);
+    if (($r['status'] >= 500 && $r['text'] !== $plain) || World::innards($r['text'] . implode("\n", $r['headers']))) {
+        $found[$name][] = $what = "when the database breaks, as $caller: the reply ({$r['status']}) is not the plain sentence: " . mb_substr($r['text'], 0, 160);
+        echo "FAIL  $name: $what\n";
+    }
+}
+$w->unbreak();
+$only === '' && ok($broke >= 10, "the database broke under $broke calls, and each said only that something went wrong", $broke);
 
 foreach ($waiting as $package => $names_) {
     echo "note  $package is not merged yet: " . count($names_) . " rows wait for their calls\n";

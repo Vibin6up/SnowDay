@@ -21,6 +21,13 @@ sd_cli(function (): void {
     $to = isset($on['open']) ? 'active' : 'suspended';
     $n = $db->one('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND abs_expires_at > ?', [$user['id'], gmdate('Y-m-d H:i:s')])['n'];
     echo "{$user['role']} {$user['display_name']} (id {$user['public_id']}): {$user['status']} -> $to; $n open sign-ins end\n";
+    // What was done with this account lately, so that nobody has to look in the database by hand.
+    $lines = $db->all('SELECT a.created_at, a.action, a.target_type, a.target_id, c.name AS class_name FROM audit_log a LEFT JOIN classes c ON c.id = a.class_id
+        WHERE a.actor_id = ? ORDER BY a.id DESC LIMIT 30', [$user['id']]);
+    echo $lines ? "What this account did last (number {$user['id']} in the record of changes; times are UTC):\n" : "This account has changed nothing (number {$user['id']} in the record of changes).\n";
+    foreach ($lines as $l) {
+        echo "  {$l['created_at']}  {$l['action']}" . ($l['class_name'] === null ? '' : "  in \"{$l['class_name']}\"") . ($l['target_type'] === 'user' ? "  about account number {$l['target_id']}" : '') . "\n";
+    }
     if (!sd_may_act($on)) {
         return;
     }

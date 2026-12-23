@@ -113,7 +113,11 @@ $d->insert('rate_limits', ['bucket' => 'desk:new', 'window_start' => $now - 8600
 foreach (['gate.old' => 732, 'gate.young' => 700, 'gate.month' => 31, 'gate.now' => 29] as $action => $days) {
     $d->insert('audit_log', ['actor_role' => 'system', 'action' => $action, 'ip_hmac' => random_bytes(8), 'created_at' => $ago($days)]);
 }
-Deletions::note('student', 1, 'x', 'x', $now - 101 * 86400);
+foreach (['exports/old.json' => 31, 'exports/new.json' => 29, 'before-restore/old.sql.gz' => 8, 'before-restore/new.sql.gz' => 6] as $file => $days) {
+    is_dir(dirname("$d->folder/$file")) || mkdir(dirname("$d->folder/$file"), 0700);
+    touch("$d->folder/$file", $now - $days * 86400);
+}
+Deletions::note('student', 1, 'x', 'x', $now - 4000 * 86400);
 Deletions::note('student', 2, 'x', 'x', $now - 99 * 86400);
 
 $before = $state();
@@ -149,7 +153,8 @@ same(['desk:new'], $d->pdo->query("SELECT bucket FROM rate_limits WHERE bucket L
 same(['gate.month' => 0, 'gate.now' => 1, 'gate.young' => 0], array_map(intval(...), $d->pdo->query("SELECT action, ip_hmac IS NOT NULL FROM audit_log WHERE action LIKE 'gate.%' ORDER BY action")->fetchAll(PDO::FETCH_KEY_PAIR)),
     'the record after 2 years; network addresses in it after 30 days');
 same(0, (int) $d->value('SELECT COUNT(*) FROM sessions WHERE token_hash = ? AND ip_hmac IS NOT NULL', [hash('sha256', 'network 31', true)]), 'and in sessions');
-ok(!in_array(1, array_column(Deletions::all(), 'id'), true) && in_array(2, array_column(Deletions::all(), 'id'), true), 'the deletion list after 100 days');
+ok(in_array(1, array_column(Deletions::all(), 'id'), true) && in_array(2, array_column(Deletions::all(), 'id'), true), 'the deletion list is never shortened, however old a line is');
+same([['new.json'], ['new.sql.gz']], array_map(fn ($dir) => array_map(basename(...), glob("$d->folder/$dir/*")), ['exports', 'before-restore']), 'exports after 30 days, the copies a restore makes after 7');
 same([], ChildData::leftovers($d->pdo, MARK + 20, ['deskxxxxxx20'], true), 'an unused account goes as completely as one deleted by hand');
 same('archived', $d->value('SELECT status FROM classes WHERE id = ?', [$last]), 'the class on its last day');
 
@@ -160,8 +165,33 @@ $runs = json_decode((string) $d->value("SELECT v FROM app_kv WHERE k = 'nightly.
 ok(count($runs) === 2 && $runs[0]['ok'] === true && $runs[1]['steps']['old answers'] === ['ok' => true, 'answers' => 1] && $runs[0]['steps']['old answers']['answers'] === 0, 'nightly.runs has both, the newest first', $runs);
 same((string) $now, $d->value("SELECT v FROM app_kv WHERE k = 'cron.nightly'"), 'cron.nightly has the time, for /health');
 
+ok(str_contains((string) @file_get_contents("$d->folder/logs/nightly-" . gmdate('Y-m-d') . '.log'), 'old answers'), 'it writes its own log, and made the folder for it');
+
+echo "- a wrong clock\n";
+$at = fn (int $t, string ...$more): array => $d->script('nightly.php', '--now=' . gmdate('Y-m-d\TH:i:s', $t), ...$more);
+$is = $state();
+$list = (string) file_get_contents(Deletions::file());
+foreach (['ten years on' => $now + 3650 * 86400, '37 hours on' => $now + 37 * 3600, 'an hour back' => $now - 3600] as $what => $t) {
+    [$code, $text] = $at($t);
+    ok($code === 1 && str_contains($text, 'Nothing was removed') && $state() === $is && (string) file_get_contents(Deletions::file()) === $list, "$what: refused, exit 1, nothing gone", $text);
+}
+same((string) $now, $d->value("SELECT v FROM app_kv WHERE k = 'cron.nightly'"), 'and it is no good run');
+[$code, $text] = $at($now + 35 * 3600, '--dry-run');
+ok($code === 0 && !str_contains($text, 'NOTE'), '35 hours on is believed', $text);
+[$code, $text] = $at($now + 37 * 3600, '--accept-clock-jump', '--dry-run');
+ok($code === 0 && !str_contains($text, 'more than'), '--accept-clock-jump goes on', $text);
+// The first run ever, with a clock ten years ahead: works as if it were 36 hours after the newest row.
+$d->pdo->exec("DELETE FROM app_kv WHERE k IN ('cron.nightly', 'nightly.runs')");
+$answers = (int) $d->value('SELECT COUNT(*) FROM answer_events');
+[$code, $text] = $at($now + 3650 * 86400);
+ok($code === 0 && str_contains($text, 'working as if it were') && (int) $d->value('SELECT COUNT(*) FROM answer_events') >= $answers - 3 && $there('users', 24) && $there('users', 36) && str_starts_with((string) file_get_contents(Deletions::file()), $list),
+    'the very first run with the clock ten years ahead: only what is old beside the newest row goes', $text);
+$d->pdo->exec("DELETE FROM app_kv WHERE k = 'nightly.runs'");
+$d->pdo->exec("REPLACE INTO app_kv VALUES ('cron.nightly', '$now', UTC_TIMESTAMP())");
+[$code] = $run();
+
 echo "- one step breaks\n";
-$d->pdo->exec("UPDATE app_kv SET v = '1' WHERE k = 'cron.nightly'");
+$d->pdo->exec("UPDATE app_kv SET v = '1' WHERE k = 'cron.nightly'");          // the run before still counts for the clock
 $d->insert('client_errors', ['id' => MARK + 52, 'build' => 'gate', 'sig' => random_bytes(8), 'message' => 'x', 'first_at' => $ago(60), 'last_at' => $ago(40)]);
 $d->pdo->exec('RENAME TABLE game_sessions TO game_sessions_away');
 try {

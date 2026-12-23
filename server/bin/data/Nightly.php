@@ -41,7 +41,7 @@ final class Nightly
         return ['sessions' => 'sessions', 'waiting adults' => 'waiting', 'join requests' => 'requests', 'unused accounts' => 'accounts', 'end of the school year' => 'yearEnd',
             'classes past their 30 days' => 'classes', 'old answers' => 'answers', 'old games' => 'games', 'totals without a class' => 'classless',
             'crash reports' => 'errors', 'small state' => 'state', 'try counters' => 'counters', 'network addresses' => 'networks', 'record of changes' => 'audit',
-            'deletion list' => 'deletions', 'coin check' => 'coins'];
+            'files with children\'s data' => 'files', 'coin check' => 'coins'];
     }
 
     private function ago(int $seconds): string
@@ -263,9 +263,41 @@ final class Nightly
             [(new \DateTimeImmutable("@$this->now"))->modify('-' . self::AUDIT_YEARS . ' years')->format('Y-m-d H:i:s')])];
     }
 
-    public function deletions(): array
+    /** Exports nobody took away, and the copies a restore makes. deletions.log is never shortened. */
+    public function files(): array
     {
-        return ['lines' => Deletions::trim($this->now, $this->dry)];
+        return Exports::prune($this->now, $this->dry);
+    }
+
+    public const CLOCK_H = 36;
+
+    /**
+     * Is this clock to be believed? A wrong one would make everything look old. Compared with the last run, or, the first time
+     * ever, with the newest thing in the database: then the job works as if it were at most 36 hours later than that, so it can
+     * remove only what is old beside the newest row.
+     * @param ?int $last unix seconds of the last run whose clock was believed
+     * @return array{int, string} the time to work with, and why the clock is not believed ("" = it is)
+     */
+    public static function clock(Db $db, int $now, ?int $last): array
+    {
+        $say = fn (int $t): string => gmdate('Y-m-d H:i', $t) . ' UTC';
+        $slack = 300;                             // the host sets its clock right by seconds now and then
+        if ($last !== null) {
+            return [$now, match (true) {
+                $now > $last + self::CLOCK_H * 3600 => "This computer says it is {$say($now)}, but the last run was {$say($last)}, more than " . self::CLOCK_H . ' hours ago.',
+                $now < $last - $slack => "This computer says it is {$say($now)}, but the last run was later: {$say($last)}.",
+                default => '',
+            }];
+        }
+        $newest = 0;
+        foreach (['users' => 'GREATEST(created_at, COALESCE(last_login_at, created_at))', 'classes' => 'updated_at', 'sessions' => 'last_seen_at', 'answer_events' => 'received_at', 'audit_log' => 'created_at'] as $table => $time) {
+            $at = $db->one("SELECT MAX($time) AS t FROM $table")['t'];
+            $newest = max($newest, $at === null ? 0 : (int) strtotime("$at UTC"));
+        }
+        if ($newest === 0) {
+            return [$now, ''];                    // an empty database: nothing to lose
+        }
+        return [min($now, $newest + self::CLOCK_H * 3600), $now < $newest - $slack ? "This computer says it is {$say($now)}, but the newest entry in the database is from {$say($newest)}." : ''];
     }
 
     /** Only looks: a wallet that is not the sum of its ledger means a fault in the code, or that somebody changed rows by hand. */

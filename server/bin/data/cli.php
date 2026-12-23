@@ -3,9 +3,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../common.php';
 require_once __DIR__ . '/../../src/autoload.php';
-foreach (['Deletions', 'ClassData', 'ChildData', 'Nightly'] as $sd_file) {
-    require_once __DIR__ . "/$sd_file.php";
-}
+require_once __DIR__ . '/load.php';
 
 use SnowDay\Bin\Deletions;
 use SnowDay\Core\{Db, PrivateConfig};
@@ -91,6 +89,41 @@ function sd_export_file(PrivateConfig $config, array $on, string $name, string $
     return $file;
 }
 
+/**
+ * For the host's cron, which has no way to say where the output goes: everything printed also lands in logs/<name>-<day>.log beside
+ * the private config, for 30 days. An error too, whatever it was.
+ */
+function sd_logged(string $name, callable $main): never
+{
+    sd_cli(function () use ($name, $main): void {
+        global $argv;
+        $dir = PrivateConfig::load(dirname(__DIR__, 2), '')->dir . '/logs';
+        is_dir($dir) || @mkdir($dir, 0700, true) || is_dir($dir) || throw new RuntimeException("Cannot make the folder $dir");
+        $file = "$dir/$name-" . gmdate('Y-m-d') . '.log';
+        $write = function (string $text) use ($file): void {
+            $old = umask(0077);
+            @file_put_contents($file, $text, FILE_APPEND | LOCK_EX);
+            umask($old);
+        };
+        $write('--- ' . gmdate('Y-m-d H:i:s') . ' UTC ' . implode(' ', array_slice($argv, 1)) . "\n");
+        ob_start(function (string $text) use ($write): string {
+            $write($text);
+            return $text;
+        }, 1);
+        try {
+            $main();
+        } catch (Throwable $e) {
+            $write('error: ' . $e->getMessage() . "\n");
+            throw $e;
+        } finally {
+            ob_end_flush();
+            foreach (glob("$dir/$name-*.log") ?: [] as $old) {
+                filemtime($old) < time() - 30 * 86400 && @unlink($old);
+            }
+        }
+    });
+}
+
 /** The note that a request was carried out: numbers and no names (legal/retention.html). */
 function sd_note_request(Db $db, string $kind, string $type, int $id, int $now): void
 {
@@ -109,4 +142,28 @@ function sd_print_counts(array $counts): void
     foreach ($counts as $table => $n) {
         printf("  %-28s %6d\n", $table, $n);
     }
+}
+
+/** @param list<string> $files exports that went with the child or the class */
+function sd_print_removed(array $files): void
+{
+    foreach (array_unique($files) as $file) {
+        echo "removed the export $file\n";
+    }
+}
+
+/** Throws when the database holds a table nobody has described: then no script can promise to delete everything. */
+function sd_refuse_unmapped(Db $db): void
+{
+    $bad = SnowDay\Bin\ChildData::unmapped($db->pdo());
+    if ($bad) {
+        throw new RuntimeException("The database holds something this script does not know, so it cannot promise to delete everything:\n  " . implode("\n  ", $bad));
+    }
+}
+
+/** What still names this child, or an empty list. */
+function sd_left(Db $db, int $id, string $publicId): array
+{
+    return [...array_map(fn ($t) => "table $t", array_keys(array_diff_key(SnowDay\Bin\ChildData::count($db, $id), ['audit_log' => 1, 'data_requests' => 1]))),
+        ...SnowDay\Bin\ChildData::leftovers($db->pdo(), $id, [$publicId])];
 }

@@ -88,6 +88,35 @@ mkdir("$d->folder/checkout/.git", 0700, true);
 [$code, $text] = $d->script('export_student.php', $public, '--yes', "--out=$d->folder/checkout/files");
 ok($code === 1 && str_contains($text, 'public repository'), 'it refuses to write inside the repository', $text);
 
+echo "- nothing secret and nobody else in it\n";
+$secret = [];
+foreach ($map as $table => $how) {
+    foreach ($how['who'] === null ? [] : $d->pdo->query("SELECT column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = '$table'")->fetchAll(PDO::FETCH_COLUMN) as $column) {
+        if (preg_match('/hash|secret|hmac|token|fingerprint|^pin|password|pre_claims/', $column) && !in_array($column, $how['secret'] ?? [], true)) {
+            $secret[] = "$table.$column";
+        }
+    }
+}
+same([], $secret, 'every column that looks like a key is marked secret in map.php');
+$inside = [];
+foreach ($json['data'] as $table => $rows) {
+    foreach ($rows as $one) {
+        array_push($inside, ...array_map(fn ($c) => "$table.$c", array_intersect(array_keys($one), $map[$table]['secret'] ?? [])));
+    }
+}
+same([], $inside, 'and none of them is in the export: not the three pictures either');
+// Somebody else's id wherever there is room for one.
+$them = 'deskxxxxxxx3';
+$d->pdo->exec("INSERT INTO wallet_ledger (user_id, grant_id, kind, source, amount, balance_after, ref_id, occurred_at, created_at) VALUES ($child, 'gift:$them', 'gift', 'teacher_gift', 1, 1, '$them', NOW(), NOW())");
+$d->pdo->exec("UPDATE teacher_alerts SET payload = '{\"with\":\"$them\",\"with_user_id\":$friend,\"list\":[\"$them\"]}' WHERE user_id = $child");
+$d->pdo->exec("UPDATE level_suggestions SET evidence = '{\"$them\":1,\"beside\":\"like $them\"}' WHERE user_id = $child");
+array_map(unlink(...), glob("$d->folder/exports/*"));
+$d->script('export_student.php', $public, '--yes');
+$raw = implode('', array_map(file_get_contents(...), glob("$d->folder/exports/*")));
+ok(str_contains($raw, $public) && !str_contains($raw, $them) && !str_contains($raw, (string) $friend) && str_contains($raw, '[somebody else]'), "no id and no number but the child's own, in references, alerts and evidence");
+file_put_contents("$d->folder/exports/class-deskcxxxxxx4-1.json", '{"children":[{"id":"' . $public . '"}]}');
+file_put_contents("$d->folder/exports/class-other-1.json", '{"children":[{"id":"' . $them . '"}]}');
+
 echo "- delete\n";
 $others = fn (): array => [$d->value('SELECT COUNT(*) FROM users'), $d->value('SELECT COUNT(*) FROM answer_events'), $d->value('SELECT COUNT(*) FROM enrollments')];
 $was = $others();
@@ -109,13 +138,14 @@ $d->pdo->exec("DELETE FROM users WHERE id = $twin");
 
 [$code, $text] = $d->script('delete_student.php', $public, '--yes');
 ok($code === 0 && str_contains($text, 'nothing is left but'), 'delete_student.php --yes', $text);
+ok(array_map(basename(...), glob("$d->folder/exports/*")) === ['class-other-1.json'] && substr_count($text, 'removed the export') === 3, "the exports with the child in them are gone too, the class's file as well, and it says so", $text);
 $left = ChildData::leftovers($d->pdo, $child, [$public, $name], true);
 same([], $left, 'searched every column of every table for the number, the id and the name: nothing');
 // What may stay, exactly.
 same(1, (int) $d->value("SELECT COUNT(*) FROM audit_log WHERE target_id = $child OR actor_id = $child"), 'one line in the record: "student.deleted" with the number');
 $note = $d->db->all('SELECT action, details FROM audit_log WHERE target_id = ?', [$child])[0];
 same(['student.deleted', '{"why":"request"}'], [$note['action'], str_replace(' ', '', $note['details'])], 'and it says nothing more');
-same([3, 0], [(int) $d->value("SELECT COUNT(*) FROM data_requests WHERE target_id = $child"), (int) $d->value("SELECT COUNT(*) FROM data_requests WHERE target_id = $child AND target_note IS NOT NULL")], 'the notes of the requests (an old one, the export, this one) have the number and no words');
+same([4, 0], [(int) $d->value("SELECT COUNT(*) FROM data_requests WHERE target_id = $child"), (int) $d->value("SELECT COUNT(*) FROM data_requests WHERE target_id = $child AND target_note IS NOT NULL")], 'the notes of the requests (an old one, two exports, this one) have the number and no words');
 same("[$friend]", json_encode(json_decode((string) $d->value("SELECT details FROM audit_log WHERE action = 'class.archived' AND class_id = $old"), true)['sent_out']), 'the number is out of the list of an archived class, the classmate is still in it');
 same([$was[0] - 1, $was[1] - 1, $was[2] - 2], $others(), 'and nobody else lost anything');
 ok((int) $d->value('SELECT COUNT(*) FROM gifts WHERE id = ?', [MARK + 6]) === 1, "the class's gift stays, without whom it was for");
@@ -150,6 +180,7 @@ foreach ([$google, $pictures, $wasElsewhere] as $who) {
 }
 $d->insert('audit_log', ['actor_id' => $teacher, 'actor_role' => 'teacher', 'action' => 'settings.child', 'class_id' => $class, 'target_type' => 'user', 'target_id' => $google,
     'details' => '{"key":"q_grade_math","old":3,"new":2}', 'created_at' => gmdate('Y-m-d H:i:s')]);
+array_map(unlink(...), glob("$d->folder/exports/*"));
 [$code, $text] = $d->script('export_class.php', 'zanziclass23', '--yes');
 $json = json_decode((string) @file_get_contents((glob("$d->folder/exports/class-*") ?: [''])[0]), true);
 ok($code === 0 && count($json['children'] ?? []) === 3 && ($json['staff'] ?? []) === ['Desk 2 (owner)'] && isset($json['children'][0]['data']['answer_events']), 'export_class.php: the class, its staff and three children', $text);

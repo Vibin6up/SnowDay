@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One backup of the whole database: every row, the triggers, one moment in time, without stopping the site.
-#   bash server/bin/backup.sh [folder]        default: backups/ beside the private config. Never a folder the web can show.
+#   bash server/bin/backup.sh                 into backups/ beside the private config; bin/backup.php does this from cron
+#   bash server/bin/backup.sh <folder>        somewhere else, never where the web can show it. Only the usual place counts for /health
 # Only this account can read the files (folder 700, files 600). When backup.key lies beside the private config, the file is also
 # encrypted with it; make the key once with:  openssl rand -hex 32 > ~/snowday-private/backup.key && chmod 600 ~/snowday-private/backup.key
 # and keep a copy of the key in a password manager: without it an encrypted backup cannot be opened by anybody.
@@ -9,6 +10,7 @@ set -euo pipefail
 umask 077
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 php="${PHP:-php}"
+export PATH="${PATH:-/usr/local/bin:/usr/bin:/bin}"
 dump="$(command -v mariadb-dump || command -v mysqldump)" || { echo "error: mysqldump is not on this computer" >&2; exit 1; }
 
 work="$(mktemp -d)"
@@ -55,5 +57,5 @@ prune daily 14
 prune weekly 8
 find "$folder" -maxdepth 1 -type f -name 'snowday-*.part' -mmin +600 -delete
 
-"$php" "$here/data/db_login.php" --ran=backup
+[ -n "${1:-}" ] || "$php" "$here/data/db_login.php" --ran=backup
 echo "written: $file ($(du -h "$file" | cut -f1))"

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Classes;
 
+use SnowDay\Bin\{ClassData, Deletions, NoteError};
 use SnowDay\Core\{ApiError, Call, Db, Response};
 
 /** A teacher's classes (PLAT-41, PLAT-63). App has checked already that the caller is on the staff of {cid}. */
@@ -213,7 +214,14 @@ final class ClassCalls
             $db->run('DELETE FROM class_staff WHERE class_id = ?', [$id]);
         });
         try {
-            $finished = Purge::run($db, $id, 10);
+            // The one way to delete children's data, shared with bin/delete_class.php: also out of the record of changes, and with the note
+            // that lets a restored backup be cleaned again.
+            require_once __DIR__ . '/../../bin/data/load.php';
+            Deletions::$folder = $call->app->config->dir;
+            $finished = ClassData::purge($db, $id, 10, time(), $call->caller->role);
+        } catch (NoteError $e) {
+            error_log('Snow Day: ' . $e->getMessage());          // a path, no name. The nightly job tries again and says so
+            $finished = false;
         } catch (\PDOException $e) {
             // It is marked, so the nightly job finishes it. The teacher's part is done.
             $finished = Db::isUnavailable($e) ? false : throw $e;

@@ -6,7 +6,7 @@ declare(strict_types=1);
 $pictures = function (World $w): void {
     $kid = World::id('classmate');
     $w->db->exec("UPDATE users SET auth_type = 'roster', role_source = 'roster', google_sub = NULL, email_hmac = NULL WHERE id = $kid");
-    $w->db->exec("REPLACE INTO roster_credentials (user_id, pin_pictures, rotated_at) VALUES ($kid, NULL, UTC_TIMESTAMP())");
+    $w->db->exec("REPLACE INTO roster_credentials (user_id, pin_pictures, rotated_at) VALUES ($kid, NULL, '2026-12-01 08:00:00')");
     $w->db->exec("UPDATE classes SET login_mode = 'both' WHERE id = " . World::id('class a'));
     $w->db->exec("REPLACE INTO app_kv VALUES ('flag.picture_login', 'on', UTC_TIMESTAMP()), ('flag.student_signup', 'open', UTC_TIMESTAMP())");
 };

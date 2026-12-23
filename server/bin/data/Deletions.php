@@ -3,20 +3,28 @@ declare(strict_types=1);
 
 namespace SnowDay\Bin;
 
+/** The files beside the private config could not be written or removed. Not a database error, although that is a RuntimeException too. */
+final class NoteError extends \RuntimeException
+{
+}
+
 /**
  * deletions.log beside the private config: what was deleted, outside the database. A backup from before still has the child, and
  * the policy (legal/retention.html) promises to delete again after a restore. One line each: the number, when the account was made
- * and a hash of its public id. Never a name. The nightly job drops lines older than the oldest backup.
+ * and a hash of its public id. Never a name. Nothing ever shortens this file: a wrong clock must not make us forget.
  */
 final class Deletions
 {
-    public const KEEP_DAYS = 100;             // the longest life of a backup is about 60 days
+    public static ?string $folder = null;     // the folder of the private config; whoever deletes sets it
 
-    public static ?string $folder = null;     // set by the scripts: the folder of the private config
+    public static function folder(): string
+    {
+        return self::$folder ?? throw new \LogicException('Deletions::$folder is not set');
+    }
 
     public static function file(): string
     {
-        return (self::$folder ?? throw new \LogicException('Deletions::$folder is not set')) . '/deletions.log';
+        return self::folder() . '/deletions.log';
     }
 
     public static function note(string $kind, int $id, string $publicId, string $made, int $now): void
@@ -24,30 +32,28 @@ final class Deletions
         $line = json_encode(['at' => gmdate('Y-m-d H:i:s', $now), 'kind' => $kind, 'id' => $id, 'made' => $made, 'mark' => hash('sha256', $publicId)]);
         $new = !is_file(self::file());
         if (@file_put_contents(self::file(), "$line\n", FILE_APPEND | LOCK_EX) === false) {
-            throw new \RuntimeException('Cannot write ' . self::file() . ', so nothing was deleted.');
+            throw new NoteError('Cannot write ' . self::file() . ', so nothing was deleted.');
         }
         $new && chmod(self::file(), 0600);
     }
 
-    /** @return list<array{at:string, kind:string, id:int, made:string, mark:string}> */
-    public static function all(): array
+    /** @param list<string> $files other lists to read as well, such as the one of the site a backup came from
+     *  @return list<array{at:string, kind:string, id:int, made:string, mark:string}> */
+    public static function all(array $files = []): array
     {
-        $lines = is_file(self::file()) ? file(self::file(), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : [];
-        return array_values(array_filter(array_map(fn ($l) => json_decode($l, true), $lines), is_array(...)));
-    }
-
-    /** How many lines are too old, and drops them. */
-    public static function trim(int $now, bool $dry): int
-    {
-        $keep = array_filter(self::all(), fn ($l) => $l['at'] >= gmdate('Y-m-d H:i:s', $now - self::KEEP_DAYS * 86400));
-        $old = count(self::all()) - count($keep);
-        if ($old && !$dry) {
-            $tmp = self::file() . '.new';
-            touch($tmp);
-            chmod($tmp, 0600);
-            file_put_contents($tmp, implode('', array_map(fn ($l) => json_encode($l) . "\n", $keep)));
-            rename($tmp, self::file());
+        $lines = [];
+        foreach (array_unique([self::file(), ...$files]) as $file) {
+            array_push($lines, ...(is_file($file) ? file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : []));
         }
-        return $old;
+        $all = [];
+        foreach ($lines as $n => $line) {
+            $one = json_decode($line, true);
+            if (!is_array($one) || !isset($one['kind'], $one['id'], $one['mark'])) {
+                // Skipping it in silence would leave a child in the database who should be gone.
+                throw new NoteError('Line ' . ($n + 1) . ' of the deletion list cannot be read. Ask the developer; nothing was done.');
+            }
+            $all[] = $one;
+        }
+        return $all;
     }
 }

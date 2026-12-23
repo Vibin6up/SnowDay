@@ -8,19 +8,22 @@
                        'by hand'  ChildData::delete() removes it itself
                        'emptied'  the row stays without saying whom it was about
                        'note'     the note that a request was carried out: a number, no name
-             'hide' => columns the export leaves out, because they are keys or say something about somebody else
+             'hide' => columns the export leaves out, because they are internal numbers or say something about somebody else
+             'secret' => columns that are never exported, whoever asks: they sign somebody in, or could be worked back. The test wants
+                       every column with such a name here
              'why'  => for a table without child data: what it holds instead] */
 declare(strict_types=1);
 
 $mine = fn (string ...$hide): array => ['who' => 'user_id = :id', 'goes' => 'cascade', 'hide' => ['user_id', ...$hide]];
+$secret = fn (string ...$columns): array => ['secret' => $columns];
 $none = fn (string $why): array => ['who' => null, 'why' => $why];
 
 return [
     // ---- who they are
-    'users' => ['who' => 'id = :id', 'goes' => 'by hand', 'hide' => ['id', 'email_hmac', 'approved_by']],
-    'sessions' => $mine('id', 'token_hash', 'csrf_secret', 'ip_hmac'),
-    'roster_credentials' => $mine('badge_hash'),
-    'role_preassignments' => ['who' => 'email_hmac = (SELECT email_hmac FROM users WHERE id = :id)', 'goes' => 'by hand', 'hide' => ['id', 'email_hmac', 'created_by']],
+    'users' => ['who' => 'id = :id', 'goes' => 'by hand', 'hide' => ['id', 'approved_by']] + $secret('email_hmac'),
+    'sessions' => $mine('id') + $secret('token_hash', 'csrf_secret', 'ip_hmac', 'pre_claims'),
+    'roster_credentials' => $mine() + $secret('badge_hash', 'pin_pictures'),
+    'role_preassignments' => ['who' => 'email_hmac = (SELECT email_hmac FROM users WHERE id = :id)', 'goes' => 'by hand', 'hide' => ['id', 'created_by']] + $secret('email_hmac'),
     'teacher_code_redemptions' => $mine('code_id'),          // a grown-up's account that became a student's
 
     // ---- classes and settings
@@ -31,13 +34,13 @@ return [
     'level_suggestions' => $mine('id', 'decided_by'),
 
     // ---- the save and the coins
-    'player_profiles' => $mine('import_fingerprint'),
+    'player_profiles' => $mine() + $secret('import_fingerprint'),
     'inventory' => $mine('ledger_id'),
     'achievements_unlocked' => $mine(),
     'game_stats' => $mine(),
     'skill_state' => $mine(),
     'wallets' => $mine(),
-    'wallet_ledger' => $mine('id'),
+    'wallet_ledger' => $mine('id', 'grant_id', 'ref_id')      /* made of numbers of gifts and matches; "source" says it in words */,
     'gift_recipients' => $mine('gift_id'),
     'gift_week_totals' => $mine(),
     'student_gift_week_totals' => $mine(),
@@ -52,7 +55,7 @@ return [
     'student_live' => $mine(),
 
     // ---- records and small state
-    'audit_log' => ['who' => "((target_type = 'user' AND target_id = :id) OR actor_id = :id)", 'goes' => 'emptied', 'hide' => ['id', 'actor_id', 'target_id', 'ip_hmac']],
+    'audit_log' => ['who' => "((target_type = 'user' AND target_id = :id) OR actor_id = :id)", 'goes' => 'emptied', 'hide' => ['id', 'actor_id', 'target_id']] + $secret('ip_hmac'),
     'data_requests' => ['who' => "target_type = 'user' AND target_id = :id", 'goes' => 'note', 'hide' => ['id', 'requested_by', 'target_id']],
     'app_kv' => ['who' => "k = 'move.:id'", 'goes' => 'by hand', 'hide' => ['k', 'v']],
     'rate_limits' => ['who' => "bucket LIKE '%:u:id'", 'goes' => 'by hand', 'hide' => []],

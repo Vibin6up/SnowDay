@@ -29,5 +29,6 @@ sd_cli(function (): void {
         throw new RuntimeException('Time ran out. The class is closed for everybody; run this again, or leave the rest to the nightly job.');
     }
     sd_note_request($db, 'delete_class', 'class', $id, $now);
+    sd_print_removed(ClassData::$files);
     echo "\nDeleted. What stays: lines in the record of changes with the class's number and no name, and backups made before now (about 60 days).\n";
 });

@@ -84,9 +84,11 @@ final class World
         $this->config = PrivateConfig::load(dirname(__DIR__, 2), '');
         $this->look();
         foreach (self::WHOLE as $table) {
-            $this->before[$table] = $this->db->query("SELECT * FROM $table")->fetchAll();
+            // Not the gate's own, from a run that was killed.
+            $this->before[$table] = $this->db->query("SELECT * FROM $table" . ($table === 'domain_rules' ? ' WHERE id < ' . self::LOW : ''))->fetchAll();
         }
         register_shutdown_function(function (): void {
+            $this->unbreak();
             $this->remove();
             foreach ($this->before as $table => $rows) {
                 $this->insert($table, $rows);
@@ -96,6 +98,7 @@ final class World
             }
             exec('rm -rf ' . escapeshellarg($this->folder));
         });
+        $this->unbreak();
         $this->remove();
         $this->make();
         $this->api = test_server("$this->folder/config.php") . '/api/v1';
@@ -141,6 +144,17 @@ final class World
         foreach (array_diff(array_keys($this->mine), ['users', 'classes', 'wallet_ledger', 'answer_events', 'game_sessions', 'answer_details']) as $t) {
             $this->db->exec("DELETE FROM $t WHERE {$this->mine[$t]}");
         }
+    }
+
+    /** From now on nearly every change fails inside the database, with words that must not come out. */
+    public function break(): void
+    {
+        $this->db->exec("CREATE TRIGGER gate_break BEFORE INSERT ON audit_log FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SELECT gate_secret FROM users in /home/kid/snowday-app/src/Core/Db.php'");
+    }
+
+    public function unbreak(): void
+    {
+        $this->db->exec('DROP TRIGGER IF EXISTS gate_break');
     }
 
     /** @param list<array<string,mixed>> $rows */
@@ -338,7 +352,7 @@ final class World
     public function leaks(array $r, string $caller, array $also = []): array
     {
         $headers = $r['headers'];
-        unset($headers['set-cookie'], $headers['date'], $headers['x-request-id'], $headers['content-length'], $headers['host']);
+        unset($headers['date'], $headers['content-length'], $headers['host']);
         $text = $r['text'] . "\n" . json_encode($r['json'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n" . implode("\n", $headers);
         $found = [];
         $owner = in_array($caller, ['owner', 'owner_stale'], true) && $r['status'] < 300;
@@ -352,13 +366,30 @@ final class World
         if (preg_match('/(?<![\w.-])77\d{5}(?![\w-])/', $text, $m) && !($owner && (int) $m[0] >= self::ROW)) {
             $found[] = "the internal number $m[0]";
         }
+        // The gate's own numbers also inside a longer word, in any header, a cookie and X-Request-Id: "req-7700021", "u7700021".
+        foreach ([...array_keys(self::PEOPLE), ...array_map(fn ($k) => "class $k", array_keys(self::CLASSES))] as $who) {
+            if (preg_match('/(?<!\d)' . self::id($who) . '(?!\d)/', $text)) {
+                $found[] = 'the internal number ' . self::id($who) . " ($who)";
+            }
+        }
         $adult = in_array($caller, ['teacher', 'coteacher', 'viewer', 'teacher_other', 'waiting', 'refused'], true);
         $own = $adult ? "$caller@gate-school.example" : ($caller === 'pre' ? 'new.person@gate-other.example' : '');
         foreach (preg_match_all('/[\w.+-]+@[\w-]+\.[\w.]+/u', $text, $all) && !$owner ? array_unique($all[0]) : [] as $address) {
             $address === $own || $found[] = "the address $address";
         }
-        foreach (['google_sub', 'seed-gate-', 'token_hash', 'csrf_secret', 'email_hmac', 'SQLSTATE', '.php', 'Stack trace'] as $word) {
+        foreach (['google_sub', 'seed-gate-', 'token_hash', 'csrf_secret', 'email_hmac'] as $word) {
             stripos($text, $word) === false || $found[] = "\"$word\"";
+        }
+        return [...$found, ...self::innards($text)];
+    }
+
+    /** SQL, a path or a stack trace: what the server is made of. In no reply, least of all in a 500. @return list<string> */
+    public static function innards(string $text): array
+    {
+        $found = [];
+        foreach (['/SQLSTATE/i', '/\bSELECT\b.{1,300}\bFROM\b/is', '/\b(INSERT|REPLACE)\s+INTO\b/i', '/\bUPDATE\s+`?\w+`?\s+SET\b/i', '/\bDELETE\s+FROM\b/i', '/syntax to use near/i', '/\.php\b/i',
+            '~(?<![\w:/.])/(?:home|var|tmp|usr|opt|srv|run|etc|root)/~i', '/stack trace|^#\d+ /im', '/\bPDO\w*|\bmysqli?\b|MariaDB/i', '~SnowDay\\\\~', '/(Fatal|Parse) error|Uncaught/i', '/ on line \d+/i'] as $sign) {
+            preg_match($sign, $text, $m) && $found[] = 'something of the server\'s inside: "' . mb_substr(trim($m[0]), 0, 60) . '"';
         }
         return $found;
     }

@@ -2,6 +2,9 @@
 /* The nightly housekeeping, one line in the host's cron (see RUNBOOK.md):
      php server/bin/nightly.php              do it
      php server/bin/nightly.php --dry-run    only count what is due
+     php server/bin/nightly.php --accept-clock-jump    after a pause of more than 36 hours or a restore: the clock is right, go on
+   It stops with exit code 1 and removes nothing when the clock is more than 36 hours past the last run, or before it: with a wrong
+   clock everything would look old. "The last run" counts also when one of its steps failed, or one broken step would stop them all.
    Safe to run twice, also at the same time. One step that fails does not stop the others; the exit code is then 1.
    What it did is kept in app_kv under "nightly.runs" (the last 30 runs, newest first) for the owner's page:
      [{"at": unix seconds, "ms": 812, "ok": true, "steps": {"old answers": {"ok": true, "answers": 120}, ...}}]
@@ -14,8 +17,8 @@ use SnowDay\Core\Db;
 
 const SD_KEEP_RUNS = 30;
 
-sd_cli(function (): void {
-    [$words, $on] = sd_args(['dry-run'], ['now', 'seconds'], 'Usage: nightly.php [--dry-run]');
+sd_logged('nightly', function (): void {
+    [$words, $on] = sd_args(['dry-run', 'accept-clock-jump'], ['now', 'seconds'], 'Usage: nightly.php [--dry-run]');
     $words === [] || throw new RuntimeException('Usage: nightly.php [--dry-run]');
     [$config, $db] = sd_open();
     $now = sd_now($config, $on);
@@ -26,12 +29,28 @@ sd_cli(function (): void {
         echo "Another nightly run is still working. Nothing to do.\n";
         return;
     }
+    $kv = fn (string $k): ?string => $db->one('SELECT v FROM app_kv WHERE k = ?', [$k])['v'] ?? null;
+    $runs = json_decode($kv('nightly.runs') ?? '[]', true) ?: [];
+    $last = max((int) $kv('cron.nightly'), (int) ($runs[0]['at'] ?? 0)) ?: null;
+    [$time, $wrong] = Nightly::clock($db, $now, $last);
+    if ($wrong !== '' && !isset($on['accept-clock-jump'])) {
+        $wrong .= "\nNothing was removed, because with a wrong clock everything would look old. If the date is right (the job had been off, or a backup"
+            . "\nwas put back), run it once by hand:  php " . __FILE__ . ' --accept-clock-jump';
+        if (!$dry) {
+            throw new RuntimeException($wrong);
+        }
+        echo "NOTE  $wrong\n";
+    }
+    $time = isset($on['accept-clock-jump']) ? $now : $time;
+    if ($time !== $now) {
+        echo 'NOTE  First run, and the newest entry is older than ' . Nightly::CLOCK_H . ' hours: working as if it were ' . gmdate('Y-m-d H:i', $time) . " UTC.\n";
+    }
     $seconds = (float) ($on['seconds'] ?? 300);
     $steps = [];
     foreach (Nightly::steps() as $name => $method) {
         try {
             // A connection of its own for each: one that broke does not take the rest along.
-            $did = ['ok' => true] + (new Nightly($config, new Db($config), $now, $dry, $seconds))->$method();
+            $did = ['ok' => true] + (new Nightly($config, new Db($config), $time, $dry, $seconds))->$method();
         } catch (Throwable $e) {
             // The message of a database error can quote a row; the kind and the place are enough.
             $did = ['ok' => false, 'error' => $e instanceof RuntimeException && !$e instanceof PDOException ? $e->getMessage()
@@ -52,7 +71,6 @@ sd_cli(function (): void {
             $at = gmdate('Y-m-d H:i:s', $now);
             $db->run('INSERT INTO app_kv (k, v, updated_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE v = ?, updated_at = ?', [$k, $v, $at, $v, $at]);
         };
-        $runs = json_decode($db->one("SELECT v FROM app_kv WHERE k = 'nightly.runs'")['v'] ?? '[]', true) ?: [];
         array_unshift($runs, ['at' => $now, 'ms' => (int) round(1000 * (microtime(true) - $start)), 'ok' => !$failed, 'steps' => $steps]);
         $put('nightly.runs', json_encode(array_slice($runs, 0, SD_KEEP_RUNS), JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
         $failed || $put('cron.nightly', (string) $now);

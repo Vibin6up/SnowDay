@@ -31,5 +31,5 @@ sd_cli(function (): void {
         sd_export_file($config, $on, "$name.txt", "What Snow Day stores about one child\nMade {$about['made_at']}\n\n" . ChildData::summary($all) . "\nThe file $name.json has every entry.\n")];
     $db->run("INSERT INTO audit_log (actor_role, action, target_type, target_id, created_at) VALUES ('owner', 'student.exported', 'user', ?, ?)", [$id, gmdate('Y-m-d H:i:s')]);
     sd_note_request($db, 'export', 'user', $id, time());
-    echo "\nWritten:\n  " . implode("\n  ", $files) . "\n";
+    echo "\nWritten:\n  " . implode("\n  ", $files) . "\nHand them over and delete them. The nightly job removes them after " . SnowDay\Bin\Exports::KEEP_DAYS . " days; deleting the child removes them at once.\n";
 });
