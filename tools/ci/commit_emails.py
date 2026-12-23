@@ -9,9 +9,13 @@ import collections, subprocess, sys
 
 def git(*args): return subprocess.run(["git", *args], capture_output=True, text=True, errors="replace")
 
+# The project's own domain (the site's public address): the owner chose to sign commits with it.
+PROJECT_DOMAINS = {"6uplabs.com"}
+
 def private(address):
     a = address.lower()
-    return a == "noreply@anthropic.com" or a.endswith("@users.noreply.github.com")
+    return (a == "noreply@anthropic.com" or a.endswith("@users.noreply.github.com")
+            or a.rpartition("@")[2] in PROJECT_DOMAINS)
 
 def main(args):
     base, head = (args + ["", ""])[:2]
@@ -26,7 +30,7 @@ def main(args):
         bad = {a for a in line.split("\t") if not private(a)}
         count += bool(bad)
         for d in {a.rpartition("@")[2].lower() if "@" in a else "(no domain)" for a in bad}: domains[d] += 1
-    print(f"commit emails: {count} of {len(lines)} commit(s) {'in this push' if known else 'in the history'} carry a personal address")
+    print(f"commit emails: {count} of {len(lines)} commit(s) {'in this push' if known else 'in the history'} carry an address outside the project's own")
     for d, n in domains.most_common(): print(f"  {d}: {n}")
 
 if __name__ == "__main__":
