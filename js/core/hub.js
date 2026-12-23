@@ -65,7 +65,7 @@
   const POOL_DAY = new THREE.Color(0xffdca0), POOL_NIGHT = new THREE.Color(0xffc972);
   const MTN_DAY = new THREE.Color(0xffffff), MTN_NIGHT = new THREE.Color(0x5f78c0);
   const TREE_EM_DAY = new THREE.Color(0x142c1e), TREE_EM_NIGHT = new THREE.Color(0x286e48);
-  const TREESNOW_EM_DAY = new THREE.Color(0x142038), TREESNOW_EM_NIGHT = new THREE.Color(0x3a5284);
+  const TREESNOW_EM_DAY = new THREE.Color(0x142038), TREESNOW_EM_NIGHT = new THREE.Color(0x2c5a5c);
   const LAMPGL_EM_DAY = new THREE.Color(0xffe19c), LAMPGL_EM_NIGHT = new THREE.Color(0xffcf6b);
   const holidayTreeFoliageMat = () => {
     const k = "scn.holidayTreeFoliageMat";
@@ -1998,7 +1998,7 @@
         let ti = 0, best = 9, tt = 0;
         tiers.forEach(([r, h, ty], k) => { const t = (y - ty) / h + 0.5, e = Math.abs(rad - r * Math.pow(Math.max(0, 1 - t * 0.88), 0.8)); if (t > -0.1 && t < 1.1 && e < best) { best = e; ti = k; tt = t; } });
         const a = Math.atan2(z, x), n = 0.5 + 0.5 * Math.sin(a * (5 - (ti >> 1)) + ti * 2.1) * Math.cos(a * 2 + ti * 1.3);
-        const k = U.clamp((n - 0.44) * 4.5, 0, 1) * U.clamp((tt - 0.05) * 5, 0.25, 1);
+        const k = U.clamp((n - 0.62) * 6, 0, 1) * U.clamp((tt - 0.05) * 5, 0.25, 1);
         cc.copy(lo).lerp(hi, U.clamp(tt * 0.9 + 0.1, 0, 1)).lerp(snow, y > 7.25 ? 0.8 : k);
       }
       out[i * 3] = cc.r; out[i * 3 + 1] = cc.g; out[i * 3 + 2] = cc.b;

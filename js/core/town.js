@@ -592,8 +592,8 @@
     const N = 1024, c = N / 2, R = N * 0.47;
     return mip(E.canvasTex(N, N, (g) => {
       const disc = (x, y, r, col, a, ry, rot) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, "rgba(" + col + "," + a + ")"); gr.addColorStop(0.55, "rgba(" + col + "," + a * 0.72 + ")"); gr.addColorStop(1, "rgba(" + col + ",0)"); g.save(); g.translate(x, y); g.rotate(rot || 0); g.scale(r, ry || r); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
-      g.fillStyle = "#97a4bb"; g.beginPath(); g.arc(c, c, R, 0, 7); g.fill();
-      const stone = ["#b3bdce", "#bac3d2", "#abb6c9"], r0 = 138, step = 33;
+      g.fillStyle = "#8896b1"; g.beginPath(); g.arc(c, c, R, 0, 7); g.fill();
+      const stone = ["#a5b0c5", "#adb7ca", "#9da9c0"], r0 = 138, step = 33;
       for (let ri = 0; r0 + ri * step < R; ri++) {
         const rIn = r0 + ri * step + 1.6, rOut = r0 + (ri + 1) * step - 1.6, n = Math.round(Math.PI * 2 * (rIn + 16) / 46), off = ri * 0.37;
         for (let i = 0; i < n; i++) {
@@ -612,7 +612,7 @@
         g.beginPath(); g.moveTo(60, 0); g.lineTo(122, 0); [92, 107].forEach((x) => { g.moveTo(x, 0); g.lineTo(x + 13, 15); g.moveTo(x, 0); g.lineTo(x + 13, -15); }); g.stroke(); g.restore();
       }
       // wind-blown snow: long soft patches, few near the middle, closing up at the rim
-      for (let i = 0; i < 95; i++) {
+      for (let i = 0; i < 78; i++) {
         const a = hash(i + 300) * Math.PI * 2, u = Math.pow(hash(i + 500), 0.55), rad = 165 + u * (R - 165), sr = 16 + hash(i + 700) * 34 + u * 14;
         disc(c + Math.cos(a) * rad, c + Math.sin(a) * rad, sr * 1.9, "226,236,248", 0.5 + 0.38 * u, sr * 0.8, a + 1.57 + (hash(i + 900) - 0.5));
       }
