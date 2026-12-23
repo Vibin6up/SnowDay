@@ -18,7 +18,7 @@ Standing rules are in memory (`project_snowday_swarm_rules.md`) and in `00-BUILD
   still exiting; the brief now says all processes must have exited first. Earlier figures 168, 54 and 27 were miscounts;
   the counter now also counts notices that arrive mid-turn and names the agent) and report the "since the fix" number
   to the owner with each usage reading.
-- **GPU OFF for our work (owner, 12-23, 'we can use it again tomorrow'):** the file `~/.cache/snowday-tools/gpu-off` makes the launcher use software drawing; delete that file on 12-24 (or when he says) to use the card again.
+- **GPU back ON for all agents (owner, 12-23 after the compaction: 'you may use the gpu again as needed for all agents').** The switch file `~/.cache/snowday-tools/gpu-off` was deleted. If he asks for the card again: recreate that file and stop any test browser of ours still on the card.
 - Hermes (the owner's bot on the GPU) is back ON from 12-23: timing checks may flake on the graphics launcher; rerun on software drawing before calling a failure.
 - **Memory hygiene (owner, 12-23):** agents keep clones/profiles on the SSD (`agent-tmp/<own folder>`, `TMPDIR` set; rule is in both briefs) and delete their folder at the end. Backstop: `~/.cache/snowday-tools/tmpsweep --loop 600` runs detached (pid in `tmpsweep.pid`, one line per sweep in `tmpsweep.log`); restart it after a reboot. `tmpsweep --scratch` also clears big stale scratch folders: run it by hand at quiet moments only. Glance at `tail -1 tmpsweep.log` at each usage check; do not poll it.
 - Graphics-card launcher for agents: `export CHROME=$HOME/.cache/snowday-tools/chrome-gpu`.
@@ -81,8 +81,8 @@ default, 5 coins from the giver once per classmate per week, 2 bought cosmetic i
 D94 approve already-waiting teachers on adding a staff ending; "Join …'s class?"; family page hides question grade;
 no history rewrite for old voice clips. D96 house themes chosen (+ wacky: aquarium, cat, dog, and my picks: snow
 globe, rocket) — animated, never hiding the child's decorations; art rebuild, not pilot work.
-Standing rule changes 12-23: stop line 95% (was 90%); builders Opus by default, Sonnet only if mundane; GPU off for
-our work until the owner says (file `~/.cache/snowday-tools/gpu-off`; he said tomorrow is fine); keep test files off
+Standing rule changes 12-23: stop line 95% (was 90%); builders Opus by default, Sonnet only if mundane; GPU back on
+for all agents (switch file `~/.cache/snowday-tools/gpu-off` removed 12-23); keep test files off
 `/tmp` (SSD `agent-tmp/`, sweeper running).
 
 ## Waiting on the owner
