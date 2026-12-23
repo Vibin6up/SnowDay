@@ -110,3 +110,11 @@ context just to read "still waiting". That burns the owner's usage for nothing. 
   Make your long command print a clear last line (for example `echo "ALL DONE exit=$?"`) so there is something to wait for.
 - Do other useful work of your package while something runs; only block when nothing else is left.
 - Do not use `sleep` loops typed by hand, and do not poll with repeated short commands.
+
+**Two more rules (12-23):**
+- Before your final report, make sure every process you started has fully EXITED (server instance down, browsers
+  closed, background shells finished). Reporting while one is still shutting down causes a wasted wake-up.
+- The scratchpad `/tmp/claude-1000/s/487352783984/scratchpad/` is SHARED with other agents. Make one folder of your
+  own in it and work only inside that folder. Never delete by pattern in the shared folder (`rm *.log` there removed
+  another agent's files once): remove only your own folder, by its full name.
+
