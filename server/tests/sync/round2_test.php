@@ -375,6 +375,7 @@ ok(!isset(Retention::purge($app->db, true)['held']) && Retention::held($app->db)
 $s->run("DELETE FROM app_kv WHERE k IN ('cron.sync_purge', 'sync.purge_held')");        // a test leaves no mark of a nightly job behind
 
 echo "- 6. GET /me/save and the live view have a limit of their own\n";
+hold_limits();
 sync_forget_limits($s);
 $b = $browser['vic'];
 $said = [];
@@ -387,6 +388,7 @@ for ($i = 0; $i < 42; $i++) {
     $said[] = $t1->call('GET', "/teacher/classes/{$room['id']}/live")['status'];
 }
 same([40, 2], [count(array_keys($said, 200)), count(array_keys($said, 429))], 'the live view: 40 a minute for one teacher, then 429');
+let_limits_run();
 sync_forget_limits($s);
 
 echo "- the codes of this file\n";

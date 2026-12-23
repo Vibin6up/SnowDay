@@ -290,7 +290,7 @@ final class ChildData
                 continue;
             }
             $but = match ("$t.$c") {
-                'audit_log.target_id' => " AND action NOT IN ('student.deleted', 'student.exported')",
+                'audit_log.target_id' => " AND action NOT IN ('student.deleted', 'user.deleted', 'student.exported')",
                 'data_requests.target_id' => ' AND 1 = 0',
                 default => '',
             };

@@ -3,9 +3,9 @@
    the browser begins to print, also with Ctrl+P, and taken away when it is done. */
 import { render } from "./vendor/preact.js";
 import { useEffect, useState } from "./vendor/hooks.js";
-import { S, nameOf } from "./state.js";
+import { S, nameOf, sayError } from "./state.js";
 import { Button, Dialog, Icon, Pick, html, plural } from "./ui.js";
-import { PictureRow, PrintIcon, calls, isLost, pictures, plain, useReturn, useStep } from "./pictures-kit.js";
+import { PictureRow, PrintIcon, calls, isLost, pictures, useReturn, useStep } from "./pictures-kit.js";
 
 const LETTER = /-(US|CA|MX|PH|CO|CL)\b/i;
 const Card = ({ code, card, all }) => html`<article class="login-card"><ol class="lc-how"><li><span>Type the class code</span> <b class="lc-code">${code}</b></li><li><span>Tap your name</span> <b class=${"lc-name" + (card.display_name.length > 19 ? " longer" : card.display_name.length > 14 ? " long" : "")}>${card.display_name}</b></li><li>Tap your pictures in this order</li></ol>
@@ -28,13 +28,13 @@ export function PrintCards({ only, said, onClose }) {
     try {
       const [all, r] = await Promise.all([pictures(), calls().cards(cid)]), mine = r.cards.filter((c) => who === "all" || picked.has(c.id));
       setGot({ all, code: r.code, list: mine.filter((c) => c.pictures), broken: mine.filter((c) => !c.pictures), mark: markOf(r) }); setAfter(false);
-    } catch (e) { setError(plain(e)); }
+    } catch (e) { setError(sayError(e)); }
   };
   const markOf = (r) => JSON.stringify([r.code, r.cards.filter((c) => who === "all" || picked.has(c.id)).map((c) => [c.id, c.display_name, c.pictures])]);
   /** Still the cards the server has? If not they leave the screen. @returns true when they may be printed */
   const same = async (say) => {
     try { if (markOf(await calls().cards(cid)) === got.mark) return true; setGot(null); setError("These cards changed. Show them again."); }
-    catch (e) { if (say) setError(isLost(e) ? "Snow Day cannot be reached, so we cannot tell whether these cards are still good. Check the internet and press Print again." : plain(e)); }
+    catch (e) { if (say) setError(isLost(e) ? "Snow Day cannot be reached, so we cannot tell whether these cards are still good. Check the internet and press Print again." : sayError(e)); }
     return false;
   };
   useReturn(() => same(false), !!got);

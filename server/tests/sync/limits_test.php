@@ -138,9 +138,7 @@ sync_forget_limits($s);
 
 // ---------------------------------------------------------------- limits
 echo "- limits: per account and per network\n";
-if ((int) date('s') >= 55) {
-    sleep(6);           // the limit counts by the clock's minute: do not start a count that the minute would cut in two
-}
+hold_limits();
 $codes = [];
 for ($i = 0; $i < 13; $i++) {
     $codes[] = $said($r = $maya->call('POST', '/sync', $batch($maya)));
@@ -148,11 +146,9 @@ for ($i = 0; $i < 13; $i++) {
 same([...array_fill(0, 12, '200'), '429 slow_down'], $codes, 'twelve syncs in a minute for one account, the thirteenth is told to slow down');
 ok((int) ($r['headers']['retry-after'] ?? 0) >= 1 && (int) $r['headers']['retry-after'] <= 60, 'with Retry-After, at most a minute', $r['headers']['retry-after'] ?? null);
 same('200', $said($leo->call('POST', '/sync', $batch($leo))), 'a classmate on the same network is not held up by it');
-if ((int) date('s') >= 57) {
-    sleep(4);
-}
 $s->run("UPDATE rate_limits SET hits = 3000 WHERE bucket LIKE 'sync_ip:%'");
 same(['429 slow_down', '200'], [$said($leo->call('POST', '/sync', $batch($leo))), $said($leo->call('GET', '/me/save'))], 'three thousand a minute from one network: the next is refused, whoever it is. Reading a save is not counted');
+let_limits_run();
 sync_forget_limits($s);
 
 // ---------------------------------------------------------------- the budget

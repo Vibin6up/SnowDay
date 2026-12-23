@@ -3,11 +3,16 @@
 declare(strict_types=1);
 require __DIR__ . '/helpers.php';
 
+use SnowDay\Bin\Deletions;
 use SnowDay\Core\{Db, PrivateConfig};
 use SnowDay\Owner\WaitingCleanup;
 
 $o = new Office(1);
 $db = new Db(PrivateConfig::load(dirname(__DIR__, 2), ''));
+require_once dirname(__DIR__, 2) . '/bin/data/Deletions.php';
+$list = Deletions::$folder = sys_get_temp_dir() . '/snowday-clean-' . bin2hex(random_bytes(6));          // not the real list of the local copy
+mkdir($list, 0700);
+register_shutdown_function(fn () => exec('rm -rf ' . escapeshellarg($list)));
 $day = 86400;
 $now = time();
 $at = fn (int $days): string => gmdate('Y-m-d H:i:s', $now + $days * $day);
@@ -87,6 +92,7 @@ $o->run("INSERT INTO role_preassignments (email_hmac, email_hint, role, approval
 $preset(str_repeat('a', 32), 25);
 $preset(str_repeat('b', 32), 32);
 $goneId = $idOf('go-waits');
+$gone = $o->user('go-waits');
 
 $done = WaitingCleanup::run($db, $now + 29 * $day);
 same([0, 0, $all], [$done['accounts'], $done['skipped'], $left()], 'after 29 days nobody goes');
@@ -102,10 +108,25 @@ foreach (['wallets' => 'stay-wallet', 'wallet_ledger' => 'stay-ledger', 'enrollm
 }
 $log = $o->row("SELECT actor_role, actor_id, details FROM audit_log WHERE action = 'user.removed_waiting' AND target_id = ?", [$goneId]);
 same(['actor_role' => 'system', 'actor_id' => null, 'details' => null], $log, 'one audit line, a number only');
+$noted = array_column(Deletions::all(), null, 'id');
+same([count($goes), ['student', $gone['created_at'], hash('sha256', $gone['public_id'])]], [count($noted), [$noted[$goneId]['kind'], $noted[$goneId]['made'], $noted[$goneId]['mark']]], 'each is noted beside the config, so that a restored backup does not bring the address back');
+ok(!str_contains((string) file_get_contents(Deletions::file()), '@'), 'without the address');
 same(0, WaitingCleanup::run($db, $now + 31 * $day)['accounts'], 'again: nothing');
 same(1, WaitingCleanup::run($db, $now + 33 * $day)['accounts'], 'two days on, the later one');
 WaitingCleanup::run($db, $now + 400 * $day);
 same([$stays, $seedWas], [$left(), $seeded()], 'a year on, all who stay are there, and nobody else is touched');
+
+echo "- the note cannot be written\n";
+$o->make('no-note');
+Deletions::$folder = "$list/nowhere";
+try {
+    WaitingCleanup::run($db, $now + 31 * $day);
+    ok(false, 'it stops');
+} catch (SnowDay\Bin\NoteError) {
+    ok($o->user('no-note') !== [], 'it stops, and the account is still there');
+}
+Deletions::$folder = $list;
+$o->run("DELETE FROM users WHERE google_sub = 'seed-ow-no-note'");
 
 echo "- in pieces\n";
 $o->make('m1');
