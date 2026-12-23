@@ -227,6 +227,9 @@ missed day, a wrong answer or a short visit. Everything works alone and gets bet
   - The guide leads home and the child places it with one tap. Whole loop in about four minutes.
   - Until it is finished, other entrances show no "New!" badges. It never repeats, and an adult can skip it.
   - Every line is spoken and also shown by pointing, so it works with the sound off.
+  - **Added by the owner (D84):** the guide teaches the Map: open it, fast-travel once; then a short look at the lodge,
+    the child's own house, the shop and one game door ("this is how you start a game"). Driven by the layout data
+    file so it works in all three town layouts. Replayable from the menu.
 - Files touched: new `loop/firstrun` module, `js/core/town.js`, `js/games/cocoa.js` (short mode)
 - Depends on: W-01, W-13
 - Size: 14 h, Opus

@@ -932,7 +932,7 @@ six-year-old for one clear choice at a time. Drawing a kid costs a Chromebook 2 
 - Only if wanted: about $20-40 once for an AI 3D tool for a few hero pieces.
 
 ## Open questions for the owner
-1. Headphones on an afro: band partly sunk into the hair, or fully on top? Default: partly sunk.
+1. Headphones on poofs and big hair: **settled (D83): in front of the poofs; move the poofs back slightly in the models if needed.**
 2. Three body builds (slim, medium, round), shown as pictures without words? Default: yes.
 3. Pet "boy / girl" collars become a colour choice? Default: yes.
 

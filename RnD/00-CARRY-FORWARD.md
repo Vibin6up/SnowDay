@@ -190,4 +190,29 @@
   has never used separately, so an outsider with the code can only block sign-in from outside school.
 - **Payout rule:** struggling honest child lands at 66-67% of a typical child's coins (target lowered to 65%: skill
   matters by the owner's design). A fishing round stalled three times in early test runs, cause unknown, not seen since.
+- **A second flaky gate stage:** the picture-login builder saw `npm run verify` fail once on a "cocoa geometry leak" and
+  pass on re-run, with no game files changed. Together with the skating payout flake this needs tracing once the
+  memory-leak and payout packages are merged (is the leak check racing a late texture or geometry release?).
+- **Picture login requests:** the nightly job must expire `rate_limits` rows by `window_start`; `security.html` still
+  says pictures are not scrambled (they are encrypted now).
+- **Save safety limits to remember:** an old-version tab's own award is lost if no open tab knows all newer changes; a tab
+  showing the "refresh" card drops its unwritten changes. `ui.js:1020` and `town.js:4370` still say "not enough" when
+  storage is full (the toast is replaced, the town's spoken line is not).
+- **Santa fix round done (12-23), waits for the save-safety merge.** Still open after it merges: presents wait 3
+  minutes anywhere on today's map (the owner's "fixed clearings, 2 minutes" is for the NEW town, D77); shop items still
+  mention Santa when Santa is off; all new spoken lines need recording (Santa and mail-plane versions); a device clock
+  once set far ahead leaves ornaments only until that date (server ledger is the real cap).
+- **Cloud saves review (12-23):** fix round sent (six items). In shadow mode a child with developer tools can still give
+  themselves coins that a new device loads: accepted for the pilot because pilot accounts reset (D80).
+- **MySQL 8.4 error 1215, likely cause:** `class_staff.fk_class_staff_class` and `enrollments.fk_enr_user`: CASCADE on
+  the base column of a STORED generated column.
+- **Third flaky sighting:** a software-drawing `npm run verify` failed once on bakery ("3 more geometries"), passed alone.
+  Same family as the cocoa one: the leak check, not the games, is the suspect.
+- **K level (D85/D86) and the wider first-time sequence (D84)** need package numbers in the master plan (fresh numbers:
+  W-30..32 are taken). Research on phoneme clips: `22-phoneme-audio-sources.md` when the agent reports.
+- **Letter-sound recordings (D86):** the owner records on 12-24 following `23-phoneme-recording-plan.md` (four long
+  files with spoken item codes; raw files to `/run/media/superinodez/SSD1/snow-day/audio-inbox/`, never the repo). To
+  build when they arrive: a cutter (split on silence, map to codes in order, pick the best of three takes, match
+  loudness by ear-safe peak/RMS rules, 50 ms pads, 5-10 ms fades), and a review page that plays every clip with
+  OK / redo marks. Wrong clips get re-recorded with the same set-up.
 

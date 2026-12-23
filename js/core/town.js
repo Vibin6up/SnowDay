@@ -4119,7 +4119,10 @@
       o.obj.rotation.y = t * 1.6; o.obj.position.y = 1.25 + Math.sin(t * 2 + o.sec.pos[0]) * 0.14;
       if (s.live() && Math.hypot(p.x - o.sec.pos[0], p.z - o.sec.pos[1]) < (o.sec.radius || 1.5)) {
         o.found = true; burst(s, o.sec.pos[0], 1.2, o.sec.pos[1], 16); E.dispose(o.obj); o.obj = null;
-        if (!o.sec.repeat) { s.mem.found.ids.push(o.sec.id); remember(s.player); }
+        if (!o.sec.repeat) {
+          const isNew = SD.save.collectOnce(o.sec.id, o.sec.coins || 0);   // pays; false = already taken in another tab
+          remember(s.player); if (!isNew) return;
+        }
         try { o.sec.onFind && o.sec.onFind(kid, o.sec, s); } catch (err) { console.error(err); }
       }
     });
@@ -4605,12 +4608,12 @@
   };
   Town.addInteractive = function (it) { const i = interactives.findIndex((x) => x.id === it.id); if (i >= 0) interactives.splice(i, 1); interactives.push(it); return it; };
   const flakeFound = (kid, sec, s) => {
-    const total = SD.save.addCoins(1); SD.UI.setCoins(total, true); A.sfx.coin(); kid.react("cheer");
+    SD.UI.setCoins(s.player.coins, true); A.sfx.coin(); kid.react("cheer");
     const n = secrets.filter((x) => x.gold && s.mem.found.ids.includes(x.id)).length, all = secrets.filter((x) => x.gold).length;
     SD.UI.toast(n >= all ? "You found every golden snowflake today! " + fmtDeltaWords(1) + "!" : `A golden snowflake! ${fmtDeltaWords(1)} (${n} of ${all})`);
     A.say(n >= all ? `You found every golden snowflake today! Plus ${fmtSayAmount(1)}!` : `You found a golden snowflake! Plus ${fmtSayAmount(1)}!`);
   };
-  [["flake1", [-90.0, -24.0]], ["flake2", [86.0, 44.0]], ["flake3", [-38.0, 60.0]]].forEach(([id, pos]) => Town.addSecret({ id, pos, gold: true, onFind: flakeFound }));
+  [["flake1", [-90.0, -24.0]], ["flake2", [86.0, 44.0]], ["flake3", [-38.0, 60.0]]].forEach(([id, pos]) => Town.addSecret({ id, pos, gold: true, coins: 1, onFind: flakeFound }));
 
   // Town bell on the gazebo
   Town.addInteractive({
