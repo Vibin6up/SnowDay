@@ -28,13 +28,15 @@ def to(p, hash_, wait=READY, secs=20):
 def maps(p):
     """Every live Map with a key that is a report address (the page's own store of replies), and every plain object named like a child."""
     proto = p.cdp("Runtime.evaluate", {"expression": "Map.prototype"})["result"]["objectId"]
-    objs = p.cdp("Runtime.queryObjects", {"prototypeObjectId": proto})["objects"]["objectId"]
+    objs = p.cdp("Runtime.queryObjects", {"prototypeObjectId": proto, "objectGroup": "rv"})["objects"]["objectId"]
     r1 = p.cdp("Runtime.callFunctionOn", {"objectId": objs, "returnByValue": True, "functionDeclaration":
         "function(){var n=0,keys=[];for(var i=0;i<this.length;i++){try{this[i].forEach(function(v,k){if(typeof k==='string'&&k.indexOf('/reports/')>=0){n++;keys.push(k.slice(-60))}})}catch(e){}}return JSON.stringify({n:n,keys:keys.slice(0,4)})}"})
     proto = p.cdp("Runtime.evaluate", {"expression": "Object.prototype"})["result"]["objectId"]
-    objs = p.cdp("Runtime.queryObjects", {"prototypeObjectId": proto})["objects"]["objectId"]
+    objs = p.cdp("Runtime.queryObjects", {"prototypeObjectId": proto, "objectGroup": "rv"})["objects"]["objectId"]
     r2 = p.cdp("Runtime.callFunctionOn", {"objectId": objs, "returnByValue": True, "arguments": [{"value": NAMES}], "functionDeclaration":
         "function(names){var n=0;for(var i=0;i<this.length;i++){try{var o=this[i];if(o&&typeof o.name==='string'&&names.indexOf(o.name)>=0)n++}catch(e){}}return n}"})
+    # Review 2: let go of both lists, or they keep alive everything they list and the next count finds it again.
+    p.cdp("Runtime.releaseObjectGroup", {"objectGroup": "rv"})
     return json.loads(r1["result"]["value"]), r2["result"]["value"]
 
 
@@ -119,8 +121,8 @@ with Page(1366, 768) as p:
         if view == "class":
             p.shot("projector-class.png")
         if view in ("class", "skills"):
-            ids = sorted(set(re.findall(r"skills=([me]\d_\w+)", html)))
-            ok(not ids, f"projector, {view}: no link in the page carries a skill id that begins with its grade" + (f"  FOUND {len(ids)} such as {ids[:4]}" if ids else ""))
+            ids = sorted(set(re.findall(r"\b([me]\d_[a-z][a-z0-9_]+)\b", re.sub(r"<script[\s\S]*?</script>", "", html) + href)))
+            ok(not ids, f"projector, {view}: nothing in the page or its address is a skill id that begins with its grade" + (f"  FOUND {len(ids)} such as {ids[:4]}" if ids else ""))
         p.cdp("Emulation.setEmulatedMedia", {"media": "print"}); time.sleep(.3)
         seen = p.ev("document.body.innerText")
         ok(not [n for n in NAMES if n in seen] and not re.search(r"Level\s+(K|\d)\b|level\s+(K|\d)\b", seen), f"projector, {view}: the print form shows no name and no level")
