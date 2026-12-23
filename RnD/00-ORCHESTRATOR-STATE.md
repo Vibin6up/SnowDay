@@ -45,30 +45,50 @@ after owner-server (needs `legal/data-columns.csv` + `SCHEMA.md` rows first). 7.
 (F-12 and P-15 both touch `.github/workflows/ci.yml`: merge one, then merge `main` into the other).
 After those: dashboard tour (D90), P-13, P-10, F-19, teacher/owner pages for pending Google links, D94 approve-waiting UI.
 
-## Agents in flight (updated 12-23, after the second question round; 7 running)
+## Agents in flight (updated 12-23 ~10:00 UTC, after the fourth question round; 8 running)
+`main` = GitHub = `09e8c3f` + (pending, see below). Usage 84% all models / 85% Fable at 10:00 UTC (stop line 95%;
+resets 12-25 20:00 UTC). Wasted wake-ups since the fix: 3 (third: the clip-cutter builder reported while a child process
+was still exiting). GPU in use by all test browsers. Temp rule: `TMPDIR=/var/tmp/sd-<max 8 chars>`.
+
 | Agent | Branch | Doing | When it reports |
 |---|---|---|---|
-| G-01 payout builder `ab480a21e6a481801` | `worktree-agent-ab480a21e6a481801` | fix round 4 (studio pay, saved guard, sled/delivery, skating 4 s) | my ratio-table check + fresh clone, short Opus look at studio, merge, then P-13 |
-| P-11 sign-in screens `a172d254c3c0d7cd1` | `worktree-agent-a172d254c3c0d7cd1` | fix round (15 items) | review of the must-fix items by my own check, merge with accounts OFF; it takes `main`'s drawings after P-07 merges |
-| P-15 safety gate `a8144e7951b08c5ba` | `worktree-agent-a8144e7951b08c5ba` | fix round 2 (9 items) | I reproduce the 2037 two-run case, merge, then gate rows for P-09, owner server, Google link |
-| Google-link builder `ae71cae0b8b6706a2` | `worktree-agent-ae71cae0b8b6706a2` | fix round after the Fable review (10 items; review in `reviews/` to be written from the report in the transcript) | rerun reviewer scripts in `harness/phase2/D89-link/review1/`, merge after owner server |
-| P-16 owner PAGE `a72307d756fad6cc6` | `worktree-agent-a72307d756fad6cc6` | finishing against the real server (final names, D94 waiting list, gift switches, `test_teach.py` sliding-panel wait) | fresh-clone check, merge after owner server |
-| K level core set (L-37) `ac02ff907bae427d9` | its worktree branch | Opus build, pilot work (D97) | Opus content review (K-appropriate, one right answer), then merge after G-01 |
-| First-time tutorial (W-12 + D84) `acd3f8d889aa9912c` | its worktree branch | Opus build, pilot work (D97) | Opus review with a non-reader's eyes, add script tag / start-up lines at merge |
+| G-01 payout builder `ab480a21e6a481801` | `worktree-agent-ab480a21e6a481801` | fix round 4 (studio pay, saved guard, sled/delivery, skating 4 s) | my ratio-table check + fresh clone, short Opus look at studio, merge; then P-13 and P-10 (both touch `questions.js`) |
+| P-11 sign-in screens `a172d254c3c0d7cd1` | `worktree-agent-a172d254c3c0d7cd1` | fix round (15 items); told to take `main`'s drawings and check the release build | my check of the must-fix items, merge with accounts OFF |
+| P-15 safety gate `a8144e7951b08c5ba` | `worktree-agent-a8144e7951b08c5ba` | fix round 2 (9 items) | I reproduce the 2037 two-run case; merge; then gate/map/nightly rows for P-09, owner server, Google link (`remove-empty` must be in the deletion log) |
+| P-16 owner PAGE `a72307d756fad6cc6` | `worktree-agent-a72307d756fad6cc6` | finishing against the real server; D94 waiting list; gift switches; `test_teach.py` sliding-panel wait | fresh-clone check, merge, send owner 4 screenshots |
+| K level core set L-37 `ac02ff907bae427d9` | its worktree branch | Opus build (D97, D105, D106: computer voice for words, auto-speak, touch + Safari, practice weighted to missed sounds) | Opus content review; add script/style lines at merge; then teacher screens offer K + server setting |
+| First-time tutorial W-12 `acd3f8d889aa9912c` | its worktree branch | Opus build (D84, D97, D105) | Opus review with a non-reader's eyes; add start-up lines; class switch on server + teacher page |
+| Dashboard tour P-50 `a5ca4169fed5f1a4c` | its worktree branch | Opus build (D90); migration `0008_tour_seen.sql` | fresh-clone check, short review, merge, screenshots to owner |
+| F-19 account saves `ab276a578c1f0f8cf` | its worktree branch | Opus build of the game-side sync (depends on G-01 and P-11 branches) | **Fable security review**, then merge; only then may accounts be ON for real children |
 
-**Finished, waiting for MY fresh-clone check (two detached runs, logs `agent-tmp/orch-A.log` and `orch-B.log`):**
-P-07 picture pages (`worktree-agent-aaa3786ccc5d4585d`, dc5a559), P-16 owner SERVER (`worktree-agent-aaa30762138d64a95`),
-P-09 cloud saves round 2 (`worktree-agent-ab158743d5e416ec2`, 99bb70d), F-04 release pipeline
-(`worktree-agent-a5cccde2efd2fea24`, 313b5c7; adds no CI job itself: its job text is in `tools/release/ci-job.yml.txt`;
-`make_web.py` now needs PHP), letter-sound clip cutter (`worktree-agent-ada665bd0574f063e`, 2f80393).
-Merged today: F-12 fix round (`5d55cf3`). Follow-ups noted by builders: `gift` → "shovel" in `Pictures.php` and
-`INTERFACE.md` then drop the exception in `test_pictures.py`; the gifts package must change `student_gift_week_totals`
-(still refuses more than 3) and the class setting `studentGifts` default (D93 says on); `server/README.md` and cron
-must use `snowday-app-<version>` / `snowday-run.php` after F-04; the seven `legal/` pages still contain `<mark>` blanks;
-practice and real sites need separate app folders; P-09: a pet's typed name no longer syncs (D104: names from a list);
-day coin total column not widened (needs a migration); gate rows listed in the P-09 report.
-Next to launch when a slot frees: dashboard tour P-50 (after P-07 pages merge; also give it the tutorial's class switch
-and the K question-grade option in teacher screens), P-10 + F-19 (after P-09 merges), P-13 (after G-01), F-06 crash safety.
+**PENDING IN THE MAIN CHECKOUT (do this first after a compaction):** `main` has an UNCOMMITTED merge of the Google-link
+branch `worktree-agent-ae71cae0b8b6706a2` (fix round done: 10 items; `server/SCHEMA.md` conflict resolved to "27 tables";
+`server/words.json` checked). A background test run on that tree writes to `/var/tmp/sd-orch/` (`run1.out`, `run2.out`,
+`check.out`, `race1.out`, `race7.out`, `take.out`, `legal.out`). If server tests exit 0 twice, the race scripts show 0
+live sessions and the legal check exits 0: `git commit` the merge (message "Merge D89/D94 picture login for every child
+and Google link, security fix round"), secret scan, push. If not: `git merge --abort` and send the failure to the builder.
+Do NOT rsync `RnD/` into the repo or commit anything else until that merge is committed or aborted.
+Then: write `reviews/D89-link-security-review-1.md` from the reviewer's report (in the transcript), sync RnD, push.
+
+Merged today (all after my own fresh-clone checks): F-12 `5d55cf3`; P-07 picture pages + clip cutter `ffa486c`;
+F-04 release pipeline `711d495`; P-16 owner server `755f55d` (build-script conflict resolved: ship teach, legal, api;
+three school-only legal files stay out); P-09 cloud saves `09e8c3f` (flags conflict resolved; words list refreshed).
+Follow-ups noted by builders: `gift` → "shovel" in `Pictures.php` and `INTERFACE.md`, then drop the exception in
+`test_pictures.py`; the gifts package must change `student_gift_week_totals` (still refuses more than 3) and the class
+setting `studentGifts` default (D93 says on); `server/README.md` and cron must use `snowday-app-<version>` /
+`snowday-run.php` after F-04, and `tools/release/ci-job.yml.txt` holds the CI job text to add; the seven `legal/` pages
+still contain `<mark>` blanks; practice and real sites need separate app folders; day coin total column not widened
+(needs a migration); P-09 gate rows are listed in its report (in the transcript); pet names from a list (D104).
+Screens to build for the Google link (after merge): game "Add Google sign-in"; teacher page pending links with
+approve / refuse / undo and the "remove empty account and link" question; owner `remove-empty`. Call names are in the
+link builder's report (transcript) and `server/INTERFACE.md`.
+Next to launch when a slot frees: P-13 + P-10 (after G-01), teacher settings follow-up (K as a question grade, tutorial
+class switch, "tap to hear"), Google-link screens, F-06 crash safety, F-05 address move (D98: forward only on the owner's
+switch), a Safari/touch checklist for the owner's Apple test (D106), pet-name list (D104).
+Housekeeping open: 12 contradictions in `24-PLAN-HOUSEKEEPING-12-23.md` (several now answered by D97-D106: update
+plan text); pacing tables still use a 100 weekly bonus (D81 says 150); `/var/tmp` holds 14 GB of old stopped dev
+databases (disk, not memory; delete stale `snowday-dev-1000/<name>` folders at a quiet moment); the empty folder
+`t` at the top of SSD1 is mine and the safety check will not let me remove it (told the owner).
 
 ## Queued, start when a slot frees (in this order)
 1b. **Teacher AND parent dashboard guided tour (D90)**, Opus builder: start once the picture-login pages AND the owner page have merged
@@ -108,3 +128,9 @@ for all agents (switch file `~/.cache/snowday-tools/gpu-off` removed 12-23); kee
   (current default: after, so sign-in, saves and the safety gate come first).
 - Host facts known: PHP 8.3, MariaDB 12.3, SSH available (off), cron available (panel form), two empty databases,
   GitHub push protection on. Hermes (his bot on the GPU) is off; he turns it back on himself.
+
+
+## Update 12-23 ~11:00 UTC (after compaction)
+- **Google link merged and pushed: `main` = `412acd8`.** My merged-tree run: server tests 0, 0; check 0; undo race 0/150 and 0/150; legal 0; scan 0. Review write-up `reviews/D89-link-security-review-1.md`. Nothing uncommitted in the main checkout now.
+- **K level L-37 builder finished** (`ac02ff907bae427d9`, commit `4e3eef1`, branch `worktree-agent-ac02ff907bae427d9`; contains the payout branch, so it merges AFTER G-01). Needs: server + teacher screens accept "K" (store 0, widen 1-5 checks, ten skills in the catalogue, sync `player.practice`), class setting `questionVoice` auto/tap, approved clips in `assets/audio/phonemes/index.json` (mp3, new file name when replaced). Shapes thin (9). Opus content review launched; it writes `reviews/L-37-k-level-review-1.md`.
+- Usage 85% / 85% (stop 95%). Wasted wake-ups since the fix: 3. My check clones in `agent-tmp/orch-*` deleted.

@@ -129,7 +129,7 @@ final class School
             $site = $this->sites[$i % count($this->sites)];
             $c = curl_init("$site/api/v1$path");
             curl_setopt_array($c, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_POSTFIELDS => json_encode($body ?: new stdClass()),
-                CURLOPT_HTTPHEADER => ['Content-Type: application/json', "Origin: $site", "X-SD-CSRF: $who->csrf", 'Cookie: sd=' . $who->cookies['sd'], 'Expect:']]);
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json', "Origin: $site", "X-SD-CSRF: $who->csrf", 'Cookie: ' . implode('; ', array_map(fn ($k, $v) => "$k=$v", array_keys($who->cookies), $who->cookies)), 'Expect:']]);
             curl_multi_add_handle($multi, $c);
             $all[] = $c;
         }

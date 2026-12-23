@@ -22,7 +22,7 @@ $callers = ['a teacher' => $o->person('ok', 'teacher', ['approval' => 'approved'
     'a student' => $o->person('kid', 'student')];
 $stale = $o->signIn('seed-owner');
 $o->run('UPDATE sessions SET elevated_until = UTC_TIMESTAMP() WHERE token_hash = ?', [hash('sha256', $stale->cookies['sd'], true)]);
-$fill = ['{uid}' => $target['public_id'], '{code}' => '1', '{rule}' => '1', '{preset}' => '1'];
+$fill = ['{uid}' => $target['public_id'], '{code}' => '1', '{rule}' => '1', '{preset}' => '1', '{request}' => '1'];
 $routes = array_filter(Router::fromFolders(__DIR__ . '/../../src')->all(), fn ($r) => str_starts_with($r->pattern, '/owner/'));
 ok(count($routes) >= 19, count($routes) . ' calls under /owner/');
 $before = $o->auditText();

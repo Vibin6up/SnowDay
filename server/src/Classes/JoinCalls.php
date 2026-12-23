@@ -3,12 +3,47 @@ declare(strict_types=1);
 
 namespace SnowDay\Classes;
 
-use SnowDay\Auth\{Accounts, AuthError, Identity, Me, SignIn};
+use SnowDay\Auth\{Accounts, AuthError, Identity, Me, Roster, SignIn};
 use SnowDay\Core\{ApiError, Call, Response};
 
 /** What a player does about classes: enter a code (PLAT-33), and pick a grade once while there is no class (PLAT-32). */
 final class JoinCalls
 {
+    /**
+     * "Join Pine Room?" (D94): the name of a code's class before the first join, and nothing else about it. A code that does not work
+     * uses up one of the account's tries as in join(), and is counted for the network as in the call for the names.
+     */
+    public static function look(Call $call): Response
+    {
+        $limits = $call->app->limits;
+        $who = $limits->user($call->caller->userId);
+        $f = $call->fields();
+        $typed = $f->text('code', 40);
+        $child = self::yes($call, $f, 'i_am_student');
+        $f->done();
+        self::onlyPlayers($call, $child);
+        $limits->hit('join', $who);
+        try {
+            $classId = Roster::lookUp($call, $typed);
+        } catch (ApiError $e) {
+            if ($e->errorCode !== 'code_not_found') {
+                $limits->refund('join', $who);
+            }
+            throw $e;
+        }
+        $limits->refund('join', $who);
+        return Response::json(['class' => ['name' => $call->app->db->one('SELECT name FROM classes WHERE id = ?', [$classId])['name']]]);
+    }
+
+    /** A child who tapped "teacher" by mistake may turn back, as long as nobody approved the account. */
+    private static function onlyPlayers(Call $call, bool $turnsBack): void
+    {
+        $c = $call->caller;
+        if ($c->role !== 'student' && !($turnsBack && $c->approval === 'pending' && in_array($c->role, ['teacher', 'parent'], true))) {
+            throw ClassError::of('not_a_student');
+        }
+    }
+
     public static function join(Call $call): Response
     {
         $limits = $call->app->limits;
@@ -21,10 +56,7 @@ final class JoinCalls
         $f->done();
 
         $isStudent = $call->caller->role === 'student';
-        // A child who tapped "teacher" by mistake may turn back, as long as nobody approved the account.
-        if (!$isStudent && !($child && $call->caller->approval === 'pending' && in_array($call->caller->role, ['teacher', 'parent'], true))) {
-            throw ClassError::of('not_a_student');
-        }
+        self::onlyPlayers($call, $child);
 
         // Counted before looking, taken back when the code exists: only wrong codes use up tries, and they are counted for the
         // account, so a class of 30 behind one address cannot lock itself out.
