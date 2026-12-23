@@ -79,6 +79,7 @@ $special = [
     'enrollments' => ['class_id' => $class, 'status' => 'active'],
     'auto_approvals' => ['rule_id' => 1],
     'gift_recipients' => ['gift_id' => MARK + 6, 'taken_back' => 0],
+    'parent_agreements' => ['parent_no' => $teacher, 'child_no' => $child, 'withdrawn_at' => null, 'keep_until' => null],
     'answer_details' => 'its answer',
     'audit_log' => ['target_type' => 'user', 'target_id' => $child, 'actor_id' => $child, 'action' => 'settings.child'],
     'data_requests' => ['kind' => 'export', 'target_type' => 'user', 'target_id' => $child],
@@ -202,6 +203,8 @@ $left = ChildData::leftovers($d->pdo, $child, [$public, $name], true);
 same([], $left, 'searched every column of every table for the number, the id and the name: nothing');
 // What may stay, exactly.
 same(1, (int) $d->value("SELECT COUNT(*) FROM audit_log WHERE target_id = $child OR actor_id = $child"), 'one line in the record: "student.deleted" with the number');
+same([1, (new DateTimeImmutable('+2 years', new DateTimeZone('UTC')))->format('Y-m-d')], [(int) $d->value("SELECT COUNT(*) FROM parent_agreements WHERE child_no = $child"), $d->value("SELECT keep_until FROM parent_agreements WHERE child_no = $child")],
+    'and the proof that a parent agreed: numbers only, with the day it goes');
 $note = $d->db->all('SELECT action, details FROM audit_log WHERE target_id = ?', [$child])[0];
 same(['student.deleted', '{"why":"request"}'], [$note['action'], str_replace(' ', '', $note['details'])], 'and it says nothing more');
 same([4, 0], [(int) $d->value("SELECT COUNT(*) FROM data_requests WHERE target_id = $child"), (int) $d->value("SELECT COUNT(*) FROM data_requests WHERE target_id = $child AND target_note IS NOT NULL")], 'the notes of the requests (an old one, two exports, this one) have the number and no words');

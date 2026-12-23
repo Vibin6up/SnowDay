@@ -93,7 +93,7 @@ The first only counts. Twice does no harm. **"STOPPED ... with a wrong clock eve
 computer and its database do not agree. Nothing is lost, however often it happens. Type `date`. Is the date right (the job was off for some days, or a backup was put back)? Then once:
 `php ~/snowday-app/bin/nightly.php --accept-clock-jump`. Is it wrong? Tell the host, and do not use that option.
 
-**Once a week download two files** to a private place: the newest one of `~/snowday-private/backups/`, and `~/snowday-private/deletions.log`. The second is the list of whom you deleted: without it a backup brings
+**Once a week download two files** to a private place: the newest one of `~/snowday-private/backups/`, and `~/snowday-private/deletions.log`. The second is the list of whom you deleted, and which parents took their agreement back: without it a backup brings
 deleted children back. (The key is in your password manager.)
 
 ## A parent or the school asks for a child's data
@@ -170,6 +170,10 @@ names it in its first line. Until it says `RESTORED` no backup is made, the nigh
 
 **Into the practice site:** use `~/practice-app/bin/restore.sh`, as in step 6 of "First time setup". An encrypted backup needs the key of the site it comes from: `BACKUP_KEY=~/snowday-private/backup.key` in front of the command, with ` --yes` too. It also reads the `deletions.log` that lies one
 folder above the backup file, so leave the file where it is. **Whenever you copy backups somewhere else, copy `deletions.log` with them.**
+
+## A class of the wrong kind
+A class is a **school class** or a **family class** (a parent's, at home) from the day it is made. If somebody was approved with the wrong role, put the role right **before their first class**: afterwards the role cannot be changed until they have archived and deleted their classes, with
+everything those collected. `php ~/snowday-app/bin/class_kinds.php` lists classes worth a look; with `--school=<id> --yes` a class becomes a school class. Never put a parent's address into the config as `owner_email`: the children of their family class would have to wait.
 
 ## Go or no-go for January 4
 **A "no" on any line marked ● means guest play that day** (`accounts_mode off`). Tested on December 23 on the build computer unless it says otherwise.
