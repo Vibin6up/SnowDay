@@ -1,0 +1,5 @@
+{"players":[
+ {"id":"old1","name":"Ada","grade":2,"coins":37,"look":{"type":"girl","skin":3,"hair":1,"hairStyle":"buns","jacket":5,"pants":0,"boots":2},
+  "stats":{"plays":{"sled":4,"cocoa":1},"best":{"sled":12},"skills":{"m2_add100":[5,8]}},"created":1733000000000},
+ {"id":"old2","name":"Ben","coins":0}],
+ "settings":{"skills":{},"qCount":3,"speechRate":1,"readAloud":true,"sound":true}}

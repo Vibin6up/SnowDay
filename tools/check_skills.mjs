@@ -1,39 +1,28 @@
-// Self-check for skill files (cards C2 math, C3 ELA). Node, no dependencies.
-// Usage: node tools/check_skills.mjs js/skills/math.js [more skill files] [--n 300]
-// Loads util.js, visuals.js and the real questions.js in a vm with a tiny fake DOM, then the skill files, and calls every
-// real skill's make(g) N times (default 300) for each grade it covers. Errors fail (exit 1); warnings are listed but pass.
+// Self-check for the question generators in js/skills/. Node, no dependencies.
+// Usage: node tools/check_skills.mjs [skill files, default js/skills/math.js js/skills/ela.js] [--n 300] [--seed 1]
+// Loads the real game scripts (tests/lib/game.mjs) and calls make(g) N times for every grade each skill covers.
+// Errors fail (exit 1); warnings are listed but pass. The random numbers are seeded, so the same code gives the same result;
+// try other seeds (--seed 2) to look further.
 // --sample K prints K example questions per skill instead (title | answers, * = correct | explain).
 // Output is capped at about 60 lines (sample mode: 150).
-import fs from "node:fs";
 import path from "node:path";
-import vm from "node:vm";
-import { fileURLToPath } from "node:url";
+import { loadGame, pageScripts, ROOT } from "../tests/lib/game.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
-let N = 300, SAMPLE = 0; const files = [];
-for (let i = 0; i < args.length; i++) { if (args[i] === "--n") N = +args[++i]; else if (args[i] === "--sample") SAMPLE = +args[++i] || 1; else files.push(args[i]); }
-if (!files.length) { console.log("usage: node tools/check_skills.mjs js/skills/math.js [--n 300]"); process.exit(2); }
+let N = 300, SAMPLE = 0, SEED = 1, files = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === "--n") N = +args[++i];
+  else if (args[i] === "--seed") SEED = +args[++i];
+  else if (args[i] === "--sample") SAMPLE = +args[++i] || 1;
+  else files.push(path.relative(ROOT, path.resolve(args[i])).split(path.sep).join("/"));
+}
+const isSkillFile = (f) => f.startsWith("js/skills/");
+if (!files.length) files = pageScripts().filter(isSkillFile);
 
-/* ---------- fake browser ---------- */
-const el = () => ({ classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, style: {}, dataset: {}, onclick: null, hidden: false,
-  innerHTML: "", textContent: "", querySelector: () => null, querySelectorAll: () => [], appendChild() {}, setAttribute() {}, addEventListener() {} });
-const document = {
-  getElementById: () => el(),
-  createElement: () => { let h = ""; return { set innerHTML(v) { h = String(v); }, get innerHTML() { return h; },
-    get textContent() { return h.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"); } }; },
-  addEventListener() {}, querySelector: () => null, body: el()
-};
-const ctx = { console, performance, document, setTimeout, clearTimeout, localStorage: { getItem: () => null, setItem() {} } };
-ctx.window = ctx; vm.createContext(ctx);
-const load = (f) => vm.runInContext(fs.readFileSync(path.resolve(root, f), "utf8"), ctx, { filename: f });
-load("js/core/util.js");
-ctx.SD.A = { say() {}, unlock() {}, hush() {}, sfx: { right() {}, wrong() {}, tap() {} } };
-load("js/core/visuals.js");
-load("js/core/questions.js");
-files.forEach((f) => load(f));
-const Q = ctx.SD.Q;
+const { SD } = loadGame({ seed: SEED, files: pageScripts().filter((f) => !isSkillFile(f)).concat(files) });
+const Q = SD.Q;
 const skills = Q.realSkills();
+if (!skills.length) { console.log("check_skills: no skills found in " + files.join(", ")); process.exit(1); }
 if (SAMPLE) {
   let n = 0;
   for (const s of skills) for (let k = 0; k < SAMPLE; k++) {
@@ -50,13 +39,34 @@ const BAD = /\b(NaN|undefined|null|Infinity)\b|\[object/;
 const NUMERIC = /^[\d,]*\.?\d+$/;
 const tagBalanced = (h) => { const s = String(h); return (s.match(/</g) || []).length === (s.match(/>/g) || []).length && (s.match(/<svg\b/g) || []).length === (s.match(/<\/svg>/g) || []).length; };
 
+// The explanation must contain the answer marked right: that catches a key on the wrong choice.
+// These explain the rule instead of repeating the answer, so they are left out:
+const NO_ANSWER_IN_EXPLAIN = new Set([
+  "m1_time",          // answer "7:00", explanation "It is 7 o'clock"
+  "e1_punctuation",   // answer "?", explanation "ends with a question mark"
+  "e4_commas",        // answers are whole sentences; the explanation gives the comma rule
+  "e5_tense"          // explains the time words, not the verb
+]);
+const bare = (s) => String(s).replace(/<[^>]*>/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+  .replace(/(\d),(?=\d{3})/g, "$1").replace(/[“”"’'‘]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+/** Is the answer in the explanation as a whole word or number ("7" is not in "17" or "7.5")? */
+function names(explain, answer) {
+  const e = bare(explain), a = bare(answer);
+  for (let i = e.indexOf(a); a && i >= 0; i = e.indexOf(a, i + 1)) {
+    const before = e.slice(0, i), after = e.slice(i + a.length);
+    if (!(/^[a-z0-9]/.test(a) && /([a-z0-9]|\d[.\/])$/.test(before)) && !(/[a-z0-9]$/.test(a) && /^([a-z0-9]|[.\/]\d)/.test(after))) return true;
+  }
+  return false;
+}
+
 let errTotal = 0, warnTotal = 0; const perGrade = {}; const report = [];
 for (const s of skills) {
   const errs = new Map(), warns = new Map();
   const err = (k, ex) => { if (!errs.has(k)) errs.set(k, { n: 0, ex }); errs.get(k).n++; };
   const warn = (k, ex) => { if (!warns.has(k)) warns.set(k, { n: 0, ex }); warns.get(k).n++; };
   if (!/^[me]\d_[a-z0-9]+$/i.test(s.id)) err("id format", s.id);
-  if (!/^IN [1-5]\.(NS|CA|G|M|DA|RF|RC|W)$/.test(s.standard || "")) err("standard code", s.standard);
+  if (!s.standard) warn("no standard code", s.name);   // a few skills have none in the state's list
+  else if (!/^IN [1-5]\.(NS|CA|G|M|DA|RF|RC|W)(\.\d+(\.?[a-z])?)?$/.test(s.standard)) err("standard code", s.standard);
   if (!s.name || !s.group) err("name/group missing", s.id);
   s.grades.forEach((g) => (perGrade[g] = (perGrade[g] || 0) + 1));
   for (const g of s.grades) for (let i = 0; i < N; i++) {
@@ -71,6 +81,8 @@ for (const s of skills) {
     else if (g <= 2 && A.length > 3) warn("grade 1-2 with 4 choices", q.title);
     else if (g >= 3 && A.length < 3) warn("grade 3-5 with 2 choices", q.title);
     if (A.filter((a) => a && a.correct).length !== 1) err("correct count", q.title + " " + A.map((a) => a && a.text).join("|"));
+    const key = A.find((a) => a && a.correct);
+    if (key && !NO_ANSWER_IN_EXPLAIN.has(s.id) && !names(q.explain, key.text) && !names(q.explainSay || "", key.text)) err("the answer marked right is not in the explanation", `${q.title} [${key.text}] ${q.explain}`);
     const texts = A.map((a) => String(a && a.text));
     if (new Set(texts).size !== texts.length) err("duplicate texts", q.title + " " + texts.join("|"));
     if (A.some((a) => !a || a.text == null || String(a.text).trim() === "")) err("empty answer text", q.title);
