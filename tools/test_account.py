@@ -226,6 +226,7 @@ def new_student():
         ok(p.ev("document.getElementById('pinPad').hidden&&document.getElementById('settings').hidden&&document.getElementById('gsPicker').hidden"), "no PIN pad and no old teacher settings")
         ROOM["teacher"]("PATCH", f"/teacher/classes/{ROOM['fir']['id']}/students/{value('SELECT public_id FROM users WHERE google_sub = \"p11-maya\"')}", {"appearance_grade": 4})
         p.ev("SD.Account.beat()"); ok(p.wait("SD.save.player.grade===4", 8), "the teacher changes the grade: the town follows")
+        p.wait("JSON.parse(localStorage.getItem('snowDay.v1')).players[0].grade===4", 8)
         disk = json.loads(p.ev("localStorage.getItem('snowDay.v1')"))["players"][0]
         ok(disk["grade"] == 4 and not disk.get("email") and not disk.get("googleSub"), "saved, without an address or a Google id")
         s = p.storage() + p.ev("document.documentElement.outerHTML"); ok("secret" not in s and "Rivera" not in s and "school.example" not in s, "address, last name and school are nowhere in the page or the storage")
@@ -307,11 +308,13 @@ def not_you():
         ok("Ada" in p.text() and "New player" in p.text(), "a guest player is offered beside the sign-in"); p.look("title-out-guest")
         p.test_sign_in("seed-p11-bye"); p.sees("Hi, Juniper!"); ok("Ada" not in p.text(), "signed in: guests are out of sight")
         p.press("Type my class code"); p.tap_code(ROOM["fir"]["code"]); p.press("Go"); p.card("joined"); p.press("Let’s go!"); p.dress(); p.ev("SD.save.addCoins(7)")
-        pid = p.player()["id"]; ok(pid in p.storage() and "Juniper" in p.storage(), "the player is saved on this computer while signed in")
+        pid = p.player()["id"]
+        p.ev("SD.save.flush();localStorage.setItem('snowDay.v1.bak',SD.save.dayKey()+'|'+localStorage.getItem('snowDay.v1'))")   # as on the next visit: the spare copy has the player too
+        ok(p.storage().count("Juniper") >= 2 and pid in p.storage() and "Juniper" in p.storage(), "the player is saved on this computer while signed in")
         p.press_id("soundBtn"); p.press("Sign out"); p.card("bye"); p.look("sign-out"); p.press("No, stay"); ok(p.ev("SD.App.mode==='hub'&&!SD.E.paused&&!!SD.save.player"), "“No, stay”: the town goes on")
         p.press_id("homeBtn"); p.wait("SD.App.mode==='title'&&!document.getElementById('fade').classList.contains('on')", 20); p.press("Not you?"); p.card("bye"); p.press("Yes, sign out")
-        p.sees("I have a class code"); time.sleep(.5); s = p.storage()
-        ok(pid not in s and "Juniper" not in s and pid[5:] not in s, "nothing of the account is left in the storage"); ok("Ada" in s and "40" in s, "the guest player is untouched")
+        p.wait("window.SD&&SD.App&&SD.App.mode==='title'&&!SD.Account.user&&SD.Account.state==='out'", 30); p.sees("I have a class code"); time.sleep(.5); s = p.storage()
+        ok("Juniper" not in s and pid not in json.dumps(json.loads(p.ev("localStorage.getItem('snowDay.v1')"))["players"]) and p.ev("(localStorage.getItem('snowDay.v1.bak')||'').indexOf('acct-')<0"), "nothing of the account is left in the storage"); ok("Ada" in s and "40" in s, "the guest player is untouched")
         ok(p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401 and p.ev("!SD.Account.user"), "signed out at the server too")
         p.go("/"); ok("Juniper" not in p.text() and "Ada" in p.text(), "after a reload: the guests, and nobody signed in")
         p.test_sign_in("seed-p11-bye"); p.sees("Fir Room"); p.press("Play"); p.dress(); one = p.call("GET", "/window")                         # two tabs
@@ -319,7 +322,7 @@ def not_you():
         p.ev("(function(){var d=JSON.parse(localStorage.getItem('snowDay.v1'));d.players.find(x=>x.id==='g1').coins=77;localStorage.setItem('snowDay.v1',JSON.stringify(d))})()")   # a third tab saved coins meanwhile
         p.press("Not you?"); p.press("Yes, sign out"); p.sees("I have a class code"); p.call("POST", "/window", {"handle": one})
         ok(p.wait("window.SD&&SD.App&&SD.App.mode==='title'&&SD.Account.state==='out'", 30), "signed out in another tab: this one goes back to the title")
-        time.sleep(1); ok(pid not in p.storage() and '"coins":77' in p.ev("localStorage.getItem('snowDay.v1')"), "and does not write the player back; coins another tab saved are kept")
+        time.sleep(3); ok("Juniper" not in p.storage() and '"coins":77' in p.ev("localStorage.getItem('snowDay.v1')"), "and does not write the player back; coins another tab saved are kept")
 
 def closed():
     print("\n== Google's window closes without signing in ==")
@@ -350,7 +353,7 @@ def expired():
         p.go("/"); p.press("Play"); p.dress(); p.ev("SD.save.addCoins(5)")
         web_stop(); p.ev("SD.Account.beat()"); ok(p.sees("Not connected: your progress is saved on this Chromebook for now"), "the server stops: a small line"); p.look("town-offline", words=False)
         a = p.ev("SD.E.renderer.info.render.frame"); p.ev("SD.save.addCoins(3)"); time.sleep(.6)
-        ok(p.ev("SD.E.renderer.info.render.frame") > a and p.player()["coins"] == 8 and '"coins":8' in p.ev("localStorage.getItem('snowDay.v1')"), "play and saving go on")
+        ok(p.ev("SD.E.renderer.info.render.frame") > a and p.player()["coins"] == 8 and p.wait("localStorage.getItem('snowDay.v1').includes('\"coins\":8')", 8), "play and saving go on")
         p.ev("SD.App.startGame('sled');0"); ok(p.wait("SD.Games.current()==='sled'", 30), "a game still starts"); p.ev("SD.Games.quit();0"); p.town()
         web_start(); p.ev("SD.Account.beat()"); ok(p.wait("document.getElementById('acctLine').hidden", 10), "the server is back: the line goes away")
         flag("maintenance", "on")

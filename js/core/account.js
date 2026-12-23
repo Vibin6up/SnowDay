@@ -109,14 +109,6 @@
      Until the account save package takes over, a signed-in player is an ordinary saved player with the id "acct-<account>". */
   const FITS = ["name", "grade", "subject", "lockedByTeacher", "access"];
   const ACCESS = ["blind", "voice", "dyslexia", "largePrint", "highContrast", "colorblind", "switchScan", "untimed", "sensoryCalm", "captions"];
-  /** Change the save as it is on disk now, not as this tab remembers it: another tab may have newer coins. */
-  function patch(fn) {
-    try {
-      const d = JSON.parse(localStorage.getItem("snowDay.v1"));
-      if (d && Array.isArray(d.players) && !d.w) { fn(d); localStorage.setItem("snowDay.v1", JSON.stringify(d)); return; }
-    } catch (e) { /* no save yet, or no room */ }
-    SD.save.persist();                                 // a save with "w" merges the tabs by itself
-  }
   const looksLike = () => (A.config && A.config.settings && A.config.settings.appearance_grade) || null;
   /** Has the grade for the character's size been settled, by the class or by the child's one pick? */
   A.hasGrade = () => !!looksLike();
@@ -136,7 +128,7 @@
       p.access = SD.save.normAccess(Object.assign({}, p.access, acc));
     }
     if (state() === was) return;
-    patch((d) => { const q = d.players.find((x) => x.id === p.id); if (q) FITS.forEach((k) => { q[k] = p[k]; }); });
+    SD.save.persist();                                 // save.js adds this to what other tabs have saved
     if (!A.playing()) return;
     if (SD.Access) SD.Access.apply(p);
     SD.UI.setPlayerChip(p); SD.UI.setCoins(p.coins);
@@ -145,19 +137,40 @@
   /** First time on this computer: make the profile. */
   A.makePlayer = function (look, grade) {
     const p = SD.save.normPlayer({ id: TAG + A.user.id, name: A.user.name, look, grade: looksLike() || grade, subject: "both", lockedByTeacher: true });
-    SD.save.players.push(p); SD.save.persist(); A.fit();
+    SD.save.players.push(p); SD.save.persist(true); A.fit();
     return p;
   };
+  /**
+   * save.js keeps the newest changes beside the players, and a spare copy of the day. An account whose player was taken off
+   * must not stay readable there. Runs before the save is loaded and after signing out; guests are not touched.
+   */
+  function scrub() {
+    const KEY = "snowDay.v1", BAK = "snowDay.v1.bak";
+    try {
+      const raw = localStorage.getItem(KEY); if (!raw || !(raw + (localStorage.getItem(BAK) || "")).includes(TAG)) return;
+      const save = JSON.parse(raw); if (!Array.isArray(save.players) || (save.w && save.w.f !== 1)) return;
+      const here = new Set(save.players.map((p) => p.id)), gone = (id) => String(id).startsWith(TAG) && !here.has(id);
+      const alerts = (s) => { if (s && Array.isArray(s.teacherAlerts)) s.teacherAlerts = s.teacherAlerts.filter((a) => !gone(a.playerId)); };
+      const clean = (d) => {
+        d.players = d.players.filter((p) => !gone(p.id)); alerts(d.settings);
+        (d.d || []).forEach((e) => {                   // {c: {p: {player: [before, after]}, s: [before, after]}}. "after" null = taken off: other tabs still need that
+          Object.keys(e.c.p || {}).forEach((id) => { if (gone(id) && e.c.p[id][1] !== null) delete e.c.p[id]; });
+          (e.c.s || []).forEach(alerts);
+        });
+        return JSON.stringify(d);
+      };
+      const text = clean(save); if (text !== raw) localStorage.setItem(KEY, text);
+      const bak = localStorage.getItem(BAK), i = bak ? bak.indexOf("|") : -1;
+      if (i > 0 && bak.includes(TAG)) localStorage.setItem(BAK, bak.slice(0, i + 1) + clean(JSON.parse(bak.slice(i + 1))));
+    } catch (e) { /* a save that cannot be read is for save.js to handle */ }
+  }
   /** Take everything about one account off this computer. */
   function wipe(id) {
     const S = SD.save, pid = TAG + id;
     if (S.player && S.player.id === pid) S.player = null;
-    if (typeof S.forgetPlayer === "function") S.forgetPlayer(pid);   // the save package may know more copies than we do
-    const clean = (d) => {
-      d.players = d.players.filter((p) => p.id !== pid);
-      if (d.settings && Array.isArray(d.settings.teacherAlerts)) d.settings.teacherAlerts = d.settings.teacherAlerts.filter((a) => a.playerId !== pid);
-    };
-    clean(S); patch(clean);
+    S.players = S.players.filter((p) => p.id !== pid);
+    S.settings.teacherAlerts = (S.settings.teacherAlerts || []).filter((a) => a.playerId !== pid);
+    S.persist(true); scrub();
     try {
       const all = JSON.parse(localStorage.getItem("snowDay.town.v1") || "{}");   // town.js: finds and visited places
       if (all[pid]) { delete all[pid]; localStorage.setItem("snowDay.town.v1", JSON.stringify(all)); }
@@ -248,11 +261,13 @@
     const id = A.user && A.user.id;
     mark({ id: undefined, adult: undefined, wait: undefined, out: true });
     if (id) wipe(id);
-    try { await call("POST", "/auth/logout", {}); mark({ out: undefined }); }
-    catch (e) { if (e.code === "not_signed_in") mark({ out: undefined }); }
+    let told = true;
+    try { await call("POST", "/auth/logout", {}); } catch (e) { told = e.code === "not_signed_in"; }
+    if (told) mark({ out: undefined });
     try { window.google.accounts.id.disableAutoSelect(); } catch (e) { /* Google's script is not there */ }
     csrf = etag = ""; A.user = A.klass = A.config = A.notice = null; A.expired = A.waiting = false; A.connected = true;
     A.state = A.boot ? "out" : "off";
+    if (told) { location.reload(); return new Promise(() => {}); }   // nothing of this player stays in the memory of the page
     changed();
   };
 
@@ -276,6 +291,7 @@
     changed();
   };
 
+  scrub();
   SD.Account = A;
   A.ready = start();
 })(window.SD);
