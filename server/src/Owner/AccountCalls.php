@@ -182,6 +182,11 @@ final class AccountCalls
             if (($set['approval'] ?? '') === 'approved' && ($set['status'] ?? $user['status']) !== 'active') {
                 throw OwnerError::of('account_paused');
             }
+            // A teacher's class is a school class and a parent's a family class (D115). Whoever has one stays what they are: also an archived
+            // one, whose children can come back, and an empty one, whose code is known. ClassCalls::create() holds this row too.
+            if ($newRole && $user['role'] !== 'student' && $db->one("SELECT id FROM classes WHERE owner_user_id = ? AND status <> 'deleted' LIMIT 1", [$id]) !== null) {
+                throw OwnerError::of('role_needs_no_classes');
+            }
             if ($newRole) {
                 $set['role_source'] = 'owner';
             }

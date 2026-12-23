@@ -74,6 +74,7 @@ Rows and bytes are per student and school year unless said.
 | Table | What it holds | Key | When its parent goes |
 |---|---|---|---|
 | `classes` | Name, grade, `room_number` (D24), join code, limits, lots and people-present caps (D15, MP-31), time zone, school year, `keep_next_year` (D34), status | `id`; unique `public_id`, `join_code` | **owner cannot be deleted while the class exists** |
+| `family_classes` (`0011_family_classes.sql`) | A row = a family class, made by a parent (D115). No row = a school class. Written once, when the class is made; the owner's role later says nothing about it | `class_id` | class deleted → row deleted |
 | `class_staff` | Which adults belong to a class and as what. The API's `Guard` reads it on every teacher call. `owner_class` makes two owners impossible | (`class_id`, `user_id`); unique `owner_class` | class or user deleted → row deleted |
 | `class_invites` | Co-teacher invitations, by fingerprint | `id`; unique `token_hash` | class or inviter deleted → row deleted |
 | `enrollments` | Which class a student is in, was in, or has asked to join. One row per class and student for ever; rejoining revives it | (`class_id`, `user_id`); unique `live_user` | class or user deleted → row deleted |

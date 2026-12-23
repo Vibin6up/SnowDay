@@ -28,13 +28,22 @@ final class Enrollments
     }
 
     /**
-     * Is this child in a school class now, and $classId a family class, one whose owner's role is "parent"? Then the child stays where they
-     * are (D115): a parent's code must not take a child away from their teacher. The other way round is an ordinary move.
+     * A class that a parent made. Written down when the class is made (family_classes) and never asked from the owner's role, so that no
+     * change of an account can turn the children of a school class into those of a family, or the reverse.
+     */
+    public static function isFamily(Db $db, int $classId): bool
+    {
+        return $db->one('SELECT class_id FROM family_classes WHERE class_id = ?', [$classId]) !== null;
+    }
+
+    /**
+     * Is this child in a school class now, and $classId a family class? Then the child stays where they are (D115): a parent's code must
+     * not take a child away from their teacher. The other way round is an ordinary move.
      */
     public static function staysInSchool(Db $db, int $classId, int $userId): bool
     {
-        return $db->one("SELECT e.user_id FROM enrollments e JOIN classes c ON c.id = e.class_id JOIN users o ON o.id = c.owner_user_id
-            WHERE e.live_user = ? AND o.role <> 'parent' AND EXISTS (SELECT 1 FROM classes f JOIN users p ON p.id = f.owner_user_id WHERE f.id = ? AND p.role = 'parent')", [$userId, $classId]) !== null;
+        $now = self::isFamily($db, $classId) ? self::current($db, $userId) : null;
+        return $now !== null && !self::isFamily($db, (int) $now['id']);
     }
 
     /** The owner's limit for every class: "max_class_size" in the private config, 60 when it is not set (PLAT-33). */

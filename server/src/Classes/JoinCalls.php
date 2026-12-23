@@ -103,6 +103,9 @@ final class JoinCalls
         $classId = (int) $class['id'];
         $user = Work::lockUser($db, $call->caller->userId);
         $me = (int) $user['id'];
+        if ($user['status'] === 'deleted') {
+            throw ApiError::of('not_found');                // closed while we waited for the lock
+        }
         // The codes of a teacher who is paused or no longer approved let nobody in, and do not say why.
         $teacher = $db->one('SELECT role, approval, status FROM users WHERE id = ?', [$class['owner_user_id']]);
         if ($teacher['status'] !== 'active' || ($teacher['approval'] !== 'approved' && $teacher['role'] !== 'owner')) {

@@ -134,6 +134,10 @@ final class GoogleLinkTeacher
                 GoogleLink::audit($call, 'google_link.refused', (int) $classId, $childId);
                 return null;
             }
+            // Asked in a school class, and the child is in a family class by now: also not with the site owner's yes.
+            if (Enrollments::isFamily($db, (int) $classId)) {
+                throw GoogleLinkError::of('family_class');
+            }
             if ($user['google_sub'] !== null) {
                 throw GoogleLinkError::of('has_google');
             }

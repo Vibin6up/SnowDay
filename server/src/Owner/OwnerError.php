@@ -17,6 +17,7 @@ final class OwnerError
         'account_paused' => [409, 'This account is paused. Lift the pause first, then approve it.'],
         'is_owner' => [403, 'The owner\'s account cannot be changed here.'],
         'has_classes' => [409, 'This account still has classes. Hand them over or delete them first.'],
+        'role_needs_no_classes' => [409, 'This account still has a class. A class stays a school class or a family class for good, because of the children in it. They must delete their classes first, archived ones too. Then you can change the role.'],
         'in_class' => [409, 'This player is in a class, or has asked to join one. The teacher must take them out first.'],
         'picture_account' => [409, 'This is a picture-password account. It can only be a student.'],
         'account_exists' => [409, 'Somebody has already signed in with this address. Find the account and change it there.'],

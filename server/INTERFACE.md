@@ -336,9 +336,15 @@ Send what was typed; capitals, spaces and the dash do not matter. The signs are 
 Joining gives the child the class's grades. The child is never told one, and `PATCH /me` is closed from then on, also after leaving. A teacher's `appearance_grade` for one
 child holds until that child comes in by code again (D60).
 
-**Family classes** (D115). A class whose owner's role is `parent` now is a family class; every other one is a school class. A child who is in a school class cannot go into a family class: not with the code (`403 family_code`), not by
-`/admit` of an older request, nor by `/move` (`409 in_school_class`, in words for the grown-up). The school class stays as it is. `Enrollments::enter()` refuses it too, so a new way in cannot forget it. The other way is an ordinary move:
-a child of a family class who enters a school class's code is asked `confirm_move` and goes. A child in no class may join a family class.
+**Family classes** (D115). A class that a parent makes is a family class, every other one is a school class, **for good**: it is written down when the class is made (`family_classes`) and does not follow the owner's role.
+So `PATCH /owner/users/{uid}` changes nobody from teacher to parent or back while they have a class, archived ones too (`409 role_needs_no_classes`).
+- A child who is in a school class cannot go into a family class: not with the code (`403 family_code`), not by `/admit` of an older request, nor by `/move` (`409 in_school_class`, in words for the grown-up). The school class stays as it is. `Enrollments::enter()`
+  refuses it too, so a new way in cannot forget it. Nothing about the try is stored but one line a day in the record of changes (numbers and time), which the parent sees as a count in `turned_away.in_school_class`: how many, never who.
+  `POST /me/class/look` still tells the child the family class's name, as for every code (D94).
+- The other way is an ordinary move: a child of a family class who enters a school class's code is asked `confirm_move` and goes. A child in no class may join a family class. **For teachers:** that is also a child you took out, or whose
+  class you archived. Restoring the class does not bring back who joined another one meanwhile.
+- No Google account can be added to a child in a family class (`403 family_class`), whoever asks and whoever says yes: a school's Google account must not end up with a player at home.
+- What makes an account a parent's is the owner's eye alone: somebody approved as a teacher has school classes.
 
 ### Asking first (D94)
 Before a child's first join: `POST /me/class/look` with the code, ask "Join {class.name}?", and on yes send the same code to `POST /me/class/join`. The reply is the class's name and nothing else: no teacher's name (the game shows

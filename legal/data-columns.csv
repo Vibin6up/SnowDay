@@ -496,3 +496,5 @@ sync_days,coins,E4,P-09
 sync_days,santa,E4,P-09
 sync_days,flags,E4,P-09
 sync_days,dropped,E4,P-09
+family_classes,class_id,C1,D115
+family_classes,made_at,C1,D115

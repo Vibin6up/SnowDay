@@ -75,6 +75,7 @@ final class ClassCalls
             $db->run("INSERT INTO class_settings (class_id, appearance_grade, q_grade_math, q_grade_ela, game_json, updated_by, updated_at)
                 VALUES (?, ?, ?, ?, '{}', ?, ?)", [$id, $in['grade'], $in['grade'], $in['grade'], $me, $now]);
             $pictures === null || self::setPictures($db, $id, $pictures);
+            $teacher['role'] === 'parent' && $db->run('INSERT INTO family_classes (class_id, made_at) VALUES (?, ?)', [$id, $now]);
             Work::audit($call, 'class.created', $id, 'class', $id);
             return $id;
         });
