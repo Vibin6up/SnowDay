@@ -125,7 +125,7 @@ same(['400 bad_request', '400 bad_request', '400 bad_request', '400 bad_request'
     $said($maya->call('POST', '/sync', $batch($maya, [], ['client_time' => -5]))),
 ], 'JSON 40 levels deep, bytes that are not UTF-8, a list, half a body, an object where the account belongs, a time below zero');
 $evil = ["'); DROP TABLE answer_events; --", '<script>alert(1)</script>', "line one\nline\ttwo\x07", 'snow ⛄ and 😀 a pile of them', str_repeat('ж', 400)];
-$events = array_map(fn ($q) => $dev->answer(['q' => $q, 'choices' => [$q, 'b'], 'picked' => $q, 'right' => "1' OR '1'='1"]), $evil);
+$events = array_map(fn ($q) => $dev->answer(['q' => $q, 'choices' => [mb_substr($q, 0, 40), 'b'], 'picked' => mb_substr($q, 0, 60), 'right' => "1' OR '1'='1"]), $evil);
 $r = $maya->call('POST', '/sync', $batch($maya, [...$events, $dev->answer(['game' => "sled' --"]), $dev->answer(['ctx' => "card' OR 1=1"]),
     ['id' => uuid7(), 't' => 1e30, 'type' => 'coins', 'd' => ['amount' => 1, 'reason' => 'play', 'place' => 'sled']]]));
 same(['ok', 'ok', 'ok', 'ok', 'ok', 'refused', 'refused', 'refused'], array_column($r['json']['results'] ?? [], 'r') ?: [$r['status'], $r['text']],
@@ -161,23 +161,27 @@ $status = fn (string $name) => (int) $s->row("SHOW GLOBAL STATUS LIKE '$name'")[
 $mix = function (int $n) use ($dev): array {
     $out = [];
     for ($i = 0; $i < $n; $i++) {
-        $out[] = match ($i % 8) {
+        $out[] = match ($i % 10) {
             0, 1, 2 => $dev->answer(['ok' => (bool) ($i % 3), 'game' => ['sled', 'cocoa'][$i % 2]]),
             3, 4 => $dev->ev('coins', ['amount' => 1, 'reason' => 'answer', 'place' => 'sled']),
             5 => $dev->ev('session', ['kind' => 'beat', 'place' => 'game', 'game' => 'sled', 'secs' => 20]),
-            6 => $dev->ev('collect', ['key' => 'k' . bin2hex(random_bytes(4))]),
+            6 => $dev->ev('collect', ['key' => ['flake1', 'flake2', 'flake3', 'ach:first_coin', 'reward:starter'][intdiv($i, 10) % 5], 'coins' => 1]),
             7 => $dev->ev('game_end', ['sid' => uuid7(), 'game' => 'sled', 'secs' => 60, 'score' => $i]),
+            8 => $dev->ev('santa', ['flyby' => 'v' . bin2hex(random_bytes(3)), 'present' => 1, 'coins' => 5]),
+            9 => $dev->ev('purchase', ['item' => ['ride:skates', 'ride:skis', 'hat:aurora_crown'][intdiv($i, 10) % 3], 'price' => 30]),
         };
     }
     return $out;
 };
 // Each sync also saves one section (a real write, on the revision the server has) and asks after another.
-$rev = (int) ($dev->send($mix(8), ['sections' => ['look' => ['rev' => 0, 'value' => ['hair' => 'c0']]]])['sections']->look['rev'] ?? -1);     // the first sync of an account makes rows that later ones find
+$rev = (int) ($dev->send($mix(10), ['sections' => ['look' => ['rev' => 0, 'value' => ['hair' => 'c0']]]])['sections']->look['rev'] ?? -1);     // the first sync of an account makes rows that later ones find
 $sections = function (int $n) use (&$rev): array {
     return ['look' => ['rev' => $rev++, 'value' => ['hair' => "c$n$rev"]], 'porch' => ['rev' => 0]];
 };
 $inside = $web = [];
-foreach ([8, 40, 120, 200] as $n) {
+foreach ([10, 40, 120, 200] as $n) {
+    sync_new_day($s);
+    $s->run('DELETE FROM once_claims WHERE user_id = ?', [$uid('maya')]);
     $from = $status('Com_stmt_execute');
     $reply = $dev->send($mix($n), ['sections' => $sections($n)]);
     $inside[$n] = $status('Com_stmt_execute') - $from;
@@ -187,8 +191,10 @@ foreach ([8, 40, 120, 200] as $n) {
     $r = $maya->call('POST', '/sync', $batch($maya, $mix($n), ['sections' => $sections($n)]));
     $web[$n] = ($r['json']['sections']['look']['r'] ?? '') === 'ok' ? $status('Com_stmt_execute') - $from : $said($r);
 }
-ok(count(array_unique($inside, SORT_REGULAR)) === 1 && max($inside) <= 44, 'the sync itself: ' . json_encode(max($inside)) . ' statements for 8, 40, 120 and 200 events of every kind, with a section saved', $inside);
-ok(count(array_unique($web, SORT_REGULAR)) === 1 && max($web) <= 56, 'the whole request with sign-in check, flags and both limits: ' . json_encode(max($web)), $web);
+// Which tables a batch touches decides a statement or two (a prize won, an item bought); how many events it has decides nothing.
+$flat = fn (array $n) => !array_filter($n, fn ($x) => !is_int($x)) && max($n) - min($n) <= 2 && $n[200] <= $n[10] + 1;
+ok($flat($inside) && max($inside) <= 44, 'the sync itself: ' . json_encode(max($inside)) . ' statements at most for 10, 40, 120 and 200 events of every kind, with a section saved; 200 events take no more than 10', $inside);
+ok($flat($web) && max($web) <= 56, 'the whole request with sign-in check, flags and both limits: ' . json_encode(max($web)), $web);
 $from = $status('Com_stmt_execute');
 $dev->send([]);
 $idle = $status('Com_stmt_execute') - $from;
@@ -221,6 +227,7 @@ sync_forget_limits($s);
 
 // ---------------------------------------------------------------- the database held up, and away
 echo "- the database is slow, or away\n";
+sync_new_day($s);
 $held = [$dev->ev('coins', ['amount' => 3, 'reason' => 'answer', 'place' => 'sled']), $dev->answer()];
 $before = sync_totals($s, $uid('maya'));
 $s->admin->beginTransaction();

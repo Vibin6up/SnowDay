@@ -29,51 +29,79 @@ foreach ($catalog['items'] as $it) {
 }
 $buyable = array_values(array_filter(array_keys($items), fn ($id) => $items[$id]['get'] === 'buy' && $items[$id]['price'] <= 120));
 $prize = 'hat:aurora_crown';
+$found = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/once.json'), true);
+$once = array_map(fn ($f) => $f + ['scope' => 'day'], $found['day']) + array_map(fn ($f) => $f + ['scope' => 'ever'], $found['ever']);
+$keys = ['flake1', 'flake2', 'flake3', 'flake1', 'flake2', 'ach:first_coin', 'ach:ans_10', 'reward:starter', 'reward:games', 'flake:9'];
 $pairs = array_slice(array_map(fn ($r) => [$r['skill_id'], $r['question_grade']], $catalog['skill_standards']), 0, 12);
 
 /** The model of one child: what INTERFACE.md says the server holds after each event. */
 final class Model
 {
     public int $balance = 0;
-    public array $owned = [], $seen = [], $claims = [], $sids = [], $minute = [], $day = [];
+    public array $owned = [], $seen = [], $claims = [], $sids = [], $minute = [], $day = [], $arrived = [], $santa = [], $santaArrived = [];
     public int $answers = 0, $plays = 0;
 
-    public function __construct(private readonly array $items, private readonly string $zone)
+    public function __construct(private readonly array $items, private readonly array $once, private readonly string $zone)
     {
     }
 
-    /** @return string the verdict: "ok", "ok+flag,flag", "refused:code", "refused:code+flag,flag" or "dup" */
+    private function dayOf(int $ms): string
+    {
+        return (new DateTimeImmutable('@' . intdiv($ms, 1000)))->setTimezone(new DateTimeZone($this->zone))->format('Y-m-d');
+    }
+
+    /** @return string the verdict: "ok", "ok+flag,flag", "refused:code", "refused:code+flag,flag", "held:day_full+flag" or "dup" */
     public function take(array $e, int $now, bool $enforce): string
     {
+        $d = $e['d'];
+        // Not on the server's lists: refused before anything is looked up or kept, every time it is sent.
+        if ($e['type'] === 'purchase' && !isset($this->items[$d['item']])) {
+            return 'refused:unknown_item';
+        }
+        if ($e['type'] === 'collect' && !isset($this->once[$d['key']])) {
+            return 'refused:unknown_key';
+        }
         if (isset($this->seen[$e['id']])) {
             return 'dup';
         }
-        $this->seen[$e['id']] = true;
-        $d = $e['d'];
-        $at = $e['t'];
+        $at = $e['t'];              // these devices' clocks are right: client_time is the server's now
         $flags = [];
         if ($at > $now + 120000) {
             [$at, $flags] = [$now, ['future']];
         } elseif ($at < $now - 7 * 86400000) {
             $flags = ['late'];
         }
-        $day = (new DateTimeImmutable('@' . intdiv($at, 1000)))->setTimezone(new DateTimeZone($this->zone))->format('Y-m-d');
+        $day = $this->dayOf($at);
+        $today = $this->dayOf($now);
         $minute = intdiv($at, 60000);
         $coins = 0;
-        $earns = function (int $n, int $most) use (&$flags, &$coins, $minute, $day): void {
+        $earns = function (int $n, int $most) use (&$flags, &$coins, $minute, $day, $today): void {
             $coins = $n;
             $n <= $most || $flags[] = 'over_event_max';
             ($this->minute[$minute] ?? 0) + $n <= 200 || $flags[] = 'over_minute';
             ($this->day[$day] ?? 0) + $n <= 1000 || $flags[] = 'over_day';
+            ($this->arrived[$today] ?? 0) + $n <= 1000 || $flags[] = 'over_today';
         };
         $then = fn () => null;
+        // Refused only with ledger_enforce on, and never for a note about the time. Too much arriving in one day waits for the next.
+        $verdict = function () use (&$flags, $enforce, $e): ?string {
+            $unlikely = array_values(array_diff($flags, ['late', 'future']));
+            if (!$unlikely || !$enforce) {
+                return null;
+            }
+            $wrong = array_values(array_diff($unlikely, ['over_today']));
+            return ($wrong ? "refused:$wrong[0]" : 'held:day_full') . '+' . implode(',', $flags);
+        };
         switch ($e['type']) {
             case 'answer':
+                $this->seen[$e['id']] = true;
                 $this->answers++;
                 return 'ok';
             case 'session':
+                $this->seen[$e['id']] = true;
                 return 'ok';
             case 'game_end':
+                $this->seen[$e['id']] = true;
                 if (isset($this->sids[$d['sid']])) {
                     return 'refused:session_seen';
                 }
@@ -81,59 +109,74 @@ final class Model
                 $this->plays++;
                 return 'ok';
             case 'coins':
-                // sled pays 2 for an answer on the easiest hill and may pay twice that; a bonus 100; town 25
-                $most = match (true) { $d['reason'] === 'bonus' => 100, $d['place'] === 'town' => 25, $d['place'] === 'sled' => 4, default => null };
+                // sled pays 2 for an answer on the easiest hill and may pay twice that; a bonus 150; town 25
+                $most = match (true) { $d['reason'] === 'bonus' => 150, $d['place'] === 'town' => 25, $d['place'] === 'sled' => 4, default => null };
                 $most !== null || $flags[] = 'unknown_place';
                 $earns($d['amount'], $most ?? PHP_INT_MAX);
                 break;
             case 'collect':
-                $key = ($d['scope'] ?? 'day') === 'ever' ? "ever:{$d['key']}" : "$day:{$d['key']}";
+                $find = $this->once[$d['key']] + ['coins' => 0, 'item' => null];
+                $key = ($find['scope'] === 'ever' ? 'ever' : $day) . ":{$d['key']}";
                 isset($this->claims[$key]) && $flags[] = 'once_taken';
-                if (isset($d['item'])) {
-                    $it = $this->items[$d['item']] ?? null;
-                    $it === null ? $flags[] = 'unknown_item' : ($it['get'] === 'achievement' || $flags[] = 'not_a_prize');
-                }
-                ($d['coins'] ?? 0) > 0 && $earns($d['coins'], 25);
-                $then = function () use ($key, $d): void {
+                isset($d['item']) && ($this->items[$d['item']]['id'] ?? $d['item']) !== $find['item'] && $flags[] = 'not_a_prize';
+                ($d['coins'] ?? 0) > 0 && $earns($d['coins'], $find['coins']);
+                $then = function () use ($key, $find): void {
                     $this->claims[$key] = true;
-                    isset($d['item']) && $this->owned[$this->items[$d['item']]['id'] ?? $d['item']] = true;
+                    $find['item'] === null || $this->owned[$find['item']] = true;
                 };
                 break;
             case 'santa':
                 $bonus = ($d['part'] ?? 'catch') === 'bonus';
                 $key = "santa:{$d['flyby']}" . ($bonus ? ':q' : '');
-                isset($this->claims[$key]) && $flags[] = 'once_taken';
+                $first = !isset($this->claims[$key]);
+                $first || $flags[] = 'once_taken';
+                $ofDay = array_values(array_filter($this->santa[$day] ?? [], fn ($c) => $c[0] === $bonus));
+                if ($first && count($ofDay) >= 12) {
+                    $this->seen[$e['id']] = true;
+                    return 'refused:claim_limit';
+                }
                 $bonus && !isset($this->claims["santa:{$d['flyby']}"]) && $flags[] = 'no_catch';
+                $paid = !$bonus && $d['coins'] > 0;
+                if ($paid) {
+                    $before = array_filter($ofDay, fn ($c) => $c[1]);
+                    (count($before) >= 4 || ($this->santaArrived[$today] ?? 0) >= 4) && $flags[] = 'santa_limit';
+                    array_filter($before, fn ($c) => abs($c[2] - $at) < 480000) && $flags[] = 'santa_soon';
+                }
                 $d['coins'] > 0 && $earns($d['coins'], $bonus ? 20 : 5);
-                $then = fn () => $this->claims[$key] = true;
+                $then = function () use ($key, $first, $bonus, $paid, $d, $day, $today, $at): void {
+                    $this->claims[$key] = true;
+                    $paid && $this->santaArrived[$today] = ($this->santaArrived[$today] ?? 0) + 1;
+                    $first && $this->santa[$day][] = [$bonus, $d['coins'] > 0, intdiv($at, 1000) * 1000];      // the database keeps whole seconds
+                };
                 break;
             case 'purchase':
-                $it = $this->items[$d['item']] ?? null;
-                $id = $it['id'] ?? $d['item'];
+                $it = $this->items[$d['item']];
+                $id = $it['id'];
                 if (isset($this->owned[$id])) {
+                    $this->seen[$e['id']] = true;
                     return 'refused:already_owned';
                 }
-                if ($it === null) {
-                    $flags[] = 'unknown_item';
-                } else {
-                    $it['get'] === 'buy' || $flags[] = 'not_for_sale';
-                    $it['price'] === $d['price'] || $flags[] = 'wrong_price';
-                    ($it['needs'] ?? null) === null || isset($this->owned[$it['needs']]) || $flags[] = 'locked_item';
-                }
+                $it['get'] === 'buy' || $flags[] = 'not_for_sale';
+                $it['price'] === $d['price'] || $flags[] = 'wrong_price';
+                ($it['needs'] ?? null) === null || isset($this->owned[$it['needs']]) || $flags[] = 'locked_item';
                 $d['price'] <= $this->balance || $flags[] = 'cannot_afford';
-                if ($flags && $enforce) {
-                    return "refused:$flags[0]+" . implode(',', $flags);
+                $this->seen[$e['id']] = true;
+                if (($no = $verdict()) !== null) {
+                    return $no;
                 }
                 $this->balance -= min($d['price'], $this->balance);
                 $this->owned[$id] = true;
                 return 'ok' . ($flags ? '+' . implode(',', $flags) : '');
         }
-        if ($flags && $enforce) {
-            return "refused:$flags[0]+" . implode(',', $flags);
+        if (($no = $verdict()) !== null) {
+            str_starts_with($no, 'held') || $this->seen[$e['id']] = true;       // an event that waits is not kept: it comes again
+            return $no;
         }
+        $this->seen[$e['id']] = true;
         $this->balance += $coins;
         $this->minute[$minute] = ($this->minute[$minute] ?? 0) + $coins;
         $this->day[$day] = ($this->day[$day] ?? 0) + $coins;
+        $this->arrived[$today] = ($this->arrived[$today] ?? 0) + $coins;
         $then();
         return 'ok' . ($flags ? '+' . implode(',', $flags) : '');
     }
@@ -145,11 +188,11 @@ foreach (range(1, 12) as $n) {
     $b = $s->person("m$n");
     $n <= 6 && $b->call('POST', '/me/class/join', ['code' => $class['code']]);
     $u = $s->user("m$n");
-    $kids[] = ['id' => (int) $u['id'], 'account' => $u['public_id'], 'model' => new Model($items, $zone), 'devices' => [], 'flyby' => 0];
+    $kids[] = ['id' => (int) $u['id'], 'account' => $u['public_id'], 'model' => new Model($items, $once, $zone), 'devices' => [], 'flyby' => 0];
 }
 
 Clock::$fixedMs = (int) floor(microtime(true) * 1000);
-$wrong = [];
+$wrong = $met = [];
 $sent = $batches = 0;
 $start = microtime(true);
 foreach ([false, true] as $enforce) {
@@ -171,20 +214,20 @@ foreach ([false, true] as $enforce) {
             $t = match (true) { $roll === 1 => $now - 8 * 86400000, $roll === 2 => $now + 600000, default => $now - mt_rand(0, 7200) * 1000 };
             $pick = mt_rand(1, 100);
             $e = match (true) {
-                $pick <= 30 => $dev->ev('coins', mt_rand(1, 40) === 1 ? ['amount' => 5000, 'reason' => 'answer', 'place' => 'sled']
+                $pick <= 30 => $dev->ev('coins', mt_rand(1, 40) === 1 ? ['amount' => 450, 'reason' => 'answer', 'place' => 'sled']
                     : (mt_rand(1, 30) === 1 ? ['amount' => 3, 'reason' => 'play', 'place' => 'nowhere']
                     : ['amount' => mt_rand(1, 4), 'reason' => 'answer', 'place' => 'sled']), $t),
-                $pick <= 34 => $dev->ev('coins', ['amount' => mt_rand(20, 110), 'reason' => 'bonus', 'place' => 'town'], $t),
+                $pick <= 34 => $dev->ev('coins', ['amount' => mt_rand(20, 170), 'reason' => 'bonus', 'place' => 'town'], $t),
                 $pick <= 62 => $dev->answer(['skill' => skill_token(...$pairs[mt_rand(0, 11)]), 'ok' => (bool) mt_rand(0, 1), 'tries' => mt_rand(1, 3), 'rushed' => mt_rand(1, 8) === 1,
                     'ms' => mt_rand(0, 4) ? mt_rand(300, 20000) : null, 'hints' => mt_rand(0, 5) ? 0 : mt_rand(1, 3), 'wb' => (bool) mt_rand(0, 1),
                     'game' => ['sled', 'cocoa', 'bakery'][mt_rand(0, 2)], 'ctx' => ['card', 'inworld', 'santa', 'refresher', 'placement'][mt_rand(0, 4)],
                     'no_answer' => mt_rand(1, 15) === 1] + (mt_rand(0, 1) ? ['final_ok' => (bool) mt_rand(0, 1)] : []), $t),
-                $pick <= 72 => $dev->ev('purchase', mt_rand(1, 6) === 1 ? ['item' => ['hat:nothing', $prize, 'ride:skis'][mt_rand(0, 2)], 'price' => mt_rand(0, 80)]
+                $pick <= 72 => $dev->ev('purchase', mt_rand(1, 6) === 1 ? ['item' => ['hat:nothing', $prize, 'ride:skis', 'emote:frostcomet'][mt_rand(0, 3)], 'price' => mt_rand(0, 80)]
                     : ['item' => $id = $buyable[mt_rand(0, count($buyable) - 1)], 'price' => mt_rand(1, 8) === 1 ? 0 : $items[$id]['price']], $t),
-                $pick <= 80 => $dev->ev('collect', ['key' => 'flake:' . mt_rand(1, 3), 'scope' => mt_rand(0, 3) ? 'day' : 'ever', 'coins' => [0, 1, 1, 30][mt_rand(0, 3)]]
-                    + (mt_rand(1, 6) === 1 ? ['item' => [$prize, 'ride:skates', 'hat:nothing'][mt_rand(0, 2)]] : []), $t),
+                $pick <= 80 => $dev->ev('collect', ['key' => $keys[mt_rand(0, 9)], 'scope' => mt_rand(0, 3) ? 'day' : 'ever', 'coins' => [0, 0, 1, 1, 30][mt_rand(0, 4)]]
+                    + (mt_rand(1, 4) === 1 ? ['item' => [$prize, 'ride:skates', 'hat:nothing'][mt_rand(0, 2)]] : []), $t),
                 $pick <= 87 => $dev->ev('santa', ['flyby' => 'f' . ($k['flyby'] += mt_rand(0, 1)), 'present' => mt_rand(0, 2), 'part' => mt_rand(0, 2) ? 'catch' : 'bonus',
-                    'coins' => mt_rand(0, 2) ? 5 : 20], $t),
+                    'coins' => [5, 5, 5, 0, 20][mt_rand(0, 4)]], $t),
                 $pick <= 93 => $dev->ev('game_end', ['sid' => mt_rand(1, 10) === 1 && $k['model']->sids ? array_rand($k['model']->sids) : uuid7($t), 'game' => 'sled',
                     'secs' => mt_rand(20, 300), 'score' => mt_rand(0, 50), 'right' => 3, 'total' => 5, 'coins' => 9, 'quit' => mt_rand(1, 5) === 1], $t),
                 default => $dev->ev('session', ['kind' => ['start', 'beat', 'end'][mt_rand(0, 2)], 'place' => 'town', 'secs' => mt_rand(0, 60)], $t),
@@ -211,6 +254,11 @@ foreach ([false, true] as $enforce) {
                 $want[$i] = $k['model']->take($piece[$i], $now, $enforce);
             }
             ksort($want);
+            foreach ($got as $verdict) {
+                foreach (preg_split('/[+,]/', $verdict) as $word) {
+                    $met[$word] = ($met[$word] ?? 0) + 1;
+                }
+            }
             if ($want !== $got && count($wrong) < 5) {
                 $wrong[] = ['stretch' => $n, 'enforce' => $enforce, 'want' => array_diff_assoc($want, $got), 'got' => array_diff_assoc($got, $want)];
             }
@@ -229,6 +277,10 @@ foreach ([false, true] as $enforce) {
     same([], $wrong, STRETCHES / 2 . ' stretches with unlikely coin events ' . ($enforce ? 'refused' : 'reported') . ': every verdict, the wallet, the ledger, the answers and the games as the model has them');
 }
 printf("      %d events in %d batches, %.0f s\n", $sent, $batches, microtime(true) - $start);
+$rules = ['ok', 'dup', 'refused:unknown_item', 'refused:unknown_key', 'refused:already_owned', 'refused:session_seen', 'refused:claim_limit', 'held:day_full', 'late', 'future', 'unknown_place',
+    'over_event_max', 'over_minute', 'over_day', 'over_today', 'once_taken', 'no_catch', 'santa_limit', 'santa_soon', 'not_a_prize', 'not_for_sale', 'wrong_price', 'locked_item', 'cannot_afford',
+    'refused:over_event_max', 'refused:santa_limit', 'refused:once_taken', 'refused:wrong_price'];
+same([], array_values(array_filter($rules, fn ($r) => ($met[$r] ?? 0) < 3)), count($rules) . ' kinds of verdicts and flags of the rules each came up at least three times in those stretches');
 
 echo "- the tables against the model, child by child\n";
 $off = [];

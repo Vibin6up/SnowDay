@@ -12,6 +12,7 @@ use SnowDay\Sync\{Clock, LiveCall, Mastery, Retention};
 $s = new School(2);
 $s->flag('answers_upload', 'on');
 sync_forget_limits($s);
+$s->run("DELETE FROM app_kv WHERE k = 'sync.purged_at'");
 $s->admin->exec('DROP TRIGGER IF EXISTS sync_test_poison');
 $app = sync_app($s);
 $t1 = $s->person('t1', 'teacher');
@@ -67,7 +68,7 @@ $batch = [
     $d->ev('coins', ['amount' => 1, 'reason' => 'play', 'place' => 'sled']),
     $d->ev('game_end', ['sid' => uuid7(), 'game' => 'sled', 'secs' => 90, 'score' => 14, 'right' => 4, 'total' => 5, 'coins' => 4]),
     $d->ev('session', ['kind' => 'beat', 'place' => 'game', 'game' => 'sled', 'secs' => 30]),
-    $d->ev('collect', ['key' => 'flake:1', 'coins' => 1]),
+    $d->ev('collect', ['key' => 'flake1', 'coins' => 1]),
     $d->ev('santa', ['flyby' => 'd1-1', 'present' => 2, 'coins' => 5]),
     $d->ev('santa', ['flyby' => 'd1-1', 'present' => 2, 'part' => 'bonus', 'coins' => 20]),
     $d->ev('purchase', ['item' => 'ride:skates', 'price' => 30]),
@@ -116,16 +117,17 @@ $coin = fn (mixed $amount) => $d->ev('coins', ['amount' => $amount, 'reason' => 
 $broken = [
     'bad_event: not an object' => 'coins',
     'bad_id: no id' => ['type' => 'coins', 't' => $now, 'd' => ['amount' => 1, 'reason' => 'play', 'place' => 'sled']],
-    'bad_id: a version 4 id' => ['id' => '2f1e4b7a-9c3d-4e5f-8a1b-0c2d3e4f5a6b'] + $coin(1),
+    'bad_id: a number' => ['id' => 12345] + $coin(1),
     'bad_id: SQL in the id' => ['id' => "' OR 1=1 --"] + $coin(1),
     'unknown_type' => ['type' => 'grant'] + $coin(1),
     'bad_amount: negative' => $coin(-5),
     'bad_amount: zero' => $coin(0),
     'bad_amount: huge' => $coin(1000000000000),
+    'bad_amount: one more than an event may carry' => $coin(501),
     'bad_amount: text' => $coin('5'),
     'bad_amount: a fraction' => $coin(5.5),
     'bad_amount: a price below zero' => $d->ev('purchase', ['item' => 'ride:skates', 'price' => -1]),
-    'bad_amount: a price beyond any' => $d->ev('purchase', ['item' => 'ride:skates', 'price' => 2000000000]),
+    'bad_amount: a price beyond any' => $d->ev('purchase', ['item' => 'ride:skates', 'price' => 100001]),
     'bad_event: no reason' => $d->ev('coins', ['amount' => 1, 'place' => 'sled']),
     'bad_event: a place that is no word' => $d->ev('coins', ['amount' => 1, 'reason' => 'play', 'place' => "sled'; DROP TABLE wallets; --"]),
     'bad_event: an item with a letter that is not ASCII' => $d->ev('purchase', ['item' => 'ride:skätes', 'price' => 30]),
@@ -134,15 +136,21 @@ $broken = [
     'bad_event: a skill id where a token belongs' => $d->answer(['skill' => 'm3_mult']),
     'bad_event: a choice that is an object' => $d->answer(['choices' => [['x' => 1]]]),
     'bad_event: an answer without right or wrong' => array_replace_recursive($d->answer(), ['d' => ['ok' => null]]),
-    'event_too_big' => $d->answer(['q' => str_repeat('long ', 1000)]),
-    'id_in_future' => ['id' => uuid7($now + 3 * 86400000)] + $coin(1),
-    'too_old' => ['id' => uuid7($now - 61 * 86400000)] + $coin(1),
+    'bad_event: a fly-by with a colon' => $d->ev('santa', ['flyby' => 'd1-1:q', 'coins' => 5]),
+    'event_too_big: an answer over 2048 bytes' => $d->answer(['q' => str_repeat('long ', 450)]),
+    'event_too_big: coins with 600 bytes beside them' => $d->ev('coins', ['amount' => 1, 'reason' => 'play', 'place' => 'sled', 'note' => str_repeat('x', 600)]),
+    // Only what the server's own lists hold can be bought, found or played: in every mode, and nothing of it is kept.
+    'unknown_item' => $d->ev('purchase', ['item' => 'hat:nothing_such', 'price' => 0]),
+    'unknown_key' => $d->ev('collect', ['key' => 'flake:77', 'scope' => 'ever']),
+    'unknown_game' => $d->ev('game_end', ['sid' => uuid7(), 'game' => 'g000000000000001', 'secs' => 1]),
 ];
 $sent = [$good1, ...array_values($broken), $good2];
 $got = $send($d, $sent);
 same(['ok', ...array_map(fn ($k) => 'refused:' . explode(':', $k)[0], array_keys($broken)), 'ok'], $got, count($broken) . ' broken events between two good ones: each refused with its code, the good ones count');
-same([2, 2, 1, null, 23], [$totals('ana')['events'], $totals('ana')['balance'], $totals('ana')['answers'], $d->last['results'][2]['id'], count(array_filter($d->last['results'], fn ($r) => $r['r'] === 'refused'))],
-    'nothing of a broken event is stored, and an id that is not one is not said back');
+same([2, 2, 1, null, count($broken), 0, 0, 0], [$totals('ana')['events'], $totals('ana')['balance'], $totals('ana')['answers'], $d->last['results'][2]['id'], count(array_filter($d->last['results'], fn ($r) => $r['r'] === 'refused')),
+    $totals('ana')['items'], $totals('ana')['claims'], $totals('ana')['games']], 'nothing of a broken event is stored: no item, no find, no game; and an id that is not one is not said back');
+same(['ok', 'dup'], [...$send($d, [$v4 = ['id' => '2f1e4b7a-9c3d-4e5f-8a1b-0c2d3e4f5a6b'] + $coin(1)]), ...$send($d, [['id' => '2F1E4B7A-9C3D-4E5F-8A1B-0C2D3E4F5A6B'] + $v4])],
+    'an id of any UUID version is taken (nothing is read out of an id), and capital letters make no second event');
 ok($count('SELECT COUNT(*) FROM wallets') > 0, 'the wallets table is still there');
 
 echo "- an event the database cannot store waits; the others count\n";
@@ -237,12 +245,11 @@ $cases = function (Device $d, Device $other) use ($now): array {
     return [
         'over_event_max' => [[$d->ev('coins', ['amount' => 50, 'reason' => 'answer', 'place' => 'sled'], $at(1))], 50],
         'unknown_place' => [[$d->ev('coins', ['amount' => 2, 'reason' => 'play', 'place' => 'moonbase'], $at(2))], 2],
-        'unknown_item' => [[$d->ev('purchase', ['item' => 'hat:nothing_such', 'price' => 10], $at(3))], -10],
         'locked_item' => [[$d->ev('purchase', ['item' => 'ride:skis', 'price' => 80], $at(4))], -80],
         'wrong_price' => [[$d->ev('purchase', ['item' => 'ride:skates', 'price' => 0], $at(5))], 0],
         'not_for_sale' => [[$d->ev('purchase', ['item' => 'hat:aurora_crown', 'price' => 0], $at(6))], 0],
         'cannot_afford' => [[$d->ev('purchase', ['item' => 'porch:yard:inf_reindeer', 'price' => SnowDay\Sync\Catalog::items()['porch:yard:inf_reindeer']['price']], $at(7))], null],
-        'once_taken' => [[$d->ev('collect', ['key' => 'flake:2', 'coins' => 1], $at(9)), $other->ev('collect', ['key' => 'flake:2', 'coins' => 1], $at(8))], 2],
+        'once_taken' => [[$d->ev('collect', ['key' => 'flake2', 'coins' => 1], $at(9)), $other->ev('collect', ['key' => 'flake2', 'coins' => 1], $at(8))], 2],
         'no_catch' => [[$d->ev('santa', ['flyby' => 'd1-9', 'part' => 'bonus', 'coins' => 20], $at(10))], 20],
         'not_a_prize' => [[$d->ev('collect', ['key' => 'ach:first_coin', 'scope' => 'ever', 'item' => 'ride:snowboard'], $at(11))], 0],
         'late' => [[$d->ev('coins', ['amount' => 2, 'reason' => 'answer', 'place' => 'sled'], $now - 8 * 86400000)], 2],
@@ -258,16 +265,17 @@ foreach ($cases($d, $d2) as $flag => [$events, $change]) {
     $want = $change ?? -$before;
     (str_ends_with(end($got), "ok+$flag") && $totals('rita')['balance'] === $before + $want) || $wrongs[$flag] = [$got, $totals('rita')['balance'] - $before];
 }
-same([], $wrongs, '12 kinds, each "ok" with its flag, and the balance moved as the device said (a purchase takes what coins there are)');
+same([], $wrongs, '11 kinds, each "ok" with its flag, and the balance moved as the device said (a purchase takes what coins there are)');
 $r = $totals('rita');
-same([$r['balance'], 12, 0], [$r['ledger'], $count('SELECT COUNT(*) FROM sync_flags WHERE user_id = ?', [$id('rita')]), $count('SELECT COUNT(*) FROM sync_flags WHERE user_id = ? AND enforced = 1', [$id('rita')])],
-    'the ledger still adds up to the wallet, and the owner has 12 flagged events to look at, none of them refused');
+same([$r['balance'], 9, 0], [$r['ledger'], $count('SELECT COUNT(*) FROM sync_flags WHERE user_id = ?', [$id('rita')]), $count('SELECT COUNT(*) FROM sync_flags WHERE user_id = ? AND enforced = 1', [$id('rita')])],
+    'the ledger still adds up to the wallet, and the owner has 9 flagged events to look at, none of them refused (a note about a clock, "late" or "future", is no such row)');
 $flag = $s->row("SELECT kind, reasons, amount, payload FROM sync_flags WHERE user_id = ? AND reasons LIKE 'over_event_max%'", [$id('rita')]);
 same(['coins', 50, ['amount' => 50, 'place' => 'sled', 'reason' => 'answer']], [$flag['kind'], (int) $flag['amount'], $sorted(json_decode($flag['payload'], true))], 'each with its reason, the amount and the event as it was sent');
-ok(in_array('ride:skis', $d->last['inventory'], true) && in_array('hat:nothing_such', $d->last['inventory'], true), 'what the device says it bought is kept, so a new device shows the same things');
-same([2, 6], [(int) $s->row("SELECT flags FROM wallet_ledger WHERE user_id = ? AND grant_id LIKE 'ev:%' AND amount = 50", [$id('rita')])['flags'],
+ok(in_array('ride:skis', $d->last['inventory'], true) && !in_array('ride:snowboard', $d->last['inventory'], true),
+    'an item of the shop that the device says it bought is kept, so a new device shows the same things; a prize the server\'s list does not give for that find is not', $d->last['inventory']);
+same([2, 4], [(int) $s->row("SELECT flags FROM wallet_ledger WHERE user_id = ? AND grant_id LIKE 'ev:%' AND amount = 50", [$id('rita')])['flags'],
     (int) $s->row("SELECT flags FROM wallet_ledger WHERE user_id = ? AND amount = 2 AND occurred_at < ?", [$id('rita'), Clock::sql($now - 7 * 86400000)])['flags']],
-    'the ledger rows are marked too: 2 = unlikely, 4 = late');
+    'the ledger rows are marked too: 2 = unlikely, 4 = its time is in doubt');
 // The ceilings: 200 base coins in one minute, 1000 in one school day, at earn_rate 100.
 $d = $dev('cleo');
 $minute = [];
@@ -276,13 +284,14 @@ for ($i = 0; $i < 60; $i++) {
 }
 $got = $send($d, $minute);
 same([50, 10], [count(array_keys($got, 'ok')), count(array_keys($got, 'ok+over_minute'))], '60 payments of 4 in one minute: 50 are fine (200 coins), the last 10 are over the minute');
+$d = $dev('dora');
 $day = [];
-for ($i = 0; $i < 220; $i++) {
-    $day[] = $d->ev('coins', ['amount' => 4, 'reason' => 'answer', 'place' => 'sled'], $now - 7000000 - $i * 61000);
+for ($i = 0; $i < 260; $i++) {
+    $day[] = $d->ev('coins', ['amount' => 4, 'reason' => 'answer', 'place' => 'sled'], $now - 600000 - $i * 61000);      // the clock of this test stands at noon: all of it is today
 }
-$got = [...$send($d, array_slice($day, 0, 110)), ...$send($d, array_slice($day, 110))];
-// Some of those minutes fall on the day before in the class's time zone; the count is of the busiest day.
-ok(count(array_keys($got, 'ok+over_day')) >= 1 && count(array_keys($got, 'ok')) >= 180, 'spread over hours instead, the day\'s 1000 is what stops being fine', array_count_values($got));
+$got = [...$send($d, array_slice($day, 0, 130)), ...$send($d, array_slice($day, 130))];
+same(['ok' => 250, 'ok+over_day,over_today' => 10], array_count_values($got), 'spread over the morning instead, the day\'s 1000 is what stops being fine: by the day the events name, and by the day they arrive');
+$d = $dev('cleo');
 $s->flag('earn_rate', '200');
 $fast = new Device(sync_app($s), $d->userId, $d->account);
 same(['ok', 'ok+over_event_max'], $send($fast, [$fast->ev('coins', ['amount' => 8, 'reason' => 'answer', 'place' => 'bakery'], $now - 86400000 * 3),
@@ -301,20 +310,22 @@ foreach ($cases($d, $d2) as $flag => [$events, $_]) {
     $got = $send($d, $events);
     $after = $totals('enzo');
     unset($before['events'], $after['events']);
-    ($got === ["refused:$flag+$flag"] && $after === $before) || $wrongs[$flag] = [$got, array_diff_assoc($after, $before)];
+    // A note about the time is never a reason to refuse: a child cannot mend a Chromebook's clock.
+    $fine = in_array($flag, ['late', 'future'], true) ? $got === ["ok+$flag"] && $after['balance'] === $before['balance'] + 2 : $got === ["refused:$flag+$flag"] && $after === $before;
+    $fine || $wrongs[$flag] = [$got, array_diff_assoc($after, $before)];
 }
-same([], $wrongs, '12 kinds, each refused with its code; no coin, item, claim or total moved');
-same([12, 101, ['ride:skates' => false, 'ride:skis' => false]], [$count('SELECT COUNT(*) FROM sync_flags WHERE user_id = ? AND enforced = 1', [$id('enzo')]), $totals('enzo')['balance'],
-    ['ride:skates' => in_array('ride:skates', $d->last['inventory'], true), 'ride:skis' => in_array('ride:skis', $d->last['inventory'], true)]], 'the owner sees them as refused; the child has 100 + 1 coins and no unpaid item');
+same([], $wrongs, '9 kinds, each refused with its code: no coin, item, claim or total moved. "late" and "future" count as before');
+same([9, 105, ['ride:skates' => false, 'ride:skis' => false]], [$count('SELECT COUNT(*) FROM sync_flags WHERE user_id = ? AND enforced = 1', [$id('enzo')]), $totals('enzo')['balance'],
+    ['ride:skates' => in_array('ride:skates', $d->last['inventory'], true), 'ride:skis' => in_array('ride:skis', $d->last['inventory'], true)]], 'the owner sees them as refused; the child has 100 + 1 + 2 + 2 coins and no unpaid item');
 same(['ok', 'refused:cannot_afford+cannot_afford', 'ok'], $send($d, [$d->ev('purchase', ['item' => 'ride:skates', 'price' => 30]), $d->ev('purchase', ['item' => 'ride:skis', 'price' => 80]), $d->answer([], $now - 9 * 86400000)]),
     'a real purchase goes through, the next one is refused for lack of coins, and an answer nine days old is still stored (the flag guards coins, not answers)');
-same([71, 2], [$totals('enzo')['balance'], (int) $s->row('SELECT flags FROM answer_events WHERE user_id = ? ORDER BY id DESC LIMIT 1', [$id('enzo')])['flags']], '71 coins left; the old answer carries the "late" mark');
+same([75, 2], [$totals('enzo')['balance'], (int) $s->row('SELECT flags FROM answer_events WHERE user_id = ? ORDER BY id DESC LIMIT 1', [$id('enzo')])['flags']], '75 coins left; the old answer carries the "late" mark');
 $minute = [];
 for ($i = 0; $i < 60; $i++) {
     $minute[] = $d->ev('coins', ['amount' => 4, 'reason' => 'answer', 'place' => 'sled'], $now - 3600000);
 }
 $got = $send($d, $minute);
-same([50, 10, 271], [count(array_keys($got, 'ok')), count(array_keys($got, 'refused:over_minute+over_minute')), $totals('enzo')['balance']], 'the minute\'s ceiling now stops at 200: 50 payments count, 10 are refused');
+same([50, 10, 275], [count(array_keys($got, 'ok')), count(array_keys($got, 'refused:over_minute+over_minute')), $totals('enzo')['balance']], 'the minute\'s ceiling now stops at 200: 50 payments count, 10 are refused');
 $s->flag('ledger_enforce', 'off');
 $app = sync_app($s);
 
@@ -323,15 +334,23 @@ $d = $dev('rita');
 $sid = uuid7();
 same(['ok', 'refused:session_seen'], $send($d, [$d->ev('game_end', ['sid' => $sid, 'game' => 'cocoa', 'secs' => 60]), $d->ev('game_end', ['sid' => $sid, 'game' => 'cocoa', 'secs' => 60])]),
     'one play of a game reported under two ids is one play');
-$s->run('UPDATE wallets SET balance = 1999999999 WHERE user_id = ?', [$id('rita')]);
-same(['refused:wallet_full', 'ok'], $send($d, [$d->ev('coins', ['amount' => 2, 'reason' => 'answer', 'place' => 'sled']), $d->ev('coins', ['amount' => 1, 'reason' => 'play', 'place' => 'sled'])]),
-    'a wallet at two thousand million takes no more: no number column can ever overflow');
-$s->run("INSERT INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 3998) ON DUPLICATE KEY UPDATE hits = 3998", ['sync_ev:86400:u' . $id('leo'), intdiv(intdiv(Clock::ms(), 1000), 86400) * 86400]);
+$s->run('UPDATE wallets SET balance = 999999 WHERE user_id = ?', [$id('rita')]);
+same(['refused:wallet_full', 'ok', 'refused:wallet_full'], $send($d, [$d->ev('coins', ['amount' => 2, 'reason' => 'answer', 'place' => 'sled'], $now - 3 * 3600000), $d->ev('coins', ['amount' => 1, 'reason' => 'play', 'place' => 'sled'], $now - 2 * 3600000),
+    $d->ev('coins', ['amount' => 1, 'reason' => 'play', 'place' => 'sled'], $now - 3600000)]), 'a wallet at one million takes no more: no number column can ever overflow');
+$today = (new DateTimeImmutable('now', new DateTimeZone(ZONE)))->format('Y-m-d');
+$s->run('UPDATE sync_days SET events = 1998 WHERE user_id = ? AND day = ?', [$id('leo'), $today]);
 $d = $dev('leo');
 $pile = [$d->answer(), $d->answer(), $d->answer(), $d->answer()];
-same(['ok', 'ok', 'held:daily_limit', 'held:daily_limit'], $send($d, $pile), 'after 4000 events in a day the rest waits on the device');
-sync_forget_limits($s);
+same(['ok', 'ok', 'held:daily_limit', 'held:daily_limit'], $send($d, $pile), 'after 2000 events in a day the rest waits on the device');
+same(12 * 3600, $d->last['results'][3]['retry_after'], 'and is told for how long: until the next school day begins (it is noon here)');
+sync_new_day($s);
 same(['dup', 'dup', 'ok', 'ok'], $send($d, $pile), 'and counts the next day');
+$d = $dev('sven');
+$visits = [];
+for ($i = 1; $i <= 13; $i++) {
+    $visits[] = $d->ev('santa', ['flyby' => "d7-$i", 'coins' => 0], $now - (14 - $i) * 900000);
+}
+same([...array_fill(0, 12, 'ok'), 'refused:claim_limit'], $send($d, $visits), 'twelve fly-bys in one day can be taken, paid or not; a thirteenth is refused in every mode, so the list of a day cannot grow without end');
 
 // ---------------------------------------------------------------- answers
 echo "- answers\n";
@@ -423,14 +442,15 @@ $save = $browser['maya']->call('GET', '/me/save');
 $texts[] = $save['text'];
 $j = $save['json'];
 same([200, ['server_time', 'account', 'wallet', 'inventory', 'sections', 'once', 'gifts', 'games']], [$save['status'], array_keys($j)], 'GET /me/save');
-same([$totals('maya')['balance'], ['ride:skates'], ['collect:flake:1', 'santa:d1-1', 'santa:d1-1:q'], ['plays' => 1, 'best' => 14], [], $s->user('maya')['public_id']],
+same([$totals('maya')['balance'], ['ride:skates'], ['collect:flake1', 'santa:d1-1', 'santa:d1-1:q'], ['plays' => 1, 'best' => 14], [], $s->user('maya')['public_id']],
     [$j['wallet']['balance'], $j['inventory'], (function ($x) { sort($x); return $x; })($j['once']['today']), $j['games']['sled'], $j['gifts'], $j['account']],
     'the balance, the skates, today\'s once-only keys, the best score: what the first device did');
 same(['look', 'equip', 'porch', 'prefs', 'progress'], array_keys($j['sections']), 'and all five sections');
 $d = $dev('maya');
-$send($d, [$d->ev('collect', ['key' => 'ach:first_coin', 'scope' => 'ever', 'item' => 'hat:aurora_crown'])]);
+$send($d, [$d->ev('collect', ['key' => 'ach:first_coin']), $d->ev('collect', ['key' => 'reward:starter'])]);
 $j2 = $browser['maya']->call('GET', '/me/save')['json'];
-same([['collect:ach:first_coin'], true], [$j2['once']['ever'], in_array('hat:aurora_crown', $j2['inventory'], true)], 'a find for ever, with its prize, is there on every later day too');
+same([['collect:ach:first_coin', 'collect:reward:starter'], true], [$j2['once']['ever'], in_array('hat:aurora_crown', $j2['inventory'], true)],
+    'an achievement and the prize of its group are there for good; the prize is the one the server\'s list has for that group');
 $noel = $browser['noel']->call('GET', '/me/save');
 $texts[] = $noel['text'];
 same([0, [], [], [], $winner], [$noel['json']['wallet']['balance'], $noel['json']['inventory'], $noel['json']['once']['today'], $noel['json']['gifts'], $noel['json']['sections']['look']['value']['hair']], 'another child on the same Chromebook gets their own save and nothing of Maya\'s');
@@ -488,16 +508,49 @@ $deliver = function (array $events, Device $d) use ($send): array {
 same(['ok' => 60], $deliver($all, $a), '60 events in pieces of 7, in any order, some pieces twice');
 $t = $totals('otto');
 same([$want['coins'], $want['coins'], $want['answers'], $want['plays'], $want['secs']], [$t['balance'], $t['ledger'], $t['answers'], $t['plays'], $t['day_secs']], 'coins, answers, plays and seconds are the sums');
+$send($a, [$a->ev('collect', ['key' => 'flake3', 'coins' => 1]), $a->ev('coins', ['amount' => 3, 'reason' => 'play', 'place' => 'moonbase'])]);       // a find of the day and a flagged event, to see them go
+$t = $totals('otto');
 Clock::$fixedMs += 7 * 86400000;
 same([['dup' => 60], $t], [$deliver($all, $b), $totals('otto')], 'the whole lot again a week later, from the other device: 60 times "dup", not one total moved');
-same(0, Retention::purge($app->db, Clock::ms())['sync_events'], 'the nightly clean-up takes none of the seen events yet');
-Clock::$fixedMs += 84 * 86400000;
-$gone = Retention::purge($app->db, Clock::ms());
-ok($gone['sync_events'] >= 60 && $totals('otto')['events'] === 0 && $gone['once_claims'] >= 3, 'after 90 days it does, and the once-only keys of old days with them', $gone);
-same([['refused:too_old' => 60], [$t['balance'], $t['ledger'], $t['answers'], $t['plays']]], [$deliver($all, $a), [$totals('otto')['balance'], $totals('otto')['ledger'], $totals('otto')['answers'], $totals('otto')['plays']]],
-    'the same lot after 91 days: refused for its age (the id carries its time), so the missing rows cannot make it count again');
+
+echo "- the nightly clean-up, and the same lot after it\n";
+// The clean-up goes by the database's own clock, so this test makes rows old instead of moving a clock.
+$age = function (int $days) use ($s, $id): void {
+    $u = $id('otto');
+    foreach (['sync_events SET received_at = received_at', 'sync_flags SET received_at = received_at', 'once_claims SET local_day = local_day', 'sync_days SET day = day'] as $what) {
+        $s->run("UPDATE $what - INTERVAL $days DAY WHERE user_id = $u");
+    }
+};
+$kept = fn () => array_map('intval', $s->row('SELECT (SELECT COUNT(*) FROM sync_events WHERE user_id = ?) AS ids, (SELECT COUNT(*) FROM sync_days WHERE user_id = ?) AS days', [$id('otto'), $id('otto')]));
+same(['first_run', 0], [($first = Retention::purge($app->db))['held'] ?? null, $first['sync_events']], 'the first run ever only notes the time');
+same(['sync_events' => 0, 'sync_flags' => 0, 'once_claims' => 0, 'sync_days' => 0], Retention::purge($app->db), 'the next one runs, and takes nothing that is fresh');
+$age(91);
+$gone = Retention::purge($app->db);
+ok($gone['sync_events'] === 0 && $gone['sync_flags'] >= 1 && $gone['once_claims'] >= 1 && $gone['sync_days'] >= 1 && $kept() === ['ids' => 62, 'days' => 0],
+    'after 91 days the flagged events, the finds of that day and the day\'s counters go; every one of the 62 event ids stays', [$gone, $kept()]);
+same([['dup' => 60], $t['balance'], $t['ledger'], $t['answers'], $t['plays']], [$deliver($all, $a), $totals('otto')['balance'], $totals('otto')['ledger'], $totals('otto')['answers'], $totals('otto')['plays']],
+    'the same lot after that clean-up: 60 times "dup", nothing paid or counted twice');
+$age(308);
+same([0, 62], [Retention::purge($app->db)['sync_events'], $kept()['ids']], 'at 399 days the ids are still there');
+$age(2);
+same([62, 0], [Retention::purge($app->db)['sync_events'], $kept()['ids']], 'at 401 days they go: 400 days is how long a device may hold an event back (INTERFACE.md says so)');
+// A clock that jumped: the reviewer's attack was a clean-up run with a clock a year ahead, which emptied the list.
+$mark = fn () => (int) $s->row("SELECT v FROM app_kv WHERE k = 'sync.purged_at'")['v'];
+$dbNow = (int) $s->row('SELECT UNIX_TIMESTAMP(UTC_TIMESTAMP()) AS t')['t'];
+$s->run("UPDATE sync_events SET received_at = received_at - INTERVAL 500 DAY WHERE user_id = ?", [$id('maya')]);
+$mayaIds = $count('SELECT COUNT(*) FROM sync_events WHERE user_id = ?', [$id('maya')]);
+$s->run("UPDATE app_kv SET v = ? WHERE k = 'sync.purged_at'", [(string) ($dbNow - 37 * 3600)]);
+same(['clock_jumped', $mayaIds, $dbNow - 37 * 3600], [Retention::purge($app->db)['held'] ?? null, $count('SELECT COUNT(*) FROM sync_events WHERE user_id = ?', [$id('maya')]), $mark()],
+    'a run that finds the clock 37 hours past the last run deletes nothing, and goes on refusing until somebody has looked');
+$s->run("UPDATE app_kv SET v = ? WHERE k = 'sync.purged_at'", [(string) ($dbNow + 7200)]);
+same('clock_jumped', Retention::purge($app->db)['held'] ?? null, 'the same when the clock is behind the last run');
+$s->run("UPDATE sync_events SET received_at = received_at + INTERVAL 500 DAY WHERE user_id = ?", [$id('maya')]);
+ok(!isset(($forced = Retention::purge($app->db, true))['held']) && abs($mark() - $dbNow) < 30 && $count('SELECT COUNT(*) FROM sync_events WHERE user_id = ?', [$id('maya')]) === $mayaIds,
+    'with the override it runs and notes the time again; the time it goes by is the database\'s, there is none to pass in', $forced);
+ok((new ReflectionMethod(Retention::class, 'purge'))->getNumberOfParameters() === 2 && (string) (new ReflectionMethod(Retention::class, 'purge'))->getParameters()[1]->getType() === 'bool',
+    'purge() takes no time from its caller');
 $j = json_decode(json_encode(State_of_maya($app, $s)), true);
-same([['collect:ach:first_coin'], []], [$j['once']['ever'], $j['once']['today']], 'a find for ever outlives the clean-up; the finds of that old day are not today\'s');
+same([['collect:ach:first_coin', 'collect:reward:starter'], []], [$j['once']['ever'], $j['once']['today']], 'a find for good is still there a week on; the finds of that old day are not today\'s');
 Clock::$fixedMs = null;
 
 // ---------------------------------------------------------------- nothing a child can read says a level
@@ -526,13 +579,17 @@ same([], $tells($stored), 'nor does any stored row that a child reads back: sect
 
 // ---------------------------------------------------------------- every code
 echo "- every refusal code of the interface was reached\n";
-$listed = ['bad_event', 'bad_id', 'bad_amount', 'unknown_type', 'event_too_big', 'id_in_future', 'too_old', 'already_owned', 'session_seen', 'unknown_gift', 'wallet_full',
-    'over_event_max', 'over_minute', 'over_day', 'unknown_place', 'unknown_item', 'not_for_sale', 'wrong_price', 'cannot_afford', 'locked_item', 'once_taken', 'no_catch', 'not_a_prize', 'late', 'future',
+// The codes this file does not reach are reached in attacks_test.php: over_today, day_full, santa_limit, santa_soon, clock.
+$listed = ['bad_event', 'bad_id', 'bad_amount', 'unknown_type', 'event_too_big', 'unknown_item', 'unknown_key', 'unknown_game', 'already_owned', 'session_seen', 'unknown_gift', 'wallet_full', 'claim_limit',
+    'over_event_max', 'over_minute', 'over_day', 'over_today', 'unknown_place', 'not_for_sale', 'wrong_price', 'cannot_afford', 'locked_item', 'once_taken', 'no_catch', 'not_a_prize', 'late', 'future',
     'answers_off', 'daily_limit', 'try_later', 'unknown_skill', 'unknown_section', 'bad_section', 'section_too_big', 'wrong_account', 'too_many_events', 'invalid'];
 same([[], []], [array_values(array_diff($listed, array_keys($codes))), array_values(array_diff(array_keys($codes), $listed))], count($listed) . ' codes, each seen in this file; none seen that is not listed');
 $doc = (string) file_get_contents(dirname(__DIR__, 2) . '/INTERFACE.md');
-same([], array_values(array_filter([...$listed, 'needs_class_code', 'too_large', 'slow_down', 'take', 'conflict'], fn ($c) => !str_contains($doc, "`$c`"))), 'and INTERFACE.md names every one');
-same('', trim((string) shell_exec('python3 ' . escapeshellarg(dirname(__DIR__, 3) . '/tools/export_payouts.py') . ' --check 2>&1 | grep -v "up to date"')), 'server/payouts.json is the copy of tests/payouts.json that the rules read');
+same([], array_values(array_filter([...$listed, 'day_full', 'santa_limit', 'santa_soon', 'clock', 'needs_class_code', 'too_large', 'slow_down', 'take', 'conflict'], fn ($c) => !str_contains($doc, "`$c`"))), 'and INTERFACE.md names every one');
+same([], array_values(array_filter(['too_old', 'id_in_future'], fn ($c) => str_contains($doc, "`$c`"))), 'and no code that refused an event for its clock is left');
+foreach (['export_payouts.py' => 'server/payouts.json is the copy of tests/payouts.json that the rules read', 'export_once.py' => 'server/once.json lists the finds of js/core/town.js and the achievements of server/catalog.json'] as $tool => $what) {
+    same('', trim((string) shell_exec('python3 ' . escapeshellarg(dirname(__DIR__, 3) . "/tools/$tool") . ' --check 2>&1 | grep -v "up to date"')), $what);
+}
 
 finish();
 

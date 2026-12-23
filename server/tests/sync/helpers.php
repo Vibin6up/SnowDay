@@ -102,3 +102,9 @@ function sync_forget_limits(School $s): void
 {
     $s->run("DELETE FROM rate_limits WHERE bucket LIKE 'sync%'");
 }
+
+/** Forgets what arrived from the test's children today: the day's budget of events, bytes and coins starts again. */
+function sync_new_day(School $s): void
+{
+    $s->run("DELETE d FROM sync_days d JOIN users u ON u.id = d.user_id WHERE u.google_sub LIKE 'seed-tc-%'");
+}
