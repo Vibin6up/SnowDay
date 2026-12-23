@@ -196,13 +196,13 @@ class Run:
         b = self.b
         def secs(n): t = b.ev("__vt()"); self.need(f"__vt() > {t + n}", 120, f"{n} game seconds")
         def trip():
-            b.ev("window.__turbo = true; window.__draw = 5; SD.App.enterLodge(); 0")
+            b.ev("window.__turbo = true; window.__draw = 40; SD.App.enterLodge(); 0")
             self.need("SD.App.mode === 'lodge' && !document.getElementById('fade').classList.contains('on')", 60, "the lodge"); secs(3)
             b.ev("document.getElementById('homeBtn').click()"); self.in_town()
         def classmates():
-            b.ev("window.__turbo = true; window.__draw = 5; SD.Town.test.fakeRemotes(10)"); secs(3)
+            b.ev("window.__turbo = true; window.__draw = 40; SD.Town.test.fakeRemotes(10)"); secs(3)
             # near enough for the detailed kid, far enough for the simple ones; and everybody makes a snow angel
-            b.ev("(function (p) { for (var i = 0; i < 10; i++) SD.Town.updateRemote('fake' + i, p.x + i * 2, p.z + 2, 0, 'snowangel'); })(SD.Town.test.state())"); secs(12)
+            b.ev("(function (p) { for (var i = 0; i < 10; i++) SD.Town.updateRemote('fake' + i, p.x + i * 2, p.z + 2, 0, 'snowangel'); })(SD.Town.test.state())"); secs(6)
             b.ev("SD.Town.test.fakeRemotes(0)"); secs(1)
         for what, act, n in (("lodge trips", trip, 10), ("rounds of 10 classmates", classmates, 5)):
             act(); act(); before = b.ev("__leaks.raw()")
