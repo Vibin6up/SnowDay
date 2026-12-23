@@ -63,14 +63,14 @@
      so Town's Baker can still merge glowing windows and subtle window halos into single chunk meshes. */
   const GLOW_DAY = new THREE.Color(0xf6dfa8), GLOW_NIGHT = new THREE.Color(0xffea9e), HALO_DAY = new THREE.Color(0xffffff), HALO_NIGHT = new THREE.Color(0xffcf78);
   const POOL_DAY = new THREE.Color(0xffdca0), POOL_NIGHT = new THREE.Color(0xffc972);
-  const MTN_DAY = new THREE.Color(0xffffff), MTN_NIGHT = new THREE.Color(0x687cb8);
+  const MTN_DAY = new THREE.Color(0xffffff), MTN_NIGHT = new THREE.Color(0x5f78c0);
   const TREE_EM_DAY = new THREE.Color(0x142c1e), TREE_EM_NIGHT = new THREE.Color(0x286e48);
   const TREESNOW_EM_DAY = new THREE.Color(0x142038), TREESNOW_EM_NIGHT = new THREE.Color(0x3a5284);
   const LAMPGL_EM_DAY = new THREE.Color(0xffe19c), LAMPGL_EM_NIGHT = new THREE.Color(0xffcf6b);
   const holidayTreeFoliageMat = () => {
     const k = "scn.holidayTreeFoliageMat";
     if (!S[k]) {
-      S[k] = E.soft(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, emissive: 0x142c1e, emissiveIntensity: 0.16 }), { foliage: true, rim: 1.1, sparkle: false });
+      S[k] = E.soft(new THREE.MeshLambertMaterial({ color: 0x7fa890, vertexColors: true, emissive: 0x142c1e, emissiveIntensity: 0.16 }), { foliage: true, rim: 1.1, sparkle: false });
       S[k].userData.shared = true;
       S[k].userData.chunk = 40;
     }
@@ -123,7 +123,7 @@
     const k = "scn.haloMat";
     if (!S[k]) {
       S[k] = new THREE.MeshBasicMaterial({
-        map: halo(), color: 0xffffff, transparent: true, opacity: 0.14,
+        map: halo(), color: 0xffffff, transparent: true, opacity: 0.03,
         blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, fog: false, vertexColors: true
       });
       S[k].userData.shared = true;
@@ -154,7 +154,7 @@
   const lampSprMat = () => {
     const k = "scn.lampSpr";
     if (!S[k]) {
-      S[k] = new THREE.SpriteMaterial({ map: halo(), color: 0xffd78c, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, depthWrite: false });
+      S[k] = new THREE.SpriteMaterial({ map: halo(), color: 0xffd78c, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false });
       S[k].userData.shared = true;
     }
     return S[k];
@@ -181,8 +181,8 @@
     }
     return S[key];
   };
-  const lampGlowMat = () => makeGlowBillMat("scn.lampGlowMat", 2.25, 0.34);
-  const treeBulbGlowMat = () => makeGlowBillMat("scn.treeBulbGlowMat", 0.62, 0.36);
+  const lampGlowMat = () => makeGlowBillMat("scn.lampGlowMat", 2.6, 0.08);
+  const treeBulbGlowMat = () => makeGlowBillMat("scn.treeBulbGlowMat", 0.62, 0.04);
   S.glowMat = glowMat;
   S.haloMat = haloMat;
   S.lightPoolMat = lightPoolMat;
@@ -269,7 +269,7 @@
       if (S["scn.glowMat"]) S["scn.glowMat"].color.copy(GLOW_DAY).lerp(GLOW_NIGHT, nf).multiplyScalar(1 + 0.25 * nf);
       if (S["scn.haloMat"]) {
         S["scn.haloMat"].color.copy(HALO_DAY).lerp(HALO_NIGHT, nf);
-        S["scn.haloMat"].opacity = 0.14 + 0.36 * nf;
+        S["scn.haloMat"].opacity = 0.03 + 0.55 * nf;   // by day a halo only bleaches the snow
       }
       if (S["scn.lightPoolMat"]) {
         S["scn.lightPoolMat"].color.copy(POOL_DAY).lerp(POOL_NIGHT, nf);
@@ -289,9 +289,9 @@
         S["scn.lampGlassMat"].emissiveIntensity = 0.65 + 0.45 * nf;
       }
       if (S["scn.holidayStarMat"]) S["scn.holidayStarMat"].emissiveIntensity = 0.42 + 0.46 * nf;
-      if (S["scn.lampSpr"]) S["scn.lampSpr"].opacity = 0.36 + 0.46 * nf;
-      if (S["scn.lampGlowMat"]) S["scn.lampGlowMat"].uniforms.uOpacity.value = 0.34 + 0.48 * nf;
-      if (S["scn.treeBulbGlowMat"]) S["scn.treeBulbGlowMat"].uniforms.uOpacity.value = 0.36 + 0.52 * nf;
+      if (S["scn.lampSpr"]) S["scn.lampSpr"].opacity = 0.1 + 0.72 * nf;
+      if (S["scn.lampGlowMat"]) S["scn.lampGlowMat"].uniforms.uOpacity.value = 0.08 + 0.8 * nf;
+      if (S["scn.treeBulbGlowMat"]) S["scn.treeBulbGlowMat"].uniforms.uOpacity.value = 0.04 + 0.84 * nf;
     });
   }
 
@@ -1984,6 +1984,53 @@
     return geo;
   }
 
+  /* The village tree wore a full coat of snow and vanished into the white town. Recolor the baked parts once (no new
+     geometry): boughs a deep green, snow left only as patches on the outer lobes (about a third), baubles larger and in four colors. */
+  const treeSnowPatches = (src, tiers) => {
+    const g = src.clone(), p = g.attributes.position, c = g.attributes.color, out = new Float32Array(p.count * 3), cc = new THREE.Color();
+    const lo = new THREE.Color(0x0f4732), hi = new THREE.Color(0x26754c), snow = new THREE.Color(0xe6f0fc);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), rad = Math.hypot(x, z);
+      cc.setRGB(c.getX(i), c.getY(i), c.getZ(i));
+      const white = Math.min(cc.r, cc.g, cc.b);
+      if (y > 0.95 && white > 0.5) {
+        /* the tier this point sits on = the one whose cone passes closest */
+        let ti = 0, best = 9, tt = 0;
+        tiers.forEach(([r, h, ty], k) => { const t = (y - ty) / h + 0.5, e = Math.abs(rad - r * Math.pow(Math.max(0, 1 - t * 0.88), 0.8)); if (t > -0.1 && t < 1.1 && e < best) { best = e; ti = k; tt = t; } });
+        const a = Math.atan2(z, x), n = 0.5 + 0.5 * Math.sin(a * (5 - (ti >> 1)) + ti * 2.1) * Math.cos(a * 2 + ti * 1.3);
+        const k = U.clamp((n - 0.44) * 4.5, 0, 1) * U.clamp((tt - 0.05) * 5, 0.25, 1);
+        cc.copy(lo).lerp(hi, U.clamp(tt * 0.9 + 0.1, 0, 1)).lerp(snow, y > 7.25 ? 0.8 : k);
+      }
+      out[i * 3] = cc.r; out[i * 3 + 1] = cc.g; out[i * 3 + 2] = cc.b;
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(out, 3)); return g;
+  };
+  const treeBigBaubles = (src) => {
+    const g = src.clone(), p = g.attributes.position, c = g.attributes.color, n = p.count, ix = g.index, up = new Int32Array(n), at = new Map();
+    const find = (i) => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+    for (let i = 0; i < n; i++) {   // weld by position, so a ball with split normals still counts as one piece
+      up[i] = i; const k = p.getX(i).toFixed(3) + "," + p.getY(i).toFixed(3) + "," + p.getZ(i).toFixed(3);
+      if (at.has(k)) up[i] = find(at.get(k)); else at.set(k, i);
+    }
+    if (ix) for (let i = 0; i < ix.count; i += 3) { const a = find(ix.getX(i)); up[find(ix.getX(i + 1))] = a; up[find(ix.getX(i + 2))] = a; }
+    const parts = new Map(), v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { const k = find(i); if (!parts.has(k)) parts.set(k, { box: new THREE.Box3(), ids: [] }); const q = parts.get(k); q.ids.push(i); q.box.expandByPoint(v.fromBufferAttribute(p, i)); }
+    const cols = [0xe02b3c, 0xf7b92e, 0x2f7fe0, 0xf4f0ff], out = new Float32Array(c.count * 3), col = new THREE.Color(), mid = new THREE.Vector3(), size = new THREE.Vector3(); let bi = 0;
+    for (let i = 0; i < n; i++) { out[i * 3] = c.getX(i); out[i * 3 + 1] = c.getY(i); out[i * 3 + 2] = c.getZ(i); }
+    parts.forEach((q) => {
+      q.box.getSize(size); q.box.getCenter(mid); const d = Math.max(size.x, size.y, size.z), e = Math.min(size.x, size.y, size.z);
+      if (mid.y < 0.9 || e < d * 0.7) return;
+      const ball = d > 0.15 && d < 0.4, grow = ball ? 1.75 : d < 0.15 ? 1.5 : 1;   // baubles, then the garland beads
+      if (ball) col.set(cols[bi++ % 4]);
+      const push = ball ? 1 + 0.05 / Math.max(0.3, Math.hypot(mid.x, mid.z)) : 1;
+      q.ids.forEach((i) => {
+        p.setXYZ(i, mid.x * push + (p.getX(i) - mid.x) * grow, mid.y + (p.getY(i) - mid.y) * grow, mid.z * push + (p.getZ(i) - mid.z) * grow);
+        if (ball) { const sh = 0.72 + 0.4 * U.clamp((p.getY(i) - mid.y) / (d * grow) + 0.5, 0, 1); out[i * 3] = Math.min(1, col.r * sh); out[i * 3 + 1] = Math.min(1, col.g * sh); out[i * 3 + 2] = Math.min(1, col.b * sh); }
+      });
+    });
+    g.setAttribute("color", new THREE.BufferAttribute(out, 3)); return g;
+  };
+
   /** Grand holiday centerpiece tree (~8.2 tall): circular stone curb, crimson/gold skirt, 5 snowy spruce tiers,
       golden garlands, 36 ornaments, 74 fairy bulbs, 3D glowing Star Topper, 8 gift boxes, and 10x10 warm snow pool. */
   S.holidayTree = function () {
@@ -1999,8 +2046,8 @@
     const tg = SD.Assets && SD.Assets.getGeos && SD.Assets.getGeos("assets/models/hero_holiday_tree.glb");
     if (tg && tg.foliage && tg.snow_base && tg.trim_gloss && tg.star_gold) {
       g.add(E.mesh(tg.foliage, holidayTreeFoliageMat()));
-      g.add(E.mesh(tg.snow_base, holidayTreeSnowMat()));
-      g.add(E.mesh(tg.trim_gloss, VMG()));
+      g.add(E.mesh(G("holidayTreeSnowGlb", () => treeSnowPatches(tg.snow_base, tiers)), holidayTreeSnowMat()));
+      g.add(E.mesh(G("holidayTreeTrimGlb", () => treeBigBaubles(tg.trim_gloss)), VMG()));
       g.add(E.mesh(tg.star_gold, holidayStarMat()));
     } else {
     g.add(E.mesh(G("holidayTreeBody", () => {
@@ -2067,7 +2114,7 @@
         const a = (i / 8) * Math.PI * 2 + 0.25, rad = 1.48 + (i % 2) * 0.42, sc = 0.62 + (i % 3) * 0.11;
         S0.push({ g: giftGeo(i), p: [Math.cos(a) * rad, 0.16, Math.sin(a) * rad], r: [0, a + 0.65, 0], s: sc });
       }
-      return E.merge(S0);
+      return treeSnowPatches(E.merge(S0), tiers);
     }), holidayTreeSnowMat()));
 
     // Glossy metallic ornaments, gold garlands, skirt trim & spire collar

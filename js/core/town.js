@@ -470,6 +470,8 @@
     segPath(76.0, 12.0, 86.0, 12.0, 3.0),   // East Valley Curve -> Delivery Trailhead
     segPath(72.5, 30.5, 84.5, 34.0, 3.0)    // East Valley Curve -> Cookie Bakery
   ]);
+  /* Roads and footpaths take the scene's light like the snow around them (unlit, they glowed white at night). */
+  const pathMat = (tex, off) => E.soft(new T3.MeshLambertMaterial({ map: tex, color: 0xe9edf4, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: off }), { sparkle: false, snow: false, rim: 0, fill: 0 });
   const hash = (i) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
   function flat(list, tex, order, opts) {
     const pos = [], uv = [], idx = [];
@@ -485,7 +487,7 @@
     g.setAttribute("uv", new T3.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.userData.shared = true;
     const mat = opts && opts.stone
       ? E.soft(new T3.MeshLambertMaterial({ map: tex, color: 0xffffff, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: order === -2 ? -3 : -2 }), { stone: true, sparkle: false, snow: false, rim: 0.1, fill: 0.18 })
-      : new T3.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: order === -2 ? -3 : -2 });
+      : pathMat(tex, order === -2 ? -3 : -2);
     mat.userData.shared = true;
     const m = new T3.Mesh(g, mat); m.renderOrder = order; m.matrixAutoUpdate = false; return m;
   }
@@ -584,143 +586,41 @@
     });
     return mip(t);
   }
+  /* Village Square paving, painted here: three close greys with quiet joints, snow lying over about 40% (thicker toward the
+     rim) and a snowflake medallion round the tree. The old picture had navy joints that shouted over everything else. */
   function plazaTex() {
-    if (SD.Assets && SD.Assets.loadTexture) {
-      const wt = SD.Assets.loadTexture("assets/textures/plaza_cobble.webp", { repeat: false, flipY: true });
-      if (wt) return wt;
-    }
-    const N = 512, cx = N / 2, cy = N / 2;
-    const t = E.canvasTex(N, N, (g) => {
-      g.clearRect(0, 0, N, N);
-      // dark alpine stone mortar disc
-      const base = g.createRadialGradient(cx, cy, N * 0.04, cx, cy, N * 0.48);
-      base.addColorStop(0, "rgba(74,84,106,.98)");
-      base.addColorStop(0.7, "rgba(88,100,124,.95)");
-      base.addColorStop(0.87, "rgba(154,174,204,.78)");
-      base.addColorStop(1, "rgba(226,238,252,0)");
-      g.fillStyle = base;
-      g.fillRect(0, 0, N, N);
-
-      // concentric radial alpine stone paver rings with crisp grout AO & chamfered highlights
-      g.save();
-      g.beginPath();
-      g.arc(cx, cy, N * 0.44, 0, Math.PI * 2);
-      g.clip();
-
-      const stoneCols = ["#a9b2c2", "#b8bac2", "#9ba7bc", "#c2beb8", "#94a2b8", "#c5c9d2"];
-      const ringStart = 42, ringStep = 19, maxR = N * 0.435;
-      for (let r = ringStart, ri = 0; r < maxR; r += ringStep, ri++) {
-        const rIn = r + 1.8, rOut = r + ringStep - 1.8;
-        const circ = Math.PI * 2 * (r + ringStep * 0.5);
-        const count = Math.max(14, Math.round(circ / 19));
-        const off = (ri % 2) * (Math.PI / count);
-        for (let i = 0; i < count; i++) {
-          const a0 = off + (i / count) * Math.PI * 2 + 0.016;
-          const a1 = off + ((i + 1) / count) * Math.PI * 2 - 0.016;
-          const idx = ri * 97 + i;
-          const col = stoneCols[Math.floor(hash(idx) * stoneCols.length)];
-          g.beginPath();
-          g.arc(cx, cy, rOut, a0, a1);
-          g.arc(cx, cy, rIn, a1, a0, true);
-          g.closePath();
-          g.fillStyle = col;
-          g.fill();
-          // subtle per-paver mineral roughness/hue breakup so flagstones catch light naturally
-          if (hash(idx + 31) > 0.35) {
-            const am = (a0 + a1) * 0.5, rm = (rIn + rOut) * 0.5;
-            const px = cx + Math.cos(am) * rm, py = cy + Math.sin(am) * rm;
-            const pg = g.createRadialGradient(px - 2, py - 2, 1, px, py, (rOut - rIn) * 0.72);
-            pg.addColorStop(0, hash(idx + 53) > 0.5 ? "rgba(255,255,255,.16)" : "rgba(70,84,112,.14)");
-            pg.addColorStop(1, "rgba(180,194,216,0)");
-            g.fillStyle = pg;
-            g.fill();
-          }
-          // dark grout AO border
-          g.strokeStyle = "rgba(44,54,78,.66)";
-          g.lineWidth = 1.6;
-          g.stroke();
-          // lower-outer shadow bevel arc
-          g.beginPath();
-          g.arc(cx, cy, rOut - 1.0, a0 + 0.014, a1 - 0.014);
-          g.strokeStyle = "rgba(42,54,82," + (0.20 + hash(idx + 29) * 0.16) + ")";
-          g.lineWidth = 1.15;
-          g.stroke();
-          // chamfered top-inner highlight bevel arc
-          g.beginPath();
-          g.arc(cx, cy, rIn + 1.2, a0 + 0.012, a1 - 0.012);
-          g.strokeStyle = "rgba(252,253,255," + (0.38 + hash(idx + 17) * 0.24) + ")";
-          g.lineWidth = 1.3;
-          g.stroke();
+    const N = 1024, c = N / 2, R = N * 0.47;
+    return mip(E.canvasTex(N, N, (g) => {
+      const disc = (x, y, r, col, a, ry, rot) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, "rgba(" + col + "," + a + ")"); gr.addColorStop(0.55, "rgba(" + col + "," + a * 0.72 + ")"); gr.addColorStop(1, "rgba(" + col + ",0)"); g.save(); g.translate(x, y); g.rotate(rot || 0); g.scale(r, ry || r); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
+      g.fillStyle = "#97a4bb"; g.beginPath(); g.arc(c, c, R, 0, 7); g.fill();
+      const stone = ["#b3bdce", "#bac3d2", "#abb6c9"], r0 = 138, step = 33;
+      for (let ri = 0; r0 + ri * step < R; ri++) {
+        const rIn = r0 + ri * step + 1.6, rOut = r0 + (ri + 1) * step - 1.6, n = Math.round(Math.PI * 2 * (rIn + 16) / 46), off = ri * 0.37;
+        for (let i = 0; i < n; i++) {
+          const a0 = off + i / n * Math.PI * 2 + 1.7 / rIn, a1 = off + (i + 1) / n * Math.PI * 2 - 1.7 / rIn;
+          g.beginPath(); g.arc(c, c, rOut, a0, a1); g.arc(c, c, rIn, a1, a0, true); g.closePath();
+          g.fillStyle = stone[Math.floor(hash(ri * 97 + i) * 3)]; g.fill();
+          g.strokeStyle = "rgba(236,243,252,.35)"; g.lineWidth = 1.6; g.beginPath(); g.arc(c, c, rIn + 1.6, a0, a1); g.stroke();
         }
-        // concentric mortar AO shadow groove + subtle snow-dusted border joints on outer rings
-        g.beginPath();
-        g.arc(cx, cy, r, 0, Math.PI * 2);
-        g.strokeStyle = ri >= 7 ? "rgba(232,242,255,.52)" : "rgba(44,56,82,.52)";
-        g.lineWidth = ri >= 7 ? 2.0 : 1.8;
-        g.stroke();
       }
-
-      // subtle snow-dusted pockets in outer stone joints
-      for (let i = 0; i < 64; i++) {
-        const a = hash(i + 300) * Math.PI * 2, rad = N * (0.32 + hash(i + 500) * 0.11);
-        const sx = cx + Math.cos(a) * rad, sy = cy + Math.sin(a) * rad, sr = 3.5 + hash(i + 700) * 6;
-        g.fillStyle = "rgba(244,249,255,.42)";
-        g.beginPath(); g.ellipse(sx, sy, sr, sr * 0.65, a, 0, Math.PI * 2); g.fill();
+      // medallion: pale disc with a six-armed snowflake reaching out from under the tree
+      g.fillStyle = "#a3b0c8"; g.beginPath(); g.arc(c, c, r0, 0, 7); g.fill();
+      g.strokeStyle = "#dfe8f4"; g.lineWidth = 5; g.beginPath(); g.arc(c, c, r0 - 6, 0, 7); g.stroke();
+      g.lineCap = "round"; g.lineWidth = 7;
+      for (let i = 0; i < 6; i++) {
+        g.save(); g.translate(c, c); g.rotate(i * Math.PI / 3 + Math.PI / 6);
+        g.beginPath(); g.moveTo(60, 0); g.lineTo(122, 0); [92, 107].forEach((x) => { g.moveTo(x, 0); g.lineTo(x + 13, 15); g.moveTo(x, 0); g.lineTo(x + 13, -15); }); g.stroke(); g.restore();
       }
-
-      // central hearth stone rosette (compass starburst around the central holiday tree)
-      g.beginPath();
-      g.arc(cx, cy, 42, 0, Math.PI * 2);
-      g.fillStyle = "#697996";
-      g.fill();
-      g.lineWidth = 2.6;
-      g.strokeStyle = "rgba(245,249,255,.72)";
-      g.stroke();
-      for (let i = 0; i < 12; i++) {
-        const a0 = (i / 12) * Math.PI * 2 + 0.03;
-        const a1 = ((i + 1) / 12) * Math.PI * 2 - 0.03;
-        g.beginPath();
-        g.moveTo(cx + Math.cos(a0) * 16, cy + Math.sin(a0) * 16);
-        g.arc(cx, cy, 38, a0, a1);
-        g.lineTo(cx + Math.cos(a1) * 16, cy + Math.sin(a1) * 16);
-        g.closePath();
-        g.fillStyle = i % 2 ? "#cfd7e3" : "#9aa6ba";
-        g.fill();
-        g.strokeStyle = "rgba(44,54,78,.5)"; g.lineWidth = 1.0; g.stroke();
+      // wind-blown snow: long soft patches, few near the middle, closing up at the rim
+      for (let i = 0; i < 95; i++) {
+        const a = hash(i + 300) * Math.PI * 2, u = Math.pow(hash(i + 500), 0.55), rad = 165 + u * (R - 165), sr = 16 + hash(i + 700) * 34 + u * 14;
+        disc(c + Math.cos(a) * rad, c + Math.sin(a) * rad, sr * 1.9, "226,236,248", 0.5 + 0.38 * u, sr * 0.8, a + 1.57 + (hash(i + 900) - 0.5));
       }
-      g.beginPath();
-      g.arc(cx, cy, 16, 0, Math.PI * 2);
-      g.fillStyle = "#dfb968";
-      g.fill();
-      g.strokeStyle = "rgba(255,248,220,.7)"; g.lineWidth = 1.5; g.stroke();
-      g.restore();
-
-      // snowy feathered perimeter drifts around plaza border
-      for (let i = 0; i < 48; i++) {
-        const a = (i / 48) * Math.PI * 2 + hash(i + 9) * 0.08;
-        const rad = N * (0.415 + hash(i + 41) * 0.035);
-        const sx = cx + Math.cos(a) * rad, sy = cy + Math.sin(a) * rad;
-        const sr = 12 + hash(i + 73) * 14;
-        const sg = g.createRadialGradient(sx, sy, 2, sx, sy, sr);
-        sg.addColorStop(0, "rgba(246,250,255,.92)");
-        sg.addColorStop(0.55, "rgba(226,238,254,.45)");
-        sg.addColorStop(1, "rgba(226,238,254,0)");
-        g.fillStyle = sg;
-        g.beginPath();
-        g.arc(sx, sy, sr, 0, Math.PI * 2);
-        g.fill();
-      }
-      // soft outer alpha feather so square plane edge is completely invisible
+      for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2 + hash(i + 9) * 0.1; disc(c + Math.cos(a) * R * 0.97, c + Math.sin(a) * R * 0.97, 34 + hash(i + 41) * 30, "228,238,249", 0.9); }
       g.globalCompositeOperation = "destination-in";
-      const mask = g.createRadialGradient(cx, cy, N * 0.34, cx, cy, N * 0.49);
-      mask.addColorStop(0, "rgba(255,255,255,1)");
-      mask.addColorStop(0.75, "rgba(255,255,255,.82)");
-      mask.addColorStop(1, "rgba(255,255,255,0)");
-      g.fillStyle = mask;
-      g.fillRect(0, 0, N, N);
-      g.globalCompositeOperation = "source-over";
-    });
-    return mip(t);
+      const m = g.createRadialGradient(c, c, N * 0.40, c, c, N * 0.495); m.addColorStop(0, "rgba(255,255,255,1)"); m.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = m; g.fillRect(0, 0, N, N); g.globalCompositeOperation = "source-over";
+    }));
   }
   function cocoaApronTex() {
     const W = 512, H = 320, cx = W * 0.56, cy = H * 0.5;
@@ -759,7 +659,7 @@
           if (g.roundRect) g.roundRect(x + 1.5, y + 1.5, cw - 3.2, ch - 3.2, 4.5);
           else g.rect(x + 1.5, y + 1.5, cw - 3.2, ch - 3.2);
           g.fill();
-          g.strokeStyle = "rgba(44,54,78,.54)"; g.lineWidth = 1.25; g.stroke();
+          g.strokeStyle = "rgba(94,108,136,.30)"; g.lineWidth = 1.25; g.stroke();
           g.fillStyle = "rgba(255,255,255,.30)";
           g.fillRect(x + 3.5, y + 2.6, cw - 7.5, 2.0);
         }
@@ -881,10 +781,14 @@
     const g = new T3.BufferGeometry();
     g.setAttribute("position", new T3.Float32BufferAttribute(pos, 3));
     g.setAttribute("uv", new T3.Float32BufferAttribute(uv, 2));
+    const nrm = new Float32Array(pos.length); for (let ni = 1; ni < nrm.length; ni += 3) nrm[ni] = 1;
+    g.setAttribute("normal", new T3.BufferAttribute(nrm, 3));
     g.setAttribute("aFade", new T3.Float32BufferAttribute(fade, 1));
     g.setIndex(idx); g.userData.shared = true;
-    const mat = new T3.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const mat = pathMat(tex, -2), soft = mat.onBeforeCompile, softKey = mat.customProgramCacheKey;
+    mat.customProgramCacheKey = () => "road" + softKey();
     mat.onBeforeCompile = (sh) => {
+      soft(sh);
       sh.vertexShader = sh.vertexShader
         .replace("#include <common>", "#include <common>\nattribute float aFade;\nvarying float vEndFade;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvEndFade = aFade;");
@@ -940,6 +844,19 @@
       [-1, 1].forEach((s) => L.push({ g: box(0.54, 0.06, 0.21), c: col, p: [s * 0.26, yu + 0.128, z], r: [-Math.atan2(2 * h * u / len, 1), s * 0.56, 0] }));
     });
     return { P, L };
+  }
+  /* Entrance and yard spots: a filled, soft-edged circle with a clear rim, tinted by its material (2 triangles each). */
+  let ringTexture = null;
+  function ringTex() {
+    if (ringTexture) return ringTexture;
+    const N = 256, c = N / 2;
+    ringTexture = mip(E.canvasTex(N, N, (g) => {
+      const gr = g.createRadialGradient(c, c, 0, c, c, c * 0.86);
+      gr.addColorStop(0, "rgba(255,255,255,.30)"); gr.addColorStop(0.7, "rgba(255,255,255,.42)"); gr.addColorStop(1, "rgba(255,255,255,.62)");
+      g.fillStyle = gr; g.beginPath(); g.arc(c, c, c * 0.86, 0, 7); g.fill();
+      g.strokeStyle = "rgba(255,255,255,1)"; g.lineWidth = c * 0.13; g.beginPath(); g.arc(c, c, c * 0.86, 0, 7); g.stroke();
+    }));
+    ringTexture.userData = { shared: true }; return ringTexture;
   }
   function makeLightPoolTex() {
     const N = 128, c = N / 2;
@@ -1041,6 +958,7 @@
     });
 
     // organic undulating snowbank drifts hugging outer curves & safe outer plaza curb (strictly clear of drive lanes & Cocoa apron!)
+    const underLamp = (d) => LAMPS.some((l) => Math.hypot(d[0] - l[0], d[1] - l[1]) < 3.4 + Math.max(d[2], d[4]));   // a drift would cut a dark hole in the lamp's pool of light
     const curveDrifts = [];
     [0, 1, 2, 3, 4, 5].forEach((ci) => {
       const sp = ROAD_SPLINES[ci], n = ci === 0 ? 18 : 11, pts = sp.getPoints(n);
@@ -1067,7 +985,7 @@
       [14.5, 14.0, 2.2, 0.24, 1.3], [11.4, 16.3, 2.0, 0.22, 1.2], [-6.5, 14.0, 2.1, 0.23, 1.25], [-8.8, 10.9, 2.2, 0.24, 1.3],
       [-10.3, 7.3, 1.9, 0.20, 1.2], [-8.8, -3.9, 2.1, 0.23, 1.25], [-6.5, -7.0, 2.2, 0.24, 1.3], [11.4, -9.3, 2.0, 0.22, 1.2]
     ].forEach((d) => curveDrifts.push(d));
-    if (curveDrifts.length) curveDrifts.forEach((d) => B.objAt(S.drifts([d]), d[0], d[1]));
+    curveDrifts.forEach((d) => { if (!underLamp(d)) B.objAt(S.drifts([d]), d[0], d[1]); });
 
     // --- 9 houses (7 on Maple Crescent + 2 south valley cottages), yards, mailboxes
     const HOUSE_SCALES = [[1, 1, 1], [0.94, 0.96, 0.98], [1.04, 1.05, 1.02], [0.91, 0.93, 0.95], [1.03, 1.04, 1.02], [0.93, 0.95, 0.96], [1.02, 1.04, 1.01], [0.96, 0.94, 0.97], [1.02, 1.05, 1.02]];
@@ -1127,14 +1045,14 @@
         aoBlobs.push([ws[0], ws[1], 1.45, 1.05, ry]);
       }
       const dp = houseWorld(x, z, ry, 0, 5.8);
-      lightPools.push([dp[0], dp[1], 5.2, 4.4]);
+      lightPools.push([dp[0], dp[1], 9.0, 6.4]);   // warm spill from the front windows
     });
 
     // --- Wrought-iron street lamps along Maple Crescent, Village Square, West & East Loops, South Riverbend
     LAMPS.forEach(([x, z, ry]) => {
       B.obj(S.lamp(), x, z, ry); ob.circ(x, z, 0.28, 2); shadows.push([x, z, 0.55]);
       aoBlobs.push([x, z, 0.86, 0.86, 0]);
-      lightPools.push([x + 0.42 * Math.cos(ry), z - 0.42 * Math.sin(ry), 4.4, 4.4]);
+      lightPools.push([x + 0.42 * Math.cos(ry), z - 0.42 * Math.sin(ry), 9.2, 9.2]);
     });
 
     // --- Timber Resort Lodge (replaces the Ride Shop stand; id "rideshop" + alias "lodge")
@@ -1152,7 +1070,7 @@
       const pl = PLACES.rideshop;
       const signW = lodgeWorld(0, 7.6);
       const lDoor = lodgeWorld(0, 6.0);
-      lightPools.push([lDoor[0], lDoor[1], 7.4, 6.4]);
+      lightPools.push([lDoor[0], lDoor[1], 12.5, 9.5]);
       aoBlobs.push([LODGE.x, LODGE.z, 13.8, 9.2, LODGE.ry]);
       pl.pinPos = new T3.Vector3(LODGE.x, 9.8, LODGE.z);
       pl.signPos = new T3.Vector3(signW[0], 5.2, signW[1]);
@@ -1183,7 +1101,8 @@
       B.obj(S.firepit(), FIREPIT.x, FIREPIT.z);
       ob.circ(FIREPIT.x, FIREPIT.z, 1.45, 1.2); shadows.push([FIREPIT.x, FIREPIT.z, 1.8]);
       aoBlobs.push([FIREPIT.x, FIREPIT.z, 2.9, 2.9, 0]);
-      lightPools.push([FIREPIT.x, FIREPIT.z, 6.8, 6.8]);
+      lightPools.push([FIREPIT.x, FIREPIT.z, 10, 10]);
+      lightPools.push([sx, sz, 13, 13]);   // the tree lights warm the plaza around it
       [[FIREPIT.x, FIREPIT.z - 2.9, 0], [FIREPIT.x + 2.9, FIREPIT.z + 0.5, -1.2], [FIREPIT.x - 2.5, FIREPIT.z + 2.4, 2.2],
        [-6.5, 10.5, 0.4], [11.5, 15.5, -2.5]].forEach(([bx, bz, ry]) => {
         B.obj(S.bench(), bx, bz, ry); ob.circ(bx, bz, 0.95, 1.1); shadows.push([bx, bz, 1.2, 0.7]);
@@ -1532,7 +1451,7 @@
       [-33.2, 17.8, 1.14, 3], [-30.8, 15.2, 0.80, 2], [-23.8, 17.5, 0.96, 0], [-33.5, 56.2, 1.15, 2], [-30.5, 59.5, 0.88, 3], [-27.5, 62.2, 1.24, 1],
       [-4.2, 56.2, 1.18, 1], [-1.5, 58.8, 0.82, 3], [10.2, 44.5, 1.14, 3], [12.8, 47.0, 0.84, 0], [27.0, 13.2, 1.04, 2], [44.5, 15.2, 1.22, 3], [47.2, 17.8, 0.86, 1], [58.2, 12.2, 1.12, 0],
       [49.2, -14.8, 1.18, 3], [52.2, -15.2, 0.80, 1], [61.5, 9.2, 1.08, 1], [92.5, 46.2, 1.22, 2], [95.0, 48.8, 0.84, 0], [69.8, 62.2, 1.16, 3]
-    ].forEach((t) => { trees.push(t); ob.circ(t[0], t[1], 0.72 * t[2], 3.8 * t[2]); });
+    ].forEach((t) => { trees.push(t); ob.circ(t[0], t[1], 0.72 * t[2], 3.8 * t[2]); tall.push({ x: t[0], z: t[1], cone: 1.75 * t[2], h: 4.5 * t[2], crown: t[3] === 3 ? 1.5 * t[2] : 0 }); });   // variant 3: a bare tree with a wide crown
 
     // --- Chunk-merged village dressing: firewood stacks, frosted holly shrubs, snow boulders & plaza bunting
     if (typeof S.woodStack === "function") {
@@ -1594,7 +1513,7 @@
 
     far.forEach(([x, z, sc]) => { const fy = Math.max(0, hillY(x, z) - 0.12); tall.push({ x, z, r: 1.1 * sc, h: 3.6 * sc }); BnoSh.parts(vm, farTree(), x, z, rnd(0, 6), sc, fy); shadows.push([x, z, 1.5 * sc]); });
     const binAt = (list, fn, cs) => { const m = new Map(); list.forEach((t) => { const k = Math.floor(t[0] / (cs || CHUNK)) + "|" + Math.floor(t[1] / (cs || CHUNK)); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); m.forEach((l) => B.objAt(fn(l), l[0][0], l[0][1])); };
-    drifts.forEach((d) => BnoSh.objAt(S.drifts([d]), d[0], d[1]));
+    drifts.forEach((d) => { if (!underLamp(d)) BnoSh.objAt(S.drifts([d]), d[0], d[1]); });
     binAt(trees, (l) => S.forest(l), 32);
     binAt(shadows, (l) => S.shadows(l), 48);
 
@@ -3207,8 +3126,9 @@
 
     // home front door hinge + custom porch decorations inside porchAnchor
     const hx = HOME.x, hz = HOME.z + 2.5;
-    const way = E.mesh(new T3.PlaneGeometry(1.5, 2.66), new T3.MeshBasicMaterial({ color: 0xffd58a }), hx, 1.65, hz + 0.028); dyn.add(way);
-    const hinge = new T3.Group(); hinge.position.set(-0.75, 0, 2.55); porchAnchor.add(hinge);
+    /* the cottage wall has a flat cream panel at local z 2.60 where the door goes: the warm hallway and the leaf stand in front of it */
+    const way = E.mesh(new T3.PlaneGeometry(1.5, 2.66), new T3.MeshBasicMaterial({ color: 0xffd58a }), hx, 1.65, hz + 0.106); dyn.add(way);
+    const hinge = new T3.Group(); hinge.position.set(-0.75, 0, 2.66); porchAnchor.add(hinge);
     const porchExtras = new T3.Group(); porchExtras.name = "porchExtras"; porchAnchor.add(porchExtras);
     s.door = hinge; s.doorGoal = 0; s.porchExtras = porchExtras;
     buildPorch(s, player);
@@ -3216,12 +3136,9 @@
     // 5 subtle glowing interactive spot rings for Maya's porch & front lawn
     const spotGroup = new T3.Group();
     spotGroup.name = "yardSpotRings";
-    const spotRingGeo = E.geo("town.yardSpotRing", () => E.merge([
-      { g: new T3.RingGeometry(0.46, 0.60, 28) },
-      { g: new T3.RingGeometry(0.16, 0.24, 20) }
-    ]));
+    const spotRingGeo = E.geo("town.yardSpotRing", () => new T3.PlaneGeometry(1.36, 1.36));
     HOME_SPOTS.forEach((spot, idx) => {
-      const mat = new T3.MeshBasicMaterial({ color: 0xffe484, transparent: true, opacity: 0.48, depthWrite: false });
+      const mat = new T3.MeshBasicMaterial({ color: 0x3f9df0, map: ringTex(), transparent: true, opacity: 0.6, depthWrite: false });
       const ring = new T3.Mesh(spotRingGeo, mat);
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(spot.pos[0], spot.pos[1] + 0.038, spot.pos[2]);
@@ -3235,7 +3152,7 @@
     s.spotGroup = spotGroup;
 
     // per-portal entrance rings + hovering status badges + map pins
-    const ringGeo = E.geo("town.ring", () => E.merge([{ g: new T3.RingGeometry(1.42, 1.8, 40) }, { g: new T3.RingGeometry(2.02, 2.12, 40) }]));
+    const ringGeo = E.geo("town.ring", () => new T3.PlaneGeometry(4.24, 4.24));
     const lockBorderGeo = E.geo("town.lockRing", () => new T3.RingGeometry(2.12, 2.34, 40));
     const lockBorderMat = new T3.MeshBasicMaterial({ color: 0x24304a, transparent: true, opacity: 0.78, depthWrite: false });
     lockBorderMat.userData.shared = true;
@@ -3243,7 +3160,7 @@
     s.pinBox = document.createElement("div"); s.pinBox.className = "town-pins"; document.body.appendChild(s.pinBox);
     ENT_IDS.forEach((id) => {
       const pl = PLACES[id];
-      const ringMat = new T3.MeshBasicMaterial({ color: ACCENT[id] || 0xffb422, transparent: true, opacity: 0.8, depthWrite: false });
+      const ringMat = new T3.MeshBasicMaterial({ color: ACCENT[id] || 0xffb422, map: ringTex(), transparent: true, opacity: 0.8, depthWrite: false });
       if (!s.ringMat) s.ringMat = ringMat;
       const r = E.mesh(ringGeo, ringMat, pl.ent[0], 0.05, pl.ent[1]);
       r.rotation.x = -Math.PI / 2; r.renderOrder = 2; dyn.add(r);
@@ -3679,6 +3596,11 @@
     const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
     for (let i = 0; i < tall.length; i++) {
       const o = tall[i]; let t;
+      if (o.cone) {   // a tree's boughs, not just its trunk: skip it when it stands beside or behind the child
+        t = U.clamp(((o.x - ax) * dx + (o.z - az) * dz) / len2, 0, 1); if (t > 0.9) continue;
+        const y = ay + (by - ay) * t; const w = o.crown ? (y > o.crown ? o.cone : 0) : o.cone * (1 - y / o.h); if (y < o.h + 0.4 && Math.hypot(ax + dx * t - o.x, az + dz * t - o.z) < w + 0.45) return true;
+        continue;
+      }
       if (o.r != null) { t = U.clamp(((o.x - ax) * dx + (o.z - az) * dz) / len2, 0, 1); if (Math.hypot(ax + dx * t - o.x, az + dz * t - o.z) > o.r + 0.3) continue; }
       else {
         let t0 = 0, t1 = 1; const x0 = o.x - o.hw - 0.15, x1 = o.x + o.hw + 0.15, z0 = o.z - o.hd - 0.15, z1 = o.z + o.hd + 0.15;
@@ -4012,7 +3934,7 @@
       if (showSpots) {
         for (let i = 0; i < s.spotRings.length; i++) {
           const sr = s.spotRings[i], sx = HOME.x + sr.spot.pos[0], sz = HOME.z + sr.spot.pos[2];
-          sr.mat.opacity = E.reduceMotion ? 0.45 : 0.36 + 0.22 * Math.sin(t * 3.0 + sr.ph);
+          sr.mat.opacity = E.reduceMotion ? 0.8 : 0.78 + 0.14 * Math.sin(t * 2.2 + sr.ph);
           const sc = E.reduceMotion ? 1 : 1 + 0.06 * Math.sin(t * 2.6 + sr.ph);
           sr.ring.scale.setScalar(sc);
           const dSpot = Math.hypot(p.x - sx, p.z - sz);
@@ -4083,8 +4005,9 @@
     s.door.rotation.y += (s.doorGoal - s.door.rotation.y) * Math.min(1, dt * 4);
     if (STATIC && STATIC.lightPoolMat) {
       const nf = (E.nightFactor && E.nightFactor.value) || 0;
-      STATIC.lightPoolMat.opacity = 0.12 + 0.54 * nf + (E.reduceMotion ? 0 : 0.025 * Math.sin(t * 7.2) * nf);
+      STATIC.lightPoolMat.opacity = 0.02 + 0.74 * nf * (0.4 + 0.6 * nf) + (E.reduceMotion ? 0 : 0.025 * Math.sin(t * 7.2) * nf);
     }
+    { const nf = (E.nightFactor && E.nightFactor.value) || 0; s.feet.material.color.setRGB(1 - 0.62 * nf, 1 - 0.56 * nf, 1 - 0.36 * nf); }   // unlit prints darken with the snow
     const camPos = E.camera.position;
     s.pins.forEach((pn) => {
       const by = pn.baseY || 3.65;
@@ -4109,7 +4032,7 @@
           pn.badge.scale.set(2.45 * bs, 0.92 * bs, 1);
         }
       } else {
-        pn.ringMat.opacity = E.reduceMotion ? 0.7 : 0.62 + 0.2 * Math.sin(t * 2.2 + pn.ph);
+        pn.ringMat.opacity = E.reduceMotion ? 0.85 : 0.84 + 0.1 * Math.sin(t * 2.2 + pn.ph);
         pn.ring.scale.setScalar(E.reduceMotion ? 1.0 : 1.0 + 0.05 * Math.sin(t * 2.2 + pn.ph));
       }
     });
