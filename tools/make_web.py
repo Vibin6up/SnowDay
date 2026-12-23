@@ -24,6 +24,9 @@ DIST = os.path.join(ROOT, "dist")
 OUT = os.path.join(DIST, "snowday")
 ZIP = os.path.join(DIST, "snowday-web.zip")
 SHIP = ["index.html", "css", "js", "lib", "assets", "teach", "legal", "api"]
+SHIP_IF_THERE = []                      # nothing optional now: the release ships the teacher pages, the privacy pages and the API together
+# handed to a school by a person, or our own bookkeeping: not pages of the site
+SKIP_FILES = {"legal/it-sheet.html", "legal/school-letter-optional.html", "legal/data-columns.csv"}
 SKIP_DIRS = {"__pycache__", ".git"}
 # served as .txt so any host shows them in the browser; SKIP_EXT keeps other .md notes out of the site
 NOTICES = {"LICENSE": "LICENSE.txt", "THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.txt"}
@@ -146,7 +149,7 @@ def copy_tree(src):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         os.makedirs(os.path.join(OUT, rel), exist_ok=True)
         for f in files:
-            if os.path.splitext(f)[1].lower() in SKIP_EXT:
+            if os.path.splitext(f)[1].lower() in SKIP_EXT or f"{rel}/{f}" in SKIP_FILES:
                 continue
             shutil.copy2(os.path.join(base, f), os.path.join(OUT, rel, f))
 
@@ -261,7 +264,7 @@ def main():
     elif os.path.isdir(OUT):
         shutil.rmtree(OUT)
     os.makedirs(OUT)
-    for item in SHIP:
+    for item in SHIP + [d for d in SHIP_IF_THERE if os.path.isdir(os.path.join(ROOT, d))]:
         src = os.path.join(ROOT, item)
         if os.path.isdir(src):
             copy_tree(src)

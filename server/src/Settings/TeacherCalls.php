@@ -160,7 +160,7 @@ final class TeacherCalls
         foreach (Resolver::focused(...$layers($layer)) as $subject => $now) {
             // Only when there are more than before: too many from an older change must not block an unrelated one.
             if (count($now) > max(Resolver::MOST_FOCUS, count($focused[$subject]))) {
-                $f->problem('skills', 'Focus on ' . Resolver::MOST_FOCUS . ($subject === 'math' ? ' math' : ' reading') . ' skills at most. Take one off first.');
+                $f->problem('skills', 'Focus on ' . Resolver::MOST_FOCUS . ($subject === 'math' ? ' math' : ' ELA') . ' skills at most. Take one off first.');
             }
         }
         $f->done();

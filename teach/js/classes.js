@@ -25,9 +25,9 @@ export function Home() {
     ${old.length > 0 && html`<${Archived} old=${old} />`}`;
 }
 
-/** The guided tour (teach/tour/) is offered until it is answered once. The answer is kept with the account. */
+/** The guided tour is offered until it is answered once (kept with the account). */
 function Offer() {
-  const [on, setOn] = useState(false), ask = (...a) => api.more((call) => call(...a));
-  useEffect(() => { if (!isSample) ask("GET", "/me/tour").then((t) => setOn(!t.offered), () => {}); }, []);
-  return on && html`<section class="card row"><p class="grow"><b>New here?</b> See how it all works in a few minutes, on a made-up class.</p><${Button} onClick=${() => { setOn(false); ask("PUT", "/me/tour", {}).catch(() => {}); }}>Not now</${Button}><a class="btn main" href="?tour=start">Show me around</a></section>`;
+  const [on, setOn] = useState(), ask = (...a) => api.more((call) => call(...a)).catch(() => ({ offered: 1 }));
+  useEffect(() => { isSample || ask("GET", "/me/tour").then((t) => setOn(!t.offered)); }, []);
+  return on && html`<section class="card row"><p class="grow"><b>New here?</b> See how it all works in a few minutes, on a made-up class.</p><${Button} onClick=${() => { setOn(false); ask("PUT", "/me/tour", {}); }}>Not now</${Button}><a class="btn main" href="?tour=start">Show me around</a></section>`;
 }

@@ -85,9 +85,10 @@ return [
     'studentGifts' => $yesNo('Gifts between students', false, ['class'], 'social'),                   // D44
     'teacherGifts' => $yesNo('Coin gifts from teachers', true, ['class'], 'gifts', ['browser' => false]),
 
-    // The owner may lower the two weekly limits; the decided numbers are the most, and the database refuses anything above them.
+    // The owner may lower the teachers' weekly limit; the decided 200 is the most, and the database refuses anything above it.
     'teacherGiftWeekMost' => $flag('Teacher coins for one student in a week, at most', 'teacher_gift_week', 'gifts'),
-    'studentGiftWeekMost' => $flag('Gifts one student may give in a week, at most', 'student_gift_week', 'gifts'),     // D44
+    'studentCoinGift' => $flag('Coins in a gift from a student to a classmate; 0 = none', 'student_coin_gift', 'gifts'),               // D93
+    'studentItemGiftsWeekMost' => $flag('Small items one student may give away in a week, at most', 'student_item_gifts_week', 'gifts'),
     'teacherGiftAmounts' => $fixed('Coins in one teacher gift', [5, 10, 25, 50]),                     // D43
     'teacherGiftNoticeAt' => $fixed('Tell the teacher at this many coins in a week', 100),
 

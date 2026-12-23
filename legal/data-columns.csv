@@ -58,6 +58,12 @@ domain_rules,priority,B9,file 11
 domain_rules,note,B9,file 11
 domain_rules,created_by,B9,file 11
 domain_rules,created_at,B9,file 11
+domain_rule_approves,rule_id,B9,P-16
+domain_rule_approves,created_at,B9,P-16
+auto_approvals,user_id,A5,P-16
+auto_approvals,rule_id,A5,P-16
+auto_approvals,domain,A2,P-16
+auto_approvals,joined_at,A5,P-16
 teacher_codes,id,B7,file 11
 teacher_codes,code_hash,B7,file 11
 teacher_codes,code_hint,B7,file 11
@@ -446,3 +452,33 @@ student_gift_week_totals,given,E4,P-04
 staff_tour,user_id,A9,P-50
 staff_tour,chapter,A9,P-50
 staff_tour,seen_at,A9,P-50
+sync_events,user_id,E4,P-09
+sync_events,eid,E4,P-09
+sync_events,result,E4,P-09
+sync_events,reason,E4,P-09
+sync_events,received_at,E4,P-09
+sync_flags,id,E4,P-09
+sync_flags,user_id,E4,P-09
+sync_flags,eid,E4,P-09
+sync_flags,kind,E4,P-09
+sync_flags,reasons,E4,P-09
+sync_flags,enforced,E4,P-09
+sync_flags,amount,E4,P-09
+sync_flags,occurred_at,E4,P-09
+sync_flags,received_at,E4,P-09
+sync_flags,payload,E4,P-09
+once_claims,user_id,E2,P-09
+once_claims,claim_key,E2,P-09
+once_claims,local_day,E2,P-09
+once_claims,forever,E2,P-09
+once_claims,coins,E2,P-09
+once_claims,eid,E2,P-09
+once_claims,claimed_at,E2,P-09
+sync_days,user_id,E4,P-09
+sync_days,day,E4,P-09
+sync_days,events,E4,P-09
+sync_days,bytes,E4,P-09
+sync_days,coins,E4,P-09
+sync_days,santa,E4,P-09
+sync_days,flags,E4,P-09
+sync_days,dropped,E4,P-09
