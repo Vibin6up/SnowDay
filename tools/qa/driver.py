@@ -19,6 +19,7 @@ A run fails, whatever the test itself makes of it, on
   - scene() when there is no 3D picture or it is one single colour
   - a browser that dies or stops answering, also when the test starts another one
   - an exception, sys.exit("a reason"), or a run in which nothing was checked at all
+A test that opens its pages through a module that uses this, but does not start with driver.main, runs as it always did: faults are only printed.
 The last line is always "RESULT pass|fail <checks> <failed>", and the exit code is 0 only for a pass.
 
 An error that is meant to happen is declared, with the reason, as exactly as possible:
@@ -40,7 +41,7 @@ TOOL = os.path.splitext(os.path.basename(sys.argv[0] or "python"))[0]
 
 # ---------- the count of this run ----------
 class Run:
-    def __init__(self): self.checks, self.failed, self.browsers, self.lock = 0, [], 0, threading.Lock()
+    def __init__(self): self.checks, self.failed, self.browsers, self.lock, self.led = 0, [], 0, threading.Lock(), False   # led: main() below makes the result
     def check(self, yes, what=""):
         """Count one check. Prints nothing: the test says it in its own way."""
         with self.lock:
@@ -55,7 +56,7 @@ def known(yes, what, pointer):
     RUN.check(True, what)
     print(f"ok    {what} (was marked as a known fault, and holds again: make it a normal check)" if yes else f"KNOWN {what}: {pointer}", flush=True)
 def fault(text):
-    RUN.fail(text); line = "  FAIL browser: " + text
+    RUN.fail(text); line = ("  FAIL browser: " if RUN.led else "  browser, not counted (this test does not use driver.main): ") + text
     shot.out(line) if shot.FULL else print(line, flush=True)
 
 def stop_dev_web(home):
@@ -72,7 +73,7 @@ def stop_dev_web(home):
 
 def main(fn):
     """Runs a test and ends the process: 0 only when something was checked and nothing failed."""
-    helped = any(a in ("-h", "--help") for a in sys.argv[1:])
+    RUN.led = True; helped = any(a in ("-h", "--help") for a in sys.argv[1:])
     try: fn()
     except SystemExit as e:
         if e.code not in (None, 0):
