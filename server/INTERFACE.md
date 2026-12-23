@@ -36,7 +36,7 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 ## Calls
 | Call | Sign-in | Send | Reply |
 |---|---|---|---|
-| `GET /health` | none | | `200 {ok, db, migration, cron_age_s}`; the same shape with `ok: false` and `503` when the database is down or a nightly job is over 26 hours late. `cron_age_s` is null until a job has run |
+| `GET /health` | none | | `200 {ok, db, migration, cron_age_s, jobs: {nightly, backup}}`; the same shape with `ok: false` and `503` when the database is down (`jobs` is null then) or one of the two jobs is not `ok`: each is `ok`, `late` (no good run for 26 hours) or `never`; `nightly` also `stopped`: it did not believe the clock, or a restore was not finished, and removed nothing. On a local copy `never` is fine. `cron_age_s` is the age of the older one, null until both have run |
 | `GET /bootstrap` | none | | `{accounts_mode: "off"/"optional"/"required", google_client_id, guest_play, picture_login, min_build, server_time, flags: {allow_classless_students, answers_upload, wallet_authority: "device"/"shadow"/"server", neighborhoods: "off"/"saved"/"live", mp_snowball}}`. The rest are true/false; `google_client_id` and `min_build` may be null. No good answer within 4 seconds means `off` |
 | `POST /client-errors` | none | `{build, message, stack?, device?}`, 16 KB at most | `204`. `device` is the random id the game made for this browser; 60 reports a day each. Without it, 200 a day for the whole network. Send no names |
 | `POST /auth/nonce` | none | `{}` | `{nonce}` and a cookie, good for 5 minutes and one sign-in. Ask for a new one each time Google's button is drawn |
