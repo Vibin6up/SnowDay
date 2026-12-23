@@ -51,14 +51,17 @@ def honest(want):
                 r = p.fast(f"window.__botOff=false;const r=await __play('{g}',null,{{right:{json.dumps(right)}}});window.__botOff=true;return r", 400)
                 if not r["ok"]: ok(False, f"{g} came to its end", r); continue
                 p.honest(g, f"{g}, {'every answer right' if right else 'every third answer wrong'}", r["gained"])
+            n = [int(x) for x in value(f"SELECT COUNT(*), IFNULL(SUM(picked IS NULL OR picked = 'other'), 0), IFNULL(SUM(correct_first = 0), 0) FROM answer_events WHERE user_id IN {MINE} AND game_id = '{g}'").split()]
+            ok(n[0] > 3 and n[1] == 0 and n[2] > 0, f"{g}: what the child picked is with every answer, right and wrong", n)
         if "finds" in want:
             n = p.fast("""let n=0;for(const at of [[-90,-24],[86,44],[-38,60]]){const c=SD.save.player.coins;SD.Town.test.teleport?SD.Town.test.teleport([at[0]+3,at[1]+3]):0;SD.Town.test.walkTo(at);
                 if(await __until(()=>SD.save.player.coins>c||SD.save.player.townFound.ids.length>n,60))n++}return SD.save.player.townFound.ids.filter(x=>/^flake/.test(x)).length""")
             ok(n == 3, "the three golden snowflakes of the day are found by walking", n); p.honest("town finds", "three golden snowflakes")
             c = p.fast("""const c=SD.save.player.coins;SD.Town.test.squall();await __pause(1);const e=SD.Town.PLACES.home.ent;SD.Town.test.walkTo(e);await __until(()=>SD.save.player.coins>c,60);SD.Town.test.endSquall();return SD.save.player.coins-c""")
-            ok(c > 0, "a snow flurry: the warm-up bonus", c); p.honest("town finds", "a snow flurry", c)
+            ok(c > 0, "a snow flurry: the warm-up bonus", c); p.honest("town finds", "a snow flurry")      # the walk may cross a flake of the flurry too
         if "santa" in want:
             # All five before anything is sent: the server judges how far apart they were by the times in one batch.
+            p.ev("SD.save.player.haste={last:[],open:0};0")     # the bot of the games answers faster than a child reads: its next cards would keep it waiting
             paid = []
             for i in range(5):
                 r = p.fast("if(!await __until(__landed,2400))return{error:'no visit',s:__s()};return __take({answer:'right'})", 400, "down"); paid.append(r.get("paid")); ok("error" not in r, f"Santa's visit {i + 1} came by itself and a present was reached", r)

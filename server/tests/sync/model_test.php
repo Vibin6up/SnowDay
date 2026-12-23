@@ -252,7 +252,7 @@ foreach ([false, true] as $enforce) {
                 $pick <= 80 => $dev->ev('collect', ['key' => $keys[mt_rand(0, 9)], 'scope' => mt_rand(0, 3) ? 'day' : 'ever', 'coins' => [0, 0, 1, 1, 30][mt_rand(0, 4)]]
                     + (mt_rand(1, 4) === 1 ? ['item' => [$prize, 'ride:skates', 'hat:nothing'][mt_rand(0, 2)]] : []), $t),
                 $pick <= 90 => $dev->ev('santa', ['flyby' => 'f' . ($k['flyby'] += mt_rand(0, 1)), 'present' => mt_rand(0, 2), 'part' => mt_rand(0, 2) ? 'catch' : 'bonus',
-                    'coins' => [5, 5, 5, 0, 20][mt_rand(0, 4)]], $t),
+                    'coins' => [5, 5, 5, 0, 20][mt_rand(0, 4)]], mt_rand(0, 1) ? $t : $now - mt_rand(0, 500) * 1000),   // half of them close together: three within six minutes must come up
                 $pick <= 95 => $dev->ev('game_end', ['sid' => mt_rand(1, 10) === 1 && $k['model']->sids ? array_rand($k['model']->sids) : uuid7($t), 'game' => 'sled',
                     'secs' => mt_rand(20, 300), 'score' => mt_rand(0, 50), 'right' => 3, 'total' => 5, 'coins' => 9, 'quit' => mt_rand(1, 5) === 1], $t),
                 default => $dev->ev('session', ['kind' => ['start', 'beat', 'end'][mt_rand(0, 2)], 'place' => 'town', 'secs' => mt_rand(0, 60)], $t),
