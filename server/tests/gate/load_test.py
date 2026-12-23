@@ -122,7 +122,8 @@ def main():
         teachers = [Person(port, f"seed-teacher-{i}") for i in (1, 2, 3)]
         for t in teachers:
             if not t.sign_in(False): sys.exit(f"{t.sub} cannot sign in. Is the fake school loaded (dev.py seed)?")
-        probe = Person(port, "seed-student-125")       # nobody of the lesson: the sync counts calls for each account; probe.sign_in(False)
+        # Nobody of the lesson: the sync limits the calls of each account.
+        probe = Person(port, "seed-student-125"); probe.sign_in(False)
         def there(who, step):
             status, _ = who.call(step[0], step[1].replace("{cid}", who.cid), {} if step[0] != "GET" else None, note=False)
             return status != 404
