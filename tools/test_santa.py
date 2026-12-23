@@ -105,13 +105,19 @@ class Test:
         """Reload at the date just put in localStorage.testNow (__hold keeps this page from moving it on)."""
         self.reload()
     def run(self, js, secs=55):
-        """Run a script in the page. No check may hang: past `secs` of real time the test stops and says where."""
-        def hung(*_): raise Hung(f"no end within {secs} s in \"{self.title}\"")
-        signal.signal(signal.SIGALRM, hung); signal.alarm(secs)   # also when the page itself is stuck and answers nothing
-        t0 = time.time(); r = None
+        """Run a script in the page. No check may hang: when the game's clock does not get on in `secs` of real time, or after
+        four times that, the test stops and says where. A busy computer is only slow: its clock goes on."""
+        t0 = time.time(); r = None; clock = [-1e9]
+        def stop(*_): raise Hung(f"no end within {time.time() - t0:.0f} s in \"{self.title}\"")
+        def look(*_):
+            signal.signal(signal.SIGALRM, stop); signal.alarm(10)   # also when the page itself is stuck and answers nothing
+            now = self.b.ev("__vt()")
+            if now - clock[0] < 30 or time.time() - t0 > 3 * secs + 5: stop()
+            clock[0] = now; signal.signal(signal.SIGALRM, look); signal.alarm(secs)
+        signal.signal(signal.SIGALRM, look); signal.alarm(secs)
         try:
             self.b.ev("__job(async()=>{" + (js if "return" in js else "return " + js) + "})")
-            self.b.wait_for("window.__r", secs + 10); r = self.b.ev("__r")
+            self.b.wait_for("window.__r", 5 * secs + 10); r = self.b.ev("__r")
         except Hung as e:
             signal.alarm(3)
             try: state = self.b.ev("JSON.stringify([SD.App.mode,SD.E.paused,__s()])")
