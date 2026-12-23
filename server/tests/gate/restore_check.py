@@ -85,6 +85,8 @@ def promise():
     ok(f'"id":{kid},' in open(f"{home}/deletions.log").read() and f'"kind":"class","id":{room},' in open(f"{home}/deletions.log").read(), "deletions.log has the child and the class")
     ok(not os.path.exists(f"{home}/exports/student-pictureskid2-1.json"), "the child's export went too")
 
+    kept = lambda: len([f for f in os.listdir(f"{home}/before-restore") if f.endswith(".sql.gz")]) if os.path.isdir(f"{home}/before-restore") else 0
+    had = kept()
     w = Watch(TWO); w.start()
     r = sh(TWO, "restore.sh", file, "snowday_local", "--yes")
     w.stop = True; w.join()
@@ -92,7 +94,7 @@ def promise():
     ok(sql(TWO, f"SELECT (SELECT COUNT(*) FROM users WHERE id = {kid}) + (SELECT COUNT(*) FROM classes WHERE id = {room})") == "0", "neither the child nor the class is there")
     ok(w.shut > 20 and not w.open, f"asked {w.shut} times from the first closed moment on: the site never opened again", w.open[:3])
     ok(w.web.call("GET", "/bootstrap")[1].get("error", {}).get("code") == "maintenance" and "flags.php maintenance off" in r.stdout, "it is still in maintenance afterwards, and the last line says how to end that", r.stdout)
-    ok(len([f for f in os.listdir(f"{home}/before-restore") if f.endswith(".sql.gz")]) == 1, "what was there before the restore is kept beside it")
+    ok(kept() == had + 1, "what was there before the restore is kept beside it")
 
     print("- when deleting again is not possible, the site stays shut", flush=True)
     sql(TWO, "UPDATE app_kv SET v = 'off' WHERE k = 'flag.maintenance'")
