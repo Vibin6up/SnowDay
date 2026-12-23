@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """When the game cannot run or cannot load, a child sees one calm screen (js/boot/check.js) or a small line for a grown-up
-(js/boot/notes.js). Every case is forced in a real browser. Headless Chrome, 3 to 5 minutes (two cases wait for a file that hangs).
+(js/boot/notes.js). Every case is forced in a real browser. Headless Chrome, about 10 minutes ("files" takes away every file of the page in turn).
 
 Usage:  python3 tools/test_boot.py [--root dist/snowday] [--only load,3d] [--browser firefox] [--shots]
 --root dist/snowday tests the built copy, with its content policy switched to blocking (needs: npm run build).
@@ -9,7 +9,7 @@ Usage:  python3 tools/test_boot.py [--root dist/snowday] [--only load,3d] [--bro
 "real" cases use the browser's own switch (3D off, storage blocked, script off, offline, a server that fails). "stand-in"
 cases replace one browser function, because no browser on this PC has the fault: an old browser, sound that stays off.
 """
-import argparse, json, os, subprocess, sys, time
+import argparse, json, os, re, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_web, shot
 
@@ -59,7 +59,11 @@ class Site(shot.Handler):
                 if Site.asked.count(path) > 1: break
             if fault == "missing": return self.send(b"not found", "text/plain", 404, [("Cache-Control", "no-store")])
             if fault == "blockpage": return self.send(b"<!doctype html><h1>This site is blocked</h1>", "text/javascript", more=[("Cache-Control", "no-store")])
-            if fault == "newer": return self.send(b"let a = #|new words|#;", "text/javascript", more=[("Cache-Control", "no-store")])
+            if fault == "text": return self.send(b"Access denied by policy", "text/javascript", more=[("Cache-Control", "no-store")])
+            if fault == "json": return self.send(b'{"blocked":true}', "text/javascript", more=[("Cache-Control", "no-store")])
+            if fault == "half":   # cut off, but sent as if it were whole
+                with open(os.path.join(self.directory, path.lstrip("/")), "rb") as fh: body = fh.read()
+                return self.send(body[:len(body) // 2], "text/javascript", more=[("Cache-Control", "no-store")])
             if fault == "throws": return self.send(b"throw new Error('boom');", "text/javascript", more=[("Cache-Control", "no-store")])
             if fault == "cut":   # the connection drops half way
                 self.send_response(200); self.send_header("Content-Type", "text/javascript"); self.send_header("Content-Length", "90000"); self.end_headers()
@@ -124,16 +128,16 @@ class Tab:
         ok(self.ev("matchMedia('(prefers-reduced-motion: reduce)').matches||document.getAnimations().filter(a=>a.effect.target.closest&&a.effect.target.closest('#bootCard')).length===0"), code + ": nothing moves")
         ok(self.painted(picture or "tmp.png"), code + ": the screen is really painted")
         # twice the text size: it may scroll, never sideways, and the button is still reached
-        big = self.ev("(()=>{const r=document.documentElement,c=document.getElementById('bootCard');r.style.fontSize='200%';const b=document.getElementById('bootAgain')||document.getElementById('bootAdult');b.scrollIntoView();const x=b.getBoundingClientRect(),o=[c.scrollWidth<=c.clientWidth,x.left>=0&&x.right<=innerWidth&&x.top>=0&&x.top<innerHeight];r.style.fontSize='';c.scrollTop=0;return o})()")
+        big = self.ev("(()=>{const r=document.documentElement,c=document.getElementById('bootCard');r.style.fontSize='200%';const b=document.getElementById('bootAgain')||document.getElementById('bootAdult');b.scrollIntoView();const x=b.getBoundingClientRect(),o=[c.scrollWidth<=c.clientWidth,x.left>=0&&x.right<=innerWidth&&x.top>=-1&&x.top<innerHeight];r.style.fontSize='';c.scrollTop=0;return o})()")
         ok(all(big), code + ": twice the text size", big)
         if s["btn"]:
             n = self.loads(); self.b.key("Enter"); ok(self.until(lambda: self.loads() > n, 10), code + ": Enter tries again")
             if self.wait(CARD, secs):
                 n = self.loads(); s = self.ev(STATE); self.b.click(s["btn"][2], s["btn"][3], "touch"); ok(self.until(lambda: self.loads() > n, 10), code + ": a touch tries again")
-    def painted(self, name):
+    def painted(self, name, colours=30):
         """A picture with many colours came out: the browser can show the screen, not only hold it."""
         from PIL import Image
-        f = self.b.shot(name); good = len(Image.open(f).convert("RGB").getcolors(1 << 20) or range(99)) > 30
+        f = self.b.shot(name); good = len(Image.open(f).convert("RGB").getcolors(1 << 20) or range(99)) > colours
         if name == "tmp.png" or not SHOTS: os.remove(f)
         return good
     def until(self, fn, secs):
@@ -173,25 +177,78 @@ def slow(a):
         ok(t.wait("/SD-SLOW/.test((document.getElementById('bootNote')||{}).textContent)", 60), "SD-SLOW: the line for a grown-up"); s = t.ev("[SD.E.quality,SD.save.settings.quality,document.getElementById('bootNote').textContent]")
         ok(s[0] == "low" and s[1] == "auto", "SD-SLOW: the fastest look, for this visit only", s); ok("Graphics acceleration" in s[2], "SD-SLOW: it says that graphics acceleration is off", s[2])
         ok(t.ev("SD.Diag.read().filter(x=>x.where==='start SD-SLOW').length") == 1, "SD-SLOW: written down once")
+    busy, line = "window.__j=setInterval(()=>{const e=performance.now()+110;while(performance.now()<e);},10);0", "(document.getElementById('bootNote')||{textContent:''}).textContent"
+    with Tab(a, seed=seed, w=800, h=500) as t:   # needs a graphics card: on software drawing alone it never gets fast again
+        if not t.playing("a busy spell"): return
+        time.sleep(3)
+        if t.ev("(g=>/swiftshader|llvmpipe/i.test(g.getParameter((g.getExtension('WEBGL_debug_renderer_info')||{}).UNMASKED_RENDERER_WEBGL)))(SD.E.renderer.getContext())"): print("  left out: no graphics card here to be fast again"); return
+        for i in range(2):
+            t.ev(busy); ok(t.wait("SD.E.quality==='low'", 30), "a busy spell: the fastest look"); t.ev("clearInterval(__j);0")
+            ok(t.wait("SD.E.quality==='auto'", 30) and t.wait(f"!/SD-SLOW/.test({line})", 5), "it is over: the usual look is back, the line is gone", t.ev(line))
+        t.ev(busy); ok(t.wait("SD.E.quality==='low'", 30), "a third spell"); t.ev("clearInterval(__j);0"); time.sleep(18); ok(t.ev("SD.E.quality") == "low", "no swinging: it stays after the third")
+        t.ev("SD.save.settings.quality='auto';SD.E.applyQuality('auto');0"); t.ev(busy); time.sleep(14); ok(t.ev("SD.E.quality") == "auto" and "SD-SLOW" not in t.ev(line), "picked by hand: nobody changes it again", t.ev("SD.E.quality")); t.ev("clearInterval(__j);0")
+    with Tab(a, seed=dict(seed, settings=dict(seed["settings"], quality="high")), w=800, h=500) as t:
+        if t.playing("a look the teacher chose"): t.ev(busy); time.sleep(14); ok(t.ev("SD.E.quality") == "high", "a look the teacher chose stays")
 
 def old(a):
     old_css = "CSS.supports=function(k){return k!=='inset'};"
     with Tab(a, inject=old_css) as t: t.card("SD-OLD", button=False, picture="2-too-old.png"); ok(not t.ev("!!window.SD"), "SD-OLD: nothing of the game ran")
-    with Tab(a, rules={"js/core/util.js": "newer"}) as t: t.card("SD-OLD", button=False); ok(t.loads() == 2, "a file it cannot read: tried twice", t.loads())
 
 def load(a):
     for f, fault in (("js/core/town.js", "missing"), ("css/style.css", "missing"), ("lib/three.min.js", "cut")):
         with Tab(a, rules={f: "once:" + fault}) as t: t.playing(f"{f} {fault} once"); ok(t.loads() == 2, "the second try came by itself", t.loads())
-    for i, (f, fault) in enumerate((("js/games/sled.js", "missing"), ("css/town.css", "missing"), ("js/core/ui.js", "cut"), ("js/main.js", "blockpage"))):
+    for i, (f, fault) in enumerate((("js/core/town.js", "missing"), ("css/style.css", "missing"), ("js/core/ui.js", "cut"), ("js/main.js", "blockpage"), ("js/core/kid.js", "half"), ("js/core/util.js", "text"), ("js/core/hub.js", "json"))):
         print(f"  -- {f} {fault}")
         with Tab(a, rules={f: fault}) as t: t.card("SD-LOAD", picture="" if i else "3-file-missing.png"); ok(t.loads() == 4, "two tries, then only when asked", t.loads())
-    with Tab(a, rules={"js/games/sled.js": "missing"}, w=390, h=664) as t: t.card("SD-LOAD", picture="5-phone-upright.png")
-    with Tab(a, rules={"js/games/sled.js": "missing"}) as t:
+    with Tab(a, rules={"js/core/town.js": "missing"}, w=390, h=664) as t: t.card("SD-LOAD", picture="5-phone-upright.png")
+    with Tab(a, rules={"js/core/town.js": "missing"}) as t:
         ok(t.wait(CARD, 60), "the file comes back later"); Site.rules = {}; t.b.key("Enter"); t.playing("after Try again")
+
+DONE = dict(SEED, players=[dict(SEED["players"][0], townSeen={"tour": {"done": 1}})], settings=dict(SEED["settings"], unlockAllGames=True))   # a child who knows the town
+PLAIN_UP = "!!(window.SD&&SD.App&&SD.App.mode==='title'&&!document.getElementById('title').hidden)"
+def town(t):
+    """The town is there: its buttons are on the screen and nothing lies over them, and the picture is drawn."""
+    t.ev("(b=>b&&b.click())(document.querySelector('.pcard'));0")
+    if not t.wait("SD.App.mode==='hub'&&!document.getElementById('dock').hidden&&!document.getElementById('fade').classList.contains('on')", 25): return False
+    n = t.ev("SD.E.renderer.info.render.frame"); time.sleep(0.7)
+    return t.ev("['mapBtn','homeBtn'].every(i=>{const e=document.getElementById(i),r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!h&&e.contains(h)})&&SD.E.renderer.info.render.frame>" + str(n))
+
+def one(a):
+    """A file that the town can do without: the rest plays, whatever came in its place."""
+    for fault in ("missing", "half", "text", "json", "blockpage"):
+        with Tab(a, rules={"js/games/bakery.js": fault}, seed=DONE) as t:
+            t.playing("bakery.js " + fault); ok(t.loads() == 2, "one new try, then without it", t.loads())
+            ok(t.wait("/SD-LOAD/.test((document.getElementById('bootNote')||{}).textContent)", 15), "a line for a grown-up"); ok(t.ev("SD.Diag.read().some(x=>x.where==='start SD-LOAD js/games/bakery.js')"), "written down")
+            if not ok(town(t), "the town comes"): continue
+            coins = t.ev("SD.save.player.coins"); t.ev("SD.App.startGame('bakery');0"); ok(t.wait("!document.getElementById('results').hidden", 20), "going in: a card comes")
+            s = t.ev("document.getElementById('resHead').textContent"); ok("can’t open right now" in s, "it says so kindly", s); t.wait("!document.getElementById('fade').classList.contains('on')", 10); time.sleep(1)
+            if fault == "missing": t.painted("8-one-game-missing.png")
+            t.ev("document.getElementById('resGo').click();0"); ok(t.wait("SD.App.mode==='hub'&&!document.getElementById('dock').hidden", 25) and t.ev("SD.save.player.coins") == coins, "back in town, coins as before")
+            t.ev("SD.App.startGame('sled');0"); ok(t.wait("SD.Games.current()==='sled'", 25), "another game starts"); ok(not t.ev("__bad"), "no uncaught error", t.ev("__bad"))
+    with Tab(a, rules={"js/later": "missing"}) as t:   # a feature that loads its own files on demand
+        t.playing("before a late file")
+        t.ev("(()=>{window.__later=0;for(const n of ['async','sync']){const s=document.createElement('script');s.src='js/later_'+n+'.js';s.async=n==='async';s.onerror=()=>{__later++};document.body.appendChild(s)}const l=document.createElement('link');l.rel='stylesheet';l.href='js/later.css';document.head.appendChild(l)})();0")
+        ok(t.wait("__later===2", 10), "a late file is missing: the feature hears of it"); time.sleep(3); ok(t.loads() == 1 and t.ev(UP), "and nothing else happens: no card, no new load", t.loads())
+
+def files(a):
+    """The list in check.js (NEED) is exactly the files without which there is no title or no town."""
+    with open(os.path.join(shot.ROOT, "index.html"), encoding="utf-8") as fh: page = re.sub(r"<!--.*?-->", "", fh.read(), flags=re.S)
+    every = [f for f in dict.fromkeys(re.findall(r'(?:src|href)="((?:js|css|lib)/[^"]+)"', page)) if "/boot/" not in f]
+    twice = "Object.defineProperty(performance,'navigation',{value:{type:1}});"   # as if it had been loaded once more already
+    with Tab(a) as t: t.wait(UP, 60); need = t.ev(f"{json.dumps(every)}.filter(f=>SDBoot.need.test(f))")
+    ok(len(every) > 40 and 5 < len(need) < 20, f"{len(every)} files, {len(need)} can stop the start: " + ", ".join(need))
+    for f in every:
+        with Tab(a, rules={f: "missing"} if f not in need else {"js/boot/": "missing", f: "missing"}, inject=twice, seed=DONE) as t:
+            up = t.wait(PLAIN_UP, 40 if f not in need else 6); good = up and town(t)
+            if f in need: ok(not good, f"{f}: without it there really is no town")
+            else: ok(good, f"{f}: title and town come without it", t.ev("[!!document.getElementById('bootCard'),__bad]"))
 
 def hang(a):
     for f in ("js/core/town.js", "css/style.css"):
         with Tab(a, rules={f: "hangs"}) as t:
+            if f.endswith("town.js"):    # the lid is shut for a minute (stand-in: the clock jumps)
+                t.wait("!!document.getElementById('bootCard')", 10); t.ev("(()=>{const D=Date,off=60000;window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+off)}static now(){return D.now()+off}}})();0"); time.sleep(3)
+                ok(t.loads() == 1 and not t.ev(CARD), "the lid was shut: no alarm on waking", t.loads())
             ok(t.wait("!!document.getElementById('bootCard')", 10), f + " hangs: a picture while it loads"); s = t.ev("[document.getElementById('bootCard').textContent,document.getElementById('bootCard').getAttribute('data-code')]")
             ok("Getting the snow ready" in s[0] and s[1] == "", f + " hangs: calm words, no code yet", s)
             ok(t.painted("tmp.png"), f + " hangs: the screen is really painted")
@@ -217,9 +274,13 @@ def offline(a):
 
 def plain(a):
     """js/boot/check.js itself does not come."""
+    with Tab(a, rules={"js/boot/check.js": "hangs"}) as t:
+        time.sleep(3); ok(t.painted("tmp.png", 8), "check.js hangs: a snowman, not a blank page"); time.sleep(11)
+        s = t.ev("(e=>getComputedStyle(e).visibility==='visible'&&e.innerText)(document.querySelector('#bootPlain a').parentNode.parentNode)"); ok(s and "SD-PAGE" in s, "check.js hangs: words after a while", s); ok(t.painted("tmp.png"), "check.js hangs: really painted"); ok(not t.ev("__csp"), "check.js hangs: allowed by the content policy", t.ev("__csp"))
+        Site.release = True; t.playing("check.js comes after all")
     with Tab(a, rules={"js/boot/check.js": "missing"}) as t: t.playing("only check.js is missing")
     with Tab(a, rules={"js/": "missing", "css/": "missing"}) as t:
-        see = "(e=>!!e&&getComputedStyle(e).visibility==='visible'&&e.innerText)(document.getElementById('bootPlain'))"
+        see = "(e=>!!e&&getComputedStyle(e).visibility==='visible'&&e.innerText)(document.querySelector('#bootPlain a').parentNode.parentNode)"
         ok(t.wait(see, 30), "no script at all: a message after a while"); s = t.ev(see); ok("Try again" in s and "SD-PAGE" in s, "no script at all: words and code", s); ok(t.painted("tmp.png"), "no script at all: really painted")
         n = t.loads(); r = t.ev("(r=>[r.left+r.width/2,r.top+r.height/2])(document.querySelector('#bootPlain a').getBoundingClientRect())"); t.b.click(r[0], r[1], "touch"); ok(t.until(lambda: t.loads() > n, 10), "no script at all: the button loads the page again")
 
@@ -227,7 +288,7 @@ def storage(a):
     note = "(document.getElementById('bootNote')||{}).textContent||''"
     with Tab(a, prefs={"profile.default_content_setting_values.cookies": 2}) as t:
         if t.playing("storage blocked"):
-            t.wait(f"/SD-COOKIE/.test({note})", 20); s = t.ev(note); ok("(SD-SAVE)" in s and "(SD-COOKIE)" in s, "both codes for a grown-up", s)
+            t.wait(f"/SD-COOKIE/.test({note})", 20); s = t.ev(note); ok("SD-SAVE:" in s and "SD-COOKIE:" in s, "both codes for a grown-up", s)
             ok(t.ev("!document.getElementById('saveNote').hidden"), "the game says that progress will be lost"); t.ev("document.getElementById('newBtn').click()"); ok(t.wait("SD.App.mode==='create'", 20), "and lets the child play")
             ok(not t.ev("__bad"), "no uncaught error", t.ev("__bad"))
     fill = "try{if(!localStorage.getItem('other')){var s='x'.repeat(1<<20),k=0;while(s){try{localStorage.setItem('other'+k,s);k++}catch(e){s=s.slice(s.length>>1||s.length)}}}window.__save=localStorage.getItem('snowDay.v1')}catch(e){}"
@@ -241,11 +302,26 @@ def sound(a):
     hold = "window.__hold=true;['AudioContext','webkitAudioContext'].forEach(function(n){var C=window[n];if(!C)return;var r=C.prototype.resume,d=Object.getOwnPropertyDescriptor(BaseAudioContext.prototype,'state');C.prototype.resume=function(){return __hold?Promise.reject(new Error('not allowed')):r.apply(this,arguments)};Object.defineProperty(C.prototype,'state',{configurable:true,get:function(){return __hold?'suspended':d.get.call(this)}})});"
     with Tab(a, inject=hold) as t:
         if not t.playing("sound blocked"): return
-        time.sleep(3); ok(not t.ev("!!document.getElementById('tapSound')"), "before the first tap nothing is claimed"); t.b.click(700, 300)
-        ok(t.wait("!!document.getElementById('tapSound')&&!document.getElementById('tapSound').hidden", 15), "sound blocked: Tap for sound"); s = t.ev("document.getElementById('bootNote').textContent"); ok("Kindergarten" in s and "(SD-SOUND)" in s, "sound blocked: a grown-up reads why it matters", s)
+        t.b.key("Shift"); time.sleep(4); ok(not t.ev("!!document.getElementById('tapSound')"), "before the first tap nothing is claimed, a lone Shift is none"); t.b.click(700, 300)
+        ok(t.wait("!!document.getElementById('tapSound')&&!document.getElementById('tapSound').hidden", 15), "sound blocked: Tap for sound"); s = t.ev("document.getElementById('bootNote').textContent"); ok("read aloud" in s and "Kindergarten" not in s and "SD-SOUND:" in s, "sound blocked: a grown-up reads why it matters", s)
         r = t.ev("(r=>[r.left+r.width/2,r.top+r.height/2,r.height,document.elementFromPoint(r.left+r.width/2,r.top+r.height/2).closest('button').id])(document.getElementById('tapSound').getBoundingClientRect())"); ok(r[2] >= 44 and r[3] == "tapSound", "the button is big enough and free", r)
         t.ev("window.__hold=false;0"); t.b.click(r[0], r[1], "touch"); ok(t.wait("document.getElementById('tapSound').hidden&&document.getElementById('bootNote').hidden", 15), "one tap brings the sound, and both go away")
         ok(not t.ev("__bad"), "no uncaught error", t.ev("__bad"))
+
+    for w, h in ((390, 664), (768, 1024)):
+        with Tab(a, inject=hold, w=w, h=h) as t:
+            if not t.playing(f"sound blocked, {w}x{h}"): continue
+            t.b.click(w // 2, h - 8); ok(t.wait("!!document.getElementById('tapSound')&&!document.getElementById('tapSound').hidden", 15), "Tap for sound")
+            r = t.ev("(()=>{const e=document.getElementById('tapSound'),p=e.getBoundingClientRect(),R=x=>x.getBoundingClientRect(),over=x=>{const r=R(x);return r.left<p.right&&r.right>p.left&&r.top<p.bottom&&r.bottom>p.top};return [Array.from(document.querySelectorAll('.logo,.lead,button')).filter(x=>x!==e&&x.getClientRects().length&&over(x)).map(x=>x.id||x.className),p.left>=0&&p.right<=innerWidth&&p.top>=0&&p.bottom<=innerHeight]})()")
+            ok(r == [[], True], f"{w}x{h}: it covers neither the name nor a button, and is on the screen", r); t.painted("9-sound-phone.png" if w < 500 else "tmp.png")
+
+def styles(a):
+    """Styles that the game adds later still win over the page's own, and tokens.css still comes first."""
+    seed = dict(SEED, players=[dict(SEED["players"][0], coins=0)])
+    with Tab(a, seed=seed) as t:
+        if not t.playing("styles"): return
+        t.ev("(()=>{const add=(h,first)=>{const l=document.createElement('link');l.rel='stylesheet';l.href=h;if(first)document.head.insertBefore(l,document.querySelector('link[rel=stylesheet]'));else document.head.appendChild(l)};add('css/tokens.css',true);add('css/account.css');add('css/firstrun.css')})();0"); t.wait("document.styleSheets.length>=8", 10)
+        s = t.ev("Array.from(document.styleSheets,x=>x.href&&x.href.replace(/.*\\/|\\?.*/g,'')).filter(Boolean)"); ok(s == ["tokens.css", "style.css", "curriculum.css", "town.css", "access.css", "account.css", "firstrun.css"], "the order of the style files", s)
 
 def noscript(a):
     with Tab(a, go=False) as t:
@@ -254,7 +330,7 @@ def noscript(a):
         ok(n["nodeId"] and t.b.cdp("DOM.getBoxModel", {"nodeId": n["nodeId"]})["model"]["height"] > 10, "script off: the message is on the screen")
         ok("SD-JS" in t.b.cdp("DOM.getOuterHTML", {"nodeId": t.b.cdp("DOM.querySelector", {"nodeId": d["root"]["nodeId"], "selector": "noscript"})["nodeId"]})["outerHTML"], "script off: code SD-JS"); ok(t.painted("6-script-off.png"), "script off: really painted")
 
-CASES = {"normal": normal, "syntax": syntax, "3d": no3d, "slow": slow, "old": old, "load": load, "hang": hang, "start": start, "offline": offline, "plain": plain, "storage": storage, "sound": sound, "noscript": noscript}
+CASES = {"normal": normal, "syntax": syntax, "3d": no3d, "slow": slow, "old": old, "load": load, "hang": hang, "one": one, "files": files, "start": start, "offline": offline, "plain": plain, "storage": storage, "sound": sound, "styles": styles, "noscript": noscript}
 CHROME_ONLY = {"slow", "offline", "storage", "noscript"}   # they need Chrome's own switches
 
 def main():

@@ -6,15 +6,20 @@
   "use strict";
   var win = window, doc = document, root = doc.documentElement, me = doc.currentScript, nav = win.performance && performance.navigation;
   var again = !nav || nav.type === 1;   // the page was loaded once more already: no second try by itself, so never a loop
-  var over = false, up = false, box = null, seen = -1, start = +new Date(), last = start, timer = 0, home = "";
-  var IDLE = 30000;                     // no file for this long: something hangs
+  var over = false, up = false, box = null, seen = -1, start = +new Date(), was = start, idle = 0, timer = 0, home = "", mark;
+  var IDLE = 30000;                     // no file for this long, with somebody looking: something hangs
+  /* Only these can stop the start: without one of them there is no title or no town. Any other file that does not come costs its
+     own part (one game, the voice), and the rest plays. tools/test_boot.py takes away every file of index.html in turn and fails
+     when this list is not exactly the files that matter, so a new file needs no entry unless the town needs it. */
+  var NEED = /(?:css\/style\.css|lib\/three\.min\.js|js\/main\.js|js\/core\/(?:util|diagnostics|audio|save|engine|kid|ui|hub|games|town)\.js)$/;
+  var boot = win.SDBoot = { need: NEED, lost: [] };   // lost: what did not come, for notes.js
   var AGAIN = "Try again", NET = "Check the internet connection and the school’s web filter, then try again.";
   /* code: [small picture beside the snowman, the sentence, the button, the line for a grown-up] */
   var SAY = {
     "": ['<path d="M42 14v56M18 28l48 28M66 28L18 56" stroke="#3f8fd6"/>', "Getting the snow ready…"],
     "SD-3D": ['<path d="M8 14h68v52H8z" fill="#bfe0f7"/><path d="M14 60l18-26 14 18 8-10 14 18z" fill="#fff"/><path d="M22 20l42 42M64 20L22 62" stroke="#c22a3a" stroke-width="8"/>', "Snow Day can’t draw its pictures here. Please get a grown-up.", AGAIN, "3D graphics (WebGL) are off, blocked or missing in this browser. Close other tabs, restart the device, or use another device."],
     "SD-OLD": ['<path d="M8 12h68v46H8zM30 72h24" fill="#bfe0f7"/><path d="M42 50V24M30 34l12-12 12 12" stroke="#1f7a48" stroke-width="7"/>', "This device needs an update. Please get a grown-up.", "", "This browser is too old for Snow Day. Update the browser or the device: iPad and iPhone need iOS 15.4 or newer."],
-    "SD-LOAD": ['<path d="M22 60a14 14 0 0 1 0-28 20 20 0 0 1 38-4 16 16 0 0 1 2 32z" fill="#bfe0f7"/><path d="M42 40v32M31 61l11 12 11-12" stroke="#c22a3a" stroke-width="7"/>', "Some of the snow is missing. Let’s try again!", AGAIN, "A part of the game did not arrive. " + NET],
+    "SD-LOAD": ['<path d="M22 60a14 14 0 0 1 0-28 20 20 0 0 1 38-4 16 16 0 0 1 2 32z" fill="#bfe0f7"/><path d="M42 40v32M31 61l11 12 11-12" stroke="#c22a3a" stroke-width="7"/>', "Some of the snow is missing. Let’s try again!", AGAIN, "A part of the game did not arrive, or a damaged one did. " + NET + " If it keeps coming back, update the browser."],
     "SD-NET": ['<path d="M10 34a46 46 0 0 1 64 0M22 48a28 28 0 0 1 40 0M42 64v1" stroke-width="7"/><path d="M14 12l56 56" stroke="#c22a3a" stroke-width="8"/>', "There is no internet right now. Please get a grown-up.", AGAIN, "This device is offline. Snow Day starts by itself when the connection is back."],
     "SD-START": ['<path d="M64 26a28 28 0 1 0 6 22M68 10v18H50" stroke="#1f7a48" stroke-width="7"/>', "Oops, the snow slipped. Let’s try again!", AGAIN, "The game did not start. If this comes back, restart the device and tell us the code."]
   };
@@ -27,7 +32,7 @@
     gone("bootCard");
     root.style.visibility = "hidden";
     box = el("div", "visibility:visible;position:fixed;z-index:2147483647;top:0;left:0;right:0;bottom:0;overflow:auto;box-sizing:border-box;padding:3vh 5vw;text-align:center;color:#1d2b4f;background:#e4effb;font-family:Andika,'Trebuchet MS',Verdana,sans-serif;outline:0");
-    box.id = "bootCard"; box.setAttribute("data-code", code);
+    box.id = "bootCard"; box.dir = "ltr"; box.setAttribute("data-code", code);
     box.setAttribute("role", code ? "alertdialog" : "status"); box.setAttribute("aria-labelledby", "bootSay");
     pic = el("div", "height:36vh;min-height:110px;max-height:300px");
     pic.innerHTML = '<svg viewBox="0 0 210 160" width="100%" height="100%" aria-hidden="true" focusable="false"><g fill="none" stroke="#1d2b4f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="66" cy="112" r="42" fill="#fff"/><circle cx="66" cy="54" r="28" fill="#fff"/><path d="M40 32h52M50 30V8h32v22z" fill="#d93a48"/><path d="M56 50v1M76 50v1M66 100v1M66 120v1" stroke-width="8"/><path d="M66 58l20 5-20 4z" fill="#ff9d3c" stroke-width="3"/><path d="M104 96l22-22"/><g transform="translate(122 8)">' + s[0] + "</g></g></svg>";
@@ -62,13 +67,7 @@
   }
 
   /** The end: nothing more is loaded or run, so no half a game can start. */
-  function stop(code) {
-    over = true; clearInterval(timer);
-    // still in the head: the rest of the page becomes hidden text. (window.stop() there leaves a page that Chrome never paints.)
-    if (!doc.body) doc.write('<body><plaintext style="display:none" aria-hidden="true">');
-    else if (win.stop) win.stop();
-    show(code);
-  }
+  function stop(code) { over = true; clearInterval(timer); if (win.stop) win.stop(); show(code); }
   /** Something went wrong that a second try may cure: once by itself, then the screen. */
   function fail(code) {
     if (over || up) return;
@@ -77,6 +76,12 @@
     else { stop(""); setTimeout(function () { location.reload(); }, 1500); }
   }
   function ours(url) { return !!url && String(url).indexOf(home) === 0; }
+  /** A file did not come, or what came is not a script. One new try for any; after that only a file the town needs stops the start. */
+  function missing(url) {
+    var file = String(url).slice(home.length).replace(/[?#].*/, "");
+    if (NEED.test(file) || (!again && navigator.onLine !== false)) fail("SD-LOAD");
+    else if (boot.lost.indexOf(file) < 0) boot.lost.push(file);
+  }
 
   function draws() {
     var c = doc.createElement("canvas"), gl = null, x;
@@ -90,35 +95,44 @@
     return !!(SD && SD.App && t && (!t.hidden || SD.App.mode !== "title"));
   }
   function tick() {
-    var now = +new Date(), n = win.performance.getEntriesByType("resource").length, s;
+    var now = +new Date(), gap = now - was, n = win.performance.getEntriesByType("resource").length, s;
     if (started()) {
       up = true; clearInterval(timer);
       gone("bootPlain"); gone("bootCard"); root.style.visibility = "";
       s = doc.createElement("script"); s.src = me.src.replace("check.js", "notes.js"); doc.head.appendChild(s);
       return;
     }
-    if (n !== seen) { seen = n; last = now; }
-    if (now - last > IDLE) {
-      last = 1e15;                      // said once
+    was = now;
+    if (n !== seen || gap > 5000 || gap < 0) { seen = n; idle = 0; }   // a file came, or the lid was shut
+    else if (!doc.hidden) idle += gap;
+    if (idle > IDLE) {
+      idle = -1e15;                     // said once
       if (!again) fail("SD-LOAD");
       else show(win.SD && win.SD.App ? "SD-START" : "SD-LOAD");   // loading goes on behind it: if the rest does come, the game starts
     } else if (!box && now - start > 1200) show("");
   }
 
-  // Safari 14.1, Chrome 87 and Firefox 77 have all of these; the game's own layout and code need them
+  // Below Safari 14.1, Chrome 87 or Firefox 77 the layout breaks. Nothing older than iOS 15.4 is promised or tested; 14.1 to 15.3 may try.
   if (!win.addEventListener || !me || !win.CSS || !CSS.supports || !CSS.supports("inset", "0px") || !"".replaceAll) { stop("SD-OLD"); return; }
   if (!draws()) { stop("SD-3D"); return; }
   home = me.src.replace(/js\/boot\/.*$/, "");
-  doc.addEventListener("error", function (e) {   // a file did not come. Those the game asks for later are its own business (async, onerror)
+  /* The page's styles stand in the body (see index.html), but the game adds later ones at the end of the head, where they would lose
+     against them. They go behind them, as they are meant to. What is put in front of the empty link (tokens.css) stays there. */
+  mark = doc.querySelector("link:not([href])");
+  new MutationObserver(function (list) {
+    list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeName === "LINK" && n.rel === "stylesheet" && mark && (mark.compareDocumentPosition(n) & 4)) doc.body.appendChild(n); }); });
+  }).observe(doc.head, { childList: true });
+  doc.addEventListener("error", function (e) {   // only files of the page itself. What the game asks for later is that feature's own business
     var t = e.target;
-    if ((t.nodeName === "SCRIPT" && !t.async && ours(t.src)) || (t.nodeName === "LINK" && !t.onerror && ours(t.href))) fail("SD-LOAD");
+    if (over || up || doc.readyState === "complete") return;
+    if ((t.nodeName === "SCRIPT" && !t.async && ours(t.src)) || (t.nodeName === "LINK" && !t.onerror && ours(t.href))) missing(t.src || t.href);
   }, true);
   win.addEventListener("error", function (e) {
     var m = String(e.message);
     if (over) { e.preventDefault(); return; }
     if (up || !ours(e.filename)) return;
     if (/WebGL/i.test(m)) { e.preventDefault(); stop("SD-3D"); }
-    else if (/SyntaxError/.test(m)) { e.preventDefault(); fail(/["'`]?<["'`]?/.test(m) ? "SD-LOAD" : "SD-OLD"); }   // "<": a web page came in place of the file
+    else if (/SyntaxError/.test(m)) { e.preventDefault(); missing(e.filename); }   // cut off, or a web filter's own answer in its place
   });
   doc.addEventListener("DOMContentLoaded", function () { if (!over && !(win.SD && win.SD.App)) fail("SD-START"); });
   timer = setInterval(tick, 250);
