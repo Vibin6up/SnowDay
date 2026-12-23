@@ -1011,14 +1011,22 @@
     pomp:      { e: [0.95, 1.12, 1.50, 1.44, 1.98, 2.20], t: [0.10, 0.14, 0.052, 0.064], k: 0.84, gr: [0.020, 12, 1.2], scal: 0.010 },
     cornrows:  { e: [0.96, 1.14, 1.48, 1.40, 1.96, 2.16], t: [0.036, 0.042, 0.030, 0.034], k: 0.92, gr: [0.005, 16, 0], scal: 0.008 }
   };
-  function shellGeo(style, girl, chin) {
-    chin = chin || "round";
+  /** How much of its length hanging hair keeps: a small body gets shorter hair (the head hardly shrinks, the body does), and with a
+      backpack on, the back of it ends above the pack instead of burying it. Gives [sides, back]. */
+  function hairLen(style, grade, pack) {
+    const o = HS[style]; if (!o.drop) return [1, 1];
+    const P = GRADE_PROFILES[clampGrade(grade)], room = ((NECK_Y - 1.79) * P.torsoScale + (HEAD_Y - NECK_Y) * (P.torsoScale + P.headScale) / 2) / P.headScale - 0.14;
+    const side = Math.round(Math.min(1, P.torsoScale / 0.68) * 50) / 50; return [side, pack ? Math.min(side, Math.round(room / (o.drop[0] + o.drop[1]) * 50) / 50) : side];
+  }
+  const HAIR_MIN = 0.030, sk3 = new V3();   // the thinnest hair, as a share of the head's radius: below this the scalp shows through
+  function shellGeo(style, girl, chin, len) {
+    chin = chin || "round"; len = len || [1, 1];
     const o = HS[style];
-    return G("hair2." + style + girl + "." + chin, () => {
+    return G("hair2." + style + girl + "." + chin + (len[0] * len[1] === 1 ? "" : "." + len), () => {
       const K = [0, 0.8, 1.22, 1.57, 1.95, Math.PI].map((x, i) => [x, o.e[i]]), t = o.t;
       const edge = (ph) => knots(Math.abs(ph), K) + 0.042 * Math.exp(-Math.pow((Math.abs(ph) - 1.40) / 0.28, 2)) + (o.sweep ? o.sweep * Math.sin(ph * 1.7 + 0.4) * sstep(1.2, 0.3, Math.abs(ph)) : 0) + (o.scal ? o.scal * Math.sin(ph * 7) : 0);
-      const drop = (ph) => (o.drop ? o.drop[0] * sstep(o.drop[2], o.drop[2] + 0.5, Math.abs(ph)) + o.drop[1] * sstep(1.9, 2.7, Math.abs(ph)) : 0);
-      const far = LOD > 1, nS = far ? 4 : LOD ? (o.nS ? Math.max(4, o.nS - 2) : (o.drop ? 8 : 9)) : (o.nS || (o.drop ? 10 : 12)), nH = o.drop ? (far ? 2 : LOD ? 4 : 6) : 1, vl = o.drop ? 0.6 : 0.88, vs = [];
+      const drop = (ph) => lerp(len[0], len[1], sstep(1.5, 2.3, Math.abs(ph))) * (o.drop ? o.drop[0] * sstep(o.drop[2], o.drop[2] + 0.5, Math.abs(ph)) + o.drop[1] * sstep(1.9, 2.7, Math.abs(ph)) : 0);
+      const far = LOD > 1, thinnest = far ? 0.065 : HAIR_MIN, nS = far ? 4 : LOD ? (o.nS ? Math.max(4, o.nS - 2) : (o.drop ? 8 : 9)) : (o.nS || (o.drop ? 10 : 12)), nH = o.drop ? (far ? 2 : LOD ? 4 : 6) : 1, vl = o.drop ? 0.6 : 0.88, vs = [];
       const nu = far ? 10 : LOD ? Math.min(24, o.nu || 24) : (o.nu || 36);
       for (let i = 0; i <= nS; i++) vs.push(i / nS * vl);
       for (let i = 1; i <= nH; i++) vs.push(vl + (1 - vl) * i / nH);
@@ -1031,25 +1039,28 @@
           T = lerp(T, lerp(t[2], t[1], topFade), o.undercut);
         }
         if (o.lump) T += o.lump * lumps(ph, th);
-        T += o.gr[0] * (1 - 0.55 * s) * Math.sin(ph * o.gr[1] + th * o.gr[2]) * Math.min(1, th * 2);
+        const thin = Math.min(1, Math.max(0, T) / 0.06);   // grooves get shallower where the hair is short, or they would cut through to the skin
+        T += o.gr[0] * thin * (1 - 0.55 * s) * Math.sin(ph * o.gr[1] + th * o.gr[2]) * Math.min(1, th * 2);
         if (o.part || o.partPh != null) {
           const pp = o.partPh || 0;
           T -= 0.048 * Math.exp(-Math.pow(ph - pp, 2) / 0.015) * sstep(0.06, 0.42, th);
           T += 0.020 * Math.sin((ph - pp) * 5 + th * 2.2) * sstep(0.10, 0.65, th) * (1 - 0.5 * s);
           T += 0.018 * Math.exp(-Math.pow(Math.abs(ph - pp) - 0.34, 2) / 0.08) * sstep(0.10, 0.55, th);
         } else if (style === "crew" || style === "pomp" || style === "undercut") {
-          T += 0.018 * Math.sin(ph * 8 + th * 1.4) * sstep(0.14, 0.68, th);
+          T += 0.018 * thin * Math.sin(ph * 8 + th * 1.4) * sstep(0.14, 0.68, th);
         }
         T *= 1 - (1 - o.k * 0.85) * k * k;
         if (a > 1.75 && !o.drop) T *= lerp(1, 0.34, sstep(0.68, 1, k) * sstep(1.75, 2.55, a));
         const dr = drop(ph), w = sstep(0, 0.12, dr);
         T *= 1 - s * (1 - w);
         if (s > 0.72 && dr > 0) T *= 1 - 0.65 * sstep(0.72, 1, s);
-        headPt(dir(out, th, ph), girl, false, chin).multiplyScalar(1 + T);
+        headPt(dir(out, th, ph), girl, false, chin).multiplyScalar(1 + Math.max(thinnest, T));   // (the far kid's skull has big flat faces that stick out more)
         if (s > 0 && dr > 0) {
           let q = 1 + (o.flare || 0) * Math.sin(Math.PI * s) - (o.curl || 0) * s * s;
           if (o.wave) q += o.wave * Math.sin(s * Math.PI * 2.4 + Math.abs(ph) * 2.2);
           out.y -= dr * s; out.x *= q; out.z *= q;
+          const r = out.length(), sk = headPt(sk3.copy(out).divideScalar(r), girl, false, chin).length() * (1 + thinnest);
+          if (r < sk) out.multiplyScalar(sk / r);   // ends that curl in stop at the cheek
         }
         if (o.off) { out.x += o.off[0]; out.y += o.off[1]; out.z += o.off[2]; }
       }, { vs });
@@ -1260,15 +1271,26 @@
     return bakeLockShade(g, (u, v) => 0.76 + 0.24 * (0.5 + 0.5 * Math.cos(u * TAU * 3 + v * 28)));
   });
   /** Everything of a hair style: [{g, m | p/s/r, o: offset, acc: trim color, sec: "tail" for moving ponytail}]. */
-  function hairParts(style, girl, hat, chin, suit) {
+  const fullCap0 = (hat) => !!FULL_HATS[hat];
+  function hairParts(style, girl, hat, chin, suit, len) {
     chin = chin || "round";
+    const far = LOD > 1;
     if (suit && suit !== "none") {
       // Under an animal onesie hood, keep only a sleek close-fitting hairline shell (suppressed later inside the hood)
       return [{ g: shellGeo(style === "buzz" ? "buzz" : "crew", girl, chin) }];
     }
-    const a = [{ g: shellGeo(style, girl, chin) }], b7 = ball(7, 5), b6 = ball(6, 4), pf = puffGeo(), far = LOD > 1, fullCap = !!FULL_HATS[hat];
+    const twin = fullCap0(hat) ? 0 : PERCH_HATS[hat] ? 2 : BAND_HATS[hat] ? 1 : 0;   // 1 = moved back behind a band, 2 = moved down beside a crown
+    const nearBand = (ph, th) => BAND_HATS[hat] && (() => { const q = skullPt(new V3(), th, ph, 1.1), l = bandLean(hat, style); return q.y > 0 && Math.abs((q.z - BAND_Z) * Math.cos(l) - (q.y - BAND_Y) * Math.sin(l)) < 0.085; })();
+    const wave = (l, amp, s, back) => waveLockGeo(len && HS[style].drop ? +(l * len[back ? 1 : 0]).toFixed(3) : l, amp, s);
+    const a = [{ g: shellGeo(style, girl, chin, len) }], b7 = ball(7, 5), b6 = ball(6, 4), pf = puffGeo(), fullCap = fullCap0(hat);
     const hang = (geo, ph, th, r, s, out, sw) => !far && a.push(hangOnHead(geo, girl, ph, th, r, s, out, sw, chin));
     const bangs = (list) => list.forEach(([ph, th, side, s, out, sw]) => hang(bangGeo(side), ph, th, 1.018, s, out, sw));
+    /* Two puffs or buns, [x, y, z, size], each with its hair tie between it and the head. vol: a band or a strap goes round them, not over them. */
+    const twins = ([x, y, z, r], sy, tie) => [-1, 1].forEach((s) => {
+      const bp = [s * x * HSCL, y * HSCL, z * HSCL], bs = r * HSCL, l = Math.hypot(x, y, z), k = (l - r * 0.62) / l;
+      a.push({ g: pf, p: bp, s: [bs, bs * sy, bs], o: bp, vol: true });
+      if (!far) a.push({ g: ring("tieUp", 1, 0.4, 1, 0, 7, 4), p: [bp[0] * k, bp[1] * k, bp[2] * k], q: new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), new V3(bp[0], bp[1], bp[2]).normalize()), s: tie * HSCL, acc: true, vol: true });
+    });
     const sideTabs = () => !far && [-1, 1].forEach((s) => hang(bangGeo(s), s * 1.28, 1.32, 1.008, [0.46, 0.54, 0.58], 0.02, s * 0.06));
     if (style === "short") {
       bangs([
@@ -1285,8 +1307,8 @@
       const sp = [[0, 0.70, 1.08, 0.5], [0.58, 0.66, 1.0, 0.42], [-0.58, 0.66, 1.0, 0.42], [0, 0.28, 1.22, 0.3], [1.02, 0.42, 1.05, 0.2], [-1.02, 0.42, 1.05, 0.2],
         [1.58, 0.82, 0.92, 0], [-1.58, 0.82, 0.92, 0], [2.35, 0.58, 1.0, 0], [-2.35, 0.58, 1.0, 0], [Math.PI, 0.98, 0.92, 0], [Math.PI, 0.32, 1.08, 0], [2.7, 1.32, 0.82, 0], [-2.7, 1.32, 0.82, 0]];
       sp.forEach(([ph, th, s, fw], i) => {
-        if (fullCap && th < 0.72) return;
-        if (!far || i < 8 || i === 10) a.push(onHead(tuftGeo(), ph, th, 1.05, [1.04, s * 1.06, 1.04], [0, 0.2, fw + 0.25]));
+        if ((fullCap && th < 0.72) || (PERCH_HATS[hat] && th < 0.6) || (BAND_HATS[hat] && Math.abs(ph) > 2 && th < 0.6) || nearBand(ph, th)) return;
+        if (!far || i < 8 || i === 10) a.push(onHead(tuftGeo(), ph, th, 1.05, [1.04, s * (BAND_HATS[hat] ? 0.78 : PERCH_HATS[hat] ? 0.70 : 1.06), 1.04], [0, 0.2, fw + 0.25]));
       });
       bangs([[-0.28, 0.85, -1, [0.75, 0.68, 0.85], 0.22, -0.18], [0.28, 0.85, 1, [0.75, 0.68, 0.85], 0.22, 0.18]]);
       sideTabs();
@@ -1303,11 +1325,12 @@
       }
     }
     else if (style === "afro") {
-      if (fullCap) [[1.75, 1.56, 0.93, 0.145], [-1.75, 1.56, 0.93, 0.145], [2.6, 1.62, 0.93, 0.16]].forEach(([ph, th, r, s]) => a.push(onHead(pf, ph, th, r, s)));
+      if (fullCap) [[1.72, 1.86, 0.93, 0.118], [-1.72, 1.86, 0.93, 0.118], [2.25, 1.98, 0.95, 0.128], [-2.25, 1.98, 0.95, 0.128], [2.78, 2.04, 0.95, 0.128], [-2.78, 2.04, 0.95, 0.128]]    // a round mass under the cuff, the way big hair sits below a cap
+        .forEach(([ph, th, r, s], i) => { if (i > 1 || (hat !== "ushanka" && hat !== "beanie_muffs")) a.push(Object.assign(onHead(pf, ph, th, r, s), { loose: true })); });
       else {
         [[0, 0.1, 0.98, 0.20], [0, 0.35, 0.97, 0.125], [0.64, 0.40, 0.96, 0.125], [-0.64, 0.40, 0.96, 0.125], [1.35, 0.8, 0.95, 0.18], [-1.35, 0.8, 0.95, 0.18],
           [1.75, 1.42, 0.93, 0.168], [-1.75, 1.42, 0.93, 0.168], [2.6, 0.8, 0.96, 0.195], [-2.6, 0.8, 0.96, 0.195], [2.6, 1.5, 0.93, 0.18], [-2.6, 1.5, 0.93, 0.18]]
-          .forEach(([ph, th, r, s], i) => { if ((hat !== "earmuffs" || th !== 1.42) && (!far || i === 0 || i > 3)) a.push(onHead(pf, ph, th, r, s)); });
+          .forEach(([ph, th, r, s], i) => { if (!far || i === 0 || i > 3) a.push(onHead(pf, ph, th, r, s)); });
         if (!far) [[-0.72, 0.76, 0.058], [0.72, 0.76, 0.058]].forEach(([ph, th, s]) => a.push(onHead(pf, ph, th, 1.02, s)));
       }
     }
@@ -1318,20 +1341,20 @@
         [0.20, 0.78, 1, [0.90, 0.74, 0.90], 0.20, 0.32],
         [0.48, 0.80, 1, [0.88, 0.76, 0.90], 0.19, 0.36]
       ]);
-      [-1, 1].forEach((s) => hang(waveLockGeo(0.54, 0.022, s), s * 0.98, 1.15, 1.06, [0.95, 1, 0.95], 0.18, s * 0.06));
-      [-1, 0, 1].forEach((s) => hang(waveLockGeo(0.50, 0.018, s), Math.PI + s * 0.55, 1.38, 1.08, [1.1, 1, 1], 0.14, 0));
+      [-1, 1].forEach((s) => hang(wave(0.54, 0.022, s), s * 0.98, 1.15, 1.06, [0.95, 1, 0.95], 0.18, s * 0.06));
+      [-1, 0, 1].forEach((s) => hang(wave(0.50, 0.018, s, 1), Math.PI + s * 0.55, 1.38, 1.08, [1.1, 1, 1], 0.14, 0));
     }
     else if (style === "bob") {
       bangs([[-0.42, 0.80, -1, [0.86, 0.68, 0.88], 0.20, -0.14], [0.0, 0.77, 1, [0.92, 0.66, 0.90], 0.21, 0.06], [0.42, 0.80, 1, [0.86, 0.68, 0.88], 0.20, 0.14]]);
-      [-1, 1].forEach((s) => hang(waveLockGeo(0.32, 0.016, s), s * 1.08, 1.24, 1.07, [1, 1, 1], 0.04, -s * 0.12));
-      [-1, 1].forEach((s) => hang(waveLockGeo(0.28, 0.014, s), Math.PI - s * 0.5, 1.48, 1.07, [1.05, 1, 1], 0.04, 0));
+      [-1, 1].forEach((s) => hang(wave(0.32, 0.016, s), s * 1.08, 1.24, 1.07, [1, 1, 1], 0.04, -s * 0.12));
+      [-1, 1].forEach((s) => hang(wave(0.28, 0.014, s, 1), Math.PI - s * 0.5, 1.48, 1.07, [1.05, 1, 1], 0.04, 0));
     }
     else if (style === "ponytail") {
-      const low = fullCap, by = (low ? -0.095 : 0.236) * HSCL, bz = (low ? -0.258 : -0.212) * HSCL;
+      const low = fullCap, by = (low ? -0.095 : 0.236) * HSCL, dy = PERCH_HATS[hat] ? -0.045 * HSCL : 0, bz = (low ? -0.258 : -0.212) * HSCL + dy * 0.4;   // dy: a crown needs the place of the bow
       a[0] = { g: tailShellGeo(girl, low, chin) };
-      a.push({ g: tailGeo(low), sec: "tail" });
-      if (!far) a.push({ g: ring("tie", 0.056, 0.024, 1, 0, 9, 5), p: low ? [0.007, -0.100 * HSCL, -0.248 * HSCL] : [0.007, 0.205 * HSCL, -0.228 * HSCL], r: [low ? -1.32 : -0.82, 0, 0], s: low ? 0.92 : 1, acc: true, sec: "tail" });
-      [-1, 1].forEach((s) => a.push({ g: b7, p: [0.007 + s * (low ? 0.050 : 0.058), by, bz], s: low ? [0.045, 0.035, 0.026] : [0.054, 0.042, 0.030], r: [low ? -0.25 : 0.25, s * (low ? 0.45 : 0.28), s * (low ? -0.18 : 0.36)], acc: true, sec: "tail" }));
+      a.push({ g: tailGeo(low), p: [0, dy, dy * 0.4], sec: "tail" });
+      if (!far) a.push({ g: ring("tie", 0.056, 0.024, 1, 0, 9, 5), p: low ? [0.007, -0.100 * HSCL, -0.248 * HSCL] : [0.007, 0.205 * HSCL + dy, -0.228 * HSCL + dy * 0.4], r: [low ? -1.32 : -0.82, 0, 0], s: low ? 0.92 : 1, acc: true, sec: "tail" });
+      [-1, 1].forEach((s) => a.push({ g: b7, p: [0.007 + s * (low ? 0.050 : 0.058), by + dy, bz], s: low ? [0.045, 0.035, 0.026] : [0.054, 0.042, 0.030], r: [low ? -0.25 : 0.25, s * (low ? 0.45 : 0.28), s * (low ? -0.18 : 0.36)], acc: true, sec: "tail" }));
       bangs([
         [-0.44, 0.80, -1, [0.86, 0.68, 0.88], 0.18, -0.24],
         [-0.14, 0.78, 1, [0.92, 0.68, 0.90], 0.19, 0.26],
@@ -1342,11 +1365,7 @@
     }
     else if (style === "buns") {
       bangs([[-0.24, 0.85, -1, [0.82, 0.78, 0.88], 0.20, -0.35], [0.24, 0.85, 1, [0.82, 0.78, 0.88], 0.20, 0.35]]);
-      [-1, 1].forEach((s) => {
-        const bp = fullCap ? [s * 0.215 * HSCL, -0.105 * HSCL, -0.150 * HSCL] : [s * 0.178 * HSCL, 0.248 * HSCL, -0.042 * HSCL], bs = (fullCap ? 0.095 : 0.118) * HSCL;
-        a.push({ g: pf, p: bp, s: [bs, bs * 0.92, bs], o: bp });
-        if (!far) a.push({ g: ring("tie", 0.058, 0.023, 1, 0, 7, 4), p: fullCap ? [s * 0.184 * HSCL, -0.098 * HSCL, -0.116 * HSCL] : [s * 0.140 * HSCL, 0.185 * HSCL, -0.034 * HSCL], r: [0, 0, -s * 0.55], s: (fullCap ? 0.88 : 1.05) * HSCL, acc: true });
-      });
+      twins(fullCap ? [0.215, -0.105, -0.150, 0.095] : [[0.178, 0.248, -0.042, 0.118], [0.180, 0.236, -0.135, 0.116], [0.262, 0.105, -0.150, 0.110]][twin], 0.92, fullCap ? 0.054 : 0.0615);
     }
     else if (style === "braids") {
       bangs([[-0.24, 0.85, -1, [0.82, 0.78, 0.88], 0.20, -0.35], [0.24, 0.85, 1, [0.82, 0.78, 0.88], 0.20, 0.35]]);
@@ -1362,23 +1381,17 @@
       [-1, 1].forEach((s) => hang(bangGeo(s), s * 1.15, 1.14, 1.022, [0.88, 0.90, 0.95], 0.16, s * 0.12));
       sideTabs();
       if (!far) [[0.4, 0.45, 0.85], [-0.45, 0.45, 0.85], [1.4, 0.65, 0.85], [-1.4, 0.65, 0.85], [Math.PI, 0.75, 0.9]].forEach(([ph, th, s]) => {
-        if (!fullCap || th >= 0.72) a.push(onHead(tuftGeo(), ph, th, 1.05, [1.1, s, 1.1], [0, 0.15, 0.2]));
+        if ((!(fullCap || PERCH_HATS[hat]) || th >= 0.72) && !nearBand(ph, th)) a.push(onHead(tuftGeo(), ph, th, 1.05, [1.1, s, 1.1], [0, 0.15, 0.2]));
       });
     }
     else if (style === "wavy") {
       bangs([[-0.24, 0.84, -1, [0.88, 0.82, 0.92], 0.20, -0.38], [0.24, 0.84, 1, [0.88, 0.82, 0.92], 0.20, 0.38]]);
-      [-1, 1].forEach((s) => hang(waveLockGeo(0.46, 0.045, s), s * 0.96, 1.14, 1.07, [1.05, 1, 1.05], 0.2, s * 0.08));
-      [-1, 0, 1].forEach((s) => hang(waveLockGeo(0.44, 0.04, s), Math.PI + s * 0.52, 1.38, 1.08, [1.15, 1, 1.05], 0.16, 0));
+      [-1, 1].forEach((s) => hang(wave(0.46, 0.045, s), s * 0.96, 1.14, 1.07, [1.05, 1, 1.05], 0.2, s * 0.08));
+      [-1, 0, 1].forEach((s) => hang(wave(0.44, 0.04, s, 1), Math.PI + s * 0.52, 1.38, 1.08, [1.15, 1, 1.05], 0.16, 0));
     }
     else if (style === "puffs") {
-      [-1, 1].forEach((s) => {
-        const bp = fullCap ? [s * 0.215 * HSCL, -0.078 * HSCL, -0.150 * HSCL] : [s * 0.198 * HSCL, 0.255 * HSCL, -0.028 * HSCL], bs = (fullCap ? 0.12 : 0.165) * HSCL;
-        a.push({ g: pf, p: bp, s: [bs, bs * 0.96, bs], o: bp });
-        if (!far) {
-          a.push({ g: ring("tie", 0.06, 0.024, 1, 0, 7, 4), p: fullCap ? [s * 0.178 * HSCL, -0.078 * HSCL, -0.122 * HSCL] : [s * 0.146 * HSCL, 0.185 * HSCL, -0.028 * HSCL], r: [0, 0, -s * 0.58], s: (fullCap ? 0.9 : 1.15) * HSCL, acc: true });
-          a.push(onHead(pf, s * 0.56, 0.88, 1.03, 0.056));
-        }
-      });
+      twins(fullCap ? [0.215, -0.078, -0.150, 0.12] : [[0.198, 0.255, -0.028, 0.165], [0.206, 0.236, -0.165, 0.160], [0.292, 0.085, -0.150, 0.142]][twin], 0.96, fullCap ? 0.054 : 0.069);
+      if (!far) [-1, 1].forEach((s) => a.push(onHead(pf, s * 0.56, 0.88, 1.03, 0.056)));
     }
     else if (style === "curls" && !far) {
       [[-0.36, 0.78, 0.24, -0.2, 0.94], [0.08, 0.74, 0.24, 0.15, 0.94], [0.44, 0.80, 0.22, 0.25, 0.94], [-0.95, 1.10, 0.22, -0.12, 1.14], [0.95, 1.10, 0.22, 0.12, 1.14],
@@ -1394,20 +1407,17 @@
     }
     else if (style === "spacebuns") {
       bangs([[-0.25, 0.85, -1, [0.80, 0.78, 0.88], 0.20, -0.36], [0.25, 0.85, 1, [0.80, 0.78, 0.88], 0.20, 0.36]]);
-      const catFront = hat === "cat";
       [-1, 1].forEach((s) => {
-        hang(waveLockGeo(0.38, 0.02, s), s * 1.02, 1.18, 1.07, [0.9, 1, 0.9], 0.14, s * 0.08);
-        hang(waveLockGeo(0.38, 0.02, s), Math.PI - s * 0.45, 1.45, 1.07, [1.05, 1, 1], 0.12, 0);
-        const bp = fullCap ? [s * 0.210 * HSCL, -0.100 * HSCL, -0.150 * HSCL] : [s * (catFront ? 0.162 : 0.154) * HSCL, (catFront ? 0.288 : 0.296) * HSCL, (catFront ? -0.072 : -0.014) * HSCL], bs = (fullCap ? 0.092 : 0.106) * HSCL;
-        a.push({ g: pf, p: bp, s: [bs, bs * 0.94, bs], o: bp });
-        if (!far) a.push({ g: ring("tie", 0.054, 0.022, 1, 0, 7, 4), p: fullCap ? [s * 0.178 * HSCL, -0.098 * HSCL, -0.116 * HSCL] : [s * (catFront ? 0.132 : 0.125) * HSCL, (catFront ? 0.228 : 0.235) * HSCL, (catFront ? -0.064 : -0.014) * HSCL], r: [0, 0, -s * 0.52], s: (fullCap ? 0.85 : 1) * HSCL, acc: true });
+        hang(wave(0.38, 0.02, s), s * 1.02, 1.18, 1.07, [0.9, 1, 0.9], 0.14, s * 0.08);
+        hang(wave(0.38, 0.02, s, 1), Math.PI - s * 0.45, 1.45, 1.07, [1.05, 1, 1], 0.12, 0);
       });
+      twins(fullCap ? [0.210, -0.100, -0.150, 0.092] : [[0.154, 0.296, -0.014, 0.106], [0.150, 0.276, -0.125, 0.106], [0.262, 0.115, -0.140, 0.100]][twin], 0.94, fullCap ? 0.046 : 0.054);
     }
     else if (style === "halfup") {
       const low = fullCap;
       bangs([[-0.24, 0.84, -1, [0.86, 0.80, 0.90], 0.20, -0.38], [0.24, 0.84, 1, [0.86, 0.80, 0.90], 0.20, 0.38]]);
-      [-1, 1].forEach((s) => hang(waveLockGeo(0.42, 0.025, s), s * 0.98, 1.15, 1.07, [0.92, 1, 0.95], 0.18, s * 0.08));
-      [-1, 1].forEach((s) => hang(waveLockGeo(0.42, 0.02, s), Math.PI - s * 0.42, 1.44, 1.08, [1.05, 1, 1], 0.14, 0));
+      [-1, 1].forEach((s) => hang(wave(0.42, 0.025, s), s * 0.98, 1.15, 1.07, [0.92, 1, 0.95], 0.18, s * 0.08));
+      [-1, 1].forEach((s) => hang(wave(0.42, 0.02, s, 1), Math.PI - s * 0.42, 1.44, 1.08, [1.05, 1, 1], 0.14, 0));
       a.push({ g: tailGeo(low), p: low ? [0, 0.014 * HSCL, -0.040 * HSCL] : [0, -0.007 * HSCL, -0.026 * HSCL], s: 0.80, sec: "tail" });
       if (!far) a.push({ g: ring("tie", 0.052, 0.023, 1, 0, 8, 4), p: low ? [0.006, -0.068 * HSCL, -0.238 * HSCL] : [0.006, 0.162 * HSCL, -0.208 * HSCL], r: [low ? -1.32 : -0.82, 0, 0], s: 0.86, acc: true, sec: "tail" });
     }
@@ -1416,6 +1426,7 @@
         [-1.68, 1.24, 0.50, 0.14, 0], [1.68, 1.24, 0.50, 0.14, 0], [-2.18, 1.32, 0.52, 0.14, 0], [2.18, 1.32, 0.52, 0.14, 0], [-2.68, 1.36, 0.54, 0.12, 0], [2.68, 1.36, 0.54, 0.12, 0]]
         .forEach(([ph, th, len, out, sw], i) => {
           if (far && i % 2 === 1) return;
+          if (hat === "earmuffs" && Math.abs(ph) === 1.18) ph = Math.sign(ph) * 1.98;   // tucked behind the pad instead of hanging over it
           a.push(hangOnHead(locGeo(len), girl, ph, th, 1.07, 1, out, sw));
           if (!far && i < 4) a.push(hangOnHead(b6, girl, ph, th, 1.07, [0.030, 0.019, 0.030], out, sw));
         });
@@ -1433,7 +1444,7 @@
     }
     else if (style === "undercut") {
       if (!fullCap) {
-        a.push({ g: pompGeo(), p: [0.014 * HSCL, 0.242 * HSCL, 0.008 * HSCL], r: [-0.08, -0.22, -0.10], s: [0.88 * HSCL, 0.72 * HSCL, 0.98 * HSCL], o: [0, 0.242 * HSCL, 0] });
+        a.push({ g: pompGeo(), p: [0.014 * HSCL, 0.242 * HSCL, 0.008 * HSCL], r: [-0.08, -0.22, -0.10], s: [0.88 * HSCL, 0.72 * HSCL, 0.98 * HSCL], o: [0, 0.242 * HSCL, 0], vol: !!BAND_HATS[hat] });
         if (!far) [[-0.20, 0.66, 1, [0.72, 0.56, 0.72], 0.12, 0.30], [0.14, 0.64, 1, [0.78, 0.58, 0.74], 0.13, 0.24], [0.44, 0.72, 1, [0.68, 0.52, 0.70], 0.12, 0.20]]
           .forEach(([ph, th, sd, sc, out, sw]) => hang(bangGeo(sd), ph, th, 1.015, sc, out, sw));
       }
@@ -1443,17 +1454,17 @@
       bangs([[-0.50, 0.86, -1, [0.90, 0.72, 0.95], 0.21, -0.28], [-0.18, 0.82, 1, [0.94, 0.72, 0.95], 0.22, 0.22], [0.18, 0.82, -1, [0.94, 0.72, 0.95], 0.22, -0.22], [0.50, 0.86, 1, [0.90, 0.72, 0.95], 0.21, 0.28]]);
       sideTabs();
       [-1, 1].forEach((s) => {
-        hang(waveLockGeo(0.28, 0.022, s), s * 1.04, 1.14, 1.07, [0.92, 1, 0.95], 0.14, s * 0.08);
-        hang(waveLockGeo(0.26, 0.020, s), s * 1.48, 1.24, 1.07, [0.90, 1, 0.95], 0.12, s * 0.05);
+        hang(wave(0.28, 0.022, s), s * 1.04, 1.14, 1.07, [0.92, 1, 0.95], 0.14, s * 0.08);
+        hang(wave(0.26, 0.020, s), s * 1.48, 1.24, 1.07, [0.90, 1, 0.95], 0.12, s * 0.05);
       });
-      [-1, 0, 1].forEach((s) => hang(waveLockGeo(0.26, 0.022, s), Math.PI + s * 0.48, 1.44, 1.08, [1.05, 1, 1.05], 0.24, 0));
+      [-1, 0, 1].forEach((s) => hang(wave(0.26, 0.022, s, 1), Math.PI + s * 0.48, 1.44, 1.08, [1.05, 1, 1.05], 0.24, 0));
       if (!fullCap && !far) [[-0.44, 0.58, -1, [0.82, 0.64, 0.82], 0.10, -0.24], [0.06, 0.54, 1, [0.86, 0.66, 0.84], 0.11, 0.22], [0.48, 0.58, 1, [0.82, 0.64, 0.82], 0.10, 0.26]]
         .forEach(([ph, th, sd, sc, out, sw]) => hang(bangGeo(sd), ph, th, 1.014, sc, out, sw));
     }
     else if (style === "pomp") {
       sideTabs();
       if (!fullCap) {
-        a.push({ g: pompGeo(), p: [0, 0.220 * HSCL, 0.014 * HSCL], s: HSCL, o: [0, 0.220 * HSCL, 0.014 * HSCL] });
+        a.push({ g: pompGeo(), p: [0, 0.220 * HSCL, 0.014 * HSCL], s: HSCL, o: [0, 0.220 * HSCL, 0.014 * HSCL], vol: !!BAND_HATS[hat] });
       }
     }
     else if (style === "cornrows") {
@@ -1483,7 +1494,7 @@
 
   /* ----- accessories: builders return E.merge parts in the space of an anchor (ACC.hat: kid.anchors.head,
      ACC.scarf: kid.anchors.neck, ACC.backpack: kid.anchors.back). ----- */
-  const FLUFF = 0xf6f8fc, FLUFF_D = 0xd5dded, BEANIE_TILT = -0.3;
+  const FLUFF = 0xf6f8fc, FLUFF_D = 0xd5dded, BEANIE_TILT = -0.38;
   const beanieGeo = () => G("beanie", () => {
     const R = [[1.46, 1.05], [1.46, 1.17], [1.3, 1.18], [1.15, 1.17], [1.12, 1.125], [0.85, 1.125], [0.3, 1.16], [0, 1.19]], n = R.length - 1;
     return surf(14, n, (u, v, out) => { const t = U.clamp(v, 0, 1) * n, i = Math.min(n - 1, Math.floor(t)), f = t - i; skullPt(out, lerp(R[i][0], R[i + 1][0], f), (u - 0.5) * TAU, lerp(R[i][1], R[i + 1][1], f)); });
@@ -1500,7 +1511,7 @@
       const crownMask = sstep(0.50, 0.62, v) * (1 - sstep(0.84, 1.0, v));
       const stitch = 0.0028 * Math.sin(v * Math.PI * 24) * sstep(0.08, 0.18, v) * (1 - sstep(0.88, 1.0, v));
       const rib = (0.024 * cuffMask + 0.011 * crownMask) * wv + stitch;
-      skullPt(out, lerp(R[i][0], R[i + 1][0], f), ph, lerp(R[i][1], R[i + 1][1], f) + rib);
+      skullPt(out, lerp(R[i][0], R[i + 1][0], f) * (1 - 0.055 * Math.max(0, Math.cos(ph))), ph, lerp(R[i][1], R[i + 1][1], f) + rib);   // the front of the cuff sits higher, so the eyebrows show
     }, { raw: true });
   });
   const catEarGeo = () => G("catEar", () => { const g = new THREE.ConeGeometry(0.080, 0.155, 4); g.rotateY(Math.PI / 4); g.scale(1.05, 1, 0.48); return g; });
@@ -1634,6 +1645,73 @@
       return U.clamp(0.83 + 0.15 * (1 - v * 0.34) + lock, 0.70, 1.06);
     });
   });
+  /* ----- how hats sit on hair -----
+     Band hats (earmuffs, cat ears, antlers) and the goggle strap are pulled tight around the hair they are worn over, so
+     they neither float over short hair nor sink into big hair. Bands go in front of puffs and buns (which move back a little) and
+     around the back of tall tops. Crowns, the top hat and the halo are lifted onto the hair ("perch"). */
+  const TWINS = { puffs: 1, buns: 1, spacebuns: 1 };
+  const PERCH_HATS = { crown: 1, icecrown: 1, aurora_crown: 1, tophat: 1 };
+  /** Which way a band leans over this hair: + = toward the forehead, - = toward the back of the head. */
+  const BAND_LEAN = { puffs: 0.30, buns: 0.30, spacebuns: 0.30, undercut: -0.38, pomp: -0.38, fade: -0.95 };
+  const EAR_LEAN = { fade: 0.05, undercut: -0.26, pomp: -0.26, spiky: 0.20 }, EAR_OUT = { undercut: 0.24, pomp: 0.24 };   // cat ears and antlers stay up where they can be seen
+  const bandLean = (hat, style) => (hat !== "earmuffs" && EAR_LEAN[style] != null ? EAR_LEAN[style] : BAND_LEAN[style] != null ? BAND_LEAN[style] : -0.04);
+  const BAND_Y = 0.008, BAND_Z = -0.010;
+  /** A loop pulled tight around points: the outline (convex, like a stretched band) of everything within `slab` of the plane
+      through (0, oy, oz) that holds the x axis and leans by `lean`. Gives r(angle), angle 0 = the side, a quarter turn = the
+      top (or the front, for a strap). All shapes are the same left and right, so only |x| counts. */
+  function loopFit(clouds, lean, oy, oz, slab, full, pad) {
+    const cl = Math.cos(lean), sl = Math.sin(lean), P = [];
+    clouds.forEach(([pos, k]) => {
+      for (let i = 0; i < pos.count; i++) {
+        const x = Math.abs(pos.getX(i)) * k, y = pos.getY(i) * k - oy, z = pos.getZ(i) * k - oz;
+        if (Math.abs(z * cl - y * sl) > slab) continue;
+        const h = y * cl + z * sl; if (full || h > -0.02) P.push([x, h], [-x, h]);
+        if (!full && Math.abs(h) < 0.06) P.push([x, -0.04], [-x, -0.04]);   // the ends go straight down past the ears
+      }
+    });
+    P.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const half = (list) => { const H = []; list.forEach((q) => { while (H.length > 1 && (H[H.length - 1][0] - H[H.length - 2][0]) * (q[1] - H[H.length - 2][1]) - (H[H.length - 1][1] - H[H.length - 2][1]) * (q[0] - H[H.length - 2][0]) <= 0) H.pop(); H.push(q); }); return H; };
+    const lo = half(P), hi = half(P.reverse()), hull = lo.concat(hi.slice(1)), N = 48;
+    let R = [];
+    for (let i = 0; i < N; i++) {      // where a ray at each angle leaves the outline
+      const a = i / N * TAU, ca = Math.cos(a), sa = Math.sin(a); let best = 0;
+      for (let j = 0; j + 1 < hull.length; j++) {
+        const A = hull[j], B = hull[j + 1], ex = B[0] - A[0], ey = B[1] - A[1], d = ca * ey - sa * ex; if (Math.abs(d) < 1e-9) continue;
+        const t = (A[0] * ey - A[1] * ex) / d, u = (A[0] * sa - A[1] * ca) / d; if (t > best && u >= -1e-6 && u <= 1 + 1e-6) best = t;
+      }
+      R.push(best);
+    }
+    if (!full) for (let i = N / 2 + 1; i < N; i++) R[i] = R[0];
+    for (let n = 0; n < 2; n++) R = R.map((r, i) => Math.max(r * 0.985, (R[(i + N - 1) % N] + 2 * r + R[(i + 1) % N]) / 4));
+    const r = (a) => { const t = ((a / TAU % 1) + 1) % 1 * N, i = Math.floor(t) % N; return lerp(R[i], R[(i + 1) % N], t - Math.floor(t)) + pad; };
+    const at = (a, out, extra) => { const q = r(a) + (extra || 0), h = q * Math.sin(a); return out.set(q * Math.cos(a), oy + h * cl, oz + h * sl); };
+    /** The band itself: w = half width along the head, t = half thickness. */
+    const geo = (a0, a1, w, t, steps) => { const nx = -sl, nz = cl; return surf(LOD > 1 ? 3 : 6, LOD > 1 ? Math.ceil(steps / 3) : steps, (u, v, out) => {
+      const ps = u * TAU; at(lerp(a0, a1, v), out, Math.cos(ps) * t); out.y += Math.sin(ps) * w * nx; out.z += Math.sin(ps) * w * nz;
+    }, { raw: true, center: [0, oy, oz] }); };
+    return { r, at, geo, lean };
+  }
+  /** Moves finished parts together: turned by r, then put at p. */
+  const placed = (parts, p, r) => { const M = new THREE.Matrix4().compose(new V3(p[0], p[1], p[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], r[1], r[2])), new V3(1, 1, 1));
+    return parts.map((pt) => { const s = pt.s == null ? 1 : pt.s, q = pt.p || [0, 0, 0], e = pt.r || [0, 0, 0];
+      return Object.assign({}, pt, { m: M.clone().multiply(new THREE.Matrix4().compose(new V3(q[0], q[1], q[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(e[0], e[1], e[2])), typeof s === "number" ? new V3(s, s, s) : new V3(s[0], s[1], s[2]))) }); }); };
+  /** How far a crown or top hat must rise to sit on this hair, and the hair pressed flat under it. Changes `pos`. */
+  function perch(pos, hat, style) {
+    const top = hat === "tophat", by = (hat === "aurora_crown" ? 0.244 : hat === "crown" ? 0.250 : top ? 0.240 : 0.246) * HSCL, bz = 0.008 * HSCL, tl = -0.14, c = Math.cos(tl), sn = Math.sin(tl);
+    const rim = (top ? 0.285 : 0.195) * HSCL, H = [];
+    const hOf = (y, z) => (y - by) * c + (z - bz) * sn, rOf = (x, y, z) => Math.hypot(x, (z - bz) * c - (y - by) * sn);
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); if (y > 0.1 && rOf(x, y, z) < rim && rOf(x, y, z) > rim * 0.6) H.push(hOf(y, z)); }
+    H.sort((a, b) => a - b);
+    const soft = style === "spiky" || style === "fluffy";    // loose tips bend under a hat, they do not carry it
+    const lift = Math.max(0, (H.length ? H[Math.floor((H.length - 1) * (soft || style === "pomp" || style === "undercut" ? 0.55 : style === "afro" ? 1 : 0.94))] : 0) - 0.012);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); if (y < 0.1) continue;
+      const h = hOf(y, z) - lift, q = rOf(x, y, z), lim = top ? 0.004 : q < rim * 0.72 ? (style === "afro" ? 0.040 : 0.090) : 0.006;
+      if (h > lim && q < rim * 1.22) { const d = (h - lim) * sstep(rim * 1.22, rim * 1.02, q); pos.setXYZ(i, x, y - d * c, z - d * sn); }
+    }
+    return lift;
+  }
+
   const knitBeanieParts = (color, cuffCol) => {
     const cuff = new THREE.Color(cuffCol), body = new THREE.Color(color), top = HRY * 1.155 + 0.042;
     return [
@@ -1658,9 +1736,9 @@
       beanie(color) {
         return knitBeanieParts(color, tint(color, 0.22));
       },
-      earmuffs(color) {
-        const a = [{ g: G("muffBandHi", () => (LOD > 1 ? new THREE.TorusGeometry(HRX * 1.18, 0.022, 3, 6, Math.PI) : new THREE.TorusGeometry(HRX * 1.18, 0.020, 5, 16, Math.PI))), c: mul(color, 0.55), p: [0, 0.008, -0.014], s: [1.02, 1.14, 1.02] }];
-        [-1, 1].forEach((s) => { a.push({ g: fluffBall(), c: mul(color, 0.8), c2: tint(color, 0.15), p: [s * HRX * 1.19, -0.030, -0.014], s: [0.058, 0.112, 0.112] }); });
+      earmuffs(color, _jk, fit) {
+        const a = [{ g: fit.geo(0, Math.PI, 0.021, 0.015, 22), c: mul(color, 0.55) }], x = fit.r(0) - 0.004;
+        [-1, 1].forEach((s) => { a.push({ g: fluffBall(), c: mul(color, 0.8), c2: tint(color, 0.15), p: [s * x, -0.030, -0.014], s: [0.058, 0.112, 0.112] }); });
         return a;
       },
       beanie_muffs(color, jacketColor) {
@@ -1676,36 +1754,29 @@
       },
       bear(color) {
         const fur = new THREE.Color(0x8c5938), cuff = new THREE.Color(color), a = [
-          { g: beanieGeo(), r: [-0.22, 0, 0], f: (c, x, y) => { if (y < 0.136 * HSCL) c.copy(cuff).multiplyScalar(0.9); else c.copy(fur).multiplyScalar(0.86 + 0.32 * (y - 0.136 * HSCL)); } }];
+          { g: beanieGeo(), r: [-0.36, 0, 0], f: (c, x, y) => { if (y < 0.136 * HSCL) c.copy(cuff).multiplyScalar(0.9); else c.copy(fur).multiplyScalar(0.86 + 0.32 * (y - 0.136 * HSCL)); } }];
         [-1, 1].forEach((s) => {
           a.push({ g: fluffBall(), c: 0x6e4326, c2: 0x9b6541, p: [s * 0.192 * HSCL, 0.252 * HSCL, -0.028 * HSCL], r: [-0.22, 0, -s * 0.35], s: [0.092 * HSCL, 0.092 * HSCL, 0.052 * HSCL] });
           a.push({ g: ball(7, 5), c: 0xecd3b2, c2: 0xf9ebda, p: [s * 0.188 * HSCL, 0.248 * HSCL, 0.010 * HSCL], r: [-0.22, 0, -s * 0.35], s: [0.052 * HSCL, 0.052 * HSCL, 0.024 * HSCL] });
         });
         return a;
       },
-      cat(color, _jk, hairStyle) {
-        const buns = hairStyle === "spacebuns" || hairStyle === "buns" || hairStyle === "puffs";
-        const rx = buns ? 0.26 : -0.06, py = 0.008, pz = buns ? 0.012 : -0.004, sx = buns ? 1.00 : 1.01, sy = 1.13;
-        const R = HRX * 1.18, ang = buns ? 1.11 : 1.08, ca = Math.cos(ang), sa = Math.sin(ang);
-        const a = [{ g: G("muffBandHi", () => (LOD > 1 ? new THREE.TorusGeometry(HRX * 1.18, 0.022, 3, 6, Math.PI) : new THREE.TorusGeometry(HRX * 1.18, 0.020, 5, 16, Math.PI))), c: mul(color, 0.65), c2: color, p: [0, py, pz], r: [rx, 0, 0], s: [sx, sy, sx] }];
-        const ex = (R * sx + 0.062) * ca, ey = (R * sy + 0.062) * sa;
-        const ox = ex, oy = py + ey * Math.cos(rx), oz = pz + ey * Math.sin(rx);
-        const iz = 0.016, iy = -0.006;
-        const ix = ex, inY = oy + iy * Math.cos(rx) - iz * Math.sin(rx), inZ = oz + iy * Math.sin(rx) + iz * Math.cos(rx);
-        [-1, 1].forEach((s) => {
-          a.push({ g: catEarGeo(), c: mul(color, 0.72), c2: color, p: [s * ox, oy, oz], r: [rx, -s * 0.14, -s * 0.42], s: HSCL });
-          a.push({ g: catEarGeo(), c: 0xff8db8, c2: 0xffc4db, p: [s * ix, inY, inZ], r: [rx, -s * 0.14, -s * 0.42], s: 0.56 * HSCL });
-        });
+      cat(color, _jk, fit) {
+        const a = [{ g: fit.geo(0.04, Math.PI - 0.04, 0.019, 0.015, 22), c: mul(color, 0.65), c2: color }], q = fit.at(1.08 - fit.out, new V3(), 0.066);
+        [-1, 1].forEach((s) => a.push.apply(a, placed([
+          { g: catEarGeo(), c: mul(color, 0.72), c2: color, s: HSCL },
+          { g: catEarGeo(), c: 0xff8db8, c2: 0xffc4db, p: [0, -0.006, 0.016], s: 0.56 * HSCL }
+        ], [s * q.x, q.y, q.z], [Math.min(0.3, Math.max(-0.15, fit.lean)), -s * 0.14, -s * 0.42])));
         return a;
       },
-      antlers(color) {
-        const a = [{ g: G("muffBandHi", () => (LOD > 1 ? new THREE.TorusGeometry(HRX * 1.18, 0.022, 3, 6, Math.PI) : new THREE.TorusGeometry(HRX * 1.18, 0.020, 5, 16, Math.PI))), c: mul(color, 0.65), c2: color, p: [0, 0.008, -0.010], r: [-0.06, 0, 0], s: [1.01, 1.13, 1.01] }];
-        [-1, 1].forEach((s) => {
-          a.push({ g: antlerGeo(), c: 0x6b4528, c2: 0xc2986b, p: [s * 0.120 * HSCL, 0.286 * HSCL, -0.010 * HSCL], r: [0.06, 0, -s * 0.24], s: [s * HSCL, HSCL, HSCL] });
-          a.push({ g: tineGeo(), c: 0x7d5333, c2: 0xc8a074, p: [s * 0.155 * HSCL, 0.364 * HSCL, 0.002 * HSCL], r: [0.2, s * 0.3, -s * 0.18], s: HSCL });
-          a.push({ g: tineGeo(), c: 0x7d5333, c2: 0xc8a074, p: [s * 0.190 * HSCL, 0.434 * HSCL, 0.010 * HSCL], r: [-0.15, -s * 0.25, -s * 0.42], s: 0.8 * HSCL });
-          a.push({ g: ball(6, 4), c: color, p: [s * 0.114 * HSCL, 0.294 * HSCL, 0.012 * HSCL], s: 0.029 * HSCL });
-        });
+      antlers(color, _jk, fit) {
+        const a = [{ g: fit.geo(0.04, Math.PI - 0.04, 0.019, 0.015, 22), c: mul(color, 0.65), c2: color }], q = fit.at(1.18 - fit.out, new V3(), -0.016);
+        [-1, 1].forEach((s) => a.push.apply(a, placed([
+          { g: antlerGeo(), c: 0x6b4528, c2: 0xc2986b, r: [0.06, 0, -s * 0.24], s: [s * HSCL, HSCL, HSCL] },
+          { g: tineGeo(), c: 0x7d5333, c2: 0xc8a074, p: [s * 0.035 * HSCL, 0.078 * HSCL, 0.012 * HSCL], r: [0.2, s * 0.3, -s * 0.18], s: HSCL },
+          { g: tineGeo(), c: 0x7d5333, c2: 0xc8a074, p: [s * 0.070 * HSCL, 0.148 * HSCL, 0.020 * HSCL], r: [-0.15, -s * 0.25, -s * 0.42], s: 0.8 * HSCL },
+          { g: ball(6, 4), c: color, p: [-s * 0.006 * HSCL, 0.012 * HSCL, 0.022 * HSCL], s: 0.029 * HSCL }
+        ], [s * q.x, q.y, q.z], [Math.min(0.2, Math.max(-0.2, fit.lean)), 0, 0])));
         return a;
       },
       ushanka() {
@@ -1718,9 +1789,9 @@
           out.set(Math.sin(ang) * rx * plush, y, Math.cos(ang) * rz * plush);
         }, { center: [0, 0.14, 0.12] }));
         const a = [
-          { g: beanieGeo(), r: [-0.12, 0, 0], f: (c, x, y) => { c.copy(body).multiplyScalar(0.76 + 0.34 * Math.max(0, y)); } },
-          { g: ushCuff, c: furD, c2: furL, r: [-0.12, 0, 0], f: (c, x, y) => { c.multiplyScalar(0.92 + 0.08 * Math.cos(x * 16 + y * 18)); } },
-          { g: ring("ushRim2", 0.278 * HSCL, 0.054 * HSCL, 1, 0.06, 16, 6), c: furD, c2: furL, p: [0, 0.062 * HSCL, -0.026 * HSCL], r: [-0.12, 0, 0], s: [1, 1, 1.06] }];
+          { g: beanieGeo(), r: [-0.36, 0, 0], f: (c, x, y) => { if (y < 0.125) c.set(furD); else c.copy(body).multiplyScalar(0.76 + 0.34 * Math.max(0, y)); } },
+          { g: ushCuff, c: furD, c2: furL, r: [-0.36, 0, 0], f: (c, x, y) => { c.multiplyScalar(0.92 + 0.08 * Math.cos(x * 16 + y * 18)); } },
+          { g: ring("ushRim2", 0.278 * HSCL, 0.054 * HSCL, 1, 0.06, 16, 6), c: furD, c2: furL, p: [0, 0.098 * HSCL, -0.034 * HSCL], r: [-0.36, 0, 0], s: [1, 1, 1.06] }];
         [-1, 1].forEach((s) => {
           a.push({ g: ball(10, 7), c: 0x1e3052, c2: 0x385485, p: [s * HRX * 1.03, -0.062 * HSCL, -0.008], r: [0.06, -s * 0.14, s * 0.16], s: [0.054, 0.156, 0.104] });
           a.push({ g: ball(10, 7), c: furD, c2: furL, p: [s * HRX * 0.93, -0.072 * HSCL, 0.004], r: [0.06, -s * 0.14, s * 0.16], s: [0.052, 0.152, 0.098],
@@ -1751,7 +1822,7 @@
           { g: starGeo(), c: 0xf7c93e, c2: 0xfff0a0, p: [0.010 * HSCL, 0.314 * HSCL, 0.106 * HSCL], r: [tilt - 0.40, 0, 0.08], s: 0.068 * HSCL }];
       },
       santa() {
-        const tilt = -0.24, py = 0.088 * HSCL, pz = -0.014 * HSCL, tx = 0.212 * HSCL, ty = 0.30 * HSCL, tz = -0.25 * HSCL;
+        const tilt = -0.29, py = 0.104 * HSCL, pz = -0.014 * HSCL, tx = 0.212 * HSCL, ty = 0.30 * HSCL, tz = -0.25 * HSCL;
         return [
           { g: santaConeGeo(), c: 0xa41624, c2: 0xe6293b, p: [0, py, pz], r: [tilt, 0, 0], s: HSCL },
           { g: ring("santaCuff", 0.280 * HSCL, 0.046 * HSCL, 1.0, 0.22, 14, 5), c: FLUFF_D, c2: FLUFF, p: [0, py + 0.008, pz], r: [tilt, 0, 0], s: [1, 1, 1.06] },
@@ -2132,7 +2203,7 @@
     out.set(Math.sin(psi) * Math.sin(ph) * 0.044, Math.sin(psi) * Math.cos(ph) * 0.044, Math.cos(psi) * 0.036);
   }, { center: [0, 0, 0] }));
   /** 3D merged face items attached in head space (0 extra draw calls at LOD 2; metallic/glossy tags split cleanly at LOD 0/1). */
-  function faceItemParts(fi, hairHex, hat, suit) {
+  function faceItemParts(fi, hairHex, hat, suit, strap) {
     if (!fi || fi === "none" || fi === "stickers") return [];
     const far = LOD > 1, suited = !!(suit && suit !== "none"), fullCap = !suited && !!FULL_HATS[hat];
     if (far && (fi === "glasses" || fi === "monocle" || fi === "bandage" || fi === "googly")) return [];
@@ -2203,14 +2274,10 @@
     }
     else if (fi === "goggles") {
       const z = suited ? 0.334 : fullCap ? 0.322 : 0.294, y = suited ? 0.144 : fullCap ? 0.144 : 0.130, tilt = suited || fullCap ? -0.28 : -0.30;
-      const strKey = suited ? "gogStrapSuit" : fullCap ? "gogStrapHat" : "gogStrapBare";
-      const strR = suited ? 0.334 : fullCap ? 0.326 : 0.286;
-      const strP = suited ? [0, 0.072, -0.010] : fullCap ? [0, 0.070, -0.012] : [0, 0.056, -0.008];
-      const strS = suited || fullCap ? [1.02, 1, 1.08] : [1.01, 1, 1.07];
       a.push({ g: box(), c: 0x262b38, c2: 0x3b4459, p: [0, y, z], r: [tilt, 0, 0], s: [0.276, 0.094, 0.064] });
       [-1, 1].forEach((s) => a.push({ g: box(), c: 0x262b38, c2: 0x3b4459, p: [s * 0.142, y - 0.004, z - 0.022], r: [tilt, s * 0.42, 0], s: [0.022, 0.088, 0.056] }));
       a.push({ g: box(), p: [0, y + 0.008, z + 0.024], r: [tilt, 0, 0], s: [0.244, 0.070, 0.024], f: (c, x, y0) => { const sh = Math.exp(-Math.pow((x * 1.4 - y0 - 0.1) * 3.5, 2)); c.set(0xff842b).lerp(new THREE.Color(0x5ae2ff), (x + 0.5)).lerp(WHITE, sh * 0.65); } });
-      a.push({ g: ring(strKey, strR, 0.0165, 1.35, 0, 18, 4), c: 0x2c3446, p: strP, r: [tilt, 0, 0], s: strS });
+      if (strap) a.push({ g: strap.geo(Math.PI / 2, Math.PI / 2 + TAU, 0.023, 0.010, 36), c: 0x2c3446 });   // under a suit's hood there is no strap to see
     }
     else if (fi === "monocle") {
       a.push({ g: ring("glRim", 0.060, 0.009, 1, 0, 14, 4), c: 0xe6b42e, c2: 0xffe47a, p: [0.092, -0.002, 0.308], r: [Math.PI / 2, 0, -0.14], spec: true });
@@ -2965,7 +3032,7 @@
       // state & grade scaling cache
       this._gradeP = gradeProfile(this.look.grade);
       this._th = TH; this._sh = SHIN; this._hip = HIP; this._ua = UA; this._fa = FA; this._arm = ARM;
-      this._shY = SH_Y; this._neckY = NECK_Y; this._headY = HEAD_Y; this._hs = 1; this._as = 1; this._ls = 1; this._lw = 1; this._armX = 0.25; this.headY = HEAD_Y;
+      this._armUp = 2.6; this._shY = SH_Y; this._neckY = NECK_Y; this._headY = HEAD_Y; this._hs = 1; this._as = 1; this._ls = 1; this._lw = 1; this._armX = 0.25; this.headY = HEAD_Y;
       this.t = Math.random() * 9; this.walk = 0; this.goal = null; this.speed = 3.4;
       this.facing = 0; this.faceTarget = 0; this.act = null; this.expr = null; this.joy = false; this.blink = false; this.blinkT = U.rand(1.5, 4); this.poseHook = null;
       this.held = null; this.holdK = 0;       // a pose that stays (see pose())
@@ -3308,7 +3375,7 @@
       });
       this.arms.forEach((a, i) => { a.position.set((i ? 1 : -1) * (P.sh - 0.042) * GP.torsoWidth, this._shY - 0.022 * GP.torsoScale, 0); });
       // head (skin + ears) + hair + hat/animal hood + face items (with dynamic tail/pom-pom & shader-matched layers at LOD 0/1)
-      const headKey = [L.type, L.chin, L.skin, hair, L.hairStyle, L.brows, L.eyeStyle, L.hat, suit, sv, L.faceItem, acc, L.jacket].join("|");
+      const headKey = [L.type, L.chin, L.skin, hair, L.hairStyle, L.brows, L.eyeStyle, L.hat, suit, sv, L.faceItem, acc, L.jacket, suit ? 1 : hairLen(L.hairStyle, L.grade, L.backpack !== "none")].join("|");
       if (this.headM.userData.key !== headKey) {
         const sec = splitHead ? { tail: [], pom: [], hair: [], hat: [], spec: [], googly: [] } : null, hg = this.buildHead(sec);
         this.headM.geometry.dispose(); this.headM.geometry = hg; this.headM.userData.key = headKey;
@@ -3393,37 +3460,42 @@
               if (psi > psi0 - 0.06 && l > 0.99) v.multiplyScalar(lerp(1, 0.985 / l, sstep(psi0 - 0.08, psi0 + 0.02, psi)));
               pos.setXYZ(i, v.x, v.y, v.z);
             }
-          } else if (L.hat !== "none") for (let i = start; i < end; i++) {
+          } else if (FULL_HATS[L.hat]) for (let i = start; i < end; i++) {
             v.fromBufferAttribute(pos, i); const l = Math.hypot(v.x / HRX, v.y / HRY, v.z / HRZ);
             if (FULL_HATS[L.hat]) {
-              const tilt = (L.hat === "beanie" || L.hat === "beanie_muffs") ? BEANIE_TILT : (L.hat === "bear" || L.hat === "elf") ? -0.22 : (L.hat === "wizard" || L.hat === "santa") ? -0.24 : -0.12;
-              const ay = Math.cos(tilt), az = Math.sin(tilt), h0 = L.hat === "ushanka" ? -0.03 : (L.hat === "wizard" || L.hat === "santa" || L.hat === "elf") ? 0.03 : 0.015;
+              const tilt = (L.hat === "beanie" || L.hat === "beanie_muffs") ? BEANIE_TILT : L.hat === "bear" ? -0.36 : L.hat === "elf" ? -0.22 : L.hat === "wizard" ? -0.24 : L.hat === "santa" ? -0.29 : -0.36;
+              const ay = Math.cos(tilt), az = Math.sin(tilt), h0 = L.hat === "ushanka" ? -0.01 : (L.hat === "wizard" || L.hat === "santa" || L.hat === "elf") ? 0.03 : 0.015;
               const lim = LOD > 1 ? 0.84 : L.hat === "ushanka" ? 1.02 : 1.045;
               const h = v.y * ay + v.z * az;
               if (h > h0 && l > lim) v.multiplyScalar(lerp(1, lim / l, sstep(h0, h0 + 0.045, h)));
               else if (v.y > -0.045 && l > lim2) v.multiplyScalar((lim2 + (l - lim2) * 0.35) / l);
               if (L.hat === "ushanka" && v.y < 0.042 * HSCL && v.z < 0.095 * HSCL && Math.abs(v.x) > 0.235 * HSCL) v.x = Math.sign(v.x) * 0.235 * HSCL;
               if (L.hat === "beanie_muffs" && Math.hypot(v.y + 0.042, v.z + 0.014) < 0.120 && Math.abs(v.x) > 0.258 * HSCL) v.x = Math.sign(v.x) * 0.258 * HSCL;
-            } else if (BAND_HATS[L.hat]) {
-              const catBuns = L.hat === "cat" && (L.hairStyle === "spacebuns" || L.hairStyle === "buns" || L.hairStyle === "puffs");
-              if (catBuns) {
-                if (v.z > 0.01 && Math.abs(v.z - 0.048) < 0.045 && v.y > 0.02 && l > lim2) v.multiplyScalar(lim2 / l);
-              } else {
-                if (Math.abs(v.z + 0.008) < 0.052 && v.y > -0.028 && l > lim2) v.multiplyScalar(lim2 / l);
-                if (L.hat === "earmuffs" && Math.hypot(v.y + 0.032, v.z + 0.014) < 0.125 && Math.abs(v.x) > 0.258 * HSCL) v.x = Math.sign(v.x) * 0.258 * HSCL;
-              }
-            } else if (L.hat === "crown" || L.hat === "tophat" || L.hat === "icecrown" || L.hat === "aurora_crown") {
-              if (v.y > 0.264 * HSCL && Math.hypot(v.x, v.z - 0.014) < 0.175 * HSCL && l > 1.08) v.y = lerp(v.y, 0.276 * HSCL, 0.72);
             }
             pos.setXYZ(i, v.x, v.y, v.z);
           }
         };
-        hairParts(L.hairStyle, girl, L.hat, chin, suit).forEach((pt) => {
+        const worn = [], twinParts = [], looseParts = [];      // the hair a hat rests on, puffs or buns it goes round, and hair that hangs out below a cap unpressed
+        hairParts(L.hairStyle, girl, L.hat, chin, suit, hairLen(L.hairStyle, L.grade, !suit && L.backpack !== "none")).forEach((pt) => {
           const item = pt.acc ? Object.assign({ c: mul(tie, 0.74), c2: tie }, pt) : Object.assign({ f: hf(pt.o || pt.p) }, pt);
+          if (pt.q) item.m = new THREE.Matrix4().compose(new V3(pt.p[0], pt.p[1], pt.p[2]), pt.q, new V3(pt.s, pt.s, pt.s));
           if (secOut && pt.sec === "tail") secOut.tail.push(item);
-          else if (secOut) hairList.push(item);
-          else { nHair += pt.g.attributes.position.count; Hd.push(item); }
+          else (pt.loose ? looseParts : pt.vol || pt.sec === "tail" ? twinParts : worn).push(item);
         });
+        const hairG = E.merge(worn), hairPos = hairG.attributes.position, twinG = twinParts.length ? E.merge(twinParts) : null, looseG = looseParts.length ? E.merge(looseParts) : null, slab = LOD > 1 ? 0.10 : LOD ? 0.06 : 0.042;
+        fitHairPos(hairPos, 0, hairPos.count); if (twinG) fitHairPos(twinG.attributes.position, 0, twinG.attributes.position.count);
+        let hatFit = null, lift = 0;
+        if (!suit && BAND_HATS[L.hat]) {
+          if (L.hat === "earmuffs") for (let i = 0; i < hairPos.count; i++) {   // hair under the pads is pressed in
+            const d = Math.hypot(hairPos.getY(i) + 0.030, hairPos.getZ(i) + 0.014), x = hairPos.getX(i); if (d < 0.135 && Math.abs(x) > 0.300) hairPos.setX(i, Math.sign(x) * (0.300 + (Math.abs(x) - 0.300) * 0.35 * sstep(0.10, 0.135, d) + 0.02 * sstep(0, 0.1, Math.abs(x) - 0.300)));
+          }
+          hatFit = loopFit([[hairPos, 1], [hg.attributes.position, 1.03]], bandLean(L.hat, L.hairStyle), BAND_Y, BAND_Z, slab, false, 0.017); hatFit.out = EAR_OUT[L.hairStyle] || 0;
+        } else if (!suit && PERCH_HATS[L.hat]) lift = perch(hairPos, L.hat, L.hairStyle);
+        else if (!suit && L.hat === "halo") {
+          let y = 0; [hairG, twinG].forEach((g) => { if (g) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) y = Math.max(y, p.getY(i)); } });
+          lift = Math.max(0, y + 0.075 - 0.438 * HSCL);
+        }
+        [hairG, twinG, looseG].forEach((g) => { if (!g) return; if (secOut) hairList.push({ g }); else { nHair += g.attributes.position.count; Hd.push({ g }); } });
         const routeAcc = (pt) => {
           if (!secOut) { Hd.push(pt); return; }
           if (pt.googly) googlyList.push(pt);
@@ -3433,12 +3505,19 @@
         if (suit) {
           suitHeadParts(suit, girl, chin, L.suitVariant).forEach(routeAcc);
         } else if (L.hat !== "none") {
-          ACC.hat[L.hat](acc, jkc, L.hairStyle).forEach((pt) => {
+          let hatParts = ACC.hat[L.hat](acc, jkc, hatFit);
+          if (lift) hatParts = placed(hatParts, L.hat === "halo" ? [0, lift, 0] : [0, lift * Math.cos(-0.14), lift * Math.sin(-0.14)], [0, 0, 0]);
+          hatParts.forEach((pt) => {
             if (secOut && pt.sec === "pom") secOut.pom.push(pt);
             else routeAcc(pt);
           });
         }
-        faceItemParts(L.faceItem, hair, L.hat, suit).forEach(routeAcc);
+        let strap = null;
+        if (L.faceItem === "goggles" && !suit) {      // the strap goes round whatever is on the head there: hair, or the hat
+          const over = [[hairPos, 1], [hg.attributes.position, 1.03]], low = FULL_HATS[L.hat]; if (low && !{ wizard: 1, elf: 1 }[L.hat]) over.push([E.merge(ACC.hat[L.hat](acc, jkc, hatFit).filter((pt) => pt.sec !== "pom")).attributes.position, 1]);
+          strap = loopFit(over, Math.PI / 2 - (low ? 0.28 : 0.30), low ? 0.070 : 0.056, -0.010, slab * 0.7, true, 0.004);
+        }
+        faceItemParts(L.faceItem, hair, L.hat, suit, strap).forEach(routeAcc);
         if (secOut) {
           const hcC = new THREE.Color(hair), hLum = 0.299 * hcC.r + 0.587 * hcC.g + 0.114 * hcC.b;
           const skLum = 0.299 * skin.r + 0.587 * skin.g + 0.114 * skin.b;
@@ -3449,9 +3528,7 @@
         }
         if (secOut) {
           if (hairList.length) {
-            const hgFit = E.merge(hairList);
-            fitHairPos(hgFit.attributes.position, 0, hgFit.attributes.position.count);
-            secOut.hair.push({ g: hgFit });
+            secOut.hair.push({ g: hairList.length > 1 ? E.merge(hairList) : hairG });
           }
           secOut.hat = hatList;
           secOut.spec = specList;
@@ -3461,9 +3538,8 @@
           return g;
         }
         const g = E.merge(Hd);
-        const uv = g.attributes.uv, pos = g.attributes.position;
+        const uv = g.attributes.uv;
         for (let i = 0; i < uv.count; i++) uv.setXY(i, i < nSkin ? 0.25 : 0.75, 0.5);
-        fitHairPos(pos, nSkin, nHair);
         return g;
       }
     }
@@ -3609,6 +3685,7 @@
       const ls = P.legScale, lw = P.limbWidth, ts = P.torsoScale, tw = P.torsoWidth, as = P.armScale, aw = P.armWidth, hs = P.headScale, hx = hs * P.headRoundness;
       this._th = TH * ls; this._sh = SHIN * ls; this._hip = HIP * ls;
       this._ua = UA * as; this._fa = FA * as; this._arm = this._ua + this._fa;
+      this._armUp = 2.6 - 1.7 * Math.max(0, 0.75 - as);   // short arms go up wider, past the ears and what is worn on them
       this._shY = P.shY; this._neckY = P.neckY; this._headY = P.headY; this._hs = hs; this._as = as; this._ls = ls; this._lw = lw;
       this.headY = this._headY;
       const girl = this.look.type === "girl", suit = this.look.suit && this.look.suit !== "none" ? this.look.suit : "";
@@ -3819,7 +3896,7 @@
         if (A.type === "cheer") {
           const j = bump(0.12, 0.5) + bump(0.56, 0.84) * 0.6, jj = Math.sqrt(Math.max(0, j));
           pose.y += j * 0.55; pose.sq += -0.16 * bump(0, 0.14) + 0.1 * j - 0.12 * bump(0.48, 0.58) - 0.08 * bump(0.84, 0.96);
-          pose.az[0] = -2.6 * env; pose.az[1] = 2.6 * env; pose.ax[0] = Math.sin(T * 16) * 0.12 * env; pose.ax[1] = -Math.sin(T * 16) * 0.12 * env;
+          pose.az[0] = -this._armUp * env; pose.az[1] = this._armUp * env; pose.ax[0] = Math.sin(T * 16) * 0.12 * env; pose.ax[1] = -Math.sin(T * 16) * 0.12 * env;
           pose.crA = null; pose.cr = Math.max(pose.cr, 0.82 * jj);
           pose.leg[0] = -0.78 * jj; pose.leg[1] = 0.24 * jj;
           this._lzA[0] = 0.24 * j; this._lzA[1] = 0.24 * j; pose.lzA = this._lzA;
@@ -3980,7 +4057,7 @@
       this.holdK = U.clamp(this.holdK + (this.held ? dt : -dt) / 0.3, 0, 1);
       if (this.holdK > 0) {
         const e = this.holdK * this.holdK * (3 - 2 * this.holdK), wg = Math.sin(this.t * 16) * 0.12;
-        pose.az[0] += (-2.6 - pose.az[0]) * e; pose.az[1] += (2.6 - pose.az[1]) * e; pose.ax[0] += (wg - pose.ax[0]) * e; pose.ax[1] += (-wg - pose.ax[1]) * e;
+        pose.az[0] += (-this._armUp - pose.az[0]) * e; pose.az[1] += (this._armUp - pose.az[1]) * e; pose.ax[0] += (wg - pose.ax[0]) * e; pose.ax[1] += (-wg - pose.ax[1]) * e;
       }
       const armProtract = A && A.type === "clap" ? 0.068 * RV.env : 0;
       for (let i = 0; i < 2; i++) {
@@ -4085,10 +4162,10 @@
       pose.lean = 0; pose.y = 0; pose.ty = 0; R.lift = 0; R.bob = 0; R.pitch = 0;
       const lzA = this._lzA, crA = this._crA;
       const aimArm = (i, tx, ty, tz, rigY) => {
-        const s = i ? 1 : -1, ln = pose.lean, as = this._as || 1, shLocalY = this._shY - 0.022 * ts;
-        const shX = s * this._armX, shY = pose.y + rigY + shLocalY * Math.cos(ln), shZ = pose.bz + (shLocalY - hip) * Math.sin(ln);
-        const vx = tx - shX, vy = ty - shY, vz = tz - shZ;
-        const lx = vx, ly = vy * Math.cos(ln) + vz * Math.sin(ln), lz = -vy * Math.sin(ln) + vz * Math.cos(ln);
+        const s = i ? 1 : -1, as = this._as || 1, q = this._gripQ || (this._gripQ = { v: new V3(), q: new THREE.Quaternion(), e: new THREE.Euler() });
+        // the target as the shoulder sees it: undo where the pose puts the chest (its lean, twist and tilt)
+        q.v.set(tx - Math.sin(pose.tz) * hip, ty - pose.y - rigY, tz - pose.bz + Math.sin(pose.lean) * hip).applyQuaternion(q.q.setFromEuler(q.e.set(pose.lean, pose.ty, pose.tz)).invert());
+        const lx = q.v.x - s * this._armX, ly = q.v.y - (this._shY - 0.022 * ts), lz = q.v.z;
         const da = U.clamp(Math.hypot(lx, ly, lz) + 0.015 * as, Math.abs(this._ua - this._fa) + 0.015, this._arm * 0.995);
         this._armDA[i] = da;
         pose.az[i] = Math.asin(U.clamp(lx / da, -0.96, 0.96));
@@ -4103,10 +4180,10 @@
         pose.leg[0] = -fa + k0 * (0.58 + fa); pose.leg[1] = -fa + k1 * (0.58 + fa);
         lzA[0] = 0.05 + k0 * 0.24; lzA[1] = 0.05 + k1 * 0.24; pose.lzA = lzA;
         pose.ax[0] = s * 0.58 * w - 0.14; pose.ax[1] = -s * 0.58 * w - 0.14;
-        pose.az[0] = -0.24 - 0.20 * w - sw * 0.03; pose.az[1] = 0.24 + 0.20 * w - sw * 0.03;
+        pose.az[0] = -0.36 - 0.08 * w - sw * 0.03; pose.az[1] = 0.36 + 0.08 * w - sw * 0.03;
         this._armDA[0] = this._arm * (0.91 - 0.05 * w); this._armDA[1] = this._arm * (0.91 - 0.05 * w); pose.armD = this._armDA;
         pose.bz = -0.55 * legD(fa, cg, hip) * Math.sin(fa);
-        pose.lean = 0.05 + (0.14 + 0.07 * fast) * w;
+        pose.lean = 0.16 + (0.03 + 0.07 * fast) * w;   // the hips sit back over the blades, so even standing still the chest comes forward
         pose.ty = -s * 0.14 * w;
         pose.tz = s * 0.07 * w + sw * 0.02 + turn * 0.65;
         pose.roll = (turn * 0.95 + s * 0.09) * w;
@@ -4174,7 +4251,8 @@
         return;
       } else {
         pose.leg[0] = -0.96; pose.leg[1] = -0.96; lzA[0] = 0.30; lzA[1] = 0.30; pose.lzA = lzA;
-        pose.lean = 0.34 + (1 - ts) * 0.16 + 0.09 * fast * w; pose.roll = turn * 1.15; pose.tz = turn * 0.65; pose.ty = -turn * 0.25; pose.hy = pose.hy * 0.6 - R.om * 0.08 * w; pose.hx = pose.hx - (0.08 + 0.06 * fast * w);
+        pose.lean = 0.34 + (1 - ts) * 0.16 + 0.09 * fast * w; pose.roll = turn * 1.15; pose.tz = turn * 0.65; pose.ty = -turn * 0.25; if (this.rideTilt) { pose.lean += this.rideTilt.fwd; pose.tz += this.rideTilt.side; }   // a game leans its rider here, so the hands stay on the bars
+        pose.hy = pose.hy * 0.6 - R.om * 0.08 * w; pose.hx = pose.hx - (0.08 + 0.06 * fast * w);
         R.bob = Math.sin(t * 34) * 0.004 + Math.sin(t * 2.3) * 0.004 * idle + Math.sin(t * 12) * 0.012 * w;
         const sitHip = hip - (hip - SEAT) * sstep(0.8, 1.2, 0.96), rigY = sitHip - hip;
         const g1Lift = (1 - sstep(0.50, 0.74, ts)) * 0.11;

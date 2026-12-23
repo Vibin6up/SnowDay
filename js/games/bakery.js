@@ -975,7 +975,18 @@
     const scene = buildBakeryScene(ctx);
 
     kid.place(KID_POS.x, KID_POS.z, KID_POS.face);
-    kid.root.position.y = DECK_Y;
+    // a small baker stands on a step stool, so the hands reach the counter (a 5th grader needs none)
+    const stoolH = Math.max(0, SD.Kid.gradeProfile(5).shY - (kid._shY || 9));
+    if (stoolH > 0.02) {
+      const st = (x, y, z, w, h, d, c, c2) => ({ g: new THREE.BoxGeometry(w, h, d), c, c2, p: [x, y, z] });
+      const stool = new THREE.Mesh(E.merge([
+        st(0, stoolH - 0.03, 0, 0.78, 0.06, 0.62, 0xa46837, 0xd19458),
+        st(-0.33, (stoolH - 0.06) / 2, 0, 0.07, stoolH - 0.06, 0.54, 0x764726, 0x9e683a), st(0.33, (stoolH - 0.06) / 2, 0, 0.07, stoolH - 0.06, 0.54, 0x764726, 0x9e683a),
+        st(0, (stoolH - 0.06) * 0.45, 0, 0.62, 0.05, 0.08, 0xc93b47, 0xe65662)
+      ]), E.vmat());
+      stool.position.set(KID_POS.x, DECK_Y, KID_POS.z); stool.rotation.y = KID_POS.face; ctx.add(stool);
+    }
+    kid.root.position.y = DECK_Y + stoolH;
     ctx.camera(CAM_POS, CAM_LOOK, true);
 
     kid.poseHook = (k, dt) => {

@@ -244,6 +244,9 @@
     pet.applyTransform(y, sq, rx, ry, rz, prx, pry, prz, 1);
   }
 
+  /** Where a flying pet hovers: beside its kid's shoulder, whatever size the kid is (pets only ever follow the player's own kid). */
+  const hoverAt = (pet, spec) => { const k = pet.kid || (SD.App && SD.App.kid); return k && k._shY ? k._shY + 0.1 - spec.pivot[1] : spec.hoverY; };
+
   const SPECS = {
     penguin: {
       flying: false, sideOff: 0.92, backOff: 0.72, pivot: [0, 0.37, 0], shadow: 0.96, view: [0.36, 0.16, 1.08],
@@ -468,7 +471,7 @@
       anim(pet, dt, move, spd, following, rm) {
         const wFreq = following ? (move > 0.1 ? 13.5 : 8.5) : 7.5;
         const wb = Math.sin(pet.t * wFreq);
-        const baseY = following ? SPECS.owl.hoverY : SPECS.owl.rugY;
+        const baseY = following ? hoverAt(pet, SPECS.owl) : SPECS.owl.rugY;
         let y = baseY + Math.sin(pet.t * 3.1) * 0.075 * rm - wb * 0.025 * rm;
         let rx = 0.14 * move, ry = Math.sin(pet.t * 0.9) * 0.22 * (1 - move), rz = Math.sin(pet.t * 1.4) * 0.10 * (1 - move);
         let sq = 1 + wb * 0.025, flap = 0.24 + 0.92 * (0.5 + 0.5 * wb), prx = Math.cos(pet.t * wFreq) * 0.26;
@@ -745,7 +748,7 @@
         const burst = 0.5 + 0.5 * Math.sin(pet.t * 2.2);
         const wFreq = following ? (move > 0.1 ? 18 : 13) : 12;
         const wb = Math.sin(pet.t * wFreq);
-        const baseY = following ? SPECS.cardinal.hoverY : SPECS.cardinal.rugY;
+        const baseY = following ? hoverAt(pet, SPECS.cardinal) : SPECS.cardinal.rugY;
         let y = baseY + Math.sin(pet.t * 4.2) * 0.07 * rm + burst * 0.035 * rm;
         let rx = 0.16 * move, ry = Math.sin(pet.t * 1.9) * 0.28 * (1 - move), rz = Math.sin(pet.t * 2.7) * 0.12 * (1 - move);
         let sq = 1 + wb * 0.03, flap = 0.2 + 1.05 * (0.5 + 0.5 * wb) * (0.65 + 0.35 * burst), prx = Math.cos(pet.t * wFreq) * 0.28;
