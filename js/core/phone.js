@@ -36,7 +36,7 @@
 
   /* ---------- 2. "Turn your phone sideways" ----------
      Not here: the title, signing in, the town, its map, the Lodge, the closet and the results fit an upright phone, and so do
-     the studio and the bakery. A tablet or a Chromebook never sees the card, whatever the shape of its window. */
+     the studio, the bakery and the board for working a question out. A tablet or a Chromebook never sees the card, whatever the shape of its window. */
   const FITS = { studio: 1, bakery: 1 }, SAY = "Turn your phone sideways!", LEAVE_MS = 8000;
   let card = null, anyway = "", since = 0, out = 0, focusWas = null, heldFor = 0, heldAt = 0;
   const isPhone = () => Math.min(screen.width, screen.height) < 600;
@@ -44,7 +44,7 @@
   function wanted() {
     const g = SD.Games && SD.Games.current();
     if (!g) { anyway = ""; return false; }
-    if (FITS[g] || anyway === g || !isPhone()) return false;
+    if (FITS[g] || anyway === g || !isPhone() || (SD.Whiteboard && SD.Whiteboard.isOpen && SD.Whiteboard.isOpen())) return false;   // the board fits upright
     if (typing()) return E.held;     // the keyboard makes the window low, not sideways: nothing changes until it is gone
     if (window.innerHeight <= window.innerWidth) return false;
     // a child who listens instead of looking, or who plays with a switch on a fixed stand, does not have to turn anything

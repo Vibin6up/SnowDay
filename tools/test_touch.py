@@ -7,7 +7,7 @@ Usage:  python3 tools/test_touch.py [snowball sled ... screens turn pets]   [--j
 
   a game   at several moments of a play, at every size: no two boxes of the top bar, the banner and the buttons lie on
            each other, every button is on the screen (or can be scrolled to), under no other box, and at least 44 px
-  screens  the same for the title, the town, its map, the Lodge, every closet page and the results card
+  screens  the same for the title, the town, its map, the Lodge, every closet page, a question, the board and the results card
   turn     the card: only on an upright phone, never on the title, a tablet or for a keyboard; the game waits behind it
   pets     naming a pet from the list: by touch, by keyboard and by switch; nothing to type in
 --shots writes a picture of every moment to shots/review/touch/.
@@ -28,13 +28,14 @@ SEED = {"players": [{"id": "p1", "name": "Maya", "grade": 2, "subject": "both", 
 
 PAGE = r"""
 window.SD_TOWN_TEST={noIntro:true};
+(function(){var a=20261223;Math.random=function(){a=(a+0x6d2b79f5)|0;var t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}})();   // the same questions every time
 /* What is on the screen, box by box. A box = something painted (a border or a ground) that stands on its own. */
 window.__fit=function(){
   const W=innerWidth,H=innerHeight,bad=[],card=document.getElementById('qCard').classList.contains('open');
   const name=(e)=>e.id?'#'+e.id:'.'+String(e.className&&e.className.baseVal===undefined?e.className:'').trim().split(/\s+/).join('.')+(e.tagName==='BUTTON'?'['+(e.getAttribute('aria-label')||e.textContent).trim().slice(0,18)+']':'');
   const seen=(e)=>{if(!e.getClientRects().length)return false;for(let p=e;p&&p!==document.documentElement;p=p.parentElement){const s=getComputedStyle(p);if(s.visibility==='hidden'||+s.opacity<.35)return false}return true};
   const painted=(e)=>{const s=getComputedStyle(e);return parseFloat(s.borderTopWidth)>0||s.backgroundImage!=='none'||!/rgba\(0, 0, 0, 0\)|transparent/.test(s.backgroundColor)||e.tagName==='BUTTON'};
-  const skip='#stage,#fx,#fade,#toast,#srLive,#soundCue,#voiceBar,.town-pins,.sb-ring,.sm-hint,script,style,svg,canvas,.coin,'+(window.__passing||'.none');
+  const skip='#stage,#fx,#fade,#toast,#srLive,#soundCue,#voiceBar,.town-pins,.sb-ring,.sm-hint,.co-hint,script,style,svg,canvas,.coin,'+(window.__passing||'.none');
   const top=[...document.querySelectorAll('.screen,.side')].filter(e=>!e.hidden&&seen(e)).pop(),boxes=[];
   const walk=(e)=>{for(const c of e.children){if(c.matches(skip)||c.hidden)continue;const s=getComputedStyle(c);if(s.display==='none'||!seen(c)&&!c.children.length)continue;if(seen(c)&&painted(c)&&c.getBoundingClientRect().width>8)boxes.push(c);else walk(c)}};
   const R=(e)=>{const r=e.getBoundingClientRect();return{l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height}};
@@ -61,9 +62,9 @@ def say(text):
     with lock: print(text, flush=True)
 
 class Page(shot.Browser):
-    def __init__(self, part, inject="", size=SIZES[2]):
+    def __init__(self, part, inject="", size=SIZES[2], seed=SEED):
         self.part, self.told, self.count = part, set(), 0
-        super().__init__({"w": 900, "h": 900, "seed": SEED, "inject": PAGE + inject, "outDir": OUT, "args": ["--touch-events=enabled", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]})
+        super().__init__({"w": 900, "h": 900, "seed": seed, "inject": PAGE + inject, "outDir": OUT, "args": ["--touch-events=enabled", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]})
         self.device(*size); self.need("window.SD&&SD.App&&SD.App.mode==='title'&&document.querySelector('#playerGrid button')", 60, "the title")
     def device(self, w, h, ua, wait=.45):
         self.at = f"{w}x{h}"; phone = "iPhone" in ua or ua is IPAD
@@ -115,8 +116,17 @@ def game(g):
             b.tour(f"{i + 1}")
         b.finish()
 
+def marshmallows():
+    """Cocoa for the youngest: an order to build by hand, with a counter over the cup and four buttons."""
+    player = dict(SEED["players"][0], grade=1, subject="math"); seed = {"players": [player], "settings": dict(SEED["settings"], cocoaBuild=True)}
+    with Page("cocoa to build", "window.SD_COCOA_TEST={};", seed=seed) as b:
+        b.town(); b.ev("SD.App.startGame('cocoa');0"); b.need("SD.Games.current()==='cocoa'&&!document.getElementById('fade').classList.contains('on')", 60, "the game")
+        b.need("(SD_COCOA_TEST.state||{}).target>0&&document.querySelectorAll('#actions button').length===4", 60, "an order to build"); time.sleep(1.5); b.tour("order"); b.finish()
+
 def part(name):
-    try: PARTS[name]() if name in PARTS else game(name)
+    try:
+        PARTS[name]() if name in PARTS else game(name)
+        if name == "cocoa": marshmallows()
     except Exception as e:
         with lock: fails.append(f"{name}: {e}"); print(f"  FAIL  {name}: {e}", flush=True); traceback.print_exc()
 
@@ -131,7 +141,8 @@ def screens():
                                ("emotes", "document.getElementById('emoteBtn').click()", "document.getElementById('emoteBtn').click()"), ("rides", "document.getElementById('rideBtn').click()", "document.getElementById('rideBtn').click()"),
                                ("leave", "SD.UI.confirm('Leave this game?','You keep the coins you’ve already earned.','Leave')&&0", "document.getElementById('cfNo').click()")):
             b.ev(go + ";0"); time.sleep(.7); b.tour(what); b.ev(shut + ";0"); time.sleep(.3)
-        b.ev("window.__done=0;SD.Q.round({count:1}).then(()=>{__done=1});0"); b.need("document.querySelectorAll('#qCard.open #qAnswers .ans').length>1", 15, "a question"); time.sleep(1); b.tour("question")
+        b.ev("window.__done=0;SD.Q.round({count:1,question:SD.Q.next({subject:'math'})}).then(()=>{__done=1});0"); b.need("document.querySelectorAll('#qCard.open #qAnswers .ans').length>1", 15, "a question"); time.sleep(1); b.tour("question")
+        b.ev("document.getElementById('qBoardBtn').click();0"); b.need("SD.Whiteboard.isOpen()&&document.querySelectorAll('#mathBoard button').length>5", 15, "the board"); time.sleep(.6); b.tour("board"); b.ev("SD.Whiteboard.close();0"); time.sleep(.4)
         for i in range(12):
             if b.ev("__done"): break
             b.ev(smoke.TAP.replace("__N__", str(i))); time.sleep(.6)

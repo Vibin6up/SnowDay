@@ -429,6 +429,16 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
 .co-fly{position:fixed;left:0;top:0;z-index:26;font-size:46px;pointer-events:none;transition:transform .75s cubic-bezier(.45,-0.35,.6,1),opacity .2s .65s}
 .co-pop{position:fixed;left:0;top:0;z-index:27;padding:5px 13px;border-radius:999px;background:#fff7d1;border:3px solid #9a6000;box-shadow:0 3px 0 #9a6000;font-family:var(--display,sans-serif);font-weight:800;font-size:21px;color:#5a3200;pointer-events:none;white-space:nowrap;transition:transform .9s ease-out,opacity .35s .55s}
 .co-pop.vip{background:linear-gradient(180deg,#ffe87c,#ffc233);color:#4a2600}
+@media (any-pointer:coarse){#coLayer .co-board-btn,#coLayer .co-tool-btn{min-height:44px}}
+@media (max-width:520px){#coLayer .co-who span:not([aria-hidden]){display:none}}
+@media (max-height:480px){   /* a phone on its side: a small bubble to the right of the stand */
+  #coLayer .co-bub{max-width:34vw;min-width:0;padding:6px 12px 9px;border-radius:20px}
+  #coLayer .co-who{font-size:14px;gap:6px}#coLayer .co-who b{font-size:17px}#coLayer .co-spk{width:44px;height:44px}
+  #coLayer .co-say{margin-top:2px;font-size:19px}#coLayer .co-sub{margin-top:3px;font-size:15px}#coLayer .co-body{margin-top:3px;font-size:19px}#coLayer .co-body svg{max-height:56px}
+  #coLayer .co-who span:not([aria-hidden]){display:none}#coLayer .co-board-btn{position:absolute;top:6px;right:64px}   /* the top bar counts the orders too */
+  #coLayer .co-mode,#coLayer .co-tools{margin-top:4px}#coLayer .co-mode{font-size:14px;padding:2px 10px}
+  #coLayer .co-count{width:104px;height:84px;margin:-42px 0 0 -52px;border-radius:30px}#coLayer .co-count .n{font-size:40px}#coLayer .co-count .l{font-size:13px}
+}
 @media (prefers-reduced-motion: reduce){.co-fly,.co-pop{transition:opacity .3s}#coLayer .co-hint.show{animation:none}#coLayer .co-count.bump .n{animation:none}}
 `;
   function injectCss() {
@@ -806,7 +816,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         if (last.w !== window.innerWidth) { last.w = window.innerWidth; bubH = bubEl.offsetHeight; bubW = bubEl.offsetWidth; }   // the device was turned
         const p = bubTarget.root.position, s = toScr(p.x, BUB_HEAD, p.z);
         let x = s.x - 52, y = s.y - bubH - BUB_TAIL;
-        if (y < BUB_TOP) { y = BUB_TOP; x = s.x - bubW + 52; }
+        if (y < bubTop()) { y = bubTop(); if (!isLow()) x = s.x - bubW + 52; }   // on a low window it stays right of the stand, so the mugs are in sight
         x = Math.max(12, Math.min(window.innerWidth - bubW - 12, x));
         x = Math.round(x); y = Math.round(y);
         if (x !== last.bx || y !== last.by) {
@@ -815,7 +825,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         }
       }
       if (cur && cur.mode === "build" && cur.cup) {
-        const o = cur.cup.position, s = toScr(o.x, o.y + 1.5, o.z), x = Math.round(s.x), y = Math.round(s.y);
+        const o = cur.cup.position, s = toScr(o.x, o.y + 1.5, o.z), y = Math.round(s.y); let x = Math.round(s.x); if (bubTarget && x + 78 > last.bx && x - 78 < last.bx + bubW && y - 58 < last.by + bubH) x = last.bx - 84;   // beside the order, not on it
         if (x !== last.cx || y !== last.cy) { last.cx = x; last.cy = y; countEl.style.transform = "translate(" + x + "px," + y + "px)"; }
         const h = toScr(BOWL_X, COUNTER_Y + 1.05, MUG_Z), hx = Math.round(h.x), hy = Math.round(h.y);
         if (hx !== last.hx || hy !== last.hy) { last.hx = hx; last.hy = hy; hintEl.style.transform = "translate(" + hx + "px," + hy + "px)"; }
@@ -850,12 +860,12 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     }
 
     /* ----- bubble ----- */
-    const BUB_HEAD = 2.85, BUB_TAIL = 36, BUB_TOP = 92;   // anchor height over the customer, tail height (px), HUD clearance (px)
+    const BUB_HEAD = 2.85, BUB_TAIL = 36, BUB_TOP = 92, isLow = () => window.innerHeight <= 480, bubTop = () => (isLow() ? 70 : window.innerWidth <= 520 ? 130 : BUB_TOP);   // anchor height over the customer, tail height (px), HUD clearance (px)
     /** Make a tall bubble fit above the customer's head: widen it first, then shrink its picture. */
     function fitBubble(c) {
-      const p = c.kid.root.position, s = toScr(p.x, BUB_HEAD, p.z), avail = s.y - BUB_TAIL - BUB_TOP;
+      const p = c.kid.root.position, s = toScr(p.x, BUB_HEAD, p.z), avail = s.y - BUB_TAIL - bubTop();
       if (avail <= 0 || bubEl.offsetHeight <= avail) return;
-      bubEl.style.maxWidth = "min(620px,46vw)";
+      if (!isLow()) bubEl.style.maxWidth = "min(620px,46vw)";
       const over = bubEl.offsetHeight - avail, pic = bubEl.querySelector(".co-body svg, .co-body img");
       if (over > 0 && pic) pic.style.maxHeight = Math.max(64, pic.getBoundingClientRect().height - over) + "px";
     }

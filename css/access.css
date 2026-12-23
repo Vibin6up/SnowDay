@@ -1081,7 +1081,7 @@ body.a11y-calm .mt-cell.is-ans{
   .cpages,#cpages,#create #cpages{ padding:10px 8px 26px; } #ctabs{ gap:6px; }
   .create-turn{ left:calc(20vw - 5px); padding:4px 6px; gap:5px; } .turn-lbl{ display:none; }
   .title-card{ padding:16px 16px 10px; gap:4px; } .title-card .logo{ font-size:44px; } .title-card .lead{ font-size:19px; } .title-card .players{ padding:4px 8px 14px; } .title-card .row .btn{ min-height:48px; font-size:19px; } .pcard img{ width:48px; height:48px; }
-  .results-card{ margin-top:30px; padding:42px 20px 14px; } .results-card h2{ margin:0 0 4px; font-size:29px; } .results-card p{ margin:2px 0; font-size:18px; } .results-card .btn{ min-height:50px; font-size:20px; }
+  .results-card{ margin-top:30px; padding:14px 20px 14px; } .results-card h2{ margin:22px 0 4px; font-size:29px; } .results-card p{ margin:2px 0; font-size:18px; } .results-card .btn{ min-height:50px; font-size:20px; }
   .res-coins{ margin:6px 0 9px; padding:3px 20px 3px 14px; font-size:27px; } #results .res-stars,#results.has-5-stars .res-stars{ top:-28px; } #results .res-stars .res-star{ width:52px; margin-bottom:0; } #results:not(.has-5-stars) .res-stars .res-star:nth-child(2){ width:64px; }
   .dialog{ padding:16px 20px 18px; } #title,#results,#confirm{ padding-top:8px; padding-bottom:14px; }
   #townMap{ padding:4px 10px 12px; } .town-map{ width:100%; padding:6px 10px 10px; gap:5px; } .tm-head h2{ font-size:22px; } #tmTour{ min-height:46px; padding:0 14px; font-size:16px; margin-left:auto; } .tm-head .icon-btn{ width:46px; height:46px; }
