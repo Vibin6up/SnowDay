@@ -166,7 +166,8 @@
   #sdStudioLayer .bs-dock{max-height:calc(100vh - 100px);overflow-y:auto;touch-action:pan-y}
   #sdStudioLayer .bs-grid-wrap{flex:none}
 }
-@media (max-width:520px) and (min-height:481px){ #sdStudioLayer .bs-dock{max-height:calc(100vh - 136px)} }   /* the top bar may have two rows */
+@media (max-width:520px) and (min-height:481px){ #sdStudioLayer .bs-dock{max-height:calc(100vh - 136px)}
+  #sdStudioLayer .bs-insts,#sdStudioLayer .bs-opts{width:100%;flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;padding-bottom:4px} #sdStudioLayer .bs-pill{flex:none} }   /* the top bar may have two rows */
 @media (prefers-reduced-motion:reduce){
   #sdStudioLayer .bs-dock{animation:none}
   #sdStudioLayer .bs-pill,#sdStudioLayer .bs-cell,#sdStudioLayer .bs-rlbl{transition:none}
