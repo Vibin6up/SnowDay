@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace SnowDay\Settings;
 
+use SnowDay\Core\Flags;
+
 /** Reads server/config/settings.php, and says whether a value may be saved. */
 final class SettingsList
 {
@@ -17,6 +19,16 @@ final class SettingsList
     public static function of(string $scope): array
     {
         return array_filter(self::all(), fn ($one) => !isset($one['home']) && in_array($scope, $one['scope'], true));
+    }
+
+    /** The values for the whole site, which are the owner's: what they are now. @return list<array<string,mixed>> */
+    public static function site(Flags $flags): array
+    {
+        $out = [];
+        foreach (array_filter(self::all(), fn ($one) => isset($one['flag'])) as $key => $one) {
+            $out[] = ['key' => $key, 'flag' => $one['flag'], 'value' => $flags->get($one['flag'])] + array_intersect_key($one, array_flip(['label', 'group', 'type', 'scope', 'who']));
+        }
+        return $out;
     }
 
     /** What the dashboard needs to draw its controls. @return list<array<string,mixed>> */

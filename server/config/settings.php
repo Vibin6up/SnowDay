@@ -10,6 +10,7 @@
    support  an accommodation: shown in the child's own panel only, never in a list of children
    browser  false = the child's config does not carry it
    home     it is changed at another address, which also checks it; here it is only named, so that nobody makes a second one
+   flag     one value for the whole site, kept in Core/Flags.php, which also knows what is allowed. Only the owner sees and changes it
    removed  an old setting of the game that has no successor
    Names with an underscore are columns of class_settings / student_settings. The others keep the name the game uses. */
 declare(strict_types=1);
@@ -21,6 +22,8 @@ $oneOf = fn (string $label, array $allowed, mixed $default, array $scope, string
 $fixed = fn (string $label, mixed $value): array => ['label' => $label, 'type' => 'one_of', 'allowed' => [$value], 'default' => $value, 'scope' => ['site'],
     'who' => 'nobody', 'group' => 'gifts', 'browser' => false];
 $device = fn (string $label): array => ['label' => $label, 'type' => 'device', 'scope' => ['device'], 'who' => 'player', 'group' => 'device'];
+$flag = fn (string $label, string $flag, string $group): array => ['label' => $label, 'type' => 'number', 'scope' => ['site'], 'who' => 'owner', 'group' => $group,
+    'home' => "the flag $flag", 'flag' => $flag];
 $home = fn (string $label, string $where, array $scope, string $who): array => ['label' => $label, 'type' => 'elsewhere', 'scope' => $scope, 'who' => $who, 'group' => 'class', 'home' => $where];
 $gone = fn (string $why): array => ['label' => $why, 'type' => 'removed', 'scope' => [], 'who' => 'nobody', 'group' => 'removed', 'removed' => $why];
 
@@ -82,20 +85,21 @@ return [
     'studentGifts' => $yesNo('Gifts between students', false, ['class'], 'social'),                   // D44
     'teacherGifts' => $yesNo('Coin gifts from teachers', true, ['class'], 'gifts', ['browser' => false]),
 
-    // Decided numbers. The database holds the two weekly limits as well (ck_gift_week_totals_cap, ck_student_gift_week_cap).
+    // The owner may lower the two weekly limits; the decided numbers are the most, and the database refuses anything above them.
+    'teacherGiftWeekMost' => $flag('Teacher coins for one student in a week, at most', 'teacher_gift_week', 'gifts'),
+    'studentGiftWeekMost' => $flag('Gifts one student may give in a week, at most', 'student_gift_week', 'gifts'),     // D44
     'teacherGiftAmounts' => $fixed('Coins in one teacher gift', [5, 10, 25, 50]),                     // D43
     'teacherGiftNoticeAt' => $fixed('Tell the teacher at this many coins in a week', 100),
-    'teacherGiftWeekMost' => $fixed('Teacher coins for one student in a week, at most', 200),
-    'studentGiftWeekMost' => $fixed('Gifts one student may give in a week, at most', 3),              // D44
 
-    // D37. Percent of the normal earning pace; a flag, because it is one value for the whole site.
-    'earnRate' => ['label' => 'Earning pace, percent', 'type' => 'elsewhere', 'scope' => ['site'], 'who' => 'owner', 'group' => 'play', 'home' => 'the flag earn_rate'],
+    'earnRate' => $flag('Earning pace, percent of the normal one', 'earn_rate', 'play'),               // D37
+    'extraSkills' => ['label' => 'Skills from another grade', 'type' => 'elsewhere', 'scope' => ['child'], 'who' => 'teacher', 'group' => 'questions',
+        'home' => 'the "extra" part of the same call for one student'],
 
     'room_number' => $home('Room number on the lodge', $classPage, ['class'], 'teacher'),             // D24
     'lots_per_neighborhood' => $home('Houses in a neighborhood', $classPage, ['class'], 'teacher'),   // D15
     'presence_cap' => $home('Players in a neighborhood at once', $classPage, ['class'], 'teacher'),
     'move_cooldown_min' => $home('Minutes between house moves', $classPage, ['class'], 'teacher'),    // D16
-    'max_students' => $home('Students in a class, at most', $classPage, ['class'], 'teacher'),
+    'max_students' => $home('Students in a class, at most', $classPage, ['class'], 'owner'),
     'class_limit' => $home('Classes of one teacher, at most', "the owner's page of the account", ['site'], 'owner'),
 
     'sound' => $device('Sound effects on'),

@@ -35,12 +35,27 @@ final class SkillList
     }
 
     /**
-     * Which of the skill's own grades this is, counted from 0. The browser gets this instead of the grade: a skill that
-     * serves grades 3 and 4 asks its harder questions at step 1.
+     * What the browser gets instead of a skill and a grade (D60). The game makes the same table from its own skills, so this
+     * must stay exactly: FNV-1a, 32 bits, of "<skill id>:<question grade>", as 8 small hex digits.
      */
-    public static function step(string $id, int $grade): int
+    public static function token(string $id, int $grade): string
     {
-        return (int) array_search($grade, array_keys(self::all()[$id]['codes']), true);
+        return hash('fnv1a32', "$id:$grade");
+    }
+
+    /** The way back, for answers that a browser reports. @return array{id:string, grade:int}|null null = not one of the game's */
+    public static function fromToken(string $token): ?array
+    {
+        static $table = null;
+        if ($table === null) {
+            $table = [];
+            foreach (self::all() as $id => $s) {
+                foreach (array_keys($s['codes']) as $grade) {
+                    $table[self::token($id, $grade)] = ['id' => $id, 'grade' => $grade];
+                }
+            }
+        }
+        return $table[$token] ?? null;
     }
 
     /** The skills that practise this standard. $gradeOf: subject => question grade. @return list<string> */

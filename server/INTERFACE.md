@@ -315,22 +315,33 @@ The one list is `server/config/settings.php`: name, type, allowed values, defaul
 | `GET /me/config` | student | Optional `If-None-Match`: the last `ETag` | `200 {version, settings, skills}` and an `ETag`, or `304` with no body when nothing changed |
 | `GET /teacher/classes/{cid}/settings` | class staff | | `{settings: {key: {value, from}}, skills: [skill], children_with_own, list}` |
 | `PATCH /teacher/classes/{cid}/settings` | class, not a viewer | `{set?, skills?, standards?, clear_children?}` | As `GET`, and `children: {changed, left_alone, cleared}`. This is "Set all" |
-| `GET /teacher/classes/{cid}/students/{sid}/settings` | class staff | | `{student, settings: {key: {value, from, class_value}}, skills: [skill]}`. `409 not_in_class` |
-| `PATCH /teacher/classes/{cid}/students/{sid}/settings` | class, not a viewer | `{set?, skills?, standards?}`; `null` takes one own value away | As `GET` |
+| `GET /teacher/classes/{cid}/students/{sid}/settings` | class staff | | `{student, settings: {key: {value, from, own, class_value}}, skills: [skill]}`. `409 not_in_class` |
+| `PATCH /teacher/classes/{cid}/students/{sid}/settings` | class, not a viewer | `{set?, skills?, standards?, extra?}`; `null` takes one own value away | As `GET` |
 | `DELETE /teacher/classes/{cid}/students/{sid}/settings` | class, not a viewer | `{}` | As `GET`: everything as the class has it |
 
 `GET /me` also gives `class.room_number` (or null), for the lodge sign (D24).
 
 ### What the child's browser gets, and why
 ```
-{"version": "0f3a...", "settings": {"appearance_grade": 5, "qCount": 5, "santa": true, ...}, "skills": {"math": [{"id": "m4_mult", "step": 0}, {"id": "m4_factors", "step": 0, "rule": "focus"}], "ela": [...]}}
+{"version": "0f3a...", "settings": {"appearance_grade": 5, "qCount": 5, "santa": true, ...}, "skills": {"math": [{"t": "1c0e93b2"}, {"t": "ab011015", "r": 1}], "ela": [...]}}
 ```
-- **No question grade, level, standard code, or where a value came from.** `appearance_grade` is the looks-like grade: character size, coins and stars need it. It is null for a child
+- **No question grade, level, skill id, standard code, or where a value came from** (D60). `appearance_grade` is the looks-like grade: character size, coins and stars need it. It is null for a child
   without a class who has not picked a grade yet; then `skills` is `{}` and the game asks (`PATCH /me`).
-- `skills` is the whole list of what may be asked. A subject that is not there is not asked. The browser makes the questions itself, and 34 skills make different ones for different
-  grades, so each comes with its `step`: the place in the skill's own `grades`, from 0. `sk.make(sk.grades[step])` is the question. **Never show an id or a step on screen.** The ids are the game's own
-  (`m4_mult`), so somebody who reads the network traffic and the game's code can still work the level out; nobody can read it off the game.
-- `rule` is there only when it is not "auto": `focus` (often) or `review` (now and then).
+- `skills` is the whole list of what may be asked. A subject that is not there is not asked. `t` stands for one skill at one question grade; the list is sorted by `t`, which says nothing. `r` is there only for a skill
+  to ask often (`1`) or only now and then (`2`).
+- **How the game reads `t`.** Once, at the start, it makes a table of every pair of a skill and a grade that it has: `SD.Q.realSkills()` and each skill's `grades`, 116 pairs today (114 with a standard code). The key is
+  FNV-1a, 32 bits, of `"<skill id>:<grade>"`, as 8 small hex digits. `m4_mult` at 4 is `ab011015`.
+  ```
+  function token(id, grade) {
+    let h = 0x811c9dc5;
+    for (const c of id + ":" + grade) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+    return (h >>> 0).toString(16).padStart(8, "0");
+  }
+  ```
+  A `t` that is not in the table is skipped: an older copy of the game does not have that skill.
+- **The sync and the answer log (P-09, P-10) send this same `t`** for a question, never a skill id with a question grade, and no reply to a child may hold those. The server finds the way back with `Settings\SkillList::fromToken()`.
+- **The limit.** This stops anybody reading the level off the network traffic. It is no secret: a child who reads the game's source can make the same table. Only choosing the questions on the server, a later package, closes that. Two children
+  can also see that their lists differ, or are longer or shorter, but not which is higher. The game never shows a `t`, a skill id or a grade.
 - `version` is made from the rest. It changes when, and only when, something in the config does. A playing browser asks again at each sync, sends the `ETag` by hand (replies are
   `no-store`), and applies a change at the next question break, never in the middle of a question.
 - Volumes, music, effects and graphics stay on the device. There is no voice to choose. The child may change `speechRate` for the session, and turn on `captions`, `largePrint` and `highContrast` for themselves; the server does not
@@ -341,13 +352,17 @@ The one list is `server/config/settings.php`: name, type, allowed values, defaul
 - `skills` is `{skill id: "auto" / "focus" / "review" / "off" / null}`, `standards` is `{"3.CA.6": rule}` and means every skill with that code at the question grade of this class or child. A skill named by itself
   wins. An id or code the game does not know is refused (`skills.<id>`, `standards.<code>` in `fields`). So is switching on a skill that has no questions at the question grade; `off` and `null` are fine at any grade. A new
   question grade in the same call counts first.
+- `extra` (one child only) is `{skill id: grade}` and adds a skill from another grade on top, such as `{"m3_area": 3}` for a child at grade 5; `null` takes it off. It must be a skill and grade that the game has. The class's "off" does
+  not stop it, the child's own does.
+- Focus: four skills in a subject at most, for a class and for a child (`fields.skills`). When a later class change would bring a child above four, the child's own come first and the last ones of the class count as auto for that child.
 - `422 all_skills_off`: a subject in use would have no skill left. A child can still end there through a new class or grade: then the other subject is asked, or, with nothing left at all, every skill of the grade.
 - **Set all** leaves children's own values alone. With `clear_children: true` it takes away the ones for the keys and skills that were sent, and no others. `changed`: children for whom the game now plays differently.
   `left_alone`: children who keep an own value for something that was sent. `cleared`: children who lost one. With several keys in one call a child can be in two of them.
-- `children_with_own` is `[{id, settings: [key], skills: [id]}]`: who has something of their own, for the marks and for "4 students keep their own". Accommodations (`support: true` in `list`) are left out, because that page may be
-  on a projector; they are only in the child's own call.
-- `skill` is `{id, subject, name, strand, grades, available, standard_code, rule, from}`. `standard_code` is the one at the question grade that counts here, null when there is none (D65). `list` has what the controls need: `{key, label,
+- `children_with_own` is `[{id, own: 3}]`: who has settings of their own, and how many. Which ones is only in the child's own call: the class page may be on a projector.
+- A child's `value` is what really counts, `from` says why, and `own` is what was set for this child (null: nothing). They differ for `voice` while the class has `voiceAnswers` off.
+- `skill` is `{id, subject, name, strand, grades, available, extra_grade, standard_code, rule, from}`. `standard_code` is the one at the question grade that counts here (or at `extra_grade`), null when there is none (D65). `list` has what the controls need: `{key, label,
   group, type, allowed, default, scope, who, support}`.
+- The owner, on the staff of a class, also gets `site`: `[{key, flag, value, label, ...}]`, the numbers for the whole site that only the owner changes (`SettingsList::site()`).
 - The three grades: the child's `appearance_grade` can be set here or with the roster's `PATCH`; it is one value. A class code still takes it away (D60).
 - "Start this class with the settings from this computer" (PLAT-67): the page sends the device's `qCount`, `fightRound`, `calmMode`, `cocoaBuild`, `roamLimit`, `unlockAllGames`, `currencyMode`, `timeOfDay`, `speechRate`, `readAloud` and `readChoices` as `set`, and
   each skill that is `false` there as `"off"`, right after making the class.
@@ -356,6 +371,7 @@ The one list is `server/config/settings.php`: name, type, allowed values, defaul
 - The sync (P-09): `Settings\Resolver::forStudent($app, $userId)` gives the config; put its `version` in every sync reply, and the config when the browser's version differs.
 - A server check of a switch (gifts, emotes, `social` for the ticket) reads `Resolver::values(Store::ofClass(...), Store::ofChildren(...)[$userId])`.
 - A new setting is one entry in the list, and nothing else. Whoever writes settings does it with `Store::save()` inside `Work::run()`, holding the class: it writes the log.
-- `earnRate` in the config is the flag `earn_rate`, percent, 25 to 400, 100 = the normal pace (D37).
-- The log: `settings.class` and `settings.child`, one line for each change, `{key, old, new}`; null = not set, `skill:<id>` for a skill.
+- The owner's numbers are flags: `teacher_gift_week` (coins, 0 to 200) and `student_gift_week` (gifts, 0 to 3), which can go below what D43 and D44 say and never above, because the database refuses it.
+  P-47 and the gifts package read them with `$app->flags->get()`. `earnRate` in the config is the flag `earn_rate`, percent, 25 to 400, 100 = the normal pace (D37).
+- The log: `settings.class` and `settings.child`, one line for each change, `{key, old, new}`; null = not set, `skill:<id>` for a rule, `extra:<id>` for a skill from another grade.
 <!-- P-08: end -->
