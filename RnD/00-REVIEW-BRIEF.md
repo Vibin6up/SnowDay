@@ -36,3 +36,28 @@ verify. Be specific enough that the builder can fix each item without asking.
   appears ONLY with the launcher, repeat once without it (`unset CHROME`) and report both. Performance numbers
   meant to stand for a Chromebook are still taken with CPU throttling and must say which drawing mode was used.
   Do not use `--use-angle=vulkan`: in headless mode it loses the graphics context in the wardrobe and snowman.
+
+## Never end your turn to wait (owner's rule, 12-23)
+
+Every time an agent stops while its own background job is still running, the orchestrator is woken with its whole
+context just to read "still waiting". That burns the owner's usage for nothing. So:
+
+- **Your turn ends exactly once: with your final report.** Never stop to wait, never send "still waiting", never
+  hand back an interim note.
+- **Long commands:** run them in the FOREGROUND with the Bash timeout set to 600000 (10 minutes) when they fit.
+- **Longer than that:** start the command in the background writing to a log file, then block with the wait script,
+  in the foreground, timeout 600000, and repeat until it says done:
+  `~/.cache/snowday-tools/waitfor file <log> '<a line the command prints when finished>'`, or
+  `~/.cache/snowday-tools/waitfor pid <process id>`, or `~/.cache/snowday-tools/waitfor cmd '<shell test>'`.
+  It checks every 5 seconds and costs no tokens while it waits. Exit 124 means "not yet": call it again.
+  Make your long command print a clear last line (for example `echo "ALL DONE exit=$?"`) so there is something to wait for.
+- Do other useful work of your package while something runs; only block when nothing else is left.
+- Do not use `sleep` loops typed by hand, and do not poll with repeated short commands.
+
+**Two more rules (12-23):**
+- Before your final report, make sure every process you started has fully EXITED (server instance down, browsers
+  closed, background shells finished). Reporting while one is still shutting down causes a wasted wake-up.
+- The scratchpad `/tmp/claude-1000/s/487352783984/scratchpad/` is SHARED with other agents. Make one folder of your
+  own in it and work only inside that folder. Never delete by pattern in the shared folder (`rm *.log` there removed
+  another agent's files once): remove only your own folder, by its full name.
+
