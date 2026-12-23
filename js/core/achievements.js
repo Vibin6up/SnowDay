@@ -243,6 +243,18 @@
     });
   });
 
+  /* With Santa visits switched off (teacher settings) a mail plane drops supply packages: the goal for opening one, and
+     its group's name, then speak of the post. Same goal, same reward. */
+  function wordsWithoutSanta(o, words) {
+    Object.keys(words).forEach((k) => {
+      const usual = o[k];
+      Object.defineProperty(o, k, { enumerable: true, configurable: true, get: () => (SD.save && SD.save.settings && SD.save.settings.santaVisits === false ? words[k] : usual) });
+    });
+  }
+  wordsWithoutSanta(BY_ID.santa_gift, { title: "Special Delivery!", name: "Special Delivery!", icon: "📦", young: "Open a supply package!", older: "Open a supply package from the mail plane!" });
+  const POST_GROUP = "Winter Post!";
+  GROUPS.forEach((grp) => { if (grp.id === "northpole") { wordsWithoutSanta(grp, { title: POST_GROUP, name: POST_GROUP, icon: "✉️" }); grp.items.forEach((it) => wordsWithoutSanta(it, { groupTitle: POST_GROUP, groupIcon: "✉️" })); } });
+
   /* ---------- Per-session tracking helpers ---------- */
   const streakByPlayer = Object.create(null);
   const lookSnap = Object.create(null);
@@ -616,6 +628,7 @@
     markSeen,
     groupProgress,
     progress,
-    goalText
+    goalText,
+    wordsWithoutSanta
   };
 })(window.SD);
