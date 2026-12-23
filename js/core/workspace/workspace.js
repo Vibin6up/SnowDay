@@ -544,7 +544,7 @@
      else stands beside it, whichever keeps it bigger. */
   let zoomFor = "", want = 1;
   function fitPic(low, tall) {
-    root.classList.remove("pictop"); ui.pic.style.cssText = ""; ui.picin.style.zoom = "";
+    root.classList.remove("pictop", "picwide"); ui.pic.style.cssText = ""; ui.picin.style.zoom = "";
     if (ui.pic.hidden) return;
     if (ui.pic.classList.contains("read")) {
       for (let z = 1.15; z >= 0.9; z -= 0.05) { ui.picin.style.zoom = z; if (ui.pic.scrollHeight <= ui.pic.clientHeight + 1) break; }
@@ -561,10 +561,12 @@
     const n = ui.picin.getBoundingClientRect(), M = ui.main.getBoundingClientRect(), padW = padOn && !tall ? ui.pad.offsetWidth + 8 : 0, padH = padOn && !tall ? ui.pad.offsetHeight + 8 : 0;
     const rail = tall ? 0 : ui.rail.offsetWidth + 8, frame = 22, across = M.width - rail, chart = dockNow ? 0.4 : 0.5;
     const z = (w, h) => Math.max(0.1, Math.min(want, (w - frame) / (n.width + 2 * extra), (h - frame) / n.height));
-    const top = z(across - padW, tall ? Math.max(M.height * 0.3, Math.min(M.height * 0.45, M.height - 240)) : Math.max(M.height * 0.42, Math.min(M.height * 0.58, M.height - (low ? 122 : 178)))), side = tall ? 0 : z(Math.max(padW - 8, across * chart), M.height - padH);
+    const topH = tall ? Math.max(M.height * 0.3, Math.min(M.height * 0.45, M.height - 240)) : Math.max(M.height * 0.42, Math.min(M.height * 0.58, M.height - (low ? 122 : 178)));
+    const full = z(M.width, topH), wide = !tall && !padW && full > z(across, topH) * 1.04;       // a very long row goes over the tools as well
+    const top = wide ? full : z(across - padW, topH), side = tall ? 0 : z(Math.max(padW - 8, across * chart), M.height - padH);
     const topRoom = (across - padW) * (M.height - n.height * top - frame), sideRoom = (across - Math.max(padW, n.width * side + 2 * extra * side + frame + 8)) * M.height;
     const up = tall || top > side * 1.04 || top >= side * 0.96 && topRoom > sideRoom, Z = up ? top : side;
-    root.classList.toggle("pictop", up && !tall); ui.picin.style.zoom = Z;
+    root.classList.toggle("pictop", up && !tall); root.classList.toggle("picwide", up && wide); ui.picin.style.zoom = Z;
     ui.pic.style.cssText = up ? `height:${Math.ceil(n.height * Z + frame)}px` : `width:${Math.ceil(Math.max(padW - 8, (n.width + 2 * extra) * Z + frame))}px`;
   }
   /** Everything that depends on the size of the window. dock = the open helper chart (math_tools.js), null = none. */

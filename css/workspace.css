@@ -74,6 +74,7 @@ body.ws-on .toast{ z-index:60; }
 .ws.pictop .ws-main{ display:grid; grid-template:"rail pic pad" auto "rail area pad" minmax(0,1fr) / auto minmax(0,1fr) auto; } .ws.pictop .ws-side{ display:contents; }
 .ws.pictop .ws-rail{ grid-area:rail; } .ws.pictop .ws-area{ grid-area:area; } .ws.pictop .ws-pic{ grid-area:pic; } .ws.pictop .ws-pad{ grid-area:pad; }
 .ws.pictop:not(.padding-on) .ws-main{ grid-template:"rail pic" auto "rail area" minmax(0,1fr) / auto minmax(0,1fr); }
+.ws.pictop.picwide:not(.padding-on) .ws-main{ grid-template:"pic pic" auto "rail area" minmax(0,1fr) / auto minmax(0,1fr); }
 
 .ws-foot{ position:relative; flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
 .ws-say{ width:100%; display:flex; align-items:center; gap:12px; }
