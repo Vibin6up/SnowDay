@@ -5,7 +5,7 @@ Usage:  export SNOWDAY_DEV_NAME=p-26
         python3 server/dev.py up && python3 server/dev.py seed && python3 server/dev.py seed-reports
         python3 tools/test_reports.py              all checks, screenshots in shots/review/P-26/
         python3 tools/test_reports.py views map    only these parts (views filters few games map safe student paper files roles refused keys sizes)
-        python3 tools/test_reports.py owner        the ten pictures for the owner, in shots/review/reports-for-owner/
+        python3 tools/test_reports.py owner        the eleven pictures for the owner, in shots/review/reports-for-owner/
         python3 server/dev.py down
 
 It uses the page driver of tools/test_teach.py and its made-up accounts (seed-p12-...), which it removes. The two report classes are
@@ -156,7 +156,6 @@ def safe():
     asked = "performance.getEntriesByType('resource').map(e=>e.name).filter(u=>/reports\\/(summary|daily|skills|students|matrix)/.test(u))"
     with start() as p:
         opened(p, "map"); p.ev("performance.clearResourceTimings()"); p.press("Projector view"); time.sleep(.5); p.wait(READY); ok("big=1" in at(p) and "How well the class knows each skill" in report(p), "the map becomes a count of students"); clean_page(p, "mastery map, projector view")
-        rows = p.ev("[...document.querySelectorAll('.rp-safemap tbody tr')].map(r=>[...r.cells].slice(1).reduce((n,c)=>n+ +c.innerText,0))"); ok(rows and min(rows) >= 5, f"every line is about 5 students or more (fewest: {min(rows)})")
         for v in ("class", "skills"): p.ev(f"[...document.querySelectorAll('.rp-views a')].find(a=>/\\/{v}\\?/.test(a.hash)).click()"); time.sleep(.6); p.wait(READY); clean_page(p, f"{v}, projector view")
         p.press("Class overview"); time.sleep(.4); p.wait(READY)
         for split in ("By subject", "By game"): p.pick("Show the days", split); time.sleep(.7); clean_page(p, "the days " + split.lower())
@@ -174,6 +173,15 @@ def safe():
         for v in ("class", "skills", "map"):
             opened(p, f"{v}?days=90&skills=e0_letters&big=1", small); t = report(p); ok("Too few students to show on the board" in t and not p.ev("document.querySelectorAll('.rp-tiles,.rp-chart,.rp-table').length"), f"{v}, a skill only one student has: “Too few students to show on the board”, and no number")
             ok(not hints() and lone["code"] in at(p), f"{v}: the address and the page have the skill's code, no id {hints()[:3] or ''}")
+        # subtracting two screens (review 2), and groups of one
+        big = max(get("skills?subject=ela&" + month(), small)["rows"], key=lambda r: r["students"])["skill"]
+        for v in ("class", "skills", "map"):
+            opened(p, f"{v}?days=90&skills=e0_letters,{big}&big=1", small); t = report(p); ok("Too few students to show on the board" in t and "choice of skills" in t and not p.ev("document.querySelectorAll('.rp-tiles,.rp-chart,.rp-table').length"), f"{v}, that skill beside a common one: withheld too, with the reason")
+        opened(p, f"class?days=90&skills={big}&big=1", small); ok("Questions answered" in report(p), "the common skill alone is shown")
+        opened(p, "map?big=1"); cells = p.ev("[...document.querySelectorAll('.rp-safemap tbody tr')].map(r=>[...r.cells].slice(1).map(c=>c.innerText.trim()))")
+        ok(cells and not [c for r in cells for c in r if c.isdigit() and 0 < int(c) < 5] and all(r.count("some") != 1 for r in cells) and any("some" in r for r in cells), f"groups on the board: “some” and no number from 1 to 4, never one alone {cells[0]}")
+        opened(p, "skills?big=1"); told = p.ev("[...document.querySelectorAll('.rp-bands')].map(e=>e.getAttribute('aria-label')+[...e.children].map(c=>c.title+c.innerText).join())"); ok(told and not re.search(r"(?<!\d)[1-4] students?\b", " ".join(told)) and "some students" in " ".join(told), "the bars say the same, also to a screen reader")
+        opened(p, "map"); ok(p.ev("document.querySelector('.rp-map tfoot').innerText").strip() != "", "the teacher's own map keeps its numbers")
         opened(p, f"class?days=90&levels=K&students={acorn['id']}", small); ok("levels=K" in at(p) and acorn["id"] in at(p), "a student and a level picked"); p.press("Projector view"); time.sleep(.7); p.wait(READY); ok(not hints() and "rest meanwhile" in report(p), f"projector view: neither is in the address or the page {hints()[:3] or ''}")
         p.press("Mastery map"); time.sleep(.6); p.wait(READY); ok(not hints(), "nor after going to another view"); p.press("Projector view"); time.sleep(.7); p.wait(READY); ok("levels=K" in at(p) and acorn["id"] in at(p) and "Acorn R." in report(p), "they come back when it is turned off")
         opened(p, f"student/{acorn['id']}?days=90", small); ok("Level K" in report(p) or "level K" in report(p), "that student's own report says level K"); p.press("Hide names"); time.sleep(.7); p.wait(READY); ok(not hints() and "about one student" in report(p), "names hidden: the student's id is gone from the address"); p.press("Show names", 0) if p.ev("[...document.querySelectorAll('.reports button')].some(b=>b.textContent.includes('Show names'))") else None; time.sleep(.7); p.wait(READY); ok("Acorn R. answered" in report(p), "and back")
@@ -274,7 +282,7 @@ def sizes():
                 a, z = sum(map(len, raw)), sum(len(gzip.compress(r)) for r in raw); ok(z < 45000, f"the reports, fetched when they are opened: {len(files)} files, {a:,} bytes raw, {z:,} gzip")
 
 def owner():
-    print("\n== ten pictures for the owner ==")
+    print("\n== eleven pictures for the owner ==")
     os.makedirs(OWNER, exist_ok=True); f = lambda n: os.path.join(OWNER, n)
     with start() as p:
         opened(p); time.sleep(.6); picture(p, f("1-class-overview.png"), True)
@@ -287,9 +295,10 @@ def owner():
     subprocess.run(["pdftoppm", "-r", "90", "-png", "-f", "1", "-l", "1", "-singlefile", os.path.join(OUT, "owner.pdf"), f("7-print-preview")], check=True)
     with start(390, 844) as p: opened(p); time.sleep(.6); picture(p, f("8-phone.png"), True)
     with start() as p:
-        opened(p, "class?days=90&skills=e0_letters&big=1", small); picture(p, f("9-too-few-students.png"))
+        both = "e0_letters," + max(get("skills?subject=ela&" + month(), small)["rows"], key=lambda r: r["students"])["skill"]; opened(p, f"class?days=90&skills={both}&big=1", small); picture(p, f("9-too-few-students.png"))
         kid = next(s["id"] for s in get("options", small)["students"] if s["name"] == "Acorn R."); opened(p, f"student/{kid}", small); p.wait("document.querySelectorAll('.rp-answers li').length>5"); picture(p, f("10-student-on-level-K.png"), True, 4200)
-    ok(len([x for x in os.listdir(OWNER) if x.endswith(".png")]) == 10, "ten pictures in " + OWNER)
+        opened(p, "map?big=1"); picture(p, f("11-board-with-hidden-groups.png"), True)
+    ok(len([x for x in os.listdir(OWNER) if x.endswith(".png")]) == 11, "eleven pictures in " + OWNER)
 
 PARTS = dict(views=views, filters=filters, few=few, games=games, map=mastery_map, safe=safe, student=student, paper=paper, files=files, roles=roles, refused=refused, keys=keys, sizes=sizes)
 def main():

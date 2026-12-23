@@ -895,7 +895,7 @@ What the numbers mean, in words for a teacher: `server/REPORTS.md`. An example r
 | Call | Beside the filters | What comes back |
 |---|---|---|
 | `/options` | | What the filter bar offers: `today`, `first_day` with anything in it (or null), `answers_from`, `subjects`, `skills` with their `levels` and standard codes, `levels`, `games`, `students` (id, name), and the numbers of the `rules` |
-| `/summary` | `safe` | `totals`; `before`: the same for the equally long time just before, with its own `students_active` (`no_answer` null when that time is not whole); `students`, `students_active`, `days_active`; `play` (games, seconds); `by_subject`, `by_level`, `by_game`, `by_game_from`; `few`, `few_before` (see `safe`) |
+| `/summary` | `safe` | `totals`; `before`: the same for the equally long time just before, with its own `students_active` (`no_answer` null when that time is not whole); `students`, `students_active`, `days_active`; `play` (games, seconds); `by_subject`, `by_level`, `by_game`, `by_game_from`; `few`, `few_why`, `few_before` (see `safe`) |
 | `/daily` | `by`, `safe` | By day beside the total. `by`: `all` (default), `student`, `subject`, `skill`, `level`, `game`. A row has its name, `students`, `total`, and `cells`: `[place in "days", questions, right_first, right_second, wrong, rushed, no_answer]` in the order of `columns`. By student: paged, everybody is in it |
 | `/skills` | `safe` | A row for each skill and level: counts, `students`, `bands` and `trends` (how many students in each), `trend` of the class |
 | `/students` | paged | A row for each student: counts, `active_days`, `last_day`, `bands` (how many skills in each), and `math` and `ela` with the `level` they work at and the trend there |
@@ -922,7 +922,10 @@ Every reply repeats them: `range` `{from, to, asked_from, today, no_answer_from}
 - **Days without anything are not in `days`.** Leave a gap; do not draw a zero.
 - **A skill** has an `id` (`skill`) and a `code` (8 letters, `/options` gives both). `skills=` takes either. Put only the code into an address: an id begins with its level (D73).
 - **`safe=1`: the form for a projector.** No student, no level (`by_level` null), no standard code, the code in place of a skill's id, and **no number about fewer than 5 students** with a counted question. Lines: `withheld` says how many are
-  missing; days: `withheld_days`; `/summary` as a whole: `few` true, and `totals`, `students_active`, `days_active`, `play` null, the lists empty; the time before: `few_before` true and `before` null. Everything else about reports is for the teacher's own screen: with "Hide names"
+  missing; days: `withheld_days`; `/summary` as a whole: `few` true, and `totals`, `students_active`, `days_active`, `play` null, the lists empty; the time before: `few_before` true and `before` null.
+  A whole reply is withheld as well (`few` true, in all of them) when the filter would let somebody subtract: when one picked skill by itself, or everything a filter on skills, subject or game leaves
+  out, is about 1 to 4 students in these dates. `few_why` then names the kind of filter: `skills`, `subject`, `game`. **Not closed, and accepted:** two date ranges typed by hand that differ by a day,
+  and two charts compared box by box. In `bands` and `trends` a group of 1 to 4 is null, and so is the next smallest when the number could be worked out from the others: write "some". Everything else about reports is for the teacher's own screen: with "Hide names"
   or "Show big" on, ask with `safe=1`. A call without that form answers `422`.
 - **Who is in it:** students active in the class now, with what they did while in this class (`REPORTS.md`). A student who left: `409 not_in_class`; in the filter `students`: `422`, in the same words as an id that never was. An archived class: `409 class_archived`.
 - `429 slow_down` after 90 reports in a minute. Wait until the teacher stops moving a filter before you ask.

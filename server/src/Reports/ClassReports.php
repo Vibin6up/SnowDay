@@ -84,15 +84,16 @@ final class ClassReports
         $lines = fn (array $of, callable $name): array => array_values(array_map(fn ($k, $g) => $name($k) + ['students' => count($g['who'])] + Counts::show($g['sum']),
             array_keys($of), $of));
         // For the big screen: nothing at all about fewer than FEW children, the totals and the time before included.
-        $few = $f->safe && self::few($who, $total);
-        $fewBefore = $f->safe && self::few($whoBefore, $before);
-        $was = $compare && !$fewBefore ? ['from' => $bFrom, 'to' => $bTo, 'students_active' => count($whoBefore)] + Counts::show($before) : null;
+        [$why, $whyBefore] = self::tellsOn($db, $f);
+        $few = $why !== null || $f->safe && self::few($who, $total);
+        $fewBefore = $whyBefore !== null || $f->safe && self::few($whoBefore, $before);
+        $was = $compare && !$fewBefore && !$few ? ['from' => $bFrom, 'to' => $bTo, 'students_active' => count($whoBefore)] + Counts::show($before) : null;
         if ($was !== null && $f->rawFrom > $bFrom) {
             $was['no_answer'] = null;                                   // those of the older days are not known any more
         }
         $days = $f->safe ? array_filter($days, fn ($on) => count($on) >= self::FEW) : $days;
         return Response::json($f->show() + ['students' => count($f->students), 'students_active' => $few ? null : count($who), 'days_active' => $few ? null : count($days),
-            'few' => $few, 'few_before' => $fewBefore, 'totals' => $few ? null : Counts::show($total), 'before' => $was, 'play' => $play,
+            'few' => $few, 'few_why' => $why, 'few_before' => $fewBefore, 'totals' => $few ? null : Counts::show($total), 'before' => $was, 'play' => $play,
             'by_subject' => $few ? [] : $lines($f->safe ? self::kept($subjects) : $subjects, fn ($s) => ['subject' => $s]),
             'by_level' => $f->safe ? null : $lines($levels, fn ($l) => ['level' => $l, 'level_name' => Filters::levelName($l)]),
             'by_game' => $few ? [] : self::games($db, $f), 'by_game_from' => $f->gamesFrom()]);
@@ -118,7 +119,7 @@ final class ClassReports
         return Response::json($f->show() + ['by' => $by] + self::dailyData($call->app->db, $f, $by) + ($by === 'student' ? ['next' => $f->next] : []));
     }
 
-    /** @return array{days:list<string>, columns:list<string>, rows:list<array>, withheld:int, withheld_days:int} */
+    /** @return array{days:list<string>, columns:list<string>, rows:list<array>, withheld:int, withheld_days:int, few:bool, few_why:?string} */
     public static function dailyData(Db $db, Filters $f, string $by): array
     {
         $rows = [];         // key => ['sum', 'days' => day => sum, 'who' => child => true, 'on' => day => child => true]
@@ -142,7 +143,8 @@ final class ClassReports
                 $all[$r[Source::DAY]] = true;
             }
         }
-        $gone = $f->safe ? count($rows) - count($rows = self::kept($rows)) : 0;
+        [$why] = self::tellsOn($db, $f);
+        $gone = $f->safe ? count($rows) - count($rows = $why === null ? self::kept($rows) : []) : 0;
         $goneDays = [];
         if ($f->safe) {
             $all = [];
@@ -184,7 +186,7 @@ final class ClassReports
             $total = Counts::show($g['sum']);
             $out[] = $name($k) + ['students' => count($g['who']), 'total' => $by === 'game' ? self::gameCounts($total) : $total, 'cells' => $cells];
         }
-        return ['days' => $days, 'columns' => ['day', ...Counts::COLUMNS]] + ['rows' => $out, 'withheld' => $gone, 'withheld_days' => array_sum($goneDays)];
+        return ['days' => $days, 'columns' => ['day', ...Counts::COLUMNS]] + ['rows' => $out, 'withheld' => $gone, 'withheld_days' => array_sum($goneDays), 'few' => $why !== null || !$rows && $gone > 0, 'few_why' => $why];
     }
 
     /** A line for each skill and level: how the class does, and how many children stand where. */
@@ -206,7 +208,7 @@ final class ClassReports
         };
     }
 
-    /** @return array{rows:list<array>, withheld:int} */
+    /** @return array{rows:list<array>, withheld:int, few:bool, few_why:?string} */
     public static function skillsData(Cells $cells, array $perDay): array
     {
         $f = $cells->f;
@@ -234,7 +236,8 @@ final class ClassReports
         unset($g);
         ksort($rows, SORT_NATURAL);
         $all = count($rows);
-        $rows = $f->safe ? self::kept($rows) : $rows;
+        [$why] = self::tellsOn($cells->db, $f);
+        $rows = $why !== null ? [] : ($f->safe ? self::kept($rows) : $rows);
         $out = [];
         foreach ($rows as $g) {
             $bands = Progress::NO_BANDS;
@@ -244,13 +247,16 @@ final class ClassReports
                 isset($bands[$p['mastery']['band']]) && $bands[$p['mastery']['band']]++;
                 $trends[$p['trend']['trend']]++;
             }
+            if ($f->safe) {
+                [$bands, $trends] = [self::covered($bands), self::covered($trends)];
+            }
             $days = $perDay[$g['skill']][$g['level']] ?? [];
             ksort($days);
             $out[] = $f->skill($g['skill'], $f->safe ? null : $g['level']) + ['students' => count($g['who'])] + Counts::show($g['sum'])
                 + ($f->game === null ? ['bands' => $bands, 'trends' => $trends] : ['bands' => null, 'trends' => null])
                 + ($f->safe ? [] : ['trend' => $f->game === null ? Progress::trend(array_values($days)) : null]);
         }
-        return ['rows' => $out, 'withheld' => $all - count($rows)];
+        return ['rows' => $out, 'withheld' => $all - count($rows), 'few' => $why !== null || $f->safe && !$rows && $all > 0, 'few_why' => $why];
     }
 
     /** A line for each child, also for one who did nothing. */
@@ -387,6 +393,90 @@ final class ClassReports
     private static function few(array $who, array $numbers): bool
     {
         return count($who) < self::FEW && ($who || array_sum($numbers) > 0);
+    }
+
+    /**
+     * For the big screen: would this filter let the class subtract its way to a few children? "Letter names and Main idea" minus "Main idea"
+     * is the one child who does letter names, although both are about enough children. So the whole report is withheld when a picked skill
+     * by itself, or all that a filter on skills, subject or game leaves out, is about 1 to FEW - 1 children in the same days.
+     * Accepted, because no rule of this kind closes them (review 2): two date ranges typed by hand that differ by a day; and two charts, or
+     * the same day in the charts of two filters, compared box by box. Whoever does that still finds no name.
+     * @return array{?string, ?string} what kind of filter does it, "skills", "subject" or "game", or null: now, and in the time before
+     */
+    private static function tellsOn(Db $db, Filters $f): array
+    {
+        if (!$f->safe || $f->skillKeys === null && $f->game === null) {
+            return [null, null];
+        }
+        [$bFrom] = $f->before();
+        $from = $f->game === null || $bFrom >= $f->rawFrom ? $bFrom : $f->from;
+        $groups = [[], []];                 // now, before => kind => which => ['who', 'sum']
+        $add = function (string $day, string $kind, string $which, int $user, array $counts) use (&$groups, $f): void {
+            $g = &$groups[$day < $f->from ? 1 : 0][$kind][$which];
+            $g ??= ['who' => [], 'sum' => 0];
+            $g['sum'] += array_sum($counts);
+            if ($counts[0] > 0) {
+                $g['who'][$user] = true;
+            }
+        };
+        if ($f->skillKeys !== null) {
+            $wide = clone $f;
+            $wide->skillKeys = null;
+            $picked = array_flip($f->skillKeys);
+            $kind = $f->skills ? 'skills' : 'subject';
+            foreach (Source::skillDays($db, $wide, $from, $f->to) as $r) {
+                $counts = [$r[Source::TOTAL], $r[Source::RUSHED], $r[Source::NONE]];
+                if (isset($picked[$r[Source::SKILL]])) {
+                    $kind === 'skills' && $add($r[Source::DAY], $kind, (string) $r[Source::SKILL], $r[Source::USER], $counts);
+                    continue;
+                }
+                $add($r[Source::DAY], $kind, 'the rest', $r[Source::USER], $counts);
+                if ($kind === 'skills' && $f->subject !== null && ($f->skillRows[$r[Source::SKILL]]['subject'] ?? 'math') === $f->subject) {
+                    $add($r[Source::DAY], $kind, 'the rest of the subject', $r[Source::USER], $counts);
+                }
+            }
+        }
+        if ($f->game !== null) {
+            $wide = clone $f;
+            $wide->game = null;
+            $wide->from = $from;
+            foreach (Source::gameDays($db, $wide) as [$user, $day, $game, $questions]) {
+                $game === $f->game || $add($day, 'game', 'the rest', $user, [$questions]);
+            }
+        }
+        $why = function (array $kinds): ?string {
+            foreach ($kinds as $kind => $list) {
+                foreach ($list as $g) {
+                    if (self::few($g['who'], [$g['sum']])) {
+                        return $kind;
+                    }
+                }
+            }
+            return null;
+        };
+        return [$why($groups[0]), $why($groups[1])];
+    }
+
+    /**
+     * For the big screen: groups of children ("3 need help") without the number of a small one: null. So that it is not "all minus the
+     * others", at least two groups lose their number, and together they are about FEW children or more: the next smallest goes too.
+     * @param array<string,int> $groups
+     * @return array<string,?int> 0 stays 0
+     */
+    private static function covered(array $groups): array
+    {
+        $size = array_filter($groups);
+        uksort($size, fn ($a, $b) => $size[$a] <=> $size[$b] ?: strcmp($a, $b));
+        $n = $sum = 0;
+        foreach ($size as $key => $count) {
+            if ($count >= self::FEW && ($n === 0 || $n >= 2 && $sum >= self::FEW)) {
+                break;
+            }
+            $groups[$key] = null;
+            $n++;
+            $sum += $count;
+        }
+        return $groups;
     }
 
     /**

@@ -3,7 +3,7 @@ import { useMemo, useRef } from "../vendor/hooks.js";
 import { go } from "../state.js";
 import { Button, Icon, Pick, html, plural } from "../ui.js";
 import { query, turn, write } from "./address.js";
-import { Ball, BandLegend, Trend, useNote } from "./charts.js";
+import { Ball, BandLegend, Some, Trend, useNote } from "./charts.js";
 import { BANDS, Frame, SUBJECT, TRENDS, bandWord, codeOf, short, useReport } from "./data.js";
 import { About, Nothing, TooFew } from "./index.js";
 import { Withheld } from "./overview.js";
@@ -14,13 +14,15 @@ export function MapView(p) {
   return safe ? html`<${SafeMap} ...${p} />` : html`<${StudentMap} ...${p} />`;
 }
 
+// A group without its number stands after the big ones: its place in the list must not tell the number either.
+const rough = (n) => (n === null ? 1 : n);
 function SafeMap({ a, o, clear }) {
   const of = useReport(a.cid, "skills" + query(a, o.today, { safe: true }));
-  return html`<${Frame} of=${of} tall=${600} clear=${clear}>${(d) => { const rows = d.rows.filter((r) => Object.values(r.bands).some(Boolean)).sort((x, y) => y.bands.help - x.bands.help || y.bands.getting - x.bands.getting);
-    if (!rows.length) return d.withheld ? html`<${TooFew} o=${o} />` : html`<${Nothing} a=${a} o=${o} safe />`;
-    return html`<${About} a=${a} o=${o} data=${d} /><section class="card rp-card"><h2>How well the class knows each skill</h2><p class="small">The number of students in each group.</p>
+  return html`<${Frame} of=${of} tall=${600} clear=${clear}>${(d) => { const rows = d.rows.filter((r) => Object.values(r.bands).some((n) => n !== 0)).sort((x, y) => rough(y.bands.help) - rough(x.bands.help) || rough(y.bands.getting) - rough(x.bands.getting));
+    if (!rows.length) return d.few ? html`<${TooFew} o=${o} why=${d.few_why} />` : html`<${Nothing} a=${a} o=${o} safe />`;
+    return html`<${About} a=${a} o=${o} data=${d} /><section class="card rp-card"><h2>How well the class knows each skill</h2><p class="small">The number of students in each group.</p><${Some} />
       <table class="rp-table rp-safemap"><thead><tr><th scope="col">Skill</th>${BANDS.map(([id, word]) => html`<th scope="col" key=${id}><${Ball} band=${id} /> ${word}</th>`)}</tr></thead>
-        <tbody>${rows.map((r) => html`<tr key=${r.skill}><th scope="row">${r.name}<small>${SUBJECT[r.subject]}</small></th>${BANDS.map(([id]) => html`<td key=${id} class=${r.bands[id] ? "b-" + id : ""}>${r.bands[id] || html`<span class="soft">0</span>`}</td>`)}</tr>`)}</tbody></table>
+        <tbody>${rows.map((r) => html`<tr key=${r.skill}><th scope="row">${r.name}<small>${SUBJECT[r.subject]}</small></th>${BANDS.map(([id]) => html`<td key=${id} class=${r.bands[id] !== 0 ? "b-" + id + (r.bands[id] === null ? " some" : "") : ""}>${r.bands[id] === null ? "some" : r.bands[id] || html`<span class="soft">0</span>`}</td>`)}</tr>`)}</tbody></table>
       ${d.withheld > 0 && html`<${Withheld} n=${d.withheld} />`}</section>`; }}</${Frame}>`;
 }
 

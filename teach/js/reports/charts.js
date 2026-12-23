@@ -108,12 +108,14 @@ export function Ball({ band, s = 16 }) {
 export const Band = ({ band }) => html`<span class=${"rp-band " + band}><${Ball} band=${band} />${bandWord[band]}</span>`;
 export const BandLegend = ({ none }) => html`<ul class="rp-legend">${BANDS.map(([id]) => html`<li key=${id}><${Band} band=${id} /></li>`)}${none && html`<li><span class="rp-never">·</span> Never practised</li>`}</ul>`;
 
-/** How many students (or skills) stand in each band. */
+/** What "some" means on the board. */
+export const Some = () => html`<p class="small">“some”: the number is left out, so that nobody can tell who is in a small group.</p>`;
+/** How many students (or skills) stand in each band. null: the server left the number out for the board, and the width must not tell it. */
 export function BandBar({ bands, of = "student" }) {
   if (!bands) return html`<span class="small">–</span>`;
-  const list = BANDS.filter(([id]) => bands[id] > 0), all = list.reduce((n, [id]) => n + bands[id], 0);
-  if (!all) return html`<span class="small">–</span>`;
-  return html`<span class="rp-bands" role="img" aria-label=${list.map(([id, word]) => `${word}: ${plural(bands[id], of)}`).join(", ")}>${list.map(([id, word]) => html`<span key=${id} class=${"b-" + id} style=${{ flexGrow: bands[id] }} title=${`${word}: ${plural(bands[id], of)}`}><${Ball} band=${id} s="12" />${bands[id]}</span>`)}</span>`;
+  const list = BANDS.filter(([id]) => bands[id] !== 0), say = (id) => (bands[id] === null ? `some ${of}s` : plural(bands[id], of));
+  if (!list.length) return html`<span class="small">–</span>`;
+  return html`<span class="rp-bands" role="img" aria-label=${list.map(([id, word]) => `${word}: ${say(id)}`).join(", ")}>${list.map(([id, word]) => html`<span key=${id} class=${"b-" + id} style=${{ flexGrow: bands[id] === null ? 5 : bands[id] }} title=${`${word}: ${say(id)}`}><${Ball} band=${id} s="12" />${bands[id] === null ? "some" : bands[id]}</span>`)}</span>`;
 }
 
 const WAY = { improving: "M3 12 7.5 7.5l2.5 2.5L15 4.5M10.5 4H15.5V9", steady: "M2.5 9h12M11 5l4 4-4 4", slipping: "M3 5l4.5 4.5L10 7l5 6M10.5 13.5h5v-5", not_enough: "M5 9h.01M9 9h.01M13 9h.01" };

@@ -343,7 +343,7 @@ foreach ($routes as $name => $route) {
             continue;
         }
         $strip = fn (string $text): string => (string) preg_replace('/"(server_time|(idle_)?expires_at|asked_at|approved_at|created_at|archived_at|csrf|code|id|pictures)":("[^"]*"|\d+|\[[^\]]*\])/', '', $text);      // new or random each time
-        $once = function (array $extra) use ($changes, $ready, $w, $route, $path, $caller, $bodyFor, $strip): array {
+        $once = function (array $extra) use ($row, $changes, $ready, $w, $route, $path, $caller, $bodyFor, $strip): array {
             $changes && $ready();
             [$body, $more] = $bodyFor($caller);
             $query = $extra ? (isset($row['query']) ? '&' : '?') . http_build_query($extra) : '';

@@ -306,7 +306,7 @@ foreach (['aurora', 'blizzard'] as $room) {
         $numbers++;
         $tooFew += (int) ($who > 0 && $who < 5);
         $hidden = $x['totals'] === null && $x['students_active'] === null && $x['days_active'] === null && $x['by_subject'] === [] && $x['by_game'] === [] && $all1['rows'] === [] && $x['few'];
-        if ($who > 0 && $who < 5 && !$hidden || $who >= 5 && ($x['few'] || $x['students_active'] !== $who)) {
+        if ($who > 0 && $who < 5 && !$hidden || $who >= 5 && ($x['few'] ? ($x['few_why'] ?? null) === null : $x['students_active'] !== $who)) {
             $leaks[] = [$q, $who, $x['totals']];
         }
         // the time before, by itself
@@ -333,7 +333,72 @@ report_forget_limits($s);
 $edge = $r->kid(3);
 $sat = $s->row("SELECT MAX(local_day) d FROM answer_events a JOIN answer_details x ON x.answer_id = a.id WHERE a.user_id = ? AND x.question_text LIKE 'Midnight 00:10%'", [$edge['id']])['d'];
 $month = $r->get('aurora', 'daily', ['by' => 'all', 'safe' => '1', 'from' => $back(20), 'to' => $back(0)])['json'];
-ok(!in_array($sat, $month['days'], true) && $month['withheld_days'] >= 2, "a day on which one child played alone ($sat) is not there, nor can it be worked out: {$month['withheld_days']} days are left out", $month['days']);
+ok(!in_array($sat, $month['days'], true) && $month['withheld_days'] >= 2, "a day on which one child played alone ($sat) is not there, and the total minus the days shown is not that child alone: {$month['withheld_days']} days are left out", $month['days']);
+// Subtracting (review 2): "letter names + a common skill" minus "the common skill" was the one child's count.
+$calls = ['summary', 'daily?by=all', 'daily?by=skill', 'daily?by=subject', 'daily?by=game', 'skills'];
+$board = function (string $room, string $what, array $q) use ($r): array {
+    [$path, $by] = explode('?by=', $what) + [1 => null];
+    return $r->get($room, $path, $q + ($by === null ? [] : ['by' => $by]) + ['safe' => '1'])['json'];
+};
+$empty = fn (array $x): bool => $x['few'] && ($x['totals'] ?? null) === null && ($x['rows'] ?? []) === [] && ($x['by_subject'] ?? []) === [] && ($x['by_game'] ?? []) === [] && ($x['before'] ?? null) === null;
+$pair = ['from' => $back(55), 'to' => $back(0)];
+$common = $r->get('aurora', 'skills', $pair)['json']['rows'];
+usort($common, fn ($x, $y) => $y['students'] <=> $x['students']);
+$common = $common[0]['skill'];
+$both = array_map(fn ($c) => $board('aurora', $c, $pair + ['skills' => "e0_letters,$common"]), $calls);
+same([[], ['skills']], [array_keys(array_filter($both, fn ($x) => !$empty($x))), array_values(array_unique(array_column($both, 'few_why')))], "one child's skill picked beside a common one ($common): every report is withheld, because of the skills");
+same(1, substr_count($r->get('aurora', 'export.csv', $pair + ['kind' => 'class_skills', 'skills' => "e0_letters,$common", 'safe' => '1'])['text'], "\r\n"), 'and the file has its heading only');
+same([false, null], [($x = $board('aurora', 'summary', $pair + ['skills' => $common]))['few'], $x['few_why']], 'the common skill alone may stand there');
+$own = $r->get('aurora', 'summary', $pair + ['skills' => "e0_letters,$common"])['json'];
+same([25, false, null], [$own['students_active'], $own['few'], $own['few_why']], "the teacher's own screen has the numbers");
+$rest = array_diff(array_unique(array_column($r->get('aurora', 'skills', $pair)['json']['rows'], 'skill')), ['e0_letters']);
+same('skills', $board('aurora', 'summary', $pair + ['skills' => implode(',', $rest)])['few_why'], 'every skill but that one: the same, for the class minus these is the child');
+report_forget_limits($s);
+// A Sunday on which six did math in the sled game, and two of them ELA in the bakery.
+$sun = $today->modify('last sunday')->format('Y-m-d');
+$key = fn (string $id): int => (int) $s->row('SELECT skill_key FROM skills WHERE skill_id = ?', [$id])['skill_key'];
+for ($n = 4; $n < 10; $n++) {
+    $user = $r->kid($n)['id'];
+    foreach ([['m3_mult', 'sled', 5], ...($n < 6 ? [['e3_mainidea', 'bakery', 3]] : [])] as [$id, $game, $q]) {
+        $s->run('INSERT INTO daily_skill_stats (user_id, local_day, class_id, skill_key, question_grade, total, right_first, got_there, attempts_sum, ms_sum, ms_count) VALUES (?, ?, ?, ?, 3, ?, 2, 2, 5, 9000, 5)', [$user, $sun, $idOf('aurora'), $key($id), $q]);
+        $s->run('INSERT INTO daily_game_stats (user_id, local_day, class_id, game_id, plays, secs, answers, right_first) VALUES (?, ?, ?, ?, 1, 60, ?, 2)', [$user, $sun, $idOf('aurora'), $game, $q]);
+    }
+}
+$one = ['from' => $sun, 'to' => $sun];
+same([36, 6], [($x = $board('aurora', 'summary', $one))['totals']['questions'], $x['students_active']], 'a day of six children: all of it may stand there');
+$math = array_map(fn ($c) => $board('aurora', $c, $one + ['subject' => 'math']), $calls);
+same([[], ['subject']], [array_keys(array_filter($math, fn ($x) => !$empty($x))), array_values(array_unique(array_column($math, 'few_why')))], 'but not math alone: the day minus math is the ELA of two');
+same('game', $board('aurora', 'summary', $one + ['game' => 'sled'])['few_why'], 'nor the sled game alone: the day minus the sled is the bakery of two');
+$next = $board('aurora', 'summary', ['from' => (new DateTimeImmutable($sun))->modify('+1 day')->format('Y-m-d'), 'to' => (new DateTimeImmutable($sun))->modify('+1 day')->format('Y-m-d'), 'subject' => 'math']);
+same([true, null], [$next['few_before'], $next['before']], 'and as "the time before" it is left out too');
+foreach (['daily_skill_stats', 'daily_game_stats'] as $table) {
+    $s->run("DELETE FROM $table WHERE class_id = ? AND local_day = ?", [$idOf('aurora'), $sun]);
+}
+report_forget_limits($s);
+
+// Groups on the board: no number from 1 to 4, and none to be worked out from the others.
+$wrong = [];
+$some = 0;
+foreach (['aurora', 'blizzard'] as $room) {
+    foreach ([$back(55), $back(13)] as $first) {
+        foreach ($board($room, 'skills', ['from' => $first, 'to' => $back(0)])['rows'] as $row) {
+            foreach (['bands', 'trends'] as $kind) {
+                $hidden = array_filter($row[$kind], fn ($n) => $n === null);
+                $some += count($hidden);
+                $left = $row['students'] - array_sum($row[$kind]);
+                if (array_filter($row[$kind], fn ($n) => $n > 0 && $n < 5) || $hidden && (count($hidden) < 2 || $left < 5) || !$hidden && $left !== 0) {
+                    $wrong[] = [$row['name'], $row['students'], $row[$kind]];
+                }
+            }
+        }
+    }
+}
+same([], array_slice($wrong, 0, 3), "groups on the board: none of 1 to 4 has its number, and at least two of 5 or more together are without one ($some left out)");
+ok($some > 20, 'and there were such groups');
+$own = array_merge(...array_map(fn ($x) => [...array_values($x['bands']), ...array_values($x['trends'])], $json('blizzard', 'skills')['rows']));
+ok(!in_array(null, $own, true) && array_filter($own, fn ($n) => $n > 0 && $n < 5) !== [], "the teacher's own screen has every number");
+$text = $r->get('blizzard', 'export.csv', ['kind' => 'class_skills', 'safe' => '1', 'from' => $from])['text'];
+ok(str_contains($text, '"some"'), 'the file for the board says "some" as well');
 $level = '/"[me]\d_\w+"|"level":\d|level_name":"/';
 foreach (['summary', 'summary?skills=e2_contractions,m5_volume', 'daily?by=all&skills=e2_contractions', 'daily?by=skill', 'skills', 'skills?game=sled'] as $what) {
     $got = $r->teacher->call('GET', "/teacher/classes/$b/reports/$what" . (str_contains($what, '?') ? '&' : '?') . "safe=1&from=$from")['text'];

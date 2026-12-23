@@ -55,7 +55,7 @@ function Real({ room }) {
     ${closed ? html`<section class="card empty"><${Icon} n="eyeoff" s="48" /><h2>For your own screen only</h2><p>${put && put.sid ? "This report is about one student" : "This list names every student"}, so it stays closed while ${s.hide ? "names are hidden" : "the projector view is on"}.</p>
         <${Button} kind="main" onClick=${async () => { if (a.big) turn({ big: false }, true); if (S.hide) await showNames(); }}>${s.hide ? "Show names" : "Turn projector view off"}</${Button}></section>`
       : html`<${Frame} of=${options} tall=${520}>${() => html`<${FilterBar} a=${a} options=${o} safe=${safe} />
-        ${safe && html`<p class="rp-safe"><${Icon} n="eyeoff" s="18" />Safe to project: no names and no question levels. Whatever fewer than ${o.rules.few_students} students did is left out.${put && (put.students.length || put.levels.length) ? " The filters for students and question levels rest meanwhile." : ""}</p>`}
+        ${safe && html`<p class="rp-safe"><${Icon} n="eyeoff" s="18" />Safe to project: no names, no question levels, and no line or total of fewer than ${o.rules.few_students} students.${put && (put.students.length || put.levels.length) ? " The filters for students and question levels rest meanwhile." : ""}</p>`}
         <${View} key=${a.view + a.sid + safe} a=${a} o=${o} room=${room} safe=${safe} levels=${levels && !safe} showLevels=${() => setLevels(true)} clear=${clear} />`}</${Frame}>`}</section>`;
 }
 
@@ -68,7 +68,8 @@ export function About({ a, o, data }) {
   return html`<p class="rp-about"><b>${span(r.from, r.to)}</b>${b && b.questions > 0 ? ` compared with ${span(b.from, b.to)}` : ""}${notes.map((n) => html`<span key=${n}> · ${n}</span>`)}</p>`;
 }
 /** The projector view of something that only a few students did: no number at all, and why. */
-export const TooFew = ({ o }) => html`<section class="card empty rp-few-card"><${Icon} n="people" s="48" /><h2>Too few students to show on the board</h2><p>Fewer than ${o.rules.few_students} students answered these questions, so their numbers would point at them. Pick more days or fewer filters, or turn the projector view off on your own screen.</p></section>`;
+const WHY = { skills: "choice of skills", subject: "choice of subject", game: "choice of game" };
+export const TooFew = ({ o, why }) => html`<section class="card empty rp-few-card"><${Icon} n="people" s="48" /><h2>Too few students to show on the board</h2><p>${why ? `With this ${WHY[why]}, the numbers of fewer than ${o.rules.few_students} students could be worked out.` : `Fewer than ${o.rules.few_students} students answered these questions, so their numbers would point at them.`} Pick more days or another filter, or turn the projector view off on your own screen.</p></section>`;
 /** Nothing in these dates: say so, and offer the way on. */
 export function Nothing({ a, o, safe }) {
   if (!o.first_day) return html`<section class="card empty"><img src="img/village.svg" alt="" width="240" height="128" /><h2>No answers yet</h2><p>The first numbers show here as soon as students have answered questions in the game.</p></section>`;

@@ -35,10 +35,10 @@ return [
     'GET /teacher/classes/{cid}/reports/options' => $class + ['has' => ['student', 'classmate'], 'keys' => 'today first_day answers_from ' . $all('subjects', 'subject name') . ' '
         . $all('skills', "code $skill levels levels.[] " . $in('levels.[]', "$at standard_code")) . ' ' . $all('levels', $at) . ' ' . $all('games', 'game name') . ' ' . $all('students', 'id name')
         . ' rules ' . $in('rules', 'enough trend_half trend_points few_students mastery_days')],
-    'GET /teacher/classes/{cid}/reports/summary' => $class + ['keys' => $head . 'students students_active days_active few few_before totals ' . $in('totals', $counts) . ' before ' . $in('before', "from to students_active $counts")
+    'GET /teacher/classes/{cid}/reports/summary' => $class + ['keys' => $head . 'students students_active days_active few few_why few_before totals ' . $in('totals', $counts) . ' before ' . $in('before', "from to students_active $counts")
         . ' play play.games play.play_s play.active_s ' . $all('by_subject', "subject students $counts") . ' ' . $all('by_level', "$at students $counts") . " $game by_game_from"],
-    'GET /teacher/classes/{cid}/reports/daily' => $class + ['keys' => $head . 'by days days.[] columns columns.[] ' . $all('rows', 'students total ' . $in('total', $counts) . ' cells cells.[] cells.[].[]') . ' withheld withheld_days'],
-    'GET /teacher/classes/{cid}/reports/skills' => $class + ['keys' => $head . $all('rows', "$skill $at standard_code students $counts $bands trends " . $in('trends', 'improving steady slipping not_enough') . ' trend ' . $in('trend', $trend)) . ' withheld'],
+    'GET /teacher/classes/{cid}/reports/daily' => $class + ['keys' => $head . 'by days days.[] columns columns.[] ' . $all('rows', 'students total ' . $in('total', $counts) . ' cells cells.[] cells.[].[]') . ' withheld withheld_days few few_why'],
+    'GET /teacher/classes/{cid}/reports/skills' => $class + ['keys' => $head . $all('rows', "$skill $at standard_code students $counts $bands trends " . $in('trends', 'improving steady slipping not_enough') . ' trend ' . $in('trend', $trend)) . ' withheld few few_why'],
     'GET /teacher/classes/{cid}/reports/students' => $class + ['has' => ['student', 'classmate'], 'keys' => $head . $all('rows', "id name $counts active_days last_day $bands math ela " . $in('math', $subject) . ' ' . $in('ela', $subject)) . ' next'],
     'GET /teacher/classes/{cid}/reports/matrix' => $class + ['has' => ['student', 'classmate'], 'keys' => $head . $all('skills', $skill) . ' '
         . $all('rows', 'id name cells cells.[] ' . $in('cells.[]', 'skill level questions right_first first_try band score answers days last_day trend')) . ' next'],

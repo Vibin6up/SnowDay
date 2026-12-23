@@ -96,6 +96,7 @@ def main(tmp):
         have = set(os.listdir(os.path.join(app, f"snowday-app-{A}")))
         ok("brand_new.json" in have, "a new data file in server/ is shipped without being listed", have)
         ok(not have & {"tests", "seed", "dev.py", "dev-router.php", "README.md"}, "the local tools and the fake school are not shipped", have)
+        ok(not [f for f in ("bin/seed.php", "bin/seed_reports.php") if os.path.exists(os.path.join(app, f"snowday-app-{A}", f))], "nor the commands that make made-up classes")
         ok(get(site, "/")[0] == 403, "installing shows visitors nothing")
         code, out = check(site, A, "--preview"); ok(code == 0, "check_site --preview passes before the switch", out)
         code, out = switch(A, "migrate"); ok(code != 0 and "Connection refused" in out, "migrate runs before the switch, with the config beside the server code (no database here)", out)

@@ -23,7 +23,7 @@ final class Cells
     public array $active = [];
 
     /** @param (callable(list<int|string>):void)|null $each is given every row of the range as well */
-    public function __construct(private readonly Db $db, public readonly Filters $f, ?callable $each = null)
+    public function __construct(public readonly Db $db, public readonly Filters $f, ?callable $each = null)
     {
         // Mastery mixes games, so with a filter on one game there is none, and nothing older is read.
         $since = $f->game === null ? Filters::plus($f->to, 1 - self::MASTERY_DAYS) : '9999';

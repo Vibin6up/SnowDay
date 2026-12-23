@@ -40,7 +40,9 @@ final class ExportCall
         };
         fwrite($file, self::line($head));
         foreach ($rows as $row) {
-            fwrite($file, self::line($row));
+            $line = self::line($row);
+            // A full disk must not make a short file that looks whole.
+            fwrite($file, $line) === strlen($line) || throw new \RuntimeException('The file could not be written to the temp folder.');
             $lines++;
         }
         Work::audit($call, 'report.exported', $f->classId, 'class', $f->classId, ['kind' => $kind, 'from' => $f->from, 'to' => $f->to, 'rows' => $lines]);
@@ -134,10 +136,12 @@ final class ExportCall
     private static function classSkills(Cells $cells, array $perDay): array
     {
         $f = $cells->f;
+        // A group whose number is left out for the big screen (ClassReports::covered()).
+        $group = fn (?array $of, string $k): int|string|null => $of === null ? null : ($of[$k] ?? 'some');
         $rows = [];
         foreach (ClassReports::skillsData($cells, $perDay)['rows'] as $r) {
             $rows[] = [$f->from, $f->to, ...self::skill($r), ...($f->safe ? [] : [self::level($r['level_name']), $r['standard_code']]), $r['students'], ...self::counts($r),
-                ...array_map(fn ($b) => $r['bands'][$b] ?? null, array_keys(Progress::NO_BANDS)), ...array_map(fn ($t) => $r['trends'][$t] ?? null, ['improving', 'steady', 'slipping'])];
+                ...array_map(fn ($b) => $group($r['bands'], $b), array_keys(Progress::NO_BANDS)), ...array_map(fn ($t) => $group($r['trends'], $t), ['improving', 'steady', 'slipping'])];
         }
         return [['From', 'To', 'Subject', 'Skill', ...($f->safe ? [] : ['Question level', 'Standard']), 'Students', ...array_keys(self::COUNTS), 'Students with not enough answers',
             'Students needing help', 'Students getting there', 'Students on track', 'Students mastered', 'Students improving', 'Students steady', 'Students slipping'], $rows];

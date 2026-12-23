@@ -79,7 +79,10 @@ Some reports have a form that may stand on a projector (`safe=1`). It names no s
 (a code begins with a grade; a skill's id does too, so here a skill has a code that says nothing). **No number in it is about fewer than 5 students**: not a line, not a
 day, not the totals, not the time before, whatever the filter. A student counts here with at least one question that counts. When too few are left, the page says
 "Too few students to show on the board". And when what is left out of a list would still be about fewer than 5, the smallest other line goes too, or the total minus
-the rest would tell. This holds inside one list; somebody who adds up different charts of different dates can still work something out.
+the rest would tell. The same words come when a filter
+would let the class subtract: one picked skill by itself, or all that the filter leaves out, was answered by 1 to 4 students. Groups ("needs help", "improving") with 1 to 4
+students say "some" and not how many, and so does another group when the number could be worked out from the rest. What stays possible, and is accepted: comparing two
+date ranges that differ by a day, or two charts box by box.
 The reports about single students have no such form.
 
 ## Whose answers are in a report
