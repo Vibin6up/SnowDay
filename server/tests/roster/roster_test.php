@@ -18,7 +18,7 @@ $ga = "/teacher/classes/{$g['id']}";
 same('google', $g['login_mode'], 'a new class has it off');
 same([409, 'picture_login_off'], said($t->call('POST', "$ga/roster/paste", ['names' => 'Maya', 'dry_run' => true])), 'no names');
 same([409, 'picture_login_off'], said($t->call('GET', "$ga/roster/cards")), 'no cards');
-same(['picture_login' => false, 'allowed' => true, 'alert_at' => null, 'students' => []], $t->call('GET', "$ga/roster")['json'], 'and the page can say why');
+same(['picture_login' => false, 'allowed' => true, 'alert_at' => null, 'students' => [], 'without_pictures' => []], $t->call('GET', "$ga/roster")['json'], 'and the page can say why');
 ['at' => $at, 'code' => $code, 'class' => $class] = picture_class($t);
 $s->flag('picture_login', 'off');
 same([[409, 'picture_login_off'], [404, 'code_not_found']], [said($t->call('POST', "$at/roster/paste", ['names' => 'Maya', 'dry_run' => true])), said((new Pad())->call('POST', '/auth/roster/names', ['code' => $code]))], 'the owner switches it off for all');
@@ -147,7 +147,7 @@ $kid = $s->person('gkid', 'student', ['hd' => 'school.example']);
 $t->call('PATCH', $at, ['login_mode' => 'both']);
 same([200, 'joined'], said($kid->call('POST', '/me/class/join', ['code' => $code])), 'a class may have both kinds of children');
 $gid = $s->user('gkid')['public_id'];
-same([409, 'not_picture_child'], said($t->call('POST', "$at/students/$gid/roster/reset", [])), 'a Google child has no pictures to reset');
+same([[409, 'not_picture_child'], [$gid]], [said($t->call('POST', "$at/roster/$gid/unlock", [])), $t->call('GET', "$at/roster")['json']['without_pictures']], 'a Google child has no pictures yet, and the class page says so');
 same([409, 'not_picture_child'], said($t->call('DELETE', "$at/students/$gid/roster", [])), 'nor to remove here');
 ok(!isset((new Pad())->names($code)['Maya R.']) && !isset(cards($t, $at)['Maya R.']), 'and is not in the list of names, nor on a card');
 
@@ -386,6 +386,7 @@ foreach ([
     'POST /roster/reset' => ['POST', "$zoe/reset", [], [401, 403, 403, 404, 403, 200, 200, 404]],
     'POST /roster/{sid}/unlock' => ['POST', "$at/roster/{$cards['Zoe']['id']}/unlock", [], [401, 403, 403, 404, 403, 200, 200, 404]],
     'POST /roster/unlock-all' => ['POST', "$at/roster/unlock-all", [], [401, 403, 403, 404, 403, 200, 200, 404]],
+    'POST /roster/give-all' => ['POST', "$ea/roster/give-all", [], [401, 403, 403, 404, 403, 200, 200, 404]],
     'POST /roster/reset-all' => ['POST', "$ea/roster/reset-all", [], [401, 403, 403, 404, 403, 200, 200, 404]],
     'POST /auth/roster/names' => ['POST', '/auth/roster/names', ['code' => $code], array_fill(0, 8, 200)],
     'POST /auth/roster/sign-in' => ['POST', '/auth/roster/sign-in', ['code' => $code, 'handle' => 'x', 'pictures' => ['fox', 'fox', 'fox']], array_fill(0, 8, 409)],
