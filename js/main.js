@@ -591,9 +591,13 @@
   window.addEventListener("pointerdown", onFirstGesture);
   window.addEventListener("keydown", onFirstGesture);
 
-  /* PLAYTEST CHEAT (Michael 12-04): type "snowtest" anywhere outside a text box for +100 coins.
-     Not counted in the teacher's daily earned-coins stats. Set TEST_CHEATS = false before classroom use. */
-  const TEST_CHEATS = true, CHEAT_WORD = "snowtest";
+  /* PLAYTEST CHEAT (the owner asked for it): type "snowtest" outside a text box for +100 coins, not counted in the
+     teacher's daily earned-coins stats. Developer only, and off unless both are true: the page is served from this
+     computer (localhost, 127.0.0.1 or [::1]) and the address ends in ?cheats=1. To test: `python3 tools/serve.py`,
+     then add ?cheats=1 to the address. tools/make_web.py sets TEST_CHEATS to false in the uploaded copy. */
+  const TEST_CHEATS = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
+    && new URLSearchParams(location.search).get("cheats") === "1";
+  const CHEAT_WORD = "snowtest";
   let cheatBuf = "";
   if (TEST_CHEATS) document.addEventListener("keydown", (e) => {
     const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;

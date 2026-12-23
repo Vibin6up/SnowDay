@@ -109,9 +109,10 @@
     });
   };
 
-  /* ---------- Teacher PIN (Michael 12-09, classroom testing) ----------
+  /* ---------- Teacher PIN (the owner's classroom testing) ----------
      Teacher settings and the grade/subject picker ask for this PIN so kids can't change timers or grades.
-     Stopgap until the teacher dashboard and Google sign-in exist. After a right PIN it stays open for 5 minutes. */
+     Only a speed bump (anyone can read it in this file): a stopgap until the teacher dashboard and Google sign-in exist.
+     After a right PIN it stays open for 5 minutes. */
   const TEACHER_PIN = "1225", PIN_GRACE_MS = 5 * 60 * 1000;
   let pinOkUntil = 0;
   /** Resolves true once the teacher PIN is entered (or it was entered in the last 5 minutes), false on Cancel. */
@@ -233,11 +234,9 @@
      Same setting as the teacher's voice dropdown (settings.voiceName; "" = Auto / best voice). */
   function voiceChoices() {
     const list = A.voices ? A.voices() : [], out = [];
-    const builtin = list.find((v) => v && v.id === "builtin");
-    if (builtin) out.push({ value: "builtin", label: A.voiceLabel(builtin) });
     out.push({ value: "", label: "Best voice" });
     const seen = {};
-    list.filter((v) => v && v.id !== "builtin").forEach((v) => {
+    list.forEach((v) => {
       let label = A.voiceLabel(v);
       if (seen[label]) label += " " + (++seen[label]); else seen[label] = 1;
       out.push({ value: v.name, label });
@@ -253,7 +252,7 @@
     const name = $("mixVoiceName"); if (!name) return;
     const ch = voiceChoices(), c = ch[currentVoiceIndex(ch)] || ch[0];
     name.textContent = c ? c.label : "Best voice";
-    name.title = c && c.value && c.value !== "builtin" ? c.value : "";
+    name.title = c && c.value ? c.value : "";
     const one = ch.length < 2;
     $("mixVoicePrev").disabled = one; $("mixVoiceNext").disabled = one;
   }
@@ -2450,21 +2449,10 @@
     if (!sel) return;
     sel.innerHTML = "";
     const add = (v, label) => { const o = document.createElement("option"); o.value = v; o.textContent = label; sel.appendChild(o); };
-    const builtin = list.find((v) => v && v.id === "builtin");
-    const others = list.filter((v) => v && v.id !== "builtin");
-    if (builtin) add("builtin", builtin.name || "Built-in Natural (Offline)");
-    add("", others[0] ? `Auto (best: ${others[0].name})` : "Auto (best voice)");
-    others.forEach((v) => add(v.name, v.name));
-    if (S.voiceName === "__builtin__" || (builtin && S.voiceName === builtin.name)) {
-      S.voiceName = "builtin";
-      SD.save.persist();
-    }
-    if (!S.voiceName && builtin) {
-      S.voiceName = "builtin";
-      SD.save.persist();
-    }
-    const pick = A.voicePick ? A.voicePick() : S.voiceName;
-    if (pick && pick !== "builtin" && !others.some((v) => v.name === pick)) {
+    add("", list[0] ? `Auto (best: ${list[0].name})` : "Auto (best voice)");
+    list.forEach((v) => add(v.name, v.name));
+    const pick = A.voicePick();   // an old save's removed built-in voice reads as "" (Auto)
+    if (pick && !list.some((v) => v.name === pick)) {
       add(pick, pick + " (not on this computer)");
     }
     sel.value = pick || "";
@@ -2798,22 +2786,6 @@
     };
     ctrls.appendChild(notifyBtn);
 
-    const whRow = el("div", "ta-webhook-row");
-    const whLbl = el("label", "ta-webhook-lbl", "Teacher Alert Webhook URL:");
-    whLbl.setAttribute("for", "taWebhookInput");
-    const whIn = document.createElement("input");
-    whIn.id = "taWebhookInput";
-    whIn.type = "url";
-    whIn.className = "ta-webhook-input";
-    whIn.placeholder = "https://your-school-webhook.example/alerts (optional)";
-    whIn.value = typeof S.teacherWebhookUrl === "string" ? S.teacherWebhookUrl : "";
-    whIn.onchange = () => {
-      S.teacherWebhookUrl = whIn.value.trim();
-      SD.save.persist();
-    };
-    whRow.appendChild(whLbl);
-    whRow.appendChild(whIn);
-    ctrls.appendChild(whRow);
     card.appendChild(ctrls);
 
     const listEl = el("div", "ta-list");
