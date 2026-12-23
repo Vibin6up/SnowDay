@@ -207,24 +207,25 @@ test("what is sent names no skill, grade, level or child", async () => {
   const text = JSON.stringify(W.server.requests); assert.doesNotMatch(text, /m4_|e3_|grade|level|Fern|standard/i); assert.equal(T.SD.Sync.token("m4_mult", 4), "ab011015"); assert.equal(W.server.of("kid1").sections.progress.value.jingleDay, T.S.dayKey());
 });
 
-const KID = (T) => { const p = T.me(); return { all: p.stats.skills, streak: p.skillStreaks, next: p.pendingRemediation && [p.pendingRemediation.skillId, p.pendingRemediation.grade], practice: p.practice, tool: p.mathScaffold.addSubMiss, near: T.S.skillAccuracy("m3_mult") }; };
+const KID = (T) => { const p = T.me(); return { all: p.stats.skills, streak: p.skillStreaks, next: p.pendingRemediation && p.pendingRemediation.code, practice: p.practice, tool: p.mathScaffold.addSubMiss, near: T.S.skillAccuracy("m3_mult") }; };
+const M3 = code("m3_mult", "*");
 const plain = (x) => JSON.parse(JSON.stringify(x));
 test("skill history, the waiting refresher and the sound practice survive a sign-out and follow the child", async () => {
   const { W, D, T } = await start(); const p = T.me(); for (let i = 0; i < 7; i++) T.S.recordAnswer("m3_mult", i > 3, 0); T.S.recordAnswer("m0_count", true, 0);
-  p.skillStreaks = { m3_mult: 2 }; p.pendingRemediation = { skillId: "m3_area", grade: 3 }; p.mathScaffold.addSubMiss = 2; T.S.practice((x) => { x.n = 9; x.at[12] = [1, 2, 2, 11]; }); p.townSeen = { sled: true, tour: { v: 1, step: 4, done: 1 } }; T.S.flush();
+  p.skillStreaks = { [M3]: 2 }; p.pendingRemediation = { code: code("m3_area", 3) }; p.mathScaffold.addSubMiss = 2; T.S.practice((x) => { x.n = 9; x.at[12] = [1, 2, 2, 11]; }); p.townSeen = { sled: true, tour: { v: 1, step: 4, done: 1 } }; T.S.flush();
   const was = plain(KID(T)); await settled(W, [T], D); const sent = JSON.stringify(W.server.requests.map((b) => b.sections)); assert.doesNotMatch(sent, /m\d_|e\d_|"K"|grade/); assert.ok(sent.includes(code("m3_mult", "*")));
   assert.ok(await T.signOut()); assert.doesNotMatch([...D.store.values()].join(), /m3_mult/); await T.signIn("kid1"); assert.deepEqual(plain(KID(T)), was); assert.deepEqual(plain(T.me().townSeen), { sled: true, tour: { v: 1, step: 4, done: 1 } });
   const E = W.device(), U = await E.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); U.SD.App.mode = "hub"; assert.deepEqual(plain(KID(U)), was);
   // both go on, one without a network; the refresher is done on the second
   D.online = false; T.S.recordAnswer("m3_mult", true, 0); T.S.recordAnswer("m3_mult", false, 0); U.S.recordAnswer("m3_mult", true, 0); delete U.me().pendingRemediation; U.S.persist(); await W.run(GO); D.online = true; T.fire("online"); await settled(W, [T, U], [D, E], 900000);
-  for (const X of [T, U]) { assert.deepEqual(plain(X.me().stats.skills.m3_mult), [5, 10], "the sum of both"); assert.ok(!X.me().pendingRemediation); }
+  for (const X of [T, U]) { assert.deepEqual(plain(X.me().stats.skills[M3]), [5, 10], "the sum of both"); assert.ok(!X.me().pendingRemediation); }
 });
 
 test("skill counts are never added twice: answers lost, tabs killed at any moment, signed out without a network", async () => {
   for (let k = 0; k < 60; k++) {
     const { W, D, T } = await start({ seed: k + 1 }); T.S.recordAnswer("m3_mult", true, 0); await W.run(GO); T.S.recordAnswer("m3_mult", true, 0); T.S.flush();
     let X = T; if (k) { T.killAt = D.steps + k; await W.run(GO); if (!T.dead) break; X = await D.tab(); X.SD.App.mode = "title"; await X.signIn("kid1"); X.SD.App.mode = "hub"; } else { let n = 1; const h = W.server.handle.bind(W.server); W.server.handle = (...a) => { const r = h(...a); return a[1] === "/sync" && n-- > 0 ? { lost: true } : r; }; await W.run(GO); }
-    X.S.recordAnswer("m3_mult", false, 0); X.S.flush(); if (k % 3 === 0) D.online = false; if (k % 2) { await X.signOut(); D.online = true; await X.signIn("kid1"); } D.online = true; X.fire("online"); await settled(W, [X], D, 700000); assert.deepEqual(plain(X.me().stats.skills.m3_mult), [2, 3], "step " + k);
+    X.S.recordAnswer("m3_mult", false, 0); X.S.flush(); if (k % 3 === 0) D.online = false; if (k % 2) { await X.signOut(); D.online = true; await X.signIn("kid1"); } D.online = true; X.fire("online"); await settled(W, [X], D, 700000); assert.deepEqual(plain(X.me().stats.skills[M3]), [2, 3], "step " + k);
   }
 });
 

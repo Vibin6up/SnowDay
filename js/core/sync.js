@@ -6,8 +6,9 @@
                              box    events that happened and are in no other place yet
                              cloud  what is known about the server's copy (see fresh())
      IndexedDB snowDay.sync
-        q                  the queue: one row for each event, by [account, event id]. n: its place, hold: when it may go again
-        s                  after a sign-out: choices that could not be sent (sections), and when that was
+        q                  the queue: one row for each event, by [account, event id]. n: its place, hold: when it may go again, m: its seal
+        s                  after a sign-out: choices that could not be sent (sections), and since when they wait
+     snowDay.acct.<id>.key the key of the account's seals, from the server, as long as its save is open here
      snowDay.sealed.<id>   the same on its way to IndexedDB, or for good in a browser without one
      snowDay.sync.v1       when this browser last sent, for all tabs: no reload can make it send too often
    WHAT HAPPENS TO AN EVENT (a coin, a purchase, an answer ...)
@@ -15,6 +16,10 @@
      2. A cycle moves the box to the queue, sends the oldest events, and takes out those the server has an answer for.
      It is in one place or in two, never in none, and its id never changes: the server counts an id once. So a tab may die
      anywhere in between. Only one tab runs a cycle at a time.
+   SEALS. What waits here after a sign-out can be changed by the next child, with the browser's tools. So each event, and the
+     choices, carry a keyed check (HMAC-SHA-256). The key is the server's, the same at each sign-in of this account and given to
+     nobody else; it leaves this computer with the save. At the next sign-in whatever has no good seal is thrown away and never
+     sent. (Taking events away, or the site's whole data, nothing in a browser can prevent.)
    COINS are the server's balance plus every event it has not answered for. They are worked out new from those two after each
    reply and never added up from replies, so a reply that comes twice, late or never makes no coin and loses none.
    FOR OTHER FILES (in save.js, so they are there before this one is fetched)
@@ -66,6 +71,34 @@
   }
   /** The id of something that can happen only once: the same in every tab, so the server counts it once even if two tabs tell it. */
   const onceId = (account, what) => asId(hash(account + "|" + what), "8");
+  /** HMAC-SHA-256 as hex. In here because crypto.subtle only answers later, and a sign-out has to seal at once. key: hex. */
+  const K = [], H0 = [];
+  for (let n = 2; K.length < 64; n++) { let prime = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; } if (!prime) continue; const f = (x) => ((x - Math.floor(x)) * 4294967296) | 0; if (H0.length < 8) H0.push(f(Math.sqrt(n))); K.push(f(Math.cbrt(n))); }
+  function sha(bytes) {
+    const n = bytes.length, len = ((n + 72) >> 6) << 6, b = new Uint8Array(len), v = new DataView(b.buffer), w = new Int32Array(64); let h = H0;
+    b.set(bytes); b[n] = 128; v.setUint32(len - 8, Math.floor(n / 536870912)); v.setUint32(len - 4, (n << 3) >>> 0);
+    const r = (x, k) => (x >>> k) | (x << (32 - k));
+    for (let o = 0; o < len; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = v.getInt32(o + i * 4);
+      for (let i = 16; i < 64; i++) { const x = w[i - 15], y = w[i - 2]; w[i] = (w[i - 16] + w[i - 7] + (r(x, 7) ^ r(x, 18) ^ (x >>> 3)) + (r(y, 17) ^ r(y, 19) ^ (y >>> 10))) | 0; }
+      let [a, c, d, e, f, g, j, k] = h;
+      for (let i = 0; i < 64; i++) {
+        const t = (k + (r(f, 6) ^ r(f, 11) ^ r(f, 25)) + ((f & g) ^ (~f & j)) + K[i] + w[i]) | 0, u = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & c) ^ (a & d) ^ (c & d))) | 0;
+        k = j; j = g; g = f; f = (e + t) | 0; e = d; d = c; c = a; a = (t + u) | 0;
+      }
+      h = [a, c, d, e, f, g, j, k].map((x, i) => (x + h[i]) | 0);
+    }
+    const out = new Uint8Array(32), ov = new DataView(out.buffer); h.forEach((x, i) => ov.setInt32(i * 4, x)); return out;
+  }
+  function hmac(key, text) {
+    const k = new Uint8Array(64), enc = new TextEncoder().encode(text); (String(key).match(/../g) || []).slice(0, 64).forEach((x, i) => { k[i] = parseInt(x, 16); });
+    const join = (pad, m) => { const o = new Uint8Array(64 + m.length); k.forEach((x, i) => { o[i] = x ^ pad; }); o.set(m, 64); return sha(o); };
+    return [...join(0x5c, join(0x36, enc))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  }
+  C.hmac = hmac;
+  let key = "";                             // of the open account
+  const keyOf = (id) => (S.account === id && key) || localStorage.getItem(FILE + id + ".key") || "";
+  const sealOf = (k, id, e) => hmac(k, canon([id, wire(e)])), sealOfChoices = (k, id, d) => hmac(k, canon([id, obj(d.sections), d.base || null, d.sent || null]));
   const size = (t) => new TextEncoder().encode(t).length;
   /** Whole characters only: half an emoji would be refused (bad_text). */
   const cut = (t, n) => Array.from(String(t)).slice(0, n).join("");
@@ -79,8 +112,16 @@
      events: should the browser not open it, the coins on the screen must not be worked out without them. hb: the counts of
      answers the server and this device agreed on last; hs: the history that was sent and has no answer yet (see SECTIONS.progress). */
   const fresh = (c) => { c = obj(c); const f = obj(c.fly); return { n: +c.n || 0, at: +c.at || 0, rev: +c.rev || 0, sec: obj(c.sec), ev: list(c.ev), fly: { d: String(f.d || ""), s: obj(f.s), m: +f.m || 0 }, gap: list(c.gap), cfg: String(c.cfg || ""), q: c.q ? 1 : 0, hb: c.hb || null, hs: c.hs || null }; };
+  const wire = (e) => ({ id: e.id, seq: e.seq, t: e.t, type: e.type, d: e.d });
+  const signed = (k, id, e) => (e.m || !k ? e : Object.assign(e, { m: sealOf(k, id, e) }));
   const isEvent = (e) => !!e && typeof e.id === "string" && typeof e.type === "string" && e.t > 0 && !!e.d && typeof e.d === "object";
-  function norm(p) { return String(p.id).startsWith(TAG) ? { box: list(p.box).filter(isEvent), cloud: fresh(p.cloud) } : null; }
+  /** Skill ids as names of counts, and a readable refresher, of a save from before they were codes (D73). */
+  function coded(p) {
+    const ids = (o) => { Object.keys(obj(o)).forEach((k) => { if (!/^[a-z]+\d_/i.test(k)) return; const c = token(k, "*"), a = o[k], b = o[c]; o[c] = !b ? a : Array.isArray(a) ? a.map((x, i) => (+x || 0) + (+b[i] || 0)) : Math.max(a, b); delete o[k]; }); };
+    const st = obj(p.stats), r = p.pendingRemediation; ids(st.skills); ids(p.skillStreaks); Object.values(obj(st.daily)).forEach((d) => ids(obj(d).skills));
+    if (r && r.skillId) p.pendingRemediation = { code: token(r.skillId, r.grade) };
+  }
+  function norm(p) { if (String(p.id).startsWith(TAG)) coded(p); return String(p.id).startsWith(TAG) ? { box: list(p.box).filter(isEvent), cloud: fresh(p.cloud) } : null; }
   const both = (b, m, t) => list(t).filter((x) => list(m).includes(x) || !list(b).includes(x)).concat(list(m).filter((x) => !list(b).includes(x) && !list(t).includes(x)));
   P.lists.push("box");
   P.rules.box = function (b, m, t) {        // both tabs' new events, each id once; what one tab has moved to the queue is gone
@@ -96,9 +137,10 @@
 
   /* The most that waits on a device (INTERFACE.md, "Offline"). Beyond it heartbeats go and no more answers are taken; coins,
      purchases, finds and plays always are. FULL: the box, in a browser without IndexedDB: localStorage has room for no more. */
-  const FULL = 2000, MAX_QUEUE = 6000; let queued = 0;
+  const FULL = 2000, MAX_QUEUE = 6000; let queued = 0, topSeq = 0;
   function add(p, type, d, id) {
-    const e = { id: id || newId(), seq: ++p.cloud.n, t: Math.max(1, Date.now()), type, d };
+    p.cloud.n = Math.max(p.cloud.n, topSeq) + 1;
+    const e = { id: id || newId(), seq: p.cloud.n, t: Math.max(1, Date.now()), type, d };
     if (queued + p.box.length >= MAX_QUEUE && (type === "answer" || type === "session")) { missed(p, e); return null; }
     if (p.box.length >= FULL) {
       const old = p.box.findIndex((x) => x.type === "session");
@@ -235,8 +277,8 @@
       get(p) {
         const at = {}, from = S.dayKey(Date.now() - 13 * DAY), pend = p.pendingRemediation, two = {};
         Object.keys(p.stats.daily).filter((k) => k >= from).forEach((k) => Object.entries(p.stats.daily[k].skills).forEach(([id, a]) => { const x = two[id] || (two[id] = [0, 0]); x[0] += a[0]; x[1] += a[1]; }));
-        Object.entries(p.stats.skills).forEach(([id, a]) => { if (a[1] > 0) at[token(id, "*")] = [a[0], a[1]].concat(two[id] || [0, 0], obj(p.skillStreaks)[id] || 0).map((n) => Math.min(99999, n)); });
-        return { townSeen: obj(p.townSeen), topStars: p.stats.topStars || 0, orn: +obj(obj(p.clock).santa).orn || 0, mathScaffold: p.mathScaffold, history: Object.assign({ at }, pend ? { next: token(pend.skillId, pend.grade) } : {}),
+        Object.entries(p.stats.skills).forEach(([id, a]) => { if (a[1] > 0) at[id] = [a[0], a[1]].concat(two[id] || [0, 0], obj(p.skillStreaks)[id] || 0).map((n) => Math.min(99999, n)); });
+        return { townSeen: obj(p.townSeen), topStars: p.stats.topStars || 0, orn: +obj(obj(p.clock).santa).orn || 0, mathScaffold: p.mathScaffold, history: Object.assign({ at }, pend && pend.code ? { next: pend.code } : {}),
           ...(p.practice ? { practice: p.practice } : {}), ...(p.jingleDay ? { jingleDay: p.jingleDay } : {}) };
       },
       /** base: the counts this device had in common with the server before (counts()). What the server has above that comes from other devices. */
@@ -259,22 +301,20 @@
         }
         const h = obj(v.history); base = base || { at: {} };
         if (!v.history) return;
-        skillIds(p).forEach((id) => {
-          const a = obj(h.at)[token(id, "*")]; if (!Array.isArray(a) || !(a[1] > 0)) return;
-          const b = base.at[token(id, "*")], r = Math.max(0, a[0] - (b ? b[0] : 0)), n = Math.max(0, a[1] - (b ? b[1] : 0)), s = p.stats.skills[id] || (p.stats.skills[id] = [0, 0]);
+        Object.entries(obj(h.at)).forEach(([id, a]) => {      // id: the code of a skill, here and there
+          if (!Array.isArray(a) || !(a[1] > 0)) return;
+          const b = base.at[id], r = Math.max(0, a[0] - (b ? b[0] : 0)), n = Math.max(0, a[1] - (b ? b[1] : 0)), s = p.stats.skills[id] || (p.stats.skills[id] = [0, 0]);
           s[0] += r; s[1] += n;
           const near = b ? [r, n] : [a[2], a[3]];       // a new device takes the last two weeks as if they were today
           if (near[1] > 0) { const k = S.dayKey(), d = p.stats.daily[k] || (p.stats.daily[k] = { skills: {}, games: 0, coins: 0 }), x = d.skills[id] || (d.skills[id] = [0, 0, 0]); x[0] += near[0]; x[1] += near[1]; }
           if (n > 0 || (s[0] === a[0] && s[1] === a[1])) { p.skillStreaks = obj(p.skillStreaks); if (a[4] || p.skillStreaks[id]) p.skillStreaks[id] = a[4]; }
         });
         if ((h.next || "") !== (base.next || "")) {     // a refresher lesson that waits, or was done on another device
-          let found = null; if (h.next) skillIds(p).forEach((id) => { for (let g = 1; g <= 5; g++) if (token(id, g) === h.next) found = { skillId: id, grade: g, standard: "", alertId: null }; });
-          p.pendingRemediation = found;
+          p.pendingRemediation = h.next ? { code: h.next } : null;
         }
       }
     }
   };
-  const skillIds = (p) => [...new Set((SD.Q && SD.Q.realSkills ? SD.Q.realSkills().map((s) => s.id) : []).concat((SD.Q && SD.Q.PIC_SKILLS) || [], Object.keys(p.stats.skills)))];
   /** Of the history, what two sides can agree on: no days in it, they pass by themselves. */
   const counts = (v) => { const h = obj(obj(v).history), at = {}; Object.entries(obj(h.at)).forEach(([k, a]) => { at[k] = [a[0], a[1], a[4]]; }); return Object.assign({ at }, h.next ? { next: h.next } : {}); };
   const same = (a, b) => canon(a) === canon(b);
@@ -307,7 +347,8 @@
     if (Array.isArray(r.inventory) && waiting) {
       const items = r.inventory.filter((x) => typeof x === "string"), due = waiting.map((e) => (e.type === "purchase" ? e.d.item : e.type === "collect" ? rewardOf(e.d.key) : null)).filter(Boolean);
       const lost = new Set(gone.filter((e) => e.type === "purchase").map((e) => e.d.item)), was = { owned: p.owned.slice() };
-      const next = [...new Set((reset ? [] : p.owned.filter((x) => !lost.has(x))).concat(items, due))];
+      // The server's list, what still waits, and the prizes of goals already told (the game's older name of one differs from the server's).
+      const prizes = c.ev.map(rewardOf).filter((x) => x && !lost.has(x) && !reset), next = [...new Set(items.concat(due, prizes))];
       if (next.length !== p.owned.length || next.some((x) => !p.owned.includes(x))) { p.owned.splice(0, p.owned.length, ...next); P.onlyOwned(p, was, was, was); }
     }
     const o = obj(r.once), today = o.day === S.dayKey();
@@ -365,15 +406,17 @@
   /** at + w seconds are over. A clock that was set back before `at` ends the wait: else it could last a year. */
   const over = (h) => !h || Date.now() < h.at || Date.now() >= h.at + h.w * 1000;
 
+  /** The order they happened in. seq is under the seal, n is not. A new save counts on from the highest seq that waits (open()). */
+  const inOrder = (x, y) => x.seq - y.seq || x.n - y.n;
   /** Every event of the account that has no answer yet, in the order they happened. null: the queue cannot be read now. */
   async function gather(id) {
     const q = await getStore(), p = own(id), box = p ? p.box.slice() : [];
     if (!q) { const some = !!(p && p.cloud.q); if (some) store = undefined; return { rows: box, readable: !some }; }   // try again next time
     let rows;
     try {
-      rows = (await q.all(id)).sort((x, y) => x.n - y.n);
-      const have = new Set(rows.map((r) => r.id)); let n = rows.length ? rows[rows.length - 1].n : 0;
-      const more = box.filter((e) => !have.has(e.id)).map((e) => ({ a: id, n: ++n, id: e.id, seq: e.seq, t: e.t, type: e.type, d: e.d }));
+      rows = (await q.all(id)).sort(inOrder);
+      const have = new Set(rows.map((r) => r.id)); let n = rows.reduce((x, r) => Math.max(x, r.n), 0);
+      const more = box.filter((e) => !have.has(e.id)).map((e) => signed(keyOf(id), id, Object.assign({ a: id, n: ++n }, wire(e))));
       if (more.length) await q.put(more);
       rows = rows.concat(more);
       if (rows.length > MAX_QUEUE) {
@@ -427,7 +470,6 @@
     }
     return out;
   }
-  const wire = (e) => ({ id: e.id, seq: e.seq, t: e.t, type: e.type, d: e.d });
   function body(id, events, secs) {
     const p = own(id), b = { account: id, client_time: Math.max(1, Date.now()), build: Net.build, events: events.map(wire) };
     if (p && p.cloud.cfg) b.config_version = p.cloud.cfg;
@@ -469,7 +511,7 @@
       r = await Net.post("/sync", body(id, batch, secs));
       if (!r || r.account !== id || !Array.isArray(r.results)) throw { code: "server_error", status: 502, fields: {}, retry: 0 };
     } catch (e) { sending = false; if (e instanceof Error) { Net.report("fault " + e.name); e = { code: "server_error", status: 502, fields: {} }; } return failed(id, e, batch, secs, marks); }
-    sending = false; offline = false; fails = 0;
+    sending = false; offline = false; fails = 0; heard(r.server_time);
     if (limit < MAX_EVENTS) limit = Math.min(MAX_EVENTS, limit * 2); else apart = false;
     if (poll) polled = nowS();
     const done = [], refused = [], hold = [], byId = new Map(batch.map((e) => [e.id, e]));
@@ -550,6 +592,10 @@
     const p = own(id), q = await getStore(); if (q) await q.del(id, [e.id]).catch(() => {});
     if (p) { p.box = p.box.filter((x) => x.id !== e.id); if (e.type === "answer") missed(p, e); S.flush(); }
   }
+  /* The server's clock, for the 14 days: this computer's own may be a month off. 0: not heard in this page yet. */
+  let clock = 0, clockAt = 0, tidied = false;
+  function heard(t) { if (+t > 0) { clock = +t; clockAt = nowS(); if (!tidied) { tidied = true; tidy().catch(() => { store = undefined; }); } } }
+  const serverNow = () => (clock ? clock + Math.round((nowS() - clockAt) * 1000) : 0);
   let running = null;
   /** Sync now if nobody else is at it. */
   function run(o, wait) {
@@ -616,10 +662,12 @@
   /** What the server does not have of this account, as one text without a name in it, in the storage before anything is taken away. p: its player, or null. */
   function seal(id, p, more) {
     const old = readJSON(SEAL + id), events = new Map(); const secs = Object.assign({}, old && old.sections);
-    list(old && old.events).concat(p ? p.box : [], more || []).filter(isEvent).forEach((e) => events.set(e.id, wire(e)));
+    list(old && old.events).concat(p ? p.box : [], more || []).filter(isEvent).forEach((e) => { if (!events.has(e.id)) events.set(e.id, signed(keyOf(id), id, Object.assign(wire(e), e.m ? { m: e.m } : {}))); });
     if (p) dirtySections(p).forEach((n) => { secs[n] = { rev: secOf(p, n).r, value: SECTIONS[n].get(p) }; });
     if (store === null && !events.size && !Object.keys(secs).length) return true;   // else settle() looks what the queue still has, and starts its 14 days
-    const text = JSON.stringify({ at: Date.now(), events: [...events.values()], sections: secs, base: p ? p.cloud.hb : old && old.base, sent: p ? p.cloud.hs : old && old.sent });
+    const rest = { sections: secs, base: p ? p.cloud.hb : old && old.base, sent: p ? p.cloud.hs : old && old.sent };
+    rest.m = p ? sealOfChoices(keyOf(id), id, rest) : old && old.m;
+    const text = JSON.stringify(Object.assign({ at: serverNow(), events: [...events.values()] }, rest));
     try { localStorage.setItem(SEAL + id, text); return localStorage.getItem(SEAL + id) === text; } catch (e) { /* no room next to the save itself */ }
     const file = localStorage.getItem(FILE + id);
     try { localStorage.removeItem(FILE + id); localStorage.setItem(SEAL + id, text); return true; }
@@ -641,24 +689,36 @@
       if (kept) wipe(id);
     });
   }
-  /** Sealed texts go into the queue's own store, under their account. */
+  /** Sealed texts go into the queue's own store, under their account. at: the server's time of the sign-out, 0 = not known. */
   async function settle() {
     const q = await getStore(); if (!q) return;
     try {
       for (const k of keysOf(SEAL)) {
         const id = k.slice(SEAL.length), text = localStorage.getItem(k), d = readJSON(k); if (!d) { localStorage.removeItem(k); continue; }
         const rows = await q.all(id), have = new Set(rows.map((r) => r.id)); let n = rows.reduce((x, r) => Math.max(x, r.n), 0);
-        await q.put(list(d.events).filter((e) => isEvent(e) && !have.has(e.id)).map((e) => Object.assign({ a: id, n: ++n }, wire(e))));
-        if (rows.length || list(d.events).length || Object.keys(obj(d.sections)).length) await q.seal({ a: id, at: d.at, sections: obj(d.sections), base: d.base, sent: d.sent });
+        await q.put(list(d.events).filter((e) => isEvent(e) && !have.has(e.id)).map((e) => Object.assign({ a: id, n: ++n }, wire(e), { m: e.m })));
+        if (rows.length || list(d.events).length || Object.keys(obj(d.sections)).length) await q.seal({ a: id, at: d.at, sections: obj(d.sections), base: d.base, sent: d.sent, m: d.m });
         if (localStorage.getItem(k) === text) localStorage.removeItem(k);
       }
-      /* 14 days (INTERFACE.md, "wrong_account"): then what says something about a child goes: answers, plays, choices. Coins,
-         purchases and finds are numbers under a random id; they stay, so that no holiday costs a child anything. */
-      for (const s of await q.seals()) {
-        if (s.a === S.account || Date.now() - s.at < SEALED_DAYS * DAY) continue;
-        await q.del(s.a, (await q.all(s.a)).filter((r) => !MONEY.includes(r.type)).map((r) => r.id)); await q.unseal(s.a);
-      }
     } catch (e) { store = undefined; }     // they stay where they are
+  }
+  /**
+   * 14 days after a sign-out (INTERFACE.md, "wrong_account") what says something about a child goes: answers, plays, choices. Coins,
+   * purchases and finds are numbers under a random id; they stay, so that no holiday costs a child anything. By the server's
+   * clock only, from the first time it is known, and never the account that is open: it is about to send them.
+   */
+  async function tidy() {
+    const now = serverNow(), late = (at) => now - at > SEALED_DAYS * DAY, start = (at) => (at > 0 && at <= now ? at : now), q = await getStore();
+    for (const k of keysOf(SEAL)) {                        // a browser without IndexedDB
+      const d = readJSON(k); if (!d || k === SEAL + S.account) continue; const at = start(d.at);
+      if (late(at)) Object.assign(d, { events: list(d.events).filter((e) => MONEY.includes(e.type)), sections: {}, base: null, sent: null, m: "" });
+      try { localStorage.setItem(k, JSON.stringify(Object.assign(d, { at }))); } catch (e) { /* full: next time */ }
+    }
+    if (q) for (const s of await q.seals()) {
+      if (s.a === S.account) continue; const at = start(s.at);
+      if (!late(at)) { if (at !== s.at) await q.seal(Object.assign(s, { at })); continue; }
+      await q.del(s.a, (await q.all(s.a)).filter((r) => !MONEY.includes(r.type)).map((r) => r.id)); await q.unseal(s.a);
+    }
   }
   /** See SD.save.signOut. The part up to the guests' file runs at once when nothing is to be sent. */
   C.signOut = function (o) {
@@ -668,7 +728,7 @@
       if (S.account !== id) return; const p = me();
       S.flush(); const kept = seal(id, p, unread(id)); S.use(null, true);
       if (kept) wipe(id);                    // no room at all: its file stays, nobody else is shown it, and sweep() tries again
-      blocked = ""; offline = false; fails = 0; waitingN = sections = active = 0; limit = MAX_EVENTS; apart = false; Net.id = Net.csrf = ""; show();
+      blocked = ""; offline = false; fails = 0; waitingN = sections = active = queued = topSeq = 0; key = ""; limit = MAX_EVENTS; apart = false; Net.id = Net.csrf = ""; show();
     };
     if (o && o.send === false) { bye(); return settle(); }
     return (async () => {
@@ -695,8 +755,8 @@
     return p;
   }
   /** Take such players out of the guests' file, its changes and its spare copy. Returns {account: player}. */
-  function takeOver() {
-    const out = {}, is = (id) => String(id).startsWith(TAG); if (S.account) return out;
+  function takeOver(mine) {                // the other accounts' players wait there for their own sign-in: nobody can seal for them
+    const out = {}, is = (id) => String(id) === TAG + mine; if (S.account) return out;
     S.players.filter((p) => is(p.id)).forEach((p) => { out[p.id.slice(TAG.length)] = copy(p); });
     if (!Object.keys(out).length) return out;
     for (const [id, p] of Object.entries(out)) { out[id] = adopt(p, id); if (!seal(id, out[id])) return {}; }   // safe before it leaves
@@ -706,7 +766,7 @@
     S.flush();
     try {
       const BAK = "snowDay.v1.bak", b = localStorage.getItem(BAK), i = b ? b.indexOf("|") : -1;
-      if (i > 0 && b.includes(TAG)) { const d = JSON.parse(b.slice(i + 1)); d.players = d.players.filter((p) => !is(p.id)); d.d = []; localStorage.setItem(BAK, b.slice(0, i + 1) + JSON.stringify(d)); }
+      if (i > 0 && b.includes(TAG + mine)) { const d = JSON.parse(b.slice(i + 1)); d.players = d.players.filter((p) => !is(p.id)); d.d = []; localStorage.setItem(BAK, b.slice(0, i + 1) + JSON.stringify(d)); }
     } catch (e) { /* the spare copy is made new tomorrow */ }
     return out;
   }
@@ -727,16 +787,30 @@
       return;
     }
     later = null; Net.id = id; Net.csrf = who.csrf || "";
-    const old = S.account ? {} : takeOver();
+    const fresh = /^[0-9a-f]{64}$/.test(who.seal || "") ? who.seal : "";
+    if (fresh) key = fresh;
+    const store1 = () => { if (key) try { localStorage.setItem(FILE + id + ".key", key); } catch (e) { /* full: then it is known until the page goes */ } };
+    store1();                                              // before anything of this account is sealed again
+    const old = S.account ? {} : takeOver(id);
     sweep(id); await settle();
     if (S.account !== id && !S.use(id)) return;
+    key = fresh || localStorage.getItem(FILE + id + ".key") || "";
     blocked = ""; offline = false; fails = 0; dueAt = 0; polled = -1e9; limit = MAX_EVENTS; apart = false;
     const q = await getStore(); let kept = null, rows = [];
-    try { if (q) { kept = await q.sealed(id); rows = (await q.all(id)).sort((x, y) => x.n - y.n); } else { const d = readJSON(SEAL + id); if (d) { kept = d; rows = list(d.events); } } } catch (e) { store = undefined; }
-    let p = me(); const made = !p;
+    try { if (q) { kept = await q.sealed(id); rows = await q.all(id); } else { const d = readJSON(SEAL + id); if (d) { kept = d; rows = list(d.events).filter(isEvent); } } } catch (e) { store = undefined; }
+    if (key) {
+      const good = rows.filter((e) => isEvent(e) && e.m === sealOf(key, id, e)), had = new Set(good.map((e) => e.id)), wrong = rows.filter((e) => !had.has(e.id));
+      if (wrong.length) { Net.report("no good seal " + wrong.length); if (q) await q.del(id, wrong.map((e) => e.id)).catch(() => {}); }
+      if (q && good.some((e) => e.hold)) await q.put(good.map((e) => Object.assign(e, { hold: undefined }))).catch(() => {});   // a wait that somebody could have made endless
+      if (kept && kept.m !== sealOfChoices(key, id, kept)) { if (Object.keys(obj(kept.sections)).length) Net.report("no good seal, choices"); kept = null; }
+      rows = good;
+    }
+    rows.sort(inOrder);
+    let p = me(), srvTime = 0; const made = !p;
     if (!p) {
       let srv = null; try { srv = await Net.send("GET", "/me/save", undefined, 8000); } catch (e) { /* then it is asked with the first sync */ }
       if (S.account !== id) return;
+      srvTime = srv && srv.server_time;
       p = me();                              // another tab may have been first
       const look = srv && srv.account === id && obj(obj(srv.sections).look), left = obj(obj(kept && kept.sections).look).value;
       if (!p && (old[id] || left || (look && look.rev > 0))) {
@@ -746,6 +820,8 @@
       if (p && look) { apply(p, srv, waitingNow(id, rows, []), []); Object.keys(SECTIONS).forEach((n) => { if (srv.sections[n]) takeSection(p, n, srv.sections[n]); }); }
       else if (p && rows.length && !old[id]) p.coins = Math.max(p.coins, sum(rows));
     }
+    if (srvTime) heard(srvTime);
+    topSeq = rows.reduce((n, e) => Math.max(n, e.seq || 0), 0);   // new events come after those that wait
     if (p) {
       // Choices that could not be sent at the last sign-out: with the revision they were made on. If the server has moved on since, its copy wins.
       if (made) Object.entries(obj(kept && kept.sections)).forEach(([n, s]) => { if (!SECTIONS[n] || !s) return;

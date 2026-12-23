@@ -4,7 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { loadGame, SAVE_KEY } from "./lib/game.mjs";
-import { cloudWorld, DAY } from "./lib/cloud.mjs";
+import crypto from "node:crypto";
+import { cloudWorld, code, sealKey, DAY } from "./lib/cloud.mjs";
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const guest = (more = {}) => ({ id: "g1", name: "Ada", grade: 3, coins: 40, created: 1, ...more });
@@ -17,7 +18,8 @@ const STEPS = [
   ["1: speechRate was a multiplier", { players: [guest()], settings: { speechRate: 1.13 } }, (s) => { assert.equal(s.settings.speechRate, 1.05); assert.equal(s.settings.v, 3); }],
   ["2: the fight's 2 minutes became 1", { v: 1, players: [guest()], settings: { v: 2, fightRound: 120, speechRate: 0.8 } }, (s) => { assert.equal(s.settings.fightRound, 60); assert.equal(s.settings.speechRate, 0.8, "a real rate is not changed again"); }],
   ["3: the day of the studio's bonus", { v: 2, players: [guest({ pendingSync: [{ type: "session", game: "studio", day: "2026-12-20", t: 5, daily: "jingle" }, { type: "session", game: "sled", day: "2026-12-21", t: 6 }] })], settings: { v: 3 } }, (s) => assert.equal(s.players[0].jingleDay, "2026-12-20")],
-  ["4: played before accounts", { v: 3, players: [guest(), guest({ id: "g2", name: "Bo", coins: 7 })], settings: { v: 3 } }, (s) => assert.deepEqual(s.players.map((p) => p.founder), [1, 1])]
+  ["4: played before accounts", { v: 3, players: [guest(), guest({ id: "g2", name: "Bo", coins: 7 })], settings: { v: 3 } }, (s) => assert.deepEqual(s.players.map((p) => p.founder), [1, 1])],
+  ["5: no old changes beside an account's player", { v: 4, w: { f: 1, by: "t", g: 1, cut: 0, seen: { t: [1, 1] } }, d: [{ b: "t", n: 1, g: 1, c: { p: { "acct-x": [{}, { pendingRemediation: { skillId: "m4_mult" } }] } } }], players: [guest(), guest({ id: "acct-x" })], settings: { v: 3 } }, (s) => assert.equal(s.players.length, 2)]
 ];
 for (const [name, stored, check] of STEPS) test("upgrade step " + name, () => {
   const a = loadGame({ saved: JSON.stringify(stored) }); a.SD.save.load();
@@ -98,11 +100,56 @@ test("sealed for 14 days: answers and choices go, coins stay and still arrive", 
   assert.deepEqual(types(), ["coins"]); W.server.session = "kid1"; await U.signIn("kid1"); await W.run(9000); assert.equal(W.server.of("kid1").balance, 7); assert.equal(U.me().coins, 7);
 });
 
+test("the 14 days are the server's: a clock that was wrong ends nothing early, and a child's own return loses nothing at any time", async () => {
+  for (const [skew, days] of [[-30 * DAY, 0], [400 * DAY, 0], [0, 40], [-30 * DAY, 40]]) for (const other of [false, true]) for (const idb of [true, false]) {
+    if (other && days) continue;                                             // then the 14 days are really over: the test above
+    const W = cloudWorld(), D = W.device({ idb }), T = await D.tab({ app: "title" }); await T.signIn("kid1", { look: { hat: "bear" } }); await W.run(40000);
+    D.online = false; D.skew = skew; T.S.addCoins(9); for (let i = 0; i < 6; i++) T.S.recordAnswer("m4_mult", i > 2, 900); T.S.player.look.hat = "fox"; T.S.persist(); T.S.flush(); await T.signOut(); T.kill();
+    D.skew = 0; W.real += days * DAY; D.online = true;
+    if (other) { W.server.session = "kid2"; const V = await D.tab({ app: "title" }); await V.signIn("kid2"); await W.run(40000); await V.signOut(); V.kill(); W.server.session = "kid1"; }
+    const U = await D.tab({ app: "title" }); await U.signIn("kid1"); await W.run(50000); const a = W.server.of("kid1");
+    assert.deepEqual([a.balance, a.answers, a.sections.look.value.hat], [9, 6, "fox"], JSON.stringify([skew / DAY, days, other, idb]));
+  }
+});
+
+test("what waits is sealed: the next child's changes to it are thrown away and never sent", async () => {
+  for (const idb of [true, false]) {
+    const W = cloudWorld(), D = W.device({ idb }), T = await D.tab({ app: "title" }); await T.signIn("kid1", { look: { hat: "bear" } }); T.S.addCoins(9); await W.run(40000);
+    D.online = false; T.S.addCoins(2); T.S.addCoins(3); T.S.recordAnswer("m4_mult", true, 900); T.S.recordAnswer("m4_mult", true, 901); T.S.player.look.hat = "fox"; T.S.persist(); if (idb) await W.run(40000); await T.signOut(); T.kill();
+    assert.equal([...D.store.values()].join().includes(sealKey("kid1")), false, "the key has left with the save");
+    const K = "snowDay.sealed.kid1", S = idb ? null : JSON.parse(D.store.get(K)), rows = idb ? [...D.q.values()] : S.events, coin = rows.find((r) => r.type === "coins" && r.d.amount === 3), ans = rows.find((r) => r.type === "answer");
+    const fake = { ...coin, id: "00000000-0000-4000-8000-000000000001", type: "purchase", d: { item: "ride:skates", price: 30 } }; ans.d.ok = false; coin.d.amount = 500;
+    if (idb) { D.q.set("kid1|" + fake.id, fake); D.s.get("kid1").sections.look.value.hat = "planted"; rows.forEach((r) => { r.hold = { at: W.real, w: 1e9 }; r.n = 1000 - r.n; }); } else { S.events.push(fake); S.sections.look.value.hat = "planted"; D.store.set(K, JSON.stringify(S)); }
+    D.online = true; W.server.session = "kid2"; const V = await D.tab({ app: "title" }); await V.signIn("kid2"); await W.run(40000); await V.signOut(); W.server.session = "kid1"; await V.signIn("kid1"); await W.run(50000);
+    const a = W.server.of("kid1"); assert.equal(a.balance, 11, "9 and the 2 nobody touched"); assert.equal(V.me().coins, 11); assert.equal(a.items.size, 0); assert.deepEqual(a.seenAnswers.map((d) => d.ok), [true]); assert.equal(a.sections.look.value.hat, "bear");
+    assert.ok(W.server.reports.some((r) => /no good seal/.test(r)));
+  }
+});
+
+test("the keyed check is HMAC-SHA-256", async () => {
+  const W = cloudWorld(), T = await W.device().tab({ app: "title" }); await T.signIn("kid1");
+  for (const n of [0, 1, 54, 55, 56, 63, 64, 65, 119, 120, 1000]) { const k = sealKey("k" + n), t = "é×a".repeat(n).slice(0, n); assert.equal(T.SD.Sync.hmac(k, t), crypto.createHmac("sha256", Buffer.from(k, "hex")).update(t).digest("hex"), n); }
+});
+
+test("an account's save from before the codes: no skill id, level, standard or alert stays in it", async () => {
+  const old = { id: "acct-kid1", name: "Fern", grade: 3, coins: 4, created: 1, stats: { skills: { m4_mult: [3, 5], e3_vocab: [1, 1] }, daily: { "2027-01-10": { skills: { m4_mult: [3, 5, 900] }, games: 1, coins: 4 } } }, skillStreaks: { m4_mult: 2 }, pendingRemediation: { skillId: "m4_mult", grade: 4, standard: "4.CA.1", alertId: "x" } };
+  const text = JSON.stringify({ v: 4, players: [old], settings: { v: 3, teacherAlerts: [{ id: "x", playerId: "acct-kid1", playerName: "Fern", skillId: "m4_mult", skillName: "Multiplying", standard: "IN 4.CA.1", grade: 4, message: "Fern missed 5" }] } });
+  const W = cloudWorld(), D = W.device({ files: { "snowDay.acct.kid1": text } }), T = await D.tab({ app: "title" }), p = await T.signIn("kid1");
+  assert.deepEqual(plain([p.stats.skills[code("m4_mult", "*")], p.stats.daily["2027-01-10"].skills[code("m4_mult", "*")], p.skillStreaks[code("m4_mult", "*")], p.pendingRemediation]), [[3, 5], [3, 5, 900], 2, { code: code("m4_mult", 4) }]);
+  T.S.recordAnswer("m4_mult", true, 500); assert.deepEqual(plain(T.S.skillAccuracy("m4_mult")).total, 6); T.S.addTeacherAlert({ playerName: "Fern", grade: 4, skillId: "m4_mult" }); T.S.addCoins(1); await W.run(5000);
+  assert.doesNotMatch(file(D, "kid1").replace(/"question".*/, ""), /m4_mult|e3_vocab|4\.CA|missed|Multiplying|"standard"/); assert.equal(T.S.settings.teacherAlerts.length, 0);
+});
+
+test("a thing written into the stored save is gone after the next sync", async () => {
+  const W = cloudWorld(), D = W.device(), T = await D.tab({ app: "title" }), p = await T.signIn("kid1"); T.S.addCoins(40); T.S.buy("ride:skates", 30); p.owned.push("ride:reindeer"); p.equip.ride = "reindeer"; T.S.flush(); await W.run(40000);
+  assert.deepEqual(plain(T.me().owned), ["ride:skates"]); assert.equal(T.S.rideOf(), "boots");
+});
+
 test("a profile kept among the guests by the first sign-in screens is taken over once, with its coins and things", async () => {
   const old = (id, coins, more) => ({ id: "acct-" + id, name: "Player", grade: 3, coins, created: 1, look: { hat: "bear" }, ...more });
   const text = JSON.stringify({ players: [guest(), old("kid1", 620, { owned: ["ride:skates", "pet:fox", "hat:aurora_crown"], bought: [{ i: "ride:skates", p: 30, t: 5, b: "x" }] }), old("kid2", 8)], settings: { v: 3 } });
   const W = cloudWorld(), D = W.device({ files: { "snowDay.v1": text, "snowDay.v1.bak": "2027-01-10|" + text } }), T = await D.tab({ app: "title" });
-  const p = await T.signIn("kid1"); assert.equal(p.coins, 620); assert.equal(p.look.hat, "bear"); assert.doesNotMatch(D.store.get("snowDay.v1") + D.store.get("snowDay.v1.bak"), /"id":"acct-/); assert.equal(guests(D)[0].coins, 40);
+  const p = await T.signIn("kid1"); assert.equal(p.coins, 620); assert.equal(p.look.hat, "bear"); assert.doesNotMatch(D.store.get("snowDay.v1") + D.store.get("snowDay.v1.bak"), /"id":"acct-kid1/); assert.equal(guests(D)[0].coins, 40); assert.equal(guests(D).length, 2, "the other one waits, unseen, for its own sign-in");
   await W.run(60000); const a = W.server.of("kid1"); assert.equal(a.balance, 620); assert.equal(T.me().coins, 620); assert.deepEqual([...a.items].sort(), ["hat:aurora_crown", "pet:fox", "ride:skates"]);
   await T.signOut(); W.server.session = "kid2"; const q = await T.signIn("kid2"); assert.equal(q.coins, 8); await W.run(40000); assert.equal(W.server.of("kid2").balance, 8); assert.equal(a.balance, 620);
 });

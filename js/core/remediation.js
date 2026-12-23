@@ -7,7 +7,7 @@
   "use strict";
 
   const MISS_THRESHOLD = 5;
-  let pendingSkillId = null;
+  let pendingSkillId = null, pendingFor = null;   // whose it is: on a shared computer the next child must not get it
   let pendingGrade = 3;
   let pendingAlertId = null;
 
@@ -135,7 +135,13 @@
   }
 
   function syncPendingFromPlayer(p) {
+    if (p && p.id !== pendingFor) { pendingFor = p.id; pendingSkillId = null; }
     if (pendingSkillId) return;
+    const code = p && p.pendingRemediation && p.pendingRemediation.code;
+    if (code && SD.Q.code) {                       // an account's save has only a code (D73)
+      SD.Q.realSkills().forEach((s) => s.grades.forEach((g) => { if (SD.Q.code(s.id, g) === code) { pendingSkillId = s.id; pendingGrade = g; } }));
+      return;
+    }
     if (p && p.pendingRemediation && p.pendingRemediation.skillId) {
       pendingSkillId = p.pendingRemediation.skillId;
       pendingGrade = p.pendingRemediation.grade || p.grade || 3;
@@ -167,19 +173,20 @@
       p.skillStreaks = {};
     }
 
+    const key = SD.save.skillKey ? SD.save.skillKey(skillId) : skillId;
     if (correct) {
-      p.skillStreaks[skillId] = 0;
+      p.skillStreaks[key] = 0;
     } else {
-      p.skillStreaks[skillId] = (Number(p.skillStreaks[skillId]) || 0) + 1;
-      if (p.skillStreaks[skillId] >= MISS_THRESHOLD) {
+      p.skillStreaks[key] = (Number(p.skillStreaks[key]) || 0) + 1;
+      if (p.skillStreaks[key] >= MISS_THRESHOLD) {
         const info = skillInfo(skillId);
         const grade = (q && q.grade) || p.grade || 3;
         const standard = (q && q.standard) || standardFor(skillId, grade).code;
-        pendingSkillId = skillId;
+        pendingSkillId = skillId; pendingFor = p.id;
         pendingGrade = grade;
-        p.skillStreaks[skillId] = 0;
+        p.skillStreaks[key] = 0;
         pendingAlertId = emitTeacherAlert(p, skillId, info.name, grade);
-        p.pendingRemediation = {
+        p.pendingRemediation = SD.save.account ? { code: SD.Q.code(skillId, grade) } : {
           skillId,
           grade,
           standard,

@@ -9,7 +9,7 @@
   const LOOKUP = { method: "POST", path: "/me/class/look", ask: (code, asStudent) => (asStudent ? { code, i_am_student: true } : { code }), read: (r) => (r.class && r.class.name) || null };
   /* The marker is all this file stores. No name, address or code:
      {on: this site has accounts, id: account signed in here, until: when its sign-in ends, adult, wait: asked to join a class,
-     ended: its sign-in ran out, out: signed out here, the server not told yet, none: when this site had no server at all} */
+     ended: its sign-in ran out, out: "Sign out" was pressed and the server has not confirmed it (2: by a grown-up), none: when this site had no server at all} */
   const readMark = () => { try { return JSON.parse(localStorage.getItem(MARK)) || {}; } catch (e) { return {}; } };
   const mark = (fields) => { try { localStorage.setItem(MARK, JSON.stringify(Object.assign(readMark(), fields))); } catch (e) { /* private window */ } };
 
@@ -46,7 +46,7 @@
      of its time, or when the browser closes (a sign-in of up to 12 hours, server/INTERFACE.md). */
   const HERE = "sd_here=1";
   const here = () => document.cookie.split("; ").includes(HERE);
-  const setHere = (until) => { document.cookie = HERE + "; path=/; SameSite=Lax" + (until > Date.now() + 12.2 * 36e5 ? "; expires=" + new Date(until).toUTCString() : ""); };
+  const setHere = (until) => { document.cookie = HERE + "; path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "") + (!until ? "; max-age=0" : until > Date.now() + 12.2 * 36e5 ? "; expires=" + new Date(until).toUTCString() : ""); };
 
   /** One call. Resolves to the reply's body; rejects with {code, status, fields, retry}. status 0 = no answer. */
   async function send(method, path, body, ms) {
@@ -76,6 +76,28 @@
       return send(method, path, body);
     }
   }
+
+  /* ---------- A sign-out is finished when the server has said so ----------
+     The mark `out` is written before anything else happens. While it is there nobody is signed in on this computer, for any page
+     (the teacher pages read it too: teach/js/backends/http.js), and the first thing any page says to the server is "end this". */
+  let ending = null, leaving = false, stale = false;
+  A.unfinished = () => readMark().out || 0;
+  /** End the old sign-in at the server. True when it is over. */
+  A.finishOut = () => ending || (ending = (async () => {
+    if (!A.unfinished()) return true;
+    try { csrf = (await send("GET", "/me", undefined, 8000)).csrf; await send("POST", "/auth/logout", {}, 8000); }
+    catch (e) { if (e.code !== "not_signed_in") return false; }
+    csrf = ""; mark({ out: undefined });
+    return true;
+  })().finally(() => { ending = null; }));
+  /** Now and then, until it worked. Then the page starts again: nothing of the last player stays in its memory. A guest who plays meanwhile goes on to the title first. */
+  A.tryOut = async () => {
+    if (leaving || booting || !A.unfinished() || !(await A.finishOut())) return;
+    if (SD.App && SD.App.mode === "title") location.reload(); else { stale = true; changed(); }
+  };
+  A.fresh = () => { if (stale) location.reload(); return !stale; };
+  /** In front of every new sign-in: the old one has to be over. */
+  const before = async (call) => { if (!(await A.finishOut())) throw { code: "offline", status: 0 }; return call(); };
 
   /* ---------- Who is it ---------- */
   A.isAdult = () => !!A.user && A.user.role !== "student";
@@ -187,17 +209,17 @@
     bootAt = Date.now();
     booting = (async () => {
       try {
+        if (!(await A.finishOut())) throw { code: "offline", status: 0 };
         const b = await send("GET", "/bootstrap", undefined, 4000);
         if (!b || !b.accounts_mode || b.accounts_mode === "off") { A.state = "off"; mark({ on: undefined }); return; }
         A.boot = b; mark({ on: 1, none: undefined }); await loadScreens();
         try {
           const me = await send("GET", "/me"); await pageReady;
-          if (readMark().out) { csrf = me.csrf; await send("POST", "/auth/logout", {}); csrf = ""; mark({ out: undefined }); A.state = "out"; }
-          else await settle(me);
+          await settle(me);
         } catch (e) {
           if (e.code !== "not_signed_in") throw e;
-          const m = readMark(); A.state = "out"; A.wasEnded = !m.out && !!(m.id || m.ended);
-          mark({ out: undefined, ...(m.id ? { id: undefined, until: undefined, ended: 1 } : {}) });
+          const m = readMark(); A.state = "out"; A.wasEnded = !!(m.id || m.ended);
+          mark({ ...(m.id ? { id: undefined, until: undefined, ended: 1 } : {}) });
         }
       } catch (e) {
         await pageReady; await fromMemory();
@@ -207,7 +229,7 @@
     })().then(() => {
       booting = null;
       // Nobody is signed in, but somebody's save is here: the browser was closed while signing out, or the sign-in ran out.
-      if (A.state === "out" && Object.keys(localStorage).some((k) => k.startsWith("snowDay.acct."))) away({ send: false });
+      if (A.state !== "in" && !readMark().id && Object.keys(localStorage).some((k) => k.startsWith("snowDay.acct."))) away({ send: false });
       changed();
     });
     return booting;
@@ -241,12 +263,16 @@
     } catch (e) { const c = A.connected, x = A.expired; trouble(e); if (c !== A.connected || x !== A.expired) changed(); }
   };
   let beatAt = Date.now();
+  let outAt = 0;
+  const again = () => { if (!document.hidden && Date.now() - outAt > 4000) { outAt = Date.now(); A.tryOut(); } };
+  document.addEventListener("visibilitychange", again);
   setInterval(() => {
+    again();
     if (!document.hidden && SD.App && SD.App.mode === "title") A.retry();
     if (document.hidden || Date.now() - beatAt < (A.connected ? 60000 : 15000)) return;
     beatAt = Date.now(); A.beat();
   }, 5000);
-  window.addEventListener("online", () => A.beat());
+  window.addEventListener("online", () => { A.beat(); outAt = 0; again(); });
   window.addEventListener("pageshow", (e) => { if (e.persisted) A.beat(); });   // "Back" from the teacher page
   window.addEventListener("offline", () => { if (A.state === "in" && A.connected) { A.connected = false; changed(); } });
   // Another tab signed in or out. A page that belongs to the old account starts again, so it cannot write that player back.
@@ -264,32 +290,32 @@
     await settle(reply.me);
     return { ask: false };
   }
-  A.nonce = async () => (await send("POST", "/auth/nonce", {})).nonce;
-  A.google = async (credential) => enter(await send("POST", "/auth/google", { credential }));
-  A.testSignIn = async (id) => enter(await send("POST", "/auth/test", { google_id: id }));
+  A.nonce = () => before(async () => (await send("POST", "/auth/nonce", {})).nonce);
+  A.google = (credential) => before(async () => enter(await send("POST", "/auth/google", { credential })));
+  A.testSignIn = (id) => before(async () => enter(await send("POST", "/auth/test", { google_id: id })));
   A.role = async (body) => enter(await send("POST", "/auth/role", body));
   A.cancelRole = async () => { try { await send("POST", "/auth/cancel", {}); } catch (e) { /* it ends by itself */ } csrf = ""; };
   /** Picture login: {taps, names: [{handle, display_name}]}. Kept by nobody but the screen that shows them. */
-  A.rosterNames = (code) => send("POST", "/auth/roster/names", { code });
-  A.rosterSignIn = async (code, handle, pictures) => enter(await send("POST", "/auth/roster/sign-in", { code, handle, pictures }));
+  A.rosterNames = (code) => before(() => send("POST", "/auth/roster/names", { code }));
+  A.rosterSignIn = (code, handle, pictures) => before(async () => enter(await send("POST", "/auth/roster/sign-in", { code, handle, pictures })));
 
   const nobody = () => {
-    csrf = etag = ""; A.user = A.klass = A.config = A.notice = null; A.expired = A.waiting = false; A.connected = true;
+    csrf = etag = ""; setHere(0); A.user = A.klass = A.config = A.notice = null; A.expired = A.waiting = false; A.connected = true;
     A.state = A.boot ? "out" : "off";
   };
   /** The account's save leaves this computer; what the server does not have yet stays sealed (sync.js). At once with {send: false}. */
   const away = (o) => SD.save.signOut(o).catch(() => {});
-  /** Sign out. Works offline too: the server is told at the next start. */
+  /** Sign out. Resolves to false when the server could not be told: the mark stays, tryOut() goes on trying, and the title says so. */
   A.signOut = async function () {
+    leaving = true;
+    mark({ id: undefined, until: undefined, ended: undefined, adult: undefined, wait: undefined, out: A.isAdult() ? 2 : 1 });
+    setHere(0);                                        // from here on nobody is signed in here, also if this page dies now
     await away();
-    mark({ id: undefined, until: undefined, ended: undefined, adult: undefined, wait: undefined, out: true });
-    let told = true;
-    try { await call("POST", "/auth/logout", {}); } catch (e) { told = e.code === "not_signed_in"; }
-    if (told) mark({ out: undefined });
+    const told = await A.finishOut();
     try { window.google.accounts.id.disableAutoSelect(); } catch (e) { /* Google's script is not there */ }
-    nobody();
+    nobody(); leaving = false;
     if (told) { location.reload(); return new Promise(() => {}); }   // nothing of this player stays in the memory of the page
-    changed();
+    changed(); return false;
   };
   /** The sign-in had run out and the child is back at the title: whoever is there next must sign in. */
   A.leave = function () { away({ send: false }); nobody(); A.wasEnded = true; changed(); };

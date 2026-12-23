@@ -5,12 +5,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import crypto from "node:crypto";
 import { ROOT, seededRandom } from "./game.mjs";
 
 const script = (f) => new vm.Script(fs.readFileSync(path.join(ROOT, f), "utf8"), { filename: f });
 const base = ["js/core/util.js", "js/core/save.js"].map(script), later = { "js/core/net.js": script("js/core/net.js"), "js/core/sync.js": script("js/core/sync.js") };
 const copy = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+/** The key the server gives an account at each sign-in. */
+export const sealKey = (id) => crypto.createHash("sha256").update("server secret|" + id).digest("hex");
 export const DAY = 864e5, GROUPS = [{ id: "starter", reward: { key: "hat:aurora_crown" } }];
 
 /** The server's side: accounts, the ledger, sections. */
@@ -111,7 +114,7 @@ export function cloudWorld({ seed = 1 } = {}) {
       T.me = () => T.S.players.find((p) => p.id === "acct-" + T.S.account);
       /** What account.js does: sign in, make the player if there is none, and play. */
       T.signIn = async (id = "kid1", o = {}) => {
-        let done = false; const wait = T.S.signIn({ user: { id, display_name: "Fern" }, csrf: W.server.csrf }).then(() => { done = true; });
+        let done = false; const wait = T.S.signIn({ user: { id, display_name: "Fern" }, csrf: W.server.csrf, seal: sealKey(id) }).then(() => { done = true; });
         while (!done && !T.dead) await W.run(200, 100);
         if (T.dead) return null; await wait;
         if (!T.me() && T.S.account) { T.S.players.push(T.S.normPlayer({ id: "acct-" + id, name: "Fern", look: o.look, grade: 3 })); T.S.persist(true); }

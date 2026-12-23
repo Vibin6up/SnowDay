@@ -231,6 +231,7 @@
   }
 
   function normPendingRemediation(pr, fallbackGrade) {
+    if (pr && /^[0-9a-f]{8}$/.test(pr.code)) return { code: pr.code };   // an account's: skill and level as one code (D73)
     if (!pr || typeof pr !== "object" || Array.isArray(pr) || typeof pr.skillId !== "string" || !pr.skillId.trim()) {
       return null;
     }
@@ -327,6 +328,7 @@
 
   function normPlayer(p) {
     p = p || {};
+    const x = S.x && S.x.norm(p);
     const stats = obj(p.stats);
     const grade = clampGrade(p.grade);
     return {
@@ -362,7 +364,7 @@
       jingleDay: p.jingleDay ? String(p.jingleDay).slice(0, 10) : undefined,   // the studio's once-a-day bonus
       founder: p.founder ? 1 : undefined,   // played before accounts (D38)
       created: p.created || Date.now(), updatedAt: p.updatedAt || p.created || Date.now(),
-      ...(S.x && S.x.norm(p))
+      ...x
     };
   }
   S.normPlayer = normPlayer;
@@ -627,16 +629,18 @@
     // the day of the studio's bonus was only in the list of finished games
     (d, t, ps) => ps.forEach((p) => { const l = Array.isArray(p.pendingSync) ? p.pendingSync.filter((x) => x && x.daily) : []; if (!p.jingleDay && l.length) p.jingleDay = l.pop().day; }),
     // everybody in a save from before accounts is a Founding Snow Friend
-    (d, t, ps) => ps.forEach((p) => { p.founder = 1; })
+    (d, t, ps) => ps.forEach((p) => { p.founder = 1; }),
+    // an account's save keeps no alert (a name beside a level), nor old changes with skill ids (D73; the rest is coded in sync.js)
+    (d, t, ps) => { if (ps.some((p) => String(p.id).startsWith("acct-"))) { d.d = []; if (S.account) t.teacherAlerts = []; } }
   ];
   /** Stored text -> {players, settings, w, damaged}, or null when it is not a save. One broken player never costs the others. */
   function readSave(raw) {
     let d; try { d = JSON.parse(raw); } catch (e) { return null; }
     if (!d || !Array.isArray(d.players)) return null;
-    d.settings = obj(d.settings);
+    d.settings = obj(d.settings); const v = +d.v || 0;
     for (let i = Math.max(0, +d.v || 0); i < STEPS.length; i++) STEPS[i](d, d.settings, d.players.filter(isObj));
     const marks = (w) => isObj(w) && isObj(w.seen) && w.g > 0 && Object.values(w.seen).every(Array.isArray), mk = obj(d.settings).mk;
-    const ids = {}, out = { players: [], settings: obj(d.settings), mk: marks(mk) ? mk : null, w: marks(d.w) ? d.w : null, d: d.d, damaged: 0 };
+    const ids = {}, out = { players: [], settings: obj(d.settings), mk: marks(mk) ? mk : null, w: marks(d.w) ? d.w : null, d: d.d, v, damaged: 0 };
     d.players.forEach((p, i) => {
       if (!isObj(p)) { out.damaged++; return; }
       // no id (very old saves) or a repeated one: give it the same new id in every tab
@@ -801,7 +805,7 @@
       // An older save: the next write brings it up to date even if nothing else changed. Fields that must not stay in this
       // browser (see normPlayer, normSettings) are left out of the spare copy too.
       const priv = "teacherWebhookUrl" in d.settings || d.players.some((p) => p.email || p.googleSub);
-      rewrite = priv || !d.w;
+      rewrite = priv || !d.w || d.v < STEPS.length;
       if (!bad && S.players.length) good = priv ? S.exportJSON() : raw;
     } else bad = !!raw;
     if (newer) { loaded = true; stop(); return; }   // shown, but not touched
@@ -1184,6 +1188,7 @@
     if (!S.settings) S.settings = normSettings(null);
     if (!Array.isArray(S.settings.teacherAlerts)) S.settings.teacherAlerts = [];
     const entry = normTeacherAlert(Object.assign({}, obj(alertObj), { read: !!(alertObj && alertObj.read === true) }));
+    if (S.account) return entry;   // the teacher sees it from the server: no name and level stay on this computer
     S.settings.teacherAlerts.unshift(entry);
     if (S.settings.teacherAlerts.length > MAX_TEACHER_ALERTS) {
       S.settings.teacherAlerts.length = MAX_TEACHER_ALERTS;
@@ -1413,15 +1418,17 @@
     if (RIDE_GAMES[gameId] && S.ownsRide(RIDE_GAMES[gameId], p)) return true;
     return S.owns("game:" + gameId, p);
   };
+  /** The name of a skill in the open save: its id, or for an account a code of it (D73). */
+  S.skillKey = (id) => (S.account && SD.Q && SD.Q.code ? SD.Q.code(id, "*") : id);
   /** Called by SD.Q.record. right = first try correct; ms = response time (card open to first tap), optional. */
   S.recordAnswer = function (skill, right, ms) {
     const p = S.player; if (!p || !skill) return;
+    note("answer", { skill, right: !!right, ms }); skill = S.skillKey(skill);
     const a = p.stats.skills[skill] || [0, 0]; a[1]++; if (right) a[0]++; p.stats.skills[skill] = a;
     const d = today(p), r = d.skills[skill] || [0, 0, 0];
     r[1]++; if (right) r[0]++;
     ms = +ms; if (isFinite(ms) && ms > 0) r[2] += Math.min(Math.round(ms), 120000);
     d.skills[skill] = r;
-    note("answer", { skill, right: !!right, ms });
     touch(p); S.persist();
   };
   /** Remember one answer for SD.Q.rushWait: hasty = wrong and fast. Hasty ones are stored at once, for a reload or another tab. */
@@ -1475,7 +1482,7 @@
    */
   S.skillAccuracy = function (skill, p, days) {
     p = p || S.player; if (!p) return { right: 0, total: 0, avgMs: null };
-    days = days || 14;
+    days = days || 14; skill = S.skillKey(skill);
     let right = 0, total = 0, ms = 0;
     const now = Date.now();
     for (let i = 0; i < days; i++) {
@@ -1489,7 +1496,7 @@
   /** All-time average response ms for a skill (from every daily rollup), or null. */
   S.skillAvgMs = function (skill, p) {
     p = p || S.player; if (!p) return null;
-    let t = 0, ms = 0;
+    let t = 0, ms = 0; skill = S.skillKey(skill);
     Object.values(p.stats.daily).forEach((d) => { const r = d.skills[skill]; if (r && r[2]) { t += r[1]; ms += r[2]; } });
     return t ? Math.round(ms / t) : null;
   };
