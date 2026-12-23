@@ -7,7 +7,7 @@
 --     (UTC), so tests can shift the date and a local database behaves the same.
 --   * No query looks inside a JSON column, and nothing is indexed or generated from one.
 --   * A CHECK only compares columns of its own row, and never sits on a column that a foreign key may change
---     (ON DELETE SET NULL). No functions in a CHECK except LIKE.
+--     (ON DELETE SET NULL). No functions in a CHECK except LIKE and DAYOFWEEK.
 --   * Tables only. The ledger's triggers are not here: a host may refuse triggers, and no table may wait for one.
 --     server/bin/guards.php adds them where the database allows it.
 --   * "class_id ... DEFAULT 0" with no foreign key means "the class at that moment; 0 = none" (events and totals).
@@ -99,8 +99,9 @@ CREATE TABLE role_preassignments (
   UNIQUE KEY uq_preassign_email (email_hmac),
   KEY ix_preassign_created_by (created_by),
   CONSTRAINT fk_preassign_created_by FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL,
-  -- D32: for a student the hint is the domain only ("@school.example"), never part of the name before the @.
-  CONSTRAINT ck_preassign_student_hint CHECK (role <> 'student' OR email_hint LIKE '@%')
+  -- D32: for a student the hint is the bare domain ("@school.example"): one @, at the start, a dot after it, and
+  -- none of the marks a masked name is written with. Nothing of the name before the @ can be kept.
+  CONSTRAINT ck_preassign_student_hint CHECK (role <> 'student' OR (email_hint LIKE '@_%._%' AND email_hint NOT LIKE '@%@%' AND email_hint NOT LIKE '%*%' AND email_hint NOT LIKE '%…%' AND email_hint NOT LIKE '% %'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE domain_rules (
@@ -170,7 +171,8 @@ CREATE TABLE classes (
   lots_per_neighborhood TINYINT UNSIGNED NOT NULL DEFAULT 10,
   presence_cap          TINYINT UNSIGNED NOT NULL DEFAULT 10,
   move_cooldown_min     SMALLINT UNSIGNED NOT NULL DEFAULT 60,
-  tz                    VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'America/Indiana/Indianapolis',
+  -- No default here on purpose: the server fills it from the config value default_tz when the class is made.
+  tz                    VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   school_year           SMALLINT UNSIGNED NOT NULL,
   keep_next_year        TINYINT(1) NOT NULL DEFAULT 0,
   flags_json            JSON NULL,
@@ -187,7 +189,9 @@ CREATE TABLE classes (
   KEY ix_classes_purge (status, purge_after),
   -- A teacher who still owns a class cannot be deleted: hand the class over or purge it first.
   CONSTRAINT fk_classes_owner FOREIGN KEY (owner_user_id) REFERENCES users (id) ON DELETE RESTRICT,
-  CONSTRAINT ck_classes_grade CHECK (grade BETWEEN 1 AND 5)
+  CONSTRAINT ck_classes_grade CHECK (grade BETWEEN 1 AND 5),
+  -- The school day and the gift week are worked out from this, so it may not be empty.
+  CONSTRAINT ck_classes_tz CHECK (tz <> '')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE class_staff (
@@ -517,19 +521,35 @@ CREATE TABLE gift_recipients (
   KEY ix_gift_recipients_week (user_id, week_start),
   CONSTRAINT fk_gift_recipients_gift FOREIGN KEY (gift_id) REFERENCES gifts (id) ON DELETE CASCADE,
   CONSTRAINT fk_gift_recipients_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-  CONSTRAINT ck_gift_recipients_amount CHECK (amount BETWEEN 1 AND 200 AND taken_back <= amount)
+  CONSTRAINT ck_gift_recipients_amount CHECK (amount BETWEEN 1 AND 200 AND taken_back <= amount),
+  CONSTRAINT ck_gift_recipients_week CHECK (DAYOFWEEK(week_start) = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- D43: coins all staff together have given one child in one week. The CHECK is the limit: the gift adds to "given"
 -- in one statement, and the database refuses the statement that would pass 200, whoever else gives at that moment.
 -- week_start is the Sunday of the week in the class's time zone, so the count starts again on Saturday night.
+-- The server gets it from the query week_start_of_day and nowhere else; any other weekday is refused here.
 CREATE TABLE gift_week_totals (
   user_id    INT UNSIGNED NOT NULL,
   week_start DATE NOT NULL,
   given      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, week_start),
   CONSTRAINT fk_gift_week_totals_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-  CONSTRAINT ck_gift_week_totals_cap CHECK (given <= 200)
+  CONSTRAINT ck_gift_week_totals_cap CHECK (given <= 200),
+  CONSTRAINT ck_gift_week_totals_week CHECK (DAYOFWEEK(week_start) = 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- D44: gifts one child has SENT to classmates in one week, at most 3. The same way as the table above: the gift adds
+-- 1 in one statement and the database refuses the fourth, also when two arrive at once. A founder-hat share (D38) is
+-- not counted. Whether a class allows gifts at all is a setting; the gifts themselves are a later table (P-47).
+CREATE TABLE student_gift_week_totals (
+  user_id    INT UNSIGNED NOT NULL,
+  week_start DATE NOT NULL,
+  given      TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, week_start),
+  CONSTRAINT fk_student_gift_week_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT ck_student_gift_week_cap CHECK (given <= 3),
+  CONSTRAINT ck_student_gift_week_week CHECK (DAYOFWEEK(week_start) = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------- what happened: games and answers

@@ -62,6 +62,9 @@ mt_same([], array_values(array_diff($momentTables, array_keys($steps))), count($
 mt_same(['classes_no_orphans', 'wallet_ledger_no_delete', 'wallet_ledger_no_update'], array_keys($guards) ? (function ($k) { sort($k); return $k; })(array_keys($guards)) : [],
     'the three guard triggers are there (php server/bin/guards.php)');
 mt_same([], array_values(array_filter($momentTables, fn ($t) => !str_contains($guards['classes_no_orphans'] ?? '', $t))), 'the class guard looks at every one of those tables');
+$ledgerColumns = $col("SELECT column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'wallet_ledger'");
+mt_same([], array_values(array_filter($ledgerColumns, fn ($c) => !str_contains($guards['wallet_ledger_no_update'] ?? '', "NEW.$c "))),
+    'the ledger guard compares all ' . count($ledgerColumns) . ' columns of a row: a new column must be added to it');
 mt_same(['active', 'active'], $col("SELECT v FROM app_kv WHERE k IN ('guard.ledger', 'guard.class_delete') ORDER BY k"), 'and app_kv says so, where the API can read it');
 
 // ---------------------------------------------------------------- rules
@@ -86,6 +89,10 @@ mt_ok(str_contains($try("INSERT INTO users (public_id, google_sub, email, role, 
 mt_same('', $try("UPDATE users SET email = 'other@example.test' WHERE id = ?", [$teacher]), 'a teacher row may hold one');
 $hint = "INSERT INTO role_preassignments (email_hmac, email_hint, role, created_at, expires_at) VALUES (UNHEX(SHA2(?, 256)), ?, ?, '$now', '$now')";
 mt_ok(str_contains($try($hint, ['a', 'ma…@school.example', 'student']), 'ck_preassign_student_hint'), 'a role pre-set for a student cannot keep part of the name before the @ (D32)');
+foreach (['@jo***@school.example', '@jo@school.example', 'jo@school.example', '@', '@school', '@jo…school.example', '@jo school.example', ''] as $n => $bad) {
+    $refused[$bad] = str_contains($try($hint, ["bad$n", $bad, 'student']), 'ck_preassign_student_hint');
+}
+mt_same([], array_keys(array_filter($refused, fn ($r) => !$r)), 'nor a second @, a masked name after the @, or anything that is not a bare domain: ' . count($refused) . ' forms refused');
 mt_ok($try($hint, ['b', '@school.example', 'student']) === '' && $try($hint, ['c', 'ma…@school.example', 'teacher']) === '', 'the domain alone is fine; a teacher may have the masked name');
 mt_ok($try("INSERT INTO users (public_id, auth_type, google_sub, role, role_source, display_name, created_at) VALUES ('testtesttes2', 'roster', 't-2', 'student', 'roster', 'Test T.', ?)", [$now]) !== '',
     'a picture-password account cannot carry a Google id');
@@ -103,6 +110,29 @@ mt_same('', $try("UPDATE enrollments SET status = 'active' WHERE class_id = ? AN
 mt_same([['class_id' => $other, 'status' => 'active']], mt_run($db, 'current_class', ['user_id' => $student]), 'and the child is in exactly one class');
 
 mt_ok($try('UPDATE class_settings SET q_grade_math = 6 WHERE class_id = ?', [$class]) !== '', 'a class question grade of 6 is refused');
+$newClass = "INSERT INTO classes (public_id, owner_user_id, name, grade, join_code, school_year, created_at, updated_at%s) VALUES ('tzclass00001', $teacher, 'Room', 3, 'TZTZTZ', 2026, '$now', '$now'%s)";
+mt_ok(str_contains($try("UPDATE classes SET tz = '' WHERE id = ?", [$class]), 'ck_classes_tz') && str_contains($try(sprintf($newClass, '', '')), "'tz'") && $try(sprintf($newClass, ', tz', ", 'America/Chicago'")) === '',
+    'a class with an empty time zone is refused, and so is one made without naming a zone (the default is a config value, not SQL)');
+$weekTables = ['gift_week_totals' => "(user_id, week_start, given) VALUES ($student, ?, 1)", 'student_gift_week_totals' => "(user_id, week_start, given) VALUES ($student, ?, 1)"];
+$wrongDay = [];
+foreach ($weekTables as $t => $rest) {
+    foreach (['2027-01-09', '2027-01-11', '2027-01-13'] as $d) {
+        $try("INSERT INTO $t $rest", [$d]) === '' && $wrongDay[] = "$t $d";
+    }
+    $try("INSERT INTO $t $rest", ['2027-01-10']) === '' || $wrongDay[] = "$t refused a Sunday";
+}
+mt_same([], $wrongDay, 'a week that does not start on a Sunday is refused in both week-count tables');
+$sundays = [];
+foreach (['2027-01-09' => '2027-01-03', '2027-01-10' => '2027-01-10', '2027-01-11' => '2027-01-10', '2027-01-16' => '2027-01-10', '2027-01-17' => '2027-01-17', '2028-02-29' => '2028-02-27', '2027-01-01' => '2026-12-27'] as $d => $want) {
+    $sundays[$d] = [$want, mt_run($db, 'week_start_of_day', ['local_day' => $d, 'local_day2' => $d])[0]['week_start']];
+}
+mt_same([], array_filter($sundays, fn ($s) => $s[0] !== $s[1]), 'week_start_of_day gives the Sunday on or before a day (Saturday, Sunday, Monday, a leap day, across a new year)');
+// The Saturday-night reset, start to end: the same instant is a different week in two classes' time zones.
+$weekOf = fn (string $utc, string $tz) => mt_run($db, 'week_start_of_day', array_fill_keys(['local_day', 'local_day2'],
+    (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone($tz))->format('Y-m-d')))[0]['week_start'];
+$zone = (require __DIR__ . '/../../config.example.php')['default_tz'];
+mt_same(['2027-01-10', '2027-01-17', '2027-01-10'], [$weekOf('2027-01-17 04:59:59', $zone), $weekOf('2027-01-17 05:00:00', $zone), $weekOf('2027-01-17 05:00:00', 'America/Chicago')],
+    "the week turns over at Saturday midnight in the class's zone ($zone from the config; an hour later in Chicago)");
 $answer = "INSERT INTO answer_events (user_id, eid, occurred_at, local_day, skill_key, subject, question_grade, correct_first, game_id, received_at)
     VALUES (?, ?, '$now', '2027-01-15', $skill, 'math', ?, 1, 'sled', '$now')";
 mt_ok($try($answer, [$student, 'grade-zero-eid-0', 0]) !== '' && $try($answer, [$student, 'grade-nine-eid-0', 9]) !== '' && $try($answer, [$student, 'grade-200-eid-00', 200]) !== '',
@@ -145,10 +175,22 @@ try {
     $app->rollBack();
     mt_ok(str_contains($dup, 'uq_ledger_grant') && $books($kid) === [40, 40], 'the same grant again is refused and rolled back: a retry cannot pay twice');
     $asApp = fn (string $sql) => $try($sql, [], $app);
-    mt_ok(str_contains($asApp("UPDATE wallet_ledger SET amount = 500 WHERE user_id = $kid"), 'append-only'), 'UPDATE of a ledger row is refused, as the API user');
-    mt_ok(str_contains($asApp("DELETE FROM wallet_ledger WHERE user_id = $kid"), 'append-only'), 'DELETE is refused');
-    mt_ok(str_contains($asApp("REPLACE INTO wallet_ledger (user_id, grant_id, kind, source, amount, balance_after, occurred_at, created_at) VALUES ($kid, 'ev:first', 'earn', 'game_result', 500, 500, '$now', '$now')"), 'append-only'),
-        'REPLACE (delete and insert) is refused');
+    $replace = "REPLACE INTO wallet_ledger (user_id, grant_id, kind, source, amount, balance_after, occurred_at, created_at) VALUES ($kid, 'ev:first', 'earn', 'game_result', 9999, 9999, '$now', '$now')";
+    // The same four attacks with the fold variable unset, set to 0, and set to 1: the variable alone must open nothing.
+    foreach (['NULL', '0', '1'] as $set) {
+        $app->exec("SET @snowday_ledger_fold = $set");
+        $got = [$asApp("UPDATE wallet_ledger SET amount = 500 WHERE user_id = $kid"), $asApp("DELETE FROM wallet_ledger WHERE user_id = $kid"), $asApp($replace),
+            $asApp("UPDATE wallet_ledger SET flags = flags | 16, amount = amount + 1 WHERE user_id = $kid")];
+        mt_ok(count(array_filter($got, fn ($g) => str_contains($g, 'append-only'))) === 4 && $books($kid) === [40, 40],
+            "fold variable $set, as the API user: UPDATE, DELETE, REPLACE and \"mark and change\" are all refused; wallet 40, ledger 40", $got);
+    }
+    // Marking is all the variable allows, and a marked row still cannot go while no summary row stands for it.
+    $app->beginTransaction();
+    $marked = $app->exec("UPDATE wallet_ledger SET flags = flags | 16 WHERE user_id = $kid");
+    $got = [$asApp("DELETE FROM wallet_ledger WHERE user_id = $kid"), $asApp($replace)];
+    $app->rollBack();
+    mt_ok($marked === 2 && count(array_filter($got, fn ($g) => str_contains($g, 'append-only'))) === 2, 'rows marked by hand, with no summary row: DELETE and REPLACE are still refused', $got);
+    $app->exec('SET @snowday_ledger_fold = NULL');
     mt_same(1, $spend($app, $kid, 26, 'buy:one'), 'a purchase of 26 is paid');
     mt_same(0, $spend($app, $kid, 26, 'buy:two'), 'a second one of 26 is not: 14 left');
     mt_same([14, 14], $books($kid), 'wallet 14, ledger 14');
@@ -156,14 +198,20 @@ try {
     // The fold: only with the fold mark, only "earn" rows, and the sum stays.
     $fold = ['user_id' => $kid, 'month_from' => '2027-01-01 00:00:00', 'month_to' => '2027-02-01 00:00:00'];
     $app->exec('SET @snowday_ledger_fold = 1');
-    mt_ok(str_contains($asApp("DELETE FROM wallet_ledger WHERE user_id = $kid AND kind = 'spend'"), 'append-only'), 'even the fold cannot delete a purchase');
+    mt_ok(str_contains($asApp("UPDATE wallet_ledger SET flags = flags | 16 WHERE user_id = $kid AND kind = 'spend'"), 'append-only')
+        && str_contains($asApp("DELETE FROM wallet_ledger WHERE user_id = $kid AND kind = 'spend'"), 'append-only'), 'even the fold can neither mark nor delete a purchase');
     $app->beginTransaction();
     mt_run($app, 'fold_ledger_1_summary', $fold + ['month' => '2027-01', 'now' => $now]);
-    $gone = mt_run($app, 'fold_ledger_2_remove', $fold);
+    $marked = mt_run($app, 'fold_ledger_2_mark', $fold);
+    $gone = mt_run($app, 'fold_ledger_3_remove', $fold);
     $app->commit();
+    mt_ok($marked === 2 && $gone === 2 && $books($kid) === [14, 14] && (int) $one("SELECT COUNT(*) FROM wallet_ledger WHERE user_id = $kid") === 2,
+        'the fold (summary, mark, remove) replaced 2 earn rows by 1 summary row; wallet 14, ledger still 14');
+    $got = [$asApp("DELETE FROM wallet_ledger WHERE user_id = $kid AND (flags & 8) <> 0"), $asApp("UPDATE wallet_ledger SET flags = flags | 16 WHERE user_id = $kid AND (flags & 8) <> 0"),
+        $asApp("REPLACE INTO wallet_ledger (user_id, grant_id, kind, source, amount, balance_after, flags, occurred_at, created_at) VALUES ($kid, 'fold:2027-01:game_result', 'earn', 'game_result', 9999, 0, 8, '$now', '$now')")];
     $app->exec('SET @snowday_ledger_fold = NULL');
-    mt_ok($gone === 2 && $books($kid) === [14, 14] && (int) $one("SELECT COUNT(*) FROM wallet_ledger WHERE user_id = $kid") === 2,
-        'the fold replaced 2 earn rows by 1 summary row; wallet 14, ledger still 14');
+    mt_ok(count(array_filter($got, fn ($g) => str_contains($g, 'append-only'))) === 3 && $books($kid) === [14, 14],
+        'a summary row can be neither deleted, marked nor replaced, even with the fold variable set', $got);
 
     echo "- coins: two connections at once\n";
     $a = mt_server_db();
@@ -208,6 +256,25 @@ try {
         $b->rollBack();
         $third = $give($b, 150);                                             // a fresh try: still refused
         $rest = $give($b, 50);                                               // what is left goes through
+
+        // D44: the child has sent 2 gifts this week and sends two more from two devices at once. Both have read "2".
+        $sent = ['user_id' => $p, 'week_start' => '2027-01-10'];
+        $send = fn (PDO $on) => mt_refused(fn () => mt_run($on, 'student_gift_week_add', $sent));
+        $send($db);
+        $send($db);
+        $a->beginTransaction();
+        $b->beginTransaction();
+        $seenSent = [mt_run($a, 'student_gifts_this_week', $sent)[0]['given'], mt_run($b, 'student_gifts_this_week', $sent)[0]['given']];
+        $sendFirst = $send($a);
+        $sendWaited = $send($b);
+        $a->commit();
+        $sendSecond = $send($b);
+        $b->rollBack();
+        $sendThird = $send($b);
+        mt_ok($seenSent == [2, 2] && $sendFirst === '' && str_contains($sendWaited, 'Lock wait') && $sendSecond !== '' && str_contains($sendThird, 'ck_student_gift_week_cap')
+            && (int) mt_run($db, 'student_gifts_this_week', $sent)[0]['given'] === 3,
+            "snapshot isolation $mode: a child's third and fourth gift at once: one is sent, the fourth is refused by the database; the week stands at 3",
+            [$seenSent, $sendFirst, $sendWaited, $sendSecond, $sendThird]);
         mt_ok($seen == [[], []] && $first === '' && str_contains($waited, 'Lock wait') && $second !== '' && str_contains($third, 'ck_gift_week_totals_cap') && $rest === ''
             && (int) mt_run($db, 'teacher_gifts_this_week', $week)[0]['given'] === 200,
             "snapshot isolation $mode: two gifts of 150 at once: the second is refused by the database; 50 more is the most; the week stands at 200",
@@ -217,7 +284,7 @@ try {
 } finally {
     $wipe();
 }
-mt_same([0, 0], [(int) $one('SELECT COUNT(*) FROM wallet_ledger'), (int) $one('SELECT COUNT(*) FROM gift_week_totals')], 'deleting the test accounts took their ledger rows with them (the account path still works under the guard)');
+mt_same([0, 0, 0], [(int) $one('SELECT COUNT(*) FROM wallet_ledger'), (int) $one('SELECT COUNT(*) FROM gift_week_totals'), (int) $one('SELECT COUNT(*) FROM student_gift_week_totals')], 'deleting the test accounts took their ledger rows with them (the account path still works under the guard)');
 
 // ---------------------------------------------------------------- roll-up
 echo "- daily totals from answers\n";
@@ -288,14 +355,15 @@ $db->exec("INSERT INTO student_settings (class_id, user_id, q_grade_ela, updated
 $db->exec("INSERT INTO gifts (id, class_id, from_user_id, target, amount, reason_code, recipients, created_at) VALUES (900001, $class, $teacher, 'class', 10, 'kindness', 25, '$now')");
 $db->exec("INSERT INTO gift_recipients (gift_id, user_id, week_start, amount) SELECT 900001, user_id, '2027-01-10', 10 FROM enrollments WHERE class_id = $class");
 $db->exec("INSERT INTO gift_week_totals (user_id, week_start, given) SELECT user_id, '2027-01-10', 10 FROM enrollments WHERE class_id = $class");
+$db->exec("INSERT INTO student_gift_week_totals (user_id, week_start, given) VALUES ($student, '2027-01-10', 2)");
 $db->exec("INSERT INTO class_invites (class_id, email_hmac, staff_role, token_hash, invited_by, created_at, expires_at) VALUES ($class, UNHEX(SHA2('a', 256)), 'viewer', UNHEX(SHA2('b', 256)), $teacher, '$now', '$now')");
 $db->exec("INSERT INTO audit_log (actor_id, actor_role, action, class_id, target_type, target_id, created_at) VALUES ($teacher, 'teacher', 'student.override', $class, 'user', $student, '$now')");
 // The owner pre-set a role for this child's address after the account existed: the same fingerprint in two places.
 $db->exec("UPDATE users SET email_hmac = UNHEX(SHA2('kid-one', 256)), email_domain = 'school.example' WHERE id = $student");
 $db->exec("INSERT INTO role_preassignments (email_hmac, email_hint, role, created_at, expires_at) VALUES (UNHEX(SHA2('kid-one', 256)), '@school.example', 'student', '$now', '$now')");
-// Three picture-password children: one only ever in this class; one who MOVED to another class and is active there;
-// one who came from another class.
-foreach ([[900001, 'left', null], [900002, 'left', 'active'], [900003, 'active', 'left']] as [$r, $here, $there]) {
+// Four picture-password children: one only ever in this class; one who MOVED to another class and is active there;
+// one who came from another class; one who is here and has only ASKED to join another class.
+foreach ([[900001, 'left', null], [900002, 'left', 'active'], [900003, 'active', 'left'], [900004, 'active', 'pending']] as [$r, $here, $there]) {
     $db->exec("INSERT INTO users (id, public_id, auth_type, role, role_source, display_name, created_at) VALUES ($r, 'rosterkid" . ($r - 900000 + 100) . "', 'roster', 'student', 'roster', 'Pebble W.', '$now')");
     $db->exec("INSERT INTO roster_credentials (user_id, pin_pictures, rotated_at) VALUES ($r, '3-11-7', '$now')");
     $db->exec("INSERT INTO wallets (user_id, balance, updated_at) VALUES ($r, 7, '$now')");
@@ -307,7 +375,10 @@ foreach ([[900001, 'left', null], [900002, 'left', 'active'], [900003, 'active',
 // Date ranges are one school week. Over every day of this six-class school the optimiser rightly prefers to read the
 // whole small table for a class report; with more classes the same range is a thin slice and the index wins.
 echo "- query plans: no query reads a whole table of events, totals, coins or accounts\n";
-$values = ['sub' => 'seed-student-042', 'token_hash' => hash('sha256', "t$student", true), 'user_id' => $student, 'class_id' => $class, 'class_id2' => $class, 'today' => $today,
+$cards = fn (int $c) => array_values(array_filter(array_column(mt_run($db, 'login_cards_for_class', ['class_id' => $c]), 'public_id'), fn ($p) => str_starts_with($p, 'rosterkid')));
+mt_same([['rosterkid103', 'rosterkid104'], ['rosterkid102']], [$cards($class), $cards($other)],
+    "login cards: this class shows its two children who are here now, not the one who left nor the one who moved; the moved child's card is in the new class only");
+$values = ['sub' => 'seed-student-042', 'local_day' => $today, 'local_day2' => $today, 'token_hash' => hash('sha256', "t$student", true), 'user_id' => $student, 'class_id' => $class, 'class_id2' => $class, 'today' => $today,
     'day' => $today, 'day_from' => $days[count($days) - 6], 'day_to' => $today, 'raw_kept_from' => $days[0], 'source' => 'game_result', 'since' => "$today 00:00:00",
     'week_start' => '2027-01-10', 'cutoff' => $days[3], 'now' => $now, 'cost' => 5, 'cost2' => 5, 'cost3' => 5, 'amount' => 5, 'amount2' => 5,
     'grant_id' => 'ev:plan', 'kind' => 'earn', 'requested' => null, 'flags' => 0, 'ref_id' => null, 'occurred_at' => $now,
@@ -384,6 +455,8 @@ echo $deleteClass($class);
 mt_same(['audit_log.class_id' => 1], $traces('class', $class), 'after: only the audit entry still holds the number');
 mt_same([null, 7, 7], [$one('SELECT 1 FROM users WHERE id = 900001'), (int) $one('SELECT balance FROM wallets WHERE user_id = 900002'), (int) $one('SELECT balance FROM wallets WHERE user_id = 900003')],
     'the picture-password child of this class only is gone; the one who MOVED to another class and the one who came from one keep account and coins');
+mt_same([null, null, 0], [$one('SELECT 1 FROM users WHERE id = 900004'), $one('SELECT 1 FROM roster_credentials WHERE user_id = 900004'), (int) $one('SELECT COUNT(*) FROM enrollments WHERE user_id = 900004')],
+    'the child who had only ASKED to join another class is gone too: account, pictures and the pending request');
 $in = implode(',', $kids);
 mt_same([count($kids), count($kids), count($kids)], [(int) $one("SELECT COUNT(*) FROM users WHERE id IN ($in)"), (int) $one("SELECT COUNT(*) FROM wallets WHERE user_id IN ($in)"),
     (int) $one("SELECT COUNT(DISTINCT user_id) FROM skill_state WHERE user_id IN ($in)")], 'the ' . count($kids) . ' Google students keep their account, coins and skill progress');
@@ -395,26 +468,28 @@ mt_same([null, null, 4], [$one('SELECT 1 FROM users WHERE id = 900002'), $one('S
 $db->rollBack();
 mt_same([150, 0, 0, 150], [(int) $one('SELECT COUNT(*) FROM wallets'), (int) $one('SELECT SUM(balance) FROM wallets'), (int) $one('SELECT COUNT(*) FROM daily_skill_stats'), (int) $one("SELECT COUNT(*) FROM users WHERE role = 'student'")],
     'everything this test wrote is undone');
+mt_same(0, (int) $one("SELECT COUNT(*) FROM users WHERE id >= 900000"), 'and no test account is left');
 
 // ---------------------------------------------------------------- tables that come later
 echo "- the tables SCHEMA.md plans for later packages are valid SQL\n";
 $later = mt_doc_sql('Tables for later packages');
 preg_match_all('/^CREATE TABLE (\w+)/m', $later, $m);
 $wrong = '';
+$already = array_values(array_intersect($m[1], $have));       // never create over, and so never drop, a table that is real
 try {
-    foreach (array_filter(array_map('trim', explode(';', preg_replace('/--[^\n]*/', '', $later)))) as $statement) {
+    foreach ($already ? [] : array_filter(array_map('trim', explode(';', preg_replace('/--[^\n]*/', '', $later)))) as $statement) {
         $db->exec($statement);
     }
 } catch (PDOException $e) {
     $wrong = $e->getMessage();
 } finally {
     $db->exec('SET FOREIGN_KEY_CHECKS = 0');
-    foreach (array_reverse($m[1]) as $t) {
+    foreach ($already ? [] : array_reverse($m[1]) as $t) {
         $db->exec("DROP TABLE IF EXISTS `$t`");
     }
     $db->exec('SET FOREIGN_KEY_CHECKS = 1');
 }
 mt_same('', $wrong, count($m[1]) . ' planned tables create against the real ones, then are dropped again');
-mt_ok(!array_intersect($m[1], $migrated), 'none of them is already made by a migration');
+mt_same([], $already, 'none of them is already made by a migration');
 
 mt_finish();

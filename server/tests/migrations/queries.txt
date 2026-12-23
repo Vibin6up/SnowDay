@@ -98,27 +98,69 @@ SELECT given
 FROM gift_week_totals
 WHERE user_id = :user_id AND week_start = :week_start;
 
+-- name: student_gift_week_add
+-- engine: mysql
+-- D44: a child may send 3 gifts a week. One statement counts and limits, like gift_week_add:
+-- ck_student_gift_week_cap refuses the fourth, also when two arrive at once. Run it first, in the gift's transaction.
+INSERT INTO student_gift_week_totals (user_id, week_start, given)
+VALUES (:user_id, :week_start, 1)
+ON DUPLICATE KEY UPDATE given = given + 1;
+
+-- name: student_gifts_this_week
+-- "2 of 3 sent" on the gift screen. The limit itself is student_gift_week_add, not this read.
+SELECT given
+FROM student_gift_week_totals
+WHERE user_id = :user_id AND week_start = :week_start;
+
+-- name: week_start_of_day
+-- engine: mysql
+-- THE way to get week_start, for every table that has one: the Sunday on or before a local day. :local_day is the
+-- date in the class's time zone (classes.tz; for a child with no class the config value default_tz), which the server
+-- works out in PHP: (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone($tz))
+-- ->format('Y-m-d'). So the week turns over at Saturday midnight, class time. The tables refuse any other weekday.
+SELECT DATE_SUB(:local_day, INTERVAL DAYOFWEEK(:local_day2) - 1 DAY) AS week_start;
+
 -- name: ledger_guard_state
 -- For the health page: are the ledger triggers there? Written by bin/guards.php (the API's user cannot see triggers).
 SELECT v AS state, updated_at FROM app_kv WHERE k = 'guard.ledger';
 
--- ---- The nightly fold of old coin rows (PLAT-83): one child, one month, in one transaction, on a connection that
--- ---- has run  SET @snowday_ledger_fold = 1  (the delete guard lets nothing else delete, and "earn" rows only).
+-- ---- The nightly fold of old coin rows (PLAT-83): one child, one calendar month (UTC, of occurred_at), in one
+-- ---- transaction of these three statements in this order, on a connection that has run
+-- ----   SET @snowday_ledger_fold = 1
+-- ---- The fold job is the ONLY code that may set that variable. Where the guards are active the database also
+-- ---- refuses step 2 for anything but the flag, and step 3 for a row that is not marked or has no summary row.
 -- ---- Fold only months older than the oldest event the sync still accepts, so no late row can arrive afterwards.
 
 -- name: fold_ledger_1_summary
 -- engine: mysql
--- One summary row per source with the same total (flag 8). Its grant_id makes a second run of the same month fail.
+-- One summary row per source with the same total (flag 8). :month is yyyy-mm. Its grant_id makes a second run of
+-- the same month fail.
 INSERT INTO wallet_ledger (user_id, grant_id, kind, source, amount, balance_after, flags, occurred_at, created_at)
 SELECT user_id, CONCAT('fold:', :month, ':', source), 'earn', source, SUM(amount), MAX(balance_after), 8, MAX(occurred_at), :now
 FROM wallet_ledger
-WHERE user_id = :user_id AND kind = 'earn' AND (flags & 8) = 0 AND occurred_at >= :month_from AND occurred_at < :month_to
+WHERE user_id = :user_id AND kind = 'earn' AND (flags & 24) = 0 AND occurred_at >= :month_from AND occurred_at < :month_to
 GROUP BY user_id, source;
 
--- name: fold_ledger_2_remove
--- The rows the summary replaced. The sum of the ledger is the same before and after.
+-- name: fold_ledger_2_mark
+-- Marks the rows the summary replaced (flag 16). The only UPDATE of this table there is.
+UPDATE wallet_ledger SET flags = flags | 16
+WHERE user_id = :user_id AND kind = 'earn' AND (flags & 24) = 0 AND occurred_at >= :month_from AND occurred_at < :month_to;
+
+-- name: fold_ledger_3_remove
+-- Removes the marked rows. The sum of the ledger is the same before and after.
 DELETE FROM wallet_ledger
-WHERE user_id = :user_id AND kind = 'earn' AND (flags & 8) = 0 AND occurred_at >= :month_from AND occurred_at < :month_to;
+WHERE user_id = :user_id AND (flags & 16) <> 0 AND occurred_at >= :month_from AND occurred_at < :month_to;
+
+-- name: login_cards_for_class
+-- The picture-password cards a teacher prints or shows (D3, D50). Only children who are in the class NOW: a child
+-- who moved away or was removed keeps a row in enrollments, and their pictures must never show here.
+-- enrollments primary key, then roster_credentials and users by primary key.
+SELECT u.public_id, u.display_name, r.pin_pictures, r.rotated_at
+FROM enrollments e
+JOIN roster_credentials r ON r.user_id = e.user_id
+JOIN users u ON u.id = e.user_id
+WHERE e.class_id = :class_id AND e.status = 'active' AND u.status = 'active'
+ORDER BY u.display_name, u.id;
 
 -- name: needs_me_skill_rows_today
 -- "Who needs me today", input 1: today's totals per child and skill. ix_dss_class.
@@ -243,11 +285,12 @@ DELETE FROM daily_game_stats WHERE class_id = 0 AND local_day < :cutoff LIMIT 50
 
 -- name: delete_class_1_roster_accounts
 -- A picture-password child exists only inside a class, so the account goes with the class, unless the child has
--- ever been in another class that still exists (moved to it, or came from it): then the account stays.
+-- ever been in another class that still exists (moved to it, or came from it): then the account stays. Having only
+-- ASKED to join another class (a pending row) does not count: the account goes, and that request with it.
 DELETE FROM users
 WHERE auth_type = 'roster'
   AND id IN (SELECT user_id FROM enrollments WHERE class_id = :class_id)
-  AND id NOT IN (SELECT user_id FROM enrollments WHERE class_id <> :class_id2);
+  AND id NOT IN (SELECT user_id FROM enrollments WHERE class_id <> :class_id2 AND status <> 'pending');
 
 -- name: delete_class_2_answers
 -- engine: mysql

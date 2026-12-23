@@ -437,3 +437,6 @@ gift_week_totals,week_start,E4,P-04
 gift_week_totals,given,E4,P-04
 schema_migrations,name,F3,P-04
 schema_migrations,sha256,F3,P-04
+student_gift_week_totals,user_id,E4,P-04
+student_gift_week_totals,week_start,E4,P-04
+student_gift_week_totals,given,E4,P-04

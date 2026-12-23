@@ -4,7 +4,7 @@ One schema for accounts, classes, saves, coins, answers and reports.
 
 | Made by | What |
 |---|---|
-| `server/migrations/0001_init.sql` | 41 tables, and nothing but tables. Plain SQL that MySQL 8, MariaDB 10.6+ and a local SQLite database can all hold |
+| `server/migrations/0001_init.sql` | 42 tables, and nothing but tables. Plain SQL that MySQL 8, MariaDB 10.6+ and a local SQLite database can all hold |
 | `server/bin/guards.php` | Three triggers, added **after** the migrations and only where the database allows it. See "Guards" |
 | `server/bin/migrate.php` | `schema_migrations`, the runner's own list of applied files |
 
@@ -24,12 +24,13 @@ next section, add your table to the lists on this page and to `legal/data-column
 | **Check for ASCII before you query an ascii column.** `WHERE join_code = 'ÄBC123'` is not "no rows": it is error 1267 (illegal mix of collations). Anything typed or sent by a browser (class code, teacher code, public id, item id, skill id) must pass `preg_match('/^[\x20-\x7E]*$/', $x)` first, and a value that fails is simply "not found" | Otherwise one odd letter turns a wrong code into a 500 |
 | Names and other text people read use the table's `utf8mb4_unicode_ci` | Accents and any alphabet |
 | Every time is a `DATETIME` in UTC, every day a `DATE`. **The database never reads the clock:** no `TIMESTAMP`, no `DEFAULT CURRENT_TIMESTAMP`, no `ON UPDATE`. The server code passes the time in | Tests can shift the date (the retention tests need that), and a local database behaves the same |
-| `local_day` is the school day in the class's time zone (`classes.tz`); for a child with no class, the site's zone | "Today" on the dashboard is the school day |
-| `week_start` is the Sunday on or before that local day: `$d->modify('-' . $d->format('w') . ' days')` with `$d` in the class's zone | The week then turns over at Saturday midnight, class time: the "resets Saturday night" of D43 and D44 |
+| `local_day` is the school day in the class's time zone (`classes.tz`); for a child with no class, the config value `default_tz`. The server works it out in PHP (`setTimezone(new DateTimeZone($tz))->format('Y-m-d')`), never in SQL: a shared host may have no time zone tables | "Today" on the dashboard is the school day |
+| `week_start` is the Sunday on or before that local day, and comes from **one** place: the query `week_start_of_day`, given the `local_day` above. Every table with a `week_start` has a check that refuses any other weekday | The week then turns over at Saturday midnight, class time: the "resets Saturday night" of D43 and D44. One rule, so two pieces of code cannot disagree about which week a gift is in |
+| `classes.tz` has no default in SQL and may not be empty (a check). Making a class fills it from the config value `default_tz` (`server/config.example.php`; the pilot school's zone) unless the teacher picks another | A zone written into the SQL would be wrong for the next school, silently |
 | Numeric ids never leave the server. Browsers see `public_id` (12 random characters) | Ids cannot be guessed or counted |
 | JSON columns are only stored and read whole. No query looks inside one, nothing is indexed or generated from one, and none has a default | The three engines store JSON differently (MariaDB as checked text) |
 | Closed lists are `ENUM`. Lists that will grow (`wallet_ledger.source`, `teacher_alerts.type`, ids from the catalogue) are short ascii text | An `ENUM` refuses a wrong value; a growing list needs no migration |
-| A `CHECK` compares columns of its own row only, uses no function but `LIKE`, and never sits on a column that a foreign key may set to NULL | MySQL 8 refuses the last; SQLite has no `REGEXP` |
+| A `CHECK` compares columns of its own row only, uses no function but `LIKE` and `DAYOFWEEK` (which the SQLite converter rewrites), and never sits on a column that a foreign key may set to NULL | MySQL 8 refuses the last; SQLite has no `REGEXP` and other date functions |
 | A limit that two people can reach at once is a `CHECK` on a counter that one statement adds to, never "read, compare, write" | See "Coins" |
 | One column, key or constraint per line; no line inside a table starts with `)` | `legal/check_legal.py` and the SQLite converter read the file line by line |
 | Index and constraint names are unique in the whole database | MySQL needs it for constraints, SQLite for indexes |
@@ -59,7 +60,7 @@ Rows and bytes are per student and school year unless said.
 |---|---|---|---|
 | `users` | One row per account: student, teacher, parent, owner. Google id, display name (D4), role and approval (D10, D59), the keyed fingerprint of the email (D32). A check refuses an email address on a student row | `id`; unique `public_id`, `google_sub` | `approved_by` → NULL |
 | `sessions` | Signed-in browsers. Only the hash of the cookie. A check: only a `pre` session has no user | `id`; unique `token_hash` | user deleted → row deleted |
-| `role_preassignments` | Owner: "when this email first signs in, give it this role". The fingerprint, and a hint: masked for an adult, **the domain only for a student** (a check) | `id`; unique `email_hmac` | deleted with the account by `delete_student_1_preassignment`; `created_by` → NULL |
+| `role_preassignments` | Owner: "when this email first signs in, give it this role". The fingerprint, and a hint: masked for an adult, **the bare domain for a student** (a check: one `@`, at the start, a dot after it, no `*`, `…` or space, so `@jo***@school.example` is refused) | `id`; unique `email_hmac` | deleted with the account by `delete_student_1_preassignment`; `created_by` → NULL |
 | `domain_rules` | Owner: how a school's email domain is treated. Also the pilot fence | `id` | `created_by` → NULL |
 | `teacher_codes`, `teacher_code_redemptions` | Codes that approve an adult, hashed; who used which | `id`; (`code_id`, `user_id`) | code or user deleted → redemption deleted |
 | `roster_credentials` | Picture-password sign-in (D3). `pin_pictures` is readable on purpose (D50). It names no class: the child's class is their enrollment | `user_id` | user deleted → row deleted |
@@ -118,6 +119,7 @@ All five go when the user goes. None of them names a class.
 | `gifts` | One row per teacher gift action: amount, a preset reason code (no free text), undo | `id` | per class |
 | `gift_recipients` | One row per child per gift, with the week it counts in | (`gift_id`, `user_id`) | per gift |
 | `gift_week_totals` | Coins all staff have given one child in one week, with the check `given <= 200` (D43) | (`user_id`, `week_start`) | one a week at most |
+| `student_gift_week_totals` | Gifts one child has sent to classmates in one week, with the check `given <= 3` (D44). Empty until P-47 switches gifts on | (`user_id`, `week_start`) | one a week at most |
 
 ### What happened: games and answers
 | Table | What it holds | Key | Rows, bytes |
@@ -175,15 +177,17 @@ The queries are in `server/tests/migrations/queries.txt` by these names. `schema
 | `enrollments` primary key (class, user) | `roster_for_class`, `needs_me_bands`, login cards of a class: the roster is one read of neighbouring rows |
 | `enrollments.uq_enr_one_live` | `current_class`; and it refuses a second active class |
 | `enrollments.ix_enr_user` | A student's class history; `delete_class_1_roster_accounts` |
+| `enrollments` primary key, `roster_credentials` primary key | `login_cards_for_class` |
 | `skill_standards.ix_skill_standards_code` | Report by state standard |
 | `student_settings.ix_student_settings_user`, `student_skill_rules.ix_student_skill_rules_user` | A child's settings wherever they are; the foreign key |
 | `class_skill_rules.ix_class_skill_rules_skill`, `student_skill_rules.ix_student_skill_rules_skill` | The foreign key to `skills` (a skill in use cannot be deleted) |
 | `player_profiles.uq_profile_import` | One old device save can be claimed by one account only (D38) |
-| `wallet_ledger.uq_ledger_grant` (user, grant_id) | **Idempotency.** Also `coin_balance_check`, `fold_ledger_2_remove` and a child's coin history |
+| `wallet_ledger.uq_ledger_grant` (user, grant_id) | **Idempotency.** Also `coin_balance_check`, `fold_ledger_2_mark`, `fold_ledger_3_remove`, the delete guard's look for the summary row, and a child's coin history |
 | `wallet_ledger.ix_ledger_user_source` (user, source, occurred_at) | `coins_from_source_since`: daily limits per source, Santa's ten minutes; `fold_ledger_1_summary`; coins by source in reports |
 | `gifts.ix_gifts_class` (class, created_at) | The class's gift log, newest first |
 | `gift_recipients.ix_gift_recipients_week` (user, week_start) | A child's gifts of a week (the undo); the foreign key |
 | `gift_week_totals` primary key | `gift_week_add`, `teacher_gifts_this_week`: the 200-a-week limit |
+| `student_gift_week_totals` primary key | `student_gift_week_add`, `student_gifts_this_week`: the 3-a-week limit |
 | `game_sessions.uq_gs_client` (user, client_sid) | A game sent twice is stored once; a coin grant finds its game |
 | `game_sessions.ix_gs_class_day` | Rebuild of `daily_game_stats`; deleting a class |
 | `game_sessions.ix_gs_day` | `purge_old_sessions` |
@@ -210,7 +214,9 @@ Indexes audit 11 had and this schema does not, with the reason:
 - `skill_state (user_id, due_on)`: a child's skill rows are always read all at once by primary key.
 - `game_sessions (user_id, local_day)`: `daily_game_stats` answers that question.
 - `enrollments.id` and `(class_id, status)`: the primary key is now (class, user), so a roster is stored together.
-- `roster_credentials (class_id)`: the column is gone; a class's login cards are its roster joined to the credentials.
+- `roster_credentials (class_id)`: the column is gone. A class's login cards are `login_cards_for_class`: the
+  enrollments that are `active` now, joined to the credentials. Never list cards from `roster_credentials` alone, or by
+  any enrollment row: a child who moved or was removed keeps a row, and their pictures must not show.
 
 DASH-52 measured its year-long class report with a wider index (class, day, skill, student, right, total).
 `ix_dss_class` stops at skill, because every answer updates those totals and a wide index would double that write. Add
@@ -288,7 +294,8 @@ transaction again.
 | A folded month | `fold:<yyyy-mm>:<source>` | the source it sums |
 
 `kind`: earn, spend, gift, adjust, refund. `amount` is signed. `flags`: 1 capped, 2 suspect, 4 late, 8 a summary row
-(its `balance_after` means nothing). There is no "import" kind: D38 starts coins and bought items fresh.
+(its `balance_after` means nothing), 16 marked by the fold, about to be removed (never seen outside the fold's own
+transaction). There is no "import" kind: D38 starts coins and bought items fresh.
 
 **Teacher gifts: 200 a week per child, all staff together (D43).** The limit is the check on
 `gift_week_totals.given`. A gift runs `gift_week_add` for each child first: one statement that adds to the week's
@@ -297,14 +304,29 @@ week would pass 200. Two teachers at the same instant: the second statement wait
 after it succeeds are the coins granted (`wallet_earn`, `ledger_add`) and the `gift_recipients` row written, all in the
 same transaction. For a class gift, read `teacher_gifts_this_week` to offer each child what is left, and treat a
 refusal as "someone else just gave": read again. Undo runs `gift_week_take_back` for the gift's own `week_start` and
-raises `gift_recipients.taken_back`. The 200 stays a constant; there is no setting. D44's "3 gifts a week between
-students" uses the same pattern (`student_gift_week_totals`, under "Tables for later packages").
+raises `gift_recipients.taken_back`. The 200 stays a constant; there is no setting.
 
-**Folding old rows (PLAT-83).** After 90 days the nightly job replaces a child's `earn` rows of one month with one
-summary row per source (`fold_ledger_1_summary`, `fold_ledger_2_remove`), in one transaction, on a connection that has
-run `SET @snowday_ledger_fold = 1`. The sum never changes. Fold only months older than the oldest event the sync
-still accepts, or a late retry could be paid again. Gifts, purchases and adjustments are never folded: the delete
-guard refuses them even to the fold.
+**Gifts between students: 3 a week per giver (D44).** The same pattern, already built: `student_gift_week_add` adds 1
+to `student_gift_week_totals.given` and `ck_student_gift_week_cap` refuses the fourth, also when two arrive at once
+(tested with two connections). Run it first in the gift's transaction, so a refused gift rolls everything back. A
+founder-hat share (D38) does not run it. Whether a class allows gifts at all is the `game_json` switch, off until the
+teacher turns it on; the gifts themselves are P-47's table.
+
+**The week** of both limits is `week_start` from `week_start_of_day` ("Rules every table keeps").
+
+**Folding old rows (PLAT-83).** After 90 days the nightly job replaces a child's `earn` rows of one calendar month
+(UTC, by `occurred_at`) with one summary row per source. One transaction of three statements, in this order, on a
+connection that has run `SET @snowday_ledger_fold = 1`:
+
+| Step | Statement | What it does |
+|---|---|---|
+| 1 | `fold_ledger_1_summary` | Adds the summary row: flag 8, grant id `fold:<yyyy-mm>:<source>` |
+| 2 | `fold_ledger_2_mark` | Sets flag 16 on the rows the summary replaces. The only UPDATE of the ledger there is |
+| 3 | `fold_ledger_3_remove` | Deletes the marked rows |
+
+The sum never changes. Fold only months older than the oldest event the sync still accepts, or a late retry could be
+paid again. Gifts, purchases and adjustments are never folded. **The fold job is the only code allowed to set
+`@snowday_ledger_fold`**, and it must be a job run from the command line, never a web request.
 
 **Self-check:** `coin_balance_check` must equal `wallets.balance` for every child. Staff test play uses a wallet
 with `sandbox = 1`.
@@ -315,9 +337,16 @@ Three triggers make the database itself refuse what the server code must never d
 
 | Guard (`app_kv` key) | Trigger | Refuses |
 |---|---|---|
-| `guard.ledger` | `wallet_ledger_no_update` | Any UPDATE of a ledger row |
-| | `wallet_ledger_no_delete` | Any DELETE (and so any REPLACE), except the fold's delete of `earn` rows. A foreign key's cascade does not fire triggers, so deleting an account still removes its rows |
+| `guard.ledger` | `wallet_ledger_no_update` | Every UPDATE of a ledger row. One exception: with the fold variable exactly 1, setting flag 16 on an unmarked `earn` row that is not a summary, with every other column unchanged (the trigger compares them all; a test fails if a new column is not added to it) |
+| | `wallet_ledger_no_delete` | Every DELETE, and so **every REPLACE of an existing row**. One exception: with the fold variable exactly 1, an `earn` row that carries flag 16 and whose summary row (`fold:<its month>:<its source>`, flag 8) is there. A foreign key's cascade does not fire triggers, so deleting an account still removes its rows |
 | `guard.class_delete` | `classes_no_orphans` | Deleting a class while one of the five "class at that moment" tables still has its rows |
+
+So the fold variable alone opens nothing. Tested as the API's database user with the variable unset, 0 and 1: UPDATE,
+DELETE, REPLACE and "mark and change the amount" are refused every time; rows marked by hand with no summary row still
+cannot be deleted or replaced; a summary row can be neither marked, deleted nor replaced; a purchase can be neither
+marked nor deleted. What the database cannot check is that a summary row's amount is the true sum: someone who runs
+all three fold statements with a false summary gets past it. That takes INSERT on the ledger, and anyone with INSERT
+can also just add a false row; the nightly `coin_balance_check` against `wallets.balance` is what shows either.
 
 **They are not migrations.** A shared host may refuse `CREATE TRIGGER` (nobody has yet checked ours: owner action
 O-1), and a numbered migration that fails stops every later one. So:
@@ -329,19 +358,39 @@ O-1), and a numbered migration that fails stops every later one. So:
 - `python3 server/dev.py check` asks the database itself and prints `ledger guard: active` or `missing`.
 - Tested by taking the trigger right away from the migrate user: migrations still apply, the guards step reports
   `missing (the database refused: 1142 ...)`, and the check shows it.
+- A database user without the TRIGGER right cannot see triggers either. If the right is taken away after the guards
+  were made, `guards.php` records `missing`, meaning "cannot be confirmed"; `dev.py check` then shows both facts.
 
-**Without the triggers the ledger is protected by two things only:** the server's ledger code, which contains no
-UPDATE and no DELETE of `wallet_ledger` outside the fold (`queries.txt` holds the only statements it may use), and the
-rights of the database users. Ask the host for exactly these:
+### When a guard is `missing`
+Then **UPDATE, REPLACE and DELETE of a ledger row succeed at the database level**, for any connection that has those
+rights, and a bare `DELETE FROM classes` leaves answers and totals behind. What still protects the ledger:
 
-| Database user | Rights | Never |
+| Protection | What it stops | What it does not stop |
 |---|---|---|
-| `..._app` (the API) | SELECT, INSERT, UPDATE, DELETE on the database | CREATE, ALTER, DROP, INDEX, TRIGGER, GRANT: the API can then neither change a table nor remove a guard |
-| `..._migrate` (deploys and nightly jobs) | The same, plus CREATE, ALTER, DROP, INDEX, REFERENCES, TRIGGER | |
-| If the panel allows rights per table | For `..._app` on `wallet_ledger`: SELECT and INSERT only, and run the fold as `..._migrate`. This gives the same protection as the triggers, without triggers | |
+| `uq_ledger_grant`, unique (`user_id`, `grant_id`) | A retry or a replayed request paying twice. This never depended on the triggers | Changing or removing a row that exists |
+| The API's database user has no DROP, ALTER, CREATE or TRIGGER right | The API emptying or reshaping the table (`TRUNCATE` needs DROP), or removing a guard | Row-by-row UPDATE and DELETE |
+| The server's ledger code is insert-only: the statements in `queries.txt` are the only ones it may run on `wallet_ledger`, and P-10's review must check that no other exists | A bug rewriting history, as long as the rule is kept | Nothing, if the rule is broken |
+| The nightly `coin_balance_check` | Nothing; it reports a wallet that no longer equals its ledger | |
 
+Ask the host for exactly these grants (the names are the plan's two database users):
+
+```
+GRANT SELECT, INSERT, UPDATE, DELETE ON <database>.* TO '<prefix>_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES, TRIGGER, LOCK TABLES
+      ON <database>.* TO '<prefix>_migrate'@'localhost';
+```
+
+and, if the control panel can set rights for one table (many shared hosts cannot), the grant that gives the triggers'
+protection without triggers: instead of the first line, grant the API user the four rights on every table but
+`wallet_ledger`, and on that one only
+
+```
+GRANT SELECT, INSERT ON <database>.wallet_ledger TO '<prefix>_app'@'localhost';
+```
+
+The fold then runs as the migrate user. Never give the API user ALL PRIVILEGES, which is what most panels offer first.
 If `CREATE TRIGGER` is refused with error 1419 the host has binary logging on and would have to set
-`log_bin_trust_function_creators`; a shared host will probably say no, and the table above is then the answer.
+`log_bin_trust_function_creators`; a shared host will probably say no, and the grants above are then the answer.
 A backup made with `mysqldump` names each trigger's creator; restore with that name stripped from the dump, or with
 `--skip-triggers` and then run `guards.php`.
 
@@ -392,7 +441,7 @@ In order, each LIMIT step repeated until it deletes nothing:
 
 | Step | Statement | Why |
 |---|---|---|
-| 1 | `delete_class_1_roster_accounts` | A picture-password child exists only inside a class, so the account goes with the class, **unless the child has ever been in another class that still exists**. A child who moved to another class keeps account, coins and pictures; so does one who came from another class (that account goes with its last class, or by the 90-day rule) |
+| 1 | `delete_class_1_roster_accounts` | A picture-password child exists only inside a class, so the account goes with the class, **unless the child has ever been in another class that still exists**. A child who moved to another class keeps account, coins and pictures; so does one who came from another class (that account goes with its last class, or by the 90-day rule). Having only *asked* to join another class (a pending row) does not count: the account goes, and the request with it |
 | 2-6 | `delete_class_2_answers` ... `delete_class_6_game_totals` | The five "class at that moment" tables, 5,000 rows at a time so no statement runs long on shared hosting |
 | 7 | `delete_class_7_the_class` | The foreign keys take staff, invites, enrollments, settings, skill rules, alerts, suggestions, gifts and their recipients. Refused by the class guard while a row of steps 2-6 is left |
 
@@ -434,11 +483,12 @@ bytes), well inside InnoDB's 3,072. No row can outgrow a page: the long columns 
 |---|---|---|
 | `ENUM`, `UNSIGNED`, `AUTO_INCREMENT`, `JSON`, `BINARY(n)`, sized text types, `KEY` inside `CREATE TABLE`, the table options | Table definitions | Converted line by line: `mt_to_sqlite()` in `server/tests/migrations/helpers.php` is the whole rule list (lists become `CHECK (x IN ...)`, unsigned becomes `CHECK (x >= 0)`, JSON becomes checked text) |
 | Stored generated columns (`enrollments.live_user`, `class_staff.owner_class`) | One class at a time; one owner | The same words work in SQLite 3.31+ (`CASE`, not `IF()`) |
-| Triggers with `SIGNAL` and a session variable (`bin/guards.php`, outside the migrations) | Guards | The update guard below. The delete guards are not copied: SQLite fires triggers on a cascade, which would block deleting an account, and a family's file has one user |
+| Triggers with `SIGNAL` and a session variable (`bin/guards.php`, outside the migrations) | Guards | The update guard below, with no exception: the local edition does not fold (a family's ledger is small). The delete guards are not copied: SQLite fires triggers on a cascade, which would block deleting an account, and a family's file has one user |
 | `INSERT ... ON DUPLICATE KEY UPDATE` | Totals, wallet, week counts, rate limits, flags | `INSERT ... ON CONFLICT (...) DO UPDATE`. Queries marked `engine: mysql` in `queries.txt` |
 | `DELETE ... LIMIT` | Chunked deletes | Not needed: a family's data is small, delete without LIMIT |
 | Row locks between connections | Two requests at once | One writer at a time: `BEGIN IMMEDIATE`. The single-statement wallet and week-count writes are right either way |
-| `CONCAT` (the fold) | Folding the ledger | `\|\|` |
+| `DAYOFWEEK(x) = 1` in a check; `DATE_SUB` in `week_start_of_day` | The week starts on Sunday | `strftime('%w', x) = '0'` (the converter does it); `date(:d, '-' \|\| strftime('%w', :d) \|\| ' days')` |
+| `CONCAT` (the fold) | Folding the ledger | Not needed: no fold |
 | `GET_LOCK` | The migration runner | Not needed |
 
 Nothing else may be used without adding a row here (R16). In particular: no stored procedures, events, views,
@@ -449,8 +499,8 @@ full-text indexes, partitions, `REGEXP` in a check, or JSON functions in SQL.
 D61: the offline edition makes this same schema in a local database, with a parent password in place of Google.
 `server/tests/migrations/local_db_test.php` converts the migrations, loads the fake school into SQLite unchanged, and
 checks that the same rules hold there: no student email, one class at a time, one owner, grades 1 to 5, a retry never
-pays twice, the weekly gift limit, the ledger cannot be rewritten, the roll-up query gives the same totals, and
-deleting a student leaves nothing behind. The converter knows `CREATE TABLE` only; the test fails as soon as a
+pays twice, both weekly gift limits, weeks that start on Sunday, a time zone that is not empty, the ledger cannot be
+rewritten, the roll-up query gives the same totals, and deleting a student leaves nothing behind. The converter knows `CREATE TABLE` only; the test fails as soon as a
 migration alters a table, so that the rule gets written. The ledger's update guard in SQLite's words:
 
 ```sql
@@ -458,7 +508,7 @@ CREATE TRIGGER wallet_ledger_no_update BEFORE UPDATE ON wallet_ledger
 BEGIN SELECT RAISE(ABORT, 'wallet_ledger is append-only: add a new row instead'); END;
 ```
 
-Stage S7 will add, in its own migration: a parent-password table and a third `users.auth_type`. Nothing in the 41
+Stage S7 will add, in its own migration: a parent-password table and a third `users.auth_type`. Nothing in the 42
 tables needs to change for it. It will simply leave some of them empty: teacher codes, domain rules, invitations.
 
 ## Tables for later packages
@@ -546,7 +596,8 @@ CREATE TABLE match_players (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- P-47 (S6). D44: gifts between students. A founder-hat share (D38) is a row of kind 'founder_hat' and is not
--- counted. The class switch is a setting. The limit of 3 a week is the next table, not a count of these rows.
+-- counted. The class switch is a setting. The limit of 3 a week is student_gift_week_totals (already made, with its
+-- query student_gift_week_add), not a count of these rows.
 CREATE TABLE student_gifts (
   id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
   class_id     INT UNSIGNED NOT NULL,
@@ -563,19 +614,8 @@ CREATE TABLE student_gifts (
   KEY ix_student_gifts_class (class_id, created_at),
   CONSTRAINT fk_student_gifts_class FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE CASCADE,
   CONSTRAINT fk_student_gifts_from FOREIGN KEY (from_user_id) REFERENCES users (id) ON DELETE CASCADE,
-  CONSTRAINT fk_student_gifts_to FOREIGN KEY (to_user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- D44's limit, the same way as gift_week_totals: the gift adds 1 in one statement,
---   INSERT ... VALUES (:user, :week_start, 1) ON DUPLICATE KEY UPDATE given = given + 1
--- and the database refuses the fourth of the week even when two arrive at once. Same week: Sunday, class time zone.
-CREATE TABLE student_gift_week_totals (
-  user_id    INT UNSIGNED NOT NULL,
-  week_start DATE NOT NULL,
-  given      TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  PRIMARY KEY (user_id, week_start),
-  CONSTRAINT fk_student_gift_week_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-  CONSTRAINT ck_student_gift_week_cap CHECK (given <= 3)
+  CONSTRAINT fk_student_gifts_to FOREIGN KEY (to_user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT ck_student_gifts_week CHECK (DAYOFWEEK(week_start) = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- P-38 (S4). D28: a compact drawing (6 KB at most) for missed questions and a small sample of right ones, 30 days.
@@ -605,7 +645,8 @@ CREATE TABLE weekly_skill_snapshot (
   counted_total  INT UNSIGNED NOT NULL,
   PRIMARY KEY (user_id, week_start, class_id, skill_key, question_grade),
   KEY ix_wss_class (class_id, week_start),
-  CONSTRAINT fk_wss_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+  CONSTRAINT fk_wss_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT ck_wss_week CHECK (DAYOFWEEK(week_start) = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE weekly_error_stats (
@@ -618,7 +659,8 @@ CREATE TABLE weekly_error_stats (
   n              SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, week_start, class_id, skill_key, question_grade, error_tag),
   KEY ix_wes_class (class_id, skill_key, week_start),
-  CONSTRAINT fk_wes_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+  CONSTRAINT fk_wes_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT ck_wes_week CHECK (DAYOFWEEK(week_start) = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- One row per class and day, so the owner's usage page never adds up students.
@@ -786,9 +828,9 @@ and index; until then that column is a bare number that nothing writes.
 | `enrollments`: primary key (class, user); `id` dropped; `live_user` uses `CASE` and counts the `active` row only | A roster is stored together; `IF()` does not exist in SQLite; a pending request must not block, and must not move, a child who is active elsewhere (D11) |
 | `class_staff.owner_class` | The database accepted two owners for one class |
 | `sessions`: a check that only `pre` has no user | It accepted an `owner` session with nobody behind it |
-| `role_preassignments`: a student's hint is the domain only; the row is deleted with the account | D32: part of a child's email name is not kept |
+| `role_preassignments`: a student's hint is the bare domain; the row is deleted with the account | D32: part of a child's email name is not kept, in any form |
 | `roster_credentials.class_id` dropped | It said where the picture password was made, not where the child is. Deleting that class destroyed a child who had moved |
-| `classes`: `room_number` (D24), `keep_next_year` (D34), `presence_cap` default 10 (MP-31) | Decisions |
+| `classes`: `room_number` (D24), `keep_next_year` (D34), `presence_cap` default 10 (MP-31); `tz` has no default in SQL and may not be empty | Decisions. The default zone is the config value `default_tz` |
 | `class_skill_rules`, `student_skill_rules`: `until_day` | A focus ends (DASH-20, P-18) |
 | Every "who changed this" column can be NULL and is a foreign key | An adult's account can be deleted without leaving its number behind |
 | `player_profiles.founder` (D38) | Decision |
@@ -798,7 +840,7 @@ and index; until then that column is a bare number that nothing writes.
 | `skills.strand` 48 characters of normal text | The catalogue's strand names are longer than 24 and contain "&" |
 | Question grades are checked to be 1 to 5 in answers, totals, skill progress, standards and suggestions | 0, 9 and 200 were accepted |
 | `wallet_ledger`: no `class_id`; kind `import` dropped; summary flag; guarded against UPDATE, DELETE and REPLACE | The ledger is the child's, not a class's: a class can be deleted without rewriting rows that may not be rewritten. D38 |
-| `gifts`: `undone_at`, `undone_by`, `taken_back`, target `group`; `target_user_id` dropped; **no free-text note**. New `gift_recipients` and `gift_week_totals` | D43's weekly limit has to hold when two teachers give at once; DASH-13's undo needs the amount per child and its week. A reason is a preset code, so no typed text sits beside a child's record |
+| `gifts`: `undone_at`, `undone_by`, `taken_back`, target `group`; `target_user_id` dropped; **no free-text note**. New `gift_recipients`, `gift_week_totals` and `student_gift_week_totals`, each `week_start` checked to be a Sunday | D43's and D44's weekly limits have to hold when two requests arrive at once; DASH-13's undo needs the amount per child and its week. A reason is a preset code, so no typed text sits beside a child's record |
 | `game_sessions.quit`; `daily_game_stats` | DASH-50 item 2: quits must be countable after the raw rows go |
 | `answer_events`: `final_correct`, `timed_out`, `rushed`, `no_answer`, `second_picked`, `error_tag2`, `workspace_ms`, `tools`; more answer types and contexts; picks 40 long; (user, time) index dropped | L-09, D6, D26, D57 |
 | `answer_details`, without `local_day` | It is deleted through its answer's foreign key, so it needs no date of its own |
@@ -825,7 +867,9 @@ python3 -B legal/check_legal.py server/migrations/*.sql                  # every
 - **MySQL 8.** Only MariaDB (11.8) is installed on the build computer. The files avoid what the two differ on (this
   page's rules), but nobody has run them on MySQL 8. The one line to watch there is `ck_sessions_user`: it checks a
   column whose foreign key deletes on cascade, which MySQL's manual allows (it forbids only SET NULL and the like) but
-  which has not been tried. The release job should run both tests on both engines.
+  which has not been tried. Also untried there: `DAYOFWEEK` in a check, and the delete guard reading its own table
+  for the summary row (reading is allowed in a trigger; only writing the same table is not). The release job should
+  run both tests on both engines.
 - **The host.** Whether the hosting plan's database user may create a trigger (owner action O-1). The design no
   longer depends on the answer: see "Guards".
 - The two-connection tests ran on MariaDB 11.8 with `innodb_snapshot_isolation` ON and OFF. OFF is how MySQL and

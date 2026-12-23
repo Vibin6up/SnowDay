@@ -10,20 +10,36 @@
    ledger code plus the database rights listed in server/SCHEMA.md ("Guards").
 
    The result is written to app_kv as guard.<name> = active | missing, where the API can read it: the API's own
-   database user is not allowed to see triggers. */
+   database user is not allowed to see triggers. Nor is this tool's user once it has lost the TRIGGER right, so
+   "missing" then means "cannot be confirmed", which is the safe thing to say. */
 declare(strict_types=1);
 require __DIR__ . '/common.php';
 
 /* guard => [trigger => the statement that makes it]. One statement each, so no DELIMITER is ever needed.
    A cascade from a foreign key does not fire triggers: deleting an account still removes its ledger rows.
-   The nightly fold (and nothing else) sets @snowday_ledger_fold for its own connection, and may then delete "earn"
-   rows only, in the transaction that writes their summary row. */
+
+   The ledger. A row is never changed and never removed, with ONE way out, the nightly fold of old "earn" rows:
+     1. it adds the summary row of a month and source (flag 8, grant id fold:<yyyy-mm>:<source>);
+     2. it marks the rows that summary replaces (flag 16), changing nothing else in them;
+     3. it deletes the marked rows.
+   Steps 2 and 3 need @snowday_ledger_fold = 1 on the connection, and the fold job is the only code that may set it.
+   The variable alone opens nothing: an unmarked row cannot be deleted (so REPLACE of a row is refused), a row can
+   only be marked, a summary row can be neither marked nor deleted, and a marked row goes only if its summary row is
+   there. tests/migrations/schema_test.php fails if a column of wallet_ledger is missing from the first trigger. */
 const SD_GUARDS = [
     'ledger' => [
         'wallet_ledger_no_update' => "CREATE TRIGGER wallet_ledger_no_update BEFORE UPDATE ON wallet_ledger FOR EACH ROW
-            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'wallet_ledger is append-only: add a new row instead'",
+            IF NOT (@snowday_ledger_fold <=> 1 AND OLD.kind = 'earn' AND (OLD.flags & 24) = 0 AND NEW.flags = (OLD.flags | 16)
+                    AND NEW.id = OLD.id AND NEW.user_id = OLD.user_id AND NEW.grant_id = OLD.grant_id AND NEW.kind = OLD.kind
+                    AND NEW.source = OLD.source AND NEW.amount = OLD.amount AND NEW.requested <=> OLD.requested
+                    AND NEW.balance_after = OLD.balance_after AND NEW.ref_id <=> OLD.ref_id
+                    AND NEW.occurred_at = OLD.occurred_at AND NEW.created_at = OLD.created_at) THEN
+                SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'wallet_ledger is append-only: add a new row instead';
+            END IF",
         'wallet_ledger_no_delete' => "CREATE TRIGGER wallet_ledger_no_delete BEFORE DELETE ON wallet_ledger FOR EACH ROW
-            IF @snowday_ledger_fold IS NULL OR OLD.kind <> 'earn' THEN
+            IF NOT (@snowday_ledger_fold <=> 1 AND OLD.kind = 'earn' AND (OLD.flags & 24) = 16
+                    AND EXISTS (SELECT 1 FROM wallet_ledger s WHERE s.user_id = OLD.user_id AND (s.flags & 8) <> 0
+                                AND s.grant_id = CONVERT(CONCAT('fold:', DATE_FORMAT(OLD.occurred_at, '%Y-%m'), ':', OLD.source) USING ascii))) THEN
                 SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'wallet_ledger is append-only: rows leave only with their account or in the nightly fold';
             END IF",
     ],

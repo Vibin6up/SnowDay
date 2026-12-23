@@ -25,8 +25,8 @@ top of `dev.py` lists every command, where files are kept, and how two checkouts
 | `server/src/Core/` | what every call shares: checks, errors, config, database, flags, limits, headers, log | P-03 |
 | `server/src/<Area>/` | the calls of one area and its `routes.php`, namespace `SnowDay\<Area>` | `System/` is here; P-05 and later |
 | `server/migrations/` | `0001_init.sql`, `0002_...`: plain SQL, never edited after merge | P-04 |
-| `server/bin/` | `migrate.php`, `seed.php`, `flags.php`, `teach_htaccess.php`, `common.php` (config and database for the tools) | here |
-| `server/seed/` | `school.php`, the fake school; `stopgap_schema.sql`, temporary tables until P-04 | here |
+| `server/bin/` | `migrate.php`, `guards.php` (run after it, see below), `seed.php`, `flags.php`, `teach_htaccess.php`, `common.php` (config and database for the tools) | here |
+| `server/seed/` | `school.php`, the fake school | here |
 | `server/tests/` | `run.php` runs every `*_test.php`; `contract.json` is the interface as data | P-03 on |
 | `server/dev-router.php` | the local web server's rules | here |
 | `server/catalog.json` | ids, prices, skills: made by `python3 tools/export_catalog.py`, never by hand | here, then G-07 |
@@ -85,7 +85,19 @@ that P-05 adds. Special cases:
 
 Daily totals are not seeded: they must come from the same code that will make the real ones (P-04, P-10).
 
-## When P-04 adds the schema
-Put the `.sql` file in `server/migrations/` and run `python3 server/dev.py migrate`. It drops the temporary tables and
-applies yours. `seed` then lists every column that `seed/school.php` fills and your schema lacks. Fix those, then delete
-`seed/stopgap_schema.sql`, the branch in `bin/seed.php` that loads it, and the `dev_stopgap_schema` check in `dev.py`.
+## The schema, and the guards step
+The tables are `server/migrations/0001_init.sql`; `server/SCHEMA.md` explains every one. To change the schema add
+`0002_<what>.sql` (a merged file is never edited) and run `python3 server/dev.py migrate`.
+
+A deploy runs two commands, in this order:
+```
+php server/bin/migrate.php     # the numbered files that are not applied yet
+php server/bin/guards.php      # the triggers that guard the coin ledger and class deletion
+```
+`guards.php` is not a migration on purpose: a host may refuse triggers, and that must never stop a migration. It can
+be run any number of times, records `guard.ledger` and `guard.class_delete` = `active` or `missing` in `app_kv`, and
+exits 0 either way (`--status` only looks, `--require` exits 1 when one is missing). `dev.py migrate` runs both, and
+`dev.py check` prints `ledger guard: active` or `missing`. What protects the ledger when it is missing is in
+`SCHEMA.md` under "Guards".
+
+`seed` names every column that `seed/school.php` fills and the schema lacks, so a schema change shows what to fix there.

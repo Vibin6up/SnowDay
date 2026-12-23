@@ -124,7 +124,8 @@ function mt_to_sqlite(string $mysql): array
             } elseif (str_starts_with($line, 'PRIMARY KEY')) {
                 $auto === null && $lines[] = $line;              // the counting column carries its own PRIMARY KEY
             } elseif (str_starts_with($line, 'CONSTRAINT')) {
-                $lines[] = $line;                                // foreign keys and checks read the same
+                // Foreign keys and checks read the same, but for the one date function a check may use: Sunday.
+                $lines[] = preg_replace('/DAYOFWEEK\((\w+)\) = 1/', "strftime('%w', $1) = '0'", $line);
             } else {
                 [$name, $rest] = explode(' ', preg_replace('/\s+/', ' ', $line), 2);
                 $rest = preg_replace('/ CHARACTER SET \w+ COLLATE \w+/', '', $rest);

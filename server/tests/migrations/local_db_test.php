@@ -59,6 +59,15 @@ mt_ok($try("UPDATE answer_events SET question_grade = 9 WHERE user_id = ? AND lo
 mt_ok($try("INSERT INTO gift_week_totals (user_id, week_start, given) VALUES (?, '2027-01-10', 150) ON CONFLICT (user_id, week_start) DO UPDATE SET given = given + 150", [$student]) === ''
     && $try("INSERT INTO gift_week_totals (user_id, week_start, given) VALUES (?, '2027-01-10', 150) ON CONFLICT (user_id, week_start) DO UPDATE SET given = given + 150", [$student]) !== '',
     'the second teacher gift of 150 in a week is refused (D43)');
+$sent = "INSERT INTO student_gift_week_totals (user_id, week_start, given) VALUES (?, '2027-01-10', 1) ON CONFLICT (user_id, week_start) DO UPDATE SET given = given + 1";
+mt_ok($try($sent, [$student]) === '' && $try($sent, [$student]) === '' && $try($sent, [$student]) === '' && $try($sent, [$student]) !== '', "a child's fourth gift of the week is refused (D44)");
+mt_ok($try("INSERT INTO gift_week_totals (user_id, week_start, given) VALUES (?, '2027-01-11', 1)", [$student]) !== ''
+    && $try("INSERT INTO student_gift_week_totals (user_id, week_start, given) VALUES (?, '2027-01-16', 1)", [$student]) !== '', 'a week that does not start on a Sunday is refused');
+mt_same('2027-01-10', $db->query("SELECT date('2027-01-16', '-' || strftime('%w', '2027-01-16') || ' days')")->fetchColumn(), "week_start_of_day in SQLite's words gives the same Sunday");
+mt_ok($try("UPDATE classes SET tz = '' WHERE id = 1") !== '', 'a class with an empty time zone is refused');
+mt_ok($try("INSERT INTO role_preassignments (email_hmac, email_hint, role, created_at, expires_at) VALUES (x'02', '@jo***@school.example', 'student', '2027-01-15', '2027-01-15')") !== ''
+    && $try("INSERT INTO role_preassignments (email_hmac, email_hint, role, created_at, expires_at) VALUES (x'03', '@school.example', 'student', '2027-01-15', '2027-01-15')") === '',
+    "a student's hint must be the bare domain");
 mt_ok($try("INSERT INTO class_settings (class_id, appearance_grade, q_grade_math, q_grade_ela, game_json, updated_at) VALUES (1, 3, 3, 3, 'not json', '2027-01-15 15:00:00')") !== '', 'text that is not JSON is refused');
 mt_ok($try('UPDATE wallets SET balance = balance - 1 WHERE user_id = ?', [$student]) !== '', 'a balance below zero is refused');
 $spend = $db->prepare($queries['wallet_spend']['sql']);
