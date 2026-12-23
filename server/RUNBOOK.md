@@ -136,10 +136,10 @@ the backup file, so leave the file where it is. **Whenever you copy backups some
 
 | | | Line | Evidence |
 |---|---|---|---|
-| [x] | ● | Nobody reaches what they should not | `php server/tests/gate/refusal_test.php`: 53 calls, 22 kinds of caller, 4,059 requests, 0 failures. 15 planted faults, 15 caught (`plant_faults.py`) |
+| [x] | ● | Nobody reaches what they should not | `php server/tests/gate/refusal_test.php`: 63 calls, 22 kinds of caller, 5,078 requests, 0 failures. 15 planted faults, 15 caught (`plant_faults.py`) |
 | [ ] | ● | The same, green on the version that goes online | the run of GitHub's "server" check on that commit: ______ |
 | [x] | ● | A deleted child is gone | `delete_test.php`: rows in all 31 tables that can hold a child; nothing found afterwards in any column or export. Not yet tried on the host |
-| [x] | ● | A backup comes back, and deleted children do not | `restore_check.py`: 42 tables, 31,416 rows equal in a second database; a class deleted on the web page stays deleted after the restore |
+| [x] | ● | A backup comes back, and deleted children do not | `restore_check.py`: 43 tables, about 31,400 rows equal in a second database; a class deleted on the web page stays deleted after the restore |
 | [ ] | ● | A backup of the host comes back into staging | **owner**: date ______ file ______ |
 | [x] | | The nightly job does its work | `nightly_test.php`: every step, twice, with one step broken, and with a wrong clock |
 | [ ] | ● | Both jobs ran on the host by themselves | **owner**: `/api/v1/health` says `ok` for both on two mornings: ______ |

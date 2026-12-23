@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 $class = 'id name grade room_number status my_role code students waiting school join_mode domain_lock login_mode max_students student_session_days lots_per_neighborhood presence_cap
-    move_cooldown_min max_students_cap allow_guest keep_next_year tz school_year created_at archived_at restore_until';
+    move_cooldown_min max_students_cap allow_guest keep_next_year tz school_year created_at archived_at restore_until
+    pin_length pictures_other_length pictures_locked pictures_attention';          // counts for the class page, no child named
 $child = 'student student.id student.display_name student.status student.last_active_day student.appearance_grade student.own_settings';
 $archive = function (World $w): void {
     $w->db->exec("UPDATE classes SET status = 'archived', join_code = NULL, archived_at = '2026-12-01 08:00:00', purge_after = '2099-01-01' WHERE id = " . World::id('class a'));
