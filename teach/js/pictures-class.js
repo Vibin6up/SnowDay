@@ -1,13 +1,13 @@
 /* Picture login on the page of a class: the bar above the list, the marks in the list, and the part in a child's private panel.
    The bar and the list may be on a projector: they say who is locked out, never which pictures anybody has. */
 import { useEffect, useState } from "./vendor/hooks.js";
-import { S, nameOf, oops, sayError, usePoll, useS } from "./state.js";
+import { S, nameOf, oops, toast, usePoll, useS } from "./state.js";
 import { Button, Icon, Menu, html, plural } from "./ui.js";
-import { PictureRow, PrintIcon, Windows, calls, drawWith, freshCards, lockedOnes, looksReady, pictures, unlock, unlockAll, when } from "./pictures-kit.js";
+import { PictureRow, PrintIcon, Windows, NO_CARD, calls, drawWith, freshCards, lockedOnes, looksReady, pictures, plain, unlock, unlockAll, useReturn, when } from "./pictures-kit.js";
 
 let open = () => {};                                     // opens a window of the bar, which is there as long as the list is
 const mayEdit = () => S.room.info.my_role !== "viewer";
-const quiet = (work) => async () => { try { await work(); } catch (e) { oops(e, quiet(work)); freshCards(); } };
+const quiet = (work) => async () => { try { await work(); } catch (e) { if (e.code === "not_picture_child") toast(NO_CARD); else oops(e, quiet(work)); freshCards(); } };
 const MANY = 5;                                          // so many locked at once is no accident
 
 export function CardsBar() {
@@ -48,10 +48,11 @@ drawWith({
       move: !to ? "" : off ? `${to.name} does not use picture cards, so this student could not sign in there. Switch picture cards on for that class first.` : "Print a new card after the move: the class code on it changes. The pictures stay the same." }[what];
     return text && html`<p class=${off ? "note warm" : "hint"}>${text}</p>`;
   },
-  /** An empty class. Without a class of Google accounts there is nobody to wait for. */
+  /** An empty class: a list to paste, or the code on the board. */
   none: (onBig) => html`<section class="card empty"><img src="img/village.svg" alt="" width="280" height="150" /><h2>No students yet</h2>
-    ${mayEdit() ? html`<p>Paste your class list. Every student gets a card with pictures to sign in with.</p><div class="row center"><${Button} kind="main" icon="plus" cls="tall" onClick=${() => open(["add", "many"])}>Add students</${Button}>${S.room.info.login_mode === "both" && html`<${Button} icon="big" cls="tall" onClick=${onBig}>Show the code</${Button}>`}</div>` : html`<p>The teacher of this class has not added anybody yet.</p>`}</section>`,
-  panel: (x) => (cardOf(x) ? html`<${CardPart} key=${x.id} x=${x} />` : null)
+    ${mayEdit() ? html`<p>Paste your class list, and every student gets a picture card to sign in with. Students with Google can also type the class code.</p><div class="row center"><${Button} kind="main" icon="plus" cls="tall" onClick=${() => open(["add", "many"])}>Add students</${Button}><${Button} icon="big" cls="tall" onClick=${onBig}>Show the code</${Button}></div>` : html`<p>The teacher of this class has not added anybody yet.</p>`}</section>`,
+  /** The server decides who has a card. Whoever has none yet gets one plain sentence, and nothing to press. */
+  panel: (x) => (cardOf(x) ? html`<${CardPart} key=${x.id} x=${x} />` : html`<section class="plain pic-part" aria-label="Picture card"><h3>Picture card</h3><p>${NO_CARD}</p></section>`)
 });
 
 /** In the private panel. The pictures come only after "Show pictures", and live only here. */
@@ -63,8 +64,11 @@ function CardPart({ x }) {
       const [all, { cards }] = await Promise.all([pictures(), calls().cards(s.room.cid), looksReady(null)]), mine = cards.find((k) => k.id === x.id);
       if (!mine) throw Object.assign(new Error("This student has no card in this class now."), { code: "gone" });
       setSeen({ all, ids: mine.pictures });
-    } catch (e) { setError(sayError(e)); }
+    } catch (e) { setError(plain(e)); }
   };
+  useReturn(async () => {
+    try { const { cards } = await calls().cards(s.room.cid), mine = cards.find((k) => k.id === x.id); if (!mine || JSON.stringify(mine.pictures) !== JSON.stringify(seen.ids)) { setSeen(null); setError("These pictures changed. Show them again."); } } catch { /* no answer: nothing to compare */ }
+  }, !!seen);
   if (!c) return null;
   return html`<section class="plain pic-part" aria-label="Picture card"><h3>Picture card${c.locked && html` <span class="pill stop"><${Icon} n="lock" s="14" />Locked</span>`}</h3>
     <p>${c.wrong_tries ? html`${plural(c.wrong_tries, "wrong try", "wrong tries")} since the card was made, the last one ${when(c.last_wrong_at, tz)}.` : "No wrong tries since the card was made."}

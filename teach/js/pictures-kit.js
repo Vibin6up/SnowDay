@@ -1,10 +1,10 @@
 /* Picture login, the teacher's side: what its screens share. This file and the other pictures-*.js are fetched only for a class
    that uses picture cards, or when "Code and class" is open. A child's pictures are the way into their account: they are never
    kept in S, only inside the one window that shows them, and they go when it closes. */
-import { useEffect, useRef } from "./vendor/hooks.js";
-import { S, api, dropToasts, nameOf, oops, set, showNames, toast } from "./state.js";
+import { useEffect, useRef, useState } from "./vendor/hooks.js";
+import { S, api, dropToasts, nameOf, oops, sayError, set, showNames, toast, useS } from "./state.js";
 import { freshRoom } from "./room.js";
-import { Button, Confirm, Dialog, html, panelLooks, plural } from "./ui.js";
+import { Button, Dialog, html, panelLooks, plural } from "./ui.js";
 
 // ---------- the calls ----------
 export const calls = () => api.more((call) => {
@@ -20,6 +20,24 @@ export const calls = () => api.more((call) => {
     unlockAll: (cid) => call("POST", at(cid, "roster/unlock-all"), {})
   };
 });
+
+/** No answer, or a broken one: the server may have done the work all the same. Then the page looks before it says or sends anything more. */
+export const isLost = (e) => e.status === 0 && e.code === "offline" || e.status >= 500;
+export const NO_CARD = "Picture card not available yet for this student.";
+/** The words for a failure. A student who has only a Google sign-in on the server is not an error of anybody's. */
+export const plain = (e) => (e.code === "not_picture_child" ? NO_CARD : sayError(e));
+/** Which cards are what they were? Compared inside the window that asked, never kept. */
+export const printOf = (cards) => new Map(cards.map((c) => [c.id, JSON.stringify(c.pictures)]));
+/** Somebody comes back to this window: another tab, or a colleague, may have changed something meanwhile. */
+export function useReturn(work, on) {
+  const now = useRef(); now.current = work;
+  useEffect(() => {
+    if (!on) return undefined;
+    const back = () => { if (!document.hidden) now.current(); };
+    addEventListener("focus", back); document.addEventListener("visibilitychange", back);
+    return () => { removeEventListener("focus", back); document.removeEventListener("visibilitychange", back); };
+  }, [on]);
+}
 
 /** S.room.cards: who has a card, who is locked out, and whether the owner allows it at all. Never which pictures.
     `ui` is what the list of students draws with (pictures-class.js). */
@@ -95,20 +113,52 @@ export const warm = () => (Print ? Promise.resolve() : Promise.all([import("./pi
 
 /** One window at a time. win: ["add", "one" or "many"], ["print", ids or null, what to say first], ["renew", student], ["renewAll"] */
 export function Windows({ win, open }) {
-  const next = useRef(null), about = win && win[0];
+  const about = win && win[0];
   useEffect(() => { if (about) dropToasts(); if (about === "renewAll") freshCards(); }, [about]);       // an old message would lie over the buttons; the number of cards is the one of now
   const wait = (about === "add" || about === "print") && !Print;
   useEffect(() => { warm().then(() => wait && set({}), () => { if (wait) { oops(Object.assign(new Error("This part of the page did not load. Check the internet and try again."), { code: "offline", status: 0 })); open(null); } }); }, [wait]);
   if (!win || wait) return null;
-  const [kind, what, said] = win, close = () => { const to = next.current; next.current = null; open(to); }, { cid, info } = S.room, count = S.room.cards ? S.room.cards.students.length : 0;
-  if (S.hide && kind !== "renew") return html`<${Dialog} key="hidden" title="Names are hidden" onClose=${close}><${Covered} /></${Dialog}>`;
+  const [kind, what, said] = win;
+  if (S.hide && kind !== "renew") return html`<${Dialog} key="hidden" title="Names are hidden" onClose=${() => open(null)}><${Covered} /></${Dialog}>`;
   if (kind === "add") return html`<${Add} key=${kind + what} one=${what === "one"} onClose=${() => open(null)} onPrint=${(ids, text) => open(["print", ids, text])} />`;
   if (kind === "print") return html`<${Print} key=${kind} only=${what} said=${said} onClose=${() => open(null)} />`;
-  if (kind === "renew") return html`<${Confirm} key=${kind} title=${`New pictures for ${nameOf(what)}?`} yes="Make new pictures" onClose=${close} onYes=${async () => {
-      await calls().renew(cid, what.id); await freshBoth(); next.current = ["print", [what.id], `${nameOf(what)} has new pictures. Print the new card now, and throw the old one away.`]; }}>
-    <p>The old card stops working now. If ${nameOf(what)} is playing, the game asks them to sign in again.</p><p>Their character and coins stay. You can print the new card next.</p></${Confirm}>`;
-  return html`<${Confirm} key=${kind} title="New pictures for everyone?" yes=${`Make ${plural(count, "new card")}`} danger disabled=${!count} onClose=${close} onYes=${async () => {
-      const { cards } = await calls().renewAll(cid); await freshBoth(); next.current = ["print", null, `${plural(cards.length, "student has", "students have")} new pictures. Print the new cards now, and throw the old ones away.`]; }}>
-    <p>${count === 1 ? "The one card" : `All ${count} cards`} of this class stop working now. Students who are playing with a card are asked to sign in again.</p>
-    <p>Each new card has ${info.pin_length} pictures. Characters and coins stay. You need to print and hand out the new cards.</p></${Confirm}>`;
+  if (kind === "renew" || kind === "renewAll") return html`<${Renew} key=${kind} x=${kind === "renew" ? what : null} onClose=${() => open(null)} onPrint=${(ids, text) => open(["print", ids, text])} />`;
+  return null;
+}
+
+/** New pictures for one student (x), or for everyone. When the answer is lost, the cards themselves tell whether it happened. */
+function Renew({ x, onClose, onPrint }) {
+  const s = useS(), { cid, info, cards } = s.room, count = cards ? cards.students.length : 0, [error, setError] = useState(""), before = useRef(null), n = x && nameOf(x);
+  const done = async (many, lost) => {
+    before.current = null; await freshBoth();
+    onPrint(x ? [x.id] : null, (lost ? "The answer got lost on the way, but the new pictures were made. " : "") + (x ? `${n} has new pictures. Print the new card now, and throw the old one away.` : `${plural(many, "student has", "students have")} new pictures. Print the new cards now, and throw the old ones away.`));
+  };
+  /** @returns true when it did happen */
+  const look = async () => {
+    const now = printOf((await calls().cards(cid)).cards), was = before.current, changed = [...was].filter(([id, p]) => now.has(id) && now.get(id) !== p && (!x || id === x.id)).length;
+    if (!changed) return false;
+    await done(changed, true); return true;
+  };
+  const UNSURE = `Snow Day did not answer. The new pictures may have been made, and then the old ${x ? "card does" : "cards do"} not work any more. Check the internet, then press “Look again”.`;
+  const run = async () => {
+    setError("");
+    try {
+      if (before.current) { if (!await look()) { before.current = null; setError(`Nothing has changed: the old ${x ? "card still works" : "cards still work"}. You can try again.`); } return; }
+      const was = printOf((await calls().cards(cid)).cards);
+      before.current = was;
+      const r = x ? await calls().renew(cid, x.id) : await calls().renewAll(cid);
+      await done(x ? 1 : r.cards.length);
+    } catch (e) {
+      if (!before.current) { setError(plain(e)); return; }                  // nothing was sent yet
+      if (!isLost(e)) { before.current = null; setError(plain(e)); return; }
+      try { if (!await look()) { before.current = null; setError(`Snow Day did not answer, and nothing has changed: the old ${x ? "card still works" : "cards still work"}. You can try again.`); } }
+      catch { setError(UNSURE); }
+    }
+  };
+  const close = () => { if (before.current && error) toast(`The new pictures ${x ? `for ${n} ` : ""}may have been made. Print the ${x ? "card" : "cards"} again before you use ${x ? "it" : "them"}.`, { kind: "bad" }); onClose(); };
+  return html`<${Dialog} title=${x ? `New pictures for ${n}?` : "New pictures for everyone?"} onClose=${close} foot=${html`<${Button} onClick=${close}>Cancel</${Button}><${Button} kind=${x ? "main" : "danger"} disabled=${!x && !count} onClick=${run}>${error === UNSURE ? "Look again" : x ? "Make new pictures" : `Make ${plural(count, "new card")}`}</${Button}>`}>
+    ${x ? html`<p>The old card stops working now. If ${n} is playing, the game asks them to sign in again.</p><p>Their character and coins stay. You can print the new card next.</p>`
+      : html`<p>${count === 1 ? "The one card" : `All ${count} cards`} of this class stop working now. Students who are playing with a card are asked to sign in again.</p>
+        <p>Each new card has ${info.pin_length} pictures. Characters and coins stay. You need to print and hand out the new cards.</p>`}
+    ${error && html`<p class="error" role="alert">${error}</p>`}</${Dialog}>`;
 }
