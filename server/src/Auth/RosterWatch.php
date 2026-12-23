@@ -21,7 +21,7 @@ final class RosterWatch
             FROM enrollments e JOIN roster_credentials r ON r.user_id = e.user_id JOIN users u ON u.id = e.user_id
             LEFT JOIN audit_log a ON a.target_type = 'user' AND a.target_id = r.user_id AND a.action = 'roster.wrong_pictures'
                 AND a.id > COALESCE((SELECT MAX(z.id) FROM audit_log z WHERE z.target_type = 'user' AND z.target_id = r.user_id AND z.action = 'roster.reset'), 0)
-            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.auth_type = 'roster'
+            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student'
             GROUP BY r.user_id, u.public_id, r.failed_count, u.display_name, u.id ORDER BY u.display_name, u.id", [gmdate('Y-m-d H:i:s', time() - 7 * 86400), $classId]) as $r) {
             $out[(int) $r['user_id']] = ['public_id' => $r['public_id'], 'locked' => (int) $r['failed_count'] >= Roster::TRIES, 'wrong_tries' => (int) $r['wrong'],
                 'last_wrong_at' => $r['last_at'], 'attention' => (int) $r['lately'] >= self::MANY];
@@ -34,7 +34,7 @@ final class RosterWatch
     {
         $out = [];
         foreach ($app->db->all("SELECT r.user_id, r.pin_pictures FROM enrollments e JOIN roster_credentials r ON r.user_id = e.user_id JOIN users u ON u.id = e.user_id
-            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.auth_type = 'roster'", [$classId]) as $r) {
+            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student'", [$classId]) as $r) {
             $set = Pictures::open($r['pin_pictures'], (int) $r['user_id'], $app->config);
             if ($set !== null) {
                 $out[count($set)] = ($out[count($set)] ?? 0) + 1;
@@ -49,7 +49,8 @@ final class RosterWatch
         $all = self::children($app->db, $classId);
         $length = Roster::length($app->db, $classId);
         return ['pin_length' => $length, 'pictures_other_length' => array_sum(array_diff_key(self::lengths($app, $classId), [$length => 0])),
-            'pictures_locked' => count(array_filter($all, fn (array $c): bool => $c['locked'])), 'pictures_attention' => count(array_filter($all, fn (array $c): bool => $c['attention'])) + (int) self::wasFlooded($app->db, $classId)];
+            'pictures_locked' => count(array_filter($all, fn (array $c): bool => $c['locked'])), 'pictures_attention' => count(array_filter($all, fn (array $c): bool => $c['attention'])) + (int) self::wasFlooded($app->db, $classId),
+            'google_waiting' => GoogleLinkTeacher::waiting($app->db, $classId)];
     }
 
     /** Did a machine ask for this class without end, within a day? Counts as one more thing to look at. */

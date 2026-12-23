@@ -371,10 +371,16 @@ $db->exec("INSERT INTO inventory (user_id, item_id, source, acquired_at) SELECT 
 $db->exec("INSERT INTO achievements_unlocked (user_id, ach_id, unlocked_at) VALUES ($student, 'first_coin', '$now')");
 $db->exec("INSERT INTO game_stats (user_id, game_id, plays) VALUES ($student, 'sled', 3)");
 $db->exec("INSERT INTO teacher_alerts (class_id, user_id, type, created_at) VALUES ($class, $student, 'remediation', '$now')");
+// P-09 (migration 0002): what the sync keeps beside the events themselves.
+$db->exec("INSERT INTO sync_events (user_id, eid, result, received_at) SELECT user_id, eid, 'ok', '$now' FROM answer_events WHERE user_id = $student");
+$db->exec("INSERT INTO sync_flags (user_id, eid, kind, reasons, enforced, amount, occurred_at, received_at) VALUES ($student, UNHEX(REPEAT('ab', 16)), 'coins', 'over_event_max', 0, 500, '$now', '$now')");
+$db->exec("INSERT INTO once_claims (user_id, claim_key, local_day, forever, eid, claimed_at) VALUES ($student, 'c:*:ach:first_coin', '$today', 1, UNHEX(REPEAT('ab', 16)), '$now')");
+$db->exec("INSERT INTO sync_days (user_id, day, events, bytes, coins) VALUES ($student, '$today', 12, 900, 30)");
 $db->exec("INSERT INTO level_suggestions (class_id, user_id, subject, direction, from_grade, to_grade, evidence, created_at) VALUES ($class, $student, 'math', 'up', 3, 4, '{}', '$now')");
 $db->exec("INSERT INTO student_skill_rules (class_id, user_id, skill_key, rule, updated_by, updated_at) VALUES ($class, $student, $skill, 'focus', $teacher, '$now')");
 $db->exec("INSERT INTO class_skill_rules (class_id, skill_key, rule, updated_by, updated_at) VALUES ($class, $skill, 'focus', $teacher, '$now')");
 $db->exec("INSERT INTO class_pictures (class_id, pin_length, updated_at) VALUES ($class, 4, '$now')");
+$db->exec("INSERT INTO google_links (user_id, public_id, state, started, google_account, asked_at, expires_at, approved_by, approved_at) VALUES ($student, 'linktest0001', 'linked', 'child', 'student', '$now', '$now', $teacher, '$now')");
 $db->exec("INSERT INTO student_settings (class_id, user_id, q_grade_ela, updated_by, updated_at) VALUES ($class, $student, 2, $teacher, '$now')");
 $db->exec("INSERT INTO gifts (id, class_id, from_user_id, target, amount, reason_code, recipients, created_at) VALUES (900001, $class, $teacher, 'class', 10, 'kindness', 25, '$now')");
 $db->exec("INSERT INTO gift_recipients (gift_id, user_id, week_start, amount) SELECT 900001, user_id, '2027-01-10', 10 FROM enrollments WHERE class_id = $class");

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Classes;
 
+use SnowDay\Auth\GoogleLink;
 use SnowDay\Core\Db;
 
 /** Who is in which class. Every method runs inside Work::run() with the class and the child locked. */
@@ -106,6 +107,9 @@ final class Enrollments
         $db->run('UPDATE enrollments SET status = ?, ended_at = ?, ended_by = ?, end_reason = ? WHERE class_id = ? AND user_id = ?',
             [$status, $now, $by, $reason, $classId, $userId]);
         self::freezeGrades($db, $classId, $userId);
+        if ($reason !== 'moved') {
+            GoogleLink::close($db, $userId, $classId);          // after a move the new class's teacher can answer it
+        }
         $db->run('UPDATE teacher_alerts SET resolved_at = ? WHERE class_id = ? AND user_id = ? AND resolved_at IS NULL', [$now, $classId, $userId]);
     }
 
