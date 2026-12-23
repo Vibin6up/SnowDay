@@ -10,6 +10,7 @@ Usage:  export SNOWDAY_DEV_NAME=<a name of your own>
 Between the browser and the server stands a small relay (Relay), so that a test can lose a request, lose an answer, hold one
 back or cut the line. It changes nothing in what passes. After every part the server's wallet, items and ledger must be what the game shows.
 It makes its own children (seed-f19-...) and removes them. Exit 1 when a check fails."""
+import requests
 import atexit, http.client, http.server, json, os, re, subprocess, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import playbot, shot
@@ -66,7 +67,8 @@ SITE = f"http://localhost:{R.server_address[1]}"
 
 # ---------- the children ----------
 MINE = "(SELECT id FROM users WHERE google_sub LIKE 'seed-f19-%')"
-def clean(): sql("DELETE FROM users WHERE google_sub LIKE 'seed-f19-%'; DELETE FROM rate_limits;")
+def clean(): sql("".join(f"DELETE FROM {t} WHERE user_id IN {MINE};" for t in ("answer_events", "daily_student_stats", "daily_skill_stats", "daily_game_stats", "game_sessions"))
+    + f"DELETE FROM enrollments WHERE user_id IN {MINE}; DELETE FROM classes WHERE owner_user_id IN {MINE}; DELETE FROM users WHERE google_sub LIKE 'seed-f19-%'; DELETE FROM rate_limits;")
 def child(who, name): sql(f"""INSERT INTO users (public_id, google_sub, role, role_source, approval, email_domain, display_name, self_grade, created_at)
     VALUES (LEFT(MD5('f19{who}'), 12), 'seed-f19-{who}', 'student', 'domain', 'none', 'school.example', '{name}', 3, UTC_TIMESTAMP())""")
 def server(who):
@@ -218,7 +220,37 @@ def alone():
         p.start += "Object.defineProperty(window,'indexedDB',{get(){return undefined}});"; p.arm(); p.go(); p.sign_in("nodb"); p.play(); p.ev("SD.save.addCoins(12);0"); same(p, "nodb", "it works", 12)
         R.mode = "down"; p.ev("SD.save.addCoins(5);SD.save.flush();0"); p.crash(); p.go(); ok(p.me()["coins"] == 17, "kept over a crash without a network"); p.play(); p.ev("SD.Account.signOut().then(()=>0)"); R.mode = ""; p.go(); p.sign_in("nodb"); p.play(); same(p, "nodb", "sealed at the sign-out, sent at the next sign-in", 17)
 
-PARTS = {"play": play, "offline": offline, "crash": crash, "devices": devices, "swap": swap, "nodb": alone}
+def room():
+    print("\n== a class: levels, voice and skills of the teacher; what was picked; the history follows the child ==")
+    child("kid", "Lark H."); sql("""INSERT INTO users (public_id, google_sub, role, role_source, approval, email, email_domain, display_name, created_at)
+        VALUES (LEFT(MD5('f19teach'), 12), 'seed-f19-teach', 'teacher', 'question', 'approved', 'f19@school.example', 'school.example', 'Robin T.', UTC_TIMESTAMP())""")
+    s = requests.Session(); csrf = [""]
+    def t(method, path, body):
+        r = s.request(method, SITE + "/api/v1" + path, json=body, headers={"Origin": SITE, "X-SD-CSRF": csrf[0]}, timeout=30)
+        if r.status_code >= 400: raise RuntimeError(f"{method} {path}: {r.status_code} {r.text[:300]}")
+        return r.json() if r.text else None
+    csrf[0] = t("POST", "/auth/test", {"google_id": "seed-f19-teach"})["me"]["csrf"]; c = t("POST", "/teacher/classes", {"name": "Fir Room", "grade": 3, "domain_lock": "any"}); at = f"/teacher/classes/{c['id']}/settings"
+    t("PATCH", at, {"set": {"q_grade_ela": 0, "questionVoice": "tap", "firstRunTutorial": False}, "skills": {"m3_area": "off"}})
+    level = "[SD.Q.level('math'),SD.Q.level('ela'),SD.save.settings.questionVoice,SD.Q.isOn({id:'m3_area'}),SD.Q.isOn({id:'m3_mult'}),SD.Account.config.settings.firstRunTutorial]"
+    with Page() as p:
+        p.go(); p.sign_in("kid"); p.ev(f"SD.Account.join({json.dumps(c['code'])}).then(()=>0)"); p.play()
+        ok(p.ev(level) == [3, "K", "tap", False, True, False], "the class's levels, voice, skills and the tour's switch are in the game", p.ev(level))
+        # a question on the real card: first wrong, then right
+        p.ev("window.__q=SD.Q.fromSkill('m3_mult',3);window.__r=null;SD.Q.round({count:1,retry:true,question:__q}).then(r=>{window.__r=r});0")
+        for right in ("!a.correct", "a.correct"):
+            p.need(f"(a=>a&&a.el&&!a.el.disabled&&getComputedStyle(a.el).pointerEvents!=='none')(__q.answers.find(a=>{right}))", 20, "the answers"); time.sleep(1.2); p.ev(f"__q.answers.find(a=>{right}).el.click();0")
+        p.need("window.__r", 20, "the end of the question"); want = p.ev("[__q.picked,__q.picked2].map(a=>a.text||a.say)")
+        for _ in range(3): p.ev("SD.save.recordAnswer('m3_mult',true,700);0")
+        p.ev("SD.save.player.pendingRemediation={skillId:'m3_perimeter',grade:3};SD.save.player.skillStreaks.m3_mult=2;SD.save.practice(x=>{x.n=5;x.at[12]=[1,2,2,9]});SD.save.persist();0"); p.sync()
+        got = sql(f"SELECT picked, second_picked, correct_first, final_correct, attempts FROM answer_events WHERE user_id IN {MINE} ORDER BY id LIMIT 1").split("\n")[-1].split("\t"); ok(got == want + ["0", "1", "2"], "the server has the first and the second pick", (got, want))
+        hist = "(p=>JSON.stringify([p.stats.skills,p.skillStreaks.m3_mult,p.pendingRemediation&&p.pendingRemediation.skillId,p.practice,SD.save.skillAccuracy('m3_mult',p).total]))(SD.save.players[0])"; one = p.ev(hist)
+        ok(not re.search(r'"K"|ela:K|q_grade|"level"', p.disk() + "".join(R.bodies)) and not re.search(r"[me][0-5]_[a-z]", "".join(R.bodies)), "no level in words on this computer, and no skill or level in what was sent")
+        t("PATCH", at, {"set": {"q_grade_ela": 2, "questionVoice": "auto"}}); p.sync(); ok(p.ev(level)[1:3] == [2, "auto"], "the teacher changes it: there with the next sync", p.ev(level))
+        p.ev("void SD.Account.signOut()"); time.sleep(1); p.need("window.SD&&SD.App&&SD.App.mode==='title'&&SD.Account&&SD.Account.state==='out'", 40, "the title"); ok("m3_mult" not in p.disk(), "signed out: no history is left here")
+        p.go(); p.sign_in("kid"); ok(json.loads(p.ev(hist)) == json.loads(one), "signed in again: the history, the waiting refresher and the sound practice are back", (p.ev(hist), one))
+    with Page() as q: q.go(); q.sign_in("kid"); ok(json.loads(q.ev(hist)) == json.loads(one), "and on another computer", (q.ev(hist), one))
+
+PARTS = {"play": play, "class": room, "offline": offline, "crash": crash, "devices": devices, "swap": swap, "nodb": alone}
 def main():
     want = sys.argv[1:] or list(PARTS)
     if any(w not in PARTS for w in want): sys.exit(__doc__)

@@ -255,6 +255,20 @@ foreach (['a sentence', ['at' => 'x'], ['n' => 3, 'at' => ['4' => 'text', '9' =>
     $sec2(['progress' => ['rev' => 2 + $i, 'value' => ['practice' => $odd, 'steps' => $i]]]);
     ok(!isset($kept()['practice']) && $kept()['steps'] === $i, 'a practice record that is none is left out, the rest is saved');
 }
+// How the child does in each skill: codes and numbers, only for skills there are, never bigger than its limits.
+$codeOf = fn (string $id): string => hash('fnv1a32', "$id:*");
+$history = ['at' => [$codeOf('m3_mult') => [31, 40, 8, 10, 2], $codeOf('e0_first') => [1, 1, 1, 1, 0]], 'next' => skill_token('m3_area', 3)];
+$rev = (int) $s->row('SELECT progress_rev FROM player_profiles WHERE user_id = ?', [$id('olga')])['progress_rev'];
+same(['progress' => ['r' => 'ok', 'rev' => $rev + 1]], $sec2(['progress' => ['rev' => $rev, 'value' => ['history' => $history]]]), 'the history of the skills is saved, nothing cleaned');
+same($sorted($history), $sorted($kept()['history']), 'as it was');
+$every = array_fill_keys(array_map($codeOf, array_keys(SnowDay\Settings\SkillList::all())), [5e9, -4, 'x', 1.5, 200000]);
+$r = $sec2(['progress' => ['rev' => $rev + 1, 'value' => ['history' => ['at' => $every + array_fill_keys(array_map(fn ($i) => sprintf('%08x', $i), range(1, 150)), [1, 1, 1, 1, 1]), 'next' => 'deadbeef', 'note' => 'my name']]]])['progress'];
+same(['ok', true], [$r['r'], $r['cleaned'] > 150], 'made-up codes, numbers and fields are cleaned away');
+same([count($every), [99999, 0, 0, 1, 99999], ['at'], true], [count(($h = $kept()['history'])['at']), $h['at'][$codeOf('m3_mult')], array_keys($h), strlen(json_encode($h)) < 5000], 'one entry for each skill there is, each number within its limit');
+foreach (['m3_mult', ['at' => ['m3_mult' => [1, 1, 1, 1, 1]]], ['at' => [$codeOf('m3_mult') => [1, 2]]]] as $i => $odd) {
+    $r = $sec2(['progress' => ['rev' => $rev + 2, 'value' => ['steps' => $i, 'history' => $odd]]])['progress'];
+    ok(($r['r'] === 'refused' && $r['code'] === 'bad_section') || !str_contains(json_encode($kept()), 'm3_mult'), 'a skill id never gets in');
+}
 
 // Two devices save the same section at the same moment: one wins, the other is told.
 $body = fn (string $hair) => ['account' => $d->account, 'client_time' => Clock::ms(), 'events' => [], 'sections' => ['look' => ['rev' => 2, 'value' => ['hair' => $hair]]]];

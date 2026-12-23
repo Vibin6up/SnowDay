@@ -25,6 +25,17 @@
      S.x                   what save.js calls: norm(player) reads this file's part of a player, before(player) runs in front of
                            each write, note(type, d) adds an event to the player, undo(event) takes it back.
      SD.Sync.on, .state, .giftSeen   for the screens, below.
+   HOW save.js READS AND WRITES A SAVE (guests' and accounts' alike)
+     The whole save is one string, and several tabs can have it open. Every write that changes something is numbered per
+     tab (1, 2, 3 ...), and its change is kept as a small difference (`known`). A stored text says which changes it holds:
+       w = {f: format, by, g, cut, seen: {tab: [number of its newest change in here, g of that change]}},  d = the newest changes
+     A change is added to a text if, and only if, its number is higher than the one in `seen`. So none can be counted twice
+     or lost, whatever order the texts arrive in. When two tabs write in the same instant one text is gone, but the storage
+     event still brings its `d`, so every open tab can add the missing change again, even if the tab that made it is closed.
+     g counts writes over all tabs (each write is one higher than any its tab has seen). It says which of two choices is
+     newer and which tabs have been silent longest; only the newest MAX_SEEN tabs stay in `seen`, and `cut` is the highest g
+     dropped that way: a change up to there, from a tab not in `seen`, counts as added. The clock decides nothing here:
+     Chromebook clocks jump.
    The format of what is sent, and what to do with each code, is server/INTERFACE.md, "Sync". */
 (function (SD) {
   "use strict";

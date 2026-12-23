@@ -718,7 +718,7 @@ POST /api/v1/sync
 Whole batch (the usual error shape, nothing stored):
 | Code | Status | The device |
 |---|---|---|
-| `wrong_account` | 409 | **Hold, under its own account: never sends this queue under this sign-in.** Keeps it for the account that made it, 14 days at most, and tells nobody |
+| `wrong_account` | 409 | **Hold, under its own account: never sends this queue under this sign-in.** Keeps it for the account that made it and tells nobody. After 14 days answers, plays, heartbeats and choices go; coins, purchases and finds (numbers under a random id) stay until they are sent |
 | `too_many_events` | 413 | **Retry in pieces**: `fields.max_events` says how many fit |
 | `too_many_sections` | 413 | **Retry without the extra names**: `fields.max_sections` says how many names fit (there are five) |
 | `too_large` | 413 | **Retry in halves** |
@@ -787,10 +787,13 @@ inside. Coins and items are never in a section.
 - **A section holds the game's own ids, numbers and switches, and nothing a child typed** (D60, D73). A text, and the name of a field, is stored only when it is one of: a word of `server/words.json` (every id word of the game's scripts: `ponytail`,
   `mini_pine`, `hairStyle`, `porchLeft`; made by `python3 tools/export_words.py`), an id of `server/catalog.json` or a key of `server/once.json`, a colour (`#f2c9a0`), a number or a date as text, or empty. **Any other text is stored as `other`,
   and a field with any other name is left out.** The save is still `ok`, and `cleaned` in its answer says how many texts and fields that were: `{"r": "ok", "rev": 5, "cleaned": 2}`. The device keeps its own copy as it is; another device gets
-  the cleaned one, and the game's own "is this a known id" checks turn `other` into the default. So: a pet's name the child typed, the name of a system voice, a sentence hidden in dots (`you.are.silly`) do not travel. `practice` is the one field with a shape of its own, below. A new look, item or save
+  the cleaned one, and the game's own "is this a known id" checks turn `other` into the default. So: a pet's name the child typed, the name of a system voice, a sentence hidden in dots (`you.are.silly`) do not travel. `practice` and `history` are the fields with a shape of their own, below. A new look, item or save
   field in the game needs `export_words.py` run in the same commit; `server/tests/sync/` fails until then.
 - **`progress.practice`** is `player.practice`, what a child still has to practise at the K questions (D106): `{"n": 41, "at": {"12": [3, 1, 2, 44]}}`, numbers only. `at` has spots 0 to 51, each `[right, wrong, need, due]`, at most 9999, 9999, 9
-  and 1000000000. Bigger numbers are cut to that, and any other spot, field or shape is left out (counted in `cleaned`), so it stays under 1,700 bytes. **`progress.townSeen`** is `player.townSeen`, with the first-time tour in `tour: {v, step, done}`.
+  and 1000000000. Bigger numbers are cut to that, and any other spot, field or shape is left out (counted in `cleaned`), so it stays under 1,700 bytes. **`progress.history`** is how the child does in each skill, so that a sign-out or another
+  computer loses nothing: `{"at": {"<code>": [right, answers, right in the last two weeks, answers in the last two weeks, misses in a row]}, "next": "<t>"}`. A code is `token(skill id, "*")` with the function of "Settings"; `next`, when there, is the `t` of the
+  refresher lesson that waits. Only codes of skills this server has, five numbers of at most 99999 each: anything else is left out and counted in `cleaned`; about 4,000 bytes at most. The counts of two devices add up: a device takes a `take` or `conflict` as
+  "what the server has above what we had in common last", and sends the sum. **`progress.mathScaffold`** is `player.mathScaffold` (when the helper charts open by themselves): numbers and switches. **`progress.townSeen`** is `player.townSeen`, with the first-time tour in `tour: {v, step, done}`.
 - A request names 8 sections at most (`413 too_many_sections`). A name that is none of the five is never said back: all of them together get one answer, `"other": {"r": "refused", "code": "unknown_section", "n": 3}`.
 
 ### The promise: every event counts once
@@ -819,7 +822,8 @@ A Chromebook's clock may be days ahead or a year behind, and no child can mend i
   question to the child, and then goes as new events made at that moment.
 - Signing out does not delete a queue. Another child signing in sees and sends nothing of it. The server checks again: `wrong_account`.
 - On sign-in on a device with no save of that account: `GET /me/save`, start from it, then sync. With a save of the same account: sync; take `wallet`, `inventory` and every `take` and `conflict`.
-- Cap the queue at 2000 events; beyond that drop the oldest `session` events first, then nothing: stop queueing answers and keep coins.
+- Cap the queue at 6000 events (about two busy weeks without a network); beyond that drop the oldest `session` events first, then nothing: stop queueing answers and keep coins, purchases, finds and plays. The server takes 2000 a school day from one
+  account (`daily_limit`, "Limits"), so a full queue is in after three days, coins first. A browser without IndexedDB keeps 2000.
 
 ### Coins (shadow mode for the pilot)
 Every change of coins is a ledger row, and the balance is their sum. During the pilot (`wallet_authority` is `device` or `shadow`) the game shows its own number and the server keeps the ledger from the same events; a **new** device loads the server's
