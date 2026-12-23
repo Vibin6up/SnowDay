@@ -1116,7 +1116,7 @@ If you say nothing, the plan uses the default.
 12. May pilot children keep their coins and items when the game opens more widely? **Default: yes.**
 
 ### Look and play
-13. Headphones on an afro: band partly sunk into the hair, or fully on top? **Default: partly sunk.**
+13. **Settled (D83):** headphones go in front of the poofs; the poofs move back slightly in the models if needed.
 14. Offer three body builds, shown as pictures without words? **Default: yes.**
 15. Change pet "boy / girl" collars to a color choice? **Default: yes.**
 16. **Settled (decided 12-22):** the grade chip is removed from the student's screen. A student who joins with a class code takes the class's appearance grade, and the teacher can change it per student afterwards for multi-grade classes. No grade, level or subject label is shown to students anywhere.
@@ -1206,4 +1206,7 @@ If you say nothing, the plan uses the default.
 ### Pets ride along (new) (you asked) (decided)
 - On the snowmobile and other fast rides, and on the flying reindeer, your pet rides behind you or on your shoulders; a bird pet flies alongside.
 - The seat and shoulder positions are built into the pet and ride models when they are remade.
+- **Three town layouts, one per neighborhood (D74).** Star Wreath, then Sleeping Snowman, then Lantern Street, repeating;
+  same buildings, secrets and signposts in each, different positions. Teachers can pick the layout for each
+  neighborhood or make them all the same. Design only until the owner directs the town work.
 

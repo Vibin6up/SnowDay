@@ -54,6 +54,7 @@ final class ClassData
             foreach ($out as $userId) {
                 // ended_by must be an account: the class's owner. The log says that it was the system or the site's owner.
                 Enrollments::end($db, $id, $userId, 'left', 'class_archived', (int) $class['owner_user_id'], $at);
+                $db->run('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL', [$at, $userId]);      // as the web call does
             }
             $db->run("UPDATE classes SET status = 'archived', join_code = NULL, archived_at = ?, purge_after = ?, updated_at = ? WHERE id = ?",
                 [$at, self::day($class['tz'], $now, self::RESTORE_DAYS), $at, $id]);

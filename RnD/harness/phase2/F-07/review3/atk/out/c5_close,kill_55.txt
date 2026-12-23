@@ -1,0 +1,18 @@
+{"seed":55,"lag":0,"sum":452,"disk":447,"lost":5,"K":5,"explained":true,"kills":[{"i":126,"tab":10,"unwritten":5,"hidden":true,"frozen":false}],"replays":0}
+{"seed":57,"lag":0,"sum":429,"disk":425,"lost":4,"K":4,"explained":true,"kills":[{"i":253,"tab":15,"unwritten":4,"hidden":false,"frozen":false}],"replays":0}
+{"seed":57,"lag":0.1,"sum":413,"disk":408,"lost":5,"K":5,"explained":true,"kills":[{"i":34,"tab":4,"unwritten":1,"hidden":false,"frozen":false},{"i":214,"tab":9,"unwritten":4,"hidden":true,"frozen":false}],"replays":0}
+{"seed":58,"lag":0,"sum":416,"disk":414,"lost":2,"K":2,"explained":true,"kills":[{"i":207,"tab":4,"unwritten":2,"hidden":false,"frozen":false}],"replays":0}
+{"seed":59,"lag":0.5,"sum":409,"disk":397,"lost":12,"K":12,"explained":true,"kills":[{"i":28,"tab":2,"unwritten":3,"hidden":false,"frozen":false},{"i":59,"tab":5,"unwritten":9,"hidden":true,"frozen":false}],"replays":0}
+{"seed":60,"lag":0.5,"sum":416,"disk":413,"lost":3,"K":3,"explained":true,"kills":[{"i":265,"tab":25,"unwritten":3,"hidden":false,"frozen":false}],"replays":0}
+{"seed":61,"lag":0,"sum":420,"disk":414,"lost":6,"K":6,"explained":true,"kills":[{"i":118,"tab":1,"unwritten":6,"hidden":false,"frozen":false}],"replays":0}
+{"seed":61,"lag":0.1,"sum":412,"disk":401,"lost":11,"K":11,"explained":true,"kills":[{"i":28,"tab":2,"unwritten":11,"hidden":true,"frozen":false}],"replays":0}
+{"seed":61,"lag":0.5,"sum":410,"disk":406,"lost":4,"K":4,"explained":true,"kills":[{"i":200,"tab":4,"unwritten":4,"hidden":true,"frozen":false}],"replays":0}
+{"seed":62,"lag":0,"sum":434,"disk":430,"lost":4,"K":4,"explained":true,"kills":[{"i":263,"tab":9,"unwritten":4,"hidden":true,"frozen":false}],"replays":0}
+{"seed":62,"lag":0.5,"sum":431,"disk":426,"lost":5,"K":5,"explained":true,"kills":[{"i":142,"tab":0,"unwritten":5,"hidden":true,"frozen":false}],"replays":0}
+{"seed":63,"lag":0.1,"sum":399,"disk":391,"lost":8,"K":8,"explained":true,"kills":[{"i":19,"tab":1,"unwritten":8,"hidden":true,"frozen":false}],"replays":0}
+{"seed":63,"lag":0.5,"sum":442,"disk":433,"lost":9,"K":9,"explained":true,"kills":[{"i":19,"tab":1,"unwritten":8,"hidden":true,"frozen":false},{"i":125,"tab":10,"unwritten":1,"hidden":true,"frozen":false}],"replays":0}
+{"seed":65,"lag":0,"sum":441,"disk":438,"lost":3,"K":3,"explained":true,"kills":[{"i":94,"tab":2,"unwritten":3,"hidden":true,"frozen":false}],"replays":0}
+{"seed":65,"lag":0.5,"sum":411,"disk":400,"lost":11,"K":11,"explained":true,"kills":[{"i":27,"tab":0,"unwritten":5,"hidden":false,"frozen":false},{"i":56,"tab":4,"unwritten":3,"hidden":true,"frozen":false},{"i":83,"tab":3,"unwritten":3,"hidden":false,"frozen":false}],"replays":0}
+{"seed":67,"lag":0.1,"sum":405,"disk":401,"lost":4,"K":4,"explained":true,"kills":[{"i":110,"tab":4,"unwritten":4,"hidden":false,"frozen":false}],"replays":0}
+{"seed":68,"lag":0.1,"sum":470,"disk":467,"lost":3,"K":3,"explained":true,"kills":[{"i":110,"tab":7,"unwritten":3,"hidden":true,"frozen":false}],"replays":0}
+close+kill               runs 42 minted in 0 end>sum 0 end<sum 17 []

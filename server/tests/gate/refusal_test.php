@@ -328,7 +328,7 @@ foreach ($routes as $name => $route) {
         if ($row['for'] === 'everybody') {
             continue;
         }
-        $strip = fn (string $text): string => (string) preg_replace('/"(server_time|(idle_)?expires_at|created_at|archived_at|csrf|code|id)":("[^"]*"|\d+)/', '', $text);
+        $strip = fn (string $text): string => (string) preg_replace('/"(server_time|(idle_)?expires_at|created_at|archived_at|csrf|code|id|pictures)":("[^"]*"|\d+|\[[^\]]*\])/', '', $text);      // new or random each time
         $once = function (array $extra) use ($changes, $ready, $w, $route, $path, $caller, $bodyFor, $strip): array {
             $changes && $ready();
             [$body, $more] = $bodyFor($caller);

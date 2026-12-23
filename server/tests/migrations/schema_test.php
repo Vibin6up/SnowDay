@@ -374,6 +374,7 @@ $db->exec("INSERT INTO teacher_alerts (class_id, user_id, type, created_at) VALU
 $db->exec("INSERT INTO level_suggestions (class_id, user_id, subject, direction, from_grade, to_grade, evidence, created_at) VALUES ($class, $student, 'math', 'up', 3, 4, '{}', '$now')");
 $db->exec("INSERT INTO student_skill_rules (class_id, user_id, skill_key, rule, updated_by, updated_at) VALUES ($class, $student, $skill, 'focus', $teacher, '$now')");
 $db->exec("INSERT INTO class_skill_rules (class_id, skill_key, rule, updated_by, updated_at) VALUES ($class, $skill, 'focus', $teacher, '$now')");
+$db->exec("INSERT INTO class_pictures (class_id, pin_length, updated_at) VALUES ($class, 4, '$now')");
 $db->exec("INSERT INTO student_settings (class_id, user_id, q_grade_ela, updated_by, updated_at) VALUES ($class, $student, 2, $teacher, '$now')");
 $db->exec("INSERT INTO gifts (id, class_id, from_user_id, target, amount, reason_code, recipients, created_at) VALUES (900001, $class, $teacher, 'class', 10, 'kindness', 25, '$now')");
 $db->exec("INSERT INTO gift_recipients (gift_id, user_id, week_start, amount) SELECT 900001, user_id, '2027-01-10', 10 FROM enrollments WHERE class_id = $class");

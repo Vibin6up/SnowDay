@@ -65,6 +65,7 @@ return [
     'class_staff' => $none('the grown-ups of a class'),
     'class_invites' => $none('invitations for grown-ups'),
     'class_settings' => $none('settings of a whole class'),
+    'class_pictures' => $none('how many pictures a class\'s cards have'),
     'class_skill_rules' => $none('skill rules of a whole class'),
     'gifts' => $none('how much was given to a class or to how many children; who got it is in gift_recipients'),
     'domain_rules' => $none('school domains'),
