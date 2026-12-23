@@ -72,7 +72,7 @@ def rule(g, right, tried, pickups, slope="bunny", total=None, secs=1e9, audio=Fa
         bonus *= min(1, tried / total) * care
     got = min(pickup_coins(g, pickups), T["pickupCap"], right + second)
     end = half_up(bonus * time * work) + half_up(got * time)
-    daily = half_up(T["daily"]["jingle"]["pay"] * care) if tune and work == 1 and tried else 0
+    daily = half_up(T["daily"]["jingle"]["pay"] * care) if tune and "daily" in T and work == 1 and tried else 0
     return RATES["first"] * right + RATES["retry"] * second + end + daily, end < half_up(bonus) + got
 
 def stars_of(right, total, grade):
@@ -107,10 +107,11 @@ class Handler(shot.Handler):
 BOT = r"""(function(){
  const $=(i)=>document.getElementById(i),HK={sled:'SD_SLED_TEST',delivery:'SD_DELIVERY_TEST',skating:'SD_SKATE_TEST',snowball:'SD_SNOW_TEST',cocoa:'SD_COCOA_TEST',bakery:'SD_BAKERY_TEST',studio:'SD_STUDIO_TEST',fishing:'SD_FISH_TEST',snowman:'SD_SNOWMAN_TEST'};
  let o=null,g='',rec=0,ok=0,ctx=null,q=null,qAt=0,tapped=0,s={},res=null,counts={},fed=false,confirmText='',endT=0;
- let log=[],paid=[],lies=[],allT=0;const now=()=>__vt(),want=()=>o.luck?!!s.want:o.seq[rec%o.seq.length]===1;let fastWrong=[],locks=0,kids=0;const haste={};
+ let log=[],paid=[],lies=[],allT=0;const now=()=>__vt(),want=()=>o.luck?!!s.want:o.seq[rec%o.seq.length]===1;let fastWrong=[],locks=0,kids=0;const haste={},RUSH=()=>(SD.Games.REWARDS||{}).rush||{of:6,some:9};      // an older version (--before) has no table
+ 
  window.__setup=function(){
   const n=SD.Q.next;SD.Q.next=function(){const x=n.apply(this,arguments);q=x;qAt=now();if(SD.Q.rushWait&&SD.Q.rushWait())s.lockAt=x;return x};
-  const r=SD.Q.record;SD.Q.record=function(x,right){rec++;if(right)ok++;s.lastOk=!!right;fastWrong=fastWrong.concat(!right&&!s.slow).slice(-SD.Games.REWARDS.rush.of);const w=SD.save.player.coins,i=log.push([+!!right,0])-1,L=log;setTimeout(()=>{if(L===log)log[i][1]=SD.save.player.coins-w},60);return r.apply(this,arguments)};
+  const r=SD.Q.record;SD.Q.record=function(x,right){rec++;if(right)ok++;s.lastOk=!!right;fastWrong=fastWrong.concat(!right&&!s.slow).slice(-RUSH().of);const w=SD.save.player.coins,i=log.push([+!!right,0])-1,L=log;setTimeout(()=>{if(L===log)log[i][1]=SD.save.player.coins-w},60);return r.apply(this,arguments)};
   const sr=SD.UI.showResults;SD.UI.showResults=function(x){res={coins:x.coins,stars:x.stars,max:x.maxStars,lines:x.lines};endT=now();return sr.apply(this,arguments)};
   SD.Games.list().forEach(d=>{const e=d.enter;d.enter=function(c){ctx=c;
    if(o&&o.rushed){const R=c.Q.record;c.Q.record=(x,f,m)=>R(x,f,m,{rushed:true})}if(o&&o.retry){const A=c.ask;c.ask=(x)=>A(Object.assign({},x,{retry:true}))}
@@ -124,7 +125,7 @@ BOT = r"""(function(){
  function count(){const h=window[HK[g]],t=h&&h.state||{};
   if(g==='sled')counts={flake:t.flakes};if(g==='delivery')counts={parcel:t.parcels};if(g==='skating')counts={star:t.stars};
   if(g==='snowball')counts={hit:t.hits,decoy:t.targetsHit};if(g==='cocoa')counts={vip:t.vipServed,perfect:+(t.right===8)};
-  if(g==='bakery')counts={cookie:t.boxedCount};if(g==='studio')counts={work:Math.round((t.work||0)*SD.Games.REWARDS.games.studio.work)};if(g==='snowman'&&h&&h.phase==='decorate'&&document.querySelector('.sm-picks .n'))counts=h.got();
+  if(g==='bakery')counts={cookie:t.boxedCount};if(g==='studio')counts={work:Math.round((t.work||0)*(SD.Games.REWARDS?SD.Games.REWARDS.games.studio.work:0))};if(g==='snowman'&&h&&h.phase==='decorate'&&document.querySelector('.sm-picks .n'))counts=h.got();
   // the results card is the last word: the state object can be a moment old when the game ends
   if(res){const l=res.lines.join('|'),n=(x)=>{const m=x.exec(l);return m?+m[1]:0};
    if(g==='sled')counts={flake:n(/Snowflakes caught: (\d+)/)};if(g==='delivery')counts={parcel:n(/parcels grabbed: (\d+)/)};if(g==='skating')counts={star:n(/Ice Stars collected: (\d+)/)};
@@ -148,7 +149,7 @@ BOT = r"""(function(){
   if(!SD.Games.current())return;
   if(g==='fishing'&&!o.idle){const f=(SD_FISH_TEST.state||{}),k=f.phase+f.round;if(s.fk!==k){s.fk=k;s.ft=t}else if(t-s.ft>60){s.stuck=dump();SD.Games.quit();return}}   // no stage takes a minute: a fish that never came to the hook once did (tall banner), so say at once where it stands
   if(q&&s.pq!==q){s.pq=q;s.openT=0;if(s.lockAt===q)locks++;s.lock=SD.Q.rushWait?SD.Q.rushWait():0;s.sure=o.way==='mixed'&&(s.turn=!s.turn);s.want=Math.random()<(s.sure?.75:o.luck);s.exp=(s.exp||0)+(s.sure?.75:o.luck||0);
-   const R=SD.Games.REWARDS&&SD.Games.REWARDS.rush;s.slow=o.way==='slow'||(o.way==='turns'&&(s.turn=!s.turn))||(o.way==='sly'&&fastWrong.filter(Boolean).length>=R.some-1)}
+   const R=RUSH();s.slow=o.way==='slow'||(o.way==='turns'&&(s.turn=!s.turn))||(o.way==='sly'&&fastWrong.filter(Boolean).length>=R.some-1)}
   if(o.leave==='reload'&&rec>=o.n){s.reload=1;return}
   if(o.leave&&o.leave!=='reload'&&rec>0&&(o.leave==='wrong'?!s.lastOk:rec>=o.n))o.quitAt=rec;
   if(o.idle){if(t-s.t0>o.idle)SD.Games.quit();return}
@@ -300,7 +301,7 @@ def two_tabs(root):
             b.ev("SD.save.player=SD.save.players[0];0")
         fast = "for(let i=0;i<%d;i++)SD.Q.record({skill:'m3_mult'},false,900);0"
         is_open = "!document.getElementById('qAnswers').classList.contains('wait')"
-        ask = "window.R=null;SD.Q.round({count:1,nextLockMs:9000}).then(r=>{window.R=r});0"
+        ask = "(()=>{const t=window.T=(window.T||0)+1;window.R=null;SD.Q.round({count:1,nextLockMs:9000}).then(r=>{if(t===window.T)window.R=r})})();0"
         ready(); a = b.call("GET", "/window"); b.ev(fast % 2)
         c = b.call("POST", "/window/new", {"type": "tab"})["handle"]; to(c); b.call("POST", "/url", {"url": b.url}); ready()
         b.ev(fast % 1); ok("two hasty answers there and one here make this one wait", b.ev("SD.Q.rushWait()") == RATES["rush"]["wait"], str(b.ev("SD.Q.rushWait()")))
@@ -309,13 +310,11 @@ def two_tabs(root):
         b.ev(ask); time.sleep(1); to(c); time.sleep(6); hidden = b.ev("document.visibilityState") == "visible"; to(a)
         ok("the answers did not open while the tab was hidden", hidden and not b.ev(is_open))
         ok("they open after the rest of the wait", b.wait_for(is_open, 6))
-        b.ev("[...document.querySelectorAll('#qAnswers .ans')].forEach(x=>x.click());0")
-        if b.ev("document.querySelectorAll('#qAnswers .ans.wrong').length") == 0:      # right by luck: once more
-            b.wait_for("window.R", 10); b.ev(ask); b.wait_for(is_open, 10); b.ev("0")
-        held = "document.getElementById('qNext').getAttribute('aria-disabled')==='true'"
-        for _ in range(8):      # until an answer is wrong
+        held, pick = "document.getElementById('qNext').getAttribute('aria-disabled')==='true'", "document.querySelector('#qAnswers .ans').click();0"
+        b.ev(pick); time.sleep(.1)
+        for _ in range(20):      # until an answer is wrong
             if b.ev(held): break
-            b.wait_for("window.R", 10); b.ev(ask); b.wait_for(is_open, 10); b.ev("document.querySelector('#qAnswers .ans').click();0"); time.sleep(.1)
+            b.wait_for("window.R", 10); b.ev(ask); b.wait_for(is_open, 10); b.ev(pick); time.sleep(.1)
         time.sleep(.5); s0 = b.ev("SD.Q.shownMs()"); to(c); time.sleep(6); to(a); gone = b.ev("SD.Q.shownMs()") - s0
         ok("the explanation kept its time", b.ev(held) and not b.ev("(document.getElementById('qNext').click(),!!window.R)"))
         ok("the clock of a round stood still", gone < 2000, f"{gone:.0f} ms")
