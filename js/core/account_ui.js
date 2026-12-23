@@ -384,7 +384,7 @@
       try {
         if (!o.asked && !Acc.klass) {                  // a child who is in a class already gets the question about moving instead
           const name = await Acc.lookUp(code, o.asStudent);
-          if (name || o.asStudent) { askCard(code, name, o); return; }
+          if (name !== null || o.asStudent) { askCard(code, name, o); return; }
         }
         const r = await Acc.join(code, o.token, o.asStudent); Acc.joinCode = "";
         if (r.waiting) waitCard(); else joinedCard(r.name);
@@ -409,7 +409,7 @@
       } else tell(wordsFor(e));
     }
   }
-  /** Asked before the first class is joined. name: null when the server cannot say. */
+  /** Asked before the first class is joined. name: empty when the server cannot say. */
   function askCard(code, name, o) {
     const no = () => { Acc.joinCode = ""; close(); };
     show("ask", { title: name ? `Join ${name}?` : "Join this class?", back: null, cls: "acct-mid", build(body) {

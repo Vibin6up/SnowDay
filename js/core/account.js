@@ -320,10 +320,10 @@
   /** The sign-in had run out and the child is back at the title: whoever is there next must sign in. */
   A.leave = function () { putAway(); scrub(); nobody(); A.wasEnded = true; changed(); };
 
-  /** The name of the class with this code, or null when the server cannot say. A wrong code rejects as join does. */
+  /** The name of the class with this code; "" when the server is too busy to say (joining still works); null when it has no such call. A wrong code rejects as join does. */
   A.lookUp = async function (code, asStudent) {
     try { return LOOKUP.read(await call(LOOKUP.method, LOOKUP.path, LOOKUP.ask(code, asStudent))); }
-    catch (e) { if (e.code === "not_found" || e.code === "no_server") return null; throw e; }
+    catch (e) { if (e.code === "slow_down") return ""; if (e.code === "not_found" || e.code === "no_server") return null; throw e; }
   };
   /** Enter a class code. asStudent: a grown-up's account that waits says "I'm a student", and becomes one. Resolves to {waiting, name}; "confirm_move" rejects with fields {from, to, token}. */
   A.join = async function (code, token, asStudent) {

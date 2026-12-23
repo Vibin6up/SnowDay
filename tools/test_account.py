@@ -271,11 +271,12 @@ def code():
         p.name = "asked before joining"
         fake = lambda status, body: p.ev("(function(){var f=window.__fetch||(window.__fetch=window.fetch);window.fetch=function(u,o){return String(u).endsWith(SD.Account.LOOKUP.path)?(window.__looked=(window.__looked||0)+1,Promise.resolve(new Response(%s,{status:%d}))):f(u,o)}})();0" % (json.dumps(json.dumps(body)), status))
         p.test_sign_in("seed-p11-newkid"); p.sees("Hi, Alder!"); fake(404, {"error": {"code": "code_not_found", "message": "x"}}); p.press("Type my class code"); p.tap_code("CCCCCC"); p.press("Go"); p.sees("That code did not work"); p.press("Back")
+        fake(429, {"error": {"code": "slow_down", "message": "x", "retry_after": 60}}); p.press("Type my class code"); p.tap_code(ROOM["fir"]["code"]); p.press("Go"); p.sees("Join this class?"); ok(True, "a busy server: asked without the name"); p.press("No")
         fake(200, {"class": {"name": "Fir Room"}}); p.press("Type my class code"); p.tap_code(ROOM["fir"]["code"]); p.press("Go"); p.card("ask")
         ok("Join Fir Room?" in p.text() and "Join Fir Room?" in p.ev("__said.slice(-1)[0]"), "the first code asks first, on the screen and aloud"); p.look("ask", zoom=True)
         inside = "SELECT COUNT(*) FROM enrollments e JOIN users u ON u.id=e.user_id WHERE u.google_sub='seed-p11-newkid'"
         p.press("No"); ok(value(inside) == "0", "“No” joins nothing"); p.press("Type my class code"); p.tap_code(ROOM["fir"]["code"]); p.press("Go"); p.sees("Join Fir Room?"); p.press("Yes, join"); p.card("joined"); ok(value(inside) == "1", "“Yes” joins"); p.press("Let’s go!"); p.dress(); p.press_id("homeBtn"); p.title()
-        ok(p.ev("window.__looked") == 3, "asked once for each code")
+        ok(p.ev("window.__looked") == 4, "asked once for each code")
     with Page() as p:
         p.name = "waiting to be let in"
         p.test_sign_in("seed-p11-ask"); p.sees("Hi, Aspen!"); p.press("Type my class code"); p.tap_code(ROOM["ask"]["code"]); p.press("Go")
