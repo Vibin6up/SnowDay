@@ -19,8 +19,8 @@ const min = (s) => (s ? `${s / 60} min` : "Off");
 // key: [name, one line about it, words for its values]
 const WORDS = {
   appearance_grade: ["Grade Level", "Affects player appearance", grade],
-  q_grade_math: ["Question level", "The grade of the math work. K: spoken questions with pictures, no reading. Students never see it.", level],
-  q_grade_ela: ["Question level", "The grade of the ELA work. K: letters and sounds, spoken, no reading. Students never see it.", level],
+  q_grade_math: ["Question level", "Students never see it. K is spoken, with pictures: no reading.", level],
+  q_grade_ela: ["Question level", "Students never see it. K is letters and sounds, spoken: no reading.", level],
   subject_mode: ["Subjects", "Which questions come up.", { both: "Both", math: "Math only", ela: "ELA only" }],
   standards_version: ["Standards", "The set of state standards behind the codes.", {}],
   qCount: ["Questions in a break", "How many questions between games.", {}],
