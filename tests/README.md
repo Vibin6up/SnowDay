@@ -12,6 +12,9 @@ It runs three steps, always all of them, and exits with 1 when any fails. There 
 | test | `npm test` | saves, coins, catalogue, question picking and skill switches, standard codes, and that every named file exists; in Node without a browser |
 | smoke | `npm run smoke` | in headless Chrome: new player, town, lodge, closet, title, reload; every game left half way, then played to its own end and paid as in `payouts.json`; no errors or new leaks |
 
+When something fails, the last line names each failed part (for the smoke run: which game) and says whether it is on the known-flaky
+list in `verify.mjs`. That list is empty and should stay so: a test that fails by chance gets its cause found.
+
 `npm run verify -- all` adds the longer browser checks: every file named `tools/test_*.py` (exit code 0 = pass).
 
 Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with its driver. `tools/shot.py` looks in

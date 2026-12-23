@@ -421,6 +421,8 @@
         }
         return S.forest(l);
       });
+      // Clusters swap between the three. The templates sit hidden in the world, or the shapes of one that no cluster wears at the end would never be freed.
+      clusterTpl.forEach((t) => { t.visible = false; ctx.add(t); });
       const clusters = [];
       const CL_N = 4, CL_GAP = 32, CL_SPAN = CL_N * CL_GAP, CL_X0 = 21.8, CL_X1 = 26.0;
       [-1, 1].forEach((side, si) => {
