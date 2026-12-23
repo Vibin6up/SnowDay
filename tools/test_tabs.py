@@ -85,6 +85,13 @@ def main():
         n = b.ev("(v=>JSON.parse(v.slice(v.indexOf('|')+1)).players.length)(localStorage.getItem('snowDay.v1.bak'))")
         press("Start fresh"); b.shot("fresh.png"); asked = b.ev("document.getElementById('saveNotice').textContent"); press("Go back")
         back = press("Bring back"); ok("unreadable save: spare copy kept, offered again, 30 players back", n == 30 and "cannot be undone" in asked and back and b.ev("SD.save.players.length") == 31, f"{n} {asked}")
+        # no room: the shop says so and nothing changes; a newer version's save: the tab asks to be refreshed and never writes
+        start(save(pl(1, 100))); r = b.ev("(()=>{const o=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')};const r=SD.save.buy('pet:fox',80);Storage.prototype.setItem=o;return [r,SD.save.player.coins,document.getElementById('saveNotice').textContent]})()")
+        b.shot("notbought.png"); ok("full storage: nothing bought, child told", r[:2] == [False, 100] and "nothing was bought" in r[2], str(r))
+        start(save(pl(1, 100))); second = tab(); new = '{"w":{"f":99},"players":"moved"}'; b.ev(f"localStorage.setItem('snowDay.v1',{json.dumps(new)})")
+        to(first); time.sleep(1); t = b.ev("SD.save.addCoins(5),SD.save.flush(),(document.getElementById('saveNotice')||{}).textContent"); b.shot("update.png")
+        ok("save of a newer version: refresh card, nothing written", "Snow Day was updated" in (t or "") and b.ev("localStorage.getItem('snowDay.v1')") == new, str(t))
+
         only(); ok("no page or console errors", not bad, str(bad[:3]))
     sys.exit(1 if FAILS else 0)
 

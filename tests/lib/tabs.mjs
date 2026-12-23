@@ -5,7 +5,8 @@ import path from "node:path";
 import vm from "node:vm";
 import { ROOT, SAVE_KEY, seededRandom } from "./game.mjs";
 
-const scripts = ["js/core/util.js", "js/core/save.js"].map((f) => new vm.Script(fs.readFileSync(path.join(ROOT, f), "utf8"), { filename: f }));
+const compile = (list) => list.map((f) => new vm.Script(fs.readFileSync(path.join(ROOT, f), "utf8"), { filename: f }));
+const scripts = compile(["js/core/util.js", "js/core/save.js"]), oldScripts = compile(["js/core/util.js", "tests/fixtures/save-before-f07.js"]);
 export const player = (i, coins = 0, more = {}) => ({ id: "p" + i, name: "Kid" + i, grade: 3, coins, created: 1, ...more });
 
 export function world({ save, extra = {}, lag = 0, locks = false, seed = 1 } = {}) {
@@ -13,13 +14,14 @@ export function world({ save, extra = {}, lag = 0, locks = false, seed = 1 } = {
   if (save !== undefined) store.set(SAVE_KEY, typeof save === "string" ? save : JSON.stringify(save));
   let now = Date.UTC(2027, 0, 11, 16), lockChain = Promise.resolve(), awake = 0;   // awake: timers do not follow the clock when it is changed
   const W = { store, tabs, notices: [], get now() { return now; }, set now(t) { now = t; } };
-  W.tab = ({ load = true } = {}) => {
+  /** old: this tab runs the version from before the marks (tests/fixtures/save-before-f07.js), as a tab left open over an update does. */
+  W.tab = ({ load = true, old = false } = {}) => {
     const T = { timers: [], queue: [], view: new Map(store), hidden: false, closed: false, on: {}, writes: 0 }; let ids = 0;
     const seen = () => (lag ? T.view : store);
     const tell = (key, newValue) => tabs.forEach((o) => { if (o !== T && !o.closed) o.queue.push({ key, newValue }); });
     const localStorage = {
       getItem: (k) => seen().get(k) ?? null, key: (i) => [...seen().keys()][i] ?? null, get length() { return seen().size; },
-      setItem: (k, v) => { if (k === SAVE_KEY) T.writes++; store.set(k, String(v)); T.view.set(k, String(v)); tell(k, String(v)); },
+      setItem: (k, v) => { if (W.full) throw new Error("QuotaExceededError"); if (k === SAVE_KEY) T.writes++; store.set(k, String(v)); T.view.set(k, String(v)); tell(k, String(v)); },
       removeItem: (k) => { store.delete(k); T.view.delete(k); tell(k, null); }
     };
     class Clock extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } }
@@ -32,7 +34,7 @@ export function world({ save, extra = {}, lag = 0, locks = false, seed = 1 } = {
     };
     ctx.window = ctx; ctx.SD = { Kid: { normLook: (l) => ({ skin: 1, ...l }) } };
     vm.createContext(ctx); vm.runInContext("Math", ctx).random = rnd;
-    scripts.forEach((s) => s.runInContext(ctx));
+    (old ? oldScripts : scripts).forEach((s) => s.runInContext(ctx)); T.ctx = ctx;
     T.S = ctx.SD.save; T.S.onNotice = (kind, text, info) => { W.notices.push({ tab: tabs.indexOf(T), kind, info }); return true; };
     if (load) { T.S.load(); T.S.player = T.S.players[0] || null; }
     T.fire = (n, e = {}) => (T.on[n] || []).forEach((f) => f(e));
