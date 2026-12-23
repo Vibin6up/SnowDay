@@ -54,7 +54,7 @@ export function StudentPanel({ canEdit, actions }) {
     return send(child, { set: { [key]: own } }, { set: { [key]: now.own } }, (x) => ({ ...x, settings: { ...x.settings, [key]: { ...now, value: v, own, from: own === null ? "class" : "child" } } }));
   };
   const row = (item) => { const x = d.settings[item.key], own = x.own !== null;
-    return html`<${Row} key=${item.key} item=${item} value=${x.value} locked=${!canEdit} differs=${own ? valueWord(item, x.class_value) : undefined} onChange=${(v) => change(item.key, v)} onReset=${own && canEdit ? () => change(item.key, x.class_value) : null} />`; };
+    return html`<${Row} key=${item.key} item=${item} value=${x.value} locked=${!canEdit} differs=${own ? valueWord(item, x.class_value) : undefined} onChange=${(v) => change(item.key, v)} note=${own && x.own !== x.value ? "It is switched off for the whole class, so it does not work now." : ""} onReset=${own && canEdit ? () => change(item.key, x.class_value) : null} />`; };
   const items = list.filter((i) => choosable(i, "child") && d && d.settings[i.key]), grades = items.filter((i) => /grade/.test(i.key)), count = d ? ownOf(d) : 0;
   const ruleOf = (id) => { const k = d.skills.find((x) => x.id === id); return k.from === "child" ? k.rule : null; };
   const setRules = (pairs) => {

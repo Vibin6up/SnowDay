@@ -107,7 +107,8 @@ export function Menu({ label, icon = "dots", text, items, cls = "" }) {
     if (!open) return undefined;
     const away = (e) => { if (!box.current.contains(e.target)) setOpen(false); };
     addEventListener("pointerdown", away, true);
-    const all = box.current.querySelectorAll("[role=menuitem]");
+    const all = box.current.querySelectorAll("[role=menuitem]"), pop = all[0] && all[0].parentNode;
+    if (pop && pop.getBoundingClientRect().bottom > innerHeight - 8) pop.classList.add("above");
     if (all.length) all[up.current ? all.length - 1 : 0].focus();
     return () => removeEventListener("pointerdown", away, true);
   }, [open]);
@@ -142,7 +143,7 @@ export const Welcome = ({ children, wide }) => html`<main id="main" class="welco
 
 export const Loading = ({ what = "Loading" }) => html`<div class="loading" role="status"><i class="spin big"></i><span>${what}…</span></div>`;
 /** A screen that could not be loaded, with the way on. */
-export const Trouble = ({ error, retry, children }) => html`<section class="card trouble" role="alert"><img src="img/lost.svg" alt="" width="150" height="110" />
+export const Trouble = ({ error, retry, children }) => html`<section class="card trouble" role="alert">${error.status ? html`<img src="img/lost.svg" alt="" width="150" height="110" />` : html`<${Icon} n="flake" s="64" />`}
   <h2>${error.status === 404 ? "We could not find that" : error.status === 0 ? "No connection" : error.status === 403 ? "This is not open to you" : "That did not load"}</h2><p>${sayError(error)}</p>
   <div class="row center">${retry && html`<${Button} kind="main" icon="fresh" onClick=${retry}>Try again</${Button}>`}${children}</div></section>`;
 

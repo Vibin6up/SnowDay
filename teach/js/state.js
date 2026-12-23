@@ -15,11 +15,11 @@ const watchers = new Set();
 let version = 0;
 export function set(part) { Object.assign(S, part); version++; for (const f of [...watchers]) f(); }
 export function useS() {
-  const [, redraw] = useState(0);
+  const [, redraw] = useState(0), seen = version;      // what this drawing shows
   useEffect(() => {
-    const seen = version, f = () => redraw((n) => n + 1);
+    const f = () => redraw((n) => n + 1);
     watchers.add(f);
-    if (seen !== version) f();
+    if (seen !== version) f();         // something changed before we began to listen
     return () => watchers.delete(f);
   }, []);
   return S;
@@ -109,8 +109,10 @@ export function usePoll(work, ms, on = true) {
 let nextToast = 1;
 /** kind: "good", "bad". action: { label, run }. Bad news stays until it is closed. */
 export function toast(text, { kind = "good", action = null } = {}) {
-  const t = { id: nextToast++, text, kind, action };
-  const old = S.toasts.slice(0, -1);
+  // "Saved for Maya R.." : a name may end with a dot of its own.
+  const t = { id: nextToast++, text: text.replace(/\.\.$/, "."), kind, action };
+  // One good message at a time: its Undo belongs to the last change. Bad news waits to be read.
+  const old = S.toasts.filter((x, i) => x.kind !== "bad" || i < S.toasts.length - 1);
   old.forEach((x) => clearTimeout(x.timer));
   set({ toasts: [...S.toasts.filter((x) => !old.includes(x)), t] });
   if (kind !== "bad") holdToast(t, false);

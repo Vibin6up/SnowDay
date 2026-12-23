@@ -6,12 +6,12 @@ import { choosable, groupOf, helpOf, isPrivate, labelOf, valueWord } from "./wor
 import { Skills } from "./skills.js";
 
 /** differs: the class's value in words, when a child has another one. onReset takes the own value away. */
-export function Row({ item, value, onChange, differs, onReset, changed, locked }) {
+export function Row({ item, value, onChange, differs, onReset, changed, locked, note }) {
   const id = useId("r"), name = labelOf(item), help = helpOf(item), off = locked || (item.who !== "teacher" && S.me.user.role !== item.who);
   const words = item.type === "yes_no" ? null : item.allowed.map((v) => [v, valueWord(item, v)]);
-  return html`<div class=${"set-row" + (words && (words.length > 3 || words.join("").length > 26) ? " tall" : "") + (changed ? " changed" : "")}>
+  return html`<div class=${"set-row" + (words && words.reduce((n, w) => n + Math.max(47, 9 * w[1].length + 27), 0) > 250 ? " tall" : "") + (changed ? " changed" : "")}>
     <div class="set-text"><p class="set-name">${differs !== undefined && html`<${Mark} label="Different from the class" />`}${name}${changed && html`<span class="pill warm">Not saved</span>`}</p>
-      <p class="hint" id=${id}>${help}${differs !== undefined && html` <b>Class: ${differs}.</b>`}</p></div>
+      <p class="hint" id=${id}>${help}${differs !== undefined && html` <b>Class: ${differs}.</b>`}${note && html` <b>${note}</b>`}</p></div>
     <div class="set-do">${onReset && html`<${IconButton} icon="undo" label=${`${name}: same as the class again`} onClick=${onReset} />`}
       ${words ? html`<${Pick} label=${name} options=${words} value=${value} onPick=${onChange} disabled=${off} describedby=${id} />`
         : html`<${Switch} label=${name} on=${value === true} onFlip=${onChange} disabled=${off} describedby=${id} />`}</div></div>`;
@@ -87,17 +87,19 @@ function SaveBar({ secret }) {
       drop(cid, part); setClear(false);
       const back = clear && r.children.cleared ? null : async () => { const u = await api.setAll(cid, before); if (S.room && S.room.cid === cid) { S.room.settings = u; set({}); } };
       if (S.room === room) { room.settings = r; freshRoom(); }
-      didIt(countWords(r.children), back);
+      didIt(countWords(r.children, secret), back);
     } catch (e) { oops(e, save); }
   };
-  return html`<div class="save-bar" role="region" aria-label="Changes that are not saved"><div><b>${plural(n, "change")} for ${info.students ? `all ${plural(info.students, "student")}` : "the class"}</b>
+  return html`<div class="save-bar" role="region" aria-label="Changes that are not saved"><div><b class="n">${plural(n, "change")} for ${info.students ? `all ${plural(info.students, "student")}` : "the class"}</b>
       ${own > 0 && html`<${Pick} label="Students with their own settings" value=${clear} onPick=${setClear} options=${[[false, "Keep students' own settings"], [true, "Also clear students' own settings"]]} />`}
       ${own > 0 && html`<p class="hint">${clear ? "Students lose their own choice for what you changed here. This part cannot be undone." : `${plural(own, "student has", "students have")} settings of their own. Those stay.`}</p>`}</div>
     <div class="row"><${Button} kind="quiet" onClick=${() => drop(cid, part)}>Cancel</${Button}><${Button} kind="main" icon="check" onClick=${save}>Set all</${Button}></div></div>`;
 }
-function countWords({ changed, left_alone, cleared }) {
+function countWords({ changed, left_alone, cleared, over_focus_limit }, secret) {
   const out = [changed ? `Saved. The game changes for ${plural(changed, "student")}.` : "Saved for the class."];
   if (left_alone) out.push(`${plural(left_alone, "student")} kept their own setting.`);
   if (cleared) out.push(`${plural(cleared, "student")} went back to the class setting.`);
+  // Said only where focus skills can be changed. Four in focus is the most for one student, and their own come first.
+  if (secret && over_focus_limit) out.push(`${plural(over_focus_limit, "student has", "students have")} focus skills of their own, so not all of the class's fit (4 at most).`);
   return out.join(" ");
 }

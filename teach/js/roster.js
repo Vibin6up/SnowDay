@@ -63,7 +63,7 @@ export function Roster({ canEdit, onBig }) {
 
 /** What everyone has, in one line, and the way to change it for all. Nothing in it says how hard the questions are. */
 function EveryoneBar({ cid, settings }) {
-  const parts = ["appearance_grade", "subject_mode", "qCount", "roamLimit"].map((key) => { const item = settings.list.find((i) => i.key === key); return item && settings.settings[key] ? [labelOf(item), valueWord(item, settings.settings[key].value)] : null; }).filter(Boolean);
+  const parts = ["appearance_grade", "subject_mode", "qCount", "roamLimit"].map((key) => { const item = settings.list.find((i) => i.key === key); return item && settings.settings[key] ? [labelOf(item), (key === "appearance_grade" ? "Grade " : "") + valueWord(item, settings.settings[key].value)] : null; }).filter(Boolean);
   return html`<section class="everyone" aria-label="The whole class"><h2>Whole class</h2><dl>${parts.map(([k, v]) => html`<div key=${k}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl><${Button} icon="sliders" onClick=${() => go(`/c/${cid}/settings`)}>Set all</${Button}></section>`;
 }
 

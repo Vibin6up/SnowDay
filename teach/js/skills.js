@@ -1,7 +1,7 @@
 /* The skill switches, for a class or for one child. Shown in private panels only: a standard code tells the grade of the questions. */
 import { useState } from "./vendor/hooks.js";
 import { toast } from "./state.js";
-import { Button, IconButton, Mark, Pick, html, plural } from "./ui.js";
+import { Button, Icon, IconButton, Mark, Pick, html, plural } from "./ui.js";
 
 const RULES = [["auto", "Auto"], ["focus", "Focus"], ["review", "Review"], ["off", "Off"]];
 const MOST = 4;
@@ -26,7 +26,8 @@ export function Skills({ skills, rules = {}, onRules, onReset, onExtra, child, l
   const sorted = by === "topic" ? [...groups] : [...groups].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
   const choice = (list, label) => { const r = rule(list[0]), same = list.every((k) => rule(k) === r); return html`<${Pick} cls="rules" label=${label} options=${RULES} value=${same ? r : null} disabled=${locked} onPick=${(v) => pick(list, v)} />`; };
   const Skill = (k) => html`<div class=${"skill" + (k.id in rules ? " changed" : "")} key=${k.id}><div class="set-text"><p class="set-name">${child && k.from === "child" && html`<${Mark} label="Different from the class" />`}${k.name}</p>
-      <p class="hint">${k.standard_code || "No standard code"}${k.extra_grade ? ` · added from grade ${k.extra_grade}` : ""}${k.id in rules ? " · not saved" : ""}</p></div>
+      <p class="hint">${k.standard_code || "No standard code"}${k.extra_grade ? ` · added from grade ${k.extra_grade}` : ""}${k.id in rules ? " · not saved" : ""}</p>
+      ${child && k.over_limit && html`<p class="over"><${Icon} n="alert" s="15" />The class has this in focus. This student already has ${MOST} in focus, so it counts as Auto.</p>`}</div>
     <div class="set-do">${k.extra_grade ? !locked && html`<${IconButton} icon="x" label=${`Take ${k.name} off again`} onClick=${() => onExtra(k.id, null)} />` : child && k.from === "child" && !locked && html`<${IconButton} icon="undo" label=${`${k.name}: same as the class again`} onClick=${() => onReset(k.id)} />`}
       ${choice([k], k.name)}</div></div>`;
   return html`<div class="skills"><div class="row spread"><${Pick} label="Subject" value=${subject} onPick=${(v) => { setSubject(v); setFind(""); }} options=${[["math", "Math"], ["ela", "Reading"]]} />
@@ -36,7 +37,7 @@ export function Skills({ skills, rules = {}, onRules, onReset, onExtra, child, l
     <div class="row spread"><input class="search" type="search" aria-label="Find a skill or a standard" placeholder="Find a skill or a code" value=${find} onInput=${(e) => setFind(e.currentTarget.value)} />
       <p class="small" role="status">${on} of ${usable.length} on · <b>${focus} of ${MOST} in focus</b></p></div>
     ${sorted.map(([g, list]) => (by === "code" ? html`<div class="skill" key=${g}><div class="set-text"><p class="set-name">${child && list.some((k) => k.from === "child") && html`<${Mark} label="Different from the class" />`}${g}</p>
-        <p class="hint">${list.map((k) => k.name).join(" · ")}</p></div><div class="set-do">${choice(list, g)}</div></div>`
+        <p class="hint">${list.map((k) => k.name).join(" · ")}</p>${child && list.some((k) => k.over_limit) && html`<p class="over"><${Icon} n="alert" s="15" />In focus for the class, but this student already has ${MOST} in focus.</p>`}</div><div class="set-do">${choice(list, g)}</div></div>`
       : html`<details open key=${g}><summary>${g}<small>${list.filter((k) => rule(k) !== "off").length} of ${list.length} on</small></summary>
         ${list.length > 1 && !locked && html`<div class="row bulk"><button type="button" class="link" onClick=${() => pick(list, "auto")}>All auto</button><button type="button" class="link" onClick=${() => pick(list, "off")}>All off</button></div>`}
         ${list.map(Skill)}</details>`))}

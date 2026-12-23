@@ -4,7 +4,7 @@ export const GROUPS = {
   questions: ["Questions", "What comes up when a question break starts."],
   play: ["Games and play", "How much play there is, and how lively it feels."],
   reading: ["Reading aloud and sound", "What students hear."],
-  support: ["Supports", "Extra help. Students are never told that it is switched on for them."],
+  support: ["Supports", "Extra help for students who need it."],
   tools: ["Math tools", "Helpers on the workspace. Students choose when to use them."],
   social: ["Playing with others", "What classmates can see and do together."],
   gifts: ["Gifts", "Coins that grown-ups can give."]

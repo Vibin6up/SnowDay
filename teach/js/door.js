@@ -34,7 +34,7 @@ export function RoleQuestion({ ask, onBack }) {
 export function Child() {
   const s = useS();
   useEffect(() => { const t = setTimeout(() => location.assign("/"), 6000); return () => clearTimeout(t); }, []);
-  return html`<${Welcome}><h1 tabindex="-1">Hi, ${s.me.user.display_name}!</h1><p class="lead">This page is for teachers. Your snow day is this way. We will take you there in a moment.</p>
+  return html`<${Welcome}><h1 tabindex="-1">Hi there, ${s.me.user.display_name}</h1><p class="lead">This page is for teachers. Your snow day is this way. We will take you there in a moment.</p>
     <div class="choices"><a class="btn main tall" href="/"><${Icon} n="play" />Go to the game</a></div>
     <p class="small"><button type="button" class="link" onClick=${signOut}>Not you? Sign out</button></p></${Welcome}>`;
 }
