@@ -28,7 +28,7 @@ test("every game has rates, and they are the ones in payouts.json", () => {
 });
 
 const own = loadGame().SD.Games;
-own.REWARDS.first = 10; own.REWARDS.retry = 3;
+own.REWARDS.first = 10; own.REWARDS.retry = 3; own.REWARDS.audioFinish = 5;
 own.REWARDS.games.sled = { questions: 4, finish: { low: 7, high: 9 }, variant: "low", pickupCap: 3, pickups: { a: { per: 5, pay: 1 }, b: { per: 2, pay: 2, up: true } } };
 const pays = (o) => { const { answers, finish, pickups, total } = own.payout("sled", o); assert.equal(total, answers + finish + pickups); return [answers, finish, pickups]; };
 
@@ -39,10 +39,23 @@ test("answers: first try, retry, and never more than the round has questions", (
   assert.deepEqual(pays({}), [0, 0, 0]);
 });
 test("finish bonus: half the questions honestly tried, right or wrong; by variant", () => {
-  assert.deepEqual(pays({ honest: 2 }), [0, 7, 0]);
+  assert.deepEqual(pays({ honest: 4 }), [0, 7, 0]);
+  assert.deepEqual(pays({ honest: 3 }), [0, 5, 0], "three of four tried: three quarters of the bonus");
+  assert.deepEqual(pays({ honest: 2 }), [0, 4, 0]);
   assert.deepEqual(pays({ honest: 1 }), [0, 0, 0]);
-  assert.deepEqual(pays({ honest: 1, total: 2, variant: "high" }), [0, 9, 0]);
+  assert.deepEqual(pays({ honest: 2, total: 2, variant: "high" }), [0, 9, 0]);
   assert.deepEqual(pays({ honest: 0, total: 0 }), [0, 0, 0], "no question could be asked");
+});
+test("a round that was tapped through pays only its right answers", () => {
+  const T = own.REWARDS.games.sled, a = 1000;
+  T.minSecs = 60; T.minSecsPer = { asked: 5, right: 10 };   // 80 s, and 10 more for each right answer
+  assert.deepEqual(pays({ first: 1, honest: 4, secs: 89, pickups: { a } }), [10, 0, 0]);
+  assert.deepEqual(pays({ first: 1, honest: 4, secs: 90, pickups: { a } }), [10, 7, 1]);
+  assert.deepEqual(pays({ first: 0, honest: 4, secs: 80, pickups: { a } }), [0, 7, 0], "nothing right, but honestly tried");
+  assert.deepEqual(pays({ first: 0, honest: 2, total: 2, secs: 70 }), [0, 7, 0], "fewer questions, less time");
+  assert.deepEqual(pays({ first: 3, honest: 4, secs: 20, pickups: { a } }), [30, 7, 3], "quick and right");
+  assert.deepEqual(pays({ first: 1, honest: 4, secs: 20, audio: true }), [10, 5, 0], "audio rounds: any speed, a smaller bonus");
+  delete T.minSecs; delete T.minSecsPer;
 });
 test("pickups: rates, the cap, and never more than the right answers", () => {
   assert.deepEqual(pays({ first: 4, honest: 4, pickups: { a: 9 } }), [40, 7, 1]);
@@ -57,5 +70,7 @@ test("leaving early keeps the right answers and nothing else", () => {
 test("stars: one scale for every game", () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5].map((r) => G.starsFor(r, 5, 5)), [1, 1, 2, 3, 4, 5]);
   assert.deepEqual([0, 1, 2, 3, 4, 5].map((r) => G.starsFor(r, 5, 3)), [1, 1, 1, 2, 3, 3]);
+  assert.deepEqual([0, 1, 2, 3, 4].map((r) => G.starsFor(r, 4, 5)), [1, 1, 2, 4, 5]);
+  assert.deepEqual([0, 1, 2, 3].map((r) => G.starsFor(r, 3, 5)), [1, 2, 3, 5]);
   assert.equal(G.starsFor(0, 0, 5), 0);
 });

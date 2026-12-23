@@ -3,7 +3,7 @@
      Phase 1 — Earn Studio Time & Instruments: 3-question round via ctx.ask({ count: 3 }).
        Base 60s + 30s per right answer; unlocks instruments (celesta, marimba, synth, bass, sleigh);
        3/3 right unlocks all 5 instruments.
-       Coins: right answers pay at once; the first jingle of the day that the child changed (30 s of composing) pays a bonus.
+       Coins: right answers pay at once; the first jingle of the day that the child changed (50 s of composing) pays a bonus.
      Phase 2 — Interactive Pentatonic Beat Grid Overlay:
        8-step (grades 1-2) or 16-step (grades 3-5, toggleable 8/16) step sequencer:
          - 5 pentatonic melody rows (degrees 4,3,2,1,0 -> La, So, Mi, Re, Do)

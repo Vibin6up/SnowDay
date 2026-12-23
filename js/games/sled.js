@@ -982,9 +982,10 @@
       };
       const onBlur = () => { keys.l = keys.r = false; };
       window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKey); window.addEventListener("blur", onBlur);
-      let drag = null;
+      let drag = null, touched = false;     // touched = the child steered since the last gate row
       ctx.onPointer((e) => {
         if (phase !== "run") return;
+        if (e.type !== "move" || drag) touched = true;     // a pointer that only passes over is not steering
         if (e.type === "down") drag = { x: e.x, tx0: tx, moved: 0 };
         else if (e.type === "move" && drag) { drag.moved = Math.max(drag.moved, Math.abs(e.x - drag.x)); tx = U.clamp(drag.tx0 + (e.x - drag.x) * (2 * XMAX) / (0.55 * window.innerWidth), -XMAX, XMAX); }
         else if (e.type === "up" && drag) { if (drag.moved < 10) tx = U.clamp(tx + (e.x < window.innerWidth / 2 ? -2.6 : 2.6), -XMAX, XMAX); drag = null; }
@@ -1220,7 +1221,7 @@
         flash(0x8dff8a, 0.8);
         const streakTag = streak >= 2 ? `  🔥 x${streak}` : "";
         const ansLabel = label && /[a-zA-Z]/.test(label) ? '"' + label + '"' : label;
-        say(`Nice! ✓${ansLabel ? " " + ansLabel : ""}${streakTag}  ⭐ ${ctx.money(ctx.gain())}`, 1900, `Nice! ${label}`.trim());
+        say(`Nice! ✓${ansLabel ? " " + ansLabel : ""}${streakTag}${ctx.gain() ? "  ⭐ " + ctx.money(ctx.gain()) : ""}`, 1900, `Nice! ${label}`.trim());
         kid.react("cheer");
         if (roundI < ROUNDS && Math.random() < (tier.id === "peak" ? 0.85 : tier.id === "pine" ? 0.55 : 0.45)) {
           spawnRamp(-58, U.rand(-5, 5));
@@ -1239,7 +1240,9 @@
         let lane = -1;
         for (let i = 0; i < nAns; i++) if (Math.abs(sx - gx[i]) < GATE_HW * gates[i].sc + 0.25) lane = i;
         const ok = lane === rightLane, ms = Math.round((T - askT) * 1000 / TS), rightText = gates[rightLane].text;
-        try { ctx.Q.record(q, ok, ms); } catch (e) { console.error(e); }
+        // since the last row, not since the question came up: a child already in the right lane has nothing to steer
+        const noInput = !touched; touched = false;
+        try { ctx.Q.record(q, ok, ms, { noInput }); } catch (e) { console.error(e); }
         roundI++; rs = "after"; lastPassT = T; nextAskT = Math.max(askT + roundGap, T + 3.5 * a11yT);
         const G = gates[rightLane];
         setGreen(G, rightLane); G.pulse = 1;
@@ -1373,8 +1376,8 @@
         // steering
         if (phase === "run") {
           const kd = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
-          if (kd) tx = U.clamp(tx + kd * 12 * dt, -XMAX, XMAX);
-          if (HOOK && HOOK.steer && (rs === "gates" || (rs === "ask" && T > askT + HOLD_T - 1))) tx = gx[HOOK.steer === "wrong" ? (rightLane + 1) % nAns : rightLane];
+          if (kd) { tx = U.clamp(tx + kd * 12 * dt, -XMAX, XMAX); touched = true; }
+          if (HOOK && HOOK.steer && (rs === "gates" || (rs === "ask" && T > askT + HOLD_T - 1))) { tx = gx[HOOK.steer === "wrong" ? (rightLane + 1) % nAns : rightLane]; touched = true; }
         }
         const want = U.clamp((tx - sx) * 7, -12, 12);
         vx += (want - vx) * Math.min(1, dt * 10);

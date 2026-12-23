@@ -805,8 +805,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     setPhase("ask");
     const qr = await ctx.ask({ count: QCOUNT });
     const correct = qr.correct || 0, total = qr.total || 0, picksTotal = 2 + correct;
-    // what matching the theme pays: pickups never pay more than the right answers, so it can be nothing
-    const stylePay = ctx.pickupWorth("theme"), styleTag = stylePay ? `${ctx.money(stylePay)} 🪙` : "✨";
+    const styleTag = "✨ Bonus";   // no amount: what it pays depends on the whole round (SD.Games.payout)
 
     /* ===== 3. decorate ===== */
     setPhase("decorate");
@@ -924,7 +923,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     kidTo(KID_DX, KID_DZ).then(() => { if (ctx.alive) kid.faceTo(-1.15); });
     trayEl.classList.add("open");
     const pickMsg = correct ? `${correct} right! ${picksTotal} picks!` : `${picksTotal} picks. Let’s decorate!`;
-    ctx.banner(pickMsg, 3600, `${correct ? `You got ${correct} right, so you` : "You"} get ${picksTotal} decoration picks. Optional goal: ${theme.name}, ${theme.reqLabel}${stylePay ? ", for a Style Bonus" : ""}!`);
+    ctx.banner(pickMsg, 3600, `${correct ? `You got ${correct} right, so you` : "You"} get ${picksTotal} decoration picks. Optional goal: ${theme.name}, ${theme.reqLabel}, for a Style Bonus!`);
     if (correct >= 2) { sfx("cheer"); kid.react("cheer"); }
     await new Promise((res) => {
       ctx.actions([{ label: "📸 Take a photo", kind: "green", onClick: () => { if (!used()) { note("Pick a decoration first!"); return; } res(); } }]);
@@ -965,7 +964,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     if (themeMatched) ctx.pickup("theme");
     if (picksLeft <= 0) ctx.pickup("allPicks");
     const photoEl = document.createElement("div"); photoEl.className = "sm-photo";
-    const bonusHtml = themeMatched ? `<div class="sm-bonus">✨ ${U.esc(theme.name)} · Style Bonus! ${styleTag}</div>` : "";
+    const bonusHtml = themeMatched ? `<div class="sm-bonus">✨ ${U.esc(theme.name)} · Style Bonus!</div>` : "";
     photoEl.innerHTML = `<div class="sm-pol">${photo ? `<img alt="Photo of your snowman" src="${photo}">` : `<img alt="">`}<div class="sm-cap">${U.esc(name)}</div><div class="sm-by">built by ${U.esc(pname)} · ${balls.length} snowballs</div>${bonusHtml}</div><button class="btn green">Yay! 🎉</button>`;
     layer.appendChild(photoEl); void photoEl.offsetWidth; photoEl.classList.add("show");
     ctx.chips(null);
