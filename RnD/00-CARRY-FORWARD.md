@@ -215,4 +215,20 @@
   build when they arrive: a cutter (split on silence, map to codes in order, pick the best of three takes, match
   loudness by ear-safe peak/RMS rules, 50 ms pads, 5-10 ms fades), and a review page that plays every clip with
   OK / redo marks. Wrong clips get re-recorded with the same set-up.
+- **Owner page built (12-23), in review.** Server calls it asks for (queue a small server builder when a slot frees; each
+  new route also needs a safety-gate expectation row): `PUT /owner/flags` to accept `parent_approval` (NEEDED FOR THE
+  PILOT since parents are in it, D79; until then the owner would have to run `flags.php parent_approval on` on the
+  host), `earn_rate`, `teacher_gift_week`, `student_gift_week`, with `GET` returning them; `GET /owner/summary`
+  (counts); `GET /owner/teacher-codes/refused`; `PATCH /owner/domain-rules/{rule}` (edit in one step instead of
+  remove-then-add); `dev-router.php` to serve `/teach/owner/` (and `/legal/*`); `tools/make_web.py` to ship `teach/`.
+- **Save safety merged (12-23).** Known limit: an ordinary mid-game award in a visible tab can be lost if the tab
+  crashes within about 2 s (end-of-game awards, purchases, golden snowflakes and hidden tabs write at once).
+- **For the queued owner-server job (D87):** widen the generic student rule from "`student`/`students` as a whole part of
+  the domain" to "the domain contains `student`" (still Google-vouched domains only, never gmail.com), with tests for
+  `students-school.example`, `k12student.school.example`, and non-matches; and let the owner flip `student_signup`
+  between `pilot` and `open` with a plain-words warning (already in `PUT /owner/flags`).
+- **For the queued owner-server job and the owner page fix round (D88):** owner-entered staff domains that approve
+  teachers automatically (exact domain only; student entries win; Workspace domains only; logged; listed as "joined
+  automatically" with suspend). Page: on the school screen, two plain questions: "What comes after the @ for your
+  students?" and "What comes after the @ for your teachers and staff? (they become teachers without waiting for you)".
 
