@@ -2,8 +2,10 @@
    middle, the answer choices below, so an answer can be picked while the work is still in sight.
    Fetched by js/core/whiteboard.js the first time it is wanted; that file opens and closes it and pauses the game.
 
-   Nothing on the board is drawn for the child: no set-up, no worked step. Until questions carry their own steps (package
-   L-08) any set-up would be a guess, and a guess can disagree with the question. The child opens an empty grid instead.
+   The board opens empty. A math question brings its own steps (q.model, js/skills/model.js), and only those are ever shown:
+   "Steps" lists them with a blank for everything still to be found, and with the results once the question is answered (after a
+   miss they come by themselves); the grid menu can put the question's own numbers into a grid. No model = neither. Nothing here
+   reads the question's text to guess at the math.
 
    Answers: on the card a pick presses the card's own button; in a game's scene it calls the game's pick(i) (see setPick).
    What a child made is a list of items that are never changed in place, so undo is a list of older lists:
@@ -21,6 +23,7 @@
     type: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>', pen: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', erase: '<path d="M8 20l-5-5L14 4l7 7-9 9zM8 20h12M9 9l7 7"/>',
     click: '<path d="M6 3l12 9-6 1-3 6z"/>', undo: '<path d="M9 6L4 11l5 5M4 11h10a6 6 0 0 1 0 9h-2"/>', redo: '<path d="M15 6l5 5-5 5M20 11H10a6 6 0 0 0 0 9h2"/>',
     clear: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', grid: '<path d="M4 4h16v16H4zM4 12h16M12 4v16"/>', pad: '<path d="M6 6h.1M12 6h.1M18 6h.1M6 12h.1M12 12h.1M18 12h.1M6 18h.1M12 18h.1M18 18h.1" stroke-width="4"/>',
+    steps: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 6h.1M4 12h.1M4 18h.1" stroke-width="4"/>',
     cross: '<path d="M4 12h16M7 6h10M7 18h10"/>', hear: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>', back: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
 
@@ -68,12 +71,18 @@
   const gridSize = (g) => ({ w: shape(g).cols * g.w + 12, h: (g.op === "÷" ? 0 : HEAD) + shape(g).rows.reduce((n, k) => n + rowH(g, k), 0) + 12 });
   const ROWNAME = { carry: "small numbers on top", num: "number", ans: "answer", quo: "answer on top", work: "work" };
 
-  function newGrid(op) {
+  /** rows: the question's own two numbers, to start with. */
+  function newGrid(op, rows) {
     endTyping();
     const w = view.w < 420 || view.h < 340 ? 40 : 48, g = { t: "grid", x: 0, y: 0, op, w, cells: {}, out: {} }, s = gridSize(g);
+    if (rows) {
+      const put = (t, r, end) => [...t].forEach((ch, i) => { g.cells[r + "," + (end - t.length + 1 + i)] = ch; }), after = (t) => (t.split(".")[1] || "").length, most = Math.max(...rows.map(after));
+      if (op === "÷") { put(rows[1], 1, 1); put(rows[0], 1, 1 + rows[0].length); }
+      else rows.forEach((t, i) => put(t, i + 1, 6 - (after(t) ? most - after(t) : most && most + 1)));        // the points stand in one column
+    }
     const spot = freeSpot(s.w, s.h); g.x = spot[0]; g.y = spot[1];
     W.tool = "type"; add(g);
-    goCell(W.items.length - 1, 1, op === "÷" ? 1 : 6);
+    if (rows) goCell(W.items.length - 1, op === "÷" ? 0 : 3, op === "÷" ? 2 : 6); else goCell(W.items.length - 1, 1, op === "÷" ? 1 : 6);
     if (touching || scanning()) pad(true);
   }
   function goCell(g, r, c) {
@@ -339,12 +348,12 @@
   function build() {
     root.innerHTML = `<header class="ws-head"><button type="button" class="ws-back">${svg(ICON.back)}<span>Back</span></button><b class="ws-count"></b>
       <div class="ws-q"><h2 id="wsTitle"></h2><div class="ws-eq"><div class="ws-eqin"></div></div></div><button type="button" class="ws-hear" aria-label="Read it to me">${svg(ICON.hear)}</button></header>
-      <div class="ws-main"><div class="ws-rail" role="toolbar" aria-label="Tools"></div><div class="ws-area"><div class="ws-board"><div class="ws-sheet"><canvas aria-hidden="true"></canvas></div></div>
+      <div class="ws-main"><div class="ws-rail" role="toolbar" aria-label="Tools"></div><div class="ws-area"><ol class="ws-steps" tabindex="0" aria-label="Steps" aria-live="polite" hidden></ol><div class="ws-board"><div class="ws-sheet"><canvas aria-hidden="true"></canvas></div></div>
       <p class="ws-hint" aria-hidden="true"></p><div class="ws-scroll" hidden></div><div class="ws-menu" hidden><b>Pick a grid. Then type your numbers.</b></div></div>
       <div class="ws-side"><div class="ws-pic" tabindex="0"><div class="ws-picin"></div><div class="ws-more" aria-hidden="true">▼ more</div></div><div class="ws-pad" role="group" aria-label="Number keys" hidden></div></div></div>
       <footer class="ws-foot"><div class="ws-say"><div class="ws-feed"></div><button type="button" class="btn green ws-next" hidden></button></div><div class="ws-answers" role="group" aria-label="Your answer"></div><button type="button" class="ws-tap" aria-label="Tap to hear the question" hidden>${svg(ICON.hear)}</button><p class="ws-note" hidden></p><button type="button" class="btn green ws-done" hidden></button><button type="button" class="btn green ws-check">Check ✓</button></footer>`;
     ui = { tools: {}, grid: null, cw: 0, ch: 0, dpr: 1 };
-    ["head", "back", "count", "q", "eq", "hear", "main", "rail", "area", "board", "sheet", "hint", "scroll", "menu", "pic", "picin", "more", "eqin", "tap", "pad", "foot", "say", "feed", "next", "answers", "check", "note", "done"].forEach((n) => { ui[n] = root.querySelector(".ws-" + n); });
+    ["head", "back", "count", "q", "eq", "hear", "main", "rail", "area", "steps", "board", "sheet", "hint", "scroll", "menu", "pic", "picin", "more", "eqin", "tap", "pad", "foot", "say", "feed", "next", "answers", "check", "note", "done"].forEach((n) => { ui[n] = root.querySelector(".ws-" + n); });
     ui.title = $("wsTitle"); ui.canvas = root.querySelector("canvas"); ui.ctx = ui.canvas.getContext("2d");
     tool("type", "Type", 0, () => { endTyping(); W.tool = "type"; typeFree(); });
     tool("pen", "Pen", 0, choose("pen"));
@@ -352,6 +361,7 @@
     tool("click", "Click pen", 0, () => { clickDraw = !clickDraw; if (stroke) endStroke(); W.tool = "pen"; endTyping(); sync(); });
     tool("erase", "Eraser", 0, choose("erase"));
     tool("grid", "Grid", 0, () => { ui.menu.hidden = false; ui.menu.querySelector("button").focus({ preventScroll: true }); });
+    tool("steps", "Steps", 0, () => { W.steps = !W.steps; sync(); });
     tool("cross", "Cross out", 0, () => { crossing = !crossing; sync(); });
     tool("undo", "Undo", 0, () => step(W.old, W.undone));
     tool("redo", "Redo", 0, () => step(W.undone, W.old));
@@ -359,6 +369,7 @@
     tool("pad", "Keys", 0, () => { if (padOn) pad(false); else { pad(true); if (!typer && !at) typeFree(); } });
     [["hundreds", "100s", "💯"], ["mult", "× table", "✖️"]].forEach(([id, label, icon]) => tool(id, label, icon, () => { SD.MathTools.toggle(id); sync(); }));
     ["+", "−", "×", "÷"].forEach((op) => { const b = el("button", "ws-op", op); b.type = "button"; b.setAttribute("aria-label", { "+": "Add", "−": "Take away", "×": "Multiply", "÷": "Divide" }[op]); b.onclick = () => { A.sfx.tap(); ui.menu.hidden = true; newGrid(op); }; ui.menu.appendChild(b); });
+    ui.own = el("button", "ws-own"); ui.own.type = "button"; ui.own.onclick = () => { A.sfx.tap(); ui.menu.hidden = true; newGrid(q.model.setup.op, q.model.setup.rows); }; ui.menu.appendChild(ui.own);
     [["▲", 0, -1, "up"], ["▼", 0, 1, "down"], ["◀", -1, 0, "left"], ["▶", 1, 0, "right"]].forEach(([t, x, y, n]) => { const b = el("button", x ? "x" : "y", t); b.type = "button"; b.setAttribute("aria-label", "Move the board " + n); b.onclick = () => ui.board.scrollBy(x * 160, y * 160); ui.scroll.appendChild(b); });
     PAD.forEach(([k, t, n]) => { const b = el("button", k === "done" ? "go" : /^\d$/.test(k) ? "n" : ""); b.type = "button"; b.textContent = t || k; b.dataset.k = k; if (n) b.setAttribute("aria-label", n); b.onpointerdown = (e) => e.preventDefault(); b.onclick = () => padKey(k); ui.pad.appendChild(b); });
     const back = el("button", "ws-toans", "▲ Answers"); back.type = "button"; back.onpointerdown = (e) => e.preventDefault(); back.onclick = () => padKey("done"); ui.pad.prepend(back);
@@ -410,6 +421,7 @@
     ui.pic.setAttribute("aria-label", pic ? "Picture for the question" : "Text for the question");
     ui.answers.innerHTML = ""; ui.answers.hidden = !!o.task; ui.note.hidden = ui.done.hidden = !o.task;
     if (o.task) { ui.note.textContent = o.task.note; ui.done.textContent = o.task.back; }
+    const set = q.model && q.model.setup; ui.own.hidden = !set; if (set) ui.own.textContent = `My numbers: ${set.rows.join(` ${set.op} `)}`;
     const longest = Math.max.apply(null, o.list.map((a) => (a.html ? 0 : String(a.text).length)));
     ui.answers.className = "ws-answers" + (longest > 16 ? " long" : "") + (o.list.some((a) => a.html) ? " pics" : ""); ui.answers.style.setProperty("--n", o.list.length);
     ui.buttons = o.list.map((a, i) => {
@@ -463,6 +475,8 @@
       if (b.disabled && W.sel === i) W.sel = -1;
       b.setAttribute("aria-pressed", String(W.sel === i)); b.classList.toggle("no", W.crossed.includes(i)); b.setAttribute("aria-label", b._say + (W.crossed.includes(i) ? ", crossed out" : ""));
     });
+    if (over && W.steps == null && q.model && !q.pics && o.list.some((a) => a.el && a.el.classList.contains("wrong"))) W.steps = true;      // after a miss: how it is done
+    T.steps.hidden = !q.model || q.pics; on("steps", W.steps); showSteps(over);
     ui.check.hidden = over || !card && !o.pick; ui.check.disabled = W.sel < 0 || !go;
     const feed = card ? $("qFeed") : null, said = feed && feed.textContent.trim() ? feed.innerHTML : "", nx = $("qNext"), more = card && !nx.hidden;
     if (ui.feed._h !== said) { ui.feed._h = said; ui.feed.innerHTML = said; }
@@ -473,8 +487,15 @@
     if (more && !(document.activeElement && root.contains(document.activeElement) && document.activeElement !== root) || first) ui.next.focus({ preventScroll: true });
     if (over && padOn) padOn = false;
     rescan();
-    const sig = [ui.say.hidden, said.length, padOn].join();
+    const sig = [ui.say.hidden, said.length, padOn, ui.steps.hidden, ui.steps._h].join();
     if (sig !== ui.sig) { ui.sig = sig; cancelAnimationFrame(syncing); syncing = requestAnimationFrame(() => { if (o) layout(); }); }
+  }
+
+  /** The question's steps over the work. solved: with their results; before that every number still to be found is a blank. */
+  function showSteps(solved) {
+    const s = ui.steps, yes = !!(W.steps && q.model && !q.pics); s.hidden = !yes; root.classList.toggle("stepped", yes && !!solved);
+    const html = yes ? q.model.steps.map((x) => `<li>${(solved ? x.say : x.ask).replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/(\d+)\/(\d+)/g, (m, n, d) => SD.Vis.frac(n, d))}</li>`).join("") : "";
+    if (s._h !== html) { s._h = html; s.innerHTML = html; s.scrollTop = 0; }
   }
 
   /* ---------- One switch ----------
@@ -488,7 +509,7 @@
     if (!ui.next.hidden) return [ui.next];
     if (!ui.menu.hidden) return live(Array.from(ui.menu.querySelectorAll("button")));
     if (part === "pad" && padOn) return live(Array.from(ui.pad.querySelectorAll("button")));
-    if (part === "tools") return live(["grid", "type", "pad", "undo", "redo", "clear", "hundreds", "mult", "cross"].filter((id) => id !== "type" || math()).map((id) => ui.tools[id])).concat(live([o.task ? ui.done : ui.answers]));
+    if (part === "tools") return live(["steps", "grid", "type", "pad", "undo", "redo", "clear", "hundreds", "mult", "cross"].filter((id) => id !== "type" || math()).map((id) => ui.tools[id])).concat(live([o.task ? ui.done : ui.answers]));
     const list = live(crossing ? ui.buttons : ui.buttons.concat(ui.tap, ui.done, ui.check, ui.hear, ui.back, ui.rail, ui.pad));
     if (W.sel >= 0 && !ui.check.disabled) { const i = list.indexOf(ui.check); return list.slice(i).concat(list.slice(0, i)); }
     return list;
@@ -594,6 +615,7 @@
       if (beside) ui.area.style.marginRight = dw + 8 + "px";
       dockNow.place({ x: m.right - dw, y: m.top, w: dw, h: m.height });
     }
+    ui.area.style.setProperty("--st", ui.steps.hidden ? "0px" : ui.steps.offsetHeight + 6 + "px");
     view = { w: ui.board.clientWidth, h: ui.board.clientHeight };
     // the sheet is as big as the window on it, or as the work when that reaches further (a turned tablet, a long division)
     let sw = view.w, sh = view.h;

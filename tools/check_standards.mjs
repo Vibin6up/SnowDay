@@ -14,7 +14,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const quiet = process.argv.includes("--quiet");
 const [docs, ref = "8cba244"] = process.argv.slice(2).filter((a) => a !== "--quiet");
 const say = (line) => { if (!quiet) console.log(line); };
-const FILES = ["js/core/util.js", "js/core/questions.js", "js/core/visuals.js", "js/core/standards_lessons.js", "js/skills/math.js", "js/skills/ela.js"];
+const FILES = ["js/core/util.js", "js/core/questions.js", "js/core/visuals.js", "js/core/standards_lessons.js", "js/skills/model.js", "js/skills/math.js", "js/skills/ela.js"];
 
 function load(read) {
   const ctx = { console };

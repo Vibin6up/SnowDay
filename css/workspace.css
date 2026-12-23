@@ -29,18 +29,24 @@ body.ws-on .toast{ z-index:60; }
 .ws-tool:disabled{ opacity:.45; cursor:default; }
 .ws-dot{ width:24px; height:24px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 2px var(--ink); }
 .ws-area{ flex:1 1 auto; position:relative; min-width:0; min-height:0; }
-.ws-board{ position:absolute; inset:0; overflow:auto; border:3px solid var(--ink); border-radius:16px; background:#fff; touch-action:none; scrollbar-width:none; }
+.ws-board{ position:absolute; inset:var(--st,0px) 0 0; overflow:auto; border:3px solid var(--ink); border-radius:16px; background:#fff; touch-action:none; scrollbar-width:none; }
 .ws-board[data-tool="pen"]{ cursor:crosshair; } .ws-board[data-tool="type"]{ cursor:text; } .ws-board[data-tool="erase"]{ cursor:cell; }
 .ws-board.latched{ border-color:#1c5faf; box-shadow:0 0 0 3px #9cc8f2; }
 .ws-sheet{ position:relative; background-image:radial-gradient(circle,rgba(110,168,229,.5) 1.25px,transparent 1.25px); background-size:24px 24px; }
 .ws-sheet canvas{ position:absolute; left:0; top:0; }
 .ws-text,.ws-typer{ position:absolute; box-sizing:border-box; height:44px; padding:0 4px; margin:0; font:700 28px/44px Andika,"Trebuchet MS",sans-serif; white-space:pre; }
 .ws-typer{ border:0; border-radius:8px; background:#fff8dc; box-shadow:0 0 0 2.5px #1c5faf; outline:none; -webkit-user-select:text; user-select:text; }
-.ws-hint{ position:absolute; left:0; right:0; top:42%; margin:0; text-align:center; font-size:24px; color:#5b6b92; pointer-events:none; }
+/* the question's steps, side by side as far as there is room */
+.ws-steps{ position:absolute; z-index:1; left:0; right:0; top:0; max-height:46%; box-sizing:border-box; overflow:auto; margin:0; padding:7px 10px; display:flex; flex-wrap:wrap; gap:4px 22px; list-style:none; counter-reset:s;
+  border:3px solid var(--ink); border-radius:16px; background:#fff5d6; font-size:calc(21px * var(--lp)); line-height:1.4; }
+.ws-steps li{ counter-increment:s; position:relative; padding-left:34px; } .ws-steps li::before{ content:counter(s); position:absolute; left:0; top:.1em; width:26px; height:26px; border-radius:50%; background:#1c5faf; color:#fff; font:600 16px/26px var(--display); text-align:center; }
+.ws.low .ws-steps{ font-size:16px; padding:3px 8px; } .ws.low .ws-steps li::before{ width:22px; height:22px; font-size:14px; line-height:22px; } .ws.stepped .ws-feed .q-why{ display:none; }
+.ws-own{ flex-basis:100%; min-height:52px; padding:4px 14px; border:3px solid var(--ink); border-radius:14px; background:#fff; font-size:20px; font-weight:600; }
+.ws-hint{ position:absolute; left:0; right:0; top:calc(42% + var(--st,0px) / 2); margin:0; text-align:center; font-size:24px; color:#5b6b92; pointer-events:none; }
 .ws-scroll{ position:absolute; right:10px; bottom:10px; display:flex; gap:6px; }
 .ws-scroll button{ width:44px; height:44px; border:2px solid var(--ink); border-radius:12px; background:rgba(255,255,255,.92); font-size:16px; }
 .ws-scroll:not(.sx) .x, .ws-scroll:not(.sy) .y{ display:none; }
-.ws-menu{ position:absolute; left:8px; top:8px; max-width:calc(100% - 16px); box-sizing:border-box; padding:12px; display:flex; flex-wrap:wrap; gap:10px; border:3px solid var(--ink); border-radius:16px; background:#fff; box-shadow:0 10px 30px rgba(22,40,92,.3); }
+.ws-menu{ position:absolute; z-index:2; left:8px; top:8px; max-width:calc(100% - 16px); box-sizing:border-box; padding:12px; display:flex; flex-wrap:wrap; gap:10px; border:3px solid var(--ink); border-radius:16px; background:#fff; box-shadow:0 10px 30px rgba(22,40,92,.3); }
 .ws-menu b{ width:100%; font-size:17px; }
 .ws-op{ width:64px; height:60px; border:3px solid var(--ink); border-radius:14px; background:#fff5d6; font-size:32px; font-weight:700; line-height:1; }
 

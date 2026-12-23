@@ -37,9 +37,10 @@ Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with 
 
 ## What a pass does not prove
 
-- That the maths is right. A question whose explanation is wrong in the same way as its answer passes (that needs the
-  independent solver of a later package). For `m1_time`, `e1_punctuation`, `e4_commas` and `e5_tense` the key is not
-  compared with the explanation at all, and for `e4_shades` it hardly helps, because the explanation lists every choice.
+- That every ELA key is right. The maths is worked again by `tests/check_steps.mjs`: the steps, the key and, where the title
+  is a sum, the title itself (2,000 questions per skill and grade; `--n 20000 --seed 5` looks further). For
+  `e1_punctuation`, `e4_commas` and `e5_tense` the key is not compared with the explanation at all, and for `e4_shades`
+  it hardly helps, because the explanation lists every choice.
 - That a game is fun, looks right or is easy to use: nobody looks at the pictures. The bot uses the games' test hooks
   (`SD_*_TEST`), so a broken control can hide behind them; only the first seconds use real taps, drags and keys.
 - Every path through a game: it plays grade 3, the easiest course, all answers right. `npm run verify -- extra` adds

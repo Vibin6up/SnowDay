@@ -27,6 +27,8 @@
    *   - answers: 2 to 4 choices, exactly one correct. text is short (numbers, a word). Optional html replaces the
    *           text on the card button (a picture choice); optional say replaces the text when read aloud.
    *   - explain: one or two sentences shown after a wrong answer.
+   *   - model: math only, how it is solved, step by step (js/skills/model.js). On a wrong answer: why = the tag of a known
+   *           mistake, feedback = one sentence about it, said before the explanation.
    * Skills marked fallback:true are only used when no real skill fits (before js/skills/ exists).
    */
   Q.addSkill = function (spec) {
@@ -753,8 +755,8 @@
               }
               done = true; rushed.slow = slowDown; stopInputs(); lock(); fill(q); results.push({ skill: q.skill, correct: false, ms: firstMs, rushed: !!q.rushed }); Q.record(q, false, firstMs);
               q.answers.forEach((x) => { if (x.correct) { x.el.classList.add("reveal"); badge(x, true); } });
-              const expSay = "Not quite. " + (q.explainSay || strip(q.explain || ""));
-              setFeed("info", "Not quite.", q.explain);
+              const expSay = "Not quite. " + (a.feedback ? a.feedback + " " : "") + (q.explainSay || strip(q.explain || ""));
+              setFeed("info", "Not quite.", reason(a.feedback));
               A.say(expSay, blind || dyslexia);
               if (Acc && Acc.announce) Acc.announce(expSay);
               if (o.onAnswer) o.onAnswer(false);
@@ -792,7 +794,8 @@
           box.appendChild(w);
         });
         const nextLabel = i + 1 >= total ? "Done" : "Next";
-        const place = () => { if (!done) layoutCard(o.retry ? "Try again!" : q.explain, nextLabel); else refitBody(); };
+        const reason = (about) => `${about ? about + " " : ""}<span class="q-why">${q.explain || ""}</span>`;      // the mistake, if it is a known one, then how it is done
+        const place = () => { if (!done) layoutCard(o.retry ? "Try again!" : reason(q.answers.map((a) => a.feedback || "").sort((x, y) => y.length - x.length)[0]), nextLabel); else refitBody(); };
         openCard(); place();
         onRelayout = () => { place(); if (!done && ready) unlockIn(LOCK_MS); };    // the answers may have moved
         qt.focus({ preventScroll: true });

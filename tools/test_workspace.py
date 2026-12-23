@@ -11,6 +11,8 @@ Usage:  python3 tools/test_workspace.py [part ...]      Exit code 0 = pass, 1 = 
   town    Santa's question and the refresher lesson
   card    typing, drawing, undo, redo, eraser, clear, keeping the work, a wrong and a right answer against the plain card (first
           try, second try, explanation, Next), the card's own waits, keyboard only, ELA, picture questions, no set-up drawn
+  steps   the question's own steps: blanks before the answer, never a result; all of them after a miss, with the mistake named; its
+          numbers put into a grid; no steps for a question without a model or for a picture question; the same words on the card
   sums    948 - 915, 34 x 27, 1,368 / 4 and 3.4 + 0.75 in the typed grids, by keyboard only and by touch only
   sizes   Chromebook, touch tablet both ways, phone both ways: nothing cut off or covered, targets big enough, room to work
   pics    every math skill with a picture, at grades 1, 3 and 5 and in seven window sizes, with normal and extra-large print and at
@@ -251,6 +253,31 @@ def card_():
         b.drag((500, 300), (560, 360)); check(b.ev("__ink()") > 100, "no drawing on a picture question"); b.shot("pictures.png")
         hear(b); answer(b, True); need(b, "window.__res&&__res.correct===1", 6, "the picture answer"); quiet(b, "pictures")
 
+def steps():
+    print("\nsteps", flush=True)
+    find = lambda sk, g, cond: f"(()=>{{for(let i=0;i<5000;i++){{const q=SD.Q.fromSkill('{sk}',{g});if({cond})return q}}throw new Error('no such question')}})()"
+    said = "[...document.querySelectorAll('.ws-steps li')].map(x=>{const c=x.cloneNode(true);c.querySelectorAll('span').forEach(f=>{if(f.children.length===3)f.replaceWith(f.children[0].textContent+'/'+f.children[2].textContent)});return c.textContent})"
+    miss = "document.querySelectorAll('.ws-ans')[__ques.answers.findIndex(a=>a.why)].click();document.querySelector('.ws-check').click();0"
+    with browser(1366, 600) as b:
+        enter(b)
+        for sk, g, cond in (("m5_order", 5, "/\\+ .*÷/.test(q.title)&&q.answers.some(a=>a.why)"), ("m3_perimeter", 3, "q.answers.some(a=>a.why)"), ("m2_sub100", 2, "q.model.steps.length>3&&q.answers.some(a=>a.why)"), ("m5_fracUnlike", 5, "q.answers.some(a=>a.why)"), ("m1_add20", 1, "q.answers.some(a=>a.why)"), ("m5_div", 5, "q.model.steps.length>6&&q.answers.some(a=>a.why)")):
+            card(b, find(sk, g, cond)); open_ws(b); check(b.ev("document.querySelector('.ws-steps').hidden"), f"{sk}: steps nobody asked for"); room = b.ev("document.querySelector('.ws-board').clientHeight")
+            tool(b, "steps"); check(b.ev("__see('.ws-steps')") == "ok", f"{sk}: no steps"); check(b.ev(said) == b.ev("__ques.model.steps.map(s=>s.ask)"), f"{sk}: before the answer: {b.ev(said)}")
+            check(b.ev("(()=>{const s=document.querySelector('.ws-steps').getBoundingClientRect(),w=document.querySelector('.ws-board').getBoundingClientRect();return s.bottom<=w.top&&w.height>=150})()"), f"{sk}: the steps lie on the work")
+            tool(b, "steps"); check(b.ev("document.querySelector('.ws-steps').hidden&&document.querySelector('.ws-board').clientHeight") == room, f"{sk}: the board does not get its room back")
+            b.ev("__ques.answers.length;SD.Whiteboard.close();SD.Whiteboard.open();0"); card(b, find(sk, g, cond)); open_ws(b); b.ev(miss); time.sleep(0.4)
+            check(b.ev(said) == b.ev("__ques.model.steps.map(s=>s.say)"), f"{sk}: after a miss: {b.ev(said)}")
+            told = b.ev("__ques.answers.find(a=>a.why).feedback"); check(told in b.ev("document.querySelector('.ws-feed').innerText"), f"{sk}: the mistake is not named"); check(b.ev("!document.querySelector('.ws-feed .q-why').getClientRects().length"), f"{sk}: the steps are told twice")
+            b.key("Escape"); check(b.ev("$i('qFeed').textContent") == "Not quite." + told + " " + b.ev("(()=>{const d=document.createElement('div');d.innerHTML=__ques.explain;return d.textContent})()"), f"{sk}: the card says {b.ev('$i(chr)'.replace('chr', chr(39) + 'qFeed' + chr(39)) + '.textContent')}")
+            check(b.ev("__see('#qNext')==='ok'&&__see('#qFeed .fb-text')==='ok'"), f"{sk}: the reason does not fit the card"); b.shot(f"steps-{sk}.png")
+        for sk, g, cond, want in (("m3_addsub", 3, "/−/.test(q.title)", 6), ("m5_div", 5, "true", 0), ("m5_decOps", 5, "/^What is \\d\\.\\d \\+ \\d\\.\\d\\d/.test(q.title)", 0)):
+            card(b, find(sk, g, cond)); open_ws(b); tool(b, "steps"); tool(b, "grid"); tap(b, ".ws-own"); cells = b.ev(GRID); rows = ["".join(v for k, v in sorted(cells.items(), key=lambda x: int(x[0][2:])) if k[0] == r) for r in "12"]
+            a, c = b.ev("__ques.model.setup.rows"); check((rows == [a, c]) if sk != "m5_div" else rows == [c + a, ""], f"{sk}: the grid holds {rows}"); check(b.ev("document.querySelectorAll('.ws-grid .on').length===1"), "no cell to type in")
+            if sk == "m5_decOps": check(len({k[2:] for k, v in cells.items() if v == "."}) == 1, "the points are not in one column")
+        card(b, TWO); open_ws(b); check(b.ev("document.querySelector('.ws-tool[data-tool=steps]').hidden"), "steps without a model"); tool(b, "grid"); check(b.ev("document.querySelector('.ws-own').hidden"), "numbers without a model")
+        b.ev("SD.Q.loadPictures().then(()=>{window.__pics=1});0"); need(b, "window.__pics", 20, "the picture questions"); card(b, "SD.Q.fromSkill('m0_add')"); b.ev("SD.Whiteboard.open();0"); check(b.ev("!!__ques.model&&document.querySelector('.ws-tool[data-tool=steps]').hidden"), "steps to read on a picture question")
+        quiet(b, "steps")
+
 GRID = "Object.fromEntries([...document.querySelectorAll('.ws-cell')].filter(c=>c.textContent).map(c=>[c.dataset.r+','+c.dataset.c,c.textContent]))"
 # op, keys on a keyboard, what must stand in which cell ("row,column")
 SUMS = {"948-915": ("−", ["9", "4", "8", "Enter", "9", "1", "5", "Enter", "3", "3"], {"1,4": "9", "1,5": "4", "1,6": "8", "2,4": "9", "2,5": "1", "2,6": "5", "3,6": "3", "3,5": "3"}),
@@ -437,7 +464,7 @@ def lost():
             print(f"  {what}{', fetched ahead' if early else ''}", flush=True)
 
 if __name__ == "__main__":
-    parts = {"games": games, "tasks": tasks, "town": town, "card": card_, "sums": sums, "sizes": sizes, "pics": pics, "charts": charts, "switch": switch, "press": press, "lost": lost}
+    parts = {"games": games, "tasks": tasks, "town": town, "card": card_, "steps": steps, "sums": sums, "sizes": sizes, "pics": pics, "charts": charts, "switch": switch, "press": press, "lost": lost}
     for n in sys.argv[1:] or parts: parts[n]()
     print("\n" + ("FAIL" if fails else "PASS"))
     for f in fails[:40]: print("  -", f)
