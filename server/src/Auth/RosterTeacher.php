@@ -16,10 +16,12 @@ final class RosterTeacher
         $id = (int) $call->class['id'];
         Roster::remember($call, $id);           // a new class is known at school before its first child comes
         $class = $db->one('SELECT login_mode, flags_json FROM classes WHERE id = ?', [$id]);
+        $lack = array_filter(self::everyone($db, $id), fn (array $c): bool => $c['pictures'] === null);
         return Response::json(['picture_login' => Roster::isOn($call->app, $class), 'allowed' => Roster::isAllowed($call->app, $class['flags_json']),
             'alert_at' => Work::ms(RosterWatch::lastAlert($db, $id)),
             'students' => array_map(fn (array $c): array => ['id' => $c['public_id'], 'locked' => $c['locked'], 'wrong_tries' => $c['wrong_tries'],
-                'last_wrong_at' => Work::ms($c['last_wrong_at']), 'attention' => $c['attention']], array_values(RosterWatch::children($db, $id)))]);
+                'last_wrong_at' => Work::ms($c['last_wrong_at']), 'attention' => $c['attention']], array_values(RosterWatch::children($db, $id))),
+            'no_card' => array_values(array_column($lack, 'public_id'))]);
     }
 
     /** A list of names becomes children with pictures: all of them, or none. With "dry_run" nothing is made. */
@@ -80,35 +82,61 @@ final class RosterTeacher
         }));
     }
 
-    /** New pictures, as many as the class has now. The old ones, the lock and every session of the child end in the same moment. */
+    /**
+     * New pictures, as many as the class has now. The old ones, the lock and every session of the child end in the same moment.
+     * A child who came with Google and has none yet gets their first ones, and plays on.
+     */
     public static function reset(Call $call): Response
     {
         return Response::json(Work::run($call->app->db, function (Db $db) use ($call): array {
             $class = self::lockOn($call, $db);
             $id = (int) $class['id'];
-            $userId = self::lockChild($call, $db, $id);
+            $userId = self::lockChild($call, $db, $id, mayLack: true);
             self::renew($call, $db, $id, $userId, Roster::length($db, $id));
-            return ['code' => Codes::show($class['join_code']), 'card' => self::card($call->app, self::rows($db, $id, $userId)[0])];
+            return ['code' => Codes::show($class['join_code']), 'card' => self::card($call->app, self::rows($db, $id, $userId)[0] ?? throw ApiError::of('not_found')),
+                'linked' => GoogleLinkTeacher::linkOf($db, $userId)];
         }));
     }
 
-    /** The same for the whole class: after the number of pictures changed, or when the sheet of cards was lost. */
+    /** The same for everybody in the class, with or without a card: after the number of pictures changed, or when the sheet of cards was lost. */
     public static function resetAll(Call $call): Response
     {
         return Response::json(Work::run($call->app->db, function (Db $db) use ($call): array {
             $class = self::lockOn($call, $db);
             $id = (int) $class['id'];
             $length = Roster::length($db, $id);
-            foreach (self::lockAll($db, $id) as $userId) {
+            foreach (self::lockAll($db, $id, array_column(self::everyone($db, $id), 'user_id')) as $userId) {
                 self::renew($call, $db, $id, $userId, $length);
             }
-            return ['code' => Codes::show($class['join_code']), 'cards' => array_map(fn (array $r): array => self::card($call->app, $r), self::rows($db, $id))];
+            return ['code' => Codes::show($class['join_code']), 'linked' => GoogleLinkTeacher::linkedIn($db, $id), 'cards' => array_map(fn (array $r): array => self::card($call->app, $r), self::rows($db, $id))];
+        }));
+    }
+
+    /** A card for everybody who has none (D89): the children who came with Google. All other cards and all sessions stay as they are. */
+    public static function giveAll(Call $call): Response
+    {
+        return Response::json(Work::run($call->app->db, function (Db $db) use ($call): array {
+            $class = self::lockOn($call, $db);
+            $id = (int) $class['id'];
+            $length = Roster::length($db, $id);
+            $lack = array_filter(self::everyone($db, $id), fn (array $c): bool => $c['pictures'] === null);
+            $made = self::lockAll($db, $id, array_column($lack, 'user_id'));
+            foreach ($made as $userId) {
+                self::renew($call, $db, $id, $userId, $length);
+            }
+            return ['code' => Codes::show($class['join_code']), 'made' => array_values(array_column(array_filter($lack, fn (array $c): bool => in_array((int) $c['user_id'], $made, true)), 'public_id')),
+                'cards' => array_map(fn (array $r): array => self::card($call->app, $r), self::rows($db, $id))];
         }));
     }
 
     private static function renew(Call $call, Db $db, int $classId, int $userId, int $length): void
     {
-        $now = Pictures::open($db->one('SELECT pin_pictures FROM roster_credentials WHERE user_id = ?', [$userId])['pin_pictures'], $userId, $call->app->config);
+        $row = $db->one('SELECT pin_pictures FROM roster_credentials WHERE user_id = ?', [$userId]);
+        if ($row === null) {
+            self::first($call, $db, $classId, $userId, $length);
+            return;
+        }
+        $now = Pictures::open($row['pin_pictures'], $userId, $call->app->config);
         do {
             $new = Pictures::pick($length);
         } while ($now !== null && Pictures::same($new, $now));      // "new" must not mean the same ones by chance
@@ -118,15 +146,31 @@ final class RosterTeacher
         Work::audit($call, 'roster.reset', $classId, 'user', $userId);
     }
 
-    /** Every picture child of the class, lowest number first, as Work wants accounts to be locked. @return list<int> */
-    private static function lockAll(Db $db, int $classId): array
+    /** The first pictures of a child who is in the class. Nothing ends: there was nothing to guess before. */
+    private static function first(Call $call, Db $db, int $classId, int $userId, int $length): void
     {
-        $ids = array_map(intval(...), array_column(self::rows($db, $classId), 'user_id'));
+        $name = $db->one('SELECT display_name FROM users WHERE id = ?', [$userId])['display_name'];
+        $others = array_column($db->all("SELECT u.display_name FROM enrollments e JOIN users u ON u.id = e.user_id WHERE e.class_id = ? AND e.status = 'active' AND u.id <> ?",
+            [$classId, $userId]), 'display_name');
+        $free = RosterNames::free($name, $others);
+        if ($free !== $name) {                  // two of the same name on the pad, and one child would lock the other out
+            $db->run("UPDATE users SET display_name = ?, name_source = 'teacher' WHERE id = ?", [$free, $userId]);
+            Work::audit($call, 'student.renamed', $classId, 'user', $userId);
+        }
+        $db->run('INSERT INTO roster_credentials (user_id, pin_pictures, rotated_at) VALUES (?, ?, ?)',
+            [$userId, Pictures::seal(Pictures::pick($length), $userId, $call->app->config), Work::now()]);
+        Work::audit($call, 'roster.given', $classId, 'user', $userId);
+    }
+
+    /** Lowest number first, as Work wants accounts to be locked. Leaves out who went to another class meanwhile. @param array<int|string> $ids @return list<int> */
+    private static function lockAll(Db $db, int $classId, array $ids): array
+    {
+        $ids = array_map(intval(...), array_values($ids));
         sort($ids);
         foreach ($ids as $userId) {
             Work::lockUser($db, $userId);
         }
-        return $ids;
+        return array_values(array_filter($ids, fn (int $userId): bool => (Enrollments::find($db, $classId, $userId)['status'] ?? '') === 'active'));
     }
 
     /** The child may try again, with the same pictures. Who is signed in stays so. */
@@ -143,7 +187,7 @@ final class RosterTeacher
     {
         return Response::json(['unlocked' => Work::run($call->app->db, function (Db $db) use ($call): int {
             $id = (int) Work::lockActive($db, (int) $call->class['id'])['id'];
-            return array_sum(array_map(fn (int $userId): int => self::free($call, $db, $id, $userId), self::lockAll($db, $id)));
+            return array_sum(array_map(fn (int $userId): int => self::free($call, $db, $id, $userId), self::lockAll($db, $id, array_column(self::rows($db, $id), 'user_id'))));
         })]);
     }
 
@@ -178,14 +222,14 @@ final class RosterTeacher
         return Roster::isOn($call->app, $class) ? $class : throw RosterError::of('picture_login_off');
     }
 
-    /** The child of the address, locked: in this class now, and with pictures. */
-    private static function lockChild(Call $call, Db $db, int $classId): int
+    /** The child of the address, locked: in this class now, and with pictures unless $mayLack. */
+    private static function lockChild(Call $call, Db $db, int $classId, bool $mayLack = false): int
     {
         $user = Work::lockUser($db, (int) $call->student['id']);
         if ((Enrollments::find($db, $classId, (int) $user['id'])['status'] ?? '') !== 'active') {
             throw ClassError::of('not_in_class');
         }
-        if ($user['auth_type'] !== 'roster' || $db->one('SELECT user_id FROM roster_credentials WHERE user_id = ?', [$user['id']]) === null) {
+        if (!$mayLack && $db->one('SELECT user_id FROM roster_credentials WHERE user_id = ?', [$user['id']]) === null) {
             throw RosterError::of('not_picture_child');
         }
         return (int) $user['id'];
@@ -229,12 +273,20 @@ final class RosterTeacher
             'locked' => (int) $r['failed_count'] >= Roster::TRIES];
     }
 
+    /** The children in the class now, with and without pictures ("pictures" null). @return list<array<string,mixed>> */
+    private static function everyone(Db $db, int $classId): array
+    {
+        return $db->all("SELECT u.id AS user_id, u.public_id, r.user_id AS pictures FROM enrollments e JOIN users u ON u.id = e.user_id
+            LEFT JOIN roster_credentials r ON r.user_id = u.id WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student'
+            ORDER BY u.display_name, u.id", [$classId]);
+    }
+
     /** login_cards_for_class of tests/migrations/queries.txt: only children who are in the class now. */
     private static function rows(Db $db, int $classId, ?int $userId = null): array
     {
         return $db->all("SELECT r.user_id, u.public_id, u.display_name, r.pin_pictures, r.failed_count FROM enrollments e
             JOIN roster_credentials r ON r.user_id = e.user_id JOIN users u ON u.id = e.user_id
-            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.auth_type = 'roster'" . ($userId === null ? '' : ' AND u.id = ?') . '
+            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student'" . ($userId === null ? '' : ' AND u.id = ?') . '
             ORDER BY u.display_name, u.id', $userId === null ? [$classId] : [$classId, $userId]);
     }
 }

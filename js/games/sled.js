@@ -36,23 +36,20 @@
     bunny: {
       id: "bunny", name: "Bunny Slope", shortName: "Bunny", icon: "🛷", ride: "sled",
       cruise: 15.5, boost: 24.5, slow: 8.5,
-      gateCoins: 2, gateBonus: 0, strongBonus: 0,
       jumpV: 10.0, rampChance: 0.28, slalomChance: 0.0, doubleObs: 0.35,
       blurb: "Cozy sled run & bonus snowflakes!"
     },
     pine: {
       id: "pine", name: "Pine Run", shortName: "Pine Run", icon: "🎿", ride: "skis",
       cruise: 18.5, boost: 28.5, slow: 10.5,
-      gateCoins: 3, gateBonus: 1, strongBonus: 0,
       jumpV: 11.4, rampChance: 0.38, slalomChance: 0.45, doubleObs: 0.55,
-      blurb: "Faster skis, slalom weaves & +1 bonus coin on gates!"
+      blurb: "Faster skis, slalom weaves & a bigger finish bonus!"
     },
     peak: {
       id: "peak", name: "Avalanche Peak", shortName: "Peak", icon: "🏂", ride: "snowboard",
       cruise: 21.0, boost: 32.0, slow: 12.0,
-      gateCoins: 3, gateBonus: 1, strongBonus: 2,
       jumpV: 13.0, rampChance: 0.48, slalomChance: 0.40, doubleObs: 0.65,
-      blurb: "Big air ramps, spin tricks & +2 strong-run bonus!"
+      blurb: "Big air ramps, spin tricks & the biggest finish bonus!"
     }
   };
   const LANE_COL = [0xe84855, 0x3a8ee6, 0xff9f1c, 0x9b5de5];
@@ -985,9 +982,10 @@
       };
       const onBlur = () => { keys.l = keys.r = false; };
       window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKey); window.addEventListener("blur", onBlur);
-      let drag = null;
+      let drag = null, touched = false;     // touched = the child has steered on this ride
       ctx.onPointer((e) => {
         if (phase !== "run") return;
+        if (e.type !== "move" || drag) touched = true;     // a pointer that only passes over is not steering
         if (e.type === "down") drag = { x: e.x, tx0: tx, moved: 0 };
         else if (e.type === "move" && drag) { drag.moved = Math.max(drag.moved, Math.abs(e.x - drag.x)); tx = U.clamp(drag.tx0 + (e.x - drag.x) * (2 * XMAX) / (0.55 * window.innerWidth), -XMAX, XMAX); }
         else if (e.type === "up" && drag) { if (drag.moved < 10) tx = U.clamp(tx + (e.x < window.innerWidth / 2 ? -2.6 : 2.6), -XMAX, XMAX); drag = null; }
@@ -1000,12 +998,12 @@
       let dist = 0, nextEvt = 26, lastLineX = 99;
       let rowT = 0, roundI = 0, rs = "idle", nextAskT = 5.4, askT = 0, rowZ = 0, q = null, ans = null, rightLane = 0, nAns = 0, lastPassT = 0;
       let choiceSpeech = "", choiceUntil = 0, finCut = false, holdT = 0, holdG = null, boostAcc = 0, confAcc = 0;
-      let right = 0, streak = 0, bestStreak = 0, tricks = 0, nFlakes = 0, coinsEarned = 0;
+      let right = 0, streak = 0, bestStreak = 0, tricks = 0, nFlakes = 0;
       const trick = { active: false, t: 0, dur: 1, spin: 0, flip: 0, style: 0 };
       const gx = [0, 0, 0, 0];
       const camP = [0, 0, 0], camL = [0, 0, 0], cam = { a: Math.PI * 0.9, r: 7.2, h: 1.5, c: 0 }, cl = new THREE.Vector3(0, h(SZ) + 1.3, SZ);
       const baseFov = E.camera.fov; let fov = baseFov;
-      const report = (extra) => { if (HOOK) { HOOK.state = { phase, tier: tier.id, round: roundI, right, streak, tricks, flakes: nFlakes, coins: coinsEarned, T: +T.toFixed(1), extra: extra || "" }; if (extra && HOOK.pauseOn === extra) { HOOK.pauseOn = ""; E.paused = true; } } };
+      const report = (extra) => { if (HOOK) { HOOK.state = { phase, tier: tier.id, round: roundI, right, streak, tricks, flakes: nFlakes, coins: ctx.earned(), T: +T.toFixed(1), extra: extra || "" }; if (extra && HOOK.pauseOn === extra) { HOOK.pauseOn = ""; E.paused = true; } } };
       const chips = () => ctx.chips([{ id: "tier", icon: tier.icon, value: tier.shortName }, { id: "gates", icon: "🚩", value: `${roundI}/${ROUNDS}` }, { id: "flakes", icon: "❄️", value: nFlakes }]);
 
       function applyTier(id) {
@@ -1211,11 +1209,10 @@
       }
       function setGreen(G, i) { if (G.green) return; G.green = true; drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, 1); G.tex.needsUpdate = true; G.pulse = 1; }
       let laterT = -1, laterText = "";
-      /** Right answer: coins and a boost. label = the answer to show ("" after the card, which showed it already). */
+      /** Right answer (already paid when it was recorded): a boost. label = the answer to show ("" after the card, which showed it already). */
       function rideRight(label) {
         streak++; if (streak > bestStreak) bestStreak = streak;
-        const gain = tier.gateCoins;
-        right++; coinsEarned += gain; ctx.coins(gain);
+        right++;
         sfx("right"); sfx("boost", "whoosh");
         if (streak >= 2 && SD.A && SD.A.sfx && SD.A.sfx.combo) SD.A.sfx.combo(streak);
         boostT = 2.4; fovKick = 1; slowT = 0; shake = Math.max(shake, E.reduceMotion ? 0 : 0.22);
@@ -1224,7 +1221,7 @@
         flash(0x8dff8a, 0.8);
         const streakTag = streak >= 2 ? `  🔥 x${streak}` : "";
         const ansLabel = label && /[a-zA-Z]/.test(label) ? '"' + label + '"' : label;
-        say(`Nice! ✓${ansLabel ? " " + ansLabel : ""}${streakTag}  ⭐ +${gain}`, 1900, `Nice! ${label}`.trim());
+        say(`Nice! ✓${ansLabel ? " " + ansLabel : ""}${streakTag}${ctx.gain() ? "  ⭐ " + ctx.money(ctx.gain()) : ""}`, 1900, `Nice! ${label}`.trim());
         kid.react("cheer");
         if (roundI < ROUNDS && Math.random() < (tier.id === "peak" ? 0.85 : tier.id === "pine" ? 0.55 : 0.45)) {
           spawnRamp(-58, U.rand(-5, 5));
@@ -1243,7 +1240,9 @@
         let lane = -1;
         for (let i = 0; i < nAns; i++) if (Math.abs(sx - gx[i]) < GATE_HW * gates[i].sc + 0.25) lane = i;
         const ok = lane === rightLane, ms = Math.round((T - askT) * 1000 / TS), rightText = gates[rightLane].text;
-        try { ctx.Q.record(q, ok, ms); } catch (e) { console.error(e); }
+        // a right answer always pays; a ride nobody has steered yet earns nothing on top (no finish bonus, no pickups)
+        const noInput = !touched;
+        try { ctx.Q.record(q, ok, ms, { noInput }); } catch (e) { console.error(e); }
         roundI++; rs = "after"; lastPassT = T; nextAskT = Math.max(askT + roundGap, T + 3.5 * a11yT);
         const G = gates[rightLane];
         setGreen(G, rightLane); G.pulse = 1;
@@ -1325,11 +1324,11 @@
         ];
         if (bestStreak >= 2) lines.push(`Best streak: ${bestStreak} in a row`);
         if (tricks > 0) lines.push(`Jump tricks: ${tricks}`);
-        lines.push(`Snowflakes caught: ${nFlakes}`, `Coins earned: ${coinsEarned}`);
+        lines.push(`Snowflakes caught: ${nFlakes}`);
         ctx.finish({
           title: right >= 4 ? `Super ${tier.id === "bunny" ? "sledding" : tier.id === "pine" ? "skiing" : "snowboarding"}!` : right >= 2 ? "What a ride!" : "Nice ride!",
           lines,
-          coins: 0, earned: coinsEarned, right, total: ROUNDS, score: right * 10 + nFlakes + tricks * 3
+          variant: tier.id, right, total: ROUNDS, score: right * 10 + nFlakes + tricks * 5
         });
       }
 
@@ -1377,8 +1376,8 @@
         // steering
         if (phase === "run") {
           const kd = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
-          if (kd) tx = U.clamp(tx + kd * 12 * dt, -XMAX, XMAX);
-          if (HOOK && HOOK.steer && (rs === "gates" || (rs === "ask" && T > askT + HOLD_T - 1))) tx = gx[HOOK.steer === "wrong" ? (rightLane + 1) % nAns : rightLane];
+          if (kd) { tx = U.clamp(tx + kd * 12 * dt, -XMAX, XMAX); touched = true; }
+          if (HOOK && HOOK.steer && (rs === "gates" || (rs === "ask" && T > askT + HOLD_T - 1))) { tx = gx[HOOK.steer === "wrong" ? (rightLane + 1) % nAns : rightLane]; touched = true; }
         }
         const want = U.clamp((tx - sx) * 7, -12, 12);
         vx += (want - vx) * Math.min(1, dt * 10);
@@ -1390,15 +1389,11 @@
             hopY = 0;
             if (trick.active) {
               trick.active = false; trick.t = 0; tricks++;
-              const prevBucket = Math.floor(nFlakes / 5);
-              nFlakes += 2;
-              if (Math.floor(nFlakes / 5) > prevBucket) { coinsEarned++; ctx.coins(1); sfx("jingle"); }
-              coinsEarned++; ctx.coins(1);
               if (SD.A && SD.A.sfx && SD.A.sfx.land) SD.A.sfx.land(); else sfx("crunch");
               sparkBurst(sx, h(SZ) + 0.35, SZ + 0.85, 20, 4.4);
               puffBurst(sx, h(SZ) + 0.25, SZ, 12, 2.6);
               shake = Math.max(shake, E.reduceMotion ? 0 : 0.35);
-              if (rs === "idle" || rs === "after") say(tier.id === "peak" ? "Big Air Trick! 🏂 +1" : "Awesome Jump! ✨ +1", 1500);
+              if (rs === "idle" || rs === "after") say(tier.id === "peak" ? "Big Air Trick! 🏂" : "Awesome Jump! ✨", 1500);
               chips();
             } else if (hopV < -2.2) {
               const runOff = tier.id === "bunny" ? 0.52 : tier.id === "pine" ? 0.20 : 0.14;
@@ -1453,11 +1448,11 @@
           }
           const gy = h(f.z), y = gy + 1.55 + (f.dy || 0) + Math.sin(T * 3 + i) * 0.16;
           if (f.z >= SZ - 1 && pz <= SZ + 1 && Math.abs(sx - f.x) < 1.35 && Math.abs(hopY - (f.dy || 0)) < 2.2) {
-            f.on = false; nFlakes++;
+            f.on = false; nFlakes++; ctx.pickup("flake");
             flakeD.position.set(0, -9999, 0); flakeD.scale.setScalar(0); flakeD.updateMatrix();
             flakeMesh.setMatrixAt(i, flakeD.matrix); flakeShMesh.setMatrixAt(i, flakeD.matrix);
             sparkBurst(f.x, y, f.z, 7, 3);
-            if (nFlakes % 5 === 0) { coinsEarned++; ctx.coins(1); sfx("jingle"); } else sfx("pop");
+            if (nFlakes % 5 === 0) sfx("jingle"); else sfx("pop");
             chips(); continue;
           }
           const camFade = f.z > SZ + 1.4 ? Math.max(0.01, 1 - (f.z - (SZ + 1.4)) / 1.6) : 1;
@@ -1523,12 +1518,7 @@
           if (phase === "run" && finish.z >= SZ - 0.5) {
             phase = "finish"; finT = 0; tx = sx; finCut = true;
             if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
-            if (tier.strongBonus > 0 && right >= 3) {
-              coinsEarned += tier.strongBonus; ctx.coins(tier.strongBonus);
-              say(`You made it! ${tier.icon} Strong Run +${tier.strongBonus}! 🎉`, 3500, "You made it! Strong run bonus!");
-            } else {
-              say("You made it! 🎉", 3500, "You made it!");
-            }
+            say("You made it! 🎉", 3500, "You made it!");
             sfx("cheer");
             for (let i = 0; i < 5; i++) sparkBurst(-8 + i * 4 + U.rand(-1, 1), h(finish.z) + 9.6, finish.z + 4.5, 22, 4);   // above the sign and behind the arch: never across the FINISH lettering
             flash(0xffe27a, 0.75);

@@ -336,10 +336,18 @@
       townFound: p.townFound && typeof p.townFound === "object" ? { day: String(p.townFound.day || ""), ids: normUniqueIds(p.townFound.ids), paid: Object.assign({}, obj(p.townFound.paid)) } : undefined,
       townSeen: p.townSeen && typeof p.townSeen === "object" ? JSON.parse(JSON.stringify(p.townSeen)) : undefined,
       clock: normClock(p.clock),
+      haste: normHaste(p.haste),
       created: p.created || Date.now(), updatedAt: p.updatedAt || p.created || Date.now()
     };
   }
   S.normPlayer = normPlayer;
+  /* How hasty this player's latest answers were, for SD.Q.rushWait. last: [time, 1 = wrong and fast, a number that makes
+     it unlike any other], oldest first. open: when the round that is not finished was last played (0 = none). */
+  const MAX_HASTE = 12, byTime = (l) => l.sort((x, y) => x[0] - y[0]).slice(-MAX_HASTE);
+  function normHaste(h) {
+    h = obj(h);
+    return { last: byTime((Array.isArray(h.last) ? h.last : []).filter((x) => Array.isArray(x) && +x[0] > 0).map((x) => [+x[0], x[1] ? 1 : 0, +x[2] || 0])), open: Math.max(0, +h.open || 0) };
+  }
 
   function normSettings(s) {
     s = obj(s);
@@ -482,7 +490,8 @@
       plays: mAdd, skills: mAdd, daily: mAdd, topStars: mAdd,
       best: (b2, m2, t2) => { const o = {}; unionKeys(obj(t2), obj(m2)).forEach((k) => { o[k] = mMax(0, obj(m2)[k], obj(t2)[k]); }); return o; }
     }),
-    porch: (b, m, t, win) => mMap(b, m, t, win, { jingle: mPick })
+    porch: (b, m, t, win) => mMap(b, m, t, win, { jingle: mPick }),
+    haste: (b, m, t, win) => mMap(b, m, t, win, { last: (b2, m2, t2) => byTime(mList(b2, m2, t2)) })   // answers from every tab
   };
   /* Coins add up, except where both tabs did the same one-time thing (that counts once) or together spent more than there
      was (then the latest purchase goes back to the shop: no item for coins that were already used). */
@@ -1408,6 +1417,26 @@
     ms = +ms; if (isFinite(ms) && ms > 0) r[2] += Math.min(Math.round(ms), 120000);
     d.skills[skill] = r;
     touch(p); S.persist();
+  };
+  /** Remember one answer for SD.Q.rushWait: hasty = wrong and fast. Hasty ones are stored at once, for a reload or another tab. */
+  S.noteHaste = function (hasty) {
+    const p = S.player; if (!p) return;
+    const h = p.haste = normHaste(p.haste);
+    h.last = byTime(h.last.concat([[Math.max(Date.now(), h.last.length ? h.last[h.last.length - 1][0] + 1 : 0), hasty ? 1 : 0, Math.floor(Math.random() * 1e6)]]));
+    S.persist(!!hasty);
+  };
+  /** The latest answers, oldest first, true for each hasty one; those from other tabs too. */
+  S.hasteOf = function () {
+    if (!S.player) return [];
+    sync();
+    return normHaste(S.player.haste).last.map((x) => !!x[1]);
+  };
+  /** A round is being played now (true), or is finished (false). Returns when it was last played before this, 0 = finished. */
+  S.roundOpen = function (on) {
+    const p = S.player; if (!p) return 0;
+    const h = p.haste = normHaste(p.haste), was = h.open;
+    h.open = on ? Date.now() : 0; S.persist();
+    return was;
   };
   /**
    * Called when a game ends. score is whatever the game counts (hits, fish, cups...).
