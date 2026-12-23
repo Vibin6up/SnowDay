@@ -19,7 +19,6 @@
   let memoryScaffold = Object.assign({}, DEFAULT_SCAFFOLD);
   let activeTool = null; // "hundreds" | "mult" | null
   let collapsed = false;
-  let dockSide = "right"; // "right" | "left"
   let curQ = null;
   let lastShownQ = null;
   let animToken = 0;
@@ -57,19 +56,6 @@
     }
   }
 
-  function cleanText(html) {
-    if (!html) return "";
-    return String(html)
-      .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
-      .replace(/<[^>]+>/g, " ")
-      .replace(/&minus;|&#8722;|&ndash;/gi, "−")
-      .replace(/&times;|&#215;/gi, "×")
-      .replace(/&divide;|&#247;/gi, "÷")
-      .replace(/&nbsp;/gi, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-
   function questionGrade(q) {
     if (q && q.grade != null) return Math.round(+q.grade);
     const p = getPlayer();
@@ -78,33 +64,27 @@
     return 3;
   }
 
+  /* What kind of practice each skill is, for the miss counters and the helper charts. A skill that is not here counts
+     as neither. This belongs on the skill itself (`family` in js/skills/math.js), which wins as soon as it is there. */
+  const FAMILY = {
+    m1_add20: "addsub", m1_sub20: "addsub", m2_add100: "addsub", m2_sub100: "addsub", m3_addsub: "addsub", m4_addsub: "addsub",
+    m2_arrays: "multdiv", m3_mult: "multdiv", m3_div: "multdiv", m4_mult: "multdiv", m4_divrem: "multdiv", m4_factors: "multdiv",
+    m5_mult: "multdiv", m5_div: "multdiv",
+    m1_tensones: "none", m1_compare: "none", m1_time: "none", m1_coins: "none", m1_shapes: "none", m2_skip: "none",
+    m2_placevalue: "none", m2_time5: "none", m2_coins: "none", m3_round: "none", m3_fractions: "none", m3_area: "none",
+    m3_perimeter: "none", m3_time1: "none", m4_fracEquiv: "none", m4_fracCompare: "none", m4_fracAddLike: "none",
+    m4_decimals: "none", m4_angles: "none", m5_fracUnlike: "none", m5_fracWhole: "none", m5_decPlace: "none",
+    m5_decOps: "none", m5_order: "none", m5_volume: "none", m5_convert: "none"
+  };
+  function familyOf(id) {
+    const spec = SD.Q && SD.Q.realSkills && SD.Q.realSkills().find((k) => k.id === id);
+    return (spec && spec.family) || FAMILY[id] || "none";
+  }
+
   function classifyQuestion(q) {
     if (!q || q.subject !== "math") return { isAddSub: false, isMultDiv: false };
-    const g = questionGrade(q);
-    const skillStr = String(q.skill || "").toLowerCase();
-    const textStr = cleanText(`${q.title || ""} ${q.body || ""} ${q.speak || ""}`).toLowerCase();
-    const parsed = SD.Whiteboard && typeof SD.Whiteboard.parseVerticalMath === "function"
-      ? SD.Whiteboard.parseVerticalMath(q)
-      : null;
-
-    const parsedMultDiv = !!(parsed && (parsed.kind === "division" || (parsed.kind === "vertical" && parsed.op === "×")));
-    const parsedAddSub = !!(parsed && parsed.kind === "vertical" && (parsed.op === "+" || parsed.op === "−"));
-
-    const looksMultDiv = parsedMultDiv ||
-      /mul|div|times|quotient|product|mult/.test(skillStr) ||
-      (/[×*÷]/.test(textStr) && !/[+−]/.test(textStr)) ||
-      (/\b(?:times|multiplied\s+by|divided\s+by|groups?\s+of|rows?\s+of)\b/.test(textStr) && !/\b(?:plus|minus)\b/.test(textStr));
-
-    const looksAddSub = parsedAddSub ||
-      /add|sub|plus|minus|hundreds|regroup|twostep/.test(skillStr) ||
-      (/fact/.test(skillStr) && !/mul|div|times|quotient|product/.test(skillStr)) ||
-      /[+−]/.test(textStr) ||
-      /\d\s*-\s*\d/.test(textStr) ||
-      /\b(?:plus|minus|altogether|how\s+many\s+more|are\s+left)\b/.test(textStr);
-
-    const isMultDiv = g >= 3 && g <= 5 && looksMultDiv;
-    const isAddSub = g >= 2 && g <= 3 && looksAddSub && !looksMultDiv;
-    return { isAddSub, isMultDiv, parsed };
+    const g = questionGrade(q), family = familyOf(q.skill);
+    return { isAddSub: g >= 2 && g <= 3 && family === "addsub", isMultDiv: g >= 3 && g <= 5 && family === "multdiv" };
   }
 
   function stopPtrLeak(el) {
@@ -163,7 +143,6 @@
         '    <span class="mt-chip" id="mtChip"></span>',
         '    <div class="mt-actions">',
         '      <button type="button" class="mt-btn" id="mtClearMarksBtn" hidden>Clear Marks</button>',
-        '      <button type="button" class="mt-btn" id="mtMoveBtn" aria-label="Move helper chart" title="Move left or right">⇄ Move</button>',
         '      <button type="button" class="mt-btn" id="mtCollapseBtn" aria-label="Collapse helper chart" aria-expanded="true">▾ Tuck</button>',
         '      <button type="button" class="mt-btn mt-close" id="mtCloseBtn" aria-label="Close helper chart">✕</button>',
         '    </div>',
@@ -186,15 +165,6 @@
           clearHundredsMarks(true);
         };
       }
-      const moveBtn = $("mtMoveBtn");
-      if (moveBtn) {
-        moveBtn.onclick = (e) => {
-          e.stopPropagation();
-          if (SD.A && SD.A.sfx && SD.A.sfx.tap) SD.A.sfx.tap();
-          dockSide = dockSide === "right" ? "left" : "right";
-          MathTools.positionDock();
-        };
-      }
       const colBtn = $("mtCollapseBtn");
       if (colBtn) {
         colBtn.onclick = (e) => {
@@ -202,6 +172,7 @@
           if (SD.A && SD.A.sfx && SD.A.sfx.tap) SD.A.sfx.tap();
           collapsed = !collapsed;
           syncCollapseUI();
+          if (!collapsed) pauseForChart();
           MathTools.positionDock();
         };
       }
@@ -384,6 +355,14 @@
     }
   }
 
+  /** The question is out in a moving game, not on the card. */
+  const inScene = () => !!(SD.Whiteboard && SD.Whiteboard.mode && SD.Whiteboard.mode() === "world");
+  /** In a moving game an open chart would hide the answers, so it opens beside the whiteboard, which pauses the game. */
+  function pauseForChart() {
+    const wb = SD.Whiteboard;
+    if (inScene() && !wb.isOpen()) wb.open();
+  }
+
   /* ---------- Tool Bar Sync (#qTools & #bannerTools) ---------- */
   function renderToolButtonsInto(container, list, btnClass) {
     if (!container) return;
@@ -422,8 +401,7 @@
     const tools = MathTools.toolsForQuestion(targetQ);
     const card = $("qCard");
     const cardOpen = !!(card && card.classList.contains("open"));
-    const banner = $("banner");
-    const bannerShown = !!(banner && banner.classList.contains("show"));
+    const bannerShown = !!(SD.Whiteboard && SD.Whiteboard.canShowBanner && SD.Whiteboard.canShowBanner());
 
     const qToolsEl = $("qTools");
     if (qToolsEl) {
@@ -455,74 +433,32 @@
     return out;
   };
 
-  MathTools.getReservedWidth = function () {
-    if (!activeTool) return 0;
-    const winW = (typeof window !== "undefined" && window.innerWidth) || 1280;
-    return activeTool === "mult"
-      ? Math.min(470, Math.round(winW * 0.41))
-      : Math.min(410, Math.round(winW * 0.36));
+  /** The open chart, for the one placement routine (Whiteboard.positionBoard). Null when none is open. */
+  MathTools.dock = function () {
+    if (!activeTool || !dockEl) return null;
+    return {
+      kind: activeTool, collapsed,
+      place(r) {
+        const panel = dockEl.querySelector(".mt-panel");
+        dockEl.style.cssText = `left:${Math.round(r.x)}px;top:${Math.round(r.y)}px;width:${Math.round(r.w)}px`;
+        if (panel) panel.style.height = collapsed ? "" : Math.round(r.h) + "px";
+        if (panel) panel.classList.toggle("is-short", r.h < 260);
+      }
+    };
   };
+
+  /** The Board and chart buttons on the banner depend on what the banner says (UI.banner calls this). */
+  MathTools.syncButtons = function () { syncToolButtons(); };
 
   MathTools.positionDock = function () {
     if (!dockEl) return;
-    if (!activeTool) {
-      dockEl.hidden = true;
-      return;
-    }
-    const winW = (typeof window !== "undefined" && window.innerWidth) || 1280;
-    const winH = (typeof window !== "undefined" && window.innerHeight) || 720;
-    const card = $("qCard");
-    const cardOpen = !!(card && card.classList.contains("open"));
-    const wbOpen = !!(SD.Whiteboard && typeof SD.Whiteboard.isOpen === "function" && SD.Whiteboard.isOpen());
-    const panel = dockEl.querySelector(".mt-panel");
-    const gridWrap = $("mtBody");
-
-    dockEl.style.position = "fixed";
-    dockEl.style.zIndex = "44";
-
-    // Side-by-side when Whiteboard is open on wide screens puts MathTools on right
-    const effectiveSide = (wbOpen && winW >= 880) ? "right" : dockSide;
-    if (effectiveSide === "left") {
-      dockEl.style.left = "12px";
-      dockEl.style.right = "auto";
-    } else {
-      dockEl.style.right = "12px";
-      dockEl.style.left = "auto";
-    }
-
-    const targetW = activeTool === "mult"
-      ? Math.min(470, winW - 24)
-      : Math.min(400, winW - 24);
-    const maxW = (wbOpen && winW >= 880)
-      ? Math.min(targetW, Math.round(winW * 0.44))
-      : targetW;
-    dockEl.style.width = (collapsed ? Math.min(280, maxW) : maxW) + "px";
-
-    if (cardOpen) {
-      const hud = $("hud");
-      const hudBottom = (hud && !hud.hidden) ? hud.getBoundingClientRect().bottom : 0;
-      const topPx = hudBottom > 12 ? Math.round(hudBottom + 8) : 8;
-      const qRect = card.getBoundingClientRect();
-      const estTop = winH - Math.min(card.offsetHeight || 360, Math.round(winH * 0.62)) - 18;
-      const safeTop = qRect.top > winH - 60 ? estTop : Math.min(qRect.top, estTop + 40);
-      const maxH = Math.max(150, Math.min(380, Math.round(safeTop - topPx - 10)));
-      dockEl.style.top = topPx + "px";
-      dockEl.style.bottom = "auto";
-      if (panel) panel.style.maxHeight = maxH + "px";
-      if (gridWrap) gridWrap.style.maxHeight = Math.max(96, maxH - 48) + "px";
-    } else {
-      const b = $("banner");
-      const bRect = b && b.classList.contains("show") ? b.getBoundingClientRect() : null;
-      const hud = $("hud");
-      const hudBottom = (hud && !hud.hidden) ? hud.getBoundingClientRect().bottom : 0;
-      const minTop = hudBottom > 12 ? Math.round(hudBottom + 10) : 76;
-      const topPx = Math.max(minTop, bRect && bRect.bottom > 20 ? Math.round(bRect.bottom + 10) : 88);
-      const maxH = Math.max(180, Math.min(420, Math.round(winH - topPx - 120)));
-      dockEl.style.top = topPx + "px";
-      dockEl.style.bottom = "auto";
-      if (panel) panel.style.maxHeight = maxH + "px";
-      if (gridWrap) gridWrap.style.maxHeight = Math.max(110, maxH - 48) + "px";
-    }
+    if (!activeTool) { dockEl.hidden = true; return; }
+    if (SD.Whiteboard && SD.Whiteboard.positionBoard && SD.Whiteboard.positionBoard()) return;
+    // a game is running with no board: tucked away under the banner, at the right edge
+    const b = $("banner"), hud = $("hud"), shown = b && b.classList.contains("show");
+    const y = Math.max(76, hud && !hud.hidden ? hud.getBoundingClientRect().bottom + 10 : 0, shown ? b.offsetTop + b.offsetHeight + 12 : 0);
+    const w = Math.min(collapsed ? 300 : 400, window.innerWidth - 24);
+    MathTools.dock().place({ x: window.innerWidth - w - 12, y, w, h: Math.max(180, Math.min(420, window.innerHeight - y - 120)) });
   };
 
   MathTools.open = function (kind) {
@@ -530,7 +466,8 @@
     const dock = ensureDock();
     if (!dock) return false;
     activeTool = kind;
-    collapsed = false;
+    // it can open by itself during a game: then only its title bar, so it never covers an answer
+    collapsed = inScene() && !SD.Whiteboard.isOpen();
 
     const title = $("mtTitle");
     const hcGrid = $("mtHundredsGrid");
@@ -555,18 +492,8 @@
     dock.hidden = false;
     dock.classList.add("open");
     MathTools.positionDock();
-    if (SD.Whiteboard && typeof SD.Whiteboard.isOpen === "function" && SD.Whiteboard.isOpen()) {
-      SD.Whiteboard.positionBoard();
-    }
     syncToolButtons();
-    if (typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(() => {
-        if (activeTool) MathTools.positionDock();
-      });
-    }
-    setTimeout(() => {
-      if (activeTool) MathTools.positionDock();
-    }, 480);
+    requestAnimationFrame(() => { if (activeTool) MathTools.positionDock(); });     // the card may still be opening
     return true;
   };
 
@@ -578,16 +505,16 @@
       dockEl.classList.remove("open");
       dockEl.hidden = true;
     }
-    if (SD.Whiteboard && typeof SD.Whiteboard.isOpen === "function" && SD.Whiteboard.isOpen()) {
-      SD.Whiteboard.positionBoard();
-    }
+    if (SD.Whiteboard && SD.Whiteboard.positionBoard) SD.Whiteboard.positionBoard();
     syncToolButtons();
   };
 
   MathTools.toggle = function (kind) {
     if (activeTool === kind) MathTools.close(kind);
-    else MathTools.open(kind);
+    else { MathTools.open(kind); pauseForChart(); collapsed = false; syncCollapseUI(); MathTools.positionDock(); }
   };
+  /** Older name, with the older ids, still used by the buttons in the cocoa order bubble. */
+  MathTools.toggleTool = (id) => MathTools.toggle({ hundredsChart: "hundreds", multTable: "mult" }[id] || id);
 
   MathTools.isOpen = function (kind) {
     return kind ? activeTool === kind : !!activeTool;
@@ -632,6 +559,7 @@
    */
   MathTools.animateHundredsSolution = function (start, delta, opts) {
     stopHundredsAnimationOnly();
+    if (curQ) return Promise.resolve();        // it ends on the answer: never while a question is up
     opts = opts || {};
     const myToken = animToken;
     const s = Math.max(1, Math.min(100, Math.round(+start || 1)));
@@ -797,7 +725,8 @@
 
   /**
    * Respond to a newly displayed question: sync buttons, auto-open forced charts,
-   * and trigger guided non-blocking walkthroughs when hundredsGuideLeft / multGuideLeft > 0.
+   * and keep the chart open while hundredsGuideLeft / multGuideLeft > 0. The guided walkthroughs themselves are off:
+   * they end on the answer, so they belong after the child has answered.
    */
   MathTools.onQuestionShow = function (q) {
     if (!q || q.subject !== "math") {
@@ -814,7 +743,7 @@
     MathTools.stopAnimations();
 
     const sc = ensureScaffold();
-    const { isAddSub, isMultDiv, parsed } = classifyQuestion(q);
+    const { isAddSub, isMultDiv } = classifyQuestion(q);
     syncToolButtons(q);
 
     if (isAddSub) {
@@ -822,17 +751,6 @@
         sc.hundredsGuideLeft--;
         persistScaffold();
         MathTools.open("hundreds");
-        if (parsed && parsed.kind === "vertical" && (parsed.op === "+" || parsed.op === "−")) {
-          const a = parseInt(String(parsed.a).replace(/,/g, ""), 10);
-          const b = parseInt(String(parsed.b).replace(/,/g, ""), 10);
-          const signedDelta = parsed.op === "−" ? -b : b;
-          const end = a + signedDelta;
-          if (Number.isFinite(a) && Number.isFinite(b) && a >= 1 && a <= 100 && end >= 1 && end <= 100) {
-            MathTools.animateHundredsSolution(a, signedDelta, { forceSpeak: true });
-          } else {
-            notifyCalm("Use the Hundreds Chart for tens and ones!");
-          }
-        }
         return;
       }
       if (sc.forcedHundreds) {
@@ -846,17 +764,6 @@
         sc.multGuideLeft--;
         persistScaffold();
         MathTools.open("mult");
-        if (parsed && (parsed.kind === "division" || (parsed.kind === "vertical" && parsed.op === "×"))) {
-          const a = parsed.kind === "division" ? parsed.dividend : parsed.a;
-          const b = parsed.kind === "division" ? parsed.divisor : parsed.b;
-          const op = parsed.kind === "division" ? "÷" : "×";
-          if (SD.Whiteboard && typeof SD.Whiteboard.animateMultSolution === "function") {
-            SD.Whiteboard.animateMultSolution(a, b, op, {
-              forceSpeak: true,
-              onCell: (r, c) => MathTools.highlightMultCell(r, c)
-            });
-          }
-        }
         return;
       }
       if (sc.forcedMult) {
