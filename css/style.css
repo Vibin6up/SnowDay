@@ -255,7 +255,7 @@ button:focus-visible{ outline:5px solid var(--sun); outline-offset:4px; }
 .q-title{ flex:1; margin:0; font-family:var(--read); font-weight:700; font-size:clamp(22px,2.2vw,36px); line-height:1.28; letter-spacing:.01em; }
 /* margin:auto centres like align-items:center, but what does not fit runs off the bottom, where it can be scrolled to */
 .q-body{ display:flex; align-items:flex-start; min-width:0; min-height:0; }
-.q-body.scroll{ overflow:auto; }   /* only when even the smallest size does not fit */
+.q-body.scroll{ overflow:hidden auto; touch-action:pan-y; scrollbar-width:auto; scrollbar-color:var(--ink) var(--ice); border-bottom:4px dashed var(--ice-2); }   /* only when even the smallest size does not fit */
 .q-body > *{ margin:auto; }
 .q-body .big{ font-weight:700; font-size:clamp(54px,8vh,100px); line-height:1.05; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .qbox{ display:inline-block; min-width:1.2em; padding:0 .12em; border:.06em dashed var(--red); border-radius:.18em; color:var(--red); text-align:center; }

@@ -50,7 +50,7 @@ body.a11y-xlarge #qCard{ --lp:1.34; }
 
 /* body: --bz scales pictures, equations and passages alike */
 .q-body > *{ zoom:var(--bz,1); }
-.q-body svg{ max-width:100%; height:auto; max-height:min(30vh,280px); }
+.q-body svg{ max-width:100%; height:auto; max-height:min(30vh,280px); overflow:visible; }   /* long side labels ("15 cm") reach past the drawing */
 #qCard .ela-card{ font-size:clamp(22px,2.9vh,31px); line-height:1.5; }
 #qCard.g-low .ela-card{ font-size:clamp(26px,3.3vh,34px); }
 #qCard .ela-word,#qCard .big{ overflow-wrap:normal; }
@@ -59,10 +59,14 @@ body.a11y-xlarge #qCard{ --lp:1.34; }
 #qAnswers{ grid-template-columns:repeat(var(--cols,4),minmax(0,1fr)); gap:calc(clamp(10px,1.3vw,16px) * var(--k,1)); align-self:end; }
 .ans-wrap{ position:relative; display:flex; gap:6px; min-width:0; }
 .ans-wrap > .ans{ position:relative; flex:1; width:100%; min-width:0; }
-#qAnswers.wait .ans{ pointer-events:none; }   /* the card has only just opened: a tap now was meant for something else */
+#qAnswers .ans{ transition:transform .09s, box-shadow .09s, opacity .2s; }
+#qAnswers.wait .ans{ pointer-events:none; opacity:.62; }   /* the card has only just opened: a tap now was meant for something else */
+#qAnswers.wait.slow .ans{ opacity:.4; filter:grayscale(1); }  /* the longer "Take your time!" wait */
+#qCard .q-foot .btn.wait{ opacity:.55; }
+#qCard .q-home{ flex:none; width:48px; height:48px; margin-right:-4px; }
 #qAnswers .ans{ font-size:max(18px,calc(var(--a) * var(--lp) * var(--k,1))); min-height:max(48px,calc(var(--ah) * var(--k,1))); line-height:1.1; padding:6px 10px 6px 38px; overflow-wrap:normal; }
 #qAnswers .ans.mid{ font-size:max(18px,calc(var(--am) * var(--lp) * var(--k,1))); line-height:1.15; white-space:normal; }
-#qAnswers .ans.long{ font-size:max(18px,calc(var(--al) * var(--lp) * var(--k,1))); line-height:1.25; white-space:normal; overflow-wrap:break-word; min-height:max(48px,calc(64px * var(--k,1))); padding:5px 14px 5px 52px; text-align:left; justify-content:flex-start; }
+#qAnswers .ans.long{ font-size:max(18px,calc(var(--al) * var(--lp) * var(--k,1))); line-height:1.25; white-space:normal; overflow-wrap:break-word; min-height:max(48px,calc(64px * var(--k,1))); padding:5px 24px 5px 52px; text-align:left; justify-content:flex-start; }
 #qAnswers .ans.pic{ padding:6px 6px 6px 34px; }
 #qAnswers .ans:hover:not(:active):not(.wrong):not(.scan-focus){ transform:none; }
 .ans-t{ pointer-events:none; display:block; min-width:0; max-width:100%; }
@@ -83,9 +87,23 @@ body.a11y-colorblind .cb-shape,body.a11y-blind .cb-shape{ display:inline; }
 body.a11y-colorblind #qAnswers .ans,body.a11y-blind #qAnswers .ans{ padding-left:58px; }
 body.a11y-colorblind #qAnswers .ans.long,body.a11y-blind #qAnswers .ans.long{ padding-left:70px; }
 #qAnswers .ans-badge{ left:auto; right:-8px; }   /* the letter has the left corner */
+#qAnswers .long + .ans-badge{ width:30px; height:30px; right:-10px; top:-12px; }
+
+/* last resort, when a passage has to scroll in a very short window: every spare pixel goes to the words */
+#qCard.q-tight{ gap:5px; padding:6px 12px 10px; column-gap:12px; }
+#qCard.q-tight .q-title{ line-height:1.15; padding-top:0; padding-bottom:0; }
+#qCard.q-tight #qAnswers{ gap:6px; }
+#qCard.q-tight #qAnswers .ans.long{ line-height:1.15; padding-top:2px; padding-bottom:2px; }
+#qCard.q-tight .feedback{ line-height:1.2; }
+/* the number charts may cover the picture, never the answers: layoutCard() gives them this space when they would */
+#qCard.open.dock-fix ~ #mathToolsDock{ top:var(--dock-top) !important; }
+#qCard.open.dock-fix ~ #mathToolsDock .mt-panel{ max-height:var(--dock-h) !important; }
+#qCard.open.dock-fix ~ #mathToolsDock .mt-body{ max-height:calc(var(--dock-h) - 52px) !important; }
+#qCard.open.dock-fix.q-side ~ #mathToolsDock{ left:12px !important; right:auto !important; width:var(--dock-w) !important; }
 
 /* body beside the answers, for passages and for short windows */
 #qCard.q-side{ width:min(1240px,calc(100vw - 24px)); grid-template:"head head" auto "body ans" minmax(0,1fr) "foot foot" auto / minmax(0,1fr) minmax(0,1fr); column-gap:18px; }
+#qCard.q-side.q-tight{ grid-template-columns:minmax(0,2fr) minmax(0,3fr); column-gap:12px; }
 
 /* ---------- Teacher settings ---------- */
 .settings-card{ width:min(1120px,100%); }
@@ -194,7 +212,7 @@ body.a11y-colorblind #qAnswers .ans.long,body.a11y-blind #qAnswers .ans.long{ pa
 .remed-q-title{ flex:1; margin:0; font-family:var(--display); font-weight:700; font-size:clamp(20px,2vw,28px); line-height:1.2; }
 .remed-q-hear{ min-height:44px; padding:0 14px; }
 .remed-q-body{ display:flex; justify-content:center; align-items:center; margin:8px 0 12px; }
-.remed-q-body svg{ max-width:100%; max-height:min(24vh,210px); height:auto; }
+.remed-q-body svg{ overflow:visible; max-width:100%; max-height:min(24vh,210px); height:auto; }
 .remed-q-answers{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }
 .remed-q-answers .ans{ min-height:66px; font-size:clamp(24px,2.4vw,38px); }
 .remed-q-answers .ans.mid{ font-size:clamp(20px,1.9vw,28px); white-space:normal; }
