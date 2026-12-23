@@ -1,0 +1,1184 @@
+{
+ "format": 1,
+ "generator": "snowday-art-kit 1.0.0",
+ "palette_version": 1,
+ "contract": {
+  "version": "1.0.0",
+  "classes": {
+   "kid_body": {
+    "tris": [
+     3000,
+     1500,
+     400
+    ],
+    "kb": 150,
+    "size": 2.4,
+    "base": "ground"
+   },
+   "head": {
+    "tris": [
+     2800,
+     1300,
+     320
+    ],
+    "kb": 260,
+    "size": 0.8,
+    "base": "frame"
+   },
+   "hair": {
+    "tris": [
+     1500,
+     700,
+     200
+    ],
+    "kb": 60,
+    "size": 1.3,
+    "base": "frame"
+   },
+   "hat": {
+    "tris": [
+     900,
+     450,
+     150
+    ],
+    "kb": 40,
+    "size": 1.3,
+    "base": "frame"
+   },
+   "ear_item": {
+    "tris": [
+     700,
+     350,
+     120
+    ],
+    "kb": 30,
+    "size": 0.8,
+    "base": "frame"
+   },
+   "device": {
+    "tris": [
+     400,
+     200,
+     60
+    ],
+    "kb": 16,
+    "size": 0.5,
+    "base": "frame"
+   },
+   "coat": {
+    "tris": [
+     1800,
+     900,
+     250
+    ],
+    "kb": 80,
+    "size": 1.6,
+    "base": "frame"
+   },
+   "pack": {
+    "tris": [
+     900,
+     450,
+     150
+    ],
+    "kb": 40,
+    "size": 1.2,
+    "base": "frame"
+   },
+   "legwear": {
+    "tris": [
+     900,
+     450,
+     150
+    ],
+    "kb": 40,
+    "size": 1.4,
+    "base": "frame"
+   },
+   "pet": {
+    "tris": [
+     2500,
+     1000,
+     300
+    ],
+    "kb": 110,
+    "size": 1.6,
+    "base": "ground"
+   },
+   "ride": {
+    "tris": [
+     3500,
+     1500,
+     500
+    ],
+    "kb": 150,
+    "size": 4.0,
+    "base": "ground"
+   },
+   "prop_small": {
+    "tris": [
+     800,
+     400,
+     150
+    ],
+    "kb": 40,
+    "size": 2.6,
+    "base": "ground"
+   },
+   "tree": {
+    "tris": [
+     1500,
+     600,
+     200
+    ],
+    "kb": 70,
+    "size": 7.0,
+    "base": "ground"
+   },
+   "building": {
+    "tris": [
+     6000,
+     2500,
+     800
+    ],
+    "kb": 260,
+    "size": 14.0,
+    "base": "ground"
+   }
+  },
+  "kid_bones": [
+   [
+    "root",
+    null
+   ],
+   [
+    "hips",
+    "root"
+   ],
+   [
+    "spine",
+    "hips"
+   ],
+   [
+    "chest",
+    "spine"
+   ],
+   [
+    "neck",
+    "chest"
+   ],
+   [
+    "head",
+    "neck"
+   ],
+   [
+    "eyeL",
+    "head"
+   ],
+   [
+    "eyeR",
+    "head"
+   ],
+   [
+    "shoulderL",
+    "chest"
+   ],
+   [
+    "armL",
+    "shoulderL"
+   ],
+   [
+    "foreL",
+    "armL"
+   ],
+   [
+    "handL",
+    "foreL"
+   ],
+   [
+    "shoulderR",
+    "chest"
+   ],
+   [
+    "armR",
+    "shoulderR"
+   ],
+   [
+    "foreR",
+    "armR"
+   ],
+   [
+    "handR",
+    "foreR"
+   ],
+   [
+    "thighL",
+    "hips"
+   ],
+   [
+    "shinL",
+    "thighL"
+   ],
+   [
+    "footL",
+    "shinL"
+   ],
+   [
+    "thighR",
+    "hips"
+   ],
+   [
+    "shinR",
+    "thighR"
+   ],
+   [
+    "footR",
+    "shinR"
+   ],
+   [
+    "tail",
+    "head"
+   ],
+   [
+    "scarf",
+    "chest"
+   ],
+   [
+    "pack",
+    "chest"
+   ]
+  ],
+  "pet_bones_four": [
+   [
+    "root",
+    null
+   ],
+   [
+    "hips",
+    "root"
+   ],
+   [
+    "spine",
+    "hips"
+   ],
+   [
+    "neck",
+    "spine"
+   ],
+   [
+    "head",
+    "neck"
+   ],
+   [
+    "earL",
+    "head"
+   ],
+   [
+    "earR",
+    "head"
+   ],
+   [
+    "legFL",
+    "spine"
+   ],
+   [
+    "legFR",
+    "spine"
+   ],
+   [
+    "legBL",
+    "hips"
+   ],
+   [
+    "legBR",
+    "hips"
+   ],
+   [
+    "tail",
+    "hips"
+   ],
+   [
+    "tail2",
+    "tail"
+   ]
+  ],
+  "pet_bones_two": [
+   [
+    "root",
+    null
+   ],
+   [
+    "hips",
+    "root"
+   ],
+   [
+    "spine",
+    "hips"
+   ],
+   [
+    "head",
+    "spine"
+   ],
+   [
+    "wingL",
+    "spine"
+   ],
+   [
+    "wingR",
+    "spine"
+   ],
+   [
+    "legL",
+    "hips"
+   ],
+   [
+    "legR",
+    "hips"
+   ],
+   [
+    "tail",
+    "hips"
+   ]
+  ],
+  "fit_skull": {
+   "centre": [
+    0.0,
+    0.195,
+    -0.015
+   ],
+   "radii": [
+    0.215,
+    0.2,
+    0.235
+   ],
+   "tol": 0.006
+  },
+  "head_anchors": {
+   "crown": [
+    0.0,
+    0.395,
+    -0.015
+   ],
+   "brow": [
+    0.0,
+    0.168,
+    0.214
+   ],
+   "noseBridge": [
+    0.0,
+    0.108,
+    0.2
+   ],
+   "eyeL": [
+    0.088,
+    0.105,
+    0.128
+   ],
+   "eyeR": [
+    -0.088,
+    0.105,
+    0.128
+   ],
+   "earL": [
+    0.222,
+    0.085,
+    -0.02
+   ],
+   "earR": [
+    -0.222,
+    0.085,
+    -0.02
+   ],
+   "cheekL": [
+    0.135,
+    0.02,
+    0.15
+   ],
+   "cheekR": [
+    -0.135,
+    0.02,
+    0.15
+   ],
+   "nape": [
+    0.0,
+    0.02,
+    -0.215
+   ],
+   "mouth": [
+    0.0,
+    -0.022,
+    0.222
+   ]
+  },
+  "head_band_anchors": {
+   "chin": {
+    "k1": [
+     0.0,
+     -0.072,
+     0.158
+    ],
+    "g23": [
+     0.0,
+     -0.085,
+     0.165
+    ],
+    "g45": [
+     0.0,
+     -0.1,
+     0.17
+    ]
+   }
+  },
+  "hat_line": [
+   0.153,
+   0.389
+  ],
+  "fit": {
+   "skin_gap": 0.004,
+   "hair_min": 0.006,
+   "cap_hair_max": 0.03,
+   "cap_outer_min": 0.04,
+   "cap_rim": 0.02,
+   "cap_reach": 0.03,
+   "brow_clear_y": 0.212,
+   "front_deg": 55.0,
+   "band_plane_z": -0.02,
+   "band_half_width": 0.04,
+   "band_inner": 0.034,
+   "band_outer": 0.085,
+   "band_hair_max": 0.03,
+   "ear_cup_radius": 0.105,
+   "device_zone": {
+    "centre": [
+     0.205,
+     0.12,
+     -0.06
+    ],
+    "radius": 0.06,
+    "max_thick": 0.022
+   },
+   "glasses_box": {
+    "lo": [
+     -0.235,
+     0.05,
+     0.02
+    ],
+    "hi": [
+     0.235,
+     0.165,
+     0.275
+    ]
+   },
+   "head_top_max": {
+    "radius": 0.62,
+    "top": 1.05
+   },
+   "hair_max": {
+    "radius": 0.52,
+    "top": 0.72,
+    "bottom": -0.75
+   }
+  },
+  "hat_needs_hair": {
+   "cap": "cap",
+   "band": "band",
+   "perch": "perch",
+   "float": "open",
+   "none": "open"
+  },
+  "wear_slots": {
+   "hair": {
+    "frame": "head",
+    "cls": "hair",
+    "fits": [
+     "open",
+     "band",
+     "cap",
+     "perch"
+    ]
+   },
+   "head_top": {
+    "frame": "head",
+    "cls": "hat",
+    "fits": [
+     "cap",
+     "band",
+     "perch",
+     "float"
+    ]
+   },
+   "ears": {
+    "frame": "head",
+    "cls": "ear_item",
+    "fits": [
+     "band",
+     "float"
+    ]
+   },
+   "ear_device": {
+    "frame": "head",
+    "cls": "device",
+    "fits": [
+     "left",
+     "right",
+     "both"
+    ]
+   },
+   "eyes": {
+    "frame": "head",
+    "cls": "device",
+    "fits": []
+   },
+   "lower_face": {
+    "frame": "head",
+    "cls": "device",
+    "fits": []
+   },
+   "face_fun": {
+    "frame": "head",
+    "cls": "device",
+    "fits": []
+   },
+   "neck": {
+    "frame": "chest",
+    "cls": "legwear",
+    "fits": []
+   },
+   "torso": {
+    "frame": "root",
+    "cls": "coat",
+    "fits": []
+   },
+   "back": {
+    "frame": "chest",
+    "cls": "pack",
+    "fits": []
+   },
+   "legs": {
+    "frame": "root",
+    "cls": "legwear",
+    "fits": []
+   },
+   "feet": {
+    "frame": "root",
+    "cls": "legwear",
+    "fits": []
+   },
+   "hands": {
+    "frame": "root",
+    "cls": "legwear",
+    "fits": []
+   },
+   "held": {
+    "frame": "handR",
+    "cls": "device",
+    "fits": []
+   }
+  },
+  "blocks": [
+   {
+    "a": "torso:suit",
+    "b": "head_top",
+    "say": "Hat hidden while wearing a suit",
+    "still_allowed": [
+     "crown",
+     "halo",
+     "ears"
+    ]
+   }
+  ],
+  "sockets": {
+   "head": {
+    "required": [
+     "crown",
+     "brow",
+     "noseBridge",
+     "chin",
+     "eyeL",
+     "eyeR",
+     "earL",
+     "earR",
+     "nape",
+     "mouth",
+     "cheekL",
+     "cheekR"
+    ],
+    "allowed": []
+   },
+   "kid_body": {
+    "required": [
+     "collar",
+     "back",
+     "seat",
+     "lap",
+     "handL",
+     "handR",
+     "footL",
+     "footR",
+     "petShoulder"
+    ],
+    "allowed": [
+     "hipL",
+     "hipR"
+    ]
+   },
+   "pet": {
+    "required": [
+     "collar",
+     "perch"
+    ],
+    "allowed": [
+     "mouth",
+     "back"
+    ]
+   },
+   "ride": {
+    "required": [
+     "seat",
+     "gripL",
+     "gripR",
+     "footL",
+     "footR",
+     "petSeat"
+    ],
+    "allowed": [
+     "lamp",
+     "trail",
+     "tow"
+    ]
+   },
+   "prop_small": {
+    "required": [],
+    "allowed": [
+     "light",
+     "top",
+     "hold"
+    ]
+   },
+   "tree": {
+    "required": [],
+    "allowed": [
+     "top",
+     "light",
+     "perch"
+    ]
+   },
+   "building": {
+    "required": [
+     "door",
+     "mat",
+     "wreath",
+     "lanternL",
+     "lanternR",
+     "roof",
+     "ramp",
+     "landRoof",
+     "landYard"
+    ],
+    "allowed": [
+     "lights",
+     "yard",
+     "fence",
+     "chimney",
+     "smoke",
+     "sign",
+     "mailbox",
+     "theme",
+     "window"
+    ]
+   },
+   "hat": {
+    "required": [],
+    "allowed": [
+     "tip",
+     "top"
+    ]
+   },
+   "hair": {
+    "required": [],
+    "allowed": [
+     "tail"
+    ]
+   },
+   "ear_item": {
+    "required": [],
+    "allowed": []
+   },
+   "device": {
+    "required": [],
+    "allowed": []
+   },
+   "coat": {
+    "required": [],
+    "allowed": [
+     "hood"
+    ]
+   },
+   "pack": {
+    "required": [],
+    "allowed": [
+     "charm"
+    ]
+   },
+   "legwear": {
+    "required": [],
+    "allowed": []
+   }
+  },
+  "expression_channels": [
+   "x_blinkL",
+   "x_blinkR",
+   "x_smile",
+   "x_open",
+   "x_ooh",
+   "x_frown",
+   "x_wide",
+   "x_squint",
+   "x_browUp",
+   "x_browDown",
+   "x_browSad",
+   "x_cheek"
+  ],
+  "variety_shapes": [
+   "v_bandK1",
+   "v_band45",
+   "v_chinRound",
+   "v_chinPoint",
+   "v_chinSquare",
+   "v_cheekFull",
+   "v_noseWide",
+   "v_noseButton",
+   "v_eyeWide",
+   "v_earOut"
+  ],
+  "expressions": {
+   "neutral": {
+    "x_smile": 0.3
+   },
+   "happy": {
+    "x_smile": 0.85,
+    "x_squint": 0.25,
+    "x_browUp": 0.2
+   },
+   "laugh": {
+    "x_smile": 1.0,
+    "x_open": 0.85,
+    "x_squint": 0.5,
+    "x_browUp": 0.35
+   },
+   "surprised": {
+    "x_open": 0.5,
+    "x_ooh": 0.6,
+    "x_wide": 1.0,
+    "x_browUp": 1.0
+   },
+   "thinking": {
+    "x_smile": 0.15,
+    "x_browDown": 0.3,
+    "x_squint": 0.2,
+    "x_ooh": 0.2
+   },
+   "worried": {
+    "x_browSad": 0.8,
+    "x_frown": 0.3,
+    "x_wide": 0.3
+   },
+   "sad": {
+    "x_browSad": 1.0,
+    "x_frown": 0.7
+   },
+   "determined": {
+    "x_browDown": 0.8,
+    "x_smile": 0.25,
+    "x_squint": 0.3
+   }
+  },
+  "bands": {
+   "k1": {
+    "grades": [
+     "K",
+     1
+    ],
+    "height": 1.56,
+    "heads": 3.25,
+    "legs": 0.4,
+    "shoulder": 0.4,
+    "neck": 0.03,
+    "torso_w": 0.96,
+    "hand": 0.92,
+    "foot": 0.94,
+    "head_shape": "v_bandK1"
+   },
+   "g23": {
+    "grades": [
+     2,
+     3
+    ],
+    "height": 1.8,
+    "heads": 3.75,
+    "legs": 0.45,
+    "shoulder": 0.44,
+    "neck": 0.045,
+    "torso_w": 1.0,
+    "hand": 1.0,
+    "foot": 1.0,
+    "head_shape": null
+   },
+   "g45": {
+    "grades": [
+     4,
+     5
+    ],
+    "height": 2.06,
+    "heads": 4.3,
+    "legs": 0.49,
+    "shoulder": 0.5,
+    "neck": 0.062,
+    "torso_w": 1.05,
+    "hand": 1.08,
+    "foot": 1.1,
+    "head_shape": "v_band45"
+   }
+  },
+  "clips_core": [
+   "idle",
+   "idle2",
+   "walk",
+   "run",
+   "start",
+   "stop",
+   "turn",
+   "jump",
+   "land",
+   "sit",
+   "shiver"
+  ],
+  "clips_pet": [
+   "idle",
+   "walk",
+   "run",
+   "sit",
+   "ride_sit",
+   "perch",
+   "happy",
+   "fly"
+  ],
+  "clip_fps": 30
+ },
+ "assets": {
+  "coat_bust_study": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.0.0",
+   "title": "Bust for the head study",
+   "file": "coat_bust_study.glb",
+   "bytes": 28220,
+   "gzip": 15984,
+   "sha256": "f7e8d0e899d5923db59429b5271915fabdb6622f57b4f66ab1b650f035224609",
+   "tris": [
+    881,
+    439,
+    151
+   ],
+   "verts": [
+    458,
+    232,
+    80
+   ],
+   "lo": [
+    -0.3304,
+    0.0002,
+    -0.1872
+   ],
+   "hi": [
+    0.33,
+    0.3668,
+    0.1064
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/coat_bust_study.py",
+   "source_hash": "9be42060cd1b78e7",
+   "slot": "torso",
+   "study": true
+  },
+  "hair_study_sweep.cap": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.0.0",
+   "title": "Study hair, side sweep",
+   "file": "hair_study_sweep.cap.glb",
+   "bytes": 29100,
+   "gzip": 18459,
+   "sha256": "15c98d8d7a15d412e8fa3cdeab4ad557b36a3953c805eb978fff8f0232e24edc",
+   "tris": [
+    951,
+    440,
+    144
+   ],
+   "verts": [
+    487,
+    228,
+    80
+   ],
+   "lo": [
+    -0.2424,
+    -0.0417,
+    -0.2725
+   ],
+   "hi": [
+    0.2445,
+    0.4174,
+    0.2328
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_study_sweep.py",
+   "source_hash": "d3bb84f6646e0cf0",
+   "slot": "hair",
+   "variant": "cap",
+   "study": true
+  },
+  "hair_study_sweep.open": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.0.0",
+   "title": "Study hair, side sweep",
+   "file": "hair_study_sweep.open.glb",
+   "bytes": 28892,
+   "gzip": 18282,
+   "sha256": "04aa6c77929965940ffdbcf164ec474d4e78b33924f759433943267a0ff4cf56",
+   "tris": [
+    941,
+    438,
+    143
+   ],
+   "verts": [
+    483,
+    228,
+    77
+   ],
+   "lo": [
+    -0.2517,
+    -0.0417,
+    -0.2859
+   ],
+   "hi": [
+    0.2528,
+    0.4658,
+    0.2448
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_study_sweep.py",
+   "source_hash": "d3bb84f6646e0cf0",
+   "slot": "hair",
+   "variant": "open",
+   "study": true
+  },
+  "hat_wool": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.0.0",
+   "title": "Wool hat",
+   "file": "hat_wool.glb",
+   "bytes": 19744,
+   "gzip": 8175,
+   "sha256": "91cc7bea9bdab4983879aa4b7d0e8161b9a37b3a2bf0079db2f6b246abefd257",
+   "tris": [
+    576,
+    282,
+    84
+   ],
+   "verts": [
+    303,
+    152,
+    52
+   ],
+   "lo": [
+    -0.2865,
+    0.0569,
+    -0.3044
+   ],
+   "hi": [
+    0.2865,
+    0.5536,
+    0.2688
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hat_wool.py",
+   "source_hash": "df8783a54ed6c4c7",
+   "slot": "head_top",
+   "fit": "cap",
+   "covers": [
+    "hair_top"
+   ]
+  },
+  "kid_head_study": {
+   "class": "head",
+   "version": 1,
+   "contract": "1.0.0",
+   "title": "Sculpted head study",
+   "file": "kid_head_study.glb",
+   "bytes": 237260,
+   "gzip": 65171,
+   "sha256": "8da437509835aa3a632e1bdba5b05f431df6c39dc64810d31b234c470ccfad51",
+   "tris": [
+    2740,
+    1254,
+    314
+   ],
+   "verts": [
+    1558,
+    762,
+    201
+   ],
+   "lo": [
+    -0.2375,
+    -0.3473,
+    -0.2485
+   ],
+   "hi": [
+    0.2375,
+    0.3949,
+    0.2508
+   ],
+   "sockets": [
+    "brow",
+    "cheekL",
+    "cheekR",
+    "chin",
+    "crown",
+    "earL",
+    "earR",
+    "eyeL",
+    "eyeR",
+    "mouth",
+    "nape",
+    "noseBridge"
+   ],
+   "shapes": [
+    "v_band45",
+    "v_bandK1",
+    "x_blinkL",
+    "x_blinkR",
+    "x_browUp",
+    "x_open",
+    "x_smile",
+    "x_squint"
+   ],
+   "source": "art/kid/kid_head_study.py",
+   "source_hash": "309914c66d9b06a4",
+   "anchors": {
+    "chin": {
+     "k1": [
+      0.0,
+      -0.072,
+      0.158
+     ],
+     "g23": [
+      0.0,
+      -0.085,
+      0.165
+     ],
+     "g45": [
+      0.0,
+      -0.1,
+      0.17
+     ]
+    }
+   },
+   "notes": "Study for the art direction (A-10). Eyes do not turn yet (no eye bones); shapes: smile, open, blink L/R, squint, brow up, two grade bands.",
+   "study": true
+  },
+  "prop_lantern": {
+   "class": "prop_small",
+   "version": 2,
+   "contract": "1.0.0",
+   "title": "Porch lantern",
+   "file": "prop_lantern.glb",
+   "bytes": 26216,
+   "gzip": 11230,
+   "sha256": "01c9f603cc0bab3044e1a6640de6a8f0759e406ce883ecf05ba7e77ff02fdc69",
+   "tris": [
+    742,
+    400,
+    128
+   ],
+   "verts": [
+    418,
+    232,
+    77
+   ],
+   "lo": [
+    -0.2244,
+    0.0,
+    -0.2108
+   ],
+   "hi": [
+    0.2108,
+    0.7287,
+    0.2219
+   ],
+   "sockets": [
+    "hold",
+    "light",
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/props/prop_lantern.py",
+   "source_hash": "4a008ffc0c0240d8"
+  },
+  "prop_snowman": {
+   "class": "prop_small",
+   "version": 1,
+   "contract": "1.0.0",
+   "title": "Snowman yard decoration",
+   "file": "prop_snowman.glb",
+   "bytes": 27344,
+   "gzip": 14912,
+   "sha256": "7a5c93c15fdf89fd2287e18dbb4b6969aff96c70842590e4ff317938e0e5687f",
+   "tris": [
+    786,
+    392,
+    148
+   ],
+   "verts": [
+    446,
+    235,
+    91
+   ],
+   "lo": [
+    -0.6739,
+    0.0,
+    -0.4509
+   ],
+   "hi": [
+    0.6727,
+    1.6188,
+    0.4632
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/props/prop_snowman.py",
+   "source_hash": "f19af736e5f3663e"
+  }
+ },
+ "totals": {
+  "files": 7,
+  "bytes": 396776,
+  "gzip": 152213,
+  "tris_lod0": 7617
+ },
+ "hair_variants_required": [
+  "cap",
+  "open"
+ ]
+}
