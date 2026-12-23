@@ -299,14 +299,17 @@
   function openCard() {
     const f = document.activeElement;
     if (!Q.isOpen() && f && f !== document.body && !card.contains(f)) focusBack = f;
+    if (!card.querySelector(".q-home")) addHome();
     card.classList.add("open");
   }
   /* The card can cover the Home button at the top of the screen, so it has its own. It asks before leaving, like that one. */
-  const homeBtn = document.createElement("button");
-  homeBtn.className = "icon-btn q-home"; homeBtn.type = "button"; homeBtn.setAttribute("aria-label", "Go back");
-  homeBtn.innerHTML = ($("homeBtn") || {}).innerHTML || "🏠";
-  homeBtn.onclick = () => { const h = $("homeBtn"); if (h) h.click(); };
-  card.querySelector(".q-head").prepend(homeBtn);
+  function addHome() {
+    const h = $("homeBtn"), b = document.createElement("button");
+    b.className = "icon-btn q-home"; b.type = "button"; b.setAttribute("aria-label", "Go back");
+    b.innerHTML = h ? h.innerHTML : "🏠";
+    b.onclick = () => { if (h && Q.isOpen()) h.click(); };
+    card.querySelector(".q-head").prepend(b);
+  }
   /** Tab goes round the card (and a chart or whiteboard opened over it), never to the game behind. */
   function trapTab(e) {
     const list = [card, $("mathBoard"), $("mathToolsDock")].filter((x) => x && !x.hidden)

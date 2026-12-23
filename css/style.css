@@ -246,9 +246,10 @@ button:focus-visible{ outline:5px solid var(--sun); outline-offset:4px; }
    in questions.js picks --k (text and buttons), --bz (body) and .q-side (body beside the answers) so it all fits.
    It fades in where it stands: a card that slides puts a different answer under the finger. */
 .qcard{ position:fixed; z-index:40; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 14px); width:min(1000px,calc(100vw - 24px)); max-height:min(86vh,720px); overflow:hidden auto;
-  transform:translateX(-50%); visibility:hidden; opacity:0; pointer-events:none; transition:opacity .14s, visibility 0s .14s;
-  display:grid; grid-template:"head" auto "body" minmax(0,1fr) "ans" auto "foot" auto / minmax(0,1fr); gap:clamp(8px,1.3vh,14px); padding:14px clamp(14px,2vw,26px) 18px; }
-.qcard.open{ visibility:visible; opacity:1; pointer-events:auto; transition:opacity .14s; }
+  transform:translateX(-50%); display:none;   /* closed: nothing in it can be tapped, tabbed to or read out */
+  grid-template:"head" auto "body" minmax(0,1fr) "ans" auto "foot" auto / minmax(0,1fr); gap:clamp(8px,1.3vh,14px); padding:14px clamp(14px,2vw,26px) 18px; }
+.qcard.open{ display:grid; animation:qfade .14s ease-out; }
+@keyframes qfade{ from{ opacity:0; } }
 .q-head{ grid-area:head; display:flex; align-items:center; gap:14px; min-width:0; } .q-body{ grid-area:body; } .q-answers{ grid-area:ans; } .q-foot{ grid-area:foot; }
 .q-title:focus{ outline:none; }   /* the title takes the focus so reading and Tab start there; it is not a button */
 .q-count{ white-space:nowrap; flex:none; min-width:64px; height:64px; padding:0 12px; border-radius:999px; background:linear-gradient(180deg,#ffe588,var(--sun)); box-shadow:0 4px 0 var(--ink), var(--hi); border:4px solid var(--ink); display:grid; place-items:center; font-family:var(--display); font-weight:700; font-size:24px; }
@@ -377,7 +378,7 @@ button:focus-visible{ outline:5px solid var(--sun); outline-offset:4px; }
 @keyframes badge{ 0%{ opacity:0; transform:scale(.2); } 100%{ opacity:1; transform:none; } }
 @keyframes confetti{ 0%{ opacity:1; transform:translate(0,0) rotate(0) scale(.4); } 55%{ opacity:1; transform:translate(var(--dx),var(--dy)) rotate(var(--rot)) scale(1); } 100%{ opacity:0; transform:translate(calc(var(--dx) * 1.2),calc(var(--dy) + 90px)) rotate(calc(var(--rot) * 1.6)) scale(.9); } }
 @media (prefers-reduced-motion: reduce){
-  .qcard,.banner,.toast{ transition-duration:.01s; } .name-box .caret{ animation:none; }
+  .qcard.open{ animation:none; } .banner,.toast{ transition-duration:.01s; } .name-box .caret{ animation:none; }
   .logo,.logo::before,.title-card,.dialog,.res-rays::before,.res-star.on svg,.res-coins.done,.chip.pop,.ans.right,.ans.wrong,.qbox.filled,.ans-badge,.fb-icon{ animation:none; }
   .confetti{ display:none; }
   .btn,.icon-btn,.game-btn,.pcard,.ans,.tab,.key,.choice,.tile,.opt,.sw,.banner-hear,.turn-btn,.turn-rand{ transition:none; }
