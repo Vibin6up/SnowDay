@@ -118,6 +118,12 @@ mt_same('', $try("UPDATE enrollments SET status = 'active' WHERE class_id = ? AN
 mt_same([['class_id' => $other, 'status' => 'active']], mt_run($db, 'current_class', ['user_id' => $student]), 'and the child is in exactly one class');
 
 mt_ok($try('UPDATE class_settings SET q_grade_math = 6 WHERE class_id = ?', [$class]) !== '', 'a class question grade of 6 is refused');
+$db->exec('SAVEPOINT level_k');
+mt_same('', $try('UPDATE class_settings SET q_grade_math = 0, q_grade_ela = 0 WHERE class_id = ?', [$class]) . $try('UPDATE users SET frozen_q_math = 0, frozen_q_ela = 0 WHERE id = ?', [$student])
+    . $try("INSERT INTO skill_state (user_id, skill_key, question_grade, band, updated_at) VALUES (?, (SELECT skill_key FROM skills WHERE skill_id = 'm0_count'), 0, 'started', '$now')", [$student])
+    . $try("UPDATE answer_events SET question_grade = 0 WHERE user_id = ? LIMIT 1", [$student]) . $try("UPDATE daily_skill_stats SET question_grade = 0 WHERE user_id = ? LIMIT 1", [$student]), 'the question level K is 0, for a class, a child, an answer and its totals (0009)');
+$db->exec('ROLLBACK TO SAVEPOINT level_k');
+mt_ok($try('UPDATE class_settings SET appearance_grade = 0 WHERE class_id = ?', [$class]) !== '' && $try('UPDATE users SET self_grade = 0 WHERE id = ?', [$student]) !== '', 'but nobody looks like K');
 $newClass = "INSERT INTO classes (public_id, owner_user_id, name, grade, join_code, school_year, created_at, updated_at%s) VALUES ('tzclass00001', $teacher, 'Room', 3, 'TZTZTZ', 2026, '$now', '$now'%s)";
 mt_ok(str_contains($try("UPDATE classes SET tz = '' WHERE id = ?", [$class]), 'ck_classes_tz') && str_contains($try(sprintf($newClass, '', '')), "'tz'") && $try(sprintf($newClass, ', tz', ", 'America/Chicago'")) === '',
     'a class with an empty time zone is refused, and so is one made without naming a zone (the default is a config value, not SQL)');
@@ -143,9 +149,9 @@ mt_same(['2027-01-10', '2027-01-17', '2027-01-10'], [$weekOf('2027-01-17 04:59:5
     "the week turns over at Saturday midnight in the class's zone ($zone from the config; an hour later in Chicago)");
 $answer = "INSERT INTO answer_events (user_id, eid, occurred_at, local_day, skill_key, subject, question_grade, correct_first, game_id, received_at)
     VALUES (?, ?, '$now', '2027-01-15', $skill, 'math', ?, 1, 'sled', '$now')";
-mt_ok($try($answer, [$student, 'grade-zero-eid-0', 0]) !== '' && $try($answer, [$student, 'grade-nine-eid-0', 9]) !== '' && $try($answer, [$student, 'grade-200-eid-00', 200]) !== '',
-    'an answer at question grade 0, 9 or 200 is refused');
-mt_ok($try("INSERT INTO daily_skill_stats (user_id, local_day, class_id, skill_key, question_grade) VALUES ($student, '2027-01-15', 0, $skill, 0)") !== ''
+mt_ok($try($answer, [$student, 'grade-six--eid-0', 6]) !== '' && $try($answer, [$student, 'grade-nine-eid-0', 9]) !== '' && $try($answer, [$student, 'grade-200-eid-00', 200]) !== '',
+    'an answer at question grade 6, 9 or 200 is refused');
+mt_ok($try("INSERT INTO daily_skill_stats (user_id, local_day, class_id, skill_key, question_grade) VALUES ($student, '2027-01-15', 0, $skill, 6)") !== ''
     && $try("INSERT INTO skill_state (user_id, skill_key, question_grade, updated_at) VALUES ($student, $skill, 9, '$now')") !== '', 'and so are totals and skill progress at such a grade');
 mt_same('', $try($answer, [$student, 'grade-four-eid-0', 4]), 'an answer with no standard code goes in (two skills have none)');
 $eid = $one('SELECT eid FROM answer_events WHERE user_id = ? LIMIT 1', [$student]);

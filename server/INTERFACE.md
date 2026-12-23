@@ -552,13 +552,19 @@ The one list is `server/config/settings.php`: name, type, allowed values, defaul
 
 ### What the child's browser gets, and why
 ```
-{"version": "0f3a...", "settings": {"appearance_grade": 5, "qCount": 5, "santa": true, ...}, "skills": {"math": [{"t": "1c0e93b2"}, {"t": "ab011015", "r": 1}], "ela": [...]}}
+{"version": "0f3a...", "settings": {"appearance_grade": 5, "qCount": 5, "santa": true, ...}, "qs": {"math": "b5b0d72c", "ela": "e7d0c637"}, "skills": {"math": [{"t": "1c0e93b2"}, {"t": "ab011015", "r": 1}], "ela": [...]}}
 ```
 - **No question grade, level, skill id, standard code, or where a value came from** (D60). `appearance_grade` is the looks-like grade: character size, coins and stars need it. It is null for a child
   without a class who has not picked a grade yet; then `skills` is `{}` and the game asks (`PATCH /me`).
 - `skills` is the whole list of what may be asked. A subject that is not there is not asked. `t` stands for one skill at one question grade; the list is sorted by `t`, byte by byte (in JS plain `<` on the strings, never as numbers: `298707e5` comes before `61847998`), which says nothing. `r` is there only for a skill
   to ask often (`1`) or only now and then (`2`).
-- **How the game reads `t`.** Once, at the start, it makes a table of every pair of a skill and a grade that it has: `SD.Q.realSkills()` and each skill's `grades`, 116 pairs today (114 with a standard code). The key is
+- `qs` is the question level of each subject that is in `skills`, as a code and never in words: `token("math", level)` and `token("ela", level)` with the function below, where level is `1` to `5` or the text `"K"`. It is what the game keeps in
+  `player.qs`: copy it there as it is, or look up which of the six levels has that code and call `SD.Q.setLevels({math: "K", ela: 2})`. Apply it with `skills`, at a question break. Never show it, and never put it in a section or an event.
+- **The level K** (D85: spoken questions with picture answers, for a child who cannot read yet) is `0` in the database and in the teacher's calls, and the letter `K` in every code: `m0_count` at K is `token("m0_count", "K")`. For a subject at K,
+  `skills` holds the ten K skills' codes (seven in math, three in ELA) less those switched off, and an added skill of grade 1 to 5 if the teacher added one. No other child ever gets a K code. `appearance_grade` is never K.
+- `firstRunTutorial` (true / false, `true` by default, for a class): may the first-time tour start for a child who has not had it (D84, D97). `questionVoice` (`"auto"` by default / `"tap"`, for a class or one child): do spoken questions
+  play by themselves or wait for a tap (D105). Both are in `settings`.
+- **How the game reads `t`.** Once, at the start, it makes a table of every pair of a skill and a grade that it has: `SD.Q.realSkills()` and each skill's `grades`, and `SD.Q.PIC_SKILLS` at `"K"`: 126 pairs today (124 with a standard code). The key is
   FNV-1a, 32 bits, of `"<skill id>:<grade>"`, as 8 small hex digits. `m4_mult` at 4 is `ab011015`.
   ```
   function token(id, grade) {
@@ -577,11 +583,12 @@ The one list is `server/config/settings.php`: name, type, allowed values, defaul
   store that here.
 
 ### Changing
-- `set` is `{key: value}` with the exact type: `"5"` is not `5`. In a class, `null` goes back to the site's value; the three grades and `subject_mode` cannot be null there. One wrong key and nothing is saved; `error.fields` names each.
+- `set` is `{key: value}` with the exact type: `"5"` is not `5`. In a class, `null` goes back to the site's value; the three grades and `subject_mode` cannot be null there. `q_grade_math` and `q_grade_ela` are 0 (the level K) to 5, `appearance_grade` 1 to 5. One wrong key and nothing is saved; `error.fields` names each.
 - `skills` is `{skill id: "auto" / "focus" / "review" / "off" / null}`, `standards` is `{"3.CA.6": rule}` and means every skill with that code at the question grade of this class or child. A skill named by itself
-  wins. An id or code the game does not know is refused (`skills.<id>`, `standards.<code>` in `fields`). So is switching on a skill that has no questions at the question grade; `off` and `null` are fine at any grade. A new
+  wins. An id or code the game does not know is refused (`skills.<id>`, `standards.<code>` in `fields`). So is switching on a skill that has no questions at the question grade; `off` and `null` are fine at any grade, and so is every rule for
+  the ten K skills (`server/config/k_skills.php`) and the kindergarten codes: a grade 1 class can hold one child at K. At another level than K they count for nothing. A new
   question grade in the same call counts first.
-- `extra` (one child only) is `{skill id: grade}` and adds a skill from another grade on top, such as `{"m3_area": 3}` for a child at grade 5; `null` takes it off. It must be a skill and grade that the game has. The class's "off" does
+- `extra` (one child only) is `{skill id: grade}` and adds a skill from another grade on top, such as `{"m3_area": 3}` for a child at grade 5; `null` takes it off. It must be a skill and grade that the game has; K skills cannot be added this way (set the level to K). The class's "off" does
   not stop it, the child's own does.
 - Focus: four skills in a subject at most, for a class and for a child (`fields.skills`). When a later class change would bring a child above four, the child's own come first and the last ones of the class count as auto for that child:
   the reply counts such children in `children.over_focus_limit`, and in the child's own call those skills have `over_limit: true`, `rule: "auto"`, `from: "class"`.
@@ -590,7 +597,7 @@ The one list is `server/config/settings.php`: name, type, allowed values, defaul
   `left_alone`: children who keep an own value for something that was sent. `cleared`: children who lost one. With several keys in one call a child can be in two of them.
 - `children_with_own` is `[{id, own: 3}]`: who has settings of their own, and how many. Which ones, and the question grades, are only in the child's own call: the class page and the roster (`own_settings`, the same count) may be on a projector.
 - A child's `value` is what really counts, `from` says why, and `own` is what was set for this child (null: nothing). They differ for `voice` while the class has `voiceAnswers` off.
-- `skill` is `{id, subject, name, strand, grades, available, extra_grade, standard_code, rule, from, over_limit}`. `standard_code` is the one at the question grade that counts here (or at `extra_grade`), null when there is none (D65). `list` has what the controls need: `{key, label,
+- `skill` is `{id, subject, name, strand, grades, available, extra_grade, standard_code, rule, from, over_limit}`. `standard_code` is the one at the question grade that counts here (or at `extra_grade`), null when there is none (D65); a K skill always has its own, and `grades: [0]`. `list` has what the controls need: `{key, label,
   group, type, allowed, default, scope, who, support}`.
 - The owner, on the staff of a class, also gets `site`: `[{key, flag, value, label, ...}]`, the numbers for the whole site that only the owner changes (`SettingsList::site()`).
 - The three grades: the child's `appearance_grade` can be set here or with the roster's `PATCH`; it is one value. A class code still takes it away (D60).
@@ -780,8 +787,10 @@ inside. Coins and items are never in a section.
 - **A section holds the game's own ids, numbers and switches, and nothing a child typed** (D60, D73). A text, and the name of a field, is stored only when it is one of: a word of `server/words.json` (every id word of the game's scripts: `ponytail`,
   `mini_pine`, `hairStyle`, `porchLeft`; made by `python3 tools/export_words.py`), an id of `server/catalog.json` or a key of `server/once.json`, a colour (`#f2c9a0`), a number or a date as text, or empty. **Any other text is stored as `other`,
   and a field with any other name is left out.** The save is still `ok`, and `cleaned` in its answer says how many texts and fields that were: `{"r": "ok", "rev": 5, "cleaned": 2}`. The device keeps its own copy as it is; another device gets
-  the cleaned one, and the game's own "is this a known id" checks turn `other` into the default. So: a pet's name the child typed, the name of a system voice, a sentence hidden in dots (`you.are.silly`) do not travel. A new look, item or save
+  the cleaned one, and the game's own "is this a known id" checks turn `other` into the default. So: a pet's name the child typed, the name of a system voice, a sentence hidden in dots (`you.are.silly`) do not travel. `practice` is the one field with a shape of its own, below. A new look, item or save
   field in the game needs `export_words.py` run in the same commit; `server/tests/sync/` fails until then.
+- **`progress.practice`** is `player.practice`, what a child still has to practise at the K questions (D106): `{"n": 41, "at": {"12": [3, 1, 2, 44]}}`, numbers only. `at` has spots 0 to 51, each `[right, wrong, need, due]`, at most 9999, 9999, 9
+  and 1000000000. Bigger numbers are cut to that, and any other spot, field or shape is left out (counted in `cleaned`), so it stays under 1,700 bytes. **`progress.townSeen`** is `player.townSeen`, with the first-time tour in `tour: {v, step, done}`.
 - A request names 8 sections at most (`413 too_many_sections`). A name that is none of the five is never said back: all of them together get one answer, `"other": {"r": "refused", "code": "unknown_section", "n": 3}`.
 
 ### The promise: every event counts once
