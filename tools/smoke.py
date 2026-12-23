@@ -135,7 +135,7 @@ class Run:
         visits = []
         def visit():
             visits.append(1); self.to_the_end(g, first=len(visits) == 1)
-        self.leaks(g, visit)
+        self.leaks("every visit to " + g, visit)
         self.check()
 
     def to_the_end(self, g, first):
@@ -181,17 +181,18 @@ class Run:
         """Do something, then list what it made that is still held although nothing shows it."""
         self.b.ev("__leaks.mark()"); act(); return self.b.ev("__leaks.left()")
     def leaks(self, name, visit):
-        """A first visit may fill a store that is kept on purpose (one lamp picture for all lamps). A leak comes back every time."""
+        """The first of something may fill a store that is kept on purpose (Santa's sleigh, when he happens to fly over).
+        A leak comes back every time; so one clean time is enough."""
         for _ in range(3):
             left = self.left_behind(visit)
             if not any(left["counts"].values()): return
-        self.leaked(left, f"every visit to {name}")
+        self.leaked(left, name)
     def leaked(self, left, when):
         for k, v in left["counts"].items():
             if v: self.note(f"leak: {v} more {k} after {when}. " + "; ".join(f"{n} x {w}" for w, n in left["where"].items() if w.startswith(k))[:500])
 
     def loops(self):
-        """What a child does all day, many times over. The first two rounds may fill stores; after them nothing may stay behind."""
+        """What a child does all day, many times over. The first two rounds fill the stores."""
         b = self.b
         def secs(n): t = b.ev("__vt()"); self.need(f"__vt() > {t + n}", 120, f"{n} game seconds")
         def trip():
@@ -205,8 +206,7 @@ class Run:
             b.ev("SD.Town.test.fakeRemotes(0)"); secs(1)
         for what, act, n in (("lodge trips", trip, 10), ("rounds of 10 classmates", classmates, 5)):
             act(); act(); before = b.ev("__leaks.raw()")
-            left = self.left_behind(lambda: [act() for _ in range(n - 2)]); after = b.ev("__leaks.raw()")
-            if any(left["counts"].values()): self.leaked(left, f"{n - 2} more {what}")
+            self.leaks(f"{n - 2} more {what}", lambda: [act() for _ in range(n - 2)]); after = b.ev("__leaks.raw()")
             print(f"  {what}: " + ", ".join(f"{k} {before[k]} -> {after[k]}" for k in ("textures", "geometries", "programs", "materials")), flush=True)
         b.ev("window.__turbo = false; window.__draw = 1; 0"); self.check()
 
@@ -229,7 +229,7 @@ class Run:
             self.need("SD.App.mode === 'lodge' && !document.getElementById('fade').classList.contains('on')", 60, "the lodge")
             time.sleep(2); self.alive(); self.shot("lodge")
             b.ev("document.getElementById('homeBtn').click()"); self.in_town()
-        visit(); self.leaks("lodge", visit); self.check()
+        visit(); self.leaks("every visit to the lodge", visit); self.check()
 
         self.stage = "closet"
         b.ev("document.getElementById('closetBtn').click()")
