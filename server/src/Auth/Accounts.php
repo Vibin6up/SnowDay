@@ -54,7 +54,8 @@ final class Accounts
         if ($preset !== null) {
             $more = match (true) {
                 $preset['role'] === 'student' => [],
-                $preset['approval'] === 'approved' => ['approval' => 'approved', 'approved_via' => 'owner', 'approved_at' => self::now(),
+                // Parents are held until the consent wording is checked (PLAT-80), whatever the row says.
+                $preset['approval'] === 'approved' && ($preset['role'] !== 'parent' || $this->app->flags->get('parent_approval') === true) => ['approval' => 'approved', 'approved_via' => 'owner', 'approved_at' => self::now(),
                     'approved_by' => $preset['created_by']],
                 default => ['approval' => 'pending'],
             };
