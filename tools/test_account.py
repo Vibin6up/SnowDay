@@ -420,8 +420,8 @@ def expired():
         p.press("Play"); ok(p.town() and p.player()["coins"] == 8, "playing without the server")
         flag("maintenance", "off")
         p.press_id("homeBtn"); p.title()
-        web_stop(); p.ev("SD.save.player=SD.Account.player();SD.save.addCoins(1);SD.save.player=null;0")            # something the server does not have
-        p.press("Not you?"); p.press("Yes, sign out"); p.wait("!SD.Account.user&&SD.AccountUI.screen===null", 20); ok("Hazel" not in p.storage() and p.ev("SD.save.account===null") and ("snowDay.sealed" in p.storage() or p.ev("SD.Sync.openStore().then(s=>s.seals()).then(l=>l.length)") == 1), "signing out without the server: the save is sealed, no name is left")
+        pid = p.ev("SD.save.account"); web_stop(); p.ev("SD.save.player=SD.Account.player();SD.save.addCoins(1);SD.save.player=null;0")            # something the server does not have
+        p.press("Not you?"); p.press("Yes, sign out"); p.wait("!SD.Account.user&&SD.AccountUI.screen===null", 20); got = p.ev(f"SD.Sync.openStore().then(s=>s.all('{pid}')).then(l=>l.filter(e=>e.type==='coins').map(e=>[e.d.amount,!!e.m]))"); ok("Hazel" not in p.storage() and p.ev("SD.save.account===null") and [1, True] in got, "signing out without the server: the coin it does not have waits under a seal, no name is left", got)
         web_start(); p.go("/"); ok(p.wait("SD.Account.state==='out'", 10) and p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401, "and the server hears of it at the next start")
 
 def guest():
