@@ -307,6 +307,106 @@ child holds until that child comes in by code again (D60).
   from its `sent_out` who comes back. It also removes `app_kv` rows `move.%` older than 10 minutes.
 - A teacher's question grades and other settings per child are P-08's, at addresses of their own.
 
+<!-- P-07: start -->
+## Picture login
+For classes that cannot use Google (D3): a child types the class code, taps their name and taps three pictures. **Off by default, twice:** the owner's flag `picture_login`
+(`php server/bin/flags.php picture_login on`, off = off for every class) and the class's own `login_mode`, `roster` or `both`, set with `PATCH /teacher/classes/{cid}`.
+
+| Call | Sign-in | Send | Reply |
+|---|---|---|---|
+| `POST /auth/roster/names` | none | `{code}` as typed | `{names: [{handle, display_name}]}` and a cookie. Nothing else about the children. `code_not_found`, `slow_down` |
+| `POST /auth/roster/sign-in` | none | `{code, handle, pictures: ["fox", "sled", "fox"]}`, in order | `{state: "signed_in", me}`, exactly as after Google. Errors below |
+| `GET /teacher/classes/{cid}/roster` | class staff | | `{picture_login, allowed, students: [{id, locked}]}`: the children with pictures; `id` as in `/students`. `allowed: false`: the owner has it off. No pictures, so fit for a projector |
+| `POST /teacher/classes/{cid}/roster/paste` | class, not a viewer | `{names, dry_run: true}`, then `{names, students}` | See "The list". `200` the preview, `201 {students: [{id, display_name}], seats_left}` |
+| `GET /teacher/classes/{cid}/roster/cards` | class, not a viewer | | `{code, cards: [card]}`, by name. **Shows the pictures**: only on the print sheet and when the teacher asks, never on a page that may be on a projector |
+| `POST /teacher/classes/{cid}/students/{sid}/roster/reset` | class, not a viewer | `{}` | `{code, card}`: new pictures. The old ones, the lock and all sessions of the child end at once |
+| `DELETE /teacher/classes/{cid}/students/{sid}/roster` | class, not a viewer | `{}` | `204`. As `/remove`, and the child is signed out too. `/admit` takes them back, with the same pictures |
+
+**card**: `{id, display_name, pictures: [three ids], locked}`. `pictures` is null when the server cannot read them (its `csrf_key` was changed): offer a reset.
+
+| Code | Status | When |
+|---|---|---|
+| `code_not_found` | 404 | A wrong code, a class without picture login, an archived one, a paused teacher: the same reply for all, so the pad cannot say which |
+| `names_again` | 409 | The handle is over 15 minutes old, from another browser, or the child is not in the class now. Ask for the names again |
+| `wrong_pictures` | 401 | `error.fields.tries_left` is `"4"` to `"1"`. It does not mean "signed out" |
+| `locked` | 423 | "Ask your teacher." The fifth wrong try gives this too, and every try after it, right or wrong, on any device, until the teacher resets |
+| `picture_login_off` | 409 | Paste, cards and reset while it is off. Removing works |
+| `school_not_open` | 403 | Paste, while the pilot fence is closed (below) |
+| `roster_changed` | 409 | `students` is not the number of children in the class now: preview again |
+| `not_picture_child` | 409 | Reset or `DELETE` for a child who uses Google |
+| `class_full`, `not_in_class`, `class_archived` | 409 | As under "Classes" |
+
+### The twelve pictures
+The game draws them and says the word. The ids and their order are fixed (`Auth\Pictures::LIST`).
+
+| id | say and print | id | say and print | id | say and print |
+|---|---|---|---|---|---|
+| `snowman` | snowman | `penguin` | penguin | `cookie` | cookie |
+| `sled` | sled | `fox` | fox | `cocoa` | cup of cocoa |
+| `mitten` | mitten | `owl` | owl | `gift` | present |
+| `star` | star | `fish` | fish | `tree` | tree |
+
+The server picks three at random, in order; the same one may come twice. That makes 12 x 12 x 12 = **1,728**. The pad must let a picture be tapped twice and show how many were tapped.
+
+### Why guessing does not work, and what a nuisance can do
+Five guesses at one child: 5 in 1,728, or 0.3%; then the child is locked. A right try sets the count back to nothing. Only wrong tries count; one refused by a limit is not looked at and not counted.
+
+| Limit on wrong tries | 10 minutes | An hour | A day |
+|---|---|---|---|
+| Per child, on all devices together | 5, then until the reset | | |
+| Per browser (cookie `sd_pad`, a random number kept for a day) | 10 | 20 | 40 |
+| Per class, from one network | 30 | 60 | 100 |
+| Per network | 150 | 600 | |
+
+- **The worst from one school computer:** in an hour of the clock it locks 4 children (20 wrong tries), or 12 of a class (60) when it throws its cookies away between tries. Somebody who knows the codes of ten classes: 120 in the school (600). The windows are fixed, so 60 minutes
+  across a full hour can hold twice that. At the limit of a class, picture login for that class waits, in that network only, until the 10 minutes, the hour or the day of the counter ends. Who is signed in plays on, and Google sign-in
+  is not touched. It needs the class code: a new code (`regenerate-code`) stops an outsider. The audit log has a line for each wrong try and each lock.
+- 100 wrong tries a day spread over a class, four for each child so that nobody locks, get into *somebody's* game with a chance of about 6% a day. What is there: a first name, an initial, a game.
+- **Wrong class codes:** 10 in 15 minutes and 30 a day per browser, 120 in 10 minutes and 1,000 a day per network, on both calls together. There are 64 million codes. When a network is over, right codes wait as well: otherwise the
+  limit would tell which are right. So 120 wrong codes sent on purpose hold up new picture sign-ins in that network for up to 10 minutes. Lists shown: 60 in 10 minutes per browser, 900 per network.
+- A handle says nothing about the child, is new in every reply, and works for 15 minutes with this code and this browser only. So the browser must take cookies.
+
+### The list
+`names` is the pasted text, one name on each line, 300 lines at most: `Rivera, Maya`, `Maya Rivera` or `Maya`. Numbers in front, quotes and "Jr." are dropped; every name goes through the name filter.
+1. `dry_run: true` makes nothing and answers `{dry_run, students, seats_left, fits, names: [{line, display_name, changed, problem}]}`. `problem` is a sentence for the teacher (`display_name` is null then);
+   `changed`: a namesake is in the class or the list, so this one is `Maya Ri.` or `Maya R. 2`. Show it, let the teacher edit the text, preview again.
+2. The same text with `students` from the preview makes all of them or none. A second press gives `roster_changed`, so nobody is made twice. With a problem left: `invalid`, `fields` has `line_7`.
+
+**Stored for a child:** the short name, the domain of the teacher's school (null when there is none), the class, the pictures. The rest of the line, so the last name, is not stored, logged or sent back; a name in a line of its own is kept as it is, so a teacher who writes
+`Maya` gets `Maya`. Second letters are used only for last names of three letters or more. The pictures are encrypted (AES-256-GCM, a key made from `csrf_key`), because the teacher must be able to read them (D50).
+**Changing `csrf_key` makes every card useless.**
+
+**The pilot fence** (`student_signup` = `pilot`): a list can be pasted only when the *class owner's* school has a `student` rule in `domain_rules` (its own domain or a name inside it, such as `student.school.example`), or when the class belongs
+to the site's owner. So the pilot school needs that row for picture login too. With `open`, every approved teacher may. **The school lock:** the child gets the teacher's school, and enters a code of another school's class as little as a Google child does.
+
+### What happens to a picture child when...
+| | |
+|---|---|
+| removed with `DELETE .../roster` | Out of the class, signed out, not in the names or on a card. Account, coins and pictures stay for `/admit` |
+| removed with `/remove` | The same, but a session that is open lasts out its day, without a class |
+| moved to another class | Same pictures, the new class's code: print a new card. When the new class has picture login off, the child cannot sign in there until it is on: warn the teacher |
+| the child enters another class's code while signed in | As for any student, with the same trap |
+| renamed, or the class code changes | The pictures stay; the card shows the old name or code |
+| picture login is switched off | Nobody new gets in; who is signed in stays so until the session ends. Switched on again: the same pictures |
+| the class is archived | Code and names are gone, sessions last out their day. Restored: same children, same pictures, a new code |
+| the class is deleted | The account, coins and pictures go too, unless the child was ever in another class that still exists |
+| the child asked to join another class | The request ends after 14 days like any other; the child stays where they are. The nightly clean-up of adults never touches picture children |
+| in no class for 90 days | Removed with the unused accounts, once the nightly job for those exists (SCHEMA.md) |
+| the owner pauses the account | Not in the names, no sign-in, sessions end |
+
+### Linking to a Google account: designed, **not built**
+`POST /teacher/classes/{cid}/students/{sid}/roster/link` (class, not a viewer) would answer `{link_code, expires_at}`: eight signs, once, for 10 minutes. The child signs in with Google and sends it to `POST /me/roster-link`. **The merge rule:** the picture
+account is the one that lives on, with its id, class, coins and answers; it takes over the Google id, the fingerprint and the domains, becomes `google`, and its pictures and sessions are deleted. The empty Google account is deleted first, in the same
+transaction. It is allowed only when that account has never been in a class and has no coins, things or answers: otherwise `account_in_use`, and nothing changes. **Two histories are never added together.** The pilot fence and the school lock
+decide about the Google address as at any sign-in. Not built because the Google account must exist before the link, which the pilot fence and D10 make a case of its own.
+
+### For the packages that build on this
+- The game's pad (P-11): show it only when `GET /bootstrap` says `picture_login`. Never keep the pictures or the names on the device.
+- The session is a student's like any other: `student_session_days`, `/me`, `/me/config` and the sync need nothing special. `GET /me` does not say how the child signed in.
+- Somebody who changes `roster_credentials` holds the child's `users` row, as `Roster::attempt()` does.
+- The log of changes: `roster.pasted` (how many), `roster.reset`, `roster.wrong_pictures`, `roster.locked`, besides `user.created` and `student.removed`. Never the pictures.
+<!-- P-07: end -->
+
 <!-- P-08: start -->
 ## Settings
 The one list is `server/config/settings.php`: name, type, allowed values, default, scope, who may change it. A key that is not there does not exist. A value counts in this order:
