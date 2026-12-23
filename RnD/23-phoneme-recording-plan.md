@@ -209,3 +209,38 @@ room-tone.wav
 - [ ] Listened back to each part
 - [ ] Exported WAV, 24-bit, one file per part
 - [ ] Audacity project saved
+
+---
+
+## 11. Note for a helper session guiding the recording
+
+If another assistant session is coaching this recording, these are the fixed points the game's build depends on.
+Everything else (microphone technique, room treatment, coaching on individual sounds) is yours to improve.
+
+**Do not change**
+- **The item codes and their order** (A1 to A26, B1 to B26, C1 to C22, D1 to D26). The cutting step maps clips to
+  sounds by these spoken codes and their order.
+- **The routine per item:** spoken code, example word, then the sound **three times**, with about 2 seconds of silence
+  between every piece. Extra takes are fine: say "again" and repeat the whole item.
+- **One long file per part**, named `partA-letter-sounds.wav`, `partB-letter-names.wav`, `partC-more-sounds.wav`,
+  `partD-words.wav`, plus `room-tone.wav` (10 seconds of silence, same settings).
+- **Format:** WAV, mono, 48000 Hz, 24-bit. No noise reduction, compression, EQ, normalising or trimming applied
+  before export: raw is wanted. Processing happens once, the same way for every clip, on the build PC.
+- **Same voice, microphone, distance, gain and room for every part.** If a part is redone another day, match them.
+
+**What "right" means for these clips**
+- The listeners are kindergarten and first-grade children who cannot read yet. Each clip is played alone, for example
+  "Which letter makes this sound?".
+- Pure sounds as taught in US phonics: continuous sounds held about a second; b, d, g, j, ch clipped with no added
+  "uh"; p, t, k whispered with no voice. Short e and short i clearly different. General American pronunciation.
+- Letter names said flat and complete, not in alphabet-song rhythm.
+- Natural, warm teaching voice; steady pitch; no rising tone at the end.
+
+**Worth checking live during the session**
+- Level: peaks between -12 and -6 dB, silence below -50 dB, never clipping.
+- Listen back to the first five items of Part A before recording the rest.
+- Any sound that came out with an added vowel ("buh", "muh", "er" for r) should be redone on the spot.
+
+**Afterwards:** the files go to the build PC folder named in section 8. They must not be uploaded to the public
+GitHub project or to any other public place.
+
