@@ -1,10 +1,12 @@
-/* The owner's page starts here. Everybody else is shown the way to their own page (and the server refuses their calls). */
+/* The owner's page starts here. Everybody else is shown to their own. */
 import { render } from "./vendor/preact.js";
 import { api, connect, set, useS } from "./state.js";
 import { Loading, Safe, Toasts, Trouble, Welcome, html, lazy } from "./ui.js";
 
-// The pages shared with the teacher app write addresses that count from /teach/.
-document.head.append(Object.assign(document.createElement("base"), { href: new URL("../", import.meta.url) }));
+// Shared pages count from /teach/. The icon's link would move with it.
+const base = document.createElement("base"), icon = document.querySelector("[rel=icon]");
+icon.href = icon.href; base.href = new URL("../", import.meta.url);
+document.head.append(base);
 const Shell = lazy(() => import("./owner-shell.js").then((m) => m.Shell));
 const [Door, Elsewhere, Off] = ["Door", "Elsewhere", "Off"].map((k) => lazy(() => import("./owner-door.js").then((m) => m[k])));
 async function boot() {

@@ -105,6 +105,7 @@ def door():
         p.sign_in("seed-teacher-1"); p.sees("Pinecone Room"); p.press("Your account"); time.sleep(.3); link = p.ev(OWNER_LINK); ok(not link and p.ev("!!document.querySelector('[role=menu]')"), f"a teacher sees no link to the owner's page, also not in the account menu {link or ''}")
     with Page(path=HERE) as p:
         p.wait("document.querySelector('.test-in')"); ok(not secret.search(p.ev("document.body.innerHTML")), "signed out: only the sign-in"); p.shot("signin-1366.png")
+        ok(p.ev("[document.querySelector('[rel=icon]').href,document.baseURI]") == [SITE + "/teach/img/icon.svg", SITE + "/teach/"], "the tab's icon and the base are where they should be")
         ok("Keep me signed in" not in p.text(), "no “Keep me signed in” for the owner")
         for who, sign, end in (("seed-teacher-1", "your page", "/teach/"), ("seed-p16-wait", "your page", "/teach/"), ("seed-student-001", "the game", "/")):
             p.restart(who, HERE); p.sees("only for the person who runs Snow Day")
@@ -298,7 +299,7 @@ BAD = ["<img src=x onerror=__pwn=1>", "</td><script>__pwn=2</script>", '" onmous
 # Each field always gets the same string, one that would do harm as markup: which reply comes first must not matter.
 HOSTILE = """(function(){var B=%s,K={display_name:0,label:0,name:0,note:0,hint:0,email:1,domain:3,workspace:3,bound_domain:3,local_pattern:2},f=window.fetch;function walk(o){if(o&&typeof o==='object')Object.keys(o).forEach(function(k){if(typeof o[k]==='string'&&k in K)o[k]=B[K[k]];else walk(o[k])})}
  window.fetch=function(u,o){return f(u,o).then(function(r){if(!/owner|\\/me$/.test(u)||!r.ok||r.status===204)return r;return r.json().then(function(b){walk(b);return new Response(JSON.stringify(b),{status:r.status,headers:{'Content-Type':'application/json'}})})})}})()""" % json.dumps(BAD).replace("</", "<\\/")
-HURT = T.HURT.replace("main\\.js", "owner-main\\.js").replace("\\/teach\\/js\\/owner-main", "\\/teach\\/js\\/owner-main")
+HURT = T.HURT.replace("\\/teach\\/js\\/main\\.js", "\\/js\\/owner-main\\.js")      # its link is relative, and the page's base has moved
 def text():
     print("\n== hostile names and notes stay text ==")
     clean(); arrive("hx", "Hex Ash"); me = Person("seed-owner"); me("POST", "/owner/teacher-codes", {"label": BAD[0]}); me("POST", "/owner/domain-rules", {"domain": "student.school.example", "outcome": "student", "note": BAD[1]}); me("POST", "/owner/preassignments", {"email": "a@school.example", "role": "teacher"})
