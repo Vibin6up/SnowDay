@@ -1,8 +1,10 @@
 /* The three-step start: name and grade, show the code, students appear. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
 import { openRoom, freshRoom } from "./room.js";
-import { S, set, api, go, loadClasses, nameOf, putClass, sayError, toast, usePoll, useS } from "./state.js";
-import { Button, Field, Icon, Pick, Trouble, copyText, html, joinLink, plural } from "./ui.js";
+import { S, set, api, go, loadClasses, sayError, toast, usePoll, useS } from "./state.js";
+import { nameOf, putClass } from "./class-api.js";
+import { Button, Icon, Trouble, html, plural } from "./ui.js";
+import { copyText, Field, joinLink, Pick } from "./windows.js";
 
 const GRADES = [1, 2, 3, 4, 5].map((g) => [g, String(g)]);
 // Browsers still give some places their old names, which the server's list does not have.

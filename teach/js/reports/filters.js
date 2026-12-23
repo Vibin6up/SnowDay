@@ -1,6 +1,7 @@
 /* The one filter bar of all reports. Lists open in place, are read before they are used (Done), and Escape leaves them as they were. */
 import { useEffect, useLayoutEffect, useRef, useState } from "../vendor/hooks.js";
-import { Button, Icon, Pick, html, plural, useId } from "../ui.js";
+import { Button, Icon, html, plural } from "../ui.js";
+import { Pick, useId } from "../windows.js";
 import { NO_FILTERS, PRESETS, filtered, plusDays, range, turn } from "./address.js";
 import { SUBJECT, span } from "./data.js";
 

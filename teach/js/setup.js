@@ -1,7 +1,9 @@
 /* "Code and class": the code, who may join, and the class's own facts. */
 import { useState } from "./vendor/hooks.js";
-import { S, api, didIt, go, loadClasses, oops, putClass, sayError, set, toast, useS } from "./state.js";
-import { Button, Confirm, Field, Icon, Pick, Switch, copyText, html, joinLink, lazy } from "./ui.js";
+import { S, api, didIt, go, loadClasses, oops, sayError, set, toast, useS } from "./state.js";
+import { putClass } from "./class-api.js";
+import { Button, Icon, html, lazy } from "./ui.js";
+import { Confirm, copyText, Field, joinLink, Pick, Switch } from "./windows.js";
 import { TAKEN, nameTaken } from "./start.js";
 
 const Leaving = lazy(() => import("./links.js").then((m) => m.Leaving));

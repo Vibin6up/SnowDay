@@ -1,7 +1,8 @@
 /* "Code and class": how students sign in, and how many pictures a card has. */
 import { useEffect, useState } from "./vendor/hooks.js";
 import { S, usePoll, useS } from "./state.js";
-import { Button, Confirm, Pick, html, plural } from "./ui.js";
+import { Button, html, plural } from "./ui.js";
+import { Confirm, Pick } from "./windows.js";
 import { PrintIcon, Windows, freshCards } from "./pictures-kit.js";
 
 const WAYS = [["google", "Google", "Students use their school Google account and type the class code once. No picture cards: nobody has a second way in when Google does not work."],

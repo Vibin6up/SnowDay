@@ -1,5 +1,6 @@
 /* The class on screen: getting it, keeping it fresh, and changes that show at once. */
-import { S, api, putClass, set } from "./state.js";
+import { S, api, set } from "./state.js";
+import { putClass } from "./class-api.js";
 
 export async function openRoom(cid) {
   const room = { cid, info: null, students: [], settings: null, busy: 0, error: null };

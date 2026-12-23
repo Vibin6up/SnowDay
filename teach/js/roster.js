@@ -2,8 +2,10 @@
    student has settings of their own. */
 import { useState } from "./vendor/hooks.js";
 import { change, freshRoom, openChild } from "./room.js";
-import { S, api, didIt, go, nameOf, oops, sayError, set, useS } from "./state.js";
-import { Button, Confirm, Dialog, Field, Icon, Mark, Menu, Tip, html, lazy, plural, withLooks } from "./ui.js";
+import { S, api, didIt, go, oops, sayError, set, useS } from "./state.js";
+import { nameOf } from "./class-api.js";
+import { Button, Icon, Menu, html, lazy, plural, withLooks } from "./ui.js";
+import { Confirm, Dialog, Field, Mark, Tip } from "./windows.js";
 
 /** An added Google account goes on after a child is taken out: links.js says so. */
 const Leaving = lazy(() => import("./links.js").then((m) => m.Leaving));

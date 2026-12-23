@@ -1,5 +1,6 @@
 /* The class at a glance: four numbers, the days, the skills that need a look, subjects, games and (behind a click) question levels. */
-import { Button, Icon, Pick, html, plural } from "../ui.js";
+import { Button, Icon, html, plural } from "../ui.js";
+import { Pick } from "../windows.js";
 import { query, turn, write } from "./address.js";
 import { Columns, Legend, RateBar, Some, Tile } from "./charts.js";
 import { Frame, SUBJECT, addUp, firstTry, full, num, slotsOf, stepsOf, time, useReport } from "./data.js";

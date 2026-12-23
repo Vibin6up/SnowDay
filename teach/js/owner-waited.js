@@ -1,7 +1,8 @@
 /* Teachers who were waiting already when their ending was added. They are on this list first; only a press lets them in. */
 import { useEffect, useState } from "./vendor/hooks.js";
 import { sayError } from "./state.js";
-import { Button, Dialog, Loading, html, plural } from "./ui.js";
+import { Button, Loading, html, plural } from "./ui.js";
+import { Dialog } from "./windows.js";
 import { act, day, loadPending, said } from "./owner-office.js";
 import { approveWaited, notLetIn, whoWaited } from "./owner-contract.js";
 
