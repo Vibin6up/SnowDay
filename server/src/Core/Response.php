@@ -5,7 +5,7 @@ namespace SnowDay\Core;
 
 final class Response
 {
-    /** @param array<string,string> $headers */
+    /** @param array<string,string|list<string>> $headers a list sends the header once for each: only Set-Cookie needs that */
     public function __construct(
         public readonly int $status,
         public readonly string $body = '',
@@ -31,7 +31,9 @@ final class Response
     {
         http_response_code($this->status);
         foreach ($this->headers + $common as $name => $value) {
-            header("$name: $value");
+            foreach ((array) $value as $i => $one) {
+                header("$name: $one", $i === 0);
+            }
         }
         if ($this->status === 204) {
             header_remove('Content-Type');
