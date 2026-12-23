@@ -7,6 +7,7 @@ import { Roster } from "./roster.js";
 import { labelOf, valueWord } from "./words.js";
 
 const ClassSettings = lazy(() => withLooks(import("./settings.js")).then((m) => m.ClassSettings));
+const CardsBar = lazy(() => import("./pictures-kit.js").then((k) => k.looksReady(import("./pictures-class.js"))).then((m) => m.CardsBar));
 const Setup = lazy(() => withLooks(import("./setup.js")).then((m) => m.Setup));
 
 export function ClassPage({ cid, tab }) {
@@ -24,7 +25,7 @@ export function ClassPage({ cid, tab }) {
     <nav class="tabbar" aria-label="Parts of this class">${link("", "people", "Students", asks > 0 && html`<b class="count" title="Waiting to join">${asks}</b>`)}
       ${link("settings", "sliders", "Settings", draftSize(draftOf(cid)) > 0 && html`<b class="count" title="Changes that are not saved">!</b>`)}${link("setup", "door", "Code and class")}</nav>
     ${c.status !== "active" ? html`<section class="card empty"><h2>This class is archived</h2><p>Bring it back from “My classes” to use it again.</p><a class="btn main" href="#/">My classes</a></section>`
-      : tab === "settings" ? html`<${ClassSettings} canEdit=${canEdit} />` : tab === "setup" ? html`<${Setup} canEdit=${canEdit} />` : html`<${Roster} canEdit=${canEdit} onBig=${() => set({ big: cid })} />`}`;
+      : tab === "settings" ? html`<${ClassSettings} canEdit=${canEdit} />` : tab === "setup" ? html`<${Setup} canEdit=${canEdit} />` : html`${c.login_mode && c.login_mode !== "google" && html`<${CardsBar} />`}<${Roster} canEdit=${canEdit} onBig=${() => set({ big: cid })} />`}`;
 }
 
 /** What everyone has, in one line. Nothing in it says how hard the questions are. */

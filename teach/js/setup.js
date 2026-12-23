@@ -1,11 +1,13 @@
 /* "Code and class": the code, who may join, and the class's own facts. */
 import { useState } from "./vendor/hooks.js";
 import { S, api, didIt, go, loadClasses, oops, putClass, sayError, set, toast, useS } from "./state.js";
-import { Button, Confirm, Field, Icon, Pick, Switch, copyText, html, joinLink } from "./ui.js";
+import { Button, Confirm, Field, Icon, Pick, Switch, copyText, html, joinLink, lazy } from "./ui.js";
 import { TAKEN, nameTaken } from "./start.js";
 
+const SignInWays = lazy(() => import("./pictures-kit.js").then((k) => k.looksReady(import("./pictures-setup.js"))).then((m) => m.SignInWays));
+
 export function Setup({ canEdit }) {
-  const s = useS(), c = s.room.info, [ask, setAsk] = useState(""), away = c.turned_away || {};
+  const s = useS(), c = s.room.info, [ask, setAsk] = useState(""), away = c.turned_away || {}, cards = !!s.room.cards && s.room.cards.students.length > 0;
   /** Show it at once, save it, and offer the way back. */
   const save = async (part, said) => {
     const old = Object.fromEntries(Object.keys(part).map((k) => [k, c[k]]));
@@ -19,10 +21,10 @@ export function Setup({ canEdit }) {
         <input type="radio" name="mode" checked=${c.join_mode === v} disabled=${!canEdit} onChange=${() => save({ join_mode: v }, { open: "Anyone with the code can join.", approve: "New students wait for your yes.", locked: "Joining is locked." }[v])} /><span><b>${t}</b><small>${about}</small></span></label>`)}</div>
       ${c.school && html`<div class="set-row"><div class="set-text"><p class="set-name">Only accounts from ${c.school}</p><p class="hint">Off: a student with any account can use the code.</p></div><${Switch} label=${`Only accounts from ${c.school}`} on=${c.domain_lock === "org"} disabled=${!canEdit} onFlip=${(on) => save({ domain_lock: on ? "org" : "any" }, on ? "Only your school can join." : "Any account can join.")} /></div>`}
       ${(away.wrong_school > 0 || away.class_full > 0) && html`<p class="note">In the last 30 days ${[away.wrong_school > 0 && `${away.wrong_school} could not join because of their school account`, away.class_full > 0 && `${away.class_full} could not join because the class was full`].filter(Boolean).join(", and ")}.</p>`}</section>
-    <div><${Facts} key=${c.id} c=${c} canEdit=${canEdit} />
+    <div><${SignInWays} canEdit=${canEdit} save=${save} /><${Facts} key=${c.id} c=${c} canEdit=${canEdit} />
       ${c.my_role === "owner" && html`<section class="card"><h2>End of the year</h2><p>Archiving puts the class away. The code stops and students leave the class. You can bring it back for 30 days.</p><${Button} icon="box" onClick=${() => setAsk("archive")}>Archive this class</${Button}></section>`}</div></div>
-    ${ask === "code" && html`<${Confirm} title="Make a new code?" yes="Make a new code" onClose=${() => setAsk("")} onYes=${async () => { const { code } = await api.newCode(c.id); putClass({ id: c.id, code }); didIt("The class has a new code."); }}><p>The old code stops working now. Students who are already in the class are not affected.</p></${Confirm}>`}
-    ${ask === "archive" && html`<${Confirm} title=${`Archive ${c.name}?`} yes="Archive" danger onClose=${() => setAsk("")} onYes=${async () => { const done = await api.archive(c.id); putClass(done); await loadClasses().catch(() => {}); go("/"); didIt(`${c.name} is archived.`, async () => { putClass(await api.restore(c.id)); await loadClasses(); }); }}><p>${c.students ? `${c.students} students leave the class now. ` : ""}They keep their characters and coins. If you bring the class back, it gets a new code.</p></${Confirm}>`}`;
+    ${ask === "code" && html`<${Confirm} title="Make a new code?" yes="Make a new code" onClose=${() => setAsk("")} onYes=${async () => { const { code } = await api.newCode(c.id); putClass({ id: c.id, code }); didIt("The class has a new code."); }}><p>The old code stops working now. Students who are already in the class are not affected.</p>${cards && html`<p>Picture cards show the class code. The pictures stay the same, but print the cards again, because the code on them is old.</p>`}</${Confirm}>`}
+    ${ask === "archive" && html`<${Confirm} title=${`Archive ${c.name}?`} yes="Archive" danger onClose=${() => setAsk("")} onYes=${async () => { const done = await api.archive(c.id); putClass(done); await loadClasses().catch(() => {}); go("/"); didIt(`${c.name} is archived.`, async () => { putClass(await api.restore(c.id)); await loadClasses(); if (cards) setTimeout(() => toast("The class is back, with a new class code. Print the picture cards again: the code on them is old.")); }); }}><p>${c.students ? `${c.students} students leave the class now. ` : ""}They keep their characters and coins. If you bring the class back, it gets a new code.</p>${cards && html`<p>Picture cards stop working now. If you bring the class back, the pictures stay the same, but print the cards again: they show the old code.</p>`}</${Confirm}>`}`;
 }
 
 function Facts({ c, canEdit }) {
