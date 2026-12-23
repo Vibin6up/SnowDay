@@ -76,7 +76,6 @@ teacher_code_redemptions,code_id,B7,file 11
 teacher_code_redemptions,user_id,B7,file 11
 teacher_code_redemptions,redeemed_at,B7,file 11
 roster_credentials,user_id,B5,file 11
-roster_credentials,class_id,B5,file 11
 roster_credentials,badge_hash,B5,file 11
 roster_credentials,pin_pictures,B5,file 11
 roster_credentials,failed_count,B5,file 11
@@ -121,7 +120,6 @@ class_invites,invited_by,C2,file 11
 class_invites,created_at,C2,file 11
 class_invites,expires_at,C2,file 11
 class_invites,accepted_at,C2,file 11
-enrollments,id,C3,file 11
 enrollments,class_id,C3,file 11
 enrollments,user_id,C3,file 11
 enrollments,status,C3,file 11
@@ -227,7 +225,6 @@ wallet_ledger,amount,E4,file 11
 wallet_ledger,requested,E4,file 11
 wallet_ledger,balance_after,E4,file 11
 wallet_ledger,flags,E4,file 11
-wallet_ledger,class_id,E4,file 11
 wallet_ledger,ref_id,E4,file 11
 wallet_ledger,occurred_at,E4,file 11
 wallet_ledger,created_at,E4,file 11
@@ -235,7 +232,6 @@ gifts,id,E4,file 11
 gifts,class_id,E4,file 11
 gifts,from_user_id,E4,file 11
 gifts,target,E4,file 11
-gifts,target_user_id,E4,file 11
 gifts,amount,E4,file 11
 gifts,reason_code,E4,file 11
 gifts,recipients,E4,file 11
@@ -244,8 +240,6 @@ skills,skill_key,F5,file 11
 skills,skill_id,F5,file 11
 skills,subject,F5,file 11
 skills,name,F5,file 11
-skills,standards_version,F5,file 11
-skills,standard_code,F5,file 11
 skills,strand,F5,file 11
 skills,grade_lo,F5,file 11
 skills,grade_hi,F5,file 11
@@ -390,7 +384,6 @@ answer_events,tools,D1,P-04 plan
 answer_events,rushed,D1,P-04 plan
 answer_events,no_answer,D1,P-04 plan
 answer_details,answer_id,D2,P-04 plan
-answer_details,local_day,D2,P-04 plan
 answer_details,question_text,D2,P-04 plan
 answer_details,choices,D2,P-04 plan
 answer_details,right_answer,D2,P-04 plan
@@ -422,10 +415,25 @@ gifts,undone_at,E4,P-04 plan
 gifts,undone_by,E4,P-04 plan
 gifts,taken_back,E4,P-04 plan
 student_live,user_id,E6,P-04 plan
-student_live,class_id,E6,P-04 plan
 student_live,seen_at,E6,P-04 plan
 student_live,place,E6,P-04 plan
 student_live,game_id,E6,P-04 plan
 student_live,neighborhood_id,E6,P-04 plan
 student_live,device_tier,E6,P-04 plan
 student_live,fps_band,E6,P-04 plan
+class_skill_rules,until_day,C4,P-04
+student_skill_rules,until_day,C5,P-04
+classes,keep_next_year,C1,P-04
+class_staff,owner_class,C2,P-04
+game_sessions,quit,D5,P-04
+student_live,build,E6,P-04
+gift_recipients,gift_id,E4,P-04
+gift_recipients,user_id,E4,P-04
+gift_recipients,week_start,E4,P-04
+gift_recipients,amount,E4,P-04
+gift_recipients,taken_back,E4,P-04
+gift_week_totals,user_id,E4,P-04
+gift_week_totals,week_start,E4,P-04
+gift_week_totals,given,E4,P-04
+schema_migrations,name,F3,P-04
+schema_migrations,sha256,F3,P-04
