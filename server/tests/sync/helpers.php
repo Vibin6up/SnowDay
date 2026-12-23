@@ -25,7 +25,7 @@ function uuid7(?int $ms = null): string
 }
 
 /** The game's own table: "skill id:grade" => token, FNV-1a as INTERFACE.md gives it. */
-function skill_token(string $id, int $grade): string
+function skill_token(string $id, int|string $grade): string
 {
     $h = 0x811c9dc5;
     foreach (str_split("$id:$grade") as $letter) {

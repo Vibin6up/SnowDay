@@ -109,6 +109,12 @@ function mt_doc_sql(string $heading): string
 function mt_to_sqlite(string $mysql): array
 {
     $mysql = preg_replace('/--[^\n]*/', '', $mysql);
+    // A check that a later file replaced: the table is made with the new one.
+    preg_match_all('/ALTER TABLE (\w+) DROP CONSTRAINT (\w+), ADD (CONSTRAINT \w+ CHECK \(.*\));/', $mysql, $m, PREG_SET_ORDER);
+    $newer = [];
+    foreach ($m as [, $table, $old, $check]) {
+        $newer[$table][$old] = $check;
+    }
     preg_match_all('/CREATE TABLE (\w+) \((.*?)\n\) ENGINE=InnoDB[^;]*;/s', $mysql, $tables, PREG_SET_ORDER);
     $out = $after = [];
     foreach ($tables as [, $table, $body]) {
@@ -124,6 +130,7 @@ function mt_to_sqlite(string $mysql): array
             } elseif (str_starts_with($line, 'PRIMARY KEY')) {
                 $auto === null && $lines[] = $line;              // the counting column carries its own PRIMARY KEY
             } elseif (str_starts_with($line, 'CONSTRAINT')) {
+                $line = $newer[$table][explode(' ', $line)[1]] ?? $line;
                 // Foreign keys and checks read the same, but for the one date function a check may use: Sunday.
                 $lines[] = preg_replace('/DAYOFWEEK\((\w+)\) = 1/', "strftime('%w', $1) = '0'", $line);
             } else {
@@ -155,7 +162,7 @@ function mt_to_sqlite(string $mysql): array
         }
         $out[] = "CREATE TABLE $table (\n  " . implode(",\n  ", $lines) . "\n)";
     }
-    // An index added later is the one change to a table there is so far.
+    // The other change to a table there is so far: an index added later.
     preg_match_all('/ALTER TABLE (\w+) ADD (UNIQUE )?KEY (\w+) (\([^)]*\));/', $mysql, $keys, PREG_SET_ORDER);
     foreach ($keys as [, $table, $unique, $name, $columns]) {
         $after[] = "CREATE {$unique}INDEX $name ON $table $columns";

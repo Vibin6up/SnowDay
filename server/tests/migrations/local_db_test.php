@@ -4,14 +4,15 @@
    Needs no server:  php server/tests/migrations/local_db_test.php */
 declare(strict_types=1);
 require __DIR__ . '/helpers.php';
+require __DIR__ . '/../../src/autoload.php';
 require __DIR__ . '/../../seed/school.php';
 
 $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $db->exec('PRAGMA foreign_keys = ON');
 echo '- SQLite ' . $db->query('SELECT sqlite_version()')->fetchColumn() . "\n";
 
-// The converter knows CREATE TABLE and an added index. A migration that changes a table in another way needs a rule there before the offline edition can follow it.
-mt_ok(!preg_match('/^\s*(ALTER(?! TABLE \w+ ADD (UNIQUE )?KEY )|DROP|RENAME) /mi', mt_migrations()), 'no migration changes a table but by adding an index');
+// The converter knows CREATE TABLE, an added index and a check put in the place of another. A migration that changes a table in another way needs a rule there before the offline edition can follow it.
+mt_ok(!preg_match('/^\s*(ALTER(?! TABLE \w+ ADD (UNIQUE )?KEY | TABLE \w+ DROP CONSTRAINT \w+, ADD CONSTRAINT \w+ CHECK )|DROP|RENAME) /mi', mt_migrations()), 'no migration changes a table but by adding an index or replacing a check');
 $statements = mt_to_sqlite(mt_migrations());
 $wrong = '';
 try {
@@ -28,7 +29,7 @@ mt_ok($wrong === '' && $made === $want, "all $want tables, their keys and the le
 mt_same([], $db->query('PRAGMA foreign_key_check')->fetchAll(), 'every foreign key points at a real key');
 
 echo "- the fake school loads unchanged\n";
-$catalog = json_decode((string) file_get_contents(__DIR__ . '/../../catalog.json'), true, 32, JSON_THROW_ON_ERROR);
+$catalog = SnowDay\Settings\SkillList::withK(json_decode((string) file_get_contents(__DIR__ . '/../../catalog.json'), true, 32, JSON_THROW_ON_ERROR));
 $data = seed_school($catalog, new DateTimeImmutable('2027-01-15 15:00', new DateTimeZone(SEED_TZ)), 1225);
 $db->beginTransaction();
 foreach ($data as $table => $rows) {
@@ -56,6 +57,8 @@ mt_ok($try("UPDATE enrollments SET status = 'active' WHERE class_id = 2 AND user
 mt_ok($try("INSERT INTO class_staff (class_id, user_id, staff_role, added_at) VALUES (1, ?, 'owner', '2027-01-15 15:00:00')", [$teacher + 1]) !== '', 'a class cannot have two owners');
 mt_ok($try("INSERT INTO role_preassignments (email_hmac, email_hint, role, created_at, expires_at) VALUES (x'01', 'ma…@school.example', 'student', '2027-01-15', '2027-01-15')") !== '', 'a role pre-set for a student cannot keep part of the name (D32)');
 mt_ok($try("UPDATE answer_events SET question_grade = 9 WHERE user_id = ? AND local_day = '2027-01-14'", [$student]) !== '', 'question grade 9 is refused');
+mt_ok($try('UPDATE class_settings SET q_grade_math = 0, q_grade_ela = 0 WHERE class_id = 1') === '' && $try('UPDATE class_settings SET q_grade_math = 6 WHERE class_id = 1') !== ''
+    && $try('UPDATE class_settings SET appearance_grade = 0 WHERE class_id = 1') !== '', 'the question level K (0) is allowed, a looks-like grade of 0 is not');
 mt_ok($try("INSERT INTO gift_week_totals (user_id, week_start, given) VALUES (?, '2027-01-10', 150) ON CONFLICT (user_id, week_start) DO UPDATE SET given = given + 150", [$student]) === ''
     && $try("INSERT INTO gift_week_totals (user_id, week_start, given) VALUES (?, '2027-01-10', 150) ON CONFLICT (user_id, week_start) DO UPDATE SET given = given + 150", [$student]) !== '',
     'the second teacher gift of 150 in a week is refused (D43)');
