@@ -45,7 +45,8 @@ for (const s of skills) {
   const err = (k, ex) => { if (!errs.has(k)) errs.set(k, { n: 0, ex }); errs.get(k).n++; };
   const warn = (k, ex) => { if (!warns.has(k)) warns.set(k, { n: 0, ex }); warns.get(k).n++; };
   if (!/^[me]\d_[a-z0-9]+$/i.test(s.id)) err("id format", s.id);
-  if (!/^IN [1-5]\.(NS|CA|G|M|DA|RF|RC|W)(\.\d+[a-z]?)?$/.test(s.standard || "")) err("standard code", s.standard);
+  if (!s.standard) warn("no standard code", s.name);   // a few skills have none in the state's list
+  else if (!/^IN [1-5]\.(NS|CA|G|M|DA|RF|RC|W)(\.\d+(\.?[a-z])?)?$/.test(s.standard)) err("standard code", s.standard);
   if (!s.name || !s.group) err("name/group missing", s.id);
   s.grades.forEach((g) => (perGrade[g] = (perGrade[g] || 0) + 1));
   for (const g of s.grades) for (let i = 0; i < N; i++) {

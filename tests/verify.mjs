@@ -1,5 +1,5 @@
 /* The one command to run before merging:   npm run verify
-     check   every script parses; every question generator holds its rules (tools/check_skills.mjs)
+     check   every script parses; every question generator holds its rules (CHECKS below)
      test    tests/*.test.mjs (Node's own test runner)
      smoke   the whole game in headless Chrome (tools/smoke.py)
      extra   longer browser checks: every tools/test_*.py. Not part of the default run.
@@ -40,8 +40,10 @@ function syntax() {
   console.log(`syntax: ${n} scripts ${ok ? "parse" : "checked, some do not parse"}`);
   return ok;
 }
+// Checkers that need nothing but the files: no arguments, no git history (GitHub checks out only the last commit).
+const CHECKS = ["tools/check_skills.mjs"];
 const JOBS = {
-  check: [["syntax", syntax], ["skills", () => run(process.execPath, "tools/check_skills.mjs")]],
+  check: [["syntax", syntax], ...CHECKS.map((f) => [f, () => run(process.execPath, f)])],
   test: [["unit tests", () => run(process.execPath, "--test", "--test-reporter=dot", "tests/**/*.test.mjs")]],
   smoke: [["smoke", () => run("python3", "tools/smoke.py")]],
   extra: files("tools", ".py").filter((f) => /^test_/.test(path.basename(f))).map((f) => [f, () => run("python3", f)])
