@@ -10,8 +10,8 @@ $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_
 $db->exec('PRAGMA foreign_keys = ON');
 echo '- SQLite ' . $db->query('SELECT sqlite_version()')->fetchColumn() . "\n";
 
-// The converter knows CREATE TABLE. A migration that changes a table needs a rule here before the offline edition can follow it.
-mt_ok(!preg_match('/^\s*(ALTER|DROP|RENAME) /mi', mt_migrations()), 'no migration alters a table yet (the converter only knows CREATE TABLE)');
+// The converter knows CREATE TABLE and an added index. A migration that changes a table in another way needs a rule there before the offline edition can follow it.
+mt_ok(!preg_match('/^\s*(ALTER(?! TABLE \w+ ADD (UNIQUE )?KEY )|DROP|RENAME) /mi', mt_migrations()), 'no migration changes a table but by adding an index');
 $statements = mt_to_sqlite(mt_migrations());
 $wrong = '';
 try {

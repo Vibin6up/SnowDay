@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Owner;
 
-use SnowDay\Auth\Accounts;
+use SnowDay\Auth\{Accounts, SchoolDomain};
 use SnowDay\Core\{ApiError, Call, Db, Fields};
 
 /**
@@ -54,17 +54,25 @@ final class Work
     public static function note(Fields $f, string $name, int $max): ?string
     {
         $text = $f->text($name, $max, false);
+        if (self::hasHiddenSigns($text)) {
+            return $f->problem($name, 'Only one line of ordinary text.');
+        }
         if (str_contains($text, '@')) {
             return $f->problem($name, 'Leave email addresses out of notes.');
         }
         return $text === '' ? null : $text;
     }
 
-    /** A school's domain as Google writes it, or null with the problem noted. */
+    /** Line breaks, control signs, and the signs that turn the reading direction around: text could look like something else. Joiners and marks that languages need are fine. */
+    public static function hasHiddenSigns(string $text): bool
+    {
+        return preg_match('/[\p{Cc}\x{2028}\x{2029}\x{202A}-\x{202E}\x{2066}-\x{2069}\x{FFF9}-\x{FFFB}]/u', $text) !== 0;
+    }
+
+    /** A school's domain as Google writes it (small letters, no @ or dot at the ends), or null with the problem noted. */
     public static function domain(Fields $f, string $name): ?string
     {
-        $domain = ltrim(mb_strtolower($f->text($name, 191)), '@');
-        return preg_match('/^(?=.{4,190}$)[a-z0-9-]+(\.[a-z0-9-]+)+$/D', $domain) ? $domain : $f->problem($name, 'Write it like school.example.');
+        return SchoolDomain::tidy($f->text($name, 192)) ?? $f->problem($name, 'Write it like school.example, in plain letters.');
     }
 
     /** An address the owner typed, in small letters. The caller turns it into a fingerprint and forgets it. */

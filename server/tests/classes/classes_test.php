@@ -27,6 +27,8 @@ ok(!str_contains($r['text'], '"' . $s->idOf($a) . '"') && !isset($a['owner_user_
 $s->flag('default_lots', '15');
 same(15, ($b = $make($t, ['tz' => 'America/Chicago', 'domain_lock' => 'any'])['json'])['lots_per_neighborhood'], 'lots follow the site default (D15)');
 same(['America/Chicago', 'any'], [$b['tz'], $b['domain_lock']], 'another zone, open to any school');
+same(['America/New_York', 'America/Indiana/Indianapolis', 'America/Indiana/Indianapolis'], array_map(fn ($tz) => $t->call('PATCH', "/teacher/classes/{$b['id']}", ['tz' => $tz])['json']['tz'] ?? null,
+    ['US/Eastern', 'US/East-Indiana', 'America/Indianapolis']), 'an old name of a zone: stored under the name of today');
 foreach (['no name' => ['name' => ''], 'a long name' => ['name' => str_repeat('a', 41)], 'a rude name' => ['name' => 'Shit Room'], 'rude in bits' => ['name' => 'f u c k'], 'rude with numbers' => ['name' => 'Class of sh1t'], 'rude with a dash' => ['name' => 'sh-it'], 'rude in two' => ['name' => 'sh it'],
     'a rude room in numbers' => ['room_number' => 'P00P'], 'a rude room with one number' => ['room_number' => 'SH1T'], 'a rude room in bits' => ['room_number' => 's h-i t'], 'an unseen letter' => ['name' => "Ro\u{3164}om"], 'markup' => ['name' => '<b>Room</b>'], 'only dots' => ['name' => '...'],
     'an emoji' => ['name' => "Room \u{1F600}"], 'hidden signs' => ['name' => "Ro\u{200B}om"], 'grade 6' => ['grade' => 6], 'grade "3"' => ['grade' => '3'], 'a zone that is none' => ['tz' => 'Mars/Base'], 'a list as zone' => ['tz' => ['UTC']],
