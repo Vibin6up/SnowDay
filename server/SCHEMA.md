@@ -87,6 +87,7 @@ row, else NULL, with a unique index. So a child is active in at most one class.
 |---|---|---|---|
 | `class_settings` | The class's three grades (looks-like, math, reading), subject mix, standards set, and `game_json` | `class_id` | class deleted → row deleted |
 | `student_settings` | One child's differences from the class. NULL = use the class value. `access_json` = support settings | (`class_id`, `user_id`) | class or user deleted → row deleted |
+| `class_pictures` (`0003_roster.sql`) | How many pictures a new picture-password card of the class has, 3 or 4. No row = 3 | `class_id` | class deleted → row deleted |
 | `class_skill_rules`, `student_skill_rules` | auto / focus / review / off per skill, with `until_day` for a focus that ends | (`class_id`, [`user_id`,] `skill_key`) | class or user deleted → row deleted |
 
 Order: the child's own value, then the class, then the site default. `game_json` holds every switch that is not a

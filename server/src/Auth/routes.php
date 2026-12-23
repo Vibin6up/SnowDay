@@ -19,6 +19,9 @@ return [
     new Route('POST', '/teacher/classes/{cid}/roster/paste', 'class:edit', [RosterTeacher::class, 'paste'], maxBody: 65536),
     new Route('GET', '/teacher/classes/{cid}/roster/cards', 'class:edit', [RosterTeacher::class, 'cards']),
     new Route('POST', '/teacher/classes/{cid}/students/{sid}/roster/reset', 'class:edit', [RosterTeacher::class, 'reset'], maxBody: 1024),
+    new Route('POST', '/teacher/classes/{cid}/roster/reset-all', 'class:edit', [RosterTeacher::class, 'resetAll'], maxBody: 1024),
+    new Route('POST', '/teacher/classes/{cid}/roster/unlock-all', 'class:edit', [RosterTeacher::class, 'unlockAll'], maxBody: 1024),
+    new Route('POST', '/teacher/classes/{cid}/roster/{sid}/unlock', 'class:edit', [RosterTeacher::class, 'unlock'], maxBody: 1024),
     new Route('DELETE', '/teacher/classes/{cid}/students/{sid}/roster', 'class:edit', [RosterTeacher::class, 'remove'], maxBody: 1024),
     ...TestSignIn::routes(),                 // POST /auth/test, on a developer's computer only
 ];

@@ -19,14 +19,10 @@ final class RateLimiter
         'class_move' => [[3, 86400]],
         'teacher_code' => [[5, 3600], [20, 86400]],
         'teacher_code_ip' => [[300, 3600]],         // per network: sixty people of one school with all their tries wrong
-        // Picture login (Auth/Roster.php, INTERFACE.md). Wrong class codes and wrong pictures; right ones are taken back.
-        'roster_code_dev' => [[10, 900], [30, 86400]],              // per browser
-        'roster_code_net' => [[120, 600], [1000, 86400]],
-        'roster_names' => [[60, 600]],                              // name lists shown, per browser
-        'roster_names_ip' => [[900, 600]],                          // the same, per network
-        'roster_try_dev' => [[10, 600], [20, 3600], [40, 86400]],
-        'roster_try_cls' => [[30, 600], [60, 3600], [100, 86400]],  // per class and network
-        'roster_try_net' => [[150, 600], [600, 3600]],
+        // Picture login (Auth/Roster.php and INTERFACE.md). None of these refuses a right code of a class seen on that network, or right pictures.
+        'roster_code' => [[20, 600]],               // class codes that do not work, per site()
+        'roster_flood' => [[1200, 60]],             // every request, per site()
+        'roster_net' => [[150, 600]],               // wrong pictures per site(): at the last one the teacher is told, nobody is refused
         'sync' => [[12, 60]],                       // per session
         'purchase' => [[30, 60]],
         'house_move' => [[6, 86400]],
@@ -60,6 +56,32 @@ final class RateLimiter
         }
     }
 
+    /** Count one and give back how many there are now in the rule's first window. Never refuses: for alerts, or when the caller decides. */
+    public function tally(string $rule, string $who): int
+    {
+        $seconds = self::RULES[$rule][0][1];
+        [$bucket, $start] = self::slot($rule, $who, $seconds);
+        $this->db->run('INSERT INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1)
+            ON DUPLICATE KEY UPDATE hits = LEAST(hits + 1, 60000)', [$bucket, $start]);
+        return (int) $this->db->one('SELECT hits FROM rate_limits WHERE bucket = ? AND window_start = ?', [$bucket, $start])['hits'];
+    }
+
+    /** Refuse, as hit() would refuse the next try, but without counting one. */
+    public function check(string $rule, string $who): void
+    {
+        foreach (self::RULES[$rule] as [$most, $seconds]) {
+            [$bucket, $start] = self::slot($rule, $who, $seconds);
+            if (($this->db->one('SELECT hits FROM rate_limits WHERE bucket = ? AND window_start = ?', [$bucket, $start])['hits'] ?? 0) >= $most) {
+                throw ApiError::of('slow_down', max($start + $seconds - time(), 1));
+            }
+        }
+    }
+
+    public function most(string $rule): int
+    {
+        return self::RULES[$rule][0][0];
+    }
+
     /** Take back one try, because it was a good one. */
     public function refund(string $rule, string $who): void
     {
@@ -83,6 +105,27 @@ final class RateLimiter
         }
         // One home or school owns a whole IPv6 /64 and can change the rest at will.
         return $this->secret('n', strlen($raw) === 16 ? substr($raw, 0, 8) : $raw);
+    }
+
+    /** As network(), but a whole IPv6 /48, which is what one school or home connection can be given. */
+    public function site(string $ip): string
+    {
+        $raw = (string) @inet_pton($ip);
+        return strlen($raw) === 16 && !str_starts_with($raw, "\0\0\0\0\0\0\0\0\0\0\xff\xff") ? $this->secret('v', substr($raw, 0, 6)) : $this->network($ip);
+    }
+
+    // "This was here before": a row whose window_start is the day it runs out. So the nightly clean-up, which goes by
+    // window_start, leaves it alone until then. The bucket is a keyed hash like all the others.
+
+    public function remember(string $rule, string $what, int $days): void
+    {
+        $end = intdiv(time() + $days * 86400, 86400) * 86400;
+        $this->db->run('INSERT IGNORE INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1)', ["$rule:$what", $end]);
+    }
+
+    public function remembers(string $rule, string $what): bool
+    {
+        return $this->db->one('SELECT hits FROM rate_limits WHERE bucket = ? AND window_start > ? LIMIT 1', ["$rule:$what", time()]) !== null;
     }
 
     /** Any other thing to count by, hashed. $kind is one letter. */

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Classes;
 
-use SnowDay\Auth\Names;
+use SnowDay\Auth\{Names, SignIn};
 use SnowDay\Core\{ApiError, Call, Db, Response};
 
 /**
@@ -116,6 +116,7 @@ final class RosterCalls
                 return;
             }
             Enrollments::end($db, $classId, $userId, 'removed', 'teacher_removed', $call->caller->userId);
+            SignIn::sessions($call)->revokeAll($userId);
             Work::audit($call, 'student.removed', $classId, 'user', $userId);
         }, $ranOut);
     }

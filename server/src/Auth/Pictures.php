@@ -6,7 +6,8 @@ namespace SnowDay\Auth;
 use SnowDay\Core\PrivateConfig;
 
 /**
- * Picture passwords (PLAT-25): three of these twelve pictures, in order, the same one allowed twice: 12 x 12 x 12 = 1,728.
+ * Picture passwords (PLAT-25): three or four of these twelve pictures, in order, the same one allowed twice: 1,728 or 20,736 of them.
+ * The teacher picks the length for the class (class_pictures); each child's set knows its own.
  * The teacher may read them back (D50), so they are encrypted in the database, not hashed. Never put them in a log, an audit
  * line or an error.
  */
@@ -15,20 +16,21 @@ final class Pictures
     /** id => the word that is spoken and printed. What is stored depends on the order and the number of them: never change either. */
     public const LIST = ['snowman' => 'snowman', 'sled' => 'sled', 'mitten' => 'mitten', 'star' => 'star', 'penguin' => 'penguin', 'fox' => 'fox',
         'owl' => 'owl', 'fish' => 'fish', 'cookie' => 'cookie', 'cocoa' => 'cup of cocoa', 'gift' => 'present', 'tree' => 'tree'];
-    public const COUNT = 3;
+    /** Of a class whose teacher did not choose. */
+    public const LENGTH = 3;
     private const CIPHER = 'aes-256-gcm';
 
-    /** @return list<string> three new ones, from the system's secure random numbers */
-    public static function pick(): array
+    /** @return list<string> new ones, from the system's secure random numbers */
+    public static function pick(int $length): array
     {
         $ids = array_keys(self::LIST);
-        return array_map(fn (): string => $ids[random_int(0, count($ids) - 1)], range(1, self::COUNT));
+        return array_map(fn (): string => $ids[random_int(0, count($ids) - 1)], range(1, $length));
     }
 
-    /** Is this three known ids, as sent by a browser? */
+    /** Are these three or four known ids, as sent by a browser? */
     public static function areValid(mixed $sent): bool
     {
-        return is_array($sent) && array_is_list($sent) && count($sent) === self::COUNT
+        return is_array($sent) && array_is_list($sent) && in_array(count($sent), [3, 4], true)
             && !array_filter($sent, fn ($id): bool => !is_string($id) || !isset(self::LIST[$id]));
     }
 
@@ -65,18 +67,27 @@ final class Pictures
         $n = unpack('n', $text)[1];
         $ids = array_keys(self::LIST);
         $of = count($ids);
-        $places = [intdiv($n, $of * $of), intdiv($n, $of) % $of, $n % $of];
-        return $places[0] < $of ? array_map(fn (int $i): string => $ids[$i], $places) : null;
+        $many = $n < $of ** 3 ? 3 : 4;
+        $n -= $many === 4 ? $of ** 3 : 0;
+        if ($n >= $of ** $many) {
+            return null;
+        }
+        $out = [];
+        for ($i = 0; $i < $many; $i++, $n = intdiv($n, $of)) {
+            array_unshift($out, $ids[$n % $of]);
+        }
+        return $out;
     }
 
-    /** @param list<string> $pictures known ids @return string 2 bytes */
+    /** @param list<string> $pictures 3 or 4 known ids @return string 2 bytes: the sets of three are the numbers below 1,728, those of four follow */
     private static function pack(array $pictures): string
     {
+        $of = count(self::LIST);
         $n = 0;
         foreach ($pictures as $id) {
-            $n = $n * count(self::LIST) + (int) array_search($id, array_keys(self::LIST), true);
+            $n = $n * $of + (int) array_search($id, array_keys(self::LIST), true);
         }
-        return pack('n', $n);
+        return pack('n', $n + (count($pictures) === 4 ? $of ** 3 : 0));
     }
 
     private static function iv(string $salt, int $userId): string

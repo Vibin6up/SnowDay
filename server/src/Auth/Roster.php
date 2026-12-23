@@ -7,43 +7,29 @@ use SnowDay\Classes\{ClassError, Codes, Work};
 use SnowDay\Core\{ApiError, App, Call, Db, Response};
 
 /**
- * Signing in with a class code, a name and three pictures (PLAT-25). Both calls come from somebody nobody knows yet, so every
- * guess is counted before it is looked at: for the browser, for the class on this network, and for the network.
+ * Signing in with a class code, a name and pictures (PLAT-25). Both calls come from somebody nobody knows yet, and a whole school
+ * shares one address. So the only thing that refuses pictures is the child's own lock, and what refuses class codes leaves
+ * alone every class that was used on that network before: one computer cannot keep a class out.
  */
 final class Roster
 {
-    /** Wrong tries that lock a child, on whatever device, until the teacher gives new pictures. */
+    /** Wrong tries that lock a child, on whatever device, until the teacher unlocks them or gives new pictures. */
     public const TRIES = 5;
-    /** Names the browser for the limits. Dropping it helps little: the class and the network are counted too. */
-    private const COOKIE = 'sd_pad';
-    private const COOKIE_S = 86400;
     private const HANDLE_S = 900;
+    private const SEEN_DAYS = 30;
+    /** So many wrong pictures in one class in ten minutes, and its teacher is told. */
+    private const MANY = 30;
 
-    /** The children of a class who sign in with pictures: their names, and a handle for each that is good for 15 minutes, here only. */
+    /** The children of a class who sign in with pictures: their names, and a handle for each that is good for 15 minutes. */
     public static function names(Call $call): Response
     {
-        $sessions = SignIn::sessions($call);
-        $device = $sessions->cookie($call->request, self::COOKIE);
-        $headers = [];
-        if (!preg_match('/^[0-9a-f]{32}$/D', $device)) {
-            $device = bin2hex(random_bytes(16));
-            $headers = ['Set-Cookie' => $sessions->setCookie(self::COOKIE, $device, self::COOKIE_S)];
-        }
-        try {
-            $f = $call->fields();
-            $typed = $f->text('code', 40);
-            $f->done();
-            $classId = self::classOf($call, $typed, $device);
-            $limits = $call->app->limits;
-            $limits->hit('roster_names', $limits->secret('d', $device));
-            $limits->hit('roster_names_ip', $limits->network($call->request->ip));
-        } catch (ApiError $e) {
-            $e->headers += $headers;             // also after a wrong code, or the next one would come from "another" browser
-            throw $e;
-        }
+        $f = $call->fields();
+        $typed = $f->text('code', 40);
+        $f->done();
+        $classId = self::classOf($call, $typed, self::isFlood($call));
         $front = pack('N', time() + self::HANDLE_S) . random_bytes(6);
-        return Response::json(['names' => array_map(fn (array $child): array => ['handle' => self::handle($call->app, $front, $classId, $child['id'], $device),
-            'display_name' => $child['display_name']], self::children($call->app->db, $classId))], 200, $headers);
+        return Response::json(['taps' => self::taps($call->app, $classId), 'names' => array_map(fn (array $child): array => ['handle' => self::handle($call->app, $front, $classId, $child['id']),
+            'display_name' => $child['display_name']], self::children($call->app->db, $classId))]);
     }
 
     public static function signIn(Call $call): Response
@@ -53,26 +39,18 @@ final class Roster
         $handle = $f->text('handle', 40);
         $pictures = $call->body['pictures'] ?? null;
         if (!Pictures::areValid($pictures)) {
-            $f->problem('pictures', 'Tap three pictures.');
+            $f->problem('pictures', 'Tap your pictures.');
         }
         $f->done();
-        $device = SignIn::sessions($call)->cookie($call->request, self::COOKIE);
-        $classId = self::classOf($call, $typed, $device);
-        $userId = self::childOf($call->app, $handle, $classId, $device) ?? throw RosterError::of('names_again');
-
-        // Counted before looking, so that many guesses sent at the same moment cannot slip through.
-        $limits = $call->app->limits;
-        $network = $limits->network($call->request->ip);
-        $who = ['roster_try_dev' => $limits->secret('d', $device), 'roster_try_cls' => $limits->secret('k', "$classId|$network"), 'roster_try_net' => $network];
-        self::count($call->app, $who);
+        $flood = self::isFlood($call);
+        $classId = self::classOf($call, $typed, $flood);
+        $userId = self::childOf($call->app, $handle, $classId) ?? throw ($flood ? ApiError::of('slow_down', 60) : RosterError::of('names_again'));
         $answer = Work::run($call->app->db, fn (Db $db): Response|ApiError => self::attempt($call, $db, $classId, $userId, $pictures));
         if ($answer instanceof Response) {
-            self::uncount($call->app, $who);
             return $answer;
         }
-        // Only pictures that were really compared use up tries. The last wrong one says "locked" already, and carries this mark.
-        if ($answer->errorCode === 'names_again' || ($answer->errorCode === 'locked' && !isset($answer->fields['tries_left']))) {
-            self::uncount($call->app, $who);
+        if (isset($answer->fields['tries_left'])) {          // the pictures were compared, and wrong
+            self::tellTeacher($call, $classId);
         }
         throw $answer;
     }
@@ -101,9 +79,9 @@ final class Roster
         }
         $db->run('UPDATE roster_credentials SET failed_count = failed_count + 1 WHERE user_id = ?', [$userId]);
         $left = self::TRIES - 1 - (int) $row['failed_count'];
-        self::audit($call, 'roster.wrong_pictures', $classId, $userId);
+        self::audit($call, 'roster.wrong_pictures', $classId, 'user', $userId);
         if ($left === 0) {
-            self::audit($call, 'roster.locked', $classId, $userId);
+            self::audit($call, 'roster.locked', $classId, 'user', $userId);
         }
         return RosterError::of($left === 0 ? 'locked' : 'wrong_pictures', ['tries_left' => (string) $left]);
     }
@@ -120,24 +98,84 @@ final class Roster
         return $app->flags->get('picture_login') === true && $app->flags->forClass($classFlags)['picture_login'] === true;
     }
 
-    /**
-     * The class of a typed code, or code_not_found: the same words, after the same one query, for a wrong code, a class without
-     * picture login, an archived class and a paused teacher. A right code is not counted.
-     */
-    private static function classOf(Call $call, string $typed, string $device): int
+    /** How many places the pad draws: 4 when new cards of the class have four, or while somebody's older card still has. */
+    private static function taps(App $app, int $classId): int
+    {
+        $lengths = RosterWatch::lengths($app, $classId);
+        return max([self::length($app->db, $classId), ...array_keys($lengths)]);
+    }
+
+    /** How many pictures a new card of this class has. */
+    public static function length(Db $db, int $classId): int
+    {
+        return (int) ($db->one('SELECT pin_length FROM class_pictures WHERE class_id = ?', [$classId])['pin_length'] ?? Pictures::LENGTH);
+    }
+
+    /** Far more requests than a school can make. Then only what names a class of this network and a child in it is still answered. */
+    private static function isFlood(Call $call): bool
     {
         $limits = $call->app->limits;
-        $who = ['roster_code_dev' => $limits->secret('d', $device), 'roster_code_net' => $limits->network($call->request->ip)];
-        self::count($call->app, $who);
+        return $limits->tally('roster_flood', $limits->site($call->request->ip)) > $limits->most('roster_flood');
+    }
+
+    /**
+     * The class of a typed code, or code_not_found: the same words, after the same one query, for a wrong code, a class without
+     * picture login, an archived class and a paused teacher. Codes that do not work are counted for the network. Over the limit
+     * a right code that was never used there gets the same slow_down as a wrong one, or the limit would tell which are right.
+     */
+    private static function classOf(Call $call, string $typed, bool $flood): int
+    {
         // "------" is no code, but it is asked for all the same: a typing mistake takes as long as a wrong code.
         $class = $call->app->db->one("SELECT c.id, c.login_mode, c.flags_json FROM classes c JOIN users t ON t.id = c.owner_user_id
             WHERE c.join_code = ? AND c.status = 'active' AND c.login_mode <> 'google' AND t.status = 'active' AND (t.role = 'owner' OR t.approval = 'approved')",
             [Codes::tidy($typed) ?? '------']);
-        if ($class === null || !self::isOn($call->app, $class)) {
-            throw ClassError::of('code_not_found');
+        $limits = $call->app->limits;
+        $site = $limits->site($call->request->ip);
+        $good = $class !== null && self::isOn($call->app, $class);
+        // Asked for a wrong code as well, about class 0, so that both take the same steps.
+        $seen = $limits->remembers('roster_seen', self::seenAs($call, $good ? (int) $class['id'] : 0));
+        if (!$seen) {
+            if ($flood) {
+                throw ApiError::of('slow_down', 60);
+            }
+            if (!$good) {
+                $limits->hit('roster_code', $site);
+                throw ClassError::of('code_not_found');
+            }
+            $limits->check('roster_code', $site);
         }
-        self::uncount($call->app, $who);
+        self::remember($call, (int) $class['id']);
         return (int) $class['id'];
+    }
+
+    /** This class is used on this network. Kept 30 days from the last use, as one keyed hash of the two. */
+    public static function remember(Call $call, int $classId): void
+    {
+        $call->app->limits->remember('roster_seen', self::seenAs($call, $classId), self::SEEN_DAYS);
+    }
+
+    private static function seenAs(Call $call, int $classId): string
+    {
+        $limits = $call->app->limits;
+        return $limits->secret('s', "$classId|" . $limits->site($call->request->ip));
+    }
+
+    /**
+     * Many wrong pictures in a class, or in a network, are written down once in ten minutes for the class page. Nobody is refused.
+     * The class is counted in the log itself, which has a line for each wrong try.
+     */
+    private static function tellTeacher(Call $call, int $classId): void
+    {
+        $limits = $call->app->limits;
+        $many = $limits->tally('roster_net', $limits->site($call->request->ip)) === $limits->most('roster_net') ? 'roster.many_wrong_net' : null;
+        $n = $call->app->db->one("SELECT SUM(action = 'roster.wrong_pictures') AS wrong, SUM(action = 'roster.many_wrong') AS told FROM audit_log WHERE class_id = ? AND created_at > ?",
+            [$classId, gmdate('Y-m-d H:i:s', time() - 600)]);
+        if ((int) $n['wrong'] >= self::MANY && (int) $n['told'] === 0) {
+            self::audit($call, 'roster.many_wrong', $classId, 'class', $classId);
+        }
+        if ($many !== null) {
+            self::audit($call, $many, $classId, 'class', $classId);
+        }
     }
 
     /** @return list<array{id: int, display_name: string}> */
@@ -147,14 +185,14 @@ final class Roster
             WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.auth_type = 'roster' ORDER BY u.display_name, u.id", [$classId]);
     }
 
-    /** Says nothing about the child, and fits only this class, this browser and the next 15 minutes. $front: the end, and 6 random bytes. */
-    private static function handle(App $app, string $front, int $classId, int $userId, string $device): string
+    /** Says nothing about the child, and fits only this class and the next 15 minutes. $front: the end, and 6 random bytes. */
+    private static function handle(App $app, string $front, int $classId, int $userId): string
     {
         $key = hash_hkdf('sha256', $app->config->get('csrf_key'), 32, 'snowday roster handle');
-        return strtr(base64_encode($front . substr(hash_hmac('sha256', "$front|$classId|$userId|$device", $key, true), 0, 8)), '+/', '-_');
+        return strtr(base64_encode($front . substr(hash_hmac('sha256', "$front|$classId|$userId", $key, true), 0, 8)), '+/', '-_');
     }
 
-    private static function childOf(App $app, string $handle, int $classId, string $device): ?int
+    private static function childOf(App $app, string $handle, int $classId): ?int
     {
         $raw = base64_decode(strtr($handle, '-_', '+/'), true);
         if ($raw === false || strlen($raw) !== 18 || unpack('N', $raw)[1] <= time()) {
@@ -162,40 +200,17 @@ final class Roster
         }
         $found = null;
         foreach (self::children($app->db, $classId) as $child) {
-            if (hash_equals(self::handle($app, substr($raw, 0, 10), $classId, $child['id'], $device), $handle)) {
+            if (hash_equals(self::handle($app, substr($raw, 0, 10), $classId, $child['id']), $handle)) {
                 $found = $child['id'];
             }
         }
         return $found;
     }
 
-    /** Count one try everywhere, or, when one of the limits is reached, nowhere. @param array<string,string> $who rule => whom */
-    private static function count(App $app, array $who): void
-    {
-        $done = [];
-        foreach ($who as $rule => $one) {
-            $done[$rule] = $one;
-            try {
-                $app->limits->hit($rule, $one);
-            } catch (ApiError $e) {
-                self::uncount($app, $done);
-                throw $e;
-            }
-        }
-    }
-
-    /** @param array<string,string> $who */
-    private static function uncount(App $app, array $who): void
-    {
-        foreach ($who as $rule => $one) {
-            $app->limits->refund($rule, $one);
-        }
-    }
-
     /** Nobody is signed in here, so there is no actor. That it went wrong, never with what. */
-    private static function audit(Call $call, string $action, int $classId, int $userId): void
+    private static function audit(Call $call, string $action, int $classId, string $type, int $targetId): void
     {
         $call->app->db->run("INSERT INTO audit_log (actor_id, actor_role, action, class_id, target_type, target_id, ip_hmac, created_at)
-            VALUES (NULL, 'system', ?, ?, 'user', ?, ?, ?)", [$action, $classId, $userId, Accounts::network($call->app, $call->request->ip), Work::now()]);
+            VALUES (NULL, 'system', ?, ?, ?, ?, ?, ?)", [$action, $classId, $type, $targetId, Accounts::network($call->app, $call->request->ip), Work::now()]);
     }
 }

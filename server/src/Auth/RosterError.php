@@ -10,7 +10,7 @@ final class RosterError
 {
     private const LIST = [
         'wrong_pictures' => [401, 'Not quite. Look at your card and try again.'],
-        'locked' => [423, 'Ask your teacher. They can give you new pictures.'],
+        'locked' => [423, 'Ask your teacher. They can help you get back in.'],
         'names_again' => [409, 'Please tap your name again.'],
         'picture_login_off' => [409, 'Picture login is not switched on for this class.'],
         'school_not_open' => [403, 'Snow Day is not set up for your school yet, so no students can be added. Ask the owner of Snow Day to add your school.'],

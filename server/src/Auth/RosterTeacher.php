@@ -9,14 +9,16 @@ use SnowDay\Core\{ApiError, App, Call, Db, Response};
 /** Picture login, the teacher's side (PLAT-25, DASH-10, D50). App has checked that the caller may edit {cid}. */
 final class RosterTeacher
 {
-    /** For the class page: is it on, who has pictures, who is locked. No pictures, so it may be on a projector. */
+    /** For the class page: is it on, who has pictures, who is locked, and at whose pictures somebody is guessing. No pictures here. */
     public static function status(Call $call): Response
     {
         $db = $call->app->db;
         $id = (int) $call->class['id'];
         $class = $db->one('SELECT login_mode, flags_json FROM classes WHERE id = ?', [$id]);
         return Response::json(['picture_login' => Roster::isOn($call->app, $class), 'allowed' => Roster::isAllowed($call->app, $class['flags_json']),
-            'students' => array_map(fn (array $r): array => ['id' => $r['public_id'], 'locked' => (int) $r['failed_count'] >= Roster::TRIES], self::rows($db, $id))]);
+            'alert_at' => Work::ms(RosterWatch::lastAlert($db, $id)),
+            'students' => array_map(fn (array $c): array => ['id' => $c['public_id'], 'locked' => $c['locked'], 'wrong_tries' => $c['wrong_tries'],
+                'last_wrong_at' => Work::ms($c['last_wrong_at']), 'attention' => $c['attention']], array_values(RosterWatch::children($db, $id)))]);
     }
 
     /** A list of names becomes children with pictures: all of them, or none. With "dry_run" nothing is made. */
@@ -69,31 +71,92 @@ final class RosterTeacher
     /** What the print sheet needs. The one call that shows the pictures of a whole class, to staff who may edit it. */
     public static function cards(Call $call): Response
     {
+        // The teacher prints these at school, so the class may be used there from now on, whatever is going on in that network.
+        Roster::remember($call, (int) $call->class['id']);
         return Response::json(Work::run($call->app->db, function (Db $db) use ($call): array {
             $class = self::lockOn($call, $db);
             return ['code' => Codes::show($class['join_code']), 'cards' => array_map(fn (array $r): array => self::card($call->app, $r), self::rows($db, (int) $class['id']))];
         }));
     }
 
-    /** New pictures. The old ones, the lock and every session of the child end in the same moment. */
+    /** New pictures, as many as the class has now. The old ones, the lock and every session of the child end in the same moment. */
     public static function reset(Call $call): Response
     {
         return Response::json(Work::run($call->app->db, function (Db $db) use ($call): array {
             $class = self::lockOn($call, $db);
-            $userId = self::lockChild($call, $db, (int) $class['id']);
-            $now = Pictures::open($db->one('SELECT pin_pictures FROM roster_credentials WHERE user_id = ?', [$userId])['pin_pictures'], $userId, $call->app->config);
-            do {
-                $new = Pictures::pick();
-            } while ($now !== null && Pictures::same($new, $now));      // "new" must not mean the same three by chance
-            $db->run('UPDATE roster_credentials SET pin_pictures = ?, failed_count = 0, locked_until = NULL, rotated_at = ? WHERE user_id = ?',
-                [Pictures::seal($new, $userId, $call->app->config), Work::now(), $userId]);
-            SignIn::sessions($call)->revokeAll($userId);
-            Work::audit($call, 'roster.reset', (int) $class['id'], 'user', $userId);
-            return ['code' => Codes::show($class['join_code']), 'card' => self::card($call->app, self::rows($db, (int) $class['id'], $userId)[0])];
+            $id = (int) $class['id'];
+            $userId = self::lockChild($call, $db, $id);
+            self::renew($call, $db, $id, $userId, Roster::length($db, $id));
+            return ['code' => Codes::show($class['join_code']), 'card' => self::card($call->app, self::rows($db, $id, $userId)[0])];
         }));
     }
 
-    /** Out of the class, as with /remove, and signed out as well. Works with picture login switched off too. */
+    /** The same for the whole class: after the number of pictures changed, or when the sheet of cards was lost. */
+    public static function resetAll(Call $call): Response
+    {
+        return Response::json(Work::run($call->app->db, function (Db $db) use ($call): array {
+            $class = self::lockOn($call, $db);
+            $id = (int) $class['id'];
+            $length = Roster::length($db, $id);
+            foreach (self::lockAll($db, $id) as $userId) {
+                self::renew($call, $db, $id, $userId, $length);
+            }
+            return ['code' => Codes::show($class['join_code']), 'cards' => array_map(fn (array $r): array => self::card($call->app, $r), self::rows($db, $id))];
+        }));
+    }
+
+    private static function renew(Call $call, Db $db, int $classId, int $userId, int $length): void
+    {
+        $now = Pictures::open($db->one('SELECT pin_pictures FROM roster_credentials WHERE user_id = ?', [$userId])['pin_pictures'], $userId, $call->app->config);
+        do {
+            $new = Pictures::pick($length);
+        } while ($now !== null && Pictures::same($new, $now));      // "new" must not mean the same ones by chance
+        $db->run('UPDATE roster_credentials SET pin_pictures = ?, failed_count = 0, locked_until = NULL, rotated_at = ? WHERE user_id = ?',
+            [Pictures::seal($new, $userId, $call->app->config), Work::now(), $userId]);
+        SignIn::sessions($call)->revokeAll($userId);
+        Work::audit($call, 'roster.reset', $classId, 'user', $userId);
+    }
+
+    /** Every picture child of the class, lowest number first, as Work wants accounts to be locked. @return list<int> */
+    private static function lockAll(Db $db, int $classId): array
+    {
+        $ids = array_map(intval(...), array_column(self::rows($db, $classId), 'user_id'));
+        sort($ids);
+        foreach ($ids as $userId) {
+            Work::lockUser($db, $userId);
+        }
+        return $ids;
+    }
+
+    /** The child may try again, with the same pictures. Who is signed in stays so. */
+    public static function unlock(Call $call): Response
+    {
+        return Response::json(['unlocked' => Work::run($call->app->db, function (Db $db) use ($call): int {
+            $id = (int) Work::lockActive($db, (int) $call->class['id'])['id'];
+            return self::free($call, $db, $id, self::lockChild($call, $db, $id));
+        })]);
+    }
+
+    /** The answer to somebody who locked a whole class for fun: one tap, and every card works again. */
+    public static function unlockAll(Call $call): Response
+    {
+        return Response::json(['unlocked' => Work::run($call->app->db, function (Db $db) use ($call): int {
+            $id = (int) Work::lockActive($db, (int) $call->class['id'])['id'];
+            return array_sum(array_map(fn (int $userId): int => self::free($call, $db, $id, $userId), self::lockAll($db, $id)));
+        })]);
+    }
+
+    /** 1 when there was something to clear. The count of wrong tries for the teacher stays (RosterWatch). */
+    private static function free(Call $call, Db $db, int $classId, int $userId): int
+    {
+        if ($db->run('UPDATE roster_credentials SET failed_count = 0 WHERE user_id = ? AND failed_count > 0', [$userId]) === 0) {
+            return 0;
+        }
+        Work::audit($call, 'roster.unlocked', $classId, 'user', $userId);
+        return 1;
+    }
+
+    /** Out of the class, as with /remove. Works with picture login switched off too. */
     public static function remove(Call $call): Response
     {
         Work::run($call->app->db, function (Db $db) use ($call): void {
@@ -153,7 +216,7 @@ final class RosterTeacher
             [$public, $school, $name, $now]);
         $userId = (int) $db->pdo()->lastInsertId();
         $db->run('INSERT INTO roster_credentials (user_id, pin_pictures, rotated_at) VALUES (?, ?, ?)',
-            [$userId, Pictures::seal(Pictures::pick(), $userId, $call->app->config), $now]);
+            [$userId, Pictures::seal(Pictures::pick(Roster::length($db, $classId)), $userId, $call->app->config), $now]);
         Enrollments::enter($db, $classId, $userId, $call->caller->userId);
         Work::audit($call, 'user.created', $classId, 'user', $userId, ['role' => 'student', 'source' => 'roster']);
         return ['id' => $public, 'display_name' => $name];
