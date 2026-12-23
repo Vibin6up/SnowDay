@@ -103,6 +103,8 @@ def promise():
     ok(r.returncode == 1 and "NOT FINISHED" in r.stderr and w.web.call("GET", "/bootstrap")[0] == 503, "a damaged list: exit 1, NOT FINISHED, maintenance on", r.stdout + r.stderr)
     text = open(f"{home}/deletions.log").read().replace("half a li\n", "")
     with open(f"{home}/deletions.log", "w") as fh: fh.write(text)
+    r = sh(TWO, "restore.sh", file, "snowday_local", "--yes")
+    ok(r.returncode == 0 and not os.path.exists(f"{home}/RESTORE-NOT-FINISHED"), "with the list mended the same command goes through", r.stdout + r.stderr)
 
     print("- the live database", flush=True)
     live = tempfile.mkdtemp(prefix="snowday-live-")
