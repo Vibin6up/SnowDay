@@ -38,5 +38,7 @@ export async function openChild(sid) {
   try { child.data = await api.child(S.room.cid, sid); } catch (e) { child.error = e; }
   if (S.child === child) set({});
 }
+/** A parent's own class: a family class, where the parent agrees for each child (consent.js). The server decides; this only picks the screens. */
+export const atHome = () => !!S.me && S.me.user.role === "parent" && !!S.room && !!S.room.info && S.room.info.my_role === "owner" && !(S.room.home && !S.room.home.needed);
 export const draftOf = (cid) => S.drafts[cid] || { set: {}, skills: {} };
 export const draftSize = (d) => Object.keys(d.set).length + Object.keys(d.skills).length;

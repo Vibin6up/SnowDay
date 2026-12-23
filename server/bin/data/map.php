@@ -7,6 +7,7 @@
              'goes' => 'cascade'  the row goes with the account, by its foreign key
                        'by hand'  ChildData::delete() removes it itself
                        'emptied'  the row stays without saying whom it was about
+                       'dated'    the row stays as a proof, as numbers, and gets the day on which the nightly job removes it
                        'note'     the note that a request was carried out: a number, no name
              'hide' => columns the export leaves out, because they are internal numbers or say something about somebody else
              'secret' => columns that are never exported, whoever asks: they sign somebody in, or could be worked back. The test wants
@@ -64,6 +65,8 @@ return [
 
     // ---- records and small state
     'audit_log' => ['who' => "((target_type = 'user' AND target_id = :id) OR actor_id = :id)", 'goes' => 'emptied', 'hide' => ['id', 'actor_id', 'target_id']] + $secret('ip_hmac'),
+    // The proof that a parent agreed (docs/legal-home-class.html): kept two years after the child, as account numbers only.
+    'parent_agreements' => ['who' => 'child_no = :id', 'goes' => 'dated', 'hide' => ['id', 'child_no', 'parent_no', 'keep_until']],
     'data_requests' => ['who' => "target_type = 'user' AND target_id = :id", 'goes' => 'note', 'hide' => ['id', 'requested_by', 'target_id']],
     'app_kv' => ['who' => "k = 'move.:id'", 'goes' => 'by hand', 'hide' => ['k', 'v']],
     'rate_limits' => ['who' => "bucket LIKE '%:u:id'", 'goes' => 'by hand', 'hide' => []],
@@ -74,6 +77,7 @@ return [
     'class_invites' => $none('invitations for grown-ups'),
     'class_settings' => $none('settings of a whole class'),
     'class_pictures' => $none('how many pictures a class\'s cards have'),
+    'family_classes' => $none('which classes a parent made'),
     'class_skill_rules' => $none('skill rules of a whole class'),
     'gifts' => $none('how much was given to a class or to how many children; who got it is in gift_recipients'),
     'domain_rules' => $none('school domains'),

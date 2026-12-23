@@ -1,0 +1,10 @@
+/* A family class: the parent's agreement for each child. Fetched with consent.js, after panels.css and pictures.css. */
+.home-card{ margin-bottom:var(--s3); } .home-card>p{ margin:var(--s1) 0 var(--s3); } .home-card .list-row small{ display:block; font-size:14px; line-height:1.4; color:var(--ink-soft); }
+.home-wait{ background:var(--sun-tint); border-radius:var(--r1); padding-left:var(--s3); padding-right:var(--s3); }
+.home-back{ margin-top:var(--s3); font-size:15px; } .home-back summary{ min-height:44px; display:flex; align-items:center; cursor:pointer; } .home-back li{ padding:2px 0; }
+.policy{ max-height:min(46vh,420px); overflow:auto; margin:var(--s3) 0; padding:var(--s3) var(--s4); border:1.5px solid var(--edge); border-radius:var(--r1); background:#fff; } .policy:focus-visible{ outline:3px solid var(--sky); }
+.policy-part p,.policy-part li{ margin:0 0 var(--s2); font-size:16px; line-height:1.5; } .policy-part ul{ padding-left:20px; list-style:disc; } .policy-part table{ width:100%; border-collapse:collapse; font-size:15px; }
+.policy-part td,.policy-part th{ padding:6px 8px; border-top:1px solid #DDE8F4; text-align:left; vertical-align:top; }
+.policy details{ border-top:1px solid #DDE8F4; } .policy summary{ min-height:44px; display:list-item; padding:10px 0; font-weight:700; cursor:pointer; }
+.tick.agree{ align-items:flex-start; margin:var(--s3) 0; padding:var(--s3); border:1.5px solid var(--edge); border-radius:var(--r1); }
+@media (max-width:700px){ .home-card .list-row{ flex-wrap:wrap; } .home-card .list-row .grow{ flex-basis:100%; } .policy{ max-height:44vh; padding:var(--s2); } }

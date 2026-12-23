@@ -14,6 +14,8 @@ final class ClassError
         'class_full' => [409, 'This class is full. Please tell your teacher.'],
         'joining_locked' => [403, 'Your teacher has closed this class for now.'],
         'removed' => [403, 'Please ask your teacher.'],
+        'family_code' => [403, 'This code is for a family class. Stay in your school class.'],
+        'in_school_class' => [409, "This child is in a teacher's class at school and stays there. A child in a school class cannot join a family class."],
         'not_a_student' => [403, 'This is a grown-up account. Only players enter a class code.'],
         'grade_locked' => [409, 'Your grade is already set. Your teacher can change it.'],
         'needs_class_code' => [403, 'Ask your teacher or grown-up for a class code.'],

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Auth;
 
-use SnowDay\Classes\Work;
+use SnowDay\Classes\{Agreement, AgreementError, Work};
 use SnowDay\Core\{ApiError, Call, Db, Response};
 
 /** The calls under /auth/. */
@@ -160,6 +160,9 @@ final class SignIn
      */
     public static function finish(Call $call, array $user, bool $keep = false, array $clear = []): Response
     {
+        if ($user['role'] === 'student' && Agreement::isBlocked($call->app->db, (int) $user['id'])) {
+            throw AgreementError::of('grown_up_first');
+        }
         $sessions = self::sessions($call);
         $made = $sessions->start($user, $keep, $call->request, Accounts::network($call->app, $call->request->ip));
         $call->app->db->run('UPDATE users SET last_login_at = ? WHERE id = ?', [gmdate('Y-m-d H:i:s'), $user['id']]);

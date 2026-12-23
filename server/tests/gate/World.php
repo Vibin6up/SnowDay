@@ -91,7 +91,7 @@ final class World
         $this->google = new PretendGoogle('k1');
         $this->folder = sys_get_temp_dir() . '/snowday-gate-' . bin2hex(random_bytes(6));
         mkdir($this->folder, 0700);
-        file_put_contents("$this->folder/config.php", '<?php return ' . var_export(['google_client_id' => CLIENT_ID, 'google_keys' => $this->google->keySet(),
+        file_put_contents("$this->folder/config.php", '<?php return ' . var_export(['google_client_id' => CLIENT_ID, 'google_keys' => $this->google->keySet(), 'home_classes' => true,
             'owner_email' => 'nobody@gate-school.example'] + $values, true) . ';');
         putenv("SNOWDAY_CONFIG=$this->folder/config.php");
         $this->config = PrivateConfig::load(dirname(__DIR__, 2), '');
@@ -107,7 +107,7 @@ final class World
             foreach ($this->before as $table => $rows) {
                 $this->insert($table, $rows);
             }
-            foreach (['users', 'classes', 'teacher_codes', 'role_preassignments', 'domain_rules'] as $table) {
+            foreach (['users', 'classes', 'teacher_codes', 'role_preassignments', 'domain_rules', 'parent_agreements'] as $table) {
                 $this->db->exec("ALTER TABLE $table AUTO_INCREMENT = 1");      // the database takes the next free number
             }
             exec('rm -rf ' . escapeshellarg($this->folder));

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Auth;
 
-use SnowDay\Classes\{ClassError, Codes, Work};
+use SnowDay\Classes\{Agreement, ClassError, Codes, Work};
 use SnowDay\Core\{ApiError, App, Call, Db, Response};
 
 /**
@@ -208,7 +208,7 @@ final class Roster
     private static function children(Db $db, int $classId): array
     {
         return $db->all("SELECT u.id, u.display_name FROM enrollments e JOIN users u ON u.id = e.user_id JOIN roster_credentials r ON r.user_id = u.id
-            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student' ORDER BY u.display_name, u.id", [$classId]);
+            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student' AND NOT " . Agreement::BLOCKED . ' ORDER BY u.display_name, u.id', [$classId]);
     }
 
     /** Says nothing about the child, and fits only this class and the next 15 minutes. $front: the end, and 6 random bytes. */

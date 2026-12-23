@@ -3,7 +3,7 @@
    kept in S, only inside the one window that shows them, and they go when it closes. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
 import { S, api, dropToasts, nameOf, oops, sayError, set, showNames, toast, useS } from "./state.js";
-import { freshRoom } from "./room.js";
+import { atHome, freshRoom } from "./room.js";
 import { Button, Dialog, html, lazy, panelLooks, plural } from "./ui.js";
 
 // ---------- the calls ----------
@@ -119,6 +119,7 @@ export async function unlockAll() {
 }
 
 // ---------- the windows ----------
+const AddChild = lazy(() => import("./consent.js").then((m) => m.ready(m.AddChild)));      // a family class: with the parent's agreement
 let Add = null, Print = null;
 /** Fetched as soon as there is a button for them, so that a window opens at once, also when the connection has gone since. */
 export const warm = () => (Print ? Promise.resolve() : Promise.all([import("./pictures-add.js"), import("./pictures-print.js")]).then(([a, p]) => { Add = a.AddStudents; Print = p.PrintCards; }));
@@ -132,6 +133,7 @@ export function Windows({ win, open }) {
   if (!win || wait) return null;
   const [kind, what, said] = win;
   if (S.hide && kind !== "renew") return html`<${Dialog} key="hidden" title="Names are hidden" onClose=${() => open(null)}><${Covered} /></${Dialog}>`;
+  if (kind === "add" && atHome()) return html`<${AddChild} key="child" onClose=${() => open(null)} onPrint=${(ids, text) => open(["print", ids, text])} />`;
   if (kind === "add") return html`<${Add} key=${kind + what} one=${what === "one"} onClose=${() => open(null)} onPrint=${(ids, text) => open(["print", ids, text])} />`;
   if (kind === "print") return html`<${Print} key=${kind} only=${what} said=${said} onClose=${() => open(null)} />`;
   if (kind === "renew" || kind === "renewAll") return html`<${Renew} key=${kind} x=${kind === "renew" ? what : null} onClose=${() => open(null)} onPrint=${(ids, text) => open(["print", ids, text])} />`;

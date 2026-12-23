@@ -3,7 +3,7 @@
    (src/Classes/ClassCalls.php), so that both delete in the same way. */
 declare(strict_types=1);
 
-foreach (['Deletions', 'Exports', 'ClassData', 'ChildData', 'Nightly'] as $sd_file) {
+foreach (['Deletions', 'TakenBack', 'Exports', 'ClassData', 'ChildData', 'Nightly'] as $sd_file) {
     require_once __DIR__ . "/$sd_file.php";
 }
 unset($sd_file);
