@@ -220,7 +220,7 @@ names. They are listed, never approved by saving the rule. After the owner has s
 200 at a time; `more`: there are others.
 
 ### For the nightly job
-`php server/bin/clean_waiting.php` (or `Owner\WaitingCleanup::run($db, time())`) removes, with the stored address, adults who signed up 30 days ago or more and were never approved: still
+`php server/bin/clean_waiting.php` (or `Owner\WaitingCleanup::run($db, time())`, with `Deletions::$folder` set: each removal is noted in `deletions.log`) removes, with the stored address, adults who signed up 30 days ago or more and were never approved: still
 waiting, or denied, and requests to add a Google account that ran out ("Adding Google to a picture child"). What the owner does meanwhile does not restart the 30 days. It also removes presets that ran out, or whose address belongs to an adult's account by now. **Skipped and counted** in its output, whatever their age: anybody
 approved now or ever (also when set back to waiting or denied since), anybody whose role the owner set (so every former student), paused accounts, denied ones whose ending is a staff ending now, and anybody with a class, a part in
 one as helper or student, a wallet, coins or answers. The address of a skipped account stays until the owner decides. It exits 1 when something went wrong or time ran out; run it again.
