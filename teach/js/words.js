@@ -14,12 +14,13 @@ export const SUBJECTS = [["math", "Math"], ["ela", "ELA"]];
 /** Its help stands in a small note instead of a line of text. */
 export const hasTip = (item) => item.key === "appearance_grade";
 const grade = { 1: "1", 2: "2", 3: "3", 4: "4", 5: "5" };
+const level = { 0: "K", ...grade };
 const min = (s) => (s ? `${s / 60} min` : "Off");
 // key: [name, one line about it, words for its values]
 const WORDS = {
   appearance_grade: ["Grade Level", "Affects player appearance", grade],
-  q_grade_math: ["Question level", "The grade of the math work. Students never see it.", grade],
-  q_grade_ela: ["Question level", "The grade of the ELA work. Students never see it.", grade],
+  q_grade_math: ["Question level", "The grade of the math work. K: spoken questions with pictures, no reading. Students never see it.", level],
+  q_grade_ela: ["Question level", "The grade of the ELA work. K: letters and sounds, spoken, no reading. Students never see it.", level],
   subject_mode: ["Subjects", "Which questions come up.", { both: "Both", math: "Math only", ela: "ELA only" }],
   standards_version: ["Standards", "The set of state standards behind the codes.", {}],
   qCount: ["Questions in a break", "How many questions between games.", {}],
@@ -33,10 +34,12 @@ const WORDS = {
   currencyMode: ["Coins shown as", "Automatic follows the Grade Level.", { auto: "Automatic", small: "Small numbers", big: "Big numbers", dollars: "Dollars" }],
   timeOfDay: ["Time of day", "One sky for the whole class.", { cycle: "Changes", morning: "Morning", midday: "Midday", afternoon: "Afternoon", twilight: "Twilight" }],
   santa: ["Santa visits", "Santa flies over now and then and drops presents.", {}],
+  firstRunTutorial: ["First-time tour", "New students are shown around town once. Off: they start right away."],
   readAloud: ["Read questions aloud", "The game reads each question out loud.", {}],
   readChoices: ["Read the choices too", "The answers are read out loud as well.", {}],
   speechRate: ["Reading speed", "A student can change it while playing.", { 0.8: "Slow", 0.93: "Normal", 1.05: "Fast" }],
   quietStart: ["Start quiet", "Sound is off until a student turns it on.", {}],
+  questionVoice: ["Spoken questions", "Pick “Wait for a tap” for a room without headphones.", { auto: "Play automatically", tap: "Wait for a tap" }],
   voiceAnswers: ["Answers by microphone", "Off: nobody in the class can use the microphone.", {}],
   untimed: ["No timers", "Clocks and countdowns are gone.", {}],
   captions: ["Sound cues in writing", "Sounds that matter also show as words.", {}],
