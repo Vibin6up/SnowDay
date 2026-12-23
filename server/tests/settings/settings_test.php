@@ -318,6 +318,7 @@ $five = array_slice($asked('math', 5), 0, 5);
 $focus = fn (array $ids) => array_fill_keys($ids, 'focus');
 $r = $t->call('PATCH', $of('sam'), ['skills' => $focus($five)]);
 same([422, ['skills' => 'Focus on 4 math skills at most. Take one off first.']], [$r['status'], $r['json']['error']['fields'] ?? null], 'five for a child: no');
+same('Focus on 4 ELA skills at most. Take one off first.', $t->call('PATCH', $of('sam'), ['skills' => $focus(array_slice($asked('ela', 5), 0, 5))])['json']['error']['fields']['skills'] ?? null, 'the other subject is called ELA (D76)');
 same([200, 200, 422], [$t->call('PATCH', $of('sam'), ['skills' => $focus(array_slice($five, 0, 4))])['status'], $t->call('PATCH', $of('sam'), ['skills' => $focus(array_slice($asked('ela', 5), 0, 4))])['status'],
     $t->call('PATCH', $of('sam'), ['skills' => $focus([$five[4]])])['status']], 'four of each subject: yes; one more: no');
 same(200, $t->call('PATCH', $of('sam'), ['skills' => [$five[0] => null, $five[4] => 'focus']])['status'], 'one for another in the same call: yes');
