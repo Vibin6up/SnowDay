@@ -41,7 +41,7 @@ ok(!str_contains($r['text'], 'grade'), 'nothing about a grade', $r['text']);
 same($a['id'], $kid->call('GET', '/me')['json']['class']['id'], 'GET /me agrees');
 same(1, (int) $s->row('SELECT COUNT(*) AS n FROM wallets WHERE user_id = ?', [$s->user('kid')['id']])['n'], 'the wallet row is there');
 $see = fn (string $name, Browser $who, array $class, string $status = 'all') => array_column($who->call('GET', "/teacher/classes/{$class['id']}/students?status=$status")['json']['students'], null, 'id')[$sid($name)] ?? null;
-same([3, [], ['math' => 3, 'ela' => 3]], [($k = $see('kid', $t, $a))['appearance_grade'], $k['overrides'], $k['q_grade']], 'D60: the class grade 3 counts, not the 5 the child had picked');
+same([3, 0], [($k = $see('kid', $t, $a))['appearance_grade'], $k['own_settings']], 'D60: the class grade 3 counts, not the 5 the child had picked');
 $s->flag('neighborhoods', 'saved');
 $r = $join($kid, $a['code']);
 same([200, 'joined', true], [...said($r), $r['json']['needs_house']], 'already in this class: straight in, no change (and a house, once neighborhoods are on)');
@@ -106,7 +106,7 @@ same([202, 'waiting'], said($join($new, $a['code'])), 'asking twice is the same'
 same([null, 0], [$new->call('GET', '/me')['json']['class'], $s->live('new')], 'not in yet');
 same(1, $t->call('GET', "/teacher/classes/{$a['id']}")['json']['waiting'], 'the teacher sees one waiting');
 $row = $see('new', $t, $a, 'pending');
-same(['pending', null, null], [$row['status'], $row['coins'], $row['appearance_grade']], 'in the list of requests, without coins or grades');
+same(['pending', null, null], [$row['status'], $row['own_settings'], $row['appearance_grade']], 'in the list of requests, without a grade');
 $r = $t->call('POST', "/teacher/classes/{$a['id']}/students/{$sid('new')}/admit", []);
 same([200, 'active', 3], [$r['status'], $r['json']['student']['status'], $r['json']['student']['appearance_grade']], 'let in');
 same($a['id'], $new->call('GET', '/me')['json']['class']['id'], 'and the child is in');
@@ -150,11 +150,11 @@ same('active', $t2->call('POST', "/teacher/classes/{$c['id']}/students/{$sid('ki
 same([$c['id'], 1], [$kid->call('GET', '/me')['json']['class']['id'], $s->live('kid')], 'moved, in one class');
 same(['left', 'moved'], [($e = $s->enrollment($a, 'kid'))['status'], $e['end_reason']], 'the old teacher sees "moved"');
 $old = $see('kid', $t, $a, 'left');
-ok($old !== null && $old['ended_at'] !== null && $old['coins'] === null && $old['q_grade'] === null, 'with the date, and nothing about the child now', $old);
-same([5, 70], [($k = $see('kid', $t2, $c))['appearance_grade'], $k['coins']], "the new class's grade; the coins came along");
+ok($old !== null && $old['appearance_grade'] === null && $old['own_settings'] === null && $old['last_active_day'] === null, 'and nothing about the child now', $old);
+same([5, 70], [$see('kid', $t2, $c)['appearance_grade'], (int) $s->row('SELECT balance FROM wallets WHERE user_id = ?', [$s->user('kid')['id']])['balance']], "the new class's grade; the coins came along");
 $set($t2, $c, ['join_mode' => 'open']);
 same([200, 'joined'], said(move($kid, $a['code'])), 'and back');
-same([3, []], [($k = $see('kid', $t, $a))['appearance_grade'], $k['overrides']], 'D60: a code gives the class grade again, not the 2 of last time');
+same([3, 0], [($k = $see('kid', $t, $a))['appearance_grade'], $k['own_settings']], 'D60: a code gives the class grade again, not the 2 of last time');
 
 echo "- a forgotten request does not pull a child away\n";
 $lost = $s->person('lost');

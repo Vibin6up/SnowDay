@@ -255,7 +255,7 @@ fetch('/api/v1/auth/test', {method: 'POST', headers: {'Content-Type': 'applicati
 
 ## Classes
 **class**: `{id, name*, grade*, room_number*, status: "active"/"archived", my_role: "owner"/"coteacher"/"viewer", code, students, waiting, school, join_mode*, domain_lock*,
-login_mode*, max_students*, student_session_days*, lots_per_neighborhood*, presence_cap*, move_cooldown_min*, allow_guest*, keep_next_year*, tz*, school_year,
+login_mode*, max_students*, max_students_cap, student_session_days*, lots_per_neighborhood*, presence_cap*, move_cooldown_min*, allow_guest*, keep_next_year*, tz*, school_year,
 created_at, archived_at, restore_until}`. `PATCH` changes the ones marked *; any other name is refused (`invalid`).
 - `name`: 40 letters, numbers, spaces and `. ' - &`, through the name filter, which also reads `sh1t`, `sh-it`, `shi t` and `f u c k`.
   `room_number`: up to 8 letters and numbers, same filter, or null (the sign says "Room 12 Lodge", D24).
@@ -263,14 +263,16 @@ created_at, archived_at, restore_until}`. `PATCH` changes the ones marked *; any
 - `join_mode`: `open`, `approve` (children wait for a yes), `locked`. `domain_lock`: `org` (only `school`, the teacher's Google school) or `any`. It starts as
   `org`, or as `any` for parents and for a Google account without a school. A class of `school.example` also takes `student.school.example`
   and every other name inside it, never a name above it (`k12.in.us` is not in `msd.k12.in.us`).
-- `max_students` 1 to 60 (40), `lots_per_neighborhood` 1 to 30 (D15), `presence_cap` 1 to 30, `move_cooldown_min` 0 to 1440, `student_session_days` 0 to 30 (0 = one school day).
+- `max_students` 1 to `max_students_cap` (40). The cap is the owner's, for every class: `max_class_size` in the private config, 60 when it is not set. A teacher sets any limit up to it
+  (PLAT-33), and a cap that is lowered later counts at once.
+- `lots_per_neighborhood` 1 to 30 (D15), `presence_cap` 1 to 30, `move_cooldown_min` 0 to 1440, `student_session_days` 0 to 30 (0 = one school day).
 - A new `grade` moves the class's three grades with it, except one that was set apart. Children's own settings stay.
 - `restore_until` is a day, `2027-01-31`: 30 days after archiving. Restoring brings back the children that this archiving sent out,
   except those who are in another class by then.
 
-**student**: `{id, display_name, name_made_up, login: "google"/"roster", status, joined_at, ended_at, end_reason, last_active_day, coins, appearance_grade, q_grade: {math, ela}, overrides}`.
-`name_made_up`: Google gave no usable name, so the teacher should type one. `overrides` lists what is set for this child alone. For a child who is not `active` here, coins,
-last day and grades are null: they are not this teacher's any more, or not yet. No email, ever.
+**student**: `{id, display_name, status, last_active_day, appearance_grade, own_settings}`, in the roster and as the answer of the calls for one child. A roster may stand on a
+projector, and no student may see the level of their questions (D60): so no question grade, and `own_settings` only counts what is set for this child alone, without
+saying what. The per-child settings call has the detail. For a child who is not `active` here the last three are null: they are not this teacher's any more, or not yet.
 
 ### Entering a code
 Send what was typed; capitals, spaces and the dash do not matter. The signs are `C D F H J K M N P R T V W X 2 3 4 6 7 9`.
@@ -293,7 +295,7 @@ child holds until that child comes in by code again (D60).
 - **Viewer**: looks. **Co-teacher**: everything but archive, restore and delete. **Owner**: everything.
 - **Moving** a child needs edit rights in both classes, the child in the first one now, and the *owner of the first class* on the staff of the new one (owner or co-teacher). So a
   co-teacher moves children between classes they share with the owner, never into a class of their own (`owner_must_move`).
-- **Admitting** works for a request (`pending`) and for a child who was in this class and whom its teacher took out (`end_reason: "teacher_removed"`). Everybody else comes back only
+- **Admitting** works for a request (`pending`) and for a child who was in this class and whom its teacher took out. Everybody else comes back only
   with the code (`code_needed`): who moved away, was elsewhere when the class was restored, or only asked and was turned down. A `removed` child who was turned down, or is in another
   class now, is only unblocked: they become `left`, and the code works again.
 - **A request** lasts 14 days (`join_request_days` in the private config). After that it is not listed or counted and cannot be admitted (`request_expired`) or turned down (`not_in_class`); the child may ask again.

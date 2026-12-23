@@ -97,7 +97,7 @@ final class JoinCalls
         if ($class['join_mode'] === 'locked') {
             throw ClassError::of('joining_locked');
         }
-        if (Enrollments::isFull($db, $class)) {
+        if (Enrollments::isFull($db, $class, $call->app->config)) {
             throw ClassError::of('class_full');
         }
         // Asked in "approve" mode as well: the teacher's yes will move the child later, without another question.
