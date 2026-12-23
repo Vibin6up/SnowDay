@@ -29,7 +29,9 @@ final class Flags
         'maintenance' => [self::ON_OFF, 'off'],
         'earn_rate' => [[25, 400], '100'],                  // D37: percent of the normal earning pace
         'teacher_gift_week' => [[0, 200], '200'],           // D43: coins; the owner may lower it, the database refuses more than 200
-        'student_gift_week' => [[0, 3], '3'],               // D44: gifts; the same, 3
+        'student_coin_gift' => [[0, 10], '5'],              // D93: coins a child may give a classmate, once a week each; 0 = no coin gifts
+        'student_item_gifts_week' => [[0, 5], '2'],         // D93: small items a child may give away in a week
+        'ledger_enforce' => [self::ON_OFF, 'off'],          // P-09: off = an unlikely coin event counts and is reported; on = it is refused
     ];
 
     /** What one class may have different, for pilots (classes.flags_json). */

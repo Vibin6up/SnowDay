@@ -348,6 +348,11 @@ $db->exec("INSERT INTO inventory (user_id, item_id, source, acquired_at) SELECT 
 $db->exec("INSERT INTO achievements_unlocked (user_id, ach_id, unlocked_at) VALUES ($student, 'first_coin', '$now')");
 $db->exec("INSERT INTO game_stats (user_id, game_id, plays) VALUES ($student, 'sled', 3)");
 $db->exec("INSERT INTO teacher_alerts (class_id, user_id, type, created_at) VALUES ($class, $student, 'remediation', '$now')");
+// P-09 (migration 0002): what the sync keeps beside the events themselves.
+$db->exec("INSERT INTO sync_events (user_id, eid, result, received_at) SELECT user_id, eid, 'ok', '$now' FROM answer_events WHERE user_id = $student");
+$db->exec("INSERT INTO sync_flags (user_id, eid, kind, reasons, enforced, amount, occurred_at, received_at) VALUES ($student, UNHEX(REPEAT('ab', 16)), 'coins', 'over_event_max', 0, 500, '$now', '$now')");
+$db->exec("INSERT INTO once_claims (user_id, claim_key, local_day, forever, eid, claimed_at) VALUES ($student, 'c:*:ach:first_coin', '$today', 1, UNHEX(REPEAT('ab', 16)), '$now')");
+$db->exec("INSERT INTO sync_days (user_id, day, events, bytes, coins) VALUES ($student, '$today', 12, 900, 30)");
 $db->exec("INSERT INTO level_suggestions (class_id, user_id, subject, direction, from_grade, to_grade, evidence, created_at) VALUES ($class, $student, 'math', 'up', 3, 4, '{}', '$now')");
 $db->exec("INSERT INTO student_skill_rules (class_id, user_id, skill_key, rule, updated_by, updated_at) VALUES ($class, $student, $skill, 'focus', $teacher, '$now')");
 $db->exec("INSERT INTO class_skill_rules (class_id, skill_key, rule, updated_by, updated_at) VALUES ($class, $skill, 'focus', $teacher, '$now')");
@@ -419,8 +424,10 @@ $traces = function (string $kind, int $id) use ($columns, $one): array {
 
 echo "- deleting one student\n";
 // Every column that ties a row to a student must have had a row, or the test proves nothing about it.
-$staffOnly = ['class_staff.user_id', 'class_invites.invited_by', 'teacher_code_redemptions.user_id', 'roster_credentials.user_id'];
+$staffOnly = ['class_staff.user_id', 'class_invites.invited_by', 'teacher_code_redemptions.user_id', 'auto_approvals.user_id', 'roster_credentials.user_id'];
 $tied = array_values(array_diff(array_keys(array_filter($fk, fn ($rule) => $rule === 'users CASCADE')), $staffOnly));
+// Lines that other test scripts left about these two would be counted as ours. Undone with the rest at the end.
+$db->exec("DELETE FROM audit_log WHERE created_at <> '$now' AND ($student IN (actor_id, target_id) OR class_id = $class)");
 $had = $traces('user', $student);
 mt_same([], array_values(array_diff($tied, array_keys($had))), 'before: the student has rows in all ' . count($tied) . ' columns tied to a student (' . array_sum($had) . ' rows)');
 $db->exec('SAVEPOINT before_student');

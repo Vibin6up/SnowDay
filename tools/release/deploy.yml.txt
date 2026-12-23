@@ -1,0 +1,72 @@
+# Save as .github/workflows/deploy.yml once SSH is on and the settings below exist (docs/RELEASE.md, part 6). Until then a
+# release is uploaded by hand.
+#   push to main   -> the practice site
+#   version tag    -> the real site, after the owner presses "Approve" (environment "production" needs a required reviewer)
+# Each of the two environments (practice, production) needs these secrets, typed by the owner, never written in a file:
+#   DEPLOY_HOST DEPLOY_PORT DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS SITE_URL    practice also: SITE_LOGIN SITE_PASSWORD
+name: deploy
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]*"]
+permissions:
+  contents: read
+concurrency:
+  group: deploy-${{ github.ref_type }}
+  cancel-in-progress: false # never stop half way
+jobs:
+  deploy:
+    name: ${{ github.ref_type == 'tag' && 'real site' || 'practice site' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: ${{ github.ref_type == 'tag' && 'production' || 'practice' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: A version tag must be on main
+        if: github.ref_type == 'tag'
+        run: git merge-base --is-ancestor HEAD origin/main
+      - name: Build
+        env:
+          PRACTICE: ${{ github.ref_type == 'tag' && ' ' || '--practice' }}
+        run: |
+          python3 tools/test_release.py
+          # shellcheck disable=SC2086 # empty means: no option
+          python3 tools/release/release.py $PRACTICE
+          echo "NAME=$(ls dist/release)" >> "$GITHUB_ENV"
+      - name: Upload, install, switch, check
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          ACCOUNT: ${{ secrets.DEPLOY_USER }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          SITE: ${{ secrets.SITE_URL }}
+          LOGIN: ${{ secrets.SITE_LOGIN }}
+          SNOWDAY_CHECK_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          umask 077; mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy; printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          printf 'Host site\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy\n  StrictHostKeyChecking yes\n  BatchMode yes\n' "$HOST" "$PORT" "$ACCOUNT" > ~/.ssh/config
+          up="snowday-uploads/$NAME"
+          # shellcheck disable=SC2029 # $up is meant to be filled in here
+          ssh site "mkdir -p $up"
+          rsync -a --delete "dist/release/$NAME/" "site:$up/"
+          # the practice site and the real one each have their own two lines
+          conf='SNOWDAY_RELEASE_CONF=$HOME/snowday-private/${{ github.ref_type == 'tag' && 'release.conf' || 'practice.conf' }}'
+          for step in install migrate live; do
+            # shellcheck disable=SC2029
+            ssh site "$conf sh $up/switch.sh $step"
+          done
+          login=(); if [ -n "$LOGIN" ]; then login=(--login "$LOGIN"); fi
+          if ! python3 tools/release/check_site.py "$SITE" --release "dist/release/$NAME" "${login[@]}"; then
+            echo "::error::The check failed. Going back to the release before."
+            # shellcheck disable=SC2029
+            ssh site "$conf sh $up/switch.sh back"
+            exit 1
+          fi

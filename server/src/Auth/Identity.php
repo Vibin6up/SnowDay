@@ -38,7 +38,9 @@ final class Identity
         $domain = substr($email, $at + 1);
         // Anyone can make a Google account with some other address. Only for Workspace and Gmail does Google itself run the
         // mailbox; for the rest the domain proves nothing, so it opens no school and gives no role.
-        $sure = ($hd !== null || in_array($domain, self::GMAIL, true)) && preg_match(self::DOMAIN, $domain);
+        // The signs are counted as they came: turning them into small letters makes a plain "k" of some look-alikes.
+        $sure = ($hd !== null || in_array($domain, self::GMAIL, true)) && preg_match(self::DOMAIN, $domain)
+            && !preg_match('/[^\x21-\x7E]/', (string) strrchr(trim($claims['email']), '@'));
         [$name, $source] = Names::fromGoogle($claims['given_name'] ?? null, $claims['family_name'] ?? null, $claims['name'] ?? null);
         return new self($claims['sub'], self::fingerprintOf($email, $config), $sure ? $domain : null, $hd, $name, $source, $email);
     }

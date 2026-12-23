@@ -80,6 +80,9 @@ foreach (['/health' => 200, '/nothing' => 404] as $at => $status) {
 $h = http('GET', "$site/teach/")['headers'];
 ok(str_contains($h['content-security-policy'] ?? '', "frame-ancestors 'none'") && $h['x-frame-options'] === 'DENY', '/teach/ has a content policy');
 same('text/javascript; charset=utf-8', http('GET', "$site/teach/js/main.js")['headers']['content-type'], '/teach/ scripts keep their type');
+same([200, 200, 302, 200, 404, 404, 404], array_map(fn ($p) => http('GET', "$site$p")['status'], ['/teach/owner/', '/legal/privacy.html', '/teach/owner', '/legal/legal.css', '/legal/check_legal.py', '/legal/data-columns.csv', '/legal/']),
+    'the owner\'s page and the privacy pages, and nothing else of those folders');
+ok(str_contains(http('GET', "$site/teach/owner/")['headers']['content-security-policy'] ?? '', "default-src 'self'"), 'the owner\'s page has the content policy too');
 $r = http('HEAD', "$api/health");
 same([200, ''], [$r['status'], $r['text']], 'HEAD works for uptime checkers');
 
