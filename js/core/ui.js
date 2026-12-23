@@ -2429,12 +2429,16 @@
       groups.forEach((gname) => {
         sec.appendChild(el("div", "sk-group", esc(gname)));
         const R = el("div", "opt-row"); sec.appendChild(R);
+        const near = [];   // codes that are only the closest one: starred, with the reason under the row
         list.filter((s) => s.group === gname).forEach((s) => {
-          const b = el("button", "opt sk-opt", `${esc(s.name)}${s.standard ? ` <small>${esc(s.standard)}</small>` : ""}${s.grades.length > 1 ? ` <small>gr ${s.grades.join(",")}</small>` : ""}`);
+          const st = SD.Remediation.standardFor(s.id, skillGrade, s.standard);
+          if (st.note) near.push(`* ${s.name}: ${st.code} is the closest match only (${st.note}).`);
+          const b = el("button", "opt sk-opt", `${esc(s.name)}${st.label ? ` <small>${esc(st.label)}${st.note ? "*" : ""}</small>` : ""}${s.grades.length > 1 ? ` <small>gr ${s.grades.join(",")}</small>` : ""}`);
           b.setAttribute("aria-pressed", String(SD.Q.isOn(s)));
           b.onclick = () => { A.sfx.tap(); setAll([s], !SD.Q.isOn(s), subj + "/" + gname); SD.save.persist(); renderSkills(); };
           R.appendChild(b);
         });
+        near.forEach((t) => sec.appendChild(el("p", "sk-note", esc(t))));
         note(sec, subj + "/" + gname);
       });
       box.appendChild(sec);
@@ -2657,17 +2661,19 @@
     const s = String(v == null ? "" : v);
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
+  /** The standard column of the CSV and the printed report. */
+  function alertStandard(v) { return v.note ? `${v.label} (closest match only: ${v.note})` : v.label; }
   function exportTeacherAlertsCsv(alerts) {
     const header = ["Date", "Student", "Grade", "Skill", "Indiana Standard", "Status", "Read", "Summary"];
-    const rows = alerts.map((a) => [
+    const rows = alerts.map((a) => [a, SD.Remediation.alertView(a)]).map(([a, v]) => [
       a.timestamp ? new Date(a.timestamp).toISOString() : "",
       a.studentName || a.playerName || "Student",
       a.grade != null ? `Grade ${a.grade}` : "",
       a.skillName || a.skillId || "",
-      a.standard || "",
+      alertStandard(v),
       a.resolved ? "Refresher Passed" : "Practice Needed",
       a.read ? "Read" : "Unread",
-      a.message || ""
+      v.message
     ].map(csvCell).join(","));
     const csv = [header.map(csvCell).join(",")].concat(rows).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -2686,10 +2692,10 @@
       ? alerts.map((a) => {
           const name = esc(a.studentName || a.playerName || "Student");
           const gr = a.grade != null ? `Grade ${esc(String(a.grade))}` : "";
-          const std = esc(a.standard || "—");
+          const v = SD.Remediation.alertView(a), std = esc(alertStandard(v) || "—");
           const st = a.resolved ? "✓ Refresher Passed" : "Practice Needed";
           const dt = esc(formatAlertTime(a.timestamp));
-          const msg = esc(a.message || "");
+          const msg = esc(v.message);
           return `<tr><td>${name}</td><td>${gr}</td><td>${std}</td><td>${st}</td><td>${dt}</td><td>${msg}</td></tr>`;
         }).join("")
       : `<tr><td colspan="6">No student refresher alerts recorded yet.</td></tr>`;
@@ -2822,12 +2828,13 @@
         const top = el("div", "ta-item-top");
         top.appendChild(el("span", "ta-student", esc(studentName)));
         if (a.grade != null) top.appendChild(el("span", "ta-pill", `Grade ${esc(String(a.grade))}`));
-        if (a.standard) top.appendChild(el("span", "ta-pill ta-std-pill", esc(a.standard)));
+        const v = SD.Remediation.alertView(a);
+        if (v.label) top.appendChild(el("span", "ta-pill ta-std-pill", esc(v.note ? `${v.label} (closest match)` : v.label)));
         top.appendChild(el("span", "ta-pill ta-status-pill " + (resolved ? "is-passed" : "is-pending"), resolved ? "✓ Refresher Passed" : "Practice Needed"));
         if (isUnread) top.appendChild(el("span", "ta-pill ta-new-pill", "New"));
         top.appendChild(el("span", "ta-time", esc(formatAlertTime(a.timestamp))));
         item.appendChild(top);
-        if (a.message) item.appendChild(el("p", "ta-msg", esc(a.message)));
+        if (v.message) item.appendChild(el("p", "ta-msg", esc(v.message)));
         listEl.appendChild(item);
       });
     }
