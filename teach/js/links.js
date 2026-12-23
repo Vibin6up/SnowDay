@@ -62,21 +62,27 @@ export function LinksBar({ canEdit }) {
 }
 
 // ---------- in a student's private panel ----------
+/** Something to answer or to undo: at the top of the panel. Otherwise nothing here, so the settings stay where they were. */
 export function LinkPart({ x, canEdit }) {
-  const s = useS(), { links, linksLost, info } = s.room, [win, setWin] = useState(null), n = nameOf(x);
+  const s = useS(), { links, info } = s.room, [win, setWin] = useState(null), n = nameOf(x);
   useEffect(() => { freshLinks(); }, [x.id]);
   usePoll(poll, 15000);
-  const row = links && links.of.get(x.id);
-  if (!links) return linksLost ? html`<section class="plain pic-part" aria-label="Google"><h3>Google</h3><p>This did not load. <button type="button" class="link" onClick=${freshLinks}>Try again</button></p></section>` : null;
-  if (!row) return html`<${Window} win=${win} open=${setWin} />`;
-  const g = row.linked || row.request, seen = g && (s.hide ? html`<p class="hint">Show names first to see the Google account.</p>` : html`<${About} g=${g} />`);
-  return html`<section class="plain pic-part" aria-label="Google"><h3>Google${row.request && html` <span class="pill warm">Waiting for you</span>`}${row.linked && html` <span class="pill">Added</span>`}</h3>
-    ${row.request ? html`<p>${n} asks to add a Google account. Asked ${when(row.request.asked_at, info.tz)}.</p>${seen}
-        ${canEdit && html`<div class="row"><${Button} kind="main" onClick=${() => setWin(["approve", x, row.request])}>Approve</${Button}><${Button} onClick=${() => setWin(["refuse", x, row.request])}>Not this child</${Button}></div>`}`
-      : row.linked ? html`<p>${n} can also sign in with Google. Approved ${when(row.linked.approved_at, info.tz)}.</p>${seen}<p class="hint">${ONLY_UNDO}</p>
-        ${canEdit && html`<div class="row"><${Button} icon="undo" onClick=${() => setWin(["undo", x, row.linked])}>Undo the Google link</${Button}></div>`}`
-      : html`<p>${row.google ? `${n} joined with Google and signs in with it.` : `Not added.${links.picture_login ? ` ${n} signs in with pictures.` : ""}`}</p>`}
-    <${Window} win=${win} open=${setWin} /></section>`;
+  const row = links && links.of.get(x.id), g = row && (row.linked || row.request), window = html`<${Window} win=${win} open=${setWin} />`;
+  if (!g) return window;                                 // the answer to an Undo may still be on the screen
+  const seen = s.hide ? html`<p class="hint">Show names first to see the Google account.</p>` : html`<${About} g=${g} />`;
+  return html`<section class="plain pic-part" aria-label="Google"><h3>Google <span class=${"pill" + (row.linked ? "" : " warm")}>${row.linked ? "Added" : "Waiting for you"}</span></h3>
+    ${row.linked ? html`<p>${n} can also sign in with Google. Approved ${when(g.approved_at, info.tz)}.</p>${seen}<p class="hint">${ONLY_UNDO}</p>
+        ${canEdit && html`<div class="row"><${Button} icon="undo" onClick=${() => setWin(["undo", x, g])}>Undo the Google link</${Button}></div>`}`
+      : html`<p>${n} asks to add a Google account. Asked ${when(g.asked_at, info.tz)}.</p>${seen}
+        ${canEdit && html`<div class="row"><${Button} kind="main" onClick=${() => setWin(["approve", x, g])}>Approve</${Button}><${Button} onClick=${() => setWin(["refuse", x, g])}>Not this child</${Button}></div>`}`}
+    ${window}</section>`;
+}
+/** Nothing to do about Google: one line at the end of the panel. */
+export function LinkNone({ x }) {
+  const { links, linksLost } = useS().room, row = links && links.of.get(x.id), n = nameOf(x);
+  if (links ? !row || row.linked || row.request : !linksLost) return null;
+  return html`<section class="plain" aria-label="Google"><h3>Google</h3><p>${!links ? html`This did not load. <button type="button" class="link" onClick=${freshLinks}>Try again</button>`
+    : row.google ? `${n} joined with Google and signs in with it.` : `Not added.${links.picture_login ? ` ${n} signs in with pictures.` : ""}`}</p></section>`;
 }
 
 // ---------- the windows ----------
