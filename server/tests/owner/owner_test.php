@@ -45,6 +45,19 @@ same([], $wrong, 'refused: teacher, waiting, denied, parent, student, signed out
 same([$before, 'pending'], [$o->auditText(), $o->user('target')['approval']], 'and nothing changed');
 same(200, $stale->call('GET', '/owner/pending')['status'], 'looking needs no fresh sign-in');
 
+echo "- the ten minutes\n";
+$until = fn (Browser $b): ?int => $b->call('GET', '/me')['json']['session']['elevated_until'];
+$o->run('UPDATE sessions SET elevated_until = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 200 SECOND), last_seen_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 5 MINUTE) WHERE token_hash = ?', [hash('sha256', $owner->cookies['sd'], true)]);
+$ends = $until($owner);
+$owner->call('POST', '/owner/teacher-codes', []);
+same([201, $ends], [$owner->last['status'], $until($owner)], 'work does not make them longer');
+$r = $stale->call('POST', '/owner/teacher-codes', ['label' => 'kept']);
+same([403, '{"error":{"code":"sign_in_again","message":"Please sign in again to do that."}}'], [$r['status'], $r['text']], 'the refusal, word for word as in INTERFACE.md');
+$stale->call('POST', '/auth/test', ['google_id' => 'seed-owner']);
+same(201, $stale->call('POST', '/owner/teacher-codes', ['label' => 'kept'])['status'], 'signed in once more, the same call goes through');
+$stale->call('POST', '/auth/logout', []);
+$owner = $o->signIn('seed-owner');
+
 echo "- the waiting list\n";
 $o->make('early', 'teacher', ['created_at' => gmdate('Y-m-d H:i:s', time() - 5 * 86400)]);
 $o->make('dad', 'parent', ['email_domain' => null, 'hd' => null]);
@@ -63,6 +76,14 @@ if (isset(Router::fromFolders(__DIR__ . '/../../src')->all()['POST /teacher/clas
 same([409, 'not_waiting'], brief($owner->call('POST', "/owner/pending/{$id('wait')}/deny", [])), 'no second answer');
 same([200, 'revoked'], [($r = $owner->call('POST', "/owner/pending/{$id('early')}/deny", []))['status'], $r['json']['account']['approval']], 'deny');
 same([200, 'pending'], [($r = $change('early', ['approval' => 'pending']))['status'], $r['json']['account']['approval']], 'and undo');
+$o->make('idle', 'teacher', ['status' => 'suspended']);
+ok(!in_array($id('idle'), array_column($owner->call('GET', '/owner/pending')['json']['pending'], 'id'), true), 'a paused adult is not in the list');
+same([[409, 'account_paused'], [409, 'account_paused'], 'pending'], [brief($owner->call('POST', "/owner/pending/{$id('idle')}/approve", [])), brief($change('idle', ['approval' => 'approved'])), $o->user('idle')['approval']], 'nor approved, either way');
+same([409, 'account_paused'], brief($change('early', ['approval' => 'approved', 'status' => 'suspended'])), 'nor approved and paused in one call');
+same([200, 'approved', 'active'], [($r = $change('idle', ['approval' => 'approved', 'status' => 'active']))['status'], $r['json']['account']['approval'], $r['json']['account']['status']], 'until the pause is lifted');
+$asked = $list[$id('early')]['asked_at'];
+$now = array_column($owner->call('GET', '/owner/pending')['json']['pending'], null, 'id')[$id('early')];
+same([$asked, $asked + 30 * 86400000], [$now['asked_at'], $now['removed_after']], 'what the owner does does not restart the 30 days');
 same([409, 'parents_closed'], brief($owner->call('POST', "/owner/pending/{$id('dad')}/approve", [])), 'a parent is held');
 same([409, 'parents_closed'], brief($change('dad', ['approval' => 'approved'])), 'also the other way round');
 same([409, 'parents_closed'], brief($change('ok', ['role' => 'parent'])), 'and by turning an approved teacher into one');
@@ -83,6 +104,8 @@ same([], $find(['q' => 'zed@school.example']), 'a student never by address');
 same([], $find(['q' => 'zed@school.example', 'role' => 'student']), 'not even when asked');
 same([$id('zed'), $id('ok')], $find(['class' => 'owl nest 100%']), 'by class: children and teacher');
 same([$id('zed')], $find(['class' => $o->row('SELECT public_id FROM classes WHERE id = ?', [$class])['public_id'], 'role' => 'student']), 'by class id');
+$o->make('gone', 'teacher', ['status' => 'deleted', 'display_name' => 'Gone G.']);
+same([[], 404, 404], [$find(['q' => 'Gone G']), $owner->call('GET', "/owner/users/{$id('gone')}")['status'], $change('gone', ['status' => 'active'])['status']], 'a deleted account is not there');
 same([], $find(['class' => 'Ωwl', 'after' => 'é']), 'odd letters find nothing and break nothing');
 ok(!array_diff([$id('zoe'), $id('zed')], $found = $find(['domain' => 'school.example'])) && !in_array($id('dad'), $found, true), 'by school domain');
 $r = $owner->call('POST', '/owner/users/find', ['q' => 'Zoe K'])['json']['accounts'][0];
@@ -114,6 +137,9 @@ same(401, $z->call('GET', '/me')['status'], 'and the first session does not wake
 same('Zoe@School.example', (function () use ($o) { $o->arrive('zoe', 'Zoe@School.example', 'school.example'); return ucfirst(str_replace('school', 'School', $o->user('zoe')['email'])); })(), 'the address is back after the next sign-in');
 same([200, 'approved'], [($r = $change('kid', ['role' => 'teacher', 'approval' => 'approved', 'class_limit' => 2]))['status'], $r['json']['account']['approval']], 'or approved at once');
 same([409, 'in_class'], brief($change('zed', ['role' => 'teacher'])), 'not while the player is in a class');
+$o->make('asks', 'student');
+$o->run("INSERT INTO enrollments (class_id, user_id, status, joined_at) VALUES (?, ?, 'pending', UTC_TIMESTAMP())", [$class, $o->user('asks')['id']]);
+same([[409, 'in_class'], 'student'], [brief($change('asks', ['role' => 'teacher'])), $o->user('asks')['role']], 'nor while they wait to be let into one');
 $o->run("INSERT INTO users (public_id, auth_type, role, role_source, display_name, created_at) VALUES ('owrosterxxxx', 'roster', 'student', 'roster', 'Ow Pics', UTC_TIMESTAMP())");
 same([409, 'picture_account'], brief($owner->call('PATCH', '/owner/users/owrosterxxxx', ['role' => 'teacher'])), 'a picture-password child stays a student');
 same([422, ['approval', 'class_limit']], [($r = $change('zed', ['approval' => 'approved', 'class_limit' => 3]))['status'], array_keys($r['json']['error']['fields'])], 'a student has no approval');
@@ -160,9 +186,27 @@ $r = $o->arrive('newbie', 'newbie.hill@pine.example', 'pine.example');
 same(['teacher', 'approved'], [$r['json']['me']['user']['role'] ?? null, $r['json']['me']['user']['approval'] ?? null], 'the teacher signs in, approved');
 same('student', $o->arrive('newkid', '123456@student.pine.example', 'pine.example')['json']['me']['user']['role'] ?? null, 'the student gets through the closed fence');
 same([409, 'account_exists', ['account' => $id('newbie')]], [...brief($r = $owner->call('POST', '/owner/preassignments', ['email' => 'newbie.hill@pine.example', 'role' => 'student'])), $r['json']['error']['fields'] ?? null], 'an address with an account: change that one');
-same([409, false], [($r = $owner->call('POST', '/owner/preassignments', ['email' => '123456@student.pine.example', 'role' => 'teacher']))['status'], isset($r['json']['error']['fields'])], 'for a student without saying which');
-same([409, 'parents_closed'], brief($owner->call('POST', '/owner/preassignments', ['email' => 'm@pine.example', 'role' => 'parent'])), 'no approved parent');
-same(201, $owner->call('POST', '/owner/preassignments', ['email' => 'm@pine.example', 'role' => 'parent', 'approval' => 'pending'])['status'], 'a waiting one is fine');
+// D32: "is there a student with this address?" must not be answered. Everything but the address itself is alike.
+$alike = function (string $email, string $role) use ($owner): array {
+    $r = $owner->call('POST', '/owner/preassignments', ['email' => $email, 'role' => $role]);
+    $p = $r['json']['preassignment'] ?? [];
+    return [$r['status'], array_keys($r['json']), array_diff_key($p, ['id' => 1, 'created_at' => 1, 'expires_at' => 1]), array_map(get_debug_type(...), $p), $p['expires_at'] - $p['created_at'],
+        array_keys(array_diff_key($r['headers'], ['set-cookie' => 1])), in_array($p, $owner->call('GET', '/owner/preassignments')['json']['preassignments'], true)];
+};
+foreach (['teacher', 'parent', 'student'] as $role) {
+    $held = $alike('123456@student.pine.example', $role);
+    same([$held, 201, true], [$alike('123457@student.pine.example', $role), $held[0], $held[6]], "$role: a student's address and an unknown one get the same reply");
+}
+$alike('123456@student.pine.example', 'teacher');
+$o->arrive('newkid', '123456@student.pine.example', 'pine.example');
+same(['student', 'none', null], [($u = $o->user('newkid'))['role'], $u['approval'], $u['email']], 'and the student stays one at the next sign-in');
+$o->flag('parent_approval', 'on');
+same([422, ['approval']], [($r = $owner->call('POST', '/owner/preassignments', ['email' => 'm@pine.example', 'role' => 'parent', 'approval' => 'approved']))['status'], array_keys($r['json']['error']['fields'])], 'a parent is never approved beforehand');
+same([201, 'pending'], [($r = $owner->call('POST', '/owner/preassignments', ['email' => 'm@pine.example', 'role' => 'parent']))['status'], $r['json']['preassignment']['approval']], 'also with the flag on: waits');
+$o->flag('parent_approval', 'off');
+same(['parent', 'pending'], [($r = $o->arrive('mpine', 'm@pine.example', 'pine.example'))['json']['me']['user']['role'] ?? null, $r['json']['me']['user']['approval'] ?? null], 'so with the flag off again nobody slips in');
+$o->run("INSERT INTO role_preassignments (email_hmac, email_hint, role, approval, created_at, expires_at) VALUES (?, 'ran-out', 'teacher', 'approved', UTC_TIMESTAMP(), UTC_TIMESTAMP())", [str_repeat('y', 32)]);
+ok(!in_array('ran-out', array_column($owner->call('GET', '/owner/preassignments')['json']['preassignments'], 'hint'), true), 'one that ran out is not in the list');
 $rows = $owner->call('GET', '/owner/preassignments')['json']['preassignments'];
 same([204, 404, count($rows) - 1], [$owner->call('DELETE', "/owner/preassignments/{$rows[0]['id']}", [])['status'], $owner->call('DELETE', "/owner/preassignments/{$rows[0]['id']}", [])['status'],
     count($owner->call('GET', '/owner/preassignments')['json']['preassignments'])], 'removed');
@@ -176,10 +220,20 @@ same([200, 'signed_in'], $fence('oak1'), 'its students get in');
 same([409, 'rule_exists'], brief($owner->call('POST', '/owner/domain-rules', ['domain' => 'student.oak.example', 'outcome' => 'blocked'])), 'one rule for one thing');
 same(201, $owner->call('POST', '/owner/domain-rules', ['domain' => 'elm.example', 'outcome' => 'student', 'local_pattern' => '\d+', 'priority' => 5])['status'], 'digits only');
 same([[200, 'signed_in'], [200, 'needs_role']], [brief($o->arrive('elm1', '2031@elm.example', 'elm.example')), brief($o->arrive('elm2', 'ms.hill@elm.example', 'elm.example'))], 'works in sign-in');
-foreach (['a broken pattern' => ['domain' => 'x.example', 'outcome' => 'student', 'local_pattern' => '(['], 'gmail as a school' => ['domain' => 'gmail.com', 'outcome' => 'student'],
+foreach (['a broken pattern' => ['domain' => 'x.example', 'outcome' => 'student', 'local_pattern' => '(['], 'a pattern with an @' => ['domain' => 'x.example', 'outcome' => 'student', 'local_pattern' => '\d+@x'], 'gmail as a school' => ['domain' => 'gmail.com', 'outcome' => 'student'],
     'no domain' => ['domain' => 'school', 'outcome' => 'staff'], 'an address in the note' => ['domain' => 'x.example', 'outcome' => 'staff', 'note' => 'a@b.example']] as $what => $body) {
     same(422, $owner->call('POST', '/owner/domain-rules', $body)['status'], "refused: $what");
 }
+$got = array_count_values(array_column($o->together(array_fill(0, 8, [$owner, 'POST', '/owner/domain-rules', ['domain' => 'ash.example', 'outcome' => 'staff']])), 'status'));
+ksort($got);
+same([[201 => 1, 409 => 7], 1], [$got, (int) $o->row("SELECT COUNT(*) AS n FROM domain_rules WHERE domain = 'ash.example'")['n']], 'the same rule eight times at the same moment: one');
+$o->run("DELETE FROM domain_rules WHERE domain = 'ash.example'");
+// Not left to luck: another request has written the rule but is not through yet. Ours must wait for it, then see it.
+$o->admin->beginTransaction();
+$o->run("SELECT id FROM users WHERE google_sub = 'seed-owner' FOR UPDATE");
+$o->run("INSERT INTO domain_rules (domain, outcome, created_at) VALUES ('ash.example', 'staff', UTC_TIMESTAMP())");
+same([409, 'rule_exists'], brief($o->together([[$owner, 'POST', '/owner/domain-rules', ['domain' => 'ash.example', 'outcome' => 'staff']]], fn () => $o->admin->commit())[0]), 'one that crosses another waits for it');
+$o->run("DELETE FROM domain_rules WHERE domain = 'ash.example'");
 $rules = $owner->call('GET', '/owner/domain-rules')['json']['rules'];
 same(['elm.example', 'student.oak.example'], array_column($rules, 'domain'), 'the list');
 same([204, [403, 'domain_blocked']], [$owner->call('DELETE', "/owner/domain-rules/{$rules[1]['id']}", [])['status'], $fence('oak2')], 'removed: closed again');

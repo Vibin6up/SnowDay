@@ -163,14 +163,16 @@ final class AccountCalls
             if ($role === 'parent' && $approval === 'approved' && ($newRole || isset($set['approval'])) && !Approval::parentsOpen($call)) {
                 throw OwnerError::of('parents_closed');
             }
+            if (($set['approval'] ?? '') === 'approved' && ($set['status'] ?? $user['status']) !== 'active') {
+                throw OwnerError::of('account_paused');
+            }
             if ($newRole) {
                 $set['role_source'] = 'owner';
             }
-            $set += match ($set['approval'] ?? '') {
-                'approved' => ['approved_via' => 'owner', 'approved_at' => Work::now(), 'approved_by' => $call->caller->userId],
-                'pending' => ['approved_via' => null, 'approved_at' => null, 'approved_by' => null],
-                default => [],                       // "revoked" keeps the date: this account was approved once
-            };
+            // Back to "pending" or "revoked" keeps the date: approved_at says "was approved once", and WaitingCleanup goes by it.
+            if (($set['approval'] ?? '') === 'approved') {
+                $set += ['approved_via' => 'owner', 'approved_at' => Work::now(), 'approved_by' => $call->caller->userId];
+            }
         }
         if (!$set && !$newRole) {
             return null;

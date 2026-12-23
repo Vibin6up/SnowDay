@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Owner;
 
 use SnowDay\Auth\Me;
-use SnowDay\Core\{Call, Db, Response};
+use SnowDay\Core\{ApiError, Call, Db, Response};
 
 /** The waiting adult's side (C1, PLAT-34): "where do I stand?" and the box for a teacher code. */
 final class Approval
@@ -17,8 +17,8 @@ final class Approval
 
     public static function status(Call $call): Response
     {
-        $u = $call->app->db->one('SELECT u.role, u.approval, u.approved_at, u.class_limit, ' . Waiting::SINCE . ' AS since FROM users u WHERE u.id = ?',
-            [$call->caller->userId]);
+        $u = $call->app->db->one('SELECT u.role, u.approval, u.approved_at, u.class_limit, u.created_at, ' . WaitingCleanup::KEPT . ' AS kept
+            FROM users u WHERE u.id = ?', [$call->caller->userId]);
         $waits = $u['approval'] === 'pending';
         $held = $waits && $u['role'] === 'parent' && !self::parentsOpen($call);
         $approved = $call->caller->isApproved();
@@ -34,8 +34,8 @@ final class Approval
             },
             'note' => $held ? 'Parent accounts are not open yet. There is nothing else you need to do.' : null,
             'can_enter_code' => $waits && !$held,
-            'asked_at' => $waits ? Work::ms($u['since']) : null,
-            'removed_after' => $waits ? Work::ms($u['since']) + WaitingCleanup::DAYS * 86_400_000 : null,
+            'asked_at' => $waits ? Work::ms($u['created_at']) : null,
+            'removed_after' => $waits ? WaitingCleanup::removedAfter($u) : null,
             'approved_at' => $approved ? Work::ms($u['approved_at']) : null,
         ]);
     }
@@ -53,25 +53,39 @@ final class Approval
             throw OwnerError::of('parents_closed');
         }
 
-        // Counted before looking, taken back when the code was right: guesses sent at the same moment all count.
+        // Counted before looking, taken back when the code was right: guesses sent at the same moment all count, and only wrong
+        // ones stay counted. A try the network's limit stops was not looked at, so it costs the account nothing.
         $limits = $call->app->limits;
         $who = $limits->user($call->caller->userId);
         $network = $limits->network($call->request->ip);
         $limits->hit('teacher_code', $who);
-        $limits->hit('teacher_code_ip', $network);
+        try {
+            $limits->hit('teacher_code_ip', $network);
+        } catch (ApiError $e) {
+            $limits->refund('teacher_code', $who);
+            throw $e;
+        }
+        $takeBack = function () use ($limits, $who, $network): void {
+            $limits->refund('teacher_code', $who);
+            $limits->refund('teacher_code_ip', $network);
+        };
 
         $code = TeacherCodes::tidy($typed);
         $codeId = null;
-        $fault = $code === null ? 'unknown' : Work::run($call->app->db, function (Db $db) use ($call, $code, &$codeId): ?string {
-            return self::enter($db, $call, TeacherCodes::hash($code, $call->app->config), $codeId);
-        });
+        try {
+            $fault = $code === null ? 'unknown' : Work::run($call->app->db, function (Db $db) use ($call, $code, &$codeId): ?string {
+                return self::enter($db, $call, TeacherCodes::hash($code, $call->app->config), $codeId);
+            });
+        } catch (\Throwable $e) {
+            $takeBack();                             // our trouble, or approved a moment ago: not a wrong code
+            throw $e;
+        }
         if ($fault !== null) {
             // The owner can see why in the audit log. The caller is never told.
             Work::audit($call, 'teacher_code.refused', 'teacher_code', $codeId, ['why' => $fault]);
             throw OwnerError::of('code_invalid');
         }
-        $limits->refund('teacher_code', $who);
-        $limits->refund('teacher_code_ip', $network);
+        $takeBack();
         // The approval is read afresh for every request, so this session can make classes at once. $call->caller is from before.
         return self::status(new Call($call->app, $call->request, $call->ids, [], AccountCalls::callerNow($call), null, null));
     }
@@ -79,13 +93,16 @@ final class Approval
     /** Inside the transaction. Null: approved. Otherwise why not, and nothing was changed. */
     private static function enter(Db $db, Call $call, string $hash, ?int &$codeId): ?string
     {
-        $user = $db->one('SELECT id, role, approval, email_hmac, email_domain, hd FROM users WHERE id = ? FOR UPDATE', [$call->caller->userId]);
+        $user = $db->one('SELECT id, role, approval, status, email_hmac, email_domain, hd FROM users WHERE id = ? FOR UPDATE', [$call->caller->userId]);
+        if ($user['approval'] === 'approved') {
+            throw OwnerError::of('already_approved');        // pressed twice: the first one is through
+        }
         // Everybody with this code queues here: the last use is given out once.
         $code = $db->one('SELECT * FROM teacher_codes WHERE code_hash = ? FOR UPDATE', [$hash]);
         $codeId = $code === null ? null : (int) $code['id'];
         $fault = match (true) {
-            // Denied, or no adult any more. "Denied" stays denied, or one leaked code would undo it.
-            $user['approval'] !== 'pending' || !in_array($user['role'], ['teacher', 'parent'], true) => 'not_waiting',
+            // Denied, paused, or no adult any more. "Denied" stays denied, or one leaked code would undo it.
+            $user['approval'] !== 'pending' || $user['status'] !== 'active' || !in_array($user['role'], ['teacher', 'parent'], true) => 'not_waiting',
             $code === null => 'unknown',
             default => TeacherCodes::fault($code),
         };

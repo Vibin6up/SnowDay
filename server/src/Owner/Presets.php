@@ -29,20 +29,26 @@ final class Presets
         if ($role === 'student' && $approval !== null) {
             $f->problem('approval', 'Only for teachers and parents.');
         }
-        $f->done();
-        $approval = $role === 'student' ? 'none' : $approval ?? 'approved';
-        if ($role === 'parent' && $approval === 'approved' && !Approval::parentsOpen($call)) {
-            throw OwnerError::of('parents_closed');
+        if ($role === 'parent' && $approval === 'approved') {
+            // Sign-in does not ask the flag parent_approval, so a yes given now would still count after the flag went off.
+            $f->problem('approval', 'A parent always waits for your yes after signing in.');
         }
+        $f->done();
+        $approval = match ($role) {
+            'student' => 'none',
+            'parent' => 'pending',
+            'teacher' => $approval ?? 'approved',
+        };
         $config = $call->app->config;
         $print = Identity::fingerprintOf($email, $config);
         if (hash_equals(Identity::fingerprintOf((string) $config->get('owner_email'), $config), $print)) {
             throw OwnerError::of('is_owner');
         }
-        $there = $call->app->db->one('SELECT public_id, role FROM users WHERE email_hmac = ? ORDER BY id LIMIT 1', [$print]);
+        // Adults only. That a student has this address is not said (D32): the preset is stored like any other, and sign-in never asks
+        // for it while that account exists.
+        $there = $call->app->db->one("SELECT public_id FROM users WHERE email_hmac = ? AND role <> 'student' ORDER BY id LIMIT 1", [$print]);
         if ($there !== null) {
-            // Which student it is stays unsaid: students are not looked up by address.
-            throw OwnerError::of('account_exists', $there['role'] === 'student' ? [] : ['account' => $there['public_id']]);
+            throw OwnerError::of('account_exists', ['account' => $there['public_id']]);
         }
         $row = Work::run($call->app->db, function (Db $db) use ($call, $print, $email, $role, $approval): array {
             $v = [self::hint($email, $role), $role, $approval, $call->caller->userId, Work::now(), Work::now(self::DAYS * 86400)];

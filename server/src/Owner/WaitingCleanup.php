@@ -6,29 +6,51 @@ namespace SnowDay\Owner;
 use SnowDay\Core\Db;
 
 /**
- * Nightly: an adult nobody approved within 30 days goes, and the stored address with them. Also one the owner denied, 30 days
- * after that. They may sign in again and start over. Never touched: anybody who is or was approved, who has a class or helps in one, and
- * paused accounts, because the pause must hold. Presets that ran out go too: a fingerprint is not kept longer than promised.
- * Can be stopped at any point and started again. Command line: server/bin/clean_waiting.php.
+ * Nightly: a grown-up who signed up, was never approved and left nothing behind goes 30 days after signing up, and the stored
+ * address with them; also one the owner denied. They may sign in again and start over. What the owner does meanwhile does not
+ * restart the 30 days. Everybody in KEPT stays, and is counted as skipped. Presets that ran out go too: a fingerprint is not
+ * kept longer than promised. Can be stopped at any point and started again. Command line: server/bin/clean_waiting.php.
  */
 final class WaitingCleanup
 {
     public const DAYS = 30;
     private const BATCH = 200;
 
-    private const DUE = "u.role IN ('teacher', 'parent') AND u.approval IN ('pending', 'revoked') AND u.approved_at IS NULL AND u.status = 'active'
-        AND u.created_at < ? AND NOT EXISTS (SELECT 1 FROM classes c WHERE c.owner_user_id = u.id)
-        AND NOT EXISTS (SELECT 1 FROM class_staff s WHERE s.user_id = u.id) AND " . Waiting::SINCE . ' < ?';
+    /**
+     * True for an adult "u" without an approval whom this job may never remove all the same:
+     * - approved once: approved_at stays when the approval is taken back, and a used teacher code is remembered;
+     * - role set by the owner. That covers every former student too: only the owner makes a student an adult;
+     * - paused, because the pause must hold;
+     * - with a class, helping in one, or with coins, answers or a place in a class from an earlier life.
+     */
+    public const KEPT = "(u.approved_at IS NOT NULL OR u.role_source = 'owner' OR u.status <> 'active'
+        OR EXISTS (SELECT 1 FROM teacher_code_redemptions k WHERE k.user_id = u.id)
+        OR EXISTS (SELECT 1 FROM classes k WHERE k.owner_user_id = u.id)
+        OR EXISTS (SELECT 1 FROM class_staff k WHERE k.user_id = u.id)
+        OR EXISTS (SELECT 1 FROM enrollments k WHERE k.user_id = u.id)
+        OR EXISTS (SELECT 1 FROM wallets k WHERE k.user_id = u.id)
+        OR EXISTS (SELECT 1 FROM wallet_ledger k WHERE k.user_id = u.id)
+        OR EXISTS (SELECT 1 FROM answer_events k WHERE k.user_id = u.id))";
 
-    /** @return array{accounts: int, presets: int, finished: bool} */
+    /** Adults without an approval who signed up before "?". */
+    private const OLD = "u.role IN ('teacher', 'parent') AND u.approval IN ('pending', 'revoked') AND u.status <> 'deleted' AND u.created_at < ?";
+
+    /** When a waiting account (created_at and kept) may go, for the screens; null when it stays. */
+    public static function removedAfter(array $u): ?int
+    {
+        return $u['kept'] ? null : Work::ms($u['created_at']) + self::DAYS * 86_400_000;
+    }
+
+    /** @return array{accounts: int, skipped: int, presets: int, finished: bool} */
     public static function run(Db $db, int $now, float $seconds = 60): array
     {
         $end = microtime(true) + $seconds;
         $before = gmdate('Y-m-d H:i:s', $now - self::DAYS * 86400);
-        $done = ['accounts' => 0, 'presets' => $db->run('DELETE FROM role_preassignments WHERE expires_at <= ?', [gmdate('Y-m-d H:i:s', $now)]), 'finished' => true];
+        $done = ['accounts' => 0, 'skipped' => (int) $db->one('SELECT COUNT(*) AS n FROM users u WHERE ' . self::OLD . ' AND ' . self::KEPT, [$before])['n'],
+            'presets' => $db->run('DELETE FROM role_preassignments WHERE expires_at <= ?', [gmdate('Y-m-d H:i:s', $now)]), 'finished' => true];
         $after = 0;
         do {
-            $due = $db->all('SELECT u.id FROM users u WHERE u.id > ? AND ' . self::DUE . ' ORDER BY u.id LIMIT ' . self::BATCH, [$after, $before, $before]);
+            $due = $db->all('SELECT u.id FROM users u WHERE u.id > ? AND ' . self::OLD . ' AND NOT ' . self::KEPT . ' ORDER BY u.id LIMIT ' . self::BATCH, [$after, $before]);
             foreach ($due as $user) {
                 if (microtime(true) > $end) {
                     return ['finished' => false] + $done;
@@ -44,7 +66,7 @@ final class WaitingCleanup
     {
         // Approving, a code and making a class all lock this row first. Then everything is asked again.
         if ($db->one('SELECT id FROM users WHERE id = ? FOR UPDATE', [$id]) === null
-            || $db->one('SELECT u.id FROM users u WHERE u.id = ? AND ' . self::DUE, [$id, $before, $before]) === null) {
+            || $db->one('SELECT u.id FROM users u WHERE u.id = ? AND ' . self::OLD . ' AND NOT ' . self::KEPT, [$id, $before]) === null) {
             return false;
         }
         // The two steps of SCHEMA.md, "Deleting one account".

@@ -14,6 +14,7 @@ final class OwnerError
         'already_approved' => [409, 'You can already create classes. No code is needed.'],
         'parents_closed' => [409, 'Parent accounts cannot be approved yet.'],
         'not_waiting' => [409, 'This account is not waiting for approval any more.'],
+        'account_paused' => [409, 'This account is paused. Lift the pause first, then approve it.'],
         'is_owner' => [403, 'The owner\'s account cannot be changed here.'],
         'has_classes' => [409, 'This account still has classes. Hand them over or delete them first.'],
         'in_class' => [409, 'This player is in a class, or has asked to join one. The teacher must take them out first.'],

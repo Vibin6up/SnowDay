@@ -10,21 +10,17 @@ final class Waiting
 {
     private const MOST = 200;
 
-    /** Since when users "u" has waited: since the account was made, or since the owner last did something with it. */
-    public const SINCE = "GREATEST(u.created_at, COALESCE((SELECT MAX(a.created_at) FROM audit_log a
-        WHERE a.target_type = 'user' AND a.target_id = u.id AND a.action LIKE 'owner.%'), u.created_at))";
-
     public static function list(Call $call): Response
     {
-        $rows = $call->app->db->all('SELECT u.public_id, u.role, u.display_name, u.email, u.email_domain, u.hd, ' . self::SINCE . " AS since,
+        $rows = $call->app->db->all('SELECT u.public_id, u.role, u.display_name, u.email, u.email_domain, u.hd, u.created_at, ' . WaitingCleanup::KEPT . " AS kept,
             (SELECT COUNT(*) FROM users o WHERE o.email_domain = u.email_domain AND o.role IN ('teacher', 'parent', 'owner') AND o.approval = 'approved') AS colleagues
             FROM users u WHERE u.role IN ('teacher', 'parent') AND u.approval = 'pending' AND u.status = 'active'
-            ORDER BY since, u.id LIMIT " . self::MOST + 1);
+            ORDER BY u.created_at, u.id LIMIT " . self::MOST + 1);
         $open = Approval::parentsOpen($call);
         return Response::json([
             'pending' => array_map(fn (array $u): array => ['id' => $u['public_id'], 'role' => $u['role'], 'display_name' => $u['display_name'],
                 'email' => $u['email'], 'domain' => $u['email_domain'], 'workspace' => $u['hd'], 'approved_from_domain' => (int) $u['colleagues'],
-                'asked_at' => Work::ms($u['since']), 'removed_after' => Work::ms($u['since']) + WaitingCleanup::DAYS * 86_400_000,
+                'asked_at' => Work::ms($u['created_at']), 'removed_after' => WaitingCleanup::removedAfter($u),
                 'can_approve' => $open || $u['role'] !== 'parent'], array_slice($rows, 0, self::MOST)),
             'more' => count($rows) > self::MOST,
             'parents_open' => $open,
@@ -40,6 +36,9 @@ final class Waiting
         return self::decide($call, function (Db $db, array $user) use ($call, $limit): void {
             if ($user['role'] === 'parent' && !Approval::parentsOpen($call)) {
                 throw OwnerError::of('parents_closed');
+            }
+            if ($user['status'] !== 'active') {
+                throw OwnerError::of('account_paused');
             }
             $db->run("UPDATE users SET approval = 'approved', approved_via = 'owner', approved_at = ?, approved_by = ?, class_limit = ? WHERE id = ?",
                 [Work::now(), $call->caller->userId, $limit, $user['id']]);

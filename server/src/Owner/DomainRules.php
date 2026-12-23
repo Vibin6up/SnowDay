@@ -28,7 +28,9 @@ final class DomainRules
         $priority = $f->number('priority', -100, 100, false) ?? 0;
         $note = Work::note($f, 'note', 120);
         // Tried the way Accounts::rule() uses it, which passes over a broken one in silence.
-        if ($pattern !== null && $pattern !== '' && @preg_match('~^(?:' . str_replace('~', '\~', $pattern) . ')$~Di', '123456') === false) {
+        if (str_contains($pattern ?? '', '@')) {
+            $f->problem('local_pattern', 'Only the part before the @, without the @ itself.');
+        } elseif ($pattern !== null && $pattern !== '' && @preg_match('~^(?:' . str_replace('~', '\~', $pattern) . ')$~Di', '123456') === false) {
             $f->problem('local_pattern', 'This pattern has a mistake in it. For addresses that are all digits write \d+');
         }
         if ($outcome === 'student' && in_array($domain, self::PUBLIC, true)) {
@@ -36,7 +38,9 @@ final class DomainRules
         }
         $f->done();
         $row = Work::run($call->app->db, function (Db $db) use ($call, $domain, $outcome, $pattern, $priority, $note): array {
-            if ($db->one('SELECT id FROM domain_rules WHERE domain = ? AND local_pattern <=> ? LIMIT 1 FOR UPDATE', [$domain, $pattern]) !== null) {
+            // No unique key says "one rule for one thing", so the same request sent twice queues at the owner's row.
+            $db->one('SELECT id FROM users WHERE id = ? FOR UPDATE', [$call->caller->userId]);
+            if ($db->one('SELECT id FROM domain_rules WHERE domain = ? AND local_pattern <=> ? LIMIT 1', [$domain, $pattern]) !== null) {
                 throw OwnerError::of('rule_exists');
             }
             $db->run('INSERT INTO domain_rules (domain, local_pattern, outcome, priority, note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',

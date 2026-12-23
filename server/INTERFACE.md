@@ -51,8 +51,7 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 <!-- P-16: start -->
 ## Approving adults, and the owner's controls
 Everything here but the first two calls is the owner's alone: anybody else gets `forbidden`, signed out `not_signed_in`. **Fresh** = the
-owner signed in within the last 10 minutes (`session.elevated_until` of `GET /me`), otherwise `sign_in_again`: send the owner through Google
-once more, then repeat the call. Every change writes an audit line. A field that is not listed is refused (`invalid`). None of
+owner signed in within the last 10 minutes; see "The 10 minutes". Every change writes an audit line. A field that is not listed is refused (`invalid`). None of
 these calls can change, pause, sign out or make an owner (`is_owner`).
 
 | Call | Sign-in | Send | Reply |
@@ -60,7 +59,7 @@ these calls can change, pause, sign out or make an owner (`is_owner`).
 | `GET /teacher/approval` | teacher, parent, owner | | **standing** |
 | `POST /teacher/redeem-code` | teacher, parent | `{code}` as typed | `200` **standing**, now approved. Then ask `GET /me` again. `code_invalid`, `already_approved`, `parents_closed`, `slow_down` |
 | `GET /owner/pending` | owner | | `{pending: [waiting], more, parents_open}`, the longest wait first, 200 at most; `more`: there are others |
-| `POST /owner/pending/{uid}/approve` | owner, fresh | `{class_limit?}`, 1 to 10 (10) | `{account, classes}`. `not_waiting`, `parents_closed` |
+| `POST /owner/pending/{uid}/approve` | owner, fresh | `{class_limit?}`, 1 to 10 (10) | `{account, classes}`. `not_waiting`, `parents_closed`, `account_paused` |
 | `POST /owner/pending/{uid}/deny` | owner, fresh | `{}` | `{account, classes}`. `not_waiting` |
 | `POST /owner/users/find` | owner | Any of `{q, class, domain, role, approval, status, after}`; `{}` = everybody | `{accounts: [account], next}`, newest first, 50 at a time. Send `next` as `after` for more; null = the end |
 | `GET /owner/users/{uid}` | owner | | `{account, classes: [{id, name, status, staff_role}]}`: classes this adult owns or helps in |
@@ -71,7 +70,7 @@ these calls can change, pause, sign out or make an owner (`is_owner`).
 | `GET /owner/teacher-codes/{code}` | owner | `{code}` is the `id`, not the code itself | `{teacher_code, used_by: [{id, display_name, email, approval, at}]}` |
 | `POST /owner/teacher-codes/{code}/revoke` | owner, fresh | `{}` | `{teacher_code}`. No new uses; whoever used it stays approved (`PATCH` each one with `approval: "revoked"` to change that). Twice is fine |
 | `GET /owner/preassignments` | owner | | `{preassignments: [preset]}`, those still in force |
-| `POST /owner/preassignments` | owner, fresh | `{email, role, approval?}` | `201 {preassignment: preset}`. `account_exists`, `parents_closed` |
+| `POST /owner/preassignments` | owner, fresh | `{email, role, approval?}` | `201 {preassignment: preset}`. `account_exists` |
 | `DELETE /owner/preassignments/{preset}` | owner, fresh | `{}` | `204` |
 | `GET /owner/domain-rules` | owner | | `{rules: [rule]}` |
 | `POST /owner/domain-rules` | owner, fresh | `{domain, outcome, local_pattern?, priority?, note?}` | `201 {rule}`. `rule_exists` |
@@ -84,23 +83,34 @@ these calls can change, pause, sign out or make an owner (`is_owner`).
 | `code_invalid` | 404 | "That code did not work. Check it, or wait for approval." **The same reply, letter for letter, for every reason:** wrong, used up, expired, revoked, somebody else's, for the other kind of adult, used before by this person, or the account was denied. The audit log has the reason |
 | `already_approved` | 409 | No code is needed. Nothing was used up |
 | `parents_closed` | 409 | Parents cannot be approved yet (below). Said before the code is looked at |
+| `account_paused` | 409 | A paused account cannot be approved. Lift the pause first, or send `status: "active"` in the same `PATCH` |
 | `not_waiting` | 409 | A code or another tab was first. Load the list again |
 | `is_owner` | 403 | The owner's own account or address |
 | `has_classes` | 409 | Teacher to student: the teacher still owns classes, archived ones too. Hand them over or delete them first |
 | `in_class` | 409 | Student to adult: the child is in a class, or waits to be let into one. The teacher removes them first |
 | `picture_account` | 409 | A picture-password account can only be a student |
-| `account_exists` | 409 | Somebody signed in with this address already. For an adult `error.fields.account` is the id; for a student it is not said |
+| `account_exists` | 409 | Somebody signed in with this address already. `error.fields.account` is the id. Adults only: for a student's address the reply is an ordinary `201`, so nobody learns that the student exists |
 | `rule_exists` | 409 | The same domain and pattern: remove the old rule first |
+
+### The 10 minutes
+They start with the owner's sign-in and are **fixed: working does not extend them** (the session itself lives on, so looking still works). `session.elevated_until` of `GET /me` is the
+end, null when it has passed. After it every "fresh" call changes nothing and answers `403`:
+```
+{"error":{"code":"sign_in_again","message":"Please sign in again to do that."}}
+```
+The page then keeps the call it wanted to make (address and body), says "Sign in once more to go on", and does steps 3 and 5 of "Signing in". That reply brings a **new `csrf`** and
+new 10 minutes; the page sends the kept call again with it, without asking the owner to press the button twice. So approving a row of teachers takes one sign-in, or one
+more in the middle. It helps to ask before the first change when less than a minute is left.
 
 ### The waiting adult
 **standing**: `{role, approval, may_create_classes, class_limit, message, note, can_enter_code, asked_at, removed_after, approved_at}`.
 - `message`: the owner's exact words while waiting, "Enter teacher code or await approval to unlock class code generation."; another sentence
   after a "no"; null when approved.
 - `can_enter_code`: show the code box. False for a parent while parents are held; `note` is then a sentence to show under `message`, otherwise null.
-- `asked_at`: since when they wait. `removed_after`: from then on the nightly job may remove the account. Both null unless waiting.
+- `asked_at`: when they signed up. `removed_after`: from then on the nightly job may remove the account; null when it never will (see "For the nightly job"). Both null unless waiting.
 - `class_limit` is 0 until approved. After a good code: "You can now create up to {class_limit} classes".
-- The box takes any case, spaces and dashes, with or without the `T`. On `slow_down` (5 wrong tries an hour or 20 a day for one account, 50 an
-  hour for one network) `retry_after` is the wait; right codes do not count.
+- The box takes any case, spaces and dashes, with or without the `T`. On `slow_down` `retry_after` is the wait: 5 wrong tries an hour or 20 a day for one
+  account, 300 wrong ones an hour for one network, which is sixty people of one school using up all of theirs. A right code never counts.
 
 ### Waiting list and accounts
 **waiting**: `{id, role, display_name, email, domain, workspace, approved_from_domain, asked_at, removed_after, can_approve}`. `workspace` is the school's
@@ -120,14 +130,14 @@ class: {id, name} or null, classes_owned, class_limit, created_at, last_login_at
 
 **Changing an account.** One call may hold several fields. Fields that are the same already change nothing.
 - `role`: `student`, `teacher`, `parent`. To student: the address and the approval are deleted and helping in others' classes ends. From student: the
-  account waits, unless `approval` is sent too. A new role or status ends every session of the account.
-- `approval`: `pending`, `approved`, `revoked`; adults only. Also the **Undo** of approve and deny: send `pending`.
+  account waits, unless `approval` is sent too, and the nightly job never removes it. A new role or status ends every session of the account.
+- `approval`: `pending`, `approved` (not while paused), `revoked`; adults only. Also the **Undo** of approve and deny: send `pending`.
 - `status`: `suspended` signs the person out everywhere and keeps them out; a paused teacher's class codes let nobody in. `active` lifts it.
 - `class_limit`: 1 to 10; adults only.
 - "It's a student" beside Deny is `{role: "student"}`.
 
-**Parents are held** by the flag `parent_approval`, off until the parent-consent wording is checked (PLAT-80). Until then nobody can approve one, by code, by click or by
-preset. They may sign up and wait. It is switched with `php server/bin/flags.php parent_approval on`, not from a screen.
+**Parents are held** by the flag `parent_approval`, off until the parent-consent wording is checked (PLAT-80). Until then nobody can approve one, by code or by click, and a
+preset never does. They may sign up and wait. It is switched with `php server/bin/flags.php parent_approval on`, not from a screen.
 
 ### Teacher codes
 To make one, all optional: `{label, grants, class_limit, max_uses, expires_in_days, bound_email, bound_domain}`.
@@ -143,17 +153,18 @@ created_at, expires_at, revoked_at}`. `ends_with` is the last four signs. `code`
 choose Teacher, and enter the code. It works until {expires_at}."
 
 ### Roles set beforehand, and school rules
-**preset**: `{id, hint, role, approval, created_at, expires_at}`. `role` student, teacher, parent; `approval` `approved` (the default for adults), `pending`, or `none` for students. Used at
+**preset**: `{id, hint, role, approval, created_at, expires_at}`. `role` student, teacher, parent; `approval` `approved` (the default for teachers), `pending` (always for parents: `approved` is `invalid`), or `none` for students. Used at
 the first sign-in, for Workspace and Gmail addresses only, or gone after 90 days. The same address again replaces it. `hint` is `da…@school.example`, for a student `@school.example`.
 
 **rule**: `{id, domain, outcome, local_pattern, priority, note, created_at}`. `outcome` `student`, `staff` (asked "teacher or parent?", no "No"), `blocked`. `local_pattern`: a regular expression
-for the part before the `@`, such as `\d+` for addresses that are numbers. `priority` -100 to 100 (0): the highest is tried first, then the one with a pattern.
+for the part before the `@`, such as `\d+` for addresses that are numbers; without `@`. `priority` -100 to 100 (0): the highest is tried first, then the one with a pattern.
 A `student` rule is what lets the pilot school's children in while `student_signup` is `pilot`; it is refused for gmail.com.
 
 ### For the nightly job
-`php server/bin/clean_waiting.php` (or `Owner\WaitingCleanup::run($db, time())`) removes adults nobody approved within 30 days, and denied ones 30 days after the "no", with
-their stored address; also presets that ran out. The 30 days start again when the owner changes the account. Never removed: anybody approved now or before,
-adults with a class or helping in one, paused accounts. It exits 1 when something went wrong or time ran out; run it again.
+`php server/bin/clean_waiting.php` (or `Owner\WaitingCleanup::run($db, time())`) removes, with the stored address, adults who signed up 30 days ago or more and were never approved: still
+waiting, or denied. What the owner does meanwhile does not restart the 30 days. It also removes presets that ran out. **Skipped and counted** in its output, whatever their age: anybody
+approved now or ever (also when set back to waiting or denied since), anybody whose role the owner set (so every former student), paused accounts, and anybody with a class, a part in
+one as helper or student, a wallet, coins or answers. The address of a skipped account stays until the owner decides. It exits 1 when something went wrong or time ran out; run it again.
 <!-- P-16: end -->
 
 ## Signing in

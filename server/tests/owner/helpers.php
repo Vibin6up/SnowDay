@@ -11,7 +11,7 @@ final class Office
     public readonly PretendGoogle $google;
     /** @var list<string> several web servers, because PHP's own answers one request at a time */
     public array $sites = [];
-    private readonly string $folder;
+    public readonly string $folder;
     /** @var array<string,int> table => the highest id from before */
     private array $last = [];
     private array $kept;
@@ -157,9 +157,10 @@ final class Office
 
     /**
      * Sends all at the same moment, spread over the web servers. @param list<array{Browser, string, string, array}> $calls
+     * $later is done one second after they were sent.
      * @return list<array{status:int, text:string, json:mixed}>
      */
-    public function together(array $calls): array
+    public function together(array $calls, ?callable $later = null): array
     {
         $multi = curl_multi_init();
         $all = [];
@@ -171,10 +172,15 @@ final class Office
             curl_multi_add_handle($multi, $c);
             $all[] = $c;
         }
+        $sent = microtime(true);
         do {
             curl_multi_exec($multi, $running);
             curl_multi_select($multi, 0.1);
-        } while ($running);
+            if ($later !== null && microtime(true) > $sent + 1) {
+                $later();
+                $later = null;
+            }
+        } while ($running || $later !== null);
         return array_map(function ($c): array {
             $text = (string) curl_multi_getcontent($c);
             return ['status' => curl_getinfo($c, CURLINFO_RESPONSE_CODE), 'text' => $text, 'json' => json_decode($text, true)];

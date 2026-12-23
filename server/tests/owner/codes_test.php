@@ -4,7 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/helpers.php';
 
 use SnowDay\Auth\Me;
-use SnowDay\Core\Router;
+use SnowDay\Core\{PrivateConfig, Router};
 use SnowDay\Owner\TeacherCodes;
 
 $o = new Office(4);
@@ -30,13 +30,35 @@ $c = $make(['label' => 'Pine School staff', 'max_uses' => 3, 'expires_in_days' =
 ok(preg_match('/^T-[' . TeacherCodes::SIGNS . ']{4}-[' . TeacherCodes::SIGNS . ']{4}$/D', $c['code']) === 1, 'looks like T-XXXX-XXXX');
 $plain = str_replace('-', '', substr($c['code'], 2));
 $row = $o->row('SELECT * FROM teacher_codes WHERE id = ?', [$c['teacher_code']['id']]);
-ok(strlen($row['code_hash']) === 32 && $row['code_hash'] !== hash('sha256', $plain, true) && !str_contains(serialize($row), $plain), 'the table has a keyed hash only');
+$config = PrivateConfig::load(dirname(__DIR__, 2), '');
+$otherKey = "$o->folder/other-key.php";
+file_put_contents($otherKey, '<?php return ' . var_export(['email_pepper' => str_repeat('k', 40)] + require $o->config, true) . ';');
+putenv("SNOWDAY_CONFIG=$otherKey");
+$other = PrivateConfig::load(dirname(__DIR__, 2), '');
+putenv("SNOWDAY_CONFIG=$o->config");
+$unkeyed = [];
+foreach (['', 'teacher code|', 'T', 'T-'] as $front) {
+    foreach ([$plain, substr($c['code'], 2)] as $text) {
+        array_push($unkeyed, hash('sha256', $front . $text, true), hash_hmac('sha256', $front . $text, '', true));
+    }
+}
+ok(strlen($row['code_hash']) === 32 && !str_contains(serialize($row), $plain) && !in_array($row['code_hash'], $unkeyed, true), 'the table has a hash, and not one that a copy of the table is enough to try out');
+same([true, false], [$row['code_hash'] === TeacherCodes::hash($plain, $config), $row['code_hash'] === TeacherCodes::hash($plain, $other)], 'another key gives another hash');
+same([31, 31, ''], [strlen(TeacherCodes::SIGNS), count(array_unique(str_split(TeacherCodes::SIGNS))), implode('', array_intersect(str_split(TeacherCodes::SIGNS), str_split('01ILO')))], '31 signs, none of them easy to mix up');
 same([substr($plain, 4), 'open', 0, 3, 'teacher', 4, null], array_map(fn ($k) => $c['teacher_code'][$k], ['ends_with', 'state', 'uses', 'max_uses', 'grants', 'class_limit', 'bound']), 'the row for the list');
 ok(!str_contains($owner->call('GET', '/owner/teacher-codes')['text'], substr($plain, 0, 4) . '-') && !str_contains($owner->last['text'], $plain), 'the list never shows it again');
 same($c['teacher_code'], $owner->last['json']['teacher_codes'][0], 'but has the row');
+$drawn = [];
+for ($i = 0; $i < 60; $i++) {
+    $drawn[] = str_replace('-', '', substr($make()['code'], 2));
+}
+ok(count(array_unique($drawn)) === 60 && array_unique(array_map(strlen(...), $drawn)) === [8], '60 codes: eight signs each, no two alike');
+// 480 draws from 31 signs: missing more than three of them happens less than once in a million runs.
+ok(count(array_unique(str_split(implode('', $drawn)))) >= 28, 'drawn from the whole alphabet: 31^8, about 8.5 * 10^11 codes');
 $r = $owner->call('POST', '/owner/teacher-codes', ['label' => 'for dana@school.example', 'max_uses' => 501, 'class_limit' => 11, 'expires_in_days' => 91, 'grants' => 'owner', 'uses' => 0]);
 same([422, ['uses', 'label', 'grants', 'class_limit', 'max_uses', 'expires_in_days']], [$r['status'], array_keys($r['json']['error']['fields'])], 'bad fields, an address in the note, and a field nobody knows');
 same(422, $owner->call('POST', '/owner/teacher-codes', ['bound_email' => 'a@b.example', 'bound_domain' => 'b.example'])['status'], 'tied to one thing only');
+same([422, ['max_uses']], [($r = $owner->call('POST', '/owner/teacher-codes', ['bound_email' => 'a@b.example', 'max_uses' => 2]))['status'], array_keys($r['json']['error']['fields'])], 'an address has one use');
 same(409, $owner->call('POST', '/owner/teacher-codes', ['grants' => 'parent'])['status'], 'none for parents while they are held');
 
 echo "- from waiting to a class\n";
@@ -127,11 +149,26 @@ for ($i = 0; $i < 6; $i++) {
 }
 same([404, 404, 404, 404, 404, 429], $codes, 'five an hour for one account');
 same([429, true], [$redeem($g, $many['code'])['status'], $g->last['json']['error']['retry_after'] > 0], 'then a right one waits too');
-$o->run("UPDATE rate_limits SET hits = 50 WHERE bucket LIKE 'teacher_code_ip:%'");
-same(429, $redeem($o->person('neighbor'), $many['code'])['status'], 'fifty an hour for one network');
+$o->run("UPDATE rate_limits SET hits = 299 WHERE bucket LIKE 'teacher_code_ip:%'");
+$tries = fn (string $name): int => (int) $o->row('SELECT COALESCE(SUM(hits), 0) AS n FROM rate_limits WHERE bucket LIKE ?', ["teacher_code:%:u{$o->user($name)['id']}"])['n'];
+same(200, $redeem($o->person('neighbor1'), $many['code'])['status'], 'one network: the 300th in an hour is answered');
+same(404, $redeem($o->person('neighbor2'), 'T-AAAA-AAAA')['status'], 'and as the right one did not count, so is the next');
+same([429, 0], [$redeem($o->person('neighbor3'), $many['code'])['status'], $tries('neighbor3')], 'then the network waits, and that costs the account no try');
+$o->forgive();
+foreach (range(1, 10) as $i) {
+    $b = $o->person("clumsy$i");
+    foreach (range(1, 5) as $j) {
+        $redeem($b, 'T-AAAA-AAAA');
+    }
+}
+same(200, $redeem($o->person('calm'), $many['code'])['status'], 'ten people with five wrong tries each do not stop a teacher beside them');
+same([0, 50], [$tries('calm'), (int) $o->row("SELECT SUM(hits) AS n FROM rate_limits WHERE bucket LIKE 'teacher_code_ip:%'")['n']], 'whose right code is counted nowhere');
 $o->forgive();
 $rush = $o->together(array_fill(0, 24, [$g, 'POST', '/teacher/redeem-code', ['code' => 'T-AAAA-AAAA']]));
-same(['404' => 5, '429' => 19], (function ($n) { ksort($n); return $n; })(array_count_values(array_column($rush, 'status'))), '24 at the same moment: five are answered');
+// The limiter adds first and reads after, so tries that cross each other may count one another: fewer than five, never more.
+$n = array_count_values(array_column($rush, 'status'));
+$answered = $n[404] ?? 0;
+ok($answered >= 1 && $answered <= 5 && ($n[429] ?? 0) === 24 - $answered, '24 at the same moment: at most five are answered, the rest wait', $n);
 $o->forgive();
 for ($i = 0; $i < 7; $i++) {
     same(200, $redeem($o->person("ok$i"), $many['code'])['status'], 'a right one, person ' . $i + 1);
@@ -155,6 +192,9 @@ $same = $make(['max_uses' => 5]);
 $w = $o->person('twice');
 $got = array_column($o->together([[$w, 'POST', '/teacher/redeem-code', ['code' => $same['code']]], [$w, 'POST', '/teacher/redeem-code', ['code' => $same['code']]]]), 'status');
 same([true, 1], [in_array(200, $got, true), (int) $o->row('SELECT uses FROM teacher_codes WHERE id = ?', [$same['teacher_code']['id']])['uses']], 'one person pressing twice uses it once');
+sort($got);
+same([[200, 409], 0], [$got, $tries('twice')], 'the second press hears "approved already", and neither is a wrong try');
+same(401, $redeem((function () use ($o): Browser { $b = $o->person('pausing'); $o->run("UPDATE users SET status = 'suspended' WHERE google_sub = 'seed-ow-pausing'"); return $b; })(), $many['code'])['status'], 'a paused adult has no session to enter one with');
 
 echo "- what is written down\n";
 $seen = $o->logText() . $o->auditText();
