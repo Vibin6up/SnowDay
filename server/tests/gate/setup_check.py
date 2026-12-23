@@ -154,7 +154,7 @@ try:
     counts = lambda: [sql("SELECT GROUP_CONCAT(k, v ORDER BY k) FROM app_kv WHERE k NOT LIKE 'cron.%' AND k NOT LIKE 'nightly.%'; SELECT COUNT(*) FROM users;", s.db) for s in (P, R)]
     was, own = counts(), open(f"{R.app}/snowday-private/config.php").read()
     R.config("dbname=setup_real", "dbname=setup_practice"); R.config("'setup_real'", "'setup_practice'", 0)
-    theirs = re.search(r"'password' => '(\w+)'", open(f"{P.app}/snowday-private/config.php").read())[1]
+    theirs = re.search(r"'password' => .(\w+)", open(f"{P.app}/snowday-private/config.php").read())[1]
     with open(f"{R.app}/snowday-private/config.php") as fh: mixed = re.sub(r"(password' => ')\w+", rf"\g<1>{theirs}", fh.read())
     with open(f"{R.app}/snowday-private/config.php", "w") as fh: fh.write(mixed)
     for line in ("sh switch.sh check", "sh switch.sh migrate", f"php ~/domains/game.example/snowday-run.php {REAL} migrate", f"php ~/domains/game.example/snowday-run.php {REAL} class_kinds", f"php ~/domains/game.example/snowday-run.php {REAL} guards",

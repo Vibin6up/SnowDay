@@ -26,8 +26,8 @@ hPanel → Advanced → Cron Jobs. Choose the kind **PHP**. The form has `/usr/b
 | `practice-app/bin/nightly.php` | 15 | 8 | every |
 | `practice-app/bin/backup.php` | 45 | 8 | every |
 
-The first two are the real site, the last two the practice site: without them its health turns red after a day. 7:15 is 2:15 or 3:15 at night in Indiana when the host's clock is UTC; `date` in the SSH window shows its clock. Both write what they did to `~/snowday-private/logs/`.
-If the second one says that PHP may not start other programs, use the kind **Custom** for it, and let this line print what to type there:
+The first two are the real site, the last two the practice site: without them its health turns red after a day. 7:15 is 2:15 or 3:15 at night in Indiana when the host's clock is UTC; `date` in the SSH window shows its clock. All write what they did to the `logs/` of their site: `~/snowday-private/logs/`, `~/practice-private/logs/`.
+If a backup job says that PHP may not start other programs, use the kind **Custom** for it, and let this line print what to type there:
 ```
 echo "/bin/bash $(cd ~/snowday-app/bin && pwd)/backup.sh"
 ```

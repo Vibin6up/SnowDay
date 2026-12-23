@@ -24,8 +24,14 @@ function sd_config_is_exposed(string $config, string $server): bool
 /** Is this server folder a release, and which kind? null in a checkout. @return array{release:string, practice:bool}|null */
 function sd_release(string $server): ?array
 {
-    $r = json_decode((string) @file_get_contents("$server/release.json"), true);
-    return is_array($r) && isset($r['release'], $r['practice']) ? ['release' => (string) $r['release'], 'practice' => (bool) $r['practice']] : null;
+    if (!is_file("$server/release.json")) {
+        return null;
+    }
+    $r = json_decode((string) file_get_contents("$server/release.json"), true);
+    if (!is_array($r) || !isset($r['release'], $r['practice'])) {
+        throw new RuntimeException("$server/release.json cannot be read, so nobody can say whose release this is. Install it again.");
+    }
+    return ['release' => (string) $r['release'], 'practice' => (bool) $r['practice']];
 }
 
 /** Why this release may not work with a config of this kind, or null. */
