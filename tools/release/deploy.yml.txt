@@ -4,6 +4,7 @@
 #   version tag    -> the real site, after the owner presses "Approve" (environment "production" needs a required reviewer)
 # Each of the two environments (practice, production) needs these secrets, typed by the owner, never written in a file:
 #   DEPLOY_HOST DEPLOY_PORT DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS SITE_URL    practice also: SITE_LOGIN SITE_PASSWORD
+#   production also: LEGAL_VALUES (the whole text of the private legal-values.json, docs/RELEASE.md part 2A)
 name: deploy
 on:
   push:
@@ -33,9 +34,11 @@ jobs:
         run: git merge-base --is-ancestor HEAD origin/main
       - name: Build
         env:
-          PRACTICE: ${{ github.ref_type == 'tag' && ' ' || '--practice' }}
+          PRACTICE: ${{ github.ref_type == 'tag' && ' ' || '--practice --legal-draft' }}
+          LEGAL_VALUES: ${{ secrets.LEGAL_VALUES }}
         run: |
           python3 tools/test_release.py
+          if [ -n "$LEGAL_VALUES" ]; then (umask 077; mkdir -p ~/snowday-private; printf '%s' "$LEGAL_VALUES" > ~/snowday-private/legal-values.json); fi
           # shellcheck disable=SC2086 # empty means: no option
           python3 tools/release/release.py $PRACTICE
           echo "NAME=$(ls dist/release)" >> "$GITHUB_ENV"

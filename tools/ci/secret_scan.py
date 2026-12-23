@@ -50,7 +50,7 @@ SETTINGS = (".yml", ".yaml", ".env", ".ini", ".cfg", ".conf", ".toml", ".propert
 CONFIG_FILES = SETTINGS + (".sh", ".php", ".htaccess")
 IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w]|\.\d)")
 VERSION_WORDS = re.compile(r"(?i)version|chrome/|firefox/|mozilla|user-?agent")
-BAD_NAMES = re.compile(r"(?i)^(?:\.env(?:\..*)?|config\.php|id_(?:rsa|dsa|ecdsa|ed25519)|.*\.(?:pem|key|p12|pfx|sql|sql\.gz))$")
+BAD_NAMES = re.compile(r"(?i)^(?:\.env(?:\..*)?|config\.php|.*legal-values.*|values\.json|id_(?:rsa|dsa|ecdsa|ed25519)|.*\.(?:pem|key|p12|pfx|sql|sql\.gz))$")
 
 def key_kind(key):
     """"password" for a name that holds a password, "secret" for another secret, else None. "compass" is neither."""
@@ -124,6 +124,14 @@ def scan_text(path, text):
             found.append((n, "value given to a secret", redact(v)))
     return found
 
+# The owner's answers for the privacy pages (tools/release/legal_fill.py) belong outside the project. Should the file land here
+# by mistake, git must not even offer to add it.
+PRIVATE_NAMES = ["legal-values.json", "legal/legal-values.json", "legal/legal-values.json.new", "legal/values.json"]
+
+def not_ignored():
+    r = subprocess.run(["git", "-C", ROOT, "check-ignore", "--no-index", *PRIVATE_NAMES], capture_output=True, text=True)
+    return [(".gitignore", 0, "a private file name that git does not ignore", n) for n in PRIVATE_NAMES if n not in r.stdout.split("\n")]
+
 def scan_file(path):
     name = os.path.basename(path)
     found = [(0, "file that must never be committed", name)] if BAD_NAMES.match(name) and not is_allowed_name(path) else []
@@ -195,7 +203,7 @@ def selftest():
 def main(args):
     if args == ["--selftest"]: return selftest()
     paths = [os.path.relpath(os.path.abspath(a), ROOT) for a in args] if args else project_files()
-    hits = [(p, *f) for p in paths for f in scan_file(p)]
+    hits = not_ignored() + [(p, *f) for p in paths for f in scan_file(p)]
     for path, line, rule, value in hits:
         print(f"{path}:{line}: {rule}: {value}")
     print(f"secret scan: {len(hits)} finding(s) in {len(paths)} files")

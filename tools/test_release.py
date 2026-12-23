@@ -32,6 +32,51 @@ def build_of(site):
     s, h, b = get(site, "/", gz=False); m = re.search(rb'snowday-build" content="([^"]+)"', b)
     return m[1].decode() if s == 200 and m else f"answer {s}"
 
+def owner_values(repo):
+    """What an owner might type: nothing from the example, and one answer that tries to be code."""
+    v = json.load(open(os.path.join(repo, "legal/values.example.json"), encoding="utf-8"))
+    v["blanks"] = {k: f"test answer {i}" for i, k in enumerate(v["blanks"])}
+    v["blanks"].update(operator_name="Owner <b>&\"' \\1 <script>alert(1)</script>", privacy_email="privacy@snowday.test", licence_words="-")
+    for part in ("approved_pages", "approved_words"): v[part] = {k: "2026-12-30" for k in v[part]}
+    return v
+
+def legal_pages(repo, tmp):
+    """The blanks of the privacy pages, on their own (tools/release/legal_fill.py)."""
+    import legal_fill as lf
+    legal = os.path.join(repo, "legal"); example = lf.load(lf.EXAMPLE)
+    ok(lf.sheet(example=True) == example, "legal/values.example.json has every blank and approval (else: legal_fill.py example)")
+    blanks, pages, words = lf.needed(legal)
+    ok(set(blanks) == {b[0] for b in lf.BLANKS}, "every name is used on a page", {b[0] for b in lf.BLANKS} ^ set(blanks))
+    guide = open(os.path.join(repo, "docs/RELEASE.md"), encoding="utf-8").read()
+    ok(all(f"| `{k}` |" in guide for k in blanks), "docs/RELEASE.md explains every blank", [k for k in blanks if f"| `{k}` |" not in guide])
+    left = [m for p in pages for m in lf.fill(p, lf.read_page(legal, p), example, example_ok=True)[1]]
+    ok(not left, "the example fills every page", left)
+    ok(any("made-up" in m for m in lf.fill("privacy.html", lf.read_page(legal, "privacy.html"), example)[1]), "but its made-up answers are refused for a real page")
+    mine = owner_values(repo); page = lf.read_page(legal, "privacy.html")
+    done, left = lf.fill("privacy.html", page, mine)
+    ok(not left and "<script" not in done and "&lt;script&gt;alert(1)&lt;/script&gt;" in done and "\\1 " in done, "an answer cannot bring code onto a page", left)
+    plain = lambda s: " ".join(re.sub(r"<[^>]+>", " ", s).split())
+    kept = [t for t in (plain(x) for l in lf.BOX.sub("", page).replace(" (draft)", "").split("\n") for x in lf.MARK.split(l)[::3]) if t]
+    ok(all(t in plain(done) for t in kept), "every other word of the page is unchanged", [t for t in kept if t not in plain(done)][:3])
+    _, left = lf.fill("privacy.html", page.replace("for looking at the teacher page", "for running the teacher page"), mine)
+    ok(len(left) == 1 and "not approved" in left[0], "words changed after the approval need a new one", left)
+    try: ok(any("no name yet" in m for m in lf.fill("privacy.html", page.replace("[OPERATOR PHONE]", "[SHOE SIZE]"), mine)[1]), "a blank nobody named stops a release")
+    except ValueError as e: ok(False, "a blank nobody named stops a release", e)
+    copy = os.path.join(tmp, "final"); shutil.copytree(legal, copy)
+    ok(not lf.fill_site(copy, write(os.path.join(tmp, "v.json"), mine)), "the pages of the site are filled")
+    code, out = run(sys.executable, os.path.join(copy, "check_legal.py"), "--final"); ok(code == 0, "check_legal.py --final accepts them", out)
+    code, out = run(sys.executable, os.path.join(legal, "check_legal.py")); ok(code == 0, "and the pages in the project are untouched drafts", out)
+    # the owner's own steps: make the file, keep what is typed, ask what is missing
+    tool = [sys.executable, os.path.join(repo, "tools/release/legal_fill.py")]; f = os.path.join(tmp, "desk", "legal-values.json")
+    code, out = run(*tool, "start", f); code2, out2 = run(*tool, "check", f); ok(code == 0 and code2 == 1 and "privacy_email is not filled in" in out2, "start makes the file, check lists what is missing", out + out2)
+    v = json.load(open(f, encoding="utf-8")); v["blanks"]["state"] = "typed"; del v["blanks"]["operator_name"]; write(f, v); run(*tool, "start", f); v = json.load(open(f, encoding="utf-8"))
+    ok(v["blanks"]["state"] == "typed" and v["blanks"]["operator_name"] == "" and os.stat(f).st_mode & 0o77 == 0, "start again keeps what is typed and adds what is new; only the owner can read the file")
+    write(f, mine); code, out = run(*tool, "check", f); ok(code == 0 and "Owner" not in out, "check is content, and prints no answers", out)
+
+def write(path, data):
+    with open(path, "w", encoding="utf-8") as fh: json.dump(data, fh)
+    return path
+
 def main(tmp):
     # ---------- a copy of the project with two tagged versions. The files as they are now, committed or not. ----------
     repo = os.path.join(tmp, "repo"); os.makedirs(repo)
@@ -45,14 +90,29 @@ def main(tmp):
         return out
     with open(os.path.join(repo, "server/brand_new.json"), "w") as fh: fh.write("{}\n")   # nobody told the release tools about it
     git("init", "-q"); git("add", "-A", "-f"); git("commit", "-qm", "one")
-    maker = [sys.executable, os.path.join(repo, "tools/release/release.py")]
+    legal_pages(repo, tmp)
+    script = [sys.executable, os.path.join(repo, "tools/release/release.py")]
+    values = os.path.join(tmp, "owner", "legal-values.json"); os.makedirs(os.path.dirname(values))
+    with open(values, "w", encoding="utf-8") as fh: json.dump(owner_values(repo), fh)
+    maker = [*script, "--legal-values", values]
     code, out = run(*maker); ok(code != 0 and "no version tag" in out, "no release from a commit without a tag", out)
     git("tag", A)
     with open(os.path.join(repo, "js/stray.js"), "w") as fh: fh.write("//\n")
     code, out = run(*maker); ok(code != 0 and "not committed" in out, "no release while a file is not committed", out)
     os.remove(os.path.join(repo, "js/stray.js"))
     with open(os.path.join(repo, "js/stray.log"), "w") as fh: fh.write("ignored by git\n")
+    nobody = {"HOME": os.path.join(tmp, "nobody")}   # never this PC's own private file
+    code, out = run(*script, env=nobody); ok(code != 0 and "part 2A" in out, "no release without the owner's private file", out)
+    code, out = run(*script, "--legal-draft", env=nobody); ok(code != 0 and "practice only" in out, "no draft pages on the real site", out)
+    code, out = run(*script, "--practice", env=nobody); ok(code != 0 and "--legal-draft" in out, "practice says how to go on without the file", out)
+    code, out = run(*script, "--legal-values", os.path.join(repo, "legal/values.example.json")); ok(code != 0 and "inside a project" in out, "no private file from inside a project folder", out)
+    gap = owner_values(repo); gap["blanks"]["operator_phone"] = ""; first = next(iter(gap["approved_words"])); gap["approved_words"][first] = ""
+    with open(values + ".gap", "w", encoding="utf-8") as fh: json.dump(gap, fh)
+    code, out = run(*script, "--legal-values", values + ".gap")
+    ok(code != 0 and 'under "Who runs Snow Day": operator_phone is not filled in' in out and first in out and "Owner <b>" not in out and not os.path.exists(os.path.join(repo, "dist/release", A)),
+       "a missing answer and an unapproved paragraph stop the release, with page, heading and name", out)
     code, out = run(*maker); ok(code == 0, f"release {A} is made from its clean tag", out)
+    ok("To print for the school: it-sheet.html, school-letter-optional.html" in out and "<mark" not in open(os.path.join(repo, "dist/paper", A, "it-sheet.html")).read(), "the filled sheets for the school lie apart, for printing", out)
     rel = lambda n: os.path.join(repo, "dist/release", n)
     sums = open(os.path.join(rel(A), "SHA256SUMS")).read(); run(*maker)
     ok(open(os.path.join(rel(A), "SHA256SUMS")).read() == sums, "making it again gives exactly the same files")
@@ -65,7 +125,7 @@ def main(tmp):
     git("commit", "-qam", "three")
     code, out = run(*maker, "--practice"); ok(code != 0 and "words.json" in out, "no release while server/words.json is out of date", out)
     git("reset", "-q", "--hard", "HEAD~1")
-    code, out = run(*maker, "--practice", "--packed-models"); ok(code == 0 and "release p-" in out, "a practice release needs no tag", out)
+    code, out = run(*script, "--practice", "--packed-models", "--legal-draft", env=nobody); ok(code == 0 and "release p-" in out, "a practice release needs no tag", out)
     P = re.search(r"release (p-\w+)", out)[1]
 
     # ---------- the make-believe host ----------
@@ -110,7 +170,8 @@ def main(tmp):
         s, h, b = get(site, "/assets/models/hero_cottage.glb"); ok(h.get("content-encoding") == ["gzip"] and gzip.decompress(b)[:4] == b"glTF" and len(b) < 200000, "model: compressed", h)
         s, h, _ = get(site, "/teach/js/main.js"); ok(h["cache-control"] == ["no-cache"] and len(h["content-security-policy"]) == 1 and "content-security-policy-report-only" not in h, "teach: its own headers win", h)
         s, h, _ = get(site, "/teach/owner/"); ok(s == 200 and h["cache-control"] == ["no-cache"], "the owner page opens", s)
-        s, h, _ = get(site, "/legal/privacy.html"); ok(s == 200 and "x-frame-options" in h, "the privacy page opens with safe headers", s)
+        s, h, b = get(site, "/legal/privacy.html", gz=False); ok(b"<mark" not in b and b"DRAFT" not in b and b"Owner &lt;b&gt;" in b, "with the owner's answers on it, and nothing yellow")
+        ok(s == 200 and "x-frame-options" in h, "the privacy page opens with safe headers", s)
         s, h, b = get(site, "/api/v1/health"); ok(set(h["cache-control"]) == {"no-store"} and set(h["content-security-policy"]) == {"default-src 'none'; frame-ancestors 'none'"} and b[:1] == b"{", "server replies keep their own headers", (s, h, b[:200]))
         ok("x-test-server" not in h, "the first release runs its own server code")
         for path, want in (("/releases/", 403), (f"/releases/{A}/api/v1/health", 404), (f"/%72eleases/{A}/api/v1/health", 404), ("/.git/config", 403), ("/.htaccess", 403), ("/js/", 403), ("/js/nothing.js", 404)):
@@ -159,6 +220,7 @@ def main(tmp):
         # ---------- models the host will not compress; tidying ----------
         upload(P); code, out = switch(P, "install"); code2, out2 = switch(P, "live"); ok(code == code2 == 0 and build_of(site) == P, "the practice release goes live", out + out2)
         code, out = check(site, P); ok(code == 0 and "note" not in out, "check_site passes with ready-made compressed models", out)
+        s, h, b = get(site, "/legal/privacy.html", gz=False); ok(b"DRAFT: not yet approved." in b and b"<mark>[OPERATOR NAME]" in b, "the practice site shows the draft banner")
         s, h, b = get(site, "/assets/models/hero_cottage.glb", gz=False); ok(b[:4] == b"glTF" and "content-encoding" not in h, "a browser that takes no gzip gets the plain model", h)
         code, out = switch(P, "tidy"); left = sorted(os.listdir(os.path.join(web, "releases"))); ok(code == 0 and left == sorted([B, P]), "tidy keeps the live and the previous release", (out, left))
         ok(open(private).read() == before, "the private config was not touched")
@@ -177,9 +239,9 @@ def main(tmp):
     with apache_sim.Site(os.path.join(repo, "dist/snowday"), home, ["mod_rewrite"]) as site:
         s, h, _ = get(site, "/"); s2, _, _ = get(site, "/js/main.js"); ok(code == 0 and s == s2 == 200, "the emergency copy (dist/snowday-web.zip) opens even without mod_rewrite", (out, s, s2))
 
-    if "--browser" in sys.argv: browser(web, home, switch)
+    if "--browser" in sys.argv: browser(web, home, P)
 
-def browser(web, home, switch):
+def browser(web, home, practice):
     import shot
     listen = "document.addEventListener('securitypolicyviolation',function(e){(window.__csp=window.__csp||[]).push(e.violatedDirective+' '+e.blockedURI)})"
     seed = {"players": [{"id": "t", "name": "Ada", "grade": 3, "subject": "both", "coins": 40, "look": {"type": "girl", "skin": 3, "hair": 1, "hairStyle": "buns", "jacket": 5, "pants": 0, "boots": 2}}], "settings": {"v": 3, "roamLimit": 0}}
@@ -205,6 +267,10 @@ def browser(web, home, switch):
                 s, h, _ = get(site, "/legal/" + f)
                 if s != 200: continue                     # some are handed out on paper and not shipped
                 b.call("POST", "/url", {"url": site.url + "/legal/" + f}); time.sleep(.6); csp = b.ev("window.__csp || []"); ok("content-security-policy" in h and not csp, f"browser: /legal/{f} breaks no rule", csp)
+        with shot.Browser({"w": 1366, "h": 768, "url": site.url + "/legal/privacy.html"}) as b:
+            ok(b.ev("document.querySelectorAll('mark,.draft').length") == 0 and "Owner <b>" in b.ev("document.body.innerText"), "browser: the finished privacy page shows the answers as plain words")
+            b.call("POST", "/url", {"url": site.url + f"/releases/{practice}/legal/privacy.html"})
+            ok("DRAFT: not yet approved." in b.ev("document.querySelector('.draft').innerText"), "browser: the practice copy shows the draft banner")
         with shot.Browser({"w": 1366, "h": 768, "url": site.url + "/teach/?backend=sample"}) as b:
             b.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": listen}); b.call("POST", "/refresh")
             ok(b.wait_for("document.querySelector('#app').innerText.length > 40", 30), "browser: the teacher page draws itself"); time.sleep(1); csp = b.ev("window.__csp || []"); ok(not csp, "browser: and breaks no rule of its own policy", csp)

@@ -33,12 +33,12 @@ If the practice address has the **same** app folder as the real one, stop and as
 
 ## 2. Make the release (on your PC)
 
-1. Make sure all checks are green on GitHub and the pages in `legal/` have no yellow blanks left.
+1. Make sure all checks are green on GitHub. For the real address, the privacy pages must be filled in: part 2A.
 2. In the project folder:
    ```
    git checkout main
    git pull
-   python3 tools/release/release.py --practice       # for the practice address
+   python3 tools/release/release.py --practice --legal-draft       # for the practice address
    ```
    For the real address, give the version a name first (year, month, number):
    ```
@@ -46,7 +46,9 @@ If the practice address has the **same** app folder as the real one, stop and as
    python3 tools/release/release.py
    git push origin v2027.01.1
    ```
-3. It refuses when something is not committed or has no tag. That is on purpose.
+   (`--legal-draft` lets the practice site show unfinished privacy pages, under a banner "DRAFT: not yet approved".
+   Without it, practice needs finished pages too. The real site always does.)
+3. It refuses when something is not committed, has no tag, or when a privacy page is not finished. That is on purpose.
 4. The result is in `dist/release/NAME/`, where NAME is the version. You need three things from it:
 
 | File | What it is |
@@ -54,6 +56,67 @@ If the practice address has the **same** app folder as the real one, stop and as
 | `1-site.zip` | the game, `/teach/`, the policy pages |
 | `2-server.zip` | the server code |
 | `3-htaccess.txt` | the small file that says which release is live |
+
+## 2A. Fill the blanks in the privacy pages
+
+The yellow blanks (your name, the privacy mailbox, dates) and your approvals go into **one private file on your PC, outside
+the project**. The release puts them on the pages it builds. The pages in the project stay yellow: the project is public.
+
+1. Make the file. In the project folder:
+   ```
+   python3 tools/release/legal_fill.py start ~/snowday-private/legal-values.json
+   ```
+2. Open that file in a text editor. Type each answer between the empty quote marks `""`. Behind each page and each
+   paragraph you approve (sheet 7, same order) type the date, like `"2026-12-30"`. Save.
+3. Ask what is still missing, until it says that everything is filled in and approved:
+   ```
+   python3 tools/release/legal_fill.py check ~/snowday-private/legal-values.json
+   ```
+
+Then make the release as in part 2. It finds the file by itself. (Kept somewhere else: add `--legal-values FILE`.) Keep a
+copy beside `config.php` in `snowday-private` on the host. Never mail it, never put it in the project or a chat.
+`legal/values.example.json` shows a filled one with made-up answers.
+
+| Name in the file | What to type |
+|---|---|
+| `date_on_pages` | The date shown on every page, such as January 2, 2027 |
+| `operator_name` | Who runs Snow Day: your name or your company's legal name |
+| `operator_address` | Your mailing address, on one line |
+| `operator_phone` | A phone number families may call |
+| `privacy_email` | The privacy mailbox. Make it first and send it a test email |
+| `parents_agree` | Ends the sentence "How parents are told, or asked, for the pilot classes: ..." No full stop at the end |
+| `backup_place` | Where the weekly backup copy is kept, or: none yet |
+| `state` | The state whose laws count |
+| `licence_words` | One more sentence about copying the game, such as: All rights reserved. Or `-` to add nothing |
+| `limits_words` | One more sentence about limits of responsibility. Or `-` to leave the paragraph as it is. (To take the paragraph out, ask the builder) |
+| `teacher_code_record_kept` | How long the record of a used teacher code is kept (suggested: 2 years) |
+| `invitations_kept` | How long invitations to other adults are kept (suggested: Until the class is deleted) |
+| `request_notes_kept` | How long notes of copy and deletion requests are kept (suggested: 2 years) |
+| `second_contact` | A second person who can act when you are away |
+| `host_encrypts_data` | What the hosting company answered: is stored data encrypted? |
+| `host_logs` | What the hosting company answered: what do its visitor logs keep, and for how long? |
+
+These are only for the two sheets on paper. Leave them empty if you do not hand those out; that never stops a release.
+Finished sheets are put in `dist/paper/NAME/`, ready to print.
+
+| Name in the file | What to type |
+|---|---|
+| `google_client_id` | IT sheet: the Google client ID |
+| `game_address` | IT sheet: the game's web address |
+| `letter_principal` | Letter: the principal's name |
+| `letter_school` | Letter: the school's name |
+| `letter_district_contact` | Letter: the district's technology or privacy person |
+| `letter_district` | Letter: the district's name |
+| `letter_start` | Letter: the first day |
+| `letter_end` | Letter: the last day |
+| `letter_classes` | Letter: teachers, classes and grades |
+| `letter_your_name` | Letter: your name |
+| `letter_your_role` | Letter: your role at the school |
+| `letter_your_contact` | Letter: your phone or email |
+
+If a builder changes words you approved, or adds a blank, the release refuses and names them. Run step 1 again (it keeps
+what you typed and adds the new lines), then steps 2 and 3. Changed an answer after a release? Make a new version: a
+release that is on the host never changes.
 
 ## 3A. Put it on the host with the panel only (no SSH)
 
@@ -141,7 +204,7 @@ going back or after the repair is live: its pages can still be opened by someone
 `tools/release/deploy.yml.txt` is a ready workflow: every change on `main` goes to the practice address, and a version tag
 goes to the real one after you press Approve. It needs SSH to stay on. In GitHub → Settings → Environments make
 `practice` and `production`; in `production` switch on "Required reviewers" with yourself. Type the secrets listed at the
-top of that file into both. Then save the file as `.github/workflows/deploy.yml`.
+top of that file into both (for `production` also the text of your private file from part 2A). Then save the file as `.github/workflows/deploy.yml`.
 
 ## 7. If something is wrong
 
@@ -151,7 +214,7 @@ top of that file into both. Then save the file as `.github/workflows/deploy.yml`
 | "403 Forbidden" or an empty folder list | The LIVE line is missing or names a version that is not in `releases/`, or the host lacks **mod_rewrite** (ask its support) |
 | The game opens but sign-in says "short break" | `snowday-app-NAME` is not in the app folder, or `config.php` has a blank or a typing mistake. The game itself keeps working |
 | The old version still shows | Reload once. Then clear the host's cache in the panel (and its CDN, if on) |
-| Nothing works and class starts in five minutes | On the PC run `git checkout VERSION` and `python3 tools/make_web.py`. Rename the web folder's `.htaccess` to `old-htaccess.txt`, unpack `dist/snowday-web.zip` straight into the web folder. The game then plays without sign-in |
+| Nothing works and class starts in five minutes | On the PC run `git checkout VERSION` and `python3 tools/make_web.py --legal-values ~/snowday-private/legal-values.json`. Rename the web folder's `.htaccess` to `old-htaccess.txt`, unpack `dist/snowday-web.zip` straight into the web folder. The game then plays without sign-in |
 
 ### What the host needs
 
