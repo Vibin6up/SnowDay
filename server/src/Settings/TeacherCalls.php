@@ -121,7 +121,7 @@ final class TeacherCalls
             }
         }
         foreach ($sent['extra'] as $id => $grade) {
-            if ($grade !== null && !(is_int($grade) && SkillList::has((string) $id, $grade))) {
+            if ($grade !== null && !(is_int($grade) && $grade !== SkillList::K && SkillList::has((string) $id, $grade))) {
                 $f->problem("extra.$id", 'The game has no questions for "' . mb_substr((string) $id, 0, 40) . '" at that grade.');
             } elseif (!isset(SkillList::all()[$id])) {
                 $f->problem("extra.$id", '"' . mb_substr((string) $id, 0, 40) . '" is not a skill of the game.');
@@ -149,8 +149,9 @@ final class TeacherCalls
             $skills += array_fill_keys($ids, $rule);                   // a skill named by itself wins
         }
         foreach ($sent['skills'] as $id => $rule) {
-            // "off" and "as before" are fine at any grade: they switch nothing on.
-            if (!in_array($rule, [null, 'off'], true) && !isset($layer['extra'][$id]) && !SkillList::has($id, $gradeOf[SkillList::all()[$id]['subject']])) {
+            // "off" and "as before" are fine at any grade: they switch nothing on. So is any rule for a K skill: the class may be at
+            // grade 1 with one child at K, and at another level the rule waits and counts for nothing.
+            if (!in_array($rule, [null, 'off'], true) && !isset($layer['extra'][$id]) && !SkillList::isK($id) && !SkillList::has($id, $gradeOf[SkillList::all()[$id]['subject']])) {
                 $f->problem("skills.$id", "\"$id\" has no questions at this question grade, so it cannot be switched on.");
             }
         }
@@ -212,7 +213,7 @@ final class TeacherCalls
         return ['student' => $child['id'], 'settings' => $settings, 'skills' => self::skillView($class, $child)];
     }
 
-    /** Every skill of the game, with the code at the question grade that counts here (null: none, D65). */
+    /** Every skill of the game, with the code at the question grade that counts here (null: none, D65). A K skill always has its own. */
     private static function skillView(array $class, array $child = Store::NOTHING): array
     {
         $values = Resolver::values($class, $child);
@@ -223,7 +224,7 @@ final class TeacherCalls
             $extra = $child['extra'][$id] ?? null;
             $out[] = ['id' => $id, 'subject' => $s['subject'], 'name' => $s['name'], 'strand' => $s['strand'], 'grades' => array_keys($s['codes']),
                 'available' => SkillList::has($id, $grade), 'extra_grade' => $extra,
-                'standard_code' => $s['codes'][SkillList::has($id, $grade) ? $grade : $extra] ?? null] + $rules[$id] + ['over_limit' => false];
+                'standard_code' => $s['codes'][SkillList::has($id, $grade) ? $grade : $extra] ?? $s['codes'][SkillList::K] ?? null] + $rules[$id] + ['over_limit' => false];
         }
         return $out;
     }

@@ -42,7 +42,7 @@ const ofClass = (r, key) => r.set[key] ?? (/grade/.test(key) ? r.grade : itemOf(
 const valueOf = (r, k, key) => (k && k.set[key]) ?? ofClass(r, key);
 const skillsOf = (r, k) => SKILLS.map(({ codes, ...s }) => {
   const level = valueOf(r, k, "q_grade_" + s.subject), extra = (k && k.extra[s.id]) || null, mine = k && k.rules[s.id], open = String(level) in codes;
-  return { ...s, grades: Object.keys(codes).map(Number), available: open, extra_grade: extra, standard_code: codes[open ? level : extra] ?? null, rule: mine || r.rules[s.id] || "auto", from: mine ? "child" : r.rules[s.id] ? "class" : "site", over_limit: false };
+  return { ...s, grades: Object.keys(codes).map(Number), available: open, extra_grade: extra, standard_code: codes[open ? level : extra] ?? codes["0"] ?? null, rule: mine || r.rules[s.id] || "auto", from: mine ? "child" : r.rules[s.id] ? "class" : "site", over_limit: false };
 });
 const usable = (scope) => LIST.filter((i) => i.allowed && i.scope.includes(scope));
 const classView = (r) => ({ settings: Object.fromEntries(usable("class").map((i) => [i.key, { value: ofClass(r, i.key), from: i.key in r.set ? "class" : "site" }])), skills: skillsOf(r), children_with_own: inClass(r).filter(own).map((k) => ({ id: k.id, own: own(k) })), list: LIST });

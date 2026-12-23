@@ -1,8 +1,8 @@
 /* Made by  python3 tools/test_tour.py write-sample : the settings and skills of the server, for the made-up classes of the tour. */
 export const LIST = [
   {"key":"appearance_grade","support":false,"label":"Looks like","type":"one_of","allowed":[1,2,3,4,5],"default":null,"scope":["class","child"],"who":"teacher","group":"questions"},
-  {"key":"q_grade_math","support":false,"label":"Math questions","type":"one_of","allowed":[1,2,3,4,5],"default":null,"scope":["class","child"],"who":"teacher","group":"questions"},
-  {"key":"q_grade_ela","support":false,"label":"Reading questions","type":"one_of","allowed":[1,2,3,4,5],"default":null,"scope":["class","child"],"who":"teacher","group":"questions"},
+  {"key":"q_grade_math","support":false,"label":"Math questions","type":"one_of","allowed":[0,1,2,3,4,5],"default":null,"scope":["class","child"],"who":"teacher","group":"questions"},
+  {"key":"q_grade_ela","support":false,"label":"Reading questions","type":"one_of","allowed":[0,1,2,3,4,5],"default":null,"scope":["class","child"],"who":"teacher","group":"questions"},
   {"key":"subject_mode","support":false,"label":"Subjects","type":"one_of","allowed":["both","math","ela"],"default":"both","scope":["class","child"],"who":"teacher","group":"questions"},
   {"key":"standards_version","support":false,"who":"owner","label":"Standards","type":"one_of","allowed":["IN-2023"],"default":"IN-2023","scope":["class"],"group":"questions"},
   {"key":"qCount","support":false,"label":"Questions in a break","type":"one_of","allowed":[3,4,5],"default":5,"scope":["class","child"],"who":"teacher","group":"questions"},
@@ -16,10 +16,12 @@ export const LIST = [
   {"key":"currencyMode","support":false,"label":"Coins shown as","type":"one_of","allowed":["auto","small","big","dollars"],"default":"auto","scope":["class"],"who":"teacher","group":"play"},
   {"key":"timeOfDay","support":false,"label":"Time of day","type":"one_of","allowed":["cycle","morning","midday","afternoon","twilight"],"default":"cycle","scope":["class"],"who":"teacher","group":"play"},
   {"key":"santa","support":false,"label":"Santa visits","type":"yes_no","allowed":[true,false],"default":true,"scope":["class"],"who":"teacher","group":"play"},
+  {"key":"firstRunTutorial","support":false,"label":"Show the first-time tour to new students","type":"yes_no","allowed":[true,false],"default":true,"scope":["class"],"who":"teacher","group":"play"},
   {"key":"readAloud","support":false,"label":"Read questions aloud","type":"yes_no","allowed":[true,false],"default":true,"scope":["class","child"],"who":"teacher","group":"reading"},
   {"key":"readChoices","support":false,"label":"Read the choices too","type":"yes_no","allowed":[true,false],"default":true,"scope":["class","child"],"who":"teacher","group":"reading"},
   {"key":"speechRate","support":false,"label":"Reading speed","type":"one_of","allowed":[0.8,0.93,1.05],"default":0.93,"scope":["class","child"],"who":"teacher","group":"reading"},
   {"key":"quietStart","support":false,"label":"Quiet class: start muted","type":"yes_no","allowed":[true,false],"default":false,"scope":["class"],"who":"teacher","group":"reading"},
+  {"key":"questionVoice","support":false,"label":"Spoken questions: play by themselves (auto) or wait for a tap (tap)","type":"one_of","allowed":["auto","tap"],"default":"auto","scope":["class","child"],"who":"teacher","group":"reading"},
   {"key":"voiceAnswers","support":false,"label":"Microphone answers allowed","type":"yes_no","allowed":[true,false],"default":true,"scope":["class"],"who":"teacher","group":"reading"},
   {"key":"untimed","support":true,"label":"No timers","type":"yes_no","allowed":[true,false],"default":false,"scope":["class","child"],"who":"teacher","group":"support"},
   {"key":"captions","support":true,"label":"Sound cues in writing","type":"yes_no","allowed":[true,false],"default":false,"scope":["class","child"],"who":"teacher","group":"support"},
@@ -125,5 +127,15 @@ export const SKILLS = [
   {"id":"e5_figurative","subject":"ela","name":"Figurative language","strand":"Reading Comprehension: Vocabulary","codes":{"5":"5.RC.14"}},
   {"id":"e5_tone","subject":"ela","name":"Tone and mood","strand":"Reading Comprehension: Literature","codes":{"5":"5.RC.14"}},
   {"id":"e5_evidence","subject":"ela","name":"Main idea and supporting evidence","strand":"Reading Comprehension: Informational","codes":{"5":"5.RC.6"}},
-  {"id":"e5_theme","subject":"ela","name":"Theme and inference","strand":"Reading Comprehension: Literature","codes":{"5":"5.RC.2"}}
+  {"id":"e5_theme","subject":"ela","name":"Theme and inference","strand":"Reading Comprehension: Literature","codes":{"5":"5.RC.2"}},
+  {"id":"m0_count","subject":"math","name":"Counting to 20","strand":"Number Sense","codes":{"0":"K.NS.3"}},
+  {"id":"m0_number","subject":"math","name":"Find the number","strand":"Number Sense","codes":{"0":"K.NS.2"}},
+  {"id":"m0_next","subject":"math","name":"What comes next","strand":"Number Sense","codes":{"0":"K.NS.1"}},
+  {"id":"m0_compare","subject":"math","name":"More and fewer","strand":"Number Sense","codes":{"0":"K.NS.5"}},
+  {"id":"m0_shapes","subject":"math","name":"Shapes","strand":"Geometry","codes":{"0":"K.G.1"}},
+  {"id":"m0_add","subject":"math","name":"Adding within 5","strand":"Computation & Algebraic Thinking","codes":{"0":"K.CA.1"}},
+  {"id":"m0_sub","subject":"math","name":"Taking away within 5","strand":"Computation & Algebraic Thinking","codes":{"0":"K.CA.1"}},
+  {"id":"e0_letters","subject":"ela","name":"Letter names","strand":"Reading Foundations: Phonics","codes":{"0":"K.RF.3"}},
+  {"id":"e0_first","subject":"ela","name":"First sounds in words","strand":"Reading Foundations: Phonological Awareness","codes":{"0":"K.RF.6"}},
+  {"id":"e0_sounds","subject":"ela","name":"Letter sounds","strand":"Reading Foundations: Phonics","codes":{"0":"K.RF.7"}}
 ];

@@ -20,6 +20,8 @@ final class Sections
 {
     /** name => most bytes as JSON (PLAT-54). The column is <name>_json, its revision <name>_rev. */
     public const LIMITS = ['look' => 2048, 'equip' => 4096, 'porch' => 8192, 'prefs' => 2048, 'progress' => 16384];
+    /** The most each number of a practice spot can be: right, wrong, still needed, due at which answer. */
+    private const PRACTICE = [9999, 9999, 9, 1000000000];
     /** The most names one request may carry: the five there are, and room for a newer game's. More is refused whole, before anything is stored. */
     public const MAX_NAMES = 8;
     /** Every name this server does not know is answered once, under this name: a made-up name is never said back. */
@@ -130,7 +132,10 @@ final class Sections
         if (is_object($v)) {
             $out = [];
             foreach ((array) $v as $key => $inner) {
-                if (Catalog::known((string) $key)) {
+                if ($key === 'practice') {
+                    $inner = self::practice($inner, $n);
+                    $inner === null || $out[$key] = $inner;
+                } elseif (Catalog::known((string) $key)) {
                     $out[(string) $key] = self::clean($inner, $n);
                 } else {
                     $n++;
@@ -148,6 +153,31 @@ final class Sections
             return Catalog::OTHER;
         }
         return $v;
+    }
+
+    /**
+     * What a child still has to practise at the picture questions (D106): numbers only, {n, at: {spot: [right, wrong, need, due]}},
+     * with 52 spots at most. The same limits as normPractice() in js/core/save.js; anything else in it is left out.
+     * About 1,500 bytes at the very most. Null: nothing left to keep.
+     */
+    private static function practice(mixed $v, int &$n): ?object
+    {
+        $whole = fn (mixed $x, int $most): int => is_int($x) || is_float($x) ? (int) max(0, min($most, $x)) : 0;
+        $at = [];
+        foreach (is_object($v) && is_object($v->at ?? null) ? (array) $v->at : [] as $spot => $four) {
+            if (preg_match('/^(?:[0-9]|[1-4][0-9]|5[01])$/D', (string) $spot) && is_array($four) && array_is_list($four) && count($four) === 4) {
+                $at[$spot] = array_map($whole, $four, self::PRACTICE);
+                $n += (int) ($at[$spot] !== $four);
+            } else {
+                $n++;
+            }
+        }
+        if (!$at) {
+            $n++;
+            return null;
+        }
+        $n += count(array_diff_key((array) $v, ['n' => 1, 'at' => 1]));
+        return (object) ['n' => $whole($v->n ?? 0, 1000000000), 'at' => (object) $at];
     }
 
     /**

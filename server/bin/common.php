@@ -12,10 +12,14 @@ function sd_config_is_exposed(string $config, string $server): bool
     return $inside($server) || (file_exists($parent . '/.git') && $inside($parent));
 }
 
-/** The private config. SNOWDAY_CONFIG wins; otherwise the production place, above the web root. */
+/** The private config. SNOWDAY_CONFIG wins; otherwise the production place, above the web root: beside the code, or in the home folder. */
 function sd_config(): array
 {
-    $path = getenv('SNOWDAY_CONFIG') ?: (getenv('HOME') ?: '') . '/snowday-private/config.php';
+    // The same places in the same order as Core\PrivateConfig: cron may have no HOME, so beside the code comes first.
+    $path = getenv('SNOWDAY_CONFIG') ?: dirname(__DIR__, 2) . '/snowday-private/config.php';
+    if (!getenv('SNOWDAY_CONFIG') && !is_file($path)) {
+        $path = (getenv('HOME') ?: '') . '/snowday-private/config.php';
+    }
     $real = realpath($path);
     if ($real === false) {
         throw new RuntimeException('No config file. Local: run "python3 server/dev.py up". Host: see server/README.md.');

@@ -56,7 +56,7 @@ final class SettingsList
             $one['who'] === 'owner' && $role !== 'owner' => "Only the owner can change $name.",
             !$settable => "$name can be set for " . ($scope === 'child' ? 'a whole class' : 'one student') . ' only.',
             $value === null && $scope === 'class' && self::isColumn($key) => "$name needs a value for the class.",
-            $value !== null && !self::fits($one, $value) => "$name must be " . self::words($one['allowed']) . '.',
+            $value !== null && !self::fits($one, $value) => "$name must be " . self::words($one['allowed'], $one['names'] ?? []) . '.',
             default => null,
         };
     }
@@ -73,9 +73,9 @@ final class SettingsList
         return str_contains($key, '_');
     }
 
-    private static function words(array $allowed): string
+    private static function words(array $allowed, array $names): string
     {
-        $words = array_map(fn ($v) => is_string($v) ? $v : json_encode($v), $allowed);
+        $words = array_map(fn ($v) => is_string($v) ? $v : $names[$v] ?? json_encode($v), $allowed);
         $last = array_pop($words);
         return $words ? implode(', ', $words) . " or $last" : $last;
     }

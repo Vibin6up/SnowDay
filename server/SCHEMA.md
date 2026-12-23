@@ -104,7 +104,9 @@ meadow (D45), porch jingles, emotes, allowed helper tools (D27), save workspace 
 D60: the looks-like grade is `class_settings.appearance_grade`, changed per child only in
 `student_settings.appearance_grade`. Joining with a code leaves the child's column NULL, which is the class default.
 `users.self_grade` is the one-time pick of a child with no class and is ignored from the moment they join.
-Every grade column is checked to be 1 to 5.
+The looks-like grade and the grade of a class are checked to be 1 to 5. A **question** grade is checked to be 0 to 5, where
+**0 is the level "K"** (D85, `0009_k_level.sql`): `users.frozen_q_*`, `q_grade_math`, `q_grade_ela`, and every `question_grade`,
+`from_grade` and `to_grade`. The ten K skills have `grade_lo` = `grade_hi` = 0.
 
 ### The player's save (belongs to the child, follows them from class to class)
 | Table | What it holds | Key | Rows |
@@ -254,7 +256,7 @@ the columns only if the year view is over 200 ms on staging.
 | L-09 says | Column | Note |
 |---|---|---|
 | event id, time | `eid`, `occurred_at`, `local_day`, `received_at` | `eid` is the idempotency key. The server corrects the clock and works out the day |
-| skill, question grade, level, item id | `skill_key`, `subject`, `question_grade`, `level`, `item_id` | The browser sends the skill's id; the server looks up key and subject. Grade must be 1 to 5 |
+| skill, question grade, level, item id | `skill_key`, `subject`, `question_grade`, `level`, `item_id` | The browser sends the skill's id; the server looks up key and subject. Grade must be 0 (K) to 5 |
 | (standard) | `standard_code` | The server copies it from `skill_standards` for this skill, **the question grade of this answer** and the class's standards set. Never the skill's lowest-grade code. NULL when that row's code is NULL |
 | first try right, final right, tries | `correct_first`, `final_correct`, `attempts` | `final_correct` NULL = not reported by an older copy of the game: count it as `correct_first` |
 | both picks, both mistake tags | `picked`, `second_picked`, `error_tag`, `error_tag2` | D26. A pick is the choice text cut to 40 characters, or the number typed. Never free text |
@@ -526,10 +528,10 @@ full-text indexes, partitions, `REGEXP` in a check, or JSON functions in SQL.
 
 D61: the offline edition makes this same schema in a local database, with a parent password in place of Google.
 `server/tests/migrations/local_db_test.php` converts the migrations, loads the fake school into SQLite unchanged, and
-checks that the same rules hold there: no student email, one class at a time, one owner, grades 1 to 5, a retry never
+checks that the same rules hold there: no student email, one class at a time, one owner, grades in their range, a retry never
 pays twice, both weekly gift limits, weeks that start on Sunday, a time zone that is not empty, the ledger cannot be
-rewritten, the roll-up query gives the same totals, and deleting a student leaves nothing behind. The converter knows `CREATE TABLE` only; the test fails as soon as a
-migration alters a table, so that the rule gets written. The ledger's update guard in SQLite's words:
+rewritten, the roll-up query gives the same totals, and deleting a student leaves nothing behind. The converter knows `CREATE TABLE`, an added index, and
+`ALTER TABLE t DROP CONSTRAINT a, ADD CONSTRAINT b CHECK (...);` on one line; the test fails as soon as a migration alters a table in another way, so that the rule gets written. The ledger's update guard in SQLite's words:
 
 ```sql
 CREATE TRIGGER wallet_ledger_no_update BEFORE UPDATE ON wallet_ledger
@@ -866,7 +868,7 @@ and index; until then that column is a bare number that nothing writes.
 | `skill_state`: key gains `question_grade`; mastery counters added; due-date index dropped | DASH-50 item 3 |
 | `skills` has no `standard_code` or `standards_version`; `skill_standards` is keyed by skill, question grade and standards set and its code may be NULL; `answer_events.standard_code` may be NULL | L-04: a code belongs to a skill at a grade, and two skills have none in the 2023 set. One home, so the lowest-grade code cannot be copied by mistake |
 | `skills.strand` 48 characters of normal text | The catalogue's strand names are longer than 24 and contain "&" |
-| Question grades are checked to be 1 to 5 in answers, totals, skill progress, standards and suggestions | 0, 9 and 200 were accepted |
+| Question grades are checked to be 0 (K, since `0009_k_level.sql`) to 5 in answers, totals, skill progress, standards and suggestions | 9 and 200 were accepted |
 | `wallet_ledger`: no `class_id`; kind `import` dropped; summary flag; guarded against UPDATE, DELETE and REPLACE | The ledger is the child's, not a class's: a class can be deleted without rewriting rows that may not be rewritten. D38 |
 | `gifts`: `undone_at`, `undone_by`, `taken_back`, target `group`; `target_user_id` dropped; **no free-text note**. New `gift_recipients`, `gift_week_totals` and `student_gift_week_totals`, each `week_start` checked to be a Sunday | D43's and D44's weekly limits have to hold when two requests arrive at once; DASH-13's undo needs the amount per child and its week. A reason is a preset code, so no typed text sits beside a child's record |
 | `game_sessions.quit`; `daily_game_stats` | DASH-50 item 2: quits must be countable after the raw rows go |

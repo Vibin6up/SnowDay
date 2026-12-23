@@ -4,6 +4,7 @@
    --today pins the date (the clock then reads 15:00), so two runs give the same rows. */
 declare(strict_types=1);
 require __DIR__ . '/common.php';
+require __DIR__ . '/../src/autoload.php';
 require __DIR__ . '/../seed/school.php';
 
 sd_cli(function (): void {
@@ -14,7 +15,7 @@ sd_cli(function (): void {
     }
     $opt = getopt('', ['today:', 'seed:']);
     $now = new DateTimeImmutable(isset($opt['today']) ? $opt['today'] . ' 15:00' : 'now', new DateTimeZone(SEED_TZ));
-    $catalog = json_decode((string) file_get_contents(__DIR__ . '/../catalog.json'), true, 32, JSON_THROW_ON_ERROR);
+    $catalog = SnowDay\Settings\SkillList::withK(json_decode((string) file_get_contents(__DIR__ . '/../catalog.json'), true, 32, JSON_THROW_ON_ERROR));
     $data = seed_school($catalog, $now, (int) ($opt['seed'] ?? 1225));
 
     $pdo = sd_pdo($config, 'migrate');

@@ -22,7 +22,7 @@ $kid = as_pad($s->person('kid'));
 $r = $look($kid, strtolower($class['code']));
 same([200, ['class' => ['name' => 'Pine Room']]], [$r['status'], $r['json']], 'a class where children use Google');
 same(['class' => ['name' => 'Fir Room']], $look($kid, $pics['code'])['json'], 'and one with pictures');
-same([0, 0], [$s->live('kid'), (int) $s->row("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE 'class.join%'")['n']], 'nobody joined');
+same([0, 0], [$s->live('kid'), (int) $s->row("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE 'class.join%' AND actor_id = ?", [$s->user('kid')['id']])['n']], 'nobody joined');
 same([200, 'joined'], said($join($kid, $class['code'])), 'then the child joins as always');
 
 echo "- the same refusal as joining gives\n";
