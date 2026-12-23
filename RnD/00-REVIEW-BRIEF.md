@@ -27,3 +27,29 @@ anything: report only.** Your prompt gives the package ID, the worktree path and
 Verdict: **PASS**, **PASS WITH FIXES** or **FAIL**. Then: required fixes as a numbered list (file:line, what is
 wrong, what to do); optional suggestions separately; what you ran and what you saw; anything you could not
 verify. Be specific enough that the builder can fix each item without asking.
+
+- **Use the graphics card for test browsers (about 3x faster, far less CPU):**
+  `export CHROME=$HOME/.cache/snowday-tools/chrome-gpu` before `tools/shot.py`, `tools/smoke.py`, `npm run verify`,
+  `tools/check_luma.py` and the like. It is a launcher outside the repo that swaps software drawing for the card's
+  OpenGL mode; the repo default stays software drawing (GitHub's runners have no card). Measured on `main`: the full
+  gate 76 s instead of 248 s, the brightness check 1 min 43 s instead of about 9 min, same results. If a failure
+  appears ONLY with the launcher, repeat once without it (`unset CHROME`) and report both. Performance numbers
+  meant to stand for a Chromebook are still taken with CPU throttling and must say which drawing mode was used.
+  Do not use `--use-angle=vulkan`: in headless mode it loses the graphics context in the wardrobe and snowman.
+
+## Never end your turn to wait (owner's rule, 12-23)
+
+Every time an agent stops while its own background job is still running, the orchestrator is woken with its whole
+context just to read "still waiting". That burns the owner's usage for nothing. So:
+
+- **Your turn ends exactly once: with your final report.** Never stop to wait, never send "still waiting", never
+  hand back an interim note.
+- **Long commands:** run them in the FOREGROUND with the Bash timeout set to 600000 (10 minutes) when they fit.
+- **Longer than that:** start the command in the background writing to a log file, then block with the wait script,
+  in the foreground, timeout 600000, and repeat until it says done:
+  `~/.cache/snowday-tools/waitfor file <log> '<a line the command prints when finished>'`, or
+  `~/.cache/snowday-tools/waitfor pid <process id>`, or `~/.cache/snowday-tools/waitfor cmd '<shell test>'`.
+  It checks every 5 seconds and costs no tokens while it waits. Exit 124 means "not yet": call it again.
+  Make your long command print a clear last line (for example `echo "ALL DONE exit=$?"`) so there is something to wait for.
+- Do other useful work of your package while something runs; only block when nothing else is left.
+- Do not use `sleep` loops typed by hand, and do not poll with repeated short commands.

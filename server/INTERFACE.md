@@ -53,13 +53,13 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `GET /teacher/classes/{cid}` | class staff | | The class and `turned_away: {wrong_school, class_full}`: children in the last 30 days |
 | `PATCH /teacher/classes/{cid}` | class, not a viewer | Any of the fields marked * below | The class |
 | `POST /teacher/classes/{cid}/regenerate-code` | class, not a viewer | `{}` | `{code}`. The old code stops at once; nobody leaves |
-| `POST /teacher/classes/{cid}/archive` | class owner | `{}` | The class, now without a code or children. Requests wait, and nobody can answer them until it is back |
+| `POST /teacher/classes/{cid}/archive` | class owner | `{}` | The class, now without a code or children. All its children are signed out. Requests wait, and nobody can answer them until it is back |
 | `POST /teacher/classes/{cid}/restore` | class owner | `{}` | The class with a new code. `409 restore_window_passed`, `class_limit_reached` |
 | `DELETE /teacher/classes/{cid}` | class owner | `{confirm}`: the class name, typed exactly | `202 {deleted: true, finished}`; for good. `409 archive_first` |
 | `GET /teacher/classes/{cid}/students` | class staff | `?status=active` (default), `pending`, `removed`, `left`, `all` | `{students: [student]}` |
 | `PATCH /teacher/classes/{cid}/students/{sid}` | class, not a viewer | `{display_name?, appearance_grade?}`; grade `null` = as the class | `{student}`. `409 not_in_class` |
 | `POST /teacher/classes/{cid}/students/{sid}/admit` | class, not a viewer | `{}` | `{student}`. `409 class_full`, `in_another_class`, `code_needed`, `request_expired`. See "Who may do what" |
-| `POST /teacher/classes/{cid}/students/{sid}/remove` | class, not a viewer | `{}` | `{student}`. Also the "no" to a request. `409 not_in_class` |
+| `POST /teacher/classes/{cid}/students/{sid}/remove` | class, not a viewer | `{}` | `{student}`. The child is signed out everywhere. Also the "no" to a request, which signs nobody out. `409 not_in_class` |
 | `POST /teacher/classes/{cid}/students/{sid}/move` | class, not a viewer | `{to_class}`, another class of the caller | `{student}`, as in the new class. `409 class_full`, `not_in_class`, `403 owner_must_move` |
 | `POST /auth/test` | none | `{google_id, keep?}`, such as `seed-teacher-1` | As a sign-in. **Local copy only**: elsewhere the address does not exist. See below |
 
@@ -255,7 +255,7 @@ fetch('/api/v1/auth/test', {method: 'POST', headers: {'Content-Type': 'applicati
 
 ## Classes
 **class**: `{id, name*, grade*, room_number*, status: "active"/"archived", my_role: "owner"/"coteacher"/"viewer", code, students, waiting, school, join_mode*, domain_lock*,
-login_mode*, max_students*, student_session_days*, lots_per_neighborhood*, presence_cap*, move_cooldown_min*, allow_guest*, keep_next_year*, tz*, school_year,
+login_mode*, pin_length*, pictures_locked, pictures_attention, pictures_other_length, max_students*, max_students_cap, student_session_days*, lots_per_neighborhood*, presence_cap*, move_cooldown_min*, allow_guest*, keep_next_year*, tz*, school_year,
 created_at, archived_at, restore_until}`. `PATCH` changes the ones marked *; any other name is refused (`invalid`).
 - `name`: 40 letters, numbers, spaces and `. ' - &`, through the name filter, which also reads `sh1t`, `sh-it`, `shi t` and `f u c k`.
   `room_number`: up to 8 letters and numbers, same filter, or null (the sign says "Room 12 Lodge", D24).
@@ -263,14 +263,16 @@ created_at, archived_at, restore_until}`. `PATCH` changes the ones marked *; any
 - `join_mode`: `open`, `approve` (children wait for a yes), `locked`. `domain_lock`: `org` (only `school`, the teacher's Google school) or `any`. It starts as
   `org`, or as `any` for parents and for a Google account without a school. A class of `school.example` also takes `student.school.example`
   and every other name inside it, never a name above it (`k12.in.us` is not in `msd.k12.in.us`).
-- `max_students` 1 to 60 (40), `lots_per_neighborhood` 1 to 30 (D15), `presence_cap` 1 to 30, `move_cooldown_min` 0 to 1440, `student_session_days` 0 to 30 (0 = one school day).
+- `max_students` 1 to `max_students_cap` (40). The cap is the owner's, for every class: `max_class_size` in the private config, 60 when it is not set. A teacher sets any limit up to it
+  (PLAT-33), and a cap that is lowered later counts at once.
+- `lots_per_neighborhood` 1 to 30 (D15), `presence_cap` 1 to 30, `move_cooldown_min` 0 to 1440, `student_session_days` 0 to 30 (0 = one school day).
 - A new `grade` moves the class's three grades with it, except one that was set apart. Children's own settings stay.
 - `restore_until` is a day, `2027-01-31`: 30 days after archiving. Restoring brings back the children that this archiving sent out,
   except those who are in another class by then.
 
-**student**: `{id, display_name, name_made_up, login: "google"/"roster", status, joined_at, ended_at, end_reason, last_active_day, coins, appearance_grade, q_grade: {math, ela}, overrides}`.
-`name_made_up`: Google gave no usable name, so the teacher should type one. `overrides` lists what is set for this child alone. For a child who is not `active` here, coins,
-last day and grades are null: they are not this teacher's any more, or not yet. No email, ever.
+**student**: `{id, display_name, status, last_active_day, appearance_grade, own_settings}`, in the roster and as the answer of the calls for one child. A roster may stand on a
+projector, and no student may see the level of their questions (D60): so no question grade, and `own_settings` only counts what is set for this child alone, without
+saying what. The per-child settings call has the detail. For a child who is not `active` here the last three are null: they are not this teacher's any more, or not yet.
 
 ### Entering a code
 Send what was typed; capitals, spaces and the dash do not matter. The signs are `C D F H J K M N P R T V W X 2 3 4 6 7 9`.
@@ -293,7 +295,7 @@ child holds until that child comes in by code again (D60).
 - **Viewer**: looks. **Co-teacher**: everything but archive, restore and delete. **Owner**: everything.
 - **Moving** a child needs edit rights in both classes, the child in the first one now, and the *owner of the first class* on the staff of the new one (owner or co-teacher). So a
   co-teacher moves children between classes they share with the owner, never into a class of their own (`owner_must_move`).
-- **Admitting** works for a request (`pending`) and for a child who was in this class and whom its teacher took out (`end_reason: "teacher_removed"`). Everybody else comes back only
+- **Admitting** works for a request (`pending`) and for a child who was in this class and whom its teacher took out. Everybody else comes back only
   with the code (`code_needed`): who moved away, was elsewhere when the class was restored, or only asked and was turned down. A `removed` child who was turned down, or is in another
   class now, is only unblocked: they become `left`, and the code works again.
 - **A request** lasts 14 days (`join_request_days` in the private config). After that it is not listed or counted and cannot be admitted (`request_expired`) or turned down (`not_in_class`); the child may ask again.
@@ -304,3 +306,197 @@ child holds until that child comes in by code again (D60).
   and marks archived ones whose `purge_after` has passed. A job that archives classes writes the `class.archived` line of the log as `ClassCalls::archive()` does: `restore` reads
   from its `sent_out` who comes back. It also removes `app_kv` rows `move.%` older than 10 minutes.
 - A teacher's question grades and other settings per child are P-08's, at addresses of their own.
+
+<!-- P-07: start -->
+## Picture login
+For classes that cannot use Google (D3): a child types the class code, taps their name and taps three or four pictures. **Off by default, twice:** the owner's flag `picture_login`
+(`php server/bin/flags.php picture_login on`, off = off for every class) and the class's own `login_mode`, `roster` or `both`, set with `PATCH /teacher/classes/{cid}`.
+
+| Call | Sign-in | Send | Reply |
+|---|---|---|---|
+| `POST /auth/roster/names` | none | `{code}` as typed | `{taps, names: [{handle, display_name}]}`. `taps`: how many places the pad draws, 3 or 4. Nothing else about the children. `code_not_found`, `slow_down` |
+| `POST /auth/roster/sign-in` | none | `{code, handle, pictures: ["fox", "sled", "fox"]}`, in order, three or four | `{state: "signed_in", me}`, exactly as after Google. Errors below |
+| `GET /teacher/classes/{cid}/roster` | class staff | | `{picture_login, allowed, alert_at, students: [{id, locked, wrong_tries, last_wrong_at, attention}]}`: the children with pictures; `id` as in `/students`. `allowed: false`: the owner has it off. See "What the class page shows" |
+| `POST /teacher/classes/{cid}/roster/paste` | class, not a viewer | `{names, dry_run: true}`, then `{names, students}` | See "The list". `200` the preview, `201 {students: [{id, display_name}], seats_left}` |
+| `GET /teacher/classes/{cid}/roster/cards` | class, not a viewer | | `{code, cards: [card]}`, by name. **Shows the pictures**: only on the print sheet and when the teacher asks, never on a page that may be on a projector |
+| `POST /teacher/classes/{cid}/students/{sid}/roster/reset` | class, not a viewer | `{}` | `{code, card}`: new pictures, as many as the class has now (`pin_length`). The old ones, the lock and all sessions of the child end at once |
+| `POST /teacher/classes/{cid}/roster/reset-all` | class, not a viewer | `{}` | `{code, cards}`: the same for every picture child of the class |
+| `POST /teacher/classes/{cid}/roster/{sid}/unlock` | class, not a viewer | `{}` | `{unlocked: 1}`, or 0 when there was nothing to clear. The child may try again with **the same pictures**; sessions and `wrong_tries` stay |
+| `POST /teacher/classes/{cid}/roster/unlock-all` | class, not a viewer | `{}` | `{unlocked: 30}`: the same for the whole class |
+| `DELETE /teacher/classes/{cid}/students/{sid}/roster` | class, not a viewer | `{}` | `204`. As `/remove`; for picture children only. `/admit` takes them back, with the same pictures |
+
+**card**: `{id, display_name, pictures: [three or four ids], locked}`. `pictures` is null when the server cannot read them (its `csrf_key` was changed): offer a reset.
+
+| Code | Status | When |
+|---|---|---|
+| `code_not_found` | 404 | A wrong code, a class without picture login, an archived one, a paused teacher: the same reply for all, so the pad cannot say which |
+| `names_again` | 409 | The handle is over 15 minutes old, or the child is not in the class now. Ask for the names again |
+| `wrong_pictures` | 401 | `error.fields.tries_left` is `"4"` to `"1"`. It does not mean "signed out" |
+| `locked` | 423 | "Ask your teacher." The fifth wrong try gives this too, and every try after it, right or wrong, on any device, until the teacher unlocks or resets |
+| `picture_login_off` | 409 | Paste, cards and reset while it is off. Unlocking and removing work |
+| `school_not_open` | 403 | Paste, while the pilot fence is closed (below) |
+| `roster_changed` | 409 | `students` is not the number of children in the class now: preview again |
+| `not_picture_child` | 409 | Reset or `DELETE` for a child who uses Google |
+| `class_full`, `not_in_class`, `class_archived` | 409 | As under "Classes" |
+
+### The twelve pictures
+The game draws them and says the word. The ids and their order are fixed (`Auth\Pictures::LIST`).
+
+| id | say and print | id | say and print | id | say and print |
+|---|---|---|---|---|---|
+| `snowman` | snowman | `penguin` | penguin | `cookie` | cookie |
+| `sled` | sled | `fox` | fox | `cocoa` | cup of cocoa |
+| `mitten` | mitten | `owl` | owl | `gift` | present |
+| `star` | star | `fish` | fish | `tree` | tree |
+
+The server picks them at random, in order; the same one may come twice.
+
+**Three or four** is the teacher's choice for each class: `pin_length` in `PATCH` and in every reply about the class, 3 when nothing was chosen. Three make 12 x 12 x 12 = **1,728**, four **20,736**. It counts for *new* cards.
+Cards that exist keep their own number and go on working until they are reset; `pictures_other_length` in the class says how many those are (offer `reset-all`). `taps` is 4 when the class has four, or while any card of it still has four.
+**The pad:** draw `taps` places. With 4, show a "Go" button from the third picture on, because an older card may have three; with 3, send after the third. Let a picture be tapped twice. The wrong number of pictures is one wrong try, with the same words as any other.
+
+### Who can be kept out, and by whom
+**What refuses right pictures is the child's own lock:** five wrong tries, on all devices together. A right try sets that count back. Five guesses at one child: 5 in 1,728 (0.3%), or 5 in 20,736 (0.02%).
+No number of wrong pictures refuses anybody else. When a class has had 30 in 10 minutes, or a network 150, the class page is told (`alert_at`), and the log.
+
+**What a nuisance can do:** whoever has the class code can lock its children, all 30 in seconds. `unlock-all` is the one-tap cure, and all cards stay good; a new class code (`regenerate-code`) keeps an outsider from doing it again.
+
+**Class codes that do not work** are counted per network (an IPv4 address, an IPv6 /48): 20 in 10 minutes of the clock. After that, until those 10 minutes end, `slow_down` for every code **except of a class that was used in that network in the last 30 days**: its names were
+asked for, a child signed in, or its staff opened the class page (`GET .../roster`) or the cards there. Such a class goes on, whatever other codes anybody in the network tries. Only a class that is quite new to the network can have to wait, 10 minutes at most: opening the class page at school once prevents that.
+Its memory is one row in `rate_limits` for each class and network, a keyed hash of the two, with no address in it.
+
+**What somebody who tries out codes learns:**
+- Within the limit: whether a code is a class with picture login. 20 tries in 10 minutes, **2,880 a day** for each network, among 64 million codes: with 1,000 such classes, one found in about 22 days. A hit shows a list of first names with an initial.
+- Over the limit: `slow_down` for wrong codes and for real classes new to that network, the same reply. A class already used **in the guesser's own network** still answers. So for those few classes the number of tries has no limit but the server's speed: at 100 a second, 8.6 million
+  a day; with ten classes in the building, one or two found a day. That is the price of never shutting a class out, and it is open only to somebody inside the school's network, where the code is on the board. From anywhere else such classes are like all others.
+
+**One class** has a ceiling of 300 requests a minute from one network, names and sign-ins together (35 children with three tries each make 210). Over it: `slow_down` with a `retry_after` under 60 seconds, for that class in that network only; a machine that keeps it up
+can hold up new sign-ins of the class for as long as it goes on. The teacher sees it: `alert_at`, one more in `pictures_attention` for a day, and `roster.flood` in the log.
+
+**A flood:** over 1,200 requests a minute from one network, everything gets `slow_down` but the names of a class known there, and a sign-in with such a class's code and a good handle. A class of 35 makes some 200 in two minutes. These counters protect
+children from each other, not the server from a flood of requests: that is the host's part.
+
+**Slow guessing** shows: `wrong_tries` counts since the pictures were last set, and only new pictures set it back; not a good sign-in, and not `unlock`. No reply to a child has any of it.
+
+A handle says nothing about the child, is new in every reply, and works for 15 minutes with this class only. Nothing is stored in the browser before the sign-in.
+
+### What the class page shows
+- **Locked** beside a child with `locked`, with **Unlock** (`.../unlock`) as the first choice and "New pictures" (`reset`) as the second. When `pictures_locked` of the class is 2 or more: **Unlock all**.
+- For a child with `attention` (10 or more wrong tries in 7 days): "12 wrong tries, the last one today at 10:14. Somebody may be guessing. Give new pictures?" with `wrong_tries` and `last_wrong_at`. Without `attention` the number is only in the child's own panel: a few are normal.
+- `alert_at` (null, or a time within the last day): "Many wrong pictures at once. If children cannot get in, tap Unlock all."
+- `pictures_locked` and `pictures_attention` (children with `attention`, and one more after a flood) in the class, also in the list of classes, for a badge. The lines about guessing name a child, so not on a projector.
+- The choice of 3 or 4, and with `pictures_other_length` above 0: "8 children still have cards with 3 pictures. They work. Make new cards for everybody?"
+
+### The list
+`names` is the pasted text, one name on each line, 300 lines at most: `Rivera, Maya`, `Maya Rivera` or `Maya`. Numbers in front, quotes and "Jr." are dropped; every name goes through the name filter.
+1. `dry_run: true` makes nothing and answers `{dry_run, students, seats_left, fits, names: [{line, display_name, changed, problem}]}`. `problem` is a sentence for the teacher (`display_name` is null then);
+   `changed`: a namesake is in the class or the list, so this one is `Maya Ri.` or `Maya R. 2`. Show it, let the teacher edit the text, preview again.
+2. The same text with `students` from the preview makes all of them or none. A second press gives `roster_changed`, so nobody is made twice. With a problem left: `invalid`, `fields` has `line_7`.
+
+**Stored for a child:** the short name, the domain of the teacher's school (null when there is none), the class, the pictures. The rest of the line, so the last name, is not stored, logged or sent back; a name in a line of its own is kept as it is, so a teacher who writes
+`Maya` gets `Maya`. Second letters are used only for last names of three letters or more. The pictures are encrypted (AES-256-GCM, a key made from `csrf_key`), because the teacher must be able to read them (D50).
+**Changing `csrf_key` makes every card useless.**
+
+**The pilot fence** (`student_signup` = `pilot`): a list can be pasted only when the *class owner's* school has a `student` rule in `domain_rules` (its own domain or a name inside it, such as `student.school.example`), or when the class belongs
+to the site's owner. So the pilot school needs that row for picture login too. With `open`, every approved teacher may. **The school lock:** the child gets the teacher's school, and enters a code of another school's class as little as a Google child does.
+
+### What happens to a picture child when...
+| | |
+|---|---|
+| removed with `DELETE .../roster` | Out of the class, signed out, not in the names or on a card. Account, coins and pictures stay for `/admit` |
+| removed with `/remove` | The same |
+| moved to another class | Same pictures, also when the new class has another `pin_length`; the new class's code: print a new card. When the new class has picture login off, the child cannot sign in there until it is on: warn the teacher |
+| the child enters another class's code while signed in | As for any student, with the same trap |
+| renamed, or the class code changes | The pictures stay; the card shows the old name or code |
+| picture login is switched off | Nobody new gets in; who is signed in stays so until the session ends. Switched on again: the same pictures |
+| the class is archived | Code and names are gone, everybody is signed out. Restored: same children, same pictures, a new code |
+| the class is deleted | The account, coins and pictures go too, unless the child was ever in another class that still exists |
+| the child asked to join another class | The request ends after 14 days like any other; the child stays where they are. The nightly clean-up of adults never touches picture children |
+| in no class for 90 days | Removed with the unused accounts, once the nightly job for those exists (SCHEMA.md) |
+| the owner pauses the account | Not in the names, no sign-in, sessions end |
+
+### Linking to a Google account: designed, **not built**
+`POST /teacher/classes/{cid}/students/{sid}/roster/link` (class, not a viewer) would answer `{link_code, expires_at}`: eight signs, once, for 10 minutes. The child signs in with Google and sends it to `POST /me/roster-link`. **The merge rule:** the picture
+account is the one that lives on, with its id, class, coins and answers; it takes over the Google id, the fingerprint and the domains, becomes `google`, and its pictures and sessions are deleted. The empty Google account is deleted first, in the same
+transaction. It is allowed only when that account has never been in a class and has no coins, things or answers: otherwise `account_in_use`, and nothing changes. **Two histories are never added together.** The pilot fence and the school lock
+decide about the Google address as at any sign-in. Not built because the Google account must exist before the link, which the pilot fence and D10 make a case of its own.
+
+### For the packages that build on this
+- The game's pad (P-11): show it only when `GET /bootstrap` says `picture_login`. Never keep the pictures or the names on the device.
+- The session is a student's like any other: `student_session_days`, `/me`, `/me/config` and the sync need nothing special. `GET /me` does not say how the child signed in.
+- Somebody who changes `roster_credentials` holds the child's `users` row, as `Roster::attempt()` does.
+- `wrong_tries` is counted from the lines `roster.wrong_pictures` after the last `roster.reset`: a job that shortens `audit_log` shortens it too. The nightly clean-up of `rate_limits` must go by `window_start`: rows `roster_seen:` have the day they end there.
+- The log of changes: `roster.pasted` (how many), `roster.reset`, `roster.unlocked`, `roster.wrong_pictures`, `roster.locked`, `roster.many_wrong`, `roster.many_wrong_net`, `roster.flood`, besides `user.created` and `student.removed`. Never the pictures.
+<!-- P-07: end -->
+
+<!-- P-08: start -->
+## Settings
+The one list is `server/config/settings.php`: name, type, allowed values, default, scope, who may change it. A key that is not there does not exist. A value counts in this order:
+**the child's own, then the class's, then the site's**. The server works it out; a browser gets only the result.
+
+| Call | Sign-in | Send | Reply |
+|---|---|---|---|
+| `GET /me/config` | student | Optional `If-None-Match`: the last `ETag` | `200 {version, settings, skills}` and an `ETag`, or `304` with no body when nothing changed |
+| `GET /teacher/classes/{cid}/settings` | class staff | | `{settings: {key: {value, from}}, skills: [skill], children_with_own, list}` |
+| `PATCH /teacher/classes/{cid}/settings` | class, not a viewer | `{set?, skills?, standards?, clear_children?}` | As `GET`, and `children: {changed, left_alone, cleared, over_focus_limit}`. This is "Set all" |
+| `GET /teacher/classes/{cid}/students/{sid}/settings` | class staff | | `{student, settings: {key: {value, from, own, class_value}}, skills: [skill]}`. `409 not_in_class` |
+| `PATCH /teacher/classes/{cid}/students/{sid}/settings` | class, not a viewer | `{set?, skills?, standards?, extra?}`; `null` takes one own value away | As `GET` |
+| `DELETE /teacher/classes/{cid}/students/{sid}/settings` | class, not a viewer | `{}` | As `GET`: everything as the class has it |
+
+`GET /me` also gives `class.room_number` (or null), for the lodge sign (D24).
+
+### What the child's browser gets, and why
+```
+{"version": "0f3a...", "settings": {"appearance_grade": 5, "qCount": 5, "santa": true, ...}, "skills": {"math": [{"t": "1c0e93b2"}, {"t": "ab011015", "r": 1}], "ela": [...]}}
+```
+- **No question grade, level, skill id, standard code, or where a value came from** (D60). `appearance_grade` is the looks-like grade: character size, coins and stars need it. It is null for a child
+  without a class who has not picked a grade yet; then `skills` is `{}` and the game asks (`PATCH /me`).
+- `skills` is the whole list of what may be asked. A subject that is not there is not asked. `t` stands for one skill at one question grade; the list is sorted by `t`, byte by byte (in JS plain `<` on the strings, never as numbers: `298707e5` comes before `61847998`), which says nothing. `r` is there only for a skill
+  to ask often (`1`) or only now and then (`2`).
+- **How the game reads `t`.** Once, at the start, it makes a table of every pair of a skill and a grade that it has: `SD.Q.realSkills()` and each skill's `grades`, 116 pairs today (114 with a standard code). The key is
+  FNV-1a, 32 bits, of `"<skill id>:<grade>"`, as 8 small hex digits. `m4_mult` at 4 is `ab011015`.
+  ```
+  function token(id, grade) {
+    let h = 0x811c9dc5;
+    for (const c of id + ":" + grade) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+    return (h >>> 0).toString(16).padStart(8, "0");
+  }
+  ```
+  A `t` that is not in the table is skipped: an older copy of the game does not have that skill.
+- **The sync and the answer log (P-09, P-10) send this same `t`** for a question, never a skill id with a question grade, and no reply to a child may hold those. The server finds the way back with `Settings\SkillList::fromToken()`.
+- **The limit.** This stops anybody reading the level off the network traffic. It is no secret: a child who reads the game's source can make the same table. Only choosing the questions on the server, a later package, closes that. Two children
+  can also see that their lists differ, or are longer or shorter, but not which is higher. The game never shows a `t`, a skill id or a grade.
+- `version` is made from the rest. It changes when, and only when, something in the config does. A playing browser asks again at each sync, sends the `ETag` by hand (replies are
+  `no-store`), and applies a change at the next question break, never in the middle of a question.
+- Volumes, music, effects and graphics stay on the device. There is no voice to choose. The child may change `speechRate` for the session, and turn on `captions`, `largePrint` and `highContrast` for themselves; the server does not
+  store that here.
+
+### Changing
+- `set` is `{key: value}` with the exact type: `"5"` is not `5`. In a class, `null` goes back to the site's value; the three grades and `subject_mode` cannot be null there. One wrong key and nothing is saved; `error.fields` names each.
+- `skills` is `{skill id: "auto" / "focus" / "review" / "off" / null}`, `standards` is `{"3.CA.6": rule}` and means every skill with that code at the question grade of this class or child. A skill named by itself
+  wins. An id or code the game does not know is refused (`skills.<id>`, `standards.<code>` in `fields`). So is switching on a skill that has no questions at the question grade; `off` and `null` are fine at any grade. A new
+  question grade in the same call counts first.
+- `extra` (one child only) is `{skill id: grade}` and adds a skill from another grade on top, such as `{"m3_area": 3}` for a child at grade 5; `null` takes it off. It must be a skill and grade that the game has. The class's "off" does
+  not stop it, the child's own does.
+- Focus: four skills in a subject at most, for a class and for a child (`fields.skills`). When a later class change would bring a child above four, the child's own come first and the last ones of the class count as auto for that child:
+  the reply counts such children in `children.over_focus_limit`, and in the child's own call those skills have `over_limit: true`, `rule: "auto"`, `from: "class"`.
+- `422 all_skills_off`: a subject in use would have no skill left. A child can still end there through a new class or grade: then the other subject is asked, or, with nothing left at all, every skill of the grade.
+- **Set all** leaves children's own values alone. With `clear_children: true` it takes away the ones for the keys and skills that were sent, and no others. `changed`: children for whom the game now plays differently.
+  `left_alone`: children who keep an own value for something that was sent. `cleared`: children who lost one. With several keys in one call a child can be in two of them.
+- `children_with_own` is `[{id, own: 3}]`: who has settings of their own, and how many. Which ones, and the question grades, are only in the child's own call: the class page and the roster (`own_settings`, the same count) may be on a projector.
+- A child's `value` is what really counts, `from` says why, and `own` is what was set for this child (null: nothing). They differ for `voice` while the class has `voiceAnswers` off.
+- `skill` is `{id, subject, name, strand, grades, available, extra_grade, standard_code, rule, from, over_limit}`. `standard_code` is the one at the question grade that counts here (or at `extra_grade`), null when there is none (D65). `list` has what the controls need: `{key, label,
+  group, type, allowed, default, scope, who, support}`.
+- The owner, on the staff of a class, also gets `site`: `[{key, flag, value, label, ...}]`, the numbers for the whole site that only the owner changes (`SettingsList::site()`).
+- The three grades: the child's `appearance_grade` can be set here or with the roster's `PATCH`; it is one value. A class code still takes it away (D60).
+- "Start this class with the settings from this computer" (PLAT-67): the page sends the device's `qCount`, `fightRound`, `calmMode`, `cocoaBuild`, `roamLimit`, `unlockAllGames`, `currencyMode`, `timeOfDay`, `speechRate`, `readAloud` and `readChoices` as `set`, and
+  each skill that is `false` there as `"off"`, right after making the class.
+
+### For the packages that build on this
+- The sync (P-09): `Settings\Resolver::forStudent($app, $userId)` gives the config; put its `version` in every sync reply, and the config when the browser's version differs.
+- A server check of a switch (gifts, emotes, `social` for the ticket) reads `Resolver::values(Store::ofClass(...), Store::ofChildren(...)[$userId])`.
+- A new setting is one entry in the list, and nothing else. Whoever writes settings does it with `Store::save()` inside `Work::run()`, holding the class: it writes the log.
+- The owner's numbers are flags: `teacher_gift_week` (coins, 0 to 200) and `student_gift_week` (gifts, 0 to 3), which can go below what D43 and D44 say and never above, because the database refuses it.
+  P-47 and the gifts package read them with `$app->flags->get()`. `earnRate` in the config is the flag `earn_rate`, percent, 25 to 400, 100 = the normal pace (D37).
+- The log: `settings.class` and `settings.child`, one line for each change, `{key, old, new}`; null = not set, `skill:<id>` for a rule, `extra:<id>` for a skill from another grade.
+<!-- P-08: end -->

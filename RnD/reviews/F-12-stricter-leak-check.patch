@@ -1,0 +1,78 @@
+diff --git a/tools/leakwatch.py b/tools/leakwatch.py
+index a3ddadc..454daaf 100644
+--- a/tools/leakwatch.py
++++ b/tools/leakwatch.py
+@@ -19,6 +19,10 @@ INJECT = r"""(function () {
+   function site() {   // the game's own lines that led here
+     return new Error().stack.split('\n').map(function (l) { var m = /([\w.-]+\.js)[^:]*:(\d+):\d+\)?$/.exec(l); return m && !/^three/.test(m[1]) ? m[1] + ':' + m[2] : ''; }).filter(Boolean).slice(0, 4).join(' < ') || 'unknown';
+   }
++  var lis = new Map(), cvs = [], A = EventTarget.prototype, add = A.addEventListener, rem = A.removeEventListener, mk = document.createElement;
++  A.addEventListener = function (t, f, o) { if ((this === window || this === document) && f && !(o && o.once)) lis.set(t + '|' + lis.size + '|' + now, { t: this, y: t, f: f, n: ++now, at: site() }); return add.apply(this, arguments); };
++  A.removeEventListener = function (t, f) { var me = this; lis.forEach(function (l, k) { if (l.t === me && l.y === t && l.f === f) lis.delete(k); }); return rem.apply(this, arguments); };
++  document.createElement = function (n) { var e = mk.apply(document, arguments); if (/^canvas$/i.test(n)) cvs.push({ r: new WeakRef(e), n: ++now, at: site() }); return e; };
+   function birth(o) { if (!born.has(o)) born.set(o, { n: ++now, at: site() }); }
+   function hook() {
+     var T = window.THREE; Error.stackTraceLimit = 14;
+@@ -51,6 +55,7 @@ INJECT = r"""(function () {
+     [SD.E.stores.geo, SD.E.stores.mat].forEach(function (c) { for (var k in c) { S.add(c[k]); if (c[k].isMaterial) mat(c[k]); } });
+     return S;
+   }
++  function held(e, used) { var y = false; used.forEach(function (o) { if (o.isTexture && o.image === e) y = true; }); return y; }
+   window.__leaks = {
+     raw: raw,
+     mark: function () { from = now; base = raw(); return 0; },
+@@ -60,6 +65,10 @@ INJECT = r"""(function () {
+         var b = born.get(o); if (b.n <= from || used.has(o) || k === 'textures' && !onCard(o)) return;
+         var i = o.image, name = k + ': ' + (o.isDataTexture ? 'data ' : '') + (i && i.width ? i.width + 'x' + i.height + ' ' : '') + b.at; counts[k]++; where[name] = (where[name] || 0) + 1;
+       }); });
++      counts.listeners = counts.canvases = 0;
++      lis.forEach(function (l) { if (l.n > from) { counts.listeners++; var k = 'listeners: ' + l.at; where[k] = (where[k] || 0) + 1; } });
++      cvs = cvs.filter(function (c) { return c.r.deref(); });
++      cvs.forEach(function (c) { var e = c.r.deref(); if (c.n > from && e && !e.isConnected && !held(e, used)) { counts.canvases++; var k = 'canvases: ' + c.at; where[k] = (where[k] || 0) + 1; } });
+       return { counts: counts, where: where };
+     }
+   };
+diff --git a/tools/smoke.py b/tools/smoke.py
+index 4d9fce5..281344d 100644
+--- a/tools/smoke.py
++++ b/tools/smoke.py
+@@ -179,14 +179,19 @@ class Run:
+ 
+     def left_behind(self, act):
+         """Do something, then list what it made that is still held although nothing shows it."""
+-        self.b.ev("__leaks.mark()"); act(); return self.b.ev("__leaks.left()")
+-    def leaks(self, name, visit):
+-        """The first of something may fill a store that is kept on purpose (Santa's sleigh, when he happens to fly over).
+-        A leak comes back every time; so one clean time is enough."""
+-        for _ in range(3):
+-            left = self.left_behind(visit)
+-            if not any(left["counts"].values()): return
+-        self.leaked(left, name)
++        self.b.ev("__leaks.mark()"); act()
++        if self.b.is_chrome: self.b.cdp("HeapProfiler.collectGarbage")   # so that only canvases somebody still holds are counted
++        return self.b.ev("__leaks.left()")
++    def leaks(self, name, visit, n=2):
++        """Two visits at a time (a leak may come only every second visit). The first of something may fill a store that is
++        kept on purpose; a leak comes back from the same line of code, so only a line seen in two pairs counts."""
++        one = lambda: [visit() for _ in range(n)]
++        a = self.left_behind(one)
++        if not any(a["counts"].values()): return
++        b = self.left_behind(one); same = {w: k for w, k in b["where"].items() if w in a["where"]}
++        b["where"] = same
++        for k in ("textures", "geometries", "materials", "listeners", "canvases"): b["counts"][k] = sum(v for w, v in same.items() if w.startswith(k))
++        self.leaked(b, name)
+     def leaked(self, left, when):
+         for k, v in left["counts"].items():
+             if v: self.note(f"leak: {v} more {k} after {when}. " + "; ".join(f"{n} x {w}" for w, n in left["where"].items() if w.startswith(k))[:500])
+@@ -204,9 +209,9 @@ class Run:
+             # near enough for the detailed kid, far enough for the simple ones; and everybody makes a snow angel
+             b.ev("(function (p) { for (var i = 0; i < 10; i++) SD.Town.updateRemote('fake' + i, p.x + i * 2, p.z + 2, 0, 'snowangel'); })(SD.Town.test.state())"); secs(6)
+             b.ev("SD.Town.test.fakeRemotes(0)"); secs(1)
+-        for what, act, n in (("lodge trips", trip, 10), ("rounds of 10 classmates", classmates, 5)):
++        for what, act, n in (("rounds of 10 cards", lambda: b.ev("for (var i = 0; i < 10; i++) SD.Kid.snapNow(SD.Kid.randomLook(1 + i % 5), 'bust', 96); 0"), 6), ("lodge trips", trip, 10), ("rounds of 10 classmates", classmates, 5)):
+             act(); act(); before = b.ev("__leaks.raw()")
+-            self.leaks(f"{n - 2} more {what}", lambda: [act() for _ in range(n - 2)]); after = b.ev("__leaks.raw()")
++            self.leaks(f"{n - 2} more {what}", lambda: [act() for _ in range((n - 2) // 2 or 1)]); after = b.ev("__leaks.raw()")
+             print(f"  {what}: " + ", ".join(f"{k} {before[k]} -> {after[k]}" for k in ("textures", "geometries", "programs", "materials")), flush=True)
+         b.ev("window.__turbo = false; window.__draw = 1; 0"); self.check()
+ 

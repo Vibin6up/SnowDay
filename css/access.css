@@ -714,19 +714,14 @@ body.a11y-calm .scan-focus{
 #mathBoard{
   position:fixed;
   z-index:44;
-  left:50%;
-  transform:translateX(-50%);
-  top:calc(env(safe-area-inset-top,0px) + 8px);
-  width:min(680px,calc(100vw - 24px));
-  max-height:min(38vh,340px);
   display:flex;
   flex-direction:column;
   gap:6px;
-  padding:8px 12px 10px;
+  padding:6px 10px 8px;
   background:var(--paper);
   border:4px solid var(--ink);
   border-radius:22px;
-  box-shadow:0 7px 0 var(--ink), 0 18px 36px rgba(22,40,92,.32), var(--hi);
+  box-shadow:var(--hi);
 }
 #mathBoard[hidden]{ display:none !important; }
 .mb-head{
@@ -753,32 +748,42 @@ body.a11y-calm .scan-focus{
   min-height:36px;
   padding:6px;
 }
-/* In world games without #qCard, sit cleanly below #banner */
-#mathBoard.mb-world,
-#mathBoard:not(.mb-docked){
-  top:calc(env(safe-area-inset-top,0px) + 176px);
-  max-height:min(44vh,360px);
-}
-/* When docked above #qCard, stay compact at top-center so answer buttons are never covered */
-#mathBoard.mb-docked{
-  top:calc(env(safe-area-inset-top,0px) + 8px);
-  max-height:min(37vh,300px);
-}
-.mb-bar{
-  flex:none;
-  display:flex;
-  align-items:center;
-  gap:8px;
-  flex-wrap:wrap;
-  padding:5px 8px;
-  border-radius:14px;
-  background:#eaf4ff;
-  border:2px solid rgba(29,43,79,.16);
-}
+/* Whiteboard.positionBoard() sets left, top, width and height. */
+.mb-row{ flex:1 1 auto; min-height:0; display:flex; gap:8px; }
+.mb-pic{ flex:none; display:flex; overflow:hidden; border:3px solid var(--ink); border-radius:14px; background:#fff; }
+.mb-pic[hidden]{ display:none; }
+.mb-pic > *{ margin:auto; }
+.mb-pic svg{ max-width:100%; height:auto; }
+.mb-pic .big{ font-weight:700; font-size:54px; line-height:1.05; white-space:nowrap; }
+.mb-ask{ flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-family:var(--read); font-weight:700; font-size:20px; line-height:1.2; color:var(--ink); }
+.mb-ask:empty{ display:none; }
+.mb-ask span{ padding:2px 12px; border:2px solid var(--ink); border-radius:999px; background:#fff4c4; }
+.mb-ask span span{ padding:0; border:0; background:none; }
+.mb-typer{ position:absolute; width:min(300px,60%); padding:0 4px; border:2px dashed var(--ink-2); border-radius:6px; background:rgba(255,255,255,.85); outline:none; }
+.mb-narrow .mb-head h2{ display:none; }
+.mb-narrow .mb-bar{ flex:1; gap:5px; }
+#mathBoard.mb-narrow .mb-bar .btn.small{ padding:0 10px; }
+.mb-ask b{ flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; line-height:1.4; }
+#mathBoard:focus{ outline:none; }
+
+/* The card while the board or a chart is open: one-line title, room for the tools, answers. See positionBoard(). */
+#qCard.open.work{ --k:var(--wk,1) !important; --cols:var(--wcols,4) !important; --bz:var(--wbz,1) !important; --ah:clamp(56px,11vh,84px);
+  width:min(1360px,calc(100vw - 24px)); height:var(--wh); max-height:none; overflow:hidden; gap:8px; padding:8px 14px 14px;
+  grid-template:"head" auto "body" minmax(0,1fr) "ans" auto "foot" auto / minmax(0,1fr); }
+#qCard.open.work .q-title{ font-size:var(--wt,24px); white-space:nowrap; overflow:hidden; line-height:1.5; padding:0; }
+#qCard.open.work.work-wrap .q-title{ white-space:normal; overflow:visible; line-height:1.5; }
+#qCard.open.work .q-foot{ min-height:0 !important; }
+#qCard.open.work.work-idle .q-foot{ display:none; }
+#qCard.open.work .q-body{ margin-right:var(--wdock,0); overflow:auto; }
+#qCard.open.work.work-board .q-body{ display:none; }
+@media (max-width:1100px){ #qCard.open.work .q-count{ display:none; }
+  /* the chart buttons come after a few misses: they must not squeeze the title */
+  #qCard.open.work .q-head .btn, #qCard.open.work .q-tool-btn{ height:44px; min-height:44px; padding:0 9px; font-size:14px; } }
+.mb-bar{ flex:none; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .mb-dot,.mb-col{
   flex:none;
-  width:28px;
-  height:28px;
+  width:44px;
+  height:44px;
   padding:0;
   border-radius:50%;
   border:3px solid var(--ink);
@@ -792,16 +797,18 @@ body.a11y-calm .scan-focus{
 .mb-dot[aria-pressed="true"],
 .mb-dot.on,
 .mb-col[aria-pressed="true"]{
-  transform:scale(1.14);
-  box-shadow:0 0 0 2.5px #ffffff, 0 0 0 5px var(--ink);
+  box-shadow:inset 0 0 0 4px #ffffff;
 }
-.mb-bar .btn.small{
-  min-height:34px;
-  padding:0 12px;
-  font-size:14px;
+#mathBoard .mb-bar .btn.small{
+  min-height:44px;
+  min-width:44px;
+  padding:0 14px;
+  font-size:16px;
   border-width:2.5px;
   box-shadow:0 2px 0 var(--ink), var(--hi);
 }
+body.a11y-large #mathBoard .mb-bar .btn.small,
+body.a11y-xlarge #mathBoard .mb-bar .btn.small{ font-size:19px; }
 .mb-bar .mb-tool[aria-pressed="true"]{
   background:linear-gradient(180deg,#ffe588 0%,var(--sun) 100%);
 }
@@ -835,8 +842,8 @@ body.a11y-calm .scan-focus{
 .mb-wrap{
   position:relative;
   flex:1 1 auto;
-  min-height:96px;
-  width:100%;
+  min-height:0;
+  min-width:0;
   border:3px solid var(--ink);
   border-radius:14px;
   overflow:hidden;
@@ -856,8 +863,6 @@ body.a11y-calm .scan-focus{
   cursor:crosshair;
 }
 @media (max-height:740px){
-  #mathBoard.mb-docked{ max-height:36vh; padding:7px 10px 8px; gap:5px; }
-  .mb-wrap{ min-height:88px; }
   #qBoardBtn{ height:46px; padding:0 12px; font-size:15px; }
 }
 
@@ -952,7 +957,7 @@ body.a11y-calm .scan-focus{
   background:var(--paper, #ffffff);
   border:4px solid var(--ink);
   border-radius:20px;
-  box-shadow:0 7px 0 var(--ink), 0 18px 34px rgba(22,40,92,.3), var(--hi);
+  box-shadow:var(--hi);
   color:var(--ink);
   overflow:hidden;
 }
@@ -990,7 +995,7 @@ body.a11y-calm .scan-focus{
   font-variant-numeric:tabular-nums;
   white-space:nowrap;
 }
-.mt-chip[hidden]{ display:none; }
+.mt-chip[hidden],.is-short .mt-chip{ display:none; }     /* a low window: the row goes to the chart */
 .mt-actions{
   margin-left:auto;
   display:inline-flex;
@@ -998,8 +1003,8 @@ body.a11y-calm .scan-focus{
   gap:5px;
 }
 .mt-btn{
-  min-height:28px;
-  padding:0 9px;
+  min-height:44px;
+  padding:0 11px;
   border:2px solid var(--ink);
   border-radius:999px;
   background:#ffffff;
@@ -1018,7 +1023,7 @@ body.a11y-calm .scan-focus{
   box-shadow:0 0 0 var(--ink);
 }
 .mt-btn.mt-close{
-  min-width:28px;
+  min-width:44px;
   padding:0 7px;
   background:#ffe4e7;
 }
@@ -1033,6 +1038,8 @@ body.a11y-calm .scan-focus{
 .hc-grid{
   display:grid;
   grid-template-columns:repeat(10,minmax(0,1fr));
+  grid-auto-rows:minmax(20px,1fr);
+  min-height:100%;
   gap:3px;
   padding:2px;
 }
@@ -1072,6 +1079,8 @@ body.a11y-calm .scan-focus{
 .mt-grid{
   display:grid;
   grid-template-columns:repeat(13,minmax(0,1fr));
+  grid-auto-rows:minmax(17px,1fr);
+  min-height:100%;
   gap:2px;
   padding:2px;
 }

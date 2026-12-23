@@ -1116,7 +1116,7 @@ If you say nothing, the plan uses the default.
 12. May pilot children keep their coins and items when the game opens more widely? **Default: yes.**
 
 ### Look and play
-13. Headphones on an afro: band partly sunk into the hair, or fully on top? **Default: partly sunk.**
+13. **Settled (D83):** headphones go in front of the poofs; the poofs move back slightly in the models if needed.
 14. Offer three body builds, shown as pictures without words? **Default: yes.**
 15. Change pet "boy / girl" collars to a color choice? **Default: yes.**
 16. **Settled (decided 12-22):** the grade chip is removed from the student's screen. A student who joins with a class code takes the class's appearance grade, and the teacher can change it per student afterwards for multi-grade classes. No grade, level or subject label is shown to students anywhere.
@@ -1175,3 +1175,38 @@ If you say nothing, the plan uses the default.
 
 ### Grade chip (decided)
 - The grade chip is removed from the student's screen. Joining with a class code sets the class's appearance grade; the teacher can change it per student.
+
+### A roomier town with ten house lots (new) (you asked) (decided)
+- The town map is redesigned, not just extended: ten house lots placed so every house has a yard, a porch you can see from the street, and neighbours on both sides.
+- The whole map is more spread out. The Map button still takes a child anywhere at once, and faster rides make the distances feel shorter.
+- On weak Chromebooks, far-away parts of town are drawn simply or not at all until the child gets close.
+- Designed before the ten-lots work and before the art overhaul builds the town's pieces, so nothing is built twice.
+
+### The reindeer flies (new) (you asked) (decided)
+- The reindeer mount can take off, fly over the town and land.
+- A height limit and the map's edges keep children from flying out of the world.
+- It lands only where a child could stand; it cannot be used to get inside a building or a game.
+- In a neighborhood, other children see you flying.
+- Your pet comes with you (see "Pets ride along" below).
+
+### Santa's presents in a shared town (changed) (you asked) (decided)
+- Santa drops 3 presents each fly-by, spread across the map, so one is always fairly near every child.
+- Every child can pick up any one of the three. Once they have one, the other two disappear for that child only.
+- One child taking a present never takes it away from anyone else: friendly, not a race.
+- Each present is still 5 coins plus a bonus question worth 20 more. Solo play works the same way.
+
+### More to find and do around town (new) (you asked) (decided)
+- The three golden snowflakes are improved: better hiding places that change each day, a sparkle and a sound when one is near, and no way to collect one twice.
+- Many more secrets hidden around the map to find and collect.
+- Travel goals: for example a ramp jump with each kind of ride, visiting every corner of the map, and following animal tracks.
+- The achievements window is rebuilt with a cleaner layout that can hold far more, with pictures for young readers.
+- More to unlock, and different kinds of prize: decorations for the house, things to wear and emotes, not only trophies.
+- Coin prizes stay small, so earning still comes mostly from learning; the prizes are things.
+
+### Pets ride along (new) (you asked) (decided)
+- On the snowmobile and other fast rides, and on the flying reindeer, your pet rides behind you or on your shoulders; a bird pet flies alongside.
+- The seat and shoulder positions are built into the pet and ride models when they are remade.
+- **Three town layouts, one per neighborhood (D74).** Star Wreath, then Sleeping Snowman, then Lantern Street, repeating;
+  same buildings, secrets and signposts in each, different positions. Teachers can pick the layout for each
+  neighborhood or make them all the same. Design only until the owner directs the town work.
+

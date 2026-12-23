@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Classes;
 
-use SnowDay\Auth\Names;
+use SnowDay\Auth\{Names, SignIn};
 use SnowDay\Core\{ApiError, Call, Db, Response};
 
 /**
@@ -82,7 +82,7 @@ final class RosterCalls
             if ($status === 'left' && (!$tookOut || $elsewhere)) {
                 throw ClassError::of($tookOut ? 'in_another_class' : 'code_needed');
             }
-            if (Enrollments::isFull($db, $class)) {
+            if (Enrollments::isFull($db, $class, $call->app->config)) {
                 throw ClassError::of('class_full');
             }
             $from = Enrollments::enter($db, $classId, $userId, $call->caller->userId);
@@ -116,6 +116,7 @@ final class RosterCalls
                 return;
             }
             Enrollments::end($db, $classId, $userId, 'removed', 'teacher_removed', $call->caller->userId);
+            SignIn::sessions($call)->revokeAll($userId);
             Work::audit($call, 'student.removed', $classId, 'user', $userId);
         }, $ranOut);
     }
@@ -152,7 +153,7 @@ final class RosterCalls
                 [$toId, $class[$fromId]['owner_user_id']]) === null) {
                 throw ClassError::of('owner_must_move');
             }
-            if (Enrollments::isFull($db, $class[$toId])) {
+            if (Enrollments::isFull($db, $class[$toId], $call->app->config)) {
                 throw ClassError::of('class_full');
             }
             Enrollments::enter($db, $toId, $userId, $call->caller->userId);
@@ -184,23 +185,25 @@ final class RosterCalls
         return self::rows($db, $classId, 'AND e.user_id = ?', [$userId])[0] ?? throw ApiError::of('not_found');
     }
 
-    /** Coins, last day and grades only for children who are in the class now: the rest is not this teacher's to see. */
+    /**
+     * The roster may stand on a projector (D60): no question grade, and of a child's own settings only how many there are, never
+     * which. The settings calls for one child have the rest. The same row answers the calls above. A child who is not in the
+     * class now shows no day, grade or number: that is not this teacher's to see.
+     */
     private static function rows(Db $db, int $classId, string $where, array $values): array
     {
-        $rows = $db->all("SELECT u.public_id, u.display_name, u.name_source, u.auth_type, u.last_active_day, e.status, e.joined_at, e.ended_at, e.end_reason, w.balance,
-            c.appearance_grade AS c_look, c.q_grade_math AS c_math, c.q_grade_ela AS c_ela, c.subject_mode AS c_mode,
-            s.appearance_grade, s.q_grade_math, s.q_grade_ela, s.subject_mode
+        $rows = $db->all("SELECT u.public_id, u.display_name, u.last_active_day, e.status, COALESCE(s.appearance_grade, c.appearance_grade) AS looks,
+            (s.appearance_grade IS NOT NULL) + (s.q_grade_math IS NOT NULL) + (s.q_grade_ela IS NOT NULL) + (s.subject_mode IS NOT NULL) AS own, s.game_json, s.access_json,
+            (SELECT COUNT(*) FROM student_skill_rules k WHERE k.class_id = e.class_id AND k.user_id = e.user_id) AS skills
             FROM enrollments e JOIN users u ON u.id = e.user_id JOIN class_settings c ON c.class_id = e.class_id
-            LEFT JOIN student_settings s ON s.class_id = e.class_id AND s.user_id = e.user_id LEFT JOIN wallets w ON w.user_id = e.user_id
+            LEFT JOIN student_settings s ON s.class_id = e.class_id AND s.user_id = e.user_id
             WHERE e.class_id = ? AND u.status <> 'deleted' $where ORDER BY u.display_name, u.id", [$classId, ...$values]);
         return array_map(function (array $r): array {
             $in = $r['status'] === 'active';
-            return ['id' => $r['public_id'], 'display_name' => $r['display_name'], 'name_made_up' => $r['name_source'] === 'auto', 'login' => $r['auth_type'],
-                'status' => $r['status'], 'joined_at' => Work::ms($r['joined_at']), 'ended_at' => Work::ms($r['ended_at']), 'end_reason' => $r['end_reason'],
-                'last_active_day' => $in ? $r['last_active_day'] : null, 'coins' => $in ? (int) $r['balance'] : null,
-                'appearance_grade' => $in ? $r['appearance_grade'] ?? $r['c_look'] : null,
-                'q_grade' => $in ? ['math' => $r['q_grade_math'] ?? $r['c_math'], 'ela' => $r['q_grade_ela'] ?? $r['c_ela']] : null,
-                'overrides' => $in ? array_values(array_filter(['appearance_grade', 'q_grade_math', 'q_grade_ela', 'subject_mode'], fn ($k) => $r[$k] !== null)) : []];
+            $keys = fn (?string $json): int => count(array_filter((array) json_decode($json ?? '', true), fn ($v) => $v !== null));
+            return ['id' => $r['public_id'], 'display_name' => $r['display_name'], 'status' => $r['status'],
+                'last_active_day' => $in ? $r['last_active_day'] : null, 'appearance_grade' => $in ? $r['looks'] : null,
+                'own_settings' => $in ? (int) $r['own'] + $r['skills'] + $keys($r['game_json']) + $keys($r['access_json']) : null];
         }, $rows);
     }
 }

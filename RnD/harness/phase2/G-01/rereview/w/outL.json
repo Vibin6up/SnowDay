@@ -1,0 +1,2015 @@
+{
+"rates": {
+"audioFinish": 3,
+"finishShare": 0.5,
+"first": 2,
+"games": {
+"bakery": {
+"finish": 5,
+"minSecs": 100,
+"pickupCap": 3,
+"pickups": {
+"cookie": {
+"pay": 1,
+"per": 2,
+"up": true
+}
+},
+"questions": 5,
+"quickSecs": 5
+},
+"cocoa": {
+"finish": 2,
+"pickupCap": 3,
+"pickups": {
+"perfect": {
+"pay": 1,
+"per": 1
+},
+"vip": {
+"pay": 1,
+"per": 1
+}
+},
+"questions": 8
+},
+"delivery": {
+"finish": 3,
+"pickupCap": 3,
+"pickups": {
+"parcel": {
+"pay": 1,
+"per": 4
+}
+},
+"questions": 5
+},
+"fishing": {
+"finish": 2,
+"pickupCap": 3,
+"pickups": {
+"treasure": {
+"pay": 3,
+"per": 1
+},
+"trout": {
+"pay": 2,
+"per": 1
+}
+},
+"questions": 6
+},
+"skating": {
+"finish": 1,
+"pickupCap": 2,
+"pickups": {
+"star": {
+"pay": 1,
+"per": 3
+}
+},
+"questions": 6
+},
+"sled": {
+"finish": {
+"bunny": 2,
+"peak": 4,
+"pine": 3
+},
+"pickupCap": 3,
+"pickups": {
+"flake": {
+"pay": 1,
+"per": 20
+}
+},
+"questions": 5,
+"variant": "bunny"
+},
+"snowball": {
+"finish": 8,
+"minSecs": 100,
+"minSecsPer": {
+"asked": 9,
+"right": 20
+},
+"pickupCap": 3,
+"pickups": {
+"decoy": {
+"pay": 1,
+"per": 2
+},
+"hit": {
+"pay": 1,
+"per": 10
+}
+},
+"questions": 5
+},
+"snowman": {
+"finish": 3,
+"minSecs": 75,
+"pickupCap": 3,
+"pickups": {
+"allPicks": {
+"pay": 1,
+"per": 1
+},
+"theme": {
+"pay": 2,
+"per": 1
+}
+},
+"questions": 4,
+"quickSecs": 5
+},
+"studio": {
+"daily": {
+"jingle": {
+"minSecs": 50,
+"pay": 4
+}
+},
+"finish": 0,
+"minSecs": 55,
+"pickupCap": 0,
+"pickups": {},
+"questions": 3,
+"quickSecs": 5
+}
+},
+"quickRight": 0.75,
+"retry": 1
+},
+"got": [
+{
+"confirmText": "",
+"daily": 2,
+"diskCoins": 2,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 1,
+"honest": 1,
+"pickups": {},
+"retry": 0,
+"secs": 95.667,
+"total": 5,
+"variant": "bunny"
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "sled",
+"hud": {
+"coins": 2,
+"flakes": 0,
+"right": 3,
+"tricks": 0
+},
+"log": {
+"coins": 2,
+"maxStars": 3,
+"quit": false,
+"right": 3,
+"secs": 96,
+"stars": 1,
+"total": 5
+},
+"memCoins": 2,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-stay-in-lane",
+"read": 2,
+"sd": 0,
+"seq": [
+1
+],
+"slope": "bunny",
+"steerOnly": 1,
+"think": 6
+},
+"payTimes": [
+19.3
+],
+"pays": [
+"2"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+0,
+1,
+1,
+0
+],
+"res": {
+"chip": "2",
+"coinsText": "+2\u00a0coins",
+"head": "What a ride!",
+"lines": [
+"\ud83d\udef7 Slope: Bunny Slope",
+"Right gates: 3 of 5",
+"Best streak: 2 in a row",
+"Snowflakes caught: 0"
+],
+"stars": "1 of 3 stars"
+},
+"resultsShown": 1,
+"right": 3,
+"secs": 96.1,
+"secsAll": 102.1,
+"seen": [
+{
+"banner": "Nice! \u2713 >  \u2b50 +2\n  \u270f\ufe0f Board",
+"chip": "2",
+"feed": "",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 12.1,
+"t": 19.3,
+"wallet": 2
+},
+{
+"banner": "Not quite. \u201clips\u201d and \u201cleaf\u201d both start with the \u201cl\u201d sound.\n  \u270f\ufe0f Board",
+"chip": "2",
+"feed": "",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 12.1,
+"t": 35.3,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 \"you\"\n  \u270f\ufe0f Board",
+"chip": "2",
+"feed": "",
+"k": 3,
+"ok": 1,
+"paidNow": 0,
+"since": 12.1,
+"t": 52.4,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 \"wish\"  \ud83d\udd25 x2\n  \u270f\ufe0f Board",
+"chip": "2",
+"feed": "",
+"k": 4,
+"ok": 1,
+"paidNow": 0,
+"since": 12.1,
+"t": 68.4,
+"wallet": 2
+},
+{
+"banner": "Not quite. \u201cfast\u201d and \u201cslow\u201d are opposites.\n  \u270f\ufe0f Board",
+"chip": "2",
+"feed": "",
+"k": 5,
+"ok": 0,
+"paidNow": 0,
+"since": 12.1,
+"t": 84.4,
+"wallet": 2
+}
+],
+"wallet": 2
+},
+{
+"confirmText": "",
+"daily": 2,
+"diskCoins": 4,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 1,
+"honest": 1,
+"pickups": {},
+"retry": 0,
+"secs": 90.123,
+"total": 5,
+"variant": "pine"
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "sled",
+"hud": {
+"coins": 2,
+"flakes": 0,
+"right": 2,
+"tricks": 0
+},
+"log": {
+"coins": 2,
+"maxStars": 5,
+"quit": false,
+"right": 2,
+"secs": 90,
+"stars": 1,
+"total": 5
+},
+"memCoins": 4,
+"nLogs": 1,
+"opt": {
+"grade": 3,
+"kind": "x-stay-in-lane",
+"read": 2,
+"sd": 0,
+"seq": [
+1
+],
+"slope": "pine",
+"steerOnly": 1,
+"think": 6
+},
+"payTimes": [
+137.8
+],
+"pays": [
+"2"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+0,
+0,
+0,
+1
+],
+"res": {
+"chip": "40",
+"coinsText": "+20\u00a0coins",
+"head": "What a ride!",
+"lines": [
+"\ud83c\udfbf Slope: Pine Run",
+"Right gates: 2 of 5",
+"Snowflakes caught: 0"
+],
+"stars": "1 of 5 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 90.6,
+"secsAll": 96.6,
+"seen": [
+{
+"banner": "Nice! \u2713 10  \u2b50 +20\n  \u270f\ufe0f Board",
+"chip": "40",
+"feed": "",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 10,
+"t": 137.8,
+"wallet": 2
+},
+{
+"banner": "Not quite. Subtract the ones, then the tens, then the hundreds. Trade from the next place ",
+"chip": "40",
+"feed": "",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 153.8,
+"wallet": 2
+},
+{
+"banner": "Not quite. \u201cdoesn't\u201d is short for \u201cdoes not\u201d.\n  \u270f\ufe0f Board",
+"chip": "40",
+"feed": "",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 169.8,
+"wallet": 2
+},
+{
+"banner": "Not quite. \u201cIts\u201d means it belongs to it.\n  \u270f\ufe0f Board",
+"chip": "40",
+"feed": "",
+"k": 4,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 185.8,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 10\n  \u270f\ufe0f Board",
+"chip": "40",
+"feed": "",
+"k": 5,
+"ok": 1,
+"paidNow": 0,
+"since": 10,
+"t": 201.8,
+"wallet": 2
+}
+],
+"wallet": 2
+},
+{
+"confirmText": "",
+"daily": 2,
+"diskCoins": 6,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 1,
+"honest": 1,
+"pickups": {},
+"retry": 0,
+"secs": 90.717,
+"total": 5,
+"variant": "peak"
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "sled",
+"hud": {
+"coins": 2,
+"flakes": 0,
+"right": 3,
+"tricks": 0
+},
+"log": {
+"coins": 2,
+"maxStars": 5,
+"quit": false,
+"right": 3,
+"secs": 91,
+"stars": 1,
+"total": 5
+},
+"memCoins": 6,
+"nLogs": 1,
+"opt": {
+"grade": 5,
+"kind": "x-stay-in-lane",
+"read": 2,
+"sd": 0,
+"seq": [
+1
+],
+"slope": "peak",
+"steerOnly": 1,
+"think": 6
+},
+"payTimes": [
+275.1
+],
+"pays": [
+"2"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+1,
+1,
+0,
+0
+],
+"res": {
+"chip": "$1.50",
+"coinsText": "+$0.50",
+"head": "What a ride!",
+"lines": [
+"\ud83c\udfc2 Slope: Avalanche Peak",
+"Right gates: 3 of 5",
+"Best streak: 3 in a row",
+"Snowflakes caught: 0"
+],
+"stars": "1 of 5 stars"
+},
+"resultsShown": 1,
+"right": 3,
+"secs": 91.1,
+"secsAll": 97.2,
+"seen": [
+{
+"banner": "Nice! \u2713 0.02  \u2b50 +$0.50\n  \u270f\ufe0f Board",
+"chip": "$1.50",
+"feed": "",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 9.9,
+"t": 275.1,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 \"state of\"  \ud83d\udd25 x2\n  \u270f\ufe0f Board",
+"chip": "$1.50",
+"feed": "",
+"k": 2,
+"ok": 1,
+"paidNow": 0,
+"since": 9.9,
+"t": 291.1,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 9  \ud83d\udd25 x3\n  \u270f\ufe0f Board",
+"chip": "$1.50",
+"feed": "",
+"k": 3,
+"ok": 1,
+"paidNow": 0,
+"since": 9.9,
+"t": 307.1,
+"wallet": 2
+},
+{
+"banner": "Not quite. Use twelfths: 2/3 = 8/12. 8/12 + 3/12 = 11/12.\n  \u270f\ufe0f Board",
+"chip": "$1.50",
+"feed": "",
+"k": 4,
+"ok": 0,
+"paidNow": 0,
+"since": 9.9,
+"t": 323.1,
+"wallet": 2
+},
+{
+"banner": "Not quite. 19 has only two factors, 1 and 19. The others are not prime, like 57 = 3 \u00d7 19.\n",
+"chip": "$1.50",
+"feed": "",
+"k": 5,
+"ok": 0,
+"paidNow": 0,
+"since": 9.9,
+"t": 339.1,
+"wallet": 2
+}
+],
+"wallet": 2
+},
+{
+"confirmText": "",
+"daily": 2,
+"diskCoins": 8,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 1,
+"honest": 1,
+"pickups": {},
+"retry": 0,
+"secs": 96.987,
+"total": 5,
+"variant": "bunny"
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "sled",
+"hud": {
+"coins": 2,
+"flakes": 0,
+"right": 2,
+"tricks": 0
+},
+"log": {
+"coins": 2,
+"maxStars": 3,
+"quit": false,
+"right": 2,
+"secs": 97,
+"stars": 1,
+"total": 5
+},
+"memCoins": 8,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-stay-in-lane",
+"read": 2,
+"sd": 1,
+"seq": [
+1
+],
+"slope": "bunny",
+"steerOnly": 1,
+"think": 6
+},
+"payTimes": [
+416.5
+],
+"pays": [
+"2"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+0,
+0,
+1,
+0
+],
+"res": {
+"chip": "8",
+"coinsText": "+2\u00a0coins",
+"head": "What a ride!",
+"lines": [
+"\ud83d\udef7 Slope: Bunny Slope",
+"Right gates: 2 of 5",
+"Snowflakes caught: 0"
+],
+"stars": "1 of 3 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 97.4,
+"secsAll": 103.4,
+"seen": [
+{
+"banner": "Nice! \u2713 \"sock\"  \u2b50 +2\n  \u270f\ufe0f Board",
+"chip": "8",
+"feed": "",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 12.1,
+"t": 416.5,
+"wallet": 2
+},
+{
+"banner": "Not quite. \u201cglobe\u201d starts with \u201cgl\u201d: g and l blend together.\n  \u270f\ufe0f Board",
+"chip": "8",
+"feed": "",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 12.1,
+"t": 432.5,
+"wallet": 2
+},
+{
+"banner": "Not quite. 3 + 7 = 10. Start at 3 and count on 7.\n  \u270f\ufe0f Board",
+"chip": "8",
+"feed": "",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 12.1,
+"t": 449.6,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 6\n  \u270f\ufe0f Board",
+"chip": "8",
+"feed": "",
+"k": 4,
+"ok": 1,
+"paidNow": 0,
+"since": 12.1,
+"t": 466.7,
+"wallet": 2
+},
+{
+"banner": "Not quite. 7 tens is 70. 70 and 2 more is 72.\n  \u270f\ufe0f Board",
+"chip": "8",
+"feed": "",
+"k": 5,
+"ok": 0,
+"paidNow": 0,
+"since": 12.1,
+"t": 482.7,
+"wallet": 2
+}
+],
+"wallet": 2
+},
+{
+"confirmText": "",
+"daily": 3,
+"diskCoins": 11,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 1,
+"honest": 1,
+"pickups": {
+"flake": 26
+},
+"retry": 0,
+"secs": 91.245,
+"total": 5,
+"variant": "pine"
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 1,
+"played": true,
+"total": 3
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 1,
+"played": true,
+"total": 3
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "sled",
+"hud": {
+"coins": 2,
+"flakes": 26,
+"right": 1,
+"tricks": 2
+},
+"log": {
+"coins": 3,
+"maxStars": 5,
+"quit": false,
+"right": 1,
+"secs": 91,
+"stars": 1,
+"total": 5
+},
+"memCoins": 11,
+"nLogs": 1,
+"opt": {
+"grade": 3,
+"kind": "x-stay-in-lane",
+"read": 2,
+"sd": 1,
+"seq": [
+1
+],
+"slope": "pine",
+"steerOnly": 1,
+"think": 6
+},
+"payTimes": [
+527.3,
+603.1
+],
+"pays": [
+"2",
+"1x"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+0,
+0,
+0,
+0
+],
+"res": {
+"chip": "110",
+"coinsText": "+30\u00a0coins",
+"head": "Nice ride!",
+"lines": [
+"\ud83c\udfbf Slope: Pine Run",
+"Right gates: 1 of 5",
+"Jump tricks: 2",
+"Snowflakes caught: 26"
+],
+"stars": "1 of 5 stars"
+},
+"resultsShown": 1,
+"right": 1,
+"secs": 91.7,
+"secsAll": 97.7,
+"seen": [
+{
+"banner": "Nice! \u2713 36  \u2b50 +20\n  \u270f\ufe0f Board",
+"chip": "100",
+"feed": "",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 10,
+"t": 527.3,
+"wallet": 2
+},
+{
+"banner": "Not quite. 811 is between 800 and 900. It is closer to 800.\n  \u270f\ufe0f Board",
+"chip": "100",
+"feed": "",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 543.3,
+"wallet": 2
+},
+{
+"banner": "Not quite. \u201cbreak\u201d is a tricky verb. In the past it becomes \u201cbroke\u201d, not \u201cbreaked\u201d.\n  \u270f\ufe0f B",
+"chip": "100",
+"feed": "",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 559.3,
+"wallet": 2
+},
+{
+"banner": "Not quite. \u201cshirt\u201d is spelled with \u201cir\u201d. Er, ir, and ur can sound the same, so remember th",
+"chip": "100",
+"feed": "",
+"k": 4,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 575.3,
+"wallet": 2
+},
+{
+"banner": "Not quite. -er can mean a person who does something. So \u201cskater\u201d means a person who skates",
+"chip": "100",
+"feed": "",
+"k": 5,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 591.3,
+"wallet": 2
+}
+],
+"wallet": 3
+},
+{
+"confirmText": "",
+"daily": 2,
+"diskCoins": 13,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 1,
+"honest": 1,
+"pickups": {},
+"retry": 0,
+"secs": 89.067,
+"total": 5,
+"variant": "peak"
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "sled",
+"hud": {
+"coins": 2,
+"flakes": 0,
+"right": 4,
+"tricks": 0
+},
+"log": {
+"coins": 2,
+"maxStars": 5,
+"quit": false,
+"right": 4,
+"secs": 89,
+"stars": 1,
+"total": 5
+},
+"memCoins": 13,
+"nLogs": 1,
+"opt": {
+"grade": 5,
+"kind": "x-stay-in-lane",
+"read": 2,
+"sd": 1,
+"seq": [
+1
+],
+"slope": "peak",
+"steerOnly": 1,
+"think": 6
+},
+"payTimes": [
+632.2
+],
+"pays": [
+"2"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+1,
+0,
+1,
+1
+],
+"res": {
+"chip": "$3.25",
+"coinsText": "+$0.50",
+"head": "Super snowboarding!",
+"lines": [
+"\ud83c\udfc2 Slope: Avalanche Peak",
+"Right gates: 4 of 5",
+"Best streak: 2 in a row",
+"Snowflakes caught: 0"
+],
+"stars": "1 of 5 stars"
+},
+"resultsShown": 1,
+"right": 4,
+"secs": 89.5,
+"secsAll": 95.5,
+"seen": [
+{
+"banner": "Nice! \u2713 \"watches\"  \u2b50 +$0.50\n  \u270f\ufe0f Board",
+"chip": "$3.25",
+"feed": "",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 9.9,
+"t": 632.2,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 41,740  \ud83d\udd25 x2\n  \u270f\ufe0f Board",
+"chip": "$3.25",
+"feed": "",
+"k": 2,
+"ok": 1,
+"paidNow": 0,
+"since": 9.9,
+"t": 648.2,
+"wallet": 2
+},
+{
+"banner": "Not quite. 47 \u00d7 21 = 987, so 987 \u00f7 47 = 21.\n  \u270f\ufe0f Board",
+"chip": "$3.25",
+"feed": "",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 9.9,
+"t": 664.2,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 9.1\n  \u270f\ufe0f Board",
+"chip": "$3.25",
+"feed": "",
+"k": 4,
+"ok": 1,
+"paidNow": 0,
+"since": 9.9,
+"t": 680.2,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 68,068  \ud83d\udd25 x2\n  \u270f\ufe0f Board",
+"chip": "$3.25",
+"feed": "",
+"k": 5,
+"ok": 1,
+"paidNow": 0,
+"since": 9.9,
+"t": 696.2,
+"wallet": 2
+}
+],
+"wallet": 2
+},
+{
+"confirmText": "",
+"daily": 2,
+"diskCoins": 15,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 1,
+"honest": 1,
+"pickups": {
+"flake": 5
+},
+"retry": 0,
+"secs": 94.215,
+"total": 5,
+"variant": "bunny"
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "sled",
+"hud": {
+"coins": 2,
+"flakes": 5,
+"right": 4,
+"tricks": 0
+},
+"log": {
+"coins": 2,
+"maxStars": 3,
+"quit": false,
+"right": 4,
+"secs": 94,
+"stars": 1,
+"total": 5
+},
+"memCoins": 15,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-stay-in-lane",
+"read": 2,
+"sd": 2,
+"seq": [
+1
+],
+"slope": "bunny",
+"steerOnly": 1,
+"think": 6
+},
+"payTimes": [
+764.9
+],
+"pays": [
+"2"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+0,
+1,
+1,
+1
+],
+"res": {
+"chip": "15",
+"coinsText": "+2\u00a0coins",
+"head": "Super sledding!",
+"lines": [
+"\ud83d\udef7 Slope: Bunny Slope",
+"Right gates: 4 of 5",
+"Best streak: 3 in a row",
+"Snowflakes caught: 5"
+],
+"stars": "1 of 3 stars"
+},
+"resultsShown": 1,
+"right": 4,
+"secs": 94.6,
+"secsAll": 100.7,
+"seen": [
+{
+"banner": "Nice! \u2713 \"hill\"  \u2b50 +2\n  \u270f\ufe0f Board",
+"chip": "15",
+"feed": "",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 12.1,
+"t": 764.9,
+"wallet": 2
+},
+{
+"banner": "Not quite. 18 \u2212 7 = 11. Take away 7 and count what is left.\n  \u270f\ufe0f Board",
+"chip": "15",
+"feed": "",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 12.1,
+"t": 780.9,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 12\n  \u270f\ufe0f Board",
+"chip": "15",
+"feed": "",
+"k": 3,
+"ok": 1,
+"paidNow": 0,
+"since": 12.1,
+"t": 798,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 \"rush\"  \ud83d\udd25 x2\n  \u270f\ufe0f Board",
+"chip": "15",
+"feed": "",
+"k": 4,
+"ok": 1,
+"paidNow": 0,
+"since": 12.1,
+"t": 814,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 \"bat\"  \ud83d\udd25 x3\n  \u270f\ufe0f Board",
+"chip": "15",
+"feed": "",
+"k": 5,
+"ok": 1,
+"paidNow": 0,
+"since": 12.1,
+"t": 830,
+"wallet": 2
+}
+],
+"wallet": 2
+},
+{
+"confirmText": "",
+"daily": 2,
+"diskCoins": 17,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 1,
+"honest": 1,
+"pickups": {
+"flake": 2
+},
+"retry": 0,
+"secs": 90.981,
+"total": 5,
+"variant": "pine"
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "sled",
+"hud": {
+"coins": 2,
+"flakes": 2,
+"right": 2,
+"tricks": 1
+},
+"log": {
+"coins": 2,
+"maxStars": 5,
+"quit": false,
+"right": 2,
+"secs": 91,
+"stars": 1,
+"total": 5
+},
+"memCoins": 17,
+"nLogs": 1,
+"opt": {
+"grade": 3,
+"kind": "x-stay-in-lane",
+"read": 2,
+"sd": 2,
+"seq": [
+1
+],
+"slope": "pine",
+"steerOnly": 1,
+"think": 6
+},
+"payTimes": [
+898.3
+],
+"pays": [
+"2"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+1,
+0,
+0,
+0
+],
+"res": {
+"chip": "170",
+"coinsText": "+20\u00a0coins",
+"head": "What a ride!",
+"lines": [
+"\ud83c\udfbf Slope: Pine Run",
+"Right gates: 2 of 5",
+"Best streak: 2 in a row",
+"Jump tricks: 1",
+"Snowflakes caught: 2"
+],
+"stars": "1 of 5 stars"
+},
+"resultsShown": 1,
+"right": 2,
+"secs": 91.4,
+"secsAll": 97.5,
+"seen": [
+{
+"banner": "Nice! \u2713 \"deer\"  \u2b50 +20\n  \u270f\ufe0f Board",
+"chip": "170",
+"feed": "",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 10,
+"t": 898.3,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 \"softly\"  \ud83d\udd25 x2\n  \u270f\ufe0f Board",
+"chip": "170",
+"feed": "",
+"k": 2,
+"ok": 1,
+"paidNow": 0,
+"since": 10,
+"t": 914.3,
+"wallet": 2
+},
+{
+"banner": "Not quite. 2 \u00d7 6 = 12, so 12 \u00f7 2 = 6.\n  \u270f\ufe0f Board",
+"chip": "170",
+"feed": "",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 930.3,
+"wallet": 2
+},
+{
+"banner": "Not quite. \u201cstar\u201d is spelled with \u201car\u201d, like in \u201ccar\u201d.\n  \u270f\ufe0f Board",
+"chip": "170",
+"feed": "",
+"k": 4,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 946.3,
+"wallet": 2
+},
+{
+"banner": "Not quite. Subtract the ones, then the tens, then the hundreds. Trade from the next place ",
+"chip": "170",
+"feed": "",
+"k": 5,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 962.3,
+"wallet": 2
+}
+],
+"wallet": 2
+},
+{
+"confirmText": "",
+"daily": 3,
+"diskCoins": 20,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 1,
+"honest": 1,
+"pickups": {
+"flake": 21
+},
+"retry": 0,
+"secs": 90.717,
+"total": 5,
+"variant": "peak"
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 1,
+"played": true,
+"total": 3
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 1,
+"played": true,
+"total": 3
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "sled",
+"hud": {
+"coins": 2,
+"flakes": 21,
+"right": 1,
+"tricks": 0
+},
+"log": {
+"coins": 3,
+"maxStars": 5,
+"quit": false,
+"right": 1,
+"secs": 91,
+"stars": 1,
+"total": 5
+},
+"memCoins": 20,
+"nLogs": 1,
+"opt": {
+"grade": 5,
+"kind": "x-stay-in-lane",
+"read": 2,
+"sd": 2,
+"seq": [
+1
+],
+"slope": "peak",
+"steerOnly": 1,
+"think": 6
+},
+"payTimes": [
+1003.7,
+1079.1
+],
+"pays": [
+"2",
+"1x"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+0,
+0,
+0,
+0
+],
+"res": {
+"chip": "$5.00",
+"coinsText": "+$0.75",
+"head": "Nice ride!",
+"lines": [
+"\ud83c\udfc2 Slope: Avalanche Peak",
+"Right gates: 1 of 5",
+"Snowflakes caught: 21"
+],
+"stars": "1 of 5 stars"
+},
+"resultsShown": 1,
+"right": 1,
+"secs": 91.1,
+"secsAll": 97.2,
+"seen": [
+{
+"banner": "Nice! \u2713 27  \u2b50 +$0.50\n  \u270f\ufe0f Board",
+"chip": "$4.75",
+"feed": "",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 9.9,
+"t": 1003.7,
+"wallet": 2
+},
+{
+"banner": "Not quite. From weakest to strongest: dim, bright, blinding. \u201cdim\u201d is the weakest.\n  \u270f\ufe0f Bo",
+"chip": "$4.75",
+"feed": "",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 9.9,
+"t": 1019.7,
+"wallet": 2
+},
+{
+"banner": "Not quite. \u201cOr\u201d gives a choice.\n  \u270f\ufe0f Board",
+"chip": "$4.75",
+"feed": "",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 9.9,
+"t": 1035.7,
+"wallet": 2
+},
+{
+"banner": "Not quite. 1 hour = 60 minutes. 300 \u00f7 60 = 5, so it is 5 hours.\n  \u270f\ufe0f Board",
+"chip": "$4.75",
+"feed": "",
+"k": 4,
+"ok": 0,
+"paidNow": 0,
+"since": 9.9,
+"t": 1051.7,
+"wallet": 2
+},
+{
+"banner": "Not quite. The root \u201cgraph\u201d means write. Other words with it: autograph, paragraph, photog",
+"chip": "$4.75",
+"feed": "",
+"k": 5,
+"ok": 0,
+"paidNow": 0,
+"since": 9.9,
+"t": 1067.7,
+"wallet": 2
+}
+],
+"wallet": 3
+},
+{
+"confirmText": "",
+"daily": 2,
+"diskCoins": 22,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 1,
+"honest": 1,
+"pickups": {
+"flake": 5
+},
+"retry": 0,
+"secs": 95.37,
+"total": 5,
+"variant": "bunny"
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 0,
+"played": true,
+"total": 2
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "sled",
+"hud": {
+"coins": 2,
+"flakes": 5,
+"right": 3,
+"tricks": 0
+},
+"log": {
+"coins": 2,
+"maxStars": 3,
+"quit": false,
+"right": 3,
+"secs": 95,
+"stars": 1,
+"total": 5
+},
+"memCoins": 22,
+"nLogs": 1,
+"opt": {
+"grade": 1,
+"kind": "x-stay-in-lane",
+"read": 2,
+"sd": 3,
+"seq": [
+1
+],
+"slope": "bunny",
+"steerOnly": 1,
+"think": 6
+},
+"payTimes": [
+1112.6
+],
+"pays": [
+"2"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+0,
+0,
+1,
+1
+],
+"res": {
+"chip": "22",
+"coinsText": "+2\u00a0coins",
+"head": "What a ride!",
+"lines": [
+"\ud83d\udef7 Slope: Bunny Slope",
+"Right gates: 3 of 5",
+"Best streak: 2 in a row",
+"Snowflakes caught: 5"
+],
+"stars": "1 of 3 stars"
+},
+"resultsShown": 1,
+"right": 3,
+"secs": 95.8,
+"secsAll": 101.8,
+"seen": [
+{
+"banner": "Nice! \u2713 \"mess\"  \u2b50 +2\n  \u270f\ufe0f Board",
+"chip": "22",
+"feed": "",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 12.1,
+"t": 1112.6,
+"wallet": 2
+},
+{
+"banner": "Not quite. \u201cgoat\u201d and \u201cgoose\u201d both start with the \u201cg\u201d sound.\n  \u270f\ufe0f Board",
+"chip": "22",
+"feed": "",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 12.1,
+"t": 1128.6,
+"wallet": 2
+},
+{
+"banner": "Not quite. \u201chome\u201d has a long o: the o says its name, like in \u201cgoat\u201d.\n  \u270f\ufe0f Board",
+"chip": "22",
+"feed": "",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 12.1,
+"t": 1145.7,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 \"dr\"\n  \u270f\ufe0f Board",
+"chip": "22",
+"feed": "",
+"k": 4,
+"ok": 1,
+"paidNow": 0,
+"since": 12.1,
+"t": 1162.8,
+"wallet": 2
+},
+{
+"banner": "Nice! \u2713 \"said\"  \ud83d\udd25 x2\n  \u270f\ufe0f Board",
+"chip": "22",
+"feed": "",
+"k": 5,
+"ok": 1,
+"paidNow": 0,
+"since": 12.1,
+"t": 1178.8,
+"wallet": 2
+}
+],
+"wallet": 2
+},
+{
+"confirmText": "",
+"daily": 3,
+"diskCoins": 25,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 1,
+"honest": 1,
+"pickups": {
+"flake": 21
+},
+"retry": 0,
+"secs": 91.542,
+"total": 5,
+"variant": "pine"
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 1,
+"played": true,
+"total": 3
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 1,
+"played": true,
+"total": 3
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "sled",
+"hud": {
+"coins": 2,
+"flakes": 21,
+"right": 1,
+"tricks": 2
+},
+"log": {
+"coins": 3,
+"maxStars": 5,
+"quit": false,
+"right": 1,
+"secs": 92,
+"stars": 1,
+"total": 5
+},
+"memCoins": 25,
+"nLogs": 1,
+"opt": {
+"grade": 3,
+"kind": "x-stay-in-lane",
+"read": 2,
+"sd": 3,
+"seq": [
+1
+],
+"slope": "pine",
+"steerOnly": 1,
+"think": 6
+},
+"payTimes": [
+1227.3,
+1303.3
+],
+"pays": [
+"2",
+"1x"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+0,
+0,
+0,
+0
+],
+"res": {
+"chip": "250",
+"coinsText": "+30\u00a0coins",
+"head": "Nice ride!",
+"lines": [
+"\ud83c\udfbf Slope: Pine Run",
+"Right gates: 1 of 5",
+"Jump tricks: 2",
+"Snowflakes caught: 21"
+],
+"stars": "1 of 5 stars"
+},
+"resultsShown": 1,
+"right": 1,
+"secs": 92,
+"secsAll": 98,
+"seen": [
+{
+"banner": "Nice! \u2713 \"I'm\"  \u2b50 +20\n  \u270f\ufe0f Board",
+"chip": "240",
+"feed": "",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 10,
+"t": 1227.3,
+"wallet": 2
+},
+{
+"banner": "Not quite. One knife, four knives. This word changes in a special way.\n  \u270f\ufe0f Board",
+"chip": "240",
+"feed": "",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 1243.3,
+"wallet": 2
+},
+{
+"banner": "Not quite. \u201cThere\u201d tells where, or starts a sentence like \u201cThere is\u2026\u201d.\n  \u270f\ufe0f Board",
+"chip": "240",
+"feed": "",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 1259.3,
+"wallet": 2
+},
+{
+"banner": "Not quite. 5 groups of 3 make 15. 5 \u00d7 3 = 15.\n  \u270f\ufe0f Board",
+"chip": "240",
+"feed": "",
+"k": 4,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 1275.3,
+"wallet": 2
+},
+{
+"banner": "Not quite. 817 is between 810 and 820. It is closer to 820.\n  \u270f\ufe0f Board",
+"chip": "240",
+"feed": "",
+"k": 5,
+"ok": 0,
+"paidNow": 0,
+"since": 10,
+"t": 1291.3,
+"wallet": 2
+}
+],
+"wallet": 3
+},
+{
+"confirmText": "",
+"daily": 3,
+"diskCoins": 28,
+"done": true,
+"fin": {
+"args": {
+"asked": 5,
+"audio": false,
+"first": 1,
+"honest": 1,
+"pickups": {
+"flake": 25
+},
+"retry": 0,
+"secs": 89.793,
+"total": 5,
+"variant": "peak"
+},
+"noTime": {
+"answers": 2,
+"finish": 0,
+"pickups": 1,
+"played": true,
+"total": 3
+},
+"res": {
+"answers": 2,
+"finish": 0,
+"pickups": 1,
+"played": true,
+"total": 3
+}
+},
+"finishCalls": 1,
+"forced": false,
+"game": "sled",
+"hud": {
+"coins": 2,
+"flakes": 25,
+"right": 1,
+"tricks": 3
+},
+"log": {
+"coins": 3,
+"maxStars": 5,
+"quit": false,
+"right": 1,
+"secs": 90,
+"stars": 1,
+"total": 5
+},
+"memCoins": 28,
+"nLogs": 1,
+"opt": {
+"grade": 5,
+"kind": "x-stay-in-lane",
+"read": 2,
+"sd": 3,
+"seq": [
+1
+],
+"slope": "peak",
+"steerOnly": 1,
+"think": 6
+},
+"payTimes": [
+1336.1,
+1410.6
+],
+"pays": [
+"2",
+"1x"
+],
+"pill": null,
+"rec": 5,
+"recLog": [
+1,
+0,
+0,
+0,
+0
+],
+"res": {
+"chip": "$7.00",
+"coinsText": "+$0.75",
+"head": "Nice ride!",
+"lines": [
+"\ud83c\udfc2 Slope: Avalanche Peak",
+"Right gates: 1 of 5",
+"Jump tricks: 3",
+"Snowflakes caught: 25"
+],
+"stars": "1 of 5 stars"
+},
+"resultsShown": 1,
+"right": 1,
+"secs": 90.2,
+"secsAll": 96.3,
+"seen": [
+{
+"banner": "Nice! \u2713 6/12  \u2b50 +$0.50\n  \u270f\ufe0f Board",
+"chip": "$6.75",
+"feed": "",
+"k": 1,
+"ok": 1,
+"paidNow": 2,
+"since": 9.9,
+"t": 1336.1,
+"wallet": 2
+},
+{
+"banner": "Not quite. \u201cTheir\u201d means it belongs to them.\n  \u270f\ufe0f Board",
+"chip": "$6.75",
+"feed": "",
+"k": 2,
+"ok": 0,
+"paidNow": 0,
+"since": 9.9,
+"t": 1352.1,
+"wallet": 2
+},
+{
+"banner": "Not quite. Multiply the top by 4: 4 \u00d7 5 = 20. Keep the bottom, so it is 20/6 = 10/3, which",
+"chip": "$6.75",
+"feed": "",
+"k": 3,
+"ok": 0,
+"paidNow": 0,
+"since": 9.9,
+"t": 1368.1,
+"wallet": 2
+},
+{
+"banner": "Not quite. 1 kilogram = 1,000 grams, so 9 kilograms = 9 \u00d7 1,000 = 9,000 grams.\n  \u270f\ufe0f Board",
+"chip": "$6.75",
+"feed": "",
+"k": 4,
+"ok": 0,
+"paidNow": 0,
+"since": 9.9,
+"t": 1384.1,
+"wallet": 2
+},
+{
+"banner": "Not quite. 9,377 \u00d7 9 = 84,393 and 9,377 \u00d7 40 = 375,080. Add them: 459,473.\n  \u270f\ufe0f Board",
+"chip": "$6.75",
+"feed": "",
+"k": 5,
+"ok": 0,
+"paidNow": 0,
+"since": 9.9,
+"t": 1400.1,
+"wallet": 2
+}
+],
+"wallet": 3
+}
+],
+"errs": []
+}

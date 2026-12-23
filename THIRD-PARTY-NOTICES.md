@@ -8,7 +8,15 @@ These parts of Snow Day belong to other people and keep their own licences. The 
 |---|---|---|---|
 | three.js r128 | `lib/three.min.js` (also loaded from cdnjs when run from source) | MIT | https://github.com/mrdoob/three.js/tree/r128 |
 | GLTFLoader (from the three.js examples) | `lib/GLTFLoader.js` | MIT | https://github.com/mrdoob/three.js/tree/r128/examples |
+| Preact 11.3.0, with its hooks (dashboard only) | `teach/js/vendor/preact.js`, `teach/js/vendor/hooks.js` | MIT, in `teach/js/vendor/LICENSE-preact.txt` | https://registry.npmjs.org/preact/-/preact-11.3.0.tgz |
+| htm 3.1.1 (dashboard only) | `teach/js/vendor/htm.js` | Apache-2.0, in `teach/js/vendor/LICENSE-htm.txt` | https://registry.npmjs.org/htm/-/htm-3.1.1.tgz |
 
+The two dashboard libraries come from the npm packages, whose published checksums were compared before copying:
+Preact `sha512-wVrk8JgYg6prRFvdGssPI+ZDFNKc5sAlihtovQ/9ZiLYgqctQMGCzlXuPUeYuAO7WwjTPLhvsrD+xMrHZqdKfg==`, htm
+`sha512-983Vyg8NwUE7JkZ6NmOqpCZ+sh1bKv2iYTlUkzlWmA5JD2acKoxd4KVxbMmxX/85mtfdnDmTFoNKcg5DGAvxNQ==`. Changed by us: the files are
+renamed to `.js`, the source-map line is gone, and `hooks.js` loads `./preact.js` instead of `preact`.
+
+three.js and GLTFLoader:
 ```
 The MIT License
 

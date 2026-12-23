@@ -1,0 +1,31 @@
+/* Snow Day design tokens: the one place for colours, type, space and depth. Names and values come from the interface
+   audit (file 03, "UI design system"). Use a colour by its role, never as raw hex. The dashboard uses them today; the
+   game's screens move over one at a time. Contrast is on white unless it says otherwise. */
+@font-face{ font-family:"Fredoka"; src:url("../assets/fonts/fredoka.woff2") format("woff2"); font-weight:300 700; font-display:swap; }
+@font-face{ font-family:"Andika"; src:url("../assets/fonts/andika-400.woff2") format("woff2"); font-weight:400; font-display:swap; }
+@font-face{ font-family:"Andika"; src:url("../assets/fonts/andika-700.woff2") format("woff2"); font-weight:700; font-display:swap; }
+:root{
+  /* roles */
+  --ink:#1D2B4F;          /* text and outlines, 13.9 */
+  --ink-soft:#4A5B85;     /* second-level text, 6.7 */
+  --paper:#FFFFFF;
+  --paper-2:#EDF5FD;      /* page behind the cards */
+  --line:#C4D6EA;         /* divides rows; never the only edge of a control (1.5) */
+  --edge:#7C8FB0;         /* border of inputs and buttons, 3.3 */
+  --go:#1F7A48;  --go-tint:#DFF4E8;
+  --stop:#C22A3A; --stop-tint:#FDE9EB;
+  --sun:#FFCF4A; --sun-tint:#FFF5D6; --sun-deep:#8A5A00;     /* deep: text on the tint, 5.4 */
+  --ice:#BFE0F7; --ice-tint:#E4F2FD;
+  --sky:#1C5FAF;          /* links and "chosen", 6.3 */
+  --miss:#5C677D;
+  --night:#16223F;        /* the dark rail */
+  /* type */
+  --display:"Fredoka","Andika",sans-serif;
+  --read:"Andika","Trebuchet MS",sans-serif;
+  /* space, corners, depth */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
+  --r1:10px; --r2:14px; --r3:20px; --r4:28px; --round:999px;
+  --raised:0 1px 2px rgba(22,40,92,.08), 0 6px 18px rgba(22,40,92,.07);
+  --floating:0 18px 50px rgba(16,28,64,.28);
+  --quick:120ms ease-out;
+}
