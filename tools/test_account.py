@@ -451,14 +451,15 @@ def pictures():
     flag("picture_login", "off")
 
 def pad(p, wrong, name, n, code="CDF-HJK", right=None, unlock=None):
-    word = dict((a, b) for a, _, b in p.ev("SD.AccountUI.PICTURES"))
+    word = {x["id"]: x["say"] for x in json.load(open(os.path.join(ROOT, "teach/img/pictures/names.json"), encoding="utf-8"))}
     def names(): p.press("I have a class code"); p.tap_code(code); p.press("Go"); p.card("names")
     def tap(ids):
         for i in ids: p.press(word[i])
     names(); ok(name in p.text() and name not in p.storage(), "the names are on the screen, not in the storage"); p.look(f"names-{n}", zoom=True)
     p.press(name); p.card("pictures"); p.look(f"pictures-{n}", zoom=True)
     ok(p.ev("document.querySelectorAll('.acct-pic').length") == 12 and p.ev("document.querySelectorAll('.acct-slots i').length") == n, f"twelve pictures and {n} places")
-    tap(wrong[:2]); ok(p.ev("document.querySelectorAll('.acct-slots .on').length") == 2 and p.ev("__said.slice(-1)[0]") == word[wrong[1]], "the places fill, and each picture says its name")
+    ok(p.ev("[].map.call(document.querySelectorAll('.acct-pic'),b=>[b.querySelector('img').getAttribute('src').split('/').pop().slice(0,-4),b.getAttribute('aria-label')].join())") == [",".join(x) for x in word.items()] and p.ev("[].every.call(document.querySelectorAll('.acct-pic img'),i=>i.complete&&i.naturalWidth>0)"), "the printed card's own drawings and names, in the server's order")
+    ok("Tap your pictures in order" in p.text(), "the words of the printed card"); tap(wrong[:2]); ok(p.ev("document.querySelectorAll('.acct-slots .on').length") == 2 and p.ev("__said.slice(-1)[0]") == word[wrong[1]], "the places fill, and each picture says its name")
     p.press("Undo"); ok(p.ev("document.querySelectorAll('.acct-slots .on').length") == 1, "undo takes the last one back"); tap(wrong[1:]); p.look(f"pictures-picked-{n}"); p.press("Go")
     ok(p.sees("Not quite. Look at your card and try again. 4 tries left."), "a wrong try: gentle, tries left, not which one was wrong"); ok(p.ev(f"{FIND}('Go').disabled&&document.querySelectorAll('.acct-slots .on').length===0"), "and the places are empty again"); p.look(f"pictures-wrong-{n}")
     if right: tap(right); p.press("Go"); p.sees("Hi, Maya!"); p.press("Not you?"); p.press("Yes, sign out"); names(); p.press(name); p.card("pictures")
@@ -472,6 +473,8 @@ def signs():
     php = open(os.path.join(ROOT, "server/src/Classes/Codes.php"), encoding="utf-8").read(); js = open(os.path.join(ROOT, "js/core/account_ui.js"), encoding="utf-8").read()
     ok(re.search(r"SIGNS = '(\w+)'", php).group(1) == re.search(r'SIGNS = "(\w+)"', js).group(1), "the 20 signs of a class code are the server's")
     ok(re.search(r"TERMS = (\d+)", open(os.path.join(ROOT, "teach/js/door.js"), encoding="utf-8").read()).group(1) == re.search(r"TERMS = (\d+)", js).group(1), "the terms' version is the teacher page's")
+    pics = re.search(r"LIST = \[(.*?)\];", open(os.path.join(ROOT, "server/src/Auth/Pictures.php"), encoding="utf-8").read(), re.S)[1]; names = json.load(open(os.path.join(ROOT, "teach/img/pictures/names.json"), encoding="utf-8"))
+    ok(re.findall(r"'(\w+)' => '([^']+)'", pics) == [(x["id"], x["say"]) for x in names], "the twelve pictures are the server's, in its order")
     ok("console." not in js, "the screens write nothing to the console")
 
 PARTS = {"signs": signs, "new": new_student, "code": code, "adults": adults, "notyou": not_you, "closed": closed, "expired": expired, "guest": guest, "keys": keys, "pictures": pictures}

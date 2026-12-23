@@ -8,9 +8,20 @@
 
   /** The signs a class code is made of (server/src/Classes/Codes.php; tools/test_account.py compares them). */
   const SIGNS = "CDFHJKMNPRTVWX234679";
-  /** The twelve pictures of picture login: id, picture, spoken word. The order is the server's. */
-  const PICTURES = [["snowman", "⛄", "snowman"], ["sled", "🛷", "sled"], ["mitten", "🧤", "mitten"], ["star", "⭐", "star"], ["penguin", "🐧", "penguin"], ["fox", "🦊", "fox"],
-    ["owl", "🦉", "owl"], ["fish", "🐟", "fish"], ["cookie", "🍪", "cookie"], ["cocoa", "☕", "cup of cocoa"], ["gift", "🎁", "present"], ["tree", "🌲", "tree"]];
+  /* The twelve pictures of picture login, [{id, say}] in the server's order. The drawings and names.json are the ones on the
+     printed login card (teach/img/pictures), so the pad and the card always match. Fetched when a class with pictures is opened. */
+  const ART = "/teach/img/pictures/";
+  let PICTURES = [];
+  async function pictures() {
+    if (PICTURES.length) return;
+    try {
+      const r = await fetch(ART + "names.json"); if (!r.ok) throw r;
+      const list = await r.json();
+      await Promise.all(list.map((p) => { const i = new Image(); i.src = `${ART}${p.id}.svg`; return i.decode(); }));   // no empty tiles
+      PICTURES = list;
+    } catch (e) { throw { code: "offline", status: 0 }; }
+  }
+  const art = (id) => `<img alt="" src="${ART}${esc(id)}.svg">`;
   const TERMS = 1;                                     // the version of legal/terms.html an adult accepts here, as in teach/js/door.js
   const PRIVACY = "/legal/privacy.html", TEACH = "/teach/";
   const local = ["localhost", "[::1]"].includes(location.hostname);
@@ -318,7 +329,7 @@
     const undo = () => { code = code.slice(0, -1); tell(""); draw(); };
     const leave = () => { Acc.joinCode = ""; close(); };
     const send = () => { if (code.length === 6) busy(() => useCode(code, tell)); };
-    show("code", { title: fromLink ? "Is this your class code?" : "Type your class code", back: leave, cls: "acct-pad", quiet: goNow,
+    show("code", { title: fromLink ? "Is this your class code?" : "Type the class code", back: leave, cls: "acct-pad", quiet: goNow,
       focus: () => (code.length === 6 ? go : null),
       key(e) {
         const c = e.key.toUpperCase();
@@ -358,7 +369,7 @@
       return;
     }
     if (!Acc.boot.picture_login) { flow.code = code; Acc.joinCode = ""; signInCard("Now sign in to join your class."); return; }
-    try { const r = await Acc.rosterNames(code); Acc.joinCode = ""; namesCard(code, r); }
+    try { const r = await Acc.rosterNames(code); await pictures(); Acc.joinCode = ""; namesCard(code, r); }
     catch (e) {
       if (e.code === "code_not_found" || e.code === "not_found") {
         // The server never says whether the code is wrong or the class signs in with Google, so both ways are offered.
@@ -406,11 +417,11 @@
   function picturesCard(code, r, who) {
     const most = r.taps === 4 || r.pin_length === 4 ? 4 : 3, picked = []; let slots, go, undo, tell;
     const draw = () => {
-      slots.forEach((s, i) => { const p = PICTURES.find((x) => x[0] === picked[i]); s.textContent = p ? p[1] : ""; s.classList.toggle("on", !!p); s.classList.toggle("next", i === picked.length); });
+      slots.forEach((s, i) => { const p = picked[i]; s.innerHTML = p ? art(p) : ""; s.classList.toggle("on", !!p); s.classList.toggle("next", i === picked.length); });
       slots[0].parentNode.setAttribute("aria-label", `${picked.length} of ${most} pictures picked`);
       undo.disabled = !picked.length; go.disabled = picked.length < 3;    // an older card may have three pictures in a class of four
     };
-    const pick = (p) => { if (picked.length >= most) return; picked.push(p[0]); tell(""); draw(); if (picked.length === most) { go.focus({ preventScroll: true }); rescan(); } };
+    const pick = (p) => { if (picked.length >= most) return; picked.push(p.id); tell(""); draw(); if (picked.length === most) { go.focus({ preventScroll: true }); rescan(); } };
     const send = () => busy(() => signIn(async () => {
       try { return await Acc.rosterSignIn(code, who.handle, picked.slice()); }
       catch (e) {
@@ -421,7 +432,7 @@
         throw { note: wordsFor(e) };
       }
     }, tell)).then(draw);
-    show("pictures", { title: `Hi, ${who.display_name}${/\.$/.test(who.display_name) ? "" : "."} Tap your pictures`, back: () => namesCard(code, r), backText: "Not me", cls: "acct-wide",
+    show("pictures", { title: `Hi, ${who.display_name}${/\.$/.test(who.display_name) ? "" : "."} Tap your pictures in order`, back: () => namesCard(code, r), backText: "Not me", cls: "acct-wide",
       rows: () => [...root.querySelectorAll(".acct-picrow")].map((x) => [...x.children]).concat([[undo], [go], [root.querySelector(".acct-ear")], [root.querySelector(".acct-back")]]),
       build(body, foot) {
         const line = el("div", "acct-slots"); line.setAttribute("role", "img"); slots = Array.from({ length: most }, () => el("i")); add(line, ...slots);
@@ -429,7 +440,7 @@
         const grid = el("div", "acct-pics"); grid.dataset.quiet = "";
         for (let k = 0; k < 12; k += 6) {
           const row = el("div", "acct-picrow");
-          PICTURES.slice(k, k + 6).forEach((p) => row.appendChild(button("", "acct-pic", () => pick(p), { html: `<span aria-hidden="true">${p[1]}</span><small>${p[2]}</small>`, aria: p[2], say: p[2] })));
+          PICTURES.slice(k, k + 6).forEach((p) => row.appendChild(button("", "acct-pic", () => pick(p), { html: `${art(p.id)}<small>${esc(p.say)}</small>`, aria: p.say, say: p.say })));
           grid.appendChild(row);
         }
         body.appendChild(grid);
@@ -581,5 +592,5 @@
   }
   setInterval(tick, 700);
 
-  SD.AccountUI = { title, PICTURES, SIGNS, get screen() { return now ? now.id : null; } };
+  SD.AccountUI = { title, get PICTURES() { return PICTURES; }, SIGNS, get screen() { return now ? now.id : null; } };
 })(window.SD);
