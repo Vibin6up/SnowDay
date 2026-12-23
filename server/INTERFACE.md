@@ -104,7 +104,7 @@ these calls can change, pause, sign out or make an owner (`is_owner`).
 | `has_classes` | 409 | Teacher to student: the teacher still owns classes, archived ones too. Hand them over or delete them first |
 | `in_class` | 409 | Student to adult: the child is in a class, or waits to be let into one. The teacher removes them first |
 | `picture_account` | 409 | A picture-password account can only be a student |
-| `account_exists` | 409 | Somebody signed in with this address already. `error.fields.account` is the id. Adults only: for a student's address the reply is an ordinary `201`, so nobody learns that the student exists |
+| `account_exists` | 409 | Somebody signed in with this address already. `error.fields.account` is the id. Only for adults whose address is stored: for the address of a student, or of an adult who was a student and has not signed in since, the reply is an ordinary `201`, so nobody learns whose it is |
 | `rule_exists` | 409 | The same domain and pattern: remove the old rule first |
 
 ### The 10 minutes
@@ -125,7 +125,7 @@ more in the middle. It helps to ask before the first change when less than a min
 - `asked_at`: when they signed up. `removed_after`: from then on the nightly job may remove the account; null when it never will (see "For the nightly job"). Both null unless waiting.
 - `class_limit` is 0 until approved. After a good code: "You can now create up to {class_limit} classes".
 - The box takes any case, spaces and dashes, with or without the `T`. On `slow_down` `retry_after` is the wait: 5 wrong tries an hour or 20 a day for one
-  account, 300 wrong ones an hour for one network, which is sixty people of one school using up all of theirs. A right code never counts.
+  account, 300 wrong ones an hour for one network, which is sixty people of one school using up all of theirs. A right code never counts, nor does a try that `slow_down` refused.
 
 ### Waiting list and accounts
 **waiting**: `{id, role, display_name, email, domain, workspace, approved_from_domain, asked_at, removed_after, can_approve}`. `workspace` is the school's
@@ -177,7 +177,7 @@ A `student` rule is what lets the pilot school's children in while `student_sign
 
 ### For the nightly job
 `php server/bin/clean_waiting.php` (or `Owner\WaitingCleanup::run($db, time())`) removes, with the stored address, adults who signed up 30 days ago or more and were never approved: still
-waiting, or denied. What the owner does meanwhile does not restart the 30 days. It also removes presets that ran out. **Skipped and counted** in its output, whatever their age: anybody
+waiting, or denied. What the owner does meanwhile does not restart the 30 days. It also removes presets that ran out, or whose address belongs to an adult's account by now. **Skipped and counted** in its output, whatever their age: anybody
 approved now or ever (also when set back to waiting or denied since), anybody whose role the owner set (so every former student), paused accounts, and anybody with a class, a part in
 one as helper or student, a wallet, coins or answers. The address of a skipped account stays until the owner decides. It exits 1 when something went wrong or time ran out; run it again.
 <!-- P-16: end -->
@@ -243,7 +243,7 @@ longer than 12 hours.
 - Finding an account or presetting a role by an address (P-16): `Identity::fingerprintOf($email, $config)`; a preset stores no address. A
   changed role ends that account's sessions by itself. `CookieSessions::revokeAll($userId)` ends them at once.
 - A child who tapped "teacher" (P-16; `POST /me/class/join` does it already): `Accounts::becomeStudent()` changes the role and deletes the address.
-- Nightly job (P-15): delete adults still `pending`, with no class, after 30 days. **Until it exists their addresses stay.** Also remove `app_kv` rows `nonce.%` older than 10 minutes and ended `sessions`. Sign-ins already clear some.
+- Nightly job (P-15): call `php server/bin/clean_waiting.php`, which removes adults never approved, with their addresses (see "For the nightly job"). **Nothing removes them until it is called every night.** Also remove `app_kv` rows `nonce.%` older than 10 minutes and ended `sessions`. Sign-ins already clear some.
 
 ### Signing in on a local copy
 Switch accounts on (`flags.php accounts_mode optional`, see README.md), then from a page of the site:

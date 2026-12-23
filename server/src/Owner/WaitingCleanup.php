@@ -8,8 +8,8 @@ use SnowDay\Core\Db;
 /**
  * Nightly: a grown-up who signed up, was never approved and left nothing behind goes 30 days after signing up, and the stored
  * address with them; also one the owner denied. They may sign in again and start over. What the owner does meanwhile does not
- * restart the 30 days. Everybody in KEPT stays, and is counted as skipped. Presets that ran out go too: a fingerprint is not
- * kept longer than promised. Can be stopped at any point and started again. Command line: server/bin/clean_waiting.php.
+ * restart the 30 days. Everybody in KEPT stays, and is counted as skipped. Presets that ran out or can never
+ * apply go too: a fingerprint is not kept longer than needed. Can be stopped at any point and started again. Command line: server/bin/clean_waiting.php.
  */
 final class WaitingCleanup
 {
@@ -47,7 +47,7 @@ final class WaitingCleanup
         $end = microtime(true) + $seconds;
         $before = gmdate('Y-m-d H:i:s', $now - self::DAYS * 86400);
         $done = ['accounts' => 0, 'skipped' => (int) $db->one('SELECT COUNT(*) AS n FROM users u WHERE ' . self::OLD . ' AND ' . self::KEPT, [$before])['n'],
-            'presets' => $db->run('DELETE FROM role_preassignments WHERE expires_at <= ?', [gmdate('Y-m-d H:i:s', $now)]), 'finished' => true];
+            'presets' => $db->run('DELETE FROM role_preassignments WHERE expires_at <= ?', [gmdate('Y-m-d H:i:s', $now)]) + Presets::tidy($db), 'finished' => true];
         $after = 0;
         do {
             $due = $db->all('SELECT u.id FROM users u WHERE u.id > ? AND ' . self::OLD . ' AND NOT ' . self::KEPT . ' ORDER BY u.id LIMIT ' . self::BATCH, [$after, $before]);

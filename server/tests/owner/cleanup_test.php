@@ -26,6 +26,7 @@ $o->make('go-parent', 'parent');
 $o->make('go-denied', 'teacher', ['approval' => 'revoked']);
 $o->make('go-preset-waits', 'teacher', ['role_source' => 'preassigned']);
 $o->make('go-owner-looked');
+$o->make('go-no-address', 'teacher', ['email' => null]);
 foreach (['owner.denied', 'owner.account_changed', 'owner.signed_out'] as $what) {
     $o->run("INSERT INTO audit_log (actor_role, action, target_type, target_id, created_at) VALUES ('owner', ?, 'user', ?, ?)", [$what, $idOf('go-owner-looked'), $at(28)]);
 }
@@ -76,19 +77,23 @@ $stays = array_values(array_filter($all, fn ($n) => str_starts_with($n, 'stay-')
 $notApproved = array_diff($stays, ['stay-approved', 'stay-approved-no-date', 'stay-student']);
 
 echo "- the clock\n";
-$print = $o->user('go-waits')['email_hmac'];
+$print = $o->user('go-no-address')['email_hmac'];
+$taken = $o->user('stay-approved')['email_hmac'];
 $preset = fn (string $hmac, int $ends) => $o->run("INSERT INTO role_preassignments (email_hmac, email_hint, role, approval, created_at, expires_at) VALUES (?, 'x', 'teacher', 'approved', ?, ?)", [$hmac, $at($ends - 90), $at($ends)]);
 $presetThere = fn (string $hmac): bool => $o->row('SELECT id FROM role_preassignments WHERE email_hmac = ?', [$hmac]) !== [];
 $preset($print, 90);
+$preset($taken, 90);
+$o->run("INSERT INTO role_preassignments (email_hmac, email_hint, role, approval, created_at, expires_at) VALUES (?, 'x', 'parent', 'approved', ?, ?)", [str_repeat('c', 32), $at(0), $at(90)]);
 $preset(str_repeat('a', 32), 25);
 $preset(str_repeat('b', 32), 32);
 $goneId = $idOf('go-waits');
 
 $done = WaitingCleanup::run($db, $now + 29 * $day);
 same([0, 0, $all], [$done['accounts'], $done['skipped'], $left()], 'after 29 days nobody goes');
-same([1, false, true], [$done['presets'], $presetThere(str_repeat('a', 32)), $presetThere(str_repeat('b', 32))], 'a preset that ran out does, one with three days left does not');
+same([2, false, false, true, true], [$done['presets'], $presetThere(str_repeat('a', 32)), $presetThere($taken), $presetThere($print), $presetThere(str_repeat('b', 32))], 'a preset that ran out does, and one whose address is an approved adult\'s; one with three days left does not');
+same('pending', $o->row('SELECT approval FROM role_preassignments WHERE email_hmac = ?', [str_repeat('c', 32)])['approval'], 'a parent approved beforehand by hand waits after all');
 $done = WaitingCleanup::run($db, $now + 31 * $day);
-same(['accounts' => count($goes), 'skipped' => count($notApproved), 'presets' => 0, 'finished' => true], $done, 'after 31 days: the five who only waited; the others are counted');
+same(['accounts' => count($goes), 'skipped' => count($notApproved), 'presets' => 0, 'finished' => true], $done, 'after 31 days: the six who only waited; the others are counted');
 same(array_values(array_diff($all, $goes)), $left(), 'exactly those: ' . implode(', ', $goes));
 same([true, false], [$presetThere(str_repeat('b', 32)), $presetThere($print)], 'the preset of a removed account goes with it, no other');
 same(0, (int) $o->row("SELECT COUNT(*) AS n FROM users WHERE email LIKE 'go-%'")['n'], 'the addresses are gone');

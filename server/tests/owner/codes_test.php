@@ -149,6 +149,17 @@ for ($i = 0; $i < 6; $i++) {
 }
 same([404, 404, 404, 404, 404, 429], $codes, 'five an hour for one account');
 same([429, true], [$redeem($g, $many['code'])['status'], $g->last['json']['error']['retry_after'] > 0], 'then a right one waits too');
+$counted = fn (int $seconds): int => (int) ($o->row('SELECT hits FROM rate_limits WHERE bucket = ?', ["teacher_code:$seconds:u{$o->user('guess')['id']}"])['hits'] ?? 0);
+for ($i = 0; $i < 20; $i++) {
+    $redeem($g, 'T-AAAA-AAAA');
+}
+same([429, 5, 5], [$g->last['status'], $counted(3600), $counted(86400)], '20 more in the same hour are refused, and count for neither the hour nor the day');
+$o->run("DELETE FROM rate_limits WHERE bucket LIKE 'teacher_code:3600:%'");
+same(200, $redeem($g, $many['code'])['status'], 'so an hour later the right code works');
+$g = $o->person('guess2');
+$redeem($g, 'T-AAAA-AAAA');
+$o->run("UPDATE rate_limits SET hits = 20 WHERE bucket = ?", ["teacher_code:86400:u{$o->user('guess2')['id']}"]);
+same(429, $redeem($g, $many['code'])['status'], 'twenty examined and wrong in a day: wait until tomorrow');
 $o->run("UPDATE rate_limits SET hits = 299 WHERE bucket LIKE 'teacher_code_ip:%'");
 $tries = fn (string $name): int => (int) $o->row('SELECT COALESCE(SUM(hits), 0) AS n FROM rate_limits WHERE bucket LIKE ?', ["teacher_code:%:u{$o->user($name)['id']}"])['n'];
 same(200, $redeem($o->person('neighbor1'), $many['code'])['status'], 'one network: the 300th in an hour is answered');
