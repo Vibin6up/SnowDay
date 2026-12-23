@@ -219,7 +219,7 @@ names. They are listed, never approved by saving the rule. After the owner has s
 
 ### For the nightly job
 `php server/bin/clean_waiting.php` (or `Owner\WaitingCleanup::run($db, time())`) removes, with the stored address, adults who signed up 30 days ago or more and were never approved: still
-waiting, or denied. What the owner does meanwhile does not restart the 30 days. It also removes presets that ran out, or whose address belongs to an adult's account by now. **Skipped and counted** in its output, whatever their age: anybody
+waiting, or denied, and requests to add a Google account that ran out ("Adding Google to a picture child"). What the owner does meanwhile does not restart the 30 days. It also removes presets that ran out, or whose address belongs to an adult's account by now. **Skipped and counted** in its output, whatever their age: anybody
 approved now or ever (also when set back to waiting or denied since), anybody whose role the owner set (so every former student), paused accounts, denied ones whose ending is a staff ending now, and anybody with a class, a part in
 one as helper or student, a wallet, coins or answers. The address of a skipped account stays until the owner decides. It exits 1 when something went wrong or time ran out; run it again.
 <!-- P-16: end -->
@@ -371,8 +371,8 @@ none today), room, school, or whether the class is full or closed; joining says 
 | `POST /teacher/classes/{cid}/roster/paste` | class, not a viewer | `{names, dry_run: true}`, then `{names, students}` | See "The list". `200` the preview, `201 {students: [{id, display_name}], seats_left}` |
 | `GET /teacher/classes/{cid}/roster/cards` | class, not a viewer | | `{code, cards: [card]}`, by name. **Shows the pictures**: only on the print sheet and when the teacher asks, never on a page that may be on a projector |
 | `POST /teacher/classes/{cid}/roster/give-all` | class, not a viewer | `{}` | `{code, made: [id], cards}`: a card for everybody who has none. `cards` is the whole class. Nobody else's pictures change and nobody is signed out |
-| `POST /teacher/classes/{cid}/students/{sid}/roster/reset` | class, not a viewer | `{}` | `{code, card}`: new pictures, as many as the class has now (`pin_length`). The old ones, the lock and all sessions of the child end at once. For a child without pictures: the first ones, and nothing ends |
-| `POST /teacher/classes/{cid}/roster/reset-all` | class, not a viewer | `{}` | `{code, cards}`: the same for everybody in the class, with or without pictures |
+| `POST /teacher/classes/{cid}/students/{sid}/roster/reset` | class, not a viewer | `{}` | `{code, card, linked}`: new pictures, as many as the class has now (`pin_length`). The old ones, the lock and all sessions of the child end at once. For a child without pictures: the first ones, and nothing ends |
+| `POST /teacher/classes/{cid}/roster/reset-all` | class, not a viewer | `{}` | `{code, linked: [id], cards}`: the same for everybody in the class, with or without pictures. `linked`: see "Adding Google" |
 | `POST /teacher/classes/{cid}/roster/{sid}/unlock` | class, not a viewer | `{}` | `{unlocked: 1}`, or 0 when there was nothing to clear. The child may try again with **the same pictures**; sessions and `wrong_tries` stay |
 | `POST /teacher/classes/{cid}/roster/unlock-all` | class, not a viewer | `{}` | `{unlocked: 30}`: the same for the whole class |
 | `DELETE /teacher/classes/{cid}/students/{sid}/roster` | class, not a viewer | `{}` | `204`. As `/remove`; for children with pictures only. `/admit` takes them back, with the same pictures |
@@ -456,7 +456,7 @@ to the site's owner. So the pilot school needs that row for picture login too. W
 They are on the class's list from their first card on (`give-all`, `reset-all` or `reset`), and sign in with either to **the same account**: house, coins, progress. Offer `give-all` while `no_card` is not empty, also after a new child joined.
 The class's `login_mode` must be `both` or `roster`; neither keeps Google out.
 
-**The name on the list** is the child's `display_name`, as everywhere: made at the first Google sign-in from the profile's first name and the initial of the last, through the name filter (`Names::fromGoogle`), or a made-up snow name, or what the teacher typed. Never
+**The name on the list** is the child's `display_name`, as everywhere: made at the first Google sign-in from the profile's first name and the initial of the last, through the name filter (`Names::fromGoogle`), or a made-up snow name (also when the profile's first name is just what stands before the @, such as "krivera"), or what the teacher typed. Never
 an address or a part of one. When a classmate has the same name, the first card makes it `Maya R. 2`, as the pasted list does, and that is the child's name from then on; the teacher can rename. (Two of a name can still meet through a later move or rename.)
 
 ### What happens to a picture child when...
@@ -479,27 +479,30 @@ A child who began with pictures can add a Google account to the **same** account
 
 | Call | Sign-in | Send | Reply |
 |---|---|---|---|
-| `GET /me/google-link` | student | | `{google, waiting: {asked_at, expires_at, google_name} or null, can_ask}`. `google`: has Google already. Show the button when `can_ask` |
-| `POST /me/google-link` | student | `{credential}`: what Google's button gave back, as for `/auth/google`, after `POST /auth/nonce` | `202 {state: "waiting", asked_at, expires_at, google_name}` |
+| `GET /me/google-link` | student | | `{google, waiting: {asked_at, expires_at, google_name, own_player} or null, can_ask}`. `google`: has Google already. Show the button when `can_ask` |
+| `POST /me/google-link` | student | `{credential}`: what Google's button gave back, as for `/auth/google`, after `POST /auth/nonce` | `202 {state: "waiting", asked_at, expires_at, google_name, own_player}` |
 | `DELETE /me/google-link` | student | `{}` | `204`. Takes a waiting request back, also when there is none. Not an approved link |
 | `GET /teacher/classes/{cid}/google-links` | class staff | | `{picture_login, students: [{id, display_name, google, pictures, linked: {approved_at, google_name, google_account} or null, request: request or null}]}`: everybody in the class |
 | `POST /teacher/classes/{cid}/students/{sid}/google-link` | class, not a viewer | `{credential}` | `202 {state: "waiting", request}`. The child signs in to Google on the teacher's screen; the teacher stays signed in. The yes is still a step of its own |
-| `POST /teacher/classes/{cid}/students/{sid}/google-link/{request}/approve` | class, not a viewer | `{}` | `{google: true}` |
+| `POST /teacher/classes/{cid}/students/{sid}/google-link/{request}/approve` | class, not a viewer | `{confirm?}` | `{google: true, removed_empty_player, linked}`, `linked` as in the list. `409 google_has_empty_player`: a question, see below |
 | `POST /teacher/classes/{cid}/students/{sid}/google-link/{request}/refuse` | class, not a viewer | `{}` | `{google: false}`; the request is deleted |
-| `DELETE /teacher/classes/{cid}/students/{sid}/google-link` | class, not a viewer | `{}` | `{google: false}`: undoes an approved link |
-| `GET /owner/google-links` | owner | | `{requests: [request and {student: {id, display_name}, class: {id, name}}], more}`, the longest wait first, 200 at most |
+| `DELETE /teacher/classes/{cid}/students/{sid}/google-link` | class, not a viewer | `{}` | `{google: false, can_sign_in}`: undoes an approved link. `can_sign_in: false`: the pictures do not work now, because picture login is off or the child is in no class |
+| `GET /owner/google-links` | owner | | `{requests: [request and {student: {id, display_name}, class: {id, name} or null}], more}`, the longest wait first, 200 at most |
 | `POST /owner/google-links/{request}/approve`, `.../refuse` | owner, fresh | `{}` | As the teacher's |
-| `DELETE /owner/google-links/{uid}` | owner, fresh | `{}` | As the teacher's; `{uid}` is the student's id |
+| `DELETE /owner/google-links/{uid}` | owner, fresh | `{}` | As the teacher's; `{uid}` is the student's id. Also for a child who is in no class |
+| `POST /owner/users/{uid}/remove-empty` | owner, fresh | `{}` | `{removed: true}`: deletes an **empty** Google player for good. `409 player_not_empty` for anybody else |
 
-**request**: `{id, asked_at, expires_at, started_by: "child"/"teacher", google_name, google_account}`. `google_waiting` in the class is how many wait, for a badge.
-- `google_name`: the Google profile's name as the game would write it ("Leo K."); null when it cannot be used. Anybody can choose the name of a private account.
-- `google_account`: `student` (a student ending of a school), `school` (another school or company account), `personal`. The address and its domain are never shown.
+**request**: `{id, asked_at, expires_at, started_by: "child"/"teacher", google_name, google_account, own_player: "empty"/"used"/null}`. `google_waiting` in the class is how many wait, for a badge.
+- `google_name`: the Google profile's name as the game would write it ("Leo K."); null when it cannot be used, or when it is just the name of the mailbox. Anybody can choose the name of a private account.
+- `google_account`: `student` (the owner's rules say so, or it is a student ending inside this class's own school), `school` (some school's or company's account; also one with "student" in a name nobody here knows), `personal`. The address and its domain are never shown.
 - **What the page says**, with the child's name big: "Maya R. asks to add Google. Google account: Leo K., personal account, today at 10:14. Ask Maya: did you do this?" When the names differ, or the child did not ask: Refuse, and offer new pictures, because somebody knows them.
 
 | Code | Status | When |
 |---|---|---|
 | `has_google` | 409 | The child signs in with Google already: one Google account for a child |
-| `google_taken` | 409 | The Google account is somebody's already: a player's, a grown-up's, waiting, denied, paused or closed, or another child waits for it. The same words for all. Nothing is changed; when it comes with the yes, the request is deleted |
+| `google_has_player` | 409 | This Google account has a player of its own that is **in use**. `error.fields`: `{own_player: "used", what_to_do: "ask_teacher"}`. Also with the yes, when something was saved meanwhile; the request is deleted then |
+| `google_has_empty_player` | 409 | Only with the teacher's or owner's yes. `error.fields`: `{own_player: "empty", confirm: "remove_and_link"}`. Ask, and send the same call with `confirm: true` |
+| `google_taken` | 409 | The Google account is a grown-up's, waiting or denied too, or paused or closed, or another child waits for it. The same words for all. Nothing is changed; when it comes with the yes, the request is deleted |
 | `google_not_for_players` | 403 | A staff or blocked ending, the owner's address, or an address the owner or a teacher named beforehand for a grown-up |
 | `link_waiting` | 409 | One request at a time. A new one never takes the place of another: take the first back |
 | `no_class` | 409 | The child is in no class, so nobody could say yes |
@@ -507,17 +510,21 @@ A child who began with pictures can add a Google account to the **same** account
 | `not_linked` | 409 | Undo for a child whose Google account was not added this way. A child who joined with Google keeps it |
 | `google_waiting` | 403 | **From `POST /auth/google` and `/auth/role`**: this Google account waits for the yes. Say so and offer the pictures |
 | `slow_down` | 429 | More than 5 tries in 15 minutes or 20 in a day for one child, good and bad together, whoever started them. The network's Google counters count as well |
-| `not_in_class` | 409 | Moved or taken out. The request goes along: the new class's teacher sees it |
+| `not_in_class` | 409 | Moved: the request goes along, and the new class's teacher sees it. Or taken out: the request is over |
 
 And those of `/auth/google` for a bad, old or used token.
 
 - **After the yes** the child is a Google child with pictures, in every call. The Google id, the fingerprint and the domain are in the child's own row in `users`, so sign-in looks in one place and the database refuses a second owner. The name, and the school the teacher's list gave, stay.
   When the class is deleted for good, the account stays, as every Google child's does.
 - **After undo** nothing of the Google account is kept, every session of the child ends, and the pictures go on. With `picture_login: false` the child has no way in until it is switched on: say so first. The Google account is then a stranger: at its next sign-in the usual rules decide, so a school's student account
-  becomes a **new, empty player**.
-- **A Google account that has a player already cannot be added, even an empty one.** So a picture child whose Google begins to work must add it from inside the game, not sign in with it on the title page first. Two histories are never added together.
-- A request lasts 14 days. Refused, taken back or run out, it leaves no row; `GoogleLink::tidy($db, 1000)` is for the nightly job.
-- The log: `google_link.asked`, `.approved`, `.refused`, `.cancelled`, `.undone`, `.blocked` (why), and `roster.given` for a first card. Never a name, a domain or a Google id.
+  becomes a new, empty player.
+- **Google on the title page first** makes a second, empty player. The child can still ask: `own_player` is `"empty"`, and the game says "This Google account has an empty player of its own. Your teacher can clear it with the yes." The teacher's `approve` then answers
+  `google_has_empty_player`: "This Google account has an empty Snow Day account. Remove it and link?" With `confirm: true` both happen in one step. **Empty** is proven, not guessed: no class now or ever, no coins, no thing, save, game, answer or picture; any table that
+  points at the account counts, but sessions and "here now". It is asked again while the account is held. Once something is in it, it stays (`google_has_player`): two histories are never added together, and somebody has to choose.
+- **A link that was approved by mistake: Undo, not new pictures.** `linked` is set (in the list, in the reply of `approve`, of `roster/reset`, and as a list of ids in `roster/reset-all`) while a Google account that was added here still gets in. Beside "New pictures" say then: "A Google account (Leo K.) can still sign in. Undo it?"
+- A request lasts 14 days. It ends at once when the child is taken out or the class is archived. No, taken back, run out or ended, it leaves no row, and the nightly job (`WaitingCleanup`) clears up. A teacher who had the child, and the owner, can say no also in an archived class or for a child in no class.
+- The owner's rules read the address when the child asks, and only the verdict is kept. With the yes they are asked again only when no rule of that domain has a pattern, which could not be read without the address.
+- The log: `google_link.asked`, `.approved`, `.refused`, `.cancelled`, `.undone`, `.blocked` (why), `.closed` (the child left the class), `user.removed_empty`, and `roster.given` for a first card. Never a name, a domain or a Google id.
 
 ### For the packages that build on this
 - The game's pad (P-11): show it only when `GET /bootstrap` says `picture_login`. Never keep the pictures or the names on the device.

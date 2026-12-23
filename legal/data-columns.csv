@@ -64,6 +64,20 @@ auto_approvals,user_id,A5,P-16
 auto_approvals,rule_id,A5,P-16
 auto_approvals,domain,A2,P-16
 auto_approvals,joined_at,A5,P-16
+google_links,user_id,A8,D89
+google_links,public_id,A8,D89
+google_links,state,A5,D89
+google_links,started,A5,D89
+google_links,google_sub,A1,D89
+google_links,email_hmac,A2,D89
+google_links,email_domain,A2,D89
+google_links,hd,A2,D89
+google_links,google_name,A4,D89
+google_links,google_account,A2,D89
+google_links,asked_at,A8,D89
+google_links,expires_at,A8,D89
+google_links,approved_by,A5,D89
+google_links,approved_at,A5,D89
 teacher_codes,id,B7,file 11
 teacher_codes,code_hash,B7,file 11
 teacher_codes,code_hint,B7,file 11
