@@ -16,7 +16,7 @@ final class App
     {
         $this->db = new Db($config);
         $this->flags = new Flags($this->db);
-        $this->limits = new RateLimiter($this->db, $config->get('ip_pepper'));
+        $this->limits = new RateLimiter($this->db, $config->get('ip_pepper'), RateLimiter::testClock($config->env));
         $this->guard = new Guard($this->db);
         $this->log = new Log($config->dir . '/logs');
     }
@@ -85,7 +85,7 @@ final class App
         $this->log->write($line + ['status' => $response->status, 'ms' => $ms]
             + ($ms > 500 ? ['slow' => true] : [])
             + (preg_match('/^[\w.-]{1,16}$/D', $build) ? ['build' => $build] : []));
-        return new Response($response->status, $response->body, $response->headers + ['X-Request-Id' => $id]);
+        return new Response($response->status, $response->body, $response->headers + ['X-Request-Id' => $id], $response->file);
     }
 
     /** @param array<string,int|string|bool|null> $line the log line, filled in as more is known */

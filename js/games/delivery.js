@@ -421,6 +421,8 @@
         }
         return S.forest(l);
       });
+      // Clusters swap between the three. The templates sit hidden in the world, or the shapes of one that no cluster wears at the end would never be freed.
+      clusterTpl.forEach((t) => { t.visible = false; ctx.add(t); });
       const clusters = [];
       const CL_N = 4, CL_GAP = 32, CL_SPAN = CL_N * CL_GAP, CL_X0 = 21.8, CL_X1 = 26.0;
       [-1, 1].forEach((side, si) => {
@@ -715,13 +717,10 @@
 
       let mounted = true;
       let lean = 0, look = 0, fwd = 0;
+      const riderTilt = kid.rideTilt = { fwd: 0, side: 0 };   // the ride pose adds this and keeps both hands on the handlebars
       function snowmobilePose(k) {
-        if (!k.act || k.act.type === "oops") {
-          k.torso.rotation.x = 0.14 + fwd * 0.18;
-          k.torso.rotation.z = lean * 0.55;
-        }
-        k.body.rotation.z = lean * 0.45;
         k.head.rotation.y = look;
+        riderTilt.fwd = fwd * 0.18; riderTilt.side = lean * 0.55;
       }
 
       if (typeof kid.setRide === "function") {
@@ -908,6 +907,7 @@
       const keys = { l: false, r: false };
       let phase = "intro", rs = "idle";
       let launchRequested = false, touched = false;     // touched = the child has steered or pressed Deliver on this ride
+      let picked = -1;                                  // the lane chosen in the workspace: the ride steers there by itself until the child steers
       function requestDeliver() {
         if (phase === "run" && rs === "ask") { launchRequested = true; touched = true; }
       }
@@ -929,7 +929,7 @@
       let drag = null;
       ctx.onPointer((e) => {
         if (phase !== "run") return;
-        if (e.type !== "move" || drag) touched = true;     // a pointer that only passes over is not steering
+        if (e.type !== "move" || drag) { touched = true; picked = -1; }     // a pointer that only passes over is not steering
         if (e.type === "down") {
           drag = { x: e.x, tx0: tx, moved: 0 };
         } else if (e.type === "move" && drag) {
@@ -1133,6 +1133,8 @@
         }
 
         clearTrailNear(rowZ, 15);
+        picked = -1;
+        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => { if (rs === "ask" || rs === "deliver") { picked = i; touched = true; requestDeliver(); } });
         say(`Stop ${stopI + 1} (${cName}): ${q.title}`, 0, q.speak || q.title);
         sfx("whoosh");
         report("ask");
@@ -1264,9 +1266,10 @@
       }
 
       function judge() {
-        const lane = nearestLane();
+        const lane = picked >= 0 ? picked : nearestLane();      // chosen too late to get there: the choice still counts
         const ok = lane === rightLane;
-        const ms = Math.round((T - askT) * 1000 / TS);
+        const ms = Math.round((T - askT) * 1000 / TS) + (SD.Whiteboard ? SD.Whiteboard.spent() : 0);
+        picked = -1;
         const rightText = gates[rightLane].text;
         // a right answer always pays; a ride nobody has steered yet earns nothing on top (no finish bonus, no pickups)
         const noInput = !touched;
@@ -1326,7 +1329,7 @@
       function dismount(cheer) {
         if (!mounted) return;
         mounted = false;
-        kid.poseHook = null;
+        kid.poseHook = null; kid.rideTilt = null;
         E.scene.add(kid.root);
         if (typeof kid.setRide === "function") { try { kid.setRide(null); } catch (e) {} }
         kid.body.rotation.set(0, 0, 0);
@@ -1424,7 +1427,8 @@
         // Steering
         if (phase === "run") {
           const kd = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
-          if (kd) { tx = U.clamp(tx + kd * 13 * dt, -XMAX, XMAX); touched = true; }
+          if (kd) { tx = U.clamp(tx + kd * 13 * dt, -XMAX, XMAX); touched = true; picked = -1; }
+          if (picked >= 0) tx = gx[picked];
           if (HOOK && HOOK.steer && (rs === "deliver" || (rs === "ask" && T > askT + (HOOK.autoDeliver ? 0.35 : LEAD)))) {
             touched = true;
             tx = gx[HOOK.steer === "wrong" ? (rightLane + 1) % nAns : rightLane];

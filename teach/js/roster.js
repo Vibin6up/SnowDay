@@ -5,6 +5,8 @@ import { change, freshRoom, openChild } from "./room.js";
 import { S, api, didIt, go, nameOf, oops, sayError, set, useS } from "./state.js";
 import { Button, Confirm, Dialog, Field, Icon, Mark, Menu, Tip, html, lazy, plural, withLooks } from "./ui.js";
 
+/** An added Google account goes on after a child is taken out: links.js says so. */
+const Leaving = lazy(() => import("./links.js").then((m) => m.Leaving));
 const StudentPanel = lazy(() => withLooks(import("./student.js")).then((m) => m.StudentPanel));
 
 /** The one place for live numbers. null = nothing yet, and the list has one narrow "Coming soon" column. Once the call for them
@@ -12,7 +14,7 @@ const StudentPanel = lazy(() => withLooks(import("./student.js")).then((m) => m.
 export const liveFacts = (student) => null;          // eslint-disable-line no-unused-vars
 const LIVE = [["here", "Here now"], ["questions", "Questions today"], ["coins", "Coins"]];
 
-function lastDay(d, tz) {
+export function lastDay(d, tz) {
   if (!d) return "Not yet";
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date()), days = Math.round((Date.parse(today) - Date.parse(d)) / 86400000);
   return days <= 0 ? "Today" : days === 1 ? "Yesterday" : new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -49,19 +51,19 @@ export function Roster({ canEdit, onBig }) {
       ${asks.map((x) => html`<div class="list-row" key=${x.id}><${Face} s=${x} /><b class="grow">${nameOf(x)}</b>${canEdit && html`<${Button} kind="main" onClick=${() => letIn(x)}>Let in</${Button}><${Button} kind="quiet" onClick=${() => setAsk(["no", x])}>Say no</${Button}>`}</div>`)}</section>`}
     ${!active.length && !gone.length ? cards ? cards.none(onBig) : html`<section class="card empty"><img src="img/village.svg" alt="" width="280" height="150" /><h2>No students yet</h2><p>Put the code on the board. Students go to <b>${location.host}</b>, sign in and type it. They show up here by themselves.</p><${Button} kind="main" icon="big" cls="tall" onClick=${onBig}>Show the code</${Button}></section>`
       : html`<section class="card table-card"><div class="tools"><h2>${kind === "gone" ? "Taken out" : "Students"} <span class="soft">${rows.length}</span></h2>
-        <input class="search" type="search" aria-label="Find a student" placeholder="Find a student" value=${find} onInput=${(e) => setFind(e.currentTarget.value)} />
+        <input class="search" type="search" data-tour="find" aria-label="Find a student" placeholder="Find a student" value=${find} onInput=${(e) => setFind(e.currentTarget.value)} />
         <div class="filters" role="group" aria-label="Which students">${[["all", `All ${active.length}`], own.length && ["own", html`<${Mark} /> Own settings ${own.length}`], gone.length && ["gone", `Taken out ${gone.length}`]].filter(Boolean).map(([v, t]) => html`<button type="button" key=${v} aria-pressed=${String(kind === v)} class=${kind === v ? "on" : ""} onClick=${() => setShow(v)}>${t}</button>`)}</div>
-        <${Button} kind="quiet" icon="undo" cls="undo-last" disabled=${!s.undo} title=${s.undo ? s.undo.text : "Nothing to undo"} onClick=${() => s.undo && s.undo.run()}>Undo</${Button}>
+        <${Button} kind="quiet" icon="undo" cls="undo-last" data-tour="undo" disabled=${!s.undo} title=${s.undo ? s.undo.text : "Nothing to undo"} onClick=${() => s.undo && s.undo.run()}>Undo</${Button}>
         <${Button} icon="sliders" onClick=${() => go(`/c/${cid}/settings`)}>Class settings</${Button}></div>
       ${!rows.length ? html`<p class="note">${words ? `No student matches “${find}”.` : "Nobody is in the class now."}</p>` : kind === "gone" ? rows.map((x) => html`<div class="list-row" key=${x.id}><${Face} s=${x} /><div class="grow"><b>${nameOf(x)}</b></div>
           ${canEdit && html`<${Button} icon="undo" onClick=${quiet(async () => { const r = await change(x.id, { status: "active" }, () => api.admit(cid, x.id)); const back = !r.student || r.student.status === "active"; didIt(back ? `${nameOf(x)} is back in the class.` : `${nameOf(x)} can come back by typing the class code.`, back ? () => change(x.id, { status: "removed" }, () => api.remove(cid, x.id)) : null); })}>Bring back</${Button}>`}</div>`)
       : html`<table class="roster"><thead><tr>${head("name", "Student")}${head("look", "Grade Level", html`<${Tip} id="gradecol" about="Grade Level">Affects player appearance</${Tip}>`)}${live ? LIVE.map(([k, t]) => html`<th scope="col" key=${k}>${t}</th>`) : html`<th scope="col" class="soon" title="Here now, questions today and coins">Coming soon</th>`}${head("last", "Last played")}<th scope="col"><span class="sr">More</span></th></tr></thead>
         <tbody>${rows.map((x) => { const f = liveFacts(x) || {}, n = nameOf(x); return html`<tr key=${x.id}>
-          <th scope="row"><button type="button" class="who" onClick=${() => openChild(x.id)}><${Face} s=${x} /><span class="clip">${n}</span>
-            ${x.own_settings > 0 && html`<span class="own" title="Settings of their own. Open the private panel to see them."><${Mark} label=${plural(x.own_settings, "own setting")} /><span aria-hidden="true">${x.own_settings}</span></span>`}</button>
+          <th scope="row"><button type="button" class="who" data-tour="student" onClick=${() => openChild(x.id)}><${Face} s=${x} /><span class="clip">${n}</span>
+            ${x.own_settings > 0 && html`<span class="own" data-tour="own-mark" title="Settings of their own. Open the private panel to see them."><${Mark} label=${plural(x.own_settings, "own setting")} /><span aria-hidden="true">${x.own_settings}</span></span>`}</button>
             ${!s.hide && twice.has(x.display_name.toLowerCase()) && html`<small class="warn">Same name as another student</small>`}${cards && cards.badge(x)}</th>
-          <td data-l="Grade Level">Grade ${x.appearance_grade}</td>${live ? LIVE.map(([k, t]) => html`<td key=${k} data-l=${t}>${f[k] ?? "–"}</td>`) : html`<td class="soon" aria-hidden="true">–</td>`}<td data-l="Last played">${lastDay(f.last || x.last_active_day, info.tz)}</td>
-          <td class="more"><${Menu} label=${`More for ${n}`} items=${menu(x)} /></td></tr>`; })}</tbody></table>`}</section>`}
+          <td data-l="Grade Level">Grade ${x.appearance_grade}</td>${live ? LIVE.map(([k, t]) => html`<td key=${k} data-l=${t}>${f[k] ?? "–"}</td>`) : html`<td class="soon" aria-hidden="true">–</td>`}<td data-l="Last played" data-tour="last-played">${lastDay(f.last || x.last_active_day, info.tz)}</td>
+          <td class="more" data-tour="student-menu"><${Menu} label=${`More for ${n}`} items=${menu(x)} /></td></tr>`; })}</tbody></table>`}</section>`}
     ${s.child && html`<${StudentPanel} key=${s.child.sid} canEdit=${canEdit} cards=${cards} />`}
     ${Ask && html`<${Ask} x=${ask[1]} onClose=${() => setAsk(null)} />`}`;
 }
@@ -84,7 +86,7 @@ function Rename({ x, onClose }) {
 function Remove({ x, onClose }) {
   const { cid } = S.room, n = nameOf(x);
   return html`<${Confirm} title=${`Take ${n} out of the class?`} yes="Take out" danger onClose=${onClose} onYes=${async () => { await change(x.id, { status: "removed" }, () => api.remove(cid, x.id)); set({ child: null }); didIt(`${n} is out of the class.`, () => change(x.id, { status: "active" }, () => api.admit(cid, x.id))); }}>
-    <p>${n} keeps their character and coins. You can bring them back from “Taken out”.</p>${cardsUi() && cardsUi().note("remove", x)}</${Confirm}>`;
+    <p>${n} keeps their character and coins. You can bring them back from “Taken out”.</p>${cardsUi() && cardsUi().note("remove", x)}<${Leaving} quiet x=${x} /></${Confirm}>`;
 }
 function SayNo({ x, onClose }) {
   const { cid } = S.room, n = nameOf(x);

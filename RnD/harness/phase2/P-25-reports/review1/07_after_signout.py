@@ -14,9 +14,10 @@ K1 = sql("SELECT public_id FROM users WHERE google_sub = 'seed-report-001'")[0][
 
 def named(p):
     proto = p.cdp("Runtime.evaluate", {"expression": "Object.prototype"})["result"]["objectId"]
-    objs = p.cdp("Runtime.queryObjects", {"prototypeObjectId": proto})["objects"]["objectId"]
+    objs = p.cdp("Runtime.queryObjects", {"prototypeObjectId": proto, "objectGroup": "rv"})["objects"]["objectId"]
     r = p.cdp("Runtime.callFunctionOn", {"objectId": objs, "returnByValue": True, "arguments": [{"value": NAMES}], "functionDeclaration":
         "function(names){var n=0,kinds={};for(var i=0;i<this.length;i++){try{var o=this[i];if(o&&typeof o.name==='string'&&names.indexOf(o.name)>=0){n++;var k=Object.keys(o).sort().join(',').slice(0,70);kinds[k]=(kinds[k]||0)+1}}catch(e){}}return JSON.stringify({n:n,kinds:kinds})}"})
+    p.cdp("Runtime.releaseObjectGroup", {"objectGroup": "rv"})       # review 2: or the list itself keeps every object alive
     return json.loads(r["result"]["value"])
 
 

@@ -64,6 +64,8 @@ also beside a class check, needs a written sentence (`ownCheck`) that says how t
 
 - Sign-in: P-05 writes a class for the `Core/Sessions.php` interface and puts it in `App::serve()` in place of `NoSessions`.
 - Guess limits: `$call->app->limits`; the rules are the list in `Core/RateLimiter.php`. Count first, `refund()` a right answer.
+  They count by the minute, hour and day of the clock. A test that counts up to one calls `hold_limits()` (`tests/lib.php`) first, or it
+  fails whenever a minute ends half way.
 - **Behind a CDN or proxy** all visitors would share one network limit: there is no trusted-proxy setting. A sent
   `X-Forwarded-For` is ignored on purpose, because anyone can write one. Add a setting before putting a proxy in front.
 - Crash reports: 60 a day per device id, 200 a day per network without one, 3,000 a day per network in all. A device id is
@@ -100,8 +102,15 @@ that P-05 adds. Special cases:
 - `seed-student-005` (class 1) moves from grade 3 to grade 4 math at midday, 10 school days ago.
 - Class 5 has one whole week with no play.
 - Class 6 started today.
+- The teachers have seen the dashboard's guided tour, so it does not open by itself for them. A new account shows it (`tools/test_tour.py`).
 
-Daily totals are not seeded: they must come from the same code that will make the real ones (P-04, P-10).
+Its daily totals are not seeded: they must come from the same code that will make the real ones (P-04, P-10).
+
+**Two classes for the report pages:** `python3 server/dev.py seed-reports`, after `seed`, adds Aurora Room (grade 3) and Blizzard Room (grade 5) with 25 children
+each, 8 weeks of play and their totals. Run it again to bring the dates up to today, or with `--remove` to take them out. Sign in as
+`seed-report-teacher`. To look at: `seed-report-001` (Acorn R., on the level K in ELA), `-002` (Badger R., has barely
+played), `-003` (Birch R., has an answer ten minutes before and one ten after midnight), `-026` (Acorn S., a fifth grader on grade 2 ELA, improving), `-027` (Badger S., slipping in math), `-028` (Birch S., came from the other
+class half way), `-029` (Bramble S., moved up a level in math). What is in it: `server/seed/reports.php`.
 
 ## The schema, and the guards step
 The tables are `server/migrations/0001_init.sql`; `server/SCHEMA.md` explains every one. To change the schema add

@@ -11,7 +11,7 @@ It makes its own accounts (seed-p11-..., p11-...) and classes and removes them a
 SNOWDAY_DEV_NAME, gives its config a pretend Google (a key made on the spot; the page gets a stand-in for Google's script), and
 stops and starts its WEB server, never the database. Everything is put back at the end. The picture pad is tested only when the
 server has its calls; the last line says so. Exit 1 when a check fails."""
-import atexit, base64, json, os, re, shutil, signal, subprocess, sys, tempfile, time
+import atexit, base64, json, os, re, shutil, subprocess, sys, tempfile, time
 import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot
@@ -90,7 +90,7 @@ class Google:
         text = self.b64(b'{"alg":"RS256","kid":"k1","typ":"JWT"}') + "." + self.b64(json.dumps(claims).encode())
         return text + "." + self.b64(subprocess.run(["openssl", "dgst", "-sha256", "-sign", self.key], input=text.encode(), check=True, capture_output=True).stdout)
 
-def web_stop(): os.killpg(state()["web_pid"], signal.SIGTERM); time.sleep(1)
+def web_stop(): driver.stop_dev_web(HOME)
 def web_start():
     """Only the web server, and the config stays as it is ("dev.py up" would write a fresh one)."""
     text = open(CONFIG, encoding="utf-8").read(); dev("up"); GOOGLE.write(text)
@@ -279,7 +279,7 @@ def code():
             p.go("/?join=" + ROOM[key]["code"]); p.press("Go"); p.card("move"); p.press("Yes, move me"); p.card("joined")
         p.go("/?join=" + ROOM["fir"]["code"]); p.press("Go"); p.card("move"); p.press("Yes, move me"); p.sees("You have changed classes three times today"); ok("lot of tries" not in p.text() and "You are still in your class" in p.text(), "a fourth move in a day: the real reason"); p.look("move-enough")
         for _ in range(6):
-            p.go("/?join=XXX-XXX"); p.press("Go"); time.sleep(.5)
+            p.go("/?join=XXX-XXX"); p.press("Go"); p.wait_for("/that code did not work|wait a minute/i.test(document.getElementById('acctScreen').innerText)")   # leaving before the answer: the try may not count
         p.sees("Let’s wait a minute"); ok(not re.search(r"slow_down|429|\d{3}", p.text().split("Go")[0]), "too many wrong codes: kind words, no number"); p.look("code-slow"); no_limits()
     person("newkid", "Alder J.")
     with Page() as p:                                                    # the server's call is not merged yet: this page answers it itself

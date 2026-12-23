@@ -18,6 +18,16 @@ $counts = fn () => array_map(intval(...), $db->query("SELECT 'classes', COUNT(*)
 $queries = mt_queries();
 echo '- ' . $one('SELECT VERSION()') . "\n";
 
+// The numbers below are those of the fake school alone. The two report classes (dev.py seed-reports) step out and come back at the end.
+if ($one("SELECT 1 FROM users WHERE google_sub = 'seed-report-teacher'")) {
+    require_once __DIR__ . '/../../seed/reports.php';
+    seed_reports_remove($db);
+    register_shutdown_function(function (): void {
+        ini_set('memory_limit', '512M');
+        seed_reports(mt_server_db(), new DateTimeImmutable());
+    });
+}
+
 // ---------------------------------------------------------------- shape
 echo "- shape\n";
 $migrated = preg_match_all('/^CREATE TABLE (\w+)/m', mt_migrations(), $m) ? $m[1] : [];
@@ -454,7 +464,7 @@ $traces = function (string $kind, int $id) use ($columns, $one): array {
 
 echo "- deleting one student\n";
 // Every column that ties a row to a student must have had a row, or the test proves nothing about it.
-$staffOnly = ['class_staff.user_id', 'class_invites.invited_by', 'teacher_code_redemptions.user_id', 'auto_approvals.user_id', 'roster_credentials.user_id'];
+$staffOnly = ['class_staff.user_id', 'class_invites.invited_by', 'teacher_code_redemptions.user_id', 'auto_approvals.user_id', 'roster_credentials.user_id', 'staff_tour.user_id'];
 $tied = array_values(array_diff(array_keys(array_filter($fk, fn ($rule) => $rule === 'users CASCADE')), $staffOnly));
 // Lines that other test scripts left about these two would be counted as ours. Undone with the rest at the end.
 $db->exec("DELETE FROM audit_log WHERE created_at <> '$now' AND ($student IN (actor_id, target_id) OR class_id = $class)");

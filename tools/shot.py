@@ -44,60 +44,72 @@ SD.E.renderer.info.render.calls / .triangles, not by fps.
 From Python: use driver.Browser of tools/qa/driver.py, which cannot pass a broken run. shot.Browser below is only the
 machinery under it: it reports nothing by itself.
 """
-import atexit, base64, functools, http.server, io, json, os, shutil, signal, socket, stat, subprocess, sys, tempfile, threading, time, uuid, weakref
+import atexit, base64, ctypes, functools, http.server, io, json, os, shutil, signal, socket, stat, subprocess, sys, tempfile, threading, time, uuid, weakref
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-def marked(mark, root=None):
-    """The process tree under root, plus anything that carries our mark (helpers that left the tree)."""
-    parent, found = {}, {root} if root else set()
-    for d in os.listdir("/proc") if os.path.isdir("/proc") else []:
-        if not d.isdigit() or int(d) == os.getpid(): continue
-        try:
-            with open(f"/proc/{d}/stat") as fh: parent[int(d)] = int(fh.read().rsplit(")", 1)[1].split()[1])
-            with open(f"/proc/{d}/environ", "rb") as fh:
-                if mark.encode() in fh.read(): found.add(int(d))
-        except (OSError, ValueError, IndexError): pass
-    while True:
-        more = {c for c, up in parent.items() if up in found} - found
-        if not more: return found
-        found |= more
-
-def stop(mark, tmp, driver=None):
-    """Stop the browser with this mark and remove its folder. Nothing without the mark is ever touched."""
-    ours = lambda: marked(mark, driver.pid if driver and driver.poll() is None else None)
-    for sig, pause in ((signal.SIGTERM, 1.5), (signal.SIGKILL, 0.3), (signal.SIGKILL, 0.3)):
-        for pid in ours():
-            try: os.kill(pid, sig)
-            except OSError: pass
-        t0 = time.time()
-        while time.time() - t0 < pause:
-            if driver: driver.poll()
-            if not ours(): break
-            time.sleep(0.1)
-    shutil.rmtree(tmp, ignore_errors=True)
-
 def born(pid):
-    """When a process started, to tell it from a later one with the same number. None = not there."""
+    """When a process started, to tell it from a later one with the same number. None = not there (or dead and not yet cleared away)."""
     try:
-        with open(f"/proc/{pid}/stat") as fh: return fh.read().rsplit(")", 1)[1].split()[19]
+        with open(f"/proc/{pid}/stat") as fh: f = fh.read().rsplit(")", 1)[1].split()
+        return None if f[0] in "ZX" else f[19]
     except (OSError, IndexError): return None
 
+def family(roots):
+    """{process id: when it started} of these processes and everything that came from them. roots has the same form: a number that
+    belongs to another process by now does not count. This is the only way we find processes: never by name, port or folder."""
+    up = {}
+    for d in os.listdir("/proc") if os.path.isdir("/proc") else []:
+        if d.isdigit():
+            try:
+                with open(f"/proc/{d}/stat") as fh: up.setdefault(int(fh.read().rsplit(")", 1)[1].split()[1]), []).append(int(d))
+            except (OSError, ValueError, IndexError): pass
+    out, todo = {}, [p for p, b in roots.items() if b and born(p) == b]
+    while todo:
+        p = todo.pop()
+        if p not in out and (b := born(p)): out[p] = b
+        todo += [c for c in up.get(p, []) if c not in out]
+    return out
+
+def send(pid, when, sig):
+    """Signal this very process. The handle is taken first and the start time checked after, so the number cannot change hands in between."""
+    try: fd = os.pidfd_open(pid)
+    except OSError: return
+    try:
+        if born(pid) == when: signal.pidfd_send_signal(fd, sig)
+    except OSError: pass
+    finally: os.close(fd)
+
+def stop(roots, tmp, spare=()):
+    """Stop these processes and all that came from them, but not the ones in spare, and remove the browser's folder."""
+    known = dict(roots)
+    def ours():
+        known.update(family(known))      # a child stays known after its parent has gone
+        return {p: b for p, b in known.items() if p not in spare and born(p) == b}
+    for sig, pause in ((signal.SIGTERM, 1.5), (signal.SIGKILL, 0.3), (signal.SIGKILL, 0.3)):
+        for p, b in ours().items(): send(p, b, sig)
+        t0 = time.time()
+        while time.time() - t0 < pause and ours(): time.sleep(0.05)
+    shutil.rmtree(tmp, ignore_errors=True)
+
 NOTE = "snowday-guard.json"   # in every browser folder of ours: which guard looks after it
-def guard(mark, tmp, cmd):
-    """Runs as its own small process between us and the browser driver: `shot.py --guard <mark> <folder> <driver> <args>`. Its
-    input is a pipe we hold. However we end (done, Ctrl-C, even kill -9) the pipe closes, and it then stops the driver and every
-    browser process that came from it. It lives in its own session, so it never gets our Ctrl-C itself."""
+def guard(tmp, cmd):
+    """Runs as its own small process between us and the browser driver: `shot.py --guard <folder> <driver> <args>`. Its input is a
+    pipe we hold. However we end (done, Ctrl-C, even kill -9) the pipe closes, and it then stops the driver and every browser
+    process that came from it. It lives in its own session, so it never gets our Ctrl-C itself."""
+    try: ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)   # PR_SET_CHILD_SUBREAPER: helpers whose parent ends become our children, not strangers
+    except (OSError, AttributeError): pass
+    me = {os.getpid(): born(os.getpid())}
     os.makedirs(os.path.join(tmp, "downloads"), mode=0o700)
-    with open(os.path.join(tmp, NOTE), "w") as fh: json.dump({"pid": os.getpid(), "born": born(os.getpid())}, fh)
-    k, v = mark.split("=")
-    driver = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=dict(os.environ, **{k: v}, TMPDIR=tmp))
+    with open(os.path.join(tmp, NOTE), "w") as fh: json.dump({"pid": os.getpid(), "born": me[os.getpid()]}, fh)
+    driver = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=dict(os.environ, TMPDIR=tmp))
     try: sys.stdin.buffer.read()
     except Exception: pass
-    stop(mark, tmp, driver)
+    if not me[os.getpid()]: driver.terminate(); driver.wait()      # no /proc (not Linux): the driver ends its own browser
+    stop(me, tmp, spare=me)
 
 if __name__ == "__main__" and sys.argv[1:2] == ["--guard"]:
-    guard(sys.argv[2], sys.argv[3], sys.argv[4:]); sys.exit(0)
+    guard(sys.argv[2], sys.argv[3:]); sys.exit(0)
 
 import requests   # after the guard, which does not need it
 
@@ -106,7 +118,7 @@ if os.environ.pop("SD_STOP_WITH_STDIN", None):
     def _follow():
         try: os.read(0, 1)
         except OSError: pass
-        os.killpg(0, signal.SIGKILL)
+        os.killpg(0, signal.SIGKILL) if os.getpgrp() == os.getpid() else os._exit(137)   # never a group that somebody else heads
     threading.Thread(target=_follow, daemon=True).start()
 GECKO = os.environ.get("GECKODRIVER", "geckodriver")
 
@@ -216,7 +228,7 @@ class Browser:
     """One headless browser with the game open. cfg takes the same fields as steps.json (see the top of this file)."""
     def __init__(self, cfg):
         self.cfg, self.srv, self.proc, self.sid, self.bad = cfg, None, None, None, False
-        self.mark = self.tmp = self.downloads = None; OPEN.add(self)
+        self.tmp = self.downloads = None; self.mine = {}; OPEN.add(self)   # mine: the processes we started, with their start times
         self.w, self.h, self.out_dir = cfg.get("w", 1920), cfg.get("h", 1080), cfg.get("outDir", "shots")
         try: self._start()
         except BaseException: self.close(); raise
@@ -288,7 +300,7 @@ class Browser:
                           "layout.css.devPixelsPerPx": "1.0", "ui.prefersReducedMotion": 0}}}}}
         r = requests.post(self.base + "/session", json=caps, timeout=120).json()
         if "sessionId" not in r.get("value", {}): raise RuntimeError("browser did not start: " + json.dumps(r)[:400])
-        self.sid = r["value"]["sessionId"]
+        self.sid = r["value"]["sessionId"]; self.mine = family(self.mine)
         self.call("POST", "/timeouts", {"script": int(cfg.get("evSecs", 60) * 1000), "pageLoad": 60000})
         self.early = self._early()
         if is_chrome: self.new_tab()
@@ -315,11 +327,11 @@ class Browser:
         likes = [{"name": n, "value": v} for f, n, v in (("reducedMotion", "prefers-reduced-motion", "reduce"), ("contrast", "prefers-contrast", "more")) if self.cfg.get(f)]
         if likes: self.cdp("Emulation.setEmulatedMedia", {"features": likes})
     def _guarded(self, cmd, env):
-        tag = uuid.uuid4().hex
-        self.mark, self.tmp = "SD_BROWSER_RUN=" + tag, os.path.join(tempfile.gettempdir(), "snowday-browser-" + tag[:8])
+        self.tmp = os.path.join(tempfile.gettempdir(), "snowday-browser-" + uuid.uuid4().hex[:8])
         self.downloads = os.path.join(self.tmp, "downloads")
-        return subprocess.Popen([sys.executable, os.path.abspath(__file__), "--guard", self.mark, self.tmp, *cmd], stdin=subprocess.PIPE,
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, start_new_session=True)
+        p = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--guard", self.tmp, *cmd], stdin=subprocess.PIPE,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, start_new_session=True)
+        self.mine = {p.pid: born(p.pid)}; return p
     def call(self, method, path, body=None, timeout=120):
         r = requests.request(method, f"{self.base}/session/{self.sid}{path}", json=body if body is not None else ({} if method == "POST" else None), timeout=timeout)
         j = r.json()
@@ -431,8 +443,8 @@ class Browser:
                 self.proc.stdin.close()   # the guard (or the snap's shell) stops the browser when this pipe closes
                 self.proc.wait(30)
         except Exception: pass
-        if self.mark and os.path.isdir(self.tmp): stop(self.mark, self.tmp)   # the guard itself was killed
-        self.proc = self.mark = None; OPEN.discard(self)
+        if self.tmp and os.path.isdir(self.tmp): stop(self.mine, self.tmp)   # the guard itself was killed
+        self.proc = self.tmp = None; OPEN.discard(self)
         if self.srv: self.srv.shutdown(); self.srv.server_close(); self.srv = None
 
 if __name__ == "__main__":

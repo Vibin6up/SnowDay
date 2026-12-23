@@ -3,12 +3,14 @@
 
 Usage:  git tag v2027.01.1 && python3 tools/release/release.py     the real site: the commit must carry a version tag
         python3 tools/release/release.py --practice                the practice site: any committed state
+        --legal-values FILE the owner's private file for the pages in legal/ (default: ~/snowday-private/legal-values.json)
+        --legal-draft       practice only: the privacy pages may be unfinished, and carry a "DRAFT: not yet approved" banner
         --packed-models     see tools/make_web.py; for a host that does not compress 3D models itself
         --enforce-csp       see tools/make_web.py; after two weeks without reports
         --index             let search engines in
 
 Result: dist/release/<name>/ (what each file is for: docs/RELEASE.md). It contacts no server and holds no address,
-name or password. The build runs in a fresh copy of the commit, so a stray or changed file on this PC cannot get in.
+name or password (the privacy pages hold what the owner typed for them). The build runs in a fresh copy of the commit, so a stray or changed file on this PC cannot get in.
 """
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, zipfile
 
@@ -16,8 +18,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 TAG = re.compile(r"v\d[\w.-]{0,14}")   # 16 at most: the server's "oldest build that may play" setting holds no more
 # Everything git holds in server/ goes to the host, except these: the local tools, the tests, the fake school and the notes.
 # A list of what to leave out, not of what to take: a forgotten data file breaks the server, a forgotten note does not.
-SERVER_NOT = {"tests", "seed", "bin/seed.php", "dev.py", "dev-router.php", ".gitignore"}
+SERVER_NOT = {"tests", "seed", "bin/seed.php", "bin/seed_reports.php", "dev.py", "dev-router.php", ".gitignore"}
 SERVER_NOT_ENDINGS = (".md", ".gitkeep")
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import legal_fill
 
 def stop(why): sys.exit("release: " + why)
 
@@ -63,8 +68,18 @@ def pack(folder, inside, zip_path, when):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--practice", action="store_true")
-    for flag in ("--packed-models", "--enforce-csp", "--index"): ap.add_argument(flag, action="store_true")
+    ap.add_argument("--legal-values")
+    for flag in ("--packed-models", "--enforce-csp", "--index", "--legal-draft"): ap.add_argument(flag, action="store_true")
     a = ap.parse_args()
+    if a.legal_draft and not a.practice: stop("--legal-draft is for --practice only. The real site needs the finished privacy pages.")
+    legal = os.path.abspath(os.path.expanduser(a.legal_values or legal_fill.DEFAULT))
+    if a.legal_values and not os.path.isfile(legal): stop(f"there is no file {legal}")
+    if not os.path.isfile(legal):
+        if not a.legal_draft: stop(f"there is no {legal}, so the blanks in the privacy pages cannot be filled. docs/RELEASE.md, part 2A, says how to make it."
+                                   + (" For practice you can also add --legal-draft." if a.practice else ""))
+        legal = None
+    if legal:
+        if legal_fill.in_a_project(legal): stop(f"{legal} is inside a project folder, which can be published. Move it out: docs/RELEASE.md, part 2A.")
     if a.practice and a.index: stop("the practice site is never for search engines.")
     name = name_it(a.practice)
     commit, when = git("rev-parse", "HEAD"), int(git("log", "-1", "--format=%ct"))
@@ -78,7 +93,8 @@ def main():
         # The server drops every word of a save that is not in this list, so an old list would lose what children chose.
         if subprocess.run([sys.executable, os.path.join(copy, "tools/export_words.py"), "--check"]).returncode:
             shutil.rmtree(out); stop("server/words.json is out of date. Run python3 tools/export_words.py and commit the file.")
-        flags = [f for f, on in (("--packed-models", a.packed_models), ("--enforce-csp", a.enforce_csp), ("--index", a.index)) if on]
+        flags = [f for f, on in (("--packed-models", a.packed_models), ("--enforce-csp", a.enforce_csp), ("--index", a.index), ("--legal-draft", a.legal_draft)) if on]
+        if legal: flags += ["--legal-values", legal]
         if subprocess.run([sys.executable, os.path.join(copy, "tools/make_web.py"), "--build", name, "--out", site, *flags]).returncode:
             shutil.rmtree(out); stop("the build failed.")
         # Each release uses its own server code, so one switch changes the game, the dashboard and the server together.
@@ -98,7 +114,9 @@ def main():
         shutil.copytree(server, app, ignore=leave)
         info = {"release": name, "commit": commit, "practice": a.practice}
         seal(site, info); seal(app, info)
-        blanks = [f for f in files_in(site) if f.startswith("legal/") and f.endswith(".html") and "<mark>" in open(os.path.join(site, f), encoding="utf-8").read()]
+        # The sheets for the school are not part of the upload. An unfinished one is not made, and stops nothing.
+        paper = os.path.join(ROOT, "dist", "paper", name); shutil.rmtree(paper, ignore_errors=True)
+        sheets, open_ = legal_fill.make_paper(os.path.join(copy, "legal"), legal, paper) if legal and not a.practice else ([], [])
         pack(site, f"releases/{name}", os.path.join(out, "1-site.zip"), when)
         pack(app, f"snowday-app-{name}", os.path.join(out, "2-server.zip"), when)
         shutil.copy2(os.path.join(site, "files.sha256"), os.path.join(out, "site-files.sha256"))
@@ -113,7 +131,9 @@ def main():
             fh.writelines(f"{sha(os.path.join(out, f))}  {f}\n" for f in sorted(os.listdir(out)) if f != "SHA256SUMS")
     print(f"\nrelease {name} is ready in dist/release/{name}/  (commit {commit[:10]})")
     for f in sorted(os.listdir(out)): print(f"  {f:18} {os.path.getsize(os.path.join(out, f)) / 1e6:6.2f} MB")
-    if blanks: print(f"NOTE: these pages still have marked blanks to fill in: {', '.join(blanks)}")
+    if a.legal_draft: print("NOTE: the privacy pages are DRAFTS, with a banner that says so.")
+    if sheets: print(f"To print for the school: {', '.join(sheets)} in dist/paper/{name}/")
+    if open_: print("Not made, because something is open (only needed on paper):\n  " + "\n  ".join(open_))
     print("Next: docs/RELEASE.md")
 
 if __name__ == "__main__":

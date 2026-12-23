@@ -58,6 +58,18 @@ def fault(text):
     RUN.fail(text); line = "  FAIL browser: " + text
     shot.out(line) if shot.FULL else print(line, flush=True)
 
+def stop_dev_web(home):
+    """Stop the web server (never the database) of the server/dev.py copy whose folder this is. dev.py wrote the number down; by now it may belong
+    to somebody else, so the process must also be a PHP server that writes its log into this very folder."""
+    with open(os.path.join(home, "state.json"), encoding="utf-8") as fh: pid = json.load(fh).get("web_pid")
+    when = shot.born(pid) if pid else None
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as fh: args = fh.read().decode("utf-8", "replace").split("\0")
+    except OSError: args = []
+    if not when or f"error_log={home}/php-error.log" not in args: print(f"      the web server of {home} is not running", flush=True); return
+    for p, b in shot.family({pid: when}).items(): shot.send(p, b, 15)      # with PHP's own helper processes
+    time.sleep(1)
+
 def main(fn):
     """Runs a test and ends the process: 0 only when something was checked and nothing failed."""
     helped = any(a in ("-h", "--help") for a in sys.argv[1:])

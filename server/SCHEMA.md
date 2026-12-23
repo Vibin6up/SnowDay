@@ -68,6 +68,7 @@ Rows and bytes are per student and school year unless said.
 | `google_links` (`0007_link_google.sql`) | "Add Google" to a picture child (D89): one row per child, a request that waits for the teacher (`pending`, 14 days) or a link that was approved and can be undone (`linked`). While it waits: the Google id, the keyed fingerprint and the domains, as `users` has them, never the address (D32); with the yes they move to `users` and are emptied here. No, taking back, running out or leaving the class deletes the row | `user_id`; unique `public_id`, `google_sub` | child deleted → row deleted; `approved_by` → NULL |
 | `teacher_codes`, `teacher_code_redemptions` | Codes that approve an adult, hashed; who used which | `id`; (`code_id`, `user_id`) | code or user deleted → redemption deleted |
 | `roster_credentials` | Picture-password sign-in (D3). `pin_pictures` is encrypted, not hashed, so that the teacher can read it (D50; `src/Auth/Pictures.php`). `failed_count` 5 = locked until the teacher resets; `locked_until` is not used. It names no class: the child's class is their enrollment | `user_id` | user deleted → row deleted |
+| `staff_tour` (`0008_tour_seen.sql`) | The dashboard's guided tour: one row for each chapter an adult has finished, and the row `offered` once it opened by itself. Adults only; the chapters are a closed list (`src/Tour/TourCalls.php`) | (`user_id`, `chapter`) | user deleted → row deleted |
 
 ### Classes
 | Table | What it holds | Key | When its parent goes |
@@ -903,3 +904,18 @@ python3 -B legal/check_legal.py server/migrations/*.sql                  # every
   longer depends on the answer: see "Guards".
 - The two-connection tests ran on MariaDB 11.8 with `innodb_snapshot_isolation` ON and OFF. OFF is how MySQL and
   MariaDB before 11.6.2 behave, but those versions themselves were not run.
+
+## Reports (P-25, migration 0010)
+`0010_reports.sql` adds no table and no column, only two indexes on `answer_events`:
+
+| Index | The query that needs it |
+|---|---|
+| `ix_ans_missed` (class_id, no_answer, local_day) | `Reports\Source::missedSql`: questions left without an answer. They are in no daily total; about 1 answer in 30, so the index finds a few hundred rows instead of reading every answer of the class |
+| `ix_ans_class_game` (class_id, game_id, local_day) | `Reports\Source::gameSql`: a report about one game, by skill. The totals by skill do not know the game |
+
+Everything else reads the three daily totals **by their primary keys**: a report names the children of the class, and the rows of one child for a range of days lie side
+by side. That is why the wider index on `daily_skill_stats` (see "Every index") was not needed. Every query also has `class_id = ?`: a total belongs to the class the
+child was in at that moment. `tests/reports/reports_test.php` fails when one of them stops using its key (`--plans` prints the plans).
+
+Measured with 540 children in 18 classes and a whole school year (1.3 million rows in `daily_skill_stats`), a class of 30, on a busy computer with a buffer pool of 64 MB:
+every report over 90 days answers in under 300 ms (the slowest, by skill, 293; the map 280; one child 34), over a year in under 500.

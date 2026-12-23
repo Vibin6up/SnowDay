@@ -60,7 +60,7 @@ function seed_school(array $catalog, DateTimeImmutable $now, int $seed): array
     $absentFrom = $today->modify('monday this week')->modify('-7 days');
     $absentTo = $absentFrom->modify('+4 days');
 
-    $out = array_fill_keys(['skills', 'skill_standards', 'users', 'classes', 'class_staff', 'class_settings', 'enrollments',
+    $out = array_fill_keys(['skills', 'skill_standards', 'users', 'staff_tour', 'classes', 'class_staff', 'class_settings', 'enrollments',
         'student_settings', 'wallets', 'game_sessions', 'answer_events'], []);
 
     foreach ($catalog['skills'] as $i => $s) {
@@ -93,6 +93,10 @@ function seed_school(array $catalog, DateTimeImmutable $now, int $seed): array
     $out['users'][] = $user(1, 'owner', 'Owner S.', 'seed-owner', 'owner@example.test', $start);
     foreach ([1, 2, 3] as $t) {
         $out['users'][] = $user(1 + $t, 'teacher', "Teacher $t", "seed-teacher-$t", "teacher$t@example.test", $start);
+    }
+    // They have been here for a month: the dashboard's guided tour does not open by itself for them (P-50).
+    foreach ([1, 2, 3, 4] as $adult) {
+        $out['staff_tour'][] = ['user_id' => $adult, 'chapter' => 'offered', 'seen_at' => $sql($start)];
     }
 
     foreach (SEED_CLASSES as $c => [$className, $grade, $teacher]) {

@@ -325,6 +325,7 @@
         clearTimeout(closeTimer);
         if (SD.A && typeof SD.A.hush === "function") SD.A.hush();
         clearPending(player);
+        if (SD.Whiteboard && SD.Whiteboard.mode() === "lesson") SD.Whiteboard.setQuestion(null);
         modal.hidden = true;
         if (SD.E) SD.E.paused = wasPaused;
         resolve(passed !== undefined ? true : true);
@@ -360,6 +361,7 @@
           `<div class="remed-q-head">`,
           `  <span class="remed-q-tag">Quick Practice</span>`,
           `  <h3 class="remed-q-title">${esc(q.title)}</h3>`,
+          SD.Whiteboard && SD.Whiteboard.canShow(q) ? `  <button type="button" class="btn white small" id="remedQBoard" aria-label="Work it out on the board">✏️ Board</button>` : "",
           `  <button type="button" class="btn white small remed-q-hear" id="remedQHear" aria-label="Read problem aloud">🔊</button>`,
           `</div>`,
           q.body ? `<div class="remed-q-body">${q.body}</div>` : "",
@@ -393,6 +395,7 @@
           btn.onclick = () => {
             if (answered) return;
             answered = true;
+            if (boardBtn) { boardBtn.hidden = true; SD.Whiteboard.setQuestion(null); }
             if (SD.A && typeof SD.A.unlock === "function") SD.A.unlock();
             if (SD.A && typeof SD.A.hush === "function") SD.A.hush();
             ansBox.querySelectorAll("button").forEach((b) => { b.disabled = true; });
@@ -442,6 +445,13 @@
 
           ansBox.appendChild(btn);
         });
+
+        const boardBtn = practiceEl.querySelector("#remedQBoard");
+        if (boardBtn) {
+          SD.Whiteboard.setQuestion(q, "lesson");
+          SD.Whiteboard.setPick(q, q.answers, (i) => { const b = ansBox.querySelectorAll(".ans")[i]; if (b) b.click(); });
+          boardBtn.onclick = () => { if (SD.A && SD.A.sfx) SD.A.sfx.tap(); if (!answered) SD.Whiteboard.open(); };
+        }
 
         if (scrollEl) scrollEl.scrollTop = scrollEl.scrollHeight;
         if (SD.Q && typeof SD.Q.speechParts === "function") speakText(SD.Q.speechParts(q, true));

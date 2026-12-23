@@ -75,7 +75,8 @@ def promise_ev():
 def maybe():
     with page("never") as b: driver.check(not b.maybe("window.ready", 1), "no is a fine answer")
 def kill_browser(b):
-    for p in shot.marked(b.mark): os.kill(p, signal.SIGKILL)      # only processes with this run's own mark
+    for p, when in shot.family(b.mine).items():
+        if p != b.proc.pid: shot.send(p, when, signal.SIGKILL)      # all but the guard
 def killed():
     with page("good") as b: b.wait_for("window.ready"); kill_browser(b); b.ev("1")
 def killed_quietly():
@@ -94,7 +95,7 @@ def breaks(): simple("good"); raise ValueError("a mistake in the test")
 def nothing(): pass
 def hold():
     """Waits to be killed; says first where its things are."""
-    b = page("good"); b.wait_for("window.ready"); print("HOLD " + json.dumps([b.mark, b.tmp, b.proc.pid]), flush=True); time.sleep(60)
+    b = page("good"); b.wait_for("window.ready"); print("HOLD " + json.dumps([shot.family(b.mine), b.tmp]), flush=True); time.sleep(int((sys.argv[3:] or [60])[0]))
 CASES = {
     "good": (good, None), "declared": (declared, None), "maybe": (maybe, None), "outside": (lambda: simple("outside"), None), "crash_tab": (crash, None),
     "throws": (lambda: simple("throws"), "broken on load"), "rejects": (lambda: simple("rejects"), "nobody caught me"), "console": (lambda: simple("says"), "something is wrong"),
@@ -117,16 +118,21 @@ def until(f, secs=20):
     t0 = time.time()
     while not (yes := f()) and time.time() - t0 < secs: time.sleep(.1)
     return yes
+alive = lambda mine: [p for p, b in mine.items() if shot.born(p) == b]
 def cut_off(env):
     """kill -9 on a run: nothing of it stays. And when its guard is killed as well: the browser's own end removes everything."""
     p = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--case", "hold"], stdout=subprocess.PIPE, text=True, env=env)
     for line in p.stdout:
         if line.startswith("HOLD "): break
-    mark, tmp, _ = json.loads(line[5:]); there = len(shot.marked(mark)); p.kill(); p.wait(); p.stdout.close()
-    return there > 3 and until(lambda: not shot.marked(mark) and not os.path.exists(tmp)), f"killed run: its {there} processes and its folder are gone", ""
+    mine, tmp = json.loads(line[5:]); mine = {int(k): v for k, v in mine.items()}; p.kill(); p.wait(); p.stdout.close()
+    return len(mine) > 3 and until(lambda: not alive(mine) and not os.path.exists(tmp)), f"killed run: its {len(mine)} processes and its folder are gone", ""
 def guard_gone(env):
-    b = shot.Browser({"root": env["SD_SELF"], "path": "nothing.html"}); mark, tmp = b.mark, b.tmp; b.proc.kill(); b.close()
-    return not shot.marked(mark) and not os.path.exists(tmp), "a killed guard: close() cleans up in its place", ""
+    b = shot.Browser({"root": env["SD_SELF"], "path": "nothing.html"}); mine, tmp = shot.family(b.mine), b.tmp; b.proc.kill(); b.close()
+    return len(mine) > 3 and not alive(mine) and not os.path.exists(tmp), "a killed guard: close() cleans up in its place", ""
+def decoys(env):
+    """Processes of others that look like ours stay alive (decoys.py; with a database only when that is run by itself)."""
+    code, said, last = ran([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "decoys.py"), "--no-db"], env)
+    return code == 0 and last.startswith("RESULT pass"), "nobody else's process is stopped (decoys.py --no-db)", said
 def swept(env):
     """Old folders: only ours, only without a living guard, only older than 30 minutes."""
     top = tempfile.gettempdir(); want = {}
@@ -165,7 +171,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="sd-self-") as d:
         env = dict(os.environ, SD_SELF=d); env.pop("SD_STOP_WITH_STDIN", None)
         jobs = {n: (lambda n=n: case(n, env)) for n in CASES}
-        jobs.update(killed_run=lambda: cut_off(env), killed_guard=lambda: guard_gone(env), sweep=lambda: swept(env))
+        jobs.update(killed_run=lambda: cut_off(env), killed_guard=lambda: guard_gone(env), sweep=lambda: swept(env), decoys=lambda: decoys(env))
         jobs.update({"shot-" + n: (lambda n=n, s=s, c=c, w=w, m=m: steps(env, n, s, c, w, **m)) for n, s, c, w, m in SHOT})
         if shot.in_memory("/tmp"): jobs["tmp"] = lambda: (lambda r: (r[0], "with TMPDIR=/tmp in memory: " + r[1], r[2]))(case("good", {**env, "TMPDIR": "/tmp"}))
         if any(w not in jobs for w in want): sys.exit(f"{__doc__}\nCases: {', '.join(jobs)}")

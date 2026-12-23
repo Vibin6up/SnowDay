@@ -96,10 +96,10 @@ body.a11y-colorblind #qAnswers .ans.long,body.a11y-blind #qAnswers .ans.long{ pa
 #qCard.q-tight #qAnswers .ans.long{ line-height:1.15; padding-top:2px; padding-bottom:2px; }
 #qCard.q-tight .feedback{ line-height:1.2; }
 /* the number charts may cover the picture, never the answers: layoutCard() gives them this space when they would */
-#qCard.open.dock-fix ~ #mathToolsDock{ top:var(--dock-top) !important; }
-#qCard.open.dock-fix ~ #mathToolsDock .mt-panel{ max-height:var(--dock-h) !important; }
-#qCard.open.dock-fix ~ #mathToolsDock .mt-body{ max-height:calc(var(--dock-h) - 52px) !important; }
-#qCard.open.dock-fix.q-side ~ #mathToolsDock{ left:12px !important; right:auto !important; width:var(--dock-w) !important; }
+body:not(.ws-on) #qCard.open.dock-fix ~ #mathToolsDock{ top:var(--dock-top) !important; }
+body:not(.ws-on) #qCard.open.dock-fix ~ #mathToolsDock .mt-panel{ max-height:var(--dock-h) !important; }
+body:not(.ws-on) #qCard.open.dock-fix ~ #mathToolsDock .mt-body{ max-height:calc(var(--dock-h) - 52px) !important; }
+body:not(.ws-on) #qCard.open.dock-fix.q-side ~ #mathToolsDock{ left:12px !important; right:auto !important; width:var(--dock-w) !important; }
 
 /* body beside the answers, for passages and for short windows */
 #qCard.q-side{ width:min(1240px,calc(100vw - 24px)); grid-template:"head head" auto "body ans" minmax(0,1fr) "foot foot" auto / minmax(0,1fr) minmax(0,1fr); column-gap:18px; }

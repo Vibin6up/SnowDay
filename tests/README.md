@@ -12,6 +12,9 @@ It runs three steps, always all of them, and exits with 1 when any fails. There 
 | test | `npm test` | saves, coins, catalogue, question picking and skill switches, standard codes, and that every named file exists; in Node without a browser. Then the browser driver's self-tests: about 40 runs that are broken on purpose must each be reported as failed (`tools/qa/selftest.py`, under a minute) |
 | smoke | `npm run smoke` | in headless Chrome: new player, town, lodge, closet, title, reload; every game left half way, then played to its own end and paid as in `payouts.json`; no errors or new leaks |
 
+When something fails, the last line names each failed part (for the smoke run: which game) and says whether it is on the known-flaky
+list in `verify.mjs`. That list is empty and should stay so: a test that fails by chance gets its cause found.
+
 `npm run verify -- all` adds the longer browser checks: every file named `tools/test_*.py` (exit code 0 = pass).
 
 Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with its driver. `tools/shot.py` looks in
@@ -33,6 +36,7 @@ Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with 
 - `tools/smoke.py --only bakery` tests one game. It asks the game for its list, so a new game is covered by itself.
   Pictures land in `test-results/smoke/`.
 - The same run fails on anything a game or the lodge leaves in memory, and names the line that made it (`tools/leakwatch.py`).
+- `python3 tools/perf_lap.py` runs the speed lap (`?perf=lap`) and compares it with `perf/budgets.json`. About 8 minutes, not part of `verify`. See `docs/SPEED-TEST.md`.
 - `tools/playbot.py` holds the virtual clock and the bot that plays a game to its end. A game that pays differently on
   purpose: change `payouts.json`. A changed price or item: `python3 tools/export_catalog.py` writes the catalogue again.
 
