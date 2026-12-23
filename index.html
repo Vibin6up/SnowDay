@@ -5,12 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Snow Day</title>
 <link rel="icon" href="data:,">
+<script src="js/boot/check.js"></script><!-- Q-04: first of all; shows a calm screen when the game cannot run or load -->
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/curriculum.css">
 <link rel="stylesheet" href="css/town.css">
 <link rel="stylesheet" href="css/access.css">
 </head>
 <body>
+<noscript><div style="position:fixed;z-index:99;top:0;left:0;right:0;bottom:0;overflow:auto;padding:12vh 5vw;text-align:center;background:#e4effb;color:#1d2b4f"><div style="font-size:7rem;line-height:1.2" aria-hidden="true">⛄</div><h1>Snow Day can’t start here. Please get a grown-up.</h1><p>For a grown-up: JavaScript is off or blocked for this site. Turn it on, then load the page again. Code: SD-JS</p></div></noscript><!-- Q-04 -->
+<!-- Q-04: needs no script at all: seen after 12 s when even js/boot/check.js did not come. The game's picture lies over it. -->
+<style>@keyframes bootlate{0%,99%{visibility:hidden}}</style><div id="bootPlain" style="animation:bootlate 12s;position:fixed;top:0;left:0;right:0;bottom:0;padding:12vh 5vw;text-align:center;background:#e4effb;color:#1d2b4f;font-size:1.3rem"><div style="font-size:7rem;line-height:1.2" aria-hidden="true">⛄</div><p>Some of the snow is missing. Let’s try again!</p><p><a href="" style="display:inline-block;padding:.7em 1.6em;border-radius:3em;background:#1f7a48;color:#fff;font-weight:bold;text-decoration:none">↻ Try again</a></p><p style="font-size:1rem">For a grown-up: check the internet connection and the school’s web filter. Code: SD-PAGE</p></div>
 
 <div id="stage"></div>
 <div id="fx"></div>
