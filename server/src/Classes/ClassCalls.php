@@ -193,7 +193,8 @@ final class ClassCalls
                 $user = Work::lockUser($db, $row['user_id']);
                 if ($user['status'] !== 'deleted' && $user['role'] === 'student' && Enrollments::current($db, $row['user_id']) === null) {
                     if (Agreement::lacks($db, $id, (int) $row['user_id'])) {
-                        Enrollments::request($db, $id, (int) $row['user_id']);          // a class at home by now: the parent agrees first
+                        // A family class: the parent agrees first. While those are closed nobody could, and nothing is stored.
+                        Agreement::isOpen($call->app) && Enrollments::request($db, $id, (int) $row['user_id']);
                         continue;
                     }
                     Enrollments::enter($db, $id, $row['user_id'], $call->caller->userId);

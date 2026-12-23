@@ -273,6 +273,11 @@ same([true, [[false, false]]], [in_array('Sam O.', array_column($list($pat, $den
 same(['withdrawn' => true, 'deleted' => 'class', 'finished' => true], $pat->call('DELETE', "$sid/agreement", ['confirm' => 'Sam O.'])['json'], 'taking it back then removes what the class at home has');
 same([200, 'active'], [$sam->call('GET', '/me')['status'], $s->enrollment($pine, 'sam')['status']], 'and does not touch his playing at school');
 
+$hand = $add($pat, $den, 'Hand Fox', [1])['json']['students'][0]['id'];
+$s->run("INSERT INTO enrollments (class_id, user_id, status, joined_at, ended_at, end_reason) VALUES (?, ?, 'left', UTC_TIMESTAMP(), UTC_TIMESTAMP(), 'moved')", [$s->idOf($pine), $idOf($hand)]);
+same('class', $pat->call('DELETE', "$den[at]/students/$hand/agreement", ['confirm' => 'Hand F.'])['json']['deleted'], 'a place in a school class that somebody wrote into the table by hand: the player is not deleted either');
+$s->run('DELETE FROM users WHERE id = ?', [$idOf($hand)]);
+
 echo "- a deletion that could not be finished\n";
 $r = $add($pat, $den, 'Joy Fox', [1]);
 $joy = $r['json']['students'][0]['id'];
@@ -324,6 +329,22 @@ $pat->call('POST', "$unaAt/roster/reset", []);
 $unaCard = cards($pat, $den['at'])['Una V.']['pictures'];
 $pat->call('PATCH', "$unaAt/settings", ['set' => ['qCount' => 3]]);
 same(200, $una->call('GET', '/me')['status'], 'she plays');
+$answer($unaId, $den, 'una');
+$s->run('INSERT INTO daily_skill_stats (user_id, local_day, class_id, skill_key, question_grade, total, right_first) SELECT ?, ?, ?, MIN(skill_key), 2, 641, 641 FROM skills', [$unaId, (new DateTimeImmutable('now', new DateTimeZone($den['tz'])))->format('Y-m-d'), $s->idOf($den)]);
+$reports = function () use ($pat, $den, $s): array {
+    $out = [];
+    foreach (['options', 'summary', 'daily', 'skills', 'students', 'matrix', 'summary?safe=1', 'daily?safe=1', 'export.csv?kind=students', 'export.csv?kind=student_skills', 'export.csv?kind=student_days', 'export.csv?kind=class_skills', 'export.csv?kind=class_days', 'export.csv?kind=class_days&safe=1'] as $what) {
+        [$path, $query] = explode('?', $what) + [1 => ''];
+        parse_str($query, $q);
+        $r = roster_app()->handle(new SnowDay\Core\Request('GET', "$den[at]/reports/$path", ['Host' => 'localhost', 'Sec-Fetch-Site' => 'same-origin', 'X-SD-CSRF' => $pat->csrf,
+            'Cookie' => implode('; ', array_map(fn ($k, $v) => "$k=$v", array_keys($pat->cookies), $pat->cookies))], $q, '', SCHOOL_IP));
+        $out[$what] = [$r->status, $r->body . ($r->file === null ? '' : (rewind($r->file) ? stream_get_contents($r->file) : ''))];
+    }
+    return $out;
+};
+$sees = fn (array $all): array => array_keys(array_filter($all, fn ($r) => str_contains($r[1], 'Una V.') || str_contains($r[1], $s->user('una')['public_id']) || str_contains($r[1], '641')));
+$with = $reports();
+ok(array_diff(['options', 'summary', 'daily', 'skills', 'students', 'matrix', 'export.csv?kind=students', 'export.csv?kind=student_skills', 'export.csv?kind=class_skills', 'export.csv?kind=class_days'], $sees($with)) === [], 'the reports know her while the agreement counts', $sees($with));
 $s->run('UPDATE parent_agreements SET policy_version = 1 WHERE child_no = ?', [$unaId]);             // as if OLDEST had been raised
 same(401, $una->call('GET', '/me')['status'], 'from that moment she does not');
 $r = (new Browser($s->sites[0] . '/api/v1'))->call('POST', '/auth/test', ['google_id' => 'seed-tc-una']);
@@ -336,6 +357,9 @@ $public = $s->user('una')['public_id'];
 same([[409, 'agreement_needed'], false, []], [said($pat->call('POST', "$unaAt/roster/reset", [])), isset(cards($pat, $den['at'])['Una V.']), $pat->call('POST', "$den[at]/roster/give-all", [])['json']['made']], 'no card is made or shown for her');
 ok(!in_array($public, array_column($pat->call('POST', "$den[at]/roster/reset-all", [])['json']['cards'], 'id'), true), 'nor with "new pictures for everyone"');
 same([[409, 'agreement_needed'], [409, 'agreement_needed'], [409, 'agreement_needed']], [said($pat->call('GET', "$unaAt/settings")), said($pat->call('PATCH', "$unaAt/settings", ['set' => ['qCount' => 4]])), said($pat->call('PATCH', $unaAt, ['display_name' => 'Una X.']))], 'her settings and name are out of reach');
+$without = $reports();
+same([[], array_map(fn ($r) => $r[0], $with)], [$sees($without), array_map(fn ($r) => $r[0], $without)], 'no report, no view for the board and no file has her or her numbers, and each still answers');
+same([[409, 'agreement_needed'], [409, 'agreement_needed']], [said($pat->call('GET', "$den[at]/reports/students/$public")), said($pat->call('GET', "$den[at]/reports/students/$public/answers"))], 'nor the report about one child');
 $there = fn (string $path, string $what): array => array_values(array_filter($pat->call('GET', "$den[at]$path")['json'][$what], fn ($x) => $x['id'] === $public));
 same([[], [], [], ['id' => $public, 'display_name' => 'Una V.', 'status' => 'active', 'last_active_day' => null, 'appearance_grade' => null, 'own_settings' => null]],
     [$there('/live', 'students'), $there('/settings', 'children_with_own'), $there('/google-links', 'students'), $there('/students', 'students')[0]], 'not in the live view, the settings or the Google list, and in the list by name only');
@@ -367,4 +391,7 @@ $s->run('UPDATE parent_agreements SET policy_version = 1 WHERE child_no = ?', [$
 $pat->call('POST', "$den[at]/archive", []);
 same(200, $pat->call('POST', "$den[at]/restore", [])['status'], 'restored');
 same('pending', $s->enrollment($den, 'una')['status'], 'a child without an agreement that counts waits for it');
+$pat->call('POST', "$den[at]/archive", []);
+$before = $s->enrollment($den, 'una')['status'];
+same([200, $before], [$ask(false, 'pat', 'POST', "$den[at]/restore")['status'], $s->enrollment($den, 'una')['status']], 'while family classes are closed, restoring stores no request');
 finish();

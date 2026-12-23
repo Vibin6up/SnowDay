@@ -354,7 +354,7 @@ In a family class the parent who owns it agrees for each child, with the version
 - `POST .../roster/paste` needs `agreement: {version, guardian: true, lines: [1, 2]}` with every line of the list ticked, else `409 agreement_needed` (`fields`: `line_2`) and nobody is made. The preview works without it and stores nothing. `403 only_the_parent` for a co-teacher.
 - the class code gives `202 waiting` whatever `join_mode` says. Stored is the request, as in a class that takes children by approval.
 - every call about that child (`{sid}`) answers `409 agreement_needed`, but agreeing, `/admit` (which needs the agreement), `/remove` and `DELETE .../roster`. A new call is refused too unless its `Route` says `beforeAgreement`. The list shows the name and the status, nothing more; the live view, the settings page,
-  `google-links`, `cards`, `give-all` and `reset-all` leave the child out. **For reports:** leave out whoever `Agreement::BLOCKED` names.
+  `google-links`, `cards`, `give-all` and `reset-all` leave the child out. The reports leave the child out too (`Reports\Filters`): numbers, files and the view for the board.
 - a child who is in the class all the same, because `OLDEST` was raised, waits: sessions answer `401`, sign-in `403 grown_up_first`, and the name is not on the picture pad. Nothing is changed or deleted; the agreement brings everything back.
 
 **Open or closed** (`open`). Open needs both: the privacy page has its part for classes at home (`Agreement::IN_POLICY`; `legal/check_legal.py` keeps page and server the same), and the switch `parent_approval`. Closed: no agreement, nobody added or let in (`409 home_closed`), and a class code

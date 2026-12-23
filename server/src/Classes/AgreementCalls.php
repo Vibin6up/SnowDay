@@ -115,7 +115,11 @@ final class AgreementCalls
             if ($in === null || in_array((int) $in['id'], $mine, true)) {
                 SignIn::sessions($call)->revokeAll($childId);
             }
-            $what = $agreement['made_player'] ? 'player' : ($been > 0 ? 'class' : 'nothing');
+            // made_player alone says so for every call. Asked once more, for a row that no call of ours wrote: a player with a place anywhere
+            // else is not deleted from here.
+            $elsewhere = $db->one("SELECT e.class_id FROM enrollments e JOIN classes c ON c.id = e.class_id LEFT JOIN family_classes f ON f.class_id = c.id
+                WHERE e.user_id = ? AND (c.owner_user_id <> ? OR f.class_id IS NULL) AND (e.status = 'active' OR e.ended_at IS NOT NULL) LIMIT 1", [$childId, $me]) !== null;
+            $what = $agreement['made_player'] && !$elsewhere ? 'player' : ($been > 0 ? 'class' : 'nothing');
             if ($what === 'player') {
                 // Closed for every call from here on, also while its rows are still being removed.
                 $db->run("UPDATE users SET status = 'deleted', deleted_at = ? WHERE id = ?", [$now, $childId]);
