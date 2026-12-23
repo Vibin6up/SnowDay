@@ -1084,7 +1084,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         pills.push(`<button type="button" class="co-tool-btn" data-tool="${U.esc(id)}"><span aria-hidden="true">${icon}</span>${U.esc(label)}</button>`);
       }
       if (!canBoard && !pills.length) return "";
-      const boardBtn = canBoard ? `<button type="button" class="co-board-btn" aria-label="Open math whiteboard">✏️ Board</button>` : "";
+      const boardBtn = canBoard ? `<button type="button" class="co-board-btn" aria-label="Work it out on the board">✏️ Board</button>` : "";
       return `<div class="co-tools">${boardBtn}${pills.join("")}</div>`;
     }
     async function takeOrder(c, i) {
@@ -1109,6 +1109,13 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       cur = { q, c, mode: bv ? "build" : "pick", value: bv, waiting: false, mugs: [] };
       kid.faceTo(KID_FACE);
       if (cur.mode === "pick") setupPick(q); else setupBuild();
+      // an answer picked in the workspace takes that mug. Marshmallows are put in by hand: there the workspace offers no answers either
+      const mine = cur;
+      if (SD.Whiteboard && cur.mode === "pick") SD.Whiteboard.setPick(q, cur.list, (k) => {
+        if (cur !== mine || cur.answered) return;
+        if (cur.waiting) { sfx("tap"); cur.resolve(k); } else cur.early = k;
+      });
+      else if (SD.Whiteboard) SD.Whiteboard.setPick(q, null, null, { back: "Back to the cocoa", note: "To answer, put the marshmallows in the mug." });
       const rightA = cur.mode === "pick" ? cur.list.find((a) => a.correct) : null;
       const n = `<span>· order ${i + 1} of ${SHIFT}</span>`;
       // only pictures (clocks, ten frames, coins...) from the body: plain-text bodies just repeat the title
@@ -1125,6 +1132,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       const t0 = performance.now();
       const ans = await new Promise((res) => {
         cur.resolve = res; cur.waiting = true; syncHook();
+        if (cur.early != null) { sfx("tap"); res(cur.early); return; }      // picked in the workspace before the mugs could be tapped
         if (HOOK && HOOK.auto) {
           wait(0.25).then(() => { if (cur && cur.waiting) HOOK.answer(HOOK.auto !== "wrong"); });
         }
