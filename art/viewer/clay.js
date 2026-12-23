@@ -37,13 +37,13 @@
     "  c += litC * sp * sparkle * b * .55 * grainK;",
     "  #endif",
     "  c -= max(c - .84, 0.) * .40;",                                    // soft shoulder: snow never clips to flat white
-    "  return mix(c, a * glowK, glow);",
+    "  return mix(c, a * mix(1., glowK, step(.75, glow)), glow);",              // full glow gives light; part glow keeps its own colour (eyes)
     "}"].join("\n");
 
   var VS = [
     "attribute vec4 sdc;",   // COLOR_0: rgb = colour (linear), a = baked shade
     "attribute vec4 sds;",   // _SD: slot A, slot B, mix, family
-    "uniform vec3 pal[16]; uniform vec4 famA[10]; uniform vec4 famB[10]; uniform vec3 aoCool, aoWarm;",
+    "uniform vec3 pal[16]; uniform vec4 famA[11]; uniform vec4 famB[11]; uniform vec3 aoCool, aoWarm;",
     "varying vec3 vCol, vN, vW, vO; varying vec4 vFA, vFB;",
     "#ifdef SD_LOW",
     "varying vec3 vLit; varying float vFog;", UNI, LIGHT,
@@ -109,7 +109,7 @@
   /* Uniforms every clay material shares (light preset, families, grain). One object, so a preset change is one write. */
   Kit.initShared = function () {
     var P = Kit.palette, fa = [], fb = [];
-    for (var i = 0; i < 10; i++) {
+    for (var i = 0; i < 11; i++) {
       var f = P.families[i] || P.families[0];
       fa.push(new T.Vector4(f.wrap, f.spec, f.gloss, f.rim)); fb.push(new T.Vector4(f.glow, f.warm, f.sparkle, f.sheen));
     }

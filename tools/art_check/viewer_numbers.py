@@ -21,7 +21,8 @@ PAGES = [("empty_sky", "set=empty&preset=golden"), ("empty_sky_low", "set=empty&
          ("props_x40_low", "set=props&preset=aurora&n=40&q=low&lod=1"), ("heads_day_low", "set=heads&preset=golden&q=low&lod=1"),
          ("compare_large", "set=compare&preset=golden&px=380&hud=0"), ("compare_large_night", "set=compare&preset=aurora&px=380&hud=0"),
          ("compare_closet", "set=compare&preset=golden&px=170&hud=0"), ("compare_town", "set=compare&preset=golden&px=36&hud=0"),
-         ("compare_laugh", "set=compare&preset=golden&px=380&ex=laugh&hud=0")]
+         ("compare_smile", "set=compare&preset=golden&px=380&ex=happy&hud=0"), ("compare_laugh", "set=compare&preset=golden&px=380&ex=laugh&hud=0"),
+         ("compare_town_far", "set=compare&preset=golden&px=36&lod=2&hud=0")]
 
 
 def main():

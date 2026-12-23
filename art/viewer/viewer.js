@@ -153,7 +153,7 @@
       var dx = 0.74, rowH = 0.98;
       bands.forEach(function (b, bi) {
         tones.forEach(function (t, ti) {
-          ["neutral", "laugh"].forEach(function (ex, ei) {
+          ["neutral", Q.ex2 || "happy"].forEach(function (ex, ei) {
             var x = ((bi * 2 + ei) - 2.5) * dx + (bi - 1) * 0.10;
             jobs.push(bust(Object.assign({ band: b, expression: ex, at: [x, (1 - ti) * rowH, 0], ry: (ei ? -0.30 : 0.30) + (Q.turn ? +Q.turn : 0) }, t)));
           });
@@ -176,7 +176,7 @@
           b.position.y += (hb.min.y - chin * s) - headY;             // chins level
           var fov = 20 * Math.PI / 180, visible = H * innerHeight / px, D = visible / (2 * Math.tan(fov / 2));
           look.set(0, mid - H * 0.10, 0); camera.fov = 20; camera.position.set(0, mid - H * 0.10, D);
-          tag("today", [-gap / 2, hb.min.y - H * 0.42, 0]); tag("new direction (study)", [gap / 2, hb.min.y - H * 0.42, 0]);
+          tag("today", [-gap / 2, hb.min.y - H * 0.42, 0]); tag("sculpted head, designed face (study)", [gap / 2, hb.min.y - H * 0.42, 0]);
           buildWorld([]); ground.visible = false; shadows.visible = false;
         });
       });

@@ -60,7 +60,7 @@ def family_material(fid, preset, cache={}):
         b.inputs["Subsurface Scale"].default_value = 0.35
     if fam["glow"] > 0:
         nt.links.new(at.outputs[0], b.inputs["Emission Color"])
-        b.inputs["Emission Strength"].default_value = fam["glow"] * (2.0 if preset["glow"] < 1.3 else 6.0)
+        b.inputs["Emission Strength"].default_value = fam["glow"] * (2.0 if preset["glow"] < 1.3 else 6.0) if fam["glow"] >= 0.75 else fam["glow"] * 0.7
     cache[key] = m
     return m
 

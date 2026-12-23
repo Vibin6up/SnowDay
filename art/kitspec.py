@@ -89,11 +89,11 @@ BONE_BUDGET = dict(kid=28, pet=16, ride=6, prop=0, building=4)
 FIT_SKULL = dict(centre=(0.0, 0.195, -0.015), radii=(0.215, 0.200, 0.235))
 FIT_SKULL_TOL = 0.006
 HEAD_ANCHORS = {     # socket name: position in head space. Fixed for every head, every band.
-    "crown": (0.0, 0.395, -0.015), "brow": (0.0, 0.168, 0.214), "noseBridge": (0.0, 0.108, 0.200),
-    "eyeL": (0.088, 0.105, 0.128), "eyeR": (-0.088, 0.105, 0.128),
+    "crown": (0.0, 0.395, -0.015), "brow": (0.0, 0.168, 0.223), "noseBridge": (0.0, 0.092, 0.217),
+    "eyeL": (0.096, 0.088, 0.182), "eyeR": (-0.096, 0.088, 0.182),
     "earL": (0.222, 0.085, -0.020), "earR": (-0.222, 0.085, -0.020),
-    "cheekL": (0.135, 0.020, 0.150), "cheekR": (-0.135, 0.020, 0.150),
-    "nape": (0.0, 0.020, -0.215), "mouth": (0.0, -0.022, 0.222),
+    "cheekL": (0.135, 0.020, 0.181), "cheekR": (-0.135, 0.020, 0.181),
+    "nape": (0.0, 0.020, -0.215), "mouth": (0.0, -0.034, 0.215),
 }
 HEAD_BAND_ANCHORS = {   # these move with the grade band (and with face variety): read them from the head's manifest entry
     "chin": {"k1": (0.0, -0.072, 0.158), "g23": (0.0, -0.085, 0.165), "g45": (0.0, -0.100, 0.170)},
@@ -117,7 +117,7 @@ FIT = dict(
     band_hair_max=0.030,   # inside the slab and inside the ear-cup zones, hair is pressed to at most this (D83: poofs sit BEHIND the band)
     ear_cup_radius=0.105,  # ear cups stay inside a ball of this radius round each ear anchor
     device_zone=dict(centre=(0.205, 0.120, -0.060), radius=0.060, max_thick=0.022),   # behind and above the ear (mirrored for R)
-    glasses_box=dict(lo=(-0.235, 0.050, 0.020), hi=(0.235, 0.165, 0.275)),            # glasses and their arms stay inside this box
+    glasses_box=dict(lo=(-0.235, 0.030, 0.020), hi=(0.235, 0.165, 0.275)),            # glasses and their arms stay inside this box
     head_top_max=dict(radius=0.62, top=1.05),       # tallest and widest any head-top item may be, from the head origin
     hair_max=dict(radius=0.52, top=0.72, bottom=-0.75),
 )
@@ -189,9 +189,9 @@ VARIETY_SHAPES = ["v_bandK1", "v_band45", "v_chinRound", "v_chinPoint", "v_chinS
 HEAD_REQUIRED_SHAPES = ["x_blinkL", "x_blinkR", "x_smile", "x_open", "v_bandK1", "v_band45"]
 # The eight expressions as channel weights: data, so a new head can retune them. At most 6 channels each (+ 2 blinks = 8 live).
 EXPRESSIONS = {
-    "neutral": {"x_smile": 0.30},
-    "happy": {"x_smile": 0.85, "x_squint": 0.25, "x_browUp": 0.20},
-    "laugh": {"x_smile": 1.0, "x_open": 0.85, "x_squint": 0.5, "x_browUp": 0.35},
+    "neutral": {"x_smile": 0.25},
+    "happy": {"x_smile": 1.0, "x_squint": 0.40, "x_browUp": 0.25},
+    "laugh": {"x_smile": 0.9, "x_open": 1.0, "x_squint": 0.60, "x_browUp": 0.40},
     "surprised": {"x_open": 0.5, "x_ooh": 0.6, "x_wide": 1.0, "x_browUp": 1.0},
     "thinking": {"x_smile": 0.15, "x_browDown": 0.3, "x_squint": 0.2, "x_ooh": 0.2},
     "worried": {"x_browSad": 0.8, "x_frown": 0.3, "x_wide": 0.3},

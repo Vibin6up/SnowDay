@@ -10,7 +10,7 @@ What the file must already have:
   - vertex colours (a colour attribute) painted in the palette; a model with only textures is refused: bake it first;
   - meshes named `<anything>_lod0`, `_lod1`, `_lod2` for hand-made detail levels. If only one mesh exists it becomes
     lod0 and the two lower levels are made by decimation (good enough for props, NOT for heads: sculpt those levels);
-  - optional empties named `sock_<name>` for sockets; optional shape keys named after the contract's channels.
+  - optional empties named `sock_<name>` for sockets. (Shape keys are NOT read yet: a head needs that added, see DIRECTION.md 13.)
 Surface family and palette slots: by material name. A material called `wool`, `metal`, `skin` ... gives that family;
 a material called `slot_hat`, `slot_main+wool` ... gives a recolourable slot (and a family). Anything else is `clay`.
 """

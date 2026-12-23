@@ -362,22 +362,22 @@
    "brow": [
     0.0,
     0.168,
-    0.214
+    0.223
    ],
    "noseBridge": [
     0.0,
-    0.108,
-    0.2
+    0.092,
+    0.217
    ],
    "eyeL": [
+    0.096,
     0.088,
-    0.105,
-    0.128
+    0.182
    ],
    "eyeR": [
-    -0.088,
-    0.105,
-    0.128
+    -0.096,
+    0.088,
+    0.182
    ],
    "earL": [
     0.222,
@@ -392,12 +392,12 @@
    "cheekL": [
     0.135,
     0.02,
-    0.15
+    0.181
    ],
    "cheekR": [
     -0.135,
     0.02,
-    0.15
+    0.181
    ],
    "nape": [
     0.0,
@@ -406,8 +406,8 @@
    ],
    "mouth": [
     0.0,
-    -0.022,
-    0.222
+    -0.034,
+    0.215
    ]
   },
   "head_band_anchors": {
@@ -460,7 +460,7 @@
    "glasses_box": {
     "lo": [
      -0.235,
-     0.05,
+     0.03,
      0.02
     ],
     "hi": [
@@ -753,18 +753,18 @@
   ],
   "expressions": {
    "neutral": {
-    "x_smile": 0.3
+    "x_smile": 0.25
    },
    "happy": {
-    "x_smile": 0.85,
-    "x_squint": 0.25,
-    "x_browUp": 0.2
+    "x_smile": 1.0,
+    "x_squint": 0.4,
+    "x_browUp": 0.25
    },
    "laugh": {
-    "x_smile": 1.0,
-    "x_open": 0.85,
-    "x_squint": 0.5,
-    "x_browUp": 0.35
+    "x_smile": 0.9,
+    "x_open": 1.0,
+    "x_squint": 0.6,
+    "x_browUp": 0.4
    },
    "surprised": {
     "x_open": 0.5,
@@ -900,80 +900,80 @@
    ],
    "shapes": [],
    "source": "art/clothes/coat_bust_study.py",
-   "source_hash": "9be42060cd1b78e7",
+   "source_hash": "98b7aea634a89eb7",
    "slot": "torso",
    "study": true
   },
   "hair_study_sweep.cap": {
    "class": "hair",
-   "version": 1,
+   "version": 2,
    "contract": "1.0.0",
    "title": "Study hair, side sweep",
    "file": "hair_study_sweep.cap.glb",
-   "bytes": 29100,
-   "gzip": 18459,
-   "sha256": "15c98d8d7a15d412e8fa3cdeab4ad557b36a3953c805eb978fff8f0232e24edc",
+   "bytes": 36296,
+   "gzip": 22318,
+   "sha256": "d7ee3d45439bc84d8bffb99d3849e48f6586d40d3c10c85e4a8c88d333e6c0c8",
    "tris": [
-    951,
-    440,
-    144
+    1229,
+    578,
+    173
    ],
    "verts": [
-    487,
-    228,
-    80
+    629,
+    300,
+    92
    ],
    "lo": [
-    -0.2424,
-    -0.0417,
-    -0.2725
+    -0.2367,
+    -0.0396,
+    -0.2733
    ],
    "hi": [
-    0.2445,
-    0.4174,
-    0.2328
+    0.2389,
+    0.4191,
+    0.2371
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_study_sweep.py",
-   "source_hash": "d3bb84f6646e0cf0",
+   "source_hash": "064242fa906ec6eb",
    "slot": "hair",
    "variant": "cap",
    "study": true
   },
   "hair_study_sweep.open": {
    "class": "hair",
-   "version": 1,
+   "version": 2,
    "contract": "1.0.0",
    "title": "Study hair, side sweep",
    "file": "hair_study_sweep.open.glb",
-   "bytes": 28892,
-   "gzip": 18282,
-   "sha256": "04aa6c77929965940ffdbcf164ec474d4e78b33924f759433943267a0ff4cf56",
+   "bytes": 36472,
+   "gzip": 22608,
+   "sha256": "0fcec97040ae3aef49ee2cce1a4684eac3c6f05877aec900807390a915694be8",
    "tris": [
-    941,
-    438,
-    143
+    1237,
+    583,
+    171
    ],
    "verts": [
-    483,
-    228,
-    77
+    633,
+    302,
+    91
    ],
    "lo": [
-    -0.2517,
-    -0.0417,
-    -0.2859
+    -0.2399,
+    -0.0396,
+    -0.2748
    ],
    "hi": [
-    0.2528,
-    0.4658,
-    0.2448
+    0.241,
+    0.4747,
+    0.2505
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_study_sweep.py",
-   "source_hash": "d3bb84f6646e0cf0",
+   "source_hash": "064242fa906ec6eb",
    "slot": "hair",
    "variant": "open",
    "study": true
@@ -1012,7 +1012,7 @@
    ],
    "shapes": [],
    "source": "art/hats/hat_wool.py",
-   "source_hash": "df8783a54ed6c4c7",
+   "source_hash": "a5c940a79df47a9e",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -1021,32 +1021,32 @@
   },
   "kid_head_study": {
    "class": "head",
-   "version": 1,
+   "version": 2,
    "contract": "1.0.0",
    "title": "Sculpted head study",
    "file": "kid_head_study.glb",
-   "bytes": 237260,
-   "gzip": 65171,
-   "sha256": "8da437509835aa3a632e1bdba5b05f431df6c39dc64810d31b234c470ccfad51",
+   "bytes": 242424,
+   "gzip": 69783,
+   "sha256": "3a818ab62934f245f3afd87c25891d14ed637c6ba55d2eb948fe5abbcb732ca7",
    "tris": [
-    2740,
-    1254,
+    2724,
+    1296,
     314
    ],
    "verts": [
-    1558,
-    762,
-    201
+    1579,
+    797,
+    209
    ],
    "lo": [
-    -0.2375,
-    -0.3473,
-    -0.2485
+    -0.2374,
+    -0.3487,
+    -0.249
    ],
    "hi": [
-    0.2375,
-    0.3949,
-    0.2508
+    0.2374,
+    0.395,
+    0.2474
    ],
    "sockets": [
     "brow",
@@ -1073,7 +1073,7 @@
     "x_squint"
    ],
    "source": "art/kid/kid_head_study.py",
-   "source_hash": "309914c66d9b06a4",
+   "source_hash": "40dd830470c8f678",
    "anchors": {
     "chin": {
      "k1": [
@@ -1093,7 +1093,7 @@
      ]
     }
    },
-   "notes": "Study for the art direction (A-10). Eyes do not turn yet (no eye bones); shapes: smile, open, blink L/R, squint, brow up, two grade bands.",
+   "notes": "Study for the art direction (A-10): sculpted head, designed face. Eyes do not turn yet. Shapes: smile, open, blink L/R, squint, brow up, two grade bands.",
    "study": true
   },
   "prop_lantern": {
@@ -1132,7 +1132,7 @@
    ],
    "shapes": [],
    "source": "art/props/prop_lantern.py",
-   "source_hash": "4a008ffc0c0240d8"
+   "source_hash": "a9c2bfaef4870fe6"
   },
   "prop_snowman": {
    "class": "prop_small",
@@ -1168,14 +1168,14 @@
    ],
    "shapes": [],
    "source": "art/props/prop_snowman.py",
-   "source_hash": "f19af736e5f3663e"
+   "source_hash": "bb12e3428700039e"
   }
  },
  "totals": {
   "files": 7,
-  "bytes": 396776,
-  "gzip": 152213,
-  "tris_lod0": 7617
+  "bytes": 416716,
+  "gzip": 165010,
+  "tris_lod0": 8175
  },
  "hair_variants_required": [
   "cap",

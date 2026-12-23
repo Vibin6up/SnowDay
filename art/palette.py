@@ -129,7 +129,7 @@ def default_palette(**over):
 #       wrap   0..1  how far light wraps round the form (1 = no dark side; soft things wrap more)
 #       spec   0..1  highlight strength          gloss  highlight tightness (power)
 #       rim    0..1  sky rim on edges turned away from the camera
-#       glow   0..1  1 = gives light: ignores shade, brighter at night
+#       glow   0..1  1 = gives light: ignores shade, brighter at night. Below 0.75 = keeps that share of its own colour (eyes)
 #       warm   0..1  shade turns warm instead of blue (skin: light passing through)
 #       sparkle 0..1 tiny glints (snow, ice)     sheen 0..1  broad soft highlight (hair, wool nap)
 #    Blender review renders read `rough` (and the same glow) so both pictures agree.
@@ -144,7 +144,8 @@ FAMILIES = [  # id, name, wrap, spec, gloss, rim, glow, warm, sparkle, sheen, ro
     (6, "glow", 1.00, 0.00, 1, 0.00, 1.0, 0, 0, 0, 0.60, "window panes, flames, bulbs, aurora trims"),
     (7, "skin", 0.50, 0.04, 14, 0.30, 0, 1.0, 0, 0, 0.70, "skin"),
     (8, "hair", 0.40, 0.00, 1, 0.35, 0, 0, 0, 1.0, 0.65, "hair, brows, pet fur"),
-    (9, "gloss", 0.30, 0.90, 90, 0.20, 0, 0, 0, 0, 0.08, "eyes, noses of pets, glazed or wet things"),
+    (9, "gloss", 0.30, 0.90, 90, 0.20, 0, 0, 0, 0, 0.08, "noses of pets, glazed or wet things"),
+    (10, "eye", 0.85, 0.00, 1, 0.00, 0.5, 0, 0, 0, 0.30, "eyes: half their own colour whatever the light, so whites stay white in shade and at night; no highlight but the painted one"),
 ]
 FAMILY_ID = {f[1]: f[0] for f in FAMILIES}
 FAMILY_KEYS = ("wrap", "spec", "gloss", "rim", "glow", "warm", "sparkle", "sheen", "rough")

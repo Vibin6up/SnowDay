@@ -358,6 +358,19 @@
    "sparkle": 0,
    "sheen": 0,
    "rough": 0.08
+  },
+  {
+   "id": 10,
+   "name": "eye",
+   "wrap": 0.85,
+   "spec": 0.0,
+   "gloss": 1,
+   "rim": 0.0,
+   "glow": 0.5,
+   "warm": 0,
+   "sparkle": 0,
+   "sheen": 0,
+   "rough": 0.3
   }
  ],
  "presets": {
