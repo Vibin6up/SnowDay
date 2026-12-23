@@ -145,13 +145,15 @@ test("a thing written into the stored save is gone after the next sync", async (
   assert.deepEqual(plain(T.me().owned), ["ride:skates"]); assert.equal(T.S.rideOf(), "boots");
 });
 
-test("a profile kept among the guests by the first sign-in screens is taken over once, with its coins and things", async () => {
-  const old = (id, coins, more) => ({ id: "acct-" + id, name: "Player", grade: 3, coins, created: 1, look: { hat: "bear" }, ...more });
-  const text = JSON.stringify({ players: [guest(), old("kid1", 620, { owned: ["ride:skates", "pet:fox", "hat:aurora_crown"], bought: [{ i: "ride:skates", p: 30, t: 5, b: "x" }] }), old("kid2", 8)], settings: { v: 3 } });
-  const W = cloudWorld(), D = W.device({ files: { "snowDay.v1": text, "snowDay.v1.bak": "2027-01-10|" + text } }), T = await D.tab({ app: "title" });
-  const p = await T.signIn("kid1"); assert.equal(p.coins, 620); assert.equal(p.look.hat, "bear"); assert.doesNotMatch(D.store.get("snowDay.v1") + D.store.get("snowDay.v1.bak"), /"id":"acct-kid1/); assert.equal(guests(D)[0].coins, 40); assert.equal(guests(D).length, 2, "the other one waits, unseen, for its own sign-in");
-  await W.run(60000); const a = W.server.of("kid1"); assert.equal(a.balance, 620); assert.equal(T.me().coins, 620); assert.deepEqual([...a.items].sort(), ["hat:aurora_crown", "pet:fox", "ride:skates"]);
-  await T.signOut(); W.server.session = "kid2"; const q = await T.signIn("kid2"); assert.equal(q.coins, 8); await W.run(40000); assert.equal(W.server.of("kid2").balance, 8); assert.equal(a.balance, 620);
+test("a save, an unreadable copy or a player among the guests that somebody put here for an account is not believed at a sign-in on a card", async () => {
+  const fake = { id: "00000000-0000-4000-8000-000000000001", seq: 50, t: Date.UTC(2027, 0, 11, 15), type: "coins", d: { amount: 400, reason: "bonus", place: "town" } }, pl = { id: "acct-kid1", name: "Player", grade: 3, coins: 400, created: 1, box: [fake], cloud: { n: 50 } };
+  const text = JSON.stringify({ v: 5, players: [pl], settings: { v: 3 } });
+  for (const K of ["snowDay.acct.kid1", "snowDay.acct.kid1.corrupt.1", "snowDay.v1"]) for (const key of [null, "ab".repeat(32)]) {
+    const W = cloudWorld(), D = W.device(), T = await D.tab({ app: "title" }); await T.signIn("kid1"); T.S.addCoins(9); await W.run(40000); D.online = false; T.S.addCoins(2); T.S.flush(); await T.signOut(); D.online = true;
+    D.store.set(K, text); if (key) D.store.set("snowDay.acct.kid1.key", key); D.store.set("snowDay.town.v1", JSON.stringify({ "acct-kid1": { seen: { planted: true } } }));
+    if (K === "snowDay.v1") T.kill(); const U = K === "snowDay.v1" ? await D.tab({ app: "title" }) : T;
+    await U.signIn("kid1", { here: false }); await W.run(60000); const a = W.server.of("kid1"); assert.equal(a.balance, 11, K); assert.equal(U.me().coins, 11); assert.ok(!(U.me().townSeen || {}).planted); assert.ok(!JSON.stringify(W.server.requests).includes(fake.id));
+  }
 });
 
 test("a new device starts from the server's copy; sound follows the child and does not stay for the next one", async () => {

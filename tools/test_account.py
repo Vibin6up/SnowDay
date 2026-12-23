@@ -281,6 +281,7 @@ def code():
         for key in ("fir", "elm"):
             p.go("/?join=" + ROOM[key]["code"]); p.press("Go"); p.card("move"); p.press("Yes, move me"); p.card("joined")
         p.go("/?join=" + ROOM["fir"]["code"]); p.press("Go"); p.card("move"); p.press("Yes, move me"); p.sees("You have changed classes three times today"); ok("lot of tries" not in p.text() and "You are still in your class" in p.text(), "a fourth move in a day: the real reason"); p.look("move-enough")
+        if time.time() % 900 > 780: time.sleep(901 - time.time() % 900)   # five wrong codes in a quarter-hour OF THE CLOCK: all six tries must fall in one
         for _ in range(6):
             p.go("/?join=XXX-XXX"); p.press("Go"); p.wait_for("/that code did not work|wait a minute/i.test(document.getElementById('acctScreen').innerText)")   # leaving before the answer: the try may not count
         p.sees("Let’s wait a minute"); ok(not re.search(r"slow_down|429|\d{3}", p.text().split("Go")[0]), "too many wrong codes: kind words, no number"); p.look("code-slow"); no_limits()

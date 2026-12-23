@@ -417,12 +417,12 @@ No number of wrong pictures refuses anybody else. When a class has had 30 in 10 
 
 **What a nuisance can do:** whoever has the class code can lock its children, all 30 in seconds. `unlock-all` is the one-tap cure, and all cards stay good; a new class code (`regenerate-code`) keeps an outsider from doing it again.
 
-**Class codes that do not work** are counted per network (an IPv4 address, an IPv6 /48): 20 in 10 minutes of the clock. After that, until those 10 minutes end, `slow_down` for every code **except of a class that was used in that network in the last 30 days**: its names were
+**Class codes that do not work** are counted per network (an IPv4 address, an IPv6 /48): 300 in 10 minutes of the clock, which is 150 children who each mistype twice. Nothing an ordinary school does reaches it, so on the first morning no right code is held up. After that, until those 10 minutes end, `slow_down` for every code **except of a class that was used in that network in the last 30 days**: its names were
 asked for, a child signed in, or its staff opened the class page (`GET .../roster`) or the cards there. Such a class goes on, whatever other codes anybody in the network tries. Only a class that is quite new to the network can have to wait, 10 minutes at most: opening the class page at school once prevents that.
 Its memory is one row in `rate_limits` for each class and network, a keyed hash of the two, with no address in it.
 
 **What somebody who tries out codes learns:**
-- Within the limit: whether a code is a class with picture login. 20 tries in 10 minutes, **2,880 a day** for each network, among 64 million codes: with 1,000 such classes, one found in about 22 days. A hit shows a list of first names with an initial.
+- Within the limit: whether a code is a class with picture login. 300 tries in 10 minutes, **43,200 a day** for each network, among 64 million codes: with the pilot's 20 classes, one found in about 74 days of trying without a pause; with 1,000, about two in three days. A hit shows a list of first names with an initial.
 - Over the limit: `slow_down` for wrong codes and for real classes new to that network, the same reply. A class already used **in the guesser's own network** still answers. So for those few classes the number of tries has no limit but the server's speed: at 100 a second, 8.6 million
   a day; with ten classes in the building, one or two found a day. That is the price of never shutting a class out, and it is open only to somebody inside the school's network, where the code is on the board. From anywhere else such classes are like all others.
 
@@ -826,7 +826,8 @@ A Chromebook's clock may be days ahead or a year behind, and no child can mend i
   question to the child, and then goes as new events made at that moment.
 - **What waits is sealed.** After a sign-out without a network the queue lies on a shared computer, where the next child could change it with the browser's tools. So each event there has `m` = HMAC-SHA-256 (hex, key = the bytes of `seal`) of the text
   `["<account>",{"d":...,"id":...,"seq":...,"t":...,"type":...}]`, its fields in the order of the alphabet at every depth, without spaces; the unsent sections have one of the same kind. At the account's next sign-in, whatever has no good one is thrown away,
-  never sent, and reported as a number. The order of events is their `seq`, which is under the check. The server needs to do nothing: it cannot tell a forged event of a signed-in child from a real one in any case ("Coins").
+  never sent, and reported as a number (`sync: no good seal 7` in the client errors: on a computer nobody has tampered with that is a fault to look into). A whole save that lies on the computer for an account is believed only when the page started with that account
+  signed in. The seal guards what waits **after a sign-out** and nothing else: beside an open save, also one of a tab that was only closed, lies its key. The text above is fixed now: a release that writes it another way throws away what waits from before. The order of events is their `seq`, which is under the check. The server needs to do nothing: it cannot tell a forged event of a signed-in child from a real one in any case ("Coins").
 - **A sign-out is over when the server has said so.** The device marks it before it sends anything (`out` in `snowDay.account.v1`). While that mark is there, no page of the site (game, `/teach/`, `/teach/owner/`) treats the browser as signed in, and the
   first thing any of them sends is `POST /auth/logout` (with the `csrf` of `GET /me`; `401` means it is over already); only then anything else, a new sign-in included.
 - Signing out does not delete a queue. Another child signing in sees and sends nothing of it. The server checks again: `wrong_account`.

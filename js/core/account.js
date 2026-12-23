@@ -86,7 +86,7 @@
   A.finishOut = () => ending || (ending = (async () => {
     if (!A.unfinished()) return true;
     try { csrf = (await send("GET", "/me", undefined, 8000)).csrf; await send("POST", "/auth/logout", {}, 8000); }
-    catch (e) { if (e.code !== "not_signed_in") return false; }
+    catch (e) { A.closed = e.code === "accounts_off"; if (e.code !== "not_signed_in") return false; }
     csrf = ""; mark({ out: undefined });
     return true;
   })().finally(() => { ending = null; }));
@@ -122,11 +122,12 @@
     const s = me.session || {}, until = Math.min(s.expires_at || 0, s.idle_expires_at || Infinity);
     setHere(s.expires_at); mark({ on: 1, id: u.id, until, adult: u.role !== "student", wait: A.waiting, out: undefined, ended: undefined });
   }
-  async function settle(me) {
+  /** here: this page started with that sign-in, so what this computer has of the account was written in it (sync.js, open()). */
+  async function settle(me, here) {
     if (!A.user || A.user.id !== me.user.id) { A.config = null; A.waiting = readMark().id === me.user.id && !!readMark().wait; }
     take(me);
     if (!A.user.needsCode) {                           // this account's own save (sync.js): from now on S.players has its player and nobody else
-      await SD.save.signIn(me).catch(() => { nobody(); throw { code: "offline", status: 0 }; });
+      await SD.save.signIn(Object.assign({ here }, me)).catch(() => { nobody(); throw { code: "offline", status: 0 }; });
       if (!heard) heard = SD.Sync.on("config", (c) => { A.config = c; A.fit(); changed(); });   // the teacher changed something
     }
     A.fit(); await config();
@@ -215,7 +216,7 @@
         A.boot = b; mark({ on: 1, none: undefined }); await loadScreens();
         try {
           const me = await send("GET", "/me"); await pageReady;
-          await settle(me);
+          await settle(me, true);
         } catch (e) {
           if (e.code !== "not_signed_in") throw e;
           const m = readMark(); A.state = "out"; A.wasEnded = !!(m.id || m.ended);
@@ -238,7 +239,7 @@
   async function fromMemory() {
     const m = readMark(); let p = null;
     if (m.id && !m.out && m.until > Date.now() && here()) {
-      await SD.save.signIn({ user: { id: m.id } }).catch(() => {});
+      await SD.save.signIn({ here: true, user: { id: m.id } }).catch(() => {});
       p = SD.save.players.find((x) => x.id === TAG + m.id);
     }
     if (!p) { A.state = "off"; return; }

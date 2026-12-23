@@ -184,6 +184,19 @@ no_limits($s);
 $h = $pad->names($code)['Maya Ri.'];
 same(1, count(array_unique(array_map(fn ($c) => $pad->call('POST', '/auth/roster/sign-in', ['code' => $c, 'handle' => $h, 'pictures' => ['fox', 'fox', 'fox']])['text'], $cases))), 'the sign-in call says the same for each as well');
 
+echo "- the first morning: 30 children behind one address, a class nobody here has used yet\n";
+no_limits($s);
+$first = picture_class($t);
+pasted($t, $first['at'], 'Una Fern');
+$got = [];
+foreach (range(1, 30) as $i) {
+    $kid = new Pad();
+    foreach (['CCC-CCD', 'CCC-CCF', $first['code']] as $typed) {
+        $got[] = said($kid->call('POST', '/auth/roster/names', ['code' => $typed]))[1] ?? 'names';
+    }
+}
+same(['code_not_found' => 60, 'names' => 30], array_count_values(array_map(fn ($x) => $x === 'code_not_found' ? $x : 'names', $got)), 'each mistypes twice, is told so, and gets in with the third');
+
 echo "- wrong codes\n";
 $clean = function () use ($s): void {
     hold_limits();
@@ -198,7 +211,7 @@ $ask($code);                                    // the school has used this clas
 for ($n = 0; said($ask('CCC-CCD'))[1] === 'code_not_found';) {
     $n++;
 }
-same(20, $n, 'one network: 20 codes that do not work in 10 minutes');
+same(300, $n, 'one network: 300 codes that do not work in 10 minutes');
 $r = $ask('CCC-CCD');
 $unseen = $ask($nc);
 same([429, 'slow_down'], said($r), 'then "slow down"');
@@ -227,7 +240,7 @@ ok(count($row) === 4 && !array_filter($row, fn ($x) => !preg_match('/^roster_see
 $s->run("UPDATE rate_limits SET window_start = ? WHERE bucket LIKE 'roster\\_seen%'", [time() - 1]);
 same(429, $ask($code)['status'], 'and no longer');
 $clean();
-foreach (range(0, 20) as $i) {
+foreach (range(0, 300) as $i) {
     $last = $ask('CCC-CCD', sprintf('2001:db8:7:%x::1', $i));
 }
 same([429, 404], [$last['status'], $ask('CCC-CCD', '2001:db8:8::1')['status']], 'an IPv6 /48 is one network');
@@ -235,10 +248,10 @@ same([429, 404], [$last['status'], $ask('CCC-CCD', '2001:db8:8::1')['status']], 
 echo "- the review's attacks\n";
 $clean();
 $ask($g2 = picture_class($t)['code']);
-for ($i = 0; $i < 125; $i++) {
+for ($i = 0; $i < 305; $i++) {
     $ask('CCC-CCD');
 }
-same([200, 200], [$ask($g2)['status'], $ask($nc, '203.0.113.9')['status']], "125 wrong lookups, then another class's right code: in");
+same([200, 200], [$ask($g2)['status'], $ask($nc, '203.0.113.9')['status']], "305 wrong lookups, then another class's right code: in");
 ['at' => $la, 'code' => $lc] = picture_class($t);
 $lk = pasted($t, $la, implode("\n", array_map(fn ($i) => ['Ada', 'Ben', 'Cal', 'Dee', 'Eli', 'Fay', 'Gil', 'Hal', 'Ida', 'Joe'][$i % 10] . ' ' . 'XYZ'[intdiv($i, 10)] . '.', range(0, 29))));
 $clean();

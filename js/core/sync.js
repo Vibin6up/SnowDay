@@ -19,7 +19,8 @@
    SEALS. What waits here after a sign-out can be changed by the next child, with the browser's tools. So each event, and the
      choices, carry a keyed check (HMAC-SHA-256). The key is the server's, the same at each sign-in of this account and given to
      nobody else; it leaves this computer with the save. At the next sign-in whatever has no good seal is thrown away and never
-     sent. (Taking events away, or the site's whole data, nothing in a browser can prevent.)
+     sent. The same goes for a whole save that somebody puts here for an account (open()). The seal guards what waits after a sign-out,
+     nothing more: beside an open save lies its key. (Taking events away, or the site's whole data, nothing in a browser can prevent.)
    COINS are the server's balance plus every event it has not answered for. They are worked out new from those two after each
    reply and never added up from replies, so a reply that comes twice, late or never makes no coin and loses none.
    FOR OTHER FILES (in save.js, so they are there before this one is fetched)
@@ -745,31 +746,6 @@
   const signedIn = () => { const m = obj(readJSON(MARK)); return m.id && !m.out ? m.id : ""; };
 
   /* ---------- Signing in ---------- */
-  /** Before F-19 a signed-in player was kept among the guests, and the server was told nothing. Its coins and things become events now, each once. */
-  function adopt(old, id) {
-    const p = S.normPlayer(Object.assign({}, old, { box: [], cloud: {} })), prize = list(SD.Ach && SD.Ach.GROUPS).map((g) => g.reward && g.reward.key);
-    const paid = (item) => { const x = list(old.bought).find((y) => y.i === item); return x ? x.p : 0; }, items = p.owned.filter((x) => !prize.includes(x));
-    let i = 0; for (let left = p.coins + items.reduce((n, x) => n + paid(x), 0); left > 0; left -= 500) add(p, "coins", { amount: Math.min(500, left), reason: "bonus", place: "town" }, onceId(id, "adopt|" + i++));
-    items.forEach((item) => add(p, "purchase", { item, price: paid(item) }, onceId(id, "adopt|" + item)));
-    before(p); p.cloud.gap = Object.keys(p.stats.daily);
-    return p;
-  }
-  /** Take such players out of the guests' file, its changes and its spare copy. Returns {account: player}. */
-  function takeOver(mine) {                // the other accounts' players wait there for their own sign-in: nobody can seal for them
-    const out = {}, is = (id) => String(id) === TAG + mine; if (S.account) return out;
-    S.players.filter((p) => is(p.id)).forEach((p) => { out[p.id.slice(TAG.length)] = copy(p); });
-    if (!Object.keys(out).length) return out;
-    for (const [id, p] of Object.entries(out)) { out[id] = adopt(p, id); if (!seal(id, out[id])) return {}; }   // safe before it leaves
-    S.players = S.players.filter((p) => !is(p.id));
-    P.known.forEach((l) => l.forEach((e) => { const c = JSON.parse(e.c); Object.keys(c.p || {}).filter(is).forEach((k) => { delete c.p[k]; }); e.c = JSON.stringify(c); }));
-    S.settings.teacherAlerts = list(S.settings.teacherAlerts).filter((a) => !is(a.playerId));
-    S.flush();
-    try {
-      const BAK = "snowDay.v1.bak", b = localStorage.getItem(BAK), i = b ? b.indexOf("|") : -1;
-      if (i > 0 && b.includes(TAG + mine)) { const d = JSON.parse(b.slice(i + 1)); d.players = d.players.filter((p) => !is(p.id)); d.d = []; localStorage.setItem(BAK, b.slice(0, i + 1) + JSON.stringify(d)); }
-    } catch (e) { /* the spare copy is made new tomorrow */ }
-    return out;
-  }
   let later = null, signing = null;
   /** SD.save.signIn. Asked again for the open account (every few minutes) it only takes the new proof. */
   C.signIn = async function (who) {
@@ -789,9 +765,12 @@
     later = null; Net.id = id; Net.csrf = who.csrf || "";
     const fresh = /^[0-9a-f]{64}$/.test(who.seal || "") ? who.seal : "";
     if (fresh) key = fresh;
+    /* A save of this account that lies here is only believed when this page started with the account signed in, or has it open. At a
+       sign-in on a card there is none by rights: the start of the page sealed and swept what was left (sweep()). So one that is there
+       now was put there by somebody at this computer: it goes, with its unreadable copies, its key and the town's note, unread. */
+    if (!who.here && S.account !== id) wipe(id);
     const store1 = () => { if (key) try { localStorage.setItem(FILE + id + ".key", key); } catch (e) { /* full: then it is known until the page goes */ } };
     store1();                                              // before anything of this account is sealed again
-    const old = S.account ? {} : takeOver(id);
     sweep(id); await settle();
     if (S.account !== id && !S.use(id)) return;
     key = fresh || localStorage.getItem(FILE + id + ".key") || "";
@@ -813,12 +792,12 @@
       srvTime = srv && srv.server_time;
       p = me();                              // another tab may have been first
       const look = srv && srv.account === id && obj(obj(srv.sections).look), left = obj(obj(kept && kept.sections).look).value;
-      if (!p && (old[id] || left || (look && look.rev > 0))) {
-        p = S.normPlayer(Object.assign({}, old[id], left && { look: left }, { id: TAG + id, name: who.user.display_name || "Player", box: [], cloud: old[id] ? Object.assign({}, old[id].cloud, { sec: {} }) : {} }));
+      if (!p && (left || (look && look.rev > 0))) {
+        p = S.normPlayer(Object.assign({}, left && { look: left }, { id: TAG + id, name: who.user.display_name || "Player", box: [], cloud: {} }));
         S.players.push(p);
       }
       if (p && look) { apply(p, srv, waitingNow(id, rows, []), []); Object.keys(SECTIONS).forEach((n) => { if (srv.sections[n]) takeSection(p, n, srv.sections[n]); }); }
-      else if (p && rows.length && !old[id]) p.coins = Math.max(p.coins, sum(rows));
+      else if (p && rows.length) p.coins = Math.max(p.coins, sum(rows));
     }
     if (srvTime) heard(srvTime);
     topSeq = rows.reduce((n, e) => Math.max(n, e.seq || 0), 0);   // new events come after those that wait

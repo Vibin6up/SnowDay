@@ -35,7 +35,7 @@
     joining_locked: "Your teacher has closed this class for now.",
     removed: "Please ask your teacher about this class.",
     not_a_student: "This is a grown-up account. Only players type a class code.",
-    slow_down: "Let’s wait a minute, then try again.",
+    slow_down: "Let’s wait a minute, then try again. You can also ask your teacher.",
     account_suspended: "This account is paused. Please ask your teacher.",
     account_closed: "This account was closed. Please ask your teacher.",
     domain_blocked: "Snow Day is not open for this account yet. Please ask your teacher.",
@@ -586,7 +586,7 @@
   function notYet(who) {
     const w = el("div", "acct-undone"), m = el("div"); w.setAttribute("role", "alert");
     add(w, el("p", "acct-big", "You are NOT signed out yet."),
-      el("p", "", who === 2 ? "Snow Day could not be reached. Connect to the internet and press Try again, or close this browser. Until then your class pages could be opened again on this computer." : "There is no internet. Ask a grown-up: press Try again when it is back, or close this browser."),
+      el("p", "", Acc.closed ? "Snow Day is closed for sign-ins right now, so it could not end yours. It does that by itself when it opens again. To be sure now, close this browser." : who === 2 ? "Snow Day could not be reached. Connect to the internet and press Try again, or close this browser. Until then your class pages could be opened again on this computer." : "There is no internet. Ask a grown-up: press Try again when it is back, or close this browser."),
       add(el("div", "acct-row"), button("Try again", "btn green", () => { tell(""); Acc.tryOut().then(() => { if (Acc.unfinished()) tell("Still not connected."); }); })), m);
     const tell = message(m); box.appendChild(w);
   }
