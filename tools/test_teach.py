@@ -129,8 +129,9 @@ class Page(driver.Browser):
         if not self.first_visit: no_tour()
         self.wait("document.querySelector('.test-in')"); self.fill("Test account", who); self.press("Sign in")
     def restart(self, who=None, path="/teach/"):
-        self.note_urls(); self.cdp("Network.clearBrowserCookies"); self.ev("localStorage.clear()")
-        self.call("POST", "/url", {"url": "about:blank"}); self.call("POST", "/url", {"url": SITE + path})
+        self.note_urls(); self.ev("localStorage.clear()")
+        self.call("POST", "/url", {"url": "about:blank"}); self.cdp("Network.clearBrowserCookies")      # not before: a page still loading would ask without its sign-in
+        self.call("POST", "/url", {"url": SITE + path})
         if who: self.sign_in(who)
     def quiet(self, allowed=()):
         """No errors in the console, but for the refusals the test itself asked for."""
