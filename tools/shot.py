@@ -15,6 +15,7 @@ steps.json = { "w": 1920, "h": 1080, "outDir": "shots/review/x", "seed": {...opt
                                      port, with a console-error collector added to index.html),
   "path": "index.html"              (optional path + query on the built-in server),
   "root": "dist/snowday"            (optional: serve this folder instead of the source tree, e.g. the built copy),
+  "inject": "window.x = 1",        (optional JavaScript that runs before the game's scripts; built-in server only)
   "loadWait": 2500,
   "steps": [ {"wait": 1500}, {"eval": "SD.App.startGame('sled')", "print": true}, {"shot": "sled.png"},
              {"click": [960, 540]}, {"drag": [[900,600],[1100,600]], "steps": 12, "stepMs": 30},
@@ -32,10 +33,56 @@ From Python (tools/smoke.py does this):
     with shot.Browser({"w": 1366, "h": 600}) as b:
         b.wait_for("SD.App.mode === 'title'", 30); b.ev("SD.E.fps"); b.errors(); b.srv.missing
 """
-import base64, functools, http.server, io, json, os, shutil, socket, subprocess, sys, threading, time
-import requests
+import base64, functools, http.server, io, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time, uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+def guard(cmd):
+    """Runs as its own small process between us and the browser driver: `shot.py --guard <driver> <args>`. Its input is a
+    pipe we hold. However we end (done, Ctrl-C, even kill -9) the pipe closes, and it then stops the driver and every
+    browser process that came from it. It lives in its own session, so it never gets our Ctrl-C itself."""
+    mark, tmp = "SD_BROWSER_RUN=" + uuid.uuid4().hex, tempfile.mkdtemp(prefix="snowday-browser-")
+    k, v = mark.split("=")
+    driver = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=dict(os.environ, **{k: v}, TMPDIR=tmp))
+    try: sys.stdin.buffer.read()
+    except Exception: pass
+    def ours():
+        """The driver's process tree, plus anything that carries our mark (helpers that left the tree)."""
+        parent, found = {}, {driver.pid} if driver.poll() is None else set()
+        for d in os.listdir("/proc") if os.path.isdir("/proc") else []:
+            if not d.isdigit() or int(d) == os.getpid(): continue
+            try:
+                with open(f"/proc/{d}/stat") as fh: parent[int(d)] = int(fh.read().rsplit(")", 1)[1].split()[1])
+                with open(f"/proc/{d}/environ", "rb") as fh:
+                    if mark.encode() in fh.read(): found.add(int(d))
+            except (OSError, ValueError, IndexError): pass
+        while True:
+            more = {c for c, up in parent.items() if up in found} - found
+            if not more: return found
+            found |= more
+    for sig, pause in ((signal.SIGTERM, 1.5), (signal.SIGKILL, 0.3), (signal.SIGKILL, 0.3)):
+        for pid in ours():
+            try: os.kill(pid, sig)
+            except OSError: pass
+        t0 = time.time()
+        while time.time() - t0 < pause:
+            driver.poll()
+            if not ours(): break
+            time.sleep(0.1)
+    shutil.rmtree(tmp, ignore_errors=True)
+
+if __name__ == "__main__" and sys.argv[1:2] == ["--guard"]:
+    guard(sys.argv[2:]); sys.exit(0)
+
+import requests   # after the guard, which does not need it
+
+if os.environ.pop("SD_STOP_WITH_STDIN", None):
+    # tests/verify.mjs started us as the head of our own process group and holds our input open: when it goes, we all go
+    def _follow():
+        try: os.read(0, 1)
+        except OSError: pass
+        os.killpg(0, signal.SIGKILL)
+    threading.Thread(target=_follow, daemon=True).start()
 GECKO = os.environ.get("GECKODRIVER", "geckodriver")
 HOOK_JS = ("(function(){if(window.__sdlog)return;var L=window.__sdlog=[];function p(t,a){try{L.push('['+t+'] '+Array.prototype.map.call(a,"
         "function(x){return x&&x.stack?x.stack:(typeof x==='object'?JSON.stringify(x):String(x))}).join(' ').slice(0,400))}catch(e){}}"
@@ -72,7 +119,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         elif p in ("/", "/index.html"):
             with open(os.path.join(self.directory, "index.html"), encoding="utf-8") as fh: s = fh.read()
             i = s.lower().find("<head>")
-            s = s[:i + 6] + HOOK + s[i + 6:] if i >= 0 else HOOK + s
+            top = HOOK + getattr(self.server, "inject", "")
+            s = s[:i + 6] + top + s[i + 6:] if i >= 0 else top + s
             b = s.encode("utf-8")
         else:
             return super().do_GET()
@@ -106,25 +154,31 @@ class Browser:
             self.url = cfg["url"]; self.origin = "/".join(self.url.split("/")[:3])
         else:
             self.srv = Server(("127.0.0.1", 0), functools.partial(Handler, directory=os.path.join(ROOT, cfg.get("root", ""))))
+            if cfg.get("inject"): self.srv.inject = "<script>" + cfg["inject"] + "</script>"
             threading.Thread(target=self.srv.serve_forever, daemon=True).start()
             self.origin = f"http://127.0.0.1:{self.srv.server_address[1]}"; self.url = self.origin + "/" + cfg.get("path", "").lstrip("/")
         gp = free_port()
         home = os.path.expanduser("~/.cache/snowday-browsers")
         chrome_bin = os.environ.get("CHROME", os.path.join(home, "chrome-linux64", "chrome"))
         chrome_drv = os.environ.get("CHROMEDRIVER", os.path.join(home, "chromedriver-linux64", "chromedriver"))
-        browser = (cfg.get("browser") or os.environ.get("SD_BROWSER") or ("chrome" if os.path.exists(chrome_bin) else "firefox")).lower()
+        browser = (cfg.get("browser") or os.environ.get("SD_BROWSER") or "chrome").lower()
         self.is_chrome = is_chrome = browser == "chrome"
+        if is_chrome:   # never fall back to another browser: a pass there would say nothing about Chrome
+            for what, name, f in (("Chrome", "CHROME", chrome_bin), ("chromedriver", "CHROMEDRIVER", chrome_drv)):
+                if not os.path.isfile(f): sys.exit(f"shot.py: no {what} at {f}. Set {name} to its path, or SD_BROWSER=firefox to use Firefox.")
+        elif browser != "firefox": sys.exit(f"shot.py: unknown browser {browser} (chrome or firefox)")
+        elif not shutil.which(GECKO): sys.exit(f"shot.py: no geckodriver ({GECKO}). Set GECKODRIVER to its path.")
         env = dict(os.environ, MOZ_HEADLESS_WIDTH=str(max(W, 1920) + 200), MOZ_HEADLESS_HEIGHT=str(max(H, 1080) + 300))
         if is_chrome:
-            self.proc = subprocess.Popen([chrome_drv, f"--port={gp}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+            self.proc = self._guarded([chrome_drv, f"--port={gp}"], env)
         elif (shutil.which(GECKO) or GECKO).startswith("/snap/"):
             # geckodriver from the Firefox snap runs under its own AppArmor profile and refuses signals from outside it, so
             # it is started through a shell inside the snap that stops it as soon as this script closes the pipe (or dies).
             self.proc = subprocess.Popen(["snap", "run", "--shell", "firefox.geckodriver", "-c",
                                           f"/snap/firefox/current/usr/lib/firefox/geckodriver --port {gp} >/dev/null 2>&1 & G=$!; read x; kill $G"],
-                                         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+                                         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, start_new_session=True)
         else:
-            self.proc = subprocess.Popen([GECKO, "--port", str(gp)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+            self.proc = self._guarded([GECKO, "--port", str(gp)], env)
         self.base = f"http://127.0.0.1:{gp}"
         for _ in range(80):
             try:
@@ -157,6 +211,10 @@ class Browser:
         self.call("POST", "/url", {"url": self.url})
         self.fit(W, H)
 
+    @staticmethod
+    def _guarded(cmd, env):
+        return subprocess.Popen([sys.executable, os.path.abspath(__file__), "--guard", *cmd], stdin=subprocess.PIPE,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, start_new_session=True)
     def call(self, method, path, body=None, timeout=120):
         r = requests.request(method, f"{self.base}/session/{self.sid}{path}", json=body if body is not None else ({} if method == "POST" else None), timeout=timeout)
         j = r.json()
@@ -247,8 +305,7 @@ class Browser:
         self.sid = None
         try:
             if self.proc:
-                if self.proc.stdin: self.proc.stdin.close()
-                else: self.proc.terminate()
+                self.proc.stdin.close()   # the guard (or the snap's shell) stops the browser when this pipe closes
                 self.proc.wait(8)
         except Exception: pass
         if self.srv: self.srv.shutdown(); self.srv.server_close(); self.srv = None

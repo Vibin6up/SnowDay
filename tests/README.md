@@ -8,14 +8,15 @@ It runs three steps, always all of them, and exits with 1 when any fails. There 
 
 | Step | Alone | What it proves |
 |---|---|---|
-| check | `npm run check` | every script parses; every question generator holds its rules at every grade |
-| test | `npm test` | saves, money, catalogue and question picking, in Node without a browser |
-| smoke | `npm run smoke` | in headless Chrome: new player, town, all games started and left twice, lodge, closet, title, reload, with no errors or new leaks |
+| check | `npm run check` | every script parses; every question generator holds its rules at every grade; standard codes hold; `server/catalog.json` has the game's ids and prices |
+| test | `npm test` | saves, coins, catalogue, question picking and skill switches, standard codes, and that every named file exists; in Node without a browser |
+| smoke | `npm run smoke` | in headless Chrome: new player, town, lodge, closet, title, reload; every game left half way, then played to its own end and paid as in `payouts.json`; no errors or new leaks |
 
 `npm run verify -- all` adds the longer browser checks: every file named `tools/test_*.py` (exit code 0 = pass).
 
 Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with its driver. `tools/shot.py` looks in
-`~/.cache/snowday-browsers`, or set `CHROME` and `CHROMEDRIVER`.
+`~/.cache/snowday-browsers`, or set `CHROME` and `CHROMEDRIVER`. It never picks another browser by itself;
+`SD_BROWSER=firefox` asks for one. Stopping a run, even with `kill -9`, stops its browsers too (Linux).
 
 ## Adding a test
 
@@ -25,3 +26,16 @@ Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with 
 - `tools/smoke.py --only bakery` tests one game. It asks the game for its list, so a new game is covered by itself.
   Pictures land in `test-results/smoke/`.
 - Known leaks are named in `KNOWN_LEAKS` in `tools/smoke.py`; take them out when they are fixed.
+- `tools/playbot.py` holds the virtual clock and the bot that plays a game to its end. A game that pays differently on
+  purpose: change `payouts.json`. A changed price or item: `python3 tools/export_catalog.py` writes the catalogue again.
+
+## What a pass does not prove
+
+- That the maths is right. A question whose explanation is wrong in the same way as its answer passes (that needs the
+  independent solver of a later package). For `m1_time`, `e1_punctuation`, `e4_commas` and `e5_tense` the key is not
+  compared with the explanation at all, and for `e4_shades` it hardly helps, because the explanation lists every choice.
+- That a game is fun, looks right or is easy to use: nobody looks at the pictures. The bot uses the games' test hooks
+  (`SD_*_TEST`), so a broken control can hide behind them; only the first seconds use real taps, drags and keys.
+- Every path through a game: it plays grade 3, the easiest course, all answers right. `npm run verify -- extra` adds
+  other grades and wrong answers. Luck-based payouts are checked as a range.
+- Speed, real graphics chips, sound you can hear, or anything on `server/` and `teach/`.

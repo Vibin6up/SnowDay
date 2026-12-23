@@ -1,34 +1,37 @@
 #!/usr/bin/env python3
-"""Smoke run: does the game still start, play and stop everywhere without an error? Headless Chrome, 2 to 4 minutes.
+"""Smoke run: does the game still start, play and stop everywhere without an error? Headless Chrome, 2 to 5 minutes.
 
 Usage:  python3 tools/smoke.py                      everything
         python3 tools/smoke.py --only bakery,sled   only these games ("app" = new player, lodge, closet, title)
         python3 tools/smoke.py --root dist/snowday  test the built copy (run tools/make_web.py first)
         python3 tools/smoke.py --browser firefox    second browser
-        --jobs N browsers at once (default 3)   --play S seconds of play per game (default 8)
+        --jobs N browsers at once (default: by the number of processor cores)   --play S seconds of real-time play (5)
 
 What it does
-  each game  start, play a few seconds with taps, drags, keys and answers, leave with the home button;
-             start again, end on the results card, go back to town
+  each game  1. real time: start, a few seconds of real taps, drags and keys with the sound on, leave with the home button
+             2. fast: tools/playbot.py plays the game to its own end with every answer right, then back to town. What it
+                paid must match tests/payouts.json, and the results card must show the same number.
   app        first visit: make a player, town, lodge twice, every closet tab, title, reload (the player is still there)
 What makes it fail (exit code 1)
   a page error or console.error; a file the page asks for that is missing; a screen that does not open in time;
-  a game that ends itself or shows "Let's try another game"; a picture that stops being drawn;
+  a game that ends itself, shows "Let's try another game" or never reaches its end; a picture that stops being drawn;
+  a payout that is not the one in tests/payouts.json;
   textures or geometries that grow by more than 2 every time a game or the lodge is visited (see KNOWN_LEAKS)
 Pictures of every screen and results.json go to test-results/smoke/ (not in git). The outside network is blocked, so a
-run also shows that the game works offline. The bot plays only the start of a game: tools/test_*.py can go deeper.
+run also shows that the game works offline.
 """
-import argparse, json, os, sys, threading, time, traceback
+import argparse, json, os, signal, sys, threading, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import shot
+import playbot, shot
 
 OUT = os.path.join(shot.ROOT, "test-results", "smoke")
 W, H = 1366, 600
 LEAK = 2   # textures or geometries a visit may leave behind
-# Leaks we know about: printed, but they do not fail the run. Empty this when F-12 has fixed them.
+END = 900  # game seconds a play may take; the slowest needs about 200
+# Leaks we know about: what a visit may leave behind without failing the run. Empty this when F-12 has fixed them.
 # bone_textures: E.dispose never frees the 4 bone textures of a character that is removed (RnD/01, PERF-09), so every
 # return to a part of town with another kid in view leaves some behind. They are counted apart from all other textures.
-KNOWN_LEAKS = {"bone_textures"}
+KNOWN_LEAKS = {"bone_textures": {"cocoa": 12, "snowball": 12, "": 8}}   # per stage ("" = any other): 4 for each kid left behind; three customers, three rivals
 COUNT_BONES = """(function () {
   var live = window.__smokeBones = new Set();
   Object.defineProperty(THREE.Skeleton.prototype, 'boneTexture', { configurable: true, get: function () { return this._smokeBt || null; },
@@ -36,7 +39,7 @@ COUNT_BONES = """(function () {
 })()"""
 LOOK = {"type": "girl", "skin": 3, "hair": 1, "hairStyle": "buns", "jacket": 5, "pants": 0, "boots": 2}
 SEED = {"players": [{"id": "smoke", "name": "Ada", "grade": 3, "subject": "both", "coins": 40, "look": LOOK}],
-        "settings": {"v": 3, "roamLimit": 0, "quality": "high"}}   # high: the full look, and no quality change half way
+        "settings": {"v": 3, "roamLimit": 0, "quality": "high", "music": False}}   # high: the full look, and no quality change half way
 
 # One tap on whatever the game offers: an answer on the question card, else a button of the game. Never the top bar.
 TAP = r"""(function (n) {
@@ -61,9 +64,9 @@ class Run:
     def __init__(self, args, report):
         self.args, self.report, self.b, self.stage = args, report, None, "start"
 
-    def open(self, seed):
+    def open(self, seed, inject=""):
         self.close()
-        self.b = shot.Browser({"w": W, "h": H, "outDir": OUT, "seed": seed, "root": self.args.root, "browser": self.args.browser,
+        self.b = shot.Browser({"w": W, "h": H, "outDir": OUT, "seed": seed, "root": self.args.root, "browser": self.args.browser, "inject": inject,
                                "args": ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]})
         self.need("window.SD && SD.App && SD.App.mode === 'title' && !document.getElementById('title').hidden", 60, "the title screen")
         self.b.ev("SD.E.renderer.setPixelRatio(0.5); 0")   # a quarter of the pixels: software drawing is slow, and the errors are the same
@@ -85,15 +88,15 @@ class Run:
     def alive(self):
         """The picture is still being drawn (an error in the frame loop can stop it)."""
         a = self.b.ev("SD.E.renderer.info.render.frame")
-        self.need(f"SD.E.renderer.info.render.frame > {a}", 15, "a new picture")
+        self.need(f"SD.E.renderer.info.render.frame > {a}", 60, "a new picture")
     def in_town(self):
         self.need("SD.App.mode === 'hub' && !document.getElementById('dock').hidden && !document.getElementById('fade').classList.contains('on')", 60, "the town")
         self.alive(); time.sleep(1.2)
 
     def town(self):
         """Seeded player: title -> town, without the front-door scene."""
-        self.open(SEED)
-        self.b.ev("window.SD_TOWN_TEST = {noIntro: true}; document.querySelector('#playerGrid button').click()")
+        self.open(SEED, playbot.INJECT)
+        self.b.ev("window.__botOff = true; window.__draw = 1; __setup(); window.SD_TOWN_TEST = {noIntro: true}; document.querySelector('#playerGrid button').click()")
         self.in_town()
 
     def start(self, g):
@@ -120,30 +123,68 @@ class Run:
             self.b.key(keys[n % 4], 120)
             n += 1; time.sleep(0.25)
         return self.still(g)
-    def back(self):
-        """From the results card to town."""
-        self.need("!document.getElementById('results').hidden", 15, "the results card")
-        time.sleep(0.6); self.b.ev("SD.save.player.pendingRemediation = null; document.getElementById('resGo').click()")
-        self.in_town()
-
     def game(self, g):
-        # first visit: play, then leave with the home button
+        # 1. in real time, with real input
+        b = self.b
+        b.ev("window.__botOff = true; window.__turbo = false; window.__draw = 1; SD.save.settings.sound = true")
         self.start(g)
         time.sleep(1); going = self.play(g, self.args.play)
-        self.alive(); self.shot("game-" + g); self.check()
+        self.alive(); self.shot(f"game-{g}-1-start"); self.check()
+        b.ev("SD.save.player.pendingRemediation = null; 0")
         if going:
-            self.b.ev("document.getElementById('homeBtn').click()")
+            b.ev("document.getElementById('homeBtn').click()")
             self.need("!document.getElementById('confirm').hidden", 10, "the leave question")
-            self.b.ev("SD.save.player.pendingRemediation = null; document.getElementById('cfYes').click()")
-            self.in_town()
-        else: self.back()
-        # more visits: end on the results card, and measure what each one leaves behind
+            b.ev("document.getElementById('cfYes').click()")
+        else:
+            self.need("!document.getElementById('results').hidden", 15, "the results card")
+            b.ev("document.getElementById('resGo').click()")
+        self.in_town()
+        # 2. to the end, fast; and again while something keeps growing
+        b.ev("SD.save.settings.sound = false; 0")
+        visits = []
         def visit():
-            self.start(g); time.sleep(2.5)
-            if self.still(g): self.b.ev("SD.Games.finish({title: 'Smoke run', lines: ['1 of 1 right'], coins: 1}); 0")
-            self.back()
+            visits.append(1); self.to_the_end(g, first=len(visits) == 1)
         self.leaks(g, visit)
         self.check()
+
+    def to_the_end(self, g, first):
+        b = self.b
+        def slow(name):   # stop the rush for a moment to draw and take a picture
+            b.ev("window.__turbo = false; window.__draw = 1; 0"); time.sleep(0.5); self.shot(name)
+        # draw now and then even while rushing, so that everything a game shows is really drawn (and leaks show)
+        fast = "window.__turbo = true; window.__draw = 45; 0"
+        b.ev(f"window.__r = null; window.__botOff = false; window.__holdResults = {'true' if first else 'false'}; {fast}")
+        b.ev(f"__play('{g}', null, {{right: true, seed: 1}}).then(function (r) {{ window.__r = r; }}, function (e) {{ console.error(e); }}); 0")
+        stuck = f"{g} did not reach its end"
+        if first:
+            if b.wait_for("window.__r || (SD.Q.session && SD.Q.session.total >= 2) || !document.getElementById('results').hidden", 240) and not b.ev("!!window.__r"):
+                slow(f"game-{g}-2-middle"); b.ev(fast)
+            if not b.wait_for("window.__r || !document.getElementById('results').hidden", 300): raise Fail(f"{stuck} within 300 s")
+            if not b.ev("!!window.__r"):
+                time.sleep(0.2); slow(f"game-{g}-3-results"); b.ev("window.__holdResults = false; " + fast)
+        if not b.wait_for("window.__r", 300): raise Fail(f"{stuck} within 300 s")
+        r = b.ev("__r")
+        b.ev("window.__turbo = false; window.__draw = 1; window.__botOff = true; SD.save.player.pendingRemediation = null; 0")
+        if r["stuck"]: raise Fail(f"{stuck} in {END} game seconds (stuck in its phase \"{r['stuck']}\")")
+        if not r["card"]: raise Fail("the game ended without a results card")
+        if "another game" in str(r["card"]["title"]).lower(): raise Fail("the game stopped with an error: " + r["card"]["title"])
+        if first: self.payout(g, r)
+        self.in_town()
+
+    def payout(self, g, r):
+        """Compare what the wallet gained with tests/payouts.json."""
+        big, ones, end = sorted(n for n in r["early"] if n != 1), r["early"].count(1), sum(r["atEnd"])
+        self.report.paid[g] = {"answers": big, "ones": ones, "finish": end, "card": r["card"]["coins"], "game_seconds": r["secs"]}
+        rule = self.report.payouts.get(g)
+        if not rule: self.note("payout: no entry in tests/payouts.json. This play paid " + json.dumps(self.report.paid[g])); return
+        within = lambda n, lim: lim[0] <= n <= lim[1]
+        want = rule["answers"]
+        if isinstance(want, list): ok = big == want
+        else: ok = within(len(big), want["count"]) and all(within(n, want["each"]) for n in big) and within(sum(big), want["total"])
+        if not ok: self.note(f"payout: right answers paid {big}, tests/payouts.json says {json.dumps(want)}")
+        if not within(ones, rule["ones"]): self.note(f"payout: {ones} one-coin extras, tests/payouts.json says {rule['ones']}")
+        if not within(end, rule["finish"]): self.note(f"payout: {end} coins at the end, tests/payouts.json says {rule['finish']}")
+        if r["card"]["coins"] != r["gained"]: self.note(f"payout: the results card shows {r['card']['coins']} coins, the wallet gained {r['gained']}")
 
     def leaks(self, name, visit):
         """Grows on every visit = a leak. The town itself moves (kids, animals), so growth must repeat to count."""
@@ -152,11 +193,11 @@ class Run:
             visit()
             now = self.memory(); d = {k: now[k] - before[k] for k in now}; before = now
             grew = d if grew is None else {k: min(grew[k], d[k]) for k in d}
-            if max(grew.values()) <= LEAK: return
+            allowed = {k: KNOWN_LEAKS[k].get(name, KNOWN_LEAKS[k][""]) if k in KNOWN_LEAKS else LEAK for k in d}
+            if all(grew[k] <= allowed[k] for k in d): break
         for k, v in grew.items():
-            if v <= LEAK: continue
-            if k in KNOWN_LEAKS: print(f"  known leak: {name} +{v} {k} per visit", flush=True)
-            else: self.note(f"leak: {v} more {k} after every visit")
+            if v > allowed[k]: self.note(f"leak: {v} more {k} after every visit" + (f" (known: {allowed[k]})" if k in KNOWN_LEAKS else ""))
+            elif v > LEAK: print(f"  known leak: {name} +{v} {k} per visit", flush=True)
 
     def app(self):
         self.stage = "new player"
@@ -199,24 +240,33 @@ class Run:
         if "Ada" not in b.ev("document.getElementById('playerGrid').textContent"): raise Fail("the saved player is gone after a reload")
         time.sleep(1); self.check()
 
+class Report:
+    """What all browsers found. Call it with (stage, text) for a problem."""
+    def __init__(self):
+        self.problems, self.paid, self.lock = [], {}, threading.Lock()
+        with open(os.path.join(shot.ROOT, "tests", "payouts.json"), encoding="utf-8") as fh: self.payouts = json.load(fh)["games"]
+    def __call__(self, stage, text):
+        with self.lock:
+            self.problems.append((stage, text)); print(f"  FAIL {stage}: {text}", flush=True)
+
 def main():
     ap = argparse.ArgumentParser(description="Smoke run of the whole game.")
     ap.add_argument("--only", default=""); ap.add_argument("--root", default=""); ap.add_argument("--browser", default=None)
-    ap.add_argument("--jobs", type=int, default=3); ap.add_argument("--play", type=float, default=8)
+    ap.add_argument("--jobs", type=int, default=0); ap.add_argument("--play", type=float, default=5)
     args = ap.parse_args()
     if not os.path.exists(os.path.join(shot.ROOT, args.root, "index.html")): sys.exit(f"smoke: no index.html in {args.root}")
     os.makedirs(OUT, exist_ok=True)
     for f in os.listdir(OUT):   # pictures of an earlier run would mislead
         if f.endswith((".jpg", ".json")): os.remove(os.path.join(OUT, f))
-    t0 = time.time(); problems, times, lock = [], {}, threading.Lock()
+    args.jobs = args.jobs or max(1, min(6, (os.cpu_count() or 2) // 2))   # each browser draws in software on several cores
+    t0 = time.time(); report = Report(); problems, times, lock = report.problems, {}, report.lock
 
     # ask the game itself which games exist, so a new one is tested without touching this file
-    first = Run(args, lambda stage, text: problems.append((stage, text)))
+    first = Run(args, report)
     try:
         first.open(SEED); games = first.b.ev("SD.Games.list().map(function (g) { return g.id; })"); first.check()
     except Exception as e:
         first.check() if first.b else None
-        for _, p in problems: print("  - " + p)
         sys.exit(f"smoke: FAIL, the game does not start: {e}")
     finally: first.close()
     todo = ["app"] + games
@@ -226,9 +276,6 @@ def main():
         todo = [t for t in todo if t in want]
     names, queue = list(todo), list(todo)
 
-    def report(stage, text):
-        with lock:
-            problems.append((stage, text)); print(f"  FAIL {stage}: {text}", flush=True)
     def work():
         run = Run(args, report)
         try:
@@ -254,16 +301,20 @@ def main():
                     bad = any(p[0] == name for p in problems[had:]) or (name == "app" and any(p[0] not in games for p in problems[had:]))
                     print(f"{'FAIL' if bad else 'ok  '} {name:9} {times[name]:5.1f} s", flush=True)
         finally: run.close()
-    crew = [threading.Thread(target=work) for _ in range(max(1, min(args.jobs, len(todo))))]
+    crew = [threading.Thread(target=work, daemon=True) for _ in range(max(1, min(args.jobs, len(todo))))]
     for c in crew: c.start()
     for c in crew: c.join()
 
     for n in names:
         if n not in times: problems.append((n, "was never run"))
     with open(os.path.join(OUT, "results.json"), "w", encoding="utf-8") as fh:
-        json.dump({"ok": not problems, "seconds": round(time.time() - t0, 1), "stages": times, "problems": problems}, fh, indent=1)
+        json.dump({"ok": not problems, "seconds": round(time.time() - t0, 1), "stages": times, "paid": report.paid, "problems": problems}, fh, indent=1)
     print(f"smoke: {'FAIL, ' + str(len(problems)) + ' problem(s)' if problems else 'ok'}, {len(names)} stages in {time.time() - t0:.0f} s. Pictures: {OUT}")
     sys.exit(1 if problems else 0)
 
 if __name__ == "__main__":
-    main()
+    # Each browser has its own guard (shot.py) that stops it when we are gone, however we go: so stop at once, workers and all.
+    signal.signal(signal.SIGTERM, lambda *_: os._exit(143))
+    try: main()
+    except KeyboardInterrupt:
+        print("smoke: stopped", flush=True); os._exit(130)

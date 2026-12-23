@@ -25,3 +25,22 @@ test("answers are counted for the player", () => {
   const a = S.skillAccuracy(q.skill);
   assert.equal(a.right, 1); assert.equal(a.total, 2);
 });
+
+test("the teacher's switches hold: a skill that is off is never picked", () => {
+  const { SD } = loadGame(), S = SD.save, all = [...SD.Q.realSkills()];
+  const only = (ids) => { S.settings.skills = Object.fromEntries(all.filter((s) => !ids.includes(s.id)).map((s) => [s.id, false])); };
+  for (const s of all) for (const grade of s.grades) {   // each skill alone, at each of its grades
+    S.player = S.normPlayer({ name: "Ada", grade, subject: "both" });
+    only([s.id]);
+    for (const inWorld of [false, true]) {
+      const at = `only ${s.id} on, grade ${grade}, inWorld ${inWorld}`;
+      assert.deepEqual([...SD.Q.pool({ inWorld })].map((x) => x.id), inWorld && !s.inWorld ? [] : [s.id], at);
+      for (let i = 0; i < 5; i++) { const q = SD.Q.next({ inWorld }); if (q) assert.equal(q.skill, s.id, at); else assert.ok(inWorld && !s.inWorld, "no question: " + at); }
+    }
+  }
+  only([]);
+  assert.equal(SD.Q.pool({}).length, 0, "everything off"); assert.equal(SD.Q.next({}), null, "everything off");
+  // one switched off among many
+  S.settings.skills = { m3_mult: false }; S.player = S.normPlayer({ name: "Ada", grade: 3, subject: "math" });
+  for (let i = 0; i < 200; i++) assert.notEqual(SD.Q.next({}).skill, "m3_mult");
+});

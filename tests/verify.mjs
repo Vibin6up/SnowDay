@@ -1,11 +1,12 @@
 /* The one command to run before merging:   npm run verify
-     check   every script parses; every question generator holds its rules (CHECKS below)
+     check   every script parses; the question generators, the standards table and server/catalog.json hold (CHECKS below)
      test    tests/*.test.mjs (Node's own test runner)
-     smoke   the whole game in headless Chrome (tools/smoke.py)
+     smoke   the whole game in headless Chrome, every game played to its end (tools/smoke.py)
      extra   longer browser checks: every tools/test_*.py. Not part of the default run.
    npm run verify -- check test     only these steps       npm run verify -- all     all four
-   Every step runs even when an earlier one failed. The exit code is 1 if any failed. No packages to install. */
-import { spawnSync } from "node:child_process";
+   Every step runs even when an earlier one failed. The exit code is 1 if any failed. No packages to install.
+   Stopping it (Ctrl-C, kill, even kill -9) also stops the step that is running and its browsers. */
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -19,42 +20,55 @@ if (!want.length) want = ["check", "test", "smoke"];
 const unknown = want.filter((w) => !STEPS.includes(w));
 if (unknown.length) { console.error(`verify: unknown step ${unknown.join(", ")}. Choose from ${STEPS.join(", ")}, all`); process.exit(2); }
 
-const run = (cmd, ...args) => {
-  const r = spawnSync(cmd, args, { cwd: ROOT, stdio: "inherit" });
-  if (r.error) console.error(`${cmd} did not start: ${r.error.message}`);
-  return r.status === 0;
-};
+let child = null;
+/** Runs a command in its own process group. Our end of its input stays open: when we are gone, however, tools/shot.py sees it close and stops. */
+const run = (cmd, ...args) => new Promise((done) => {
+  child = spawn(cmd, args, { cwd: ROOT, detached: true, stdio: ["pipe", "inherit", "inherit"], env: { ...process.env, ...(cmd === "python3" ? { SD_STOP_WITH_STDIN: "1" } : {}) } });
+  child.stdin.on("error", () => {});
+  child.on("error", (e) => { console.error(`${cmd} did not start: ${e.message}`); done(false); });
+  child.on("exit", (code) => { child = null; done(code === 0); });
+});
+for (const [sig, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) process.on(sig, () => {
+  if (child && child.pid) try { process.kill(-child.pid, "SIGKILL"); } catch (e) { /* already gone */ }
+  console.error("verify: stopped"); process.exit(code);
+});
 const files = (dir, ext) => (fs.existsSync(path.join(ROOT, dir)) ? fs.readdirSync(path.join(ROOT, dir), { recursive: true }) : [])
   .map((f) => path.join(dir, f)).filter((f) => f.endsWith(ext)).sort();
 
-function syntax() {
+async function syntax() {
   let ok = true, n = 0;
   for (const f of files("js", ".js")) {   // the game: plain scripts
     n++;
     try { new vm.Script(fs.readFileSync(path.join(ROOT, f), "utf8"), { filename: f }); }
     catch (e) { ok = false; console.error(String(e.stack).split("\n    at ")[0]); }
   }
-  for (const f of [...files("teach", ".js"), ...files("tools", ".mjs"), ...files("tests", ".mjs")]) {   // modules
-    n++; if (spawnSync(process.execPath, ["--check", f], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] }).status !== 0) ok = false;
-  }
+  for (const f of [...files("teach", ".js"), ...files("tools", ".mjs"), ...files("tests", ".mjs")]) { n++; if (!await run(process.execPath, "--check", f)) ok = false; }   // modules
   console.log(`syntax: ${n} scripts ${ok ? "parse" : "checked, some do not parse"}`);
   return ok;
 }
-// Checkers that need nothing but the files: no arguments, no git history (GitHub checks out only the last commit).
-const CHECKS = ["tools/check_skills.mjs"];
+function unitTests() {
+  const list = files("tests", ".test.mjs");
+  if (!list.length) { console.error("no tests/*.test.mjs found"); return false; }   // node --test would call that a pass
+  return run(process.execPath, "--test", "--test-reporter=dot", ...list);
+}
+// Checkers that work on a fresh copy with a short history (GitHub checks out only the last commit).
+const CHECKS = [
+  [process.execPath, "tools/check_skills.mjs"],
+  [process.execPath, "tools/check_standards.mjs", "--quiet"],
+  ["python3", "tools/export_catalog.py", "--check"]   // ids and prices. After a wanted change: run it without --check
+];
 const JOBS = {
-  check: [["syntax", syntax], ...CHECKS.map((f) => [f, () => run(process.execPath, f)])],
-  test: [["unit tests", () => run(process.execPath, "--test", "--test-reporter=dot", "tests/**/*.test.mjs")]],
+  check: [["syntax", syntax], ...CHECKS.map((c) => [c[1], () => run(...c)])],
+  test: [["unit tests", unitTests]],
   smoke: [["smoke", () => run("python3", "tools/smoke.py")]],
   extra: files("tools", ".py").filter((f) => /^test_/.test(path.basename(f))).map((f) => [f, () => run("python3", f)])
 };
 
-const results = [];
+const results = [], start = Date.now(), secs = (t) => ((Date.now() - t) / 1000).toFixed(1).padStart(6) + " s";
 for (const step of STEPS.filter((s) => want.includes(s))) for (const [name, job] of JOBS[step]) {
   console.log(`\n== ${name}`);
-  const t0 = Date.now(), ok = job();
-  results.push({ name, ok, secs: ((Date.now() - t0) / 1000).toFixed(1) });
+  const t0 = Date.now(), ok = await job();
+  results.push(`${ok ? "ok  " : "FAIL"} ${name.padEnd(28)} ${secs(t0)}`);
+  if (!ok) process.exitCode = 1;
 }
-console.log("\n== result");
-for (const r of results) console.log(`${r.ok ? "ok  " : "FAIL"} ${r.name.padEnd(28)} ${r.secs.padStart(6)} s`);
-process.exit(results.every((r) => r.ok) ? 0 : 1);
+console.log("\n== result\n" + results.join("\n") + `\n${process.exitCode ? "FAIL" : "ok  "} ${"all".padEnd(28)} ${secs(start)}`);

@@ -39,6 +39,26 @@ const BAD = /\b(NaN|undefined|null|Infinity)\b|\[object/;
 const NUMERIC = /^[\d,]*\.?\d+$/;
 const tagBalanced = (h) => { const s = String(h); return (s.match(/</g) || []).length === (s.match(/>/g) || []).length && (s.match(/<svg\b/g) || []).length === (s.match(/<\/svg>/g) || []).length; };
 
+// The explanation must contain the answer marked right: that catches a key on the wrong choice.
+// These explain the rule instead of repeating the answer, so they are left out:
+const NO_ANSWER_IN_EXPLAIN = new Set([
+  "m1_time",          // answer "7:00", explanation "It is 7 o'clock"
+  "e1_punctuation",   // answer "?", explanation "ends with a question mark"
+  "e4_commas",        // answers are whole sentences; the explanation gives the comma rule
+  "e5_tense"          // explains the time words, not the verb
+]);
+const bare = (s) => String(s).replace(/<[^>]*>/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+  .replace(/(\d),(?=\d{3})/g, "$1").replace(/[“”"’'‘]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+/** Is the answer in the explanation as a whole word or number ("7" is not in "17" or "7.5")? */
+function names(explain, answer) {
+  const e = bare(explain), a = bare(answer);
+  for (let i = e.indexOf(a); a && i >= 0; i = e.indexOf(a, i + 1)) {
+    const before = e.slice(0, i), after = e.slice(i + a.length);
+    if (!(/^[a-z0-9]/.test(a) && /([a-z0-9]|\d[.\/])$/.test(before)) && !(/[a-z0-9]$/.test(a) && /^([a-z0-9]|[.\/]\d)/.test(after))) return true;
+  }
+  return false;
+}
+
 let errTotal = 0, warnTotal = 0; const perGrade = {}; const report = [];
 for (const s of skills) {
   const errs = new Map(), warns = new Map();
@@ -61,6 +81,8 @@ for (const s of skills) {
     else if (g <= 2 && A.length > 3) warn("grade 1-2 with 4 choices", q.title);
     else if (g >= 3 && A.length < 3) warn("grade 3-5 with 2 choices", q.title);
     if (A.filter((a) => a && a.correct).length !== 1) err("correct count", q.title + " " + A.map((a) => a && a.text).join("|"));
+    const key = A.find((a) => a && a.correct);
+    if (key && !NO_ANSWER_IN_EXPLAIN.has(s.id) && !names(q.explain, key.text) && !names(q.explainSay || "", key.text)) err("the answer marked right is not in the explanation", `${q.title} [${key.text}] ${q.explain}`);
     const texts = A.map((a) => String(a && a.text));
     if (new Set(texts).size !== texts.length) err("duplicate texts", q.title + " " + texts.join("|"));
     if (A.some((a) => !a || a.text == null || String(a.text).trim() === "")) err("empty answer text", q.title);

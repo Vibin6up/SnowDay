@@ -1,9 +1,7 @@
 /* Everything that can be bought or won, read from the live lists: ids are unique and prices make sense. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { loadGame, pageScripts, ROOT } from "./lib/game.mjs";
+import { loadGame } from "./lib/game.mjs";
 
 const { SD } = loadGame();
 const lists = {
@@ -42,6 +40,3 @@ test("achievements: unique ids", () => {
   assert.ok(ids.length); assert.equal(new Set(ids).size, ids.length);
 });
 
-test("every script index.html asks for exists", () => {
-  for (const f of pageScripts()) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
-});
