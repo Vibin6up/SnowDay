@@ -1,0 +1,1 @@
+kill                       runs 24 wrong 0 (runs with a kill that had unwritten coins: 6) []

@@ -1206,4 +1206,7 @@ If you say nothing, the plan uses the default.
 ### Pets ride along (new) (you asked) (decided)
 - On the snowmobile and other fast rides, and on the flying reindeer, your pet rides behind you or on your shoulders; a bird pet flies alongside.
 - The seat and shoulder positions are built into the pet and ride models when they are remade.
+- **Three town layouts, one per neighborhood (D74).** Star Wreath, then Sleeping Snowman, then Lantern Street, repeating;
+  same buildings, secrets and signposts in each, different positions. Teachers can pick the layout for each
+  neighborhood or make them all the same. Design only until the owner directs the town work.
 
