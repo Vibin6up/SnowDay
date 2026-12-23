@@ -16,7 +16,7 @@ final class TakenBack
     public static function note(Db $db, int $parent, int $child, string $at): void
     {
         $user = $db->one('SELECT public_id, created_at FROM users WHERE id = ?', [$child]);
-        $user === null || Deletions::note('agreement', $child, $user['public_id'], $user['created_at'], (int) strtotime("$at UTC"), ['parent' => $parent]);
+        $user === null || Deletions::takenBack($child, $user['public_id'], $user['created_at'], $parent, (int) strtotime("$at UTC"));
     }
 
     /** Those whose note could not be written at the time. @return list<array{parent_no: int, child_no: int, withdrawn_at: string}> */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Owner;
 
 use SnowDay\Auth\GoogleLink;
+use SnowDay\Bin\Deletions;
 use SnowDay\Core\Db;
 
 /**
@@ -11,6 +12,7 @@ use SnowDay\Core\Db;
  * address with them; also one the owner denied. They may sign in again and start over. What the owner does meanwhile does not
  * restart the 30 days. Everybody in KEPT stays, and is counted as skipped. Presets that ran out or can never
  * apply go too, and requests to add a Google account that nobody answered (D89): a fingerprint is not kept longer than needed. Can be stopped at any point and started again. Command line: server/bin/clean_waiting.php.
+ * Whoever starts it sets Deletions::$folder first: each account that goes is noted there, so that a restored backup does not bring the address back.
  */
 final class WaitingCleanup
 {
@@ -47,6 +49,7 @@ final class WaitingCleanup
     /** @return array{accounts: int, skipped: int, presets: int, links: int, finished: bool} */
     public static function run(Db $db, int $now, float $seconds = 60): array
     {
+        require_once __DIR__ . '/../../bin/data/Deletions.php';
         $end = microtime(true) + $seconds;
         $before = gmdate('Y-m-d H:i:s', $now - self::DAYS * 86400);
         $done = ['accounts' => 0, 'skipped' => (int) $db->one('SELECT COUNT(*) AS n FROM users u WHERE ' . self::OLD . ' AND ' . self::KEPT, [$before])['n'],
@@ -59,7 +62,7 @@ final class WaitingCleanup
                     return ['finished' => false] + $done;
                 }
                 $after = (int) $user['id'];
-                $done['accounts'] += (int) Work::run($db, fn (Db $db): bool => self::remove($db, $after, $before, $now));
+                $done['accounts'] += (int) Deletions::settled($db, fn (): bool => Work::run($db, fn (Db $db): bool => self::remove($db, $after, $before, $now)));
             }
         } while (count($due) === self::BATCH);
         return $done;
@@ -72,11 +75,14 @@ final class WaitingCleanup
             || $db->one('SELECT u.id FROM users u WHERE u.id = ? AND ' . self::OLD . ' AND NOT ' . self::KEPT, [$id, $before]) === null) {
             return false;
         }
+        $user = $db->one('SELECT public_id, created_at FROM users WHERE id = ?', [$id]);
         // The two steps of SCHEMA.md, "Deleting one account".
         $db->run('DELETE FROM role_preassignments WHERE email_hmac = (SELECT email_hmac FROM users WHERE id = ?)', [$id]);
         $db->run('DELETE FROM users WHERE id = ?', [$id]);
         $db->run("INSERT INTO audit_log (actor_role, action, target_type, target_id, created_at) VALUES ('system', 'user.removed_waiting', 'user', ?, ?)",
             [$id, gmdate('Y-m-d H:i:s', $now)]);
+        // "student" is the list's word for any account. Last: when the note cannot be written, nobody was removed.
+        Deletions::note('student', $id, $user['public_id'], $user['created_at'], $now);
         return true;
     }
 }

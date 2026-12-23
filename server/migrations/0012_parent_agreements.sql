@@ -10,7 +10,7 @@ CREATE TABLE parent_agreements (
   child_no       INT UNSIGNED NOT NULL,
   policy_version SMALLINT UNSIGNED NOT NULL,
   -- 1: the player was made with this agreement and has been in no other class, so it goes when the agreement is taken back.
-  made_player    TINYINT UNSIGNED NOT NULL,
+  made_player    TINYINT UNSIGNED NOT NULL DEFAULT 0,
   agreed_at      DATETIME NOT NULL,
   withdrawn_at   DATETIME NULL,
   keep_until     DATE NULL,

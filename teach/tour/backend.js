@@ -87,7 +87,7 @@ function paste(r, { names, dry_run: dry }) {
 
 // ---------- the calls ----------
 const CALLS = [
-  ["GET", "", (r) => yes({ ...show(r), turned_away: { wrong_school: 0, class_full: 0 } })],
+  ["GET", "", (r) => yes({ ...show(r), turned_away: { wrong_school: 0, class_full: 0, in_school_class: 0 } })],
   ["PATCH", "", (r, k, b) => { if ("grade" in b) for (const g of ["appearance_grade", "q_grade_math", "q_grade_ela"]) delete r.set[g]; Object.assign(r, b); return yes(show(r)); }],
   ["POST", "/regenerate-code", (r) => { r.code = r.code === "SAM-PLE" ? "SAM-PLA" : "SAM-PLE"; return yes({ code: r.code }); }],
   ["POST", "/archive", (r) => { r.status = "archived"; return yes(show(r)); }],
@@ -106,8 +106,12 @@ const CALLS = [
   ["GET", "/roster", (r) => yes({ picture_login: hasCards(r), allowed: who.cards, alert_at: null, students: hasCards(r) ? inClass(r).map((k) => ({ id: k.id, locked: false, wrong_tries: 0, last_wrong_at: null, attention: false })) : [], no_card: hasCards(r) ? [] : inClass(r).map((k) => k.id) })],
   ["POST", "/roster/paste", (r, k, b) => paste(r, b)],
   ["GET", "/roster/cards", (r) => yes(cardsOf(r))],
-  ["POST", "/students/:k/roster/reset", (r, k) => { k.turn = (k.turn || 0) + 1; return yes({ code: r.code, card: card(r, k) }); }],
-  ["POST", "/roster/reset-all", (r) => { for (const k of r.kids) k.turn = (k.turn || 0) + 1; return yes(cardsOf(r)); }],
+  ["POST", "/students/:k/roster/reset", (r, k) => { k.turn = (k.turn || 0) + 1; return yes({ code: r.code, card: card(r, k), linked: null }); }],
+  ["POST", "/roster/reset-all", (r) => { for (const k of r.kids) k.turn = (k.turn || 0) + 1; return yes({ ...cardsOf(r), linked: [] }); }],
+  ["POST", "/roster/give-all", (r) => yes({ ...cardsOf(r), made: [] })],
+  // The made-up class is a school class, also in a parent's tour: classes at home are not open, and nobody real agrees for a made-up child.
+  ["GET", "/agreements", () => yes({ needed: false, open: false, can_agree: false, can_add: false, version: 2, students: [], withdrawn: [] })],
+  ["GET", "/google-links", (r) => yes({ picture_login: hasCards(r), students: inClass(r).map((k) => ({ id: k.id, display_name: k.name, google: r.login_mode !== "roster", pictures: hasCards(r), linked: null, request: null })) })],
   ["POST", "/roster/unlock-all", () => yes({ unlocked: 0 })]
 ].map(([method, path, work]) => ({ method, re: new RegExp(`^/teacher/classes/([\\w-]+)${path.replace(":k", "([\\w-]+)")}$`), work }));
 

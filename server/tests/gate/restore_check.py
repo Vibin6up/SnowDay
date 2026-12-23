@@ -65,9 +65,11 @@ def promise():
     print("- a class deleted on the web page stays deleted after a restore", flush=True)
     home = f"{HOME}/{TWO}"
     room, public = sql(TWO, "SELECT id, public_id FROM classes WHERE name = 'Icicle Room'").split("\t")
-    kid = "7730001"
+    kid, empty, adult = "7730001", "7730002", "7730003"
     sql(TWO, f"""INSERT INTO users (id, public_id, auth_type, role, role_source, display_name, created_at) VALUES ({kid}, 'pictureskid2', 'roster', 'student', 'roster', 'Pebble Q.', '2026-12-01 08:00:00');
         INSERT INTO enrollments (class_id, user_id, status, joined_at) VALUES ({room}, {kid}, 'active', '2026-12-01 08:00:00');
+        INSERT INTO users (id, public_id, google_sub, role, role_source, display_name, created_at) VALUES ({empty}, 'emptyplayer2', 'gate-empty-2', 'student', 'domain', 'Frosty Fox', '2026-12-01 08:00:00');
+        INSERT INTO users (id, public_id, google_sub, role, role_source, approval, email, email_domain, display_name, created_at) VALUES ({adult}, 'waitadult123', 'gate-adult-3', 'teacher', 'question', 'pending', 'waits@school.example', 'school.example', 'Robin W.', '2026-01-05 08:00:00');
         DELETE FROM app_kv WHERE k = 'flag.maintenance';
         REPLACE INTO app_kv VALUES ('flag.accounts_mode', 'optional', '2026-12-01 08:00:00');""")
     t = Web(TWO, "seed-teacher-1")
@@ -98,6 +100,9 @@ def promise():
     when = ended()
     os.makedirs(f"{home}/exports", exist_ok=True)
     open(f"{home}/exports/student-pictureskid2-1.json", "w").close()
+    ok(Web(TWO, "seed-owner").call("POST", "/owner/users/emptyplayer2/remove-empty", {}) == (200, {"removed": True}), "the owner removes an empty Google player (Auth/EmptyPlayer.php)")
+    c = subprocess.run(["php", f"{SERVER}/bin/clean_waiting.php"], env={**os.environ, "SNOWDAY_CONFIG": f"{home}/config.php"}, capture_output=True, text=True)
+    ok(c.returncode == 0 and "removed 1 waiting accounts" in c.stdout, "the nightly job removes an adult nobody approved, with the address (Owner/WaitingCleanup.php)", c.stdout + c.stderr)
     a = t.call("POST", f"/teacher/classes/{public}/archive", {})[0]
     b = t.call("DELETE", f"/teacher/classes/{public}", {"confirm": "Icicle Room"})
     ok(a == 200 and b == (202, {"deleted": True, "finished": True}), "the teacher archives and deletes the class on the web page", (a, b))
@@ -111,8 +116,8 @@ def promise():
     w = Watch(TWO); w.start()
     r = sh(TWO, "restore.sh", file, "snowday_local", "--yes")
     w.stop = True; w.join()
-    ok(r.returncode == 0 and "3 deleted before and back again" in r.stdout and "2 agreements of parents taken back before" in r.stdout, "the backup is put back, and the script itself deletes all again", r.stdout + r.stderr)
-    ok(sql(TWO, f"SELECT (SELECT COUNT(*) FROM users WHERE id = {kid}) + (SELECT COUNT(*) FROM classes WHERE id = {room})") == "0", "neither the child nor the class is there")
+    ok(r.returncode == 0 and "5 deleted before and back again" in r.stdout and "2 agreements of parents taken back before" in r.stdout, "the backup is put back, and the script itself deletes all five again", r.stdout + r.stderr)
+    ok(sql(TWO, f"SELECT (SELECT COUNT(*) FROM users WHERE id IN ({kid}, {empty}, {adult}) OR email = 'waits@school.example') + (SELECT COUNT(*) FROM classes WHERE id = {room})") == "0", "neither the child, the empty player, the adult with the address nor the class is there")
     ok(family() == gone, "in the family class too everything is as the parent left it", family())
     ok(ended() == when, "and the proof says when each agreement was taken back", (when, ended()))
     ok(w.shut > 20 and not w.open, f"asked {w.shut} times from the first closed moment on: the site never opened again", w.open[:3])
@@ -141,7 +146,7 @@ def promise():
             r = sh(TWO, "restore.sh", of, "snowday_local", "--yes", typed=typed, SNOWDAY_CONFIG=f"{live}/config.php")
             ok(r.returncode == 1 and "THIS IS THE LIVE DATABASE" in r.stdout and "Nothing was changed" in r.stderr and sql(TWO, "SELECT COUNT(*) FROM audit_log") == was, f"typed {typed.strip()!r}: refused", r.stdout + r.stderr)
         r = sh(TWO, "restore.sh", of, "snowday_local", "--yes", typed="snowday_local\n", SNOWDAY_CONFIG=f"{live}/config.php")
-        ok(r.returncode == 0 and "3 deleted before" in r.stdout, "the whole name typed: done", r.stdout + r.stderr)
+        ok(r.returncode == 0 and "5 deleted before" in r.stdout, "the whole name typed: done", r.stdout + r.stderr)
         r = sh(TWO, "restore.sh", of, "snowday_other", "--yes", SNOWDAY_CONFIG=f"{live}/config.php")
         ok(r.returncode == 1 and "is snowday_local, not snowday_other" in r.stderr, "another database's name is refused", r.stderr)
     finally: shutil.rmtree(live, ignore_errors=True)

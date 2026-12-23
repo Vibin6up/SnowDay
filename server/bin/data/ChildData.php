@@ -293,7 +293,7 @@ final class ChildData
                 continue;
             }
             $but = match ("$t.$c") {
-                'audit_log.target_id' => " AND action NOT IN ('student.deleted', 'student.exported')",
+                'audit_log.target_id' => " AND action NOT IN ('student.deleted', 'user.deleted', 'student.exported')",
                 'data_requests.target_id' => ' AND 1 = 0',
                 'parent_agreements.child_no' => ' AND keep_until IS NULL',          // without a day to go it would stay for ever
                 default => '',
