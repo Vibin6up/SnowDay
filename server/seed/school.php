@@ -101,7 +101,7 @@ function seed_school(array $catalog, DateTimeImmutable $now, int $seed): array
         $isNew = $classId === SEED_NEW_CLASS;
         $opened = $isNew ? $now->modify('-50 minutes') : $start;
         $out['classes'][] = ['id' => $classId, 'public_id' => $publicId(), 'owner_user_id' => $teacherId, 'name' => $className,
-            'grade' => $grade, 'join_code' => $letters(SEED_CODE_CHARS, 6), 'tz' => SEED_TZ,
+            'grade' => $grade, 'join_code' => $letters(SEED_CODE_CHARS, 6), 'domain_lock' => 'any', 'tz' => SEED_TZ,
             'school_year' => (int) $today->format('Y') - ((int) $today->format('n') < 7 ? 1 : 0),
             'created_at' => $sql($opened), 'updated_at' => $sql($opened)];
         $out['class_staff'][] = ['class_id' => $classId, 'user_id' => $teacherId, 'staff_role' => 'owner',

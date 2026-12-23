@@ -175,37 +175,57 @@
     box(x, z, hw, hd, h, raw) { const o = { x, z, hw, hd, h: h || 1, raw }; obstacles.push(o); if (o.h >= 2.5) tall.push(o); },
     circ(x, z, r, h) { const o = { x, z, r, h: h || 1 }; obstacles.push(o); if (o.h >= 2.5) tall.push(o); }
   };
+  /* The masks before the flood fill are kept, so one area can be redone without going over the whole map. */
+  const solid = new Uint8Array(NX * NZ), airSolid = new Uint8Array(NX * NZ), seen = new Uint8Array(NX * NZ), stack = new Int32Array(NX * NZ);
+  // Closes every cell the child cannot reach from the front path. A cell is stacked at most once, so the stack never overflows.
   function floodGrid(buf) {
-    const seen = new Uint8Array(NX * NZ), q = [cj(PLACES.home.ent[1]) * NX + ci(PLACES.home.ent[0])];
-    seen[q[0]] = 1;
-    while (q.length) {
-      const c = q.pop(), i = c % NX, j = (c - i) / NX;
-      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => {
-        const u = i + a, v = j + b, n = v * NX + u;
-        if (u >= 0 && v >= 0 && u < NX && v < NZ && !buf[n] && !seen[n]) { seen[n] = 1; q.push(n); }
-      });
+    const start = cj(PLACES.home.ent[1]) * NX + ci(PLACES.home.ent[0]);
+    seen.fill(0); seen[start] = 1; stack[0] = start;
+    let top = 1;
+    while (top) {
+      const c = stack[--top], i = c % NX;
+      let n;
+      if (i < NX - 1 && !buf[n = c + 1] && !seen[n]) { seen[n] = 1; stack[top++] = n; }
+      if (i > 0 && !buf[n = c - 1] && !seen[n]) { seen[n] = 1; stack[top++] = n; }
+      if (c < NX * (NZ - 1) && !buf[n = c + NX] && !seen[n]) { seen[n] = 1; stack[top++] = n; }
+      if (c >= NX && !buf[n = c - NX] && !seen[n]) { seen[n] = 1; stack[top++] = n; }
     }
     for (let n = 0; n < buf.length; n++) if (!seen[n]) buf[n] = 1;
   }
-  function buildGrid() {
-    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-      const x = cx(i), z = cz(j); let b = !inBounds(x, z);
-      for (let k = 0; !b && k < obstacles.length; k++) {
-        const o = obstacles[k], p = o.raw ? 0 : PAD;
-        b = o.r != null ? Math.hypot(x - o.x, z - o.z) < o.r + p : Math.abs(x - o.x) < o.hw + p && Math.abs(z - o.z) < o.hd + p;
-      }
-      airGrid[j * NX + i] = b ? 1 : 0;
-      if (!b) {
-        for (let k = 0; k < creekObs.length; k++) {
-          const c = creekObs[k];
-          if (Math.hypot(x - c.x, z - c.z) < c.r + PAD) { b = true; break; }
-        }
-      }
-      grid[j * NX + i] = b ? 1 : 0;
+  // Closes the cells, within columns i0..i1 and rows j0..j1, whose centre is inside o grown by p. Only o's own cells are tried.
+  function stamp(buf, o, p, i0, j0, i1, j1) {
+    const round = o.r != null, ex = (round ? o.r : o.hw) + p, ez = (round ? o.r : o.hd) + p;
+    const a = Math.max(i0, ci(o.x - ex)), b = Math.min(i1, ci(o.x + ex)), c = Math.max(j0, cj(o.z - ez)), d = Math.min(j1, cj(o.z + ez));
+    for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) {
+      const x = cx(i), z = cz(j);
+      if (round ? Math.hypot(x - o.x, z - o.z) < o.r + p : Math.abs(x - o.x) < ex && Math.abs(z - o.z) < ez) buf[j * NX + i] = 1;
     }
+  }
+  // Redoes a block of cells from the map edge and the obstacle lists, then floods the whole map again:
+  // one new or removed fence can open or close a place far from it.
+  function buildCells(i0, j0, i1, j1) {
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) airSolid[j * NX + i] = inBounds(cx(i), cz(j)) ? 0 : 1;
+    for (let k = 0; k < obstacles.length; k++) stamp(airSolid, obstacles[k], obstacles[k].raw ? 0 : PAD, i0, j0, i1, j1);
+    // the creek stops walkers but not jumpers
+    for (let j = j0; j <= j1; j++) solid.set(airSolid.subarray(j * NX + i0, j * NX + i1 + 1), j * NX + i0);
+    for (let k = 0; k < creekObs.length; k++) stamp(solid, creekObs[k], PAD, i0, j0, i1, j1);
+    airGrid.set(airSolid); grid.set(solid);
     floodGrid(airGrid);
     floodGrid(grid);
   }
+  function buildGrid() { buildCells(0, 0, NX - 1, NZ - 1); }
+  /* Call after obstacles inside this rectangle (world x, z; any two opposite corners) were added, moved or removed.
+     Give the outline of what changed, old and new place both; the walking margin is added here. */
+  Town.rebuildGridArea = function (x0, z0, x1, z1) {
+    const i0 = Math.max(0, ci(Math.min(x0, x1) - PAD)), i1 = Math.min(NX - 1, ci(Math.max(x0, x1) + PAD));
+    const j0 = Math.max(0, cj(Math.min(z0, z1) - PAD)), j1 = Math.min(NZ - 1, cj(Math.max(z0, z1) + PAD));
+    if (i0 <= i1 && j0 <= j1) buildCells(i0, j0, i1, j1);
+  };
+  // For tests/town-grid.test.mjs, which compares these grids with the old cell-by-cell code.
+  Town.gridParts = {
+    CELL, GX0, GZ0, NX, NZ, PAD, grid, airGrid, obstacles, creekObs, inBounds, start: PLACES.home.ent, build: buildGrid, flood: floodGrid, los, stalled,
+    buildTown() { if (!STATIC) STATIC = buildStatic(); }
+  };
   function nearestFree(x, z) {
     if (!blockedGround(x, z)) return [x, z];
     const i0 = U.clamp(ci(x), 0, NX - 1), j0 = U.clamp(cj(z), 0, NZ - 1); let best = null, bd = 1e9;
@@ -216,7 +236,33 @@
     }
     return best || [PLACES.home.ent[0], PLACES.home.ent[1]];
   }
-  function los(ax, az, bx, bz) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.25); for (let i = 0; i <= n; i++) { const t = n ? i / n : 0; if (blockedGround(ax + (bx - ax) * t, az + (bz - az) * t)) return false; } return true; }
+  /* True when every cell the straight line passes through is open. The walker follows that line exactly and is put
+     back whenever it enters a closed cell, so checking points along the way is not enough: a clipped corner between
+     two of them left the child jittering there for good. Through a corner point, both cells beside it must be open. */
+  function los(ax, az, bx, bz) {
+    const u = (ax - GX0) / CELL, v = (az - GZ0) / CELL, du = (bx - GX0) / CELL - u, dv = (bz - GZ0) / CELL - v;
+    let i = Math.floor(u), j = Math.floor(v), left = Math.abs(Math.floor(u + du) - i), down = Math.abs(Math.floor(v + dv) - j);
+    const si = du > 0 ? 1 : -1, sj = dv > 0 ? 1 : -1;
+    const shut = (c, r) => c < 0 || r < 0 || c >= NX || r >= NZ || grid[r * NX + c] === 1;
+    // tu, tv: how far along the line (0..1) the next column and the next row begin
+    let tu = left ? (du > 0 ? i + 1 - u : u - i) / Math.abs(du) : Infinity, tv = down ? (dv > 0 ? j + 1 - v : v - j) / Math.abs(dv) : Infinity;
+    if (shut(i, j)) return false;
+    while (left || down) {
+      const corner = left && down && Math.abs(tu - tv) < 1e-9;
+      if (corner && (shut(i + si, j) || shut(i, j + sj))) return false;
+      const across = corner || !down || (left && tu < tv), along = corner || !across;
+      if (across) { i += si; left--; tu = left ? tu + 1 / Math.abs(du) : Infinity; }
+      if (along) { j += sj; down--; tv = down ? tv + 1 / Math.abs(dv) : Infinity; }
+      if (shut(i, j)) return false;
+    }
+    return true;
+  }
+  /* A second without getting nearer the next point means the child is caught on something. w is kept by the caller. */
+  function stalled(w, x, z, goal, dt) {
+    const d = Math.hypot(goal.x - x, goal.z - z);
+    if (w.goal !== goal || d < w.best - 0.05) { w.goal = goal; w.best = d; w.t = 0; } else w.t += dt;
+    return w.t >= 1;
+  }
   const gS = new Float32Array(NX * NZ), came = new Int32Array(NX * NZ), closed = new Uint8Array(NX * NZ);
   function findPath(x0, z0, x1, z1) {
     const a = nearestFree(x0, z0), b = nearestFree(x1, z1);
@@ -3091,7 +3137,7 @@
     dyn.add(porchAnchor);
 
     const s = st = {
-      kid, opts, player, mem, dyn, porchAnchor, door: null, porchExtras: null, pet: null, ringMat: null, goRes: null, path: null, onArrive: null, steer: false, press: null,
+      kid, opts, player, mem, dyn, porchAnchor, door: null, porchExtras: null, pet: null, ringMat: null, goRes: null, path: null, onArrive: null, watch: {}, replanned: false, steer: false, press: null,
       yaw: 0, yawGoal: null, camS: 1, camOff: 0, camMode: camModePref, gOff: 0, gSc: 1, clearT: 9, side: 1, hintWait: 0, cardDrop: 1.2, hudT: 0, hudB: 96, dockT: 0, camRate: 4,
       lookUp: false, lookUpK: 0, camPitch: 0, inflatables: [], icicleDrops: null, spotRings: [], spotGroup: null, spotArmed: {}, lastInfHum: 0, creekJumpGoal: null,
       cine: null, token: {}, card: null, armed: {}, t: 0, lastX: 0, lastZ: 0, stepD: 0, foot: 0, idleT: 0, breathT: 1.4, hintT: 0, lodT: 0, cullT: 0, cardK: 0,
@@ -3442,7 +3488,7 @@
   function walkTo(s, x, z, onArrive, showMark) {
     const p = s.kid.root.position;
     if (s.goRes) { const r = s.goRes; s.goRes = null; r(false); }
-    s.path = findPath(p.x, p.z, x, z); s.onArrive = onArrive || null; s.kid.goal = null; s.steer = false;
+    s.path = findPath(p.x, p.z, x, z); s.onArrive = onArrive || null; s.kid.goal = null; s.steer = false; s.replanned = false;
     const end = s.path[s.path.length - 1];
     if (showMark) { s.mark.position.set(end.x, 0.06, end.z); s.markT = 1; } else hideMark(s);
     if (!s.walked) { s.walked = true; SD.UI.banner(""); }
@@ -3722,6 +3768,11 @@
       if (!kid.goal && !s.path.length) { const f = s.onArrive; s.path = null; s.onArrive = null; hideMark(s); if (f) f(); }
     }
     if (!s.intro && blocked(p.x, p.z) && (!s.path || (s.jumpY < 0.32 && blockedGround(p.x, p.z)))) { const f = nearestFree(p.x, p.z); p.x = f[0]; p.z = f[1]; }
+    // caught on the way: plan again from here, and if that does not help either, stop rather than jitter
+    if (s.path && kid.goal && !s.steer && !s.intro && stalled(s.watch, p.x, p.z, kid.goal, dt)) {
+      const to = s.path.length ? s.path[s.path.length - 1] : kid.goal;
+      if (s.replanned) stop(s); else { s.replanned = true; s.path = findPath(p.x, p.z, to.x, to.z); kid.goal = null; }
+    }
     if (s.creekJumpGoal) {
       if (p.x >= 32.5 || !s.path) s.creekJumpGoal = null;
       else if (s.grounded && s.jumpY <= 0.02 && p.x >= 27.6 && p.x < 30.0) s.jumpBuf = 0.14;
