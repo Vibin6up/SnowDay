@@ -47,12 +47,9 @@ test("the search above really finds them", () => {
   for (const s of ["/(?<year>\\d+)/.exec(t)", "a / b / v;", "{ static: 1 }", "window.requestIdleCallback(fn)"]) assert.deepEqual(tooNew(s, 15.4), [], s);
 });
 
-test("the whiteboard finds the same set-ups without a lookbehind", () => {
-  const { SD } = loadGame();
-  const see = (title, answer) => SD.Whiteboard.parseVerticalMath({ title, body: "", answers: [{ text: String(answer), correct: true }, { text: "1" }] });
-  for (const [title, answer, text] of [["12 - 5 = ?", 7, "12 − 5"], ["12-5", 7, "12 − 5"], ["3 x 4", 12, "3 × 4"], ["3 X 4", 12, "3 × 4"], ["12 divided by 4", 3, "12 ÷ 4"],
-    ["1/4 + 2/4", "3/4", "1/4 + 2/4"], ["$3.50 plus $1.25", "$4.75", "$3.50 + $1.25"], ["1,240 − 40", "1,200", "1,240 − 40"]]) assert.equal(see(title, answer).text, text, title);
-  for (const [title, answer] of [["3x4", 12], ["A well-known 12 and 5", 7], ["5 - 2 - 1", 2], ["box x 4 and 3", 12], ["x - 4 = 3", 7], ["12/4", 3], ["12 / 4", 3]]) assert.equal(see(title, answer).kind, "prompt", title);
+test("nothing on the whiteboard is worked out from the words of a question any more", () => {
+  const { SD } = loadGame();      // the parser that needed the lookbehind is gone: the workspace opens empty (tools/test_workspace.py)
+  assert.equal(SD.Whiteboard.parseVerticalMath, undefined); assert.equal(typeof SD.Whiteboard.open, "function");
 });
 
 /* ---------- sound and speech, with stand-ins ---------- */

@@ -6,17 +6,17 @@ Usage:  python3 tools/test_sled_slope.py [--only runs,hands] [--runs 3] [--root 
           (9 s) and one who thinks for half a minute. A moment is empty when nothing (tree, bump, ramp, flake, moving gate,
           finish) comes at the sled from the next 26 units, which is under 2 s of riding. A quick reader's run may have
           EMPTY_MOST seconds of that in all, and no stretch may be longer than GAP_MOST. The runs also count
-          snowflakes and what they pay (20 for a coin) a child who steers for every one: fewer than FLAKES_MOST on average,
-          where the third coin starts at 60. Before G-28 it was up to 108.
-  hands   real taps and keys: the picker and a question wait for the child; a tapped gate is the answer from the far side
-          of the slope and when it is tapped late; Go by button and key; a locked slope; the last slope; one switch
+          snowflakes and what they pay (20 for a coin) a child who steers for every one: never FLAKES_MOST,
+          where the third coin starts. Before G-28 it was up to 108.
+  hands   real taps and keys: the picker and a question wait for the child; a locked slope; the last slope; one switch, by
+          key and by tap. Which gate is the answer: tools/test_sled_gates.py
 --root with an older version prints the same numbers for it (its autopilot answers after its fixed wait).
 """
 import argparse, os, sys, time, types
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import playbot, shot, smoke, test_payouts
 
-EMPTY_MOST, GAP_MOST, FLAKES_MOST = 15, 3, 65
+EMPTY_MOST, GAP_MOST, FLAKES_MOST = 15, 3, 60
 OPEN = ("      const report = (extra) => { if (HOOK)", "      window.__slope={obs,fl,gates,finish,get gx(){return gx},get rowZ(){return rowZ},get rs(){return rs},get phase(){return phase},get v(){return v},get sx(){return sx},put(x){sx=tx=x;vx=0},set tx(x){tx=x;touched=true},get right(){return rightLane},get nAns(){return nAns},SZ,SIGN_Y};\n      const report = (extra) => { if (HOOK)")
 test_payouts.PATCH = {"js/games/sled.js": [OPEN]}
 SLOPE = {1: "bunny", 3: "pine", 5: "peak"}
@@ -59,13 +59,12 @@ def runs(n, judge):
                 w = max(got, key=lambda x: x["gap"])
                 print(f"{g:5} {slope:6} {think:4} s     {avg('ride'):6.0f}   {avg('empty'):6.1f} / {max(x['empty'] for x in got):4.1f}            {w['gap']:4.1f} s ({w['gapAt']})      {avg('seen'):5.0f} / {avg('flakes'):.0f} / {sum(min(3, x['flakes'] // 20) for x in got) / n:.1f}", flush=True)
                 if judge:
-                    check(avg("flakes") < FLAKES_MOST, f"grade {g}, Go after {think} s: fewer than {FLAKES_MOST} snowflakes caught on average", f"{avg('flakes'):.0f}")
+                    check(max(x["flakes"] for x in got) < FLAKES_MOST, f"grade {g}, Go after {think} s: never {FLAKES_MOST} snowflakes, so never a third coin", str([x["flakes"] for x in got]))
                     check(all(x["ok"] and x["right"] == 5 for x in got), f"grade {g}, Go after {think} s: every run ends with 5 of 5")
                     if think == 2: check(max(x["empty"] for x in got) <= EMPTY_MOST, f"grade {g}: a quick reader has at most {EMPTY_MOST} s of empty slope")
                     check(w["gap"] <= GAP_MOST, f"grade {g}, Go after {think} s: no empty stretch over {GAP_MOST} s")
         for e in b.errors(): check(False, "no page errors", e[:300])
 
-GATE = "(function(i){const S=__slope,v=new THREE.Vector3();S.gates[i].grp.getWorldPosition(v);v.y+=S.SIGN_Y*S.gates[i].sc;const p=SD.E.toScreen(v);return[p.x,p.y]})"
 def hands():
     shot.Handler = test_payouts.Handler
     run = smoke.Run(types.SimpleNamespace(root="", browser=None, play=5), lambda stage, text: check(False, f"{stage}: {text}"))
@@ -78,7 +77,6 @@ def hands():
     def leave(): b.ev("SD.Games.quit();0"); run.in_town()
     def go(): b.ev("document.querySelector('#sledPick .btn').click();0")
     def question(): return b.wait_for("__slope.rs==='ask'&&!document.querySelector('#actions').hidden", 20)
-    far = "(()=>{const S=__slope,x=S.gx[S.right];S.put(x>0?S.gx[0]:S.gx[S.nAns-1]);return S.right})()"
     # an idle child
     start(); b.ev("SD.save.updateAccess&&0"); time.sleep(9); check(b.ev("__slope.phase") == "intro", "the picker waits: nobody is launched after 9 s")
     check(b.ev("document.querySelectorAll('#sledPick .sl-card').length") == 3 and b.ev("document.querySelectorAll('#sledPick .locked').length") == 2, "three cards, two locked for a child with only a sled")
@@ -87,24 +85,7 @@ def hands():
     b.key("ArrowUp", 60); check(b.wait_for("__slope.phase==='run'", 3) and b.ev("!document.getElementById('sledPick')"), "Up starts the ride, the picker is gone")
     check(question(), "the Go! button comes with the question"); time.sleep(14)
     check(b.ev("__slope.rs") == "ask" and recs() == [], "a question waits: nothing starts after 14 s, nothing is recorded")
-    if b.ev("__slope.nAns%2===0"):
-        b.ev("__slope.put(0);0"); b.key("ArrowUp", 60); time.sleep(1.5); check(b.ev("__slope.rs") == "ask", "Go between two gates, never steered: the gates wave, nothing starts")
     leave()
-    # real taps on a gate, from the other side of the slope
-    for kind in ("tap", "late tap", "button", "key"):
-        good = 0
-        for i in range(3):
-            start('["skis","ride:skis","snowboard","ride:snowboard"]'); go(); question(); lane = b.ev(far); time.sleep(.4)
-            if kind == "tap": b.click(*b.ev(f"{GATE}({lane})"))
-            elif kind == "late tap":      # Go for a wrong gate first, then the right one while they come
-                wrong = b.ev("(()=>{const S=__slope;return S.right>0?0:S.nAns-1})()"); b.click(*b.ev(f"{GATE}({wrong})"))
-                b.ev("(()=>{const S=__slope,G=SD.E.pointerHandler;window.__late=setInterval(()=>{if(S.rs==='gates'&&S.rowZ>S.SZ-22){clearInterval(__late);const g=S.gates[S.right].grp,e=(type)=>({type,x:500,y:300,ground:()=>null,hit:()=>({object:g.children[0]})});SD.E.pointerHandler(e('down'));SD.E.pointerHandler(e('up'))}},5)})();0")
-            else:
-                b.ev("__slope.put(__slope.gx[__slope.right]*.9);0")
-                if kind == "button": b.click(*b.ev("(()=>{const r=document.querySelector('#actions button').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()"))
-                else: b.key("Enter", 60)
-            b.wait_for("__recs.length", 9); r = recs(); good += len(r) == 1 and r[0][0]; leave()
-        check(good == 3, f"{kind}: the chosen gate is the answer", f"{good} of 3")
     # the last slope, and an arrow key on the picker
     b.ev("SD.save.player.owned=['skis','ride:skis','snowboard','ride:snowboard'];0"); start('["skis","ride:skis","snowboard","ride:snowboard"]')
     first = b.ev("document.querySelector('#sledPick .on .sl-name').textContent"); b.key("ArrowRight", 60); time.sleep(.2); leave()
@@ -116,6 +97,8 @@ def hands():
     n = b.ev("__slope.nAns"); check(b.ev("document.querySelectorAll('#actions button').length") == n, "one switch: a button for each gate")
     check(b.wait_for("(()=>{const l=[...document.querySelectorAll('#actions button')];return l[__slope.right]&&l[__slope.right].classList.contains('scan-focus')})()", 15), "one switch: the right one is lit"); b.key(" ", 60)
     b.wait_for("__recs.length", 9); r = recs(); check(len(r) == 1 and r[0][0], "one switch: and it is the answer", str(r)); leave()
+    start(); b.wait_for("SD.Access.isScanning()&&document.querySelector('#sledPick .btn.scan-focus')", 12); b.key(" ", 60); question(); b.wait_for("(()=>{const l=[...document.querySelectorAll('#actions button')];return l[__slope.right]&&l[__slope.right].classList.contains('scan-focus')})()", 15)
+    b.click(80, 520); b.wait_for("__recs.length", 9); r = recs(); check(len(r) == 1 and r[0][0], "one switch: a tap anywhere picks the lit gate and does not steer", str(r)); leave()
     b.ev("SD.save.updateAccess(SD.save.player,{switchScan:0});0")
     run.check(); run.close()
 

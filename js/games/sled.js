@@ -1,8 +1,9 @@
 /* Mini-game: Sled Hill.  Spec: DESIGN.md "Game 3: Sled Hill" + DESIGN_v2 "Game 3".
    Question pattern: GATES. A ~90 s downhill run with 5 gate rounds. Each round the question shows in the banner
    (and is read aloud) and the answer gates wait on the crest ahead until the child says Go: the button, Enter, Up, or
-   a tap on a gate. Nobody is launched who has not. Steer through the right one: boost, sparkles, coins. Wrong gate or a
-   miss: snow puff, short slowdown, the right answer is shown. Trees and rocks bump and wobble (never a crash-out).
+   a tap on a gate. Nobody is launched who has not, and only a gate chosen for this question can be the answer: tapped,
+   picked on the Board, or steered to and then Go. It is marked in gold, and can be changed until the last moment. The
+   right one: boost, sparkles, coins. A wrong one: snow puff, short slowdown, the right answer is shown. Trees and rocks bump and wobble (never a crash-out).
    A round is at least ROUND_GAP long, so a quick answer buys more riding, not a shorter run (and no more coins a minute).
    What everything pays: SD.Games.REWARDS.
 
@@ -31,6 +32,7 @@
   };
   const SPAWN_Z = -125, GATE_Z = -95, KILL_Z = SZ + 16, CL_KILL = SZ + 40;   // things spawn far behind the brow
   const CREST_Z = -58;                   // further away than this the crest hides even a tall tree on a jump: not drawn
+  const HOLD_NEAR = 21;                  // nearer on a phone on its side, or the answers are too small to read
   const HOLD = 29;                       // the answer gates wait on the crest this far ahead while the question is up
   const CAM_B = 8.4, CAM_H = 6.9, PITCH = Math.tan(25.0 * Math.PI / 180);  // ride camera: pulled back & slightly higher for wider downhill visibility
   const SIGN_Y = 3.2;                    // gate board height (above the kid's head on screen, clear of #banner)
@@ -38,7 +40,8 @@
   const ROUNDS = 5, ROUND_GAP = 14;
   /* Snowflakes laid out between two questions at most: a quick child gets more ride, not more bonus coins. Fewer than there
      used to be; the run is a little shorter for it (ROUND_GAP), so careful play still earns the same coins a minute. */
-  const FLAKES_A_ROUND = { bunny: 11, pine: 13, peak: 14 };
+  const MOST_FLAKES = 59;                // one short of the third coin (20 flakes a coin, SD.Games.REWARDS)
+  const FLAKES_A_ROUND = { bunny: 14, pine: 15, peak: 16 };
   const TIERS = {
     bunny: {
       id: "bunny", name: "Bunny Slope", shortName: "Bunny", icon: "🛷", ride: "sled",
@@ -168,13 +171,14 @@
     g.beginPath(); g.moveTo(x - r * 0.45, y + r * 0.02); g.lineTo(x - r * 0.12, y + r * 0.36); g.lineTo(x + r * 0.5, y - r * 0.34);
     g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = r * 0.26; g.stroke();
   }
-  /** Answer board: state 0 normal, 1 right answer (green + tick badge). */
+  /** Answer board: state 0 normal, 1 right answer (green + tick badge), 2 the gate the child has chosen (gold frame). */
   function drawGate(g, text, lane, state) {
     const W = 512, H = 256, cb = !!(SD.Access && SD.Access.is("colorblind"));
     g.clearRect(0, 0, W, H);
     g.fillStyle = state === 1 ? "#14692f" : LANE_CSS[lane]; g.fillRect(0, 0, W, H);
     rr(g, 16, 16, W - 32, H - 32, 34); g.fillStyle = state === 1 ? "#2fbf5b" : "#ffffff"; g.fill();
     g.fillStyle = "rgba(255,255,255,.95)"; rr(g, 0, 0, W, 22, 10); g.fill();          // snow on top
+    if (state === 2) { rr(g, 13, 13, W - 26, H - 26, 34); g.lineWidth = 26; g.strokeStyle = "#ffcf4a"; g.stroke(); rr(g, 27, 27, W - 54, H - 54, 24); g.lineWidth = 5; g.strokeStyle = "#1d2b4f"; g.stroke(); }
     g.textAlign = "center"; g.textBaseline = "middle";
     const maxW = state === 1 ? W - 196 : W - 64;
     let fs = cb ? 168 : 196; g.font = `700 ${fs}px ${NUM_FONT}`;
@@ -724,7 +728,7 @@
         sign.position.set(0, SIGN_Y, 0.225); grp.add(sign);
         const lane1 = new THREE.Mesh(laneGeo, new THREE.MeshBasicMaterial({ map: laneTex, color: c, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
         grp.add(lane1); ctx.add(grp);
-        return { grp, tex, x: 0, z: 0, sc: 1, pulse: 0, text: "", green: false, fly: -1, fx: 0, fz: 0 };
+        return { grp, tex, line: lane1, mark: 1, x: 0, z: 0, sc: 1, pulse: 0, text: "", green: false, fly: -1, fx: 0, fz: 0 };
       });
       const finish = (() => {
         const l = [], RB = [0xe84855, 0xffd166, 0x3dbb63, 0x3a8ee6, 0x9b5de5, 0xff9f1c];
@@ -1024,6 +1028,7 @@
           else if (phase === "run" && rs === "ask") { wantGo(); e.preventDefault(); }
           return;
         }
+        if (down && e.repeat) { if (/^(Arrow(Left|Right)|[adAD])$/.test(k)) e.preventDefault(); return; }     // a key held since before the question does not choose
         if (k === "ArrowLeft" || k === "a" || k === "A") { keys.l = down; e.preventDefault(); }
         else if (k === "ArrowRight" || k === "d" || k === "D") { keys.r = down; e.preventDefault(); }
       };
@@ -1033,26 +1038,29 @@
       ctx.onPointer((e) => {
         if (phase !== "run") return;
         if (e.type !== "move" || drag) touched = true;     // a pointer that only passes over is not steering
-        if (e.type === "down") drag = { x: e.x, tx0: tx, moved: 0 };
-        else if (e.type === "move" && drag) { drag.moved = Math.max(drag.moved, Math.abs(e.x - drag.x)); if (drag.moved >= 10) { aim = -1; steered = true; } tx = U.clamp(drag.tx0 + (e.x - drag.x) * (2 * XMAX) / (0.55 * window.innerWidth), -XMAX, XMAX); }
+        if (e.type === "down") drag = SD.Access && SD.Access.isScanning && SD.Access.isScanning() ? null : { x: e.x, tx0: tx, moved: 0, old: false, at: T };     // one switch: a tap anywhere picks the lit button and does not steer
+        else if (e.type === "move" && drag) {
+          drag.moved = Math.max(drag.moved, Math.abs(e.x - drag.x));
+          if (drag.moved < 10 || locked) return;
+          tx = U.clamp(drag.tx0 + (e.x - drag.x) * (2 * XMAX) / (0.55 * window.innerWidth), -XMAX, XMAX);
+          if (!drag.old && open()) choose(nearestLane(tx), false);
+        }
         else if (e.type === "up" && drag) {
-          const tapped = drag.moved < 10, tx0 = drag.tx0; drag = null;
-          if (!tapped) return;
-          const lane = rs === "ask" || rs === "gates" ? gateAt(e) : -1;
-          if (lane >= 0) {
-            tx = tx0;
-            if (rs === "gates" && rowZ > SZ - 10) return;     // the right gate may be lit by now: too late for another answer
-            tx = gx[lane]; aim = lane; if (rs === "ask") wantGo();
-            return;
-          }
-          tx = U.clamp(tx + (e.x < window.innerWidth / 2 ? -2.6 : 2.6), -XMAX, XMAX); aim = -1; steered = true;
+          const d = drag, right = e.x >= window.innerWidth / 2; drag = null;
+          if (d.moved >= 10 || locked || (d.old && open())) return;      // a finger that was down before the question came has not chosen
+          if (!open()) { tx = U.clamp(tx + (right ? 2.6 : -2.6), -XMAX, XMAX); return; }
+          const hit = gateAt(e);
+          if (hit) { choose(hit.lane, hit.sign && d.at >= readT); return; }
+          let lane = right ? nAns - 1 : 0;      // on the snow: one gate over, to that side. It is marked, and Go says yes to it
+          for (let k = 0; k < nAns; k++) { const i = right ? nAns - 1 - k : k; if (right ? gx[i] > tx + 1 : gx[i] < tx - 1) lane = i; }
+          choose(lane, false);
         }
       });
-      /** The answer gate under a tap (the arch, its sign or its lane on the snow), or -1. */
+      /** The answer gate under a tap: { lane, sign: on the arch or its sign (not on its coloured line on the snow) }, or null. */
       function gateAt(e) {
         const hit = e.hit(gates.filter((G) => G.grp.visible).map((G) => G.grp));
-        for (let o = hit && hit.object; o; o = o.parent) { const i = gates.findIndex((G) => G.grp === o); if (i >= 0) return i < nAns ? i : -1; }
-        return -1;
+        for (let o = hit && hit.object; o; o = o.parent) { const i = gates.findIndex((G) => G.grp === o); if (i >= 0) return i < nAns ? { lane: i, sign: hit.object !== gates[i].line } : null; }
+        return null;
       }
 
       /* ----- state ----- */
@@ -1065,10 +1073,15 @@
       let right = 0, streak = 0, bestStreak = 0, tricks = 0, nFlakes = 0;
       const trick = { active: false, t: 0, dur: 1, spin: 0, flip: 0, style: 0 };
       const gx = [0, 0, 0, 0];
-      /* Go: goReq = the child has said Go (at goAt); the gates come once the question can have been read (readT) and the
-         sled is in front of the chosen gate. aim = the gate that was tapped (-1 = the child steers). */
-      let goReq = false, goAt = 0, readT = 0, aim = -1, steered = false, goShown = false, waitN = 0, waitD = 0, pick = null;
+      /* The choice: aim = the gate chosen for this question (-1 = none yet), pickT = when it was last chosen or confirmed.
+         goReq = the child has said Go; the gates come once the question can have been read (readT). locked = the gates are
+         so near that the right one may be lit: no other choice from here. */
+      let aim = -1, pickT = 0, goReq = false, readT = 0, locked = false, goShown = false, waitN = 0, waitD = 0, pick = null;
+      const open = () => phase === "run" && !locked && (rs === "ask" || rs === "gates");
+      const calm = () => !!(E.reduceMotion || (ctx.settings && ctx.settings.calmMode));
       let flLeft = FLAKES_A_ROUND[tier.id];     // snowflakes still to be laid out before the next question
+      /** May another snowflake be laid out? Never so many in a run that the pickups could pay a third coin. */
+      function moreFlakes() { let n = nFlakes; for (let i = 0; i < FL_N; i++) if (fl[i].on) n++; return flLeft > 0 && n < MOST_FLAKES; }
       let tilt = 0, tiltTo = 0, tiltT = 0; const tiltV = new THREE.Vector3();
       const scanning = () => !!(SD.Access && SD.Access.is && SD.Access.is("switchScan"));
       const camP = [0, 0, 0], camL = [0, 0, 0], cam = { a: Math.PI * 0.9, r: 7.2, h: 1.5, c: 0 }, cl = new THREE.Vector3(0, h(SZ) + 1.3, SZ);
@@ -1175,7 +1188,7 @@
         let x = U.rand(-7.5, 7.5); if (Math.abs(x - lastLineX) < 2.4) x = -x;
         const x2 = Math.random() < 0.5 ? x : U.clamp(x + U.rand(-5, 5), -7.5, 7.5);
         let n = 0;
-        for (let i = 0; i < FL_N && n < 4 && flLeft > 0; i++) if (!fl[i].on) {
+        for (let i = 0; i < FL_N && n < 4 && moreFlakes(); i++) if (!fl[i].on) {
           const fx = x + (x2 - x) * n / 3, fz = (zStart == null ? SPAWN_Z : zStart) - n * 3.8;
           if (!canPlaceFlake(fx, fz)) continue;
           const f = fl[i]; f.on = true; f.z0 = null; f.x = fx; f.z = fz; f.dy = dyList ? (dyList[n] || 0) : 0; n++; flLeft--;
@@ -1192,7 +1205,7 @@
         r.m.position.set(rx, h(rz), rz);
         // aerial snowflake arc hovering over the jump trajectory
         const dys = [1.45, 2.2, 1.65];
-        for (let k = 0, n = 0; k < FL_N && n < 3 && flLeft > 0; k++) if (!fl[k].on) {
+        for (let k = 0, n = 0; k < FL_N && n < 3 && moreFlakes(); k++) if (!fl[k].on) {
           const fx = rx, fz = rz - 4 - n * 4.0;
           if (!canPlaceFlake(fx, fz)) continue;
           fl[k].on = true; fl[k].z0 = null; fl[k].x = fx; fl[k].z = fz; fl[k].dy = dys[n]; n++; flLeft--;
@@ -1205,7 +1218,7 @@
         spawnOne("slalom", x1, z);
         spawnOne("slalom", x2, z - 9);
         // bonus snowflake line weaving cleanly between the two slalom gates
-        for (let k = 0, n = 0; k < FL_N && n < 2 && flLeft > 0; k++) if (!fl[k].on) {
+        for (let k = 0, n = 0; k < FL_N && n < 2 && moreFlakes(); k++) if (!fl[k].on) {
           const u = n, fx = (1 - u) * (-x1 * 0.5) + u * (-x2 * 0.5), fz = z - n * 9;
           if (!canPlaceFlake(fx, fz)) continue;
           fl[k].on = true; fl[k].z0 = null; fl[k].x = fx; fl[k].z = fz; fl[k].dy = 0; n++; flLeft--;
@@ -1214,9 +1227,8 @@
       /** One tree, rock, flag or bump: the wanted kind, or another when all of those are out on the slope. Three bumps
           are always kept back for the next question's wait. */
       function spawnOne(kind, x, z) {
-        const bumps = obs.filter((o) => !o.on && o.kind === "bump").length;
-        for (const k of [kind, "tree", "rock", "bump"]) if (k !== "bump" || bumps > 3) { const o = spawnObs(k, x, z); if (o) return o; }
-        return null;
+        let bumps = 0; for (let i = 0; i < obs.length; i++) if (!obs[i].on && obs[i].kind === "bump") bumps++;
+        return ((kind !== "bump" || bumps > 3) && spawnObs(kind, x, z)) || spawnObs("tree", x, z) || spawnObs("rock", x, z) || (bumps > 3 ? spawnObs("bump", x, z) : null);
       }
       function spawnEvent(z) {
         const r = Math.random();
@@ -1225,7 +1237,7 @@
           spawnSlalom(z);
           return;
         }
-        if (r < 0.58 && flLeft > 0) {
+        if (r < 0.58 && moreFlakes()) {
           const lx = spawnLine(z); let ox = U.rand(-8, 8);
           if (Math.abs(ox - lx) < 2.5) ox = lx > 0 ? lx - 4.5 : lx + 4.5;
           if (Math.random() < 0.65) spawnOne(tier.id !== "bunny" && Math.random() < 0.45 ? "slalom" : "tree", ox, z);
@@ -1244,7 +1256,7 @@
         const z = rowZ + 4, k = waitN++;
         if (k === 0) {
           const x = U.clamp(sx + (Math.random() < 0.5 ? -1 : 1) * U.rand(2.2, 5), -7.5, 7.5);
-          for (let i = 0, n = 0; i < FL_N && n < 3; i++) if (!fl[i].on) { const f = fl[i]; f.on = true; f.x = x; f.z = z - n * 2.4; f.z0 = f.z; f.dy = 0; n++; }
+          for (let i = 0, n = 0; i < FL_N && n < 3 && moreFlakes(); i++) if (!fl[i].on) { const f = fl[i]; flLeft--; f.on = true; f.x = x; f.z = z - n * 2.4; f.z0 = f.z; f.dy = 0; n++; }
           return;
         }
         let x = U.rand(-8, 8); if (Math.abs(x - sx) < 3.6) x = sx > 0 ? sx - U.rand(3.6, 6) : sx + U.rand(3.6, 6);
@@ -1268,20 +1280,21 @@
         q = nq; ans = q.answers.slice();
         if (ans.length > 4) { const c = ans.find((a) => a.correct) || ans[0]; ans = U.shuffle(U.shuffle(ans.filter((a) => a !== c)).slice(0, 3).concat([c])); }
         nAns = ans.length; rightLane = Math.max(0, ans.findIndex((a) => a.correct));
-        askT = T; rs = "ask"; rowZ = SZ - HOLD; rowT = T;
-        flLeft = FLAKES_A_ROUND[tier.id]; goReq = goShown = steered = false; goAt = 0; aim = -1; waitN = 0; waitD = dist + 4;
+        askT = T; rs = "ask"; rowZ = SZ - (window.innerHeight < 430 ? HOLD_NEAR : HOLD); rowT = T;
+        flLeft = FLAKES_A_ROUND[tier.id]; goReq = goShown = locked = false; aim = -1; waitN = 0; keys.l = keys.r = false; if (drag) drag.old = true; waitD = dist + 4;
         readT = T + Math.max(0.8, (ctx.Q.minReadMs ? ctx.Q.minReadMs(q) / 1000 : 0), ctx.Q.rushWait ? ctx.Q.rushWait() : 0) * TS;     // after hasty wrong answers the gates wait a moment longer
         const spread = nAns >= 4 ? 6.55 : nAns === 3 ? 8.6 : 10.4, sc = nAns >= 4 ? 1.06 : nAns === 3 ? 1.28 : 1.48;   // bold and readable with open snow between lanes, clear below #banner
         for (let i = 0; i < 4; i++) {
           const G = gates[i];
           if (i >= nAns) { G.grp.visible = false; continue; }
-          G.x = gx[i] = (i - (nAns - 1) / 2) * spread; G.z = rowZ; G.sc = sc; G.pulse = 0; G.green = false; G.fly = -1; G.text = String(ans[i].text);
+          G.x = gx[i] = (i - (nAns - 1) / 2) * spread; G.z = rowZ; G.sc = sc; G.pulse = 0; G.mark = 1; G.line.material.opacity = 0.8; G.green = false; G.fly = -1; G.text = String(ans[i].text);
           drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, 0); G.tex.needsUpdate = true;
           G.grp.visible = true; G.grp.scale.setScalar(0.01); G.grp.position.set(G.x, h(rowZ) - 3, rowZ);
         }
         // nothing may wait right behind the gate line or block answer gates
         for (const o of obs) if (o.on && o.z > rowZ - (o.kind === "ramp" ? 15 : 8) && o.z < rowZ + 5) o.z = rowZ - (o.kind === "ramp" ? 16 : 8) - Math.random() * 4;
         for (const f of fl) if (f.on && f.z > rowZ - 8 && f.z < rowZ + 4) f.z = rowZ - 8 - Math.random() * 4;
+        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => choose(i, true));      // picked on the board = a tap on that gate
         say(q.title, 0, q.speak || q.title);
         const st = ctx.settings || {}, names = [];
         for (let i = 0; i < nAns; i++) names.push(`${LANE_NAME[i]}: ${gates[i].text}`);
@@ -1303,33 +1316,43 @@
         if (!ctx.alive) return;
         for (let i = 0; i < gates.length; i++) {
           const G = gates[i];
-          if (G.grp.visible) { drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, G.green ? 1 : 0); G.tex.needsUpdate = true; }
+          if (G.grp.visible) { paintGate(i); }
         }
       };
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(refreshGates);
       const unsubAccess = SD.Access && SD.Access.onChange ? SD.Access.onChange(refreshGates) : null;
       const nearestLane = (x) => { let b = 0; for (let i = 1; i < nAns; i++) if (Math.abs(x - gx[i]) < Math.abs(x - gx[b])) b = i; return b; };
-      /** Go: the tapped gate, or the one the sled is steered to. A child who has not steered and stands between two
-          gates has not chosen yet: the gates wave, nothing starts. */
+      function paintGate(i) { const G = gates[i]; drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, G.green ? 1 : i === aim ? 2 : 0); G.tex.needsUpdate = true; }
+      /** The child chooses gate i, by tap, steering, switch or on the Board. go = and that is the answer: come. */
+      function choose(i, go) {
+        if (!open() || !(i >= 0 && i < nAns)) return;
+        touched = true;
+        if (i !== aim) {
+          const was = aim; aim = i; pickT = T; gates[i].pulse = 1;
+          if (was >= 0) paintGate(was);
+          paintGate(i);
+          for (let k = 0; k < nAns; k++) gates[k].line.material.opacity = k === i ? 1 : 0.35;
+          if (was < 0 && goShown && !go) showGo();
+        }
+        if (go) wantGo();
+      }
+      /** Go: only with a chosen gate. Without one the gates wave and go on waiting, wherever the sled stands. */
       function wantGo() {
         if (phase !== "run" || rs !== "ask" || goReq) return;
-        const lane = aim >= 0 ? aim : nearestLane(tx);
-        if (aim < 0 && !steered && Math.abs(tx - gx[lane]) > GATE_HW * gates[lane].sc) { for (let i = 0; i < nAns; i++) gates[i].pulse = 1; sfx("pop"); return; }
-        touched = true; goReq = true; goAt = T; aim = lane; tx = gx[lane]; gates[lane].pulse = 1;
-        hideGo();
+        if (aim < 0) { for (let i = 0; i < nAns; i++) gates[i].pulse = 1; sfx("pop"); return; }
+        goReq = true; pickT = T; hideGo();
       }
       function hideGo() { if (scanning() && SD.Access.stopScan) SD.Access.stopScan(); ctx.actions([]); }
-      /** The Go! button; for switch scanning one button for each gate instead, since one switch cannot steer. */
+      /** "Pick a gate" until one is chosen, then Go!. For switch scanning one button for each gate instead, since one switch cannot steer. */
       function showGo() {
         goShown = true;
-        if (!scanning()) { ctx.actions([{ label: "Go! ▶", kind: "green", onClick: wantGo }]); return; }
-        ctx.actions(ans.map((a, i) => ({ label: `${LANE_NAME[i]}: ${gates[i].text}`, kind: "white", onClick: () => { if (rs === "ask") { aim = i; wantGo(); } } })));
+        if (scanning()) ctx.actions(ans.map((a, i) => ({ label: `${LANE_NAME[i]}: ${gates[i].text}`, kind: "white", onClick: () => choose(i, true) })));
+        else ctx.actions([aim < 0 ? { label: "Pick a gate 👆", kind: "white", onClick: wantGo } : { label: "Go! ▶", kind: "green", onClick: wantGo }]);
       }
       function showGates() {     // here they come
         rs = "gates"; goReq = false; choiceSpeech = "";
-        if (aim < 0) tx = gx[nearestLane(tx)];
-        boostT = Math.max(boostT, 1.6); fovKick = Math.max(fovKick, 0.5); sfx("whoosh");
-        hideGo(); report("gates");
+        if (!calm()) { boostT = Math.max(boostT, 1.6); fovKick = Math.max(fovKick, 0.5); }
+        sfx("whoosh"); hideGo(); report("gates");
       }
       function setGreen(G, i) { if (G.green) return; G.green = true; drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, 1); G.tex.needsUpdate = true; G.pulse = 1; }
       let laterT = -1, laterText = "";
@@ -1361,16 +1384,15 @@
         kid.react("oops");
       }
       function judge() {
-        let lane = -1;
-        for (let i = 0; i < nAns; i++) if (Math.abs(sx - gx[i]) < GATE_HW * gates[i].sc + 0.25) lane = i;
-        const ok = lane === rightLane, ms = Math.round(((goAt || T) - askT) * 1000 / TS), rightText = gates[rightLane].text;
+        const ok = aim === rightLane, rightText = gates[rightLane].text;      // the chosen gate: the row waited until the sled was in front of it
+        const ms = Math.round((pickT - askT) * 1000 / TS) + (SD.Whiteboard ? SD.Whiteboard.spent() : 0);
         // a right answer always pays; a ride nobody has steered yet earns nothing on top (no finish bonus, no pickups)
         const noInput = !touched;
         try { ctx.Q.record(q, ok, ms, { noInput }); } catch (e) { console.error(e); }
         roundI++; rs = "after"; lastPassT = T; nextAskT = Math.max(askT + roundGap, T + 3.5 * a11yT);
         const G = gates[rightLane];
         setGreen(G, rightLane); G.pulse = 1;
-        choiceSpeech = ""; aim = -1;
+        choiceSpeech = ""; aim = -1; locked = false;
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
         if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
         if (ok) {
@@ -1494,8 +1516,12 @@
         // steering
         if (phase === "run") {
           const kd = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
-          if (kd) { tx = U.clamp(tx + kd * 12 * dt, -XMAX, XMAX); touched = steered = true; aim = -1; }
-          if (HOOK && HOOK.steer && (rs === "gates" || (rs === "ask" && T > askT + (HOOK.think != null ? HOOK.think * TS : HOLD_T - 1)))) { HOOK.go = rs === "ask"; aim = HOOK.steer === "wrong" ? (rightLane + 1) % nAns : rightLane; tx = gx[aim]; wantGo(); }
+          if (kd && !locked) { tx = U.clamp(tx + kd * 12 * dt, -XMAX, XMAX); touched = true; choose(nearestLane(tx), false); }
+          if (HOOK && HOOK.steer && open() && (rs === "gates" || T > askT + (HOOK.think != null ? HOOK.think * TS : HOLD_T - 1))) {
+            HOOK.go = rs === "ask"; const i = HOOK.steer === "wrong" ? (rightLane + 1) % nAns : rightLane;
+            if (i !== aim || (rs === "ask" && !goReq)) choose(i, true);
+          }
+          if (aim >= 0 && (goReq || rs === "gates") && (locked || (!kd && !(drag && drag.moved >= 10)))) tx = gx[aim];     // the way into the chosen gate
         }
         const want = U.clamp((tx - sx) * 7, -12, 12);
         vx += (want - vx) * Math.min(1, dt * 10);
@@ -1526,9 +1552,9 @@
         // hill texture scroll
         hillOff = (hillOff + dz / (COS * TILE)) % 1; hillTex.offset.y = hillOff; trackOff = (trackOff + dz / (COS * TRK_W)) % 1; trackTex.offset.y = trackOff; E.snowScroll.value.y -= dz;
 
-        // while the question is up, the gates and everything beyond them wait on the crest; so they do for a moment when a
-        // gate is tapped that the sled could not reach in time (the tapped gate is the answer, not one on the way there)
-        const lined = Math.abs(tx - sx) < 1.5, hold = rs === "ask" || (rs === "gates" && aim >= 0 && !lined && rowZ < SZ - 1);
+        // while the question is up, the gates and everything beyond them wait on the crest; and just ahead they wait again
+        // until the sled is in front of the chosen gate, so that no other gate is ridden through on the way there
+        const hold = rs === "ask" || (rs === "gates" && rowZ >= SZ - 12 && rowZ < SZ - 1 && Math.abs(gx[aim] - sx) >= 1.5);
         // spawning by distance
         while (dist >= nextEvt) { nextEvt += U.rand(9, 13); if (!quiet()) spawnEvent(SPAWN_Z); }
         if (rs === "ask" && phase === "run" && dist >= waitD) { waitD = dist + U.rand(18, 23); spawnWait(); }
@@ -1598,13 +1624,14 @@
           if (rs === "idle" && roundI < ROUNDS && T >= nextAskT) ask();
           else if (rs === "ask") {
             if (!goReq && !HOOK && T >= readT && (!goShown || (scanning() && !SD.Access.isScanning()))) { showGo(); if (scanning() && SD.Access.startScan) SD.Access.startScan(document.querySelectorAll("#actions button")); }
-            if (goReq && T >= readT && lined) showGates();
+            if (goReq && T >= readT) showGates();
           }
           else if (rs === "idle" && roundI >= ROUNDS && !finish.on && T >= lastPassT + 1.5) { finish.on = true; finish.z = GATE_Z; finish.grp.visible = true; say("Last stretch! Ride to the finish!", 2200); report("finishline"); }
         }
         if (rs === "ask" || rs === "gates" || rs === "after") {
           if (rs !== "ask") {
             const prev = rowZ; if (!hold) rowZ += dz;
+            if (rs === "gates" && !locked && rowZ > SZ - 10) { locked = true; if (SD.Whiteboard) SD.Whiteboard.setPick(q, null, null, { back: "Back to the sled", note: "You chose your gate. Here it comes!" }); }
             if (rs === "gates" && rowZ >= SZ - 0.4 && prev < SZ - 0.4) judge();
           }
           let alive = false;
@@ -1612,6 +1639,7 @@
           for (let i = 0; i < nAns; i++) {
             const G = gates[i]; if (!G.grp.visible) continue;
             if (G.pulse > 0) G.pulse = Math.max(0, G.pulse - dt / TS * 2.2);
+            G.mark += ((i === aim ? 1.16 : 1) - G.mark) * Math.min(1, dt / TS * 10);
             const bounce = 1 + Math.sin(G.pulse * Math.PI) * 0.22;
             // going through the right gate: it lights up green with a tick just before the pass
             if (rs === "gates" && i === rightLane && !G.green && rowZ >= SZ - 10 && Math.abs(sx - gx[i]) < GATE_HW * G.sc + 0.25) { setGreen(G, i); report("green"); }
@@ -1629,7 +1657,7 @@
             // after the pass the gates pop away (before they reach the camera)
             const gone = rs === "ask" ? 0 : U.clamp((rowZ - SZ - 0.6) / 2.4, 0, 1);
             G.grp.position.set(G.x, h(rowZ) - (1 - g0) * (1 - g0) * 3, rowZ);
-            G.grp.scale.setScalar(Math.max(0.001, G.sc * grow * bounce * (1 - gone * gone)));
+            G.grp.scale.setScalar(Math.max(0.001, G.sc * G.mark * grow * bounce * (1 - gone * gone)));
             if (gone >= 1) G.grp.visible = false; else alive = true;
           }
           if (rs === "after" && !alive) rs = "idle";
@@ -1731,7 +1759,7 @@
           tiltT = 0.2;
           if (rs === "ask" && phase === "run") {
             const b = document.getElementById("banner"), bot = b && b.classList.contains("show") ? b.getBoundingClientRect().bottom : 0, H = window.innerHeight;
-            const top = E.toScreen(tiltV.set(gates[0].x, h(rowZ) + (SIGN_Y + 1.3) * gates[0].sc, rowZ)).y;
+            const top = E.toScreen(tiltV.set(gates[0].x, h(rowZ) + (SIGN_Y + 1.3) * gates[0].sc * 1.16, rowZ)).y;
             tiltTo = U.clamp(tiltTo + (bot + 6 - top) / H * 18, 0, 9);
           } else if (rs !== "gates") tiltTo = 0;
         }
