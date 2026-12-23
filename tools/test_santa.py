@@ -415,11 +415,13 @@ def smooth(t, again=True):
     b.ev("window.SD_TOWN_TEST={noIntro:true};document.querySelector('#playerGrid button').click();0")
     if not b.wait_for("SD.App.mode==='hub'&&SD.Town.test.santaState()&&!document.getElementById('fade').classList.contains('on')", 60): sys.exit("FAIL: no town")
     time.sleep(3); b.cdp("Emulation.setCPUThrottlingRate", {"rate": 4}); time.sleep(1)
-    r = b.ev("""new Promise(done=>{const S=()=>SD.Town.test.santaState(),f=[],quiet=[],t0=performance.now();let last=t0,due=false,after=0,begun=0;const wait=setInterval(()=>window.dispatchEvent(new Event('pointermove')),2000);
+    b.ev("""window.__smooth=null;new Promise(done=>{const S=()=>SD.Town.test.santaState(),f=[],quiet=[],t0=performance.now();let last=t0,due=false,after=0,begun=0;const wait=setInterval(()=>window.dispatchEvent(new Event('pointermove')),2000);
       const steps=[];SD.Town.test.onPlanStep=ms=>steps.push(ms);
       const tick=()=>{const w=performance.now(),d=w-last;last=w;if(!due){quiet.push(d);if(w-t0>4000){due=true;const x=SD.E.worldClock.santa;x.last=-1e6;x.due=x.t+.01}}else if(!S().fly)f.push(d);else{begun=Math.max(begun,d);if(++after>40)return end()}
-       if(w-t0>40000)return end();requestAnimationFrame(tick)};
-      const end=()=>{clearInterval(wait);const m=a=>a.slice().sort((x,y)=>x-y);done({came:!!S().fly,frames:f.length,begun,max:Math.max(...f),usual:Math.max(...quiet),calm:m(quiet)[quiet.length>>1],median:m(f)[f.length>>1],step:m(steps)[Math.floor(steps.length*.95)],steps:steps.length})};requestAnimationFrame(tick)})""")
+       if(w-t0>150000)return end();requestAnimationFrame(tick)};
+      const end=()=>{clearInterval(wait);const m=a=>a.slice().sort((x,y)=>x-y);done({came:!!S().fly,frames:f.length,begun,max:Math.max(...f),usual:Math.max(...quiet),calm:m(quiet)[quiet.length>>1],median:m(f)[f.length>>1],step:m(steps)[Math.floor(steps.length*.95)],steps:steps.length})};requestAnimationFrame(tick)}).then(v=>{window.__smooth=v});0""")
+    b.wait_for("window.__smooth", 170); r = b.ev("window.__smooth")   # drawing by software, 5 frames a second, takes a minute
+    if not r: sys.exit("FAIL: the picture stood still for 170 s")
     drawn = r["calm"] < 60   # without a graphics card every frame takes that long anyway: then only the planning itself is judged
     slack = max(1, r["calm"] / 18)   # other programs on the computer slow every frame; the limits are for a quiet one (about 17 ms a frame)
     good = r["step"] <= 12 * slack and (not drawn or (r["max"] <= max(85 * slack, r["usual"] * 1.5) and r["begun"] <= 110 * slack))
