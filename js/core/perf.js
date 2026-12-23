@@ -6,7 +6,7 @@
    The lap plays with a made-up player. From before save.js runs, everything the page stores goes to memory, and no call goes
    to our server, so the saved players are never read, shown or changed. The report holds no names, accounts or answers.
    For tools/perf_lap.py, after ?perf=lap: &quick=1 (short), &level=low|high (graphics setting), &hold=1 (no automatic
-   change of the graphics level, so that the counts can be compared from run to run). */
+   change of the graphics level, so that the counts can be compared from run to run), &yard=full (a house with every place decorated). */
 (function (SD) {
   "use strict";
   if (SD.Perf) return;
@@ -124,7 +124,9 @@
     window.fetch = function (u) { return /\/api\//.test(String((u && u.url) || u)) ? Promise.reject(new TypeError("no server during the speed lap")) : get.apply(window, arguments); };
     try {
       const look = { type: "girl", skin: 3, hair: 1, hairStyle: "buns", jacket: 5, pants: 0, boots: 2 };
-      localStorage.setItem("snowDay.v1", JSON.stringify({ players: [{ id: "speed-lap", name: "Speed lap", grade: 3, subject: "both", coins: 40, look }],
+      const porch = ask("yard") === "full" ? { door: "candy", wreath: "lights", lights: "rainbow", icicles: "rainbow", lantern: "berry", mat: "star", mailbox: "rocket",
+        spots: { porchLeft: "gift_stack", porchRight: "gold_snowglobe", lawnLeft: "inf_cat", lawnCenter: "inf_snowman", lawnRight: "inf_bear" } } : undefined;
+      localStorage.setItem("snowDay.v1", JSON.stringify({ players: [{ id: "speed-lap", name: "Speed lap", grade: 3, subject: "both", coins: 40, look, porch }],
         settings: { v: 3, roamLimit: 0, unlockAllGames: true, quality: /^(low|high|ultra)$/.test(LEVEL) ? LEVEL : "auto" } }));
       localStorage.setItem("snowDay.account.v1", JSON.stringify({ none: Date.now() }));   // account.js: do not ask the server
     } catch (err) { /* a browser that stores nothing: the lap makes its player below */ }
