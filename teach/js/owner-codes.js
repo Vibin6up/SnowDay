@@ -31,11 +31,11 @@ export function Codes() {
       ${ask.uses > 0 && html`<p>${ask.uses === 1 ? "The person who used it stays" : `The ${ask.uses} people who used it stay`} approved. To change that, open “Who used it” and pick the person.</p>`}</${Confirm}>`}`;
 }
 
-const WHY = { wrong: "no such code", unknown: "no such code", used: "already used up", used_up: "already used up", expired: "too old", revoked: "stopped", used_before: "used it before", wrong_person: "tied to somebody else", wrong_kind: "for the other kind of adult", not_waiting: "the account was not waiting" };
+const WHY = { unknown: "There is no such code.", used_up: "The code was used up.", expired: "The code was too old.", revoked: "You stopped this code.", wrong_kind: "The code is for the other kind of adult.", wrong_person: "The code is tied to somebody else.", used_before: "This person used the code before.", not_waiting: "The account was not waiting. Maybe it was denied." };
 /** The newest tries that did not work. Left out while the server cannot tell. */
 function Refused({ onPerson }) {
   const { data } = useLoad(() => refusedCodes());
-  return data && html`<h3 class="gap">Newest tries that did not work</h3>${data.length ? html`<ul class="refused">${data.map((r, i) => html`<li key=${i}>${r.id ? html`<button type="button" class="link any" onClick=${() => onPerson(r.id)}>${r.name}</button>` : html`<span>Somebody</span>`}<span>${WHY[r.why] || "did not work"}</span><span class="small">${day(r.at)}, ${ago(r.at)}</span></li>`)}</ul>` : html`<p class="soft">None.</p>`}`;
+  return data && html`<h3 class="gap">Newest tries that did not work</h3>${data.length ? html`<ul class="refused">${data.map((r, i) => html`<li key=${i}>${r.id ? html`<button type="button" class="link any" onClick=${() => onPerson(r.id)}>${r.name}</button>` : html`<span>Somebody</span>`}<span>${WHY[r.why] || "The code did not work."}${r.ends ? ` Ends in ${r.ends}.` : ""}</span><span class="small">${day(r.at)}, ${ago(r.at)}</span></li>`)}</ul>` : html`<p class="soft">None.</p>`}`;
 }
 
 function Row({ c, onStop, onPerson }) {

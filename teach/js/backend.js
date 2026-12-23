@@ -11,7 +11,6 @@ export class ApiError extends Error {
     this.code = error.code;
     this.fields = error.fields || null;
     this.retryAfter = error.retry_after || null;
-    this.said = error;                           // the whole reply, for the few refusals that carry more
   }
 }
 
@@ -91,7 +90,7 @@ export function createApi(backend, hooks) {
     child: (cid, sid) => call("GET", at(cid, sid) + "/settings"),
     changeChild: (cid, sid, body) => call("PATCH", at(cid, sid) + "/settings", body),
     clearChild: (cid, sid) => call("DELETE", at(cid, sid) + "/settings", {}),
-    /** More named calls, kept in a file of their own (the owner's: owner-api.js). */
+    /** Named calls from other files (owner-api.js). */
     more: (make) => make(call)
   };
 }

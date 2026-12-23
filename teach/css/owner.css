@@ -32,7 +32,7 @@
 .owner .two>.card+.card{ margin-top:0; } .owner .two+.card,.owner .card+.hint{ margin-top:var(--s4); } .owner dialog{ text-align:left; font-size:16px; line-height:1.5; }
 .fence-in{ display:flex; align-items:center; gap:var(--s4); } .fence-in .i{ color:var(--sky); } .fence-in .grow{ min-width:0; }
 .more summary{ min-height:44px; padding-top:10px; color:var(--sky); font-weight:700; cursor:pointer; } .error.box p+p{ margin-top:var(--s2); }
-.site .value{ font-family:var(--display); font-weight:600; white-space:nowrap; } .site .value.good{ color:var(--go); } .site .set-do{ gap:var(--s3); } .script code{ padding:1px 6px; border-radius:6px; background:var(--paper-2); color:var(--ink); font-size:13px; overflow-wrap:anywhere; }
+.site .value{ font-family:var(--display); font-weight:600; white-space:nowrap; } .site .value.good{ color:var(--go); } .site .set-do{ gap:var(--s3); }
 
 @media (max-width:1179px){
   .private-page{ padding-left:0; background:none; } .owner .strip{ top:112px; }

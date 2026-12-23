@@ -12,7 +12,7 @@ export function after(reply, onRole) {
 }
 
 /** Google's button. On a developer's own computer, where no Google is set up, the seeded test accounts instead.
-    The owner's page starts with another test account, and has no "Keep me signed in": the server never keeps the owner. */
+    The owner cannot stay signed in. */
 export function SignInBox({ onRole, tester = "seed-teacher-1", mayStay = true }) {
   const [stay, setStay] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false), [draw, setDraw] = useState(0);
   const [test, setTest] = useState(tester), place = useRef(), keep = useRef(false);
