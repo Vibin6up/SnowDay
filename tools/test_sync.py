@@ -259,7 +259,27 @@ def room():
         p.go(); p.sign_in("kid"); ok(json.loads(p.ev(hist)) == json.loads(one), "signed in again: the history, the waiting refresher and the sound practice are back", (p.ev(hist), one))
     with Page() as q: q.go(); q.sign_in("kid"); ok(json.loads(q.ev(hist)) == json.loads(one), "and on another computer", (q.ev(hist), one))
 
-PARTS = {"play": play, "class": room, "offline": offline, "crash": crash, "devices": devices, "swap": swap, "nodb": alone}
+def lesson():
+    print("\n== lessons in line: Not now, sign-out, the question at the start, the next child ==")
+    child("less", "Wren L."); child("lnext", "Moss K.")
+    miss = "for(const k of ['m3_mult','m3_area'])for(let i=0;i<3;i++)SD.Q.record({skill:k,subject:'math',grade:3},false,6000);SD.save.player.haste=undefined;SD.save.persist();0"
+    line = "(p=>JSON.stringify([SD.Remediation.skillOf(p.pendingRemediation),Object.entries(p.skillStreaks).filter(x=>x[1]&32).map(x=>x[0])]))(SD.save.players[0])"
+    open_, gone = "!document.getElementById('remediationModal').hidden", "document.getElementById('remediationModal').hidden"
+    out = "window.SD&&SD.App&&SD.App.mode==='title'&&SD.Account&&SD.Account.state==='out'"
+    town = lambda: p.ev("SD.App.enterHub(SD.save.player);0")
+    def later(what): p.need(open_, 30, "the lesson " + what); p.ev("document.getElementById('remedLater').click();0"); p.need(gone, 5, "the end of the lesson")
+    with Page() as p:
+        p.go(); p.sign_in("less"); p.play(); p.ev(miss); want = ["m3_mult", [p.ev("SD.Q.code('m3_area','*')")]]; ok(json.loads(p.ev(line)) == want, "one lesson waits, one stands in line", p.ev(line))
+        town(); later("after the game"); town(); time.sleep(2); ok(p.ev(gone) and json.loads(p.ev(line)) == want, "“Not now”: not asked again, and both still wait", p.ev(line)); p.sync()
+        ok(not re.search(r"[me][0-5]_[a-z]|\"(level|grade)\"", "".join(R.bodies)), "no skill, level or grade in what was sent")
+        ok(not re.search(r"[me][0-5]_[a-z]|\"level\"|\"standard\"", p.ev("localStorage.getItem('snowDay.acct.'+SD.save.account)")) and p.ev("Object.keys(SD.save.player.pendingRemediation).join()") == "code", "and none in the save; the lesson that waits is a code only")
+        p.ev("SD.save.flush();0"); p.crash(); p.go(); time.sleep(1); ok("Are you Wren" in p.ev("document.getElementById('title').innerText") and p.ev("!document.getElementById('remediationModal')||" + gone), "a new start asks whose turn it is, before any lesson")
+        p.ev("[...document.querySelectorAll('#title button')].find(b=>/^No, I/.test(b.innerText)).click();0"); time.sleep(1); p.need(out, 40, "the title"); time.sleep(1)
+        p.sign_in("lnext"); p.play(); time.sleep(2); ok(p.ev("!SD.Remediation.hasPending()&&(!document.getElementById('remediationModal')||" + gone + ")"), "the next child gets no lesson of the last one")
+        p.ev("void SD.Account.signOut();0"); time.sleep(1); p.need(out, 40, "the title"); time.sleep(1)
+        p.sign_in("less"); ok(json.loads(p.ev(line)) == want, "signed in again: both lessons wait as before", p.ev(line)); p.play(); later("at the new sitting"); p.sync()
+
+PARTS = {"play": play, "class": room, "offline": offline, "crash": crash, "devices": devices, "swap": swap, "nodb": alone, "lesson": lesson}
 def main():
     want = sys.argv[1:] or list(PARTS)
     if any(w not in PARTS for w in want): sys.exit(__doc__)

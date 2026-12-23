@@ -22,7 +22,7 @@ final class Sections
     public const LIMITS = ['look' => 2048, 'equip' => 4096, 'porch' => 8192, 'prefs' => 2048, 'progress' => 16384];
     /** The most each number of a practice spot can be: right, wrong, still needed, due at which answer. */
     private const PRACTICE = [9999, 9999, 9, 1000000000];
-    /** And of a skill in "history": right, answers, right and answers of the last two weeks, misses in a row. */
+    /** And of a skill in "history": right, answers, right and answers of the last two weeks, the last four tries (a number of js/core/remediation.js; 63 at most today). */
     private const HISTORY = [99999, 99999, 99999, 99999, 99999];
     /** The most names one request may carry: the five there are, and room for a newer game's. More is refused whole, before anything is stored. */
     public const MAX_NAMES = 8;

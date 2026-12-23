@@ -2817,7 +2817,7 @@
 
     const listEl = el("div", "ta-list");
     if (!alerts.length) {
-      listEl.appendChild(el("p", "ta-empty", "No refresher alerts yet. When a student misses 5 problems of the same skill in a row, a calm refresher lesson triggers and logs an alert here."));
+      listEl.appendChild(el("p", "ta-empty", "No refresher alerts yet. When a student misses 3 of their last 4 problems of the same skill, a calm refresher lesson triggers and logs an alert here."));
     } else {
       alerts.forEach((a) => {
         const studentName = a.studentName || a.playerName || "Student";

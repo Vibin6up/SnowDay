@@ -120,7 +120,7 @@
   function coded(p) {
     const ids = (o) => { Object.keys(obj(o)).forEach((k) => { if (!/^[a-z]+\d_/i.test(k)) return; const c = token(k, "*"), a = o[k], b = o[c]; o[c] = !b ? a : Array.isArray(a) ? a.map((x, i) => (+x || 0) + (+b[i] || 0)) : Math.max(a, b); delete o[k]; }); };
     const st = obj(p.stats), r = p.pendingRemediation; ids(st.skills); ids(p.skillStreaks); Object.values(obj(st.daily)).forEach((d) => ids(obj(d).skills));
-    if (r && r.skillId) p.pendingRemediation = { code: token(r.skillId, r.grade) };
+    if (r && r.skillId) { const sk = SD.Q.byId[r.skillId], g = r.grade || p.grade || 3; p.pendingRemediation = sk ? { code: token(r.skillId, sk.grades.reduce((a, b) => (Math.abs(b - g) < Math.abs(a - g) ? b : a))) } : null; }
   }
   function norm(p) { if (String(p.id).startsWith(TAG)) coded(p); return String(p.id).startsWith(TAG) ? { box: list(p.box).filter(isEvent), cloud: fresh(p.cloud) } : null; }
   const both = (b, m, t) => list(t).filter((x) => list(m).includes(x) || !list(b).includes(x)).concat(list(m).filter((x) => !list(b).includes(x) && !list(t).includes(x)));
@@ -246,6 +246,16 @@
     return true;
   };
 
+  /** The last four tries on a skill (a number of js/core/remediation.js) from two devices. mine: here, with own tries that the server
+      has not; his: the server's; was: what both had last. Whoever alone changed it is right. Did both: his tries, then ours after them.
+      A lesson in line goes by whoever changed that: done on one device, it is not shown again on the other. */
+  function joined(mine, own, his, was) {
+    if (his === was) return mine;
+    if (mine === was && !own) return his;
+    const { LAST, NEW, WAITS, history } = SD.Remediation, k = Math.min(LAST, own), a = history(mine), b = history(his);
+    return NEW | ((b ^ history(was)) & WAITS ? b & WAITS : a & WAITS) | (((b << k) | (a & ((1 << k) - 1))) & (NEW - 1));
+  }
+
   /* ---------- What the child chose: five small documents ---------- */
   const PREFS = ["sound", "music", "musicVolume", "sfxVolume", "speechRate"], OWN_ACCESS = ["largePrint", "highContrast", "captions"];   // D82, and INTERFACE "Settings"
   const pick = (o, keys) => { const r = {}; keys.forEach((k) => { if (obj(o)[k] !== undefined) r[k] = o[k]; }); return r; };
@@ -275,7 +285,7 @@
       }
     },
     /* Counted or collected on every device: put together, not replaced. How the child does in each skill travels as codes and
-       counts only (D73): history.at {code of the skill: [right, answers, right and answers of the last two weeks, misses in a row]}. */
+       counts only (D73): history.at {code of the skill: [right, answers, right and answers of the last two weeks, the last four tries]}. The last is a number of js/core/remediation.js. */
     progress: {
       get(p) {
         const at = {}, from = S.dayKey(Date.now() - 13 * DAY), pend = p.pendingRemediation, two = {};
@@ -306,14 +316,16 @@
         if (!v.history) return;
         Object.entries(obj(h.at)).forEach(([id, a]) => {      // id: the code of a skill, here and there
           if (!Array.isArray(a) || !(a[1] > 0)) return;
-          const b = base.at[id], r = Math.max(0, a[0] - (b ? b[0] : 0)), n = Math.max(0, a[1] - (b ? b[1] : 0)), s = p.stats.skills[id] || (p.stats.skills[id] = [0, 0]);
+          const b = base.at[id], r = Math.max(0, a[0] - (b ? b[0] : 0)), n = Math.max(0, a[1] - (b ? b[1] : 0)), s = p.stats.skills[id] || (p.stats.skills[id] = [0, 0]), own = Math.max(0, s[1] - (b ? b[1] : 0));      // own: answers of this device the server has not
           s[0] += r; s[1] += n;
           const near = b ? [r, n] : [a[2], a[3]];       // a new device takes the last two weeks as if they were today
           if (near[1] > 0) { const k = S.dayKey(), d = p.stats.daily[k] || (p.stats.daily[k] = { skills: {}, games: 0, coins: 0 }), x = d.skills[id] || (d.skills[id] = [0, 0, 0]); x[0] += near[0]; x[1] += near[1]; }
-          if (n > 0 || (s[0] === a[0] && s[1] === a[1])) { p.skillStreaks = obj(p.skillStreaks); if (a[4] || p.skillStreaks[id]) p.skillStreaks[id] = a[4]; }
+          const mine = obj(p.skillStreaks)[id] || 0, tries = joined(mine, own, a[4] || 0, (b && b[2]) || 0); if (tries !== mine) { p.skillStreaks = obj(p.skillStreaks); p.skillStreaks[id] = tries; }
         });
         if ((h.next || "") !== (base.next || "")) {     // a refresher lesson that waits, or was done on another device
-          p.pendingRemediation = h.next ? { code: h.next } : null;
+          const R = SD.Remediation, mine = p.pendingRemediation, ours = mine && mine.code !== base.next;      // ours: put here since, so it is not the one that was done
+          if (h.next || !ours) p.pendingRemediation = h.next ? { code: h.next } : null;
+          if (h.next && ours) R.queue(p, mine);      // each device had one: the other's first, then this one's
         }
       }
     }

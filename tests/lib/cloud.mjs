@@ -9,7 +9,7 @@ import crypto from "node:crypto";
 import { ROOT, seededRandom } from "./game.mjs";
 
 const script = (f) => new vm.Script(fs.readFileSync(path.join(ROOT, f), "utf8"), { filename: f });
-const base = ["js/core/util.js", "js/core/save.js"].map(script), later = { "js/core/net.js": script("js/core/net.js"), "js/core/sync.js": script("js/core/sync.js") };
+const base = ["js/core/util.js", "js/core/save.js", "js/core/remediation.js"].map(script), later = { "js/core/net.js": script("js/core/net.js"), "js/core/sync.js": script("js/core/sync.js") };
 const copy = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
 /** The key the server gives an account at each sign-in. */
@@ -142,7 +142,7 @@ export function cloudWorld({ seed = 1 } = {}) {
 const LIST = [["m3_mult", "math", [3]], ["m3_area", "math", [3]], ["m4_mult", "math", [4]], ["e3_vocab", "ela", [3, 4]]].map(([id, subject, grades]) => ({ id, subject, grades }));
 export const code = (id, l) => { let h = 0x811c9dc5; for (const c of id + ":" + l) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193); return (h >>> 0).toString(16).padStart(8, "0"); };
 /** What sync.js needs of questions.js. */
-const fakeQ = (ctx) => ({ code, realSkills: () => LIST, PIC_SKILLS: ["m0_count", "e0_first"], record() {}, setLevels(o) { const p = ctx.SD.save.player; p.qs = Object.fromEntries(Object.entries(o).map(([s, l]) => [s, code(s, l)])); ctx.SD.save.persist(); } });
+const fakeQ = (ctx) => ({ code, realSkills: () => LIST, byId: Object.fromEntries(LIST.map((s) => [s.id, s])), level: () => 3, PIC_SKILLS: ["m0_count", "e0_first"], record() {}, setLevels(o) { const p = ctx.SD.save.player; p.qs = Object.fromEntries(Object.entries(o).map(([s, l]) => [s, code(s, l)])); ctx.SD.save.persist(); } });
 /** As much of IndexedDB as sync.js uses. All of a transaction is kept, or nothing of it. */
 function fakeDb(D, step, dead) {
   return {

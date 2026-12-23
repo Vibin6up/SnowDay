@@ -260,7 +260,7 @@ foreach (['a sentence', ['at' => 'x'], ['n' => 3, 'at' => ['4' => 'text', '9' =>
 }
 // How the child does in each skill: codes and numbers, only for skills there are, never bigger than its limits.
 $codeOf = fn (string $id): string => hash('fnv1a32', "$id:*");
-$history = ['at' => [$codeOf('m3_mult') => [31, 40, 8, 10, 2], $codeOf('e0_first') => [1, 1, 1, 1, 0]], 'next' => skill_token('m3_area', 3)];
+$history = ['at' => [$codeOf('m3_mult') => [31, 40, 8, 10, 63], $codeOf('m4_mult') => [3, 9, 1, 4, 2], $codeOf('e0_first') => [1, 1, 1, 1, 0]], 'next' => skill_token('m3_area', 3)];
 $rev = (int) $s->row('SELECT progress_rev FROM player_profiles WHERE user_id = ?', [$id('olga')])['progress_rev'];
 same(['progress' => ['r' => 'ok', 'rev' => $rev + 1]], $sec2(['progress' => ['rev' => $rev, 'value' => ['history' => $history]]]), 'the history of the skills is saved, nothing cleaned');
 same($sorted($history), $sorted($kept()['history']), 'as it was');

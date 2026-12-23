@@ -221,6 +221,41 @@ test("skill history, the waiting refresher and the sound practice survive a sign
   for (const X of [T, U]) { assert.deepEqual(plain(X.me().stats.skills[M3]), [5, 10], "the sum of both"); assert.ok(!X.me().pendingRemediation); }
 });
 
+/** Answers on one skill, as SD.Q.record tells them: "x" missed, "o" right. */
+const say = (T, id, row) => [...row].forEach((c) => { T.S.recordAnswer(id, c === "o", 0); T.SD.Remediation.recordAnswer(id, c === "o", { grade: 3 }); });
+const tries = (T, id = "m3_mult") => T.me().skillStreaks[code(id, "*")] || 0;
+const lesson = (T) => T.SD.Remediation.skillOf(T.me().pendingRemediation);
+/** What closing the lesson does; then the next in line is up. */
+const done = (T) => { const id = T.SD.Remediation.hasPending(T.me()) && lesson(T), p = T.me(); p.skillStreaks[code(id, "*")] = 16; delete p.pendingRemediation; T.S.persist(); T.SD.Remediation.hasPending(p); T.S.persist(); return id; };
+test("the lessons in line are codes only, and wait through a sign-out, a sign-in on a card and on another computer; nobody else gets them", async () => {
+  const { W, D, T } = await start(); say(T, "m3_mult", "oxxx"); say(T, "m3_area", "xxx"); say(T, "m4_mult", "xx"); say(T, "m3_area", "x");
+  const was = plain([T.me().skillStreaks, T.me().pendingRemediation]);
+  assert.deepEqual(was, [{ [M3]: 16, [code("m3_area", "*")]: 49, [code("m4_mult", "*")]: 19 }, { code: code("m3_mult", 3) }]);
+  T.S.flush(); assert.doesNotMatch([...D.store.values()].join(), /m\d_|e\d_/); await settled(W, [T], D);
+  assert.doesNotMatch(JSON.stringify(W.server.requests.map((b) => b.sections)), /m\d_|e\d_|"K"|grade|level/);
+  // the last miss is made without a network and goes out with the next sign-in; the next child has none of it
+  D.online = false; say(T, "m4_mult", "x"); assert.ok(await T.signOut()); D.online = true; W.server.session = "kid2"; await T.signIn("kid2"); assert.ok(!T.SD.Remediation.hasPending(T.me())); assert.deepEqual(plain(T.me().skillStreaks), {}); await T.signOut();
+  // a save somebody left here for the child is not believed (sign-in on a card), what waited under the seal is
+  D.store.set("snowDay.acct.kid1", JSON.stringify({ v: 5, players: [{ id: "acct-kid1", name: "P", grade: 3, coins: 0, created: 1, box: [], cloud: {}, skillStreaks: { [M3]: 63 }, pendingRemediation: { code: code("m3_perimeter", 3) } }], settings: { v: 3 } }));
+  W.server.session = "kid1"; await T.signIn("kid1", { here: false }); await settled(W, [T], D); const all = { ...was[0], [code("m4_mult", "*")]: 48 };
+  assert.deepEqual(plain([T.me().skillStreaks, T.me().pendingRemediation]), [all, was[1]]);
+  const E = W.device(), U = await E.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); U.SD.App.mode = "hub"; assert.deepEqual(plain([U.me().skillStreaks, U.me().pendingRemediation]), [all, was[1]]);
+  const line = []; while (U.SD.Remediation.hasPending(U.me()) && line.length < 9) line.push(done(U)); assert.deepEqual(line.sort(), ["m3_area", "m3_mult", "m4_mult"]);
+  await settled(W, [U, T], [E, D], 900000); assert.ok(!T.SD.Remediation.hasPending(T.me()), "seen there: not shown here again"); assert.ok(Object.values(T.me().skillStreaks).every((n) => n === 16));
+});
+
+test("two computers at once: the last four tries are his and then ours, a lesson done on one is done, and of two new ones none is lost", async () => {
+  const { W, D, T } = await start(); say(T, "m3_mult", "xo"); T.me().skillStreaks[code("m3_area", "*")] = 2; T.S.recordAnswer("m3_area", false, 0); T.S.persist(); await settled(W, [T], D);
+  const E = W.device(), U = await E.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); U.SD.App.mode = "hub"; assert.equal(tries(U), 18); assert.equal(tries(U, "m3_area"), 2, "a number of an older game travels as it is");
+  const both = async () => { D.online = true; T.fire("online"); await settled(W, [T, U], [D, E], 900000); };
+  D.online = false; say(T, "m3_mult", "x"); say(U, "m3_mult", "xo"); await settled(W, [U], [E], 60000); await both();
+  for (const X of [T, U]) assert.equal(tries(X), 16 + 5, "xoxo and then x: the last four are oxox");
+  D.online = false; say(T, "m3_area", "x"); assert.equal(lesson(T), "m3_area", "two misses of the older game and one more"); say(U, "m4_mult", "xxx"); await settled(W, [U], [E], 60000); await both();
+  for (const X of [T, U]) { assert.equal(lesson(X), "m4_mult"); assert.ok(tries(X, "m3_area") & 32, "in line"); }
+  D.online = false; say(T, "m4_mult", "o"); assert.equal(done(U), "m4_mult"); await settled(W, [U], [E], 60000); await both();
+  for (const X of [T, U]) { assert.equal(lesson(X), "m3_area"); assert.ok(!(tries(X, "m4_mult") & 32)); assert.ok(!(tries(X, "m3_area") & 32), "up, and not in line a second time"); }
+});
+
 test("skill counts are never added twice: answers lost, tabs killed at any moment, signed out without a network", async () => {
   for (let k = 0; k < 60; k++) {
     const { W, D, T } = await start({ seed: k + 1 }); T.S.recordAnswer("m3_mult", true, 0); await W.run(GO); T.S.recordAnswer("m3_mult", true, 0); T.S.flush();
