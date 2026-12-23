@@ -8,14 +8,16 @@ const Home = lazy(() => import("./classes.js").then((m) => m.Home));
 const NewClass = lazy(() => withLooks(import("./start.js")).then((m) => m.NewClass));
 const CodeReady = lazy(() => withLooks(import("./start.js")).then((m) => m.CodeReady));
 const ShowBig = lazy(() => withLooks(import("./big.js")).then((m) => m.ShowBig));
+const Tour = lazy(() => import("../tour/home.js").then((m) => m.Tour));
 const ClassPage = lazy(() => import("./classpage.js").then((m) => m.ClassPage));
 
+const where = () => (location.hash === "#/tour" ? { page: "tour" } : route());
 export function Shell() {
-  const s = useS(), [at, setAt] = useState(route()), [lost, setLost] = useState(null);
+  const s = useS(), [at, setAt] = useState(where()), [lost, setLost] = useState(null);
   const load = () => { setLost(null); return loadClasses().catch((e) => { if (S.me) setLost(e); }); };
   useEffect(() => {
     load();
-    const turn = () => { const to = route(); set({ child: null, big: null }); setAt(to); scrollTo(0, 0); setTimeout(() => { const m = document.getElementById("main"); if (m && !document.querySelector("dialog[open]")) m.focus({ preventScroll: true }); }); };
+    const turn = () => { const to = where(); set({ child: null, big: null }); setAt(to); scrollTo(0, 0); setTimeout(() => { const m = document.getElementById("main"); if (m && !document.querySelector("dialog[open]")) m.focus({ preventScroll: true }); }); };
     addEventListener("hashchange", turn);
     return () => removeEventListener("hashchange", turn);
   }, []);
@@ -24,21 +26,21 @@ export function Shell() {
   return html`<div class="shell"><a class="skip" href="#main" onClick=${(e) => { e.preventDefault(); document.getElementById("main").focus(); }}>Skip to the page</a>
     <nav class="rail" aria-label="Classes"><a class="brand" href="#/"><${Icon} n="flake" s="26" /><span>Snow Day <small>for teachers</small></span></a>
       <a class="rail-link" href="#/" aria-current=${here(at.page === "home")}><${Icon} n="home" />My classes</a>
-      <div class="rail-list">${mine.map((c) => html`<a key=${c.id} class="rail-link sub" href=${"#/c/" + c.id} aria-current=${here(at.cid === c.id)}><span class="clip">${c.name}</span>${c.waiting > 0 && html`<b class="count" title="Waiting to join">${c.waiting}</b>`}</a>`)}</div>
+      <div class="rail-list" data-tour="class-list">${mine.map((c) => html`<a key=${c.id} class="rail-link sub" href=${"#/c/" + c.id} aria-current=${here(at.cid === c.id)}><span class="clip">${c.name}</span>${c.waiting > 0 && html`<b class="count" title="Waiting to join">${c.waiting}</b>`}</a>`)}</div>
       ${s.classes && s.classes.may_create && html`<a class="rail-link" href="#/new" aria-current=${here(at.page === "new")}><${Icon} n="plus" />New class</a>`}
-      <span class="grow"></span>${owner && html`<a class="rail-link" href="owner/index.html"><${Icon} n="key" />Owner</a>`}
+      <span class="grow"></span><a class="rail-link" href="#/tour" aria-current=${here(at.page === "tour")}><${Icon} n="info" />Tour</a>${owner && html`<a class="rail-link" href="owner/index.html"><${Icon} n="key" />Owner</a>`}
       <a class="rail-link" href="/" target="_blank" rel="noopener"><${Icon} n="play" />Open the game</a></nav>
     <div class="page"><header class="top"><a class="brand" href="#/" aria-label="My classes"><${Icon} n="flake" s="24" /><span>Snow Day</span></a>
-        ${mine.length > 0 && html`<label class="jump"><span class="sr">Go to a class</span><select value=${at.cid || ""} onChange=${(e) => go(e.currentTarget.value ? "/c/" + e.currentTarget.value : "/")}>
+        ${mine.length > 0 && html`<label class="jump" data-tour="class-list"><span class="sr">Go to a class</span><select value=${at.cid || ""} onChange=${(e) => go(e.currentTarget.value ? "/c/" + e.currentTarget.value : "/")}>
           <option value="">My classes</option>${mine.map((c) => html`<option key=${c.id} value=${c.id}>${c.name}</option>`)}</select></label>`}
-        <span class="grow"></span><${Button} kind="quiet" icon=${s.hide ? "eyeoff" : "eye"} aria-pressed=${String(s.hide)} cls=${s.hide ? "on" : ""} onClick=${() => (s.hide ? showNames() : hideNames())}><span class="lbl">${s.hide ? "Names hidden" : "Hide names"}</span></${Button}>
-        <${Menu} key=${s.naps} label="Your account" icon="people" text=${html`<span class="lbl clip">${s.me.user.display_name}</span>`} items=${[
-          owner && { label: "Owner", icon: "key", run: () => location.assign("owner/index.html") }, { label: "Open the game", icon: "play", run: () => open("/", "_blank", "noopener") }, { label: "Sign out", icon: "out", run: signOut }]} /></header>
+        <span class="grow"></span><${Button} kind="quiet" data-tour="hide-names" icon=${s.hide ? "eyeoff" : "eye"} aria-pressed=${String(s.hide)} cls=${s.hide ? "on" : ""} onClick=${() => (s.hide ? showNames() : hideNames())}><span class="lbl">${s.hide ? "Names hidden" : "Hide names"}</span></${Button}>
+        <span data-tour="account"><${Menu} key=${s.naps} label="Your account" icon="people" text=${html`<span class="lbl clip">${s.me.user.display_name}</span>`} items=${[
+          owner && { label: "Owner", icon: "key", run: () => location.assign("owner/index.html") }, { label: "Open the game", icon: "play", run: () => open("/", "_blank", "noopener") }, { label: "Tour", icon: "info", run: () => go("/tour") }, { label: "Privacy", icon: "lock", run: () => open("/legal/privacy.html", "_blank", "noopener") }, { label: "Sign out", icon: "out", run: signOut }]} /></span></header>
       ${isSample && html`<p class="strip"><b>Sample</b> This is a made-up class with made-up names. Nothing here is saved.</p>`}
       ${!s.online && html`<p class="strip bad" role="alert"><${Icon} n="alert" />No connection. What you see may be old, and changes are not saved.</p>`}
       ${s.idle && html`<div class="strip" role="status"><${Icon} n="eyeoff" /><span>Names were covered because nobody used this page for 20 minutes.</span><${Button} onClick=${showNames}>Show names</${Button}></div>`}
       <main id="main" tabindex="-1"><${Safe} key=${at.page + (at.cid || "") + (at.page === "new" ? s.naps : s.hides)}>${lost && !s.classes ? html`<${Trouble} error=${lost} retry=${load} />` : !s.classes ? html`<${Loading} what="Getting your classes" />`
-        : at.page === "new" ? html`<${NewClass} />` : at.page === "start" ? html`<${CodeReady} cid=${at.cid} />` : at.page === "class" ? html`<${ClassPage} key=${at.cid} cid=${at.cid} tab=${at.tab} />` : html`<${Home} />`}</${Safe}></main></div>
+        : at.page === "new" ? html`<${NewClass} />` : at.page === "tour" ? html`<${Tour} />` : at.page === "start" ? html`<${CodeReady} cid=${at.cid} />` : at.page === "class" ? html`<${ClassPage} key=${at.cid} cid=${at.cid} tab=${at.tab} />` : html`<${Home} />`}</${Safe}></main></div>
     ${s.big && html`<${ShowBig} key=${s.big} cid=${s.big} onClose=${() => set({ big: null })} />`}
   </div>`;
 }

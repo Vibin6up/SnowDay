@@ -338,10 +338,7 @@
   let current = null;
   let activeCancel = null;
   const speakerSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>';
-  $("qHear").onclick = () => { if (current) { A.unlock(); if (current.pics) tapSpeech(); A.say(Q.speechParts(current, true), true); } };
-  /* Some browsers (Safari above all) let a page speak only after a tap, and then only if the first words are asked for
-     inside that tap. An empty line opens the door; A.say() speaks a moment later. */
-  function tapSpeech() { try { if (window.speechSynthesis && !A.isSpeaking()) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {} }
+  $("qHear").onclick = () => { if (current) { A.unlock(); A.say(Q.speechParts(current, true), true); } };
 
   Q.cancel = function () {
     if (typeof activeCancel === "function") {
@@ -829,7 +826,7 @@
         const needTap = () => {
           if (assisted || taps >= 2 || card.querySelector(".q-tap")) return;
           const t = document.createElement("button"); t.type = "button"; t.className = "q-tap"; t.setAttribute("aria-label", "Tap to hear the question"); t.innerHTML = speakerSvg;
-          t.onclick = () => { taps++; untap(); A.unlock(); tapSpeech(); if (ready) unlockIn(LOCK_MS); hearing(Q.speechParts(q, true)); };
+          t.onclick = () => { taps++; untap(); A.unlock(); if (ready) unlockIn(LOCK_MS); hearing(Q.speechParts(q, true)); };
           card.classList.add("need-tap"); card.appendChild(t); t.focus({ preventScroll: true });
         };
         untap();

@@ -19,7 +19,7 @@ export function SignInWays({ canEdit, save }) {
   if (!allowed) return html`<section class="card" aria-label="How students sign in"><h2>How students sign in</h2><p class="note"><b>With Google.</b> Picture cards, the way in when Google does not work, are switched off for all of Snow Day. The owner of the site can switch them on.</p>
     ${mode !== "google" && html`<p>This class was set up for picture cards. ${count ? "The cards you printed work again as soon as they are switched on." : ""}</p>`}</section>`;
   return html`<section class="card" aria-label="How students sign in"><h2>How students sign in</h2>
-      <div class="choices left">${WAYS.map(([v, t, about]) => html`<label key=${v} class=${"choice" + (mode === v ? " on" : "")}><input type="radio" name="login" checked=${mode === v} disabled=${!canEdit}
+      <div class="choices left" data-tour="sign-in-ways">${WAYS.map(([v, t, about]) => html`<label key=${v} class=${"choice" + (mode === v ? " on" : "")}><input type="radio" name="login" checked=${mode === v} disabled=${!canEdit}
         onClick=${(e) => { if (v === "google" && mode !== v && count) { e.preventDefault(); setAsk(["off"]); } }} onChange=${() => { if (v !== "google" || !count) to(v); }} /><span><b>${t}</b><small>${about}</small></span></label>`)}</div>
       ${mode !== "google" && html`<p class="hint">For a picture card we keep a first name with a last initial, their pictures and their game. No email address and no last name.</p>
         <h3 id="piclen">Number of pictures</h3><div class="row"><${Pick} label="Number of pictures" options=${[[3, "3"], [4, "4"]]} value=${c.pin_length} disabled=${!canEdit} describedby="piclenhint" onPick=${(v) => (count > older ? setAsk(["length", v, count - older]) : long(v))} /></div>
