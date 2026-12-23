@@ -28,7 +28,7 @@ $s->flag('default_lots', '15');
 same(15, ($b = $make($t, ['tz' => 'America/Chicago', 'domain_lock' => 'any'])['json'])['lots_per_neighborhood'], 'lots follow the site default (D15)');
 same(['America/Chicago', 'any'], [$b['tz'], $b['domain_lock']], 'another zone, open to any school');
 foreach (['no name' => ['name' => ''], 'a long name' => ['name' => str_repeat('a', 41)], 'a rude name' => ['name' => 'Shit Room'], 'rude in bits' => ['name' => 'f u c k'], 'rude with numbers' => ['name' => 'Class of sh1t'], 'rude with a dash' => ['name' => 'sh-it'], 'rude in two' => ['name' => 'sh it'],
-    'a rude room in numbers' => ['room_number' => 'P00P'], 'a rude room in bits' => ['room_number' => 's h-i t'], 'an unseen letter' => ['name' => "Ro\u{3164}om"], 'markup' => ['name' => '<b>Room</b>'], 'only dots' => ['name' => '...'],
+    'a rude room in numbers' => ['room_number' => 'P00P'], 'a rude room with one number' => ['room_number' => 'SH1T'], 'a rude room in bits' => ['room_number' => 's h-i t'], 'an unseen letter' => ['name' => "Ro\u{3164}om"], 'markup' => ['name' => '<b>Room</b>'], 'only dots' => ['name' => '...'],
     'an emoji' => ['name' => "Room \u{1F600}"], 'hidden signs' => ['name' => "Ro\u{200B}om"], 'grade 6' => ['grade' => 6], 'grade "3"' => ['grade' => '3'], 'a zone that is none' => ['tz' => 'Mars/Base'], 'a list as zone' => ['tz' => ['UTC']],
     'a long room' => ['room_number' => '123456789'], 'a rude room' => ['room_number' => 'POOP'], 'a room with signs' => ['room_number' => '1<2'], 'a word nobody knows' => ['owner_user_id' => 1], 'too many children' => ['max_students' => 61]] as $what => $wrong) {
     $r = $make($t, $wrong);
@@ -98,6 +98,10 @@ ok($new !== $a['code'] && preg_match('/^\w{3}-\w{3}$/D', $new) === 1, 'a new cod
 $late = $s->person('late');
 same([[404, 'code_not_found'], [200, 'joined']], [said($late->call('POST', '/me/class/join', ['code' => $a['code']])), said($late->call('POST', '/me/class/join', ['code' => $new]))], 'the old one stops at once');
 same(2, $t->call('GET', $at)['json']['students'], 'who was in is still in');
+
+foreach (['A55', 'B-204', '12', '204B', 'A 55', 'B204A', 'Library', 'Gym 2'] as $room) {
+    same([200, $room], [($r = $t->call('PATCH', $at, ['room_number' => $room]))['status'], $r['json']['room_number'] ?? null], "a room: $room");
+}
 
 echo "- the children\n";
 $one = fn (string $name) => "$at/students/{$sid($name)}";

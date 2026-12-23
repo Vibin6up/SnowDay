@@ -150,10 +150,6 @@ final class JoinCalls
      */
     private static function mayBeStudent(Call $call, Accounts $accounts): bool
     {
-        // Accounts::rule() is the one place that reads the rules. While it is private nobody can be let through here.
-        if (!is_callable([$accounts, 'rule'])) {
-            return false;
-        }
         $u = $call->app->db->one('SELECT google_sub, email, email_hmac, email_domain, hd, display_name, name_source FROM users WHERE id = ?', [$call->caller->userId]);
         $says = $accounts->rule(Identity::fromArray(['sub' => $u['google_sub'], 'fp' => bin2hex((string) $u['email_hmac']), 'domain' => $u['email_domain'],
             'hd' => $u['hd'], 'name' => $u['display_name'], 'name_source' => $u['name_source']], (string) $u['email']));

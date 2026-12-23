@@ -266,7 +266,7 @@ final class ClassCalls
             $room = is_string($room) ? trim($room) : $room;
             // It stands on the lodge as "Room 12 Lodge" (D24). null or "" takes it away.
             $out['room_number'] = $room === null || $room === '' ? null : (is_string($room) && preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9 -]{0,6}[A-Za-z0-9])?$/D', $room)
-                && self::className($room) !== null ? $room : $f->problem('room_number', 'Use up to 8 letters and numbers, such as 12 or B-204, and no rude words.'));
+                && (self::isPlainRoom($room) || self::className($room) !== null) ? $room : $f->problem('room_number', 'Use up to 8 letters and numbers, such as 12 or B-204, and no rude words.'));
         }
         if (array_key_exists('tz', $sent)) {
             $out['tz'] = in_array($sent['tz'], timezone_identifiers_list(), true) ? $sent['tz'] : $f->problem('tz', 'Pick a time zone from the list.');
@@ -322,6 +322,15 @@ final class ClassCalls
             }
         }
         return $text;
+    }
+
+    /**
+     * "12", "A55", "B-204", "204B": a real room, whatever its numbers look like. With letters on both sides ("B204A") it goes
+     * through the filter like any other text, because "SH1T" and "P00P" are written that way too.
+     */
+    private static function isPlainRoom(string $room): bool
+    {
+        return preg_match('/^(?:[A-Za-z]{1,2}[ -]?)?[0-9]{1,4}$|^[0-9]{1,4}[ -]?[A-Za-z]$/D', $room) === 1;
     }
 
     private static function isGoodWord(string $word): bool

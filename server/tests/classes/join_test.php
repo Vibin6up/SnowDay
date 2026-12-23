@@ -272,20 +272,13 @@ same([[403, 'domain_blocked'], 'teacher'], [said($join($adult, $c['code'], $yes)
 $s->flag('student_signup', 'open');
 same([403, 'domain_blocked'], said($join($adult, $c['code'], $yes)), 'also when the fence is open');
 $s->flag('student_signup', 'pilot');
-$public = (new ReflectionMethod(SnowDay\Auth\Accounts::class, 'rule'))->isPublic();
 $helps = $s->person('helps', 'teacher', ['approval' => 'pending']);
 $s->run("INSERT INTO class_staff (class_id, user_id, staff_role, added_at) VALUES (?, ?, 'viewer', UTC_TIMESTAMP())", [$s->idOf($c), $s->user('helps')['id']]);
-same([[403, $public ? 'not_a_student' : 'domain_blocked'], 'teacher'], [said($join($helps, $c['code'], $yes)), $s->user('helps')['role']], 'nobody who is on the staff of a class');
+same([[403, 'not_a_student'], 'teacher'], [said($join($helps, $c['code'], $yes)), $s->user('helps')['role']], 'nobody who is on the staff of a class');
 $r = $join($tapped, $c['code'], $yes);
-if (!$public) {
-    // JoinCalls::mayBeStudent() asks the sign-in's own rules and lets nobody through while it cannot.
-    echo "skip  turning into a student: Accounts::rule() is still private\n";
-    same([[403, 'domain_blocked'], 'teacher'], [said($r), $s->user('tapped')['role']], 'until then: refused, and nothing changes');
-} else {
 same([200, 'joined', 'student', $c['id']], [...said($r), $r['json']['me']['user']['role'], $r['json']['me']['class']['id']], 'a child who tapped "teacher" becomes a student and is in');
 same(['student', null, 'none', 0], [($u = $s->user('tapped'))['role'], $u['email'], $u['approval'], $u['needs_code']], 'the address is gone (D32)');
 same(200, $tapped->call('GET', '/me')['status'], 'and signed in with the new session');
-}
 
 echo "- guessing\n";
 $fresh();
