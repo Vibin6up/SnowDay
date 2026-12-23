@@ -39,7 +39,8 @@ final class Resolver
     /**
      * The rule for every skill: auto, focus, review or off. A child has four focus skills in a subject at most: when the class
      * brings more than there is room for beside the child's own, the last ones count as auto.
-     * @return array<string,array{rule:string, from:string}>
+     * Those carry over_limit: true.
+     * @return array<string,array{rule:string, from:string, over_limit?:true}>
      */
     public static function rules(array $class, array $child = Store::NOTHING): array
     {
@@ -54,7 +55,7 @@ final class Resolver
         foreach (self::focused($class, $child) as $ids) {
             usort($ids, fn ($a, $b) => ($out[$b]['from'] === 'child') <=> ($out[$a]['from'] === 'child'));      // the child's own first
             foreach (array_slice($ids, self::MOST_FOCUS) as $id) {
-                $out[$id]['rule'] = 'auto';
+                $out[$id] = ['rule' => 'auto', 'over_limit' => true] + $out[$id];
             }
         }
         return $out;
@@ -142,10 +143,20 @@ final class Resolver
                 [$id, $grade] = explode(':', $pair);
                 $skills[$subject][] = ['t' => SkillList::token($id, (int) $grade)] + (isset(self::NUMBER[$rule]) ? ['r' => self::NUMBER[$rule]] : []);
             }
-            usort($skills[$subject], fn ($a, $b) => $a['t'] <=> $b['t']);          // by token: the catalogue's order would begin with the lowest grade
+            $skills[$subject] = self::inOrder($skills[$subject]);
         }
         $config = ['settings' => $settings, 'skills' => (object) $skills];
         return ['version' => substr(hash('sha256', json_encode($config, JSON_THROW_ON_ERROR)), 0, 16)] + $config;
+    }
+
+    /**
+     * By token, because the catalogue's order would begin with the lowest grade. As text: <=> would read "298707e5" as a number.
+     * @param list<array{t:string, r?:int}> $entries
+     */
+    public static function inOrder(array $entries): array
+    {
+        usort($entries, fn ($a, $b) => strcmp($a['t'], $b['t']));
+        return $entries;
     }
 
     /**

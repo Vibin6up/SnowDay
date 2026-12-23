@@ -92,3 +92,12 @@ play, architecture, and anything else.
   homeschool parents and remote schools can use offline. No Google sign-in. It creates its own local database.
   The parent creates a password that hides the dashboard; the child plays offline at home; the parent still has
   full control. (Decision D61.)
+
+## G. Added by Michael (12-22, during the build)
+- **Town layout:** improve it "quite a bit": room for 10 houses, set up more thoughtfully; the map can be more spread out since the map lets you fast travel; limited-distance rendering is fine if the map is tough to load on Chromebooks; upgraded vehicles will make it feel smaller anyway. (D68)
+- **Reindeer mount flies**, which needs a roof that limits characters in the sky. (D69)
+- **Santa in multiplayer drops 3 presents, and each student can only get 1 per fly-by.** (D70)
+- **Pets and the flying reindeer:** "your pet should hop on behind you or on your shoulders or fly with you if its a bird - so it can keep up when you fly". (D71)
+- **Secrets and achievements:** improve the hidden 3 golden snowflakes and add other secrets hidden in the map that kids can find for more achievements and collections; expand the random things to do when travelling (for example a ramp jump with each vehicle type as an achievement); overhaul the achievement window and clean up its layout; more bonuses to unlock: some decorations, some wearables, some emotes. (D72)
+- **Santa's presents (final):** each kid can get a present each drop; 3 presents fall across the map so one is always semi-nearby; once a kid gets 1, the rest disappear for that kid; friendly, not fighting over them. (D70)
+- **Pets ride along** on the snowmobile too, and attachment points go into the Blender models. (D71)

@@ -8,6 +8,9 @@ use SnowDay\Core\Db;
 /** The game's skills and their standard codes, from server/catalog.json (exported from SD.Standards). */
 final class SkillList
 {
+    /** @var array<string,array{id:string, grade:int}> token => the pair it stands for */
+    private static array $pairs = [];
+
     /** @return array<string,array{subject:string, name:string, strand:string, codes:array<int,?string>}> codes: question grade => code, null = no code (D65) */
     public static function all(): array
     {
@@ -24,6 +27,8 @@ final class SkillList
             foreach ($list as &$s) {
                 ksort($s['codes']);
             }
+            unset($s);
+            self::$pairs = self::pairs($list);
         }
         return $list;
     }
@@ -46,16 +51,24 @@ final class SkillList
     /** The way back, for answers that a browser reports. @return array{id:string, grade:int}|null null = not one of the game's */
     public static function fromToken(string $token): ?array
     {
-        static $table = null;
-        if ($table === null) {
-            $table = [];
-            foreach (self::all() as $id => $s) {
-                foreach (array_keys($s['codes']) as $grade) {
-                    $table[self::token($id, $grade)] = ['id' => $id, 'grade' => $grade];
+        self::all();
+        return self::$pairs[$token] ?? null;
+    }
+
+    /** Every pair by its token. Two pairs with one token would mix up children's answers, so the catalogue is then refused as a whole. */
+    public static function pairs(array $list): array
+    {
+        $out = [];
+        foreach ($list as $id => $s) {
+            foreach (array_keys($s['codes']) as $grade) {
+                $token = self::token($id, $grade);
+                if (isset($out[$token])) {
+                    throw new \LogicException("$id:$grade and {$out[$token]['id']}:{$out[$token]['grade']} have the same token. Rename the new skill.");
                 }
+                $out[$token] = ['id' => $id, 'grade' => $grade];
             }
         }
-        return $table[$token] ?? null;
+        return $out;
     }
 
     /** The skills that practise this standard. $gradeOf: subject => question grade. @return list<string> */
