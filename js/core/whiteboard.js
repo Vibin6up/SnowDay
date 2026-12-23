@@ -194,7 +194,7 @@
   let wasAnswered = false;
   // the card's layout changes under an open chart when feedback appears, a font arrives or the window is resized
   const watch = () => { if (isOpenState || (cardIsOpen() && $("qCard").classList.contains("work"))) later(); };
-  if ($("qFeed")) new MutationObserver(watch).observe($("qFeed"), { childList: true, attributes: true, attributeFilter: ["class"] });
+  if ($("qFeed") && typeof MutationObserver !== "undefined") new MutationObserver(watch).observe($("qFeed"), { childList: true, attributes: true, attributeFilter: ["class"] });
   window.addEventListener("resize", watch);
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", watch);
 
