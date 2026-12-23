@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 TAG = re.compile(r"v\d[\w.-]{0,14}")   # 16 at most: the server's "oldest build that may play" setting holds no more
 # Everything git holds in server/ goes to the host, except these: the local tools, the tests, the fake school and the notes.
 # A list of what to leave out, not of what to take: a forgotten data file breaks the server, a forgotten note does not.
-SERVER_NOT = {"tests", "seed", "bin/seed.php", "dev.py", "dev-router.php", ".gitignore"}
+SERVER_NOT = {"tests", "seed", "bin/seed.php", "bin/seed_reports.php", "dev.py", "dev-router.php", ".gitignore"}
 SERVER_NOT_ENDINGS = (".md", ".gitkeep")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
