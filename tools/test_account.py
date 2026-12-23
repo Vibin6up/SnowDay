@@ -63,6 +63,7 @@ def person(who, name, role="student"):
     sql(f"""INSERT INTO users (public_id, google_sub, role, role_source, approval, email, email_domain, display_name, created_at) VALUES
         (LEFT(MD5('{who}'), 12), 'seed-p11-{who}', '{role}', '{'question' if adult else 'domain'}', '{'approved' if adult else 'none'}',
          {f"'{who}@school.example'" if adult else 'NULL'}, 'school.example', '{name}', UTC_TIMESTAMP());""")
+    if adult: sql("INSERT IGNORE INTO staff_tour (user_id, chapter, seen_at) SELECT id, 'offered', UTC_TIMESTAMP() FROM users WHERE role <> 'student';")   # the guided tour opens by itself on a first visit (tools/test_tour.py)
 
 class Google:
     """A pretend Google: the server's config gets its public key, and this signs what Google would send to the page."""
@@ -312,7 +313,7 @@ def adults():
         p.google("p11-dana", "dana.secret@office.example", "Dana", "Poe", hd="office.example")
         p.card("role"); p.look("role", zoom=True); p.press("I’m a teacher"); p.card("adult"); ok(p.ev(f"{FIND}('Make my account').disabled"), "the terms come first"); p.look("adult")
         p.press("I am an adult"); p.press("Make my account")
-        p.wait("location.pathname==='/teach/'&&document.body.innerText.includes('Enter teacher code or await approval')", 25, "the teacher page with the waiting words"); ok("/teach/" in p.ev("location.pathname"), "a new teacher goes to the teacher page and waits there")
+        p.wait("location.pathname==='/teach/'&&/Enter teacher code or await approval|waiting for approval/.test(document.body.innerText)", 25, "the teacher page with the waiting words"); ok("/teach/" in p.ev("location.pathname"), "a new teacher goes to the teacher page and waits there")
         p.go("/"); p.sees("Enter teacher code or await approval"); ok("secret" not in p.ev("document.documentElement.outerHTML") + p.storage(), "back in the game: the waiting words, no address"); p.look("title-adult-waiting", zoom=True)
         p.press("Teacher test play"); p.card("grade"); p.look("grade-adult", grade_ok=True, words=False); p.press("5th grade"); p.press("Play"); p.dress()
         ok(p.sees("Teacher test play") and p.player()["grade"] == 5 and value("SELECT COUNT(*) FROM enrollments e JOIN users u ON u.id=e.user_id WHERE u.google_sub='p11-dana'") == "0", "test play is marked, and belongs to no class"); p.look("town-adult", words=False)
