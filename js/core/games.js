@@ -29,29 +29,34 @@
        finish        bonus for finishing. A map = one amount per variant (sled slopes), "variant" is the default one
        pickups       kind: { per, pay }: "pay" coins for every "per" collected ("up" rounds a part up)
        pickupCap     the most all pickups together can pay in a round (and never more than the right answers)
-       daily         kind: { pay, minSecs }: paid once a day, for something made with at least minSecs of work
-       minSecs       a round shorter than this was tapped through, not played: only its right answers pay. minSecsPer adds
-                     seconds for each question asked and each right answer (snowball: a right answer makes the game 20 s
-                     longer). Rounds with quickRight of the answers right pay in full at any speed.
-       quickSecs     for games whose questions come quickly on the card: a right answer given sooner than this pays at once
-                     only while quickRight of the answers are right. Else its coins wait for the end of a played round,
-                     so tapping anything, again and again, never pays more than thinking.
-       Audio (blind) rounds have no fort to build or cookie to frost: no minSecs, and at most audioFinish for finishing. */
+       daily         kind: { pay, minSecs, notes }: paid once a day, for something made in at least minSecs of work, with a
+                     right answer before it or at least this many notes placed by hand
+     Right answers pay at once, always, and leaving keeps them. Only what comes on top at the end depends on the round:
+       care          the finish bonus grows with the share of right answers: full from "full" on, never under "least"
+       minSecs       the finish bonus and the pickups grow with the time played, up to this many seconds, unless the share
+                     of right answers is at least care.full. The results card says so when it made a difference.
+       wrongSecs     how long the explanation stays after a wrong answer on the card before Next works: this, not a
+                     missing coin, is what makes guessing slow
+       audioFinish   the most an audio (blind) round pays for finishing: it has no fort to build and no cookie to frost,
+                     and no minSecs
+       stars         the least share of right answers for 2, 3, ... stars, on the 3-star and the 5-star card */
   const REWARDS = {
     first: 2, retry: 1,
-    finishShare: 0.5,          // the finish bonus needs this share of the questions honestly tried, right or wrong, and shrinks with it
-    quickRight: 0.75,
+    finishShare: 0.5,          // the finish bonus needs this share of the questions honestly tried, and shrinks with it
+    care: { full: 0.75, least: 0.4 },
+    wrongSecs: 4,
     audioFinish: 3,
+    stars: { 3: [0.5, 0.75], 5: [0.33, 0.6, 0.75, 0.92] },   // 3 of 4 is a very good round: the same stars as 4 of 5
     games: {
       sled: { questions: 5, finish: { bunny: 2, pine: 3, peak: 4 }, variant: "bunny", pickupCap: 3, pickups: { flake: { per: 20, pay: 1 } } },
       skating: { questions: 6, finish: 1, pickupCap: 2, pickups: { star: { per: 3, pay: 1 } } },
       delivery: { questions: 5, finish: 3, pickupCap: 3, pickups: { parcel: { per: 4, pay: 1 } } },
       fishing: { questions: 6, finish: 2, pickupCap: 3, pickups: { trout: { per: 1, pay: 2 }, treasure: { per: 1, pay: 3 } } },
-      snowball: { questions: 5, finish: 8, minSecs: 100, minSecsPer: { asked: 9, right: 20 }, pickupCap: 3, pickups: { hit: { per: 10, pay: 1 }, decoy: { per: 2, pay: 1 } } },
+      snowball: { questions: 5, finish: 8, pickupCap: 3, pickups: { hit: { per: 10, pay: 1 }, decoy: { per: 2, pay: 1 } } },
       cocoa: { questions: 8, finish: 2, pickupCap: 3, pickups: { vip: { per: 1, pay: 1 }, perfect: { per: 1, pay: 1 } } },
-      bakery: { questions: 5, finish: 5, minSecs: 100, quickSecs: 5, pickupCap: 3, pickups: { cookie: { per: 2, pay: 1, up: true } } },
-      snowman: { questions: 4, finish: 3, minSecs: 75, quickSecs: 5, pickupCap: 3, pickups: { allPicks: { per: 1, pay: 1 }, theme: { per: 1, pay: 2 } } },
-      studio: { questions: 3, finish: 0, minSecs: 55, quickSecs: 5, pickupCap: 0, pickups: {}, daily: { jingle: { pay: 4, minSecs: 50 } } }
+      bakery: { questions: 5, finish: 5, minSecs: 130, pickupCap: 3, pickups: { cookie: { per: 2, pay: 1, up: true } } },
+      snowman: { questions: 4, finish: 3, minSecs: 120, pickupCap: 3, pickups: { allPicks: { per: 1, pay: 1 }, theme: { per: 1, pay: 2 } } },
+      studio: { questions: 3, finish: 0, pickupCap: 0, pickups: {}, daily: { jingle: { pay: 4, minSecs: 30, notes: 8 } } }
     }
   };
   const NO_REWARD = { questions: 5, finish: 0, pickupCap: 0, pickups: {} };   // a game that is not in the table yet
@@ -67,7 +72,7 @@
    *       secs           how long the round took (left out = long enough)
    *       audio          true for an audio (blind) round
    *       finished       false = left early: only the right answers pay }
-   * Returns { answers, finish, pickups, total, played }. played = false: the round was tapped through (see minSecs).
+   * Returns { answers, finish, pickups, total, short }. short = playing longer would have paid more (see minSecs).
    */
   Games.payout = function (gameId, o) {
     o = o || {};
@@ -75,32 +80,35 @@
     const first = Math.min(T.questions, n(o.first)), retry = Math.min(T.questions - first, n(o.retry));
     const right = first + retry, honest = n(o.honest), total = o.total != null ? n(o.total) : T.questions;
     const answers = REWARDS.first * first + REWARDS.retry * retry;
-    let finish = 0, pickups = 0;
-    const per = T.minSecsPer || {}, least = (T.minSecs || 0) + (per.asked || 0) * total + (per.right || 0) * right;
-    const played = o.audio || o.secs == null || o.secs >= least || (total > 0 && first >= total * REWARDS.quickRight);
-    if (o.finished !== false && played) {
+    let finish = 0, pickups = 0, short = false;
+    if (o.finished !== false) {
+      const share = total > 0 ? Math.min(1, first / total) : 0;
+      const time = o.audio || o.secs == null || !T.minSecs || share >= REWARDS.care.full ? 1 : Math.min(1, Math.max(0, o.secs / T.minSecs));
+      let bonus = 0, got = 0;
       if (honest > 0 && honest >= total * REWARDS.finishShare) {
-        finish = typeof T.finish === "object" ? T.finish[o.variant] != null ? T.finish[o.variant] : T.finish[T.variant] : T.finish;
-        if (o.audio) finish = Math.min(finish, REWARDS.audioFinish);
-        finish = Math.round(finish * Math.min(1, honest / total));
+        bonus = typeof T.finish === "object" ? T.finish[o.variant] != null ? T.finish[o.variant] : T.finish[T.variant] : T.finish;
+        if (o.audio) bonus = Math.min(bonus, REWARDS.audioFinish);
+        bonus *= Math.min(1, honest / total) * Math.min(1, Math.max(REWARDS.care.least, share / REWARDS.care.full));
       }
-      const got = o.pickups || {};
+      const has = o.pickups || {};
       Object.keys(T.pickups).forEach((k) => {
-        const p = T.pickups[k], lots = n(got[k]) / p.per;
-        pickups += p.pay * (p.up ? Math.ceil(lots) : Math.floor(lots));
+        const p = T.pickups[k], lots = n(has[k]) / p.per;
+        got += p.pay * (p.up ? Math.ceil(lots) : Math.floor(lots));
       });
-      pickups = Math.min(pickups, T.pickupCap, right);
+      got = Math.min(got, T.pickupCap, right);
+      const round = (x) => Math.round(x + 1e-9);
+      finish = round(bonus * time); pickups = round(got * time);
+      short = finish + pickups < round(bonus) + got;
     }
-    return { answers, finish, pickups, total: answers + finish + pickups, played };
+    return { answers, finish, pickups, total: answers + finish + pickups, short };
   };
 
   /** Stars from the share of questions right on the first try: 1-3 (grades 1-2) or 1-5. Nothing asked = 0 (no star row). */
   function starsFor(right, total, maxStars) {
     if (!(total > 0)) return 0;
     const pct = Math.max(0, Math.min(1, right / total));
-    // 3 of 4 is a very good round, so it gets the same stars as 4 of 5
-    if (maxStars <= 3) return pct >= 0.75 ? 3 : pct >= 0.5 ? 2 : 1;
-    return pct >= 0.92 ? 5 : pct >= 0.75 ? 4 : pct >= 0.60 ? 3 : pct >= 0.33 ? 2 : 1;
+    const steps = REWARDS.stars[maxStars <= 3 ? 3 : 5];
+    return 1 + steps.filter((least) => pct >= least).length;
   }
   Games.REWARDS = REWARDS;
   Games.starsFor = starsFor;
@@ -112,26 +120,52 @@
     UI.setCoins(SD.save.addCoins(n), true);
     return n;
   }
-  /** Pay the right answers that are not paid yet. */
-  function payAnswers(c) {
-    const due = Games.payout(c.def.id, Object.assign({ finished: false }, c.tally)).answers - c.paidAnswers;
-    c.paidAnswers += due;
-    return pay(c, due);
-  }
   /**
    * One answer: "first" (right on the first try), "wrong" (first try wrong) or "retry" (right on the second try, sent
-   * after its "wrong"). Right answers pay here and now, so leaving early keeps them. rushed = tapped too fast to have
-   * been read, or no input at all: pays nothing and is no honest try. secs = time it took, when known (quickSecs).
+   * after its "wrong"). Right answers pay here and now, so leaving early keeps them. noTry = tapped too fast to have been
+   * read, or a ride nobody steered: pays nothing and is no honest try.
    */
-  function answered(c, kind, rushed, secs) {
-    const t = c.tally, quick = !c.isBlind && secs < rewardOf(c.def.id).quickSecs;   // no quickSecs in the table = never quick
-    if (kind !== "retry") { t.asked++; if (!rushed) t.honest++; }
-    if (!rushed && (kind === "first" || kind === "retry")) t[kind]++;
-    if (!quick) c.calm++;
-    const wait = quick && t.first < t.asked * REWARDS.quickRight;
-    c.gain = wait ? 0 : payAnswers(c);
+  function answered(c, kind, noTry) {
+    const t = c.tally, worth = () => Games.payout(c.def.id, Object.assign({ finished: false }, t)).answers, before = worth();
+    if (kind !== "retry") { t.asked++; if (!noTry) t.honest++; }
+    if (!noTry && (kind === "first" || kind === "retry")) t[kind]++;
+    c.gain = pay(c, worth() - before);
     if (c.gain > 0) A.sfx.coin();
     return c.gain;
+  }
+  /**
+   * After a wrong answer the card's Next waits REWARDS.wrongSecs, so the explanation is really seen; in audio rounds
+   * until it has been spoken, too. The button fills up meanwhile. Called while the card handles the tap, so the button
+   * is taken over just after that.
+   */
+  function holdNext(c) {
+    const from = performance.now(), ms = REWARDS.wrongSecs * 1000;
+    Promise.resolve().then(() => {
+      const nb = U.$("qNext"), go = nb && nb.onclick;
+      if (!go || nb.hidden || cur !== c) return;
+      const scanning = !!(SD.Access && SD.Access.current && SD.Access.current().switchScan > 0);
+      let spoken = !c.isBlind, early = false;
+      const open = () => spoken && performance.now() - from >= ms - 20;
+      const mine = () => cur === c && nb.onclick === tap;      // the card has not moved on
+      function tap() { if (open()) go.call(nb); else early = true; }
+      const check = () => {
+        if (cur !== c) nb.removeAttribute("aria-disabled");     // the child left meanwhile
+        if (!mine() || !open()) return;
+        nb.removeAttribute("aria-disabled"); veil.remove();
+        if (early && scanning) go.call(nb);                    // a switch press is hard work: it counts even when early
+      };
+      nb.onclick = tap; nb.setAttribute("aria-disabled", "true");
+      const veil = document.createElement("span"); veil.setAttribute("aria-hidden", "true");
+      veil.style.cssText = "position:absolute;inset:0;border-radius:inherit;background:rgba(255,255,255,.5);transform-origin:100% 50%;pointer-events:none";
+      nb.appendChild(veil);
+      if (veil.animate) veil.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: ms, fill: "forwards" });
+      if (!spoken) {
+        const said = () => { if (!spoken) { spoken = true; check(); } };
+        if (A.onIdleSpeech) A.onIdleSpeech(said); else said();
+        setTimeout(said, 25000);                               // speech that never reports its end must not lock the card
+      }
+      setTimeout(check, ms);
+    });
   }
   /** Was this once-a-day bonus already paid today? For now the session log in the save remembers it. That log is a queue
       for the server: once something empties it, the bonus could be paid twice a day. The save package must provide a
@@ -422,8 +456,8 @@
       return q;
     };
     /* An answer given in the game's own world: saved, counted and (when right) paid. Returns the coins it paid.
-       After ms can come { rushed: true } (tapped too fast to have been read) or { noInput: true } (a gate the child
-       drifted through without touching anything): both pay nothing and are no honest try. */
+       After ms can come { rushed: true } (tapped too fast to have been read) or { noInput: true } (nobody has steered
+       this ride): both pay nothing and are no honest try. */
     Qc.record = (q, firstTry, ms, extra) => {
       SD.Q.record(q, firstTry, ms, extra);
       return me && cur === me ? answered(me, firstTry ? "first" : "wrong", !!(extra && (extra.rushed || extra.noInput))) : 0;
@@ -462,10 +496,10 @@
       async ask(o) {
         UI.actions([]); E.paused = true;
         const o2 = Object.assign({}, o), told = o2.onAnswer;
-        let since = Date.now();   // the card opened, or the last answer was given
         o2.onAnswer = (first) => {
           if (cur === me) {
-            answered(me, first ? "first" : "wrong", false, (Date.now() - since) / 1000); since = Date.now();
+            answered(me, first ? "first" : "wrong");
+            if (!first && !o2.retry) holdNext(me);
             // with retry on, the card only moves on when it is right; one crossed-out answer = right on the second try, later tries pay nothing
             if (!first && o2.retry && document.querySelectorAll("#qAnswers .ans.wrong").length === 1) answered(me, "retry");
           }
@@ -502,18 +536,19 @@
          ctx.Q.record() and ctx.ask()/askCard() on their own. */
       /** The child collected or did something that counts as a pickup (a kind from the table). Paid at the end. */
       pickup(kind, n) { me.pickups[kind] = (me.pickups[kind] || 0) + (n == null ? 1 : n); },
-      /** Ask for a once-a-day bonus (kind from the table) for secs of work. Returns the coins finish() will add: 0 when
-          it was paid today already, was too quick, or the questions were only tapped through with nothing right. */
-      daily(kind, secs) {
+      /** Ask for a once-a-day bonus (kind from the table) for secs of work with this many notes placed by hand. Returns the
+          coins finish() will add: 0 when it was paid today already, was too quick, or nothing was right and hardly a
+          note was placed. */
+      daily(kind, secs, notes) {
         const d = (rewardOf(def.id).daily || {})[kind];
-        if (!d || secs < d.minSecs || !me.tally.honest || (!me.tally.first && me.calm * 2 < me.tally.asked) || paidToday(def.id, kind)) return 0;
+        if (!d || secs < d.minSecs || !me.tally.honest || !(me.tally.first || notes >= d.notes) || paidToday(def.id, kind)) return 0;
         me.daily = kind; return d.pay;
       },
       /** Coins the last answer paid / coins this game has paid so far. */
       gain: () => me.gain,
       earned: () => me.earned,
-      /** A coin change as this child sees money: "+2", "+20" or "+$0.50". */
-      money: (n) => (SD.Currency ? SD.Currency.formatDelta(n) : "+" + n),
+      /** A coin change as this child sees money: "+2", "+20" or "+$0.50"; "" for nothing. */
+      money: (n) => (!n ? "" : SD.Currency ? SD.Currency.formatDelta(n) : "+" + n),
       /**
        * End the game and show the results card.
        * r = { title, lines:[...], score, right?, total?, variant?, camera? }
@@ -526,7 +561,7 @@
       finish(r) { return Games.finish(r || {}); }
     };
     cur = me = {
-      def, ctx, onEnd, isBlind, t0: Date.now(), earned: 0, gain: 0, paidAnswers: 0, calm: 0, daily: null,
+      def, ctx, onEnd, isBlind, t0: Date.now(), earned: 0, gain: 0, daily: null,
       tally: { first: 0, retry: 0, honest: 0, asked: 0 }, pickups: {}
     };
     UI.chips(null); UI.actions([]); UI.banner("");
@@ -560,8 +595,8 @@
     UI.actions([]); UI.banner(""); UI.chips(null);   // the game's HUD (chips, buttons, banner) never sits on the results card
     if (completed) {
       const end = Games.payout(c.def.id, Object.assign({}, c.tally, { total: r.total, pickups: c.pickups, variant: r.variant, secs: (Date.now() - c.t0) / 1000, audio: c.isBlind }));
-      if (end.played) payAnswers(c);
       pay(c, end.finish + end.pickups + (c.daily ? rewardOf(c.def.id).daily[c.daily].pay : 0));
+      if (end.short) r = Object.assign({}, r, { lines: (r.lines || []).concat("Play the whole round for the full bonus!") });
     }
     const player = SD.save.player;
     const gr = (player && player.grade) || (SD.Q && SD.Q.grade && SD.Q.grade()) || 3;

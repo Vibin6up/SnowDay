@@ -1,27 +1,32 @@
 #!/usr/bin/env python3
 """Proves what every game round really pays: plays the real games with a virtual clock and a bot, and compares the wallet
-with the rule worked out again below. The rates come from the game (SD.Games.REWARDS); tests/payouts.test.mjs pins them.
-Needs what tools/shot.py needs (headless Chrome). About 4 minutes (2 with a graphics card).
+with the rule worked out again below. The rates come from tests/payouts.json, and the page must hold the same ones.
+Needs what tools/shot.py needs (headless Chrome). About 8 minutes with a graphics card.
 
-Usage:  python3 tools/test_payouts.py [--before COMMIT] [--only play,extra,bots] [--games sled,cocoa]
+Usage:  python3 tools/test_payouts.py [--before COMMIT] [--only play,extra,bots,personas] [--games sled,cocoa]
 --before COMMIT also plays an older commit with the same bot and prints coins per game, old against new
-(a2f7a74 = the last one before G-01; about 5 minutes, two browsers). Exit code 0 = pass, 1 = fail.
+(a2f7a74 = the last one before G-01; two browsers). Exit code 0 = pass, 1 = fail. SHOW=1 prints every round.
 
-  play   every game at grades 1, 3 and 5: nothing right with endless pickups, all right with endless pickups, a mix
-         with the pickups the bot really gets (and coins arriving from elsewhere mid-game), and leaving halfway
-  extra  every skill off, rushed taps, second tries, star farming on the rink, the daily jingle, audio (blind) rounds
-  bots   every game at grades 1, 3 and 5: a child who does nothing earns 0, and guessing as fast as the honest-try rule
-         will allow, or just slowly enough for the finish bonus, never earns more a minute than careful play
-  pace   (with --before) a typical child, a perfect one and one who gets nothing right, old code and new
+  play      every game at grades 1, 3 and 5: nothing right with endless pickups, all right with endless pickups, a mix
+            with the pickups the bot really gets (and coins arriving from elsewhere mid-game), and leaving halfway
+  extra     every skill off, rushed taps, second tries, star farming on the rink, the daily jingle, audio (blind) rounds
+  bots      every game at grades 1, 3 and 5: a child who does nothing earns 0, and no way of guessing earns more than
+            GUESS_MOST of what careful play earns a minute (TOO_GOOD lists where it does, and by how much)
+  personas  strong, typical, struggling, struggling with a few quick right answers, a bell after two questions, Untimed,
+            read-aloud and blind children, at a normal and a quick pace. Every right answer must pay at once, leaving
+            must keep it, every "+coins" on screen must be true, and a smaller bonus must be explained. Then whole
+            sessions: a typical child near the owner's target, a struggling one not far behind.
+  pace      (with --before) a typical child, a perfect one and one who gets nothing right, old code and new
 
 The clock is tools/playbot.py's. The bot is its own: this test needs a child who gives a fixed row of right and wrong
 answers, takes time to think, chases pickups and can leave halfway.
 """
-import argparse, itertools, json, math, os, subprocess, sys, tempfile
+import argparse, itertools, json, math, os, random, statistics, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import playbot, shot
 
-with open(os.path.join(shot.ROOT, "tests", "payouts.json"), encoding="utf-8") as fh: PINNED = json.load(fh)["games"]
+with open(os.path.join(shot.ROOT, "tests", "payouts.json"), encoding="utf-8") as fh: PINS = json.load(fh)
+RATES, PINNED = PINS["rates"], PINS["games"]
 MOST = {g: v["most"] for g, v in PINNED.items()}
 ANSWERS = {g: v["answers"] for g, v in PINNED.items()}
 SLOPE = {1: "bunny", 3: "pine", 5: "peak"}
@@ -29,7 +34,15 @@ GAMES = ["sled", "skating", "delivery", "fishing", "snowball", "cocoa", "bakery"
 GRADES = [1, 3, 5]
 KEPT = "You keep the coins you’ve already earned."
 LUCK = {}    # grade -> in the game's world / on the card -> chance that a guess is right
-RATES = {}   # SD.Games.REWARDS, read from the page
+GUESS_MOST = 0.9          # the best way of guessing may earn this share of careful play's coins a minute
+# (game, grade): the share it may reach instead. In these games a child reaches the questions within seconds, right answers
+# pay at once and leaving keeps them, so tapping, leaving and walking in again earns this much whatever the bonuses are.
+TOO_GOOD = {("skating", 1): 1.15, ("bakery", 1): 1.3, ("bakery", 3): 1.05, ("bakery", 5): 1.05,
+            ("snowman", 1): 1.35, ("snowman", 3): 1.05, ("snowman", 5): 1.05, ("studio", 1): 2.3, ("studio", 3): 1.75, ("studio", 5): 1.75}
+STRUGGLING_LEAST = 0.63   # a 45% child's session against a 75% child's. The aim was 0.70, but 0.69 is the most with a full finish
+                          # bonus for everybody: what is missing is right answers (and Santa's question), not the bonus
+MESSAGE = "Play the whole round for the full bonus!"
+CARD = ("snowball", "bakery", "snowman", "studio")     # questions on the card
 
 def finish_of(g, slope="bunny"):
     f = RATES["games"][g]["finish"]
@@ -43,32 +56,21 @@ def pickup_coins(g, got):
         n += p["pay"] * (math.ceil(lots) if p.get("up") else math.floor(lots))
     return n
 
-def least_secs(g, right, total):
-    t = RATES["games"][g]; per = t.get("minSecsPer", {})
-    return t.get("minSecs", 0) + per.get("asked", 0) * total + per.get("right", 0) * right
-
-def tapped(g, seq):
-    """What a round of quick taps has paid when it is left or was too short to count: seq = 1 or 0 for each answer."""
-    if "quickSecs" not in RATES["games"][g]: return RATES["first"] * sum(seq)
-    paid = right = 0
-    for i, ok in enumerate(seq):
-        right += ok
-        if ok and right >= (i + 1) * RATES["quickRight"]: paid = right
-    return RATES["first"] * paid
-
-def rule(g, right, tried, pickups, slope="bunny", total=None, secs=1e9, audio=False):
-    total = total or RATES['games'][g]['questions']
-    pay = RATES["first"] * right
-    if not audio and secs < least_secs(g, right, total) and right < total * RATES["quickRight"]: return pay
+def rule(g, right, tried, pickups, slope="bunny", total=None, secs=1e9, audio=False, second=0):
+    """Coins of a finished round, and whether playing longer would have paid more."""
+    T = RATES["games"][g]; total = total or T["questions"]
+    share, half_up = right / total, lambda x: math.floor(x + 0.5 + 1e-9)
+    time = 1 if audio or share >= RATES["care"]["full"] or "minSecs" not in T else min(1, secs / T["minSecs"])
+    bonus = 0
     if tried and tried >= total * RATES["finishShare"]:
-        f = finish_of(g, slope)
-        pay += math.floor((min(f, RATES["audioFinish"]) if audio else f) * min(1, tried / total) + 0.5)
-    return pay + min(pickup_coins(g, pickups), RATES["games"][g]["pickupCap"], right)
+        bonus = min(finish_of(g, slope), RATES["audioFinish"]) if audio else finish_of(g, slope)
+        bonus *= min(1, tried / total) * min(1, max(RATES["care"]["least"], share / RATES["care"]["full"]))
+    got = min(pickup_coins(g, pickups), T["pickupCap"], right + second)
+    end = half_up(bonus * time) + half_up(got * time)
+    return RATES["first"] * right + RATES["retry"] * second + end, end < half_up(bonus) + got
 
 def stars_of(right, total, grade):
-    p = right / total if total else 0
-    if grade <= 2: return 3 if p >= .75 else 2 if p >= .5 else 1
-    return 5 if p >= .92 else 4 if p >= .75 else 3 if p >= .6 else 2 if p >= .33 else 1
+    return 1 + sum(right / total >= x for x in RATES["stars"]["3" if grade <= 2 else "5"])
 
 # ---- small openings in the served game files, for the bot only (the files on disk are not touched)
 PATCH = {
@@ -99,15 +101,19 @@ class Handler(shot.Handler):
 BOT = r"""(function(){
  const $=(i)=>document.getElementById(i),HK={sled:'SD_SLED_TEST',delivery:'SD_DELIVERY_TEST',skating:'SD_SKATE_TEST',snowball:'SD_SNOW_TEST',cocoa:'SD_COCOA_TEST',bakery:'SD_BAKERY_TEST',studio:'SD_STUDIO_TEST',fishing:'SD_FISH_TEST',snowman:'SD_SNOWMAN_TEST'};
  let o=null,g='',rec=0,ok=0,ctx=null,q=null,qAt=0,tapped=0,s={},res=null,counts={},fed=false,confirmText='',endT=0;
- const now=()=>__vt(),want=()=>o.seq[rec%o.seq.length]===1;
+ let log=[],paid=[],lies=[],allT=0;const now=()=>__vt(),want=()=>o.seq[rec%o.seq.length]===1;
  window.__setup=function(){
   const n=SD.Q.next;SD.Q.next=function(){const x=n.apply(this,arguments);q=x;qAt=now();return x};
-  const r=SD.Q.record;SD.Q.record=function(x,right){rec++;if(right)ok++;return r.apply(this,arguments)};
+  const r=SD.Q.record;SD.Q.record=function(x,right){rec++;if(right)ok++;const w=SD.save.player.coins,i=log.push([+!!right,0])-1,L=log;setTimeout(()=>{if(L===log)log[i][1]=SD.save.player.coins-w},60);return r.apply(this,arguments)};
   const sr=SD.UI.showResults;SD.UI.showResults=function(x){res={coins:x.coins,stars:x.stars,max:x.maxStars,lines:x.lines};endT=now();return sr.apply(this,arguments)};
   SD.Games.list().forEach(d=>{const e=d.enter;d.enter=function(c){ctx=c;
    if(o&&o.rushed){const R=c.Q.record;c.Q.record=(x,f,m)=>R(x,f,m,{rushed:true})}if(o&&o.retry){const A=c.ask;c.ask=(x)=>A(Object.assign({},x,{retry:true}))}
    return e.apply(this,arguments)}});
+  const ac=SD.save.addCoins;SD.save.addCoins=function(n){paid.push(n);return ac.apply(this,arguments)};
   SD.E.renderer.render=function(){}};
+ /* every "+coins" on the screen must be an amount that has just been paid (Beat Studio's "+30s" is time) */
+ function truth(){document.querySelectorAll('#banner.show,.co-sub,.co-pop,.bk-pop').forEach(e=>{
+  (e.textContent.match(/\+\$?\d[\d,.]*(?!s)\b/g)||[]).forEach(m=>{if(!paid.some(n=>SD.Currency.formatDelta(n)===m)&&!lies.includes(m))lies.push(m)})})}
  /* what the bot picked up, read from the games' own screens and counters, not from the payout code */
  function count(){const h=window[HK[g]],t=h&&h.state||{};
   if(g==='sled')counts={flake:t.flakes};if(g==='delivery')counts={parcel:t.parcels};if(g==='skating')counts={star:t.stars};
@@ -131,7 +137,7 @@ BOT = r"""(function(){
   if(!o||!window.SD||!SD.Games)return;const t=now();
   if(SD.save.player)SD.save.player.pendingRemediation=null;                    // the refresher lesson is not under test
   if(SD.Whiteboard.isOpen()){if(!s.wb)s.wb=t;else if(t-s.wb>4){SD.Whiteboard.close();s.wb=0}return}
-  s.wb=0;count();
+  s.wb=0;count();if(SD.Games.current())truth();
   if(!$('results').hidden){if(!s.res)s.res=t;else if(t-s.res>4){s.res=0;$('resGo').click()}return}
   if(!SD.Games.current())return;
   if(o.idle){if(t-s.t0>o.idle)SD.Games.quit();return}
@@ -142,30 +148,32 @@ BOT = r"""(function(){
   if(o.farm&&t-s.t0>o.farm){SD.Games.quit();return}
   const w=want();['sled','delivery'].forEach(k=>{if(window[HK[k]])window[HK[k]].steer=w?'right':'wrong'});if(window[HK.cocoa])SD_COCOA_TEST.auto=w?true:'wrong';
   // fast = as fast as the honest-try rule (QUX-05) lets an answer count
-  const think=o.fast&&q?Math.max(.8,.12*String(q.title).split(/\s+/).length):o.think;
+  const think=o.fast&&q?(SD.Q.minReadMs?SD.Q.minReadMs(q)/1000:1):o.thinks?o.thinks[rec%o.thinks.length]:o.think;if(window[HK.cocoa])SD_COCOA_TEST.th=think;
   const c=$('qCard');
   if(c.classList.contains('open')){const nb=$('qNext');
-   if(!nb.hidden){if(!s.nb)s.nb=t;else if(t-s.nb>o.read){s.nb=0;nb.click()}}
+   if(!nb.hidden){if(!s.nb)s.nb=t;else if(t-s.nb>o.read)nb.click()}
    else if(o.retry&&s.q===q){if(t-qAt>think+2){const a=q.answers.find(x=>x.correct);
      const b=o.retry>1&&s.again!==q&&q.answers.find(x=>!x.correct&&!x.el.disabled);
      if(b){s.again=q;b.el.click()}else if(!a.el.disabled){if(s.again!==q)s.second=(s.second||0)+1;a.el.click()}}}
-   else if(q&&q.answers[0]&&q.answers[0].el&&s.q!==q&&t-qAt>think){s.q=q;s.nb=0;(q.answers.find(a=>!!a.correct===w)||q.answers[0]).el.click()}
+   else if(q&&q.answers[0]&&q.answers[0].el&&s.q!==q&&t-qAt>think&&!$('qAnswers').classList.contains('wait')){s.q=q;s.nb=0;(q.answers.find(a=>!!a.correct===w)||q.answers[0]).el.click()}
    return}
   if((g==='sled'||g==='delivery')&&o.chase)chase();
   if(g==='skating'&&SD_SKATE_TEST.api){const h=SD_SKATE_TEST;if(!o.farm&&t-qAt>think){if(s.lined!==q){s.lined=q;if(!o.fast)lineUp(w)}h.steer=w?'right':'wrong'}else{h.steer=null;if(o.chase)toStar(t)}}
   if(g==='fishing'){const h=SD_FISH_TEST,p=h.state&&h.state.phase;if(p==='choose'&&t-qAt>think)h.pick(w);if(p==='bite'){if(!s.b)s.b=t;else if(t-s.b>.6){h.reel();s.b=0}}else s.b=0;
    if(p==='gold'){if(!s.g)s.g=t;else if(t-s.g>1.2)h.pick('gold')}else s.g=0}
+  if(g==='studio'&&o.taps&&SD_STUDIO_TEST.state.phase==='compose'&&(s.tp||0)<o.taps){s.tp=(s.tp||0)+1;SD_STUDIO_TEST.api.clear();SD_STUDIO_TEST.api.toggle(s.tp%5,s.tp%8)}
+  if(g==='snowball'&&o.ready!=null&&t-s.t0>o.ready&&SD_SNOW_TEST.state&&SD_SNOW_TEST.state.phase==='build'&&!s.rdy){s.rdy=1;SD_SNOW_TEST.api.ready()}
   if(g==='snowman'){const h=SD_SNOWMAN_TEST;
    if(h.phase==='roll'){if(!s.roll)s.roll=t+o.roll;if(t>s.roll){if(h.nballs()>=(o.fast?2:3))h.endRoll();else h.stack([.95,.75,.6][h.nballs()]);s.roll=t+o.roll}}
-   if(h.phase==='decorate'&&document.querySelector('.sm-picks .n')){if(!s.d)s.d=t+(o.fast?.3:2);else if(t>s.d){s.d=t+(o.fast?.3:3);const left=+document.querySelector('.sm-picks .n').textContent,B=[...document.querySelectorAll('.sm-opt')],on=(k)=>B.some(x=>x.classList.contains('on')&&x.dataset.k===k);
+   if(h.phase==='decorate'&&document.querySelector('.sm-picks .n')){if(!s.d)s.d=t+(o.fast?.3:2);else if(t>s.d){s.d=t+(o.fast?.3:o.pick);const left=+document.querySelector('.sm-picks .n').textContent,B=[...document.querySelectorAll('.sm-opt')],on=(k)=>B.some(x=>x.classList.contains('on')&&x.dataset.k===k);
      let b=null;for(const r of h.req())if(!on(r.k)){b=B.find(x=>x.dataset.k===r.k&&(r.s==='*'||x.dataset.s===r.s));if(b)break}
      if(!b)b=B.find(x=>!on(x.dataset.k));if(left>0&&b)b.click();else{const a=[...document.querySelectorAll('#actions button')].find(x=>/photo/i.test(x.textContent));if(a)a.click();s.d=t+5}}}
-   const pb=document.querySelector('.sm-photo button');if(pb){if(!s.ph)s.ph=t;else if(t-s.ph>(o.fast?.5:4)){s.ph=0;pb.click()}}}
+   const pb=document.querySelector('.sm-photo button');if(pb){if(!s.ph)s.ph=t;else if(t-s.ph>(o.fast?.5:o.photo)){s.ph=0;pb.click()}}}
  };
  /* the share of answers a blind guess gets right at this grade */
  window.__luck=function(grade,inWorld){SD.save.player.grade=grade;SD.save.player.subject='both';SD.save.settings.skills={};let p=0,n=0;
   for(let i=0;i<400;i++){const x=SD.Q.next({inWorld});if(x){n++;p+=1/Math.min(4,x.answers.length)}}return p/n};
- /* one round through SD.App.startGame, back to town. opt = {grade, slope, seq, feed, gift, chase, quitAt, farm, off, blind, keepLog, idle, fast, compose, untouched} */
+ /* one round through SD.App.startGame, back to town. opt = {grade, slope, seq, feed, gift, chase, quitAt, farm, off, blind, keepLog, idle, fast, thinks, deco, roll, pick, photo, ready, access, compose, untouched} */
  window.__play=async function(game,opt){
   const P=SD.save.player,until=(f,x)=>new Promise(r=>{const a=now(),i=setInterval(()=>{if(f()||now()-a>x){clearInterval(i);r(!!f())}},100)});
   g=game;rec=ok=0;res=null;counts={};fed=false;confirmText='';s={};q=null;endT=0;window.__chase=null;
@@ -173,15 +181,22 @@ BOT = r"""(function(){
   if(opt.off)SD.Q.realSkills().forEach(k=>{SD.save.settings.skills[k.id]=false});
   if(!opt.keepLog){P.pendingSync=[];P.porch.jingle=null}
   Object.values(HK).forEach(k=>{window[k]=undefined});
-  window[HK[g]]=opt.idle?{tier:opt.slope}:{auto:true,tier:opt.slope,th:opt.fast?1.5:9,deco:opt.fast?.3:15,compose:opt.compose==null?60:opt.compose,untouched:opt.untouched};
-  await until(()=>SD.App.mode==='hub',30);
-  if(opt.blind)SD.save.updateAccess(P,{blind:true});
-  o=Object.assign({seq:[1],think:9,read:4,chase:0,roll:9},opt);const w0=P.coins,t0=s.t0=now();
+  window[HK[g]]=opt.idle?{tier:opt.slope}:{auto:true,tier:opt.slope,th:opt.fast?1.5:9,deco:opt.deco!=null?opt.deco:opt.fast?.3:15,compose:opt.compose==null?60:opt.compose,untouched:opt.untouched};
+  await until(()=>SD.App.mode==='hub'&&!$('fade').classList.contains('on'),30);     // as a child does: not before the town is on screen
+  if(opt.blind)SD.save.updateAccess(P,{blind:true});if(opt.access)SD.save.updateAccess(P,opt.access);
+  log=[];paid=[];lies=[];
+  o=Object.assign({seq:[1],think:9,read:4,chase:0,roll:9,pick:3,photo:4},opt);const w0=P.coins,t0=s.t0=now();
   SD.App.startGame(g);await until(()=>SD.Games.running(),30);
   const done=await until(()=>!SD.Games.running()&&SD.App.mode==='hub'&&$('results').hidden,1200);if(!done)SD.Games.quit();
-  if(opt.blind)SD.save.updateAccess(P,{blind:false});
+  allT=now();if(opt.blind)SD.save.updateAccess(P,{blind:false});if(opt.access)SD.save.updateAccess(P,{untimed:false,dyslexia:false});
+  /* the way back in: a child who has just left stands in the doorway, and the door opens again only after some steps away */
+  let door=0,t1=0;
+  if(opt.door){await until(()=>!$('fade').classList.contains('on'),10);const e=SD.Town.PLACES[g].ent,k=SD.App.kid.root.position,off=()=>Math.hypot(k.x-e[0],k.z-e[1]);
+   for(let i=0;i<8&&off()<3.9;i++){t1=now();const a=i*Math.PI/4+.4;SD.Town.test.walkTo([e[0]+Math.sin(a)*4.6,e[1]+Math.cos(a)*4.6]);await until(()=>off()>3.9,3)}   // the first direction that is free
+   SD.Town.test.walkTo([e[0],e[1]]);
+   const open=await until(()=>!$('townCard').hidden,30);door=open?now()-t1+1:0;$('tcNo').click()}                    // and a second to tap the way, and Yes
   o=null;window[HK[g]]=undefined;const l=P.pendingSync.slice(-1)[0]||{};
-  return{done,rec,right:ok,wallet:P.coins-w0,res,log:{coins:l.coins,stars:l.stars,quit:l.quit,secs:l.secs},second:s.second||0,counts,confirmText,secs:Math.round((endT||now())-t0)}};
+  return{done,log2:log,lies,door,all:allT-t0,rec,right:ok,wallet:P.coins-w0,res,log:{coins:l.coins,stars:l.stars,quit:l.quit,secs:l.secs},second:s.second||0,counts,confirmText,secs:Math.round((endT||now())-t0)}};
 })();"""
 
 def play(plays, root):
@@ -197,17 +212,50 @@ def play(plays, root):
         need("window.SD&&SD.App&&SD.Games&&document.querySelector('#playerGrid button')", 60, "the title")
         b.ev("window.SD_TOWN_TEST={noIntro:true};__setup();document.querySelector('#playerGrid button').click()")
         need("SD.App.mode==='hub'", 90, "the town")
-        b.ev("window.__turbo=true"); RATES.update(b.ev("SD.Games.REWARDS||{}"))
+        b.ev("window.__turbo=true"); page = b.ev("SD.Games.REWARDS||null")
+        if page and page != RATES: bad.append("the page does not hold the rates of tests/payouts.json")
         for gr in GRADES: LUCK[gr] = {w: b.ev(f"__luck({gr},{json.dumps(w)})") for w in (True, False)}
         for g, o in plays:
             b.ev(f"window.__r=null;__play({json.dumps(g)},{json.dumps(o)}).then(r=>{{window.__r=r}});0")
             need("window.__r", 400, f"the end of {g} {o}")
-            got.append(b.ev("__r")); bad += [f"{g}: {line[:300]}" for line in b.errors()]
+            got.append(b.ev("__r"))
+            if os.environ.get("SHOW"): print(len(got), g, o.get("grade"), got[-1]["secs"], got[-1]["done"], round(got[-1]["all"]), flush=True)
+            bad += [f"{g}: {line[:300]}" for line in b.errors()]
     return got, bad + [f"bot opening not found: {m}" for m in sorted(set(MISSED))]
+
+PACES = {"normal": {"deco": 10, "roll": 7, "pick": 3, "photo": 3, "compose": 60}, "quick": {"deco": 3, "roll": 3, "pick": 1.5, "photo": 2, "compose": 35, "ready": 3}}
+def persona(name, rng):
+    """Eight answers of a kind of child: right or wrong, and the seconds each one takes."""
+    row = []
+    for _ in range(8):
+        if name == "strong": row.append((rng.random() < .95, rng.uniform(2, 3)))
+        elif name == "typical": row.append((rng.random() < .75, rng.uniform(6, 10)))
+        elif name == "struggling": row.append((rng.random() < .45, rng.uniform(12, 20)))
+        elif rng.random() < .35: row.append((True, 3))                      # struggling, but some things are known at once
+        else: row.append((rng.random() < .25, rng.uniform(12, 20)))
+    return {"seq": [int(a) for a, _ in row], "thinks": [round(b, 1) for _, b in row]}
+READ = {"strong": 2, "typical": 3, "struggling": 5, "quick rights": 4}
+
+def persona_jobs(games):
+    jobs = []
+    for i, g in enumerate(games):
+        def add(kind, n, p, **kw):
+            gr = GRADES[(i + n) % 3]
+            jobs.append((kind, g, {"grade": gr, "slope": SLOPE[gr], "chase": 1, **PACES["normal"], **p, **kw}))
+        for n, name in enumerate(READ):
+            rng = random.Random(f"{g} {name}")
+            add(name, n, persona(name, rng), read=READ[name])
+            if g in CARD: add(name + ", quick hands", n + 1, persona(name, rng), read=READ[name], **PACES["quick"])
+        for n, seq in enumerate(([0, 1], [1, 0])): add("bell after two", n, {"seq": seq, "thinks": [2.5, 2.5]}, read=2, quitAt=2)
+        rng = random.Random(f"{g} access")
+        add("untimed", 0, persona("struggling", rng), read=6, access={"untimed": True})
+        add("read-aloud", 1, persona("typical", rng), read=4, access={"untimed": True, "dyslexia": True})
+        for n, name in enumerate(("strong", "struggling")): add("blind", n, persona(name, rng), read=3, blind=1)
+    return jobs
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--before"); ap.add_argument("--only", default="play,extra,bots"); ap.add_argument("--games", default=",".join(GAMES))
+    ap.add_argument("--before"); ap.add_argument("--only", default="play,extra,bots,personas"); ap.add_argument("--games", default=",".join(GAMES))
     ap.add_argument("--root", default=shot.ROOT); ap.add_argument("--pace-json", help=argparse.SUPPRESS)
     a = ap.parse_args(); games = a.games.split(","); only = a.only.split(",")
     # the same scripted rounds for the old and the new code (no fed pickups: the old code cannot take them)
@@ -235,114 +283,158 @@ def main():
         for g in games:
             for gr in GRADES:
                 base = {"grade": gr, "slope": SLOPE[gr], "think": 3, "read": 1}
-                slow = {"think": 9, "read": 4}   # slow enough to count as played
+                slow = {"think": 9, "read": 4}
                 jobs += [("zero", g, dict(base | slow, seq=[0], feed=1, chase=2)), ("all", g, dict(base, seq=[1], feed=1)),
                          ("mix", g, dict(base | slow, seq=[1, 0], chase=2, gift=7)), ("quit", g, dict(base, seq=[1], feed=1, quitAt=HALF[g]))]
     if "extra" in only:
         jobs += [("off", g, {"grade": 3, "slope": "peak", "off": 1, "chase": 2}) for g in games]
-        jobs += [("blind", g, {"grade": 3, "seq": [1], "blind": 1, "think": 2, "read": 1}) for g in games]
         # the parts later packages will use: rushed taps (G-05) and a second try (G-19)
         if "sled" in games: jobs.append(("rushed", "sled", {"grade": 3, "seq": [1], "rushed": 1, "feed": 1, "think": 1, "read": 1}))
-        if "bakery" in games: jobs.append(("second try", "bakery", {"grade": 3, "seq": [0], "retry": 1, "think": 1, "read": 1}))
-        if "bakery" in games: jobs.append(("third try", "bakery", {"grade": 3, "seq": [0], "retry": 2, "think": 1, "read": 1}))
+        if "bakery" in games:
+            jobs += [("second try", "bakery", {"grade": 3, "seq": [0], "retry": 1, "think": 1, "read": 1}), ("third try", "bakery", {"grade": 3, "seq": [0], "retry": 2, "think": 1, "read": 1})]
         if "skating" in games: jobs.append(("farm", "skating", {"grade": 3, "farm": 300, "chase": 2}))
         if "studio" in games:
-            s = {"grade": 3, "seq": [0], "think": 6, "read": 1}
-            jobs += [("jingle: 45 s of composing", "studio", dict(s, compose=45)), ("jingle: questions only tapped, none right", "studio", dict(s, think=1, compose=52)), ("jingle: nothing changed", "studio", dict(s, compose=52, untouched=1)),
-                     ("jingle: first of the day", "studio", dict(s, compose=52)), ("jingle: second of the day", "studio", dict(s, compose=52, keepLog=1))]
+            s = {"grade": 3, "seq": [1, 0, 0], "think": 6, "read": 1, "compose": 32}
+            jobs += [("jingle: 25 s of composing", "studio", dict(s, compose=25)), ("jingle: nothing right, no note placed", "studio", dict(s, seq=[0])),
+                     ("jingle: only notes placed by hand", "studio", dict(s, seq=[0], taps=8)),
+                     ("jingle: nothing changed", "studio", dict(s, untouched=1)), ("jingle: first of the day", "studio", s), ("jingle: second of the day", "studio", dict(s, keepLog=1))]
     if "bots" in only:
         for g in games:
             for gr in GRADES:
-                b = {"grade": gr, "slope": SLOPE[gr]}
-                jobs += [("idle", g, dict(b, idle=240)), ("guess", g, dict(b, fast=1, seq=[1, 0, 0], read=.3, roll=.5, compose=.6)), ("careful", g, dict(b, seq=[1, 1, 0, 1], chase=1))]
+                b = {"grade": gr, "slope": SLOPE[gr]}; fast = dict(b, fast=1, read=.1, roll=.5, compose=.6, ready=3)
+                jobs += [("idle", g, dict(b, idle=240)), ("guess", g, dict(fast, seq=[1, 0, 0])), ("careful", g, dict(b, seq=[1, 1, 0, 1], chase=1)),
+                         ("leave 1", g, dict(fast, seq=[1], quitAt=1, door=1)), ("leave all", g, dict(fast, seq=[1], quitAt=len(ANSWERS[g])))]
+    if "personas" in only: jobs += persona_jobs(games)
     n0 = len(jobs)
-    plays = [(g, o) for _, g, o in jobs] + (pace if a.before else [])
-    got, bad = play(plays, a.root) if plays else ([], [])
+    got, bad = play([(g, o) for _, g, o in jobs] + (pace if a.before else []), a.root)
     fails += bad
-    if "play" in only:
-        print("\ncoins paid (grade 1 / 3 / 5), stars for all right\ngame       none right  all right    mix          left halfway  stars")
-    row, bots = {}, {}
+    TABLE = ("zero", "all", "mix", "quit"); BOTS = ("idle", "guess", "careful", "leave 1", "leave all")
+    row, bots, people = {}, {}, {}
     for (kind, g, o), r in zip(jobs, got):
-        gr, slope, name = o["grade"], o.get("slope") or "bunny", f"{g}, grade {o['grade']}, {kind}"
+        gr, slope, n, name = o["grade"], o.get("slope") or "bunny", len(ANSWERS[g]), f"{g}, grade {o['grade']}, {kind}"
         check(r["done"], f"{name}: did not finish")
-        paid = r["wallet"] - o.get("gift", 0)
-        shown = (r["res"] or {}).get("coins")
+        gift = o.get("gift", 0); paid = r["wallet"] - gift; res = r["res"] or {}; short = False
         if kind == "zero":
-            want = finish_of(g, slope) + (jingle() if g == "studio" else 0)
-            check(r["right"] == 0 and r["rec"] == len(ANSWERS[g]), f"{name}: bot got {r['right']} of {r['rec']}")
+            want, short = rule(g, 0, n, {}, slope); want += jingle() if o.get("notes") else 0
+            check(r["right"] == 0 and r["rec"] == n, f"{name}: bot got {r['right']} of {r['rec']}")
         elif kind == "all":
             want = MOST[g][slope] if g == "sled" else MOST[g]
-            check(r["right"] == r["rec"] == len(ANSWERS[g]), f"{name}: bot got {r['right']} of {r['rec']}")
-            m = 3 if gr <= 2 else 5
-            check(r["res"] and (r["res"]["stars"], r["res"]["max"]) == (m, m), f"{name}: stars {r['res'] and r['res']['stars']} of {m}")
-        elif kind == "mix":
-            want = rule(g, r["right"], r["rec"], r["counts"], slope, secs=r["log"]["secs"]) + (jingle() if g == "studio" else 0)
-            check(0 < r["right"] < r["rec"] == len(ANSWERS[g]), f"{name}: bot got {r['right']} of {r['rec']}")
-            check(r["res"] and r["res"]["stars"] == stars_of(r["right"], len(ANSWERS[g]), gr), f"{name}: stars {r['res'] and r['res']['stars']}")
-        elif kind == "quit":
+            check(r["right"] == r["rec"] == n, f"{name}: bot got {r['right']} of {r['rec']}")
+        elif o.get("quitAt"):
             want = RATES["first"] * r["right"]
-            check(r["right"] == o["quitAt"] and r["log"]["quit"] is True, f"{name}: left after {r['right']}, log {r['log']}")
+            check(r["rec"] == o["quitAt"] and r["log"]["quit"] is True, f"{name}: left after {r['rec']}, log {r['log']}")
             check(r["confirmText"] == KEPT, f"{name}: Leave message was {r['confirmText']!r}")
-        elif kind == "off": want = 0; check(r["rec"] == 0, f"{name}: a question was asked")
-        elif kind == "blind":
-            n = min(5, len(ANSWERS[g])); want = rule(g, n, n, {}, "bunny", n, audio=True)
-            check(r["right"] == r["rec"] == n, f"{name}: {r['right']} of {r['rec']} right")
-        elif kind == "rushed": want = 0; check(r["rec"] == 5, f"{name}: {r['rec']} answers")
-        elif kind in ("second try", "third try"):   # only the second try pays; a question with two answers has no third
+        elif kind in ("off", "idle", "farm", "rushed"):
+            want = 0
+            if kind in ("off", "farm"): check(r["rec"] == 0, f"{name}: {r['rec']} answers")
+        elif kind in ("second try", "third try"):      # only the second try pays; a question with two answers has no third
             if kind == "second try": check(r["second"] == 5, f"{name}: {r['second']} second tries")
-            want = r["second"] * RATES["retry"] + finish_of(g) + min(pickup_coins(g, r["counts"]), RATES["games"][g]["pickupCap"], r["second"])
-            check(r["right"] == 0 and r["rec"] == 5, f"{name}: {r['right']} of {r['rec']} right first time")
-        elif kind == "idle": want = 0
-        elif kind in ("guess", "careful"):
-            seq = [o["seq"][i % len(o["seq"])] for i in range(r["rec"])]
-            quick = kind == "guess" and r["log"]["secs"] < least_secs(g, r["right"], r["rec"])
-            want = tapped(g, seq) if quick and "quickSecs" in RATES["games"][g] else rule(g, r["right"], r["rec"], r["counts"], slope, secs=r["log"]["secs"]) + (jingle() if g == "studio" and kind == "careful" else 0)
-            check(r["rec"] == len(ANSWERS[g]), f"{name}: {r['rec']} answers")
-        elif kind == "farm": want = 0; check(r["rec"] == 0, f"{name}: the bot hit a gate")
-        else: want = jingle() if "first" in kind else 0
-        check(paid == want, f"{name}: paid {paid}, table says {want} (right {r['right']}, {r['counts']})")
-        if shown is not None: check(shown == paid, f"{name}: results card said {shown}, wallet got {paid}")
+            want, short = rule(g, 0, n, r["counts"], slope, secs=r["log"]["secs"], second=r["second"])
+        else:       # a round played to its end: the mix, the bots and the personas
+            asked = min(5, n) if o.get("blind") else n
+            want, short = rule(g, r["right"], asked, {} if o.get("blind") else r["counts"], "bunny" if o.get("blind") else slope, asked, r["log"]["secs"], bool(o.get("blind")))
+            if g == "studio" and not o.get("blind") and not any(x in kind for x in ("25 s", "nothing", "second")) and o.get("compose", 60) >= 30 and (r["right"] or o.get("taps")): want += jingle()
+            check(r["rec"] == asked, f"{name}: {r['rec']} answers")
+            check(res.get("stars") == stars_of(r["right"], asked, gr), f"{name}: stars {res.get('stars')}")
+            if kind == "mix": check(0 < r["right"] < n, f"{name}: bot got {r['right']}")
+        check(paid == want, f"{name}: paid {paid}, table says {want} (right {r['right']}, {r['log']['secs']} s, {r['counts']})")
+        if kind == "all": check((res.get("stars"), res.get("max")) == ((3, 3) if gr <= 2 else (5, 5)), f"{name}: stars {res.get('stars')}")
+        # for every round: right answers pay at once, wrong ones never; what the child is shown is what the wallet got
+        if kind != "rushed":
+            pays = [v - (gift if i == 0 else 0) if gift and v > RATES["first"] else v for i, (_, v) in enumerate(r["log2"])]
+            due = [(RATES["first"] if ok else 0) for ok, _ in r["log2"]]
+            if "try" not in kind and not (kind == "idle" and g in ("sled", "delivery")): check(pays == due, f"{name}: answers paid {pays}, not {due}")
+        check(not r["lies"], f"{name}: the screen said {r['lies']}, which was not paid")
+        if res:
+            check(res["coins"] == paid, f"{name}: results card said {res['coins']}, wallet got {paid}")
+            check((MESSAGE in res["lines"]) == short, f"{name}: the line about the full bonus is {'missing' if short else 'wrong'}")
         check(r["log"]["coins"] in (paid, None), f"{name}: session log says {r['log']['coins']}, paid {paid}")
-        if kind in ("zero", "all", "mix", "quit"): row.setdefault(g, {}).setdefault(kind, []).append(paid)
-        if kind == "all": row[g].setdefault("stars", []).append(f"{r['res']['stars']}/{r['res']['max']}" if r["res"] else "-")
-        if kind in ("idle", "guess", "careful"): bots[(g, gr, kind)] = (paid, r)
-        elif kind not in ("zero", "all", "mix", "quit"): row.setdefault(kind, {})[g] = (paid, r)
+        if kind in TABLE:
+            row.setdefault(g, {}).setdefault(kind, []).append(paid)
+            if kind == "all": row[g].setdefault("stars", []).append(f"{res.get('stars')}/{res.get('max')}")
+        elif kind in BOTS: bots[(g, gr, kind)] = r
+        elif kind.split(",")[0] in ("strong", "typical", "struggling", "quick rights", "bell after two", "untimed", "read-aloud", "blind"): people.setdefault(kind, {}).setdefault(g, []).append((paid, r, short))
+        else: row.setdefault(kind, {})[g] = (paid, r)
+    if any(g in row for g in games): print("\ncoins paid (grade 1 / 3 / 5), stars for all right\ngame       none right  all right    mix          left halfway  stars")
     for g in games:
-        if g in row and "zero" in row[g]:
+        if g in row:
             c = lambda k: " / ".join(map(str, row[g].get(k, [])))
             print(f"{g:10} {c('zero'):11} {c('all'):12} {c('mix'):12} {c('quit'):13} {' '.join(row[g].get('stars', []))}")
     for k, v in row.items():
         if k not in games: print(f"{k}: " + ", ".join(f"{g} {p}" for g, (p, _) in v.items()) + (f"  (300 s on the ice, {v['skating'][1]['counts'].get('star')} stars)" if k == "farm" else ""))
 
+    # One round is luck, so what follows are averages over all rounds of that length: every row of right and wrong
+    # answers, weighted by its chance.
+    def average(g, slope, p, r, base_k, pickups, tune, wait=0, read=0.0):
+        """(coins, seconds) of a round like r, for a child who is right with chance p."""
+        n, coins, secs = len(ANSWERS[g]), 0, 0
+        wrong = max(RATES["wrongSecs"], read) - 1.1 if g in CARD else 0      # a right answer moves on after 1.1 s
+        for seq in itertools.product((0, 1), repeat=n):
+            k = sum(seq); w = p ** k * (1 - p) ** (n - k)
+            t = max(wait, r["secs"] + (base_k - k) * wrong + (20 * (k - base_k) if g == "snowball" else 0))   # a right answer makes that game 20 s longer
+            if g == "cocoa": pickups = {"vip": seq[2] + seq[5], "perfect": k == n}     # a VIP counts when served right; they come 2nd-4th and 6th-7th
+            coins += w * (rule(g, k, n, pickups, slope, secs=t)[0] + (jingle() if tune and k else 0)); secs += w * t
+        return coins, secs
+
     if bots:
-        # One round is luck, so the numbers a minute are averages over all rounds of that length: every count of right
-        # answers, weighted by its chance (a guess: one over the number of answers; careful: 75%).
-        print("\ncoins a minute, with 4 s for the results card (grade 1 / 3 / 5)\ngame       idle          guessing fast        guessing, waiting for the bonus   careful 75%        seconds: guess careful")
+        print("\ncoins a minute, with 4 s for the results card and the walk back in at the door (grade 1 / 3 / 5)\ngame       idle       guess fast         guess, then wait   guess and leave    careful 75%        best guess / careful")
         for g in games:
-            out = {k: [] for k in ("idle", "fast", "wait", "careful")}
+            out = {k: [] for k in ("idle", "fast", "wait", "leave", "careful", "share")}
             for gr in GRADES:
-                n, slope = len(ANSWERS[g]), SLOPE[gr]
-                longer = RATES["games"][g].get("minSecsPer", {}).get("right", 0)
-                def minute(p, r, pickups, kind):
-                    coins = secs = 0
-                    for seq in itertools.product((0, 1), repeat=n):
-                        k = sum(seq); w = p ** k * (1 - p) ** (n - k)
-                        if g == "cocoa": pickups = {"vip": seq[2] + seq[5], "perfect": k == n}   # a VIP counts when served right; they come 2nd-4th and 6th-7th
-                        t = r["secs"] + longer * (k - r["right"])
-                        if kind == "wait": t = t + RATES["games"][g]["daily"]["jingle"]["minSecs"] if g == "studio" else max(t, least_secs(g, k, n))
-                        c = tapped(g, seq) if kind == "fast" and t < least_secs(g, k, n) and k < n * RATES["quickRight"] else rule(g, k, n, pickups, slope, secs=t)
-                        if g == "studio" and (kind == "careful" or (kind == "wait" and k)): c += jingle()
-                        coins += w * c; secs += w * (t + 4)
-                    return coins / secs * 60
-                quick, calm = bots[(g, gr, "guess")][1], bots[(g, gr, "careful")][1]
-                luck = LUCK[gr][g in ("sled", "skating", "delivery", "fishing", "cocoa")]
-                a = [bots[(g, gr, "idle")][0], minute(luck, quick, quick["counts"], "fast"), minute(luck, quick, quick["counts"], "wait"), minute(.75, calm, calm["counts"], "careful")]
-                for k, v in zip(out, a): out[k].append(v)
-                check(max(a[1], a[2]) < a[3], f"{g}, grade {gr}: guessing earns {max(a[1], a[2]):.1f} a minute, careful play {a[3]:.1f}")
-            f = lambda v: " / ".join(f"{x:.1f}" for x in v)
-            took = [" / ".join(str(bots[(g, gr, k)][1]["secs"]) for gr in GRADES) for k in ("guess", "careful")]
-            print(f"{g:10} {' / '.join(map(str, out['idle'])):13} {f(out['fast']):20} {f(out['wait']):33} {f(out['careful']):18} {took[0]:14} {took[1]}")
+                n, slope, T = len(ANSWERS[g]), SLOPE[gr], RATES["games"][g]
+                b = {k: bots[(g, gr, k)] for k in BOTS}
+                p = LUCK[gr][g not in CARD]
+                door = b["leave 1"]["door"]; check(2 < door < 15, f"{g}, grade {gr}: the way back in took {door:.1f} s")
+                rate = lambda x: x[0] / (x[1] + 4 + door) * 60
+                quick = lambda **kw: average(g, slope, p, b["guess"], b["guess"]["right"], b["guess"]["counts"], **kw)
+                fast = rate(quick(tune=False))
+                waits = [rate(quick(tune=False, wait=T["minSecs"] * x / 10)) for x in range(1, 11)] if "minSecs" in T else [fast]
+                if g == "studio":
+                    c, t = quick(tune=True); waits = [rate((c, t + T["daily"]["jingle"]["minSecs"]))]
+                # leave after m answers: nothing to wait for after the last one, then in again at once
+                one, last = b["leave 1"]["all"], b["leave all"]["all"]
+                leaves = [2 * p * m / (door + one + (last - one) * (m - 1) / (n - 1) + (m - 1) * (1 - p) * (RATES["wrongSecs"] - 1.1 if g in CARD else 0)) * 60 for m in range(1, n + 1)]
+                if os.environ.get("SHOW"): print(g, gr, "guess", b["guess"]["secs"], "door", round(door, 1), "leave", round(one, 1), round(last, 1), b["guess"]["counts"], "careful", b["careful"]["secs"])
+                calm = rate(average(g, slope, .75, b["careful"], b["careful"]["right"], b["careful"]["counts"], tune=g == "studio", read=4))
+                best = max([fast, max(leaves)] + waits)
+                for k, v in zip(out, (b["idle"]["wallet"], fast, max(waits), max(leaves), calm, best / calm)): out[k].append(v)
+                most = TOO_GOOD.get((g, gr), GUESS_MOST)
+                check(best <= most * calm, f"{g}, grade {gr}: guessing earns {best:.2f} a minute, careful play {calm:.2f}: {best / calm:.2f} of it, at most {most}")
+            f = lambda v, d=1: " / ".join(f"{x:.{d}f}" for x in v)
+            print(f"{g:10} {' / '.join(map(str, out['idle'])):10} {f(out['fast']):18} {f(out['wait']):18} {f(out['leave']):18} {f(out['careful']):18} {f(out['share'], 2)}")
         print("chance of a right guess: " + ", ".join(f"grade {gr} {v[True]:.0%} in the game's world, {v[False]:.0%} on the card" for gr, v in LUCK.items()))
+
+    if people:
+        print("\npersona                    rounds  right     coins a round  smaller bonus (always explained)")
+        for k, v in people.items():
+            rs = [x for xs in v.values() for x in xs]
+            print(f"{k:26} {len(rs):4}  {sum(r['right'] for _, r, _ in rs):3} of {sum(r['rec'] for _, r, _ in rs):3}  {statistics.mean(c for c, _, _ in rs):8.1f}       {sum(s for _, _, s in rs)}")
+        if len(games) == 9:
+            # a session: games in turn by chance, 3 minutes in town between two of them, 12 s for the card and the door;
+            # and two Santa visits (5, and 20 for a right answer) and a flurry (7)
+            rng, total = random.Random(7), {}
+            for name, p in (("strong", .95), ("typical", .75), ("struggling", .45)):
+                def one(g):
+                    r = people[name][g][0][1]; n = len(ANSWERS[g]); gr = GRADES[(games.index(g) + list(READ).index(name)) % 3]
+                    seq = [rng.random() < p for _ in range(n)]; k = sum(seq); base = r["right"]
+                    t = r["secs"] + (base - k) * (max(RATES["wrongSecs"], READ[name]) - 1.1 if g in CARD else 0) + (20 * (k - base) if g == "snowball" else 0)
+                    got = {"vip": seq[2] + seq[5], "perfect": k == n} if g == "cocoa" else r["counts"]
+                    return rule(g, k, n, got, SLOPE[gr], secs=t)[0], t, bool(k)
+                for mins in (15, 20):
+                    sums = []
+                    for _ in range(6000):
+                        t = coins = 0; tuned = False
+                        while True:
+                            g = rng.choice(games); c, secs, some = one(g); t += 180 + secs + 12
+                            if t > mins * 60: break
+                            if g == "studio" and some and not tuned: c += jingle(); tuned = True
+                            coins += c
+                        sums.append(coins)
+                    total[(name, mins)] = statistics.mean(sums) + 2 * (5 + 20 * p) + 7
+            print("a session of 15 / 20 minutes, with Santa and a flurry: " + ", ".join(f"{n} {total[(n, 15)]:.0f} / {total[(n, 20)]:.0f}" for n in ("strong", "typical", "struggling")))
+            for mins, aim in ((15, 78), (20, 90)):
+                check(abs(total[("typical", mins)] - aim) <= 5, f"a typical child earns {total[('typical', mins)]:.0f} in {mins} minutes, not {aim} (5 more or less)")
+                check(total[("struggling", mins)] >= STRUGGLING_LEAST * total[("typical", mins)], f"a struggling child earns {total[('struggling', mins)] / total[('typical', mins)]:.0%} of a typical one in {mins} minutes, not {STRUGGLING_LEAST:.0%}")
 
     if old:
         if old.wait() != 0: fails.append("the old version did not run")

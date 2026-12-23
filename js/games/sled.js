@@ -982,7 +982,7 @@
       };
       const onBlur = () => { keys.l = keys.r = false; };
       window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKey); window.addEventListener("blur", onBlur);
-      let drag = null, touched = false;     // touched = the child steered since the last gate row
+      let drag = null, touched = false;     // touched = the child has steered on this ride
       ctx.onPointer((e) => {
         if (phase !== "run") return;
         if (e.type !== "move" || drag) touched = true;     // a pointer that only passes over is not steering
@@ -1240,8 +1240,8 @@
         let lane = -1;
         for (let i = 0; i < nAns; i++) if (Math.abs(sx - gx[i]) < GATE_HW * gates[i].sc + 0.25) lane = i;
         const ok = lane === rightLane, ms = Math.round((T - askT) * 1000 / TS), rightText = gates[rightLane].text;
-        // since the last row, not since the question came up: a child already in the right lane has nothing to steer
-        const noInput = !touched; touched = false;
+        // a child already in the right lane has nothing to steer, so only a ride nobody has touched yet does not count
+        const noInput = !touched;
         try { ctx.Q.record(q, ok, ms, { noInput }); } catch (e) { console.error(e); }
         roundI++; rs = "after"; lastPassT = T; nextAskT = Math.max(askT + roundGap, T + 3.5 * a11yT);
         const G = gates[rightLane];
@@ -1249,7 +1249,8 @@
         choiceSpeech = "";
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
         if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
-        if (ok) {
+        if (noInput) say("Steer to the right gate! ◀ ▶", 2600 * a11yT, "Steer to the right gate! Use the arrow keys, or drag.");
+        else if (ok) {
           sparkBurst(G.x, h(rowZ) + SIGN_Y * G.sc, rowZ, 34, 6.2);
           rideRight(rightText);
         } else {

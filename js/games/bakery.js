@@ -1604,7 +1604,7 @@
         sfx("right");
         if (streak >= 2) sfx("combo", streak);
         kid.react(streak >= 3 ? "cheer" : "hop");
-        if (ctx.gain()) flyCoins(ctx.gain(), OVEN_POS);
+        flyCoins(ctx.gain(), OVEN_POS);
         ctx.banner("Fresh out of the oven! Frost & decorate your cookie!", 2800, true);
       } else {
         streak = 0;

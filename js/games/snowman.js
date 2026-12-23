@@ -3,7 +3,8 @@
    Flow: optional Workshop Theme Request -> roll snowballs (drag; they grow, spin and leave a track)
    -> stack 2-5 on the stand (a dotted ring shows the size that fits; Squish / Take one off) -> "Ready to decorate" -> question break -> decorate from the tray
    -> photo moment -> results.
-   Coins (SD.Games.REWARDS): right answers pay at once; a matched theme (Style Bonus) and using every pick are pickups.
+   Coins (SD.Games.REWARDS): right answers pay at once; a matched theme and using every pick are pickups (paid at the end, never announced as
+   coins: what they pay depends on the whole round).
    Stars come from right answers, like in every game.
    Test hook (harmless): set window.SD_SNOWMAN_TEST = {} before starting; it gets .phase, .ball(), .stand(), .at(x,z), .grow(r), .info(). */
 (function (SD) {
@@ -371,7 +372,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     injectCss();
     const layer = document.createElement("div"); layer.id = "smLayer";
     layer.innerHTML = `<div class="sm-hint"><span>👆</span><b>Tap or drag!</b></div>` +
-      `<div class="sm-theme" role="status" aria-live="polite"><span class="th-ic" aria-hidden="true">${theme.icon}</span><div class="th-txt"><span class="th-k">Workshop Request <span class="th-tag">Style Bonus</span></span><span class="th-name">${U.esc(theme.name)}</span><span class="th-sub">${U.esc(theme.reqLabel)}</span></div></div>` +
+      `<div class="sm-theme" role="status" aria-live="polite"><span class="th-ic" aria-hidden="true">${theme.icon}</span><div class="th-txt"><span class="th-k">Workshop Request <span class="th-tag">✨</span></span><span class="th-name">${U.esc(theme.name)}</span><span class="th-sub">${U.esc(theme.reqLabel)}</span></div></div>` +
       `<div class="sm-tray"></div><div class="sm-flash"></div>`;
     document.body.appendChild(layer);
     const hintEl = layer.querySelector(".sm-hint"), themeEl = layer.querySelector(".sm-theme"), trayEl = layer.querySelector(".sm-tray"), flashEl = layer.querySelector(".sm-flash");
@@ -805,7 +806,6 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     setPhase("ask");
     const qr = await ctx.ask({ count: QCOUNT });
     const correct = qr.correct || 0, total = qr.total || 0, picksTotal = 2 + correct;
-    const styleTag = "✨ Bonus";   // no amount: what it pays depends on the whole round (SD.Games.payout)
 
     /* ===== 3. decorate ===== */
     setPhase("decorate");
@@ -814,7 +814,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     const used = () => Object.keys(placed).length;
     ctx.chips(null);         // picks are shown once, in the tray header
     trayEl.innerHTML = `<div class="sm-picks"><span class="n"></span><span class="t"></span><span class="dots"></span></div>` +
-      `<div class="sm-req"><span class="sm-req-h">${theme.icon} ${U.esc(theme.name)}</span><div class="sm-req-pills"></div><span class="sm-req-b">${styleTag}</span></div>` +
+      `<div class="sm-req"><span class="sm-req-h">${theme.icon} ${U.esc(theme.name)}</span><div class="sm-req-pills"></div><span class="sm-req-b">✨</span></div>` +
       `<div class="sm-tip">Tap to add. Tap again to take it off.</div><div class="sm-grid">` +
       CATS.map((c) => `<div class="sm-row${c.opts.length === 1 ? " one" : ""}" data-cat="${c.k}"><span class="sm-lbl">${c.label}</span>${c.opts.map((o) => `<button class="sm-opt${isReqOpt(c.k, o.s) ? " req" : ""}" data-k="${c.k}" data-s="${o.s}" aria-label="${o.name}" title="${o.name}">${o.icon}</button>`).join("")}</div>`).join("") + "</div>";
     const picksEl = trayEl.querySelector(".sm-picks"), reqEl = trayEl.querySelector(".sm-req"), reqPillsEl = reqEl.querySelector(".sm-req-pills"), reqBadgeEl = reqEl.querySelector(".sm-req-b");
@@ -826,7 +826,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
       const matched = isThemeMatched();
       reqEl.classList.toggle("done", matched);
       reqPillsEl.innerHTML = theme.req.map((r) => { const ok = isReqItem(r); return `<span class="sm-req-p${ok ? " ok" : ""}">${ok ? "✓ " : ""}${U.esc(r.label)}</span>`; }).join("");
-      reqBadgeEl.textContent = matched ? `✓ ${styleTag}` : styleTag;
+      reqBadgeEl.textContent = matched ? "✓ ✨" : "✨";
       trayEl.querySelectorAll(".sm-opt").forEach((b) => b.classList.toggle("on", placed[b.dataset.k] === b.dataset.s));
       trayEl.querySelectorAll(".sm-row").forEach((r) => r.classList.toggle("locked", !picksLeft && !placed[r.dataset.cat]));
     }
@@ -913,7 +913,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
         });
       });
       renderTray(true);
-      if (!wasMatched && nowMatched) { kid.react("hop"); note(`✨ ${theme.name}! Style Bonus!`); }
+      if (!wasMatched && nowMatched) { kid.react("hop"); note(`✨ ${theme.name}! You matched the request!`); }
       else { say(opt.name); if (!picksLeft) note("All picks used! Take a photo when you’re ready. 📸"); }
     }
 
@@ -923,7 +923,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     kidTo(KID_DX, KID_DZ).then(() => { if (ctx.alive) kid.faceTo(-1.15); });
     trayEl.classList.add("open");
     const pickMsg = correct ? `${correct} right! ${picksTotal} picks!` : `${picksTotal} picks. Let’s decorate!`;
-    ctx.banner(pickMsg, 3600, `${correct ? `You got ${correct} right, so you` : "You"} get ${picksTotal} decoration picks. Optional goal: ${theme.name}, ${theme.reqLabel}, for a Style Bonus!`);
+    ctx.banner(pickMsg, 3600, `${correct ? `You got ${correct} right, so you` : "You"} get ${picksTotal} decoration picks. Optional goal: ${theme.name}, ${theme.reqLabel}!`);
     if (correct >= 2) { sfx("cheer"); kid.react("cheer"); }
     await new Promise((res) => {
       ctx.actions([{ label: "📸 Take a photo", kind: "green", onClick: () => { if (!used()) { note("Pick a decoration first!"); return; } res(); } }]);
@@ -964,7 +964,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     if (themeMatched) ctx.pickup("theme");
     if (picksLeft <= 0) ctx.pickup("allPicks");
     const photoEl = document.createElement("div"); photoEl.className = "sm-photo";
-    const bonusHtml = themeMatched ? `<div class="sm-bonus">✨ ${U.esc(theme.name)} · Style Bonus!</div>` : "";
+    const bonusHtml = themeMatched ? `<div class="sm-bonus">✨ ${U.esc(theme.name)} · Request matched!</div>` : "";
     photoEl.innerHTML = `<div class="sm-pol">${photo ? `<img alt="Photo of your snowman" src="${photo}">` : `<img alt="">`}<div class="sm-cap">${U.esc(name)}</div><div class="sm-by">built by ${U.esc(pname)} · ${balls.length} snowballs</div>${bonusHtml}</div><button class="btn green">Yay! 🎉</button>`;
     layer.appendChild(photoEl); void photoEl.offsetWidth; photoEl.classList.add("show");
     ctx.chips(null);

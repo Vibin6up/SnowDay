@@ -6,11 +6,30 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadGame, ROOT } from "./lib/game.mjs";
 
-const pinned = JSON.parse(fs.readFileSync(path.join(ROOT, "tests/payouts.json"), "utf8")).games;
+const file = JSON.parse(fs.readFileSync(path.join(ROOT, "tests/payouts.json"), "utf8")), pinned = file.games;
 const G = loadGame().SD.Games;
 const sum = (a) => a.reduce((x, y) => x + y, 0);
+const plain = (x) => JSON.parse(JSON.stringify(x));
 
-test("every game has rates, and they are the ones in payouts.json", () => {
+test("every rate is the one pinned in payouts.json", () => {
+  assert.deepEqual(plain(G.REWARDS), file.rates);
+});
+test("the pin catches a change of any single value", () => {
+  let n = 0;
+  const walk = (at, where) => {
+    for (const k of Object.keys(at)) {
+      const was = at[k], here = where + "." + k;
+      if (was && typeof was === "object") { walk(was, here); continue; }
+      at[k] = typeof was === "number" ? was + 0.01 : typeof was === "boolean" ? !was : was + "x";
+      assert.notDeepEqual(plain(G.REWARDS), file.rates, here); n++;
+      at[k] = was;
+    }
+  };
+  walk(G.REWARDS, "REWARDS");
+  assert.ok(n > 70, n + " values");
+  assert.deepEqual(plain(G.REWARDS), file.rates);
+});
+test("every game is pinned, and a perfect round pays what payouts.json says", () => {
   const ids = Array.from(G.list(), (g) => g.id).sort();
   assert.deepEqual(Object.keys(G.REWARDS.games).sort(), ids);
   assert.deepEqual(Object.keys(pinned).sort(), ids);
@@ -28,41 +47,41 @@ test("every game has rates, and they are the ones in payouts.json", () => {
 });
 
 const own = loadGame().SD.Games;
-own.REWARDS.first = 10; own.REWARDS.retry = 3; own.REWARDS.audioFinish = 5;
-own.REWARDS.games.sled = { questions: 4, finish: { low: 7, high: 9 }, variant: "low", pickupCap: 3, pickups: { a: { per: 5, pay: 1 }, b: { per: 2, pay: 2, up: true } } };
+Object.assign(own.REWARDS, { first: 10, retry: 3, audioFinish: 5, care: { full: 0.5, least: 0.25 } });
+own.REWARDS.games.sled = { questions: 4, finish: { low: 8, high: 12 }, variant: "low", pickupCap: 3, pickups: { a: { per: 5, pay: 1 }, b: { per: 2, pay: 2, up: true } } };
 const pays = (o) => { const { answers, finish, pickups, total } = own.payout("sled", o); assert.equal(total, answers + finish + pickups); return [answers, finish, pickups]; };
 
 test("answers: first try, retry, and never more than the round has questions", () => {
-  assert.deepEqual(pays({ first: 2, retry: 1, honest: 4 }), [23, 7, 0]);
-  assert.deepEqual(pays({ first: 3, retry: 9, honest: 4 }), [33, 7, 0]);
-  assert.deepEqual(pays({ first: 99, honest: 99 }), [40, 7, 0]);
+  assert.deepEqual(pays({ first: 2, retry: 1, honest: 4 }), [23, 8, 0]);
+  assert.deepEqual(pays({ first: 3, retry: 9, honest: 4 }), [33, 8, 0]);
+  assert.deepEqual(pays({ first: 99, honest: 99 }), [40, 8, 0]);
   assert.deepEqual(pays({}), [0, 0, 0]);
 });
-test("finish bonus: half the questions honestly tried, right or wrong; by variant", () => {
-  assert.deepEqual(pays({ honest: 4 }), [0, 7, 0]);
-  assert.deepEqual(pays({ honest: 3 }), [0, 5, 0], "three of four tried: three quarters of the bonus");
-  assert.deepEqual(pays({ honest: 2 }), [0, 4, 0]);
-  assert.deepEqual(pays({ honest: 1 }), [0, 0, 0]);
-  assert.deepEqual(pays({ honest: 2, total: 2, variant: "high" }), [0, 9, 0]);
+test("finish bonus: half the questions honestly tried, and shrinks with the share that was; by variant", () => {
+  assert.deepEqual(pays({ first: 2, honest: 3 }), [20, 6, 0]);
+  assert.deepEqual(pays({ first: 2, honest: 2 }), [20, 4, 0]);
+  assert.deepEqual(pays({ first: 1, honest: 1 }), [10, 0, 0]);
+  assert.deepEqual(pays({ first: 2, honest: 4, variant: "high" }), [20, 12, 0]);
   assert.deepEqual(pays({ honest: 0, total: 0 }), [0, 0, 0], "no question could be asked");
 });
-test("a round that was tapped through pays only its right answers", () => {
-  const T = own.REWARDS.games.sled, a = 1000;
-  T.minSecs = 60; T.minSecsPer = { asked: 5, right: 10 };   // 80 s, and 10 more for each right answer
-  assert.deepEqual(pays({ first: 1, honest: 4, secs: 89, pickups: { a } }), [10, 0, 0]);
-  assert.deepEqual(pays({ first: 1, honest: 4, secs: 90, pickups: { a } }), [10, 7, 1]);
-  assert.deepEqual(pays({ first: 0, honest: 4, secs: 80, pickups: { a } }), [0, 7, 0], "nothing right, but honestly tried");
-  assert.deepEqual(pays({ first: 0, honest: 2, total: 2, secs: 70 }), [0, 7, 0], "fewer questions, less time");
-  assert.deepEqual(pays({ first: 3, honest: 4, secs: 20, pickups: { a } }), [30, 7, 3], "quick and right");
-  assert.deepEqual(pays({ first: 1, honest: 4, secs: 20, audio: true }), [10, 5, 0], "audio rounds: any speed, a smaller bonus");
-  delete T.minSecs; delete T.minSecsPer;
+test("finish bonus: grows with the share of right answers, never nothing for a child who tried", () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map((first) => pays({ first, honest: 4 })[1]), [2, 4, 8, 8, 8]);
+});
+test("time: finish bonus and pickups grow with it, answers never wait", () => {
+  const T = own.REWARDS.games.sled, a = 1000, short = (o) => own.payout("sled", o).short;
+  T.minSecs = 60;
+  assert.deepEqual([0, 15, 30, 60, 90].map((secs) => pays({ first: 1, honest: 4, secs, pickups: { a } })), [[10, 0, 0], [10, 1, 0], [10, 2, 1], [10, 4, 1], [10, 4, 1]]);
+  assert.deepEqual([short({ first: 1, honest: 4, secs: 30 }), short({ first: 1, honest: 4, secs: 60 }), short({ first: 1, honest: 4, secs: 59 })], [true, false, false], "said only when it cost something");
+  assert.deepEqual(pays({ first: 2, honest: 4, secs: 5, pickups: { a } }), [20, 8, 2], "quick and right");
+  assert.deepEqual(pays({ first: 1, honest: 4, secs: 5, audio: true }), [10, 3, 0], "audio rounds: any speed, a smaller bonus (5 x a half, rounded)");
+  delete T.minSecs;
 });
 test("pickups: rates, the cap, and never more than the right answers", () => {
-  assert.deepEqual(pays({ first: 4, honest: 4, pickups: { a: 9 } }), [40, 7, 1]);
-  assert.deepEqual(pays({ first: 4, honest: 4, pickups: { b: 1 } }), [40, 7, 2]);
-  assert.deepEqual(pays({ first: 4, honest: 4, pickups: { a: 1000, b: 1000, unknown: 5 } }), [40, 7, 3]);
-  assert.deepEqual(pays({ first: 1, honest: 4, pickups: { a: 1000 } }), [10, 7, 1]);
-  assert.deepEqual(pays({ first: 0, honest: 4, pickups: { a: 1000 } }), [0, 7, 0]);
+  assert.deepEqual(pays({ first: 4, honest: 4, pickups: { a: 9 } }), [40, 8, 1]);
+  assert.deepEqual(pays({ first: 4, honest: 4, pickups: { b: 1 } }), [40, 8, 2]);
+  assert.deepEqual(pays({ first: 4, honest: 4, pickups: { a: 1000, b: 1000, unknown: 5 } }), [40, 8, 3]);
+  assert.deepEqual(pays({ first: 1, honest: 4, pickups: { a: 1000 } }), [10, 4, 1]);
+  assert.deepEqual(pays({ first: 0, honest: 4, pickups: { a: 1000 } }), [0, 2, 0]);
 });
 test("leaving early keeps the right answers and nothing else", () => {
   assert.deepEqual(pays({ first: 2, honest: 3, pickups: { a: 1000 }, finished: false }), [20, 0, 0]);

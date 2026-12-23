@@ -907,7 +907,7 @@
       /* ----- 12. Controls ----- */
       const keys = { l: false, r: false };
       let phase = "intro", rs = "idle";
-      let launchRequested = false, touched = false;     // touched = the child steered or pressed Deliver since the last stop
+      let launchRequested = false, touched = false;     // touched = the child has steered or pressed Deliver on this ride
       function requestDeliver() {
         if (phase === "run" && rs === "ask") { launchRequested = true; touched = true; }
       }
@@ -1246,7 +1246,7 @@
         kid.react("cheer");
         if (neighbor) neighbor.react("cheer");
 
-        const coinTag = ctx.gain() ? ctx.money(ctx.gain()) : "";
+        const coinTag = ctx.money(ctx.gain());
         const streakTag = streak >= 3 ? ` 🔥 ${streak}x Streak!` : streak === 2 ? ` ⭐ 2x Streak!` : "";
         say(`Warm cocoa delivered!${streakTag} ${coinTag}`, 2200);
         report("right");
@@ -1268,8 +1268,8 @@
         const ok = lane === rightLane;
         const ms = Math.round((T - askT) * 1000 / TS);
         const rightText = gates[rightLane].text;
-        // since the last stop, not since the question came up: a child already in the right lane has nothing to steer
-        const noInput = !touched; touched = false;
+        // a child already in the right lane has nothing to steer, so only a ride nobody has touched yet does not count
+        const noInput = !touched;
         try { ctx.Q.record(q, ok, ms, { noInput }); } catch (e) { console.error(e); }
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
         if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
@@ -1280,7 +1280,8 @@
         setGreen(G, rightLane);
         G.pulse = 1;
 
-        if (ok) {
+        if (noInput) say("Steer to the right sign! ◀ ▶", 2600 * a11yT, "Steer to the right sign! Use the arrow keys, or drag.");
+        else if (ok) {
           sparkBurst(G.x, h(rowZ) + SIGN_Y * G.sc, rowZ, 36, 6.8);
           deliverRight();
         } else {

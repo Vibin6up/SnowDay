@@ -3,7 +3,7 @@
      Phase 1 — Earn Studio Time & Instruments: 3-question round via ctx.ask({ count: 3 }).
        Base 60s + 30s per right answer; unlocks instruments (celesta, marimba, synth, bass, sleigh);
        3/3 right unlocks all 5 instruments.
-       Coins: right answers pay at once; the first jingle of the day that the child changed (50 s of composing) pays a bonus.
+       Coins: right answers pay at once; the first jingle of the day that the child changed (30 s of composing, and a right answer or 8 notes placed) pays a bonus.
      Phase 2 — Interactive Pentatonic Beat Grid Overlay:
        8-step (grades 1-2) or 16-step (grades 3-5, toggleable 8/16) step sequencer:
          - 5 pentatonic melody rows (degrees 4,3,2,1,0 -> La, So, Mi, Re, Do)
@@ -565,7 +565,7 @@
 
     const melGrid = Array.from({ length: 5 }, () => new Array(16).fill(false));
     const percGrid = new Array(16).fill(false);
-    let startTune = "", composeT = 0;   // the notes as they were when composing began, and the seconds spent on it
+    let startTune = "", composeT = 0, handNotes = 0;   // the notes as they were when composing began, the seconds spent on it and the notes tapped in
 
     // 0: celesta, 1: +marimba +synth, 2: +bass, 3: +sleigh
     const unlocked = new Set(["celesta"]);
@@ -780,6 +780,7 @@
 
     function toggleCell(rowKey, col) {
       if (saving || col < 0 || col >= stepCount) return;
+      if (rowKey === "perc" ? !percGrid[col] : !melGrid[Math.max(0, Math.min(4, +rowKey))][col]) handNotes++;
       A.unlock();
       if (rowKey === "perc") {
         percGrid[col] = !percGrid[col];
@@ -916,7 +917,7 @@
       const voiceNames = INSTRUMENTS.find((x) => x.id === pat.inst);
       const vLabel = voiceNames ? voiceNames.label : "Celesta Bells";
       // a day's first new tune pays; saving the same one again, or letting the clock pick one, does not
-      const bonus = savedNew && !autoIdeaUsed && tuneKey(pat) !== startTune ? ctx.daily("jingle", composeT) : 0;
+      const bonus = savedNew && !autoIdeaUsed && tuneKey(pat) !== startTune ? ctx.daily("jingle", composeT, handNotes) : 0;
       const lines = [
         `Quiz warm-up: ${correct} of 3 right`,
         savedNew ? `Porch Jingle saved (${pat.steps.length} steps · ${pat.bpm} BPM · ${vLabel})!` : "Your previous Porch Jingle stayed safe!",
