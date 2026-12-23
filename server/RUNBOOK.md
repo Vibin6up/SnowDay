@@ -183,7 +183,7 @@ folder above the backup file, so leave the file where it is. **Whenever you copy
 
 | | | Line | Evidence |
 |---|---|---|---|
-| [x] | ● | Nobody reaches what they should not | `php server/tests/gate/refusal_test.php`: 63 calls, 22 kinds of caller, about 5,100 requests, 0 failures. 21 planted faults in the calls, scripts and jobs, 21 caught (`plant_faults.py`) |
+| [x] | ● | Nobody reaches what they should not | `php server/tests/gate/refusal_test.php`: 63 calls, 22 kinds of caller, about 5,100 requests, 0 failures. 25 planted faults in the calls, scripts and jobs, 25 caught (`plant_faults.py`) |
 | [ ] | ● | The same, green on the version that goes online | the run of GitHub's "server" check on that commit: ______ |
 | [x] | ● | A deleted child is gone | `delete_test.php`: rows in all 31 tables that can hold a child; nothing found afterwards in any column or export. Not yet tried on the host |
 | [x] | ● | A backup comes back, and deleted children do not | `restore_check.py`: 44 tables, about 31,400 rows equal in a second database; a class deleted on the web page stays deleted after the restore; a restore broken off in the middle never passes for a backup, and goes through when run again |

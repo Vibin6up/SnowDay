@@ -129,6 +129,7 @@ def broken_off():
     print("- a restore that is broken off", flush=True)
     home = f"{HOME}/{TWO}"; marker = f"{home}/RESTORE-NOT-FINISHED"
     for d in ("backups", "before-restore"): shutil.rmtree(f"{home}/{d}", ignore_errors=True)
+    if os.path.exists(f"{home}/deletions.log"): os.remove(f"{home}/deletions.log")
     dev(TWO, "reset")
     r = sh(TWO, "backup.sh"); file = r.stdout.split("written: ")[1].split(" (")[0]
     whole = re.search(r"tables=(\d+) rows=(\d+)", r.stdout)
@@ -136,12 +137,20 @@ def broken_off():
     ok(whole and int(whole[1]) == count(), "the backup says how many tables and rows it has, and it is all of them", r.stdout)
     files = lambda: sorted(os.listdir(f"{home}/backups"))
 
+    # The database's program, but it stops for a long time at the 26th table: so the restore is surely in the middle when it is cut.
+    slow = tempfile.mkdtemp(prefix="snowday-slow-")
+    with open(f"{slow}/mariadb", "w") as fh: fh.write(f"""#!/bin/bash
+for a in "$@"; do [ "$a" != -e ] || exec {shutil.which("mariadb")} "$@"; done
+awk '{{ print }} /^CREATE TABLE/ && ++n == 26 {{ fflush(); system("sleep 1; touch {slow}/there; sleep 120") }}' | {shutil.which("mariadb")} "$@"
+""")
+    os.chmod(f"{slow}/mariadb", 0o700)
+
     def cut(how):
-        p = subprocess.Popen(["bash", f"{SERVER}/bin/restore.sh", file, "snowday_local", "--yes"], env={**os.environ, "SNOWDAY_CONFIG": f"{home}/config.php"}, start_new_session=True,
+        if os.path.exists(f"{slow}/there"): os.remove(f"{slow}/there")
+        p = subprocess.Popen(["bash", f"{SERVER}/bin/restore.sh", file, "snowday_local", "--yes"], env={**os.environ, "SNOWDAY_CONFIG": f"{home}/config.php", "PATH": f"{slow}:{os.environ['PATH']}"}, start_new_session=True,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True)
-        full = int(whole[1])
-        until = time.time() + 60
-        while time.time() < until and p.poll() is None and not (os.path.exists(marker) and 3 < count() < full - 5): pass
+        until = time.time() + 100
+        while time.time() < until and p.poll() is None and not os.path.exists(f"{slow}/there"): time.sleep(0.05)
         os.killpg(p.pid, how)
         out = p.communicate()
         for _ in range(100):            # the database may still be busy with the last statement
@@ -157,6 +166,7 @@ def broken_off():
         ok(r.returncode == 1 and "RESTORED" in r.stderr and files() == had, "no backup is made of it", r.stdout + r.stderr)
         r = subprocess.run(["php", f"{SERVER}/bin/nightly.php"], env={**os.environ, "SNOWDAY_CONFIG": f"{home}/config.php"}, capture_output=True, text=True)
         ok(r.returncode == 1, "the nightly job stands still", r.stdout + r.stderr)
+    shutil.rmtree(slow)
     os.rename(marker, marker + ".away")
     r = sh(TWO, "backup.sh")
     ok(r.returncode == 1 and "not a complete database" in r.stderr and files() == had, "also when somebody removed the note: tables are missing, so it is no backup", r.stdout + r.stderr)
