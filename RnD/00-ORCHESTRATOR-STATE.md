@@ -20,7 +20,7 @@ Standing rules are in memory (`project_snowday_swarm_rules.md`) and in `00-BUILD
   to the owner with each usage reading.
 - **GPU back ON for all agents (owner, 12-23 after the compaction: 'you may use the gpu again as needed for all agents').** The switch file `~/.cache/snowday-tools/gpu-off` was deleted. If he asks for the card again: recreate that file and stop any test browser of ours still on the card.
 - Hermes (the owner's bot on the GPU) is back ON from 12-23: timing checks may flake on the graphics launcher; rerun on software drawing before calling a failure.
-- **TMPDIR must be SHORT (found 12-23):** a socket path may be at most 108 characters, so `TMPDIR` under `agent-tmp/` or the scratchpad makes browsers fail ('Chrome instance exited') and the dev database stop. Agents and I use `TMPDIR=$HOME/.sdt/<max 8 chars>` (ext4 disk, swept by tmpsweep); clones and logs stay in `agent-tmp/`. Both briefs carry the correction.
+- **TMPDIR must be SHORT (found 12-23):** a socket path may be at most 108 characters, so `TMPDIR` under `agent-tmp/` or the scratchpad makes browsers fail ('Chrome instance exited') and the dev database stop. Agents and I use `TMPDIR=/var/tmp/sd-<max 8 chars>` (disk, swept by tmpsweep; NOT under the home folder: the dev database refuses a temp folder there); clones and logs stay in `agent-tmp/`. Both briefs carry the correction.
 - **Memory hygiene (owner, 12-23):** agents keep clones/profiles on the SSD (`agent-tmp/<own folder>`, `TMPDIR` set; rule is in both briefs) and delete their folder at the end. Backstop: `~/.cache/snowday-tools/tmpsweep --loop 600` runs detached (pid in `tmpsweep.pid`, one line per sweep in `tmpsweep.log`); restart it after a reboot. `tmpsweep --scratch` also clears big stale scratch folders: run it by hand at quiet moments only. Glance at `tail -1 tmpsweep.log` at each usage check; do not poll it.
 - Graphics-card launcher for agents: `export CHROME=$HOME/.cache/snowday-tools/chrome-gpu`.
 - Merges: `git merge --no-ff` into `main`, verify from a fresh clone (`npm run verify`; server:
@@ -45,18 +45,30 @@ after owner-server (needs `legal/data-columns.csv` + `SCHEMA.md` rows first). 7.
 (F-12 and P-15 both touch `.github/workflows/ci.yml`: merge one, then merge `main` into the other).
 After those: dashboard tour (D90), P-13, P-10, F-19, teacher/owner pages for pending Google links, D94 approve-waiting UI.
 
-## Agents in flight (8: seven builders in fix rounds + one Fable reviewer `a96f8f45c7328ec53` on the Google-link job)
-| What | Agent id | Branch | When it reports |
+## Agents in flight (updated 12-23, after the second question round; 7 running)
+| Agent | Branch | Doing | When it reports |
 |---|---|---|---|
-| G-01 payout rule: re-review PASS WITH FIXES, builder in **fix round 4** (studio pay + test, guard saved through F-07, sled/delivery right answer pays, skating 4 s, quick-right children rarely wait) | builder `ab480a21e6a481801` | `worktree-agent-ab480a21e6a481801` | On report: my own check of the ratio table + fresh-clone tests, short Opus look at studio only, merge, then P-13. |
-| F-12 memory leaks: builder in fix round (stricter leak check patch, three CI parts) | builder `ac6bd14ee23256570` | `worktree-agent-ac6bd14ee23256570` | My own fresh-clone check and merge, no second review. Watch `ci.yml` (keep the server matrix). |
-| P-15 safety gate: re-review PASS WITH FIXES (clock guard still wipes data on a second wrong-clock run), builder in fix round 2 (9 items; `reviews/P-15-safety-gate-review-2.md`) | builder `a8144e7951b08c5ba` | `worktree-agent-a8144e7951b08c5ba` | On report: I reproduce the 2037 two-run case myself + fresh-clone tests + gate; merge. It also adds a CI job (watch the `ci.yml` merge with F-12's three smoke parts). |
-| P-11 in-game sign-in screens: review PASS WITH FIXES, builder in fix round (15 items; `reviews/P-11-sign-in-screens-review-1.md`) | builder `a172d254c3c0d7cd1` | `worktree-agent-a172d254c3c0d7cd1` | On report: my fresh-clone check (incl. secret scan), merge WITH ACCOUNTS OFF. Send it the class-name lookup names when the link-server builder (`ae71cae0b8b6706a2`) reports. Accounts stay off for real children until F-19. |
-| P-09 cloud saves server: re-review PASS WITH FIXES, builder in fix round 2 (6 items; `reviews/P-09-cloud-saves-security-review-2.md`) | builder `ab158743d5e416ec2` | `worktree-agent-ab158743d5e416ec2` | On report: I rerun `harness/phase2/P-09/review2/` scripts + fresh-clone tests myself, merge, push. Then: gate rows (builder lists them), teacher `liveFacts()` → `/live`, start P-10 and F-19. |
-| W-05 Santa: **MERGED** `af81210` (12-23) | - | - | Owner still to see mail-plane screenshots (`.claude/worktrees/agent-aa60944f744bec39e/shots/review/W-05/`). |
-| P-07 teacher picture-login PAGES: review PASS WITH FIXES, builder in fix round (8 items + D89 wording; a drawing may change) | builder `aaa3786ccc5d4585d` | `worktree-agent-aaa3786ccc5d4585d` | My own fresh-clone check, merge, send owner the card PDFs. If drawings changed: P-11 must re-copy them. |
-| P-16 owner SERVER calls: security review PASS WITH FIXES, builder in fix round (8 items; `reviews/P-16-owner-server-security-review-1.md`) | builder `aaa30762138d64a95` | `worktree-agent-aaa30762138d64a95` | On report: I run the reviewer's scripts in `harness/phase2/P-16/server-review1/` + fresh-clone tests myself (no third agent unless something looks off), merge, send new names to the page builder `a72307d756fad6cc6`, gate rows to P-15. |
-| P-16 owner PAGE: fix round done (`afadc99`; 'Needs you' still 70.5 KB total, first drawing 59.7 KB) — **waiting for the server half** | builder `a72307d756fad6cc6` | `worktree-agent-a72307d756fad6cc6` | When the server fix round reports: send the page builder the final names (new 409 reasons, waiting-adults list + approve call, `student_coin_gift`, `student_item_gifts_week`), it reruns `test_owner.py` against the REAL server after merging the server branch; then my check and merge (server first, page second). Page no longer creates blocked/asked/pattern endings (existing ones can be seen and removed). |
+| G-01 payout builder `ab480a21e6a481801` | `worktree-agent-ab480a21e6a481801` | fix round 4 (studio pay, saved guard, sled/delivery, skating 4 s) | my ratio-table check + fresh clone, short Opus look at studio, merge, then P-13 |
+| P-11 sign-in screens `a172d254c3c0d7cd1` | `worktree-agent-a172d254c3c0d7cd1` | fix round (15 items) | review of the must-fix items by my own check, merge with accounts OFF; it takes `main`'s drawings after P-07 merges |
+| P-15 safety gate `a8144e7951b08c5ba` | `worktree-agent-a8144e7951b08c5ba` | fix round 2 (9 items) | I reproduce the 2037 two-run case, merge, then gate rows for P-09, owner server, Google link |
+| Google-link builder `ae71cae0b8b6706a2` | `worktree-agent-ae71cae0b8b6706a2` | fix round after the Fable review (10 items; review in `reviews/` to be written from the report in the transcript) | rerun reviewer scripts in `harness/phase2/D89-link/review1/`, merge after owner server |
+| P-16 owner PAGE `a72307d756fad6cc6` | `worktree-agent-a72307d756fad6cc6` | finishing against the real server (final names, D94 waiting list, gift switches, `test_teach.py` sliding-panel wait) | fresh-clone check, merge after owner server |
+| K level core set (L-37) `ac02ff907bae427d9` | its worktree branch | Opus build, pilot work (D97) | Opus content review (K-appropriate, one right answer), then merge after G-01 |
+| First-time tutorial (W-12 + D84) `acd3f8d889aa9912c` | its worktree branch | Opus build, pilot work (D97) | Opus review with a non-reader's eyes, add script tag / start-up lines at merge |
+
+**Finished, waiting for MY fresh-clone check (two detached runs, logs `agent-tmp/orch-A.log` and `orch-B.log`):**
+P-07 picture pages (`worktree-agent-aaa3786ccc5d4585d`, dc5a559), P-16 owner SERVER (`worktree-agent-aaa30762138d64a95`),
+P-09 cloud saves round 2 (`worktree-agent-ab158743d5e416ec2`, 99bb70d), F-04 release pipeline
+(`worktree-agent-a5cccde2efd2fea24`, 313b5c7; adds no CI job itself: its job text is in `tools/release/ci-job.yml.txt`;
+`make_web.py` now needs PHP), letter-sound clip cutter (`worktree-agent-ada665bd0574f063e`, 2f80393).
+Merged today: F-12 fix round (`5d55cf3`). Follow-ups noted by builders: `gift` → "shovel" in `Pictures.php` and
+`INTERFACE.md` then drop the exception in `test_pictures.py`; the gifts package must change `student_gift_week_totals`
+(still refuses more than 3) and the class setting `studentGifts` default (D93 says on); `server/README.md` and cron
+must use `snowday-app-<version>` / `snowday-run.php` after F-04; the seven `legal/` pages still contain `<mark>` blanks;
+practice and real sites need separate app folders; P-09: a pet's typed name no longer syncs (D104: names from a list);
+day coin total column not widened (needs a migration); gate rows listed in the P-09 report.
+Next to launch when a slot frees: dashboard tour P-50 (after P-07 pages merge; also give it the tutorial's class switch
+and the K question-grade option in teacher screens), P-10 + F-19 (after P-09 merges), P-13 (after G-01), F-06 crash safety.
 
 ## Queued, start when a slot frees (in this order)
 1b. **Teacher AND parent dashboard guided tour (D90)**, Opus builder: start once the picture-login pages AND the owner page have merged

@@ -21,9 +21,11 @@ final class WaitingCleanup
      * - approved once: approved_at stays when the approval is taken back, and a used teacher code is remembered;
      * - role set by the owner. That covers every former student too: only the owner makes a student an adult;
      * - paused, because the pause must hold;
+     * - denied, while their ending lets teachers in at once: starting over would undo the "no" (D88);
      * - with a class, helping in one, or with coins, answers or a place in a class from an earlier life.
      */
     public const KEPT = "(u.approved_at IS NOT NULL OR u.role_source = 'owner' OR u.status <> 'active'
+        OR (u.approval = 'revoked' AND EXISTS (SELECT 1 FROM domain_rules k JOIN domain_rule_approves a ON a.rule_id = k.id WHERE k.domain = u.email_domain))
         OR EXISTS (SELECT 1 FROM teacher_code_redemptions k WHERE k.user_id = u.id)
         OR EXISTS (SELECT 1 FROM classes k WHERE k.owner_user_id = u.id)
         OR EXISTS (SELECT 1 FROM class_staff k WHERE k.user_id = u.id)

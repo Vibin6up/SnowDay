@@ -224,9 +224,9 @@ same(['signed_in', 'student'], [($r = $b2->call('POST', '/auth/role', ['answer' 
 [, $r] = $ask('test-fake', ['email' => 'x@student.school.example', 'hd' => null]);
 same('needs_role', $r['json']['state'], 'a student address that Google does not vouch for (no Workspace) is asked too');
 [, $r] = $ask('test-alumni', ['email' => 'x@nonstudent-alumni.example', 'hd' => 'nonstudent-alumni.example']);
-same('needs_role', $r['json']['state'], '"student" inside a longer word is not a student domain');
+same('student', $r['json']['me']['user']['role'] ?? null, '"student" inside a longer word is a student domain too (D87)');
 [, $r] = $ask('test-plural', ['email' => 'x@students.school.example', 'hd' => 'school.example']);
-same('student', $r['json']['me']['user']['role'] ?? null, 'but "students" is');
+same('student', $r['json']['me']['user']['role'] ?? null, 'and so is "students"');
 
 echo "- a child who tapped teacher\n";
 [$c] = $ask('test-oops');
