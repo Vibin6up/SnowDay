@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Auth;
 
+use SnowDay\Bin\Deletions;
 use SnowDay\Classes\Work;
 use SnowDay\Core\{ApiError, Call, Db, Response};
 
@@ -59,9 +60,15 @@ final class EmptyPlayer
     /** The caller holds the row and has asked isEmpty(). The two steps of SCHEMA.md, "Deleting one account"; the sessions go with it. */
     public static function remove(Call $call, Db $db, int $userId): void
     {
+        $user = $db->one('SELECT public_id, created_at FROM users WHERE id = ?', [$userId]);
         $db->run('DELETE FROM role_preassignments WHERE email_hmac = (SELECT email_hmac FROM users WHERE id = ?)', [$userId]);
         $db->run('DELETE FROM users WHERE id = ?', [$userId]);
         Work::audit($call, 'user.removed_empty', 0, 'user', $userId);
+        // As every other deletion (P-15): outside the database, so that it is done again after a backup is restored. Last, and inside the
+        // transaction: when the note cannot be written, nothing was deleted.
+        require_once __DIR__ . '/../../bin/data/Deletions.php';
+        Deletions::$folder = $call->app->config->dir;
+        Deletions::note('student', $userId, $user['public_id'], $user['created_at'], time());
     }
 
     public static function ownerRemove(Call $call): Response

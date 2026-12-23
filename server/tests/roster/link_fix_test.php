@@ -173,8 +173,18 @@ same('empty', $request($lid)['own_player'], 'the teacher sees it too');
 $r = $yes($lid);
 same([[409, 'google_has_empty_player'], ['own_player' => 'empty', 'confirm' => 'remove_and_link'], $own, 'pending'], [said($r), $r['json']['error']['fields'], $at_($own)['public_id'], $link($lid)['state']], 'the yes asks first; nothing has changed');
 same(422, $yes($lid, ['confirm' => 'yes'])['status'], 'confirm is true or false');
+$noted = function (array $was) use ($dir): array {             // the lines of deletions.log for this account; a restore deletes by them
+    $lines = is_file("$dir/deletions.log") ? array_map(fn ($l) => json_decode($l, true), file("$dir/deletions.log")) : [];
+    return array_values(array_map(fn ($l) => [$l['kind'], $l['made']], array_filter($lines, fn ($l) => $l['id'] === (int) $was['id'] && $l['mark'] === hash('sha256', $was['public_id']))));
+};
+$was = $at_($own);
+mkdir("$dir/deletions.log");                                     // it cannot be written
+same([500, $own, 'pending'], [$yes($lid, ['confirm' => true])['status'], $at_($own)['public_id'] ?? null, $link($lid)['state']], 'without the note for a restore nothing is removed or linked');
+rmdir("$dir/deletions.log");
 $r = $yes($lid, ['confirm' => true]);
 same([200, true, []], [$r['status'], $r['json']['removed_empty_player'], $at_($own)], 'confirmed: the empty one goes, and the link is made');
+same([['student', $was['created_at']]], $noted($was), 'and is noted beside the config, so that a restored backup does not bring it back');
+ok(!str_contains((string) @file_get_contents("$dir/deletions.log"), $own), 'without its public id');
 same([200, $lid], array_slice($enter($first), 0, 2), 'in one step');
 same(1, (int) $s->row("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'user.removed_empty'")['n'], 'with a line in the log');
 
@@ -224,7 +234,9 @@ $adult = $s->user('t1')['public_id'];
 same([[409, 'player_not_empty'], [409, 'player_not_empty'], 404], [said($owner->call('POST', "/owner/users/$adult/remove-empty", [])), said($owner->call('POST', "/owner/users/$bid/remove-empty", [])), $owner->call('POST', '/owner/users/nosuchperson/remove-empty', [])['status']],
     'never a grown-up, nor a picture child');
 same([403, 403], [$t->call('POST', "/owner/users/$own/remove-empty", [])['status'], $ben->call('POST', "/owner/users/$own/remove-empty", [])['status']], 'and only the owner may');
+$was = $at_($own);
 same([200, ['removed' => true], []], [($r = $owner->call('POST', "/owner/users/$own/remove-empty", []))['status'], $r['json'], $at_($own)], 'an empty one goes');
+same([['student', $was['created_at']]], $noted($was), 'noted too when the owner removes it');
 $clean();
 same([202, null], [($r = $ask($ben, $mine))['status'], $r['json']['own_player']], 'then the way is free');
 // Joining a class and being removed at the same moment: one or the other, never a class member who is gone.
