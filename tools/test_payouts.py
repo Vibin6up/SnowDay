@@ -178,7 +178,7 @@ BOT = r"""(function(){
  };
  /* the share of answers a blind guess gets right at this grade */
  window.__luck=function(grade,inWorld){SD.save.player.grade=grade;SD.save.player.subject='both';SD.save.settings.skills={};let p=0,n=0;
-  for(let i=0;i<400;i++){const x=SD.Q.next({inWorld});if(x){n++;p+=1/Math.min(4,x.answers.length)}}return p/n};
+  for(let i=0;i<4000;i++){const x=SD.Q.next({inWorld});if(x){n++;p+=1/Math.min(4,x.answers.length)}}return p/n};
  /* everything worth knowing about a round that does not go on */
  const dump=()=>JSON.stringify({state:(window[HK[g]]||{}).state,phase:(window[HK[g]]||{}).phase,question:q&&{title:q.title,answers:q.answers.map(a=>a.text)},paused:SD.E.paused,card:$('qCard').classList.contains('open'),
   board:SD.Whiteboard.isOpen(),banner:$('banner').textContent,tags:window.SD_FISH_TEST&&SD_FISH_TEST.tags?SD_FISH_TEST.tags():0}).slice(0,1500);
@@ -328,7 +328,7 @@ def main():
             if g in SPREE:
                 for gr in GRADES:
                     for way, leave in WAYS + ([("fast", "tune"), ("sly", "tune")] if g == "studio" else []):
-                        o = {"grade": gr, "fast": 1, "read": .1, "roll": .5, "compose": 31 if leave == "tune" else .6, "way": way, "spree": 200, "who": f"{g}{gr}{way}{leave}", "keepLog": int(leave != "tune")}
+                        o = {"grade": gr, "fast": 1, "read": .1, "roll": .5, "compose": 31 if leave == "tune" else .6, "way": way, "spree": 320 if g == "bakery" else 220, "who": f"{g}{gr}{way}{leave}", "keepLog": int(leave != "tune")}
                         if leave in ("end", "wrong"): o.update(leave=leave, n=len(ANSWERS[g]))
                         jobs.append((f"spree {way} {leave}", g, o))
     if "personas" in only: jobs += persona_jobs(games)
@@ -360,7 +360,9 @@ def main():
             want, short = rule(g, 0, n, r["counts"], slope, secs=r["log"]["secs"], second=r["second"])
         else:       # a round played to its end: the mix, the bots and the personas
             asked = min(5, n) if o.get("blind") else n
-            want, short = rule(g, r["right"], asked, {} if o.get("blind") else r["counts"], "bunny" if o.get("blind") else slope, asked, r["log"]["secs"], bool(o.get("blind")))
+            # the log has whole seconds, the game counted exactly: half a second either way can round to another coin
+            may = [rule(g, r["right"], asked, {} if o.get("blind") else r["counts"], "bunny" if o.get("blind") else slope, asked, r["log"]["secs"] + d, bool(o.get("blind"))) for d in (0, -.5, .5)]
+            want, short = next((x for x in may if x == (paid, MESSAGE in res.get("lines", []))), may[0])
             if g == "studio" and not o.get("blind") and not any(x in kind for x in ("25 s", "nothing", "second")) and o.get("compose", 60) >= 30 and (r["right"] or o.get("taps")): want += jingle()
             check(r["rec"] == asked, f"{name}: {r['rec']} answers")
             check(res.get("stars") == stars_of(r["right"], asked, gr), f"{name}: stars {res.get('stars')}")
