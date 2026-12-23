@@ -205,6 +205,7 @@
     skillId = skillId || q.skill;
     if (responseMs == null && q && q.shownAt) responseMs = performance.now() - q.shownAt;
     const ok = !!firstTryCorrect;
+    noteRush(ok, q && q.tapMs != null ? q.tapMs : responseMs);
     if (Q.session) { Q.session.total++; if (ok) Q.session.right++; }
     if (SD.save && SD.save.recordAnswer) SD.save.recordAnswer(skillId, ok, responseMs);
     if (SD.Remediation && SD.Remediation.recordAnswer) {
@@ -261,10 +262,11 @@
   const NEXT_LOCK_MS = 800;       // the second half of a double tap must not skip the explanation
   let keyFn = null;               // keys for the question on the card (null = none)
   /* Rushed wrong taps in a row, whose they are, and whether that child's next question opens with "Take your time!".
+     last = that child's latest answers, true for each fast wrong one (see Q.rushWait).
      On a shared computer none of it may pass to the next child. */
-  let rushed = { id: null, n: 0, slow: false };
+  let rushed = { id: null, n: 0, slow: false, last: [] };
   const playerId = () => { const p = player(); return p ? p.id : null; };
-  const myRush = () => (rushed.id === playerId() ? rushed : (rushed = { id: playerId(), n: 0, slow: false }));
+  const myRush = () => (rushed.id === playerId() ? rushed : (rushed = { id: playerId(), n: 0, slow: false, last: [] }));
   if (SD.Access && SD.Access.onChange) SD.Access.onChange(() => { myRush(); relayout(); });   // new player or new print size
 
   /** The least time a child needs to read this question. A faster first tap counts as rushed. */
@@ -274,12 +276,35 @@
     const text = q.title + (sameText(d, q.title) ? "" : " " + d.textContent);
     return Math.max(800, 120 * text.split(/\s+/).filter(Boolean).length);
   };
+  /**
+   * Seconds the next question's answers must wait, because this child's latest answers were tapped, not read. The numbers
+   * are SD.Games.REWARDS.rush: "some" fast wrong answers among the last "of" = wait, "many" = longWait. It holds from
+   * game to game and is forgotten with the page. Slow answers and right ones push the fast wrong ones out, so a child
+   * who reads, or who is quick and right, does not meet it.
+   */
+  Q.rushWait = function () {
+    const R = SD.Games && SD.Games.REWARDS && SD.Games.REWARDS.rush; if (!R) return 0;
+    const n = myRush().last.filter(Boolean).length;
+    return n >= R.many ? R.longWait : n >= R.some ? R.wait : 0;
+  };
+  /** Remember one answer. ms = time from when it could be given to the first tap. */
+  function noteRush(ok, ms) {
+    const R = SD.Games && SD.Games.REWARDS && SD.Games.REWARDS.rush; if (!R) return;
+    const r = myRush(); r.last = r.last.concat(!ok && ms < R.secs * 1000).slice(-R.of);
+  }
   /** Count a wrong tap; true when it is the third rushed one in a row (the count then starts again). */
   function countRush(isRushed) {
     const r = myRush();
     r.n = isRushed ? r.n + 1 : 0;
     if (r.n < 3) return false;
     r.n = 0; return true;
+  }
+  /** A pale cover on a button that draws back over ms: the button "fills up" until it works. */
+  function fillUp(btn, ms) {
+    const x = document.createElement("span"); x.className = "q-fill"; x.setAttribute("aria-hidden", "true");
+    x.style.cssText = "position:absolute;inset:0;border-radius:inherit;background:rgba(255,255,255,.5);transform-origin:100% 50%;pointer-events:none";
+    btn.appendChild(x);
+    if (x.animate) x.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: ms, fill: "forwards" });
   }
   /** Run fn once the browser has really painted (a slow computer can take a second), or after 1.5 s at the latest. */
   function afterPaint(fn) {
@@ -323,10 +348,12 @@
 
   /**
    * Show a question break.
-   * o = { count, retry:false, onAnswer(firstTry)? , inWorld?, audioSafe?, question? }
+   * o = { count, retry:false, onAnswer(firstTry)? , inWorld?, audioSafe?, question?, nextLockMs? }
    *   question     ask this question object first (from ctx.nextQuestion) instead of drawing one
    *   retry:false  one try each; a wrong answer shows the right one and explains (best for time-bank games)
    *   retry:true   keep trying until right; only first tries count as correct
+   *   nextLockMs   after a wrong answer, how long the explanation stays before Next works (Next fills up meanwhile).
+   *                In audio (blind) rounds Next also waits until the explanation has been spoken.
    * Resolves { correct, total, results:[{skill, correct, ms}] }.
    * With every skill off it asks nothing: the card says "Your teacher is picking questions" (once per game) and
    * resolves { correct:0, total:0, results:[], none:true }.
@@ -375,7 +402,7 @@
         const qbb = $("qBoardBtn"); if (qbb) qbb.hidden = true;
         $("qCount").textContent = "❄️"; $("qTitle").textContent = q.title;
         $("qBody").innerHTML = ""; $("qBody").classList.remove("dup"); $("qAnswers").innerHTML = ""; setFeed(); $("qFeed").textContent = "No questions right now.";
-        const nb = $("qNext"); nb.textContent = "OK"; nb.hidden = false; keyFn = null; onRelayout = null;
+        const nb = $("qNext"); nb.textContent = "OK"; nb.hidden = false; nb.removeAttribute("aria-disabled"); keyFn = null; onRelayout = null;
         nb.onclick = () => { A.unlock(); A.sfx.tap(); end(); };
         openCard(); layoutCard("No questions right now.", "OK");
         const Acc = SD.Access, scan = Acc && Acc.current ? Acc.current().switchScan : 0;
@@ -414,7 +441,8 @@
         const voiceOn = !!(Acc && Acc.is && Acc.is("voice"));
         const scanRate = Acc && Acc.current ? Acc.current().switchScan : 0;
         const assisted = blind || voiceOn || scanRate > 0;      // these answer without tapping: no tap locks for them
-        const minRead = Q.minReadMs(q), slow = myRush().slow && !assisted; rushed.slow = false;
+        const guard = Q.rushWait() * 1000, minRead = Q.minReadMs(q);
+        const slow = guard > 0 || (myRush().slow && !assisted); rushed.slow = false;
 
         card.classList.toggle("g-low", (q.grade || Q.grade()) <= 2);
         $("qCount").textContent = `${i + 1}/${total}`;
@@ -424,25 +452,26 @@
         const qb = $("qBody"); qb.innerHTML = q.body || "";
         qb.classList.toggle("dup", sameText(qb, q.title));     // a body that only repeats the title is dropped
         setFeed();
-        const nb = $("qNext"); nb.hidden = true;
+        const nb = $("qNext"); nb.hidden = true; nb.removeAttribute("aria-disabled");
         const box = $("qAnswers"); box.innerHTML = "";
         // Answers wait until the card has been on screen for a moment. A tap that began before that does nothing.
-        let ready = assisted, readyTimer = null;
+        let ready = assisted && !guard, readyTimer = null, openAt = null;     // openAt = when they could first be tapped
         const unlockIn = (ms) => {
-          if (assisted || done) return;
+          if ((assisted && !guard) || done) return;
           ready = false; box.classList.add("wait"); clearTimeout(readyTimer);
           readyTimer = setTimeout(() => {
             if (current !== q) return;
-            ready = true; box.classList.remove("wait", "slow");
+            ready = true; box.classList.remove("wait", "slow"); if (openAt == null) openAt = performance.now();
+            if (assisted) bindChoiceInputs();
             if ($("qFeed").classList.contains("slow")) setFeed();
           }, ms);
         };
-        const takeYourTime = () => {
+        const takeYourTime = (ms) => {
           $("qFeed").className = "feedback slow"; $("qFeed").innerHTML = '<b class="fb-word">⏳ Take your time!</b>';
-          box.classList.add("slow"); unlockIn(2000);
+          box.classList.add("slow"); unlockIn(ms || 2000);
         };
         const SLOW_SAY = ["Take your time!", { pause: 350 }];
-        box.classList.toggle("wait", !assisted); box.classList.remove("slow");
+        box.classList.toggle("wait", !ready); box.classList.remove("slow");
         const canHear = q.speakChoices !== false;
 
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(q, "card");
@@ -466,7 +495,7 @@
 
         const bindChoiceInputs = () => {
           stopInputs();
-          if (done) return;
+          if (done || !ready && assisted) return;      // they are bound when the answers open
           if (SD.Voice && (voiceOn || blind)) {
             stopVoice = SD.Voice.listenChoices({
               items: q.answers.map((ans) => ({
@@ -539,7 +568,7 @@
           b.onclick = () => {
             if (done || !ready || b.disabled) return; tries++; A.unlock(); A.hush();
             const now = performance.now();
-            if (firstMs == null) { firstMs = Math.round(now - t0); q.rushed = !assisted && firstMs < minRead; }
+            if (firstMs == null) { firstMs = Math.round(now - t0); q.tapMs = Math.round(now - (openAt == null ? t0 : openAt)); q.rushed = !assisted && firstMs < minRead; }
             const hasty = !assisted && (tries === 1 ? q.rushed : now - lastTap < 800);
             lastTap = now;
             const slowDown = countRush(hasty && !a.correct);
@@ -584,9 +613,22 @@
               if (Acc && Acc.announce) Acc.announce(expSay);
               if (o.onAnswer) o.onAnswer(false);
               nb.textContent = nextLabel; nb.hidden = false; refitBody();
-              const nextAt = performance.now();
-              nb.onclick = () => { if (!assisted && performance.now() - nextAt < NEXT_LOCK_MS) return; A.sfx.tap(); advanceNow(); };
-              nb.classList.toggle("wait", !assisted); setTimeout(() => nb.classList.remove("wait"), NEXT_LOCK_MS);
+              const nextAt = performance.now(), hold = o.nextLockMs || 0, lockMs = hold || (assisted ? 0 : NEXT_LOCK_MS);
+              let spoken = !(hold && blind), early = false;
+              const mayGo = () => spoken && performance.now() - nextAt >= lockMs - 20;
+              nb.onclick = () => { if (!mayGo()) { early = true; return; } A.sfx.tap(); advanceNow(); };
+              const opened = () => {
+                if (current !== q || gone || !mayGo()) return;
+                nb.classList.remove("wait"); nb.removeAttribute("aria-disabled"); nb.querySelectorAll(".q-fill").forEach((x) => x.remove());
+                if (early && scanRate > 0) nb.click();       // a switch press is hard work: it counts even when early
+              };
+              if (hold) { nb.setAttribute("aria-disabled", "true"); fillUp(nb, hold); } else nb.classList.toggle("wait", lockMs > 0);
+              setTimeout(opened, lockMs);
+              if (!spoken) {
+                const said = () => { spoken = true; opened(); };
+                if (A.onIdleSpeech) A.onIdleSpeech(said); else said();
+                setTimeout(said, 25000);                     // speech that never reports its end must not lock the card
+              }
               if (!blind && !(scanRate > 0)) nb.focus({ preventScroll: true });      // those two have their own Next keys below
               if (blind || scanRate > 0) {
                 advKeyFn = (e) => {
@@ -624,7 +666,7 @@
         const glow = (n) => btns.forEach((b, j) => b.classList.toggle("reading", j === n && !done));
         if (Acc && Acc.announce) Acc.announce(q.speak || q.title);
         // long choices are read one by one: light up each one while it is read
-        if (slow) { takeYourTime(); A.say(SLOW_SAY.concat(parts), dyslexia && A.on); }
+        if (slow) { takeYourTime(guard); A.say(SLOW_SAY.concat(parts), blind || (dyslexia && A.on)); }
         else A.say(parts, blind || dyslexia, { onPart: (k) => glow(parts.choiceAt[k] != null ? parts.choiceAt[k] : -1), onDone: () => glow(-1) });
         bindChoiceInputs();
       };

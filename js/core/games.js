@@ -20,6 +20,7 @@
   Games.get = (id) => byId[id];
 
   let cur = null;
+  let left = null;           // who left a round early, and when: { id, at }
 
   /* ---------- Coins and stars: one rule for every game ----------
      Every coin a game round pays comes from this table, in stored base coins (currency.js scales what is shown).
@@ -37,6 +38,11 @@
                      of right answers is at least care.full. The results card says so when it made a difference.
        wrongSecs     how long the explanation stays after a wrong answer on the card before Next works: this, not a
                      missing coin, is what makes guessing slow
+       rush          an answer that is wrong within "secs" is a fast wrong one. With "some" of them among the last "of"
+                     answers the next question's answers open after "wait" seconds, with "many" after "longWait"
+                     ("Take your time!"). See SD.Q.rushWait: from game to game, never saved.
+       reentry       a child who leaves a round and starts one within "within" seconds gets the first question no sooner
+                     than "secs" after the start
        audioFinish   the most an audio (blind) round pays for finishing: it has no fort to build and no cookie to frost,
                      and no minSecs
        stars         the least share of right answers for 2, 3, ... stars, on the 3-star and the 5-star card */
@@ -45,6 +51,8 @@
     finishShare: 0.5,          // the finish bonus needs this share of the questions honestly tried, and shrinks with it
     care: { full: 0.75, least: 0.4 },
     wrongSecs: 4,
+    rush: { secs: 4, of: 6, some: 2, wait: 3, many: 4, longWait: 6 },
+    reentry: { within: 30, secs: 10 },
     audioFinish: 3,
     stars: { 3: [0.5, 0.75], 5: [0.33, 0.6, 0.75, 0.92] },   // 3 of 4 is a very good round: the same stars as 4 of 5
     games: {
@@ -132,40 +140,6 @@
     c.gain = pay(c, worth() - before);
     if (c.gain > 0) A.sfx.coin();
     return c.gain;
-  }
-  /**
-   * After a wrong answer the card's Next waits REWARDS.wrongSecs, so the explanation is really seen; in audio rounds
-   * until it has been spoken, too. The button fills up meanwhile. Called while the card handles the tap, so the button
-   * is taken over just after that.
-   */
-  function holdNext(c) {
-    const from = performance.now(), ms = REWARDS.wrongSecs * 1000;
-    Promise.resolve().then(() => {
-      const nb = U.$("qNext"), go = nb && nb.onclick;
-      if (!go || nb.hidden || cur !== c) return;
-      const scanning = !!(SD.Access && SD.Access.current && SD.Access.current().switchScan > 0);
-      let spoken = !c.isBlind, early = false;
-      const open = () => spoken && performance.now() - from >= ms - 20;
-      const mine = () => cur === c && nb.onclick === tap;      // the card has not moved on
-      function tap() { if (open()) go.call(nb); else early = true; }
-      const check = () => {
-        if (cur !== c) nb.removeAttribute("aria-disabled");     // the child left meanwhile
-        if (!mine() || !open()) return;
-        nb.removeAttribute("aria-disabled"); veil.remove();
-        if (early && scanning) go.call(nb);                    // a switch press is hard work: it counts even when early
-      };
-      nb.onclick = tap; nb.setAttribute("aria-disabled", "true");
-      const veil = document.createElement("span"); veil.setAttribute("aria-hidden", "true");
-      veil.style.cssText = "position:absolute;inset:0;border-radius:inherit;background:rgba(255,255,255,.5);transform-origin:100% 50%;pointer-events:none";
-      nb.appendChild(veil);
-      if (veil.animate) veil.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: ms, fill: "forwards" });
-      if (!spoken) {
-        const said = () => { if (!spoken) { spoken = true; check(); } };
-        if (A.onIdleSpeech) A.onIdleSpeech(said); else said();
-        setTimeout(said, 25000);                               // speech that never reports its end must not lock the card
-      }
-      setTimeout(check, ms);
-    });
   }
   /** Was this once-a-day bonus already paid today? For now the session log in the save remembers it. That log is a queue
       for the server: once something empties it, the bonus could be paid twice a day. The save package must provide a
@@ -467,6 +441,7 @@
       o = Object.assign({}, o, { inWorld: true });
       return Qc.next(o) || { card: true, q: SD.Q.next(Object.assign({}, o, { inWorld: false })) };
     };
+    const back = left && player && left.id === player.id && Date.now() - left.at < REWARDS.reentry.within * 1000; left = null;
     let me = null;            // this game's running state (= cur while it runs)
     const isBlind = !!(SD.Access && SD.Access.is && SD.Access.is("blind"));
     const ctx = {
@@ -494,12 +469,15 @@
       /** Question break on the card. Pauses game time while open. Resolves {correct,total,results}. Each right answer
           is paid the moment it is given. */
       async ask(o) {
+        if (me.settle > 0) {
+          const left = me.settle - (Date.now() - me.t0) / 1000; me.settle = 0;
+          if (left > 0) { ctx.banner("Getting ready…", left * 1000); await ctx.wait(left); }
+        }
         UI.actions([]); E.paused = true;
-        const o2 = Object.assign({}, o), told = o2.onAnswer;
+        const o2 = Object.assign({ nextLockMs: REWARDS.wrongSecs * 1000 }, o), told = o2.onAnswer;
         o2.onAnswer = (first) => {
           if (cur === me) {
             answered(me, first ? "first" : "wrong");
-            if (!first && !o2.retry) holdNext(me);
             // with retry on, the card only moves on when it is right; one crossed-out answer = right on the second try, later tries pay nothing
             if (!first && o2.retry && document.querySelectorAll("#qAnswers .ans.wrong").length === 1) answered(me, "retry");
           }
@@ -544,6 +522,8 @@
         if (!d || secs < d.minSecs || !me.tally.honest || !(me.tally.first || notes >= d.notes) || paidToday(def.id, kind)) return 0;
         me.daily = kind; return d.pay;
       },
+      /** Seconds this game should wait before its first question (0, except right after leaving a round). ask() waits by itself. */
+      settle: () => me.settle,
       /** Coins the last answer paid / coins this game has paid so far. */
       gain: () => me.gain,
       earned: () => me.earned,
@@ -561,7 +541,7 @@
       finish(r) { return Games.finish(r || {}); }
     };
     cur = me = {
-      def, ctx, onEnd, isBlind, t0: Date.now(), earned: 0, gain: 0, daily: null,
+      def, ctx, onEnd, isBlind, t0: Date.now(), earned: 0, gain: 0, daily: null, settle: back ? REWARDS.reentry.secs : 0,
       tally: { first: 0, retry: 0, honest: 0, asked: 0 }, pickups: {}
     };
     UI.chips(null); UI.actions([]); UI.banner("");
@@ -576,6 +556,7 @@
     if (!cur) return; const c = cur; cur = null;
     r = r || {};
     const completed = !r.silent;
+    if (!completed && SD.save.player) left = { id: SD.save.player.id, at: Date.now() };
     c.ctx.alive = false; E.pointerHandler = null; E.paused = false;
     if (typeof c.ctx._onEnd === "function") { try { c.ctx._onEnd(); } catch (e) {} }
     if (SD.Q && SD.Q.cancel) SD.Q.cancel();

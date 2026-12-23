@@ -93,3 +93,13 @@ test("stars: one scale for every game", () => {
   assert.deepEqual([0, 1, 2, 3].map((r) => G.starsFor(r, 3, 5)), [1, 2, 3, 5]);
   assert.equal(G.starsFor(0, 0, 5), 0);
 });
+test("hasty guessing: the next answers wait; careful, slow or right answers never do", () => {
+  const { SD } = loadGame(), S = SD.save, R = SD.Games.REWARDS.rush;
+  const as = (name) => { S.player = S.normPlayer({ id: name, name, grade: 3 }); S.players.push(S.player); };
+  const say = (ok, secs) => { SD.Q.record({ skill: "m3_mult" }, ok, secs * 1000); return SD.Q.rushWait(); };
+  as("a"); assert.deepEqual([1, 1, 1, 1, 1].map((s) => say(false, s)), [0, R.wait, R.wait, R.longWait, R.longWait]);
+  assert.deepEqual([9, 9, 9, 9, 9].map((s) => say(false, s)), [R.longWait, R.longWait, R.wait, R.wait, 0], "slow answers push them out, right or wrong");
+  say(false, 1); say(false, 1); as("b"); assert.equal(SD.Q.rushWait(), 0, "never the next child's");
+  assert.deepEqual([1, 1, 1, 1, 1, 1].map((s) => say(true, s)), [0, 0, 0, 0, 0, 0], "quick and right");
+  assert.deepEqual([5, 12, 20, 8].map((s) => say(false, s)), [0, 0, 0, 0], "slow and wrong");
+});

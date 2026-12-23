@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Proves what every game round really pays: plays the real games with a virtual clock and a bot, and compares the wallet
 with the rule worked out again below. The rates come from tests/payouts.json, and the page must hold the same ones.
-Needs what tools/shot.py needs (headless Chrome). About 8 minutes with a graphics card.
+Needs what tools/shot.py needs (headless Chrome). About 13 minutes with a graphics card.
 
 Usage:  python3 tools/test_payouts.py [--before COMMIT] [--only play,extra,bots,personas] [--games sled,cocoa]
 --before COMMIT also plays an older commit with the same bot and prints coins per game, old against new
@@ -11,7 +11,8 @@ Usage:  python3 tools/test_payouts.py [--before COMMIT] [--only play,extra,bots,
             with the pickups the bot really gets (and coins arriving from elsewhere mid-game), and leaving halfway
   extra     every skill off, rushed taps, second tries, star farming on the rink, the daily jingle, audio (blind) rounds
   bots      every game at grades 1, 3 and 5: a child who does nothing earns 0, and no way of guessing earns more than
-            GUESS_MOST of what careful play earns a minute (TOO_GOOD lists where it does, and by how much)
+            GUESS_MOST of what careful play earns a minute. In the games that reach their questions quickly (SPREE) the
+            guessers play on for minutes: fast, just slowly enough, by turns, leaving and coming back
   personas  strong, typical, struggling, struggling with a few quick right answers, a bell after two questions, Untimed,
             read-aloud and blind children, at a normal and a quick pace. Every right answer must pay at once, leaving
             must keep it, every "+coins" on screen must be true, and a smaller bonus must be explained. Then whole
@@ -35,12 +36,13 @@ GRADES = [1, 3, 5]
 KEPT = "You keep the coins you’ve already earned."
 LUCK = {}    # grade -> in the game's world / on the card -> chance that a guess is right
 GUESS_MOST = 0.9          # the best way of guessing may earn this share of careful play's coins a minute
-# (game, grade): the share it may reach instead. In these games a child reaches the questions within seconds, right answers
-# pay at once and leaving keeps them, so tapping, leaving and walking in again earns this much whatever the bonuses are.
-TOO_GOOD = {("skating", 1): 1.15, ("bakery", 1): 1.3, ("bakery", 3): 1.05, ("bakery", 5): 1.05,
-            ("snowman", 1): 1.35, ("snowman", 3): 1.05, ("snowman", 5): 1.05, ("studio", 1): 2.3, ("studio", 3): 1.75, ("studio", 5): 1.75}
-STRUGGLING_LEAST = 0.63   # a 45% child's session against a 75% child's. The aim was 0.70, but 0.69 is the most with a full finish
-                          # bonus for everybody: what is missing is right answers (and Santa's question), not the bonus
+DAILY_MOST = 1.0          # ... and the one round a day that also pays the jingle, this share
+STRUGGLING_LEAST = 0.65   # a 45% child's session against a 75% child's. Even a full finish bonus for everybody would give 0.69: what is
+                          # missing is right answers (and Santa's question). The owner wants skill to matter, so 0.65 is the floor
+SPREE = ("skating", "bakery", "snowman", "studio")
+# how a guesser taps and when they leave: "slow" = just past the "fast wrong" limit; "sly" = fast until one more fast wrong
+# answer would close the answers for a while, then slow; "tune" also waits for the jingle of the day, as if every day
+WAYS = [("fast", ""), ("fast", "end"), ("fast", "wrong"), ("slow", ""), ("slow", "end"), ("turns", ""), ("turns", "wrong"), ("sly", ""), ("sly", "end"), ("sly", "wrong")]
 MESSAGE = "Play the whole round for the full bonus!"
 CARD = ("snowball", "bakery", "snowman", "studio")     # questions on the card
 
@@ -101,10 +103,10 @@ class Handler(shot.Handler):
 BOT = r"""(function(){
  const $=(i)=>document.getElementById(i),HK={sled:'SD_SLED_TEST',delivery:'SD_DELIVERY_TEST',skating:'SD_SKATE_TEST',snowball:'SD_SNOW_TEST',cocoa:'SD_COCOA_TEST',bakery:'SD_BAKERY_TEST',studio:'SD_STUDIO_TEST',fishing:'SD_FISH_TEST',snowman:'SD_SNOWMAN_TEST'};
  let o=null,g='',rec=0,ok=0,ctx=null,q=null,qAt=0,tapped=0,s={},res=null,counts={},fed=false,confirmText='',endT=0;
- let log=[],paid=[],lies=[],allT=0;const now=()=>__vt(),want=()=>o.seq[rec%o.seq.length]===1;
+ let log=[],paid=[],lies=[],allT=0;const now=()=>__vt(),want=()=>o.luck?!!s.want:o.seq[rec%o.seq.length]===1;let fastWrong=[],locks=0,kids=0;
  window.__setup=function(){
-  const n=SD.Q.next;SD.Q.next=function(){const x=n.apply(this,arguments);q=x;qAt=now();return x};
-  const r=SD.Q.record;SD.Q.record=function(x,right){rec++;if(right)ok++;const w=SD.save.player.coins,i=log.push([+!!right,0])-1,L=log;setTimeout(()=>{if(L===log)log[i][1]=SD.save.player.coins-w},60);return r.apply(this,arguments)};
+  const n=SD.Q.next;SD.Q.next=function(){const x=n.apply(this,arguments);q=x;qAt=now();if(SD.Q.rushWait&&SD.Q.rushWait())s.lockAt=x;return x};
+  const r=SD.Q.record;SD.Q.record=function(x,right){rec++;if(right)ok++;s.lastOk=!!right;fastWrong=fastWrong.concat(!right&&!s.slow).slice(-SD.Games.REWARDS.rush.of);const w=SD.save.player.coins,i=log.push([+!!right,0])-1,L=log;setTimeout(()=>{if(L===log)log[i][1]=SD.save.player.coins-w},60);return r.apply(this,arguments)};
   const sr=SD.UI.showResults;SD.UI.showResults=function(x){res={coins:x.coins,stars:x.stars,max:x.maxStars,lines:x.lines};endT=now();return sr.apply(this,arguments)};
   SD.Games.list().forEach(d=>{const e=d.enter;d.enter=function(c){ctx=c;
    if(o&&o.rushed){const R=c.Q.record;c.Q.record=(x,f,m)=>R(x,f,m,{rushed:true})}if(o&&o.retry){const A=c.ask;c.ask=(x)=>A(Object.assign({},x,{retry:true}))}
@@ -140,6 +142,10 @@ BOT = r"""(function(){
   s.wb=0;count();if(SD.Games.current())truth();
   if(!$('results').hidden){if(!s.res)s.res=t;else if(t-s.res>4){s.res=0;$('resGo').click()}return}
   if(!SD.Games.current())return;
+  if(g==='fishing'&&!o.idle){const f=(SD_FISH_TEST.state||{}),k=f.phase+f.round;if(s.fk!==k){s.fk=k;s.ft=t}else if(t-s.ft>60){s.stuck=dump();SD.Games.quit();return}}   // a stall was seen three times: say at once where
+  if(q&&s.pq!==q){s.pq=q;s.openT=0;if(s.lockAt===q)locks++;s.lock=SD.Q.rushWait?SD.Q.rushWait():0;s.want=Math.random()<o.luck;
+   const R=SD.Games.REWARDS&&SD.Games.REWARDS.rush;s.slow=o.way==='slow'||(o.way==='turns'&&(s.turn=!s.turn))||(o.way==='sly'&&fastWrong.filter(Boolean).length>=R.some-1)}
+  if(o.leave&&rec>0&&(o.leave==='wrong'?!s.lastOk:rec>=o.n))o.quitAt=rec;
   if(o.idle){if(t-s.t0>o.idle)SD.Games.quit();return}
   if(rec>=1&&!fed){fed=true;
    if(o.feed&&ctx&&ctx.pickup)Object.keys(SD.Games.REWARDS.games[g].pickups).forEach(k=>ctx.pickup(k,1000));
@@ -149,16 +155,16 @@ BOT = r"""(function(){
   const w=want();['sled','delivery'].forEach(k=>{if(window[HK[k]])window[HK[k]].steer=w?'right':'wrong'});if(window[HK.cocoa])SD_COCOA_TEST.auto=w?true:'wrong';
   // fast = as fast as the honest-try rule (QUX-05) lets an answer count
   const think=o.fast&&q?(SD.Q.minReadMs?SD.Q.minReadMs(q)/1000:1):o.thinks?o.thinks[rec%o.thinks.length]:o.think;if(window[HK.cocoa])SD_COCOA_TEST.th=think;
-  const c=$('qCard');
+  const c=$('qCard');if(c.classList.contains('open')&&!s.openT&&!$('qAnswers').classList.contains('wait'))s.openT=t;
   if(c.classList.contains('open')){const nb=$('qNext');
    if(!nb.hidden){if(!s.nb)s.nb=t;else if(t-s.nb>o.read)nb.click()}
    else if(o.retry&&s.q===q){if(t-qAt>think+2){const a=q.answers.find(x=>x.correct);
      const b=o.retry>1&&s.again!==q&&q.answers.find(x=>!x.correct&&!x.el.disabled);
      if(b){s.again=q;b.el.click()}else if(!a.el.disabled){if(s.again!==q)s.second=(s.second||0)+1;a.el.click()}}}
-   else if(q&&q.answers[0]&&q.answers[0].el&&s.q!==q&&t-qAt>think&&!$('qAnswers').classList.contains('wait')){s.q=q;s.nb=0;(q.answers.find(a=>!!a.correct===w)||q.answers[0]).el.click()}
+   else if(q&&q.answers[0]&&q.answers[0].el&&s.q!==q&&t-qAt>think&&!$('qAnswers').classList.contains('wait')&&(!s.slow||t-s.openT>SD.Games.REWARDS.rush.secs+.05)){s.q=q;s.nb=0;(q.answers.find(a=>!!a.correct===w)||q.answers[0]).el.click()}
    return}
   if((g==='sled'||g==='delivery')&&o.chase)chase();
-  if(g==='skating'&&SD_SKATE_TEST.api){const h=SD_SKATE_TEST;if(!o.farm&&t-qAt>think){if(s.lined!==q){s.lined=q;if(!o.fast)lineUp(w)}h.steer=w?'right':'wrong'}else{h.steer=null;if(o.chase)toStar(t)}}
+  if(g==='skating'&&SD_SKATE_TEST.api){const h=SD_SKATE_TEST;if(!o.farm&&t-qAt>(s.slow?s.lock+SD.Games.REWARDS.rush.secs+.05:think)){if(s.lined!==q){s.lined=q;if(!o.fast)lineUp(w)}h.steer=w?'right':'wrong'}else{h.steer=null;if(o.chase)toStar(t)}}
   if(g==='fishing'){const h=SD_FISH_TEST,p=h.state&&h.state.phase;if(p==='choose'&&t-qAt>think)h.pick(w);if(p==='bite'){if(!s.b)s.b=t;else if(t-s.b>.6){h.reel();s.b=0}}else s.b=0;
    if(p==='gold'){if(!s.g)s.g=t;else if(t-s.g>1.2)h.pick('gold')}else s.g=0}
   if(g==='studio'&&o.taps&&SD_STUDIO_TEST.state.phase==='compose'&&(s.tp||0)<o.taps){s.tp=(s.tp||0)+1;SD_STUDIO_TEST.api.clear();SD_STUDIO_TEST.api.toggle(s.tp%5,s.tp%8)}
@@ -173,11 +179,14 @@ BOT = r"""(function(){
  /* the share of answers a blind guess gets right at this grade */
  window.__luck=function(grade,inWorld){SD.save.player.grade=grade;SD.save.player.subject='both';SD.save.settings.skills={};let p=0,n=0;
   for(let i=0;i<400;i++){const x=SD.Q.next({inWorld});if(x){n++;p+=1/Math.min(4,x.answers.length)}}return p/n};
- const SD_FISH_TEST_TAGS=()=>window.SD_FISH_TEST&&SD_FISH_TEST.tags?SD_FISH_TEST.tags():0;
- /* one round through SD.App.startGame, back to town. opt = {grade, slope, seq, feed, gift, chase, quitAt, farm, off, blind, keepLog, idle, fast, thinks, deco, roll, pick, photo, ready, access, compose, untouched} */
+ /* everything worth knowing about a round that does not go on */
+ const dump=()=>JSON.stringify({state:(window[HK[g]]||{}).state,phase:(window[HK[g]]||{}).phase,question:q&&{title:q.title,answers:q.answers.map(a=>a.text)},paused:SD.E.paused,card:$('qCard').classList.contains('open'),
+  board:SD.Whiteboard.isOpen(),banner:$('banner').textContent,tags:window.SD_FISH_TEST&&SD_FISH_TEST.tags?SD_FISH_TEST.tags():0}).slice(0,1500);
+ /* one round through SD.App.startGame, back to town. opt = {grade, slope, seq, feed, gift, chase, quitAt, farm, off, blind, keepLog, idle, fast, luck, way, leave, n, who, thinks, deco, roll, pick, photo, ready, access, compose, untouched} */
  window.__play=async function(game,opt){
   const P=SD.save.player,until=(f,x)=>new Promise(r=>{const a=now(),i=setInterval(()=>{if(f()||now()-a>x){clearInterval(i);r(!!f())}},100)});
-  g=game;rec=ok=0;res=null;counts={};fed=false;confirmText='';s={};q=null;endT=0;window.__chase=null;
+  g=game;rec=ok=0;res=null;counts={};fed=false;confirmText='';s={};q=null;endT=0;window.__chase=null;locks=0;
+  P.id=opt.who||'child'+(++kids);if(!opt.who)fastWrong=[];      // hasty answers are remembered from round to round, for one child
   P.grade=opt.grade;P.subject='both';P.skillStreaks={};SD.save.settings.skills={};SD.save.settings.qCount=5;
   if(opt.off)SD.Q.realSkills().forEach(k=>{SD.save.settings.skills[k.id]=false});
   if(!opt.keepLog){P.pendingSync=[];P.porch.jingle=null}
@@ -189,7 +198,7 @@ BOT = r"""(function(){
   o=Object.assign({seq:[1],think:9,read:4,chase:0,roll:9,pick:3,photo:4},opt);const w0=P.coins,t0=s.t0=now();
   SD.App.startGame(g);await until(()=>SD.Games.running(),30);
   const done=await until(()=>!SD.Games.running()&&SD.App.mode==='hub'&&$('results').hidden,1200);
-  const stuck=done?'':JSON.stringify({state:(window[HK[g]]||{}).state,phase:(window[HK[g]]||{}).phase,question:q&&{title:q.title,answers:q.answers.map(a=>a.text)},paused:SD.E.paused,card:$('qCard').classList.contains('open'),board:SD.Whiteboard.isOpen(),banner:$('banner').textContent,tags:SD_FISH_TEST_TAGS()}).slice(0,1500);
+  const stuck=s.stuck||(done?'':dump());
   if(!done)SD.Games.quit();
   allT=now();if(opt.blind)SD.save.updateAccess(P,{blind:false});if(opt.access)SD.save.updateAccess(P,{untimed:false,dyslexia:false});
   /* the way back in: a child who has just left stands in the doorway, and the door opens again only after some steps away */
@@ -199,7 +208,7 @@ BOT = r"""(function(){
    SD.Town.test.walkTo([e[0],e[1]]);
    const open=await until(()=>!$('townCard').hidden,30);door=open?now()-t1+1:0;$('tcNo').click()}                    // and a second to tap the way, and Yes
   o=null;window[HK[g]]=undefined;const l=P.pendingSync.slice(-1)[0]||{};
-  return{done,log2:log,stuck,lies,door,all:allT-t0,rec,right:ok,wallet:P.coins-w0,res,log:{coins:l.coins,stars:l.stars,quit:l.quit,secs:l.secs},second:s.second||0,counts,confirmText,secs:Math.round((endT||now())-t0)}};
+  return{done:done&&!stuck,locks,log2:log,stuck,lies,door,all:allT-t0,rec,right:ok,wallet:P.coins-w0,res,log:{coins:l.coins,stars:l.stars,quit:l.quit,secs:l.secs},second:s.second||0,counts,confirmText,secs:Math.round((endT||now())-t0)}};
 })();"""
 
 def play(plays, root):
@@ -218,10 +227,19 @@ def play(plays, root):
         b.ev("window.__turbo=true"); page = b.ev("SD.Games.REWARDS||null")
         if page and page != RATES: bad.append("the page does not hold the rates of tests/payouts.json")
         for gr in GRADES: LUCK[gr] = {w: b.ev(f"__luck({gr},{json.dumps(w)})") for w in (True, False)}
-        for g, o in plays:
+        def one(g, o):
             b.ev(f"window.__r=null;__play({json.dumps(g)},{json.dumps(o)}).then(r=>{{window.__r=r}});0")
             need("window.__r", 400, f"the end of {g} {o}")
-            got.append(b.ev("__r"))
+            return b.ev("__r")
+        for g, o in plays:
+            if "spree" in o:      # rounds of guessing one after the other, by one child, for that many seconds
+                o = dict(o); secs = o.pop("spree"); o["luck"] = LUCK[o["grade"]][g not in CARD]; sums = {"coins": 0, "asked": 0, "right": 0, "time": 0, "rounds": 0, "locks": 0}
+                while sums["time"] < secs:
+                    x = one(g, o); sums["rounds"] += 1; sums["time"] += x["all"]
+                    for k, v in (("coins", "wallet"), ("asked", "rec"), ("right", "right"), ("locks", "locks")): sums[k] += x[v]
+                    if not x["done"]: bad.append(f"{g} {o}: a round of guessing got stuck {x['stuck']}"); break
+                got.append(sums); continue
+            got.append(one(g, o))
             if os.environ.get("SHOW"): print(len(got), g, o.get("grade"), got[-1]["secs"], got[-1]["done"], round(got[-1]["all"]), flush=True)
             bad += [f"{g}: {line[:300]}" for line in b.errors()]
     return got, bad + [f"bot opening not found: {m}" for m in sorted(set(MISSED))]
@@ -240,11 +258,11 @@ def persona(name, rng):
 READ = {"strong": 2, "typical": 3, "struggling": 5, "quick rights": 4}
 
 def persona_jobs(games):
-    jobs = []
+    jobs = []        # one kind of child after the other, each playing all games in a row: what the card remembers of them goes along
     for i, g in enumerate(games):
         def add(kind, n, p, **kw):
             gr = GRADES[(i + n) % 3]
-            jobs.append((kind, g, {"grade": gr, "slope": SLOPE[gr], "chase": 1, **PACES["normal"], **p, **kw}))
+            jobs.append((kind, g, {"grade": gr, "slope": SLOPE[gr], "chase": 1, "who": kind, **PACES["normal"], **p, **kw}))
         for n, name in enumerate(READ):
             rng = random.Random(f"{g} {name}")
             add(name, n, persona(name, rng), read=READ[name])
@@ -254,7 +272,7 @@ def persona_jobs(games):
         add("untimed", 0, persona("struggling", rng), read=6, access={"untimed": True})
         add("read-aloud", 1, persona("typical", rng), read=4, access={"untimed": True, "dyslexia": True})
         for n, name in enumerate(("strong", "struggling")): add("blind", n, persona(name, rng), read=3, blind=1)
-    return jobs
+    return sorted(jobs, key=lambda j: j[0])
 
 def main():
     ap = argparse.ArgumentParser()
@@ -307,13 +325,20 @@ def main():
                 b = {"grade": gr, "slope": SLOPE[gr]}; fast = dict(b, fast=1, read=.1, roll=.5, compose=.6, ready=3)
                 jobs += [("idle", g, dict(b, idle=240)), ("guess", g, dict(fast, seq=[1, 0, 0])), ("careful", g, dict(b, seq=[1, 1, 0, 1], chase=1)),
                          ("leave 1", g, dict(fast, seq=[1], quitAt=1, door=1)), ("leave all", g, dict(fast, seq=[1], quitAt=len(ANSWERS[g])))]
+            if g in SPREE:
+                for gr in GRADES:
+                    for way, leave in WAYS + ([("fast", "tune"), ("sly", "tune")] if g == "studio" else []):
+                        o = {"grade": gr, "fast": 1, "read": .1, "roll": .5, "compose": 31 if leave == "tune" else .6, "way": way, "spree": 200, "who": f"{g}{gr}{way}{leave}", "keepLog": int(leave != "tune")}
+                        if leave in ("end", "wrong"): o.update(leave=leave, n=len(ANSWERS[g]))
+                        jobs.append((f"spree {way} {leave}", g, o))
     if "personas" in only: jobs += persona_jobs(games)
     n0 = len(jobs)
     got, bad = play([(g, o) for _, g, o in jobs] + (pace if a.before else []), a.root)
     fails += bad
     TABLE = ("zero", "all", "mix", "quit"); BOTS = ("idle", "guess", "careful", "leave 1", "leave all")
-    row, bots, people = {}, {}, {}
+    row, bots, people, sprees = {}, {}, {}, {}
     for (kind, g, o), r in zip(jobs, got):
+        if kind.startswith("spree"): sprees.setdefault((g, o["grade"]), []).append((kind[6:].strip(), r)); continue
         gr, slope, n, name = o["grade"], o.get("slope") or "bunny", len(ANSWERS[g]), f"{g}, grade {o['grade']}, {kind}"
         check(r["done"], f"{name}: did not finish {r['stuck']}")
         gift = o.get("gift", 0); paid = r["wallet"] - gift; res = r["res"] or {}; short = False
@@ -380,38 +405,49 @@ def main():
         return coins, secs
 
     if bots:
-        print("\ncoins a minute, with 4 s for the results card and the walk back in at the door (grade 1 / 3 / 5)\ngame       idle       guess fast         guess, then wait   guess and leave    careful 75%        best guess / careful")
+        print("\ncoins a minute, with 4 s for the results card and the walk back in at the door (grade 1 / 3 / 5)\ngame       idle       best guessing      careful 75%        guessing / careful   the best way to guess (hasty answers met with a wait)")
+        jingles = []
         for g in games:
-            out = {k: [] for k in ("idle", "fast", "wait", "leave", "careful", "share")}
+            out = {k: [] for k in ("idle", "best", "careful", "share", "way")}
             for gr in GRADES:
                 n, slope, T = len(ANSWERS[g]), SLOPE[gr], RATES["games"][g]
                 b = {k: bots[(g, gr, k)] for k in BOTS}
                 p = LUCK[gr][g not in CARD]
                 door = b["leave 1"]["door"]; check(2 < door < 15, f"{g}, grade {gr}: the way back in took {door:.1f} s")
                 rate = lambda x: x[0] / (x[1] + 4 + door) * 60
-                quick = lambda **kw: average(g, slope, p, b["guess"], b["guess"]["right"], b["guess"]["counts"], **kw)
-                fast = rate(quick(tune=False))
-                waits = [rate(quick(tune=False, wait=T["minSecs"] * x / 10)) for x in range(1, 11)] if "minSecs" in T else [fast]
-                if g == "studio":
-                    c, t = quick(tune=True); waits = [rate((c, t + T["daily"]["jingle"]["minSecs"]))]
-                # leave after m answers: nothing to wait for after the last one, then in again at once
-                one, last = b["leave 1"]["all"], b["leave all"]["all"]
-                leaves = [2 * p * m / (door + one + (last - one) * (m - 1) / (n - 1) + (m - 1) * (1 - p) * (RATES["wrongSecs"] - 1.1 if g in CARD else 0)) * 60 for m in range(1, n + 1)]
-                if os.environ.get("SHOW"): print(g, gr, "guess", b["guess"]["secs"], "door", round(door, 1), "leave", round(one, 1), round(last, 1), b["guess"]["counts"], "careful", b["careful"]["secs"])
                 calm = rate(average(g, slope, .75, b["careful"], b["careful"]["right"], b["careful"]["counts"], tune=g == "studio", read=4))
-                best = max([fast, max(leaves)] + waits)
-                for k, v in zip(out, (b["idle"]["wallet"], fast, max(waits), max(leaves), calm, best / calm)): out[k].append(v)
-                most = TOO_GOOD.get((g, gr), GUESS_MOST)
-                check(best <= most * calm, f"{g}, grade {gr}: guessing earns {best:.2f} a minute, careful play {calm:.2f}: {best / calm:.2f} of it, at most {most}")
+                if g in SPREE:      # really played; the luck of the draw is taken out by paying each answer its average
+                    ways = []
+                    for w, r in sprees[(g, gr)]:
+                        # a lucky row of right answers is also quicker: the time, too, as with average luck
+                        time = r["time"] + (r["right"] - p * r["asked"]) * (RATES["wrongSecs"] - 1.1 if g in CARD else 2)
+                        c = r["coins"] + RATES["first"] * (p * r["asked"] - r["right"])
+                        if w.split()[-1] not in ("end", "wrong"):      # rounds played to their end: their bonuses, too, at their average
+                            c = r["rounds"] * average(g, slope, p, {"secs": time / r["rounds"] - 5}, p * n, b["guess"]["counts"], tune="tune" in w)[0]
+                        ways.append((c / (time + door * r["rounds"]) * 60, f"{w} ({r['locks']} of {r['asked']})"))
+                else:               # worked out from single rounds as if nothing ever made the guesser wait
+                    quick = average(g, slope, p, b["guess"], b["guess"]["right"], b["guess"]["counts"], tune=False)
+                    one, last = b["leave 1"]["all"], b["leave all"]["all"]
+                    ways = [(rate(quick), "stay")] + [(2 * p * m / (door + one + (last - one) * (m - 1) / (n - 1)) * 60, f"leave after {m}") for m in range(1, n + 1)]
+                if os.environ.get("SHOW"): print(g, gr, round(calm, 2), [(round(a, 2), w) for a, w in sorted(ways, reverse=True)])
+                once = [x for x in ways if "tune" in x[1]]; ways = [x for x in ways if x not in once]
+                best, way = max(ways)
+                # the jingle pays once a day: that single round may come close to careful play, never above it
+                for x, w in once: check(x <= DAILY_MOST * calm, f"{g}, grade {gr}: the day's one round with the jingle ({w}) earns a guesser {x:.2f} a minute, careful play {calm:.2f}")
+                if once: jingles.append(max(once)[0] / calm)
+                for k, v in zip(out, (b["idle"]["wallet"], best, calm, best / calm, way)): out[k].append(v)
+                check(best <= GUESS_MOST * calm, f"{g}, grade {gr}: guessing ({way}) earns {best:.2f} a minute, careful play {calm:.2f}: {best / calm:.2f} of it, at most {GUESS_MOST}")
             f = lambda v, d=1: " / ".join(f"{x:.{d}f}" for x in v)
-            print(f"{g:10} {' / '.join(map(str, out['idle'])):10} {f(out['fast']):18} {f(out['wait']):18} {f(out['leave']):18} {f(out['careful']):18} {f(out['share'], 2)}")
+            print(f"{g:10} {' / '.join(map(str, out['idle'])):10} {f(out['best']):18} {f(out['careful']):18} {f(out['share'], 2):20} {' / '.join(out['way'])}")
+        if jingles: print("studio, only the one round a day that pays the jingle: guessing / careful " + " / ".join(f"{x:.2f}" for x in jingles))
         print("chance of a right guess: " + ", ".join(f"grade {gr} {v[True]:.0%} in the game's world, {v[False]:.0%} on the card" for gr, v in LUCK.items()))
 
     if people:
-        print("\npersona                    rounds  right     coins a round  smaller bonus (always explained)")
+        print("\npersona                    rounds  right     coins a round  smaller bonus (always explained)  had to wait")
         for k, v in people.items():
             rs = [x for xs in v.values() for x in xs]
-            print(f"{k:26} {len(rs):4}  {sum(r['right'] for _, r, _ in rs):3} of {sum(r['rec'] for _, r, _ in rs):3}  {statistics.mean(c for c, _, _ in rs):8.1f}       {sum(s for _, _, s in rs)}")
+            print(f"{k:26} {len(rs):4}  {sum(r['right'] for _, r, _ in rs):3} of {sum(r['rec'] for _, r, _ in rs):3}  {statistics.mean(c for c, _, _ in rs):8.1f}       {sum(s for _, _, s in rs)}                                {sum(r['locks'] for _, r, _ in rs)}")
+            if k.split(',')[0] in ("strong", "struggling", "typical", "untimed", "read-aloud", "quick rights"): check(not sum(r['locks'] for _, r, _ in rs), f"{k}: an honest child was made to wait")
         if len(games) == 9:
             # a session: games in turn by chance, 3 minutes in town between two of them, 12 s for the card and the door;
             # and two Santa visits (5, and 20 for a right answer) and a flurry (7)
@@ -425,7 +461,7 @@ def main():
                     return rule(g, k, n, got, SLOPE[gr], secs=t)[0], t, bool(k)
                 for mins in (15, 20):
                     sums = []
-                    for _ in range(6000):
+                    for _ in range(20000):
                         t = coins = 0; tuned = False
                         while True:
                             g = rng.choice(games); c, secs, some = one(g); t += 180 + secs + 12

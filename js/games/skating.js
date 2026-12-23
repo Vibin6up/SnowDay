@@ -1000,7 +1000,8 @@
         qShownAt = T;
         qRecorded = false;
         explainVisited = false;
-        gateAge = 0;
+        const wait = SD.Q.rushWait();     // after hasty wrong answers the question stands alone for a moment, then the gates rise
+        gateAge = -wait;
         roundState = "active";
 
         const pts = layoutGates(ans.length);
@@ -1102,6 +1103,7 @@
         qRecorded = true;
         const ms = Math.max(100, Math.round(((T - qShownAt) * 1000) / TS));
         const ok = G.idx === rightGateIdx;
+        q.tapMs = Math.round((gateAge * 1000) / TS);     // from when the gates stood
         try { ctx.Q.record(q, ok, ms); } catch (e) { console.error(e); }
 
         const rightG = gates[rightGateIdx];
@@ -1221,7 +1223,7 @@
         }
 
         // intro -> Round 1
-        if (phase === "intro" && T >= 1.35) {
+        if (phase === "intro" && T >= Math.max(1.35, ctx.settle())) {
           phase = "play";
           startRound();
         }
