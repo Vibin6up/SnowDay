@@ -13,7 +13,7 @@ broken or more than 1 call in 1,000 fails.
 A new call: add it to STUDENT or TEACHER below: (method, path, function that makes the body or None, seconds between calls).
 A call the server does not have yet is left out and said so.
 """
-import argparse, http.client, json, os, random, subprocess, sys, threading, time
+import argparse, http.client, json, os, random, subprocess, sys, threading, time, uuid
 
 SERVER = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 NAME = os.environ.get("SNOWDAY_DEV_NAME") or sys.exit("SNOWDAY_DEV_NAME=<name> is needed")
@@ -21,8 +21,16 @@ HOME = os.path.expanduser(f"~/.local/share/snowday-dev/{NAME}")
 P50_MS, P95_MS, SYNC_QUERIES = 60, 250, 8
 
 def sync_body(who):
-    """What the game sends in one sync. To be written with the package that adds /sync; None = the tool says it is missing."""
-    return None
+    """What the game sends in one sync (server/INTERFACE.md, "Sync"): half a minute of play: three answers, their coins, "still here", and now and then a new look."""
+    now = int(time.time() * 1000)
+    def event(what, **d): return {"id": str(uuid.uuid4()), "t": now - random.randint(0, 25000), "type": what, "d": d}
+    events = [event("session", kind="beat", place="game", game="sled", secs=30, tier="low")]
+    for _ in range(3 if who.skills else 0):
+        events += [event("answer", skill=random.choice(who.skills), q="7 x 8 = ?", choices=["54", "56", "63"], picked="56", right="56", ok=True, tries=1, ms=random.randint(4000, 15000), game="sled", ctx="card"),
+                   event("coins", amount=2, reason="answer", place="sled")]
+    body = {"account": who.id, "client_time": now, "build": "2027.01.3", "events": events}
+    if random.random() < 0.1: body["sections"] = {"porch": {"rev": 0}}
+    return body
 
 # While /sync does not exist its place is taken by the two calls a playing browser makes instead, at the same pace.
 STUDENT = [("POST", "/sync", sync_body, 30), ("GET", "/me", None, 30), ("GET", "/me/config", None, 30)]
@@ -33,7 +41,7 @@ lock, seen, errors = threading.Lock(), {}, {}
 
 class Person:
     def __init__(self, port, sub):
-        self.port, self.sub, self.cookie, self.csrf, self.etag, self.cid, self.code, self.net = port, sub, "", "", "", "", "", None
+        self.port, self.sub, self.cookie, self.csrf, self.etag, self.cid, self.code, self.id, self.skills = port, sub, "", "", "", "", "", "", []
 
     def call(self, method, path, body=None, note=True):
         shown = path.replace(self.cid, "{cid}") if self.cid else path
@@ -54,6 +62,8 @@ class Person:
         ms = (time.perf_counter() - start) * 1000
         try: reply = json.loads(text) if text else {}
         except ValueError: reply = {}
+        self.id = ((reply.get("me") or {}).get("user") or {}).get("id") or self.id
+        if path == "/me/config" and status == 200: self.skills = [k["t"] for v in reply["skills"].values() for k in v]
         self.csrf = reply.get("csrf") or (reply.get("me") or {}).get("csrf") or self.csrf
         if note:
             with lock:
@@ -90,6 +100,7 @@ def play(who, steps, until, burst, join):
     time.sleep(random.uniform(0, burst))
     if not who.sign_in(): return
     if join: who.call("POST", "/me/class/join", {"code": join})
+    if join: who.call("GET", "/me/config", None)
     due = [[time.time() + (i * 0.3), *s] for i, s in enumerate(steps)]
     while True:
         due.sort(key=lambda d: d[0])
@@ -111,7 +122,7 @@ def main():
         teachers = [Person(port, f"seed-teacher-{i}") for i in (1, 2, 3)]
         for t in teachers:
             if not t.sign_in(False): sys.exit(f"{t.sub} cannot sign in. Is the fake school loaded (dev.py seed)?")
-        probe = Person(port, "seed-student-060"); probe.sign_in(False)
+        probe = Person(port, "seed-student-125")       # nobody of the lesson: the sync counts calls for each account; probe.sign_in(False)
         def there(who, step):
             status, _ = who.call(step[0], step[1].replace("{cid}", who.cid), {} if step[0] != "GET" else None, note=False)
             return status != 404
@@ -119,12 +130,16 @@ def main():
         teacher = [s for s in TEACHER if there(teachers[0], s)]
         for s in STUDENT + TEACHER:
             if s not in student + teacher: print(f"not on this server yet, left out: {s[0]} {s[1]}")
+        probe.call("GET", "/me/config", None, False)
         for s in student:
-            if s[2] and s[2](probe) is None: sys.exit(f"{s[0]} {s[1]} exists now, but this tool does not know what to send: fill in {s[2].__name__}()")
+            if s[2]:
+                status, reply = probe.call(s[0], s[1], s[2](probe), False)
+                wrong = [r for r in reply.get("results", []) if r["r"] == "refused"]
+                if status != 200 or wrong: sys.exit(f"{s[0]} {s[1]} does not take what this tool sends: {status} {wrong or reply}. Bring {s[2].__name__}() up to date")
         queries = {"POST /auth/test": queries_each(probe, "POST", "/auth/test", lambda w: {"google_id": w.sub})}
         for who, steps in ((probe, student), (teachers[0], teacher)):
             for m, p, make, _ in steps: queries[f"{m} {p}"] = queries_each(who, m, p, make)
-        queries["POST /me/class/join"] = queries_each(probe, "POST", "/me/class/join", lambda w: {"code": teachers[1].code})   # seed: 51-75 are in teacher 2's first class
+        queries["POST /me/class/join"] = queries_each(probe, "POST", "/me/class/join", lambda w: {"code": teachers[2].code})   # the class this child is in
 
         codes = {}                          # the child's own class: children 1-25 are in class 1, and so on
         for t in teachers:
