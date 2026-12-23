@@ -82,7 +82,7 @@ these calls can change, pause, sign out or make an owner (`is_owner`).
 | `POST /owner/pending/{uid}/approve` | owner, fresh | `{class_limit?}`, 1 to 10 (10) | `{account, classes}`. `not_waiting`, `parents_closed`, `account_paused` |
 | `POST /owner/pending/{uid}/deny` | owner, fresh | `{}` | `{account, classes}`. `not_waiting` |
 | `POST /owner/users/find` | owner | Any of `{q, class, domain, role, approval, status, after}`; `{}` = everybody | `{accounts: [account], next}`, newest first, 50 at a time. Send `next` as `after` for more; null = the end |
-| `GET /owner/users/{uid}` | owner | | `{account, classes: [{id, name, status, staff_role}]}`: classes this adult owns or helps in |
+| `GET /owner/users/{uid}` | owner | | `{account, classes: [{id, name, status, staff_role}], can_remove}`: classes this adult owns or helps in. `can_remove`: this is an empty Google player, which `remove-empty` takes away. So in every reply with `{account, classes}` |
 | `PATCH /owner/users/{uid}` | owner, fresh | Any of `{role, approval, status, class_limit}` | `{account, classes}`. See "Changing an account" |
 | `POST /owner/users/{uid}/logout-all` | owner, fresh | `{}` | `204` |
 | `GET /owner/teacher-codes` | owner | | `{teacher_codes: [teacher_code]}`, newest first, the last 500 |
