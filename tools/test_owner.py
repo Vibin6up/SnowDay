@@ -206,7 +206,8 @@ def again():
         p.restart("seed-owner", HERE); p.sees("Sol M."); sql(f"DELETE FROM sessions WHERE user_id = {OWNER};"); p.press("Deny: Sol M."); p.sees("You were signed out"); p.fill("Test account", "seed-owner"); p.press("Sign in"); ok(p.sees("Sol M. was denied"), "a sign-in that ran out altogether: the same way back")
 
 BAD = ["<img src=x onerror=__pwn=1>", "</td><script>__pwn=2</script>", '" onmouseover="__pwn=3', "<svg/onload=__pwn=4>"]
-HOSTILE = """(function(){var B=%s,K=/^(display_name|email|label|note|hint|name|domain|workspace|bound_domain|local_pattern)$/,f=window.fetch,i=0;function walk(o){if(o&&typeof o==='object')Object.keys(o).forEach(function(k){if(typeof o[k]==='string'&&K.test(k))o[k]=B[i++%%B.length];else walk(o[k])})}
+# Each field always gets the same string, one that would do harm as markup: which reply comes first must not matter.
+HOSTILE = """(function(){var B=%s,K={display_name:0,label:0,name:0,note:0,hint:0,email:1,domain:3,workspace:3,bound_domain:3,local_pattern:2},f=window.fetch;function walk(o){if(o&&typeof o==='object')Object.keys(o).forEach(function(k){if(typeof o[k]==='string'&&k in K)o[k]=B[K[k]];else walk(o[k])})}
  window.fetch=function(u,o){return f(u,o).then(function(r){if(!/owner|\\/me$/.test(u)||!r.ok||r.status===204)return r;return r.json().then(function(b){walk(b);return new Response(JSON.stringify(b),{status:r.status,headers:{'Content-Type':'application/json'}})})})}})()""" % json.dumps(BAD).replace("</", "<\\/")
 HURT = T.HURT.replace("main\\.js", "owner-main\\.js").replace("\\/teach\\/js\\/owner-main", "\\/teach\\/js\\/owner-main")
 def text():
@@ -218,12 +219,12 @@ def text():
         def tame(what, *must):
             time.sleep(.5); hurt = p.ev(HURT); seen = p.ev(f"{T.ALL}(null)"); lost = [m for m in must if not any(m in t for t in seen)]
             ok(not hurt and not lost, f"{what} {hurt or ''}{' not shown whole: ' + str(lost) if lost else ''}")
-        p.wait("document.querySelector('.ask')"); tame("the waiting list"); name = p.ev("document.querySelector('.ask h2').textContent"); ok(any(b in name for b in BAD), f"the name is shown as it is: {name}"); p.shot("hostile-1366.png")
-        p.press("It's a student"); tame("a question about a person", BAD[0]) if BAD[0] in p.text() else tame("a question about a person"); p.press("Cancel")
-        goto(p, "codes", "Codes that work"); tame("codes"); ok(any(b in p.text() for b in BAD), "notes are shown as they are"); p.press("Who used it"); p.wait("document.querySelector('.users li')"); tame("who used a code")
-        goto(p, "people", "Find somebody"); p.wait("document.querySelector('.people .who')"); tame("people", *BAD); p.ev("document.querySelector('.people .who').click()"); p.wait("document.querySelector('.facts')"); tame("one person"); p.press("Close")
-        goto(p, "people/before", "Waiting for their first"); p.wait("document.querySelector('.list-row')"); tame("roles set beforehand"); goto(p, "school", "Your rules"); tame("rules")
-        goto(p, "", "Needs you"); p.wait("document.querySelector('.ask')"); p.press("Deny"); p.wait("document.querySelector('.toast')"); tame("a message with a name")
+        p.wait("document.querySelector('.ask')"); tame("the waiting list", BAD[0], BAD[1], BAD[3]); p.shot("hostile-1366.png")
+        p.press("It's a student"); tame("a question about a person", f"Make {BAD[0]} a student?"); p.press("Cancel")
+        goto(p, "codes", "Codes that work"); tame("codes", BAD[0]); p.press("Who used it"); p.wait("document.querySelector('.users li')"); tame("who used a code", BAD[1])
+        goto(p, "people", "Find somebody"); p.wait("document.querySelector('.people .who')"); tame("people", BAD[0], BAD[1]); p.ev("document.querySelector('.people .who').click()"); p.wait("document.querySelector('.facts')"); tame("one person", BAD[0], BAD[1], BAD[3]); p.press("Close")
+        goto(p, "people/before", "Waiting for their first"); p.wait("document.querySelector('.list-row')"); tame("roles set beforehand", BAD[0]); goto(p, "school", "Your rules"); tame("rules", BAD[0], BAD[3])
+        goto(p, "", "Needs you"); p.wait("document.querySelector('.ask')"); p.press("Deny"); p.wait("document.querySelector('.toast')"); tame("a message with a name", f"{BAD[0]} was denied")
 
 def cover():
     print("\n== covered, and what the browser keeps ==")
