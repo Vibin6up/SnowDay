@@ -88,7 +88,8 @@ function http(string $method, string $url, array|string|null $body = null, array
         CURLOPT_HEADERFUNCTION => static function ($c, string $line) use (&$got): int {
             if (str_contains($line, ':')) {
                 [$k, $v] = explode(':', $line, 2);
-                $got[strtolower($k)] = trim($v);
+                $k = strtolower($k);
+                $got[$k] = ($k === 'set-cookie' && isset($got[$k]) ? $got[$k] . "\n" : '') . trim($v);     // one line for each cookie
             }
             return strlen($line);
         }] + ($body === null ? [] : [CURLOPT_POSTFIELDS => $body]));
