@@ -52,6 +52,9 @@ class Person:
 
 MINE = "(SELECT id FROM users WHERE google_sub LIKE 'seed-p11-%' OR google_sub LIKE 'p11-%')"
 def clean():
+    # answers and totals first: a class that still has some refuses to go
+    kids = f"(SELECT x.u FROM (SELECT id u FROM users WHERE google_sub LIKE 'seed-p11-%' OR google_sub LIKE 'p11-%' UNION SELECT e.user_id FROM enrollments e JOIN classes c ON c.id = e.class_id WHERE c.owner_user_id IN {MINE}) x)"
+    sql("".join(f"DELETE FROM {t} WHERE user_id IN {kids};" for t in ("answer_events", "daily_student_stats", "daily_skill_stats", "daily_game_stats", "game_sessions")))
     sql(f"""DELETE FROM users WHERE auth_type = 'roster' AND id IN (SELECT x.u FROM (SELECT e.user_id u FROM enrollments e JOIN classes c ON c.id = e.class_id WHERE c.owner_user_id IN {MINE}) x);
         DELETE FROM classes WHERE owner_user_id IN {MINE}; DELETE FROM users WHERE google_sub LIKE 'seed-p11-%' OR google_sub LIKE 'p11-%';
         DELETE FROM domain_rules WHERE note = 'p-11 test'; DELETE FROM rate_limits;""")
@@ -220,7 +223,7 @@ def new_student():
     with Page(google=True) as p:
         p.name = "new student"
         t = p.text()
-        ok("your character, coins and house are saved on this computer" in t and "school account" not in t and p.ev("document.querySelector('#acctBox a').getAttribute('href')") == "/legal/privacy.html", "the title says what is saved, with a Privacy link")
+        ok("your character, coins and house are saved to your account" in t and p.ev("document.querySelector('#acctBox a').getAttribute('href')") == "/legal/privacy.html", "the title says what is saved, with a Privacy link")
         ok(all(x in t for x in ("I have a class code", "Or play on this computer", "New player")), "three ways in: Google, class code, guest")
         p.look("title-out", zoom=True)
         p.google("p11-maya", "maya.rivera.secret@student.school.example", "Maya", "Rivera", hd="student.school.example")
@@ -240,8 +243,8 @@ def new_student():
         ok(p.ev("document.getElementById('pinPad').hidden&&document.getElementById('settings').hidden&&document.getElementById('gsPicker').hidden"), "no PIN pad and no old teacher settings")
         ROOM["teacher"]("PATCH", f"/teacher/classes/{ROOM['fir']['id']}/students/{value('SELECT public_id FROM users WHERE google_sub = \"p11-maya\"')}", {"appearance_grade": 4})
         p.ev("SD.Account.beat()"); ok(p.wait("SD.save.player.grade===4", 8), "the teacher changes the grade: the town follows")
-        p.wait("JSON.parse(localStorage.getItem('snowDay.v1')).players[0].grade===4", 8)
-        disk = json.loads(p.ev("localStorage.getItem('snowDay.v1')"))["players"][0]
+        p.wait("JSON.parse(localStorage.getItem('snowDay.acct.'+SD.save.account)).players[0].grade===4", 8)
+        disk = json.loads(p.ev("localStorage.getItem('snowDay.acct.'+SD.save.account)"))["players"][0]
         ok(disk["grade"] == 4 and not disk.get("email") and not disk.get("googleSub"), "saved, without an address or a Google id")
         s = p.storage() + p.ev("document.documentElement.outerHTML"); ok("secret" not in s and "Rivera" not in s and "school.example" not in s, "address, last name and school are nowhere in the page or the storage")
         p.press_id("homeBtn"); p.title(); p.sees("Fir Room"); p.look("title-student", zoom=True)
@@ -337,9 +340,8 @@ def adults():
         p.go("/"); p.sees("Hi, Teacher 1!"); p.look("title-adult")
 
 def put_away(p, pid, name):
-    """What the storage still says about a player who was put away."""
-    disk = json.loads(p.ev("localStorage.getItem('snowDay.v1')")); q = next((x for x in disk["players"] if x["id"] == pid), None)
-    return bool(q) and name not in p.storage() and q["name"] == "Player" and not q["access"]["largePrint"] != "normal" and not q["classId"] and not any(a["playerId"] == pid for a in disk["settings"]["teacherAlerts"])
+    """Signed out: the storage has neither the name nor the save. Only with something unsent is there a sealed text, without a name."""
+    return name not in p.storage() and f"snowDay.acct.{pid[5:]}" not in p.storage() and p.ev("SD.save.account===null")
 def not_you():
     print("\n== “Not you?” on a shared computer ==")
     person("bye", "Juniper E."); person("next", "Laurel K."); guest = {"players": [{"id": "g1", "name": "Ada", "grade": 3, "coins": 40, "look": {"type": "girl"}}], "settings": {"v": 3}}
@@ -353,7 +355,7 @@ def not_you():
         p.ev("SD.save.flush();localStorage.setItem('snowDay.v1.bak',SD.save.dayKey()+'|'+localStorage.getItem('snowDay.v1'))")   # as on the next visit: the spare copy has the player too
         ok(p.storage().count("Juniper") >= 2 and pid in p.storage(), "the player is saved on this computer while signed in")
         p.press_id("soundBtn"); ok(p.ev("!!document.getElementById('acctAddGoogle')&&document.getElementById('acctAddGoogle').hidden"), "the signed-in menu has the place for “Add Google sign-in”"); p.press("Sign out"); p.card("bye"); p.look("sign-out"); p.press("No, stay"); ok(p.ev("SD.App.mode==='hub'&&!SD.E.paused&&!!SD.save.player"), "“No, stay”: the town goes on")
-        p.press_id("homeBtn"); p.title(); p.press("Not you?"); p.card("bye"); ok("put your player away" in p.text() and "get it back" in p.text(), "signing out says what happens to the player"); p.press("Yes, sign out")
+        p.press_id("homeBtn"); p.title(); p.press("Not you?"); p.card("bye"); ok("Your player is saved" in p.text() and "get it back" in p.text(), "signing out says what happens to the player"); p.press("Yes, sign out")
         p.wait(out, 30); p.sees("I have a class code"); time.sleep(.5)
         ok(put_away(p, pid, "Juniper"), "put away: no name, supports, class or notes left in the storage, also not in the spare copy")
         ok(p.cards() == ["Ada"], f"the title offers the guest and nobody else {p.cards()}"); ok('"coins":40' in p.ev("localStorage.getItem('snowDay.v1')"), "the guest player is untouched")
@@ -366,7 +368,7 @@ def not_you():
         p.ev("(function(){var d=JSON.parse(localStorage.getItem('snowDay.v1'));d.players.find(x=>x.id==='g1').coins=77;localStorage.setItem('snowDay.v1',JSON.stringify(d))})()")   # a third tab saved coins meanwhile
         p.press("Not you?"); p.press("Yes, sign out"); time.sleep(1); p.wait(out, 30); p.sees("I have a class code"); p.call("POST", "/window", {"handle": one})
         ok(p.wait(out, 30), "signed out in another tab: this one goes back to the title")
-        time.sleep(3); ok(put_away(p, pid, "Juniper") and '"coins":77' in p.ev("localStorage.getItem('snowDay.v1')") and '"coins":50' in p.ev("localStorage.getItem('snowDay.v1')"), "and writes no name back; the coins of both are kept"); ok(p.cards() == ["Ada"], "nor shows the player")
+        time.sleep(3); ok(put_away(p, pid, "Juniper") and '"coins":77' in p.ev("localStorage.getItem('snowDay.v1')"), "and writes no name back; the guest's coins are kept"); ok(p.cards() == ["Ada"], "nor shows the player")
 
 def closed():
     print("\n== Google's window closes without signing in ==")
@@ -391,7 +393,7 @@ def expired():
         p.name = "expired and offline"
         p.test_sign_in("seed-p11-exp"); p.sees("Fir Room"); p.press("Play"); p.dress(); p.ev("SD.save.addCoins(11)")
         out(); p.ev("SD.Account.beat()"); p.card("again"); ok("Your snow day is safe" in p.text() and p.ev("SD.E.paused&&SD.save.player.coins===11"), "a gentle card; the player and the coins are there"); p.look("sign-in-again", zoom=True)
-        p.press("Keep playing"); ok(p.wait("SD.AccountUI.screen===null&&!SD.E.paused&&document.getElementById('acctLine').textContent.startsWith('Signed out')", 5), "“Keep playing” goes on, with a small line"); p.look("town-signed-out", words=False)
+        p.press("Keep playing"); ok(p.wait("SD.AccountUI.screen===null&&!SD.E.paused&&document.getElementById('acctLine').textContent==='Sign in to save'", 5), "“Keep playing” goes on, with a small line"); p.look("town-signed-out", words=False)
         pid = p.player()["id"]; p.press_id("homeBtn"); p.title(); p.sees("Sign in again to get your player back"); ok("Rowan" not in p.text() and not p.cards() and put_away(p, pid, "Rowan"), "back at the title nobody can go on as this child"); p.look("title-expired")
         flag("maintenance", "on"); p.go("/"); ok("Rowan" not in p.text() and p.ev("SD.Account.state") == "off" and not p.cards(), "and not after a reload while the server is away"); flag("maintenance", "off"); p.go("/")
         p.test_sign_in("seed-p11-exp"); p.sees("Fir Room"); p.press("Play"); p.town(); me = p.player(); ok(me["coins"] == 11 and me["name"] == "Rowan F.", "signed in again: the same player")
@@ -401,9 +403,9 @@ def expired():
         p.ev("document.cookie='sd_here=; path=/; max-age=0';0"); p.go("/"); ok("Rowan" not in p.text(), "but not once the browser was closed (its cookies are gone)"); flag("maintenance", "off"); p.go("/"); p.press("Play"); p.town()
         out(); p.ev("SD.Account.beat()"); p.card("again"); p.test_sign_in("seed-p11-oth"); ok(p.wait("SD.App.mode==='title'&&document.body.innerText.includes('Hi, Hazel!')", 20), "somebody else signs in there: back to the title, as themselves")
         p.go("/"); p.press("Play"); p.dress(); p.ev("SD.save.addCoins(5)")
-        web_stop(); p.ev("SD.Account.beat()"); ok(p.sees("Not connected: your progress is saved on this Chromebook for now"), "the server stops: a small line"); p.look("town-offline", words=False)
+        web_stop(); p.ev("SD.Account.beat()"); ok(p.sees("Not connected. Saved here for now"), "the server stops: a small line"); p.look("town-offline", words=False)
         a = p.ev("SD.E.renderer.info.render.frame"); p.ev("SD.save.addCoins(3)"); time.sleep(.6)
-        ok(p.ev("SD.E.renderer.info.render.frame") > a and p.player()["coins"] == 8 and p.wait("localStorage.getItem('snowDay.v1').includes('\"coins\":8')", 8), "play and saving go on")
+        ok(p.ev("SD.E.renderer.info.render.frame") > a and p.player()["coins"] == 8 and p.wait("localStorage.getItem('snowDay.acct.'+SD.save.account).includes('\"coins\":8')", 8), "play and saving go on")
         p.ev("SD.App.startGame('sled');0"); ok(p.wait("SD.Games.current()==='sled'", 30), "a game still starts"); p.ev("SD.Games.quit();0"); p.town()
         web_start(); p.ev("SD.Account.beat()"); ok(p.wait("document.getElementById('acctLine').hidden", 10), "the server is back: the line goes away")
         flag("maintenance", "on")
@@ -411,7 +413,7 @@ def expired():
         p.press("Play"); ok(p.town() and p.player()["coins"] == 8, "playing without the server")
         flag("maintenance", "off")
         p.press_id("homeBtn"); p.title()
-        web_stop(); p.press("Not you?"); p.press("Yes, sign out"); p.wait("!SD.Account.user", 20); ok("Hazel" not in p.storage() and p.ev("SD.save.players.some(x=>x.coins===8)"), "signing out without the server puts the player away too")
+        web_stop(); p.press("Not you?"); p.press("Yes, sign out"); p.wait("!SD.Account.user", 20); ok("Hazel" not in p.storage() and p.ev("SD.save.account===null") and ("snowDay.sealed" in p.storage() or p.ev("SD.Sync.openStore().then(s=>s.seals()).then(l=>l.length)") == 1), "signing out without the server: the save is sealed, no name is left")
         web_start(); p.go("/"); ok(p.wait("SD.Account.state==='out'", 10) and p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401, "and the server hears of it at the next start")
 
 def guest():

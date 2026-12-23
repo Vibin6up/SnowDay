@@ -522,7 +522,7 @@
   }
   function byeCard() {
     show("bye", { title: "Sign out?", back: close, backText: "No, stay", cls: "acct-mid", build(body) {
-      add(body, el("p", "acct-big", Acc.player() ? "We will put your player away. Sign in here again to get it back." : "You can sign in again any time."));
+      add(body, el("p", "acct-big", Acc.player() ? (Acc.connected ? "Your player is saved. Sign in again to get it back, on any computer." : "Not connected. What is not sent yet stays locked on this computer until you sign in here again.") : "You can sign in again any time."));
       add(body, add(el("div", "acct-row"), button("Yes, sign out", "btn red", () => busy(async () => {
         if (SD.App.mode !== "title") { close(); await SD.App.goTitle(true); }   // the town must not run without its player
         await Acc.signOut(); close();
@@ -564,7 +564,7 @@
     if (Acc.joinCode && SD.App.mode === "title") { if (Acc.isAdult()) adultLinkCard(); else codeCard(Acc.joinCode); }
   }
   function signedOut(guests) {
-    const save = el("p", "acct-save"); add(save, document.createTextNode((Acc.wasEnded ? "Sign in again to get your player back. " : "") + "For now, your character, coins and house are saved on this computer. "), link("Privacy", PRIVACY));
+    const save = el("p", "acct-save"); add(save, document.createTextNode((Acc.wasEnded ? "Sign in again to get your player back. " : "") + "Sign in, and your character, coins and house are saved to your account. Players without a sign-in are saved on this computer only. "), link("Privacy", PRIVACY));
     const row = el("div", "acct-row"), g = el("div"); const signedAlready = Acc.state === "in";
     if (!signedAlready) row.appendChild(g);
     row.appendChild(button("I have a class code", "btn", () => codeCard(Acc.joinCode)));
@@ -579,7 +579,7 @@
     if (Acc.klass) words.appendChild(el("p", "", Acc.klass.name));
     if (Acc.notice) words.appendChild(el("p", "", Acc.notice));
     if (Acc.waiting && !Acc.klass) words.appendChild(el("p", "", "Waiting for your teacher to let you in."));
-    if (!Acc.connected) words.appendChild(el("p", "acct-off", OFFLINE));
+    if (p || !Acc.connected) { const s = el("p", Acc.connected ? "acct-saved" : "acct-off", saveWord()); s.id = "acctSaved"; words.appendChild(s); }
     card.appendChild(words); box.appendChild(earButton(box)); box.appendChild(card);
     const row = el("div", "acct-row"), low = el("div", "acct-row"); add(box, row, low);
     if (adult) {
@@ -613,7 +613,14 @@
   });
 
   /* ---------- During play: one small line, and signing out from the sound menu ---------- */
-  const OFFLINE = "Not connected: your progress is saved on this Chromebook for now";
+  const OFFLINE = "Not connected. Saved here for now";
+  /** Where the save is, in a few words, from SD.Sync.state. */
+  function saveWord() {
+    const w = SD.Sync ? SD.Sync.state.word : "off";
+    if (Acc.expired || w === "signin") return "Sign in to save";
+    if (!Acc.connected || w === "offline") return OFFLINE;
+    return { saved: "Saved", saving: "Saving…", device: "Saved here for now" }[w] || "";
+  }
   const line = el("div", "acct-line"); line.id = "acctLine"; line.hidden = true; line.setAttribute("role", "status"); document.body.appendChild(line);
   const out = el("div", "mix-row acct-mix"), whoAmI = el("span", "acct-mixname"); out.hidden = true;
   add(out, whoAmI, button("Sign out", "btn white small", () => { $("audioMixer").hidden = true; byeCard(); })); $("audioMixer").appendChild(out);
@@ -622,9 +629,12 @@
   const addGoogle = el("div", "mix-row acct-mix"); addGoogle.id = "acctAddGoogle"; addGoogle.hidden = true; out.after(addGoogle);
   function tick() {
     const mode = SD.App ? SD.App.mode : "title", on = mode !== "title" && mode !== "create" && Acc.playing();
-    const words = !on ? "" : [Acc.isAdult() ? "Teacher test play" : "", Acc.expired ? "Signed out: your progress is saved on this Chromebook for now" : !Acc.connected ? OFFLINE : ""].filter(Boolean).join(" · ");
+    /* On the playing screen only what is out of the ordinary; "Saved" and "Saving…" stand on the title and in the sound menu. */
+    const state = Acc.user ? saveWord() : "", low = $("acctSaved");
+    if (low && low.textContent !== state) { low.textContent = state; low.className = /^(Sign|Not)/.test(state) ? "acct-off" : "acct-saved"; }
+    const words = !on ? "" : [Acc.isAdult() ? "Teacher test play" : "", /^(Sign|Not)/.test(state) ? state : ""].filter(Boolean).join(" · ");
     if (line.textContent !== words) { line.textContent = words; line.hidden = !words; }
-    out.hidden = !Acc.user || mode === "game"; if (Acc.user && whoAmI.textContent !== Acc.user.name) whoAmI.textContent = Acc.user.name;
+    out.hidden = !Acc.user || mode === "game"; const mine = Acc.user ? Acc.user.name + (state ? " · " + state : "") : ""; if (whoAmI.textContent !== mine) whoAmI.textContent = mine;
     if (on && mode === "hub") {
       if (Acc.fitLater) Acc.fit();
       const free = !open() && !SD.E.paused && !$("dock").hidden && !(SD.Town.isIntro && SD.Town.isIntro()) && ["settings", "accessModal", "roamModal", "townMap", "confirm", "audioHub", "goalsModal", "yardSpotModal", "townCard", "remediationModal"].every((id) => $(id).hidden);

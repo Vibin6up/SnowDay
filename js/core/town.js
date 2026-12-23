@@ -4671,7 +4671,7 @@
     A.say(speak);
   }
   function hideCard(quiet) { if (st) { st.card = null; st.cardGuardT = 0; } const c = $("townCard"); if (c && !c.hidden) { c.hidden = true; if (!quiet) A.hush && A.hush(); } }
-  $("tcPlay").onclick = () => {
+  $("tcPlay").onclick = async () => {
     const s = st; if (!s || !s.card) return;
     const id = s.card, pl = PLACES[id], gm = SD.Games.get(id);
     const unlocked = pl.shop || !SD.save || !SD.save.ownsGame || SD.save.ownsGame(id, s.player);
@@ -4682,7 +4682,10 @@
         hideCard(); if (s.opts.onCloset) s.opts.onCloset("rides"); return;
       }
       if (gm.unlock.price) {
-        if (!SD.save.buy("game:" + id, gm.unlock.price)) {
+        if (s.buying) return; s.buying = true;
+        const bought = await SD.save.buyAsync("game:" + id, gm.unlock.price); s.buying = false;
+        if (st !== s) return;
+        if (!bought) {
           A.sfx.wrong && A.sfx.wrong();
           const need = gm.unlock.price - ((s.player && s.player.coins) || 0);
           const needTxt = SD.Currency ? SD.Currency.formatFull(need) : need + " more coins";

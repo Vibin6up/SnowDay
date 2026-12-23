@@ -1104,6 +1104,7 @@
         const ms = Math.max(100, Math.round(((T - qShownAt) * 1000) / TS));
         const ok = G.idx === rightGateIdx;
         q.tapMs = Math.round((gateAge * 1000) / TS);     // from when the gates stood
+        q.picked = G.text;
         try { ctx.Q.record(q, ok, ms); } catch (e) { console.error(e); }
 
         const rightG = gates[rightGateIdx];

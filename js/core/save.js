@@ -130,6 +130,7 @@
           const nm = raw.name.trim().slice(0, 16);
           if (nm) entry.name = nm;
         }
+        if (raw.n >= 0 && raw.n < 999) { entry.n = Math.floor(raw.n); delete entry.name; }   // place in SD.PET_NAMES. A name typed before D104 stays until one is picked
         if (raw.gender === "boy" || raw.gender === "girl") entry.gender = raw.gender;
         if (Object.keys(entry).length) pm[sp] = entry;
       });
@@ -1147,6 +1148,7 @@
     const s = document.createElement("script"), m = document.querySelector('meta[name="snowday-build"]');
     s.src = f + (m ? "?v=" + m.content : ""); s.onload = ok; s.onerror = no; document.head.appendChild(s);
   });
+  S.script = script;
   S.cloud = () => cloud || (cloud = script("js/core/net.js").then(() => script("js/core/sync.js")).then(() => SD.Sync).catch((e) => { cloud = null; throw e; }));
   S.signIn = (me) => S.cloud().then((C) => C.signIn(me));
   S.signOut = (o) => (SD.Sync ? SD.Sync.signOut(o) : S.cloud().then((C) => C.signOut(o)));
@@ -1391,28 +1393,17 @@
     if (!Object.keys(p.equip.suitColors).length) delete p.equip.suitColors;
     touch(p); S.persist(); return true;
   };
-  /** Return saved custom pet name for species (trimmed, max 16 chars, fallback ""). */
+  /** The pet's name ("" = none). From the list of js/data/pet_names.js, which the pet page fetches; or an old typed one. */
   S.petNameOf = function (species, p) {
     p = p || S.player;
-    if (!species || species === "none") return "";
-    const meta = p && p.equip && p.equip.petMeta && p.equip.petMeta[species];
-    if (meta && typeof meta.name === "string") return meta.name.trim().slice(0, 16);
-    return "";
+    const m = obj(obj(p && p.equip && p.equip.petMeta)[species]);
+    return m.n != null ? (SD.PET_NAMES || [])[m.n] || "" : m.name || "";
   };
-  /** Persist custom pet name for species on the active player (sanitized, max 16 chars). */
-  S.setPetName = function (species, name) {
-    const p = S.player; if (!p || !species || species === "none") return false;
-    p.equip = p.equip || {};
-    if (!p.equip.petMeta || typeof p.equip.petMeta !== "object" || Array.isArray(p.equip.petMeta)) p.equip.petMeta = {};
-    const entry = (p.equip.petMeta[species] && typeof p.equip.petMeta[species] === "object" && !Array.isArray(p.equip.petMeta[species]))
-      ? p.equip.petMeta[species] : {};
-    const val = typeof name === "string" ? name.trim().slice(0, 16) : "";
-    if (val) entry.name = val;
-    else delete entry.name;
-    if (Object.keys(entry).length) p.equip.petMeta[species] = entry;
-    else delete p.equip.petMeta[species];
-    if (!Object.keys(p.equip.petMeta).length) delete p.equip.petMeta;
-    touch(p); S.persist(); return true;
+  /** Name the current player's pet: n = the name's place in the list. */
+  S.setPetName = function (species, n) {
+    const p = S.player; if (!p || !species || species === "none" || !(SD.PET_NAMES || [])[n]) return false;
+    const meta = Object.assign({}, obj(obj(p.equip).petMeta)); meta[species] = Object.assign({}, meta[species], { n });
+    return S.equipItem("petMeta", meta);
   };
   /** Return saved pet collar gender ("boy" | "girl", default "girl") for species. */
   S.petGenderOf = function (species, p) {

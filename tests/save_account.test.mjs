@@ -119,10 +119,10 @@ test("the character's size is the class's, whatever look comes from the server",
   assert.doesNotMatch(JSON.stringify(W.server.of("kid1").sections), /grade/); await T.signOut(); await T.signIn("kid1"); T.me().grade = 2; T.S.persist(); await W.run(4000); assert.equal(T.me().look.grade, 2);
 });
 
-test("a typed pet name stays on the computer; a name of the game's list follows the child", async () => {
-  const W = cloudWorld(), D = W.device(), T = await D.tab({ app: "title" }); await T.signIn("kid1"); T.SD.Pets = { NAMES: ["Biscuit"] };
-  T.S.setPetName("fox", "Zorbla"); T.S.setPetName("cat", "Biscuit"); T.S.setPetGender("fox", "boy"); await W.run(9000);
-  const v = W.server.of("kid1").sections.equip.value; assert.deepEqual(plain(v.petMeta), { fox: { gender: "boy" }, cat: { name: "Biscuit" } }); assert.equal(T.S.petNameOf("fox"), "Zorbla");
+test("a pet name is a place in the list and follows the child; one typed before stays on the computer", async () => {
+  const W = cloudWorld(), D = W.device(), T = await D.tab({ app: "title" }); await T.signIn("kid1"); T.SD.PET_NAMES = ["Biscuit", "Snowball"];
+  T.S.equipItem("petMeta", { fox: { name: "Zorbla" } }); assert.equal(T.S.setPetName("cat", 1), true); assert.equal(T.S.setPetName("cat", "Zorbla"), false); T.S.setPetGender("fox", "boy"); await W.run(9000);
+  const v = W.server.of("kid1").sections.equip.value; assert.deepEqual(plain(v.petMeta), { fox: { gender: "boy" }, cat: { n: 1 } }); assert.equal(T.S.petNameOf("fox"), "Zorbla"); assert.equal(T.S.petNameOf("cat"), "Snowball");
   assert.doesNotMatch(JSON.stringify(W.server.requests), /Zorbla|Fern/);
 });
 

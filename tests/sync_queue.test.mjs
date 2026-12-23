@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { cloudWorld, DAY } from "./lib/cloud.mjs";
+import { cloudWorld, code, DAY } from "./lib/cloud.mjs";
 
 const GO = 40000;   // time for the next sync
 const start = async (o) => { const W = cloudWorld(o), D = W.device(o), T = await D.tab({ app: "hub" }); T.S.player = null; T.SD.App.mode = "title"; await T.signIn("kid1"); T.SD.App.mode = "hub"; return { W, D, T, a: W.server.of("kid1") }; };
@@ -203,8 +203,49 @@ test("history older than 60 days goes only after the server has it", async () =>
 });
 
 test("what is sent names no skill, grade, level or child", async () => {
-  const { W, D, T } = await start(); T.SD.Q = undefined; T.S.recordAnswer("m4_mult", true, 500); T.S.recordAnswer("e3_vocab", false, 500); T.S.recordGame("sled", 3, { secs: 9, daily: "jingle" }); await settled(W, [T], D);
+  const { W, D, T } = await start(); T.S.recordAnswer("m4_mult", true, 500); T.S.recordAnswer("e3_vocab", false, 500); T.S.recordGame("sled", 3, { secs: 9, daily: "jingle" }); await settled(W, [T], D);
   const text = JSON.stringify(W.server.requests); assert.doesNotMatch(text, /m4_|e3_|grade|level|Fern|standard/i); assert.equal(T.SD.Sync.token("m4_mult", 4), "ab011015"); assert.equal(W.server.of("kid1").sections.progress.value.jingleDay, T.S.dayKey());
+});
+
+const KID = (T) => { const p = T.me(); return { all: p.stats.skills, streak: p.skillStreaks, next: p.pendingRemediation && [p.pendingRemediation.skillId, p.pendingRemediation.grade], practice: p.practice, tool: p.mathScaffold.addSubMiss, near: T.S.skillAccuracy("m3_mult") }; };
+const plain = (x) => JSON.parse(JSON.stringify(x));
+test("skill history, the waiting refresher and the sound practice survive a sign-out and follow the child", async () => {
+  const { W, D, T } = await start(); const p = T.me(); for (let i = 0; i < 7; i++) T.S.recordAnswer("m3_mult", i > 3, 0); T.S.recordAnswer("m0_count", true, 0);
+  p.skillStreaks = { m3_mult: 2 }; p.pendingRemediation = { skillId: "m3_area", grade: 3 }; p.mathScaffold.addSubMiss = 2; T.S.practice((x) => { x.n = 9; x.at[12] = [1, 2, 2, 11]; }); p.townSeen = { sled: true, tour: { v: 1, step: 4, done: 1 } }; T.S.flush();
+  const was = plain(KID(T)); await settled(W, [T], D); const sent = JSON.stringify(W.server.requests.map((b) => b.sections)); assert.doesNotMatch(sent, /m\d_|e\d_|"K"|grade/); assert.ok(sent.includes(code("m3_mult", "*")));
+  assert.ok(await T.signOut()); assert.doesNotMatch([...D.store.values()].join(), /m3_mult/); await T.signIn("kid1"); assert.deepEqual(plain(KID(T)), was); assert.deepEqual(plain(T.me().townSeen), { sled: true, tour: { v: 1, step: 4, done: 1 } });
+  const E = W.device(), U = await E.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); U.SD.App.mode = "hub"; assert.deepEqual(plain(KID(U)), was);
+  // both go on, one without a network; the refresher is done on the second
+  D.online = false; T.S.recordAnswer("m3_mult", true, 0); T.S.recordAnswer("m3_mult", false, 0); U.S.recordAnswer("m3_mult", true, 0); delete U.me().pendingRemediation; U.S.persist(); await W.run(GO); D.online = true; T.fire("online"); await settled(W, [T, U], [D, E], 900000);
+  for (const X of [T, U]) { assert.deepEqual(plain(X.me().stats.skills.m3_mult), [5, 10], "the sum of both"); assert.ok(!X.me().pendingRemediation); }
+});
+
+test("skill counts are never added twice: answers lost, tabs killed at any moment, signed out without a network", async () => {
+  for (let k = 0; k < 60; k++) {
+    const { W, D, T } = await start({ seed: k + 1 }); T.S.recordAnswer("m3_mult", true, 0); await W.run(GO); T.S.recordAnswer("m3_mult", true, 0); T.S.flush();
+    let X = T; if (k) { T.killAt = D.steps + k; await W.run(GO); if (!T.dead) break; X = await D.tab(); X.SD.App.mode = "title"; await X.signIn("kid1"); X.SD.App.mode = "hub"; } else { let n = 1; const h = W.server.handle.bind(W.server); W.server.handle = (...a) => { const r = h(...a); return a[1] === "/sync" && n-- > 0 ? { lost: true } : r; }; await W.run(GO); }
+    X.S.recordAnswer("m3_mult", false, 0); X.S.flush(); if (k % 3 === 0) D.online = false; if (k % 2) { await X.signOut(); D.online = true; await X.signIn("kid1"); } D.online = true; X.fire("online"); await settled(W, [X], D, 700000); assert.deepEqual(plain(X.me().stats.skills.m3_mult), [2, 3], "step " + k);
+  }
+});
+
+test("the class's config: level codes, switched-off skills as codes, tap to hear; nothing readable is stored or sent", async () => {
+  const { W, D, T } = await start(); let got = null; T.SD.Sync.on("config", (c) => { got = c; T.SD.Sync.fit(T.me(), c); });
+  W.server.config = { version: "v2", settings: { questionVoice: "tap", firstRunTutorial: false }, qs: { math: code("math", 3), ela: code("ela", "K") }, skills: { math: [{ t: code("m3_mult", 3) }], ela: [{ t: code("e0_first", "K") }] } };
+  await W.run(GO); assert.equal(got.settings.firstRunTutorial, false); assert.deepEqual(plain(T.me().qs), { math: code("math", 3), ela: code("ela", "K") }); assert.deepEqual(plain(T.S.settings.off), [code("m3_area", "*")]); assert.equal(T.S.settings.questionVoice, "tap");
+  await W.run(GO); assert.doesNotMatch(D.store.get("snowDay.acct.kid1"), /m3_|m0_|e0_|"K"/); assert.ok(!JSON.stringify(W.server.requests).includes(code("ela", "K"))); assert.equal(T.SD.Sync.fit(T.me(), got), false, "the same again changes nothing");
+});
+
+test("a device holds 6,000 events: then heartbeats go, answers stop and their days are remembered; coins and purchases never stop", async () => {
+  const { W, D, T } = await start(); await W.run(GO); D.online = false; for (let k = 0; k < 13; k++) { for (let i = 0; i < 250; i++) { T.S.addCoins(1); T.S.recordAnswer("m3_mult", true, 0); } await W.run(700000, 5000); }
+  const n = () => [...D.q.values()], answers = n().filter((r) => r.type === "answer").length; assert.ok(D.q.size <= 6300 && D.q.size >= 5900, D.q.size); assert.ok(answers < 3250); assert.equal(n().filter((r) => r.type === "coins").length, 3250); assert.ok(T.me().cloud.gap.length > 0);
+  D.online = true; T.fire("online"); assert.equal((await settled(W, [T], D, 900000)).balance, 3250);
+});
+
+test("what the child picked goes along", async () => {
+  const { W, D, T } = await start(); const a = (text, correct) => ({ text, correct }), q = { skill: "m3_mult", grade: 3, title: "7 x 8 = ?", answers: [a("54"), a("56", true), a("63")] };
+  T.SD.Q.record = null; const rec = (o) => { const S = T.S, was = T.SD.Q; Object.assign(q, o); T.SD.Sync.asked(q, () => S.recordAnswer("m3_mult", o.tries === 1 && q.last.correct, 900)); };
+  rec({ tries: 1, picked: q.answers[1], last: q.answers[1] }); rec({ tries: 2, picked: q.answers[0], picked2: q.answers[1], last: q.answers[1] }); rec({ tries: 0, picked: "63", picked2: undefined, last: undefined });
+  const A = (await settled(W, [T], D)).seenAnswers; assert.deepEqual(A.map((d) => [d.picked, d.picked2, d.tries, d.final_ok]), [["56", undefined, 1, true], ["54", "56", 2, true], ["63", undefined, undefined, undefined]]);
 });
 
 test("closing the page sends what is new, once, and never a purchase before its coins", async () => {

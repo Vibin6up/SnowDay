@@ -1015,11 +1015,13 @@
     const sub = curCheckout(p.coins, o.price, p.grade);
     A.say(`${head} ${sub}`, true);
     C.busy = true; resetRotInputs();
+    const done = () => { if (C) C.busy = false; };
     const yes = await UI.confirm(head, sub, "Yes!", { no: "Not yet", kind: "green", pic: o.picHtml ? `<span class="cf-ride">${o.picHtml}</span>` : "" });
-    if (C) C.busy = false;
-    if (!C || C.player !== p) return false;
-    if (!yes) { A.hush(); return false; }
-    if (!S.buy(o.itemId, o.price)) { A.sfx.wrong(); UI.toast(curIsMoney(p.grade) ? "Not enough yet!" : "Not enough coins yet!"); renderPage(); return false; }
+    if (!C || C.player !== p) { done(); return false; }
+    if (!yes) { done(); A.hush(); return false; }
+    const bought = await S.buyAsync(o.itemId, o.price);   // no other tab can use the same coins meanwhile
+    done(); if (!C || C.player !== p) return bought;
+    if (!bought) { A.sfx.wrong(); UI.toast(curIsMoney(p.grade) ? "Not enough yet!" : "Not enough coins yet!"); renderPage(); return false; }
     A.sfx.buy();
     if (o.onBought) o.onBought();
     UI.setCoins(p.coins, true); renderPage();
@@ -1513,6 +1515,7 @@
   function renderPets(wrap) {
     const p = C.player, S = SD.save, list = SD.Pets && Array.isArray(SD.Pets.LIST) ? SD.Pets.LIST : [];
     shopHead(wrap, "Bring a <b>snowy pet</b> buddy along!", p);
+    if (!SD.PET_NAMES && !UI.petNamesAsked) (UI.petNamesAsked = S.script("js/data/pet_names.js").then(() => { if (C && C.player === p && wrap.isConnected) renderPage(); })).catch(() => { UI.petNamesAsked = null; });   // without it: today's names stay
     const cur = (p.equip && p.equip.pet) || "none";
     const grid = document.createElement("div"); grid.className = "shop-grid"; wrap.appendChild(grid);
     list.forEach((pt) => {
@@ -1560,22 +1563,25 @@
       }
       if (pt.id !== "none") {
         const metaBox = document.createElement("div"); metaBox.className = "pet-meta-box";
-        const nameIn = document.createElement("input");
-        nameIn.type = "text"; nameIn.className = "pet-name-in"; nameIn.maxLength = 16;
-        nameIn.placeholder = "Name your pet...";
-        nameIn.value = curCustomName;
-        nameIn.setAttribute("aria-label", `Name for ${pt.name}`);
+        // The names come from a list (D104), nothing is typed. The save keeps the place in the list.
+        const nameRow = document.createElement("div"); nameRow.className = "pet-gender-row";
+        const nameIn = document.createElement("select"), names = SD.PET_NAMES || [];
+        nameIn.className = "pet-name-in"; nameIn.setAttribute("aria-label", `Name for ${pt.name}`);
+        const opt = (text, v) => { const o = document.createElement("option"); o.value = v; o.textContent = text; nameIn.appendChild(o); };
+        opt(curCustomName && !names.includes(curCustomName) ? curCustomName : "Pick a name…", "");
+        names.map((n, i) => [n, i]).sort((x, y) => (x[0] < y[0] ? -1 : 1)).forEach(([n, i]) => opt(n, i));
+        nameIn.value = names.includes(curCustomName) ? String(names.indexOf(curCustomName)) : "";
+        const mix = document.createElement("button"); mix.type = "button"; mix.className = "pet-var-btn"; mix.textContent = "🎲 Surprise me";
+        mix.setAttribute("aria-label", `Any name for ${pt.name}`);
+        mix.onclick = (e) => { e.stopPropagation(); if (!names.length) return; A.unlock(); nameIn.value = String(Math.floor(Math.random() * names.length)); nameIn.dispatchEvent(new Event("change")); A.sfx.tap(); };
         nameIn.addEventListener("pointerdown", (e) => e.stopPropagation());
         nameIn.addEventListener("click", (e) => e.stopPropagation());
-        nameIn.addEventListener("input", (e) => {
-          e.stopPropagation();
-          if (S && typeof S.setPetName === "function") S.setPetName(pt.id, nameIn.value);
-          if (nameEl) nameEl.textContent = petDisplayName(pt, p);
-        });
         nameIn.addEventListener("change", () => {
+          if (nameIn.value !== "" && S.setPetName(pt.id, +nameIn.value)) A.say(petDisplayName(pt, p), true);
+          if (nameEl) nameEl.textContent = petDisplayName(pt, p);
           if (SD.Lodge && SD.Lodge.refreshPlayer) SD.Lodge.refreshPlayer();
         });
-        metaBox.appendChild(nameIn);
+        nameRow.appendChild(nameIn); nameRow.appendChild(mix); metaBox.appendChild(nameRow);
 
         const genderRow = document.createElement("div"); genderRow.className = "pet-gender-row";
         [["boy", "Boy", "#2b86e6"], ["girl", "Girl", "#ee5c9b"]].forEach(([g, lbl, col]) => {

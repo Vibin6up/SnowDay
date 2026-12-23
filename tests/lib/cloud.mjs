@@ -54,7 +54,7 @@ export class Server {
       else if (s.rev === have.rev) { a.sections[n] = { rev: have.rev + 1, value: copy(s.value) }; secs[n] = { r: "ok", rev: have.rev + 1 }; }
       else secs[n] = { r: "conflict", ...copy(have) };
     }
-    return { status: 200, body: { server_time: this.clock(), next_sync_s: 30, account: b.account, results, ...this.state(a), sections: secs, config: { version: "v1" } } };
+    return { status: 200, body: { server_time: this.clock(), next_sync_s: 30, account: b.account, results, ...this.state(a), sections: secs, config: b.config_version === (this.config || { version: "v1" }).version ? { version: b.config_version } : this.config || { version: "v1" } } };
   }
 }
 
@@ -102,7 +102,7 @@ export function cloudWorld({ seed = 1 } = {}) {
       };
       if (D.idb) { ctx.IDBKeyRange = { bound: (a) => a[0] }; ctx.indexedDB = { open() { const rq = {}; Promise.resolve().then(() => { rq.result = fakeDb(D, step, () => T.dead); if (!T.dead) rq.onsuccess(); }); return rq; } }; }
       T.awake = 0; ctx.window = ctx;
-      ctx.SD = { Kid: { normLook: (l) => ({ skin: 1, grade: 3, ...l }) }, App: { mode: app, enterHub() {} }, Games: { cur: null, current: () => ctx.SD.Games.cur, start(id) { ctx.SD.Games.cur = id; ctx.SD.App.mode = "game"; } }, Ach: { GROUPS } };
+      ctx.SD = { Kid: { normLook: (l) => ({ skin: 1, grade: 3, ...l }) }, App: { mode: app, enterHub() {} }, Games: { cur: null, current: () => ctx.SD.Games.cur, start(id) { ctx.SD.Games.cur = id; ctx.SD.App.mode = "game"; } }, Ach: { GROUPS }, Q: fakeQ(ctx) };
       vm.createContext(ctx); vm.runInContext("Math", ctx).random = rnd;
       base.forEach((s) => s.runInContext(ctx)); T.ctx = ctx; T.SD = ctx.SD; T.S = ctx.SD.save; T.S.onNotice = () => true; T.S.load();
       T.fire = (n, e = {}) => (T.on[n] || []).forEach((f) => f(e));
@@ -136,6 +136,10 @@ export function cloudWorld({ seed = 1 } = {}) {
   };
   return W;
 }
+const LIST = [["m3_mult", "math", [3]], ["m3_area", "math", [3]], ["m4_mult", "math", [4]], ["e3_vocab", "ela", [3, 4]]].map(([id, subject, grades]) => ({ id, subject, grades }));
+export const code = (id, l) => { let h = 0x811c9dc5; for (const c of id + ":" + l) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193); return (h >>> 0).toString(16).padStart(8, "0"); };
+/** What sync.js needs of questions.js. */
+const fakeQ = (ctx) => ({ code, realSkills: () => LIST, PIC_SKILLS: ["m0_count", "e0_first"], record() {}, setLevels(o) { const p = ctx.SD.save.player; p.qs = Object.fromEntries(Object.entries(o).map(([s, l]) => [s, code(s, l)])); ctx.SD.save.persist(); } });
 /** As much of IndexedDB as sync.js uses. All of a transaction is kept, or nothing of it. */
 function fakeDb(D, step, dead) {
   return {

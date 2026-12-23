@@ -26,7 +26,7 @@
     wasEnded: false,     // the last sign-in on this computer ran out
     waiting: false       // asked to join a class, the teacher has not answered
   };
-  let csrf = "", etag = "", booting = null, bootAt = 0, beats = 0;
+  let csrf = "", etag = "", booting = null, bootAt = 0, beats = 0, heard = null;
   const listeners = [];
   const pageReady = new Promise((r) => { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", r); else r(); });   // the save is loaded by then
   const changed = () => listeners.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
@@ -102,8 +102,12 @@
   }
   async function settle(me) {
     if (!A.user || A.user.id !== me.user.id) { A.config = null; A.waiting = readMark().id === me.user.id && !!readMark().wait; }
-    take(me); A.fit();                                 // a player that was put away gets the name back
-    await config();
+    take(me);
+    if (!A.user.needsCode) {                           // this account's own save (sync.js): from now on S.players has its player and nobody else
+      await SD.save.signIn(me).catch(() => { nobody(); throw { code: "offline", status: 0 }; });
+      if (!heard) heard = SD.Sync.on("config", (c) => { A.config = c; A.fit(); changed(); });   // the teacher changed something
+    }
+    A.fit(); await config();
     changed();
   }
   async function config() {
@@ -118,9 +122,8 @@
     else if (e.status === 0 || e.status >= 500) A.connected = false;
   }
 
-  /* ---------- The local profile ----------
-     Until the account save package takes over, a signed-in player is an ordinary saved player with the id "acct-<account>". */
-  const FITS = ["name", "grade", "subject", "lockedByTeacher", "access"];
+  /* ---------- The local profile: "acct-<account>", in a file of its own (save.js, sync.js) ---------- */
+  const FITS = ["name", "grade", "subject", "lockedByTeacher", "access", "qs"];
   const ACCESS = ["blind", "voice", "dyslexia", "largePrint", "highContrast", "colorblind", "switchScan", "untimed", "sensoryCalm", "captions"];
   const looksLike = () => (A.config && A.config.settings && A.config.settings.appearance_grade) || null;
   /** Has the grade for the character's size been settled, by the class or by the child's one pick? */
@@ -140,7 +143,7 @@
       const acc = {}; ACCESS.forEach((k) => { if (k in s) acc[k] = s[k]; });
       p.access = SD.save.normAccess(Object.assign({}, p.access, acc));
     }
-    if (state() === was) return;
+    if (!(c && SD.Sync.fit(p, c)) && state() === was) return;   // the level of the questions, the skills, the voice
     SD.save.persist();                                 // save.js adds this to what other tabs have saved
     if (!A.playing()) return;
     if (SD.Access) SD.Access.apply(p);
@@ -153,49 +156,6 @@
     SD.save.players.push(p); SD.save.persist(true); A.fit();
     return p;
   };
-  /* ---------- Put away ----------
-     Until accounts are saved on the server, this computer has the only copy of a child's progress. So signing out never deletes it:
-     the player is put away, no title shows it (onTitle), and it comes back when the same account signs in here.
-     Name, supports and notes to the teacher are taken out; they come back from the server. */
-  const isAway = (id, at) => String(id).startsWith(TAG) && id !== at;
-  const bare = (p) => { p.name = "Player"; p.classId = null; p.access = SD.save.normAccess(null); };
-  function putAway() {
-    const S = SD.save, p = A.player(); if (!p) return;
-    if (S.player === p) S.player = null;
-    bare(p); S.settings.teacherAlerts = (S.settings.teacherAlerts || []).filter((a) => a.playerId !== p.id);
-    S.persist(true);
-  }
-  /**
-   * The same for what save.js keeps beside the players: the newest changes, and the spare copy of the day. Runs before the save is
-   * loaded, too: that puts away the player of a sign-in that ran out. Guests are not touched.
-   */
-  function scrub() {
-    const KEY = "snowDay.v1", BAK = "snowDay.v1.bak", m = readMark(), at = m.id && !m.out ? TAG + m.id : "";
-    try {
-      const raw = localStorage.getItem(KEY); if (!raw || !(raw + (localStorage.getItem(BAK) || "")).includes(TAG)) return;
-      const save = JSON.parse(raw); if (!Array.isArray(save.players) || (save.w && save.w.f !== 1)) return;
-      const kept = new Set(save.players.map((p) => p.id));
-      const notes = (s) => { if (s && Array.isArray(s.teacherAlerts)) s.teacherAlerts = s.teacherAlerts.filter((a) => !isAway(a.playerId, at)); };
-      const clean = (d) => {
-        d.players = d.players.filter((p) => !isAway(p.id, at) || kept.has(p.id)); notes(d.settings);
-        d.players.forEach((p) => { if (isAway(p.id, at)) bare(p); });
-        (d.d || []).forEach((e) => {                   // {c: {p: {player: [before, after]}, s: [before, after]}}. "before" null = a new player, "after" null = taken off
-          Object.keys(e.c.p || {}).forEach((id) => {
-            const c = e.c.p[id]; if (!isAway(id, at) || c[1] === null) return;
-            if (!kept.has(id)) delete e.c.p[id];
-            else if (c[0] == null) bare(c[1]);
-            else c.forEach((x) => { delete x.name; delete x.access; });
-          });
-          (e.c.s || []).forEach(notes);
-        });
-        return JSON.stringify(d);
-      };
-      const text = clean(save); if (text !== raw) localStorage.setItem(KEY, text);
-      const bak = localStorage.getItem(BAK), i = bak ? bak.indexOf("|") : -1;
-      if (i > 0 && bak.includes(TAG)) localStorage.setItem(BAK, bak.slice(0, i + 1) + clean(JSON.parse(bak.slice(i + 1))));
-    } catch (e) { /* a save that cannot be read is for save.js to handle */ }
-  }
-
   /* ---------- Start, and staying in touch ---------- */
   /* 127.0.0.1 is where the test tools serve the plain files, with no server behind them; the local server is "localhost". */
   const possible = /^https?:$/.test(location.protocol) && location.hostname !== "127.0.0.1";
@@ -240,16 +200,25 @@
           mark({ out: undefined, ...(m.id ? { id: undefined, until: undefined, ended: 1 } : {}) });
         }
       } catch (e) {
-        await pageReady; fromMemory();
+        await pageReady; await fromMemory();
         if (e.code === "no_server" && !known.on) mark({ none: Date.now() });
         if (A.state === "in") await loadScreens().catch(() => { A.user = null; A.state = "off"; });
       }
-    })().then(() => { booting = null; changed(); });
+    })().then(() => {
+      booting = null;
+      // Nobody is signed in, but somebody's save is here: the browser was closed while signing out, or the sign-in ran out.
+      if (A.state === "out" && Object.keys(localStorage).some((k) => k.startsWith("snowDay.acct."))) away({ send: false });
+      changed();
+    });
     return booting;
   }
   /** The server is away. Somebody whose sign-in is still good can go on with what is saved here; an ended one never. */
-  function fromMemory() {
-    const m = readMark(), p = m.id && !m.out && m.until > Date.now() && here() && SD.save && SD.save.players.find((x) => x.id === TAG + m.id);
+  async function fromMemory() {
+    const m = readMark(); let p = null;
+    if (m.id && !m.out && m.until > Date.now() && here()) {
+      await SD.save.signIn({ user: { id: m.id } }).catch(() => {});
+      p = SD.save.players.find((x) => x.id === TAG + m.id);
+    }
     if (!p) { A.state = "off"; return; }
     A.boot = A.boot || { guest_play: true, picture_login: false, google_client_id: null };
     A.user = { id: m.id, role: m.adult ? "teacher" : "student", approval: "none", name: p.name, needsCode: false };
@@ -308,11 +277,12 @@
     csrf = etag = ""; A.user = A.klass = A.config = A.notice = null; A.expired = A.waiting = false; A.connected = true;
     A.state = A.boot ? "out" : "off";
   };
-  /** Sign out; the player is put away. Works offline too: the server is told at the next start. */
+  /** The account's save leaves this computer; what the server does not have yet stays sealed (sync.js). At once with {send: false}. */
+  const away = (o) => SD.save.signOut(o).catch(() => {});
+  /** Sign out. Works offline too: the server is told at the next start. */
   A.signOut = async function () {
-    putAway();
+    await away();
     mark({ id: undefined, until: undefined, ended: undefined, adult: undefined, wait: undefined, out: true });
-    scrub();
     let told = true;
     try { await call("POST", "/auth/logout", {}); } catch (e) { told = e.code === "not_signed_in"; }
     if (told) mark({ out: undefined });
@@ -322,7 +292,7 @@
     changed();
   };
   /** The sign-in had run out and the child is back at the title: whoever is there next must sign in. */
-  A.leave = function () { putAway(); scrub(); nobody(); A.wasEnded = true; changed(); };
+  A.leave = function () { away({ send: false }); nobody(); A.wasEnded = true; changed(); };
 
   /** The name of the class with this code; "" when the server is too busy to say (joining still works); null when it has no such call. A wrong code rejects as join does. */
   A.lookUp = async function (code, asStudent) {
@@ -349,7 +319,6 @@
     changed();
   };
 
-  scrub();
   SD.Account = A; A.LOOKUP = LOOKUP;
   A.ready = start();
 })(window.SD);

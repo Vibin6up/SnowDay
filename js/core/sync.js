@@ -65,8 +65,9 @@
   /* at, rev: the server's clock and the wallet's number in the newest reply. sec: section -> {r: revision, h: what was the
      same on both sides, x: what the server refused}. ev: once-only things already told. fly: Santa's visits {d: day, s: {seed:
      number}, m: highest number known}. gap: days that have answers the server was never sent. n: the last event's seq. q: 1 while the queue in IndexedDB has
-     events: should the browser not open it, the coins on the screen must not be worked out without them. */
-  const fresh = (c) => { c = obj(c); const f = obj(c.fly); return { n: +c.n || 0, at: +c.at || 0, rev: +c.rev || 0, sec: obj(c.sec), ev: list(c.ev), fly: { d: String(f.d || ""), s: obj(f.s), m: +f.m || 0 }, gap: list(c.gap), cfg: String(c.cfg || ""), q: c.q ? 1 : 0 }; };
+     events: should the browser not open it, the coins on the screen must not be worked out without them. hb: the counts of
+     answers the server and this device agreed on last; hs: the history that was sent and has no answer yet (see SECTIONS.progress). */
+  const fresh = (c) => { c = obj(c); const f = obj(c.fly); return { n: +c.n || 0, at: +c.at || 0, rev: +c.rev || 0, sec: obj(c.sec), ev: list(c.ev), fly: { d: String(f.d || ""), s: obj(f.s), m: +f.m || 0 }, gap: list(c.gap), cfg: String(c.cfg || ""), q: c.q ? 1 : 0, hb: c.hb || null, hs: c.hs || null }; };
   const isEvent = (e) => !!e && typeof e.id === "string" && typeof e.type === "string" && e.t > 0 && !!e.d && typeof e.d === "object";
   function norm(p) { return String(p.id).startsWith(TAG) ? { box: list(p.box).filter(isEvent), cloud: fresh(p.cloud) } : null; }
   const both = (b, m, t) => list(t).filter((x) => list(m).includes(x) || !list(b).includes(x)).concat(list(m).filter((x) => !list(b).includes(x) && !list(t).includes(x)));
@@ -77,14 +78,17 @@
   };
   P.rules.cloud = function (b, m, t) {
     b = fresh(b); m = fresh(m); t = fresh(t);
-    const late = m.at > t.at || (m.at === t.at && canon(m.sec) !== canon(b.sec)) ? m : t, f = m.fly.d > t.fly.d ? m.fly : t.fly;
-    return { n: Math.max(m.n, t.n), at: late.at, rev: late.rev, sec: late.sec, cfg: late.cfg, q: m.q !== b.q ? m.q : t.q, ev: both(b.ev, m.ev, t.ev), gap: both(b.gap, m.gap, t.gap),
+    const late = m.at > t.at || (m.at === t.at && canon([m.sec, m.hs]) !== canon([b.sec, b.hs])) ? m : t, f = m.fly.d > t.fly.d ? m.fly : t.fly;
+    return { n: Math.max(m.n, t.n), at: late.at, rev: late.rev, sec: late.sec, cfg: late.cfg, hb: late.hb, hs: late.hs, q: m.q !== b.q ? m.q : t.q, ev: both(b.ev, m.ev, t.ev), gap: both(b.gap, m.gap, t.gap),
       fly: m.fly.d === t.fly.d ? { d: f.d, s: Object.assign({}, m.fly.s, t.fly.s), m: Math.max(m.fly.m, t.fly.m) } : f };
   };
 
-  const FULL = 2000;                        // the box, in a browser without IndexedDB: localStorage has room for no more
+  /* The most that waits on a device (INTERFACE.md, "Offline"). Beyond it heartbeats go and no more answers are taken; coins,
+     purchases, finds and plays always are. FULL: the box, in a browser without IndexedDB: localStorage has room for no more. */
+  const FULL = 2000, MAX_QUEUE = 6000; let queued = 0;
   function add(p, type, d, id) {
     const e = { id: id || newId(), seq: ++p.cloud.n, t: Math.max(1, Date.now()), type, d };
+    if (queued + p.box.length >= MAX_QUEUE && (type === "answer" || type === "session")) { missed(p, e); return null; }
     if (p.box.length >= FULL) {
       const old = p.box.findIndex((x) => x.type === "session");
       if (old >= 0) p.box.splice(old, 1);
@@ -97,11 +101,12 @@
 
   /* Which game it is: SD.Games.current() is empty already when the end of a game is paid. */
   let game = "", sid = "", question = null;
+  C.asked = (q, fn, extra) => { question = q && typeof q === "object" ? { q, rushed: !!(q.rushed || (extra && extra.rushed)) } : null; try { return fn(); } finally { question = null; } };
   const inGame = () => !!(SD.App && SD.App.mode === "game");
   if (SD.Games && SD.Games.start) { const go = SD.Games.start; SD.Games.start = function (id) { game = id; sid = newId(); return go.apply(this, arguments); }; }
   if (SD.Q && SD.Q.record) {                // save.js is told only the skill; the question itself is here
     const go = SD.Q.record;
-    SD.Q.record = function (q, first, ms, extra) { question = q && typeof q === "object" ? { q, rushed: !!(q.rushed || (extra && extra.rushed)) } : null; try { return go.apply(this, arguments); } finally { question = null; } };
+    SD.Q.record = function (q, first, ms, extra) { return C.asked(q, () => go.apply(this, arguments), extra); };
   }
   const place = () => (inGame() ? "game" : { title: "menu", create: "menu", hub: "town", lodge: "lodge", closet: "shop" }[SD.App && SD.App.mode] || "town");
   /** The code of a skill at a question grade (server/INTERFACE.md, "Settings"). Only this leaves the browser, never the two (D73). */
@@ -118,6 +123,10 @@
     d.q = cut(String(q.title || "").replace(/<[^>]*>/g, ""), 200);
     if (list(q.answers).length && q.answers.length <= 12) d.choices = q.answers.map(say);
     if (right) d.right = say(right);
+    // The first and the second pick: an answer of the question, or the text of a gate. A tap the game could not see has none.
+    const pickOf = (x) => { const t = x && typeof x === "object" ? say(x) : x == null ? "" : cut(x, 40); return t || undefined; };
+    if (pickOf(q.picked)) d.picked = pickOf(q.picked);
+    if (q.tries > 0) { d.tries = Math.min(50, q.tries); if (q.tries > 1 && pickOf(q.picked2)) d.picked2 = pickOf(q.picked2); if (q.last) d.final_ok = !!q.last.correct; }
     if (size(JSON.stringify(d)) > 1900) delete d.choices;
     return d;
   }
@@ -167,21 +176,36 @@
   }
   S.x = { norm, before, note, undo };
 
+  /** What the class decides about the questions (account.js calls this with the config, never in the middle of a game). The levels and the switched-off skills stay codes in the save (D73). True when something changed. */
+  C.fit = function (p, c) {
+    const Q = SD.Q, st = S.settings, now = () => canon([p.qs, st.off, st.questionVoice]), was = now(), level = {}, off = [];
+    if (!Q || !Q.code) return false;
+    ["math", "ela"].forEach((s) => {
+      const code = obj(c.qs)[s], l = ["K", 1, 2, 3, 4, 5].find((x) => Q.code(s, x) === code); if (!l) return; level[s] = l;
+      const on = new Set(list(obj(c.skills)[s]).map((x) => x && x.t)), here = (l === "K" ? Q.PIC_SKILLS.filter((id) => (id[0] === "m") === (s === "math")) : Q.realSkills().filter((x) => x.subject === s && list(x.grades).includes(l)).map((x) => x.id));
+      const lost = here.filter((id) => !on.has(token(id, l))); if (lost.length < here.length) lost.forEach((id) => off.push(token(id, "*")));   // none left would mean: a list this game cannot read
+    });
+    if (Object.keys(level).length) { p.qs = {}; Object.keys(level).forEach((s) => { p.qs[s] = Q.code(s, level[s]); }); }
+    st.off = off.sort(); if (obj(c.settings).questionVoice) st.questionVoice = c.settings.questionVoice;
+    if (now() === was) return false;
+    if (p === S.player && Object.keys(level).length) Q.setLevels(level); else S.persist();
+    return true;
+  };
+
   /* ---------- What the child chose: five small documents ---------- */
   const PREFS = ["sound", "music", "musicVolume", "sfxVolume", "speechRate"], OWN_ACCESS = ["largePrint", "highContrast", "captions"];   // D82, and INTERFACE "Settings"
-  const petNames = () => (SD.Pets && Array.isArray(SD.Pets.NAMES) ? SD.Pets.NAMES : []);
   const pick = (o, keys) => { const r = {}; keys.forEach((k) => { if (obj(o)[k] !== undefined) r[k] = o[k]; }); return r; };
   const SECTIONS = {
     // The look has the grade of the character's size in it. It comes from the class, and no save may hold one (D60, D73).
     look: { get: (p) => { const l = Object.assign({}, p.look); delete l.grade; return l; }, set: (p, v) => { p.look = SD.Kid.normLook(Object.assign({}, v, { grade: p.grade })); } },
     equip: {
       get(p) {
-        const e = copy(p.equip); Object.values(obj(e.petMeta)).forEach((x) => { if (x.name && !petNames().includes(x.name)) delete x.name; });   // a typed name stays here (D104)
+        const e = copy(p.equip); Object.values(obj(e.petMeta)).forEach((x) => { delete x.name; });   // a name typed before D104 stays here; a picked one is a number (n)
         return e;
       },
       set(p, v) {
         const names = obj(p.equip.petMeta); v = copy(v);
-        Object.keys(names).forEach((k) => { if (names[k].name && !obj(obj(v.petMeta)[k]).name) { v.petMeta = obj(v.petMeta); v.petMeta[k] = Object.assign(obj(v.petMeta[k]), { name: names[k].name }); } });
+        Object.keys(names).forEach((k) => { if (names[k].name && obj(obj(v.petMeta)[k]).n == null) { v.petMeta = obj(v.petMeta); v.petMeta[k] = Object.assign(obj(v.petMeta[k]), { name: names[k].name }); } });
         p.equip = S.normPlayer({ equip: v }).equip;
       }
     },
@@ -194,18 +218,57 @@
         try { a.musicVolume(s.musicVolume); a.sfxVolume(s.sfxVolume); } catch (e) { /* no sound yet */ }
       }
     },
-    /* Counted or collected on every device: put together, not replaced. */
+    /* Counted or collected on every device: put together, not replaced. How the child does in each skill travels as codes and
+       counts only (D73): history.at {code of the skill: [right, answers, right and answers of the last two weeks, misses in a row]}. */
     progress: {
-      get: (p) => ({ seen: Object.keys(obj(p.townSeen)).filter((k) => p.townSeen[k]).sort(), topStars: p.stats.topStars || 0, orn: +obj(obj(p.clock).santa).orn || 0, ...(p.jingleDay ? { jingleDay: p.jingleDay } : {}) }),
-      set(p, v) {
-        p.townSeen = obj(p.townSeen); list(v.seen).forEach((k) => { if (k !== "other") p.townSeen[k] = true; });
+      get(p) {
+        const at = {}, from = S.dayKey(Date.now() - 13 * DAY), pend = p.pendingRemediation, two = {};
+        Object.keys(p.stats.daily).filter((k) => k >= from).forEach((k) => Object.entries(p.stats.daily[k].skills).forEach(([id, a]) => { const x = two[id] || (two[id] = [0, 0]); x[0] += a[0]; x[1] += a[1]; }));
+        Object.entries(p.stats.skills).forEach(([id, a]) => { if (a[1] > 0) at[token(id, "*")] = [a[0], a[1]].concat(two[id] || [0, 0], obj(p.skillStreaks)[id] || 0).map((n) => Math.min(99999, n)); });
+        return { townSeen: obj(p.townSeen), topStars: p.stats.topStars || 0, orn: +obj(obj(p.clock).santa).orn || 0, mathScaffold: p.mathScaffold, history: Object.assign({ at }, pend ? { next: token(pend.skillId, pend.grade) } : {}),
+          ...(p.practice ? { practice: p.practice } : {}), ...(p.jingleDay ? { jingleDay: p.jingleDay } : {}) };
+      },
+      /** base: the counts this device had in common with the server before (counts()). What the server has above that comes from other devices. */
+      set(p, v, base) {
+        const seen = p.townSeen = obj(p.townSeen), his = obj(v.townSeen);
+        Object.keys(his).forEach((k) => {
+          if (his[k] === true) { if (!seen[k]) seen[k] = true; return; }
+          const a = obj(seen[k]), b = his[k], rank = (t) => (+t.v || 0) * 1e6 + (t.done ? 1e5 : 0) + (+t.step || 0);   // the first-time tour: whoever is further
+          if (b && typeof b === "object" && (!seen[k] || rank(b) > rank(a))) seen[k] = copy(b);
+        });
         p.stats.topStars = Math.max(p.stats.topStars || 0, +v.topStars || 0);
         if (+v.orn > 0) { p.clock.santa = obj(p.clock.santa); p.clock.santa.orn = Math.max(+p.clock.santa.orn || 0, +v.orn); }
         if (typeof v.jingleDay === "string" && v.jingleDay > (p.jingleDay || "") && v.jingleDay <= S.dayKey()) p.jingleDay = v.jingleDay;
+        if (v.mathScaffold) p.mathScaffold = S.normPlayer({ mathScaffold: v.mathScaffold }).mathScaffold;
+        const pr = obj(v.practice), at = obj(pr.at);
+        if (Object.keys(at).length) {                  // the letters and sounds: for each, whoever has practised it more
+          const mine = p.practice || { n: 0, at: {} }, x = { n: Math.max(mine.n, +pr.n || 0), at: Object.assign({}, mine.at) };
+          Object.keys(at).forEach((k) => { const a = x.at[k], b = at[k]; if (!a || b[0] + b[1] >= a[0] + a[1]) x.at[k] = b; });
+          p.practice = S.normPlayer({ practice: x }).practice;
+        }
+        const h = obj(v.history); base = base || { at: {} };
+        if (!v.history) return;
+        skillIds(p).forEach((id) => {
+          const a = obj(h.at)[token(id, "*")]; if (!Array.isArray(a) || !(a[1] > 0)) return;
+          const b = base.at[token(id, "*")], r = Math.max(0, a[0] - (b ? b[0] : 0)), n = Math.max(0, a[1] - (b ? b[1] : 0)), s = p.stats.skills[id] || (p.stats.skills[id] = [0, 0]);
+          s[0] += r; s[1] += n;
+          const near = b ? [r, n] : [a[2], a[3]];       // a new device takes the last two weeks as if they were today
+          if (near[1] > 0) { const k = S.dayKey(), d = p.stats.daily[k] || (p.stats.daily[k] = { skills: {}, games: 0, coins: 0 }), x = d.skills[id] || (d.skills[id] = [0, 0, 0]); x[0] += near[0]; x[1] += near[1]; }
+          if (n > 0 || (s[0] === a[0] && s[1] === a[1])) { p.skillStreaks = obj(p.skillStreaks); if (a[4] || p.skillStreaks[id]) p.skillStreaks[id] = a[4]; }
+        });
+        if ((h.next || "") !== (base.next || "")) {     // a refresher lesson that waits, or was done on another device
+          let found = null; if (h.next) skillIds(p).forEach((id) => { for (let g = 1; g <= 5; g++) if (token(id, g) === h.next) found = { skillId: id, grade: g, standard: "", alertId: null }; });
+          p.pendingRemediation = found;
+        }
       }
     }
   };
-  const print = (name, p) => hash(canon(SECTIONS[name].get(p)));
+  const skillIds = (p) => [...new Set((SD.Q && SD.Q.realSkills ? SD.Q.realSkills().map((s) => s.id) : []).concat((SD.Q && SD.Q.PIC_SKILLS) || [], Object.keys(p.stats.skills)))];
+  /** Of the history, what two sides can agree on: no days in it, they pass by themselves. */
+  const counts = (v) => { const h = obj(obj(v).history), at = {}; Object.entries(obj(h.at)).forEach(([k, a]) => { at[k] = [a[0], a[1], a[4]]; }); return Object.assign({ at }, h.next ? { next: h.next } : {}); };
+  const same = (a, b) => canon(a) === canon(b);
+  const mark = (name, v) => hash(canon(name === "progress" ? Object.assign({}, v, { history: counts(v) }) : v));
+  const print = (name, p) => mark(name, SECTIONS[name].get(p));
   const secOf = (p, name) => p.cloud.sec[name] || (p.cloud.sec[name] = { r: 0, h: "" });
   const dirtySections = (p) => Object.keys(SECTIONS).filter((n) => { const c = secOf(p, n), h = print(n, p); return h !== c.h && h !== c.x; });
   /** The server's copy of a section comes in. */
@@ -213,8 +276,11 @@
     if (!SECTIONS[name] || !isFinite(+s.rev)) return;
     const c = secOf(p, name), v = obj(s.value); c.r = +s.rev; delete c.x;
     if (!Object.keys(v).length) { c.h = ""; return; }        // nothing there yet: ours goes up
-    SECTIONS[name].set(p, v);
-    c.h = name === "progress" && canon(SECTIONS.progress.get(p)) !== canon(v) ? "" : print(name, p);   // "": this device knew more, so it goes up
+    if (name !== "progress") { SECTIONS[name].set(p, v); c.h = print(name, p); return; }
+    // Was that our own save, whose answer was lost? Then its counts are in this device's already.
+    const sent = p.cloud.hs && counts({ history: p.cloud.hs });
+    SECTIONS.progress.set(p, v, sent && same(counts(v), sent) ? sent : p.cloud.hb);
+    p.cloud.hb = counts(v); p.cloud.hs = null; c.h = print(name, p) === mark(name, v) ? mark(name, v) : "";   // "": this device knew more, so it goes up
   }
 
   /* ---------- What the server says comes into the save ---------- */
@@ -299,6 +365,11 @@
       const more = box.filter((e) => !have.has(e.id)).map((e) => ({ a: id, n: ++n, id: e.id, seq: e.seq, t: e.t, type: e.type, d: e.d }));
       if (more.length) await q.put(more);
       rows = rows.concat(more);
+      if (rows.length > MAX_QUEUE) {
+        const old = rows.filter((r) => r.type === "session").slice(0, rows.length - MAX_QUEUE).map((r) => r.id), gone = new Set(old);
+        if (old.length) { await q.del(id, old); rows = rows.filter((r) => !gone.has(r.id)); }
+      }
+      queued = rows.length;
     } catch (e) { store = undefined; return { rows: box, readable: false }; }
     const now = own(id), moved = new Set(box.map((e) => e.id));
     if (now && rows.length) now.cloud.q = 1;
@@ -377,7 +448,10 @@
     const poll = o.poll || nowS() - polled > POLL, batch = nextBatch(readable ? rows : rows.filter((e) => e.type !== "purchase"), limit, MAX_BYTES), secs = apart && batch.length ? {} : sectionsToSend(p, poll);
     count(p, rows);
     if (!batch.length && !Object.keys(secs).length) return "idle";
-    const marks = {}; Object.keys(secs).forEach((n) => { if (secs[n].value) marks[n] = hash(canon(secs[n].value)); });
+    /* The counts of answers go out as they were until the server has said what it did with them: only so can its copy be told
+       from another device's, and nothing is counted twice when an answer is lost. */
+    const pro = secs.progress && secs.progress.value; if (pro) { if (p.cloud.hs) pro.history = copy(p.cloud.hs); else { p.cloud.hs = copy(pro.history); S.flush(); } }
+    const marks = {}; Object.keys(secs).forEach((n) => { if (secs[n].value) marks[n] = mark(n, secs[n].value); });
     sending = true; show(); setGap(LEAST_GAP);
     let r;
     try {
@@ -423,8 +497,8 @@
     Object.entries(obj(r.sections)).forEach(([n, a]) => {
       if (!a) return;
       if (a.r === "conflict" || a.r === "take") { takeSection(p, n, a); return; }
-      if (a.r === "ok" && marks[n]) { const c = secOf(p, n); c.r = +a.rev; c.h = marks[n]; delete c.x; }
-      if (a.r === "refused") { Net.report("section " + n + " " + a.code); Object.keys(marks).filter((m) => m === n || (n === "other" && !obj(r.sections)[m])).forEach((m) => { secOf(p, m).x = marks[m]; }); }
+      if (a.r === "ok" && marks[n]) { const c = secOf(p, n); c.r = +a.rev; c.h = marks[n]; delete c.x; if (n === "progress") { p.cloud.hb = counts({ history: p.cloud.hs }); p.cloud.hs = null; } }
+      if (a.r === "refused") { Net.report("section " + n + " " + a.code); Object.keys(marks).filter((m) => m === n || (n === "other" && !obj(r.sections)[m])).forEach((m) => { secOf(p, m).x = marks[m]; if (m === "progress") p.cloud.hs = null; }); }
     });
   }
   /** The batch as a whole was not taken: INTERFACE.md, "Every code". Nothing leaves the queue here but one event that is alone to blame. */
@@ -534,7 +608,7 @@
     list(old && old.events).concat(p ? p.box : [], more || []).filter(isEvent).forEach((e) => events.set(e.id, wire(e)));
     if (p) dirtySections(p).forEach((n) => { secs[n] = { rev: secOf(p, n).r, value: SECTIONS[n].get(p) }; });
     if (store === null && !events.size && !Object.keys(secs).length) return true;   // else settle() looks what the queue still has, and starts its 14 days
-    const text = JSON.stringify({ at: Date.now(), events: [...events.values()], sections: secs });
+    const text = JSON.stringify({ at: Date.now(), events: [...events.values()], sections: secs, base: p ? p.cloud.hb : old && old.base, sent: p ? p.cloud.hs : old && old.sent });
     try { localStorage.setItem(SEAL + id, text); return localStorage.getItem(SEAL + id) === text; } catch (e) { /* no room next to the save itself */ }
     const file = localStorage.getItem(FILE + id);
     try { localStorage.removeItem(FILE + id); localStorage.setItem(SEAL + id, text); return true; }
@@ -564,7 +638,7 @@
         const id = k.slice(SEAL.length), text = localStorage.getItem(k), d = readJSON(k); if (!d) { localStorage.removeItem(k); continue; }
         const rows = await q.all(id), have = new Set(rows.map((r) => r.id)); let n = rows.reduce((x, r) => Math.max(x, r.n), 0);
         await q.put(list(d.events).filter((e) => isEvent(e) && !have.has(e.id)).map((e) => Object.assign({ a: id, n: ++n }, wire(e))));
-        if (rows.length || list(d.events).length || Object.keys(obj(d.sections)).length) await q.seal({ a: id, at: d.at, sections: obj(d.sections) });
+        if (rows.length || list(d.events).length || Object.keys(obj(d.sections)).length) await q.seal({ a: id, at: d.at, sections: obj(d.sections), base: d.base, sent: d.sent });
         if (localStorage.getItem(k) === text) localStorage.removeItem(k);
       }
       /* 14 days (INTERFACE.md, "wrong_account"): then what says something about a child goes: answers, plays, choices. Coins,
@@ -663,7 +737,9 @@
     }
     if (p) {
       // Choices that could not be sent at the last sign-out: with the revision they were made on. If the server has moved on since, its copy wins.
-      if (made) Object.entries(obj(kept && kept.sections)).forEach(([n, s]) => { if (!SECTIONS[n] || !s || (secOf(p, n).r > 0 && secOf(p, n).r !== s.rev)) return; try { SECTIONS[n].set(p, s.value); secOf(p, n).r = s.rev; secOf(p, n).h = ""; } catch (e) { /* the server's stays */ } });
+      if (made) Object.entries(obj(kept && kept.sections)).forEach(([n, s]) => { if (!SECTIONS[n] || !s) return;
+        if (n === "progress") { const sent = kept.sent && counts({ history: kept.sent }); SECTIONS.progress.set(p, s.value, sent && same(p.cloud.hb, sent) ? sent : kept.base); secOf(p, n).h = ""; return; }      // counts add up, whatever came in between
+        if (secOf(p, n).r > 0 && secOf(p, n).r !== s.rev) return; try { SECTIONS[n].set(p, s.value); secOf(p, n).r = s.rev; secOf(p, n).h = ""; } catch (e) { /* the server's stays */ } });
       const lost = unread(id); if (lost.length) { const have = new Set(p.box.concat(rows).map((e) => e.id)); p.box = p.box.concat(lost.filter((e) => !have.has(e.id))); }
       if (!q) { const have = new Set(p.box.map((e) => e.id)); p.box = p.box.concat(rows.filter((e) => !have.has(e.id))); }
       if (S.flush()) { keysOf(FILE + id + ".corrupt.").forEach((k) => localStorage.removeItem(k)); if (q) await q.unseal(id).catch(() => {}); else localStorage.removeItem(SEAL + id); }

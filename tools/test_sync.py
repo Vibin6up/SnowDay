@@ -8,8 +8,7 @@ Usage:  export SNOWDAY_DEV_NAME=<a name of your own>
         python3 server/dev.py down
 
 Between the browser and the server stands a small relay (Relay), so that a test can lose a request, lose an answer, hold one
-back or cut the line. While js/core/account.js does not call the save system yet, the relay also puts the calls in (HOOKS):
-those are the lines account.js needs. After every part the server's wallet, items and ledger must be what the game shows.
+back or cut the line. It changes nothing in what passes. After every part the server's wallet, items and ledger must be what the game shows.
 It makes its own children (seed-f19-...) and removes them. Exit 1 when a check fails."""
 import atexit, http.client, http.server, json, os, re, subprocess, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -28,26 +27,6 @@ def ok(yes, what, info=""):
 def sql(text): return subprocess.run([sys.executable, os.path.join(ROOT, "server/dev.py"), "sql"], input=text, capture_output=True, text=True, check=True).stdout.strip()
 def value(text): return sql(text).split("\n")[-1]
 def flags(*a): return subprocess.run(["php", os.path.join(ROOT, "server/bin/flags.php"), *a], env=dict(os.environ, SNOWDAY_CONFIG=CONFIG), check=True, capture_output=True, text=True).stdout
-
-# ---------- what account.js has to call ----------
-HOOKS = [
-    # signed in, or a sign of life: open that account's save before anybody looks for its player
-    ("    take(me); A.fit(); ", "    take(me); await SD.save.signIn(me).then(() => { if (!A.heard && SD.Sync) { A.heard = true; SD.Sync.on(\"config\", (c) => { A.config = c; A.fit(); changed(); }); } }, () => {}); A.fit(); "),
-    # the server is away: go on with what this computer has of the account
-    ("        await pageReady; fromMemory();", "        await pageReady; const k = readMark(); if (k.id && !k.out && k.until > Date.now() && here()) await SD.save.signIn({ user: { id: k.id } }).catch(() => {});\n        fromMemory();"),
-    # "Not you?": send, take it off this computer
-    ("    putAway();\n    mark({ id: undefined, until: undefined, ended: undefined,", "    await SD.save.signOut().catch(() => {}); putAway();\n    mark({ id: undefined, until: undefined, ended: undefined,"),
-    # the sign-in ran out and the child is back at the title
-    ("  A.leave = function () { putAway();", "  A.leave = function () { SD.save.signOut({ send: false }).catch(() => {}); putAway();"),
-    # nobody is signed in, but a save is left (the browser was closed in the middle of signing out)
-    ("    })().then(() => { booting = null; changed(); });", "    })().then(() => { booting = null; if (A.state === \"out\" && Object.keys(localStorage).some((k) => k.startsWith(\"snowDay.acct.\"))) SD.save.signOut().catch(() => {}); changed(); });"),
-]
-def account_js(text):
-    if "SD.save.signIn" in text: return text
-    for old, new in HOOKS:
-        if text.count(old) != 1: sys.exit("account.js has changed: this line is not there once: " + old.strip())
-        text = text.replace(old, new)
-    return text
 
 class Relay(http.server.ThreadingHTTPServer):
     """localhost:<port> -> the local server. mode: "" | "down" (no answer from /api at all) | "lose" (the server gets it, the answer is lost) | "before", "after" (a sync waits on that side of the server until mode changes)."""
@@ -68,7 +47,6 @@ class Hand(http.server.BaseHTTPRequestHandler):
         c = http.client.HTTPConnection("127.0.0.1", WEB, timeout=60)
         c.request(self.command, self.path, body or None, {k: v for k, v in self.headers.items() if k.lower() not in ("connection", "accept-encoding")})
         r = c.getresponse(); data = r.read(); c.close()
-        if self.path.split("?")[0] == "/js/core/account.js": data = account_js(data.decode()).encode()
         if sync and R.mode == "after": self.hold("after")
         if sync and R.mode == "lose": return self.cut()
         try:
@@ -220,7 +198,7 @@ def swap():
     seed = {"players": [{"id": "g1", "name": "Pip", "grade": 2, "coins": 33, "created": 1, "owned": ["pet:fox"]}], "settings": {"v": 3}}
     guest = "JSON.stringify(JSON.parse(localStorage.getItem('snowDay.v1')).players.map(p=>[p.id,p.name,p.coins,p.owned]))"
     with Page(seed) as p:
-        p.go(); before = p.ev(guest); p.sign_in("one"); p.play("{hairStyle:'buns'}"); p.ev("SD.save.addCoins(50);SD.save.setPetName('fox','Zorbla');0"); same(p, "one", "the first child", 50); ident = p.me()["id"][5:]
+        p.go(); before = p.ev(guest); p.sign_in("one"); p.play("{hairStyle:'buns'}"); p.ev("SD.save.addCoins(50);SD.save.equipItem('petMeta',{fox:{name:'Zorbla'}});0"); same(p, "one", "the first child", 50); ident = p.me()["id"][5:]
         p.ev("SD.save.addCoins(4);0"); p.ev("localStorage.removeItem('snowDay.sync.v1');0"); sql("DELETE FROM rate_limits")
         p.ev("void SD.Account.signOut()"); time.sleep(1); p.need("window.SD&&SD.App&&SD.App.mode==='title'&&SD.Account&&SD.Account.state==='out'", 40, "the title after “Not you?”"); time.sleep(1)
         ok(server("one")["balance"] == 54, "“Not you?” sent the last coins first", server("one")); d = p.disk()
