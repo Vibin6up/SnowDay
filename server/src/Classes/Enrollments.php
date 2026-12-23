@@ -26,9 +26,17 @@ final class Enrollments
         return $db->one('SELECT c.id, c.name FROM enrollments e JOIN classes c ON c.id = e.class_id WHERE e.live_user = ?', [$userId]);
     }
 
-    public static function isFull(Db $db, array $class): bool
+    /** The owner's limit for every class: "max_class_size" in the private config, 60 when it is not set (PLAT-33). */
+    public static function seatCap(\SnowDay\Core\PrivateConfig $config): int
     {
-        return (int) $db->one("SELECT COUNT(*) AS n FROM enrollments WHERE class_id = ? AND status = 'active'", [$class['id']])['n'] >= (int) $class['max_students'];
+        $cap = $config->get('max_class_size');
+        return is_int($cap) && $cap >= 1 && $cap <= 255 ? $cap : 60;
+    }
+
+    /** The teacher's limit for this class counts, but never past the owner's, also when the owner lowered theirs later. */
+    public static function isFull(Db $db, array $class, \SnowDay\Core\PrivateConfig $config): bool
+    {
+        return (int) $db->one("SELECT COUNT(*) AS n FROM enrollments WHERE class_id = ? AND status = 'active'", [$class['id']])['n'] >= min((int) $class['max_students'], self::seatCap($config));
     }
 
     /**
