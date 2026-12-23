@@ -65,6 +65,8 @@
     s = s.replace(/<svg[\s\S]*?<\/svg>/gi, " ");
     // Preserve stacked SD.Vis fractions as a/b before stripping tags
     s = s.replace(/<span[^>]*flex-direction:column[^>]*>\s*<span[^>]*>([^<]+)<\/span>\s*<span[^>]*border-top[^>]*><\/span>\s*<span[^>]*>([^<]+)<\/span>\s*<\/span>/gi, " $1/$2 ");
+    // one digit in a colour of its own is still part of its number: 98<span>4</span>, <span>6</span>.135
+    s = s.replace(/([\d.,])<span[^>]*>(?=[\d.])/g, "$1").replace(/(\d)<\/span>(?=[\d.,])/g, "$1");
     s = s.replace(/<\/(?:span|div|p|td|th|li|br)[^>]*>/gi, " ");
     s = s.replace(/<[^>]+>/g, " ");
     s = s
@@ -87,14 +89,6 @@
     return "+";
   }
 
-  function hasAnotherOp(str) {
-    if (!str) return false;
-    return /[+−×*÷]/.test(str) ||
-      /\d\s*-\s*\d/.test(str) ||
-      /\d\s+\/\s+\d/.test(str) ||
-      /\b\d[\d,.]*\s+(?:plus|minus|times|multiplied\s+by|divided\s+by)\s+\d/i.test(str);
-  }
-
   function cleanOperand(raw) {
     return String(raw || "").replace(/\$\s+/, "$").replace(/\s+/g, "").trim();
   }
@@ -113,20 +107,16 @@
     return { kind: "vertical", a, b, op, text: label };
   }
 
+  /* A number: 3/4, 1,240, $3.50. An operation: a sign, a hyphen or slash between numbers, or the word. */
+  const NUM = "(?:\\$\\s*)?(?:\\d+\\s*/\\s*\\d+|\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)";
+  const OP = "(?:[+−×*÷]|(?<=\\d\\s*)-(?=\\s*\\d)|(?<=\\d)\\s\\/\\s(?=\\d)|(?<=\\d\\s)x(?=\\s\\d)|\\b(?:plus|minus|times|multiplied\\s+by|divided\\s+by)\\b)";
+  const count = (text, re) => (text.match(new RegExp(re, "gi")) || []).length;
+
+  /** The set-up in a text that holds exactly one operation on exactly two numbers; null for anything else. */
   function extractBinary(text) {
-    if (!text) return null;
-    const OPND = "(?:\\$\\s*)?(?:\\d+\\s*/\\s*\\d+|\\d{1,3}(?:,\\d{3})*(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)";
-    const OP = "(?:[+\\-−×*÷]|\\s\\/\\s|\\sx\\s|\\s+(?:plus|minus|times|multiplied\\s+by|divided\\s+by)\\s+)";
-    const re = new RegExp(`(${OPND})\\s*(${OP})\\s*(${OPND})`, "i");
-    const m = re.exec(text);
-    if (!m) return null;
-
-    const before = text.slice(0, m.index).trim();
-    const after = text.slice(m.index + m[0].length).trim();
-    // Guard against multi-operation expressions like "3 + 4 × 5" or "200 + 30 + 5"
-    if (hasAnotherOp(before) || hasAnotherOp(after)) return null;
-
-    return makeParsedBinary(m[1], m[2], m[3]);
+    if (count(text, OP) !== 1 || count(text, NUM) !== 2) return null;
+    const m = new RegExp(`(${NUM})\\s*(${OP})\\s*(${NUM})`, "i").exec(text);
+    return m ? makeParsedBinary(m[1], m[2], m[3]) : null;
   }
 
   /** The number an answer choice stands for ("1,240", "$3.50", "3/4", "1 1/2", "24 cm"), or NaN. */
@@ -159,10 +149,12 @@
   function parseVerticalMath(q) {
     if (!q) return { kind: "prompt", text: "Math Scratchpad" };
     const title = cleanHtml(q.title), body = cleanHtml(q.body);
-    const p = [extractBinary(body), extractBinary(title)].find((x) => leadsToAnswer(x, q));
+    // two steps, or a question about the numbers and not their exact result: only its words
+    const plain = [title, body].some((t) => count(t, OP) > 1) || /\b(?:estimat\w*|round\w*|nearest|about|almost|clos\w+|compar\w+)\b/i.test(title + " " + body);
+    const p = !plain && [extractBinary(body), extractBinary(title)].find((x) => leadsToAnswer(x, q));
     if (p) return p;
-    const words = (t) => t.toLowerCase().match(/[a-z0-9.]*[a-z0-9]/g) || [], known = words(title);
-    const more = words(body).every((w) => known.includes(w)) ? "" : body;     // a body that only repeats the title is left out
+    const squash = (t) => t.toLowerCase().replace(/[\s?=_]+/g, ""), words = (t) => t.toLowerCase().match(/[a-z0-9.]*[a-z0-9]/g) || [], known = words(title);
+    const more = squash(title).includes(squash(body)) || words(body).every((w) => known.includes(w)) ? "" : body;     // a body that only repeats the title is left out
     return { kind: "prompt", text: [title, more].filter(Boolean).join("  ") || "Math Scratchpad" };
   }
 
@@ -229,8 +221,10 @@
   }
 
   function getVerticalLayout(w, h, p, extraRows) {
-    const sa = splitDecimal(p.a);
-    const sb = splitDecimal(p.b);
+    // + and − line up on the decimal point; × lines up on the last digit, so there the point is just one more character
+    const split = (n) => (p.op === "×" ? { intPart: String(n).replace(/[$,]/g, ""), fracPart: "", hasDot: false } : splitDecimal(n));
+    const sa = split(p.a);
+    const sb = split(p.b);
     const anyDot = sa.hasDot || sb.hasDot;
     const maxFrac = anyDot ? Math.max(sa.fracPart.length, sb.fracPart.length) : 0;
     const prodLen = p.op === "×" && !anyDot
@@ -293,7 +287,7 @@
     g.font = '700 13px "Andika", "Trebuchet MS", sans-serif';
     g.textAlign = "left";
     g.textBaseline = "top";
-    g.fillText(extraRows ? "Guided Partial Products" : "Scratchpad · Line up places", 14, 10);
+    g.fillText(extraRows ? "Guided Partial Products" : p.op === "×" ? "Scratchpad" : "Scratchpad · Line up places", 14, 10);
 
     g.fillStyle = "#1d2b4f";
     g.font = `700 ${L.fs}px "Andika", "SFMono-Regular", Consolas, monospace`;
@@ -635,16 +629,19 @@
     const h = Math.max(60, Math.round(r.height || 240));
     const nextDpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2);
     if (!force && w === viewW && h === viewH && nextDpr === dpr && cv.width === Math.round(w * nextDpr)) return;
-    const was = strokes.length && viewW ? anchor() : null;
+    const was = (strokes.length || typer) && viewW ? anchor() : null;
     viewW = w;
     viewH = h;
     dpr = nextDpr;
+    const open = typer && { text: typer.el.value, had: document.activeElement === typer.el };
+    if (typer) { typer.el.value = ""; endTyping(); }
     if (was) {
       const now = anchor(), k = now[2] / was[2];
       strokes.forEach((st) => {
         st.pts = st.pts.map((q) => [now[0] + (q[0] - was[0]) * k, now[1] + (q[1] - was[1]) * k]);
         if (st.size) st.size *= k;
       });
+      if (open && spot) spot = [now[0] + (spot[0] - was[0]) * k, now[1] + (spot[1] - was[1]) * k];
     }
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(h * dpr);
@@ -653,6 +650,11 @@
     renderAnimLayer();
     renderInk();
     composite();
+    if (open) {
+      const f = document.activeElement;
+      startTyping(spot[0], spot[1], open.text);
+      if (!open.had && f && f !== document.body) f.focus({ preventScroll: true });
+    }
   }
 
   /* ---------- Toolbar & Canvas Wiring ---------- */
@@ -668,6 +670,7 @@
     const ty = $("mbType");
     if (ty) ty.setAttribute("aria-pressed", String(tool === "type"));
     if (tool !== "type") endTyping();
+    else if (!typer) startTyping.apply(null, spot || [Math.min(28, viewW * 0.05), viewH * 0.55]);
   }
 
   function stopPtrLeak(el) {
@@ -679,7 +682,7 @@
   }
 
   /* ---------- Typing: click a spot, type, Enter goes to the next line ---------- */
-  let typer = null;
+  let typer = null, spot = null;      // the open text box, and where the next one goes
   function endTyping() {
     if (!typer) return;
     const t = typer; typer = null;
@@ -689,34 +692,53 @@
     renderInk();
     composite();
   }
-  function startTyping(x, y) {
+  const typedWidth = (text, size) => { const g = inkCanvas.getContext("2d"); g.save(); g.font = typeFont(size); const w = g.measureText(text).width; g.restore(); return w; };
+  function startTyping(x, y, text) {
     endTyping();
     const size = Math.max(22, Math.min(32, Math.round(viewH * 0.12))), el = document.createElement("input");
     y = Math.max(size * 0.7, Math.min(viewH - size * 0.7, y));
-    x = Math.max(4, Math.min(viewW - 60, x));
-    el.type = "text"; el.className = "mb-typer"; el.maxLength = 40; el.autocomplete = "off"; el.spellcheck = false;
-    el.setAttribute("aria-label", "Type numbers and signs on the board");
-    el.style.cssText = `left:${x - 4}px;top:${y - size * 0.7}px;height:${size * 1.4}px;font:${typeFont(size)};color:${penColor}`;
+    x = Math.max(4, Math.min(viewW - 150, x));
+    spot = [x, y];
+    const room = viewW - x - 12;
+    el.type = "text"; el.className = "mb-typer"; el.autocomplete = "off"; el.spellcheck = false; el.value = text || "";
+    el.setAttribute("aria-label", "Type numbers and signs on the board. Enter goes to the next line.");
+    el.style.cssText = `left:${x - 4}px;top:${y - size * 0.7}px;width:${Math.min(300, room + 8)}px;height:${size * 1.4}px;font:${typeFont(size)};color:${penColor}`;
+    let last = el.value;
     el.addEventListener("input", () => {
-      const at = el.selectionStart;
-      el.value = el.value.replace(/[*x]/gi, "×").replace(/-/g, "−");
-      el.setSelectionRange(at, at);
+      const at = el.selectionStart, v = el.value.replace(/[*x]/gi, "×").replace(/-/g, "−");
+      const fits = typedWidth(v, size) <= room;        // at the right edge typing stops
+      el.value = last = fits ? v : last;
+      el.setSelectionRange(fits ? at : last.length, fits ? at : last.length);
+      el.style.width = Math.max(Math.min(300, room + 8), Math.min(room + 8, typedWidth(last, size) + 16)) + "px";
     });
-    // keys typed here belong to the board: they must not steer the game, answer the card or close the board
-    ["keydown", "keyup"].forEach((n) => el.addEventListener(n, (e) => {
-      e.stopPropagation();
-      if (n === "keyup") return;
-      if (e.key === "Escape") { e.preventDefault(); endTyping(); }
-      else if (e.key === "Enter") {
-        e.preventDefault();
-        const any = !!el.value.trim();
-        endTyping();
-        if (any) startTyping(x, y + size * 1.3);
-      }
-    }));
     typer = { el, x, y, size, color: penColor };
     $("mbCanvas").parentNode.appendChild(el);
     el.focus({ preventScroll: true });
+  }
+  /** Enter: the next line, or the top of the next column when the board is full. An empty line stays where it is. */
+  function nextLine() {
+    const t = typer, v = t.el.value.trim();
+    if (!v) return;
+    const down = t.y + t.size * 1.3, w = typedWidth(v, t.size);
+    if (down <= viewH - t.size * 0.7) startTyping(t.x, down);
+    else if (t.x + w + 24 <= viewW - 150) startTyping(t.x + w + 24, t.size * 2);
+  }
+  /**
+   * While the Type tool is on, the keyboard writes on the board and does nothing else: no answer picked, no Next, no
+   * steering. This file loads before the card and the games, so this listener hears each key first. Tab still moves
+   * between the buttons, and a button that has the focus still works.
+   */
+  function typingKey(e) {
+    if (!isOpenState || tool !== "type" || e.ctrlKey || e.metaKey || e.altKey || e.key === "Tab") return;
+    if (["confirm", "settings", "accessModal", "pinPad"].some((id) => $(id) && !$(id).hidden)) return;
+    e.stopImmediatePropagation();
+    const at = e.target, button = at && at.closest && at.closest("button");
+    if (e.type !== "keydown") return;
+    if (e.key === "Escape") { e.preventDefault(); tool = "pen"; syncToolUI(); const b = $("mbType"); if (b) b.focus({ preventScroll: true }); return; }
+    if (button && (e.key === "Enter" || e.key === " ")) return;
+    if (!typer) syncToolUI();
+    if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) nextLine(); }
+    if (typer && document.activeElement !== typer.el) typer.el.focus({ preventScroll: true });     // the key lands in the box
   }
 
   function initDom() {
@@ -787,6 +809,7 @@
           if (SD.A && SD.A.sfx && SD.A.sfx.tap) SD.A.sfx.tap();
           penColor = btn.dataset.mbColor || btn.dataset.color || btn.dataset.col || COLORS[0].hex;
           if (tool !== "type") tool = "pen";
+          else if (typer) { typer.color = penColor; typer.el.style.color = penColor; typer.el.focus({ preventScroll: true }); }
           syncToolUI();
         });
       });
@@ -1015,10 +1038,9 @@
   /* ---------- Public API ---------- */
   const Whiteboard = { parseVerticalMath };
 
+  /** Every math question, except in blind mode: a board to look at is no help there and nothing would explain it. */
   Whiteboard.canShow = function (q) {
-    if (!q || q.subject !== "math") return false;
-    const g = q.grade != null ? +q.grade : ((SD.Q && typeof SD.Q.grade === "function" && SD.Q.grade()) || 3);
-    return g >= 2;
+    return !!q && q.subject === "math" && !(SD.Access && SD.Access.is && SD.Access.is("blind"));
   };
 
   /** The banner gets the Board button only while it shows the question itself, not on "Tap the bowl!" and the like. */
@@ -1031,7 +1053,11 @@
      On the card: while the board or a chart is open the card takes the window below the HUD (class "work"): one line of
      title, the tools, then the answers at full size. The board and the chart share the middle, so they cover nothing.
      The numbers go in --w* variables, so what layoutCard() in questions.js chose is still there afterwards.
+     When that middle is too small (zoomed in, large print) the board fills the window and carries the question itself;
+     its "Answers" button goes back to the card, with the work kept.
      In a game: the board takes everything below the question banner (the game is paused) and lists the choices. */
+  const SMALL = 240;                // less than this leaves a canvas under 160 px: the board takes the whole window instead
+  let wasAnswered = false;
   const WANT = 300;                 // px between title and answers that give a canvas of 220 or more
   const cardIsOpen = () => { const c = $("qCard"); return !!(c && c.classList.contains("open")); };
   const later = () => requestAnimationFrame(() => Whiteboard.positionBoard());
@@ -1087,27 +1113,31 @@
   }
 
   /** The question and its choices on the board, for games whose answers are out in the scene behind it. */
-  function fillAsk(withTitle) {
+  function fillAsk(withTitle, choices) {
     const ask = $("mbAsk");
     if (!ask) return;
     ask.textContent = "";
-    if (curMode !== "world" || !curQ) return;
-    if (withTitle) { const t = document.createElement("b"); t.textContent = curQ.title; ask.appendChild(t); }
+    if (!curQ) return;
     // a cocoa order that is counted in marshmallows has no choices to show
     const list = curQ.answers || [];      // with more than four, the game shows only some of them
-    if (list.length <= 4 && !document.querySelector("#coLayer .co-mode")) list.forEach((a) => {
+    if (choices && list.length <= 4 && !document.querySelector("#coLayer .co-mode")) list.forEach((a) => {
       const c = document.createElement("span");
       if (a.html) c.innerHTML = a.html; else c.textContent = a.text;
       ask.appendChild(c);
     });
+    if (!withTitle) return;
+    const t = document.createElement("b"); t.textContent = curQ.title; ask.prepend(t);
+    for (let px = 22; px >= 16; px--) { t.style.fontSize = px + "px"; if (t.scrollWidth <= t.clientWidth + 1) return; }
+    t.style.whiteSpace = "normal";
   }
 
-  /** The picture sits beside the canvas when the board could not draw the problem itself. */
+  /** The question's picture sits beside the canvas. */
   function fillPicture(boardW) {
     const pic = $("mbPic");
     if (!pic) return;
-    const inner = boardW - 26, w = Math.max(200, Math.min(330, inner - 930));
-    const show = !!(curQ && curQ.body && /<svg|<img/i.test(curQ.body) && parsed && parsed.kind === "prompt" && inner - w >= 400);
+    // when the words alone cannot be answered ("What is the area?") it gives way last
+    const inner = boardW - 26, w = inner < 620 ? 170 : Math.max(200, Math.min(330, inner - 930)), least = parsed && parsed.kind !== "prompt" ? 400 : 230;
+    const show = !!(curQ && curQ.body && /<svg|<img/i.test(curQ.body) && inner - w >= least);
     pic.hidden = !show;
     if (!show) { pic.textContent = ""; pic._q = null; return; }
     pic.style.width = w + "px";
@@ -1127,15 +1157,26 @@
     if (!board || !(isOpenState || (onCard && dock))) { stopWork(); return false; }
     const W = window.innerWidth, H = window.innerHeight, hud = $("hud"), banner = $("banner");
     const hudBottom = hud && !hud.hidden ? hud.getBoundingClientRect().bottom : 0;
-    let slot;
-    if (onCard) slot = cardSlot(hudBottom);
-    else {
+    let slot, full = false;
+    if (onCard) {
+      const card = $("qCard"), answered = !!card.querySelector("#qAnswers .right, #qAnswers .wrong"), fresh = !card.classList.contains("work");
+      slot = cardSlot(hudBottom);
+      const now = answered && !wasAnswered && !fresh;
+      wasAnswered = answered;
+      if (now && slot.h < SMALL) {         // the reason needs the room: show the card. The work is kept.
+        if (isOpenState) Whiteboard.close();
+        if (dock) SD.MathTools.close();
+        return true;
+      }
+      full = isOpenState && slot.h < SMALL;
+      if (full) slot = { x: 8, y: 8, w: W - 16, h: H - 16 };
+    } else {
       stopWork();
       const keep = H >= 520 && Whiteboard.canShowBanner();     // the question banner stays when there is room for it
       if (banner && !keep && !bannerHiddenByBoard) { bannerHiddenByBoard = true; banner.style.visibility = "hidden"; }
       const y = keep ? banner.offsetTop + banner.offsetHeight + 12 : hudBottom > 12 && H >= 560 ? hudBottom + 8 : 8, w = Math.min(1360, W - 24);
       slot = { x: (W - w) / 2, y, w, h: H - y - 14 };
-      fillAsk(!keep);
+      full = !keep;
     }
     const beside = !!dock && slot.w >= 640;
     const dockW = !dock ? 0 : Math.min(dock.collapsed ? 300 : dock.kind === "mult" ? 470 : 400, beside ? slot.w * 0.46 : slot.w);
@@ -1143,8 +1184,11 @@
     if (!isOpenState) { if (onCard) fitPicture(beside ? dockW + 10 : 0); return true; }
     const w = slot.w - (beside ? dockW + 8 : 0);
     board.style.cssText = `left:${slot.x}px;top:${slot.y}px;width:${w}px;height:${slot.h}px`;
-    board.classList.toggle("mb-narrow", w < 760);
-    if (onCard) fillAsk(false);
+    board.classList.toggle("mb-narrow", w < 960);
+    if (onCard) $("mbDone").textContent = full ? "Answers" : "Done ✓";
+    const wrap = $("mbCanvas").parentNode;
+    fillAsk(full, full || !onCard);
+    if (wrap.clientHeight < 160) fillAsk(full, false);         // room to write comes before the list of choices
     fillPicture(w);
     resizeCanvases();
     return true;
@@ -1329,6 +1373,7 @@
       strokes = [];
       activeStroke = null;
       if (typer) { typer.el.value = ""; endTyping(); }
+      tool = "pen"; spot = null; syncToolUI();
       if (inkCanvas) renderInk();
       if (typeof requestAnimationFrame === "function") later();        // the card has the new question by then
     }
@@ -1354,6 +1399,7 @@
     }
   };
 
+  let focusBack = null;           // what had the focus before the board opened
   Whiteboard.open = function () {
     wireTriggerButtons();
     if (!initDom()) return false;
@@ -1386,9 +1432,12 @@
       if (doneEl) doneEl.textContent = "Done & Resume ✓";
     }
 
+    if (!isOpenState) focusBack = document.activeElement;
     isOpenState = true;
     board.hidden = false;
     board.classList.add("open");
+    board.tabIndex = -1;
+    if (!board.contains(document.activeElement)) board.focus({ preventScroll: true });
     Whiteboard.positionBoard();
     resizeCanvases(true);
     later();
@@ -1398,8 +1447,11 @@
   Whiteboard.close = function () {
     Whiteboard.stopAnimation();
     endTyping();
+    tool = tool === "type" ? "pen" : tool;
+    syncToolUI();
     const board = $("mathBoard");
     const wasOpen = isOpenState;
+    const f = wasOpen && document.activeElement, hadFocus = !!f && (f === document.body || board.contains(f));
     isOpenState = false;
     activeStroke = null;
     activePtrId = null;
@@ -1423,6 +1475,8 @@
     // in a game a chart is opened with the board, over the scene, so it goes away with it
     if (wasOpen && !cardIsOpen() && SD.MathTools && SD.MathTools.close) SD.MathTools.close();
     Whiteboard.positionBoard();
+    if (hadFocus && focusBack && focusBack.isConnected && focusBack.getClientRects().length) focusBack.focus({ preventScroll: true });
+    if (wasOpen) focusBack = null;
   };
 
   Whiteboard.toggle = function () {
@@ -1431,7 +1485,7 @@
   };
 
   Whiteboard.undo = function () {
-    endTyping();
+    if (typer && typer.el.value) { typer.el.value = ""; typer.el.focus({ preventScroll: true }); return; }
     if (!strokes.length) return;
     strokes.pop();
     renderInk();
@@ -1442,6 +1496,7 @@
     Whiteboard.stopAnimation();
     strokes = [];
     activeStroke = null;
+    if (typer) typer.el.value = "";
     renderInk();
     composite();
   };
@@ -1453,8 +1508,12 @@
   if (typeof document !== "undefined") {
     // The card's layout changes under the open board when feedback appears, a font arrives or the window is resized.
     const watch = () => { if (cardIsOpen() && $("qCard").classList.contains("work")) later(); };
-    if ($("qFeed")) new MutationObserver(watch).observe($("qFeed"), { childList: true, attributes: true, attributeFilter: ["class"] });
-    window.addEventListener("resize", watch);
+    if ($("qFeed") && typeof MutationObserver !== "undefined") new MutationObserver(watch).observe($("qFeed"), { childList: true, attributes: true, attributeFilter: ["class"] });
+    if (typeof window !== "undefined" && window.addEventListener) {
+      window.addEventListener("resize", watch);
+      window.addEventListener("keydown", typingKey, true);
+      window.addEventListener("keyup", typingKey, true);
+    }
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", watch);
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wireTriggerButtons);
     else wireTriggerButtons();
