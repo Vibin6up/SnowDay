@@ -282,6 +282,7 @@ def waiting():
         # From the game's title: signed in there, then sent to the teacher page.
         ok(p.ev("fetch('/api/v1/auth/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({google_id:%s})}).then(r=>r.status)" % json.dumps(who)) == 200, "signed in on the game's page"); p.ev("location.assign('/teach/'),1"); stays(p, "sent on from there: the waiting page")
         p.fill("Teacher code", code); p.press("Unlock"); ok(p.card("Welcome to Snow Day"), "a good code: now the tour opens by itself"); p.press("Leave the tour"); ok(p.sees("Your class is three steps away"), "and behind it are the classes")
+    known = Person("seed-teacher-1")("GET", "/me/tour"); ok(known["offered"], "the teachers of the fake school are not new: no tour by itself")
     sql("DELETE FROM teacher_codes WHERE label = 'p-50 test'; DELETE FROM staff_tour WHERE user_id = (SELECT id FROM users WHERE google_sub = 'seed-owner');")
     with Page(who="seed-owner", path="/teach/", first_visit=True) as p:
         p.sees("My classes"); time.sleep(1.5); ok(p.ev(CLOSED), "the owner: never by itself"); ok(p.ev(f"!!{T.FIND}('Tour')"), "but it is in the menu")

@@ -100,6 +100,7 @@ that P-05 adds. Special cases:
 - `seed-student-005` (class 1) moves from grade 3 to grade 4 math at midday, 10 school days ago.
 - Class 5 has one whole week with no play.
 - Class 6 started today.
+- The teachers have seen the dashboard's guided tour, so it does not open by itself for them. A new account shows it (`tools/test_tour.py`).
 
 Daily totals are not seeded: they must come from the same code that will make the real ones (P-04, P-10).
 
