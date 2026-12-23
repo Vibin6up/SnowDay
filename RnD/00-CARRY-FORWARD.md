@@ -231,4 +231,13 @@
   teachers automatically (exact domain only; student entries win; Workspace domains only; logged; listed as "joined
   automatically" with suspend). Page: on the school screen, two plain questions: "What comes after the @ for your
   students?" and "What comes after the @ for your teachers and staff? (they become teachers without waiting for you)".
+- **D89 follow-up (queue after P-11 and the picture pages merge; server part needs a Fable security review):**
+  (a) server: every enrolled child has a picture-login entry, including children who joined with Google (teacher can
+  print a card for anyone); (b) server: `link Google to this child` call, started from a picture session or by the
+  teacher, one Google identity per child, refused when the identity already belongs to another account, logged,
+  undoable by the teacher, sealed address only; think about account-takeover (a classmate who knows the pictures must
+  not be able to tie THEIR Google account to someone else's house without the teacher seeing it: suggest the teacher
+  approves each link, or links are only allowed when the Google account's domain matches a student ending); (c) game:
+  an "Add Google sign-in" button for picture-login children (P-11 screens); (d) teacher page: shows which children
+  have Google, pictures, or both, with "undo link".
 

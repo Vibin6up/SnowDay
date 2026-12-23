@@ -4,8 +4,8 @@ Read this first after a compaction. It says what is running, what to do when eac
 Standing rules are in memory (`project_snowday_swarm_rules.md`) and in `00-BUILD-BRIEF.md` / `00-REVIEW-BRIEF.md`.
 
 ## Rules in force
-- At most 8 agents alive. No idle slots: refill a freed slot in the same turn. Stop new launches at 90% weekly usage
-  (last reading: 69% all models, 74% Fable; resets 12-25 20:00 UTC). Prefer Opus or Sonnet for new launches; Fable
+- At most 8 agents alive. No idle slots: refill a freed slot in the same turn. Stop new launches at **95%** weekly usage (owner raised it from 90% on 12-23: "Push to 95% usage before stopping gracefully")
+  (last reading: 70% all models, 75% Fable; resets 12-25 20:00 UTC). Prefer Opus or Sonnet for new launches; Fable
   only for security reviews of accounts, coins and children's data. **Builders are Opus 5.6 (or Fable) by default;
   Sonnet only for builds I judge truly mundane (owner, 12-23).**
 - Authorised to BUILD: quick fixes and the sign-in / pilot slice only (pilot January 4). Everything else is
@@ -34,17 +34,17 @@ CI: the host's pair (PHP 8.3 + MariaDB 12.3) is a required job. MySQL 8.4 inform
 | What | Agent id | Branch | When it reports |
 |---|---|---|---|
 | G-01 payout rule: builder done (`4faca0d`), **Opus re-review running** | reviewer `a27ddace40797b9ea`; builder `ab480a21e6a481801` | `worktree-agent-ab480a21e6a481801` | PASS: merge, fresh-clone verify, push, then start P-13. Fixes: send to the builder. Open point: studio jingle round reaches .99 at grade 1 (once a day). |
-| F-12 memory leaks, Opus reviewer (long runs) | `a7ac1d0ad2bb31cd4` | reviews `worktree-agent-ac6bd14ee23256570` | Send findings to the F-12 builder (`ac6bd14ee23256570`) or merge. Ask it about the flaky leak check (cocoa, bakery "more geometries" seen 3 times by other agents). |
+| F-12 memory leaks: reviewed PASS WITH FIXES (test tooling only), **fix round NOT yet sent** | builder `ac6bd14ee23256570` | `worktree-agent-ac6bd14ee23256570` | At the next free slot send it `reviews/F-12-memory-leaks-review-1.md` (apply the patch, three CI parts, merge main). Then my own fresh-clone check and merge, no second review. |
 | P-15 safety gate, builder (fix round: 11 items + rate_limits expiry + go/no-go step) | `a8144e7951b08c5ba` | `worktree-agent-a8144e7951b08c5ba` | Short re-review (Opus) of items 1-7, then merge. After merge: ask the cloud-saves builder to add its gate rows and map rows. |
 | P-11 in-game sign-in screens, Opus builder | `a172d254c3c0d7cd1` | its worktree branch | Opus review (child-facing UI, forbidden words, no student email), then merge. |
 | P-09 cloud saves server, Fable builder (fix round: 6 items) | `ab158743d5e416ec2` | `worktree-agent-ab158743d5e416ec2` | Fable re-review using the scripts in `/tmp/claude-1000/s/487352783984/scratchpad/P09-review-z4w8n/attacks/` (may be gone after a reboot), then merge. Then wire the teacher page's `liveFacts()` to `/live`, and start P-10 and F-19. |
 | W-05 Santa, builder (merging `main` with save safety; 4 tabs = 1 payment; neutral shop names; list of spoken lines) | `aa60944f744bec39e` | `worktree-agent-aa60944f744bec39e` | My own check from a fresh clone (`tools/test_santa.py`, `test_tabs.py`, `npm run verify`), then merge. Send the owner the mail-plane screenshots. |
-| P-07 teacher picture-login pages, Opus builder | `aaa3786ccc5d4585d` | its worktree branch | Opus review (pictures never on class screens, print view, unlock), then merge. |
+| P-07 teacher picture-login PAGES: built (`47f13db`), **Opus review running** | reviewer `af0a6b238a5a636fc`; builder `aaa3786ccc5d4585d` | `worktree-agent-aaa3786ccc5d4585d` | PASS: fresh-clone check, merge, send owner the card PDFs/screenshots (`shots/review/P-07-pages/` in its worktree). Fixes: to the builder. First load is 59,625 of 60,000 bytes: watch the merge with the owner page. Open: `login_mode: roster` does not block Google joins (reviewer asked to judge). P-11 builder told to use these drawings. |
 | P-16 owner SERVER calls, Opus builder (started 12-23) | `aaa30762138d64a95` | its worktree branch | Contract: `plan/P-16-owner-server-contract.md`. On report: Fable security review (role escalation, look-alike domains, races), merge, give its gate rows to the P-15 builder. |
-| P-16 owner PAGE: reviewed, **fix round NOT yet sent** (no free slot) | builder `a72307d756fad6cc6` | `worktree-agent-a72307d756fad6cc6` | At the next free slot send it `reviews/P-16-owner-page-review-1.md` + the contract (code against the contract; real calls once the server half merges). Then short Opus re-review, merge. |
+| P-16 owner PAGE, builder in fix round (sent 12-23, codes against the contract) | `a72307d756fad6cc6` | `worktree-agent-a72307d756fad6cc6` | Send it the server builder's exact field names when that reports. Then short Opus re-review, merge. |
 
 ## Queued, start when a slot frees (in this order)
-1. P-16 owner PAGE fix round (see the table above); the owner-server job is now running.
+1. F-12 fix round to its builder (see the table above).
 2. P-13 hidden question level in the game (after G-01 merges; touches `js/core/questions.js`).
 3. P-10 answer logging and F-19 account saves / `js/core/net.js` (after P-09 merges).
 4. Letter-sound clip cutter and review page (when the owner's recordings arrive in
