@@ -27,6 +27,8 @@ final class RateLimiter
         'roster_net' => [[150, 600]],               // wrong pictures per site(): at the last one the teacher is told, nobody is refused
         'sync' => [[12, 60]],                       // per account, all its devices together
         'sync_ip' => [[3000, 60]],                  // per network: a whole school shares one address
+        'save' => [[20, 60]],                       // GET /me/save, per account: a game asks once when it starts
+        'live' => [[40, 60]],                       // the teacher's "here now", per account: the page asks every few seconds
         'purchase' => [[30, 60]],
         'house_move' => [[6, 86400]],
         'rt_ticket' => [[30, 600]],
