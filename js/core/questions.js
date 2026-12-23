@@ -262,11 +262,10 @@
   const NEXT_LOCK_MS = 800;       // the second half of a double tap must not skip the explanation
   let keyFn = null;               // keys for the question on the card (null = none)
   /* Rushed wrong taps in a row, whose they are, and whether that child's next question opens with "Take your time!".
-     last = that child's latest answers, true for each fast wrong one (see Q.rushWait).
      On a shared computer none of it may pass to the next child. */
-  let rushed = { id: null, n: 0, slow: false, last: [] };
+  let rushed = { id: null, n: 0, slow: false };
   const playerId = () => { const p = player(); return p ? p.id : null; };
-  const myRush = () => (rushed.id === playerId() ? rushed : (rushed = { id: playerId(), n: 0, slow: false, last: [] }));
+  const myRush = () => (rushed.id === playerId() ? rushed : (rushed = { id: playerId(), n: 0, slow: false }));
   if (SD.Access && SD.Access.onChange) SD.Access.onChange(() => { myRush(); relayout(); });   // new player or new print size
 
   /** The least time a child needs to read this question. A faster first tap counts as rushed. */
@@ -276,21 +275,36 @@
     const text = q.title + (sameText(d, q.title) ? "" : " " + d.textContent);
     return Math.max(800, 120 * text.split(/\s+/).filter(Boolean).length);
   };
+  /* Time the page was really on screen, in ms. Waits count this one: a wait cannot run out in a hidden tab. */
+  let hiddenAt = document.hidden ? performance.now() : null, hiddenFor = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { if (hiddenAt == null) hiddenAt = performance.now(); }
+    else if (hiddenAt != null) { hiddenFor += performance.now() - hiddenAt; hiddenAt = null; }
+  });
+  Q.shownMs = () => (hiddenAt == null ? performance.now() : hiddenAt) - hiddenFor;
+  /** Run fn after ms on screen. Returns a function that calls it off. */
+  function afterShown(ms, fn) {
+    const end = Q.shownMs() + ms; let t = 0;
+    const go = () => { const left = end - Q.shownMs(); if (left <= 5) fn(); else t = setTimeout(go, document.hidden ? Math.max(300, left) : left); };
+    t = setTimeout(go, ms);
+    return () => clearTimeout(t);
+  }
   /**
-   * Seconds the next question's answers must wait, because this child's latest answers were tapped, not read. The numbers
-   * are SD.Games.REWARDS.rush: "some" fast wrong answers among the last "of" = wait, "many" = longWait. It holds from
-   * game to game and is forgotten with the page. Slow answers and right ones push the fast wrong ones out, so a child
-   * who reads, or who is quick and right, does not meet it.
+   * Seconds the next question's answers must wait, because this child has just rushed several wrong answers. The numbers
+   * are SD.Games.REWARDS.rush: "some" fast wrong answers among the last "of" = wait, "many" = longWait. The record is in
+   * the player's save, so it holds from game to game, after a reload and in every tab. Slow answers and right ones push
+   * the fast wrong ones out. A child who reads never meets it. A child who answers within 3 s meets it on about 1 in 300
+   * questions when 95% are right, on 1 in 40 at 90%, on 1 in 7 at 80% (measured in tests/payouts.test.mjs).
    */
   Q.rushWait = function () {
-    const R = SD.Games && SD.Games.REWARDS && SD.Games.REWARDS.rush; if (!R) return 0;
-    const n = myRush().last.filter(Boolean).length;
+    const R = SD.Games && SD.Games.REWARDS && SD.Games.REWARDS.rush; if (!R || !SD.save || !SD.save.hasteOf) return 0;
+    const n = SD.save.hasteOf().slice(-R.of).filter(Boolean).length;
     return n >= R.many ? R.longWait : n >= R.some ? R.wait : 0;
   };
   /** Remember one answer. ms = time from when it could be given to the first tap. */
   function noteRush(ok, ms) {
-    const R = SD.Games && SD.Games.REWARDS && SD.Games.REWARDS.rush; if (!R) return;
-    const r = myRush(); r.last = r.last.concat(!ok && ms < R.secs * 1000).slice(-R.of);
+    const R = SD.Games && SD.Games.REWARDS && SD.Games.REWARDS.rush;
+    if (R && SD.save && SD.save.noteHaste) SD.save.noteHaste(!ok && ms < R.secs * 1000);
   }
   /** Count a wrong tap; true when it is the third rushed one in a row (the count then starts again). */
   function countRush(isRushed) {
@@ -304,7 +318,10 @@
     const x = document.createElement("span"); x.className = "q-fill"; x.setAttribute("aria-hidden", "true");
     x.style.cssText = "position:absolute;inset:0;border-radius:inherit;background:rgba(255,255,255,.5);transform-origin:100% 50%;pointer-events:none";
     btn.appendChild(x);
-    if (x.animate) x.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: ms, fill: "forwards" });
+    if (!x.animate) return;
+    const from = Q.shownMs(), run = x.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: ms, fill: "forwards" });
+    const back = () => { if (!x.isConnected) document.removeEventListener("visibilitychange", back); else run.currentTime = Math.min(ms, Q.shownMs() - from); };   // it stood still while the page was hidden
+    document.addEventListener("visibilitychange", back);
   }
   /** Run fn once the browser has really painted (a slow computer can take a second), or after 1.5 s at the latest. */
   function afterPaint(fn) {
@@ -364,13 +381,13 @@
     Q.cancel();
     return new Promise((resolve) => {
       let i = 0, correct = 0, settled = false; const results = [];
-      let stopVoice = null, advTimer = null, advKeyFn = null;
+      let stopVoice = null, advTimer = null, advOff = null, advKeyFn = null;
 
       const stopInputs = () => {
         if (stopVoice) { try { stopVoice(); } catch (e) {} stopVoice = null; }
         if (SD.Voice && SD.Voice.stop) SD.Voice.stop();
         if (SD.Access && SD.Access.stopScan) SD.Access.stopScan();
-        clearTimeout(advTimer); advTimer = null;
+        clearTimeout(advTimer); advTimer = null; if (advOff) { advOff(); advOff = null; }
         if (advKeyFn) { window.removeEventListener("keydown", advKeyFn, true); advKeyFn = null; }
       };
 
@@ -455,16 +472,16 @@
         const nb = $("qNext"); nb.hidden = true; nb.removeAttribute("aria-disabled");
         const box = $("qAnswers"); box.innerHTML = "";
         // Answers wait until the card has been on screen for a moment. A tap that began before that does nothing.
-        let ready = assisted && !guard, readyTimer = null, openAt = null;     // openAt = when they could first be tapped
+        let ready = assisted && !guard, callOff = null, openAt = null;     // openAt = when they could first be tapped (Q.shownMs)
         const unlockIn = (ms) => {
           if ((assisted && !guard) || done) return;
-          ready = false; box.classList.add("wait"); clearTimeout(readyTimer);
-          readyTimer = setTimeout(() => {
+          ready = false; box.classList.add("wait"); if (callOff) callOff();
+          callOff = afterShown(ms, () => {
             if (current !== q) return;
-            ready = true; box.classList.remove("wait", "slow"); if (openAt == null) openAt = performance.now();
+            ready = true; box.classList.remove("wait", "slow"); if (openAt == null) openAt = Q.shownMs();
             if (assisted) bindChoiceInputs();
             if ($("qFeed").classList.contains("slow")) setFeed();
-          }, ms);
+          });
         };
         const takeYourTime = (ms) => {
           $("qFeed").className = "feedback slow"; $("qFeed").innerHTML = '<b class="fb-word">⏳ Take your time!</b>';
@@ -568,7 +585,7 @@
           b.onclick = () => {
             if (done || !ready || b.disabled) return; tries++; A.unlock(); A.hush();
             const now = performance.now();
-            if (firstMs == null) { firstMs = Math.round(now - t0); q.tapMs = Math.round(now - (openAt == null ? t0 : openAt)); q.rushed = !assisted && firstMs < minRead; }
+            if (firstMs == null) { firstMs = Math.round(now - t0); q.tapMs = Math.round(openAt == null ? now - t0 : Q.shownMs() - openAt); q.rushed = !assisted && firstMs < minRead; }
             const hasty = !assisted && (tries === 1 ? q.rushed : now - lastTap < 800);
             lastTap = now;
             const slowDown = countRush(hasty && !a.correct);
@@ -591,7 +608,7 @@
                 const tok = A.say(winWord, true, { onDone: () => { clearTimeout(advTimer); advTimer = setTimeout(goNext, 450); } });
                 advTimer = setTimeout(goNext, tok ? 3500 : 1200);
               } else {
-                advTimer = setTimeout(advanceNow, 1100);
+                advOff = afterShown(1100, advanceNow);
               }
             } else {
               b.classList.add("wrong"); badge(a, false); b.disabled = true; A.sfx.wrong(); kidReact("oops");
@@ -613,9 +630,9 @@
               if (Acc && Acc.announce) Acc.announce(expSay);
               if (o.onAnswer) o.onAnswer(false);
               nb.textContent = nextLabel; nb.hidden = false; refitBody();
-              const nextAt = performance.now(), hold = o.nextLockMs || 0, lockMs = hold || (assisted ? 0 : NEXT_LOCK_MS);
+              const nextAt = Q.shownMs(), hold = o.nextLockMs || 0, lockMs = hold || (assisted ? 0 : NEXT_LOCK_MS);
               let spoken = !(hold && blind), early = false;
-              const mayGo = () => spoken && performance.now() - nextAt >= lockMs - 20;
+              const mayGo = () => spoken && Q.shownMs() - nextAt >= lockMs - 20;
               nb.onclick = () => { if (!mayGo()) { early = true; return; } A.sfx.tap(); advanceNow(); };
               const opened = () => {
                 if (current !== q || gone || !mayGo()) return;
@@ -623,7 +640,7 @@
                 if (early && scanRate > 0) nb.click();       // a switch press is hard work: it counts even when early
               };
               if (hold) { nb.setAttribute("aria-disabled", "true"); fillUp(nb, hold); } else nb.classList.toggle("wait", lockMs > 0);
-              setTimeout(opened, lockMs);
+              afterShown(lockMs, opened);
               if (!spoken) {
                 const said = () => { spoken = true; opened(); };
                 if (A.onIdleSpeech) A.onIdleSpeech(said); else said();

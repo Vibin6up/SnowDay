@@ -1268,7 +1268,7 @@
         const ok = lane === rightLane;
         const ms = Math.round((T - askT) * 1000 / TS);
         const rightText = gates[rightLane].text;
-        // a child already in the right lane has nothing to steer, so only a ride nobody has touched yet does not count
+        // a right answer always pays; a ride nobody has steered yet earns nothing on top (no finish bonus, no pickups)
         const noInput = !touched;
         try { ctx.Q.record(q, ok, ms, { noInput }); } catch (e) { console.error(e); }
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
@@ -1280,8 +1280,7 @@
         setGreen(G, rightLane);
         G.pulse = 1;
 
-        if (noInput) say("Steer to the right sign! ◀ ▶", 2600 * a11yT, "Steer to the right sign! Use the arrow keys, or drag.");
-        else if (ok) {
+        if (ok) {
           sparkBurst(G.x, h(rowZ) + SIGN_Y * G.sc, rowZ, 36, 6.8);
           deliverRight();
         } else {

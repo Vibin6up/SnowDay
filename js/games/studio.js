@@ -3,7 +3,8 @@
      Phase 1 — Earn Studio Time & Instruments: 3-question round via ctx.ask({ count: 3 }).
        Base 60s + 30s per right answer; unlocks instruments (celesta, marimba, synth, bass, sleigh);
        3/3 right unlocks all 5 instruments.
-       Coins: right answers pay at once; the first jingle of the day that the child changed (30 s of composing, and a right answer or 8 notes placed) pays a bonus.
+       Coins: right answers pay at once; the first jingle of the day that the child changed pays a bonus. So does every round,
+       for work on the tune: beats heard while it is new (each change makes the next 16 beats new). Waiting earns nothing.
      Phase 2 — Interactive Pentatonic Beat Grid Overlay:
        8-step (grades 1-2) or 16-step (grades 3-5, toggleable 8/16) step sequencer:
          - 5 pentatonic melody rows (degrees 4,3,2,1,0 -> La, So, Mi, Re, Do)
@@ -23,6 +24,7 @@
   const CAM_POS = [0, 3.55, 10.6];
   const CAM_LOOK = [0, -0.35, 0];
 
+  const NEW_BEATS = 16;   // how many beats a change to the tune stays new
   const PENT = [0, 2, 4, 7, 9]; // major pentatonic semitones from root (MIDI 72 = C5)
   const TEMPOS = [
     { bpm: 88, label: "Slow", icon: "🐢" },
@@ -565,7 +567,7 @@
 
     const melGrid = Array.from({ length: 5 }, () => new Array(16).fill(false));
     const percGrid = new Array(16).fill(false);
-    let startTune = "", composeT = 0, handNotes = 0;   // the notes as they were when composing began, the seconds spent on it and the notes tapped in
+    let startTune = "", fresh = 0, played = false;   // the notes as they were when composing began; beats still new since the last change; music was started
 
     // 0: celesta, 1: +marimba +synth, 2: +bass, 3: +sleigh
     const unlocked = new Set(["celesta"]);
@@ -765,6 +767,7 @@
     function setPlaying(on) {
       playing = !!on;
       if (playing) {
+        played = true;
         A.unlock();
         syncAudio(true);
       } else {
@@ -780,7 +783,7 @@
 
     function toggleCell(rowKey, col) {
       if (saving || col < 0 || col >= stepCount) return;
-      if (rowKey === "perc" ? !percGrid[col] : !melGrid[Math.max(0, Math.min(4, +rowKey))][col]) handNotes++;
+      fresh = NEW_BEATS;
       A.unlock();
       if (rowKey === "perc") {
         percGrid[col] = !percGrid[col];
@@ -801,11 +804,13 @@
         }
       }
       if (playing) syncAudio(false);
+      else if (!played && phase === "compose") setPlaying(true);      // the first note starts the music, so every change is heard; Stop still stops it
       refreshAllUI();
     }
 
     function applyIdea() {
       if (saving) return;
+      fresh = NEW_BEATS;
       A.unlock();
       A.sfx.sparkle();
       const idea = makeCozyIdea(stepCount);
@@ -832,7 +837,8 @@
       if (phase !== "compose" || saving) return;
       ctx.chips([
         { id: "time", icon: "⏱️", value: UI.clock(timeLeft), label: "Studio", warn: timeLeft <= 15 },
-        { id: "inst", icon: "🎹", value: `${unlocked.size}/5`, label: "Voices" }
+        { id: "inst", icon: "🎹", value: `${unlocked.size}/5`, label: "Voices" },
+        { id: "work", icon: "🎶", value: `${Math.floor(ctx.worked() * 100)}%`, label: "New music" }
       ]);
     }
 
@@ -843,6 +849,7 @@
         correct,
         total: 3,
         timeLeft: +timeLeft.toFixed(2),
+        work: ctx.worked(),
         stepCount,
         playing,
         inst,
@@ -917,7 +924,7 @@
       const voiceNames = INSTRUMENTS.find((x) => x.id === pat.inst);
       const vLabel = voiceNames ? voiceNames.label : "Celesta Bells";
       // a day's first new tune pays; saving the same one again, or letting the clock pick one, does not
-      const bonus = savedNew && !autoIdeaUsed && tuneKey(pat) !== startTune ? ctx.daily("jingle", composeT, handNotes) : 0;
+      const bonus = savedNew && !autoIdeaUsed && tuneKey(pat) !== startTune ? ctx.daily("jingle", 3) : 0;
       const lines = [
         `Quiz warm-up: ${correct} of 3 right`,
         savedNew ? `Porch Jingle saved (${pat.steps.length} steps · ${pat.bpm} BPM · ${vLabel})!` : "Your previous Porch Jingle stayed safe!",
@@ -1172,6 +1179,7 @@
         const absStep = Math.floor(elapsed / stepDur);
         if (absStep !== lastTriggeredStep) {
           lastTriggeredStep = absStep;
+          if (phase === "compose" && fresh > 0) { fresh--; ctx.work(1); }
           for (let d = 0; d < 5; d++) {
             if (melGrid[d][stepIdx]) sceneFx.pulseBar(d);
           }
@@ -1181,7 +1189,6 @@
 
       if (phase === "compose" && !saving && !E.paused) {
         timeLeft = Math.max(0, timeLeft - dt * TS);
-        composeT += dt * TS;
         updateChips();
         if (timeLeft <= 15 && !warnedLow) {
           warnedLow = true;

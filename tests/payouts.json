@@ -14,9 +14,10 @@
     "retry": 1,
     "finishShare": 0.5,
     "care": {"full": 0.75, "least": 0.4},
+    "ramp": 2,
     "wrongSecs": 4,
-    "rush": {"secs": 4.5, "of": 6, "some": 2, "wait": 4, "many": 4, "longWait": 6},
-    "reentry": {"within": 30, "secs": 10},
+    "rush": {"secs": 4.5, "of": 7, "some": 3, "wait": 4, "many": 5, "longWait": 6},
+    "reentry": {"within": 30, "secs": 12},
     "audioFinish": 3,
     "stars": {"3": [0.5, 0.75], "5": [0.33, 0.6, 0.75, 0.92]},
     "games": {
@@ -26,20 +27,20 @@
       "fishing": {"questions": 6, "finish": 2, "pickupCap": 3, "pickups": {"trout": {"per": 1, "pay": 2}, "treasure": {"per": 1, "pay": 3}}},
       "snowball": {"questions": 5, "finish": 8, "pickupCap": 3, "pickups": {"hit": {"per": 10, "pay": 1}, "decoy": {"per": 2, "pay": 1}}},
       "cocoa": {"questions": 8, "finish": 2, "pickupCap": 3, "pickups": {"vip": {"per": 1, "pay": 1}, "perfect": {"per": 1, "pay": 1}}},
-      "bakery": {"questions": 5, "finish": 5, "minSecs": 130, "pickupCap": 3, "pickups": {"cookie": {"per": 2, "pay": 1, "up": true}}},
-      "snowman": {"questions": 4, "finish": 3, "minSecs": 120, "pickupCap": 3, "pickups": {"allPicks": {"per": 1, "pay": 1}, "theme": {"per": 1, "pay": 2}}},
-      "studio": {"questions": 3, "finish": 0, "pickupCap": 0, "pickups": {}, "daily": {"jingle": {"pay": 4, "minSecs": 30, "notes": 8}}}
+      "bakery": {"questions": 5, "finish": 5, "minSecs": 120, "pickupCap": 3, "pickups": {"cookie": {"per": 2, "pay": 1, "up": true}}},
+      "snowman": {"questions": 4, "finish": 3, "minSecs": 95, "pickupCap": 3, "pickups": {"allPicks": {"per": 1, "pay": 1}, "theme": {"per": 1, "pay": 2}}},
+      "studio": {"questions": 3, "finish": 6, "work": 200, "pickupCap": 0, "pickups": {}, "daily": {"jingle": {"pay": 4}}}
     }
   },
   "games": {
     "snowball": {"answers": [2, 2, 2, 2, 2], "ones": [0, 0], "finish": [8, 11], "most": 21, "rule": "finish 8 (3 in audio rounds); 1 per 10 hits or 2 decoys, 3 at most"},
-    "snowman": {"answers": [2, 2, 2, 2], "ones": [0, 0], "finish": [3, 6], "most": 14, "rule": "finish 3; every pick used 1, theme matched 2; both grow with time up to 120 s"},
+    "snowman": {"answers": [2, 2, 2, 2], "ones": [0, 0], "finish": [3, 6], "most": 14, "rule": "finish 3; every pick used 1, theme matched 2; both grow with time up to 95 s"},
     "sled": {"answers": [2, 2, 2, 2, 2], "ones": [0, 0], "finish": [2, 5], "most": {"bunny": 15, "pine": 16, "peak": 17}, "rule": "finish 2 / 3 / 4 by slope; 1 per 20 snowflakes, 3 at most"},
     "fishing": {"answers": [2, 2, 2, 2, 2, 2], "ones": [0, 0], "finish": [2, 5], "most": 17, "rule": "finish 2; golden trout 2, treasure 3, 3 at most together"},
     "cocoa": {"answers": [2, 2, 2, 2, 2, 2, 2, 2], "ones": [0, 0], "finish": [5, 5], "most": 21, "rule": "finish 2; 1 per VIP (2 of them), perfect shift 1"},
     "skating": {"answers": [2, 2, 2, 2, 2, 2], "ones": [0, 0], "finish": [1, 3], "most": 15, "rule": "finish 1; 1 per 3 stars, 2 at most"},
-    "studio": {"answers": [2, 2, 2], "ones": [0, 0], "finish": [0, 0], "most": 10, "rule": "no finish bonus; 4 for the first new jingle of the day with 30 s of composing (the smoke bot is quicker)"},
+    "studio": {"answers": [2, 2, 2], "ones": [0, 0], "finish": [0, 6], "most": 16, "rule": "finish 6 for 200 beats of music heard after changes to the tune, less for less (the smoke bot saves at once: 0); 4 more for the first new jingle of the day"},
     "delivery": {"answers": [2, 2, 2, 2, 2], "ones": [0, 0], "finish": [3, 6], "most": 16, "rule": "finish 3; 1 per 4 parcels, 3 at most"},
-    "bakery": {"answers": [2, 2, 2, 2, 2], "ones": [0, 0], "finish": [8, 8], "most": 18, "rule": "finish 5 (3 in audio rounds); 1 per 2 decorated cookies, rounded up (3); both grow with time up to 130 s"}
+    "bakery": {"answers": [2, 2, 2, 2, 2], "ones": [0, 0], "finish": [8, 8], "most": 18, "rule": "finish 5 (3 in audio rounds); 1 per 2 decorated cookies, rounded up (3); both grow with time up to 120 s"}
   }
 }

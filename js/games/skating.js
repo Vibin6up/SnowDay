@@ -778,7 +778,7 @@
       let starsCollected = 0;
       let stateT = 0;
       let gateAge = 0;
-      let explainVisited = false;
+      let explainVisited = false, wrongT = 0;
       let q = null, qShownAt = 0, qRecorded = false, rightGateIdx = 0;
       let starArcPhase = 0;
       let finT = 0, ended = false, finSpun = false, confAcc = 0;
@@ -1095,7 +1095,7 @@
             kid.react("hop");
             burstSparkles(G.x, 1.4, G.z, 22, 4.2);
             ctx.banner("That’s it! ✨", 1000);
-            stateT = Math.min(stateT, 0.75);
+            stateT = Math.min(stateT, Math.max(0.75, wrongT + ctx.wrongSecs() * TS - T));     // the explanation still stays its time
           }
           return;
         }
@@ -1117,7 +1117,8 @@
           setGateVisual(G, 2);
           setGateVisual(rightG, 1);
           rightG.pulse = 1;
-          stateT = (young ? 4.2 : 3.4) * a11yT;
+          stateT = Math.max(young ? 4.2 : 3.4, ctx.wrongSecs()) * a11yT;
+          wrongT = T;
 
           const ex = q.explain ? plain(q.explain) : "";
           const exSay = q.explainSay ? plain(q.explainSay) : ex;

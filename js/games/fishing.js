@@ -926,7 +926,7 @@
           if (right) { setTag(right, right.ans.text, "right"); glow(right, true); }
           const lead = useBoot ? `Haha, an old boot! The answer is ${rt}.` : `The answer is ${rt}.`;
           ctx.banner(lead, 0, `The answer is ${rt}.`);
-          await ctx.wait(young ? 4.0 : 3.2);
+          await ctx.wait(ctx.wrongSecs());
           for (let i = 0; i < pool.length; i++) if (pool[i].mode !== "off") sendAway(pool[i]);
           await ctx.wait(0.8);
         }
