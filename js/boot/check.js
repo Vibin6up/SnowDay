@@ -34,7 +34,7 @@
     box.appendChild(pic);
     h = el("h1", "margin:2vh auto;max-width:22em;font-size:1.9rem;line-height:1.3;outline:0", s[1]); h.id = "bootSay"; h.tabIndex = -1; box.appendChild(h);
     if (s[2]) {
-      first = b = el("button", "min-width:9em;min-height:3em;margin:8px;padding:.5em 1.4em;font-family:inherit;font-weight:bold;font-size:1.6rem;line-height:1.2;color:#fff;background:#1f7a48;border:4px solid #1d2b4f;border-radius:3em;cursor:pointer", "↻ " + s[2]);
+      first = b = el("button", "box-sizing:border-box;max-width:94%;min-height:3em;margin:8px 0;padding:.5em 1.3em;font-family:inherit;font-weight:bold;font-size:1.6rem;line-height:1.2;color:#fff;background:#1f7a48;border:4px solid #1d2b4f;border-radius:3em;cursor:pointer", "↻ " + s[2]);
       b.type = "button"; b.id = "bootAgain"; b.setAttribute("aria-label", s[2]); b.onclick = function () { location.reload(); };
       b.onfocus = function () { b.style.outline = "6px solid #ffb422"; }; b.onblur = function () { b.style.outline = ""; };
       box.appendChild(b);
