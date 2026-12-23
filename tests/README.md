@@ -15,7 +15,10 @@ It runs three steps, always all of them, and exits with 1 when any fails. There 
 When something fails, the last line names each failed part (for the smoke run: which game) and says whether it is on the known-flaky
 list in `verify.mjs`. That list is empty and should stay so: a test that fails by chance gets its cause found.
 
-`npm run verify -- all` adds the longer browser checks: every file named `tools/test_*.py` (exit code 0 = pass).
+`npm run verify -- all` adds the longer browser checks: every file named `tools/test_*.py` (exit code 0 = pass). Several of them, with a list of
+how each went at the end: `python3 tools/qa/run.py test_tabs "test_workspace card sums"`; without a name it lists them all. On GitHub the
+quick ones run on every push (`.github/workflows/ci.yml`, job "browser"), the rest every night (`nightly.yml`), among them those
+that need the local server (`server/dev.py up`, `seed`, `seed-reports`).
 
 Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with its driver. `tools/shot.py` looks in
 `~/.cache/snowday-browsers`, or set `CHROME` and `CHROMEDRIVER`. It never picks another browser by itself;
@@ -32,6 +35,8 @@ Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with 
   browser that dies; its last line is `RESULT pass|fail <checks> <failed>`. An error the test causes on purpose is declared with
   `expect(pattern, reason)`. A fault somebody else has to mend: `driver.known(...)`. Never use `shot.Browser` alone: it reports nothing.
 - After a wait that ran out, `test-results/driver/` has a screenshot, the state of the page and the last lines of its console.
+- Clean-up stops only processes the driver started itself, found by descent and start time, never by name or port. `tools/qa/decoys.py`
+  proves it with other programs beside it. A test that stops the web server of `server/dev.py` uses `driver.stop_dev_web()`.
 - A quick look at one thing: `python3 tools/shot.py steps.json`, as strict as the rest. Its docstring lists every step.
 - `tools/smoke.py --only bakery` tests one game. It asks the game for its list, so a new game is covered by itself.
   Pictures land in `test-results/smoke/`.
