@@ -217,7 +217,7 @@
     box.appendChild(ownButton(() => { if (client) drawGoogle(box, tell); else if (local) standIn(); else closedWindow(); }));
   }
   /** Draw it in box. tell(text) shows what went wrong. A nonce is good for 5 minutes, so it is drawn afresh before that. */
-  function drawGoogle(box, tell) {
+  function drawGoogle(box, tell, again) {
     const my = ++drawn, client = Acc.boot && Acc.boot.google_client_id; clearTimeout(redrawT);
     box.innerHTML = ""; box.classList.add("acct-gbox");
     const mine = () => my === drawn && box.isConnected, wait = ownButton(() => {}, true); box.appendChild(wait);
@@ -240,15 +240,21 @@
       const place = el("div", "acct-gsi"); box.appendChild(place);
       id.renderButton(place, { theme: "outline", size: "large", shape: "pill", text: "signin_with", width: 260,
         click_listener() { got = false; window.addEventListener("focus", back, { once: true }); clearTimeout(t); t = setTimeout(closed, 60000); } });
-      redrawT = setTimeout(() => { if (mine()) drawGoogle(box, tell); }, 270000);
-    }).catch(() => { if (mine()) { box.innerHTML = ""; box.appendChild(ownButton(closedWindow)); } });   // the school may block Google's script
+      redrawT = setTimeout(() => { if (mine()) drawGoogle(box, tell, true); }, 270000);
+    }).catch((e) => {
+      if (!mine()) return;
+      googleButton(box, tell); if (again) return;
+      if (e && e.code) tell(wordsFor(e)); else closedWindow();   // our server is away; or the school blocks Google's script
+    });
   }
   /** Finish any kind of sign-in. fail(text) is for a try that may simply be made again. */
   async function signIn(work, fail) {
     let r;
     const was = Acc.user && Acc.user.id, during = SD.App.mode !== "title";
-    try { r = await work(); if (r && !r.ask) sure = true; }   // whoever has just signed in is who they are
+    sure = true;                                       // whoever has just signed in is who they are
+    try { r = await work(); }
     catch (e) {
+      sure = false;
       if (["account_suspended", "account_closed", "domain_blocked", "email_unverified"].includes(e.code)) stopCard(wordsFor(e));
       else if (e.note) fail(e.note);
       else fail(e.status === 0 || e.status >= 500 ? wordsFor(e) : SIGN_IN_AGAIN);   // also for slow_down: a good try still works (INTERFACE.md)
@@ -525,12 +531,17 @@
       foot.appendChild(go); draw();
     } });
   }
+  /** Nobody can press Play while the last things are sent (8 seconds at most). */
+  async function signOutNow() {
+    show("leaving", { title: "Signing out…", back: null, cls: "acct-mid", quiet: true, build(body) { body.appendChild(el("p", "acct-big", "One moment.")); } });
+    await Acc.signOut(); close();
+  }
   function byeCard() {
     show("bye", { title: "Sign out?", back: close, backText: "No, stay", cls: "acct-mid", build(body) {
       add(body, el("p", "acct-big", Acc.player() ? (Acc.connected ? "Your player is saved. Sign in again to get it back, on any computer." : "Not connected. What is not sent yet stays locked on this computer until you sign in here again.") : "You can sign in again any time."));
       add(body, add(el("div", "acct-row"), button("Yes, sign out", "btn red", () => busy(async () => {
         if (SD.App.mode !== "title") { close(); await SD.App.goTitle(true); }   // the town must not run without its player
-        close(); await Acc.signOut();
+        await signOutNow();
       }))));
     } });
   }
@@ -581,42 +592,10 @@
   }
 
   /* ---------- "Are you ...?" ----------
-     Computers and tablets are shared, and a child who walks away does not sign out. So a page that starts with somebody signed in,
-     and a page nobody has touched for a while, first asks who is there. Only children are asked: a grown-up's sign-in ends by itself. */
-  const ASK_AFTER_MS = 10 * 60000;
-  let sure = false, touchedAt = Date.now();            // sure: this child has answered yes, or has just signed in
+     Computers and tablets are shared, and a child who walks away does not sign out. So a page that starts with somebody signed in
+     first asks who is there. At the start only (the owner, 12-23). Only children are asked: a grown-up's sign-in ends by itself. */
+  let sure = false;                                    // sure: this child has answered yes, or has just signed in
   const asks = () => !sure && Acc.state === "in" && !Acc.isAdult();
-  ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "click", "sd-heard"].forEach((e) => window.addEventListener(e, () => { if (Date.now() - touchedAt < ASK_AFTER_MS) touchedAt = Date.now(); }, { capture: true, passive: true }));
-  function askWho(body, yes, no) {
-    const name = Acc.firstName(), row = el("div", "acct-row acct-who");
-    add(body, add(row, button("Yes, I’m " + name, "btn", yes), button("No, I’m not", "btn", no)));
-  }
-  const isMe = () => { sure = true; touchedAt = Date.now(); };
-  async function notMe() {
-    if (SD.App.mode !== "title") {
-      close(); const t = Date.now();
-      if (SD.Games.running()) { SD.Games.quit(); while (SD.App.mode === "game" && Date.now() - t < 6000) await SD.U.sleep(100); }
-      await SD.App.goTitle(true);
-    }
-    await Acc.signOut();
-  }
-  /** Nobody touched anything for ten minutes: the game stands still until somebody says who they are. Not while something is being said or shown. */
-  function idle() {
-    if (!Acc.user || Acc.isAdult()) { touchedAt = Date.now(); return; }
-    if (now && now.id === "who") { if (SD.App.mode !== "title") SD.E.paused = true; return; }
-    const gone = Date.now() - touchedAt;
-    if (gone < 0) touchedAt = Date.now();              // the clock was set back
-    if (gone < ASK_AFTER_MS || (sure && A.isSpeaking && A.isSpeaking()) || (SD.Town.isIntro && SD.Town.isIntro())) return;
-    if (SD.App.mode === "title") { if (sure) { sure = false; if (open()) close(); else title(); } touchedAt = Date.now(); return; }
-    if (!Acc.playing() || $("fade").classList.contains("on")) return;
-    if (open()) close();
-    sure = false; SD.save.flush();
-    show("who", { title: `Are you ${Acc.firstName()}?`, back: null, cls: "acct-mid", build(body) {
-      add(body, el("p", "acct-big", "The game was waiting for you."));
-      askWho(body, () => { isMe(); close(); }, () => busy(notMe));
-    } });
-  }
-
   function signedOut(guests) {
     const save = el("p", "acct-save"); add(save, document.createTextNode((Acc.wasEnded ? "Sign in again to get your player back. " : "") + "Sign in, and your character, coins and house are saved to your account. Players without a sign-in are saved on this computer only. "), link("Privacy", PRIVACY));
     const row = el("div", "acct-row"), g = el("div"); const signedAlready = Acc.state === "in";
@@ -630,7 +609,7 @@
     const p = Acc.player(), adult = Acc.isAdult(), card = el("div", "acct-mine"), words = el("div", "acct-hi");
     if (asks()) {
       add(box, earButton(box), el("p", "acct-name-big", `Are you ${Acc.firstName()}?`));
-      askWho(box, () => { isMe(); drawnAs = ""; title(); }, () => busy(notMe)); return;
+      add(box, add(el("div", "acct-row acct-who"), button("Yes, I’m " + Acc.firstName(), "btn", () => { sure = true; drawnAs = ""; title(); }), button("No, I’m not", "btn", signOutNow))); return;
     }
     if (p) { const i = el("img"); i.alt = ""; i.src = SD.Kid.portrait(p.look, 160); card.appendChild(i); }
     words.appendChild(el("p", "acct-name-big", adult ? `Hi, ${Acc.user.name}`.replace(/\w$/, "$&!") : `Hi, ${Acc.firstName()}!`));
@@ -686,7 +665,6 @@
      server call is still to be designed. Put the button into this row, which belongs to the signed-in part of the sound menu. */
   const addGoogle = el("div", "mix-row acct-mix"); addGoogle.id = "acctAddGoogle"; addGoogle.hidden = true; out.after(addGoogle);
   function tick() {
-    idle();
     const mode = SD.App ? SD.App.mode : "title", on = mode !== "title" && mode !== "create" && Acc.playing();
     /* On the playing screen only what is out of the ordinary; "Saved" and "Saving…" stand on the title and in the sound menu. */
     const state = Acc.user ? saveWord() : "", low = $("acctSaved");

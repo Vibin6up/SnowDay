@@ -538,29 +538,18 @@ def signs():
     ok("console." not in js, "the screens write nothing to the console")
 
 def who():
-    print("\n== “Are you ...?”: a fresh start with somebody signed in, and ten minutes without a touch ==")
+    print("\n== “Are you ...?”: a fresh start with somebody signed in ==")
     person("w", "Tansy P."); Person("seed-p11-w")("POST", "/me/class/join", {"code": ROOM["fir"]["code"]})
     out = "window.SD&&SD.App&&SD.App.mode==='title'&&!SD.Account.user&&SD.Account.state==='out'"
-    skip = lambda ms: "(()=>{const n=Date.now;Date.now=()=>n()+%d;return 0})()" % ms          # the clock of the page goes on
     with Page() as p:
         p.name = "who is there"
         p.test_sign_in("seed-p11-w"); p.sees("Hi, Tansy!"); ok(p.ev("!document.querySelector('.acct-who')"), "just signed in: not asked again")
         p.press("Play"); p.dress(); p.ev("SD.save.addCoins(6);0")
         p.go("/", yes=False); t = p.text(); ok("Are you Tansy?" in t and "Play" not in t and "Hi," not in t, "a fresh start: asked first, no Play", t[:200]); ok("Are you Tansy?" in p.ev("__said.slice(-1)[0]||''") and "No, I’m not" in p.ev("__said.slice(-1)[0]||''"), "and aloud, with both answers")
         r = p.ev("[].map.call(document.querySelectorAll('.acct-who button'),b=>{const r=b.getBoundingClientRect(),c=getComputedStyle(b);return [Math.round(r.width),Math.round(r.height),c.backgroundImage+c.backgroundColor]})"); ok(len(r) == 2 and abs(r[0][0] - r[1][0]) < 3 and r[0][1:] == r[1][1:] and r[0][1] >= 60, "two equal buttons", r); p.look("who-title", zoom=True)
-        p.press("Yes, I’m Tansy"); p.sees("Hi, Tansy!"); p.press("Play"); p.town()
-        p.ev(skip(590000)); time.sleep(1.2); ok(p.ev("SD.AccountUI.screen===null"), "nine minutes and fifty seconds: nothing")
-        p.ev(skip(11000)); ok(p.card("who") and p.ev("SD.E.paused"), "ten minutes without a touch in the town: asked, and the town stands still"); p.look("who-town")
-        p.ev("SD.E.paused=false;0"); time.sleep(1); ok(p.ev("SD.E.paused"), "nothing behind the card starts it again"); p.ev("window.dispatchEvent(new Event('pointermove'));0"); ok(p.ev("SD.AccountUI.screen==='who'"), "a touch elsewhere does not answer it")
-        p.press("Yes, I’m Tansy"); ok(p.wait("SD.AccountUI.screen===null&&!SD.E.paused", 5) and p.player()["coins"] == 6, "yes: goes on where it was")
-        p.ev("SD.App.startGame('sled');0"); p.wait("SD.Games.current()==='sled'", 40)
-        p.ev(skip(590000)); p.ev("window.dispatchEvent(new Event('keydown'));0"); p.ev(skip(20000)); time.sleep(1.2); ok(p.ev("SD.AccountUI.screen===null"), "a key in between starts the ten minutes again")
-        p.ev("SD.A.__s=SD.A.isSpeaking;SD.A.isSpeaking=()=>true;0"); p.ev(skip(600000)); time.sleep(1.5); ok(p.ev("SD.AccountUI.screen===null"), "not while something is being said"); p.ev("SD.A.isSpeaking=SD.A.__s;0")
-        ok(p.card("who") and p.ev("SD.E.paused&&SD.Games.current()==='sled'"), "in a game: asked, the game stands still"); p.ev("SD.save.addCoins(3);0")
-        p.press("No, I’m not"); p.wait(out, 40, "the title, signed out"); time.sleep(1); ok("Tansy" not in p.storage() and p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401, "no: signed out properly, also at the server")
-        ok(value("SELECT balance FROM wallets w JOIN users u ON u.id=w.user_id WHERE u.google_sub='seed-p11-w'") == "9", "and the coins of the game had been sent")
-        p.test_sign_in("seed-p11-w"); p.sees("Hi, Tansy!"); p.go("/", yes=False); p.press("No, I’m not"); p.wait(out, 40); time.sleep(.6); ok("Tansy" not in p.text(), "no at a fresh start: signed out, nobody's name")
-        p.test_sign_in("seed-p11-w"); p.sees("Hi, Tansy!"); p.ev(skip(601000)); p.sees("Are you Tansy?"); ok(True, "ten minutes on the title: asked there too")
+        p.press("Yes, I’m Tansy"); p.sees("Hi, Tansy!"); p.press("Play"); p.town(); p.press_id("homeBtn"); p.title(); p.sees("Hi, Tansy!"); ok(True, "yes: plays, and is not asked again before the next start")
+        p.go("/", yes=False); p.press("No, I’m not"); p.wait(out, 40, "the title, signed out"); time.sleep(1); ok("Tansy" not in p.text() + p.storage() and p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401, "no: signed out properly, nobody's name, also at the server")
+        ok(value("SELECT balance FROM wallets w JOIN users u ON u.id=w.user_id WHERE u.google_sub='seed-p11-w'") == "6", "and the coins had been sent")
 
 def left_open():
     print("\n== “Sign out” that the server has not heard ==")

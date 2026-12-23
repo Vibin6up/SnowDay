@@ -419,7 +419,6 @@
       };
 
       rec.onresult = (ev) => {
-        window.dispatchEvent(new Event("sd-heard"));   // somebody is there (account_ui.js)
         if (s.stopped || active !== s) return;
         let interim = "";
         for (let r = ev.resultIndex || 0; r < ev.results.length; r++) {
