@@ -116,8 +116,9 @@ $pair = function (string $who, string $name, string $cardDay, string $googleDay)
     return [$card, $g, $r['json']];
 };
 $longAgo = function (array $g) use ($s): void {          // the merge and the link it made have the same time
-    $s->run('UPDATE student_merges m LEFT JOIN google_links l ON l.user_id = m.user_id AND l.approved_at = m.merged_at
-        SET l.approved_at = m.merged_at - INTERVAL 31 DAY, m.merged_at = m.merged_at - INTERVAL 31 DAY WHERE m.gone_user_id = ?', [$g['id']]);
+    $old = $s->row('SELECT user_id, merged_at, merged_at - INTERVAL 31 DAY AS long_ago FROM student_merges WHERE gone_user_id = ?', [$g['id']]);
+    $s->run('UPDATE google_links SET approved_at = ? WHERE user_id = ? AND approved_at = ?', [$old['long_ago'], $old['user_id'], $old['merged_at']]);
+    $s->run('UPDATE student_merges SET merged_at = ? WHERE gone_user_id = ?', [$old['long_ago'], $g['id']]);
 };
 $enter = fn (array $card, string $name) => (new Pad())->signIn($code, $name, $card['pictures'])['status'];
 $rows = fn (): array => array_column($t->call('GET', "$at/google-links")['json']['students'], null, 'id');
