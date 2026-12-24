@@ -538,7 +538,10 @@ def pictures():
             p.name = f"picture login, {n} pictures"
             right = cards["Maya R."]["pictures"]; pad(p, ["fox" if right[0] != "fox" else "owl"] + right[1:], "Maya R.", n, code=c["code"], right=right, unlock=lambda: t("POST", f"/teacher/classes/{c['id']}/roster/{cards['Maya R.']['id']}/unlock"))
             ok(p.player()["grade"] == n and p.player()["name"] == "Maya R.", "signed in with pictures: in the town with the class's grade")
-        if n == 3: tie(c, cards["Bo C."], t)
+        if n == 3:
+            GOOGLE.on()
+            try: tie(c, cards["Bo C."], t)
+            finally: GOOGLE.off()
     flag("picture_login", "off")
 
 def tie(c, card, t):

@@ -245,7 +245,8 @@ def roles():
     with start(who="seed-p12-look") as p:
         p.refused("404", rf"teacher/classes/{room}(/\w+)?", "somebody else's class")
         opened(p); ok("Questions answered" in report(p) and "You can look, not change" in p.text(), "a colleague who may look sees the reports"); opened(p, "map"); ok("Badger S." in report(p), "with the students of that class"); fine(p, "colleague")
-        p.restart("seed-p12-home"); p.sees("Our Home"); opened(p, "class", mine); ok("No answers yet" in report(p), "a parent's own new class: an honest empty page")
+        p.restart("seed-p12-home"); p.sees("Our Home"); opened(p, "class", mine); ok("Reports are switched off" in report(p), "a parent's own new class: an honest empty page, which says that answers are switched off for the whole site")
+        switch = lambda v: sql(f"REPLACE INTO app_kv VALUES ('flag.answers_upload', '{v}', UTC_TIMESTAMP());"); switch("on"); p.call("POST", "/refresh"); p.sees("Our Home"); ok(p.sees("No answers yet"), "and once they are on, that there are none yet"); switch("off")
         p.ev(f"location.hash='#/c/{room}/reports/class'"); ok(p.wait("/could not find|not open to you/i.test(document.querySelector('#main').innerText)"), "a parent in somebody else's class: a calm no"); ok(not re.search("Badger|Questions answered", p.ev("document.querySelector('#main').innerHTML")), "and nothing of it on the page")
         p.restart("seed-p12-alien"); p.sees("three steps"); p.ev(f"location.hash='#/c/{room}/reports/map'"); ok(p.wait("/could not find|not open to you/i.test(document.querySelector('#main').innerText)"), "a teacher of another class: the same"); fine(p, "roles", ("404", "403", "401"))
 
