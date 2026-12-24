@@ -45,6 +45,7 @@ class Page(driver.Browser):
         self.hush(); self.tap(css); s = " ".join(self.said()); ok(all(w.lower() in s.lower() for w in words), f"{what}: the speaker says it", s)
     def sign_in(self, who): self.ev(f"SD.Account.testSignIn('seed-f19-{who}').then(()=>0)")
     def play(self):
+        self.ev("SD.Account.ready.then(()=>0)"); self.wait_for("SD.save.account", 30, "the account's save")
         self.ev("(()=>{const A=SD.Account,p=A.player()||A.makePlayer(SD.Kid.randomLook(),3);SD.App.enterHub(p);return 0})()"); self.town()
     def town(self): self.wait_for(TOWN, 60, "the town")
     def guest(self):
@@ -183,7 +184,7 @@ def test():
         p.go(); p.sign_in("test"); p.ev(f"SD.Account.join({json.dumps(code)}).then(()=>0)"); p.ev("SD.Account.makePlayer(SD.Kid.randomLook(),1).townSeen={tour:{v:1,step:5,done:1}};SD.save.persist(true);0"); p.play(); p.hush()
         p.wait_for(show, 90, "the notice"); ok(p.ev("cfNo.hidden") and any("start again" in x and "badge" in x for x in p.said()), "shown and said aloud in the town, with one button", p.said()); time.sleep(.6); p.shot("5-pilot-reset-notice.png"); p.speaks("#confirm .nt-ear", ["start again", "badge", "share"], "the notice"); p.tap("#cfYes"); ok(p.ev("!SD.E.paused"), "and the game goes on")
         p.go(); p.play(); ok(not p.maybe(show, 25), "once on a device")
-        p.ev("SD.save.settings.roamLimit=0;0"); day = lambda n: time.strftime("%Y-%m-%d", time.gmtime(time.time() + n * 86400)); p.ev(f"SD.Account.boot.pilot_ends='{day(5)}';0"); ok(p.maybe(show, 60), "with a date from the server: once more in the last week"); p.tap("#cfYes"); ok(not p.maybe(show, 15), "and only once")
+        p.ev("SD.save.settings.roamLimit=0;0"); day = lambda n: time.strftime("%Y-%m-%d", time.gmtime(time.time() + n * 86400)); p.ev(f"SD.Account.boot.pilot_ends='{day(5)}';0"); ok(p.maybe(show, 60), "with a date from the server: once more in the last week", p.ev("[SD.App.mode,SD.E.paused,SD.Town.isIntro(),SD.Town.asking(),SD.A.isSpeaking(),speechSynthesis.speaking,document.getElementById('dock').hidden,[...document.querySelectorAll('.screen,.card')].filter(e=>e.getClientRects().length).map(e=>e.id||e.className),SD.Account.connected,SD.Account.klass,SD.Account.boot.pilot_ends,localStorage['snowDay.notices.v1']]")); p.tap("#cfYes"); ok(not p.maybe(show, 15), "and only once")
 
 PARTS = {"start": start, "held": held, "middle": middle, "back": back, "wifi": wifi, "reader": reader, "test": test}
 def main():

@@ -673,7 +673,7 @@
     const state = Acc.user ? saveWord() : "", low = $("acctSaved");
     if (low && low.textContent !== state) { low.textContent = state; low.className = /^(Sign|Not)/.test(state) ? "acct-off" : "acct-saved"; }
     const words = !on ? "" : [Acc.isAdult() ? "Teacher test play" : "", /^(Sign|Not)/.test(state) ? state : ""].filter(Boolean).join(" · ");
-    if (lineWords !== words) { lineWords = line.textContent = words; line.hidden = !words; if (SD.Notices && /^(Sign|Not)/.test(state) && words) dress(state[0] === "S"); else delete line.dataset.ic; }
+    if (lineWords !== words) { lineWords = line.textContent = words; line.hidden = !words; if (SD.Notices && /^(Sign|Not)/.test(state) && words) lineIcon(state[0] === "S"); else delete line.dataset.ic; }
     out.hidden = !Acc.user || mode === "game"; const mine = Acc.user ? Acc.user.name + (state ? " · " + state : "") : ""; if (whoAmI.textContent !== mine) whoAmI.textContent = mine;
     if (on && mode === "hub") {
       if (Acc.fitLater) Acc.fit();
@@ -687,7 +687,7 @@
   const N = SD.Notices, OFF = "The internet is resting. Keep playing! Your coins are safe on this computer.", ON = "We are back! Your coins are saved.",
     ENDED = "Your sign-in is over. Your coins are safe on this computer. Ask your teacher to help you sign in again.";
   /** The small line during play gets a picture and its own speaker. */
-  function dress(over) { line.dataset.ic = over ? "🔑" : "☁️"; N.ear(line, over ? ENDED : OFF); }
+  function lineIcon(over) { line.dataset.ic = over ? "🔑" : "☁️"; N.ear(line, over ? ENDED : OFF); }
   const told = (put) => { try { const o = JSON.parse(localStorage.getItem("snowDay.notices.v1")) || {}; if (put) localStorage.setItem("snowDay.notices.v1", JSON.stringify(Object.assign(o, put))); return o; } catch (e) { return {}; } };
   /** D80: coins and things start again when the pilot ends. Once on a device, and once more in the last week.
       boot.pilot_ends = "2027-02-26": the last day; null: there is no pilot (any more). The server does not send it yet: then once. */
