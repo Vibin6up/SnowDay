@@ -178,15 +178,25 @@ php ~/snowday-app/bin/flags.php student_signup pilot
 php ~/snowday-app/bin/flags.php accounts_mode optional
 ```
 *It worked:* the list it prints says `picture_login on`, `student_signup pilot` and `accounts_mode optional`. (`pilot` lets in only children of
-the schools you enter in step 19. Leave it like that on both sites.) One more switch is on the owner page, Owner > Site: "Answers go to the server",
-which reports need. The pilot sheets say when.
+the schools you enter in step 19. Leave it like that on both sites.) 
+**And the answers, or every teacher's Reports stay at "No answers yet".** This switch lets the server keep what children answer. On the practice site, now:
+```sh practice
+php ~/practice-app/bin/flags.php answers_upload on
+```
+On the real site type it when the practice days have shown that Reports work (go / no-go sheet, line 11):
+```sh real
+php ~/snowday-app/bin/flags.php answers_upload on
+```
+*It worked:* the list says `answers_upload on`, and Owner > Site shows On beside "Answers go to the server". (The button there does the same.)
+Every other switch, what it starts as and what the pilot needs: `server/RUNBOOK.md`, "The switches of the site".
 
 **Step 18. Sign in as the owner.** Open `https://ADDRESS/teach/` and sign in with the address you typed at `owner_email`.
 *It worked:* "Owner" stands in the list on the left. The very first sign-in with that address becomes the owner.
 *If not*, and it asks "Are you a teacher or a parent?": press nothing there. `owner_email` is not the address you signed in with, or that address is
 no Gmail or Google Workspace one. Correct the line in `config.php` (step 10), press "Not you? Sign out", and sign in again.
 
-**Step 19. Your school's email endings.** Owner → School emails. Without a **student** ending no teacher of the school can add students
+**Step 19. Your school's email endings, before any teacher adds children.** Ask the district this week: **what comes after the @ for staff, and what for
+students?** Then: Owner → School emails, both endings of the one school, one after the other. Without a **student** ending no teacher of the school can add students
 ("Snow Day is not set up for your school yet"), also when the children never use Google.
 - *Students and staff have different endings:* type the students' ending and answer "No, only students". Then type the staff ending.
   It asks "Everybody who signs in with ... gets in at once": that is right for staff, so press "Yes, let them in".
@@ -197,7 +207,9 @@ no Gmail or Google Workspace one. Correct the line in `config.php` (step 10), pr
 - *They share one ending and look alike:* first open "Before they sign in" and enter each pilot teacher as a teacher. Then type the
   ending as the students' one, answer "Yes", and press "Save it anyway".
 
-*It worked:* the ending is on the list. A teacher with a school account can add students to a class.
+*It worked:* the endings are on the list, **and a teacher account of the district** (not your owner account: the owner may always) can press "Add students" in a class,
+type a name and see it. Try that on the practice site before any real teacher does. "Snow Day is not set up for your school yet" means that the endings do not fit
+that teacher's address.
 
 Then switch SSH off again if you like.
 

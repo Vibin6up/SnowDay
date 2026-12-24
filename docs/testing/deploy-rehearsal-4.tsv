@@ -1,22 +1,23 @@
 exit	site	step of docs/RELEASE.md	command (blanks filled with make-believe values; a non-zero exit is a refusal that was wanted)
 0	practice	1.5	mkdir -p ~/snowday-uploads
 0	practice	1.7	python3 tools/release/release.py --practice --legal-draft
-0	practice	1.8	cd ~/snowday-uploads/p-eb0dcb9d45
+0	practice	1.8	cd ~/snowday-uploads/p-0ca4ff0c31
 0	practice	1.9	sh switch.sh setup practice.example
-1	practice	1.11 too early	cd ~/snowday-uploads/p-eb0dcb9d45 && sh switch.sh install && sh switch.sh check
+1	practice	1.11 too early	cd ~/snowday-uploads/p-0ca4ff0c31 && sh switch.sh install && sh switch.sh check
 1	practice	1.11 wrong password	sh switch.sh check
 1	practice	1.11 a lost quote mark	sh switch.sh check
 0	practice	1.11	sh switch.sh install
 0	practice	1.11	sh switch.sh check
 0	practice	1.12	sh switch.sh migrate
 0	practice	1.13	sh switch.sh live
-0	practice	1.16 before 1.14	python3 tools/release/check_site.py http://127.0.0.1:32973 --release dist/release/p-eb0dcb9d45
+0	practice	1.16 before 1.14	python3 tools/release/check_site.py http://127.0.0.1:46121 --release dist/release/p-0ca4ff0c31
 0	practice	1.14	sh switch.sh jobs
-0	practice	1.16	python3 tools/release/check_site.py http://127.0.0.1:32973 --release dist/release/p-eb0dcb9d45
+0	practice	1.16	python3 tools/release/check_site.py http://127.0.0.1:46121 --release dist/release/p-0ca4ff0c31
 0	practice	1.17	php ~/practice-app/bin/flags.php picture_login on
 0	practice	1.17	php ~/practice-app/bin/flags.php student_signup pilot
 0	practice	1.17	php ~/practice-app/bin/flags.php accounts_mode optional
-0	practice	1.14 without SSH	HOME=/home/account /bin/sh /home/account/snowday-uploads/p-eb0dcb9d45/switch.sh jobs
+0	practice	1.17	php ~/practice-app/bin/flags.php answers_upload on
+0	practice	1.14 without SSH	HOME=/home/account /bin/sh /home/account/snowday-uploads/p-0ca4ff0c31/switch.sh jobs
 0	practice	1.15 the night	/usr/bin/php /home/account/practice-app/bin/nightly.php
 0	practice	1.15 the night	/usr/bin/php /home/account/practice-app/bin/backup.php
 0	practice	status	sh switch.sh status
@@ -47,12 +48,13 @@ exit	site	step of docs/RELEASE.md	command (blanks filled with make-believe value
 3	real	1.13	sh switch.sh live
 0	real	what it says	mv /home/account/snowday-private /home/account/snowday-private-old
 0	real	1.13 again	sh switch.sh live
-0	real	1.16 before 1.14	python3 tools/release/check_site.py http://127.0.0.1:36107 --release dist/release/v2027.01.1
+0	real	1.16 before 1.14	python3 tools/release/check_site.py http://127.0.0.1:38135 --release dist/release/v2027.01.1
 0	real	1.14	sh switch.sh jobs
-0	real	1.16	python3 tools/release/check_site.py http://127.0.0.1:36107 --release dist/release/v2027.01.1
+0	real	1.16	python3 tools/release/check_site.py http://127.0.0.1:38135 --release dist/release/v2027.01.1
 0	real	1.17	php ~/snowday-app/bin/flags.php picture_login on
 0	real	1.17	php ~/snowday-app/bin/flags.php student_signup pilot
 0	real	1.17	php ~/snowday-app/bin/flags.php accounts_mode optional
+0	real	1.17	php ~/snowday-app/bin/flags.php answers_upload on
 0	real	1.14 without SSH	HOME=/home/account /bin/sh /home/account/snowday-uploads/v2027.01.1/switch.sh jobs
 0	real	1.15 the night	/usr/bin/php /home/account/snowday-app/bin/nightly.php
 0	real	1.15 the night	/usr/bin/php /home/account/snowday-app/bin/backup.php
@@ -74,7 +76,7 @@ exit	site	step of docs/RELEASE.md	command (blanks filled with make-believe value
 1	practice	wrong folder	php ~/domains/practice.example/snowday-run.php v2027.01.1 flags
 1	practice	wrong folder	bash ~/domains/practice.example/snowday-app-v2027.01.1/bin/restore.sh
 1	practice	wrong folder	bash ~/domains/practice.example/snowday-app-v2027.01.1/bin/link_live.sh
-1	practice	without SSH	env -i PATH=/usr/bin:/bin /bin/sh /home/account/snowday-uploads/p-eb0dcb9d45/switch.sh status
+1	practice	without SSH	env -i PATH=/usr/bin:/bin /bin/sh /home/account/snowday-uploads/p-0ca4ff0c31/switch.sh status
 0	real	3 build	python3 tools/release/release.py
 1	real	3 migrate forgotten	sh switch.sh install && sh switch.sh live
 0	real	3	cd ~/snowday-uploads/v2027.01.2
@@ -85,10 +87,10 @@ exit	site	step of docs/RELEASE.md	command (blanks filled with make-believe value
 0	real	4 delete after back	php ~/snowday-app/bin/delete_student.php gatekid00001 --yes
 0	real	4 the night after	/usr/bin/php /home/account/snowday-app/bin/nightly.php
 0	real	4 backup after back	php ~/snowday-app/bin/backup.php
-0	real	4 restore after back	bash ~/snowday-app/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-022923.sql.gz.enc setup_real --yes
+0	real	4 restore after back	bash ~/snowday-app/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-034713.sql.gz.enc setup_real --yes
 0	real	4 restore after back	php ~/snowday-app/bin/nightly.php --accept-clock-jump && php ~/snowday-app/bin/flags.php maintenance off
 0	real	4 tidy after back	sh switch.sh tidy
-1	real	4 the older script	bash ~/domains/game.example/snowday-app-v2027.01.1/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-022923.sql.gz.enc setup_real --yes
+1	real	4 the older script	bash ~/domains/game.example/snowday-app-v2027.01.1/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-034713.sql.gz.enc setup_real --yes
 0	real	4 nightly after back	php ~/snowday-app/bin/nightly.php
 1	real	4 back again	sh switch.sh back
 0	real	3 build	python3 tools/release/release.py
@@ -97,17 +99,17 @@ exit	site	step of docs/RELEASE.md	command (blanks filled with make-believe value
 1	real	4 the night after	php /home/account/snowday-app/bin/backup.php
 1	real	4 after the failure	sh switch.sh live
 1	real	4 after the failure	sh switch.sh migrate
-1	real	4 way back	bash /home/account/domains/game.example/snowday-app-v2027.01.2/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-022932.sql.gz.enc setup_real --yes
-0	real	4 way back	bash /home/account/domains/game.example/snowday-app-v2027.01.2/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-022932.sql.gz.enc setup_real --yes
+1	real	4 way back	bash /home/account/domains/game.example/snowday-app-v2027.01.2/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-034726.sql.gz.enc setup_real --yes
+0	real	4 way back	bash /home/account/domains/game.example/snowday-app-v2027.01.2/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-034726.sql.gz.enc setup_real --yes
 0	real	4 after restore	php /home/account/domains/game.example/snowday-app-v2027.01.2/bin/nightly.php --accept-clock-jump
 0	real	4 after restore	php /home/account/domains/game.example/snowday-app-v2027.01.2/bin/flags.php maintenance off
 0	real	runbook	bash ~/snowday-app/bin/restore.sh
-1	practice	runbook	BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-022932.sql.gz.enc setup_practice --yes
-1	practice	runbook	BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-022932.sql.gz.enc setup_practice --yes --it-is-ours
-1	practice	runbook	BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-022932.sql.gz.enc setup_practice --yes --site-moved-from=game.example
+1	practice	runbook	BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-034726.sql.gz.enc setup_practice --yes
+1	practice	runbook	BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-034726.sql.gz.enc setup_practice --yes --it-is-ours
+1	practice	runbook	BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-034726.sql.gz.enc setup_practice --yes --site-moved-from=game.example
 0	practice	the other way round	bash ~/snowday-app/bin/restore.sh ~/practice-private
-1	real	the other way round	BACKUP_KEY=~/practice-private/backup.key bash ~/snowday-app/bin/restore.sh /home/account/practice-private/backups/snowday-daily-20261224-022851.sql.gz.enc setup_real --yes
-0	real	runbook	bash ~/snowday-app/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-022932.sql.gz.enc setup_real --yes
+1	real	the other way round	BACKUP_KEY=~/practice-private/backup.key bash ~/snowday-app/bin/restore.sh /home/account/practice-private/backups/snowday-daily-20261224-034638.sql.gz.enc setup_real --yes
+0	real	runbook	bash ~/snowday-app/bin/restore.sh /home/account/domains/game.example/snowday-private/backups/snowday-daily-20261224-034726.sql.gz.enc setup_real --yes
 0	real	runbook	php ~/snowday-app/bin/nightly.php --accept-clock-jump && php ~/snowday-app/bin/flags.php maintenance off
 1	real	4 address	php ~/domains/game.example/snowday-run.php v2027.01.1 migrate
 0	real	4 address	php ~/domains/game.example/snowday-run.php v2027.01.1 migrate --site-moved-from=game.example

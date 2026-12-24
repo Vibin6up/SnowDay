@@ -106,6 +106,79 @@ php ~/snowday-app/bin/lock_account.php teacher1@example.test --yes
 php ~/snowday-app/bin/lock_account.php teacher1@example.test --open --yes
 ```
 
+## The switches of the site
+This shows all of them with what they are now:
+```
+php ~/snowday-app/bin/flags.php
+```
+To change one, copy its command from below. (Practice site: `practice-app` in place of `snowday-app`.) It counts at once; a page that is open sees it after a reload. *It worked:* the list that the command prints has the new word behind the name.
+Where it says "also on the owner page", Owner > Site does the same with a button. The others are only here: they are the ones where the page says "Ask the person who looks after your server", and that is you.
+
+### Accounts
+`accounts_mode`. Starts as: `off`. In the pilot: optional. Off: nobody can sign in, everybody plays as a guest. `optional`: people sign in or play as a guest. `required`: everybody signs in.
+Command: `php ~/snowday-app/bin/flags.php accounts_mode optional`. *You see it:* the game's first page shows "I have a class code".
+
+### New students
+`student_signup`. Starts as: `pilot`. In the pilot: pilot. `pilot`: only children of the schools whose endings you entered. `open`: every student address. Change it only when Snow Day opens to other schools. Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php student_signup pilot`. *You see it:* Owner > School emails says "only my school".
+
+### Parents can be approved
+`parent_approval`. Starts as: `off`. In the pilot: off until the parent wording on the privacy pages is checked, then on (go / no-go, line 13). You can approve parents who wait. More under "Letting parents in". Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php parent_approval on`. *You see it:* "Approve as parent" under Owner can be pressed.
+
+### Guest play
+`guest_play`. Starts as: `on`. In the pilot: on. The first page offers playing without signing in. It is the way out when signing in fails, so leave it on.
+Command: `php ~/snowday-app/bin/flags.php guest_play on`. *You see it:* the first page offers "Play on this computer".
+
+### Playing without a class
+`allow_classless_students`. Starts as: `on`. In the pilot: on. A student who signs in with Google may play before typing a class code. No effect on picture cards.
+Command: `php ~/snowday-app/bin/flags.php allow_classless_students on`. *You see it:* a new Google student is not asked for a code at once.
+
+### Picture login
+`picture_login`. Starts as: `off`. In the pilot: on. Teachers can add children without a Google account, and print cards.
+Command: `php ~/snowday-app/bin/flags.php picture_login on`. *You see it:* "Picture cards" can be picked under "How students sign in".
+
+### Answers go to the server
+`answers_upload`. Starts as: `off`. In the pilot: on, if reports are in the pilot (go / no-go, line 11). The server keeps each answer for 90 days, and Reports show them. Off: Reports stay at "No answers yet", whatever the children do. It needs a version with account saves. Answers from before it was on are not in the reports. Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php answers_upload on`. *You see it:* a child answers a few questions, and after some minutes they count under Reports.
+
+### Who counts the coins
+`wallet_authority`. Starts as: `device`. In the pilot: device. Nothing uses this yet. Leave it.
+Command: `php ~/snowday-app/bin/flags.php wallet_authority device`
+
+### Earning speed
+`earn_rate`. Starts as: `100`. In the pilot: 100. Percent of the normal speed; on the owner page 100 is written as 1. Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php earn_rate 100`
+
+### Gifts from teachers
+`teacher_gift_week`. Starts as: `200`. In the pilot: 200. The most coins one student can get from teachers in a week. 0 switches it off. Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php teacher_gift_week 200`
+
+### Coins a child can share with each classmate each week
+`student_coin_gift`. Starts as: `5`. In the pilot: 5. Gifts between children are not in the game yet. Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php student_coin_gift 5`
+
+### Small items a child can give each week
+`student_item_gifts_week`. Starts as: `2`. In the pilot: 2. The same. Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php student_item_gifts_week 2`
+
+### Neighborhoods
+`neighborhoods`. Starts as: `off`. In the pilot: off. Houses of classmates on the same streets. Not built yet: leave it off.
+Command: `php ~/snowday-app/bin/flags.php neighborhoods off`
+
+### Snowball fights together
+`mp_snowball`. Starts as: `off`. In the pilot: off. Not built yet: leave it off.
+Command: `php ~/snowday-app/bin/flags.php mp_snowball off`
+
+### Switches that no page shows
+| Switch | Starts as | In the pilot | What it does |
+|---|---|---|---|
+| `maintenance` | `off` | off | On: the site answers "Snow Day is taking a short break", and everybody plays as a guest. A restore switches it on by itself; you switch it off at the end. |
+| `ledger_enforce` | `off` | off | Off: a coin report that looks unlikely counts, and you get a note of it. On: it is refused. Switch it on only when the builder and you have looked at a few weeks of notes and found honest children in none of them. |
+| `min_build` | `(none)` | (none) | The oldest version of the game that may play. Nothing uses this yet. |
+| `default_lots` | `10` | 10 | Houses in a neighborhood. For later. |
+| `default_presence_cap` | `10` | 10 | Children seen together in one place. For later. |
+
 ## Something is wrong during a lesson: guest play for everybody
 Nobody is signed in, everybody plays as before, nothing is deleted.
 ```

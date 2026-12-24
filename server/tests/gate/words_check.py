@@ -68,6 +68,9 @@ def missing_commands(pages):
                 if os.path.exists(f"{ROOT}/server/bin/{script}"): bad = bad or next((f"{script} knows no {o}" for o in re.findall(r"--([\w-]+)", options) if o not in read(f"server/bin/{script}")), None)
             for name, value in re.findall(r"flags\.php (\w+) (\w+)", c):
                 rule = re.search(rf"'{name}' => \[(self::ON_OFF|\[[^\]]*\])", flags)
+                span = rule and re.fullmatch(r"\[(\d+), (\d+)\]", rule[1])
+                if span:
+                    bad = bad or (None if value.isdigit() and int(span[1]) <= int(value) <= int(span[2]) else f"{name} cannot be {value}"); continue
                 bad = bad or (f"there is no switch {name}" if not rule else None if (value in ("on", "off") if "ON_OFF" in rule[1] else f"'{value}'" in rule[1]) else f"{name} cannot be {value}")
             if bad: out.append(f"{page}: {c[:110]}: {bad}")
     return out
@@ -78,7 +81,15 @@ def controls():
     labels = dict((b, a) for a, b in re.findall(r'\["(\w+)", "([^"]+)"', site))
     for page in PAGES[:2]:
         for name in names(page, read(page)):
-            if name in labels and f"'{labels[name]}' =>" not in changes: out.append(f'{page}: "{name}" stands on the owner page, but it has no button there')
+            if name in labels and f"'{labels[name]}' =>" not in changes and page.endswith("2-practice-days.html"): out.append(f'{page}: "{name}" stands on the owner page, but it has no button there')
+    # Every switch of the server has its part in the runbook, with the value it starts with; and a switch that the owner page only shows has a
+    # heading with the name it has there, so that the page can send him to it.
+    book = read("server/RUNBOOK.md"); part = book[book.index("## The switches of the site"):]; part = part[:part.index("\n## ", 5)]
+    for name, start in re.findall(r"^        '(\w+)' => \[.*, '([^']*)'\],", read("server/src/Core/Flags.php"), re.M):
+        start = start or "(none)"
+        if f"`{name}`. Starts as: `{start}`" not in part and f"| `{name}` | `{start}` |" not in part: out.append(f"server/RUNBOOK.md: the switch {name}, which starts as {start}, is not (rightly) under \"The switches of the site\"")
+    for label, name in labels.items():
+        if f"\n### {label}\n`{name}`" not in part: out.append(f'server/RUNBOOK.md: no heading "{label}" for {name}, as the owner page calls it')
     return out
 
 def main():
