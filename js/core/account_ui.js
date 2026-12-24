@@ -217,13 +217,13 @@
   const ownButton = (run, off) => button("", "btn white acct-google", run, { html: G + "<span>Sign in with Google</span>", off });
   let drawn = 0, redrawT = null;
   /** Our own button first. Google's script, and with it any word to Google, comes only for somebody who chose Google by tapping it. */
-  function googleButton(box, tell) {
+  function googleButton(box, tell, use) {
     const client = Acc.boot && Acc.boot.google_client_id; clearTimeout(redrawT); drawn++;
     box.innerHTML = ""; box.classList.add("acct-gbox");
-    box.appendChild(ownButton(() => { if (client) drawGoogle(box, tell); else if (local) standIn(); else closedWindow(); }));
+    box.appendChild(ownButton(() => { if (client) drawGoogle(box, tell, false, use); else if (local) standIn(); else closedWindow(); }));
   }
-  /** Draw it in box. tell(text) shows what went wrong. A nonce is good for 5 minutes, so it is drawn afresh before that. */
-  function drawGoogle(box, tell, again) {
+  /** Draw it in box. tell(text) shows what went wrong. use(credential): something else than signing in, with the proof Google gives. A nonce is good for 5 minutes, so it is drawn afresh before that. */
+  function drawGoogle(box, tell, again, use) {
     const my = ++drawn, client = Acc.boot && Acc.boot.google_client_id; clearTimeout(redrawT);
     box.innerHTML = ""; box.classList.add("acct-gbox");
     const mine = () => my === drawn && box.isConnected, wait = ownButton(() => {}, true); box.appendChild(wait);
@@ -235,6 +235,7 @@
       const id = window.google.accounts.id;
       id.initialize({ client_id: client, nonce, auto_select: false, use_fedcm_for_button: true, callback(r) {
         got = true; clearTimeout(t); window.removeEventListener("focus", back);
+        if (use) { use(r.credential); return; }
         signIn(() => Acc.google(r.credential), (m) => {
           // The answer can come after "Show this to your teacher" has covered or replaced this button: say it where it can be seen.
           if (box.isConnected && (!open() || root.contains(box))) { drawGoogle(box, tell); tell(m); }
@@ -246,10 +247,10 @@
       const place = el("div", "acct-gsi"); box.appendChild(place);
       id.renderButton(place, { theme: "outline", size: "large", shape: "pill", text: "signin_with", width: 260,
         click_listener() { got = false; window.addEventListener("focus", back, { once: true }); clearTimeout(t); t = setTimeout(closed, 60000); } });
-      redrawT = setTimeout(() => { if (mine()) drawGoogle(box, tell, true); }, 270000);
+      redrawT = setTimeout(() => { if (mine()) drawGoogle(box, tell, true, use); }, 270000);
     }).catch((e) => {
       if (!mine()) return;
-      googleButton(box, tell); if (again) return;
+      googleButton(box, tell, use); if (again) return;
       if (e && e.code) tell(wordsFor(e)); else closedWindow();   // our server is away; or the school blocks Google's script
     });
   }
@@ -685,9 +686,34 @@
   const line = el("div", "acct-line"); line.id = "acctLine"; line.hidden = true; line.setAttribute("role", "status"); document.body.appendChild(line);
   const out = el("div", "mix-row acct-mix"), whoAmI = el("span", "acct-mixname"); out.hidden = true;
   add(out, whoAmI, button("Sign out", "btn white small", () => { $("audioMixer").hidden = true; byeCard(); })); $("audioMixer").appendChild(out);
-  /* D89: the place for "Add Google sign-in" (a child with pictures ties a Google account to the same player). Not built yet: its
-     server call is still to be designed. Put the button into this row, which belongs to the signed-in part of the sound menu. */
+  /* D89: a child with pictures ties a Google account to the same player, so that nobody becomes two students (finding B9). It stands here and not
+     on the title, where it would only be one more button for a child who cannot read. Asked once for each sign-in. */
   const addGoogle = el("div", "mix-row acct-mix"); addGoogle.id = "acctAddGoogle"; addGoogle.hidden = true; out.after(addGoogle);
+  let tied = null, tiedFor = "";
+  const REFUSED = { google_has_player: "This Google account has a Snow Day player already. Tell your teacher: they can make the two one.", google_taken: "This Google account belongs to somebody else. Nothing was changed.", google_not_for_players: "That is not a student’s Google account. Pick your own school account.",
+    link_waiting: "You have asked already. Your teacher still has to say yes.", has_google: "You can sign in with Google already.", family_class: "Google cannot be added in this class." };
+  function askTied() {
+    const id = Acc.state === "in" && !Acc.isAdult() && Acc.connected && Acc.boot && Acc.boot.google_client_id && Acc.klass ? Acc.user.id : "";
+    if (id === tiedFor) return;
+    tiedFor = id; tied = null; if (id) Acc.googleLink().then((r) => { if (tiedFor === id) { tied = r; drawTied(); } }, () => {});
+  }
+  function drawTied() {
+    addGoogle.innerHTML = "";
+    if (tied && tied.waiting) addGoogle.appendChild(el("span", "acct-mixname", "Google: your teacher still has to say yes"));
+    else if (tied && tied.can_ask) add(addGoogle, el("span", "acct-mixname", "Sign in with Google too?"), button("Add Google", "btn white small", () => { $("audioMixer").hidden = true; tieCard(); }));
+  }
+  function tieCard() {
+    show("tie", { title: "Add your Google account", back: close, cls: "acct-mid", build(body) {
+      add(body, el("p", "acct-big", "Then you can sign in with Google or with your card. It is the same player. Your teacher has to say yes first."));
+      const g = el("div"); body.appendChild(g); const tell = message(body);
+      const use = (credential) => busy(async () => {
+        try { tied = Object.assign({}, tied, { can_ask: false, waiting: await Acc.askGoogle(credential) }); drawTied(); }
+        catch (e) { googleButton(g, tell, use); tell(REFUSED[e.code] || (e.status === 0 ? wordsFor(e) : SIGN_IN_AGAIN)); return; }
+        show("tied", { title: "Your teacher will say yes soon", back: close, backText: "OK", cls: "acct-mid", build(b2) { b2.appendChild(el("p", "acct-big", "Use your card until then. Nothing else has changed.")); } });
+      });
+      googleButton(g, tell, use);
+    } });
+  }
   function tick() {
     const mode = SD.App ? SD.App.mode : "title", on = mode !== "title" && mode !== "create" && Acc.playing();
     /* On the playing screen only what is out of the ordinary; "Saved" and "Saving…" stand on the title and in the sound menu. */
@@ -695,6 +721,7 @@
     if (low && low.textContent !== state) { low.textContent = state; low.className = /^(Sign|Not)/.test(state) ? "acct-off" : "acct-saved"; }
     const words = !on ? "" : [Acc.isAdult() ? "Teacher test play" : "", /^(Sign|Not)/.test(state) ? state : ""].filter(Boolean).join(" · ");
     if (line.textContent !== words) { line.textContent = words; line.hidden = !words; }
+    askTied(); addGoogle.hidden = !Acc.user || mode === "game" || !addGoogle.firstChild;
     out.hidden = !Acc.user || mode === "game"; const mine = Acc.user ? Acc.user.name + (state ? " · " + state : "") : ""; if (whoAmI.textContent !== mine) whoAmI.textContent = mine;
     if (on && mode === "hub") {
       if (Acc.fitLater) Acc.fit();

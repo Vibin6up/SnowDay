@@ -8,7 +8,7 @@ $code = 'id label ends_with state grants class_limit max_uses uses bound bound_d
 $preset = 'id hint role approval created_at expires_at';
 $rule = 'id domain outcome local_pattern priority note created_at accounts accounts.owner accounts.teachers accounts.parents accounts.waiting accounts.denied accounts.students accounts.picture_students school school.id school.name';
 $waited = 'waiting_teachers waiting_teachers.[] ' . $in('waiting_teachers.[]', 'id display_name email asked_at') . ' more';
-$flags = 'flags flags.answers_upload flags.student_signup flags.parent_approval flags.earn_rate flags.teacher_gift_week flags.student_coin_gift flags.student_item_gifts_week allowed allowed.*';
+$flags = 'flags flags.answers_upload flags.student_signup flags.parent_approval flags.earn_rate flags.teacher_gift_week flags.student_coin_gift flags.student_item_gifts_week allowed allowed.* others others.*';
 $standing = 'role approval may_create_classes class_limit message note can_enter_code asked_at removed_after approved_at';
 
 $school = 'school ' . $in('school', 'id name endings teachers children');

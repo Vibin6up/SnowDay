@@ -297,6 +297,9 @@
   A.role = async (body) => enter(await send("POST", "/auth/role", body));
   A.cancelRole = async () => { try { await send("POST", "/auth/cancel", {}); } catch (e) { /* it ends by itself */ } csrf = ""; };
   /** Picture login: {taps, names: [{handle, display_name}]}. Kept by nobody but the screen that shows them. */
+  /* D89: a child with pictures ties a Google account to the same player. Asking changes nothing: a teacher of the class says yes on the class page. */
+  A.googleLink = () => call("GET", "/me/google-link");
+  A.askGoogle = (credential) => call("POST", "/me/google-link", { credential });
   A.rosterNames = (code) => before(() => send("POST", "/auth/roster/names", { code }));
   A.rosterSignIn = (code, handle, pictures) => before(async () => enter(await send("POST", "/auth/roster/sign-in", { code, handle, pictures })));
 

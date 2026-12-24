@@ -237,12 +237,12 @@ def apart():
     print("\n== the tour and the real page keep out of each other's way ==")
     who = person("apart"); Person(who)("POST", "/teacher/classes", {"name": "Real Room", "grade": 2}); T.no_tour()
     with Page(who=who, path="/teach/") as p:
-        p.sees("Real Room"); p.press("Hide names"); p.sees("Names hidden"); before = p.kept(); ok("true" in before, f"names are hidden on the real page: {before}")
+        p.sees("Real Room"); p.press("Hide names"); p.sees("Show names"); before = p.kept(); ok("true" in before, f"names are hidden on the real page: {before}")
         real = lambda: json.dumps([Person(who)("GET", "/teacher/classes"), table(f"SELECT COUNT(*) FROM audit_log a JOIN users u ON u.id = a.actor_id WHERE u.google_sub = '{who}' AND a.action NOT LIKE '%sign%';")]); had = real()
         p.press("Tour"); p.press("Start the tour"); p.taken = set(SHOTS["teacher"]); walk_all(p, "teacher", CHROMEBOOK, True)
         ok(p.kept() == before, "after the whole tour nothing the browser keeps is different"); p.press("Chapters"); p.sees("Take one chapter"); p.ev("location.hash='#/c/sample'"); ok(p.sees("Acorn B."), "the made-up names are shown, whatever the real page hides")
-        p.press("Hide names"); p.sees("Student 1"); p.press("Names hidden"); p.sees("Acorn B."); ok(p.kept() == before, "hiding and showing them in the tour is not kept")
-        p.press("Leave the tour"); p.sees("Real Room"); ok(p.sees("Names hidden") and p.kept() == before, "the real page still hides its names"); ok(real() == had, "and the real classes and their log are the same")
+        p.press("Hide names"); p.sees("Student 1"); p.press("Show names"); p.sees("Acorn B."); ok(p.kept() == before, "hiding and showing them in the tour is not kept")
+        p.press("Leave the tour"); p.sees("Real Room"); ok(p.sees("Show names") and p.kept() == before, "the real page still hides its names"); ok(real() == had, "and the real classes and their log are the same")
 
 def first():
     print("\n== it opens by itself once, and is remembered with the account ==")

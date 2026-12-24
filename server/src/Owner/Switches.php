@@ -19,10 +19,18 @@ final class Switches
         'student_item_gifts_week' => [0, 5, 1],
     ];
 
+    /** Shown with their value and the command to type (owner-site.js), never changed from a screen. */
+    private const TO_SEE = ['accounts_mode', 'guest_play', 'allow_classless_students', 'picture_login', 'wallet_authority', 'ledger_enforce', 'neighborhoods', 'mp_snowball', 'maintenance'];
+
     public static function get(Call $call): Response
     {
         $allowed = array_map(fn (array $rule): array => is_string($rule[0]) ? $rule : ['min' => $rule[0], 'max' => $rule[1], 'step' => $rule[2]], self::LIST);
-        return Response::json(['flags' => self::now($call), 'allowed' => $allowed]);
+        $others = [];
+        foreach (self::TO_SEE as $name) {
+            $v = $call->app->flags->get($name);
+            $others[$name] = is_bool($v) ? ($v ? 'on' : 'off') : $v;
+        }
+        return Response::json(['flags' => self::now($call), 'allowed' => $allowed, 'others' => $others]);
     }
 
     /** @return array<string,string|int|float> */

@@ -1,8 +1,8 @@
 /* The three-step start: name and grade, show the code, students appear. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
 import { openRoom, freshRoom } from "./room.js";
-import { S, set, api, go, loadClasses, sayError, toast, usePoll, useS } from "./state.js";
-import { nameOf, putClass } from "./class-api.js";
+import { S, set, api, go, loadClasses, oops, sayError, toast, usePoll, useS } from "./state.js";
+import { addWithCards, mayCards, nameOf, putClass } from "./class-api.js";
 import { Button, Icon, Trouble, html, plural } from "./ui.js";
 import { copyText, Field, joinLink, Pick } from "./windows.js";
 
@@ -15,7 +15,7 @@ export const nameTaken = (name, but) => ((S.classes && S.classes.classes) || [])
 export const TAKEN = "You already have a class with this name. Pick another one, such as “Period 2”.";
 
 const isParent = () => S.me.user.role === "parent";       // a family class goes on with the parent's agreement, not with a code on the board
-const Steps = ({ at }) => !isParent() && html`<ol class="steps" aria-label="Steps">${["Name and grade", "Show the code", "Students join"].map((t, i) => html`<li key=${t} class=${i + 1 < at ? "done" : i + 1 === at ? "now" : ""} aria-current=${i + 1 === at ? "step" : null}>
+const Steps = ({ at }) => !isParent() && html`<ol class="steps" aria-label="Steps">${(mayCards() ? ["Name and grade", "Add students", "Print the cards"] : ["Name and grade", "Show the code", "Students join"]).map((t, i) => html`<li key=${t} class=${i + 1 < at ? "done" : i + 1 === at ? "now" : ""} aria-current=${i + 1 === at ? "step" : null}>
   <b>${i + 1 < at ? html`<${Icon} n="check" s="16" />` : i + 1}</b><span>${t}</span></li>`)}</ol>`;
 
 export function NewClass() {
@@ -51,13 +51,18 @@ export function NewClass() {
 
 /** Steps 2 and 3. The class exists by now, so this screen can be opened again at any time. */
 export function CodeReady({ cid }) {
-  const s = useS(), title = useRef();
+  const s = useS(), title = useRef(), [byCode, setByCode] = useState(false);
   useEffect(() => { openRoom(cid); if (title.current) title.current.focus(); }, []);
   usePoll(freshRoom, 4000);
   const c = s.classes.classes.find((x) => x.id === cid), room = s.room && s.room.cid === cid ? s.room : null;
   const inside = room ? room.students.filter((x) => x.status === "active") : [], n = inside.length;
   if (!c || !c.code) return html`<${Trouble} error=${{ status: 404, code: "not_found", message: "This class is not in your list, or it is archived." }}><a class="btn main" href="#/">My classes</a></${Trouble}>`;
-  return html`<div class="narrow"><${Steps} at=${n ? 3 : 2} /><section class="card roomy center-text"><h1 ref=${title} tabindex="-1">${c.name} is ready</h1><p class="lead">Students go to <b>${location.host}</b>, sign in, and type this code:</p>
+  // With picture cards there is one next step for every class: the list of names. The code alone is for children who have Google and can read.
+  if (mayCards() && !n && !byCode) return html`<div class="narrow"><${Steps} at=${2} /><section class="card roomy center-text"><h1 ref=${title} tabindex="-1">${c.name} is ready</h1>
+      <p class="lead">Next: add your students. Each one gets a <b>picture card</b> to sign in with, also a child who cannot read yet.</p>
+      <div class="row center"><${Button} kind="main" icon="plus" cls="tall" data-tour="add-and-print" onClick=${async () => { try { await addWithCards(c); } catch (e) { oops(e); } }}>Add students and print picture cards</${Button}></div>
+      <p class="small">Do all your students have a school Google account? <button type="button" class="link" onClick=${() => setByCode(true)}>Use the class code instead</button></p></section></div>`;
+  return html`<div class="narrow"><${Steps} at=${mayCards() ? 2 : n ? 3 : 2} /><section class="card roomy center-text"><h1 ref=${title} tabindex="-1">${c.name} is ready</h1><p class="lead">Students go to <b>${location.host}</b>, sign in, and type this code:</p>
       <p class="code huge">${c.code}</p>
       <div class="row center"><${Button} kind="main" icon="big" cls="tall" onClick=${() => set({ big: cid })}>Show big</${Button}><${Button} icon="copy" cls="tall" onClick=${() => copyText(joinLink(c.code), "The join link is copied.", toast)}>Copy the join link</${Button}></div></section>
     <section class="card roomy"><h2 role="status">${n ? `${plural(n, "student is", "students are")} in` : "Waiting for the first student"}</h2>

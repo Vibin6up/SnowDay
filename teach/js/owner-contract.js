@@ -11,9 +11,9 @@ export const NAMES = {
   // GET /owner/auto-joined
   joined: { path: "/owner/auto-joined", list: "accounts", next: "next", after: "after", id: "id", name: "display_name", email: "email", at: "joined_at", status: "status", role: "role", ending: "ending" },
   // GET and PUT /owner/flags; allowed.<name> is a list of words or { min, max, step }
-  flags: { list: "flags", allowed: "allowed", min: "min", max: "max", step: "step" },
+  flags: { list: "flags", allowed: "allowed", others: "others", min: "min", max: "max", step: "step" },
   // /owner/domain-rules
-  ending: { rule: "rule", id: "id", ending: "domain", who: "outcome", part: "local_pattern", note: "note", confirm: "confirm", wins: "wins", students: "accounts.students", pictures: "accounts.picture_students", teachers: "accounts.teachers", waiting: "accounts.waiting" },
+  ending: { rule: "rule", id: "id", ending: "domain", who: "outcome", part: "local_pattern", note: "note", confirm: "confirm", wins: "wins", school: "school", schoolId: "school.id", schoolName: "school.name", students: "accounts.students", pictures: "accounts.picture_students", teachers: "accounts.teachers", waiting: "accounts.waiting" },
   who: { student: "student", staff_approved: "teacher", staff: "asked", blocked: "blocked" },     // the server's word: ours
   // 409: the questions that may be answered with a yes, and the two that never may
   ask: { reasons: "reasons", inUse: "ending_in_use", letIn: "confirm_staff_ending", overlap: "rules_overlap", rules: "rules", says: "says_student",
@@ -43,17 +43,17 @@ export async function joinedAlone(after) {
 /** name -> { value, can, min, max, step }. on/off is true/false here. `can`: this server lets the page change it. */
 export async function flags() { return readFlags(await desk.flags()); }
 function readFlags(r) {
-  const allowed = at(r, N.flags.allowed) || {};
-  return Object.fromEntries(Object.entries(at(r, N.flags.list) || {}).map(([k, v]) => { const a = allowed[k]; return [k, { value: v === "on" ? true : v === "off" ? false : v, words: typeof v === "string", can: !!a || k === "student_signup",
-    ...(a && !Array.isArray(a) ? { min: a[N.flags.min], max: a[N.flags.max], step: a[N.flags.step] || 1 } : {}) }]; }));
+  const allowed = at(r, N.flags.allowed) || {}, others = Object.fromEntries(Object.entries(at(r, N.flags.others) || {}).map(([k, v]) => [k, { value: v === "on" ? true : v === "off" ? false : v, can: false }]));
+  return Object.assign(others, Object.fromEntries(Object.entries(at(r, N.flags.list) || {}).map(([k, v]) => { const a = allowed[k]; return [k, { value: v === "on" ? true : v === "off" ? false : v, words: typeof v === "string", can: !!a || k === "student_signup",
+    ...(a && !Array.isArray(a) ? { min: a[N.flags.min], max: a[N.flags.max], step: a[N.flags.step] || 1 } : {}) }]; })));
 }
 export const setFlag = async (name, flag, value) => readFlags(await desk.setFlags({ [name]: typeof value === "boolean" && flag.words ? (value ? "on" : "off") : value }));
 
 // ---------- school email endings ----------
 const show = (r) => { const n = N.ending, part = r[n.part], who = N.who[r[n.who]] || "other";
-  return { id: r[n.id], ending: r[n.ending], who, numbers: part === NUMBERS, some: !!part, part, note: r[n.note] || "", wins: r[n.wins], here: who === "teacher" ? at(r, n.teachers) : (at(r, n.students) || 0) + (at(r, n.pictures) || 0), waiting: at(r, n.waiting) || 0 }; };
+  return { id: r[n.id], ending: r[n.ending], who, numbers: part === NUMBERS, some: !!part, part, note: r[n.note] || "", wins: r[n.wins], here: who === "teacher" ? at(r, n.teachers) : (at(r, n.students) || 0) + (at(r, n.pictures) || 0), waiting: at(r, n.waiting) || 0, school: at(r, n.schoolId) || "", schoolName: at(r, n.schoolName) || "" }; };
 export const endings = async () => (await desk.rules()).map(show);
-const body = (x) => ({ [N.ending.ending]: x.ending, [N.ending.who]: Object.keys(N.who).find((k) => N.who[k] === x.who), ...(x.numbers || x.part ? { [N.ending.part]: x.numbers ? NUMBERS : x.part } : {}) });
+const body = (x) => ({ [N.ending.ending]: x.ending, [N.ending.who]: Object.keys(N.who).find((k) => N.who[k] === x.who), ...(x.school ? { [N.ending.school]: x.school } : {}), ...(x.numbers || x.part ? { [N.ending.part]: x.numbers ? NUMBERS : x.part } : {}) });
 const waited = (r) => ({ more: !!r[N.waited.more], people: (r[N.waited.list] || []).map((x) => ({ id: x[N.waited.id], display_name: x[N.waited.name], email: x[N.waited.email], at: x[N.waited.at], role: "teacher" })) });
 
 /** The server's refusals as the page needs them: e.ask (a question with everything it asks), e.never, or e.field. It never speaks of rules or domains. */

@@ -1,6 +1,6 @@
 /* One class and its students: the calls, how a changed class is kept, and how a student is named on screen. No first page needs them: the files that do import this one,
    which adds the calls to `api`. The three "class" calls every page may need (classes, archive, more) stand in backend.js. */
-import { S, api, set } from "./state.js";
+import { S, api, go, set } from "./state.js";
 
 Object.assign(api, api.more((call) => {
   const at = (cid, sid) => `/teacher/classes/${encodeURIComponent(cid)}` + (sid ? `/students/${encodeURIComponent(sid)}` : "");
@@ -25,6 +25,16 @@ Object.assign(api, api.more((call) => {
     clearChild: (cid, sid) => call("DELETE", at(cid, sid) + "/settings", {})
   };
 }));
+
+/** "Add students and print picture cards", from a page that is not the class page: the class gets picture cards, and its page opens the list to paste
+    (pictures-class.js takes the number up). */
+export const next = { add: "" };
+export const mayCards = () => !!(S.boot && S.boot.picture_login) && S.me.user.role !== "parent";
+export async function addWithCards(c) {
+  if (!c.login_mode || c.login_mode === "google") putClass(await api.changeClass(c.id, { login_mode: "roster" }));
+  next.add = c.id;
+  if (location.hash === `#/c/${c.id}`) set({}); else go(`/c/${c.id}`);
+}
 
 /** The name to show, or "Student 4" while names are hidden. The number stays the same while the page is open. */
 export function nameOf(s) {

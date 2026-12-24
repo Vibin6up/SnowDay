@@ -1,8 +1,8 @@
 /* Pieces the screens behind the first one share. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
-import { S } from "./state.js";
-import { Loading, Trouble, html } from "./ui.js";
-import { Confirm, useId } from "./windows.js";
+import { S, toast } from "./state.js";
+import { Button, Loading, Trouble, html } from "./ui.js";
+import { Confirm, copyText, useId } from "./windows.js";
 import "./owner-api.js";
 import { act, desk, said } from "./owner-office.js";
 
@@ -34,6 +34,20 @@ export function Choose({ label, hint, options, value, onPick, cls = "", disabled
 
 /** Whom a question is about. Two people may share a name, so the address and the role always stand beside it. */
 export const Who = ({ a }) => html`<p class="whom any"><b>${a.display_name}</b><span>${a.role === "student" ? (a.class ? `in ${a.class.name}` : "no class") : a.email || "address not known yet"}</span><span class="pill">${ROLE[a.role]}</span></p>`;
+
+/** A command for the server's own window, to copy and not to type. */
+export const Command = ({ text }) => html`<div class="command"><code>${text}</code><${Button} icon="copy" aria-label=${`Copy: ${text}`} onClick=${() => copyText(text, "Copied. Paste it into the server's command window and press Enter.", toast)}>Copy</${Button}></div>`;
+export const flagCommand = (name, value) => `php ~/snowday-app/bin/flags.php ${name} ${value}`;
+
+/** A teacher without a school's address, from the waiting list: one more look, and the school they belong to. */
+export function ApproveTeacher({ p, onClose, onDone }) {
+  const of = useLoad(() => desk.schools()), [school, setSchool] = useState(""), all = of.data || [];
+  return html`<${Confirm} title="Approve as a teacher?" yes="Yes, approve as a teacher" onClose=${onClose} onYes=${async () => {
+      await act(`Approve ${p.display_name} as a teacher`, () => desk.change(p.id, { role: "teacher", approval: "approved", ...(school ? { school } : {}) })); onDone();
+      said(`${p.display_name} is approved as a teacher.${p.role === "teacher" ? "" : " They sign in once more to see it."}`); }}><${Who} a=${p} />
+    <p><b>A teacher can make classes, add children, and see their names, answers and reports.</b> This person has no school address, so be sure who it is.</p>
+    ${all.length > 0 && html`<${Choose} label="In the pilot" hint="Without a school they cannot add children. You can set it later on their row under People." options=${[["", "No school yet"], ...all.map((x) => [x.id, x.name])]} value=${school} onPick=${setSchool} />`}</${Confirm}>`;
+}
 
 /** "It's a student", from the waiting list. */
 export const MakeStudent = ({ p, onClose, onDone }) => html`<${Confirm} title="Make this person a student?" yes="Make a student" danger onClose=${onClose} onYes=${async () => {
