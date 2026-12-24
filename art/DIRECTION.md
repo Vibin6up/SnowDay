@@ -40,7 +40,7 @@ are sculpted, appealing, clearly stylised characters with real faces, not balloo
 6. **Skin: 8 tones, hair: 10 colours (three are play colours), eyes: 6.** `palette.py` checks that every skin tone
    keeps contrast against its own shade, lips and brows in every preset (`python3 art/palette.py`, exit 0).
 
-## 3. Surfaces: one shader, eleven recipes
+## 3. Surfaces: one shader, twelve recipes
 
 A model never brings a material. Each triangle names a **family**, and the one shared shader turns that into light
 behaviour (numbers in `palette.FAMILIES`; Blender review renders read the same table, so the two pictures agree).
@@ -58,6 +58,7 @@ behaviour (numbers in `palette.FAMILIES`; Blender review renders read the same t
 | hair | broad sheen | 0.65 | hair, brows, fur |
 | gloss | tight bright highlight | 0.08 | wet noses, glazed things |
 | eye | keeps half its own colour whatever the light; no highlight but the painted one | 0.30 | eyes: whites stay white in shade and at night |
+| shell | like clay with a soft sheen and a third of the grain | 0.70 | padded cloth with a smooth face: puffer coats, snow trousers, boots |
 
 Rules for making things look hand-made (helpers in `art/clay.py`):
 
@@ -445,10 +446,11 @@ of the scripted paint (blush); a sculptor paints those as colour.
   and the `skin_keep` rule; decide on one shared detail texture; measure on a real Chromebook.
 - **A-14, A-15, A-16 (the new kid)**: built; section 15.
 - **A-17 (the kid in the game)**: section 15, "What A-17 must know".
-- **A-18 (movement)**: clips on the 25 bones; the review poses in `art/viewer/poses.json` are key poses to start
-  from, not animation. Spring bones `scarf` (the scarf end follows it today), `tail` and `pack` are free.
+- **A-18 (movement in the game)**: the clips exist (sections 17 to 19); what is left is the game's own state
+  machine on top of them, and the emotes that have no clip yet (section 18).
 - **A-20 to A-23 (hats, devices, clothes)**: glasses and an ear device first (they prove the glasses box and the
-  device zone); a rule for a `cap` hat worn with a `band` item; a second coat to prove a swap.
+  device zone); every new ear item ships its `.cap` file (the hat-and-headphones rule, section 16); a second coat
+  to prove a swap.
 
 ## 15. The new kid (A-14, A-15, A-16): what was built, the review loops, the verdict
 
@@ -457,7 +459,8 @@ of the scripted paint (blush); a sculptor paints those as colour.
 short, `hair_sweep` straight, `hair_waves` wavy bob, `hair_curls` curly, `hair_puffs` two coily puffs,
 `hair_braids` two braids), headphones (`ear_phones`) and the wool hat from the first slice. One set of files makes
 all three bands. The viewer assembles a child (`SDKit.kid(look)` in `art/viewer/clay.js`) into 2 draw calls (1 at
-the far level) on a 25-bone skeleton, poses it, sets its face and gaze. Nothing is in the game yet.
+the far level) on a 27-bone skeleton, poses it, sets its face and gaze, and plays clips. Nothing is in the game yet.
+Round two (the weak points below, one by one) is section 16; movement is sections 17 to 19.
 
 Pictures (photographs of the viewer page, the renderer the game uses): `art/refs/kid_bands.jpg`, `kid_sizes.jpg`,
 `kid_faces.jpg`, `kid_poses.jpg`, `kid_hair.jpg`, `kid_hair_fit.jpg`, `kid_row_town.jpg`; made again by
@@ -523,7 +526,7 @@ cuts through the band, the cups or the hat in the pictures (front, three-quarter
 - *Do the bands read?* Yes without any label: K-1 is short, round and big-headed, 4-5 is long-legged. Grades 2-3
   and 4-5 are closer to each other than K-1 is to either.
 
-**Still weak, plainly**
+**Still weak, plainly** (as of the first round; section 16 says what round two did to each)
 
 1. The coat: soft quilting, a mottled look in strong colours, no pockets, no hood. Today's vest is crisper.
 2. Script-quality forms: the cheek-to-jaw curve, the lower lid in a smile and the mouth corners are clean but
@@ -544,7 +547,10 @@ cuts through the band, the cups or the hat in the pictures (front, three-quarter
   into one skinned mesh and head pieces into another, `covers` drops hidden body triangles, `v_` shapes baked,
   `x_` and `h_` shapes live. The built game does not include `assets/kit/` yet (`tools/make_web.py` `SKIP_PATHS`,
   `tools/ci/dist_size.py`): the package that loads the kit removes both lines.
-- Kit files have **no glTF skin**: build the 25 bones from `contract.kid_bones` and `contract.bands.<band>.bones`.
+- Kit files have **no glTF skin**: build the 27 bones from `contract.kid_bones` and `contract.bands.<band>.bones`.
+- Movement: section 18 (play a clip, blend two, which clip for which of today's states) and section 19 (cost).
+- A hat with headphones: take `<ear item>.cap` when the hat's fit is `cap` (`SDKit.kid()` does it).
+- Bare hands: leave the `hands` slot empty (indoors, the closet). `h_pointL/R` exist on bare hands only.
 - Detail level by head size on screen: near from 120 px, mid from 50 to 120, far under 50. A far child is one
   mesh and one draw call, has no expression shapes and no eye bones worth turning.
 - Crowds on weak machines: far level and the low quality path. 30 children: 30 draw calls, about 26,000
@@ -557,3 +563,138 @@ cuts through the band, the cups or the hat in the pictures (front, three-quarter
 - Recolouring is 16 palette colours per child (one uniform array); skin tone, hair, eyes and every outfit piece.
 - Light presets carry `skin_keep`; the game's material must apply it or faces go mauve at night.
 - Budget check for a dressed child: `contract.kid_dressed_tris`, `kid_extra_slots` (section 10).
+
+## 16. Round two on the kid's weak points (A-15)
+
+Each point had at least two loops of: build, photograph the viewer at large, closet (head 170 px) and town size
+(head 36 px), read the picture critically, change. Before-and-after pictures for the owner:
+`shots/review/new-kid-2-for-owner/` (01 to 04).
+
+| weak point | what changed | verdict |
+|---|---|---|
+| Coat soft and mottled | A new surface family, `shell` (section 3): a third of the clay grain, a soft sheen. Quilt seams are pressed grooves with a puff standing beside each; the zip is a flat placket with a tooth line and a pull; a ribbed hem and cuffs, a stand-up collar and two slanted pocket welts are modelled shapes. Trousers: a rounded seat, a knee panel, a hem seam, a fly and pocket lines. Boots: a thick sole that stands proud, a welt, a toe-cap seam, a turned-down fleece cuff, a strap with a buckle. Mittens: a ribbed cuff and its seam. Scarf: a flat knitted strip with a knot, two stripes and a fringe. | **better**: crisp at large and closet size; at 36 px only the colour blocks and the hem read, as before |
+| Grade 4-5 is a stretched 2-3 | Each band has its own thickness table as well as its own lengths: K-1 has a rounder middle, shorter arms, smaller hands and feet (0.90, 0.92); 4-5 has wider shoulders (0.407 against 0.356), a longer narrower waist, bigger hands and feet (1.12, 1.14). | **better, modestly**: K-1 reads little; 4-5 reads older mostly through its legs. Still the same child at three sizes more than three ages |
+| Face forms are script-quality | Cheekbone and cheek are two forms with a plane between them; mouth corners have small pads and the line tapers into them; the nose has a bridge, a tip, wings and a cut under it; the jaw turns under the ear along a line. The designed face is kept. | **better**: clearer from three-quarter and the side. Still a plain face; a sculptor's pass (section 13) would still show |
+| Headphone band over the hat | One rule (contract 9): band under the hat, cups outside. Ear items ship `<id>` and `<id>.cap`; two fit numbers keep hats, hair and cups apart; the checker refuses a hat, hair variant or ear item that breaks it. Shown on all six hair styles, front, three-quarter, side and behind. | **fixed** |
+| No bare hands | `kid_body` has a palm, a thumb and four simple fingers per hand, with grip and point shapes; mittens cover them. | **fixed**, simple: the bare hand looks small beside the coat's wide cuff |
+| Hair is rigid | Two sway bones, `hairL` and `hairR` (27 bones; the limit is 28). Puffs, braids and the side locks of the wavy bob are weighted to them; the braids' ends also to `tail`. They are driven by keys baked into every clip (section 17), not by a simulation in the game. | **better**: puffs and braids lag and settle in run, jump and cheer. Small at 36 px; crop, sweep and curls stay rigid |
+
+What two more bones cost: 2 of 27 rotations per clip key (about 7 % of clip bytes), nothing per frame worth
+measuring (section 19: a kid's whole pose is 0.03 ms).
+
+## 17. Movement: the clips (A-16)
+
+**How a clip is made.** `art/clips/defs.py` describes a pose as a function of time in words a person can read:
+where the hips are, how the spine, chest, neck and head lean and turn, where each ankle is (with heel and ball
+roll), which way a knee points, and for each arm either swing angles or a place for the hand to reach.
+`art/clips/rig.py` solves that for a band's own bone lengths (two-bone reach for arms and legs), `make.py` samples
+it on the key grid, simulates the five sway bones at 60 steps a second, and writes the packs. A clip is solved once
+for grades 2-3 and again for K-1 and 4-5; bones that come out different get their own keys for that band. That is
+why a K-1 foot stays planted in the same walk. No motion data is downloaded; nothing is hand-keyed in Blender.
+
+**The craft rules the clips follow.** Anticipation (a sink before the jump, the first step, the cheer; the arm goes
+back before the throw). Order through the body (hips, then chest a moment later, then head; shoulder, elbow, wrist:
+the wrist snaps through last in the throw; eyes move before the head in `look`). Offset timing (left and right
+never do the same thing at the same moment; hair, scarf and pack follow late and settle). Arcs (hands travel on
+curves, round the body and never through it). Weight (the hips are lowest with the weight on one foot and highest
+between steps; landings sink and recover). Clear silhouettes (hands away from the body at the moment that matters).
+
+**The set: 36 clips, 175,228 bytes (101,757 gzip)**; the largest is 10,015 bytes. `L` = a loop.
+
+| pack | clips (seconds) |
+|---|---|
+| `clips_core` 59,100 bytes (32,681 gzip) | `idle` 3.2 L (a breath, a blink) · `look` 3.2 · `walk` 1.0 L · `run` 0.6 L · `start` 0.4 · `stop` 0.47 · `turn_l` 0.6 (a quarter turn) · `jump` 1.07 · `shiver` 0.8 L · `sad` 3.2 L · `think` 3.2 L |
+| `clips_emote` 35,692 bytes (16,839 gzip) | `wave` 1.4 · `cheer` 1.27 · `point` 1.2 · `pickup` 1.33 · `knock` 1.2 · arms only: `carry` 1.0 L, `hold_tray` 1.6 L · right arm only: `hold_mug` 1.6 L · face only: `face_right` 1.2, `face_wrong` 1.4 (a small oh, a look down, a try-again smile; never a frown), `face_surprised` 1.0 |
+| `clips_game` 80,436 bytes (52,237 gzip) | `throw` 0.93 (release at 0.47) · `pack_snow` 1.6 · `sled_sit`, `sled_lean_l`, `sled_brace` 0.8 L · `skate_glide` 1.6 L · `skate_push` 1.2 L · `skate_turn_l` 0.8 L · `skate_wobble` 1.33 · `skate_fall` 1.07 (a soft sit and a laugh) · `skate_getup` 1.6 · `fish_wait` 3.2 L · `fish_cast` 1.33 · `fish_reel` 0.53 L |
+
+Right-hand and left-hand twins (`turn_r`, `sled_lean_r`, `skate_turn_r`, a left-handed wave or throw) are the same
+clip mirrored (contract 11).
+
+**Measured** (`tools/art_check/clip_check.py`, part of `tools/art.sh build clips` and `check`): all 36 clips on all
+three bands are inside the limits. Walk: a planted foot wanders 9 to 13 mm, 2.7 to 3.5 % of a step. Run: about 0.5 %.
+Start and stop: at most 3.5 %. The deepest a hand goes into the body anywhere is 27 mm (limit 30; the K-1 hand
+by the hip in `sad`). Skating feet
+are meant to slide and are not measured for it.
+
+**Looked at.** Every clip was read as a strip of eight moments (`?set=strip&clip=…`), two rounds. Found and
+changed: the walk was a shuffle (longer step, more bounce, arms that swing); the throw was underarm (now overarm:
+the elbow comes up with the hand laid back, the elbow leads, the hand ends low across the body); sitting knees
+splayed sideways (a knee direction for sitting); sled hands were up at the knees (now on the sled's sides, placed
+from each band's own hips and reach); the stop shuffled the trailing foot; the get-up passed a hand through the
+thigh. Pictures: `art/refs/kid_clips.jpg`; the owner's set 05 to 07 and a looping film
+(`tools/art.sh film OUT.gif`).
+
+**Still weak, plainly.** The clips are designed, not performed: timing is clean but even, and nothing has the
+small accidents of a real child. `turn_l` is two neat steps. The run's arms are a little stiff. `fish_cast` and
+`knock` read better from the side than from the front. Sway on the scarf is small. No clip was seen in the game.
+
+## 18. Playing clips: what A-17 and A-18 must know
+
+The reference is `SDKit.loadClips` and `SDKit.animate` in `art/viewer/clay.js` (about 110 lines; copy it).
+
+- **Play one.** `var a = SDKit.animate(kid); a.play("walk"); a.update(dt)` once a frame. A new `play` cross-fades
+  from what was playing (0.15 s, or `{ fade: s }`). `{ rate }` changes the speed, `{ mirror: true }` plays the twin.
+  `a.done` is true when a clip that is not a loop has ended; its entry names the clip to go to (`next`).
+- **Blend two.** `a.mix("sled_lean_l", w)` blends a second whole-body clip into the first by weight (lean by how
+  hard the sled turns; `skate_turn_l` into `skate_glide`; `sled_brace` into `sled_sit`). For a turn to the right,
+  `{ mirror: true }`.
+- **Lay one over.** `a.layer("carry", 1)` (also `hold_tray`, `hold_mug`, and the three `face_` clips): it drives
+  only its own bones or the face, the body clip keeps the rest. A face clip takes the whole face while it plays;
+  remove it (`a.layer(name, 0)`) and set the resting expression again.
+- **Moving the child.** A clip never moves the root. Gaits: move at `clip.speed × kid.legScale × rate`; play the
+  walk faster or slower to match the game's speed (0.7 to 1.4 looks right), switch to `run` above that. `start`
+  and `stop`: `a.travel` is how far the child has gone since the clip began. `turn_l`: `a.turned` degrees.
+- **Events.** `clip.events` are seconds: let go of the snowball at `throw.release`, of the line at
+  `fish_cast.release`; `pickup.grab`; `jump.leave` and `jump.land`; `knock.knock` (three); `cheer.top`.
+- **Sockets.** A held thing goes on `handR` (snowball, rod, mug) or between `handL` and `handR` (box, tray). Put
+  the body's `seat` socket on the sled's `seat`.
+- **Bands** need nothing from the game: the player picks a band's own keys and scales the hips by `legScale`.
+
+Which clip for which of today's states (`js/core/kid.js`):
+
+| today | clip |
+|---|---|
+| standing (`idle`) | `idle`; now and then `look` |
+| `walkTo` | `start` → `walk` (or `run`) → `stop`; `turn_l` or its twin for a turn on the spot over about 60° |
+| `faceTo` | turn the child; under 60° no clip is needed |
+| act `cheer`, pose `armsUp` | `cheer`; to hold arms up, stop at `events.top` |
+| act `hop` | `jump` |
+| act `wave` | `wave` |
+| act `throw` | `throw` (today's is 0.55 s: play at rate 1.7, or start at 0.2 s) |
+| act `sad` | `sad` for 1.6 s |
+| act `oops` | `face_wrong` over `idle` |
+| right answer | `face_right` over whatever plays; `cheer` for a big one |
+| `shivering` | `shiver` |
+| `ridePose` (sled) | `sled_sit` with `sled_lean_l` and `sled_brace` mixed in |
+| skating, fishing, packing a snowball, carrying, knocking | the `clips_game` and `clips_emote` clips of those names |
+| acts `spin, clap, dance, thumbsup, snowangel, backflip, juggle, waddle, robot, frostcomet` | **no clip yet**: shop emotes, each a function in `art/clips/defs.py` when wanted |
+| `poseHook` | stays the game's: write bone rotations after `a.update` |
+
+## 19. What movement costs, and the rule for far children
+
+Measured in the viewer on software drawing (SwiftShader: the stand-in for a weak Chromebook), 1366 × 600, town size
+(head 36 px), far level, low quality; 60 frames each; `python3 tools/art_check/viewer_numbers.py --only anim,class
+--frames 60 [--throttle 4]`. Median frame time in ms. The machine is shared: a run differs from the next by up to
+a fifth, so the two runs with the CPU slowed are both given.
+
+| | 1 child | 10 | 30 |
+|---|---|---|---|
+| standing still | 12.6 | 14.8 | 21.5 |
+| playing clips | 11.9 | 16.4 | 21.1 |
+| CPU slowed 4×: still | 14.0 | 20.0 | 30.2 (24.6 to 25.5 in an earlier run) |
+| CPU slowed 4×: playing clips | 15.0 | 19.0 | 36.1 (29.8 earlier) |
+| CPU slowed 4×: far children posed on every 2nd frame | | | 32.0 (27.8 to 29.0) |
+| CPU slowed 4×: far children posed on every 3rd frame | | | 29.3 (26.6 to 27.3) |
+
+- **Per child per frame.** The clip player itself: 0.03 ms (0.15 ms with the CPU slowed 4×). Added to that,
+  three.js rebuilds and sends the bone matrices of every skinned child each frame whether it moved or not, so the
+  whole difference between a still and a moving crowd of 30 is 4 to 6 ms with the CPU slowed.
+- **Do 30 moving children hold 30 pictures a second (33.3 ms) on the stand-in?** Not safely: 29.8 to 36.1 ms.
+- **The rule, and the cheapest thing that works:** a far child (head under 50 px) is posed on every third frame,
+  each child on a different frame (`a.every = 3`; `SDKit.animate` also stops three.js from rebuilding the bone
+  matrices of a child whose pose did not change). Clip time still runs every frame, so nothing drifts. 30 children:
+  26.6 to 29.3 ms. At 36 px a pose held for three frames is not visible as a stutter in a walk; near and mid
+  children are posed every frame. Baked vertex animation and frozen poses were not needed and were not built.
+- **Bytes.** Kit 1,506,620 (746,556 gzip) + clips 175,228 (101,757 gzip). A game that shows only the town needs
+  `clips_core` and `clips_emote`: 94,792 bytes (49,520 gzip).
+- These are desktop-processor numbers with software drawing, not a Chromebook's (section 11 says the same).

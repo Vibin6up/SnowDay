@@ -1,4 +1,4 @@
-# The Snow Day model contract (version 1.1.0)
+# The Snow Day model contract (version 1.2.0)
 
 This is the fixed interface between the art and the game. A model that keeps it can be re-made, re-sculpted or
 replaced with a hand-made one, and no game code changes (decision D58). A model that breaks it does not ship:
@@ -119,9 +119,12 @@ and 90,000; a mini-game 70 and 120,000. Reasons for each number: `art/DIRECTION.
 
 Fixed names and fixed order (the order is the joint index in every clip and every skinned file):
 
-- **Child, 25 bones:** `root, hips, spine, chest, neck, head, eyeL, eyeR, shoulderL, armL, foreL, handL, shoulderR,
-  armR, foreR, handR, thighL, shinL, footL, thighR, shinR, footR, tail, scarf, pack`. The last three are spring
-  bones (hair tail, scarf end, pack sway). `eyeL` and `eyeR` turn the eyeballs (the eyes are geometry).
+- **Child, 27 bones:** `root, hips, spine, chest, neck, head, eyeL, eyeR, shoulderL, armL, foreL, handL, shoulderR,
+  armR, foreR, handR, thighL, shinL, footL, thighR, shinR, footR, tail, scarf, pack, hairL, hairR`. The last five are
+  **sway bones** (hair at the back, scarf end, pack, a puff / braid / lock on each side; `hairL` and `hairR` came
+  with 1.2.0 and were added at the end, so every older joint number is still true). Nothing simulates them in the
+  game: every clip carries their keys, baked by a small spring when the clip is built (`contract.sway_bones`:
+  stiffness, damping, largest angle, hang direction). The limit is 28 bones (what two more cost: `art/DIRECTION.md` 16). `eyeL` and `eyeR` turn the eyeballs (the eyes are geometry).
 - **Four-legged pet, 13:** `root, hips, spine, neck, head, earL, earR, legFL, legFR, legBL, legBR, tail, tail2`.
 - **Two-legged pet (birds, penguin), 9:** `root, hips, spine, head, wingL, wingR, legL, legR, tail`.
 
@@ -142,8 +145,10 @@ of fixed width in which the weight moves smoothly from one bone to the next (no 
 
 **Hands.** A hand is one bone. The default hand is a mitten: a palm, a thumb and one finger block. Two shapes close
 it: `h_gripL`, `h_gripR` (0 = open for waving, 1 = closed round a snowball, a rod or a rope; a held thing goes on
-the `handL` / `handR` socket). Only `kid_body` and the piece in the `hands` slot may carry `h_` shapes. Bare hands
-with separate fingers are a later `hands` item with the same two shapes, not more bones.
+the `handL` / `handR` socket). Only `kid_body` and the piece in the `hands` slot may carry `h_` shapes.
+**Bare hands** are part of `kid_body`: a palm, a thumb and four simple fingers on the one hand bone, with `h_gripL/R`
+and, on bare hands only, `h_pointL/R` (all fingers but the first curl). Leave the `hands` slot empty and they show;
+mittens (`covers: handL, handR`) hide them.
 
 **Eyes.** `eyeL` and `eyeR` pivot at `contract.eye_ball.pivot` (0.064, 0.085, 0.078 in head space, mirrored) and
 turn at most 12° left or right and 9° up or down (`yaw_max`, `pitch_max`); past that the iris leaves the opening.
@@ -235,6 +240,12 @@ Rules for every item on the head:
 - **Hair families.** A hair file may name its `family` (`straight, wavy, curly, coily, braided, short`) for the
   closet's grouping; it changes no rule. Every style, of every family, ships all four variants.
 
+- **A hat and headphones together (1.2.0).** The band goes under the hat and the cups stay outside. An ear item
+  ships two files: `<id>` (band over the hair, for a bare head) and `<id>.cap` (no band; cups a little smaller,
+  wholly below the hat's edge). When a `cap` hat is worn the assembler takes the `.cap` file. Two numbers keep the
+  two apart on every head: no cap hat hangs lower than `fit.cap_ear_drop` below the hat line where the cups are,
+  and no `.cap` ear item comes higher than `fit.cup_cap_top` below it. Hair under a cap stays out of the cup zone.
+
 The checker tests the head rules above on every file. The slice (head, two hair variants, wool hat) passes today, and the checker's own
 self-test shrinks the wool hat into the head, drops it over the brows and moves an ear anchor, and each must fail.
 
@@ -265,10 +276,49 @@ self-test shrinks the wool hat into the head, drops it over the brows and moves 
 
 ## 11. Animation clips
 
-Clips are separate rotation-only files `clip_<name>.glb` (30 frames a second; only `root` may move), so movement and
-models are replaced independently. Core: `idle, idle2, walk, run, start, stop, turn, jump, land, sit, shiver`.
-Prefixes: `emote_` (wave, cheer, clap, dance, thumbsup, hop …), `chair_` (wheelchair versions, A-29), `ride_`,
-`game_`. Pets: `idle, walk, run, sit, ride_sit, perch, happy, fly`. The clip format itself is A-18's to finish.
+Clips live in **packs**, `contract.clip_packs` (`clips_core`, `clips_emote`, `clips_game`), so movement and models
+are replaced independently and a game loads only the packs it needs. They are written by `art/clips/make.py` from
+pose descriptions in `art/clips/defs.py` (plain Python, no Blender: `tools/art.sh build clips`).
+
+**A pack** is a valid GLB with no mesh: its nodes are the 27 bones at rest, its root node carries
+`extras.sd = { contract, id, class: "clips" }` and `extras.sd_clips = { version: 1, bones: [names], clips: [...] }`,
+and one binary block holds every key. glTF animations are not used: the keys sit on a fixed grid, so a player needs
+no search and no parser beyond this page. A clip entry:
+
+| field | meaning |
+|---|---|
+| `name`, `dur`, `loop` | seconds; a loop's last key is a copy of its first |
+| `fps`, `keys` | keys a second (7.5, 15 or 30: `contract.clip_key_fps`) and their count; `dur = (keys − 1) / fps` |
+| `still` | bone numbers that keep one rotation for the whole clip |
+| `moving` | bone numbers with a rotation per key. Bones in neither list are not touched (a clip for the arms or the face only) |
+| `hips` | true: the hips bone also moves, as an offset from its rest place in grade 2-3 units; multiply by the band's `leg / 0.72` |
+| `shapes` | names of `x_` and `h_` shapes with a weight per key |
+| `off`, `len` | where the clip's keys are in the binary block |
+| `bands` | `{ k1: { bones, off }, g45: {...} }`: bones whose keys differ on that band (shorter legs and smaller feet need other angles for a foot to stay planted); read these in place of the shared keys |
+| `speed` | a gait in place: move the child at `speed × leg / 0.72 × playback rate` units a second |
+| `travel` | a start or stop: how far the child has moved at each key (same scaling) |
+| `turn` | degrees the child turns, evenly, over the clip |
+| `events` | named moments in seconds (`release`, `grab`, `leave`, `land`, `knock` …) |
+| `layer` | `arms`, `armR` or `face`: lay it over a whole-body clip |
+| `next`, `free_feet`, `note` | the clip to go to; feet that may slide (skates); words for people |
+
+Binary layout from `off`, little-endian: `still` × 4 int16 (x, y, z, w; value / 32767) · `keys` × `moving` × 4 int16
+· if `hips`: `keys` × 3 int16 (value / 32767 = units) · `keys` × `shapes` × uint8 (value / 255) · then each band's
+`keys` × bones × 4 int16. To play: find the two keys around the time, blend the two rotations in a straight line
+and make the result unit length. Reference player: `SDKit.loadClips`, `SDKit.animate` in `art/viewer/clay.js`.
+
+**Rules.** The root never moves or turns (the game moves the child) · the hips stay within `contract.clip_hips_move`
+· rotations are unit length · a loop closes · a clip with its list entry is at most `contract.clip_max_bytes`
+(12,000) · shapes are expression channels or hand shapes · a left-handed twin is not stored: mirror the clip (swap
+L and R bone and shape names, negate the y and z of every rotation and the x of the hips). Names ending `_l` have
+their `_r` twin this way.
+
+**Measured, not only looked at** (`tools/art_check/clip_check.py`, every clip on every band, 60 moments a second):
+a planted foot stays within 5 % of a step of where it first stood (`clip_foot_slide_max`), a sole goes at most
+12 mm under the ground, and a hand goes at most 30 mm into the head, the default coat and trousers or the other hand
+(`clip_intersect_max`; the body's shape is read from the kit's own coat and trousers).
+
+Pets: `idle, walk, run, sit, ride_sit, perch, happy, fly` (later packages; the same pack format).
 
 ## 12. The manifest
 
@@ -282,7 +332,8 @@ Prefixes: `emote_` (wave, cheer, clap, dance, thumbsup, hop …), `chair_` (whee
                         "sockets": [...], "shapes": [...], "slot"?, "fit"?, "variant"?, "anchors"?,
                         "skeleton"?: "kid", "covers"?: [bones], "family"?, "needs"?,
                         "source": "art/props/prop_lantern.py", "source_hash": "…" } },
-  "totals": { "files", "bytes", "gzip", "tris_lod0" } }
+  "clips": { "<pack>": { "file", "bytes", "gzip", "sha256", "clips": { "<name>": { dur, loop, fps, bytes, ... } } } },
+  "totals": { "files", "bytes", "gzip", "tris_lod0", "clips", "clip_bytes", "clip_gzip" } }
 ```
 
 `assets/kit/palette.json` holds the named colours, slots, families and light presets. A game that reads these two
@@ -309,13 +360,17 @@ base · unit normals · inside-out triangles · zero-area triangles · valid slo
 their names (face shapes only on heads, hand shapes only on the body and the hands piece) · the fit rules of
 section 9 · rigged classes carry joints and weights, the weights of a vertex sum to 255, every joint number names a
 bone that class may use (a head: `head, eyeL, eyeR, tail`), `covers` names child bones; other classes carry no
-weights · manifest and palette agree with the files (hashes, counts) · every hair style has every variant.
-`--selftest` builds 19 broken samples from the good files and requires each to fail (among them: a coat without
+weights · manifest and palette agree with the files (hashes, counts) · every hair style has every variant · the
+hat-and-headphones rule · clip packs (section 11: bones, grid, lengths, unit rotations, hips limit, loops close,
+size, no root).
+`--selftest` builds 23 broken samples from the good files and requires each to fail (among them: a coat without
 weights, a head that follows a body bone, weights that do not sum, a bone number past the end, a hand shape on a
-head, a `covers` entry that is not a bone).
+head, a `covers` entry that is not a bone, headphone cups pushed up under the hat, a loop that does not close, a
+clip that moves the root, a rotation that is not unit length).
 
 Two more checks belong to the kit: `python3 tools/art_check/viewer_numbers.py --selftest` loads the viewer page in
-a browser and requires every dressed child to stay inside the triangle budget, 2 draw calls (1 far) and 25 bones;
+a browser and requires every dressed child to stay inside the triangle budget, 2 draw calls (1 far) and the
+contract's 27 bones, and a crowd of 30 to play clips; `tools/art_check/clip_check.py` measures every clip (section 11);
 `tools/art.sh import-proof` sends the built head out as a `.blend` with shape keys and bone vertex groups and
 requires it to come back through `tools/art.sh import` with the same triangles, shapes, bones and sockets.
 Exit 0 pass, 1 fail, 2 cannot run.
