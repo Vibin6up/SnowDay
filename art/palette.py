@@ -145,7 +145,7 @@ FAMILIES = [  # id, name, wrap, spec, gloss, rim, glow, warm, sparkle, sheen, ro
     (7, "skin", 0.50, 0.04, 14, 0.30, 0, 1.0, 0, 0, 0.70, 1.0, "skin"),
     (8, "hair", 0.40, 0.00, 1, 0.35, 0, 0, 0, 1.0, 0.65, 1.0, "hair, brows, pet fur"),
     (9, "gloss", 0.30, 0.90, 90, 0.20, 0, 0, 0, 0, 0.08, 1.0, "noses of pets, glazed or wet things"),
-    (10, "eye", 0.85, 0.00, 1, 0.00, 0.5, 0, 0, 0, 0.30, 1.0, "eyes: half their own colour whatever the light, so whites stay white in shade and at night; no highlight but the painted one"),
+    (10, "eye", 0.85, 0.00, 1, 0.00, 0.5, 0, 0, 0, 0.30, 0.0, "eyes: half their own colour whatever the light, so whites stay white in shade and at night; no highlight but the painted one"),
     (11, "shell", 0.42, 0.10, 16, 0.38, 0, 0, 0, 0.12, 0.70, 0.30, "padded cloth with a smooth face: puffer coats, snow trousers, boots. Crisp forms: a third of the clay grain"),
 ]
 FAMILY_ID = {f[1]: f[0] for f in FAMILIES}

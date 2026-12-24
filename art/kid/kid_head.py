@@ -100,35 +100,37 @@ def tidy(p):
 def head_fields(lod):
     """-> (H0, Hd, ear): the head without ears and neck; the same with the eye dishes pressed in; one ear."""
     cran = ell(SK["centre"], SK["radii"])
-    face = ell((0, 0.046, 0.045), (0.170, 0.128, 0.154))                         # the lower face: one soft mass; the cheeks carry the width, so it tapers to the chin
+    face = ell((0, 0.046, 0.045), (0.162, 0.126, 0.150))                         # the lower face: one soft mass; the cheeks carry the width, so it tapers to the chin
     # Round 2 (A-15): the face has PLANES. The cheek is its own full form that meets the muzzle in a soft fold instead of
     # melting into one ball; a cheekbone turns the front of the face into its side; a jaw runs from under the ear to
     # the chin, so the face has an edge where it turns under; the nose has wings and an underside; the corners of the
     # mouth are tucked in by a small pad of cheek. Same designed face: every measure the features hang on is unchanged.
-    cheeks = sym(ell((0.102, 0.018, 0.112), (0.078, 0.063, 0.069)))             # full child cheeks, low on the face
-    cheekbone = sym(ell((0.134, 0.058, 0.092), (0.046, 0.030, 0.056), rot=(0, 0.55, 0)))
+    cheeks = sym(ell((0.098, 0.014, 0.118), (0.074, 0.060, 0.067)))             # full child cheeks, low on the face
+    cheekbone = sym(ell((0.124, 0.056, 0.104), (0.048, 0.032, 0.058), rot=(0, 0.48, 0)))
     muzzle = ell((0, -0.026, 0.155), (0.066, 0.045, 0.058))
-    chin = ell((0, -0.064, 0.143), (0.045, 0.030, 0.042))                        # small and defined
-    jaw = sym(ell((0.094, -0.036, 0.040), (0.048, 0.038, 0.070)))                # a soft corner under the ear: the jaw has a turn
+    chin = ell((0, -0.064, 0.147), (0.040, 0.028, 0.040))                        # small and defined
+    jaw = sym(ell((0.088, -0.038, 0.044), (0.042, 0.034, 0.066)))                # a soft corner under the ear: the jaw has a turn
     jawline = sym(cap((0.146, -0.010, -0.020), (0.046, -0.072, 0.120), 0.032, 0.025))
-    brow = ell((0, 0.170, 0.170), (0.150, 0.028, 0.040))
-    bridge = cap((0, 0.094, 0.196), (0, 0.048, 0.213), 0.0122, 0.0145)
-    tip = ell((0, 0.031, 0.2325), (0.0235, 0.0200, 0.0225))                      # a button nose
+    brow = ell((0, 0.168, 0.176), (0.142, 0.024, 0.036))
+    bridge = cap((0, 0.102, 0.194), (0, 0.046, 0.219), 0.0108, 0.0138)
+    tip = ell((0, 0.033, 0.2355), (0.0235, 0.0200, 0.0225))                      # a button nose
     wings = sym(ell((0.0190, 0.0225, 0.2180), (0.0125, 0.0112, 0.0140)))         # with wings: it has a base, it is not a ball stuck on
     under = ell((0, 0.0015, 0.2400), (0.034, 0.0135, 0.022))                     # and an underside: the tip turns up
-    lip = ell((0, MY - 0.019, 0.199), (0.030, 0.0115, 0.012))                    # a soft lower lip under the smile line
+    upper_lip = ell((0, MY + 0.010, 0.203), (0.032, 0.0095, 0.011))              # soft upper lip volume above the smile line
+    lip = ell((0, MY - 0.017, 0.203), (0.028, 0.0110, 0.013))                    # a soft lower lip under the smile line
     pads = sym(ell((MHW + 0.017, MY + MUP + 0.002, 0.176), (0.0150, 0.0170, 0.0130)))      # the pad of cheek that tucks each mouth corner in
     f = U(0.070, cran, face)
-    f = U(0.050, f, cheeks, muzzle)
+    f = U(0.042, f, cheeks, muzzle)
     f = U(0.036, f, jaw, cheekbone)
     f = U(0.030, f, jawline)
-    f = U(0.034, f, chin, brow)
+    f = U(0.034, f, chin)
+    f = U(0.026, f, brow)
     f = U(0.030, f, bridge)
     f = U(0.020, f, tip)
-    f = U(0.009, f, wings)
-    f = cut(0.007, f, under)
-    f = U(0.014, f, pads)
-    H0 = U(0.016, f, lip)
+    f = U(0.007, f, wings)
+    f = cut(0.006, f, under)
+    f = U(0.012, f, pads)
+    H0 = U(0.016, f, lip, upper_lip)
     ear = cut(0.008, ell((0.217, 0.085, -0.022), (0.021, 0.054, 0.038), rot=(0, 0.42, 0.10)), ell((0.234, 0.088, -0.012), (0.012, 0.034, 0.021), rot=(0, 0.42, 0.10)))
 
     def dish(p):                                                   # press a shallow dish where each eye lies
@@ -153,7 +155,7 @@ def skin_grid(F, nu, nv):
     """The skin as a grid: rays from the middle of the head, more of them toward the face. -> points, triangles."""
     x, c = _spread(0, -np.pi, np.pi, 0.0, 0.62, Q(2.9, 2.2, 0.8))
     phi = np.interp((np.arange(nu) / nu + 0.5) % 1.0, c, x)                       # one column runs down the middle of the face
-    x, c = _spread(0, 0.0, np.pi, 1.78, 0.60, Q(1.7, 1.6, 0.9))
+    x, c = _spread(0, 0.0, np.pi, 1.82, 0.60, Q(2.1, 1.6, 0.9))
     th = np.interp(np.arange(1, nv) / nv, c, x)
     d = np.array([[math.sin(t) * math.sin(f), math.cos(t), math.sin(t) * math.cos(f)] for t in th for f in phi] + [[0, 1, 0], [0, -1, 0]])
     a, b = np.full(len(d), 0.02), np.full(len(d), 0.50)
@@ -320,7 +322,7 @@ def eye_highlight(side, lod, Hd):
     a = np.linspace(0, 2 * np.pi, k, endpoint=False)
     c = p0 + IRIS_C[0] * t1 + IRIS_C[1] * t2 + 0.0145 * t2
     c = c + A(-0.0125 * side, 0, 0)                                # toward the kid's right on both eyes (this is the left eye's frame)
-    ring = c + 0.0105 * (np.cos(a)[:, None] * t1 + np.sin(a)[:, None] * t2)
+    ring = c + 0.0065 * (np.cos(a)[:, None] * t1 + np.sin(a)[:, None] * t2)
     v = on_ball(np.vstack([c, ring]), rw + 0.0032)
     p = part(v, (v - PIV) / np.linalg.norm(v - PIV, axis=1, keepdims=True), [(0, 1 + i, 1 + (i + 1) % k) for i in range(k)])
     paint(tidy(p), "#FFFFFF", fam="glow")
@@ -637,9 +639,9 @@ def build(lod):
     warm = np.zeros(len(v))
     for s in (1, -1):
         warm += 0.85 * np.exp(-(np.linalg.norm((v - A(0.124 * s, 0.012, 0.130)) / A(1.0, 0.72, 1.4), axis=1) / 0.050) ** 2)
-        warm += 0.40 * np.exp(-(np.linalg.norm(v - A(0.226 * s, 0.085, -0.015), axis=1) / 0.045) ** 2)
-    warm += 0.28 * np.exp(-(np.linalg.norm(v - A(0, 0.024, 0.236), axis=1) / 0.026) ** 2)
-    warm += 0.36 * np.exp(-(np.linalg.norm((v - A(0, MY - 0.017, 0.210)) / A(2.0, 0.6, 1.0), axis=1) / 0.016) ** 2)
+        warm += 0.50 * np.exp(-(np.linalg.norm(v - A(0.226 * s, 0.085, -0.015), axis=1) / 0.045) ** 2)
+    warm += 0.34 * np.exp(-(np.linalg.norm(v - A(0, 0.024, 0.236), axis=1) / 0.026) ** 2)
+    warm += 0.42 * np.exp(-(np.linalg.norm((v - A(0, MY - 0.017, 0.210)) / A(2.0, 0.6, 1.0), axis=1) / 0.016) ** 2)
     paint(skin, slot="skin", slot2="skin_warm", mix=np.clip(warm, 0, 1), fam="skin")
     rigid(skin, "head")
     g0 = grad(H0, v)
