@@ -196,9 +196,10 @@ going back or after the repair is live: its pages can still be opened by someone
   after **every** "live" and "back" do step 3 of "Putting a new version online" there.
 - **"3D models are sent uncompressed"** in the check: the game works, but each first visit costs 1.7 MB more. Make the
   release again with `--packed-models` added, first for the practice address.
-- **The content policy** only reports for now. After two weeks without "Content Security Policy" lines in the browser's
-  console, add `--enforce-csp` when making the release. The old "send results to a web address" teacher option stops
-  working then.
+- **The content policy** blocks: a page can load scripts, pictures and data only from the site itself, and Google's sign-in.
+  Nothing collects reports; what is blocked shows as a "Content Security Policy" line in the browser's console. Look there
+  after a release: title, sign-in with Google and with pictures, a game, the shop, the teacher page. If something is blocked
+  that should not be, make the release again with `--report-only-csp`, but **only with accounts switched off**.
 
 ## 6. Later: let GitHub do it
 

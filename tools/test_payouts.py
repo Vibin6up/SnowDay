@@ -201,7 +201,7 @@ BOT = r"""(function(){
   const who=opt.who||'child'+(++kids);if(opt.leave!=='reload')P.haste=haste[who]||{last:[],open:0};fastWrong=opt.fw||(opt.who?fastWrong:[]);      // hasty answers are remembered from round to round, for one child
   P.grade=opt.grade;P.subject='both';P.skillStreaks={};SD.save.settings.skills={};SD.save.settings.qCount=5;
   if(opt.off)SD.Q.realSkills().forEach(k=>{SD.save.settings.skills[k.id]=false});
-  if(!opt.keepLog){P.pendingSync=[];P.porch.jingle=null}
+  if(!opt.keepLog){P.pendingSync=[];P.jingleDay=undefined;P.porch.jingle=null}
   Object.values(HK).forEach(k=>{window[k]=undefined});
   window[HK[g]]=opt.idle?{tier:opt.slope}:{auto:true,tier:opt.slope,th:opt.fast?1.5:9,deco:opt.deco!=null?opt.deco:opt.fast?.3:15,compose:opt.compose==null?60:opt.compose,untouched:opt.untouched};
   await until(()=>SD.App.mode==='hub'&&!$('fade').classList.contains('on'),30);     // as a child does: not before the town is on screen

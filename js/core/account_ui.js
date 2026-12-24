@@ -36,7 +36,7 @@
     joining_locked: "Your teacher has closed this class for now.",
     removed: "Please ask your teacher about this class.",
     not_a_student: "This is a grown-up account. Only players type a class code.",
-    slow_down: "Let’s wait a minute, then try again.",
+    slow_down: "Let’s wait a minute, then try again. You can also ask your teacher.",
     account_suspended: "This account is paused. Please ask your teacher.",
     account_closed: "This account was closed. Please ask your teacher.",
     domain_blocked: "Snow Day is not open for this account yet. Please ask your teacher.",
@@ -211,11 +211,16 @@
   })));
   const ownButton = (run, off) => button("", "btn white acct-google", run, { html: G + "<span>Sign in with Google</span>", off });
   let drawn = 0, redrawT = null;
-  /** Draw it in box. tell(text) shows what went wrong. A nonce is good for 5 minutes, so it is drawn afresh before that. */
+  /** Our own button first. Google's script, and with it any word to Google, comes only for somebody who chose Google by tapping it. */
   function googleButton(box, tell) {
+    const client = Acc.boot && Acc.boot.google_client_id; clearTimeout(redrawT); drawn++;
+    box.innerHTML = ""; box.classList.add("acct-gbox");
+    box.appendChild(ownButton(() => { if (client) drawGoogle(box, tell); else if (local) standIn(); else closedWindow(); }));
+  }
+  /** Draw it in box. tell(text) shows what went wrong. A nonce is good for 5 minutes, so it is drawn afresh before that. */
+  function drawGoogle(box, tell, again) {
     const my = ++drawn, client = Acc.boot && Acc.boot.google_client_id; clearTimeout(redrawT);
     box.innerHTML = ""; box.classList.add("acct-gbox");
-    if (!client) { box.appendChild(ownButton(() => (local ? standIn() : closedWindow()))); return; }
     const mine = () => my === drawn && box.isConnected, wait = ownButton(() => {}, true); box.appendChild(wait);
     Promise.all([Acc.nonce(), googleScript()]).then(([nonce]) => {
       if (!mine()) return;
@@ -227,7 +232,7 @@
         got = true; clearTimeout(t); window.removeEventListener("focus", back);
         signIn(() => Acc.google(r.credential), (m) => {
           // The answer can come after "Show this to your teacher" has covered or replaced this button: say it where it can be seen.
-          if (box.isConnected && (!open() || root.contains(box))) { googleButton(box, tell); tell(m); }
+          if (box.isConnected && (!open() || root.contains(box))) { drawGoogle(box, tell); tell(m); }
           else if (now && now.id === "closed") signInCard("", m);
           else { UI.toast(m); A.say(m); }
         });
@@ -236,15 +241,21 @@
       const place = el("div", "acct-gsi"); box.appendChild(place);
       id.renderButton(place, { theme: "outline", size: "large", shape: "pill", text: "signin_with", width: 260,
         click_listener() { got = false; window.addEventListener("focus", back, { once: true }); clearTimeout(t); t = setTimeout(closed, 60000); } });
-      redrawT = setTimeout(() => { if (mine()) googleButton(box, tell); }, 270000);
-    }).catch(() => { if (mine()) { box.innerHTML = ""; box.appendChild(ownButton(closedWindow)); } });   // the school may block Google's script
+      redrawT = setTimeout(() => { if (mine()) drawGoogle(box, tell, true); }, 270000);
+    }).catch((e) => {
+      if (!mine()) return;
+      googleButton(box, tell); if (again) return;
+      if (e && e.code) tell(wordsFor(e)); else closedWindow();   // our server is away; or the school blocks Google's script
+    });
   }
   /** Finish any kind of sign-in. fail(text) is for a try that may simply be made again. */
   async function signIn(work, fail) {
     let r;
     const was = Acc.user && Acc.user.id, during = SD.App.mode !== "title";
+    sure = true;                                       // whoever has just signed in is who they are
     try { r = await work(); }
     catch (e) {
+      sure = false;
       if (["account_suspended", "account_closed", "domain_blocked", "email_unverified"].includes(e.code)) stopCard(wordsFor(e));
       else if (e.note) fail(e.note);
       else fail(e.status === 0 || e.status >= 500 ? wordsFor(e) : SIGN_IN_AGAIN);   // also for slow_down: a good try still works (INTERFACE.md)
@@ -521,12 +532,17 @@
       foot.appendChild(go); draw();
     } });
   }
+  /** Nobody can press Play while the last things are sent (8 seconds at most). */
+  async function signOutNow() {
+    show("leaving", { title: "Signing out…", back: null, cls: "acct-mid", quiet: true, build(body) { body.appendChild(el("p", "acct-big", "One moment.")); } });
+    await Acc.signOut(); close();
+  }
   function byeCard() {
     show("bye", { title: "Sign out?", back: close, backText: "No, stay", cls: "acct-mid", build(body) {
-      add(body, el("p", "acct-big", Acc.player() ? "We will put your player away. Sign in here again to get it back." : "You can sign in again any time."));
+      add(body, el("p", "acct-big", Acc.player() ? (Acc.connected ? "Your player is saved. Sign in again to get it back, on any computer." : "Not connected. What is not sent yet stays locked on this computer until you sign in here again.") : "You can sign in again any time."));
       add(body, add(el("div", "acct-row"), button("Yes, sign out", "btn red", () => busy(async () => {
         if (SD.App.mode !== "title") { close(); await SD.App.goTitle(true); }   // the town must not run without its player
-        await Acc.signOut(); close();
+        await signOutNow();
       }))));
     } });
   }
@@ -549,23 +565,40 @@
   function title() {
     const T = $("title"), s = Acc.state; Acc.retry();
     const me = s === "in" && !(Acc.user.needsCode && asGuest), out = s === "out" || (s === "in" && Acc.user.needsCode && asGuest);
-    const guests = !Acc.boot || Acc.boot.guest_play !== false;
+    const guests = !Acc.boot || Acc.boot.guest_play !== false, undone = s !== "in" && Acc.unfinished();
+    if (!Acc.fresh()) return;
     T.classList.toggle("acct-wait", s === "wait"); T.classList.toggle("acct-me", me); T.classList.toggle("acct-out", out); T.classList.toggle("acct-noguest", out && !guests);
-    box.hidden = s === "off";
+    box.hidden = s === "off" && !undone;
     if (open()) return;                                // drawn when the card closes
     if (s === "in" && Acc.expired) { Acc.leave(); return; }   // whoever is here next must sign in; Acc.leave draws this again
     box.innerHTML = ""; drawn++; clearTimeout(redrawT);
+    if (undone) notYet(undone);
     if (s === "wait") box.appendChild(el("p", "acct-big", "Getting ready…"));
     else if (me) mine();
+    else if (undone) { if (guests) box.appendChild(el("p", "acct-or", "Or play on this computer")); }   // no new sign-in before the old one is over
     else if (out) signedOut(guests);
-    if (s === "off" || s === "wait") return;
-    const tag = s + (Acc.user ? Acc.user.id + Acc.user.needsCode : "") + asGuest;
-    if (tag !== drawnAs) { drawnAs = tag; if (s === "in" && !out) A.say(textOf(box)); }
+    if (s === "off" || s === "wait") { if (undone && drawnAs !== "undone") { drawnAs = "undone"; A.say(textOf(box)); } return; }
+    const tag = (undone ? "undone" : s + sure) + (Acc.user ? Acc.user.id + Acc.user.needsCode : "") + asGuest;
+    if (tag !== drawnAs) { drawnAs = tag; if (undone || (s === "in" && !out)) A.say(textOf(box)); }
     applyProfile(); rescan();
-    if (Acc.joinCode && SD.App.mode === "title") { if (Acc.isAdult()) adultLinkCard(); else codeCard(Acc.joinCode); }
+    if (Acc.joinCode && SD.App.mode === "title" && !asks()) { if (Acc.isAdult()) adultLinkCard(); else codeCard(Acc.joinCode); }
   }
+  /** "Sign out" was pressed, but the server has not heard of it. who = 2: a grown-up, whose pages would still open for the next person. */
+  function notYet(who) {
+    const w = el("div", "acct-undone"), m = el("div"); w.setAttribute("role", "alert");
+    add(w, el("p", "acct-big", "You are NOT signed out yet."),
+      el("p", "", Acc.closed ? "Snow Day is closed for sign-ins right now, so it could not end yours. It does that by itself when it opens again. To be sure now, close this browser." : who === 2 ? "Snow Day could not be reached. Connect to the internet and press Try again, or close this browser. Until then your class pages could be opened again on this computer." : "There is no internet. Ask a grown-up: press Try again when it is back, or close this browser."),
+      add(el("div", "acct-row"), button("Try again", "btn green", () => { tell(""); Acc.tryOut().then(() => { if (Acc.unfinished()) tell("Still not connected."); }); })), m);
+    const tell = message(m); box.appendChild(w);
+  }
+
+  /* ---------- "Are you ...?" ----------
+     Computers and tablets are shared, and a child who walks away does not sign out. So a page that starts with somebody signed in
+     first asks who is there. At the start only (the owner, 12-23). Only children are asked: a grown-up's sign-in ends by itself. */
+  let sure = false;                                    // sure: this child has answered yes, or has just signed in
+  const asks = () => !sure && Acc.state === "in" && !Acc.isAdult();
   function signedOut(guests) {
-    const save = el("p", "acct-save"); add(save, document.createTextNode((Acc.wasEnded ? "Sign in again to get your player back. " : "") + "For now, your character, coins and house are saved on this computer. "), link("Privacy", PRIVACY));
+    const save = el("p", "acct-save"); add(save, document.createTextNode((Acc.wasEnded ? "Sign in again to get your player back. " : "") + "Sign in, and your character, coins and house are saved to your account. Players without a sign-in are saved on this computer only. "), link("Privacy", PRIVACY));
     const row = el("div", "acct-row"), g = el("div"); const signedAlready = Acc.state === "in";
     if (!signedAlready) row.appendChild(g);
     row.appendChild(button("I have a class code", "btn", () => codeCard(Acc.joinCode)));
@@ -575,12 +608,16 @@
   }
   function mine() {
     const p = Acc.player(), adult = Acc.isAdult(), card = el("div", "acct-mine"), words = el("div", "acct-hi");
+    if (asks()) {
+      add(box, earButton(box), el("p", "acct-name-big", `Are you ${Acc.firstName()}?`));
+      add(box, add(el("div", "acct-row acct-who"), button("Yes, I’m " + Acc.firstName(), "btn", () => { sure = true; drawnAs = ""; title(); }), button("No, I’m not", "btn", signOutNow))); return;
+    }
     if (p) { const i = el("img"); i.alt = ""; i.src = SD.Kid.portrait(p.look, 160); card.appendChild(i); }
     words.appendChild(el("p", "acct-name-big", adult ? `Hi, ${Acc.user.name}`.replace(/\w$/, "$&!") : `Hi, ${Acc.firstName()}!`));
     if (Acc.klass) words.appendChild(el("p", "", Acc.klass.name));
     if (Acc.notice) words.appendChild(el("p", "", Acc.notice));
     if (Acc.waiting && !Acc.klass) words.appendChild(el("p", "", "Waiting for your teacher to let you in."));
-    if (!Acc.connected) words.appendChild(el("p", "acct-off", OFFLINE));
+    if (p || !Acc.connected) { const s = el("p", Acc.connected ? "acct-saved" : "acct-off", saveWord()); s.id = "acctSaved"; words.appendChild(s); }
     card.appendChild(words); box.appendChild(earButton(box)); box.appendChild(card);
     const row = el("div", "acct-row"), low = el("div", "acct-row"); add(box, row, low);
     if (adult) {
@@ -614,7 +651,14 @@
   });
 
   /* ---------- During play: one small line, and signing out from the sound menu ---------- */
-  const OFFLINE = "Not connected: your progress is saved on this Chromebook for now";
+  const OFFLINE = "Not connected. Saved here for now";
+  /** Where the save is, in a few words, from SD.Sync.state. */
+  function saveWord() {
+    const w = SD.Sync ? SD.Sync.state.word : "off";
+    if (Acc.expired || w === "signin") return "Sign in to save";
+    if (!Acc.connected || w === "offline") return OFFLINE;
+    return { saved: "Saved", saving: "Saving…", device: "Saved here for now" }[w] || "";
+  }
   const line = el("div", "acct-line"); line.id = "acctLine"; line.hidden = true; line.setAttribute("role", "status"); document.body.appendChild(line);
   const out = el("div", "mix-row acct-mix"), whoAmI = el("span", "acct-mixname"); out.hidden = true;
   add(out, whoAmI, button("Sign out", "btn white small", () => { $("audioMixer").hidden = true; byeCard(); })); $("audioMixer").appendChild(out);
@@ -623,9 +667,12 @@
   const addGoogle = el("div", "mix-row acct-mix"); addGoogle.id = "acctAddGoogle"; addGoogle.hidden = true; out.after(addGoogle);
   function tick() {
     const mode = SD.App ? SD.App.mode : "title", on = mode !== "title" && mode !== "create" && Acc.playing();
-    const words = !on ? "" : [Acc.isAdult() ? "Teacher test play" : "", Acc.expired ? "Signed out: your progress is saved on this Chromebook for now" : !Acc.connected ? OFFLINE : ""].filter(Boolean).join(" · ");
+    /* On the playing screen only what is out of the ordinary; "Saved" and "Saving…" stand on the title and in the sound menu. */
+    const state = Acc.user ? saveWord() : "", low = $("acctSaved");
+    if (low && low.textContent !== state) { low.textContent = state; low.className = /^(Sign|Not)/.test(state) ? "acct-off" : "acct-saved"; }
+    const words = !on ? "" : [Acc.isAdult() ? "Teacher test play" : "", /^(Sign|Not)/.test(state) ? state : ""].filter(Boolean).join(" · ");
     if (line.textContent !== words) { line.textContent = words; line.hidden = !words; }
-    out.hidden = !Acc.user || mode === "game"; if (Acc.user && whoAmI.textContent !== Acc.user.name) whoAmI.textContent = Acc.user.name;
+    out.hidden = !Acc.user || mode === "game"; const mine = Acc.user ? Acc.user.name + (state ? " · " + state : "") : ""; if (whoAmI.textContent !== mine) whoAmI.textContent = mine;
     if (on && mode === "hub") {
       if (Acc.fitLater) Acc.fit();
       const free = !open() && !SD.E.paused && !$("dock").hidden && !(SD.Town.isIntro && SD.Town.isIntro()) && ["settings", "accessModal", "roamModal", "townMap", "confirm", "audioHub", "goalsModal", "yardSpotModal", "townCard", "remediationModal"].every((id) => $(id).hidden);

@@ -37,6 +37,8 @@ final class Me
             },
             'class' => $class === null ? null : ['id' => $class['public_id'], 'name' => $class['name'], 'room_number' => $class['room_number']],
             'csrf' => $csrf,
+            // For the waiting events of this account on a shared computer (INTERFACE.md, "What waits is sealed"): the same at each sign-in, for nobody else.
+            'seal' => hash_hmac('sha256', "seal|{$user['public_id']}", $app->config->get('csrf_key')),
             'session' => $session,
             'flags' => array_intersect_key($app->flags->forClass($class['flags_json'] ?? null), array_flip(
                 ['guest_play', 'allow_classless_students', 'answers_upload', 'wallet_authority', 'neighborhoods', 'mp_snowball'])),

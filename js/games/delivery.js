@@ -1273,6 +1273,7 @@
         const rightText = gates[rightLane].text;
         // a right answer always pays; a ride nobody has steered yet earns nothing on top (no finish bonus, no pickups)
         const noInput = !touched;
+        q.picked = gates[lane] && gates[lane].text;
         try { ctx.Q.record(q, ok, ms, { noInput }); } catch (e) { console.error(e); }
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
         if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();

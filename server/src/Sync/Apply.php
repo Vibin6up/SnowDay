@@ -462,7 +462,7 @@ final class Apply
             if (count($before) >= Rules::SANTA_PAID_A_DAY || $this->got['santa'] + $this->add['santa'] >= Rules::SANTA_PAID_A_DAY) {
                 $flags[] = 'santa_limit';
             }
-            if (array_filter($before, fn ($c) => abs($c[2] - $e['at']) < Rules::SANTA_GAP_MS)) {
+            if (self::crowded(array_column($before, 2), $e['at'])) {
                 $flags[] = 'santa_soon';
             }
         }
@@ -484,6 +484,23 @@ final class Apply
             $this->santa[$e['day']][] = [$bonus, $d['coins'] > 0, intdiv($e['at'], 1000) * 1000];
         }
         return $v;
+    }
+
+    /**
+     * Fly-bys are ten minutes apart, but presents may be opened close together: one waits at the child's door, never two (D100), and the
+     * next one can be taken from the ground beside it, in either order. So two paid ones within six minutes are honest, a third is not.
+     * @param list<int> $others when the other paid presents of that day were taken
+     */
+    private static function crowded(array $others, int $at): bool
+    {
+        $all = [...array_filter($others, fn (int $t): bool => abs($t - $at) < Rules::SANTA_GAP_MS), $at];
+        sort($all);
+        for ($i = Rules::SANTA_TOGETHER; $i < count($all); $i++) {
+            if ($all[$i] - $all[$i - Rules::SANTA_TOGETHER] < Rules::SANTA_GAP_MS && $all[$i - Rules::SANTA_TOGETHER] <= $at && $at <= $all[$i]) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function purchase(array $e, array $flags): array

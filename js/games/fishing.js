@@ -959,6 +959,7 @@
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
         if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(null);
         const o = chosen, ok = !!o.ans.correct, ms = firstPickMs || Date.now() - qAt;
+        q.picked = o.ans;
         try { ctx.Q.record(q, ok, ms); } catch (e) { console.error(e); }
         try { if (SD.A && SD.A.sfx && SD.A.sfx.splash) SD.A.sfx.splash(); } catch (e) {}
         burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 22, "splash"); ripple(HOLE.x, HOLE.z);

@@ -4,7 +4,8 @@ Usage:  python tools/make_web.py              -> dist/snowday/ and dist/snowday-
         python tools/make_web.py --index      -> lets search engines index the game (default: noindex)
         --build NAME    the build name put on every script and style link (default: the git commit)
         --out FOLDER    build there instead, without a zip (tools/release/release.py does this)
-        --enforce-csp   the game's content policy blocks; without it the browser only reports what it would block
+        --report-only-csp   the game's content policy only reports in the browser's console, for looking for a fault. Never with
+                        accounts on: it is the last wall if a child's page ever gets markup in it. (--enforce-csp: the default now)
         --legal-values FILE  fill the blanks of the pages in legal/ from the owner's private file (tools/release/legal_fill.py);
                         stops when something is missing. Without this and the next one the pages stay as they are: drafts
         --legal-draft   with or without that file: what is missing stays yellow, under a "DRAFT: not yet approved" banner
@@ -242,7 +243,7 @@ def write_htaccess(index, enforce, packed):
             if rel.endswith(".glb"):
                 with open(at(rel), "rb") as fh: data = gzip.compress(fh.read(), 9, mtime=0)
                 with open(at(rel + ".gz"), "wb") as fh: fh.write(data)
-    # The dashboard has its own policy, and it blocks. The game's report-only one would only add noise there.
+    # The dashboard has its own policy, which takes the place of the game's. A report-only one would only add noise there.
     game_only = "<IfModule mod_headers.c>\n  Header always unset Content-Security-Policy-Report-Only\n</IfModule>\n"
     write("teach/.htaccess", php("server/bin/teach_htaccess.php") + game_only)
     # PHP sends the API's headers itself. They are repeated here because the game's rules above reach this folder too, and
@@ -262,7 +263,7 @@ def main():
     ap = argparse.ArgumentParser(description="Build the upload-ready copy of Snow Day.")
     ap.add_argument("--index", action="store_true"); ap.add_argument("--build"); ap.add_argument("--out")
     ap.add_argument("--legal-values"); ap.add_argument("--legal-draft", action="store_true")
-    ap.add_argument("--enforce-csp", action="store_true"); ap.add_argument("--packed-models", action="store_true")
+    ap.add_argument("--enforce-csp", action="store_true"); ap.add_argument("--report-only-csp", action="store_true"); ap.add_argument("--packed-models", action="store_true")
     a = ap.parse_args()
     if a.build and not BUILD_NAME.fullmatch(a.build): stop("a build name may hold letters, digits, dots and dashes only.")
     if a.out:
@@ -293,7 +294,7 @@ def main():
         print("privacy pages: " + (f"DRAFT, with the banner ({len(missing)} things open)" if a.legal_draft else "filled in and approved"))
     stamp_assets()
     stamp_pages(build)
-    write_htaccess(a.index, a.enforce_csp, a.packed_models)
+    write_htaccess(a.index, not a.report_only_csp, a.packed_models)
 
     files = walk()
     size = sum(os.path.getsize(at(f)) for f in files)

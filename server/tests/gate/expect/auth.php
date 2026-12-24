@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$me = 'user user.id user.role user.approval user.display_name user.needs_code notice class class.id class.name class.room_number csrf session session.expires_at session.idle_expires_at
+$me = 'user user.id user.role user.approval user.display_name user.needs_code notice class class.id class.name class.room_number csrf seal session session.expires_at session.idle_expires_at
     session.elevated_until flags flags.guest_play flags.allow_classless_students flags.answers_upload flags.wallet_authority flags.neighborhoods flags.mp_snowball';
 $inside = fn (string $keys): string => 'state me ' . preg_replace('/(^|\s+)(\S)/', ' me.$2', trim($keys));
 
