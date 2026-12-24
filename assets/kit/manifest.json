@@ -565,8 +565,8 @@
    }
   },
   "kid_dressed_tris": [
-   8000,
-   4000,
+   8800,
+   4200,
    900
   ],
   "kid_draw_calls": 2,
@@ -2654,7 +2654,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/clothes/boots_snow.py",
-   "source_hash": "9698b35a344d1c54",
+   "source_hash": "f047d80ea4b64b78",
    "slot": "feet",
    "covers": [
     "footL",
@@ -2695,7 +2695,7 @@
    ],
    "shapes": [],
    "source": "art/clothes/coat_puffer.py",
-   "source_hash": "fd0ae793188cc08c",
+   "source_hash": "d6e64b85314a6b7c",
    "slot": "torso",
    "covers": [
     "spine",
@@ -2741,7 +2741,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hats/ear_phones.py",
-   "source_hash": "818c432205678fb5",
+   "source_hash": "d3b649304405601b",
    "slot": "ears",
    "fit": "band",
    "variant": "cap"
@@ -2778,7 +2778,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hats/ear_phones.py",
-   "source_hash": "818c432205678fb5",
+   "source_hash": "d3b649304405601b",
    "slot": "ears",
    "fit": "band"
   },
@@ -2814,7 +2814,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "c7aab6397b2b63ec",
+   "source_hash": "03d4cabcb2d4ca9d",
    "slot": "hair",
    "variant": "band",
    "family": "braids"
@@ -2851,7 +2851,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "c7aab6397b2b63ec",
+   "source_hash": "03d4cabcb2d4ca9d",
    "slot": "hair",
    "variant": "cap",
    "family": "braids"
@@ -2888,7 +2888,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "c7aab6397b2b63ec",
+   "source_hash": "03d4cabcb2d4ca9d",
    "slot": "hair",
    "variant": "open",
    "family": "braids"
@@ -2925,7 +2925,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "c7aab6397b2b63ec",
+   "source_hash": "03d4cabcb2d4ca9d",
    "slot": "hair",
    "variant": "perch",
    "family": "braids"
@@ -2962,7 +2962,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_crop.py",
-   "source_hash": "d8f8012252f6234b",
+   "source_hash": "1ca4d1e081ee23a2",
    "slot": "hair",
    "variant": "band",
    "family": "short"
@@ -2999,7 +2999,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_crop.py",
-   "source_hash": "d8f8012252f6234b",
+   "source_hash": "1ca4d1e081ee23a2",
    "slot": "hair",
    "variant": "cap",
    "family": "short"
@@ -3036,7 +3036,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_crop.py",
-   "source_hash": "d8f8012252f6234b",
+   "source_hash": "1ca4d1e081ee23a2",
    "slot": "hair",
    "variant": "open",
    "family": "short"
@@ -3073,7 +3073,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_crop.py",
-   "source_hash": "d8f8012252f6234b",
+   "source_hash": "1ca4d1e081ee23a2",
    "slot": "hair",
    "variant": "perch",
    "family": "short"
@@ -3110,7 +3110,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "88b0a93bf8544ff3",
+   "source_hash": "122ca0fd3f922b37",
    "slot": "hair",
    "variant": "band",
    "family": "curly"
@@ -3147,7 +3147,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "88b0a93bf8544ff3",
+   "source_hash": "122ca0fd3f922b37",
    "slot": "hair",
    "variant": "cap",
    "family": "curly"
@@ -3184,7 +3184,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "88b0a93bf8544ff3",
+   "source_hash": "122ca0fd3f922b37",
    "slot": "hair",
    "variant": "open",
    "family": "curly"
@@ -3221,7 +3221,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "88b0a93bf8544ff3",
+   "source_hash": "122ca0fd3f922b37",
    "slot": "hair",
    "variant": "perch",
    "family": "curly"
@@ -3258,7 +3258,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "68fb8c3dcf2719ed",
+   "source_hash": "1a669f9f50439e8e",
    "slot": "hair",
    "variant": "band",
    "family": "coily"
@@ -3295,7 +3295,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "68fb8c3dcf2719ed",
+   "source_hash": "1a669f9f50439e8e",
    "slot": "hair",
    "variant": "cap",
    "family": "coily"
@@ -3332,7 +3332,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "68fb8c3dcf2719ed",
+   "source_hash": "1a669f9f50439e8e",
    "slot": "hair",
    "variant": "open",
    "family": "coily"
@@ -3369,7 +3369,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "68fb8c3dcf2719ed",
+   "source_hash": "1a669f9f50439e8e",
    "slot": "hair",
    "variant": "perch",
    "family": "coily"
@@ -3406,7 +3406,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_sweep.py",
-   "source_hash": "fd4cbf5ece609581",
+   "source_hash": "6f08ee416f3cfdd0",
    "slot": "hair",
    "variant": "band",
    "family": "straight"
@@ -3443,7 +3443,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_sweep.py",
-   "source_hash": "fd4cbf5ece609581",
+   "source_hash": "6f08ee416f3cfdd0",
    "slot": "hair",
    "variant": "cap",
    "family": "straight"
@@ -3480,7 +3480,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_sweep.py",
-   "source_hash": "fd4cbf5ece609581",
+   "source_hash": "6f08ee416f3cfdd0",
    "slot": "hair",
    "variant": "open",
    "family": "straight"
@@ -3517,7 +3517,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_sweep.py",
-   "source_hash": "fd4cbf5ece609581",
+   "source_hash": "6f08ee416f3cfdd0",
    "slot": "hair",
    "variant": "perch",
    "family": "straight"
@@ -3554,7 +3554,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "f15503fd5bf866ac",
+   "source_hash": "343ef7849a871e67",
    "slot": "hair",
    "variant": "band",
    "family": "wavy"
@@ -3591,7 +3591,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "f15503fd5bf866ac",
+   "source_hash": "343ef7849a871e67",
    "slot": "hair",
    "variant": "cap",
    "family": "wavy"
@@ -3628,7 +3628,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "f15503fd5bf866ac",
+   "source_hash": "343ef7849a871e67",
    "slot": "hair",
    "variant": "open",
    "family": "wavy"
@@ -3665,7 +3665,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "f15503fd5bf866ac",
+   "source_hash": "343ef7849a871e67",
    "slot": "hair",
    "variant": "perch",
    "family": "wavy"
@@ -3704,7 +3704,7 @@
    ],
    "shapes": [],
    "source": "art/hats/hat_wool.py",
-   "source_hash": "9a34e17b738ad2a6",
+   "source_hash": "6b50e346f32e266d",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -3760,7 +3760,7 @@
     "h_pointR"
    ],
    "source": "art/kid/kid_body.py",
-   "source_hash": "bea161689e4b1e9c",
+   "source_hash": "c0937b5848ca2920",
    "skeleton": "kid"
   },
   "kid_head": {
@@ -3823,7 +3823,7 @@
     "x_wide"
    ],
    "source": "art/kid/kid_head.py",
-   "source_hash": "ef429fa834de4c89",
+   "source_hash": "cf027b6caed59056",
    "anchors": {
     "chin": {
      "k1": [
@@ -3877,7 +3877,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/clothes/legs_snowpants.py",
-   "source_hash": "6481f503248e7567",
+   "source_hash": "b28b962b41419ca0",
    "slot": "legs",
    "covers": [
     "hips",
@@ -3922,7 +3922,7 @@
     "h_gripR"
    ],
    "source": "art/clothes/mitts_wool.py",
-   "source_hash": "1073e706ca87dc3b",
+   "source_hash": "d53f6b8fcf453da4",
    "slot": "hands",
    "covers": [
     "handL",
@@ -3965,7 +3965,7 @@
    ],
    "shapes": [],
    "source": "art/props/prop_lantern.py",
-   "source_hash": "956c03351b6f9e2d"
+   "source_hash": "50a1d59d18f3f9eb"
   },
   "prop_snowman": {
    "class": "prop_small",
@@ -4001,7 +4001,7 @@
    ],
    "shapes": [],
    "source": "art/props/prop_snowman.py",
-   "source_hash": "59c6de73836270e1"
+   "source_hash": "19a7302687a4abaf"
   },
   "scarf_knit": {
    "class": "legwear",
@@ -4035,7 +4035,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/clothes/scarf_knit.py",
-   "source_hash": "7d373f8415340d03",
+   "source_hash": "edabd27c13614c86",
    "slot": "neck"
   }
  },

@@ -106,7 +106,7 @@ before gzip (all three levels together):
 | `tree` | 1,500 | 600 | 200 | 70 | 7.0 |
 | `building` | 6,000 | 2,500 | 800 | 260 | 14.0 |
 
-A dressed child: 8,000 / 4,000 / 900 triangles and **2 draw calls** (body with everything worn merged into one
+A dressed child: 8,800 / 4,200 / 900 triangles (`contract.kid_dressed_tris`; 8,000 / 4,000 before 1.2.0) and **2 draw calls** (body with everything worn merged into one
 skinned mesh; head with hair and hat merged into another; at the far level both are merged into **1**). The figure
 covers the body or its outfit, the head, the hair and **one** item from the slots `head_top, ears, eyes, back`; each
 further item from those slots may add its own class budget (`contract.kid_extra_slots`, `kitspec.kid_budget()`).

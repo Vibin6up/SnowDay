@@ -101,10 +101,10 @@
     o = o || {}; var mir = /_r$/.test(name) && !SDKit.clips[name] && SDKit.clips[name.replace(/_r$/, "_l")];      // the right-hand twin of a left-hand clip is the same clip in a mirror
     if (mir) { name = name.replace(/_r$/, "_l"); o = Object.assign({}, o, { mirror: true }); }
     var a = SDKit.animate(k); a.home = a.home || { x: k.position.x, z: k.position.z, ry: k.rotation.y }; a.go = !!o.go; a.again = o.again !== false; a.spot = !!o.spot;
-    a.play(name, Object.assign({ fade: 0 }, o)); if (anims.indexOf(a) < 0) anims.push(a); place(a); return a;
+    a.play(name, Object.assign({ fade: 0 }, o)); if (anims.indexOf(a) < 0) anims.push(a); moveKid(a); return a;
   }
   /* Where a clip wants the kid: a start, stop or turn clip moves or turns it; with go, a gait travels. */
-  function place(a) {
+  function moveKid(a) {
     var k = a.kid, h = a.home, c = a.cur.c, ry = h.ry + (a.spot ? 0 : a.turned) * Math.PI / 180, d = (a.spot ? 0 : a.travel) + (a.go ? a.walked || 0 : 0);
     k.rotation.y = ry; k.position.x = h.x + Math.sin(h.ry) * d; k.position.z = h.z + Math.cos(h.ry) * d;
   }
@@ -114,7 +114,7 @@
       if (a.go && c.speed) { a.walked = ((a.walked || 0) + c.speed * a.k * a.cur.rate * dt) % 6; }
       a.update(dt);
       if (a.done && a.again) { a.hold = (a.hold || 0) + dt; if (a.hold > 0.5) { a.hold = 0; a.play(c.name, { fade: 0, mirror: a.cur.mirror, rate: a.cur.rate }); a.update(0); } }
-      if (c.travel || c.turn || a.go) place(a);
+      if (c.travel || c.turn || a.go) moveKid(a);
     }
   }
   var kids = [], POSES = null, STYLES = ["hair_crop", "hair_sweep", "hair_waves", "hair_curls", "hair_puffs", "hair_braids"];

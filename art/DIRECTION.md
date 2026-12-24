@@ -265,8 +265,8 @@ Per class, triangles at near / mid / far and file size (table in `CONTRACT.md` 5
   mini-game 120,000 and 70. Today's town measures 392,619 triangles, 241 draw calls and 45 textures, so the target
   is roughly **40 % of today's triangles and draw calls** with better-looking things, which is what a Chromebook
   with an integrated GPU needs to hold 30 frames a second with questions on screen.
-- **A dressed child: 8,000 / 4,000 / 900 triangles and 2 draw calls** (today: about 9,040 triangles and 18 draw
-  calls). 12 children near the camera are then 24 draw calls instead of 216. That is the largest single saving.
+- **A dressed child: 8,800 / 4,200 / 900 triangles and 2 draw calls** (today: about 9,040 triangles and 18 draw
+  calls; near and mid were 8,000 / 4,000 until round two, section 16). 12 children near the camera are then 24 draw calls instead of 216. That is the largest single saving.
   At the far level a child is **1 draw call**: a class of 30 in the town is 30 draw calls, not 540.
 - **Budget change, with its measurement.** The figure covers body or outfit, head, hair and **one** head item;
   each further item (headphones under a hat, glasses, a pack) may add its own class budget. Reason: the built
@@ -581,6 +581,15 @@ Each point had at least two loops of: build, photograph the viewer at large, clo
 
 What two more bones cost: 2 of 27 rotations per clip key (about 7 % of clip bytes), nothing per frame worth
 measuring (section 19: a kid's whole pose is 0.03 ms).
+
+**A budget change, with its measurement.** Fingers and the modelled outfit forms added triangles: the default
+dressed child went from 7,184 to 7,964 at the near level and from 3,520 to 3,688 at mid; the heaviest look (two
+puffs and headphones) is 8,636 near and 4,058 mid. The dressed-child budget is therefore 8,800 / 4,200 (was
+8,000 / 4,000); **the far level stays 900**, and a crowd is far children. What it costs: on software drawing one
+child filling the view takes 63.0 ms at the near level (7,964 triangles) and 52.3 ms at the far level (803) in the
+same run, so 1,000 triangles cost about 1.5 ms there (0.7 ms in a quieter run) and the 780 added ones about 1 ms,
+on the one to three children that are ever near (closet, close-ups). Most of a near child's time is pixels, not
+triangles.
 
 ## 17. Movement: the clips (A-16)
 

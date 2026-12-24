@@ -52,7 +52,7 @@ CLASSES = {
 # The figure covers the kid as most are seen: body or its full winter outfit, head, hair and ONE item on the head
 # (a hat, or headphones). Every further item (headphones under a hat, glasses, a pack) may add its own class budget:
 # kid_budget() is the number the viewer's check holds a dressed kid to.
-KID_DRESSED_TRIS = (8000, 4000, 900)
+KID_DRESSED_TRIS = (8800, 4200, 900)       # near and mid raised with round two (fingers, modelled outfit forms): art/DIRECTION.md 16; far unchanged
 KID_EXTRA_SLOTS = ("head_top", "ears", "eyes", "back")
 KID_DRAW_CALLS = 2                  # one skinned mesh for the body and everything worn, one for the head
 SCENE_BUDGET = dict(town=dict(draws=90, draws_with_kids=130, tris=160000), town_low=dict(draws=45, draws_with_kids=75, tris=90000),
