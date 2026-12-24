@@ -1,5 +1,4 @@
-/* "Site settings": the switches of the whole site in plain words. What the server lets this page change has a control, with the
-   limits the server gives. */
+/* Site settings. */
 import { useState } from "./vendor/hooks.js";
 import { sayError } from "./state.js";
 import { Button, html, lazy, plural } from "./ui.js";
@@ -24,7 +23,7 @@ const GROUPS = [
     ["answers_upload", "Answers go to the server", "While this is off, every report stays empty: “No answers yet”. On: what children answer goes to the server, and their teacher sees it in Reports.", onOff],
     ["wallet_authority", "Who counts the coins", "The server count is the strict one: it stops made-up coins.", oneOf({ device: "Each computer", shadow: "Both, to compare", server: "The server" })],
     ["ledger_enforce", "Refuse unlikely coins", "What happens when a game reports more coins than it can give.", onOff],
-    ["earn_rate", "Earning speed", "How fast students earn coins in the games.", speed],
+    ["earn_rate", "Earning speed", "How fast students earn coins.", speed],
     ["teacher_gift_week", "Gifts from teachers", "The most coins a teacher can give one student in a week.", (v) => (v ? `${v} coins` : "Off")],
     ["student_coin_gift", "Coins a child can share with each classmate each week", "They come from the child's own coins. 0 switches it off.", (v) => (v ? plural(v, "coin") : "Off")],
     ["student_item_gifts_week", "Small items a child can give each week", "The child buys them in the shop for a friend. 0 switches it off.", (v) => (v ? plural(v, "item") : "Off")]]],
@@ -34,7 +33,7 @@ const GROUPS = [
   ["The whole site", [["maintenance", "Closed for repairs", "On: nobody can play or sign in.", onOff]]]
 ];
 
-/** The values of a switch this page does not change: [value, what it does then]. The command for each is shown, to copy (finding B6). */
+// Commands for switches changed by hand.
 const BY_HAND = {
   accounts_mode: [["off", "Guest play for everybody: nobody can sign in, nothing is deleted. For a bad morning."], ["optional", "The pilot's setting: sign in, or play as a guest."], ["required", "Nobody plays without signing in."]],
   guest_play: [["on", "People can play without signing in."], ["off", "The first page has no “New player” any more."]],
