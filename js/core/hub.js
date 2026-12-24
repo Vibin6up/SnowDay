@@ -651,7 +651,9 @@
       rockL = new THREE.Color(0x788cae), rockS = new THREE.Color(0x3c4d6e),
       pineL = new THREE.Color(0x3d6268), pineS = new THREE.Color(0x223a42),
       col = new THREE.Color(), c2 = new THREE.Color(), cPine = new THREE.Color(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+    const lite = !!E.lite;   // the Fastest level: the same ridges from half the triangles
     const mound = (x, z, R, H, haze, snowLine, seg, rings, bandTint) => {
+      if (lite) { seg = Math.round(seg * 0.7); rings = Math.round(rings * 0.7); }
       const v0 = P.length / 3, p1 = U.rand(0, 6.28), p2 = U.rand(0, 6.28), p3 = U.rand(0, 6.28), ox = U.rand(-0.14, 0.14) * R, oz = U.rand(-0.1, 0.1) * R, y0 = -1.8 * sc, nv = seg * rings + 1, N = new Float32Array(nv * 3), F = [];
       for (let k = 0; k < rings; k++) for (let j = 0; j < seg; j++) {
         const rho = 1 - k / rings, th = j / seg * 6.2832;

@@ -392,7 +392,7 @@
         if (i === 0) { look.eyeStyle = "almond"; look.brows = "ready"; }
         else if (i === 1) { look.eyeStyle = "wink"; look.brows = "raised"; }
         else { look.eyeStyle = "sparkle"; look.brows = "ready"; }
-        const k = new SD.Kid.Kid(look, { parent: E.world });
+        const k = new SD.Kid.Kid(look, { parent: E.world, lod: E.lite ? 1 : 0 });   // G-56: the lighter cut on the Fastest level; they stand far off
         const gender = look.type === "girl" ? "girl" : "boy";
         k.place(x, FOE_Z, 0); k.root.scale.setScalar(FOE_S); k.root.position.y = DOWN_Y; k.root.visible = false;
         const foe = { k, gender, home: x, x, y: DOWN_Y, st: "down", t: 1.2 + i * 1.1, thrown: true, throwAt: 0, wind: -1, kb: 0, shook: true };

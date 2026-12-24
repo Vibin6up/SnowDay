@@ -21,10 +21,14 @@ Usage:  python3 tools/perf_games.py                 measure, write test-results/
         --card              draw on the graphics card (needs CHROME to name a launcher for it); never compared
         --throttle 4        how much slower the processor is made (1: not at all)
         --root DIR          measure this copy of the game instead (the built one, or an older one to compare with)
-        --settle            no games: watch the automatic graphics level find its place in the town and in a game
+        --settle            no games: the automatic graphics level on made-up slow graphics (a busy wait in every picture
+                            that grows with the number of dots). It must come to rest and must not swing. 6 minutes; use
+                            it with --card --throttle 1, and it sets the level to automatic itself
         --profile           also say which functions of the game took the script time (slower; not compared)
         --pre JS            run this in the page before each measurement (to try what a change would save)
         --out FILE          where the numbers go            --set   write the numbers as the new budget
+        --report FILE ...   no run: compare these numbers; with --set the budget is the slowest of them, which is
+                            steadier than one run (three runs are a good budget)
 Exit code: 0 inside the budget, 1 over it (or a game failed), 2 wrong use.
 
 The budget is tests/perf/games-budget.json; its "allowed" part says how far over a number may go, and why. Counts are
@@ -37,6 +41,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot
 
 BUDGET = os.path.join(shot.ROOT, "tests", "perf", "games-budget.json")
+SOFTWARE = re.compile(r"SwiftShader|llvmpipe|Basic Render", re.I)
+KEEP = ["frame", "p95", "busy", "cpu", "script", "calls", "callsMax", "triangles", "trianglesMax", "textures", "geometries", "first"]   # what the budget holds for each place
 LOOK = {"type": "girl", "skin": 3, "hair": 1, "hairStyle": "buns", "jacket": 5, "pants": 0, "boots": 2}
 
 # In the page, before the game's scripts. The measuring itself is perf.js (every picture goes through it).
@@ -85,7 +91,13 @@ try { localStorage.setItem('snowDay.account.v1', JSON.stringify({ none: Date.now
   };
   P.counts = function () { var i = SD.E.renderer.info.memory; return { textures: i.textures, geometries: i.geometries, nodes: document.getElementsByTagName('*').length }; };
   /* the automatic level: where it stands now */
-  P.level = function () { var e = SD.E; return { scale: e.renderer.getPixelRatio(), fx: e.fx, fps: Math.round(e.fps * 10) / 10, tier: e.autoTier == null ? null : e.autoTier }; };
+  P.level = function () { var e = SD.E; return { scale: e.renderer.getPixelRatio(), fx: e.fx, fps: Math.round(e.fps * 10) / 10, level: e.quality }; };
+  /* made-up slow graphics: k ms for every picture at scale 1 with the plain look (see MACHINES) */
+  P.machine = function (k) {
+    if (P.busy) SD.E.offUpdate(P.busy); P.busy = null; if (!k) return 0;
+    P.busy = function () { var e = SD.E, end = performance.now() + k * Math.pow(e.renderer.getPixelRatio(), 2) * (e.fx ? 1.5 : 1); while (performance.now() < end); };
+    SD.E.onUpdate(P.busy); return k;
+  };
 })();"""
 
 def load(path):
@@ -157,6 +169,7 @@ class Lap:
     def __init__(self, a):
         self.a = a
         if not a.card: os.environ.pop("CHROME", None)
+        if a.settle: a.level = "auto"
         seed = {"players": [{"id": "speed", "name": "Speed", "grade": 3, "subject": "both", "coins": 40, "look": LOOK}],
                 "settings": {"v": 3, "roamLimit": 0, "unlockAllGames": True, "quality": a.level}}
         # the graphics level is this computer's own choice, kept apart from the players (save.js): the engine reads it before the save
@@ -214,11 +227,12 @@ def leak_table(leaks):
         out.append(f"{g:9}  {seq('heapMB'):40}  {seq('geometries'):24}  {seq('textures')}")
     return "\n".join(out)
 
-def compare(report, budget):
-    """Problems as text: one for every number over its budget."""
+def compare(report, budget, whole=True):
+    """Problems as text: one for every number over its budget. whole: every place of the budget must be there."""
     bad, allowed, want = [], budget["allowed"], budget["places"]
     for g, w in want.items():
         got = report["places"].get(g)
+        if not got and not whole: continue
         if not got or got.get("error") or "frame" not in got: bad.append(f"{g}: no numbers" + (f" ({got['error']})" if got and got.get("error") else "")); continue
         for key, rule in allowed.items():
             if key == "why" or w.get(key) is None or got.get(key) is None: continue
@@ -232,41 +246,99 @@ def compare(report, budget):
             if d > grow[key]: bad.append(f"{g}: {key} grew by {r1(d)} from the first play to the last ({k[1][key]} to {k[-1][key]}); at most {grow[key]}")
     return bad
 
+# Made-up slow graphics for --settle: every picture costs "k" ms at picture scale 1 with the plain look, and that goes with
+# the number of dots and half as much again for the soft look, as on a chip that cannot fill the screen fast enough.
+MACHINES = [("a little too slow", [(60, 20)]), ("slow", [(60, 45)]), ("very slow", [(60, 75)]),
+            ("busy now and then", [(16, 12), (14, 40), (16, 12), (14, 40), (16, 12), (14, 40), (16, 12), (14, 40), (30, 12)])]
+
 def settle(lap, a):
-    """The automatic level, watched every 2 seconds: it must come to rest and stay there."""
-    b = lap.b; out = {}
-    for place in ["town"] + [g for g in a.games if g != "town"][:1]:
-        if place != "town": b.ev(f"__pg.start('{place}')")
-        seen = []
-        for _ in range(int(a.secs * 4 / 2)):
-            b.ev(f"__pg.run('{place}', 2)"); seen.append(b.ev("__pg.level()"))
-        out[place] = seen
-        steps = [(s["scale"], s["fx"], s["tier"]) for s in seen]
-        changes = sum(1 for x, y in zip(steps, steps[1:]) if x != y)
-        back = sum(1 for x, y, z in zip(steps, steps[1:], steps[2:]) if x == z and x != y)
-        print(f"{place}: " + " ".join(f"{s['scale']}{'' if s['fx'] else 'p'}@{s['fps']}" for s in seen))
-        print(f"  {changes} change(s), {back} there-and-back; at rest for the last {next((i for i, x in enumerate(reversed(steps)) if x != steps[-1]), len(steps)) * 2} s")
-        if place != "town": b.ev(f"__pg.leave('{place}')")
+    """The automatic level on made-up slow graphics, looked at every 2 seconds. It must come to rest on a steady load, and
+    must not swing with a load that comes and goes. Gives the problems as text."""
+    b, seen, bad = lap.b, {}, []
+    b.ev("SD.Town.test.teleport('home'); 0")
+    for name, plan in MACHINES:
+        b.ev("__pg.machine(0); SD.E.applyQuality('auto'); 0"); time.sleep(1); path = []
+        for secs, k in plan:
+            b.ev(f"__pg.machine({k})")
+            for _ in range(secs // 2): time.sleep(2); path.append(dict(b.ev("__pg.level()"), k=k))
+        b.ev("__pg.machine(0)")
+        steps = [(s["scale"], s["fx"]) for s in path]
+        changes = [i for i in range(1, len(steps)) if steps[i] != steps[i - 1]]
+        up = [(steps[i][1], steps[i][0]) > (steps[i - 1][1], steps[i - 1][0]) for i in changes]
+        ups, bounces = sum(up), sum(1 for i in range(1, len(up)) if up[i - 1] and not up[i])   # a bounce: a climb that had to be given back
+        rest = (len(steps) - (changes[-1] if changes else 0)) * 2
+        seen[name] = path
+        print(f"{name}: " + " ".join(f"{s['scale']:g}{'' if s['fx'] else 'p'}/{s['fps']:.0f}" for s in path))
+        print(f"  {len(changes)} change(s), {ups} of them up, {bounces} climb(s) given back; at rest for the last {rest} s; ends at scale {steps[-1][0]:g}, {'soft' if steps[-1][1] else 'plain'} look, {path[-1]['fps']:.0f} a second")
+        # a steady load: only down (scale, then the look), so it ends by itself; a load that comes and goes: three climbs given back at most
+        if len(plan) == 1 and (ups or len(changes) > 4): bad.append(f"{name}: {len(changes)} changes, {ups} of them up, on a steady load")
+        if len(plan) == 1 and rest < 10: bad.append(f"{name}: still changing after {len(steps) * 2 - rest} s")
+        if bounces > 3: bad.append(f"{name}: gave back {bounces} climbs; after the third it must stay")
+    return seen, bad
+
+def slowest(runs):
+    """One report with the slowest number of several runs; of the five plays, the run that grew most."""
+    out = json.loads(json.dumps(runs[-1]))
+    for g, row in out["places"].items():
+        same = [r["places"][g] for r in runs if g in r["places"]]
+        for k in KEEP:
+            v = [x[k] for x in same if x.get(k) is not None]
+            if v: row[k] = max(v)
+        if any(x.get("error") for x in same): row["error"] = next(x["error"] for x in same if x.get("error"))
+    grew = lambda k: k[-1]["heapMB"] - k[1]["heapMB"] if len(k) > 2 else 0
+    for g in out.get("leaks") or {}: out["leaks"][g] = max((r["leaks"][g] for r in runs if g in (r.get("leaks") or {})), key=grew)
+    out["errors"] = [e for r in runs for e in r.get("errors") or []]
     return out
+
+def set_budget(report, budget, runs):
+    budget = budget or {}
+    budget.update({"chip": report["chip"], "host": report["host"], "screen": report["screen"], "throttle": report["throttle"], "level": report["level"], "taken": report["date"], "build": report["build"], "runs": runs,
+                   "places": {g: {k: r[k] for k in KEEP if r.get(k) is not None} for g, r in report["places"].items()}})
+    text = json.dumps(budget, indent=1, ensure_ascii=False)
+    text = re.sub(r"\{\n\s+(\"(?:frame|kind|heapMB)\"[^{}]*?)\n\s+\}", lambda m: "{ " + re.sub(r"\s*\n\s*", " ", m[1]) + " }", text)   # one line for each place
+    with open(BUDGET, "w", encoding="utf-8") as fh: fh.write(text + "\n")
+
+def finish(a, report, budget, t0, runs):
+    """The tables, then the budget: written (--set) or compared. Ends the program."""
+    places, leaks = report["places"], report.get("leaks") or {}
+    print("\n" + table(places))
+    if leaks: print("\n" + leak_table(leaks))
+    bad = list(report.get("errors") or []) + [f"{g}: {r['error']}" for g, r in places.items() if r.get("error")]
+    if a.set:
+        if bad: print("perf_games: this run had a problem, so it is no budget. " + "; ".join(bad)); sys.exit(1)
+        set_budget(report, budget, runs); print(f"budget written to {os.path.relpath(BUDGET, shot.ROOT)}"); sys.exit(0)
+    if not budget or not budget.get("places"): print("no budget yet: nothing compared")
+    elif not SOFTWARE.search(report["chip"]) or report.get("level") != "low" or report.get("throttle") != 4 or report.get("changed"): print("not the budget's conditions: nothing compared")
+    else: bad += compare(report, budget, whole=len(places) >= len(budget["places"]))
+    for p in bad: print("FAIL " + p)
+    print(f"perf_games: {'FAIL, ' + str(len(bad)) + ' problem(s)' if bad else 'ok'} ({time.time() - t0:.0f} s)")
+    sys.exit(1 if bad else 0)
 
 def main():
     ap = argparse.ArgumentParser(description="Every game and the town on a slow computer, against a budget.")
     for f in ("card", "profile", "set", "settle"): ap.add_argument("--" + f, action="store_true")
     ap.add_argument("--games", default=""); ap.add_argument("--secs", type=float, default=12); ap.add_argument("--plays", type=int, default=5); ap.add_argument("--level", default="low", choices=["low", "auto", "high"])
     ap.add_argument("--throttle", type=float, default=4); ap.add_argument("--root", default=""); ap.add_argument("--pre", default=""); ap.add_argument("--out", default=os.path.join(shot.ROOT, "test-results", "perf", "games.json"))
+    ap.add_argument("--report", nargs="+")
     a = ap.parse_args()
     budget = load(BUDGET) if os.path.isfile(BUDGET) else None
-    whole = not (a.games or a.card or a.profile or a.pre or a.root or a.level != "low" or a.throttle != 4 or a.settle)
-    if a.set and not whole: print("perf_games: a budget is the whole run as it is: no other switches with --set"); sys.exit(2)
-    t0 = time.time(); places, leaks, errors = {}, {}, []
+    changed = bool(a.card or a.profile or a.pre or a.level != "low" or a.throttle != 4 or a.settle or a.secs != 12)   # then it is not what the budget measured
+    if a.set and (changed or a.games or a.root or a.plays != 5): print("perf_games: a budget is the whole run as it is: no other switches with --set"); sys.exit(2)
+    t0 = time.time(); places, leaks = {}, {}
+    if a.report:
+        runs = [load(f) for f in a.report]; report = slowest(runs)
+        if a.set and any(r.get("changed") or not SOFTWARE.search(r["chip"]) for r in runs): print("perf_games: a budget needs whole runs in software drawing, 4x slower, on the Fastest level"); sys.exit(2)
+        print(f"{report['chip']}\n{len(runs)} run(s), the slowest number of each")
+        finish(a, report, budget, t0, len(runs))
     with Lap(a) as lap:
         lap.open(); b = lap.b
         a.games = [g for g in (a.games.split(",") if a.games else ["town"] + lap.games) if g]
         unknown = [g for g in a.games if g != "town" and g not in lap.games]
         if unknown: print(f"perf_games: no game {unknown[0]}. There are: town, {', '.join(lap.games)}"); sys.exit(2)
-        print(f"{lap.chip}\n1366x768, processor {a.throttle:g}x slower, graphics setting {a.level}", flush=True)
+        print(f"{lap.chip}\n1366x768, processor {a.throttle:g}x slower, graphics setting {'auto' if a.settle else a.level}", flush=True)
         if a.settle:
-            report = {"what": "Snow Day automatic level", "chip": lap.chip, "level": a.level, "seen": settle(lap, a)}
+            seen, bad = settle(lap, a)
+            report = {"what": "Snow Day automatic level", "chip": lap.chip, "seen": seen, "problems": bad}
         else:
             for g in a.games:
                 try:
@@ -286,32 +358,15 @@ def main():
                 for name, ms, share in r.get("hot") or []: print(f"          {share:3d}%  {ms:6d} ms  {name}")
             errors = [e[:300] for e in dict.fromkeys(b.errors()) if e.startswith(("[PAGE ERROR]", "[console.error]"))] + ["missing file: " + f for f in dict.fromkeys(b.srv.missing)]
             report = {"what": "Snow Day games on a slow computer", "v": 1, "date": time.strftime("%Y-%m-%d", time.gmtime()), "chip": lap.chip, "host": host(), "screen": "1366x768", "throttle": a.throttle, "level": a.level,
-                      "secs": a.secs, "build": subprocess.run(["git", "-C", shot.ROOT, "rev-parse", "--short=10", "HEAD"], capture_output=True, text=True).stdout.strip(), "places": places, "leaks": leaks, "errors": errors}
+                      "secs": a.secs, **({"changed": True} if changed else {}), "build": subprocess.run(["git", "-C", shot.ROOT, "rev-parse", "--short=10", "HEAD"], capture_output=True, text=True).stdout.strip(),
+                      "places": places, "leaks": leaks, "errors": errors}
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as fh: json.dump(report, fh, indent=1)
     print("numbers: " + a.out)
-    if a.settle: return
-    print("\n" + table(places));
-    if leaks: print("\n" + leak_table(leaks))
-    bad = list(errors) + [f"{g}: {r['error']}" for g, r in places.items() if r.get("error")]
-    if a.set:
-        if bad: print("perf_games: this run had a problem, so it is no budget. " + "; ".join(bad)); sys.exit(1)
-        set_budget(report, budget); print(f"budget written to {os.path.relpath(BUDGET, shot.ROOT)}"); return
-    if not budget or not budget.get("places"): print("no budget yet: nothing compared")
-    elif a.card or a.level != "low" or a.throttle != 4 or a.pre or a.profile: print("not the budget's conditions: nothing compared")
-    else: bad += compare(report, budget)
-    for p in bad: print("FAIL " + p)
-    print(f"perf_games: {'FAIL, ' + str(len(bad)) + ' problem(s)' if bad else 'ok'} ({time.time() - t0:.0f} s)")
-    sys.exit(1 if bad else 0)
-
-KEEP = ["frame", "p95", "busy", "cpu", "script", "calls", "callsMax", "triangles", "trianglesMax", "textures", "geometries", "first"]   # what the budget holds for each place
-def set_budget(report, budget):
-    budget = budget or {}
-    budget.update({"chip": report["chip"], "host": report["host"], "screen": report["screen"], "throttle": report["throttle"], "level": report["level"], "taken": report["date"], "build": report["build"],
-                   "places": {g: {k: r[k] for k in KEEP if r.get(k) is not None} for g, r in report["places"].items()}})
-    text = json.dumps(budget, indent=1, ensure_ascii=False)
-    text = re.sub(r"\{\n\s+(\"(?:frame|kind)\"[^{}]*?)\n\s+\}", lambda m: "{ " + re.sub(r"\s*\n\s*", " ", m[1]) + " }", text)   # one line for each place
-    with open(BUDGET, "w", encoding="utf-8") as fh: fh.write(text + "\n")
+    if not a.settle: finish(a, report, budget, t0, 1)
+    for p in report["problems"]: print("FAIL " + p)
+    print(f"perf_games: {'FAIL, ' + str(len(report['problems'])) + ' problem(s)' if report['problems'] else 'ok'} ({time.time() - t0:.0f} s)")
+    sys.exit(1 if report["problems"] else 0)
 
 if __name__ == "__main__":
     main()
