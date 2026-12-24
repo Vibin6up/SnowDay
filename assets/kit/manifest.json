@@ -5610,32 +5610,32 @@
   },
   "theme_aquarium": {
    "class": "building",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Aquarium house",
    "file": "theme_aquarium.glb",
-   "bytes": 173380,
-   "gzip": 65435,
-   "sha256": "99ee4693957775d16e1e70a7647dafc973265636810c970d793a44c2eed3f22e",
+   "bytes": 109536,
+   "gzip": 35175,
+   "sha256": "898fabe99c4e8b4881174a97e0ef3fbf192ff1a05f08270d50a6625ba12b0a94",
    "tris": [
-    3320,
-    1927,
-    530
+    2370,
+    1052,
+    398
    ],
    "verts": [
-    2637,
-    1559,
-    508
+    1695,
+    802,
+    350
    ],
    "lo": [
-    -6.2838,
+    -5.8046,
     0.0,
-    -3.3551
+    -3.2433
    ],
    "hi": [
-    6.282,
-    10.1049,
-    8.1124
+    5.7131,
+    9.98,
+    8.1115
    ],
    "sockets": [
     "door",
@@ -5664,7 +5664,6 @@
     "roof",
     "window_0",
     "window_1",
-    "window_2",
     "wreath",
     "yard_0",
     "yard_1",
@@ -5677,14 +5676,14 @@
    ],
    "shapes": [],
    "source": "art/buildings/theme_aquarium.py",
-   "source_hash": "a30213e1cac7bcef",
+   "source_hash": "7b2dad4beb1a7083",
    "theme": {
     "palette": {
-     "main": "#35A6A8",
-     "trim": "#FFF1D6",
-     "legs": "#2C5FAE",
-     "accent": "#F27F6B",
-     "fluff": "#FFF3E4"
+     "main": "#2A7FD4",
+     "trim": "#FFF0D8",
+     "legs": "#F27BA6",
+     "accent": "#8E5BD0",
+     "fluff": "#BFE9F2"
     },
     "recolour": [
      "main",
@@ -5697,46 +5696,47 @@
     "move1": {
      "kind": "spin",
      "pivot": [
-      -3.08,
-      2.4,
-      2.55
-     ],
-     "axis": [
-      0,
-      1,
-      0
-     ],
-     "period": 7.5,
-     "phase": 0.0
-    },
-    "move2": {
-     "kind": "spin",
-     "pivot": [
-      3.08,
-      2.4,
-      2.55
+      0.0,
+      4.5,
+      -0.3
      ],
      "axis": [
       0,
       -1,
       0
      ],
-     "period": 8.5,
-     "phase": 0.3
+     "period": 11.0,
+     "phase": 0.0
     },
-    "move3": {
+    "move2": {
      "kind": "spin",
      "pivot": [
       0.0,
-      7.98,
-      0.0
+      6.55,
+      -0.3
+     ],
+     "axis": [
+      0,
+      0,
+      -1
+     ],
+     "period": 6.0,
+     "phase": 0.0
+    },
+    "move3": {
+     "kind": "bob",
+     "pivot": [
+      -2.7,
+      8.4,
+      -0.8
      ],
      "axis": [
       0,
       1,
       0
      ],
-     "period": 6.0,
+     "amount": 0.22,
+     "period": 2.1,
      "phase": 0.0
     }
    }
@@ -5748,8 +5748,8 @@
    "title": "Cat house",
    "file": "theme_cat.glb",
    "bytes": 114184,
-   "gzip": 49793,
-   "sha256": "34e234ebd2399ea1ccecd9c125cf85864718f2757ffe1a27b3e74cc2098c9bb4",
+   "gzip": 49792,
+   "sha256": "d2e117924ff5f50668643990a4783ddbc493d56249fe30d4c47a3f8bdd3fcfa7",
    "tris": [
     3084,
     1348,
@@ -5811,7 +5811,7 @@
    ],
    "shapes": [],
    "source": "art/buildings/theme_cat.py",
-   "source_hash": "26c27b6470d12ad5",
+   "source_hash": "0370aa9c825c9e58",
    "theme": {
     "palette": {
      "main": "#E8923C",
@@ -5848,32 +5848,32 @@
   },
   "theme_dog": {
    "class": "building",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Dog house",
    "file": "theme_dog.glb",
-   "bytes": 124752,
-   "gzip": 46695,
-   "sha256": "3d905e8151fca57cb7b00a1876b23c181f23e5e1234ed8b60f07b2d1f94d0b0a",
+   "bytes": 119172,
+   "gzip": 51747,
+   "sha256": "4bfbcf10b7174fea31ad9ae1f50f7628e000f20dc4e4e2065a5dfa0541814782",
    "tris": [
-    2640,
-    1308,
-    421
+    3196,
+    1340,
+    376
    ],
    "verts": [
-    1912,
-    994,
-    365
+    1871,
+    823,
+    263
    ],
    "lo": [
-    -6.4117,
+    -6.6363,
     0.0,
-    -3.2341
+    -2.6038
    ],
    "hi": [
-    6.4254,
-    9.6617,
-    8.124
+    6.6298,
+    8.5634,
+    9.216
    ],
    "sockets": [
     "door",
@@ -5902,7 +5902,6 @@
     "roof",
     "window_0",
     "window_1",
-    "window_2",
     "wreath",
     "yard_0",
     "yard_1",
@@ -5915,13 +5914,13 @@
    ],
    "shapes": [],
    "source": "art/buildings/theme_dog.py",
-   "source_hash": "b129fc607fa70266",
+   "source_hash": "95d0737bae796b77",
    "theme": {
     "palette": {
-     "main": "#F1DFC0",
-     "trim": "#8A5A3A",
-     "legs": "#C1443F",
-     "accent": "#3B5B9A",
+     "main": "#D9A066",
+     "trim": "#FFF0D8",
+     "legs": "#7A4A2A",
+     "accent": "#FFC54D",
      "fluff": "#FFF3E4"
     },
     "recolour": [
@@ -5935,34 +5934,18 @@
     "move1": {
      "kind": "sway",
      "pivot": [
-      0.0,
-      7.45,
-      -2.55
+      3.2,
+      5.6,
+      -1.5
      ],
      "axis": [
       0,
       0,
       1
      ],
-     "deg": 20,
-     "period": 0.75,
+     "deg": 13,
+     "period": 0.9,
      "phase": 0.0
-    },
-    "move2": {
-     "kind": "bob",
-     "pivot": [
-      0.0,
-      5.42,
-      2.62
-     ],
-     "axis": [
-      0,
-      1,
-      0
-     ],
-     "amount": 0.09,
-     "period": 2.3,
-     "phase": 0.2
     }
    }
   },
@@ -5974,7 +5957,7 @@
    "file": "theme_icecastle.glb",
    "bytes": 127256,
    "gzip": 36579,
-   "sha256": "2c695f77e3ae4a2a34c378fd104e4e5633286556eb770d5c7bd5302ae0395e5a",
+   "sha256": "4d4be81bede4e4bc69ddc9cb189b8ce8cfa10177f13f63751fe730f4d0439711",
    "tris": [
     1350,
     819,
@@ -6037,7 +6020,7 @@
    ],
    "shapes": [],
    "source": "art/buildings/theme_icecastle.py",
-   "source_hash": "1ecc91fcd60b2cd9",
+   "source_hash": "2b9107b473de6d26",
    "theme": {
     "palette": {
      "main": "#8CCDEE",
@@ -6105,32 +6088,32 @@
   },
   "theme_snowfort": {
    "class": "building",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Snow fort",
    "file": "theme_snowfort.glb",
-   "bytes": 140536,
-   "gzip": 50386,
-   "sha256": "15dc2236307d6bb3f56684f6d0d25b61408d05c8b7c6e1af96bb4dcd8036eca6",
+   "bytes": 133956,
+   "gzip": 46186,
+   "sha256": "e95a6b02315f1b1e25eac1d587a2bc7fbd3904f30723e430db8dd6edc17a4a4e",
    "tris": [
-    3674,
-    1163,
-    374
+    3335,
+    1448,
+    422
    ],
    "verts": [
-    2500,
-    862,
-    291
+    2143,
+    954,
+    322
    ],
    "lo": [
-    -6.1826,
+    -5.7834,
     0.0,
-    -3.4079
+    -2.5323
    ],
    "hi": [
-    6.1593,
-    9.509,
-    8.1181
+    5.7084,
+    9.975,
+    8.1115
    ],
    "sockets": [
     "door",
@@ -6172,7 +6155,7 @@
    ],
    "shapes": [],
    "source": "art/buildings/theme_snowfort.py",
-   "source_hash": "fb139188806d9cae",
+   "source_hash": "d95ea16408f91bfb",
    "theme": {
     "palette": {
      "main": "#BFD9F2",
@@ -6192,8 +6175,8 @@
      "kind": "sway",
      "pivot": [
       0.0,
-      8.95,
-      -0.55
+      9.35,
+      -1.1
      ],
      "axis": [
       0,
@@ -6207,16 +6190,16 @@
     "move2": {
      "kind": "bob",
      "pivot": [
-      2.75,
-      4.12,
-      1.6
+      0.0,
+      6.55,
+      0.25
      ],
      "axis": [
       0,
       1,
       0
      ],
-     "amount": 0.22,
+     "amount": 0.3,
      "period": 3.3,
      "phase": 0.3
     }
@@ -6224,35 +6207,34 @@
   },
   "theme_workshop": {
    "class": "building",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Toy workshop",
    "file": "theme_workshop.glb",
-   "bytes": 195576,
-   "gzip": 69424,
-   "sha256": "58acc1b34cf620eb4a033c7d28826ce46e0c0eaee5ab240351d81f00379e0da7",
+   "bytes": 168724,
+   "gzip": 54124,
+   "sha256": "abb80544436738770c851ec5e5b5379167aadc18479fc7261392086571a89b19",
    "tris": [
-    3532,
-    2013,
-    657
+    3889,
+    2099,
+    731
    ],
    "verts": [
-    2985,
-    1853,
-    566
+    2466,
+    1377,
+    496
    ],
    "lo": [
-    -5.8477,
+    -5.7627,
     0.0,
-    -3.3539
+    -2.5131
    ],
    "hi": [
-    5.9343,
-    9.3172,
-    8.1215
+    7.62,
+    9.12,
+    8.1115
    ],
    "sockets": [
-    "chimney",
     "door",
     "fence_0",
     "fence_1",
@@ -6277,7 +6259,6 @@
     "mat",
     "ramp",
     "roof",
-    "smoke",
     "window_0",
     "window_1",
     "wreath",
@@ -6292,13 +6273,13 @@
    ],
    "shapes": [],
    "source": "art/buildings/theme_workshop.py",
-   "source_hash": "550a794d5af95534",
+   "source_hash": "4c49823ff896fbe9",
    "theme": {
     "palette": {
      "main": "#D9584A",
      "trim": "#FFF0D2",
-     "legs": "#2E7D5B",
-     "accent": "#F2B632",
+     "legs": "#2E9D6B",
+     "accent": "#3B7BD9",
      "fluff": "#FFF3E4"
     },
     "recolour": [
@@ -6312,14 +6293,14 @@
     "move1": {
      "kind": "spin",
      "pivot": [
-      -0.38,
-      4.95,
-      3.4499999999999997
+      0.0,
+      3.5,
+      0.0
      ],
      "axis": [
       0,
-      0,
-      1
+      -1,
+      0
      ],
      "period": 9.0,
      "phase": 0.0
@@ -6327,31 +6308,32 @@
     "move2": {
      "kind": "spin",
      "pivot": [
-      0.95,
-      4.5,
-      3.4499999999999997
-     ],
-     "axis": [
-      0,
-      0,
-      -1
-     ],
-     "period": 5.25,
-     "phase": 0.02
-    },
-    "move3": {
-     "kind": "spin",
-     "pivot": [
-      5.55,
-      2.55,
-      -0.35
+      6.15,
+      2.15,
+      0.0
      ],
      "axis": [
       1,
       0,
       0
      ],
-     "period": 4.0,
+     "period": 5.0,
+     "phase": 0.0
+    },
+    "move3": {
+     "kind": "bob",
+     "pivot": [
+      -3.72,
+      6.6,
+      -0.15
+     ],
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "amount": 0.22,
+     "period": 1.7,
      "phase": 0.0
     }
    }
@@ -6395,9 +6377,9 @@
  },
  "totals": {
   "files": 69,
-  "bytes": 3501892,
-  "gzip": 1487756,
-  "tris_lod0": 84244,
+  "bytes": 3399036,
+  "gzip": 1443047,
+  "tris_lod0": 83868,
   "clips": 36,
   "clip_bytes": 175228,
   "clip_gzip": 101759

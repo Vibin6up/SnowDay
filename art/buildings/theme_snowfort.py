@@ -1,8 +1,8 @@
-"""The snow fort: a keep built of big snow blocks, the way children build one, only as large as a house. Battlements
-all round, four round corner turrets, a taller round keep behind with a flag that flies, an arch of ice blocks round
-the door, piles of snowballs on the deck, and a snowman on watch who bobs up behind the battlements.
-Every other course of blocks carries a breath of slot main; ice and frames are slot trim; the flag, the door and the
-snowman's hat are slot accent."""
+"""The snow fort: the whole house is the fort every child wants to build. A great dome of packed snow blocks, laid
+in courses like an igloo, with a round lookout on top where a snowman keeps watch (he bobs up to look over the
+battlements) and a flag flies; two squat round bastions guard the door, which stands in an arch of ice blocks, and
+snowballs are piled ready on the deck. It is all snow (family snow), so it reads as built from the lot's own snow and
+not as a stone castle. Snow is slot fluff tinted with slot main, the ice arch slot trim, flag and hat slot accent."""
 import math
 import numpy as np
 import clay
@@ -10,23 +10,34 @@ from clay import *
 from _house import *
 from _theme import *
 
-ASSET = dict(id="theme_snowfort", cls="building", version=1, title="Snow fort",
+ASSET = dict(id="theme_snowfort", cls="building", version=2, title="Snow fort",
              theme=dict(palette=dict(main="#BFD9F2", trim="#9FD4EE", legs="#6FA8DC", accent="#E4574F", fluff="#FFFFFF"), recolour=["main", "trim", "accent"]))
-H = 3.9
-KEEP = (0.0, -0.55, 1.95, 6.7)              # x, z, radius, top
-FLAG = (0.0, 8.95, -0.55)
-SENTRY = (2.75, H + 0.22, 1.6)
+DA, DB, DC = 5.0, 6.3, 2.5                  # the dome: half width, height, half depth (its front stands at the door's wall)
+CH = 0.78                                   # one course of blocks
+LOOK = (0.0, -0.1, 1.55, 6.75)              # the lookout on top: x, z, radius, top
+FLAG = (0.0, 9.35, -0.1)
+SENTRY = (0.0, 5.55, 0.25)
+BAST = (4.25, 2.35, 1.15, 3.05)             # the bastions: x, z, radius, top
+
+
+def dome_f(y):
+    return math.sqrt(max(1.0 - (y / DB) ** 2, 0.0))
+
+
+def dome_z(x, y):
+    f = dome_f(y)
+    return DC * f * math.sqrt(max(1.0 - (x / (DA * f)) ** 2, 0.0))
 
 
 def snow_block(c, h, tint=0.0, drop="y-"):
     return paint(box(c, h, 0.09, drop), slot="fluff", slot2="main", mix=tint, fam="snow")
 
 
-def turret(x, z, r, top, crenels):
+def turret(x, z, r, top, crenels, y0=0.0):
     lod = clay.LOD
     seg = Q(10, 7, 5)
-    prof = [(r * 1.10, 0.0), (r, 0.5), (r * 0.95, top - 0.5), (r * 1.12, top - 0.28), (r * 1.12, top), (r * 0.8, top + 0.02), (r * 0.8, top - 0.2)] if lod == 0 else \
-           [(r * 1.08, 0.0), (r * 0.95, top - 0.5), (r * 1.12, top - 0.2), (r * 1.10, top), (0.0, top - 0.02)]
+    prof = [(r * 1.10, y0), (r, y0 + 0.5), (r * 0.95, top - 0.5), (r * 1.12, top - 0.28), (r * 1.12, top), (r * 0.8, top + 0.02), (r * 0.8, top - 0.2)] if lod == 0 else \
+           [(r * 1.08, y0), (r * 0.95, top - 0.5), (r * 1.12, top - 0.2), (r * 1.10, top), (0.0, top - 0.02)]
     t = lathe(prof, seg, (x, 0, z))
     wobble(t, 0.035, 0.7, int(abs(x * 7 + z * 3)))
     yy = np.clip(t["v"][:, 1] / top, 0, 1)
@@ -41,94 +52,100 @@ def turret(x, z, r, top, crenels):
 
 def build(lod):
     parts = lot()
-    # the walls: courses of blocks, every other course a little proud and a little tinted
-    n = 6
-    ch = H / n
-    for i in range(n):
-        inset = 0.05 * (i % 2)
-        drop = "y-" if i == 0 else "y- y+" if i < n - 1 else "y-"
-        if lod == 2 and i > 0:
-            break
-        hh = ch / 2 if lod < 2 else H / 2
-        parts.append(snow_block((0, (i + 0.5) * ch if lod < 2 else H / 2, 0), (HX + 0.10 - inset, hh + 0.01, HZ + 0.10 - inset), 0.10 + 0.25 * (i % 2), drop))
-    if lod == 0:                                                 # upright joints between blocks: thin shaded grooves on the front
+    # the dome, laid in courses: each course steps in a little, and every other one is a shade bluer
+    n = int(DB / CH)
+    prof = []
+    if lod < 2:
         for i in range(n):
-            for k in range(-4, 5):
-                x = k * 1.12 + (0.56 if i % 2 else 0.0)
-                if abs(x) < 1.15 and i < 5 or abs(x) > 4.3:
-                    continue
-                q = quadpart([(x - 0.03, i * ch + 0.07, HZ + 0.108), (x + 0.03, i * ch + 0.07, HZ + 0.108), (x + 0.03, (i + 1) * ch - 0.07, HZ + 0.108), (x - 0.03, (i + 1) * ch - 0.07, HZ + 0.108)], (0, 0, 1))
-                q["ao"] *= 0.62
-                parts.append(paint(q, slot="fluff", slot2="main", mix=0.5, fam="snow"))
-    # battlements along the front and the sides
-    if lod < 2:
-        for k in range(-3, 4):
-            if k != 0:
-                parts.append(snow_block((k * 1.12, H + 0.26, HZ - 0.22), (0.34, 0.28, 0.30), 0.14 * (k % 2)))
-        for sx in (-1, 1):
-            for z in ((-1.2, 0.3) if lod == 0 else (-0.4,)):
-                parts.append(snow_block((sx * (HX - 0.22), H + 0.26, z), (0.30, 0.28, 0.34), 0.1))
+            y0, y1 = i * CH, (i + 1) * CH
+            prof += [(DA * dome_f(y0) + 0.07, y0 + 0.02), (DA * dome_f(y1) + 0.07, y1 - 0.03)]
+        prof += [(DA * dome_f(n * CH), n * CH), (0.0, DB - 0.05)]
     else:
-        parts.append(snow_block((0, H + 0.2, HZ - 0.25), (3.6, 0.22, 0.28), 0.1))
-    # turrets and the keep
-    parts += turret(-HX + 0.1, HZ - 0.1, 1.12, 5.1, Q(6, 4)) + turret(HX - 0.1, HZ - 0.1, 1.12, 5.1, Q(6, 4))
-    if lod < 2:
-        parts += turret(-HX + 0.2, -HZ + 0.2, 0.95, 4.5, Q(5, 0)) + turret(HX - 0.2, -HZ + 0.2, 0.95, 4.5, Q(5, 0))
-    parts += turret(KEEP[0], KEEP[1], KEEP[2], KEEP[3], Q(9, 6))
-    for sx in (-1, 1):                                           # lit slits in the front turrets and the keep
-        w = sbox((0, 3.6, 1.12 + 0.03), (0.16, 0.45, 0.05), "z-")
-        parts.append(turn(paint(w, "flame", fam="glow"), sx * 0.35, (sx * (HX - 0.1), 0, HZ - 0.1)))
-    for a in (-0.55, 0.55) if lod < 2 else (0.0,):
-        w = sbox((0, 5.35, KEEP[2] * 0.97 + 0.03), (0.2, 0.5, 0.05), "z-")
-        parts.append(turn(paint(w, "flame", fam="glow"), a, (KEEP[0], 0, KEEP[1])))
-    # windows: lit, framed in ice
+        prof = [(DA + 0.05, 0.0), (DA * dome_f(2.4), 2.4), (DA * dome_f(4.4), 4.4), (DA * dome_f(5.6), 5.6), (0.0, DB - 0.05)]
+    dm = lathe(prof, Q(22, 14, 10), (0, 0, 0), (1, DC / DA))
+    yv = dm["v"][:, 1].copy()
+    wobble(dm, 0.04, 0.9, 11)
+    band = np.floor((yv - 0.04) / CH).astype(int) % 2
+    paint(dm, slot="fluff", slot2="main", mix=0.10 + 0.36 * band + 0.05 * noise(dm["v"], 1.2, 4), fam="snow")
+    parts.append(shade(dm, 0.80, 1.0))
+    if lod == 0:                                                 # upright joints between the blocks, on the front half
+        for i in range(n - 2):
+            y0, y1 = i * CH + 0.08, (i + 1) * CH - 0.08
+            f0, f1 = dome_f(y0), dome_f(y1)
+            m = 9 - i
+            for k in range(m):
+                a = -1.25 + 2.5 * (k + (0.5 if i % 2 else 0.0)) / m
+                if abs(math.sin(a) * DA * f0) < 1.75 and y0 < 3.6:
+                    continue
+                P0 = [((DA * f + 0.075) * math.sin(a + d), y, (DC * f + 0.075) * math.cos(a + d)) for (f, y) in ((f0, y0), (f1, y1)) for d in (-0.008, 0.008)]
+                q = quadpart([P0[0], P0[1], P0[3], P0[2]], (math.sin(a), 0.3, math.cos(a)))
+                q["ao"] *= 0.6
+                parts.append(paint(q, slot="fluff", slot2="main", mix=0.6, fam="snow"))
+    # the lookout on top, with battlements, and the two bastions by the door
+    parts += turret(LOOK[0], LOOK[1], LOOK[2], LOOK[3], Q(8, 6), y0=4.6)
     for sx in (-1, 1):
-        w = join(flat(window(1.25, 1.35, shutters=False, snow=True, seed=4 + sx)))
-        parts.append(xf(w, (sx * 3.0, 2.2, HZ + 0.11)))
-    # the arch of ice blocks round the door
+        parts += turret(sx * BAST[0], BAST[1], BAST[2], BAST[3], Q(6, 5))
+        w = sbox((0, 1.9, BAST[2] + 0.03), (0.15, 0.42, 0.05), "z-")
+        w["ao"][:] = 1.0
+        parts.append(turn(paint(w, "flame", fam="glow"), sx * 0.25, (sx * BAST[0], 0, BAST[1])))
+    # round lit windows in the dome, framed in ice
+    for sx in (-1, 1):
+        wx, wy = sx * 2.75, 2.45
+        wz = dome_z(wx, wy)
+        nrm = (wx / DA ** 2, wy / DB ** 2, wz / DC ** 2)
+        parts += round_window((wx, wy, wz + 0.02), 0.62, n=nrm, seg=Q(12, 8, 6), slot="trim", frame=0.15)
+    w = sbox((0, 5.9, LOOK[2] * 0.98 + 0.03), (0.17, 0.36, 0.05), "z-")
+    w["ao"][:] = 1.0
+    parts.append(turn(paint(w, "flame", fam="glow"), 0.0, (LOOK[0], 0, LOOK[1])))
+    # the arch of ice blocks round the door, and a wall of packed snow behind the door
+    bk = quadpart([(-1.1, 0.0, HZ), (1.1, 0.0, HZ), (1.1, 3.5, HZ), (-1.1, 3.5, HZ)], (0, 0, 1))
+    bk["ao"] *= 0.8
+    parts.append(paint(bk, slot="fluff", slot2="main", mix=0.35, fam="snow"))
     nb = Q(7, 5, 3)
     for k in range(nb):
         a = math.pi * (k + 0.5) / nb
-        cx, cy = math.cos(a) * 1.28, DECK_Y + 2.45 + math.sin(a) * 0.95
-        b = box((0, 0, 0), (0.30, 0.24, 0.22), 0.07, "z-")
-        b = xf(b, (cx, cy, HZ + 0.20), rot=(0, 0, a - math.pi / 2))
+        cx, cy = math.cos(a) * 1.30, DECK_Y + 2.45 + math.sin(a) * 0.98
+        b = box((0, 0, 0), (0.32, 0.25, 0.42), 0.07, "z-")
+        b = xf(b, (cx, cy, HZ + 0.22), rot=(0, 0, a - math.pi / 2))
         parts.append(paint(b, slot="trim", slot2="fluff", mix=0.25 * (k % 2), fam="ice"))
     for sx in (-1, 1):
-        parts.append(paint(box((sx * 1.28, DECK_Y + 1.2, HZ + 0.20), (0.26, 1.2, 0.22), 0.07, "z- y-"), slot="trim", fam="ice"))
+        parts.append(paint(box((sx * 1.30, DECK_Y + 1.2, HZ + 0.22), (0.28, 1.2, 0.42), 0.07, "z- y-"), slot="trim", fam="ice"))
     # snowball piles on the deck's front corners
     for sx in (-1, 1):
         cx, cz = sx * 2.72, 5.12
         balls = [(0.24, 0, 0.2), (-0.24, 0, 0.2), (0.0, 0, -0.22), (0.0, 0.36, 0.06)] if lod < 2 else [(0, 0.1, 0)]
         for (dx, dy, dz) in balls:
             parts.append(paint(ball((cx + dx, DECK_Y + 0.24 + dy, cz + dz), 0.26 if lod < 2 else 0.45, Q(7, 5, 4), Q(5, 3, 2)), "snow_lit", fam="snow"))
-    # the snowman on watch (he bobs up and down behind the battlements)
+    # the snowman on watch in the lookout (he bobs up to look over the battlements)
     sx, sy, sz = SENTRY
-    sm = [paint(ball((sx, sy + 0.42, sz), 0.50, Q(9, 7, 5), Q(6, 4, 3)), "snow_lit", fam="snow"),
-          paint(ball((sx, sy + 1.08, sz), 0.38, Q(9, 7, 5), Q(6, 4, 3)), "snow_lit", fam="snow")]
-    sm.append(paint(spike((sx, sy + 1.08, sz + 0.34), (sx + 0.03, sy + 1.05, sz + 0.78), 0.08, 5), "carrot"))
-    hat = lathe([(0.40, 0.0), (0.40, 0.05), (0.27, 0.06), (0.25, 0.42), (0.0, 0.44)], Q(8, 6, 5), (sx, sy + 1.36, sz))
+    sm = [paint(ball((sx, sy + 0.55, sz), 0.72, Q(9, 7, 5), Q(6, 4, 3)), "snow_lit", fam="snow"),
+          paint(ball((sx, sy + 1.52, sz), 0.56, Q(9, 7, 5), Q(6, 4, 3)), "snow_lit", fam="snow")]
+    sm.append(paint(spike((sx, sy + 1.52, sz + 0.5), (sx + 0.04, sy + 1.47, sz + 1.15), 0.11, 5), "carrot"))
+    hat = lathe([(0.60, 0.0), (0.60, 0.07), (0.40, 0.08), (0.37, 0.62), (0.0, 0.65)], Q(8, 6, 5), (sx, sy + 1.93, sz))
     sm.append(paint(hat, slot="accent", fam="wool"))
     if lod < 2:
-        for ex in (-0.14, 0.14):
-            sm.append(paint(ball((sx + ex, sy + 1.2, sz + 0.33), 0.05, 5, 3), "coal"))
-        sm.append(paint(span((sx + 0.3, sy + 0.75, sz), (sx + 0.95, sy + 1.3, sz + 0.1), 0.05, 0.05, 0.0), "bark", fam="wood"))
+        for ex in (-0.2, 0.2):
+            sm.append(paint(ball((sx + ex, sy + 1.70, sz + 0.48), 0.075, 5, 3), "coal"))
+        sm.append(paint(ball((sx, sy + 1.08, sz + 0.05), (0.60, 0.16, 0.60), Q(8, 6), 3), slot="accent", fam="wool"))          # his scarf
     parts.append(mover(join(flat(sm)), 2))
-    # the flag on the keep: it flies
-    parts.append(paint(cyl((FLAG[0], KEEP[3] - 0.2, FLAG[2]), 0.06, FLAG[1] - KEEP[3] + 0.75, Q(6, 4, 3)), "bark", fam="wood"))
-    fl = pennant(FLAG, 1.9, 1.0, "accent")
+    # the flag on the lookout: it flies
+    parts.append(paint(cyl((FLAG[0] + 0.0, LOOK[3] - 0.9, FLAG[2] - 1.0), 0.07, FLAG[1] - LOOK[3] + 1.45, Q(6, 4, 3)), "bark", fam="wood"))
+    fl = pennant((FLAG[0], FLAG[1], FLAG[2] - 1.0), 2.3, 1.25, "accent")
     parts.append(mover(fl, 1))
-    # snow lying on the keep and the turret tops, drifts at the walls, icicles under the battlements
+    # drifts at the foot, icicles under the arch
     if lod < 2:
-        parts.append(mound((KEEP[0] + 0.2, KEEP[3] - 0.1, KEEP[1]), (1.5, 0.35, 1.5), Q(9, 7), 2, 3, 0.05))
-        parts += drifts(4, 60)
-        parts += icicles([(x, H * 5 / 6 + 0.02, HZ + 0.12) for x in (-4.0, -3.3, -2.2, 2.0, 2.7, 3.9)], 4, 0.2, 0.5, 0.06)
-    return finish(parts, ao_dist=1.2, lean_amount=0.03, seed=47, strength=0.55)
+        parts += drifts(2, 60)
+        parts.append(mound((-3.2, -0.02, 2.2), (1.6, 0.5, 0.9), Q(8, 5), 2, 61, 0.05))
+        parts += icicles([(x, DECK_Y + 3.22, HZ + 0.5) for x in (-0.5, 0.1, 0.55)], 4, 0.18, 0.4, 0.055)
+    return finish(parts, ao_dist=1.2, lean_amount=0.0, seed=47, strength=0.55)
 
 
 def motion():
-    return {"move1": dict(kind="sway", pivot=list(FLAG), axis=[0, 1, 0], deg=15, period=2.7, phase=0.0),
-            "move2": dict(kind="bob", pivot=[SENTRY[0], SENTRY[1], SENTRY[2]], axis=[0, 1, 0], amount=0.22, period=3.3, phase=0.3)}
+    return {"move1": dict(kind="sway", pivot=[FLAG[0], FLAG[1], FLAG[2] - 1.0], axis=[0, 1, 0], deg=15, period=2.7, phase=0.0),
+            "move2": dict(kind="bob", pivot=[SENTRY[0], SENTRY[1] + 1.0, SENTRY[2]], axis=[0, 1, 0], amount=0.30, period=3.3, phase=0.3)}
 
 
 def sockets():
-    return theme_sockets(KEEP[3], H + 0.62, HZ - 0.2, windows=[(-3.0, 2.2, HZ), (3.0, 2.2, HZ), (0.0, 5.35, KEEP[1] + KEEP[2])], land=(-2.2, H + 0.05, 0.6), lights_half=4.2)
+    ly = 3.2
+    return theme_sockets(LOOK[3], ly, lambda x: dome_z(x, ly) + 0.14, windows=[(-2.75, 2.45, dome_z(2.75, 2.45)), (2.75, 2.45, dome_z(2.75, 2.45)), (0.0, 5.9, LOOK[1] + LOOK[2])],
+                         chimney=None, land=(-2.6, DB * dome_f(0) * 0 + 5.05, 0.0), lights_half=3.9)
