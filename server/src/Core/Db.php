@@ -71,6 +71,16 @@ final class Db
         }
     }
 
+    /**
+     * Has a newer release changed this database? After "back" the older code does not know every table, so it must not promise that somebody
+     * is deleted: it closes the account or the class, and the night job of the newer release does the rest. One query, asked only then.
+     */
+    public function isNewerThanCode(): bool
+    {
+        $newest = $this->one('SELECT name FROM schema_migrations ORDER BY version DESC LIMIT 1')['name'] ?? null;
+        return $newest !== null && !is_file(dirname(__DIR__, 2) . "/migrations/$newest");
+    }
+
     /** Is this error "that table or column does not exist"? True between a deploy and its migration. */
     public static function isMissingTable(\PDOException $e): bool
     {

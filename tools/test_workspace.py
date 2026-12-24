@@ -372,7 +372,7 @@ def charts():
                         if board: b.ev("SD.MathTools.close();0"); time.sleep(0.1); check(b.ev("document.querySelector('.ws-area').style.marginRight===''&&SD.Whiteboard.isOpen()"), "the board does not get its room back")
                 print(f"  {w}x{h} {big}  cell {r['cell'][0]} x {r['cell'][1]}", flush=True)
         # a chart opened from a moving game opens beside the board, and both go away together
-        print_size(b, "normal"); b.fit(1366, 768); b.ev("SD.Q.cancel();SD.App.startGame('sled');0"); need(b, "SD.Whiteboard.mode()==='world'&&__board().length===1", 60, "a sled question")
+        print_size(b, "normal"); b.fit(1366, 768); b.ev("SD.Q.cancel();SD.App.startGame('sled');0"); need(b, "document.querySelector('#sledPick .btn')", 30, "the slope picker"); b.ev("document.querySelector('#sledPick .btn').click();0"); need(b, "SD.Whiteboard.mode()==='world'&&__board().length===1", 60, "a sled question")
         b.ev("SD.MathTools.close();SD.MathTools.toggle('mult');0"); need(b, "SD.Whiteboard.isOpen()", 10, "the board with a chart"); time.sleep(0.5); r = b.ev(look); check(not r["bad"], f"chart in a game: {r['bad'][:4]}")
         tap(b, ".ws-back"); time.sleep(0.2); check(b.ev("!SD.Whiteboard.isOpen()&&!SD.MathTools.isOpen()&&!SD.E.paused"), "chart and board do not close together"); quiet(b, "charts")
 
@@ -431,7 +431,7 @@ def lost():
             else: blocked.add(file)
             with browser() as b:
                 if file in blocked: b.expect(r"\[request\] 404 .*/" + file.replace(".", r"\."), "taken away to see what the child is told")
-                enter(b); b.ev("SD.App.startGame('sled');0"); need(b, "SD.Whiteboard.mode()==='world'&&__board().length===1", 60, "a sled question")
+                enter(b); b.ev("SD.App.startGame('sled');0"); need(b, "document.querySelector('#sledPick .btn')", 30, "the slope picker"); b.ev("document.querySelector('#sledPick .btn').click();0"); need(b, "SD.Whiteboard.mode()==='world'&&__board().length===1", 60, "a sled question")
                 if early: time.sleep(2.2)
                 b.ev("__board()[0].click();0"); time.sleep(0.05)
                 if "reply" in what: time.sleep(0.4); check(b.ev("__see('#boardWait')==='ok'&&SD.E.paused"), f"{what}: no sign while it is on its way"); b.shot("opening.png")

@@ -68,7 +68,7 @@ final class PrivateConfig
         if ($path === '') {
             $path = dirname($app) . '/snowday-private/config.php';
             $home = (string) getenv('HOME');
-            if (!is_file($path) && $home !== '') {
+            if (!is_file($path) && $home !== '' && \sd_release($app) === null) {      // a release never takes one from elsewhere: it may be the other site's
                 $path = "$home/snowday-private/config.php";
             }
         }
@@ -102,7 +102,9 @@ final class PrivateConfig
         if ($web) {
             http_response_code(200);
         }
-        return new self($values, dirname($real));
+        $config = new self($values, dirname($real));
+        $wrong = \sd_wrong_env($app, $config->env);
+        return $wrong === null ? $config : throw new ConfigError($wrong);
     }
 
     /** One value by path, such as get('db', 'dsn'); null when it is not there. */

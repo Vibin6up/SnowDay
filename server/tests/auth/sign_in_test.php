@@ -419,6 +419,8 @@ same([200, 200, 404, 200, 200], array_map(fn ($a) => $try($people['owner'], $a),
 same([200, 401, 401], [$try($people['student'], '/t/student'), $try($people['student'], '/t/pre'), $try($new(), '/t/staff')], 'and the rest');
 
 echo "- production\n";
+$admin->exec("REPLACE INTO app_kv (k, v, updated_at) VALUES ('site.name', 'game.example.test', UTC_TIMESTAMP())");       // as the first migrate on the host leaves it
+register_shutdown_function(static fn () => $admin->exec("DELETE FROM app_kv WHERE k = 'site.name'"));
 $prod = $write('prod', ['env' => 'production', 'origins' => ['https://game.example.test'], 'cookie' => ['secure' => true], 'google_client_id' => CLIENT_ID,
     'google_keys' => $google->keySet()]);
 $live = test_server($prod) . '/api/v1';

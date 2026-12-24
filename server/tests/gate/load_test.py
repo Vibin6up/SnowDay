@@ -4,8 +4,8 @@
   SNOWDAY_DEV_NAME=<name> python3 server/tests/gate/load_test.py [--minutes 10] [--students 60] [--burst 60] [--out numbers.json]
 
 Needs "dev.py up" and "seed" for <name>, and the local test sign-in, so it cannot run against the real site. This computer is
-not the host: the numbers say whether the code is lean (queries, no slow call, no errors), not how fast the host will be. Run it
-again on staging from a second computer before the first lesson, with a test sign-in switched on there for that hour only.
+not the host: the numbers say whether the code is lean (queries, no slow call, no errors), not how fast the host will be. It cannot
+run on the practice site either: the test sign-in exists only where the config says "local".
 
 Budgets (PLAT-16): half of all calls under 60 ms, 95 of 100 under 250 ms, 8 queries at most for one sync. Exits 1 when one is
 broken or more than 1 call in 1,000 fails.
@@ -173,7 +173,7 @@ def main():
     broken = [w for w, no in ((f"p50 {total['p50']:.0f} ms, budget {P50_MS}", total["p50"] > P50_MS), (f"p95 {total['p95']:.0f} ms, budget {P95_MS}", total["p95"] > P95_MS),
               (f"{total['errors']} errors in {total['calls']} calls", total["errors"] > total["calls"] / 1000),
               (f"{queries.get('POST /sync')} queries for one sync, budget {SYNC_QUERIES}", (queries.get("POST /sync") or 0) > SYNC_QUERIES)) if no]
-    print(f"about {total['calls'] / (a.minutes * 60):.1f} calls a second. This computer is not the host: run it again on staging.")
+    print(f"about {total['calls'] / (a.minutes * 60):.1f} calls a second. This computer is not the host.")
     if a.out: json.dump(rows, open(a.out, "w"), indent=1)
     print("BUDGET BROKEN: " + "; ".join(broken) if broken else "within the budgets")
     sys.exit(1 if broken else 0)
