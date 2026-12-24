@@ -426,6 +426,11 @@ def join(*ps):
         o += len(p["v"])
     r = {k: np.concatenate([p[k] for p in ps]) for k in ("v", "n", "rgb", "ao", "sd")}
     r["t"] = np.concatenate(T)
+    if any("w" in p for p in ps):                           # bone weights: every joined part must have them
+        missing = [i for i, p in enumerate(ps) if "w" not in p]
+        if missing:
+            raise ValueError(f"join(): parts {missing} have no bone weights; call rigid() or give them weights first")
+        r["w"] = np.concatenate([p["w"] for p in ps])
     names = sorted({k for p in ps for k in p["morph"]})
     r["morph"] = {k: np.concatenate([p["morph"].get(k, np.zeros_like(p["v"])) for p in ps]) for k in names}
     return r
@@ -450,6 +455,16 @@ def flipx(p):
     q["t"] = q["t"][:, ::-1].copy()
     for d in q["morph"].values():
         d[:, 0] *= -1
+    if "w" in q:                                            # left bones <-> right bones
+        import kitspec as _K
+        names = [n for n, _ in _K.KID_BONES]
+        swap = [names.index(n[:-1] + ("R" if n[-1] == "L" else "L")) if n[-1] in "LR" and n[:-1] + ("R" if n[-1] == "L" else "L") in names else i for i, n in enumerate(names)]
+        q["w"] = q["w"][:, swap]
+    sw = {}
+    for k, d in q["morph"].items():                         # and the shapes that are named for a side
+        k2 = k[:-1] + ("R" if k[-1] == "L" else "L") if k[-1] in "LR" and k[:2] in ("x_", "h_") else k
+        sw[k2] = d
+    q["morph"] = sw
     return q
 
 
@@ -483,6 +498,8 @@ def compact(p):
     q = {k: p[k][used] for k in ("v", "n", "rgb", "ao", "sd")}
     q["t"] = idx[p["t"]]
     q["morph"] = {k: d[used] for k, d in p["morph"].items()}
+    if "w" in p:
+        q["w"] = p["w"][used]
     return q
 
 
@@ -604,7 +621,36 @@ def reduce(p, tris):
     k.balance()
     ix = np.array([k.find(x)[1] for x in v])
     q = dict(v=v, t=t, n=p["n"][ix], rgb=p["rgb"][ix], ao=p["ao"][ix], sd=p["sd"][ix], morph={m: d[ix] for m, d in p["morph"].items()})
+    if "w" in p:
+        q["w"] = p["w"][ix]
     return _fix_winding(q)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Bones. A rigged part carries p["w"]: one weight per vertex and bone (kitspec.KID_BONES order). The writer keeps
+# the four largest per vertex. Parts that do not bend follow one bone: rigid(part, "handL").
+# ---------------------------------------------------------------------------------------------------------------
+def bone_id(name):
+    import kitspec as _K
+    return [n for n, _ in _K.KID_BONES].index(name)
+
+
+def rigid(p, bone):
+    import kitspec as _K
+    p["w"] = np.zeros((len(p["v"]), len(_K.KID_BONES)))
+    p["w"][:, bone_id(bone)] = 1.0
+    return p
+
+
+def weights(p, **by_bone):
+    """weights(part, hips=array, spine=array ...): per-vertex weights by bone name, normalised to sum 1."""
+    import kitspec as _K
+    w = np.zeros((len(p["v"]), len(_K.KID_BONES)))
+    for k, a in by_bone.items():
+        w[:, bone_id(k)] = np.clip(np.broadcast_to(np.asarray(a, float), (len(p["v"]),)), 0, None)
+    w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+    p["w"] = w
+    return p
 
 
 def stats(p):
