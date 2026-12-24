@@ -115,7 +115,7 @@ def names():
         who = p.ev("document.querySelectorAll('.acct-name')[3].querySelector('span').textContent"); p.press(who); p.card("pictures"); ok(p.ev("__said.join('|')").find(word(cards[who]["badge"])) >= 0, f"a tap says the name and the shape: {who} {word(cards[who]['badge'])}")
         ok(p.ev("!!document.querySelector('#acctHead .acct-badge')"), "which stands on the next screen too, so a wrong tap shows"); p.press("Not me"); p.card("names"); ok(p.ev("document.querySelector('.acct-dots').getAttribute('aria-label')") == "Page 2 of 3", "“Not me” goes back to the same page")
         html = p.ev("document.documentElement.outerHTML"); ok("img/pictures" not in html, "no login picture is on the page with the names")
-        for w, h in ((1366, 600), (390, 844)): p.fit(w, h); time.sleep(.5); p.shot(f"names-{w}.png"); ok(p.ev("[].every.call(document.querySelectorAll('.acct-name,.acct-turn:not(:disabled)'),b=>{var r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.height>=60})"), f"{w}x{h}: big targets, nothing sticks out")
+        for w, h in ((1366, 600), (390, 844)): p.fit(w, h); time.sleep(.5); p.shot(f"names-{w}.png"); ok(p.ev("[].every.call(document.querySelectorAll('.acct-name,.acct-turn:not(:disabled)'),b=>{var r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.height>=60&&r.width>=100||b.classList.contains('acct-turn')&&r.width>=60&&r.height>=60})&&[].every.call(document.querySelectorAll('.acct-name'),b=>b.scrollWidth<=b.clientWidth+1)"), f"{w}x{h}: big targets, nothing sticks out")
 
 def twins():
     print("\n== the same child twice ==")
