@@ -276,6 +276,7 @@ def browser(web, home, practice):
         with driver.Browser({"w": 1366, "h": 768, "url": site.url + "/teach/?backend=sample"}) as b:
             b.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": listen}); b.call("POST", "/refresh")
             ok(b.wait_for("document.querySelector('#app').innerText.length > 40", 30), "browser: the teacher page draws itself"); time.sleep(1); csp = b.ev("window.__csp || []"); ok(not csp, "browser: and breaks no rule of its own policy", csp)
+            b.expect(r"\[request\] 503 .*/api/v1/bootstrap$", "this copy of the site has no server settings")
             b.call("POST", "/url", {"url": site.url + "/teach/owner/"}); time.sleep(2); csp = b.ev("window.__csp || []"); ok(not csp, "browser: nor does the owner page", csp)
 
 def all_of_it():

@@ -324,6 +324,7 @@ def adults():
     print("\n== grown-ups ==")
     GOOGLE.on()
     with Page(google=True) as p:
+        p.refused("403", r"(me/save|sync)", "an adult nobody has approved has no save at the server: the game keeps it on this computer")
         p.name = "a new adult"
         p.google("p11-dana", "dana.secret@office.example", "Dana", "Poe", hd="office.example")
         p.card("role"); p.look("role", zoom=True); p.press("I’m a teacher"); p.card("adult"); ok(p.ev(f"{FIND}('Make my account').disabled"), "the terms come first"); p.look("adult")
@@ -590,6 +591,7 @@ def left_open():
     print("\n== “Sign out” that the server has not heard ==")
     teach = "document.body.innerText"
     with Page() as p:
+        p.expect(r"\[request\] (net::ERR_CONNECTION_REFUSED|503) ", "the test stops the server, and closes it for repairs")
         p.name = "not signed out yet"
         p.test_sign_in("seed-p11-teach"); p.wait("location.pathname==='/teach/'&&" + teach + ".includes('Fir Room')", 25, "the classes"); p.go("/"); p.sees("Robin T.")
         web_stop(); p.press("Sign out"); p.press("Yes, sign out"); p.sees("You are NOT signed out yet"); t = p.text(); ok("close this browser" in t and "Try again" in t, "a grown-up is told in plain words, and what to do"); p.look("not-signed-out", zoom=True)
@@ -602,6 +604,7 @@ def left_open():
         ok(p.ev("(JSON.parse(localStorage.getItem('snowDay.account.v1'))||{}).out") == 2, "“Sign out” on the teacher page without a network leaves the same mark"); web_start(); p.go("/"); ok(p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401, "and the game ends it")
     person("lo", "Wren L.")
     with Page() as p:
+        p.expect(r"\[request\] (net::ERR_CONNECTION_REFUSED|503) ", "the test stops the server, and closes it for repairs")
         p.name = "a child, and nobody touches the page"
         p.test_sign_in("seed-p11-lo"); p.sees("Hi, Wren!"); web_stop(); p.press("Not you?"); p.press("Yes, sign out"); p.sees("Ask a grown-up"); ok("Wren" not in p.storage(), "a child is told to ask a grown-up; no name left"); p.look("not-signed-out-child")
         web_start(); n = "SELECT COUNT(*) FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.google_sub='seed-p11-lo' AND s.revoked_at IS NULL"
