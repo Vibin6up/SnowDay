@@ -81,6 +81,7 @@ these calls can change, pause, sign out or make an owner (`is_owner`).
 | `POST /teacher/redeem-code` | teacher, parent | `{code}` as typed | `200` **standing**, now approved. Then ask `GET /me` again. `code_invalid`, `already_approved`, `parents_closed`, `slow_down` |
 | `GET /owner/summary` | owner | | The numbers of the first page, see below |
 | `GET /owner/auto-joined` | owner | `?after=` an account id | `{accounts: [account + {ending, joined_at}], next}`: adults a staff ending approved, newest first, 50 at a time; also those paused or denied since |
+| `GET /teacher/help-contact` | approved teacher or parent | | `{contact}` from the private config (`help_contact`), null when it is not filled in. Nobody who waits or was denied: anybody with a Google account can do that |
 | `GET /owner/health` | owner | | `{as_of, local, accounts_mode, jobs: [{job, state, at, failed?}], server_errors: [{route, error, at, seen, last_at}], crashes: [{build, message, browser, seen, first_at, last_at}], more_crashes, unlikely: [{at, kind, reasons, counted, amount, student}], more_unlikely, days}`: is Snow Day well? `state`: `ok`, `late`, `never`, `stopped`. `unlikely` is `sync_flags`. Facts only; `teach/js/owner-health-more.js` has the words |
 | `GET /owner/pending` | owner | | `{pending: [waiting], more, parents_open}`, the longest wait first, 200 at most; `more`: there are others |
 | `POST /owner/pending/{uid}/approve` | owner, fresh | `{class_limit?}`, 1 to 10 (10) | `{account, classes}`. `not_waiting`, `parents_closed`, `account_paused` |
@@ -102,7 +103,7 @@ these calls can change, pause, sign out or make an owner (`is_owner`).
 | `POST /owner/schools`, `PATCH /owner/schools/{school}` | owner, fresh | `{name}` | `201` or `200 {school}` |
 | `DELETE /owner/schools/{school}` | owner, fresh | `{}` | `204`, for an empty one. `school_in_use` |
 | `GET /owner/domain-rules` | owner | | `{rules: [rule]}`; `rule.school`: `{id, name}`, null for a blocked one |
-| `POST /owner/domain-rules` | owner, fresh | `{domain, outcome, local_pattern?, priority?, note?, confirm?, school?}`. Without `school` it goes beside the endings of the same family of names, else into a school of its own | `201 {rule, waiting_teachers, more}`. `rule_exists`, `ending_is_both`, and the three questions `ending_in_use`, `confirm_staff_ending`, `rules_overlap` |
+| `POST /owner/domain-rules` | owner, fresh | `{domain, outcome, local_pattern?, priority?, note?, confirm?, school?}`. Without `school` it goes beside the endings of the same family of names (two schools fit: `422` on `school`), else into a school of its own | `201 {rule, waiting_teachers, more}`. `rule_exists`, `ending_is_both`, and the three questions `ending_in_use`, `confirm_staff_ending`, `rules_overlap` |
 | `PATCH /owner/domain-rules/{rule}` | owner, fresh | Any of the same fields; `local_pattern: null` takes a pattern away | `{rule, waiting_teachers, more}`, same `id`. One step: the old rule or the new one, never none. Refusals as for `POST` |
 | `GET /owner/domain-rules/{rule}/waiting-teachers` | owner | | `{waiting_teachers: [{id, display_name, email, asked_at}], more}`. See "Teachers who waited already" |
 | `POST /owner/domain-rules/{rule}/waiting-teachers/approve` | owner, fresh | `{accounts: [id]}`, 1 to 200 ids from that list | `{approved: [id], skipped: [id], waiting_teachers, more}`: the last two are who is left. `not_staff_ending` |
@@ -164,10 +165,10 @@ more in the middle. It helps to ask before the first change when less than a min
   account, 300 wrong ones an hour for one network, which is sixty people of one school using up all of theirs. A right code never counts, nor does a try that `slow_down` refused.
 
 ### Waiting list and accounts
-**waiting**: `{id, role, display_name, email, domain, workspace, approved_from_domain, asked_at, removed_after, can_approve}`. `workspace` is the school's
+**waiting**: `{id, role, display_name, email, domain, workspace, staff_ending, approved_from_domain, asked_at, removed_after, can_approve}`. `workspace` is the school's
 Google Workspace, null for a personal account. **`domain` null: Google does not vouch for the address**, so ask the person another way. `approved_from_domain`:
 how many approved adults share the domain. `email` can be null for somebody who was a student until now: it comes with their next sign-in.
-`can_approve` is false for parents while they are held.
+`staff_ending`: the address is exactly one of the staff endings the owner typed; for everybody else the page asks once more before "teacher". `can_approve` is false for parents while they are held.
 
 **account**: `{id, role, approval, approved_via: "code"/"owner"/"staff_ending"/null, approved_at, status: "active"/"suspended", display_name, email, domain, workspace, login: "google"/"roster",
 class: {id, name} or null, classes_owned, class_limit, created_at, last_login_at, last_active_day, can_change}`. For a student `email` and `class_limit` are null;
@@ -278,7 +279,7 @@ pilot needs one `domain_rules` row for the school before the first child signs i
 
 **Schools, and the pilot fence.** A **school** is a name the owner typed (`schools`) with its staff endings and its student endings (`school_endings`), which need not look alike.
 `Classes\Schools` says who belongs to which:
-- an approved **teacher**: the school the owner marked on their row (`school_people`); else the one whose staff ending is exactly their Google Workspace address's; else, as before schools, one whose student ending equals their domain or lies below it. A parent has none.
+- an approved **teacher**: the school the owner marked on their row (`school_people`); else the one whose staff ending is exactly their Google Workspace address's; else, as before schools, the one school whose student ending equals their domain or lies below it; when two schools fit, none. A parent has none.
 - a **child**: the school of the class where the picture card was made; else the one whose student ending fits the Google account; else none, as for a child the owner let in by address.
 
 While the flag is `pilot`: children with picture cards are made only in a class of a teacher who has a school (`school_not_open`, whose message is the sentence to send to the owner), and a child whose school is known
@@ -427,7 +428,7 @@ none today), room, school, or whether the class is full or closed; joining says 
 | `POST /teacher/classes/{cid}/roster/{sid}/unlock` | class, not a viewer | `{}` | `{unlocked: 1}`, or 0 when there was nothing to clear. The child may try again with **the same pictures**; sessions and `wrong_tries` stay |
 | `POST /teacher/classes/{cid}/roster/unlock-all` | class, not a viewer | `{}` | `{unlocked: 30}`: the same for the whole class |
 | `PUT /teacher/classes/{cid}/roster/{sid}/badge` | class, not a viewer | `{badge}`, 0 to 71 | `{badge, swapped_with}`: the id of the classmate who had it and now has this child's old one, or null |
-| `POST /teacher/classes/{cid}/students/{sid}/same-child` | class, not a viewer | `{child: id, dry_run?}`: the other one | `{done, keeps, kept, put_away, until, print_card}`. One of the two has a card, the other Google. The game that began first is kept and gets both sign-ins; the other account is closed, and removed after 30 days. `print_card`: the kept one had a card of its own, the other card is dead. `same_needs_both`, `not_in_class`, `family_class` |
+| `POST /teacher/classes/{cid}/students/{sid}/same-child` | class, not a viewer | `{child: id, dry_run?}`: the other one | `{done, keeps, kept, put_away, until, print_card}`. The Google account then counts as added (`linked`), so `DELETE .../google-link` takes it off at any time; while the other account is there (`apart_until` in `google-links`) it waits in that one for `take-apart`. One of the two has a card, the other Google. The game that began first is kept and gets both sign-ins; the other account is closed, and removed after 30 days. `print_card`: the kept one had a card of its own, the other card is dead. `same_needs_both`, `not_in_class`, `family_class` |
 | `DELETE /teacher/classes/{cid}/students/{sid}/roster` | class, not a viewer | `{}` | `204`. As `/remove`; for children with pictures only. `/admit` takes them back, with the same pictures |
 
 **card**: `{id, display_name, pictures: [three or four ids], locked, badge}`. `pictures` is null when the server cannot read them (its `csrf_key` was changed): offer a reset.

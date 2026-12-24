@@ -53,7 +53,7 @@ def owner():
         ok(order == [["Robin T.", "Approve as parent*", "Approve as teacher"], ["Dana P.", "Approve as parent*", "Approve as teacher"], ["Lee F.", "Approve as teacher*", "Approve as parent"]], f"a private address: parent first, whatever they said; a school's address: teacher first {order}")
         pic(p, "5-waiting-list.png"); p.press("Approve as teacher: Robin T."); ok(p.sees("A teacher can make classes, add children, and see their names, answers and reports."), "one more look before a stranger is a teacher"); p.shot("approve-teacher.png")
         p.press("Cancel"); ok(row("SELECT approval FROM users WHERE google_sub = 'seed-p16-priv'").endswith("pending"), "Cancel approves nobody"); p.press("Approve as teacher: Robin T."); p.sees("In the pilot"); p.press("Yes, approve as a teacher"); p.sees("is approved as a teacher")
-        p.press("Approve as parent: Dana P."); p.sees("Dana P. is approved as a parent"); p.press("Approve as teacher: Lee F."); p.sees("Lee F. is approved as a teacher")
+        p.press("Approve as parent: Dana P."); p.sees("Dana P. is approved as a parent"); p.press("Approve as teacher: Lee F."); ok(p.sees("elsewhere.example, which is not on your list of teacher endings"), "a school account of an ending nobody typed: one more look too"); p.press("Yes, approve as a teacher"); p.sees("Lee F. is approved as a teacher")
 
 def fence():
     print("\n== who may add children ==")
@@ -81,7 +81,8 @@ def parent():
     if "seed-p16-dad" not in sql("SELECT google_sub FROM users WHERE google_sub = 'seed-p16-dad';"): O.arrive("dad", "Dana Pine", "parent", "home.example", None)
     sql("UPDATE users SET approval = 'pending' WHERE google_sub = 'seed-p16-dad';")
     with T.Page() as p:
-        p.sign_in("seed-p16-dad"); p.sees("Hello, Dana P."); t = p.text(); ok("for families" in t and "for teachers" not in t and "class code generation" not in t, "waiting: not called a teacher"); p.press("See what your child does"); ok(p.sees("What the teacher sees"), "what the child does, already now"); p.press("Back")
+        p.sign_in("seed-p16-dad"); p.sees("Hello, Dana P."); t = p.text(); ok("for families" in t and "for teachers" not in t and "class code generation" not in t, "waiting: not called a teacher"); p.press("See what your child does"); ok(p.sees("What the teacher sees"), "what the child does, already now"); p.press("Back"); p.press("Help"); ok(p.sees("The owner of Snow Day has your request.") and not p.ev("!!document.querySelector('.help-contact')"), "somebody who waits is not given the contact"); p.press("Back")
+        sql("UPDATE users SET approval = 'revoked' WHERE google_sub = 'seed-p16-dad';"); p.call("POST", "/refresh"); p.press("Help"); p.sees("Press what fits"); ok("Still stuck" not in p.text() and "has your request" not in p.text(), "and somebody who was denied gets nothing")
     Person("seed-owner")("PATCH", f"/owner/users/{uid('dad')}", {"approval": "approved"})
     with T.Page(first_visit=True) as p:
         p.sign_in("seed-p16-dad"); ok(p.sees("Have a look around"), "approved: their own page"); time.sleep(1.5); ok(p.ev("location.search===''"), "and no tour of a teacher's page opens")
@@ -128,6 +129,7 @@ def twins():
         p.press("Next"); ok(p.sees("This game stays:") and p.sees("The two games are not added together"), "which game stays, before anything happens"); p.shot("same-child-sure.png"); p.press("Yes, the same child"); ok(p.sees("is one student now"), "done")
         ok(p.wait("!document.body.innerText.includes('here twice')") and int(row("SELECT COUNT(*) FROM enrollments e JOIN classes c ON c.id = e.class_id WHERE c.name = 'Tap Room' AND e.status = 'active'").split()[-1]) == 25, "25 children again")
         p.press("Birch D."); p.sees("It stands beside the name"); p.press("Change"); p.sees("A new shape for"); p.shot("badge-change.png"); p.press("red heart"); ok(p.sees("has the red heart now"), "the teacher can give another shape")
+        p.press("Close"); p.press("Birch D."); p.press("Undo Google"); ok(p.sees("Undo Google does not bring the other game back") and p.sees("Take them apart"), "the panel says what Undo Google does, and who takes the two apart"); time.sleep(.4); p.shot("undo-google-merged.png"); fits(p, "Undo Google"); p.press("Undo Google"); ok(p.sees("Google is taken off again"), "and it works on a merged student")
     with O.owner_page(to="people/student") as q:
         q.fill("Name or email", "Birch D"); q.press("Find"); q.wait("document.querySelectorAll('.people tbody tr').length>=1"); q.press("Birch D."); q.sees("Two accounts became this one"); q.press("Take them apart"); q.sees("Take the two apart?"); q.shot("take-apart.png"); q.press("Take them apart"); ok(q.sees("They are two students again"), "and the owner can take them apart")
 
@@ -141,7 +143,8 @@ def health():
         sql(f"""REPLACE INTO app_kv VALUES ('cron.backup', '{now - 50 * 3600}', UTC_TIMESTAMP()); INSERT INTO client_errors (build, sig, message, ua_family, seen, first_at, last_at) VALUES ('0.9.1', 'pilotpil', 'TypeError: hat is not on a head', 'ChromeOS Chrome 142', 3, UTC_TIMESTAMP(), UTC_TIMESTAMP());
             INSERT INTO sync_flags (user_id, eid, kind, reasons, enforced, amount, occurred_at, received_at) SELECT id, UNHEX(REPEAT('ab', 16)), 'coins', 'over_minute', 0, 400, UTC_TIMESTAMP(), UTC_TIMESTAMP() FROM users WHERE google_sub = 'seed-student-001';""")
         with O.owner_page(390, 844) as p:
-            ok(p.sees("Snow Day needs you"), "a backup that is late is said first"); p.press("Show "); ok(p.sees("No good backup since") and p.sees("php ~/snowday-app/bin/backup.php"), "with what to do: the exact line"); ok(p.sees("The game made a mistake on ChromeOS Chrome 142, 3 times") and p.sees("400 coins, too many coins in a minute"), "a fault of the game and an unlikely event, in words")
+            ok(p.sees("Snow Day needs you"), "a backup that is late is said first"); p.press("Show "); ok(p.sees("No good backup since") and p.sees("php ~/snowday-app/bin/backup.php"), "with what to do: the exact line"); ok(p.sees("The game made a mistake on ChromeOS Chrome 142, 3 times") and p.sees("400 coins, too many coins in a minute"), "a fault of the game and an unlikely event, in words"); ok(p.sees("Sent by a browser, not checked"), "with a warning about text from outside")
+            ok("A child in " in p.text() and "Acorn A." not in p.text(), "no child's name on the first screen"); p.press("Show who: a child"); ok(p.sees("Acorn A."), "until it is asked for"); p.call("POST", "/refresh"); p.press("Show ")
             fits(p, "the Health card on a phone"); p.ev("scrollTo(0,0)"); pic(p, "8-health-card-phone.png")
             O.goto(p, "site", "Answers go to the server"); p.press("Change: Answers go to the server"); ok(p.sees("every report stays empty"), "the reports switch says what off means, and asks first"); p.shot("answers-switch.png"); p.press("Switch it on"); ok(p.sees("Answers go to the server: On.") and Person("seed-owner")("GET", "/owner/flags")["flags"]["answers_upload"] == "on", "and can be switched here")
     finally:

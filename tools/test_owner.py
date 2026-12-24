@@ -90,6 +90,9 @@ def clean():
     sql(f"DELETE FROM classes WHERE owner_user_id IN {mine}; DELETE FROM users WHERE google_sub LIKE 'seed-p16-%'; DELETE FROM teacher_codes; DELETE FROM role_preassignments; DELETE FROM domain_rules; DELETE FROM schools; DELETE FROM rate_limits;")
     flag("student_signup", "pilot"); flag("parent_approval", "off")
 
+def known():
+    """school.example is a staff ending of the owner's school whose teachers still ask and wait: then one press approves them (test_pilot.py has the others)."""
+    Person("seed-owner")("POST", "/owner/domain-rules", {"domain": "school.example", "outcome": "staff", "confirm": True})
 def owner_page(w=1366, h=768, to="", **more):
     p = Page(w, h, HERE + ("#/" + to if to else ""), **more); p.sign_in("seed-owner"); p.sees("Private page"); return p
 def goto(p, to, sign): p.ev(f"location.hash='#/{to}'"); p.sees(sign)
@@ -128,7 +131,7 @@ def flow():
         p.refused("422", r"owner/teacher-codes", "a note with an address, 900 people, a school without its ending")
         ok(p.sees("Nobody is waiting"), "the empty state"); time.sleep(.5); p.shot("home-empty-1366.png")
         seen = p.ev("performance.getEntriesByType('resource').map(e=>e.name).filter(n=>/users.find/.test(n))"); ok(not seen, "the first page fetches nobody's record to count them")
-        arrive("robin", "Robin Teal"); arrive("kit", "Kit Moss"); arrive("dana", "Dana Pine", "parent", "home.example", None); arrive("lee", "Lee Frost")
+        known(); arrive("robin", "Robin Teal"); arrive("kit", "Kit Moss"); arrive("dana", "Dana Pine", "parent", "home.example", None); arrive("lee", "Lee Frost")
         p.call("POST", "/refresh"); p.sees("Robin T."); ok("robin@school.example" in p.text() and "SAYS: TEACHER" in p.text().upper(), "name, address and what they said"); p.shot("home-waiting-1366.png")
         ok(p.ev(f"{FIND}('Approve as parent: Dana P.').disabled") and "Approving parents is switched off" in p.text(), "parents are off: the button says so, and has the switch beside it"); p.press("Switch it on"); p.sees("Approving parents"); time.sleep(.6); p.shot("parents-switch-1366.png"); p.key("Escape"); time.sleep(.3)
         if dialog(p): p.press("OK")
@@ -293,7 +296,7 @@ def contract():
 
 def again():
     print("\n== a sign-in from the last 10 minutes ==")
-    clean(); arrive("rae", "Rae Stone"); arrive("sol", "Sol Marsh")
+    clean(); known(); arrive("rae", "Rae Stone"); arrive("sol", "Sol Marsh")
     with owner_page() as p:
         p.refused("401", r"owner/pending/\w+/deny", "the sign-in was taken away")
         p.refused("403", r"owner/(pending|pending/\w+/approve|teacher-codes)", "the sign-in is older than 10 minutes, and then somebody else signs in")
@@ -347,7 +350,7 @@ def cover():
 
 def keys():
     print("\n== with the keyboard only ==")
-    clean(); arrive("jo", "Jo Wren")
+    clean(); known(); arrive("jo", "Jo Wren")
     with Page(path=HERE) as p:
         def at(): return p.ev("(function(){var e=document.activeElement,l=e.labels&&e.labels[0];return (e.getAttribute('aria-label')||(l&&l.textContent)||e.textContent||'').replace(/\\s+/g,' ').trim()})()")
         def to(words):
@@ -365,7 +368,7 @@ def keys():
 
 def errors():
     print("\n== when things go wrong ==")
-    clean(); arrive("uma", "Uma Field"); arrive("val", "Val Creek")
+    clean(); known(); arrive("uma", "Uma Field"); arrive("val", "Val Creek")
     fake = lambda path, status, body: f"""window.__f=window.__f||window.fetch,window.fetch=function(u,o){{return String(u).includes({json.dumps(path)})?Promise.resolve(new Response({json.dumps(json.dumps(body))},{{status:{status}}})):__f(u,o)}},1"""
     with owner_page() as p:
         p.expect(r"\[request\] net::ERR_CONNECTION_REFUSED", "the test stops the web server")

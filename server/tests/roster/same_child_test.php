@@ -165,9 +165,9 @@ foreach (['Tc K.' => 'k1', 'Tc L.' => 'l1'] as $name => $who) {
 $t->call('DELETE', "$da/students/{$two['Tc L.']['id']}/google-link", []);
 $t->call('POST', "$da/archive", []);
 $t->call('DELETE', $da, ['confirm' => 'Gone Room']);
-same([['google', 'seed-tc-k1', 'active'], 'deleted'], [$face($two['Tc K.']['id']), $of($gids['Tc K.'])['status']], 'a merged child with Google keeps the account, and the put-away game its 30 days');
+same([['google', 'seed-tc-k1', 'active'], []], [$face($two['Tc K.']['id']), $of($gids['Tc K.'])], 'a merged child with Google keeps the account; the put-away game goes with the class');
 same([[], []], [$of($two['Tc L.']['id']), $of($gids['Tc L.'])], 'a child with only the card goes with the class, and the put-away game too: nobody is left closed for ever');
-same(200, $apart($two['Tc K.']['id'])['status'], 'the first can still be taken apart');
+same([409, 'not_merged'], said($apart($two['Tc K.']['id'])), 'so there is nothing left to take apart');
 
 echo "- refusals\n";
 $dot = $cards['Tc D.']['id'];

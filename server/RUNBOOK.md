@@ -225,7 +225,7 @@ names it in its first line. Until it says `RESTORED` no backup is made, the nigh
 ## One child was two students
 A teacher pressed "This is the same child", and it was wrong? **Within 30 days:** Owner > People > the child > "Take them apart". Both games come back, each with its own way to sign in. Nothing else brings the put-away game back, and after 30 days the night job has removed it.
 **Only the Google account is wrong:** the teacher presses "Undo Google" in the child's private panel, at any time, also after the 30 days. The game and the picture card stay. Within the 30 days that Google account then waits with the put-away game and cannot be used for anything else.
-Deleting the child deletes the put-away game too. When a class is deleted, a child who has only a picture card goes with it, and so does the game that was put away for that child: take the two apart first if it should stay.
+Deleting the child deletes the put-away game too. When their class is deleted, the put-away game goes at once, not after 30 days: take the two apart first if it should stay.
 
 ## A class of the wrong kind
 A class is a **school class** or a **family class** (a parent's, at home) from the day it is made. If somebody was approved with the wrong role, put the role right **before their first class**: afterwards the role cannot be changed until they have archived and deleted their classes, with
