@@ -9,7 +9,7 @@
 (function (SD) {
   "use strict";
   const U = SD.U, A = SD.A, UI = SD.UI, $ = U.$, S = SD.save, Acc = SD.Account, N = SD.Notices = {};
-  const EAR = $("qHear").innerHTML;                    // the same picture everywhere
+  const EAR = String($("qHear").innerHTML).trim();                 // the same picture everywhere
   const WORDS = N.WORDS = {
     rest: "We can’t reach Snow Day right now. You can play as a guest. Your coins today will not be saved.",
     still: "Not yet. You can play as a guest.",
