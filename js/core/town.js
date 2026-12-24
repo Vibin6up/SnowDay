@@ -364,7 +364,13 @@
         }
         bins.forEach((b) => {
           const g = E.merge(b.parts);
-          (wide && !b.one ? cutCells(g, b.mat.userData.chunk || CHUNK) : [g]).forEach((g) => { const m = new T3.Mesh(g, b.mat); m.renderOrder = b.order; m.geometry.userData.shared = true; m.matrixAutoUpdate = false; into.add(m); });
+          /* Each piece of a chunk that was cut up keeps the whole chunk's round (userData.far) for the distance check in
+             cull(), so nothing appears or goes at another distance than before. (Cutting every heavy chunk into quarters
+             was tried too: a twentieth fewer triangles for a tenth more draws, no gain.) */
+          g.computeBoundingSphere();
+          const far = g.boundingSphere;
+          (wide && !b.one ? cutCells(g, b.mat.userData.chunk || CHUNK) : [g]).forEach((g) => {
+            if (g.boundingSphere !== far) g.userData.far = far; const m = new T3.Mesh(g, b.mat); m.renderOrder = b.order; m.geometry.userData.shared = true; m.matrixAutoUpdate = false; into.add(m); });
         });
         bins.clear();
       }
@@ -4089,7 +4095,7 @@
   function cull(s) {
     const c = E.camera.position, lodDist = E.fx ? 56 : 40;
     STATIC.lods.forEach((l) => { const near = Math.hypot(l.x - c.x, l.z - c.z) < (l.hi.visible ? lodDist + 3 : lodDist); l.hi.visible = near; l.lo.visible = !near; });
-    STATIC.chunks.forEach((m) => { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - c.x, b.center.z - c.z) - b.radius < CULL_FAR; });
+    STATIC.chunks.forEach((m) => { const b = m.geometry.userData.far || m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - c.x, b.center.z - c.z) - b.radius < CULL_FAR; });
   }
   function hidden(ax, ay, az, bx, by, bz) {
     const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
