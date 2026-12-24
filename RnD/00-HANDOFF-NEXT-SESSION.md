@@ -15,7 +15,7 @@ machine and nobody checked. About 38% of everything the project used was avoidab
 
 1. Run: `~/.claude/tools/swarm-preflight /run/media/superinodez/SSD1/snow-day/RnD/00-BUILD-BRIEF.md /run/media/superinodez/SSD1/snow-day/RnD/00-REVIEW-BRIEF.md`
    It must end with `PASS: swarm rules are in place`. Tell the owner the rules fingerprint it prints.
-   On 12-24 this PC printed `5f23b327b15b`. A different fingerprint means a rule file changed: find out what and
+   At the end of 12-24 this PC printed `8732c2902c8b`. A different fingerprint means a rule file changed: find out what and
    why before going on, and remember the owner's other PC must print the same one.
 2. Look at the agent types your Agent tool offers. `swarm-builder` and `swarm-builder-fable` must be in the list.
    They load only when an app session starts, so a session that began before 12-24 19:00 UTC does not have them.
@@ -37,6 +37,9 @@ machine and nobody checked. About 38% of everything the project used was avoidab
 - Only as `swarm-builder` (Opus; pass model "sonnet" for mundane work) or `swarm-builder-fable` (art, optimisation,
   accounts, coins, safety, hard reviews). Never `general-purpose`: it has no context cap, no `tools:` line and none
   of the card rules.
+- If the newest version of a family is not available (overloaded, API 529), use the fallback type for that family:
+  `swarm-builder-fallback` (Opus), `swarm-builder-sonnet-fallback`, `swarm-builder-fable-fallback`. One version
+  earlier, no need to ask, say so in one line, and go back as soon as the newest answers.
 - One package per agent. When it reports, it is finished. A fix round goes to a FRESH agent with the review notes,
   unless the builder's context is still small and it reported less than 5 minutes ago.
 - Briefs let a fresh agent start cold: the brief file, the package's plan section, the base branch, the exact test
@@ -93,6 +96,7 @@ machine and nobody checked. About 38% of everything the project used was avoidab
 
 ## 7. What changed on this PC on 12-24 (so you can tell it from damage)
 
+This PC's network name is now `HermesPC` (it was `hermes`); "Hermes" alone means the agent that runs on it.
 `~/.claude/CLAUDE.md`, `~/.claude/agents/swarm-builder*.md`, `~/.claude/tools/swarm-preflight`,
 `~/.claude/carried-memory/` (118 notes, an index and the swarm playbook) are new. `~/.claude/settings.json` gained a
 default `autoCompactWindow` of 300000 and 300000 on every listed model except Fable 5.2, which keeps the owner's
