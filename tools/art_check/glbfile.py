@@ -39,15 +39,31 @@ class Glb:
     def accessor(self, i, raw=False):
         """Rows of an accessor as tuples. Normalised integers come back as floats unless raw=True."""
         a = self.json["accessors"][i]
-        v = self.json["bufferViews"][a["bufferView"]]
         fmt, size = CTYPE[a["componentType"]]
         nc = NCOMP[a["type"]]
-        stride = v.get("byteStride") or size * nc
-        base = v.get("byteOffset", 0) + a.get("byteOffset", 0)
-        if base + stride * (a["count"] - 1) + size * nc > len(self.bin):
-            raise GlbError(f"accessor {i} reads past the end of the data")
         st = struct.Struct("<" + fmt * nc)
-        rows = [st.unpack_from(self.bin, base + k * stride) for k in range(a["count"])]
+        if "bufferView" in a:
+            v = self.json["bufferViews"][a["bufferView"]]
+            stride = v.get("byteStride") or size * nc
+            base = v.get("byteOffset", 0) + a.get("byteOffset", 0)
+            if base + stride * (a["count"] - 1) + size * nc > len(self.bin):
+                raise GlbError(f"accessor {i} reads past the end of the data")
+            rows = [st.unpack_from(self.bin, base + k * stride) for k in range(a["count"])]
+        else:
+            rows = [(0,) * nc] * a["count"]
+        sp = a.get("sparse")
+        if sp:                                              # a shape that stores only the points it moves
+            rows = list(rows)
+            iv, vv = self.json["bufferViews"][sp["indices"]["bufferView"]], self.json["bufferViews"][sp["values"]["bufferView"]]
+            ifmt, isize = CTYPE[sp["indices"]["componentType"]]
+            ib, vb = iv.get("byteOffset", 0) + sp["indices"].get("byteOffset", 0), vv.get("byteOffset", 0) + sp["values"].get("byteOffset", 0)
+            if ib + isize * sp["count"] > len(self.bin) or vb + size * nc * sp["count"] > len(self.bin):
+                raise GlbError(f"accessor {i}: sparse data reads past the end")
+            for k in range(sp["count"]):
+                ix = struct.unpack_from("<" + ifmt, self.bin, ib + k * isize)[0]
+                if ix >= a["count"]:
+                    raise GlbError(f"accessor {i}: sparse index {ix} is past the end")
+                rows[ix] = st.unpack_from(self.bin, vb + k * size * nc)
         if a.get("normalized") and not raw:
             s = NORM[a["componentType"]]
             rows = [tuple(max(x / s, -1.0) for x in r) for r in rows]
@@ -76,7 +92,8 @@ class Glb:
         pos = [(p[0] * s[0] + t[0], p[1] * s[1] + t[1], p[2] * s[2] + t[2]) for p in self.accessor(at["POSITION"])]
         idx = [r[0] for r in self.accessor(prim["indices"])]
         out = dict(v=pos, n=self.accessor(at["NORMAL"]) if "NORMAL" in at else None, c=self.accessor(at["COLOR_0"]) if "COLOR_0" in at else None,
-                   sd=self.accessor(at["_SD"]) if "_SD" in at else None, t=[tuple(idx[k:k + 3]) for k in range(0, len(idx), 3)], shapes={})
+                   sd=self.accessor(at["_SD"]) if "_SD" in at else None, t=[tuple(idx[k:k + 3]) for k in range(0, len(idx), 3)], shapes={},
+                   joints=self.accessor(at["JOINTS_0"]) if "JOINTS_0" in at else None, weights=self.accessor(at["WEIGHTS_0"], raw=True) if "WEIGHTS_0" in at else None)
         names = (mesh.get("extras") or {}).get("targetNames", [])
         for k, tg in enumerate(prim.get("targets", [])):
             d = self.accessor(tg["POSITION"])

@@ -8,6 +8,7 @@ Pictures go to test-results/crash/. Runs on the virtual clock of tools/playbot.p
 import argparse, json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import playbot, shot
+from qa import driver
 from PIL import Image, ImageChops
 
 NAME = "Zebulon"
@@ -16,13 +17,16 @@ SEED = {"players": [{"id": "crash", "name": NAME, "grade": 3, "subject": "both",
 FAILS = []
 def ok(name, good, info=""):
     print("PASS" if good else "FAIL", name, "" if good else info, flush=True)
-    if not good: FAILS.append(name)
+    if not driver.check(good, name): FAILS.append(name)
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--root", default=""); a = ap.parse_args()
     out = os.path.join(shot.ROOT, "test-results", "crash")
-    with shot.Browser({"w": 1366, "h": 600, "seed": SEED, "outDir": out, "root": a.root, "inject": playbot.CLOCK,
-                       "args": ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]}) as b:
+    with driver.Browser({"w": 1366, "h": 600, "seed": SEED, "outDir": out, "root": a.root, "inject": playbot.CLOCK,
+                       "args": ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"],
+                       "expect": [[r'"game" .*Error: (boom|at once)', "thrown in a game by this test"], [r"Uncaught Error: dropped", "a promise this test drops"],
+                                  [r'"updater" Error: updater of', "thrown in a town updater by this test"], [r"Uncaught RangeError: timer 12", "thrown in a timer by this test"],
+                                  [r'"draw" Error: draw', "thrown while drawing by this test"], [r"the 3D picture was lost", "taken away by lose() below"]]}) as b:
         ev = b.ev
         def page(js):
             """Run as a script of the page: the browser hides a dropped promise of code that came in through the driver."""
@@ -118,4 +122,4 @@ def main():
         ok("nothing personal", not any(w in text for w in (NAME.lower(), "typed", "grade k", "ela_k")) and "<x>" in text, text[-900:])
     print("crash: " + (f"{len(FAILS)} FAILED" if FAILS else "all passed")); sys.exit(1 if FAILS else 0)
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": driver.main(main)

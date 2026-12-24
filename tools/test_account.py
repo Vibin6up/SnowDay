@@ -11,10 +11,11 @@ It makes its own accounts (seed-p11-..., p11-...) and classes and removes them a
 SNOWDAY_DEV_NAME, gives its config a pretend Google (a key made on the spot; the page gets a stand-in for Google's script), and
 stops and starts its WEB server, never the database. Everything is put back at the end. The picture pad is tested only when the
 server has its calls; the last line says so. Exit 1 when a check fails."""
-import atexit, base64, json, os, re, shutil, signal, subprocess, sys, tempfile, time
+import atexit, base64, json, os, re, shutil, subprocess, sys, tempfile, time
 import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot
+from qa import driver
 
 ROOT = shot.ROOT
 NAME = os.environ.get("SNOWDAY_DEV_NAME") or sys.exit("Set SNOWDAY_DEV_NAME first, so that this never touches another copy.")
@@ -28,7 +29,7 @@ bad, seen, notes = [], set(), []
 
 def ok(yes, what, info=""):
     print(("ok    " if yes else "FAIL  ") + what + (f"   {info}" if info != "" and not yes else ""), flush=True)
-    if not yes: bad.append(what)
+    if not driver.check(yes, what): bad.append(what)
     return yes
 
 # ---------- the server side ----------
@@ -93,7 +94,7 @@ class Google:
         text = self.b64(b'{"alg":"RS256","kid":"k1","typ":"JWT"}') + "." + self.b64(json.dumps(claims).encode())
         return text + "." + self.b64(subprocess.run(["openssl", "dgst", "-sha256", "-sign", self.key], input=text.encode(), check=True, capture_output=True).stdout)
 
-def web_stop(): os.killpg(state()["web_pid"], signal.SIGTERM); time.sleep(1)
+def web_stop(): driver.stop_dev_web(HOME)
 def web_start():
     """Only the web server, and the config stays as it is ("dev.py up" would write a fresh one)."""
     text = open(CONFIG, encoding="utf-8").read(); dev("up"); GOOGLE.write(text)
@@ -113,21 +114,25 @@ FIND = """(function(t){var box=document.getElementById('acctScreen'),d=box&&!box
 FORBIDDEN = [r"\blevels?\b", r"\bgrades?\b", r"\b[1-5]\.[A-Z]{1,3}\.\d", r"\bIN \d", r"@", r"\bstandards?\b", r"\b[45]\d\d\b", r"undefined|null|NaN|\[object", r"[a-z]+_[a-z]+"]
 def forbidden(text, grade_ok=False): return [m.group(0) for f in FORBIDDEN if not (grade_ok and "grades" in f) for m in [re.search(f, text, re.I)] if m]
 
-class Page(shot.Browser):
+class Page(driver.Browser):
     def __init__(self, path="/", google=False, w=1366, h=600, **more):
         self.inject = EARS + (GIS if google else ""); self.path = path
         super().__init__({"w": w, "h": h, "url": SITE + "/legal/none", "outDir": OUT, "args": ["--lang=en-US"], **more})
+        self.expect(r"\[request\] 404 .*/legal/none$", "an empty page of the site, to begin on"); self.refused("401", "me", "the page asks who is signed in, and nobody is yet")
         self.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": self.inject})
         self.go(path)
+    def refused(self, codes, path, why):
+        """The server's answers that this part of the test asks for: only these codes, only on this path below /api/v1/."""
+        self.expect(rf"\[request\] ({codes}) {re.escape(SITE)}/api/v1/{path}(\?|$)", why)
     def go(self, path="/", settle=True, yes=True):
         """yes: a child who is still signed in answers the question "Are you ...?" (the part "who" looks at that question itself)."""
         self.call("POST", "/url", {"url": "about:blank"}); self.call("POST", "/url", {"url": SITE + path})
         self.wait("window.SD&&SD.App&&SD.App.mode==='title'&&!document.getElementById('title').hidden", 60, "the title")
         if settle: self.wait("SD.Account.state!=='wait'&&SD.Account.ready.then(()=>true)", 20, "an answer about accounts"); time.sleep(.4)
         if settle and yes and self.ev("!!document.querySelector('#acctBox .acct-who')"): self.ev("document.querySelector('#acctBox .acct-who button').click();0"); time.sleep(.3)
-    def wait_for(self, expr, secs=10): return super().wait_for(expr, secs * 4)   # this computer is often very busy; a good answer costs no time
+    def maybe(self, expr, secs=10): return super().maybe(expr, secs * 4)   # this computer is often very busy; a good answer costs no time
     def wait(self, js, secs=15, what=None):
-        good = self.wait_for(js, secs)
+        good = self.maybe(js, secs)
         if not good:
             ok(False, "waited in vain for " + (what or js)); self.shot(f"trouble-{len(bad)}.png")
             print("      on screen: " + self.text()[-400:].replace("\n", " / "), self.errors())
@@ -136,12 +141,12 @@ class Page(shot.Browser):
     def sees(self, t, secs=15): return self.wait("(document.getElementById('acctScreen').hidden?document.body:document.getElementById('acctScreen')).innerText.replace(/\\s+/g,' ').toLowerCase().includes(%s)" % json.dumps(t.lower()), secs, f"“{t}”")
     def card(self, name, secs=15):
         """Where the server has the call of D94, a first code is asked about before "joined": say yes."""
-        if name in ("joined", "waiting") and self.wait_for("SD.AccountUI.screen==='ask'||SD.AccountUI.screen===%s" % json.dumps(name), secs) and self.ev("SD.AccountUI.screen") == "ask": self.press("Yes, join")
+        if name in ("joined", "waiting") and self.maybe("SD.AccountUI.screen==='ask'||SD.AccountUI.screen===%s" % json.dumps(name), secs) and self.ev("SD.AccountUI.screen") == "ask": self.press("Yes, join")
         return self.wait(f"SD.AccountUI.screen==={json.dumps(name)}&&!document.querySelector('.acct-card').hasAttribute('aria-busy')", secs, f"the card “{name}”")
     def press(self, t):
         js = f"{FIND}({json.dumps(t)})"
         if not self.wait(f"{js}&&!{js}.disabled", 15, f"a button “{t}”"): raise RuntimeError(f"no button “{t}”")
-        self.wait_for("[].every.call(document.querySelectorAll('.acct-card,.title-card'),c=>c.getAnimations().every(a=>a.playState==='finished'))", 5)   # a card that still slides in would be missed
+        self.maybe("[].every.call(document.querySelectorAll('.acct-card,.title-card'),c=>c.getAnimations().every(a=>a.playState==='finished'))", 5)   # a card that still slides in would be missed
         for _ in range(4):      # on a busy computer the page may still move between the measuring and the click: only a click that missed the button is repeated
             self.ev("if(!window.__hears){window.__hears=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button,a,label');if(b)window.__hit=(b.getAttribute('aria-label')||b.textContent||'').replace(/\\s+/g,' ').trim()},true)};window.__hit='';0")
             self.ev(js + ".scrollIntoView({block:'nearest'})")
@@ -269,6 +274,8 @@ def code():
     print("\n== class codes: the link, wrong, full, closed, moving, waiting ==")
     no_limits(); person("kid", "Willow B."); person("ask", "Aspen D.")
     with Page("/?x=1&join=" + ROOM["fir"]["code"] + "#top") as p:
+        p.refused("404|429", r"me/class/join", "codes that do not exist, until it is too many")
+        p.refused("403|409", r"me/class/join", "a class that is full or closed, or another class already")
         p.name = "class codes"
         ok(p.ev("location.href") == SITE + "/?x=1#top" and p.ev("history.length") >= 1, "the code is gone from the address bar at once")
         p.card("code"); ok("Is this your class code?" in p.text() and p.ev("document.querySelector('.acct-code').innerText.replace(/\\W/g,'')") == ROOM["fir"]["code"].replace("-", ""), "the link fills the code in and asks")
@@ -290,7 +297,7 @@ def code():
         p.go("/?join=" + ROOM["fir"]["code"]); p.press("Go"); p.card("move"); p.press("Yes, move me"); p.sees("You have changed classes three times today"); ok("lot of tries" not in p.text() and "You are still in your class" in p.text(), "a fourth move in a day: the real reason"); p.look("move-enough")
         if time.time() % 900 > 780: time.sleep(901 - time.time() % 900)   # five wrong codes in a quarter-hour OF THE CLOCK: all six tries must fall in one
         for _ in range(6):
-            p.go("/?join=XXX-XXX"); p.press("Go"); p.wait_for("/that code did not work|wait a minute/i.test(document.getElementById('acctScreen').innerText)")   # leaving before the answer: the try may not count
+            p.go("/?join=XXX-XXX"); p.press("Go"); p.maybe("/that code did not work|wait a minute/i.test(document.getElementById('acctScreen').innerText)")   # leaving before the answer: the try may not count
         p.sees("Let’s wait a minute"); ok(not re.search(r"slow_down|429|\d{3}", p.text().split("Go")[0]), "too many wrong codes: kind words, no number"); p.look("code-slow"); no_limits()
     person("newkid", "Alder J.")
     with Page() as p:                                                    # the server's call is not merged yet: this page answers it itself
@@ -346,6 +353,7 @@ def adults():
         ok(value("SELECT CONCAT(role, IFNULL(email, '-')) FROM users WHERE google_sub='p11-ivy'") == "student-" and p.player()["grade"] == 2 and p.ev(no_picker), "a child who tapped “teacher” becomes a student with a class code")
     flag("student_signup", "pilot")
     with Page(google=True) as p:
+        p.refused("403", r"auth/google", "a school that is not in the pilot")
         p.name = "a school that is not open"
         p.google("p11-kim", "kim.secret@student.other.example", "Kim", "Day", hd="student.other.example"); p.card("stop"); ok("not open for this account" in p.text(), "a school that is not in the pilot: kind words"); p.look("blocked")
     GOOGLE.off()
@@ -389,6 +397,7 @@ def closed():
     print("\n== Google's window closes without signing in ==")
     GOOGLE.on()
     with Page(google=True) as p:
+        p.refused("400", r"auth/google", "a broken answer from Google")
         p.name = "closed window"
         p.choose_google(); p.wait("document.getElementById('fakeGoogle')"); p.press("G Sign in with Google"); p.ev("window.dispatchEvent(new Event('focus'));0")
         p.card("closed"); t = p.text(); ok("Your school may need to allow Snow Day. Show this to your teacher" in t and "I have a class code" in t, "the note for the teacher, and the class code beside it"); p.look("window-closed", zoom=True)
@@ -405,6 +414,9 @@ def expired():
     person("exp", "Rowan F."); person("oth", "Hazel G."); [Person("seed-p11-" + w)("POST", "/me/class/join", {"code": ROOM["fir"]["code"]}) for w in ("exp", "oth")]
     out = lambda: sql("DELETE FROM sessions WHERE user_id=(SELECT id FROM users WHERE google_sub='seed-p11-exp')")
     with Page() as p:
+        p.refused("401", r"me/config", "the sign-in was taken away")
+        p.refused("503", r"(bootstrap|me|me/config)", "the maintenance switch is on")
+        p.expect(r"\[request\] net::ERR_(CONNECTION_REFUSED|CONNECTION_RESET|CONTENT_LENGTH_MISMATCH)", "the test stops the web server, also in the middle of a file")
         p.name = "expired and offline"
         p.test_sign_in("seed-p11-exp"); p.sees("Fir Room"); p.press("Play"); p.dress(); p.ev("SD.save.addCoins(11)")
         out(); p.ev("SD.Account.beat()"); p.card("again"); ok("Your snow day is safe" in p.text() and p.ev("SD.E.paused&&SD.save.player.coins===11"), "a gentle card; the player and the coins are there"); p.look("sign-in-again", zoom=True)
@@ -437,7 +449,7 @@ def guest():
     seed = {"players": [{"id": "g1", "name": "Ada", "grade": 3, "coins": 40, "look": {"type": "girl"}}], "settings": {"v": 3, "roamLimit": 0}}
     SAME = "JSON.stringify(['.lead','#playerGrid','#newBtn','#teacherBtn'].map(q=>document.querySelector('#title '+q).getClientRects().length>0).concat(SD.Account.state,!document.getElementById('acctBox'),document.getElementById('title').className,document.querySelector('.pcard').innerText))"
     for host in ("127.0.0.1", "localhost"):
-        with shot.Browser({"w": 1366, "h": 600, "outDir": OUT, "seed": seed, "inject": EARS}) as b:
+        with driver.Browser({"w": 1366, "h": 600, "outDir": OUT, "seed": seed, "inject": EARS, "expect": [[r"\[request\] 404 .*/api/v1/bootstrap", "a plain file server has no accounts: the game asks once"]] if host == "localhost" else []}) as b:
             if host == "localhost":                                      # here the game does ask, and a plain file server says 404
                 at = b.origin.replace("127.0.0.1", host); b.call("POST", "/url", {"url": at + "/__blank"}); b.ev(f"localStorage.setItem('snowDay.v1',{json.dumps(json.dumps(seed))})"); b.call("POST", "/url", {"url": at + "/"})
             b.wait_for("window.SD&&SD.App&&SD.App.mode==='title'&&!document.getElementById('title').hidden", 60); b.wait_for("SD.Account.state==='off'&&SD.Account.ready.then(()=>true)", 10); time.sleep(.6)
@@ -515,6 +527,7 @@ def pictures():
         t("POST", f"/teacher/classes/{c['id']}/roster/paste", {"names": "Rivera, Maya\nBo Chan", "students": 0})
         cards = {k["display_name"]: k for k in t("GET", f"/teacher/classes/{c['id']}/roster/cards")["cards"]}
         with Page() as p:
+            p.refused("401|423", r"auth/roster/sign-in", "wrong pictures, until the card is locked")
             p.name = f"picture login, {n} pictures"
             right = cards["Maya R."]["pictures"]; pad(p, ["fox" if right[0] != "fox" else "owl"] + right[1:], "Maya R.", n, code=c["code"], right=right, unlock=lambda: t("POST", f"/teacher/classes/{c['id']}/roster/{cards['Maya R.']['id']}/unlock"))
             ok(p.player()["grade"] == n and p.player()["name"] == "Maya R.", "signed in with pictures: in the town with the class's grade")
@@ -617,4 +630,4 @@ def main():
         except Exception as e: ok(False, f"{w} stopped: {type(e).__name__}: {e}")
     print("\n" + "\n".join(notes + [f"{len(bad)} failed" if bad else "all good", *(f"  {b}" for b in bad)]))
     sys.exit(1 if bad else 0)
-if __name__ == "__main__": main()
+if __name__ == "__main__": driver.main(main)

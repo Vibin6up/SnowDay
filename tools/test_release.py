@@ -9,12 +9,13 @@ import gzip, http.client, json, os, re, shutil, subprocess, sys, tempfile, threa
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools", "release")); sys.path.insert(0, os.path.join(ROOT, "tools"))
 import apache_sim
+from qa import driver
 
 A, B = "v2027.01.1", "v2027.01.2"
 bad = []
 def ok(yes, what, more=""):
     print(("ok    " if yes else "FAIL  ") + what + (f"\n        {str(more).strip()[-1500:]}" if more and not yes else ""), flush=True)
-    if not yes: bad.append(what)
+    if not driver.check(yes, what): bad.append(what)
     return yes
 
 def run(*cmd, cwd=None, env=None, text=None):
@@ -243,11 +244,10 @@ def main(tmp):
     if "--browser" in sys.argv: browser(web, home, P)
 
 def browser(web, home, practice):
-    import shot
     listen = "document.addEventListener('securitypolicyviolation',function(e){(window.__csp=window.__csp||[]).push(e.violatedDirective+' '+e.blockedURI)})"
     seed = {"players": [{"id": "t", "name": "Ada", "grade": 3, "subject": "both", "coins": 40, "look": {"type": "girl", "skin": 3, "hair": 1, "hairStyle": "buns", "jacket": 5, "pants": 0, "boots": 2}}], "settings": {"v": 3, "roamLimit": 0}}
     with apache_sim.Site(web, home, env={"SNOWDAY_CONFIG": ""}) as site:
-        with shot.Browser({"w": 1366, "h": 600, "url": site.url + "/", "seed": seed}) as b:
+        with driver.Browser({"w": 1366, "h": 600, "url": site.url + "/", "seed": seed}) as b:
             b.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": listen}); b.call("POST", "/refresh")
             ok(b.wait_for("window.SD && SD.App && SD.App.mode === 'title' && SD.Assets.status().pending.length === 0", 60), "browser: the game starts")
             st = b.ev("SD.Assets.status()"); ok(not st["failed"] and len(st["loaded"]) == 6, "browser: every model loads", st)
@@ -261,6 +261,7 @@ def browser(web, home, practice):
             ok(b.wait_for("SD.PET_NAMES", 10), "browser: the list of pet names is fetched under the policy")
             b.ev("SD.Q.setLevels({math:'K',ela:'K'});0"); ok(b.wait_for("SD.Q.byId.m0_count", 15), "browser: so are the picture questions")
             b.ev("SD.save.cloud().then(()=>0)"); ok(b.ev("!!SD.Sync"), "browser: and the sync")
+            b.expect(r"outside\.example/x\.png", "a picture from elsewhere, which the policy must block"); b.expect(r"(?i)inline script", "a script in the page itself, which the policy must block")
             b.ev("var i=document.createElement('img');i.src='https://outside.example/x.png';document.body.appendChild(i);var s=document.createElement('script');s.textContent='window.__hit=1';document.body.appendChild(s);0"); time.sleep(.5)
             csp = b.ev("window.__csp || []"); ok(b.ev("!window.__hit") and len(csp) == 2, "browser: nine games, the shop and the files fetched later break no rule of the policy; an inline script and an outside picture are blocked", csp); b.errors()
             err = [e for e in b.errors() if "error" in e.lower()]; ok(not err, "browser: no errors", err)
@@ -268,16 +269,18 @@ def browser(web, home, practice):
                 s, h, _ = get(site, "/legal/" + f)
                 if s != 200: continue                     # some are handed out on paper and not shipped
                 b.call("POST", "/url", {"url": site.url + "/legal/" + f}); time.sleep(.6); csp = b.ev("window.__csp || []"); ok("content-security-policy" in h and not csp, f"browser: /legal/{f} breaks no rule", csp)
-        with shot.Browser({"w": 1366, "h": 768, "url": site.url + "/legal/privacy.html"}) as b:
+        with driver.Browser({"w": 1366, "h": 768, "url": site.url + "/legal/privacy.html"}) as b:
             ok(b.ev("document.querySelectorAll('mark,.draft').length") == 0 and "Owner <b>" in b.ev("document.body.innerText"), "browser: the finished privacy page shows the answers as plain words")
             b.call("POST", "/url", {"url": site.url + f"/releases/{practice}/legal/privacy.html"})
             ok("DRAFT: not yet approved." in b.ev("document.querySelector('.draft').innerText"), "browser: the practice copy shows the draft banner")
-        with shot.Browser({"w": 1366, "h": 768, "url": site.url + "/teach/?backend=sample"}) as b:
+        with driver.Browser({"w": 1366, "h": 768, "url": site.url + "/teach/?backend=sample"}) as b:
             b.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": listen}); b.call("POST", "/refresh")
             ok(b.wait_for("document.querySelector('#app').innerText.length > 40", 30), "browser: the teacher page draws itself"); time.sleep(1); csp = b.ev("window.__csp || []"); ok(not csp, "browser: and breaks no rule of its own policy", csp)
             b.call("POST", "/url", {"url": site.url + "/teach/owner/"}); time.sleep(2); csp = b.ev("window.__csp || []"); ok(not csp, "browser: nor does the owner page", csp)
 
-if __name__ == "__main__":
+def all_of_it():
     with tempfile.TemporaryDirectory(prefix="rel-") as tmp: main(os.path.realpath(tmp))
     print(f"\n{'FAILED: ' + str(len(bad)) if bad else 'ALL RELEASE CHECKS PASSED'}")
     sys.exit(1 if bad else 0)
+
+if __name__ == "__main__": driver.main(all_of_it)

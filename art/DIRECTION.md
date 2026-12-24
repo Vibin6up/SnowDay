@@ -120,7 +120,7 @@ character than today's "balloon look", with "better chin/facial features sculpte
 - **Never a copy** of any studio's or game's characters or their signature design tricks. Our own shapes.
 - Friendly and readable at 64 px comes first. Where structure and readability fight, readability wins.
 
-**How: a sculpted head that carries a designed face** (the result of two studies, section 12)
+**How: a sculpted head that carries a designed face** (two studies, section 12; the built kid, section 15)
 
 The first study modelled the face the anatomical way (eyeballs in sockets, a cut mouth with teeth). It had structure
 and less charm than today's kid. The charm of a child character is in a *graphic* face: big simple eyes, a clean
@@ -128,41 +128,65 @@ smile, soft blush, nothing fussy. So the rule is: **sculpt the head, design the 
 
 1. The head is sculpted clay: cranium, full cheeks, a small defined chin, a soft jaw, a button nose with a bridge,
    a soft brow, ears, a neck. This is what the profile and the three-quarter view show.
-2. The eyes are designed shapes that lie on the face in a shallow dish: white, a large iris that nearly fills the
-   opening from lid to lid, a pupil, ONE crisp highlight on the same side of both eyes, a near-black upper lid line
-   with a small flick. They have their own clean outline (16 sides at the near level).
+2. The eyes are big designed shapes: an opening in the skin with a clean outline, a white, a large iris that nearly
+   fills the opening from lid to lid, a pupil, ONE crisp highlight on the same side of both eyes, a near-black
+   upper lid line with a small flick. Behind the opening is a simple eyeball, so the eyes can **look** somewhere;
+   the lids are the skin itself, so a blink is skin closing, not a piece sliding over.
 3. The closed mouth is one clean near-black line in a pressed-in smile with lifted corners, over a soft lower lip.
-   There is no mouth cavity. The open mouth is a rounded dark shape with one soft band of upper teeth and a tongue,
-   folded under the lip line when shut. Never single teeth, never a flat bar.
+   The open mouth is a real opening with depth: a dark inside, one soft band of upper teeth and a tongue. Never
+   single teeth, never a flat bar.
 4. A smile is corners up + cheeks up + lower lids up. The lower lids are what makes a smile look felt.
 5. Brows are single soft shapes, level with a gentle arch. Never lower at the outside than at the inside.
 6. Lines that carry the face (lid line, smile line) are near black on every skin tone: a maroon line vanishes on
    deep skin tones. Brows take the hair colour.
-7. The far detail level is designed, not only decimated: a bigger iris (18 %), a wider, thicker, more curved smile.
+7. The far detail level is its own design, not a thinned copy: no openings, a bigger eye on the surface, a wider,
+   thicker smile ribbon. It is the face for every head smaller than about 50 px.
+
+**The body** (built in A-15; pictures `art/refs/kid_bands.jpg`, `art/refs/kid_poses.jpg`)
+
+8. A child's body, not a column: narrow sloping shoulders, a coat that widens to the hem, legs that taper to the
+   boot, a gap between the legs, arms that hang a little away from the coat. The silhouette shows two arms, two
+   legs, two hands and the hair shape at 48 px.
+9. Hands are mittens first: a palm, a thumb that is always visible, one finger block; big for the arm (children's
+   mittens are). They open to wave and close round a snowball, a rod or a rope.
+10. Boots are chunky with a fleece top; trousers go into them. Feet are a little too big on purpose: weight.
+11. The winter outfit is five pieces in five slots (coat, trousers, boots, mittens, scarf), each recoloured by
+    palette slots (`main, trim, legs, boot, mitten, accent`), each replaceable by a later piece (A-23).
+12. Joints never show: shoulders and hips are inside the coat and the seat; elbows and knees bend as a soft curve.
 
 ## 6. Grade bands: three bodies, one head size
 
 Children's heads grow little from age 5 to 11; their bodies grow a lot. So the bands are **not scaled copies**:
-the head is 0.48 high for everyone and the rest changes (`art/refs/proportion_sheet.png`; numbers are
-starting values that A-14 owns).
+the head is 0.48 high for everyone and the rest changes. Picture: `art/refs/kid_bands.jpg` (the three bands to one
+scale, beside today's kid, and as silhouettes). Numbers are measured from the built kid (`contract.bands`).
 
 | | K-1 | grades 2-3 | grades 4-5 |
 |---|---|---|---|
 | height | 1.56 | 1.80 | 2.06 |
-| heads tall | 3.25 | 3.75 | 4.30 |
+| heads tall | 3.24 | 3.75 | 4.30 |
 | legs, share of height | 40 % | 45 % | 49 % |
-| shoulder width | 0.40 | 0.44 | 0.50 |
-| neck showing | 0.030 | 0.045 | 0.062 |
-| hands / feet | 0.92 / 0.94 | 1 / 1 | 1.08 / 1.10 |
-| face | round cheeks, short chin (−0.072), small nose | middle (−0.085) | longer jaw and chin (−0.100), slimmer cheeks, longer nose |
-| body | round tummy, short limbs, big hands for the arm | | longer limbs, visible waist, shoulders wider than hips |
+| leg length (hip to sole) | 0.54 | 0.72 | 0.91 |
+| arm length (shoulder to wrist) | 0.40 | 0.48 | 0.58 |
+| shoulder width (joint to joint) | 0.33 | 0.36 | 0.40 |
+| hands / feet | 0.93 / 0.94 | 1 / 1 | 1.08 / 1.10 |
+| trunk | 7 to 10 % shorter, a little deeper (tummy) | | 8 to 10 % longer; chest 11 % wider, hips 4 % wider |
+| face | round cheeks, short chin (−0.072), eyes 8 % bigger | middle (−0.085) | longer jaw and chin (−0.100), slimmer cheeks, eyes 7 % smaller |
 
-**One head size for all bands still holds** after the second study: what changes with age is below the brow. K-1 gets
-fuller cheeks, a shorter chin and eyes about 8 % bigger (scaled about their fixed centres); grades 4-5 get a longer
-lower face, slimmer cheeks and eyes about 7 % smaller. The cranium, the ears and the eye centres do not move.
+**One head size for all bands: decided with pictures.** In `kid_bands.jpg` the same head on the K-1 body reads as a
+five-year-old (3.2 heads tall, short legs) and on the 4-5 body as a ten-year-old (4.3 heads, legs half the height).
+Head size scaled with the body was tried in the viewer (`art/viewer/?set=bands&today=0&heads=0.88,1,1.10`, and
+0.94, 1, 1.05; the trial is the last row of owner sheet 1): the smaller head turns the K-1 child into a shrunken
+older child and the bigger head turns the 4-5 child into the 2-3 child drawn larger. The ages flatten, which is
+the opposite of what bands are for. What changes with age above the neck is only below the brow: K-1 gets fuller cheeks, a shorter chin
+and bigger eyes; grades 4-5 a longer lower face and smaller eyes. The cranium, the ears and the eye centres do not
+move, so every hat, band and pair of glasses fits every band (shown in `art/refs/kid_hair_fit.jpg`).
 
-Students never see a grade label; a band is only a body. Wearables fit every band because the head is one size and
-the body is one skeleton with three bone tables (`CONTRACT.md` 6 and 8).
+**One set of files, three bodies.** A band is a table of bone positions and a stretch per bone (`CONTRACT.md` 6),
+applied when a child's look is built. Arms and legs stretch along the bone only (a 4-5 leg is 26 % longer and 6 %
+thicker), so older children look longer, not inflated. Hands and feet scale a little so that they stay big for a
+small child and do not become huge on a tall one.
+
+Students never see a grade label; a band is only a body.
 
 ## 7. Faces
 
@@ -177,12 +201,23 @@ the body is one skeleton with three bone tables (`CONTRACT.md` 6 and 8).
    a warm off-white that stays white in shade and at night (surface family `eye`). Both eyes must look at the same
    point; gaze is two bones.
 4. **Expression interface**: named shapes blended live (`x_blinkL, x_blinkR, x_smile, x_open, x_ooh, x_frown,
-   x_wide, x_squint, x_browUp, x_browDown, x_browSad, x_cheek`); eight expressions are weight lists over them
-   (`kitspec.EXPRESSIONS`). A smile must move cheeks and lower lids, not only mouth corners. Blink is automatic.
+   x_wide, x_squint, x_browUp, x_browDown, x_browSad, x_cheek`); nine expressions are weight lists over them
+   (`kitspec.EXPRESSIONS`: neutral, smile, happy, laugh, surprised, thinking, worried, sad, determined), and two
+   carry a gaze (thinking looks up and aside, sad looks down). A smile must move cheeks and lower lids, not only
+   mouth corners. Blink is automatic. Gaze is two bones, at most 12° sideways and 9° up or down. Picture:
+   `art/refs/kid_faces.jpg`.
 5. **Face variety** is a few numbers (chin, cheeks, nose, eyes, ears: the `v_` shapes) plus skin, hair and eye
    colour. Variety never touches the cranium, so hats and hair still fit. A-26 decides the list.
 6. **Budget for a head**: 2,800 / 1,300 / 320 triangles, at most 12 live channels (8 blended at once: r128's
-   limit), 2 eye bones, no face texture. Reasons in section 10.
+   limit), 2 eye bones, no face texture. Reasons in section 10. Built: 2,484 / 1,196 / 304.
+7. **Which face at which size**: near level for a head of 120 px and more (closet, your own child close up), mid
+   level from 50 to 120 px, far level under 50 px (the town). At 36 px the far level reads best: its eye is one
+   bigger shape and its smile a thicker ribbon; the mid level's lids and brows start to merge there.
+8. **Skin stays skin-coloured in every light.** Blue northern-lights light on brown skin gives mauve. Each light
+   preset has a `skin_keep` (0.2 by day to 0.85 under the northern lights): that share of the light on skin keeps
+   its brightness and loses its colour, so a face at night is a darker, slightly cool version of itself, never
+   purple or green. It is one `mix` in the shader (`art/viewer/clay.js`), for the `skin` family only. Picture:
+   `art/refs/kid_row_town.jpg`.
 
 ## 8. Forbidden
 
@@ -231,6 +266,15 @@ Per class, triangles at near / mid / far and file size (table in `CONTRACT.md` 5
   with an integrated GPU needs to hold 30 frames a second with questions on screen.
 - **A dressed child: 8,000 / 4,000 / 900 triangles and 2 draw calls** (today: about 9,040 triangles and 18 draw
   calls). 12 children near the camera are then 24 draw calls instead of 216. That is the largest single saving.
+  At the far level a child is **1 draw call**: a class of 30 in the town is 30 draw calls, not 540.
+- **Budget change, with its measurement.** The figure covers body or outfit, head, hair and **one** head item;
+  each further item (headphones under a hat, glasses, a pack) may add its own class budget. Reason: the built
+  winter child is 7,184 / 3,520 / 803; with a wool hat AND headphones it is 7,856 / 4,091 / 947. Holding two head
+  items inside 900 at the far level would mean cutting the face or the hair of every child for the few who wear
+  both; 30 such children at the far level are 26,057 triangles in the whole scene and 21.7 ms a frame on software
+  drawing (section 11), so the extra 47 triangles a child cost nothing measurable.
+- **The default outfit hides the whole body**, so the body's 1,840 triangles are not drawn under it: coat 1,560 +
+  trousers 756 + boots 620 + mittens 300 + scarf 216 = 3,452 near.
 - **Head 2,800**: the face is what a child looks at; it gets a third of the character. Below about 2,000 the mouth
   corners and lids break; above 3,000 nothing visible improves at the sizes we show (closet head is about 170 px).
 - **Hair 1,500, hat 900**: silhouette pieces; they need volume, not detail.
@@ -242,9 +286,12 @@ Per class, triangles at near / mid / far and file size (table in `CONTRACT.md` 5
 - **Shapes: 8 blended at once** (r128's limit), so an expression uses at most 6 channels plus 2 blinks.
 - **Textures: 0 bytes from the kit**; shared: one 64×64 grain (5,461 bytes with small copies). A-11 may add at most
   two 256×256 shared textures.
-- **Bytes**: the whole first slice (7 files, 21 detail levels) is 417 KB raw, about 166 KB gzipped. The head is the
-  large one (242 KB raw, 70 KB gzipped) because every shape stores every vertex; sparse shapes would cut that by
-  about 60 % and are the first optimisation for A-14.
+- **Bytes**: the kit is 35 files, 1,337 KB raw, 711 KB gzipped. One child needs body, head and outfit (410 KB raw,
+  159 KB gzipped, once for all children and all bands) plus one hair file per style and variant in use (25 to 39 KB
+  raw, 15 to 23 KB gzipped each). The head is 194 KB raw (78 KB gzipped) with 14 shapes stored sparsely. All 24
+  hair files are 833 KB raw, 509 KB gzipped: the loader fetches a style's variant when a child wears it, never all.
+  Hair compresses badly (bumpy surfaces); if the first download matters, thin the three variants that differ little
+  (`perch` is nearly `open`) into one file with a shape. Not done here: it needs a loader change (A-17).
 
 ## 11. What was measured
 
@@ -263,8 +310,30 @@ any real Chromebook GPU, so read it as a ceiling, and as a comparison with today
 | 40 rows, low quality, mid level | 283 (240) | 138,536 | 4,096 (0) | 3.2 | 53.1 |
 | 12 heads with hair and coats, day / night | 37 (36) | 58,632 | 5,461 (0) | 0.9 / 1.1 | 79.4 / 87.1 |
 | 12 heads, low quality, mid level | 37 (36) | 28,344 | 0 (0) | 0.6 | 19.5 |
-| today's kid beside the new bust, large | 12 (3) | 14,086 | 5,461 (0) | 1.0 | 44.5 |
+| today's kid beside the new bust, large (first slice) | 12 (3) | 14,086 | 5,461 (0) | 1.0 | 44.5 |
 | **today's town, for scale** | 241 | 392,619 | 45 textures | | about 500 |
+
+**The new kid** (same page, same machine, whole body with the winter outfit; "kit" = the child's own draw calls and
+triangles; software = SwiftShader with no graphics card, median of 40 frames, 90th percentile in brackets):
+
+| page | kit draw calls | child triangles | graphics card, ms | software, ms | software, CPU slowed 4×, ms |
+|---|---|---|---|---|---|
+| one child large, near level, high quality | 2 | 7,184 | 0.5 | 39.6 (44.9) | 34.5 |
+| one child large, mid level | 2 | 3,520 | 0.9 | 37.8 | 35.9 |
+| one child large, far level | 1 | 803 | 0.7 | 35.0 | 35.3 |
+| K-1 child, wool hat and headphones, near | 2 | 7,856 | 0.5 | 42.9 | 40.7 |
+| empty sky at low quality (the floor) | 0 | 0 | 0.3 | 13.4 | 12.0 |
+| **1 child at town size (36 px head), far level, low quality** | 1 | 797 | 0.6 | **12.0 (14.9)** | 13.1 (15.5) |
+| 10 children at town size, far, low, day | 10 | 887 at most | 1.2 | 20.5 (25.2) | 18.5 |
+| **30 children at town size, far, low, day** | 30 | 947 at most (26,057 in the scene) | 2.4 | **21.7 (25.9)** | 30.9 (40.7) |
+| 30 children, the same under northern lights | 30 | 947 at most | 3.5 | 28.9 (34.3) | 59.0 (67.2) |
+| 30 children at the MID level and HIGH quality (what not to do) | 60 | 4,091 at most (110,119) | 3.6 | 115.8 | 154.6 |
+
+Reading: one child at town size costs nothing that can be measured above the empty page. A whole class of 30 at
+town size at low quality is about 9 ms above the empty page on software drawing (22 ms a frame, 45 frames a
+second), and 31 ms with the processor slowed four times (the slow part is then the 30 skeletons in JavaScript, 25
+bones each, not the drawing). The same class at the mid level and high quality is five times as expensive: the
+town must use the far level and the low path for crowds on weak machines. Bones: every child measured has 25.
 
 Software timings move with whatever else the machine is doing: runs on a busy machine were up to three times as slow
 (37 to 126 ms for the day props at high quality, 13 to 22 ms at low). The ratio is the finding, not the absolute number.
@@ -277,7 +346,8 @@ the right direction, but only a real Chromebook can confirm the frame rate (F-21
 
 ## 12. Honest review of the first slice
 
-Pictures: `art/refs/props_day_night.jpg`, `art/refs/head_study.jpg`, and the owner set in `shots/review/`.
+Pictures: `art/refs/props_day_night.jpg` and the owner set in `shots/review/`. (The study head, its hair and its
+bust were replaced by the built kid of section 15; the study pictures are in the history of this file's folder.)
 Three passes were made on the props and three on the head. What an art director would say:
 
 **Porch lantern**: the strongest piece. Chunky iron, a snow pillow with icicles, a warm block of light; at night
@@ -322,8 +392,9 @@ What is still off, plainly:
 level, and they would look out of place beside today's harder, shinier objects until the whole set changes. The
 value of this package is the pipeline, the contract and the budgets, not three props.
 
-**Top weaknesses, in order**: (1) the head's silhouette and lids are script-quality, not sculptor-quality;
+**Top weaknesses then, in order**: (1) the head's silhouette and lids are script-quality, not sculptor-quality;
 (2) the eyes do not turn and the open mouth is flat; (3) one hair style, soft locks, coarse per-vertex blush.
+Section 15 says what became of each.
 
 ## 13. Scripts, hand sculpting and paid tools
 
@@ -345,7 +416,7 @@ not reach is the last polish of a hero piece.
 **What a hand sculpt or a paid tool would still add**: a smooth, intentional jaw and cheek outline; real lid folds
 and a lower lid that bunches when smiling; an open mouth with depth; hair locks with flow and a hairline designed
 per style; hands. **What to ask a sculptor or a tool for, so the result drops into the contract** (give them
-`art/CONTRACT.md` sections 2, 8 and 10 and the file `assets/kit/kid_head_study.glb` as the size and anchor guide):
+`art/CONTRACT.md` sections 2, 6, 8 and 10 and the file `assets/kit/kid_head.glb` as the size and anchor guide):
 one stylised child head and neck, front, side and three-quarter views agreed first as drawings; neutral pose,
 mouth closed in a slight smile, eyes open; Y up, +Z out of the face, origin at the head pivot, 0.48 units from chin
 to crown; cranium within 0.006 of the fit skull above the hat line and the 11 fixed anchors within 0.002; quad
@@ -357,18 +428,132 @@ vertex order named `x_blinkL, x_blinkR, x_smile, x_open, x_squint, x_browUp, x_b
 x_frown, x_wide, x_cheek` and `v_bandK1, v_band45`; empties named `sock_<anchor>`; delivered as one `.blend` (or
 `.glb`) with sculpt source kept. Hair: 4 to 6 styles in four variants each (`open, band, cap, perch`) against the
 same fit skull, at most 1,500 triangles. Hands: one pair, mitten and bare, at most 300 triangles each.
-`tools/art.sh import FILE ID CLASS` then converts and checks it. (Today's import reads colours, families, slots,
-detail levels and sockets; reading shape keys is a small addition A-14 must make first.)
+`tools/art.sh import FILE ID CLASS` then converts and checks it.
+
+**The import path is proven for a head** (`tools/art.sh import-proof`). The importer reads colours, families,
+slots, detail levels, sockets, **shape keys** (named by the contract's names; any other name is refused by name)
+and **bone vertex groups** (named after the bones: `head`, `eyeL`, `eyeR`; a head with no groups follows `head`
+and its eyes then do not turn). The proof turns the built head into an ordinary `.blend` (three objects, 14 shape
+keys, vertex groups, socket empties), imports it into a scratch kit and requires the same triangles, shapes, bones
+and sockets and a pass from the contract checker: 0 differences. So a sculptor's head replaces
+`art/kid/kid_head.py` by one command and no game code changes. What a `.blend` does not carry: the two-slot mixes
+of the scripted paint (blush); a sculptor paints those as colour.
 
 ## 14. What the next packages do first
 
-- **A-11 (materials)**: move `art/viewer/clay.js` into the game's material and quality system; keep the low path;
-  decide on one shared detail texture; measure on a real Chromebook.
-- **A-14 (bodies and heads)**: take the second study's recipe (sculpted head, designed face) as the base; add the
-  gaze (sliding iris), the missing channels, sparse shapes and shape keys in `import`; smooth the jaw outline;
-  bodies for three bands on the 25-bone skeleton; hands.
-- **A-15 (hair)**: real styles in four variants each, including big and textured hair, tested under headphones
-  (band), a cap and nothing; coverings in the hair slot.
-- **A-16 (hats and head items)**: headphones, glasses and an ear device first, because they prove the band, the
-  glasses box and the device zone that this package could only specify.
-- **A-17 (assembly)**: merge to 2 draw calls a child and confirm the scene targets with 12 children.
+- **A-11 (materials)**: move `art/viewer/clay.js` into the game's material and quality system; keep the low path
+  and the `skin_keep` rule; decide on one shared detail texture; measure on a real Chromebook.
+- **A-14, A-15, A-16 (the new kid)**: built; section 15.
+- **A-17 (the kid in the game)**: section 15, "What A-17 must know".
+- **A-18 (movement)**: clips on the 25 bones; the review poses in `art/viewer/poses.json` are key poses to start
+  from, not animation. Spring bones `scarf` (the scarf end follows it today), `tail` and `pack` are free.
+- **A-20 to A-23 (hats, devices, clothes)**: glasses and an ear device first (they prove the glasses box and the
+  device zone); a rule for a `cap` hat worn with a `band` item; a second coat to prove a swap.
+
+## 15. The new kid (A-14, A-15, A-16): what was built, the review loops, the verdict
+
+**Built.** One body (`kid_body`), one head (`kid_head`), a winter outfit in five slots (`coat_puffer`,
+`legs_snowpants`, `boots_snow`, `mitts_wool`, `scarf_knit`), six hair styles in four variants each (`hair_crop`
+short, `hair_sweep` straight, `hair_waves` wavy bob, `hair_curls` curly, `hair_puffs` two coily puffs,
+`hair_braids` two braids), headphones (`ear_phones`) and the wool hat from the first slice. One set of files makes
+all three bands. The viewer assembles a child (`SDKit.kid(look)` in `art/viewer/clay.js`) into 2 draw calls (1 at
+the far level) on a 25-bone skeleton, poses it, sets its face and gaze. Nothing is in the game yet.
+
+Pictures (photographs of the viewer page, the renderer the game uses): `art/refs/kid_bands.jpg`, `kid_sizes.jpg`,
+`kid_faces.jpg`, `kid_poses.jpg`, `kid_hair.jpg`, `kid_hair_fit.jpg`, `kid_row_town.jpg`; made again by
+`tools/art.sh refs`. The committed ones are reduced; the full-size set for the owner (true pixels at closet and
+town size) is written by `python3 tools/art_check/kid_sheets.py --out shots/review/new-kid-for-owner`.
+
+**The body: three loops**
+
+1. *First whole body.* The pipeline worked (weights, band tables, one skinned mesh) and the picture was a shop
+   mannequin: shoulders as wide as an adult's, a boxy torso, stick legs of one thickness, hands too small to read,
+   a coat front that was a blurred stripe. Changed: nothing yet; this loop set the list.
+2. *A child's shape.* Narrower sloping shoulders; the coat became an A-line puffer with three quilt seams and the
+   zip as a raised strip; thicker sleeves; boots and mittens about a fifth bigger; the scarf lowered off the chin.
+   Why: at 170 px the first body read as a small adult, and the hands vanished at 36 px.
+3. *Poses and the comparison beside today's kid.* Sixteen poses were shot from the front, the side and behind.
+   Found and fixed: boot soles were open from below (visible in the run and on the sled); the zip sank between the
+   puffs; the seams did not show at closet size (deeper baked shade, quilted sleeves); the legs were two blocks
+   (now tapered, with a gap); the far level's trouser ends poked through the boot tops; the arms of throw, sled and
+   rod were built from joint angles and looked broken (now aimed by direction); rod and sled props were oversized.
+   Result: shoulders, elbows, hips and knees bend without pinching or ballooning in every pose on the sheet, on all
+   three bands (`kid_poses.jpg`: arms straight up, full crouch, sitting on a chair, sled, throw, run).
+
+**The face: three loops** (after the two studies of section 12)
+
+1. *First face on the real openings.* The outline of the eye was straight segments, the lower lid edge showed as a
+   reddish ring, the big smile read sly (squint without raised brows), the nose was a dot, the eyes drooped
+   outwards. Changed: this loop set the list.
+2. *Cleaner eye.* A denser grid round the eyes and along the jaw (the faceted jaw outline of the study is gone at
+   every size we show); eyes tilted 6° up at the outside; lash line and lid edge redrawn; expressions retuned;
+   a soft shade under the nose so that it reads from the front.
+3. *Read at 700 px, 170 px and 36 px.* A smaller iris in a taller opening (more white: gaze reads); the nose, the
+   muzzle and the chin a little forward (a real profile); laugh with open eyes and raised brows (joy, not a
+   smirk); sad as a real pout with inner brows up and the gaze down; surprised as a round dark "oh" with the teeth
+   hidden; a dark line under the open mouth removed (the inside of the mouth poked through the chin); lid edges
+   and the eye dish lit like the skin around them; thinking looks up and aside.
+
+Weak points of the second study, one by one: **faceted jaw**: fixed (denser grid; smooth at 380 px). **Layered
+lids**: fixed (the lids are the skin; a blink closes the opening). **Eyes cannot turn**: fixed (two bones, ±12°
+and ±9°; `kid_faces.jpg` bottom row). **Flat open mouth**: fixed (an opening with a back, teeth and a tongue).
+**Smile line too thin at 36 px**: fixed by rule (heads under 50 px use the far face, whose smile is a thicker
+ribbon; the mid level's line is still thin at that size). **Mauve skin under the northern lights**: fixed (`skin_keep`, section 7).
+**One hair style**: six.
+
+**Hair and the fit proof** (`kid_hair.jpg`, `kid_hair_fit.jpg`). Each style is built against the fit skull only
+and ships `open`, `band`, `cap` and `perch`. Headphones and the wool hat are shown on all six styles and all three
+bands (the head is one size, so one fit serves all). The two puffs under headphones: the band goes over the top
+between the puffs and the puffs sit just behind it, full size, with the cups on the ears in front of them; under a
+hat the puffs move down to the nape and stay visible below the rim. No style is squashed to nothing and none
+cuts through the band, the cups or the hat in the pictures (front, three-quarter and from behind).
+
+**Verdict against today's kid, whole body, in the browser** (`kid_sizes.jpg`; owner sheets 1 and 2)
+
+- *Large (head about 150 px and more)*: **better.** A face with a chin, a nose and cheeks, eyes that look
+  somewhere, a smile that reaches the eyes; hands with thumbs; a body that stands like a child. Today's kid has
+  the cleaner coat: its quilting is crisper than ours.
+- *Closet size (head 170 px)*: **better**, mostly through the face and the hair. The coat is the weaker half: the
+  clay grain makes the red coat look mottled where today's is smooth.
+- *Town size (head 36 px), far level*: **better.** Two eyes with whites, brows and a smile arc read where
+  today's kid shows two dots and a small mark; hair shapes and coat colours tell children apart in a row of ten
+  (`kid_row_town.jpg`), by day and under the northern lights.
+- *Town size, mid level*: **about level.** Lids, lashes and brows merge into a dark band over the eyes; use the
+  far level under 50 px.
+- *Do the bands read?* Yes without any label: K-1 is short, round and big-headed, 4-5 is long-legged. Grades 2-3
+  and 4-5 are closer to each other than K-1 is to either.
+
+**Still weak, plainly**
+
+1. The coat: soft quilting, a mottled look in strong colours, no pockets, no hood. Today's vest is crisper.
+2. Script-quality forms: the cheek-to-jaw curve, the lower lid in a smile and the mouth corners are clean but
+   plain. On the palest skin a faint ring shows round the eye at 700 px. A sculptor's pass (section 13) would
+   show most here.
+3. Hair: the wavy bob leaves a small roof-like flap at the temple under headphones; the curls hide the top of the
+   band from the front; locks are soft; hair does not swing (all hair is rigid on the head; the `tail` bone is
+   unused). Blond hair turns grey-green under the northern lights (`skin_keep` covers skin only).
+4. A hat AND headphones together: the band shows over the hat. There is no rule for two head items yet.
+5. Hands: mittens only, open and closed. No bare hand with fingers (needed for indoor outfits).
+6. The 4-5 body is the 2-3 body with longer limbs and a wider chest; it has no waist or shape of its own.
+7. Poses are review poses. Nothing has been animated; the walk has not been seen moving.
+8. Frame times are from software drawing on a desktop processor, not from a Chromebook.
+
+**What A-17 (putting the kid in the game) must know**
+
+- `SDKit.kid()` in `art/viewer/clay.js` is the reference: band table applied to vertices once, body pieces merged
+  into one skinned mesh and head pieces into another, `covers` drops hidden body triangles, `v_` shapes baked,
+  `x_` and `h_` shapes live. The built game does not include `assets/kit/` yet (`tools/make_web.py` `SKIP_PATHS`,
+  `tools/ci/dist_size.py`): the package that loads the kit removes both lines.
+- Kit files have **no glTF skin**: build the 25 bones from `contract.kid_bones` and `contract.bands.<band>.bones`.
+- Detail level by head size on screen: near from 120 px, mid from 50 to 120, far under 50. A far child is one
+  mesh and one draw call, has no expression shapes and no eye bones worth turning.
+- Crowds on weak machines: far level and the low quality path. 30 children: 30 draw calls, about 26,000
+  triangles, 22 ms a frame on software drawing; the cost that grows next is 30 skeletons updated in JavaScript.
+  r128 makes one small bone texture per skeleton.
+- Hair variant: `contract.hat_needs_hair[fit]`; a worn hat's fit decides, an ear item's only when no hat is worn.
+- Expressions: `contract.expressions[name]` are weights for `x_` shapes (never more than 6 plus the 2 blinks);
+  `contract.expression_gaze[name]` is a gaze in degrees. Gaze limits: `contract.eye_ball`.
+- Held things: sockets `handL`, `handR` (palm, +Z out of the palm) with `h_gripL/R` at 1. Sitting: `seat`, `lap`.
+- Recolouring is 16 palette colours per child (one uniform array); skin tone, hair, eyes and every outfit piece.
+- Light presets carry `skin_keep`; the game's material must apply it or faces go mauve at night.
+- Budget check for a dressed child: `contract.kid_dressed_tris`, `kid_extra_slots` (section 10).

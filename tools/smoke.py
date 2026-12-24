@@ -16,6 +16,7 @@ What it does
   loops      fast: 6 rounds of 10 player cards, 10 lodge trips, 6 rounds of 10 classmates who come, walk about and leave
 What makes it fail (exit code 1)
   a page error or console.error; a file the page asks for that is missing; a screen that does not open in time;
+  a 3D picture that is lost or one single colour; a browser that dies (tools/qa/driver.py sees to all of these);
   a game that ends itself, shows "Let's try another game" or never reaches its end; a picture that stops being drawn;
   a payout that is not the one in tests/payouts.json;
   a texture, shape, material, listener or canvas that a visit to a game or the lodge, or a round of classmates, leaves
@@ -26,6 +27,7 @@ run also shows that the game works offline.
 import argparse, json, os, signal, sys, threading, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import leakwatch, playbot, shot
+from qa import driver
 
 OUT = os.path.join(shot.ROOT, "test-results", "smoke")
 W, H = 1366, 600
@@ -51,6 +53,7 @@ STATE = """({mode: SD.App.mode, running: SD.Games.running(), game: SD.Games.curr
   results: document.getElementById('results').hidden ? null : document.getElementById('resHead').textContent})"""
 
 class Fail(Exception): pass
+class Told(Fail): """The driver has reported it already."""
 
 class Run:
     """One browser working through a list of stages."""
@@ -59,22 +62,20 @@ class Run:
 
     def open(self, seed, inject=""):
         self.close()
-        self.b = shot.Browser({"w": W, "h": H, "outDir": OUT, "seed": seed, "root": self.args.root, "browser": self.args.browser, "inject": leakwatch.INJECT + inject,
+        self.b = driver.Browser({"w": W, "h": H, "outDir": OUT, "on_fault": lambda text: self.note(text), "seed": seed, "root": self.args.root, "browser": self.args.browser, "inject": leakwatch.INJECT + inject,
                                "args": ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]})
         self.need("window.SD && SD.App && SD.App.mode === 'title' && !document.getElementById('title').hidden", 60, "the title screen")
+        self.b.scene("the title")
         self.b.ev("SD.E.renderer.setPixelRatio(0.5); 0")   # a quarter of the pixels: software drawing is slow, and the errors are the same
     def close(self):
         if self.b: self.b.close(); self.b = None
 
     def note(self, text): self.report(self.stage, text)
     def need(self, expr, secs, what):
-        if not self.b.wait_for(expr, secs): raise Fail(f"{what} did not come within {secs} s")
+        if not self.b.wait_for(expr, secs, what): raise Told(what)
     def check(self):
-        """Report what went wrong on the page since the last check."""
-        for line in dict.fromkeys(self.b.errors()):
-            if line.startswith(("[PAGE ERROR]", "[console.error]")): self.note(line)
-        for f in dict.fromkeys(self.b.srv.missing): self.note("missing file: " + f)
-        self.b.srv.missing.clear()
+        """Report what went wrong on the page since the last check: the driver tells note() about it."""
+        self.b.listen(); self.b.told.clear()   # the same error in the next game counts again
     def shot(self, name): self.b.shot(name + ".jpg")
     def alive(self):
         """The picture is still being drawn (an error in the frame loop can stop it)."""
@@ -120,7 +121,7 @@ class Run:
         b.ev("window.__botOff = true; window.__turbo = false; window.__draw = 1; SD.save.settings.sound = true")
         self.start(g)
         time.sleep(1); going = self.play(g, self.args.play)
-        self.alive(); self.shot(f"game-{g}-1-start"); self.check()
+        self.alive(); self.b.scene("the game"); self.shot(f"game-{g}-1-start"); self.check()
         b.ev("SD.save.player.pendingRemediation = null; 0")
         if going:
             b.ev("document.getElementById('homeBtn').click()")
@@ -148,12 +149,12 @@ class Run:
         b.ev(f"__play('{g}', null, {{right: true, seed: 1}}).then(function (r) {{ window.__r = r; }}, function (e) {{ console.error(e); }}); 0")
         stuck = f"{g} did not reach its end"
         if first:
-            if b.wait_for("window.__r || (SD.Q.session && SD.Q.session.total >= 2) || !document.getElementById('results').hidden", 240) and not b.ev("!!window.__r"):
+            if b.maybe("window.__r || (SD.Q.session && SD.Q.session.total >= 2) || !document.getElementById('results').hidden", 240) and not b.ev("!!window.__r"):
                 slow(f"game-{g}-2-middle"); b.ev(fast)
-            if not b.wait_for("window.__r || !document.getElementById('results').hidden", 600): raise Fail(f"{stuck} within 600 s")
+            self.need("window.__r || !document.getElementById('results').hidden", 600, "the end of " + g)
             if not b.ev("!!window.__r"):
                 time.sleep(0.2); slow(f"game-{g}-3-results"); b.ev("window.__holdResults = false; " + fast)
-        if not b.wait_for("window.__r", 600): raise Fail(f"{stuck} within 600 s")
+        self.need("window.__r", 600, "the end of " + g)
         r = b.ev("__r")
         b.ev("window.__turbo = false; window.__draw = 1; window.__botOff = true; SD.save.player.pendingRemediation = null; 0")
         if r["stuck"]: raise Fail(f"{stuck} in {END} game seconds (stuck in its phase \"{r['stuck']}\")")
@@ -232,14 +233,14 @@ class Run:
         for i in range(12):
             if b.ev("document.getElementById('create').hidden"): break
             time.sleep(0.6); self.shot(f"create-{i + 1}"); b.ev("document.getElementById('createGo').click()")
-        self.in_town(); self.shot("town"); self.check()
+        self.in_town(); self.b.scene("the town"); self.shot("town"); self.check()
         if b.ev("SD.save.player && SD.save.player.name") != "Ada": raise Fail("the new player is not called Ada")
 
         self.stage = "lodge"
         def visit():
             b.ev("SD.App.enterLodge(); 0")
             self.need("SD.App.mode === 'lodge' && !document.getElementById('fade').classList.contains('on')", 60, "the lodge")
-            time.sleep(2); self.alive(); self.shot("lodge")
+            time.sleep(2); self.alive(); self.b.scene("the lodge"); self.shot("lodge")
             b.ev("document.getElementById('homeBtn').click()"); self.in_town()
         visit(); self.leaks("every visit to the lodge", visit); self.check()
 
@@ -270,7 +271,7 @@ class Report:
         with open(os.path.join(shot.ROOT, "tests", "payouts.json"), encoding="utf-8") as fh: self.payouts = json.load(fh)["games"]
     def __call__(self, stage, text):
         with self.lock:
-            self.problems.append((stage, text)); print(f"  FAIL {stage}: {text}", flush=True)
+            self.problems.append((stage, text)); driver.RUN.fail(f"{stage}: {text}"); print(f"  FAIL {stage}: {text}", flush=True)
 
 OWN = ["app", "loops"]   # the cases that are not a game
 def cases(b):
@@ -294,7 +295,8 @@ def main():
     try:
         first.open(SEED); todo = cases(first.b); games = todo[len(OWN):]; first.check()
     except Exception as e:
-        first.check() if first.b else None
+        try: first.check()
+        except Exception: pass   # the browser is gone, or never came: e says so
         sys.exit(f"smoke: FAIL, the game does not start: {e}")
     finally: first.close()
     if args.only:
@@ -320,7 +322,7 @@ def main():
                     # say what the page logged first: it is usually the reason for the time-out
                     try: run.check(); run.shot("failed-" + name)
                     except Exception: pass
-                    report(run.stage, str(e) if isinstance(e, Fail) else "".join(traceback.format_exception_only(e)).strip()[:300])
+                    if not isinstance(e, Told): report(run.stage, str(e) if isinstance(e, Fail) else "".join(traceback.format_exception_only(e)).strip()[:300])
                     run.close()   # the next stage starts in a fresh browser
                 if name == "app": run.close()
                 times[name] = round(time.time() - t, 1)
@@ -343,4 +345,4 @@ if __name__ == "__main__":
     # Each browser has its own guard (shot.py) that stops it when we are gone, however we go: so stop at once, workers and all.
     signal.signal(signal.SIGTERM, lambda *_: os._exit(143))
     signal.signal(signal.SIGINT, lambda *_: os._exit(130))
-    main()
+    driver.main(main)

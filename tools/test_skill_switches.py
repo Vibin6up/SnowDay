@@ -11,6 +11,7 @@ the card do that) or is recorded.
 import argparse, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import playbot, shot
+from qa import driver
 
 INWORLD = ["sled", "skating", "fishing", "delivery", "cocoa"]
 CARD = ["snowball", "snowman", "bakery", "studio"]
@@ -39,7 +40,7 @@ def main():
     look = {"type": "girl", "skin": 3, "hair": 1, "hairStyle": "buns", "jacket": 5, "pants": 0, "boots": 2}
     seed = {"players": [{"id": "p1", "name": "Maya", "grade": 3, "subject": "both", "coins": 0, "owned": [], "equip": {}, "look": look}], "settings": st}
     fails, table = [], {}
-    with shot.Browser({"w": 1366, "h": 600, "seed": seed, "inject": playbot.INJECT}) as b:
+    with driver.Browser({"w": 1366, "h": 600, "seed": seed, "inject": playbot.INJECT}) as b:
         def need(expr, secs, what):
             if not b.wait_for(expr, secs): sys.exit(f"FAIL: {what} did not come within {secs} s")
         need("window.SD&&SD.App&&SD.Games&&document.querySelector('#playerGrid button')", 60, "the title")
@@ -75,9 +76,10 @@ def main():
             if wait and r["refreshers"] != int(wait in on): fails.append(f"{g}: refresher shown {r['refreshers']} times ({name})")
             if not on and not r["notes"]: fails.append(f"{g}: no teacher note with every skill off")
     print("\n" + ("PASS" if not fails else "FAIL"))
+    for f in fails: driver.RUN.fail(f)
     for f in fails[:40]: print("  -", f)
     sys.exit(1 if fails else 0)
 
 
 if __name__ == "__main__":
-    main()
+    driver.main(main)

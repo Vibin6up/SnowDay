@@ -1,9 +1,9 @@
 {
  "format": 1,
- "generator": "snowday-art-kit 1.0.0",
+ "generator": "snowday-art-kit 1.1.0",
  "palette_version": 1,
  "contract": {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "classes": {
    "kid_body": {
     "tris": [
@@ -486,6 +486,18 @@
    "float": "open",
    "none": "open"
   },
+  "kid_dressed_tris": [
+   8000,
+   4000,
+   900
+  ],
+  "kid_draw_calls": 2,
+  "kid_extra_slots": [
+   "head_top",
+   "ears",
+   "eyes",
+   "back"
+  ],
   "wear_slots": {
    "hair": {
     "frame": "head",
@@ -540,7 +552,7 @@
     "fits": []
    },
    "neck": {
-    "frame": "chest",
+    "frame": "root",
     "cls": "legwear",
     "fits": []
    },
@@ -755,43 +767,214 @@
    "neutral": {
     "x_smile": 0.25
    },
+   "smile": {
+    "x_smile": 0.65,
+    "x_cheek": 0.6
+   },
    "happy": {
     "x_smile": 1.0,
-    "x_squint": 0.4,
-    "x_browUp": 0.25
+    "x_cheek": 1.0,
+    "x_squint": 0.15,
+    "x_browUp": 0.3
    },
    "laugh": {
-    "x_smile": 0.9,
+    "x_smile": 0.85,
     "x_open": 1.0,
-    "x_squint": 0.6,
-    "x_browUp": 0.4
+    "x_cheek": 1.0,
+    "x_squint": 0.2,
+    "x_browUp": 0.55
    },
    "surprised": {
-    "x_open": 0.5,
-    "x_ooh": 0.6,
+    "x_open": 0.4,
+    "x_ooh": 1.0,
     "x_wide": 1.0,
     "x_browUp": 1.0
    },
    "thinking": {
     "x_smile": 0.15,
+    "x_ooh": 0.3,
     "x_browDown": 0.3,
-    "x_squint": 0.2,
-    "x_ooh": 0.2
+    "x_squint": 0.15
    },
    "worried": {
     "x_browSad": 0.8,
-    "x_frown": 0.3,
+    "x_frown": 0.45,
     "x_wide": 0.3
    },
    "sad": {
     "x_browSad": 1.0,
-    "x_frown": 0.7
+    "x_frown": 1.0,
+    "x_squint": 0.1
    },
    "determined": {
-    "x_browDown": 0.8,
-    "x_smile": 0.25,
-    "x_squint": 0.3
+    "x_browDown": 0.9,
+    "x_smile": 0.35,
+    "x_squint": 0.25
    }
+  },
+  "hand_shapes": [
+   "h_gripL",
+   "h_gripR"
+  ],
+  "expression_gaze": {
+   "thinking": [
+    10.0,
+    8.0
+   ],
+   "sad": [
+    0.0,
+    -6.0
+   ]
+  },
+  "kid_rest": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "hips": [
+    0.0,
+    0.84,
+    0.0
+   ],
+   "spine": [
+    0.0,
+    0.96,
+    0.0
+   ],
+   "chest": [
+    0.0,
+    1.1,
+    0.0
+   ],
+   "neck": [
+    0.0,
+    1.33,
+    -0.005
+   ],
+   "head": [
+    0.0,
+    1.405,
+    0.025
+   ],
+   "eyeL": [
+    0.064,
+    1.49,
+    0.103
+   ],
+   "eyeR": [
+    -0.064,
+    1.49,
+    0.103
+   ],
+   "shoulderL": [
+    0.06,
+    1.27,
+    0.0
+   ],
+   "armL": [
+    0.178,
+    1.265,
+    0.0
+   ],
+   "foreL": [
+    0.2838,
+    1.0275,
+    0.0
+   ],
+   "handL": [
+    0.3733,
+    0.8265,
+    0.0
+   ],
+   "shoulderR": [
+    -0.06,
+    1.27,
+    0.0
+   ],
+   "armR": [
+    -0.178,
+    1.265,
+    0.0
+   ],
+   "foreR": [
+    -0.2838,
+    1.0275,
+    0.0
+   ],
+   "handR": [
+    -0.3733,
+    0.8265,
+    0.0
+   ],
+   "thighL": [
+    0.094,
+    0.81,
+    0.0
+   ],
+   "shinL": [
+    0.094,
+    0.45,
+    0.0
+   ],
+   "footL": [
+    0.094,
+    0.09,
+    0.0
+   ],
+   "thighR": [
+    -0.094,
+    0.81,
+    0.0
+   ],
+   "shinR": [
+    -0.094,
+    0.45,
+    0.0
+   ],
+   "footR": [
+    -0.094,
+    0.09,
+    0.0
+   ],
+   "tail": [
+    0.0,
+    1.66,
+    -0.18
+   ],
+   "scarf": [
+    0.085,
+    1.3,
+    0.105
+   ],
+   "pack": [
+    0.0,
+    1.16,
+    -0.15
+   ]
+  },
+  "kid_socket_bone": {
+   "collar": "chest",
+   "back": "chest",
+   "seat": "hips",
+   "lap": "hips",
+   "handL": "handL",
+   "handR": "handR",
+   "footL": "footL",
+   "footR": "footR",
+   "petShoulder": "chest",
+   "hipL": "hips",
+   "hipR": "hips",
+   "hood": "chest"
+  },
+  "eye_ball": {
+   "pivot": [
+    0.064,
+    0.085,
+    0.078
+   ],
+   "yaw_max": 12.0,
+   "pitch_max": 9.0
   },
   "bands": {
    "k1": {
@@ -799,45 +982,1410 @@
      "K",
      1
     ],
-    "height": 1.56,
-    "heads": 3.25,
-    "legs": 0.4,
-    "shoulder": 0.4,
+    "head_shape": "v_bandK1",
     "neck": 0.03,
-    "torso_w": 0.96,
-    "hand": 0.92,
+    "height": 1.555,
+    "heads": 3.24,
+    "legs": 0.401,
+    "hip": 0.624,
+    "shoulder": 0.331,
+    "arm": 0.403,
+    "leg": 0.539,
+    "head_pivot": 1.16,
+    "hand": 0.93,
     "foot": 0.94,
-    "head_shape": "v_bandK1"
+    "bones": {
+     "root": {
+      "pos": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "hips": {
+      "pos": [
+       0.0,
+       0.65178,
+       0.0
+      ],
+      "m": [
+       0.96,
+       0.0,
+       0.0,
+       0.0,
+       0.93,
+       0.0,
+       0.0,
+       0.0,
+       1.02
+      ]
+     },
+     "spine": {
+      "pos": [
+       0.0,
+       0.76338,
+       0.0
+      ],
+      "m": [
+       0.97,
+       0.0,
+       0.0,
+       0.0,
+       0.9,
+       0.0,
+       0.0,
+       0.0,
+       1.06
+      ]
+     },
+     "chest": {
+      "pos": [
+       0.0,
+       0.88938,
+       0.0
+      ],
+      "m": [
+       0.93,
+       0.0,
+       0.0,
+       0.0,
+       0.9,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "neck": {
+      "pos": [
+       0.0,
+       1.09638,
+       -0.005
+      ],
+      "m": [
+       0.95,
+       0.0,
+       0.0,
+       0.0,
+       0.85,
+       0.0,
+       0.0,
+       0.0,
+       0.95
+      ]
+     },
+     "head": {
+      "pos": [
+       0.0,
+       1.16013,
+       0.0235
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "eyeL": {
+      "pos": [
+       0.064,
+       1.24513,
+       0.1015
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "eyeR": {
+      "pos": [
+       -0.064,
+       1.24513,
+       0.1015
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "shoulderL": {
+      "pos": [
+       0.0558,
+       1.04238,
+       0.0
+      ],
+      "m": [
+       0.93,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "armL": {
+      "pos": [
+       0.16554,
+       1.03738,
+       0.0
+      ],
+      "m": [
+       0.95682,
+       0.05204,
+       0.0,
+       0.05204,
+       0.86318,
+       0.0,
+       0.0,
+       0.0,
+       0.98
+      ]
+     },
+     "foreL": {
+      "pos": [
+       0.25441,
+       0.83788,
+       0.0
+      ],
+      "m": [
+       0.95684,
+       0.05202,
+       0.0,
+       0.05202,
+       0.86316,
+       0.0,
+       0.0,
+       0.0,
+       0.98
+      ]
+     },
+     "handL": {
+      "pos": [
+       0.32959,
+       0.66904,
+       0.0
+      ],
+      "m": [
+       0.93,
+       0.0,
+       0.0,
+       0.0,
+       0.93,
+       0.0,
+       0.0,
+       0.0,
+       0.93
+      ]
+     },
+     "shoulderR": {
+      "pos": [
+       -0.0558,
+       1.04238,
+       0.0
+      ],
+      "m": [
+       0.93,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "armR": {
+      "pos": [
+       -0.16554,
+       1.03738,
+       0.0
+      ],
+      "m": [
+       0.95682,
+       -0.05204,
+       0.0,
+       -0.05204,
+       0.86318,
+       0.0,
+       0.0,
+       0.0,
+       0.98
+      ]
+     },
+     "foreR": {
+      "pos": [
+       -0.25441,
+       0.83788,
+       0.0
+      ],
+      "m": [
+       0.95684,
+       -0.05202,
+       0.0,
+       -0.05202,
+       0.86316,
+       0.0,
+       0.0,
+       0.0,
+       0.98
+      ]
+     },
+     "handR": {
+      "pos": [
+       -0.32959,
+       0.66904,
+       0.0
+      ],
+      "m": [
+       0.93,
+       0.0,
+       0.0,
+       0.0,
+       0.93,
+       0.0,
+       0.0,
+       0.0,
+       0.93
+      ]
+     },
+     "thighL": {
+      "pos": [
+       0.09024,
+       0.62388,
+       0.0
+      ],
+      "m": [
+       0.97,
+       0.0,
+       0.0,
+       0.0,
+       0.749,
+       0.0,
+       0.0,
+       0.0,
+       0.97
+      ]
+     },
+     "shinL": {
+      "pos": [
+       0.09024,
+       0.35424,
+       0.0
+      ],
+      "m": [
+       0.97,
+       0.0,
+       0.0,
+       0.0,
+       0.749,
+       0.0,
+       0.0,
+       0.0,
+       0.97
+      ]
+     },
+     "footL": {
+      "pos": [
+       0.09024,
+       0.0846,
+       0.0
+      ],
+      "m": [
+       0.94,
+       0.0,
+       0.0,
+       0.0,
+       0.94,
+       0.0,
+       0.0,
+       0.0,
+       0.94
+      ]
+     },
+     "thighR": {
+      "pos": [
+       -0.09024,
+       0.62388,
+       0.0
+      ],
+      "m": [
+       0.97,
+       0.0,
+       0.0,
+       0.0,
+       0.749,
+       0.0,
+       0.0,
+       0.0,
+       0.97
+      ]
+     },
+     "shinR": {
+      "pos": [
+       -0.09024,
+       0.35424,
+       0.0
+      ],
+      "m": [
+       0.97,
+       0.0,
+       0.0,
+       0.0,
+       0.749,
+       0.0,
+       0.0,
+       0.0,
+       0.97
+      ]
+     },
+     "footR": {
+      "pos": [
+       -0.09024,
+       0.0846,
+       0.0
+      ],
+      "m": [
+       0.94,
+       0.0,
+       0.0,
+       0.0,
+       0.94,
+       0.0,
+       0.0,
+       0.0,
+       0.94
+      ]
+     },
+     "tail": {
+      "pos": [
+       0.0,
+       1.41513,
+       -0.1815
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "scarf": {
+      "pos": [
+       0.07905,
+       1.06938,
+       0.105
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "pack": {
+      "pos": [
+       0.0,
+       0.94338,
+       -0.15
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     }
+    }
    },
    "g23": {
     "grades": [
      2,
      3
     ],
+    "head_shape": null,
+    "neck": 0.045,
     "height": 1.8,
     "heads": 3.75,
     "legs": 0.45,
-    "shoulder": 0.44,
-    "neck": 0.045,
-    "torso_w": 1.0,
+    "hip": 0.81,
+    "shoulder": 0.356,
+    "arm": 0.48,
+    "leg": 0.72,
+    "head_pivot": 1.405,
     "hand": 1.0,
     "foot": 1.0,
-    "head_shape": null
+    "bones": {
+     "root": {
+      "pos": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "hips": {
+      "pos": [
+       0.0,
+       0.84,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "spine": {
+      "pos": [
+       0.0,
+       0.96,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "chest": {
+      "pos": [
+       0.0,
+       1.1,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "neck": {
+      "pos": [
+       0.0,
+       1.33,
+       -0.005
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "head": {
+      "pos": [
+       0.0,
+       1.405,
+       0.025
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "eyeL": {
+      "pos": [
+       0.064,
+       1.49,
+       0.103
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "eyeR": {
+      "pos": [
+       -0.064,
+       1.49,
+       0.103
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "shoulderL": {
+      "pos": [
+       0.06,
+       1.27,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "armL": {
+      "pos": [
+       0.178,
+       1.265,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "foreL": {
+      "pos": [
+       0.2838,
+       1.0275,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "handL": {
+      "pos": [
+       0.3733,
+       0.8265,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "shoulderR": {
+      "pos": [
+       -0.06,
+       1.27,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "armR": {
+      "pos": [
+       -0.178,
+       1.265,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "foreR": {
+      "pos": [
+       -0.2838,
+       1.0275,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "handR": {
+      "pos": [
+       -0.3733,
+       0.8265,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "thighL": {
+      "pos": [
+       0.094,
+       0.81,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "shinL": {
+      "pos": [
+       0.094,
+       0.45,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "footL": {
+      "pos": [
+       0.094,
+       0.09,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "thighR": {
+      "pos": [
+       -0.094,
+       0.81,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "shinR": {
+      "pos": [
+       -0.094,
+       0.45,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "footR": {
+      "pos": [
+       -0.094,
+       0.09,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "tail": {
+      "pos": [
+       0.0,
+       1.66,
+       -0.18
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "scarf": {
+      "pos": [
+       0.085,
+       1.3,
+       0.105
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "pack": {
+      "pos": [
+       0.0,
+       1.16,
+       -0.15
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     }
+    }
    },
    "g45": {
     "grades": [
      4,
      5
     ],
-    "height": 2.06,
-    "heads": 4.3,
-    "legs": 0.49,
-    "shoulder": 0.5,
+    "head_shape": "v_band45",
     "neck": 0.062,
-    "torso_w": 1.05,
+    "height": 2.063,
+    "heads": 4.3,
+    "legs": 0.489,
+    "hip": 1.009,
+    "shoulder": 0.4,
+    "arm": 0.576,
+    "leg": 0.91,
+    "head_pivot": 1.668,
     "hand": 1.08,
     "foot": 1.1,
-    "head_shape": "v_band45"
+    "bones": {
+     "root": {
+      "pos": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "hips": {
+      "pos": [
+       0.0,
+       1.04148,
+       0.0
+      ],
+      "m": [
+       1.04,
+       0.0,
+       0.0,
+       0.0,
+       1.08,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "spine": {
+      "pos": [
+       0.0,
+       1.17108,
+       0.0
+      ],
+      "m": [
+       1.01,
+       0.0,
+       0.0,
+       0.0,
+       1.1,
+       0.0,
+       0.0,
+       0.0,
+       0.98
+      ]
+     },
+     "chest": {
+      "pos": [
+       0.0,
+       1.32508,
+       0.0
+      ],
+      "m": [
+       1.11,
+       0.0,
+       0.0,
+       0.0,
+       1.1,
+       0.0,
+       0.0,
+       0.0,
+       1.03
+      ]
+     },
+     "neck": {
+      "pos": [
+       0.0,
+       1.57808,
+       -0.00515
+      ],
+      "m": [
+       1.05,
+       0.0,
+       0.0,
+       0.0,
+       1.2,
+       0.0,
+       0.0,
+       0.0,
+       1.05
+      ]
+     },
+     "head": {
+      "pos": [
+       0.0,
+       1.66808,
+       0.02635
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "eyeL": {
+      "pos": [
+       0.064,
+       1.75308,
+       0.10435
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "eyeR": {
+      "pos": [
+       -0.064,
+       1.75308,
+       0.10435
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "shoulderL": {
+      "pos": [
+       0.0666,
+       1.51208,
+       0.0
+      ],
+      "m": [
+       1.13,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "armL": {
+      "pos": [
+       0.19994,
+       1.50708,
+       0.0
+      ],
+      "m": [
+       1.07484,
+       -0.05576,
+       0.0,
+       -0.05576,
+       1.17516,
+       0.0,
+       0.0,
+       0.0,
+       1.05
+      ]
+     },
+     "foreL": {
+      "pos": [
+       0.3269,
+       1.22208,
+       0.0
+      ],
+      "m": [
+       1.07482,
+       -0.05574,
+       0.0,
+       -0.05574,
+       1.17518,
+       0.0,
+       0.0,
+       0.0,
+       1.05
+      ]
+     },
+     "handL": {
+      "pos": [
+       0.4343,
+       0.98088,
+       0.0
+      ],
+      "m": [
+       1.08,
+       0.0,
+       0.0,
+       0.0,
+       1.08,
+       0.0,
+       0.0,
+       0.0,
+       1.08
+      ]
+     },
+     "shoulderR": {
+      "pos": [
+       -0.0666,
+       1.51208,
+       0.0
+      ],
+      "m": [
+       1.13,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "armR": {
+      "pos": [
+       -0.19994,
+       1.50708,
+       0.0
+      ],
+      "m": [
+       1.07484,
+       0.05576,
+       0.0,
+       0.05576,
+       1.17516,
+       0.0,
+       0.0,
+       0.0,
+       1.05
+      ]
+     },
+     "foreR": {
+      "pos": [
+       -0.3269,
+       1.22208,
+       0.0
+      ],
+      "m": [
+       1.07482,
+       0.05574,
+       0.0,
+       0.05574,
+       1.17518,
+       0.0,
+       0.0,
+       0.0,
+       1.05
+      ]
+     },
+     "handR": {
+      "pos": [
+       -0.4343,
+       0.98088,
+       0.0
+      ],
+      "m": [
+       1.08,
+       0.0,
+       0.0,
+       0.0,
+       1.08,
+       0.0,
+       0.0,
+       0.0,
+       1.08
+      ]
+     },
+     "thighL": {
+      "pos": [
+       0.09776,
+       1.00908,
+       0.0
+      ],
+      "m": [
+       1.06,
+       0.0,
+       0.0,
+       0.0,
+       1.264,
+       0.0,
+       0.0,
+       0.0,
+       1.06
+      ]
+     },
+     "shinL": {
+      "pos": [
+       0.09776,
+       0.55404,
+       0.0
+      ],
+      "m": [
+       1.06,
+       0.0,
+       0.0,
+       0.0,
+       1.264,
+       0.0,
+       0.0,
+       0.0,
+       1.06
+      ]
+     },
+     "footL": {
+      "pos": [
+       0.09776,
+       0.099,
+       0.0
+      ],
+      "m": [
+       1.1,
+       0.0,
+       0.0,
+       0.0,
+       1.1,
+       0.0,
+       0.0,
+       0.0,
+       1.1
+      ]
+     },
+     "thighR": {
+      "pos": [
+       -0.09776,
+       1.00908,
+       0.0
+      ],
+      "m": [
+       1.06,
+       0.0,
+       0.0,
+       0.0,
+       1.264,
+       0.0,
+       0.0,
+       0.0,
+       1.06
+      ]
+     },
+     "shinR": {
+      "pos": [
+       -0.09776,
+       0.55404,
+       0.0
+      ],
+      "m": [
+       1.06,
+       0.0,
+       0.0,
+       0.0,
+       1.264,
+       0.0,
+       0.0,
+       0.0,
+       1.06
+      ]
+     },
+     "footR": {
+      "pos": [
+       -0.09776,
+       0.099,
+       0.0
+      ],
+      "m": [
+       1.1,
+       0.0,
+       0.0,
+       0.0,
+       1.1,
+       0.0,
+       0.0,
+       0.0,
+       1.1
+      ]
+     },
+     "tail": {
+      "pos": [
+       0.0,
+       1.92308,
+       -0.17865
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "scarf": {
+      "pos": [
+       0.09435,
+       1.54508,
+       0.10815
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "pack": {
+      "pos": [
+       0.0,
+       1.39108,
+       -0.1545
+      ],
+      "m": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     }
+    }
    }
   },
   "clips_core": [
@@ -866,127 +2414,1026 @@
   "clip_fps": 30
  },
  "assets": {
-  "coat_bust_study": {
-   "class": "coat",
+  "boots_snow": {
+   "class": "legwear",
    "version": 1,
-   "contract": "1.0.0",
-   "title": "Bust for the head study",
-   "file": "coat_bust_study.glb",
-   "bytes": 28220,
-   "gzip": 15984,
-   "sha256": "f7e8d0e899d5923db59429b5271915fabdb6622f57b4f66ab1b650f035224609",
+   "contract": "1.1.0",
+   "title": "Snow boots",
+   "file": "boots_snow.glb",
+   "bytes": 24040,
+   "gzip": 8945,
+   "sha256": "f2373799483064158547eddc471a0d80e6bddfb611b2b51330344af082cf1fc7",
    "tris": [
-    881,
-    439,
-    151
+    620,
+    272,
+    48
    ],
    "verts": [
-    458,
-    232,
-    80
+    314,
+    140,
+    28
    ],
    "lo": [
-    -0.3304,
-    0.0002,
-    -0.1872
+    -0.1949,
+    0.0011,
+    -0.1106
    ],
    "hi": [
-    0.33,
-    0.3668,
-    0.1064
+    0.1949,
+    0.2753,
+    0.1889
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/clothes/boots_snow.py",
+   "source_hash": "a5c8d3068bc79fc6",
+   "slot": "feet",
+   "covers": [
+    "footL",
+    "footR"
+   ]
+  },
+  "coat_puffer": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Puffer jacket",
+   "file": "coat_puffer.glb",
+   "bytes": 59156,
+   "gzip": 22942,
+   "sha256": "f568cdc49c7840723341946b0c6d316b3aac163ef120a537e11a81c761fc976a",
+   "tris": [
+    1560,
+    856,
+    150
+   ],
+   "verts": [
+    824,
+    463,
+    96
+   ],
+   "lo": [
+    -0.4384,
+    0.7,
+    -0.167
+   ],
+   "hi": [
+    0.4384,
+    1.3876,
+    0.1947
    ],
    "sockets": [
     "hood"
    ],
    "shapes": [],
-   "source": "art/clothes/coat_bust_study.py",
-   "source_hash": "98b7aea634a89eb7",
+   "source": "art/clothes/coat_puffer.py",
+   "source_hash": "8f76589389355df4",
    "slot": "torso",
-   "study": true
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
   },
-  "hair_study_sweep.cap": {
-   "class": "hair",
-   "version": 2,
-   "contract": "1.0.0",
-   "title": "Study hair, side sweep",
-   "file": "hair_study_sweep.cap.glb",
-   "bytes": 36296,
-   "gzip": 22318,
-   "sha256": "d7ee3d45439bc84d8bffb99d3849e48f6586d40d3c10c85e4a8c88d333e6c0c8",
+  "ear_phones": {
+   "class": "ear_item",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Headphones",
+   "file": "ear_phones.glb",
+   "bytes": 20740,
+   "gzip": 8875,
+   "sha256": "fe7bd6095434f399113d6a6d6fed054154d8c541031a6bc57f4edb5fd39d7127",
    "tris": [
-    1229,
-    578,
-    173
+    564,
+    272,
+    60
    ],
    "verts": [
-    629,
-    300,
-    92
+    346,
+    180,
+    48
    ],
    "lo": [
-    -0.2367,
-    -0.0396,
-    -0.2733
+    -0.287,
+    0.001,
+    -0.0982
    ],
    "hi": [
-    0.2389,
-    0.4191,
-    0.2371
+    0.287,
+    0.46,
+    0.061
    ],
    "sockets": [],
    "shapes": [],
-   "source": "art/hair/hair_study_sweep.py",
-   "source_hash": "064242fa906ec6eb",
-   "slot": "hair",
-   "variant": "cap",
-   "study": true
+   "source": "art/hats/ear_phones.py",
+   "source_hash": "72942373f7dd1336",
+   "slot": "ears",
+   "fit": "band"
   },
-  "hair_study_sweep.open": {
+  "hair_braids.band": {
    "class": "hair",
-   "version": 2,
-   "contract": "1.0.0",
-   "title": "Study hair, side sweep",
-   "file": "hair_study_sweep.open.glb",
-   "bytes": 36472,
-   "gzip": 22608,
-   "sha256": "0fcec97040ae3aef49ee2cce1a4684eac3c6f05877aec900807390a915694be8",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Two braids",
+   "file": "hair_braids.band.glb",
+   "bytes": 37204,
+   "gzip": 22373,
+   "sha256": "a3a0dbead688f4136ea36a4db4670e39562a18365abf20bc1f575e6d9a7dcb09",
    "tris": [
-    1237,
-    583,
-    171
+    1288,
+    562,
+    107
    ],
    "verts": [
-    633,
-    302,
+    700,
+    315,
+    60
+   ],
+   "lo": [
+    -0.2348,
+    -0.178,
+    -0.2707
+   ],
+   "hi": [
+    0.2384,
+    0.4167,
+    0.2331
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_braids.py",
+   "source_hash": "0dafcf5312c57f57",
+   "slot": "hair",
+   "variant": "band",
+   "family": "braids"
+  },
+  "hair_braids.cap": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Two braids",
+   "file": "hair_braids.cap.glb",
+   "bytes": 37112,
+   "gzip": 22386,
+   "sha256": "f333be85cbd6860c98c6db180f05abc1e7e6eba053e804cf391af2c6b12707bc",
+   "tris": [
+    1299,
+    567,
+    107
+   ],
+   "verts": [
+    698,
+    312,
+    56
+   ],
+   "lo": [
+    -0.2348,
+    -0.1712,
+    -0.2715
+   ],
+   "hi": [
+    0.2379,
+    0.4167,
+    0.2266
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_braids.py",
+   "source_hash": "0dafcf5312c57f57",
+   "slot": "hair",
+   "variant": "cap",
+   "family": "braids"
+  },
+  "hair_braids.open": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Two braids",
+   "file": "hair_braids.open.glb",
+   "bytes": 37088,
+   "gzip": 22455,
+   "sha256": "7b7427698d06e340db462ecedcd8192b53b7e0ce9db6e73eb30df2c1ec6749d7",
+   "tris": [
+    1299,
+    566,
+    106
+   ],
+   "verts": [
+    698,
+    311,
+    56
+   ],
+   "lo": [
+    -0.2348,
+    -0.1775,
+    -0.2707
+   ],
+   "hi": [
+    0.2384,
+    0.4167,
+    0.2331
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_braids.py",
+   "source_hash": "0dafcf5312c57f57",
+   "slot": "hair",
+   "variant": "open",
+   "family": "braids"
+  },
+  "hair_braids.perch": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Two braids",
+   "file": "hair_braids.perch.glb",
+   "bytes": 37096,
+   "gzip": 22456,
+   "sha256": "51108177629e2732d8ac50da1bc9301a1e7d7c99d8c6684a16b9ab7be330481a",
+   "tris": [
+    1299,
+    566,
+    106
+   ],
+   "verts": [
+    698,
+    311,
+    56
+   ],
+   "lo": [
+    -0.2348,
+    -0.1775,
+    -0.2707
+   ],
+   "hi": [
+    0.2384,
+    0.4167,
+    0.2331
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_braids.py",
+   "source_hash": "0dafcf5312c57f57",
+   "slot": "hair",
+   "variant": "perch",
+   "family": "braids"
+  },
+  "hair_crop.band": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Close crop (short)",
+   "file": "hair_crop.band.glb",
+   "bytes": 25492,
+   "gzip": 15173,
+   "sha256": "14cde3774d8dc4a3a8b3c2eac0ba7916c5830b0687cda16e9c7a57b102a10cca",
+   "tris": [
+    813,
+    403,
+    92
+   ],
+   "verts": [
+    422,
+    214,
+    49
+   ],
+   "lo": [
+    -0.233,
+    -0.0156,
+    -0.2692
+   ],
+   "hi": [
+    0.236,
+    0.4278,
+    0.2274
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_crop.py",
+   "source_hash": "034535aa021593b4",
+   "slot": "hair",
+   "variant": "band",
+   "family": "short"
+  },
+  "hair_crop.cap": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Close crop (short)",
+   "file": "hair_crop.cap.glb",
+   "bytes": 25192,
+   "gzip": 14861,
+   "sha256": "ca4923285aac7fed65d9ad8a2660b8274fa091a45f019ff1899d8de5650ace5e",
+   "tris": [
+    802,
+    397,
     91
+   ],
+   "verts": [
+    418,
+    209,
+    49
+   ],
+   "lo": [
+    -0.233,
+    -0.0156,
+    -0.2692
+   ],
+   "hi": [
+    0.236,
+    0.4194,
+    0.2266
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_crop.py",
+   "source_hash": "034535aa021593b4",
+   "slot": "hair",
+   "variant": "cap",
+   "family": "short"
+  },
+  "hair_crop.open": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Close crop (short)",
+   "file": "hair_crop.open.glb",
+   "bytes": 25252,
+   "gzip": 14878,
+   "sha256": "692a2eea064d542f86ecba96e2fb0ee167bffa04d26d78e6e8e910c2fc2e0311",
+   "tris": [
+    804,
+    399,
+    92
+   ],
+   "verts": [
+    418,
+    210,
+    49
+   ],
+   "lo": [
+    -0.233,
+    -0.0156,
+    -0.2692
+   ],
+   "hi": [
+    0.2357,
+    0.4317,
+    0.2274
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_crop.py",
+   "source_hash": "034535aa021593b4",
+   "slot": "hair",
+   "variant": "open",
+   "family": "short"
+  },
+  "hair_crop.perch": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Close crop (short)",
+   "file": "hair_crop.perch.glb",
+   "bytes": 25460,
+   "gzip": 15057,
+   "sha256": "a0933b72899104153cef7ab0400b1a98dd7dffc13a253b43fbc4bb0a673f051f",
+   "tris": [
+    811,
+    403,
+    94
+   ],
+   "verts": [
+    421,
+    212,
+    50
+   ],
+   "lo": [
+    -0.233,
+    -0.0156,
+    -0.2692
+   ],
+   "hi": [
+    0.2357,
+    0.4201,
+    0.2274
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_crop.py",
+   "source_hash": "034535aa021593b4",
+   "slot": "hair",
+   "variant": "perch",
+   "family": "short"
+  },
+  "hair_curls.band": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Curly top",
+   "file": "hair_curls.band.glb",
+   "bytes": 36308,
+   "gzip": 23314,
+   "sha256": "3778c1c031fd8ae1d2751cb3a461707f4107e448fb6715f6ce91442d5358f664",
+   "tris": [
+    1303,
+    581,
+    107
+   ],
+   "verts": [
+    665,
+    299,
+    56
+   ],
+   "lo": [
+    -0.2353,
+    -0.0159,
+    -0.2711
+   ],
+   "hi": [
+    0.2336,
+    0.487,
+    0.2232
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_curls.py",
+   "source_hash": "3d43bc3c54e18fc2",
+   "slot": "hair",
+   "variant": "band",
+   "family": "curly"
+  },
+  "hair_curls.cap": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Curly top",
+   "file": "hair_curls.cap.glb",
+   "bytes": 35004,
+   "gzip": 21595,
+   "sha256": "183bfb5e618c7f79f071a7cfd4b8a86cf52f78b73ad985ce0f620c720c1da59e",
+   "tris": [
+    1247,
+    550,
+    105
+   ],
+   "verts": [
+    641,
+    285,
+    56
+   ],
+   "lo": [
+    -0.2353,
+    -0.0168,
+    -0.271
+   ],
+   "hi": [
+    0.2333,
+    0.4204,
+    0.2213
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_curls.py",
+   "source_hash": "3d43bc3c54e18fc2",
+   "slot": "hair",
+   "variant": "cap",
+   "family": "curly"
+  },
+  "hair_curls.open": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Curly top",
+   "file": "hair_curls.open.glb",
+   "bytes": 36312,
+   "gzip": 23320,
+   "sha256": "2ed262fef97f81b4f31429228912cdce2cb9d1741054231a0e38efd72631f2dc",
+   "tris": [
+    1304,
+    581,
+    107
+   ],
+   "verts": [
+    665,
+    299,
+    56
+   ],
+   "lo": [
+    -0.2348,
+    -0.0159,
+    -0.2711
+   ],
+   "hi": [
+    0.2335,
+    0.4884,
+    0.2232
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_curls.py",
+   "source_hash": "3d43bc3c54e18fc2",
+   "slot": "hair",
+   "variant": "open",
+   "family": "curly"
+  },
+  "hair_curls.perch": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Curly top",
+   "file": "hair_curls.perch.glb",
+   "bytes": 36320,
+   "gzip": 23345,
+   "sha256": "517dde698da3eac210b7eef13773fe204ed8a7b2b12998749d287b3fd55660c6",
+   "tris": [
+    1304,
+    581,
+    107
+   ],
+   "verts": [
+    665,
+    297,
+    58
+   ],
+   "lo": [
+    -0.2344,
+    -0.0159,
+    -0.2711
+   ],
+   "hi": [
+    0.2335,
+    0.4735,
+    0.2232
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_curls.py",
+   "source_hash": "3d43bc3c54e18fc2",
+   "slot": "hair",
+   "variant": "perch",
+   "family": "curly"
+  },
+  "hair_puffs.band": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Two puffs (coily)",
+   "file": "hair_puffs.band.glb",
+   "bytes": 38512,
+   "gzip": 22799,
+   "sha256": "ec8d2c80d601bc69d7c3dfbf0cd6598f61d1db047b75cc30aa910ebff40d1d90",
+   "tris": [
+    1356,
+    648,
+    103
+   ],
+   "verts": [
+    700,
+    338,
+    58
+   ],
+   "lo": [
+    -0.2749,
+    -0.0168,
+    -0.2986
+   ],
+   "hi": [
+    0.2732,
+    0.4772,
+    0.226
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_puffs.py",
+   "source_hash": "03525a6eab949491",
+   "slot": "hair",
+   "variant": "band",
+   "family": "coily"
+  },
+  "hair_puffs.cap": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Two puffs (coily)",
+   "file": "hair_puffs.cap.glb",
+   "bytes": 38736,
+   "gzip": 22997,
+   "sha256": "0e06402e67ab9471030f755676d2d27aad8a0191addfeebac9388f97830b00ea",
+   "tris": [
+    1374,
+    658,
+    103
+   ],
+   "verts": [
+    702,
+    339,
+    58
+   ],
+   "lo": [
+    -0.2509,
+    -0.0792,
+    -0.2695
+   ],
+   "hi": [
+    0.2637,
+    0.4153,
+    0.226
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_puffs.py",
+   "source_hash": "03525a6eab949491",
+   "slot": "hair",
+   "variant": "cap",
+   "family": "coily"
+  },
+  "hair_puffs.open": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Two puffs (coily)",
+   "file": "hair_puffs.open.glb",
+   "bytes": 37996,
+   "gzip": 22557,
+   "sha256": "3bac0cd3d01272dfac4f5a26ff326bdfc4daa4b76004e31b3b9733186ce1187b",
+   "tris": [
+    1326,
+    639,
+    101
+   ],
+   "verts": [
+    689,
+    335,
+    58
+   ],
+   "lo": [
+    -0.3175,
+    -0.0168,
+    -0.2695
+   ],
+   "hi": [
+    0.3067,
+    0.4919,
+    0.226
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_puffs.py",
+   "source_hash": "03525a6eab949491",
+   "slot": "hair",
+   "variant": "open",
+   "family": "coily"
+  },
+  "hair_puffs.perch": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Two puffs (coily)",
+   "file": "hair_puffs.perch.glb",
+   "bytes": 38004,
+   "gzip": 22557,
+   "sha256": "ff4be0ab6be72a65778b52ffce2f26e33895ceb004d05aae423aadbe2359480d",
+   "tris": [
+    1326,
+    639,
+    101
+   ],
+   "verts": [
+    689,
+    335,
+    58
+   ],
+   "lo": [
+    -0.3175,
+    -0.0168,
+    -0.2695
+   ],
+   "hi": [
+    0.3067,
+    0.4919,
+    0.226
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_puffs.py",
+   "source_hash": "03525a6eab949491",
+   "slot": "hair",
+   "variant": "perch",
+   "family": "coily"
+  },
+  "hair_sweep.band": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Side-swept (straight)",
+   "file": "hair_sweep.band.glb",
+   "bytes": 35136,
+   "gzip": 21906,
+   "sha256": "27453f7588429a49b98262195eeedcaa709d6e22149f521a7cc813263a7d1414",
+   "tris": [
+    1257,
+    552,
+    105
+   ],
+   "verts": [
+    643,
+    286,
+    56
+   ],
+   "lo": [
+    -0.238,
+    -0.0403,
+    -0.2755
+   ],
+   "hi": [
+    0.2394,
+    0.4755,
+    0.251
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_sweep.py",
+   "source_hash": "cce6d943e7e6216a",
+   "slot": "hair",
+   "variant": "band",
+   "family": "straight"
+  },
+  "hair_sweep.cap": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Side-swept (straight)",
+   "file": "hair_sweep.cap.glb",
+   "bytes": 34576,
+   "gzip": 21142,
+   "sha256": "adc2f185ca6908ec1a79e307005bb391e86f4cac9b5c385a640a4d9e3d3cc35d",
+   "tris": [
+    1234,
+    542,
+    103
+   ],
+   "verts": [
+    632,
+    281,
+    55
+   ],
+   "lo": [
+    -0.2377,
+    -0.0406,
+    -0.2732
+   ],
+   "hi": [
+    0.2396,
+    0.4191,
+    0.2364
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_sweep.py",
+   "source_hash": "cce6d943e7e6216a",
+   "slot": "hair",
+   "variant": "cap",
+   "family": "straight"
+  },
+  "hair_sweep.open": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Side-swept (straight)",
+   "file": "hair_sweep.open.glb",
+   "bytes": 34980,
+   "gzip": 21555,
+   "sha256": "5f1e750d95a02524771c33d33b0652ca13cda41f66ade4442c413813fe8f6afb",
+   "tris": [
+    1248,
+    550,
+    107
+   ],
+   "verts": [
+    639,
+    285,
+    56
    ],
    "lo": [
     -0.2399,
-    -0.0396,
-    -0.2748
+    -0.0403,
+    -0.2755
    ],
    "hi": [
-    0.241,
-    0.4747,
-    0.2505
+    0.2417,
+    0.4752,
+    0.251
    ],
    "sockets": [],
    "shapes": [],
-   "source": "art/hair/hair_study_sweep.py",
-   "source_hash": "064242fa906ec6eb",
+   "source": "art/hair/hair_sweep.py",
+   "source_hash": "cce6d943e7e6216a",
    "slot": "hair",
    "variant": "open",
-   "study": true
+   "family": "straight"
+  },
+  "hair_sweep.perch": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Side-swept (straight)",
+   "file": "hair_sweep.perch.glb",
+   "bytes": 35160,
+   "gzip": 21779,
+   "sha256": "aaae8bc4fb18db6f7e81cd7380f11139673a742649533bae3e63c7877411f870",
+   "tris": [
+    1256,
+    553,
+    107
+   ],
+   "verts": [
+    643,
+    286,
+    56
+   ],
+   "lo": [
+    -0.2399,
+    -0.0403,
+    -0.2755
+   ],
+   "hi": [
+    0.2417,
+    0.4472,
+    0.251
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_sweep.py",
+   "source_hash": "cce6d943e7e6216a",
+   "slot": "hair",
+   "variant": "perch",
+   "family": "straight"
+  },
+  "hair_waves.band": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Wavy bob",
+   "file": "hair_waves.band.glb",
+   "bytes": 36596,
+   "gzip": 22810,
+   "sha256": "09d3df01e37090e5ac77c7505728af35baec6a852db7da2fbcde607754818282",
+   "tris": [
+    1323,
+    583,
+    108
+   ],
+   "verts": [
+    672,
+    300,
+    56
+   ],
+   "lo": [
+    -0.2921,
+    -0.0911,
+    -0.2802
+   ],
+   "hi": [
+    0.2922,
+    0.4539,
+    0.2364
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_waves.py",
+   "source_hash": "a93906c7f3343119",
+   "slot": "hair",
+   "variant": "band",
+   "family": "wavy"
+  },
+  "hair_waves.cap": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Wavy bob",
+   "file": "hair_waves.cap.glb",
+   "bytes": 36472,
+   "gzip": 22448,
+   "sha256": "55454295e264ee438e184730f5030c0f1ea4c1a3f025ec2fad5addacf635e4fa",
+   "tris": [
+    1319,
+    582,
+    107
+   ],
+   "verts": [
+    670,
+    298,
+    56
+   ],
+   "lo": [
+    -0.2992,
+    -0.0911,
+    -0.2759
+   ],
+   "hi": [
+    0.2989,
+    0.4147,
+    0.2356
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_waves.py",
+   "source_hash": "a93906c7f3343119",
+   "slot": "hair",
+   "variant": "cap",
+   "family": "wavy"
+  },
+  "hair_waves.open": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Wavy bob",
+   "file": "hair_waves.open.glb",
+   "bytes": 36556,
+   "gzip": 22704,
+   "sha256": "0f3dfdd4d15faa28a6f08abd7db9422f865e4d7e5527f91571662f660c319cef",
+   "tris": [
+    1323,
+    583,
+    107
+   ],
+   "verts": [
+    672,
+    298,
+    56
+   ],
+   "lo": [
+    -0.2992,
+    -0.0911,
+    -0.2802
+   ],
+   "hi": [
+    0.2989,
+    0.4536,
+    0.2364
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_waves.py",
+   "source_hash": "a93906c7f3343119",
+   "slot": "hair",
+   "variant": "open",
+   "family": "wavy"
+  },
+  "hair_waves.perch": {
+   "class": "hair",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Wavy bob",
+   "file": "hair_waves.perch.glb",
+   "bytes": 36596,
+   "gzip": 22740,
+   "sha256": "bb8311c5d737ced879243b5f5dc7ff05a2fea5296b17f144b177248130eea40d",
+   "tris": [
+    1325,
+    583,
+    107
+   ],
+   "verts": [
+    673,
+    298,
+    56
+   ],
+   "lo": [
+    -0.2992,
+    -0.0911,
+    -0.2802
+   ],
+   "hi": [
+    0.2989,
+    0.4491,
+    0.2364
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hair/hair_waves.py",
+   "source_hash": "a93906c7f3343119",
+   "slot": "hair",
+   "variant": "perch",
+   "family": "wavy"
   },
   "hat_wool": {
    "class": "hat",
    "version": 1,
-   "contract": "1.0.0",
+   "contract": "1.1.0",
    "title": "Wool hat",
    "file": "hat_wool.glb",
    "bytes": 19744,
    "gzip": 8175,
-   "sha256": "91cc7bea9bdab4983879aa4b7d0e8161b9a37b3a2bf0079db2f6b246abefd257",
+   "sha256": "8ac122b8cd22fd4c28d12fb98b4a0847cefb434f28c15f8e90b17d83d0e82878",
    "tris": [
     576,
     282,
@@ -1012,41 +3459,91 @@
    ],
    "shapes": [],
    "source": "art/hats/hat_wool.py",
-   "source_hash": "a5c940a79df47a9e",
+   "source_hash": "2faff6c9c6ef8ea8",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
     "hair_top"
    ]
   },
-  "kid_head_study": {
-   "class": "head",
-   "version": 2,
-   "contract": "1.0.0",
-   "title": "Sculpted head study",
-   "file": "kid_head_study.glb",
-   "bytes": 242424,
-   "gzip": 69783,
-   "sha256": "3a818ab62934f245f3afd87c25891d14ed637c6ba55d2eb948fe5abbcb732ca7",
+  "kid_body": {
+   "class": "kid_body",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Kid body (base layer)",
+   "file": "kid_body.glb",
+   "bytes": 71344,
+   "gzip": 27090,
+   "sha256": "236a54827257f7f173ab05660b79730aace1919beae703d368c0139739cccd3e",
    "tris": [
-    2724,
-    1296,
-    314
+    1840,
+    924,
+    284
    ],
    "verts": [
-    1579,
-    797,
-    209
+    938,
+    480,
+    160
    ],
    "lo": [
-    -0.2374,
-    -0.3487,
-    -0.249
+    -0.4348,
+    0.0023,
+    -0.124
    ],
    "hi": [
-    0.2374,
-    0.395,
-    0.2474
+    0.4348,
+    1.335,
+    0.164
+   ],
+   "sockets": [
+    "back",
+    "collar",
+    "footL",
+    "footR",
+    "handL",
+    "handR",
+    "hipL",
+    "hipR",
+    "lap",
+    "petShoulder",
+    "seat"
+   ],
+   "shapes": [
+    "h_gripL",
+    "h_gripR"
+   ],
+   "source": "art/kid/kid_body.py",
+   "source_hash": "a7429e0dcef914d8",
+   "skeleton": "kid"
+  },
+  "kid_head": {
+   "class": "head",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Kid head",
+   "file": "kid_head.glb",
+   "bytes": 194468,
+   "gzip": 77978,
+   "sha256": "56b911b43b7f19cbe29d318da1de3dcca9844e1a3b234e38ef5dc494090615f4",
+   "tris": [
+    2484,
+    1196,
+    304
+   ],
+   "verts": [
+    1570,
+    796,
+    218
+   ],
+   "lo": [
+    -0.2379,
+    -0.2406,
+    -0.2498
+   ],
+   "hi": [
+    0.2379,
+    0.3946,
+    0.2549
    ],
    "sockets": [
     "brow",
@@ -1067,13 +3564,19 @@
     "v_bandK1",
     "x_blinkL",
     "x_blinkR",
+    "x_browDown",
+    "x_browSad",
     "x_browUp",
+    "x_cheek",
+    "x_frown",
+    "x_ooh",
     "x_open",
     "x_smile",
-    "x_squint"
+    "x_squint",
+    "x_wide"
    ],
-   "source": "art/kid/kid_head_study.py",
-   "source_hash": "40dd830470c8f678",
+   "source": "art/kid/kid_head.py",
+   "source_hash": "f39f41f6deb68d72",
    "anchors": {
     "chin": {
      "k1": [
@@ -1093,18 +3596,101 @@
      ]
     }
    },
-   "notes": "Study for the art direction (A-10): sculpted head, designed face. Eyes do not turn yet. Shapes: smile, open, blink L/R, squint, brow up, two grade bands.",
-   "study": true
+   "notes": "Sculpted head, designed face. 12 expression channels, 2 grade-band shapes, eyes that turn on the eyeL / eyeR bones."
+  },
+  "legs_snowpants": {
+   "class": "legwear",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Snow trousers",
+   "file": "legs_snowpants.glb",
+   "bytes": 31048,
+   "gzip": 11031,
+   "sha256": "88e93d7d1275e06c6252c5479dcb58f196e9e9e4f618fd6065bce2e6395bb96f",
+   "tris": [
+    756,
+    414,
+    110
+   ],
+   "verts": [
+    384,
+    213,
+    61
+   ],
+   "lo": [
+    -0.194,
+    0.205,
+    -0.14
+   ],
+   "hi": [
+    0.194,
+    0.905,
+    0.144
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/clothes/legs_snowpants.py",
+   "source_hash": "69c830a52e739803",
+   "slot": "legs",
+   "covers": [
+    "hips",
+    "thighL",
+    "thighR",
+    "shinL",
+    "shinR"
+   ]
+  },
+  "mitts_wool": {
+   "class": "legwear",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Wool mittens",
+   "file": "mitts_wool.glb",
+   "bytes": 17640,
+   "gzip": 6145,
+   "sha256": "16ab827030c6c47e84b60491f580eae0f661f05a1a03a10751e290e599679e0e",
+   "tris": [
+    300,
+    128,
+    36
+   ],
+   "verts": [
+    154,
+    68,
+    22
+   ],
+   "lo": [
+    -0.4536,
+    0.6775,
+    -0.0615
+   ],
+   "hi": [
+    0.4536,
+    0.9068,
+    0.1018
+   ],
+   "sockets": [],
+   "shapes": [
+    "h_gripL",
+    "h_gripR"
+   ],
+   "source": "art/clothes/mitts_wool.py",
+   "source_hash": "99b62230f47940ee",
+   "slot": "hands",
+   "covers": [
+    "handL",
+    "handR"
+   ]
   },
   "prop_lantern": {
    "class": "prop_small",
    "version": 2,
-   "contract": "1.0.0",
+   "contract": "1.1.0",
    "title": "Porch lantern",
    "file": "prop_lantern.glb",
    "bytes": 26216,
-   "gzip": 11230,
-   "sha256": "01c9f603cc0bab3044e1a6640de6a8f0759e406ce883ecf05ba7e77ff02fdc69",
+   "gzip": 11231,
+   "sha256": "591989cb071a3b7a33fbf123830c8055557bb51e316f4e5dece87253f2518890",
    "tris": [
     742,
     400,
@@ -1132,17 +3718,17 @@
    ],
    "shapes": [],
    "source": "art/props/prop_lantern.py",
-   "source_hash": "a9c2bfaef4870fe6"
+   "source_hash": "a89eb5ca52f141fb"
   },
   "prop_snowman": {
    "class": "prop_small",
    "version": 1,
-   "contract": "1.0.0",
+   "contract": "1.1.0",
    "title": "Snowman yard decoration",
    "file": "prop_snowman.glb",
    "bytes": 27344,
-   "gzip": 14912,
-   "sha256": "7a5c93c15fdf89fd2287e18dbb4b6969aff96c70842590e4ff317938e0e5687f",
+   "gzip": 14914,
+   "sha256": "6364b3c5d1b9203632351eb6539de1e771d1e407f64bbedde047dd9bf7958f21",
    "tris": [
     786,
     392,
@@ -1168,17 +3754,48 @@
    ],
    "shapes": [],
    "source": "art/props/prop_snowman.py",
-   "source_hash": "bb12e3428700039e"
+   "source_hash": "9b0cbe5c7c6422ac"
+  },
+  "scarf_knit": {
+   "class": "legwear",
+   "version": 1,
+   "contract": "1.1.0",
+   "title": "Knitted scarf",
+   "file": "scarf_knit.glb",
+   "bytes": 12392,
+   "gzip": 4610,
+   "sha256": "39e8a585be49dc4518646bff09ab5ed06fb29e592b10fe009f37a44002a49412",
+   "tris": [
+    216,
+    104,
+    48
+   ],
+   "verts": [
+    110,
+    54,
+    26
+   ],
+   "lo": [
+    -0.1583,
+    1.0794,
+    -0.1592
+   ],
+   "hi": [
+    0.1555,
+    1.3644,
+    0.1778
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/clothes/scarf_knit.py",
+   "source_hash": "b9d8af19f5158c0b",
+   "slot": "neck"
   }
  },
  "totals": {
-  "files": 7,
-  "bytes": 416716,
-  "gzip": 165010,
-  "tris_lod0": 8175
- },
- "hair_variants_required": [
-  "cap",
-  "open"
- ]
+  "files": 35,
+  "bytes": 1337292,
+  "gzip": 711143,
+  "tris_lod0": 39684
+ }
 }
