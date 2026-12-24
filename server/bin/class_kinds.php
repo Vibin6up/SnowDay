@@ -14,7 +14,7 @@ use SnowDay\Core\Db;
 
 sd_cli(function (): void {
     [$words, $on] = sd_args(['yes', 'dry-run'], ['school', 'family'], $usage = 'Usage: class_kinds.php [--school=<class id> | --family=<class id>] [--yes]');
-    [, $db] = sd_open();
+    [, $db] = sd_open(true);                 // it runs before the first migration too
     if ($words || (isset($on['school']) && isset($on['family']))) {
         throw new RuntimeException($usage);
     }
