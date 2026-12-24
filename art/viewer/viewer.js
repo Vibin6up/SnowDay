@@ -6,9 +6,14 @@
      &n=40        stress: that many copies of the prop row (set=props) or that many kids (set=crowd)
      &spin=1 slow turntable   &hud=0 hide the panels
    The kid sets: &band=k1|g23|g45  &tone=0..7  &pose=stand|walk_a|... (art/viewer/poses.json)  &face=happy|...  &turn=radians
+     &mitts=0 bare hands  &shapes=h_gripL:1,h_pointR:1 hand shapes  &zoom=head|hands
      &hair=hair_puffs  &hat=hat_wool  &ears=ear_phones  &px=height on screen in pixels (of the head for compare, faces,
      hairs, row and crowd; of the tallest kid for bands)  &view=front|side|34  &today=0 (bands: leave today's kid out)  &sil=1 silhouettes
      &heads=0.9,1,1.1 (bands: a trial head size per band; the kit has ONE head size, this is the picture that decided it)
+   Movement: ?set=clips  a picker plays any clip on the three bands (&clip=walk &band=g23 for one band &rate=0.5 &mirror=1
+     &layer=carry &mix=sled_lean_l:0.6 &t=0.4 holds that moment &go=1 lets a gait travel instead of walking on the spot)
+     ?set=strip&clip=throw&n=8  that many moments of one clip side by side (&view=side|34|front &dx=spacing)
+     ?set=crowd&anim=1  every kid plays a clip; &every=3 poses far kids on every third frame only (art/DIRECTION.md 19)
    window.SDV.ready is a Promise; window.SDV.measure(frames) returns the numbers as an object. */
 (function () {
   "use strict";
@@ -20,7 +25,7 @@
   var renderer = new T.WebGLRenderer({ canvas: canvas, antialias: !LOW, powerPreference: "high-performance" });
   renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight, false); renderer.autoClear = true;
   var scene = new T.Scene(), camera = new T.PerspectiveCamera(26, innerWidth / innerHeight, 0.1, 400);
-  var kitObjects = [], lamps = [], tags = [], extraTex = 0, look = new T.Vector3(0, 0.5, 0), today = null;
+  var kitObjects = [], lamps = [], tags = [], extraTex = 0, look = new T.Vector3(0, 0.5, 0), today = null, SDV_seek = null;
 
   /* ---- sky: one draw, no texture. Gradient by height; stars and a slow aurora at night. ---- */
   var skyMat = new T.ShaderMaterial({
@@ -89,6 +94,29 @@
   function tag(text, at) { tags.push({ text: text, at: new T.Vector3(at[0], at[1], at[2]) }); }
 
   /* ---- the kid ---- */
+  var anims = [], animMs = 0, PAUSED = Q.t != null, RATE = +(Q.rate || 1), lastT = 0;
+  function loadClips() { return Promise.all(SDKit.manifest.contract.clip_packs.map(SDKit.loadClips)); }
+  /* Start a clip on a kid. A clip that is not a loop is played again and again here, so that it can be watched. */
+  function playOn(k, name, o) {
+    o = o || {}; var mir = /_r$/.test(name) && !SDKit.clips[name] && SDKit.clips[name.replace(/_r$/, "_l")];      // the right-hand twin of a left-hand clip is the same clip in a mirror
+    if (mir) { name = name.replace(/_r$/, "_l"); o = Object.assign({}, o, { mirror: true }); }
+    var a = SDKit.animate(k); a.home = a.home || { x: k.position.x, z: k.position.z, ry: k.rotation.y }; a.go = !!o.go; a.again = o.again !== false; a.spot = !!o.spot;
+    a.play(name, Object.assign({ fade: 0 }, o)); if (anims.indexOf(a) < 0) anims.push(a); place(a); return a;
+  }
+  /* Where a clip wants the kid: a start, stop or turn clip moves or turns it; with go, a gait travels. */
+  function place(a) {
+    var k = a.kid, h = a.home, c = a.cur.c, ry = h.ry + (a.spot ? 0 : a.turned) * Math.PI / 180, d = (a.spot ? 0 : a.travel) + (a.go ? a.walked || 0 : 0);
+    k.rotation.y = ry; k.position.x = h.x + Math.sin(h.ry) * d; k.position.z = h.z + Math.cos(h.ry) * d;
+  }
+  function tickAnim(dt) {
+    for (var i = 0; i < anims.length; i++) {
+      var a = anims[i], c = a.cur.c;
+      if (a.go && c.speed) { a.walked = ((a.walked || 0) + c.speed * a.k * a.cur.rate * dt) % 6; }
+      a.update(dt);
+      if (a.done && a.again) { a.hold = (a.hold || 0) + dt; if (a.hold > 0.5) { a.hold = 0; a.play(c.name, { fade: 0, mirror: a.cur.mirror, rate: a.cur.rate }); a.update(0); } }
+      if (c.travel || c.turn || a.go) place(a);
+    }
+  }
   var kids = [], POSES = null, STYLES = ["hair_crop", "hair_sweep", "hair_waves", "hair_curls", "hair_puffs", "hair_braids"];
   var R = function (n) { return SDKit.palette.roles[n]; };
   /* ten outfits from palette roles: coat, trim, trousers, boots, mittens, hat, hat cuff, scarf */
@@ -138,6 +166,7 @@
     var P = SDKit.palette, pal = Object.assign({ skin: SKIN[o.tone != null ? o.tone : 3], hair: o.hairCol || HC(1), eye: o.eyeCol || P.eye_colours[0] }, outfit(o.outfit || 0), o.palette || {});
     var wear = Object.assign({ hair: o.hair === undefined ? "hair_sweep" : o.hair, head_top: o.hat, ears: o.ears }, o.wear || {});
     if (o.bare) { wear.torso = wear.legs = wear.feet = wear.hands = wear.neck = null; }
+    if (o.mitts === false) wear.hands = null;
     if (wear.hair && !SDKit.manifest.assets[wear.hair + ".open"]) wear.hair = null;
     return loadPoses().then(function () { return SDKit.kid({ band: o.band || "g23", lod: o.lod != null ? o.lod : LOD, palette: pal, wear: wear, face: o.variety, head: SDKit.manifest.assets.kid_head ? o.head : null }); }).then(function (k) {
       var pose = POSES[o.pose || "stand"] || POSES.stand, g = o.gaze || pose.gaze;
@@ -204,8 +233,11 @@
     },
     kid: function () {
       var band = Q.band || "g23", H = SDKit.manifest.contract.bands[band].height;
-      return kidAt({ band: band, tone: +(Q.tone || 3), pose: Q.pose || "stand", face: Q.face, hair: Q.hair, hat: Q.hat, ears: Q.ears, ry: +(Q.turn || 0), poseTurn: !Q.turn, bare: Q.bare, outfit: +(Q.outfit || 0) }).then(function () {
-        if (Q.zoom === "head") frame(0, H - 0.26, 0.66, innerHeight * 0.9); else frame(0, H * 0.5, H * 1.12, innerHeight * 0.92, 14);
+      return kidAt({ band: band, tone: +(Q.tone || 3), pose: Q.pose || "stand", face: Q.face, hair: Q.hair, hat: Q.hat, ears: Q.ears, ry: +(Q.turn || 0), poseTurn: !Q.turn, bare: Q.bare, mitts: Q.mitts !== "0", outfit: +(Q.outfit || 0) }).then(function (k) {
+        if (Q.shapes) { var sh = {}; Q.shapes.split(",").forEach(function (kv) { var p = kv.split(":"); sh[p[0]] = +(p[1] || 1); }); k.userData.meshes.forEach(function (m) { var d = m.morphTargetDictionary; if (d) Object.keys(sh).forEach(function (n) { if (d[n] != null) m.morphTargetInfluences[d[n]] = sh[n]; }); }); }
+        if (Q.zoom === "head") frame(0, H - 0.26, 0.66, innerHeight * 0.9);
+        else if (Q.zoom === "hands") { k.updateMatrixWorld(true); var hb = k.userData.bones.handL.getWorldPosition(new T.Vector3()); frame(Q.hx != null ? +Q.hx : hb.x, hb.y - 0.05, 0.22, innerHeight * 0.8, 12); }
+        else frame(0, H * 0.5, H * 1.12, innerHeight * 0.92, 14);
         buildWorld([[0, 0, 0.3]]);
       });
     },
@@ -292,16 +324,66 @@
       return Promise.all(jobs).then(function () { buildWorld(spots); });
     },
     crowd: function () {
-      /* a whole class on screen at town size: the heaviest view the game may ask for (30 classmates) */
+      /* a whole class on screen at town size: the heaviest view the game may ask for (30 classmates).
+         &anim=1: every kid plays a clip (the mix a town has: most walk or stand, some run, wave, cheer, look about) */
       var n = +(Q.n || 30), jobs = [], spots = [], px = +(Q.px || 36), per = 10, dx = 1.15, poses = ["stand", "walk_a", "wave", "run", "stand", "walk_b", "cheer", "think", "throw", "skate"];
+      var play = ["walk", "idle", "run", "walk", "wave", "idle", "walk", "cheer", "look", "walk", "think", "run", "idle", "walk", "throw"];
       for (var i = 0; i < n; i++) { var x = (i % per - (per - 1) / 2) * dx + (Math.floor(i / per) % 2) * 0.5, z = -Math.floor(i / per) * 2.3;
-        jobs.push(kidAt(Object.assign(classmate(i), { at: [x, 0, z], pose: Q.pose || poses[(i * 3) % 10], poseTurn: true, props: false }))); spots.push([x, z, 0.3]); }
+        jobs.push(kidAt(Object.assign(classmate(i), { at: [x, 0, z], ry: Q.anim ? [0.5, -0.4, 1.2, -1.0, 0.1][i % 5] : 0, pose: Q.pose || (Q.anim ? "stand" : poses[(i * 3) % 10]), poseTurn: !Q.anim, props: false }))); spots.push([x, z, 0.3]); }
       frame(0, 0.6, HEAD, px, 14); camera.position.y += camera.position.z * 0.22; look.z = -2.3 * (Math.ceil(n / per) - 1) / 2;
-      return Promise.all(jobs).then(function () { buildWorld(spots); });
+      return Promise.all(jobs).then(function (ks) {
+        buildWorld(spots); if (!Q.anim) return;
+        return loadClips().then(function () {
+          ks.forEach(function (k, i) { var a = playOn(k, Q.clip || play[i % play.length], { at: (i * 0.37) % 0.6 }); a.every = +(Q.every || 1); a.tick = i; });
+          tickAnim(0);
+        });
+      });
+    },
+    clips: function () {
+      /* the clip picker: the three bands (or one) play the chosen clip */
+      var bands = Q.band ? [Q.band] : ["k1", "g23", "g45"], jobs = [], spots = [], C = SDKit.manifest.contract, H = C.bands.g45.height, dx = 1.25;
+      bands.forEach(function (b, i) { var x = (i - (bands.length - 1) / 2) * dx; jobs.push(kidAt({ band: b, tone: [2, 3, 6][i % 3], hairCol: HC([2, 1, 0][i % 3]), hair: Q.hair || ["hair_puffs", "hair_waves", "hair_braids"][i % 3], hat: Q.hat, ears: Q.ears, outfit: i, at: [x, 0, 0], ry: +(Q.turn || 0.5), mitts: Q.mitts !== "0", props: false })); spots.push([x, 0, 0.3]); });
+      frame(0, H * 0.52, H * 1.45, innerHeight * 0.96, 14, bands.length * dx + 0.8);
+      return Promise.all(jobs).then(function (ks) {
+        buildWorld(spots);
+        return loadClips().then(function () {
+          var st = { clip: Q.clip || "walk", layer: Q.layer || "", mirror: Q.mirror === "1", go: Q.go === "1" };
+          function start() {
+            ks.forEach(function (k) { var a = playOn(k, st.clip, { mirror: st.mirror, go: st.go, at: st.at != null ? st.at : +(Q.t || 0), fade: st.fade || 0, again: st.again, spot: st.spot }); a.layers = []; a.mix(null); if (st.layer) a.layer(st.layer, 1);
+              if (Q.mix) { var m = Q.mix.split(":"); var mr = /_r$/.test(m[0]) && !SDKit.clips[m[0]]; a.mix(mr ? m[0].replace(/_r$/, "_l") : m[0], +(m[1] || 0.5), { mirror: mr }); } });
+            tickAnim(0);
+          }
+          SDV.setClip = function (name, o) { Object.assign(st, o || {}); st.clip = name; start(); };
+          start(); picker(st, start);
+        });
+      });
+    },
+    strip: function () {
+      /* moments of one clip side by side, first to last */
+      var name = Q.clip || "walk", n = +(Q.n || 8), band = Q.band || "g23", H = SDKit.manifest.contract.bands[band].height, dx = +(Q.dx || 1.0), ry = VIEW[Q.view || "34"] || 0, jobs = [], spots = [];
+      for (var i = 0; i < n; i++) { var x = (i - (n - 1) / 2) * dx; jobs.push(kidAt({ band: band, tone: +(Q.tone || 3), hair: Q.hair || "hair_waves", hat: Q.hat, ears: Q.ears, outfit: +(Q.outfit || 0), at: [x, 0, 0], ry: ry, mitts: Q.mitts !== "0", props: false })); spots.push([x, 0, 0.3]); }
+      if (Q.zoom === "head") frame(0, H - 0.26, 0.70, innerHeight * 0.9, 12, n * dx + 0.1); else frame(0, H * 0.56, H * 1.5, innerHeight * 0.94, 12, n * dx + 0.2);
+      return Promise.all(jobs).then(function (ks) {
+        buildWorld(spots);
+        return loadClips().then(function () {
+          var c = SDKit.clips[name] || SDKit.clips[name.replace(/_r$/, "_l")]; PAUSED = true;
+          ks.forEach(function (k, i) {
+            var t = c.loop ? c.dur * i / n : c.dur * i / (n - 1);
+            if (c.layer) playOn(k, Q.under || "idle", { at: 0, again: false }).layer(name, 1, { at: t });       // a clip for part of the body is shown laid over idle
+            else { playOn(k, name, { at: t, again: false, mirror: Q.mirror === "1", spot: Q.spot === "1" }); if (Q.layer) SDKit.animate(k).layer(Q.layer, 1); }
+            tag(t.toFixed(2) + " s", [k.position.x, -0.05, 0]);
+          });
+          tickAnim(0);
+        });
+      });
     }
   };
 
-  var SDV = { renderer: renderer, scene: scene, camera: camera, kit: kitObjects, kids: kids };
+  var SDV = { renderer: renderer, scene: scene, camera: camera, kit: kitObjects, kids: kids, anims: anims };
+  SDV.seek = function (t) { SDV_seek(t); draw(lastT); };
+  SDV.pause = function (on) { PAUSED = on !== false; };
+  /* Move every playing clip on by dt seconds and draw: a film is made of these, one picture each (tools/art_check/kid_film.py). */
+  SDV.step = function (dt) { PAUSED = true; tickAnim(dt); draw(lastT); };
   SDV.stats = function () {
     var i = renderer.info, kt = 0, kb = 0, seen = {};
     kitObjects.forEach(function (o) { var a = o.userData.asset, L = a.lods[Math.min(o.userData.lod, a.lods.length - 1)]; kt += L.tris; if (!seen[a.id + o.userData.lod]) { seen[a.id + o.userData.lod] = 1; kb += L.bytes; } });
@@ -314,10 +396,10 @@
   };
   /* Draw `frames` frames and wait for each to really finish (reading one pixel back forces it). Times in ms. */
   SDV.measure = function (frames) {
-    var gl = renderer.getContext(), px = new Uint8Array(4), ts = [];
-    for (var i = 0; i < (frames || 60); i++) { var t0 = performance.now(); draw(i * 0.016); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ts.push(performance.now() - t0); }
-    ts.sort(function (a, b) { return a - b; });
-    var s = SDV.stats(); s.frame_ms_median = +ts[ts.length >> 1].toFixed(2); s.frame_ms_p90 = +ts[Math.floor(ts.length * 0.9)].toFixed(2); s.frames = ts.length; SDV.last = s; hud(s); return s;
+    var gl = renderer.getContext(), px = new Uint8Array(4), ts = [], as = [], t1 = lastT;
+    for (var i = 0; i < (frames || 60); i++) { var t0 = performance.now(); draw(t1 + (i + 1) * 0.016); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ts.push(performance.now() - t0); as.push(animMs); }
+    ts.sort(function (a, b) { return a - b; }); as.sort(function (a, b) { return a - b; });
+    var s = SDV.stats(); s.animated = PAUSED ? 0 : anims.length; s.anim_ms_median = +as[as.length >> 1].toFixed(3); s.frame_ms_median = +ts[ts.length >> 1].toFixed(2); s.frame_ms_p90 = +ts[Math.floor(ts.length * 0.9)].toFixed(2); s.frames = ts.length; SDV.last = s; hud(s); return s;
   };
   function hud(s) {
     var el = document.getElementById("hud"); if (!HUD) { el.style.display = "none"; document.getElementById("bar").style.display = "none"; return; }
@@ -325,7 +407,29 @@
       "</span> triangles (" + s.kit_triangles + " kit)<br>textures: " + s.textures + " (" + s.texture_bytes + " bytes; from the kit: 0) · kit vertex data " + s.kit_vertex_bytes + " bytes" +
       (s.frame_ms_median != null ? "<br>frame <span class=n>" + s.frame_ms_median + "</span> ms median, " + s.frame_ms_p90 + " ms 90th (" + s.frames + " frames)" : "");
   }
+  /* The clip picker: a list of every clip by pack, and what to lay over it. */
+  function picker(st, start) {
+    var el = document.createElement("div"); el.id = "picker"; el.style.cssText = "position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.94);border-radius:12px;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:92%";
+    if (!HUD) el.style.display = "none";
+    var sel = document.createElement("select"), packs = {};
+    Object.keys(SDKit.clips).forEach(function (n) { var c = SDKit.clips[n]; (packs[c.pack] = packs[c.pack] || []).push(n); if (/_l$/.test(n)) packs[c.pack].push(n.replace(/_l$/, "_r")); });
+    Object.keys(packs).forEach(function (p) { var g = document.createElement("optgroup"); g.label = p; packs[p].forEach(function (n) { var o = document.createElement("option"); o.value = o.textContent = n; if (n === st.clip) o.selected = true; g.appendChild(o); }); sel.appendChild(g); });
+    var lay = document.createElement("select"); [""].concat(Object.keys(SDKit.clips).filter(function (n) { return SDKit.clips[n].layer; })).forEach(function (n) { var o = document.createElement("option"); o.value = n; o.textContent = n ? "+ " + n : "nothing laid over"; if (n === st.layer) o.selected = true; lay.appendChild(o); });
+    var note = document.createElement("span"); note.style.cssText = "font-size:12px;max-width:520px";
+    function btn(label, fn) { var b = document.createElement("button"); b.textContent = label; b.style.cssText = "font:inherit;border:0;border-radius:8px;padding:5px 10px;background:#ffc54d;cursor:pointer"; b.onclick = function () { fn(b); }; el.appendChild(b); return b; }
+    function tell() { var c = SDKit.clips[st.clip] || SDKit.clips[st.clip.replace(/_r$/, "_l")]; note.textContent = c.dur.toFixed(2) + " s" + (c.loop ? ", a loop" : "") + ", " + c.keys + " keys at " + c.fps + " a second, " + c.bytes + " bytes. " + c.note; }
+    sel.onchange = function () { st.clip = sel.value; start(); tell(); }; lay.onchange = function () { st.layer = lay.value; start(); };
+    el.appendChild(sel); el.appendChild(lay);
+    btn(PAUSED ? "play" : "pause", function (b) { PAUSED = !PAUSED; b.textContent = PAUSED ? "play" : "pause"; });
+    btn("speed " + RATE, function (b) { RATE = RATE === 1 ? 0.5 : RATE === 0.5 ? 0.25 : 1; b.textContent = "speed " + RATE; });
+    btn("mirror", function () { st.mirror = !st.mirror; start(); });
+    btn("travel", function () { st.go = !st.go; start(); });
+    el.appendChild(note); document.body.appendChild(el); tell();
+  }
+  /* Hold every playing clip at one moment (for pictures and for the film). */
+  SDV_seek = function (t) { anims.forEach(function (a) { var c = a.cur, tt = c.c.loop ? t % c.c.dur : Math.min(t, c.c.dur); c.t = tt; a.layers.forEach(function (l) { l.t = t % l.c.dur; }); if (a.other) a.other.t = t % a.other.c.dur; a.tick = 0; a.old = null; a.walked = 0; }); tickAnim(0); };
   function draw(t) {
+    var dt = Math.min(Math.max(t - lastT, 0), 0.1); lastT = t; if (anims.length && !PAUSED) { var a0 = performance.now(); tickAnim(dt * RATE); animMs = performance.now() - a0; }
     skyMat.uniforms.t.value = t * 0.2;
     if (Q.spin) kitObjects.forEach(function (o) { if (o.parent === scene) o.rotation.y += 0.01; });
     camera.lookAt(look); renderer.render(scene, camera);
@@ -336,7 +440,7 @@
   }
   function bar() {
     var b = document.getElementById("bar"), link = function (label, k, v) { var q = Object.assign({}, Q); q[k] = v; var a = document.createElement("a"); a.textContent = label; a.href = "?" + Object.keys(q).map(function (x) { return x + "=" + encodeURIComponent(q[x]); }).join("&"); if ((Q[k] || { set: "props", preset: "golden", lod: "0", q: "high" }[k]) === String(v)) a.className = "on"; b.appendChild(a); };
-    ["props", "kid", "bands", "compare", "poses", "faces", "hairs", "row", "crowd"].forEach(function (s) { link(s, "set", s); });
+    ["props", "kid", "bands", "compare", "poses", "faces", "hairs", "row", "crowd", "clips"].forEach(function (s) { link(s, "set", s); });
     ["golden", "aurora", "morning", "midday", "twilight", "indoors"].forEach(function (p) { link(p, "preset", p); });
     [0, 1, 2].forEach(function (l) { link("lod " + l, "lod", l); });
     link("high", "q", "high"); link("low", "q", "low");

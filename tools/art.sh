@@ -3,6 +3,7 @@
 #
 #   tools/art.sh build --all            build every asset, write the manifest, run the contract check
 #   tools/art.sh build prop_lantern     build one asset (or several)
+#   tools/art.sh build clips            bake the kid's clips (art/clips: plain Python, no Blender) and measure them
 #   tools/art.sh check                  contract check of assets/kit + the checker's own broken-sample test
 #   tools/art.sh sheet job.json OUTDIR  review pictures of exported files, rendered by Blender (see art/sheet.py)
 #   tools/art.sh refs                   re-make the direction book's reference pictures in art/refs/ (Blender renders, then
@@ -11,6 +12,7 @@
 #                                       sockets, shape keys, bone vertex groups); it must pass the contract
 #   tools/art.sh import-proof [WORKDIR] prove the import path: the built head goes out as a .blend and comes back the same
 #   tools/art.sh size                   size report from the manifest
+#   tools/art.sh film OUT.gif           a short looping film of the three kids, from the viewer's own pictures
 #   tools/art.sh list                   asset ids that have a script
 #
 # Needs Blender 5.2.6 LTS (pinned by SHA-256 below; set BLENDER to its path, ART_SKIP_PIN=1 to try another build).
@@ -38,22 +40,29 @@ case "$cmd" in
   build)
     need_blender
     [ $# -gt 0 ] || { echo "art.sh build: give --all or asset ids ($(ids | tr '\n' ' '))"; exit 2; }
+    clips=0
     if [ "$1" = "--all" ]; then
-      list=$(ids)
+      list=$(ids); clips=1
       mkdir -p "$KIT"; rm -f "$KIT"/*.glb "$ROOT"/art/.build/*.json     # a full build leaves no file from a removed script behind
-    else list="$*"; fi
+    else
+      list=""
+      for a in "$@"; do if [ "$a" = clips ]; then clips=1; else list="$list $a"; fi; done      # `clips` = the kid's clip packs (art/clips, plain Python)
+    fi
     mkdir -p "$KIT" "$ROOT/art/.build"
     log=$(mktemp "${TMPDIR:-/var/tmp}/art-build.XXXXXX")
     echo "$list" | tr ' ' '\n' | grep -v '^$' | xargs -P "$JOBS" -I{} sh -c "'$BLENDER' -b --factory-startup --python-exit-code 3 --python '$ROOT/art/build.py' -- '$KIT' {} 2>&1 | grep -E '^(BUILT|FAIL)|Error|Traceback|^  File'" | tee "$log"
     if grep -q -E '^FAIL|Error|Traceback' "$log"; then rm -f "$log"; echo "art.sh build: FAILED"; exit 1; fi
     n=$(grep -c '^BUILT' "$log"); rm -f "$log"
-    [ "$n" -gt 0 ] || { echo "art.sh build: nothing was built"; exit 1; }
+    [ "$n" -gt 0 ] || [ "$clips" = 1 ] || { echo "art.sh build: nothing was built"; exit 1; }
+    if [ "$clips" = 1 ]; then python3 "$ROOT/art/clips/make.py" "$KIT" || { echo "art.sh build: the clips FAILED (see above)"; exit 1; }; fi
     python3 "$ROOT/art/manifest.py" "$KIT" || exit 1
     python3 "$ROOT/tools/art_check/contract.py" "$KIT" || { echo "art.sh build: the contract check FAILED (see above)"; exit 1; }
+    if [ "$clips" = 1 ]; then python3 "$ROOT/tools/art_check/clip_check.py" "$KIT" | grep -E 'FAIL|^clip_check' ; [ "${PIPESTATUS[0]}" = 0 ] || { echo "art.sh build: a clip is outside its limits (tools/art_check/clip_check.py shows every number)"; exit 1; }; fi
     ;;
   check)
     python3 "$ROOT/tools/art_check/contract.py" "$KIT" || exit 1
     python3 "$ROOT/tools/art_check/contract.py" --selftest "$KIT" || exit 1
+    if [ -f "$KIT/clips_core.glb" ]; then python3 "$ROOT/tools/art_check/clip_check.py" "$KIT" | grep -E 'FAIL|^clip_check'; [ "${PIPESTATUS[0]}" = 0 ] || exit 1; fi
     ;;
   sheet)
     need_blender
@@ -88,6 +97,10 @@ for k, a in m["assets"].items():
 t = m["totals"]; print(f"{'TOTAL':28s} {'':11s} {t['tris_lod0']:<20d} {t['bytes']:8d} {t['gzip']:7d}")
 PY
     ;;
+  film)
+    [ $# -ge 1 ] || { echo "art.sh film OUT.gif [--size 640x400] [--fps 15]"; exit 2; }
+    python3 "$ROOT/tools/art_check/kid_film.py" "$@" || exit 1
+    ;;
   list) ids ;;
-  *) sed -n '2,16p' "$0" ;;
+  *) sed -n '2,18p' "$0" ;;
 esac
