@@ -1323,6 +1323,7 @@
 
   /* ---------- Time ---------- */
   E.time = 0; E.paused = false;
+  E.held = false;   // the whole game stands still behind the "turn your phone" card (phone.js); E.paused stays as the game left it
   const waits = [], updaters = [];
   /** Wait in game seconds. Stops counting while E.paused is true (e.g. during questions if a game wants that). */
   E.wait = (s) => new Promise((r) => waits.push({ t: E.time + s, r }));
@@ -1400,7 +1401,7 @@
   let quiet = 0, quietSeen = 0;
   const dialogUp = () => SD.Q.isOpen() || Array.from(document.querySelectorAll('.screen,.side,#saveNotice,[role="dialog"]:not(#townCard):not(#audioMixer)')).some((el) => !el.hidden && el.getClientRects().length > 0);
   function watchPause(raw) {
-    if (!E.paused || E.lost) { quiet = quietSeen = 0; return; }
+    if (!E.paused || E.lost || E.held) { quiet = quietSeen = 0; return; }
     quiet += Math.min(1, raw);
     if (quiet - quietSeen < 1) return;   // looks at the page once a second
     quietSeen = quiet;
@@ -1467,14 +1468,14 @@
       slowSum = 0; slowN = 0;
     }
     watchPause(raw);
-    if (!E.paused && !E.lost) {
+    if (!E.paused && !E.lost && !E.held) {
       E.time += dt;
       for (let i = waits.length - 1; i >= 0; i--) if (waits[i].t <= E.time) { const w = waits.splice(i, 1)[0]; try { w.r(); } catch (e) { SD.Diag.caught("timer", e); } }
       if (todOn) { todT = E.worldClock.sky; applyTimeOfDay(todT); }
     }
     for (let i = updaters.length - 1; i >= 0; i--) {
       const fn = updaters[i]; if (!fn) continue;   // one that ran before took others off the list
-      try { if (fn(E.paused || E.lost ? 0 : dt, E.time) === "done") E.offUpdate(fn); } catch (e) { SD.Diag.caught("updater", e); }
+      try { if (fn(E.paused || E.lost || E.held ? 0 : dt, E.time) === "done") E.offUpdate(fn); } catch (e) { SD.Diag.caught("updater", e); }
     }
     uTime.value += dt;
     sdSunDirU.value.copy(sun.position).normalize();

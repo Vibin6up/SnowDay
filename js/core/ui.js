@@ -1,6 +1,7 @@
 /* Snow Day core: the HTML screens (title, make-a-kid / closet, HUD, banner, results, teacher settings). */
 (function (SD) {
   "use strict";
+  const UI_STAMP = (/\?v=[^#]+/.exec((document.currentScript && document.currentScript.src) || "") || [""])[0];   // the build's name on this file: browsers keep scripts for a year
   const U = SD.U, A = SD.A, $ = U.$, esc = U.esc, LOOK = SD.LOOK;
   const UI = {};
 
@@ -606,7 +607,7 @@
     if (turnPill) return turnPill;
     turnPill = $("createTurn") || document.createElement("div");
     turnPill.id = "createTurn"; turnPill.className = "create-turn"; turnPill.hidden = true;
-    turnPill.innerHTML = `<button type="button" class="turn-btn" data-dir="-1" aria-label="Turn character left">⟲</button><span class="turn-lbl">Turn (A / D)</span><button type="button" class="turn-btn" data-dir="1" aria-label="Turn character right">⟳</button><button type="button" class="turn-btn turn-rand" aria-label="Surprise me with a random look">🎲 Surprise!</button>`;
+    turnPill.innerHTML = `<button type="button" class="turn-btn" data-dir="-1" aria-label="Turn character left">⟲</button><span class="turn-lbl">Turn<span class="turn-keys"> (A / D)</span></span><button type="button" class="turn-btn" data-dir="1" aria-label="Turn character right">⟳</button><button type="button" class="turn-btn turn-rand" aria-label="Surprise me with a random look">🎲 Surprise!</button>`;
     if (!turnPill.parentNode) document.body.appendChild(turnPill);
     turnBtns = Array.from(turnPill.querySelectorAll(".turn-btn[data-dir]"));
     turnBtns.forEach((b) => {
@@ -702,6 +703,8 @@
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
+    const onTurned = () => { if (C && !C.busy) frameKid(true); };   // the device was turned: the child stays in sight beside or above the panel
+    window.addEventListener("resize", onTurned);
     const upd = SD.E && SD.E.onUpdate ? SD.E.onUpdate((dt) => {
       if (!C) return "done";
       if (!C.busy && C.turnDir) { C.userTurn = (C.userTurn || 0) + C.turnDir * dt * 2.4; applyCreatorFacing(); }
@@ -714,6 +717,7 @@
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("resize", onTurned);
       if (upd && SD.E && SD.E.offUpdate) SD.E.offUpdate(upd);
     };
   }
@@ -1528,6 +1532,14 @@
     } catch (e) { src = null; }
     return src ? `<img alt="" src="${src}">` : `<span class="shop-em" aria-hidden="true">${esc(pt.icon || "❄️")}</span>`;
   }
+  /* The name list and its card are fetched when a child first wants them. */
+  let pickerFile = null;
+  function loadPicker() {
+    const get = (f) => new Promise((ok, no) => { const e = document.createElement("script"); e.src = f + UI_STAMP; e.onload = ok; e.onerror = () => { e.remove(); no(); }; document.head.appendChild(e); });
+    pickerFile = pickerFile || get("js/core/pet_names.js").then(() => get("js/core/pet_picker.js"));
+    pickerFile.catch(() => { pickerFile = null; });
+    return pickerFile;
+  }
   function renderPets(wrap) {
     const p = C.player, S = SD.save, list = SD.Pets && Array.isArray(SD.Pets.LIST) ? SD.Pets.LIST : [];
     shopHead(wrap, "Bring a <b>snowy pet</b> buddy along!", p);
@@ -1578,22 +1590,22 @@
       }
       if (pt.id !== "none") {
         const metaBox = document.createElement("div"); metaBox.className = "pet-meta-box";
-        const nameIn = document.createElement("input");
-        nameIn.type = "text"; nameIn.className = "pet-name-in"; nameIn.maxLength = 16;
-        nameIn.placeholder = "Name your pet...";
-        nameIn.value = curCustomName;
-        nameIn.setAttribute("aria-label", `Name for ${pt.name}`);
-        nameIn.addEventListener("pointerdown", (e) => e.stopPropagation());
-        nameIn.addEventListener("click", (e) => e.stopPropagation());
-        nameIn.addEventListener("input", (e) => {
-          e.stopPropagation();
-          if (S && typeof S.setPetName === "function") S.setPetName(pt.id, nameIn.value);
-          if (nameEl) nameEl.textContent = petDisplayName(pt, p);
-        });
-        nameIn.addEventListener("change", () => {
-          if (SD.Lodge && SD.Lodge.refreshPlayer) SD.Lodge.refreshPlayer();
-        });
-        metaBox.appendChild(nameIn);
+        // the name is picked from a list, never typed (D104). A name typed before stays until the child picks another.
+        const nameBtn = document.createElement("button"); nameBtn.type = "button"; nameBtn.className = "pet-name-btn";
+        const nameIt = () => { const n = getPetCustomName(pt, p); nameBtn.textContent = "✏️ " + (n || "Name your pet"); nameBtn.setAttribute("aria-label", n ? `${n}. Change your ${pt.name}'s name` : `Name your ${pt.name}`); if (nameEl) nameEl.textContent = petDisplayName(pt, p); };
+        nameIt();
+        nameBtn.onclick = (e) => {
+          e.stopPropagation(); A.unlock(); A.sfx.tap();
+          loadPicker().then(() => {
+            if (!nameBtn.isConnected) return;   // the page was left meanwhile
+            SD.PetPicker.open({
+              pic: petThumbHtml(pt, 160, getPetVariantId(pt, p), getPetGenderId(pt, p)), kind: pt.name, name: getPetCustomName(pt, p),
+              onPick(n) { S.setPetName(pt.id, n); nameIt(); },
+              onClose() { if (SD.Lodge && SD.Lodge.refreshPlayer) SD.Lodge.refreshPlayer(); }
+            });
+          }, () => UI.toast("The names can’t load right now. Try again soon!"));
+        };
+        metaBox.appendChild(nameBtn);
 
         const genderRow = document.createElement("div"); genderRow.className = "pet-gender-row";
         [["boy", "Boy", "#2b86e6"], ["girl", "Girl", "#ee5c9b"]].forEach(([g, lbl, col]) => {

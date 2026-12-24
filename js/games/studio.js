@@ -154,6 +154,20 @@
   #sdStudioLayer .bs-grid{min-width:max(100%,calc(var(--cols,8) * 48px + 94px))}
   #sdStudioLayer .bs-cell,#sdStudioLayer .bs-rlbl{height:38px}
 }
+/* fingers: nothing under 44 px. What does not fit scrolls, and the names of the notes stay in sight on the left. */
+@media (any-pointer:coarse){
+  #sdStudioLayer .bs-pill,#sdStudioLayer .bs-btn{min-height:44px}
+  #sdStudioLayer .bs-cell,#sdStudioLayer .bs-rlbl{height:44px}
+  #sdStudioLayer .bs-rlbl{position:sticky;left:0;z-index:2}
+  #sdStudioLayer .bs-grid{min-width:max(100%,calc(var(--cols,8) * 50px + 94px))}
+  #sdStudioLayer .bs-grid-wrap{overflow:auto;touch-action:pan-x pan-y}
+}
+@media (any-pointer:coarse) and (min-height:481px){
+  #sdStudioLayer .bs-dock{max-height:calc(100vh - 100px);overflow-y:auto;touch-action:pan-y}
+  #sdStudioLayer .bs-grid-wrap{flex:none}
+}
+@media (max-width:520px) and (min-height:481px){ #sdStudioLayer .bs-dock{max-height:calc(100vh - 136px)}
+  #sdStudioLayer .bs-insts,#sdStudioLayer .bs-opts{width:100%;flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;padding-bottom:4px} #sdStudioLayer .bs-pill{flex:none} }   /* the top bar may have two rows */
 @media (prefers-reduced-motion:reduce){
   #sdStudioLayer .bs-dock{animation:none}
   #sdStudioLayer .bs-pill,#sdStudioLayer .bs-cell,#sdStudioLayer .bs-rlbl{transition:none}
