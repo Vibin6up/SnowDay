@@ -240,7 +240,8 @@
    "warm": 0,
    "sparkle": 0,
    "sheen": 0,
-   "rough": 0.8
+   "rough": 0.8,
+   "grain": 1.0
   },
   {
    "id": 1,
@@ -253,7 +254,8 @@
    "warm": 0,
    "sparkle": 1.0,
    "sheen": 0,
-   "rough": 0.95
+   "rough": 0.95,
+   "grain": 1.0
   },
   {
    "id": 2,
@@ -266,7 +268,8 @@
    "warm": 0,
    "sparkle": 0,
    "sheen": 0.5,
-   "rough": 1.0
+   "rough": 1.0,
+   "grain": 1.0
   },
   {
    "id": 3,
@@ -279,7 +282,8 @@
    "warm": 0,
    "sparkle": 0,
    "sheen": 0,
-   "rough": 0.85
+   "rough": 0.85,
+   "grain": 1.0
   },
   {
    "id": 4,
@@ -292,7 +296,8 @@
    "warm": 0,
    "sparkle": 0,
    "sheen": 0,
-   "rough": 0.35
+   "rough": 0.35,
+   "grain": 1.0
   },
   {
    "id": 5,
@@ -305,7 +310,8 @@
    "warm": 0,
    "sparkle": 0.6,
    "sheen": 0,
-   "rough": 0.12
+   "rough": 0.12,
+   "grain": 1.0
   },
   {
    "id": 6,
@@ -318,7 +324,8 @@
    "warm": 0,
    "sparkle": 0,
    "sheen": 0,
-   "rough": 0.6
+   "rough": 0.6,
+   "grain": 0.0
   },
   {
    "id": 7,
@@ -331,7 +338,8 @@
    "warm": 1.0,
    "sparkle": 0,
    "sheen": 0,
-   "rough": 0.7
+   "rough": 0.7,
+   "grain": 1.0
   },
   {
    "id": 8,
@@ -344,7 +352,8 @@
    "warm": 0,
    "sparkle": 0,
    "sheen": 1.0,
-   "rough": 0.65
+   "rough": 0.65,
+   "grain": 1.0
   },
   {
    "id": 9,
@@ -357,7 +366,8 @@
    "warm": 0,
    "sparkle": 0,
    "sheen": 0,
-   "rough": 0.08
+   "rough": 0.08,
+   "grain": 1.0
   },
   {
    "id": 10,
@@ -370,7 +380,22 @@
    "warm": 0,
    "sparkle": 0,
    "sheen": 0,
-   "rough": 0.3
+   "rough": 0.3,
+   "grain": 1.0
+  },
+  {
+   "id": 11,
+   "name": "shell",
+   "wrap": 0.42,
+   "spec": 0.1,
+   "gloss": 16,
+   "rim": 0.38,
+   "glow": 0,
+   "warm": 0,
+   "sparkle": 0,
+   "sheen": 0.12,
+   "rough": 0.7,
+   "grain": 0.3
   }
  ],
  "presets": {
