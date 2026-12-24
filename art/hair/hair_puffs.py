@@ -6,7 +6,7 @@ from clay import *
 import _hair as H
 
 ASSET = H.asset("puffs", "Two puffs (coily)", "coily")
-WHERE = {"open": (0.205, 0.385, -0.045, 0.108), "perch": (0.205, 0.385, -0.045, 0.108), "band": (0.170, 0.375, -0.190, 0.104), "cap": (0.175, 0.000, -0.150, 0.082)}
+WHERE = {"open": (0.205, 0.385, -0.045, 0.108), "perch": (0.205, 0.385, -0.045, 0.108), "band": (0.170, 0.375, -0.190, 0.104), "cap": (0.150, -0.022, -0.186, 0.080)}
 
 
 def puff(variant):
@@ -30,6 +30,11 @@ def build(lod, variant):
     pf = fix_winding(compact(drop_hidden(pf, lambda v: H.sd(v) - 0.002, 0.004)))
     paint(pf, slot="hair", slot2="hair_light", mix=sstep(0.0, 1.0, pf["n"][:, 1] * 0.5 + 0.5) * 0.45, fam="hair")
     bake_ao(pf, dist=0.07, rays=Q(32, 24, 16), strength=0.55)
+    # the puffs bounce on their ties (sway bones hairL / hairR); the close cap of coils stays on the head
+    rt = A(*root)
+    along = lambda v: (np.where(v[:, 0:1] > 0, v - rt, v * A(-1, 1, 1) - rt)) @ ((A(x, y, z) - rt) / np.linalg.norm(A(x, y, z) - rt))
+    H.sway(pf, side=lambda v: 0.25 + 0.65 * sstep(-0.02, r * 0.9, along(v)))
+    H.sway(g)
     parts = [g, pf]
     if lod < 2:
         d = A(x, y, z) - A(*root)
@@ -39,5 +44,6 @@ def build(lod, variant):
         ring = [tuple(A(*root) + (np.cos(a) * t1 + np.sin(a) * t2) * 0.046) for a in np.linspace(0, 2 * np.pi, Q(8, 6), endpoint=False)]
         tie = tube(ring, 0.013, Q(5, 4), closed=True)
         paint(tie, slot="accent", fam="wool")
+        H.sway(tie, side=lambda v: 0.25 + 0 * v[:, 0])
         parts += [tie, flipx(tie)]
     return join(parts)

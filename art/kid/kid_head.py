@@ -21,7 +21,7 @@ from clay import *
 import kitspec as K
 import palette as P
 
-ASSET = dict(id="kid_head", cls="head", version=1, title="Kid head", anchors={"chin": K.HEAD_BAND_ANCHORS["chin"]},
+ASSET = dict(id="kid_head", cls="head", version=2, title="Kid head", anchors={"chin": K.HEAD_BAND_ANCHORS["chin"]},
              notes="Sculpted head, designed face. 12 expression channels, 2 grade-band shapes, eyes that turn on the eyeL / eyeR bones.")
 
 SK = K.FIT_SKULL
@@ -100,21 +100,34 @@ def tidy(p):
 def head_fields(lod):
     """-> (H0, Hd, ear): the head without ears and neck; the same with the eye dishes pressed in; one ear."""
     cran = ell(SK["centre"], SK["radii"])
-    face = ell((0, 0.040, 0.045), (0.176, 0.136, 0.156))                         # the lower face: one wide soft mass
-    cheeks = sym(ell((0.100, 0.020, 0.108), (0.080, 0.068, 0.073)))             # full child cheeks, low on the face
-    muzzle = ell((0, -0.026, 0.153), (0.070, 0.046, 0.060))
-    chin = ell((0, -0.063, 0.141), (0.044, 0.031, 0.042))                        # small and defined
-    jaw = sym(ell((0.098, -0.040, 0.040), (0.050, 0.040, 0.070)))                # a soft corner under the ear: the jaw has a turn
+    face = ell((0, 0.046, 0.045), (0.170, 0.128, 0.154))                         # the lower face: one soft mass; the cheeks carry the width, so it tapers to the chin
+    # Round 2 (A-15): the face has PLANES. The cheek is its own full form that meets the muzzle in a soft fold instead of
+    # melting into one ball; a cheekbone turns the front of the face into its side; a jaw runs from under the ear to
+    # the chin, so the face has an edge where it turns under; the nose has wings and an underside; the corners of the
+    # mouth are tucked in by a small pad of cheek. Same designed face: every measure the features hang on is unchanged.
+    cheeks = sym(ell((0.102, 0.018, 0.112), (0.078, 0.063, 0.069)))             # full child cheeks, low on the face
+    cheekbone = sym(ell((0.134, 0.058, 0.092), (0.046, 0.030, 0.056), rot=(0, 0.55, 0)))
+    muzzle = ell((0, -0.026, 0.155), (0.066, 0.045, 0.058))
+    chin = ell((0, -0.064, 0.143), (0.045, 0.030, 0.042))                        # small and defined
+    jaw = sym(ell((0.094, -0.036, 0.040), (0.048, 0.038, 0.070)))                # a soft corner under the ear: the jaw has a turn
+    jawline = sym(cap((0.146, -0.010, -0.020), (0.046, -0.072, 0.120), 0.032, 0.025))
     brow = ell((0, 0.170, 0.170), (0.150, 0.028, 0.040))
-    bridge = cap((0, 0.092, 0.196), (0, 0.046, 0.212), 0.013, 0.015)
-    tip = ell((0, 0.030, 0.231), (0.0245, 0.0205, 0.0225))                       # a button nose
+    bridge = cap((0, 0.094, 0.196), (0, 0.048, 0.213), 0.0122, 0.0145)
+    tip = ell((0, 0.031, 0.2325), (0.0235, 0.0200, 0.0225))                      # a button nose
+    wings = sym(ell((0.0190, 0.0225, 0.2180), (0.0125, 0.0112, 0.0140)))         # with wings: it has a base, it is not a ball stuck on
+    under = ell((0, 0.0015, 0.2400), (0.034, 0.0135, 0.022))                     # and an underside: the tip turns up
     lip = ell((0, MY - 0.019, 0.199), (0.030, 0.0115, 0.012))                    # a soft lower lip under the smile line
+    pads = sym(ell((MHW + 0.017, MY + MUP + 0.002, 0.176), (0.0150, 0.0170, 0.0130)))      # the pad of cheek that tucks each mouth corner in
     f = U(0.070, cran, face)
-    f = U(0.064, f, cheeks, muzzle)
-    f = U(0.040, f, jaw)
+    f = U(0.050, f, cheeks, muzzle)
+    f = U(0.036, f, jaw, cheekbone)
+    f = U(0.030, f, jawline)
     f = U(0.034, f, chin, brow)
     f = U(0.030, f, bridge)
     f = U(0.020, f, tip)
+    f = U(0.009, f, wings)
+    f = cut(0.007, f, under)
+    f = U(0.014, f, pads)
     H0 = U(0.016, f, lip)
     ear = cut(0.008, ell((0.217, 0.085, -0.022), (0.021, 0.054, 0.038), rot=(0, 0.42, 0.10)), ell((0.234, 0.088, -0.012), (0.012, 0.034, 0.021), rot=(0, 0.42, 0.10)))
 
@@ -138,7 +151,7 @@ def _spread(n, lo, hi, centre, width, gain, through=None):
 
 def skin_grid(F, nu, nv):
     """The skin as a grid: rays from the middle of the head, more of them toward the face. -> points, triangles."""
-    x, c = _spread(0, -np.pi, np.pi, 0.0, 0.66, Q(2.4, 2.2, 0.8))
+    x, c = _spread(0, -np.pi, np.pi, 0.0, 0.62, Q(2.9, 2.2, 0.8))
     phi = np.interp((np.arange(nu) / nu + 0.5) % 1.0, c, x)                       # one column runs down the middle of the face
     x, c = _spread(0, 0.0, np.pi, 1.78, 0.60, Q(1.7, 1.6, 0.9))
     th = np.interp(np.arange(1, nv) / nv, c, x)
@@ -217,7 +230,7 @@ def mouth_rim(n, H0):
 
 
 def build_skin(lod, H0, Hd):
-    nu, nv = Q(34, 22, 12), Q(28, 18, 8)
+    nu, nv = Q(36, 22, 12), Q(29, 18, 8)
     V, T = skin_grid(Hd, nu, nv)
     if lod == 2:
         return tidy(part(V, grad(Hd, V), T)), {}
@@ -429,7 +442,7 @@ def lip_line(lod, H0):
     xs = np.linspace(-MHW * wide, MHW * wide, n)
     ys = MY - (up - 1) * 0.006 + MUP * up * (xs / MHW) ** 2
     zs = surf_z(H0, xs, ys)
-    half = [(0.0034 + 0.0024 * math.sin(math.pi * i / (n - 1)) ** 0.5) * Q(0.9, 1.1, 1.5) for i in range(n)]
+    half = [(0.0022 + 0.0036 * math.sin(math.pi * i / (n - 1)) ** 0.5) * Q(0.9, 1.1, 1.5) if lod < 2 else (0.0034 + 0.0024 * math.sin(math.pi * i / (n - 1)) ** 0.5) * 1.5 for i in range(n)]      # near: the line tapers into the corners
     p = ribbon([(x, float(y) + h * 0.55, z) for x, y, z, h in zip(xs, ys, zs, half)], half, Q(0.0016, 0.0020, 0.0032), H0, flat=lod == 2)
     return rigid(paint(p, "pupil", fam="clay"), "head")
 

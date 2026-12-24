@@ -1,5 +1,6 @@
 """Braids: hair drawn back smooth from a centre parting into two plaits that hang behind the ears, each a chain of
 plump crossings with a bead at the end, and a soft short fringe."""
+import numpy as np
 from clay import *
 import _hair as H
 
@@ -24,4 +25,6 @@ def build(lod, variant):
         plait = b if plait is None else U(0.008, plait, b)
     plait = U(0.006, plait, ell(BEAD, (0.024, 0.024, 0.024)), ell((BEAD[0], BEAD[1] - 0.034, BEAD[2]), (0.018, 0.026, 0.018)))
     f = U(0.012, f, sym(plait))
-    return H.make(f, variant, lod, seed=53, ties=[(BEAD, 0.027)], light=0.45)
+    p = H.make(f, variant, lod, seed=53, ties=[(BEAD, 0.027)], light=0.45)
+    # each plait hangs from behind the ear and swings on its own sway bone, more toward the bead
+    return H.sway(p, side=lambda v: sstep(0.075, -0.075, v[:, 1]) * sstep(0.120, 0.150, np.abs(v[:, 0])) * (v[:, 2] < 0.0) * 0.95)

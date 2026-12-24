@@ -6,7 +6,7 @@ import numpy as np
 from clay import *
 import kitspec as K
 
-ASSET = dict(id="hat_wool", cls="hat", version=1, title="Wool hat", slot="head_top", fit="cap", covers=["hair_top"])
+ASSET = dict(id="hat_wool", cls="hat", version=2, title="Wool hat", slot="head_top", fit="cap", covers=["hair_top"])
 C, R = A(*K.FIT_SKULL["centre"]), A(*K.FIT_SKULL["radii"])
 AX = A(0.0, 1.0, -K.HAT_LINE_SLOPE); AX /= np.linalg.norm(AX)       # the hat's own up: square to the hat line
 SIDE = A(1.0, 0.0, 0.0)

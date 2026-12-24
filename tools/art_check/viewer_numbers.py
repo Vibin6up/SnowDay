@@ -2,12 +2,15 @@
 """Open the art viewer in the test browser and print what the kit costs: draw calls, triangles, texture bytes, frame time.
 
     python3 tools/art_check/viewer_numbers.py [--shots DIR] [--throttle 4]      every page, with timings
+                                              [--only anim,class30] [--frames 60]   some pages, more frames each
     python3 tools/art_check/viewer_numbers.py --selftest                        the viewer's own check: fewer frames, same rules
 
 Runs with whatever browser tools/shot.py uses: set CHROME to the graphics-card launcher for card numbers, leave it
 unset for software drawing (the honest stand-in for a weak Chromebook). Exit 1 if a page fails to load or reports an
 error, if the kit brings any texture of its own, or if a kid breaks a rule the contract gives the assembler: two draw
-calls near and mid, one far; the dressed-kid triangle budget; 25 bones."""
+calls near and mid, one far; the dressed-kid triangle budget; the contract's bones. The `anim` pages play clips on every
+kid (anim_ms = the time the clip player itself takes per frame; the rest of the difference to the still page is
+three.js rebuilding and sending the bone matrices)."""
 import json, os, sys, time
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,8 +32,12 @@ PAGES = [("empty_sky", "set=empty&preset=golden"), ("empty_sky_low", "set=empty&
          ("compare_large", "set=compare&preset=golden&px=150&hud=0"), ("compare_town", "set=compare&preset=golden&px=36&lod=2&hud=0"),
          ("row10_town_day", "set=row&preset=golden&" + TOWN), ("row10_town_aurora", "set=row&preset=aurora&" + TOWN),
          ("kid1_town_low", "set=row&n=1&preset=golden&" + TOWN), ("class30_town_low", "set=crowd&n=30&preset=golden&" + TOWN),
+         ("class10_town_low", "set=crowd&n=10&preset=golden&" + TOWN),
+         ("anim1_town_low", "set=crowd&n=1&anim=1&preset=golden&" + TOWN), ("anim10_town_low", "set=crowd&n=10&anim=1&preset=golden&" + TOWN),
+         ("anim30_town_low", "set=crowd&n=30&anim=1&preset=golden&" + TOWN), ("anim30_town_low_every2", "set=crowd&n=30&anim=1&every=2&preset=golden&" + TOWN),
+         ("anim30_town_low_every3", "set=crowd&n=30&anim=1&every=3&preset=golden&" + TOWN), ("clips_near", "set=clips&clip=cheer&layer=face_right&preset=golden"),
          ("class30_town_low_aurora", "set=crowd&n=30&preset=aurora&" + TOWN), ("class30_mid_high", "set=crowd&n=30&preset=golden&px=36&lod=1&hud=0")]
-QUICK = ("empty_sky", "props_day", "kid_near", "kid_mid", "kid_far", "kid_k1_hat_phones", "kid_g45_beanie", "faces", "hairs_phones", "hairs_beanie_far", "row10_town_aurora", "class30_town_low")
+QUICK = ("empty_sky", "props_day", "kid_near", "kid_mid", "kid_far", "kid_k1_hat_phones", "kid_g45_beanie", "faces", "hairs_phones", "hairs_beanie_far", "row10_town_aurora", "class30_town_low", "anim30_town_low_every3", "clips_near")
 
 
 def main():
@@ -38,7 +45,10 @@ def main():
     quick = "--selftest" in a
     shots = a[a.index("--shots") + 1] if "--shots" in a else None
     throttle = float(a[a.index("--throttle") + 1]) if "--throttle" in a else 0
+    frames = int(a[a.index("--frames") + 1]) if "--frames" in a else 0
     pages = [p for p in PAGES if not quick or p[0] in QUICK]
+    if "--only" in a:
+        pages = [p for p in PAGES if any(w in p[0] for w in a[a.index("--only") + 1].split(","))]
     out, bad = {}, 0
     with shot.Browser({"w": 1366, "h": 600, "outDir": shots or os.environ.get("TMPDIR", "/var/tmp"), "path": "art/viewer/index.html?" + pages[0][1]}) as b:
         b.call("POST", "/timeouts", {"script": 120000})
@@ -56,7 +66,7 @@ def main():
             if throttle:
                 b.cdp("Emulation.setCPUThrottlingRate", {"rate": throttle})
             b.ev("SDV.measure(%d); 0" % (2 if quick else 6))               # warm up (shader compile, uploads)
-            r = json.loads(b.ev("JSON.stringify(SDV.measure(%d))" % (4 if quick else 12 if throttle else 40)))
+            r = json.loads(b.ev("JSON.stringify(SDV.measure(%d))" % (frames or (4 if quick else 12 if throttle else 40))))
             if throttle:
                 b.cdp("Emulation.setCPUThrottlingRate", {"rate": 1})
             gl = gl or b.ev("(function(){var g=SDV.renderer.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'?'})()")
@@ -72,6 +82,10 @@ def main():
                 if r["kid_bones"] != len(K.KID_BONES):
                     print(f"FAIL {name}: the kid has {r['kid_bones']} bones; the contract's skeleton has {len(K.KID_BONES)}"); bad += 1
             kid = f"  kids {r['kids']:2d} (most: {r['kid_tris_max']} tris, {r['kid_draws_max']} draws)" if r["kids"] else ""
+            if r.get("animated"):
+                kid += f"  clips on {r['animated']}: {r['anim_ms_median']:.3f} ms"
+            if "anim" in name and not r.get("animated"):
+                print(f"FAIL {name}: no kid is playing a clip"); bad += 1
             print(f"{name:24s} draws {r['draws']:4d} (kit {r['kit_draws']:3d})  tris {r['triangles']:7d}  textures {r['textures']} / {r['texture_bytes']:6d} B (kit 0)  "
                   f"kit vertex data {r['kit_vertex_bytes']:7d} B  frame {r['frame_ms_median']:6.2f} ms median, {r['frame_ms_p90']:6.2f} ms 90th{kid}")
             if shots:

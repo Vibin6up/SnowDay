@@ -1,0 +1,116 @@
+{
+ "label": "one core, 4 workers, 125 children",
+ "children": 125,
+ "minutes": 4.0,
+ "took_s": 243,
+ "rows": {
+  "GET /me": {
+   "calls": 125,
+   "p50": 10.6,
+   "p95": 29.7,
+   "p99": 62.0,
+   "max": 82.1,
+   "errors": 0
+  },
+  "GET /me/config": {
+   "calls": 125,
+   "p50": 13.9,
+   "p95": 41.0,
+   "p99": 73.9,
+   "max": 82.2,
+   "errors": 0
+  },
+  "GET /me/config (asked again)": {
+   "calls": 835,
+   "p50": 19.2,
+   "p95": 63.7,
+   "p99": 131.4,
+   "max": 245.4,
+   "errors": 0
+  },
+  "GET /me/save": {
+   "calls": 125,
+   "p50": 14.2,
+   "p95": 34.9,
+   "p99": 43.3,
+   "max": 77.6,
+   "errors": 0
+  },
+  "GET /teacher/classes/{cid}/live": {
+   "calls": 144,
+   "p50": 18.8,
+   "p95": 55.3,
+   "p99": 85.6,
+   "max": 125.4,
+   "errors": 0
+  },
+  "POST /auth/roster/names": {
+   "calls": 125,
+   "p50": 17.8,
+   "p95": 42.8,
+   "p99": 68.8,
+   "max": 82.8,
+   "errors": 0
+  },
+  "POST /auth/roster/sign-in": {
+   "calls": 125,
+   "p50": 23.5,
+   "p95": 70.3,
+   "p99": 138.4,
+   "max": 146.2,
+   "errors": 0
+  },
+  "POST /sync": {
+   "calls": 869,
+   "p50": 54.6,
+   "p95": 135.1,
+   "p99": 202.5,
+   "max": 367.0,
+   "errors": 0
+  },
+  "ALL": {
+   "calls": 2473,
+   "p50": 30.0,
+   "p95": 108.2,
+   "p99": 157.0,
+   "max": 367.0,
+   "errors": 0
+  }
+ },
+ "errors": {},
+ "hi_ms": {
+  "n": 125,
+  "p50": 89,
+  "max": 372
+ },
+ "calls_per_s": 10.17,
+ "cpu_s": {
+  "php": 37.91,
+  "db": 19.18
+ },
+ "cpu_ms_per_call": 23.09,
+ "rss_mb": {
+  "php": 127,
+  "db": 184
+ },
+ "php_processes": 5,
+ "db": {
+  "Aborted_connects": 0,
+  "Com_delete": 0,
+  "Com_insert": 11572,
+  "Com_replace": 0,
+  "Com_select": 32265,
+  "Com_update": 1924,
+  "Connection_errors_max_connections": 0,
+  "Connections": 2702,
+  "Innodb_deadlocks": 0,
+  "Innodb_row_lock_time": 0,
+  "Innodb_row_lock_waits": 0,
+  "Questions": 55016,
+  "Slow_queries": 0,
+  "Table_locks_waited": 0,
+  "Max_used_connections": 4,
+  "peak_connections_seen": 3,
+  "Innodb_row_lock_time_max_ms": 0
+ }
+}
