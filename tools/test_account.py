@@ -218,7 +218,7 @@ class Page(driver.Browser):
 ROOM = {}
 def classes():
     """The test's own teacher and rooms."""
-    person("teach", "Robin T.", "teacher"); t = Person("seed-p11-teach"); ROOM["teacher"] = t
+    person("teach", "Robin T.", "teacher"); sql("UPDATE users SET hd = 'school.example' WHERE google_sub = 'seed-p11-teach'"); t = Person("seed-p11-teach"); ROOM["teacher"] = t
     for key, name, grade, more in (("fir", "Fir Room", 2, {}), ("elm", "Elm Room", 5, {}), ("full", "Tiny Room", 3, {"max_students": 1}), ("shut", "Shut Room", 3, {"join_mode": "locked"}), ("ask", "Ask Room", 4, {"join_mode": "approve"})):
         c = t("POST", "/teacher/classes", {"name": name, "grade": grade, "domain_lock": "any"})
         if more: t("PATCH", f"/teacher/classes/{c['id']}", more)
