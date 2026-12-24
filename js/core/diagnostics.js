@@ -21,7 +21,7 @@
     let m = e.message.slice(0, 400);
     if (/^(Type|Reference|Range)Error$/.test(name)) m = m.replace(/(\b(?:reading|setting|property|execute) )?(["'`])(.*?)(\2|$)/g, (all, before, q, x) => (before && /^[\w$]{1,40}$/.test(x) ? before + "<" + x + ">" : (before || "") + "…"));
     else m = m.replace(/["'`“‘][\s\S]*$/, "…");
-    ((SD.save && SD.save.players) || []).forEach((p) => { if (p && p.name) m = m.split(new RegExp(String(p.name).replace(/[^\p{L}\p{N}]/gu, "\\$&"), "iu")).join("…"); });
+    ((SD.save && SD.save.players) || []).forEach((p) => { if (p && p.name) m = m.split(new RegExp(String(p.name).replace(/[\\^$.*+?()[\]{}|\/]/g, "\\$&"), "iu")).join("…"); });
     return (name + ": " + m.replace(/\S*\/\S*/g, "(file)").replace(/\bgrade\s+\S+/gi, "grade #").replace(/\d+/g, "#")).slice(0, 160);
   }
   /** "js/core/town.js:123": the first of our own files in the stack. */

@@ -41,7 +41,8 @@ sql = lambda text: dev("sql", input=text)
 def flag(name, v): subprocess.run(["php", os.path.join(ROOT, "server/bin/flags.php"), name, str(v)], env=dict(os.environ, SNOWDAY_CONFIG=os.path.join(HOME, "config.php")), check=True, capture_output=True)
 MINE = "(SELECT id FROM users WHERE google_sub LIKE 'seed-p13-%')"
 def clean():
-    sql("".join(f"DELETE FROM {t} WHERE user_id IN {MINE};" for t in ("answer_events", "daily_student_stats", "daily_skill_stats", "daily_game_stats", "game_sessions"))
+    # the log of settings names children by number: with the children gone its lines would belong to nobody (server/tests/gate/delete_test.php looks for that)
+    sql(f"DELETE FROM audit_log WHERE actor_id IN {MINE} OR target_type = 'user' AND target_id IN {MINE} OR class_id IN (SELECT id FROM classes WHERE owner_user_id IN {MINE});" + "".join(f"DELETE FROM {t} WHERE user_id IN {MINE};" for t in ("answer_events", "daily_student_stats", "daily_skill_stats", "daily_game_stats", "game_sessions"))
         + f"DELETE FROM enrollments WHERE user_id IN {MINE}; DELETE FROM classes WHERE owner_user_id IN {MINE}; DELETE FROM users WHERE google_sub LIKE 'seed-p13-%'; DELETE FROM rate_limits;")
 def person(who, name, role="student"):
     adult = role != "student"
