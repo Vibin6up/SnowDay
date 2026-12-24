@@ -20,7 +20,7 @@ final class Roster
     /** So many wrong pictures in one class in ten minutes, and its teacher is told. */
     private const MANY = 30;
 
-    /** The children of a class who sign in with pictures: their names, and a handle for each that is good for 15 minutes. */
+    /** The children of a class who sign in with pictures: their names and badges, and a handle for each that is good for 15 minutes. */
     public static function names(Call $call): Response
     {
         $f = $call->fields();
@@ -29,7 +29,7 @@ final class Roster
         $classId = self::classOf($call, $typed, self::isFlood($call));
         $front = pack('N', time() + self::HANDLE_S) . random_bytes(6);
         return Response::json(['taps' => self::taps($call->app, $classId), 'names' => array_map(fn (array $child): array => ['handle' => self::handle($call->app, $front, $classId, $child['id']),
-            'display_name' => $child['display_name']], self::children($call->app->db, $classId))]);
+            'display_name' => $child['display_name'], 'badge' => $child['badge'] === null ? null : (int) $child['badge']], self::children($call->app->db, $classId))]);
     }
 
     public static function signIn(Call $call): Response
@@ -204,11 +204,11 @@ final class Roster
         }
     }
 
-    /** Everybody in the class with pictures, also children who came with Google (D89). @return list<array{id: int, display_name: string}> */
+    /** Everybody in the class with pictures, also children who came with Google (D89). @return list<array{id: int, display_name: string, badge: ?int}> */
     private static function children(Db $db, int $classId): array
     {
-        return $db->all("SELECT u.id, u.display_name FROM enrollments e JOIN users u ON u.id = e.user_id JOIN roster_credentials r ON r.user_id = u.id
-            WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student' AND NOT " . Agreement::BLOCKED . ' ORDER BY u.display_name, u.id', [$classId]);
+        return $db->all("SELECT u.id, u.display_name, b.badge FROM enrollments e JOIN users u ON u.id = e.user_id JOIN roster_credentials r ON r.user_id = u.id
+            LEFT JOIN roster_badges b ON b.user_id = u.id WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student' AND NOT " . Agreement::BLOCKED . ' ORDER BY u.display_name, u.id', [$classId]);
     }
 
     /** Says nothing about the child, and fits only this class and the next 15 minutes. $front: the end, and 6 random bytes. */

@@ -13,6 +13,7 @@ return [
     ],
     'origins' => ['https://CHANGE_ME'],    // the site's own address, such as https://game.example.test. Not used when env is local
     'owner_email' => 'owner@example.test',
+    'help_contact' => 'CHANGE_ME',         // how teachers reach you, shown on their help page: a phone number, an email address, or both. Only grown-ups who are signed in see it
     'default_tz' => 'America/Indiana/Indianapolis',   // the time zone a new class gets (classes.tz), and the one used for a child with no class
     'join_request_days' => 14,             // a request to join a class that no teacher answers ends after this many days
     'email_pepper' => 'CHANGE_ME',         // 32+ random characters. Generate once and keep a copy: changing it orphans the stored email hashes

@@ -20,6 +20,7 @@ final class GoogleLinkError
         'family_class' => [403, 'Google cannot be added in a family class. Sign in with the pictures.'],
         'no_class' => [409, 'Enter your class code first. Your teacher has to say yes to this.'],
         'link_gone' => [409, 'This request is not waiting any more. Look at the list again.'],
+        'same_needs_both' => [409, 'One of the two must sign in with a picture card and the other with Google. Nothing was changed.'],
         'not_linked' => [409, 'No Google account was added to this student.'],
         'google_waiting' => [403, 'Your teacher still has to say yes to this Google account. Use your pictures until then.'],
     ];

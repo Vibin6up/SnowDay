@@ -49,7 +49,7 @@ $dump = json_encode([$s->admin->query('SELECT * FROM users')->fetchAll(), $s->ad
 ok(!str_contains($dump, 'Rivera') && !str_contains($dump, 'Underwood') && !str_contains($dump, 'Hopper'), 'no last name anywhere');
 $cards = cards($t, $at);
 same([30, $code], [count($cards), $t->call('GET', "$at/roster/cards")['json']['code']], 'thirty cards and the code');
-ok(!array_filter($cards, fn ($c) => !Pictures::areValid($c['pictures']) || array_keys($c) !== ['id', 'display_name', 'pictures', 'locked']), 'three pictures on each');
+ok(!array_filter($cards, fn ($c) => !Pictures::areValid($c['pictures']) || array_keys($c) !== ['id', 'display_name', 'pictures', 'locked', 'badge']), 'three pictures on each, and a badge');
 foreach ($cards as $c) {
     $secrets[] = $c['pictures'];
 }
@@ -85,7 +85,7 @@ $maya = $cards['Maya Ri.'];
 $pad = new Pad();
 $r = $pad->call('POST', '/auth/roster/names', ['code' => strtolower($code)]);
 same([200, ['taps', 'names'], 3], [$r['status'], array_keys($r['json']), $r['json']['taps']], 'the names, also for a code in small letters');
-ok(!array_filter($r['json']['names'], fn ($n) => array_keys($n) !== ['handle', 'display_name'] || !preg_match('/^[\w-]{24}$/D', $n['handle'])), 'a name and a handle each, nothing else');
+ok(!array_filter($r['json']['names'], fn ($n) => array_keys($n) !== ['handle', 'display_name', 'badge'] || !preg_match('/^[\w-]{24}$/D', $n['handle'])), 'a name, a badge and a handle each, nothing else');
 $sorted = $want;
 $shown = array_column($r['json']['names'], 'display_name');
 sort($sorted);

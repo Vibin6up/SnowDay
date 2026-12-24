@@ -44,7 +44,7 @@ final class ChildData
         // A link to an account that is neither the child's own row nor "the grown-up who did it".
         foreach ($pdo->query("SELECT table_name AS t, column_name AS c FROM information_schema.key_column_usage
             WHERE table_schema = DATABASE() AND referenced_table_name = 'users'") as $r) {
-            if (!preg_match('/^user_id$|_by$|^from_user_id$|^owner_user_id$/', $r['c'])) {
+            if (!preg_match('/^user_id$|_by$|^from_user_id$|^owner_user_id$|^gone_user_id$/', $r['c'])) {
                 $bad["{$r['t']}.{$r['c']}"] = "column {$r['t']}.{$r['c']}";
             }
         }
@@ -227,6 +227,10 @@ final class ChildData
     public static function delete(Db $db, int $id, string $why, int $now, string $actor = 'owner'): array
     {
         $public = $db->one('SELECT public_id FROM users WHERE id = ?', [$id])['public_id'] ?? throw new \RuntimeException('That account is gone already.');
+        // "This is the same child" (Auth\SameChild): the account that was put away is this child too, and does not wait for its 30 days.
+        foreach ($db->all('SELECT gone_user_id AS id FROM student_merges WHERE user_id = ?', [$id]) as $other) {
+            self::delete($db, (int) $other['id'], $why, $now, $actor);
+        }
         Work::run($db, function (Db $db) use ($id, $why, $now, $actor): void {
             $at = gmdate('Y-m-d H:i:s', $now);
             // The order of all class changes: classes, then the account (Classes\Work).

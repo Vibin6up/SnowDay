@@ -397,6 +397,11 @@ $db->exec("INSERT INTO student_skill_rules (class_id, user_id, skill_key, rule, 
 $db->exec("INSERT INTO class_skill_rules (class_id, skill_key, rule, updated_by, updated_at) VALUES ($class, $skill, 'focus', $teacher, '$now')");
 $db->exec("INSERT INTO class_pictures (class_id, pin_length, updated_at) VALUES ($class, 4, '$now')");
 $db->exec("INSERT INTO family_classes (class_id, made_at) VALUES ($class, '$now')");
+// 0013: the school, the opened home, the badge, and two accounts of one child. Student 2 is the one that was put away.
+$db->exec("INSERT INTO schools (id, name, created_by, created_at) VALUES (900001, 'Mt School', $teacher, '$now')");
+$db->exec("INSERT INTO school_people (user_id, school_id, set_by, set_at) VALUES ($student, 900001, $teacher, '$now')");
+$db->exec("INSERT INTO roster_badges (user_id, badge) VALUES ($student, 7)");
+$db->exec("INSERT INTO student_merges (gone_user_id, user_id, class_id, moved, old_name, merged_by, merged_at) SELECT MAX(id), $student, $class, 'google', 'Pebble W.', $teacher, '$now' FROM users WHERE role = 'student' AND id <> $student");
 $db->exec("INSERT INTO google_links (user_id, public_id, state, started, google_account, asked_at, expires_at, approved_by, approved_at) VALUES ($student, 'linktest0001', 'linked', 'child', 'student', '$now', '$now', $teacher, '$now')");
 $db->exec("INSERT INTO student_settings (class_id, user_id, q_grade_ela, updated_by, updated_at) VALUES ($class, $student, 2, $teacher, '$now')");
 $db->exec("INSERT INTO gifts (id, class_id, from_user_id, target, amount, reason_code, recipients, created_at) VALUES (900001, $class, $teacher, 'class', 10, 'kindness', 25, '$now')");
@@ -465,7 +470,7 @@ $traces = function (string $kind, int $id) use ($columns, $one): array {
 
 echo "- deleting one student\n";
 // Every column that ties a row to a student must have had a row, or the test proves nothing about it.
-$staffOnly = ['class_staff.user_id', 'class_invites.invited_by', 'teacher_code_redemptions.user_id', 'auto_approvals.user_id', 'roster_credentials.user_id', 'staff_tour.user_id'];
+$staffOnly = ['class_staff.user_id', 'class_invites.invited_by', 'teacher_code_redemptions.user_id', 'auto_approvals.user_id', 'roster_credentials.user_id', 'staff_tour.user_id', 'home_openings.user_id', 'student_merges.gone_user_id'];
 $tied = array_values(array_diff(array_keys(array_filter($fk, fn ($rule) => $rule === 'users CASCADE')), $staffOnly));
 // Lines that other test scripts left about these two would be counted as ours. Undone with the rest at the end.
 $db->exec("DELETE FROM audit_log WHERE created_at <> '$now' AND ($student IN (actor_id, target_id) OR class_id = $class)");

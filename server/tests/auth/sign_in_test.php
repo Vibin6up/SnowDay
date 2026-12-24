@@ -206,7 +206,7 @@ same([43200, 7200], [strtotime($s['abs_expires_at']) - strtotime($s['created_at'
 
 [$p] = $ask('test-parent');
 $r = $p->call('POST', '/auth/role', ['answer' => 'parent', 'adult' => true, 'consent_version' => 1]);
-same(['parent', 'pending', Me::WAITING], [$r['json']['me']['user']['role'], $r['json']['me']['user']['approval'], $r['json']['me']['notice']], 'parent: the same');
+same(['parent', 'pending', Me::PARENT_WAITING], [$r['json']['me']['user']['role'], $r['json']['me']['user']['approval'], $r['json']['me']['notice']], 'parent: waits as well, and is not told about class codes (D115)');
 [$n] = $ask('test-no-one');
 $twin = clone $n;
 $r = $n->call('POST', '/auth/role', ['answer' => 'no']);

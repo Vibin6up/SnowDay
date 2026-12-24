@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Auth;
 
-use SnowDay\Classes\{Agreement, AgreementError, ClassError, Codes, Enrollments, JoinCalls, Work};
+use SnowDay\Classes\{Agreement, AgreementError, ClassError, Codes, Enrollments, Schools, Work};
 use SnowDay\Core\{ApiError, App, Call, Db, Response};
 
 /** Picture login, the teacher's side (PLAT-25, DASH-10, D50). App has checked that the caller may edit {cid}. */
@@ -20,7 +20,7 @@ final class RosterTeacher
         return Response::json(['picture_login' => Roster::isOn($call->app, $class), 'allowed' => Roster::isAllowed($call->app, $class['flags_json']),
             'alert_at' => Work::ms(RosterWatch::lastAlert($db, $id)),
             'students' => array_map(fn (array $c): array => ['id' => $c['public_id'], 'locked' => $c['locked'], 'wrong_tries' => $c['wrong_tries'],
-                'last_wrong_at' => Work::ms($c['last_wrong_at']), 'attention' => $c['attention']], array_values(RosterWatch::children($db, $id))),
+                'last_wrong_at' => Work::ms($c['last_wrong_at']), 'attention' => $c['attention'], 'badge' => $c['badge']], array_values(RosterWatch::children($db, $id))),
             'no_card' => array_values(array_column($lack, 'public_id'))]);
     }
 
@@ -48,8 +48,13 @@ final class RosterTeacher
         $reply = Work::run($call->app->db, function (Db $db) use ($call, $text, $dry, $seen, $agreed, $version, $home): array {
             $class = self::lockOn($call, $db);
             $id = (int) $class['id'];
-            $owner = $db->one('SELECT role, status, hd FROM users WHERE id = ?', [$class['owner_user_id']]);
-            self::checkSchool($call, $db, $owner);
+            $owner = $db->one('SELECT id, role, approval, status, hd, email_domain FROM users WHERE id = ?', [$class['owner_user_id']]);
+            // The pilot fence (INTERFACE.md): while it is closed, new student accounts are for schools the owner let in. A child on a list
+            // has no address of their own, so the school is that of the class's owner.
+            $schools = new Schools($db);
+            if (!$schools->mayAdd($call->app, $owner)) {
+                throw RosterError::says('school_not_open', Schools::whatToAsk($owner, (int) $owner['id'] === $call->caller->userId));
+            }
             $home && Agreement::mustBeOpen($call, $class);
             $here = array_column($db->all("SELECT u.display_name FROM enrollments e JOIN users u ON u.id = e.user_id WHERE e.class_id = ? AND e.status = 'active'", [$id]), 'display_name');
             $rows = RosterNames::read($text, $here);
@@ -74,6 +79,7 @@ final class RosterTeacher
                 throw AgreementError::of('agreement_needed', array_fill_keys(array_map(fn (array $r): string => "line_$r[line]", $not), 'Please agree for this child first.'));
             }
             $made = array_map(fn (array $r): array => self::create($call, $db, $id, $r['display_name'], $owner['hd'], $home ? $version : null), $rows);
+            self::markSchool($db, $schools->ofAdult($owner), array_column($made, 'id'), $call->caller->userId);
             Work::audit($call, 'roster.pasted', $id, 'class', $id, ['made' => count($made)]);
             return ['students' => $made, 'seats_left' => $free - count($made)];
         });
@@ -105,6 +111,7 @@ final class RosterTeacher
                 throw AgreementError::of('agreement_needed');
             }
             self::renew($call, $db, $id, $userId, Roster::length($db, $id));
+            Badges::give($db, $id);
             return ['code' => Codes::show($class['join_code']), 'card' => self::card($call->app, self::rows($db, $id, $userId)[0] ?? throw ApiError::of('not_found')),
                 'linked' => GoogleLinkTeacher::linkOf($db, $userId)];
         }));
@@ -120,6 +127,7 @@ final class RosterTeacher
             foreach (self::lockAll($db, $id, array_column(self::everyone($db, $id), 'user_id')) as $userId) {
                 self::renew($call, $db, $id, $userId, $length);
             }
+            Badges::give($db, $id);
             return ['code' => Codes::show($class['join_code']), 'linked' => GoogleLinkTeacher::linkedIn($db, $id), 'cards' => array_map(fn (array $r): array => self::card($call->app, $r), self::rows($db, $id))];
         }));
     }
@@ -136,6 +144,7 @@ final class RosterTeacher
             foreach ($made as $userId) {
                 self::renew($call, $db, $id, $userId, $length);
             }
+            Badges::give($db, $id);
             return ['code' => Codes::show($class['join_code']), 'made' => array_values(array_column(array_filter($lack, fn (array $c): bool => in_array((int) $c['user_id'], $made, true)), 'public_id')),
                 'cards' => array_map(fn (array $r): array => self::card($call->app, $r), self::rows($db, $id))];
         }));
@@ -247,31 +256,29 @@ final class RosterTeacher
         return (int) $user['id'];
     }
 
-    /**
-     * The pilot fence (INTERFACE.md): while it is closed, new student accounts are for schools the owner let in. A child on a
-     * list has no address of their own, so the school is that of the class's owner. The site's owner needs no rule.
-     */
-    private static function checkSchool(Call $call, Db $db, array $owner): void
+    /** For Badges: the class and the child of the address, held, in a class with picture login. @return array{int, int} */
+    public static function holdCard(Call $call, Db $db): array
     {
-        self::schoolIsOpen($call->app, $db, $owner) || throw RosterError::of('school_not_open');
+        $id = (int) self::lockOn($call, $db)['id'];
+        return [$id, self::lockChild($call, $db, $id)];
     }
 
-    /** @param array<string,mixed> $owner role and hd of the class's owner */
-    public static function schoolIsOpen(App $app, Db $db, array $owner): bool
+    /**
+     * The card says which school the child is from: the account has no address that could. A teacher of two schools has said nothing, and a
+     * school that is only an ending without a name (a number below 0) is found again by the domain.
+     * @param list<int> $schools @param list<string> $children
+     */
+    private static function markSchool(Db $db, array $schools, array $children, int $by): void
     {
-        if ($app->flags->get('student_signup') === 'open' || $owner['role'] === 'owner') {
-            return true;
-        }
-        foreach ($db->all("SELECT domain FROM domain_rules WHERE outcome = 'student'") as $rule) {
-            if (JoinCalls::sameSchool($rule['domain'], $owner['hd'])) {      // the school's own name, or its students' (student.school.example)
-                return true;
+        if (count($schools) === 1 && $schools[0] > 0) {
+            foreach ($children as $id) {
+                $db->run('INSERT INTO school_people (user_id, school_id, set_by, set_at) SELECT id, ?, ?, ? FROM users WHERE public_id = ?', [$schools[0], $by, Work::now(), $id]);
             }
         }
-        return false;
     }
 
     /**
-     * Stored about the child: the short name, the school's domain (for the school lock), the class and the encrypted pictures.
+     * Stored about the child: the short name, the school's domain (for the school lock), the school, the class, the encrypted pictures and the badge.
      * $agreed: in a class at home, the version of the policy its parent has just agreed to for this child.
      */
     private static function create(Call $call, Db $db, int $classId, string $name, ?string $school, ?int $agreed): array
@@ -292,7 +299,7 @@ final class RosterTeacher
     private static function card(App $app, array $r): array
     {
         return ['id' => $r['public_id'], 'display_name' => $r['display_name'], 'pictures' => Pictures::open($r['pin_pictures'], (int) $r['user_id'], $app->config),
-            'locked' => (int) $r['failed_count'] >= Roster::TRIES];
+            'locked' => (int) $r['failed_count'] >= Roster::TRIES, 'badge' => $r['badge'] === null ? null : (int) $r['badge']];
     }
 
     /** The children in the class now, with and without pictures ("pictures" null). Not those a parent has not agreed for: no card is made or shown. @return list<array<string,mixed>> */
@@ -306,8 +313,8 @@ final class RosterTeacher
     /** login_cards_for_class of tests/migrations/queries.txt: only children who are in the class now, and in a class at home only those with an agreement. */
     private static function rows(Db $db, int $classId, ?int $userId = null): array
     {
-        return $db->all("SELECT r.user_id, u.public_id, u.display_name, r.pin_pictures, r.failed_count FROM enrollments e
-            JOIN roster_credentials r ON r.user_id = e.user_id JOIN users u ON u.id = e.user_id
+        return $db->all("SELECT r.user_id, u.public_id, u.display_name, r.pin_pictures, r.failed_count, b.badge FROM enrollments e
+            JOIN roster_credentials r ON r.user_id = e.user_id LEFT JOIN roster_badges b ON b.user_id = e.user_id JOIN users u ON u.id = e.user_id
             WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student' AND NOT " . Agreement::BLOCKED . ($userId === null ? '' : ' AND u.id = ?') . '
             ORDER BY u.display_name, u.id', $userId === null ? [$classId] : [$classId, $userId]);
     }

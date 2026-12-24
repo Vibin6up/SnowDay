@@ -53,5 +53,13 @@ return [
     'POST /owner/google-links/{request}/approve' => $gone + ['for' => 'site owner, fresh', 'ids' => $one, 'before' => $asked, 'body' => [], 'keys' => $yes],
     'POST /owner/google-links/{request}/refuse' => $gone + ['for' => 'site owner, fresh', 'ids' => $one, 'before' => $asked, 'body' => [], 'keys' => 'google'],
     'DELETE /owner/google-links/{uid}' => ['for' => 'site owner, fresh', 'ids' => ['uid' => '{pictures_a}'], 'before' => $linked, 'body' => [], 'keys' => 'google can_sign_in'],
+    // The Google child of class A and the picture child of class A are one.
+    'POST /teacher/classes/{cid}/students/{sid}/same-child' => ['for' => $edit, 'body' => ['child' => '{pictures_a}'], 'swap' => [[['child' => '{pictures_b}'], 409]], 'also' => ['pictures_a'],
+        'keys' => 'done print_card keeps kept put_away until ' . $in('kept', 'id display_name began_at coins') . ' ' . $in('put_away', 'id display_name began_at coins')],
+    'POST /owner/users/{uid}/take-apart' => ['for' => 'site owner, fresh', 'ids' => ['uid' => '{student}'], 'body' => [], 'keys' => 'apart other', 'before' => function (World $w): void {
+        [$kept, $gone] = [World::id('student'), World::id('pictures_a')];
+        $w->db->exec("UPDATE users SET status = 'deleted', deleted_at = UTC_TIMESTAMP() WHERE id = $gone");
+        $w->db->exec("REPLACE INTO student_merges (gone_user_id, user_id, moved, old_name, merged_at) VALUES ($gone, $kept, 'pictures', 'Zibbet', UTC_TIMESTAMP())");
+    }],
     'POST /owner/users/{uid}/remove-empty' => ['for' => 'site owner, fresh', 'ids' => ['uid' => '{student_new}'], 'body' => [], 'keys' => 'removed'],
 ];

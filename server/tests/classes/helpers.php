@@ -46,6 +46,7 @@ final class School
         $a->exec("DELETE c FROM classes c JOIN users u ON u.id = c.owner_user_id WHERE u.google_sub LIKE 'seed-tc-%'");
         $a->exec("DELETE FROM users WHERE google_sub LIKE 'seed-tc-%' OR (auth_type = 'roster' AND display_name LIKE 'Tc %')");
         $a->exec("DELETE FROM domain_rules WHERE note = 'classes-test'");
+        $a->exec("DELETE FROM schools WHERE name LIKE 'Tc %' OR name LIKE '%.example'");
         $a->exec("DELETE FROM sessions WHERE id > $this->lastSession");
         $a->exec("DELETE FROM audit_log WHERE id > $this->lastAudit");
         $a->exec("DELETE FROM rate_limits WHERE bucket LIKE 'join:%' OR bucket LIKE 'class_move:%'");
@@ -78,6 +79,8 @@ final class School
             'approval' => $staff ? 'approved' : 'none', 'email' => $staff ? "$name@school.example" : null, 'hd' => 'school.example', 'email_domain' => 'school.example',
             'display_name' => 'Maya R.', 'created_at' => gmdate('Y-m-d H:i:s')];
         $this->run('INSERT INTO users (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')', array_values($row));
+        // Classes at home are opened for one parent at a time (D108). These tests are about what happens then; owner/schools_test.php has the closed door.
+        $role === 'parent' && $this->run('INSERT INTO home_openings (user_id, opened_at) SELECT id, UTC_TIMESTAMP() FROM users WHERE google_sub = ?', ["seed-tc-$name"]);
         return $this->signIn("seed-tc-$name");
     }
 

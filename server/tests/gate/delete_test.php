@@ -71,6 +71,7 @@ $d->enroll($class, $friend);
 $skill = (int) $d->value('SELECT MIN(skill_key) FROM skills');
 $d->insert('gifts', ['id' => MARK + 6, 'class_id' => $class, 'from_user_id' => $teacher, 'target' => 'student', 'amount' => 5, 'reason_code' => 'kind', 'recipients' => 1, 'created_at' => gmdate('Y-m-d H:i:s')]);
 $d->insert('teacher_codes', ['id' => MARK + 7, 'code_hash' => random_bytes(32), 'code_hint' => 'ABCD', 'created_at' => gmdate('Y-m-d H:i:s')]);
+$d->insert('schools', ['id' => MARK + 9, 'name' => 'Desk School', 'created_at' => gmdate('Y-m-d H:i:s')]);
 $special = [
     'users' => null,                                          // there already
     'sessions' => ['kind' => 'student', 'pre_claims' => null],
@@ -78,6 +79,8 @@ $special = [
     'teacher_code_redemptions' => ['code_id' => MARK + 7],
     'enrollments' => ['class_id' => $class, 'status' => 'active'],
     'auto_approvals' => ['rule_id' => 1],
+    'school_people' => ['school_id' => MARK + 9],
+    'student_merges' => ['user_id' => $friend, 'gone_user_id' => $child, 'moved' => 'google', 'old_name' => 'Zed'],
     'gift_recipients' => ['gift_id' => MARK + 6, 'taken_back' => 0],
     'parent_agreements' => ['parent_no' => $teacher, 'child_no' => $child, 'withdrawn_at' => null, 'keep_until' => null],
     'answer_details' => 'its answer',

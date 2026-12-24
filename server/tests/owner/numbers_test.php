@@ -12,8 +12,8 @@ $fields = fn (array $r): array => array_keys($r['json']['error']['fields'] ?? []
 
 echo "- the switches\n";
 $r = $owner->call('GET', '/owner/flags')['json'];
-same(['student_signup' => 'pilot', 'parent_approval' => 'off', 'earn_rate' => 1, 'teacher_gift_week' => 200, 'student_coin_gift' => 5, 'student_item_gifts_week' => 2], $r['flags'], 'their values');
-same(['student_signup' => ['pilot', 'open'], 'parent_approval' => ['on', 'off'], 'earn_rate' => ['min' => 0.5, 'max' => 2, 'step' => 0.05], 'teacher_gift_week' => ['min' => 0, 'max' => 200, 'step' => 1],
+same(['student_signup' => 'pilot', 'parent_approval' => 'off', 'answers_upload' => 'off', 'earn_rate' => 1, 'teacher_gift_week' => 200, 'student_coin_gift' => 5, 'student_item_gifts_week' => 2], $r['flags'], 'their values');
+same(['student_signup' => ['pilot', 'open'], 'parent_approval' => ['on', 'off'], 'answers_upload' => ['on', 'off'], 'earn_rate' => ['min' => 0.5, 'max' => 2, 'step' => 0.05], 'teacher_gift_week' => ['min' => 0, 'max' => 200, 'step' => 1],
     'student_coin_gift' => ['min' => 0, 'max' => 10, 'step' => 1], 'student_item_gifts_week' => ['min' => 0, 'max' => 5, 'step' => 1]], json_decode(json_encode($r['allowed'], JSON_PRESERVE_ZERO_FRACTION & 0), true), 'and what they may be');
 $r = $put(['earn_rate' => 1.15, 'parent_approval' => 'on']);
 same([200, 1.15, 'on', 200], [$r['status'], $r['json']['flags']['earn_rate'], $r['json']['flags']['parent_approval'], $r['json']['flags']['teacher_gift_week']], 'any part of them');

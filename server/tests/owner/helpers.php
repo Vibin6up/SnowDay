@@ -54,6 +54,7 @@ final class Office
         $a = $this->admin;
         $a->exec("DELETE FROM app_kv WHERE k LIKE 'flag.%' OR k LIKE 'nonce.%'");
         $a->exec('DELETE FROM domain_rules');
+        $a->exec('DELETE FROM schools');
         $a->exec("DELETE c FROM classes c JOIN users u ON u.id = c.owner_user_id WHERE u.google_sub LIKE 'seed-ow-%'");
         $a->exec("DELETE FROM users WHERE google_sub LIKE 'seed-ow-%' OR (auth_type = 'roster' AND display_name LIKE 'Ow %')");
         foreach ($this->last as $table => $id) {

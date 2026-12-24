@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Classes;
 
-use SnowDay\Auth\{RosterTeacher, SignIn};
+use SnowDay\Auth\SignIn;
 use SnowDay\Bin\{ChildData, Deletions, NoteError, TakenBack};
 use SnowDay\Core\{ApiError, Call, Db, Response};
 
@@ -15,7 +15,7 @@ final class AgreementCalls
     {
         $db = $call->app->db;
         $id = (int) $call->class['id'];
-        $owner = $db->one('SELECT o.id, o.role, o.hd FROM classes c JOIN users o ON o.id = c.owner_user_id WHERE c.id = ?', [$id]);
+        $owner = $db->one('SELECT o.id, o.role, o.approval, o.status, o.hd, o.email_domain FROM classes c JOIN users o ON o.id = c.owner_user_id WHERE c.id = ?', [$id]);
         $parent = (int) $owner['id'];
         $home = Enrollments::isFamily($db, $id);
         $mine = $home && $parent === $call->caller->userId && $call->caller->role === 'parent';
@@ -29,7 +29,7 @@ final class AgreementCalls
             'agreement' => self::show($a = Agreement::of($db, $parent, (int) $r['id'])) === null ? null : self::show($a) + ['deletes' => $a['made_player'] ? 'player' : 'class']], $rows);
         return Response::json(['needed' => $home, 'open' => $home && Agreement::isOpen($call->app), 'can_agree' => $mine,
             // By name: the pilot fence is the same as for a teacher's list. A child with a school's Google account types the code.
-            'can_add' => $open && RosterTeacher::schoolIsOpen($call->app, $db, $owner), 'version' => Agreement::VERSION,
+            'can_add' => $open && (new Schools($db))->mayAdd($call->app, $owner), 'version' => Agreement::VERSION,
             // Who left is another grown-up's now, and is shown only while there is something to take back.
             'students' => array_values(array_filter($shown, fn (array $x): bool => $x['status'] !== 'left' || $x['agreement'] !== null)),
             'withdrawn' => array_map(fn (array $a): array => self::show($a) + ['withdrawn_at' => Work::ms($a['withdrawn_at'])], $back)]);

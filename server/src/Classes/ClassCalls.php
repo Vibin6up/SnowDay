@@ -30,8 +30,10 @@ final class ClassCalls
     public static function list(Call $call): Response
     {
         $me = $call->caller->userId;
-        $may = $call->caller->isApproved();
-        $rows = !$may ? [] : $call->app->db->all(self::select($call) . " WHERE s.user_id = ? AND c.status <> 'deleted' ORDER BY c.status, c.name, c.id", [$me]);
+        $approved = $call->caller->isApproved();
+        // D115: a parent looks and tries, until the owner has opened classes at home for this very parent (D108).
+        $may = $approved && ($call->caller->role !== 'parent' || self::homeIsOpen($call->app->db, $me));
+        $rows = !$approved ? [] : $call->app->db->all(self::select($call) . " WHERE s.user_id = ? AND c.status <> 'deleted' ORDER BY c.status, c.name, c.id", [$me]);
         return Response::json(['classes' => array_map(fn (array $c): array => self::show($call, $c), $rows), 'may_create' => $may,
             'limit' => (int) $call->app->db->one('SELECT class_limit FROM users WHERE id = ?', [$me])['class_limit'],
             'used' => self::used($call->app->db, $me)]);
@@ -48,6 +50,9 @@ final class ClassCalls
             // Asked again under the lock: the approval may have been taken back a moment ago.
             if ($teacher['status'] !== 'active' || ($teacher['role'] !== 'owner' && $teacher['approval'] !== 'approved')) {
                 throw ApiError::of('forbidden');
+            }
+            if ($teacher['role'] === 'parent' && !self::homeIsOpen($db, $me)) {
+                throw ClassError::of('home_not_open');
             }
             if (self::used($db, $me) >= (int) $teacher['class_limit']) {
                 throw ClassError::of('class_limit_reached');
@@ -324,6 +329,12 @@ final class ClassCalls
     public static function className(string $text): ?string
     {
         return SeenText::clean($text);
+    }
+
+    /** Has the owner opened classes at home for this parent, on their row under "People"? */
+    public static function homeIsOpen(Db $db, int $userId): bool
+    {
+        return $db->one('SELECT user_id FROM home_openings WHERE user_id = ?', [$userId]) !== null;
     }
 
     private static function used(Db $db, int $userId): int

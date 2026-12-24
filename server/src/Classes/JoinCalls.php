@@ -107,7 +107,7 @@ final class JoinCalls
             throw ApiError::of('not_found');                // closed while we waited for the lock
         }
         // The codes of a teacher who is paused or no longer approved let nobody in, and do not say why.
-        $teacher = $db->one('SELECT role, approval, status FROM users WHERE id = ?', [$class['owner_user_id']]);
+        $teacher = $db->one('SELECT id, role, approval, status, hd, email_domain FROM users WHERE id = ?', [$class['owner_user_id']]);
         if ($teacher['status'] !== 'active' || ($teacher['approval'] !== 'approved' && $teacher['role'] !== 'owner')) {
             throw ClassError::of('code_not_found');
         }
@@ -126,7 +126,10 @@ final class JoinCalls
         if (Enrollments::staysInSchool($db, $classId, $me)) {
             throw ClassError::of('family_code');
         }
-        if ($class['domain_lock'] === 'org' && !self::sameSchool($user['hd'], $class['org_hd'])) {
+        // The pilot fence, and the class's own lock. Staff and students of one school may have endings that do not look alike.
+        $schools = new Schools($db);
+        if (!$schools->mayTake($call->app, $teacher, $user)
+            || ($class['domain_lock'] === 'org' && !self::sameSchool($user['hd'], $class['org_hd']) && !$schools->share($teacher, $user))) {
             throw ClassError::of('wrong_school');
         }
         $waiting = ['state' => 'waiting', 'class' => self::classOf($class)];

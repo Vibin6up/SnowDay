@@ -11,8 +11,13 @@
   /* The twelve pictures of picture login, [{id, say}] in the server's order. The drawings and names.json are the ones on the
      printed login card (teach/img/pictures), so the pad and the card always match. Fetched when a class with pictures is opened. */
   const ART = "/teach/img/pictures/";
-  let PICTURES = [];
+  let PICTURES = [], BADGES = null;
+  /* The badge beside a name, a shape in a color, is on the card too: a child who cannot read finds the name by it. It says nothing about the
+     pictures (server/src/Auth/Badges.php). Without the drawings the names stand alone. */
+  const badgeOf = (n) => { const B = BADGES; if (!B || !Number.isInteger(n)) return null; const s = B.shapes[Math.floor(n / B.colours.length)], c = B.colours[n % B.colours.length];
+    return s && c ? { say: `${c.say} ${s.say}`, svg: `<svg class="acct-badge" viewBox="0 0 48 48" aria-hidden="true"><path d="${esc(s.path)}" fill="${esc(c.fill)}" stroke="#16223F" stroke-width="2.5" stroke-linejoin="round"/></svg>` } : null; };
   async function pictures() {
+    if (!BADGES) try { const r = await fetch("/teach/img/badges.json"); if (r.ok) BADGES = await r.json(); } catch (e) { /* the next step says that there is no connection */ }
     if (PICTURES.length) return;
     try {
       const r = await fetch(ART + "names.json"); if (!r.ok) throw r;
@@ -456,14 +461,31 @@
   Acc.onJoined = (name) => { UI.toast(`You joined ${name}!`); A.say(`You joined ${name}!`); };
 
   /* ---------- Picture login: name, then pictures. Nothing of it is stored on the computer. ---------- */
-  function namesCard(code, r, note) {
-    show("names", { title: note || "Tap your name", back: () => codeCard(""), cls: "acct-wide", build(body) {
-      const list = el("div", "acct-names" + (r.names.length > 36 ? " many" : "")); list.dataset.quiet = "";
-      r.names.forEach((n) => list.appendChild(button(n.display_name, "acct-name", () => picturesCard(code, r, n), { say: n.display_name })));
-      add(body, r.names.length ? list : el("p", "acct-big", "No names here yet. Ask your teacher."));
-    } });
+  const NAMES = 12;                                    // on one page: more is a wall for a child who cannot read
+  function namesCard(code, r, note, page) {
+    const pages = Math.max(1, Math.ceil(r.names.length / NAMES)), at = Math.min(page || 0, pages - 1), here = r.names.slice(at * NAMES, (at + 1) * NAMES), badges = here.some((n) => badgeOf(n.badge));
+    let tiles = [], turns = [];
+    const turn = (to) => { namesCard(code, r, "", to); };
+    show("names", { title: note || "Tap your name", back: () => codeCard(""), cls: "acct-wide", quiet: page != null,
+      rows: () => [...Array.from({ length: Math.ceil(tiles.length / 4) }, (_, i) => tiles.slice(i * 4, i * 4 + 4)), ...turns.map((b) => [b]), [root.querySelector(".acct-ear")], [root.querySelector(".acct-back")]],
+      key(e) { const b = e.key === "PageDown" ? turns[turns.length - 1] : e.key === "PageUp" ? turns[0] : null; if (b && !b.disabled) { e.preventDefault(); b.click(); } },
+      build(body) {
+        if (!r.names.length) { body.appendChild(el("p", "acct-big", "No names here yet. Ask your teacher.")); return; }
+        const say = el("p", "acct-find", badges ? "Find the shape from your card." : "Find your name.");
+        say.dataset.say = (badges ? "Find the shape from your card. It is next to your name." : "Find your name.") + (pages > 1 ? " Tap the big arrow to see more names." : "");
+        const list = el("div", "acct-names"); list.dataset.quiet = "";
+        tiles = here.map((n) => { const b = badgeOf(n.badge);
+          return list.appendChild(button("", "acct-name", () => picturesCard(code, r, n, at), { html: (b ? b.svg : "") + `<span>${esc(n.display_name)}</span>`, aria: b ? `${n.display_name}, ${b.say}` : n.display_name, say: b ? `${n.display_name.replace(/\.$/, "")}. ${b.say}.` : n.display_name })); });
+        body.appendChild(say);
+        if (pages === 1) { body.appendChild(list); return; }
+        const arrow = (dir, to, words) => { const b = button("", "acct-turn", () => turn(to), { html: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="${dir < 0 ? "M31 7 13 24l18 17" : "M17 7l18 17-18 17"}" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`, aria: words, say: words, off: to < 0 || to >= pages }); b.dataset.quiet = ""; return b; };
+        turns = [arrow(-1, at - 1, "Names before these"), arrow(1, at + 1, "More names")];
+        const dots = el("div", "acct-dots"); dots.setAttribute("role", "img"); dots.setAttribute("aria-label", `Page ${at + 1} of ${pages}`);
+        for (let i = 0; i < pages; i++) dots.appendChild(el("i", i === at ? "on" : ""));
+        add(body, add(el("div", "acct-book"), turns[0], list, turns[1]), dots);
+      } });
   }
-  function picturesCard(code, r, who) {
+  function picturesCard(code, r, who, page) {
     const most = r.taps === 4 || r.pin_length === 4 ? 4 : 3, picked = []; let slots, go, undo, tell;
     const draw = () => {
       slots.forEach((s, i) => { const p = picked[i]; s.innerHTML = p ? art(p) : ""; s.classList.toggle("on", !!p); s.classList.toggle("next", i === picked.length); });
@@ -483,9 +505,10 @@
         throw { note: wordsFor(e) };
       }
     }, tell)).then(draw);
-    show("pictures", { title: `Hi, ${who.display_name}${/\.$/.test(who.display_name) ? "" : "."} Tap your pictures in order`, back: () => namesCard(code, r), backText: "Not me", cls: "acct-wide",
+    show("pictures", { title: `Hi, ${who.display_name}${/\.$/.test(who.display_name) ? "" : "."} Tap your pictures in order`, back: () => namesCard(code, r, "", page), backText: "Not me", cls: "acct-wide",
       rows: () => [...root.querySelectorAll(".acct-picrow")].map((x) => [...x.children]).concat([[undo], [go], [root.querySelector(".acct-ear")], [root.querySelector(".acct-back")]]),
       build(body, foot) {
+        const mine = badgeOf(who.badge); if (mine) $("acctHead").insertAdjacentHTML("afterbegin", mine.svg);      // a wrong tap shows at once
         const line = el("div", "acct-slots"); line.setAttribute("role", "img"); slots = Array.from({ length: most }, () => el("i")); add(line, ...slots);
         body.appendChild(line); tell = message(body);
         const grid = el("div", "acct-pics"); grid.dataset.quiet = "";

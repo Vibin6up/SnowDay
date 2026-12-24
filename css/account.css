@@ -64,15 +64,18 @@
 .acct-keys .key{ min-height:56px; font:700 28px/1 var(--display); }
 
 /* names and pictures */
-.acct-names{ display:grid; grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); gap:10px; }
-.acct-name{ min-height:54px; padding:4px 10px; border:3px solid var(--ink); border-radius:var(--r2); background:var(--paper); box-shadow:0 3px 0 var(--ink); font:700 20px/1.1 var(--read); overflow-wrap:anywhere; }
-.acct-names.many{ gap:8px; } .acct-names.many .acct-name{ min-height:46px; }
+.acct-names{ flex:1; min-width:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.acct-name{ min-height:92px; padding:6px 8px; display:flex; align-items:center; justify-content:center; gap:10px; border:3px solid var(--ink); border-radius:var(--r2); background:var(--paper); box-shadow:0 3px 0 var(--ink); font:700 22px/1.1 var(--read); overflow-wrap:anywhere; }
+.acct-name .acct-badge{ flex:none; width:58px; height:58px; } .acct-name span{ min-width:0; } .acct-find{ margin:0; font:700 20px/1.2 var(--read); }
+.acct-head h2 .acct-badge{ width:1.3em; height:1.3em; margin-right:.3em; vertical-align:-.3em; }
+.acct-book{ display:flex; align-items:stretch; gap:12px; } .acct-turn{ flex:none; width:84px; border:3px solid var(--ink); border-radius:var(--r2); background:var(--sun,#FFCF4A); box-shadow:0 3px 0 var(--ink); color:var(--ink); display:grid; place-items:center; } .acct-turn svg{ width:52px; height:52px; } .acct-turn:disabled{ visibility:hidden; }
+.acct-dots{ display:flex; justify-content:center; gap:10px; } .acct-dots i{ width:14px; height:14px; border:2.5px solid var(--ink); border-radius:50%; background:var(--paper); } .acct-dots i.on{ background:var(--ink); }
 .acct-slots i{ width:74px; height:74px; }
 .acct-pics{ display:flex; flex-direction:column; gap:12px; }
 .acct-picrow{ display:grid; grid-template-columns:repeat(6,1fr); gap:12px; border-radius:var(--r3); }
 .acct-pic{ min-height:112px; padding:6px 4px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; border:3px solid var(--ink); border-radius:var(--r3); background:var(--paper); box-shadow:0 4px 0 var(--ink); }
 .acct-pic img{ width:64px; height:64px; } .acct-slots img{ width:60px; height:60px; } .acct-pic small{ font:700 17px/1.1 var(--read); }
-.acct-name:active,.acct-pic:active{ transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
+.acct-name:active,.acct-turn:active,.acct-pic:active{ transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
 .acct .gs-row{ margin:4px 0; }
 
 /* ---------- During play ---------- */

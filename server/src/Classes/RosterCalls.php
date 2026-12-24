@@ -88,6 +88,7 @@ final class RosterCalls
             if (Enrollments::isFamily($db, $classId) && !Agreement::isOpen($call->app)) {
                 throw AgreementError::of('home_closed');
             }
+            self::sameSchool($call, $db, $class, $user);
             if (Enrollments::isFull($db, $class, $call->app->config)) {
                 throw ClassError::of('class_full');
             }
@@ -151,7 +152,7 @@ final class RosterCalls
             foreach ($ids as $id) {
                 $class[$id] = Work::lockActive($db, $id);
             }
-            Work::lockUser($db, $userId);
+            $user = Work::lockUser($db, $userId);
             if ((Enrollments::find($db, $fromId, $userId)['status'] ?? '') !== 'active') {
                 throw ClassError::of('not_in_class');
             }
@@ -159,6 +160,7 @@ final class RosterCalls
                 [$toId, $class[$fromId]['owner_user_id']]) === null) {
                 throw ClassError::of('owner_must_move');
             }
+            self::sameSchool($call, $db, $class[$toId], $user);
             if (Enrollments::isFull($db, $class[$toId], $call->app->config)) {
                 throw ClassError::of('class_full');
             }
@@ -167,6 +169,13 @@ final class RosterCalls
             Work::audit($call, 'class.moved_out', $fromId, 'user', $userId);
         });
         return Response::json(['student' => self::row($call->app->db, $toId, $userId)]);
+    }
+
+    /** The pilot fence: a child of one school does not come into a class of another, by whichever way (JoinCalls asks the same). */
+    private static function sameSchool(Call $call, Db $db, array $class, array $child): void
+    {
+        $owner = $db->one('SELECT id, role, approval, status, hd, email_domain FROM users WHERE id = ?', [$class['owner_user_id']]);
+        (new Schools($db))->mayTake($call->app, $owner, $child) || throw ClassError::of('other_school');
     }
 
     /** Locks the class and the child, reads the enrollment as it is now, runs $work and answers with the child's row, or "not in your class" when $work set $notHere. */

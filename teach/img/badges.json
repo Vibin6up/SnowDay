@@ -1,0 +1,97 @@
+{
+ "about": "The badges beside the names (server/src/Auth/Badges.php): number = shape * 6 + colour. The order never changes. None is a login picture.",
+ "shapes": [
+  {
+   "id": "heart",
+   "say": "heart",
+   "path": "M24 42C10 32 5 25 5 17.500A9.500 9.500 0 0 1 24 13a9.500 9.500 0 0 1 19 4.500C43 25 38 32 24 42Z"
+  },
+  {
+   "id": "moon",
+   "say": "moon",
+   "path": "M31 5A20 20 0 1 0 43 34 17 17 0 0 1 31 5Z"
+  },
+  {
+   "id": "sun",
+   "say": "sun",
+   "path": "M24.0 2.0L29.4 11.1L39.6 8.4L36.9 18.6L46.0 24.0L36.9 29.4L39.6 39.6L29.4 36.9L24.0 46.0L18.6 36.9L8.4 39.6L11.1 29.4L2.0 24.0L11.1 18.6L8.4 8.4L18.6 11.1Z"
+  },
+  {
+   "id": "flower",
+   "say": "flower",
+   "path": "M14.5 13.0a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0 -19 0ZM25.0 20.6a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0 -19 0ZM21.0 32.9a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0 -19 0ZM8.0 32.9a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0 -19 0ZM4.0 20.6a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0 -19 0ZM18 24a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z"
+  },
+  {
+   "id": "diamond",
+   "say": "diamond",
+   "path": "M24 3 41 24 24 45 7 24Z"
+  },
+  {
+   "id": "cloud",
+   "say": "cloud",
+   "path": "M13 39a9 9 0 0 1-1-18 12 12 0 0 1 23-3 10.500 10.500 0 0 1 1 21Z"
+  },
+  {
+   "id": "drop",
+   "say": "raindrop",
+   "path": "M24 3C32 15 39 22 39 30.500a15 15 0 0 1-30 0C9 22 16 15 24 3Z"
+  },
+  {
+   "id": "square",
+   "say": "square",
+   "path": "M7 7H41V41H7Z"
+  },
+  {
+   "id": "triangle",
+   "say": "triangle",
+   "path": "M24 5 45 42H3Z"
+  },
+  {
+   "id": "bolt",
+   "say": "lightning",
+   "path": "M28 2 8 27H21L17 46 40 19H26Z"
+  },
+  {
+   "id": "ring",
+   "say": "ring",
+   "path": "M4 24a20 20 0 1 0 40 0a20 20 0 1 0 -40 0ZM14 24a10 10 0 1 1 20 0a10 10 0 1 1 -20 0Z"
+  },
+  {
+   "id": "bell",
+   "say": "bell",
+   "path": "M24 4a4 4 0 0 1 4 4c6 2 9 7 9 14 0 8 2 11 5 14H6c3-3 5-6 5-14 0-7 3-12 9-14a4 4 0 0 1 4-4ZM18 39h12a6 6 0 0 1-12 0Z"
+  }
+ ],
+ "colours": [
+  {
+   "id": "red",
+   "say": "red",
+   "fill": "#D62839"
+  },
+  {
+   "id": "blue",
+   "say": "blue",
+   "fill": "#1F6FD1"
+  },
+  {
+   "id": "green",
+   "say": "green",
+   "fill": "#1F8A4C"
+  },
+  {
+   "id": "yellow",
+   "say": "yellow",
+   "fill": "#F2B705"
+  },
+  {
+   "id": "purple",
+   "say": "purple",
+   "fill": "#7B3FB5"
+  },
+  {
+   "id": "orange",
+   "say": "orange",
+   "fill": "#E8710A"
+  }
+ ]
+}

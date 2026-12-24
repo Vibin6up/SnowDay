@@ -13,18 +13,18 @@ final class RosterWatch
 {
     private const MANY = 10;                 // in the last 7 days: worth a look
 
-    /** @return array<int, array{public_id: string, locked: bool, wrong_tries: int, last_wrong_at: ?string, attention: bool}> by the child's number, sorted by name */
+    /** @return array<int, array{public_id: string, locked: bool, wrong_tries: int, last_wrong_at: ?string, attention: bool, badge: ?int}> by the child's number, sorted by name */
     public static function children(Db $db, int $classId): array
     {
         $out = [];
-        foreach ($db->all("SELECT r.user_id, u.public_id, r.failed_count, COUNT(a.id) AS wrong, COALESCE(SUM(a.created_at > ?), 0) AS lately, MAX(a.created_at) AS last_at
-            FROM enrollments e JOIN roster_credentials r ON r.user_id = e.user_id JOIN users u ON u.id = e.user_id
+        foreach ($db->all("SELECT r.user_id, u.public_id, r.failed_count, b.badge, COUNT(a.id) AS wrong, COALESCE(SUM(a.created_at > ?), 0) AS lately, MAX(a.created_at) AS last_at
+            FROM enrollments e JOIN roster_credentials r ON r.user_id = e.user_id JOIN users u ON u.id = e.user_id LEFT JOIN roster_badges b ON b.user_id = e.user_id
             LEFT JOIN audit_log a ON a.target_type = 'user' AND a.target_id = r.user_id AND a.action = 'roster.wrong_pictures'
                 AND a.id > COALESCE((SELECT MAX(z.id) FROM audit_log z WHERE z.target_type = 'user' AND z.target_id = r.user_id AND z.action = 'roster.reset'), 0)
             WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student'
-            GROUP BY r.user_id, u.public_id, r.failed_count, u.display_name, u.id ORDER BY u.display_name, u.id", [gmdate('Y-m-d H:i:s', time() - 7 * 86400), $classId]) as $r) {
+            GROUP BY r.user_id, u.public_id, r.failed_count, b.badge, u.display_name, u.id ORDER BY u.display_name, u.id", [gmdate('Y-m-d H:i:s', time() - 7 * 86400), $classId]) as $r) {
             $out[(int) $r['user_id']] = ['public_id' => $r['public_id'], 'locked' => (int) $r['failed_count'] >= Roster::TRIES, 'wrong_tries' => (int) $r['wrong'],
-                'last_wrong_at' => $r['last_at'], 'attention' => (int) $r['lately'] >= self::MANY];
+                'last_wrong_at' => $r['last_at'], 'attention' => (int) $r['lately'] >= self::MANY, 'badge' => $r['badge'] === null ? null : (int) $r['badge']];
         }
         return $out;
     }
