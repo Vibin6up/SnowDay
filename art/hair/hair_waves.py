@@ -1,5 +1,6 @@
 """Wavy hair: a chin-length bob with a centre parting. Two curtains fall from the parting past the cheeks in soft
 waves, the back is full, the ends flick out. It covers the ears (headphone cups sit on top of it, pressed)."""
+import numpy as np
 from clay import *
 import _hair as H
 
@@ -19,4 +20,7 @@ def build(lod, variant):
     f = U(0.016, f, wave, flick)
     f = H.part_line(f, z0=0.17, z1=-0.06)
     f = cut(0.015, f, plane((0, 1, 0), -0.092))
-    return H.make(f, variant, lod, seed=23, bumpy=0.004, grain=0.10)
+    p = H.make(f, variant, lod, seed=23, bumpy=0.004, grain=0.10)
+    # the ends of the bob move: the two curtains on the side sway bones, the flick at the back on the tail bone
+    return H.sway(p, side=lambda v: 0.55 * sstep(0.070, -0.075, v[:, 1]) * sstep(0.110, 0.170, np.abs(v[:, 0])),
+                  back=lambda v: 0.55 * sstep(0.050, -0.075, v[:, 1]) * sstep(-0.060, -0.140, v[:, 2]))

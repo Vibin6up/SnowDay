@@ -6,7 +6,7 @@ Game axes: Y up, +Z is the front (toward the camera when a kid faces you), X to 
 """
 import math
 
-CONTRACT_VERSION = "1.1.0"          # major.minor.patch: the game loads any file with the same major number
+CONTRACT_VERSION = "1.2.0"          # major.minor.patch: the game loads any file with the same major number
 GENERATOR = "snowday-art-kit"
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -34,7 +34,7 @@ CLASSES = {
     #  class          near   mid   far   kb   size  base rule   what it is
     "kid_body":   dict(tris=(3000, 1500, 400), kb=150, size=2.4, base="ground", rigged=True, note="body with hands and feet, no head"),
     "head":       dict(tris=(2800, 1300, 320), kb=260, size=0.8, base="frame", rigged=("head", "eyeL", "eyeR"), note="head, neck, ears, eyes, brows, teeth; expression shapes"),
-    "hair":       dict(tris=(1500, 700, 200), kb=60, size=1.3, base="frame", note="one fitted variant of one style"),
+    "hair":       dict(tris=(1500, 700, 200), kb=60, size=1.3, base="frame", rigged_opt=("head", "tail", "hairL", "hairR"), note="one fitted variant of one style; may name the sway bones"),
     "hat":        dict(tris=(900, 450, 150), kb=40, size=1.3, base="frame", note="head_top items"),
     "ear_item":   dict(tris=(700, 350, 120), kb=30, size=0.8, base="frame", note="headphones, earmuffs"),
     "device":     dict(tris=(400, 200, 60), kb=16, size=0.5, base="frame", note="glasses, hearing aids, cochlear implants, face items"),
@@ -72,8 +72,16 @@ KID_BONES = [  # name, parent
     ("shoulderR", "chest"), ("armR", "shoulderR"), ("foreR", "armR"), ("handR", "foreR"),
     ("thighL", "hips"), ("shinL", "thighL"), ("footL", "shinL"),
     ("thighR", "hips"), ("shinR", "thighR"), ("footR", "shinR"),
-    ("tail", "head"), ("scarf", "chest"), ("pack", "chest"),          # spring bones: hair tail, scarf end, pack sway
+    ("tail", "head"), ("scarf", "chest"), ("pack", "chest"),          # sway bones: hair at the back, scarf end, pack
+    ("hairL", "head"), ("hairR", "head"),                             # sway bones: a puff, braid or lock on each side (contract 1.2; added at the end, so older joint numbers stay true)
 ]
+SWAY_BONES = dict(                  # how a sway bone follows its parent when the game runs it as a spring (clips carry the same motion baked in)
+    # dir = the way the thing hangs from the bone at rest (parent frame); hang = how much it follows the pull of gravity
+    # and of the parent's own speeding up and slowing down (0 = stiff, 1 = a free pendulum)
+    tail=dict(stiff=38.0, damp=5.0, max_deg=22.0, dir=(0.0, -0.70, -0.71), hang=0.50), scarf=dict(stiff=30.0, damp=4.0, max_deg=32.0, dir=(0.0, -1.0, 0.0), hang=0.60),
+    pack=dict(stiff=70.0, damp=9.0, max_deg=8.0, dir=(0.0, -1.0, 0.0), hang=0.12),
+    hairL=dict(stiff=34.0, damp=4.5, max_deg=26.0, dir=(0.30, -0.954, 0.0), hang=0.60), hairR=dict(stiff=34.0, damp=4.5, max_deg=26.0, dir=(-0.30, -0.954, 0.0), hang=0.60),
+)
 PET_BONES_FOUR = [("root", None), ("hips", "root"), ("spine", "hips"), ("neck", "spine"), ("head", "neck"), ("earL", "head"), ("earR", "head"),
                   ("legFL", "spine"), ("legFR", "spine"), ("legBL", "hips"), ("legBR", "hips"), ("tail", "hips"), ("tail2", "tail")]
 PET_BONES_TWO = [("root", None), ("hips", "root"), ("spine", "hips"), ("head", "spine"), ("wingL", "spine"), ("wingR", "spine"),
@@ -93,6 +101,7 @@ KID_REST = {
     "thighL": (0.094, 0.81, 0.0), "shinL": (0.094, 0.45, 0.0), "footL": (0.094, 0.09, 0.0),
     "thighR": (-0.094, 0.81, 0.0), "shinR": (-0.094, 0.45, 0.0), "footR": (-0.094, 0.09, 0.0),
     "tail": (0.0, 1.66, -0.18), "scarf": (0.085, 1.30, 0.105), "pack": (0.0, 1.16, -0.15),
+    "hairL": (0.175, 1.565, -0.060), "hairR": (-0.175, 1.565, -0.060),             # head + (0.175, 0.160, -0.085): where a side puff or braid is tied
 }
 # Which bone a body socket rides on (a socket in a rigged file is a rest position in root space).
 KID_SOCKET_BONE = dict(collar="chest", back="chest", seat="hips", lap="hips", handL="handL", handR="handR", footL="footL", footR="footR",
@@ -138,6 +147,11 @@ FIT = dict(
     band_inner=0.034, band_outer=0.085,      # the band sits between these distances from the fit skull
     band_hair_max=0.030,   # inside the slab and inside the ear-cup zones, hair is pressed to at most this (D83: poofs sit BEHIND the band)
     ear_cup_radius=0.105,  # ear cups stay inside a ball of this radius round each ear anchor
+    # A hat and headphones together (contract 1.2): THE BAND GOES UNDER THE HAT, THE CUPS STAY OUTSIDE, BELOW ITS EDGE.
+    # Under a cap the band cannot be seen, so an ear item's `.cap` variant has no band, and its cups sit just under the
+    # hat's edge. Two numbers keep the two apart on every head: no cap hangs lower than cap_ear_drop below the hat line
+    # where the cups are, and no `.cap` ear item comes higher than cup_cap_top below the hat line.
+    cap_ear_drop=0.004, cup_cap_top=0.008,
     device_zone=dict(centre=(0.205, 0.120, -0.060), radius=0.060, max_thick=0.022),   # behind and above the ear (mirrored for R)
     glasses_box=dict(lo=(-0.235, 0.030, 0.020), hi=(0.235, 0.165, 0.275)),            # glasses and their arms stay inside this box
     head_top_max=dict(radius=0.62, top=1.05),       # tallest and widest any head-top item may be, from the head origin
@@ -146,6 +160,8 @@ FIT = dict(
 HAIR_VARIANTS = ("open", "band", "cap", "perch")       # every hair style ships all four
 HAT_FITS = ("cap", "band", "perch", "float")           # every head-top or ear item declares one
 HAT_NEEDS_HAIR = dict(cap="cap", band="band", perch="perch", float="open", none="open")
+EAR_VARIANTS = ("band", "cap")                         # every ear item with a band ships both: <id> (band over the hair) and <id>.cap (worn with a cap hat)
+HAT_NEEDS_EAR = dict(cap="cap", band=None, perch="band", float="band", none="band")   # which ear-item variant goes with a hat fit; None = the two cannot be worn together
 
 # ----------------------------------------------------------------------------------------------------------------
 # Wearable slots: where an item attaches (its origin sits on that frame with no offset), its class and what it blocks.
@@ -208,7 +224,7 @@ EXPRESSION_CHANNELS = ["x_blinkL", "x_blinkR", "x_smile", "x_open", "x_ooh", "x_
                        "x_browSad", "x_cheek"]
 VARIETY_SHAPES = ["v_bandK1", "v_band45", "v_chinRound", "v_chinPoint", "v_chinSquare", "v_cheekFull", "v_noseWide", "v_noseButton",
                   "v_eyeWide", "v_earOut"]
-HAND_SHAPES = ["h_gripL", "h_gripR"]        # on anything that draws a hand (body, mittens): the hand closes round what it holds
+HAND_SHAPES = ["h_gripL", "h_gripR", "h_pointL", "h_pointR"]   # on anything that draws a hand: grip closes round what is held; point curls all but the first finger (bare hands only)
 HEAD_REQUIRED_SHAPES = ["x_blinkL", "x_blinkR", "x_smile", "x_open", "v_bandK1", "v_band45"]
 # The expressions as channel weights: data, so a new head can retune them. At most 6 channels each (+ 2 blinks = 8 live).
 EXPRESSIONS = {
@@ -237,11 +253,14 @@ EXPRESSION_GAZE = {"thinking": (10.0, 8.0), "sad": (0.0, -6.0)}      # eye-bone 
 # ----------------------------------------------------------------------------------------------------------------
 HEAD_HEIGHT = 0.48
 BAND_SCALES = {
-    "k1": dict(hips=(0.96, 0.93, 1.02), spine=(0.97, 0.90, 1.06), chest=(0.93, 0.90, 1.00), neck=(0.95, 0.85, 0.95), shoulder=(0.93, 1.0, 1.0),
-               arm=dict(len=0.84, rad=0.98), fore=dict(len=0.84, rad=0.98), hand=0.93, thigh=dict(len=0.749, rad=0.97), shin=dict(len=0.749, rad=0.97), foot=0.94),
+    # K-1: a little kid. Short legs under a long round tummy, narrow shoulders, short chubby limbs, small hands and feet.
+    "k1": dict(hips=(1.00, 0.93, 1.07), spine=(1.02, 0.90, 1.12), chest=(0.92, 0.90, 1.02), neck=(0.95, 0.80, 0.95), shoulder=(0.89, 1.0, 1.0),
+               arm=dict(len=0.82, rad=1.02), fore=dict(len=0.82, rad=1.03), hand=0.90, thigh=dict(len=0.749, rad=1.04), shin=dict(len=0.749, rad=1.03), foot=0.92),
     "g23": dict(),
-    "g45": dict(hips=(1.04, 1.08, 1.00), spine=(1.01, 1.10, 0.98), chest=(1.11, 1.10, 1.03), neck=(1.05, 1.20, 1.05), shoulder=(1.13, 1.0, 1.0),
-                arm=dict(len=1.20, rad=1.05), fore=dict(len=1.20, rad=1.05), hand=1.08, thigh=dict(len=1.264, rad=1.06), shin=dict(len=1.264, rad=1.06), foot=1.10),
+    # 4-5: a ten-year-old, not a taller 2-3. Legs are over half the body below the neck, shoulders wider than the hips,
+    # a waist, lean lower arms and shins, hands and feet a size ahead of the rest (they grow first).
+    "g45": dict(hips=(0.99, 1.08, 0.95), spine=(0.96, 1.10, 0.92), chest=(1.09, 1.10, 0.97), neck=(1.04, 1.28, 1.04), shoulder=(1.17, 1.0, 1.0),
+                arm=dict(len=1.22, rad=1.00), fore=dict(len=1.22, rad=0.96), hand=1.12, thigh=dict(len=1.264, rad=1.03), shin=dict(len=1.264, rad=0.97), foot=1.14),
 }
 BANDS = {
     "k1":  dict(grades=("K", 1), head_shape="v_bandK1", neck=0.030),
@@ -274,7 +293,7 @@ def band_bones(band):
             m = [s[0], 0, 0, 0, s[1], 0, 0, 0, s[2]]
         else:
             m = [s, 0, 0, 0, s, 0, 0, 0, s]
-        if name in ("head", "eyeL", "eyeR", "tail"):
+        if name in ("head", "eyeL", "eyeR", "tail", "hairL", "hairR"):
             m = [1, 0, 0, 0, 1, 0, 0, 0, 1]                  # one head size
         if parent is None:
             pos = KID_REST[name]
@@ -308,7 +327,14 @@ def band_numbers(band):
 # ----------------------------------------------------------------------------------------------------------------
 CLIPS_CORE = ["idle", "idle2", "walk", "run", "start", "stop", "turn", "jump", "land", "sit", "shiver"]
 CLIPS_EMOTE_PREFIX, CLIPS_CHAIR_PREFIX, CLIPS_RIDE_PREFIX, CLIPS_GAME_PREFIX = "emote_", "chair_", "ride_", "game_"
+CLIPS_FACE_PREFIX = "face_"            # face-only clips: expression channels and eye bones, no body bones; layered over any body clip
 CLIPS_PET = ["idle", "walk", "run", "sit", "ride_sit", "perch", "happy", "fly"]
+CLIP_PACKS = ("clips_core", "clips_emote", "clips_game")      # one file per pack: assets/kit/<pack>.glb (contract 11)
+CLIP_KEY_FPS = (7.5, 15, 30)           # a clip is stored as keys on a fixed grid (slow clips 7.5 a second, most 15, the run 30) and played smoothly between them
+CLIP_HIPS_MOVE = (0.30, 0.75, 0.45)    # the hips may move at most this far from rest in a clip (x, y, z; grade 2-3 units); the root never moves
+CLIP_MAX_BYTES = 12000                 # one clip's share of its pack, with its keys for the other two bands
+CLIP_FOOT_SLIDE_MAX = 0.05             # a planted foot slides at most this share of a step (plan A-27)
+CLIP_INTERSECT_MAX = 0.030             # a mitten may press at most this deep into the default outfit (soft padded cloth gives that much)
 CLIP_FPS = 30
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -348,7 +374,7 @@ def export():
         "head_band_anchors": {k: {b: list(v) for b, v in d.items()} for k, d in HEAD_BAND_ANCHORS.items()},
         "hat_line": [HAT_LINE_Y0, HAT_LINE_SLOPE],
         "fit": {k: v for k, v in FIT.items()},
-        "hat_needs_hair": dict(HAT_NEEDS_HAIR), "kid_dressed_tris": list(KID_DRESSED_TRIS), "kid_draw_calls": KID_DRAW_CALLS, "kid_extra_slots": list(KID_EXTRA_SLOTS),
+        "hat_needs_hair": dict(HAT_NEEDS_HAIR), "hat_needs_ear": dict(HAT_NEEDS_EAR), "ear_variants": list(EAR_VARIANTS), "sway_bones": {k: dict(v) for k, v in SWAY_BONES.items()}, "kid_dressed_tris": list(KID_DRESSED_TRIS), "kid_draw_calls": KID_DRAW_CALLS, "kid_extra_slots": list(KID_EXTRA_SLOTS),
         "wear_slots": {k: dict(frame=v["frame"], cls=v["cls"], fits=list(v.get("fits", ()))) for k, v in WEAR_SLOTS.items()},
         "blocks": [dict(a=a, b=b, say=s, still_allowed=list(x)) for a, b, s, x in BLOCKS],
         "sockets": {k: dict(required=list(v["required"]), allowed=list(v["allowed"])) for k, v in SOCKETS.items()},
@@ -358,5 +384,5 @@ def export():
         "kid_rest": {k: list(v) for k, v in KID_REST.items()}, "kid_socket_bone": dict(KID_SOCKET_BONE), "eye_ball": dict(EYE_BALL),
         "bands": {k: dict({a: (list(b) if isinstance(b, tuple) else b) for a, b in v.items()}, **band_numbers(k),
                           bones={n: {"pos": list(d["pos"]), "m": d["m"]} for n, d in band_bones(k).items()}) for k, v in BANDS.items()},
-        "clips_core": list(CLIPS_CORE), "clips_pet": list(CLIPS_PET), "clip_fps": CLIP_FPS,
+        "clips_core": list(CLIPS_CORE), "clips_pet": list(CLIPS_PET), "clip_fps": CLIP_FPS, "clip_packs": list(CLIP_PACKS), "clip_key_fps": CLIP_KEY_FPS,
     }
