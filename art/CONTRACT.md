@@ -1,4 +1,4 @@
-# The Snow Day model contract (version 1.3.0)
+# The Snow Day model contract (version 1.4.0)
 
 This is the fixed interface between the art and the game. A model that keeps it can be re-made, re-sculpted or
 replaced with a hand-made one, and no game code changes (decision D58). A model that breaks it does not ship:
@@ -11,7 +11,7 @@ Every number below lives in **`art/kitspec.py`**. The build copies that file's d
 Contents: 1 file format · 2 units, axes, origin · 3 names · 4 colour and material · 5 detail levels and budgets ·
 6 skeletons · 7 sockets · 8 the head and the fit skull · 9 what is worn, and the fit rules · 10 expressions, face
 variety and skin · 11 animation clips · 12 the manifest · 13 versions and rollback · 14 what the checker tests ·
-15 assumptions about packages not built yet · 16 homes (1.3.0).
+15 assumptions about packages not built yet · 16 homes (1.3.0, 1.4.0).
 
 ## 1. File format
 
@@ -420,7 +420,7 @@ Exit 0 pass, 1 fail, 2 cannot run.
     loads it yet, and `tools/ci/dist_size.py` stops if any kit file is in the built copy. The package that loads the
     kit (F-23 or A-17) removes both lines.
 
-## 16. Homes (1.3.0)
+## 16. Homes (1.3.0; decorations, lights and smoke as modules, and their budgets: 1.4.0)
 
 A child's home is assembled, not loaded as one file. Everything here is data in `contract.house` of the manifest
 (`kitspec.py`: `HOUSE_*`); the reference reading is `SDKit.house()` in `art/viewer/homes.js`.
@@ -443,8 +443,8 @@ gate gap |x| < 1.8, sides at |x| = 7.4 back to z = 6.1.
 | `yard_2`, `yard_3`, `yard_4` | (-4.6, 0, 8.8), (-2.6, 0, 11.6), (4.6, 0, 9.2) | lawn (today's lawnLeft, lawnCenter, lawnRight) |
 | `yard_5`, `yard_6`, `yard_7` | (2.75, 0, 11.4), (-6.0, 0, 12.2), (6.1, 0, 12.3) | by the walk and the two front corners: open with Big Porch and Yard (`yard_count`: 5, then 8) |
 | `mailbox` | 2.3, 0, 13.8 | mailbox, outside the gate |
-| `landYard` | -5.6, 0, 5.6 | where a pet or a visitor lands in the yard |
-| `fence_0` to `fence_5` | the six corners of the fence line | fence lights and garlands run along them in order |
+| `landYard` | 0, 0, 10.6 | where a pet or a visitor lands: on the walk, which is always clear (1.4.0: it was at -5.6, 0, 5.6, which is now under the wrap-around porch; nothing in the game read it yet) |
+| `fence_0` to `fence_5` | the six corners of the fence line | fence lights and garlands run along them in order. They are the picket fence's and the fort wall's corners; the rail fence of the first two steps closes a smaller garden (|x| 5.9, z 6.6 to 12.7), so fence lights belong to Big Porch and Yard and later |
 
 This is a superset of the spots the game uses today (porchLeft, porchRight, lawnLeft, lawnCenter, lawnRight,
 mailbox and the door anchor); none moved. Each home also gives points of its own, which differ from home to home
@@ -457,16 +457,23 @@ and are read from the sockets, never assumed: `roof` (the highest point, for a r
 | file | variants | what it is |
 |---|---|---|
 | `home_body` | `s1`, `s2` | walls, windows, door: one storey (wall top y = 4.0) or two (7.0): `contract.house.wall_top` |
-| `home_porch` | `stoop`, `lit`, `big` | the deck and ramp; a porch roof with two lamps; the wide porch with rails and four lamps |
+| `home_porch` | `stoop`, `lit`, `big` | the deck and ramp; a gabled porch roof and two tall light masts beside the house; the wrap-around porch 14 wide with lean-to roofs, rails, a swing that sways and a bench, its corner posts the masts |
 | `home_roof` | `plain`, `star`, `candy`, `rainbow`, `toadstool`, `aurora`, `icecrown`, `woolhat` | built at y = 0 = the wall top: the assembler lifts it by `wall_top` of the body |
-| `home_castle` | `s1`, `s2` | Snow Castle Trim: two corner towers with battlements, banners and pennants |
-| `home_fence` | `rail`, `picket`, `fort` | the fence; `fort` is the snow-fort wall that comes with Snow Castle Trim |
+| `home_castle` | `s1`, `s2` | Snow Castle Trim: two corner towers taller than the ridge with pointed caps, banners and pennants, snow battlements along the ridge |
+| `home_fence` | `rail`, `picket`, `fort` | the fence: a rail fence round a small garden; a picket fence round the whole lot with a roofed gate; `fort`, the snow-fort wall that comes with Snow Castle Trim |
+| `home_lights` (decoration) | `eave`, `lit`, `big` | Porch Lights' strings of coloured bulbs: along the eave and up the roof edges (`eave`: built at the wall top and lifted like a roof), and on the porch and out to the masts (`lit` or `big`, to match the porch) |
+| `home_dress` (decoration) | `wreath`, `lantern`, `mat`, `mailbox` | the classic door things every home starts with (today's game gives every home these); the game leaves one out when the child has put another thing at that spot |
+| `home_smoke` (decoration) | | chimney smoke, one moving piece; only with a roof that has the chimney (`chimney_roofs`); M-09 shows it when the child is online |
 | `theme_<name>` (class `building`) | `cat, dog, snowfort, icecastle, workshop, aquarium` | a whole house: replaces body, porch, roof and trim; the fence stays |
 
 **Which modules** (`kitspec.house_parts(steps, roof, theme)`): body `s2` with `two_storey`; porch `big` with
 `big_porch`, else `lit` with `porch_lights`; roof = the chosen special roof if `star_roof` is owned, else `star`
 with `star_roof`, else `plain`; `home_castle.<body>` with `castle_trim`; fence `fort` with `castle_trim`, else
-`picket` with `big_porch`, else `rail`. A theme replaces all but the fence.
+`picket` with `big_porch`, else `rail`. Decorations: the four `home_dress` files (or the ones asked for), `home_lights.eave`
+and `home_lights.lit|big` with `porch_lights`, `home_smoke` where the roof has a chimney. A theme replaces all but the
+decorations and the fence; a themed home has no eave strings of its own (the game hangs lights on its `lights_n`).
+`kitspec.house_split(parts)` gives (building, decorations, fence). Files whose id starts with an entry of
+`contract.house.lifted` are built at the wall top and lifted by `wall_top` of the body.
 
 **Colours.** One material a home. Slots: `main` walls, `trim`, `legs` roof, `accent` door and shutters, `fluff` the
 pale partner the others are mixed with. `contract.house.colours` has six sets. A themed home starts from its own
@@ -477,6 +484,12 @@ pale partner the others are mixed with. `contract.house.colours` has six sets. A
 through `pivot`, one turn a `period`), `sway` (`deg` to each side) and `bob` (`amount` along `axis`). The assembler
 splits each moving bone's triangles into its own small mesh and moves that mesh's matrix: **no skinning shader, no
 bone uniforms**. At the far level, on reduced motion, and wherever the game wants one draw call, the moving pieces
-stay merged at their rest pose. At most 4 moving pieces in a home.
+stay merged at their rest pose. At most 5 moving pieces in a home (`movers_max`; the top step has the star, two
+pennants, the swing and the smoke).
 
-**Cost.** One draw call for everything that stands still, fence included, and one for each moving piece.
+**Cost.** One draw call for everything that stands still, fence and decorations included, and one for each moving
+piece. Triangle budgets, near / mid / far, checked for every home the ladder and the roofs can ask for: the building
+(body, porch, roof, castle trim together) 7,000 / 2,500 / 800 (`home_tris`); a theme 6,000 / 2,500 / 800 (the building
+class); the decorations together 1,500 / 700 / 220 (`dress_tris`); the fence 1,600 / 800 / 250. The near budget of an
+assembled building is 1,000 above the building class because the top step is six purchases in one picture and only
+the one or two homes nearest the camera are ever at the near level (DIRECTION 20 has the measurement).

@@ -21,7 +21,7 @@ RAMP_END, RAMP_HALF = 8.1, 1.15
 G_HALF, G_EAVE, G_PEAK, G_FRONT = 3.45, 3.02, 4.12, 5.95          # the porch gable: half width, eave height, peak height, front edge
 BIG_X = 5.12
 WRAP_X, WRAP_BACK = 7.0, -1.75                                    # Big Porch: the deck and its roof wrap round both sides of the house
-MAST_Z, MAST_H, MAST_LIT = 5.36, 5.35, 6.35                       # the two light masts of Porch Lights (on the big porch they are its corner posts, at WRAP_X - 0.1)
+MAST_Z, MAST_H, MAST_LIT = 5.36, 6.05, 6.55                       # the two light masts of Porch Lights (on the big porch they are its corner posts, at WRAP_X - 0.1)
 SWING = (-5.0, 2.82, 4.05)                                        # where the porch swing hangs (its pivot)
 
 

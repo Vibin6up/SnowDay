@@ -121,7 +121,7 @@
   /* ================================================================================================================
      The viewer's home pages. viewer.js hands over its own helpers (V).
        ?set=house   one home          &steps=cabin,porch_lights,big_porch,star_roof,two_storey,castle_trim  &roof=candy
-                                      &theme=cat  &colours=navy  &view=34|front|street|far|side|back|top  &fence=0
+                                      &theme=cat  &colours=navy  &view=34|front|street|road|far|side|back|top  &fence=0
        ?set=ladder  the six steps of the ladder in a row            ?set=roofs   the eight roofs
        ?set=colours one home in the six free colour sets            ?set=themes  the big themes (&ids=cat,dog)
        ?set=street  ten lots in a row (&cam=town|walk|wide|high &at=3 the lot the camera stands at &mix=0 ladder only)
@@ -222,9 +222,10 @@
         else if (view === "top") cam(0, 60, 22, 0, 0, 5, 22);
         else if (view === "close") cam(+(Q.cx || 4), +(Q.cy || 3.2), +(Q.cz || 15), +(Q.lx || 1), +(Q.ly || 2.4), 3, 24);
         else if (view === "street") cam(4, 5.4, 2.5 + 26, 1.2, 2.3, 6, 42);      // the town's own camera: fov 42, 11.5 behind and 5.4 above a kid on the road
+        else if (view === "road") cam(4, 5.4, 2.5 + 34, 1.2, 4.1, 6, 42);         // from across the road: the same lens a little further back, so that the tallest home is whole
         else if (view === "far") cam(8, 5.4, 2.5 + 62, 2, 2.6, 6, 42);
         world(shadowSpots(o));
-        if (view !== "street" && view !== "far") Kit.shared.fogR.value.set(80, 260);
+        if (view !== "street" && view !== "far" && view !== "road") Kit.shared.fogR.value.set(80, 260);
       });
     };
     sets.ladder = function () {

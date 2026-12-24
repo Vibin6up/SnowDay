@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Pictures of the homes (A-38, A-57), all photographs of the viewer page: the renderer the game uses.
 
-    python3 tools/art_check/house_sheets.py --owner DIR     the ten review pictures (ladder, today's house beside the new
-                                                            ones, themes, colours and roofs, the street in three lights)
+    python3 tools/art_check/house_sheets.py --owner DIR     the ten review pictures (the ladder at town distance and as six
+                                                            black shapes, today's house beside the cabin, every theme with
+                                                            its shape, the neighbourhood from above and from the middle in
+                                                            three lights)
     python3 tools/art_check/house_sheets.py --refs art/refs the three small pictures the direction book shows
-    python3 tools/art_check/house_sheets.py --film OUT.gif  the street at dusk with the idle motions, a film that loops
+    python3 tools/art_check/house_sheets.py --film OUT.gif  the green at dusk with the idle motions and the children, a film that loops
                                                             [--size 800x400] [--secs 6] [--fps 10] [--colours 128]
 
 "Today's house" is a screenshot of the running game (tools/shot.py), at the camera the town uses; the new homes are
@@ -21,7 +23,7 @@ from PIL import Image, ImageDraw, ImageFont
 INK, PAPER = (52, 46, 66), (255, 250, 242)
 STEPS = ["Cozy Cabin", "Porch Lights", "Big Porch and Yard", "Star Roof", "Two-Storey House", "Snow Castle Trim"]
 WALK = "set=street&cam=walk&at=3.6"
-FILM = "set=street&at=5&eye=1,5.4,38,0,5.4,2,42"          # three homes that move, face on: the aquarium, Snow Castle Trim, the toy workshop
+FILM = "set=green&cam=middle&kx=3&kz=19&yaw=-8"            # the green from the town's camera: the far row's idle motions, children who run rings round the snowman
 
 
 def font(size):
@@ -88,28 +90,56 @@ def row_labels(img, names, y=None, size=24, spread=1.04):
     return img
 
 
+LADDER = ["cabin", "porch_lights", "big_porch", "star_roof", "two_storey", "castle_trim"]
+GREEN = "set=green&hud=0"
+MID = GREEN + "&cam=middle"
+THEMES = [("cat", "cat house"), ("dog", "dog house"), ("snowfort", "snow fort"), ("icecastle", "ice castle"), ("workshop", "toy workshop"), ("aquarium", "aquarium house")]
+
+
+def ladder_pages(size=(640, 470), extra=""):
+    """Each step alone from across the road (the town's own 42 degree lens, 34 m off so that the tallest is whole), in colour and as a flat black shape."""
+    out = []
+    for i in range(6):
+        q = "set=house&view=road&hud=0&t=1.2&steps=" + ",".join(LADDER[:i + 1]) + extra
+        out += [(f"L{i}", q, size), (f"S{i}", q + "&sil=1", size)]
+    return out
+
+
+def ladder_sheet(S, title=True):
+    top = beside([label(S[f"L{i}"], f"{i + 1}. {n}", (S[f"L{i}"].width / 2, S[f"L{i}"].height - 44), 22) for i, n in enumerate(STEPS)], 4)
+    return stack([top, beside([S[f"S{i}"] for i in range(6)], 4)], 4)
+
+
+def theme_pages(size=(760, 560)):
+    out = []
+    for t, _n in THEMES:
+        out += [(f"T{t}", f"set=house&theme={t}&view=road&hud=0&t=1.2", size), (f"X{t}", f"set=house&theme={t}&view=road&hud=0&t=1.2&sil=1", size), (f"N{t}", f"set=house&theme={t}&view=road&hud=0&t=1.2&preset=aurora", size)]
+    return out
+
+
+def theme_sheet(S, pair):
+    return stack([beside([label(S["T" + t], n + ": from across the road", (S["T" + t].width / 2, 14), 24), S["X" + t], S["N" + t]], 4) for t, n in pair], 4)
+
+
 def owner(out):
+    """Round two: at most ten pictures. Every one is a photograph of the viewer (or of the running game, for today's house)."""
     os.makedirs(out, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="house-sheets-", dir=os.environ.get("TMPDIR") or "/var/tmp")
+    big = (1600, 900)
     try:
-        S = take(tmp, [("ladder", "set=ladder", (2200, 640)), ("cabin", "set=house&view=street&preset=midday", (1200, 800)), ("top", "set=house&view=street&steps=all&preset=midday", (1200, 800)),
-                       ("t1", "set=themes&ids=cat,dog&dx=17", (1800, 900)), ("t2", "set=themes&ids=snowfort,icecastle&dx=17&steps=all", (1800, 900)), ("t3", "set=themes&ids=workshop,aquarium&dx=17", (1800, 900)),
-                       ("colours", "set=colours", (2200, 600)), ("roofs", "set=roofs&per=8", (2200, 520)),
-                       ("day", WALK, (1800, 900)), ("ten", "set=street&cam=wide", (1800, 430)), ("dusk", WALK + "&preset=twilight", (1800, 900)), ("night", WALK + "&preset=aurora", (1800, 900)),
-                       ("close", "set=house&view=close&theme=workshop&preset=twilight&cx=5.5&cy=5.6&cz=17.5&lx=0.2&ly=3.7", (1600, 1000))])
-        row_labels(S["ladder"], [f"{i + 1}. {n}" for i, n in enumerate(STEPS)]).save(os.path.join(out, "01_ladder_cozy_cabin_to_snow_castle_trim.png"))
+        S = take(tmp, ladder_pages() + theme_pages() + [("cabin", "set=house&view=street&preset=midday&hud=0", (1200, 800)), ("ladder_dusk", "set=ladder&preset=twilight&hud=0&t=1.2", (2200, 600)),
+                       ("above", GREEN + "&cam=above&t=1.2", big), ("mid", MID + "&t=1.2", big), ("above_dusk", GREEN + "&cam=above&t=1.2&preset=twilight", big), ("mid_dusk", MID + "&t=2.2&preset=twilight&yaw=55&kx=3", big),
+                       ("above_night", GREEN + "&cam=above&t=1.2&preset=aurora", big), ("mid_night", MID + "&t=1.2&preset=aurora&yaw=-55&kx=-3", big), ("mid_dusk2", MID + "&t=1.2&preset=twilight", big)])
+        ladder_sheet(S).save(os.path.join(out, "01_ladder_at_town_distance_and_six_silhouettes.png"))
         t = today(tmp)
-        trio = beside([label(t, "today's house, in the game", (t.width / 2, 20)), label(S["cabin"], "new: step 1, Cozy Cabin (viewer)", (600, 20)), label(S["top"], "new: step 6, Snow Castle Trim (viewer)", (600, 20))])
-        trio.save(os.path.join(out, "02_todays_house_beside_the_new_ones.png"))
-        for k, name, names in (("t1", "03_themes_cat_and_dog", ["cat house", "dog house"]), ("t2", "04_themes_snow_fort_and_ice_castle", ["snow fort", "ice castle"]), ("t3", "05_themes_toy_workshop_and_aquarium", ["toy workshop", "aquarium house"])):
-            row_labels(S[k], names, size=30).save(os.path.join(out, name + ".png"))
-        row_labels(S["colours"], ["barn red", "navy", "sage", "mustard", "cream", "slate"], size=22)
-        row_labels(S["roofs"], ["plain", "star", "candy", "rainbow", "toadstool", "aurora", "ice crown", "wool hat"], size=22)
-        stack([S["colours"], S["roofs"]]).save(os.path.join(out, "06_colour_sets_and_roofs.png"))
-        stack([label(S["day"], "the street by day, from the town's camera", (S["day"].width / 2, 18)), label(S["ten"], "all ten lots (far level)", (S["ten"].width / 2, 14), 22)]).save(os.path.join(out, "07_street_day.png"))
-        S["dusk"].save(os.path.join(out, "08_street_evening.png"))
-        S["night"].save(os.path.join(out, "09_street_northern_lights.png"))
-        S["close"].save(os.path.join(out, "10_close_up_toy_workshop.png"))
+        beside([label(t, "today's house, in the game", (t.width / 2, 20)), label(S["cabin"], "new: step 1, Cozy Cabin (viewer, same lens and distance)", (600, 20))]).save(os.path.join(out, "02_todays_house_beside_the_starting_cabin.png"))
+        for k, name in ((0, "03_themes_cat_and_dog"), (2, "04_themes_snow_fort_and_ice_castle"), (4, "05_themes_toy_workshop_and_aquarium")):
+            theme_sheet(S, THEMES[k:k + 2]).save(os.path.join(out, name + ".png"))
+        label(S["above"], "the neighbourhood from above the way in: ten homes, every door faces the green", (800, 16), 26).save(os.path.join(out, "06_neighbourhood_from_above_day.png"))
+        label(S["mid"], "from the middle, the town's own camera", (800, 16), 26).save(os.path.join(out, "07_neighbourhood_from_the_middle_day.png"))
+        stack([S["above_dusk"], S["mid_dusk"]]).save(os.path.join(out, "08_neighbourhood_evening.png"))
+        stack([S["above_night"], S["mid_night"]]).save(os.path.join(out, "09_neighbourhood_northern_lights.png"))
+        stack([S["ladder_dusk"], S["mid_dusk2"].resize((2200, 1238), Image.LANCZOS)]).save(os.path.join(out, "10_evening_windows_and_string_lights.png"))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("house_sheets: 10 pictures in", out)
@@ -119,14 +149,14 @@ def owner(out):
 def refs(out):
     tmp = tempfile.mkdtemp(prefix="house-refs-", dir=os.environ.get("TMPDIR") or "/var/tmp")
     try:
-        S = take(tmp, [("ladder", "set=ladder", (2200, 640)), ("themes", "set=themes&steps=all", (2200, 640)), ("roofs", "set=roofs&per=8", (2200, 520)),
-                       ("day", WALK, (1500, 750)), ("night", WALK + "&preset=aurora", (1500, 750))])
+        S = take(tmp, ladder_pages((560, 410)) + [("themes", "set=themes&steps=cabin&hud=0&t=1.2", (2200, 560)), ("themes_sil", "set=themes&steps=cabin&hud=0&t=1.2&sil=1", (2200, 560)), ("roofs", "set=roofs&per=8&hud=0", (2200, 520)),
+                       ("above", GREEN + "&cam=above&t=1.2", (1500, 844)), ("dusk", MID + "&t=1.2&preset=twilight", (1500, 844))])
         def save(img, name, width, q):
             img = img.resize((width, round(img.height * width / img.width)), Image.LANCZOS)
             img.save(os.path.join(out, name), quality=q, optimize=True, progressive=True)
-        save(stack([row_labels(S["ladder"], [f"{i + 1}. {n}" for i, n in enumerate(STEPS)]), row_labels(S["roofs"], ["plain", "star", "candy", "rainbow", "toadstool", "aurora", "ice crown", "wool hat"], size=22)]), "home_ladder_roofs.jpg", 1200, 60)
-        save(row_labels(S["themes"], ["cat", "dog", "snow fort", "ice castle", "toy workshop", "aquarium"]), "home_themes.jpg", 1200, 62)
-        save(beside([S["day"], S["night"]]), "home_street.jpg", 1300, 60)
+        save(stack([ladder_sheet(S), row_labels(S["roofs"], ["plain", "star", "candy", "rainbow", "toadstool", "aurora", "ice crown", "wool hat"], size=22)]), "home_ladder_roofs.jpg", 1200, 52)
+        save(stack([row_labels(S["themes"], ["cat", "dog", "snow fort", "ice castle", "toy workshop", "aquarium"]), S["themes_sil"]]), "home_themes.jpg", 1200, 56)
+        save(beside([S["above"], S["dusk"]]), "home_street.jpg", 1300, 56)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return 0

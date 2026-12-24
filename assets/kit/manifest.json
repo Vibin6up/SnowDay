@@ -2946,7 +2946,7 @@
    "file": "boots_snow.glb",
    "bytes": 30140,
    "gzip": 11155,
-   "sha256": "b17c1c0457753e3e636c9957289e61e0f381e09c188cceba7bed759e76d614a8",
+   "sha256": "f7fae561fb84118464cba5e8a25ede9403272a9d54e18dd6396b373a691ab5b5",
    "tris": [
     788,
     280,
@@ -2970,7 +2970,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/clothes/boots_snow.py",
-   "source_hash": "390e1a6d5a1d3b15",
+   "source_hash": "bab9f4b17df390d0",
    "slot": "feet",
    "covers": [
     "footL",
@@ -2985,7 +2985,7 @@
    "file": "coat_puffer.glb",
    "bytes": 61336,
    "gzip": 23852,
-   "sha256": "10277ea57c864620c6e378f7245ca79f8a1ce2ccc7c53973f6830cd5023b0a03",
+   "sha256": "bc28bcd3fe95ac290d82f9249e5f8416b4a8224929635c81fe979a86ac5b24d3",
    "tris": [
     1668,
     866,
@@ -3011,7 +3011,7 @@
    ],
    "shapes": [],
    "source": "art/clothes/coat_puffer.py",
-   "source_hash": "29ec192933a20617",
+   "source_hash": "689f1a2b91f94c05",
    "slot": "torso",
    "covers": [
     "spine",
@@ -3033,7 +3033,7 @@
    "file": "ear_phones.cap.glb",
    "bytes": 15672,
    "gzip": 6562,
-   "sha256": "d0a2e6c285886870f8a7b8dbca0cd7538f17c023fdd010fbcfea826d6fbba07d",
+   "sha256": "4ac8551654c88d485271e829ff87100d28c1e5acb9ae1761d20fcecb27cfc83c",
    "tris": [
     408,
     208,
@@ -3057,7 +3057,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hats/ear_phones.py",
-   "source_hash": "d1649ff7c55b3e6d",
+   "source_hash": "81881f0d36ecf440",
    "slot": "ears",
    "fit": "band",
    "variant": "cap"
@@ -3070,7 +3070,7 @@
    "file": "ear_phones.glb",
    "bytes": 20740,
    "gzip": 8875,
-   "sha256": "6daae9a1d0af80b663074de78fc1e83e96f7dc4e446fd09cb87f9bb6303826e4",
+   "sha256": "f2f37fa57a024098e1f1824941ece641361d23d74d985a4d9fdf80bbf8c6ec39",
    "tris": [
     564,
     272,
@@ -3094,7 +3094,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hats/ear_phones.py",
-   "source_hash": "d1649ff7c55b3e6d",
+   "source_hash": "81881f0d36ecf440",
    "slot": "ears",
    "fit": "band"
   },
@@ -3106,7 +3106,7 @@
    "file": "hair_braids.band.glb",
    "bytes": 46812,
    "gzip": 23240,
-   "sha256": "8ea041067f4a2fbacf25e4bae941a071e169f866ac19a8b1e32e01b07d73658f",
+   "sha256": "72b36bfccf5c25a16ee49540ec4b66bb5e2e41fc55761fd105d1a22d845f40c5",
    "tris": [
     1288,
     562,
@@ -3130,7 +3130,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "62b1699fd57c2ab7",
+   "source_hash": "acf34c0604da69e0",
    "slot": "hair",
    "variant": "band",
    "family": "braids"
@@ -3143,7 +3143,7 @@
    "file": "hair_braids.cap.glb",
    "bytes": 46880,
    "gzip": 23246,
-   "sha256": "850b268ce4bd42286d168ad11d43888e06e000da17b0e7625713abc221555227",
+   "sha256": "6d60405384c59912dca7dd19da0b8eaf033bf4eda77cef7a7573d76f6a340980",
    "tris": [
     1290,
     563,
@@ -3167,7 +3167,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "62b1699fd57c2ab7",
+   "source_hash": "acf34c0604da69e0",
    "slot": "hair",
    "variant": "cap",
    "family": "braids"
@@ -3180,7 +3180,7 @@
    "file": "hair_braids.open.glb",
    "bytes": 46616,
    "gzip": 23396,
-   "sha256": "e2a57e9e10b53ff64f7e75ae8bffe50597d964aeee25e129e823b969904a21ac",
+   "sha256": "898e009d00733e91ec7ea0c55509dfc2ca5cfdc2c19f5ef2d08920856ed96fe2",
    "tris": [
     1299,
     566,
@@ -3204,7 +3204,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "62b1699fd57c2ab7",
+   "source_hash": "acf34c0604da69e0",
    "slot": "hair",
    "variant": "open",
    "family": "braids"
@@ -3217,7 +3217,7 @@
    "file": "hair_braids.perch.glb",
    "bytes": 46624,
    "gzip": 23397,
-   "sha256": "270de63ebe0c49e20d6e93cbc28803503d4d0c9911250a167d1a10243a3ae529",
+   "sha256": "49dfc4dc2bf09d9b6d01cb7e9edae9c5e4e7a315f651822a5b158b12e5c92358",
    "tris": [
     1299,
     566,
@@ -3241,7 +3241,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "62b1699fd57c2ab7",
+   "source_hash": "acf34c0604da69e0",
    "slot": "hair",
    "variant": "perch",
    "family": "braids"
@@ -3254,7 +3254,7 @@
    "file": "hair_crop.band.glb",
    "bytes": 25492,
    "gzip": 15173,
-   "sha256": "aad2f76594117d6fcb92aa4e69cc5472e58c2181417bceb278bdb5ae3f03dc1f",
+   "sha256": "d66dccf72866cdbf75e4b64b164efd839b48f84019a07bebe3fe3055ff029da1",
    "tris": [
     813,
     403,
@@ -3278,7 +3278,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_crop.py",
-   "source_hash": "dc969c04808b61e6",
+   "source_hash": "e621b5345997c8df",
    "slot": "hair",
    "variant": "band",
    "family": "short"
@@ -3291,7 +3291,7 @@
    "file": "hair_crop.cap.glb",
    "bytes": 25192,
    "gzip": 14862,
-   "sha256": "9c775c3bbbcd944d43b0c59372c6e76a466a30a7dc6370d2e62f7d99d7f46bbd",
+   "sha256": "8a5ed8c7fcc1b12653f98556e2f872fbbf10aa1c1d2a0c1286ee08fd6ba7b526",
    "tris": [
     802,
     397,
@@ -3315,7 +3315,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_crop.py",
-   "source_hash": "dc969c04808b61e6",
+   "source_hash": "e621b5345997c8df",
    "slot": "hair",
    "variant": "cap",
    "family": "short"
@@ -3328,7 +3328,7 @@
    "file": "hair_crop.open.glb",
    "bytes": 25252,
    "gzip": 14878,
-   "sha256": "38a8fe4c533d3df20ab891b20e15732ed800dd56fd0daafcb66d571c922ede39",
+   "sha256": "9865b11a308d59b4f41f8f6afd39f03c725d90e4e0efa07c105cee28c6da8a26",
    "tris": [
     804,
     399,
@@ -3352,7 +3352,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_crop.py",
-   "source_hash": "dc969c04808b61e6",
+   "source_hash": "e621b5345997c8df",
    "slot": "hair",
    "variant": "open",
    "family": "short"
@@ -3365,7 +3365,7 @@
    "file": "hair_crop.perch.glb",
    "bytes": 25460,
    "gzip": 15057,
-   "sha256": "3a91ac5106b2faa5afb771604a0757dc7b9068e72fb2b5f3dcec04228afe4a01",
+   "sha256": "4cf7b17782367d7f90a569b06cb5e18430a1595f642969fb5de2b55e276ff19a",
    "tris": [
     811,
     403,
@@ -3389,7 +3389,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_crop.py",
-   "source_hash": "dc969c04808b61e6",
+   "source_hash": "e621b5345997c8df",
    "slot": "hair",
    "variant": "perch",
    "family": "short"
@@ -3401,8 +3401,8 @@
    "title": "Curly top",
    "file": "hair_curls.band.glb",
    "bytes": 36308,
-   "gzip": 23313,
-   "sha256": "b129c9b8c6fa7efdcf72c0d97ef429816f1f424a51b8d18c78e4030437babedb",
+   "gzip": 23314,
+   "sha256": "2e5cf4500db404f0d780d70a5d6bdf11ddb9a3dfaa846bd54166c8bf546d70a8",
    "tris": [
     1303,
     581,
@@ -3426,7 +3426,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "78c3b328fe21219f",
+   "source_hash": "04e507b94b8acdf9",
    "slot": "hair",
    "variant": "band",
    "family": "curly"
@@ -3439,7 +3439,7 @@
    "file": "hair_curls.cap.glb",
    "bytes": 35004,
    "gzip": 21595,
-   "sha256": "1deac130b79636dd6ae99ec5182e9029024f8a17977188798a4366c641a27fa6",
+   "sha256": "144534b15791b7a59414f7f75e3d10cc715fd228182807cab7bd6be3fe645505",
    "tris": [
     1247,
     550,
@@ -3463,7 +3463,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "78c3b328fe21219f",
+   "source_hash": "04e507b94b8acdf9",
    "slot": "hair",
    "variant": "cap",
    "family": "curly"
@@ -3476,7 +3476,7 @@
    "file": "hair_curls.open.glb",
    "bytes": 36312,
    "gzip": 23320,
-   "sha256": "5a97bbbb0150c9448c848603bbaa10ae5a40de73ef61e9cc17936a41d328275b",
+   "sha256": "cbea8e103b37e390c72cfe5658e54bcafca83ce188609fc20ecdeb75796caf94",
    "tris": [
     1304,
     581,
@@ -3500,7 +3500,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "78c3b328fe21219f",
+   "source_hash": "04e507b94b8acdf9",
    "slot": "hair",
    "variant": "open",
    "family": "curly"
@@ -3512,8 +3512,8 @@
    "title": "Curly top",
    "file": "hair_curls.perch.glb",
    "bytes": 36320,
-   "gzip": 23346,
-   "sha256": "1161077169d75a8be47e396e88fbe031ade2aa3eb86ee959967cb1fbb625b8c0",
+   "gzip": 23345,
+   "sha256": "c13a7e69826be328740e9594ab6a3588fc8b35d1fed6707e8016fc0c632dac74",
    "tris": [
     1304,
     581,
@@ -3537,7 +3537,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "78c3b328fe21219f",
+   "source_hash": "04e507b94b8acdf9",
    "slot": "hair",
    "variant": "perch",
    "family": "curly"
@@ -3550,7 +3550,7 @@
    "file": "hair_puffs.band.glb",
    "bytes": 48288,
    "gzip": 23950,
-   "sha256": "deec1e86d61ef0b044ea6077024060167a7a49c8e088cecf1b334aef7e823a0c",
+   "sha256": "645b46ca83ad81da790dc3d7e4d6a8bb146b177161cf2d888f1191daf5314e17",
    "tris": [
     1356,
     648,
@@ -3574,7 +3574,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "0f2c347a36da1fea",
+   "source_hash": "77bfac18fb17e336",
    "slot": "hair",
    "variant": "band",
    "family": "coily"
@@ -3587,7 +3587,7 @@
    "file": "hair_puffs.cap.glb",
    "bytes": 48536,
    "gzip": 23924,
-   "sha256": "49477d9952ca5ffe7fc6fb05ee2a6f9b7cbd791fecaea5c15e5c94f223f8c7c6",
+   "sha256": "9e80da47d43e87af547f71795932c1504fe2face85d5e1f9129cc0a8521356e3",
    "tris": [
     1374,
     658,
@@ -3611,7 +3611,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "0f2c347a36da1fea",
+   "source_hash": "77bfac18fb17e336",
    "slot": "hair",
    "variant": "cap",
    "family": "coily"
@@ -3624,7 +3624,7 @@
    "file": "hair_puffs.open.glb",
    "bytes": 47660,
    "gzip": 23630,
-   "sha256": "47ce206ded9172eb24df159eb00d3b371fa393b66230630dfe080dd6edc9b615",
+   "sha256": "c3a7ba5592664e12ff90724260246258f5159396191eed26a0814509e12c8162",
    "tris": [
     1326,
     639,
@@ -3648,7 +3648,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "0f2c347a36da1fea",
+   "source_hash": "77bfac18fb17e336",
    "slot": "hair",
    "variant": "open",
    "family": "coily"
@@ -3661,7 +3661,7 @@
    "file": "hair_puffs.perch.glb",
    "bytes": 47668,
    "gzip": 23631,
-   "sha256": "34a3833a308c257bc3997b8b12c8749021af0d4d2429eb0f8be4ed5cb8e273ec",
+   "sha256": "87c27997e7f8f97d960f78d55da872c6b4cb640ea9448bf70e1ae042e8981755",
    "tris": [
     1326,
     639,
@@ -3685,7 +3685,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "0f2c347a36da1fea",
+   "source_hash": "77bfac18fb17e336",
    "slot": "hair",
    "variant": "perch",
    "family": "coily"
@@ -3698,7 +3698,7 @@
    "file": "hair_sweep.band.glb",
    "bytes": 35136,
    "gzip": 21906,
-   "sha256": "97ccb451b3f88816a886c3e989002018491af1bf7681951ca5b527a7abc771aa",
+   "sha256": "633457b89fb7a153170798841f48238ef7f5741d20b71ce7e469993ed5d5df3f",
    "tris": [
     1257,
     552,
@@ -3722,7 +3722,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_sweep.py",
-   "source_hash": "0dc7b07907056f3d",
+   "source_hash": "0b38c1772f036b1d",
    "slot": "hair",
    "variant": "band",
    "family": "straight"
@@ -3735,7 +3735,7 @@
    "file": "hair_sweep.cap.glb",
    "bytes": 34660,
    "gzip": 21226,
-   "sha256": "010c5d4a7558944c2e3e386470806fec14b94d031c9c42959211a8dba3899248",
+   "sha256": "6e29d3f9f04fad6be35c8824e36330f20f9096a30abfc2ae705bc6d0fa4838ce",
    "tris": [
     1236,
     543,
@@ -3759,7 +3759,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_sweep.py",
-   "source_hash": "0dc7b07907056f3d",
+   "source_hash": "0b38c1772f036b1d",
    "slot": "hair",
    "variant": "cap",
    "family": "straight"
@@ -3772,7 +3772,7 @@
    "file": "hair_sweep.open.glb",
    "bytes": 34980,
    "gzip": 21555,
-   "sha256": "c17ea76bfdde4c0a9fd66201857d36efd8cd768e4640acccb9b68fdf144a72c5",
+   "sha256": "459e58702bf78c470ecdc23c708d5d8d62c42a557a9a544c2886b0eb0b50bb7d",
    "tris": [
     1248,
     550,
@@ -3796,7 +3796,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_sweep.py",
-   "source_hash": "0dc7b07907056f3d",
+   "source_hash": "0b38c1772f036b1d",
    "slot": "hair",
    "variant": "open",
    "family": "straight"
@@ -3809,7 +3809,7 @@
    "file": "hair_sweep.perch.glb",
    "bytes": 35160,
    "gzip": 21779,
-   "sha256": "6fb69b8f98172881410262a6e808a56731ba713c38cf52f3b0fc75274c7ef045",
+   "sha256": "80c56adb4fb85883a27b144ed6822e3b0f211d543608788f8b5b10806e3c0462",
    "tris": [
     1256,
     553,
@@ -3833,7 +3833,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_sweep.py",
-   "source_hash": "0dc7b07907056f3d",
+   "source_hash": "0b38c1772f036b1d",
    "slot": "hair",
    "variant": "perch",
    "family": "straight"
@@ -3846,7 +3846,7 @@
    "file": "hair_waves.band.glb",
    "bytes": 45828,
    "gzip": 24474,
-   "sha256": "4b7b9931e6fe7d5af86ed1862b65b72a26ba1c6d7fc037befb0960ff9f168cd7",
+   "sha256": "c14047e6a75d8a733f31bbc132e406c59d8034151b7691f0caf01567ca32935e",
    "tris": [
     1323,
     583,
@@ -3870,7 +3870,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "74c56387a183536e",
+   "source_hash": "552f37b09776eaf4",
    "slot": "hair",
    "variant": "band",
    "family": "wavy"
@@ -3883,7 +3883,7 @@
    "file": "hair_waves.cap.glb",
    "bytes": 45480,
    "gzip": 23948,
-   "sha256": "eecf985bb55fc1eb3171e3fb3de18d39c25284f9877ce1df06d366b9bc2adc6a",
+   "sha256": "feb8bf7de081c29a8399343959e722bc8203803201d395991493fdb7f3ef084c",
    "tris": [
     1311,
     577,
@@ -3907,7 +3907,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "74c56387a183536e",
+   "source_hash": "552f37b09776eaf4",
    "slot": "hair",
    "variant": "cap",
    "family": "wavy"
@@ -3920,7 +3920,7 @@
    "file": "hair_waves.open.glb",
    "bytes": 45772,
    "gzip": 24332,
-   "sha256": "6cd3f63df89934624182d7643514802a45fecd57eec5e94d9060029a3971f6ef",
+   "sha256": "71b752fbfee093cafc5a8ed8d260be4bb53c5c7947fa4b91d796fa500b773704",
    "tris": [
     1323,
     583,
@@ -3944,7 +3944,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "74c56387a183536e",
+   "source_hash": "552f37b09776eaf4",
    "slot": "hair",
    "variant": "open",
    "family": "wavy"
@@ -3957,7 +3957,7 @@
    "file": "hair_waves.perch.glb",
    "bytes": 45820,
    "gzip": 24388,
-   "sha256": "d924b407411cea22357b5bfcd3fa27478f35a26a642b91a157ddabeea52d34cd",
+   "sha256": "bac4a8e9ec0842b22156f4e44f6058b0ddc9b606a0e279fd5cdc6618c8272ace",
    "tris": [
     1325,
     583,
@@ -3981,7 +3981,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "74c56387a183536e",
+   "source_hash": "552f37b09776eaf4",
    "slot": "hair",
    "variant": "perch",
    "family": "wavy"
@@ -3994,7 +3994,7 @@
    "file": "hat_wool.glb",
    "bytes": 19744,
    "gzip": 8175,
-   "sha256": "97a6497636389cad7d386304178d35c252b9d2f4a264f14c40af5494cd6ee7ec",
+   "sha256": "880b6bd1be273383ede23c5fd94817102937bb1f928756d7419a6ccfc88da2b8",
    "tris": [
     576,
     282,
@@ -4020,7 +4020,7 @@
    ],
    "shapes": [],
    "source": "art/hats/hat_wool.py",
-   "source_hash": "c6d76a32e051c158",
+   "source_hash": "3847ffc80ce4257a",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -4457,7 +4457,7 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_fence.py",
-   "source_hash": "1c46c0c2f5933ffa",
+   "source_hash": "1443f5ba8a59a219",
    "variant": "fort"
   },
   "home_fence.picket": {
@@ -4508,7 +4508,7 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_fence.py",
-   "source_hash": "1c46c0c2f5933ffa",
+   "source_hash": "1443f5ba8a59a219",
    "variant": "picket"
   },
   "home_fence.rail": {
@@ -4558,7 +4558,7 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_fence.py",
-   "source_hash": "1c46c0c2f5933ffa",
+   "source_hash": "1443f5ba8a59a219",
    "variant": "rail"
   },
   "home_lights.big": {
@@ -4568,8 +4568,8 @@
    "title": "Porch Lights: the strings",
    "file": "home_lights.big.glb",
    "bytes": 23496,
-   "gzip": 6788,
-   "sha256": "546c171ddcbab12fa5b552baef0d6719f510541d7f270331640fe622cf17c015",
+   "gzip": 6781,
+   "sha256": "adea5168a0da005fc25be7574e77b522baa94d4ccf45679f43e6939cb54bd0f1",
    "tris": [
     544,
     165,
@@ -4587,7 +4587,7 @@
    ],
    "hi": [
     7.6059,
-    5.02,
+    5.72,
     6.23
    ],
    "sockets": [],
@@ -4638,8 +4638,8 @@
    "title": "Porch Lights: the strings",
    "file": "home_lights.lit.glb",
    "bytes": 11264,
-   "gzip": 3360,
-   "sha256": "49579e1cac1d6047f60f3dc0214bd49201da3df7ba96859770b795bf2202de3d",
+   "gzip": 3354,
+   "sha256": "226c819fdca4a67c9bcb7e8f2e13306908f8d4866cba1415ff61eb3f1e8e9e94",
    "tris": [
     212,
     63,
@@ -4651,13 +4651,13 @@
     24
    ],
    "lo": [
-    -6.35,
+    -6.55,
     2.485,
     5.3283
    ],
    "hi": [
-    6.35,
-    5.02,
+    6.55,
+    5.72,
     6.23
    ],
    "sockets": [],
@@ -4672,9 +4672,9 @@
    "contract": "1.4.0",
    "title": "Home porch",
    "file": "home_porch.big.glb",
-   "bytes": 95004,
-   "gzip": 31105,
-   "sha256": "22957cf59538fb7b637f7ff8e0534602b7bc58cfba8b4c916b6cf7c976bbfe42",
+   "bytes": 94988,
+   "gzip": 31162,
+   "sha256": "7b5e135539654091c7dd73cf91865a3d46d3e45bf1221b9d620123fdad586240",
    "tris": [
     2063,
     706,
@@ -4686,13 +4686,13 @@
     265
    ],
    "lo": [
-    -7.5606,
+    -7.5604,
     0.0,
     -1.7575
    ],
    "hi": [
-    7.5485,
-    6.3035,
+    7.5483,
+    7.0032,
     8.1138
    ],
    "sockets": [
@@ -4707,7 +4707,7 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_porch.py",
-   "source_hash": "580c0690f5913aad",
+   "source_hash": "08573bb34aac3a13",
    "variant": "big",
    "motion": {
     "move1": {
@@ -4735,8 +4735,8 @@
    "title": "Home porch",
    "file": "home_porch.lit.glb",
    "bytes": 41160,
-   "gzip": 15997,
-   "sha256": "6d14a69157e7112ed7b8d90779ea9710df8f56dbe00ff710365a2e2e447d2e73",
+   "gzip": 16013,
+   "sha256": "dc76d3f518ba9a313a265c211ac7d2a8d43e3665de3dcb0af604d4a7b05b968f",
    "tris": [
     1119,
     374,
@@ -4748,13 +4748,13 @@
     177
    ],
    "lo": [
-    -7.0083,
+    -7.2084,
     0.0,
     2.5019
    ],
    "hi": [
-    6.9997,
-    6.3034,
+    7.1992,
+    7.0031,
     8.1138
    ],
    "sockets": [
@@ -4769,7 +4769,7 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_porch.py",
-   "source_hash": "580c0690f5913aad",
+   "source_hash": "08573bb34aac3a13",
    "variant": "lit"
   },
   "home_porch.stoop": {
@@ -4808,7 +4808,7 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_porch.py",
-   "source_hash": "580c0690f5913aad",
+   "source_hash": "08573bb34aac3a13",
    "variant": "stoop"
   },
   "home_roof.aurora": {
@@ -5289,7 +5289,7 @@
    "file": "kid_body.glb",
    "bytes": 84584,
    "gzip": 31302,
-   "sha256": "0422658f61a2a72c090a92f171086ff91a4fab0f1bc3994e852aeb189ee3df18",
+   "sha256": "f45e5f338a661a9e959f73a68a88efee77a2994998cb44c7451f16e3562e75da",
    "tris": [
     2060,
     1080,
@@ -5330,7 +5330,7 @@
     "h_pointR"
    ],
    "source": "art/kid/kid_body.py",
-   "source_hash": "ac6602d1af752438",
+   "source_hash": "3f5af11963fd6642",
    "skeleton": "kid"
   },
   "kid_head": {
@@ -5341,7 +5341,7 @@
    "file": "kid_head.glb",
    "bytes": 201356,
    "gzip": 80966,
-   "sha256": "079d52022df27283a842518582d1e974c718b1306681d6c5d6796a6e72f02b94",
+   "sha256": "49617237e7ecf418a0ba4768e7de6c15d7b37fdd620327276955bc68d889f27f",
    "tris": [
     2632,
     1194,
@@ -5393,7 +5393,7 @@
     "x_wide"
    ],
    "source": "art/kid/kid_head.py",
-   "source_hash": "61b97eb05636ee80",
+   "source_hash": "cc0c3736c07d09ce",
    "anchors": {
     "chin": {
      "k1": [
@@ -5423,7 +5423,7 @@
    "file": "legs_snowpants.glb",
    "bytes": 32652,
    "gzip": 11559,
-   "sha256": "9112b8985d747614c841db63d0b06e6a3c1189d5f20ab62ecf7a2ce064c492c3",
+   "sha256": "46445321564b3574120b442fa13bd899adbf66a325fe48205449e8fac395a8e7",
    "tris": [
     836,
     414,
@@ -5447,7 +5447,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/clothes/legs_snowpants.py",
-   "source_hash": "e6a37314a3653ed0",
+   "source_hash": "b841b15ce99a00a3",
    "slot": "legs",
    "covers": [
     "hips",
@@ -5465,7 +5465,7 @@
    "file": "mitts_wool.glb",
    "bytes": 22704,
    "gzip": 7988,
-   "sha256": "7da10117cc5d7c746bd3f5d75dfb6780887a7f8fe55aa2ecedafa1d6dd79cfd6",
+   "sha256": "1a5df7fc9f01eec97a556d057d920002fbd805ac8a6682508e907e98dd0bfd3b",
    "tris": [
     440,
     212,
@@ -5492,7 +5492,7 @@
     "h_gripR"
    ],
    "source": "art/clothes/mitts_wool.py",
-   "source_hash": "f0e5189585730ed1",
+   "source_hash": "d3b66439811e5605",
    "slot": "hands",
    "covers": [
     "handL",
@@ -5507,7 +5507,7 @@
    "file": "prop_lantern.glb",
    "bytes": 26216,
    "gzip": 11231,
-   "sha256": "c5f72e2810be0985c437c33603bb2b60941219f38c38f49b7b22e93a4b8e2dc0",
+   "sha256": "c4a9cebcb16f62ee0d6c5bdf8d88a46affe3544e83abd0692d9ba52580b06f1d",
    "tris": [
     742,
     400,
@@ -5535,7 +5535,7 @@
    ],
    "shapes": [],
    "source": "art/props/prop_lantern.py",
-   "source_hash": "85bc7f6e7f9326f3"
+   "source_hash": "638b375f0cce01b2"
   },
   "prop_snowman": {
    "class": "prop_small",
@@ -5545,7 +5545,7 @@
    "file": "prop_snowman.glb",
    "bytes": 27344,
    "gzip": 14914,
-   "sha256": "9c55afa3331c936c67e6418bb02d23b712599992279185c9ce49961cf73ba27e",
+   "sha256": "301a458f855a2c57b651d5e16d3567bf44a3f2d0cbf5317bebdea6a390757b27",
    "tris": [
     786,
     392,
@@ -5571,7 +5571,7 @@
    ],
    "shapes": [],
    "source": "art/props/prop_snowman.py",
-   "source_hash": "64d6f585f0b7456f"
+   "source_hash": "a9f07fc0660c4809"
   },
   "scarf_knit": {
    "class": "legwear",
@@ -5581,7 +5581,7 @@
    "file": "scarf_knit.glb",
    "bytes": 16872,
    "gzip": 6441,
-   "sha256": "91ad3027a2fd32f5d3f3e394ee28fdf8440071d8fdf43e5a84cbe5f1bd322e85",
+   "sha256": "d3f2fe21e91faab42f7e0770d5f2816e2e1aea84d29c106e71bac37e9991e259",
    "tris": [
     352,
     172,
@@ -5605,7 +5605,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/clothes/scarf_knit.py",
-   "source_hash": "725491834eb61acd",
+   "source_hash": "e4e03fcf7d3cfa87",
    "slot": "neck"
   },
   "theme_aquarium": {
@@ -6345,8 +6345,8 @@
    "title": "Snowy pine",
    "file": "tree_pine.glb",
    "bytes": 27152,
-   "gzip": 12644,
-   "sha256": "b3159b92ba7c1da7a0500ef0c7905b679c76237d18a20d6f514377c8b955f2f6",
+   "gzip": 12643,
+   "sha256": "c5ace225bcbe7047c847ed4825893060cac51c9b37b88bfdb2a9d8dfb08c9c77",
    "tris": [
     732,
     449,
@@ -6372,17 +6372,17 @@
    ],
    "shapes": [],
    "source": "art/trees/tree_pine.py",
-   "source_hash": "68bc32dd81e7069c"
+   "source_hash": "8aa1306d052354f0"
   }
  },
  "totals": {
   "files": 69,
-  "bytes": 3399048,
-  "gzip": 1443050,
+  "bytes": 3399032,
+  "gzip": 1443109,
   "tris_lod0": 83868,
   "clips": 36,
   "clip_bytes": 175228,
-  "clip_gzip": 101759
+  "clip_gzip": 101758
  },
  "clips": {
   "clips_core": {
@@ -6390,7 +6390,7 @@
    "contract": "1.4.0",
    "bytes": 59100,
    "gzip": 32682,
-   "sha256": "bf156e3357bf48d3d4a426bdab9db27632e902955a51a9ad5e8df10cc77220d4",
+   "sha256": "6dc14942a0d36d34137fc9444732b07ddc64cbe119d11186eb7784f0932995c5",
    "clips": {
     "walk": {
      "dur": 1.0,
@@ -6560,8 +6560,8 @@
    "file": "clips_emote.glb",
    "contract": "1.4.0",
    "bytes": 35692,
-   "gzip": 16839,
-   "sha256": "7f8dff42c2f9bfacb1d0cceb2e5f5db7708055399590c5fde249e6a6b8ebc0a6",
+   "gzip": 16838,
+   "sha256": "7507db87c57a715120c417b6c4ba70988c164ce750e4230e858983fceaf91ab4",
    "clips": {
     "wave": {
      "dur": 1.4,
@@ -6706,7 +6706,7 @@
    "contract": "1.4.0",
    "bytes": 80436,
    "gzip": 52238,
-   "sha256": "a9525e5e661c8e74c1f61b0e89c03c1f209dafcba88af661a6e9b0cebe7abad7",
+   "sha256": "a47b7024639f7a509e3806ab9402d3eb69443ca628be34920dfce2127866dffa",
    "clips": {
     "throw": {
      "dur": 0.9333,
