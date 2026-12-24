@@ -19,9 +19,10 @@ final class Rules
     public const SANTA_CATCH = 5;           // D51, D70: a present
     public const SANTA_BONUS = 20;          // its bonus question
     public const SANTA_PAID_A_DAY = 4;      // D78: Santa pays on four visits a day; after that an ornament only
-    // Fly-bys are ten minutes apart (D51). A present may lie a while before it is picked up and the next be caught at
-    // once, so two paid catches under eight minutes apart is what is called too soon.
-    public const SANTA_GAP_MS = 8 * 60 * 1000;
+    // Fly-bys are ten minutes apart (D51), but one present may wait at the child's door (never two, D100) and be opened beside the
+    // next one on the ground. So this many paid presents may come within the time below; one more is called too soon.
+    public const SANTA_GAP_MS = 6 * 60 * 1000;
+    public const SANTA_TOGETHER = 2;
     public const SANTA_CLAIMS_A_DAY = 12;   // fly-bys one account can take in a day at all, paid or not: beyond it they are refused in every mode
     public const MINUTE_BASE = 200;         // two sessions' worth in one minute
     public const DAY_BASE = 1000;           // ten sessions' worth in one school day

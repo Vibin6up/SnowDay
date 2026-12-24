@@ -21,7 +21,7 @@ In this order. Addresses, names and passwords go into `config.php` on the host a
 for k in email_pepper ip_pepper csrf_key; do echo "$k  $(openssl rand -hex 32)"; done
 ```
    Each site gets its own database and its own keys. `env` is `production` on the real site and `staging` on the practice site; `owner_email` is your own address. Keep the keys in your password manager: a new `email_pepper` loses
-   the stored fingerprints, a new `csrf_key` makes every picture card useless.
+   the stored fingerprints, a new `csrf_key` makes every picture card useless, and what children earned without a network and could not send yet is thrown away on their computers.
 3. **The first release**, on the practice site and then on the real one: parts 2 and 3 of `docs/RELEASE.md`, and then "Putting a new version online" below.
 4. **The backup key**, then **the first backup and the first nightly run**, by hand:
 ```

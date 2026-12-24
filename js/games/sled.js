@@ -1247,6 +1247,7 @@
         const ok = lane === rightLane, ms = Math.round((T - askT) * 1000 / TS) + (SD.Whiteboard ? SD.Whiteboard.spent() : 0), rightText = gates[rightLane].text;
         // a right answer always pays; a ride nobody has steered yet earns nothing on top (no finish bonus, no pickups)
         const noInput = !touched;
+        q.picked = gates[lane] && gates[lane].text;
         try { ctx.Q.record(q, ok, ms, { noInput }); } catch (e) { console.error(e); }
         picked = -1; roundI++; rs = "after"; lastPassT = T; nextAskT = Math.max(askT + roundGap, T + 3.5 * a11yT);
         const G = gates[rightLane];

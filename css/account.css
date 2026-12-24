@@ -112,3 +112,8 @@
   .acct-slots i{ width:58px; height:58px; } .acct-slots img{ width:46px; height:46px; }
 }
 @media (prefers-reduced-motion:reduce){ .acct-card,.acct-go.ready{ animation:none; } }
+
+/* "Are you ...?": two buttons of the same size and color */
+.acct-who .btn{ flex:1 1 220px; min-height:72px; }
+/* pressed "Sign out", but the server does not know yet */
+.acct-undone{ border:4px solid #b3261e; border-radius:18px; padding:10px 16px; margin-bottom:10px; background:#fff3f1; color:#5a1410; }

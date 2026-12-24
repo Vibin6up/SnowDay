@@ -12,7 +12,7 @@ namespace SnowDay\Core;
  * What a rule promises: at most N in each window of the CLOCK (12:00:00 to 12:00:59), not in any 60 seconds. Somebody who uses up
  * one window at its very end and the next at its start gets 2 x N close together, and never more than that. That is fine for all
  * the rules below: those for load have far more room than a factor of two; class and teacher codes typed by an account also count
- * by the day; and for the others (20 unknown class codes in ten minutes) twice as many at one moment is no more over a longer time.
+ * by the day; and for the others (300 unknown class codes in ten minutes) twice as many at one moment is no more over a longer time.
  * One row per window, no list of times: keep it that way unless a rule appears for which twice the number is too many.
  */
 final class RateLimiter
@@ -26,7 +26,7 @@ final class RateLimiter
         'teacher_code' => [[5, 3600], [20, 86400]],
         'teacher_code_ip' => [[300, 3600]],         // per network: sixty people of one school with all their tries wrong
         // Picture login (Auth/Roster.php and INTERFACE.md). Only roster_class can refuse a class seen on that network, for less than a minute.
-        'roster_code' => [[20, 600]],               // class codes that do not work, per site()
+        'roster_code' => [[300, 600]],              // class codes that do not work, per site(): 150 children who each mistype twice in ten minutes
         'roster_class' => [[300, 60]],              // names and sign-ins of one class, per site(): far above a class of 35
         'roster_told' => [[1, 600]],                // the class page hears of that once in ten minutes
         'roster_flood' => [[1200, 60]],             // every request, per site()

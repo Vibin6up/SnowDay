@@ -246,6 +246,8 @@ one as helper or student, a wallet, coins or answers. The address of a skipped a
   code is entered the server keeps who they are and nothing else: calls that save anything must refuse them.
 - Times are unix milliseconds. `idle_expires_at` is null when there is no idle limit; `elevated_until` is the end of the owner's
   10 minutes for `owner!` calls, or null. After `sign_in_again`, sign in with Google once more.
+- `seal` is 64 hex digits: a key that is the same at each sign-in of this account and is given to nobody else. The game puts a keyed check on what waits on the device ("What waits is sealed"). It is kept while the account's save is open there,
+  leaves with it, is never sent back, and opens nothing at the server.
 - `email` is there for adults only, their own address. A student's is never sent, nor stored. There is no Google id or grade for anybody. Later packages add their own keys (house, wallet, save).
 
 | Code | Status | When |
@@ -449,12 +451,12 @@ No number of wrong pictures refuses anybody else. When a class has had 30 in 10 
 
 **What a nuisance can do:** whoever has the class code can lock its children, all 30 in seconds. `unlock-all` is the one-tap cure, and all cards stay good; a new class code (`regenerate-code`) keeps an outsider from doing it again.
 
-**Class codes that do not work** are counted per network (an IPv4 address, an IPv6 /48): 20 in 10 minutes of the clock. After that, until those 10 minutes end, `slow_down` for every code **except of a class that was used in that network in the last 30 days**: its names were
+**Class codes that do not work** are counted per network (an IPv4 address, an IPv6 /48): 300 in 10 minutes of the clock, which is 150 children who each mistype twice. Nothing an ordinary school does reaches it, so on the first morning no right code is held up. After that, until those 10 minutes end, `slow_down` for every code **except of a class that was used in that network in the last 30 days**: its names were
 asked for, a child signed in, or its staff opened the class page (`GET .../roster`) or the cards there. Such a class goes on, whatever other codes anybody in the network tries. Only a class that is quite new to the network can have to wait, 10 minutes at most: opening the class page at school once prevents that.
 Its memory is one row in `rate_limits` for each class and network, a keyed hash of the two, with no address in it.
 
 **What somebody who tries out codes learns:**
-- Within the limit: whether a code is a class with picture login. 20 tries in 10 minutes, **2,880 a day** for each network, among 64 million codes: with 1,000 such classes, one found in about 22 days. A hit shows a list of first names with an initial.
+- Within the limit: whether a code is a class with picture login. 300 tries in 10 minutes, **43,200 a day** for each network, among 64 million codes: with the pilot's 20 classes, one found in about 74 days of trying without a pause; with 1,000, about two in three days. A hit shows a list of first names with an initial.
 - Over the limit: `slow_down` for wrong codes and for real classes new to that network, the same reply. A class already used **in the guesser's own network** still answers. So for those few classes the number of tries has no limit but the server's speed: at 100 a second, 8.6 million
   a day; with ten classes in the building, one or two found a day. That is the price of never shutting a class out, and it is open only to somebody inside the school's network, where the code is on the board. From anywhere else such classes are like all others.
 
@@ -754,7 +756,7 @@ POST /api/v1/sync
 Whole batch (the usual error shape, nothing stored):
 | Code | Status | The device |
 |---|---|---|
-| `wrong_account` | 409 | **Hold, under its own account: never sends this queue under this sign-in.** Keeps it for the account that made it, 14 days at most, and tells nobody |
+| `wrong_account` | 409 | **Hold, under its own account: never sends this queue under this sign-in.** Keeps it for the account that made it and tells nobody. 14 days after the sign-out, by the server's clock and only while another account is signed in there, answers, plays, heartbeats and choices go; coins, purchases and finds (numbers under a random id) stay until they are sent |
 | `too_many_events` | 413 | **Retry in pieces**: `fields.max_events` says how many fit |
 | `too_many_sections` | 413 | **Retry without the extra names**: `fields.max_sections` says how many names fit (there are five) |
 | `too_large` | 413 | **Retry in halves** |
@@ -793,7 +795,7 @@ never refused for a flag. And three cases are not refused but `held` (**Hold**),
 | `over_event_max` | More than this place pays at once. In a game: twice the figure of `tests/payouts.json` (`answer`: its highest for one answer; `play` and `found`: 1; `finish`: the top bonus). 25 for `town`, 150 for `bonus` (the weekly bonus), what `server/once.json` has for a `collect` key, 5 for a Santa present, 20 for its bonus question. A raised `earn_rate` raises them |
 | `over_minute`, `over_day` | With this event, over 200 base coins in one clock minute or 1000 on one school day, by the time the event names (at `earn_rate` 100; both move with it) |
 | `over_today` | With this event, over 1000 base coins have **arrived** from this account on this school day, whatever days the events name. A made-up date gets around `over_day`, not around this. Enforced, it holds the event until tomorrow (`day_full`) and refuses nothing: a child who played a week without a network gets a day's worth each day |
-| `santa_limit`, `santa_soon` | A paid present (`part: catch`, `coins` over 0) when four were paid already on that school day, or four have arrived today (D78: Santa pays on four visits a day, after that an ornament); or less than 8 minutes from another paid present (D51: fly-bys are 10 minutes apart; a present may lie a little) |
+| `santa_limit`, `santa_soon` | A paid present (`part: catch`, `coins` over 0) when four were paid already on that school day, or four have arrived today (D78: Santa pays on four visits a day, after that an ornament); or the third paid one within 6 minutes. Two close together are honest: one may wait at the child's door (never two, D100) while the next lies on the ground, and fly-bys are 10 minutes apart (D51) |
 | `unknown_place` | `place` is no game of the payout table and not `town` |
 | `not_for_sale`, `wrong_price`, `locked_item`, `cannot_afford` | A purchase: the item is a prize or free, costs something else, needs an item the account does not have, costs more than the balance (pilot: the item is kept and the coins that are there go) |
 | `not_a_prize` | A `collect` that names an `item` other than the one `server/once.json` gives for its key. The list's prize is what is given |
@@ -823,10 +825,13 @@ inside. Coins and items are never in a section.
 - **A section holds the game's own ids, numbers and switches, and nothing a child typed** (D60, D73). A text, and the name of a field, is stored only when it is one of: a word of `server/words.json` (every id word of the game's scripts: `ponytail`,
   `mini_pine`, `hairStyle`, `porchLeft`; made by `python3 tools/export_words.py`), an id of `server/catalog.json` or a key of `server/once.json`, a colour (`#f2c9a0`), a number or a date as text, or empty. **Any other text is stored as `other`,
   and a field with any other name is left out.** The save is still `ok`, and `cleaned` in its answer says how many texts and fields that were: `{"r": "ok", "rev": 5, "cleaned": 2}`. The device keeps its own copy as it is; another device gets
-  the cleaned one, and the game's own "is this a known id" checks turn `other` into the default. So: a pet's name the child typed, the name of a system voice, a sentence hidden in dots (`you.are.silly`) do not travel. `practice` is the one field with a shape of its own, below. A new look, item or save
+  the cleaned one, and the game's own "is this a known id" checks turn `other` into the default. So: a pet's name the child typed, the name of a system voice, a sentence hidden in dots (`you.are.silly`) do not travel. `practice` and `history` are the fields with a shape of their own, below. A new look, item or save
   field in the game needs `export_words.py` run in the same commit; `server/tests/sync/` fails until then.
 - **`progress.practice`** is `player.practice`, what a child still has to practise at the K questions (D106): `{"n": 41, "at": {"12": [3, 1, 2, 44]}}`, numbers only. `at` has spots 0 to 51, each `[right, wrong, need, due]`, at most 9999, 9999, 9
-  and 1000000000. Bigger numbers are cut to that, and any other spot, field or shape is left out (counted in `cleaned`), so it stays under 1,700 bytes. **`progress.townSeen`** is `player.townSeen`, with the first-time tour in `tour: {v, step, done}`.
+  and 1000000000. Bigger numbers are cut to that, and any other spot, field or shape is left out (counted in `cleaned`), so it stays under 1,700 bytes. **`progress.history`** is how the child does in each skill, so that a sign-out or another
+  computer loses nothing: `{"at": {"<code>": [right, answers, right in the last two weeks, answers in the last two weeks, the last four tries]}, "next": "<t>"}`. A code is `token(skill id, "*")` with the function of "Settings"; `next`, when there, is the `t` of the
+  refresher lesson that waits. "The last four tries" is one number of the game (`js/core/remediation.js`): 16, + 1, 2, 4, 8 for a miss at the last try, the one before..., + 32 while the skill's lesson stands in line behind `next`; under 16 = misses in a row, from an older game. The server only keeps it. Only codes of skills this server has, five numbers of at most 99999 each: anything else is left out and counted in `cleaned`; about 4,000 bytes at most. The counts of two devices add up: a device takes a `take` or `conflict` as
+  "what the server has above what we had in common last", and sends the sum. **`progress.mathScaffold`** is `player.mathScaffold` (when the helper charts open by themselves): numbers and switches. **`progress.townSeen`** is `player.townSeen`, with the first-time tour in `tour: {v, step, done}`.
 - A request names 8 sections at most (`413 too_many_sections`). A name that is none of the five is never said back: all of them together get one answer, `"other": {"r": "refused", "code": "unknown_section", "n": 3}`.
 
 ### The promise: every event counts once
@@ -853,9 +858,16 @@ A Chromebook's clock may be days ahead or a year behind, and no child can mend i
 ### Offline, and two children on one Chromebook
 - The queue belongs to the account that made it: store it under `account` (`sd.queue.<account>`), and send it only while `GET /me` gives that same id. A guest's play has no account and is never sent; whether a guest's save is taken into a new account is the game's
   question to the child, and then goes as new events made at that moment.
+- **What waits is sealed.** After a sign-out without a network the queue lies on a shared computer, where the next child could change it with the browser's tools. So each event there has `m` = HMAC-SHA-256 (hex, key = the bytes of `seal`) of the text
+  `["<account>",{"d":...,"id":...,"seq":...,"t":...,"type":...}]`, its fields in the order of the alphabet at every depth, without spaces; the unsent sections have one of the same kind. At the account's next sign-in, whatever has no good one is thrown away,
+  never sent, and reported as a number (`sync: no good seal 7` in the client errors: on a computer nobody has tampered with that is a fault to look into). A whole save that lies on the computer for an account is believed only when the page started with that account
+  signed in. The seal guards what waits **after a sign-out** and nothing else: beside an open save, also one of a tab that was only closed, lies its key. The text above is fixed now: a release that writes it another way throws away what waits from before. The order of events is their `seq`, which is under the check. The server needs to do nothing: it cannot tell a forged event of a signed-in child from a real one in any case ("Coins").
+- **A sign-out is over when the server has said so.** The device marks it before it sends anything (`out` in `snowDay.account.v1`). While that mark is there, no page of the site (game, `/teach/`, `/teach/owner/`) treats the browser as signed in, and the
+  first thing any of them sends is `POST /auth/logout` (with the `csrf` of `GET /me`; `401` means it is over already); only then anything else, a new sign-in included.
 - Signing out does not delete a queue. Another child signing in sees and sends nothing of it. The server checks again: `wrong_account`.
 - On sign-in on a device with no save of that account: `GET /me/save`, start from it, then sync. With a save of the same account: sync; take `wallet`, `inventory` and every `take` and `conflict`.
-- Cap the queue at 2000 events; beyond that drop the oldest `session` events first, then nothing: stop queueing answers and keep coins.
+- Cap the queue at 6000 events (about two busy weeks without a network); beyond that drop the oldest `session` events first, then nothing: stop queueing answers and keep coins, purchases, finds and plays. The server takes 2000 a school day from one
+  account (`daily_limit`, "Limits"), so a full queue is in after three days, coins first. A browser without IndexedDB keeps 2000.
 
 ### Coins (shadow mode for the pilot)
 Every change of coins is a ledger row, and the balance is their sum. During the pilot (`wallet_authority` is `device` or `shadow`) the game shows its own number and the server keeps the ledger from the same events; a **new** device loads the server's
@@ -915,7 +927,7 @@ rushed ones included. `coins`: the balance. `last_seen`: unix ms, or null. No na
   person. The day's count of events is in `sync_days`, not in `rate_limits`.
 - The owner's page reads `sync_flags` (SCHEMA.md) for unlikely events; `enforced = 1` were refused. Its `payload` holds numbers, switches and words of the server's own lists only (a game, a place, an item, a find; a fly-by by day and number
   or as a digest): never a question, an answer, or any other text a device sent. `sync_days.dropped` counts, for each account and day, the events that were refused at reading and left no other trace.
-- **Nothing a child types or makes up is stored by this package** (D60, D73; `tests/sync/round2_test.php`, part 4, sends a marked word in every field and searches every table). The one free text kept is the question as the game made it
+- **Nothing a child types into the game is stored by this package** (D60, D73; `tests/sync/round2_test.php`, part 4, sends a marked word in every field and searches every table). The one free text kept is the question as the game made it
   (`answer_details`: its words, its choices, its right answer), which D34 keeps for 90 days for the child's teacher.
 - Gifts: the giving call writes `gifts`, `gift_recipients`, the wallet and a ledger row `gift:<id>` in one piece of work; the child's side (waiting gifts, "seen") is here.
 - The payout table the rules read is `server/payouts.json`, a copy of `tests/payouts.json` made by `python3 tools/export_payouts.py`; the once-only finds are `server/once.json`, made by `python3 tools/export_once.py` from `js/core/town.js`
