@@ -33,12 +33,14 @@ function sd_args(array $flags, array $named, string $usage): array
     return [$words, $on];
 }
 
-/** @return array{PrivateConfig, Db} the API's own database user is enough: rows only */
-function sd_open(): array
+/** @return array{PrivateConfig, Db} the API's own database user is enough: rows only. $newToo: also a database in which no site is written yet */
+function sd_open(bool $newToo = false): array
 {
     $config = PrivateConfig::load(dirname(__DIR__, 2), '');
     Deletions::$folder = $config->dir;
-    return [$config, new Db($config)];
+    $db = new Db($config);
+    $config->env === 'local' || sd_own_database($db->pdo(), sd_site(['env' => $config->env, 'origins' => $config->origins]), $newToo);
+    return [$config, $db];
 }
 
 /** True when the script may act. Without --yes it only told the plan. */

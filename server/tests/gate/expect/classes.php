@@ -18,7 +18,7 @@ return [
     'POST /me/class/look' => ['for' => 'signed in', 'body' => ['code' => 'CCC-DDF'], 'also' => ['class a'], 'keys' => 'class class.name',
         'but' => array_fill_keys([...Audience::WAITING, ...Audience::TEACHERS, ...Audience::OWNER], 403)],
     'PATCH /me' => ['for' => 'student', 'body' => ['grade' => 3], 'picks_grade' => true, 'but' => ['student' => 409, 'student_other' => 409],
-        'keys' => 'user user.id user.role user.approval user.display_name user.needs_code notice class csrf seal session session.expires_at session.idle_expires_at session.elevated_until flags
+        'keys' => 'server_time day day.id day.left_s user user.id user.role user.approval user.display_name user.needs_code notice class csrf seal session session.expires_at session.idle_expires_at session.elevated_until flags
             flags.guest_play flags.allow_classless_students flags.answers_upload flags.wallet_authority flags.neighborhoods flags.mp_snowball'],
 
     'GET /teacher/classes' => ['for' => 'adult', 'keys' => 'classes classes.[] ' . preg_replace('/(\S+)/', 'classes.[].$1', $class) . ' may_create limit used'],

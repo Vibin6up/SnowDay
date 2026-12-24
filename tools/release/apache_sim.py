@@ -14,10 +14,11 @@ to one it does not know. The rules that matter and are easy to get wrong are cop
   * rewrite rules come from the deepest folder that switches them on, and a changed address starts all over again
 It has not been compared with a real Apache or LiteSpeed. tools/release/check_site.py asks the real host the same questions.
 """
-import argparse, email.utils, gzip, http.client, http.server, mimetypes, os, re, shlex, socket, subprocess, sys, threading, time, urllib.parse
+import argparse, email.utils, gzip, http.client, http.server, mimetypes, os, re, shlex, signal, socket, subprocess, sys, threading, time, urllib.parse
 
 MODULES = {"mod_rewrite", "mod_headers", "mod_deflate", "mod_filter", "mod_mime", "mod_dir"}
 ROUTER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "apache_sim_router.php")
+GUARD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "server", "tests", "while_open.sh")
 
 class Bad(Exception): pass
 
@@ -59,10 +60,10 @@ class Site:
         self.modules = MODULES - set(without)
         self.php = self.php_port = None
         with socket.socket() as s: s.bind(("127.0.0.1", 0)); self.php_port = s.getsockname()[1]
-        run_env = dict(os.environ, HOME=home or self.root, PHP_CLI_SERVER_WORKERS="2", **(env or {}))
-        # stdin is a pipe only so that nothing of the terminal is shared
-        self.php = subprocess.Popen(["php", "-S", f"127.0.0.1:{self.php_port}", "-t", self.root, ROUTER], env=run_env,
-                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        run_env = dict(os.environ, HOME=home or self.root, **{"PHP_CLI_SERVER_WORKERS": "2", **(env or {})})
+        # while_open.sh stops PHP and its helpers when our end of the pipe closes, however this program ends
+        self.php = subprocess.Popen(["bash", GUARD, "php", "-S", f"127.0.0.1:{self.php_port}", "-t", self.root, ROUTER], env=run_env,
+                                    stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         for _ in range(100):
             try: socket.create_connection(("127.0.0.1", self.php_port), 1).close(); break
             except OSError: time.sleep(0.05)
@@ -75,11 +76,9 @@ class Site:
         threading.Thread(target=self.server.serve_forever, daemon=True).start(); return self
     def stop(self):
         self.server.shutdown(); self.server.server_close()
-        if self.php:
-            import signal
-            try: os.killpg(self.php.pid, signal.SIGTERM)
-            except OSError: pass
-            self.php.wait(10); self.php = None
+        self.stop_php()
+    def stop_php(self):
+        if self.php: self.php.stdin.close(); self.php.wait(10); self.php = None
     def __enter__(self): return self.start()
     def __exit__(self, *a): self.stop()
 
@@ -99,7 +98,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     site = None
     def log_message(self, *a): pass
     def do_GET(self): self.answer()
-    do_POST = do_HEAD = do_PUT = do_GET
+    do_POST = do_HEAD = do_PUT = do_PATCH = do_DELETE = do_GET
 
     def expand(self, text, path, groups, cond):
         def var(m):
@@ -250,10 +249,12 @@ def main():
     s.server.server_close()
     s.server = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), s.server.RequestHandlerClass)
     print(f"http://127.0.0.1:{a.port}/", flush=True)
+    def bye(*_): raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, bye)
     try: s.server.serve_forever()
     except KeyboardInterrupt: pass
     finally:
-        threading.Thread(target=s.server.shutdown); s.php.terminate(); s.php.wait(10)
+        s.server.server_close(); s.stop_php()
 
 if __name__ == "__main__":
     main()

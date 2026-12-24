@@ -112,7 +112,7 @@
      number}, m: highest number known}. gap: days that have answers the server was never sent. n: the last event's seq. q: 1 while the queue in IndexedDB has
      events: should the browser not open it, the coins on the screen must not be worked out without them. hb: the counts of
      answers the server and this device agreed on last; hs: the history that was sent and has no answer yet (see SECTIONS.progress). */
-  const fresh = (c) => { c = obj(c); const f = obj(c.fly); return { n: +c.n || 0, at: +c.at || 0, rev: +c.rev || 0, sec: obj(c.sec), ev: list(c.ev), fly: { d: String(f.d || ""), s: obj(f.s), m: +f.m || 0 }, gap: list(c.gap), cfg: String(c.cfg || ""), q: c.q ? 1 : 0, hb: c.hb || null, hs: c.hs || null }; };
+  const fresh = (c) => { c = obj(c); const f = obj(c.fly); return { n: +c.n || 0, at: +c.at || 0, rev: +c.rev || 0, sec: obj(c.sec), ev: list(c.ev), fly: { d: String(f.d || ""), s: obj(f.s), m: +f.m || 0 }, gap: list(c.gap), day: obj(c.day).d ? c.day : null, cfg: String(c.cfg || ""), q: c.q ? 1 : 0, hb: c.hb || null, hs: c.hs || null }; };
   const wire = (e) => ({ id: e.id, seq: e.seq, t: e.t, type: e.type, d: e.d });
   const signed = (k, id, e) => (e.m || !k ? e : Object.assign(e, { m: sealOf(k, id, e) }));
   const isEvent = (e) => !!e && typeof e.id === "string" && typeof e.type === "string" && e.t > 0 && !!e.d && typeof e.d === "object";
@@ -132,7 +132,7 @@
   P.rules.cloud = function (b, m, t) {
     b = fresh(b); m = fresh(m); t = fresh(t);
     const late = m.at > t.at || (m.at === t.at && canon([m.sec, m.hs]) !== canon([b.sec, b.hs])) ? m : t, f = m.fly.d > t.fly.d ? m.fly : t.fly;
-    return { n: Math.max(m.n, t.n), at: late.at, rev: late.rev, sec: late.sec, cfg: late.cfg, hb: late.hb, hs: late.hs, q: m.q !== b.q ? m.q : t.q, ev: both(b.ev, m.ev, t.ev), gap: both(b.gap, m.gap, t.gap),
+    return { n: Math.max(m.n, t.n), at: late.at, rev: late.rev, sec: late.sec, day: late.day, cfg: late.cfg, hb: late.hb, hs: late.hs, q: m.q !== b.q ? m.q : t.q, ev: both(b.ev, m.ev, t.ev), gap: both(b.gap, m.gap, t.gap),
       fly: m.fly.d === t.fly.d ? { d: f.d, s: Object.assign({}, m.fly.s, t.fly.s), m: Math.max(m.fly.m, t.fly.m) } : f };
   };
 
@@ -195,7 +195,7 @@
     } else if (type === "purchase") e = add(p, type, d);
     else if (type === "collect") {
       const santa = /^santa:([^:]*):(\d+)(:q)?$/.exec(d.id);
-      if (/^flake[1-3]$/.test(d.id)) e = add(p, type, { key: d.id, coins: d.coins }, onceId(id, d.id + "|" + S.dayKey()));   // the daily finds of server/once.json
+      if (/^flake[1-3]$/.test(d.id)) e = add(p, type, { key: d.id, coins: d.coins, day: S.dayKey() }, onceId(id, d.id + "|" + S.dayKey()));   // the daily finds of server/once.json
       else if (santa) e = add(p, "santa", { flyby: flyby(p, santa[1], santa[2]), part: santa[3] ? "bonus" : "catch", coins: d.coins }, onceId(id, d.id));
       else if (d.coins > 0) e = add(p, "coins", { amount: d.coins, reason: "found", place: "town" });
     } else if (type === "answer") e = add(p, type, answerOf(p, d));
@@ -228,7 +228,26 @@
     const today = S.dayKey();
     Object.keys(p.stats.daily).forEach((k) => { const d = p.stats.daily[k]; if (k !== today && !d.games && !d.coins && !Object.values(d.skills).some((a) => a[1])) delete p.stats.daily[k]; });   // trimmed in another tab
   }
-  S.x = { norm, before, note, undo };
+  /* ---------- The school day ----------
+     The server says which day it is and how many seconds are left of it, and this counts on from there with a clock nobody can set
+     (nowS). d: the day, e: when it ends, a: when that was said (all by the server's clock), s: how far the server's clock is ahead of
+     this device's: enough to go on after a reload without a network. In the open account's save, as cloud.day. */
+  let school = null;
+  function told(r) {
+    const p = me(), d = r && r.day, at = +(r && r.server_time);
+    if (d && /^\d{4}-\d\d-\d\d$/.test(d.id) && d.left_s > 0 && at > 0) school = { d: d.id, e: at + d.left_s * 1000, a: at, s: at - Date.now() };
+    if (p && school) p.cloud.day = school;
+  }
+  const plusDays = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * DAY).toISOString().slice(0, 10);
+  /** The school day now, or at the moment t of this device's clock; "" while the server has not said one. */
+  function day(t) {
+    const h = school; if (!h) return "";
+    // Without a network a lid that was closed for hours stopped the page's clock, not the device's. With one, the next answer tells.
+    const own = Date.now() + h.s, heardNow = offline ? Math.max(serverNow(), own, h.a) : serverNow(), now = heardNow || Math.max(h.a, own), at = t ? t + (heardNow ? heardNow - Date.now() : h.s) : now;
+    const n = at >= h.e ? 1 + Math.floor((at - h.e) / DAY) : at >= h.a ? 0 : Math.min(0, Math.floor((at - h.e) / DAY) + 1);
+    return n ? plusDays(h.d, n) : h.d;
+  }
+  S.x = { norm, before, note, undo, day };
 
   /* ---------- What the teacher sets ----------
      The one table between the server's settings (server/config/settings.php) and the game: a teacher's setting -> [where the game
@@ -423,6 +442,10 @@
       if (next.length !== p.owned.length || next.some((x) => !p.owned.includes(x))) { p.owned.splice(0, p.owned.length, ...next); P.onlyOwned(p, was, was, was); }
     }
     const o = obj(r.once), today = o.day === S.dayKey();
+    if (o.day) {                                           // days that have not come yet: this device was ahead of the school before it was told
+      if (p.jingleDay > o.day) p.jingleDay = o.day;
+      const sn = p.clock.santa; if (sn && S.dayKey(Date.now() + 3e5) < sn.day) sn.day = o.day;
+    }
     list(o.ever).forEach((k) => { k = String(k).slice(8); if (!c.ev.includes(k)) c.ev.push(k); if (k.startsWith("ach:") && !p.achievements.includes(k.slice(4))) p.achievements.push(k.slice(4)); });
     if (today) {
       let paid = 0; if (!p.townFound || p.townFound.day !== o.day) p.townFound = { day: o.day, ids: [], paid: {} };
@@ -563,7 +586,7 @@
    */
   async function cycle(o) {
     const id = S.account; let p = me(); if (!id || !p) return "gone";
-    if (blocked) return "failed";
+    if (blocked || ended()) return "failed";
     if (!over(readGap())) return "failed";
     S.sync(); p = me(); if (!p) return "gone";
     if (!o.quiet) beat(p);
@@ -576,13 +599,14 @@
        from another device's, and nothing is counted twice when an answer is lost. */
     const pro = secs.progress && secs.progress.value; if (pro) { if (p.cloud.hs) pro.history = copy(p.cloud.hs); else { p.cloud.hs = copy(pro.history); S.flush(); } }
     const marks = {}; Object.keys(secs).forEach((n) => { if (secs[n].value) marks[n] = mark(n, secs[n].value); });
+    if (ended()) return "failed";                          // while this was got ready
     sending = true; show(); setGap(LEAST_GAP);
     let r;
     try {
       r = await Net.post("/sync", body(id, batch, secs));
       if (!r || r.account !== id || !Array.isArray(r.results)) throw { code: "server_error", status: 502, fields: {}, retry: 0 };
     } catch (e) { sending = false; if (e instanceof Error) { Net.report("fault " + e.name); e = { code: "server_error", status: 502, fields: {} }; } return failed(id, e, batch, secs, marks); }
-    sending = false; offline = false; fails = 0; heard(r.server_time);
+    sending = false; offline = false; fails = 0; heard(r.server_time); told(r);
     if (limit < MAX_EVENTS) limit = Math.min(MAX_EVENTS, limit * 2); else apart = false;
     if (poll) polled = nowS();
     const done = [], refused = [], hold = [], byId = new Map(batch.map((e) => [e.id, e]));
@@ -686,8 +710,12 @@
     if (document.hidden && !p.box.length && !waitingN) return;
     run({ quiet: S.player !== p });
   }
+  /* The mark of account.js says who is signed in on this computer. Once it names nobody, or somebody else, the sign-in of this page is
+     over, whichever tab ended it: nothing more goes out in its name. What waits stays, sealed, for the next one. last: our own last word. */
+  let last = false;
+  const ended = () => { const m = readJSON(MARK); return !last && !!m && m.on === 1 && m.id !== S.account; };
   function leaving() {                      // the page closes: what is still in the box goes along, unless a sync has just been
-    const p = me(); if (!p || blocked || running || !p.box.length || !over(readGap())) return;
+    const p = me(); if (!p || blocked || running || !p.box.length || ended() || !over(readGap())) return;
     // No purchase: its coins may still be in the queue, and the server would take only what is there.
     const batch = nextBatch(p.box.filter((e) => e.type !== "purchase"), MAX_EVENTS, LAST_BYTES);
     if (batch.length) { setGap(LEAST_GAP); Net.last("/sync", body(S.account, batch, null)); }
@@ -803,7 +831,7 @@
     };
     if (o && o.send === false) { bye(); return settle(); }
     return (async () => {
-      const end = nowS() + 8, p = me();
+      last = true; const end = nowS() + 8, p = me();
       if (p && !blocked) { add(p, "session", { kind: "end", secs: Math.min(600, Math.round(active)) }); active = 0; }
       while (S.account === id && !blocked && nowS() < end) {
         const g = readGap(); if (!over(g)) { if (g.w > 8) break; await SD.U.sleep(250); continue; }
@@ -811,7 +839,7 @@
         if (x === undefined || x === "failed" || x === "gone" || x === "idle") break;
         if (x === "sent" && me() && !me().box.length && !dirtySections(me()).length) break;
       }
-    })().catch(() => {}).then(bye).then(settle);
+    })().catch(() => {}).then(() => { last = false; bye(); }).then(settle);
   };
   const signedIn = () => { const m = obj(readJSON(MARK)); return m.id && !m.out ? m.id : ""; };
 
@@ -822,7 +850,7 @@
     const id = who && who.user && who.user.id; if (!id || !/^[A-Za-z0-9_-]{1,64}$/.test(id) || who.user.needs_code) return;
     while (signing) await signing.catch(() => {});
     if (who.csrf) Net.csrf = who.csrf;
-    if (S.account === id && Net.id === id) { if (blocked) { blocked = ""; dueAt = 0; } if (me()) return; }
+    if (S.account === id && Net.id === id) { if (who.day) { heard(who.server_time); told(who); } if (blocked) { blocked = ""; dueAt = 0; } if (me()) return; }
     return (signing = open(id, who).finally(() => { signing = null; }));
   };
   async function open(id, who) {
@@ -844,6 +872,7 @@
     sweep(id); await settle();
     if (S.account !== id && !S.use(id)) return;
     key = fresh || localStorage.getItem(FILE + id + ".key") || "";
+    school = (me() && me().cloud.day) || null; if (who.day) { heard(who.server_time); told(who); }
     blocked = ""; offline = false; fails = 0; dueAt = 0; polled = -1e9; limit = MAX_EVENTS; apart = false;
     const q = await getStore(); let kept = null, rows = [];
     try { if (q) { kept = await q.sealed(id); rows = await q.all(id); } else { const d = readJSON(SEAL + id); if (d) { kept = d; rows = list(d.events).filter(isEvent); } } } catch (e) { store = undefined; }
@@ -866,10 +895,10 @@
         p = S.normPlayer(Object.assign({}, left && { look: left }, { id: TAG + id, name: who.user.display_name || "Player", box: [], cloud: {} }));
         S.players.push(p);
       }
+      if (srvTime) { heard(srvTime); told(srv); }
       if (p && look) { apply(p, srv, waitingNow(id, rows, []), []); Object.keys(SECTIONS).forEach((n) => { if (srv.sections[n]) takeSection(p, n, srv.sections[n]); }); }
       else if (p && rows.length) p.coins = Math.max(p.coins, sum(rows));
     }
-    if (srvTime) heard(srvTime);
     topSeq = rows.reduce((n, e) => Math.max(n, e.seq || 0), 0);   // new events come after those that wait
     if (p) {
       // Choices that could not be sent at the last sign-out: with the revision they were made on. If the server has moved on since, its copy wins.

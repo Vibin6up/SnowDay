@@ -2305,7 +2305,16 @@
     }
     if (s.sayNext && s.t >= s.sayNext.at) { if (!s.asking && x.fly && x.took !== x.fly.seed) A.say(s.sayNext.text); s.sayNext = null; }
   }
+  /** Once, for a child whose decoration the shop took coins for and never placed (W-01): offer to place it, then a look at the yard. */
+  async function waitingDeco(s) {
+    if (!SD.UI || !SD.UI.offerWaitingDeco || !(await SD.UI.offerWaitingDeco(s.player)) || st !== s || !s.live()) return;
+    stop(s); hideCard(true);
+    const look = s.cine = { p: [HOME.x, 5.2, HOME.z + 24], l: [HOME.x, 1.8, HOME.z + 5] }; if (E.reduceMotion) snapCam(s);
+    await E.wait(3.2);
+    if (st === s && s.cine === look) { s.cine = null; if (E.reduceMotion) snapCam(s); }
+  }
   function updateSantaAndGifts(s, dt, t) {
+    if (!s.decoAsked && s.outside > 1.5 && s.live() && !s.intro && !s.tour && !s.card && !s.asking && !hasOpenModal()) { s.decoAsked = true; waitingDeco(s); }
     santaClock(s, dt);
     const x = santaRec(), tt = x.fly ? x.p - x.fly.at : 0, calm = E.reduceMotion;
     if (s.asking && s.asking !== "open") E.paused = true;   // the whiteboard lets go of the pause when it closes
@@ -3126,8 +3135,8 @@
     return null;
   }
 
-  function pushTransformed(out, list, ox, oy, oz, ry) {
-    M4.compose(V3.set(ox, oy || 0, oz), Q4.setFromEuler(EU.set(0, ry || 0, 0)), SC.setScalar(1));
+  function pushTransformed(out, list, ox, oy, oz, ry, size) {
+    M4.compose(V3.set(ox, oy || 0, oz), Q4.setFromEuler(EU.set(0, ry || 0, 0)), SC.setScalar(size || 1));
     list.forEach((pt) => {
       const p = pt.p || [0, 0, 0], r = pt.r || [0, 0, 0], sc = pt.s == null ? 1 : pt.s;
       Mb.compose(V3.set(p[0], p[1], p[2]), Q4.setFromEuler(EU.set(r[0], r[1], r[2])), typeof sc === "number" ? SC.setScalar(sc) : SC.set(sc[0], sc[1], sc[2]));
@@ -3228,6 +3237,35 @@
     }
     return P;
   }
+  /* The lamps left and right of the door: [frame, frame top, glass, glass top]. Big enough to tell their colour from the road. The right one
+     goes over the small brass lamp that is part of the house, and in front of its warm glow. */
+  const LANTERN_COLS = { classic: [0x9a6a1c, 0xf2ba44, 0xffb84d, 0xfff0b8], frost: [0x8fb6d8, 0xf0f8ff, 0x3fb4ff, 0xc4f0ff], berry: [0x1f2433, 0x46506a, 0xf0203c, 0xff8a96] };
+  function lanternParts(P, L, id) {
+    const c = LANTERN_COLS[id] || LANTERN_COLS.classic;
+    [-1.36, 1.36].forEach((x) => {
+      P.push(
+        { g: box(0.16, 0.36, 0.06), c: c[0], c2: c[1], p: [x, 2.84, 2.54] }, { g: box(0.07, 0.07, 0.4), c: c[1], p: [x, 2.94, 2.74] },
+        { g: cone(0.3, 0.2, 4), c: c[0], c2: c[1], p: [x, 2.8, 2.92], r: [0, Math.PI / 4, 0] }, { g: ball(0.055, 6, 4), c: c[1], p: [x, 2.92, 2.92] },
+        { g: box(0.38, 0.07, 0.38), c: c[0], c2: c[1], p: [x, 2.24, 2.92] }
+      );
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => P.push({ g: box(0.045, 0.44, 0.045), c: c[1], p: [x + a * 0.16, 2.49, 2.92 + b * 0.16] }));
+      if (id === "frost") P.push(snowPart(ball(0.2, 8, 5), [x, 2.86, 2.92], [1.1, 0.4, 1.1]));
+      L.push({ g: box(0.3, 0.42, 0.3), c: c[2], c2: c[3], p: [x, 2.49, 2.92] });
+    });
+  }
+  /* The mat before the door, on the porch floor (0.30). Each layer lies 0.015 over the last, or they would flicker into each other far away. */
+  function matParts(P, id) {
+    const layer = (w, d, k, c) => P.push({ g: box(w, 0.03, d), c, p: [0, 0.315 + k * 0.015, 3.75] });
+    if (id === "holly") {
+      layer(2.1, 1.2, 0, 0xf4ead2); layer(1.9, 1.0, 1, 0x1f7a4a);
+      [-0.55, 0.55].forEach((x) => [-1, 1].forEach((s) => P.push({ g: ball(0.2, 8, 4), c: 0x7fd69a, p: [x + s * 0.2, 0.345, 3.75], s: [1.25, 0.1, 0.62], r: [0, s * 0.45, 0] })));
+      [-0.55, 0.55].forEach((x) => [[-0.06, 0.07], [0.07, 0.05], [0, -0.07]].forEach(([a, b]) => P.push({ g: ball(0.075, 7, 4), c: 0xe8303f, p: [x + a, 0.355, 3.75 + b], s: [1, 0.4, 1] })));
+    } else if (id === "star") {
+      layer(2.1, 1.2, 0, 0xf2ba44); layer(1.9, 1.0, 1, 0x24408f);
+      [[-0.62, 0.12, 0.2], [0, 0, 0.32], [0.62, -0.1, 0.2], [-0.36, -0.28, 0.1], [0.38, 0.3, 0.1]].forEach(([x, z, r]) => [0, Math.PI / 4].forEach((a) =>
+        P.push({ g: new T3.OctahedronGeometry(r, 0), c: 0xffd84d, p: [x, 0.345, 3.75 + z], s: [1, 0.06, 1], r: [0, a, 0] })));
+    } else [[1.05, 0x6d4122], [0.86, 0xd9a86c], [0.67, 0x9c4a34], [0.48, 0xe6c08a], [0.29, 0x6d4122]].forEach(([r, c], k) => P.push({ g: cyl(r, r, 0.03, 20), c, p: [0, 0.315 + k * 0.012, 3.75], s: [1, 1, 0.58] }));
+  }
   function buildPorchExtrasParts(porch, s) {
     const P = [], L = [], lights = porch.lights || "classic", mailbox = porch.mailbox || "classic";
     const pal = PORCH_LIGHT_COLS[lights] || PORCH_LIGHT_COLS.classic;
@@ -3238,9 +3276,11 @@
     if (lights !== "classic") {
       PORCH_GABLE_PTS.forEach(([x, y, z, idx]) => L.push({ g: new T3.OctahedronGeometry(0.135, 0), c: pal[idx % pal.length], p: [x, y, z] }));
     }
+    lanternParts(P, L, porch.lantern); matParts(P, porch.mat);
     // mailbox at HOME_MAILBOX_POS [2.3, 0, 13.8]
     const mbP = [];
-    if (mailbox === "snowman") {
+    if (s.front) { /* the dress-up view shows the house and its porch, not the yard */ }
+    else if (mailbox === "snowman") {
       mbP.push(
         { g: box(0.52, 0.44, 0.72), c: 0xd8e8fa, c2: 0xffffff, p: [0, 1.32, 0] },
         { g: ball(0.32, 8, 6), c: 0xd0e2f8, c2: 0xffffff, p: [0, 1.56, 0] },
@@ -3283,7 +3323,7 @@
     s.inflatables = [];
     HOME_SPOTS.forEach((spot, idx) => {
       const itemId = getSpotItemId(porch, spot.id);
-      if (!itemId || itemId === "none") return;
+      if (!itemId || itemId === "none" || (s.front && !spot.porch)) return;
       const isInf = itemId.indexOf("inf_") === 0;
       if (isInf) {
         const grp = buildInflatableGroup(itemId);
@@ -3297,31 +3337,9 @@
           wx: HOME.x + spot.pos[0], wz: HOME.z + spot.pos[2]
         });
       } else {
-        const built = buildYardPropParts(itemId);
-        if (built.P.length) {
-          if (spot.porch) {
-            M4.compose(V3.set(spot.pos[0], spot.pos[1], spot.pos[2]), Q4.setFromEuler(EU.set(0, spot.ry || 0, 0)), SC.setScalar(0.84));
-            built.P.forEach((pt) => {
-              const p = pt.p || [0, 0, 0], r = pt.r || [0, 0, 0], sc = pt.s == null ? 1 : pt.s;
-              Mb.compose(V3.set(p[0], p[1], p[2]), Q4.setFromEuler(EU.set(r[0], r[1], r[2])), typeof sc === "number" ? SC.setScalar(sc) : SC.set(sc[0], sc[1], sc[2]));
-              P.push(Object.assign({}, pt, { m: pt.m ? M4.clone().multiply(pt.m) : M4.clone().multiply(Mb) }));
-            });
-          } else {
-            pushTransformed(P, built.P, spot.pos[0], spot.pos[1], spot.pos[2], spot.ry || 0);
-          }
-        }
-        if (built.L.length) {
-          if (spot.porch) {
-            M4.compose(V3.set(spot.pos[0], spot.pos[1], spot.pos[2]), Q4.setFromEuler(EU.set(0, spot.ry || 0, 0)), SC.setScalar(0.84));
-            built.L.forEach((pt) => {
-              const p = pt.p || [0, 0, 0], r = pt.r || [0, 0, 0], sc = pt.s == null ? 1 : pt.s;
-              Mb.compose(V3.set(p[0], p[1], p[2]), Q4.setFromEuler(EU.set(r[0], r[1], r[2])), typeof sc === "number" ? SC.setScalar(sc) : SC.set(sc[0], sc[1], sc[2]));
-              L.push(Object.assign({}, pt, { m: pt.m ? M4.clone().multiply(pt.m) : M4.clone().multiply(Mb) }));
-            });
-          } else {
-            pushTransformed(L, built.L, spot.pos[0], spot.pos[1], spot.pos[2], spot.ry || 0);
-          }
-        }
+        const built = buildYardPropParts(itemId), size = spot.porch ? 0.84 : 1;
+        pushTransformed(P, built.P, spot.pos[0], spot.pos[1], spot.pos[2], spot.ry, size);
+        pushTransformed(L, built.L, spot.pos[0], spot.pos[1], spot.pos[2], spot.ry, size);
       }
     });
 
@@ -3355,7 +3373,17 @@
     }
   }
   /** Rebuild custom Home porch & yard accents inside Town.porchAnchor. */
-  Town.refreshPorch = function (player) { if (st) buildPorch(st, player); };
+  Town.refreshPorch = function (player) { if (st || front) buildPorch(st || front, player); };
+  /** The child's own door, wreath, lights, mat and porch for the house in the dress-up view (hub.js). null = that view is over. */
+  let front = null;
+  Town.homeFront = function (player) {
+    front = null; if (!player) return null;
+    const g = new T3.Group(), door = new T3.Group(), extras = new T3.Group();
+    door.position.set(-0.75, 0, 2.66); g.add(door); g.add(extras);
+    front = { front: true, porchAnchor: g, door, porchExtras: extras, player };
+    buildPorch(front, player);
+    return g;
+  };
 
   /* ---------------- Portal Badge Textures + Status Sync ---------------- */
   let badgePlayTex = null, badgeLockTex = null;

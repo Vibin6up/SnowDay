@@ -5,7 +5,7 @@ import { desk } from "./owner-office.js";
 
 export const NAMES = {
   // GET /owner/summary
-  summary: { path: "/owner/summary", students: "people.students", teachers: "people.teachers", parents: "people.parents", today: "signed_in_today.students", classes: "classes.active" },
+  summary: { path: "/owner/summary", students: "people.students", teachers: "people.teachers", parents: "people.parents", today: "signed_in_today.students", classes: "classes.active", day: "school_day" },
   // GET /owner/teacher-codes/refused
   refused: { path: "/owner/teacher-codes/refused", list: "refused", at: "at", why: "reason", id: "account.id", name: "account.display_name", ends: "code.ends_with" },
   // GET /owner/auto-joined
@@ -28,7 +28,7 @@ const at = (o, path) => path.split(".").reduce((x, k) => (x === null || x === un
 // ---------- looking ----------
 export async function summary() {
   const r = await desk.raw("GET", N.summary.path);
-  return Object.fromEntries(["students", "teachers", "parents", "today", "classes"].map((k) => [k, at(r, N.summary[k])]));
+  return Object.fromEntries(["students", "teachers", "parents", "today", "classes", "day"].map((k) => [k, at(r, N.summary[k])]));
 }
 export async function refusedCodes() {
   const n = N.refused;

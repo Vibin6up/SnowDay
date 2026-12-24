@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Owner;
 
-use SnowDay\Core\{Call, Response};
+use SnowDay\Core\{Call, Response, SchoolDay};
 
 /** The numbers of the owner's first page. Counted by index, no lists and nobody's name. */
 final class Summary
@@ -25,7 +25,7 @@ final class Summary
             }
         }
         // The day as CookieSessions::markDay() writes it.
-        $today = (new \DateTimeImmutable('now', new \DateTimeZone($call->app->config->get('default_tz') ?? 'UTC')))->format('Y-m-d');
+        $today = SchoolDay::today($call->app->config);
         $here = ['students' => 0, 'adults' => 0];
         foreach ($db->all("SELECT role, COUNT(*) AS n FROM users WHERE status = 'active' AND last_active_day = ? GROUP BY role", [$today]) as $u) {
             $here[$u['role'] === 'student' ? 'students' : 'adults'] += (int) $u['n'];
@@ -39,6 +39,7 @@ final class Summary
             'classes' => ['active' => (int) ($classes['active'] ?? 0), 'archived' => (int) ($classes['archived'] ?? 0)],
             'codes' => ['unused' => (int) $codes['unused'], 'used' => (int) $codes['used'], 'refused_last_7_days' => (int) $db->one(
                 "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'teacher_code.refused' AND created_at > ?", [Work::now(-7 * 86400)])['n']],
+            'school_day' => ['today' => $today, 'tz' => SchoolDay::zone($call->app->config)],
             'as_of' => Work::ms(Work::now()),
         ]);
     }

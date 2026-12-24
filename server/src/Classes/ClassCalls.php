@@ -5,7 +5,7 @@ namespace SnowDay\Classes;
 
 use SnowDay\Auth\{Roster, RosterWatch, SignIn};
 use SnowDay\Bin\{ClassData, Deletions, NoteError};
-use SnowDay\Core\{ApiError, Call, Db, Response};
+use SnowDay\Core\{ApiError, Call, Db, Response, SchoolDay};
 
 /** A teacher's classes (PLAT-41, PLAT-63). App has checked already that the caller is on the staff of {cid}. */
 final class ClassCalls
@@ -57,7 +57,7 @@ final class ClassCalls
             if ($lock === 'org' && $teacher['hd'] === null) {
                 throw self::noSchool();
             }
-            $tz = $in['tz'] ?? $call->app->config->get('default_tz') ?? 'UTC';
+            $tz = SchoolDay::zone($call->app->config);
             $today = new \DateTimeImmutable('now', new \DateTimeZone($tz));
             $now = Work::now();
             $pictures = $in['pin_length'] ?? null;          // has a table of its own
@@ -235,7 +235,7 @@ final class ClassCalls
             // that lets a restored backup be cleaned again.
             require_once __DIR__ . '/../../bin/data/load.php';
             Deletions::$folder = $call->app->config->dir;
-            $finished = ClassData::purge($db, $id, 10, time(), $call->caller->role);
+            $finished = !$db->isNewerThanCode() && ClassData::purge($db, $id, 10, time(), $call->caller->role);
         } catch (NoteError $e) {
             error_log('Snow Day: ' . $e->getMessage());          // a path, no name. The nightly job tries again and says so
             $finished = false;
@@ -274,7 +274,7 @@ final class ClassCalls
         foreach (self::YES_NO as $name) {
             $out[$name] = (bool) $c[$name];
         }
-        return $out + RosterWatch::counts($call->app, (int) $c['id']) + ['tz' => $c['tz'], 'school_year' => $c['school_year'], 'created_at' => Work::ms($c['created_at']),
+        return $out + RosterWatch::counts($call->app, (int) $c['id']) + ['tz' => SchoolDay::zone($call->app->config), 'school_year' => $c['school_year'], 'created_at' => Work::ms($c['created_at']),
             'archived_at' => Work::ms($c['archived_at']), 'restore_until' => $c['status'] === 'archived' ? $c['purge_after'] : null];
     }
 
@@ -284,7 +284,7 @@ final class ClassCalls
         $f = $call->fields();
         $sent = $call->body;
         $out = [];
-        foreach (array_diff(array_keys($sent), ['name', 'grade', 'room_number', 'tz', 'pin_length'], array_keys(self::SIMPLE), self::YES_NO) as $name) {
+        foreach (array_diff(array_keys($sent), ['name', 'grade', 'room_number', 'pin_length'], array_keys(self::SIMPLE), self::YES_NO) as $name) {
             $f->problem((string) $name, 'This cannot be changed here.');
         }
         if ($new || array_key_exists('name', $sent)) {
@@ -299,9 +299,6 @@ final class ClassCalls
             // It stands on the lodge as "Room 12 Lodge" (D24). null or "" takes it away.
             $out['room_number'] = $room === null || $room === '' ? null : (is_string($room) && preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9 -]{0,6}[A-Za-z0-9])?$/D', $room)
                 && self::className($room) !== null ? $room : $f->problem('room_number', 'Use up to 8 letters and numbers, such as 12 or B-204, and no rude words.'));
-        }
-        if (array_key_exists('tz', $sent)) {
-            $out['tz'] = ZoneNames::tidy($sent['tz']) ?? $f->problem('tz', 'Pick a time zone from the list.');
         }
         foreach (['max_students' => [1, Enrollments::seatCap($call->app->config)]] + self::SIMPLE as $name => $allowed) {
             if (array_key_exists($name, $sent)) {

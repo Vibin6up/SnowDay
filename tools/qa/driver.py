@@ -252,7 +252,7 @@ class Browser(shot.Browser):
     def shot(self, name, quality=82): f = super().shot(name, quality); self.listen(); return f
     def errors(self):
         """As in shot.py, without the game's note that the picture is slow here (js/boot/notes.js): that is this computer drawing in software."""
-        self.listen(); return [e for e in super().errors() if e != "[console.warn] Snow Day: start SD-SLOW"]
+        self.listen(); return [e for e in super().errors() if e not in ("[console.warn] Snow Day: start SD-SLOW", "[console.warn] Snow Day: start SD-SOUND")]      # and the sound card of a busy computer that starts late; tools/test_boot.py tests both notices
 
     def close(self):
         if self.sid and not self.dead:

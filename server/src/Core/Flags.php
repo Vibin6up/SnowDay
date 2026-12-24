@@ -40,6 +40,9 @@ final class Flags
     /** @var array<string,string>|null */
     private ?array $stored = null;
 
+    /** The site this database belongs to (bin/common.php), read together with the flags; null when none is written down. */
+    private ?string $site = null;
+
     public function __construct(private readonly Db $db)
     {
     }
@@ -48,6 +51,15 @@ final class Flags
     public function get(string $name): bool|int|string
     {
         return self::typed($name, $this->stored()[$name] ?? self::LIST[$name][1]);
+    }
+
+    /**
+     * Whose database is this? Costs nothing extra: every call but /health reads the flags anyway, once, and this is one more row.
+     */
+    public function site(): ?string
+    {
+        $this->stored();
+        return $this->site;
     }
 
     /** @return array<string,bool|int|string> every flag */
@@ -113,7 +125,7 @@ final class Flags
             return $this->stored;
         }
         try {
-            $rows = $this->db->all("SELECT k, v FROM app_kv WHERE k LIKE 'flag.%'");
+            $rows = $this->db->all("SELECT k, v FROM app_kv WHERE k LIKE 'flag.%' OR k = 'site.name'");
         } catch (\PDOException $e) {
             if (!Db::isMissingTable($e)) {
                 throw $e;
@@ -122,6 +134,10 @@ final class Flags
         }
         $this->stored = [];
         foreach ($rows as $row) {
+            if ($row['k'] === 'site.name') {
+                $this->site = $row['v'];
+                continue;
+            }
             $name = substr($row['k'], 5);
             if (self::allowed($name, $row['v'])) {
                 $this->stored[$name] = $row['v'];

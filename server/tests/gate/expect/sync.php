@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 $list = fn (string $before, string $keys): string => preg_replace('/(\S+)/', "$before.$1", $keys);
-$common = 'server_time account wallet wallet.balance wallet.rev inventory inventory.[] once once.day once.today once.today.[] once.ever once.ever.[] gifts gifts.[] gifts.[].id gifts.[].coins gifts.[].reason gifts.[].at';
+$common = 'server_time day day.id day.left_s account wallet wallet.balance wallet.rev inventory inventory.[] once once.day once.today once.today.[] once.ever once.ever.[] gifts gifts.[] gifts.[].id gifts.[].coins gifts.[].reason gifts.[].at';
 $sections = '';
 foreach (['look', 'equip', 'porch', 'prefs', 'progress'] as $name) {
     $sections .= " sections.$name sections.$name.r sections.$name.rev sections.$name.value sections.$name.value.*";

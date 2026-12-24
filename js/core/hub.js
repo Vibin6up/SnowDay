@@ -2447,7 +2447,9 @@
     E.clearWorld(); E.snowAt(0, -4); E.resetFog(); kid.poseHook = null;
     const W = E.world;
     W.add(S.ground(90)); W.add(S.mountains());
-    const house = S.house(); house.position.set(0, 0, -8); W.add(house);
+    /* the child's own front door and porch, as they are in town: what was just bought must not be missing here */
+    const mine = opts.noSigns && SD.save.player && SD.Town && SD.Town.homeFront ? SD.Town.homeFront(SD.save.player) : null;
+    const house = S.house({ noDoor: !!mine }); house.position.set(0, 0, -8); if (mine) house.add(mine); W.add(house);
     W.add(S.drifts([[-27, -24, 22, 5.5, 13], [25, -26, 24, 6.5, 13], [0, -34, 34, 4.5, 12], [-36, -6, 13, 3.6, 17], [36, -4, 13, 3.8, 17], [-13, -17, 9, 2.2, 6], [14, -18, 10, 2.4, 6],
       [-7.2, -3.9, 2.0, 0.6, 1.1], [7.6, -3.9, 2.2, 0.7, 1.2], [-19.5, 3, 3.4, 1.1, 2.6], [19.5, 2.5, 3.2, 1.0, 2.4], [-20, 10, 5, 1.2, 3], [20.5, 10, 5, 1.3, 3], [-23, -4, 5, 1.6, 4], [23, -5, 5, 1.7, 4]]));
     const trees = [[-11.5, -8, 1.25], [-15, -2.5, 1.0], [12, -7.5, 1.35], [15.5, -1.5, 0.95], [-8.5, -14, 1.5], [9, -14.5, 1.3], [-19, -9, 1.55], [19.5, -10, 1.45], [-18.5, 5.5, 1.1], [18.5, 5.5, 1.05],
@@ -2496,7 +2498,7 @@
     };
     state = { upd, signs };
   };
-  Hub.exit = function () { if (!state) return; E.offUpdate(state.upd); E.pointerHandler = null; state = null; };
+  Hub.exit = function () { if (!state) return; if (SD.Town && SD.Town.homeFront) SD.Town.homeFront(null); E.offUpdate(state.upd); E.pointerHandler = null; state = null; };
 
   SD.Hub = Hub;
 })(window.SD);

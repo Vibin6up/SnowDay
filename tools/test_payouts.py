@@ -25,7 +25,7 @@ answers, takes time to think, chases pickups and can leave halfway.
 """
 import argparse, concurrent.futures, itertools, json, math, os, random, statistics, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import playbot, shot
+import clocks, playbot, shot
 from qa import driver
 
 with open(os.path.join(shot.ROOT, "tests", "payouts.json"), encoding="utf-8") as fh: PINS = json.load(fh)
@@ -40,7 +40,7 @@ LUCK = {}    # grade -> in the game's world / on the card -> chance that a guess
 GUESS_MOST = 0.9          # the best way of guessing may earn this share of careful play's coins a minute
 STRUGGLING_LEAST = 0.65   # a 45% child's session against a 75% child's. Even a full finish bonus for everybody would give 0.69: what is
                           # missing is right answers (and Santa's question). The owner wants skill to matter, so 0.65 is the floor
-SPREE = ("skating", "bakery", "snowman", "studio")
+SPREE = ("sled", "skating", "bakery", "snowman", "studio")
 # how a guesser taps and what they do then: "slow" = just past the "fast wrong" limit; "sly" = fast until one more fast wrong
 # answer would close the answers for a while, then slow; "tune" = work on the tune until its bonus is full; "reload" = answer
 # everything, then reload the page and come back. "mixed" = careful on every second question: not guessing, only reported
@@ -85,7 +85,7 @@ def stars_of(right, total, grade):
 
 # ---- small openings in the served game files, for the bot only (the files on disk are not touched)
 PATCH = {
-    "js/games/sled.js": [("      const report = (extra) => { if (HOOK)", "      window.__chase={fl,get SZ(){return SZ},set tx(v){tx=v},get rs(){return rs},get phase(){return phase}};\n      const report = (extra) => { if (HOOK)")],
+    "js/games/sled.js": [("      const report = (extra) => { if (HOOK)", "      window.__chase={fl,get SZ(){return SZ},set tx(v){if(!goReq)tx=v},get rs(){return rs},get phase(){return phase}};\n      const report = (extra) => { if (HOOK)")],
     "js/games/delivery.js": [("      function syncInstanced() {", "      window.__chase={fl:parcelsPool,get SZ(){return PZ},set tx(v){tx=v},get rs(){return rs},get phase(){return phase}};\n      function syncInstanced() {")],
     "js/games/skating.js": [("      function reportTestState() {", "      window.__skate=()=>({x:kx,z:kz,v:Math.hypot(vx,vz),put(x,z){kx=prevKx=x;kz=prevKz=z;vx=vz=0;hasTarget=false}});\n      function reportTestState() {")],
     "js/games/snowball.js": [("autoT = U.rand(0.55, 1.0); autoAim();", "autoT = U.rand(0.55, 1.0) * 1.4; autoAim();"), ("aim.y += U.rand(-0.3, 0.3);", "aim.y += U.rand(-0.3, 0.3) * 2;")],
@@ -165,7 +165,7 @@ BOT = r"""(function(){
   if(o.farm&&t-s.t0>o.farm){SD.Games.quit();return}
   const w=want();['sled','delivery'].forEach(k=>{if(window[HK[k]])window[HK[k]].steer=w?'right':'wrong'});if(window[HK.cocoa])SD_COCOA_TEST.auto=w?true:'wrong';
   // fast = as fast as the honest-try rule (QUX-05) lets an answer count
-  const think=s.sure?9:o.fast&&q?(SD.Q.minReadMs?SD.Q.minReadMs(q)/1000:1):o.thinks?o.thinks[rec%o.thinks.length]:o.think;if(window[HK.cocoa])SD_COCOA_TEST.th=think;
+  const think=s.sure?9:o.fast&&q?(SD.Q.minReadMs?SD.Q.minReadMs(q)/1000:1):o.thinks?o.thinks[rec%o.thinks.length]:o.think;if(window[HK.cocoa])SD_COCOA_TEST.th=think;if(window[HK.sled]&&!o.idle)SD_SLED_TEST.think=s.slow?Math.max(think,(s.lock||0)+RUSH().secs+.05):think;      // the sled goes when the child says Go: after thinking, or as soon as a guesser may
   const c=$('qCard');if(c.classList.contains('open')&&!s.openT&&!$('qAnswers').classList.contains('wait'))s.openT=t;
   if(c.classList.contains('open')){const nb=$('qNext');
    if(!nb.hidden){if(!s.nb)s.nb=t;else if(t-s.nb>o.read)nb.click()}
@@ -328,6 +328,7 @@ def two_tabs(root):
     return fails
 
 def main():
+    clocks.pin()
     ap = argparse.ArgumentParser()
     ap.add_argument("--before"); ap.add_argument("--only", default="play,extra,bots,personas"); ap.add_argument("--games", default=",".join(GAMES))
     ap.add_argument("--root", default=shot.ROOT); ap.add_argument("--pace-json", help=argparse.SUPPRESS)
@@ -381,7 +382,7 @@ def main():
             if g in SPREE:
                 for gr in GRADES:
                     for way, leave in WAYS + ([("fast", "tune"), ("sly", "tune"), ("mixed", "tune")] if g == "studio" else []):
-                        o = {"grade": gr, "fast": 1, "read": .1, "roll": .5, "compose": (60 if way == "mixed" else 46) if leave == "tune" else .6, "note": 3 if leave == "tune" else 0, "way": way, "spree": 320 if g == "bakery" else 220, "who": f"{g}{gr}{way}{leave}", "keepLog": 1}
+                        o = {"grade": gr, "slope": SLOPE[gr], "fast": 1, "read": .1, "roll": .5, "compose": (60 if way == "mixed" else 46) if leave == "tune" else .6, "note": 3 if leave == "tune" else 0, "way": way, "spree": 320 if g == "bakery" else 220, "who": f"{g}{gr}{way}{leave}", "keepLog": 1}
                         if leave in ("end", "wrong", "reload"): o.update(leave=leave, n=len(ANSWERS[g]))
                         jobs.append((f"spree {way} {leave}", g, o))
     if "personas" in only: jobs += persona_jobs(games)

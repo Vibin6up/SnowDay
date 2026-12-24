@@ -25,13 +25,14 @@ $set = $s->row('SELECT appearance_grade, q_grade_math, q_grade_ela, game_json, r
 same([3, 3, 3, '{}', 1], array_values($set), 'the settings row');
 ok(!str_contains($r['text'], '"' . $s->idOf($a) . '"') && !isset($a['owner_user_id'], $a['public_id']), 'no inner numbers');
 $s->flag('default_lots', '15');
-same(15, ($b = $make($t, ['tz' => 'America/Chicago', 'domain_lock' => 'any'])['json'])['lots_per_neighborhood'], 'lots follow the site default (D15)');
-same(['America/Chicago', 'any'], [$b['tz'], $b['domain_lock']], 'another zone, open to any school');
-same(['America/New_York', 'America/Indiana/Indianapolis', 'America/Indiana/Indianapolis'], array_map(fn ($tz) => $t->call('PATCH', "/teacher/classes/{$b['id']}", ['tz' => $tz])['json']['tz'] ?? null,
-    ['US/Eastern', 'US/East-Indiana', 'America/Indianapolis']), 'an old name of a zone: stored under the name of today');
+same(15, ($b = $make($t, ['domain_lock' => 'any'])['json'])['lots_per_neighborhood'], 'lots follow the site default (D15)');
+same('any', $b['domain_lock'], 'open to any school');
+same([422, 'This cannot be changed here.'], [($r = $t->call('PATCH', "/teacher/classes/{$b['id']}", ['tz' => 'America/New_York']))['status'], $r['json']['error']['fields']['tz'] ?? null], 'no class picks a time zone: the school day is the site\'s');
+same(['America/New_York', 'America/Indiana/Indianapolis', 'America/Indiana/Indianapolis', null, null], array_map([SnowDay\Classes\ZoneNames::class, 'tidy'],
+    ['US/Eastern', 'US/East-Indiana', 'America/Indianapolis', 'Mars/Base', ['UTC']]), 'an old name of a zone is read as the name of today');
 foreach (['no name' => ['name' => ''], 'a long name' => ['name' => str_repeat('a', 41)], 'a rude name' => ['name' => 'Shit Room'], 'rude in bits' => ['name' => 'f u c k'], 'rude with numbers' => ['name' => 'Class of sh1t'], 'rude with a dash' => ['name' => 'sh-it'], 'rude in two' => ['name' => 'sh it'],
     'a rude room in numbers' => ['room_number' => 'P00P'], 'a rude room with one number' => ['room_number' => 'SH1T'], 'a rude room in bits' => ['room_number' => 's h-i t'], 'an unseen letter' => ['name' => "Ro\u{3164}om"], 'markup' => ['name' => '<b>Room</b>'], 'only dots' => ['name' => '...'],
-    'an emoji' => ['name' => "Room \u{1F600}"], 'hidden signs' => ['name' => "Ro\u{200B}om"], 'grade 6' => ['grade' => 6], 'grade "3"' => ['grade' => '3'], 'a zone that is none' => ['tz' => 'Mars/Base'], 'a list as zone' => ['tz' => ['UTC']],
+    'an emoji' => ['name' => "Room \u{1F600}"], 'hidden signs' => ['name' => "Ro\u{200B}om"], 'grade 6' => ['grade' => 6], 'grade "3"' => ['grade' => '3'], 'a zone' => ['tz' => 'America/Chicago'],
     'a long room' => ['room_number' => '123456789'], 'a rude room' => ['room_number' => 'POOP'], 'a room with signs' => ['room_number' => '1<2'], 'a word nobody knows' => ['owner_user_id' => 1], 'too many children' => ['max_students' => 61]] as $what => $wrong) {
     $r = $make($t, $wrong);
     same([422, array_keys($wrong)], [$r['status'], array_keys($r['json']['error']['fields'] ?? [])], "refused: $what");
@@ -88,9 +89,9 @@ same([409, 'class_limit_reached'], said($make($x)), "the owner's own limit for o
 echo "- changing a class\n";
 $at = "/teacher/classes/{$a['id']}";
 $r = $t->call('PATCH', $at, ['name' => 'Fir Room', 'room_number' => 7, 'join_mode' => 'locked', 'max_students' => 25, 'lots_per_neighborhood' => 30, 'presence_cap' => 12, 'move_cooldown_min' => 0,
-    'student_session_days' => 5, 'allow_guest' => false, 'keep_next_year' => true, 'login_mode' => 'both', 'tz' => 'America/New_York']);
-same([200, 'Fir Room', '7', 'locked', 25, 30, 12, 0, 5, false, true, 'both', 'America/New_York'], [$r['status'], ...array_map(fn ($k) => $r['json'][$k], ['name', 'room_number', 'join_mode', 'max_students',
-    'lots_per_neighborhood', 'presence_cap', 'move_cooldown_min', 'student_session_days', 'allow_guest', 'keep_next_year', 'login_mode', 'tz'])], 'everything a teacher may set');
+    'student_session_days' => 5, 'allow_guest' => false, 'keep_next_year' => true, 'login_mode' => 'both']);
+same([200, 'Fir Room', '7', 'locked', 25, 30, 12, 0, 5, false, true, 'both'], [$r['status'], ...array_map(fn ($k) => $r['json'][$k], ['name', 'room_number', 'join_mode', 'max_students',
+    'lots_per_neighborhood', 'presence_cap', 'move_cooldown_min', 'student_session_days', 'allow_guest', 'keep_next_year', 'login_mode'])], 'everything a teacher may set');
 same(null, $t->call('PATCH', $at, ['room_number' => null])['json']['room_number'], 'the room number can go again');
 same([422, ['status', 'join_code', 'name']], [($r = $t->call('PATCH', $at, ['status' => 'deleted', 'join_code' => 'AAAAAA', 'name' => null]))['status'], array_keys($r['json']['error']['fields'])], 'and nothing else');
 $s->run('UPDATE class_settings SET q_grade_math = 1 WHERE class_id = ?', [$s->idOf($a)]);

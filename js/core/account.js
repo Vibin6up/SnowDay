@@ -67,6 +67,7 @@
   }
   /** As send, for somebody signed in. Another tab may have signed in again: the same person's call goes once more with the new proof. */
   async function call(method, path, body) {
+    if (over()) throw { code: "not_signed_in", status: 401 };
     try { return await send(method, path, body); }
     catch (e) {
       if (e.code !== "forbidden" || body === undefined || !A.user) throw e;
@@ -82,14 +83,22 @@
      (the teacher pages read it too: teach/js/backends/http.js), and the first thing any page says to the server is "end this". */
   let ending = null, leaving = false, stale = false;
   A.unfinished = () => readMark().out || 0;
+  /** One tab at a time, and not while another one's save is on its way: that would come to the server after its sign-in is over (sync.js, alone()). */
+  const quiet = (fn) => {
+    const L = navigator.locks; if (!L || !L.request) return fn();
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 9000);
+    return L.request("snowDay.sync", { signal: stop.signal }, () => { clearTimeout(t); return fn(); }).catch((e) => { if (e && e.name === "AbortError") return fn(); throw e; });
+  };
+  /** Has the sign-in of this page ended, here or in another tab? Then nothing more is asked in its name. */
+  const over = () => !!A.user && !leaving && readMark().on === 1 && readMark().id !== A.user.id;
   /** End the old sign-in at the server. True when it is over. */
-  A.finishOut = () => ending || (ending = (async () => {
-    if (!A.unfinished()) return true;
+  A.finishOut = () => ending || (ending = quiet(async () => {
+    if (!A.unfinished()) return true;                  // another tab has just done it
     try { csrf = (await send("GET", "/me", undefined, 8000)).csrf; await send("POST", "/auth/logout", {}, 8000); }
     catch (e) { A.closed = e.code === "accounts_off"; if (e.code !== "not_signed_in") return false; }
     csrf = ""; mark({ out: undefined });
     return true;
-  })().finally(() => { ending = null; }));
+  }).finally(() => { ending = null; }));
   /** Now and then, until it worked. Then the page starts again: nothing of the last player stays in its memory. A guest who plays meanwhile goes on to the title first. */
   A.tryOut = async () => {
     if (leaving || booting || !A.unfinished() || !(await A.finishOut())) return;
@@ -119,8 +128,8 @@
     A.notice = me.notice || null;
     A.state = "in"; A.expired = A.wasEnded = false; A.connected = true;
     if (A.klass) A.waiting = false;
-    const s = me.session || {}, until = Math.min(s.expires_at || 0, s.idle_expires_at || Infinity);
-    setHere(s.expires_at); mark({ on: 1, id: u.id, until, adult: u.role !== "student", wait: A.waiting, out: undefined, ended: undefined });
+    const s = me.session || {}, off = me.server_time ? Date.now() - me.server_time : 0, until = Math.min(s.expires_at || 0, s.idle_expires_at || Infinity) + off;      // by this device's clock, which may be wrong
+    setHere(s.expires_at + off); mark({ on: 1, id: u.id, until, adult: u.role !== "student", wait: A.waiting, out: undefined, ended: undefined });
   }
   /** here: this page started with that sign-in, so what this computer has of the account was written in it (sync.js, open()). */
   async function settle(me, here) {
@@ -128,7 +137,10 @@
     take(me);
     if (!A.user.needsCode) {                           // this account's own save (sync.js): from now on S.players has its player and nobody else
       await SD.save.signIn(Object.assign({ here }, me)).catch(() => { nobody(); throw { code: "offline", status: 0 }; });
-      if (!heard) heard = SD.Sync.on("config", (c) => { A.config = c; A.fit(); changed(); });   // the teacher changed something
+      if (!heard) {
+        heard = SD.Sync.on("config", (c) => { A.config = c; A.fit(); changed(); });   // the teacher changed something
+        SD.Sync.on("state", (s) => { if (s.code === "not_signed_in" && A.user && !A.expired && !leaving) { trouble({ code: s.code }); changed(); } });      // the save heard it first: nobody asks again
+      }
     }
     A.fit(); await config();
     changed();
@@ -141,7 +153,7 @@
   /** What a failed call says about the connection. */
   function trouble(e) {
     // The marker forgets the account at once: a reload without the server must not let the next child go on as this one.
-    if (e.code === "not_signed_in") { A.expired = true; mark({ id: undefined, until: undefined, ended: 1 }); }
+    if (e.code === "not_signed_in") { A.expired = true; if (!over()) mark({ id: undefined, until: undefined, ended: 1 }); }
     else if (e.status === 0 || e.status >= 500) A.connected = false;
   }
 
@@ -245,7 +257,8 @@
   A.retry = () => { if (A.state === "off" && readMark().on && Date.now() - bootAt > 20000) start(true); };
   /** A sign of life: is the sign-in still good, has the teacher changed something or let the child in? */
   A.beat = async function () {
-    if (A.state !== "in" || A.expired || booting) return;
+    if (A.state !== "in" || A.expired || booting || leaving) return;
+    if (over()) { trouble({ code: "not_signed_in" }); changed(); return; }
     try {
       const wasOff = !A.connected;
       if (++beats % 5 === 0 || wasOff || A.waiting || A.isAdult() || A.user.needsCode) {

@@ -18,6 +18,8 @@ final class Rules
     public const BONUS_MAX = 150;           // D54: the weekly bonus (the owner's last word on its size: 150)
     public const SANTA_CATCH = 5;           // D51, D70: a present
     public const SANTA_BONUS = 20;          // its bonus question
+    public const DAY_EDGE_MS = 600000;      // this close to midnight the day an event names is taken: two clocks are never quite the same
+    public const SANTA_BANK_DAYS = 14;      // paid visits may arrive late, from days without a network: four for each of the last so many days
     public const SANTA_PAID_A_DAY = 4;      // D78: Santa pays on four visits a day; after that an ornament only
     // Fly-bys are ten minutes apart (D51), but one present may wait at the child's door (never two, D100) and be opened beside the
     // next one on the ground. So this many paid presents may come within the time below; one more is called too soon.

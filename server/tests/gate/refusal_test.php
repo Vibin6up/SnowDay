@@ -342,7 +342,7 @@ foreach ($routes as $name => $route) {
         if ($row['for'] === 'everybody') {
             continue;
         }
-        $strip = fn (string $text): string => (string) preg_replace('/"(server_time|(idle_)?expires_at|asked_at|approved_at|created_at|archived_at|csrf|code|id|pictures)":("[^"]*"|\d+|\[[^\]]*\])/', '', $text);      // new or random each time
+        $strip = fn (string $text): string => (string) preg_replace('/"(server_time|left_s|(idle_)?expires_at|asked_at|approved_at|created_at|archived_at|csrf|code|id|pictures)":("[^"]*"|\d+|\[[^\]]*\])/', '', $text);      // new or random each time
         $once = function (array $extra) use ($row, $changes, $ready, $w, $route, $path, $caller, $bodyFor, $strip): array {
             $changes && $ready();
             [$body, $more] = $bodyFor($caller);
@@ -409,6 +409,25 @@ foreach ($routes as $name => $route) {
 foreach (array_diff_key($found, $routes) as $name => $list) {
     echo "FAIL  $name: " . implode('; ', $list) . "\n";
 }
+
+// ---------- does the look at the replies itself work? A number by chance is no leak; the same number anywhere on purpose is one ----------
+$id = World::id('pictures_b');
+$hex = fn (int $n): string => substr("a{$id}bc" . str_repeat('0123456789abcdef', 4), 0, $n);         // random looking, with the number in it
+$reply = fn (array $error = [], array $headers = [], array $more = []): array => ['status' => 403, 'headers' => $headers + ['x-request-id' => $hex(12), 'content-type' => 'application/json; charset=utf-8'],
+    'json' => $j = $more + ['error' => $error + ['code' => 'forbidden', 'message' => 'You cannot do that here.']], 'text' => json_encode($j)];
+$chance = [$reply(), $reply([], ['etag' => '"' . $hex(16) . '"']), $reply([], ['set-cookie' => "__Host-sd={$hex(64)}; Path=/; HttpOnly\n__Host-sd_nonce=1800000000.{$hex(64)}; Path=/"]), $reply([], [], ['me' => ['csrf' => $hex(64)]]), $reply([], [], ['nonce' => $hex(32)]),
+    $reply([], [], ['names' => [['handle' => $hex(30)]]])];
+same(array_fill(0, count($chance), []), array_map(fn ($r) => $w->leaks($r, 'waiting'), $chance), 'seven digits by chance in a random value (request id, session, csrf, nonce, handle, fingerprint) are no leak');
+$real = [
+    'the message' => $reply(['message' => "Child $id is not yours."]), 'a word of the message' => $reply(['message' => "u$id"]), 'the code' => $reply(['code' => "no_$id"]), 'retry_after' => $reply(['retry_after' => $id]), 'a field' => $reply(['fields' => ['sid' => "$id"]]),
+    'the name of a field' => $reply(['fields' => ["s$id" => 'x']]), 'a deep value' => $reply([], [], ['a' => [['b' => ['id' => $id]]]]), 'the request id' => $reply([], ['x-request-id' => "req-$id"]), 'the request id, filled up' => $reply([], ['x-request-id' => sprintf('%012d', $id)]),
+    'another header' => $reply([], ['location' => "/teach/#$id"]), 'an etag' => $reply([], ['etag' => "\"$id\""]), 'a cookie' => $reply([], ['set-cookie' => "__Host-sd=$id; Path=/"]), 'an unknown cookie' => $reply([], ['set-cookie' => "who={$hex(64)}; Path=/"]),
+    'an etag that begins with it' => $reply([], ['etag' => "\"{$id}abcdef012\""]), 'an etag that begins with it, digits behind' => $reply([], ['etag' => "\"{$id}0123456ab\""]), 'csrf that ends with it' => $reply([], [], ['me' => ['csrf' => str_repeat('b', 56) . "9$id"]]), 'an etag that ends with it' => $reply([], ['etag' => "\"abcdef012$id\""]), 'a session that begins with it' => $reply([], ['set-cookie' => '__Host-sd=' . $id . str_repeat('a', 57) . '; Path=/']),
+    'csrf' => $reply([], [], ['me' => ['csrf' => "$id"]]), 'a handle' => $reply([], [], ['names' => [['handle' => "u-$id"]]]), 'a random name on another value' => $reply([], [], ['token_of' => $hex(64)]),
+    'beside a random value that holds it too' => $reply(['message' => "x$id"], ['x-request-id' => $hex(12)]), 'text that is no JSON' => ['json' => null, 'text' => "oops $id"] + $reply(),
+];
+$missed = array_keys(array_filter($real, fn ($r) => $w->leaks($r, 'waiting') === []));
+same([], $missed, 'and a real one is caught in each of ' . count($real) . ' places');
 
 // ---------- the test sign-in exists on a developer's computer only ----------
 $values = require "$w->folder/config.php";

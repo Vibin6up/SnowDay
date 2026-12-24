@@ -69,6 +69,7 @@ final class Apply
     private array $got = [];                        // what had arrived on it before this batch (the sync_days row)
     private array $add = [];                        // and what this batch adds to it
     private array $santa = [];                      // local day => the Santa claims of that day: [bonus, paid, at]
+    private int $santaLeft = 0;                     // how many paid visits may still arrive
     private ?int $soon = null;                      // the newest "t" among the events whose time came out ahead of now
     private ?int $old = null;                       // and among those that came out over 60 days back
     private int $waits = 0;                         // coin events of this batch that must wait: their coins are not here yet
@@ -157,6 +158,12 @@ final class Apply
             $this->owned = array_fill_keys(array_column($db->all('SELECT item_id FROM inventory WHERE user_id = ?', [$u]), 'item_id'), true);
         }
         $this->readClaims($new, isset($types['gift_received']));
+        if (isset($types['santa'])) {
+            $first = (new \DateTimeImmutable($this->today))->modify('-' . (Rules::SANTA_BANK_DAYS - 1) . ' days')->format('Y-m-d');
+            $born = Clock::day((int) strtotime($db->one('SELECT created_at FROM users WHERE id = ?', [$u])['created_at'] . ' UTC') * 1000, $this->who['tz']);
+            $days = (int) (new \DateTimeImmutable(max($first, min($born, $this->today))))->diff(new \DateTimeImmutable($this->today))->days + 1;
+            $this->santaLeft = Rules::SANTA_PAID_A_DAY * $days - (int) $db->one('SELECT COALESCE(SUM(santa), 0) AS n FROM sync_days WHERE user_id = ? AND day >= ?', [$u, $first])['n'];
+        }
         if (array_intersect_key($types, array_flip(self::LEDGER_KINDS))) {
             $this->readEarned($new);
         }
@@ -351,7 +358,16 @@ final class Apply
 
     private function dayOf(array $e): string
     {
-        return Clock::day($this->at($e)[0], $this->who['tz']);
+        $at = $this->at($e)[0];
+        $day = Clock::day($at, $this->who['tz']);
+        // A fly-by and a once-a-day find name their day. Around midnight that one counts, so nothing is paid twice, or refused, for a second between two clocks.
+        $named = $e['d']['day'] ?? (preg_match('/^d(\d{4})(\d\d)(\d\d)-/', (string) ($e['d']['flyby'] ?? ''), $m) ? "$m[1]-$m[2]-$m[3]" : null);
+        foreach ($named === null || $named === $day ? [] : [-Rules::DAY_EDGE_MS, Rules::DAY_EDGE_MS] as $edge) {
+            if (Clock::day($at + $edge, $this->who['tz']) === $named) {
+                return $named;
+            }
+        }
+        return $day;
     }
 
     private const WAIT = '~';
@@ -456,10 +472,10 @@ final class Apply
         }
         $paid = !$bonus && $d['coins'] > 0;
         if ($paid) {
-            // D78: Santa pays on four visits a day. Counted on the day the event names and on the day it arrives, so a
-            // made-up date finds no fifth. D51: and the paid ones are minutes apart.
+            // D78: Santa pays on four visits a day. Counted on the day the event is from, and by when they arrive: four for
+            // each of the last days there was an account, so a week without a network loses nothing and a made-up date finds no fifth. D51: and the paid ones are minutes apart.
             $before = array_values(array_filter($ofDay, fn ($c) => $c[1]));
-            if (count($before) >= Rules::SANTA_PAID_A_DAY || $this->got['santa'] + $this->add['santa'] >= Rules::SANTA_PAID_A_DAY) {
+            if (count($before) >= Rules::SANTA_PAID_A_DAY || $this->santaLeft - $this->add['santa'] <= 0) {
                 $flags[] = 'santa_limit';
             }
             if (self::crowded(array_column($before, 2), $e['at'])) {

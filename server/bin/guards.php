@@ -59,7 +59,9 @@ const SD_GUARDS = [
 
 sd_cli(function (): void {
     global $argv;
-    $pdo = sd_pdo(sd_config(), 'migrate');
+    $config = sd_config();
+    $pdo = sd_pdo($config, 'migrate');
+    sd_own_database($pdo, sd_site($config));
     $only = in_array('--status', $argv, true);
     $there = $pdo->query('SELECT trigger_name, action_statement FROM information_schema.triggers WHERE trigger_schema = DATABASE()')
         ->fetchAll(PDO::FETCH_KEY_PAIR);

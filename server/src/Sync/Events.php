@@ -125,6 +125,8 @@ final class Events
                     'key' => $key = self::known(self::word($d, 'key', self::KEY), Catalog::once(), 'unknown_key'),
                     'scope' => Catalog::once()[$key]['scope'],
                     'coins' => self::coins($d, 'coins', 0, self::MAX_COINS, 0),
+                    // The school day the game had then: believed only close to midnight (Apply::dayOf).
+                    'day' => is_string($d['day'] ?? null) && preg_match('/^20\d\d-\d\d-\d\d$/D', $d['day']) ? $d['day'] : null,
                     // The prize the device names decides nothing: only whether it is the list's own is looked at (not_a_prize).
                     'item' => ($item = self::word($d, 'item', self::ITEM, false)) === null ? null : (Catalog::items()[$item]['id'] ?? Catalog::OTHER),
                 ],

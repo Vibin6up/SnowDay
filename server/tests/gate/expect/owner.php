@@ -8,13 +8,13 @@ $code = 'id label ends_with state grants class_limit max_uses uses bound bound_d
 $preset = 'id hint role approval created_at expires_at';
 $rule = 'id domain outcome local_pattern priority note created_at accounts accounts.owner accounts.teachers accounts.parents accounts.waiting accounts.denied accounts.students accounts.picture_students';
 $waited = 'waiting_teachers waiting_teachers.[] ' . $in('waiting_teachers.[]', 'id display_name email asked_at') . ' more';
-$flags = 'flags flags.student_signup flags.parent_approval flags.earn_rate flags.teacher_gift_week flags.student_coin_gift flags.student_item_gifts_week allowed allowed.*';
+$flags = 'flags flags.student_signup flags.parent_approval flags.answers_upload flags.earn_rate flags.teacher_gift_week flags.student_coin_gift flags.student_item_gifts_week allowed allowed.*';
 $standing = 'role approval may_create_classes class_limit message note can_enter_code asked_at removed_after approved_at';
 
 // The owner's page, second half.
 $page = [
     'GET /owner/summary' => ['for' => 'site owner', 'keys' => 'people people.students people.teachers people.parents people.waiting people.paused signed_in_today signed_in_today.students signed_in_today.adults
-        classes classes.active classes.archived codes codes.unused codes.used codes.refused_last_7_days as_of'],
+        classes classes.active classes.archived codes codes.unused codes.used codes.refused_last_7_days school_day school_day.today school_day.tz as_of'],
     'GET /owner/auto-joined' => ['for' => 'site owner', 'keys' => 'accounts accounts.[] ' . $in('accounts.[]', "$account ending joined_at") . ' next'],
     'GET /owner/teacher-codes/refused' => ['for' => 'site owner', 'keys' => 'refused refused.[] refused.[].at refused.[].reason refused.[].account refused.[].account.* refused.[].code refused.[].code.*'],
     'PATCH /owner/domain-rules/{rule}' => ['for' => 'site owner, fresh', 'body' => ['note' => 'gate two'],

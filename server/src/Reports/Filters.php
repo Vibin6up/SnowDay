@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Reports;
 
 use SnowDay\Classes\{Agreement, ClassError};
-use SnowDay\Core\{Call, Fields};
+use SnowDay\Core\{Call, Fields, SchoolDay};
 use SnowDay\Settings\SkillList;
 use SnowDay\Sync\Clock;
 
@@ -78,8 +78,8 @@ final class Filters
             default => $bad->problem('safe', 'This must be 0 or 1.', false),
         };
 
-        // ---- dates, in the class's own school days
-        $f->today = Clock::day(Clock::ms(), (string) $call->class['tz']);
+        // ---- dates, in school days
+        $f->today = SchoolDay::today($call->app->config);
         $date = function (string $name, string $else) use ($text, $bad): string {
             $v = $text($name);
             if ($v === '') {

@@ -3,13 +3,15 @@ declare(strict_types=1);
 
 namespace SnowDay\Core;
 
+use SnowDay\Sync\Clock;
+
 /**
  * Counts tries per time window in the rate_limits table (PLAT-71). Rows older than a day are for the nightly clean-up.
  * Call it outside a transaction: a rollback would take the count back too.
  * Guarding a code or a password: hit() BEFORE looking, refund() when it was right. Looking first and counting after lets
  * many guesses sent at the same moment slip through.
  *
- * What a rule promises: at most N in each window of the CLOCK (12:00:00 to 12:00:59), not in any 60 seconds. Somebody who uses up
+ * What a rule promises: at most N in each window of the CLOCK (12:00:00 to 12:00:59; a day is the school day), not in any 60 seconds. Somebody who uses up
  * one window at its very end and the next at its start gets 2 x N close together, and never more than that. That is fine for all
  * the rules below: those for load have far more room than a factor of two; class and teacher codes typed by an account also count
  * by the day; and for the others (300 unknown class codes in ten minutes) twice as many at one moment is no more over a longer time.
@@ -17,6 +19,7 @@ namespace SnowDay\Core;
  */
 final class RateLimiter
 {
+    private const DAY = 86400;
     /** rule => list of [most tries, seconds]. A name is at most 15 letters: the bucket column holds 40. */
     private const RULES = [
         'auth_google' => [[600, 600]],              // per network: a whole school shares one address
@@ -46,7 +49,7 @@ final class RateLimiter
         'client_error_ip' => [[3000, 86400]],       // per network
     ];
 
-    public function __construct(private readonly Db $db, private readonly string $pepper, private readonly ?string $testClock = null)
+    public function __construct(private readonly Db $db, private readonly string $pepper, private readonly ?string $testClock = null, private readonly string $zone = 'UTC')
     {
     }
 
@@ -168,6 +171,8 @@ final class RateLimiter
 
     private function slot(string $rule, string $who, int $seconds): array
     {
-        return ["$rule:$seconds:$who", intdiv($this->now(), $seconds) * $seconds];
+        // A limit "a day" is one of the school day, like everything else a child has once or so many times a day (SchoolDay).
+        $now = $this->now();
+        return ["$rule:$seconds:$who", $seconds === self::DAY ? $now + Clock::untilNextDay($now * 1000, $this->zone) - $seconds : intdiv($now, $seconds) * $seconds];
     }
 }

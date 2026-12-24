@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Core;
 
 use SnowDay\Classes\{Agreement, AgreementError};
+use SnowDay\Sync\Clock;
 
 /** The front controller: takes a Request, runs every shared check in one fixed order, and gives back a Response. */
 final class App
@@ -16,9 +17,10 @@ final class App
 
     public function __construct(public readonly PrivateConfig $config, private readonly Router $router, private readonly Sessions $sessions)
     {
+        Clock::$shiftFile = $config->env === 'local' ? $config->dir . '/clock-shift' : null;
         $this->db = new Db($config);
         $this->flags = new Flags($this->db);
-        $this->limits = new RateLimiter($this->db, $config->get('ip_pepper'), RateLimiter::testClock($config->env));
+        $this->limits = new RateLimiter($this->db, $config->get('ip_pepper'), RateLimiter::testClock($config->env), SchoolDay::zone($config));
         $this->guard = new Guard($this->db);
         $this->log = new Log($config->dir . '/logs');
     }
@@ -104,6 +106,20 @@ final class App
             }
             $body = $request->json($route->maxBody, $route->mendText);
         }
+        // Two sites can live in one hosting account. A config that names the other one's database must not read or write a row there.
+        $mine = \sd_site(['env' => $this->config->env, 'origins' => $this->config->origins]);
+        $theirs = null;
+        $away = false;
+        try {
+            $theirs = $mine === '' ? null : $this->flags->site();
+        } catch (\PDOException $e) {
+            $route->duringMaintenance || throw $e;           // /health says in its own words that the database is away
+            $away = true;
+        }
+        if ($mine !== '' && $theirs !== $mine && !$away) {
+            $this->noteWrongSite($theirs, $mine);
+            throw ApiError::of('wrong_site', 60);
+        }
         if (!$route->duringMaintenance && $this->flags->get('maintenance')) {
             throw ApiError::of('maintenance', 60);
         }
@@ -131,6 +147,20 @@ final class App
             }
         }
         return ($route->handler)(new Call($this, $request, $ids, $body, $caller, $class, $student));
+    }
+
+    /** The reason, for the owner alone, and at most once in ten minutes: a class that tries again and again must not fill the log. */
+    private function noteWrongSite(?string $theirs, string $mine): void
+    {
+        $mark = $this->config->dir . '/logs/wrong-site';
+        if (is_file($mark) && time() - (int) @filemtime($mark) < 600) {
+            return;
+        }
+        is_dir(dirname($mark)) || @mkdir(dirname($mark), 0700, true);
+        @touch($mark);
+        error_log($theirs === null
+            ? "Snow Day: this database has no site written in it, so nobody can say that it is the one of $mine. No call is answered. Type: sh switch.sh migrate (docs/RELEASE.md, part 4, \"belongs to\")"
+            : "Snow Day: this database belongs to $theirs, but this config is for $mine. No call is answered. Look at dbname= in \"dsn\" in the private config. Or did the address change? docs/RELEASE.md, part 4, \"The site got a new address\"");
     }
 
     private static function checkAccess(string $access, Caller $caller): void
