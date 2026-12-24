@@ -1,0 +1,15 @@
+{
+  "name": "snow-day-rt-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zero-dependency binary WebSocket and HTTPS long-poll relay for Snow Day multiplayer neighborhoods.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test test/relay.test.mjs",
+    "swarm": "node tools/swarm.js"
+  }
+}
