@@ -50,6 +50,16 @@ body.a11y-xlarge #qCard{ --lp:1.34; }
 
 /* body: --bz scales pictures, equations and passages alike */
 .q-body > *{ zoom:var(--bz,1); }
+/* the reason: how it is done, a step to a line. A word problem's sentences too, where they would run long */
+.q-line{ display:block; }
+@media (min-width:700px){ .wp-s{ display:block; } }
+/* on a phone the reason has the whole width of the card, its button below; and the question is no smaller than the story */
+@media (max-width:560px){
+  #qCard .q-foot{ flex-wrap:wrap; justify-content:flex-end; gap:6px; } #qCard .feedback{ flex:1 0 100%; display:block; padding-bottom:4px; font-size:max(17px,calc(18px * var(--lp) * var(--k,1))); }
+  #qAnswers .ans:not(.long):not(.pic){ padding:6px 3px 6px 29px; }   /* a long number fits half the width */
+  #qCard .fb-icon{ float:left; width:28px; height:28px; border-width:2px; margin:0 8px 0 0; } #qCard .q-foot .btn{ min-height:48px; }
+  #qCard .ela-card:has(.wp-s){ font-size:22px; padding:.35em .6em; } #qCard.g-low .ela-card:has(.wp-s){ font-size:24px; } #qCard:has(.wp-s) .q-title{ font-size:max(22px,calc(var(--t) * var(--lp) * var(--k,1))); } #qCard.g-low:has(.wp-s) .q-title{ font-size:max(24px,calc(var(--t) * var(--lp) * var(--k,1))); }
+}
 .q-body svg{ max-width:100%; height:auto; max-height:min(30vh,280px); overflow:visible; }   /* long side labels ("15 cm") reach past the drawing */
 #qCard .ela-card{ font-size:clamp(22px,2.9vh,31px); line-height:1.5; }
 #qCard.g-low .ela-card{ font-size:clamp(26px,3.3vh,34px); }

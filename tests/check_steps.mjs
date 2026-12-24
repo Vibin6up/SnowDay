@@ -101,6 +101,12 @@ const flat = (v) => (Array.isArray(v) ? v.flatMap(flat) : v && typeof v === "obj
 const used = new Set();
 
 function check(id, q, bad, grade) {
+  // what must stay on one line is joined by spaces that do not break (Model.glue); everything below reads them as spaces
+  if (q.model && !q.pics) for (const s of [plain(q.explain), ...q.model.steps.flatMap((s) => [s.say, s.ask])]) {
+    if (/[\d¢▢)] [+−×÷] [\d$▢(]| R\d|=\u00A0?$/.test(s) || /[\d¢] [a-z]/.test(s) || /[\d¢▢)] = ?[\d$▢(]/.test(s) && !s.split(" ").some((x) => x.length > 20)) bad(`may break in the middle of a sum, or after a number: "${s}"`);
+  }
+  const flatten = (s) => (typeof s === "string" ? s.replace(/\u00A0/g, " ") : s);
+  q = { ...q, explain: flatten(q.explain), body: flatten(q.body), model: q.model && { ...q.model, steps: q.model.steps.map((s) => ({ ...s, say: flatten(s.say), ask: flatten(s.ask) })) } };
   const M = q.model; if (!M || !Array.isArray(M.steps) || !M.steps.length) return bad("no model");
   const right = q.answers.filter((a) => a.correct), key = right[0]; if (right.length !== 1) return bad("not one right answer");
   const words = [q.title, plain(q.body), q.speak, ...(q.parts || []).map((x) => x.say)].join(" "), asked = numbers(words), pics = inPictures(), facts = (FACTS[id] || []).map(String), choices = q.answers.flatMap((a) => numbers(a.text));
@@ -171,8 +177,9 @@ function check(id, q, bad, grade) {
   if (key.why || key.feedback) bad("the right answer has a mistake's tag");
   const early = [q.title, plain(q.body), q.speak, ex, q.explainSay, ...M.steps.map((s) => s.ask), ...q.answers.map((a) => a.feedback)].map((x) => tooEarly(String(x || ""), grade)).find(Boolean); if (early) bad(`the word "${early}" comes in a later grade`);
   if (q.answers.some((a) => /^[-−]\s*[\d.]/.test(String(a.text)) || a.value < 0)) bad("a choice under zero");
+  q.answers.forEach((a) => { if (/so close/i.test(a.feedback) && (a.why !== "off-by-one" || asked.includes(String(a.value)))) bad(`praise for ${a.text}, a number that stands in the question or no slip`); });
   if (!/_words$/.test(id)) q.answers.forEach((a) => { const no = a.why && untrue(id, a, q, drawn); if (no) bad("not true: " + no); });
-  q.answers.forEach((a) => { if (!a.why) return; used.add(a.why); if (!TAGS[a.why] || a.feedback !== TAGS[a.why]) bad("no sentence for the tag " + a.why); });
+  q.answers.forEach((a) => { if (!a.why) return; used.add(a.why); if (!TAGS[a.why] || a.feedback !== TAGS[a.why] && !/_words$/.test(id)) bad("no sentence for the tag " + a.why); });
 }
 const show = (v) => (typeof v === "object" ? JSON.stringify(v) : String(v));
 

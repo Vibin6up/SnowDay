@@ -23,7 +23,7 @@
     "added": "You added. This one asks you to take away.",
     "subtracted": "You took away. This one asks you to add.",
     "no-regroup": "Remember to carry when a place makes ten or more.",
-    "flipped-digits": "The digits in one place got flipped around. Trade first when there are not enough.",
+    "flipped-digits": "There is not enough on top in one place. Trade first.",
     "swapped-digits": "The digits are in each other’s places.",
     "added-digits": "You added the digits. Think about the place each one is in.",
     "wrong-place": "That is a different place. Check which place it is.",
@@ -31,16 +31,16 @@
     "lost-zero": "A zero is missing. It holds an empty place.",
     "extra-zero": "There is an extra zero at the end.",
     "sign-flipped": "The sign is turned around. It opens toward the bigger one.",
-    "hour-hand": "Look at the short hand again. It has not reached the next number yet.",
-    "minute-hand": "Look at the long hand again. It shows the minutes.",
+    "hour-hand": "The short hand has not reached the next number yet.",
+    "minute-hand": "The long hand shows the minutes.",
     "swapped-hands": "The hands are mixed up. The short hand shows the hour.",
     "counted-coins": "You counted the coins. Add up what each coin is worth.",
     "swapped-coins": "Two coins got mixed up. Check what each one is worth.",
     "skipped-one": "You jumped one time too many.",
     "wrong-jump": "Check how big each jump is.",
     "added-factors": "You added the two numbers. Think of equal groups.",
-    "one-group-off": "That is one group off. Count the groups again.",
-    "one-layer-off": "That is one layer off. Count the layers again.",
+    "one-group-off": "That is one group too many or too few.",
+    "one-layer-off": "That is one layer too many or too few.",
     "subtracted-not-divided": "You took away. Think of equal groups.",
     "rounded-wrong-way": "Check which one it is closer to.",
     "rounded-wrong-place": "You rounded to a different place.",
@@ -78,16 +78,17 @@
     "wrong-unit-fact": "Check how many small units make one big one.",
     "one-unit-only": "That is for just one of them.",
     "wide-or-narrow": "Check it with a square corner. Is it smaller or wider?",
-    "extra-number": "You used a number that is not needed. Read the question again.",
+    "extra-number": "One number is extra. You do not need it.",
     "skipped-first-step": "You left out a step. Something else has to be found first.",
     "wrong-order": "Those are the right steps, but in the wrong order.",
     "added-at-end": "Good start! The last step takes away, but you added.",
     "subtracted-at-end": "Good start! The last step adds, but you took away.",
-    "wrong-first-step": "Look at the first step again. Is it adding or taking away?",
+    "wrong-first-step": "The first step went the wrong way. Check if it adds or takes away.",
     "added-all": "You added all the numbers. Think about what happens in the story.",
     "multiplied": "You multiplied. This one asks you to divide.",
-    "group-size-off": "Each group is one too big or one too small. Check how many are in each group.",
-    "story-number": "That number is in the story. What does the question ask?",
+    "group-size-off": "Each group is one too big or one too small.",
+    "story-number": "That number is in the story, but it is not the answer.",
+    "put-together": "You put them together. This one asks how many more.",
     "one-hour-only": "That is for just one hour. The story has more hours.",
     "divided": "You divided. This one asks how many more.",
     "left-some-out": "Some are left over. They need a place too.",
@@ -210,11 +211,16 @@
     };
     return m;
   }
+  /** Joins what must stay on one line with spaces that do not break: a sum up to its result ("35 − 15 = 20", "32 R7"), a number and its word
+      ("6 tables"). A very long sum may break before its "=". */
+  const NB = "\u00A0";
+  Model.glue = (t) => t.replace(/([\d¢▢)]) ([+−×÷=]) (?=[\d$▢(])/g, `$1${NB}$2${NB}`).replace(/(\d) (?=R\d)/g, "$1" + NB).replace(/([\d¢]) (?=[a-z])/g, "$1" + NB)
+    .replace(/[\d$▢(][^ ]*\u00A0=\u00A0[^ ]*/g, (sum) => (sum.length > 28 ? sum.replace(NB + "=", " =") : sum));
   const LONG = 170;                 // letters the reason after a miss may have, so that the card and the games' banners can show it
   /** The reason in words: all the steps, or the short line when they are too many. */
   Model.explain = (o) => { const all = o.steps.map((s) => s.say).join(" "); return o.short && all.length > LONG ? o.short : all; };
   /** For a wrong answer that no known mistake gives: true for any of them. */
-  Model.PLAIN = "Look again at what the question asks.";
+  Model.PLAIN = "That is not it. Here is how to do it.";
   Model.show = show; Model.dec = dec; Model.TAGS = TAGS; Model.BLANK = BLANK;
   SD.Model = Model;
 })(window.SD);

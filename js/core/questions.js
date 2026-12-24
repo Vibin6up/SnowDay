@@ -814,7 +814,10 @@
           box.appendChild(w);
         });
         const nextLabel = i + 1 >= total ? "Done" : "Next";
-        const reason = (about) => `${about ? about + " " : ""}<span class="q-why">${q.explain || ""}</span>`;      // the mistake, if it is a known one, then how it is done
+        // one or two steps stand on a line each
+        const plainly = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), lines = q.model && !q.pics && q.model.steps.length < 3 ? q.model.steps.map((s) => plainly(s.say)) : [];
+        const how = lines.length && lines.join(" ") === q.explain ? lines.map((s) => `<span class="q-line">${s}</span>`).join(" ") : q.explain || "";
+        const reason = (about) => `${about ? about + " " : ""}<span class="q-why">${how}</span>`;      // the mistake, if it is a known one, then how it is done
         const place = () => { if (!done) layoutCard(o.retry ? "Try again!" : reason(q.answers.map((a) => a.feedback || "").sort((x, y) => y.length - x.length)[0]), nextLabel); else refitBody(); };
         openCard(); place();
         onRelayout = () => { place(); if (!done && ready) unlockIn(LOCK_MS); };    // the answers may have moved

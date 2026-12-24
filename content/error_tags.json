@@ -73,5 +73,6 @@
   {"id": "left-some-out", "teacher": "Dropped the remainder where one more group is needed to hold it."},
   {"id": "counted-part-group", "teacher": "Rounded up where only full groups count."},
   {"id": "gave-the-remainder", "teacher": "Gave the remainder instead of the number of groups."},
-  {"id": "gave-the-groups", "teacher": "Gave the number of groups instead of the remainder."}
+  {"id": "gave-the-groups", "teacher": "Gave the number of groups instead of the remainder."},
+  {"id": "put-together", "teacher": "Added the two amounts where the problem asks how many more."}
 ]

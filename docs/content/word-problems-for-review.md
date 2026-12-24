@@ -2,7 +2,7 @@
 
 Made by `node tests/check_words.mjs --doc` from `js/skills/gen/word_*.js`; `npm run verify` fails when it is out of date. Do not edit it here: change the story and make it again.
 
-For the language reviewer and for the owner. Every story stands here once, with one example at each size: 1 small numbers, 2 middle, 3 full size for the grade, 4 full size with **one extra number that nobody needs** (in the story as *12*). Names and numbers change each time a child gets the story. On the card the question stands on top and the story under it; the voice reads the story first and the question last.
+For the language reviewer and for the owner. Every story stands here once, with one example at each size: 1 small numbers, 2 middle, 3 full size for the grade, 4 full size with **one extra number that nobody needs** (in the story as *12*). Names and numbers change each time a child gets the story. On the card the question stands on top and the story under it; the voice reads the question, the story and the question once more.
 
 Look for: a sentence a child could read in two ways, a second answer that could be defended, a step that names the wrong thing, a wrong choice whose reason does not fit, anything unkind or untrue.
 
@@ -16,358 +16,358 @@ Indiana 2023: grade 1 is 1.CA.2, grade 2 is 2.CA.1, grade 3 is 3.CA.7 and 3.CA.2
 
 Join and separate, one step
 
-1. Finn makes 5 snowballs. Then Finn makes 3 more. **How many snowballs does Finn have now?**
+1. Lin makes 5 snowballs. Then Lin makes 3 more. **How many snowballs does Lin have now?**
    - Steps: Put the snowballs together: 5 + 3 = 8.
-   - Right: 8. Wrong: 2 (subtracted where the problem asks to add); 3 (gave a number from the story instead of working one out)
-2. Eli makes 4 snowballs. Then Eli makes 5 more. **How many snowballs does Eli have now?**
-   - Steps: Put the snowballs together: 4 + 5 = 9.
-   - Right: 9. Wrong: 4 (gave a number from the story instead of working one out); 1 (subtracted where the problem asks to add)
-3. Sam makes 5 snowballs. Then Sam makes 9 more. **How many snowballs does Sam have now?**
-   - Steps: Put the snowballs together: 5 + 9 = 14.
-   - Right: 14. Wrong: 4 (subtracted where the problem asks to add); 9 (gave a number from the story instead of working one out)
-4. Lin makes 7 snowballs. There are *2* birds in a tree. Then Lin makes 4 more. **How many snowballs does Lin have now?**
-   - Steps: Put the snowballs together: 7 + 4 = 11.
-   - Right: 11. Wrong: 9 (used a number from the story that is not needed); 4 (gave a number from the story instead of working one out)
+   - Right: 8. Wrong: 3 (“3 is how many more Lin makes. The question asks how many Lin has now.”) 2 (“You took away. This one asks you to add.”)
+2. Finn makes 6 snowballs. Then Finn makes 5 more. **How many snowballs does Finn have now?**
+   - Steps: Put the snowballs together: 6 + 5 = 11.
+   - Right: 11. Wrong: 6 (“6 is how many snowballs Finn makes first. The question asks how many Finn has now.”) 1 (“You took away. This one asks you to add.”)
+3. Kim makes 10 snowballs. Then Kim makes 5 more. **How many snowballs does Kim have now?**
+   - Steps: Put the snowballs together: 10 + 5 = 15.
+   - Right: 15. Wrong: 16 (“So close! You are just one off.”) 5 (“5 is how many more Kim makes. The question asks how many Kim has now.”)
+4. Jin makes 7 snowballs. There are *2* birds in a tree. Then Jin makes 5 more. **How many snowballs does Jin have now?**
+   - Steps: Put the snowballs together: 7 + 5 = 12.
+   - Right: 12. Wrong: 14 (“One number is extra. You do not need it.”) 5 (“5 is how many more Jin makes. The question asks how many Jin has now.”)
 
-### cocoa-cups
+### milk-cups
 
 Join and separate, one step
 
-1. There are 5 cups of cocoa. The kids drink 2 cups. **How many cups of cocoa are left?**
-   - Steps: Take away the cups they drink: 5 − 2 = 3.
-   - Right: 3. Wrong: 4 (the answer is one too many or one too few: a counting slip); 5 (gave a number from the story instead of working one out)
-2. There are 9 cups of cocoa. The kids drink 3 cups. **How many cups of cocoa are left?**
-   - Steps: Take away the cups they drink: 9 − 3 = 6.
-   - Right: 6. Wrong: 9 (gave a number from the story instead of working one out); 5 (the answer is one too many or one too few: a counting slip)
-3. There are 16 cups of cocoa. The kids drink 5 cups. **How many cups of cocoa are left?**
-   - Steps: Take away the cups they drink: 16 − 5 = 11.
-   - Right: 11. Wrong: 12 (the answer is one too many or one too few: a counting slip); 16 (gave a number from the story instead of working one out)
-4. There are 13 cups of cocoa. There are *2* spoons, too. The kids drink 9 cups. **How many cups of cocoa are left?**
-   - Steps: Take away the cups they drink: 13 − 9 = 4.
-   - Right: 4. Wrong: 2 (used a number from the story that is not needed); 13 (gave a number from the story instead of working one out)
+1. There are 10 cups of milk. The kids drink 4 cups. **How many cups of milk are left?**
+   - Steps: Take away the cups they drink: 10 − 4 = 6.
+   - Right: 6. Wrong: 10 (“10 is how many cups there are at first. The question asks how many cups are left.”) 7 (“So close! You are just one off.”)
+2. There are 12 cups of milk. The kids drink 2 cups. **How many cups of milk are left?**
+   - Steps: Take away the cups they drink: 12 − 2 = 10.
+   - Right: 10. Wrong: 11 (“So close! You are just one off.”) 2 (“2 is how many cups the kids drink. The question asks how many cups are left.”)
+3. There are 12 cups of milk. The kids drink 4 cups. **How many cups of milk are left?**
+   - Steps: Take away the cups they drink: 12 − 4 = 8.
+   - Right: 8. Wrong: 9 (“So close! You are just one off.”) 4 (“4 is how many cups the kids drink. The question asks how many cups are left.”)
+4. There are 12 cups of milk. There are *3* caps, too. The kids drink 8 cups. **How many cups of milk are left?**
+   - Steps: Take away the cups they drink: 12 − 8 = 4.
+   - Right: 4. Wrong: 3 (“3 is how many caps there are. The question asks how many cups are left.”) 7 (“One number is extra. You do not need it.”)
 
 ### ducks
 
 Join and separate, one step
 
-1. There are 3 ducks on the pond. Then 4 more ducks come. **How many ducks are on the pond now?**
-   - Steps: Put the ducks together: 3 + 4 = 7.
-   - Right: 7. Wrong: 3 (gave a number from the story instead of working one out); 1 (subtracted where the problem asks to add)
-2. There are 3 ducks on the pond. Then 2 more ducks come. **How many ducks are on the pond now?**
-   - Steps: Put the ducks together: 3 + 2 = 5.
-   - Right: 5. Wrong: 3 (gave a number from the story instead of working one out); 1 (subtracted where the problem asks to add)
-3. There are 5 ducks on the pond. Then 9 more ducks come. **How many ducks are on the pond now?**
-   - Steps: Put the ducks together: 5 + 9 = 14.
-   - Right: 14. Wrong: 4 (subtracted where the problem asks to add); 5 (gave a number from the story instead of working one out)
-4. There are 10 ducks on the pond. There are *5* kids by the pond. Then 4 more ducks come. **How many ducks are on the pond now?**
-   - Steps: Put the ducks together: 10 + 4 = 14.
-   - Right: 14. Wrong: 4 (gave a number from the story instead of working one out); 19 (used a number from the story that is not needed)
+1. There are 3 ducks on the pond. Then 5 more ducks come. **How many ducks are on the pond now?**
+   - Steps: Put the ducks together: 3 + 5 = 8.
+   - Right: 8. Wrong: 5 (“5 is how many more ducks come. The question asks how many ducks there are now.”) 2 (“You took away. This one asks you to add.”)
+2. There are 7 ducks on the pond. Then 5 more ducks come. **How many ducks are on the pond now?**
+   - Steps: Put the ducks together: 7 + 5 = 12.
+   - Right: 12. Wrong: 2 (“You took away. This one asks you to add.”) 5 (“5 is how many more ducks come. The question asks how many ducks there are now.”)
+3. There are 6 ducks on the pond. Then 7 more ducks come. **How many ducks are on the pond now?**
+   - Steps: Put the ducks together: 6 + 7 = 13.
+   - Right: 13. Wrong: 6 (“6 is how many ducks there are at first. The question asks how many ducks there are now.”) 1 (“You took away. This one asks you to add.”)
+4. There are 7 ducks on the pond. There are *3* kids by the pond. Then 10 more ducks come. **How many ducks are on the pond now?**
+   - Steps: Put the ducks together: 7 + 10 = 17.
+   - Right: 17. Wrong: 3 (“3 is how many kids are by the pond. The question asks how many ducks there are now.”) 14 (“One number is extra. You do not need it.”)
 
 ### skaters
 
 Join and separate, one step
 
-1. There are 7 kids on the ice. Then 3 of the kids go home. **How many kids are still on the ice?**
-   - Steps: Take away the kids who go home: 7 − 3 = 4.
-   - Right: 4. Wrong: 5 (the answer is one too many or one too few: a counting slip); 7 (gave a number from the story instead of working one out)
-2. There are 11 kids on the ice. Then 4 of the kids go home. **How many kids are still on the ice?**
-   - Steps: Take away the kids who go home: 11 − 4 = 7.
-   - Right: 7. Wrong: 4 (gave a number from the story instead of working one out); 8 (the answer is one too many or one too few: a counting slip)
-3. There are 15 kids on the ice. Then 5 of the kids go home. **How many kids are still on the ice?**
-   - Steps: Take away the kids who go home: 15 − 5 = 10.
-   - Right: 10. Wrong: 5 (gave a number from the story instead of working one out); 9 (the answer is one too many or one too few: a counting slip)
-4. There are 14 kids on the ice. Then 6 of the kids go home. There are *4* dogs by the ice. **How many kids are still on the ice?**
-   - Steps: Take away the kids who go home: 14 − 6 = 8.
-   - Right: 8. Wrong: 6 (gave a number from the story instead of working one out); 4 (used a number from the story that is not needed)
+1. There are 5 kids on the ice. Then 2 of the kids go home. **How many kids are still on the ice?**
+   - Steps: Take away the kids who go home: 5 − 2 = 3.
+   - Right: 3. Wrong: 5 (“5 is how many kids there are at first. The question asks how many kids are still there.”) 4 (“So close! You are just one off.”)
+2. There are 8 kids on the ice. Then 5 of the kids go home. **How many kids are still on the ice?**
+   - Steps: Take away the kids who go home: 8 − 5 = 3.
+   - Right: 3. Wrong: 5 (“5 is how many kids go home. The question asks how many kids are still there.”) 4 (“So close! You are just one off.”)
+3. There are 14 kids on the ice. Then 3 of the kids go home. **How many kids are still on the ice?**
+   - Steps: Take away the kids who go home: 14 − 3 = 11.
+   - Right: 11. Wrong: 3 (“3 is how many kids go home. The question asks how many kids are still there.”) 12 (“So close! You are just one off.”)
+4. There are 13 kids on the ice. Then 8 of the kids go home. There are *6* dogs by the ice. **How many kids are still on the ice?**
+   - Steps: Take away the kids who go home: 13 − 8 = 5.
+   - Right: 5. Wrong: 8 (“8 is how many kids go home. The question asks how many kids are still there.”) 11 (“One number is extra. You do not need it.”)
 
-### more-carrots
-
-Join and separate, one step
-
-1. Dev has 2 carrots for the snowmen. Dev gets some more carrots. Now Dev has 6 carrots. **How many more carrots did Dev get?**
-   - Steps: Take away the carrots Dev had first: 6 − 2 = 4.
-   - Right: 4. Wrong: 6 (gave a number from the story instead of working one out); 3 (the answer is one too many or one too few: a counting slip)
-2. Eli has 7 carrots for the snowmen. Eli gets some more carrots. Now Eli has 11 carrots. **How many more carrots did Eli get?**
-   - Steps: Take away the carrots Eli had first: 11 − 7 = 4.
-   - Right: 4. Wrong: 5 (the answer is one too many or one too few: a counting slip); 7 (gave a number from the story instead of working one out)
-3. Rosa has 6 carrots for the snowmen. Rosa gets some more carrots. Now Rosa has 15 carrots. **How many more carrots did Rosa get?**
-   - Steps: Take away the carrots Rosa had first: 15 − 6 = 9.
-   - Right: 9. Wrong: 15 (gave a number from the story instead of working one out); 8 (the answer is one too many or one too few: a counting slip)
-4. Leo has 10 carrots for the snowmen. Leo gets some more carrots. Now Leo has 14 carrots. Leo has *3* hats, too. **How many more carrots did Leo get?**
-   - Steps: Take away the carrots Leo had first: 14 − 10 = 4.
-   - Right: 4. Wrong: 10 (gave a number from the story instead of working one out); 7 (used a number from the story that is not needed)
-
-### birds-on-fence
+### more-sticks
 
 Join and separate, one step
 
-1. Some birds sit on a fence. Then 2 birds fly away. Now 5 birds are on the fence. **How many birds were there at first?**
-   - Steps: Put back the birds that flew away: 5 + 2 = 7.
-   - Right: 7. Wrong: 3 (subtracted where the problem asks to add); 5 (gave a number from the story instead of working one out)
-2. Some birds sit on a fence. Then 2 birds fly away. Now 5 birds are on the fence. **How many birds were there at first?**
-   - Steps: Put back the birds that flew away: 5 + 2 = 7.
-   - Right: 7. Wrong: 3 (subtracted where the problem asks to add); 5 (gave a number from the story instead of working one out)
-3. Some birds sit on a fence. Then 4 birds fly away. Now 8 birds are on the fence. **How many birds were there at first?**
-   - Steps: Put back the birds that flew away: 8 + 4 = 12.
-   - Right: 12. Wrong: 8 (gave a number from the story instead of working one out); 11 (the answer is one too many or one too few: a counting slip)
-4. Some birds sit on a fence. Then 7 birds fly away. Now 10 birds are on the fence. There are *2* cats by the door. **How many birds were there at first?**
-   - Steps: Put back the birds that flew away: 10 + 7 = 17.
-   - Right: 17. Wrong: 2 (gave a number from the story instead of working one out); 19 (used a number from the story that is not needed)
+1. Sam has 3 sticks for the snowmen. Sam gets some more sticks. Now Sam has 5 sticks. **How many more sticks does Sam get?**
+   - Steps: Take away the sticks Sam has first: 5 − 3 = 2.
+   - Right: 2. Wrong: 1 (“So close! You are just one off.”) 5 (“5 is how many sticks Sam has now. The question asks how many more Sam gets.”)
+2. Finn has 4 sticks for the snowmen. Finn gets some more sticks. Now Finn has 10 sticks. **How many more sticks does Finn get?**
+   - Steps: Take away the sticks Finn has first: 10 − 4 = 6.
+   - Right: 6. Wrong: 7 (“So close! You are just one off.”) 10 (“10 is how many sticks Finn has now. The question asks how many more Finn gets.”)
+3. Tess has 10 sticks for the snowmen. Tess gets some more sticks. Now Tess has 15 sticks. **How many more sticks does Tess get?**
+   - Steps: Take away the sticks Tess has first: 15 − 10 = 5.
+   - Right: 5. Wrong: 4 (“So close! You are just one off.”) 15 (“15 is how many sticks Tess has now. The question asks how many more Tess gets.”)
+4. Raj has 5 sticks for the snowmen. Raj gets some more sticks. Now Raj has 14 sticks. Raj has *4* hats, too. **How many more sticks does Raj get?**
+   - Steps: Take away the sticks Raj has first: 14 − 5 = 9.
+   - Right: 9. Wrong: 14 (“14 is how many sticks Raj has now. The question asks how many more Raj gets.”) 13 (“One number is extra. You do not need it.”)
+
+### birds-on-log
+
+Join and separate, one step
+
+1. Some birds sit on a log. Then 3 birds fly away. Now 5 birds are on the log. **How many birds were there at first?**
+   - Steps: Put back the birds that fly away: 5 + 3 = 8.
+   - Right: 8. Wrong: 3 (“3 is how many birds fly away. The question asks how many birds there were at first.”) 2 (“You took away. This one asks you to add.”)
+2. Some birds sit on a log. Then 3 birds fly away. Now 4 birds are on the log. **How many birds were there at first?**
+   - Steps: Put back the birds that fly away: 4 + 3 = 7.
+   - Right: 7. Wrong: 3 (“3 is how many birds fly away. The question asks how many birds there were at first.”) 1 (“You took away. This one asks you to add.”)
+3. Some birds sit on a log. Then 9 birds fly away. Now 5 birds are on the log. **How many birds were there at first?**
+   - Steps: Put back the birds that fly away: 5 + 9 = 14.
+   - Right: 14. Wrong: 5 (“5 is how many birds there are now. The question asks how many birds there were at first.”) 4 (“You took away. This one asks you to add.”)
+4. Some birds sit on a log. Then 9 birds fly away. Now 7 birds are on the log. There are *3* cats by the door. **How many birds were there at first?**
+   - Steps: Put back the birds that fly away: 7 + 9 = 16.
+   - Right: 16. Wrong: 3 (“3 is how many cats there are. The question asks how many birds there were at first.”) 13 (“One number is extra. You do not need it.”)
 
 ### birds-on-roof
 
 Join and separate, one step
 
-1. There are 9 birds on a roof. Some of the birds fly away. Now there are 7 birds on the roof. **How many birds fly away?**
-   - Steps: Take away the birds still on the roof: 9 − 7 = 2.
-   - Right: 2. Wrong: 7 (gave a number from the story instead of working one out); 3 (the answer is one too many or one too few: a counting slip)
-2. There are 8 birds on a roof. Some of the birds fly away. Now there are 2 birds on the roof. **How many birds fly away?**
-   - Steps: Take away the birds still on the roof: 8 − 2 = 6.
-   - Right: 6. Wrong: 2 (gave a number from the story instead of working one out); 7 (the answer is one too many or one too few: a counting slip)
-3. There are 18 birds on a roof. Some of the birds fly away. Now there are 12 birds on the roof. **How many birds fly away?**
-   - Steps: Take away the birds still on the roof: 18 − 12 = 6.
-   - Right: 6. Wrong: 12 (gave a number from the story instead of working one out); 5 (the answer is one too many or one too few: a counting slip)
-4. There are 18 birds on a roof. Some of the birds fly away. Now there are 15 birds on the roof. The house has *6* windows. **How many birds fly away?**
-   - Steps: Take away the birds still on the roof: 18 − 15 = 3.
-   - Right: 3. Wrong: 6 (gave a number from the story instead of working one out); 9 (used a number from the story that is not needed)
+1. There are 8 birds on a roof. Some of the birds fly away. Now there are 6 birds on the roof. **How many birds fly away?**
+   - Steps: Take away the birds still on the roof: 8 − 6 = 2.
+   - Right: 2. Wrong: 1 (“So close! You are just one off.”) 6 (“6 is how many birds there are now. The question asks how many birds fly away.”)
+2. There are 13 birds on a roof. Some of the birds fly away. Now there are 10 birds on the roof. **How many birds fly away?**
+   - Steps: Take away the birds still on the roof: 13 − 10 = 3.
+   - Right: 3. Wrong: 10 (“10 is how many birds there are now. The question asks how many birds fly away.”) 2 (“So close! You are just one off.”)
+3. There are 17 birds on a roof. Some of the birds fly away. Now there are 9 birds on the roof. **How many birds fly away?**
+   - Steps: Take away the birds still on the roof: 17 − 9 = 8.
+   - Right: 8. Wrong: 7 (“So close! You are just one off.”) 17 (“17 is how many birds there are at first. The question asks how many birds fly away.”)
+4. There are 17 birds on a roof. Some of the birds fly away. Now there are 11 birds on the roof. There are *5* cats in the yard. **How many birds fly away?**
+   - Steps: Take away the birds still on the roof: 17 − 11 = 6.
+   - Right: 6. Wrong: 1 (“One number is extra. You do not need it.”) 17 (“17 is how many birds there are at first. The question asks how many birds fly away.”)
 
 ### kids-in-snow
 
 Join and separate, one step
 
-1. Some kids play in the snow. Then 2 more kids come. Now there are 7 kids. **How many kids were there at first?**
-   - Steps: Take away the kids who come later: 7 − 2 = 5.
-   - Right: 5. Wrong: 6 (the answer is one too many or one too few: a counting slip); 2 (gave a number from the story instead of working one out)
-2. Some kids play in the snow. Then 4 more kids come. Now there are 11 kids. **How many kids were there at first?**
+1. Some kids play in the snow. Then 4 more kids come. Now there are 7 kids. **How many kids were there at first?**
+   - Steps: Take away the kids who come later: 7 − 4 = 3.
+   - Right: 3. Wrong: 2 (“So close! You are just one off.”) 7 (“7 is how many kids there are now. The question asks how many kids there were at first.”)
+2. Some kids play in the snow. Then 5 more kids come. Now there are 9 kids. **How many kids were there at first?**
+   - Steps: Take away the kids who come later: 9 − 5 = 4.
+   - Right: 4. Wrong: 5 (“5 is how many more kids come. The question asks how many kids there were at first.”) 3 (“So close! You are just one off.”)
+3. Some kids play in the snow. Then 9 more kids come. Now there are 14 kids. **How many kids were there at first?**
+   - Steps: Take away the kids who come later: 14 − 9 = 5.
+   - Right: 5. Wrong: 4 (“So close! You are just one off.”) 9 (“9 is how many more kids come. The question asks how many kids there were at first.”)
+4. Some kids play in the snow. Then 4 more kids come. Now there are 11 kids. There are *3* sleds in the snow. **How many kids were there at first?**
    - Steps: Take away the kids who come later: 11 − 4 = 7.
-   - Right: 7. Wrong: 11 (gave a number from the story instead of working one out); 8 (the answer is one too many or one too few: a counting slip)
-3. Some kids play in the snow. Then 6 more kids come. Now there are 14 kids. **How many kids were there at first?**
-   - Steps: Take away the kids who come later: 14 − 6 = 8.
-   - Right: 8. Wrong: 6 (gave a number from the story instead of working one out); 7 (the answer is one too many or one too few: a counting slip)
-4. Some kids play in the snow. Then 6 more kids come. Now there are 13 kids. There are *4* sleds in the snow. **How many kids were there at first?**
-   - Steps: Take away the kids who come later: 13 − 6 = 7.
-   - Right: 7. Wrong: 13 (gave a number from the story instead of working one out); 11 (used a number from the story that is not needed)
+   - Right: 7. Wrong: 3 (“3 is how many sleds there are. The question asks how many kids there were at first.”) 10 (“One number is extra. You do not need it.”)
 
 ### mittens
 
 Part, part, whole, one step
 
-1. Finn has 4 red mittens and 2 blue mittens. **How many mittens does Finn have in all?**
-   - Steps: Put the red and blue mittens together: 4 + 2 = 6.
-   - Right: 6. Wrong: 5 (the answer is one too many or one too few: a counting slip); 2 (gave a number from the story instead of working one out)
-2. Finn has 3 red mittens and 5 blue mittens. **How many mittens does Finn have in all?**
-   - Steps: Put the red and blue mittens together: 3 + 5 = 8.
-   - Right: 8. Wrong: 2 (subtracted where the problem asks to add); 3 (gave a number from the story instead of working one out)
-3. Jin has 10 red mittens and 6 blue mittens. **How many mittens does Jin have in all?**
-   - Steps: Put the red and blue mittens together: 10 + 6 = 16.
-   - Right: 16. Wrong: 6 (gave a number from the story instead of working one out); 4 (subtracted where the problem asks to add)
-4. Omar has 7 red mittens and 5 blue mittens. Omar has *3* hats, too. **How many mittens does Omar have in all?**
-   - Steps: Put the red and blue mittens together: 7 + 5 = 12.
-   - Right: 12. Wrong: 2 (subtracted where the problem asks to add); 15 (used a number from the story that is not needed)
+1. Lin has 4 red mittens and 5 blue mittens. **How many mittens does Lin have in all?**
+   - Steps: Put the red and blue mittens together: 4 + 5 = 9.
+   - Right: 9. Wrong: 1 (“You took away. This one asks you to add.”) 5 (“5 is how many blue mittens Lin has. The question asks how many mittens there are in all.”)
+2. Tess has 7 red mittens and 6 blue mittens. **How many mittens does Tess have in all?**
+   - Steps: Put the red and blue mittens together: 7 + 6 = 13.
+   - Right: 13. Wrong: 6 (“6 is how many blue mittens Tess has. The question asks how many mittens there are in all.”) 1 (“You took away. This one asks you to add.”)
+3. Kim has 9 red mittens and 7 blue mittens. **How many mittens does Kim have in all?**
+   - Steps: Put the red and blue mittens together: 9 + 7 = 16.
+   - Right: 16. Wrong: 2 (“You took away. This one asks you to add.”) 7 (“7 is how many blue mittens Kim has. The question asks how many mittens there are in all.”)
+4. Raj has 8 red mittens and 6 blue mittens. Raj has *5* hats, too. **How many mittens does Raj have in all?**
+   - Steps: Put the red and blue mittens together: 8 + 6 = 14.
+   - Right: 14. Wrong: 2 (“You took away. This one asks you to add.”) 19 (“One number is extra. You do not need it.”)
 
 ### red-sleds
 
 Part, part, whole, one step
 
-1. There are 9 sleds on the hill. Sam counts 2 red sleds. The rest are green. **How many sleds are green?**
-   - Steps: Take away the red sleds: 9 − 2 = 7.
-   - Right: 7. Wrong: 6 (the answer is one too many or one too few: a counting slip); 9 (gave a number from the story instead of working one out)
-2. There are 11 sleds on the hill. Eli counts 3 red sleds. The rest are green. **How many sleds are green?**
-   - Steps: Take away the red sleds: 11 − 3 = 8.
-   - Right: 8. Wrong: 3 (gave a number from the story instead of working one out); 9 (the answer is one too many or one too few: a counting slip)
-3. There are 11 sleds on the hill. Eli counts 3 red sleds. The rest are green. **How many sleds are green?**
-   - Steps: Take away the red sleds: 11 − 3 = 8.
-   - Right: 8. Wrong: 7 (the answer is one too many or one too few: a counting slip); 11 (gave a number from the story instead of working one out)
-4. There are 20 sleds on the hill. Gia counts 9 red sleds. The rest are green. There are *2* trees on the hill. **How many sleds are green?**
-   - Steps: Take away the red sleds: 20 − 9 = 11.
-   - Right: 11. Wrong: 13 (used a number from the story that is not needed); 20 (gave a number from the story instead of working one out)
+1. There are 10 sleds on the hill. Vik sees 2 red sleds. The other sleds are green. **How many sleds are green?**
+   - Steps: Take away the red sleds: 10 − 2 = 8.
+   - Right: 8. Wrong: 9 (“So close! You are just one off.”) 2 (“2 is how many red sleds there are. The question asks how many sleds are green.”)
+2. There are 9 sleds on the hill. Kim sees 3 red sleds. The other sleds are green. **How many sleds are green?**
+   - Steps: Take away the red sleds: 9 − 3 = 6.
+   - Right: 6. Wrong: 7 (“So close! You are just one off.”) 3 (“3 is how many red sleds there are. The question asks how many sleds are green.”)
+3. There are 12 sleds on the hill. Sol sees 7 red sleds. The other sleds are green. **How many sleds are green?**
+   - Steps: Take away the red sleds: 12 − 7 = 5.
+   - Right: 5. Wrong: 7 (“7 is how many red sleds there are. The question asks how many sleds are green.”) 6 (“So close! You are just one off.”)
+4. There are 17 sleds on the hill. Max sees 5 red sleds. The other sleds are green. There are *2* trees on the hill. **How many sleds are green?**
+   - Steps: Take away the red sleds: 17 − 5 = 12.
+   - Right: 12. Wrong: 2 (“2 is how many trees there are. The question asks how many sleds are green.”) 10 (“One number is extra. You do not need it.”)
 
-### snowman-buttons
-
-Part, part, whole, one step
-
-1. The big snowman has 2 buttons. The small snowman has 3 buttons. **How many buttons do the two snowmen have in all?**
-   - Steps: Put the buttons together: 2 + 3 = 5.
-   - Right: 5. Wrong: 3 (gave a number from the story instead of working one out); 1 (subtracted where the problem asks to add)
-2. The big snowman has 4 buttons. The small snowman has 2 buttons. **How many buttons do the two snowmen have in all?**
-   - Steps: Put the buttons together: 4 + 2 = 6.
-   - Right: 6. Wrong: 5 (the answer is one too many or one too few: a counting slip); 2 (gave a number from the story instead of working one out)
-3. The big snowman has 5 buttons. The small snowman has 8 buttons. **How many buttons do the two snowmen have in all?**
-   - Steps: Put the buttons together: 5 + 8 = 13.
-   - Right: 13. Wrong: 3 (subtracted where the problem asks to add); 5 (gave a number from the story instead of working one out)
-4. The big snowman has 6 buttons. The small snowman has 8 buttons. There are *3* kids in the yard. **How many buttons do the two snowmen have in all?**
-   - Steps: Put the buttons together: 6 + 8 = 14.
-   - Right: 14. Wrong: 11 (used a number from the story that is not needed); 6 (gave a number from the story instead of working one out)
-
-### cookies-and-pies
+### snowman-dots
 
 Part, part, whole, one step
 
-1. Ana and Lin bake 9 pies and cookies in all. Just 3 of them are pies. The rest are cookies. **How many cookies are there?**
-   - Steps: Take away the pies: 9 − 3 = 6.
-   - Right: 6. Wrong: 5 (the answer is one too many or one too few: a counting slip); 3 (gave a number from the story instead of working one out)
-2. Finn and Sam bake 11 pies and cookies in all. Just 2 of them are pies. The rest are cookies. **How many cookies are there?**
-   - Steps: Take away the pies: 11 − 2 = 9.
-   - Right: 9. Wrong: 10 (the answer is one too many or one too few: a counting slip); 2 (gave a number from the story instead of working one out)
-3. Ben and Eli bake 19 pies and cookies in all. Just 6 of them are pies. The rest are cookies. **How many cookies are there?**
-   - Steps: Take away the pies: 19 − 6 = 13.
-   - Right: 13. Wrong: 12 (the answer is one too many or one too few: a counting slip); 19 (gave a number from the story instead of working one out)
-4. Lin and Kim bake 12 pies and cookies in all. Just 7 of them are pies. The rest are cookies. They use *4* eggs. **How many cookies are there?**
-   - Steps: Take away the pies: 12 − 7 = 5.
-   - Right: 5. Wrong: 1 (used a number from the story that is not needed); 4 (gave a number from the story instead of working one out)
+1. The big snowman has 3 dots. The small snowman has 5 dots. **How many dots do the two snowmen have in all?**
+   - Steps: Put the dots together: 3 + 5 = 8.
+   - Right: 8. Wrong: 5 (“5 is how many dots the small snowman has. The question asks how many dots there are in all.”) 2 (“You took away. This one asks you to add.”)
+2. The big snowman has 3 dots. The small snowman has 2 dots. **How many dots do the two snowmen have in all?**
+   - Steps: Put the dots together: 3 + 2 = 5.
+   - Right: 5. Wrong: 3 (“3 is how many dots the big snowman has. The question asks how many dots there are in all.”) 1 (“You took away. This one asks you to add.”)
+3. The big snowman has 9 dots. The small snowman has 7 dots. **How many dots do the two snowmen have in all?**
+   - Steps: Put the dots together: 9 + 7 = 16.
+   - Right: 16. Wrong: 2 (“You took away. This one asks you to add.”) 9 (“9 is how many dots the big snowman has. The question asks how many dots there are in all.”)
+4. The big snowman has 6 dots. The small snowman has 4 dots. There are *5* kids in the yard. **How many dots do the two snowmen have in all?**
+   - Steps: Put the dots together: 6 + 4 = 10.
+   - Right: 10. Wrong: 15 (“One number is extra. You do not need it.”) 2 (“You took away. This one asks you to add.”)
+
+### buns-and-pies
+
+Part, part, whole, one step
+
+1. A box has 8 treats in it. Just 2 of the treats are pies. The other treats are buns. **How many buns are in the box?**
+   - Steps: Take away the pies: 8 − 2 = 6.
+   - Right: 6. Wrong: 5 (“So close! You are just one off.”) 2 (“2 is how many treats are pies. The question asks how many buns there are.”)
+2. A box has 12 treats in it. Just 3 of the treats are pies. The other treats are buns. **How many buns are in the box?**
+   - Steps: Take away the pies: 12 − 3 = 9.
+   - Right: 9. Wrong: 3 (“3 is how many treats are pies. The question asks how many buns there are.”) 10 (“So close! You are just one off.”)
+3. A box has 15 treats in it. Just 8 of the treats are pies. The other treats are buns. **How many buns are in the box?**
+   - Steps: Take away the pies: 15 − 8 = 7.
+   - Right: 7. Wrong: 6 (“So close! You are just one off.”) 15 (“15 is how many treats are in the box. The question asks how many buns there are.”)
+4. A box has 15 treats in it. Just 6 of the treats are pies. The other treats are buns. The box is *8* inches long. **How many buns are in the box?**
+   - Steps: Take away the pies: 15 − 6 = 9.
+   - Right: 9. Wrong: 8 (“8 is how many inches long the box is. The question asks how many buns there are.”) 1 (“One number is extra. You do not need it.”)
 
 ### stickers
 
 Compare, one step
 
-1. Dev has 9 stickers. Leo has 6 stickers. **How many more stickers does Dev have than Leo?**
-   - Steps: Find how far apart the two numbers are: 9 − 6 = 3.
-   - Right: 3. Wrong: 6 (gave a number from the story instead of working one out); 15 (added where the problem asks to subtract)
-2. Ida has 11 stickers. Lin has 9 stickers. **How many more stickers does Ida have than Lin?**
-   - Steps: Find how far apart the two numbers are: 11 − 9 = 2.
-   - Right: 2. Wrong: 20 (added where the problem asks to subtract); 11 (gave a number from the story instead of working one out)
-3. Kim has 14 stickers. Finn has 6 stickers. **How many more stickers does Kim have than Finn?**
-   - Steps: Find how far apart the two numbers are: 14 − 6 = 8.
-   - Right: 8. Wrong: 14 (gave a number from the story instead of working one out); 20 (added where the problem asks to subtract)
-4. Nia has 18 stickers. Jin has 10 stickers. They have *2* books, too. **How many more stickers does Nia have than Jin?**
-   - Steps: Find how far apart the two numbers are: 18 − 10 = 8.
-   - Right: 8. Wrong: 10 (used a number from the story that is not needed); 18 (gave a number from the story instead of working one out)
+1. Raj has 7 stickers. Ben has 3 stickers. **How many more stickers does Raj have than Ben?**
+   - Steps: Find how far apart the two numbers are: 7 − 3 = 4.
+   - Right: 4. Wrong: 7 (“7 is how many stickers Raj has. The question asks how many more Raj has.”) 10 (“You put them together. This one asks how many more.”)
+2. Raj has 12 stickers. Sol has 8 stickers. **How many more stickers does Raj have than Sol?**
+   - Steps: Find how far apart the two numbers are: 12 − 8 = 4.
+   - Right: 4. Wrong: 12 (“12 is how many stickers Raj has. The question asks how many more Raj has.”) 20 (“You put them together. This one asks how many more.”)
+3. Sam has 17 stickers. Finn has 7 stickers. **How many more stickers does Sam have than Finn?**
+   - Steps: Find how far apart the two numbers are: 17 − 7 = 10.
+   - Right: 10. Wrong: 24 (“You put them together. This one asks how many more.”) 17 (“17 is how many stickers Sam has. The question asks how many more Sam has.”)
+4. Finn has 19 stickers. Nell has 5 stickers. Finn has *3* books, too. **How many more stickers does Finn have than Nell?**
+   - Steps: Find how far apart the two numbers are: 19 − 5 = 14.
+   - Right: 14. Wrong: 11 (“One number is extra. You do not need it.”) 19 (“19 is how many stickers Finn has. The question asks how many more Finn has.”)
 
-### snowball-toss
+### more-snowballs
 
 Compare, one step
 
-1. Sam throws 3 snowballs. Nia throws 4 more snowballs than Sam. **How many snowballs does Nia throw?**
-   - Steps: Nia throws as many as Sam and then some more: 3 + 4 = 7.
-   - Right: 7. Wrong: 4 (gave a number from the story instead of working one out); 1 (subtracted where the problem asks to add)
-2. Dev throws 5 snowballs. Rosa throws 2 more snowballs than Dev. **How many snowballs does Rosa throw?**
-   - Steps: Rosa throws as many as Dev and then some more: 5 + 2 = 7.
-   - Right: 7. Wrong: 3 (subtracted where the problem asks to add); 5 (gave a number from the story instead of working one out)
-3. Kim throws 10 snowballs. Max throws 6 more snowballs than Kim. **How many snowballs does Max throw?**
-   - Steps: Max throws as many as Kim and then some more: 10 + 6 = 16.
-   - Right: 16. Wrong: 4 (subtracted where the problem asks to add); 6 (gave a number from the story instead of working one out)
-4. Leo throws 6 snowballs. Max throws 10 more snowballs than Leo. They play for *14* minutes. **How many snowballs does Max throw?**
-   - Steps: Max throws as many as Leo and then some more: 6 + 10 = 16.
-   - Right: 16. Wrong: 4 (subtracted where the problem asks to add); 2 (used a number from the story that is not needed)
+1. Meg makes 2 snowballs. Lin makes 5 more snowballs than Meg. **How many snowballs does Lin make?**
+   - Steps: Lin makes as many as Meg and then more: 2 + 5 = 7.
+   - Right: 7. Wrong: 3 (“You took away. This one asks you to add.”) 5 (“5 is how many more Lin makes than Meg. The question asks how many Lin makes in all.”)
+2. Finn makes 7 snowballs. Sam makes 2 more snowballs than Finn. **How many snowballs does Sam make?**
+   - Steps: Sam makes as many as Finn and then more: 7 + 2 = 9.
+   - Right: 9. Wrong: 7 (“7 is how many snowballs Finn makes. The question asks how many Sam makes in all.”) 5 (“You took away. This one asks you to add.”)
+3. Jin makes 8 snowballs. Dev makes 7 more snowballs than Jin. **How many snowballs does Dev make?**
+   - Steps: Dev makes as many as Jin and then more: 8 + 7 = 15.
+   - Right: 15. Wrong: 7 (“7 is how many more Dev makes than Jin. The question asks how many Dev makes in all.”) 1 (“You took away. This one asks you to add.”)
+4. Meg makes 5 snowballs. Ben makes 6 more snowballs than Meg. The kids play for *13* minutes. **How many snowballs does Ben make?**
+   - Steps: Ben makes as many as Meg and then more: 5 + 6 = 11.
+   - Right: 11. Wrong: 24 (“One number is extra. You do not need it.”) 13 (“13 is how many minutes the kids play. The question asks how many Ben makes in all.”)
 
 ### fewer-hats
 
 Compare, one step
 
-1. Zoe makes 6 paper hats. Rosa makes 4 fewer paper hats than Zoe. **How many paper hats does Rosa make?**
-   - Steps: Start with as many as Zoe makes and take some away: 6 − 4 = 2.
-   - Right: 2. Wrong: 4 (gave a number from the story instead of working one out); 3 (the answer is one too many or one too few: a counting slip)
-2. Ida makes 11 paper hats. Kim makes 4 fewer paper hats than Ida. **How many paper hats does Kim make?**
-   - Steps: Start with as many as Ida makes and take some away: 11 − 4 = 7.
-   - Right: 7. Wrong: 11 (gave a number from the story instead of working one out); 6 (the answer is one too many or one too few: a counting slip)
-3. Kim makes 18 paper hats. Eli makes 3 fewer paper hats than Kim. **How many paper hats does Eli make?**
-   - Steps: Start with as many as Kim makes and take some away: 18 − 3 = 15.
-   - Right: 15. Wrong: 3 (gave a number from the story instead of working one out); 16 (the answer is one too many or one too few: a counting slip)
-4. Max makes 18 paper hats. Dev makes 8 fewer paper hats than Max. The kids use *6* pens. **How many paper hats does Dev make?**
-   - Steps: Start with as many as Max makes and take some away: 18 − 8 = 10.
-   - Right: 10. Wrong: 6 (gave a number from the story instead of working one out); 16 (used a number from the story that is not needed)
+1. Meg makes 5 red hats. Tess makes 2 fewer red hats than Meg. **How many red hats does Tess make?**
+   - Steps: Take some away from what Meg makes: 5 − 2 = 3.
+   - Right: 3. Wrong: 4 (“So close! You are just one off.”) 5 (“5 is how many red hats Meg makes. The question asks how many Tess makes.”)
+2. Finn makes 14 red hats. Max makes 6 fewer red hats than Finn. **How many red hats does Max make?**
+   - Steps: Take some away from what Finn makes: 14 − 6 = 8.
+   - Right: 8. Wrong: 7 (“So close! You are just one off.”) 6 (“6 is how many fewer Max makes than Finn. The question asks how many Max makes.”)
+3. Tess makes 13 red hats. Sam makes 3 fewer red hats than Tess. **How many red hats does Sam make?**
+   - Steps: Take some away from what Tess makes: 13 − 3 = 10.
+   - Right: 10. Wrong: 13 (“13 is how many red hats Tess makes. The question asks how many Sam makes.”) 11 (“So close! You are just one off.”)
+4. Tess makes 11 red hats. Kim makes 8 fewer red hats than Tess. The kids use *6* pins. **How many red hats does Kim make?**
+   - Steps: Take some away from what Tess makes: 11 − 8 = 3.
+   - Right: 3. Wrong: 8 (“8 is how many fewer Kim makes than Tess. The question asks how many Kim makes.”) 9 (“One number is extra. You do not need it.”)
 
-### soup-bowls
+### cups-for-kids
 
 Compare, one step
 
-1. At lunch, 9 kids want soup. Each kid needs one bowl. There are 3 bowls on the table. **How many more bowls do the kids need?**
-   - Steps: Take away the bowls they have: 9 − 3 = 6.
-   - Right: 6. Wrong: 9 (gave a number from the story instead of working one out); 7 (the answer is one too many or one too few: a counting slip)
-2. At lunch, 10 kids want soup. Each kid needs one bowl. There are 6 bowls on the table. **How many more bowls do the kids need?**
-   - Steps: Take away the bowls they have: 10 − 6 = 4.
-   - Right: 4. Wrong: 5 (the answer is one too many or one too few: a counting slip); 10 (gave a number from the story instead of working one out)
-3. At lunch, 11 kids want soup. Each kid needs one bowl. There are 6 bowls on the table. **How many more bowls do the kids need?**
-   - Steps: Take away the bowls they have: 11 − 6 = 5.
-   - Right: 5. Wrong: 4 (the answer is one too many or one too few: a counting slip); 6 (gave a number from the story instead of working one out)
-4. At lunch, 19 kids want soup. Each kid needs one bowl. There are 3 bowls on the table. There are *11* chairs in the hall. **How many more bowls do the kids need?**
-   - Steps: Take away the bowls they have: 19 − 3 = 16.
-   - Right: 16. Wrong: 5 (used a number from the story that is not needed); 11 (gave a number from the story instead of working one out)
+1. At lunch, 8 kids want milk. Each kid needs one cup. There are 3 cups on the table. **How many more cups do the kids need?**
+   - Steps: Take away the cups on the table: 8 − 3 = 5.
+   - Right: 5. Wrong: 6 (“So close! You are just one off.”) 3 (“3 is how many cups are on the table. The question asks how many more cups the kids need.”)
+2. At lunch, 13 kids want milk. Each kid needs one cup. There are 6 cups on the table. **How many more cups do the kids need?**
+   - Steps: Take away the cups on the table: 13 − 6 = 7.
+   - Right: 7. Wrong: 8 (“So close! You are just one off.”) 13 (“13 is how many kids want milk. The question asks how many more cups the kids need.”)
+3. At lunch, 18 kids want milk. Each kid needs one cup. There are 4 cups on the table. **How many more cups do the kids need?**
+   - Steps: Take away the cups on the table: 18 − 4 = 14.
+   - Right: 14. Wrong: 13 (“So close! You are just one off.”) 18 (“18 is how many kids want milk. The question asks how many more cups the kids need.”)
+4. At lunch, 20 kids want milk. Each kid needs one cup. There are 4 cups on the table. There are *11* hats on the bench. **How many more cups do the kids need?**
+   - Steps: Take away the cups on the table: 20 − 4 = 16.
+   - Right: 16. Wrong: 5 (“One number is extra. You do not need it.”) 11 (“11 is how many hats there are. The question asks how many more cups the kids need.”)
 
-### bell-and-ribbon
-
-Measurement, money and time, one step
-
-1. A bell costs 5¢. A ribbon costs 4¢. **How much do the bell and ribbon cost in all?**
-   - Steps: Put the two prices together: 5¢ + 4¢ = 9¢.
-   - Right: 9¢. Wrong: 1¢ (subtracted where the problem asks to add); 5¢ (gave a number from the story instead of working one out)
-2. A bell costs 6¢. A ribbon costs 3¢. **How much do the bell and ribbon cost in all?**
-   - Steps: Put the two prices together: 6¢ + 3¢ = 9¢.
-   - Right: 9¢. Wrong: 3¢ (gave a number from the story instead of working one out); 10¢ (the answer is one too many or one too few: a counting slip)
-3. A bell costs 8¢. A ribbon costs 5¢. **How much do the bell and ribbon cost in all?**
-   - Steps: Put the two prices together: 8¢ + 5¢ = 13¢.
-   - Right: 13¢. Wrong: 8¢ (gave a number from the story instead of working one out); 3¢ (subtracted where the problem asks to add)
-4. A bell costs 6¢. A ribbon costs 7¢. The shop has *5* bells. **How much do the bell and ribbon cost in all?**
-   - Steps: Put the two prices together: 6¢ + 7¢ = 13¢.
-   - Right: 13¢. Wrong: 5¢ (gave a number from the story instead of working one out); 18¢ (used a number from the story that is not needed)
-
-### icicles
+### bell-and-pin
 
 Measurement, money and time, one step
 
-1. The long icicle is 5 inches long. The short icicle is 2 inches long. **How many inches longer is the long icicle?**
-   - Steps: Take the short one away from the long one: 5 − 2 = 3.
-   - Right: 3. Wrong: 7 (added where the problem asks to subtract); 2 (gave a number from the story instead of working one out)
-2. The long icicle is 9 inches long. The short icicle is 6 inches long. **How many inches longer is the long icicle?**
-   - Steps: Take the short one away from the long one: 9 − 6 = 3.
-   - Right: 3. Wrong: 6 (gave a number from the story instead of working one out); 15 (added where the problem asks to subtract)
-3. The long icicle is 15 inches long. The short icicle is 6 inches long. **How many inches longer is the long icicle?**
-   - Steps: Take the short one away from the long one: 15 − 6 = 9.
-   - Right: 9. Wrong: 6 (gave a number from the story instead of working one out); 21 (added where the problem asks to subtract)
-4. The long icicle is 18 inches long. The short icicle is 6 inches long. There are *4* birds on the roof. **How many inches longer is the long icicle?**
-   - Steps: Take the short one away from the long one: 18 − 6 = 12.
-   - Right: 12. Wrong: 16 (used a number from the story that is not needed); 18 (gave a number from the story instead of working one out)
+1. A bell costs 3¢. A pin costs 2¢. **How much do the bell and pin cost in all?**
+   - Steps: Put the two prices together: 3¢ + 2¢ = 5¢.
+   - Right: 5¢. Wrong: 3¢ (“3¢ is what the bell costs. The question asks what both cost in all.”) 1¢ (“You took away. This one asks you to add.”)
+2. A bell costs 8¢. A pin costs 3¢. **How much do the bell and pin cost in all?**
+   - Steps: Put the two prices together: 8¢ + 3¢ = 11¢.
+   - Right: 11¢. Wrong: 3¢ (“3¢ is what the pin costs. The question asks what both cost in all.”) 5¢ (“You took away. This one asks you to add.”)
+3. A bell costs 10¢. A pin costs 4¢. **How much do the bell and pin cost in all?**
+   - Steps: Put the two prices together: 10¢ + 4¢ = 14¢.
+   - Right: 14¢. Wrong: 6¢ (“You took away. This one asks you to add.”) 4¢ (“4¢ is what the pin costs. The question asks what both cost in all.”)
+4. A bell costs 7¢. A pin costs 9¢. The shop has *6* bells. **How much do the bell and pin cost in all?**
+   - Steps: Put the two prices together: 7¢ + 9¢ = 16¢.
+   - Right: 16¢. Wrong: 22¢ (“One number is extra. You do not need it.”) 2¢ (“You took away. This one asks you to add.”)
+
+### two-ropes
+
+Measurement, money and time, one step
+
+1. The long rope is 7 inches long. The short rope is 3 inches long. **How many inches longer is the long rope?**
+   - Steps: Take the short one away from the long one: 7 − 3 = 4.
+   - Right: 4. Wrong: 7 (“7 is how long the long rope is. The question asks how much longer the long rope is.”) 10 (“You put them together. This one asks how many more.”)
+2. The long rope is 8 inches long. The short rope is 3 inches long. **How many inches longer is the long rope?**
+   - Steps: Take the short one away from the long one: 8 − 3 = 5.
+   - Right: 5. Wrong: 8 (“8 is how long the long rope is. The question asks how much longer the long rope is.”) 11 (“You put them together. This one asks how many more.”)
+3. The long rope is 11 inches long. The short rope is 5 inches long. **How many inches longer is the long rope?**
+   - Steps: Take the short one away from the long one: 11 − 5 = 6.
+   - Right: 6. Wrong: 16 (“You put them together. This one asks how many more.”) 11 (“11 is how long the long rope is. The question asks how much longer the long rope is.”)
+4. The long rope is 13 inches long. The short rope is 7 inches long. There are *5* kids in the yard. **How many inches longer is the long rope?**
+   - Steps: Take the short one away from the long one: 13 − 7 = 6.
+   - Right: 6. Wrong: 5 (“5 is how many kids there are. The question asks how much longer the long rope is.”) 11 (“One number is extra. You do not need it.”)
 
 ### melting-snow
 
 Measurement, money and time, one step
 
-1. The snow is 10 inches deep. Then 4 inches melt. **How many inches of snow are left?**
-   - Steps: Take away the inches that melt: 10 − 4 = 6.
-   - Right: 6. Wrong: 10 (gave a number from the story instead of working one out); 7 (the answer is one too many or one too few: a counting slip)
-2. The snow is 11 inches deep. Then 4 inches melt. **How many inches of snow are left?**
-   - Steps: Take away the inches that melt: 11 − 4 = 7.
-   - Right: 7. Wrong: 6 (the answer is one too many or one too few: a counting slip); 11 (gave a number from the story instead of working one out)
-3. The snow is 14 inches deep. Then 3 inches melt. **How many inches of snow are left?**
-   - Steps: Take away the inches that melt: 14 − 3 = 11.
-   - Right: 11. Wrong: 10 (the answer is one too many or one too few: a counting slip); 3 (gave a number from the story instead of working one out)
-4. The snow is 14 inches deep. Then 8 inches melt. The yard has *4* trees. **How many inches of snow are left?**
-   - Steps: Take away the inches that melt: 14 − 8 = 6.
-   - Right: 6. Wrong: 2 (used a number from the story that is not needed); 4 (gave a number from the story instead of working one out)
+1. The snow is 7 inches deep. Then 2 inches melt. **How many inches of snow are left?**
+   - Steps: Take away the inches that melt: 7 − 2 = 5.
+   - Right: 5. Wrong: 6 (“So close! You are just one off.”) 7 (“7 is how deep the snow is at first. The question asks how many inches are left.”)
+2. The snow is 9 inches deep. Then 2 inches melt. **How many inches of snow are left?**
+   - Steps: Take away the inches that melt: 9 − 2 = 7.
+   - Right: 7. Wrong: 9 (“9 is how deep the snow is at first. The question asks how many inches are left.”) 6 (“So close! You are just one off.”)
+3. The snow is 17 inches deep. Then 7 inches melt. **How many inches of snow are left?**
+   - Steps: Take away the inches that melt: 17 − 7 = 10.
+   - Right: 10. Wrong: 9 (“So close! You are just one off.”) 7 (“7 is how many inches melt. The question asks how many inches are left.”)
+4. The snow is 11 inches deep. Then 6 inches melt. The yard has *2* trees. **How many inches of snow are left?**
+   - Steps: Take away the inches that melt: 11 − 6 = 5.
+   - Right: 5. Wrong: 11 (“11 is how deep the snow is at first. The question asks how many inches are left.”) 3 (“One number is extra. You do not need it.”)
 
 ### sled-and-rest
 
 Measurement, money and time, one step
 
-1. Ida goes sledding for 2 minutes. Then Ida rests for 5 minutes. **How many minutes does Ida sled and rest in all?**
-   - Steps: Put the minutes together: 2 + 5 = 7.
-   - Right: 7. Wrong: 2 (gave a number from the story instead of working one out); 3 (subtracted where the problem asks to add)
-2. Nia goes sledding for 7 minutes. Then Nia rests for 2 minutes. **How many minutes does Nia sled and rest in all?**
-   - Steps: Put the minutes together: 7 + 2 = 9.
-   - Right: 9. Wrong: 7 (gave a number from the story instead of working one out); 5 (subtracted where the problem asks to add)
-3. Gia goes sledding for 5 minutes. Then Gia rests for 6 minutes. **How many minutes does Gia sled and rest in all?**
-   - Steps: Put the minutes together: 5 + 6 = 11.
-   - Right: 11. Wrong: 1 (subtracted where the problem asks to add); 5 (gave a number from the story instead of working one out)
-4. Jin goes sledding for 9 minutes. Then Jin rests for 10 minutes. There are *8* kids on the hill. **How many minutes does Jin sled and rest in all?**
-   - Steps: Put the minutes together: 9 + 10 = 19.
-   - Right: 19. Wrong: 9 (gave a number from the story instead of working one out); 11 (used a number from the story that is not needed)
+1. Ben goes sledding for 3 minutes. Then Ben rests for 4 minutes. **How many minutes does Ben sled and rest in all?**
+   - Steps: Put the minutes together: 3 + 4 = 7.
+   - Right: 7. Wrong: 1 (“You took away. This one asks you to add.”) 4 (“4 is how many minutes Ben rests. The question asks how many minutes there are in all.”)
+2. Nell goes sledding for 6 minutes. Then Nell rests for 3 minutes. **How many minutes does Nell sled and rest in all?**
+   - Steps: Put the minutes together: 6 + 3 = 9.
+   - Right: 9. Wrong: 8 (“So close! You are just one off.”) 6 (“6 is how many minutes Nell goes sledding. The question asks how many minutes there are in all.”)
+3. Sol goes sledding for 10 minutes. Then Sol rests for 9 minutes. **How many minutes does Sol sled and rest in all?**
+   - Steps: Put the minutes together: 10 + 9 = 19.
+   - Right: 19. Wrong: 1 (“You took away. This one asks you to add.”) 9 (“9 is how many minutes Sol rests. The question asks how many minutes there are in all.”)
+4. Tess goes sledding for 7 minutes. Then Tess rests for 4 minutes. There are *6* kids on the hill. **How many minutes does Tess sled and rest in all?**
+   - Steps: Put the minutes together: 7 + 4 = 11.
+   - Right: 11. Wrong: 5 (“One number is extra. You do not need it.”) 4 (“4 is how many minutes Tess rests. The question asks how many minutes there are in all.”)
 
 ### spend-pennies
 
 Measurement, money and time, one step
 
-1. Kim has 10 pennies. Kim spends 4 pennies on a snack. **How many pennies does Kim have left?**
-   - Steps: Take away the pennies Kim spends: 10 − 4 = 6.
-   - Right: 6. Wrong: 5 (the answer is one too many or one too few: a counting slip); 4 (gave a number from the story instead of working one out)
-2. Mia has 10 pennies. Mia spends 6 pennies on a snack. **How many pennies does Mia have left?**
-   - Steps: Take away the pennies Mia spends: 10 − 6 = 4.
-   - Right: 4. Wrong: 10 (gave a number from the story instead of working one out); 5 (the answer is one too many or one too few: a counting slip)
-3. Mia has 14 pennies. Mia spends 4 pennies on a snack. **How many pennies does Mia have left?**
-   - Steps: Take away the pennies Mia spends: 14 − 4 = 10.
-   - Right: 10. Wrong: 9 (the answer is one too many or one too few: a counting slip); 4 (gave a number from the story instead of working one out)
-4. Nia has 17 pennies. Nia spends 3 pennies on a snack. Nia has *5* keys, too. **How many pennies does Nia have left?**
-   - Steps: Take away the pennies Nia spends: 17 − 3 = 14.
-   - Right: 14. Wrong: 9 (used a number from the story that is not needed); 5 (gave a number from the story instead of working one out)
+1. Nell has 9 pennies. Nell spends 3 pennies on a snack. **How many pennies does Nell have left?**
+   - Steps: Take away the pennies Nell spends: 9 − 3 = 6.
+   - Right: 6. Wrong: 3 (“3 is how many pennies Nell spends. The question asks how many pennies are left.”) 5 (“So close! You are just one off.”)
+2. Vik has 10 pennies. Vik spends 4 pennies on a snack. **How many pennies does Vik have left?**
+   - Steps: Take away the pennies Vik spends: 10 − 4 = 6.
+   - Right: 6. Wrong: 4 (“4 is how many pennies Vik spends. The question asks how many pennies are left.”) 5 (“So close! You are just one off.”)
+3. Max has 20 pennies. Max spends 8 pennies on a snack. **How many pennies does Max have left?**
+   - Steps: Take away the pennies Max spends: 20 − 8 = 12.
+   - Right: 12. Wrong: 20 (“20 is how many pennies Max has at first. The question asks how many pennies are left.”) 13 (“So close! You are just one off.”)
+4. Raj has 12 pennies. Raj spends 4 pennies on a snack. Raj has *3* caps, too. **How many pennies does Raj have left?**
+   - Steps: Take away the pennies Raj spends: 12 − 4 = 8.
+   - Right: 8. Wrong: 3 (“3 is how many caps Raj has. The question asks how many pennies are left.”) 5 (“One number is extra. You do not need it.”)
 
 ## Grade 2
 
@@ -377,290 +377,290 @@ Measurement, money and time, one step
 
 Join and separate, one step
 
-1. The town puts 21 lights on a tree. Then it puts on 8 more. **How many lights are on the tree now?**
-   - Steps: Put the lights together: 21 + 8 = 29.
-   - Right: 29. Wrong: 13 (subtracted where the problem asks to add); 8 (gave a number from the story instead of working one out)
-2. The town puts 16 lights on a tree. Then it puts on 8 more. **How many lights are on the tree now?**
-   - Steps: Put the lights together: 16 + 8 = 24.
-   - Right: 24. Wrong: 16 (gave a number from the story instead of working one out); 23 (the answer is one too many or one too few: a counting slip)
-3. The town puts 40 lights on a tree. Then it puts on 29 more. **How many lights are on the tree now?**
-   - Steps: Put the lights together: 40 + 29 = 69.
-   - Right: 69. Wrong: 29 (gave a number from the story instead of working one out); 11 (subtracted where the problem asks to add)
-4. The town puts 33 lights on a tree. Then it puts on 16 more. The tree is *25* feet tall. **How many lights are on the tree now?**
-   - Steps: Put the lights together: 33 + 16 = 49.
-   - Right: 49. Wrong: 33 (gave a number from the story instead of working one out); 74 (used a number from the story that is not needed)
+1. The town puts 20 lights on a tree. Then the town adds 5 more lights. **How many lights are on the tree now?**
+   - Steps: Put the lights together: 20 + 5 = 25.
+   - Right: 25. Wrong: 15 (“You took away. This one asks you to add.”) 5 (“5 is how many more lights the town adds. The question asks how many lights there are now.”)
+2. The town puts 19 lights on a tree. Then the town adds 18 more lights. **How many lights are on the tree now?**
+   - Steps: Put the lights together: 19 + 18 = 37.
+   - Right: 37. Wrong: 27 (“Remember to carry when a place makes ten or more.”) 19 (“19 is how many lights the town puts on first. The question asks how many lights there are now.”)
+3. The town puts 26 lights on a tree. Then the town adds 35 more lights. **How many lights are on the tree now?**
+   - Steps: Put the lights together: 26 + 35 = 61.
+   - Right: 61. Wrong: 26 (“26 is how many lights the town puts on first. The question asks how many lights there are now.”) 51 (“Remember to carry when a place makes ten or more.”)
+4. The town puts 33 lights on a tree. Then the town adds 37 more lights. The tree is *28* feet tall. **How many lights are on the tree now?**
+   - Steps: Put the lights together: 33 + 37 = 70.
+   - Right: 70. Wrong: 37 (“37 is how many more lights the town adds. The question asks how many lights there are now.”) 42 (“One number is extra. You do not need it.”)
 
-### jar-of-buttons
+### jar-of-shells
 
 Join and separate, one step
 
-1. A jar had 11 buttons in it. Ida put in some more buttons. Now the jar has 17 buttons. **How many buttons did Ida put in?**
-   - Steps: Take away the buttons that were there first: 17 − 11 = 6.
-   - Right: 6. Wrong: 5 (the answer is one too many or one too few: a counting slip); 17 (gave a number from the story instead of working one out)
-2. A jar had 15 buttons in it. Finn put in some more buttons. Now the jar has 26 buttons. **How many buttons did Finn put in?**
-   - Steps: Take away the buttons that were there first: 26 − 15 = 11.
-   - Right: 11. Wrong: 10 (the answer is one too many or one too few: a counting slip); 15 (gave a number from the story instead of working one out)
-3. A jar had 31 buttons in it. Zoe put in some more buttons. Now the jar has 61 buttons. **How many buttons did Zoe put in?**
-   - Steps: Take away the buttons that were there first: 61 − 31 = 30.
-   - Right: 30. Wrong: 31 (gave a number from the story instead of working one out); 29 (the answer is one too many or one too few: a counting slip)
-4. A jar had 26 buttons in it. Nia put in some more buttons. Now the jar has 44 buttons. The jar is *8* inches tall. **How many buttons did Nia put in?**
-   - Steps: Take away the buttons that were there first: 44 − 26 = 18.
-   - Right: 18. Wrong: 10 (used a number from the story that is not needed); 22 (took the smaller digit from the larger in each place instead of trading (regrouping))
+1. A jar had 25 shells in it. Sam put in some more shells. Now the jar has 30 shells. **How many shells did Sam put in?**
+   - Steps: Take away the shells that were there first: 30 − 25 = 5.
+   - Right: 5. Wrong: 15 (“There is not enough on top in one place. Trade first.”) 30 (“30 is how many shells the jar has now. The question asks how many shells Sam put in.”)
+2. A jar had 38 shells in it. Ana put in some more shells. Now the jar has 59 shells. **How many shells did Ana put in?**
+   - Steps: Take away the shells that were there first: 59 − 38 = 21.
+   - Right: 21. Wrong: 59 (“59 is how many shells the jar has now. The question asks how many shells Ana put in.”) 22 (“So close! You are just one off.”)
+3. A jar had 45 shells in it. Lin put in some more shells. Now the jar has 89 shells. **How many shells did Lin put in?**
+   - Steps: Take away the shells that were there first: 89 − 45 = 44.
+   - Right: 44. Wrong: 45 (“45 is how many shells the jar had at first. The question asks how many shells Lin put in.”) 43 (“So close! You are just one off.”)
+4. A jar had 39 shells in it. Gia put in some more shells. Now the jar has 79 shells. The jar is *8* inches tall. **How many shells did Gia put in?**
+   - Steps: Take away the shells that were there first: 79 − 39 = 40.
+   - Right: 40. Wrong: 8 (“8 is how many inches tall the jar is. The question asks how many shells Gia put in.”) 32 (“One number is extra. You do not need it.”)
 
 ### stamps-given
 
 Join and separate, one step
 
-1. Sam had some stamps. Sam gave 7 stamps to Eli. Now Sam has 22 stamps. **How many stamps did Sam have at first?**
-   - Steps: Put back the stamps Sam gave away: 22 + 7 = 29.
-   - Right: 29. Wrong: 15 (subtracted where the problem asks to add); 22 (gave a number from the story instead of working one out)
-2. Ben had some stamps. Ben gave 22 stamps to Mia. Now Ben has 19 stamps. **How many stamps did Ben have at first?**
-   - Steps: Put back the stamps Ben gave away: 19 + 22 = 41.
-   - Right: 41. Wrong: 22 (gave a number from the story instead of working one out); 3 (subtracted where the problem asks to add)
-3. Finn had some stamps. Finn gave 36 stamps to Eli. Now Finn has 43 stamps. **How many stamps did Finn have at first?**
-   - Steps: Put back the stamps Finn gave away: 43 + 36 = 79.
-   - Right: 79. Wrong: 7 (subtracted where the problem asks to add); 36 (gave a number from the story instead of working one out)
-4. Cam had some stamps. Cam gave 35 stamps to Eli. Now Cam has 42 stamps. Cam has *4* books about stamps. **How many stamps did Cam have at first?**
-   - Steps: Put back the stamps Cam gave away: 42 + 35 = 77.
-   - Right: 77. Wrong: 73 (used a number from the story that is not needed); 35 (gave a number from the story instead of working one out)
+1. Finn had some stamps. Finn gave 7 stamps to Raj. Now Finn has 17 stamps. **How many stamps did Finn have at first?**
+   - Steps: Put back the stamps Finn gave away: 17 + 7 = 24.
+   - Right: 24. Wrong: 7 (“7 is how many stamps Finn gave to Raj. The question asks how many stamps Finn had at first.”) 10 (“You took away. This one asks you to add.”)
+2. Max had some stamps. Max gave 15 stamps to Eli. Now Max has 35 stamps. **How many stamps did Max have at first?**
+   - Steps: Put back the stamps Max gave away: 35 + 15 = 50.
+   - Right: 50. Wrong: 20 (“You took away. This one asks you to add.”) 35 (“35 is how many stamps Max has now. The question asks how many stamps Max had at first.”)
+3. Lin had some stamps. Lin gave 25 stamps to Ida. Now Lin has 28 stamps. **How many stamps did Lin have at first?**
+   - Steps: Put back the stamps Lin gave away: 28 + 25 = 53.
+   - Right: 53. Wrong: 28 (“28 is how many stamps Lin has now. The question asks how many stamps Lin had at first.”) 43 (“Remember to carry when a place makes ten or more.”)
+4. Lin had some stamps. Lin gave 17 stamps to Cam. Now Lin has 41 stamps. Lin has *9* books about stamps. **How many stamps did Lin have at first?**
+   - Steps: Put back the stamps Lin gave away: 41 + 17 = 58.
+   - Right: 58. Wrong: 41 (“41 is how many stamps Lin has now. The question asks how many stamps Lin had at first.”) 67 (“One number is extra. You do not need it.”)
 
 ### coat-hooks
 
 Part, part, whole, one step
 
-1. There are 39 coats on the hooks. Finn counts 9 red coats. The rest are blue. **How many coats are blue?**
-   - Steps: Take away the red coats: 39 − 9 = 30.
-   - Right: 30. Wrong: 9 (gave a number from the story instead of working one out); 31 (the answer is one too many or one too few: a counting slip)
-2. There are 68 coats on the hooks. Ida counts 12 red coats. The rest are blue. **How many coats are blue?**
-   - Steps: Take away the red coats: 68 − 12 = 56.
-   - Right: 56. Wrong: 46 (a number close by); 68 (gave a number from the story instead of working one out)
-3. There are 94 coats on the hooks. Max counts 40 red coats. The rest are blue. **How many coats are blue?**
-   - Steps: Take away the red coats: 94 − 40 = 54.
-   - Right: 54. Wrong: 94 (gave a number from the story instead of working one out); 55 (the answer is one too many or one too few: a counting slip)
-4. There are 76 coats on the hooks. Ida counts 35 red coats. The rest are blue. There are *4* benches by the hooks. **How many coats are blue?**
-   - Steps: Take away the red coats: 76 − 35 = 41.
-   - Right: 41. Wrong: 4 (gave a number from the story instead of working one out); 37 (used a number from the story that is not needed)
+1. There are 33 coats on the hooks. Mia counts 6 red coats. The other coats are blue. **How many coats are blue?**
+   - Steps: Take away the red coats: 33 − 6 = 27.
+   - Right: 27. Wrong: 6 (“6 is how many red coats there are. The question asks how many coats are blue.”) 26 (“So close! You are just one off.”)
+2. There are 50 coats on the hooks. Mia counts 11 red coats. The other coats are blue. **How many coats are blue?**
+   - Steps: Take away the red coats: 50 − 11 = 39.
+   - Right: 39. Wrong: 11 (“11 is how many red coats there are. The question asks how many coats are blue.”) 41 (“There is not enough on top in one place. Trade first.”)
+3. There are 57 coats on the hooks. Finn counts 39 red coats. The other coats are blue. **How many coats are blue?**
+   - Steps: Take away the red coats: 57 − 39 = 18.
+   - Right: 18. Wrong: 22 (“There is not enough on top in one place. Trade first.”) 57 (“57 is how many coats there are in all. The question asks how many coats are blue.”)
+4. There are 69 coats on the hooks. Finn counts 31 red coats. The other coats are blue. There are *4* bags by the hooks. **How many coats are blue?**
+   - Steps: Take away the red coats: 69 − 31 = 38.
+   - Right: 38. Wrong: 31 (“31 is how many red coats there are. The question asks how many coats are blue.”) 42 (“One number is extra. You do not need it.”)
 
 ### food-boxes
 
 Compare, one step
 
-1. Dev packs 26 boxes of food. Lin packs 7 fewer boxes than Dev. **How many boxes does Lin pack?**
-   - Steps: Start with the boxes Dev packs and take away: 26 − 7 = 19.
-   - Right: 19. Wrong: 21 (took the smaller digit from the larger in each place instead of trading (regrouping)); 7 (gave a number from the story instead of working one out)
-2. Finn packs 65 boxes of food. Sam packs 15 fewer boxes than Finn. **How many boxes does Sam pack?**
-   - Steps: Start with the boxes Finn packs and take away: 65 − 15 = 50.
-   - Right: 50. Wrong: 49 (the answer is one too many or one too few: a counting slip); 15 (gave a number from the story instead of working one out)
-3. Ana packs 79 boxes of food. Sam packs 44 fewer boxes than Ana. **How many boxes does Sam pack?**
-   - Steps: Start with the boxes Ana packs and take away: 79 − 44 = 35.
-   - Right: 35. Wrong: 79 (gave a number from the story instead of working one out); 36 (the answer is one too many or one too few: a counting slip)
-4. Tess packs 64 boxes of food. Nia packs 42 fewer boxes than Tess. Both work for *3* hours. **How many boxes does Nia pack?**
-   - Steps: Start with the boxes Tess packs and take away: 64 − 42 = 22.
-   - Right: 22. Wrong: 64 (gave a number from the story instead of working one out); 25 (used a number from the story that is not needed)
+1. Gia packs 33 boxes of food. Finn packs 8 fewer boxes than Gia. **How many boxes does Finn pack?**
+   - Steps: Start with the boxes Gia packs and take away: 33 − 8 = 25.
+   - Right: 25. Wrong: 8 (“8 is how many fewer boxes Finn packs. The question asks how many boxes Finn packs.”) 26 (“So close! You are just one off.”)
+2. Meg packs 60 boxes of food. Rosa packs 11 fewer boxes than Meg. **How many boxes does Rosa pack?**
+   - Steps: Start with the boxes Meg packs and take away: 60 − 11 = 49.
+   - Right: 49. Wrong: 51 (“There is not enough on top in one place. Trade first.”) 60 (“60 is how many boxes Meg packs. The question asks how many boxes Rosa packs.”)
+3. Cam packs 80 boxes of food. Omar packs 28 fewer boxes than Cam. **How many boxes does Omar pack?**
+   - Steps: Start with the boxes Cam packs and take away: 80 − 28 = 52.
+   - Right: 52. Wrong: 68 (“There is not enough on top in one place. Trade first.”) 28 (“28 is how many fewer boxes Omar packs. The question asks how many boxes Omar packs.”)
+4. Nell packs 94 boxes of food. Finn packs 21 fewer boxes than Nell. Both work for *2* hours. **How many boxes does Finn pack?**
+   - Steps: Start with the boxes Nell packs and take away: 94 − 21 = 73.
+   - Right: 73. Wrong: 75 (“One number is extra. You do not need it.”) 2 (“2 is how many hours both work. The question asks how many boxes Finn packs.”)
 
-### shells-in-jar
+### rocks-in-box
 
 Compare, one step
 
-1. Mia has 13 shells in a jar. Mia has 7 fewer shells than Eli. **How many shells does Eli have?**
-   - Steps: Eli has as many as Mia and then some more: 13 + 7 = 20.
-   - Right: 20. Wrong: 6 (subtracted where the problem asks to add); 7 (gave a number from the story instead of working one out)
-2. Eli has 37 shells in a jar. Eli has 8 fewer shells than Sam. **How many shells does Sam have?**
-   - Steps: Sam has as many as Eli and then some more: 37 + 8 = 45.
-   - Right: 45. Wrong: 8 (gave a number from the story instead of working one out); 29 (subtracted where the problem asks to add)
-3. Tess has 33 shells in a jar. Tess has 20 fewer shells than Cam. **How many shells does Cam have?**
-   - Steps: Cam has as many as Tess and then some more: 33 + 20 = 53.
-   - Right: 53. Wrong: 13 (subtracted where the problem asks to add); 33 (gave a number from the story instead of working one out)
-4. Gia has 50 shells in a jar. Gia has 42 fewer shells than Ida. The jar is *9* inches tall. **How many shells does Ida have?**
-   - Steps: Ida has as many as Gia and then some more: 50 + 42 = 92.
-   - Right: 92. Wrong: 83 (used a number from the story that is not needed); 8 (subtracted where the problem asks to add)
+1. Zoe has 15 rocks in a box. Zoe has 7 fewer rocks than Ben. **How many rocks does Ben have?**
+   - Steps: Ben has as many as Zoe and then some more: 15 + 7 = 22.
+   - Right: 22. Wrong: 8 (“You took away. This one asks you to add.”) 7 (“7 is how many fewer rocks Zoe has than Ben. The question asks how many rocks Ben has.”)
+2. Eli has 35 rocks in a box. Eli has 21 fewer rocks than Sol. **How many rocks does Sol have?**
+   - Steps: Sol has as many as Eli and then some more: 35 + 21 = 56.
+   - Right: 56. Wrong: 14 (“You took away. This one asks you to add.”) 35 (“35 is how many rocks Eli has. The question asks how many rocks Sol has.”)
+3. Gia has 30 rocks in a box. Gia has 44 fewer rocks than Meg. **How many rocks does Meg have?**
+   - Steps: Meg has as many as Gia and then some more: 30 + 44 = 74.
+   - Right: 74. Wrong: 30 (“30 is how many rocks Gia has. The question asks how many rocks Meg has.”) 14 (“You took away. This one asks you to add.”)
+4. Nia has 45 rocks in a box. Nia has 28 fewer rocks than Zoe. The box is *9* inches tall. **How many rocks does Zoe have?**
+   - Steps: Zoe has as many as Nia and then some more: 45 + 28 = 73.
+   - Right: 73. Wrong: 28 (“28 is how many fewer rocks Nia has than Zoe. The question asks how many rocks Zoe has.”) 82 (“One number is extra. You do not need it.”)
 
 ### two-trees
 
 Compare, one step
 
-1. The old tree is 35 feet tall. The young tree is 17 feet tall. **How many feet taller is the old tree?**
-   - Steps: Find how far apart the two heights are: 35 − 17 = 18.
-   - Right: 18. Wrong: 22 (took the smaller digit from the larger in each place instead of trading (regrouping)); 17 (gave a number from the story instead of working one out)
-2. The old tree is 60 feet tall. The young tree is 23 feet tall. **How many feet taller is the old tree?**
-   - Steps: Find how far apart the two heights are: 60 − 23 = 37.
-   - Right: 37. Wrong: 43 (took the smaller digit from the larger in each place instead of trading (regrouping)); 83 (added where the problem asks to subtract)
-3. The old tree is 94 feet tall. The young tree is 36 feet tall. **How many feet taller is the old tree?**
-   - Steps: Find how far apart the two heights are: 94 − 36 = 58.
-   - Right: 58. Wrong: 62 (took the smaller digit from the larger in each place instead of trading (regrouping)); 130 (added where the problem asks to subtract)
-4. The old tree is 74 feet tall. The young tree is 30 feet tall. There are *4* birds in the old tree. **How many feet taller is the old tree?**
-   - Steps: Find how far apart the two heights are: 74 − 30 = 44.
-   - Right: 44. Wrong: 30 (gave a number from the story instead of working one out); 40 (used a number from the story that is not needed)
+1. The old tree is 26 feet tall. The new tree is 15 feet tall. **How many feet taller is the old tree?**
+   - Steps: Find how far apart the two heights are: 26 − 15 = 11.
+   - Right: 11. Wrong: 41 (“You put them together. This one asks how many more.”) 15 (“15 is how tall the new tree is. The question asks how much taller the old tree is.”)
+2. The old tree is 35 feet tall. The new tree is 27 feet tall. **How many feet taller is the old tree?**
+   - Steps: Find how far apart the two heights are: 35 − 27 = 8.
+   - Right: 8. Wrong: 27 (“27 is how tall the new tree is. The question asks how much taller the old tree is.”) 12 (“There is not enough on top in one place. Trade first.”)
+3. The old tree is 79 feet tall. The new tree is 30 feet tall. **How many feet taller is the old tree?**
+   - Steps: Find how far apart the two heights are: 79 − 30 = 49.
+   - Right: 49. Wrong: 109 (“You put them together. This one asks how many more.”) 30 (“30 is how tall the new tree is. The question asks how much taller the old tree is.”)
+4. The old tree is 69 feet tall. The new tree is 27 feet tall. There are *12* birds in the old tree. **How many feet taller is the old tree?**
+   - Steps: Find how far apart the two heights are: 69 − 27 = 42.
+   - Right: 42. Wrong: 96 (“You put them together. This one asks how many more.”) 30 (“One number is extra. You do not need it.”)
 
-### scarf-and-hat
+### coat-and-hat
 
 Measurement, money and time, one step
 
-1. A warm scarf costs $13. A hat costs $6. **How much do the scarf and hat cost together?**
-   - Steps: Put the two prices together: $13 + $6 = $19.
-   - Right: $19. Wrong: $7 (subtracted where the problem asks to add); $6 (gave a number from the story instead of working one out)
-2. A warm scarf costs $12. A hat costs $9. **How much do the scarf and hat cost together?**
+1. A warm coat costs $12. A hat costs $9. **How much do the coat and hat cost together?**
    - Steps: Put the two prices together: $12 + $9 = $21.
-   - Right: $21. Wrong: $3 (subtracted where the problem asks to add); $12 (gave a number from the story instead of working one out)
-3. A warm scarf costs $22. A hat costs $26. **How much do the scarf and hat cost together?**
-   - Steps: Put the two prices together: $22 + $26 = $48.
-   - Right: $48. Wrong: $22 (gave a number from the story instead of working one out); $4 (subtracted where the problem asks to add)
-4. A warm scarf costs $25. A hat costs $16. The shop has *5* scarves. **How much do the scarf and hat cost together?**
-   - Steps: Put the two prices together: $25 + $16 = $41.
-   - Right: $41. Wrong: $36 (used a number from the story that is not needed); $16 (gave a number from the story instead of working one out)
+   - Right: $21. Wrong: $12 (“$12 is what the coat costs. The question asks what both cost together.”) $3 (“You took away. This one asks you to add.”)
+2. A warm coat costs $22. A hat costs $8. **How much do the coat and hat cost together?**
+   - Steps: Put the two prices together: $22 + $8 = $30.
+   - Right: $30. Wrong: $14 (“You took away. This one asks you to add.”) $22 (“$22 is what the coat costs. The question asks what both cost together.”)
+3. A warm coat costs $28. A hat costs $22. **How much do the coat and hat cost together?**
+   - Steps: Put the two prices together: $28 + $22 = $50.
+   - Right: $50. Wrong: $28 (“$28 is what the coat costs. The question asks what both cost together.”) $40 (“Remember to carry when a place makes ten or more.”)
+4. A warm coat costs $22. A hat costs $21. The shop has *18* coats. **How much do the coat and hat cost together?**
+   - Steps: Put the two prices together: $22 + $21 = $43.
+   - Right: $43. Wrong: $22 (“$22 is what the coat costs. The question asks what both cost together.”) $25 (“One number is extra. You do not need it.”)
 
 ### rope-cut
 
 Measurement, money and time, one step
 
-1. A rope is 29 feet long. Lin cuts off 8 feet for a sled. **How many feet of rope are left?**
-   - Steps: Take away the part Lin cuts off: 29 − 8 = 21.
-   - Right: 21. Wrong: 22 (the answer is one too many or one too few: a counting slip); 29 (gave a number from the story instead of working one out)
-2. A rope is 44 feet long. Rosa cuts off 15 feet for a sled. **How many feet of rope are left?**
-   - Steps: Take away the part Rosa cuts off: 44 − 15 = 29.
-   - Right: 29. Wrong: 44 (gave a number from the story instead of working one out); 31 (took the smaller digit from the larger in each place instead of trading (regrouping))
-3. A rope is 58 feet long. Ida cuts off 44 feet for a sled. **How many feet of rope are left?**
-   - Steps: Take away the part Ida cuts off: 58 − 44 = 14.
-   - Right: 14. Wrong: 15 (the answer is one too many or one too few: a counting slip); 44 (gave a number from the story instead of working one out)
-4. A rope is 87 feet long. Sam cuts off 35 feet for a sled. The sled is *4* years old. **How many feet of rope are left?**
-   - Steps: Take away the part Sam cuts off: 87 − 35 = 52.
-   - Right: 52. Wrong: 56 (used a number from the story that is not needed); 35 (gave a number from the story instead of working one out)
+1. A rope is 23 feet long. Raj cuts off 6 feet for a sled. **How many feet of rope are left?**
+   - Steps: Take away the part Raj cuts off: 23 − 6 = 17.
+   - Right: 17. Wrong: 23 (“23 is how long the rope is at first. The question asks how many feet are left.”) 18 (“So close! You are just one off.”)
+2. A rope is 54 feet long. Ida cuts off 13 feet for a sled. **How many feet of rope are left?**
+   - Steps: Take away the part Ida cuts off: 54 − 13 = 41.
+   - Right: 41. Wrong: 42 (“So close! You are just one off.”) 13 (“13 is how many feet Ida cuts off. The question asks how many feet are left.”)
+3. A rope is 53 feet long. Mia cuts off 16 feet for a sled. **How many feet of rope are left?**
+   - Steps: Take away the part Mia cuts off: 53 − 16 = 37.
+   - Right: 37. Wrong: 16 (“16 is how many feet Mia cuts off. The question asks how many feet are left.”) 43 (“There is not enough on top in one place. Trade first.”)
+4. A rope is 79 feet long. Sam cuts off 29 feet for a sled. The sled is *4* years old. **How many feet of rope are left?**
+   - Steps: Take away the part Sam cuts off: 79 − 29 = 50.
+   - Right: 50. Wrong: 29 (“29 is how many feet Sam cuts off. The question asks how many feet are left.”) 46 (“One number is extra. You do not need it.”)
 
-### lodge-bus
+### kids-on-bus
 
 Join and separate, two steps
 
-1. A bus has 22 people on it. At the lodge, 8 people get off. Then 3 people get on. **How many people are on the bus now?**
-   - Steps: First, take away the people who get off: 22 − 8 = 14. Then add the people who get on: 14 + 3 = 17.
-   - Right: 17. Wrong: 11 (did the first step right, then subtracted where the last step adds); 14 (did the first step only)
-2. A bus has 43 people on it. At the lodge, 14 people get off. Then 6 people get on. **How many people are on the bus now?**
-   - Steps: First, take away the people who get off: 43 − 14 = 29. Then add the people who get on: 29 + 6 = 35.
-   - Right: 35. Wrong: 49 (left out the first step of a two-step problem and did only the last one); 29 (did the first step only)
-3. A bus has 48 people on it. At the lodge, 22 people get off. Then 18 people get on. **How many people are on the bus now?**
-   - Steps: First, take away the people who get off: 48 − 22 = 26. Then add the people who get on: 26 + 18 = 44.
-   - Right: 44. Wrong: 26 (did the first step only); 8 (did the first step right, then subtracted where the last step adds)
-4. A bus has 51 people on it. At the lodge, 14 people get off. Then 17 people get on. The bus drives for *34* minutes. **How many people are on the bus now?**
-   - Steps: First, take away the people who get off: 51 − 14 = 37. Then add the people who get on: 37 + 17 = 54.
-   - Right: 54. Wrong: 20 (used a number from the story that is not needed); 37 (did the first step only)
+1. A bus has 28 kids on it. At the next stop, 8 kids get off. Then 7 kids get on. **How many kids are on the bus now?**
+   - Steps: First, take away the kids who get off: 28 − 8 = 20. Then add the kids who get on: 20 + 7 = 27.
+   - Right: 27. Wrong: 20 (“That is only the first step. There is one more.”) 35 (“You left out a step. Something else has to be found first.”)
+2. A bus has 32 kids on it. At the next stop, 9 kids get off. Then 12 kids get on. **How many kids are on the bus now?**
+   - Steps: First, take away the kids who get off: 32 − 9 = 23. Then add the kids who get on: 23 + 12 = 35.
+   - Right: 35. Wrong: 44 (“You left out a step. Something else has to be found first.”) 23 (“That is only the first step. There is one more.”)
+3. A bus has 53 kids on it. At the next stop, 16 kids get off. Then 14 kids get on. **How many kids are on the bus now?**
+   - Steps: First, take away the kids who get off: 53 − 16 = 37. Then add the kids who get on: 37 + 14 = 51.
+   - Right: 51. Wrong: 37 (“That is only the first step. There is one more.”) 23 (“Good start! The last step adds, but you took away.”)
+4. A bus has 59 kids on it. At the next stop, 20 kids get off. Then 12 kids get on. The bus drives for *30* minutes. **How many kids are on the bus now?**
+   - Steps: First, take away the kids who get off: 59 − 20 = 39. Then add the kids who get on: 39 + 12 = 51.
+   - Right: 51. Wrong: 39 (“That is only the first step. There is one more.”) 21 (“One number is extra. You do not need it.”)
 
 ### melted-snowballs
 
 Join and separate, two steps
 
-1. Leo makes 12 snowballs. Kim makes 7 snowballs. Then 8 of the snowballs melt. **How many snowballs are left?**
-   - Steps: First, put all the snowballs together: 12 + 7 = 19. Then take away the ones that melt: 19 − 8 = 11.
-   - Right: 11. Wrong: 19 (did the first step only); 4 (left out the first step of a two-step problem and did only the last one)
-2. Tess makes 23 snowballs. Finn makes 8 snowballs. Then 10 of the snowballs melt. **How many snowballs are left?**
-   - Steps: First, put all the snowballs together: 23 + 8 = 31. Then take away the ones that melt: 31 − 10 = 21.
-   - Right: 21. Wrong: 5 (mixed up adding and subtracting in the first of two steps); 31 (did the first step only)
-3. Omar makes 39 snowballs. Ana makes 28 snowballs. Then 19 of the snowballs melt. **How many snowballs are left?**
-   - Steps: First, put all the snowballs together: 39 + 28 = 67. Then take away the ones that melt: 67 − 19 = 48.
-   - Right: 48. Wrong: 20 (left out the first step of a two-step problem and did only the last one); 67 (did the first step only)
-4. Dev makes 44 snowballs. Rosa makes 24 snowballs. They wait for *7* minutes. Then 15 of the snowballs melt. **How many snowballs are left?**
-   - Steps: First, put all the snowballs together: 44 + 24 = 68. Then take away the ones that melt: 68 − 15 = 53.
-   - Right: 53. Wrong: 46 (used a number from the story that is not needed); 68 (did the first step only)
+1. Ben makes 19 snowballs. Rosa makes 8 snowballs. Then 3 of the snowballs melt. **How many snowballs are left?**
+   - Steps: First, put all the snowballs together: 19 + 8 = 27. Then take away the ones that melt: 27 − 3 = 24.
+   - Right: 24. Wrong: 27 (“That is only the first step. There is one more.”) 16 (“You left out a step. Something else has to be found first.”)
+2. Vik makes 19 snowballs. Meg makes 11 snowballs. Then 7 of the snowballs melt. **How many snowballs are left?**
+   - Steps: First, put all the snowballs together: 19 + 11 = 30. Then take away the ones that melt: 30 − 7 = 23.
+   - Right: 23. Wrong: 1 (“The first step went the wrong way. Check if it adds or takes away.”) 30 (“That is only the first step. There is one more.”)
+3. Ida makes 45 snowballs. Nell makes 29 snowballs. Then 27 of the snowballs melt. **How many snowballs are left?**
+   - Steps: First, put all the snowballs together: 45 + 29 = 74. Then take away the ones that melt: 74 − 27 = 47.
+   - Right: 47. Wrong: 18 (“You left out a step. Something else has to be found first.”) 74 (“That is only the first step. There is one more.”)
+4. Ida makes 30 snowballs. Kim makes 22 snowballs. They wait for *9* minutes. Then 23 of the snowballs melt. **How many snowballs are left?**
+   - Steps: First, put all the snowballs together: 30 + 22 = 52. Then take away the ones that melt: 52 − 23 = 29.
+   - Right: 29. Wrong: 20 (“One number is extra. You do not need it.”) 52 (“That is only the first step. There is one more.”)
 
 ### shelf-of-books
 
 Join and separate, two steps
 
-1. The class has 29 books about snow. Kids take home 7 of them. The next day, 6 books come back. **How many snow books are in class now?**
-   - Steps: First, take away the books that go home: 29 − 7 = 22. Then add the books that come back: 22 + 6 = 28.
-   - Right: 28. Wrong: 22 (did the first step only); 16 (did the first step right, then subtracted where the last step adds)
-2. The class has 31 books about snow. Kids take home 13 of them. The next day, 8 books come back. **How many snow books are in class now?**
-   - Steps: First, take away the books that go home: 31 − 13 = 18. Then add the books that come back: 18 + 8 = 26.
-   - Right: 26. Wrong: 18 (did the first step only); 10 (did the first step right, then subtracted where the last step adds)
-3. The class has 86 books about snow. Kids take home 17 of them. The next day, 16 books come back. **How many snow books are in class now?**
-   - Steps: First, take away the books that go home: 86 − 17 = 69. Then add the books that come back: 69 + 16 = 85.
-   - Right: 85. Wrong: 69 (did the first step only); 33 (left out the first step of a two-step problem and did only the last one)
-4. The class has 81 books about snow. Kids take home 27 of them. The next day, 17 books come back. The class has *7* games, too. **How many snow books are in class now?**
-   - Steps: First, take away the books that go home: 81 − 27 = 54. Then add the books that come back: 54 + 17 = 71.
-   - Right: 71. Wrong: 64 (used a number from the story that is not needed); 54 (did the first step only)
+1. The class has 33 books about snow. Kids take home 9 of them. The next day, 7 books come back. **How many snow books are in class now?**
+   - Steps: First, take away the books that go home: 33 − 9 = 24. Then add the books that come back: 24 + 7 = 31.
+   - Right: 31. Wrong: 24 (“That is only the first step. There is one more.”) 17 (“Good start! The last step adds, but you took away.”)
+2. The class has 52 books about snow. Kids take home 19 of them. The next day, 17 books come back. **How many snow books are in class now?**
+   - Steps: First, take away the books that go home: 52 − 19 = 33. Then add the books that come back: 33 + 17 = 50.
+   - Right: 50. Wrong: 33 (“That is only the first step. There is one more.”) 16 (“Good start! The last step adds, but you took away.”)
+3. The class has 76 books about snow. Kids take home 33 of them. The next day, 15 books come back. **How many snow books are in class now?**
+   - Steps: First, take away the books that go home: 76 − 33 = 43. Then add the books that come back: 43 + 15 = 58.
+   - Right: 58. Wrong: 28 (“Good start! The last step adds, but you took away.”) 43 (“That is only the first step. There is one more.”)
+4. The class has 59 books about snow. Kids take home 32 of them. The next day, 15 books come back. The class has *6* games, too. **How many snow books are in class now?**
+   - Steps: First, take away the books that go home: 59 − 32 = 27. Then add the books that come back: 27 + 15 = 42.
+   - Right: 42. Wrong: 48 (“One number is extra. You do not need it.”) 27 (“That is only the first step. There is one more.”)
 
 ### star-cookies
 
 Part, part, whole, two steps
 
-1. There are 37 cookies on a tray. Rosa counts 10 round ones and 7 square ones. The rest are stars. **How many cookies are stars?**
-   - Steps: First, put the round and square ones together: 10 + 7 = 17. Then take those away from all the cookies: 37 − 17 = 20.
-   - Right: 20. Wrong: 17 (did the first step only); 34 (mixed up adding and subtracting in the first of two steps)
-2. There are 43 cookies on a tray. Gia counts 20 round ones and 13 square ones. The rest are stars. **How many cookies are stars?**
-   - Steps: First, put the round and square ones together: 20 + 13 = 33. Then take those away from all the cookies: 43 − 33 = 10.
-   - Right: 10. Wrong: 33 (did the first step only); 23 (left out the first step of a two-step problem and did only the last one)
-3. There are 66 cookies on a tray. Cam counts 19 round ones and 35 square ones. The rest are stars. **How many cookies are stars?**
-   - Steps: First, put the round and square ones together: 19 + 35 = 54. Then take those away from all the cookies: 66 − 54 = 12.
-   - Right: 12. Wrong: 54 (did the first step only); 50 (mixed up adding and subtracting in the first of two steps)
-4. There are 88 cookies on a tray. Ana counts 31 round ones and 27 square ones. The rest are stars. It takes *14* minutes to bake them. **How many cookies are stars?**
-   - Steps: First, put the round and square ones together: 31 + 27 = 58. Then take those away from all the cookies: 88 − 58 = 30.
-   - Right: 30. Wrong: 58 (did the first step only); 44 (used a number from the story that is not needed)
+1. There are 27 cookies on a tray. Gia counts 6 round cookies and 8 square cookies. The other cookies look like stars. **How many cookies look like stars?**
+   - Steps: First, put the round and square cookies together: 6 + 8 = 14. Then take those away from all the cookies: 27 − 14 = 13.
+   - Right: 13. Wrong: 19 (“You left out a step. Something else has to be found first.”) 14 (“That is only the first step. There is one more.”)
+2. There are 64 cookies on a tray. Meg counts 17 round cookies and 11 square cookies. The other cookies look like stars. **How many cookies look like stars?**
+   - Steps: First, put the round and square cookies together: 17 + 11 = 28. Then take those away from all the cookies: 64 − 28 = 36.
+   - Right: 36. Wrong: 58 (“The first step went the wrong way. Check if it adds or takes away.”) 28 (“That is only the first step. There is one more.”)
+3. There are 60 cookies on a tray. Ben counts 18 round cookies and 26 square cookies. The other cookies look like stars. **How many cookies look like stars?**
+   - Steps: First, put the round and square cookies together: 18 + 26 = 44. Then take those away from all the cookies: 60 − 44 = 16.
+   - Right: 16. Wrong: 44 (“That is only the first step. There is one more.”) 34 (“You left out a step. Something else has to be found first.”)
+4. There are 90 cookies on a tray. Kim counts 32 round cookies and 33 square cookies. The other cookies look like stars. The tray is *15* inches wide. **How many cookies look like stars?**
+   - Steps: First, put the round and square cookies together: 32 + 33 = 65. Then take those away from all the cookies: 90 − 65 = 25.
+   - Right: 25. Wrong: 10 (“One number is extra. You do not need it.”) 65 (“That is only the first step. There is one more.”)
 
 ### pine-cones
 
 Compare, two steps
 
-1. Eli finds 9 pine cones. Max finds 6 more pine cones than Eli. **How many pine cones do both kids find in all?**
-   - Steps: First, find how many Max has: 9 + 6 = 15. Then add the ones Eli has: 15 + 9 = 24.
-   - Right: 24. Wrong: 12 (mixed up adding and subtracting in the first of two steps); 15 (did the first step only)
-2. Rosa finds 14 pine cones. Jin finds 5 more pine cones than Rosa. **How many pine cones do both kids find in all?**
-   - Steps: First, find how many Jin has: 14 + 5 = 19. Then add the ones Rosa has: 19 + 14 = 33.
-   - Right: 33. Wrong: 19 (did the first step only); 28 (left out the first step of a two-step problem and did only the last one)
-3. Nia finds 32 pine cones. Max finds 21 more pine cones than Nia. **How many pine cones do both kids find in all?**
-   - Steps: First, find how many Max has: 32 + 21 = 53. Then add the ones Nia has: 53 + 32 = 85.
-   - Right: 85. Wrong: 43 (mixed up adding and subtracting in the first of two steps); 53 (did the first step only)
-4. Finn finds 29 pine cones. Max finds 19 more pine cones than Finn. The kids walk by *8* houses. **How many pine cones do both kids find in all?**
-   - Steps: First, find how many Max has: 29 + 19 = 48. Then add the ones Finn has: 48 + 29 = 77.
-   - Right: 77. Wrong: 69 (used a number from the story that is not needed); 48 (did the first step only)
+1. Dev finds 15 pine cones. Ida finds 3 more pine cones than Dev. **How many pine cones do both kids find in all?**
+   - Steps: First, find how many Ida has: 15 + 3 = 18. Then add the ones Dev has: 18 + 15 = 33.
+   - Right: 33. Wrong: 18 (“That is only the first step. There is one more.”) 27 (“The first step went the wrong way. Check if it adds or takes away.”)
+2. Lin finds 23 pine cones. Ana finds 14 more pine cones than Lin. **How many pine cones do both kids find in all?**
+   - Steps: First, find how many Ana has: 23 + 14 = 37. Then add the ones Lin has: 37 + 23 = 60.
+   - Right: 60. Wrong: 37 (“That is only the first step. There is one more.”) 46 (“You left out a step. Something else has to be found first.”)
+3. Meg finds 35 pine cones. Lin finds 21 more pine cones than Meg. **How many pine cones do both kids find in all?**
+   - Steps: First, find how many Lin has: 35 + 21 = 56. Then add the ones Meg has: 56 + 35 = 91.
+   - Right: 91. Wrong: 70 (“You left out a step. Something else has to be found first.”) 56 (“That is only the first step. There is one more.”)
+4. Max finds 21 pine cones. Leo finds 12 more pine cones than Max. The kids walk by *9* ponds. **How many pine cones do both kids find in all?**
+   - Steps: First, find how many Leo has: 21 + 12 = 33. Then add the ones Max has: 33 + 21 = 54.
+   - Right: 54. Wrong: 33 (“That is only the first step. There is one more.”) 45 (“One number is extra. You do not need it.”)
 
 ### team-points
 
 Compare, two steps
 
-1. Team Red has 32 points. Team Blue has 14 points. Then Team Blue gets 6 more points. **By how many points is Team Red ahead now?**
-   - Steps: First, find the points Team Blue has now: 14 + 6 = 20. Then take that away from the points Team Red has: 32 − 20 = 12.
-   - Right: 12. Wrong: 26 (left out the first step of a two-step problem and did only the last one); 20 (did the first step only)
-2. Team Red has 57 points. Team Blue has 26 points. Then Team Blue gets 7 more points. **By how many points is Team Red ahead now?**
-   - Steps: First, find the points Team Blue has now: 26 + 7 = 33. Then take that away from the points Team Red has: 57 − 33 = 24.
-   - Right: 24. Wrong: 33 (did the first step only); 31 (left out the first step of a two-step problem and did only the last one)
-3. Team Red has 80 points. Team Blue has 22 points. Then Team Blue gets 19 more points. **By how many points is Team Red ahead now?**
-   - Steps: First, find the points Team Blue has now: 22 + 19 = 41. Then take that away from the points Team Red has: 80 − 41 = 39.
-   - Right: 39. Wrong: 77 (mixed up adding and subtracting in the first of two steps); 41 (did the first step only)
-4. Team Red has 77 points. Each team has *6* kids. Team Blue has 44 points. Then Team Blue gets 21 more points. **By how many points is Team Red ahead now?**
-   - Steps: First, find the points Team Blue has now: 44 + 21 = 65. Then take that away from the points Team Red has: 77 − 65 = 12.
-   - Right: 12. Wrong: 18 (used a number from the story that is not needed); 65 (did the first step only)
+1. Team Red has 35 points. Team Blue has 15 points. Then Team Blue gets 4 more points. **How many points ahead is Team Red now?**
+   - Steps: First, find the points Team Blue has now: 15 + 4 = 19. Then take that away from the points Team Red has: 35 − 19 = 16.
+   - Right: 16. Wrong: 24 (“The first step went the wrong way. Check if it adds or takes away.”) 19 (“That is only the first step. There is one more.”)
+2. Team Red has 53 points. Team Blue has 12 points. Then Team Blue gets 11 more points. **How many points ahead is Team Red now?**
+   - Steps: First, find the points Team Blue has now: 12 + 11 = 23. Then take that away from the points Team Red has: 53 − 23 = 30.
+   - Right: 30. Wrong: 23 (“That is only the first step. There is one more.”) 42 (“You left out a step. Something else has to be found first.”)
+3. Team Red has 72 points. Team Blue has 21 points. Then Team Blue gets 16 more points. **How many points ahead is Team Red now?**
+   - Steps: First, find the points Team Blue has now: 21 + 16 = 37. Then take that away from the points Team Red has: 72 − 37 = 35.
+   - Right: 35. Wrong: 37 (“That is only the first step. There is one more.”) 56 (“You left out a step. Something else has to be found first.”)
+4. Team Red has 65 points. Each team has *9* kids. Team Blue has 26 points. Then Team Blue gets 11 more points. **How many points ahead is Team Red now?**
+   - Steps: First, find the points Team Blue has now: 26 + 11 = 37. Then take that away from the points Team Red has: 65 − 37 = 28.
+   - Right: 28. Wrong: 19 (“One number is extra. You do not need it.”) 37 (“That is only the first step. There is one more.”)
 
 ### shop-money
 
 Measurement, money and time, two steps
 
-1. Mia has $26. Mia buys a hat for $7. Then Mia buys a game for $9. **How much money does Mia have left?**
-   - Steps: First, pay for the hat: $26 − $7 = $19. Then pay for the game: $19 − $9 = $10.
-   - Right: $10. Wrong: $24 (mixed up adding and subtracting in the first of two steps); $19 (did the first step only)
-2. Omar has $40. Omar buys a hat for $19. Then Omar buys a game for $8. **How much money does Omar have left?**
-   - Steps: First, pay for the hat: $40 − $19 = $21. Then pay for the game: $21 − $8 = $13.
-   - Right: $13. Wrong: $21 (did the first step only); $32 (left out the first step of a two-step problem and did only the last one)
-3. Max has $61. Max buys a hat for $18. Then Max buys a game for $22. **How much money does Max have left?**
-   - Steps: First, pay for the hat: $61 − $18 = $43. Then pay for the game: $43 − $22 = $21.
-   - Right: $21. Wrong: $57 (mixed up adding and subtracting in the first of two steps); $43 (did the first step only)
-4. Gia has $78. The shop opens at *10* o’clock. Gia buys a hat for $19. Then Gia buys a game for $18. **How much money does Gia have left?**
-   - Steps: First, pay for the hat: $78 − $19 = $59. Then pay for the game: $59 − $18 = $41.
-   - Right: $41. Wrong: $59 (did the first step only); $31 (used a number from the story that is not needed)
+1. Raj has $33. Raj buys a hat for $7. Then Raj buys a game for $8. **How much money does Raj have left?**
+   - Steps: First, pay for the hat: $33 − $7 = $26. Then pay for the game: $26 − $8 = $18.
+   - Right: $18. Wrong: $25 (“You left out the hat.”) $26 (“That is only the first step. There is one more.”)
+2. Ana has $58. Ana buys a hat for $10. Then Ana buys a game for $12. **How much money does Ana have left?**
+   - Steps: First, pay for the hat: $58 − $10 = $48. Then pay for the game: $48 − $12 = $36.
+   - Right: $36. Wrong: $48 (“That is only the first step. There is one more.”) $46 (“You left out the hat.”)
+3. Gia has $90. Gia buys a hat for $26. Then Gia buys a game for $21. **How much money does Gia have left?**
+   - Steps: First, pay for the hat: $90 − $26 = $64. Then pay for the game: $64 − $21 = $43.
+   - Right: $43. Wrong: $64 (“That is only the first step. There is one more.”) $69 (“You left out the hat.”)
+4. Sam has $88. Sam buys a hat for $17. The shop opens at *10* o’clock. Then Sam buys a game for $15. **How much money does Sam have left?**
+   - Steps: First, pay for the hat: $88 − $17 = $71. Then pay for the game: $71 − $15 = $56.
+   - Right: $56. Wrong: $66 (“One number is extra. You do not need it.”) $71 (“That is only the first step. There is one more.”)
 
-### path-to-lodge
+### path-to-pond
 
 Measurement, money and time, two steps
 
-1. The path to the pond is 37 feet long. Leo walks 8 feet and stops to rest. Then Leo walks 6 more feet. **How many feet are left to the pond?**
-   - Steps: First, find how far Leo has walked: 8 + 6 = 14. Then take that away from the whole path: 37 − 14 = 23.
-   - Right: 23. Wrong: 14 (did the first step only); 29 (left out the first step of a two-step problem and did only the last one)
-2. The path to the pond is 57 feet long. Gia walks 19 feet and stops to rest. Then Gia walks 18 more feet. **How many feet are left to the pond?**
-   - Steps: First, find how far Gia has walked: 19 + 18 = 37. Then take that away from the whole path: 57 − 37 = 20.
-   - Right: 20. Wrong: 37 (did the first step only); 56 (mixed up adding and subtracting in the first of two steps)
-3. The path to the pond is 76 feet long. Omar walks 39 feet and stops to rest. Then Omar walks 18 more feet. **How many feet are left to the pond?**
-   - Steps: First, find how far Omar has walked: 39 + 18 = 57. Then take that away from the whole path: 76 − 57 = 19.
-   - Right: 19. Wrong: 37 (left out the first step of a two-step problem and did only the last one); 57 (did the first step only)
-4. The path to the pond is 69 feet long. Dev walks 32 feet and stops to rest. Dev rests for *3* minutes. Then Dev walks 22 more feet. **How many feet are left to the pond?**
-   - Steps: First, find how far Dev has walked: 32 + 22 = 54. Then take that away from the whole path: 69 − 54 = 15.
-   - Right: 15. Wrong: 54 (did the first step only); 18 (used a number from the story that is not needed)
+1. The path to the pond is 40 feet long. Jin walks 14 feet and stops. Then Jin walks 4 more feet. **How many more feet does Jin need to walk?**
+   - Steps: First, find how far Jin has walked: 14 + 4 = 18. Then take that away from the whole path: 40 − 18 = 22.
+   - Right: 22. Wrong: 18 (“That is only the first step. There is one more.”) 26 (“You left out a step. Something else has to be found first.”)
+2. The path to the pond is 48 feet long. Eli walks 12 feet and stops. Then Eli walks 11 more feet. **How many more feet does Eli need to walk?**
+   - Steps: First, find how far Eli has walked: 12 + 11 = 23. Then take that away from the whole path: 48 − 23 = 25.
+   - Right: 25. Wrong: 23 (“That is only the first step. There is one more.”) 37 (“You left out a step. Something else has to be found first.”)
+3. The path to the pond is 90 feet long. Sam walks 23 feet and stops. Then Sam walks 29 more feet. **How many more feet does Sam need to walk?**
+   - Steps: First, find how far Sam has walked: 23 + 29 = 52. Then take that away from the whole path: 90 − 52 = 38.
+   - Right: 38. Wrong: 52 (“That is only the first step. There is one more.”) 67 (“You left out a step. Something else has to be found first.”)
+4. The path to the pond is 97 feet long. Gia walks 22 feet and stops. Gia stops for *5* minutes. Then Gia walks 30 more feet. **How many more feet does Gia need to walk?**
+   - Steps: First, find how far Gia has walked: 22 + 30 = 52. Then take that away from the whole path: 97 − 52 = 45.
+   - Right: 45. Wrong: 52 (“That is only the first step. There is one more.”) 40 (“One number is extra. You do not need it.”)
 
 ## Grade 3
 
@@ -670,941 +670,941 @@ Measurement, money and time, two steps
 
 Equal groups and rows, one step
 
-1. There are 5 long sleds at the top of the hill. Each sled holds 2 kids. **How many kids can ride at the same time?**
-   - Steps: Each sled is an equal group: 5 × 2 = 10.
-   - Right: 10. Wrong: 7 (added the two numbers instead of multiplying them); 15 (multiplied with one too many or one too few in every group); 8 (multiplied or divided with one group too many or too few)
-2. There are 5 long sleds at the top of the hill. Each sled holds 3 kids. **How many kids can ride at the same time?**
+1. There are 5 long sleds at the top of the hill. Each sled holds 3 kids. **How many kids can ride at the same time?**
    - Steps: Each sled is an equal group: 5 × 3 = 15.
-   - Right: 15. Wrong: 20 (multiplied with one too many or one too few in every group); 10 (multiplied with one too many or one too few in every group); 8 (added the two numbers instead of multiplying them)
-3. There are 6 long sleds at the top of the hill. Each sled holds 5 kids. **How many kids can ride at the same time?**
-   - Steps: Each sled is an equal group: 6 × 5 = 30.
-   - Right: 30. Wrong: 24 (multiplied with one too many or one too few in every group); 25 (multiplied or divided with one group too many or too few); 36 (multiplied with one too many or one too few in every group)
-4. There are 7 long sleds at the top of the hill. The hill has *19* pine trees. Each sled holds 3 kids. **How many kids can ride at the same time?**
-   - Steps: Each sled is an equal group: 7 × 3 = 21.
-   - Right: 21. Wrong: 40 (used a number from the story that is not needed); 18 (multiplied or divided with one group too many or too few); 24 (multiplied or divided with one group too many or too few)
+   - Right: 15. Wrong: 8 (“You added the two numbers. Think of equal groups.”) 18 (“That is one sled too many.”) 20 (“That is one kid too many on each sled.”)
+2. There are 8 long sleds at the top of the hill. Each sled holds 2 kids. **How many kids can ride at the same time?**
+   - Steps: Each sled is an equal group: 8 × 2 = 16.
+   - Right: 16. Wrong: 24 (“That is one kid too many on each sled.”) 10 (“You added the two numbers. Think of equal groups.”) 18 (“That is one sled too many.”)
+3. There are 6 long sleds at the top of the hill. Each sled holds 2 kids. **How many kids can ride at the same time?**
+   - Steps: Each sled is an equal group: 6 × 2 = 12.
+   - Right: 12. Wrong: 8 (“You added the two numbers. Think of equal groups.”) 14 (“That is one sled too many.”) 10 (“That is one sled too few.”)
+4. There are 9 long sleds at the top of the hill. The hill has *16* pine trees. Each sled holds 2 kids. **How many kids can ride at the same time?**
+   - Steps: Each sled is an equal group: 9 × 2 = 18.
+   - Right: 18. Wrong: 20 (“That is one sled too many.”) 27 (“That is one kid too many on each sled.”) 34 (“One number is extra. You do not need it.”)
 
 ### horse-carrots
 
 Equal groups and rows, one step
 
-1. Ana has 12 carrots to share among 3 horses. Each horse gets the same number of carrots. **How many carrots does each horse get?**
-   - Steps: Share the carrots into equal groups: 12 ÷ 3 = 4.
-   - Right: 4. Wrong: 5 (the answer is one too many or one too few: a counting slip); 9 (subtracted instead of dividing); 3 (the answer is one too many or one too few: a counting slip)
-2. Oscar has 28 carrots to share among 7 horses. Each horse gets the same number of carrots. **How many carrots does each horse get?**
-   - Steps: Share the carrots into equal groups: 28 ÷ 7 = 4.
-   - Right: 4. Wrong: 3 (the answer is one too many or one too few: a counting slip); 21 (subtracted instead of dividing); 5 (the answer is one too many or one too few: a counting slip)
-3. Leo has 54 carrots to share among 9 horses. Each horse gets the same number of carrots. **How many carrots does each horse get?**
-   - Steps: Share the carrots into equal groups: 54 ÷ 9 = 6.
-   - Right: 6. Wrong: 45 (subtracted instead of dividing); 5 (the answer is one too many or one too few: a counting slip); 7 (the answer is one too many or one too few: a counting slip)
-4. Tess has 30 carrots to share among 6 horses. Each horse gets the same number of carrots. The barn has *3* doors. **How many carrots does each horse get?**
-   - Steps: Share the carrots into equal groups: 30 ÷ 6 = 5.
-   - Right: 5. Wrong: 2 (used a number from the story that is not needed); 24 (subtracted instead of dividing); 6 (the answer is one too many or one too few: a counting slip)
+1. Raj has 20 carrots to share among 4 horses. Each horse gets the same number of carrots. **How many carrots does each horse get?**
+   - Steps: Share the carrots into equal groups: 20 ÷ 4 = 5.
+   - Right: 5. Wrong: 16 (“You took away. Think of equal groups.”) 7 (“That is not it. Here is how to do it.”) 6 (“So close! You are just one off.”)
+2. Ben has 42 carrots to share among 6 horses. Each horse gets the same number of carrots. **How many carrots does each horse get?**
+   - Steps: Share the carrots into equal groups: 42 ÷ 6 = 7.
+   - Right: 7. Wrong: 36 (“You took away. Think of equal groups.”) 8 (“So close! You are just one off.”) 9 (“That is not it. Here is how to do it.”)
+3. Nadia has 35 carrots to share among 5 horses. Each horse gets the same number of carrots. **How many carrots does each horse get?**
+   - Steps: Share the carrots into equal groups: 35 ÷ 5 = 7.
+   - Right: 7. Wrong: 6 (“So close! You are just one off.”) 30 (“You took away. Think of equal groups.”) 8 (“So close! You are just one off.”)
+4. Hana has 63 carrots to share among 9 horses. Each horse gets the same number of carrots. The barn has *3* doors. **How many carrots does each horse get?**
+   - Steps: Share the carrots into equal groups: 63 ÷ 9 = 7.
+   - Right: 7. Wrong: 4 (“One number is extra. You do not need it.”) 54 (“You took away. Think of equal groups.”) 6 (“So close! You are just one off.”)
 
 ### muffin-rows
 
 Equal groups and rows, one step
 
-1. A baker sets out 3 rows of muffins. Each row has 4 muffins. **How many muffins does the baker set out?**
-   - Steps: Each row is an equal group: 3 × 4 = 12.
-   - Right: 12. Wrong: 7 (added the two numbers instead of multiplying them); 15 (multiplied with one too many or one too few in every group); 9 (multiplied with one too many or one too few in every group)
-2. A baker sets out 7 rows of muffins. Each row has 8 muffins. **How many muffins does the baker set out?**
-   - Steps: Each row is an equal group: 7 × 8 = 56.
-   - Right: 56. Wrong: 64 (multiplied or divided with one group too many or too few); 15 (added the two numbers instead of multiplying them); 48 (multiplied or divided with one group too many or too few)
-3. A baker sets out 7 rows of muffins. Each row has 10 muffins. **How many muffins does the baker set out?**
-   - Steps: Each row is an equal group: 7 × 10 = 70.
-   - Right: 70. Wrong: 60 (multiplied or divided with one group too many or too few); 63 (multiplied with one too many or one too few in every group); 80 (multiplied or divided with one group too many or too few)
-4. A baker sets out 5 rows of muffins. Each row has 10 muffins. The muffins cost *$3* each. **How many muffins does the baker set out?**
-   - Steps: Each row is an equal group: 5 × 10 = 50.
-   - Right: 50. Wrong: 47 (used a number from the story that is not needed); 15 (added the two numbers instead of multiplying them); 45 (multiplied with one too many or one too few in every group)
+1. A baker makes 3 rows of muffins. Each row has 5 muffins. **How many muffins does the baker make?**
+   - Steps: Each row is an equal group: 3 × 5 = 15.
+   - Right: 15. Wrong: 10 (“That is one row too few.”) 12 (“That is one muffin too few in each row.”) 20 (“That is one row too many.”)
+2. A baker makes 5 rows of muffins. Each row has 4 muffins. **How many muffins does the baker make?**
+   - Steps: Each row is an equal group: 5 × 4 = 20.
+   - Right: 20. Wrong: 15 (“That is one muffin too few in each row.”) 16 (“That is one row too few.”) 24 (“That is one row too many.”)
+3. A baker makes 6 rows of muffins. Each row has 5 muffins. **How many muffins does the baker make?**
+   - Steps: Each row is an equal group: 6 × 5 = 30.
+   - Right: 30. Wrong: 11 (“You added the two numbers. Think of equal groups.”) 24 (“That is one muffin too few in each row.”) 35 (“That is one row too many.”)
+4. A baker makes 5 rows of muffins. Each row has 8 muffins. The muffins cost *$2* each. **How many muffins does the baker make?**
+   - Steps: Each row is an equal group: 5 × 8 = 40.
+   - Right: 40. Wrong: 13 (“You added the two numbers. Think of equal groups.”) 42 (“One number is extra. You do not need it.”) 35 (“That is one muffin too few in each row.”)
 
 ### weekend-tickets
 
 Part, part, whole, one step
 
-1. The ice rink sold 188 tickets on Saturday. It sold 193 tickets on Sunday. **How many tickets did the rink sell on Saturday and Sunday in all?**
-   - Steps: Put the two days together: 188 + 193 = 381.
-   - Right: 381. Wrong: 5 (subtracted where the problem asks to add); 271 (did not carry (regroup) when a place made 10 or more); 380 (the answer is one too many or one too few: a counting slip)
-2. The ice rink sold 359 tickets on Saturday. It sold 352 tickets on Sunday. **How many tickets did the rink sell on Saturday and Sunday in all?**
-   - Steps: Put the two days together: 359 + 352 = 711.
-   - Right: 711. Wrong: 7 (subtracted where the problem asks to add); 712 (the answer is one too many or one too few: a counting slip); 601 (did not carry (regroup) when a place made 10 or more)
-3. The ice rink sold 305 tickets on Saturday. It sold 359 tickets on Sunday. **How many tickets did the rink sell on Saturday and Sunday in all?**
-   - Steps: Put the two days together: 305 + 359 = 664.
-   - Right: 664. Wrong: 564 (a number close by); 654 (did not carry (regroup) when a place made 10 or more); 54 (subtracted where the problem asks to add)
-4. The ice rink sold 406 tickets on Saturday. It sold 408 tickets on Sunday. It sold *66* tickets on Monday. **How many tickets did the rink sell on Saturday and Sunday in all?**
-   - Steps: Put the two days together: 406 + 408 = 814.
-   - Right: 814. Wrong: 804 (did not carry (regroup) when a place made 10 or more); 2 (subtracted where the problem asks to add); 880 (used a number from the story that is not needed)
+1. The ice rink sold 123 tickets on Saturday. It sold 237 tickets on Sunday. **How many tickets did the rink sell on Saturday and Sunday in all?**
+   - Steps: Put the two days together: 123 + 237 = 360.
+   - Right: 360. Wrong: 114 (“You took away. This one asks you to add.”) 370 (“That is not it. Here is how to do it.”) 350 (“Remember to carry when a place makes ten or more.”)
+2. The ice rink sold 259 tickets on Saturday. It sold 356 tickets on Sunday. **How many tickets did the rink sell on Saturday and Sunday in all?**
+   - Steps: Put the two days together: 259 + 356 = 615.
+   - Right: 615. Wrong: 97 (“You took away. This one asks you to add.”) 515 (“That is not it. Here is how to do it.”) 505 (“Remember to carry when a place makes ten or more.”)
+3. The ice rink sold 496 tickets on Saturday. It sold 363 tickets on Sunday. **How many tickets did the rink sell on Saturday and Sunday in all?**
+   - Steps: Put the two days together: 496 + 363 = 859.
+   - Right: 859. Wrong: 133 (“You took away. This one asks you to add.”) 759 (“Remember to carry when a place makes ten or more.”) 959 (“That is not it. Here is how to do it.”)
+4. The ice rink sold 378 tickets on Saturday. It sold 263 tickets on Sunday. It sold *57* tickets on Monday. **How many tickets did the rink sell on Saturday and Sunday in all?**
+   - Steps: Put the two days together: 378 + 263 = 641.
+   - Right: 641. Wrong: 115 (“You took away. This one asks you to add.”) 531 (“Remember to carry when a place makes ten or more.”) 698 (“One number is extra. You do not need it.”)
 
 ### two-trails
 
 Compare, one step
 
-1. The forest trail is 364 meters long. The lake trail is 177 meters long. **How many meters longer is the forest trail?**
-   - Steps: Find the difference between the two trails: 364 − 177 = 187.
-   - Right: 187. Wrong: 186 (the answer is one too many or one too few: a counting slip); 213 (took the smaller digit from the larger in each place instead of trading (regrouping)); 541 (added where the problem asks to subtract)
-2. The forest trail is 528 meters long. The lake trail is 396 meters long. **How many meters longer is the forest trail?**
-   - Steps: Find the difference between the two trails: 528 − 396 = 132.
-   - Right: 132. Wrong: 122 (a number close by); 272 (took the smaller digit from the larger in each place instead of trading (regrouping)); 924 (added where the problem asks to subtract)
-3. The forest trail is 712 meters long. The lake trail is 458 meters long. **How many meters longer is the forest trail?**
-   - Steps: Find the difference between the two trails: 712 − 458 = 254.
-   - Right: 254. Wrong: 346 (took the smaller digit from the larger in each place instead of trading (regrouping)); 244 (a number close by); 1,170 (added where the problem asks to subtract)
-4. The forest trail is 898 meters long. The lake trail is 400 meters long. The river trail is *223* meters long. **How many meters longer is the forest trail?**
-   - Steps: Find the difference between the two trails: 898 − 400 = 498.
-   - Right: 498. Wrong: 275 (used a number from the story that is not needed); 1,298 (added where the problem asks to subtract); 598 (a number close by)
+1. The forest trail is 405 meters long. The lake trail is 139 meters long. **How many meters longer is the forest trail?**
+   - Steps: Find the difference between the two trails: 405 − 139 = 266.
+   - Right: 266. Wrong: 544 (“You put them together. This one asks how many more.”) 267 (“So close! You are just one off.”) 334 (“There is not enough on top in one place. Trade first.”)
+2. The forest trail is 704 meters long. The lake trail is 392 meters long. **How many meters longer is the forest trail?**
+   - Steps: Find the difference between the two trails: 704 − 392 = 312.
+   - Right: 312. Wrong: 492 (“There is not enough on top in one place. Trade first.”) 1,096 (“You put them together. This one asks how many more.”) 302 (“That is not it. Here is how to do it.”)
+3. The forest trail is 653 meters long. The lake trail is 304 meters long. **How many meters longer is the forest trail?**
+   - Steps: Find the difference between the two trails: 653 − 304 = 349.
+   - Right: 349. Wrong: 351 (“There is not enough on top in one place. Trade first.”) 339 (“That is not it. Here is how to do it.”) 957 (“You put them together. This one asks how many more.”)
+4. The forest trail is 687 meters long. The lake trail is 391 meters long. The river trail is *200* meters long. **How many meters longer is the forest trail?**
+   - Steps: Find the difference between the two trails: 687 − 391 = 296.
+   - Right: 296. Wrong: 316 (“There is not enough on top in one place. Trade first.”) 1,078 (“You put them together. This one asks how many more.”) 96 (“One number is extra. You do not need it.”)
 
 ### ribbon-pieces
 
 Measurement, money and time, one step
 
-1. Cam has a ribbon that is 18 inches long. Cam cuts it into pieces that are each 3 inches long. **How many pieces does Cam make?**
-   - Steps: Find how many equal pieces fit in the ribbon: 18 ÷ 3 = 6.
-   - Right: 6. Wrong: 15 (subtracted instead of dividing); 7 (multiplied or divided with one group too many or too few); 5 (multiplied or divided with one group too many or too few)
-2. Yusuf has a ribbon that is 48 inches long. Yusuf cuts it into pieces that are each 6 inches long. **How many pieces does Yusuf make?**
-   - Steps: Find how many equal pieces fit in the ribbon: 48 ÷ 6 = 8.
-   - Right: 8. Wrong: 7 (multiplied or divided with one group too many or too few); 42 (subtracted instead of dividing); 9 (multiplied or divided with one group too many or too few)
-3. Yusuf has a ribbon that is 54 inches long. Yusuf cuts it into pieces that are each 9 inches long. **How many pieces does Yusuf make?**
-   - Steps: Find how many equal pieces fit in the ribbon: 54 ÷ 9 = 6.
-   - Right: 6. Wrong: 45 (subtracted instead of dividing); 5 (multiplied or divided with one group too many or too few); 7 (multiplied or divided with one group too many or too few)
-4. Priya has a ribbon that is 63 inches long. Priya cuts it into pieces that are each 9 inches long. The box has *13* other ribbons. **How many pieces does Priya make?**
-   - Steps: Find how many equal pieces fit in the ribbon: 63 ÷ 9 = 7.
-   - Right: 7. Wrong: 54 (subtracted instead of dividing); 6 (multiplied or divided with one group too many or too few); 20 (used a number from the story that is not needed)
+1. Mateo has a ribbon 12 inches long. Mateo cuts the ribbon into pieces. Each piece is 3 inches long. **How many pieces does Mateo make?**
+   - Steps: Find how many equal pieces fit in the ribbon: 12 ÷ 3 = 4.
+   - Right: 4. Wrong: 6 (“That is not it. Here is how to do it.”) 5 (“That is one piece too many.”) 9 (“You took away. Think of equal groups.”)
+2. Quinn has a ribbon 15 inches long. Quinn cuts the ribbon into pieces. Each piece is 3 inches long. **How many pieces does Quinn make?**
+   - Steps: Find how many equal pieces fit in the ribbon: 15 ÷ 3 = 5.
+   - Right: 5. Wrong: 4 (“That is one piece too few.”) 6 (“That is one piece too many.”) 12 (“You took away. Think of equal groups.”)
+3. Isaac has a ribbon 36 inches long. Isaac cuts the ribbon into pieces. Each piece is 4 inches long. **How many pieces does Isaac make?**
+   - Steps: Find how many equal pieces fit in the ribbon: 36 ÷ 4 = 9.
+   - Right: 9. Wrong: 10 (“That is one piece too many.”) 8 (“That is one piece too few.”) 32 (“You took away. Think of equal groups.”)
+4. Sam has a ribbon 70 inches long. Sam cuts the ribbon into pieces. Each piece is 7 inches long. Sam has *11* other ribbons. **How many pieces does Sam make?**
+   - Steps: Find how many equal pieces fit in the ribbon: 70 ÷ 7 = 10.
+   - Right: 10. Wrong: 9 (“That is one piece too few.”) 21 (“One number is extra. You do not need it.”) 63 (“You took away. Think of equal groups.”)
 
 ### bags-of-cones
 
 Join and separate, two steps
 
-1. Lucia fills 4 bags with 5 pine cones each. Then Lucia finds 9 more pine cones. **How many pine cones does Lucia have in all?**
-   - Steps: First, find how many are in the bags: 4 × 5 = 20. Then add the ones Lucia finds later: 20 + 9 = 29.
-   - Right: 29. Wrong: 13 (left out the first step of a two-step problem and did only the last one); 18 (added every number in the story without looking at what happens in it); 20 (did the first step only)
-2. Ravi fills 5 bags with 7 pine cones each. Then Ravi finds 12 more pine cones. **How many pine cones does Ravi have in all?**
-   - Steps: First, find how many are in the bags: 5 × 7 = 35. Then add the ones Ravi finds later: 35 + 12 = 47.
-   - Right: 47. Wrong: 95 (did the two steps of the problem in the wrong order); 23 (did the first step right, then subtracted where the last step adds); 35 (did the first step only)
-3. Jada fills 8 bags with 9 pine cones each. Then Jada finds 19 more pine cones. **How many pine cones does Jada have in all?**
-   - Steps: First, find how many are in the bags: 8 × 9 = 72. Then add the ones Jada finds later: 72 + 19 = 91.
-   - Right: 91. Wrong: 36 (added every number in the story without looking at what happens in it); 53 (did the first step right, then subtracted where the last step adds); 72 (did the first step only)
-4. Elena fills 7 bags with 8 pine cones each. Then Elena finds 16 more pine cones. The walk takes *32* minutes. **How many pine cones does Elena have in all?**
-   - Steps: First, find how many are in the bags: 7 × 8 = 56. Then add the ones Elena finds later: 56 + 16 = 72.
-   - Right: 72. Wrong: 104 (used a number from the story that is not needed); 31 (added the two numbers instead of multiplying them); 56 (did the first step only)
+1. Zoe fills 5 bags with 6 pine cones each. Then Zoe finds 7 more pine cones. **How many pine cones does Zoe have in all?**
+   - Steps: First, find how many are in the bags: 5 × 6 = 30. Then add the ones Zoe finds later: 30 + 7 = 37.
+   - Right: 37. Wrong: 13 (“You left out a step. Something else has to be found first.”) 23 (“Good start! The last step adds, but you took away.”) 30 (“That is only the first step. There is one more.”)
+2. Wren fills 7 bags with 5 pine cones each. Then Wren finds 12 more pine cones. **How many pine cones does Wren have in all?**
+   - Steps: First, find how many are in the bags: 7 × 5 = 35. Then add the ones Wren finds later: 35 + 12 = 47.
+   - Right: 47. Wrong: 19 (“You left out a step. Something else has to be found first.”) 35 (“That is only the first step. There is one more.”) 24 (“You added the two numbers. Think of equal groups.”)
+3. Rosa fills 6 bags with 5 pine cones each. Then Rosa finds 17 more pine cones. **How many pine cones does Rosa have in all?**
+   - Steps: First, find how many are in the bags: 6 × 5 = 30. Then add the ones Rosa finds later: 30 + 17 = 47.
+   - Right: 47. Wrong: 30 (“That is only the first step. There is one more.”) 13 (“Good start! The last step adds, but you took away.”) 28 (“You added all the numbers. Think about what happens in the story.”)
+4. Sam fills 6 bags with 10 pine cones each. Then Sam finds 18 more pine cones. The walk takes *30* minutes. **How many pine cones does Sam have in all?**
+   - Steps: First, find how many are in the bags: 6 × 10 = 60. Then add the ones Sam finds later: 60 + 18 = 78.
+   - Right: 78. Wrong: 108 (“One number is extra. You do not need it.”) 60 (“That is only the first step. There is one more.”) 168 (“Those are the right steps, but in the wrong order.”)
 
 ### cookie-trays
 
 Join and separate, two steps
 
-1. Ben bakes 5 trays of cookies with 3 cookies on each tray. The skaters eat 6 of the cookies. **How many cookies are left?**
+1. Greta bakes 5 trays of cookies with 3 cookies on each tray. The skaters eat 6 of the cookies. **How many cookies are left?**
    - Steps: First, find how many cookies there are: 5 × 3 = 15. Then take away the ones the skaters eat: 15 − 6 = 9.
-   - Right: 9. Wrong: 2 (added the two numbers instead of multiplying them); 14 (added every number in the story without looking at what happens in it); 15 (did the first step only)
-2. Omar bakes 5 trays of cookies with 8 cookies on each tray. The skaters eat 6 of the cookies. **How many cookies are left?**
-   - Steps: First, find how many cookies there are: 5 × 8 = 40. Then take away the ones the skaters eat: 40 − 6 = 34.
-   - Right: 34. Wrong: 2 (left out the first step of a two-step problem and did only the last one); 7 (added the two numbers instead of multiplying them); 40 (did the first step only)
-3. Victor bakes 6 trays of cookies with 7 cookies on each tray. The skaters eat 12 of the cookies. **How many cookies are left?**
-   - Steps: First, find how many cookies there are: 6 × 7 = 42. Then take away the ones the skaters eat: 42 − 12 = 30.
-   - Right: 30. Wrong: 1 (added the two numbers instead of multiplying them); 25 (added every number in the story without looking at what happens in it); 42 (did the first step only)
-4. Mateo bakes 7 trays of cookies with 8 cookies on each tray. Each tray bakes for *14* minutes. The skaters eat 26 of the cookies. **How many cookies are left?**
-   - Steps: First, find how many cookies there are: 7 × 8 = 56. Then take away the ones the skaters eat: 56 − 26 = 30.
-   - Right: 30. Wrong: 55 (added every number in the story without looking at what happens in it); 56 (did the first step only); 16 (used a number from the story that is not needed)
+   - Right: 9. Wrong: 2 (“You added the two numbers. Think of equal groups.”) 14 (“You added all the numbers. Think about what happens in the story.”) 15 (“That is only the first step. There is one more.”)
+2. Quinn bakes 3 trays of cookies with 7 cookies on each tray. The skaters eat 6 of the cookies. **How many cookies are left?**
+   - Steps: First, find how many cookies there are: 3 × 7 = 21. Then take away the ones the skaters eat: 21 − 6 = 15.
+   - Right: 15. Wrong: 16 (“You added all the numbers. Think about what happens in the story.”) 4 (“You added the two numbers. Think of equal groups.”) 21 (“That is only the first step. There is one more.”)
+3. Eli bakes 8 trays of cookies with 9 cookies on each tray. The skaters eat 15 of the cookies. **How many cookies are left?**
+   - Steps: First, find how many cookies there are: 8 × 9 = 72. Then take away the ones the skaters eat: 72 − 15 = 57.
+   - Right: 57. Wrong: 72 (“That is only the first step. There is one more.”) 32 (“You added all the numbers. Think about what happens in the story.”) 2 (“You added the two numbers. Think of equal groups.”)
+4. Omar bakes 9 trays of cookies with 7 cookies on each tray. Each tray bakes for *12* minutes. The skaters eat 13 of the cookies. **How many cookies are left?**
+   - Steps: First, find how many cookies there are: 9 × 7 = 63. Then take away the ones the skaters eat: 63 − 13 = 50.
+   - Right: 50. Wrong: 38 (“One number is extra. You do not need it.”) 3 (“You added the two numbers. Think of equal groups.”) 63 (“That is only the first step. There is one more.”)
 
 ### marshmallow-cups
 
 Equal groups and rows, two steps
 
-1. Yusuf has 4 marshmallows, and Oscar has 6 marshmallows. They share all of them equally among 2 cups of cocoa. **How many marshmallows go in each cup?**
-   - Steps: First, put all the marshmallows together: 4 + 6 = 10. Then share them among the cups: 10 ÷ 2 = 5.
-   - Right: 5. Wrong: 8 (subtracted instead of dividing); 7 (did the two steps of the problem in the wrong order); 10 (did the first step only)
-2. Lin has 8 marshmallows, and Kim has 12 marshmallows. They share all of them equally among 4 cups of cocoa. **How many marshmallows go in each cup?**
-   - Steps: First, put all the marshmallows together: 8 + 12 = 20. Then share them among the cups: 20 ÷ 4 = 5.
-   - Right: 5. Wrong: 2 (left out the first step of a two-step problem and did only the last one); 16 (subtracted instead of dividing); 20 (did the first step only)
-3. Quinn has 18 marshmallows, and Max has 14 marshmallows. They share all of them equally among 4 cups of cocoa. **How many marshmallows go in each cup?**
-   - Steps: First, put all the marshmallows together: 18 + 14 = 32. Then share them among the cups: 32 ÷ 4 = 8.
-   - Right: 8. Wrong: 32 (did the first step only); 28 (subtracted instead of dividing); 1 (mixed up adding and subtracting in the first of two steps)
-4. Ida has 15 marshmallows, and Finn has 27 marshmallows. They share all of them equally among 7 cups of cocoa. The kitchen has *2* chairs. **How many marshmallows go in each cup?**
-   - Steps: First, put all the marshmallows together: 15 + 27 = 42. Then share them among the cups: 42 ÷ 7 = 6.
-   - Right: 6. Wrong: 8 (used a number from the story that is not needed); 42 (did the first step only); 35 (subtracted instead of dividing)
+1. Mia has 6 marshmallows. Cam has 4 marshmallows. The friends put all the marshmallows into 2 cups of cocoa. Each cup gets the same number. **How many marshmallows go in each cup?**
+   - Steps: First, put all the marshmallows together: 6 + 4 = 10. Then share them among the cups: 10 ÷ 2 = 5.
+   - Right: 5. Wrong: 8 (“Those are the right steps, but in the wrong order.”) 1 (“The first step went the wrong way. Check if it adds or takes away.”) 10 (“That is only the first step. There is one more.”)
+2. Mia has 6 marshmallows. Ana has 15 marshmallows. The friends put all the marshmallows into 3 cups of cocoa. Each cup gets the same number. **How many marshmallows go in each cup?**
+   - Steps: First, put all the marshmallows together: 6 + 15 = 21. Then share them among the cups: 21 ÷ 3 = 7.
+   - Right: 7. Wrong: 11 (“Those are the right steps, but in the wrong order.”) 21 (“That is only the first step. There is one more.”) 18 (“You took away. Think of equal groups.”)
+3. Sam has 8 marshmallows. Theo has 20 marshmallows. The friends put all the marshmallows into 4 cups of cocoa. Each cup gets the same number. **How many marshmallows go in each cup?**
+   - Steps: First, put all the marshmallows together: 8 + 20 = 28. Then share them among the cups: 28 ÷ 4 = 7.
+   - Right: 7. Wrong: 3 (“The first step went the wrong way. Check if it adds or takes away.”) 5 (“You left out a step. Something else has to be found first.”) 28 (“That is only the first step. There is one more.”)
+4. Ravi has 25 marshmallows. Lin has 15 marshmallows. The friends put all the marshmallows into 8 cups of cocoa. Each cup gets the same number. The kitchen has *4* chairs. **How many marshmallows go in each cup?**
+   - Steps: First, put all the marshmallows together: 25 + 15 = 40. Then share them among the cups: 40 ÷ 8 = 5.
+   - Right: 5. Wrong: 40 (“That is only the first step. There is one more.”) 9 (“One number is extra. You do not need it.”) 32 (“You took away. Think of equal groups.”)
 
-### candle-tables
+### cups-on-tables
 
 Equal groups and rows, two steps
 
-1. The lodge has 15 candles, but 3 of them are broken. Mateo puts the good candles on 2 tables, with the same number on each. **How many candles go on each table?**
-   - Steps: First, take away the broken candles: 15 − 3 = 12. Then share the good ones among the tables: 12 ÷ 2 = 6.
-   - Right: 6. Wrong: 12 (did the first step only); 10 (subtracted instead of dividing); 9 (mixed up adding and subtracting in the first of two steps)
-2. The lodge has 39 candles, but 9 of them are broken. Nia puts the good candles on 6 tables, with the same number on each. **How many candles go on each table?**
-   - Steps: First, take away the broken candles: 39 − 9 = 30. Then share the good ones among the tables: 30 ÷ 6 = 5.
-   - Right: 5. Wrong: 24 (subtracted instead of dividing); 8 (mixed up adding and subtracting in the first of two steps); 30 (did the first step only)
-3. The lodge has 44 candles, but 12 of them are broken. Cam puts the good candles on 4 tables, with the same number on each. **How many candles go on each table?**
-   - Steps: First, take away the broken candles: 44 − 12 = 32. Then share the good ones among the tables: 32 ÷ 4 = 8.
-   - Right: 8. Wrong: 3 (left out the first step of a two-step problem and did only the last one); 14 (mixed up adding and subtracting in the first of two steps); 32 (did the first step only)
-4. The lodge has 79 candles, but 7 of them are broken. Uma puts the good candles on 9 tables, with the same number on each. Dinner starts in *16* minutes. **How many candles go on each table?**
-   - Steps: First, take away the broken candles: 79 − 7 = 72. Then share the good ones among the tables: 72 ÷ 9 = 8.
-   - Right: 8. Wrong: 24 (used a number from the story that is not needed); 72 (did the first step only); 63 (subtracted instead of dividing)
+1. The lodge has 13 cups, but 5 are too old to use. Carmen puts the good cups on 2 tables. Each table gets the same number of cups. **How many cups go on each table?**
+   - Steps: First, take away the cups that are too old: 13 − 5 = 8. Then share the good ones among the tables: 8 ÷ 2 = 4.
+   - Right: 4. Wrong: 8 (“That is only the first step. There is one more.”) 6 (“You took away. Think of equal groups.”) 9 (“The first step went the wrong way. Check if it adds or takes away.”)
+2. The lodge has 36 cups, but 8 are too old to use. Raj puts the good cups on 4 tables. Each table gets the same number of cups. **How many cups go on each table?**
+   - Steps: First, take away the cups that are too old: 36 − 8 = 28. Then share the good ones among the tables: 28 ÷ 4 = 7.
+   - Right: 7. Wrong: 11 (“The first step went the wrong way. Check if it adds or takes away.”) 9 (“You left out a step. Something else has to be found first.”) 28 (“That is only the first step. There is one more.”)
+3. The lodge has 54 cups, but 14 are too old to use. Zoe puts the good cups on 4 tables. Each table gets the same number of cups. **How many cups go on each table?**
+   - Steps: First, take away the cups that are too old: 54 − 14 = 40. Then share the good ones among the tables: 40 ÷ 4 = 10.
+   - Right: 10. Wrong: 17 (“The first step went the wrong way. Check if it adds or takes away.”) 40 (“That is only the first step. There is one more.”) 36 (“You took away. Think of equal groups.”)
+4. The lodge has 40 cups, but 10 are too old to use. Diego puts the good cups on 5 tables. Each table gets the same number of cups. Dinner starts in *17* minutes. **How many cups go on each table?**
+   - Steps: First, take away the cups that are too old: 40 − 10 = 30. Then share the good ones among the tables: 30 ÷ 5 = 6.
+   - Right: 6. Wrong: 8 (“You left out a step. Something else has to be found first.”) 30 (“That is only the first step. There is one more.”) 23 (“One number is extra. You do not need it.”)
 
 ### saving-for-sled
 
 Measurement, money and time, two steps
 
-1. A new sled costs $48. Greta has saved $9 and then earns $7 for shoveling snow. **How much more money does Greta need for the sled?**
-   - Steps: First, find how much Greta has now: $9 + $7 = $16. Then take that away from the price: $48 − $16 = $32.
-   - Right: $32. Wrong: $16 (did the first step only); $41 (left out the first step of a two-step problem and did only the last one); $46 (mixed up adding and subtracting in the first of two steps)
-2. A new sled costs $59. Wren has saved $29 and then earns $8 for shoveling snow. **How much more money does Wren need for the sled?**
-   - Steps: First, find how much Wren has now: $29 + $8 = $37. Then take that away from the price: $59 − $37 = $22.
-   - Right: $22. Wrong: $38 (mixed up adding and subtracting in the first of two steps); $37 (did the first step only); $51 (left out the first step of a two-step problem and did only the last one)
-3. A new sled costs $82. Elena has saved $24 and then earns $27 for shoveling snow. **How much more money does Elena need for the sled?**
-   - Steps: First, find how much Elena has now: $24 + $27 = $51. Then take that away from the price: $82 − $51 = $31.
-   - Right: $31. Wrong: $51 (did the first step only); $79 (mixed up adding and subtracting in the first of two steps); $58 (left out the first step of a two-step problem and did only the last one)
-4. A new sled costs $76. A helmet costs *$15*. Nadia has saved $31 and then earns $25 for shoveling snow. **How much more money does Nadia need for the sled?**
-   - Steps: First, find how much Nadia has now: $31 + $25 = $56. Then take that away from the price: $76 − $56 = $20.
-   - Right: $20. Wrong: $51 (left out the first step of a two-step problem and did only the last one); $5 (used a number from the story that is not needed); $56 (did the first step only)
+1. A new sled costs $45. Bruno has saved $13. Then Bruno gets $10 for work. **How much more money does Bruno need for the sled?**
+   - Steps: First, find how much Bruno has now: $13 + $10 = $23. Then take that away from the price: $45 − $23 = $22.
+   - Right: $22. Wrong: $23 (“That is only the first step. There is one more.”) $35 (“You left out a step. Something else has to be found first.”) $42 (“The first step went the wrong way. Check if it adds or takes away.”)
+2. A new sled costs $74. Ben has saved $21. Then Ben gets $15 for work. **How much more money does Ben need for the sled?**
+   - Steps: First, find how much Ben has now: $21 + $15 = $36. Then take that away from the price: $74 − $36 = $38.
+   - Right: $38. Wrong: $68 (“The first step went the wrong way. Check if it adds or takes away.”) $36 (“That is only the first step. There is one more.”) $53 (“You left out a step. Something else has to be found first.”)
+3. A new sled costs $94. Gia has saved $35. Then Gia gets $16 for work. **How much more money does Gia need for the sled?**
+   - Steps: First, find how much Gia has now: $35 + $16 = $51. Then take that away from the price: $94 − $51 = $43.
+   - Right: $43. Wrong: $51 (“That is only the first step. There is one more.”) $59 (“You left out a step. Something else has to be found first.”) $75 (“The first step went the wrong way. Check if it adds or takes away.”)
+4. A new sled costs $86. A helmet costs *$17*. Nadia has saved $39. Then Nadia gets $29 for work. **How much more money does Nadia need for the sled?**
+   - Steps: First, find how much Nadia has now: $39 + $29 = $68. Then take that away from the price: $86 − $68 = $18.
+   - Right: $18. Wrong: $35 (“One number is extra. You do not need it.”) $68 (“That is only the first step. There is one more.”) $47 (“You left out a step. Something else has to be found first.”)
 
 ### buy-both
 
 Measurement, money and time, two steps
 
-1. A pair of snow boots costs $21, and a warm hat costs $15. Eli has $12 and wants to buy both. **How much more money does Eli need for the boots and the hat?**
-   - Steps: First, find what the boots and the hat cost: $21 + $15 = $36. Then take away the money Eli has: $36 − $12 = $24.
-   - Right: $24. Wrong: $9 (left out the first step of a two-step problem and did only the last one); $36 (did the first step only); $3 (left out the first step of a two-step problem and did only the last one)
-2. A pair of snow boots costs $37, and a warm hat costs $27. Lin has $26 and wants to buy both. **How much more money does Lin need for the boots and the hat?**
-   - Steps: First, find what the boots and the hat cost: $37 + $27 = $64. Then take away the money Lin has: $64 − $26 = $38.
-   - Right: $38. Wrong: $11 (left out the first step of a two-step problem and did only the last one); $64 (did the first step only); $1 (left out the first step of a two-step problem and did only the last one)
-3. A pair of snow boots costs $59, and a warm hat costs $24. Lin has $76 and wants to buy both. **How much more money does Lin need for the boots and the hat?**
-   - Steps: First, find what the boots and the hat cost: $59 + $24 = $83. Then take away the money Lin has: $83 − $76 = $7.
-   - Right: $7. Wrong: $83 (did the first step only); $8 (the answer is one too many or one too few: a counting slip); $6 (the answer is one too many or one too few: a counting slip)
-4. A pair of snow boots costs $53, and a warm hat costs $37. A scarf costs *$11*. Hana has $50 and wants to buy both. **How much more money does Hana need for the boots and the hat?**
-   - Steps: First, find what the boots and the hat cost: $53 + $37 = $90. Then take away the money Hana has: $90 − $50 = $40.
-   - Right: $40. Wrong: $51 (used a number from the story that is not needed); $90 (did the first step only); $3 (left out the first step of a two-step problem and did only the last one)
+1. Snow boots cost $25, and a warm hat costs $17. Ravi has $11 and wants the boots and the hat. **How much more money does Ravi need for the boots and the hat?**
+   - Steps: First, find what the boots and the hat cost: $25 + $17 = $42. Then take away the money Ravi has: $42 − $11 = $31.
+   - Right: $31. Wrong: $14 (“You left out a step. Something else has to be found first.”) $42 (“That is only the first step. There is one more.”) $6 (“You left out a step. Something else has to be found first.”)
+2. Snow boots cost $29, and a warm hat costs $30. Jada has $18 and wants the boots and the hat. **How much more money does Jada need for the boots and the hat?**
+   - Steps: First, find what the boots and the hat cost: $29 + $30 = $59. Then take away the money Jada has: $59 − $18 = $41.
+   - Right: $41. Wrong: $59 (“That is only the first step. There is one more.”) $12 (“You left out a step. Something else has to be found first.”) $11 (“You left out a step. Something else has to be found first.”)
+3. Snow boots cost $49, and a warm hat costs $23. Ida has $54 and wants the boots and the hat. **How much more money does Ida need for the boots and the hat?**
+   - Steps: First, find what the boots and the hat cost: $49 + $23 = $72. Then take away the money Ida has: $72 − $54 = $18.
+   - Right: $18. Wrong: $72 (“That is only the first step. There is one more.”) $17 (“So close! You are just one off.”) $19 (“So close! You are just one off.”)
+4. Snow boots cost $49, and a warm hat costs $34. A scarf costs *$8*. Ravi has $45 and wants the boots and the hat. **How much more money does Ravi need for the boots and the hat?**
+   - Steps: First, find what the boots and the hat cost: $49 + $34 = $83. Then take away the money Ravi has: $83 − $45 = $38.
+   - Right: $38. Wrong: $83 (“That is only the first step. There is one more.”) $4 (“You left out a step. Something else has to be found first.”) $46 (“One number is extra. You do not need it.”)
 
 ### skates-and-pizza
 
 Measurement, money and time, two steps
 
-1. Renting skates costs $5 for each person. A group of 4 friends rents skates and then buys a pizza for $12. **How much do the skates and the pizza cost in all?**
-   - Steps: First, find what all the skates cost: 4 × $5 = $20. Then add the price of the pizza: $20 + $12 = $32.
-   - Right: $32. Wrong: $20 (did the first step only); $68 (did the two steps of the problem in the wrong order); $17 (left out the first step of a two-step problem and did only the last one)
-2. Renting skates costs $6 for each person. A group of 3 friends rents skates and then buys a pizza for $12. **How much do the skates and the pizza cost in all?**
-   - Steps: First, find what all the skates cost: 3 × $6 = $18. Then add the price of the pizza: $18 + $12 = $30.
-   - Right: $30. Wrong: $18 (did the first step only); $21 (added the two numbers instead of multiplying them); $15 (left out the first step of a two-step problem and did only the last one)
-3. Renting skates costs $7 for each person. A group of 5 friends rents skates and then buys a pizza for $13. **How much do the skates and the pizza cost in all?**
-   - Steps: First, find what all the skates cost: 5 × $7 = $35. Then add the price of the pizza: $35 + $13 = $48.
-   - Right: $48. Wrong: $18 (left out the first step of a two-step problem and did only the last one); $35 (did the first step only); $100 (did the two steps of the problem in the wrong order)
-4. Renting skates costs $6 for each person. A group of 5 friends rents skates and then buys a pizza for $18. The rink sells hats for *$14*. **How much do the skates and the pizza cost in all?**
-   - Steps: First, find what all the skates cost: 5 × $6 = $30. Then add the price of the pizza: $30 + $18 = $48.
-   - Right: $48. Wrong: $23 (left out the first step of a two-step problem and did only the last one); $34 (used a number from the story that is not needed); $30 (did the first step only)
+1. Each person pays $5 to use skates. A group of 4 friends gets skates. Then the group buys a pizza for $9. **How much do the skates and the pizza cost in all?**
+   - Steps: First, find what all the skates cost: 4 × $5 = $20. Then add the price of the pizza: $20 + $9 = $29.
+   - Right: $29. Wrong: $11 (“Good start! The last step adds, but you took away.”) $18 (“You added the two numbers. Think of equal groups.”) $20 (“That is only the first step. There is one more.”)
+2. Each person pays $6 to use skates. A group of 3 friends gets skates. Then the group buys a pizza for $14. **How much do the skates and the pizza cost in all?**
+   - Steps: First, find what all the skates cost: 3 × $6 = $18. Then add the price of the pizza: $18 + $14 = $32.
+   - Right: $32. Wrong: $60 (“Those are the right steps, but in the wrong order.”) $18 (“That is only the first step. There is one more.”) $20 (“You left out a step. Something else has to be found first.”)
+3. Each person pays $8 to use skates. A group of 7 friends gets skates. Then the group buys a pizza for $13. **How much do the skates and the pizza cost in all?**
+   - Steps: First, find what all the skates cost: 7 × $8 = $56. Then add the price of the pizza: $56 + $13 = $69.
+   - Right: $69. Wrong: $56 (“That is only the first step. There is one more.”) $28 (“You added the two numbers. Think of equal groups.”) $43 (“Good start! The last step adds, but you took away.”)
+4. Each person pays $9 to use skates. A group of 5 friends gets skates. Then the group buys a pizza for $19. The rink sells hats for *$12*. **How much do the skates and the pizza cost in all?**
+   - Steps: First, find what all the skates cost: 5 × $9 = $45. Then add the price of the pizza: $45 + $19 = $64.
+   - Right: $64. Wrong: $45 (“That is only the first step. There is one more.”) $26 (“Good start! The last step adds, but you took away.”) $76 (“One number is extra. You do not need it.”)
 
 ### glove-shop
 
 Join and separate, two steps
 
-1. A shop had 326 pairs of gloves. It sold 107 pairs in December and 48 pairs in January. **How many pairs of gloves are left?**
-   - Steps: First, take away the pairs sold in December: 326 − 107 = 219. Then take away the pairs sold in January: 219 − 48 = 171.
-   - Right: 171. Wrong: 59 (left out the first step of a two-step problem and did only the last one); 267 (did the first step right, then added where the last step subtracts); 219 (did the first step only)
-2. A shop had 475 pairs of gloves. It sold 160 pairs in December and 169 pairs in January. **How many pairs of gloves are left?**
-   - Steps: First, take away the pairs sold in December: 475 − 160 = 315. Then take away the pairs sold in January: 315 − 169 = 146.
-   - Right: 146. Wrong: 315 (did the first step only); 466 (mixed up adding and subtracting in the first of two steps); 306 (left out the first step of a two-step problem and did only the last one)
-3. A shop had 660 pairs of gloves. It sold 224 pairs in December and 199 pairs in January. **How many pairs of gloves are left?**
-   - Steps: First, take away the pairs sold in December: 660 − 224 = 436. Then take away the pairs sold in January: 436 − 199 = 237.
-   - Right: 237. Wrong: 25 (left out the first step of a two-step problem and did only the last one); 635 (did the first step right, then added where the last step subtracts); 436 (did the first step only)
-4. A shop had 756 pairs of gloves. It sold 277 pairs in December and 180 pairs in January. It sold *90* hats, too. **How many pairs of gloves are left?**
-   - Steps: First, take away the pairs sold in December: 756 − 277 = 479. Then take away the pairs sold in January: 479 − 180 = 299.
-   - Right: 299. Wrong: 479 (did the first step only); 389 (used a number from the story that is not needed); 659 (did the first step right, then added where the last step subtracts)
+1. A shop had 416 pairs of gloves. It sold 110 pairs in December and 63 pairs in January. **How many pairs of gloves are left?**
+   - Steps: First, take away the pairs sold in December: 416 − 110 = 306. Then take away the pairs sold in January: 306 − 63 = 243.
+   - Right: 243. Wrong: 353 (“You left out December.”) 306 (“That is only the first step. There is one more.”) 369 (“Good start! The last step takes away, but you added.”)
+2. A shop had 672 pairs of gloves. It sold 209 pairs in December and 92 pairs in January. **How many pairs of gloves are left?**
+   - Steps: First, take away the pairs sold in December: 672 − 209 = 463. Then take away the pairs sold in January: 463 − 92 = 371.
+   - Right: 371. Wrong: 580 (“You left out December.”) 463 (“That is only the first step. There is one more.”) 555 (“Good start! The last step takes away, but you added.”)
+3. A shop had 793 pairs of gloves. It sold 316 pairs in December and 165 pairs in January. **How many pairs of gloves are left?**
+   - Steps: First, take away the pairs sold in December: 793 − 316 = 477. Then take away the pairs sold in January: 477 − 165 = 312.
+   - Right: 312. Wrong: 628 (“You left out December.”) 642 (“Good start! The last step takes away, but you added.”) 477 (“That is only the first step. There is one more.”)
+4. A shop had 655 pairs of gloves. It sold 250 pairs in December and 228 pairs in January. It sold *48* hats, too. **How many pairs of gloves are left?**
+   - Steps: First, take away the pairs sold in December: 655 − 250 = 405. Then take away the pairs sold in January: 405 − 228 = 177.
+   - Right: 177. Wrong: 405 (“That is only the first step. There is one more.”) 427 (“You left out December.”) 225 (“One number is extra. You do not need it.”)
 
 ### snow-bricks
 
 Compare, two steps
 
-1. The red team makes 58 snow bricks. The blue team makes 17 more bricks than the red team. **How many snow bricks do the red and blue teams make in all?**
-   - Steps: First, find how many the blue team makes: 58 + 17 = 75. Then add the bricks of the red team: 75 + 58 = 133.
-   - Right: 133. Wrong: 75 (did the first step only); 116 (left out the first step of a two-step problem and did only the last one); 99 (mixed up adding and subtracting in the first of two steps)
-2. The red team makes 108 snow bricks. The blue team makes 42 more bricks than the red team. **How many snow bricks do the red and blue teams make in all?**
-   - Steps: First, find how many the blue team makes: 108 + 42 = 150. Then add the bricks of the red team: 150 + 108 = 258.
-   - Right: 258. Wrong: 174 (mixed up adding and subtracting in the first of two steps); 216 (left out the first step of a two-step problem and did only the last one); 150 (did the first step only)
-3. The red team makes 252 snow bricks. The blue team makes 88 more bricks than the red team. **How many snow bricks do the red and blue teams make in all?**
-   - Steps: First, find how many the blue team makes: 252 + 88 = 340. Then add the bricks of the red team: 340 + 252 = 592.
-   - Right: 592. Wrong: 504 (left out the first step of a two-step problem and did only the last one); 340 (did the first step only); 416 (mixed up adding and subtracting in the first of two steps)
-4. The red team makes 244 snow bricks. The blue team makes 83 more bricks than the red team. The green team makes *50* bricks. **How many snow bricks do the red and blue teams make in all?**
-   - Steps: First, find how many the blue team makes: 244 + 83 = 327. Then add the bricks of the red team: 327 + 244 = 571.
-   - Right: 571. Wrong: 327 (did the first step only); 521 (used a number from the story that is not needed); 377 (added every number in the story without looking at what happens in it)
+1. The red team makes 43 snow bricks. The blue team makes 17 more bricks than the red team. **How many snow bricks do the red and blue teams make in all?**
+   - Steps: First, find how many the blue team makes: 43 + 17 = 60. Then add the bricks of the red team: 60 + 43 = 103.
+   - Right: 103. Wrong: 69 (“The first step went the wrong way. Check if it adds or takes away.”) 60 (“That is only the first step. There is one more.”) 86 (“You left out a step. Something else has to be found first.”)
+2. The red team makes 78 snow bricks. The blue team makes 21 more bricks than the red team. **How many snow bricks do the red and blue teams make in all?**
+   - Steps: First, find how many the blue team makes: 78 + 21 = 99. Then add the bricks of the red team: 99 + 78 = 177.
+   - Right: 177. Wrong: 99 (“That is only the first step. There is one more.”) 135 (“The first step went the wrong way. Check if it adds or takes away.”) 156 (“You left out a step. Something else has to be found first.”)
+3. The red team makes 164 snow bricks. The blue team makes 98 more bricks than the red team. **How many snow bricks do the red and blue teams make in all?**
+   - Steps: First, find how many the blue team makes: 164 + 98 = 262. Then add the bricks of the red team: 262 + 164 = 426.
+   - Right: 426. Wrong: 262 (“That is only the first step. There is one more.”) 328 (“You left out a step. Something else has to be found first.”) 230 (“The first step went the wrong way. Check if it adds or takes away.”)
+4. The red team makes 191 snow bricks. The blue team makes 45 more bricks than the red team. The green team makes *77* bricks. **How many snow bricks do the red and blue teams make in all?**
+   - Steps: First, find how many the blue team makes: 191 + 45 = 236. Then add the bricks of the red team: 236 + 191 = 427.
+   - Right: 427. Wrong: 337 (“The first step went the wrong way. Check if it adds or takes away.”) 504 (“One number is extra. You do not need it.”) 236 (“That is only the first step. There is one more.”)
 
 ### skating-practice
 
 Compare, two steps
 
-1. Hana practices skating for 5 minutes a day for 4 days. Lucia practices for 6 minutes in all. **How many more minutes does Hana practice than Lucia?**
-   - Steps: First, find how long Hana practices in all: 4 × 5 = 20. Then take away the minutes Lucia practices: 20 − 6 = 14.
-   - Right: 14. Wrong: 20 (did the first step only); 3 (added the two numbers instead of multiplying them); 15 (added every number in the story without looking at what happens in it)
-2. Oscar practices skating for 8 minutes a day for 5 days. Cam practices for 12 minutes in all. **How many more minutes does Oscar practice than Cam?**
-   - Steps: First, find how long Oscar practices in all: 5 × 8 = 40. Then take away the minutes Cam practices: 40 − 12 = 28.
-   - Right: 28. Wrong: 25 (added every number in the story without looking at what happens in it); 1 (added the two numbers instead of multiplying them); 40 (did the first step only)
-3. Max practices skating for 10 minutes a day for 7 days. Dev practices for 15 minutes in all. **How many more minutes does Max practice than Dev?**
-   - Steps: First, find how long Max practices in all: 7 × 10 = 70. Then take away the minutes Dev practices: 70 − 15 = 55.
-   - Right: 55. Wrong: 32 (added every number in the story without looking at what happens in it); 2 (added the two numbers instead of multiplying them); 70 (did the first step only)
-4. Sam practices skating for 8 minutes a day for 7 days. Ida practices for 17 minutes in all. The rink is *3* blocks away. **How many more minutes does Sam practice than Ida?**
-   - Steps: First, find how long Sam practices in all: 7 × 8 = 56. Then take away the minutes Ida practices: 56 − 17 = 39.
-   - Right: 39. Wrong: 56 (did the first step only); 36 (used a number from the story that is not needed); 35 (added every number in the story without looking at what happens in it)
+1. Eli skates for 5 minutes each day for 4 days. Ben skates for 8 minutes in all. **How many more minutes does Eli skate than Ben?**
+   - Steps: First, find how long Eli skates in all: 4 × 5 = 20. Then take away the minutes Ben skates: 20 − 8 = 12.
+   - Right: 12. Wrong: 1 (“You added the two numbers. Think of equal groups.”) 20 (“That is only the first step. There is one more.”) 17 (“You added all the numbers. Think about what happens in the story.”)
+2. Lin skates for 8 minutes each day for 5 days. Raj skates for 12 minutes in all. **How many more minutes does Lin skate than Raj?**
+   - Steps: First, find how long Lin skates in all: 5 × 8 = 40. Then take away the minutes Raj skates: 40 − 12 = 28.
+   - Right: 28. Wrong: 1 (“You added the two numbers. Think of equal groups.”) 25 (“You added all the numbers. Think about what happens in the story.”) 40 (“That is only the first step. There is one more.”)
+3. Yusuf skates for 8 minutes each day for 7 days. Ben skates for 18 minutes in all. **How many more minutes does Yusuf skate than Ben?**
+   - Steps: First, find how long Yusuf skates in all: 7 × 8 = 56. Then take away the minutes Ben skates: 56 − 18 = 38.
+   - Right: 38. Wrong: 56 (“That is only the first step. There is one more.”) 39 (“So close! You are just one off.”) 33 (“You added all the numbers. Think about what happens in the story.”)
+4. Sam skates for 10 minutes each day for 6 days. Uma skates for 19 minutes in all. The rink is *4* blocks away. **How many more minutes does Sam skate than Uma?**
+   - Steps: First, find how long Sam skates in all: 6 × 10 = 60. Then take away the minutes Uma skates: 60 − 19 = 41.
+   - Right: 41. Wrong: 45 (“One number is extra. You do not need it.”) 60 (“That is only the first step. There is one more.”) 39 (“You added all the numbers. Think about what happens in the story.”)
 
-### photo-pages
+### cards-on-pages
 
 Part, part, whole, two steps
 
-1. Lucia puts 15 photos on 5 pages, with the same number on each page. Then Lucia adds 4 more photos to the first page. **How many photos are on the first page now?**
-   - Steps: First, find how many photos each page gets: 15 ÷ 5 = 3. Then add the new ones on the first page: 3 + 4 = 7.
-   - Right: 7. Wrong: 19 (left out the first step of a two-step problem and did only the last one); 9 (left out the first step of a two-step problem and did only the last one); 3 (did the first step only)
-2. Jada puts 30 photos on 5 pages, with the same number on each page. Then Jada adds 4 more photos to the first page. **How many photos are on the first page now?**
-   - Steps: First, find how many photos each page gets: 30 ÷ 5 = 6. Then add the new ones on the first page: 6 + 4 = 10.
-   - Right: 10. Wrong: 9 (left out the first step of a two-step problem and did only the last one); 6 (did the first step only); 34 (left out the first step of a two-step problem and did only the last one)
-3. Nadia puts 28 photos on 4 pages, with the same number on each page. Then Nadia adds 6 more photos to the first page. **How many photos are on the first page now?**
-   - Steps: First, find how many photos each page gets: 28 ÷ 4 = 7. Then add the new ones on the first page: 7 + 6 = 13.
-   - Right: 13. Wrong: 34 (left out the first step of a two-step problem and did only the last one); 1 (did the first step right, then subtracted where the last step adds); 7 (did the first step only)
-4. Leo puts 42 photos on 7 pages, with the same number on each page. Then Leo adds 8 more photos to the first page. Each page is *11* inches wide. **How many photos are on the first page now?**
-   - Steps: First, find how many photos each page gets: 42 ÷ 7 = 6. Then add the new ones on the first page: 6 + 8 = 14.
-   - Right: 14. Wrong: 2 (did the first step right, then subtracted where the last step adds); 25 (used a number from the story that is not needed); 6 (did the first step only)
+1. Priya puts 12 cards on 4 pages. Each page gets the same number of cards. Then Priya adds 2 more cards to the first page. **How many cards are on the first page now?**
+   - Steps: First, find how many cards each page gets: 12 ÷ 4 = 3. Then add the new ones on the first page: 3 + 2 = 5.
+   - Right: 5. Wrong: 1 (“Good start! The last step adds, but you took away.”) 3 (“That is only the first step. There is one more.”) 14 (“You left out a step. Something else has to be found first.”)
+2. Ben puts 21 cards on 3 pages. Each page gets the same number of cards. Then Ben adds 6 more cards to the first page. **How many cards are on the first page now?**
+   - Steps: First, find how many cards each page gets: 21 ÷ 3 = 7. Then add the new ones on the first page: 7 + 6 = 13.
+   - Right: 13. Wrong: 27 (“You left out a step. Something else has to be found first.”) 7 (“That is only the first step. There is one more.”) 1 (“Good start! The last step adds, but you took away.”)
+3. Finn puts 63 cards on 7 pages. Each page gets the same number of cards. Then Finn adds 3 more cards to the first page. **How many cards are on the first page now?**
+   - Steps: First, find how many cards each page gets: 63 ÷ 7 = 9. Then add the new ones on the first page: 9 + 3 = 12.
+   - Right: 12. Wrong: 9 (“That is only the first step. There is one more.”) 6 (“Good start! The last step adds, but you took away.”) 66 (“You left out a step. Something else has to be found first.”)
+4. Elena puts 63 cards on 7 pages. Each page gets the same number of cards. Then Elena adds 5 more cards to the first page. Each page is *13* inches wide. **How many cards are on the first page now?**
+   - Steps: First, find how many cards each page gets: 63 ÷ 7 = 9. Then add the new ones on the first page: 9 + 5 = 14.
+   - Right: 14. Wrong: 27 (“One number is extra. You do not need it.”) 9 (“That is only the first step. There is one more.”) 4 (“Good start! The last step adds, but you took away.”)
 
 ## Grade 4
 
 7 one-step and 11 two-step stories.
 
-### giant-snowman
+### huge-snowman
 
 Compare, one step
 
-1. A small snowman is 19 inches tall. A giant snowman is 4 times as tall. **How many inches tall is the giant snowman?**
-   - Steps: The giant one is that many times the small one: 4 × 19 = 76.
-   - Right: 76. Wrong: 80 (multiplied with one too many or one too few in every group); 72 (multiplied with one too many or one too few in every group); 95 (multiplied or divided with one group too many or too few)
-2. A small snowman is 21 inches tall. A giant snowman is 3 times as tall. **How many inches tall is the giant snowman?**
-   - Steps: The giant one is that many times the small one: 3 × 21 = 63.
-   - Right: 63. Wrong: 24 (added the two numbers instead of multiplying them); 60 (multiplied with one too many or one too few in every group); 42 (multiplied or divided with one group too many or too few)
-3. A small snowman is 23 inches tall. A giant snowman is 4 times as tall. **How many inches tall is the giant snowman?**
-   - Steps: The giant one is that many times the small one: 4 × 23 = 92.
-   - Right: 92. Wrong: 96 (multiplied with one too many or one too few in every group); 88 (multiplied with one too many or one too few in every group); 115 (multiplied or divided with one group too many or too few)
-4. A small snowman is 32 inches tall. A giant snowman is 6 times as tall. The giant snowman wears a scarf that is *45* inches long. **How many inches tall is the giant snowman?**
-   - Steps: The giant one is that many times the small one: 6 × 32 = 192.
-   - Right: 192. Wrong: 198 (multiplied with one too many or one too few in every group); 38 (added the two numbers instead of multiplying them); 147 (used a number from the story that is not needed)
+1. A small snowman is 20 inches tall. A huge snowman is 3 times as tall. **How many inches tall is the huge snowman?**
+   - Steps: The huge one is that many times the small one: 3 × 20 = 60.
+   - Right: 60. Wrong: 80 (“That is one small snowman too many.”) 40 (“That is one small snowman too few.”) 63 (“That is one inch too many for each small snowman.”)
+2. A small snowman is 26 inches tall. A huge snowman is 3 times as tall. **How many inches tall is the huge snowman?**
+   - Steps: The huge one is that many times the small one: 3 × 26 = 78.
+   - Right: 78. Wrong: 75 (“That is one inch too few for each small snowman.”) 104 (“That is one small snowman too many.”) 52 (“That is one small snowman too few.”)
+3. A small snowman is 27 inches tall. A huge snowman is 6 times as tall. **How many inches tall is the huge snowman?**
+   - Steps: The huge one is that many times the small one: 6 × 27 = 162.
+   - Right: 162. Wrong: 168 (“That is one inch too many for each small snowman.”) 33 (“You added. Think of small snowmen, one on top of the other.”) 189 (“That is one small snowman too many.”)
+4. A small snowman is 20 inches tall. A huge snowman is 4 times as tall. The huge snowman wears a scarf that is *48* inches long. **How many inches tall is the huge snowman?**
+   - Steps: The huge one is that many times the small one: 4 × 20 = 80.
+   - Right: 80. Wrong: 32 (“One number is extra. You do not need it.”) 84 (“That is one inch too many for each small snowman.”) 24 (“You added. Think of small snowmen, one on top of the other.”)
 
 ### times-as-many-shells
 
 Compare, one step
 
-1. Omar has 12 shells. Nia has 4 shells. **How many times as many shells does Omar have as Nia?**
+1. Jin has 12 shells. Ana has 4 shells. **How many times as many shells does Jin have as Ana?**
    - Steps: Find how many groups of 4 fit in 12: 12 ÷ 4 = 3.
-   - Right: 3. Wrong: 4 (the answer is one too many or one too few: a counting slip); 2 (multiplied or divided with one group too many or too few); 8 (subtracted instead of dividing)
-2. Amara has 60 shells. Ida has 12 shells. **How many times as many shells does Amara have as Ida?**
-   - Steps: Find how many groups of 12 fit in 60: 60 ÷ 12 = 5.
-   - Right: 5. Wrong: 48 (subtracted instead of dividing); 4 (multiplied or divided with one group too many or too few); 6 (multiplied or divided with one group too many or too few)
-3. Greta has 85 shells. Farid has 17 shells. **How many times as many shells does Greta have as Farid?**
-   - Steps: Find how many groups of 17 fit in 85: 85 ÷ 17 = 5.
-   - Right: 5. Wrong: 68 (subtracted instead of dividing); 4 (multiplied or divided with one group too many or too few); 6 (multiplied or divided with one group too many or too few)
-4. Elena has 114 shells. Yusuf has 19 shells. The shells fill *10* jars. **How many times as many shells does Elena have as Yusuf?**
-   - Steps: Find how many groups of 19 fit in 114: 114 ÷ 19 = 6.
-   - Right: 6. Wrong: 5 (multiplied or divided with one group too many or too few); 7 (multiplied or divided with one group too many or too few); 16 (used a number from the story that is not needed)
+   - Right: 3. Wrong: 2 (“That is one group too few.”) 8 (“You took away. Think of equal groups.”) 5 (“That is not it. Here is how to do it.”)
+2. Raj has 28 shells. Zoe has 7 shells. **How many times as many shells does Raj have as Zoe?**
+   - Steps: Find how many groups of 7 fit in 28: 28 ÷ 7 = 4.
+   - Right: 4. Wrong: 21 (“You took away. Think of equal groups.”) 5 (“That is one group too many.”) 3 (“That is one group too few.”)
+3. Rosa has 108 shells. Theo has 12 shells. **How many times as many shells does Rosa have as Theo?**
+   - Steps: Find how many groups of 12 fit in 108: 108 ÷ 12 = 9.
+   - Right: 9. Wrong: 96 (“You took away. Think of equal groups.”) 10 (“That is one group too many.”) 8 (“That is one group too few.”)
+4. Jin has 152 shells. Eli has 19 shells. The shells fill *12* jars. **How many times as many shells does Jin have as Eli?**
+   - Steps: Find how many groups of 19 fit in 152: 152 ÷ 19 = 8.
+   - Right: 8. Wrong: 20 (“One number is extra. You do not need it.”) 7 (“That is one group too few.”) 9 (“That is one group too many.”)
 
 ### how-many-more-shells
 
 Compare, one step
 
-1. Ana has 15 shells. Ravi has 5 shells. **How many more shells does Ana have than Ravi?**
-   - Steps: Find how far apart 15 and 5 are: 15 − 5 = 10.
-   - Right: 10. Wrong: 9 (the answer is one too many or one too few: a counting slip); 3 (divided (how many times as many) where the problem asks how many more); 20 (added where the problem asks to subtract)
-2. Finn has 66 shells. Bruno has 11 shells. **How many more shells does Finn have than Bruno?**
-   - Steps: Find how far apart 66 and 11 are: 66 − 11 = 55.
-   - Right: 55. Wrong: 54 (the answer is one too many or one too few: a counting slip); 6 (divided (how many times as many) where the problem asks how many more); 77 (added where the problem asks to subtract)
-3. Diego has 70 shells. Rosa has 14 shells. **How many more shells does Diego have than Rosa?**
-   - Steps: Find how far apart 70 and 14 are: 70 − 14 = 56.
-   - Right: 56. Wrong: 84 (added where the problem asks to subtract); 64 (took the smaller digit from the larger in each place instead of trading (regrouping)); 5 (divided (how many times as many) where the problem asks how many more)
-4. Farid has 135 shells. Dev has 15 shells. The shells fill *11* jars. **How many more shells does Farid have than Dev?**
-   - Steps: Find how far apart 135 and 15 are: 135 − 15 = 120.
-   - Right: 120. Wrong: 9 (divided (how many times as many) where the problem asks how many more); 150 (added where the problem asks to subtract); 109 (used a number from the story that is not needed)
+1. Ravi has 24 shells. Ben has 6 shells. **How many more shells does Ravi have than Ben?**
+   - Steps: Find how far apart 24 and 6 are: 24 − 6 = 18.
+   - Right: 18. Wrong: 30 (“You put them together. This one asks how many more.”) 4 (“You divided. This one asks how many more.”) 22 (“There is not enough on top in one place. Trade first.”)
+2. Tess has 48 shells. Mateo has 12 shells. **How many more shells does Tess have than Mateo?**
+   - Steps: Find how far apart 48 and 12 are: 48 − 12 = 36.
+   - Right: 36. Wrong: 35 (“So close! You are just one off.”) 60 (“You put them together. This one asks how many more.”) 4 (“You divided. This one asks how many more.”)
+3. Bruno has 48 shells. Amara has 8 shells. **How many more shells does Bruno have than Amara?**
+   - Steps: Find how far apart 48 and 8 are: 48 − 8 = 40.
+   - Right: 40. Wrong: 39 (“So close! You are just one off.”) 56 (“You put them together. This one asks how many more.”) 6 (“You divided. This one asks how many more.”)
+4. Sofia has 72 shells. Ida has 9 shells. The shells fill *12* jars. **How many more shells does Sofia have than Ida?**
+   - Steps: Find how far apart 72 and 9 are: 72 − 9 = 63.
+   - Right: 63. Wrong: 81 (“You put them together. This one asks how many more.”) 8 (“You divided. This one asks how many more.”) 75 (“One number is extra. You do not need it.”)
 
 ### laps-this-winter
 
 Compare, one step
 
-1. Lucia skated 48 laps this winter. That is 3 times as many laps as Mateo skated. **How many laps did Mateo skate?**
-   - Steps: Lucia’s laps are 3 equal groups of Mateo’s laps: 48 ÷ 3 = 16.
-   - Right: 16. Wrong: 45 (subtracted instead of dividing); 144 (multiplied where the problem asks to divide); 17 (the answer is one too many or one too few: a counting slip)
-2. Nia skated 144 laps this winter. That is 6 times as many laps as Elena skated. **How many laps did Elena skate?**
-   - Steps: Nia’s laps are 6 equal groups of Elena’s laps: 144 ÷ 6 = 24.
-   - Right: 24. Wrong: 864 (multiplied where the problem asks to divide); 25 (the answer is one too many or one too few: a counting slip); 138 (subtracted instead of dividing)
-3. Zoe skated 235 laps this winter. That is 5 times as many laps as Eli skated. **How many laps did Eli skate?**
-   - Steps: Zoe’s laps are 5 equal groups of Eli’s laps: 235 ÷ 5 = 47.
-   - Right: 47. Wrong: 230 (subtracted instead of dividing); 1,175 (multiplied where the problem asks to divide); 48 (the answer is one too many or one too few: a counting slip)
-4. Oscar skated 360 laps this winter. That is 9 times as many laps as Kofi skated. The rink opened *10* weeks ago. **How many laps did Kofi skate?**
-   - Steps: Oscar’s laps are 9 equal groups of Kofi’s laps: 360 ÷ 9 = 40.
-   - Right: 40. Wrong: 351 (subtracted instead of dividing); 41 (the answer is one too many or one too few: a counting slip); 50 (used a number from the story that is not needed)
+1. Lin skated 63 laps this winter. Lin skated 3 times as many laps as Raj. **How many laps did Raj skate?**
+   - Steps: Lin’s laps are 3 equal groups of Raj’s laps: 63 ÷ 3 = 21.
+   - Right: 21. Wrong: 60 (“You took away. Think of equal groups.”) 189 (“You multiplied. This one asks you to divide.”) 20 (“So close! You are just one off.”)
+2. Raj skated 155 laps this winter. Raj skated 5 times as many laps as Carmen. **How many laps did Carmen skate?**
+   - Steps: Raj’s laps are 5 equal groups of Carmen’s laps: 155 ÷ 5 = 31.
+   - Right: 31. Wrong: 775 (“You multiplied. This one asks you to divide.”) 150 (“You took away. Think of equal groups.”) 30 (“So close! You are just one off.”)
+3. Yusuf skated 342 laps this winter. Yusuf skated 6 times as many laps as Tess. **How many laps did Tess skate?**
+   - Steps: Yusuf’s laps are 6 equal groups of Tess’s laps: 342 ÷ 6 = 57.
+   - Right: 57. Wrong: 336 (“You took away. Think of equal groups.”) 47 (“That is not it. Here is how to do it.”) 2,052 (“You multiplied. This one asks you to divide.”)
+4. Meg skated 275 laps this winter. Meg skated 5 times as many laps as Nell. The rink opened *11* weeks ago. **How many laps did Nell skate?**
+   - Steps: Meg’s laps are 5 equal groups of Nell’s laps: 275 ÷ 5 = 55.
+   - Right: 55. Wrong: 270 (“You took away. Think of equal groups.”) 1,375 (“You multiplied. This one asks you to divide.”) 44 (“One number is extra. You do not need it.”)
 
 ### snow-train
 
 Equal groups and rows, one step
 
-1. A snow train takes 39 people up the mountain on each trip. It makes 5 trips up each day. **How many people does the train take up in one day?**
-   - Steps: Each trip is an equal group: 5 × 39 = 195.
-   - Right: 195. Wrong: 234 (multiplied or divided with one group too many or too few); 156 (multiplied or divided with one group too many or too few); 200 (multiplied with one too many or one too few in every group)
-2. A snow train takes 39 people up the mountain on each trip. It makes 5 trips up each day. **How many people does the train take up in one day?**
-   - Steps: Each trip is an equal group: 5 × 39 = 195.
-   - Right: 195. Wrong: 190 (multiplied with one too many or one too few in every group); 200 (multiplied with one too many or one too few in every group); 44 (added the two numbers instead of multiplying them)
-3. A snow train takes 68 people up the mountain on each trip. It makes 7 trips up each day. **How many people does the train take up in one day?**
-   - Steps: Each trip is an equal group: 7 × 68 = 476.
-   - Right: 476. Wrong: 544 (multiplied or divided with one group too many or too few); 483 (multiplied with one too many or one too few in every group); 75 (added the two numbers instead of multiplying them)
-4. A snow train takes 66 people up the mountain on each trip. It makes 6 trips up each day. Each trip takes *35* minutes. **How many people does the train take up in one day?**
-   - Steps: Each trip is an equal group: 6 × 66 = 396.
-   - Right: 396. Wrong: 462 (multiplied or divided with one group too many or too few); 330 (multiplied or divided with one group too many or too few); 431 (used a number from the story that is not needed)
+1. A snow train takes 38 people up the hill on each trip. It makes 4 trips up each day. **How many people does the train carry up in one day?**
+   - Steps: Each trip is an equal group: 4 × 38 = 152.
+   - Right: 152. Wrong: 156 (“That is one person too many on each trip.”) 148 (“That is one person too few on each trip.”) 42 (“You added the two numbers. Think of equal groups.”)
+2. A snow train takes 36 people up the hill on each trip. It makes 4 trips up each day. **How many people does the train carry up in one day?**
+   - Steps: Each trip is an equal group: 4 × 36 = 144.
+   - Right: 144. Wrong: 180 (“That is one trip too many.”) 148 (“That is one person too many on each trip.”) 108 (“That is one trip too few.”)
+3. A snow train takes 77 people up the hill on each trip. It makes 6 trips up each day. **How many people does the train carry up in one day?**
+   - Steps: Each trip is an equal group: 6 × 77 = 462.
+   - Right: 462. Wrong: 83 (“You added the two numbers. Think of equal groups.”) 468 (“That is one person too many on each trip.”) 539 (“That is one trip too many.”)
+4. A snow train takes 97 people up the hill on each trip. It makes 8 trips up each day. Each trip takes *45* minutes. **How many people does the train carry up in one day?**
+   - Steps: Each trip is an equal group: 8 × 97 = 776.
+   - Right: 776. Wrong: 105 (“You added the two numbers. Think of equal groups.”) 731 (“One number is extra. You do not need it.”) 768 (“That is one person too few on each trip.”)
 
 ### ski-classes
 
 Equal groups and rows, one step
 
-1. For ski lessons, 30 people are put into 3 equal groups. **How many people are in each group?**
-   - Steps: Share the people into equal groups: 30 ÷ 3 = 10.
-   - Right: 10. Wrong: 11 (the answer is one too many or one too few: a counting slip); 9 (the answer is one too many or one too few: a counting slip); 27 (subtracted instead of dividing)
-2. For ski lessons, 48 people are put into 4 equal groups. **How many people are in each group?**
-   - Steps: Share the people into equal groups: 48 ÷ 4 = 12.
-   - Right: 12. Wrong: 44 (subtracted instead of dividing); 13 (the answer is one too many or one too few: a counting slip); 11 (the answer is one too many or one too few: a counting slip)
-3. For ski lessons, 95 people are put into 5 equal groups. **How many people are in each group?**
-   - Steps: Share the people into equal groups: 95 ÷ 5 = 19.
-   - Right: 19. Wrong: 18 (the answer is one too many or one too few: a counting slip); 90 (subtracted instead of dividing); 20 (the answer is one too many or one too few: a counting slip)
-4. For ski lessons, 132 people are put into 6 equal groups. The lessons last *11* days. **How many people are in each group?**
-   - Steps: Share the people into equal groups: 132 ÷ 6 = 22.
-   - Right: 22. Wrong: 23 (the answer is one too many or one too few: a counting slip); 33 (used a number from the story that is not needed); 126 (subtracted instead of dividing)
+1. A ski school puts 50 people into 5 equal groups. **How many people are in each group?**
+   - Steps: Share the people into equal groups: 50 ÷ 5 = 10.
+   - Right: 10. Wrong: 45 (“You took away. Think of equal groups.”) 9 (“So close! You are just one off.”) 11 (“So close! You are just one off.”)
+2. A ski school puts 70 people into 5 equal groups. **How many people are in each group?**
+   - Steps: Share the people into equal groups: 70 ÷ 5 = 14.
+   - Right: 14. Wrong: 13 (“So close! You are just one off.”) 65 (“You took away. Think of equal groups.”) 15 (“So close! You are just one off.”)
+3. A ski school puts 175 people into 7 equal groups. **How many people are in each group?**
+   - Steps: Share the people into equal groups: 175 ÷ 7 = 25.
+   - Right: 25. Wrong: 168 (“You took away. Think of equal groups.”) 24 (“So close! You are just one off.”) 26 (“So close! You are just one off.”)
+4. A ski school puts 161 people into 7 equal groups. The ski school has *11* coaches. **How many people are in each group?**
+   - Steps: Share the people into equal groups: 161 ÷ 7 = 23.
+   - Right: 23. Wrong: 154 (“You took away. Think of equal groups.”) 24 (“So close! You are just one off.”) 34 (“One number is extra. You do not need it.”)
 
 ### road-salt
 
 Join and separate, one step
 
-1. A town used 2,132 pounds of salt on its roads in December. It used 1,894 pounds in January. **How many pounds of salt did the town use in December and January?**
-   - Steps: Put the two months together: 2,132 + 1,894 = 4,026.
-   - Right: 4,026. Wrong: 3,926 (did not carry (regroup) when a place made 10 or more); 238 (subtracted where the problem asks to add); 4,027 (the answer is one too many or one too few: a counting slip)
-2. A town used 2,259 pounds of salt on its roads in December. It used 2,953 pounds in January. **How many pounds of salt did the town use in December and January?**
-   - Steps: Put the two months together: 2,259 + 2,953 = 5,212.
-   - Right: 5,212. Wrong: 4,102 (did not carry (regroup) when a place made 10 or more); 5,222 (a number close by); 694 (subtracted where the problem asks to add)
-3. A town used 5,082 pounds of salt on its roads in December. It used 4,287 pounds in January. **How many pounds of salt did the town use in December and January?**
-   - Steps: Put the two months together: 5,082 + 4,287 = 9,369.
-   - Right: 9,369. Wrong: 9,370 (the answer is one too many or one too few: a counting slip); 9,269 (did not carry (regroup) when a place made 10 or more); 795 (subtracted where the problem asks to add)
-4. A town used 3,565 pounds of salt on its roads in December. It used 3,566 pounds in January. It used *850* pounds in March. **How many pounds of salt did the town use in December and January?**
-   - Steps: Put the two months together: 3,565 + 3,566 = 7,131.
-   - Right: 7,131. Wrong: 6,021 (did not carry (regroup) when a place made 10 or more); 6,281 (used a number from the story that is not needed); 1 (subtracted where the problem asks to add)
+1. A town used 1,352 pounds of salt on its roads in December. It used 1,950 pounds in January. **How many pounds of salt did the town use in December and January?**
+   - Steps: Put the two months together: 1,352 + 1,950 = 3,302.
+   - Right: 3,302. Wrong: 3,303 (“So close! You are just one off.”) 598 (“You took away. This one asks you to add.”) 2,202 (“Remember to carry when a place makes ten or more.”)
+2. A town used 3,335 pounds of salt on its roads in December. It used 1,982 pounds in January. **How many pounds of salt did the town use in December and January?**
+   - Steps: Put the two months together: 3,335 + 1,982 = 5,317.
+   - Right: 5,317. Wrong: 1,353 (“You took away. This one asks you to add.”) 4,217 (“Remember to carry when a place makes ten or more.”) 5,307 (“That is not it. Here is how to do it.”)
+3. A town used 4,724 pounds of salt on its roads in December. It used 3,027 pounds in January. **How many pounds of salt did the town use in December and January?**
+   - Steps: Put the two months together: 4,724 + 3,027 = 7,751.
+   - Right: 7,751. Wrong: 7,750 (“So close! You are just one off.”) 1,697 (“You took away. This one asks you to add.”) 7,741 (“Remember to carry when a place makes ten or more.”)
+4. A town used 4,230 pounds of salt on its roads in December. It used 4,036 pounds in January. It used *810* pounds in March. **How many pounds of salt did the town use in December and January?**
+   - Steps: Put the two months together: 4,230 + 4,036 = 8,266.
+   - Right: 8,266. Wrong: 194 (“You took away. This one asks you to add.”) 8,366 (“That is not it. Here is how to do it.”) 7,456 (“One number is extra. You do not need it.”)
 
 ### storm-minutes
 
 Measurement, money and time, two steps
 
-1. A snowstorm lasts for 3 hours and 25 minutes. **How many minutes does the snowstorm last in all?**
-   - Steps: First, change the hours to minutes, 60 for each: 3 × 60 = 180. Then add the other minutes: 180 + 25 = 205.
-   - Right: 205. Wrong: 155 (did the first step right, then subtracted where the last step adds); 180 (did the first step only); 325 (used a wrong number of small units for one big unit)
-2. A snowstorm lasts for 3 hours and 50 minutes. **How many minutes does the snowstorm last in all?**
-   - Steps: First, change the hours to minutes, 60 for each: 3 × 60 = 180. Then add the other minutes: 180 + 50 = 230.
-   - Right: 230. Wrong: 110 (changed only one hour to minutes); 330 (did the two steps of the problem in the wrong order); 180 (did the first step only)
-3. A snowstorm lasts for 10 hours and 56 minutes. **How many minutes does the snowstorm last in all?**
-   - Steps: First, change the hours to minutes, 60 for each: 10 × 60 = 600. Then add the other minutes: 600 + 56 = 656.
-   - Right: 656. Wrong: 600 (did the first step only); 1,056 (used a wrong number of small units for one big unit); 544 (did the first step right, then subtracted where the last step adds)
-4. A snowstorm lasts for 3 hours and 44 minutes. The storm leaves *13* inches of snow. **How many minutes does the snowstorm last in all?**
-   - Steps: First, change the hours to minutes, 60 for each: 3 × 60 = 180. Then add the other minutes: 180 + 44 = 224.
-   - Right: 224. Wrong: 237 (used a number from the story that is not needed); 312 (did the two steps of the problem in the wrong order); 180 (did the first step only)
+1. A snowstorm lasts for 3 hours and 15 minutes. **How many minutes does the snowstorm last in all?**
+   - Steps: First, change the hours to minutes, 60 for each: 3 × 60 = 180. Then add the other minutes: 180 + 15 = 195.
+   - Right: 195. Wrong: 315 (“Check how many small units make one big one.”) 225 (“Those are the right steps, but in the wrong order.”) 180 (“That is only the first step. There is one more.”)
+2. A snowstorm lasts for 3 hours and 15 minutes. **How many minutes does the snowstorm last in all?**
+   - Steps: First, change the hours to minutes, 60 for each: 3 × 60 = 180. Then add the other minutes: 180 + 15 = 195.
+   - Right: 195. Wrong: 18 (“You added all the numbers. Think about what happens in the story.”) 165 (“Good start! The last step adds, but you took away.”) 180 (“That is only the first step. There is one more.”)
+3. A snowstorm lasts for 4 hours and 37 minutes. **How many minutes does the snowstorm last in all?**
+   - Steps: First, change the hours to minutes, 60 for each: 4 × 60 = 240. Then add the other minutes: 240 + 37 = 277.
+   - Right: 277. Wrong: 41 (“You added all the numbers. Think about what happens in the story.”) 240 (“That is only the first step. There is one more.”) 388 (“Those are the right steps, but in the wrong order.”)
+4. A snowstorm lasts for 7 hours and 17 minutes. The storm leaves *20* inches of snow. **How many minutes does the snowstorm last in all?**
+   - Steps: First, change the hours to minutes, 60 for each: 7 × 60 = 420. Then add the other minutes: 420 + 17 = 437.
+   - Right: 437. Wrong: 420 (“That is only the first step. There is one more.”) 403 (“Good start! The last step adds, but you took away.”) 457 (“One number is extra. You do not need it.”)
 
-### snow-globe-change
+### mug-change
 
 Measurement, money and time, two steps
 
-1. Dev buys 2 snow globes for $6 each. Dev gives the shop $20. **How much money does Dev get back?**
-   - Steps: First, find what the snow globes cost: 2 × $6 = $12. Then take that away from what Dev gives: $20 − $12 = $8.
-   - Right: $8. Wrong: $12 (did the first step only); $14 (left out the first step of a two-step problem and did only the last one); $18 (left out the first step of a two-step problem and did only the last one)
-2. Lucia buys 5 snow globes for $14 each. Lucia gives the shop $80. **How much money does Lucia get back?**
-   - Steps: First, find what the snow globes cost: 5 × $14 = $70. Then take that away from what Lucia gives: $80 − $70 = $10.
-   - Right: $10. Wrong: $70 (did the first step only); $66 (left out the first step of a two-step problem and did only the last one); $75 (left out the first step of a two-step problem and did only the last one)
-3. Max buys 4 snow globes for $26 each. Max gives the shop $120. **How much money does Max get back?**
-   - Steps: First, find what the snow globes cost: 4 × $26 = $104. Then take that away from what Max gives: $120 − $104 = $16.
-   - Right: $16. Wrong: $104 (did the first step only); $116 (left out the first step of a two-step problem and did only the last one); $94 (left out the first step of a two-step problem and did only the last one)
-4. Dev buys 4 snow globes for $15 each. The shop sells mugs for *$11* each. Dev gives the shop $70. **How much money does Dev get back?**
-   - Steps: First, find what the snow globes cost: 4 × $15 = $60. Then take that away from what Dev gives: $70 − $60 = $10.
-   - Right: $10. Wrong: $21 (used a number from the story that is not needed); $60 (did the first step only); $66 (left out the first step of a two-step problem and did only the last one)
+1. Raj buys 3 mugs for $8 each. Raj gives the shop $30. **How much money does Raj get back?**
+   - Steps: First, find what the mugs cost: 3 × $8 = $24. Then take that away from what Raj gives: $30 − $24 = $6.
+   - Right: $6. Wrong: $19 (“You added the two numbers. Think of equal groups.”) $24 (“That is only the first step. There is one more.”) $27 (“You left out a step. Something else has to be found first.”)
+2. Sol buys 5 mugs for $8 each. Sol gives the shop $50. **How much money does Sol get back?**
+   - Steps: First, find what the mugs cost: 5 × $8 = $40. Then take that away from what Sol gives: $50 − $40 = $10.
+   - Right: $10. Wrong: $45 (“You left out a step. Something else has to be found first.”) $40 (“That is only the first step. There is one more.”) $37 (“You added the two numbers. Think of equal groups.”)
+3. Ana buys 5 mugs for $26 each. Ana gives the shop $140. **How much money does Ana get back?**
+   - Steps: First, find what the mugs cost: 5 × $26 = $130. Then take that away from what Ana gives: $140 − $130 = $10.
+   - Right: $10. Wrong: $109 (“You added the two numbers. Think of equal groups.”) $130 (“That is only the first step. There is one more.”) $135 (“You left out a step. Something else has to be found first.”)
+4. Bruno buys 4 mugs for $28 each. The shop sells hats for *$6* each. Bruno gives the shop $120. **How much money does Bruno get back?**
+   - Steps: First, find what the mugs cost: 4 × $28 = $112. Then take that away from what Bruno gives: $120 − $112 = $8.
+   - Right: $8. Wrong: $2 (“One number is extra. You do not need it.”) $112 (“That is only the first step. There is one more.”) $116 (“You left out a step. Something else has to be found first.”)
 
 ### boxes-of-candles
 
 Join and separate, two steps
 
-1. A shop gets 5 boxes with 16 candles in each box. It sells 19 of the candles in one week. **How many of the candles are left?**
-   - Steps: First, find how many candles there are: 5 × 16 = 80. Then take away the ones the shop sells: 80 − 19 = 61.
-   - Right: 61. Wrong: 80 (did the first step only); 2 (added the two numbers instead of multiplying them); 40 (added every number in the story without looking at what happens in it)
-2. A shop gets 8 boxes with 25 candles in each box. It sells 77 of the candles in one week. **How many of the candles are left?**
-   - Steps: First, find how many candles there are: 8 × 25 = 200. Then take away the ones the shop sells: 200 − 77 = 123.
-   - Right: 123. Wrong: 200 (did the first step only); 110 (added every number in the story without looking at what happens in it); 133 (a number close by)
-3. A shop gets 7 boxes with 26 candles in each box. It sells 106 of the candles in one week. **How many of the candles are left?**
-   - Steps: First, find how many candles there are: 7 × 26 = 182. Then take away the ones the shop sells: 182 − 106 = 76.
-   - Right: 76. Wrong: 139 (added every number in the story without looking at what happens in it); 86 (a number close by); 182 (did the first step only)
-4. A shop gets 9 boxes with 27 candles in each box. It sells 152 of the candles in one week. Each candle burns for *7* hours. **How many of the candles are left?**
-   - Steps: First, find how many candles there are: 9 × 27 = 243. Then take away the ones the shop sells: 243 − 152 = 91.
-   - Right: 91. Wrong: 195 (added every number in the story without looking at what happens in it); 243 (did the first step only); 84 (used a number from the story that is not needed)
+1. A shop gets 5 boxes with 12 candles in each box. It sells 16 of the candles in one week. **How many of the candles are left?**
+   - Steps: First, find how many candles there are: 5 × 12 = 60. Then take away the ones the shop sells: 60 − 16 = 44.
+   - Right: 44. Wrong: 33 (“You added all the numbers. Think about what happens in the story.”) 1 (“You added the two numbers. Think of equal groups.”) 60 (“That is only the first step. There is one more.”)
+2. A shop gets 8 boxes with 22 candles in each box. It sells 65 of the candles in one week. **How many of the candles are left?**
+   - Steps: First, find how many candles there are: 8 × 22 = 176. Then take away the ones the shop sells: 176 − 65 = 111.
+   - Right: 111. Wrong: 176 (“That is only the first step. There is one more.”) 95 (“You added all the numbers. Think about what happens in the story.”) 121 (“That is not it. Here is how to do it.”)
+3. A shop gets 9 boxes with 34 candles in each box. It sells 143 of the candles in one week. **How many of the candles are left?**
+   - Steps: First, find how many candles there are: 9 × 34 = 306. Then take away the ones the shop sells: 306 − 143 = 163.
+   - Right: 163. Wrong: 306 (“That is only the first step. There is one more.”) 153 (“That is not it. Here is how to do it.”) 186 (“You added all the numbers. Think about what happens in the story.”)
+4. A shop gets 9 boxes with 48 candles in each box. It sells 111 of the candles in one week. Each candle burns for *5* hours. **How many of the candles are left?**
+   - Steps: First, find how many candles there are: 9 × 48 = 432. Then take away the ones the shop sells: 432 − 111 = 321.
+   - Right: 321. Wrong: 173 (“You added all the numbers. Think about what happens in the story.”) 432 (“That is only the first step. There is one more.”) 326 (“One number is extra. You do not need it.”)
 
 ### ski-trip-vans
 
 Equal groups and rows, two steps
 
-1. A group of 9 adults and 21 kids goes on a ski trip. They ride in vans that each hold 6 people, and every van is full. **How many vans does the group fill?**
-   - Steps: First, find how many people go: 9 + 21 = 30. Then make equal groups, one for each van: 30 ÷ 6 = 5.
-   - Right: 5. Wrong: 30 (did the first step only); 2 (mixed up adding and subtracting in the first of two steps); 24 (subtracted instead of dividing)
-2. A group of 14 adults and 42 kids goes on a ski trip. They ride in vans that each hold 7 people, and every van is full. **How many vans does the group fill?**
-   - Steps: First, find how many people go: 14 + 42 = 56. Then make equal groups, one for each van: 56 ÷ 7 = 8.
-   - Right: 8. Wrong: 49 (subtracted instead of dividing); 4 (mixed up adding and subtracting in the first of two steps); 56 (did the first step only)
-3. A group of 12 adults and 44 kids goes on a ski trip. They ride in vans that each hold 8 people, and every van is full. **How many vans does the group fill?**
-   - Steps: First, find how many people go: 12 + 44 = 56. Then make equal groups, one for each van: 56 ÷ 8 = 7.
-   - Right: 7. Wrong: 48 (subtracted instead of dividing); 56 (did the first step only); 4 (mixed up adding and subtracting in the first of two steps)
-4. A group of 21 adults and 51 kids goes on a ski trip. They ride in vans that each hold 8 people, and every van is full. The drive is *44* miles long. **How many vans does the group fill?**
-   - Steps: First, find how many people go: 21 + 51 = 72. Then make equal groups, one for each van: 72 ÷ 8 = 9.
-   - Right: 9. Wrong: 53 (used a number from the story that is not needed); 64 (subtracted instead of dividing); 72 (did the first step only)
+1. A group of 3 grown-ups and 27 kids goes on a ski trip. Each van holds 6 people. Every van is full. **How many vans does the group fill?**
+   - Steps: First, find how many people go: 3 + 27 = 30. Then make equal groups, one for each van: 30 ÷ 6 = 5.
+   - Right: 5. Wrong: 30 (“That is only the first step. There is one more.”) 4 (“The first step went the wrong way. Check if it adds or takes away.”) 24 (“You took away. Think of equal groups.”)
+2. A group of 9 grown-ups and 33 kids goes on a ski trip. Each van holds 6 people. Every van is full. **How many vans does the group fill?**
+   - Steps: First, find how many people go: 9 + 33 = 42. Then make equal groups, one for each van: 42 ÷ 6 = 7.
+   - Right: 7. Wrong: 36 (“You took away. Think of equal groups.”) 4 (“The first step went the wrong way. Check if it adds or takes away.”) 42 (“That is only the first step. There is one more.”)
+3. A group of 12 grown-ups and 60 kids goes on a ski trip. Each van holds 8 people. Every van is full. **How many vans does the group fill?**
+   - Steps: First, find how many people go: 12 + 60 = 72. Then make equal groups, one for each van: 72 ÷ 8 = 9.
+   - Right: 9. Wrong: 72 (“That is only the first step. There is one more.”) 6 (“The first step went the wrong way. Check if it adds or takes away.”) 64 (“You took away. Think of equal groups.”)
+4. A group of 20 grown-ups and 60 kids goes on a ski trip. Each van holds 8 people. Every van is full. The drive is *32* miles long. **How many vans does the group fill?**
+   - Steps: First, find how many people go: 20 + 60 = 80. Then make equal groups, one for each van: 80 ÷ 8 = 10.
+   - Right: 10. Wrong: 80 (“That is only the first step. There is one more.”) 42 (“One number is extra. You do not need it.”) 72 (“You took away. Think of equal groups.”)
 
 ### rope-for-swings
 
 Measurement, money and time, two steps
 
-1. A rope is 42 feet long. Mia cuts off 6 feet and then cuts the rest into 4 equal pieces. **How many feet long is each of the equal pieces?**
-   - Steps: First, find how much rope is left: 42 − 6 = 36. Then share it into equal pieces: 36 ÷ 4 = 9.
-   - Right: 9. Wrong: 36 (did the first step only); 12 (mixed up adding and subtracting in the first of two steps); 32 (subtracted instead of dividing)
-2. A rope is 120 feet long. Sofia cuts off 12 feet and then cuts the rest into 6 equal pieces. **How many feet long is each of the equal pieces?**
-   - Steps: First, find how much rope is left: 120 − 12 = 108. Then share it into equal pieces: 108 ÷ 6 = 18.
-   - Right: 18. Wrong: 108 (did the first step only); 2 (left out the first step of a two-step problem and did only the last one); 20 (left out the first step of a two-step problem and did only the last one)
-3. A rope is 112 feet long. Victor cuts off 21 feet and then cuts the rest into 7 equal pieces. **How many feet long is each of the equal pieces?**
-   - Steps: First, find how much rope is left: 112 − 21 = 91. Then share it into equal pieces: 91 ÷ 7 = 13.
-   - Right: 13. Wrong: 19 (mixed up adding and subtracting in the first of two steps); 3 (left out the first step of a two-step problem and did only the last one); 91 (did the first step only)
-4. A rope is 133 feet long. It weighs *5* pounds. Jin cuts off 21 feet and then cuts the rest into 8 equal pieces. **How many feet long is each of the equal pieces?**
-   - Steps: First, find how much rope is left: 133 − 21 = 112. Then share it into equal pieces: 112 ÷ 8 = 14.
-   - Right: 14. Wrong: 19 (used a number from the story that is not needed); 104 (subtracted instead of dividing); 112 (did the first step only)
+1. A rope is 34 feet long. Farid cuts off 6 feet. Then Farid cuts the rest into 4 equal pieces. **How many feet long is each equal piece?**
+   - Steps: First, find how much rope is left: 34 − 6 = 28. Then share it into equal pieces: 28 ÷ 4 = 7.
+   - Right: 7. Wrong: 28 (“That is only the first step. There is one more.”) 10 (“The first step went the wrong way. Check if it adds or takes away.”) 24 (“You took away. Think of equal groups.”)
+2. A rope is 90 feet long. Vik cuts off 10 feet. Then Vik cuts the rest into 5 equal pieces. **How many feet long is each equal piece?**
+   - Steps: First, find how much rope is left: 90 − 10 = 80. Then share it into equal pieces: 80 ÷ 5 = 16.
+   - Right: 16. Wrong: 88 (“Those are the right steps, but in the wrong order.”) 80 (“That is only the first step. There is one more.”) 18 (“You left out a step. Something else has to be found first.”)
+3. A rope is 196 feet long. Cam cuts off 12 feet. Then Cam cuts the rest into 8 equal pieces. **How many feet long is each equal piece?**
+   - Steps: First, find how much rope is left: 196 − 12 = 184. Then share it into equal pieces: 184 ÷ 8 = 23.
+   - Right: 23. Wrong: 26 (“The first step went the wrong way. Check if it adds or takes away.”) 184 (“That is only the first step. There is one more.”) 176 (“You took away. Think of equal groups.”)
+4. A rope is 187 feet long. The rope weighs *4* pounds. Meg cuts off 19 feet. Then Meg cuts the rest into 7 equal pieces. **How many feet long is each equal piece?**
+   - Steps: First, find how much rope is left: 187 − 19 = 168. Then share it into equal pieces: 168 ÷ 7 = 24.
+   - Right: 24. Wrong: 168 (“That is only the first step. There is one more.”) 161 (“You took away. Think of equal groups.”) 20 (“One number is extra. You do not need it.”)
 
 ### loaded-sled
 
 Measurement, money and time, two steps
 
-1. A big sled weighs 34 pounds when it is empty. Workers load it with 3 boxes that weigh 16 pounds each. **How many pounds do the big sled and the boxes weigh together?**
-   - Steps: First, find what all the boxes weigh: 3 × 16 = 48. Then add the empty sled: 48 + 34 = 82.
-   - Right: 82. Wrong: 48 (did the first step only); 150 (did the two steps of the problem in the wrong order); 14 (did the first step right, then subtracted where the last step adds)
-2. A big sled weighs 50 pounds when it is empty. Workers load it with 6 boxes that weigh 26 pounds each. **How many pounds do the big sled and the boxes weigh together?**
-   - Steps: First, find what all the boxes weigh: 6 × 26 = 156. Then add the empty sled: 156 + 50 = 206.
-   - Right: 206. Wrong: 82 (added every number in the story without looking at what happens in it); 106 (did the first step right, then subtracted where the last step adds); 156 (did the first step only)
-3. A big sled weighs 59 pounds when it is empty. Workers load it with 8 boxes that weigh 38 pounds each. **How many pounds do the big sled and the boxes weigh together?**
-   - Steps: First, find what all the boxes weigh: 8 × 38 = 304. Then add the empty sled: 304 + 59 = 363.
-   - Right: 363. Wrong: 304 (did the first step only); 105 (added the two numbers instead of multiplying them); 67 (left out the first step of a two-step problem and did only the last one)
-4. A big sled weighs 46 pounds when it is empty. Workers load it with 6 boxes that weigh 29 pounds each. A small sled weighs *17* pounds. **How many pounds do the big sled and the boxes weigh together?**
-   - Steps: First, find what all the boxes weigh: 6 × 29 = 174. Then add the empty sled: 174 + 46 = 220.
-   - Right: 220. Wrong: 450 (did the two steps of the problem in the wrong order); 203 (used a number from the story that is not needed); 174 (did the first step only)
+1. A big sled weighs 21 pounds when it is empty. Workers load it with 5 boxes that weigh 12 pounds each. **How many pounds do the big sled and the boxes weigh together?**
+   - Steps: First, find what all the boxes weigh: 5 × 12 = 60. Then add the empty sled: 60 + 21 = 81.
+   - Right: 81. Wrong: 60 (“That is only the first step. There is one more.”) 39 (“Good start! The last step adds, but you took away.”) 165 (“Those are the right steps, but in the wrong order.”)
+2. A big sled weighs 36 pounds when it is empty. Workers load it with 4 boxes that weigh 23 pounds each. **How many pounds do the big sled and the boxes weigh together?**
+   - Steps: First, find what all the boxes weigh: 4 × 23 = 92. Then add the empty sled: 92 + 36 = 128.
+   - Right: 128. Wrong: 92 (“That is only the first step. There is one more.”) 56 (“Good start! The last step adds, but you took away.”) 236 (“Those are the right steps, but in the wrong order.”)
+3. A big sled weighs 74 pounds when it is empty. Workers load it with 6 boxes that weigh 28 pounds each. **How many pounds do the big sled and the boxes weigh together?**
+   - Steps: First, find what all the boxes weigh: 6 × 28 = 168. Then add the empty sled: 168 + 74 = 242.
+   - Right: 242. Wrong: 80 (“You left out a step. Something else has to be found first.”) 108 (“You added all the numbers. Think about what happens in the story.”) 168 (“That is only the first step. There is one more.”)
+4. A big sled weighs 64 pounds when it is empty. Workers load it with 6 boxes that weigh 36 pounds each. A small sled weighs *16* pounds. **How many pounds do the big sled and the boxes weigh together?**
+   - Steps: First, find what all the boxes weigh: 6 × 36 = 216. Then add the empty sled: 216 + 64 = 280.
+   - Right: 280. Wrong: 296 (“One number is extra. You do not need it.”) 216 (“That is only the first step. There is one more.”) 122 (“You added all the numbers. Think about what happens in the story.”)
 
-### food-drive
-
-Compare, two steps
-
-1. Elena collects 17 cans for the food drive. Max collects 3 times as many cans as Elena. **How many cans do Elena and Max collect in all?**
-   - Steps: First, find how many cans Max collects: 3 × 17 = 51. Then add the cans Elena collects: 51 + 17 = 68.
-   - Right: 68. Wrong: 51 (did the first step only); 20 (left out the first step of a two-step problem and did only the last one); 34 (left out the first step of a two-step problem and did only the last one)
-2. Priya collects 24 cans for the food drive. Ida collects 4 times as many cans as Priya. **How many cans do Priya and Ida collect in all?**
-   - Steps: First, find how many cans Ida collects: 4 × 24 = 96. Then add the cans Priya collects: 96 + 24 = 120.
-   - Right: 120. Wrong: 72 (did the first step right, then subtracted where the last step adds); 48 (left out the first step of a two-step problem and did only the last one); 96 (did the first step only)
-3. Lin collects 44 cans for the food drive. Nadia collects 5 times as many cans as Lin. **How many cans do Lin and Nadia collect in all?**
-   - Steps: First, find how many cans Nadia collects: 5 × 44 = 220. Then add the cans Lin collects: 220 + 44 = 264.
-   - Right: 264. Wrong: 93 (added the two numbers instead of multiplying them); 176 (did the first step right, then subtracted where the last step adds); 220 (did the first step only)
-4. Carmen collects 64 cans for the food drive. Bruno collects 4 times as many cans as Carmen. The food drive lasts *10* days. **How many cans do Carmen and Bruno collect in all?**
-   - Steps: First, find how many cans Bruno collects: 4 × 64 = 256. Then add the cans Carmen collects: 256 + 64 = 320.
-   - Right: 320. Wrong: 256 (did the first step only); 78 (added every number in the story without looking at what happens in it); 330 (used a number from the story that is not needed)
-
-### two-fir-trees
+### cans-of-food
 
 Compare, two steps
 
-1. A small fir tree costs $14. A tall fir tree costs 4 times as much. **How much more does the tall tree cost than the small tree?**
+1. Lin brings 13 cans of food. Ravi brings 3 times as many cans as Lin. **How many cans do Lin and Ravi bring in all?**
+   - Steps: First, find how many cans Ravi brings: 3 × 13 = 39. Then add the cans Lin brings: 39 + 13 = 52.
+   - Right: 52. Wrong: 39 (“That is only the first step. There is one more.”) 26 (“You left out a step. Something else has to be found first.”) 29 (“You added the two numbers. Think of equal groups.”)
+2. Leo brings 22 cans of food. Nadia brings 4 times as many cans as Leo. **How many cans do Leo and Nadia bring in all?**
+   - Steps: First, find how many cans Nadia brings: 4 × 22 = 88. Then add the cans Leo brings: 88 + 22 = 110.
+   - Right: 110. Wrong: 66 (“Good start! The last step adds, but you took away.”) 88 (“That is only the first step. There is one more.”) 44 (“You left out a step. Something else has to be found first.”)
+3. Ravi brings 41 cans of food. Carmen brings 6 times as many cans as Ravi. **How many cans do Ravi and Carmen bring in all?**
+   - Steps: First, find how many cans Carmen brings: 6 × 41 = 246. Then add the cans Ravi brings: 246 + 41 = 287.
+   - Right: 287. Wrong: 205 (“Good start! The last step adds, but you took away.”) 47 (“You left out a step. Something else has to be found first.”) 246 (“That is only the first step. There is one more.”)
+4. Ben brings 64 cans of food. Nadia brings 6 times as many cans as Ben. The cans fill *9* boxes. **How many cans do Ben and Nadia bring in all?**
+   - Steps: First, find how many cans Nadia brings: 6 × 64 = 384. Then add the cans Ben brings: 384 + 64 = 448.
+   - Right: 448. Wrong: 384 (“That is only the first step. There is one more.”) 439 (“One number is extra. You do not need it.”) 320 (“Good start! The last step adds, but you took away.”)
+
+### two-pine-trees
+
+Compare, two steps
+
+1. A small pine tree costs $14. A tall pine tree costs 4 times as much. **How much more does the tall tree cost than the small tree?**
    - Steps: First, find what the tall tree costs: 4 × $14 = $56. Then take away what the small tree costs: $56 − $14 = $42.
-   - Right: $42. Wrong: $32 (a number close by); $18 (added every number in the story without looking at what happens in it); $56 (did the first step only)
-2. A small fir tree costs $17. A tall fir tree costs 5 times as much. **How much more does the tall tree cost than the small tree?**
-   - Steps: First, find what the tall tree costs: 5 × $17 = $85. Then take away what the small tree costs: $85 − $17 = $68.
-   - Right: $68. Wrong: $85 (did the first step only); $69 (the answer is one too many or one too few: a counting slip); $22 (added every number in the story without looking at what happens in it)
-3. A small fir tree costs $28. A tall fir tree costs 5 times as much. **How much more does the tall tree cost than the small tree?**
+   - Right: $42. Wrong: $18 (“You added all the numbers. Think about what happens in the story.”) $41 (“So close! You are just one off.”) $56 (“That is only the first step. There is one more.”)
+2. A small pine tree costs $24. A tall pine tree costs 3 times as much. **How much more does the tall tree cost than the small tree?**
+   - Steps: First, find what the tall tree costs: 3 × $24 = $72. Then take away what the small tree costs: $72 − $24 = $48.
+   - Right: $48. Wrong: $58 (“That is not it. Here is how to do it.”) $27 (“You added all the numbers. Think about what happens in the story.”) $72 (“That is only the first step. There is one more.”)
+3. A small pine tree costs $35. A tall pine tree costs 5 times as much. **How much more does the tall tree cost than the small tree?**
+   - Steps: First, find what the tall tree costs: 5 × $35 = $175. Then take away what the small tree costs: $175 − $35 = $140.
+   - Right: $140. Wrong: $40 (“You added all the numbers. Think about what happens in the story.”) $139 (“So close! You are just one off.”) $175 (“That is only the first step. There is one more.”)
+4. A small pine tree costs $28. A tall pine tree costs 5 times as much. A star costs *$15*. **How much more does the tall tree cost than the small tree?**
    - Steps: First, find what the tall tree costs: 5 × $28 = $140. Then take away what the small tree costs: $140 − $28 = $112.
-   - Right: $112. Wrong: $140 (did the first step only); $33 (added every number in the story without looking at what happens in it); $111 (the answer is one too many or one too few: a counting slip)
-4. A small fir tree costs $29. A tall fir tree costs 6 times as much. A wreath costs *$7*. **How much more does the tall tree cost than the small tree?**
-   - Steps: First, find what the tall tree costs: 6 × $29 = $174. Then take away what the small tree costs: $174 − $29 = $145.
-   - Right: $145. Wrong: $138 (used a number from the story that is not needed); $42 (added every number in the story without looking at what happens in it); $174 (did the first step only)
+   - Right: $112. Wrong: $48 (“You added all the numbers. Think about what happens in the story.”) $97 (“One number is extra. You do not need it.”) $140 (“That is only the first step. There is one more.”)
 
 ### skating-time-left
 
 Measurement, money and time, two steps
 
-1. Nia plans to skate for 2 hours today. So far, Nia has skated for 25 minutes. **How many more minutes will Nia skate?**
-   - Steps: First, change the hours to minutes, 60 for each: 2 × 60 = 120. Then take away the minutes already skated: 120 − 25 = 95.
-   - Right: 95. Wrong: 27 (added every number in the story without looking at what happens in it); 35 (changed only one hour to minutes); 120 (did the first step only)
-2. Priya plans to skate for 3 hours today. So far, Priya has skated for 35 minutes. **How many more minutes will Priya skate?**
-   - Steps: First, change the hours to minutes, 60 for each: 3 × 60 = 180. Then take away the minutes already skated: 180 − 35 = 145.
-   - Right: 145. Wrong: 75 (did the two steps of the problem in the wrong order); 180 (did the first step only); 25 (changed only one hour to minutes)
-3. Ida plans to skate for 5 hours today. So far, Ida has skated for 65 minutes. **How many more minutes will Ida skate?**
-   - Steps: First, change the hours to minutes, 60 for each: 5 × 60 = 300. Then take away the minutes already skated: 300 − 65 = 235.
-   - Right: 235. Wrong: 245 (a number close by); 70 (added every number in the story without looking at what happens in it); 300 (did the first step only)
-4. Greta plans to skate for 3 hours today. So far, Greta has skated for 80 minutes. The rink is *46* meters long. **How many more minutes will Greta skate?**
-   - Steps: First, change the hours to minutes, 60 for each: 3 × 60 = 180. Then take away the minutes already skated: 180 − 80 = 100.
-   - Right: 100. Wrong: 129 (added every number in the story without looking at what happens in it); 180 (did the first step only); 54 (used a number from the story that is not needed)
+1. Kofi plans to skate for 3 hours today. So far, Kofi has skated for 40 minutes. **How many more minutes will Kofi skate?**
+   - Steps: First, change the hours to minutes, 60 for each: 3 × 60 = 180. Then take away the minutes already skated: 180 − 40 = 140.
+   - Right: 140. Wrong: 20 (“That is for just one hour. The story has more hours.”) 180 (“That is only the first step. There is one more.”) 60 (“Those are the right steps, but in the wrong order.”)
+2. Omar plans to skate for 4 hours today. So far, Omar has skated for 50 minutes. **How many more minutes will Omar skate?**
+   - Steps: First, change the hours to minutes, 60 for each: 4 × 60 = 240. Then take away the minutes already skated: 240 − 50 = 190.
+   - Right: 190. Wrong: 40 (“Those are the right steps, but in the wrong order.”) 54 (“You added all the numbers. Think about what happens in the story.”) 240 (“That is only the first step. There is one more.”)
+3. Yusuf plans to skate for 3 hours today. So far, Yusuf has skated for 75 minutes. **How many more minutes will Yusuf skate?**
+   - Steps: First, change the hours to minutes, 60 for each: 3 × 60 = 180. Then take away the minutes already skated: 180 − 75 = 105.
+   - Right: 105. Wrong: 180 (“That is only the first step. There is one more.”) 78 (“You added all the numbers. Think about what happens in the story.”) 95 (“That is not it. Here is how to do it.”)
+4. Sofia plans to skate for 4 hours today. So far, Sofia has skated for 90 minutes. The rink is *52* meters long. **How many more minutes will Sofia skate?**
+   - Steps: First, change the hours to minutes, 60 for each: 4 × 60 = 240. Then take away the minutes already skated: 240 − 90 = 150.
+   - Right: 150. Wrong: 240 (“That is only the first step. There is one more.”) 146 (“You added all the numbers. Think about what happens in the story.”) 98 (“One number is extra. You do not need it.”)
 
-### crates-of-apples
+### boxes-of-apples
 
 Equal groups and rows, two steps
 
-1. A farm packs 35 pounds of apples into 5 crates, the same in each. A baker buys 3 of the crates. **How many pounds of apples does the baker buy?**
-   - Steps: First, find what is in one crate: 35 ÷ 5 = 7. Then find what is in the crates the baker buys: 7 × 3 = 21.
-   - Right: 21. Wrong: 10 (added the two numbers instead of multiplying them); 7 (did the first step only); 15 (left out the first step of a two-step problem and did only the last one)
-2. A farm packs 161 pounds of apples into 7 crates, the same in each. A baker buys 3 of the crates. **How many pounds of apples does the baker buy?**
-   - Steps: First, find what is in one crate: 161 ÷ 7 = 23. Then find what is in the crates the baker buys: 23 × 3 = 69.
-   - Right: 69. Wrong: 26 (added the two numbers instead of multiplying them); 23 (did the first step only); 21 (left out the first step of a two-step problem and did only the last one)
-3. A farm packs 272 pounds of apples into 8 crates, the same in each. A baker buys 3 of the crates. **How many pounds of apples does the baker buy?**
-   - Steps: First, find what is in one crate: 272 ÷ 8 = 34. Then find what is in the crates the baker buys: 34 × 3 = 102.
-   - Right: 102. Wrong: 24 (left out the first step of a two-step problem and did only the last one); 37 (added the two numbers instead of multiplying them); 34 (did the first step only)
-4. A farm packs 261 pounds of apples into 9 crates, the same in each. A baker buys 5 of the crates. The farm is *14* miles from town. **How many pounds of apples does the baker buy?**
-   - Steps: First, find what is in one crate: 261 ÷ 9 = 29. Then find what is in the crates the baker buys: 29 × 5 = 145.
-   - Right: 145. Wrong: 159 (used a number from the story that is not needed); 34 (added the two numbers instead of multiplying them); 29 (did the first step only)
+1. A farm packs 50 pounds of apples into 5 boxes. Each box holds the same amount. A baker buys 2 of the boxes. **How many pounds of apples does the baker buy?**
+   - Steps: First, find what is in one box: 50 ÷ 5 = 10. Then find what is in the boxes the baker buys: 10 × 2 = 20.
+   - Right: 20. Wrong: 10 (“That is only the first step. There is one more.”) 19 (“So close! You are just one off.”) 12 (“You added the two numbers. Think of equal groups.”)
+2. A farm packs 138 pounds of apples into 6 boxes. Each box holds the same amount. A baker buys 3 of the boxes. **How many pounds of apples does the baker buy?**
+   - Steps: First, find what is in one box: 138 ÷ 6 = 23. Then find what is in the boxes the baker buys: 23 × 3 = 69.
+   - Right: 69. Wrong: 23 (“That is only the first step. There is one more.”) 26 (“You added the two numbers. Think of equal groups.”) 59 (“That is not it. Here is how to do it.”)
+3. A farm packs 192 pounds of apples into 8 boxes. Each box holds the same amount. A baker buys 3 of the boxes. **How many pounds of apples does the baker buy?**
+   - Steps: First, find what is in one box: 192 ÷ 8 = 24. Then find what is in the boxes the baker buys: 24 × 3 = 72.
+   - Right: 72. Wrong: 27 (“You added the two numbers. Think of equal groups.”) 24 (“That is only the first step. There is one more.”) 62 (“That is not it. Here is how to do it.”)
+4. A farm packs 138 pounds of apples into 6 boxes. Each box holds the same amount. A baker buys 4 of the boxes. The farm is *13* miles from town. **How many pounds of apples does the baker buy?**
+   - Steps: First, find what is in one box: 138 ÷ 6 = 23. Then find what is in the boxes the baker buys: 23 × 4 = 92.
+   - Right: 92. Wrong: 27 (“You added the two numbers. Think of equal groups.”) 23 (“That is only the first step. There is one more.”) 79 (“One number is extra. You do not need it.”)
 
 ### stacks-of-chairs
 
 Equal groups and rows, two steps
 
-1. A hall has 4 rows with 10 chairs in each row. After the show, Bruno puts all the chairs into 5 equal stacks. **How many chairs are in each stack?**
-   - Steps: First, find how many chairs there are: 4 × 10 = 40. Then share them into equal stacks: 40 ÷ 5 = 8.
-   - Right: 8. Wrong: 40 (did the first step only); 2 (left out the first step of a two-step problem and did only the last one); 19 (added every number in the story without looking at what happens in it)
-2. A hall has 6 rows with 18 chairs in each row. After the show, Yusuf puts all the chairs into 9 equal stacks. **How many chairs are in each stack?**
-   - Steps: First, find how many chairs there are: 6 × 18 = 108. Then share them into equal stacks: 108 ÷ 9 = 12.
-   - Right: 12. Wrong: 99 (subtracted instead of dividing); 108 (did the first step only); 33 (added every number in the story without looking at what happens in it)
-3. A hall has 12 rows with 5 chairs in each row. After the show, Theo puts all the chairs into 10 equal stacks. **How many chairs are in each stack?**
-   - Steps: First, find how many chairs there are: 12 × 5 = 60. Then share them into equal stacks: 60 ÷ 10 = 6.
-   - Right: 6. Wrong: 60 (did the first step only); 50 (subtracted instead of dividing); 27 (added every number in the story without looking at what happens in it)
-4. A hall has 12 rows with 6 chairs in each row. The show lasts *32* minutes. After the show, Eli puts all the chairs into 8 equal stacks. **How many chairs are in each stack?**
-   - Steps: First, find how many chairs there are: 12 × 6 = 72. Then share them into equal stacks: 72 ÷ 8 = 9.
-   - Right: 9. Wrong: 72 (did the first step only); 41 (used a number from the story that is not needed); 58 (added every number in the story without looking at what happens in it)
+1. A hall has 4 rows with 12 chairs in each row. After the show, Jada puts all the chairs into 6 equal stacks. **How many chairs are in each stack?**
+   - Steps: First, find how many chairs there are: 4 × 12 = 48. Then share them into equal stacks: 48 ÷ 6 = 8.
+   - Right: 8. Wrong: 42 (“You took away. Think of equal groups.”) 48 (“That is only the first step. There is one more.”) 22 (“You added all the numbers. Think about what happens in the story.”)
+2. A hall has 5 rows with 12 chairs in each row. After the show, Ida puts all the chairs into 10 equal stacks. **How many chairs are in each stack?**
+   - Steps: First, find how many chairs there are: 5 × 12 = 60. Then share them into equal stacks: 60 ÷ 10 = 6.
+   - Right: 6. Wrong: 27 (“You added all the numbers. Think about what happens in the story.”) 50 (“You took away. Think of equal groups.”) 60 (“That is only the first step. There is one more.”)
+3. A hall has 8 rows with 15 chairs in each row. After the show, Jada puts all the chairs into 20 equal stacks. **How many chairs are in each stack?**
+   - Steps: First, find how many chairs there are: 8 × 15 = 120. Then share them into equal stacks: 120 ÷ 20 = 6.
+   - Right: 6. Wrong: 43 (“You added all the numbers. Think about what happens in the story.”) 100 (“You took away. Think of equal groups.”) 120 (“That is only the first step. There is one more.”)
+4. A hall has 8 rows with 20 chairs in each row. The show lasts *35* minutes. After the show, Amara puts all the chairs into 16 equal stacks. **How many chairs are in each stack?**
+   - Steps: First, find how many chairs there are: 8 × 20 = 160. Then share them into equal stacks: 160 ÷ 16 = 10.
+   - Right: 10. Wrong: 79 (“You added all the numbers. Think about what happens in the story.”) 45 (“One number is extra. You do not need it.”) 160 (“That is only the first step. There is one more.”)
 
 ## Grade 5
 
 6 one-step and 14 two-step stories.
 
-### sled-factory
+### sled-shop
 
 Equal groups and rows, one step
 
-1. A factory makes 150 sleds every day. It is open for 11 days in May. **How many sleds does the factory make in May?**
-   - Steps: Each day is an equal group: 11 × 150 = 1,650.
-   - Right: 1,650. Wrong: 1,800 (multiplied or divided with one group too many or too few); 161 (added the two numbers instead of multiplying them); 1,661 (multiplied with one too many or one too few in every group)
-2. A factory makes 224 sleds every day. It is open for 18 days in May. **How many sleds does the factory make in May?**
-   - Steps: Each day is an equal group: 18 × 224 = 4,032.
-   - Right: 4,032. Wrong: 4,014 (multiplied with one too many or one too few in every group); 3,808 (multiplied or divided with one group too many or too few); 4,256 (multiplied or divided with one group too many or too few)
-3. A factory makes 330 sleds every day. It is open for 19 days in May. **How many sleds does the factory make in May?**
-   - Steps: Each day is an equal group: 19 × 330 = 6,270.
-   - Right: 6,270. Wrong: 5,940 (multiplied or divided with one group too many or too few); 6,600 (multiplied or divided with one group too many or too few); 6,251 (multiplied with one too many or one too few in every group)
-4. A factory makes 263 sleds every day. It has *82* workers. It is open for 25 days in May. **How many sleds does the factory make in May?**
-   - Steps: Each day is an equal group: 25 × 263 = 6,575.
-   - Right: 6,575. Wrong: 6,312 (multiplied or divided with one group too many or too few); 6,600 (multiplied with one too many or one too few in every group); 6,657 (used a number from the story that is not needed)
+1. A shop makes 134 sleds every day. It is open for 12 days in May. **How many sleds does the shop make in May?**
+   - Steps: Each day is an equal group: 12 × 134 = 1,608.
+   - Right: 1,608. Wrong: 1,596 (“That is one sled too few on each day.”) 1,474 (“That is one day too few.”) 1,620 (“That is one sled too many on each day.”)
+2. A shop makes 242 sleds every day. It is open for 19 days in May. **How many sleds does the shop make in May?**
+   - Steps: Each day is an equal group: 19 × 242 = 4,598.
+   - Right: 4,598. Wrong: 261 (“You added the two numbers. Think of equal groups.”) 4,617 (“That is one sled too many on each day.”) 4,840 (“That is one day too many.”)
+3. A shop makes 361 sleds every day. It is open for 24 days in May. **How many sleds does the shop make in May?**
+   - Steps: Each day is an equal group: 24 × 361 = 8,664.
+   - Right: 8,664. Wrong: 8,303 (“That is one day too few.”) 385 (“You added the two numbers. Think of equal groups.”) 9,025 (“That is one day too many.”)
+4. A shop makes 455 sleds every day. It is open for 25 days in May. The shop has *83* workers. **How many sleds does the shop make in May?**
+   - Steps: Each day is an equal group: 25 × 455 = 11,375.
+   - Right: 11,375. Wrong: 11,830 (“That is one day too many.”) 11,292 (“One number is extra. You do not need it.”) 11,350 (“That is one sled too few on each day.”)
 
 ### cocoa-packets
 
 Equal groups and rows, one step
 
-1. A shop has 192 packets of cocoa to put into boxes. Each full box holds 12 packets. **How many boxes can the shop fill?**
-   - Steps: Find how many equal groups there are: 192 ÷ 12 = 16.
-   - Right: 16. Wrong: 15 (multiplied or divided with one group too many or too few); 180 (subtracted instead of dividing); 17 (multiplied or divided with one group too many or too few)
-2. A shop has 638 packets of cocoa to put into boxes. Each full box holds 22 packets. **How many boxes can the shop fill?**
-   - Steps: Find how many equal groups there are: 638 ÷ 22 = 29.
-   - Right: 29. Wrong: 30 (multiplied or divided with one group too many or too few); 616 (subtracted instead of dividing); 28 (multiplied or divided with one group too many or too few)
-3. A shop has 1,332 packets of cocoa to put into boxes. Each full box holds 18 packets. **How many boxes can the shop fill?**
-   - Steps: Find how many equal groups there are: 1,332 ÷ 18 = 74.
-   - Right: 74. Wrong: 73 (multiplied or divided with one group too many or too few); 75 (multiplied or divided with one group too many or too few); 1,314 (subtracted instead of dividing)
-4. A shop has 2,052 packets of cocoa to put into boxes. Each full box holds 36 packets. The shop has *7* shelves. **How many boxes can the shop fill?**
-   - Steps: Find how many equal groups there are: 2,052 ÷ 36 = 57.
-   - Right: 57. Wrong: 50 (used a number from the story that is not needed); 58 (multiplied or divided with one group too many or too few); 2,016 (subtracted instead of dividing)
+1. A shop has 224 packets of cocoa to put into boxes. Each full box holds 14 packets. **How many boxes can the shop fill?**
+   - Steps: Find how many equal groups there are: 224 ÷ 14 = 16.
+   - Right: 16. Wrong: 210 (“You took away. Think of equal groups.”) 15 (“That is one box too few.”) 17 (“That is one box too many.”)
+2. A shop has 774 packets of cocoa to put into boxes. Each full box holds 18 packets. **How many boxes can the shop fill?**
+   - Steps: Find how many equal groups there are: 774 ÷ 18 = 43.
+   - Right: 43. Wrong: 756 (“You took away. Think of equal groups.”) 42 (“That is one box too few.”) 44 (“That is one box too many.”)
+3. A shop has 805 packets of cocoa to put into boxes. Each full box holds 23 packets. **How many boxes can the shop fill?**
+   - Steps: Find how many equal groups there are: 805 ÷ 23 = 35.
+   - Right: 35. Wrong: 36 (“That is one box too many.”) 34 (“That is one box too few.”) 782 (“You took away. Think of equal groups.”)
+4. A shop has 1,683 packets of cocoa to put into boxes. Each full box holds 33 packets. The shop has *7* shelves. **How many boxes can the shop fill?**
+   - Steps: Find how many equal groups there are: 1,683 ÷ 33 = 51.
+   - Right: 51. Wrong: 1,650 (“You took away. Think of equal groups.”) 50 (“That is one box too few.”) 58 (“One number is extra. You do not need it.”)
 
 ### ski-day
 
 Join and separate, one step
 
-1. Ida skis 1.7 kilometers in the morning. In the afternoon, Ida skis 1.4 kilometers. **How many kilometers does Ida ski in all?**
-   - Steps: Put the morning and the afternoon together: 1.7 + 1.4 = 3.1.
-   - Right: 3.1. Wrong: 0.3 (subtracted where the problem asks to add); 3.2 (a number close by); 2.1 (did not carry (regroup) when a place made 10 or more)
-2. Farid skis 2.5 kilometers in the morning. In the afternoon, Farid skis 3.9 kilometers. **How many kilometers does Farid ski in all?**
-   - Steps: Put the morning and the afternoon together: 2.5 + 3.9 = 6.4.
-   - Right: 6.4. Wrong: 1.4 (subtracted where the problem asks to add); 5.4 (did not carry (regroup) when a place made 10 or more); 6.5 (a number close by)
-3. Ben skis 10.96 kilometers in the morning. In the afternoon, Ben skis 5.56 kilometers. **How many kilometers does Ben ski in all?**
-   - Steps: Put the morning and the afternoon together: 10.96 + 5.56 = 16.52.
-   - Right: 16.52. Wrong: 16.62 (a number close by); 5.4 (subtracted where the problem asks to add); 15.42 (did not carry (regroup) when a place made 10 or more)
-4. Mateo skis 7.67 kilometers in the morning. In the afternoon, Mateo skis 9.78 kilometers. The longest trail there is *19* kilometers long. **How many kilometers does Mateo ski in all?**
-   - Steps: Put the morning and the afternoon together: 7.67 + 9.78 = 17.45.
-   - Right: 17.45. Wrong: 17.55 (a number close by); 36.45 (used a number from the story that is not needed); 2.11 (subtracted where the problem asks to add)
+1. Lucia skis 1.2 kilometers in the morning. In the afternoon, Lucia skis 1.9 kilometers. **How many kilometers does Lucia ski in all?**
+   - Steps: Put the morning and the afternoon together: 1.2 + 1.9 = 3.1.
+   - Right: 3.1. Wrong: 0.7 (“You took away. This one asks you to add.”) 3 (“That is not it. Here is how to do it.”) 2.1 (“Remember to carry when a place makes ten or more.”)
+2. Nia skis 4.6 kilometers in the morning. In the afternoon, Nia skis 3.6 kilometers. **How many kilometers does Nia ski in all?**
+   - Steps: Put the morning and the afternoon together: 4.6 + 3.6 = 8.2.
+   - Right: 8.2. Wrong: 1 (“You took away. This one asks you to add.”) 8.1 (“That is not it. Here is how to do it.”) 7.2 (“Remember to carry when a place makes ten or more.”)
+3. Yusuf skis 10.59 kilometers in the morning. In the afternoon, Yusuf skis 4.78 kilometers. **How many kilometers does Yusuf ski in all?**
+   - Steps: Put the morning and the afternoon together: 10.59 + 4.78 = 15.37.
+   - Right: 15.37. Wrong: 15.27 (“That is not it. Here is how to do it.”) 5.81 (“You took away. This one asks you to add.”) 14.27 (“Remember to carry when a place makes ten or more.”)
+4. Hana skis 4.77 kilometers in the morning. In the afternoon, Hana skis 4.58 kilometers. The longest trail in the park is *14* kilometers long. **How many kilometers does Hana ski in all?**
+   - Steps: Put the morning and the afternoon together: 4.77 + 4.58 = 9.35.
+   - Right: 9.35. Wrong: 0.19 (“You took away. This one asks you to add.”) 23.35 (“One number is extra. You do not need it.”) 8.25 (“Remember to carry when a place makes ten or more.”)
 
 ### two-snowfalls
 
 Compare, one step
 
-1. On Monday, 6.3 centimeters of snow fell. On Tuesday, 1.6 centimeters of snow fell. **How many more centimeters of snow fell on Monday than on Tuesday?**
-   - Steps: Find the difference between the two days: 6.3 − 1.6 = 4.7.
-   - Right: 4.7. Wrong: 5.3 (took the smaller digit from the larger in each place instead of trading (regrouping)); 7.9 (added where the problem asks to subtract); 4.6 (a number close by)
-2. On Monday, 14.4 centimeters of snow fell. On Tuesday, 2.9 centimeters of snow fell. **How many more centimeters of snow fell on Monday than on Tuesday?**
-   - Steps: Find the difference between the two days: 14.4 − 2.9 = 11.5.
-   - Right: 11.5. Wrong: 12.5 (took the smaller digit from the larger in each place instead of trading (regrouping)); 11.4 (a number close by); 17.3 (added where the problem asks to subtract)
-3. On Monday, 23.2 centimeters of snow fell. On Tuesday, 9.97 centimeters of snow fell. **How many more centimeters of snow fell on Monday than on Tuesday?**
-   - Steps: Find the difference between the two days: 23.2 − 9.97 = 13.23.
-   - Right: 13.23. Wrong: 13.13 (a number close by); 26.77 (took the smaller digit from the larger in each place instead of trading (regrouping)); 33.17 (added where the problem asks to subtract)
-4. On Monday, 20.39 centimeters of snow fell. On Tuesday, 5.97 centimeters of snow fell. On Friday, *6* centimeters of snow fell. **How many more centimeters of snow fell on Monday than on Tuesday?**
-   - Steps: Find the difference between the two days: 20.39 − 5.97 = 14.42.
-   - Right: 14.42. Wrong: 25.62 (took the smaller digit from the larger in each place instead of trading (regrouping)); 26.36 (added where the problem asks to subtract); 20.42 (used a number from the story that is not needed)
+1. On Monday, 8.1 centimeters of snow fell. On Tuesday, 1.7 centimeters of snow fell. **How many more centimeters of snow fell on Monday than on Tuesday?**
+   - Steps: Find the difference between the two days: 8.1 − 1.7 = 6.4.
+   - Right: 6.4. Wrong: 7.6 (“There is not enough on top in one place. Trade first.”) 6.5 (“That is not it. Here is how to do it.”) 9.8 (“You put them together. This one asks how many more.”)
+2. On Monday, 12 centimeters of snow fell. On Tuesday, 6.6 centimeters of snow fell. **How many more centimeters of snow fell on Monday than on Tuesday?**
+   - Steps: Find the difference between the two days: 12 − 6.6 = 5.4.
+   - Right: 5.4. Wrong: 18.6 (“You put them together. This one asks how many more.”) 14.6 (“There is not enough on top in one place. Trade first.”) 5.5 (“That is not it. Here is how to do it.”)
+3. On Monday, 16.01 centimeters of snow fell. On Tuesday, 9.06 centimeters of snow fell. **How many more centimeters of snow fell on Monday than on Tuesday?**
+   - Steps: Find the difference between the two days: 16.01 − 9.06 = 6.95.
+   - Right: 6.95. Wrong: 6.85 (“That is not it. Here is how to do it.”) 25.07 (“You put them together. This one asks how many more.”) 13.05 (“There is not enough on top in one place. Trade first.”)
+4. On Monday, 19.21 centimeters of snow fell. On Tuesday, 7.81 centimeters of snow fell. On Friday, *6* centimeters of snow fell. **How many more centimeters of snow fell on Monday than on Tuesday?**
+   - Steps: Find the difference between the two days: 19.21 − 7.81 = 11.4.
+   - Right: 11.4. Wrong: 5.4 (“One number is extra. You do not need it.”) 12.6 (“There is not enough on top in one place. Trade first.”) 27.02 (“You put them together. This one asks how many more.”)
 
 ### cups-of-cocoa
 
 Measurement, money and time, one step
 
-1. One cup of cocoa costs $1.75. Cam buys 4 cups for the team. **How much does Cam pay for the cocoa?**
-   - Steps: Each cup costs the same: 4 × $1.75 = $7.
-   - Right: $7. Wrong: $5.25 (multiplied or divided with one group too many or too few); $5.75 (added the two numbers instead of multiplying them); $8.75 (multiplied or divided with one group too many or too few)
-2. One cup of cocoa costs $2.75. Rosa buys 4 cups for the team. **How much does Rosa pay for the cocoa?**
-   - Steps: Each cup costs the same: 4 × $2.75 = $11.
-   - Right: $11. Wrong: $15 (multiplied with one too many or one too few in every group); $13.75 (multiplied or divided with one group too many or too few); $8.25 (multiplied or divided with one group too many or too few)
-3. One cup of cocoa costs $3. Lin buys 8 cups for the team. **How much does Lin pay for the cocoa?**
-   - Steps: Each cup costs the same: 8 × $3 = $24.
-   - Right: $24. Wrong: $11 (added the two numbers instead of multiplying them); $27 (multiplied or divided with one group too many or too few); $16 (multiplied with one too many or one too few in every group)
-4. One cup of cocoa costs $1.85. Isaac buys 6 cups for the team. The team plays for *31* minutes. **How much does Isaac pay for the cocoa?**
-   - Steps: Each cup costs the same: 6 × $1.85 = $11.10.
-   - Right: $11.10. Wrong: $7.85 (added the two numbers instead of multiplying them); $9.25 (multiplied or divided with one group too many or too few); $42.10 (used a number from the story that is not needed)
+1. One cup of cocoa costs $1.50. Finn buys 3 cups for the team. **How much does Finn pay for the cocoa?**
+   - Steps: Each cup costs the same: 3 × $1.50 = $4.50.
+   - Right: $4.50. Wrong: $6 (“That is one cup too many.”) $4.40 (“That is not it. Here is how to do it.”) $7.50 (“That is one dollar too much for each cup.”)
+2. One cup of cocoa costs $2.65. Victor buys 7 cups for the team. **How much does Victor pay for the cocoa?**
+   - Steps: Each cup costs the same: 7 × $2.65 = $18.55.
+   - Right: $18.55. Wrong: $25.55 (“That is one dollar too much for each cup.”) $15.90 (“That is one cup too few.”) $9.65 (“You added. Each cup costs the same, so think of all the cups.”)
+3. One cup of cocoa costs $3.60. Ben buys 7 cups for the team. **How much does Ben pay for the cocoa?**
+   - Steps: Each cup costs the same: 7 × $3.60 = $25.20.
+   - Right: $25.20. Wrong: $21.60 (“That is one cup too few.”) $28.80 (“That is one cup too many.”) $18.20 (“That is one dollar too little for each cup.”)
+4. One cup of cocoa costs $3.70. Eli buys 7 cups for the team. The team plays for *42* minutes. **How much does Eli pay for the cocoa?**
+   - Steps: Each cup costs the same: 7 × $3.70 = $25.90.
+   - Right: $25.90. Wrong: $67.90 (“One number is extra. You do not need it.”) $18.90 (“That is one dollar too little for each cup.”) $10.70 (“You added. Each cup costs the same, so think of all the cups.”)
 
 ### shared-sled
 
 Measurement, money and time, one step
 
-1. A group of 3 friends buys a sled together for $29.25. Each friend pays the same amount. **How much does each friend pay?**
-   - Steps: Share the price equally: $29.25 ÷ 3 = $9.75.
-   - Right: $9.75. Wrong: $9.65 (a number close by); $9.85 (a number close by); $26.25 (subtracted instead of dividing)
-2. A group of 4 friends buys a sled together for $29. Each friend pays the same amount. **How much does each friend pay?**
-   - Steps: Share the price equally: $29 ÷ 4 = $7.25.
-   - Right: $7.25. Wrong: $25 (subtracted instead of dividing); $7.15 (a number close by); $7.35 (a number close by)
-3. A group of 6 friends buys a sled together for $90.30. Each friend pays the same amount. **How much does each friend pay?**
-   - Steps: Share the price equally: $90.30 ÷ 6 = $15.05.
-   - Right: $15.05. Wrong: $84.30 (subtracted instead of dividing); $14.95 (a number close by); $15.15 (a number close by)
-4. A group of 4 friends buys a sled together for $75. A helmet costs *$34*. Each friend pays the same amount. **How much does each friend pay?**
-   - Steps: Share the price equally: $75 ÷ 4 = $18.75.
-   - Right: $18.75. Wrong: $71 (subtracted instead of dividing); $52.75 (used a number from the story that is not needed); $18.85 (a number close by)
+1. A group of 4 friends buys a sled together for $24. Each friend pays the same amount. **How much does each friend pay?**
+   - Steps: Share the price equally: $24 ÷ 4 = $6.
+   - Right: $6. Wrong: $4.80 (“That shares the price with one friend too many.”) $20 (“You took away. Think of equal groups.”) $8 (“That shares the price with one friend too few.”)
+2. A group of 5 friends buys a sled together for $42. Each friend pays the same amount. **How much does each friend pay?**
+   - Steps: Share the price equally: $42 ÷ 5 = $8.40.
+   - Right: $8.40. Wrong: $10.50 (“That shares the price with one friend too few.”) $7 (“That shares the price with one friend too many.”) $37 (“You took away. Think of equal groups.”)
+3. A group of 6 friends buys a sled together for $112.80. Each friend pays the same amount. **How much does each friend pay?**
+   - Steps: Share the price equally: $112.80 ÷ 6 = $18.80.
+   - Right: $18.80. Wrong: $106.80 (“You took away. Think of equal groups.”) $18.70 (“That is not it. Here is how to do it.”) $22.56 (“That shares the price with one friend too few.”)
+4. A group of 5 friends buys a sled together for $62. A helmet costs *$26*. Each friend pays the same amount. **How much does each friend pay?**
+   - Steps: Share the price equally: $62 ÷ 5 = $12.40.
+   - Right: $12.40. Wrong: $57 (“You took away. Think of equal groups.”) $15.50 (“That shares the price with one friend too few.”) $38.40 (“One number is extra. You do not need it.”)
 
 ### boxes-for-all
 
 Equal groups and rows, two steps
 
-1. A shop has 97 packets of cocoa to pack. One box holds 11 packets. **How many boxes does the shop need for all the packets?**
-   - Steps: First, find how many boxes are full, and what is left: 97 ÷ 11 = 8 R9. Then add one more box for the packets left over: 8 + 1 = 9.
-   - Right: 9. Wrong: 8 (dropped the remainder where one more group is needed to hold it); 10 (the answer is one too many or one too few: a counting slip); 86 (subtracted instead of dividing)
-2. A shop has 171 packets of cocoa to pack. One box holds 11 packets. **How many boxes does the shop need for all the packets?**
-   - Steps: First, find how many boxes are full, and what is left: 171 ÷ 11 = 15 R6. Then add one more box for the packets left over: 15 + 1 = 16.
-   - Right: 16. Wrong: 15 (dropped the remainder where one more group is needed to hold it); 6 (gave the remainder instead of the number of groups); 160 (subtracted instead of dividing)
-3. A shop has 286 packets of cocoa to pack. One box holds 28 packets. **How many boxes does the shop need for all the packets?**
-   - Steps: First, find how many boxes are full, and what is left: 286 ÷ 28 = 10 R6. Then add one more box for the packets left over: 10 + 1 = 11.
-   - Right: 11. Wrong: 10 (dropped the remainder where one more group is needed to hold it); 12 (the answer is one too many or one too few: a counting slip); 6 (gave the remainder instead of the number of groups)
-4. A shop has 700 packets of cocoa to pack. One box holds 15 packets. The shop has *9* shelves. **How many boxes does the shop need for all the packets?**
-   - Steps: First, find how many boxes are full, and what is left: 700 ÷ 15 = 46 R10. Then add one more box for the packets left over: 46 + 1 = 47.
-   - Right: 47. Wrong: 48 (the answer is one too many or one too few: a counting slip); 56 (used a number from the story that is not needed); 46 (dropped the remainder where one more group is needed to hold it)
+1. A shop has 53 packets of cocoa to pack. One box holds 12 packets. **How many boxes does the shop need for all the packets?**
+   - Steps: First, find how many boxes are full, and what is left: 53 ÷ 12 = 4 R5. Then add one more box for the packets left over: 4 + 1 = 5.
+   - Right: 5. Wrong: 4 (“Some are left over. They need a place too.”) 41 (“You took away. Think of equal groups.”) 6 (“So close! You are just one off.”)
+2. A shop has 107 packets of cocoa to pack. One box holds 16 packets. **How many boxes does the shop need for all the packets?**
+   - Steps: First, find how many boxes are full, and what is left: 107 ÷ 16 = 6 R11. Then add one more box for the packets left over: 6 + 1 = 7.
+   - Right: 7. Wrong: 8 (“So close! You are just one off.”) 6 (“Some are left over. They need a place too.”) 11 (“That is what is left over. The question asks for something else.”)
+3. A shop has 566 packets of cocoa to pack. One box holds 26 packets. **How many boxes does the shop need for all the packets?**
+   - Steps: First, find how many boxes are full, and what is left: 566 ÷ 26 = 21 R20. Then add one more box for the packets left over: 21 + 1 = 22.
+   - Right: 22. Wrong: 540 (“You took away. Think of equal groups.”) 21 (“Some are left over. They need a place too.”) 20 (“That is what is left over. The question asks for something else.”)
+4. A shop has 260 packets of cocoa to pack. One box holds 32 packets. The shop has *7* shelves. **How many boxes does the shop need for all the packets?**
+   - Steps: First, find how many boxes are full, and what is left: 260 ÷ 32 = 8 R4. Then add one more box for the packets left over: 8 + 1 = 9.
+   - Right: 9. Wrong: 8 (“Some are left over. They need a place too.”) 4 (“That is what is left over. The question asks for something else.”) 2 (“One number is extra. You do not need it.”)
 
 ### buses-to-show
 
 Equal groups and rows, two steps
 
-1. A school takes 84 kids to an ice show. Each bus has seats for 24 kids. **How many buses does the school need?**
-   - Steps: First, find how many buses are full, and who is left: 84 ÷ 24 = 3 R12. Then add one more bus for the kids left over: 3 + 1 = 4.
-   - Right: 4. Wrong: 12 (gave the remainder instead of the number of groups); 60 (subtracted instead of dividing); 3 (dropped the remainder where one more group is needed to hold it)
-2. A school takes 258 kids to an ice show. Each bus has seats for 31 kids. **How many buses does the school need?**
-   - Steps: First, find how many buses are full, and who is left: 258 ÷ 31 = 8 R10. Then add one more bus for the kids left over: 8 + 1 = 9.
-   - Right: 9. Wrong: 10 (the answer is one too many or one too few: a counting slip); 227 (subtracted instead of dividing); 8 (dropped the remainder where one more group is needed to hold it)
-3. A school takes 255 kids to an ice show. Each bus has seats for 33 kids. **How many buses does the school need?**
-   - Steps: First, find how many buses are full, and who is left: 255 ÷ 33 = 7 R24. Then add one more bus for the kids left over: 7 + 1 = 8.
-   - Right: 8. Wrong: 222 (subtracted instead of dividing); 7 (dropped the remainder where one more group is needed to hold it); 9 (the answer is one too many or one too few: a counting slip)
-4. A school takes 322 kids to an ice show. Each bus has seats for 54 kids. The show lasts *77* minutes. **How many buses does the school need?**
-   - Steps: First, find how many buses are full, and who is left: 322 ÷ 54 = 5 R52. Then add one more bus for the kids left over: 5 + 1 = 6.
-   - Right: 6. Wrong: 5 (dropped the remainder where one more group is needed to hold it); 83 (used a number from the story that is not needed); 268 (subtracted instead of dividing)
+1. A school takes 76 kids to an ice show. Each bus has seats for 23 kids. **How many buses does the school need?**
+   - Steps: First, find how many buses are full, and who is left: 76 ÷ 23 = 3 R7. Then add one more bus for the kids left over: 3 + 1 = 4.
+   - Right: 4. Wrong: 3 (“Some are left over. They need a place too.”) 5 (“So close! You are just one off.”) 53 (“You took away. Think of equal groups.”)
+2. A school takes 232 kids to an ice show. Each bus has seats for 34 kids. **How many buses does the school need?**
+   - Steps: First, find how many buses are full, and who is left: 232 ÷ 34 = 6 R28. Then add one more bus for the kids left over: 6 + 1 = 7.
+   - Right: 7. Wrong: 8 (“So close! You are just one off.”) 198 (“You took away. Think of equal groups.”) 6 (“Some are left over. They need a place too.”)
+3. A school takes 356 kids to an ice show. Each bus has seats for 28 kids. **How many buses does the school need?**
+   - Steps: First, find how many buses are full, and who is left: 356 ÷ 28 = 12 R20. Then add one more bus for the kids left over: 12 + 1 = 13.
+   - Right: 13. Wrong: 20 (“That is what is left over. The question asks for something else.”) 12 (“Some are left over. They need a place too.”) 14 (“So close! You are just one off.”)
+4. A school takes 492 kids to an ice show. Each bus has seats for 46 kids. The show lasts *70* minutes. **How many buses does the school need?**
+   - Steps: First, find how many buses are full, and who is left: 492 ÷ 46 = 10 R32. Then add one more bus for the kids left over: 10 + 1 = 11.
+   - Right: 11. Wrong: 10 (“Some are left over. They need a place too.”) 81 (“One number is extra. You do not need it.”) 32 (“That is what is left over. The question asks for something else.”)
 
 ### rolls-left-over
 
 Equal groups and rows, two steps
 
-1. A bakery makes 75 rolls. It fills as many bags of 11 rolls as it can. **How many rolls are left over?**
-   - Steps: First, find how many bags are full, and what is left: 75 ÷ 11 = 6 R9. The rolls that do not fill a bag are left over: 9.
-   - Right: 9. Wrong: 6 (gave the number of groups instead of the remainder); 8 (the answer is one too many or one too few: a counting slip); 10 (the answer is one too many or one too few: a counting slip)
-2. A bakery makes 132 rolls. It fills as many bags of 13 rolls as it can. **How many rolls are left over?**
-   - Steps: First, find how many bags are full, and what is left: 132 ÷ 13 = 10 R2. The rolls that do not fill a bag are left over: 2.
-   - Right: 2. Wrong: 119 (subtracted instead of dividing); 10 (gave the number of groups instead of the remainder); 3 (the answer is one too many or one too few: a counting slip)
-3. A bakery makes 253 rolls. It fills as many bags of 34 rolls as it can. **How many rolls are left over?**
-   - Steps: First, find how many bags are full, and what is left: 253 ÷ 34 = 7 R15. The rolls that do not fill a bag are left over: 15.
-   - Right: 15. Wrong: 16 (the answer is one too many or one too few: a counting slip); 219 (subtracted instead of dividing); 7 (gave the number of groups instead of the remainder)
-4. A bakery makes 692 rolls. The oven is on for *8* hours. It fills as many bags of 34 rolls as it can. **How many rolls are left over?**
-   - Steps: First, find how many bags are full, and what is left: 692 ÷ 34 = 20 R12. The rolls that do not fill a bag are left over: 12.
-   - Right: 12. Wrong: 20 (gave the number of groups instead of the remainder); 11 (the answer is one too many or one too few: a counting slip); 4 (used a number from the story that is not needed)
+1. A bakery makes 50 rolls. The bakery puts 11 rolls in each bag. The bakery fills as many bags as possible. **How many rolls are left over?**
+   - Steps: First, find how many bags are full, and what is left: 50 ÷ 11 = 4 R6. The rolls that do not fill a bag are left over: 6.
+   - Right: 6. Wrong: 4 (“That is how many groups there are. The question asks what is left over.”) 5 (“So close! You are just one off.”) 7 (“So close! You are just one off.”)
+2. A bakery makes 148 rolls. The bakery puts 17 rolls in each bag. The bakery fills as many bags as possible. **How many rolls are left over?**
+   - Steps: First, find how many bags are full, and what is left: 148 ÷ 17 = 8 R12. The rolls that do not fill a bag are left over: 12.
+   - Right: 12. Wrong: 8 (“That is how many groups there are. The question asks what is left over.”) 13 (“So close! You are just one off.”) 11 (“So close! You are just one off.”)
+3. A bakery makes 824 rolls. The bakery puts 26 rolls in each bag. The bakery fills as many bags as possible. **How many rolls are left over?**
+   - Steps: First, find how many bags are full, and what is left: 824 ÷ 26 = 31 R18. The rolls that do not fill a bag are left over: 18.
+   - Right: 18. Wrong: 31 (“That is how many groups there are. The question asks what is left over.”) 19 (“So close! You are just one off.”) 17 (“So close! You are just one off.”)
+4. A bakery makes 382 rolls. The oven is on for *5* hours. The bakery puts 34 rolls in each bag. The bakery fills as many bags as possible. **How many rolls are left over?**
+   - Steps: First, find how many bags are full, and what is left: 382 ÷ 34 = 11 R8. The rolls that do not fill a bag are left over: 8.
+   - Right: 8. Wrong: 13 (“One number is extra. You do not need it.”) 348 (“You took away. Think of equal groups.”) 11 (“That is how many groups there are. The question asks what is left over.”)
 
-### bead-bracelets
+### strings-of-beads
 
 Measurement, money and time, two steps
 
-1. Wren has 76 beads. Each bracelet takes 12 beads. **How many whole bracelets can Wren make?**
-   - Steps: First, find how many times 12 fits, and what is left: 76 ÷ 12 = 6 R4. Only whole bracelets count: 6.
-   - Right: 6. Wrong: 7 (rounded up where only full groups count); 4 (gave the remainder instead of the number of groups); 64 (subtracted instead of dividing)
-2. Ben has 136 beads. Each bracelet takes 11 beads. **How many whole bracelets can Ben make?**
-   - Steps: First, find how many times 11 fits, and what is left: 136 ÷ 11 = 12 R4. Only whole bracelets count: 12.
-   - Right: 12. Wrong: 125 (subtracted instead of dividing); 4 (gave the remainder instead of the number of groups); 13 (rounded up where only full groups count)
-3. Priya has 825 beads. Each bracelet takes 28 beads. **How many whole bracelets can Priya make?**
-   - Steps: First, find how many times 28 fits, and what is left: 825 ÷ 28 = 29 R13. Only whole bracelets count: 29.
-   - Right: 29. Wrong: 797 (subtracted instead of dividing); 30 (rounded up where only full groups count); 13 (gave the remainder instead of the number of groups)
-4. Quinn has 363 beads. Each bracelet takes 35 beads. The beads come in *8* colors. **How many whole bracelets can Quinn make?**
-   - Steps: First, find how many times 35 fits, and what is left: 363 ÷ 35 = 10 R13. Only whole bracelets count: 10.
-   - Right: 10. Wrong: 18 (used a number from the story that is not needed); 11 (rounded up where only full groups count); 9 (the answer is one too many or one too few: a counting slip)
+1. Mateo has 93 beads. Each string needs 12 beads. **How many whole strings of beads can Mateo make?**
+   - Steps: First, find how many times 12 fits, and what is left: 93 ÷ 12 = 7 R9. Only whole strings count: 7.
+   - Right: 7. Wrong: 9 (“That is what is left over. The question asks for something else.”) 6 (“So close! You are just one off.”) 8 (“The last one is not full, so it does not count.”)
+2. Kim has 161 beads. Each string needs 17 beads. **How many whole strings of beads can Kim make?**
+   - Steps: First, find how many times 17 fits, and what is left: 161 ÷ 17 = 9 R8. Only whole strings count: 9.
+   - Right: 9. Wrong: 8 (“That is what is left over. The question asks for something else.”) 144 (“You took away. Think of equal groups.”) 10 (“The last one is not full, so it does not count.”)
+3. Ana has 595 beads. Each string needs 30 beads. **How many whole strings of beads can Ana make?**
+   - Steps: First, find how many times 30 fits, and what is left: 595 ÷ 30 = 19 R25. Only whole strings count: 19.
+   - Right: 19. Wrong: 20 (“The last one is not full, so it does not count.”) 565 (“You took away. Think of equal groups.”) 18 (“So close! You are just one off.”)
+4. Amara has 317 beads. Each string needs 28 beads. The beads come in *8* colors. **How many whole strings of beads can Amara make?**
+   - Steps: First, find how many times 28 fits, and what is left: 317 ÷ 28 = 11 R9. Only whole strings count: 11.
+   - Right: 11. Wrong: 3 (“One number is extra. You do not need it.”) 12 (“The last one is not full, so it does not count.”) 10 (“So close! You are just one off.”)
 
 ### tickets-and-map
 
 Measurement, money and time, two steps
 
-1. Diego buys 2 ski tickets for $2.75 each and one trail map for $1.75. **How much does Diego pay in all?**
-   - Steps: First, find what all the tickets cost: 2 × $2.75 = $5.50. Then add the price of the map: $5.50 + $1.75 = $7.25.
-   - Right: $7.25. Wrong: $4.50 (left out the first step of a two-step problem and did only the last one); $5.50 (did the first step only); $3.75 (did the first step right, then subtracted where the last step adds)
-2. Hana buys 3 ski tickets for $7.90 each and one trail map for $3.95. **How much does Hana pay in all?**
-   - Steps: First, find what all the tickets cost: 3 × $7.90 = $23.70. Then add the price of the map: $23.70 + $3.95 = $27.65.
-   - Right: $27.65. Wrong: $19.75 (did the first step right, then subtracted where the last step adds); $23.70 (did the first step only); $14.85 (added the two numbers instead of multiplying them)
-3. Priya buys 8 ski tickets for $8.25 each and one trail map for $4.40. **How much does Priya pay in all?**
-   - Steps: First, find what all the tickets cost: 8 × $8.25 = $66. Then add the price of the map: $66 + $4.40 = $70.40.
-   - Right: $70.40. Wrong: $66 (did the first step only); $101.20 (did the two steps of the problem in the wrong order); $20.65 (added every number in the story without looking at what happens in it)
-4. Uma buys 5 ski tickets for $12 each and one trail map for $4.05. A hat costs *$14*. **How much does Uma pay in all?**
-   - Steps: First, find what all the tickets cost: 5 × $12 = $60. Then add the price of the map: $60 + $4.05 = $64.05.
-   - Right: $64.05. Wrong: $55.95 (did the first step right, then subtracted where the last step adds); $60 (did the first step only); $78.05 (used a number from the story that is not needed)
+1. Omar buys 3 ski tickets for $4 each and one trail map for $2.25. **How much does Omar pay in all?**
+   - Steps: First, find what all the tickets cost: 3 × $4 = $12. Then add the price of the map: $12 + $2.25 = $14.25.
+   - Right: $14.25. Wrong: $12 (“That is only the first step. There is one more.”) $6.25 (“You left out a step. Something else has to be found first.”) $9.25 (“You added the two numbers. Think of equal groups.”)
+2. Hana buys 5 ski tickets for $4.70 each and one trail map for $2.20. **How much does Hana pay in all?**
+   - Steps: First, find what all the tickets cost: 5 × $4.70 = $23.50. Then add the price of the map: $23.50 + $2.20 = $25.70.
+   - Right: $25.70. Wrong: $11.90 (“You added the two numbers. Think of equal groups.”) $7.20 (“You left out a step. Something else has to be found first.”) $23.50 (“That is only the first step. There is one more.”)
+3. Kofi buys 6 ski tickets for $9.10 each and one trail map for $5.55. **How much does Kofi pay in all?**
+   - Steps: First, find what all the tickets cost: 6 × $9.10 = $54.60. Then add the price of the map: $54.60 + $5.55 = $60.15.
+   - Right: $60.15. Wrong: $20.65 (“You added the two numbers. Think of equal groups.”) $49.05 (“Good start! The last step adds, but you took away.”) $54.60 (“That is only the first step. There is one more.”)
+4. Elena buys 5 ski tickets for $11.55 each and one trail map for $2.45. A hat costs *$13*. **How much does Elena pay in all?**
+   - Steps: First, find what all the tickets cost: 5 × $11.55 = $57.75. Then add the price of the map: $57.75 + $2.45 = $60.20.
+   - Right: $60.20. Wrong: $7.45 (“You left out a step. Something else has to be found first.”) $47.20 (“One number is extra. You do not need it.”) $57.75 (“That is only the first step. There is one more.”)
 
 ### socks-change
 
 Measurement, money and time, two steps
 
-1. Sam buys 2 pairs of warm socks for $5.25 a pair. Sam pays with $20. **How much change does Sam get back?**
-   - Steps: First, find what all the socks cost: 2 × $5.25 = $10.50. Then take that away from what Sam pays with: $20 − $10.50 = $9.50.
-   - Right: $9.50. Wrong: $10.50 (did the first step only); $18 (left out the first step of a two-step problem and did only the last one); $14.75 (left out the first step of a two-step problem and did only the last one)
-2. Diego buys 4 pairs of warm socks for $7.60 a pair. Diego pays with $40. **How much change does Diego get back?**
-   - Steps: First, find what all the socks cost: 4 × $7.60 = $30.40. Then take that away from what Diego pays with: $40 − $30.40 = $9.60.
-   - Right: $9.60. Wrong: $28.40 (added the two numbers instead of multiplying them); $36 (left out the first step of a two-step problem and did only the last one); $30.40 (did the first step only)
-3. Uma buys 5 pairs of warm socks for $12.55 a pair. Uma pays with $80. **How much change does Uma get back?**
-   - Steps: First, find what all the socks cost: 5 × $12.55 = $62.75. Then take that away from what Uma pays with: $80 − $62.75 = $17.25.
-   - Right: $17.25. Wrong: $67.45 (left out the first step of a two-step problem and did only the last one); $62.75 (did the first step only); $75 (left out the first step of a two-step problem and did only the last one)
-4. Lin buys 7 pairs of warm socks for $12.05 a pair. Gloves cost *$11* a pair. Lin pays with $100. **How much change does Lin get back?**
-   - Steps: First, find what all the socks cost: 7 × $12.05 = $84.35. Then take that away from what Lin pays with: $100 − $84.35 = $15.65.
-   - Right: $15.65. Wrong: $80.95 (added the two numbers instead of multiplying them); $26.65 (used a number from the story that is not needed); $84.35 (did the first step only)
+1. Priya buys 3 pairs of warm socks for $4.50 a pair. Priya pays with $20. **How much change does Priya get back?**
+   - Steps: First, find what all the socks cost: 3 × $4.50 = $13.50. Then take that away from what Priya pays with: $20 − $13.50 = $6.50.
+   - Right: $6.50. Wrong: $13.50 (“That is only the first step. There is one more.”) $17 (“You left out a step. Something else has to be found first.”) $12.50 (“You added the two numbers. Think of equal groups.”)
+2. Rosa buys 3 pairs of warm socks for $8.90 a pair. Rosa pays with $30. **How much change does Rosa get back?**
+   - Steps: First, find what all the socks cost: 3 × $8.90 = $26.70. Then take that away from what Rosa pays with: $30 − $26.70 = $3.30.
+   - Right: $3.30. Wrong: $27 (“You left out a step. Something else has to be found first.”) $21.10 (“You left out a step. Something else has to be found first.”) $26.70 (“That is only the first step. There is one more.”)
+3. Farid buys 4 pairs of warm socks for $12 a pair. Farid pays with $50. **How much change does Farid get back?**
+   - Steps: First, find what all the socks cost: 4 × $12 = $48. Then take that away from what Farid pays with: $50 − $48 = $2.
+   - Right: $2. Wrong: $46 (“You left out a step. Something else has to be found first.”) $34 (“You added the two numbers. Think of equal groups.”) $48 (“That is only the first step. There is one more.”)
+4. Nadia buys 5 pairs of warm socks for $12.35 a pair. Gloves cost *$11* a pair. Nadia pays with $80. **How much change does Nadia get back?**
+   - Steps: First, find what all the socks cost: 5 × $12.35 = $61.75. Then take that away from what Nadia pays with: $80 − $61.75 = $18.25.
+   - Right: $18.25. Wrong: $29.25 (“One number is extra. You do not need it.”) $61.75 (“That is only the first step. There is one more.”) $75 (“You left out a step. Something else has to be found first.”)
 
 ### cocoa-stand
 
 Join and separate, two steps
 
-1. A class sells 30 cups of cocoa for $1.50 each. The class spends $14 of that money on supplies. **How much of the money does the class have left?**
-   - Steps: First, find how much money the class takes in: 30 × $1.50 = $45. Then take away the cost of the supplies: $45 − $14 = $31.
-   - Right: $31. Wrong: $17.50 (added the two numbers instead of multiplying them); $16 (left out the first step of a two-step problem and did only the last one); $45 (did the first step only)
-2. A class sells 36 cups of cocoa for $2.20 each. The class spends $19.10 of that money on supplies. **How much of the money does the class have left?**
-   - Steps: First, find how much money the class takes in: 36 × $2.20 = $79.20. Then take away the cost of the supplies: $79.20 − $19.10 = $60.10.
-   - Right: $60.10. Wrong: $57.30 (added every number in the story without looking at what happens in it); $16.90 (left out the first step of a two-step problem and did only the last one); $79.20 (did the first step only)
-3. A class sells 60 cups of cocoa for $2.70 each. The class spends $29.50 of that money on supplies. **How much of the money does the class have left?**
-   - Steps: First, find how much money the class takes in: 60 × $2.70 = $162. Then take away the cost of the supplies: $162 − $29.50 = $132.50.
-   - Right: $132.50. Wrong: $162 (did the first step only); $92.20 (added every number in the story without looking at what happens in it); $30.50 (left out the first step of a two-step problem and did only the last one)
-4. A class sells 47 cups of cocoa for $2 each. The stand is open for *4* hours. The class spends $34.70 of that money on supplies. **How much of the money does the class have left?**
-   - Steps: First, find how much money the class takes in: 47 × $2 = $94. Then take away the cost of the supplies: $94 − $34.70 = $59.30.
-   - Right: $59.30. Wrong: $87.70 (added every number in the story without looking at what happens in it); $63.30 (used a number from the story that is not needed); $94 (did the first step only)
+1. A class sells 29 cups of cocoa for $1.25 each. The class spends $12.75 of that money on cups and milk. **How much of the money does the class have left?**
+   - Steps: First, find how much money the class takes in: 29 × $1.25 = $36.25. Then take away the cost of the cups and milk: $36.25 − $12.75 = $23.50.
+   - Right: $23.50. Wrong: $36.25 (“That is only the first step. There is one more.”) $17.50 (“You added the two numbers. Think of equal groups.”) $16.25 (“You left out a step. Something else has to be found first.”)
+2. A class sells 32 cups of cocoa for $1.85 each. The class spends $12.85 of that money on cups and milk. **How much of the money does the class have left?**
+   - Steps: First, find how much money the class takes in: 32 × $1.85 = $59.20. Then take away the cost of the cups and milk: $59.20 − $12.85 = $46.35.
+   - Right: $46.35. Wrong: $19.15 (“You left out a step. Something else has to be found first.”) $59.20 (“That is only the first step. There is one more.”) $46.70 (“You added all the numbers. Think about what happens in the story.”)
+3. A class sells 51 cups of cocoa for $2.45 each. The class spends $23.20 of that money on cups and milk. **How much of the money does the class have left?**
+   - Steps: First, find how much money the class takes in: 51 × $2.45 = $124.95. Then take away the cost of the cups and milk: $124.95 − $23.20 = $101.75.
+   - Right: $101.75. Wrong: $124.95 (“That is only the first step. There is one more.”) $76.65 (“You added all the numbers. Think about what happens in the story.”) $30.25 (“You added the two numbers. Think of equal groups.”)
+4. A class sells 59 cups of cocoa for $2.15 each. The class spends $22.25 of that money on cups and milk. The stand is open for *5* hours. **How much of the money does the class have left?**
+   - Steps: First, find how much money the class takes in: 59 × $2.15 = $126.85. Then take away the cost of the cups and milk: $126.85 − $22.25 = $104.60.
+   - Right: $104.60. Wrong: $88.40 (“You added all the numbers. Think about what happens in the story.”) $99.60 (“One number is extra. You do not need it.”) $126.85 (“That is only the first step. There is one more.”)
 
 ### rolls-and-buns
 
 Part, part, whole, two steps
 
-1. A bakery makes 54 rolls and 102 buns. It packs all of them into bags of 12, and every bag is full. **How many bags does the bakery fill?**
-   - Steps: First, find how many rolls and buns there are: 54 + 102 = 156. Then make equal groups, one for each bag: 156 ÷ 12 = 13.
-   - Right: 13. Wrong: 4 (mixed up adding and subtracting in the first of two steps); 156 (did the first step only); 144 (subtracted instead of dividing)
-2. A bakery makes 182 rolls and 169 buns. It packs all of them into bags of 13, and every bag is full. **How many bags does the bakery fill?**
-   - Steps: First, find how many rolls and buns there are: 182 + 169 = 351. Then make equal groups, one for each bag: 351 ÷ 13 = 27.
-   - Right: 27. Wrong: 351 (did the first step only); 338 (subtracted instead of dividing); 195 (did the two steps of the problem in the wrong order)
-3. A bakery makes 480 rolls and 416 buns. It packs all of them into bags of 16, and every bag is full. **How many bags does the bakery fill?**
-   - Steps: First, find how many rolls and buns there are: 480 + 416 = 896. Then make equal groups, one for each bag: 896 ÷ 16 = 56.
-   - Right: 56. Wrong: 506 (did the two steps of the problem in the wrong order); 26 (left out the first step of a two-step problem and did only the last one); 896 (did the first step only)
-4. A bakery makes 654 rolls and 459 buns. It packs all of them into bags of 21, and every bag is full. The oven is on for *4* hours. **How many bags does the bakery fill?**
-   - Steps: First, find how many rolls and buns there are: 654 + 459 = 1,113. Then make equal groups, one for each bag: 1,113 ÷ 21 = 53.
-   - Right: 53. Wrong: 1,113 (did the first step only); 49 (used a number from the story that is not needed); 1,092 (subtracted instead of dividing)
+1. A bakery makes 84 rolls and 156 buns. The bakery packs all the rolls and buns into bags of 12. Every bag is full. **How many bags does the bakery fill?**
+   - Steps: First, find how many rolls and buns there are: 84 + 156 = 240. Then make equal groups, one for each bag: 240 ÷ 12 = 20.
+   - Right: 20. Wrong: 6 (“The first step went the wrong way. Check if it adds or takes away.”) 7 (“You left out a step. Something else has to be found first.”) 240 (“That is only the first step. There is one more.”)
+2. A bakery makes 170 rolls and 136 buns. The bakery packs all the rolls and buns into bags of 17. Every bag is full. **How many bags does the bakery fill?**
+   - Steps: First, find how many rolls and buns there are: 170 + 136 = 306. Then make equal groups, one for each bag: 306 ÷ 17 = 18.
+   - Right: 18. Wrong: 289 (“You took away. Think of equal groups.”) 178 (“Those are the right steps, but in the wrong order.”) 306 (“That is only the first step. There is one more.”)
+3. A bakery makes 340 rolls and 425 buns. The bakery packs all the rolls and buns into bags of 17. Every bag is full. **How many bags does the bakery fill?**
+   - Steps: First, find how many rolls and buns there are: 340 + 425 = 765. Then make equal groups, one for each bag: 765 ÷ 17 = 45.
+   - Right: 45. Wrong: 765 (“That is only the first step. There is one more.”) 25 (“You left out a step. Something else has to be found first.”) 20 (“You left out a step. Something else has to be found first.”)
+4. A bakery makes 568 rolls and 392 buns. The bakery packs all the rolls and buns into bags of 20. Every bag is full. The oven is on for *8* hours. **How many bags does the bakery fill?**
+   - Steps: First, find how many rolls and buns there are: 568 + 392 = 960. Then make equal groups, one for each bag: 960 ÷ 20 = 48.
+   - Right: 48. Wrong: 940 (“You took away. Think of equal groups.”) 56 (“One number is extra. You do not need it.”) 960 (“That is only the first step. There is one more.”)
 
 ### moving-books
 
 Part, part, whole, two steps
 
-1. A library has 174 books to move. Helpers carry 42 books and pack the rest into boxes of 12. **How many boxes do the helpers fill?**
-   - Steps: First, take away the books they carry: 174 − 42 = 132. Then make equal groups, one for each box: 132 ÷ 12 = 11.
-   - Right: 11. Wrong: 120 (subtracted instead of dividing); 132 (did the first step only); 18 (mixed up adding and subtracting in the first of two steps)
-2. A library has 660 books to move. Helpers carry 140 books and pack the rest into boxes of 20. **How many boxes do the helpers fill?**
-   - Steps: First, take away the books they carry: 660 − 140 = 520. Then make equal groups, one for each box: 520 ÷ 20 = 26.
-   - Right: 26. Wrong: 520 (did the first step only); 500 (subtracted instead of dividing); 40 (mixed up adding and subtracting in the first of two steps)
-3. A library has 760 books to move. Helpers carry 171 books and pack the rest into boxes of 19. **How many boxes do the helpers fill?**
-   - Steps: First, take away the books they carry: 760 − 171 = 589. Then make equal groups, one for each box: 589 ÷ 19 = 31.
-   - Right: 31. Wrong: 9 (left out the first step of a two-step problem and did only the last one); 751 (did the two steps of the problem in the wrong order); 589 (did the first step only)
-4. A library has 898 books to move. The new library has *9* rooms. Helpers carry 185 books and pack the rest into boxes of 23. **How many boxes do the helpers fill?**
-   - Steps: First, take away the books they carry: 898 − 185 = 713. Then make equal groups, one for each box: 713 ÷ 23 = 31.
-   - Right: 31. Wrong: 22 (used a number from the story that is not needed); 690 (subtracted instead of dividing); 713 (did the first step only)
+1. A library has 260 books to move. Helpers carry 26 books by hand. They pack the other books into boxes of 13. **How many boxes do the helpers fill?**
+   - Steps: First, take away the books they carry: 260 − 26 = 234. Then make equal groups, one for each box: 234 ÷ 13 = 18.
+   - Right: 18. Wrong: 20 (“You left out a step. Something else has to be found first.”) 234 (“That is only the first step. There is one more.”) 22 (“The first step went the wrong way. Check if it adds or takes away.”)
+2. A library has 600 books to move. Helpers carry 60 books by hand. They pack the other books into boxes of 20. **How many boxes do the helpers fill?**
+   - Steps: First, take away the books they carry: 600 − 60 = 540. Then make equal groups, one for each box: 540 ÷ 20 = 27.
+   - Right: 27. Wrong: 520 (“You took away. Think of equal groups.”) 540 (“That is only the first step. There is one more.”) 597 (“Those are the right steps, but in the wrong order.”)
+3. A library has 657 books to move. Helpers carry 153 books by hand. They pack the other books into boxes of 18. **How many boxes do the helpers fill?**
+   - Steps: First, take away the books they carry: 657 − 153 = 504. Then make equal groups, one for each box: 504 ÷ 18 = 28.
+   - Right: 28. Wrong: 504 (“That is only the first step. There is one more.”) 45 (“The first step went the wrong way. Check if it adds or takes away.”) 486 (“You took away. Think of equal groups.”)
+4. A library has 692 books to move. The new library has *4* rooms. Helpers carry 140 books by hand. They pack the other books into boxes of 23. **How many boxes do the helpers fill?**
+   - Steps: First, take away the books they carry: 692 − 140 = 552. Then make equal groups, one for each box: 552 ÷ 23 = 24.
+   - Right: 24. Wrong: 529 (“You took away. Think of equal groups.”) 552 (“That is only the first step. There is one more.”) 28 (“One number is extra. You do not need it.”)
 
 ### snow-trucks
 
 Equal groups and rows, two steps
 
-1. A truck takes away 11 tons of snow on each trip. It makes 4 trips a day for 3 days. **How many tons of snow does the truck take away in all?**
-   - Steps: First, find how much it takes away in one day: 4 × 11 = 44. Then find how much that is for all the days: 44 × 3 = 132.
-   - Right: 132. Wrong: 12 (left out the first step of a two-step problem and did only the last one); 18 (added every number in the story without looking at what happens in it); 44 (did the first step only)
-2. A truck takes away 11 tons of snow on each trip. It makes 4 trips a day for 7 days. **How many tons of snow does the truck take away in all?**
-   - Steps: First, find how much it takes away in one day: 4 × 11 = 44. Then find how much that is for all the days: 44 × 7 = 308.
-   - Right: 308. Wrong: 28 (left out the first step of a two-step problem and did only the last one); 105 (added the two numbers instead of multiplying them); 44 (did the first step only)
-3. A truck takes away 23 tons of snow on each trip. It makes 9 trips a day for 8 days. **How many tons of snow does the truck take away in all?**
-   - Steps: First, find how much it takes away in one day: 9 × 23 = 207. Then find how much that is for all the days: 207 × 8 = 1,656.
-   - Right: 1,656. Wrong: 184 (left out the first step of a two-step problem and did only the last one); 207 (did the first step only); 215 (added the two numbers instead of multiplying them)
-4. A truck takes away 21 tons of snow on each trip. It makes 6 trips a day for 7 days. The truck is *24* feet long. **How many tons of snow does the truck take away in all?**
-   - Steps: First, find how much it takes away in one day: 6 × 21 = 126. Then find how much that is for all the days: 126 × 7 = 882.
-   - Right: 882. Wrong: 906 (used a number from the story that is not needed); 58 (added every number in the story without looking at what happens in it); 126 (did the first step only)
+1. A truck moves 11 tons of snow on each trip. It makes 5 trips a day for 4 days. **How many tons of snow does the truck move in all?**
+   - Steps: First, find how much it moves in one day: 5 × 11 = 55. Then find how much that is for all the days: 55 × 4 = 220.
+   - Right: 220. Wrong: 55 (“That is only the first step. There is one more.”) 64 (“You added the two numbers. Think of equal groups.”) 20 (“You left out a step. Something else has to be found first.”)
+2. A truck moves 11 tons of snow on each trip. It makes 7 trips a day for 5 days. **How many tons of snow does the truck move in all?**
+   - Steps: First, find how much it moves in one day: 7 × 11 = 77. Then find how much that is for all the days: 77 × 5 = 385.
+   - Right: 385. Wrong: 77 (“That is only the first step. There is one more.”) 35 (“You left out a step. Something else has to be found first.”) 23 (“You added all the numbers. Think about what happens in the story.”)
+3. A truck moves 25 tons of snow on each trip. It makes 6 trips a day for 8 days. **How many tons of snow does the truck move in all?**
+   - Steps: First, find how much it moves in one day: 6 × 25 = 150. Then find how much that is for all the days: 150 × 8 = 1,200.
+   - Right: 1,200. Wrong: 48 (“You left out a step. Something else has to be found first.”) 150 (“That is only the first step. There is one more.”) 39 (“You added all the numbers. Think about what happens in the story.”)
+4. A truck moves 19 tons of snow on each trip. It makes 6 trips a day for 8 days. The truck is *27* feet long. **How many tons of snow does the truck move in all?**
+   - Steps: First, find how much it moves in one day: 6 × 19 = 114. Then find how much that is for all the days: 114 × 8 = 912.
+   - Right: 912. Wrong: 114 (“That is only the first step. There is one more.”) 152 (“You left out a step. Something else has to be found first.”) 939 (“One number is extra. You do not need it.”)
 
 ### wrapping-machine
 
 Equal groups and rows, two steps
 
-1. A machine wraps 90 candy bars in 5 minutes. It always works at the same speed. Today it runs for 12 minutes. **How many candy bars does the machine wrap today?**
-   - Steps: First, find how many it wraps in one minute: 90 ÷ 5 = 18. Then find how many it wraps today: 18 × 12 = 216.
-   - Right: 216. Wrong: 1,080 (left out the first step of a two-step problem and did only the last one); 30 (added the two numbers instead of multiplying them); 18 (did the first step only)
-2. A machine wraps 203 candy bars in 7 minutes. It always works at the same speed. Today it runs for 21 minutes. **How many candy bars does the machine wrap today?**
-   - Steps: First, find how many it wraps in one minute: 203 ÷ 7 = 29. Then find how many it wraps today: 29 × 21 = 609.
-   - Right: 609. Wrong: 50 (added the two numbers instead of multiplying them); 29 (did the first step only); 147 (left out the first step of a two-step problem and did only the last one)
-3. A machine wraps 620 candy bars in 10 minutes. It always works at the same speed. Today it runs for 42 minutes. **How many candy bars does the machine wrap today?**
-   - Steps: First, find how many it wraps in one minute: 620 ÷ 10 = 62. Then find how many it wraps today: 62 × 42 = 2,604.
-   - Right: 2,604. Wrong: 62 (did the first step only); 420 (left out the first step of a two-step problem and did only the last one); 104 (added the two numbers instead of multiplying them)
-4. A machine wraps 555 candy bars in 15 minutes. It always works at the same speed. Today it runs for 36 minutes. The machine weighs *238* pounds. **How many candy bars does the machine wrap today?**
-   - Steps: First, find how many it wraps in one minute: 555 ÷ 15 = 37. Then find how many it wraps today: 37 × 36 = 1,332.
-   - Right: 1,332. Wrong: 1,570 (used a number from the story that is not needed); 37 (did the first step only); 73 (added the two numbers instead of multiplying them)
+1. A machine wraps 48 candy bars in 4 minutes. It always works at the same speed. Today it runs for 13 minutes. **How many candy bars does the machine wrap today?**
+   - Steps: First, find how many it wraps in one minute: 48 ÷ 4 = 12. Then find how many it wraps today: 12 × 13 = 156.
+   - Right: 156. Wrong: 12 (“That is only the first step. There is one more.”) 624 (“You left out a step. Something else has to be found first.”) 65 (“You added all the numbers. Think about what happens in the story.”)
+2. A machine wraps 160 candy bars in 5 minutes. It always works at the same speed. Today it runs for 20 minutes. **How many candy bars does the machine wrap today?**
+   - Steps: First, find how many it wraps in one minute: 160 ÷ 5 = 32. Then find how many it wraps today: 32 × 20 = 640.
+   - Right: 640. Wrong: 32 (“That is only the first step. There is one more.”) 52 (“You added the two numbers. Think of equal groups.”) 185 (“You added all the numbers. Think about what happens in the story.”)
+3. A machine wraps 598 candy bars in 13 minutes. It always works at the same speed. Today it runs for 24 minutes. **How many candy bars does the machine wrap today?**
+   - Steps: First, find how many it wraps in one minute: 598 ÷ 13 = 46. Then find how many it wraps today: 46 × 24 = 1,104.
+   - Right: 1,104. Wrong: 14,352 (“You left out a step. Something else has to be found first.”) 70 (“You added the two numbers. Think of equal groups.”) 46 (“That is only the first step. There is one more.”)
+4. A machine wraps 615 candy bars in 15 minutes. It always works at the same speed. Today it runs for 29 minutes. The machine weighs *177* pounds. **How many candy bars does the machine wrap today?**
+   - Steps: First, find how many it wraps in one minute: 615 ÷ 15 = 41. Then find how many it wraps today: 41 × 29 = 1,189.
+   - Right: 1,189. Wrong: 17,835 (“You left out a step. Something else has to be found first.”) 41 (“That is only the first step. There is one more.”) 1,366 (“One number is extra. You do not need it.”)
 
 ### rope-in-centimeters
 
 Measurement, money and time, two steps
 
-1. A rope is 5 meters long. Ida cuts it into pieces that are each 20 centimeters long. **How many pieces does Ida make?**
-   - Steps: First, change the meters to centimeters, 100 for each: 5 × 100 = 500. Then find how many pieces fit: 500 ÷ 20 = 25.
-   - Right: 25. Wrong: 250 (used a wrong number of small units for one big unit); 24 (multiplied or divided with one group too many or too few); 500 (did the first step only)
-2. A rope is 9 meters long. Rosa cuts it into pieces that are each 50 centimeters long. **How many pieces does Rosa make?**
-   - Steps: First, change the meters to centimeters, 100 for each: 9 × 100 = 900. Then find how many pieces fit: 900 ÷ 50 = 18.
-   - Right: 18. Wrong: 17 (multiplied or divided with one group too many or too few); 900 (did the first step only); 180 (used a wrong number of small units for one big unit)
-3. A rope is 18 meters long. Dev cuts it into pieces that are each 75 centimeters long. **How many pieces does Dev make?**
-   - Steps: First, change the meters to centimeters, 100 for each: 18 × 100 = 1,800. Then find how many pieces fit: 1,800 ÷ 75 = 24.
-   - Right: 24. Wrong: 240 (used a wrong number of small units for one big unit); 1,800 (did the first step only); 25 (multiplied or divided with one group too many or too few)
-4. A rope is 10 meters long. The rope cost *$12*. Jada cuts it into pieces that are each 50 centimeters long. **How many pieces does Jada make?**
+1. A rope is 6 meters long. Hana cuts the rope into pieces. Each piece is 20 centimeters long. **How many pieces does Hana make?**
+   - Steps: First, change the meters to centimeters, 100 for each: 6 × 100 = 600. Then find how many pieces fit: 600 ÷ 20 = 30.
+   - Right: 30. Wrong: 600 (“That is only the first step. There is one more.”) 300 (“Check how many small units make one big one.”) 26 (“You added all the numbers. Think about what happens in the story.”)
+2. A rope is 9 meters long. Leo cuts the rope into pieces. Each piece is 20 centimeters long. **How many pieces does Leo make?**
+   - Steps: First, change the meters to centimeters, 100 for each: 9 × 100 = 900. Then find how many pieces fit: 900 ÷ 20 = 45.
+   - Right: 45. Wrong: 46 (“That is one piece too many.”) 880 (“You took away. Think of equal groups.”) 900 (“That is only the first step. There is one more.”)
+3. A rope is 10 meters long. Amara cuts the rope into pieces. Each piece is 50 centimeters long. **How many pieces does Amara make?**
    - Steps: First, change the meters to centimeters, 100 for each: 10 × 100 = 1,000. Then find how many pieces fit: 1,000 ÷ 50 = 20.
-   - Right: 20. Wrong: 8 (used a number from the story that is not needed); 950 (subtracted instead of dividing); 1,000 (did the first step only)
+   - Right: 20. Wrong: 1,000 (“That is only the first step. There is one more.”) 2 (“Check how many small units make one big one.”) 19 (“That is one piece too few.”)
+4. A rope is 6 meters long. The rope cost *$14*. Hana cuts the rope into pieces. Each piece is 20 centimeters long. **How many pieces does Hana make?**
+   - Steps: First, change the meters to centimeters, 100 for each: 6 × 100 = 600. Then find how many pieces fit: 600 ÷ 20 = 30.
+   - Right: 30. Wrong: 600 (“That is only the first step. There is one more.”) 44 (“One number is extra. You do not need it.”) 40 (“You added all the numbers. Think about what happens in the story.”)
 
 ### trail-left
 
 Compare, two steps
 
-1. A ski trail is 11 kilometers long. Lucia skis 2.6 kilometers, stops for lunch, and then skis 1.8 kilometers more. **How many kilometers of the trail are left?**
-   - Steps: First, find how far Lucia has skied: 2.6 + 1.8 = 4.4. Then take that away from the whole trail: 11 − 4.4 = 6.6.
-   - Right: 6.6. Wrong: 8.4 (left out the first step of a two-step problem and did only the last one); 4.4 (did the first step only); 9.2 (left out the first step of a two-step problem and did only the last one)
-2. A ski trail is 12.5 kilometers long. Sofia skis 3 kilometers, stops for lunch, and then skis 2.8 kilometers more. **How many kilometers of the trail are left?**
-   - Steps: First, find how far Sofia has skied: 3 + 2.8 = 5.8. Then take that away from the whole trail: 12.5 − 5.8 = 6.7.
-   - Right: 6.7. Wrong: 9.7 (left out the first step of a two-step problem and did only the last one); 9.5 (left out the first step of a two-step problem and did only the last one); 5.8 (did the first step only)
-3. A ski trail is 23.16 kilometers long. Leo skis 6.41 kilometers, stops for lunch, and then skis 6.84 kilometers more. **How many kilometers of the trail are left?**
-   - Steps: First, find how far Leo has skied: 6.41 + 6.84 = 13.25. Then take that away from the whole trail: 23.16 − 13.25 = 9.91.
-   - Right: 9.91. Wrong: 13.25 (did the first step only); 16.32 (left out the first step of a two-step problem and did only the last one); 16.75 (left out the first step of a two-step problem and did only the last one)
-4. A ski trail is 27.92 kilometers long. Kim skis 10.27 kilometers, stops for lunch, and then skis 3.82 kilometers more. Lunch is *4* crackers and a cup of soup. **How many kilometers of the trail are left?**
-   - Steps: First, find how far Kim has skied: 10.27 + 3.82 = 14.09. Then take that away from the whole trail: 27.92 − 14.09 = 13.83.
-   - Right: 13.83. Wrong: 14.09 (did the first step only); 24.1 (left out the first step of a two-step problem and did only the last one); 17.83 (used a number from the story that is not needed)
+1. A ski trail is 12 kilometers long. Omar skis 2.1 kilometers and stops for lunch. Then Omar skis 1.6 more kilometers. **How many kilometers of the trail are left?**
+   - Steps: First, find how far Omar has skied: 2.1 + 1.6 = 3.7. Then take that away from the whole trail: 12 − 3.7 = 8.3.
+   - Right: 8.3. Wrong: 9.9 (“You left out a step. Something else has to be found first.”) 11.5 (“The first step went the wrong way. Check if it adds or takes away.”) 3.7 (“That is only the first step. There is one more.”)
+2. A ski trail is 17.6 kilometers long. Yusuf skis 5.6 kilometers and stops for lunch. Then Yusuf skis 4.3 more kilometers. **How many kilometers of the trail are left?**
+   - Steps: First, find how far Yusuf has skied: 5.6 + 4.3 = 9.9. Then take that away from the whole trail: 17.6 − 9.9 = 7.7.
+   - Right: 7.7. Wrong: 13.3 (“You left out a step. Something else has to be found first.”) 9.9 (“That is only the first step. There is one more.”) 16.3 (“The first step went the wrong way. Check if it adds or takes away.”)
+3. A ski trail is 28.59 kilometers long. Gia skis 5.46 kilometers and stops for lunch. Then Gia skis 6.44 more kilometers. **How many kilometers of the trail are left?**
+   - Steps: First, find how far Gia has skied: 5.46 + 6.44 = 11.9. Then take that away from the whole trail: 28.59 − 11.9 = 16.69.
+   - Right: 16.69. Wrong: 22.15 (“You left out a step. Something else has to be found first.”) 11.9 (“That is only the first step. There is one more.”) 27.61 (“The first step went the wrong way. Check if it adds or takes away.”)
+4. A ski trail is 26.33 kilometers long. Ben skis 7.27 kilometers and stops for lunch. Then Ben skis 4.12 more kilometers. Lunch is *7* crackers and a cup of soup. **How many kilometers of the trail are left?**
+   - Steps: First, find how far Ben has skied: 7.27 + 4.12 = 11.39. Then take that away from the whole trail: 26.33 − 11.39 = 14.94.
+   - Right: 14.94. Wrong: 22.21 (“You left out a step. Something else has to be found first.”) 11.39 (“That is only the first step. There is one more.”) 7.94 (“One number is extra. You do not need it.”)
 
 ### clean-the-ice
 
 Measurement, money and time, two steps
 
-1. An ice rink is 26 meters long and 17 meters wide. Workers have cleaned 182 square meters of the ice. **How many square meters of ice are left to clean?**
-   - Steps: First, find the area of the whole rink: 26 × 17 = 442. Then take away the part that is clean: 442 − 182 = 260.
-   - Right: 260. Wrong: 225 (added every number in the story without looking at what happens in it); 442 (did the first step only); 270 (a number close by)
-2. An ice rink is 32 meters long and 23 meters wide. Workers have cleaned 284 square meters of the ice. **How many square meters of ice are left to clean?**
-   - Steps: First, find the area of the whole rink: 32 × 23 = 736. Then take away the part that is clean: 736 − 284 = 452.
-   - Right: 452. Wrong: 736 (did the first step only); 451 (the answer is one too many or one too few: a counting slip); 339 (added every number in the story without looking at what happens in it)
-3. An ice rink is 43 meters long and 26 meters wide. Workers have cleaned 676 square meters of the ice. **How many square meters of ice are left to clean?**
-   - Steps: First, find the area of the whole rink: 43 × 26 = 1,118. Then take away the part that is clean: 1,118 − 676 = 442.
-   - Right: 442. Wrong: 1,118 (did the first step only); 443 (the answer is one too many or one too few: a counting slip); 745 (added every number in the story without looking at what happens in it)
-4. An ice rink is 41 meters long and 26 meters wide. Workers have cleaned 725 square meters of the ice. They started *17* minutes ago. **How many square meters of ice are left to clean?**
-   - Steps: First, find the area of the whole rink: 41 × 26 = 1,066. Then take away the part that is clean: 1,066 − 725 = 341.
-   - Right: 341. Wrong: 358 (used a number from the story that is not needed); 809 (added every number in the story without looking at what happens in it); 1,066 (did the first step only)
+1. An ice rink is 28 meters long and 13 meters wide. Workers have cleaned 85 square meters of the ice. **How many square meters of ice are left to clean?**
+   - Steps: First, find the area of the whole rink: 28 × 13 = 364. Then take away the part that is clean: 364 − 85 = 279.
+   - Right: 279. Wrong: 278 (“So close! You are just one off.”) 126 (“You added all the numbers. Think about what happens in the story.”) 364 (“That is only the first step. There is one more.”)
+2. An ice rink is 30 meters long and 22 meters wide. Workers have cleaned 210 square meters of the ice. **How many square meters of ice are left to clean?**
+   - Steps: First, find the area of the whole rink: 30 × 22 = 660. Then take away the part that is clean: 660 − 210 = 450.
+   - Right: 450. Wrong: 262 (“You added all the numbers. Think about what happens in the story.”) 660 (“That is only the first step. There is one more.”) 449 (“So close! You are just one off.”)
+3. An ice rink is 40 meters long and 21 meters wide. Workers have cleaned 621 square meters of the ice. **How many square meters of ice are left to clean?**
+   - Steps: First, find the area of the whole rink: 40 × 21 = 840. Then take away the part that is clean: 840 − 621 = 219.
+   - Right: 219. Wrong: 218 (“So close! You are just one off.”) 682 (“You added all the numbers. Think about what happens in the story.”) 840 (“That is only the first step. There is one more.”)
+4. An ice rink is 53 meters long and 29 meters wide. Workers have cleaned 718 square meters of the ice. They started *35* minutes ago. **How many square meters of ice are left to clean?**
+   - Steps: First, find the area of the whole rink: 53 × 29 = 1,537. Then take away the part that is clean: 1,537 − 718 = 819.
+   - Right: 819. Wrong: 835 (“You added all the numbers. Think about what happens in the story.”) 784 (“One number is extra. You do not need it.”) 1,537 (“That is only the first step. There is one more.”)

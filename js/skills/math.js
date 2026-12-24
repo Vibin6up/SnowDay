@@ -114,8 +114,9 @@
       make(grade, size) {
         const q = make(Math.max(lo, Math.min(top, grade || lo)), size); if (!q) return null;
         q.speak = sayify(q.speak || q.title);
-        q.model = q.model.end(); q.explain = esc(M.explain(q.model)); q.explainSay = sayify(q.explain);
-        q.answers.forEach((a) => { if (a.why) a.feedback = M.TAGS[a.why]; if (/[$¢]/.test(a.text) && !a.say) a.say = sayify(a.text); });
+        q.model = q.model.end(); q.explain = esc(M.explain(q.model)); q.explainSay = sayify(q.explain); q.explain = M.glue(q.explain); q.model.steps.forEach((s) => { s.say = M.glue(s.say); s.ask = M.glue(s.ask); });
+        q.answers.forEach((a) => { if (a.why === "off-by-one" && a.value != null && (q.title.match(/\d+/g) || []).includes(String(a.value))) delete a.why;      // it stands in the question: copied, not a slip
+          if (a.why && !a.feedback) a.feedback = M.TAGS[a.why]; if (/[$¢]/.test(a.text) && !a.say) a.say = sayify(a.text); });
         return q;
       }
     });
