@@ -112,18 +112,19 @@ on `main` at `5577cbf`; line numbers drift, so search for the name if a line is 
 
 | # | What | Commit | Files changed | Touches |
 |---|---|---|---|---|
-| 1 | Account saves and sync (F-19) | `7abaca9` | 89 | `town.js`, `save.js`, `ui.js`, `questions.js` |
-| 2 | Settings reach every device | `e984f30` | 111 | same |
-| 3 | Pilot fixes, grown-up side | `b42a9d9` | 154 | same |
-| 4 | Pilot fixes, game side | `7cc9aad` | 100 | same, plus `main.js` |
-| 5 | Word problems (L-19 with L-08) | `4803c23` | 33 | `questions.js` |
+| 1 | Account saves and sync (F-19), `waiting/1-account-saves` | `7abaca9` | 89 | `town.js`, `save.js`, `ui.js`, `questions.js` |
+| 2 | Settings reach every device, `waiting/2-settings-reach` | `e984f30` | 111 | same |
+| 3 | Pilot fixes, grown-up side, `waiting/3-pilot-fixes-grownups` | `b42a9d9` | 154 | same |
+| 4 | Pilot fixes, game side, `waiting/4-pilot-fixes-game` | `7cc9aad` | 100 | same, plus `main.js` |
+| 5 | Word problems (L-19 with L-08), `waiting/5-word-problems` | `4803c23` | 33 | `questions.js` |
 
 - Branches 1 to 4 each add `js/core/net.js` and `js/core/sync.js` and rewrite about 125 lines of `save.js`.
   Their `town.js` edits are small (5 to 11 lines).
 - A conflict is expected between branches 3 and 4 (the "Tap your name" screen). No fresh-clone check has run on
   2, 3 or 4 yet. Each branch's remaining review notes are in `RnD/00-ORCHESTRATOR-STATE.md`, "STATE AT THE PAUSE".
-- Only `main` is on GitHub. The five branches exist in the owner's working folder and in his local git backup;
-  ask him for them if you work from a GitHub clone.
+- All of them are on GitHub under the `waiting/` names in the table (pushed 12-24; the secret scan found nothing
+  on any of them). `waiting/5b-word-problems-l08` (`8fa26a4`) is the L-08 part on its own; it is already inside
+  branch 5, so merging branch 5 brings it in. Delete each `waiting/` branch on GitHub once it has landed.
 - Accounts stay switched off for real children until branch 1 has been merged and reviewed (section 6).
 
 **Do not break during the multiplayer work**
