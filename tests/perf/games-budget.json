@@ -1,13 +1,13 @@
 {
  "about": "What the town and every game may cost on the stand-in for a slow Chromebook (G-56): headless Chrome drawing in software, 1366x768, the processor 4x slower, the graphics setting Fastest. tools/perf_games.py measures and compares; its head says what each number is. The places are written with --set (the slowest of three runs), never by hand. frame, p95 and busy are ms from picture to picture (the middle one, the 95th of 100, the slowest second); cpu is ms of processor time the whole browser used for one picture; script is the game's own ms in one picture; first is ms from choosing a game to its first playable picture.",
  "allowed": {
-  "why": "How far over its budget a number may go: percent, and plus. The budget is the slowest of three runs. Draw calls and triangles: what counts is the busiest moment (callsMax, trianglesMax), which a game reaches in every run; the middle count of a run follows what happened to be on show (how many customers stood at the stand, how far down the hill the sled was), so it is held to the budget's busiest moment too (\"against\") and not to its own middle. Textures and shapes alive are the same from run to run. Times in software drawing follow how busy the computer is (runs of one build were 30 percent apart in cpu and more than twice in frame time), so they are wide: they catch a place that became half as slow again, not a tenth. cpu is the steady one and the real gate for time; frame and p95 only catch a collapse. Times are compared only on the computer the budget was measured on (\"host\"). A wanted change that costs more: three runs, then --report with --set, and say why in the commit.",
+  "why": "How far over its budget a number may go: percent, and plus. The budget is the slowest of three runs. Draw calls and triangles: what counts is the busiest moment (callsMax, trianglesMax), which a game reaches in every run; the middle count of a run follows what happened to be on show (how many customers stood at the stand, how far down the hill the sled was), so it is held to the budget's busiest moment too (\"against\") and not to its own middle. Textures and shapes alive follow what the classmates in the town happen to wear (one shape for each hat and hair, and the count runs on through the visit: 259 to 285 in the town over six runs), so they get room; a leak shows in the five plays, not here. Times in software drawing follow how busy the computer is (runs of one build were 30 percent apart in cpu and more than twice in frame time), so they are wide: they catch a place that became half as slow again, not a tenth. cpu is the steady one and the real gate for time; frame and p95 only catch a collapse. Times are compared only on the computer the budget was measured on (\"host\"). A wanted change that costs more: three runs, then --report with --set, and say why in the commit.",
   "calls": { "kind": "count", "against": "callsMax", "percent": 10, "plus": 3 },
   "callsMax": { "kind": "count", "percent": 15, "plus": 6 },
   "triangles": { "kind": "count", "against": "trianglesMax", "percent": 10, "plus": 3000 },
   "trianglesMax": { "kind": "count", "percent": 15, "plus": 5000 },
-  "textures": { "kind": "count", "percent": 5, "plus": 3 },
-  "geometries": { "kind": "count", "percent": 5, "plus": 10 },
+  "textures": { "kind": "count", "percent": 10, "plus": 4 },
+  "geometries": { "kind": "count", "percent": 10, "plus": 25 },
   "cpu": { "kind": "time", "percent": 50, "plus": 50 },
   "script": { "kind": "time", "percent": 100, "plus": 3 },
   "frame": { "kind": "time", "percent": 150, "plus": 20 },
@@ -21,16 +21,16 @@
   "textures": 4
  },
  "places": {
-  "town": { "frame": 216.7, "p95": 900, "busy": 1100.0, "cpu": 1104.0, "script": 44, "calls": 110, "callsMax": 176, "triangles": 121989, "trianglesMax": 170378, "textures": 33, "geometries": 259 },
-  "snowball": { "frame": 116.7, "p95": 283.2, "busy": 361.1, "cpu": 649.4, "script": 13.1, "calls": 28, "callsMax": 35, "triangles": 53227, "trianglesMax": 53227, "textures": 42, "geometries": 290, "first": 2722 },
-  "snowman": { "frame": 133.3, "p95": 333.3, "busy": 254.2, "cpu": 699.0, "script": 11.5, "calls": 37, "callsMax": 42, "triangles": 64987, "trianglesMax": 66027, "textures": 40, "geometries": 340, "first": 1369 },
-  "sled": { "frame": 166.7, "p95": 533.3, "busy": 1349.9, "cpu": 809.4, "script": 17.8, "calls": 39, "callsMax": 82, "triangles": 62007, "trianglesMax": 98043, "textures": 48, "geometries": 365, "first": 3861 },
-  "fishing": { "frame": 150, "p95": 450, "busy": 591.6, "cpu": 680.1, "script": 18.8, "calls": 48, "callsMax": 51, "triangles": 40067, "trianglesMax": 40197, "textures": 48, "geometries": 360, "first": 2599 },
-  "cocoa": { "frame": 166.7, "p95": 333.3, "busy": 338.9, "cpu": 865.5, "script": 18.8, "calls": 41, "callsMax": 69, "triangles": 61237, "trianglesMax": 77717, "textures": 59, "geometries": 408, "first": 2632 },
-  "skating": { "frame": 133.3, "p95": 316.7, "busy": 1133.4, "cpu": 658.8, "script": 11.5, "calls": 47, "callsMax": 49, "triangles": 59561, "trianglesMax": 59641, "textures": 38, "geometries": 388, "first": 2112 },
-  "studio": { "frame": 100, "p95": 216.6, "busy": 135.4, "cpu": 521.3, "script": 8.2, "calls": 28, "callsMax": 28, "triangles": 31866, "trianglesMax": 31866, "textures": 38, "geometries": 391, "first": 1181 },
-  "delivery": { "frame": 133.3, "p95": 300, "busy": 1033.3, "cpu": 711.8, "script": 15.7, "calls": 39, "callsMax": 43, "triangles": 52718, "trianglesMax": 57783, "textures": 43, "geometries": 400, "first": 1858 },
-  "bakery": { "frame": 116.7, "p95": 216.7, "busy": 157.1, "cpu": 636.5, "script": 8, "calls": 26, "callsMax": 26, "triangles": 33685, "trianglesMax": 33685, "textures": 39, "geometries": 391, "first": 1502 }
+  "town": { "frame": 133.4, "p95": 466.7, "busy": 533.4, "cpu": 1053.8, "script": 27.2, "calls": 120, "callsMax": 176, "triangles": 128761, "trianglesMax": 170378, "textures": 35, "geometries": 285 },
+  "snowball": { "frame": 83.4, "p95": 250, "busy": 283.3, "cpu": 642.8, "script": 12.7, "calls": 35, "callsMax": 35, "triangles": 53227, "trianglesMax": 53227, "textures": 44, "geometries": 315, "first": 1987 },
+  "snowman": { "frame": 66.7, "p95": 150, "busy": 147.6, "cpu": 699.5, "script": 9.5, "calls": 37, "callsMax": 42, "triangles": 64987, "trianglesMax": 66027, "textures": 40, "geometries": 358, "first": 1170 },
+  "sled": { "frame": 50.1, "p95": 133.3, "busy": 566.7, "cpu": 745.3, "script": 10, "calls": 79, "callsMax": 82, "triangles": 94011, "trianglesMax": 98043, "textures": 48, "geometries": 383, "first": 1938 },
+  "fishing": { "frame": 50, "p95": 83.4, "busy": 95.4, "cpu": 568.0, "script": 6.9, "calls": 44, "callsMax": 51, "triangles": 38527, "trianglesMax": 41791, "textures": 48, "geometries": 378, "first": 979 },
+  "cocoa": { "frame": 66.5, "p95": 150, "busy": 116.7, "cpu": 794.1, "script": 9.6, "calls": 64, "callsMax": 68, "triangles": 77219, "trianglesMax": 78315, "textures": 60, "geometries": 415, "first": 1501 },
+  "skating": { "frame": 49.9, "p95": 83.4, "busy": 175.0, "cpu": 552.5, "script": 6.5, "calls": 47, "callsMax": 49, "triangles": 59561, "trianglesMax": 59641, "textures": 38, "geometries": 396, "first": 807 },
+  "studio": { "frame": 33.3, "p95": 66.6, "busy": 41.3, "cpu": 444.2, "script": 4.6, "calls": 28, "callsMax": 28, "triangles": 31866, "trianglesMax": 31866, "textures": 38, "geometries": 399, "first": 672 },
+  "delivery": { "frame": 66.7, "p95": 166.7, "busy": 223.3, "cpu": 623.5, "script": 7.9, "calls": 41, "callsMax": 43, "triangles": 56669, "trianglesMax": 58334, "textures": 43, "geometries": 408, "first": 1245 },
+  "bakery": { "frame": 66.7, "p95": 133.3, "busy": 100.0, "cpu": 645.6, "script": 8.4, "calls": 26, "callsMax": 26, "triangles": 33685, "trianglesMax": 33685, "textures": 39, "geometries": 399, "first": 1266 }
  },
  "chip": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
  "host": "AMD Ryzen Threadripper 1950X 16-Core Processor",
@@ -38,6 +38,9 @@
  "throttle": 4,
  "level": "low",
  "taken": "2026-12-24",
- "build": "d6ddb1f0c0",
- "runs": 3
+ "build": "dae9d4655a",
+ "runs": 3,
+ "load": 50.1,
+ "quiet": false,
+ "quietNote": "NOT measured on a quiet computer: the 1-minute load went up to 50.1 (quiet is under 8; other builders' browsers were running). The times here are higher than a quiet computer gives and only catch a collapse; the counts and the five plays do not depend on load. Set it again with three runs when the load is under 8."
 }
