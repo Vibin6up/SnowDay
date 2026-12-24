@@ -215,9 +215,6 @@ button:focus-visible{ outline:5px solid var(--sun); outline-offset:4px; }
   /* the question gets a line of its own: beside four buttons it broke into one letter a line */
   .q-head{ flex-wrap:wrap; gap:8px 10px; } .q-head .q-title{ order:9; flex:1 1 100%; } .q-head .icon-btn{ width:50px; height:50px; } .q-count{ min-width:50px; height:50px; } #qHear{ margin-left:auto; }
 }
-/* a phone on its side: a low banner, and one low row of game buttons */
-@media (max-height:480px){ .banner{ width:max-content; max-width:92vw; padding:5px 18px; font-size:21px; } .banner-hear{ width:46px; height:46px; } .actions{ flex-wrap:nowrap; bottom:calc(env(safe-area-inset-bottom,0px) + 10px); gap:10px; } .actions .btn{ min-height:52px; padding:0 18px; font-size:18px; white-space:nowrap; } }
-
 /* "Turn your phone sideways" (js/core/phone.js) */
 #turnCard{ position:fixed; inset:0; z-index:85; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; padding:24px; text-align:center; background:linear-gradient(180deg,#bfe2ff,#eef7ff 70%,#fff); outline:none; touch-action:none; }
 #turnCard svg{ width:min(74vw,44vh); height:auto; fill:none; stroke:var(--ink); stroke-width:7; stroke-linecap:round; stroke-linejoin:round; }
@@ -269,6 +266,26 @@ button:focus-visible{ outline:5px solid var(--sun); outline-offset:4px; }
 .banner.show .banner-board,.banner.show .banner-tool-btn,.banner.show .banner-tools{ pointer-events:auto; }
 .banner-hear:active{ transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
 .actions{ position:fixed; z-index:24; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 18px); transform:translateX(-50%); display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
+
+@media (max-width:520px){ .actions{ gap:10px; } .actions .btn{ min-height:52px; padding:0 18px; font-size:18px; } }
+@media (max-width:520px) and (max-height:700px){ .banner{ padding:7px 16px; font-size:18px; gap:10px; } .banner-hear{ width:46px; height:46px; } }   /* a small phone, upright */
+.hud.hud-2 #gameChips:has(.sb-ammo) .lbl{ display:none; } .hud.hud-2 #gameChips:has(.sb-ammo) .chip{ padding:2px 7px 2px 4px; } .hud.hud-2 #gameChips .chip.sb-ammo{ padding:2px 6px; font-size:11px; }   /* four boxes in one row, so the message below starts free */
+/* (after the rules they change) a phone on its side: a low banner, and one low row of game buttons */
+@media (max-height:480px){ .banner{ width:max-content; max-width:92vw; padding:5px 18px; font-size:21px; } .banner-hear{ width:46px; height:46px; } .actions{ flex-wrap:nowrap; bottom:calc(env(safe-area-inset-bottom,0px) + 10px); gap:10px; } .actions .btn{ min-height:52px; padding:0 18px; font-size:18px; white-space:nowrap; } }
+
+/* Where a panel or an order starts right below the top bar, a passing message stands IN the bar for its few seconds, in place of the
+   game's boxes: anywhere else it would lie on something to press. Cocoa always; the studio and the bakery on a phone. */
+body:has(#coLayer) .banner{ top:calc(env(safe-area-inset-top,0px) + 11px); min-height:68px; max-width:calc(100vw - 620px); padding-top:3px; padding-bottom:3px; }
+:where(body:has(#coLayer)) .banner{ font-size:clamp(17px,1.7vw,26px); line-height:1.15; }
+body:has(#coLayer):has(.banner.show) #gameChips{ visibility:hidden; }
+@media (max-width:920px),(max-height:480px){ body:has(#coLayer) .banner{ min-height:0; max-width:calc(100vw - 390px); } }
+@media (max-height:480px),(max-width:520px){
+  body:has(#sdStudioLayer,#sdBakeryLayer,#coLayer) .banner{ top:calc(env(safe-area-inset-top,0px) + 8px); max-width:calc(100vw - 390px); padding:3px 12px; }
+  :where(body:has(#sdStudioLayer,#sdBakeryLayer,#coLayer)) .banner{ font-size:16px; line-height:1.15; }
+  body:has(#sdStudioLayer,#sdBakeryLayer,#coLayer):has(.banner.show) #gameChips{ visibility:hidden; }
+}
+@media (max-width:520px) and (min-height:481px){ body:has(#sdStudioLayer,#sdBakeryLayer,#coLayer) .banner{ top:calc(env(safe-area-inset-top,0px) + 67px); max-width:calc(100vw - 16px); padding:1px 10px; border-width:3px; gap:8px; } body:has(#sdStudioLayer,#sdBakeryLayer,#coLayer) .banner-hear{ width:44px; height:44px; border-width:3px; } }
+
 
 /* ---------- Question card ----------
    Four parts: title, body (picture or passage), answers, foot. The foot always keeps the room its explanation will

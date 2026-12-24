@@ -153,9 +153,6 @@
   #sdStudioLayer .bs-grid-wrap{flex:1 1 auto;min-height:0;overflow:auto;touch-action:pan-x pan-y}
   #sdStudioLayer .bs-grid{min-width:max(100%,calc(var(--cols,8) * 48px + 94px))}
   #sdStudioLayer .bs-cell,#sdStudioLayer .bs-rlbl{height:38px}
-  /* a message stands in the top bar for its few seconds, in place of the two boxes there: below it every spot is a button */
-  body:has(#sdStudioLayer) .banner{top:calc(env(safe-area-inset-top,0px) + 8px);max-width:calc(100vw - 390px);padding:3px 12px;font-size:16px;line-height:1.15}
-  body:has(#sdStudioLayer):has(.banner.show) #gameChips{visibility:hidden}
 }
 /* fingers: nothing under 44 px. What does not fit scrolls, and the names of the notes stay in sight on the left. */
 @media (any-pointer:coarse){

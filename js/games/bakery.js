@@ -227,6 +227,7 @@
   #sdBakeryLayer .bk-groups{grid-template-columns:1fr;gap:6px}
   #sdBakeryLayer .bk-sc-box{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 }
+@media (max-width:520px) and (min-height:481px){ #sdBakeryLayer .bk-bar{max-height:calc(100vh - 142px);overflow-y:auto;touch-action:pan-y} }   /* never up into the top bar */
 /* fingers: nothing under 44 px (js/core/phone.js, tools/test_touch.py) */
 @media (any-pointer:coarse){
   #sdBakeryLayer .bk-mini-btn,#sdBakeryLayer .bk-box-btn,#sdBakeryLayer .bk-shape,#sdBakeryLayer .bk-top{min-height:46px}

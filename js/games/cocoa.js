@@ -430,9 +430,8 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
 .co-pop{position:fixed;left:0;top:0;z-index:27;padding:5px 13px;border-radius:999px;background:#fff7d1;border:3px solid #9a6000;box-shadow:0 3px 0 #9a6000;font-family:var(--display,sans-serif);font-weight:800;font-size:21px;color:#5a3200;pointer-events:none;white-space:nowrap;transition:transform .9s ease-out,opacity .35s .55s}
 .co-pop.vip{background:linear-gradient(180deg,#ffe87c,#ffc233);color:#4a2600}
 @media (any-pointer:coarse){#coLayer .co-board-btn,#coLayer .co-tool-btn{min-height:44px}}
-@media (max-width:520px){#coLayer .co-who span:not([aria-hidden]){display:none}}
-@media (max-height:480px){   /* a phone on its side: a small bubble to the right of the stand */
-  #coLayer .co-bub{max-width:34vw;min-width:0;padding:6px 12px 9px;border-radius:20px}
+@media (max-height:480px),(max-width:520px){   /* a phone: a small bubble; on its side it stands to the right of the stand */
+  #coLayer .co-bub{max-width:max(34vw,260px);min-width:0;padding:6px 12px 9px;border-radius:20px}
   #coLayer .co-who{font-size:14px;gap:6px}#coLayer .co-who b{font-size:17px}#coLayer .co-spk{width:44px;height:44px}
   #coLayer .co-say{margin-top:2px;font-size:19px}#coLayer .co-sub{margin-top:3px;font-size:15px}#coLayer .co-body{margin-top:3px;font-size:19px}#coLayer .co-body svg{max-height:56px}
   #coLayer .co-who span:not([aria-hidden]){display:none}#coLayer .co-board-btn{position:absolute;top:6px;right:64px}   /* the top bar counts the orders too */
@@ -826,7 +825,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         }
       }
       if (cur && cur.mode === "build" && cur.cup) {
-        const o = cur.cup.position, s = toScr(o.x, o.y + 1.5, o.z), y = Math.round(s.y); let x = Math.round(s.x); if (bubTarget && x + 78 > last.bx && x - 78 < last.bx + bubW && y - 58 < last.by + bubH) x = last.bx - 84;   // beside the order, not on it
+        const o = cur.cup.position, s = toScr(o.x, o.y + 1.5, o.z); let y = Math.round(s.y), x = Math.round(s.x); if (bubTarget && x + 78 > last.bx && x - 78 < last.bx + bubW && y - 58 < last.by + bubH) { if (last.bx >= 164) x = last.bx - 84; else y = last.by + bubH + 60; }   // beside or under the order, not on it
         if (x !== last.cx || y !== last.cy) { last.cx = x; last.cy = y; countEl.style.transform = "translate(" + x + "px," + y + "px)"; }
         const h = toScr(BOWL_X, COUNTER_Y + 1.05, MUG_Z), hx = Math.round(h.x), hy = Math.round(h.y);
         if (hx !== last.hx || hy !== last.hy) { last.hx = hx; last.hy = hy; hintEl.style.transform = "translate(" + hx + "px," + hy + "px)"; }

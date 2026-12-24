@@ -5,7 +5,7 @@ what only a real iPad or iPhone shows is in docs/testing/touch-status.md.
 
 Usage:  python3 tools/test_touch.py [snowball sled ... screens turn pets]   [--jobs N] [--shots]     Exit code 0 = pass, 1 = fail
 
-  a game   at several moments of a play, at every size: no two boxes of the top bar, the banner and the buttons lie on
+  a game   at several moments of a play, at every size, without and with a message on the banner: no two boxes of the top bar, the banner and the buttons lie on
            each other, every button is on the screen (or can be scrolled to), under no other box, and at least 44 px
   screens  the same for the title, the town, its map, the Lodge, every closet page, a question, the board and the results card
   turn     the card: only on an upright phone, never on the title, a tablet or for a keyboard; the game waits behind it
@@ -20,7 +20,7 @@ OUT = os.path.join(shot.ROOT, "shots", "review", "touch")
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
 IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15"   # an iPad says it is a Mac
 CROS = "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-SIZES = [(375, 812, IPHONE), (390, 844, IPHONE), (812, 375, IPHONE), (768, 1024, IPAD), (1024, 768, IPAD), (1366, 768, CROS)]
+SIZES = [(375, 812, IPHONE), (390, 844, IPHONE), (360, 640, IPHONE), (812, 375, IPHONE), (768, 1024, IPAD), (1024, 768, IPAD), (1366, 768, CROS)]
 GAMES = ["snowball", "snowman", "sled", "fishing", "cocoa", "skating", "studio", "delivery", "bakery"]
 LOOK = {"type": "girl", "skin": 3, "hair": 1, "hairStyle": "buns", "jacket": 5, "pants": 0, "boots": 2}
 SEED = {"players": [{"id": "p1", "name": "Maya", "grade": 2, "subject": "both", "coins": 1240, "owned": ["pet:fox"], "equip": {"pet": "fox"}, "look": LOOK, "townSeen": {"tour": {"v": 1, "step": 9, "done": 1}}}],
@@ -54,16 +54,26 @@ window.__fit=function(){
     if((r.l<-2||r.r>W+2)&&!sx||(r.t<-2||r.b>H+2)&&!sy)bad.push('out of reach '+name(e)+' '+[r.l,r.t,r.r,r.b].map(Math.round));
     else if(!sx&&!sy){const t=document.elementFromPoint((r.l+r.r)/2,(r.t+r.b)/2);if(t&&!e.contains(t)&&!t.contains(e))bad.push('covered '+name(e)+' by '+name(t))}
     if(Math.min(r.w,r.h)<43.5&&!(e.type==='range'))small[name(e)]=Math.round(r.w)+'x'+Math.round(r.h)});
-  return {bad:[...new Set(bad)],small,n,boxes:B.map(([e,r])=>name(e)+' '+[r.l,r.t,r.r,r.b].map(Math.round))}};
+  return {bad:[...new Set(bad)],small,root:!!root,n,boxes:B.map(([e,r])=>name(e)+' '+[r.l,r.t,r.r,r.b].map(Math.round))}};
 """
+
+PAGE += r"""
+/* The same look with a message in the banner, whatever the game is saying now. All in one go: no clock can take it away in between. */
+window.__fitBanner=function(text){
+  const b=document.getElementById('banner'),t=document.getElementById('bannerText'),h=document.getElementById('bannerHear'),was=[t.textContent,b.className,h.hidden,b.style.transition];
+  b.style.transition='none';t.textContent=text;h.hidden=false;b.classList.add('show','can-hear');
+  try{return __fit()}finally{t.textContent=was[0];b.className=was[1];h.hidden=was[2];void b.offsetWidth;b.style.transition=was[3]}};
+"""
+MESSAGE = "Tap the snow or drag the ball to roll it. It gets bigger!"      # as long as the longest a game says in passing
+FLURRY = "Big snow flurry! Head to the Lodge or Home for a warm-up bonus — or find a Golden Snowflake!"
 
 lock, fails, args = threading.Lock(), [], None
 def say(text):
     with lock: print(text, flush=True)
 
 class Page(shot.Browser):
-    def __init__(self, part, inject="", size=SIZES[2], seed=SEED):
-        self.part, self.told, self.count = part, set(), 0
+    def __init__(self, part, inject="", size=SIZES[3], seed=SEED):
+        self.part, self.told, self.said, self.count = part, set(), set(), 0
         super().__init__({"w": 900, "h": 900, "seed": seed, "inject": PAGE + inject, "outDir": OUT, "args": ["--touch-events=enabled", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]})
         self.device(*size); self.need("window.SD&&SD.App&&SD.App.mode==='title'&&document.querySelector('#playerGrid button')", 60, "the title")
     def device(self, w, h, ua, wait=.45):
@@ -89,17 +99,31 @@ class Page(shot.Browser):
     def measure(self, moment, only=None, passing=None):
         """Measure the present size. The same fault is told once per size."""
         self.ev(f"window.__only={json.dumps(only)};window.__passing={json.dumps(passing)};0")
-        r = self.ev("__fit()"); self.count += 1
+        # a banner that is just sliding in is measured where it comes to rest
+        r = self.ev("(()=>{const b=document.getElementById('banner'),t=b.style.transition;b.style.transition='none';void b.offsetWidth;try{return __fit()}finally{b.style.transition=t}})()"); self.count += 1
         for b in r["bad"] + [f"small {k} {v}" for k, v in r["small"].items()]:
             if (self.at, b.split("(")[0]) in self.told: continue
             self.told.add((self.at, b.split("(")[0])); self.ok(False, f"{self.at} {moment}: {b}")
         if args.shots: self.shot(f"{self.part}-{moment}-{self.at}.jpg".replace(" ", "-"))
         return r
-    def tour(self, moment, only=None, passing=None):
+    def message(self, moment, text):
+        """The same place with a message on the banner: it may cover nothing. Not under a card, the board or a page, which cover it."""
+        r = self.ev(f"__fitBanner({json.dumps(text)})")
+        if r["root"] or r["boxes"] == ["turn card"]: return
+        self.count += 1; self.said.add(self.at)
+        for b in r["bad"]:
+            if "#banner" not in b or (self.at, b.split("(")[0]) in self.told: continue
+            self.told.add((self.at, b.split("(")[0])); self.ok(False, f"{self.at} {moment}, with a message: {b}")
+    def tour(self, moment, only=None, passing=None, message=None):
         """One moment at every size, with game time held still."""
         self.ev("window.__was=SD.E.paused;SD.E.paused=true;0")
-        for s in SIZES: self.device(*s); self.measure(moment, only, passing)
-        self.device(*SIZES[2]); self.ev("SD.E.paused=window.__was;0")
+        for s in SIZES:
+            self.device(*s); self.measure(moment, only, passing)
+            if message:
+                self.ev("(()=>{const c=document.getElementById('turnCard');if(c&&!c.hidden)c.querySelector('button').click()})();0")   # "Play like this": the message may cover nothing there either
+                self.message(moment, message)
+                if args.shots and self.wait_for("(()=>{const c=document.getElementById('turnCard');return !c||c.hidden})()", 2): self.shot(f"{self.part}-{moment}-{self.at}-play.jpg".replace(" ", "-"))
+        self.device(*SIZES[3]); self.ev("SD.E.paused=window.__was;0")
     def finish(self):
         for line in self.errors(): self.ok(False, line[:300])
         if not any(f.startswith(self.part + ":") for f in fails): say(f"  ok    {self.part}: {self.count} looks, nothing on top of anything, everything in reach")
@@ -113,15 +137,19 @@ def game(g):
                 if i and b.ev("SD.Games.running()"): b.ev(smoke.TAP.replace("__N__", str(n)))
                 n += 1; time.sleep(.4)
             if not b.ev("SD.Games.running()"): break
-            b.tour(f"{i + 1}")
+            b.tour(f"{i + 1}", message=MESSAGE)
+        missed = [f"{w}x{h}" for w, h, _ in SIZES if f"{w}x{h}" not in b.said]; b.ok(not missed, "a message was looked at in every size", missed)
         b.finish()
 
 def marshmallows():
     """Cocoa for the youngest: an order to build by hand, with a counter over the cup and four buttons."""
     player = dict(SEED["players"][0], grade=1, subject="math"); seed = {"players": [player], "settings": dict(SEED["settings"], cocoaBuild=True)}
+    # Only sums: the answer to every one can be built. With clocks or shapes the first order may be a mug to pick, and it stands there until it is served.
+    seed["settings"]["skills"] = {k: False for k in ("m1_coins", "m1_compare", "m1_shapes", "m1_tensones", "m1_time")}
     with Page("cocoa to build", "window.SD_COCOA_TEST={};", seed=seed) as b:
         b.town(); b.ev("SD.App.startGame('cocoa');0"); b.need("SD.Games.current()==='cocoa'&&!document.getElementById('fade').classList.contains('on')", 60, "the game")
-        b.need("(SD_COCOA_TEST.state||{}).target>0&&document.querySelectorAll('#actions button').length===4", 60, "an order to build"); time.sleep(1.5); b.tour("order"); b.finish()
+        b.need("(SD_COCOA_TEST.state||{}).waiting", 60, "the first order")
+        b.ok(b.ev("SD_COCOA_TEST.state.target>0&&document.querySelectorAll('#actions button').length===4"), "the first order is one to build", b.ev("document.querySelector('.co-say').textContent")); b.need("document.querySelector('.co-bub.show')&&getComputedStyle(document.querySelector('.co-bub')).opacity==='1'", 10, "the order on the screen"); b.tour("order", message=MESSAGE); b.finish()
 
 def part(name):
     try:
@@ -132,11 +160,11 @@ def part(name):
 
 def screens():
     with Page("screens") as b:
-        b.tour("title"); b.town(); time.sleep(1); b.tour("town")
+        b.tour("title"); b.town(); time.sleep(1); b.tour("town", message=FLURRY)
         for s in SIZES:   # the round signs over the town are drawn small when far away: the finger's area around them is not
             b.device(*s); small = b.ev("[...document.querySelectorAll('.town-pin.on')].map(e=>{const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,in_=(d)=>[[d,0],[-d,0],[0,d],[0,-d]].every(p=>{const t=document.elementFromPoint(x+p[0],y+p[1]);return !t||t.closest('.town-pin,.hud,.town-hud,#soundBtn')});return in_(21)?0:Math.round(r.width)}).filter(Boolean)")
             b.ok(not small, f"{b.at} every sign over the town takes a finger", small)
-        b.device(*SIZES[2])
+        b.device(*SIZES[3])
         for what, go, shut in (("map", "document.getElementById('mapBtn').click()", "document.getElementById('tmClose').click()"), ("goals", "document.getElementById('goalsBtn').click()", "document.getElementById('goalsClose').click()"),
                                ("emotes", "document.getElementById('emoteBtn').click()", "document.getElementById('emoteBtn').click()"), ("rides", "document.getElementById('rideBtn').click()", "document.getElementById('rideBtn').click()"),
                                ("leave", "SD.UI.confirm('Leave this game?','You keep the coins you’ve already earned.','Leave')&&0", "document.getElementById('cfNo').click()")):
@@ -155,7 +183,7 @@ def screens():
         b.finish()
 
 def turn():
-    up, side, card = SIZES[0], SIZES[2], "(()=>{const c=document.getElementById('turnCard');return !!c&&!c.hidden})()"
+    up, side, card = SIZES[0], SIZES[3], "(()=>{const c=document.getElementById('turnCard');return !!c&&!c.hidden})()"
     with Page("turn", size=up) as b:
         b.ok(not b.ev(card), "no card on the title"); b.town(); time.sleep(1); b.ok(not b.ev(card), "no card in the town")
         b.ev("SD.App.startGame('snowball');0"); b.need("SD.Games.current()==='snowball'", 60, "the game"); b.ok(b.wait_for(card, 5), "a game that needs the width: the card is there")
@@ -179,7 +207,7 @@ def turn():
         b.ev("SD.Q.cancel();var f=document.createElement('input');f.id='__f';document.body.appendChild(f);f.focus();0"); w, h, ua = side
         b.device(w, 170, ua); b.ok(not b.ev(card), "a keyboard on a phone held sideways brings no card"); b.device(*up); b.ok(not b.ev(card), "nor does typing"); b.ev("document.getElementById('__f').remove();0")
         b.ok(b.wait_for(card, 3), "after the typing it comes"); b.device(up[0], 330, ua); b.device(*up)
-        for s in SIZES[3:]: b.device(*s); b.ok(not b.ev(card), f"{b.at}: never on a tablet or a Chromebook")
+        for s in SIZES[4:]: b.device(*s); b.ok(not b.ev(card), f"{b.at}: never on a tablet or a Chromebook")
         b.cdp("Emulation.setDeviceMetricsOverride", {"width": 420, "height": 700, "deviceScaleFactor": 1, "mobile": False, "screenWidth": 1366, "screenHeight": 768}); time.sleep(.5); b.ok(not b.ev(card), "nor in a narrow window on a Chromebook")
         b.device(*up); b.need(card, 3, "the card"); b.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
         b.ok(b.ev("getComputedStyle(document.querySelector('#turnCard .tn-arrow')).animationName") == "none", "still when the device asks for less motion")
@@ -207,7 +235,7 @@ def pets():
         first = b.ev("document.querySelector('.pn-name').textContent"); b.tap(".pn-next"); b.ok(b.ev("document.querySelector('.pn-name').textContent") != first, "more names"); b.tap(".pn-prev"); b.ok(b.ev("document.querySelector('.pn-name').textContent") == first, "and back")
         b.tap(".pn-done"); b.ok(not b.ev("SD.PetPicker.isOpen()") and m in b.ev(fox + ".textContent"), "Done: the closet shows the name")
         # keyboard only
-        b.device(*SIZES[5]); b.ev(fox + ".focus();0"); b.key("Enter"); b.need("SD.PetPicker.isOpen()", 5, "the names"); turnwas = b.ev("document.activeElement.className")
+        b.device(*SIZES[6]); b.ev(fox + ".focus();0"); b.key("Enter"); b.need("SD.PetPicker.isOpen()", 5, "the names"); turnwas = b.ev("document.activeElement.className")
         b.key("Tab"); b.key("Tab"); b.key("Tab"); b.key("ArrowDown"); b.ok(b.ev("document.activeElement.classList.contains('pn-name')"), "the keyboard goes round inside the card", turnwas)
         k = b.ev("document.activeElement.textContent"); b.key("Enter"); b.ok(b.ev(saved) == k, "Enter keeps the name", [k, b.ev(saved)]); b.key("Escape"); b.ok(not b.ev("SD.PetPicker.isOpen()") and b.ev(f"document.activeElement==={fox}"), "Escape closes it, and the keyboard is back on the button")
         # one switch

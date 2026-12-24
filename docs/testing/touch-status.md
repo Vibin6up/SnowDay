@@ -1,8 +1,10 @@
 # Phones, tablets and touch Chromebooks: where we stand (12-23)
 
 Every item of the Apple and touch audit, and every screen added since, measured again. **How:** headless Chrome with touch, no hover
-and the device's name, at 375x812 and 390x844 (phone upright), 812x375 (phone sideways), 768x1024 and 1024x768 (small tablet) and
+and the device's name, at 375x812, 390x844 and 360x640 (phone upright), 812x375 (phone sideways), 768x1024 and 1024x768 (small tablet) and
 1366x768 (touch Chromebook). This proves our layout and code. It is not Safari: "device" means only a real iPad or iPhone can tell.
+
+A message that a game shows for a few seconds is part of the check: it is put on the banner in every game and in the town, at every size.
 
 Measure it again: `python3 tools/test_touch.py` (all screens and games), `python3 tools/test_apple.py`, `python3 tools/test_firstrun.py`
 (the first-time tour on two phone sizes), `python3 tools/test_workspace.py sizes` (the board).
