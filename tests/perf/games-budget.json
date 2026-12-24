@@ -1,11 +1,11 @@
 {
  "about": "What the town and every game may cost on the stand-in for a slow Chromebook (G-56): headless Chrome drawing in software, 1366x768, the processor 4x slower, the graphics setting Fastest. tools/perf_games.py measures and compares; its head says what each number is. The places are written with --set (the slowest of three runs), never by hand. frame, p95 and busy are ms from picture to picture (the middle one, the 95th of 100, the slowest second); cpu is ms of processor time the whole browser used for one picture; script is the game's own ms in one picture; first is ms from choosing a game to its first playable picture.",
  "allowed": {
-  "why": "How far over its budget a number may go: percent, and plus. The budget is the slowest of three runs. Draw calls and triangles: what counts is the busiest moment (callsMax, trianglesMax), which a game reaches in every run; the middle count of a run follows what happened to be on show (how many customers stood at the stand, how far down the hill the sled was), so it is held to the budget's busiest moment too (\"against\") and not to its own middle. Textures and shapes alive follow what the classmates in the town happen to wear (one shape for each hat and hair, and the count runs on through the visit: 259 to 285 in the town over six runs), so they get room; a leak shows in the five plays, not here. Times in software drawing follow how busy the computer is (runs of one build were 30 percent apart in cpu and more than twice in frame time), so they are wide: they catch a place that became half as slow again, not a tenth. cpu is the steady one and the real gate for time; frame and p95 only catch a collapse. Times are compared only on the computer the budget was measured on (\"host\"). A wanted change that costs more: three runs, then --report with --set, and say why in the commit.",
+  "why": "How far over its budget a number may go: percent, and plus. The budget is the slowest of three runs. Draw calls and triangles: what counts is the busiest moment (callsMax, trianglesMax), which a game mostly reaches in every run (but a game gets further in its 12 seconds when the pictures come faster: the delivery run showed 43 draw calls at most on a busy computer and 58 on a calmer one, so these get a fifth of room); the middle count of a run follows what happened to be on show (how many customers stood at the stand, how far down the hill the sled was), so it is held to the budget's busiest moment too (\"against\") and not to its own middle. Textures and shapes alive follow what the classmates in the town happen to wear (one shape for each hat and hair, and the count runs on through the visit: 259 to 285 in the town over six runs), so they get room; a leak shows in the five plays, not here. Times in software drawing follow how busy the computer is (runs of one build were 30 percent apart in cpu and more than twice in frame time), so they are wide: they catch a place that became half as slow again, not a tenth. cpu is the steady one and the real gate for time; frame and p95 only catch a collapse. Times are compared only on the computer the budget was measured on (\"host\"). A wanted change that costs more: three runs, then --report with --set, and say why in the commit.",
   "calls": { "kind": "count", "against": "callsMax", "percent": 10, "plus": 3 },
-  "callsMax": { "kind": "count", "percent": 15, "plus": 6 },
+  "callsMax": { "kind": "count", "percent": 20, "plus": 8 },
   "triangles": { "kind": "count", "against": "trianglesMax", "percent": 10, "plus": 3000 },
-  "trianglesMax": { "kind": "count", "percent": 15, "plus": 5000 },
+  "trianglesMax": { "kind": "count", "percent": 20, "plus": 8000 },
   "textures": { "kind": "count", "percent": 10, "plus": 4 },
   "geometries": { "kind": "count", "percent": 10, "plus": 25 },
   "cpu": { "kind": "time", "percent": 50, "plus": 50 },
@@ -21,16 +21,16 @@
   "textures": 4
  },
  "places": {
-  "town": { "frame": 133.4, "p95": 466.7, "busy": 533.4, "cpu": 1053.8, "script": 27.2, "calls": 120, "callsMax": 176, "triangles": 128761, "trianglesMax": 170378, "textures": 35, "geometries": 285 },
-  "snowball": { "frame": 83.4, "p95": 250, "busy": 283.3, "cpu": 642.8, "script": 12.7, "calls": 35, "callsMax": 35, "triangles": 53227, "trianglesMax": 53227, "textures": 44, "geometries": 315, "first": 1987 },
-  "snowman": { "frame": 66.7, "p95": 150, "busy": 147.6, "cpu": 699.5, "script": 9.5, "calls": 37, "callsMax": 42, "triangles": 64987, "trianglesMax": 66027, "textures": 40, "geometries": 358, "first": 1170 },
-  "sled": { "frame": 50.1, "p95": 133.3, "busy": 566.7, "cpu": 745.3, "script": 10, "calls": 79, "callsMax": 82, "triangles": 94011, "trianglesMax": 98043, "textures": 48, "geometries": 383, "first": 1938 },
-  "fishing": { "frame": 50, "p95": 83.4, "busy": 95.4, "cpu": 568.0, "script": 6.9, "calls": 44, "callsMax": 51, "triangles": 38527, "trianglesMax": 41791, "textures": 48, "geometries": 378, "first": 979 },
-  "cocoa": { "frame": 66.5, "p95": 150, "busy": 116.7, "cpu": 794.1, "script": 9.6, "calls": 64, "callsMax": 68, "triangles": 77219, "trianglesMax": 78315, "textures": 60, "geometries": 415, "first": 1501 },
-  "skating": { "frame": 49.9, "p95": 83.4, "busy": 175.0, "cpu": 552.5, "script": 6.5, "calls": 47, "callsMax": 49, "triangles": 59561, "trianglesMax": 59641, "textures": 38, "geometries": 396, "first": 807 },
-  "studio": { "frame": 33.3, "p95": 66.6, "busy": 41.3, "cpu": 444.2, "script": 4.6, "calls": 28, "callsMax": 28, "triangles": 31866, "trianglesMax": 31866, "textures": 38, "geometries": 399, "first": 672 },
-  "delivery": { "frame": 66.7, "p95": 166.7, "busy": 223.3, "cpu": 623.5, "script": 7.9, "calls": 41, "callsMax": 43, "triangles": 56669, "trianglesMax": 58334, "textures": 43, "geometries": 408, "first": 1245 },
-  "bakery": { "frame": 66.7, "p95": 133.3, "busy": 100.0, "cpu": 645.6, "script": 8.4, "calls": 26, "callsMax": 26, "triangles": 33685, "trianglesMax": 33685, "textures": 39, "geometries": 399, "first": 1266 }
+  "town": { "frame": 83.4, "p95": 233.3, "busy": 350.0, "cpu": 969.3, "script": 21.3, "calls": 120, "callsMax": 183, "triangles": 128269, "trianglesMax": 199533, "textures": 36, "geometries": 291 },
+  "snowball": { "frame": 50, "p95": 100, "busy": 91.0, "cpu": 559.1, "script": 7.7, "calls": 28, "callsMax": 35, "triangles": 53227, "trianglesMax": 53227, "textures": 44, "geometries": 316, "first": 1778 },
+  "snowman": { "frame": 33.3, "p95": 66.7, "busy": 53.3, "cpu": 517.5, "script": 4.5, "calls": 37, "callsMax": 42, "triangles": 64987, "trianglesMax": 66027, "textures": 40, "geometries": 358, "first": 770 },
+  "sled": { "frame": 33.4, "p95": 66.7, "busy": 123.3, "cpu": 650.1, "script": 7.5, "calls": 80, "callsMax": 82, "triangles": 95763, "trianglesMax": 98043, "textures": 48, "geometries": 383, "first": 1191 },
+  "fishing": { "frame": 33.4, "p95": 83.2, "busy": 67.8, "cpu": 547.1, "script": 6.3, "calls": 44, "callsMax": 52, "triangles": 38527, "trianglesMax": 41855, "textures": 48, "geometries": 378, "first": 865 },
+  "cocoa": { "frame": 50, "p95": 116.6, "busy": 93.1, "cpu": 760.2, "script": 8.1, "calls": 58, "callsMax": 67, "triangles": 71475, "trianglesMax": 77687, "textures": 60, "geometries": 415, "first": 1247 },
+  "skating": { "frame": 33.3, "p95": 50.1, "busy": 125.0, "cpu": 504.7, "script": 5.2, "calls": 47, "callsMax": 49, "triangles": 59561, "trianglesMax": 59641, "textures": 38, "geometries": 396, "first": 813 },
+  "studio": { "frame": 33.3, "p95": 33.4, "busy": 29.2, "cpu": 396.4, "script": 3.5, "calls": 28, "callsMax": 28, "triangles": 31866, "trianglesMax": 31866, "textures": 38, "geometries": 399, "first": 637 },
+  "delivery": { "frame": 33.3, "p95": 66.6, "busy": 78.6, "cpu": 528.1, "script": 5.1, "calls": 41, "callsMax": 58, "triangles": 56669, "trianglesMax": 60650, "textures": 49, "geometries": 422, "first": 1108 },
+  "bakery": { "frame": 33.3, "p95": 50, "busy": 41.7, "cpu": 491.6, "script": 3.6, "calls": 26, "callsMax": 26, "triangles": 33685, "trianglesMax": 33685, "textures": 39, "geometries": 399, "first": 753 }
  },
  "chip": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
  "host": "AMD Ryzen Threadripper 1950X 16-Core Processor",
@@ -38,9 +38,9 @@
  "throttle": 4,
  "level": "low",
  "taken": "2026-12-24",
- "build": "dae9d4655a",
+ "build": "e171656027",
  "runs": 3,
- "load": 50.1,
+ "load": 31.8,
  "quiet": false,
- "quietNote": "NOT measured on a quiet computer: the 1-minute load went up to 50.1 (quiet is under 8; other builders' browsers were running). The times here are higher than a quiet computer gives and only catch a collapse; the counts and the five plays do not depend on load. Set it again with three runs when the load is under 8."
+ "quietNote": "NOT measured on a quiet computer: the 1-minute load went up to 31.8 (quiet is under 8; other builders' browsers were running). The times here are higher than a quiet computer gives and only catch a collapse; the counts and the five plays do not depend on load. Set it again with three runs when the load is under 8."
 }
