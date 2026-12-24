@@ -2,12 +2,18 @@
    Change the shape of saved data only here, and keep normPlayer() able to read older saves (DESIGN_v2 6.3). */
 (function (SD) {
   "use strict";
-  const U = SD.U, KEY = "snowDay.v1";
+  const U = SD.U, GUESTS = "snowDay.v1";   // an account has its own file: S.use
   const DEVICE_KEY = "snowDay.device.v1";   // sound, picture and voice choices of this computer: never part of a player's save
-  const BAK_KEY = "snowDay.v1.bak";         // the last save that opened fine, renewed on the first visit of each day
-  const CORRUPT_KEY = "snowDay.v1.corrupt.";   // + time: raw text of a save that could not be read. Kept 30 days, see dropOldCorrupt.
-  const DECIDED_KEY = "snowDay.v1.corruptDone";   // time of the last "bring back" or "start fresh"
-  const DEVICE_FIELDS = ["quality", "sound", "music", "musicVolume", "sfxVolume", "voiceName"];
+  let KEY, BAK_KEY, CORRUPT_KEY, DECIDED_KEY;
+  function openKeys(k) {
+    KEY = k;
+    BAK_KEY = k + ".bak";            // the last save that opened fine, renewed on the first visit of each day (guests only)
+    CORRUPT_KEY = k + ".corrupt.";   // + time: raw text of a save that could not be read. Kept 30 days, see dropOldCorrupt.
+    DECIDED_KEY = k + ".corruptDone";   // time of the last "bring back" or "start fresh"
+  }
+  openKeys(GUESTS);
+  const ALL_DEVICE = ["quality", "sound", "music", "musicVolume", "sfxVolume", "voiceName"];
+  let DEVICE_FIELDS = ALL_DEVICE;    // an account's sound follows the child (D82)
   const SUBJECTS = ["ela", "math", "both"];
   const RATES = [0.8, 0.93, 1.05];          // Slow / Normal / Brisk
   const DEFAULT_SETTINGS = {
@@ -70,6 +76,7 @@
   const S = { players: [], settings: Object.assign({}, DEFAULT_SETTINGS), canSave: true, player: null, SUBJECTS, RATES, ACCESS_DEFAULT };
 
   const clampGrade = (g) => { g = Math.round(+g); return g >= 1 && g <= 5 ? g : 3; };
+  const soft = (e) => { if (SD.Diag) SD.Diag.soft("save", e); };
   const obj = (o) => (o && typeof o === "object" && !Array.isArray(o) ? o : {});
 
   function normDaily(d) {
@@ -124,6 +131,7 @@
           const nm = raw.name.trim().slice(0, 16);
           if (nm) entry.name = nm;
         }
+        if (raw.listed && entry.name) entry.listed = 1;   // picked from the list: it follows the child. One typed before D104 stays on this device
         if (raw.gender === "boy" || raw.gender === "girl") entry.gender = raw.gender;
         if (Object.keys(entry).length) pm[sp] = entry;
       });
@@ -224,6 +232,7 @@
   }
 
   function normPendingRemediation(pr, fallbackGrade) {
+    if (pr && /^[0-9a-f]{8}$/.test(pr.code)) return { code: pr.code };   // an account's: skill and level as one code (D73)
     if (!pr || typeof pr !== "object" || Array.isArray(pr) || typeof pr.skillId !== "string" || !pr.skillId.trim()) {
       return null;
     }
@@ -320,6 +329,7 @@
 
   function normPlayer(p) {
     p = p || {};
+    const x = S.x && S.x.norm(p);
     const stats = obj(p.stats);
     const grade = clampGrade(p.grade);
     return {
@@ -352,7 +362,10 @@
       townSeen: p.townSeen && typeof p.townSeen === "object" ? JSON.parse(JSON.stringify(p.townSeen)) : undefined,
       clock: normClock(p.clock),
       haste: normHaste(p.haste),
-      created: p.created || Date.now(), updatedAt: p.updatedAt || p.created || Date.now()
+      jingleDay: p.jingleDay ? String(p.jingleDay).slice(0, 10) : undefined,   // the studio's once-a-day bonus
+      founder: p.founder ? 1 : undefined,   // played before accounts (D38)
+      created: p.created || Date.now(), updatedAt: p.updatedAt || p.created || Date.now(),
+      ...x
     };
   }
   S.normPlayer = normPlayer;
@@ -368,8 +381,6 @@
     s = obj(s);
     const out = Object.assign({}, DEFAULT_SETTINGS, s);
     out.skills = Object.assign({}, obj(s.skills));
-    // v1 stored speechRate as a multiplier on 0.93 (1 = normal); v2 stores the real rate.
-    if (!s.v) out.speechRate = (+s.speechRate || 1) * 0.93;
     out.speechRate = RATES.reduce((b, r) => (Math.abs(r - out.speechRate) < Math.abs(b - out.speechRate) ? r : b), 0.93);
     out.calmMode = !!out.calmMode; out.readChoices = out.readChoices !== false;
     out.sound = s.sound !== false;
@@ -392,25 +403,14 @@
     out.teacherAlerts = Array.isArray(s.teacherAlerts)
       ? s.teacherAlerts.filter((x) => x && typeof x === "object").slice(0, MAX_TEACHER_ALERTS).map(normTeacherAlert)
       : [];
-    // v3 (12-09): the snowball fight default went from 2 minutes to 1. Saves still on the old default move to 1 minute;
-    // a teacher's own 1½-minute pick is kept.
-    if ((+s.v || 0) < 3 && +out.fightRound === 120) out.fightRound = 60;
     out.v = 3;
     return out;
   }
   S.normSettings = normSettings;
 
   /* ---------- Reading and writing the save ----------
-     The whole save is one string, and several tabs can have it open. Every write that changes something is numbered per
-     tab (1, 2, 3 ...), and its change is kept as a small difference (`known`). A stored text says which changes it holds:
-       w = {f: format, by, g, cut, seen: {tab: [number of its newest change in here, g of that change]}},  d = the newest changes
-     A change is added to a text if, and only if, its number is higher than the one in `seen`. So none can be counted twice
-     or lost, whatever order the texts arrive in. When two tabs write in the same instant one text is gone, but the storage
-     event still brings its `d`, so every open tab can add the missing change again, even if the tab that made it is closed.
-     g counts writes over all tabs (each write is one higher than any its tab has seen). It says which of two choices is
-     newer and which tabs have been silent longest; only the newest MAX_SEEN tabs stay in `seen`, and `cut` is the highest g
-     dropped that way: a change up to there, from a tab not in `seen`, counts as added. The clock decides nothing here:
-     Chromebook clocks jump. */
+     Several tabs can have the one stored text open, and nothing may be lost or counted twice. How that works, with the marks
+     w, d and settings.mk, is explained at the top of sync.js, which guests do not download. Read it before changing this part. */
   let ME = U.uid();
   /* The format of the stored text. Raise it when an older version of the game must no longer write over newer saves: a tab
      that sees a higher number than its own stops writing and asks to be refreshed. The text must always start with
@@ -620,12 +620,28 @@
     const now = devJSON(); localStorage.setItem(DEVICE_KEY, now); syncedDev = now; devMoved = true;
   }
 
+  /* `v` of the stored text = how many of these steps it has had. New ones go at the end, with an example in
+     tests/save_account.test.mjs. Older versions of the game drop `v`: a step that runs twice must change nothing. */
+  const STEPS = [
+    // speechRate was a multiplier on 0.93 (1 = normal): now it is the real rate
+    (d, t) => { if (!t.v) { t.speechRate = (+t.speechRate || 1) * 0.93; t.v = 2; } },
+    // 12-09: the snowball fight went from 2 minutes to 1. A teacher's own 1½-minute pick is kept
+    (d, t) => { if (!(t.v >= 3)) { if (+t.fightRound === 120) t.fightRound = 60; t.v = 3; } },
+    // the day of the studio's bonus was only in the list of finished games
+    (d, t, ps) => ps.forEach((p) => { const l = Array.isArray(p.pendingSync) ? p.pendingSync.filter((x) => x && x.daily) : []; if (!p.jingleDay && l.length) p.jingleDay = l.pop().day; }),
+    // everybody in a save from before accounts is a Founding Snow Friend
+    (d, t, ps) => ps.forEach((p) => { p.founder = 1; }),
+    // an account's save keeps no alert (a name beside a level), nor old changes with skill ids (D73; the rest is coded in sync.js)
+    (d, t, ps) => { if (ps.some((p) => String(p.id).startsWith("acct-"))) { d.d = []; if (S.account) t.teacherAlerts = []; } }
+  ];
   /** Stored text -> {players, settings, w, damaged}, or null when it is not a save. One broken player never costs the others. */
   function readSave(raw) {
     let d; try { d = JSON.parse(raw); } catch (e) { return null; }
     if (!d || !Array.isArray(d.players)) return null;
+    d.settings = obj(d.settings); const v = +d.v || 0;
+    for (let i = Math.max(0, +d.v || 0); i < STEPS.length; i++) STEPS[i](d, d.settings, d.players.filter(isObj));
     const marks = (w) => isObj(w) && isObj(w.seen) && w.g > 0 && Object.values(w.seen).every(Array.isArray), mk = obj(d.settings).mk;
-    const ids = {}, out = { players: [], settings: obj(d.settings), mk: marks(mk) ? mk : null, w: marks(d.w) ? d.w : null, d: d.d, damaged: 0 };
+    const ids = {}, out = { players: [], settings: obj(d.settings), mk: marks(mk) ? mk : null, w: marks(d.w) ? d.w : null, d: d.d, v, damaged: 0 };
     d.players.forEach((p, i) => {
       if (!isObj(p)) { out.damaged++; return; }
       // no id (very old saves) or a repeated one: give it the same new id in every tab
@@ -686,7 +702,7 @@
   function notice(kind, info) {
     if (outdated && kind !== "update") return;
     if (kind === "full") { if (Math.abs(Date.now() - fullShownAt) < 120000) return; fullShownAt = Date.now(); }
-    try { if (S.onNotice && S.onNotice(kind, NOTICES[kind], info || {})) return; } catch (e) {}
+    try { if (S.onNotice && S.onNotice(kind, NOTICES[kind], info || {})) return; } catch (e) { soft(e); }
     if (!document.body) return;
     if (bar) bar.remove();
     bar = document.createElement("div");
@@ -731,10 +747,10 @@
   }
   function keepGood(raw) {
     try {
-      if (undecided()) return;
+      if (S.account || undecided()) return;
       const day = S.dayKey(), old = localStorage.getItem(BAK_KEY);
       if (!old || !old.startsWith(day + "|")) localStorage.setItem(BAK_KEY, day + "|" + raw);
-    } catch (e) {}   // no room for a spare copy: the save itself matters more
+    } catch (e) { soft(e); }   // no room for a spare copy: the save itself matters more
   }
   /** Add the players of the last good copy that are not here now (nobody here is changed). Returns how many came back. */
   S.restoreGood = function () {
@@ -790,7 +806,7 @@
       // An older save: the next write brings it up to date even if nothing else changed. Fields that must not stay in this
       // browser (see normPlayer, normSettings) are left out of the spare copy too.
       const priv = "teacherWebhookUrl" in d.settings || d.players.some((p) => p.email || p.googleSub);
-      rewrite = priv || !d.w;
+      rewrite = priv || !d.w || d.v < STEPS.length;
       if (!bad && S.players.length) good = priv ? S.exportJSON() : raw;
     } else bad = !!raw;
     if (newer) { loaded = true; stop(); return; }   // shown, but not touched
@@ -800,12 +816,27 @@
     syncedDev = devJSON(); pullDevice(); loaded = true;
     try { localStorage.setItem(KEY + ".test", "1"); localStorage.removeItem(KEY + ".test"); } catch (e) { S.canSave = false; }
     if (raw || bad) askAboutLost();
-    idle(() => { makeBase(); if (good) keepGood(good); dropOldCorrupt(); });
+    const at = KEY; idle(() => { if (at !== KEY) return; makeBase(); if (good) keepGood(good); dropOldCorrupt(); });
     if (dirty) S.persist();   // asked for before the save was read
+  };
+  /** Open an account's file (its id) or the guests' (nothing). Only the open one's players are in S.players. For sync.js. False: not stored, stays open. */
+  S.use = function (id, force) {
+    if (loaded && (dirty || rewrite) && !flush() && !force) return false;
+    try { writeDevice(); } catch (e) {}
+    clearTimeout(timer); timer = 0;
+    openKeys(id ? "snowDay.acct." + id : GUESTS); S.account = id || null; S.player = null;
+    ME = U.uid(); lastRaw = baseRaw = lastW = unsafeRaw = null; synced = new Map(); known.clear(); seen = {}; cut = G = seq = 0;
+    dirty = rewrite = failing = removed = devMoved = loaded = false; clockSaved = "";
+    const live = S.settings, now = normSettings({ v: 3 });
+    ALL_DEVICE.forEach((k) => { now[k] = live[k]; });
+    DEVICE_FIELDS = id ? ["quality", "voiceName"] : ALL_DEVICE;
+    S.players = []; S.settings = now; S.load();
+    putInto(live, S.settings); S.settings = live;
+    return true;
   };
   /** On every visit until someone decides: offer the players of the spare copy. */
   function askAboutLost() {
-    if (!undecided()) return;
+    if (S.account || !undecided()) return;
     const g = goodCopy(), d = g && readSave(g.raw);
     notice("corrupt", { goodDay: d && d.players.length ? g.day : null });
   }
@@ -952,7 +983,7 @@
   /** Take in what another tab saved. Cheap when nothing changed (one read and compare, no parsing). */
   function sync() {
     if (!loaded) return;
-    try { pull(); } catch (e) {}
+    try { pull(); } catch (e) { soft(e); }
     repair();
   }
   S.sync = sync;
@@ -986,6 +1017,7 @@
     try {
       const raw = pull(); if (outdated) return false;
       if (unsafeRaw && !keepCorrupt(unsafeRaw)) return failed();
+      if (S.x) S.players.forEach(S.x.before);
       const strs = S.players.map((p) => JSON.stringify(p)), set = setJSON(), next = new Map(), c = { p: {}, s: null };
       let buy = false;
       S.players.forEach((p, i) => {
@@ -1000,16 +1032,16 @@
         const g = G + 1, e = news ? { b: ME, n: seq + 1, g, c: JSON.stringify(c), buy } : null, see = plus(seen, e ? [e] : []); let cutNow = cut;
         Object.keys(see).sort((x, y) => see[y][1] - see[x][1]).slice(MAX_SEEN).forEach((k) => { cutNow = Math.max(cutNow, see[k][1]); delete see[k]; });
         const w = { f: FORMAT, by: ME, g, cut: cutNow, seen: see };
-        const text = '{"w":' + JSON.stringify(w) + ',"d":[' + newest(e) + '],"players":[' + strs.join(",") + '],"settings":' + set.slice(0, -1) + ',"mk":' + JSON.stringify({ g, cut: cutNow, seen: see }) + "}}";
+        const text = '{"w":' + JSON.stringify(w) + ',"d":[' + newest(e) + '],"players":[' + strs.join(",") + '],"settings":' + set.slice(0, -1) + ',"mk":' + JSON.stringify({ g, cut: cutNow, seen: see }) + '},"v":' + STEPS.length + "}";
         store(text);
         lastRaw = text; lastW = w; synced = next; syncedSet = set; seen = see; cut = cutNow; G = g; rewrite = false;
         if (e) { seq = e.n; known.set(ME, (known.get(ME) || []).concat(e).slice(-KEEP_MINE)); }
       }
       dirty = false; S.canSave = true;
-      try { writeDevice(); } catch (e) { failed(); return true; }   // the players are stored; the volume and such follow later
+      try { writeDevice(); } catch (e) { soft(e); failed(); return true; }   // the players are stored; the volume and such follow later
       if (failing) { failing = false; fullShownAt = 0; notice("ok"); }
       return true;
-    } catch (e) { return failed(); }
+    } catch (e) { soft(e); return failed(); }
   }
   S.flush = flush;
 
@@ -1053,16 +1085,22 @@
     sync();
   });
 
-  S.exportJSON = () => JSON.stringify({ players: S.players, settings: Object.assign(JSON.parse(setJSON()), G ? { mk: { g: G, cut, seen } } : {}) }, null, 2);
+  const guests = (l) => l.filter((p) => !String(p.id).startsWith("acct-"));
+  S.exportJSON = () => JSON.stringify({ v: STEPS.length, players: guests(S.players), settings: Object.assign(JSON.parse(setJSON()), G ? { mk: { g: G, cut, seen } } : {}) }, null, 2);
   S.importJSON = function (text) {
     const d = readSave(text);
     if (!d) throw new Error("Not a Snow Day backup");
     const dev = JSON.parse(devJSON());   // this computer keeps its own volume, picture and voice
-    S.players = d.players.map(normPlayer); S.settings = Object.assign(normSettings(d.settings), dev); S.persist(true);
+    S.players = guests(d.players).map(normPlayer); S.settings = Object.assign(normSettings(d.settings), dev); S.persist(true);
   };
 
-  /** Local calendar day "YYYY-MM-DD" (the classroom's day, not UTC). */
+  /**
+   * "Today", "YYYY-MM-DD", for everything that happens once a day or is counted by the day; t: the day of another moment
+   * of this device's clock. Signed in, it is the school day the server told (sync.js), whatever this device's clock and
+   * time zone say. For guests, and until the server has said it once, it is this device's own day.
+   */
   S.dayKey = function (t) {
+    const k = S.account && S.x && S.x.day(t); if (k) return k;
     const d = t ? new Date(t) : new Date();
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   };
@@ -1074,6 +1112,9 @@
    */
   S.clockOf = function (p, signIn) {
     const c = p.clock || (p.clock = normClock(null)), k = S.dayKey(), now = Date.now();
+    if (k < c.day && S.account && S.x && S.x.day() && S.dayKey(now + 3e5) < c.day) {   // the server knows better: this device was ahead. What was paid stays counted
+      c.day = k; if (c.santa && c.santa.day > k) c.santa.day = k;
+    }
     if (k >= c.day) c.backAt = 0;
     else if (!c.backAt || now < c.backAt) c.backAt = now;
     if (k > c.day || (c.backAt && now - c.backAt >= 864e5)) {
@@ -1103,6 +1144,20 @@
     return p.stats.daily[k] || (p.stats.daily[k] = { skills: {}, games: 0, coins: 0 });
   }
   function touch(p) { p.updatedAt = Date.now(); }
+
+  /* ---------- Accounts: net.js and sync.js, fetched at the first sign-in. All about them, S.x too, is in sync.js. ---------- */
+  S.x = null; S.account = null;
+  const note = (type, d) => (S.x && S.account ? S.x.note(type, d) : null);
+  let cloud = null;
+  const script = (f) => new Promise((ok, no) => {
+    const s = document.createElement("script"), m = document.querySelector('meta[name="snowday-build"]');
+    s.src = f + (m ? "?v=" + m.content : ""); s.onload = ok; s.onerror = no; document.head.appendChild(s);
+  });
+  S.script = script;
+  S.cloud = () => cloud || (cloud = script("js/core/net.js").then(() => script("js/core/sync.js")).then(() => SD.Sync).catch((e) => { cloud = null; throw e; }));
+  S.signIn = (me) => S.cloud().then((C) => C.signIn(me));
+  S.signOut = (o) => (SD.Sync ? SD.Sync.signOut(o) : S.cloud().then((C) => C.signOut(o)));
+  S.parts = { rules: PLAYER_RULES, lists: AS_LIST, known, onlyOwned, showOwned, changed };
 
   /** Change a player's grade / subject / lock. fields = {grade?, subject?, lockedByTeacher?}. Returns the player. */
   S.updatePlayer = function (p, fields) {
@@ -1142,6 +1197,7 @@
     if (!S.settings) S.settings = normSettings(null);
     if (!Array.isArray(S.settings.teacherAlerts)) S.settings.teacherAlerts = [];
     const entry = normTeacherAlert(Object.assign({}, obj(alertObj), { read: !!(alertObj && alertObj.read === true) }));
+    if (S.account) return entry;   // the teacher sees it from the server: no name and level stay on this computer
     S.settings.teacherAlerts.unshift(entry);
     if (S.settings.teacherAlerts.length > MAX_TEACHER_ALERTS) {
       S.settings.teacherAlerts.length = MAX_TEACHER_ALERTS;
@@ -1192,7 +1248,7 @@
     const p = S.player; if (!p) return 0;
     n = Math.round(+n || 0);
     p.coins = Math.max(0, p.coins + n);
-    if (n > 0) today(p).coins += n;
+    if (n > 0) { today(p).coins += n; note("coins", { amount: n }); }
     touch(p); S.persist();
     if (SD.Ach && SD.Ach.track && n > 0) try { SD.Ach.track("coin", { amount: n, total: p.coins }); } catch (e) {}
     return p.coins;
@@ -1211,8 +1267,10 @@
     if (p.owned.includes(itemId) || p.coins < price) return false;
     p.coins -= price; p.owned.push(String(itemId));
     p.bought = (p.bought || []).concat({ i: String(itemId), p: price, t: Date.now(), b: ME }).slice(-MAX_BOUGHT);
+    const e = note("purchase", { item: String(itemId), price });
     touch(p);
     if (atOnce()) return true;
+    if (e) S.x.undo(e);
     // Not stored: no purchase. An unwritten one could end as two things for one price.
     const x = p.bought.find((y) => y.i === String(itemId) && y.b === ME);
     if (x) { p.coins += price; p.owned = p.owned.filter((i) => i !== x.i); p.bought = p.bought.filter((y) => y !== x); }
@@ -1239,13 +1297,15 @@
   S.collectOnce = function (id, coins) {
     const p = S.player; if (!p || !id) return false;
     sync();
-    const f = p.townFound || (p.townFound = { day: S.dayKey(), ids: [], paid: {} });
+    const now = S.dayKey(), f = p.townFound && p.townFound.day === now ? p.townFound : (p.townFound = { day: now, ids: [], paid: {} });      // midnight may have passed since the last find
     if (f.ids.includes(id)) return false;
     const paid = f.paid || (f.paid = {}), day = today(p);
     f.ids.push(id);
     if (coins > 0) { paid[id] = coins; p.coins += coins; day.coins += coins; }
+    const e = note("collect", { id, coins: coins || 0 });
     touch(p);
     if (!atOnce()) {
+      if (e) S.x.undo(e);
       f.ids = f.ids.filter((x) => x !== id);
       if (coins > 0) { delete paid[id]; p.coins = Math.max(0, p.coins - coins); day.coins = Math.max(0, day.coins - coins); }
       return false;
@@ -1280,7 +1340,7 @@
     return !!(p && Array.isArray(p.owned) && p.owned.includes(itemId));
   };
   /** Equip an item id into an equip slot (deletes if null/empty/"none"/"boots"). Persists. Returns true when updated. */
-  S.equipItem = function (slot, id) {
+  const equip = S.equipItem = function (slot, id) {   // equip: for this file, without the goal that achievements.js hangs on S.equipItem
     const p = S.player; if (!p || !slot || typeof slot !== "string") return false;
     p.equip = p.equip || {};
     if (slot === "petColors" || slot === "suitColors" || slot === "petMeta") {
@@ -1291,96 +1351,38 @@
     else p.equip[slot] = String(id);
     touch(p); S.persist(); return true;
   };
-  /** Return saved pet color/breed variant for species, falling back to SD.Pets.defaultVariant(species). */
-  S.petVariantOf = function (species, p) {
-    p = p || S.player;
-    const def = (SD.Pets && SD.Pets.defaultVariant) ? SD.Pets.defaultVariant(species) : "default";
-    if (!species || species === "none") return def || "default";
-    const saved = p && p.equip && p.equip.petColors && typeof p.equip.petColors[species] === "string"
-      ? p.equip.petColors[species] : null;
-    if (saved) {
-      const list = SD.Pets && SD.Pets.VARIANTS && SD.Pets.VARIANTS[species];
-      if (!list || list.some((v) => v.id === saved)) return saved;
-    }
-    return def || "default";
-  };
-  /** Persist a pet color/breed variant choice for species on the active player. */
-  S.setPetVariant = function (species, variantId) {
-    const p = S.player; if (!p || !species || species === "none") return false;
-    p.equip = p.equip || {};
-    if (!p.equip.petColors || typeof p.equip.petColors !== "object" || Array.isArray(p.equip.petColors)) p.equip.petColors = {};
-    const val = typeof variantId === "string" && variantId.trim() ? variantId.trim().slice(0, 32) : "";
-    if (!val || val === "default") delete p.equip.petColors[species];
-    else p.equip.petColors[species] = val;
-    if (!Object.keys(p.equip.petColors).length) delete p.equip.petColors;
-    touch(p); S.persist(); return true;
-  };
-  /** Return saved animal-suit color variant for suitId, falling back to SD.Pets.defaultVariant(suitId). */
-  S.suitVariantOf = function (suitId, p) {
-    p = p || S.player;
-    const def = (SD.Pets && SD.Pets.defaultVariant) ? SD.Pets.defaultVariant(suitId) : "default";
-    if (!suitId || suitId === "none") return def || "default";
-    const saved = p && p.equip && p.equip.suitColors && typeof p.equip.suitColors[suitId] === "string"
-      ? p.equip.suitColors[suitId] : null;
-    if (saved) {
-      const list = SD.Pets && SD.Pets.VARIANTS && SD.Pets.VARIANTS[suitId];
-      if (!list || list.some((v) => v.id === saved)) return saved;
-    }
-    return def || "default";
-  };
-  /** Persist an animal-suit color variant choice for suitId on the active player. */
-  S.setSuitVariant = function (suitId, variantId) {
-    const p = S.player; if (!p || !suitId || suitId === "none") return false;
-    p.equip = p.equip || {};
-    if (!p.equip.suitColors || typeof p.equip.suitColors !== "object" || Array.isArray(p.equip.suitColors)) p.equip.suitColors = {};
-    const val = typeof variantId === "string" && variantId.trim() ? variantId.trim().slice(0, 32) : "";
-    if (!val || val === "default") delete p.equip.suitColors[suitId];
-    else p.equip.suitColors[suitId] = val;
-    if (!Object.keys(p.equip.suitColors).length) delete p.equip.suitColors;
-    touch(p); S.persist(); return true;
-  };
-  /** Return saved custom pet name for species (trimmed, max 16 chars, fallback ""). */
+  /* The color or breed the player picked for each pet (equip.petColors) and each animal suit (equip.suitColors); without a pick,
+     or when that one is not made any more, SD.Pets.defaultVariant(id). A set function is true when stored. */
+  function variants(slot) {
+    return [function (id, p) {
+      p = p || S.player;
+      const P = SD.Pets || {}, saved = id && id !== "none" && obj(obj(p && p.equip)[slot])[id], list = (P.VARIANTS || {})[id];
+      return typeof saved === "string" && saved && (!list || list.some((v) => v.id === saved)) ? saved : (P.defaultVariant && P.defaultVariant(id)) || "default";
+    }, function (id, v) {
+      const p = S.player; if (!p || !id || id === "none") return false;
+      v = typeof v === "string" ? v.trim().slice(0, 32) : "";
+      const all = Object.assign({}, obj(obj(p.equip)[slot]), { [id]: v });
+      if (!v || v === "default") delete all[id];
+      return equip(slot, all);
+    }];
+  }
+  [S.petVariantOf, S.setPetVariant] = variants("petColors");
+  [S.suitVariantOf, S.setSuitVariant] = variants("suitColors");
+  /** The pet's name ("" = none). Picked from js/core/pet_names.js, or an old typed one. */
   S.petNameOf = function (species, p) {
     p = p || S.player;
-    if (!species || species === "none") return "";
-    const meta = p && p.equip && p.equip.petMeta && p.equip.petMeta[species];
-    if (meta && typeof meta.name === "string") return meta.name.trim().slice(0, 16);
-    return "";
+    return obj(obj(p && p.equip && p.equip.petMeta)[species]).name || "";
   };
-  /** Persist custom pet name for species on the active player (sanitized, max 16 chars). */
-  S.setPetName = function (species, name) {
+  function setPet(species, what) {
     const p = S.player; if (!p || !species || species === "none") return false;
-    p.equip = p.equip || {};
-    if (!p.equip.petMeta || typeof p.equip.petMeta !== "object" || Array.isArray(p.equip.petMeta)) p.equip.petMeta = {};
-    const entry = (p.equip.petMeta[species] && typeof p.equip.petMeta[species] === "object" && !Array.isArray(p.equip.petMeta[species]))
-      ? p.equip.petMeta[species] : {};
-    const val = typeof name === "string" ? name.trim().slice(0, 16) : "";
-    if (val) entry.name = val;
-    else delete entry.name;
-    if (Object.keys(entry).length) p.equip.petMeta[species] = entry;
-    else delete p.equip.petMeta[species];
-    if (!Object.keys(p.equip.petMeta).length) delete p.equip.petMeta;
-    touch(p); S.persist(); return true;
-  };
-  /** Return saved pet collar gender ("boy" | "girl", default "girl") for species. */
-  S.petGenderOf = function (species, p) {
-    p = p || S.player;
-    if (!species || species === "none") return "girl";
-    const meta = p && p.equip && p.equip.petMeta && p.equip.petMeta[species];
-    return meta && meta.gender === "boy" ? "boy" : "girl";
-  };
-  /** Persist pet collar gender ("boy" | "girl") for species on the active player. */
-  S.setPetGender = function (species, gender) {
-    const p = S.player; if (!p || !species || species === "none") return false;
-    const g = gender === "boy" ? "boy" : "girl";
-    p.equip = p.equip || {};
-    if (!p.equip.petMeta || typeof p.equip.petMeta !== "object" || Array.isArray(p.equip.petMeta)) p.equip.petMeta = {};
-    const entry = (p.equip.petMeta[species] && typeof p.equip.petMeta[species] === "object" && !Array.isArray(p.equip.petMeta[species]))
-      ? p.equip.petMeta[species] : {};
-    entry.gender = g;
-    p.equip.petMeta[species] = entry;
-    touch(p); S.persist(); return true;
-  };
+    const meta = obj(obj(p.equip).petMeta);
+    return equip("petMeta", Object.assign({}, meta, { [species]: Object.assign({}, meta[species], what) }));
+  }
+  /** Name the current player's pet: only a name of the list (SD.PET_NAMES, fetched by whoever shows it) is taken. */
+  S.setPetName = (species, name) => (SD.PET_NAMES || []).includes(name) && setPet(species, { name, listed: 1 });
+  /** The pet's collar: "boy" or "girl" (the default). */
+  S.petGenderOf = (species, p) => (obj(obj(obj((p || S.player || {}).equip).petMeta)[species]).gender === "boy" ? "boy" : "girl");
+  S.setPetGender = (species, gender) => setPet(species, { gender: gender === "boy" ? "boy" : "girl" });
   /** Merge allowed porch decoration / jingle fields into current player's porch, persist, and return p.porch. */
   S.setPorch = function (fields) {
     const p = S.player; if (!p) return null;
@@ -1424,9 +1426,12 @@
     if (RIDE_GAMES[gameId] && S.ownsRide(RIDE_GAMES[gameId], p)) return true;
     return S.owns("game:" + gameId, p);
   };
+  /** The name of a skill in the open save: its id, or for an account a code of it (D73). */
+  S.skillKey = (id) => (S.account && SD.Q && SD.Q.code ? SD.Q.code(id, "*") : id);
   /** Called by SD.Q.record. right = first try correct; ms = response time (card open to first tap), optional. */
   S.recordAnswer = function (skill, right, ms) {
     const p = S.player; if (!p || !skill) return;
+    note("answer", { skill, right: !!right, ms }); skill = S.skillKey(skill);
     const a = p.stats.skills[skill] || [0, 0]; a[1]++; if (right) a[0]++; p.stats.skills[skill] = a;
     const d = today(p), r = d.skills[skill] || [0, 0, 0];
     r[1]++; if (right) r[0]++;
@@ -1471,7 +1476,8 @@
     if (score != null && score > (p.stats.best[gameId] || 0)) p.stats.best[gameId] = score;
     today(p).games++;
     const entry = Object.assign({ type: "session", game: gameId, score: score == null ? null : score, day: S.dayKey(), t: Date.now() }, session || {});
-    p.pendingSync.push(entry);
+    p.pendingSync.push(entry); note("game_end", entry);
+    if (entry.daily) p.jingleDay = entry.day;
     if (allStars(entry)) p.stats.topStars = (p.stats.topStars || 0) + 1;
     if (p.pendingSync.length > 200) p.pendingSync.splice(0, p.pendingSync.length - 200);
     touch(p); S.persist(true);   // at once, with the coins of the results card: a crash now must not take them
@@ -1484,7 +1490,7 @@
    */
   S.skillAccuracy = function (skill, p, days) {
     p = p || S.player; if (!p) return { right: 0, total: 0, avgMs: null };
-    days = days || 14;
+    days = days || 14; skill = S.skillKey(skill);
     let right = 0, total = 0, ms = 0;
     const now = Date.now();
     for (let i = 0; i < days; i++) {
@@ -1498,7 +1504,7 @@
   /** All-time average response ms for a skill (from every daily rollup), or null. */
   S.skillAvgMs = function (skill, p) {
     p = p || S.player; if (!p) return null;
-    let t = 0, ms = 0;
+    let t = 0, ms = 0; skill = S.skillKey(skill);
     Object.values(p.stats.daily).forEach((d) => { const r = d.skills[skill]; if (r && r[2]) { t += r[1]; ms += r[2]; } });
     return t ? Math.round(ms / t) : null;
   };

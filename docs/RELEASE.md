@@ -116,10 +116,12 @@ quote marks where they are:
 | `migrate_user` and `migrate_password` | the login that may change tables. The same one again, unless the panel lets you make a second user with more rights | step 4 | `u000_practice` |
 | `owner_email` | the address **you** sign in with at Google: a Gmail or Google Workspace address. It becomes the owner. Never a parent's address | your own account | `owner@owner.example` |
 | `google_client_id` | tells Google which site is asking. Not a secret | part 1B | `1234-abc.apps.googleusercontent.com` |
+| `default_tz` | the school's time zone. A new school day begins at midnight there, for every class and for play at home: Santa's visits, the finds, daily limits and the days in Reports all go by it | leave it for Indiana; else the name on a list of time zones | `America/Indiana/Indianapolis` |
 
-Leave the rest as it is. `env` says `staging` on the practice site and `production` on the real one, `origins` is the address, and
+Leave the rest as it is. Choose `default_tz` before the first child plays and do not change it later. `env` says `staging` on the practice site and `production` on the real one, `origins` is the address, and
 the three long keys were made for this site. **Copy the whole text of `config.php` and of `backup.key` into your password
-manager now:** without that key nobody can open a backup, and with new keys every picture card would be useless.
+manager now:** without that key nobody can open a backup, and with new keys every picture card would be useless. A new `csrf_key` also throws away the coins
+and answers that wait on children's computers because there was no network: they are sealed with it.
 
 **Step 11. Unpack the release and check.** Visitors notice nothing yet:
 ```sh host
@@ -420,9 +422,10 @@ For the **real** address: a copy of the game for guests, which needs neither the
 - **Old uploads.** `~/snowday-uploads` keeps every upload, about 18 MB each. Delete the folders of versions you will not return to.
 - **"3D models are sent uncompressed"** in the check: the game works, but each first visit costs 1.7 MB more. Make the
   release again with `--packed-models` added, first for the practice site.
-- **The content policy** only reports for now. After two weeks without "Content Security Policy" lines in the browser's
-  console, add `--enforce-csp` when making the release. The old "send results to a web address" teacher option stops
-  working then.
+- **The content policy** blocks: a page can load scripts, pictures and data only from the site itself, and Google's sign-in.
+  Nothing collects reports; what is blocked shows as a "Content Security Policy" line in the browser's console. Look there
+  after a release: title, sign-in with Google and with pictures, a game, the shop, the teacher page. If something is blocked
+  that should not be, make the release again with `--report-only-csp`, but **only with accounts switched off**.
 
 ## 6. Later: let GitHub do it
 

@@ -69,7 +69,7 @@ def main():
     ok(bool(built) and built[1] == name, f"the page is release {name}", f"it is {built[1] if built else 'something else'}")
     ok("no-cache" in h.get("cache-control", "") and age(h) < 0, "index.html is checked on every visit", h.get("cache-control", "none"))
     has(h, GAME, "game")
-    ok("default-src 'self'" in h.get("content-security-policy", "") + h.get("content-security-policy-report-only", ""), "game: content policy")
+    ok("default-src 'self'" in h.get("content-security-policy", ""), "game: content policy blocks (a release made with --report-only-csp must not have accounts on)")
 
     links = re.findall(r'(?:src|href)="((?:js|css|lib)/[^"]+)"', page)
     ok(len(links) > 30 and all(l.endswith("?v=" + name) for l in links), f"all {len(links)} scripts and styles carry ?v={name}")

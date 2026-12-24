@@ -27,8 +27,8 @@ state = lambda: json.load(open(os.path.join(HOME, "state.json"), encoding="utf-8
 SITE = f"http://localhost:{state()['web_port']}"
 bad, seen, notes = [], set(), []
 
-def ok(yes, what):
-    print(("ok    " if yes else "FAIL  ") + what, flush=True)
+def ok(yes, what, info=""):
+    print(("ok    " if yes else "FAIL  ") + what + (f"   {info}" if info != "" and not yes else ""), flush=True)
     if not driver.check(yes, what): bad.append(what)
     return yes
 
@@ -53,6 +53,9 @@ class Person:
 
 MINE = "(SELECT id FROM users WHERE google_sub LIKE 'seed-p11-%' OR google_sub LIKE 'p11-%')"
 def clean():
+    # answers and totals first: a class that still has some refuses to go
+    kids = f"(SELECT x.u FROM (SELECT id u FROM users WHERE google_sub LIKE 'seed-p11-%' OR google_sub LIKE 'p11-%' UNION SELECT e.user_id FROM enrollments e JOIN classes c ON c.id = e.class_id WHERE c.owner_user_id IN {MINE}) x)"
+    sql("".join(f"DELETE FROM {t} WHERE user_id IN {kids};" for t in ("answer_events", "daily_student_stats", "daily_skill_stats", "daily_game_stats", "game_sessions")))
     sql(f"""DELETE FROM users WHERE auth_type = 'roster' AND id IN (SELECT x.u FROM (SELECT e.user_id u FROM enrollments e JOIN classes c ON c.id = e.class_id WHERE c.owner_user_id IN {MINE}) x);
         DELETE FROM classes WHERE owner_user_id IN {MINE}; DELETE FROM users WHERE google_sub LIKE 'seed-p11-%' OR google_sub LIKE 'p11-%';
         DELETE FROM domain_rules WHERE note = 'p-11 test'; DELETE FROM rate_limits;""")
@@ -61,6 +64,7 @@ def person(who, name, role="student"):
     sql(f"""INSERT INTO users (public_id, google_sub, role, role_source, approval, email, email_domain, display_name, created_at) VALUES
         (LEFT(MD5('{who}'), 12), 'seed-p11-{who}', '{role}', '{'question' if adult else 'domain'}', '{'approved' if adult else 'none'}',
          {f"'{who}@school.example'" if adult else 'NULL'}, 'school.example', '{name}', UTC_TIMESTAMP());""")
+    if adult: sql("INSERT IGNORE INTO staff_tour (user_id, chapter, seen_at) SELECT id, 'offered', UTC_TIMESTAMP() FROM users WHERE role <> 'student';")   # the guided tour opens by itself on a first visit (tools/test_tour.py)
 
 class Google:
     """A pretend Google: the server's config gets its public key, and this signs what Google would send to the page."""
@@ -120,10 +124,12 @@ class Page(driver.Browser):
     def refused(self, codes, path, why):
         """The server's answers that this part of the test asks for: only these codes, only on this path below /api/v1/."""
         self.expect(rf"\[request\] ({codes}) {re.escape(SITE)}/api/v1/{path}(\?|$)", why)
-    def go(self, path="/", settle=True):
+    def go(self, path="/", settle=True, yes=True):
+        """yes: a child who is still signed in answers the question "Are you ...?" (the part "who" looks at that question itself)."""
         self.call("POST", "/url", {"url": "about:blank"}); self.call("POST", "/url", {"url": SITE + path})
         self.wait("window.SD&&SD.App&&SD.App.mode==='title'&&!document.getElementById('title').hidden", 60, "the title")
         if settle: self.wait("SD.Account.state!=='wait'&&SD.Account.ready.then(()=>true)", 20, "an answer about accounts"); time.sleep(.4)
+        if settle and yes and self.ev("!!document.querySelector('#acctBox .acct-who')"): self.ev("document.querySelector('#acctBox .acct-who button').click();0"); time.sleep(.3)
     def maybe(self, expr, secs=10): return super().maybe(expr, secs * 4)   # this computer is often very busy; a good answer costs no time
     def wait(self, js, secs=15, what=None):
         good = self.maybe(js, secs)
@@ -140,10 +146,15 @@ class Page(driver.Browser):
     def press(self, t):
         js = f"{FIND}({json.dumps(t)})"
         if not self.wait(f"{js}&&!{js}.disabled", 15, f"a button “{t}”"): raise RuntimeError(f"no button “{t}”")
-        self.wait_for("[].every.call(document.querySelectorAll('.acct-card,.title-card'),c=>c.getAnimations().every(a=>a.playState==='finished'))", 5)   # a card that still slides in would be missed
-        self.ev(js + ".scrollIntoView({block:'nearest'})")
-        x, y = self.ev(f"(function(){{var r={js}.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}})()")
-        self.click(x, y); time.sleep(.2)
+        self.maybe("[].every.call(document.querySelectorAll('.acct-card,.title-card'),c=>c.getAnimations().every(a=>a.playState==='finished'))", 5)   # a card that still slides in would be missed
+        for _ in range(4):      # on a busy computer the page may still move between the measuring and the click: only a click that missed the button is repeated
+            self.ev("if(!window.__hears){window.__hears=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button,a,label');if(b)window.__hit=(b.getAttribute('aria-label')||b.textContent||'').replace(/\\s+/g,' ').trim()},true)};window.__hit='';0")
+            self.ev(js + ".scrollIntoView({block:'nearest'})")
+            x, y = self.ev(f"(function(){{var r={js}.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}})()")
+            self.click(x, y); time.sleep(.2)
+            hit = self.ev("window.__hit")
+            if hit is None or hit.startswith(t) or not self.ev(f"!!{js}"): break      # None: the click went to another page
+            print(f"      the click meant for “{t}” missed (it met “{hit}”): once more", flush=True)
     def tap_code(self, code):
         for c in code.replace("-", ""): self.press(c)
     def test_sign_in(self, who):
@@ -152,9 +163,13 @@ class Page(driver.Browser):
         self.ev(f"document.querySelector('#acctScreen input').value={json.dumps(who)};0"); self.press("Sign in")
     def google(self, *who, press=True, **more):
         """Tap Google's button, and let pretend Google answer the page."""
+        self.choose_google()
         self.wait("document.getElementById('fakeGoogle')&&window.__gis", 15, "Google's button")
         if press: self.press("G Sign in with Google")
         nonce = self.ev("__gis.nonce"); self.ev(f"__gis.callback({{credential:{json.dumps(GOOGLE.token(nonce, *who, **more))}}});0")
+    def choose_google(self):
+        """Our own button first: only then is Google's script there."""
+        if not self.ev("!!document.getElementById('fakeGoogle')"): self.press("Sign in with Google")
     def dress(self):
         """Through the look pages to the town."""
         self.wait("SD.App.mode==='create'&&!document.getElementById('create').hidden", 20, "the dressing page")
@@ -226,7 +241,7 @@ def new_student():
     with Page(google=True) as p:
         p.name = "new student"
         t = p.text()
-        ok("your character, coins and house are saved on this computer" in t and "school account" not in t and p.ev("document.querySelector('#acctBox a').getAttribute('href')") == "/legal/privacy.html", "the title says what is saved, with a Privacy link")
+        ok("your character, coins and house are saved to your account" in t and p.ev("document.querySelector('#acctBox a').getAttribute('href')") == "/legal/privacy.html", "the title says what is saved, with a Privacy link")
         ok(all(x in t for x in ("I have a class code", "Or play on this computer", "New player")), "three ways in: Google, class code, guest")
         p.look("title-out", zoom=True)
         p.google("p11-maya", "maya.rivera.secret@student.school.example", "Maya", "Rivera", hd="student.school.example")
@@ -246,8 +261,8 @@ def new_student():
         ok(p.ev("document.getElementById('pinPad').hidden&&document.getElementById('settings').hidden&&document.getElementById('gsPicker').hidden"), "no PIN pad and no old teacher settings")
         ROOM["teacher"]("PATCH", f"/teacher/classes/{ROOM['fir']['id']}/students/{value('SELECT public_id FROM users WHERE google_sub = \"p11-maya\"')}", {"appearance_grade": 4})
         p.ev("SD.Account.beat()"); ok(p.wait("SD.save.player.grade===4", 8), "the teacher changes the grade: the town follows")
-        p.wait("JSON.parse(localStorage.getItem('snowDay.v1')).players[0].grade===4", 8)
-        disk = json.loads(p.ev("localStorage.getItem('snowDay.v1')"))["players"][0]
+        p.wait("JSON.parse(localStorage.getItem('snowDay.acct.'+SD.save.account)).players[0].grade===4", 8)
+        disk = json.loads(p.ev("localStorage.getItem('snowDay.acct.'+SD.save.account)"))["players"][0]
         ok(disk["grade"] == 4 and not disk.get("email") and not disk.get("googleSub"), "saved, without an address or a Google id")
         s = p.storage() + p.ev("document.documentElement.outerHTML"); ok("secret" not in s and "Rivera" not in s and "school.example" not in s, "address, last name and school are nowhere in the page or the storage")
         p.press_id("homeBtn"); p.title(); p.sees("Fir Room"); p.look("title-student", zoom=True)
@@ -280,8 +295,9 @@ def code():
         for key in ("fir", "elm"):
             p.go("/?join=" + ROOM[key]["code"]); p.press("Go"); p.card("move"); p.press("Yes, move me"); p.card("joined")
         p.go("/?join=" + ROOM["fir"]["code"]); p.press("Go"); p.card("move"); p.press("Yes, move me"); p.sees("You have changed classes three times today"); ok("lot of tries" not in p.text() and "You are still in your class" in p.text(), "a fourth move in a day: the real reason"); p.look("move-enough")
+        if time.time() % 900 > 780: time.sleep(901 - time.time() % 900)   # five wrong codes in a quarter-hour OF THE CLOCK: all six tries must fall in one
         for _ in range(6):
-            p.go("/?join=XXX-XXX"); p.press("Go"); p.wait_for("/that code did not work|wait a minute/i.test(document.getElementById('acctScreen').innerText)")   # leaving before the answer: the try may not count
+            p.go("/?join=XXX-XXX"); p.press("Go"); p.maybe("/that code did not work|wait a minute/i.test(document.getElementById('acctScreen').innerText)")   # leaving before the answer: the try may not count
         p.sees("Let’s wait a minute"); ok(not re.search(r"slow_down|429|\d{3}", p.text().split("Go")[0]), "too many wrong codes: kind words, no number"); p.look("code-slow"); no_limits()
     person("newkid", "Alder J.")
     with Page() as p:                                                    # the server's call is not merged yet: this page answers it itself
@@ -308,21 +324,24 @@ def adults():
     print("\n== grown-ups ==")
     GOOGLE.on()
     with Page(google=True) as p:
+        p.refused("403", r"(me/save|sync)", "an adult nobody has approved has no save at the server: the game keeps it on this computer")
         p.name = "a new adult"
         p.google("p11-dana", "dana.secret@office.example", "Dana", "Poe", hd="office.example")
         p.card("role"); p.look("role", zoom=True); p.press("I’m a teacher"); p.card("adult"); ok(p.ev(f"{FIND}('Make my account').disabled"), "the terms come first"); p.look("adult")
         p.press("I am an adult"); p.press("Make my account")
-        p.wait("location.pathname==='/teach/'&&document.body.innerText.includes('Enter teacher code or await approval')", 25, "the teacher page with the waiting words"); ok("/teach/" in p.ev("location.pathname"), "a new teacher goes to the teacher page and waits there")
+        p.wait("location.pathname==='/teach/'&&/Enter teacher code or await approval|waiting for approval/.test(document.body.innerText)", 25, "the teacher page with the waiting words"); ok("/teach/" in p.ev("location.pathname"), "a new teacher goes to the teacher page and waits there")
         p.go("/"); p.sees("Enter teacher code or await approval"); ok("secret" not in p.ev("document.documentElement.outerHTML") + p.storage(), "back in the game: the waiting words, no address"); p.look("title-adult-waiting", zoom=True)
         p.press("Teacher test play"); p.card("grade"); p.look("grade-adult", grade_ok=True, words=False); p.press("5th grade"); p.press("Play"); p.dress()
         ok(p.sees("Teacher test play") and p.player()["grade"] == 5 and value("SELECT COUNT(*) FROM enrollments e JOIN users u ON u.id=e.user_id WHERE u.google_sub='p11-dana'") == "0", "test play is marked, and belongs to no class"); p.look("town-adult", words=False)
     flag("student_signup", "open")
     with Page(google=True) as p:
+        p.refused("403", r"(me/save|sync)", "an adult nobody has approved has no save at the server: the game keeps it on this computer")
         p.name = "a player who needs a code"
         p.google("p11-sam", "sam.secret@home.example", "Sam", "Lee", hd="home.example"); p.card("role"); p.press("No, I’m here to play"); p.card("code")
         p.press("Back"); p.sees("Ask your teacher or grown-up for a class code"); p.look("title-needs-code")
         p.press("Play on this computer"); ok(p.wait("document.getElementById('newBtn').getClientRects().length>0", 5), "without a code: guest play on this computer")
     with Page(google=True) as p:
+        p.refused("403", r"(me/save|sync)", "an adult nobody has approved has no save at the server: the game keeps it on this computer")
         p.name = "a waiting parent with a class link"; who = lambda: value("SELECT CONCAT(role, ' ', approval, ' ', IFNULL(email, '-')) FROM users WHERE google_sub='p11-pat'")
         p.google("p11-pat", "pat.secret@office.example", "Pat", "Oak", hd="office.example"); p.card("role"); p.press("I’m a parent"); p.press("I am an adult"); p.press("Make my account"); p.wait("location.pathname==='/teach/'", 20)
         p.go("/?join=" + ROOM["fir"]["code"]); p.card("adultlink"); ok("Nothing was changed" in p.text(), "a waiting parent opens a class link: an explanation"); p.look("adult-link", zoom=True); p.press("OK"); p.sees("Hi, Pat O.")
@@ -331,25 +350,27 @@ def adults():
         p.press("Sign out"); p.press("Yes, sign out"); p.wait("SD.Account.state==='out'", 30); p.go("/?join=" + ROOM["fir"]["code"]); p.card("code"); p.press("Go"); p.card("signin")
         p.google("p11-pat", "pat.secret@office.example", "Pat", "Oak", hd="office.example"); p.card("adultlink"); ok(who() == "parent pending pat.secret@office.example", "the same when the parent signs in after typing the code")
     with Page(google=True) as p:
+        p.refused("403", r"(me/save|sync)", "an adult nobody has approved has no save at the server: the game keeps it on this computer")
         p.name = "a child who tapped teacher"
         p.google("p11-ivy", "ivy.secret@office.example", "Ivy", "Moss", hd="office.example"); p.card("role"); p.press("I’m a teacher"); p.press("I am an adult"); p.press("Make my account"); p.wait("location.pathname==='/teach/'", 20)
         p.go("/"); p.press("I’m a student, I have a class code"); p.tap_code(ROOM["fir"]["code"]); p.press("Go"); p.card("ask"); p.press("Yes, join"); p.card("joined"); p.press("Let’s go!"); p.dress()
         ok(value("SELECT CONCAT(role, IFNULL(email, '-')) FROM users WHERE google_sub='p11-ivy'") == "student-" and p.player()["grade"] == 2 and p.ev(no_picker), "a child who tapped “teacher” becomes a student with a class code")
     flag("student_signup", "pilot")
     with Page(google=True) as p:
+        p.refused("403", r"(me/save|sync)", "an adult nobody has approved has no save at the server: the game keeps it on this computer")
         p.refused("403", r"auth/google", "a school that is not in the pilot")
         p.name = "a school that is not open"
         p.google("p11-kim", "kim.secret@student.other.example", "Kim", "Day", hd="student.other.example"); p.card("stop"); ok("not open for this account" in p.text(), "a school that is not in the pilot: kind words"); p.look("blocked")
     GOOGLE.off()
     with Page() as p:
+        p.refused("403", r"(me/save|sync)", "an adult nobody has approved has no save at the server: the game keeps it on this computer")
         p.name = "a known teacher"
         p.test_sign_in("seed-teacher-1"); ok(p.wait("location.pathname==='/teach/'&&document.body.innerText.includes('Pinecone Room')", 25, "the teacher's classes"), "a known teacher goes to the teacher page")
         p.go("/"); p.sees("Hi, Teacher 1!"); p.look("title-adult")
 
 def put_away(p, pid, name):
-    """What the storage still says about a player who was put away."""
-    disk = json.loads(p.ev("localStorage.getItem('snowDay.v1')")); q = next((x for x in disk["players"] if x["id"] == pid), None)
-    return bool(q) and name not in p.storage() and q["name"] == "Player" and not q["access"]["largePrint"] != "normal" and not q["classId"] and not any(a["playerId"] == pid for a in disk["settings"]["teacherAlerts"])
+    """Signed out: the storage has neither the name nor the save. Only with something unsent is there a sealed text, without a name."""
+    return name not in p.storage() and f"snowDay.acct.{pid[5:]}" not in p.storage() and p.ev("SD.save.account===null")
 def not_you():
     print("\n== “Not you?” on a shared computer ==")
     person("bye", "Juniper E."); person("next", "Laurel K."); guest = {"players": [{"id": "g1", "name": "Ada", "grade": 3, "coins": 40, "look": {"type": "girl"}}], "settings": {"v": 3}}
@@ -363,7 +384,7 @@ def not_you():
         p.ev("SD.save.flush();localStorage.setItem('snowDay.v1.bak',SD.save.dayKey()+'|'+localStorage.getItem('snowDay.v1'))")   # as on the next visit: the spare copy has the player too
         ok(p.storage().count("Juniper") >= 2 and pid in p.storage(), "the player is saved on this computer while signed in")
         p.press_id("soundBtn"); ok(p.ev("!!document.getElementById('acctAddGoogle')&&document.getElementById('acctAddGoogle').hidden"), "the signed-in menu has the place for “Add Google sign-in”"); p.press("Sign out"); p.card("bye"); p.look("sign-out"); p.press("No, stay"); ok(p.ev("SD.App.mode==='hub'&&!SD.E.paused&&!!SD.save.player"), "“No, stay”: the town goes on")
-        p.press_id("homeBtn"); p.title(); p.press("Not you?"); p.card("bye"); ok("put your player away" in p.text() and "get it back" in p.text(), "signing out says what happens to the player"); p.press("Yes, sign out")
+        p.press_id("homeBtn"); p.title(); p.press("Not you?"); p.card("bye"); ok("Your player is saved" in p.text() and "get it back" in p.text(), "signing out says what happens to the player"); p.press("Yes, sign out")
         p.wait(out, 30); p.sees("I have a class code"); time.sleep(.5)
         ok(put_away(p, pid, "Juniper"), "put away: no name, supports, class or notes left in the storage, also not in the spare copy")
         ok(p.cards() == ["Ada"], f"the title offers the guest and nobody else {p.cards()}"); ok('"coins":40' in p.ev("localStorage.getItem('snowDay.v1')"), "the guest player is untouched")
@@ -376,7 +397,7 @@ def not_you():
         p.ev("(function(){var d=JSON.parse(localStorage.getItem('snowDay.v1'));d.players.find(x=>x.id==='g1').coins=77;localStorage.setItem('snowDay.v1',JSON.stringify(d))})()")   # a third tab saved coins meanwhile
         p.press("Not you?"); p.press("Yes, sign out"); time.sleep(1); p.wait(out, 30); p.sees("I have a class code"); p.call("POST", "/window", {"handle": one})
         ok(p.wait(out, 30), "signed out in another tab: this one goes back to the title")
-        time.sleep(3); ok(put_away(p, pid, "Juniper") and '"coins":77' in p.ev("localStorage.getItem('snowDay.v1')") and '"coins":50' in p.ev("localStorage.getItem('snowDay.v1')"), "and writes no name back; the coins of both are kept"); ok(p.cards() == ["Ada"], "nor shows the player")
+        time.sleep(3); ok(put_away(p, pid, "Juniper") and '"coins":77' in p.ev("localStorage.getItem('snowDay.v1')"), "and writes no name back; the guest's coins are kept"); ok(p.cards() == ["Ada"], "nor shows the player")
 
 def closed():
     print("\n== Google's window closes without signing in ==")
@@ -384,7 +405,7 @@ def closed():
     with Page(google=True) as p:
         p.refused("400", r"auth/google", "a broken answer from Google")
         p.name = "closed window"
-        p.wait("document.getElementById('fakeGoogle')"); p.press("G Sign in with Google"); p.ev("window.dispatchEvent(new Event('focus'));0")
+        p.choose_google(); p.wait("document.getElementById('fakeGoogle')"); p.press("G Sign in with Google"); p.ev("window.dispatchEvent(new Event('focus'));0")
         p.card("closed"); t = p.text(); ok("Your school may need to allow Snow Day. Show this to your teacher" in t and "I have a class code" in t, "the note for the teacher, and the class code beside it"); p.look("window-closed", zoom=True)
         p.ev("__gis.callback({credential:'broken'});0"); p.card("signin"); p.sees("That did not work. Please try the button again."); p.look("late-refusal"); ok(True, "Google's answer comes late and is refused: said on the screen"); p.press("Back"); p.sees("I have a class code")
         p.press("I have a class code"); p.card("code"); p.press("Back"); p.sees("Or play on this computer")
@@ -405,7 +426,7 @@ def expired():
         p.name = "expired and offline"
         p.test_sign_in("seed-p11-exp"); p.sees("Fir Room"); p.press("Play"); p.dress(); p.ev("SD.save.addCoins(11)")
         out(); p.ev("SD.Account.beat()"); p.card("again"); ok("Your snow day is safe" in p.text() and p.ev("SD.E.paused&&SD.save.player.coins===11"), "a gentle card; the player and the coins are there"); p.look("sign-in-again", zoom=True)
-        p.press("Keep playing"); ok(p.wait("SD.AccountUI.screen===null&&!SD.E.paused&&document.getElementById('acctLine').textContent.startsWith('Signed out')", 5), "“Keep playing” goes on, with a small line"); p.look("town-signed-out", words=False)
+        p.press("Keep playing"); ok(p.wait("SD.AccountUI.screen===null&&!SD.E.paused&&document.getElementById('acctLine').textContent==='Sign in to save'", 5), "“Keep playing” goes on, with a small line"); p.look("town-signed-out", words=False)
         pid = p.player()["id"]; p.press_id("homeBtn"); p.title(); p.sees("Sign in again to get your player back"); ok("Rowan" not in p.text() and not p.cards() and put_away(p, pid, "Rowan"), "back at the title nobody can go on as this child"); p.look("title-expired")
         flag("maintenance", "on"); p.go("/"); ok("Rowan" not in p.text() and p.ev("SD.Account.state") == "off" and not p.cards(), "and not after a reload while the server is away"); flag("maintenance", "off"); p.go("/")
         p.test_sign_in("seed-p11-exp"); p.sees("Fir Room"); p.press("Play"); p.town(); me = p.player(); ok(me["coins"] == 11 and me["name"] == "Rowan F.", "signed in again: the same player")
@@ -415,9 +436,9 @@ def expired():
         p.ev("document.cookie='sd_here=; path=/; max-age=0';0"); p.go("/"); ok("Rowan" not in p.text(), "but not once the browser was closed (its cookies are gone)"); flag("maintenance", "off"); p.go("/"); p.press("Play"); p.town()
         out(); p.ev("SD.Account.beat()"); p.card("again"); p.test_sign_in("seed-p11-oth"); ok(p.wait("SD.App.mode==='title'&&document.body.innerText.includes('Hi, Hazel!')", 20), "somebody else signs in there: back to the title, as themselves")
         p.go("/"); p.press("Play"); p.dress(); p.ev("SD.save.addCoins(5)")
-        web_stop(); p.ev("SD.Account.beat()"); ok(p.sees("Not connected: your progress is saved on this Chromebook for now"), "the server stops: a small line"); p.look("town-offline", words=False)
+        web_stop(); p.ev("SD.Account.beat()"); ok(p.sees("Not connected. Saved here for now"), "the server stops: a small line"); p.look("town-offline", words=False)
         a = p.ev("SD.E.renderer.info.render.frame"); p.ev("SD.save.addCoins(3)"); time.sleep(.6)
-        ok(p.ev("SD.E.renderer.info.render.frame") > a and p.player()["coins"] == 8 and p.wait("localStorage.getItem('snowDay.v1').includes('\"coins\":8')", 8), "play and saving go on")
+        ok(p.ev("SD.E.renderer.info.render.frame") > a and p.player()["coins"] == 8 and p.wait("localStorage.getItem('snowDay.acct.'+SD.save.account).includes('\"coins\":8')", 8), "play and saving go on")
         p.ev("SD.App.startGame('sled');0"); ok(p.wait("SD.Games.current()==='sled'", 30), "a game still starts"); p.ev("SD.Games.quit();0"); p.town()
         web_start(); p.ev("SD.Account.beat()"); ok(p.wait("document.getElementById('acctLine').hidden", 10), "the server is back: the line goes away")
         flag("maintenance", "on")
@@ -425,7 +446,8 @@ def expired():
         p.press("Play"); ok(p.town() and p.player()["coins"] == 8, "playing without the server")
         flag("maintenance", "off")
         p.press_id("homeBtn"); p.title()
-        web_stop(); p.press("Not you?"); p.press("Yes, sign out"); p.wait("!SD.Account.user", 20); ok("Hazel" not in p.storage() and p.ev("SD.save.players.some(x=>x.coins===8)"), "signing out without the server puts the player away too")
+        pid = p.ev("SD.save.account"); web_stop(); p.ev("SD.save.player=SD.Account.player();SD.save.addCoins(1);SD.save.player=null;0")            # something the server does not have
+        p.press("Not you?"); p.press("Yes, sign out"); p.wait("!SD.Account.user&&SD.AccountUI.screen===null", 20); got = p.ev(f"SD.Sync.openStore().then(s=>s.all('{pid}')).then(l=>l.filter(e=>e.type==='coins').map(e=>[e.d.amount,!!e.m]))"); ok("Hazel" not in p.storage() and p.ev("SD.save.account===null") and [1, True] in got, "signing out without the server: the coin it does not have waits under a seal, no name is left", got)
         web_start(); p.go("/"); ok(p.wait("SD.Account.state==='out'", 10) and p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401, "and the server hears of it at the next start")
 
 def guest():
@@ -544,7 +566,60 @@ def signs():
     ok(re.findall(r"'(\w+)' => '", pics) == [x["id"] for x in names], "the twelve pictures are the server's, in its order")
     ok("console." not in js, "the screens write nothing to the console")
 
-PARTS = {"signs": signs, "built": built, "new": new_student, "code": code, "adults": adults, "notyou": not_you, "closed": closed, "expired": expired, "guest": guest, "keys": keys, "pictures": pictures}
+def who():
+    print("\n== “Are you ...?”: a fresh start with somebody signed in ==")
+    person("w", "Tansy P."); Person("seed-p11-w")("POST", "/me/class/join", {"code": ROOM["fir"]["code"]})
+    out = "window.SD&&SD.App&&SD.App.mode==='title'&&!SD.Account.user&&SD.Account.state==='out'"
+    with Page() as p:
+        p.name = "who is there"
+        p.test_sign_in("seed-p11-w"); p.sees("Hi, Tansy!"); ok(p.ev("!document.querySelector('.acct-who')"), "just signed in: not asked again")
+        p.press("Play"); p.dress(); p.ev("SD.save.addCoins(6);0")
+        p.go("/", yes=False); t = p.text(); ok("Are you Tansy?" in t and "Play" not in t and "Hi," not in t, "a fresh start: asked first, no Play", t[:200]); ok("Are you Tansy?" in p.ev("__said.slice(-1)[0]||''") and "No, I’m not" in p.ev("__said.slice(-1)[0]||''"), "and aloud, with both answers")
+        r = p.ev("[].map.call(document.querySelectorAll('.acct-who button'),b=>{const r=b.getBoundingClientRect(),c=getComputedStyle(b);return [Math.round(r.width),Math.round(r.height),c.backgroundImage+c.backgroundColor]})"); ok(len(r) == 2 and abs(r[0][0] - r[1][0]) < 3 and r[0][1:] == r[1][1:] and r[0][1] >= 60, "two equal buttons", r); p.look("who-title", zoom=True)
+        p.press("Yes, I’m Tansy"); p.sees("Hi, Tansy!"); p.press("Play"); p.town(); p.press_id("homeBtn"); p.title(); p.sees("Hi, Tansy!"); ok(True, "yes: plays, and is not asked again before the next start")
+        p.go("/", yes=False); p.press("No, I’m not"); p.wait(out, 40, "the title, signed out"); time.sleep(1); ok("Tansy" not in p.text() + p.storage() and p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401, "no: signed out properly, nobody's name, also at the server")
+        ok(value("SELECT balance FROM wallets w JOIN users u ON u.id=w.user_id WHERE u.google_sub='seed-p11-w'") == "6", "and the coins had been sent")
+
+def first_time():
+    print("\n== a brand-new child: signs in, dresses, learns the town; and after a fresh start is asked first ==")
+    person("ft", "Robin F."); Person("seed-p11-ft")("POST", "/me/class/join", {"code": ROOM["fir"]["code"]})
+    with Page() as p:
+        p.name = "first time"; p.inject = p.inject.replace("window.SD_TOWN_TEST={noIntro:true};", ""); p.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": "window.SD_TOWN_TEST={};"}); p.go("/")
+        p.test_sign_in("seed-p11-ft"); p.sees("Hi, Robin!"); ok(p.ev("!document.querySelector('.acct-who')"), "no question right after signing in"); p.press("Play")
+        p.wait("SD.App.mode==='create'&&!document.getElementById('create').hidden", 20, "the dressing page")
+        for _ in p.ev("[].map.call(document.querySelectorAll('#ctabs .tab'),b=>b.textContent)"): p.press_id("createGo")
+        ok(p.wait("window.SD_TOUR", 60), "after dressing up the first-time tour begins"); at = p.ev("SD_TOUR.step"); p.ev("SD.save.flush();0")
+        p.go("/", yes=False); ok("Are you Robin?" in p.text() and not p.ev("window.SD_TOUR||null"), "a fresh start in the middle of it: first the question, no tour behind it")
+        p.press("Yes, I’m Robin"); p.press("Play"); ok(p.wait("window.SD_TOUR", 60) and p.ev("SD_TOUR.step") == at, "then the tour goes on where it was", (at, p.ev("window.SD_TOUR&&SD_TOUR.step")))
+
+def left_open():
+    print("\n== “Sign out” that the server has not heard ==")
+    teach = "document.body.innerText"
+    with Page() as p:
+        p.expect(r"\[request\] (net::ERR_CONNECTION_REFUSED|503) ", "the test stops the server, and closes it for repairs")
+        p.name = "not signed out yet"
+        p.test_sign_in("seed-p11-teach"); p.wait("location.pathname==='/teach/'&&" + teach + ".includes('Fir Room')", 25, "the classes"); p.go("/"); p.sees("Robin T.")
+        web_stop(); p.press("Sign out"); p.press("Yes, sign out"); p.sees("You are NOT signed out yet"); t = p.text(); ok("close this browser" in t and "Try again" in t, "a grown-up is told in plain words, and what to do"); p.look("not-signed-out", zoom=True)
+        ok("NOT signed out" in " ".join(p.ev("__said")) and "sd_here" not in p.ev("document.cookie") and p.ev("!SD.Account.user"), "said aloud too; here nobody is signed in any more")
+        p.press("Try again"); p.sees("Still not connected"); web_start()
+        p.call("POST", "/url", {"url": SITE + "/teach/"}); p.wait(teach + ".length>40", 25); time.sleep(1.5)
+        ok(p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401 and "Fir Room" not in p.ev(teach), "the next person opens the teacher page: the old sign-in ends first, no class is shown")
+        ok("out" not in p.ev("localStorage.getItem('snowDay.account.v1')"), "and the mark is gone")
+        p.go("/"); p.test_sign_in("seed-p11-teach"); p.wait("location.pathname==='/teach/'&&" + teach + ".includes('Fir Room')", 25); p.ev("[...document.querySelectorAll('button')].find(b=>/Your account/.test(b.getAttribute('aria-label')||b.textContent)).click();0"); time.sleep(.6); web_stop(); p.ev("[...document.querySelectorAll('button,[role=menuitem]')].find(b=>/^Sign out$/.test(b.textContent.trim())).click();0"); time.sleep(1.5)
+        ok(p.ev("(JSON.parse(localStorage.getItem('snowDay.account.v1'))||{}).out") == 2, "“Sign out” on the teacher page without a network leaves the same mark"); web_start(); p.go("/"); ok(p.ev("fetch('/api/v1/me').then(r=>r.status)") == 401, "and the game ends it")
+    person("lo", "Wren L.")
+    with Page() as p:
+        p.expect(r"\[request\] (net::ERR_CONNECTION_REFUSED|503) ", "the test stops the server, and closes it for repairs")
+        p.name = "a child, and nobody touches the page"
+        p.test_sign_in("seed-p11-lo"); p.sees("Hi, Wren!"); web_stop(); p.press("Not you?"); p.press("Yes, sign out"); p.sees("Ask a grown-up"); ok("Wren" not in p.storage(), "a child is told to ask a grown-up; no name left"); p.look("not-signed-out-child")
+        web_start(); n = "SELECT COUNT(*) FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.google_sub='seed-p11-lo' AND s.revoked_at IS NULL"
+        for _ in range(40):
+            if value(n) == "0": break
+            time.sleep(.5)
+        ok(value(n) == "0", "the server is back: the page ends the sign-in by itself"); p.wait("window.SD&&SD.App&&SD.App.mode==='title'&&SD.Account.state==='out'&&!document.querySelector('.acct-undone')", 30, "the ordinary title")
+        flag("maintenance", "on"); p.ev("localStorage.setItem('snowDay.account.v1',JSON.stringify({on:1,out:1}));0"); p.go("/"); ok(p.sees("You are NOT signed out yet"), "still said after a reload while the server is closed"); flag("maintenance", "off")
+
+PARTS = {"who": who, "first": first_time, "left": left_open, "signs": signs, "built": built, "new": new_student, "code": code, "adults": adults, "notyou": not_you, "closed": closed, "expired": expired, "guest": guest, "keys": keys, "pictures": pictures}
 def main():
     global GOOGLE
     want = sys.argv[1:] or list(PARTS)

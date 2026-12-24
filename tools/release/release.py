@@ -6,7 +6,7 @@ Usage:  git tag v2027.01.1 && python3 tools/release/release.py     the real site
         --legal-values FILE the owner's private file for the pages in legal/ (default: ~/snowday-private/legal-values.json)
         --legal-draft       practice only: the privacy pages may be unfinished, and carry a "DRAFT: not yet approved" banner
         --packed-models     see tools/make_web.py; for a host that does not compress 3D models itself
-        --enforce-csp       see tools/make_web.py; after two weeks without reports
+        --report-only-csp   see tools/make_web.py: never with accounts on
         --index             let search engines in
 
 Result: dist/release/<name>/ (what each file is for: docs/RELEASE.md). It contacts no server and holds no address,
@@ -69,7 +69,7 @@ def pack(folder, inside, zip_path, when):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--practice", action="store_true")
     ap.add_argument("--legal-values")
-    for flag in ("--packed-models", "--enforce-csp", "--index", "--legal-draft"): ap.add_argument(flag, action="store_true")
+    for flag in ("--packed-models", "--enforce-csp", "--report-only-csp", "--index", "--legal-draft"): ap.add_argument(flag, action="store_true")
     a = ap.parse_args()
     if a.legal_draft and not a.practice: stop("--legal-draft is for --practice only. The real site needs the finished privacy pages.")
     legal = os.path.abspath(os.path.expanduser(a.legal_values or legal_fill.DEFAULT))
@@ -93,7 +93,7 @@ def main():
         # The server drops every word of a save that is not in this list, so an old list would lose what children chose.
         if subprocess.run([sys.executable, os.path.join(copy, "tools/export_words.py"), "--check"]).returncode:
             shutil.rmtree(out); stop("server/words.json is out of date. Run python3 tools/export_words.py and commit the file.")
-        flags = [f for f, on in (("--packed-models", a.packed_models), ("--enforce-csp", a.enforce_csp), ("--index", a.index), ("--legal-draft", a.legal_draft)) if on]
+        flags = [f for f, on in (("--packed-models", a.packed_models), ("--report-only-csp", a.report_only_csp), ("--index", a.index), ("--legal-draft", a.legal_draft)) if on]
         if legal: flags += ["--legal-values", legal]
         if subprocess.run([sys.executable, os.path.join(copy, "tools/make_web.py"), "--build", name, "--out", site, *flags]).returncode:
             shutil.rmtree(out); stop("the build failed.")

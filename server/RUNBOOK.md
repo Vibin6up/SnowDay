@@ -118,6 +118,10 @@ Where it says "also on the owner page", Owner > Site does the same with a button
 `accounts_mode`. Starts as: `off`. In the pilot: optional. Off: nobody can sign in, everybody plays as a guest. `optional`: people sign in or play as a guest. `required`: everybody signs in.
 Command: `php ~/snowday-app/bin/flags.php accounts_mode optional`. *You see it:* the game's first page shows "I have a class code".
 
+### The school day (no switch: a line in the config)
+`default_tz` in `config.php`: the time zone of the school. Everything that happens once a day goes from midnight to midnight there, for all classes and for play at home in the evening. No teacher, class or computer chooses it, and a computer with a wrong clock changes nothing.
+The owner page shows it under the numbers ("School day: ..."). Leave it as it is once children play: moving it moves the days in Reports from then on. A name that is no time zone stops the server, and `sh switch.sh check` says so.
+
 ### New students
 `student_signup`. Starts as: `pilot`. In the pilot: pilot. `pilot`: only children of the schools whose endings you entered. `open`: every student address. Change it only when Snow Day opens to other schools. Also on the owner page.
 Command: `php ~/snowday-app/bin/flags.php student_signup pilot`. *You see it:* Owner > School emails says "only my school".
@@ -139,7 +143,7 @@ Command: `php ~/snowday-app/bin/flags.php allow_classless_students on`. *You see
 Command: `php ~/snowday-app/bin/flags.php picture_login on`. *You see it:* "Picture cards" can be picked under "How students sign in".
 
 ### Answers go to the server
-`answers_upload`. Starts as: `off`. In the pilot: on, if reports are in the pilot (go / no-go, line 11). The server keeps each answer for 90 days, and Reports show them. Off: Reports stay at "No answers yet", whatever the children do. It needs a version with account saves. Answers from before it was on are not in the reports. Also on the owner page.
+`answers_upload`. Starts as: `off`. In the pilot: on, if reports are in the pilot (go / no-go, line 11). The server keeps each answer for 90 days, and Reports show them. Off: Reports stay at "No answers yet", whatever the children do. The proof before the first morning: on the practice site a practice child answers a few questions, and the teacher sees them under Reports (practice days, day 2, last step). Answers from before it was on are not in the reports. Also on the owner page.
 Command: `php ~/snowday-app/bin/flags.php answers_upload on`. *You see it:* a child answers a few questions, and after some minutes they count under Reports.
 
 ### Who counts the coins
@@ -174,7 +178,7 @@ Command: `php ~/snowday-app/bin/flags.php mp_snowball off`
 | Switch | Starts as | In the pilot | What it does |
 |---|---|---|---|
 | `maintenance` | `off` | off | On: the site answers "Snow Day is taking a short break", and everybody plays as a guest. A restore switches it on by itself; you switch it off at the end. |
-| `ledger_enforce` | `off` | off | Off: a coin report that looks unlikely counts, and you get a note of it. On: it is refused. Switch it on only when the builder and you have looked at a few weeks of notes and found honest children in none of them. |
+| `ledger_enforce` | `off` | off | Every coin is written down at the server either way. Off: a coin report that looks unlikely counts, and you get a note of it. On: it is refused. This one is your decision, and no release changes it. Switch it on only when the builder and you have looked at a few weeks of notes and found honest children in none of them. |
 | `min_build` | `(none)` | (none) | The oldest version of the game that may play. Nothing uses this yet. |
 | `default_lots` | `10` | 10 | Houses in a neighborhood. For later. |
 | `default_presence_cap` | `10` | 10 | Children seen together in one place. For later. |

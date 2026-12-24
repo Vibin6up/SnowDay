@@ -187,7 +187,7 @@ def main(tmp):
         code, out = check(site, A); ok(code == 0 and "note" not in out, "check_site passes on the live site", out)
 
         # ---------- headers, looked at here too, not only through check_site ----------
-        s, h, _ = get(site, "/"); ok(h["cache-control"] == ["no-cache"] and "content-security-policy-report-only" in h and "content-security-policy" not in h, "game page: no-cache, policy only reports", h)
+        s, h, _ = get(site, "/"); ok(h["cache-control"] == ["no-cache"] and "content-security-policy-report-only" not in h and len(h["content-security-policy"]) == 1 and "script-src 'self' https://accounts.google.com/gsi/client" in h["content-security-policy"][0], "game page: no-cache, the policy blocks", h)
         s, h, b = get(site, f"/js/main.js?v={A}"); ok(h["cache-control"] == ["public, max-age=31536000, immutable"] and h.get("content-encoding") == ["gzip"], "script: a year, compressed", h)
         s2, h2, b2 = get(site, f"/js/main.js?v={A}", If_None_Match=h["etag"][0]); ok(s2 == 304 and not b2, "asking again gives 304")
         s, h, b = get(site, "/assets/models/hero_cottage.glb"); ok(h.get("content-encoding") == ["gzip"] and gzip.decompress(b)[:4] == b"glTF" and len(b) < 200000, "model: compressed", h)
@@ -288,16 +288,34 @@ def browser(web, home, practice):
             ok(b.wait_for("window.SD && SD.App && SD.App.mode === 'title' && SD.Assets.status().pending.length === 0", 60), "browser: the game starts")
             st = b.ev("SD.Assets.status()"); ok(not st["failed"] and len(st["loaded"]) == 6, "browser: every model loads", st)
             b.ev("document.querySelector('#playerGrid button').click()"); ok(b.wait_for("SD.App.mode === 'hub'", 60), "browser: a player walks into town")
-            for g in ("sled", "cocoa"):
-                b.ev(f"SD.App.startGame('{g}')"); ok(b.wait_for("SD.Games.running()", 40), f"browser: {g} starts"); time.sleep(3)
-            csp = b.ev("window.__csp || []"); ok(not csp, "browser: the content policy would block nothing", csp)
+            for g in ("sled", "cocoa", "snowball", "snowman", "fishing", "skating", "studio", "delivery", "bakery"):
+                b.ev(f"SD.App.startGame('{g}')"); ok(b.wait_for(f"SD.Games.current()==='{g}'", 40), f"browser: {g} starts"); time.sleep(3)
+                b.ev("SD.Games.quit()"); b.wait_for("SD.App.mode === 'hub' && !document.getElementById('fade').classList.contains('on')", 40)
+            b.ev("SD.UI.openCreator({kid:SD.App.kid,player:SD.save.player,startTab:'pets',onDone(){},onCancel(){}});0")
+            for t in ("Clothes", "Suits", "Rides", "Porch", "Emotes", "Pets"):
+                b.ev(f"[].filter.call(document.querySelectorAll('#ctabs .tab'),e=>e.textContent==='{t}').forEach(e=>e.click());0"); time.sleep(.5)
+            b.ev("(b=>b&&b.click())(document.querySelector('.pet-name-btn'));0")
+            ok(b.wait_for("SD.PET_NAMES", 10), "browser: the list of pet names is fetched under the policy")
+            b.ev("(b=>b&&b.click())(document.querySelector('.pn-done'));0")
+            b.ev("SD.Q.setLevels({math:'K',ela:'K'});0"); ok(b.wait_for("SD.Q.byId.m0_count", 15), "browser: so are the picture questions")
+            b.ev("SD.save.cloud().then(()=>0)"); ok(b.ev("!!SD.Sync"), "browser: and the sync")
+            b.expect(r"outside\.example/x\.png", "a picture from elsewhere, which the policy must block"); b.expect(r"(?i)inline script", "a script in the page itself, which the policy must block")
+            b.ev("var i=document.createElement('img');i.src='https://outside.example/x.png';document.body.appendChild(i);var s=document.createElement('script');s.textContent='window.__hit=1';document.body.appendChild(s);0"); time.sleep(.5)
+            csp = b.ev("window.__csp || []"); ok(b.ev("!window.__hit") and len(csp) == 2, "browser: nine games, the shop and the files fetched later break no rule of the policy; an inline script and an outside picture are blocked", csp); b.errors()
             err = [e for e in b.errors() if "error" in e.lower()]; ok(not err, "browser: no errors", err)
+            for f in sorted(f for f in os.listdir(os.path.join(ROOT, "legal")) if f.endswith(".html")):
+                s, h, _ = get(site, "/legal/" + f)
+                if s != 200: continue                     # some are handed out on paper and not shipped
+                b.call("POST", "/url", {"url": site.url + "/legal/" + f}); time.sleep(.6); csp = b.ev("window.__csp || []"); ok("content-security-policy" in h and not csp, f"browser: /legal/{f} breaks no rule", csp)
         with driver.Browser({"w": 1366, "h": 768, "url": site.url + "/legal/privacy.html"}) as b:
             ok(b.ev("document.querySelectorAll('mark,.draft').length") == 0 and "Owner <b>" in b.ev("document.body.innerText"), "browser: the finished privacy page shows the answers as plain words")
             b.call("POST", "/url", {"url": site.url + f"/releases/{practice}/legal/privacy.html"})
             ok("DRAFT: not yet approved." in b.ev("document.querySelector('.draft').innerText"), "browser: the practice copy shows the draft banner")
         with driver.Browser({"w": 1366, "h": 768, "url": site.url + "/teach/?backend=sample"}) as b:
-            ok(b.wait_for("document.querySelector('#app').innerText.length > 40", 30), "browser: the teacher page draws itself")
+            b.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": listen}); b.call("POST", "/refresh")
+            ok(b.wait_for("document.querySelector('#app').innerText.length > 40", 30), "browser: the teacher page draws itself"); time.sleep(1); csp = b.ev("window.__csp || []"); ok(not csp, "browser: and breaks no rule of its own policy", csp)
+            b.expect(r"\[request\] 503 .*/api/v1/bootstrap$", "this copy of the site has no server settings")
+            b.call("POST", "/url", {"url": site.url + "/teach/owner/"}); time.sleep(2); csp = b.ev("window.__csp || []"); ok(not csp, "browser: nor does the owner page", csp)
 
 def all_of_it():
     with tempfile.TemporaryDirectory(prefix="rel-") as tmp: main(os.path.realpath(tmp))

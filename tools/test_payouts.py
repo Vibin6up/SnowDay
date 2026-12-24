@@ -25,7 +25,7 @@ answers, takes time to think, chases pickups and can leave halfway.
 """
 import argparse, concurrent.futures, itertools, json, math, os, random, statistics, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import playbot, shot
+import clocks, playbot, shot
 from qa import driver
 
 with open(os.path.join(shot.ROOT, "tests", "payouts.json"), encoding="utf-8") as fh: PINS = json.load(fh)
@@ -201,7 +201,7 @@ BOT = r"""(function(){
   const who=opt.who||'child'+(++kids);if(opt.leave!=='reload')P.haste=haste[who]||{last:[],open:0};fastWrong=opt.fw||(opt.who?fastWrong:[]);      // hasty answers are remembered from round to round, for one child
   P.grade=opt.grade;P.subject='both';P.skillStreaks={};SD.save.settings.skills={};SD.save.settings.qCount=5;
   if(opt.off)SD.Q.realSkills().forEach(k=>{SD.save.settings.skills[k.id]=false});
-  if(!opt.keepLog){P.pendingSync=[];P.porch.jingle=null}
+  if(!opt.keepLog){P.pendingSync=[];P.jingleDay=undefined;P.porch.jingle=null}
   Object.values(HK).forEach(k=>{window[k]=undefined});
   window[HK[g]]=opt.idle?{tier:opt.slope}:{auto:true,tier:opt.slope,th:opt.fast?1.5:9,deco:opt.deco!=null?opt.deco:opt.fast?.3:15,compose:opt.compose==null?60:opt.compose,untouched:opt.untouched};
   await until(()=>SD.App.mode==='hub'&&!$('fade').classList.contains('on'),30);     // as a child does: not before the town is on screen
@@ -328,6 +328,7 @@ def two_tabs(root):
     return fails
 
 def main():
+    clocks.pin()
     ap = argparse.ArgumentParser()
     ap.add_argument("--before"); ap.add_argument("--only", default="play,extra,bots,personas"); ap.add_argument("--games", default=",".join(GAMES))
     ap.add_argument("--root", default=shot.ROOT); ap.add_argument("--pace-json", help=argparse.SUPPRESS)

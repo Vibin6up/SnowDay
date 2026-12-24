@@ -16,7 +16,7 @@ ELSEWHERE = {
     "GitHub": ["Required reviewers"],
     "the browser or the host's web server": ["403 Forbidden", "500 Internal Server Error", "Content Security Policy"],
     "a later version (the sheet says: If switched on)": ["Are you Acorn?"],
-    "words about the page itself, or an answer": ["On the PC", "on the host", "If switched on", "Not sure", "muh", "Yes", "If not", "Hi", "send results to a web address"],
+    "words about the page itself, or an answer": ["On the PC", "on the host", "If switched on", "Not sure", "muh", "Yes", "If not", "Hi"],
 }
 # Names with something of the moment in them: how the code writes them.
 MADE = {"Saved for Acorn A.": "Saved for ${", "Add 3 students": "`Add ${plural(", "Show the 3 cards": "Show the ${", "Hi, Acorn!": "`Hi, ${", "Hi,": "`Hi, ${", "Mitten Room is ready": " is ready", "Approve as teacher": "Approve as ${",

@@ -102,7 +102,7 @@ def follow(site, guide):
             r = shell(site, "cd ~/snowday-uploads/NAME && sh switch.sh install && sh switch.sh check", step="1.11 too early")
             ok(r.returncode == 1 and "TO DO" in r.all and "Traceback" not in r.all and "SQLSTATE" not in r.all, "        check, too early: it says what to do, in words", r.all)
         if number == "10":                                                                       # the File Manager's editor, by the table of the page
-            for row in ("`dsn`", "`user` and `password`", "`migrate_user` and `migrate_password`", "`owner_email`", "`google_client_id`"): ok(f"| {row} |" in text, f"step 10 explains {row}")
+            for row in ("`dsn`", "`user` and `password`", "`migrate_user` and `migrate_password`", "`owner_email`", "`google_client_id`", "`default_tz`"): ok(f"| {row} |" in text, f"step 10 explains {row}")
             site.config("host=localhost;dbname=CHANGE_ME", f"host=127.0.0.1;port={STATE['db_port']};dbname={site.db}")
             site.config("CHANGE_ME_app", site.db); site.config("CHANGE_ME_migrate", site.db)
             site.config("'CHANGE_ME'", "'not-it'", 0)

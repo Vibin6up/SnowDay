@@ -96,7 +96,8 @@ $o->run("INSERT INTO teacher_codes (code_hash, code_hint, uses, created_at) VALU
 $o->run("INSERT INTO audit_log (actor_role, action, target_type, created_at) VALUES ('teacher', 'teacher_code.refused', 'teacher_code', DATE_SUB(UTC_TIMESTAMP(), INTERVAL 8 DAY))");
 $is = $sum();
 $more = fn (string $part): array => array_map(fn ($a, $b) => $a - $b, $is[$part], $was[$part]);
-same(['people', 'signed_in_today', 'classes', 'codes', 'as_of'], array_keys($is), 'the parts');
+same(['people', 'signed_in_today', 'classes', 'codes', 'school_day', 'as_of'], array_keys($is), 'the parts');
+same([(new DateTimeImmutable('now', new DateTimeZone($is['school_day']['tz'])))->format('Y-m-d'), (require $o->config)['default_tz']], array_values($is['school_day']), 'the owner sees which day the site is in, and by which zone');
 same([['students', 'teachers', 'parents', 'waiting', 'paused'], [1, 1, 1, 2, 2]], [array_keys($is['people']), $more('people')], 'people: the owner, denied and deleted accounts are in none');
 same([['students', 'adults'], [1, 0]], [array_keys($is['signed_in_today']), $more('signed_in_today')], 'here today');
 ok($was['signed_in_today']['adults'] >= 1, 'the owner is one of them');

@@ -45,6 +45,9 @@ sd_cli(function (): void {
     $keys ? $say('TO DO', implode(', ', $keys) . ': 32 or more random characters each') : $say('ok', 'the three random keys are there');
     $mail = (string) ($c['owner_email'] ?? '');
     !$open($mail) && preg_match('/^[^@\s]+@[^@\s]+\.[^@\s]+$/D', $mail) ? $say('ok', 'the owner\'s address is filled in') : $say('TO DO', '"owner_email": the Google address you sign in with');
+    require_once __DIR__ . '/../src/Classes/ZoneNames.php';
+    $zone = SnowDay\Classes\ZoneNames::tidy($c['default_tz'] ?? 'America/Indiana/Indianapolis');
+    $zone !== null ? $say('ok', "a new school day begins at midnight in $zone") : $say('TO DO', '"default_tz" must be the name of a time zone, such as America/New_York');
     // The database, as both users.
     $db = is_array($c['db'] ?? null) ? $c['db'] : [];
     $blank = array_filter(['dsn', 'user', 'password', 'migrate_user', 'migrate_password'], fn (string $k): bool => $open($db[$k] ?? null));

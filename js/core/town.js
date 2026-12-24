@@ -2340,7 +2340,7 @@
     const x = santaRec(), ago = Math.max(0, +o.ago || 0), seed = Math.max(1, Math.floor(o.seed || nextSeed()));
     if (ago >= SANTA_LIFE) return false;
     if (x.fly && x.fly.seed === seed) return true;            // hearing of the same one twice changes nothing
-    if (x.fly && x.took !== x.fly.seed) x.door = x.fly.seed;   // the last one was never taken
+    if (x.fly && x.took !== x.fly.seed && !x.door) x.door = x.fly.seed;   // the last one was never taken. One waits at the door, never two (D100)
     x.fly = { seed, at: x.p - ago };                          // below zero for one that began before this child came
     visitDone(x, seed, ago);
     saveSanta();   // now, so that no reload can bring the same visit back
@@ -2365,7 +2365,7 @@
   function santaClock(s, dt) {
     const x = santaRec();
     if (x.fly && x.p - x.fly.at >= SANTA_LIFE) {   // over: a present nobody took waits at the door, one at most
-      if (x.took !== x.fly.seed) { x.door = x.fly.seed; s.doorTell = 2; }
+      if (x.took !== x.fly.seed && !x.door) { x.door = x.fly.seed; s.doorTell = 2; }   // the one that waits there must be opened first (D100)
       x.fly = null; saveSanta();
     }
     if (!x.fly && s.flySeed) { s.flySeed = 0; fadeGifts(s, (g) => g.key !== "door"); }
@@ -2380,7 +2380,7 @@
     if (due) {
       if (s.santaWait == null) s.santaWait = s.outside < 1 ? U.rand(SANTA_BACK[0], SANTA_BACK[1]) : 0;   // it was due before they came out
       const waited = s.outside >= Math.max(6, s.santaWait);
-      const leave = () => { rollDay(); const seed = nextSeed(); x.door = seed; visitDone(x, seed); s.santaWait = null; saveSanta(); };
+      const leave = () => { rollDay(); const seed = nextSeed(); if (!x.door) x.door = seed; visitDone(x, seed); s.santaWait = null; saveSanta(); };
       if (hub && !hub.hidden) { if (waited && !s.asking) { leave(); if (Town.onPresent) Town.onPresent(); } }   // the listening menu: straight to the door
       else if (waited && (warm || (ready && x.fly && !flying)) && santaMayCome(s)) { s.santaWait = null; startFlyby(); }
       else if (x.t - x.due > SANTA_GIVE_UP) { leave(); s.doorTell = 2; }
@@ -4830,7 +4830,7 @@
     A.say(speak);
   }
   function hideCard(quiet) { if (st) { st.card = null; st.cardGuardT = 0; } const c = $("townCard"); if (c && !c.hidden) { c.hidden = true; if (!quiet) A.hush && A.hush(); } }
-  $("tcPlay").onclick = () => {
+  $("tcPlay").onclick = async () => {
     const s = st; if (!s || !s.card) return;
     const id = s.card, pl = PLACES[id], gm = SD.Games.get(id);
     const unlocked = pl.shop || !SD.save || !SD.save.ownsGame || SD.save.ownsGame(id, s.player);
@@ -4841,7 +4841,10 @@
         hideCard(); if (s.opts.onCloset) s.opts.onCloset("rides"); return;
       }
       if (gm.unlock.price) {
-        if (!SD.save.buy("game:" + id, gm.unlock.price)) {
+        if (s.buying) return; s.buying = true;
+        const bought = await SD.save.buyAsync("game:" + id, gm.unlock.price); s.buying = false;
+        if (st !== s) return;
+        if (!bought) {
           A.sfx.wrong && A.sfx.wrong();
           const need = gm.unlock.price - ((s.player && s.player.coins) || 0);
           const needTxt = SD.Currency ? SD.Currency.formatFull(need) : need + " more coins";

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Sync;
 
-use SnowDay\Core\{Call, Response};
+use SnowDay\Core\{Call, Response, SchoolDay};
 
 /**
  * GET /me/save: everything the game needs to start as this child on a device that has never seen them (C1). The caller's
@@ -26,6 +26,7 @@ final class SaveCall
         }
         return Reply::json([
             'server_time' => $nowMs,
+            'day' => SchoolDay::told($nowMs, $who['tz']),
             'account' => $who['public_id'],
             'wallet' => $state['wallet'],
             'inventory' => $state['inventory'],

@@ -1037,11 +1037,13 @@
     const sub = curCheckout(p.coins, o.price, p.grade);
     A.say(`${head} ${sub}`, true);
     C.busy = true; resetRotInputs();
+    const done = () => { if (C) C.busy = false; };
     const yes = await UI.confirm(head, sub, "Yes!", { no: "Not yet", kind: "green", pic: o.picHtml ? `<span class="cf-ride">${o.picHtml}</span>` : "" });
-    if (C) C.busy = false;
-    if (!C || C.player !== p) return false;
-    if (!yes) { A.hush(); return false; }
-    if (!S.buy(o.itemId, o.price)) { A.sfx.wrong(); UI.toast(curIsMoney(p.grade) ? "Not enough yet!" : "Not enough coins yet!"); renderPage(); return false; }
+    if (!C || C.player !== p) { done(); return false; }
+    if (!yes) { done(); A.hush(); return false; }
+    const bought = await S.buyAsync(o.itemId, o.price);   // no other tab can use the same coins meanwhile
+    done(); if (!C || C.player !== p) return bought;
+    if (!bought) { A.sfx.wrong(); UI.toast(curIsMoney(p.grade) ? "Not enough yet!" : "Not enough coins yet!"); renderPage(); return false; }
     A.sfx.buy();
     if (o.onBought) o.onBought();
     UI.setCoins(p.coins, true); renderPage();

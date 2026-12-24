@@ -225,7 +225,7 @@ def pets():
             b.ev("[...document.querySelectorAll('#ctabs button')].find(x=>/pet/i.test(x.textContent)).click();0"); b.need("document.querySelector('.pet-name-btn')", 10, "the pets")
         saved = "SD.save.petNameOf('fox',SD.save.players[0])"
         fox = "[...document.querySelectorAll('.pet-name-btn')].find(e=>/fox/i.test(e.getAttribute('aria-label')))"
-        b.ev("SD.save.player=SD.save.players[0];SD.save.setPetName('fox','Sir Typed');0"); names()
+        b.ev("SD.save.player=SD.save.players[0];SD.save.equipItem('petMeta',{fox:{name:'Sir Typed'}});0"); names()
         b.ok(b.ev("document.querySelectorAll('#cpages input:not([type=range])').length") == 0, "no field to type in, so nothing zooms")
         b.ok("Sir Typed" in b.ev(fox + ".textContent"), "a name typed before still shows")
         b.ev(fox + ".scrollIntoView({block:'center'});0"); b.tap(fox); b.need("SD.PetPicker&&SD.PetPicker.isOpen()", 10, "the names")

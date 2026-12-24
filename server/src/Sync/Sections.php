@@ -22,6 +22,8 @@ final class Sections
     public const LIMITS = ['look' => 2048, 'equip' => 4096, 'porch' => 8192, 'prefs' => 2048, 'progress' => 16384];
     /** The most each number of a practice spot can be: right, wrong, still needed, due at which answer. */
     private const PRACTICE = [9999, 9999, 9, 1000000000];
+    /** And of a skill in "history": right, answers, right and answers of the last two weeks, the last four tries (a number of js/core/remediation.js; 63 at most today). */
+    private const HISTORY = [99999, 99999, 99999, 99999, 99999];
     /** The most names one request may carry: the five there are, and room for a newer game's. More is refused whole, before anything is stored. */
     public const MAX_NAMES = 8;
     /** Every name this server does not know is answered once, under this name: a made-up name is never said back. */
@@ -117,6 +119,34 @@ final class Sections
         return $out;
     }
 
+    /**
+     * How the child does in each skill, so that a new device goes on where the last one stopped: {at: {code: five numbers}, next: code}.
+     * A code in "at" is SkillList::code() of a skill of this server, "next" the token of a skill and a grade (the refresher lesson that
+     * waits). Never a skill id, a grade or a level (D73). One entry for each skill at most: about 4,000 bytes. Null: nothing to keep.
+     */
+    private static function history(mixed $v, int &$n): ?object
+    {
+        static $codes = null;
+        $codes ??= array_fill_keys(array_map(SkillList::code(...), array_keys(SkillList::all())), true);
+        if (!is_object($v)) {
+            $n++;
+            return null;
+        }
+        $at = [];
+        foreach (is_object($v->at ?? null) ? (array) $v->at : [] as $code => $five) {
+            if (isset($codes[$code]) && is_array($five) && array_is_list($five) && count($five) === 5) {
+                $at[$code] = array_map(fn (mixed $x, int $most): int => is_int($x) || is_float($x) ? (int) max(0, min($most, $x)) : 0, $five, self::HISTORY);
+                $n += (int) ($at[$code] !== $five);
+            } else {
+                $n++;
+            }
+        }
+        $next = $v->next ?? null;
+        $good = is_string($next) && preg_match('/^[0-9a-f]{8}$/D', $next) && SkillList::fromToken($next) !== null;
+        $n += (int) ($next !== null && !$good) + count(array_diff_key((array) $v, ['at' => 1, 'next' => 1]));
+        return (object) (['at' => (object) $at] + ($good ? ['next' => $next] : []));
+    }
+
     /** How many names the request carries, known or not. */
     public static function count(?object $sent): int
     {
@@ -134,6 +164,9 @@ final class Sections
             foreach ((array) $v as $key => $inner) {
                 if ($key === 'practice') {
                     $inner = self::practice($inner, $n);
+                    $inner === null || $out[$key] = $inner;
+                } elseif ($key === 'history') {
+                    $inner = self::history($inner, $n);
                     $inner === null || $out[$key] = $inner;
                 } elseif (Catalog::known((string) $key)) {
                     $out[(string) $key] = self::clean($inner, $n);

@@ -65,10 +65,10 @@ same(200, $last, 'a right code uses up none');
 $clean();
 $look($new, $class['code']);
 $pad = new Pad();
-for ($i = 0; $i < 18; $i++) {
+for ($i = 0; $i < 298; $i++) {
     $pad->call('POST', '/auth/roster/names', ['code' => 'CCC-CCD']);
 }
-same([404, 404, 429], [$look($new, 'CCC-CCD')['status'], $look($new, 'CCC-CCD')['status'], $look($new, 'CCC-CCD')['status']], 'the twenty wrong codes of a network are shared with the call for the names');
+same([404, 404, 429], [$look($new, 'CCC-CCD')['status'], $look($new, 'CCC-CCD')['status'], $look($new, 'CCC-CCD')['status']], 'the 300 wrong codes of a network are shared with the call for the names');
 $unseen = $t->call('POST', '/teacher/classes', ['name' => 'Ash Room', 'grade' => 3])['json'];
 same([[429, 'slow_down'], 200], [said($look($new, $unseen['code'])), $look($new, $class['code'])['status']], 'then a class new to the network waits like a wrong code; one that is used there does not');
 same([200, 'joined'], said($join($new2 = as_pad($s->person('new2')), $unseen['code'])), 'and joining still works');

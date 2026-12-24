@@ -59,7 +59,8 @@ HELP = r"""window.$i=(i)=>document.getElementById(i);window.__recs=[];
  window.__pick=(ok)=>{const l=__q.list||__q.q.answers;return [...document.querySelectorAll('.ws-ans')][l.findIndex(a=>!!a.correct===ok&&!(a.el&&a.el.disabled))]};
  window.__hook=()=>{window.__q={};const s=SD.Whiteboard.setQuestion,p=SD.Whiteboard.setPick,r=SD.Q.record;
   SD.Whiteboard.setQuestion=function(q,m){if(q&&q!==__q.q)window.__q={q,m};const z=s.apply(this,arguments);if(window.__arm)['SD_SLED_TEST','SD_DELIVERY_TEST','SD_SKATE_TEST','SD_COCOA_TEST'].forEach(k=>{if(window[k]){window[k].steer=null;window[k].auto=null;window[k].autoDeliver=false}});return z};SD.Whiteboard.setPick=function(q,l){__q.list=l;return p.apply(this,arguments)};
-  SD.Q.record=function(q,first,ms){__recs.push([q.skill,!!first,Math.round(ms)]);window.__turbo=false;return r.apply(this,arguments)}};"""
+  SD.Q.record=function(q,first,ms){const say=(x)=>x&&typeof x==='object'?x.text||x.say:x,a=(q.answers||[]).find(a=>say(a)===say(q.picked));__recs.push([q.skill,!!first,Math.round(ms),a?!!a.correct:null]);   // the last: was what is logged as picked the right one?
+  window.__turbo=false;return r.apply(this,arguments)}};"""
 def code(name):       # the scrambled name of a question level, as in tools/test_k_level.py
     h = 0x811c9dc5
     for c in name: h = ((h ^ ord(c)) * 0x01000193) & 0xffffffff
@@ -127,7 +128,7 @@ def games():
                 if g == "fishing": b.ev("window.__reel=setInterval(()=>{const x=[...document.querySelectorAll('#actions button')].find(x=>/reel/i.test(x.textContent));if(x)x.click()},50);0")
                 need(b, "__recs.length", 60, f"the answer in {g}"); time.sleep(0.3)
                 rec, coins = b.ev("__recs[0]"), b.ev("SD.save.player.coins-__c")
-                check(rec[1] == ok and b.ev("__recs.length") == 1, f"{g}: picked {ok}, recorded {b.ev('__recs')}"); check(rec[2] >= 500, f"{g}: the time in the workspace is not counted: {rec[2]} ms")
+                check(rec[1] == ok and b.ev("__recs.length") == 1, f"{g}: picked {ok}, recorded {b.ev('__recs')}"); check(rec[3] == ok, f"{g}: the answer log has another pick than the board: {rec}"); check(rec[2] >= 500, f"{g}: the time in the workspace is not counted: {rec[2]} ms")
                 check(coins == (FIRST[g] if ok else 0), f"{g}: {'right' if ok else 'wrong'} answer paid {coins}")
                 if not scene and not ok: check(b.ev("SD.Whiteboard.isOpen()&&!document.querySelector('.ws-next').hidden&&document.querySelectorAll('.ws-ans.reveal').length===1&&__ws().texts[0]==='12'"), f"{g}: no explanation beside the work")
                 print(f"  {g:9}{'scene' if scene else 'card':6}{'right' if ok else 'wrong':6} coins {coins}  {rec[0]}", flush=True)
