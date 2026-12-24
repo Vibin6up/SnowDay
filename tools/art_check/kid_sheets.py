@@ -117,6 +117,15 @@ def pages():
     for nm, pr in (("day", "golden"), ("aurora", "aurora"), ("twilight", "twilight"), ("indoors", "indoors")):
         add(f"row_{nm}", f"set=row&px=36&lod=2&preset={pr}", 1200, 230)
     add("row_day_mid", "set=row&px=36&lod=1&preset=golden", 1200, 230)
+    # 8: clips, as moments side by side
+    for b, _ in BANDS:
+        add(f"clip_walk_{b}", f"set=strip&clip=walk&n=8&view=side&band={b}", 1500, 360)
+    for c, view in (("run", "side"), ("throw", "side"), ("jump", "34"), ("skate_push", "34"), ("skate_fall", "side"), ("skate_getup", "34"), ("cheer", "34"), ("pack_snow", "34")):
+        add(f"clip_{c}", f"set=strip&clip={c}&n=8&view={view}", 1500, 360)
+    for c in ("sled_sit", "sled_lean_l", "sled_brace"):
+        add(f"clip_{c}", f"set=clips&clip={c}&t=0.1&turn={0.9 if c != 'sled_lean_l' else 0}", 750, 300)
+    for c in ("face_right", "face_wrong", "face_surprised"):
+        add(f"clip_{c}", f"set=strip&clip={c}&n=7&view=front&zoom=head&dx=0.62", 1500, 250)
     return P
 
 
@@ -190,7 +199,7 @@ def compose(S, out, refs, only):
             q0, q1 = cells(I(f"poses0_{b}"), [names[n] for n in POSES[:6]], h - 36, 234.4, 17), cells(I(f"poses1_{b}"), [names[n] for n in POSES[6:]], h - 36, 234.4, 17)
             tag(q0, nm + ": the same poses", (18, 10), 19, "la")
             more += [q0, q1]
-        sheet = stack([p0, p1, bk, bg] + more, title="4. Poses: shoulders, elbows, hips and knees bend cleanly", note="Review poses on the 25-bone skeleton (not game animation). The hand closes round a snowball, a rod and a sled rope.")
+        sheet = stack([p0, p1, bk, bg] + more, title="4. Poses: shoulders, elbows, hips and knees bend cleanly", note="Review poses on the kid's skeleton (not game animation). The hand closes round a snowball, a rod and a sled rope.")
         if out:
             save(sheet, os.path.join(out, "04_poses.jpg"))
         if refs:
@@ -232,6 +241,27 @@ def compose(S, out, refs, only):
             save(sheet, os.path.join(out, "07_ten_kids_town_size_day_and_northern_lights.jpg"), quality=92)
         if refs:
             save(stack(rows[:2]), os.path.join(refs, "kid_row_town.jpg"), 1200, 62)
+    if want(8):
+        clip_sheets(I, out, refs)
+
+
+def clip_sheets(I, out, refs):
+    """8: the clips, as pose strips."""
+    def row(name, text):
+        r = I("clip_" + name)
+        tag(r, text, (18, 6), 16, "la")
+        return r
+    walk = [row(f"walk_{b}", f"walk, {t}: one cycle") for b, t in BANDS]
+    gait = [row("run", "run: both feet off the ground twice a cycle"), row("throw", "throw: wind-up, release, follow-through"), row("jump", "jump")]
+    ice = [row("skate_push", "skate: push and glide"), row("skate_fall", "skate: a soft fall"), row("skate_getup", "and up again")]
+    sled = beside([row("sled_sit", "sled: sit"), row("sled_lean_l", "lean"), row("sled_brace", "brace")][:2])
+    face = [row("face_right", "right answer"), row("face_wrong", "wrong answer, shown kindly"), row("face_surprised", "surprised")]
+    if out:
+        save(stack(walk + gait, title="8a. Clips: walk on each band, run, throw, jump", note="Moments of each clip, first to last. The kid stays on the spot; the game moves it."), os.path.join(out, "08a_clips_walk_run_throw.jpg"), quality=90)
+        save(stack(ice + [sled, row("sled_brace", "sled: brace")], title="8b. Clips: skating and the sled"), os.path.join(out, "08b_clips_skate_sled.jpg"), quality=90)
+        save(stack(face + [row("cheer", "cheer"), row("pack_snow", "pack a snowball")], title="8c. Clips: reactions without words"), os.path.join(out, "08c_clips_reactions.jpg"), quality=90)
+    if refs:
+        save(stack([walk[1], gait[1], ice[0], face[1]]), os.path.join(refs, "kid_clips.jpg"), 1000, 56)
 
 
 def main():
@@ -247,7 +277,7 @@ def main():
             os.makedirs(d, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="kid-sheets-", dir=os.environ.get("TMPDIR") or "/var/tmp")
     try:
-        need = {1: ("large_", "bands_"), 2: ("closet_", "town"), 3: ("faces",), 4: ("poses", "bend_"), 5: ("hair",), 6: ("phones", "beanie", "both"), 7: ("row_",)}
+        need = {1: ("large_", "bands_"), 2: ("closet_", "town"), 3: ("faces",), 4: ("poses", "bend_"), 5: ("hair",), 6: ("phones", "beanie", "both"), 7: ("row_",), 8: ("clip_",)}
         P = [p for p in pages() if not only or any(p[0].startswith(x) for k in only for x in need[k])]
         bad = view_shot.run(P, tmp, (1366, 600), wait=90)
         if bad:

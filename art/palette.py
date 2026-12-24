@@ -134,22 +134,23 @@ def default_palette(**over):
 #       sparkle 0..1 tiny glints (snow, ice)     sheen 0..1  broad soft highlight (hair, wool nap)
 #    Blender review renders read `rough` (and the same glow) so both pictures agree.
 # --------------------------------------------------------------------------------------------------------------
-FAMILIES = [  # id, name, wrap, spec, gloss, rim, glow, warm, sparkle, sheen, rough, use
-    (0, "clay", 0.35, 0.06, 12, 0.25, 0, 0, 0, 0, 0.80, "painted clay: the default for anything not named below"),
-    (1, "snow", 0.60, 0.00, 1, 0.35, 0, 0, 1.0, 0, 0.95, "snow caps, snowmen, drifts"),
-    (2, "wool", 0.55, 0.00, 1, 0.45, 0, 0, 0, 0.5, 1.00, "knit, felt, fleece, fur trim"),
-    (3, "wood", 0.35, 0.05, 10, 0.20, 0, 0, 0, 0, 0.85, "timber, bark, sticks"),
-    (4, "metal", 0.15, 0.55, 40, 0.30, 0, 0, 0, 0, 0.35, "iron, brass, tin, runners, frames"),
-    (5, "ice", 0.50, 0.70, 60, 0.80, 0.10, 0, 0.6, 0, 0.12, "ice, glass, icicles (opaque: never blended)"),
-    (6, "glow", 1.00, 0.00, 1, 0.00, 1.0, 0, 0, 0, 0.60, "window panes, flames, bulbs, aurora trims"),
-    (7, "skin", 0.50, 0.04, 14, 0.30, 0, 1.0, 0, 0, 0.70, "skin"),
-    (8, "hair", 0.40, 0.00, 1, 0.35, 0, 0, 0, 1.0, 0.65, "hair, brows, pet fur"),
-    (9, "gloss", 0.30, 0.90, 90, 0.20, 0, 0, 0, 0, 0.08, "noses of pets, glazed or wet things"),
-    (10, "eye", 0.85, 0.00, 1, 0.00, 0.5, 0, 0, 0, 0.30, "eyes: half their own colour whatever the light, so whites stay white in shade and at night; no highlight but the painted one"),
+FAMILIES = [  # id, name, wrap, spec, gloss, rim, glow, warm, sparkle, sheen, rough, grain (share of the clay grain; skin, glow and eyes lose theirs through warm and glow), use
+    (0, "clay", 0.35, 0.06, 12, 0.25, 0, 0, 0, 0, 0.80, 1.0, "painted clay: the default for anything not named below"),
+    (1, "snow", 0.60, 0.00, 1, 0.35, 0, 0, 1.0, 0, 0.95, 1.0, "snow caps, snowmen, drifts"),
+    (2, "wool", 0.55, 0.00, 1, 0.45, 0, 0, 0, 0.5, 1.00, 1.0, "knit, felt, fleece, fur trim"),
+    (3, "wood", 0.35, 0.05, 10, 0.20, 0, 0, 0, 0, 0.85, 1.0, "timber, bark, sticks"),
+    (4, "metal", 0.15, 0.55, 40, 0.30, 0, 0, 0, 0, 0.35, 1.0, "iron, brass, tin, runners, frames"),
+    (5, "ice", 0.50, 0.70, 60, 0.80, 0.10, 0, 0.6, 0, 0.12, 1.0, "ice, glass, icicles (opaque: never blended)"),
+    (6, "glow", 1.00, 0.00, 1, 0.00, 1.0, 0, 0, 0, 0.60, 0.0, "window panes, flames, bulbs, aurora trims"),
+    (7, "skin", 0.50, 0.04, 14, 0.30, 0, 1.0, 0, 0, 0.70, 1.0, "skin"),
+    (8, "hair", 0.40, 0.00, 1, 0.35, 0, 0, 0, 1.0, 0.65, 1.0, "hair, brows, pet fur"),
+    (9, "gloss", 0.30, 0.90, 90, 0.20, 0, 0, 0, 0, 0.08, 1.0, "noses of pets, glazed or wet things"),
+    (10, "eye", 0.85, 0.00, 1, 0.00, 0.5, 0, 0, 0, 0.30, 1.0, "eyes: half their own colour whatever the light, so whites stay white in shade and at night; no highlight but the painted one"),
+    (11, "shell", 0.42, 0.10, 16, 0.38, 0, 0, 0, 0.12, 0.70, 0.30, "padded cloth with a smooth face: puffer coats, snow trousers, boots. Crisp forms: a third of the clay grain"),
 ]
 FAMILY_ID = {f[1]: f[0] for f in FAMILIES}
-FAMILY_KEYS = ("wrap", "spec", "gloss", "rim", "glow", "warm", "sparkle", "sheen", "rough")
-FAMILY = {f[1]: dict(zip(FAMILY_KEYS, f[2:11])) for f in FAMILIES}
+FAMILY_KEYS = ("wrap", "spec", "gloss", "rim", "glow", "warm", "sparkle", "sheen", "rough", "grain")
+FAMILY = {f[1]: dict(zip(FAMILY_KEYS, f[2:12])) for f in FAMILIES}
 
 # --------------------------------------------------------------------------------------------------------------
 # 4. Light presets. `sun` is the direction TO the light in game axes (Y up, +Z toward the camera side).
@@ -191,7 +192,7 @@ def export():
         "skin_tones": [{"skin": s, "skin_warm": "#%02X%02X%02X" % tuple(int(round(x * 255)) for x in skin_warm(s))} for s in SKIN_TONES],
         "hair_colours": [{"hair": h, "hair_light": "#%02X%02X%02X" % tuple(int(round(x * 255)) for x in hair_light(h))} for h in HAIR_COLOURS],
         "eye_colours": EYE_COLOURS,
-        "families": [dict(id=f[0], name=f[1], **dict(zip(FAMILY_KEYS, f[2:11]))) for f in FAMILIES],
+        "families": [dict(id=f[0], name=f[1], **dict(zip(FAMILY_KEYS, f[2:12]))) for f in FAMILIES],
         "presets": {k: dict(sun=r3(v["sun"]), lit=v["lit"], shade=v["shade"], rim=v["rim"], rim2=v.get("rim2", v["rim"]), sky=list(v["sky"]),
                             fog=v["fog"], fog_range=list(v["fog_range"]), glow=v["glow"], lamp=v["lamp"], lamp_power=v["lamp_power"],
                             ground=v["ground"], ground_shade=v["ground_shade"], skin_keep=v["skin_keep"]) for k, v in PRESETS.items()},

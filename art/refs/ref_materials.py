@@ -5,7 +5,7 @@ from clay import *
 
 ASSET = dict(id="ref_materials", cls="building", version=1, title="Material balls (reference only)")
 BALLS = [("clay", "barn_red", None), ("snow", "snow_lit", None), ("wool", None, "hat"), ("wood", "timber", None), ("metal", "iron", None),
-         ("metal", "brass", None), ("ice", "ice", None), ("glow", "window_glow", None), ("skin", None, "skin"), ("hair", None, "hair"), ("gloss", "pupil", None)]
+         ("metal", "brass", None), ("ice", "ice", None), ("glow", "window_glow", None), ("skin", None, "skin"), ("hair", None, "hair"), ("gloss", "pupil", None), ("shell", "barn_red", None)]
 
 
 def build(lod):
