@@ -38,7 +38,7 @@ def ok(yes, what, info=""):
 # ---------- the server side ----------
 def dev(*args, **kw): return subprocess.run([sys.executable, os.path.join(ROOT, "server/dev.py"), *args], capture_output=True, text=True, check=True, **kw).stdout
 sql = lambda text: dev("sql", input=text)
-def flag(name, v): subprocess.run(["php", os.path.join(ROOT, "server/bin/flags.php"), name, str(v)], env=dict(os.environ, SNOWDAY_CONFIG=os.path.join(HOME, "config.php")), check=True, capture_output=True)
+def flag(*a): return subprocess.run(["php", os.path.join(ROOT, "server/bin/flags.php"), *map(str, a)], env=dict(os.environ, SNOWDAY_CONFIG=os.path.join(HOME, "config.php")), check=True, capture_output=True, text=True).stdout
 MINE = "(SELECT id FROM users WHERE google_sub LIKE 'seed-p13-%')"
 def clean():
     # the log of settings names children by number: with the children gone its lines would belong to nobody (server/tests/gate/delete_test.php looks for that)
@@ -335,7 +335,8 @@ ROOM, KID = {}, {}
 def main():
     want = sys.argv[1:] or list(PARTS)
     if any(w not in PARTS for w in want): sys.exit(__doc__)
-    os.makedirs(OUT, exist_ok=True); clean(); atexit.register(clean); person("teach", "Robin Teacher", "teacher"); t = Person("teach")
+    os.makedirs(OUT, exist_ok=True); mode = dict(line.split(None, 1) for line in flag().splitlines())["accounts_mode"].strip()
+    clean(); atexit.register(lambda: (clean(), flag("accounts_mode", mode))); flag("accounts_mode", "optional"); person("teach", "Robin Teacher", "teacher"); t = Person("teach")
     for k, name in {"page": "Yew Room", "usual": "Aspen Room", "other": "Birch Room", "quiet": "Quiet Room", "live": "Larch Room", "child": "Maple Room", "skills": "Oak Room", "middle": "Pine Room"}.items(): ROOM[k] = Room(t, name)
     KID["page"] = ROOM["page"].join("page", "Aspen P.")
     for w in want:
