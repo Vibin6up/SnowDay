@@ -1405,7 +1405,7 @@
         const ms = Math.round((pickT - askT) * 1000 / TS) + (SD.Whiteboard ? SD.Whiteboard.spent() : 0);
         // a right answer always pays; a ride nobody has steered yet earns nothing on top (no finish bonus, no pickups)
         const noInput = !touched;
-        q.picked = gates[lane] && gates[lane].text;
+        q.picked = gates[aim] && gates[aim].text;
         try { ctx.Q.record(q, ok, ms, { noInput }); } catch (e) { console.error(e); }
         roundI++; rs = "after"; lastPassT = T; nextAskT = Math.max(askT + roundGap, T + 3.5 * a11yT);
         const G = gates[rightLane];
