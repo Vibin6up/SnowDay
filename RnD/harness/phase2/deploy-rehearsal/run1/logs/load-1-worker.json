@@ -1,0 +1,116 @@
+{
+ "label": "1 worker",
+ "children": 75,
+ "minutes": 4.0,
+ "took_s": 243,
+ "rows": {
+  "GET /me": {
+   "calls": 75,
+   "p50": 14.2,
+   "p95": 81.6,
+   "p99": 104.2,
+   "max": 104.2,
+   "errors": 0
+  },
+  "GET /me/config": {
+   "calls": 75,
+   "p50": 18.3,
+   "p95": 55.0,
+   "p99": 139.1,
+   "max": 139.1,
+   "errors": 0
+  },
+  "GET /me/config (asked again)": {
+   "calls": 510,
+   "p50": 22.1,
+   "p95": 100.6,
+   "p99": 137.0,
+   "max": 207.7,
+   "errors": 0
+  },
+  "GET /me/save": {
+   "calls": 75,
+   "p50": 18.5,
+   "p95": 92.9,
+   "p99": 107.2,
+   "max": 107.2,
+   "errors": 0
+  },
+  "GET /teacher/classes/{cid}/live": {
+   "calls": 142,
+   "p50": 21.1,
+   "p95": 97.8,
+   "p99": 224.3,
+   "max": 229.6,
+   "errors": 0
+  },
+  "POST /auth/roster/names": {
+   "calls": 75,
+   "p50": 22.8,
+   "p95": 126.3,
+   "p99": 286.3,
+   "max": 286.3,
+   "errors": 0
+  },
+  "POST /auth/roster/sign-in": {
+   "calls": 75,
+   "p50": 32.0,
+   "p95": 100.8,
+   "p99": 176.9,
+   "max": 176.9,
+   "errors": 0
+  },
+  "POST /sync": {
+   "calls": 530,
+   "p50": 55.4,
+   "p95": 123.2,
+   "p99": 205.7,
+   "max": 277.5,
+   "errors": 0
+  },
+  "ALL": {
+   "calls": 1557,
+   "p50": 34.4,
+   "p95": 108.1,
+   "p99": 176.9,
+   "max": 286.3,
+   "errors": 0
+  }
+ },
+ "errors": {},
+ "hi_ms": {
+  "n": 75,
+  "p50": 121,
+  "max": 606
+ },
+ "calls_per_s": 6.39,
+ "cpu_s": {
+  "php": 28.37,
+  "db": 16.52
+ },
+ "cpu_ms_per_call": 28.83,
+ "rss_mb": {
+  "php": 38,
+  "db": 218
+ },
+ "php_processes": 1,
+ "db": {
+  "Aborted_connects": 0,
+  "Com_delete": 0,
+  "Com_insert": 7106,
+  "Com_replace": 0,
+  "Com_select": 19926,
+  "Com_update": 1167,
+  "Connection_errors_max_connections": 0,
+  "Connections": 1794,
+  "Innodb_deadlocks": 0,
+  "Innodb_row_lock_time": 0,
+  "Innodb_row_lock_waits": 0,
+  "Questions": 34133,
+  "Slow_queries": 0,
+  "Table_locks_waited": 0,
+  "Max_used_connections": 3,
+  "peak_connections_seen": 1,
+  "Innodb_row_lock_time_max_ms": 0
+ }
+}

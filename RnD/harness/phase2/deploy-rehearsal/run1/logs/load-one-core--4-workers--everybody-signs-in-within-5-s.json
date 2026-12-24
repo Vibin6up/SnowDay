@@ -1,0 +1,116 @@
+{
+ "label": "one core, 4 workers, everybody signs in within 5 s",
+ "children": 75,
+ "minutes": 1.5,
+ "took_s": 92,
+ "rows": {
+  "GET /me": {
+   "calls": 75,
+   "p50": 26.8,
+   "p95": 115.9,
+   "p99": 223.8,
+   "max": 223.8,
+   "errors": 0
+  },
+  "GET /me/config": {
+   "calls": 75,
+   "p50": 38.2,
+   "p95": 140.3,
+   "p99": 194.5,
+   "max": 194.5,
+   "errors": 0
+  },
+  "GET /me/config (asked again)": {
+   "calls": 195,
+   "p50": 15.3,
+   "p95": 30.9,
+   "p99": 46.4,
+   "max": 72.8,
+   "errors": 0
+  },
+  "GET /me/save": {
+   "calls": 75,
+   "p50": 39.6,
+   "p95": 130.5,
+   "p99": 192.6,
+   "max": 192.6,
+   "errors": 0
+  },
+  "GET /teacher/classes/{cid}/live": {
+   "calls": 54,
+   "p50": 16.9,
+   "p95": 73.0,
+   "p99": 126.3,
+   "max": 126.3,
+   "errors": 0
+  },
+  "POST /auth/roster/names": {
+   "calls": 75,
+   "p50": 44.2,
+   "p95": 168.2,
+   "p99": 173.7,
+   "max": 173.7,
+   "errors": 0
+  },
+  "POST /auth/roster/sign-in": {
+   "calls": 75,
+   "p50": 67.2,
+   "p95": 158.0,
+   "p99": 209.1,
+   "max": 209.1,
+   "errors": 0
+  },
+  "POST /sync": {
+   "calls": 214,
+   "p50": 41.8,
+   "p95": 88.8,
+   "p99": 189.2,
+   "max": 225.4,
+   "errors": 0
+  },
+  "ALL": {
+   "calls": 838,
+   "p50": 34.4,
+   "p95": 126.3,
+   "p99": 177.2,
+   "max": 225.4,
+   "errors": 0
+  }
+ },
+ "errors": {},
+ "hi_ms": {
+  "n": 75,
+  "p50": 218,
+  "max": 667
+ },
+ "calls_per_s": 9.11,
+ "cpu_s": {
+  "php": 10.73,
+  "db": 5.56
+ },
+ "cpu_ms_per_call": 19.44,
+ "rss_mb": {
+  "php": 126,
+  "db": 194
+ },
+ "php_processes": 5,
+ "db": {
+  "Aborted_connects": 0,
+  "Com_delete": 0,
+  "Com_insert": 3222,
+  "Com_replace": 0,
+  "Com_select": 9951,
+  "Com_update": 599,
+  "Connection_errors_max_connections": 0,
+  "Connections": 926,
+  "Innodb_deadlocks": 0,
+  "Innodb_row_lock_time": 0,
+  "Innodb_row_lock_waits": 0,
+  "Questions": 16705,
+  "Slow_queries": 0,
+  "Table_locks_waited": 0,
+  "Max_used_connections": 5,
+  "peak_connections_seen": 4,
+  "Innodb_row_lock_time_max_ms": 0
+ }
+}
