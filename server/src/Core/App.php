@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Core;
 
 use SnowDay\Classes\{Agreement, AgreementError};
+use SnowDay\Sync\Clock;
 
 /** The front controller: takes a Request, runs every shared check in one fixed order, and gives back a Response. */
 final class App
@@ -16,9 +17,10 @@ final class App
 
     public function __construct(public readonly PrivateConfig $config, private readonly Router $router, private readonly Sessions $sessions)
     {
+        Clock::$shiftFile = $config->env === 'local' ? $config->dir . '/clock-shift' : null;
         $this->db = new Db($config);
         $this->flags = new Flags($this->db);
-        $this->limits = new RateLimiter($this->db, $config->get('ip_pepper'), RateLimiter::testClock($config->env));
+        $this->limits = new RateLimiter($this->db, $config->get('ip_pepper'), RateLimiter::testClock($config->env), SchoolDay::zone($config));
         $this->guard = new Guard($this->db);
         $this->log = new Log($config->dir . '/logs');
     }

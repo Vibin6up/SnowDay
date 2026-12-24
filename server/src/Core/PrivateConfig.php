@@ -50,6 +50,10 @@ final class PrivateConfig
                 }
             }
         }
+        $zone = $values['default_tz'] ?? null;
+        if ($zone !== null && \SnowDay\Classes\ZoneNames::tidy($zone) === null) {
+            throw new ConfigError('"default_tz" must be the name of a time zone, such as America/New_York.');
+        }
         $this->origins = $env === 'local' ? null : array_values($origins);
         $this->env = $env;
         $id = (string) ($values['google_client_id'] ?? '');

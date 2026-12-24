@@ -7,10 +7,12 @@ namespace SnowDay\Sync;
 final class Clock
 {
     public static ?int $fixedMs = null;
+    /** A local copy only (App): a file with how many milliseconds this server's clock is to be off, so a browser test can move both clocks. */
+    public static ?string $shiftFile = null;
 
     public static function ms(): int
     {
-        return self::$fixedMs ?? (int) floor(microtime(true) * 1000);
+        return self::$fixedMs ?? (int) floor(microtime(true) * 1000) + (self::$shiftFile !== null && is_file(self::$shiftFile) ? (int) file_get_contents(self::$shiftFile) : 0);
     }
 
     /** A time in milliseconds as the database keeps it (UTC). */
@@ -19,7 +21,7 @@ final class Clock
         return gmdate('Y-m-d H:i:s', intdiv($ms, 1000));
     }
 
-    /** The school day of a moment: the class's time zone, never the device's and never UTC (SCHEMA.md). */
+    /** The school day of a moment. $tz is SchoolDay::zone(), the site's: never a class's, a device's or UTC (SCHEMA.md). */
     public static function day(int $ms, string $tz): string
     {
         return (new \DateTimeImmutable('@' . intdiv($ms, 1000)))->setTimezone(self::zone($tz))->format('Y-m-d');

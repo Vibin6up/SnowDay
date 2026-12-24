@@ -13,7 +13,7 @@ It makes its own children (seed-f19-...) and removes them. Exit 1 when a check f
 import requests
 import atexit, http.client, http.server, json, os, re, subprocess, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import make_web, playbot, shot
+import clocks, make_web, playbot, shot
 
 ROOT = shot.ROOT
 NAME = os.environ.get("SNOWDAY_DEV_NAME") or sys.exit("Set SNOWDAY_DEV_NAME first, so that this never touches another copy.")
@@ -287,7 +287,7 @@ def main():
     def back():
         clean()
         for f in ("accounts_mode", "answers_upload", "ledger_enforce"): flags(f, was[f].strip())
-    atexit.register(back); clean(); flags("accounts_mode", "optional"); flags("answers_upload", "on")
+    atexit.register(back); clocks.pin(HOME); clean(); flags("accounts_mode", "optional"); flags("answers_upload", "on")
     for w in want:
         R.mode = ""; clean()
         try: PARTS[w]()

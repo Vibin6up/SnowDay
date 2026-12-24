@@ -42,8 +42,19 @@ final class Model
     public int $answers = 0, $plays = 0;
     public int $waits = 0;          // coin events of the batch in hand that must wait; the test sets it to 0 before each batch
 
-    public function __construct(private readonly array $items, private readonly array $once, private readonly string $zone)
+    public function __construct(private readonly array $items, private readonly array $once, private readonly string $zone, private readonly string $born)
     {
+    }
+
+    /** Paid visits that may still arrive: four for each of the last 14 days this account was there. */
+    private function santaDue(string $today): int
+    {
+        $n = 0;
+        for ($i = 0; $i < 14; $i++) {
+            $day = (new DateTimeImmutable($today))->modify("-$i days")->format('Y-m-d');
+            $n += ($day >= $this->born ? 4 : 0) - ($this->santaArrived[$day] ?? 0);
+        }
+        return $n;
     }
 
     private function dayOf(int $ms): string
@@ -154,7 +165,7 @@ final class Model
                 $paid = !$bonus && $d['coins'] > 0;
                 if ($paid) {
                     $before = array_filter($ofDay, fn ($c) => $c[1]);
-                    (count($before) >= 4 || ($this->santaArrived[$today] ?? 0) >= 4) && $flags[] = 'santa_limit';
+                    (count($before) >= 4 || $this->santaDue($today) <= 0) && $flags[] = 'santa_limit';
                     // Any three paid presents, this one among them, within six minutes (D100: one at the door and one on the ground are fine).
                     $t = array_column($before, 2);
                     foreach ($t as $i => $a) {
@@ -213,7 +224,7 @@ foreach (range(1, 12) as $n) {
     $b = $s->person("m$n");
     $n <= 6 && $b->call('POST', '/me/class/join', ['code' => $class['code']]);
     $u = $s->user("m$n");
-    $kids[] = ['id' => (int) $u['id'], 'account' => $u['public_id'], 'model' => new Model($items, $once, $zone), 'devices' => [], 'flyby' => 0];
+    $kids[] = ['id' => (int) $u['id'], 'account' => $u['public_id'], 'model' => new Model($items, $once, $zone, (new DateTimeImmutable($u['created_at'] . ' UTC'))->setTimezone(new DateTimeZone($zone))->format('Y-m-d')), 'devices' => [], 'flyby' => 0];
 }
 
 Clock::$fixedMs = (int) floor(microtime(true) * 1000);

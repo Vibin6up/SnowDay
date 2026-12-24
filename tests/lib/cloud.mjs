@@ -20,7 +20,10 @@ export const DAY = 864e5, GROUPS = [{ id: "starter", reward: { key: "hat:aurora_
 export class Server {
   constructor(clock) { this.clock = clock; this.acc = {}; this.requests = []; this.fault = null; this.session = "kid1"; this.csrf = "proof1"; this.reports = []; this.price = { "ride:skates": 30, "pet:fox": 75, "hat:bear": 20 }; this.answersOff = false; }
   of(id) { return this.acc[id] || (this.acc[id] = { balance: 0, rev: 0, seen: new Map(), ledger: [], items: new Set(), once: {}, ever: new Set(), sections: {}, answers: 0, plays: 0, seenAnswers: [] }); }
-  state(a) { const day = new Date(this.clock()).toISOString().slice(0, 10); return { wallet: { balance: a.balance, rev: a.rev }, inventory: [...a.items].sort(), once: { day, today: a.once[day] || [], ever: [...a.ever] }, gifts: [] }; }
+  /** The school day (server/src/Core/SchoolDay.php): this.zone = hours the site is ahead of UTC. */
+  dayAt(ms) { return new Date(ms + (this.zone || 0) * 36e5).toISOString().slice(0, 10); }
+  told() { const at = this.clock() + (this.zone || 0) * 36e5; return { id: this.dayAt(this.clock()), left_s: Math.ceil((864e5 - at % 864e5) / 1000) }; }
+  state(a) { const day = this.dayAt(this.clock()); return { day: this.told(), wallet: { balance: a.balance, rev: a.rev }, inventory: [...a.items].sort(), once: { day, today: a.once[day] || [], ever: [...a.ever] }, gifts: [] }; }
   handle(method, url, headers, text) {
     const bad = (status, code, more = {}) => ({ status, body: { error: { code, message: "x", ...more } } });
     if (url === "/client-errors") { this.reports.push(JSON.parse(text).message); return { status: 204 }; }
@@ -38,7 +41,7 @@ export class Server {
       const say = (r) => { results[i] = { id: e.id, ...r }; };
       if (a.seen.has(e.id)) { say({ r: "dup", was: a.seen.get(e.id) }); continue; }
       const f1 = this.verdict && this.verdict(e); if (f1) { if (f1.r === "refused") a.seen.set(e.id, "refused"); say(f1); continue; }
-      const day = new Date(e.t + off).toISOString().slice(0, 10), pay = (n, why) => { if (n) { a.balance += n; moved = true; a.ledger.push({ id: e.id, n, why }); } };
+      const day = e.d.day || this.dayAt(e.t + off), pay = (n, why) => { if (n) { a.balance += n; moved = true; a.ledger.push({ id: e.id, n, why }); } };
       let r = "ok";
       if (e.type === "coins") pay(e.d.amount, e.d.reason);
       else if (e.type === "purchase") { if (a.items.has(e.d.item)) r = "refused"; else { a.items.add(e.d.item); pay(-Math.min(e.d.price, a.balance), "shop"); } }
@@ -86,7 +89,10 @@ export function cloudWorld({ seed = 1 } = {}) {
         setItem: (k, v) => { if (!step()) return; if (D.full) throw new Error("QuotaExceededError"); D.store.set(k, String(v)); others().forEach((o) => o.queue.push({ key: k, newValue: String(v) })); },
         removeItem: (k) => { if (!step()) return; D.store.delete(k); others().forEach((o) => o.queue.push({ key: k, newValue: null })); }
       };
-      class Clock extends Date { constructor(...a) { super(...(a.length ? a : [real + D.skew])); } static now() { return real + D.skew; } }
+      class Clock extends Date { constructor(...a) { super(...(a.length ? a : [real + D.skew])); } static now() { return real + D.skew; }
+        /* D.tz: hours the device's own zone is ahead of UTC (not set: this computer's) */
+        shown() { return new Date(this.getTime() + D.tz * 36e5); }
+        getFullYear() { return D.tz == null ? super.getFullYear() : this.shown().getUTCFullYear(); } getMonth() { return D.tz == null ? super.getMonth() : this.shown().getUTCMonth(); } getDate() { return D.tz == null ? super.getDate() : this.shown().getUTCDate(); } }
       const listen = (n, f) => (T.on[n] = T.on[n] || []).push(f);
       const ctx = {
         console, localStorage, Date: Clock, TextEncoder, URL, AbortController, crypto: { randomUUID: () => { const h = Array.from({ length: 32 }, () => Math.floor(rnd() * 16).toString(16)).join(""); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}`; } },

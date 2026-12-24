@@ -320,6 +320,8 @@ class Browser:
         cfg, js = self.cfg, ""
         if "random" in cfg: js += "(function(a){Math.random=function(){a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}})(%d);" % cfg["random"]
         if "now" in cfg: js += "(function(D){var at=new D(%s).getTime();window.Date=class extends D{constructor(...a){a.length?super(...a):super(at)}static now(){return at}}})(Date);" % json.dumps(cfg["now"])
+        off = os.environ.get("SD_CLOCK_SHIFT_MS")      # tools/clocks.py
+        if off and int(off): js += "(function(D,S){window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+S)}static now(){return D.now()+S}}})(Date,%d);" % int(off)
         return js + (HOOK_JS if not self.srv else "")
     def new_tab(self):
         """What a tab needs before its first page (Chrome keeps these for each tab)."""

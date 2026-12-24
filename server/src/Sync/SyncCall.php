@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Sync;
 
-use SnowDay\Core\{ApiError, App, Call, Db, Log, Request, Response, Route};
+use SnowDay\Core\{ApiError, App, Call, Db, Log, Request, Response, Route, SchoolDay};
 use SnowDay\Settings\Resolver;
 
 /**
@@ -113,7 +113,7 @@ final class SyncCall
         $state = $try(fn () => State::of($app, $who, $nowMs), null);
         $config = $try(fn () => Resolver::forStudent($app, $userId), null);
 
-        $reply = ['server_time' => $nowMs, 'next_sync_s' => self::NEXT_SYNC_S, 'account' => $who['public_id'], 'results' => array_values($results)];
+        $reply = ['server_time' => $nowMs, 'day' => SchoolDay::told($nowMs, $who['tz']), 'next_sync_s' => self::NEXT_SYNC_S, 'account' => $who['public_id'], 'results' => array_values($results)];
         if ($state !== null) {
             $reply += ['wallet' => $state['wallet'], 'inventory' => $state['inventory']];
         }

@@ -7,8 +7,6 @@ import { Button, Icon, Trouble, html, plural } from "./ui.js";
 import { copyText, Field, joinLink, Pick } from "./windows.js";
 
 const GRADES = [1, 2, 3, 4, 5].map((g) => [g, String(g)]);
-// Browsers still give some places their old names, which the server's list does not have.
-const OLD_ZONES = { "America/Indianapolis": "America/Indiana/Indianapolis", "America/Louisville": "America/Kentucky/Louisville", "America/Buenos_Aires": "America/Argentina/Buenos_Aires" };
 
 /** The class name is typed to delete a class and picked from lists, so one teacher does not have it twice. */
 export const nameTaken = (name, but) => ((S.classes && S.classes.classes) || []).some((c) => c.id !== but && c.name.trim().toLowerCase() === name.trim().toLowerCase());
@@ -27,13 +25,10 @@ export function NewClass() {
     if (!grade) wrong.grade = "Pick a grade.";
     setErrors(wrong);
     if (Object.keys(wrong).length) { setTimeout(() => { const f = form.current && form.current.querySelector("[aria-invalid],.wrong input"); if (f) f.focus(); }); return; }
-    const body = { name: name.trim(), grade }, zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const body = { name: name.trim(), grade };
     if (room.trim()) body.room_number = room.trim();
-    if (zone) body.tz = OLD_ZONES[zone] || zone;
     try {
-      let c;
-      try { c = await api.createClass(body); }
-      catch (e) { if (!(e.fields && e.fields.tz)) throw e; delete body.tz; c = await api.createClass(body); }     // the site's own time zone then
+      const c = await api.createClass(body);
       putClass(c);
       loadClasses().catch(() => {});
       location.replace(`#/c/${c.id}${isParent() ? "" : "/start"}`);      // its own address: a reload stays here, and "Back" does not offer the empty form

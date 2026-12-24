@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Sync;
 
 use SnowDay\Classes\{Agreement, Work};
-use SnowDay\Core\{Call, Response};
+use SnowDay\Core\{Call, Response, SchoolDay};
 
 /**
  * GET /teacher/classes/{cid}/live: who is here now, and today's numbers, for the staff of that class. It may stand on a
@@ -19,7 +19,7 @@ final class LiveCall
         $call->app->limits->hit('live', $call->app->limits->user($call->caller->userId));
         $nowMs = Clock::ms();
         $class = $call->class;
-        $today = Clock::day($nowMs, (string) $class['tz']);
+        $today = Clock::day($nowMs, SchoolDay::zone($call->app->config));
         $students = [];
         // The roster's own read (queries.txt, roster_for_class): primary keys all the way.
         foreach ($call->app->db->all("SELECT u.public_id, w.balance, l.seen_at, l.place, l.game_id, d.answers, d.rapid_count

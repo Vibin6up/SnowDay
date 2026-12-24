@@ -45,7 +45,7 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `POST /auth/cancel` | role question open | `{}` | `204`; everything about the person is removed |
 | `POST /auth/logout` | any | `{}` | `204`. The page then also calls Google's `disableAutoSelect()` |
 | `POST /auth/logout-all` | any | `{}` | `204`; ends the sessions on every device |
-| `GET /me` | any | | `{user: {id, role, approval, display_name, needs_code, email?}, notice, class: {id, name} or null, csrf, session: {expires_at, idle_expires_at, elevated_until}, flags}` |
+| `GET /me` | any | | `{server_time, day: {id, left_s}, user: {id, role, approval, display_name, needs_code, email?}, notice, class: {id, name} or null, csrf, session: {expires_at, idle_expires_at, elevated_until}, flags}` |
 | `POST /me/class/join` | any | `{code, confirm_move?, i_am_student?}`; `confirm_move` is the token of the question | `200 {state: "joined", class: {id, name, room_number}, config_rev, needs_house}` or `202 {state: "waiting", class}`. See "Classes" |
 | `POST /me/class/look` | any | `{code, i_am_student?}` as for `join` | `{class: {name}}`, for the question "Join Pine Room?". Joins nobody. See "Asking first" |
 | `PATCH /me` | student | `{grade}`, 1 to 5: the one grade question of a child with no class | As `GET /me`. `409 grade_locked` once it was answered or after any class, `403 needs_class_code` |
@@ -134,7 +134,7 @@ account in classes of that school. `says_student`: a staff ending with the word 
 (0 to 10, 5): coins in a gift from a child to a classmate, 0 = no coin gifts. `student_item_gifts_week` (0 to 5, 2): small items a child may give away in a week (D93, D95). A bad value or an unknown name is `invalid` with the name in `error.fields`.
 
 ### The numbers of the first page
-`GET /owner/summary`: `{people: {students, teachers, parents, waiting, paused}, signed_in_today: {students, adults}, classes: {active, archived}, codes: {unused, used, refused_last_7_days}, as_of}`.
+`GET /owner/summary`: `{people: {students, teachers, parents, waiting, paused}, signed_in_today: {students, adults}, classes: {active, archived}, codes: {unused, used, refused_last_7_days}, school_day: {today, tz}, as_of}`.
 `teachers` and `parents` are approved; `paused` is anybody paused and in no other number; denied accounts and the owner are in none. `signed_in_today` is everybody who was here, in the site's time zone.
 `unused`: nobody used it and it still works. `used`: used at least once.
 
@@ -304,7 +304,7 @@ fetch('/api/v1/auth/test', {method: 'POST', headers: {'Content-Type': 'applicati
 
 ## Classes
 **class**: `{id, name*, grade*, room_number*, status: "active"/"archived", my_role: "owner"/"coteacher"/"viewer", code, students, waiting, school, join_mode*, domain_lock*,
-login_mode*, pin_length*, pictures_locked, pictures_attention, pictures_other_length, google_waiting, max_students*, max_students_cap, student_session_days*, lots_per_neighborhood*, presence_cap*, move_cooldown_min*, allow_guest*, keep_next_year*, tz*, school_year,
+login_mode*, pin_length*, pictures_locked, pictures_attention, pictures_other_length, google_waiting, max_students*, max_students_cap, student_session_days*, lots_per_neighborhood*, presence_cap*, move_cooldown_min*, allow_guest*, keep_next_year*, tz, school_year,
 created_at, archived_at, restore_until}`. `PATCH` changes the ones marked *; any other name is refused (`invalid`).
 - `name`: 40 letters, numbers, spaces and `. ' - &`, through the name filter, which also reads `sh1t`, `sh-it`, `shi t` and `f u c k`.
   `room_number`: up to 8 letters and numbers, same filter, or null (the sign says "Room 12 Lodge", D24).
@@ -694,7 +694,7 @@ POST /api/v1/sync
 |---|---|---|
 | `coins` | `amount` 1 to 500; `reason`: `answer` (learning coins: a right answer), `play` (in a game, not for an answer), `finish` (end-of-game bonus), `found` (lying about in town or a game), `bonus` (weekly bonus and the like); `place`: a game id of `tests/payouts.json`, or `town` | One ledger row; the balance goes up. Base coins, before any grade scaling (D37). A place the server does not know is flagged and stands in the ledger as `other` |
 | `purchase` | `item`: an id of `server/catalog.json` (an old alias is fine), **else `unknown_item`**; `price` 0 to 100000: base coins the device charged | One ledger row, the balance goes down, the item is owned |
-| `collect` | `key`: **a key of `server/once.json`, else `unknown_key`**: `flake1`, `flake2`, `flake3` (the golden snowflakes of the town: once each school day, 1 coin), `ach:<achievement id>` and `reward:<achievement group>` (once for good). `coins` 0 to 500, optional. `scope` and `item` may be sent and decide nothing | Takes the key. Pays `coins` as found coins, at most what the list has for the key. **The prize is the server's:** `reward:<group>` gives the item `server/once.json` names for that group, whatever the device says |
+| `collect` | `key`: **a key of `server/once.json`, else `unknown_key`**: `flake1`, `flake2`, `flake3` (the golden snowflakes of the town: once each school day, 1 coin), `ach:<achievement id>` and `reward:<achievement group>` (once for good). `coins` 0 to 500, optional. `day`: the game's school day then, optional. `scope` and `item` may be sent and decide nothing | Takes the key. Pays `coins` as found coins, at most what the list has for the key. **The prize is the server's:** `reward:<group>` gives the item `server/once.json` names for that group, whatever the device says |
 | `santa` | `flyby`: the id of this fly-by, the same in every tab and on every device: **`d<school day as 8 digits>-<number of the visit>`, such as `d20270104-2`**. That form is stored and comes back in `once.today` as it is. Any other id of 1 to 24 of `a-z 0-9 _ -` is taken too and still counts once, but is kept only as a digest (`x` and 12 hex digits), which is what `once.today` then shows: a word a device made up is stored nowhere; `present` 0 to 2: which one; `part`: `catch` (default) or `bonus` (the bonus question); `coins` 0 to 500 (0: an ornament, no coins) | Takes the fly-by (or its bonus) once, pays `coins`. One present for each child and fly-by (D70). **Santa pays on four visits a school day: 5 for the present and 20 for its bonus question, 100 a day at most; the bonus question pays only when the present of the same visit paid, and an ornament visit pays nothing** ("Every code"). Twelve fly-bys a school day at most (`claim_limit`) |
 | `game_end` | `sid`: a UUID made when the game starts; `game`: a game id of `server/catalog.json`, **else `unknown_game`**; `secs` 0 to 14400; `score`, `right`, `total`, `coins`, `quit`: optional | One play: plays, best score, time. The coins of the game travel as `coins` events; `coins` here is only for the record |
 | `session` | `kind`: `start`, `beat` (every sync while playing), `end`; `place`: `town`, `lodge`, `home`, `game`, `shop` or `menu`; `game`: a game id; `secs` 0 to 600: active seconds since the last one; `tier`: `low`, `mid` or `high`; `fps`: optional. **A `place`, `game` or `tier` that is none of these is left out** (the event still counts): the live view shows ids of these lists and nothing a child could type | "Here now" for the teacher, and active minutes |
@@ -720,7 +720,7 @@ POST /api/v1/sync
 
 ### The reply
 ```
-{"server_time": 1798992000456, "next_sync_s": 30, "account": "k3v9x2m4p7q1",
+{"server_time": 1798992000456, "day": {"id": "2027-01-04", "left_s": 31200}, "next_sync_s": 30, "account": "k3v9x2m4p7q1",
  "results": [{"id": "0193f6a2-7c1e-7b3a-9d2e-4f5a6b7c8d9e", "r": "ok"}, {"id": "0193f6a2-7c20-7111-8a00-1b2c3d4e5f60", "r": "ok"}],
  "wallet": {"balance": 128, "rev": 57}, "inventory": ["hat:bear", "ride:skates"],
  "sections": {"look": {"r": "ok", "rev": 5}, "porch": {"r": "take", "rev": 3, "value": {"door": "red"}}},
@@ -744,7 +744,10 @@ POST /api/v1/sync
 - `wallet.balance` is the sum of the ledger: base coins. `inventory`: every item id the account owns, sorted.
 - `sections`: an answer for each name that was sent, below.
 - `config`: `{version}` when `config_version` matched, else the whole config of `GET /me/config` (`version`, `settings`, `skills`): a teacher's change arrives with the next sync. Apply it at the next question break.
-- `once`: `day` is the child's school day (the class's time zone). `today`: keys taken on that day, `collect:<key>` and `santa:<flyby>` (`santa:<flyby>:q` for its bonus). `ever`: `collect:<key>` taken for good.
+- **`day` is today, for everything that happens once a day**: `id`, and `left_s` seconds until the next one begins. There is one school day for the whole site, midnight to midnight in the time zone of the config value `default_tz`; no class (`tz` of a class only
+  shows it), child or device chooses it. `GET /me` and `GET /me/save` carry it too. The game counts on from it with a clock nobody can set and keeps it with the save, so a device clock that is wrong, or in another zone, changes nothing; a guest has the device's own day.
+  Close to midnight (10 minutes) the server takes the day an event names: `flyby` does, and `collect` in the optional `day` (`2027-01-04`). Paid presents that arrive late, after days without a network, count for their own day: four for each of the last 14.
+- `once`: `day` is the school day. `today`: keys taken on that day, `collect:<key>` and `santa:<flyby>` (`santa:<flyby>:q` for its bonus). `ever`: `collect:<key>` taken for good.
   **Before paying for a once-only thing the game looks here**, so a second tab or device does not offer it again.
 - `gifts`: coin gifts not yet shown. The coins are in `balance` already. Show each, then send `gift_received`. `reason` is the code of a fixed sentence (D43).
 - `next_sync_s`: wait this long before the next sync. At least 5 seconds between two, whatever happens.
@@ -795,7 +798,7 @@ never refused for a flag. And three cases are not refused but `held` (**Hold**),
 | `over_event_max` | More than this place pays at once. In a game: twice the figure of `tests/payouts.json` (`answer`: its highest for one answer; `play` and `found`: 1; `finish`: the top bonus). 25 for `town`, 150 for `bonus` (the weekly bonus), what `server/once.json` has for a `collect` key, 5 for a Santa present, 20 for its bonus question. A raised `earn_rate` raises them |
 | `over_minute`, `over_day` | With this event, over 200 base coins in one clock minute or 1000 on one school day, by the time the event names (at `earn_rate` 100; both move with it) |
 | `over_today` | With this event, over 1000 base coins have **arrived** from this account on this school day, whatever days the events name. A made-up date gets around `over_day`, not around this. Enforced, it holds the event until tomorrow (`day_full`) and refuses nothing: a child who played a week without a network gets a day's worth each day |
-| `santa_limit`, `santa_soon` | A paid present (`part: catch`, `coins` over 0) when four were paid already on that school day, or four have arrived today (D78: Santa pays on four visits a day, after that an ornament); or the third paid one within 6 minutes. Two close together are honest: one may wait at the child's door (never two, D100) while the next lies on the ground, and fly-bys are 10 minutes apart (D51) |
+| `santa_limit`, `santa_soon` | A paid present (`part: catch`, `coins` over 0) when four were paid already on that school day, or more have arrived than four for each of the last 14 days of the account (D78: Santa pays on four visits a day, after that an ornament); or the third paid one within 6 minutes. Two close together are honest: one may wait at the child's door (never two, D100) while the next lies on the ground, and fly-bys are 10 minutes apart (D51) |
 | `unknown_place` | `place` is no game of the payout table and not `town` |
 | `not_for_sale`, `wrong_price`, `locked_item`, `cannot_afford` | A purchase: the item is a prize or free, costs something else, needs an item the account does not have, costs more than the balance (pilot: the item is kept and the coins that are there go) |
 | `not_a_prize` | A `collect` that names an `item` other than the one `server/once.json` gives for its key. The list's prize is what is given |

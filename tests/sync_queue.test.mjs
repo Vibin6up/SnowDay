@@ -197,7 +197,7 @@ test("one event the server falls over: the others get through, it waits and is n
 
 test("history older than 60 days goes only after the server has it", async () => {
   const { W, D, T } = await start(); const day = (n) => T.S.dayKey(W.real - n * DAY), p = T.me(), old = { skills: { m4_mult: [1, 2, 900] }, games: 1, coins: 4 };
-  D.online = false; D.skew = -70 * DAY; T.S.recordAnswer("m4_mult", true, 500); T.S.addCoins(2); D.skew = 0; p.stats.daily[day(65)] = { ...old }; p.stats.daily[day(59)] = { ...old }; p.stats.daily[day(66)] = { ...old }; p.cloud.gap.push(day(66)); T.S.flush();
+  D.online = false; D.skew = -70 * DAY; T.S.recordAnswer("m4_mult", true, 500); T.S.addCoins(2); D.skew = 0; assert.ok(!p.stats.daily[day(70)], "a clock that was set back moves no play to another day"); p.stats.daily[day(70)] = { ...old }; p.stats.daily[day(65)] = { ...old }; p.stats.daily[day(59)] = { ...old }; p.stats.daily[day(66)] = { ...old }; p.cloud.gap.push(day(66)); T.S.flush();
   await W.run(GO); assert.ok(p.stats.daily[day(70)], "not sent yet: kept"); assert.ok(p.stats.daily[day(65)]); D.online = true; T.fire("online"); await settled(W, [T], D);
   assert.equal(p.stats.daily[day(70)], undefined); assert.equal(p.stats.daily[day(65)], undefined); assert.ok(p.stats.daily[day(59)]); assert.ok(p.stats.daily[day(66)], "a day the server never got stays");
 });
@@ -269,6 +269,36 @@ test("the class's config: level codes, switched-off skills as codes, tap to hear
   W.server.config = { version: "v2", settings: { questionVoice: "tap", firstRunTutorial: false }, qs: { math: code("math", 3), ela: code("ela", "K") }, skills: { math: [{ t: code("m3_mult", 3) }], ela: [{ t: code("e0_first", "K") }] } };
   await W.run(GO); assert.equal(got.settings.firstRunTutorial, false); assert.deepEqual(plain(T.me().qs), { math: code("math", 3), ela: code("ela", "K") }); assert.deepEqual(plain(T.S.settings.off), [code("m3_area", "*")]); assert.equal(T.S.settings.questionVoice, "tap");
   await W.run(GO); assert.doesNotMatch(D.store.get("snowDay.acct.kid1"), /m3_|m0_|e0_|"K"/); assert.ok(!JSON.stringify(W.server.requests).includes(code("ela", "K"))); assert.equal(T.SD.Sync.fit(T.me(), got), false, "the same again changes nothing");
+});
+
+test("one school day: the server's, whatever the device's clock and zone say; it turns once, while playing, without a network and after a reload", async () => {
+  const at = (day, h) => Date.UTC(2027, 0, day, h, 30);
+  for (const zone of [-8, 9]) for (const edge of ["local", "UTC"]) for (const skew of [0, DAY, -DAY]) for (const tz of [-8, 0, 9]) for (const net of [true, false]) {
+    const what = [zone, edge, skew / DAY, tz, net].join(" "), W = cloudWorld(); W.server.zone = zone;
+    const start0 = edge === "UTC" ? at(12, 23) : at(13, 23) - zone * 36e5; W.real = start0;      // half an hour before that midnight
+    const D = W.device(); D.skew = skew; D.tz = tz; const T = await D.tab({ app: "title" }); await T.signIn("kid1"); T.SD.App.mode = "hub"; await W.run(3000);
+    const d1 = W.server.dayAt(W.real); assert.equal(T.S.dayKey(), d1, what); assert.equal(T.S.dayKey(W.real + skew - DAY), W.server.dayAt(W.real - DAY), what);
+    const day = async (X) => { const k = X.S.dayKey(), c = X.S.clockOf(X.me()); for (const f of ["flake1", "flake2", "flake3"]) { X.S.collectOnce(f, 1); assert.equal(X.S.collectOnce(f, 1), false, what); } X.S.recordGame("studio", 3, { daily: "jingle" }); assert.equal(c.day, k); assert.equal(X.me().jingleDay, k); return k; };
+    assert.equal(await day(T), d1, what); await W.run(20 * 60000, 5000); assert.equal(T.S.dayKey(), d1, what); D.online = net;
+    await W.run(20 * 60000, 5000); const d2 = W.server.dayAt(W.real); assert.equal(d2 !== d1, edge === "local", what); assert.equal(T.S.dayKey(), d2, what); assert.equal(T.me().jingleDay === T.S.dayKey(), d2 === d1, what);
+    assert.equal(await day(T), d2, what); T.S.flush();
+    let X = T; if (!net) { T.kill(); X = await D.tab({ app: "title" }); await X.S.signIn({ here: true, user: { id: "kid1" } }); X.S.player = X.me(); X.SD.App.mode = "hub"; assert.equal(X.S.dayKey(), d2, "after a reload without a network " + what); assert.equal(X.S.collectOnce("flake1", 1), false, what); D.online = true; }
+    const a = await settled(W, [X], D, 700000), n = d1 === d2 ? 3 : 6; assert.equal(a.balance, n, what); assert.equal(X.me().coins, n, what); assert.equal(a.once[d1].length, 3, what); assert.equal(X.S.dayKey(), W.server.dayAt(W.real), what);
+  }
+});
+
+test("a device that was a day ahead before the server was heard comes back to the school day, and what was paid stays counted", async () => {
+  const W = cloudWorld(); W.server.zone = -5; const D = W.device(), T = await D.tab({ app: "title" }); await T.signIn("kid1"); T.SD.App.mode = "hub"; await W.run(3000);
+  const p = T.me(), d = T.S.dayKey(); p.clock.santa = { day: d, n: 4 }; p.clock.day = d; D.online = false; await W.run(200000, 5000); D.skew = DAY; await W.run(1000);
+  const c = T.S.clockOf(p); assert.notEqual(c.day, d, "without a network the device's clock is all there is"); c.santa.day = c.day; c.santa.n = 1; p.jingleDay = c.day; T.S.persist();
+  D.online = true; T.fire("online"); await W.run(700000); T.S.clockOf(T.me()); assert.equal(T.S.dayKey(), d); assert.equal(T.me().clock.day, d); assert.equal(T.me().clock.santa.day, d); assert.ok(T.me().jingleDay <= d);
+});
+
+test("signed out in another tab: nothing more goes out in the old name, and what waits is there at the next sign-in", async () => {
+  const { W, D, T } = await start(); await W.run(GO); const K = "snowDay.account.v1"; D.store.set(K, JSON.stringify({ on: 1, id: "kid1" })); T.S.addCoins(3); await W.run(GO); const sent = W.server.requests.length;
+  T.S.addCoins(4); T.S.flush(); D.store.set(K, JSON.stringify({ on: 1, out: 1 })); W.server.session = null;
+  await W.run(GO); T.fire("online"); T.fire("pagehide"); await W.run(GO); assert.equal(W.server.requests.length, sent, "no save"); assert.notEqual(T.SD.Sync.state.word, "saved");
+  const p = await T.S.signOut({ send: false }); assert.equal(W.server.requests.length, sent); D.store.set(K, JSON.stringify({ on: 1, id: "kid1" })); W.server.session = "kid1"; T.SD.App.mode = "title"; await T.signIn("kid1"); assert.equal((await settled(W, [T], D)).balance, 7);
 });
 
 test("a device holds 6,000 events: then heartbeats go, answers stop and their days are remembered; coins and purchases never stop", async () => {

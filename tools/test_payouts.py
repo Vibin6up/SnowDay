@@ -25,7 +25,7 @@ answers, takes time to think, chases pickups and can leave halfway.
 """
 import argparse, concurrent.futures, itertools, json, math, os, random, statistics, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import playbot, shot
+import clocks, playbot, shot
 from qa import driver
 
 with open(os.path.join(shot.ROOT, "tests", "payouts.json"), encoding="utf-8") as fh: PINS = json.load(fh)
@@ -328,6 +328,7 @@ def two_tabs(root):
     return fails
 
 def main():
+    clocks.pin()
     ap = argparse.ArgumentParser()
     ap.add_argument("--before"); ap.add_argument("--only", default="play,extra,bots,personas"); ap.add_argument("--games", default=",".join(GAMES))
     ap.add_argument("--root", default=shot.ROOT); ap.add_argument("--pace-json", help=argparse.SUPPRESS)

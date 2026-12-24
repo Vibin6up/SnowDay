@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Bin;
 
 use SnowDay\Classes\{Agreement, Enrollments, Work};
-use SnowDay\Core\{Db, PrivateConfig};
+use SnowDay\Core\{Db, PrivateConfig, SchoolDay};
 use SnowDay\Owner\WaitingCleanup;
 
 /**
@@ -53,7 +53,7 @@ final class Nightly
     /** The school day so many days ago, in the site's time zone. */
     private function dayAgo(int $days): string
     {
-        return (new \DateTimeImmutable("@$this->now"))->setTimezone(new \DateTimeZone($this->config->get('default_tz') ?? 'UTC'))->modify("-$days days")->format('Y-m-d');
+        return (new \DateTimeImmutable("@$this->now"))->setTimezone(new \DateTimeZone(SchoolDay::zone($this->config)))->modify("-$days days")->format('Y-m-d');
     }
 
     private function hurry(): void
