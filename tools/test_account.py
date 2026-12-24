@@ -335,11 +335,13 @@ def adults():
         ok(p.sees("Teacher test play") and p.player()["grade"] == 5 and value("SELECT COUNT(*) FROM enrollments e JOIN users u ON u.id=e.user_id WHERE u.google_sub='p11-dana'") == "0", "test play is marked, and belongs to no class"); p.look("town-adult", words=False)
     flag("student_signup", "open")
     with Page(google=True) as p:
+        p.refused("403", r"(me/save|sync)", "an adult nobody has approved has no save at the server: the game keeps it on this computer")
         p.name = "a player who needs a code"
         p.google("p11-sam", "sam.secret@home.example", "Sam", "Lee", hd="home.example"); p.card("role"); p.press("No, I’m here to play"); p.card("code")
         p.press("Back"); p.sees("Ask your teacher or grown-up for a class code"); p.look("title-needs-code")
         p.press("Play on this computer"); ok(p.wait("document.getElementById('newBtn').getClientRects().length>0", 5), "without a code: guest play on this computer")
     with Page(google=True) as p:
+        p.refused("403", r"(me/save|sync)", "an adult nobody has approved has no save at the server: the game keeps it on this computer")
         p.name = "a waiting parent with a class link"; who = lambda: value("SELECT CONCAT(role, ' ', approval, ' ', IFNULL(email, '-')) FROM users WHERE google_sub='p11-pat'")
         p.google("p11-pat", "pat.secret@office.example", "Pat", "Oak", hd="office.example"); p.card("role"); p.press("I’m a parent"); p.press("I am an adult"); p.press("Make my account"); p.wait("location.pathname==='/teach/'", 20)
         p.go("/?join=" + ROOM["fir"]["code"]); p.card("adultlink"); ok("Nothing was changed" in p.text(), "a waiting parent opens a class link: an explanation"); p.look("adult-link", zoom=True); p.press("OK"); p.sees("Hi, Pat O.")
@@ -348,17 +350,20 @@ def adults():
         p.press("Sign out"); p.press("Yes, sign out"); p.wait("SD.Account.state==='out'", 30); p.go("/?join=" + ROOM["fir"]["code"]); p.card("code"); p.press("Go"); p.card("signin")
         p.google("p11-pat", "pat.secret@office.example", "Pat", "Oak", hd="office.example"); p.card("adultlink"); ok(who() == "parent pending pat.secret@office.example", "the same when the parent signs in after typing the code")
     with Page(google=True) as p:
+        p.refused("403", r"(me/save|sync)", "an adult nobody has approved has no save at the server: the game keeps it on this computer")
         p.name = "a child who tapped teacher"
         p.google("p11-ivy", "ivy.secret@office.example", "Ivy", "Moss", hd="office.example"); p.card("role"); p.press("I’m a teacher"); p.press("I am an adult"); p.press("Make my account"); p.wait("location.pathname==='/teach/'", 20)
         p.go("/"); p.press("I’m a student, I have a class code"); p.tap_code(ROOM["fir"]["code"]); p.press("Go"); p.card("ask"); p.press("Yes, join"); p.card("joined"); p.press("Let’s go!"); p.dress()
         ok(value("SELECT CONCAT(role, IFNULL(email, '-')) FROM users WHERE google_sub='p11-ivy'") == "student-" and p.player()["grade"] == 2 and p.ev(no_picker), "a child who tapped “teacher” becomes a student with a class code")
     flag("student_signup", "pilot")
     with Page(google=True) as p:
+        p.refused("403", r"(me/save|sync)", "an adult nobody has approved has no save at the server: the game keeps it on this computer")
         p.refused("403", r"auth/google", "a school that is not in the pilot")
         p.name = "a school that is not open"
         p.google("p11-kim", "kim.secret@student.other.example", "Kim", "Day", hd="student.other.example"); p.card("stop"); ok("not open for this account" in p.text(), "a school that is not in the pilot: kind words"); p.look("blocked")
     GOOGLE.off()
     with Page() as p:
+        p.refused("403", r"(me/save|sync)", "an adult nobody has approved has no save at the server: the game keeps it on this computer")
         p.name = "a known teacher"
         p.test_sign_in("seed-teacher-1"); ok(p.wait("location.pathname==='/teach/'&&document.body.innerText.includes('Pinecone Room')", 25, "the teacher's classes"), "a known teacher goes to the teacher page")
         p.go("/"); p.sees("Hi, Teacher 1!"); p.look("title-adult")
