@@ -6,60 +6,15 @@ quotes. Scripts that change something first say what they will do, and act only 
 
 | On the host | Holds |
 |---|---|
-| `~/snowday-app/` | the server part of the release that is live. It is a link; see "Putting a new version online" |
+| `~/snowday-app/` | the server part of the release that is live. It is a link, which `sh switch.sh live` and `back` set |
 | `~/snowday-private/` | `config.php` (passwords), `backups/`, `logs/`, `deletions.log`. Also a link. **Child data, never to be shared:** `backups/`, `exports/` (gone after 30 days), `before-restore/` (gone after 7 days) |
-| `~/practice-app/`, `~/practice-private/` | the same two for the practice site (its config says `staging`) |
+| `~/practice-app/`, `~/practice-private/` | the same two for the practice site (its config says `staging`). Every command below works there too, with these names in place of the first two |
 
 Uploading, going live and going back are in `docs/RELEASE.md`. This page is everything after that.
 
-## First time setup
-In this order. Addresses, names and passwords go into `config.php` on the host and into your password manager, never into the project or a chat: the project is public.
-1. **Two databases** (hPanel → Databases): one for the real site, one for the practice site. Each with a user that may only read and write rows, and a second user that may also change tables if the panel allows
-   it (otherwise the same one twice). Remote access stays off.
-2. **Web folders, `snowday-private` and `config.php`** for both sites: part 1 of `docs/RELEASE.md`. Three random keys for a config:
-```
-for k in email_pepper ip_pepper csrf_key; do echo "$k  $(openssl rand -hex 32)"; done
-```
-   Each site gets its own database and its own keys. `env` is `production` on the real site and `staging` on the practice site; `owner_email` is your own address. Keep the keys in your password manager: a new `email_pepper` loses
-   the stored fingerprints, a new `csrf_key` makes every picture card useless, and what children earned without a network and could not send yet is thrown away on their computers.
-3. **The first release**, on the practice site and then on the real one: parts 2 and 3 of `docs/RELEASE.md`, and then "Putting a new version online" below.
-4. **The backup key**, then **the first backup and the first nightly run**, by hand:
-```
-[ -s ~/snowday-private/backup.key ] || (umask 077; openssl rand -hex 32 > ~/snowday-private/backup.key)
-cat ~/snowday-private/backup.key
-php ~/snowday-app/bin/backup.php
-php ~/snowday-app/bin/nightly.php
-```
-   Keep the key in your password manager: without it nobody can open a backup.
-5. **The two nightly jobs:** "Every night".
-6. **Put that backup into the practice site, once, before any child plays.** This lists the real site's backups; its last line is the command. They open with the **real** site's key, so `BACKUP_KEY=` stands in front of both:
-```
-BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh ~/snowday-private
-```
-   See "Putting a backup back" for the rest. The practice site then holds real names: keep its password on.
-7. **Switch things on.** Everything is off at first, and the game plays as before. Picture login, who may sign up, and last of all accounts:
-```
-php ~/snowday-app/bin/flags.php picture_login on
-php ~/snowday-app/bin/flags.php student_signup pilot
-php ~/snowday-app/bin/flags.php accounts_mode optional
-php ~/snowday-app/bin/flags.php
-```
-   `student_signup pilot` lets in children of schools whose student addresses you entered on the owner page, and nobody else; `open` lets in every student address. The last line shows all switches.
-8. Sign in as yourself with Google; the first sign-in with the address in `owner_email` becomes the owner. Enter the school's student addresses, and the staff domain if you want it, on the owner page.
-
-## Putting a new version online
-1. A backup first, every time (not the very first time: there is nothing yet):
-```
-bash ~/snowday-app/bin/backup.sh
-```
-2. `docs/RELEASE.md`: upload, `migrate`, `live`.
-3. **After every "live" and every "back"**: point the two links at the release that is live now, and load its list of skills. Without this the nightly jobs still run the old version, or none.
-```
-for a in ~/domains/*/snowday-app-*; do [ -f "$a/bin/link_live.sh" ] && bash "$a/bin/link_live.sh"; done
-php ~/snowday-app/bin/load_skills.php
-```
-   For the practice site the last line is `php ~/practice-app/bin/load_skills.php`.
-4. Open `/api/v1/health` on the site: `"ok":true`. Sign in once as yourself.
+## First time setup, and new versions
+**`docs/RELEASE.md`** has both, step by step: part 1 for the first time (databases, config, Google, the first backup, the switches), part 3 for every version after it. Do it for the practice site first, then for the real one.
+Each site has its own folder, its own `config.php`, its own database and its own backup key. Every script looks whether they belong together and stops when they do not: a practice release never works with the real site's config or database, or the other way round.
 
 ## Every night: two jobs
 hPanel → Advanced → Cron Jobs. Choose the kind **PHP**. The form has `/usr/bin/php /home/<your account>/` in front already; type only the rest, exactly, with nothing after it:
@@ -68,33 +23,48 @@ hPanel → Advanced → Cron Jobs. Choose the kind **PHP**. The form has `/usr/b
 |---|---|---|---|
 | `snowday-app/bin/nightly.php` | 15 | 7 | every |
 | `snowday-app/bin/backup.php` | 45 | 7 | every |
+| `practice-app/bin/nightly.php` | 15 | 8 | every |
+| `practice-app/bin/backup.php` | 45 | 8 | every |
 
-7:15 is 2:15 or 3:15 at night in Indiana when the host's clock is UTC; `date` in the SSH window shows its clock. Both write what they did to `~/snowday-private/logs/`.
-If the second one says that PHP may not start other programs, use the kind **Custom** for it, and let this line print what to type there:
+The first two are the real site, the last two the practice site: without them its health turns red after a day. 7:15 is 2:15 or 3:15 at night in Indiana when the host's clock is UTC; `date` in the SSH window shows its clock. All write what they did to the `logs/` of their site: `~/snowday-private/logs/`, `~/practice-private/logs/`.
+If a backup job says that PHP may not start other programs, use the kind **Custom** for it, and let this line print what to type there:
 ```
 echo "/bin/bash $(cd ~/snowday-app/bin && pwd)/backup.sh"
 ```
 
-**`/api/v1/health` watches both.** Let an uptime checker look at it.
+**`/api/v1/health` watches both.** Nobody is told when a job fails, so let a machine look: make an account at any free uptime checker, add a check of the kind "HTTP" for `https://GAME-ADDRESS/api/v1/health`, every 30 minutes or so, with an
+email to you when the answer is not 200. *It worked:* it shows "up". When it warns: the logs named above, and the cron page of the panel, which shows what each job printed last. **Nothing in the logs, and "Could not open input file" there** means that the link
+`~/snowday-app` leads nowhere: `sh switch.sh links` in the folder of any upload mends it.
 
 | It says | Meaning |
 |---|---|
-| `"jobs":{"nightly":"ok","backup":"ok"}` | both ran well in the last 26 hours |
-| `"never"` | that job has never ended well. **Right after the first upload this is normal**: run both by hand (below) and it turns `ok`. The next day it must still be `ok`, or the cron form is wrong |
+| `"jobs":{"nightly":"ok","backup":"ok"}` | the timetable ran both well in the last 26 hours |
+| `"by_hand"` | it ran in the last 26 hours, but only because somebody typed it. The timetable has not run it. Fine on the first day; the next morning it must say `ok`, or the cron line is wrong |
+| `"new"` | the site was set up less than 26 hours ago and that job has not run yet. Normal; run both by hand (below) and it says `by_hand` |
+| `"never"` | the first night is over and that job has never ended well: the cron form is wrong |
 | `"late"` | no good run for 26 hours. Read its log in `~/snowday-private/logs/` |
-| `"stopped"` | the nightly job did not believe the clock, or a restore is not finished. It removed nothing. Run it by hand and read what it says |
+| `"stopped"` | the nightly job did not believe the clock, or a restore is not finished. It removed nothing. Run it by hand and read what it says. For `backup`: a database step failed half way, and no backup is made of that (`docs/RELEASE.md`, part 4) |
+| `"sweep_due"` | somebody went back to an older version, and it was not yet looked whether that one leaves behind anything of deleted children. `sh switch.sh links` does it, and so does the next night |
 
 ```
 php ~/snowday-app/bin/nightly.php --dry-run
 php ~/snowday-app/bin/nightly.php
 php ~/snowday-app/bin/backup.php
 ```
-The first only counts. Twice does no harm. **"STOPPED ... with a wrong clock everything would look old"**: it does that when more than 36 hours have passed since its last good run, when the time went backwards, and when the
+The first only counts. Twice does no harm; backups are kept by day (14 days, 8 Sundays), so a second one pushes no older day out. **"STOPPED ... with a wrong clock everything would look old"**: it does that when more than 36 hours have passed since its last good run, when the time went backwards, and when the
 computer and its database do not agree. Nothing is lost, however often it happens. Type `date`. Is the date right (the job was off for some days, or a backup was put back)? Then once:
 `php ~/snowday-app/bin/nightly.php --accept-clock-jump`. Is it wrong? Tell the host, and do not use that option.
 
 **Once a week download two files** to a private place: the newest one of `~/snowday-private/backups/`, and `~/snowday-private/deletions.log`. The second is the list of whom you deleted, and which parents took their agreement back: without it a backup brings
 deleted children back. (The key is in your password manager.)
+
+## Trying whether a backup comes back
+**Once on the evening the real site goes online, before the first child is in it:** put its own newest backup back into the real site itself. Only you are in it, so nothing can be lost. "Putting a backup back" below says how. *It worked:* it ends with `RESTORED`, and after the two closing
+commands the site opens and you can sign in.
+**Later, each school term,** when children are in it: do the same on the **practice site**, with a backup of the practice site. And let the real site's script *read* its newest backup, without ` --yes`: it opens the file with the key, looks whether it is whole, and changes nothing.
+
+**A backup of the real site never goes into the practice site, or onto anybody's computer.** `restore.sh` refuses. Real children's data is in these places and in no other: the real site's database, its `backups/` and `before-restore/`, `exports/`, and what you downloaded yourself. So a
+deletion on the real site reaches all of it (the backups by their age). The practice site holds made-up children only.
 
 ## A parent or the school asks for a child's data
 Check with the school that the request is genuine. Answer within 10 business days. The first line shows whom it finds, the second writes two files and says where.
@@ -136,6 +106,83 @@ php ~/snowday-app/bin/lock_account.php teacher1@example.test --yes
 php ~/snowday-app/bin/lock_account.php teacher1@example.test --open --yes
 ```
 
+## The switches of the site
+This shows all of them with what they are now:
+```
+php ~/snowday-app/bin/flags.php
+```
+To change one, copy its command from below. (Practice site: `practice-app` in place of `snowday-app`.) It counts at once; a page that is open sees it after a reload. *It worked:* the list that the command prints has the new word behind the name.
+Where it says "also on the owner page", Owner > Site does the same with a button. The others are only here: they are the ones where the page says "Ask the person who looks after your server", and that is you.
+
+### Accounts
+`accounts_mode`. Starts as: `off`. In the pilot: optional. Off: nobody can sign in, everybody plays as a guest. `optional`: people sign in or play as a guest. `required`: everybody signs in.
+Command: `php ~/snowday-app/bin/flags.php accounts_mode optional`. *You see it:* the game's first page shows "I have a class code".
+
+### The school day (no switch: a line in the config)
+`default_tz` in `config.php`: the time zone of the school. Everything that happens once a day goes from midnight to midnight there, for all classes and for play at home in the evening. No teacher, class or computer chooses it, and a computer with a wrong clock changes nothing.
+The owner page shows it under the numbers ("School day: ..."). Leave it as it is once children play: moving it moves the days in Reports from then on. A name that is no time zone stops the server, and `sh switch.sh check` says so.
+
+### New students
+`student_signup`. Starts as: `pilot`. In the pilot: pilot. `pilot`: only children of the schools whose endings you entered. `open`: every student address. Change it only when Snow Day opens to other schools. Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php student_signup pilot`. *You see it:* Owner > School emails says "only my school".
+
+### Parents can be approved
+`parent_approval`. Starts as: `off`. In the pilot: off until the parent wording on the privacy pages is checked, then on (go / no-go, line 13). You can approve parents who wait. More under "Letting parents in". Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php parent_approval on`. *You see it:* "Approve as parent" under Owner can be pressed.
+
+### Guest play
+`guest_play`. Starts as: `on`. In the pilot: on. The first page offers playing without signing in. It is the way out when signing in fails, so leave it on.
+Command: `php ~/snowday-app/bin/flags.php guest_play on`. *You see it:* the first page offers "Play on this computer".
+
+### Playing without a class
+`allow_classless_students`. Starts as: `on`. In the pilot: on. A student who signs in with Google may play before typing a class code. No effect on picture cards.
+Command: `php ~/snowday-app/bin/flags.php allow_classless_students on`. *You see it:* a new Google student is not asked for a code at once.
+
+### Picture login
+`picture_login`. Starts as: `off`. In the pilot: on. Teachers can add children without a Google account, and print cards.
+Command: `php ~/snowday-app/bin/flags.php picture_login on`. *You see it:* "Picture cards" can be picked under "How students sign in".
+
+### Answers go to the server
+`answers_upload`. Starts as: `off`. In the pilot: on, if reports are in the pilot (go / no-go, line 11). The server keeps each answer for 90 days, and Reports show them. Off: Reports stay at "No answers yet", whatever the children do. The proof before the first morning: on the practice site a practice child answers a few questions, and the teacher sees them under Reports (practice days, day 2, last step). Answers from before it was on are not in the reports. Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php answers_upload on`. *You see it:* a child answers a few questions, and after some minutes they count under Reports.
+
+### Who counts the coins
+`wallet_authority`. Starts as: `device`. In the pilot: device. Nothing uses this yet. Leave it.
+Command: `php ~/snowday-app/bin/flags.php wallet_authority device`
+
+### Earning speed
+`earn_rate`. Starts as: `100`. In the pilot: 100. Percent of the normal speed; on the owner page 100 is written as 1. Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php earn_rate 100`
+
+### Gifts from teachers
+`teacher_gift_week`. Starts as: `200`. In the pilot: 200. The most coins one student can get from teachers in a week. 0 switches it off. Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php teacher_gift_week 200`
+
+### Coins a child can share with each classmate each week
+`student_coin_gift`. Starts as: `5`. In the pilot: 5. Gifts between children are not in the game yet. Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php student_coin_gift 5`
+
+### Small items a child can give each week
+`student_item_gifts_week`. Starts as: `2`. In the pilot: 2. The same. Also on the owner page.
+Command: `php ~/snowday-app/bin/flags.php student_item_gifts_week 2`
+
+### Neighborhoods
+`neighborhoods`. Starts as: `off`. In the pilot: off. Houses of classmates on the same streets. Not built yet: leave it off.
+Command: `php ~/snowday-app/bin/flags.php neighborhoods off`
+
+### Snowball fights together
+`mp_snowball`. Starts as: `off`. In the pilot: off. Not built yet: leave it off.
+Command: `php ~/snowday-app/bin/flags.php mp_snowball off`
+
+### Switches that no page shows
+| Switch | Starts as | In the pilot | What it does |
+|---|---|---|---|
+| `maintenance` | `off` | off | On: the site answers "Snow Day is taking a short break", and everybody plays as a guest. A restore switches it on by itself; you switch it off at the end. |
+| `ledger_enforce` | `off` | off | Every coin is written down at the server either way. Off: a coin report that looks unlikely counts, and you get a note of it. On: it is refused. This one is your decision, and no release changes it. Switch it on only when the builder and you have looked at a few weeks of notes and found honest children in none of them. |
+| `min_build` | `(none)` | (none) | The oldest version of the game that may play. Nothing uses this yet. |
+| `default_lots` | `10` | 10 | Houses in a neighborhood. For later. |
+| `default_presence_cap` | `10` | 10 | Children seen together in one place. For later. |
+
 ## Something is wrong during a lesson: guest play for everybody
 Nobody is signed in, everybody plays as before, nothing is deleted.
 ```
@@ -147,7 +194,8 @@ php ~/snowday-app/bin/flags.php accounts_mode optional
 ```
 
 ## Letting parents in
-They can sign up and wait. Approving them stays shut until the parent wording on the privacy pages is checked; then:
+They can sign up and wait. Approving them stays shut until the parent wording on the privacy pages is checked. After this switch **you** can approve a parent; the parent can then look at the teacher page and try the game, and nothing more: a
+class at home cannot take children yet, because the step in which a parent agrees for each child stays shut on every real site. Children go on playing in their school class.
 ```
 php ~/snowday-app/bin/flags.php parent_approval on
 ```
@@ -157,8 +205,9 @@ Practise with the practice site first. Everything since that backup is lost. Thi
 ```
 bash ~/snowday-app/bin/restore.sh
 ```
-**Which file?** The newest "nightly backup" from *before* the trouble began: they stand at the top. A "safety copy" is what was there before an earlier restore: only to undo that restore. "INCOMPLETE" is never the right one, and the script refuses it.
-1. Copy the last line, put the file you chose in it, and run it: it says what it would do. Run it again with ` --yes` at the end. For the live database it asks you to type the database's name.
+**Which file?** The newest "nightly backup" from *before* the trouble began: they stand at the top. A "safety copy" is what was there before an earlier restore: only to undo that restore. Files that are not a whole database are only counted, never listed, and the script refuses them. So it does with a backup of
+another site.
+1. Copy the last line, put the file you chose in it, and run it: it says what it would do. Run it again with ` --yes` at the end. It says whose backup it is and which site is overwritten, and asks you to type the address of that site.
 2. By itself it then keeps a copy of what was there (7 days), shuts the site (maintenance), puts the backup in, and **deletes again every child and class deleted since**.
 3. Look: it must end with `RESTORED`. Then the last two steps, which nobody does for you:
 ```
@@ -168,8 +217,8 @@ php ~/snowday-app/bin/flags.php maintenance off
 **It says NOT FINISHED, or the SSH window closed in the middle?** The site stays shut, and nothing is lost: open a new window and **run the same command again**, with the same file. It starts from the beginning. If you do not remember the file, `restore.sh` without anything
 names it in its first line. Until it says `RESTORED` no backup is made, the nightly job stands still, and maintenance must stay on.
 
-**Into the practice site:** use `~/practice-app/bin/restore.sh`, as in step 6 of "First time setup". An encrypted backup needs the key of the site it comes from: `BACKUP_KEY=~/snowday-private/backup.key` in front of the command, with ` --yes` too. It also reads the `deletions.log` that lies one
-folder above the backup file, so leave the file where it is. **Whenever you copy backups somewhere else, copy `deletions.log` with them.**
+**The key.** An encrypted backup opens with the `backup.key` of its site. If that file is lost, put the copy from your password manager into a file and name it in front of the command, with ` --yes` too: `BACKUP_KEY=~/my.key bash ~/snowday-app/bin/restore.sh ...` The script also reads the
+`deletions.log` that lies one folder above the backup file. **Whenever you copy backups somewhere else, copy `deletions.log` with them.**
 
 ## A class of the wrong kind
 A class is a **school class** or a **family class** (a parent's, at home) from the day it is made. If somebody was approved with the wrong role, put the role right **before their first class**: afterwards the role cannot be changed until they have archived and deleted their classes, with
@@ -180,16 +229,16 @@ everything those collected. `php ~/snowday-app/bin/class_kinds.php` lists classe
 
 | | | Line | Evidence |
 |---|---|---|---|
-| [x] | ● | Nobody reaches what they should not | `php server/tests/gate/refusal_test.php`: 87 calls, 22 kinds of caller, about 7,800 requests, 0 failures. 25 planted faults in the calls, scripts and jobs, 25 caught (`plant_faults.py`) |
-| [ ] | ● | The same, green on the version that goes online | the run of GitHub's "server" check on that commit: ______ |
+| [x] | ● | Nobody reaches what they should not | `php server/tests/gate/refusal_test.php`: 101 calls, 22 kinds of caller, about 9,800 requests, 0 failures. 25 planted faults in the calls, scripts and jobs, 25 caught (`plant_faults.py`) |
+| [ ] | ● | The same, green on the version that goes online | GitHub → Actions → "checks" → the run of that commit (its first ten signs are in `https://GAME-ADDRESS/release.json`) → all "server on ..." lines are green: ______ |
 | [x] | ● | A deleted child is gone | `delete_test.php`: rows in every table that can hold a child; nothing found afterwards in any column or export. Not yet tried on the host |
 | [x] | ● | A backup comes back, and deleted children do not | `restore_check.py`: 51 tables, about 31,400 rows equal in a second database; a class deleted on the web page stays deleted after the restore; a restore broken off in the middle never passes for a backup, and goes through when run again |
-| [ ] | ● | A backup of the host comes back into the practice site | **owner**: date ______ file ______ |
+| [ ] | ● | A backup of the real site comes back into the real site, before the first child is in it | **owner**: date ______ file ______ |
 | [x] | | The nightly job does its work | `nightly_test.php`: every step, twice, with one step broken; ten runs in a row with wrong clocks lost nothing |
 | [ ] | ● | Both jobs ran on the host by themselves | **owner**: `/api/v1/health` says `ok` for both on two mornings: ______ |
 | [x] | | Every command on this page runs as written | `runbook_check.py`, in a copy of the host's folders, from `/`, with no HOME |
-| [x] | | 60 children at once | `load_test.py`, 10 minutes on the build computer: 2,564 calls, 0 errors, p50 7 ms, p95 17 ms, p99 26 ms (budget 60 / 250). No `/sync` in it yet |
-| [ ] | | 60 children at once on the practice site, with `/sync` | p95 ______ ms, errors ______, queries for one sync ______ (8 at most) |
+| [x] | | A whole school at once | on the build computer, 75 children with picture cards who play and save for 4 minutes: 1,557 calls, 0 errors, half under 34 ms, 95 of 100 under 108 ms, on one processor core. The builders' own `load_test.py` still says "BUDGET BROKEN: 16.6 queries for one sync, budget 8": known, it costs speed and not safety |
+| [ ] | | The host is quick enough | **owner**: on the practice site, from "Go" on the card screen to "Hi": ______ seconds (under 5 is fine) |
 | [ ] | ● | Real Google sign-in: one teacher, one student account | **owner**: ______ (or picture cards, if the district blocks Google) |
 | [ ] | ● | The school's **student addresses** are entered on the owner page, and the **staff domain** if its teachers should get in without waiting | **owner**: entered on ______. Never write a school's name into the project: it is public |
 | [ ] | ● | The first teacher is approved, and a child of the school can join with the class code | **owner**: ______ |

@@ -13,7 +13,7 @@ minutes apart that they really were. The weekly bonus of the plan is not in the 
 The switch is put back at the end, and so is the rest (tools/test_sync.py, whose relay and children these are). Exit 1 when a check fails."""
 import atexit, json, os, re, sys, time, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import playbot, test_santa, test_sync as T
+import clocks, playbot, test_santa, test_sync as T
 from test_sync import MINE, Page, R, child, clean, flags, ok, server, sql, value
 
 GAMES = ["snowball", "snowman", "sled", "fishing", "cocoa", "skating", "studio", "delivery", "bakery"]
@@ -123,7 +123,7 @@ def main():
     def back():
         clean()
         for f in ("accounts_mode", "answers_upload", "ledger_enforce"): flags(f, was[f].strip())
-    atexit.register(back); clean(); flags("accounts_mode", "optional"); flags("answers_upload", "on"); flags("ledger_enforce", "on")
+    atexit.register(back); clocks.pin(T.HOME); clean(); flags("accounts_mode", "optional"); flags("answers_upload", "on"); flags("ledger_enforce", "on")
     for part, on in ((lambda: honest(want), any(w not in ("door", "forged") for w in want)), (door, "door" in want), (forged, "forged" in want)):
         if not on: continue
         R.mode = ""

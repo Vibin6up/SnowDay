@@ -147,7 +147,7 @@ class Test:
             owned = ["yard:" + i["id"]] if i.get("secretReward") else []
             self.js(f"__y.fresh({500 if price else 0},{json.dumps(owned)},{json.dumps(before)});0")
             go = self.js(f"(()=>{{const c=__y.card({name}),b=c&&c.querySelector('[data-go]');if(!b)return 'no button';const g=b.dataset.go;b.click();return g}})()")
-            if price: self.need("!document.getElementById('confirm').hidden", "the question before buying " + key); self.click("#cfYes"); time.sleep(0.05)
+            if price: self.need("!document.getElementById('confirm').hidden", "the question before buying " + key); self.click("#cfYes"); time.sleep(0.4)      # a purchase keeps other tabs out for a moment (SD.save.buyAsync)
             r = self.js("SD.save.flush();({coins:SD.save.player.coins,owned:SD.save.player.owned,porch:SD.save.player.porch,again:SD.save.normPorch(JSON.parse(JSON.stringify(SD.save.player.porch))),disk:JSON.parse(localStorage.getItem('snowDay.v1')).players[0].porch})")
             self.ok(go == ("buy" if price else "wear") and r["coins"] == (500 - price if price else 0) and (not price or key in r["owned"]), f"{key}: paid once and owned", [go, r["coins"], r["owned"]], key)
             placed = i["id"] in r["porch"]["spots"].values() if c == "yard" else r["porch"][c] == i["id"]

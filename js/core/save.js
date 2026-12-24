@@ -1094,8 +1094,13 @@
     S.players = guests(d.players).map(normPlayer); S.settings = Object.assign(normSettings(d.settings), dev); S.persist(true);
   };
 
-  /** Local calendar day "YYYY-MM-DD" (the classroom's day, not UTC). */
+  /**
+   * "Today", "YYYY-MM-DD", for everything that happens once a day or is counted by the day; t: the day of another moment
+   * of this device's clock. Signed in, it is the school day the server told (sync.js), whatever this device's clock and
+   * time zone say. For guests, and until the server has said it once, it is this device's own day.
+   */
   S.dayKey = function (t) {
+    const k = S.account && S.x && S.x.day(t); if (k) return k;
     const d = t ? new Date(t) : new Date();
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   };
@@ -1107,6 +1112,9 @@
    */
   S.clockOf = function (p, signIn) {
     const c = p.clock || (p.clock = normClock(null)), k = S.dayKey(), now = Date.now();
+    if (k < c.day && S.account && S.x && S.x.day() && S.dayKey(now + 3e5) < c.day) {   // the server knows better: this device was ahead. What was paid stays counted
+      c.day = k; if (c.santa && c.santa.day > k) c.santa.day = k;
+    }
     if (k >= c.day) c.backAt = 0;
     else if (!c.backAt || now < c.backAt) c.backAt = now;
     if (k > c.day || (c.backAt && now - c.backAt >= 864e5)) {
@@ -1289,7 +1297,7 @@
   S.collectOnce = function (id, coins) {
     const p = S.player; if (!p || !id) return false;
     sync();
-    const f = p.townFound || (p.townFound = { day: S.dayKey(), ids: [], paid: {} });
+    const now = S.dayKey(), f = p.townFound && p.townFound.day === now ? p.townFound : (p.townFound = { day: now, ids: [], paid: {} });      // midnight may have passed since the last find
     if (f.ids.includes(id)) return false;
     const paid = f.paid || (f.paid = {}), day = today(p);
     f.ids.push(id);

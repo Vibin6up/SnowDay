@@ -19,7 +19,7 @@ export function Numbers() {
   const n = known("numbers"), changed = known("changed");
   useEffect(() => { summary().then((numbers) => keep({ numbers })).catch(() => {}); }, [changed]);
   return n && html`<h2 class="numbers-title">Your Snow Day</h2><ul class="numbers">${TILES.filter(([k]) => typeof n[k] === "number").map(([k, one, many, to]) => { const text = html`<b>${n[k]}</b><span>${n[k] === 1 ? one : many}</span>`;
-    return html`<li key=${k}>${to ? html`<a class="card number" href=${here(to)}>${text}</a>` : html`<div class="card number">${text}</div>`}</li>`; })}</ul>`;
+    return html`<li key=${k}>${to ? html`<a class="card number" href=${here(to)}>${text}</a>` : html`<div class="card number">${text}</div>`}</li>`; })}</ul>${n.day && html`<p class="hint">School day: ${n.day.today}. A new one starts at midnight in the time zone ${n.day.tz.replace(/_/g, " ")}. Everything daily in the game and the reports goes by it.</p>`}`;
 }
 
 export const Nobody = () => html`<section class="card empty"><img src="img/village.svg" alt="" width="224" height="120" /><h2>Nobody is waiting</h2>

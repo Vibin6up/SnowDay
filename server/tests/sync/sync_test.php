@@ -494,7 +494,7 @@ echo "- a new device\n";
 $save = $browser['maya']->call('GET', '/me/save');
 $texts[] = $save['text'];
 $j = $save['json'];
-same([200, ['server_time', 'account', 'wallet', 'inventory', 'sections', 'once', 'gifts', 'games']], [$save['status'], array_keys($j)], 'GET /me/save');
+same([200, ['server_time', 'day', 'account', 'wallet', 'inventory', 'sections', 'once', 'gifts', 'games']], [$save['status'], array_keys($j)], 'GET /me/save');
 same([$totals('maya')['balance'], ['ride:skates'], ['collect:flake1', 'santa:d1-1', 'santa:d1-1:q'], ['plays' => 1, 'best' => 14], [], $s->user('maya')['public_id']],
     [$j['wallet']['balance'], $j['inventory'], (function ($x) { sort($x); return $x; })($j['once']['today']), $j['games']['sled'], $j['gifts'], $j['account']],
     'the balance, the skates, today\'s once-only keys, the best score: what the first device did');

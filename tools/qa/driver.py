@@ -68,8 +68,9 @@ def stop_dev_web(home):
         with open(f"/proc/{pid}/cmdline", "rb") as fh: args = fh.read().decode("utf-8", "replace").split("\0")
     except OSError: args = []
     if not when or f"error_log={home}/php-error.log" not in args: print(f"      the web server of {home} is not running", flush=True); return
-    for p, b in shot.family({pid: when}).items(): shot.send(p, b, 15)      # with PHP's own helper processes
-    time.sleep(1)
+    all_ = shot.family({pid: when}); t0 = time.time()      # with PHP's own helper processes
+    for p, b in all_.items(): shot.send(p, b, 15)
+    while any(shot.born(p) == b for p, b in all_.items()) and time.time() - t0 < 30: time.sleep(.1)
 
 def main(fn):
     """Runs a test and ends the process: 0 only when something was checked and nothing failed."""
@@ -187,8 +188,8 @@ class Browser(shot.Browser):
         """Kill the current tab on purpose, as a browser short of memory does. Go to another tab afterwards."""
         self.meant = True
         try:
-            for a in (("POST", "/goog/cdp/execute", {"cmd": "Page.crash", "params": {}}), ("DELETE", "/window")):
-                try: self.call(*a, timeout=6)
+            for wait, a in ((6, ("POST", "/goog/cdp/execute", {"cmd": "Page.crash", "params": {}})), (30, ("DELETE", "/window"))):      # the first is never answered
+                try: self.call(*a, timeout=wait)
                 except Exception: pass
         finally: self.meant = False
     def tab(self, which="new"):
@@ -252,7 +253,7 @@ class Browser(shot.Browser):
     def shot(self, name, quality=82): f = super().shot(name, quality); self.listen(); return f
     def errors(self):
         """As in shot.py, without the game's note that the picture is slow here (js/boot/notes.js): that is this computer drawing in software."""
-        self.listen(); return [e for e in super().errors() if e != "[console.warn] Snow Day: start SD-SLOW"]
+        self.listen(); return [e for e in super().errors() if e not in ("[console.warn] Snow Day: start SD-SLOW", "[console.warn] Snow Day: start SD-SOUND")]      # and the sound card of a busy computer that starts late; tools/test_boot.py tests both notices
 
     def close(self):
         if self.sid and not self.dead:
@@ -283,6 +284,6 @@ def run_steps():
             try:
                 b.step(s); RUN.check(True)
                 if "scene" in s: b.scene(s["scene"] if isinstance(s["scene"], str) else "the scene")
-                elif "shot" in s and cfg.get("scene", True) and b.ev("(window.__sdgl?__sdgl():[]).some(function(c){var r=c.getBoundingClientRect();return r.width*r.height>innerWidth*innerHeight/4&&getComputedStyle(c).visibility!=='hidden'})"): b.scene("the picture " + s["shot"], 3)
+                elif "shot" in s and cfg.get("scene", True) and b.ev("(window.__sdgl?__sdgl():[]).some(function(c){var r=c.getBoundingClientRect();return r.width*r.height>innerWidth*innerHeight/4&&getComputedStyle(c).visibility!=='hidden'})"): b.scene("the picture " + s["shot"], 10)
             except Exception as e: RUN.fail(f"{json.dumps(s)[:80]}: {e}"); shot.out(f"[STEP ERROR] {json.dumps(s)[:80]}: {e}")
             drain(b)

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Auth;
 
 use SnowDay\Classes\Agreement;
-use SnowDay\Core\{ApiError, Caller, Db, PrivateConfig, Request, Sessions};
+use SnowDay\Core\{ApiError, Caller, Db, PrivateConfig, Request, SchoolDay, Sessions};
 
 /**
  * Sessions as rows (PLAT-24). The cookie is 32 random bytes; the table holds only their hash, so a copy of the database
@@ -44,7 +44,7 @@ final class CookieSessions implements Sessions
         $row = $this->db->one('SELECT s.id, s.user_id, s.kind, s.csrf_secret, s.pre_claims, s.last_seen_at, s.idle_expires_at, s.abs_expires_at,
             s.elevated_until, s.revoked_at, u.role, u.approval, u.status, (u.role = \'student\' AND ' . Agreement::BLOCKED . ') AS blocked FROM sessions s LEFT JOIN users u ON u.id = s.user_id
             WHERE s.token_hash = ?', [self::hash($token)]);
-        $now = time();
+        $now = self::now();
         if ($row === null || $row['revoked_at'] !== null || self::unix($row['idle_expires_at']) <= $now || self::unix($row['abs_expires_at']) <= $now) {
             return null;
         }
@@ -102,7 +102,7 @@ final class CookieSessions implements Sessions
     {
         $this->end($request);
         // The claims of people who walked away from the question do not wait for the nightly job.
-        foreach ($this->db->all("SELECT id FROM sessions WHERE abs_expires_at < ? AND kind = 'pre' LIMIT 20", [self::sql(time())]) as $old) {
+        foreach ($this->db->all("SELECT id FROM sessions WHERE abs_expires_at < ? AND kind = 'pre' LIMIT 20", [self::sql(self::now())]) as $old) {
             $this->db->run('DELETE FROM sessions WHERE id = ?', [$old['id']]);
         }
         return $this->insert(null, 'pre', $claims, self::PRE_S, self::PRE_S, null, $network);
@@ -131,18 +131,18 @@ final class CookieSessions implements Sessions
         $idle = self::unix($row['idle_expires_at']);
         $fresh = $row['elevated_until'] === null ? 0 : self::unix($row['elevated_until']);
         return ['csrf' => $this->csrf((int) $row['id'], $row['csrf_secret']), 'expires_at' => $end * 1000,
-            'idle_expires_at' => $idle < $end ? $idle * 1000 : null, 'elevated_until' => $fresh > time() ? $fresh * 1000 : null];
+            'idle_expires_at' => $idle < $end ? $idle * 1000 : null, 'elevated_until' => $fresh > self::now() ? $fresh * 1000 : null];
     }
 
     public function revoke(Caller $caller): void
     {
-        $this->db->run('UPDATE sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL', [self::sql(time()), $caller->sessionId]);
+        $this->db->run('UPDATE sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL', [self::sql(self::now()), $caller->sessionId]);
     }
 
     /** Also for suspending an account and for changing its role. */
     public function revokeAll(int $userId): void
     {
-        $this->db->run('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL', [self::sql(time()), $userId]);
+        $this->db->run('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL', [self::sql(self::now()), $userId]);
     }
 
     // ---------- cookies ----------
@@ -183,7 +183,7 @@ final class CookieSessions implements Sessions
     private function insert(?int $userId, string $kind, ?array $claims, int $life, int $idle, ?int $elevated, string $network): array
     {
         $token = bin2hex(random_bytes(32));
-        $now = time();
+        $now = self::now();
         $this->db->run('INSERT INTO sessions (token_hash, user_id, kind, csrf_secret, pre_claims, ip_hmac, created_at, last_seen_at,
             idle_expires_at, abs_expires_at, elevated_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [self::hash($token), $userId, $kind,
             random_bytes(16), $claims === null ? null : json_encode($claims, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $network, self::sql($now),
@@ -198,14 +198,14 @@ final class CookieSessions implements Sessions
         $token = $this->cookie($request, 'sd');
         if (preg_match('/^[0-9a-f]{64}$/D', $token)) {
             $this->db->run('UPDATE sessions SET revoked_at = ?, pre_claims = NULL WHERE token_hash = ? AND revoked_at IS NULL',
-                [self::sql(time()), self::hash($token)]);
+                [self::sql(self::now()), self::hash($token)]);
         }
     }
 
     /** Keep the newest ten live sessions of an account; the ended ones go. */
     private function tidy(int $userId): void
     {
-        $now = self::sql(time());
+        $now = self::sql(self::now());
         $live = 0;
         foreach ($this->db->all('SELECT id, revoked_at IS NULL AND idle_expires_at > ? AND abs_expires_at > ? AS live FROM sessions
             WHERE user_id = ? ORDER BY id DESC', [$now, $now, $userId]) as $row) {
@@ -229,10 +229,15 @@ final class CookieSessions implements Sessions
         $this->markDay((int) $row['user_id']);
     }
 
+    private static function now(): int
+    {
+        return intdiv(\SnowDay\Sync\Clock::ms(), 1000);
+    }
+
     /** users.last_active_day, which the clean-up of unused accounts reads. */
     public function markDay(int $userId): void
     {
-        $day = (new \DateTimeImmutable('now', new \DateTimeZone($this->config->get('default_tz') ?? 'UTC')))->format('Y-m-d');
+        $day = SchoolDay::today($this->config);
         $this->db->run('UPDATE users SET last_active_day = ? WHERE id = ? AND (last_active_day IS NULL OR last_active_day < ?)', [$day, $userId, $day]);
     }
 

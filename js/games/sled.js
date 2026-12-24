@@ -1,16 +1,20 @@
 /* Mini-game: Sled Hill.  Spec: DESIGN.md "Game 3: Sled Hill" + DESIGN_v2 "Game 3".
    Question pattern: GATES. A ~90 s downhill run with 5 gate rounds. Each round the question shows in the banner
-   (and is read aloud) for a grade-aware lead time (5.75 s grades 1-2, 4 s grades 3-5), then answer gates come
-   out of the fog. Steer through the right one: boost, sparkles, +2 coins. Wrong gate or a miss: snow puff, short
-   slowdown, the right answer is shown. Trees and rocks bump and wobble (never a crash-out). Snowflakes: +1 coin per 5.
+   (and is read aloud) and the answer gates wait on the crest ahead until the child says Go: the button, Enter, Up, or
+   a tap on a gate. Nobody is launched who has not, and only a gate chosen for this question can be the answer: tapped,
+   picked on the Board, or steered to and then Go. It is marked in gold, and can be changed until the last moment. The
+   right one: boost, sparkles, coins. A wrong one: snow puff, short slowdown, the right answer is shown. Trees and rocks bump and wobble (never a crash-out).
+   A round is at least ROUND_GAP long, so a quick answer buys more riding, not a shorter run (and no more coins a minute).
+   What everything pays: SD.Games.REWARDS.
 
    How it moves: the sled stays at z = SZ and the hill scrolls toward +z (keeps everything inside the sky dome).
    Everything on the slope comes from fixed pools (no create/destroy in the loop, no per-frame allocations).
    Static scenery is merged into one vertex-coloured mesh per object (trees, clusters, gates, sled) to stay far
    under the draw-call budget.
 
-   Test hook (harmless when unset): window.SD_SLED_TEST = { time: 3, steer: "right" | "wrong" }
-     time  = game-clock multiplier, steer = autopilot through the right / a wrong gate.
+   Test hook (harmless when unset): window.SD_SLED_TEST = { time: 3, steer: "right" | "wrong", think: 2 }
+     time  = game-clock multiplier, steer = autopilot through the right / a wrong gate, think = seconds until it says Go.
+     With the hook set the slope picker is skipped (tier = "bunny" | "pine" | "peak").
      pauseOn = an event name ("ask", "gates", "green", "right", "wrong", "finish"): sets E.paused when it happens (screenshots).
      The game writes its progress to SD_SLED_TEST.state. */
 (function (SD) {
@@ -27,11 +31,20 @@
     return y;
   };
   const SPAWN_Z = -125, GATE_Z = -95, KILL_Z = SZ + 16, CL_KILL = SZ + 40;   // things spawn far behind the brow
+  const CREST_Z = -58;                   // further away than this the crest hides even a tall tree on a jump: not drawn
+  /* Seconds of game time (a slow picture cannot shorten them) before a new question takes any tap, key, switch or drag: the
+     gates need 0.7 to rise. What comes sooner was meant for something else. */
+  const SETTLE = 0.8;
+  const HOLD_NEAR = 21;                  // nearer on a phone on its side, or the answers are too small to read
   const HOLD = 29;                       // the answer gates wait on the crest this far ahead while the question is up
   const CAM_B = 8.4, CAM_H = 6.9, PITCH = Math.tan(25.0 * Math.PI / 180);  // ride camera: pulled back & slightly higher for wider downhill visibility
   const SIGN_Y = 3.2;                    // gate board height (above the kid's head on screen, clear of #banner)
   const XMAX = 10.6;
-  const ROUNDS = 5, ROUND_GAP = 16;
+  const ROUNDS = 5, ROUND_GAP = 14;
+  /* Snowflakes laid out between two questions at most: a quick child gets more ride, not more bonus coins. Fewer than there
+     used to be; the run is a little shorter for it (ROUND_GAP), so careful play still earns the same coins a minute. */
+  const MOST_FLAKES = 59;                // one short of the third coin (20 flakes a coin, SD.Games.REWARDS)
+  const FLAKES_A_ROUND = { bunny: 14, pine: 15, peak: 16 };
   const TIERS = {
     bunny: {
       id: "bunny", name: "Bunny Slope", shortName: "Bunny", icon: "🛷", ride: "sled",
@@ -52,6 +65,33 @@
       blurb: "Big air ramps, spin tricks & the biggest finish bonus!"
     }
   };
+  const SLOPES = ["bunny", "pine", "peak"];
+  /* The slope a child rode last, per player, on this computer only (like the town's small notes: not part of the save). */
+  const LAST_KEY = "snowDay.sled.v1";
+  const lastSlopes = () => { try { return JSON.parse(localStorage.getItem(LAST_KEY) || "{}") || {}; } catch (e) { return {}; } };
+  const keepSlope = (pid, id) => { if (!pid) return; try { const all = lastSlopes(); all[pid] = id; localStorage.setItem(LAST_KEY, JSON.stringify(all)); } catch (e) { /* no room: the easy slope is chosen next time */ } };
+
+  /* ---------- The slope picker: three picture cards with a trail sign, and Go! ---------- */
+  const SIGN = {
+    bunny: '<circle cx="12" cy="12" r="9" fill="#1f9e4a"/>',
+    pine: '<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="#2467d6"/>',
+    peak: '<path d="M12 1.5 22.5 12 12 22.5 1.5 12z" fill="#1d2b4f"/>'
+  };
+  const PICK_CSS = `
+#sledPick{position:fixed;z-index:24;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);display:flex;align-items:stretch;justify-content:center;gap:clamp(8px,1.1vw,16px);max-width:calc(100vw - 20px)}
+#sledPick .sl-card{position:relative;display:grid;grid-template-columns:auto auto;align-items:center;justify-content:center;gap:0 8px;min-width:0;width:clamp(120px,17vw,214px);padding:8px 10px 9px;border:4px solid var(--ink,#1d2b4f);border-radius:20px;background:#fff;color:var(--ink,#1d2b4f);box-shadow:0 5px 0 var(--ink,#1d2b4f);font-family:var(--display,sans-serif);cursor:pointer}
+#sledPick .sl-card svg{width:clamp(22px,2.4vw,32px);height:auto}
+#sledPick .sl-pic{font-size:clamp(26px,3vw,42px);line-height:1.1}
+#sledPick .sl-name{grid-column:1/-1;font-weight:800;font-size:clamp(15px,1.45vw,20px);line-height:1.15}
+#sledPick .sl-need{grid-column:1/-1;font-weight:700;font-size:clamp(13px,1.1vw,16px);line-height:1.2}
+#sledPick .sl-card.on{background:#d3f2df;border-color:#217a49;box-shadow:0 5px 0 #217a49}
+#sledPick .sl-card.on::after{content:"✓";position:absolute;right:-9px;top:-11px;width:28px;height:28px;border-radius:50%;background:#217a49;color:#fff;font:900 16px/22px sans-serif;text-align:center;border:3px solid #fff}
+#sledPick .sl-card.locked{background:#e6ecf5}
+#sledPick .sl-card.locked .sl-pic,#sledPick .sl-card.locked svg{opacity:.5}
+#sledPick .btn{align-self:center;white-space:nowrap}
+@media (max-height:430px){#actions.sl-go{left:auto;right:calc(env(safe-area-inset-right,0px) + 18px);transform:none}#sledPick .sl-card{padding:4px 8px 5px;width:clamp(104px,17vw,170px)}}
+@media (max-width:620px){#sledPick{flex-wrap:wrap}#sledPick .sl-card{width:calc(33.3vw - 18px);grid-template-columns:auto}}
+`;
   const LANE_COL = [0xe84855, 0x3a8ee6, 0xff9f1c, 0x9b5de5];
   const LANE_CSS = ["#e84855", "#3a8ee6", "#ff9f1c", "#9b5de5"];
   const LANE_NAME = ["Red", "Blue", "Orange", "Purple"];
@@ -134,13 +174,14 @@
     g.beginPath(); g.moveTo(x - r * 0.45, y + r * 0.02); g.lineTo(x - r * 0.12, y + r * 0.36); g.lineTo(x + r * 0.5, y - r * 0.34);
     g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = r * 0.26; g.stroke();
   }
-  /** Answer board: state 0 normal, 1 right answer (green + tick badge). */
+  /** Answer board: state 0 normal, 1 right answer (green + tick badge), 2 the gate the child has chosen (gold frame). */
   function drawGate(g, text, lane, state) {
     const W = 512, H = 256, cb = !!(SD.Access && SD.Access.is("colorblind"));
     g.clearRect(0, 0, W, H);
     g.fillStyle = state === 1 ? "#14692f" : LANE_CSS[lane]; g.fillRect(0, 0, W, H);
     rr(g, 16, 16, W - 32, H - 32, 34); g.fillStyle = state === 1 ? "#2fbf5b" : "#ffffff"; g.fill();
     g.fillStyle = "rgba(255,255,255,.95)"; rr(g, 0, 0, W, 22, 10); g.fill();          // snow on top
+    if (state === 2) { rr(g, 13, 13, W - 26, H - 26, 34); g.lineWidth = 26; g.strokeStyle = "#ffcf4a"; g.stroke(); rr(g, 27, 27, W - 54, H - 54, 24); g.lineWidth = 5; g.strokeStyle = "#1d2b4f"; g.stroke(); }
     g.textAlign = "center"; g.textBaseline = "middle";
     const maxW = state === 1 ? W - 196 : W - 64;
     let fs = cb ? 168 : 196; g.font = `700 ${fs}px ${NUM_FONT}`;
@@ -330,8 +371,9 @@
       const unlockAll = !!(ctx.settings && ctx.settings.unlockAllGames) || !!(SD.save && SD.save.settings && SD.save.settings.unlockAllGames);
       const ownsRide = (id) => unlockAll || !!(SD.save && SD.save.ownsRide && SD.save.ownsRide(id, ctx.player));
       const hasSkis = ownsRide("skis"), hasBoard = ownsRide("snowboard");
-      const hasChoice = hasSkis || hasBoard;
-      let tier = TIERS[(HOOK && HOOK.tier && TIERS[HOOK.tier]) ? HOOK.tier : (hasBoard ? "peak" : hasSkis ? "pine" : "bunny")];
+      const owns = { bunny: true, pine: hasSkis, peak: hasBoard };
+      const pid = ctx.player && ctx.player.id, last = lastSlopes()[pid];
+      let tier = TIERS[HOOK ? (TIERS[HOOK.tier] ? HOOK.tier : hasBoard ? "peak" : hasSkis ? "pine" : "bunny") : owns[last] ? last : "bunny"];
       let CRUISE = tier.cruise, BOOST = tier.boost, SLOW = tier.slow;
       try { if (document.fonts && document.fonts.load) document.fonts.load("700 100px Andika"); } catch (e) { /* the fallback font still works */ }
       const vmat = E.mat(0xffffff, { vertexColors: true, sparkle: false });   // sparkle is world-space: it would slide on moving things
@@ -591,7 +633,7 @@
           m.visible = false; obs.push({ m, kind, on: false, x: 0, z: 0, s: 1, wob: 0, hit: false });
         }
       };
-      addObs(null, "tree", 9); addObs(rockGeo, "rock", 3); addObs(bumpGeo, "bump", 3);
+      addObs(null, "tree", 9); addObs(rockGeo, "rock", 3); addObs(bumpGeo, "bump", 6);
       addObs(null, "slalom", 5, (i) => slalomMeshTpl[i % 2]);
       addObs(null, "ramp", 4, () => rampMeshTpl);
 
@@ -632,7 +674,7 @@
       for (let i = 0; i < FL_N; i++) { flakeMesh.setMatrixAt(i, flakeD.matrix); flakeShMesh.setMatrixAt(i, flakeD.matrix); }
       flakeMesh.instanceMatrix.needsUpdate = true; flakeShMesh.instanceMatrix.needsUpdate = true;
       const drift = makePts(56, dotTex, 0.42); drift.pts.material.opacity = 0.85;   // blowing snow rushing up the run at the camera
-      const fl = []; for (let i = 0; i < FL_N; i++) fl.push({ on: false, x: 0, z: 0, dy: 0 });
+      const fl = []; for (let i = 0; i < FL_N; i++) fl.push({ on: false, x: 0, z: 0, dy: 0, z0: null });
       function emit(Pt, x, y, z, vx, vy, vz, life, r, g, b) {
         const i = Pt.i; Pt.i = (i + 1) % Pt.n;
         Pt.pos[i * 3] = x; Pt.pos[i * 3 + 1] = y; Pt.pos[i * 3 + 2] = z;
@@ -689,7 +731,7 @@
         sign.position.set(0, SIGN_Y, 0.225); grp.add(sign);
         const lane1 = new THREE.Mesh(laneGeo, new THREE.MeshBasicMaterial({ map: laneTex, color: c, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
         grp.add(lane1); ctx.add(grp);
-        return { grp, tex, x: 0, z: 0, sc: 1, pulse: 0, text: "", green: false, fly: -1, fx: 0, fz: 0 };
+        return { grp, tex, line: lane1, mark: 1, x: 0, z: 0, sc: 1, pulse: 0, text: "", green: false, fly: -1, fx: 0, fz: 0 };
       });
       const finish = (() => {
         const l = [], RB = [0xe84855, 0xffd166, 0x3dbb63, 0x3a8ee6, 0x9b5de5, 0xff9f1c];
@@ -978,31 +1020,82 @@
       const onKey = (e) => {
         const down = e.type === "keydown", k = e.key;
         if (down && E.paused) { keys.l = keys.r = false; return; }
+        if (phase === "intro" && pick) {
+          if (!down || e.repeat) return;
+          if (k === "ArrowLeft" || k === "ArrowRight") { stepSlope(k === "ArrowLeft" ? -1 : 1); e.preventDefault(); return; }
+        }
+        if (k === "ArrowUp" || k === "w" || k === "W" || k === "Enter" || k === " ") {
+          const onButton = e.target && e.target.closest && e.target.closest("button,a,input,select,textarea");
+          if (!down || e.repeat || (onButton && (k === "Enter" || k === " "))) return;     // that key belongs to the button
+          if (phase === "intro" && pick) { startRunNow(); e.preventDefault(); }
+          else if (phase === "run" && rs === "ask") { if (T >= openT) wantGo(); e.preventDefault(); }
+          return;
+        }
+        if (down && e.repeat) { if (/^(Arrow(Left|Right)|[adAD])$/.test(k)) e.preventDefault(); return; }     // a key held since before the question does not choose
         if (k === "ArrowLeft" || k === "a" || k === "A") { keys.l = down; e.preventDefault(); }
         else if (k === "ArrowRight" || k === "d" || k === "D") { keys.r = down; e.preventDefault(); }
       };
       const onBlur = () => { keys.l = keys.r = false; };
       window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKey); window.addEventListener("blur", onBlur);
       let drag = null, touched = false;     // touched = the child has steered on this ride
-      let picked = -1;                      // the lane chosen in the workspace: the sled steers there by itself until the child steers
       ctx.onPointer((e) => {
         if (phase !== "run") return;
-        if (e.type !== "move" || drag) { touched = true; picked = -1; }     // a pointer that only passes over is not steering
-        if (e.type === "down") drag = { x: e.x, tx0: tx, moved: 0 };
-        else if (e.type === "move" && drag) { drag.moved = Math.max(drag.moved, Math.abs(e.x - drag.x)); tx = U.clamp(drag.tx0 + (e.x - drag.x) * (2 * XMAX) / (0.55 * window.innerWidth), -XMAX, XMAX); }
-        else if (e.type === "up" && drag) { if (drag.moved < 10) tx = U.clamp(tx + (e.x < window.innerWidth / 2 ? -2.6 : 2.6), -XMAX, XMAX); drag = null; }
+        if (e.type !== "move" || drag) touched = true;     // a pointer that only passes over is not steering
+        if (e.type === "down") drag = scanning() ? null : { x: e.x, tx0: tx, moved: 0, old: false, at: T };     // one switch: a tap anywhere picks the lit button and never steers
+        else if (e.type === "move" && drag) {
+          drag.moved = Math.max(drag.moved, Math.abs(e.x - drag.x));
+          if (drag.moved < 10 || locked || T < stillT) return;
+          tx = U.clamp(drag.tx0 + (e.x - drag.x) * (2 * XMAX) / (0.55 * window.innerWidth), -XMAX, XMAX);
+          if (!drag.old && drag.at >= openT && open()) choose(nearestLane(tx), false);
+        }
+        else if (e.type === "up" && drag) {
+          const d = drag, right = e.x >= window.innerWidth / 2; drag = null;
+          if (d.moved >= 10) return;
+          // the second half of a double tap: the same spot again within a second, and the first tap was an answer or came too soon.
+          // The gates have moved under the finger meanwhile, so it may meet another one
+          const again = tapped.used && T - tapped.t < 1 * TS && Math.hypot(e.x - tapped.x, e.y - tapped.y) < 40;
+          tapped.x = e.x; tapped.y = e.y; tapped.t = T; tapped.used = true;
+          if (rs !== "ask" && rs !== "gates") { tx = U.clamp(tx + (right ? 2.6 : -2.6), -XMAX, XMAX); return; }
+          if (again || !open() || d.old || d.at < openT || T < stillT) return;      // a finger that was down before the gates could be read has not chosen
+          const hit = gateAt(e), said = goReq || rs === "gates";
+          if (hit && (hit.sign || !said)) { const go = hit.sign && d.at >= readT; tapped.used = go || said; choose(hit.lane, go); return; }
+          if (said) return;                     // after Go only another gate changes the choice
+          tapped.used = false;
+          let lane = right ? nAns - 1 : 0;      // on the snow: one gate over, to that side. It is marked, and Go says yes to it
+          for (let k = 0; k < nAns; k++) { const i = right ? nAns - 1 - k : k; if (right ? gx[i] > tx + 1 : gx[i] < tx - 1) lane = i; }
+          choose(lane, false);
+        }
       });
+      /** The answer gate under a tap: { lane, sign: on the arch or its sign (not on its coloured line on the snow) }, or null. */
+      function gateAt(e) {
+        const hit = e.hit(gates.filter((G) => G.grp.visible).map((G) => G.grp));
+        for (let o = hit && hit.object; o; o = o.parent) { const i = gates.findIndex((G) => G.grp === o); if (i >= 0) return i < nAns ? { lane: i, sign: hit.object !== gates[i].line } : null; }
+        return null;
+      }
 
       /* ----- state ----- */
-      let T = 0, phase = "intro", introStep = 0, introGoAt = 5.8, runStartT = 0, finT = 0, ended = false;
+      let T = 0, phase = "intro", introStep = 0, runStartT = 0, finT = 0, ended = false;
       let v = 0, sx = 0, tx = 0, vx = 0, knock = 0, hopY = 0, hopV = 0, sprayAcc = 0, powderAcc = 0;
       let boostT = 0, slowT = 0, fovKick = 0, shake = 0, invT = 0, hillOff = 0, trackOff = 0, driftAcc = 0;
-      let dist = 0, nextEvt = 26, lastLineX = 99;
+      let dist = 0, nextEvt = 10, lastLineX = 99;
       let rowT = 0, roundI = 0, rs = "idle", nextAskT = 5.4, askT = 0, rowZ = 0, q = null, ans = null, rightLane = 0, nAns = 0, lastPassT = 0;
-      let choiceSpeech = "", choiceUntil = 0, finCut = false, holdT = 0, holdG = null, boostAcc = 0, confAcc = 0;
+      let choiceSpeech = "", finCut = false, holdT = 0, holdG = null, boostAcc = 0, confAcc = 0;
       let right = 0, streak = 0, bestStreak = 0, tricks = 0, nFlakes = 0;
       const trick = { active: false, t: 0, dur: 1, spin: 0, flip: 0, style: 0 };
       const gx = [0, 0, 0, 0];
+      /* The choice: aim = the gate chosen for this question (-1 = none yet), pickT = when it was last chosen or confirmed.
+         goReq = the child has said Go; the gates come once the question can have been read (readT). locked = the gates are
+         so near that the right one may be lit: no other choice from here. */
+      let openT = 0, stillT = 0, decided = null;       // openT: no input counts for a question before this; stillT: no tap counts until then; decided: the question already recorded
+      const tapped = { x: 0, y: 0, t: -9, used: false };
+      let aim = -1, pickT = 0, goReq = false, readT = 0, locked = false, goShown = false, waitN = 0, waitD = 0, pick = null;
+      const open = () => phase === "run" && !locked && ((rs === "ask" && T >= openT) || rs === "gates");
+      const calm = () => !!(E.reduceMotion || (ctx.settings && ctx.settings.calmMode));
+      let flLeft = FLAKES_A_ROUND[tier.id];     // snowflakes still to be laid out before the next question
+      /** May another snowflake be laid out? Never so many in a run that the pickups could pay a third coin. */
+      function moreFlakes() { let n = nFlakes; for (let i = 0; i < FL_N; i++) if (fl[i].on) n++; return flLeft > 0 && n < MOST_FLAKES; }
+      let tilt = 0, tiltTo = 0, tiltT = 0; const tiltV = new THREE.Vector3();
+      const scanning = () => !!(SD.Access && SD.Access.is && SD.Access.is("switchScan"));
       const camP = [0, 0, 0], camL = [0, 0, 0], cam = { a: Math.PI * 0.9, r: 7.2, h: 1.5, c: 0 }, cl = new THREE.Vector3(0, h(SZ) + 1.3, SZ);
       const baseFov = E.camera.fov; let fov = baseFov;
       const report = (extra) => { if (HOOK) { HOOK.state = { phase, tier: tier.id, round: roundI, right, streak, tricks, flakes: nFlakes, coins: ctx.earned(), T: +T.toFixed(1), extra: extra || "" }; if (extra && HOOK.pauseOn === extra) { HOOK.pauseOn = ""; E.paused = true; } } };
@@ -1037,27 +1130,44 @@
 
       function startRunNow() {
         if (phase !== "intro") return;
-        ctx.actions([]);
-        phase = "run"; runStartT = T; nextAskT = T + 1.5;
+        closePick();
+        phase = "run"; runStartT = T; nextAskT = T + Math.max(1.5, ctx.settle() - T);
         say(`GO! ${tier.icon}`, 1100); sfx("jingle"); sfx("whoosh"); report();
+      }
+      function paintPick() {
+        if (!pick) return;
+        SLOPES.forEach((id) => { const on = id === tier.id; pick.cards[id].classList.toggle("on", on); pick.cards[id].setAttribute("aria-pressed", String(on)); });
       }
       function pickTier(id) {
         if (phase !== "intro") return;
-        applyTier(id);
-        kid.react("hop");
-        say(`${tier.icon} ${tier.name} — ${tier.blurb}`, 0);
-        introGoAt = T + 5.2; introStep = 1;
-        showSlopeSelector();
+        const t = TIERS[id];
+        if (!owns[id]) { const need = id === "pine" ? "Skis" : "a Snowboard"; say(`🔒 ${t.name} needs ${need}.`, 0, `${t.name} needs ${need}.`); return; }
+        if (id !== tier.id) { applyTier(id); keepSlope(pid, id); }
+        paintPick(); kid.react("hop");
+        say(`${t.icon} ${t.name}. Tap Go!`, 0, `${t.name}. Tap Go!`);
       }
-      function showSlopeSelector() {
-        if (phase !== "intro" || !hasChoice || HOOK) return;
-        const btns = [{ label: "🛷 Bunny Slope", kind: tier.id === "bunny" ? "red" : "white", onClick: () => pickTier("bunny") }];
-        if (hasSkis) btns.push({ label: "🎿 Pine Run", kind: tier.id === "pine" ? "red" : "white", onClick: () => pickTier("pine") });
-        if (hasBoard) btns.push({ label: "🏂 Avalanche Peak", kind: tier.id === "peak" ? "red" : "white", onClick: () => pickTier("peak") });
-        btns.push({ label: "Go! ▶", kind: "green", onClick: startRunNow });
-        ctx.actions(btns);
+      function stepSlope(d) { const own = SLOPES.filter((id) => owns[id]), i = own.indexOf(tier.id) + d; if (own[i]) { A.sfx.tap(); pickTier(own[i]); } }
+      const $actions = document.getElementById("actions");
+      /** Three picture cards and Go!. It stays until the child starts: no countdown. */
+      function openPick() {
+        $actions.classList.add("sl-go");
+        if (!document.getElementById("sledPickCss")) { const st = document.createElement("style"); st.id = "sledPickCss"; st.textContent = PICK_CSS; document.head.appendChild(st); }
+        const el = document.createElement("div"); el.id = "sledPick"; el.setAttribute("role", "group"); el.setAttribute("aria-label", "Pick your slope");
+        const cards = {};
+        SLOPES.forEach((id) => {
+          const t = TIERS[id], c = document.createElement("button"), need = id === "pine" ? "Skis" : id === "peak" ? "Snowboard" : "";
+          c.type = "button"; c.className = "sl-card" + (owns[id] ? "" : " locked");
+          c.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SIGN[id]}</svg><span class="sl-pic" aria-hidden="true">${t.icon}</span><span class="sl-name">${t.name}</span>${owns[id] ? "" : `<span class="sl-need">🔒 Needs ${need}</span>`}`;
+          c.onclick = () => { A.sfx.tap(); pickTier(id); if (scanning()) scanPick(); };
+          cards[id] = c; el.appendChild(c);
+        });
+        const go = document.createElement("button"); go.type = "button"; go.className = "btn green"; go.textContent = "Go! ▶"; go.onclick = () => { A.sfx.tap(); startRunNow(); };
+        el.appendChild(go); document.body.appendChild(el);
+        pick = { el, cards, go }; paintPick();
       }
-      if (hasChoice && !HOOK) showSlopeSelector();
+      function scanPick() { if (pick && SD.Access.startScan) SD.Access.startScan(SLOPES.filter((id) => owns[id]).map((id) => pick.cards[id]).concat(pick.go)); }
+      function closePick() { if (!pick) return; if (scanning()) SD.Access.stopScan(); pick.el.remove(); pick = null; }
+      if (!HOOK) openPick();
 
       function placeAll() {
         for (const c of clusters) placeCluster(c);
@@ -1074,9 +1184,9 @@
       function nearRamp(zPos) { for (const o of obs) if (o.on && o.kind === "ramp" && Math.abs(o.z - zPos) < 20) return true; return false; }
       function spawnObs(kind, x, z) {
         const o = freeObs(kind); if (!o) return null;
-        o.on = true; o.hit = false; o.wob = 0; o.x = x; o.z = z == null ? SPAWN_Z : z;
+        o.z0 = null; o.on = true; o.hit = false; o.wob = 0; o.x = x; o.z = z == null ? SPAWN_Z : z;
         o.s = kind === "tree" ? U.rand(0.75, 1.0) : kind === "ramp" ? (tier.id === "peak" ? 1.12 : 1.0) : 1;
-        o.m.visible = true; o.m.scale.setScalar(o.s); o.m.rotation.set(0, 0, 0);
+        o.m.visible = o.z > CREST_Z; o.m.scale.setScalar(o.s); o.m.rotation.set(0, 0, 0);
         return o;
       }
       function canPlaceFlake(x, z) {
@@ -1090,10 +1200,10 @@
         let x = U.rand(-7.5, 7.5); if (Math.abs(x - lastLineX) < 2.4) x = -x;
         const x2 = Math.random() < 0.5 ? x : U.clamp(x + U.rand(-5, 5), -7.5, 7.5);
         let n = 0;
-        for (let i = 0; i < FL_N && n < 5; i++) if (!fl[i].on) {
-          const fx = x + (x2 - x) * n / 4, fz = (zStart == null ? SPAWN_Z : zStart) - n * 3.8;
+        for (let i = 0; i < FL_N && n < 4 && moreFlakes(); i++) if (!fl[i].on) {
+          const fx = x + (x2 - x) * n / 3, fz = (zStart == null ? SPAWN_Z : zStart) - n * 3.8;
           if (!canPlaceFlake(fx, fz)) continue;
-          const f = fl[i]; f.on = true; f.x = fx; f.z = fz; f.dy = dyList ? (dyList[n] || 0) : 0; n++;
+          const f = fl[i]; f.on = true; f.z0 = null; f.x = fx; f.z = fz; f.dy = dyList ? (dyList[n] || 0) : 0; n++; flLeft--;
         }
         lastLineX = x;
         return x;
@@ -1107,45 +1217,62 @@
         r.m.position.set(rx, h(rz), rz);
         // aerial snowflake arc hovering over the jump trajectory
         const dys = [1.45, 2.2, 1.65];
-        for (let k = 0, n = 0; k < FL_N && n < 3; k++) if (!fl[k].on) {
+        for (let k = 0, n = 0; k < FL_N && n < 3 && moreFlakes(); k++) if (!fl[k].on) {
           const fx = rx, fz = rz - 4 - n * 4.0;
           if (!canPlaceFlake(fx, fz)) continue;
-          fl[k].on = true; fl[k].x = fx; fl[k].z = fz; fl[k].dy = dys[n]; n++;
+          fl[k].on = true; fl[k].z0 = null; fl[k].x = fx; fl[k].z = fz; fl[k].dy = dys[n]; n++; flLeft--;
         }
         return true;
       }
       if (HOOK) HOOK.spawnRamp = (z, x) => spawnRamp(z, x, true);
-      function spawnSlalom() {
+      function spawnSlalom(z) {
         const s0 = Math.random() < 0.5 ? -1 : 1, x1 = s0 * U.rand(3.2, 5.4), x2 = -s0 * U.rand(3.2, 5.4);
-        spawnObs("slalom", x1, SPAWN_Z);
-        spawnObs("slalom", x2, SPAWN_Z - 9);
+        spawnOne("slalom", x1, z);
+        spawnOne("slalom", x2, z - 9);
         // bonus snowflake line weaving cleanly between the two slalom gates
-        for (let k = 0, n = 0; k < FL_N && n < 4; k++) if (!fl[k].on) {
-          const u = n / 3, fx = (1 - u) * (-x1 * 0.5) + u * (-x2 * 0.5), fz = SPAWN_Z - n * 4.0;
+        for (let k = 0, n = 0; k < FL_N && n < 2 && moreFlakes(); k++) if (!fl[k].on) {
+          const u = n, fx = (1 - u) * (-x1 * 0.5) + u * (-x2 * 0.5), fz = z - n * 9;
           if (!canPlaceFlake(fx, fz)) continue;
-          fl[k].on = true; fl[k].x = fx; fl[k].z = fz; fl[k].dy = 0; n++;
+          fl[k].on = true; fl[k].z0 = null; fl[k].x = fx; fl[k].z = fz; fl[k].dy = 0; n++; flLeft--;
         }
       }
-      function spawnEvent() {
+      /** One tree, rock, flag or bump: the wanted kind, or another when all of those are out on the slope. Three bumps
+          are always kept back for the next question's wait. */
+      function spawnOne(kind, x, z) {
+        let bumps = 0; for (let i = 0; i < obs.length; i++) if (!obs[i].on && obs[i].kind === "bump") bumps++;
+        return ((kind !== "bump" || bumps > 3) && spawnObs(kind, x, z)) || spawnObs("tree", x, z) || spawnObs("rock", x, z) || (bumps > 3 ? spawnObs("bump", x, z) : null);
+      }
+      function spawnEvent(z) {
         const r = Math.random();
-        if (rs === "idle" && roundI < ROUNDS && T < nextAskT - 2.2 && rampsOnCount() < 2 && !nearRamp(SPAWN_Z) && r < tier.rampChance) {
-          spawnRamp(SPAWN_Z);
-          return;
-        }
+        if (rs === "idle" && roundI < ROUNDS && T < nextAskT - 2.2 && rampsOnCount() < 2 && !nearRamp(z) && r < tier.rampChance && spawnRamp(z)) return;
         if (tier.slalomChance > 0 && r < tier.rampChance + tier.slalomChance) {
-          spawnSlalom();
+          spawnSlalom(z);
           return;
         }
-        if (r < 0.58) {
-          const lx = spawnLine(); let ox = U.rand(-8, 8);
+        if (r < 0.58 && moreFlakes()) {
+          const lx = spawnLine(z); let ox = U.rand(-8, 8);
           if (Math.abs(ox - lx) < 2.5) ox = lx > 0 ? lx - 4.5 : lx + 4.5;
-          if (Math.random() < 0.65) spawnObs(tier.id !== "bunny" && Math.random() < 0.45 ? "slalom" : "tree", ox);
+          if (Math.random() < 0.65) spawnOne(tier.id !== "bunny" && Math.random() < 0.45 ? "slalom" : "tree", ox, z);
         }
-        else if (r < 0.72) spawnObs("bump", U.rand(-5, 5));
+        else if (r < 0.72 && (r >= 0.58 || r < 0.36)) spawnOne("bump", U.rand(-5, 5), z);
         else {
-          const x1 = U.rand(-8, 8); spawnObs(Math.random() < 0.72 ? "tree" : "rock", x1);
-          if (Math.random() < tier.doubleObs) { let x2 = U.rand(-8, 8); if (Math.abs(x2 - x1) < 4) x2 = x1 > 0 ? x1 - 6 : x1 + 6; spawnObs("tree", U.clamp(x2, -8, 8)); }
+          const x1 = U.rand(-8, 8); spawnOne(Math.random() < 0.72 ? "tree" : "rock", x1, z);
+          if (Math.random() < tier.doubleObs) { let x2 = U.rand(-8, 8); if (Math.abs(x2 - x1) < 4) x2 = x1 > 0 ? x1 - 6 : x1 + 6; spawnObs("tree", U.clamp(x2, -8, 8), z); }
         }
+      }
+      for (let z = SZ - 34; z > SPAWN_Z; z -= U.rand(9, 13)) spawnEvent(z);     // the slope is laid out before the ride starts
+
+      /** While the question waits: something small now and then, out of the snow in front of the gates. One short row
+          of flakes, then soft bumps, beside the sled: a child who reads and does not steer is left alone. */
+      function spawnWait() {
+        const z = rowZ + 4, k = waitN++;
+        if (k === 0) {
+          const x = U.clamp(sx + (Math.random() < 0.5 ? -1 : 1) * U.rand(2.2, 5), -7.5, 7.5);
+          for (let i = 0, n = 0; i < FL_N && n < 3 && moreFlakes(); i++) if (!fl[i].on) { const f = fl[i]; flLeft--; f.on = true; f.x = x; f.z = z - n * 2.4; f.z0 = f.z; f.dy = 0; n++; }
+          return;
+        }
+        let x = U.rand(-8, 8); if (Math.abs(x - sx) < 3.6) x = sx > 0 ? sx - U.rand(3.6, 6) : sx + U.rand(3.6, 6);
+        const o = spawnObs("bump", x, z); if (o) o.z0 = z;
       }
       function quiet() {
         if (finish.on || phase !== "run") return true;
@@ -1156,8 +1283,8 @@
 
       /* ----- gate rounds -----
          ask: the question shows and the gates rise at once on the crest HOLD ahead, readable from the start. While the
-         question is up they wait there (with everything beyond them); after HOLD_T they are released and come at the
-         sled at its speed (about 2 s). The total time to answer matches the old 'lead + far approach'. */
+         question is up they wait there (with everything beyond them) until the child says Go, then come at the sled at
+         boost speed (1 to 2 s). There is no time limit. HOLD_T is only the test autopilot's thinking time. */
       const HOLD_T = (LEAD + 4.5) * a11yT;
       function ask() {
         const nq = ctx.nextQuestion();
@@ -1165,21 +1292,26 @@
         q = nq; ans = q.answers.slice();
         if (ans.length > 4) { const c = ans.find((a) => a.correct) || ans[0]; ans = U.shuffle(U.shuffle(ans.filter((a) => a !== c)).slice(0, 3).concat([c])); }
         nAns = ans.length; rightLane = Math.max(0, ans.findIndex((a) => a.correct));
-        askT = T; rs = "ask"; rowZ = SZ - HOLD; rowT = T;
+        askT = T; rs = "ask"; rowZ = SZ - (window.innerHeight < 430 ? HOLD_NEAR : HOLD); rowT = T;
+        flLeft = FLAKES_A_ROUND[tier.id]; goReq = goShown = locked = false; aim = -1; waitN = 0; keys.l = keys.r = false; if (drag) drag.old = true; waitD = dist + 4;
+        openT = T + SETTLE * TS;
+        readT = T + Math.max(SETTLE, (ctx.Q.minReadMs ? ctx.Q.minReadMs(q) / 1000 : 0), ctx.Q.rushWait ? ctx.Q.rushWait() : 0) * TS;     // after hasty wrong answers the gates wait a moment longer
         const spread = nAns >= 4 ? 6.55 : nAns === 3 ? 8.6 : 10.4, sc = nAns >= 4 ? 1.06 : nAns === 3 ? 1.28 : 1.48;   // bold and readable with open snow between lanes, clear below #banner
         for (let i = 0; i < 4; i++) {
           const G = gates[i];
           if (i >= nAns) { G.grp.visible = false; continue; }
-          G.x = gx[i] = (i - (nAns - 1) / 2) * spread; G.z = rowZ; G.sc = sc; G.pulse = 0; G.green = false; G.fly = -1; G.text = String(ans[i].text);
+          G.x = gx[i] = (i - (nAns - 1) / 2) * spread; G.z = rowZ; G.sc = sc; G.pulse = 0; G.mark = 1; G.line.material.opacity = 0.8; G.green = false; G.fly = -1; G.text = String(ans[i].text);
           drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, 0); G.tex.needsUpdate = true;
           G.grp.visible = true; G.grp.scale.setScalar(0.01); G.grp.position.set(G.x, h(rowZ) - 3, rowZ);
         }
         // nothing may wait right behind the gate line or block answer gates
         for (const o of obs) if (o.on && o.z > rowZ - (o.kind === "ramp" ? 15 : 8) && o.z < rowZ + 5) o.z = rowZ - (o.kind === "ramp" ? 16 : 8) - Math.random() * 4;
         for (const f of fl) if (f.on && f.z > rowZ - 8 && f.z < rowZ + 4) f.z = rowZ - 8 - Math.random() * 4;
-        picked = -1;
-        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => { if (rs === "ask" || rs === "gates") { picked = i; touched = true; } });
+        if (SD.Whiteboard) SD.Whiteboard.setPick(q, ans, (i) => choose(i, true, true));      // picked on the Board = a tap on that gate
         say(q.title, 0, q.speak || q.title);
+        const st = ctx.settings || {}, names = [];
+        for (let i = 0; i < nAns; i++) names.push(`${LANE_NAME[i]}: ${gates[i].text}`);
+        choiceSpeech = st.readChoices === false || q.speakChoices === false ? "" : names.join(". ");     // read out when the question has been
         sfx("whoosh");
         report("ask");
       }
@@ -1197,19 +1329,45 @@
         if (!ctx.alive) return;
         for (let i = 0; i < gates.length; i++) {
           const G = gates[i];
-          if (G.grp.visible) { drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, G.green ? 1 : 0); G.tex.needsUpdate = true; }
+          if (G.grp.visible) { paintGate(i); }
         }
       };
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(refreshGates);
       const unsubAccess = SD.Access && SD.Access.onChange ? SD.Access.onChange(refreshGates) : null;
-      function showGates() {
-        rs = "gates";
-        const names = [];
-        for (let i = 0; i < nAns; i++) names.push(`${LANE_NAME[i]}: ${gates[i].text}`);
-        const st = ctx.settings || {};
-        choiceSpeech = st.readChoices === false || q.speakChoices === false ? "" : names.join(". ");
-        choiceUntil = T + 2.5 * TS * a11yT;
-        report("gates");
+      const nearestLane = (x) => { let b = 0; for (let i = 1; i < nAns; i++) if (Math.abs(x - gx[i]) < Math.abs(x - gx[b])) b = i; return b; };
+      function paintGate(i) { const G = gates[i]; drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, G.green ? 1 : i === aim ? 2 : 0); G.tex.needsUpdate = true; }
+      /** The child chooses gate i, by tap, steering, switch or on the Board. go = and that is the answer: come. */
+      /** sure = from the Board or a switch button: made on purpose, so it is never dropped, and a tap that follows at once is not another choice. */
+      function choose(i, go, sure) {
+        if (!(open() || (sure && phase === "run" && rs === "ask")) || !(i >= 0 && i < nAns)) return;
+        touched = true;
+        if (i !== aim) {
+          const was = aim; aim = i; pickT = T; gates[i].pulse = 1;
+          if (was >= 0) paintGate(was);
+          paintGate(i);
+          for (let k = 0; k < nAns; k++) gates[k].line.material.opacity = k === i ? 1 : 0.35;
+          if (was < 0 && goShown && !go) showGo();
+        }
+        if (sure) stillT = T + 0.6 * TS;
+        if (go) wantGo();
+      }
+      /** Go: only with a chosen gate. Without one the gates wave and go on waiting, wherever the sled stands. */
+      function wantGo() {
+        if (phase !== "run" || rs !== "ask" || goReq) return;
+        if (aim < 0) { for (let i = 0; i < nAns; i++) gates[i].pulse = 1; sfx("pop"); return; }
+        goReq = true; pickT = T; hideGo();
+      }
+      function hideGo() { if (scanning() && SD.Access.stopScan) SD.Access.stopScan(); ctx.actions([]); }
+      /** "Pick a gate" until one is chosen, then Go!. For switch scanning one button for each gate instead, since one switch cannot steer. */
+      function showGo() {
+        goShown = true;
+        if (scanning()) ctx.actions(ans.map((a, i) => ({ label: `${LANE_NAME[i]}: ${gates[i].text}`, kind: "white", onClick: () => choose(i, true, true) })));
+        else ctx.actions([aim < 0 ? { label: "Pick a gate 👆", kind: "white", onClick: wantGo } : { label: "Go! ▶", kind: "green", onClick: wantGo }]);
+      }
+      function showGates() {     // here they come
+        rs = "gates"; goReq = false; choiceSpeech = "";
+        if (!calm()) { boostT = Math.max(boostT, 1.6); fovKick = Math.max(fovKick, 0.5); }
+        sfx("whoosh"); hideGo(); report("gates");
       }
       function setGreen(G, i) { if (G.green) return; G.green = true; drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, 1); G.tex.needsUpdate = true; G.pulse = 1; }
       let laterT = -1, laterText = "";
@@ -1241,18 +1399,18 @@
         kid.react("oops");
       }
       function judge() {
-        let lane = -1;
-        for (let i = 0; i < nAns; i++) if (Math.abs(sx - gx[i]) < GATE_HW * gates[i].sc + 0.25) lane = i;
-        if (picked >= 0) lane = picked;             // chosen too late to get there: the choice still counts
-        const ok = lane === rightLane, ms = Math.round((T - askT) * 1000 / TS) + (SD.Whiteboard ? SD.Whiteboard.spent() : 0), rightText = gates[rightLane].text;
+        if (!q || decided === q) return;      // one record for each question, whatever happens
+        decided = q;
+        const ok = aim === rightLane, rightText = gates[rightLane].text;      // the chosen gate: the row waited until the sled was in front of it
+        const ms = Math.round((pickT - askT) * 1000 / TS) + (SD.Whiteboard ? SD.Whiteboard.spent() : 0);
         // a right answer always pays; a ride nobody has steered yet earns nothing on top (no finish bonus, no pickups)
         const noInput = !touched;
-        q.picked = gates[lane] && gates[lane].text;
+        q.picked = gates[aim] && gates[aim].text;
         try { ctx.Q.record(q, ok, ms, { noInput }); } catch (e) { console.error(e); }
-        picked = -1; roundI++; rs = "after"; lastPassT = T; nextAskT = Math.max(askT + roundGap, T + 3.5 * a11yT);
+        roundI++; rs = "after"; lastPassT = T; nextAskT = Math.max(askT + roundGap, T + 3.5 * a11yT);
         const G = gates[rightLane];
         setGreen(G, rightLane); G.pulse = 1;
-        choiceSpeech = "";
+        choiceSpeech = ""; aim = -1; locked = false;
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
         if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
         if (ok) {
@@ -1343,17 +1501,11 @@
         if (dt0 <= 0) { if (A.rideAudio) A.rideAudio(null, 0); if (A.ambient) A.ambient(null, 0); return; }
         const dt = dt0 * TS; T += dt;
 
-        // intro countdown / optional Slope Selector when Skis or Snowboard are owned
+        // intro: the picker waits for the child; the test autopilot counts itself in
         if (phase === "intro") {
-          if (hasChoice && !HOOK) {
-            if (introStep === 0 && T > 0.2) {
-              introStep = 1;
-              say(`${tier.icon} ${tier.name} — Pick your slope or tap Go!`, 0, `${tier.name}! Pick your slope or tap Go!`);
-              kid.react("wave");
-              showSlopeSelector();
-            } else if (introStep === 1 && T >= introGoAt - 2.0) { introStep = 2; say("Ready…", 900); sfx("tick"); }
-            else if (introStep === 2 && T >= introGoAt - 1.0) { introStep = 3; say("Set…", 900); sfx("tick"); }
-            else if (introStep === 3 && T >= introGoAt) { startRunNow(); }
+          if (!HOOK) {
+            if (introStep === 0 && T > 0.2) { introStep = 1; say("Tap Go! Steer with ← →", window.innerHeight < 430 ? 4000 : 0, "Tap Go when you are ready! Steer left and right, or tap a gate."); kid.react("wave"); }
+            if (scanning() && !SD.Access.isScanning()) scanPick();
           } else {
             if (introStep === 0 && T > 0.2) { introStep = 1; say("Drag or use ← → to steer!", 1700, "Drag left and right to steer!"); kid.react("wave"); }
             else if (introStep === 1 && T > 1.9) { introStep = 2; say("Ready…", 900); sfx("tick"); }
@@ -1381,10 +1533,14 @@
 
         // steering
         if (phase === "run") {
+          if (rs === "ask" && T < openT) keys.l = keys.r = false;
           const kd = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
-          if (kd) { tx = U.clamp(tx + kd * 12 * dt, -XMAX, XMAX); touched = true; picked = -1; }
-          if (picked >= 0) tx = gx[picked];
-          if (HOOK && HOOK.steer && (rs === "gates" || (rs === "ask" && T > askT + HOLD_T - 1))) { tx = gx[HOOK.steer === "wrong" ? (rightLane + 1) % nAns : rightLane]; touched = true; }
+          if (kd && !locked) { tx = U.clamp(tx + kd * 12 * dt, -XMAX, XMAX); touched = true; choose(nearestLane(tx), false); }
+          if (HOOK && HOOK.steer && open() && (rs === "gates" || T > askT + (HOOK.think != null ? HOOK.think * TS : HOLD_T - 1))) {
+            HOOK.go = rs === "ask"; const i = HOOK.steer === "wrong" ? (rightLane + 1) % nAns : rightLane;
+            if (i !== aim || (rs === "ask" && !goReq)) choose(i, true);
+          }
+          if (aim >= 0 && (goReq || rs === "gates") && (locked || (!kd && !(drag && drag.moved >= 10)))) tx = gx[aim];     // the way into the chosen gate
         }
         const want = U.clamp((tx - sx) * 7, -12, 12);
         vx += (want - vx) * Math.min(1, dt * 10);
@@ -1415,9 +1571,12 @@
         // hill texture scroll
         hillOff = (hillOff + dz / (COS * TILE)) % 1; hillTex.offset.y = hillOff; trackOff = (trackOff + dz / (COS * TRK_W)) % 1; trackTex.offset.y = trackOff; E.snowScroll.value.y -= dz;
 
-        const hold = rs === "ask";   // while the question is up, the gates and everything beyond them wait on the crest
+        // while the question is up, the gates and everything beyond them wait on the crest; and just ahead they wait again
+        // until the sled is in front of the chosen gate, so that no other gate is ridden through on the way there
+        const hold = rs === "ask" || (rs === "gates" && rowZ >= SZ - 12 && rowZ < SZ - 1 && Math.abs(gx[aim] - sx) >= 1.5);
         // spawning by distance
-        while (dist >= nextEvt) { nextEvt += U.rand(9, 13); if (!quiet()) spawnEvent(); }
+        while (dist >= nextEvt) { nextEvt += U.rand(9, 13); if (!quiet()) spawnEvent(SPAWN_Z); }
+        if (rs === "ask" && phase === "run" && dist >= waitD) { waitD = dist + U.rand(18, 23); spawnWait(); }
 
         // scenery
         stepEdge(dz);
@@ -1435,7 +1594,9 @@
           const maxHop = o.kind === "ramp" ? 0.9 : 0.6;
           if (!o.hit && invT <= 0 && hopY < maxHop && o.z >= z0 && pz <= z1 && Math.abs(sx - o.x) < r) bump(o);
           const behind = o.z - SZ - 1.5;   // once past the sled, sink into the snow so nothing passes through the camera
-          o.m.position.set(o.x, h(o.z) - (behind > 0 ? behind * behind * 0.12 : 0), o.z);
+          const rise = o.z0 == null ? 0 : Math.max(0, 1 - (o.z - o.z0) / 6);     // what comes while the question waits rises out of the snow
+          o.m.position.set(o.x, h(o.z) - (behind > 0 ? behind * behind * 0.12 : 0) - rise * 0.9, o.z);
+          o.m.visible = o.z > CREST_Z;
           if (o.wob > 0) { o.wob = Math.max(0, o.wob - dt * 0.9); o.m.rotation.z = Math.sin(T * 17) * 0.22 * o.wob; o.m.rotation.x = Math.cos(T * 13) * 0.08 * o.wob; }
         }
         // 3D crystalline snowflake pickups + soft ground drop shadows
@@ -1462,7 +1623,7 @@
             if (nFlakes % 5 === 0) sfx("jingle"); else sfx("pop");
             chips(); continue;
           }
-          const camFade = f.z > SZ + 1.4 ? Math.max(0.01, 1 - (f.z - (SZ + 1.4)) / 1.6) : 1;
+          const camFade = f.z0 != null && f.z < f.z0 + 5 ? Math.max(0.01, (f.z - f.z0) / 5) : f.z > SZ + 1.4 ? Math.max(0.01, 1 - (f.z - (SZ + 1.4)) / 1.6) : 1;
           flakeD.position.set(f.x, y, f.z);
           flakeD.rotation.set(0.18 * Math.sin(T * 2.0 + i), T * 2.2 + i * 0.7, 0);
           flakeD.scale.setScalar(1.22 * camFade);
@@ -1480,12 +1641,16 @@
         // gate rounds
         if (phase === "run") {
           if (rs === "idle" && roundI < ROUNDS && T >= nextAskT) ask();
-          else if (rs === "ask" && T >= askT + HOLD_T) showGates();
+          else if (rs === "ask") {
+            if (!goReq && !HOOK && T >= readT && (!goShown || (scanning() && !SD.Access.isScanning()))) { showGo(); if (scanning() && SD.Access.startScan) SD.Access.startScan(document.querySelectorAll("#actions button")); }
+            if (goReq && T >= readT) showGates();
+          }
           else if (rs === "idle" && roundI >= ROUNDS && !finish.on && T >= lastPassT + 1.5) { finish.on = true; finish.z = GATE_Z; finish.grp.visible = true; say("Last stretch! Ride to the finish!", 2200); report("finishline"); }
         }
         if (rs === "ask" || rs === "gates" || rs === "after") {
           if (rs !== "ask") {
-            const prev = rowZ; rowZ += dz;
+            const prev = rowZ; if (!hold) rowZ += dz;
+            if (rs === "gates" && !locked && rowZ > SZ - 10) { locked = true; if (SD.Whiteboard) SD.Whiteboard.setPick(q, null, null, { back: "Back to the sled", note: "You chose your gate. Here it comes!" }); }
             if (rs === "gates" && rowZ >= SZ - 0.4 && prev < SZ - 0.4) judge();
           }
           let alive = false;
@@ -1493,6 +1658,7 @@
           for (let i = 0; i < nAns; i++) {
             const G = gates[i]; if (!G.grp.visible) continue;
             if (G.pulse > 0) G.pulse = Math.max(0, G.pulse - dt / TS * 2.2);
+            G.mark += ((i === aim ? 1.16 : 1) - G.mark) * Math.min(1, dt / TS * 10);
             const bounce = 1 + Math.sin(G.pulse * Math.PI) * 0.22;
             // going through the right gate: it lights up green with a tick just before the pass
             if (rs === "gates" && i === rightLane && !G.green && rowZ >= SZ - 10 && Math.abs(sx - gx[i]) < GATE_HW * G.sc + 0.25) { setGreen(G, i); report("green"); }
@@ -1510,13 +1676,13 @@
             // after the pass the gates pop away (before they reach the camera)
             const gone = rs === "ask" ? 0 : U.clamp((rowZ - SZ - 0.6) / 2.4, 0, 1);
             G.grp.position.set(G.x, h(rowZ) - (1 - g0) * (1 - g0) * 3, rowZ);
-            G.grp.scale.setScalar(Math.max(0.001, G.sc * grow * bounce * (1 - gone * gone)));
+            G.grp.scale.setScalar(Math.max(0.001, G.sc * G.mark * grow * bounce * (1 - gone * gone)));
             if (gone >= 1) G.grp.visible = false; else alive = true;
           }
           if (rs === "after" && !alive) rs = "idle";
         }
         if (laterT >= 0 && T >= laterT) { laterT = -1; say(`The answer is ${laterText}`, 2600, `The answer is ${laterText}`); }
-        if (choiceSpeech && (T >= choiceUntil || !(window.speechSynthesis && speechSynthesis.speaking))) { A.say(choiceSpeech); choiceSpeech = ""; }
+        if (choiceSpeech && T > askT + 1.2 * TS && !(A.isSpeaking && A.isSpeaking())) { A.say(choiceSpeech); choiceSpeech = ""; }
         if (finish.on) {
           finish.z += dz; finish.grp.position.set(0, h(finish.z), finish.z);
           // the friends stand just inside the posts (watching the sled come, then turning to the kid); the last metres funnel the sled between them
@@ -1600,12 +1766,23 @@
            with gates clearly above the kid's head and a clear downhill drop. Intro: in front. Finish: downhill looking up. */
         const sp = U.clamp((v - CRUISE) / (BOOST - CRUISE), -1, 1);
         let gA, gR, gH, gC, glx, gly, glz, rate;
-        if (phase === "intro") { gA = Math.PI * 0.9; gR = 6.8; gH = 1.5; gC = sx; glx = sx; gly = h(SZ) + 1.4; glz = SZ; rate = 3; }   // in front, looking up the hill (level)
+        if (phase === "intro") { gA = Math.PI * 0.9; gR = pick ? 8.6 : 6.8; gH = 1.5; gC = sx; glx = sx; gly = h(SZ) + (pick ? 0.55 : 1.4); glz = SZ; rate = 3; }   // in front, looking up the hill (level)
         else if (phase === "finish") {
           const cx = (sx + (sx > 0 ? -1.8 : 1.8)) * 0.4;   // between the kid and the middle of the arch
           gA = Math.PI; gR = FIN_R; gH = 0.7; gC = cx; glx = cx; gly = h(SZ) + 5.3; glz = SZ + 3; rate = 0.8;   // looks a little up: the FINISH sign sits below the banner
         }
-        else { gA = 0; gR = CAM_B + Math.max(0, sp) * 0.9; gH = CAM_H + hopY * 0.45 - Math.max(0, sp) * 0.25; gC = sx * 0.8; glx = sx * 0.85; glz = SZ - 12; gly = h(SZ) + gH - PITCH * (gR + 12) + hopY * 0.25; rate = T - runStartT < 1.7 ? 2.2 : 7; }
+        else { gA = 0; gR = CAM_B + Math.max(0, sp) * 0.9; gH = CAM_H + hopY * 0.45 - Math.max(0, sp) * 0.25; gC = sx * 0.8; glx = sx * 0.85; glz = SZ - 12; gly = h(SZ) + gH - PITCH * (gR + 12) + hopY * 0.25 + tilt; rate = T - runStartT < 1.7 ? 2.2 : 7; }
+        /* A tall banner (two lines on a small screen, large print) must not cover the waiting gates: look up a little until they show below it. */
+        tiltT -= dt / TS;
+        if (tiltT <= 0) {
+          tiltT = 0.2;
+          if (rs === "ask" && phase === "run") {
+            const b = document.getElementById("banner"), bot = b && b.classList.contains("show") ? b.getBoundingClientRect().bottom : 0, H = window.innerHeight;
+            const top = E.toScreen(tiltV.set(gates[0].x, h(rowZ) + (SIGN_Y + 1.3) * gates[0].sc * 1.16, rowZ)).y;
+            tiltTo = U.clamp(tiltTo + (bot + 6 - top) / H * 18, 0, 9);
+          } else if (rs !== "gates") tiltTo = 0;
+        }
+        tilt += (tiltTo - tilt) * Math.min(1, dt * 4);
         holdT -= dt / TS;
         if (holdT > 0 && holdG && holdG.fly >= 0 && phase === "run") {   // wrong pass: frame the green right gate (sign centred, a little higher)
           const gp = holdG.grp.position; gC = (sx + gp.x) * 0.5; gR = CAM_B + 1.4; gH = CAM_H + 0.8;
@@ -1650,6 +1827,7 @@
 
       ctx.sledCleanup = () => {
         if (unsubAccess) unsubAccess();
+        closePick(); $actions.classList.remove("sl-go");
         if (skyCloudU && prevCloudTex) skyCloudU.value = prevCloudTex;
         if (sledCloudTex) sledCloudTex.dispose();
         if (HOOK && HOOK.spawnRamp) delete HOOK.spawnRamp;

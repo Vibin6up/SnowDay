@@ -179,6 +179,8 @@ $try('in the web root', 'domains/site/public_html/private/config.php', $good, fa
 $try("in another site's web root", 'public_html/config.php', $good, false);
 $try('inside the server code', 'snowday-app/config.php', $good, false);
 $try('a key left as in the example', $place, ['csrf_key' => 'CHANGE_ME'] + $good, false);
+$try('a time zone that is none', $place, ['default_tz' => 'Mars/Base'] + $good, false);
+$try('an old name of a time zone', $place, ['default_tz' => 'US/Eastern'] + $good, true);
 $try('a short key', $place, ['ip_pepper' => 'SECRET'] + $good, false);
 $try('an unknown environment', $place, ['env' => 'test'] + $good, false);
 $try('cookies without https in production', $place, ['cookie' => ['secure' => false]] + $good, false);

@@ -133,7 +133,9 @@ ok(!array_intersect(['email', 'grade', 'self_grade', 'google_sub', 'hd'], array_
 $s = $row('SELECT * FROM sessions WHERE user_id = ?', [$u['id']]);
 ok($s['token_hash'] === hash('sha256', $kid->cookies['sd'], true), 'the table has the hash of the cookie, not the cookie');
 same([43200, 43200, 'student'], [strtotime($s['abs_expires_at']) - strtotime($s['created_at']), strtotime($s['idle_expires_at']) - strtotime($s['created_at']), $s['kind']], '12 hours, no idle limit');
-same($me, $kid->call('GET', '/me')['json'], 'GET /me says the same');
+$now = $kid->call('GET', '/me')['json'];
+ok(abs($now['server_time'] - time() * 1000) < 60000 && $now['day']['left_s'] > 0 && $now['day']['left_s'] <= 90000, 'with the clock, and how much is left of the school day', $now['day']);
+same(array_diff_key($me, ['server_time' => 1, 'day' => 1]), array_diff_key($now, ['server_time' => 1, 'day' => 1]), 'GET /me says the same');
 $log = $row("SELECT action, actor_role, target_type, target_id, details FROM audit_log WHERE actor_id = ?", [$u['id']]);
 same(['user.created', 'student', 'user', $u['id'], ['role' => 'student', 'source' => 'domain']], [$log['action'], $log['actor_role'], $log['target_type'], $log['target_id'], json_decode($log['details'], true)], 'an audit line without personal data');
 
@@ -417,6 +419,8 @@ same([200, 200, 404, 200, 200], array_map(fn ($a) => $try($people['owner'], $a),
 same([200, 401, 401], [$try($people['student'], '/t/student'), $try($people['student'], '/t/pre'), $try($new(), '/t/staff')], 'and the rest');
 
 echo "- production\n";
+$admin->exec("REPLACE INTO app_kv (k, v, updated_at) VALUES ('site.name', 'game.example.test', UTC_TIMESTAMP())");       // as the first migrate on the host leaves it
+register_shutdown_function(static fn () => $admin->exec("DELETE FROM app_kv WHERE k = 'site.name'"));
 $prod = $write('prod', ['env' => 'production', 'origins' => ['https://game.example.test'], 'cookie' => ['secure' => true], 'google_client_id' => CLIENT_ID,
     'google_keys' => $google->keySet()]);
 $live = test_server($prod) . '/api/v1';

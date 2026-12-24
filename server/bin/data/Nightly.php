@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Bin;
 
 use SnowDay\Classes\{Agreement, Enrollments, Work};
-use SnowDay\Core\{Db, PrivateConfig};
+use SnowDay\Core\{Db, PrivateConfig, SchoolDay};
 use SnowDay\Owner\WaitingCleanup;
 
 /**
@@ -40,7 +40,7 @@ final class Nightly
     public static function steps(): array
     {
         return ['sessions' => 'sessions', 'waiting adults' => 'waiting', 'join requests' => 'requests', 'agreements' => 'agreements', 'unused accounts' => 'accounts', 'end of the school year' => 'yearEnd',
-            'classes past their 30 days' => 'classes', 'old answers' => 'answers', 'old games' => 'games', 'totals without a class' => 'classless',
+            'classes past their 30 days' => 'classes', 'rows of nobody' => 'orphans', 'old answers' => 'answers', 'old games' => 'games', 'totals without a class' => 'classless',
             'crash reports' => 'errors', 'small state' => 'state', 'try counters' => 'counters', 'network addresses' => 'networks', 'record of changes' => 'audit',
             'files with children\'s data' => 'files', 'seen events' => 'sync', 'coin check' => 'coins'];
     }
@@ -53,7 +53,7 @@ final class Nightly
     /** The school day so many days ago, in the site's time zone. */
     private function dayAgo(int $days): string
     {
-        return (new \DateTimeImmutable("@$this->now"))->setTimezone(new \DateTimeZone($this->config->get('default_tz') ?? 'UTC'))->modify("-$days days")->format('Y-m-d');
+        return (new \DateTimeImmutable("@$this->now"))->setTimezone(new \DateTimeZone(SchoolDay::zone($this->config)))->modify("-$days days")->format('Y-m-d');
     }
 
     private function hurry(): void
@@ -241,6 +241,17 @@ final class Nightly
             $done['deleted']++;
         }
         return $done;
+    }
+
+    /**
+     * What belongs to a child, a class or a grown-up who is not there any more. After "back" an older release may have deleted somebody without
+     * knowing every table (docs/RELEASE.md, part 4); this job is the newer release's. "sweep.due" is set by "back" and seen by /health.
+     */
+    public function orphans(): array
+    {
+        $found = ChildData::sweep($this->db, $this->dry, $this->hurry(...));
+        $this->dry || $this->db->run("DELETE FROM app_kv WHERE k = 'sweep.due'");
+        return ['rows' => array_sum($found)] + $found;
     }
 
     public function answers(): array

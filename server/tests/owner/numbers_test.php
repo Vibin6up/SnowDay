@@ -12,19 +12,22 @@ $fields = fn (array $r): array => array_keys($r['json']['error']['fields'] ?? []
 
 echo "- the switches\n";
 $r = $owner->call('GET', '/owner/flags')['json'];
-same(['student_signup' => 'pilot', 'parent_approval' => 'off', 'earn_rate' => 1, 'teacher_gift_week' => 200, 'student_coin_gift' => 5, 'student_item_gifts_week' => 2], $r['flags'], 'their values');
-same(['student_signup' => ['pilot', 'open'], 'parent_approval' => ['on', 'off'], 'earn_rate' => ['min' => 0.5, 'max' => 2, 'step' => 0.05], 'teacher_gift_week' => ['min' => 0, 'max' => 200, 'step' => 1],
+same(['student_signup' => 'pilot', 'parent_approval' => 'off', 'answers_upload' => 'off', 'earn_rate' => 1, 'teacher_gift_week' => 200, 'student_coin_gift' => 5, 'student_item_gifts_week' => 2], $r['flags'], 'their values');
+same(['student_signup' => ['pilot', 'open'], 'parent_approval' => ['on', 'off'], 'answers_upload' => ['on', 'off'], 'earn_rate' => ['min' => 0.5, 'max' => 2, 'step' => 0.05], 'teacher_gift_week' => ['min' => 0, 'max' => 200, 'step' => 1],
     'student_coin_gift' => ['min' => 0, 'max' => 10, 'step' => 1], 'student_item_gifts_week' => ['min' => 0, 'max' => 5, 'step' => 1]], json_decode(json_encode($r['allowed'], JSON_PRESERVE_ZERO_FRACTION & 0), true), 'and what they may be');
 $r = $put(['earn_rate' => 1.15, 'parent_approval' => 'on']);
 same([200, 1.15, 'on', 200], [$r['status'], $r['json']['flags']['earn_rate'], $r['json']['flags']['parent_approval'], $r['json']['flags']['teacher_gift_week']], 'any part of them');
 same(['115', 'on'], array_map(fn ($k) => $o->row('SELECT v FROM app_kv WHERE k = ?', ["flag.$k"])['v'], ['earn_rate', 'parent_approval']), 'stored as the game reads them: percent');
 same(2, $o->audits('owner.flag_changed'), 'a line for each');
+$r = $put(['answers_upload' => 'on']);
+same([200, 'on', true, 3], [$r['status'], $r['json']['flags']['answers_upload'], $owner->call('GET', '/bootstrap')['json']['flags']['answers_upload'], $o->audits('owner.flag_changed')], 'answers go to the server: the game hears of it, and it is written down');
+$put(['answers_upload' => 'off']);
 $put(['earn_rate' => 1.15]);
-same(2, $o->audits('owner.flag_changed'), 'none for what stays the same');
+same(4, $o->audits('owner.flag_changed'), 'none for what stays the same');
 $o->make('mum', 'parent');
 same(true, $owner->call('GET', '/owner/pending')['json']['pending'][0]['can_approve'] ?? null, 'parents can be approved now');
 foreach ([['earn_rate' => 0.45], ['earn_rate' => 2.05], ['earn_rate' => 1.01], ['earn_rate' => '1'], ['earn_rate' => true], ['earn_rate' => null], ['earn_rate' => []], ['earn_rate' => 1e300], ['parent_approval' => true],
-    ['parent_approval' => 'yes'], ['teacher_gift_week' => 201], ['teacher_gift_week' => -1], ['teacher_gift_week' => 1.5], ['student_coin_gift' => 11], ['student_coin_gift' => '5'], ['student_item_gifts_week' => 6], ['student_item_gifts_week' => -1], ['student_gift_week' => 2], ['student_signup' => 'all'],
+    ['parent_approval' => 'yes'], ['answers_upload' => 'yes'], ['answers_upload' => true], ['teacher_gift_week' => 201], ['teacher_gift_week' => -1], ['teacher_gift_week' => 1.5], ['student_coin_gift' => 11], ['student_coin_gift' => '5'], ['student_item_gifts_week' => 6], ['student_item_gifts_week' => -1], ['student_gift_week' => 2], ['student_signup' => 'all'],
     ['accounts_mode' => 'off'], ['wallet_authority' => 'server']] as $part) {
     same([422, array_keys($part)], [($r = $put($part))['status'], $fields($r)], 'refused: ' . json_encode($part));
 }
@@ -93,7 +96,8 @@ $o->run("INSERT INTO teacher_codes (code_hash, code_hint, uses, created_at) VALU
 $o->run("INSERT INTO audit_log (actor_role, action, target_type, created_at) VALUES ('teacher', 'teacher_code.refused', 'teacher_code', DATE_SUB(UTC_TIMESTAMP(), INTERVAL 8 DAY))");
 $is = $sum();
 $more = fn (string $part): array => array_map(fn ($a, $b) => $a - $b, $is[$part], $was[$part]);
-same(['people', 'signed_in_today', 'classes', 'codes', 'as_of'], array_keys($is), 'the parts');
+same(['people', 'signed_in_today', 'classes', 'codes', 'school_day', 'as_of'], array_keys($is), 'the parts');
+same([(new DateTimeImmutable('now', new DateTimeZone($is['school_day']['tz'])))->format('Y-m-d'), (require $o->config)['default_tz']], array_values($is['school_day']), 'the owner sees which day the site is in, and by which zone');
 same([['students', 'teachers', 'parents', 'waiting', 'paused'], [1, 1, 1, 2, 2]], [array_keys($is['people']), $more('people')], 'people: the owner, denied and deleted accounts are in none');
 same([['students', 'adults'], [1, 0]], [array_keys($is['signed_in_today']), $more('signed_in_today')], 'here today');
 ok($was['signed_in_today']['adults'] >= 1, 'the owner is one of them');

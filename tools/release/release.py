@@ -63,7 +63,7 @@ def pack(folder, inside, zip_path, when):
     """The same commit always gives the same zip. The files carry the commit's time: PHP's cache notices a new file by it."""
     with zipfile.ZipFile(zip_path, "w") as z:
         for f in files_in(folder):
-            entry = zipfile.ZipInfo(f"{inside}/{f}", time.gmtime(when)[:6])
+            entry = zipfile.ZipInfo(f"{inside}/{f}" if inside else f, time.gmtime(when)[:6])
             entry.compress_type, entry.external_attr, entry.create_system = zipfile.ZIP_DEFLATED, 0o100644 << 16, 3
             with open(os.path.join(folder, f), "rb") as fh: z.writestr(entry, fh.read(), compresslevel=6)
 
@@ -119,6 +119,12 @@ def main():
         paper = os.path.join(ROOT, "dist", "paper", name); shutil.rmtree(paper, ignore_errors=True)
         sheets, open_ = legal_fill.make_paper(os.path.join(copy, "legal"), legal, paper) if legal and not a.practice else ([], [])
         pack(site, f"releases/{name}", os.path.join(out, "1-site.zip"), when)
+        # For the worst day: the game alone, for guests, for a host whose rewriting or server part has failed. No .htaccess, because a line of one may be
+        # the trouble, and no server: the game finds none and lets everybody play.
+        guests = os.path.join(tmp, "guests"); shutil.copytree(site, os.path.join(guests, "guests"), ignore=lambda d, names: ({"api", "teach"} if d == site else set()) & set(names) | {".htaccess"} & set(names))
+        with open(os.path.join(guests, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write('<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=guests/"><title>Snow Day</title></head><body><a href="guests/">Snow Day</a></body></html>\n')
+        pack(guests, "", os.path.join(out, "4-emergency-guests.zip"), when)
         pack(app, f"snowday-app-{name}", os.path.join(out, "2-server.zip"), when)
         shutil.copy2(os.path.join(site, "files.sha256"), os.path.join(out, "site-files.sha256"))
         here = os.path.join(copy, "tools", "release")
