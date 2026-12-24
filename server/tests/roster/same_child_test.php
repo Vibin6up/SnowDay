@@ -115,6 +115,10 @@ $pair = function (string $who, string $name, string $cardDay, string $googleDay)
     $r['status'] === 200 || throw new RuntimeException($r['text']);
     return [$card, $g, $r['json']];
 };
+$longAgo = function (array $g) use ($s): void {          // the merge and the link it made have the same time
+    $s->run('UPDATE student_merges m LEFT JOIN google_links l ON l.user_id = m.user_id AND l.approved_at = m.merged_at
+        SET l.approved_at = m.merged_at - INTERVAL 31 DAY, m.merged_at = m.merged_at - INTERVAL 31 DAY WHERE m.gone_user_id = ?', [$g['id']]);
+};
 $enter = fn (array $card, string $name) => (new Pad())->signIn($code, $name, $card['pictures'])['status'];
 $rows = fn (): array => array_column($t->call('GET', "$at/google-links")['json']['students'], null, 'id');
 
@@ -139,7 +143,7 @@ same([200, ['google', 'seed-tc-m2', 'active'], ['roster', null, 'active'], 200],
 same([409, 'not_linked'], said($undo($g2['public_id'])), 'and it is not undone then: it is that child\'s only way in');
 
 [$c3, $g3] = $pair('m3', 'Tres Xa', '2027-01-04 09:00:00', '2027-01-05 09:00:00');
-$s->run('UPDATE student_merges SET merged_at = UTC_TIMESTAMP() - INTERVAL 31 DAY WHERE gone_user_id = ?', [$g3['id']]);
+$longAgo($g3);
 $night();
 same([[], null, true, null], [$of($g3['public_id']), ($r = $rows()[$c3['id']])['apart_until'], $r['linked'] !== null, $r['linked']['google_name']], 'after 30 days the put-away game is gone, and the name it had');
 same([[409, 'not_merged'], 200, ['roster', null, 'active'], 200], [said($apart($c3['id'])), $owner->call('DELETE', "/owner/google-links/{$c3['id']}", [])['status'], $face($c3['id']), $enter($c3, 'Tres X.')], 'no taking apart, but the Google account still comes off, here by the owner; card and game stay');
@@ -147,7 +151,7 @@ same([], $s->row("SELECT id FROM users WHERE google_sub = 'seed-tc-m3'"), 'nothi
 
 [$c4, $g4] = $pair('m4', 'Four Xa', '2027-01-04 09:00:00', '2027-01-05 09:00:00');
 $undo($c4['id']);
-$s->run('UPDATE student_merges SET merged_at = UTC_TIMESTAMP() - INTERVAL 31 DAY WHERE gone_user_id = ?', [$g4['id']]);
+$longAgo($g4);
 $night();
 same([[], [409, 'not_merged'], ['roster', null, 'active']], [$s->row("SELECT id FROM users WHERE google_sub = 'seed-tc-m4'"), said($apart($c4['id'])), $face($c4['id'])], 'taken off, then 30 days: the waiting Google account goes with the put-away game');
 
