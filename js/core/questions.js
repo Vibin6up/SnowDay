@@ -589,7 +589,7 @@
         const guard = Q.rushWait() * 1000, minRead = Q.minReadMs(q);
         const slow = guard > 0 || (myRush().slow && !assisted); rushed.slow = false;
 
-        card.classList.toggle("g-low", !!q.pics || (q.grade || Q.grade()) <= 2);
+        card.classList.toggle("g-low", Q.grade() <= 2);     // the grade the child is shown as, never the question's: that is private (D60)
         card.classList.toggle("q-pics", !!q.pics);
         $("qCount").textContent = `${i + 1}/${total}`;
         const qt = $("qTitle");

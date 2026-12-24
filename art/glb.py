@@ -45,7 +45,7 @@ def one_family_per_triangle(p):
     mixed = np.nonzero((tf[:, 1] != tf[:, 0]) | (tf[:, 2] != tf[:, 0]))[0]
     if not len(mixed):
         return p
-    add = {k: [] for k in ("v", "n", "rgb", "ao", "sd")}
+    add = {k: [] for k in ("v", "n", "rgb", "ao", "sd") + (("w",) if "w" in p else ())}
     madd = {k: [] for k in p["morph"]}
     made = {}
     nxt = len(p["v"])
@@ -71,6 +71,18 @@ def one_family_per_triangle(p):
     return q
 
 
+def skin4(w):
+    """Dense weights [N, bones] -> (joints uint8 [N,4], weights uint8 [N,4] that sum to exactly 255). The four largest."""
+    order = np.argsort(-w, axis=1, kind="stable")[:, :4]
+    ww = np.take_along_axis(w, order, 1)
+    ww = np.where(ww < 0.02, 0.0, ww)                       # a trace of a bone is not worth a slot
+    ww /= np.maximum(ww.sum(1, keepdims=True), 1e-12)
+    q = np.floor(ww * 255.0 + 0.5).astype(np.int64)
+    q[:, 0] += 255 - q.sum(1)                               # the largest takes the rounding
+    j = np.where(q > 0, order, 0)
+    return j, q
+
+
 def pack(p, centre, scale):
     """Part -> (vertex bytes, index bytes, counts, quantised morphs). Identical vertices are merged."""
     p = one_family_per_triangle(p)
@@ -82,7 +94,8 @@ def pack(p, centre, scale):
     ao = np.round(np.clip(p["ao"], 0, 1) * 255.0).astype(np.int64)
     names = sorted(p["morph"])
     qm = [np.round(p["morph"][k] / scale * 32767.0).astype(np.int64) for k in names]
-    row = np.concatenate([q, qn, col, ao[:, None], p["sd"]] + qm, axis=1)
+    skin = list(skin4(p["w"])) if "w" in p else []
+    row = np.concatenate([q, qn, col, ao[:, None], p["sd"]] + qm + skin, axis=1)
     uniq, first, inv = np.unique(row, axis=0, return_index=True, return_inverse=True)
     order = np.argsort(first, kind="stable")              # keep the build's vertex order (stable across runs)
     rank = np.empty(len(order), np.int64)
@@ -105,8 +118,12 @@ def pack(p, centre, scale):
         mb[:, :3] = row[:, 14 + 3 * i: 17 + 3 * i]
         morphs.append((k, mb))
     ib = t.astype("<u2")
-    return dict(pb=pb.tobytes(), nb=nb.tobytes(), cb=cb.tobytes(), sb=sb.tobytes(), ib=ib.tobytes(), verts=N, tris=int(len(t)), pmin=row[:, 0:3].min(0).tolist(), pmax=row[:, 0:3].max(0).tolist(),
-                morphs=[(k, mb.tobytes(), mb[:, :3].min(0).tolist(), mb[:, :3].max(0).tolist()) for k, mb in morphs])
+    extra = {}
+    if skin:
+        k0 = 14 + 3 * len(names)
+        extra = dict(jb=row[:, k0:k0 + 4].astype("u1").tobytes(), wb=row[:, k0 + 4:k0 + 8].astype("u1").tobytes())
+    return dict(extra, pb=pb.tobytes(), nb=nb.tobytes(), cb=cb.tobytes(), sb=sb.tobytes(), ib=ib.tobytes(), verts=N, tris=int(len(t)), pmin=row[:, 0:3].min(0).tolist(), pmax=row[:, 0:3].max(0).tolist(),
+                morphs=[(k, mb, mb[:, :3].min(0).tolist(), mb[:, :3].max(0).tolist()) for k, mb in morphs])
 
 
 def write(path, asset_id, cls, lods, sockets=None, extras=None):
@@ -155,10 +172,24 @@ def write(path, asset_id, cls, lods, sockets=None, extras=None):
                  "NORMAL": acc(view(d["nb"], 4, 34962), 0, 5120, d["verts"], "VEC3", True),
                  "COLOR_0": acc(view(d["cb"], None, 34962), 0, 5121, d["verts"], "VEC4", True),
                  "_SD": acc(view(d["sb"], None, 34962), 0, 5121, d["verts"], "VEC4")}
+        if "jb" in d:
+            attrs["JOINTS_0"] = acc(view(d["jb"], None, 34962), 0, 5121, d["verts"], "VEC4")
+            attrs["WEIGHTS_0"] = acc(view(d["wb"], None, 34962), 0, 5121, d["verts"], "VEC4", True)
         prim = {"attributes": attrs, "indices": acc(view(d["ib"], None, 34963), 0, 5123, d["tris"] * 3, "SCALAR"), "material": 0, "mode": 4}
         mesh = {"name": f"{asset_id}_lod{li}", "primitives": [prim]}
         if d["morphs"]:
-            prim["targets"] = [{"POSITION": acc(view(mb, 8, 34962), 0, 5122, d["verts"], "VEC3", True, mn, mx)} for _, mb, mn, mx in d["morphs"]]
+            prim["targets"] = []
+            for _, mb, mn, mx in d["morphs"]:
+                moved = np.nonzero(np.any(mb[:, :3] != 0, axis=1))[0]
+                if 0 < len(moved) <= 0.55 * d["verts"]:      # a shape that moves part of the mesh stores only those points
+                    iv = view(moved.astype("<u2").tobytes())
+                    vv = view(np.ascontiguousarray(mb[moved, :3]).tobytes())
+                    a = {"componentType": 5122, "count": d["verts"], "type": "VEC3", "normalized": True, "min": [int(x) for x in mn], "max": [int(x) for x in mx],
+                         "sparse": {"count": int(len(moved)), "indices": {"bufferView": iv, "componentType": 5123}, "values": {"bufferView": vv}}}
+                    accessors.append(a)
+                    prim["targets"].append({"POSITION": len(accessors) - 1})
+                else:
+                    prim["targets"].append({"POSITION": acc(view(mb.tobytes(), 8, 34962), 0, 5122, d["verts"], "VEC3", True, mn, mx)})
             mesh["extras"] = {"targetNames": [k for k, _, _, _ in d["morphs"]]}
             mesh["weights"] = [0.0] * len(d["morphs"])
         meshes.append(mesh)

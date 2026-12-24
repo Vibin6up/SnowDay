@@ -9,10 +9,11 @@ Usage:  export SNOWDAY_DEV_NAME=p-12
 
 It makes its own accounts (seed-p12-...), and removes them at the end. It stops and starts the WEB server of this
 SNOWDAY_DEV_NAME (never the database) to see what the page does without a connection. Exit 1 when a check fails."""
-import atexit, gzip, json, os, re, signal, subprocess, sys, time
+import atexit, gzip, json, os, re, subprocess, sys, time
 import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot
+from qa import driver
 
 ROOT = shot.ROOT
 NAME = os.environ.get("SNOWDAY_DEV_NAME") or sys.exit("Set SNOWDAY_DEV_NAME first, so that this never touches another copy.")
@@ -25,7 +26,7 @@ bad, urls = [], set()
 
 def ok(yes, what):
     print(("ok    " if yes else "FAIL  ") + what, flush=True)
-    if not yes: bad.append(what)
+    if not driver.check(yes, what): bad.append(what)
     return yes
 
 # ---------- the server side of the test ----------
@@ -62,7 +63,7 @@ def no_tour():
     sql("INSERT IGNORE INTO staff_tour (user_id, chapter, seen_at) SELECT id, 'offered', UTC_TIMESTAMP() FROM users WHERE role <> 'student';")
 
 def web_stop():
-    os.killpg(state()["web_pid"], signal.SIGTERM); time.sleep(1)
+    driver.stop_dev_web(HOME)
 def web_start(): dev("up")
 
 # ---------- the browser ----------
@@ -71,10 +72,14 @@ FIND = """(function(t,n){var d=[].slice.call(document.querySelectorAll('dialog[o
  var all=[].slice.call(d.querySelectorAll(q)).filter(v),x=function(e){return (e.getAttribute('aria-label')||e.textContent||'').replace(/\\s+/g,' ').trim()};
  var h=all.filter(function(e){return x(e)===t});if(!h.length)h=all.filter(function(e){return x(e).indexOf(t)===0});if(!h.length)h=all.filter(function(e){return x(e).indexOf(t)>=0});return h[n||0]||null})"""
 
-class Page(shot.Browser):
+class Page(driver.Browser):
     clicks, first_visit = 0, False
     def __init__(self, w=1366, h=768, path="/teach/", **more):
         super().__init__({"w": w, "h": h, "url": SITE + path, "outDir": OUT, "args": ["--lang=en-US"], **more})
+        self.refused("401", "me", "the page asks who is signed in, and nobody is yet")
+    def refused(self, codes, path, why):
+        """The server's answers that this part of the test asks for: only these codes, only on this path below /api/v1/."""
+        self.expect(rf"\[request\] ({codes}) {re.escape(SITE)}/api/v1/{path}(\?|$)", why)
     def note_urls(self):
         if "/teach/" not in self.ev("location.pathname"): return        # the game itself is not this test's business
         for u in self.ev("performance.getEntriesByType('resource').map(e=>e.name).concat(location.href)"): urls.add(u.split("#")[0])
@@ -84,7 +89,7 @@ class Page(shot.Browser):
         except Exception: pass
         super().close()
     def wait(self, js, secs=12, what=None):
-        good = self.wait_for(js, secs)
+        good = self.maybe(js, secs)
         if not good: ok(False, "waited in vain for " + (what or js)); self.shot(f"trouble-{len(bad)}.png"); print("      on screen: " + self.text()[-300:].replace("\n", " / "), self.errors())
         return good
     def text(self): return self.ev("(function(){var d=[].slice.call(document.querySelectorAll('dialog[open]')).pop();return (d||document.body).innerText})()")
@@ -124,8 +129,9 @@ class Page(shot.Browser):
         if not self.first_visit: no_tour()
         self.wait("document.querySelector('.test-in')"); self.fill("Test account", who); self.press("Sign in")
     def restart(self, who=None, path="/teach/"):
-        self.note_urls(); self.cdp("Network.clearBrowserCookies"); self.ev("localStorage.clear()")
-        self.call("POST", "/url", {"url": "about:blank"}); self.call("POST", "/url", {"url": SITE + path})
+        self.note_urls(); self.ev("localStorage.clear()")
+        self.call("POST", "/url", {"url": "about:blank"}); self.cdp("Network.clearBrowserCookies")      # not before: a page still loading would ask without its sign-in
+        self.call("POST", "/url", {"url": SITE + path})
         if who: self.sign_in(who)
     def quiet(self, allowed=()):
         """No errors in the console, but for the refusals the test itself asked for."""
@@ -143,6 +149,8 @@ def flow():
     for i, n in enumerate(["Maple A.", "Willow B.", "Cedar C."]): person(f"kid{i}", n)
     code = new_code()
     with Page() as p:
+        p.refused("404", r"teacher/redeem-code", "codes that do not exist")
+        p.refused("422", r"teacher/classes/\w+/students/\w+", "a rude name")
         t0 = time.time()
         p.sign_in("seed-p12-new")
         ok(p.sees("Enter teacher code or await approval to unlock class code generation."), "a waiting adult sees the owner's words")
@@ -297,6 +305,13 @@ def errors():
     person("err", "Ellis E.", "teacher", "approved"); person("errkid", "Rowan E."); person("wrong", "Lee W.", "teacher"); person("kidlost", "Juniper L.")
     api = Person("seed-p12-err"); c = api("POST", "/teacher/classes", {"name": "Trouble Room", "grade": 3}); join("errkid", c["code"])
     with Page() as p:
+        p.expect(r"\[request\] net::ERR_CONNECTION_REFUSED", "the test stops the web server")
+        p.refused("404", r"auth/test", "an account that does not exist")
+        p.refused("404", r"teacher/redeem-code", "codes that do not exist")
+        p.refused("429", r"teacher/redeem-code", "too many tries")
+        p.refused("404", r"teacher/classes/nosuchclass1(/\w+)?", "the address of no class")
+        p.refused("401", r"teacher/classes/\w+/students/\w+", "the sign-in was taken away")
+        p.refused("409", r"teacher/classes/\w+/students/\w+", "somebody else was first")
         p.sign_in("seed-p12-nobody"); ok(p.sees("That is not here"), "an account that does not exist"); p.shot("signin-error-1366.png")
         p.restart("seed-p12-err", f"/teach/#/c/{c['id']}"); p.sees("Rowan E.")
         web_stop()
@@ -386,6 +401,7 @@ def private():
     api("PATCH", f"/teacher/classes/{cid}/students/{kids['Birch E.']}/settings", {"set": {"q_grade_math": 1, "q_grade_ela": 5, "largePrint": "large", "blind": True}, "skills": {"m1_time": "off"}})
     at = f"location.hash='#/c/{cid}"; real = re.compile("Birch|Clover|Dahlia|Bartholo|Fennel")
     with Page() as p:
+        p.refused("403", r"teacher/classes/\w+/students/\w+", "somebody else signed in in another tab")
         p.sign_in("seed-p12-priv"); p.sees("Quiet Room"); words, ids = level_words(p, api, cid); ok(len(words) > 80, f"looking for {len(words)} names of skills and supports")
         scan(p, "My classes", words, ids)
         old = re.compile(r"(?i)looks like|(math|reading) questions|\breading only\b")
@@ -459,6 +475,7 @@ def empty():
     person("bare", "Emery B.", "teacher", "approved")
     for w, h in SIZES:
         with Page(w, h) as p:
+            p.refused("404", r"teacher/classes/nosuchclass1(/\w+)?", "the address of no class")
             def tidy(name): time.sleep(.4); p.shot(f"{name}-{w}.png"); b = p.ev(EMPTY); ok(not b and p.ev("!!document.querySelector('.empty,.trouble')"), f"{w}x{h} {name}: nothing lies on top of anything {b or ''}")
             p.sign_in("seed-p12-bare"); p.sees("three steps away"); tidy("empty-classes")
             p.ev("location.hash='#/c/nosuchclass1'"); p.sees("We could not find that"); tidy("empty-notfound")
@@ -561,6 +578,8 @@ def role():
         Teacher = "fetch('/api/v1/auth/test',{method:'POST',headers:{'Content-Type':'application/json'},body:'{\"google_id\":\"seed-teacher-1\"}'}).then(r=>r.status)"
         p.ev(Teacher); p.call("POST", "/refresh"); p.press("Pinecone Room"); p.sees("Acorn A."); p.press("Settings"); ok(p.sees("A setting from next year"), "a setting this page has never heard of gets its own row")
     with Page() as p:
+        p.refused("403", r"teacher/classes/\w+/students/\w+", "the proof of this tab is old")
+        p.refused("401", r"teacher/classes/\w+/students/\w+", "the sign-in was taken away")
         p.sign_in("seed-teacher-1"); p.press("Pinecone Room"); p.sees("Acorn A.")
         # Another tab signs in again: the cookie is new, this page's proof is old.
         p.ev("fetch('/api/v1/auth/test',{method:'POST',headers:{'Content-Type':'application/json'},body:'{\"google_id\":\"seed-teacher-1\"}'}).then(r=>r.status)")
@@ -590,4 +609,4 @@ def main():
     ok(not others, f"nothing was asked of another host {others or ''}")
     print(f"\n{len(bad)} failed" if bad else "\nall good"); sys.exit(1 if bad else 0)
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": driver.main(main)

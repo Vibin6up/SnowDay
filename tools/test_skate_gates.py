@@ -11,6 +11,7 @@ The skater is put where a wrong gate stands exactly in the way, then real taps a
 import os, sys, time, types
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot, smoke, test_payouts
+from qa import driver
 
 TIMES = int(sys.argv[1]) if len(sys.argv) > 1 else 4
 test_payouts.PATCH = {k: v for k, v in test_payouts.PATCH.items() if k.endswith("skating.js")}      # only its opening "__skate" (where the skater is)
@@ -52,7 +53,7 @@ def main():
                 (x, z), (x2, z2) = at["w"], at["behind"]; x, z = x2 - x, z2 - z      # then on by key, the way the skater was going: back would be a second crossing
                 b.key(("ArrowRight" if x > 0 else "ArrowLeft") if abs(x) > abs(z) else ("ArrowDown" if z > 0 else "ArrowUp"), 200)
             if kind == "change": time.sleep(.1)
-            else: b.wait_for("__recs.length", 6)
+            else: b.maybe("__recs.length", 6)
         got = b.ev("__recs.slice()"); b.ev("SD.Games.quit();0"); run.in_town()
         return got if at else None
     for kind, want in (("tap", [True]), ("key", [False]), ("ice", [False]), ("change", [])):
@@ -67,4 +68,4 @@ def main():
     if test_payouts.MISSED: bad.append("the opening in skating.js is gone: " + test_payouts.MISSED[0])
     print("FAIL: " + "; ".join(bad) if bad else "PASS"); sys.exit(1 if bad else 0)
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": driver.main(main)
