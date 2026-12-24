@@ -83,8 +83,8 @@ machine and nobody checked. About 38% of everything the project used was avoidab
 
 ## 6. Open with the owner (do not act on these without his word)
 
-- **The owner's other PC** had the same gap. A bundle with the same rules and memories waits there for his yes in
-  that PC's own session; it should then print the same fingerprint. You cannot change files on that PC.
+- **The owner's other PC** had the same gap and installed the same bundle on 12-24 (same fingerprint). A rule change must reach both;
+  rebuild the bundle and tell him. You cannot change files on that PC; its own session installs at his word.
 - **Proposal, not adopted:** the small `sdx` look-up helper and batching rule from the efficiency trial (14% saving
   in 3 runs). The third-party tool that was trialled is not to be adopted.
 - **Withdrawn:** a 1-hour cache for subagents (the owner's earlier measurement: it only breaks even).
