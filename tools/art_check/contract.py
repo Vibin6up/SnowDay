@@ -36,6 +36,74 @@ def socket_base(name):
     return re.sub(r"_\d+$", "", name)
 
 
+def check_clips(g, root, sd, fail):
+    """A clip pack (contract 11): the bones at rest, a list of clips, and their keys in one block. Returns its report."""
+    j = g.json
+    names = [n for n, _ in K.KID_BONES]
+    if [n.get("name") for n in j.get("nodes", [])] != names:
+        fail("clips", f"the nodes must be the {len(names)} kid bones in the contract's order ({', '.join(names[:4])}, ...).")
+    sc = (root.get("extras") or {}).get("sd_clips") or {}
+    if sc.get("bones") != names or not isinstance(sc.get("clips"), list) or not sc["clips"]:
+        fail("clips", "extras.sd_clips must carry `bones` (the contract's bone names in order) and a non-empty list `clips`. Build with tools/art.sh build clips.")
+        return None
+    if j.get("meshes") or j.get("animations"):
+        fail("clips", "a clip pack carries no meshes and no glTF animations: its keys are in the binary block, listed by extras.sd_clips.")
+    data = g.bin
+    known = set(K.EXPRESSION_CHANNELS) | set(K.HAND_SHAPES)
+    seen = set()
+    for e in sc["clips"]:
+        nm = e.get("name", "?")
+        tell = lambda msg: fail("clips", f"clip {nm}: {msg}")
+        if not re.match(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$", str(nm)) or nm in seen:
+            tell("names are lower case with underscores, and each is used once.")
+        seen.add(nm)
+        n, fps = e.get("keys", 0), e.get("fps")
+        if fps not in K.CLIP_KEY_FPS or n < 2 or abs((n - 1) / fps - e.get("dur", -1)) > 2e-4:
+            tell(f"keys are on a fixed grid of {K.CLIP_KEY_FPS} a second, at least two, and `dur` is (keys - 1) / fps.")
+            continue
+        still, moving = e.get("still", []), e.get("moving", [])
+        both = still + moving
+        if len(set(both)) != len(both) or any(not isinstance(b, int) or b < 1 or b >= len(names) for b in both):
+            tell("`still` and `moving` list bone numbers 1..26, each once. The root (0) never moves: the game moves the kid.")
+            continue
+        shapes = e.get("shapes", [])
+        if any(s not in known for s in shapes):
+            tell(f"shapes must be expression channels or hand shapes; unknown: {[s for s in shapes if s not in known]}.")
+        need = 8 * len(still) + 8 * len(moving) * n + (6 * n if e.get("hips") else 0) + len(shapes) * n
+        off, ln = e.get("off", -1), e.get("len", 0)
+        if off < 0 or off % 4 or off + ln > len(data) or need > ln:
+            tell(f"its keys need {need} bytes but its share of the block is {ln} at {off} (block {len(data)}).")
+            continue
+        if ln + len(json.dumps(e, separators=(",", ":"))) > K.CLIP_MAX_BYTES:
+            tell(f"{ln} bytes of keys; a clip may take {K.CLIP_MAX_BYTES} with its list entry. Fewer keys a second, or split it.")
+        quats = [struct.unpack_from("<4h", data, off + 8 * i) for i in range(len(still) + len(moving) * n)]
+        blocks = [("", moving, off + 8 * len(still))]
+        for band, bd in (e.get("bands") or {}).items():
+            bb = bd.get("bones", [])
+            if band not in K.BANDS or any(b not in both for b in bb) or bd.get("off", -1) < off or bd["off"] + 8 * len(bb) * n > off + ln:
+                tell(f"the keys for band {band!r} must name bones the clip drives and lie inside the clip's share of the block.")
+                continue
+            quats += [struct.unpack_from("<4h", data, bd["off"] + 8 * i) for i in range(len(bb) * n)]
+            blocks.append((band, bb, bd["off"]))
+        worst = max((abs(math.sqrt(sum(c * c for c in q)) / 32767 - 1) for q in quats), default=0)
+        if worst > 0.004:
+            tell(f"a rotation is not a unit quaternion (off by {worst:.3f}); the keys are damaged or written in another layout.")
+        if e.get("hips"):
+            ho = off + 8 * len(still) + 8 * len(moving) * n
+            for k in range(n):
+                h = [c / 32767 for c in struct.unpack_from("<3h", data, ho + 6 * k)]
+                if any(abs(h[i]) > K.CLIP_HIPS_MOVE[i] + 1e-4 for i in range(3)):
+                    tell(f"the hips move {h} at key {k}; the limit is {K.CLIP_HIPS_MOVE} (a clip moves the body on the spot; the game moves the kid).")
+                    break
+        if e.get("loop"):
+            open_ = [band or "g23" for band, bb, bo in blocks if data[bo: bo + 8 * len(bb)] != data[bo + 8 * len(bb) * (n - 1): bo + 8 * len(bb) * n]]
+            if open_:
+                tell(f"it is a loop but its last key is not a copy of its first ({', '.join(open_)}): it would jump each time round.")
+        if e.get("travel") is not None and len(e["travel"]) != n:
+            tell("`travel` must have one distance per key.")
+    return {"id": sd.get("id"), "cls": "clips", "tris": [0, 0, 0], "bytes": g.size, "sockets": [], "shapes": [], "sd": sd, "clips": [e.get("name") for e in sc["clips"]]}
+
+
 def check_file(path, problems=None):
     """Returns (report dict or None, [problem strings])."""
     bad = [] if problems is None else problems
@@ -47,6 +115,17 @@ def check_file(path, problems=None):
         fail("file", f"cannot be read: {e}")
         return None, bad
     j = g.json
+    if ((root.get("extras") or {}).get("sd") or {}).get("class") == "clips":
+        sd = root["extras"]["sd"]
+        if str(sd.get("contract", "")).split(".")[0] != K.CONTRACT_VERSION.split(".")[0]:
+            fail("header", f"contract version {sd.get('contract')!r}; this checker knows {K.CONTRACT_VERSION}. Rebuild the clips.")
+        if sd.get("id") not in K.CLIP_PACKS or os.path.basename(path) != f"{sd.get('id')}.glb":
+            fail("header", f"a clip pack is one of {', '.join(K.CLIP_PACKS)} and its file is named after it.")
+        try:
+            return check_clips(g, root, sd, fail), bad
+        except (struct.error, KeyError, TypeError, ValueError) as e:
+            fail("clips", f"its list or its keys cannot be read: {e!r}")
+            return None, bad
     # ---- file level ------------------------------------------------------------------------------------------
     sd = (root.get("extras") or {}).get("sd")
     if not sd:
@@ -237,9 +316,10 @@ def check_file(path, problems=None):
         if m.get("joints") is None:
             if rig:
                 fail("skin", f"{tag} has no bone weights (JOINTS_0 / WEIGHTS_0); a {cls} bends with the kid skeleton, so every vertex names its bones. Build it with clay.weights() or clay.rigid(), or pass bones through tools/art.sh import.")
-        elif not rig:
+        elif not rig and not C.get("rigged_opt"):
             fail("skin", f"{tag} carries bone weights; a {cls} is not a rigged class in contract {K.CONTRACT_VERSION}.")
         else:
+            rig = rig or C["rigged_opt"]                                # hair MAY name the head and the sway bones; hair without weights sits on the head
             names_b = [b for b, _ in K.KID_BONES]
             allowed = set(range(len(names_b))) if rig is True else {names_b.index(b) for b in rig}
             off = wrong = 0
@@ -251,7 +331,7 @@ def check_file(path, problems=None):
             if off:
                 fail("skin", f"{tag}: the weights of {off} vertices do not add up to 1 (255 as stored). Normalise them.")
             if wrong:
-                fail("skin", f"{tag}: {wrong} vertices name a bone this class may not use ({'any of the 25 kid bones' if rig is True else ', '.join(rig)}; the bone list is kitspec.KID_BONES, a joint number is a place in that list).")
+                fail("skin", f"{tag}: {wrong} vertices name a bone this class may not use ({'any of the %d kid bones' % len(names_b) if rig is True else ', '.join(rig)}; the bone list is kitspec.KID_BONES, a joint number is a place in that list).")
         # head-space fit rules
         if cls in HEAD_CLASSES or cls == "head":
             fit_rules(cls, sd, tag, V, T, fail)
@@ -329,6 +409,11 @@ def fit_rules(cls, sd, tag, V, T, fail):
             gaps = [k for k in range(16) if lowest[k] > F["cap_reach"]]
             if gaps:
                 fail("fit", f"{tag}: the cap does not come down to the hat line in {len(gaps)} of 16 directions; cap hair above the line would show. Lower the rim there.")
+            # a cap never hangs low over the ear cups: headphones worn with it sit just under its edge
+            e = K.HEAD_ANCHORS["earL"]
+            low = sum(1 for p in V if abs(p[0]) > 0.11 and math.hypot(p[1] - e[1], p[2] - e[2]) < F["ear_cup_radius"] and p[1] < K.hat_line_y(p[2]) - F["cap_ear_drop"] - 0.0015)
+            if low:
+                fail("fit", f"{tag}: {low} vertices hang more than {F['cap_ear_drop']} below the hat line where ear cups sit; headphones are worn with a cap (cups just under its edge). Raise the edge there, or make the hat fit 'band' if it covers the ears.")
         if sd.get("fit") not in K.HAT_FITS:
             fail("fit", f"a hat must declare fit = one of {K.HAT_FITS} in its ASSET block (got {sd.get('fit')!r}).")
     if cls == "hair":
@@ -342,6 +427,11 @@ def fit_rules(cls, sd, tag, V, T, fail):
             out = sum(1 for p, d in zip(V, dist) if p[1] > K.hat_line_y(p[2]) + F["cap_rim"] and d > F["cap_hair_max"] + 0.0015)
             if out:
                 fail("fit", f"{tag}: {out} vertices above the hat line are more than {F['cap_hair_max']} from the fit skull; under a cap, hair is pressed flat or it pokes through the hat. Cut or press it.")
+        if var in ("cap", "band"):                                  # both leave room for ear cups: headphones go with a hat too
+            e = K.HEAD_ANCHORS["earL"]
+            out = sum(1 for p, d in zip(V, dist) if abs(p[0]) > 0.11 and math.hypot(p[1] - e[1], p[2] - e[2]) < F["ear_cup_radius"] - 0.012 and d > F["band_hair_max"] + 0.004)
+            if out > 0.004 * len(V):
+                fail("fit", f"{tag}: {out} vertices stand more than {F['band_hair_max']} off the head where an ear cup sits; a cup would sink into the hair. Press the hair there (art/hair/_hair.py zone()).")
         if var == "band":
             out = sum(1 for p, d in zip(V, dist) if abs(p[2] - F["band_plane_z"]) < F["band_half_width"] and p[1] > K.HEAD_ANCHORS["earL"][1] and d > F["band_hair_max"] + 0.0015)
             if out:
@@ -350,9 +440,16 @@ def fit_rules(cls, sd, tag, V, T, fail):
         cz, hw = F["band_plane_z"], F["band_half_width"]
         ears = (K.HEAD_ANCHORS["earL"], K.HEAD_ANCHORS["earR"])
         out = 0
+        var = sd.get("variant")
+        if var is not None and var not in K.EAR_VARIANTS:
+            fail("fit", f"an ear item's variant must be one of {K.EAR_VARIANTS} (file name <id>.cap); got {var!r}.")
+        if var == "cap":                                            # worn with a cap hat: no band, cups under the hat's edge
+            high = sum(1 for p in V if p[1] > K.hat_line_y(p[2]) - F["cup_cap_top"] + 0.0015)
+            if high:
+                fail("fit", f"{tag}: {high} vertices come higher than {F['cup_cap_top']} below the hat line; with a cap hat the band is under the hat (not drawn) and the cups sit under its edge.")
         for p, d in zip(V, dist):
             in_cup = any(math.dist(p, e) <= F["ear_cup_radius"] for e in ears)
-            in_band = abs(p[2] - cz) <= hw and F["band_inner"] - 0.0015 <= d <= F["band_outer"] + 0.0015
+            in_band = var != "cap" and abs(p[2] - cz) <= hw and F["band_inner"] - 0.0015 <= d <= F["band_outer"] + 0.0015
             if not (in_cup or in_band):
                 out += 1
         if out:
@@ -379,6 +476,9 @@ def check_folder(folder):
         total_bad += len(bad)
         if rep:
             reports[rep["id"]] = rep
+            if rep["cls"] == "clips":
+                print(f"{'ok  ' if not bad else 'BAD '} {f:30s} {'clips':11s} {len(rep['clips'])} clips {rep['bytes']:21d} B  gzip {gz_size(os.path.join(folder, f)):6d} B")
+                continue
             print(f"{'ok  ' if not bad else 'BAD '} {f:30s} {rep['cls']:11s} tris {'/'.join(map(str, rep['tris'])):16s} {rep['bytes']:7d} B  gzip {gz_size(os.path.join(folder, f)):6d} B  sockets {len(rep['sockets'])}  shapes {len(rep['shapes'])}")
     # ---- manifest ------------------------------------------------------------------------------------------------
     mp = os.path.join(folder, "manifest.json")
@@ -392,6 +492,15 @@ def check_folder(folder):
         if man.get("contract") != json.loads(json.dumps(K.export())):
             mbad.append("the contract block in the manifest is not what art/kitspec.py says; rebuild so the game reads the current numbers.")
         ents = man.get("assets", {})
+        packs = man.get("clips", {})
+        for aid in [a for a, r in reports.items() if r["cls"] == "clips"]:
+            rep = reports.pop(aid)
+            e = packs.get(aid)
+            if not e or e.get("sha256") != hashlib.sha256(open(os.path.join(folder, aid + ".glb"), "rb").read()).hexdigest() or sorted(e.get("clips", {})) != sorted(rep["clips"]):
+                mbad.append(f"{aid}.glb is not the clip pack the manifest describes; run tools/art.sh build clips.")
+        for aid in packs:
+            if not os.path.exists(os.path.join(folder, aid + ".glb")):
+                mbad.append(f"the manifest lists the clip pack {aid} but {aid}.glb is missing.")
         for aid, rep in reports.items():
             e = ents.get(aid)
             if not e:
@@ -460,6 +569,27 @@ def selftest(kit, tmp):
         return 2
     pick = lambda cls: next((f for f in good if Glb(os.path.join(kit, f)).root()["extras"]["sd"]["class"] == cls), None)
     prop, hat, head = pick("prop_small"), pick("hat"), pick("head")
+    ears, pack = next((f for f in good if f.endswith(".cap.glb") and Glb(os.path.join(kit, f)).root()["extras"]["sd"]["class"] == "ear_item"), None), pick("clips")
+
+    def clips_of(j):
+        return j["nodes"][0]["extras"]["sd_clips"]["clips"]
+
+    def open_loop(j, b):                       # a loop whose last key is not its first
+        e = next(c for c in clips_of(j) if c["loop"] and c["moving"])
+        o = e["off"] + 8 * len(e["still"]) + 8 * len(e["moving"]) * (e["keys"] - 1)
+        b[o: o + 8] = struct.pack("<4h", 0, 23170, 0, 23170)
+
+    def move_root(j):                          # a clip that drives the root
+        clips_of(j)[0]["still"][0] = 0
+
+    def squash_quat(j, b):                     # a rotation that is not a rotation
+        e = clips_of(j)[0]
+        b[e["off"]: e["off"] + 8] = struct.pack("<4h", 9000, 0, 0, 9000)
+
+    def raise_cups(j):                         # headphone cups pushed up under the hat
+        for n in j["nodes"]:
+            if "mesh" in n:
+                n["translation"] = [n["translation"][0], n["translation"][1] + 0.05, n["translation"][2]]
 
     def root_of(j):
         return j["nodes"][j["scenes"][0]["nodes"][0]]
@@ -582,7 +712,11 @@ def selftest(kit, tmp):
              (hat, "hat pulled down over the brows", drop_hat, None, "fit"),
              (head, "missing socket (crown)", drop_socket, None, "socket"),
              (head, "renamed expression shape", rename_shape, None, "shape"),
-             (head, "ear moved (anchor off its fixed point)", move_anchor, None, "anchor")]
+             (head, "ear moved (anchor off its fixed point)", move_anchor, None, "anchor"),
+             (ears, "headphone cups pushed up under the hat", raise_cups, None, "fit"),
+             (pack, "a loop that does not close", None, open_loop, "clips"),
+             (pack, "a clip that moves the root", move_root, None, "clips"),
+             (pack, "a rotation that is not unit length", None, squash_quat, "clips")]
     wrong = 0
     for src, what, ej, eb, rule in cases:
         if not src:
