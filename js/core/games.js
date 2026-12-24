@@ -267,7 +267,7 @@
       steps: [
         { sfx: ["jingle", "lodgeDoor"], say: "Stop 1: Arriving at Pinecrest Cabin! Answer to deliver the parcel!" },
         { sfx: ["jingle", "boost"], say: "Stop 2: Zooming down the snowy trail to Frosty Bakery!" },
-        { sfx: ["jingle", "lodgeDoor"], say: "Stop 3: Pulling up to Timber Lodge! Parcel ready!" },
+        { sfx: ["jingle", "lodgeDoor"], say: "Stop 3: Pulling up to Winter Lodge! Parcel ready!" },
         { sfx: ["jingle", "boost"], say: "Stop 4: Climbing toward Whispering Pines!" },
         { sfx: ["jingle", "lodgeDoor"], say: "Final stop: Summit Lodge! Deliver the last cocoa parcel!" }
       ],

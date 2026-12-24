@@ -222,7 +222,7 @@
       },
       onCancel() { goTitle(false); }
     });
-    A.say("Tap the letters to type your name.");
+    A.say(UI.NAME_SAY);
   };
 
   /* For the account screens (account_ui.js). who = {name, grade}: dress up for the first time, without the name and grade pages. */
@@ -271,7 +271,7 @@
     }
     if (SD.Lodge) {
       items.push({
-        badge: "🏔️", icon: "🏔️", label: "Timber Lodge",
+        badge: "🏔️", icon: "🏔️", label: "Winter Lodge",
         aliases: ["lodge", "timber lodge", "shop", "boutique"],
         action: () => { if (hub.hidden) return; cleanupAssistive(); enterLodge(); }
       });
@@ -284,7 +284,7 @@
 
     const announce = () => {
       const gameSpoken = games.map((g, i) => `${i + 1}, ${g.name}`).join(". ");
-      const tail = SD.Lodge ? "Or say Timber Lodge, Closet, Repeat, or Back to Title." : "Or say Closet, Repeat, or Back to Title.";
+      const tail = SD.Lodge ? "Or say Winter Lodge, Closet, Repeat, or Back to Title." : "Or say Closet, Repeat, or Back to Title.";
       const summary = `Welcome to Snow Day Village, ${p.name}! You have ${coinsSay}. Press 1 to ${games.length}, or say a game name: ${gameSpoken}. ${present ? present.say + " " : ""}${tail}`;
       if (A.say) A.say(summary, true);
       if (SD.Access && SD.Access.announce) SD.Access.announce(summary);
@@ -433,7 +433,7 @@
     cleanupAssistive();
     if (SD.Access && SD.Access.apply) SD.Access.apply(p);
     SD.Town.exit(); SD.Hub.exit();
-    $("dock").hidden = true; UI.setGradePill(null); UI.chips(null); roamChipOn = false; lastRoamCeil = -1;
+    $("dock").hidden = true; UI.setGradePill(null); UI.banner(""); UI.chips(null); roamChipOn = false; lastRoamCeil = -1;
     UI.setPlayerChip(p); UI.setCoins(p.coins);
     $("hud").hidden = false;
     if ($("soundBtn")) $("soundBtn").hidden = false;
@@ -446,7 +446,7 @@
       onExit() { enterHub(p, false, "rideshop"); }
     });
     await UI.fade(false);
-    if (mode === "lodge" && !squallWarmup) A.say("Welcome to Timber Lodge! Walk up to any corner to shop.");
+    if (mode === "lodge" && !squallWarmup) A.say("Welcome to Winter Lodge! Walk up to any corner to shop.");
   }
   function openLodgeShop(startTab) {
     if (mode !== "lodge" || !SD.Lodge || lodgeShopOpen) return;

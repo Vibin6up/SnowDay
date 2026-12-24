@@ -96,15 +96,16 @@
     (list || []).forEach((a) => { const b = document.createElement("button"); b.className = "btn " + (a.kind || "white"); b.textContent = a.label; b.onclick = () => { A.sfx.tap(); a.onClick(); }; box.appendChild(b); });
     box.hidden = !(list && list.length);
   };
-  /** Yes / no dialog. o = { no: label ("Keep playing"), kind: yes button color ("red" | "green"), pic: html above the head }. */
+  /** Yes / no dialog. o = { no: label ("Keep playing"; null = no such button),
+      kind: yes button color ("red" | "green"), pic: html above the head, ic, noIc: pictures on the buttons, told: it is read aloud already }. */
   UI.confirm = function (head, text, yes, o) {
     o = o || {};
     return new Promise((r) => {
       $("cfHead").textContent = head; $("cfText").textContent = text; $("cfYes").textContent = yes || "Leave";
-      $("cfNo").textContent = o.no || "Keep playing"; $("cfYes").className = "btn " + (o.kind || "red");
+      $("cfNo").textContent = o.no || "Keep playing"; $("cfNo").hidden = o.no === null; $("cfYes").dataset.ic = o.ic || (o.kind === "green" ? "✅" : "🚪"); $("cfNo").dataset.ic = o.noIc || (o.no ? "✖️" : "▶️"); $("cfYes").className = "btn " + (o.kind || "red");
       const pic = $("cfPic"); if (pic) { pic.innerHTML = o.pic || ""; pic.hidden = !o.pic; }
       $("confirm").classList.toggle("has-pic", !!o.pic);
-      $("confirm").hidden = false;
+      $("confirm").hidden = false; if (!o.told && SD.Notices) SD.Notices.tell(`${head} ${text}`);
       $("cfYes").onclick = () => { $("confirm").hidden = true; r(true); };
       $("cfNo").onclick = () => { $("confirm").hidden = true; r(false); };
     });
@@ -439,8 +440,15 @@
   /* ---------- Make a kid / closet ---------- */
   // Each page is a list of rows. Row kinds: "name", "choice" (pills), "faces" (face pictures), "swatch" (colors),
   // "thumbs" (pictures of the real kid wearing each option; frame = which part of the kid the picture shows).
+  const NAME_SAY = UI.NAME_SAY = ["Tap the letters to type your name.", "Or tap the yellow button, and I pick a name for you."];
+  const EASY_NAMES = ["Snowy", "Frosty", "Flurry", "Sparkle", "Maple", "Clover", "Pepper", "Cocoa", "Mitten", "Breezy", "Sunny", "Berry", "Acorn", "Tinsel", "Pebble", "Waffle"];
+  /** For a child who cannot type a name yet: one that nobody on this computer has. */
+  function pickName() {
+    const used = SD.save.players.map((p) => p.name).concat(C.draft.name), free = EASY_NAMES.filter((n) => !used.includes(n)), list = free.length ? free : EASY_NAMES;
+    C.draft.name = list[Math.floor(Math.random() * list.length)]; A.say(`Your name is ${C.draft.name}!`);
+  }
   const PAGES = {
-    name: { label: "Name", say: "Tap the letters to type your name.", rows: [{ kind: "name" }] },
+    name: { label: "Name", say: NAME_SAY, rows: [{ kind: "name" }] },
     grade: { label: "Grade", say: "What grade are you in? Then pick what you want to practice.", rows: [
       { kind: "grade", label: "What grade are you in?" }, { kind: "subject", label: "What do you want to practice?" }] },
     me: { label: "Me", say: "Pick boy or girl, and your skin.", view: "body", rows: [
@@ -477,6 +485,8 @@
     emotes: { label: "Emotes", say: "Tap an emote to try it out, or unlock new moves!", view: "emotes", rows: [{ kind: "emotes" }] }
   };
   UI.ridesSay = () => PAGES.rides.say;
+  /** What the page of the panel asks for, and what its two buttons do: for the speaker button. */
+  UI.pageSay = () => (C ? `${[].concat(PAGES[C.tab].say).join(" ")} ${C.editing ? "The green button saves. The white button goes back and changes nothing." : "Then tap the green button."}` : "");
 
   /** Shared Porch & Home boutique catalog (populated from SD.Town.PORCH_DECO_CATALOG when loaded). */
   const PORCH_CATALOG = {
@@ -763,7 +773,7 @@
     if (o.kid && draft.suitVariant && typeof o.kid.setLook === "function") o.kid.setLook(draft);
     if (o.kid && typeof o.kid.setGrade === "function") o.kid.setGrade(initGrade);
     $("createTitle").textContent = isLodge
-      ? (sec ? sec.title : "Timber Lodge Boutique")
+      ? (sec ? sec.title : "Winter Lodge Boutique")
       : editing ? (o.startTab === "rides" && C.tab === "rides" ? "Ride Shop" : "Change your look")
       : "Get ready for the snow";
     const T = $("ctabs"); T.innerHTML = "";
@@ -867,6 +877,7 @@
     if (row.kind === "name") {
       const nb = document.createElement("div"); nb.className = "name-box"; nb.innerHTML = C.draft.name ? esc(C.draft.name) + '<span class="caret"></span>' : '<span class="ph">Tap letters to type your name</span>'; target.appendChild(nb);
       const hint = document.createElement("p"); hint.className = "name-hint"; hint.textContent = "Type on your keyboard or tap the letters below!"; target.appendChild(hint);
+      const pickB = document.createElement("button"); pickB.type = "button"; pickB.className = "btn small name-pick"; pickB.id = "namePick"; pickB.dataset.ic = "🎲"; pickB.textContent = "Pick a name for me"; pickB.onclick = () => { A.unlock(); A.sfx.pop(); pickName(); renderPage(); }; target.appendChild(pickB);
       const K = document.createElement("div"); K.className = "keys"; target.appendChild(K);
       "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").concat(["Erase"]).forEach((L) => { const b = document.createElement("button"); b.className = "key" + (L === "Erase" ? " wide" : ""); b.textContent = L; b.onclick = () => typeKey(L); K.appendChild(b); });
     } else if (row.kind === "grade" || row.kind === "subject") {
@@ -909,7 +920,7 @@
         }
         const s = document.createElement("span"); s.textContent = label; b.appendChild(s);
         b.onclick = locked
-          ? () => { A.unlock(); A.sfx.tap(); UI.toast("Buy new gear in Timber Lodge!"); A.say("Buy that in Timber Lodge!", true); }
+          ? () => { A.unlock(); A.sfx.tap(); UI.toast("Buy new gear in Winter Lodge!"); A.say("Buy that in Winter Lodge!", true); }
           : () => setVal(row.key, v);
         R.appendChild(b);
       });
@@ -961,7 +972,7 @@
     }
     const last = C.tabs.indexOf(C.tab) === C.tabs.length - 1;
     $("createGo").textContent = C.editing ? "Save" : last ? "Let’s go!" : "Next";
-    $("createBack").textContent = C.editing ? "Cancel" : "Back";
+    $("createBack").textContent = C.editing ? "Cancel" : "Back"; $("createGo").dataset.ic = C.editing ? "✅" : last ? "🎉" : "➡️"; $("createBack").dataset.ic = C.editing ? "✖️" : "⬅️";
     box.scrollTop = keep;   // a tap that re-draws the page keeps it where it was
   }
   /* ---------- Rides (closet only): a ladder from boots to the snowmobile; prices and speeds come from SD.Rides ---------- */
@@ -1034,7 +1045,7 @@
     A.say(`${head} ${sub}`, true);
     C.busy = true; resetRotInputs();
     const done = () => { if (C) C.busy = false; };
-    const yes = await UI.confirm(head, sub, "Yes!", { no: "Not yet", kind: "green", pic: o.picHtml ? `<span class="cf-ride">${o.picHtml}</span>` : "" });
+    const yes = await UI.confirm(head, sub, "Yes!", { no: "Not yet", kind: "green", told: true, pic: o.picHtml ? `<span class="cf-ride">${o.picHtml}</span>` : "" });
     if (!C || C.player !== p) { done(); return false; }
     if (!yes) { done(); A.hush(); return false; }
     const bought = await S.buyAsync(o.itemId, o.price);   // no other tab can use the same coins meanwhile
@@ -1200,7 +1211,7 @@
     const freeSet = GEAR_FREE[cat] || {};
     return (lookList || []).map(([id, name]) => {
       const free = !!freeSet[id];
-      return { id, name, price: free ? 0 : 25, blurb: free ? "Cozy starter favorite!" : "Festive Timber Lodge gear!", key: cat + ":" + id };
+      return { id, name, price: free ? 0 : 25, blurb: free ? "Cozy starter favorite!" : "Festive Winter Lodge gear!", key: cat + ":" + id };
     });
   }
   function gearCatalog() {
@@ -1373,7 +1384,7 @@
           ? `${shopPricePill(s.price, p.grade)}<button class="btn green small" data-go="buy">Buy</button>`
           : `${shopPricePill(s.price, p.grade)}${needTagHtml(s.price - p.coins, p.grade)}`;
       } else {
-        foot = `<span class="shop-tag need">🏔️ Buy in Timber Lodge</span>`;
+        foot = `<span class="shop-tag need">🏔️ Buy in Winter Lodge</span>`;
       }
       card.innerHTML = `<div class="shop-pic">${thumb.type === "node" ? "" : thumb.html}</div>
         <div class="shop-info"><span class="shop-name">${esc(s.name)}</span><span class="shop-blurb">${esc(s.blurb || "")}</span><div class="shop-foot">${foot}</div></div>`;
@@ -1423,7 +1434,7 @@
         A.say(s.id === "none" ? "Back in your winter clothes." : `${s.name} equipped!`, true);
       };
       if (owned && !on) card.onclick = equipSuit;
-      else if (!owned && !C.lodge) card.onclick = () => { A.unlock(); A.sfx.tap(); A.say(`${s.name}. Buy in Timber Lodge!`, true); };
+      else if (!owned && !C.lodge) card.onclick = () => { A.unlock(); A.sfx.tap(); A.say(`${s.name}. Buy in Winter Lodge!`, true); };
       const btn = card.querySelector("[data-go]");
       if (btn) btn.onclick = (e) => {
         e.stopPropagation();
@@ -1792,7 +1803,7 @@
     seen.deco = 1; S.persist();
     const one = its.length === 1, head = one ? "You have a decoration waiting!" : "You have decorations waiting!", text = one ? `${its[0].name} is ready for your yard.` : `${its.length} decorations are ready for your yard.`;
     A.say(`${head} ${text}`, true);
-    const yes = await UI.confirm(head, text, one ? "Place it!" : "Place them!", { no: "Not now", kind: "green", pic: `<span style="font-size:2.6rem;line-height:1">${its.map((x) => esc(x.icon || "🎁")).join("")}</span>` });
+    const yes = await UI.confirm(head, text, one ? "Place it!" : "Place them!", { no: "Not now", kind: "green", told: true, pic: `<span style="font-size:2.6rem;line-height:1">${its.map((x) => esc(x.icon || "🎁")).join("")}</span>` });
     if (yes) its.forEach((it) => placeYardItem(it, p));
     return yes;
   };
@@ -1803,7 +1814,7 @@
     const S = SD.save, p = S && S.player;
     if (!modal || !grid || !p) return;
     if (title) title.textContent = slotLabel ? `Decorate: ${slotLabel}` : "Decorate Yard Spot";
-    ysHint("Buy more inflatables & decorations in Timber Lodge!");
+    ysHint("Buy more inflatables & decorations in Winter Lodge!");
     const catalog = getPorchCatalog();
     const rawYard = (catalog.yard || []).filter((it) => it && it.id !== "none");
     const ownedItems = rawYard.filter((it) => {
@@ -1946,6 +1957,7 @@
   $("createGo").onclick = () => {
     if (!C) return;
     const i = C.tabs.indexOf(C.tab);
+    if (C.tab === "name" && !C.draft.name.trim()) { A.sfx.pop(); pickName(); renderPage(); return; }   // a child who cannot type gets a name, sees and hears it, and taps once more
     if (!C.editing && i < C.tabs.length - 1) { A.sfx.tap(); C.tab = C.tabs[i + 1]; renderPage(); A.say(PAGES[C.tab].say); return; }
     if (!C.draft.name.trim()) { C.tab = "name"; renderPage(); A.sfx.wrong(); UI.toast("Type your name first!"); return; }
     A.sfx.right(); const d = C.draft, done = C.onDone; UI.closeCreator(); done(d);

@@ -20,6 +20,9 @@
     klass: null,         // {id, name}
     notice: null,        // the server's sentence for this person
     config: null,        // {version, settings, skills} of GET /me/config: students only. No question grade is in it (D73)
+    site: false,         // this site has our server, also when it has no accounts
+    resting: false,      // the server did not answer at the start: guests only, and it is asked again (js/core/notices.js says so)
+    back: false,         // it answers again while a guest plays
     connected: true,     // false: the server cannot be reached now
     expired: false,      // the sign-in ran out during play
     joinCode: "",        // from a ?join= link, until it is used
@@ -212,18 +215,23 @@
       try {
         if (!(await A.finishOut())) throw { code: "offline", status: 0 };
         const b = await send("GET", "/bootstrap", undefined, 4000);
-        if (!b || !b.accounts_mode || b.accounts_mode === "off") { A.state = "off"; mark({ on: undefined }); return; }
-        A.boot = b; mark({ on: 1, none: undefined }); await loadScreens();
+        if (!b || !b.accounts_mode || b.accounts_mode === "off") { A.state = "off"; mark({ on: undefined }); if (b && b.accounts_mode) { A.site = true; A.resting = A.back = false; } return; }
+        A.boot = b; A.site = true; mark({ on: 1, none: undefined }); await loadScreens();
         try {
           const me = await send("GET", "/me"); await pageReady;
-          await settle(me, true);
+          // A guest's play and an account's save may never meet: an account is opened only on the title, with nothing to tap meanwhile.
+          if (quiet && SD.App && SD.App.mode !== "title") throw { code: "offline", status: 0 };
+          if (quiet) hold(true);
+          try { await settle(me, true); } finally { if (quiet) hold(false); }
+          A.resting = A.back = false;
         } catch (e) {
           if (e.code !== "not_signed_in") throw e;
-          const m = readMark(); A.state = "out"; A.wasEnded = !!(m.id || m.ended);
+          const m = readMark(); A.state = "out"; A.resting = A.back = false; A.wasEnded = !!(m.id || m.ended);
           mark({ ...(m.id ? { id: undefined, until: undefined, ended: 1 } : {}) });
         }
       } catch (e) {
         await pageReady; await fromMemory();
+        A.resting = A.state === "off" && e.code !== "accounts_off" && (e.status === 0 || e.status >= 500) && (!!known.on || !known.none);
         if (e.code === "no_server" && !known.on) mark({ none: Date.now() });
         if (A.state === "in") await loadScreens().catch(() => { A.user = null; A.state = "off"; });
       }
@@ -248,7 +256,16 @@
     A.state = "in"; A.connected = false;
   }
   /** Ask again when the server was away or too slow before: when the title comes back, and now and then while it is open. */
-  A.retry = () => { if (A.state === "off" && readMark().on && Date.now() - bootAt > 20000) start(true); };
+  A.retry = () => { if (A.state === "off" && (readMark().on || A.resting) && Date.now() - bootAt > (A.resting ? 12000 : 20000)) start(true); };
+  /** Now: the button "Try again". */
+  A.again = () => (A.state === "off" ? start(true) : Promise.resolve());
+  /** A guest plays and the server was away: only ask whether it answers. Nobody is signed in or out by this. */
+  let peekAt = 0;
+  async function peek() {
+    if (!A.resting || A.back || booting || document.hidden || Date.now() - peekAt < 20000) return;
+    peekAt = Date.now();
+    try { const b = await send("GET", "/bootstrap", undefined, 4000); if (b && b.accounts_mode && b.accounts_mode !== "off") { A.back = true; changed(); } } catch (e) { /* later */ }
+  }
   /** A sign of life: is the sign-in still good, has the teacher changed something or let the child in? */
   A.beat = async function () {
     if (A.state !== "in" || A.expired || booting) return;
@@ -269,7 +286,7 @@
   document.addEventListener("visibilitychange", again);
   setInterval(() => {
     again();
-    if (!document.hidden && SD.App && SD.App.mode === "title") A.retry();
+    if (!document.hidden && SD.App && SD.App.mode === "title") A.retry(); else peek();
     if (document.hidden || Date.now() - beatAt < (A.connected ? 60000 : 15000)) return;
     beatAt = Date.now(); A.beat();
   }, 5000);

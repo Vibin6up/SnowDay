@@ -49,12 +49,13 @@
   /* ---------- Small parts ---------- */
   const EAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/></svg>';
   const G = '<svg class="acct-g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45 24.500c0-1.600-.1-2.700-.4-4H24v7.300h12.100c-.2 1.900-1.600 4.800-4.500 6.700v5.500h7c4.100-3.800 6.400-9.400 6.400-15.500z"/><path fill="#34A853" d="M24 46c5.900 0 10.900-2 14.600-5.300l-7-5.500c-1.900 1.300-4.400 2.200-7.600 2.200-5.800 0-10.700-3.800-12.500-9.100H4.300V34C7.900 41.100 15.400 46 24 46z"/><path fill="#FBBC05" d="M11.500 28.300c-.5-1.400-.7-2.800-.7-4.300s.3-2.900.7-4.300V14H4.300C2.800 17 2 20.400 2 24s.8 7 2.300 10z"/><path fill="#EA4335" d="M24 10.600c4.100 0 6.900 1.800 8.500 3.300l6.200-6.100C34.900 4.300 29.900 2 24 2 15.400 2 7.900 6.900 4.300 14l7.200 5.700c1.800-5.300 6.700-9.100 12.500-9.100z"/></svg>';
-  /** A button. o: {cls, aria, say: spoken on tap (string), pressed, off, row: switch-scanning group} */
+  /** A button. o: {cls, aria, ic: picture in front, say: spoken on tap (string), pressed, off, row: switch-scanning group} */
   function button(label, cls, run, o) {
     o = o || {};
     const b = document.createElement("button"); b.type = "button"; b.className = cls; b.innerHTML = o.html || esc(label);
     if (o.aria) b.setAttribute("aria-label", o.aria);
     if (o.off) b.disabled = true;
+    if (o.ic) b.dataset.ic = o.ic;
     b.onclick = () => { A.unlock(); A.sfx.tap(); if (o.say) A.say(o.say); run(b); };
     return b;
   }
@@ -601,7 +602,8 @@
     const save = el("p", "acct-save"); add(save, document.createTextNode((Acc.wasEnded ? "Sign in again to get your player back. " : "") + "Sign in, and your character, coins and house are saved to your account. Players without a sign-in are saved on this computer only. "), link("Privacy", PRIVACY));
     const row = el("div", "acct-row"), g = el("div"); const signedAlready = Acc.state === "in";
     if (!signedAlready) row.appendChild(g);
-    row.appendChild(button("I have a class code", "btn", () => codeCard(Acc.joinCode)));
+    row.appendChild(button("I have a class code", "btn", () => codeCard(Acc.joinCode), { ic: "🎫" }));
+    save.dataset.say = "Do you have a card from your teacher? Tap the button with the ticket." + (guests ? " Or tap the red button to play as a guest." : "");   // for the ear: short, and by the pictures
     const m = el("div"); add(box, earButton(box), save, row, m); const tell = message(m);
     if (!signedAlready) googleButton(g, tell);
     if (guests) box.appendChild(el("p", "acct-or", "Or play on this computer"));
@@ -659,7 +661,7 @@
     if (!Acc.connected || w === "offline") return OFFLINE;
     return { saved: "Saved", saving: "Saving…", device: "Saved here for now" }[w] || "";
   }
-  const line = el("div", "acct-line"); line.id = "acctLine"; line.hidden = true; line.setAttribute("role", "status"); document.body.appendChild(line);
+  let lineWords = ""; const line = el("div", "acct-line"); line.id = "acctLine"; line.hidden = true; line.setAttribute("role", "status"); document.body.appendChild(line);
   const out = el("div", "mix-row acct-mix"), whoAmI = el("span", "acct-mixname"); out.hidden = true;
   add(out, whoAmI, button("Sign out", "btn white small", () => { $("audioMixer").hidden = true; byeCard(); })); $("audioMixer").appendChild(out);
   /* D89: the place for "Add Google sign-in" (a child with pictures ties a Google account to the same player). Not built yet: its
@@ -671,7 +673,7 @@
     const state = Acc.user ? saveWord() : "", low = $("acctSaved");
     if (low && low.textContent !== state) { low.textContent = state; low.className = /^(Sign|Not)/.test(state) ? "acct-off" : "acct-saved"; }
     const words = !on ? "" : [Acc.isAdult() ? "Teacher test play" : "", /^(Sign|Not)/.test(state) ? state : ""].filter(Boolean).join(" · ");
-    if (line.textContent !== words) { line.textContent = words; line.hidden = !words; }
+    if (lineWords !== words) { lineWords = line.textContent = words; line.hidden = !words; if (SD.Notices && /^(Sign|Not)/.test(state) && words) SD.Notices.dress(line, state[0] === "S"); else delete line.dataset.ic; }
     out.hidden = !Acc.user || mode === "game"; const mine = Acc.user ? Acc.user.name + (state ? " · " + state : "") : ""; if (whoAmI.textContent !== mine) whoAmI.textContent = mine;
     if (on && mode === "hub") {
       if (Acc.fitLater) Acc.fit();

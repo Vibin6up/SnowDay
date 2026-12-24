@@ -196,6 +196,10 @@ going back or after the repair is live: its pages can still be opened by someone
   after **every** "live" and "back" do step 3 of "Putting a new version online" there.
 - **"3D models are sent uncompressed"** in the check: the game works, but each first visit costs 1.7 MB more. Make the
   release again with `--packed-models` added, first for the practice address.
+- **A start without wifi:** each device keeps a copy of the game's own files (`sw.js` at the top of the site, from
+  `tools/release/sw.js`) and uses it only when the network or the site's files do not answer. It holds no name, no coins and no
+  reply of the server, and changes by itself with each release. If it is ever suspected of a fault, make the release again with
+  `--no-offline`: every device then deletes its copy at its next visit. Never just delete `sw.js` from the site.
 - **The content policy** blocks: a page can load scripts, pictures and data only from the site itself, and Google's sign-in.
   Nothing collects reports; what is blocked shows as a "Content Security Policy" line in the browser's console. Look there
   after a release: title, sign-in with Google and with pictures, a game, the shop, the teacher page. If something is blocked

@@ -81,7 +81,7 @@ jobs:
           - name: picture login and Google links
             tests: test_pictures test_links test_consent
           - name: accounts and other programs
-            tests: test_account decoys
+            tests: test_account test_offline decoys
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

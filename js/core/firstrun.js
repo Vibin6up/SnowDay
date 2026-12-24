@@ -296,7 +296,7 @@
   const over = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
   function obstacles() {
     const out = [], add = (sel, k) => document.querySelectorAll(sel).forEach((el) => { const b = box(el); if (b) out.push({ b, k }); });
-    if (mapOpen()) { add("#tmClose,.fr-target", 100); add("#tmSpots .tm-spot", 1); }
+    if (mapOpen()) { add("#tmClose,.fr-target,#townMap .nt-ear", 100); add("#townMap h2", 6); add("#tmSpots .tm-spot", 1); }
     else add("#hud button,#hud .chip,#soundBtn,#dock button,#townCard", 100);
     return out;
   }
