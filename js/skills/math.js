@@ -1,5 +1,5 @@
 /* Snow Day skills: Math, grades 1-5 (DESIGN_v2 6.2 and the Math column of the section 7 matrix). Card C2.
-   40 skills. Ids "m<grade>_<name>"; standard codes (2023 Indiana) come from SD.Standards.
+   40 skills, and the five of the word problems, whose questions are in js/skills/gen/. Ids "m<grade>_<name>"; standard codes (2023 Indiana) come from SD.Standards.
    Wrong answers are likely mistakes (forgot to regroup, off by one group, reversed digits, wrong place, added instead of
    multiplied) and carry that mistake's tag: a candidate [value, "tag"] becomes a choice with why and feedback (TAGS in model.js).
    How a question is solved is its model (model.js), made from the same numbers; the explanation is made from the model's steps,
@@ -91,7 +91,7 @@
   function sayify(s) {
     return String(s).replace(/<[^>]*>/g, " ").replace(/&lt;/g, " is less than ").replace(/&gt;/g, " is greater than ").replace(/&amp;/g, " and ")
       .replace(/(\d+)\s*R(\d+)/g, "$1 remainder $2").replace(/\b(\d+):(\d\d)\b/g, (m, h, x) => timeSay(+h, +x)).replace(/\$(\d+)\.(\d\d)/g, (m, d, c) => centsSay(d * 100 + +c)).replace(/(\d) (?=\d+\/\d)/g, "$1 and ").replace(/(\d+)\/(\d+)/g, (m, a, b) => fw(+a, +b))
-      .replace(/(\d+)¢/g, (m, a) => a + (a === "1" ? " cent" : " cents"))
+      .replace(/\$(\d[\d,]*)/g, (m, d) => d + (d === "1" ? " dollar" : " dollars")).replace(/(\d+)¢/g, (m, a) => a + (a === "1" ? " cent" : " cents"))
       .replace(/×/g, " times ").replace(/÷/g, " divided by ").replace(/−/g, " minus ").replace(/\s\+\s/g, " plus ").replace(/\s=\s/g, " equals ")
       .replace(/\s+([,.?!])/g, "$1").replace(/\s+/g, " ").trim();
   }
@@ -104,15 +104,15 @@
   const esc = (t) => t.replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
   const GROUP = { NS: "Number Sense", CA: "Computation & Algebraic Thinking", G: "Geometry", M: "Measurement", DA: "Data Analysis" };
-  function add(id, name, grades, dom, inWorld, make) {
+  function add(id, name, grades, dom, inWorld, make, more) {
     const lo = Math.min.apply(null, grades), top = Math.max.apply(null, grades);
     Q.addSkill({
-      id, name, subject: "math", grades, ...SD.Standards.fields(id), group: GROUP[dom], inWorld,
-      make(grade) {
-        const q = make(Math.max(lo, Math.min(top, grade || lo)));
+      id, name, subject: "math", grades, ...SD.Standards.fields(id), group: GROUP[dom], inWorld, ...more,
+      make(grade, size) {
+        const q = make(Math.max(lo, Math.min(top, grade || lo)), size); if (!q) return null;
         q.speak = sayify(q.speak || q.title);
         q.model = q.model.end(); q.explain = esc(M.explain(q.model)); q.explainSay = sayify(q.explain);
-        q.answers.forEach((a) => { if (a.why) a.feedback = M.TAGS[a.why]; });
+        q.answers.forEach((a) => { if (a.why) a.feedback = M.TAGS[a.why]; if (/[$¢]/.test(a.text) && !a.say) a.say = sayify(a.text); });
         return q;
       }
     });
@@ -759,5 +759,11 @@
     return { title: `${n} ${bigU} = how many ${small}?`, speak: `How many ${small} are in ${n} ${bigU}?`, body: big(`${n} ${bigU} = ${BOX} ${small}`, sz),
       answers: num(S, [[n * (f === 10 ? 100 : 10), "wrong-unit-fact"], [n + f, "added-factors"], [S + f, "one-group-off"], [S - f, "one-group-off"], [f, "one-unit-only"]], nCh(g)), model: m };
   });
+
+  /* =================================== Word problems ===================================
+     One skill per grade, so that a teacher can switch them on and off per grade. The stories are in js/skills/gen/word_*.js,
+     which SD.Q fetches when a child is about to need them (Q.loadWords). Card only: a story does not fit on a sled gate. */
+  ["Word problems within 20", "Word problems within 100", "Word problems with + − × ÷", "Word problems with bigger numbers", "Word problems with decimals and big numbers"].forEach((name, i) =>
+    add(`m${i + 1}_words`, name, [i + 1], "CA", false, (g, size) => (SD.Words && SD.Words.ready() ? SD.Words.make(g, size) : null), { files: true, ready: () => !!(SD.Words && SD.Words.ready()) }));
 
 })(window.SD);

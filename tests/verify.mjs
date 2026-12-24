@@ -60,6 +60,7 @@ function unitTests(out) {
 const CHECKS = [
   [process.execPath, "tools/check_skills.mjs"],
   [process.execPath, "tests/check_steps.mjs"],
+  [process.execPath, "tests/check_words.mjs"],
   [process.execPath, "tools/check_standards.mjs", "--quiet"],
   ["python3", "tools/export_catalog.py", "--check"]   // ids and prices. After a wanted change: run it without --check
 ];

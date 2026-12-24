@@ -9,11 +9,11 @@
 //   - a wrong choice with a mistake's tag has its sentence, and content/error_tags.json lists the same tags
 import fs from "node:fs";
 import path from "node:path";
-import { loadGame, pageScripts, ROOT } from "./lib/game.mjs";
+import { loadGame, pageScripts, WORD_FILES, ROOT } from "./lib/game.mjs";
 
 const args = process.argv.slice(2), only = []; let N = 2000, SEED = 1;
 for (let i = 0; i < args.length; i++) { if (args[i] === "--n") N = +args[++i]; else if (args[i] === "--seed") SEED = +args[++i]; else only.push(args[i]); }
-const { SD } = loadGame({ seed: SEED, files: pageScripts().concat(["js/skills/picture_art.js", "js/skills/pictures.js"]) });
+const { SD } = loadGame({ seed: SEED, files: pageScripts().concat(WORD_FILES, ["js/skills/picture_art.js", "js/skills/pictures.js"]) });
 const Q = SD.Q, TAGS = SD.Model.TAGS;
 
 /* What the pictures were drawn from: the arguments of every picture the question asked for. */
@@ -27,7 +27,7 @@ const inPictures = () => drawn.flatMap(([k, a]) => k === "clock" ? [a[0], Math.f
   : k === "group" ? [a[1], a[2] && a[2].gone || 0] : a.filter((x) => typeof x === "number"));
 /* Facts a child knows and the question does not say, by skill. */
 const FACTS = { m1_tensones: [10], m1_time: [], m1_coins: [1, 5, 10, 25], m2_placevalue: [1, 10, 100], m2_time5: [5], m3_time1: [5], m3_mult: [0, 1], m3_fractions: [0, 1], m4_factors: [1, 3, 5, 7], m4_mult: [10], m5_mult: [10],
-  m4_fracAddLike: [1], m4_decimals: [100], m4_angles: [90], m5_decPlace: [1, "0.1", "0.01", "0.001", 5, 0], m5_decOps: [10, 1, 2, 3], m5_convert: [1, 12, 3, 36, 100, 10, 1000, 60, 16, 4, 24, 7], m0_next: [1] };
+  m4_fracAddLike: [1], m4_decimals: [100], m4_angles: [90], m5_decPlace: [1, "0.1", "0.01", "0.001", 5, 0], m5_decOps: [10, 1, 2, 3], m5_convert: [1, 12, 3, 36, 100, 10, 1000, 60, 16, 4, 24, 7], m0_next: [1], m4_words: [60], m5_words: [100] };
 const UNIT = { "foot inches": 12, "yard feet": 3, "yard inches": 36, "meter centimeters": 100, "centimeter millimeters": 10, "kilometer meters": 1000, "kilogram grams": 1000, "liter milliliters": 1000, "hour minutes": 60,
   "minute seconds": 60, "pound ounces": 16, "gallon quarts": 4, "day hours": 24, "week days": 7 };
 
@@ -86,6 +86,7 @@ function needs(id, q) {
   if (id === "m5_fracWhole") return / of /.test(t) && /What is 1\//.test(t) ? 1 : 2;
   if (id === "m4_fracEquiv" || id === "m4_fracAddLike" || id === "m4_factors" || id === "m3_round") return 2;
   if (id === "m2_placevalue") return /hundred/.test(t) ? 3 : Math.max(1, ops);
+  if (/_words$/.test(id)) return 1;                                  // tests/check_words.mjs knows how many each story needs
   if (id === "m1_tensones") return /make/.test(t) ? 2 : 1;
   if (/_time/.test(id)) return 2;
   return Math.max(1, ops);
@@ -148,7 +149,7 @@ function check(id, q, bad) {
   }
   /* The end is the answer. */
   if (!equal(last.result, M.answer)) bad("the model's answer is not its last result");
-  const text = SD.Model.show(M.answer), told = String(key.text), money = /[¢$]/.test(told) ? String(Math.round(+told.replace(/[¢$]/g, "") * (/\$/.test(told) ? 100 : 1))) : told;
+  const text = SD.Model.show(M.answer), told = String(key.text), money = /[¢$]/.test(told) ? String(Math.round(+told.replace(/[¢$]/g, "") * (/\$/.test(told) && !/_words$/.test(id) ? 100 : 1))) : told;
   if (text !== money && !same(exact(text), exact(money))) bad(`the steps give ${text}, the answer is ${told}`);
   if (exact(text) && key.value != null && !same(exact(text), exact(String(+key.value.toFixed(6))))) bad(`the steps give ${text}, the value is ${key.value}`);
   const eq = /^(?:What is )?([\d,.]+(?:\/\d+)? [+−×÷] .+?|\([\d].+?)(?: in simplest form)?(?:\?| = \?)$/.exec(q.title);

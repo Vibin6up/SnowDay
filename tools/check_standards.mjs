@@ -94,7 +94,7 @@ for (const sk of skills) {
     say([sk.id, g, old[sk.id] || "?", code === null ? "null" : "IN " + code, code === null ? "none: " + note : (closest ? "closest" : "direct") + (note ? ": " + note : ""), words, src].join(" | "));
   }
 }
-if (skills.length !== 80) bad.push(`${skills.length} skills, expected 80`);
+if (skills.length !== 85) bad.push(`${skills.length} skills, expected 85`);
 for (const key of [...S.CLOSEST, ...Object.keys(S.NOTES)]) {
   const [id, g] = key.split(":");
   if (!S.CODES[id] || (g && !(g in S.CODES[id]))) bad.push(`${key}: note or closest entry for no such skill and grade`);

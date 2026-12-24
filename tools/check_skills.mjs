@@ -6,7 +6,7 @@
 // --sample K prints K example questions per skill instead (title | answers, * = correct | explain).
 // Output is capped at about 60 lines (sample mode: 150).
 import path from "node:path";
-import { loadGame, pageScripts, ROOT } from "../tests/lib/game.mjs";
+import { loadGame, pageScripts, WORD_FILES, ROOT } from "../tests/lib/game.mjs";
 
 const args = process.argv.slice(2);
 let N = 300, SAMPLE = 0, SEED = 1, files = [];
@@ -17,7 +17,7 @@ for (let i = 0; i < args.length; i++) {
   else files.push(path.relative(ROOT, path.resolve(args[i])).split(path.sep).join("/"));
 }
 const isSkillFile = (f) => f.startsWith("js/skills/");
-if (!files.length) files = pageScripts().filter(isSkillFile);
+if (!files.length) files = pageScripts().filter(isSkillFile).concat(WORD_FILES);
 
 const { SD } = loadGame({ seed: SEED, files: pageScripts().filter((f) => !isSkillFile(f)).concat(files) });
 const Q = SD.Q;

@@ -29,6 +29,8 @@
    *   - explain: one or two sentences shown after a wrong answer.
    *   - model: math only, how it is solved, step by step (js/skills/model.js). On a wrong answer: why = the tag of a known
    *           mistake, feedback = one sentence about it, said before the explanation.
+   * files, ready(): a skill whose questions are in files of their own (the word problems). It is known from the start, for the
+   * teacher's lists, and asked as soon as Q.loadWords() has fetched them.
    * Skills marked fallback:true are only used when no real skill fits (before js/skills/ exists).
    */
   Q.addSkill = function (spec) {
@@ -120,24 +122,40 @@
   const PIC_FILES = ["js/skills/picture_art.js", "js/skills/pictures.js"];
   /* js/ is cached for a year on the live site: these links need the build's ?v= too, like the ones make_web.py stamps. */
   const stamp = () => { const m = document.querySelector('meta[name="snowday-build"]'); return m && m.content ? "?v=" + encodeURIComponent(m.content) : ""; };
+  /** Fetch scripts side by side; they run in the order given. */
+  const fetchAll = (files) => Promise.all(files.map((f) => new Promise((ok, no) => {
+    const s = document.createElement("script"); s.async = false; s.src = f + stamp(); s.onload = ok; s.onerror = () => { s.remove(); no(new Error("could not load " + f)); };
+    document.head.appendChild(s);
+  }))).catch((e) => { console.warn(e.message); throw e; });
+  /** The word problems (js/skills/gen/): too much text for the first load. All grades come together, so that what a
+      computer fetches says nothing about the child's level (D73). */
+  Q.WORD_FILES = ["word_kit", "word_one", "word_two", "word_three", "word_four", "word_five"].map((f) => `js/skills/gen/${f}.js`);
+  let words = null, wordsFailed = -1e9;
+  const waits = (s) => !!s.files && !s.ready(), needsWords = () => Q.subject() !== "ela" && Q.level("math") !== "K" && skills.some((s) => waits(s) && Q.isOn(s));
+  /** Fetch them, once. A failed try can be repeated. */
+  Q.loadWords = () => words || (words = fetchAll(Q.WORD_FILES).then(() => { bags = {}; }).catch((e) => { words = null; wordsFailed = performance.now(); throw e; }));
+  /** The same, unasked: not again at every question while the network is down. */
+  const wantWords = () => { if (needsWords() && performance.now() - wordsFailed > 20000) Q.loadWords().catch(() => {}); };
   let pics = null;
   const picsReady = () => !!(byId.m0_count && byId.e0_first);
   const wantsPics = (o) => ["math", "ela"].some((s) => ((o && o.subject) || Q.subject()) !== (s === "math" ? "ela" : "math") && Q.level(s, o && o.grade) === "K");
   /** Fetch the picture questions, once. A failed try can be repeated. */
   Q.loadPictures = function () {
     if (picsReady()) return Promise.resolve();
-    return pics || (pics = PIC_FILES.reduce((before, f) => before.then(() => new Promise((ok, no) => {
-      const s = document.createElement("script"); s.src = f + stamp(); s.onload = ok; s.onerror = () => { s.remove(); no(new Error("could not load " + f)); };
-      document.head.appendChild(s);
-    })), Promise.resolve()).catch((e) => { pics = null; console.warn(e.message); throw e; }));
+    return pics || (pics = fetchAll(PIC_FILES).catch((e) => { pics = null; throw e; }));
   };
-  /** Have them ready before the first question, for a child who needs them. Nobody else ever downloads them. */
-  Q.prepare = function () { if (player() && wantsPics() && !picsReady()) Q.loadPictures().catch(() => {}); };
+  /** Have both ready before the first question, for a child who needs them. Nobody else ever downloads them. */
+  Q.prepare = function () {
+    if (!player()) return;
+    if (wantsPics() && !picsReady()) Q.loadPictures().catch(() => {});
+    wantWords();
+  };
 
   /**
    * The skills Q.next() picks from for grade/subject/inWorld (defaults: the active player's).
    * The allowed skills come first: turned on, right subject, this grade (or the nearest grade that has one on).
    * Only then inWorld narrows them down, so a game never reaches past the teacher's switches for a short question.
+   * A skill still being fetched is left out, but it does count for "nearest": nobody gets another grade's questions meanwhile.
    * Empty = nothing allowed fits. The fallback skills count only while no real skill is installed.
    */
   Q.pool = function (o) {
@@ -145,10 +163,10 @@
     const subject = o.subject || Q.subject(), level = { math: Q.level("math", o.grade), ela: Q.level("ela", o.grade) };
     const real = skills.filter((s) => !s.fallback);
     // a child at "K" in a subject gets only its picture questions there, and nobody else ever does
-    const on = (real.length ? real : skills).filter((s) => Q.isOn(s) && (subject === "both" || s.subject === subject) && isPic(s) === (level[s.subject] === "K") && !(s.ready && !s.ready()));
+    const on = (real.length ? real : skills).filter((s) => Q.isOn(s) && (subject === "both" || s.subject === subject) && isPic(s) === (level[s.subject] === "K") && (s.files || !(s.ready && !s.ready())));
     const dist = (s) => (isPic(s) ? 0 : Math.min.apply(null, s.grades.map((g) => Math.abs(g - level[s.subject]))));
     const best = Math.min.apply(null, on.map(dist));
-    return on.filter((s) => dist(s) === best && (!o.inWorld || s.inWorld || o.pics && isPic(s)));
+    return on.filter((s) => dist(s) === best && (o.late || !waits(s)) && (!o.inWorld || s.inWorld || o.pics && isPic(s)));
   };
   /** True when the player's recent first-try accuracy on this skill is under 75% (4+ tries): it gets 2x weight. */
   Q.isTricky = function (id) {
@@ -168,7 +186,7 @@
   }
 
   function makeQuestion(sk, grade, spot) {      // spot: the letter or sound a picture question should practise
-    if (!sk || typeof sk.make !== "function") return null;
+    if (!sk || typeof sk.make !== "function" || waits(sk)) return null;
     let q = null;
     try { q = spot == null ? sk.make(grade) : sk.make(grade, null, spot); } catch (e) { console.error("skill " + sk.id, e); return null; }
     if (!q || !Array.isArray(q.answers) || q.answers.filter((a) => a.correct).length !== 1) {
@@ -230,7 +248,9 @@
     /* They are only ever on the card. When one is drawn for a game that shows answers in its own world, that game gets
        null, asks again for the card (ctx.nextQuestion) and then gets this one. So both subjects keep their share. */
     o.pics = !!o.inWorld;
-    const all = Q.pool(o); if (!all.length || all.every(isPic) && o.inWorld) return null;
+    wantWords();
+    const all = Q.pool(o); if (!all.length && !o.inWorld && Q.pool(Object.assign({ late: true }, o)).length) return { pending: true, title: "", speak: "", answers: [] };
+    if (!all.length || all.every(isPic) && o.inWorld) return null;
     const key0 = bagKey(o), who = key0.split("|").slice(0, 3).join("|");
     if (owed && !o.inWorld) {
       const sk = byId[owed.id], q = owed.who === who && all.includes(sk) ? makeQuestion(sk, "K", owed.spot) || makeQuestion(sk, "K") : null; owed = null;
@@ -575,7 +595,7 @@
         const q = redo || (i === 0 && o.question) || (o.inWorld && draw({ inWorld: true })) || draw(); redo = null;
         if (!q) { showNone(); return; }
         if (q.pending) {      // at most 12 s, then the child may go on without it
-          Promise.race([Q.loadPictures(), new Promise((ok) => setTimeout(ok, 12000))]).catch(() => {}).then(() => refill(q, draw()));
+          Promise.race([wantsPics() && !picsReady() ? Q.loadPictures() : Q.loadWords(), new Promise((ok) => setTimeout(ok, 12000))]).catch(() => {}).then(() => refill(q, draw()));
           return;
         }
         o.retry = retry || !!q.pics;     // a picture question always gets a second try (games.js reads this for the coins)

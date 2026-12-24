@@ -45,6 +45,10 @@ Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with 
 - `tools/playbot.py` holds the virtual clock and the bot that plays a game to its end. A game that pays differently on
   purpose: change `payouts.json`. A changed price or item: `python3 tools/export_catalog.py` writes the catalogue again.
 
+- `node tests/check_words.mjs` works every word problem again from its own words (300 per story and size). A changed or new story: write
+  how it is solved into KEY there, then `node tests/check_words.mjs --doc` makes `docs/content/word-problems-for-review.md` again.
+  `python3 tools/test_words.py` looks at them in the browser.
+
 ## What a pass does not prove
 
 - That every ELA key is right. The maths is worked again by `tests/check_steps.mjs`: the steps, the key and, where the title

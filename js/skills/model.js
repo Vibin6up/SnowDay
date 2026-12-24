@@ -3,7 +3,8 @@
    it, so they cannot disagree with the question. Nothing reads the question's text; no model = a blank board.
 
      model = { v:1, kind, quantities, steps, answer, short?, setup? }
-     quantity = { id, value, from, of?, k?, seen }   from: "text" | "pic" | "choice" (in the question), "fact" (known: 1 foot = 12 inches),
+     quantity = { id, value, from, of?, k?, seen, at?, extra? }   (at = [start, end] of the number in a word problem's story; extra = nobody needs it)
+                from: "text" | "pic" | "choice" (in the question), "fact" (known: 1 foot = 12 inches),
                 "digit" | "place" (of a number: the 4 in 47, or the 40; k = which place), "carry" (of a step), "part" (number k
                 of a step's list), "fit" (the most hundreds, tens or ones (k) of the divisor in what is left)
      step = { id, op, args, result, say, ask }       args are ids of quantities and earlier steps
@@ -75,7 +76,15 @@
     "converted-wrong-way": "You multiplied. Bigger units means fewer of them, so divide.",
     "wrong-unit-fact": "Check how many small units make one big one.",
     "one-unit-only": "That is for just one of them.",
-    "wide-or-narrow": "Check it with a square corner. Is it smaller or wider?"
+    "wide-or-narrow": "Check it with a square corner. Is it smaller or wider?",
+    "extra-number": "You used a number that is not needed. Read the question again.",
+    "skipped-first-step": "You left out a step. Something else has to be found first.",
+    "wrong-order": "Those are the right steps, but in the wrong order.",
+    "added-at-end": "Good start! The last step takes away, but you added.",
+    "subtracted-at-end": "Good start! The last step adds, but you took away.",
+    "wrong-first-step": "Look at the first step again. Is it adding or taking away?",
+    "added-all": "You added all the numbers. Think about what happens in the story.",
+    "multiplied": "You multiplied. This one asks you to divide."
   };
 
   /* ---------- Exact numbers ---------- */

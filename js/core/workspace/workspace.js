@@ -496,6 +496,8 @@
     const s = ui.steps, yes = !!(W.steps && q.model && !q.pics); s.hidden = !yes; root.classList.toggle("stepped", yes && !!solved);
     const html = yes ? q.model.steps.map((x) => `<li>${(solved ? x.say : x.ask).replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/(\d+)\/(\d+)/g, (m, n, d) => SD.Vis.frac(n, d))}</li>`).join("") : "";
     if (s._h !== html) { s._h = html; s.innerHTML = html; s.scrollTop = 0; }
+    // a word problem's numbers are marked with the step that uses them, while the steps are open (js/skills/gen/word_kit.js)
+    ui.picin.querySelectorAll("[data-q]").forEach((n) => { const i = yes ? q.model.steps.findIndex((x) => x.args.includes(n.dataset.q)) : -1; n.className = "wp-n" + (i < 0 ? "" : " s" + (i + 1)); });
   }
 
   /* ---------- One switch ----------

@@ -57,5 +57,13 @@
   {"id": "converted-wrong-way", "teacher": "Multiplied where changing to a bigger unit means dividing."},
   {"id": "wrong-unit-fact", "teacher": "Used a wrong number of small units for one big unit."},
   {"id": "one-unit-only", "teacher": "Gave the number of small units in just one big unit."},
-  {"id": "wide-or-narrow", "teacher": "Mixed up acute and obtuse angles."}
+  {"id": "wide-or-narrow", "teacher": "Mixed up acute and obtuse angles."},
+  {"id": "extra-number", "teacher": "Used a number from the story that is not needed."},
+  {"id": "skipped-first-step", "teacher": "Left out the first step of a two-step problem and did only the last one."},
+  {"id": "wrong-order", "teacher": "Did the two steps of the problem in the wrong order."},
+  {"id": "added-at-end", "teacher": "Did the first step right, then added where the last step subtracts."},
+  {"id": "subtracted-at-end", "teacher": "Did the first step right, then subtracted where the last step adds."},
+  {"id": "wrong-first-step", "teacher": "Mixed up adding and subtracting in the first of two steps."},
+  {"id": "added-all", "teacher": "Added every number in the story without looking at what happens in it."},
+  {"id": "multiplied", "teacher": "Multiplied where the problem asks to divide."}
 ]

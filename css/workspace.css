@@ -69,6 +69,8 @@ body.ws-on .toast{ z-index:60; }
 .ws-more{ position:sticky; bottom:-6px; margin:0 -16px -6px; padding:14px 0 4px; text-align:center; font:600 17px var(--display); color:#1c5faf; background:linear-gradient(rgba(255,255,255,0),#fff 45%); cursor:pointer; }
 .ws-pic .big{ font-weight:700; font-size:44px; line-height:1.05; white-space:nowrap; }
 .ws-pic.small{ overflow:hidden; padding:8px; }
+.ws-pic .ela-card{ line-height:1.65; } .ws-pic .wp-n{ white-space:nowrap; line-height:1; } .ws-pic .wp-n.s1,.ws-pic .wp-n.s2{ border-radius:5px 5px 0 0; padding:0 3px; } /* a story's numbers: step 1 a line, step 2 a double line */
+.ws-pic .wp-n.s1{ background:#d6e9ff; border-bottom:3px solid #1c5faf; } .ws-pic .wp-n.s2{ background:#ffedbd; border-bottom:5px double #8a5a00; }
 .ws-pic.read{ display:block; width:40vw; font-size:calc(21px * var(--lp)); line-height:1.45; }
 
 .ws-pad{ flex:none; width:300px; display:grid; grid-template-columns:repeat(6,1fr); grid-auto-rows:minmax(44px,64px); gap:5px; align-content:end; }
