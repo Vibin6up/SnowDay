@@ -29,9 +29,9 @@ class Page(driver.Browser):
         if touch: self.cdp("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 2, "mobile": True})
         self.expect(r"\[request\] 404 .*/legal/none$", "an empty page to begin on"); self.expect(r"\[request\] 401 .*/api/v1/me", "nobody is signed in yet")
         self.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": EARS + inject})
-    def cut(self): self.expect(r".*/api/v1/", "the line to the server is cut by this test"); R.mode = "down"
+    def cut(self): self.expect(r"^\[(request|console\.\w+|page error)\] .*/api/v1/", "the line to the server is cut by this test"); R.mode = "down"
     def go(self):
-        self.call("POST", "/url", {"url": "about:blank"}); self.call("POST", "/url", {"url": self.site + "/"}); self.title()
+        self.call("POST", "/url", {"url": "about:blank"}); self.call("POST", "/url", {"url": self.site + "/"}); self.title(); self.ev("SD.Account.ready.then(()=>0)")      # nobody can sign in before the server has answered
     def title(self): self.wait_for("window.SD&&SD.App&&SD.App.mode==='title'&&!document.getElementById('title').hidden", 60, "the title")
     def tap(self, css):
         self.wait_for(f"(e=>!!e&&!e.disabled&&e.getClientRects().length>0)(document.querySelector({json.dumps(css)}))", 30, css)
@@ -155,7 +155,7 @@ def wifi():
         Files.folder, Files.mode, Files.off, Files.bent = at("one"), "", False, b""; s = serve(); port = s.server_address[1]
         def put(folder, mode="", off=False): Files.folder, Files.mode, Files.off = at(folder), mode, off
         with Page(site=f"http://localhost:{port}") as p:
-            p.expect(r"localhost|ERR_|sw\.js", "the site is closed, away or older, by this test")
+            p.expect(r"^\[(request|console\.\w+|page error)\] .*(localhost|ERR_|sw\.js)", "the site is closed, away or older, by this test")
             def visit(url="/", wait=1.5):
                 """Which release opens; "" when it is not the game."""
                 p.call("POST", "/url", {"url": "about:blank"})
@@ -204,7 +204,7 @@ def wifi():
         print("  -- storage blocked")
         Files.bent = b"Object.defineProperty(self,'caches',{get(){throw new DOMException('denied','SecurityError')}});\n"; put("two")
         with Page(site=f"http://localhost:{port}") as p:
-            p.expect(r"localhost|ERR_", "the site goes away by this test"); p.go(); time.sleep(9); ok(p.ev(WORKERS) == 1, "the worker may not store anything"); p.go(); p.guest(); ok(p.ev("window.SDBoot.lost.length") == 0, "the game starts and plays as always")
+            p.expect(r"^\[(request|console\.\w+|page error)\] .*(localhost|ERR_)", "the site goes away by this test"); p.go(); time.sleep(9); ok(p.ev(WORKERS) == 1, "the worker may not store anything"); p.go(); p.guest(); ok(p.ev("window.SDBoot.lost.length") == 0, "the game starts and plays as always")
         Files.bent = b""
         with Page(site=f"http://localhost:{port}", inject="window.SD_TOWN_TEST={noIntro:true};if(navigator.serviceWorker)navigator.serviceWorker.register=()=>Promise.reject(new DOMException('denied','SecurityError'));") as p:
             p.expect(r"\[request\] 404 .*/api/v1/bootstrap", "plain files without our server"); p.go(); time.sleep(7); p.guest(); ok(p.ev(WORKERS) == 0, "the browser allows no worker: the same")
