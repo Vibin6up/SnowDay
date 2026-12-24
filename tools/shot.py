@@ -86,11 +86,15 @@ def stop(roots, tmp, spare=()):
     def ours():
         known.update(family(known))      # a child stays known after its parent has gone
         return {p: b for p, b in known.items() if p not in spare and born(p) == b}
-    for sig, pause in ((signal.SIGTERM, 1.5), (signal.SIGKILL, 0.3), (signal.SIGKILL, 0.3)):
+    for sig, pause in ((signal.SIGTERM, 1.5), (signal.SIGKILL, 1), (signal.SIGKILL, 30)):      # on a busy computer even a killed process needs time to go
         for p, b in ours().items(): send(p, b, sig)
         t0 = time.time()
-        while time.time() - t0 < pause and ours(): time.sleep(0.05)
-    shutil.rmtree(tmp, ignore_errors=True)
+        while (left := ours()) and time.time() - t0 < pause: time.sleep(0.05)
+        if not left: break
+    for _ in range(5):
+        shutil.rmtree(tmp, ignore_errors=True)
+        if not os.path.exists(tmp): break
+        time.sleep(0.2)
 
 NOTE = "snowday-guard.json"   # in every browser folder of ours: which guard looks after it
 def guard(tmp, cmd):
@@ -282,7 +286,8 @@ class Browser:
         draw = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
         # the file gpu-off means that the owner of this computer needs the card
         if os.environ.get("SD_GPU") == "1" and not os.path.exists(os.path.expanduser("~/.cache/snowday-tools/gpu-off")): draw = ["--use-angle=gl-egl", "--ignore-gpu-blocklist"]
-        for _ in range(80):
+        t0 = time.time()
+        while time.time() - t0 < 60:
             try:
                 if requests.get(self.base + "/status", timeout=1).ok: break
             except Exception: time.sleep(0.25)
@@ -300,7 +305,7 @@ class Browser:
                           "layout.css.devPixelsPerPx": "1.0", "ui.prefersReducedMotion": 0}}}}}
         r = requests.post(self.base + "/session", json=caps, timeout=120).json()
         if "sessionId" not in r.get("value", {}): raise RuntimeError("browser did not start: " + json.dumps(r)[:400])
-        self.sid = r["value"]["sessionId"]; self.mine = family(self.mine)
+        self.sid = r["value"]["sessionId"]; self.mine = family(self.mine); self.browser_pid = r["value"].get("capabilities", {}).get("goog:processID")
         self.call("POST", "/timeouts", {"script": int(cfg.get("evSecs", 60) * 1000), "pageLoad": 60000})
         self.early = self._early()
         if is_chrome: self.new_tab()
@@ -443,7 +448,7 @@ class Browser:
         try:
             if self.proc:
                 self.proc.stdin.close()   # the guard (or the snap's shell) stops the browser when this pipe closes
-                self.proc.wait(30)
+                self.proc.wait(60)
         except Exception: pass
         if self.tmp and os.path.isdir(self.tmp): stop(self.mine, self.tmp)   # the guard itself was killed
         self.proc = self.tmp = None; OPEN.discard(self)
