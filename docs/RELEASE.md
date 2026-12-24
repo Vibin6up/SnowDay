@@ -348,7 +348,7 @@ Takes under a minute and loses no one's progress. In the folder of the release y
 ```
 sh switch.sh back
 ```
-It says which release it leaves and which one it returns to. Typed again it goes back one more; it never returns to the bad one.
+It says which release it leaves and which one it returns to. The copies that devices keep for a start without wifi are replaced or deleted by themselves. Typed again it goes back one more; it never returns to the bad one.
 The database is *not* turned back: every release is built so that the one before still works with it. **When the version you leave had changed
 the database,** the night jobs, the backups and every command of `server/RUNBOOK.md` stay with that newer version, because only it knows all tables: so a child can still
 be deleted and a backup put back. `back` says so. Do not delete the newer version's folder (`tidy` keeps it), and put a mended version online soon. While the older one is
@@ -422,6 +422,20 @@ For the **real** address: a copy of the game for guests, which needs neither the
 - **Old uploads.** `~/snowday-uploads` keeps every upload, about 18 MB each. Delete the folders of versions you will not return to.
 - **"3D models are sent uncompressed"** in the check: the game works, but each first visit costs 1.7 MB more. Make the
   release again with `--packed-models` added, first for the practice site.
+- **A start without wifi.** A device that has played keeps a copy of the game's own files (no name, no coins, no reply of the server), and opens it
+  when the site gives **no answer at all**. The copy follows the site by itself: at each start with a network the device asks which release is live, and
+  a copy of any other release is deleted, also after `back`. When the site answers with an error page (closed, not found), that is shown, and the
+  copy is deleted. A device that was without the site for 14 days no longer uses its copy. To switch it off for everybody now, on the host, in the folder of the release you uploaded last:
+  ```
+  sh switch.sh offline off
+  ```
+  Each device deletes its copy the next time it opens the site. A device that has no network cannot hear of it: its copy ends after the 14 days. What
+  children see: nothing changes while the wifi works; without wifi, opening or reloading the game shows the browser's own "no internet" page.
+  It stays off for every later release until you type:
+  ```
+  sh switch.sh offline on
+  ```
+  `sh switch.sh status` says when it is off. A release can also be made without it (`--no-offline`). Never use one version name for two different releases: devices would keep the first.
 - **The content policy** blocks: a page can load scripts, pictures and data only from the site itself, and Google's sign-in.
   Nothing collects reports; what is blocked shows as a "Content Security Policy" line in the browser's console. Look there
   after a release: title, sign-in with Google and with pictures, a game, the shop, the teacher page. If something is blocked

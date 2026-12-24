@@ -89,6 +89,10 @@ def main():
         try: return s == 200 and hashlib.sha256(plain(h, b)).hexdigest() == files[f]
         except (OSError, EOFError): return False
     with ThreadPoolExecutor(6) as pool: wrong = [f for f, y in zip(names, pool.map(same, names)) if not y]
+    # Start without wifi switched off (sh switch.sh offline off), or not in this release: these two answer with the file that takes the copies away.
+    if not a.preview and "sw.js" in files:
+        off = b"registration.unregister()" in plain(*site.get("/sw.js")[1:]); note(not off, "start without wifi is on", "start without wifi is switched off (sh switch.sh offline off). On again: sh switch.sh offline on")
+        if off: names = [f for f in names if f not in ("sw.js", "sw-live.txt")]; wrong = [f for f in wrong if f in names]
     ok(not wrong, f"all {len(names)} files arrived whole", f"{len(wrong)} are wrong or missing: " + ", ".join(wrong[:4]))
 
     models = [f for f in names if f.endswith(".glb")]

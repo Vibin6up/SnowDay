@@ -29,6 +29,8 @@ def get(site, path, gz=True, method="GET", **headers):
     for k, v in r.getheaders(): h.setdefault(k.lower(), []).append(v)
     c.close(); return r.status, h, body
 
+def folders(web): return sorted(f for f in os.listdir(os.path.join(web, "releases")) if f != "sw-off.js")
+
 def build_of(site):
     s, h, b = get(site, "/", gz=False); m = re.search(rb'snowday-build" content="([^"]+)"', b)
     return m[1].decode() if s == 200 and m else f"answer {s}"
@@ -205,7 +207,7 @@ def main(tmp):
         up = upload(B); z = os.path.join(up, "1-site.zip")
         with open(z, "r+b") as fh: fh.truncate(os.path.getsize(z) // 2)
         code, out = switch(B, "install"); ok(code != 0 and "Nothing has changed" in out and build_of(site) == A, "half an upload is refused, the site stays", out)
-        ok(sorted(os.listdir(os.path.join(web, "releases"))) == [A], "and leaves nothing behind", os.listdir(os.path.join(web, "releases")))
+        ok(folders(web) == [A], "and leaves nothing behind", folders(web))
         up = upload(B); code, out = switch(B, "install"); ok(code == 0 and build_of(site) == A, "the second release is installed, the first still live", out)
         lost = os.path.join(web, "releases", B, "js/core/town.js"); keep = open(lost, "rb").read(); os.remove(lost)
         code, out = switch(B, "live"); ok(code != 0 and build_of(site) == A, "a release that lost a file cannot go live", out)
@@ -243,13 +245,30 @@ def main(tmp):
         code, out = run("php", os.path.join(app, "snowday-run.php"), "NAME", "migrate"); ok(code != 0 and '"NAME" is no version' in out and A in out, "the word NAME left in: it says what belongs there", out)
         os.remove(os.path.join(app, f"snowday-app-{B}/bin/hello.php"))
 
+        # ---------- a start without wifi: sw.js is always answered, by the release or by the file that takes the copies away ----------
+        retire = lambda: b"registration.unregister()" in get(site, "/sw.js", gz=False)[2]; names = lambda: get(site, "/sw-live.txt", gz=False)[2]
+        ok(not retire() and names() == f"snowday {B}\n".encode() and get(site, "/sw.js")[1]["cache-control"] == ["no-cache"], "a release has its worker, and says its name", names())
+        old = os.path.join(web, "releases", A)                                     # A becomes a release from before there was a worker
+        for f in ("sw.js", "sw-live.txt"): os.remove(os.path.join(old, f))
+        sums = open(os.path.join(old, "files.sha256")).read().splitlines(True)
+        with open(os.path.join(old, "files.sha256"), "w") as fh: fh.writelines(l for l in sums if l.rstrip("\n").split("  ")[1] not in ("sw.js", "sw-live.txt"))
+        code, out = switch(A, "live"); ok(code == 0 and build_of(site) == A and retire() and b"snowday " not in names()[:8], "live, with a release that has none: the host answers with the file that takes the copies away", out)
+        code, out = switch(B, "live"); ok(code == 0 and not retire(), "the release that has one: its own again", out)
+        code, out = switch(B, "back"); ok(code == 0 and build_of(site) == A and retire() and b"snowday " not in names()[:8], "back to the release from before: the same, by itself", out); switch(B, "live")
+        code, out = switch(B, "offline", "off"); ok(code == 0 and "switched off" in out and build_of(site) == B and retire() and b"snowday " not in names()[:8], "offline off: one command, the release stays", out)
+        code, out = check(site, B); ok(code == 0 and "note  start without wifi is switched off" in out, "check_site says so and finds no fault", out)
+        switch(B, "back"); switch(B, "live"); ok(build_of(site) == B and retire() and "start without wifi: switched off" in switch(B, "status")[1], "it stays off over back and live, and status says it")
+        code, out = switch(B, "offline"); ok(code != 0 and retire(), "offline without a word: asks, changes nothing", out)
+        code, out = switch(B, "offline", "on"); ok(code == 0 and not retire() and names() == f"snowday {B}\n".encode() and "status" and "switched off" not in switch(B, "status")[1], "offline on", out)
+        code, out = check(site, B); ok(code == 0 and "note  start" not in out, "check_site is content", out)
+
         # ---------- models the host will not compress; tidying ----------
         upload(P); code, out = switch(P, "install"); code2, out2 = switch(P, "live"); ok(code == code2 == 0 and build_of(site) == P, "the practice release goes live", out + out2)
         code, out = check(site, P); ok(code == 0 and "note" not in out, "check_site passes with ready-made compressed models", out)
         s, h, b = get(site, "/legal/privacy.html", gz=False); ok(b"DRAFT: not yet approved." in b and b"<mark>[OPERATOR NAME]" in b, "the practice site shows the draft banner")
         s, h, b = get(site, "/assets/models/hero_cottage.glb", gz=False); ok(b[:4] == b"glTF" and "content-encoding" not in h, "a browser that takes no gzip gets the plain model", h)
-        code, out = switch(P, "tidy"); ok(code == 0 and f"would go: {web}/releases/{A}" in out and len(os.listdir(os.path.join(web, "releases"))) == 3, "tidy first says what would go", out)
-        code, out = switch(P, "tidy", "--yes"); left = sorted(os.listdir(os.path.join(web, "releases"))); ok(code == 0 and left == sorted([B, P]), "tidy keeps the live and the previous release", (out, left))
+        code, out = switch(P, "tidy"); ok(code == 0 and f"would go: {web}/releases/{A}" in out and len(folders(web)) == 3, "tidy first says what would go", out)
+        code, out = switch(P, "tidy", "--yes"); left = folders(web); ok(code == 0 and left == sorted([B, P]), "tidy keeps the live and the previous release", (out, left))
         os.rename(private + ".away", private); ok(open(private).read() == before, "the private config was not touched")
 
     # ---------- hosts that lack something ----------

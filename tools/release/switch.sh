@@ -8,6 +8,7 @@
 #   sh switch.sh live            make this release the live one, and let the night jobs run it
 #   sh switch.sh back            make the release before it live again
 #   sh switch.sh jobs            run the two night jobs once now, by hand (the first time, or after a repair)
+#   sh switch.sh offline off     no start without wifi, for everybody, from now on (offline on: allowed again)
 #   sh switch.sh links           only the last part of "live" and "back": the links of the night jobs
 #   sh switch.sh status          what is live, what is here
 #   sh switch.sh tidy [--yes]    say which old releases can go; with --yes delete them
@@ -22,7 +23,7 @@ umask 022
 
 HOME=${HOME:-$(getent passwd "$(id -u)" | cut -d: -f6)}; export HOME      # the panel's cron form may give none
 PATH=${PATH:-/usr/local/bin:/usr/bin:/bin}; export PATH
-SD_BY_HAND=1; export SD_BY_HAND      # whatever this script runs is no proof that the timetable works, also when the panel's form started it
+OFFLINE=; SD_BY_HAND=1; export SD_BY_HAND      # whatever this script runs is no proof that the timetable works, also when the panel's form started it
 say() { printf '%s\n' "$*"; }
 die() { printf 'switch: %s\n' "$*" >&2; exit 1; }
 ok_name() { printf '%s' "$1" | grep -Eqx '(v[0-9]|p-[0-9a-f])[A-Za-z0-9_.-]*'; }
@@ -80,8 +81,22 @@ unpack() {
   mv -T "$part/$2" "$3"; rm -rf "$part"
   say "unpacked: $3"
 }
+# Children's devices keep a copy of the game for a start without wifi (sw.js in a release). Where the owner switched that off, or the
+# release has none, sw.js answers with a file that takes the copies away: a browser that finds nothing there would keep the old release.
+offline_is_off() { [ -f "$POINTER" ] && grep -q '^ *# start without wifi: SWITCHED OFF' "$POINTER"; }
+no_wifi_rule() {   # RELEASE
+  if [ "$OFFLINE" = off ]; then echo '  # start without wifi: SWITCHED OFF by the owner'
+  elif [ ! -f "$WEB/releases/$1/sw.js" ]; then echo '  # start without wifi: this release has none'
+  else return 0; fi
+  echo '  RewriteRule ^sw(\.js|-live\.txt)$ releases/sw-off.js [L]'
+}
 point_to() {   # NEW, "THE ONES BEFORE"
   tmp=$WEB/.htaccess.new-$$
+  if [ -z "${OFFLINE:-}" ]; then OFFLINE=on; if offline_is_off; then OFFLINE=off; fi; fi
+  cat > "$WEB/releases/.sw-off.new" <<'SWOFF'
+__SW_OFF__
+SWOFF
+  mv -f "$WEB/releases/.sw-off.new" "$WEB/releases/sw-off.js"; rule=$(no_wifi_rule "$1")
   # The host's own lines (a password on the practice site, "always use https") are kept, and come first: our last rule
   # catches every address. The echo is for a file whose last line has no end.
   { [ ! -f "$POINTER" ] || { sed '/^# BEGIN SNOW DAY/,/^# END SNOW DAY/d' "$POINTER"; echo; } | cat -s
@@ -89,6 +104,11 @@ point_to() {   # NEW, "THE ONES BEFORE"
 __POINTER__
 BLOCK
   } > "$tmp"
+  if [ -n "$rule" ]; then
+    printf '%s\n' "$rule" > "$tmp.rule"; sed -i -e '/^ *# start without wifi: as/{r '"$tmp.rule"'
+d}' "$tmp"; rm -f "$tmp.rule"
+    grep -q 'releases/sw-off.js' "$tmp" || { rm -f "$tmp"; die "could not write $tmp. Nothing has changed."; }
+  fi
   [ -s "$tmp" ] && grep -q "releases/$1/" "$tmp" || { rm -f "$tmp"; die "could not write $tmp. Nothing has changed."; }
   mv -f "$tmp" "$POINTER"
 }
@@ -202,11 +222,19 @@ It was made by a setup with another release or address: docs/RELEASE.md, part 4,
     read_conf; [ -f "$LINK/bin/backup.php" ] || die "nothing is live yet, or the links are missing. Next: sh switch.sh live"
     php "$LINK/bin/backup.php"; php "$LINK/bin/nightly.php"
     say "Both night jobs ran well, by hand. The timetable has to run them too: server/RUNBOOK.md, \"Every night: two jobs\"." ;;
+  offline)
+    read_conf; live=$(live_name); ok_name "$live" || die "nothing is live yet. Next: sh switch.sh live"
+    case ${2:-} in on|off) OFFLINE=$2 ;; *) die "type: sh switch.sh offline off     or: sh switch.sh offline on" ;; esac
+    point_to "$live" "$(before)"
+    if [ "$OFFLINE" = off ]; then say "start without wifi: switched off. Each device deletes its copy of the game the next time it opens the site. It stays off, also after live and back, until: sh switch.sh offline on"
+    elif [ -n "$rule" ]; then say "start without wifi: allowed again, but $live has none."
+    else say "start without wifi: on. Each device keeps a copy again the next time it plays."; fi ;;
   links)
     read_conf; live=$(live_name); ok_name "$live" || die "nothing is live yet. Next: sh switch.sh live"; follow "$live" ;;
   status)
     read_conf
     say "site: $KIND ($WEB)"; live=$(live_name); say "live: $live"; say "before it: $(before)"
+    if offline_is_off; then say "start without wifi: switched off"; fi
     l=$LINK
     if has_config && [ -n "$live" ]; then
       if [ "$l/.." -ef "$APP" ]; then say "night jobs: $(basename "$(cd "$l" && pwd -P)" | sed 's/^snowday-app-//')"; else say "night jobs: NONE. Type: sh switch.sh links"; fi

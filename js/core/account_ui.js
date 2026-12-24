@@ -688,15 +688,11 @@
     ENDED = "Your sign-in is over. Your coins are safe on this computer. Ask your teacher to help you sign in again.";
   /** The small line during play gets a picture and its own speaker. */
   function lineIcon(over) { line.dataset.ic = over ? "🔑" : "☁️"; N.ear(line, over ? ENDED : OFF); }
-  const told = (put) => { try { const o = JSON.parse(localStorage.getItem("snowDay.notices.v1")) || {}; if (put) localStorage.setItem("snowDay.notices.v1", JSON.stringify(Object.assign(o, put))); return o; } catch (e) { return {}; } };
-  /** D80: coins and things start again when the pilot ends. Once on a device, and once more in the last week.
-      boot.pilot_ends = "2027-02-26": the last day; null: there is no pilot (any more). The server does not send it yet: then once. */
+  /** D80: coins and things start again when the pilot ends. Once on a device. The server knows no last day yet, so there is no reminder in the last week. */
+  const ONCE = "snowDay.notices.v1";
   function testNotice() {
     if (!Acc.klass || (window.SD_TOWN_TEST || {}).noIntro || SD.Town.needsTour(SD.save.player)) return;
-    const ends = Acc.boot && Acc.boot.pilot_ends, o = told(), days = ends ? (Date.parse(ends) - Date.now()) / 864e5 : NaN;
-    if (ends === null || days < -1) return;
-    const last = days <= 7; if (last ? o.last === ends : o.test) return;
-    told(last ? { test: 1, last: ends } : { test: 1 });
+    try { if (localStorage.getItem(ONCE)) return; localStorage.setItem(ONCE, '{"test":1}'); if (!localStorage.getItem(ONCE)) return; } catch (e) { return; }
     N.ask("We are trying out Snow Day!", "When the test is over, your coins and things start again. You keep a special badge, and one thing to share.", "OK!", { no: null, kind: "green", pic: N.pic("🪙🧢 ➜ 🔄<br>🏅🎁 ➜ 💙"), ic: "👍" });
   }
   let wasOff = false;

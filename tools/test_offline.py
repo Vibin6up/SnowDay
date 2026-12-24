@@ -91,9 +91,9 @@ def held():
 
 def middle():
     print("\n== the server goes away in the middle and comes back ==")
-    T.child("mid", "Reed C."); T.sql("UPDATE users SET self_grade = 1 WHERE google_sub = 'seed-f19-mid'")
+    T.child("mid", "Reed C."); T.sql("UPDATE users SET self_grade = 5 WHERE google_sub = 'seed-f19-mid'")
     with Page() as p:
-        p.go(); p.sign_in("mid"); p.play(); ok(p.ev("SD.Notices.young()"), "one of the youngest"); p.ev("SD.save.addCoins(10);0"); p.wait_for("SD.Sync.state.word==='saved'", 60, "at first"); p.hush()
+        p.go(); p.sign_in("mid"); p.play(); p.ev("SD.save.addCoins(10);0"); p.wait_for("SD.Sync.state.word==='saved'", 60, "at first"); p.hush()
         p.cut(); p.ev("SD.save.addCoins(6);0"); p.wait_for("SD.Sync.state.word==='offline'", 120, "the end of the line")
         ok(p.maybe("__said.some(s=>/internet is resting/.test(s))", 20), "it is said aloud", p.said()); p.speaks("#acctLine .nt-ear", ["Keep playing", "coins are safe"], "the small line"); ok(p.ev("SD.App.mode") == "hub", "the game goes on")
         p.ev("SD.save.addCoins(5);0"); p.hush(); R.mode = ""; ok(p.maybe("SD.Sync.state.word==='saved'&&!SD.save.player.box.length", 240), "back: the queue empties by itself", p.ev("SD.Sync.state"))
@@ -118,41 +118,98 @@ def back():
         p.call("POST", "/url", {"url": T.SITE + "/"}); p.title(); ok(p.ev(GUESTS)[0][1] == 3, "and everything was saved")
 
 class Files(http.server.SimpleHTTPRequestHandler):
-    """A built release on localhost. mode: "" | "gone" (404 for everything) | a list of what was asked is kept."""
-    mode, asked = "", []
+    """A built release on localhost. mode: "" | 404 | 503 (the site is closed: that answer to everything) | "cut" (no answer at all). off: sw.js and sw-live.txt answer as after "switch.sh offline off"."""
+    mode, off, bent, asked, folder = "", False, b"", [], ""
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".glb": "model/gltf-binary", ".woff2": "font/woff2"}
-    folder = ""
-    def translate_path(self, path): self.directory = Files.folder; return super().translate_path(path)
+    def translate_path(self, path):
+        q = path.split("?v="); old = os.path.join(os.path.dirname(Files.folder), q[-1])      # as the host's rules: a page of an older release gets its own scripts
+        self.directory = old if len(q) == 2 and q[0].startswith(("/js/", "/css/", "/lib/")) and os.path.isdir(old) else Files.folder
+        return super().translate_path(path)
     def do_GET(self):
-        Files.asked.append(self.path)
-        if Files.mode == "gone" or self.path.startswith("/api/"): return self.send_error(404)
+        Files.asked.append(self.path); del self.headers["If-Modified-Since"]      # this little server would take an older release for "not changed"
+        if Files.mode == "cut": self.close_connection = True; self.connection.close(); return
+        if Files.mode: return self.send_error(Files.mode)
+        if self.path.startswith("/api/"): return self.send_error(404)
+        if self.path in ("/sw.js", "/sw-live.txt") and (Files.off or (self.path == "/sw.js" and Files.bent)):
+            data = open(os.path.join(T.ROOT, "tools/release/sw-off.js"), "rb").read() if Files.off else Files.bent + open(os.path.join(Files.folder, "sw.js"), "rb").read()
+            self.send_response(200); self.send_header("Content-Type", "text/javascript"); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data); return
         super().do_GET()
     def end_headers(self): self.send_header("Cache-Control", "no-cache" if "?v=" not in self.path else "public, max-age=31536000, immutable"); super().end_headers()
     def log_message(self, *a): pass
 KEPT = "caches.keys().then(async ks=>{const o={};for(const k of ks)o[k]=(await (await caches.open(k)).keys()).map(r=>r.url.replace(location.origin,''));return o})"
+WORKERS = "navigator.serviceWorker.getRegistrations().then(r=>r.length)"
+BUILD = "(e=>e?e.content:'')(document.querySelector('meta[name=snowday-build]'))"
+WHOLE = lambda n: f"{KEPT}.then(o=>Object.keys(o).join()==='snowday-game-{n}'&&['/index.html','/sw-live.txt'].every(x=>o['snowday-game-{n}'].includes(x)))"
+NONE = f"Promise.all([caches.keys(),{WORKERS}]).then(x=>!x[0].length&&!x[1])"
 def wifi():
-    print("\n== a refresh without wifi, a new release, and the switch ==")
-    tmp = tempfile.mkdtemp(prefix="off-")
+    print("\n== a refresh without wifi; new, older and closed; the switch; the age of a copy ==")
+    tmp = tempfile.mkdtemp(prefix="off-"); at = lambda n: os.path.join(tmp, n)
+    def serve(port=0):
+        s = http.server.ThreadingHTTPServer(("127.0.0.1", port), Files); s.daemon_threads = True; threading.Thread(target=s.serve_forever, daemon=True).start(); return s
     try:
         for name, more in (("one", []), ("two", []), ("none", ["--no-offline"])):
-            r = subprocess.run([sys.executable, os.path.join(T.ROOT, "tools/make_web.py"), "--build", name, "--out", os.path.join(tmp, name), *more], capture_output=True, text=True); ok(r.returncode == 0, f"the release “{name}” is built", r.stdout + r.stderr)
-        def serve(port=0):
-            s = http.server.ThreadingHTTPServer(("127.0.0.1", port), Files); s.daemon_threads = True; threading.Thread(target=s.serve_forever, daemon=True).start(); return s
-        Files.folder = os.path.join(tmp, "one"); s = serve(); port = s.server_address[1]; done = lambda n: f"{KEPT}.then(o=>Object.keys(o).join()==='snowday-game-{n}'&&o['snowday-game-{n}'].includes('/index.html'))"
+            r = subprocess.run([sys.executable, os.path.join(T.ROOT, "tools/make_web.py"), "--build", name, "--out", at(name), *more], capture_output=True, text=True); ok(r.returncode == 0 and os.path.isfile(at(name) + "/sw.js"), f"the release “{name}” is built, with a sw.js", r.stdout + r.stderr)
+        # a release from before there was a worker: no sw.js, and a page that knows nothing of it
+        shutil.copytree(at("one"), at("before")); [os.remove(at("before") + f) for f in ("/sw.js", "/sw-live.txt")]
+        html = open(at("before") + "/index.html", encoding="utf-8").read().replace('<meta name="snowday-offline" content="on">\n', "").replace('snowday-build" content="one"', 'snowday-build" content="before"').replace("?v=one", "?v=before"); open(at("before") + "/index.html", "w", encoding="utf-8").write(html)
+        Files.folder, Files.mode, Files.off, Files.bent = at("one"), "", False, b""; s = serve(); port = s.server_address[1]
+        def put(folder, mode="", off=False): Files.folder, Files.mode, Files.off = at(folder), mode, off
         with Page(site=f"http://localhost:{port}") as p:
-            p.expect(r"\[request\] 404 .*/api/v1/bootstrap", "plain files without our server"); p.go(); p.guest(); p.ev("SD.save.addCoins(8);0")
-            ok(p.maybe(done("one"), 60), "the game is kept", p.ev(KEPT + ".then(o=>Object.entries(o).map(x=>[x[0],x[1].length]))")); k = p.ev(KEPT)["snowday-game-one"]
-            ok(all(u == "/index.html" or "?v=" in u for u in k) and not any(x in u for u in k for x in ("/api", "/teach", "/legal")) and len(k) > 45, f"{len(k)} files: the page and versioned files only, no reply of the server", k)
-            p.expect(r"localhost", "the server's files are gone, or the server is, by this test")
-            for how in ("gone", "off"):
-                if how == "gone": Files.mode = "gone"
-                else: Files.mode = ""; s.shutdown(); s.server_close()
+            p.expect(r"localhost|ERR_|sw\.js", "the site is closed, away or older, by this test")
+            def visit(url="/", wait=1.5):
+                """Which release opens; "" when it is not the game."""
+                p.call("POST", "/url", {"url": "about:blank"})
+                try: p.call("POST", "/url", {"url": p.site + url})
+                except Exception: pass                   # the browser's own page: no internet
+                time.sleep(wait); return p.ev(BUILD)
+            def fresh(n):
+                put(n); ok(visit() == n and p.title() is None and p.maybe(WHOLE(n), 90), f"     (release {n} is live and kept)", p.ev(KEPT + ".then(o=>Object.keys(o))"))
+            p.go(); p.guest(); p.ev("SD.save.addCoins(8);0")
+            ok(p.maybe(WHOLE("one"), 60), "the game is kept"); k = p.ev(KEPT)["snowday-game-one"]
+            ok(all(u in ("/index.html", "/sw-live.txt") or "?v=" in u for u in k) and not any(x in u for u in k for x in ("/api", "/teach", "/legal")) and len(k) > 45, f"{len(k)} files: the page, its versioned files and the time, no reply of the server", k)
+            for how in ("cut", "off"):
+                if how == "off": Files.mode = ""; s.shutdown(); s.server_close()
+                else: Files.mode = "cut"
                 p.cdp("Network.clearBrowserCache"); p.ev("location.reload();0"); time.sleep(1); p.title()
-                ok(p.ev("SD.save.players[0].coins") == 8 and p.ev("window.SDBoot.lost.length") == 0, f"a refresh with the {'files gone (404)' if how == 'gone' else 'server switched off, and the browser cache empty'}: the title, and the player with the coins"); p.tap(".pcard"); p.town(); ok(True, "and into the town")
-            Files.folder = os.path.join(tmp, "two"); s = serve(port); p.go(); ok(p.ev("document.querySelector('meta[name=snowday-build]').content") == "two", "a new release: it is there at the first visit")
-            ok(p.maybe(done("two"), 60), "it is kept, and the old copy is deleted", p.ev(KEPT + ".then(o=>Object.keys(o))"))
-            Files.folder = os.path.join(tmp, "none"); p.go(); ok(p.maybe("Promise.all([caches.keys(),navigator.serviceWorker.getRegistrations()]).then(x=>!x[0].length&&!x[1].length)", 40), "built with --no-offline: copy and worker take themselves away"); s.shutdown(); s.server_close()
-    finally: shutil.rmtree(tmp, True)
+                ok(p.ev("SD.save.players[0].coins") == 8 and p.ev("window.SDBoot.lost.length") == 0, f"a refresh {'while the line is cut' if how == 'cut' else 'with the server switched off'}, browser cache empty: the title, and the player with the coins"); p.tap(".pcard"); p.town()
+            s = serve(port)
+
+            print("  -- a new release while a tab stays open")
+            put("one"); p.go(); first = p.call("GET", "/window"); put("two"); second = p.call("POST", "/window/new", {"type": "tab"})["handle"]; p.call("POST", "/window", {"handle": second})
+            ok(visit() == "two", "a second tab gets release two at once"); p.title(); ok(p.maybe(WHOLE("two"), 90), "two is kept, one's copy is gone", p.ev(KEPT + ".then(o=>Object.keys(o))"))
+            seen = set()
+            for _ in range(70): seen |= set(p.ev("caches.keys()")); time.sleep(1)
+            ok(seen == {"snowday-game-two"}, "the old tab stays open for 70 s: it never brings a copy of its own release", seen)
+            p.call("POST", "/window", {"handle": first}); ok(p.ev(BUILD) == "one", "the old tab still runs one"); Files.mode = "cut"; p.ev("location.reload();0"); time.sleep(2); p.title()
+            ok(p.ev(BUILD) == "two" and p.ev("[...document.scripts].filter(x=>x.src&&!/[?]v=two$/.test(x.src)).length") == 0 and p.ev("window.SDBoot.lost.length") == 0, "refreshed without the site: release two, no file of one in it")
+            Files.mode, Files.folder = "", at("one"); ok(p.ev("fetch('/js/main.js?v=two').then(r=>r.text()).then(t=>t.length)") > 1000, "and it goes on with its own files when the site is back with another release")
+
+            print("  -- going back")
+            for older, what in (("none", "a release made with --no-offline"), ("before", "a release from before the worker, sw.js answered by the host's rule"), ("before", "the same, and nobody answers sw.js")):
+                fresh("two"); rule = older == "before" and "rule" in what; put(older, off=rule); ok(visit() == older, f"back to {what}: the device shows it")
+                ok(p.maybe("caches.keys().then(k=>!k.length)" if "nobody" in what else NONE, 40), "  the copy is gone" + ("" if "nobody" in what else ", and so is the worker"), [p.ev("caches.keys()"), p.ev(WORKERS)])
+                Files.mode = "cut"; ok(visit() == "", "  without the site nothing of the release that was taken back opens")
+            print("  -- the site is closed")
+            for code in (404, 503):
+                fresh("two"); Files.mode = code; ok(visit() == "", f"closed with {code}: that is shown, not the copy"); ok(p.maybe("caches.keys().then(k=>!k.length)", 20) or not p.ev("window.isSecureContext"), "  and the copy is deleted")
+                Files.mode = "cut"; ok(visit() == "", "  so nothing opens afterwards without the site")
+            print("  -- the switch, with a second tab open")
+            fresh("two"); put("two", off=True); ok(visit() == "two", "offline off: the game opens as always"); ok(p.maybe("caches.keys().then(k=>!k.length)", 40), "the copy is gone"); time.sleep(8); ok(p.ev("caches.keys()") == [], "and does not come back"); Files.mode = "cut"; ok(visit() == "", "without the site nothing opens")
+            fresh("two"); ok(True, "offline on: kept again, though the other tab stayed open all the time")
+            for older in ("one", "none", "two"): put(older); visit(wait=7)
+            ok(p.maybe(WHOLE("two"), 90), "one, none, two in a row under an open tab: two is kept", p.ev(KEPT + ".then(o=>Object.keys(o))"))
+            print("  -- the age of a copy")
+            age = lambda d: p.ev(f"caches.open('snowday-game-two').then(c=>c.put('/sw-live.txt',new Response(String(Date.now()-{d}*864e5)))).then(()=>0)")
+            age(13); Files.mode = "cut"; ok(visit() == "two", "13 days without the site: it opens"); age(15); ok(visit() == "", "15 days: it does not"); Files.mode = ""; ok(visit() == "two" and p.maybe(WHOLE("two"), 90), "with the site again: all is well")
+        print("  -- storage blocked")
+        Files.bent = b"Object.defineProperty(self,'caches',{get(){throw new DOMException('denied','SecurityError')}});\n"; put("two")
+        with Page(site=f"http://localhost:{port}") as p:
+            p.expect(r"localhost|ERR_", "the site goes away by this test"); p.go(); time.sleep(9); ok(p.ev(WORKERS) == 1, "the worker may not store anything"); p.go(); p.guest(); ok(p.ev("window.SDBoot.lost.length") == 0, "the game starts and plays as always")
+        Files.bent = b""
+        with Page(site=f"http://localhost:{port}", inject="window.SD_TOWN_TEST={noIntro:true};if(navigator.serviceWorker)navigator.serviceWorker.register=()=>Promise.reject(new DOMException('denied','SecurityError'));") as p:
+            p.expect(r"\[request\] 404 .*/api/v1/bootstrap", "plain files without our server"); p.go(); time.sleep(7); p.guest(); ok(p.ev(WORKERS) == 0, "the browser allows no worker: the same")
+        s.shutdown(); s.server_close()
+    finally: Files.mode = ""; shutil.rmtree(tmp, True)
 
 def reader():
     print("\n== a child who cannot read: each screen from the address to a game ==")
@@ -166,7 +223,7 @@ def reader():
             p.hush(); p.tap("#createGo"); ok(p.ev("document.getElementById('cpages').dataset.tab") == tab and p.said() != [], f"{tab} page: said by itself", p.said()); p.speaks("#create .nt-ear", ["Pick" if tab != "grade" else "What grade", "green button"], f"{tab} page")
             if tab == "grade": p.hush(); p.tap("#cpages .gs-btn"); ok(len(p.said()) == 1, "each of its buttons speaks", p.said())
             ok(p.ev("[...document.querySelectorAll('#createGo,#createBack')].every(b=>b.dataset.ic)"), f"{tab} page: pictures on both buttons")
-        p.tap("#createGo"); p.town(); ok(p.ev("SD.save.player.grade===1&&SD.Notices.young()"), "one of the youngest"); p.hush(); p.tap("#mapBtn"); ok("Where do you want to go" in " ".join(p.said()), "the Map: said by itself"); p.speaks("#townMap .nt-ear", ["Tap a picture"], "the Map")
+        p.tap("#createGo"); p.town(); p.hush(); p.tap("#mapBtn"); ok("Where do you want to go" in " ".join(p.said()), "the Map: said by itself"); p.speaks("#townMap .nt-ear", ["Tap a picture"], "the Map")
         p.hush(); p.tap('.tm-spot[data-id="cocoa"]'); p.wait_for("!document.getElementById('townCard').hidden", 60, "the card at the door"); time.sleep(.6); ok("want to play" in " ".join(p.said()), "the card at the door: said by itself", p.said()); p.speaks("#townCard .nt-ear", ["Cocoa", "play"], "the card at the door"); time.sleep(.4); p.shot("4-spoken-card-with-its-speaker.png"); p.tap("#tcNo")
         p.ev("SD.App.enterLodge();0"); p.wait_for("SD.App.mode==='lodge'&&!document.getElementById('fade').classList.contains('on')", 60, "the lodge"); ok(not p.ev("document.getElementById('banner').classList.contains('show')&&/snow/.test(bannerText.textContent)"), "no “Tap the snow” in the lodge"); time.sleep(1.5); p.hush()
         p.ev("SD.Lodge.go('pets',{ask:true});0"); p.wait_for("!document.getElementById('confirm').hidden", 60, "the counter's question"); ok("want to enter" in " ".join(p.said()), "a counter: said by itself", p.said()); p.speaks("#confirm .nt-ear", ["enter", "Yes", "No"], "a counter"); p.tap("#cfYes")
@@ -184,7 +241,6 @@ def test():
         p.go(); p.sign_in("test"); p.ev(f"SD.Account.join({json.dumps(code)}).then(()=>0)"); p.ev("SD.Account.makePlayer(SD.Kid.randomLook(),1).townSeen={tour:{v:1,step:5,done:1}};SD.save.persist(true);0"); p.play(); p.hush()
         p.wait_for(show, 90, "the notice"); ok(p.ev("cfNo.hidden") and any("start again" in x and "badge" in x for x in p.said()), "shown and said aloud in the town, with one button", p.said()); time.sleep(.6); p.shot("5-pilot-reset-notice.png"); p.speaks("#confirm .nt-ear", ["start again", "badge", "share"], "the notice"); p.tap("#cfYes"); ok(p.ev("!SD.E.paused"), "and the game goes on")
         p.go(); p.play(); ok(not p.maybe(show, 25), "once on a device")
-        p.ev("SD.save.settings.roamLimit=0;0"); day = lambda n: time.strftime("%Y-%m-%d", time.gmtime(time.time() + n * 86400)); p.ev(f"SD.Account.boot.pilot_ends='{day(5)}';0"); ok(p.maybe(show, 60), "with a date from the server: once more in the last week", p.ev("[SD.App.mode,SD.E.paused,SD.Town.isIntro(),SD.Town.asking(),SD.A.isSpeaking(),speechSynthesis.speaking,document.getElementById('dock').hidden,[...document.querySelectorAll('.screen,.card')].filter(e=>e.getClientRects().length).map(e=>e.id||e.className),SD.Account.connected,SD.Account.klass,SD.Account.boot.pilot_ends,localStorage['snowDay.notices.v1']]")); p.tap("#cfYes"); ok(not p.maybe(show, 15), "and only once")
 
 PARTS = {"start": start, "held": held, "middle": middle, "back": back, "wifi": wifi, "reader": reader, "test": test}
 def main():

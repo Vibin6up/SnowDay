@@ -133,20 +133,12 @@ PACKED = """# Send the ready-made compressed copy when there is one and the brow
 </IfModule>
 """
 
-SW_OFF = """/* Snow Day: the copy for a start without wifi is switched off (tools/make_web.py --no-offline). This deletes it, then itself. */
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith("snowday-game-")) await caches.delete(k);
-  await self.registration.unregister();
-})()));
-"""
-
-def offline_copy(on):
-    """The file must stay on the site also when it is off: a browser that finds none keeps the worker it has."""
+def offline_copy(on, build):
+    """sw.js is there in every build: a browser that finds none keeps the worker it has. When it is off, the file takes the worker away."""
+    shutil.copy2(os.path.join(ROOT, "tools", "release", "sw.js" if on else "sw-off.js"), at("sw.js"))
     if on:
-        shutil.copy2(os.path.join(ROOT, "tools", "release", "sw.js"), at("sw.js"))
+        write("sw-live.txt", f"snowday {build}\n")      # what a device asks for at each start: is my copy still the live release?
         write("index.html", read("index.html").replace('<meta name="snowday-build"', '<meta name="snowday-offline" content="on">\n<meta name="snowday-build"'))
-    else: write("sw.js", SW_OFF)
 
 def stop(why):
     sys.exit(f"make_web: {why} Nothing zipped.")
@@ -312,7 +304,7 @@ def main():
         print("privacy pages: " + (f"DRAFT, with the banner ({len(missing)} things open)" if a.legal_draft else "filled in and approved"))
     stamp_assets()
     stamp_pages(build)
-    offline_copy(not a.no_offline)
+    offline_copy(not a.no_offline, build)
     write_htaccess(a.index, not a.report_only_csp, a.packed_models)
 
     files = walk()

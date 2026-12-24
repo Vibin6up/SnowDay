@@ -131,7 +131,8 @@ def main():
         shutil.copy2(os.path.join(here, "snowday-run.php"), out)
         with open(os.path.join(here, "pointer.txt"), encoding="utf-8") as fh: pointer = fh.read()
         with open(os.path.join(here, "switch.sh"), encoding="utf-8") as fh: script = fh.read()
-        with open(os.path.join(out, "switch.sh"), "w", encoding="utf-8", newline="\n") as fh: fh.write(script.replace("__POINTER__\n", pointer))
+        with open(os.path.join(here, "sw-off.js"), encoding="utf-8") as fh: sw_off = fh.read()
+        with open(os.path.join(out, "switch.sh"), "w", encoding="utf-8", newline="\n") as fh: fh.write(script.replace("__POINTER__\n", pointer).replace("__SW_OFF__\n", sw_off))
         with open(os.path.join(out, "3-htaccess.txt"), "w", encoding="utf-8", newline="\n") as fh: fh.write(pointer.replace("__LIVE__", name).replace("__PREVIOUS__", "none"))
         with open(os.path.join(out, "release.json"), "w", encoding="utf-8", newline="\n") as fh: json.dump(info, fh); fh.write("\n")
         with open(os.path.join(out, "SHA256SUMS"), "w", encoding="utf-8", newline="\n") as fh:

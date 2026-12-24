@@ -1,11 +1,11 @@
 /* Snow Day core: what a child has to be told, in a picture, a short sentence and a voice, and the way back (pilot fixes, 12-23).
 
      SD.Notices.ear(box, text)   a speaker button in box that reads text (a string or a function) aloud
-     SD.Notices.tell(text)       say it by itself, to a child of the youngest classes only: see young()
+     SD.Notices.tell(text)       say it by itself, to everybody who has reading aloud on: never by the level (D60)
      SD.Notices.back()           what the browser's Back button does: one screen back, or "Leave Snow Day?"
 
    The notices: the server does not answer (title card; SD.Account.resting), it answers again, a guest is playing (badge). Those
-   for a signed-in child are at the end of account_ui.js. None opens over a question, a game or another card. Last: the copy of the game for a start without wifi (tools/release/sw.js), only in a built release. */
+   for a signed-in child are at the end of account_ui.js. None opens over a question, a game or another card. */
 (function (SD) {
   "use strict";
   const U = SD.U, A = SD.A, UI = SD.UI, $ = U.$, S = SD.save, Acc = SD.Account, N = SD.Notices = {};
@@ -22,12 +22,7 @@
   };
   const mode = () => (SD.App ? SD.App.mode : "title"), up = (id) => { const e = $(id); return !!e && !e.hidden; };
 
-  /** Is this child, or the last one on this computer, in the youngest classes or on the easiest questions? Unknown counts as yes. Never shown. */
-  N.young = function () {
-    const p = S.player || (Acc && Acc.player()) || S.players.filter((x) => !Acc || Acc.onTitle(x)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
-    return !p || p.grade === 1 || !!(p.qs && SD.Q && SD.Q.code && ["math", "ela"].some((s) => p.qs[s] && ["K", 1].some((l) => SD.Q.code(s, l) === p.qs[s])));
-  };
-  N.tell = (text) => { if (N.young()) A.say(text); };
+  N.tell = (text) => A.say(text);
   N.ear = function (box, text) {
     const b = document.createElement("button"); b.type = "button"; b.className = "icon-btn nt-ear"; b.setAttribute("aria-label", "Read it to me"); b.innerHTML = EAR;
     b.onclick = (e) => { e.stopPropagation(); A.unlock(); if (A.on) A.say(typeof text === "function" ? text() : text, true); else UI.toast("The sound is off."); };
@@ -65,11 +60,11 @@
     again.disabled = false; words.textContent = WORDS.rest;
     if (Acc.resting && mode() === "title") A.say(WORDS.still);
   };
-  /* Browsers stay silent until the first tap. A tap beside the buttons is a question: then the title says what to do, after the greeting. */
+  /* Browsers are silent until a tap. One beside the buttons is a question: the title says what to do, after the greeting. */
   let told = "";
   function firstTap(e) {
     if (e.isTrusted === false || mode() !== "title" || (e.target.closest && e.target.closest("button,a,input,.acct"))) return;
-    const now = Acc ? Acc.state + Acc.resting : ""; if (told === now || !N.young()) return;
+    const now = Acc ? Acc.state + Acc.resting : ""; if (told === now) return;
     told = now;
     setTimeout(() => A.onIdleSpeech(() => {
       if (mode() !== "title" || up("acctScreen") || !A.on || S.settings.readAloud === false) return;
@@ -119,11 +114,10 @@
   window.addEventListener("pointerdown", firstTap); window.addEventListener("keydown", firstTap);
 
   /* ---------- Back ----------
-     Two steps of the browser's history belong to this page, so that Back comes here first. A browser counts such a step only
-     when somebody has touched the page before it was made: so they are made at a tap or a key, one for each. */
+     Two steps of the history are ours, so Back comes here first. A browser counts a step only when it was made after a tap or key. */
   const DEEP = 2, CLOSE = { settings: "settingsClose", accessModal: "accessClose", goalsModal: "goalsClose", yardSpotModal: "ysClose", townMap: "tmClose", remediationModal: "remedLater", gsPicker: "gsDone", audioMixer: "soundBtn", townCard: "tcNo", results: "resGo" };
   const deep = () => (history.state && +history.state.sd) || 0; let at = 0;
-  const deeper = () => { try { history.pushState({ sd: deep() + 1 }, ""); at = deep(); } catch (e) { /* a browser that has had enough of them */ } };
+  const deeper = () => { try { history.pushState({ sd: deep() + 1 }, ""); at = deep(); } catch (e) { /* too many */ } };
   const touched = (e) => { if (e.isTrusted !== false && SD.App && deep() < DEEP) deeper(); };
   N.back = function () {
     const press = (id) => { $(id).click(); return id; };
@@ -151,14 +145,5 @@
     ["pointerup", "keydown"].forEach((n) => window.addEventListener(n, touched, true));
     window.addEventListener("pageshow", () => { at = deep(); });
     window.addEventListener("popstate", () => { const was = at; at = deep(); if (at >= was) return; if (!at) deeper(); N.back(); });
-  }
-
-  /* ---------- A copy of the game for a start without wifi ---------- */
-  const build = document.querySelector('meta[name="snowday-build"]'), sw = navigator.serviceWorker;
-  if (build && document.querySelector('meta[name="snowday-offline"]') && sw && window.isSecureContext) {
-    try { performance.setResourceTimingBufferSize(1500); } catch (e) { /* the list may end early: the rest is kept next time */ }
-    const keep = () => sw.ready.then((r) => { if (SD.Assets && SD.Assets.status().pending.length) return; r.active.postMessage({ keep: build.content, files: performance.getEntriesByType("resource").map((x) => x.name) }); });
-    const go = () => sw.register("sw.js", { updateViaCache: "none" }).then(() => { keep(); setInterval(keep, 60000); }).catch(() => { /* not allowed here: the game needs the net to start, as before */ });
-    window.addEventListener("load", () => setTimeout(go, 5000));
   }
 })(window.SD);

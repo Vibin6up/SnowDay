@@ -174,6 +174,13 @@ Command: `php ~/snowday-app/bin/flags.php neighborhoods off`
 `mp_snowball`. Starts as: `off`. In the pilot: off. Not built yet: leave it off.
 Command: `php ~/snowday-app/bin/flags.php mp_snowball off`
 
+### A start without wifi (no flag: a command of the release)
+Starts as: on. In the pilot: on. A device that has played opens the game also when the site gives no answer. Off for everybody now: `sh switch.sh offline off`, in the folder of the release you uploaded last. *You see it:* `sh switch.sh status` there says "start without wifi: switched off". Children notice nothing while the wifi works; without it, a reload shows the browser's own "no internet" page. More: `docs/RELEASE.md`, part 5.
+Such a start asks "Are you (name)?" for the child who was signed in last, as an open page does, for as long as that sign-in is good. On a shared device children sign out at the end; "sign out everywhere" reaches a device when it has a network again.
+
+### The notice that the pilot starts over (no switch)
+Each device shows it once. There is no reminder in the last week, because the server is not told the last day: tell the classes yourself.
+
 ### Switches that no page shows
 | Switch | Starts as | In the pilot | What it does |
 |---|---|---|---|
