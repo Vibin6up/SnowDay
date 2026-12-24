@@ -212,13 +212,12 @@ def alone(t):
 
 def switches(t):
     t.open("Switched off for the class (this computer's settings)", settings={"firstRunTutorial": False}); t.quiet("it never starts")
-    t.open("Switched off for the class (signed in)", inject="window.__cfg=1;document.addEventListener('DOMContentLoaded',()=>{SD.Account={config:{settings:{firstRunTutorial:false}},user:null,onTitle:()=>true,isAccount:()=>false}});")
-    t.quiet("it never starts")
+    # signed in, the class's switch lands in the same setting (C.TABLE in js/core/sync.js): tools/test_settings_reach.py, part "signin"
     t.open("Switched off in the middle"); t.look("hello"); t.b.key("Enter"); t.view("walk"); t.b.ev("SD.save.settings.firstRunTutorial=false;SD.save.persist(true);0"); t.reload(); t.quiet("it does not go on")
     t.open("Switched off for the class while it shows (the settings come late)"); t.look("hello"); was = t.b.ev("JSON.stringify(SD.save.player.townSeen.tour)")
-    t.b.ev("SD.Account={config:{settings:{firstRunTutorial:true}},onTitle:()=>true,isAccount:()=>false};0"); time.sleep(.5); t.ok(t.b.ev("!!window.SD_TOUR"), "true: it goes on")
-    t.b.ev("SD.Account.config.settings={};0"); time.sleep(.5); t.ok(t.b.ev("!!window.SD_TOUR"), "absent: it goes on")
-    t.b.ev("SD.Account.config.settings.firstRunTutorial=false;0"); t.need("!window.SD_TOUR&&!SD.Town.tour", "false: it stops"); t.ok(t.b.ev("JSON.stringify(SD.save.player.townSeen.tour)") == was, "false: it stops and marks nothing")
+    t.b.ev("SD.save.settings.firstRunTutorial=true;0"); time.sleep(.5); t.ok(t.b.ev("!!window.SD_TOUR"), "true: it goes on")
+    t.b.ev("delete SD.save.settings.firstRunTutorial;0"); time.sleep(.5); t.ok(t.b.ev("!!window.SD_TOUR"), "absent: it goes on")
+    t.b.ev("SD.save.settings.firstRunTutorial=false;0"); t.need("!window.SD_TOUR&&!SD.Town.tour", "false: it stops"); t.ok(t.b.ev("JSON.stringify(SD.save.player.townSeen.tour)") == was, "false: it stops and marks nothing")
 
 def free(t):
     """Nothing is locked: the closet, the lodge, a Brain Boost, another game and the title all work in the middle."""
