@@ -37,22 +37,29 @@ verify. Be specific enough that the builder can fix each item without asking.
   meant to stand for a Chromebook are still taken with CPU throttling and must say which drawing mode was used.
   Do not use `--use-angle=vulkan`: in headless mode it loses the graphics context in the wardrobe and snowman.
 
-## Never end your turn to wait (owner's rule, 12-23)
+## Never end your turn to wait, and never wait long (owner's rules, 11-27 and 12-23; corrected 12-24)
 
-Every time an agent stops while its own background job is still running, the orchestrator is woken with its whole
-context just to read "still waiting". That burns the owner's usage for nothing. So:
+Two things burn the owner's usage for nothing. An agent that stops while its own job is still running wakes the
+orchestrator with its whole context just to read "still waiting". And **waiting is not free for you either**: your
+prompt cache expires after 5 idle minutes, and the next turn then re-sends your whole context at full price. So:
 
 - **Your turn ends exactly once: with your final report.** Never stop to wait, never send "still waiting", never
   hand back an interim note.
-- **Long commands:** run them in the FOREGROUND with the Bash timeout set to 600000 (10 minutes) when they fit.
-- **Longer than that:** start the command in the background writing to a log file, then block with the wait script,
-  in the foreground, timeout 600000, and repeat until it says done:
-  `~/.cache/snowday-tools/waitfor file <log> '<a line the command prints when finished>'`, or
-  `~/.cache/snowday-tools/waitfor pid <process id>`, or `~/.cache/snowday-tools/waitfor cmd '<shell test>'`.
-  It checks every 5 seconds and costs no tokens while it waits. Exit 124 means "not yet": call it again.
+- **No tool call of yours may run longer than 270 seconds.** Set the Bash timeout to at most 270000. This holds on
+  every model version, whatever any other file or prompt says.
+- **A command that takes under 4 minutes:** run it in the foreground.
+- **Anything longer:** start it in the background writing to a log file, then wait with the wait script, in the
+  foreground, timeout 270000: `~/.cache/snowday-tools/waitfor file <log> '<a line the command prints when finished>'`,
+  or `~/.cache/snowday-tools/waitfor pid <process id>`, or `~/.cache/snowday-tools/waitfor cmd '<shell test>'`.
+  One call waits at most 240 seconds. Exit 124 means "not yet": call it again in your NEXT message.
+  **One wait per message. Never put several waits in one message**: they run one after another and add up past 5 minutes.
   Make your long command print a clear last line (for example `echo "ALL DONE exit=$?"`) so there is something to wait for.
-- Do other useful work of your package while something runs; only block when nothing else is left.
-- Do not use `sleep` loops typed by hand, and do not poll with repeated short commands.
+- Do other useful work of your package while something runs; only wait when nothing else is left.
+- Do not use `sleep` loops typed by hand, never a `pgrep -f` loop (it matches itself), and do not poll with repeated
+  short commands.
+- **Keep your context small.** Read only what your package needs, find code by name with grep, keep tool output short
+  (`tail`, `grep`, `cut`), and do not re-read a file you already read. You do one package, report once, and stop: a
+  fix round after your report goes to a fresh agent.
 
 **Two more rules (12-23):**
 - Before your final report, make sure every process you started has fully EXITED (server instance down, browsers
