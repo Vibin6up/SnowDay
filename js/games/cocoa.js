@@ -1144,6 +1144,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(null);
       const ms = Math.round(performance.now() - t0);
       const ok = cur.mode === "pick" ? !!cur.list[ans].correct : ans === cur.value;
+      q.picked = cur.mode === "pick" ? cur.list[ans] : String(ans);
       ctx.Q.record(q, ok, ms);
       await finishOrder(c, q, ok, ans, rightA);
     }

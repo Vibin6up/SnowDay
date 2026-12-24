@@ -81,7 +81,7 @@
   /** The active player's grade (1-5, default 3) and subject ("ela" | "math" | "both"). */
   Q.grade = () => { const p = player(); return p && p.grade >= 1 && p.grade <= 5 ? p.grade : 3; };
   Q.subject = () => { const p = player(); return (p && p.subject) || "both"; };
-  Q.isOn = (s) => (settings().skills || {})[s.id] !== false;
+  Q.isOn = (s) => (settings().skills || {})[s.id] !== false && !(settings().off || []).includes(Q.code(s.id, "*"));   // off: what a class has switched off, as codes (sync.js)
 
   /* ---------- Question levels ----------
      How hard the questions are, for math and ELA apart: 1 to 5 (normally the player's grade), or "K", below 1, for a
@@ -156,7 +156,7 @@
   };
   function bagKey(o) {
     const p = player(), on = settings().skills || {};
-    return [p ? p.id : "-", Q.level("math", o.grade) + "/" + Q.level("ela", o.grade), o.subject || Q.subject(), o.inWorld ? 1 : 0, skills.length, Object.keys(on).filter((k) => on[k] === false).sort().join(",")].join("|");
+    return [p ? p.id : "-", Q.level("math", o.grade) + "/" + Q.level("ela", o.grade), o.subject || Q.subject(), o.inWorld ? 1 : 0, skills.length, (settings().off || []).join(), Object.keys(on).filter((k) => on[k] === false).sort().join(",")].join("|");
   }
   function isAudioSafe(q) {
     if (!q || !Array.isArray(q.answers)) return false;
@@ -713,7 +713,7 @@
           w.appendChild(b);
           b.onclick = () => {
             if (done || !ready || b.disabled || card.classList.contains("need-tap")) return; tries++; A.unlock(); A.hush();
-            const now = performance.now();
+            const now = performance.now(); q.tries = tries; q.last = a; if (tries < 3) q[tries === 1 ? "picked" : "picked2"] = a;   // for the answer log
             if (firstMs == null) { firstMs = Math.round(now - t0); q.tapMs = Math.round(openAt == null ? now - t0 : Q.shownMs() - openAt); q.rushed = !assisted && firstMs < minRead; }
             const hasty = !assisted && (tries === 1 ? q.rushed : now - lastTap < 800);
             lastTap = now;

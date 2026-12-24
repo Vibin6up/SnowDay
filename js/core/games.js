@@ -150,13 +150,8 @@
     if (SD.save.roundOpen) SD.save.roundOpen(true);
     return c.gain;
   }
-  /** Was this once-a-day bonus already paid today? For now the session log in the save remembers it. That log is a queue
-      for the server: once something empties it, the bonus could be paid twice a day. The save package must provide a
-      player.jingleDay field ("2026-12-22"); read and write that here instead as soon as it exists. */
-  function paidToday(gameId, kind) {
-    const p = SD.save.player, day = SD.save.dayKey();
-    return !!(p && p.pendingSync.some((s) => s && s.type === "session" && s.game === gameId && s.day === day && s.daily === kind));
-  }
+  /** Was the studio's once-a-day bonus already paid today, on any computer? The save remembers the day. */
+  const paidToday = () => { const p = SD.save.player; return !!p && p.jingleDay === SD.save.dayKey(); };
 
   const BLIND_ADVENTURES = {
     snowball: {
@@ -532,7 +527,7 @@
       /** Ask for a once-a-day bonus (kind from the table). Returns the coins finish() will add: 0 when it was paid today
           already or the work is not all done. total = questions in the round. */
       daily(kind, total) {
-        if (!(rewardOf(def.id).daily || {})[kind] || paidToday(def.id, kind)) return 0;
+        if (!(rewardOf(def.id).daily || {})[kind] || paidToday()) return 0;
         const n = Games.payout(def.id, Object.assign({}, me.tally, { total, work: me.work, daily: kind })).daily;
         if (n) me.daily = kind;
         return n;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 $card = 'card card.id card.display_name card.pictures card.pictures.[] card.locked';
 $me = '';
-foreach (['user.id', 'user.role', 'user.approval', 'user.display_name', 'user.needs_code', 'user', 'notice', 'class', 'class.id', 'class.name', 'class.room_number', 'csrf', 'session', 'session.expires_at',
+foreach (['user.id', 'user.role', 'user.approval', 'user.display_name', 'user.needs_code', 'user', 'notice', 'class', 'class.id', 'class.name', 'class.room_number', 'csrf', 'seal', 'session', 'session.expires_at',
     'session.idle_expires_at', 'session.elevated_until', 'flags', 'flags.guest_play', 'flags.allow_classless_students', 'flags.answers_upload', 'flags.wallet_authority', 'flags.neighborhoods', 'flags.mp_snowball'] as $name) {
     $me .= " me.$name";
 }

@@ -146,19 +146,46 @@
   }
   const streaksOf = (p) => (p.skillStreaks && typeof p.skillStreaks === "object" && !Array.isArray(p.skillStreaks) ? p.skillStreaks : (p.skillStreaks = {}));
 
-  /** The lesson to show next: { skillId, alertId }, or null. The next one in line moves up when there is none. */
+  /* Whose it is: all of it lies in the player, so the next child at a shared computer never gets the last one's lesson.
+     An account's save names no skill and no level (D73): its tries lie under Q.code(skill, "*"), and the waiting lesson is
+     { code: Q.code(skill, a level) }, which is also what the server takes. Everybody else's has the skill's id. */
+  const keyOf = (id) => (SD.save && SD.save.skillKey ? SD.save.skillKey(id) : id);
+  const allSkills = () => (SD.Q && SD.Q.realSkills ? SD.Q.realSkills() : []);
+  /** The skill of a waiting lesson, "" when this game has none such. */
+  function skillOf(r) {
+    if (!r || r.skillId || !r.code) return (r && r.skillId) || "";
+    const sk = allSkills().find((s) => s.grades.some((g) => SD.Q.code(s.id, g) === r.code));
+    return sk ? sk.id : "";
+  }
+  /** What is kept of a lesson that waits. The level only makes the code one the server knows: the lesson asks for it when it opens. */
+  function record(skillId, alertId) {
+    const sk = SD.save && SD.save.account && SD.Q.byId[skillId]; if (!sk) return { skillId, alertId };
+    const at = levelOf(skillId);
+    return { code: SD.Q.code(skillId, sk.grades.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a))) };
+  }
+
+  /** The lesson to show next (see record()), or null. The next one in line moves up when there is none. */
   function pendingOf(p) {
     if (!p) return null;
-    if (p.pendingRemediation && p.pendingRemediation.skillId) return p.pendingRemediation;
-    const s = streaksOf(p), id = Object.keys(s).find((k) => s[k] & WAITS);
-    if (!id) return null;
-    s[id] = NEW;
-    return (p.pendingRemediation = { skillId: id, alertId: null });
+    if (skillOf(p.pendingRemediation)) return p.pendingRemediation;
+    const s = streaksOf(p); p.pendingRemediation = null;
+    for (const k of Object.keys(s)) {
+      if (!(s[k] & WAITS)) continue;
+      s[k] = NEW;
+      const id = SD.Q && SD.Q.byId && SD.Q.byId[k] ? k : (allSkills().find((x) => keyOf(x.id) === k) || {}).id;
+      if (id) return (p.pendingRemediation = record(id, null));
+    }
+    return null;
+  }
+  /** Put a lesson in line behind the one that waits already (sync.js: two devices had one each). */
+  function queue(p, r) {
+    const id = skillOf(r); if (!id || id === skillOf(p.pendingRemediation)) return;
+    const s = streaksOf(p), k = keyOf(id); s[k] = history(s[k]) | WAITS;
   }
   /** This lesson is done with (seen, or not wanted any more). The skill starts from nothing. */
   function drop(p) {
     if (!p || !p.pendingRemediation) return;
-    streaksOf(p)[p.pendingRemediation.skillId] = NEW;
+    const id = skillOf(p.pendingRemediation); if (id) streaksOf(p)[p.pendingRemediation.code ? SD.Q.code(id, "*") : id] = NEW;
     delete p.pendingRemediation;
     persist();
   }
@@ -174,16 +201,16 @@
     const p = activePlayer();
     if (!p || !skillId) return;
     notNow = null;
-    const s = streaksOf(p), was = history(s[skillId]), head = p.pendingRemediation;
+    const s = streaksOf(p), key = keyOf(skillId), was = history(s[key]), head = skillOf(p.pendingRemediation);
     let now = NEW | (was & WAITS) | ((was << 1 | (correct ? 0 : 1)) & TRIES);
-    const waiting = !!(was & WAITS) || !!head && head.skillId === skillId;
+    const waiting = !!(was & WAITS) || head === skillId;
     if (!correct && !waiting && missesIn(now) >= MISSES) {
       const alertId = emitTeacherAlert(p, skillId, skillInfo(skillId).name, (q && q.grade) || p.grade || 3);
       // the level is not kept here (D73): the lesson asks SD.Q for it when it opens
-      if (head && head.skillId) { now = NEW | WAITS; delete s[skillId]; }      // written again below, as the last in line
-      else { now = NEW; p.pendingRemediation = { skillId, alertId }; }
+      if (head) { now = NEW | WAITS; delete s[key]; }      // written again below, as the last in line
+      else { now = NEW; p.pendingRemediation = record(skillId, alertId); }
     }
-    s[skillId] = now;
+    s[key] = now;
     persist();
   }
 
@@ -327,7 +354,7 @@
         clearTimeout(closeTimer);
         if (SD.A && typeof SD.A.hush === "function") SD.A.hush();
         if (later) notNow = player && player.id;
-        else if (player && player.pendingRemediation && player.pendingRemediation.skillId === skillId) drop(player);
+        else if (player && skillOf(player.pendingRemediation) === skillId) drop(player);
         if (SD.Whiteboard && SD.Whiteboard.mode() === "lesson") SD.Whiteboard.setQuestion(null);
         modal.hidden = true;
         if (SD.E) SD.E.paused = wasPaused;
@@ -489,7 +516,7 @@
     for (let next; (next = pendingOf(p));) {
       // the teacher switched this skill off since the misses: drop the refresher (the teacher alert stays)
       // so does a child whose questions in this subject are pictures now: these lessons have to be read
-      const id = next.skillId, sk = SD.Q && SD.Q.byId && SD.Q.byId[id];
+      const id = skillOf(next), sk = SD.Q && SD.Q.byId && SD.Q.byId[id];
       if (SD.Q && SD.Q.isOn && (!SD.Q.isOn({ id }) || sk && SD.Q.level(sk.subject) === "K")) { drop(p); continue; }
       return openModal(id, levelOf(id), next.alertId || null, p);
     }
@@ -497,7 +524,7 @@
   }
 
   SD.Remediation = {
-    LAST, MISSES,
+    LAST, MISSES, NEW, WAITS, history, skillOf, queue,
     recordAnswer,
     maybeShow,
     hasPending: (p) => !!pendingOf(activePlayer(p)),

@@ -72,6 +72,12 @@ final class SkillList
         return hash('fnv1a32', "$id:" . ($grade === self::K ? 'K' : $grade));
     }
 
+    /** One skill at whatever grade, for the child's own counts in a save section: the token's function of "<skill id>:*". */
+    public static function code(string $id): string
+    {
+        return hash('fnv1a32', "$id:*");
+    }
+
     /** The way back, for answers that a browser reports. @return array{id:string, grade:int}|null null = not one of the game's */
     public static function fromToken(string $token): ?array
     {

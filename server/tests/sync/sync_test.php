@@ -241,6 +241,9 @@ same(['pet' => 'pet:fox', 'petMeta' => ['fox' => ['name' => 'other', 'gender' =>
     json_decode($stored, true), 'stored: the ids, colours and numbers as they were, "other" for each made-up text, the made-up field gone');
 ok(!preg_match('/Maya|Elm|poo|secret|meet/i', $stored . json_encode($browser['olga']->call('GET', '/me/save')['json'])), 'none of those words is in the table or in the save');
 same(['equip' => ['r' => 'ok', 'rev' => 1, 'cleaned' => 4]], $sec2(['equip' => ['rev' => 1, 'value' => $typed]]), 'the same document again changes nothing: it is the stored one once cleaned');
+$listed = ['petMeta' => ['fox' => ['name' => 'Frosty', 'gender' => 'girl'], 'cat' => ['name' => 'Zinnia']]];
+$sec2(['equip' => ['rev' => 1, 'value' => $listed]]);
+same($listed, json_decode($s->row('SELECT equip_json FROM player_profiles WHERE user_id = ?', [$id('olga')])['equip_json'], true), 'pet names picked from the list (js/core/pet_names.js) are kept as they are');
 
 // The practice record of the K questions (D106) and the first-time tour: kept, as numbers, and never bigger than its limits.
 $practice = ['n' => 41, 'at' => ['0' => [3, 1, 2, 44], '51' => [1, 0, 0, 0]]];
@@ -254,6 +257,20 @@ same([52, [9999, 0, 9, 1000000000], ['at', 'n'], true], [count(($p = $kept()['pr
 foreach (['a sentence', ['at' => 'x'], ['n' => 3, 'at' => ['4' => 'text', '9' => [1, 2]]]] as $i => $odd) {
     $sec2(['progress' => ['rev' => 2 + $i, 'value' => ['practice' => $odd, 'steps' => $i]]]);
     ok(!isset($kept()['practice']) && $kept()['steps'] === $i, 'a practice record that is none is left out, the rest is saved');
+}
+// How the child does in each skill: codes and numbers, only for skills there are, never bigger than its limits.
+$codeOf = fn (string $id): string => hash('fnv1a32', "$id:*");
+$history = ['at' => [$codeOf('m3_mult') => [31, 40, 8, 10, 63], $codeOf('m4_mult') => [3, 9, 1, 4, 2], $codeOf('e0_first') => [1, 1, 1, 1, 0]], 'next' => skill_token('m3_area', 3)];
+$rev = (int) $s->row('SELECT progress_rev FROM player_profiles WHERE user_id = ?', [$id('olga')])['progress_rev'];
+same(['progress' => ['r' => 'ok', 'rev' => $rev + 1]], $sec2(['progress' => ['rev' => $rev, 'value' => ['history' => $history]]]), 'the history of the skills is saved, nothing cleaned');
+same($sorted($history), $sorted($kept()['history']), 'as it was');
+$every = array_fill_keys(array_map($codeOf, array_keys(SnowDay\Settings\SkillList::all())), [5e9, -4, 'x', 1.5, 200000]);
+$r = $sec2(['progress' => ['rev' => $rev + 1, 'value' => ['history' => ['at' => $every + array_fill_keys(array_map(fn ($i) => sprintf('%08x', $i), range(1, 150)), [1, 1, 1, 1, 1]), 'next' => 'deadbeef', 'note' => 'my name']]]])['progress'];
+same(['ok', true], [$r['r'], $r['cleaned'] > 150], 'made-up codes, numbers and fields are cleaned away');
+same([count($every), [99999, 0, 0, 1, 99999], ['at'], true], [count(($h = $kept()['history'])['at']), $h['at'][$codeOf('m3_mult')], array_keys($h), strlen(json_encode($h)) < 5000], 'one entry for each skill there is, each number within its limit');
+foreach (['m3_mult', ['at' => ['m3_mult' => [1, 1, 1, 1, 1]]], ['at' => [$codeOf('m3_mult') => [1, 2]]]] as $i => $odd) {
+    $r = $sec2(['progress' => ['rev' => $rev + 2, 'value' => ['steps' => $i, 'history' => $odd]]])['progress'];
+    ok(($r['r'] === 'refused' && $r['code'] === 'bad_section') || !str_contains(json_encode($kept()), 'm3_mult'), 'a skill id never gets in');
 }
 
 // Two devices save the same section at the same moment: one wins, the other is told.
