@@ -8,6 +8,7 @@ Usage:  python3 tools/test_tabs.py [--tabs 13] [--root DIR]      Exit code 0 = p
 import argparse, json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot
+from qa import driver
 
 class OldAndNew(shot.Handler):
     """/old/ is the same game with the save.js from before F-07: what a tab left open over that update runs."""
@@ -21,7 +22,7 @@ shot.Handler = OldAndNew
 FAILS = []
 def ok(name, good, info=""):
     print("PASS" if good else "FAIL", name, info, flush=True)
-    if not good: FAILS.append(name)
+    if not driver.check(good, name): FAILS.append(name)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -31,7 +32,7 @@ def main():
     pl = lambda i, coins: {"id": f"p{i}", "name": f"Kid{i}", "grade": 3, "coins": coins, "created": 1}
     base = {"v": 3, "roamLimit": 0, "quality": "low", "sound": False, "music": False}
     save = lambda *p: {"players": list(p), "settings": base}
-    with shot.Browser({"w": 1366, "h": 600, "seed": save(pl(1, 0)), "outDir": "test-results/tabs"}) as b:
+    with driver.Browser({"w": 1366, "h": 600, "seed": save(pl(1, 0)), "outDir": "test-results/tabs"}) as b:
         first, bad = b.call("GET", "/window"), []
         to = lambda h: b.call("POST", "/window", {"handle": h})
         def ready():
@@ -105,12 +106,7 @@ def main():
 
         # a tab killed in the background (the browser may do that at any time) keeps what was earned
         def kill(h):
-            to(h)
-            try: b.call("POST", "/goog/cdp/execute", {"cmd": "Page.crash", "params": {}}, timeout=6)
-            except Exception: pass
-            try: b.call("DELETE", "/window", timeout=6)
-            except Exception: pass
-            to(first); time.sleep(1)
+            to(h); b.crash_tab(); to(first); time.sleep(1)
         start(save(pl(1, 100))); hide = "Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));"
         soon = lambda js, ms: f"new Promise(r=>setTimeout(()=>{{{js};r(1)}},{ms}))"
         h = tab(); b.ev(hide + "SD.save.addCoins(1);" + soon("SD.save.addCoins(7)", 300)); time.sleep(3); kill(h); c1 = disk()["coins"]
@@ -127,4 +123,4 @@ def main():
         only(); ok("no page or console errors", not bad, str(bad[:3]))
     sys.exit(1 if FAILS else 0)
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": driver.main(main)

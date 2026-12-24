@@ -1,43 +1,53 @@
 #!/usr/bin/env python3
 """Open the art viewer in the test browser and print what the kit costs: draw calls, triangles, texture bytes, frame time.
 
-    python3 tools/art_check/viewer_numbers.py [--shots DIR] [--throttle 4]
+    python3 tools/art_check/viewer_numbers.py [--shots DIR] [--throttle 4]      every page, with timings
+    python3 tools/art_check/viewer_numbers.py --selftest                        the viewer's own check: fewer frames, same rules
 
 Runs with whatever browser tools/shot.py uses: set CHROME to the graphics-card launcher for card numbers, leave it
-unset for software drawing (the honest stand-in for a weak Chromebook). Exit 1 if a page fails to load or reports an error,
-or if the kit brings any texture of its own."""
+unset for software drawing (the honest stand-in for a weak Chromebook). Exit 1 if a page fails to load or reports an
+error, if the kit brings any texture of its own, or if a kid breaks a rule the contract gives the assembler: two draw
+calls near and mid, one far; the dressed-kid triangle budget; 25 bones."""
 import json, os, sys, time
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "art"))
 import shot
+import kitspec as K
 
+TOWN = "px=36&lod=2&q=low&hud=0"            # a classmate in town on a weak Chromebook: head 36 px, far level, low quality
 PAGES = [("empty_sky", "set=empty&preset=golden"), ("empty_sky_low", "set=empty&preset=golden&q=low"),
          ("props_day", "set=props&preset=golden"), ("props_night", "set=props&preset=aurora"),
          ("props_far", "set=props&preset=golden&lod=2"), ("props_x40", "set=props&preset=aurora&n=40"),
-         ("heads_day", "set=heads&preset=golden"), ("heads_night", "set=heads&preset=aurora"),
-         ("heads_mid", "set=heads&preset=golden&lod=1"),
-         ("props_day_low", "set=props&preset=golden&q=low"), ("props_night_low", "set=props&preset=aurora&q=low"),
-         ("props_x40_low", "set=props&preset=aurora&n=40&q=low&lod=1"), ("heads_day_low", "set=heads&preset=golden&q=low&lod=1"),
-         ("compare_large", "set=compare&preset=golden&px=380&hud=0"), ("compare_large_night", "set=compare&preset=aurora&px=380&hud=0"),
-         ("compare_closet", "set=compare&preset=golden&px=170&hud=0"), ("compare_town", "set=compare&preset=golden&px=36&hud=0"),
-         ("compare_smile", "set=compare&preset=golden&px=380&ex=happy&hud=0"), ("compare_laugh", "set=compare&preset=golden&px=380&ex=laugh&hud=0"),
-         ("compare_town_far", "set=compare&preset=golden&px=36&lod=2&hud=0")]
+         ("props_day_low", "set=props&preset=golden&q=low"), ("props_x40_low", "set=props&preset=aurora&n=40&q=low&lod=1"),
+         ("kid_near", "set=kid&preset=golden"), ("kid_mid", "set=kid&preset=golden&lod=1"), ("kid_far", "set=kid&preset=golden&lod=2"),
+         ("kid_k1_hat_phones", "set=kid&band=k1&hair=hair_puffs&ears=ear_phones&pose=wave&preset=indoors"),
+         ("kid_g45_beanie", "set=kid&band=g45&hair=hair_braids&hat=hat_wool&pose=throw&preset=twilight"),
+         ("bands", "set=bands&preset=golden"), ("poses", "set=poses&preset=golden&lod=1"), ("faces", "set=faces&preset=golden"),
+         ("hairs_phones", "set=hairs&ears=ear_phones&preset=morning&lod=1"), ("hairs_beanie_far", "set=hairs&hat=hat_wool&preset=midday&lod=2"),
+         ("compare_large", "set=compare&preset=golden&px=150&hud=0"), ("compare_town", "set=compare&preset=golden&px=36&lod=2&hud=0"),
+         ("row10_town_day", "set=row&preset=golden&" + TOWN), ("row10_town_aurora", "set=row&preset=aurora&" + TOWN),
+         ("kid1_town_low", "set=row&n=1&preset=golden&" + TOWN), ("class30_town_low", "set=crowd&n=30&preset=golden&" + TOWN),
+         ("class30_town_low_aurora", "set=crowd&n=30&preset=aurora&" + TOWN), ("class30_mid_high", "set=crowd&n=30&preset=golden&px=36&lod=1&hud=0")]
+QUICK = ("empty_sky", "props_day", "kid_near", "kid_mid", "kid_far", "kid_k1_hat_phones", "kid_g45_beanie", "faces", "hairs_phones", "hairs_beanie_far", "row10_town_aurora", "class30_town_low")
 
 
 def main():
     a = sys.argv[1:]
+    quick = "--selftest" in a
     shots = a[a.index("--shots") + 1] if "--shots" in a else None
     throttle = float(a[a.index("--throttle") + 1]) if "--throttle" in a else 0
+    pages = [p for p in PAGES if not quick or p[0] in QUICK]
     out, bad = {}, 0
-    with shot.Browser({"w": 1366, "h": 600, "outDir": shots or os.environ.get("TMPDIR", "/var/tmp"), "path": "art/viewer/index.html?" + PAGES[0][1]}) as b:
+    with shot.Browser({"w": 1366, "h": 600, "outDir": shots or os.environ.get("TMPDIR", "/var/tmp"), "path": "art/viewer/index.html?" + pages[0][1]}) as b:
         b.call("POST", "/timeouts", {"script": 120000})
         gl = None
-        for name, q in PAGES:
+        for name, q in pages:
             b.ev(f"window.SDV = null; location.search = '?{q}'; 0")
             time.sleep(0.6)
             try:
-                b.wait_for("window.SDV && (SDV.ok || SDV.error) ? 1 : 0", 40)
+                b.wait_for("window.SDV && (SDV.ok || SDV.error) ? 1 : 0", 60)
             except Exception as e:
                 print(f"FAIL {name}: the page did not finish loading ({e})"); bad += 1; continue
             err = b.ev("SDV.error || ''")
@@ -45,16 +55,25 @@ def main():
                 print(f"FAIL {name}: {err[:300]}"); bad += 1; continue
             if throttle:
                 b.cdp("Emulation.setCPUThrottlingRate", {"rate": throttle})
-            b.ev("SDV.measure(6); 0")                                     # warm up (shader compile, uploads)
-            r = json.loads(b.ev("JSON.stringify(SDV.measure(%d))" % (12 if throttle else 40)))
+            b.ev("SDV.measure(%d); 0" % (2 if quick else 6))               # warm up (shader compile, uploads)
+            r = json.loads(b.ev("JSON.stringify(SDV.measure(%d))" % (4 if quick else 12 if throttle else 40)))
             if throttle:
                 b.cdp("Emulation.setCPUThrottlingRate", {"rate": 1})
             gl = gl or b.ev("(function(){var g=SDV.renderer.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'?'})()")
             out[name] = r
             if r["kit_texture_bytes"] != 0:
                 print(f"FAIL {name}: the kit brought textures"); bad += 1
-            print(f"{name:20s} draws {r['draws']:4d} (kit {r['kit_draws']:3d})  tris {r['triangles']:7d}  textures {r['textures']} / {r['texture_bytes']:6d} B (kit 0)  "
-                  f"kit vertex data {r['kit_vertex_bytes']:7d} B  frame {r['frame_ms_median']:6.2f} ms median, {r['frame_ms_p90']:6.2f} ms 90th")
+            if r["kids"]:
+                lod = r["lod"]
+                if r["kid_draws_max"] > (1 if lod == 2 else K.KID_DRAW_CALLS):
+                    print(f"FAIL {name}: a kid costs {r['kid_draws_max']} draw calls at level {lod}; the contract allows {1 if lod == 2 else K.KID_DRAW_CALLS}"); bad += 1
+                if r["kid_over_budget"] > 0:
+                    print(f"FAIL {name}: a dressed kid is {r['kid_over_budget']} triangles over its budget at level {lod} ({K.KID_DRESSED_TRIS[lod]} with one head item; see kitspec.kid_budget)"); bad += 1
+                if r["kid_bones"] != len(K.KID_BONES):
+                    print(f"FAIL {name}: the kid has {r['kid_bones']} bones; the contract's skeleton has {len(K.KID_BONES)}"); bad += 1
+            kid = f"  kids {r['kids']:2d} (most: {r['kid_tris_max']} tris, {r['kid_draws_max']} draws)" if r["kids"] else ""
+            print(f"{name:24s} draws {r['draws']:4d} (kit {r['kit_draws']:3d})  tris {r['triangles']:7d}  textures {r['textures']} / {r['texture_bytes']:6d} B (kit 0)  "
+                  f"kit vertex data {r['kit_vertex_bytes']:7d} B  frame {r['frame_ms_median']:6.2f} ms median, {r['frame_ms_p90']:6.2f} ms 90th{kid}")
             if shots:
                 b.shot(name + ".png")
         errs = b.errors()
@@ -63,6 +82,8 @@ def main():
             print("page errors:", errs[:5]); bad += 1
     if shots:
         json.dump(out, open(os.path.join(shots, "numbers.json"), "w"), indent=1)
+    if quick:
+        print(f"viewer selftest: {len(pages)} pages, {bad} problems")
     return 1 if bad else 0
 
 

@@ -3,7 +3,9 @@
 
   make_refs.py KIT BLENDER OUT        KIT = folder of built .glb files (assets/kit), OUT = art/refs
 
-Writes: palette_material_board.jpg, proportion_sheet.png, props_day_night.jpg, head_study.jpg (renders as JPEG: a third of the bytes)
+Writes: palette_material_board.jpg and props_day_night.jpg (Blender renders, saved as JPEG: a third of the bytes).
+The pictures of the child (kid_*.jpg) are photographs of the viewer page, because that is the renderer the game uses:
+tools/art.sh refs makes them next with tools/art_check/kid_sheets.py --refs.
 Pictures are review material, not build products: the renders are not promised to be byte-identical.
 Drawn with Pillow's built-in font; nothing is downloaded. Temp files go under $TMPDIR (never /tmp by default)."""
 import json, os, shutil, subprocess, sys, tempfile
@@ -26,37 +28,11 @@ def blender(bl, script, *args, expr=None):
         sys.exit("make_refs: Blender failed\n" + r.stdout[-3000:])
 
 
-def bust(x, y, band, tone, shapes, lod=0, hat=False, ry=0.0):
-    b = K.BANDS[band]
-    s = dict(shapes)
-    if b["head_shape"]:
-        s[b["head_shape"]] = 1
-    hy = y + 0.36 + b["neck"]
-    it = [{"id": "kid_head_study", "lod": lod, "at": [x, hy, 0], "ry": ry, "shapes": s, "palette": tone},
-          {"id": "hair_study_sweep." + ("cap" if hat else "open"), "lod": lod, "at": [x, hy, 0], "ry": ry, "palette": tone},
-          {"id": "coat_bust_study", "lod": lod, "at": [x, y, 0], "ry": ry, "palette": tone}]
-    if hat:
-        it.append({"id": "hat_wool", "lod": lod, "at": [x, hy, 0], "ry": ry, "palette": tone})
-    return it
-
-
-TONE_A = {"skin": P.SKIN_TONES[2], "hair": "#6E4123", "eye": "#3F7FD0", "main": "#3FA7A0", "trim": "#FFF0D8"}
-TONE_B = {"skin": P.SKIN_TONES[6], "hair": "#2A1E17", "eye": "#5A3620", "main": "#E4574F", "trim": "#FFC54D", "hat": "#8E5BD0", "hat2": "#FFF0D8"}
-LAUGH = dict(K.EXPRESSIONS["happy"])
-
-
 def jobs():
-    props = [{"id": "prop_lantern", "lod": 0, "at": [-1.15, 0, 0.25], "ry": 0.5}, {"id": "prop_snowman", "lod": 0, "at": [0.0, 0, -0.2], "ry": 0.25}] + \
-        bust(1.2, 0.0, "g23", TONE_B, {"x_smile": 0.8}, hat=True, ry=-0.35)
+    props = [{"id": "prop_lantern", "lod": 0, "at": [-1.15, 0, 0.25], "ry": 0.5}, {"id": "prop_snowman", "lod": 0, "at": [0.0, 0, -0.2], "ry": 0.25},
+             {"id": "hat_wool", "lod": 0, "at": [1.2, -0.05, 0.1], "ry": -0.35, "palette": {"hat": "#8E5BD0", "hat2": "#FFF0D8"}}]
     lods = [{"id": i, "lod": l, "at": [x0 + l * dx, 0, 0], "ry": 0.4} for i, x0, dx in (("prop_lantern", -2.3, 0.5), ("prop_snowman", -0.4, 1.15)) for l in range(3)] + \
         [{"id": "hat_wool", "lod": l, "at": [2.75 + l * 0.6, 0.12, 0], "ry": 0.4} for l in range(3)]
-    heads = []
-    for bi, band in enumerate(("k1", "g23", "g45")):
-        for ti, tone in enumerate((TONE_A, TONE_B)):
-            for ei, sh in enumerate((dict(K.EXPRESSIONS["neutral"]), LAUGH)):
-                heads += bust(((bi * 2 + ei) - 2.5) * 0.74 + (bi - 1) * 0.10, (1 - ti) * 1.0, band, tone, sh, ry=-0.3 if ei else 0.3)
-    turn = sum((bust((i - 2) * 0.74, 0, "g23", TONE_A, sh, lod=l, ry=ry) for i, (ry, sh, l) in enumerate(
-        ((0.0, {}, 0), (0.75, {}, 0), (1.5708, {}, 0), (0.3, {"x_blinkL": 1, "x_blinkR": 1, "x_smile": 0.5}, 0), (-0.3, dict(K.EXPRESSIONS["laugh"]), 0)))), [])
     cam = lambda y, d, fov, x=0.25: {"cam": [x, y + 0.25, d], "look": [0, y, 0], "fov": fov}
     return {"tiles": [
         dict(name="mat_day", preset="golden", w=1800, h=360, ground=True, items=[{"id": "ref_materials", "lod": 0, "at": [0, 0, 0]}], **cam(0.22, 7.5, 8.0, 0.0)),
@@ -64,8 +40,6 @@ def jobs():
         dict(name="props_day", preset="golden", w=1200, h=640, ground=True, items=props, **cam(0.88, 7.0, 19.0)),
         dict(name="props_night", preset="aurora", w=1200, h=640, ground=True, items=props, **cam(0.88, 7.0, 19.0)),
         dict(name="props_lods", preset="golden", w=2400, h=560, ground=True, items=lods, **{"cam": [0.9, 1.2, 11.0], "look": [0.9, 0.86, 0], "fov": 12.2}),
-        dict(name="heads", preset="golden", w=1800, h=900, ground=False, items=heads, cam=[0, 0.95, 9.0], look=[0, 0.93, 0], fov=16.4),
-        dict(name="turn", preset="golden", w=1800, h=470, ground=False, items=turn, cam=[0, 0.52, 9.0], look=[0, 0.47, 0], fov=6.3),
     ]}
 
 
@@ -136,69 +110,6 @@ def palette_board(tiles, out):
     save_photo(img.crop((0, 0, W, y)), os.path.join(out, "palette_material_board.jpg"))
 
 
-def proportion_sheet(out):
-    """Drawn from the numbers in kitspec.BANDS: the same head on three bodies. One unit = one head height."""
-    W, H = 1800, 1000
-    img = Image.new("RGB", (W, H), PAPER)
-    d = ImageDraw.Draw(img)
-    label(img, "Grade bands: one head, three bodies (never a scaled copy)", (40, 26), 36)
-    label(img, "Students never see grade numbers. Bands differ in body height, leg share, shoulder width, neck, hands, feet and the lower face.", (40, 78), 19)
-    label(img, "The skull, eyes, ears and hat line do not change, so every hat, pair of glasses and headset fits all three. Starting values: package A-14 tunes them.", (40, 104), 19)
-    ground, scale = 900, 345                      # pixels per game unit
-    hh = K.HEAD_HEIGHT
-    names = {"k1": "K-1", "g23": "grades 2-3", "g45": "grades 4-5"}
-    for i, (key, b) in enumerate(K.BANDS.items()):
-        cx = 330 + i * 560
-        top = ground - b["height"] * scale
-        for k in range(0, 6):                     # head-unit ruler
-            yy = top + k * hh * scale
-            if yy < ground:
-                d.line([cx - 215, yy, cx - 190, yy], fill="#B9A8C8", width=2)
-                label(img, str(k), (cx - 222, yy), 15, "#8E84A6", "rm")
-        leg = b["legs"] * b["height"] * scale
-        hip_y = ground - leg
-        chin_y = top + hh * scale
-        sh_y = chin_y + b["neck"] * scale
-        sw, tw = b["shoulder"] * scale / 2, b["shoulder"] * scale / 2 * 0.86 * b["torso_w"]
-        skin, coat, legs_c, boot = P.SKIN_TONES[3], "#3FA7A0", "#3A4A7A", "#5A3D2E"
-        foot_w, foot_h = 0.105 * b["foot"] * scale, 0.085 * scale
-        lw = 0.082 * scale * b["torso_w"]
-        for sx in (-1, 1):                        # legs and boots
-            d.rounded_rectangle([cx + sx * tw * 0.52 - lw, hip_y - 12, cx + sx * tw * 0.52 + lw, ground - foot_h + 6], 26, fill=legs_c)
-            d.rounded_rectangle([cx + sx * tw * 0.52 - foot_w, ground - foot_h, cx + sx * tw * 0.52 + foot_w, ground], 20, fill=boot)
-        arm = (hip_y - sh_y) * 0.98
-        hand = 0.062 * b["hand"] * scale
-        for sx in (-1, 1):                        # arms, mittens
-            ax = cx + sx * (sw + 0.035 * scale)
-            d.rounded_rectangle([ax - 0.058 * scale, sh_y + 6, ax + 0.058 * scale, sh_y + arm], 24, fill=coat)
-            d.ellipse([ax - hand, sh_y + arm - hand * 0.6, ax + hand, sh_y + arm + hand * 1.4], fill="#E4574F")
-        d.rounded_rectangle([cx - sw, sh_y, cx + sw, hip_y + 0.10 * scale], 60, fill=coat)       # coat
-        d.rounded_rectangle([cx - 0.075 * scale, chin_y - 20, cx + 0.075 * scale, sh_y + 16], 16, fill=skin)   # neck
-        d.rounded_rectangle([cx - sw * 0.62, sh_y - 12, cx + sw * 0.62, sh_y + 22], 16, fill="#FFF0D8")         # collar
-        # the head: skull (same for all), lower face from the band's chin
-        chin = K.HEAD_BAND_ANCHORS["chin"][key][1]
-        pivot = top + (0.395) * scale                                 # head-space y = 0 line
-        r = K.FIT_SKULL["radii"]; c = K.FIT_SKULL["centre"]
-        d.ellipse([cx - 0.178 * scale, pivot - 0.11 * scale, cx + 0.178 * scale, pivot - chin * scale + 3], fill=skin)   # lower face
-        d.ellipse([cx - r[0] * scale, pivot - (c[1] + r[1]) * scale, cx + r[0] * scale, pivot - (c[1] - r[1]) * scale], fill=skin)
-        for sx in (-1, 1):
-            ex, ey = cx + sx * 0.088 * scale, pivot - 0.105 * scale
-            d.ellipse([ex - 0.047 * scale, ey - 0.039 * scale, ex + 0.047 * scale, ey + 0.039 * scale], fill="#FFFFFF")
-            d.ellipse([ex - 0.031 * scale, ey - 0.031 * scale, ex + 0.031 * scale, ey + 0.031 * scale], fill="#5A3620")
-            d.ellipse([ex - 0.014 * scale, ey - 0.014 * scale, ex + 0.014 * scale, ey + 0.014 * scale], fill="#1B1626")
-            d.ellipse([ex - 0.018 * scale, ey - 0.022 * scale, ex - 0.004 * scale, ey - 0.008 * scale], fill="#FFFFFF")
-            d.ellipse([cx + sx * 0.205 * scale - 14, ey - 4, cx + sx * 0.205 * scale + 14, ey + 34], fill=skin)   # ears
-        d.arc([cx - 0.05 * scale, pivot + 0.004 * scale, cx + 0.05 * scale, pivot + 0.040 * scale], 20, 160, fill="#7A2E3A", width=4)
-        d.ellipse([cx - 9, pivot - 0.052 * scale, cx + 9, pivot - 0.034 * scale], fill="#C97862")
-        d.pieslice([cx - (r[0] + 0.03) * scale, pivot - (c[1] + r[1] + 0.035) * scale, cx + (r[0] + 0.03) * scale, pivot - (c[1] - r[1]) * scale + 20], 180, 360, fill="#6E4123")
-        d.line([cx - 240, ground, cx + 240, ground], fill="#B9A8C8", width=3)
-        d.line([cx + 232, top, cx + 232, ground], fill="#8E84A6", width=2)
-        label(img, f"{b['height']:.2f} units", (cx + 240, (top + ground) / 2), 18, "#6B6480", "lm")
-        label(img, names[key], (cx, ground + 14), 30, anchor="ma")
-        label(img, f"{b['heads']:.2f} heads tall · legs {int(b['legs'] * 100)} % · shoulders {b['shoulder']:.2f} · neck {b['neck']:.3f}", (cx, ground + 52), 17, "#6B6480", "ma")
-    small(img, 64).save(os.path.join(out, "proportion_sheet.png"), optimize=True)
-
-
 def strip(tiles, names, out_name, out, captions, width=1800, colours=220):
     ims = [Image.open(os.path.join(tiles, n + ".png")).convert("RGB") for n in names]
     ims = [im.resize((width, round(im.size[1] * width / im.size[0])), Image.LANCZOS) for im in ims]
@@ -228,14 +139,11 @@ def main():
         json.dump(jobs(), open(job, "w"))
         blender(bl, os.path.join(ART, "sheet.py"), tk, tiles, job)
         palette_board(tiles, out)
-        proportion_sheet(out)
         two = Image.new("RGB", (2400, 640))
         two.paste(Image.open(os.path.join(tiles, "props_day.png")), (0, 0)); two.paste(Image.open(os.path.join(tiles, "props_night.png")), (1200, 0))
         two.save(os.path.join(tiles, "props_pair.png"))
         strip(tiles, ["props_pair", "props_lods"], "props_day_night.jpg", out,
               ["Blender review render: golden-hour day and northern-lights night", "Detail levels, near / mid / far: lantern 742 / 400 / 128 triangles, snowman 786 / 392 / 148, wool hat 576 / 282 / 84"])
-        strip(tiles, ["heads", "turn"], "head_study.jpg", out,
-              ["Sculpted head, designed face: K-1, grades 2-3, grades 4-5 · two skin tones · neutral and big smile", "Front, three-quarter, side, blink, laugh"])
         if os.environ.get("ART_KEEP_TILES"):
             shutil.copytree(tiles, os.environ["ART_KEEP_TILES"], dirs_exist_ok=True)
         for f in sorted(os.listdir(out)):

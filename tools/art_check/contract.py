@@ -59,6 +59,10 @@ def check_file(path, problems=None):
         fail("header", f"class {cls!r} is not a contract class. Use one of: {', '.join(K.CLASSES)}.")
         return None, bad
     C = K.CLASSES[cls]
+    bone_names = [b for b, _ in K.KID_BONES]
+    for b in (sd.get("covers") or []) if C.get("rigged") else []:      # on a rigged item `covers` = the bones whose body skin it hides
+        if b not in bone_names:
+            fail("covers", f"covers {b!r}, which is not a kid bone. On a {cls}, `covers` lists the bones whose body skin the item hides ({', '.join(bone_names[1:])}).")
     if not re.match(K.ID_PATTERN, aid or ""):
         fail("name", f"asset id {aid!r} must be lower case slot_item or slot_item.variant (for example hair_puffs.band).")
     if os.path.basename(path) != f"{aid}.glb":
@@ -214,16 +218,40 @@ def check_file(path, problems=None):
         if li == 0:
             shapes0 = names
             for nm in names:
-                if nm not in K.EXPRESSION_CHANNELS + K.VARIETY_SHAPES:
-                    fail("shape", f"shape {nm!r} is not a contract name. Expression channels: {', '.join(K.EXPRESSION_CHANNELS)}. Variety shapes: {', '.join(K.VARIETY_SHAPES)}.")
-            if names and cls != "head":
-                fail("shape", f"a {cls} carries shapes {names}; only heads have shapes in contract {K.CONTRACT_VERSION}.")
+                if nm not in K.EXPRESSION_CHANNELS + K.VARIETY_SHAPES + K.HAND_SHAPES:
+                    fail("shape", f"shape {nm!r} is not a contract name. Expression channels: {', '.join(K.EXPRESSION_CHANNELS)}. Variety shapes: {', '.join(K.VARIETY_SHAPES)}. Hand shapes: {', '.join(K.HAND_SHAPES)}.")
+            face = [nm for nm in names if nm not in K.HAND_SHAPES]
+            if face and cls != "head":
+                fail("shape", f"a {cls} carries shapes {face}; only heads have face shapes in contract {K.CONTRACT_VERSION}.")
+            hands = [nm for nm in names if nm in K.HAND_SHAPES]
+            if hands and cls not in ("kid_body", "legwear"):
+                fail("shape", f"a {cls} carries hand shapes {hands}; only the body and what is worn on the hands close a hand.")
             if cls == "head":
                 for nm in K.HEAD_REQUIRED_SHAPES:
                     if nm not in names:
                         fail("shape", f"head has no shape {nm!r}; every head needs {', '.join(K.HEAD_REQUIRED_SHAPES)} (blink, smile, open mouth and the two other grade bands).")
         elif li == 1 and shapes0 is not None and names != shapes0:
             fail("shape", f"lod1 shapes {names} differ from lod0 {shapes0}; near and mid heads must answer the same channels.")
+        # bones: a rigged class names up to four of the 25 kid bones per vertex, weights that add up to 1
+        rig = C.get("rigged")
+        if m.get("joints") is None:
+            if rig:
+                fail("skin", f"{tag} has no bone weights (JOINTS_0 / WEIGHTS_0); a {cls} bends with the kid skeleton, so every vertex names its bones. Build it with clay.weights() or clay.rigid(), or pass bones through tools/art.sh import.")
+        elif not rig:
+            fail("skin", f"{tag} carries bone weights; a {cls} is not a rigged class in contract {K.CONTRACT_VERSION}.")
+        else:
+            names_b = [b for b, _ in K.KID_BONES]
+            allowed = set(range(len(names_b))) if rig is True else {names_b.index(b) for b in rig}
+            off = wrong = 0
+            for jn, wt in zip(m["joints"], m["weights"]):
+                if sum(wt) != 255:
+                    off += 1
+                if any(w and (j >= len(names_b) or j not in allowed) for j, w in zip(jn, wt)):
+                    wrong += 1
+            if off:
+                fail("skin", f"{tag}: the weights of {off} vertices do not add up to 1 (255 as stored). Normalise them.")
+            if wrong:
+                fail("skin", f"{tag}: {wrong} vertices name a bone this class may not use ({'any of the 25 kid bones' if rig is True else ', '.join(rig)}; the bone list is kitspec.KID_BONES, a joint number is a place in that list).")
         # head-space fit rules
         if cls in HEAD_CLASSES or cls == "head":
             fit_rules(cls, sd, tag, V, T, fail)
@@ -501,7 +529,48 @@ def selftest(kit, tmp):
             if n.get("name") == "sock_earL":
                 n["translation"][1] += 0.03
 
-    cases = [(prop, "wrong scale (exported 100 times too big)", scale_up, None, "scale"),
+    coat, body = pick("coat"), pick("kid_body")
+
+    def drop_weights(j):
+        for m in j["meshes"]:
+            for pr in m["primitives"]:
+                pr["attributes"].pop("JOINTS_0", None)
+                pr["attributes"].pop("WEIGHTS_0", None)
+
+    def _view(j, attr):
+        a = j["accessors"][j["meshes"][0]["primitives"][0]["attributes"][attr]]
+        return j["bufferViews"][a["bufferView"]]["byteOffset"] + a.get("byteOffset", 0), a["count"]
+
+    def body_bone_on_head(j, b):                                    # a head may only name head, eyeL, eyeR
+        o, n = _view(j, "JOINTS_0")
+        for k in range(min(n, 30)):
+            b[o + k * 4] = 12
+
+    def weights_short(j, b):
+        o, n = _view(j, "WEIGHTS_0")
+        for k in range(min(n, 30)):
+            b[o + k * 4:o + k * 4 + 4] = bytes([100, 0, 0, 0])
+
+    def bone_past_end(j, b):
+        o, n = _view(j, "JOINTS_0")
+        for k in range(min(n, 30)):
+            b[o + k * 4] = 200
+
+    def hand_shape_on_head(j):
+        for m in j["meshes"]:
+            if m.get("extras", {}).get("targetNames"):
+                m["extras"]["targetNames"] = ["h_gripL" if x == "x_cheek" else x for x in m["extras"]["targetNames"]]
+
+    def bad_cover(j):
+        root_of(j)["extras"]["sd"]["covers"] = ["elbowL"]
+
+    cases = [(coat, "coat that lost its bone weights", drop_weights, None, "skin"),
+             (head, "head that names a body bone", None, body_bone_on_head, "skin"),
+             (body, "weights that do not add up to 1", None, weights_short, "skin"),
+             (coat, "bone number past the end of the skeleton", None, bone_past_end, "skin"),
+             (head, "hand shape on a head", hand_shape_on_head, None, "shape"),
+             (coat, "covers a bone that does not exist", bad_cover, None, "covers"),
+             (prop, "wrong scale (exported 100 times too big)", scale_up, None, "scale"),
              (prop, "renamed socket", rename_socket, None, "socket"),
              (prop, "origin not at the base", lift, None, "origin"),
              (prop, "brings its own material", own_material, None, "material"),

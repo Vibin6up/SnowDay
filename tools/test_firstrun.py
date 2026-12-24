@@ -12,6 +12,7 @@ gets the tap (nothing lies over it).
 import argparse, json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import playbot, shot
+from qa import driver
 
 LOOK = {"type": "girl", "skin": 3, "hair": 1, "hairStyle": "buns", "jacket": 5, "pants": 0, "boots": 2}
 VIEWS = ["hello", "walk", "lodge", "map", "pick", "zoom", "yes", "gift", "place", "bye"]
@@ -48,7 +49,7 @@ class Test:
     def __init__(self, shots): self.b, self.fails, self.shots, self.name = None, [], shots, ""
     def ok(self, good, what, more=""):
         print(f"  {'ok  ' if good else 'FAIL'}  {what}{'' if good or not more else ': ' + str(more)}", flush=True)
-        if not good: self.fails.append(f"{self.name}: {what} {more}")
+        if not driver.check(good, what): self.fails.append(f"{self.name}: {what} {more}")
         return good
     def close(self):
         if self.b: self.errors(); self.b.close(); self.b = None
@@ -60,7 +61,7 @@ class Test:
         self.close(); self.name = name; print("\n" + name, flush=True)
         p = {"id": "kid", "name": "Maya", "grade": 1, "subject": "both", "look": LOOK, **(player or {})}
         st = {"v": 3, "sound": True, "music": False, "roamLimit": 0, "quality": "low", **(settings or {})}
-        self.b = shot.Browser({"w": w, "h": h, "outDir": os.path.join(shot.ROOT, "shots", "review", "W-12"), "seed": {"players": [p], "settings": st}, "inject": HELPER + inject,
+        self.b = driver.Browser({"w": w, "h": h, "outDir": os.path.join(shot.ROOT, "shots", "review", "W-12"), "seed": {"players": [p], "settings": st}, "inject": HELPER + inject,
                                "args": ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]})
         if touch: self.b.cdp("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5})
         self.title()
@@ -285,4 +286,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    driver.main(main)

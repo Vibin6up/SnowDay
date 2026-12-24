@@ -16,6 +16,7 @@ import atexit, json, os, re, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_teach as T
 from test_teach import SITE, ROOT, Person, ok, sql
+from qa import driver
 
 OUT = T.OUT = os.path.join(ROOT, "shots/review/P-50-for-owner")
 DATA = os.path.join(ROOT, "teach/tour/sample-settings.js")
@@ -324,4 +325,4 @@ def main():
     others = [u for u in T.urls if not u.startswith((SITE + "/", "about:", "data:", "blob:"))]; ok(not others, f"nothing was asked of another host {others or ''}")
     print(f"\n{len(T.bad)} failed" if T.bad else "\nall good"); sys.exit(1 if T.bad else 0)
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": driver.main(main)
