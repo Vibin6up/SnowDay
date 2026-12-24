@@ -54,6 +54,7 @@ final class Office
         $a = $this->admin;
         $a->exec("DELETE FROM app_kv WHERE k LIKE 'flag.%' OR k LIKE 'nonce.%'");
         $a->exec('DELETE FROM domain_rules');
+        $a->exec('DELETE FROM schools');
         $a->exec("DELETE c FROM classes c JOIN users u ON u.id = c.owner_user_id WHERE u.google_sub LIKE 'seed-ow-%'");
         $a->exec("DELETE FROM users WHERE google_sub LIKE 'seed-ow-%' OR (auth_type = 'roster' AND display_name LIKE 'Ow %')");
         foreach ($this->last as $table => $id) {
@@ -142,6 +143,12 @@ final class Office
     public function audits(string $action): int
     {
         return (int) $this->row('SELECT COUNT(*) AS n FROM audit_log WHERE id > ? AND action = ?', [$this->last['audit_log'], $action])['n'];
+    }
+
+    /** The number of the last line of the log from before this test: the copy may have older ones, of other tests or of somebody trying things. */
+    public function before(): int
+    {
+        return $this->last['audit_log'];
     }
 
     /** @return string every audit line of this test, as text */

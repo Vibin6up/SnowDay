@@ -32,7 +32,7 @@ If a backup job says that PHP may not start other programs, use the kind **Custo
 echo "/bin/bash $(cd ~/snowday-app/bin && pwd)/backup.sh"
 ```
 
-**`/api/v1/health` watches both.** Nobody is told when a job fails, so let a machine look: make an account at any free uptime checker, add a check of the kind "HTTP" for `https://GAME-ADDRESS/api/v1/health`, every 30 minutes or so, with an
+**You see both on the first page of Owner:** the card says "Snow Day is well", or what is wrong and what to do. **`/api/v1/health` watches both.** Nobody is told when a job fails, so let a machine look: make an account at any free uptime checker, add a check of the kind "HTTP" for `https://GAME-ADDRESS/api/v1/health`, every 30 minutes or so, with an
 email to you when the answer is not 200. *It worked:* it shows "up". When it warns: the logs named above, and the cron page of the panel, which shows what each job printed last. **Nothing in the logs, and "Could not open input file" there** means that the link
 `~/snowday-app` leads nowhere: `sh switch.sh links` in the folder of any upload mends it.
 
@@ -112,7 +112,7 @@ This shows all of them with what they are now:
 php ~/snowday-app/bin/flags.php
 ```
 To change one, copy its command from below. (Practice site: `practice-app` in place of `snowday-app`.) It counts at once; a page that is open sees it after a reload. *It worked:* the list that the command prints has the new word behind the name.
-Where it says "also on the owner page", Owner > Site does the same with a button. The others are only here: they are the ones where the page says "Ask the person who looks after your server", and that is you.
+Where it says "also on the owner page", Owner > Site does the same with a button. For the others that page shows the value, and under "How to change it" the same command to copy.
 
 ### Accounts
 `accounts_mode`. Starts as: `off`. In the pilot: optional. Off: nobody can sign in, everybody plays as a guest. `optional`: people sign in or play as a guest. `required`: everybody signs in.
@@ -166,6 +166,10 @@ Command: `php ~/snowday-app/bin/flags.php student_coin_gift 5`
 `student_item_gifts_week`. Starts as: `2`. In the pilot: 2. The same. Also on the owner page.
 Command: `php ~/snowday-app/bin/flags.php student_item_gifts_week 2`
 
+### Refuse unlikely coins
+`ledger_enforce`. Starts as: `off`. In the pilot: off. Off: a coin report that looks unlikely counts, and you see it on the first page of Owner, under "Unlikely events". On: it is refused. Switch it on only when the builder and you have looked at a few weeks of them and found honest children in none.
+Command: `php ~/snowday-app/bin/flags.php ledger_enforce off`
+
 ### Neighborhoods
 `neighborhoods`. Starts as: `off`. In the pilot: off. Houses of classmates on the same streets. Not built yet: leave it off.
 Command: `php ~/snowday-app/bin/flags.php neighborhoods off`
@@ -173,6 +177,10 @@ Command: `php ~/snowday-app/bin/flags.php neighborhoods off`
 ### Snowball fights together
 `mp_snowball`. Starts as: `off`. In the pilot: off. Not built yet: leave it off.
 Command: `php ~/snowday-app/bin/flags.php mp_snowball off`
+
+### Closed for repairs
+`maintenance`. Starts as: `off`. In the pilot: off. On: the site answers "Snow Day is taking a short break", and everybody plays as a guest. A restore switches it on by itself; you switch it off at the end.
+Command: `php ~/snowday-app/bin/flags.php maintenance off`. *You see it:* signing in works again.
 
 ### Switches that no page shows
 | Switch | Starts as | In the pilot | What it does |
@@ -194,7 +202,7 @@ php ~/snowday-app/bin/flags.php accounts_mode optional
 ```
 
 ## Letting parents in
-They can sign up and wait. Approving them stays shut until the parent wording on the privacy pages is checked. After this switch **you** can approve a parent; the parent can then look at the teacher page and try the game, and nothing more: a
+They can sign up and wait. Approving them stays shut until the parent wording on the privacy pages is checked. After this switch **you** can approve a parent; the parent can then look around and try the game, and nothing more: a
 class at home cannot take children yet, because the step in which a parent agrees for each child stays shut on every real site. Children go on playing in their school class.
 ```
 php ~/snowday-app/bin/flags.php parent_approval on
@@ -220,6 +228,11 @@ names it in its first line. Until it says `RESTORED` no backup is made, the nigh
 **The key.** An encrypted backup opens with the `backup.key` of its site. If that file is lost, put the copy from your password manager into a file and name it in front of the command, with ` --yes` too: `BACKUP_KEY=~/my.key bash ~/snowday-app/bin/restore.sh ...` The script also reads the
 `deletions.log` that lies one folder above the backup file. **Whenever you copy backups somewhere else, copy `deletions.log` with them.**
 
+## One child was two students
+A teacher pressed "This is the same child", and it was wrong? **Within 30 days:** Owner > People > the child > "Take them apart". Both games come back, each with its own way to sign in. Nothing else brings the put-away game back, and after 30 days the night job has removed it.
+**Only the Google account is wrong:** the teacher presses "Undo Google" in the child's private panel, at any time, also after the 30 days. The game and the picture card stay. Within the 30 days that Google account then waits with the put-away game and cannot be used for anything else.
+Deleting the child deletes the put-away game too. When their class is deleted, the put-away game goes at once, not after 30 days: take the two apart first if it should stay.
+
 ## A class of the wrong kind
 A class is a **school class** or a **family class** (a parent's, at home) from the day it is made. If somebody was approved with the wrong role, put the role right **before their first class**: afterwards the role cannot be changed until they have archived and deleted their classes, with
 everything those collected. `php ~/snowday-app/bin/class_kinds.php` lists classes worth a look; with `--school=<id> --yes` a class becomes a school class. Never put a parent's address into the config as `owner_email`: the children of their family class would have to wait.
@@ -240,7 +253,7 @@ everything those collected. `php ~/snowday-app/bin/class_kinds.php` lists classe
 | [x] | | A whole school at once | on the build computer, 75 children with picture cards who play and save for 4 minutes: 1,557 calls, 0 errors, half under 34 ms, 95 of 100 under 108 ms, on one processor core. The builders' own `load_test.py` still says "BUDGET BROKEN: 16.6 queries for one sync, budget 8": known, it costs speed and not safety |
 | [ ] | | The host is quick enough | **owner**: on the practice site, from "Go" on the card screen to "Hi": ______ seconds (under 5 is fine) |
 | [ ] | ● | Real Google sign-in: one teacher, one student account | **owner**: ______ (or picture cards, if the district blocks Google) |
-| [ ] | ● | The school's **student addresses** are entered on the owner page, and the **staff domain** if its teachers should get in without waiting | **owner**: entered on ______. Never write a school's name into the project: it is public |
+| [ ] | ● | The school is on the owner page with its **student ending** and its **staff ending** (`docs/RELEASE.md`, step 19), and a teacher of the district has added a child | **owner**: entered on ______. Never write a school's name into the project: it is public |
 | [ ] | ● | The first teacher is approved, and a child of the school can join with the class code | **owner**: ______ |
 | [ ] | ● | **Parents are in the pilot:** the parent wording on the privacy pages is checked, **before** `parent_approval` is switched on | **owner**: checked by ______ on ______. A "no" here keeps parents waiting; teachers and children can still go |
 | [ ] | ● | 3 Chromebooks at home: sign-in, two children one after the other on one device, Wi-Fi off and on, lid closed | **owner**: ______ |

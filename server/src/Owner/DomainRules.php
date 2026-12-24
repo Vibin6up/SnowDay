@@ -14,8 +14,9 @@ final class DomainRules
 {
     private const OUTCOMES = ['student', 'staff', 'staff_approved', 'blocked'];
     private const PARTS = ['domain', 'outcome', 'local_pattern', 'priority', 'note'];
-    private const SELECT = "SELECT r.id, r.domain, r.local_pattern, IF(a.rule_id IS NULL, r.outcome, 'staff_approved') AS outcome, r.priority, r.note, r.created_at
-        FROM domain_rules r LEFT JOIN domain_rule_approves a ON a.rule_id = r.id";
+    private const SELECT = "SELECT r.id, r.domain, r.local_pattern, IF(a.rule_id IS NULL, r.outcome, 'staff_approved') AS outcome, r.priority, r.note, r.created_at,
+        s.id AS school_id, s.name AS school_name
+        FROM domain_rules r LEFT JOIN domain_rule_approves a ON a.rule_id = r.id LEFT JOIN school_endings e ON e.rule_id = r.id LEFT JOIN schools s ON s.id = e.school_id";
 
     public static function list(Call $call): Response
     {
@@ -30,11 +31,12 @@ final class DomainRules
     {
         $f = $call->fields();
         $sent = self::read($call, $f);
+        $school = isset($call->body['school']) ? SchoolBook::field($call, $f) : null;
         foreach (['domain', 'outcome'] as $name) {
             isset($call->body[$name]) || $f->problem($name, 'This is missing.');
         }
         $f->done();
-        return Response::json(Work::run($call->app->db, function (Db $db) use ($call, $sent): array {
+        return Response::json(Work::run($call->app->db, function (Db $db) use ($call, $sent, $school): array {
             $rule = $sent + ['local_pattern' => null, 'priority' => 0, 'note' => null];
             self::queue($db, $call);
             $asked = self::check($call, $db, $rule, null);
@@ -42,6 +44,7 @@ final class DomainRules
                 [$rule['domain'], $rule['local_pattern'], self::stored($rule), $rule['priority'], $rule['note'], $call->caller->userId, Work::now()]);
             $id = (int) $db->pdo()->lastInsertId();
             self::approves($db, $id, $rule);
+            self::school($db, $call, $id, $rule, $school);
             Work::audit($call, 'owner.rule_created', 'domain_rule', $id, self::said($rule) + $asked);
             return self::reply($call, $db, $id);
         }), 201);
@@ -53,16 +56,22 @@ final class DomainRules
         $id = Work::rowId($call, 'rule');
         $f = $call->fields();
         $sent = self::read($call, $f);
+        $school = isset($call->body['school']) ? SchoolBook::field($call, $f) : null;
         $f->done();
-        if (!$sent) {
+        if (!$sent && $school === null) {
             throw ApiError::of('invalid', null, ['outcome' => 'Say what to change.']);
         }
-        return Response::json(Work::run($call->app->db, function (Db $db) use ($call, $id, $sent): array {
+        return Response::json(Work::run($call->app->db, function (Db $db) use ($call, $id, $sent, $school): array {
             self::queue($db, $call);
             $db->one('SELECT id FROM domain_rules WHERE id = ? FOR UPDATE', [$id]) ?? throw ApiError::of('not_found');
             $old = self::row($db, $id);
             $rule = $sent + $old;
             $changed = array_values(array_filter(self::PARTS, fn (string $k): bool => $k === 'priority' ? (int) $rule[$k] !== (int) $old[$k] : $rule[$k] !== $old[$k]));
+            // Which school it belongs to changes nobody's role, so there is nothing to confirm about that.
+            if ($school !== null && $rule['outcome'] !== 'blocked' && $school !== ($old['school_id'] === null ? null : (int) $old['school_id'])) {
+                self::school($db, $call, $id, $rule, $school);
+                Work::audit($call, 'owner.rule_school', 'domain_rule', $id, ['school' => [$old['school_id'], $school]]);
+            }
             if (!$changed) {
                 return self::reply($call, $db, $id);
             }
@@ -70,6 +79,7 @@ final class DomainRules
             $db->run('UPDATE domain_rules SET domain = ?, local_pattern = ?, outcome = ?, priority = ?, note = ? WHERE id = ?',
                 [$rule['domain'], $rule['local_pattern'], self::stored($rule), $rule['priority'], $rule['note'], $id]);
             self::approves($db, $id, $rule);
+            self::school($db, $call, $id, $rule, null);
             // Old and new, also of what stayed: one line tells the whole story. The note is the owner's own text, that it changed is enough.
             $said = array_map(fn ($was, $is): array => [$was, $is], self::said($old), self::said($rule));
             Work::audit($call, 'owner.rule_changed', 'domain_rule', $id, array_combine(array_keys(self::said($rule)), $said)
@@ -96,7 +106,7 @@ final class DomainRules
     /** @return array<string,mixed> only what was sent, each part right by itself */
     private static function read(Call $call, Fields $f): array
     {
-        Work::only($call, $f, 'confirm', ...self::PARTS);
+        Work::only($call, $f, 'confirm', 'school', ...self::PARTS);
         $sent = $call->body;
         $out = [];
         if (isset($sent['domain'])) {
@@ -260,6 +270,16 @@ final class DomainRules
         }
     }
 
+    /** Every ending for students or staff is in a school. A blocked one is in none. */
+    private static function school(Db $db, Call $call, int $id, array $rule, ?int $school): void
+    {
+        if ($rule['outcome'] === 'blocked') {
+            $db->run('DELETE FROM school_endings WHERE rule_id = ?', [$id]);
+        } else {
+            SchoolBook::place($db, $call, $id, $rule['domain'], $school);
+        }
+    }
+
     private static function row(Db $db, int $id): array
     {
         return $db->one(self::SELECT . ' WHERE r.id = ?', [$id]) ?? throw ApiError::of('not_found');
@@ -283,6 +303,7 @@ final class DomainRules
     {
         return ['id' => (string) $r['id'], 'domain' => $r['domain'], 'outcome' => $r['outcome'], 'local_pattern' => $r['local_pattern'],
             'priority' => (int) $r['priority'], 'note' => $r['note'], 'created_at' => Work::ms($r['created_at']),
-            'accounts' => $r['local_pattern'] === null ? $counts->on($r['domain'], $r['outcome'] === 'staff_approved') : null];
+            'accounts' => $r['local_pattern'] === null ? $counts->on($r['domain'], $r['outcome'] === 'staff_approved') : null,
+            'school' => $r['school_id'] === null ? null : ['id' => (string) $r['school_id'], 'name' => $r['school_name']]];
     }
 }

@@ -40,18 +40,23 @@
   },
   "approved_words": {
     "privacy: Student accounts are for school use. Classes … (6fcb72)": "2000-01-01",
-    "privacy: A parent of a child in a … (24b8ad)": "2000-01-01",
+    "privacy: A parent of a child in a … (95a43f)": "2000-01-01",
     "privacy: A parent account does not show how … (653d5e)": "2000-01-01",
     "privacy: Your child plays in their school class, … (9f60dd)": "2000-01-01",
     "privacy: Classes that parents run for children at … (49ee3e)": "2000-01-01",
     "privacy: Classes for children that parents run at … (d7237d)": "2000-01-01",
     "terms: During the pilot, classes for children are … (fc3c7d)": "2000-01-01",
-    "terms: A parent account is for the parent: … (ce2e4c)": "2000-01-01",
+    "terms: A parent account is for the parent: … (a95457)": "2000-01-01",
     "retention: Teacher or parent account waiting for approval … (ef265b)": "2000-01-01",
-    "retention: Approved teacher or parent account For a … (3ac95f)": "2000-01-01",
+    "retention: Approved teacher or parent account For a … (870f83)": "2000-01-01",
+    "data-list: A2 Email fingerprint (scrambled with a secret … (5d8604)": "2000-01-01",
+    "data-list: A5 Role (student, teacher, parent, owner), how … (2d16d4)": "2000-01-01",
+    "data-list: A8 Account numbers, status, and dates created, … (b25dc7)": "2000-01-01",
     "data-list: A9 That the dashboard's guided tour was … (9aeb0e)": "2000-01-01",
     "data-list: A10 For a class that a parent … (d71558)": "2000-01-01",
+    "data-list: B5 The three pictures (readable by the … (62a8d9)": "2000-01-01",
+    "data-list: B9 The schools of the pilot by … (088952)": "2000-01-01",
     "data-list: Classes that parents run for children at … (41c682)": "2000-01-01",
-    "it-sheet: Parent accounts: a parent of a pilot … (23b839)": "2000-01-01"
+    "it-sheet: Parent accounts: a parent of a pilot … (ace159)": "2000-01-01"
   }
 }

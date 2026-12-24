@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 use SnowDay\Core\Route;
-use SnowDay\Owner\{AccountCalls, Approval, DomainRules, Presets, Summary, Switches, TeacherCodes, Waiting, WaitingTeachers};
+use SnowDay\Owner\{AccountCalls, Approval, DomainRules, HealthCard, Presets, SchoolBook, Summary, Switches, TeacherCodes, Waiting, WaitingTeachers};
 
 // "owner" looks, "owner!" changes: that one also needs a sign-in from the last 10 minutes.
 $account = 'any account is the owner\'s to use; AccountCalls::lock() refuses the owner\'s own';
@@ -14,6 +14,7 @@ return [
     new Route('POST', '/teacher/redeem-code', 'staff', [Approval::class, 'redeem'], maxBody: 1024),
 
     new Route('GET', '/owner/summary', 'owner', [Summary::class, 'get']),
+    new Route('GET', '/owner/health', 'owner', [HealthCard::class, 'get']),
     new Route('GET', '/owner/auto-joined', 'owner', [AccountCalls::class, 'autoJoined']),
     new Route('GET', '/owner/pending', 'owner', [Waiting::class, 'list']),
     new Route('POST', '/owner/pending/{uid}/approve', 'owner!', [Waiting::class, 'approve'], $account, maxBody: 1024),
@@ -34,6 +35,11 @@ return [
     new Route('GET', '/owner/preassignments', 'owner', [Presets::class, 'list']),
     new Route('POST', '/owner/preassignments', 'owner!', [Presets::class, 'create'], maxBody: 2048),
     new Route('DELETE', '/owner/preassignments/{preset}', 'owner!', [Presets::class, 'delete'], $row, maxBody: 1024),
+
+    new Route('GET', '/owner/schools', 'owner', [SchoolBook::class, 'list']),
+    new Route('POST', '/owner/schools', 'owner!', [SchoolBook::class, 'create'], maxBody: 1024),
+    new Route('PATCH', '/owner/schools/{school}', 'owner!', [SchoolBook::class, 'rename'], $row, maxBody: 1024),
+    new Route('DELETE', '/owner/schools/{school}', 'owner!', [SchoolBook::class, 'delete'], $row, maxBody: 1024),
 
     new Route('GET', '/owner/domain-rules', 'owner', [DomainRules::class, 'list']),
     new Route('POST', '/owner/domain-rules', 'owner!', [DomainRules::class, 'create'], maxBody: 2048),

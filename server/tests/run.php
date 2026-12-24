@@ -15,6 +15,15 @@ if (!$seeded) {
     exit(1);
 }
 
+// A copy that is used again: browser tests and people trying things leave lines about accounts that are gone, and the tests give those numbers out
+// again. The night job's own sweep takes them away, so that every run begins like the first.
+require_once __DIR__ . '/../bin/data/load.php';
+$config = getenv('SNOWDAY_CONFIG');
+putenv('SNOWDAY_CONFIG=' . test_config_path());
+$left = SnowDay\Bin\ChildData::sweep(new SnowDay\Core\Db(SnowDay\Core\PrivateConfig::load(dirname(__DIR__), '')), false);
+putenv($config === false ? 'SNOWDAY_CONFIG' : "SNOWDAY_CONFIG=$config");
+$left && print('      (rows about accounts that are gone, from earlier runs, are taken away: ' . json_encode($left) . ")\n");
+
 $bad = [];
 foreach (glob(__DIR__ . '/{*,*/*}_test.php', GLOB_BRACE) ?: [] as $file) {
     $name = substr($file, strlen(__DIR__) + 1);

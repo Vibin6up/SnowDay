@@ -80,7 +80,7 @@ jobs:
           - name: owner and tour
             tests: test_owner test_tour
           - name: picture login and Google links
-            tests: test_pictures test_links test_consent
+            tests: test_pictures test_links test_consent test_pilot
           - name: accounts and other programs
             tests: test_account decoys
           - name: every teacher setting changes the game

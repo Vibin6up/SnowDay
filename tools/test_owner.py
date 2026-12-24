@@ -87,9 +87,12 @@ class Owner:
     def new(self): self.who = Person("seed-owner"); return self.who
 def clean():
     mine = "(SELECT id FROM users WHERE google_sub LIKE 'seed-p16-%')"
-    sql(f"DELETE FROM classes WHERE owner_user_id IN {mine}; DELETE FROM users WHERE google_sub LIKE 'seed-p16-%'; DELETE FROM teacher_codes; DELETE FROM role_preassignments; DELETE FROM domain_rules; DELETE FROM rate_limits;")
+    sql(f"DELETE FROM classes WHERE owner_user_id IN {mine}; DELETE FROM users WHERE google_sub LIKE 'seed-p16-%'; DELETE FROM teacher_codes; DELETE FROM role_preassignments; DELETE FROM domain_rules; DELETE FROM schools; DELETE FROM rate_limits;")
     flag("student_signup", "pilot"); flag("parent_approval", "off")
 
+def known():
+    """school.example is a staff ending of the owner's school whose teachers still ask and wait: then one press approves them (test_pilot.py has the others)."""
+    Person("seed-owner")("POST", "/owner/domain-rules", {"domain": "school.example", "outcome": "staff", "confirm": True})
 def owner_page(w=1366, h=768, to="", **more):
     p = Page(w, h, HERE + ("#/" + to if to else ""), **more); p.sign_in("seed-owner"); p.sees("Private page"); return p
 def goto(p, to, sign): p.ev(f"location.hash='#/{to}'"); p.sees(sign)
@@ -128,7 +131,7 @@ def flow():
         p.refused("422", r"owner/teacher-codes", "a note with an address, 900 people, a school without its ending")
         ok(p.sees("Nobody is waiting"), "the empty state"); time.sleep(.5); p.shot("home-empty-1366.png")
         seen = p.ev("performance.getEntriesByType('resource').map(e=>e.name).filter(n=>/users.find/.test(n))"); ok(not seen, "the first page fetches nobody's record to count them")
-        arrive("robin", "Robin Teal"); arrive("kit", "Kit Moss"); arrive("dana", "Dana Pine", "parent", "home.example", None); arrive("lee", "Lee Frost")
+        known(); arrive("robin", "Robin Teal"); arrive("kit", "Kit Moss"); arrive("dana", "Dana Pine", "parent", "home.example", None); arrive("lee", "Lee Frost")
         p.call("POST", "/refresh"); p.sees("Robin T."); ok("robin@school.example" in p.text() and "SAYS: TEACHER" in p.text().upper(), "name, address and what they said"); p.shot("home-waiting-1366.png")
         ok(p.ev(f"{FIND}('Approve as parent: Dana P.').disabled") and "Approving parents is switched off" in p.text(), "parents are off: the button says so, and has the switch beside it"); p.press("Switch it on"); p.sees("Approving parents"); time.sleep(.6); p.shot("parents-switch-1366.png"); p.key("Escape"); time.sleep(.3)
         if dialog(p): p.press("OK")
@@ -141,7 +144,8 @@ def flow():
         p.press("Deny: Lee F."); p.sees("Lee F. was denied")
 
         flag("parent_approval", "on"); p.call("POST", "/refresh"); p.sees("Dana P."); p.press("Approve as parent: Dana P."); p.sees("Dana P. is approved as a parent")
-        ok(Person("seed-p16-dana")("POST", "/teacher/classes", {"name": "Kitchen Table", "grade": 2})["code"], "parents are on: a parent is approved and has a class")
+        dana = Person("seed-p16-dana"); ok(refused(lambda: dana("POST", "/teacher/classes", {"name": "Kitchen Table", "grade": 2})) == (403, "home_not_open"), "parents are on: a parent is approved, looks and tries, and has no class (D115)")
+        Person("seed-owner")("PATCH", f"/owner/users/{uid('dana')}", {"home_classes": True}); ok(dana("POST", "/teacher/classes", {"name": "Kitchen Table", "grade": 2})["code"], "until the owner opens classes at home for this one (D108)")
         flag("parent_approval", "off")
 
         # by code
@@ -241,7 +245,7 @@ def school():
         p.press("Remove numbers@myschool.example"); p.press("Remove it"); p.sees("is removed"); p.press("Undo"); ok(p.sees("Only numbers @myschool.example"), "removed, and back with undo"); p.press("Remove numbers@myschool.example"); p.press("Remove it"); gone(p, "Only numbers")
         p.press("Remove @student.myschool.example"); ok(p.sees("Without it, no new student can sign in"), "removing the last student ending warns"); time.sleep(.2); p.shot("school-remove-1366.png"); p.press("Cancel")
         p.press("Open to every school"); p.sees("Open sign-up to every school?"); time.sleep(.2); p.shot("school-fence-1366.png"); p.press("Open to every school"); ok(p.sees("Who may sign up now: every school") and Person("seed-owner")("GET", "/owner/flags")["flags"]["student_signup"] == "open", "sign-up opens"); p.press("Undo"); ok(p.sees("only my school"), "and closes with undo")
-        goto(p, "site", "Earning speed"); t = p.text(); ok("homeschool class" in t and "Ask the person who looks after your server" in t, "site settings: what each means, and who can change what this page cannot"); plain(p, "site settings"); time.sleep(.3); p.shot("site-1366.png")
+        goto(p, "site", "Earning speed"); t = p.text(); ok("They cannot make a class, unless you open that" in t and "Ask the person" not in t, "site settings: what each means, and nobody else is asked"); plain(p, "site settings"); p.ev("document.querySelector('.by-hand summary').click()"); ok(p.sees("php ~/snowday-app/bin/flags.php accounts_mode off"), "a switch this page cannot change: the exact line to copy"); p.ev("document.querySelector('.by-hand summary').click()"); time.sleep(.3); p.shot("site-1366.png")
         ok(not (e := p.quiet(("404", "409", "422"))), f"no console errors {e or ''}")
 
 def contract():
@@ -280,7 +284,7 @@ def contract():
 
         goto(p, "site", "Earning speed"); p.press("Change: Parents can be approved"); p.sees("Switch on approving parents?"); p.press("Switch it on"); ok(p.sees("You can approve parents now") and me("GET", "/owner/flags")["flags"]["parent_approval"] == "on", "parents: a real switch"); p.press("Undo"); p.sees("Undone")
         # the pilot sheets name this button: reports need it
-        p.press("Change: Answers go to the server"); p.sees("Needed for reports"); p.press("Switch it on"); ok(p.sees("Answers go to the server: On") and me("GET", "/owner/flags")["flags"]["answers_upload"] == "on" and me("GET", "/bootstrap")["flags"]["answers_upload"] is True, "answers go to the server: a real switch"); p.press("Undo"); p.sees("Undone"); ok(me("GET", "/owner/flags")["flags"]["answers_upload"] == "off", "and back with undo")
+        p.press("Change: Answers go to the server"); p.sees("While this is off, every report stays empty"); p.press("Switch it on"); ok(p.sees("Answers go to the server: On") and me("GET", "/owner/flags")["flags"]["answers_upload"] == "on" and me("GET", "/bootstrap")["flags"]["answers_upload"] is True, "answers go to the server: a real switch"); p.press("Undo"); p.sees("Undone"); ok(me("GET", "/owner/flags")["flags"]["answers_upload"] == "off", "and back with undo")
         for name, label, to, words in (("student_coin_gift", "Coins a child can share with each classmate each week", "3", "3 coins"), ("student_item_gifts_week", "Small items a child can give each week", "0 (off)", "Off")):
             was = me("GET", "/owner/flags")["flags"][name]; p.press(f"Change: {label}"); p.ev(f"(function(){{var s=document.querySelector('dialog[open] select');s.value=[].find.call(s.options,o=>o.text==={json.dumps(to)}).value;s.dispatchEvent(new Event('change',{{bubbles:true}}))}})()"); p.press("Save"); p.sees(f"{label}: {words}"); ok(me("GET", "/owner/flags")["flags"][name] == int(to.split()[0]), f"{label}: {was} to {to}"); p.press("Undo"); p.sees("Undone"); ok(me("GET", "/owner/flags")["flags"][name] == was, "and back")
         a = me("GET", "/owner/flags")["allowed"]["teacher_gift_week"]; box = f"From {a['min']} to {a['max']}"; p.press("Change: Gifts from teachers"); ok(p.sees(box), "the limits are the server's"); p.fill(box, "900"); p.press("Save"); p.sees("Type a number from"); p.fill(box, "120"); p.key("Enter"); ok(p.sees("Gifts from teachers: 120 coins") and me("GET", "/owner/flags")["flags"]["teacher_gift_week"] == 120, "a number inside them is saved"); p.press("Undo"); p.sees("Undone"); time.sleep(.2); p.ev("[].find.call(document.querySelectorAll('.site h2'),e=>/coins/.test(e.textContent)).scrollIntoView()"); p.shot("contract-gifts-1366.png")
@@ -292,7 +296,7 @@ def contract():
 
 def again():
     print("\n== a sign-in from the last 10 minutes ==")
-    clean(); arrive("rae", "Rae Stone"); arrive("sol", "Sol Marsh")
+    clean(); known(); arrive("rae", "Rae Stone"); arrive("sol", "Sol Marsh")
     with owner_page() as p:
         p.refused("401", r"owner/pending/\w+/deny", "the sign-in was taken away")
         p.refused("403", r"owner/(pending|pending/\w+/approve|teacher-codes)", "the sign-in is older than 10 minutes, and then somebody else signs in")
@@ -346,7 +350,7 @@ def cover():
 
 def keys():
     print("\n== with the keyboard only ==")
-    clean(); arrive("jo", "Jo Wren")
+    clean(); known(); arrive("jo", "Jo Wren")
     with Page(path=HERE) as p:
         def at(): return p.ev("(function(){var e=document.activeElement,l=e.labels&&e.labels[0];return (e.getAttribute('aria-label')||(l&&l.textContent)||e.textContent||'').replace(/\\s+/g,' ').trim()})()")
         def to(words):
@@ -364,7 +368,7 @@ def keys():
 
 def errors():
     print("\n== when things go wrong ==")
-    clean(); arrive("uma", "Uma Field"); arrive("val", "Val Creek")
+    clean(); known(); arrive("uma", "Uma Field"); arrive("val", "Val Creek")
     fake = lambda path, status, body: f"""window.__f=window.__f||window.fetch,window.fetch=function(u,o){{return String(u).includes({json.dumps(path)})?Promise.resolve(new Response({json.dumps(json.dumps(body))},{{status:{status}}})):__f(u,o)}},1"""
     with owner_page() as p:
         p.expect(r"\[request\] net::ERR_CONNECTION_REFUSED", "the test stops the web server")
@@ -389,6 +393,8 @@ def kept_and_gone():
         INSERT INTO wallets (user_id, balance, updated_at) SELECT id, 5, UTC_TIMESTAMP() FROM users WHERE google_sub = 'seed-p16-full';""")
     def open_one(p, name): p.fill("Name or email", name); p.key("Enter"); p.wait(f"document.querySelectorAll('.people tbody tr').length===1&&document.querySelector('.people tbody').innerText.includes({json.dumps(name)})"); p.press(name); p.sees("Sign out everywhere")
     with owner_page(to="people") as p:
+        p.refused("409", r"owner/users/\w+(/remove-empty)?", "a class or coins came meanwhile: the server says no")
+        p.refused("403", r"owner/users/\w+/remove-empty", "the sign-in is older than 10 minutes")
         why = "The role cannot change while this account has 1 class"; off = f"{FIND}('Change the role').disabled"
         open_one(p, "Rhea M."); ok("It cannot change while they have a class." in p.text() and "Remove this empty account" not in p.text(), "an account with a class: the panel says that the role stays"); p.press("Change the role"); ok(p.sees(why) and p.ev(off), "the window says why, before anything is picked")
         for r in ("Parent", "Student"): p.pick("Role", r); ok(why in p.text() and "they must delete them first, archived ones too" in p.text() and p.ev(off), f"to {r.lower()}: no, and what to do instead")
@@ -437,7 +443,7 @@ def budget():
             a, z = sum(map(len, raw)), sum(len(gzip.compress(r)) for r in raw); print(f"      {what}: {len(files)} files, {a:,} bytes raw, {z:,} gzip"); return a, z
         p.wait("document.querySelector('.test-in')"); a, z = size("sign-in screen"); ok(a < 60000, "script on first load is under 60 KB, not even compressed")
         p.sign_in("seed-owner"); p.sees("Needs you"); p.call("POST", "/refresh"); p.wait("document.querySelector('.banner,.ask,.empty')"); time.sleep(1); a, z = size("“Needs you”, with what comes after the first drawing")
-        later = [os.path.getsize(os.path.join(ROOT, "teach/js", f)) for f in ("owner-extras.js", "owner-contract.js", "owner-api.js")]; ok(a - sum(later) < 60000 and z < 60000, f"“Needs you” draws with {a - sum(later):,} bytes raw, under 60 KB; {sum(later):,} more follow")
+        later = [os.path.getsize(os.path.join(ROOT, "teach/js", f)) for f in ("owner-extras.js", "owner-contract.js", "owner-api.js", "owner-health.js")]; ok(a - sum(later) < 60000 and z < 60000, f"“Needs you” draws with {a - sum(later):,} bytes raw, under 60 KB; {sum(later):,} more follow")
         for to, sign in (("codes", "Teacher codes"), ("people", "Find somebody"), ("school", "What comes after"), ("site", "Earning speed")): goto(p, to, sign)
         a, z = size("every screen"); ok(z < 60000, "all five screens: under 60 KB compressed")
         n = os.path.getsize(os.path.join(ROOT, "teach/css/owner.css")); ok(n < 9000, f"owner.css: {n:,} bytes raw, {len(gzip.compress(open(os.path.join(ROOT, 'teach/css/owner.css'), 'rb').read())):,} gzip")
@@ -452,7 +458,7 @@ def looks():
     d = me("POST", "/owner/teacher-codes", {"label": "Staff meeting", "bound_domain": "school.example", "max_uses": 20, "grants": "any"}); me("POST", f"/owner/teacher-codes/{d['teacher_code']['id']}/revoke")
     me("POST", "/owner/preassignments", {"email": "robin@school.example", "role": "teacher"})
     for w, h in SIZES:
-        sql("DELETE FROM domain_rules;")
+        sql("DELETE FROM domain_rules; DELETE FROM schools;")
         with Page(w, h, HERE) as p:
             p.refused("409", r"owner/domain-rules", "the server asks before two rules meet")
             p.refused("403", r"owner/teacher-codes", "the sign-in is older than 10 minutes")
@@ -465,7 +471,7 @@ def looks():
             goto(p, "codes", "Mrs. Lee"); p.press("Who used it"); p.wait("document.querySelector('.users li')"); snap("look-codes"); p.press("Make a code"); snap("look-make"); p.pick("Who may use it?", "One school"); p.pick("How many people?", "More than one"); snap("look-make-more"); p.press("Cancel")
             goto(p, "people", "Find somebody"); p.wait("document.querySelector('.people .who')"); snap("look-people"); p.fill("Name or email", "Uri"); p.press("Find"); p.wait("document.querySelectorAll('.people tbody tr').length===1"); p.press("Uri H."); p.sees("Hale Room"); snap("look-person"); p.press("Change the role"); p.pick("Role", "Parent"); snap("look-role"); p.press("Cancel"); p.press("Close")
             p.fill("Name or email", "zzz"); p.press("Find"); p.sees("Nobody found"); snap("look-nobody"); goto(p, "people/before", "Waiting for their first"); p.wait("document.querySelector('.list-row')"); snap("look-before")
-            goto(p, "school", "What comes after"); snap("look-school-empty"); add_students(p, "student.myschool.example", "Yes"); p.sees("would become a student"); snap("look-school-warning"); p.fill("After the @ for teachers", "school.example"); p.press("Add teacher addresses"); p.sees("gets in at once"); snap("look-let-in"); p.press("Yes, let them in"); p.sees("Teachers who are waiting already"); snap("look-waited"); p.press("Not now"); sql("DELETE FROM domain_rules;")
+            goto(p, "school", "What comes after"); snap("look-school-empty"); add_students(p, "student.myschool.example", "Yes"); p.sees("would become a student"); snap("look-school-warning"); p.fill("After the @ for teachers", "school.example"); p.press("Add teacher addresses"); p.sees("gets in at once"); snap("look-let-in"); p.press("Yes, let them in"); p.sees("Teachers who are waiting already"); snap("look-waited"); p.press("Not now"); sql("DELETE FROM domain_rules; DELETE FROM schools;")
             for r in ({"domain": "student.school.example", "outcome": "student"}, {"domain": "school.example", "outcome": "student", "local_pattern": "\\d+"}, {"domain": "a-very-long-school-name.k12.example", "outcome": "blocked"}): Person("seed-owner")("POST", "/owner/domain-rules", {**r, "confirm": True})
             p.call("POST", "/refresh"); p.sees("Only numbers @school.example"); snap("look-school"); goto(p, "site", "Earning speed"); snap("look-site"); p.press("Change: Small items"); snap("look-gift"); p.press("Cancel")
             stale(); goto(p, "codes", "Mrs. Lee"); p.press("Make a code"); p.press("Make the code"); p.sees("confirm it's you"); snap("look-again"); p.fill("Test account", "seed-owner"); p.press("Sign in"); p.sees("Your new code"); snap("look-fresh"); p.press("I saved it")

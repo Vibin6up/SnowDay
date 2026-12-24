@@ -26,6 +26,8 @@ final class ClassError
         'not_in_class' => [409, 'This student is not in your class now.'],
         'code_needed' => [409, 'This student left your class. They can come back by entering your class code.'],
         'request_expired' => [409, 'This student asked too long ago. Have them enter your class code again.'],
+        'other_school' => [403, 'This student belongs to another school. Ask the owner of Snow Day: “Please put this student\'s teacher and me in the same school.”'],
+        'home_not_open' => [403, 'Parents look and try during the pilot, so there are no classes at home yet. Your child\'s progress is with their class teacher.'],
         'owner_must_move' => [403, "Only the owner of this class can move a student there."],
         'in_another_class' => [409, 'This student is in another class now. They can come back by entering your class code.'],
     ];

@@ -75,16 +75,18 @@ export function Toasts() {
     <button type="button" class="toast-x" aria-label="Close this message" onClick=${() => closeToast(t)}><${Icon} n="x" s="16" /></button></div>`)}</div>`;
 }
 
+/** Whose pages these are, beside the name (D115: a parent is not called a teacher). */
+export const forWhom = () => (S.me && S.me.user.role === "parent" ? "for families" : "for teachers");
 /** The picture and the white card of every screen outside the classes. */
 export const Welcome = ({ children, wide }) => html`<main id="main" class="welcome" tabindex="-1"><div class="scene" aria-hidden="true"></div>
-  <div class="brand big"><${Icon} n="flake" s="34" /><span>Snow Day <small>for teachers</small></span></div>
-  <section class=${"card door" + (wide ? " wide" : "")}>${children}</section></main>`;
+  <div class="brand big"><${Icon} n="flake" s="34" /><span>Snow Day <small>${forWhom()}</small></span></div>
+  <section class=${"card door" + (wide ? " wide" : "")}>${children}</section><p class="door-help"><a href="#/help">Help</a></p></main>`;
 
 export const Loading = ({ what = "Loading" }) => html`<div class="loading" role="status"><i class="spin big"></i><span>${what}…</span></div>`;
 /** A screen that could not be loaded, with the way on. */
 export const Trouble = ({ error, retry, children }) => html`<section class="card trouble" role="alert">${error.status ? html`<img src="img/lost.svg" alt="" width="150" height="110" />` : html`<${Icon} n="flake" s="64" />`}
   <h2>${error.status === 404 ? "We could not find that" : error.status === 0 ? "No connection" : error.status === 403 ? "This is not open to you" : "That did not load"}</h2><p>${sayError(error)}</p>
-  <div class="row center">${retry && html`<${Button} kind="main" icon="fresh" onClick=${retry}>Try again</${Button}>`}${children}</div></section>`;
+  <div class="row center">${retry && html`<${Button} kind="main" icon="fresh" onClick=${retry}>Try again</${Button}>`}${children}</div>${error.status !== 404 && html`<p class="small"><a href="#/help">What to do when it does not work</a></p>`}</section>`;
 
 /** The look of the panels and of "Show big" comes with them. */
 let looks = null;

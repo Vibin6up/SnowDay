@@ -117,6 +117,7 @@ quote marks where they are:
 | `owner_email` | the address **you** sign in with at Google: a Gmail or Google Workspace address. It becomes the owner. Never a parent's address | your own account | `owner@owner.example` |
 | `google_client_id` | tells Google which site is asking. Not a secret | part 1B | `1234-abc.apps.googleusercontent.com` |
 | `default_tz` | the school's time zone. A new school day begins at midnight there, for every class and for play at home: Santa's visits, the finds, daily limits and the days in Reports all go by it | leave it for Indiana; else the name on a list of time zones | `America/Indiana/Indianapolis` |
+| `help_contact` | how teachers reach you: a phone number, an email address, or both. The Help page shows it to teachers and parents you have approved, and to nobody else | you choose | `help@owner.example` |
 
 Leave the rest as it is. Choose `default_tz` before the first child plays and do not change it later. `env` says `staging` on the practice site and `production` on the real one, `origins` is the address, and
 the three long keys were made for this site. **Copy the whole text of `config.php` and of `backup.key` into your password
@@ -197,21 +198,25 @@ Every other switch, what it starts as and what the pilot needs: `server/RUNBOOK.
 *If not*, and it asks "Are you a teacher or a parent?": press nothing there. `owner_email` is not the address you signed in with, or that address is
 no Gmail or Google Workspace one. Correct the line in `config.php` (step 10), press "Not you? Sign out", and sign in again.
 
-**Step 19. Your school's email endings, before any teacher adds children.** Ask the district this week: **what comes after the @ for staff, and what for
-students?** Then: Owner → School emails, both endings of the one school, one after the other. Without a **student** ending no teacher of the school can add students
-("Snow Day is not set up for your school yet"), also when the children never use Google.
-- *Students and staff have different endings:* type the students' ending and answer "No, only students". Then type the staff ending.
-  It asks "Everybody who signs in with ... gets in at once": that is right for staff, so press "Yes, let them in".
-- *They share one ending, and students have only numbers before the @:* pick "Yes, but students have numbers". Leave the teachers' box
-  empty and approve teachers by hand.
-- *Two endings beside each other,* such as `staff.school.example` and `students.school.example`: teachers there cannot add students yet ("not set up
-  for your school"). Tell the builder. Until then sign in as the owner and make the classes yourself: the owner may always add students.
+**Step 19. Your school, before any teacher adds children.** Ask the district this week: **what comes after the @ for staff, and what for
+students?** Then: Owner → School emails. Everything you type there belongs to **one school**, its teachers and its students together, also when the two
+endings look nothing alike.
+1. At "What is your school or district called?" type the name. Only you see it.
+2. Type the students' ending under "After the @ for students", answer "No, only students", and press "Add student addresses".
+3. Type the staff ending under "After the @ for teachers" and press "Add teacher addresses". It asks "Everybody who signs in with ... gets in at once": that is
+   right for staff, so press "Yes, let them in".
+
+- *They share one ending, and students have only numbers before the @:* in 2 pick "Yes, but students have numbers", and leave the teachers' box
+  empty. Approve teachers by hand when they wait.
 - *They share one ending and look alike:* first open "Before they sign in" and enter each pilot teacher as a teacher. Then type the
   ending as the students' one, answer "Yes", and press "Save it anyway".
+- *A teacher signs in with a private address,* or with one that is not on your list: approve that teacher by hand. Then Owner → People → press the name →
+  the line "In the pilot" → pick the school. Until then that teacher cannot add children, and the page tells them the sentence to send you.
+- *Two schools:* "Add another school", and give each its own endings. A teacher of one cannot take in children of the other. When an ending fits both, the page
+  asks which one it belongs to.
 
-*It worked:* the endings are on the list, **and a teacher account of the district** (not your owner account: the owner may always) can press "Add students" in a class,
-type a name and see it. Try that on the practice site before any real teacher does. "Snow Day is not set up for your school yet" means that the endings do not fit
-that teacher's address.
+*It worked:* the page shows the school's name with both endings below it, **and a teacher account of the district** (not your owner account: the owner may always) can press "Add students" in
+a class, type a name and see it. Try that on the practice site before any real teacher does. If the page says "Ask the owner of Snow Day", do what the sentence behind it says.
 
 Then switch SSH off again if you like.
 

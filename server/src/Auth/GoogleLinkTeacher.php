@@ -26,8 +26,11 @@ final class GoogleLinkTeacher
             WHERE e.class_id = ? AND e.status = 'active' AND u.status = 'active' AND u.role = 'student' AND NOT " . Agreement::BLOCKED . ' ORDER BY u.display_name, u.id', [Work::now(), $call->class['id']]);
         $class = $call->app->db->one('SELECT login_mode, flags_json FROM classes WHERE id = ?', [$call->class['id']]);
         return Response::json(['picture_login' => Roster::isOn($call->app, $class), 'students' => array_map(function (array $r) use ($call): array {
+            $linked = $r['google'] ? self::linked($r) : null;
             return ['id' => $r['child'], 'display_name' => $r['display_name'], 'google' => (bool) $r['google'], 'pictures' => (bool) $r['pictures'],
-                'linked' => $r['google'] ? self::linked($r) : null, 'request' => $r['state'] === 'pending' ? self::show($call->app->db, $r) : null];
+                'linked' => $linked,
+                // Two accounts became this one: until then the owner can take them apart. Undo Google is another thing, and is always there.
+                'apart_until' => $linked === null ? null : SameChild::until($call->app->db, (int) $r['user_id']), 'request' => $r['state'] === 'pending' ? self::show($call->app->db, $r) : null];
         }, $rows)]);
     }
 
@@ -194,7 +197,7 @@ final class GoogleLinkTeacher
             if ($user['google_sub'] === null || $db->run("DELETE FROM google_links WHERE user_id = ? AND state = 'linked'", [$childId]) !== 1) {
                 throw GoogleLinkError::of('not_linked');
             }
-            $db->run("UPDATE users SET auth_type = 'roster', google_sub = NULL, email_hmac = NULL, email_domain = NULL WHERE id = ?", [$childId]);
+            SameChild::park($db, $user) || $db->run("UPDATE users SET auth_type = 'roster', google_sub = NULL, email_hmac = NULL, email_domain = NULL WHERE id = ?", [$childId]);
             SignIn::sessions($call)->revokeAll($childId);
             GoogleLink::audit($call, 'google_link.undone', (int) $classId, $childId);
         });

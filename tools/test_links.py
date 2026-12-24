@@ -171,9 +171,9 @@ def hide():
     print("\n== hidden names, and a class with Google only ==")
     api = P.teacher("hide"); room = Class(api, "Cover Room"); room.ask("Maya R.", "h1", "Milo Q.")
     with P.Page(who="hide") as p:
-        p.sees("Cover Room"); p.to(room); p.sees("1 student asks"); p.press("Approve Google for Maya R."); p.sees("Milo Q."); p.ev("document.querySelector('.top [aria-pressed]').click()"); ok(p.wait("document.body.innerText.includes('Names hidden')&&!document.querySelector('dialog[open]')"), "“Hide names” closes the window"); public(p, "names hidden", "Milo Q.", "Maya R.")
+        p.sees("Cover Room"); p.to(room); p.sees("1 student asks"); p.press("Approve Google for Maya R."); p.sees("Milo Q."); p.ev("document.querySelector('[data-tour=hide-names]').click()"); ok(p.wait("document.body.innerText.includes('Show names')&&!document.querySelector('dialog[open]')"), "“Hide names” closes the window"); public(p, "names hidden", "Milo Q.", "Maya R.")
         ok(bool(re.search(r"Student \d", bar(p))), "the list says “Student 5”"); p.press("Approve Google for Student"); ok(p.sees("this window needs them") and "Milo Q." not in p.text(), "Approve waits until names are shown"); p.press("Close"); p.closed()
-        n = p.ev("document.querySelector('.links-asks b').textContent"); panel(p, n); p.sees("Show names first to see the Google account"); ok("Milo Q." not in p.text(), "nor does the private panel show the account"); p.press("Close"); p.closed(); p.press("Names hidden"); p.sees("Maya R.")
+        n = p.ev("document.querySelector('.links-asks b').textContent"); panel(p, n); p.sees("Show names first to see the Google account"); ok("Milo Q." not in p.text(), "nor does the private panel show the account"); p.press("Close"); p.closed(); p.press("Show names"); p.sees("Maya R.")
         api("PATCH", room.at, {"login_mode": "google"}); p.call("POST", "/refresh"); ok(p.sees("1 student asks to add Google"), "a class that went back to Google only: who asked before is still shown"); p.press("Approve Google for Maya R."); p.press("Approve"); p.sees("can sign in with Google now"); time.sleep(16); ok("can sign in with Google now" in p.text(), "the window stays when the list is empty"); p.press("Done"); p.closed(); end(p)
 
 def names():

@@ -17,6 +17,8 @@ same(['No class to decide about.', []], [$run()[1], $family()], 'the fake school
 /** A class as from before: without a row in family_classes. */
 $class = function (string $owner, string $role, string $name, array $children = []) use ($s): array {
     $b = $s->person($owner, $role);
+    // The database gives a number again after its last account is gone: a line about an earlier owner of it is not about this one.
+    $s->run("DELETE FROM audit_log WHERE target_type = 'user' AND target_id = ?", [$s->user($owner)['id']]);
     $c = $b->call('POST', '/teacher/classes', ['name' => $name, 'grade' => 2])['json'];
     $s->run('DELETE FROM family_classes WHERE class_id = ?', [$s->idOf($c)]);
     foreach ($children as $child => $more) {
