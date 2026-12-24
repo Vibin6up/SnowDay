@@ -138,6 +138,7 @@
   async function settle(me, here) {
     if (!A.user || A.user.id !== me.user.id) { A.config = null; A.waiting = readMark().id === me.user.id && !!readMark().wait; }
     take(me);
+    if (!SD.AccountUI && possible) await loadScreens().catch(() => {});
     if (!A.user.needsCode) {                           // this account's own save (sync.js): from now on S.players has its player and nobody else
       await SD.save.signIn(Object.assign({ here }, me)).catch(() => { nobody(); throw { code: "offline", status: 0 }; });
       if (!heard) {
