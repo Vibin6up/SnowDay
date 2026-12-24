@@ -11,8 +11,10 @@ on `main` at `5577cbf`; line numbers drift, so search for the name if a line is 
 
 ## 0. Before anything else
 
-- **Development is paused by the owner.** Five finished branches wait to be merged (section 2). Do not merge them,
-  rebuild them or build on top of their files until the owner says who lands them.
+- **The owner's answers of 12-24:** you merge the five waiting branches (section 2), and multiplayer work starts
+  before the pilot work is finished. Merge them first, in the order given, one at a time: merge into `main`, run
+  the checks on the merged code from a fresh clone, run the secret scan, then push. Until a branch has landed, do
+  not edit the files it touches. The earlier swarm stays paused; it is not restarted to do this.
 - **The repository is public** (github.com/Vibin6up/SnowDay). Section 6 lists what must never go into it.
 - **Pilot: January 4**, 30 to 75 children, grades 1, 3, 4 and 5. Multiplayer is NOT part of the pilot: the pilot is
   sign-in, classes and the teacher dashboard. Nothing you build may change what a pilot child sees unless it is
@@ -118,14 +120,18 @@ on `main` at `5577cbf`; line numbers drift, so search for the name if a line is 
 
 - Branches 1 to 4 each add `js/core/net.js` and `js/core/sync.js` and rewrite about 125 lines of `save.js`.
   Their `town.js` edits are small (5 to 11 lines).
-- A conflict is expected between branches 3 and 4. The orchestrator's fresh-clone check has not run on 2, 3, 4.
+- A conflict is expected between branches 3 and 4 (the "Tap your name" screen). No fresh-clone check has run on
+  2, 3 or 4 yet. Each branch's remaining review notes are in `RnD/00-ORCHESTRATOR-STATE.md`, "STATE AT THE PAUSE".
+- Only `main` is on GitHub. The five branches exist in the owner's working folder and in his local git backup;
+  ask him for them if you work from a GitHub clone.
+- Accounts stay switched off for real children until branch 1 has been merged and reviewed (section 6).
 
 **Do not break during the multiplayer work**
 
 - `js/core/town.js` (5,322 lines) is the riskiest file: position, scene building, Santa rewards and saving all
   live in it, with module-level state (`st`, `keys`). Add to it only through the remote hooks above.
-- `js/core/save.js`, `js/core/ui.js`, `js/core/questions.js`, `js/main.js`: leave them alone until the waiting
-  branches are merged, or your work and theirs will collide.
+- `js/core/save.js`, `js/core/ui.js`, `js/core/questions.js`, `js/main.js`: do not edit them for multiplayer
+  until the waiting branches are merged, or the two will collide.
 - `js/core/kid.js` (4,466 lines) builds the child in code; the art track will replace it (section 3).
 - Put new multiplayer code in new files (the plan names a client module `SD.Live` and a server folder
   `server/rt/`) so it can be reviewed and switched off as one piece.
@@ -344,8 +350,11 @@ and `RnD/stats/collect_stats.py`.
 14. **Keep a scorecard** (`RnD/PORTFOLIO-SCORECARD.md`) and run the collector at each phase end and before
     anything is pruned.
 
-## 8. Questions the owner still has to answer for you
+## 8. Answered by the owner, and still open
 
-- Who merges the five waiting branches, and when: you, or a Claude session before you start?
-- Does multiplayer start before or after the January 4 pilot work is finished?
-- When should the relay server be ordered (D103 says the owner buys it when asked)?
+- Answered 12-24: you merge the five waiting branches.
+- Answered 12-24: multiplayer starts before the pilot work is finished. Everything you add stays behind flags that
+  are off, so a pilot child sees no change, and the pilot dates (practice deploy December 29 to 31, start
+  January 4) keep priority if the two compete.
+- Still open: when the relay server is ordered (D103 says the owner buys it when asked). Ask when the first test
+  that needs it is ready.
