@@ -12,3 +12,11 @@ Good to know
 - Three devices side by side: `python3 tools/perf_compare.py a.json b.json c.json`.
 
 On this computer, `python3 tools/perf_lap.py` runs the same lap and fails when a number is over its budget in `tests/perf/budgets.json`. That file says which computer and which kind of drawing each budget came from. The real devices stay blank until their first test. After a wanted change that costs more, run it again with `--set pc-card` (and once with `--software --set pc-software`), and commit the file.
+
+## The games on a slow computer
+
+The lap above walks the town and starts each game. `python3 tools/perf_games.py` plays every game and the town for 12 seconds on a stand-in for a slow Chromebook (drawing in software, 1366x768, the processor four times slower, the graphics setting Fastest), plays each game five times in a row to see that nothing is left behind, and fails when a number is over `tests/perf/games-budget.json`. It takes about 8 minutes, so it belongs with the nightly checks and not with every commit. The head of the tool says what each number means and which switches try things out (`--card`, `--level`, `--profile`, `--pre`, `--settle` for the automatic level).
+
+The stand-in is not a Chromebook. Its frame time rises and falls with whatever else the computer is doing; the processor time for one picture (`cpu`) is the number that holds still, and the budget trusts that one and the counts. After a wanted change that costs more: run it three times with `--out`, then `python3 tools/perf_games.py --report A B C --set`, commit the file and say why.
+
+What the Fastest level gives up for speed, and only there: no edge smoothing, trees from about a third of the triangles and mountains from half, and the lighter cut of the other kids in the cocoa stand and the snowball fight. Software drawing gives up edge smoothing on every level. The automatic level gets the same lighter scenery once it has given up the soft look.

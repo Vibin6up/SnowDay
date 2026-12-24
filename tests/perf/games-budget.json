@@ -1,0 +1,24 @@
+{
+ "about": "What the town and every game may cost on the stand-in for a slow Chromebook (G-56): headless Chrome drawing in software, 1366x768, the processor 4x slower, the graphics setting Fastest. tools/perf_games.py measures and compares; its head says what each number is. The places are written with --set (the slowest of three runs), never by hand. frame, p95 and busy are ms from picture to picture (the middle one, the 95th of 100, the slowest second); cpu is ms of processor time the whole browser used for one picture; script is the game's own ms in one picture; first is ms from choosing a game to its first playable picture.",
+ "allowed": {
+  "why": "How far over its budget a number may go: percent, and plus. Counts are the same from run to run but for what happens to be on show, so they are held closely: a tenth more triangles or draw calls is a change somebody made. Times in software drawing follow how busy the computer is (three runs of one build were up to 30 percent apart in cpu and twice that in frame time), so they are wide: they catch a place that became half as slow again, not a tenth. cpu is the steady one and the real gate for time; frame and p95 only catch a collapse. A wanted change that costs more: three runs, then --report with --set, and say why in the commit.",
+  "calls": { "kind": "count", "percent": 10, "plus": 3 },
+  "callsMax": { "kind": "count", "percent": 15, "plus": 6 },
+  "triangles": { "kind": "count", "percent": 10, "plus": 3000 },
+  "trianglesMax": { "kind": "count", "percent": 15, "plus": 5000 },
+  "textures": { "kind": "count", "percent": 5, "plus": 3 },
+  "geometries": { "kind": "count", "percent": 5, "plus": 10 },
+  "cpu": { "kind": "time", "percent": 50, "plus": 50 },
+  "script": { "kind": "time", "percent": 100, "plus": 3 },
+  "frame": { "kind": "time", "percent": 150, "plus": 20 },
+  "p95": { "kind": "time", "percent": 200, "plus": 50 },
+  "first": { "kind": "time", "percent": 150, "plus": 500 }
+ },
+ "fivePlays": {
+  "why": "Each game is played five times in a row and the browser collects its garbage after each. From the first play to the fifth the heap may grow by this many MB and the shapes and textures on the card by this many. The first play is left out: it fills the stores that are kept on purpose (one shape for each hat and hair, one material for each name). A game that leaves a scene behind grows by far more than this every time.",
+  "heapMB": 1.5,
+  "geometries": 12,
+  "textures": 4
+ },
+ "places": {}
+}
