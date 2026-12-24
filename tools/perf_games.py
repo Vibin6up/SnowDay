@@ -35,7 +35,11 @@ The budget is tests/perf/games-budget.json; its "allowed" part says how far over
 compared closely. Times in software drawing follow how busy the computer is, so they get a wide margin: they catch a
 game that became twice as slow, not one that became a tenth slower. On another computer than the budget's (GitHub's, say)
 the times are not compared at all, only the counts and the five plays. Only a real Chromebook shows real frames per
-second (docs/SPEED-TEST.md). tools/test_games_speed.py is this same run for tools/qa/run.py and the nightly list.
+second (docs/SPEED-TEST.md).
+
+Load: every place's row has the computer's 1-minute load average while it was measured. Over 8 the computer is too busy to
+judge times: the tool says so at the start, a time over the budget is then a warning (WARN) and not a failure, and a
+budget written with --set says in plain words that it was not taken on a quiet computer ("quiet", "load", "quietNote"). tools/test_games_speed.py is this same run for tools/qa/run.py and the nightly list.
 """
 import argparse, json, os, re, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -43,6 +47,10 @@ import shot
 from qa import driver
 
 BUDGET = os.path.join(shot.ROOT, "tests", "perf", "games-budget.json")
+QUIET = 8   # 1-minute load average under which this computer's times can be judged; above it other work shares the processor
+def load_now():
+    try: return r1(os.getloadavg()[0])
+    except OSError: return 0.0
 SOFTWARE = re.compile(r"SwiftShader|llvmpipe|Basic Render", re.I)
 KEEP = ["frame", "p95", "busy", "cpu", "script", "calls", "callsMax", "triangles", "trianglesMax", "textures", "geometries", "first"]   # what the budget holds for each place
 LOOK = {"type": "girl", "skin": 3, "hair": 1, "hairStyle": "buns", "jacket": 5, "pants": 0, "boots": 2}
@@ -202,9 +210,9 @@ class Lap:
         b, a = self.b, self.a
         if a.pre: b.ev(a.pre)
         if a.profile: b.cdp("Profiler.enable"); b.cdp("Profiler.setSamplingInterval", {"interval": 400}); b.cdp("Profiler.start")
-        c0 = cpu_of(b.proc.pid)
+        c0, busy = cpu_of(b.proc.pid), load_now()
         m = b.ev(f"__pg.run('{g}', {a.secs})")
-        row = digest(m, a.secs, cpu_of(b.proc.pid) - c0)
+        row = digest(m, a.secs, cpu_of(b.proc.pid) - c0); row["load"] = max(busy, load_now())   # how busy the computer was meanwhile
         if a.profile: row["hot"] = hot(b.cdp("Profiler.stop")["profile"]); b.cdp("Profiler.disable")
         return row
     def play(self, g, short):
@@ -217,7 +225,7 @@ class Lap:
     def kept(self): return dict(self.b.ev("__pg.counts()"), heapMB=self.heap())
 
 def table(rows):
-    cols = [("frame", 6), ("p95", 6), ("busy", 6), ("cpu", 6), ("script", 6), ("calls", 5), ("callsMax", 8), ("triangles", 9), ("textures", 8), ("geometries", 10), ("heapMB", 6), ("garbageMBs", 10), ("long", 4), ("first", 6)]
+    cols = [("frame", 6), ("p95", 6), ("busy", 6), ("cpu", 6), ("script", 6), ("calls", 5), ("callsMax", 8), ("triangles", 9), ("textures", 8), ("geometries", 10), ("heapMB", 6), ("garbageMBs", 10), ("long", 4), ("first", 6), ("load", 5)]
     out = [f"{'place':9}" + "".join(f"{c:>{w + 1}}" for c, w in cols)]
     for g, r in rows.items():
         out.append(f"{g:9}" + ("".join(f"{'-' if r.get(c) is None else r[c]:>{w + 1}}" for c, w in cols) if "frame" in r else "") + (f"  {r['error']}" if r.get("error") else "") + ("  (the game ended by itself)" if r.get("left") else ""))
@@ -230,9 +238,14 @@ def leak_table(leaks):
         out.append(f"{g:9}  {seq('heapMB'):40}  {seq('geometries'):24}  {seq('textures')}")
     return "\n".join(out)
 
+def busiest_load(report):
+    v = [r["load"] for r in report["places"].values() if r.get("load") is not None]
+    return max(v) if v else None
+
 def compare(report, budget, whole=True):
-    """Problems as text: one for every number over its budget. whole: every place of the budget must be there."""
-    bad, allowed, want = [], budget["allowed"], budget["places"]
+    """Problems as text: one for every number over its budget, and warnings: times over the budget while the computer was
+    too busy to judge them (load over QUIET, or not written down). whole: every place of the budget must be there."""
+    bad, warn, allowed, want = [], [], budget["allowed"], budget["places"]
     here = report.get("host") == budget.get("host")   # times mean something only on the computer the budget was measured on
     for g, w in want.items():
         got = report["places"].get(g)
@@ -242,14 +255,16 @@ def compare(report, budget, whole=True):
             if key == "why" or w.get(key) is None or got.get(key) is None or (rule.get("kind") == "time" and not here): continue
             base = w.get(rule.get("against", key), w[key])   # "against": the middle count of a run is held to the budget's busiest moment
             limit = base * (1 + rule["percent"] / 100) + rule["plus"]
-            if got[key] > limit: bad.append(f"{g}: {key} {got[key]}, the budget is {base} (at most {limit:.1f})")
+            if got[key] <= limit: continue
+            quiet = got.get("load") is not None and got["load"] <= QUIET
+            (bad if rule.get("kind") != "time" or quiet else warn).append(f"{g}: {key} {got[key]}, the budget is {base} (at most {limit:.1f})" + ("" if rule.get("kind") != "time" else f", load {got.get('load', 'unknown')}"))
     grow = budget["fivePlays"]
     for g, k in (report.get("leaks") or {}).items():
         if len(k) < 3: continue
         for key in ("heapMB", "geometries", "textures"):
             d = k[-1][key] - k[1][key]
             if d > grow[key]: bad.append(f"{g}: {key} grew by {r1(d)} from the first play to the last ({k[1][key]} to {k[-1][key]}); at most {grow[key]}")
-    return bad
+    return bad, warn
 
 # Made-up slow graphics for --settle: every picture costs "k" ms at picture scale 1 with the plain look, and that goes with
 # the number of dots and half as much again for the soft look, as on a chip that cannot fill the screen fast enough.
@@ -289,6 +304,7 @@ def slowest(runs):
         for k in KEEP:
             v = [x[k] for x in same if x.get(k) is not None]
             if v: row[k] = max(v)
+        if any(x.get("load") is not None for x in same): row["load"] = max(x.get("load") or 0 for x in same)
         if any(x.get("error") for x in same): row["error"] = next(x["error"] for x in same if x.get("error"))
     grew = lambda k: k[-1]["heapMB"] - k[1]["heapMB"] if len(k) > 2 else 0
     for g in out.get("leaks") or {}: out["leaks"][g] = max((r["leaks"][g] for r in runs if g in (r.get("leaks") or {})), key=grew)
@@ -298,6 +314,9 @@ def slowest(runs):
 def set_budget(report, budget, runs):
     budget = budget or {}
     budget.update({"chip": report["chip"], "host": report["host"], "screen": report["screen"], "throttle": report["throttle"], "level": report["level"], "taken": report["date"], "build": report["build"], "runs": runs,
+                   "load": busiest_load(report), "quiet": busiest_load(report) is not None and busiest_load(report) <= QUIET,
+                   "quietNote": (f"Measured on a quiet computer (1-minute load at most {busiest_load(report)})." if busiest_load(report) is not None and busiest_load(report) <= QUIET else
+                                 f"NOT measured on a quiet computer: the 1-minute load went up to {busiest_load(report)} (quiet is under {QUIET}; other builders' browsers were running). The times here are higher than a quiet computer gives and only catch a collapse; the counts and the five plays do not depend on load. Set it again with three runs when the load is under {QUIET}."),
                    "places": {g: {k: r[k] for k in KEEP if r.get(k) is not None} for g, r in report["places"].items()}})
     text = json.dumps(budget, indent=1, ensure_ascii=False)
     text = re.sub(r"\{\n\s+(\"(?:frame|kind|heapMB)\"[^{}]*?)\n\s+\}", lambda m: "{ " + re.sub(r"\s*\n\s*", " ", m[1]) + " }", text)   # one line for each place
@@ -305,18 +324,22 @@ def set_budget(report, budget, runs):
 
 def finish(a, report, budget, t0, runs):
     """The tables, then the budget: written (--set) or compared. Ends the program."""
-    places, leaks = report["places"], report.get("leaks") or {}
+    places, leaks, busy = report["places"], report.get("leaks") or {}, busiest_load(report)
     print("\n" + table(places))
     if leaks: print("\n" + leak_table(leaks))
     bad = list(report.get("errors") or []) + [f"{g}: {r['error']}" for g, r in places.items() if r.get("error")]
     if a.set:
         if bad: print("perf_games: this run had a problem, so it is no budget. " + "; ".join(bad)); sys.exit(1)
-        set_budget(report, budget, runs); print(f"budget written to {os.path.relpath(BUDGET, shot.ROOT)}"); sys.exit(0)
+        set_budget(report, budget, runs); print(f"budget written to {os.path.relpath(BUDGET, shot.ROOT)}")
+        if busy is None or busy > QUIET: print(f"WARNING: not a quiet computer (1-minute load {busy}; quiet is under {QUIET}). The budget says so. Its times are too high: set it again when the computer is quiet.")
+        sys.exit(0)
     if not budget or not budget.get("places"): print("no budget yet: nothing compared")
     elif not SOFTWARE.search(report["chip"]) or report.get("level") != "low" or report.get("throttle") != 4 or report.get("changed"): print("not the budget's conditions: nothing compared")
     else:
         if report.get("host") != budget.get("host"): print(f"another computer than the budget's ({budget.get('host')}): the counts and the five plays are compared, the times are not")
-        bad += compare(report, budget, whole=len(places) >= len(budget["places"]))
+        over, warn = compare(report, budget, whole=len(places) >= len(budget["places"])); bad += over
+        if warn: print(f"The computer was too busy to judge times (1-minute load {busy}; quiet is under {QUIET}), so these are warnings. Counts and the five plays are judged all the same.")
+        for w in warn: print("WARN " + w)
     for p in bad: driver.check(False, p)   # for tools/test_games_speed.py, which runs this below qa/driver.py
     driver.check(True, "measured")
     for p in bad: print("FAIL " + p)
@@ -344,7 +367,8 @@ def main():
         a.games = [g for g in (a.games.split(",") if a.games else ["town"] + lap.games) if g]
         unknown = [g for g in a.games if g != "town" and g not in lap.games]
         if unknown: print(f"perf_games: no game {unknown[0]}. There are: town, {', '.join(lap.games)}"); sys.exit(2)
-        print(f"{lap.chip}\n1366x768, processor {a.throttle:g}x slower, graphics setting {'auto' if a.settle else a.level}", flush=True)
+        print(f"{lap.chip}\n1366x768, processor {a.throttle:g}x slower, graphics setting {'auto' if a.settle else a.level}, 1-minute load {load_now()}", flush=True)
+        if load_now() > QUIET: print(f"WARNING: this computer is busy (quiet is a load under {QUIET}). Counts and the five plays can be judged; times cannot, so a time over the budget will be a warning.", flush=True)
         if a.settle:
             seen, bad = settle(lap, a)
             report = {"what": "Snow Day automatic level", "chip": lap.chip, "seen": seen, "problems": bad}

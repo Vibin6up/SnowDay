@@ -30,6 +30,12 @@ test("every number that is compared has a margin, and the five plays have their 
   for (const k of ["heapMB", "geometries", "textures"]) assert.ok(budget.fivePlays[k] > 0, k);
 });
 
+test("the budget says how busy the computer was, and in words when it was not quiet", () => {
+  assert.equal(typeof budget.quiet, "boolean"); assert.ok(budget.load >= 0);
+  assert.equal(budget.quiet, budget.load <= 8);
+  assert.match(budget.quietNote, budget.quiet ? /^Measured on a quiet computer/ : /^NOT measured on a quiet computer/);
+});
+
 test("the tool keeps what the budget holds", () => {
   const tool = read("tools/perf_games.py"), keep = JSON.parse(/^KEEP = (\[[^\]]*\])/m.exec(tool)[1]);
   for (const k of Object.keys(budget.allowed)) if (k !== "why") assert.ok(keep.includes(k), k);
