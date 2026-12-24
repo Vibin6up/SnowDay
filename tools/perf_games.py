@@ -240,8 +240,9 @@ def compare(report, budget, whole=True):
         if not got or got.get("error") or "frame" not in got: bad.append(f"{g}: no numbers" + (f" ({got['error']})" if got and got.get("error") else "")); continue
         for key, rule in allowed.items():
             if key == "why" or w.get(key) is None or got.get(key) is None or (rule.get("kind") == "time" and not here): continue
-            limit = w[key] * (1 + rule["percent"] / 100) + rule["plus"]
-            if got[key] > limit: bad.append(f"{g}: {key} {got[key]}, the budget is {w[key]} (at most {limit:.1f})")
+            base = w.get(rule.get("against", key), w[key])   # "against": the middle count of a run is held to the budget's busiest moment
+            limit = base * (1 + rule["percent"] / 100) + rule["plus"]
+            if got[key] > limit: bad.append(f"{g}: {key} {got[key]}, the budget is {base} (at most {limit:.1f})")
     grow = budget["fivePlays"]
     for g, k in (report.get("leaks") or {}).items():
         if len(k) < 3: continue
