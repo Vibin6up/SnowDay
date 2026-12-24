@@ -82,7 +82,7 @@ jobs:
           - name: picture login and Google links
             tests: test_pictures test_links test_consent test_pilot
           - name: accounts and other programs
-            tests: test_account decoys
+            tests: test_account test_offline decoys
           - name: every teacher setting changes the game
             tests: test_settings_reach
     steps:

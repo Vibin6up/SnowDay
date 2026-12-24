@@ -9,6 +9,7 @@ Usage:  python tools/make_web.py              -> dist/snowday/ and dist/snowday-
         --legal-values FILE  fill the blanks of the pages in legal/ from the owner's private file (tools/release/legal_fill.py);
                         stops when something is missing. Without this and the next one the pages stay as they are: drafts
         --legal-draft   with or without that file: what is missing stays yellow, under a "DRAFT: not yet approved" banner
+        --no-offline    without the copy for a start without wifi (tools/release/sw.js); devices that have one delete it at their next visit
         --packed-models also ship compressed copies of the 3D models, for a host that will not compress them itself
 
 What it changes in the copy (the source tree is never touched):
@@ -131,6 +132,13 @@ PACKED = """# Send the ready-made compressed copy when there is one and the brow
   </IfModule>
 </IfModule>
 """
+
+def offline_copy(on, build):
+    """sw.js is there in every build: a browser that finds none keeps the worker it has. When it is off, the file takes the worker away."""
+    shutil.copy2(os.path.join(ROOT, "tools", "release", "sw.js" if on else "sw-off.js"), at("sw.js"))
+    if on:
+        write("sw-live.txt", f"snowday {build}\n")      # what a device asks for at each start: is my copy still the live release?
+        write("index.html", read("index.html").replace('<meta name="snowday-build"', '<meta name="snowday-offline" content="on">\n<meta name="snowday-build"'))
 
 def stop(why):
     sys.exit(f"make_web: {why} Nothing zipped.")
@@ -265,6 +273,7 @@ def main():
     ap.add_argument("--index", action="store_true"); ap.add_argument("--build"); ap.add_argument("--out")
     ap.add_argument("--legal-values"); ap.add_argument("--legal-draft", action="store_true")
     ap.add_argument("--enforce-csp", action="store_true"); ap.add_argument("--report-only-csp", action="store_true"); ap.add_argument("--packed-models", action="store_true")
+    ap.add_argument("--no-offline", action="store_true")
     a = ap.parse_args()
     if a.build and not BUILD_NAME.fullmatch(a.build): stop("a build name may hold letters, digits, dots and dashes only.")
     if a.out:
@@ -295,6 +304,7 @@ def main():
         print("privacy pages: " + (f"DRAFT, with the banner ({len(missing)} things open)" if a.legal_draft else "filled in and approved"))
     stamp_assets()
     stamp_pages(build)
+    offline_copy(not a.no_offline, build)
     write_htaccess(a.index, not a.report_only_csp, a.packed_models)
 
     files = walk()

@@ -12,6 +12,7 @@
   RewriteCond %{QUERY_STRING} ^v=([vp][\w.-]*)$
   RewriteCond %{DOCUMENT_ROOT}/releases/%1/release.json -f
   RewriteRule ^((js|css|lib)/.+)$ releases/%1/$1 [L]
+  # start without wifi: as the live release has it. "sh switch.sh offline off" or an older release puts a rule here
   # LIVE:
   RewriteRule ^(.*)$ releases/__LIVE__/$1 [L]
 </IfModule>
