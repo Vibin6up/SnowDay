@@ -16,6 +16,7 @@ The computer's voice is a stand-in that writes down what it is asked to say, so 
 import io, json, math, os, re, struct, sys, time, wave
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import playbot, shot
+from qa import driver
 
 GAMES = ["sled", "skating", "delivery", "fishing", "snowball", "cocoa", "bakery", "snowman", "studio"]
 OUT = os.path.join(shot.ROOT, "shots", "review", "L-37")
@@ -47,7 +48,7 @@ with open(os.path.join(shot.ROOT, "tests", "payouts.json"), encoding="utf-8") as
 PAID, RETRY = {g: v["answers"] for g, v in PINS["games"].items()}, PINS["rates"]["retry"]
 fails = []
 def check(ok, what):
-    if not ok: fails.append(what); print("  FAIL", what, flush=True)
+    if not driver.check(ok, what): fails.append(what); print("  FAIL", what, flush=True)
 
 def code(name):
     h = 0x811c9dc5
@@ -72,7 +73,7 @@ def games():
     # read-aloud is switched off here: these questions are spoken all the same
     for name, levels, list_, want in (("both subjects at K", ("K", "K"), GAMES, {"math", "ela"}), ("math at grade 1, ELA at K", (1, "K"), GAMES, {"ela"}), ("math at K, ELA at grade 2", ("K", 2), ["sled", "fishing", "bakery"], {"math"})):
         print(f"\n{name}", flush=True); asked.clear()
-        with shot.Browser({"w": 1366, "h": 768, "seed": seed(*levels, grade=2, readAloud=False), "inject": VOICE + playbot.INJECT, "outDir": OUT}) as b:
+        with driver.Browser({"w": 1366, "h": 768, "seed": seed(*levels, grade=2, readAloud=False), "inject": VOICE + playbot.INJECT, "outDir": OUT}) as b:
             enter(b); need(b, "SD.Q.byId.e0_first", 30, "the picture questions")
             b.ev("window.__turbo=true"); got = set()
             for g in list_:
@@ -118,7 +119,8 @@ def sounds():
     lines = ["line-findnumber", "line-tryagain", "line-notquite", "line-slow"] + [f"num-{n}" for n in range(21)]
     index = {c: {"file": c + ".wav", "status": "approved"} for c in ["A13", "A19", "A2", "A6"] + lines}; index["A20"] = {"file": "A20.wav", "status": "redo"}
     clips.update({d + "index.json": json.dumps({"clips": index}).encode(), d + "A13.wav": tone(220), **{d + c + ".wav": tone(300, .2) for c in lines}, d + "A19.wav": tone(440), d + "A2.wav": b"not a sound"}); blocked.add(d + "A6.wav")
-    with shot.Browser({"w": 1366, "h": 768, "seed": seed(grade=1, sound=True), "path": "index.html?qs=math:K,ela:K", "inject": VOICE, "outDir": OUT}) as b:
+    with driver.Browser({"w": 1366, "h": 768, "seed": seed(grade=1, sound=True), "path": "index.html?qs=math:K,ela:K", "inject": VOICE, "outDir": OUT,
+                         "expect": [[r"\[request\] 404 .*/phonemes/A6\.wav", "a missing sound: the page must never ask it"]]}) as b:
         enter(b); need(b, "window.SD.Clips", 30, "the picture questions"); b.ev("SD.A.unlock();window.__played=[];(p=>{SD.Clips.play=(c,f)=>p(c,ok=>{__played.push([c,ok]);f(ok)})})(SD.Clips.play);0")
         need(b, "SD.Clips.ready().length===2&&SD.Clips.log.length===2", 20, "the two good clips and a note about the two bad ones")
         check(sorted(b.ev("SD.Clips.ready()")) == ["A13", "A19"], "the wrong clips are ready"); check(not any("A20" in p for p in asked), "an unapproved clip was fetched")
@@ -158,7 +160,7 @@ def sounds():
 STRICT = VOICE.replace("speak(u){", "speak(u){if(window.__mute||!window.__tapped&&!(window.event&&/^(click|pointer|mouse|touch)/.test(window.event.type)&&window.event.isTrusted)){setTimeout(()=>{if(u.onerror)u.onerror({error:'not-allowed'})},5);return}window.__tapped=1;")
 def tap():
     print("\na tap before anything can be heard", flush=True)
-    with shot.Browser({"w": 1366, "h": 768, "seed": seed("K", "K"), "inject": STRICT, "outDir": OUT}) as b:
+    with driver.Browser({"w": 1366, "h": 768, "seed": seed("K", "K"), "inject": STRICT, "outDir": OUT}) as b:
         enter(b); need(b, "SD.Q.byId.e0_first", 30, "the picture questions")
         ask = "__said.length=0;" + SHOW % "SD.Q.fromSkill('e0_first')"; big = "document.querySelector('.q-tap')"
         def touch(): x, y = b.ev(f"(()=>{{const r={big}.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()"); b.click(x, y, "touch")
@@ -181,17 +183,20 @@ def tap():
 
 def lost():
     print("\nfiles that do not load", flush=True); blocked.add("js/skills/pictures.js")
-    with shot.Browser({"w": 1366, "h": 768, "seed": seed("K", "K"), "inject": VOICE}) as b:
+    with driver.Browser({"w": 1366, "h": 768, "seed": seed("K", "K"), "inject": VOICE, "expect": [[r"\[request\] 404 .*/js/skills/pictures\.js", "taken away to see what the child is told"]]}) as b:
         enter(b); b.ev("window.__done=null;SD.Q.round({count:3}).then(r=>{window.__done=r});0")
         need(b, "document.getElementById('qCard').classList.contains('open')&&!document.getElementById('qNext').hidden", 20, "a way on for the child")
         b.ev("document.getElementById('qNext').click();0"); need(b, "window.__done&&__done.none", 5, "the end of the card")
         blocked.clear(); b.ev("window.__done=null;SD.Q.round({count:1}).then(r=>{window.__done=r});0")
         need(b, "document.querySelectorAll('#qAnswers .ans').length===3&&document.getElementById('qCard').classList.contains('q-pics')", 20, "a picture question after all"); b.errors()
 
-if __name__ == "__main__":
+def main():
     only = sys.argv[1:] or ["games", "sounds", "tap", "lost"]
     for f in (games, sounds, tap, lost):
         if f.__name__ in only: f()
     print("\n" + ("FAIL" if fails else "PASS"))
     for f in fails[:40]: print("  -", f)
     sys.exit(1 if fails else 0)
+
+if __name__ == "__main__":
+    driver.main(main)

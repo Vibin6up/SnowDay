@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 namespace SnowDay\Owner;
 
-use SnowDay\Auth\{Accounts, Identity, SignIn};
+use SnowDay\Auth\{Accounts, EmptyPlayer, Identity, SignIn};
+use SnowDay\Classes\Agreement;
 use SnowDay\Core\{ApiError, Call, Caller, Db, Response};
 
 /** The owner finds an account and changes what it may do (PLAT-35, DASH-60). The owner's own account is out of reach of all of it. */
@@ -82,7 +83,9 @@ final class AccountCalls
         $classes = $db->all("SELECT c.public_id, c.name, c.status, s.staff_role FROM class_staff s JOIN classes c ON c.id = s.class_id
             WHERE s.user_id = ? AND c.status <> 'deleted' ORDER BY c.status, c.name, c.id", [$row['id']]);
         return Response::json(['account' => self::show($row), 'classes' => array_map(
-            fn (array $c): array => ['id' => $c['public_id'], 'name' => $c['name'], 'status' => $c['status'], 'staff_role' => $c['staff_role']], $classes)]);
+            fn (array $c): array => ['id' => $c['public_id'], 'name' => $c['name'], 'status' => $c['status'], 'staff_role' => $c['staff_role']], $classes),
+            // What "remove-empty" would answer now, so that the page offers it only then.
+            'can_remove' => EmptyPlayer::isEmpty($db, (int) $row['id'])]);
     }
 
     private const SELECT = "SELECT u.id, u.public_id, u.auth_type, u.role, u.approval, u.approved_via, u.approved_at, u.approved_by, u.status, u.display_name, u.email, u.email_domain,
@@ -182,6 +185,12 @@ final class AccountCalls
             if (($set['approval'] ?? '') === 'approved' && ($set['status'] ?? $user['status']) !== 'active') {
                 throw OwnerError::of('account_paused');
             }
+            // A teacher's class is a school class and a parent's a family class (D115). Whoever has one stays what they are: also an archived
+            // one, whose children can come back, and an empty one, whose code is known. ClassCalls::create() holds this row too.
+            if ($newRole && $user['role'] !== 'student' && $db->one("SELECT id FROM classes WHERE owner_user_id = ? AND status <> 'deleted' LIMIT 1", [$id]) !== null) {
+                throw OwnerError::of('role_needs_no_classes');
+            }
+            $newRole && Agreement::endOfParent($db, $id, Work::now());
             if ($newRole) {
                 $set['role_source'] = 'owner';
             }

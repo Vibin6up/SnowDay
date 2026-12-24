@@ -5,6 +5,7 @@ INJECT goes into the page before the game's scripts (shot.Browser cfg "inject").
                     computer can, and the frame rate no longer matters; otherwise in step with real frames.
   a bot             window.__play(game) resolves with what happened when the game reached its own end.
                     window.__botOff = true keeps its hands off.
+window.__frozen = true stops the clock; then window.__step(ms) makes one frame of that length, when the test wants it.
 Call window.__setup() once the title is up. The bot uses the test hooks the games offer (window.SD_*_TEST).
 """
 
@@ -23,7 +24,8 @@ CLOCK = r"""(function(){
   due.forEach(function(x){var t=x[2];if(!T.has(x[1]))return;if(t.iv)t.at=vt+t.iv;else T.delete(x[1]);call(t.f,t.a)});
   var r=R;R=[];r.forEach(function(x){call(x[1],[vt])});if(window.__tick)call(window.__tick)}
  var mc=new MessageChannel();mc.port1.onmessage=function(){step(33);next()};
- function next(){if(window.__turbo)mc.port2.postMessage(0);else rAF(function(){var t=now();step(Math.max(5,Math.min(100,t-was)));was=t;next()})}   // real frames, so drawing never piles up
+ window.__step=step;
+ function next(){if(window.__frozen){rAF(next);return}if(window.__turbo)mc.port2.postMessage(0);else rAF(function(){var t=now();step(Math.max(5,Math.min(100,t-was)));was=t;next()})}   // real frames, so drawing never piles up
  next();window.__vt=function(){return vt/1000};
 })();"""
 
@@ -74,7 +76,7 @@ BOT = r"""(function(){
  window.__play=async function(g,refresher,o){
   o=o||{};if(o.seed!=null){let a=o.seed>>>0;Math.random=()=>{a=(a+0x6d2b79f5)>>>0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
   const mine=window[HK[g]]={auto:true,time:1,tier:'bunny',steer:'right'};asked={};notes=0;n=0;refreshers=0;const t0=__vt();
-  SD.Remediation.clearPending();SD.save.player.skillStreaks={};allRight=!!(refresher||o.right);paid=[];played=null;card=null;   // five misses would replace the waiting refresher
+  SD.Remediation.clearPending();SD.save.player.skillStreaks={};allRight=!!(refresher||o.right);paid=[];played=null;card=null;   // other misses would put more refreshers in line
   if(refresher)SD.save.player.pendingRemediation={skillId:refresher,grade:SD.save.player.grade};
   const until=(f,s)=>new Promise(r=>{const a=__vt(),i=setInterval(()=>{if(f()||__vt()-a>s){clearInterval(i);r(!!f())}},100)});
   await until(()=>SD.App.mode==='hub',30);SD.App.startGame(g);await until(()=>SD.Games.running(),30);

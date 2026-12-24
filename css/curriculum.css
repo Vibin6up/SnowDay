@@ -185,8 +185,6 @@ body:not(.ws-on) #qCard.open.dock-fix.q-side ~ #mathToolsDock{ left:12px !import
 .remed-badges{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
 .remed-pill{ display:inline-flex; align-items:center; padding:4px 12px; border-radius:999px; border:2px solid var(--ink); font-family:var(--display); font-weight:600; font-size:15px; line-height:1.2; background:#fff; color:var(--ink); }
 .remed-pill.skill{ background:var(--ice); }
-.remed-pill.std{ background:linear-gradient(180deg,#fff5c2,#ffdf6e); }
-.remed-pill.band{ background:#eef3fb; color:var(--ink-2); border-color:var(--ink-2); }
 #remedTitle{ margin:0; font-family:var(--display); font-weight:700; font-size:clamp(22px,2.3vw,32px); line-height:1.22; color:var(--ink); }
 .remed-hear{ flex:none; white-space:nowrap; }
 .remed-scroll{ flex:1 1 auto; min-height:0; overflow:auto; padding-right:4px; display:flex; flex-direction:column; gap:14px; }

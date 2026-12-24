@@ -22,7 +22,7 @@ Screens call named functions of the adapter, such as `api.health()`. They never 
 - Codes any call may give, with their status: `bad_request` 400 (not JSON, or not a JSON object), `not_signed_in` 401,
   `forbidden` 403, `sign_in_again` 403 (the owner must sign in afresh first), `not_found` 404 (also a known address with the
   wrong method, and anything that is not yours to see), `too_large` 413, `invalid` 422 (`fields` says what is wrong with
-  each), `slow_down` 429, `server_error` 500, `maintenance` 503 (also when the database is away), `accounts_off` 503.
+  each), `slow_down` 429, `server_error` 500, `maintenance` 503 (also when the database is away), `wrong_site` 503 (the database belongs to the other site of this hosting account: nothing is read or written), `accounts_off` 503.
   Codes of one call only are listed with that call.
 - A call that changes something is POST, PUT, PATCH or DELETE with a JSON object as its body (`{}` when there is nothing to
   say) and `Content-Type: application/json`. Over the web it must come from the site's own pages, and after sign-in it
@@ -36,7 +36,7 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 ## Calls
 | Call | Sign-in | Send | Reply |
 |---|---|---|---|
-| `GET /health` | none | | `200 {ok, db, migration, cron_age_s, jobs: {nightly, backup}}`; the same shape with `ok: false` and `503` when the database is down (`jobs` is null then) or one of the two jobs is not `ok`: each is `ok`, `late` (no good run for 26 hours) or `never`; `nightly` also `stopped`: it did not believe the clock, or a restore was not finished, and removed nothing. On a local copy `never` is fine. `cron_age_s` is the age of the older one, null until both have run |
+| `GET /health` | none | | `200 {ok, db, migration, cron_age_s, jobs: {nightly, backup}}`; the same shape with `ok: false` and `503` when the database is down (`jobs` is null then) or one of the two jobs is `late` (its timetable has not run it well for 26 hours) or `never`. `ok` means that the timetable ran it; `by_hand` that only a person did, in the last 26 hours. In the first 26 hours after the first migration a job that has not run is `new`. Both are fine for a day; `nightly` also `stopped`: it did not believe the clock, or a restore was not finished, and removed nothing; or `sweep_due`: after going back to an older release nobody has yet looked for what that one may leave behind. `backup` also `stopped`: a database step failed half way, and no backup is made of that. All of these are 503. On a local copy `never` is fine. `cron_age_s` is the age of the older one, null until both have run |
 | `GET /bootstrap` | none | | `{accounts_mode: "off"/"optional"/"required", google_client_id, guest_play, picture_login, min_build, server_time, flags: {allow_classless_students, answers_upload, wallet_authority: "device"/"shadow"/"server", neighborhoods: "off"/"saved"/"live", mp_snowball}}`. The rest are true/false; `google_client_id` and `min_build` may be null. No good answer within 4 seconds means `off` |
 | `POST /client-errors` | none | `{build, message, stack?, device?}`, 16 KB at most | `204`. `device` is the random id the game made for this browser; 60 reports a day each. Without it, 200 a day for the whole network. Send no names |
 | `POST /auth/nonce` | none | `{}` | `{nonce}` and a cookie, good for 5 minutes and one sign-in. Ask for a new one each time Google's button is drawn |
@@ -51,7 +51,7 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `PATCH /me` | student | `{grade}`, 1 to 5: the one grade question of a child with no class | As `GET /me`. `409 grade_locked` once it was answered or after any class, `403 needs_class_code` |
 | `GET /teacher/classes` | teacher, parent, owner | | `{classes: [class], may_create, limit, used}`. An adult who waits for approval gets `may_create: false` and no classes. Archived classes are in the list |
 | `POST /teacher/classes` | approved | `{name, grade}` and anything `PATCH` takes | `201` the class. `409 class_limit_reached` |
-| `GET /teacher/classes/{cid}` | class staff | | The class and `turned_away: {wrong_school, class_full}`: children in the last 30 days |
+| `GET /teacher/classes/{cid}` | class staff | | The class and `turned_away: {wrong_school, class_full, in_school_class}`: children in the last 30 days |
 | `PATCH /teacher/classes/{cid}` | class, not a viewer | Any of the fields marked * below | The class |
 | `POST /teacher/classes/{cid}/regenerate-code` | class, not a viewer | `{}` | `{code}`. The old code stops at once; nobody leaves |
 | `POST /teacher/classes/{cid}/archive` | class owner | `{}` | The class, now without a code or children. All its children are signed out. Requests wait, and nobody can answer them until it is back |
@@ -62,6 +62,9 @@ The calls that need no sign-in are also written as data in `server/tests/contrac
 | `POST /teacher/classes/{cid}/students/{sid}/admit` | class, not a viewer | `{}` | `{student}`. `409 class_full`, `in_another_class`, `code_needed`, `request_expired`. See "Who may do what" |
 | `POST /teacher/classes/{cid}/students/{sid}/remove` | class, not a viewer | `{}` | `{student}`. The child is signed out everywhere. Also the "no" to a request, which signs nobody out. `409 not_in_class` |
 | `POST /teacher/classes/{cid}/students/{sid}/move` | class, not a viewer | `{to_class}`, another class of the caller | `{student}`, as in the new class. `409 class_full`, `not_in_class`, `403 owner_must_move` |
+| `GET /teacher/classes/{cid}/agreements` | class staff | | `{needed, open, can_agree, can_add, version, students: [{id, display_name, status, agreement: {version, agreed_at} or null}], withdrawn: [{version, agreed_at, withdrawn_at}]}`. See "The parent's agreement" |
+| `POST /teacher/classes/{cid}/students/{sid}/agreement` | class owner | `{version, guardian: true}` | `{agreement: {version, agreed_at}}`. Lets nobody in: that is `/admit`. `409 policy_changed`, `home_closed`, `not_a_home_class`, `not_in_class`, `in_school_class` |
+| `DELETE /teacher/classes/{cid}/students/{sid}/agreement` | class owner | `{confirm}`: the child's name as shown | `{withdrawn: true, deleted: "player"/"class"/"nothing", finished}`. `409 no_agreement` |
 | `POST /auth/test` | none | `{google_id, keep?}`, such as `seed-teacher-1` | As a sign-in. **Local copy only**: elsewhere the address does not exist. See below |
 | `GET /me/tour` | teacher, parent, owner | | `{offered, done: [chapter]}`: what this adult has seen of the dashboard's guided tour, on any computer. Also while waiting for approval |
 | `PUT /me/tour` | teacher, parent, owner | `{done?: [chapter], clear?: true}` | As `GET`. Adds ticks; `clear` takes all of them away first. Any call, also `{}`, sets `offered` for good: the page sends `{}` before the tour opens by itself on the first visit of an approved teacher or parent (never the owner, never while waiting), and opens it only after a good reply. Chapters: `start`, `class`, `students`, `child`, `settings`, `help` (the list in `src/Tour/TourCalls.php` and in `teach/tour/steps.js` must be the same) |
@@ -82,7 +85,7 @@ these calls can change, pause, sign out or make an owner (`is_owner`).
 | `POST /owner/pending/{uid}/approve` | owner, fresh | `{class_limit?}`, 1 to 10 (10) | `{account, classes}`. `not_waiting`, `parents_closed`, `account_paused` |
 | `POST /owner/pending/{uid}/deny` | owner, fresh | `{}` | `{account, classes}`. `not_waiting` |
 | `POST /owner/users/find` | owner | Any of `{q, class, domain, role, approval, status, after}`; `{}` = everybody | `{accounts: [account], next}`, newest first, 50 at a time. Send `next` as `after` for more; null = the end |
-| `GET /owner/users/{uid}` | owner | | `{account, classes: [{id, name, status, staff_role}]}`: classes this adult owns or helps in |
+| `GET /owner/users/{uid}` | owner | | `{account, classes: [{id, name, status, staff_role}], can_remove}`: classes this adult owns or helps in. `can_remove`: this is an empty Google player, which `remove-empty` takes away. So in every reply with `{account, classes}` |
 | `PATCH /owner/users/{uid}` | owner, fresh | Any of `{role, approval, status, class_limit}` | `{account, classes}`. See "Changing an account" |
 | `POST /owner/users/{uid}/logout-all` | owner, fresh | `{}` | `204` |
 | `GET /owner/teacher-codes` | owner | | `{teacher_codes: [teacher_code]}`, newest first, the last 500 |
@@ -126,7 +129,7 @@ local_pattern, priority, wins}], says_student}`. `error.code` is the first of `r
 account in classes of that school. `says_student`: a staff ending with the word "student" in it. After a yes send the same call with `confirm: true`; the audit log keeps that, the reasons and the numbers.
 
 ### Site switches
-`flags`: `{student_signup: "pilot"/"open", parent_approval: "on"/"off", earn_rate, teacher_gift_week, student_coin_gift, student_item_gifts_week}`. `allowed` has the same names: a list of the words that may be sent, or
+`flags`: `{student_signup: "pilot"/"open", parent_approval: "on"/"off", answers_upload: "on"/"off", earn_rate, teacher_gift_week, student_coin_gift, student_item_gifts_week}`. `allowed` has the same names: a list of the words that may be sent, or
 `{min, max, step}` for a number. `earn_rate` is a factor, 1 = the normal pace (the flag behind it holds percent). `student_coin_gift`
 (0 to 10, 5): coins in a gift from a child to a classmate, 0 = no coin gifts. `student_item_gifts_week` (0 to 5, 2): small items a child may give away in a week (D93, D95). A bad value or an unknown name is `invalid` with the name in `error.fields`.
 
@@ -327,6 +330,7 @@ Send what was typed; capitals, spaces and the dash do not matter. The signs are 
 | `202 waiting` | The teacher must say yes. The child plays on as before, in the old class if there is one |
 | `404 code_not_found` | Wrong, archived, deleted, or the teacher is paused: the same reply for all |
 | `403 wrong_school`, `409 class_full`, `403 joining_locked` | As they say |
+| `403 family_code` | The child is in a school class, and the code is a family class's (below). Nothing is asked or stored |
 | `403 removed` | The teacher took this child out, or said no |
 | `409 confirm_move` | The child is in another class (D11). `error.fields` is `{from, to, token}`: the two class names, and the "yes". Ask, then send the code again with `confirm_move: token`. The token is good once, for 10 minutes, for this child and these two classes; with any other value the question comes again. Also asked before waiting |
 | `403 not_a_student` | A grown-up's account. While its `approval` is `pending`, offer "I'm a student, I have a class code" and send `i_am_student: true`: the account becomes a student's, its address is deleted, and the reply also has `me` with a new `csrf`. The owner's `domain_rules` decide as at sign-in: `staff` or `blocked` for this address is refused (`domain_blocked`), and in the pilot it must be `student` |
@@ -334,6 +338,36 @@ Send what was typed; capitals, spaces and the dash do not matter. The signs are 
 
 Joining gives the child the class's grades. The child is never told one, and `PATCH /me` is closed from then on, also after leaving. A teacher's `appearance_grade` for one
 child holds until that child comes in by code again (D60).
+
+**Family classes** (D115). A class that a parent makes is a family class, every other one is a school class, **for good**: it is written down when the class is made (`family_classes`) and does not follow the owner's role.
+So `PATCH /owner/users/{uid}` changes nobody from teacher to parent or back while they have a class, archived ones too (`409 role_needs_no_classes`).
+- A child who is in a school class cannot go into a family class: not with the code (`403 family_code`), not by `/admit` of an older request, nor by `/move` (`409 in_school_class`, in words for the grown-up). The school class stays as it is. `Enrollments::enter()`
+  refuses it too, so a new way in cannot forget it. Nothing about the try is stored but one line a day in the record of changes (numbers and time), which the parent sees as a count in `turned_away.in_school_class`: how many, never who.
+  `POST /me/class/look` still tells the child the family class's name, as for every code (D94).
+- The other way is an ordinary move: a child of a family class who enters a school class's code is asked `confirm_move` and goes. A child in no class may join a family class. **For teachers:** that is also a child you took out, or whose
+  class you archived. Restoring the class does not bring back who joined another one meanwhile.
+- No Google account can be added to a child in a family class (`403 family_class`), whoever asks and whoever says yes: a school's Google account must not end up with a player at home.
+- What makes an account a parent's is the owner's eye alone: somebody approved as a teacher has school classes.
+
+### The parent's agreement (PLAT-80)
+In a family class the parent who owns it agrees for each child, with the version of the privacy policy that was on the screen. Without an agreement of **that parent**, still a parent, for **that child**:
+- `POST .../roster/paste` needs `agreement: {version, guardian: true, lines: [1, 2]}` with every line of the list ticked, else `409 agreement_needed` (`fields`: `line_2`) and nobody is made. The preview works without it and stores nothing. `403 only_the_parent` for a co-teacher.
+- the class code gives `202 waiting` whatever `join_mode` says. Stored is the request, as in a class that takes children by approval.
+- every call about that child (`{sid}`) answers `409 agreement_needed`, but agreeing, `/admit` (which needs the agreement), `/remove` and `DELETE .../roster`. A new call is refused too unless its `Route` says `beforeAgreement`. The list shows the name and the status, nothing more; the live view, the settings page,
+  `google-links`, `cards`, `give-all` and `reset-all` leave the child out. The reports leave the child out too (`Reports\Filters`): numbers, files and the view for the board.
+- a child who is in the class all the same, because `OLDEST` was raised, waits: sessions answer `401`, sign-in `403 grown_up_first`, and the name is not on the picture pad. Nothing is changed or deleted; the agreement brings everything back.
+
+**Open or closed** (`open`). Open needs both: the privacy page has its part for classes at home (`Agreement::IN_POLICY`; `legal/check_legal.py` keeps page and server the same), and the switch `parent_approval`. Closed: no agreement, nobody added or let in (`409 home_closed`), and a class code
+gives `joining_locked` and stores nothing. Who is in plays on, and taking back works. On a developer's computer `'home_classes' => true` in the private config acts as if the page had the part. `can_add`: a list of names would be taken (the pilot fence is the same as for a teacher). `needed: false`: a school class, where none of this applies.
+
+**Taking back** ends the child's sessions and place in all family classes of this parent at once. `deleted: "player"`: the whole account goes, as with `bin/delete_student.php`. Only for a player this very agreement made (a name the parent added) who was never in anybody else's class; entering a school class
+ends that for good, also when that class is deleted later. `"class"`: only what this parent's family classes collected goes (answers, games, totals, settings, alerts). The player stays, with its name, character, saved game, grade and coins, also those from home; a child who is in a school class plays on there, and one with a
+school's Google account can sign in and play in no class, as before any class. `"nothing"`: never was in. `agreement.deletes` says beforehand which it will be. Every take-back is noted in `deletions.log` and done again after a restore (`bin/data/TakenBack.php`). `finished: false`: the nightly job does the rest tonight.
+
+**An agreement also ends** when the request it was made for ends (taken back by the child, turned down, run out), when the child is in no class of the parent's any more because the class was deleted, and when the parent's account is gone or no parent's. A child who moves to a school class keeps it on record, and the
+parent can still take it back; while the parent's class is archived, restore it first.
+
+`Agreement::VERSION` is raised together with the page. `Agreement::OLDEST` only when every parent must agree again: until then their children wait.
 
 ### Asking first (D94)
 Before a child's first join: `POST /me/class/look` with the code, ask "Join {class.name}?", and on yes send the same code to `POST /me/class/join`. The reply is the class's name and nothing else: no teacher's name (the game shows

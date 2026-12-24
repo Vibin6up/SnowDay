@@ -10,6 +10,7 @@ finding and answers on the real cards. Every coin is counted from the wallet, ne
 import argparse, json, os, signal, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import playbot, shot
+from qa import driver
 
 # The page's date: 10 in the morning on a fixed day, going on over reloads. localStorage.testNow moves it (midnight, wrong clocks).
 DATE = r"""(function(){var t=+localStorage.testNow||new Date(2026,11,22,10).getTime();Date.now=function(){return t}})();"""
@@ -33,6 +34,10 @@ HELP = r"""(function(){
   SD.save.collectOnce=function(id,n){const r=once.apply(this,arguments);if(r&&!/^santa:/.test(id))more(id,n);return r};
   // every fly-by that begins, in seconds of play; every Brain Boost; presents waiting at the door
   window.__doorMost=0;let last=null,boost=false;
+  // A present that lands within reach of the child opens by itself (def lands_on checks that). The bot stands where it took the last one, and
+  // about 1 visit in 100 lands there again: the present was then gone before a check could ask for it. So it steps out of the way first.
+  setInterval(()=>{const s=__s();if(!s||window.__stay||s.asking||!s.gifts.length)return;const k=SD.Town.test.state(),near=(x,z,d)=>s.gifts.some(g=>!g.landed&&Math.hypot(g.x-x,g.z-z)<d);
+   if(near(k.x,k.z,3))for(let a=0;a<12;a++){const q=SD.Town.test.nearestFree(k.x+Math.sin(a/2)*8,k.z+Math.cos(a/2)*8);if(!near(q[0],q[1],4)){SD.Town.test.place(q[0],q[1]);break}}},60);
   setInterval(()=>{const s=__s();if(s){if(s.fly&&s.fly.seed!==last){last=s.fly.seed;if(!__log.some(v=>v.seed===last))__log.push({seed:last,at:s.fly.at,t:s.last,day:SD.E.worldClock.day})}
    __doorMost=Math.max(__doorMost,s.gifts.filter(g=>g.key==='door').length)}
    const b=!$('roamModal').hidden;if(b&&!boost)__boosts.push(SD.E.worldClock.play);boost=b},100)};
@@ -86,10 +91,10 @@ class Test:
     def __init__(self): self.fails, self.b, self.title, self.slowest = [], None, "start", (0, "")
     def ok(self, good, what, got=""):
         print(("  ok    " if good else "  FAIL  ") + what + (f"   [{got}]" if got != "" else ""), flush=True)
-        if not good: self.fails.append(what)
+        if not driver.check(good, what): self.fails.append(what)
     def open(self, title, seed):
         self.title = title; print("\n" + title, flush=True)
-        self.close(); self.b = shot.Browser({"w": 1366, "h": 600, "seed": seed, "inject": DATE + playbot.INJECT + HELP, "outDir": "shots/review/W-05"})
+        self.close(); self.b = driver.Browser({"w": 1366, "h": 600, "seed": seed, "inject": DATE + playbot.INJECT + HELP, "outDir": "shots/review/W-05"})
         self.boot()
     def boot(self):
         """Title -> town, on the fast clock and without pictures."""
@@ -101,13 +106,19 @@ class Test:
         """Reload at the date just put in localStorage.testNow (__hold keeps this page from moving it on)."""
         self.reload()
     def run(self, js, secs=55):
-        """Run a script in the page. No check may hang: past `secs` of real time the test stops and says where."""
-        def hung(*_): raise Hung(f"no end within {secs} s in \"{self.title}\"")
-        signal.signal(signal.SIGALRM, hung); signal.alarm(secs)   # also when the page itself is stuck and answers nothing
-        t0 = time.time(); r = None
+        """Run a script in the page. No check may hang: when the game's clock does not get on in `secs` of real time, or after
+        four times that, the test stops and says where. A busy computer is only slow: its clock goes on."""
+        t0 = time.time(); r = None; clock = [-1e9]
+        def stop(*_): raise Hung(f"no end within {time.time() - t0:.0f} s in \"{self.title}\"")
+        def look(*_):
+            signal.signal(signal.SIGALRM, stop); signal.alarm(10)   # also when the page itself is stuck and answers nothing
+            now = self.b.ev("__vt()")
+            if now - clock[0] < 30 or time.time() - t0 > 3 * secs + 5: stop()
+            clock[0] = now; signal.signal(signal.SIGALRM, look); signal.alarm(secs)
+        signal.signal(signal.SIGALRM, look); signal.alarm(secs)
         try:
             self.b.ev("__job(async()=>{" + (js if "return" in js else "return " + js) + "})")
-            self.b.wait_for("window.__r", secs + 10); r = self.b.ev("__r")
+            self.b.wait_for("window.__r", 5 * secs + 10); r = self.b.ev("__r")
         except Hung as e:
             signal.alarm(3)
             try: state = self.b.ev("JSON.stringify([SD.App.mode,SD.E.paused,__s()])")
@@ -169,6 +180,40 @@ def pay(t):
     t.ok(r.get("paid") == 0 and not r.get("offer") and "ornament" in r.get("toast", ""), "the fifth of the day is an ornament: no coins, no question", r.get("toast"))
     t.reload()
     r = t.run("await __fly();return __take({answer:'right'})"); t.ok(r.get("paid") == 0, "a reload does not start the day's count again", r.get("paid"))
+
+
+def lands_on(t):
+    t.open("A present that lands where the child stands", save())
+    r = t.run("""window.__stay=true;const p=SD.Town.test.flybyPlan(4242).spots[0];SD.Town.test.place(p[0]+1.9,p[1]);SD.Town.test.santa({seed:4242});
+      const opened=await __until(()=>__s().asking==='offer',60);await __pause(1);const c=__coins();document.getElementById('cfNo').click();await __until(()=>!__s().asking,20);await __pause(2);
+      window.__stay=false;const after=[__coins(),__s().gifts.length,SD.E.paused];SD.Town.test.santa({seed:4242});await __pause(30);return{opened,c,after,again:__coins()}""")
+    t.ok(r == {"opened": True, "c": 105, "after": [105, 0, False], "again": 105}, "it opens by itself, pays 5 once, and the town goes on", json.dumps(r))
+    r = t.run("""await __fly();const g=__s().gifts[0];await __until(()=>!__s().fly,300);SD.Town.test.place(g.x,g.z);const p=SD.Town.test.flybyPlan(777).spots;SD.Town.test.place(p[1][0],p[1][1]);
+      SD.Town.test.santa({seed:777});const all=await __until(__landed,60);return{all,take:(await __take({answer:'no'})).paid}""")
+    t.ok(r == {"all": True, "take": 5}, "and the bot of this test steps aside, so that all three are there to be counted", json.dumps(r))
+
+
+def full_yard(t):
+    """W-01: whatever stands in the yard, every present can be seen, reached and taken."""
+    porch = {"spots": {"porchLeft": "gift_stack", "porchRight": "gold_snowglobe", "lawnLeft": "inf_cat", "lawnCenter": "inf_snowman", "lawnRight": "inf_bear"}, "door": "candy", "mat": "star", "lantern": "berry", "mailbox": "rocket"}
+    for name, on in (("Santa", True), ("the mail plane", False)):
+        seed = save(santaVisits=on); seed["players"][0].update(porch=porch, owned=["porch:yard:snowdog"], townSeen={"cocoa": 1})     # and a decoration that waits, but no room for it
+        t.open(f"A full yard, a day of {name}", seed)
+        r = t.run("""const T=SD.Town.test,H=[0,-51.5],S=SD.Town.HOME_SPOTS.map(q=>[H[0]+q.pos[0],H[1]+q.pos[2]]),clear=(x,z)=>Math.min(...S.map(q=>Math.hypot(q[0]-x,q[1]-z)));let near=1e9;
+          for(let i=0;i<30;i++)T.flybyPlan(5000+i*7919).spots.forEach(p=>{near=Math.min(near,clear(p[0],p[1]))});
+          const paid=[],lost=[];for(let v=0;v<3;v++){await __fly();const g=__s().gifts.filter(g=>g.key!=='door');
+           for(const x of g){const w=T.findPath(H[0],H[1]+17,x.x,x.z),e=w[w.length-1];if(!e||Math.hypot(e.x-x.x,e.z-x.z)>1)lost.push([x.x,x.z])}
+           const o=T.nearestFree(g[v].x+7,g[v].z);T.place(o[0],o[1]);const a=await __take({answer:v?'no':'right'});paid.push(a.paid,Math.hypot(a.x-g[v].x,a.z-g[v].z)<.1)}
+          await __fly();await __until(()=>!__s().fly,300);await __pause(3);const d=__s().gifts.find(g=>g.key==='door'),far=d&&clear(d.x,d.z);T.place(20,-20);const door=(await __take({door:true,answer:'no'})).paid;
+          return{near,paid,lost,far,door,offer:!document.getElementById('confirm').hidden}""", 110)
+        t.ok(r["near"] > 6, "30 fly-bys: nothing lands near the decorations", f"nearest {r['near']:.1f}")
+        t.ok(not r["lost"] and r["paid"] == [25, True, 5, True, 5, True], "each of the three can be reached from the gate; the first, second and third are taken in turn", json.dumps([r["paid"], r["lost"]]))
+        t.ok(r["door"] == 5 and r["far"] > 1.8, "the one at the door stands clear of every decoration and is taken", f"{r['far']:.1f} away")
+    seed = save(); seed["players"][0].update(owned=["porch:yard:snowdog"], townSeen={"cocoa": 1})
+    t.open("A decoration waits while Santa flies", seed)
+    r = t.run("""SD.Town.test.santa();const asked=await __until(()=>!document.getElementById('confirm').hidden,40),head=document.getElementById('cfHead').textContent;await __pause(20);const held=__s().asking;
+      document.getElementById('cfYes').click();const all=await __until(__landed,60),a=await __take({answer:'right'});return{asked,head,held,all,paid:a.paid,placed:Object.values(SD.save.player.porch.spots).includes('snowdog')}""")
+    t.ok(r == {"asked": True, "head": "You have a decoration waiting!", "held": None, "all": True, "paid": 25, "placed": True}, "the two do not get in each other's way", json.dumps(r))
 
 
 def one_each(t):
@@ -269,6 +314,8 @@ def switches(t):
     r = t.run("""const all=()=>{const o=[],L=SD.Kid.LOOK,P=SD.PORCH_CATALOG;[SD.Pets.LIST,SD.Kid.SUITS,SD.Rides.LIST,SD.Rides.TRAILS].concat(Object.values(SD.Kid.GEAR_SHOP),Object.values(P)).forEach(l=>l.forEach(i=>o.push([i.name,i.icon,i.blurb].join(' '))));[L.hats,L.jacketStyles,L.backpacks].forEach(l=>l.forEach(x=>o.push(x[1])));return o.filter(x=>/santa|🎅/i.test(x))};
       const off=all();SD.save.settings.santaVisits=true;const on=all().length;SD.save.settings.santaVisits=false;return{off,on}""")
     t.ok(not r["off"] and r["on"] >= 6, "no shop item or closet choice speaks of Santa; with the switch on they do again", json.dumps(r))
+    # Maths only: the visit's own words are judged here. A reading question may say "gift" or "present" as an ordinary word ("They quickly painted the present.").
+    t.b.ev("__set(3,SD.Q.realSkills().filter(s=>s.subject==='math'&&s.grades.includes(3)).map(s=>s.id));0")
     r = t.run("""const seen=new Set(),said=new Set(),kinds=new Set(),shown=new Set(),bad=[];const say=SD.A.say;SD.A.say=function(x){said.add(String(x));return say.apply(this,arguments)};const toast=SD.UI.toast;SD.UI.toast=function(x){if(x)said.add(String(x));return toast.apply(this,arguments)};
       const cue=SD.Access.cue;SD.Access.cue=function(a,b){said.add(a+' '+b);return cue.apply(this,arguments)};
       const sf=SD.A.sfx.santaFlyover,go=SD.A.sfx.giftOpen;let bells=0;SD.A.sfx.santaFlyover=function(){bells++;return sf.apply(this,arguments)};SD.A.sfx.giftOpen=function(){bells++;return go.apply(this,arguments)};
@@ -324,7 +371,8 @@ def there(t):
 
     t.open("He waits for every window", save())
     ids = ["settings", "accessModal", "roamModal", "townMap", "confirm", "mathBoard", "goalsModal", "remediationModal", "results", "create", "gsPicker", "audioMixer", "emoteWheel", "rideWheel"]
-    r = t.run("""const out={},$=i=>document.getElementById(i),up=()=>SD.E.worldClock.santa.fly;await __pause(8);
+    r = t.run("""const out={},$=i=>document.getElementById(i),up=()=>SD.E.worldClock.santa.fly;await __pause(8);SD.E.worldClock.flurries=99;   // no snow flurry of its own in here: he waits for those, too (below)
+     
       const one=async(name,open,shut)=>{const x=SD.E.worldClock.santa;x.fly=null;x.door=0;await __pause(.3);open();await __pause(.2);x.last=-1e6;x.due=x.t;await __pause(25);const early=!!up();await shut();out[name]=[early,await __until(up,20)]};
       for(const id of %s)await one(id,()=>{$(id).hidden=false},()=>{$(id).hidden=true});
       await one('yard editor',()=>SD.UI.openYardSpot('lawnLeft','Left Front Lawn',()=>{}),()=>{$('yardSpotModal').hidden=true});
@@ -334,6 +382,9 @@ def there(t):
     t.ok(all(v == [False, True] for v in r.values()), f"{len(r)} windows and panels: no visit while open, one soon after", [k for k, v in r.items() if v != [False, True]] or "")
     r = t.run("const x=SD.E.worldClock.santa;x.fly=null;x.door=0;SD.App.enterLodge();await __until(()=>SD.App.mode==='lodge'&&!document.getElementById('fade').classList.contains('on'),40);x.last=-1e6;x.due=x.t;await __pause(90);const inside=!!x.fly||!!x.door;document.getElementById('homeBtn').click();await __until(()=>SD.App.mode==='hub'&&__s(),40);const p=x.p;await __until(()=>x.fly,90);return{inside,wait:x.fly&&x.fly.at-p}")
     t.ok(not r["inside"] and 19 <= r["wait"] <= 46, "due inside the lodge: he waits, and comes 20 to 40 s after the child is outside", f"{r['wait']:.0f} s")
+    r = t.run("""const x=SD.E.worldClock.santa,sq=()=>SD.Town.test.state().squall;await __until(()=>!x.fly,300);x.door=0;await __pause(1);SD.Town.test.squall();await __pause(1);x.last=-1e6;x.due=x.t;
+      let during=false;await __until(()=>{if(sq()&&x.fly)during=true;return !sq()},90);const p=x.p;await __until(()=>x.fly,30);return{during,after:x.fly?x.fly.at-p:null}""")
+    t.ok(not r["during"] and r["after"] is not None, "due in a snow flurry: he waits until it is over, then comes", json.dumps(r))
 
 
 def keyboard(t):
@@ -398,8 +449,7 @@ def tabs(t):
     b.ev("window.__turbo=true;0"); t.run("await __fly({seed:4343});window.__turbo=false;return 0")
     disk = "(()=>{const p=JSON.parse(localStorage.getItem('snowDay.v1')).players[0];return[p.coins,p.clock.santa.n,p.clock.santa.took]})()"
     took = b.ev("new Promise(r=>{const g=__s().gifts.find(g=>g.key!=='door');SD.Town.test.place(g.x,g.z);const f=()=>__s().asking?r(%s):requestAnimationFrame(f);f()})" % disk)
-    try: b.cdp("Page.crash")
-    except Exception: pass   # the tab cannot answer any more
+    b.crash_tab()
     b.call("POST", "/window", {"handle": wins[0]}); time.sleep(1); after = b.ev(disk)
     t.ok(took == after == [130, 2, 4343], "a tab that crashes right after taking a present: the 5 coins are stored, and the count with them", [took, after])
     wins = [w for w in b.call("GET", "/window/handles") if w != wins[1]]; wins.sort(key=lambda w: w != b.call("GET", "/window"))
@@ -410,7 +460,7 @@ def tabs(t):
 def smooth(t, again=True):
     """Real clock, CPU slowed 4 times: a visit that is due must not stop the picture while its plan is made."""
     print("\nNo hitch while the drop spots are worked out (CPU slowed 4 times)", flush=True); t.title = "smooth"
-    t.close(); t.b = b = shot.Browser({"w": 1366, "h": 600, "seed": save()})
+    t.close(); t.b = b = driver.Browser({"w": 1366, "h": 600, "seed": save()})
     if not b.wait_for("window.SD&&SD.App&&document.querySelector('#playerGrid button')", 60): sys.exit("FAIL: no title")
     b.ev("window.SD_TOWN_TEST={noIntro:true};document.querySelector('#playerGrid button').click();0")
     if not b.wait_for("SD.App.mode==='hub'&&SD.Town.test.santaState()&&!document.getElementById('fade').classList.contains('on')", 60): sys.exit("FAIL: no town")
@@ -467,7 +517,7 @@ def main():
     ap.add_argument("--root", default=shot.ROOT); ap.add_argument("--shots", action="store_true"); ap.add_argument("--only", default="")
     a = ap.parse_args(); shot.ROOT = os.path.abspath(a.root)
     t = Test()
-    parts = {"where": where, "pay": pay, "one": one_each, "timing": timing, "door": door, "switches": switches,
+    parts = {"where": where, "pay": pay, "on": lands_on, "yard": full_yard, "one": one_each, "timing": timing, "door": door, "switches": switches,
              "midnight": midnight, "there": there, "keyboard": keyboard, "joining": joining, "blind": blind, "tabs": tabs, "smooth": smooth}
     if a.shots: parts["pictures"] = pictures
     try:
@@ -481,4 +531,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    driver.main(main)

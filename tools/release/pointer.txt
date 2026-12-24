@@ -1,5 +1,6 @@
 # BEGIN SNOW DAY (which release is live; everything outside this block belongs to the host's panel)
 # To go live or go back by hand: change the name on the ONE line under "LIVE", then save. See docs/RELEASE.md.
+# The releases that were live before, the newest first:
 # previous: __PREVIOUS__
 <IfModule mod_rewrite.c>
   RewriteEngine On

@@ -425,9 +425,10 @@
   };
 
   /* Multi-tier scalloped evergreen boughs with smooth rounded silhouettes, gentle cushion curve, and sculpted puffy snow blankets. */
-  function buildBough(r, h, lobes, ph, isCap, asymScale) {
+  function buildBough(r, h, lobes, ph, isCap, asymScale, lite) {
     const asy = asymScale == null ? 1 : asymScale;
-    const seg = Math.max(24, lobes * 6), rings = 7, P = [], I = [], C = [];
+    // lite (E.lite, the Fastest level): four points to a lobe and three rings keep the outline, with a quarter of the triangles
+    const seg = lite ? lobes * 4 : Math.max(24, lobes * 6), rings = lite ? 3 : 7, P = [], I = [], C = [];
     const pineLo = new THREE.Color(0x0c3224), pineMid = new THREE.Color(0x226e4c), pineHi = new THREE.Color(0x45ad78);
     const snowSh = new THREE.Color(0xa6c1e4), snowTop = new THREE.Color(0xf8fbff);
     const cc = new THREE.Color();
@@ -501,8 +502,8 @@
     { t: [[1.20, 1.56, 1.24, 6, -0.05, 0.04], [0.96, 1.48, 2.22, 5, 0.06, -0.03], [0.74, 1.38, 3.18, 5, -0.04, 0.05], [0.48, 1.26, 4.10, 5, 0.03, -0.02]], tr: 0.85 },
     { t: [[1.98, 1.74, 1.22, 7, 0.11, -0.08], [1.50, 1.54, 2.18, 6, -0.12, 0.09], [1.04, 1.38, 3.08, 6, 0.09, 0.06], [0.58, 1.18, 3.88, 5, -0.05, -0.04]], tr: 1.18 }
   ];
-  function birchGeo() {
-    const P = [];
+  function birchGeo(lite) {
+    const P = [], ball = lite ? (r) => new THREE.SphereGeometry(r, 5, 3) : (r, a, b) => new THREE.SphereGeometry(r, a || 8, b || 6);
     // warm dark-bark segmented trunk with root flare, organic S-curve, and base AO
     const barkLo = 0x3b2214, barkMid = 0x5c3621, barkHi = 0x74472d;
     const segs = [[0, 1.12, 0.25, 0.19, 0.04], [1.12, 2.24, 0.19, 0.145, -0.05], [2.24, 3.18, 0.145, 0.09, 0.03]];
@@ -531,7 +532,10 @@
       P.push(
         { g: ball(r, 8, 5), c: 0xa4bfe4, c2: 0xf8fbff, ao: 0.16, p: [cx, cy, cz], s: [1.32 + (j % 2) * 0.14, 0.66, 1.04], r: [tiltX, ry, tiltZ] },
         { g: ball(r * 0.82, 7, 4), c: 0xafc8e8, c2: 0xf9fcff, ao: 0.12, p: [cx + ca * r * 0.72, cy - r * 0.06, cz + sa * r * 0.72], s: [1.14, 0.62, 0.94], r: [0, ry + 0.4, -0.15] },
-        { g: ball(r * 0.72, 7, 4), c: 0xb4cce9, c2: 0xffffff, ao: 0.10, p: [cx - ca * r * 0.60, cy + r * 0.15, cz - sa * r * 0.60], s: [1.00, 0.68, 1.10], r: [0.12, ry - 0.3, 0] },
+        { g: ball(r * 0.72, 7, 4), c: 0xb4cce9, c2: 0xffffff, ao: 0.10, p: [cx - ca * r * 0.60, cy + r * 0.15, cz - sa * r * 0.60], s: [1.00, 0.68, 1.10], r: [0.12, ry - 0.3, 0] }
+      );
+      if (lite) return;   // three puffs to a crown instead of five
+      P.push(
         { g: ball(r * 0.64, 6, 4), c: 0xbad1ee, c2: 0xffffff, ao: 0.08, p: [cx - sa * r * 0.56, cy + r * 0.22, cz + ca * r * 0.56], s: [0.94, 0.66, 1.16] },
         { g: ball(r * 0.56, 6, 4), c: 0xb2cae8, c2: 0xf8fbff, ao: 0.12, p: [cx + sa * r * 0.50, cy - r * 0.08, cz - ca * r * 0.50], s: [1.10, 0.60, 0.92] }
       );
@@ -564,10 +568,12 @@
     snowCloud(-0.26, 3.62, -0.14, 0.44, 2.45, 2);
     return E.merge(P);
   }
+  /* Two cuts of every tree: the full one, and a light one for the Fastest level (E.lite), where the trees were more than
+     half of all triangles in most scenes. A scene takes the cut of the moment it is built. */
   const treeGeo = (v) => {
-    v = ((v | 0) % 4 + 4) % 4;
-    if (v === 3) return G("tree3", birchGeo);
-    return G("tree" + v, () => {
+    v = ((v | 0) % 4 + 4) % 4; const lite = !!E.lite;
+    if (v === 3) return G("tree3" + (lite ? "L" : ""), () => birchGeo(lite));
+    return G("tree" + v + (lite ? "L" : ""), () => {
       const T = TREES[v], asy = v === 2 ? 1.45 : v === 1 ? 1.15 : 1.0, P = [
         { g: cyl(0.18 * T.tr, 0.30 * T.tr, 1.18, 7), c: 0x3b2012, c2: C.bark, ao: 0.45, p: [0, 0.58, 0] },
         snowPart(dome(1.0, 10, 4), [0, 0, 0], [1.04, 0.24, 0.96])
@@ -579,8 +585,8 @@
       }
       T.t.forEach(([r, h, y, lobes, ox, oz], i) => {
         const ph = i * 1.7 + v * 0.8, tx = (ox || 0) * 0.35, tz = (oz || 0) * 0.35;
-        P.push({ g: buildBough(r, h, lobes, ph, false, asy), p: [ox || 0, y, oz || 0], r: [tz, i * 0.65, -tx] });
-        P.push({ g: buildBough(r, h, lobes, ph, true, asy), p: [ox || 0, y, oz || 0], r: [tz, i * 0.65, -tx] });
+        P.push({ g: buildBough(r, h, lobes, ph, false, asy, lite), p: [ox || 0, y, oz || 0], r: [tz, i * 0.65, -tx] });
+        P.push({ g: buildBough(r, h, lobes, ph, true, asy, lite), p: [ox || 0, y, oz || 0], r: [tz, i * 0.65, -tx] });
       });
       const top = T.t[T.t.length - 1];
       P.push(snowPart(dome(0.22, 8, 4), [top[4] || 0, top[2] + top[1] * 0.5, top[5] || 0], [1.0, 0.9, 1.0]));
@@ -645,7 +651,9 @@
       rockL = new THREE.Color(0x788cae), rockS = new THREE.Color(0x3c4d6e),
       pineL = new THREE.Color(0x3d6268), pineS = new THREE.Color(0x223a42),
       col = new THREE.Color(), c2 = new THREE.Color(), cPine = new THREE.Color(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+    const lite = !!E.lite;   // the Fastest level: the same ridges from half the triangles
     const mound = (x, z, R, H, haze, snowLine, seg, rings, bandTint) => {
+      if (lite) { seg = Math.round(seg * 0.7); rings = Math.round(rings * 0.7); }
       const v0 = P.length / 3, p1 = U.rand(0, 6.28), p2 = U.rand(0, 6.28), p3 = U.rand(0, 6.28), ox = U.rand(-0.14, 0.14) * R, oz = U.rand(-0.1, 0.1) * R, y0 = -1.8 * sc, nv = seg * rings + 1, N = new Float32Array(nv * 3), F = [];
       for (let k = 0; k < rings; k++) for (let j = 0; j < seg; j++) {
         const rho = 1 - k / rings, th = j / seg * 6.2832;
@@ -2447,7 +2455,9 @@
     E.clearWorld(); E.snowAt(0, -4); E.resetFog(); kid.poseHook = null;
     const W = E.world;
     W.add(S.ground(90)); W.add(S.mountains());
-    const house = S.house(); house.position.set(0, 0, -8); W.add(house);
+    /* the child's own front door and porch, as they are in town: what was just bought must not be missing here */
+    const mine = opts.noSigns && SD.save.player && SD.Town && SD.Town.homeFront ? SD.Town.homeFront(SD.save.player) : null;
+    const house = S.house({ noDoor: !!mine }); house.position.set(0, 0, -8); if (mine) house.add(mine); W.add(house);
     W.add(S.drifts([[-27, -24, 22, 5.5, 13], [25, -26, 24, 6.5, 13], [0, -34, 34, 4.5, 12], [-36, -6, 13, 3.6, 17], [36, -4, 13, 3.8, 17], [-13, -17, 9, 2.2, 6], [14, -18, 10, 2.4, 6],
       [-7.2, -3.9, 2.0, 0.6, 1.1], [7.6, -3.9, 2.2, 0.7, 1.2], [-19.5, 3, 3.4, 1.1, 2.6], [19.5, 2.5, 3.2, 1.0, 2.4], [-20, 10, 5, 1.2, 3], [20.5, 10, 5, 1.3, 3], [-23, -4, 5, 1.6, 4], [23, -5, 5, 1.7, 4]]));
     const trees = [[-11.5, -8, 1.25], [-15, -2.5, 1.0], [12, -7.5, 1.35], [15.5, -1.5, 0.95], [-8.5, -14, 1.5], [9, -14.5, 1.3], [-19, -9, 1.55], [19.5, -10, 1.45], [-18.5, 5.5, 1.1], [18.5, 5.5, 1.05],
@@ -2496,7 +2506,7 @@
     };
     state = { upd, signs };
   };
-  Hub.exit = function () { if (!state) return; E.offUpdate(state.upd); E.pointerHandler = null; state = null; };
+  Hub.exit = function () { if (!state) return; if (SD.Town && SD.Town.homeFront) SD.Town.homeFront(null); E.offUpdate(state.upd); E.pointerHandler = null; state = null; };
 
   SD.Hub = Hub;
 })(window.SD);

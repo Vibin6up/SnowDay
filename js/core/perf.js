@@ -6,7 +6,7 @@
    The lap plays with a made-up player. From before save.js runs, everything the page stores goes to memory, and no call goes
    to our server, so the saved players are never read, shown or changed. The report holds no names, accounts or answers.
    For tools/perf_lap.py, after ?perf=lap: &quick=1 (short), &level=low|high (graphics setting), &hold=1 (no automatic
-   change of the graphics level, so that the counts can be compared from run to run). */
+   change of the graphics level, so that the counts can be compared from run to run), &yard=full (a house with every place decorated). */
 (function (SD) {
   "use strict";
   if (SD.Perf) return;
@@ -124,7 +124,9 @@
     window.fetch = function (u) { return /\/api\//.test(String((u && u.url) || u)) ? Promise.reject(new TypeError("no server during the speed lap")) : get.apply(window, arguments); };
     try {
       const look = { type: "girl", skin: 3, hair: 1, hairStyle: "buns", jacket: 5, pants: 0, boots: 2 };
-      localStorage.setItem("snowDay.v1", JSON.stringify({ players: [{ id: "speed-lap", name: "Speed lap", grade: 3, subject: "both", coins: 40, look }],
+      const porch = ask("yard") === "full" ? { door: "candy", wreath: "lights", lights: "rainbow", icicles: "rainbow", lantern: "berry", mat: "star", mailbox: "rocket",
+        spots: { porchLeft: "gift_stack", porchRight: "gold_snowglobe", lawnLeft: "inf_cat", lawnCenter: "inf_snowman", lawnRight: "inf_bear" } } : undefined;
+      localStorage.setItem("snowDay.v1", JSON.stringify({ players: [{ id: "speed-lap", name: "Speed lap", grade: 3, subject: "both", coins: 40, look, porch }],
         settings: { v: 3, roamLimit: 0, unlockAllGames: true, quality: /^(low|high|ultra)$/.test(LEVEL) ? LEVEL : "auto" } }));
       localStorage.setItem("snowDay.account.v1", JSON.stringify({ none: Date.now() }));   // account.js: do not ask the server
     } catch (err) { /* a browser that stores nothing: the lap makes its player below */ }
@@ -167,6 +169,13 @@
       if (b) b.click();
     }
   }
+
+  /** The hands must know the question on the board to tap its right answer. */
+  let watched = false;
+  function watch() { if (watched) return; watched = true; const w = SD.Whiteboard.setQuestion; SD.Whiteboard.setQuestion = function (q) { question = q; return w.apply(this, arguments); }; }
+  /* For tools/perf_games.py (G-56): the lap's own measuring and its hands, one game at a time, with no lap around them.
+     stop() gives what was recorded since record(): { dt, js, calls, tris }, one entry for each picture. */
+  Perf.tool = { HOOKS, hands, luck, watch, record, stop() { const r = rec; rec = null; return r; } };
 
   const rows = [], tests = {};
   let stopped = false, overlay = null, strip = null, endAt = 0;
@@ -249,7 +258,7 @@
     let hidden = document.hidden; document.addEventListener("visibilitychange", () => { hidden = hidden || document.hidden; });
     if (HOLD) SD.E.quality = "hold";   // the engine changes the level only while this says "auto"; every other name draws like "auto"
     overlay.remove(); running();
-    const w = SD.Whiteboard.setQuestion; SD.Whiteboard.setQuestion = function (q) { question = q; return w.apply(this, arguments); };
+    watch();
 
     const t = await place("title", "Title", 5 * k, {}); if (t) t.first = Math.round(titleAt);
     await place("town", "Town, first visit", 10 * k, { go() { const S = SD.save; if (!S.players.length) S.players.push(S.normPlayer({ name: "Speed lap", grade: 3, subject: "both" })); SD.App.enterHub(S.players[0]); }, there: inTown });
@@ -368,6 +377,8 @@
       results(Perf.report);
     };
     raf(ready);
+  } else if (window.SD_PERF_QUIET) {
+    /* a tool measures through Perf.tool: no panel, it would be part of what is measured */
   } else if (ask("perf") || SD.App) {
     const ready = () => { if (SD.App) toggle(); else if (document.readyState !== "complete") raf(ready); };
     raf(ready);

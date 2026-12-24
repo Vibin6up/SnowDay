@@ -1,7 +1,8 @@
 /* Teacher codes: make one, see what happened to it, stop it. */
 import { useState } from "./vendor/hooks.js";
 import { sayError, toast, useS } from "./state.js";
-import { Button, Confirm, Dialog, Field, Icon, Pick, copyText, html, lazy, plural, withLooks } from "./ui.js";
+import { Button, Icon, html, lazy, plural, withLooks } from "./ui.js";
+import { Confirm, copyText, Dialog, Field, Pick } from "./windows.js";
 import { ParentsOff } from "./owner-extras.js";
 import { act, ago, day, desk, keep, known, said } from "./owner-office.js";
 import { Choose, Part, Sends, useLoad } from "./owner-parts.js";

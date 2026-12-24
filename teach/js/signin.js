@@ -1,7 +1,19 @@
-/* Signing in, and signing in again when the time has run out. */
+/* Signing in. again.js is for when the time has run out. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
-import { S, api, sayError, set, signOut, signedIn, useS } from "./state.js";
-import { Button, Dialog, Field, Loading, Welcome, html, lazy } from "./ui.js";
+import { S, api, sayError, set, signedIn } from "./state.js";
+import { Button, Loading, Welcome, html, lazy } from "./ui.js";
+
+// Only somebody who signs in, or waits for an answer (door.js), needs these.
+Object.assign(api, api.more((call, send, keep) => ({
+  nonce: () => send("POST", "/auth/nonce", {}),
+  google: async (credential, stay) => keep(await send("POST", "/auth/google", { credential, keep: stay })),
+  testSignIn: async (id, stay) => keep(await send("POST", "/auth/test", { google_id: id, keep: stay })),
+  role: async (body) => keep(await send("POST", "/auth/role", body)),
+  cancelRole: () => send("POST", "/auth/cancel", {}),
+  standing: () => call("GET", "/teacher/approval"),
+  redeem: (code) => call("POST", "/teacher/redeem-code", { code }),
+  iAmStudent: (code) => call("POST", "/me/class/join", { code, i_am_student: true })
+})));
 
 const RoleQuestion = lazy(() => import("./door.js").then((m) => m.RoleQuestion));
 
@@ -44,7 +56,8 @@ export function SignInBox({ onRole, tester = "seed-teacher-1", mayStay = true })
   return html`<div class="signin">
     ${client && html`<div class="google" ref=${place}><${Loading} what="Getting the Google button" /></div>`}
     ${local && !client && html`<form class="test-in" onSubmit=${(e) => { e.preventDefault(); if (!busy) enter(() => api.testSignIn(test.trim(), stay)); }}>
-      <${Field} label="Test account" hint="Only on a developer's computer" value=${test} onInput=${setTest} spellcheck="false" autocomplete="off" />
+      <div class="field"><label for="test-who">Test account</label><input id="test-who" value=${test} aria-describedby="test-hint" onInput=${(e) => setTest(e.currentTarget.value)} spellcheck="false" autocomplete="off" />
+        <p class="hint" id="test-hint">Only on a developer's computer</p></div>
       <${Button} type="submit" kind="main" busy=${busy}>Sign in</${Button}></form>`}
     ${!local && !client && html`<p class="note">Google sign-in is not set up here yet. Please try again later.</p>`}
     ${mayStay && html`<label class="tick"><input type="checkbox" checked=${stay} onChange=${(e) => setStay(e.currentTarget.checked)} /><span>Keep me signed in on this computer<small>Leave this off on a shared computer.</small></span></label>`}
@@ -65,11 +78,4 @@ export function SignIn() {
     ${S.notice && html`<p class="note" role="status">${S.notice}</p>`}
     <${SignInBox} onRole=${setAsk} />
     <p class="small">Here to play? <a href="/">Go to the game</a></p></${Welcome}>`;
-}
-
-/** The sign-in ran out in the middle of something. The page behind is covered, and the kept call goes out again afterwards. */
-export function SignInAgain() {
-  const s = useS(), stop = () => signOut();
-  return html`<${Dialog} title="Please sign in again" stay kind="cover" onClose=${stop}><p>You were signed out to keep your students safe. Sign in as <b>${s.me.user.display_name}</b> to go on where you were.</p>
-    <${SignInBox} onRole=${() => stop()} /><p class="small"><button type="button" class="link" onClick=${stop}>Stop here and sign out</button></p></${Dialog}>`;
 }

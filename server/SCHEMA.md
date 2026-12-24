@@ -66,6 +66,7 @@ Rows and bytes are per student and school year unless said.
 | `domain_rule_approves` (`0006_owner_domains.sql`) | A `staff` rule with a row here is a **staff ending**: a new teacher on exactly that domain is approved at once (D88). No row = asked, and waits | `rule_id` | rule deleted → row deleted |
 | `auto_approvals` (`0006_owner_domains.sql`) | Who was approved that way: the domain, when, and the number of the rule (which may be gone). The list "joined automatically" | `user_id` | user deleted, or made a student → row deleted |
 | `google_links` (`0007_link_google.sql`) | "Add Google" to a picture child (D89): one row per child, a request that waits for the teacher (`pending`, 14 days) or a link that was approved and can be undone (`linked`). While it waits: the Google id, the keyed fingerprint and the domains, as `users` has them, never the address (D32); with the yes they move to `users` and are emptied here. No, taking back, running out or leaving the class deletes the row | `user_id`; unique `public_id`, `google_sub` | child deleted → row deleted; `approved_by` → NULL |
+| `parent_agreements` (`0012_parent_agreements.sql`) | A family class (PLAT-80): that a parent agreed for a child. The two account numbers, the version of the privacy policy, when, whether the player was made with it (`made_player`: then it goes with it), and when it ended; nothing else about the child. Agreeing again is a new row. Numbers only, **no foreign keys on purpose**, as in `audit_log`: the proof outlives the child's account | `id` | child deleted → row stays, `keep_until` = two years on; a row with `keep_until` counts for nobody; parent gone → `withdrawn_at` |
 | `teacher_codes`, `teacher_code_redemptions` | Codes that approve an adult, hashed; who used which | `id`; (`code_id`, `user_id`) | code or user deleted → redemption deleted |
 | `roster_credentials` | Picture-password sign-in (D3). `pin_pictures` is encrypted, not hashed, so that the teacher can read it (D50; `src/Auth/Pictures.php`). `failed_count` 5 = locked until the teacher resets; `locked_until` is not used. It names no class: the child's class is their enrollment | `user_id` | user deleted → row deleted |
 | `staff_tour` (`0008_tour_seen.sql`) | The dashboard's guided tour: one row for each chapter an adult has finished, and the row `offered` once it opened by itself. Adults only; the chapters are a closed list (`src/Tour/TourCalls.php`) | (`user_id`, `chapter`) | user deleted → row deleted |
@@ -74,6 +75,7 @@ Rows and bytes are per student and school year unless said.
 | Table | What it holds | Key | When its parent goes |
 |---|---|---|---|
 | `classes` | Name, grade, `room_number` (D24), join code, limits, lots and people-present caps (D15, MP-31), time zone, school year, `keep_next_year` (D34), status | `id`; unique `public_id`, `join_code` | **owner cannot be deleted while the class exists** |
+| `family_classes` (`0011_family_classes.sql`) | A row = a family class, made by a parent (D115). No row = a school class. Written once, when the class is made; the owner's role later says nothing about it | `class_id` | class deleted → row deleted |
 | `class_staff` | Which adults belong to a class and as what. The API's `Guard` reads it on every teacher call. `owner_class` makes two owners impossible | (`class_id`, `user_id`); unique `owner_class` | class or user deleted → row deleted |
 | `class_invites` | Co-teacher invitations, by fingerprint | `id`; unique `token_hash` | class or inviter deleted → row deleted |
 | `enrollments` | Which class a student is in, was in, or has asked to join. One row per class and student for ever; rejoining revives it | (`class_id`, `user_id`); unique `live_user` | class or user deleted → row deleted |
@@ -166,8 +168,10 @@ What the sync writes elsewhere, all inside the one transaction of a batch: `wall
 
 `app_kv` keys in use: `flag.<name>` (the feature flags of `Core/Flags.php`, among them `default_lots` and
 `default_presence_cap`, both 10: this is where D15's "a server setting, not hard-coded" lives), `cron.<job>` (unix
-seconds of the last run; do not put anything else under `cron.`, the health call reads them all as numbers) and
-`guard.<name>` (written by `bin/guards.php`). The earn rate of D37 belongs here as one more flag when P-20 adds it.
+seconds of the last run; do not put anything else under `cron.`, the health call reads them all as numbers), `timetable.<job>` (the last
+run that nobody typed), `migrate.open` (the migration that is being applied, or that failed half way), `sweep.due` (after "back": `bin/sweep.php` has to run) and
+`guard.<name>` (written by `bin/guards.php`), and `site.name` (the address of the site this database belongs to, written by the first
+`bin/migrate.php`; the scripts refuse a database that carries another one). The earn rate of D37 belongs here as one more flag when P-20 adds it.
 The migration inserts no rows: a missing key means the default in the code's one list.
 
 ## Every index, and the query that needs it
@@ -188,6 +192,8 @@ The queries are in `server/tests/migrations/queries.txt` by these names. `schema
 | `sessions.ix_sessions_expiry` | Nightly: expired sessions |
 | `role_preassignments.uq_preassign_email`, `teacher_codes.uq_teacher_codes_hash`, `class_invites.uq_invite_token`, `roster_credentials.uq_roster_badge` | The lookup by fingerprint or hashed code, and one of each |
 | `domain_rules.ix_domain_rules` (domain, priority) | Rule for a domain at first sign-in, highest priority first |
+| `parent_agreements.ix_agreements_child` (child, parent) | Every request of a child, every sign-in and every way into a class: has this parent agreed for this child? (`Classes\Agreement`) |
+| `parent_agreements.ix_agreements_parent`, `ix_agreements_keep` | The parent's list of agreements taken back; nightly: rows past their day |
 | `teacher_code_redemptions.ix_tcr_user` | Which code approved this teacher |
 | `classes.uq_classes_code` | Joining with a class code |
 | `classes.uq_classes_public` | `Guard::classStaff`: every teacher call on a class |
@@ -450,6 +456,7 @@ A street's reply reads the residents' `house:%` rows with their profiles: a shor
 | Sessions, rate limits, crash reports | Hours to 30 days | Nightly |
 | Seen event ids (migration 0002) | **400 days**, never less: it is what keeps an old event from counting twice | `Sync\Retention::purge($db)`, 5,000 at a time, by `ix_sync_events_received`. By the database's clock; deletes nothing when that clock has jumped over 36 hours since the last run, until a person overrides. To be called by the nightly job (P-15) |
 | Flagged events, once-only keys of a day, a day's counters (migration 0002) | 90 days | The same call, by `ix_sync_flags_received`, `ix_once_claims_day`, `ix_sync_days_day` |
+| A parent's agreement for a child (PLAT-80) | Until the child's account is deleted, then 2 years (`docs/legal-home-class.html` suggests it; the owner confirms) | `ChildData::delete()` sets `keep_until`; `Nightly::agreements()` also for a child who went another way, and removes the row after that day |
 | Audit log | 2 years | Nightly, oldest ids first |
 
 ### Deleting one account: two statements, in this order

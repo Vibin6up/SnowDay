@@ -77,7 +77,7 @@ $home = $s->person('home', 'parent', ['hd' => null, 'email_domain' => 'gmail.com
 ['at' => $ha] = picture_class($home);
 same([403, 'school_not_open'], said($home->call('POST', "$ha/roster/paste", ['names' => 'Maya', 'dry_run' => true])), 'a parent, while the fence is closed');
 $s->flag('student_signup', 'open');
-same([200, 200], [$far->call('POST', "$fa/roster/paste", ['names' => 'Maya', 'dry_run' => true])['status'], $home->call('POST', "$ha/roster/paste", ['names' => 'Maya', 'dry_run' => true])['status']], 'open: both');
+same([200, 409], [$far->call('POST', "$fa/roster/paste", ['names' => 'Maya', 'dry_run' => true])['status'], $home->call('POST', "$ha/roster/paste", ['names' => 'Maya', 'dry_run' => true])['status']], 'open: the teacher; a family class has rules of its own (tests/classes/agreement_test.php)');
 $s->flag('student_signup', 'pilot');
 
 echo "- a child signs in\n";

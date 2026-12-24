@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Bin;
 
 use SnowDay\System\CrashReports;
-use SnowDay\Classes\Work;
+use SnowDay\Classes\{Agreement, Work};
 use SnowDay\Core\Db;
 
 /** Everything stored about one child: count it, collect it, delete it, and prove that it is gone. For the command line only. */
@@ -22,6 +22,63 @@ final class ChildData
     {
         $have = array_column($db->all('SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE()'), 't');
         return array_filter(self::map(), fn (array $how, string $table): bool => !isset($how['coming']) || in_array($table, $have, true), ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
+     * Rows whose child, class or grown-up is gone: by map.php, so that a new table cannot be forgotten. An ordinary deletion leaves none. They come
+     * from a release that did not know the table, or from a hand in the database.
+     * @return array<string,int> table => rows, only where there were some
+     */
+    public static function sweep(Db $db, bool $dry, ?callable $hurry = null): array
+    {
+        $bad = self::unmapped($db->pdo());
+        if ($bad) {
+            throw new \RuntimeException('The database holds something this release does not know, so it cannot look for what was left there: ' . implode(', ', $bad));
+        }
+        $out = [];
+        foreach (self::here($db) as $table => $how) {
+            foreach ([...array_map(fn ($w) => [$w, null], $how['left'] ?? []), ...(isset($how['blank']) ? [$how['blank']] : [])] as [$where, $set]) {
+                $hurry === null || $hurry();
+                $where = str_replace('{t}', "`$table`", $where);
+                $n = (int) $db->one("SELECT COUNT(*) AS n FROM `$table` WHERE $where")['n'];
+                if ($n > 0) {
+                    $out[$table] = ($out[$table] ?? 0) + $n;
+                    while (!$dry && $n > 0) {
+                        $hurry === null || $hurry();
+                        $n = $db->run(($set === null ? "DELETE FROM `$table` WHERE $where" : "UPDATE `$table` SET $set WHERE $where") . ' LIMIT 5000');
+                    }
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Columns that name an account or a class, have no foreign key, and are in no rule of map.php: rows there would stay behind unseen.
+     * And tables with child data that have no rule at all. Must be empty: tests/gate/delete_test.php.
+     * @return list<string>
+     */
+    public static function unswept(\PDO $pdo, ?array $map = null): array
+    {
+        $bad = [];
+        $linked = [];
+        foreach ($pdo->query('SELECT table_name AS t, column_name AS c FROM information_schema.key_column_usage WHERE table_schema = DATABASE() AND referenced_table_name IS NOT NULL') as $r) {
+            $linked["{$r['t']}.{$r['c']}"] = true;
+        }
+        foreach ($map ?? self::map() as $table => $how) {
+            $rule = json_encode([$how['left'] ?? [], $how['blank'] ?? [], $how['stays'] ?? '']);
+            if ($how['who'] !== null && !isset($how['left']) && !isset($how['blank']) && !isset($how['stays'])) {
+                $bad[] = "$table: how is a row found whose child is gone? (left, blank or stays)";
+            }
+            $st = $pdo->prepare("SELECT column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND data_type LIKE '%int' AND extra NOT LIKE '%GENERATED%'");
+            $st->execute([$table]);
+            foreach ($st->fetchAll() as ['c' => $c]) {
+                if (preg_match('/(^|_)(user|class|student|child|parent|teacher|actor|target)(_id|_no)$|_by$/', $c) && !isset($linked["$table.$c"]) && !preg_match("/\\b$c\\b/", $rule)) {
+                    $bad[] = "$table.$c";
+                }
+            }
+        }
+        return $bad;
     }
 
     /** Tables of this database that map.php does not name, and columns that name an account but are not covered. Must be empty. */
@@ -219,7 +276,8 @@ final class ChildData
      * - lines in audit_log, without whom they were about (no number, no details, no network): that a class changed is still true;
      * - one line "student.deleted" and, for a request, one row in data_requests: the account's number and no name. After a backup
      *   is restored the number is what lets us delete the child again;
-     * - gifts to a class: how much and to how many, never to whom.
+     * - gifts to a class: how much and to how many, never to whom;
+     * - that a parent agreed, and took it back: two account numbers, the version and the times, for two more years.
      * @param string $why the word for the audit line: request, idle, closed, class_deleted
      * @return list<string> the exports with this child in them, which are removed too
      */
@@ -252,6 +310,11 @@ final class ChildData
             $db->run('UPDATE audit_log SET actor_id = NULL, ip_hmac = NULL WHERE actor_id = ?', [$id]);
             $db->run("UPDATE data_requests SET target_note = NULL WHERE target_type = 'user' AND target_id = ?", [$id]);
             CrashReports::sweep($db, [$user['display_name'], $user['public_id']]);
+            $db->run('UPDATE parent_agreements SET keep_until = ? WHERE child_no = ? AND keep_until IS NULL', [Nightly::keepAgreement($now), $id]);
+            Agreement::endOfParent($db, $id, $at);                      // when it was a parent's account
+            foreach (self::here($db) as $table => $how) {
+                $how['who'] !== null && $how['goes'] === 'swept' && $db->run("DELETE FROM `$table` WHERE " . str_replace(':id', (string) $id, $how['who']));
+            }
             $db->run('DELETE FROM users WHERE id = ?', [$id]);          // the foreign keys take everything else
             $db->run("INSERT INTO audit_log (actor_role, action, target_type, target_id, details, created_at) VALUES (?, ?, 'user', ?, ?, ?)",
                 [$actor, $user['role'] === 'student' ? 'student.deleted' : 'user.deleted', $id, json_encode(['why' => $why]), $at]);
@@ -275,7 +338,7 @@ final class ChildData
             $or = [];
             $values = [];
             if (str_ends_with($d, 'int')) {
-                if ($everywhere || preg_match('/user|_by$|^actor_id$/', $c) || ($t === 'users' && $c === 'id')) {
+                if ($everywhere || preg_match('/user|_by$|^actor_id$|^child_no$/', $c) || ($t === 'users' && $c === 'id')) {
                     $or[] = "`$c` = $id";
                 } elseif ($c === 'target_id') {
                     $or[] = "(`$c` = $id AND target_type = 'user')";
@@ -292,6 +355,7 @@ final class ChildData
             $but = match ("$t.$c") {
                 'audit_log.target_id' => " AND action NOT IN ('student.deleted', 'user.deleted', 'student.exported')",
                 'data_requests.target_id' => ' AND 1 = 0',
+                'parent_agreements.child_no' => ' AND keep_until IS NULL',          // without a day to go it would stay for ever
                 default => '',
             };
             $st = $pdo->prepare("SELECT COUNT(*) FROM `$t` WHERE (" . implode(' OR ', $or) . ")$but");

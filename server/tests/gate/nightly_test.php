@@ -8,6 +8,7 @@ require __DIR__ . '/helpers.php';
 use SnowDay\Bin\{ChildData, Deletions, Nightly};
 
 $d = new Desk();
+putenv('SD_BY_HAND=1');          // runs by hand, but for the one below that shows the difference
 $now = time();
 $ago = fn (float $days): string => gmdate('Y-m-d H:i:s', $now - (int) ($days * 86400));
 $day = fn (int $days): string => (new DateTimeImmutable("@$now"))->setTimezone(new DateTimeZone('America/Indiana/Indianapolis'))->modify("-$days days")->format('Y-m-d');
@@ -102,6 +103,12 @@ foreach (["$cut-07-31", "$cut-08-01"] as $of) {
     $d->plant('daily_student_stats', $kid, 'x', 'x', ['class_id' => $live, 'local_day' => $of]);
 }
 
+// Agreements of parents (PLAT-80): a player whose deletion was begun, one whose child is gone, one on its last day and one after it.
+$d->user(80, 'student', ['status' => 'deleted', 'deleted_at' => $ago(1)]);
+foreach ([80 => [$ago(1), null], 81 => [null, null], 82 => [null, gmdate('Y-m-d', $now)], 83 => [null, gmdate('Y-m-d', $now - 86400)], 24 => [null, null]] as $n => [$back, $keep]) {
+    $d->insert('parent_agreements', ['parent_no' => $teacher, 'child_no' => MARK + $n, 'policy_version' => 2, 'made_player' => 0, 'agreed_at' => $ago(9), 'withdrawn_at' => $back, 'keep_until' => $keep]);
+}
+
 // Reports, small state, counters, the record.
 foreach ([50 => 31, 51 => 29] as $n => $days) {
     $d->insert('client_errors', ['id' => MARK + $n, 'build' => 'gate', 'sig' => random_bytes(8), 'message' => 'x', 'first_at' => $ago(60), 'last_at' => $ago($days)]);
@@ -144,6 +151,9 @@ same([$school, 0], [$c($kept)['school_year'], $c($kept)['keep_next_year']], 'a k
 $sent = json_decode((string) $d->value("SELECT details FROM audit_log WHERE action = 'class.archived' AND class_id = ?", [$over]), true);
 same([[MARK + 36], 'left', 5], [$sent['sent_out'] ?? null, $d->value('SELECT status FROM enrollments WHERE user_id = ?', [MARK + 36]), $d->value('SELECT frozen_q_math FROM users WHERE id = ?', [MARK + 36])],
     'archived by the job: the record has "sent_out", the child is out and keeps the grades');
+$keep = Nightly::keepAgreement($now);
+same([false, [MARK + 24 => null, MARK + 80 => $keep, MARK + 81 => $keep, MARK + 82 => gmdate('Y-m-d', $now)]], [$there('users', 80), $d->pdo->query('SELECT child_no, keep_until FROM parent_agreements WHERE child_no BETWEEN ' . MARK . ' AND ' . MARK_END . ' ORDER BY child_no')->fetchAll(PDO::FETCH_KEY_PAIR)],
+    'agreements: a deletion that was begun is finished, an agreement without its child gets two more years, one past its day goes, the others stay');
 same(['gate-89', 'gate-90'], $d->pdo->query("SELECT item_id FROM answer_events WHERE item_id LIKE 'gate-%' ORDER BY item_id")->fetchAll(PDO::FETCH_COLUMN), 'answers after 90 days');
 same(0, (int) $d->value("SELECT COUNT(*) FROM answer_details WHERE question_text = 'gate'"), 'with the text of the question');
 same(['gate179'], $d->pdo->query("SELECT game_id FROM game_sessions WHERE game_id LIKE 'gate%'")->fetchAll(PDO::FETCH_COLUMN), 'games after 180 days');
@@ -163,10 +173,16 @@ echo "- again, and what it leaves for the owner's page\n";
 [$code, $text] = $run();
 ok($code === 0 && $state() === $after, 'a second run changes nothing', $text);
 $runs = json_decode((string) $d->value("SELECT v FROM app_kv WHERE k = 'nightly.runs'"), true);
-same(['sessions', 'waiting adults', 'join requests', 'unused accounts', 'end of the school year', 'classes past their 30 days', 'old answers', 'old games', 'totals without a class', 'crash reports',
+same(['sessions', 'waiting adults', 'join requests', 'agreements', 'unused accounts', 'end of the school year', 'classes past their 30 days', 'rows of nobody', 'old answers', 'old games', 'totals without a class', 'crash reports',
     'small state', 'try counters', 'network addresses', 'record of changes', 'files with children\'s data', 'seen events', 'coin check'], array_keys($runs[0]['steps']), 'every step ran, and each is written down');
 ok(count($runs) === 2 && $runs[0]['ok'] === true && $runs[1]['steps']['old answers'] === ['ok' => true, 'answers' => 1] && $runs[0]['steps']['old answers']['answers'] === 0, 'nightly.runs has both, the newest first', $runs);
 same((string) $now, $d->value("SELECT v FROM app_kv WHERE k = 'cron.nightly'"), 'cron.nightly has the time, for /health');
+same(false, $d->value("SELECT v FROM app_kv WHERE k = 'timetable.nightly'"), 'and it is not taken for a run of the timetable');
+putenv('SD_BY_HAND=0');
+$d->script('nightly.php');
+ok((int) $d->value("SELECT v FROM app_kv WHERE k = 'timetable.nightly'") > 0, 'a run of the timetable is noted as one');
+$d->pdo->exec("DELETE FROM app_kv WHERE k = 'timetable.nightly'");
+putenv('SD_BY_HAND=1');
 
 ok(str_contains((string) @file_get_contents("$d->folder/logs/nightly-" . gmdate('Y-m-d') . '.log'), 'old answers'), 'it writes its own log, and made the folder for it');
 
@@ -265,7 +281,7 @@ try {
 } finally {
     $d->pdo->exec('RENAME TABLE game_sessions_away TO game_sessions');
 }
-ok($code === 1 && preg_match('/^FAIL\s+old games/m', $text) && str_contains($text, 'These steps failed: old games'), 'it says which, and exits 1', $text);
+ok($code === 1 && preg_match('/^FAIL\s+old games/m', $text) && str_contains($text, 'These steps failed: rows of nobody, old games'), 'it says which, and exits 1 (nobody can look for rows of nobody in a database that lacks a table)', $text);
 ok(!$there('client_errors', 52), 'the steps after it were done all the same');
 same(['1', false], [$d->value("SELECT v FROM app_kv WHERE k = 'cron.nightly'"), json_decode((string) $d->value("SELECT v FROM app_kv WHERE k = 'nightly.runs'"), true)[0]['ok']], 'and it does not count as a good run, so /health turns red after 26 hours');
 [$code, $text] = $run('--seconds=0');

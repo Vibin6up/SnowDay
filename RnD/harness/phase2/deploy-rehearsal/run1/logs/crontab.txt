@@ -1,0 +1,3 @@
+# FAKE crontab of the stand-in host. RUNBOOK "Every night: two jobs", cron kind "PHP": the panel puts "/usr/bin/php /home/<account>/" in front.
+15 7 * * * /usr/bin/php SCRATCH/h/home/u000000000/snowday-app/bin/nightly.php
+45 7 * * * /usr/bin/php SCRATCH/h/home/u000000000/snowday-app/bin/backup.php

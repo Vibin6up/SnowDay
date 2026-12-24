@@ -319,6 +319,8 @@ $host = function (string $app) use ($odd, $root, $prod): array {
     file_put_contents("$top/router.php", '<?php require __DIR__ . "/home/kid/domains/site/public_html/api/index.php";');
     return ["$top/router.php", "$top/home/kid"];
 };
+$admin->exec("REPLACE INTO app_kv (k, v, updated_at) VALUES ('site.name', 'game.example.test', UTC_TIMESTAMP())");          // as the first migrate on the host leaves it
+register_shutdown_function(static fn () => $admin->exec("DELETE FROM app_kv WHERE k = 'site.name'"));
 $cron('nightly', 60);
 $cron('backup', 60);                                 // on the real site health is green only when both ran
 foreach (['home/kid/snowday-app' => 200, 'home/kid/domains/site/snowday-app' => 200, 'home/snowday-app' => 503, 'snowday-app' => 503] as $app => $want) {

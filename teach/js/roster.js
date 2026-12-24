@@ -1,10 +1,13 @@
 /* The students of a class. This list may be on a projector: no question grades, no supports, only a mark and a number where a
    student has settings of their own. */
 import { useState } from "./vendor/hooks.js";
-import { change, freshRoom, openChild } from "./room.js";
-import { S, api, didIt, go, nameOf, oops, sayError, set, useS } from "./state.js";
-import { Button, Confirm, Dialog, Field, Icon, Mark, Menu, Tip, html, lazy, plural, withLooks } from "./ui.js";
+import { atHome, change, freshRoom, openChild } from "./room.js";
+import { S, api, didIt, go, oops, sayError, set, useS } from "./state.js";
+import { nameOf } from "./class-api.js";
+import { Button, Icon, Menu, html, lazy, plural, withLooks } from "./ui.js";
+import { Confirm, Dialog, Field, Mark, Tip } from "./windows.js";
 
+const HomeCard = lazy(() => import("./consent.js").then((m) => m.ready(m.HomeCard)));      // a family class: who may be let in is there
 /** An added Google account goes on after a child is taken out: links.js says so. */
 const Leaving = lazy(() => import("./links.js").then((m) => m.Leaving));
 const StudentPanel = lazy(() => withLooks(import("./student.js")).then((m) => m.StudentPanel));
@@ -27,12 +30,13 @@ const Face = ({ s }) => { const n = nameOf(s); return html`<span class="face" ar
 export function Roster({ canEdit, onBig }) {
   const s = useS(), { cid, info, students } = s.room;
   const [find, setFind] = useState(""), [show, setShow] = useState("all"), [sort, setSort] = useState(["name", 1]), [ask, setAsk] = useState(null);
-  const active = students.filter((x) => x.status === "active"), asks = students.filter((x) => x.status === "pending"), gone = students.filter((x) => x.status === "removed");
+  const active = students.filter((x) => x.status === "active"), asks = atHome() ? [] : students.filter((x) => x.status === "pending"), gone = students.filter((x) => x.status === "removed");
   const own = active.filter((x) => x.own_settings > 0), kind = show === "own" && !own.length || show === "gone" && !gone.length ? "all" : show;
   const twice = new Set(active.map((x) => x.display_name.toLowerCase()).filter((n, i, a) => a.indexOf(n) !== i));
   const words = find.trim().toLowerCase(), by = { name: (x) => nameOf(x), look: (x) => x.appearance_grade || 0, last: (x) => x.last_active_day || "" }[sort[0]];
   const rows = (kind === "own" ? own : kind === "gone" ? gone : active).filter((x) => !words || nameOf(x).toLowerCase().includes(words))
     .sort((a, b) => { const p = by(a), q = by(b); return sort[1] * (typeof p === "number" ? p - q : p.localeCompare(q, undefined, { numeric: true })) || nameOf(a).localeCompare(nameOf(b)); });
+  if (atHome() && !s.room.home) return html`<${HomeCard} />`;
   const live = rows.some(liveFacts);
   const quiet = (work) => async (...a) => { try { await work(...a); } catch (e) { oops(e); freshRoom(); } };
 
@@ -47,9 +51,9 @@ export function Roster({ canEdit, onBig }) {
   const head = (id, text, tip) => html`<th scope="col" class=${tip ? "has-tip" : null} aria-sort=${sort[0] === id ? (sort[1] > 0 ? "ascending" : "descending") : null}><button type="button" onClick=${() => setSort([id, sort[0] === id ? -sort[1] : 1])}>${text}<${Icon} n="down" s="14" /></button>${tip}</th>`;
   const Ask = ask && { rename: Rename, move: Move, remove: Remove, no: SayNo }[ask[0]];
 
-  return html`${asks.length > 0 && html`<section class=${"card asks" + (asks.length === 1 ? " one" : "")} aria-label="Waiting to join"><div class="row spread"><h2>${plural(asks.length, "student wants", "students want")} to join</h2>${asks.length > 1 && canEdit && html`<${Button} icon="check" onClick=${allIn}>Let everyone in</${Button}>`}</div>
+  return html`${atHome() && html`<${HomeCard} />`}${asks.length > 0 && html`<section class=${"card asks" + (asks.length === 1 ? " one" : "")} aria-label="Waiting to join"><div class="row spread"><h2>${plural(asks.length, "student wants", "students want")} to join</h2>${asks.length > 1 && canEdit && html`<${Button} icon="check" onClick=${allIn}>Let everyone in</${Button}>`}</div>
       ${asks.map((x) => html`<div class="list-row" key=${x.id}><${Face} s=${x} /><b class="grow">${nameOf(x)}</b>${canEdit && html`<${Button} kind="main" onClick=${() => letIn(x)}>Let in</${Button}><${Button} kind="quiet" onClick=${() => setAsk(["no", x])}>Say no</${Button}>`}</div>`)}</section>`}
-    ${!active.length && !gone.length ? cards ? cards.none(onBig) : html`<section class="card empty"><img src="img/village.svg" alt="" width="280" height="150" /><h2>No students yet</h2><p>Put the code on the board. Students go to <b>${location.host}</b>, sign in and type it. They show up here by themselves.</p><${Button} kind="main" icon="big" cls="tall" onClick=${onBig}>Show the code</${Button}></section>`
+    ${!active.length && !gone.length ? atHome() ? null : cards ? cards.none(onBig) : html`<section class="card empty"><img src="img/village.svg" alt="" width="280" height="150" /><h2>No students yet</h2><p>Put the code on the board. Students go to <b>${location.host}</b>, sign in and type it. They show up here by themselves.</p><${Button} kind="main" icon="big" cls="tall" onClick=${onBig}>Show the code</${Button}></section>`
       : html`<section class="card table-card"><div class="tools"><h2>${kind === "gone" ? "Taken out" : "Students"} <span class="soft">${rows.length}</span></h2>
         <input class="search" type="search" data-tour="find" aria-label="Find a student" placeholder="Find a student" value=${find} onInput=${(e) => setFind(e.currentTarget.value)} />
         <div class="filters" role="group" aria-label="Which students">${[["all", `All ${active.length}`], own.length && ["own", html`<${Mark} /> Own settings ${own.length}`], gone.length && ["gone", `Taken out ${gone.length}`]].filter(Boolean).map(([v, t]) => html`<button type="button" key=${v} aria-pressed=${String(kind === v)} class=${kind === v ? "on" : ""} onClick=${() => setShow(v)}>${t}</button>`)}</div>

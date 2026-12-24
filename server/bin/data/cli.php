@@ -33,12 +33,14 @@ function sd_args(array $flags, array $named, string $usage): array
     return [$words, $on];
 }
 
-/** @return array{PrivateConfig, Db} the API's own database user is enough: rows only */
-function sd_open(): array
+/** @return array{PrivateConfig, Db} the API's own database user is enough: rows only. $newToo: also a database in which no site is written yet */
+function sd_open(bool $newToo = false): array
 {
     $config = PrivateConfig::load(dirname(__DIR__, 2), '');
     Deletions::$folder = $config->dir;
-    return [$config, new Db($config)];
+    $db = new Db($config);
+    $config->env === 'local' || sd_own_database($db->pdo(), sd_site(['env' => $config->env, 'origins' => $config->origins]), $newToo);
+    return [$config, $db];
 }
 
 /** True when the script may act. Without --yes it only told the plan. */
@@ -178,6 +180,6 @@ function sd_refuse_unmapped(Db $db): void
 /** What still names this child, or an empty list. */
 function sd_left(Db $db, int $id, string $publicId): array
 {
-    return [...array_map(fn ($t) => "table $t", array_keys(array_diff_key(SnowDay\Bin\ChildData::count($db, $id), ['audit_log' => 1, 'data_requests' => 1]))),
+    return [...array_map(fn ($t) => "table $t", array_keys(array_diff_key(SnowDay\Bin\ChildData::count($db, $id), ['audit_log' => 1, 'data_requests' => 1, 'parent_agreements' => 1]))),
         ...SnowDay\Bin\ChildData::leftovers($db->pdo(), $id, [$publicId])];
 }

@@ -7,7 +7,23 @@
   if (!E.ok) return;
 
   /* ---------- Renderer ---------- */
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  /* Edge smoothing (4x) can only be chosen when the picture is made, so it is decided here, once for a visit. It is left out
+     where it costs the most and shows the least (G-56): on the Fastest level, and when the browser draws in software
+     (there it was 40% of all drawing time). E.smooth says how it went. A teacher who picks Fastest gets it at the next visit. */
+  const SOFT_GL = /swiftshader|llvmpipe|softpipe|basic render|software/i;
+  const renderer = (function () {
+    const make = (smooth) => new THREE.WebGLRenderer({ antialias: smooth, powerPreference: "high-performance" });
+    /* The save is not read yet. The level is this computer's own choice (save.js keeps those apart, a short text); a save
+       from before that had it among the settings. */
+    const level = () => { try { const d = localStorage.getItem("snowDay.device.v1"); return d ? JSON.parse(d).quality : /"quality":\s*"low"/.test(localStorage.getItem("snowDay.v1") || "") ? "low" : ""; } catch (e) { return ""; } };
+    let smooth = level() !== "low", r = make(smooth);
+    if (smooth) try {
+      const gl = r.getContext(), x = gl.getExtension("WEBGL_debug_renderer_info");
+      if (x && SOFT_GL.test(String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)))) { r.dispose(); r.forceContextLoss(); smooth = false; r = make(false); }
+    } catch (e) { /* a browser that will not say: smoothing stays */ }
+    E.smooth = smooth;
+    return r;
+  })();
   renderer.setSize(window.innerWidth, window.innerHeight);
   U.$("stage").appendChild(renderer.domElement);
   const scene = new THREE.Scene();
@@ -21,15 +37,18 @@
   const Q = { auto: { pr: 1.15, snow: 650, fx: true }, low: { pr: 0.8, snow: 220, fx: false }, high: { pr: 1.5, snow: 950, fx: true, shadows: true }, ultra: { pr: 2, snow: 1700, fx: true, ultra: true, shadows: true } };
   let pr = 1, shOn = false, shRes = 2048;
   E.fx = true; E.quality = "auto"; E.ultra = false; E.shadows = false;
+  /* E.lite: true on the Fastest level, and on "auto" once it had to give up the soft look. A scene built while it is on
+     takes the light cut of what it has two cuts of (the shared trees, hub.js). Nothing changes in a scene already on show. */
+  E.lite = false;
   const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   E.reduceMotion = reduceMotion;
-  function setFx(on) { if (E.fx !== on) { E.fx = on; fxMats.forEach((m) => { m.needsUpdate = true; }); applyEnv(); } extras(on); }
+  function setFx(on) { if (E.fx !== on) { E.fx = on; fxMats.forEach((m) => { m.needsUpdate = true; }); applyEnv(); } extras(on); E.lite = !on; }
   /* Extras of the soft look (off on the plain tier): sun glow, ground wisps, screen vignette. */
   function extras(on) { sunGlow.visible = on; wisps.visible = on && !reduceMotion && uSnowBack.value > 1e3; vignette.style.display = on ? "block" : "none"; snowU.uFx.value = on ? 1 : 0; }
   E.applyQuality = function (name) {
     const q = Q[name] || Q.auto; E.quality = Q[name] ? name : "auto";
     ultraMode(false); ultraRuns = ultraSlow = 0;
-    pr = basePr = Math.min(window.devicePixelRatio || 1, q.pr); slowRuns = fastRuns = 0;
+    pr = basePr = Math.min(window.devicePixelRatio || 1, q.pr); slowRuns = fastRuns = 0; climbedAt = -1e9; climbHold = 0; bounces = 0;
     renderer.setPixelRatio(pr); resize();
     updateSnowRange();
     setFx(q.fx);
@@ -89,8 +108,12 @@
   E.nightFactor = { value: 0 };
   const skyU = { top: { value: new THREE.Color(E.SKY_TOP) }, mid: { value: new THREE.Color(0xa9d4f7) }, low: { value: new THREE.Color(E.SKY_LOW) }, sunDir: { value: E.SUN_DIR }, clouds: { value: cloudTex }, shift: { value: 0 }, night: E.nightFactor, time: uTime };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), new THREE.ShaderMaterial({
-    uniforms: skyU, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false,
-    vertexShader: "varying vec3 vD; varying vec2 vU; void main(){ vD = position; vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    /* The sky is drawn after everything solid, pushed to the far end of the depth range (.xyww), so its long shader runs
+       only for the dots that nothing lies over. Before G-56 it ran for the whole screen first, in every scene, the roofed ones too.
+       Whatever is solid and stands against the sky must write depth, or the sky paints over it (see-through things are
+       drawn later anyway). */
+    uniforms: skyU, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: true,
+    vertexShader: "varying vec3 vD; varying vec2 vU; void main(){ vD = position; vU = uv; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; }",
     fragmentShader: [
       "uniform vec3 top; uniform vec3 mid; uniform vec3 low; uniform vec3 sunDir; uniform sampler2D clouds; uniform float shift; uniform float night; uniform float time;",
       "varying vec3 vD; varying vec2 vU;",
@@ -123,7 +146,7 @@
       "  gl_FragColor = vec4(c, 1.0);",
       "}"].join("\n")
   }));
-  sky.renderOrder = -2; sky.frustumCulled = false; scene.add(sky);
+  sky.renderOrder = 99; sky.frustumCulled = false; scene.add(sky);
   E.sky = sky;
   const auroraU = { uTime, uAlpha: { value: 0 } };
   const aurora = new THREE.Mesh(
@@ -1388,6 +1411,7 @@
 
   /* ---------- Main loop ---------- */
   let last = performance.now(), slowSum = 0, slowN = 0, slowRuns = 0, fastRuns = 0, basePr = 1, frameN = 0;
+  let climbedAt = -1e9, climbHold = 0, bounces = 0;   // "auto": when it last climbed, until when it may not, and how often a climb did not hold
   renderer.info.autoReset = false;   // counted per frame here, so the numbers cover the shadow and post passes too
   E.fps = 60;
   /* Nothing that throws may stop the picture or the other updaters: each has its own catch, and the frame is always drawn. */
@@ -1402,6 +1426,11 @@
     // Auto quality. Frames longer than 0.25 s (hidden/background tab, a load hitch) and hidden pages are ignored, so a
     // throttled background tab never downgrades the game. Two slow 2-second windows in a row step quality down; three
     // fast windows in a row step it back up, so a temporary slowdown is not permanent.
+    // The step down follows the measured rate (G-56): drawing time goes with the number of dots, so the picture scale goes
+    // straight to where about 33 a second can be expected, not a tenth every four seconds. At the smallest scale the soft
+    // look goes as soon as 30 is still not reached (E.lite: the next scene is built with the light trees).
+    // It must not swing. A climb that is followed by a step down within 20 s did not hold. Each such bounce doubles the wait
+    // before the next climb (60 s, 120 s), and after the third the level stays for this visit.
     if (raw > 0.25 || document.hidden) { slowSum = 0; slowN = 0; }
     else { slowSum += raw; slowN++; }
     if (slowSum > 2) {
@@ -1417,15 +1446,19 @@
         fastRuns = 0; ultraRuns = 0;
         if (++slowRuns >= 2) {
           slowRuns = 0;
-          if (pr > 0.655) { pr = Math.max(0.65, Math.round((pr - 0.1) * 100) / 100); renderer.setPixelRatio(pr); resize(); }
-          else if (E.fps < 20 && E.fx) setFx(false);   // last resort on "auto": drop E.fx only if still < 20 fps at 0.65 PR
+          if (uTime.value - climbedAt < 20) { bounces++; climbHold = uTime.value + 30 * (1 << bounces); }
+          climbedAt = -1e9;
+          if (pr > 0.655) { pr = Math.max(0.65, Math.round(Math.min(pr - 0.1, pr * Math.sqrt(E.fps / 33)) * 100) / 100); renderer.setPixelRatio(pr); resize(); }
+          else if (E.fx) setFx(false);   // last resort on "auto": the plain look, if 30 is still out of reach at 0.65 PR
         }
       } else if (auto && E.fps > 48) {
         slowRuns = 0;
         if (++fastRuns >= 3) {
           fastRuns = 0;
-          if (!E.fx) setFx(true);
-          else if (pr < basePr - 0.005) { pr = Math.min(basePr, Math.round((pr + 0.1) * 100) / 100); renderer.setPixelRatio(pr); resize(); }
+          if (bounces < 3 && uTime.value >= climbHold) {
+            if (!E.fx) { setFx(true); climbedAt = uTime.value; }
+            else if (pr < basePr - 0.005) { pr = Math.min(basePr, Math.round((pr + 0.1) * 100) / 100); renderer.setPixelRatio(pr); resize(); climbedAt = uTime.value; }
+          }
         }
         // The climb to ultra: a strong graphics card only (E.ultraCapable), the soft look at full pixel ratio, and
         // four windows in a row (8 s) above 55 fps.

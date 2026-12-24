@@ -1,7 +1,8 @@
 /* Between signing in and "My classes": the one question to a new adult, waiting for approval, and children who came here. */
 import { useEffect, useState } from "./vendor/hooks.js";
 import { S, api, sayError, set, signOut, signedIn, toast, useS, waitWords } from "./state.js";
-import { Button, Field, Icon, Loading, Trouble, Welcome, html, plural } from "./ui.js";
+import { Button, Icon, Loading, Trouble, Welcome, html, plural } from "./ui.js";
+import { Field } from "./windows.js";
 import { after } from "./signin.js";
 
 const TERMS = 1;                               // the version of legal/terms.html an adult accepts here
@@ -22,7 +23,7 @@ export function RoleQuestion({ ask, onBack }) {
       ${ask.answers.includes("teacher") && html`<${Button} kind="main" cls="tall" onClick=${() => setRole("teacher")}>I'm a teacher</${Button}>`}
       ${ask.answers.includes("parent") && html`<${Button} cls="tall" onClick=${() => setRole("parent")}>I'm a parent</${Button}>`}
       ${ask.answers.includes("no") && html`<${Button} cls="tall" onClick=${() => send("no")}>No, I'm here to play</${Button}>`}</div>`
-    : html`<h1>One last thing</h1><p class="lead">You are signing up as a ${word}.</p>
+    : html`<h1>One last thing</h1><p class="lead">You are signing up as a ${word}.${role === "parent" && " Parent accounts are looked at one by one before they open."}</p>
       <label class="tick"><input type="checkbox" checked=${adult} onChange=${(e) => setAdult(e.currentTarget.checked)} />
         <span>I am an adult, and I agree to the <a href="/legal/terms.html" target="_blank" rel="noopener">terms</a> and the <a href="/legal/privacy.html" target="_blank" rel="noopener">privacy policy</a>.</span></label>
       <div class="choices"><${Button} kind="main" cls="tall" disabled=${!adult} onClick=${() => send(role)}>Make my account</${Button}><${Button} kind="quiet" onClick=${() => setRole("")}>Go back</${Button}></div>`}
@@ -56,7 +57,7 @@ export function Waiting() {
   if (!st) return html`<${Welcome}><${Loading} /></${Welcome}>`;
   const day = (ms) => new Date(ms).toLocaleDateString(undefined, { month: "long", day: "numeric" });
   return html`<${Welcome}><h1 tabindex="-1">Hello, ${s.me.user.display_name}</h1>
-    <p class="banner"><${Icon} n="key" /><b>${st.message}</b></p>${st.note && html`<p>${st.note}</p>`}
+    <p class="banner"><${Icon} n="key" /><b>${st.note && !st.can_enter_code ? st.note : st.message}</b></p>${st.note && st.can_enter_code && html`<p>${st.note}</p>`}
     ${st.can_enter_code && html`<${CodeBox} label="Teacher code" hint="It looks like T-7KQM-X4RP. Small letters and spaces are fine." button="Unlock" send=${async (code) => letIn(await api.redeem(code))} />`}
     ${st.asked_at && html`<p class="small">You asked on ${day(st.asked_at)}. There is nothing else you need to do. This page opens by itself when you are approved.${st.removed_after ? ` If nobody answers, this account is removed after ${day(st.removed_after)}.` : ""}</p>`}
     ${st.approval === "pending" && html`<div class="note row"><p class="grow">See how it all works while you wait.</p><a class="btn" href="?tour=start">Take the tour</a></div>`}

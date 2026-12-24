@@ -1,5 +1,7 @@
-# The second browser, once a night. It reports and never blocks: the game is made for Chrome on Chromebooks.
-name: nightly Firefox
+# Once a night, on main: the browser tests that are too long for every push, the teacher's and owner's pages on a real local server, and the
+# second browser (Firefox reports and never blocks: the game is made for Chrome on Chromebooks).
+# The tools/test_*.py of every push are in ci.yml, job "browser".
+name: nightly
 
 on:
   schedule:
@@ -14,6 +16,113 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  long:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    continue-on-error: ${{ matrix.informational || false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: what the games pay
+            tests: test_payouts
+          - name: workspace
+            tests: test_workspace
+          - name: Santa and skating gates
+            tests: test_santa test_skate_gates
+          - name: phones and tabs
+            tests: test_apple test_tabs
+          - name: start screens
+            tests: test_boot
+          # Without a graphics card this one fails: its fast clock is too slow, and a picture taken away in a game leaves one drawing error
+          # ("reading 'trim'", lib/three.min.js). It reports and does not block. Remove "informational" once it has passed here.
+          - name: crashes (informational)
+            tests: test_crash
+            informational: true
+          - name: picture questions and first-time tour
+            tests: test_k_level test_firstrun
+          - { name: the games on a slow computer (informational), tests: test_games_speed, informational: true } # G-56: reports until it has passed here once
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install -r tools/ci/requirements.txt
+      - run: bash tools/ci/browser.sh
+      - run: python3 tools/qa/run.py ${{ matrix.tests }}
+      - name: Keep the pictures when it failed
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: long-${{ strategy.job-index }}
+          path: |
+            test-results/
+            shots/review/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # The dashboard in Chrome against the real server: a database and PHP of its own, made by server/dev.py. Nothing leaves the runner.
+  dashboard:
+    name: dashboard, ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SNOWDAY_DEV_NAME: ci
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: teachers and reports
+            tests: test_teach test_reports
+          - name: owner and tour
+            tests: test_owner test_tour
+          - name: picture login and Google links
+            tests: test_pictures test_links test_consent
+          - name: accounts and other programs
+            tests: test_account decoys
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.3"
+          extensions: pdo_mysql, mbstring, curl, openssl, intl
+          coverage: none
+          tools: none
+      - name: MariaDB's programs instead of the MySQL that is on the runner
+        run: |
+          sudo systemctl stop mysql || true
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get purge -y -q 'mysql-server*' 'mysql-client*' mysql-common || true
+          sudo rm -rf /var/lib/mysql /etc/mysql
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q mariadb-server mariadb-client
+          sudo systemctl stop mariadb || true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install -r tools/ci/requirements.txt
+      - run: bash tools/ci/browser.sh
+      - name: Start a local copy and load the fake school
+        run: python3 server/dev.py up && python3 server/dev.py seed && python3 server/dev.py seed-reports
+      - run: python3 tools/qa/run.py ${{ matrix.tests }}
+      - name: Stop it
+        if: ${{ always() }}
+        run: python3 server/dev.py down || true
+      - name: Keep the pictures when it failed
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dashboard-${{ strategy.job-index }}
+          path: |
+            test-results/
+            shots/review/
+          if-no-files-found: warn
+          retention-days: 14
+
   firefox:
     name: smoke run in Firefox (report only)
     runs-on: ubuntu-24.04

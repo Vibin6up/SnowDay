@@ -1,7 +1,8 @@
 /* Picture login on the page of a class: the bar above the list, the marks in the list, and the part in a child's private panel.
    The bar and the list may be on a projector: they say who is locked out, never which pictures anybody has. */
 import { useEffect, useState } from "./vendor/hooks.js";
-import { S, nameOf, oops, sayError, usePoll, useS } from "./state.js";
+import { S, oops, sayError, usePoll, useS } from "./state.js";
+import { nameOf } from "./class-api.js";
 import { Button, Icon, Menu, html, plural } from "./ui.js";
 import { PictureRow, PrintIcon, Windows, calls, drawWith, firstCards, freshCards, lockedOnes, looksReady, pictures, unlock, unlockAll, useReturn, when } from "./pictures-kit.js";
 

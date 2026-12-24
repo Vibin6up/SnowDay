@@ -1,7 +1,9 @@
 /* The archived classes under "My classes": bringing one back, and deleting one for good. */
 import { useState } from "./vendor/hooks.js";
-import { api, didIt, loadClasses, oops, putClass } from "./state.js";
-import { Button, Confirm, Field, Menu, html } from "./ui.js";
+import { api, didIt, loadClasses, oops } from "./state.js";
+import { putClass } from "./class-api.js";
+import { Button, Menu, html } from "./ui.js";
+import { Confirm, Field } from "./windows.js";
 
 const day = (d) => new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" });
 export function Archived({ old }) {
@@ -16,7 +18,7 @@ export function Archived({ old }) {
 function DeleteClass({ c, onClose }) {
   const [typed, setTyped] = useState("");
   return html`<${Confirm} title="Delete this class for good?" yes="Delete for good" danger disabled=${typed.trim() !== c.name} onClose=${onClose} onYes=${async () => {
-      await api.deleteClass(c.id, c.name); await loadClasses().catch(() => {}); didIt(`${c.name} was deleted.`); }}>
+      const r = await api.deleteClass(c.id, c.name); await loadClasses().catch(() => {}); didIt(r && r.finished === false ? `${c.name} is closed for good. What is in it is deleted tonight.` : `${c.name} was deleted.`); }}>
     <p>The class, its settings and its reports are removed. <b>This cannot be undone.</b> Students keep their own characters.</p>
     <${Field} label=${`To be sure, type the class name: ${c.name}`} value=${typed} onInput=${setTyped} autocomplete="off" spellcheck="false" data-first="1" /></${Confirm}>`;
 }

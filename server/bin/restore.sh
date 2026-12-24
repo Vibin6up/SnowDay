@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Puts a backup back. Without anything it lists the backups and the command to type.
 #   bash server/bin/restore.sh
-#   bash server/bin/restore.sh <folder>                                 lists those of another site: its snowday-private folder
+#   bash server/bin/restore.sh <folder>                                 lists those of another folder, only to look
 #   bash server/bin/restore.sh <backup file> <database name>            says what it would do
 #   bash server/bin/restore.sh <backup file> <database name> --yes      does it; what is in the database now is copied first
-# The database is the one of the private config, and its name must be typed so that nobody replaces another one by mistake. For
-# staging use the restore.sh in staging's own folder.
+# The database is the one of the private config. A backup says whose it is: only a site's own goes in. On the host the address of the site that is overwritten must be typed. For staging use the restore.sh in staging's own folder.
 # In this order: RESTORE-NOT-FINISHED beside the config (while it lies there, no backup is made and the nightly job stands still); a
 # copy of what is there (before-restore/, kept 7 days); the backup, with maintenance ON from the first moment there are accounts in it
 # again; the newer changes to the tables; the guards; and everybody deleted since the backup is deleted again.
@@ -17,13 +16,15 @@ export PATH="${PATH:-/usr/local/bin:/usr/bin:/bin}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 php="${PHP:-php}"
 client="$(command -v mariadb || command -v mysql)" || { echo "error: the mysql program is not on this computer" >&2; exit 1; }
-usage="usage: restore.sh <backup file> <database name> [--yes] [--without-copy]"
+usage="usage: restore.sh <backup file> <database name> [--yes] [--without-copy] [--site-moved-from=<old address>] [--it-is-ours]"
 
-yes=; nocopy=; words=()
+yes=; nocopy=; moved=; unnamed=; words=()
 for a in "$@"; do
   case "$a" in
     --yes) yes=1 ;;
     --without-copy) nocopy=1 ;;
+    --it-is-ours) unnamed=1 ;;
+    --site-moved-from=?*) moved="${a#*=}" ;;
     --*) echo "$usage" >&2; exit 2 ;;
     *) words+=("$a") ;;
   esac
@@ -43,7 +44,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 "$php" "$here/data/db_login.php" "$work/login.cnf" > "$work/where"
-{ read -r private; read -r name; read -r env; } < "$work/where"
+{ read -r private; read -r name; read -r env; read -r site || true; } < "$work/where"
 marker="$private/RESTORE-NOT-FINISHED"
 sql() { "$client" --defaults-extra-file="$work/login.cnf" --default-character-set=utf8mb4 "$@"; }
 
@@ -88,12 +89,16 @@ if [ "${#words[@]}" = 0 ]; then
         complete-*) echo "2|safety copy: what was there before a restore on $at|$from/$kind/$f" ;;
         nokey-*) echo "3|cannot be opened, the key is missing; $at|$from/$kind/$f" ;;
         wrongkey-*) echo "3|cannot be opened, the key is another one; $at|$from/$kind/$f" ;;
-        *) echo "4|INCOMPLETE, do not use; $at|$from/$kind/$f" ;;
+        *) echo "4||$from/$kind/$f" ;;      # not shown: only counted below
       esac
     done
-  done | sort -s -t'|' -k1,1 | cut -d'|' -f2- > "$work/list"
+  done | sort -s -t'|' -k1,1 > "$work/all"
+  grep -v '^4' "$work/all" | cut -d'|' -f2- > "$work/list" || true
+  half="$(grep -c '^4' "$work/all" || true)"
   awk -F'|' '{ print "  " $2 "\n      " $1 }' "$work/list"
   [ -s "$work/list" ] || echo "  (none)"
+  [ "$half" = 0 ] || echo "($half more file(s) are not whole databases and are not shown. They cannot be put back.)"
+  if [ ! "$from" -ef "$private" ]; then echo "This is not the folder of ${site:-this copy}. Only a backup of ${site:-this copy} itself goes into $name; restore.sh <file> $name says whose a file is."; exit 0; fi
   echo "Choose the newest nightly backup from before the trouble began. A safety copy only to undo a restore."
   echo "To put one back:  bash $here/restore.sh <one of these files> $name"
   exit 0
@@ -114,8 +119,33 @@ esac
 
 tables="$(sql -N -B -e "SELECT table_name FROM information_schema.tables WHERE table_schema = '$name'")"
 n="$(printf '%s' "$tables" | grep -c . || true)"
-echo "backup:   $file ($(unpack "$file" | tail -n 1 | sed 's/^-- Snow Day backup complete: //'))"
-echo "database: $name ($env), now with $n tables"
+about="$(unpack "$file" | tail -n 1 | sed 's/^-- Snow Day backup complete: //')"
+of="$(printf '%s' "$about" | sed -n 's/.* site=\([^ ]*\) .*/\1/p')"
+kind="$(printf '%s' "$about" | sed -n 's/.* kind=\([a-z]*\).*/\1/p')"
+called() { case "$1" in production) echo "the REAL site" ;; staging) echo "the PRACTICE site" ;; local) echo "a local copy" ;; *) echo "nobody knows which site" ;; esac; }
+echo "backup:   $file"
+echo "          made on ${of:-?}, $(called "$kind") ($about)"
+echo "goes into: ${site:-this local copy}, $(called "$env"): database $name, now with $n tables"
+# Only a site's own backup goes in. Made-up children must not take the place of real ones; and a copy of real children on the practice site or
+# on somebody's computer would be a second place where they are kept, which no deletion on the real site would reach.
+own=
+if [ "$kind" = "$env" ] && { [ "$of" = "$site" ] || [ "$env" = local ] || { [ -n "$moved" ] && [ "$of" = "$moved" ]; }; }; then own=1; fi
+if [ -z "$of$kind" ]; then
+  # From a version before backups said whose they are.
+  if [ -n "$unnamed" ]; then own=1; else
+    echo "error: this backup was made by an earlier version, which did not write down whose it is. Nothing was changed. If you know that it is one of ${site:-this copy}, add --it-is-ours" >&2; exit 1
+  fi
+fi
+if [ -z "$own" ] && [ "$kind" = production ]; then
+  echo "error: this is a backup of the REAL site. It goes back into the real site only, never anywhere else: every copy of real children would be one more place to delete them from. Nothing was changed." >&2
+  [ "$env" != production ] || echo "Did this site have the address $of before? Then add --site-moved-from=$of" >&2
+  exit 1
+fi
+if [ -z "$own" ]; then
+  echo "error: this backup is not one of $site. Nothing was changed. bash $here/restore.sh lists this site's own." >&2
+  [ "$kind" != "$env" ] || echo "Did this site have the address $of before? Then add --site-moved-from=$of" >&2
+  exit 1
+fi
 [ ! -e "$marker" ] || echo "An earlier restore was not finished. This one starts again from the beginning; the copy that one made of the old data is kept."
 if [ "$env" = production ]; then
   echo
@@ -126,8 +156,12 @@ elif [ "$n" != 0 ]; then
 fi
 # The list of what was deleted. A backup of another site comes with that site's list, one folder up from it.
 lists=()
+newest="$(printf '%s' "$about" | sed -n 's/.* newest=\([A-Za-z0-9_.]*\).*/\1/p')"
+if [ -n "$newest" ] && [ "$newest" != none ] && [ ! -f "$here/../migrations/$newest" ]; then
+  echo "error: this backup was made by a newer version of Snow Day ($newest), which this one ($(basename "$(cd "$here/.." && pwd -P)" | sed 's/^snowday-app-//')) does not know. Nothing was changed. Put that version online on this site first (docs/RELEASE.md, part 3), then this again." >&2; exit 1
+fi
 for list in "$private/deletions.log" "$(dirname "$(dirname "$file")")/deletions.log"; do
-  if [ -s "$list" ] && [ "${lists[0]:-}" != "$list" ]; then lists+=("$list"); fi
+  if [ -s "$list" ] && { [ "${#lists[@]}" = 0 ] || ! [ "${lists[0]}" -ef "$list" ]; }; then lists+=("$list"); fi
 done
 if [ "${#lists[@]}" = 0 ]; then
   echo "NOTE: there is no deletions.log beside the config or the backup. If a child was ever deleted, stop and find that file first."
@@ -135,10 +169,11 @@ else
   echo "Whoever is in ${lists[*]} will be deleted again."
 fi
 if [ -z "$yes" ]; then echo "Nothing was done. Add --yes to do it."; exit 0; fi
-if [ "$env" = production ]; then
-  printf 'Type the name of the database to go on: '
+if [ "$env" != local ]; then
+  printf 'Everything in %s is replaced. Type the address of the site that is overwritten, to go on: ' "$site"
   read -r typed || typed=
-  [ "$typed" = "$name" ] || { echo; echo "error: that is not its name. Nothing was changed." >&2; exit 1; }
+  typed="$(printf '%s' "$typed" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]' | sed -e 's#^https\{0,1\}://##' -e 's#/$##')"      # as copied from the browser
+  [ "$typed" = "$site" ] || { echo; echo "error: that is not $site. Nothing was changed." >&2; exit 1; }
 fi
 
 copy=
@@ -159,8 +194,13 @@ echo "- the backup"
 # there is no moment in which the site is open again. (With no flags at all, before that, accounts are off.)
 unpack "$file" | awk '
   /^LOCK TABLES `/ { flags = ($0 ~ /^LOCK TABLES `app_kv` /) }
-  /^UNLOCK TABLES;/ && flags { print "REPLACE INTO `app_kv` (k, v, updated_at) VALUES (\047flag.maintenance\047, \047on\047, UTC_TIMESTAMP());"; flags = 0 }
-  { print }' | sql "$name"
+  /^UNLOCK TABLES;/ && flags { print "REPLACE INTO `app_kv` (k, v, updated_at) VALUES (\047flag.maintenance\047, \047on\047, UTC_TIMESTAMP());"
+    # The backup may come from another site. This database stays the database of this one.
+    # When its timetable ran is not known from a backup either.
+    print "DELETE FROM `app_kv` WHERE k = \047site.name\047 OR k LIKE \047timetable.%\047;"
+    if (site != "") print "INSERT INTO `app_kv` (k, v, updated_at) VALUES (\047site.name\047, \047" site "\047, UTC_TIMESTAMP());"
+    flags = 0 }
+  { print }' site="$site" | sql "$name"
 [ "$(sql -N -B "$name" -e "SELECT v FROM app_kv WHERE k = 'flag.maintenance'")" = on ] || { echo "error: maintenance did not stay on" >&2; exit 1; }
 echo "- changes to the tables since then, and the guards"
 "$php" "$here/migrate.php"

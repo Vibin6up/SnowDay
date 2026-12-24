@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Settings;
 
-use SnowDay\Classes\{ClassError, Work};
+use SnowDay\Classes\{Agreement, ClassError, Work};
 use SnowDay\Core\{ApiError, Call, Db, Fields, Response};
 
 /** The teacher reads and changes the settings of a class ("Set all") and of one child. App has checked class, role and child. */
@@ -187,7 +187,11 @@ final class TeacherCalls
         $db = $call->app->db;
         $class = Store::ofClass($db, $classId);
         $own = [];
+        $not = array_column($db->all('SELECT u.public_id FROM enrollments e JOIN users u ON u.id = e.user_id WHERE e.class_id = ? AND ' . Agreement::BLOCKED, [$classId]), 'public_id');
         foreach (Store::ofChildren($db, $classId) as $child) {
+            if (in_array($child['id'], $not, true)) {
+                continue;                    // in a family class, before the parent's agreement
+            }
             // Only how many: this page may be on a projector, and "reading grade" or "read aloud" beside a name says too much.
             // Added skills count as one, as in the roster's own_settings.
             $n = count($child['values']) + count($child['skills']) + (int) ($child['extra'] !== []);

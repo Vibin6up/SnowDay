@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Bin;
 
-use SnowDay\Classes\{Enrollments, Work};
+use SnowDay\Classes\{Agreement, Enrollments, Work};
 use SnowDay\Core\{Db, PrivateConfig};
 use SnowDay\Owner\WaitingCleanup;
 
@@ -22,6 +22,7 @@ final class Nightly
     public const NO_CODE_DAYS = 30;           // a "No, I'm here to play" account that never entered a code (D10)
     public const CLOSED_DAYS = 30;            // users.status = deleted
     public const AUDIT_YEARS = 2;
+    public const AGREEMENT_YEARS = 2;         // a parent's agreement, after the child's account is gone. The page is silent while classes at home are closed; docs/legal-home-class.html has the words
     public const SMALL_STATE_S = 600;         // move.* and nonce.* in app_kv
     private const CHUNK = 5000;
 
@@ -38,8 +39,8 @@ final class Nightly
      */
     public static function steps(): array
     {
-        return ['sessions' => 'sessions', 'waiting adults' => 'waiting', 'join requests' => 'requests', 'unused accounts' => 'accounts', 'end of the school year' => 'yearEnd',
-            'classes past their 30 days' => 'classes', 'old answers' => 'answers', 'old games' => 'games', 'totals without a class' => 'classless',
+        return ['sessions' => 'sessions', 'waiting adults' => 'waiting', 'join requests' => 'requests', 'agreements' => 'agreements', 'unused accounts' => 'accounts', 'end of the school year' => 'yearEnd',
+            'classes past their 30 days' => 'classes', 'rows of nobody' => 'orphans', 'old answers' => 'answers', 'old games' => 'games', 'totals without a class' => 'classless',
             'crash reports' => 'errors', 'small state' => 'state', 'try counters' => 'counters', 'network addresses' => 'networks', 'record of changes' => 'audit',
             'files with children\'s data' => 'files', 'seen events' => 'sync', 'coin check' => 'coins'];
     }
@@ -159,6 +160,42 @@ final class Nightly
         return $done;
     }
 
+    /** The last day of an agreement whose child is gone today. */
+    public static function keepAgreement(int $now): string
+    {
+        return (new \DateTimeImmutable("@$now"))->modify('+' . self::AGREEMENT_YEARS . ' years')->format('Y-m-d');
+    }
+
+    /**
+     * Agreements of parents (PLAT-80), in this order.
+     * - One whose parent's account is gone or no parent's any more, or whose child is in no class of theirs, ends.
+     * - One that was taken back, and is not in the list outside the database yet, is written there (TakenBack).
+     * - A player whose deletion the parent's "I take it back" began and could not finish goes now, not after the 30 days of other closed accounts.
+     * - One whose child is gone, whichever way, gets its last day; after that day it goes.
+     */
+    public function agreements(): array
+    {
+        $end = $this->dry ? Agreement::countEnding($this->db)
+            : ['all' => Agreement::endOfParent($this->db, null, $this->ago(0)) + Agreement::endLoose($this->db, null, $this->ago(0)), 'with_child' => 0];
+        $unnoted = TakenBack::unnoted($this->db);
+        foreach ($this->dry ? [] : $unnoted as $a) {
+            TakenBack::note($this->db, (int) $a['parent_no'], (int) $a['child_no'], $a['withdrawn_at']);
+        }
+        $begun = "SELECT u.id FROM users u WHERE u.role = 'student' AND u.status = 'deleted' AND EXISTS (SELECT 1 FROM parent_agreements a WHERE a.child_no = u.id AND a.withdrawn_at = u.deleted_at)";
+        $due = array_column($this->db->all("$begun ORDER BY u.id"), 'id');
+        foreach ($this->dry ? [] : $due as $id) {
+            $this->hurry();
+            if ($this->db->one("$begun AND u.id = ?", [$id]) !== null) {
+                ChildData::delete($this->db, (int) $id, 'agreement_withdrawn', $this->now, 'system');
+            }
+        }
+        $alone = 'keep_until IS NULL AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = parent_agreements.child_no)';
+        return ['ended' => $end['all'], 'noted' => count($unnoted) + $end['with_child'], 'players' => count($due),
+            'without_a_child' => $this->dry ? (int) $this->db->one("SELECT COUNT(*) AS n FROM parent_agreements WHERE $alone")['n']
+                : $this->db->run("UPDATE parent_agreements SET keep_until = ? WHERE $alone", [self::keepAgreement($this->now)]),
+            'old' => $this->drop('parent_agreements', 'keep_until < ?', [gmdate('Y-m-d', $this->now)])];
+    }
+
     /**
      * July 31 (D34): a class of the year that is over is archived, unless its teacher chose "keep for next year". A kept class
      * starts its next school year, and the choice is open again for the year after.
@@ -204,6 +241,17 @@ final class Nightly
             $done['deleted']++;
         }
         return $done;
+    }
+
+    /**
+     * What belongs to a child, a class or a grown-up who is not there any more. After "back" an older release may have deleted somebody without
+     * knowing every table (docs/RELEASE.md, part 4); this job is the newer release's. "sweep.due" is set by "back" and seen by /health.
+     */
+    public function orphans(): array
+    {
+        $found = ChildData::sweep($this->db, $this->dry, $this->hurry(...));
+        $this->dry || $this->db->run("DELETE FROM app_kv WHERE k = 'sweep.due'");
+        return ['rows' => array_sum($found)] + $found;
     }
 
     public function answers(): array

@@ -205,6 +205,30 @@ def start_web(st):
         time.sleep(0.25)
     sys.exit(f"The web server did not answer. See {HOME}/web.log")
 
+def strays():
+    """Every PHP web server that writes its errors into this copy's folder: those of tests that were killed, and ours when state.json
+    has lost its number. Read from /proc, so only on Linux; elsewhere there are none to see."""
+    out = []
+    for d in os.listdir("/proc") if os.path.isdir("/proc") else []:
+        if not d.isdigit(): continue
+        try:
+            with open(f"/proc/{d}/cmdline", "rb") as fh: args = fh.read().decode("utf-8", "replace").split("\0")
+        except OSError: continue
+        if "-S" in args and any(a.startswith(f"error_log={HOME}/") for a in args): out.append(int(d))
+    return out
+
+def stop_strays():
+    """How many were stopped."""
+    first = strays()
+    for sig in (15, 9):
+        for pid in strays():
+            try: os.kill(pid, sig)
+            except OSError: pass
+        for _ in range(20):
+            if not strays(): return len(first)
+            time.sleep(0.1)
+    sys.exit(f"These web servers would not stop: {strays()}")
+
 def stop_web(st):
     pid = web_pid(st)
     if pid:
@@ -278,8 +302,10 @@ def check():
 
 def down():
     st = need_state()
-    web, db = stop_web(st), stop_db()
-    print(f"web {'stopped' if web else 'was not running'}, database {'stopped' if db else 'was not running'}")
+    web = stop_web(st)
+    left = stop_strays()             # before the database: they may still ask it
+    db = stop_db()
+    print(f"web {'stopped' if web else 'was not running'}, database {'stopped' if db else 'was not running'}" + (f", and {left} web server(s) that a test had left behind" if left else ""))
 
 def main():
     cmd, rest = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]

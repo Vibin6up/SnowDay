@@ -43,6 +43,30 @@ def sql_columns(text):
     return out
 
 
+def home_class(pages):
+    """Classes at home (PLAT-80): the server is open for them exactly when the privacy page has the part that parents agree to."""
+    code = HERE.parent / "server/src/Classes/Agreement.php"
+    if not code.exists():                    # a copy of legal/ alone, as on the site
+        return []
+    text = code.read_text(encoding="utf-8")
+    says = re.search(r"const IN_POLICY = (true|false);", text)
+    version = re.search(r"const VERSION = (\d+);", text)
+    if not says or not version:
+        return ["Agreement.php: IN_POLICY or VERSION is not where this check looks for it"]
+    part = 'id="home-class"' in pages["privacy.html"]
+    page = re.search(r"Version (\d+)", pages["privacy.html"])
+    bad = []
+    if part != (says[1] == "true"):
+        bad.append("privacy.html " + ("has" if part else "has not") + f' the part id="home-class", but Agreement::IN_POLICY is {says[1]}')
+    if part and (not page or page[1] != version[1]):
+        bad.append(f"privacy.html has the part for classes at home, but is version {page[1] if page else '?'} and Agreement::VERSION is {version[1]}")
+    if not part and page and int(version[1]) <= int(page[1]):
+        bad.append(f"Agreement::VERSION must be higher than the page's {page[1]}, which does not speak of classes at home")
+    if part and 'id="agreement-record"' not in pages["retention.html"]:
+        bad.append('retention.html has no line id="agreement-record" for the record of the agreements (docs/legal-home-class.html has it)')
+    return bad
+
+
 def main(args):
     final = "--final" in args
     sql = [a for a in args if a != "--final"]
@@ -71,6 +95,7 @@ def main(args):
             if (f and not (HERE / f).exists()) or (frag and frag not in ids.get(f or name, ())):
                 bad.append(f"{name}: broken link {link}")
 
+    bad += home_class(pages)
     with (HERE / "data-columns.csv").open(encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     mapped = {(r["table"], r["column"]) for r in rows}

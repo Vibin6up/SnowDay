@@ -75,6 +75,7 @@ final class ClassCalls
             $db->run("INSERT INTO class_settings (class_id, appearance_grade, q_grade_math, q_grade_ela, game_json, updated_by, updated_at)
                 VALUES (?, ?, ?, ?, '{}', ?, ?)", [$id, $in['grade'], $in['grade'], $in['grade'], $me, $now]);
             $pictures === null || self::setPictures($db, $id, $pictures);
+            $teacher['role'] === 'parent' && $db->run('INSERT INTO family_classes (class_id, made_at) VALUES (?, ?)', [$id, $now]);
             Work::audit($call, 'class.created', $id, 'class', $id);
             return $id;
         });
@@ -85,10 +86,11 @@ final class ClassCalls
     {
         $id = (int) $call->class['id'];
         $blocked = array_column($call->app->db->all("SELECT action, COUNT(DISTINCT target_id) AS n FROM audit_log
-            WHERE class_id = ? AND created_at > ? AND action IN ('join.wrong_school', 'join.class_full') GROUP BY action",
+            WHERE class_id = ? AND created_at > ? AND action IN ('join.wrong_school', 'join.class_full', 'join.family_code') GROUP BY action",
             [$id, gmdate('Y-m-d H:i:s', time() - 30 * 86400)]), 'n', 'action');
         return Response::json(self::one($call, $id) + ['turned_away' => [
-            'wrong_school' => (int) ($blocked['join.wrong_school'] ?? 0), 'class_full' => (int) ($blocked['join.class_full'] ?? 0)]]);
+            'wrong_school' => (int) ($blocked['join.wrong_school'] ?? 0), 'class_full' => (int) ($blocked['join.class_full'] ?? 0),
+            'in_school_class' => (int) ($blocked['join.family_code'] ?? 0)]]);
     }
 
     public static function change(Call $call): Response
@@ -190,6 +192,11 @@ final class ClassCalls
                 }
                 $user = Work::lockUser($db, $row['user_id']);
                 if ($user['status'] !== 'deleted' && $user['role'] === 'student' && Enrollments::current($db, $row['user_id']) === null) {
+                    if (Agreement::lacks($db, $id, (int) $row['user_id'])) {
+                        // A family class: the parent agrees first. While those are closed nobody could, and nothing is stored.
+                        Agreement::isOpen($call->app) && Enrollments::request($db, $id, (int) $row['user_id']);
+                        continue;
+                    }
                     Enrollments::enter($db, $id, $row['user_id'], $call->caller->userId);
                     $db->run('UPDATE enrollments SET joined_at = ? WHERE class_id = ? AND user_id = ?', [$row['joined_at'], $id, $row['user_id']]);
                 }
@@ -228,7 +235,7 @@ final class ClassCalls
             // that lets a restored backup be cleaned again.
             require_once __DIR__ . '/../../bin/data/load.php';
             Deletions::$folder = $call->app->config->dir;
-            $finished = ClassData::purge($db, $id, 10, time(), $call->caller->role);
+            $finished = !$db->isNewerThanCode() && ClassData::purge($db, $id, 10, time(), $call->caller->role);
         } catch (NoteError $e) {
             error_log('Snow Day: ' . $e->getMessage());          // a path, no name. The nightly job tries again and says so
             $finished = false;

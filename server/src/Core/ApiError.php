@@ -17,6 +17,7 @@ final class ApiError extends \RuntimeException
         'slow_down' => [429, 'That was a lot of tries. Wait a little, then try again.'],
         'server_error' => [500, 'Something went wrong. Try again in a moment.'],
         'maintenance' => [503, 'Snow Day is taking a short break. You can keep playing.'],
+        'wrong_site' => [503, 'This site is not set up rightly. Its owner can read why in the log on the host. You can keep playing as a guest.'],
         'accounts_off' => [503, 'Accounts are not switched on yet. You can keep playing.'],
     ];
 

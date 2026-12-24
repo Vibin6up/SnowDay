@@ -1669,66 +1669,28 @@
     ["mailbox", "Mailbox", "📬"],
     ["yard", "Front Yard & Inflatables", "⛄"]
   ];
-  function getYardSpotsMeta() {
-    if (SD.Town && Array.isArray(SD.Town.YARD_SPOTS) && SD.Town.YARD_SPOTS.length) return SD.Town.YARD_SPOTS;
-    return [
-      { id: "yardLeft", label: "Left Front Lawn" },
-      { id: "yardRight", label: "Right Front Lawn" }
-    ];
+  /* The five places of the yard are the town's own list: a second list here once had other names, and nothing bought was ever placed. */
+  const yardSpots = () => (SD.Town && SD.Town.HOME_SPOTS) || [];
+  function getYardSpotVal(slotId, p) { return (p && SD.save.normPorch(p.porch).spots[slotId]) || "none"; }
+  /** Put decoId (or "none") in a place. True when the save took it. */
+  function saveYardSpot(slotId, decoId) { return !!SD.save.setYardSpot(slotId, decoId || "none"); }
+  function isYardItemEquipped(itemId, p) { return yardSpots().some((sp) => getYardSpotVal(sp.id, p) === itemId); }
+  function showYard(p) { if (SD.Town && SD.Town.refreshPorch && p) SD.Town.refreshPorch(p); }
+  /** Put a yard item in the first empty place and say so. When all are full the child picks one to swap: nothing is thrown out unasked. */
+  function placeYardItem(it, p, done) {
+    const said = (sp) => {
+      if (A.sfx.sparkle) A.sfx.sparkle();
+      UI.toast(`${it.name} placed: ${sp.label}!`); A.say(`${it.name} placed in your yard!`, true);
+      if (done) done(sp);
+    };
+    const empty = yardSpots().filter((sp) => getYardSpotVal(sp.id, p) === "none"), free = empty.find((sp) => !sp.porch) || empty[0];   // the lawn first: it is seen from the road
+    if (free) { if (saveYardSpot(free.id, it.id)) { showYard(p); said(free); } return; }
+    askYardSwap(it, p, (sp) => { if (saveYardSpot(sp.id, it.id)) { showYard(p); said(sp); } });
   }
-  function getYardSpotVal(slotId, p) {
-    if (!p) return "none";
-    if (SD.save && typeof SD.save.getYardSpot === "function") return SD.save.getYardSpot(slotId, p) || "none";
-    const pr = p.porch || {};
-    if (pr.spots && pr.spots[slotId]) return pr.spots[slotId];
-    if (pr.yardSpots && pr.yardSpots[slotId]) return pr.yardSpots[slotId];
-    if (pr[slotId]) return pr[slotId];
-    if ((slotId === "yardLeft" || slotId === "yard1") && pr.yardProp) return pr.yardProp;
-    return "none";
-  }
-  function saveYardSpot(slotId, decoId) {
-    const S = SD.save, p = S && S.player;
-    if (!p) return;
-    const val = !decoId || decoId === "none" ? "none" : decoId;
-    if (typeof S.setYardSpot === "function") {
-      S.setYardSpot(slotId, val);
-    } else if (typeof S.setPorchSpot === "function") {
-      S.setPorchSpot(slotId, val);
-    } else {
-      p.porch = p.porch || {};
-      if (typeof S.setPorch === "function") {
-        const patch = { [slotId]: val };
-        patch.spots = Object.assign({}, p.porch.spots || {}, { [slotId]: val });
-        patch.yardSpots = Object.assign({}, p.porch.yardSpots || {}, { [slotId]: val });
-        if (slotId === "yardLeft" || slotId === "yard1") patch.yardProp = val;
-        S.setPorch(patch);
-      }
-      p.porch = p.porch || {};
-      p.porch[slotId] = val;
-      p.porch.spots = Object.assign({}, p.porch.spots || {}, { [slotId]: val });
-      p.porch.yardSpots = Object.assign({}, p.porch.yardSpots || {}, { [slotId]: val });
-      if (slotId === "yardLeft" || slotId === "yard1") p.porch.yardProp = val;
-      p.updatedAt = Date.now();
-      if (typeof S.persist === "function") S.persist();
-    }
-  }
-  function isYardItemEquipped(itemId, p) {
-    if (!p || !itemId || itemId === "none") return false;
-    const pr = p.porch || {};
-    if (pr.yardProp === itemId) return true;
-    if (pr.yardSpots && Object.values(pr.yardSpots).includes(itemId)) return true;
-    return getYardSpotsMeta().some((sp) => getYardSpotVal(sp.id, p) === itemId);
-  }
-  function equipYardItemInOpenSpot(it, p) {
-    const spots = getYardSpotsMeta();
-    let target = spots.find((sp) => {
-      const v = getYardSpotVal(sp.id, p);
-      return !v || v === "none";
-    });
-    if (!target) target = spots[0] || { id: "yardLeft", label: "Front Yard" };
-    saveYardSpot(target.id, it.id);
-    if (SD.Town && SD.Town.refreshPorch && p) SD.Town.refreshPorch(p);
-    return target;
+  /** Take every copy of a yard item in. It stays owned. */
+  function putAwayYardItem(it, p) {
+    yardSpots().forEach((sp) => { if (getYardSpotVal(sp.id, p) === it.id) saveYardSpot(sp.id, "none"); });
+    showYard(p); UI.toast(`${it.name} put away.`); A.say(`${it.name} put away. You still have it!`, true);
   }
   function renderPorch(wrap) {
     const p = C.player, S = SD.save, porch = p.porch || {}, catalog = getPorchCatalog();
@@ -1759,7 +1721,7 @@
         let foot;
         if (cat === "yard") {
           foot = owned
-            ? `${achBadge || '<span class="shop-tag on">Owned ✓</span>'}<button class="btn white small" data-go="wear">Equip in Yard</button>`
+            ? `${achBadge}<span class="shop-tag on">${on ? "In your yard ✓" : "Owned ✓"}</span><button class="btn white small" data-go="${on ? "away" : "wear"}">${on ? "Put away" : "Put in yard"}</button>`
             : !poor ? `${shopPricePill(it.price, p.grade)}<button class="btn green small" data-go="buy">Buy</button>`
             : `${shopPricePill(it.price, p.grade)}${needTagHtml(it.price - p.coins, p.grade)}`;
         } else {
@@ -1772,13 +1734,12 @@
           <div class="shop-info"><span class="shop-name">${esc(it.name)}</span><span class="shop-blurb">${esc(it.blurb || "")}</span><div class="shop-foot">${foot}</div></div>`;
         const btn = card.querySelector("[data-go]");
         if (btn) btn.onclick = () => {
-          if (btn.dataset.go === "wear") {
+          if (btn.dataset.go === "away") {
+            A.unlock(); A.sfx.tap(); putAwayYardItem(it, p); renderPage();
+          } else if (btn.dataset.go === "wear") {
             A.unlock(); A.sfx.tap();
             if (cat === "yard") {
-              const spot = equipYardItemInOpenSpot(it, p);
-              C.kid.react && C.kid.react("hop"); renderPage();
-              UI.toast(`${it.name} placed in ${spot.label || "your yard"}!`);
-              A.say(`${it.name} placed in your yard!`, true);
+              placeYardItem(it, p, () => { if (!C) return; if (C.kid.react) C.kid.react("hop"); renderPage(); });
             } else {
               S.setPorch({ [cat]: it.id });
               if (SD.Town && SD.Town.refreshPorch && p) SD.Town.refreshPorch(p);
@@ -1789,14 +1750,10 @@
             confirmShopBuy({
               name: it.name, price: it.price, p, itemId: key, picHtml: pic,
               onBought() {
-                if (cat === "yard") {
-                  equipYardItemInOpenSpot(it, p);
-                  UI.toast(`${it.name} added to your yard!`);
-                } else {
-                  S.setPorch({ [cat]: it.id });
-                  if (SD.Town && SD.Town.refreshPorch && p) SD.Town.refreshPorch(p);
-                  UI.toast(`${it.name} added to your porch!`);
-                }
+                if (cat === "yard") { placeYardItem(it, p, () => { if (C) renderPage(); }); return; }
+                S.setPorch({ [cat]: it.id });
+                showYard(p);
+                UI.toast(`${it.name} added to your porch!`);
                 A.say(`You got ${it.name}!`, true);
               }
             });
@@ -1808,12 +1765,51 @@
     });
   }
 
+  function ysHint(text) { const h = document.querySelector("#yardSpotModal .ys-hint"); if (h) h.textContent = text; }
+  /** All five places are taken: which one shall the new thing have? Closing changes nothing, the thing stays owned. */
+  function askYardSwap(it, p, pick) {
+    const modal = $("yardSpotModal"), grid = $("ysGrid"), all = getPorchCatalog().yard || [];
+    $("ysTitle").textContent = "Your yard is full";
+    ysHint(`Pick a spot to swap for ${it.name}. What was there stays yours.`);
+    grid.innerHTML = "";
+    const shut = () => { modal.hidden = true; modal.style.zIndex = ""; };
+    yardSpots().forEach((sp) => {
+      const now = all.find((x) => x.id === getYardSpotVal(sp.id, p)) || { name: "Decoration", icon: "✨" }, card = document.createElement("button");
+      card.type = "button"; card.className = "shop-card shop-card-btn";
+      card.innerHTML = `<div class="shop-pic" style="border-color:${U.hex(now.color || 0x8ad4ff)}"><span class="shop-em" aria-hidden="true">${esc(now.icon || "✨")}</span></div>
+        <div class="shop-info"><span class="shop-name">${esc(sp.label)}</span><span class="shop-blurb">${esc(now.name)}</span><div class="shop-foot"><span class="btn white small">Swap</span></div></div>`;
+      card.onclick = () => { A.unlock(); A.sfx.tap(); shut(); pick(sp); };
+      grid.appendChild(card);
+    });
+    const close = () => { A.sfx.tap(); shut(); };
+    $("ysClose").onclick = close; modal.onclick = (e) => { if (e.target === modal) close(); };
+    modal.style.zIndex = 57;   // over the shop and the goals window
+    modal.hidden = false; grid.scrollTop = 0; grid.firstChild.focus();
+    A.say(`Your yard is full. Pick a spot to swap for ${it.name}.`, true);
+  }
+  /** Children who bought decorations while the shop could not place them: tell them once, with one button that places all there is
+      room for. The coins stay as they are. Resolves true when something was placed. */
+  UI.offerWaitingDeco = async function (p) {
+    const seen = p && p.townSeen, S = SD.save, room = yardSpots().filter((sp) => getYardSpotVal(sp.id, p) === "none").length;
+    if (!seen || seen.deco || !room) return false;
+    const its = (getPorchCatalog().yard || []).filter((x) => x.id !== "none" && (x.price > 0 || x.secretReward) && !isYardItemEquipped(x.id, p) &&
+      ["porch:yard:", "yard:", "porch:yardProp:"].some((k) => S.owns(k + x.id, p))).slice(0, room);
+    if (!its.length) return false;
+    seen.deco = 1; S.persist();
+    const one = its.length === 1, head = one ? "You have a decoration waiting!" : "You have decorations waiting!", text = one ? `${its[0].name} is ready for your yard.` : `${its.length} decorations are ready for your yard.`;
+    A.say(`${head} ${text}`, true);
+    const yes = await UI.confirm(head, text, one ? "Place it!" : "Place them!", { no: "Not now", kind: "green", pic: `<span style="font-size:2.6rem;line-height:1">${its.map((x) => esc(x.icon || "🎁")).join("")}</span>` });
+    if (yes) its.forEach((it) => placeYardItem(it, p));
+    return yes;
+  };
+
   /** Yard / Porch Spot Customizer modal: choose from owned yard decorations (always includes free Cozy Mini Pine) or Clear Spot. */
   UI.openYardSpot = function (slotId, slotLabel, onSave) {
     const modal = $("yardSpotModal"), title = $("ysTitle"), grid = $("ysGrid"), closeBtn = $("ysClose");
     const S = SD.save, p = S && S.player;
     if (!modal || !grid || !p) return;
     if (title) title.textContent = slotLabel ? `Decorate: ${slotLabel}` : "Decorate Yard Spot";
+    ysHint("Buy more inflatables & decorations in Timber Lodge!");
     const catalog = getPorchCatalog();
     const rawYard = (catalog.yard || []).filter((it) => it && it.id !== "none");
     const ownedItems = rawYard.filter((it) => {
@@ -1841,8 +1837,8 @@
         <div class="shop-info"><span class="shop-name">${esc(it.name)}</span><span class="shop-blurb">${esc(it.blurb || "")}</span><div class="shop-foot">${badge}</div></div>`;
       card.onclick = () => {
         A.unlock(); A.sfx.tap();
-        saveYardSpot(slotId, it.id);
         modal.hidden = true;
+        if (!saveYardSpot(slotId, it.id)) return;
         if (typeof onSave === "function") onSave(it.id, slotId);
         UI.toast(it.id === "none" ? "Spot cleared!" : `${it.name} placed!`);
         A.say(it.id === "none" ? "Spot cleared." : `${it.name} placed!`, true);
@@ -2175,10 +2171,9 @@
       if (A.sfx && A.sfx.emote) A.sfx.emote(id);
       UI.toast(`${reward.name || reward.title || id}!`);
     } else if (k === "yard" || k === "yardProp") {
-      const spot = equipYardItemInOpenSpot({ id, name: reward.name || reward.title || id }, p);
-      if (A.sfx && A.sfx.sparkle) A.sfx.sparkle();
-      UI.toast(`${reward.name || reward.title || id} placed in ${spot.label || "your yard"}!`);
-      A.say(`${reward.name || reward.title || id} placed in your yard!`, true);
+      const it = { id, name: reward.name || reward.title || id };
+      if (isYardItemEquipped(id, p)) UI.toast(`${it.name} is in your yard already!`);
+      else placeYardItem(it, p);
     } else if (k.indexOf("porch:") === 0) {
       const cat = k.slice(6);
       if (S && S.setPorch) S.setPorch({ [cat]: id });
@@ -2823,7 +2818,7 @@
 
     const listEl = el("div", "ta-list");
     if (!alerts.length) {
-      listEl.appendChild(el("p", "ta-empty", "No refresher alerts yet. When a student misses 5 problems of the same skill in a row, a calm refresher lesson triggers and logs an alert here."));
+      listEl.appendChild(el("p", "ta-empty", "No refresher alerts yet. When a student misses 3 of their last 4 problems of the same skill, a calm refresher lesson triggers and logs an alert here."));
     } else {
       alerts.forEach((a) => {
         const studentName = a.studentName || a.playerName || "Student";
