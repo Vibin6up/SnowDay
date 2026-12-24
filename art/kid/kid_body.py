@@ -1,14 +1,14 @@
 """The kid's body under the clothes, for the middle band (the other two bands are the band table's stretch of it).
 In full winter dress none of it shows: every worn item lists the bones it `covers` and the assembler drops those
 triangles. What is left when something is taken off is a plain base layer (cream top and leggings, socks) and bare
-hands: a thumb and one finger block with three pressed grooves, the same hand the mittens are made round.
+hands with four fingers and a thumb (shapes h_grip and h_point), the hand the mittens are made round.
 It carries the skeleton's sockets: where a pack, a pet, a held thing and a seat attach."""
 import numpy as np
 from clay import *
 import kitspec as K
 import _rig as G
 
-ASSET = dict(id="kid_body", cls="kid_body", version=1, title="Kid body (base layer)", skeleton="kid")
+ASSET = dict(id="kid_body", cls="kid_body", version=2, title="Kid body (base layer)", skeleton="kid")
 
 
 def build(lod):
@@ -23,15 +23,13 @@ def build(lod):
     base = join(body, G.both(arm), G.both(lg))
     paint(base, "cream", fam="wool")
     W = G.R["handL"]
-    hand = mesh(G.hand_field(1.0, False), W - 0.14, W + 0.14, Q(150, 70, 24), vox=Q(0.0045, 0.0055, 0.007))
-    if lod == 0:                                                   # three pressed grooves: four fingers, cheaply
-        d, n, t = G.hand_frame()
-        q = hand["v"] - W
-        g = np.maximum(0, np.cos((q @ t + 0.004) / 0.0125 * np.pi)) ** 6 * sstep(0.070, 0.095, q @ d) * (q @ t < 0.03)
-        hand["ao"] = hand["ao"] * (1 - 0.35 * g)
-    paint(hand, slot="skin", fam="skin")
-    rigid(hand, "handL")
-    add_morph(hand, "h_gripL", G.w_grip)
+    if lod < 2:                                                    # bare hands: a palm, four fingers and a thumb (contract 6)
+        hand = G.bare_hand(lod)
+        paint(hand, slot="skin", fam="skin")
+    else:                                                          # far: one small block
+        hand = mesh(G.hand_field(1.0, False), W - 0.14, W + 0.14, 24, vox=0.007)
+        paint(hand, slot="skin", fam="skin")
+        rigid(hand, "handL")
     x = float(G.R["footL"][0])
     foot = mesh(G.foot_field(False), (x - 0.11, -0.03, -0.15), (x + 0.11, 0.20, 0.22), Q(110, 56, 22), vox=Q(0.007, 0.008, 0.010))
     rigid(paint(foot, "snow_shade", fam="wool"), "footL")

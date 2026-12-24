@@ -86,10 +86,12 @@ def hinge(s, ca, s0, h_in, h_out):
 
 
 # ---- limbs -----------------------------------------------------------------------------------------------------
-def sleeve(lod, r=1.0, cuff=True, ball=True, quilt=0.0):
+def sleeve(lod, r=1.0, cuff=True, ball=True, quilt=0.0, seg=None, seams=(0.130, 0.390), end=None):
     """The LEFT arm from the shoulder joint to the wrist as one tube. s = distance from the shoulder joint.
-    -> (part with weights, s per vertex). r scales the thickness (1 = the puffy coat sleeve; the bare arm is thinner)."""
-    seg = Q(10, 8, 4)
+    -> (part with weights, s per vertex). r scales the thickness (1 = the puffy coat sleeve; the bare arm is thinner).
+    quilt > 0 presses a seam into the sleeve at each of `seams`: near, a groove three rings wide (crisp); mid, one dip.
+    end = stop there with a closed end (a separate cuff piece then covers the wrist)."""
+    seg = seg or Q(10, 8, 4)
     e1, e2 = -Z, np.cross(ARM_D, -Z)                              # e1 = the outside of the elbow bend (the back)
     S = [(-0.064, 0.030), (-0.046, 0.058), (-0.020, 0.074)] if ball else []
     S += [(0.0, 0.079), (0.060, 0.081), (0.130, 0.077), (0.195, 0.073), (0.232, 0.072), (UP_ARM, 0.073), (0.290, 0.072), (0.330, 0.071), (0.390, 0.069), (0.445, 0.066)]
@@ -97,12 +99,24 @@ def sleeve(lod, r=1.0, cuff=True, ball=True, quilt=0.0):
         S = [x for i, x in enumerate(S) if i not in (1, 5, 9, 11)] if ball else [x for i, x in enumerate(S) if i not in (2, 6, 8)]
     if lod == 2:
         S = [(-0.030, 0.066), (0.150, 0.076), (UP_ARM, 0.073), (0.445, 0.066)] if ball else [(0.0, 0.079), (0.150, 0.076), (UP_ARM, 0.073), (0.445, 0.066)]      # far: the tube simply starts inside the coat
-    if cuff:
+    if quilt and lod == 0:                                        # the crisp seam: a narrow groove with a full shoulder on each side
+        S2 = []
+        for s_, rad in S:
+            if any(abs(s_ - q) < 1e-6 for q in seams):
+                S2 += [(s_ - 0.009, rad * 1.012), (s_, rad * (1 - 0.105 * quilt)), (s_ + 0.009, rad * 1.012)]
+            elif s_ not in (0.060, 0.290):                        # two plain rings pay for the four new ones
+                S2.append((s_, rad))
+        S = S2
+    if end is not None:
+        S = [x for x in S if x[0] < end - 0.004] + [(end, 0.060)]
+    elif cuff:
         S += [(0.452, 0.073), (0.476, 0.073), (0.484, 0.056)] if lod < 2 else [(0.482, 0.068)]
     rings = []
     for s, rad in S:
         k = math.exp(-((s - UP_ARM) / 0.035) ** 2)                # the elbow starts a little fuller on its outside
-        q = 1 - 0.085 * (math.exp(-((s - 0.130) / 0.012) ** 2) + math.exp(-((s - 0.390) / 0.012) ** 2)) * quilt      # a puffy sleeve's two seams
+        q = 1.0
+        if quilt and lod == 1:
+            q = 1 - 0.085 * sum(math.exp(-((s - c) / 0.012) ** 2) for c in seams) * quilt
         rings.append((R["armL"] + ARM_D * s + e1 * 0.006 * k * r, e1, e2, rad * r * q * (1 + 0.05 * k), rad * r * q))
     p, ri, ca = loft(rings, seg, cap0=True, cap1=True)
     s = np.array([x[0] for x in S])[ri]
@@ -111,9 +125,27 @@ def sleeve(lod, r=1.0, cuff=True, ball=True, quilt=0.0):
     return p, s
 
 
-def leg(lod, r=1.0, ball=True, end=0.605):
-    """The LEFT leg from the hip joint to the ankle. s = distance below the hip joint. -> (part with weights, s)."""
-    seg = Q(10, 8, 5)
+def rib_cuff(lod, s0=0.440, s1=0.488, rad=0.074, ribs=None):
+    """A knitted cuff on the LEFT wrist: a short tube whose ribs are real geometry (every other point stands proud).
+    Rigid on the forearm. -> part (unpainted)."""
+    seg = ribs or Q(10, 6, 4)
+    e1, e2 = -Z, np.cross(ARM_D, -Z)
+    S = [(s0, rad * 0.80), (s0 + 0.008, rad), (s1 - 0.008, rad * 0.985), (s1, rad * 0.70)] if lod < 2 else [(s0, rad), (s1, rad * 0.9)]
+    p, ri, ca = loft([(R["armL"] + ARM_D * s, e1, e2, r_, r_) for s, r_ in S], seg, cap0=False, cap1=True)
+    if lod == 0:
+        k = np.arange(len(ri)) % seg
+        rib = (k % 2 == 0) & (np.arange(len(ri)) < len(S) * seg) & (ri > 0) & (ri < len(S) - 1)
+        c = R["armL"] + ARM_D[None, :] * np.array([x[0] for x in S])[ri][:, None]
+        p["v"] = np.where(rib[:, None], c + (p["v"] - c) * 1.075, p["v"])
+        recalc_normals(p)
+        p["ao"] = np.where(rib | (ri == 0) | (ri == len(S) - 1), 1.0, 0.80)          # the valleys between the ribs sit in shade
+    return rigid(p, "foreL")
+
+
+def leg(lod, r=1.0, ball=True, end=0.605, seg=None, grooves=()):
+    """The LEFT leg from the hip joint to the ankle. s = distance below the hip joint. -> (part with weights, s).
+    grooves = distances at which a seam is pressed in all round (padded snow trousers: above and below the knee)."""
+    seg = seg or Q(10, 8, 5)
     e1, e2 = Z, A(-1.0, 0, 0)                                      # e1 = the outside of the knee bend (the front)
     TH = 0.36
     S = [(-0.078, 0.030), (-0.056, 0.068), (-0.024, 0.092)] if ball else []
@@ -122,15 +154,28 @@ def leg(lod, r=1.0, ball=True, end=0.605):
         S = [x for i, x in enumerate(S) if i not in ((1, 4, 5, 10, 12) if ball else (1, 2, 7, 9))]
     if lod == 2:
         S = [(-0.040 if ball else 0.0, 0.094), (0.200, 0.092), (TH, 0.084), (min(end, 0.560), 0.070)]
+    if grooves and lod == 0:
+        S2 = []
+        for s_, rad in S:
+            g = [q for q in grooves if abs(s_ - q) < 0.012]
+            S2 += [(g[0] - 0.008, rad * 1.015), (g[0], rad * 0.925), (g[0] + 0.008, rad * 1.015)] if g else [(s_, rad)]
+        S = S2
     rings = []
     for s, rad in S:
         k = math.exp(-((s - TH) / 0.040) ** 2)
-        rings.append((R["thighL"] + A(0, -s, 0) + e1 * 0.007 * k * r, e1, e2, rad * r * (1 + 0.06 * k), rad * r))
+        q = 1 - 0.06 * sum(math.exp(-((s - c) / 0.014) ** 2) for c in grooves) if (grooves and lod == 1) else 1.0
+        rings.append((R["thighL"] + A(0, -s, 0) + e1 * 0.007 * k * r, e1, e2, rad * r * q * (1 + 0.06 * k), rad * r * q))
     p, ri, ca = loft(rings, seg, cap0=True, cap1=True)
     s = np.array([x[0] for x in S])[ri]
     wf = hinge(s, ca, TH, 0.018, 0.070)
     weights(p, thighL=1 - wf, shinL=wf)
     return p, s
+
+
+def line_ao(p, coord, at, width, depth):
+    """A crisp painted line of shade where `coord` (one number per vertex) equals `at`: seams, grooves, slits."""
+    p["ao"] = p["ao"] * (1 - depth * np.exp(-((np.asarray(coord) - at) / width) ** 2))
+    return p
 
 
 def both(p):
@@ -204,6 +249,66 @@ def hand_field(scale=1.0, mitten=True):
     f = U(0.018, U(0.020, U(0.016, palm, tips), thumb), wrist)
     d, n, t = hand_frame()
     return in_frame(mv(f, (0, 0, 0), scale), R["handL"], d, n, t)
+
+
+FINGERS = (("index", 0.0275, 0.044, 0.0108), ("middle", 0.0090, 0.049, 0.0110), ("ring", -0.0095, 0.045, 0.0106), ("pinky", -0.0275, 0.035, 0.0096))   # name, z, length, radius: a child's short round fingers
+KNUCKLE = 0.058
+
+
+def _curl(q, ha, hb, th, soft=0.006):
+    """Turn what lies beyond the knuckle at (ha, hb) toward the palm by th. q = points in the hand's own frame."""
+    k = sstep(ha - soft * 0.5, ha + soft, q[:, 0])
+    a_, b_ = q[:, 0] - ha, q[:, 1] - hb
+    t = th * k
+    out = q.copy()
+    out[:, 0] = ha + a_ * np.cos(t) - b_ * np.sin(t)
+    out[:, 1] = hb + a_ * np.sin(t) + b_ * np.cos(t)
+    return out
+
+
+def bare_hand(lod):
+    """The LEFT bare hand: a palm, four fingers and a thumb, each its own tube, a little curled at rest.
+    Two shapes: h_gripL closes it round what it holds; h_pointL folds everything but the first finger.
+    Local axes: x along the fingers, y out of the palm, z toward the thumb. -> part on the hand bone (unpainted)."""
+    d, n, t = hand_frame()
+    W = R["handL"]
+    world = lambda q: W + q[:, 0:1] * d + q[:, 1:2] * n + q[:, 2:3] * t
+    X, Y, Zl = A(1.0, 0, 0), A(0, 1.0, 0), A(0, 0, 1.0)
+    seg = Q(8, 6)
+    palm, _, _ = loft([((x_, y_, z_), Y, Zl, ry, rz, 3.0) for x_, y_, z_, ry, rz in
+                       ((-0.034, 0.000, 0.000, 0.026, 0.028), (-0.008, 0.001, 0.001, 0.021, 0.033), (0.026, 0.003, 0.001, 0.019, 0.040), (0.054, 0.004, 0.000, 0.0155, 0.041), (0.066, 0.005, 0.000, 0.010, 0.036))][::(1 if lod == 0 else 2)],
+                      seg, cap0=True, cap1=True)
+    parts, grips, points = [palm], [palm["v"].copy()], [palm["v"].copy()]
+    fs = Q(5, 4)
+    for name, z_, ln, rad in FINGERS:
+        st = ((0.0, 0.0045, 1.0), (0.50, 0.0075, 0.96), (0.82, 0.0115, 0.90), (0.96, 0.0140, 0.66)) if lod == 0 else ((0.0, 0.0045, 1.0), (0.55, 0.008, 0.94), (0.95, 0.014, 0.70))
+        f, _, _ = loft([((KNUCKLE + ln * u, y_, z_), Y, Zl, rad * k, rad * k) for u, y_, k in st], fs, cap0=False, cap1=True)
+        q = f["v"]
+        mid = KNUCKLE + ln * 0.50
+        g = _curl(_curl(q, mid, 0.0075, 0.95), KNUCKLE, 0.0045, 1.05)
+        pt = q.copy() if name == "index" else _curl(_curl(q, mid, 0.0075, 1.50), KNUCKLE, 0.0045, 1.40)
+        parts.append(f)
+        grips.append(g)
+        points.append(pt)
+    th, _, _ = loft([((-0.004, 0.004, 0.024), Zl, Y, 0.0165, 0.0160), ((0.020, 0.008, 0.044), Zl, Y, 0.0140, 0.0135), ((0.040, 0.012, 0.052), Zl, Y, 0.0122, 0.0118), ((0.052, 0.014, 0.055), Zl, Y, 0.0085, 0.0085)][::1],
+                    fs, cap0=True, cap1=True)
+    q = th["v"]
+    far = sstep(0.004, 0.050, q[:, 0])
+    g = q + np.stack([far * 0.004, far * 0.034, -far * 0.024], 1)                  # the thumb swings in front of the palm to meet the fingers
+    pt = q + np.stack([far * 0.006, far * 0.040, -far * 0.040], 1)                 # and lies over the folded fingers when pointing
+    parts.append(th)
+    grips.append(g)
+    points.append(pt)
+    out = []
+    for f, g, pt in zip(parts, grips, points):
+        f["morph"]["h_gripL"] = world(g) - world(f["v"])
+        f["morph"]["h_pointL"] = world(pt) - world(f["v"])
+        f["v"] = world(f["v"])
+        f["n"] = f["n"][:, 0:1] * d + f["n"][:, 1:2] * n + f["n"][:, 2:3] * t
+        out.append(fix_winding(f))
+    h = join(*out)
+    recalc_normals(h)
+    return rigid(h, "handL")
 
 
 def hand_socket(scale=1.0):

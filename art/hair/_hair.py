@@ -47,15 +47,16 @@ def part_line(f, x=0.0, z0=0.16, z1=-0.10, w=0.010):
 
 def zone(variant):
     """> 0 where this variant must be pressed flat; -> (zone function, thickness left) or None."""
-    if variant == "cap":
-        return (lambda p: hat_gap(p) + 0.012), F["cap_hair_max"] - 0.006
+    e = K.HEAD_ANCHORS["earL"]
+    # the cups: nothing thick anywhere in front of, behind or outside a cup, so the cup always sits ON the hair
+    cups = lambda p: np.minimum(F["ear_cup_radius"] + 0.004 - np.hypot(p[:, 1] - e[1], p[:, 2] - e[2]), np.abs(p[:, 0]) - 0.11)
+    # and nothing stands in front of a cup's outer half, so headphones read from the front even under a bob
+    front = lambda p: np.minimum(np.minimum(np.abs(p[:, 0]) - 0.215, 0.115 - np.abs(p[:, 1] - e[1])), p[:, 2] - e[2])
+    if variant == "cap":                                           # pressed above the hat line, AND room for ear cups below it:
+        hat = lambda p: hat_gap(p) + 0.012                         # a hat and headphones are worn together (contract 9)
+        return (lambda p: np.maximum(np.maximum(hat(p), cups(p)), front(p))), F["cap_hair_max"] - 0.006
     if variant == "band":
-        e = K.HEAD_ANCHORS["earL"]
         slab = lambda p: np.minimum(F["band_half_width"] + 0.007 - np.abs(p[:, 2] - F["band_plane_z"]), p[:, 1] - (e[1] - 0.012))
-        # the cups: nothing thick anywhere in front of, behind or outside a cup, so the cup always sits ON the hair
-        cups = lambda p: np.minimum(F["ear_cup_radius"] + 0.004 - np.hypot(p[:, 1] - e[1], p[:, 2] - e[2]), np.abs(p[:, 0]) - 0.11)
-        # and nothing stands in front of a cup's outer half, so headphones read from the front even under a bob
-        front = lambda p: np.minimum(np.minimum(np.abs(p[:, 0]) - 0.215, 0.115 - np.abs(p[:, 1] - e[1])), p[:, 2] - e[2])
         return (lambda p: np.maximum(np.maximum(slab(p), cups(p)), front(p))), F["band_hair_max"] - 0.006
     if variant == "perch":
         return (lambda p: np.minimum(0.090 - np.hypot(p[:, 0], p[:, 2] + 0.015), p[:, 1] - 0.30)), 0.024
@@ -88,6 +89,16 @@ def make(f, variant, lod, tris=(1380, 600, 108), seed=11, bumpy=0.0025, grain=0.
     bake_ao(p, dist=0.07, rays=Q(32, 24, 16), strength=0.60)       # the grooves between the forms
     smooth_ao(p, 1)
     return fix_winding(p)
+
+
+def sway(p, side=None, back=None):
+    """Let part of a style swing: side(v) and back(v) give 0..1 per vertex, how much it follows the side sway bone
+    (hairL where x > 0, hairR where x < 0) and the `tail` bone at the back. The rest stays on the head.
+    A style that is never given sway carries no bone weights at all (the assembler puts it on the head bone)."""
+    v = p["v"]
+    s = np.clip(side(v), 0, 1) if side else np.zeros(len(v))
+    b = np.clip(back(v), 0, 1) * (1 - s) if back else np.zeros(len(v))
+    return weights(p, head=1 - s - b, hairL=s * (v[:, 0] > 0), hairR=s * (v[:, 0] <= 0), tail=b)
 
 
 def asset(style, title, family):

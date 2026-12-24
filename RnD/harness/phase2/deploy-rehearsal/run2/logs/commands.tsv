@@ -1,0 +1,200 @@
+0	1.5 mkdir uploads	bash -c mkdir -p ~/snowday-uploads && pwd && ls ~
+0	1.7 practice: git checkout main	git checkout main
+0	1.7 practice: git checkout main	git checkout main
+0	1.7 practice: git pull	git pull
+0	1.7 practice: release.py --practice --legal-draft	python3 tools/release/release.py --practice --legal-draft
+0	1.8 ls uploads	bash -c ls ~/snowday-uploads/p-9dccf6c37e | wc -l
+1	break: install before setup	sh switch.sh install
+1	break: check before setup	sh switch.sh check
+1	break: migrate before setup	sh switch.sh migrate
+1	break: live before setup	sh switch.sh live
+1	break: setup with no address	sh switch.sh setup
+1	break: setup with https://	sh switch.sh setup https://practice.example
+1	break: setup with capitals	sh switch.sh setup Practice.Example
+1	break: setup, address that is no website	sh switch.sh setup practise.example
+1	break: setup with the word PRACTICE-ADDRESS	sh switch.sh setup PRACTICE-ADDRESS
+1	break: switch.sh from another folder	sh ~/snowday-uploads/p-9dccf6c37e/switch.sh status
+0	break B6: practice release, setup game.example	sh switch.sh setup game.example
+1	break B6: then setup practice.example	sh switch.sh setup practice.example
+0	break B6: he does what it says: delete that file	rm ~/snowday-practice.conf
+0	1.9 practice: setup practice.example	sh switch.sh setup practice.example
+0	1.9 practice: setup again (twice)	sh switch.sh setup practice.example
+0	1.11 practice: install	sh switch.sh install
+1	1.11 practice: check, config not filled in yet	sh switch.sh check
+1	break: migrate, config not filled in	sh switch.sh migrate
+1	break: live, config not filled in	sh switch.sh live
+1	1.11 check: a quote mark lost in config.php	sh switch.sh check
+1	1.11 check: wrong password for the first user	sh switch.sh check
+1	1.11 check: database name mistyped	sh switch.sh check
+1	1.11 check: only the name typed as dsn	sh switch.sh check
+1	1.11 check: owner_email left as the example	sh switch.sh check
+0	1.11 practice: check, filled in (no Google ID yet)	sh switch.sh check
+0	break B6: check, practice config -> real (empty) database	sh switch.sh check
+0	break B6: migrate, practice config -> real (empty) database	sh switch.sh migrate
+0	1.11 practice: check (dsn put right)	sh switch.sh check
+1	break: live before migrate	sh switch.sh live
+0	1.12 practice: migrate	sh switch.sh migrate
+0	1.12 practice: migrate again	sh switch.sh migrate
+0	1.13 practice: live	sh switch.sh live
+0	1.13 practice: live again (twice)	sh switch.sh live
+1	1.16 practice: check_site BEFORE step 14 (jobs not run yet)	python3 tools/release/check_site.py http://127.0.0.1:8090 --release dist/release/p-9dccf6c37e --login practice
+0	1.16 practice: check_site BEFORE step 14 (jobs not run yet)	python3 tools/release/check_site.py http://127.0.0.1:8090 --release dist/release/p-9dccf6c37e --login practice
+0	1.16 practice: check_site without --login	python3 tools/release/check_site.py http://127.0.0.1:8090 --release dist/release/p-9dccf6c37e
+1	B1 case A: check_site 27 h after setup, no job ever ran	python3 tools/release/check_site.py http://127.0.0.1:8090 --release dist/release/p-9dccf6c37e --login practice
+0	1.14 practice: first backup	php ~/practice-app/bin/backup.php
+0	1.14 practice: first nightly	php ~/practice-app/bin/nightly.php
+1	1.15 the four lines; 39 h since the last run; real site not there yet: cron snowday-app/nightly.php	cron /usr/bin/php ~/snowday-app/bin/nightly.php
+1	1.15 the four lines; 39 h since the last run; real site not there yet: cron snowday-app/backup.php	cron /usr/bin/php ~/snowday-app/bin/backup.php
+0	1.15 the four lines; 39 h since the last run; real site not there yet: cron practice-app/nightly.php	cron /usr/bin/php ~/practice-app/bin/nightly.php
+0	1.15 the four lines; 39 h since the last run; real site not there yet: cron practice-app/backup.php	cron /usr/bin/php ~/practice-app/bin/backup.php
+0	1.16 practice: check_site after step 14	python3 tools/release/check_site.py http://127.0.0.1:8090 --release dist/release/p-9dccf6c37e --login practice
+0	1.17 practice: picture_login on	php ~/practice-app/bin/flags.php picture_login on
+0	1.17 practice: student_signup pilot	php ~/practice-app/bin/flags.php student_signup pilot
+0	1.17 practice: accounts_mode optional	php ~/practice-app/bin/flags.php accounts_mode optional
+1	flags: a switch that does not exist	php ~/practice-app/bin/flags.php acounts_mode off
+0	2A.1 legal_fill start	python3 tools/release/legal_fill.py start ~/snowday-private/legal-values.json
+0	2A.3 legal_fill check	python3 tools/release/legal_fill.py check ~/snowday-private/legal-values.json
+0	1.7 real: git checkout main	git checkout main
+0	1.7 real: git pull	git pull
+0	1.7 real: git tag v2027.01.1	git tag v2027.01.1
+0	1.7 real: release.py	python3 tools/release/release.py
+1	break B6: real release, setup practice.example (the wrong address)	sh switch.sh setup practice.example
+1	1.9 real: setup game.example (leftover staging config there)	sh switch.sh setup game.example
+1	1.11 real: install	sh switch.sh install
+1	1.11 real: check (leftover staging config)	sh switch.sh check
+1	break B6: real migrate on the leftover config	sh switch.sh migrate
+1	break B6: real live on the leftover config	sh switch.sh live
+0	he does what it says: delete that file	rm ~/snowday-real.conf
+0	1.9 real: setup game.example (leftover staging config there)	sh switch.sh setup game.example
+0	1.11 real: install	sh switch.sh install
+1	1.11 real: check (leftover staging config)	sh switch.sh check
+1	break B6: real migrate on the leftover config	sh switch.sh migrate
+1	break B6: real live on the leftover config	sh switch.sh live
+0	way out (not in the text): delete the leftover private folder	rm -r ~/domains/game.example/snowday-private
+0	1.9 real: setup game.example	sh switch.sh setup game.example
+1	break B6: real check, config -> practice database	sh switch.sh check
+1	break B6: real migrate, config -> practice database	sh switch.sh migrate
+1	break B6: real live, config -> practice database	sh switch.sh live
+1	break B6: real check, own database carries the practice name	sh switch.sh check
+1	break B6: real migrate, own database carries the practice name	sh switch.sh migrate
+0	1.11 real: check	sh switch.sh check
+0	1.12 real: migrate	sh switch.sh migrate
+0	1.13 real: live	sh switch.sh live
+0	1.13 real: live again	sh switch.sh live
+0	1.16 real: check_site before step 14	python3 tools/release/check_site.py http://127.0.0.1:8091 --release dist/release/v2027.01.1
+0	1.14 real: first backup	php ~/snowday-app/bin/backup.php
+0	1.14 real: first nightly	php ~/snowday-app/bin/nightly.php
+0	1.17 real: picture_login on	php ~/snowday-app/bin/flags.php picture_login on
+0	1.17 real: student_signup pilot	php ~/snowday-app/bin/flags.php student_signup pilot
+0	1.17 real: accounts_mode optional	php ~/snowday-app/bin/flags.php accounts_mode optional
+1	break B6 (practice config -> real database): flags (look)	php ~/practice-app/bin/flags.php
+1	break B6 (practice config -> real database): flags accounts_mode off	php ~/practice-app/bin/flags.php accounts_mode off
+1	break B6 (practice config -> real database): nightly	php ~/practice-app/bin/nightly.php
+1	break B6 (practice config -> real database): backup	php ~/practice-app/bin/backup.php
+1	break B6 (practice config -> real database): restore (list)	bash ~/practice-app/bin/restore.sh
+1	break B6 (practice config -> real database): delete_class	php ~/practice-app/bin/delete_class.php 'Icicle Room' --yes
+1	break B6 (practice config -> real database): export_class	php ~/practice-app/bin/export_class.php 'Icicle Room' --yes
+1	break B6 (practice config -> real database): lock_account	php ~/practice-app/bin/lock_account.php teacher1@example.test --yes
+1	break B6 (practice config -> real database): class_kinds	php ~/practice-app/bin/class_kinds.php
+1	break B6 (practice config -> real database): switch.sh migrate	cd ~/snowday-uploads/p-9dccf6c37e && sh switch.sh migrate
+1	break B6 (practice config -> real database): switch.sh live	cd ~/snowday-uploads/p-9dccf6c37e && sh switch.sh live
+1	break B6 (real config -> practice database): cron nightly	php ~/snowday-app/bin/nightly.php
+1	break B6 (real config -> practice database): cron backup	php ~/snowday-app/bin/backup.php
+3	break B3: real live with a real folder ~/snowday-private in the way	sh switch.sh live
+1	break B3: night jobs while the link is missing: cron snowday-app/nightly.php	cron /usr/bin/php ~/snowday-app/bin/nightly.php
+1	break B3: night jobs while the link is missing: cron snowday-app/backup.php	cron /usr/bin/php ~/snowday-app/bin/backup.php
+0	break B3: mv the folder away, as told	mv ~/snowday-private ~/snowday-private-old
+0	break B3: the second line it names (link_live.sh)	bash ~/domains/game.example/snowday-app-v2027.01.1/bin/link_live.sh
+0	break B3: live again, as the *** line says	sh switch.sh live
+0	night jobs after the mend: cron snowday-app/nightly.php	cron /usr/bin/php ~/snowday-app/bin/nightly.php
+0	night jobs after the mend: cron snowday-app/backup.php	cron /usr/bin/php ~/snowday-app/bin/backup.php
+0	break B6: restore list, practice backups into the REAL site	BACKUP_KEY=~/practice-private/backup.key bash ~/snowday-app/bin/restore.sh ~/practice-private
+0	break B6: restore look, a practice backup into the REAL site	BACKUP_KEY=~/practice-private/backup.key bash ~/snowday-app/bin/restore.sh ~/domains/practice.example/snowday-private/backups/snowday-daily-20261223-224206.sql.gz.enc u000_real
+1	break B6: the same with --yes, nothing typed	BACKUP_KEY=~/practice-private/backup.key bash ~/snowday-app/bin/restore.sh ~/domains/practice.example/snowday-private/backups/snowday-daily-20261223-224206.sql.gz.enc u000_real --yes < /dev/null
+0	practice: a backup that carries a mark	php ~/practice-app/bin/backup.php
+0	break B6: practice backup into the REAL site, --yes and the name typed	echo u000_real | BACKUP_KEY=~/practice-private/backup.key bash ~/snowday-app/bin/restore.sh ~/domains/practice.example/snowday-private/backups/snowday-daily-20261223-224604.sql.gz.enc u000_real --yes
+0	after it: nightly --accept-clock-jump (real)	php ~/snowday-app/bin/nightly.php --accept-clock-jump
+0	after it: maintenance off (real)	php ~/snowday-app/bin/flags.php maintenance off
+0	sheet d1.2, the way that works: answers_upload on (practice)	php ~/practice-app/bin/flags.php answers_upload on
+0	sheet d3.2: emergency switch off (practice)	php ~/practice-app/bin/flags.php accounts_mode off
+0	sheet d3.3: emergency switch back (practice)	php ~/practice-app/bin/flags.php accounts_mode optional
+0	3 next version: install (p-95e71c65b8)	cd ~/snowday-uploads/p-95e71c65b8 && sh switch.sh install
+0	3 next version: migrate (p-95e71c65b8)	cd ~/snowday-uploads/p-95e71c65b8 && sh switch.sh migrate
+0	3 next version: live (p-95e71c65b8)	cd ~/snowday-uploads/p-95e71c65b8 && sh switch.sh live
+0	4 back (first time)	cd ~/snowday-uploads/p-95e71c65b8 && sh switch.sh back
+0	night jobs by the older release after back across a migration: cron practice-app/nightly.php	cron /usr/bin/php ~/practice-app/bin/nightly.php
+0	night jobs by the older release after back across a migration: cron practice-app/backup.php	cron /usr/bin/php ~/practice-app/bin/backup.php
+1	4 back (second time, nothing older)	cd ~/snowday-uploads/p-95e71c65b8 && sh switch.sh back
+0	4 status	cd ~/snowday-uploads/p-95e71c65b8 && sh switch.sh status
+141	4 forward again: live (p-95e71c65b8)	cd ~/snowday-uploads/p-95e71c65b8 && sh switch.sh live
+0	4 failing version: install (p-6c85146e76)	cd ~/snowday-uploads/p-6c85146e76 && sh switch.sh install
+1	4 failing version: migrate (p-6c85146e76)	cd ~/snowday-uploads/p-6c85146e76 && sh switch.sh migrate
+1	4 after failure: live refuses?	cd ~/snowday-uploads/p-6c85146e76 && sh switch.sh live
+1	4 after failure: migrate again (told not to)	cd ~/snowday-uploads/p-6c85146e76 && sh switch.sh migrate
+0	night jobs while the database is half changed: cron practice-app/nightly.php	cron /usr/bin/php ~/practice-app/bin/nightly.php
+0	night jobs while the database is half changed: cron practice-app/backup.php	cron /usr/bin/php ~/practice-app/bin/backup.php
+0	4 way 2: restore list (practice)	bash ~/practice-app/bin/restore.sh
+0	4 way 2 literally: look, newest file on the list	bash ~/practice-app/bin/restore.sh ~/domains/practice.example/snowday-private/backups/snowday-daily-20261223-231042.sql.gz.enc u000_practice
+1	4 way 2 literally: --yes, newest file on the list	bash ~/practice-app/bin/restore.sh ~/domains/practice.example/snowday-private/backups/snowday-daily-20261223-231042.sql.gz.enc u000_practice --yes </dev/null
+0	half-finished live (my pipe cut it): status	cd ~/snowday-uploads/p-95e71c65b8 && sh switch.sh status
+0	half-finished live: check	cd ~/snowday-uploads/p-95e71c65b8 && sh switch.sh check
+0	half-finished live: live again	cd ~/snowday-uploads/p-95e71c65b8 && sh switch.sh live
+0	clean-up: back to the first release	cd ~/snowday-uploads/p-95e71c65b8 && sh switch.sh back
+0	clean-up: restore the backup from before 0013 (same command again after NOT FINISHED)	bash ~/practice-app/bin/restore.sh ~/domains/practice.example/snowday-private/backups/snowday-daily-20261223-231009.sql.gz.enc u000_practice --yes </dev/null
+0	restore end 1: nightly --accept-clock-jump (practice)	php ~/practice-app/bin/nightly.php --accept-clock-jump
+0	restore end 2: maintenance off (practice)	php ~/practice-app/bin/flags.php maintenance off
+0	5 tidy (look)	cd ~/snowday-uploads/p-9dccf6c37e && sh switch.sh tidy
+0	5 tidy --yes	cd ~/snowday-uploads/p-9dccf6c37e && sh switch.sh tidy --yes
+0	3 next version again: install (p-9462ad5eee)	cd ~/snowday-uploads/p-9462ad5eee && sh switch.sh install
+0	3 next version again: migrate (p-9462ad5eee)	cd ~/snowday-uploads/p-9462ad5eee && sh switch.sh migrate
+0	3 next version again: live (p-9462ad5eee)	cd ~/snowday-uploads/p-9462ad5eee && sh switch.sh live
+0	4 back across a migration	cd ~/snowday-uploads/p-9462ad5eee && sh switch.sh back
+1	after back: delete a child, look (older release, newer database)	php ~/practice-app/bin/delete_student.php "Owner Room" "Gale G."
+1	after back: delete a child --yes	php ~/practice-app/bin/delete_student.php "Owner Room" "Gale G." --yes
+0	after back: export a child	php ~/practice-app/bin/export_student.php "Owner Room" "Gale G."
+0	night jobs after back across a migration: cron practice-app/nightly.php	cron /usr/bin/php ~/practice-app/bin/nightly.php
+0	night jobs after back across a migration: cron practice-app/backup.php	cron /usr/bin/php ~/practice-app/bin/backup.php
+1	after back: restore a backup of the newer database with the older release	bash ~/practice-app/bin/restore.sh ~/domains/practice.example/snowday-private/backups/snowday-daily-20261223-231247.sql.gz.enc u000_practice --yes </dev/null
+0	way out tried: live the newer release while NOT FINISHED	cd ~/snowday-uploads/p-9462ad5eee && sh switch.sh live
+0	way out tried: same restore command, now from the newer release	bash ~/practice-app/bin/restore.sh ~/domains/practice.example/snowday-private/backups/snowday-daily-20261223-231247.sql.gz.enc u000_practice --yes </dev/null
+0	restore end 1 (practice)	php ~/practice-app/bin/nightly.php --accept-clock-jump
+0	restore end 2 (practice)	php ~/practice-app/bin/flags.php maintenance off
+0	4 failing version: install (p-5bc4e0f493)	cd ~/snowday-uploads/p-5bc4e0f493 && sh switch.sh install
+1	4 failing version: migrate (p-5bc4e0f493)	cd ~/snowday-uploads/p-5bc4e0f493 && sh switch.sh migrate
+1	4 after failure: live	cd ~/snowday-uploads/p-5bc4e0f493 && sh switch.sh live
+0	a night passes between the failure and the repair: cron practice-app/nightly.php	cron /usr/bin/php ~/practice-app/bin/nightly.php
+0	a night passes between the failure and the repair: cron practice-app/backup.php	cron /usr/bin/php ~/practice-app/bin/backup.php
+1	4 way 2 as written after a night: newest file on the list	bash ~/practice-app/bin/restore.sh ~/domains/practice.example/snowday-private/backups/snowday-daily-20261223-231327.sql.gz.enc u000_practice --yes </dev/null
+0	4 way 2 with the file migrate wrote	bash ~/practice-app/bin/restore.sh ~/domains/practice.example/snowday-private/backups/snowday-daily-20261223-231316.sql.gz.enc u000_practice --yes </dev/null
+0	restore end 1 (practice)	php ~/practice-app/bin/nightly.php --accept-clock-jump
+0	restore end 2 (practice)	php ~/practice-app/bin/flags.php maintenance off
+0	4 panel way back, then link_live.sh	bash ~/domains/practice.example/snowday-app-p-9dccf6c37e/bin/link_live.sh
+0	4 panel way: status afterwards	cd ~/snowday-uploads/p-9462ad5eee && sh switch.sh status
+0	real into practice: list	BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh ~/snowday-private
+0	real into practice: without BACKUP_KEY (forgotten)	bash ~/practice-app/bin/restore.sh ~/snowday-private/backups/snowday-daily-20261223-224539.sql.gz.enc u000_practice
+0	real into practice: look	BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh ~/snowday-private/backups/snowday-daily-20261223-224539.sql.gz.enc u000_practice
+0	real into practice: --yes	BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh ~/snowday-private/backups/snowday-daily-20261223-224539.sql.gz.enc u000_practice --yes </dev/null
+0	real into practice: --yes without BACKUP_KEY (forgotten)	bash ~/practice-app/bin/restore.sh ~/snowday-private/backups/snowday-daily-20261223-224539.sql.gz.enc u000_practice --yes </dev/null
+0	restore end 1 (practice)	php ~/practice-app/bin/nightly.php --accept-clock-jump
+0	restore end 2 (practice)	php ~/practice-app/bin/flags.php maintenance off
+0	part 4 emergency guests: rename .htaccess, extract 4-emergency-guests.zip, open / and /guests/ (200), then the way back (File Manager steps, done with mv/unzip/rm)	mv .htaccess old-htaccess.txt; unzip 4-emergency-guests.zip; ...; rm -r guests index.html; mv old-htaccess.txt .htaccess
+0	half setup A: only the .conf file exists; install	cd ~/snowday-uploads/p-9dccf6c37e && sh switch.sh install
+1	half setup A: check	cd ~/snowday-uploads/p-9dccf6c37e && sh switch.sh check
+0	half setup A: setup again	cd ~/snowday-uploads/p-9dccf6c37e && sh switch.sh setup practice.example
+0	half setup B: config.php empty, key gone; setup again	cd ~/snowday-uploads/p-9dccf6c37e && sh switch.sh setup practice.example
+1	half setup B: check	cd ~/snowday-uploads/p-9dccf6c37e && sh switch.sh check
+1	break: real night job told to use the practice config	SNOWDAY_CONFIG=~/practice-private/config.php php ~/snowday-app/bin/nightly.php
+1	break: practice flags told to use the real config	SNOWDAY_CONFIG=~/snowday-private/config.php php ~/practice-app/bin/flags.php maintenance on
+1	break: practice backup told to use the real config	SNOWDAY_CONFIG=~/snowday-private/config.php php ~/practice-app/bin/backup.php
+1	break: mixed line: practice restore.sh on the real private folder with the real database name	bash ~/practice-app/bin/restore.sh ~/snowday-private/backups/snowday-daily-20261223-224539.sql.gz.enc u000_real --yes </dev/null
+1	break: env changed by hand to production in the practice config: check	cd ~/snowday-uploads/p-9dccf6c37e && sh switch.sh check
+1	night jobs with env changed by hand: cron practice-app/nightly.php	cron /usr/bin/php ~/practice-app/bin/nightly.php
+1	night jobs with env changed by hand: cron practice-app/backup.php	cron /usr/bin/php ~/practice-app/bin/backup.php
+0	break: edit env in the practice config to production by hand, and back (File Manager)	sed env staging -> production in config.php; later restored
+0	gate: dev-up (5 s)	python3 server/dev.py up
+0	gate: dev-seed (2 s)	python3 server/dev.py seed
+0	gate: refusal-clean (213 s)	php server/tests/gate/refusal_test.php
+1	gate: refusal-plant-field (186 s)	php server/tests/gate/refusal_test.php
+0	gate: refusal-plant-etag (228 s)	php server/tests/gate/refusal_test.php
+0	gate: a direct look at the planted fingerprint (the child's internal number 5 leads the ETag)	bash 42-etag-look.sh seed-student-001
+0	gate: dev-down (1 s)	python3 server/dev.py down

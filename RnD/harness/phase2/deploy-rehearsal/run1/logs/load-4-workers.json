@@ -1,0 +1,116 @@
+{
+ "label": "4 workers",
+ "children": 75,
+ "minutes": 4.0,
+ "took_s": 242,
+ "rows": {
+  "GET /me": {
+   "calls": 75,
+   "p50": 14.1,
+   "p95": 52.6,
+   "p99": 101.8,
+   "max": 101.8,
+   "errors": 0
+  },
+  "GET /me/config": {
+   "calls": 75,
+   "p50": 19.1,
+   "p95": 58.1,
+   "p99": 119.2,
+   "max": 119.2,
+   "errors": 0
+  },
+  "GET /me/config (asked again)": {
+   "calls": 505,
+   "p50": 18.8,
+   "p95": 40.6,
+   "p99": 75.0,
+   "max": 102.7,
+   "errors": 0
+  },
+  "GET /me/save": {
+   "calls": 75,
+   "p50": 20.4,
+   "p95": 91.4,
+   "p99": 225.7,
+   "max": 225.7,
+   "errors": 0
+  },
+  "GET /teacher/classes/{cid}/live": {
+   "calls": 145,
+   "p50": 18.7,
+   "p95": 48.3,
+   "p99": 92.6,
+   "max": 113.3,
+   "errors": 0
+  },
+  "POST /auth/roster/names": {
+   "calls": 75,
+   "p50": 27.4,
+   "p95": 62.2,
+   "p99": 198.3,
+   "max": 198.3,
+   "errors": 0
+  },
+  "POST /auth/roster/sign-in": {
+   "calls": 75,
+   "p50": 37.1,
+   "p95": 89.1,
+   "p99": 218.5,
+   "max": 218.5,
+   "errors": 0
+  },
+  "POST /sync": {
+   "calls": 532,
+   "p50": 49.5,
+   "p95": 119.1,
+   "p99": 179.9,
+   "max": 269.5,
+   "errors": 0
+  },
+  "ALL": {
+   "calls": 1557,
+   "p50": 27.5,
+   "p95": 86.0,
+   "p99": 148.2,
+   "max": 269.5,
+   "errors": 0
+  }
+ },
+ "errors": {},
+ "hi_ms": {
+  "n": 75,
+  "p50": 122,
+  "max": 548
+ },
+ "calls_per_s": 6.44,
+ "cpu_s": {
+  "php": 27.68,
+  "db": 15.91
+ },
+ "cpu_ms_per_call": 28.0,
+ "rss_mb": {
+  "php": 125,
+  "db": 218
+ },
+ "php_processes": 5,
+ "db": {
+  "Aborted_connects": 0,
+  "Com_delete": 0,
+  "Com_insert": 7129,
+  "Com_replace": 0,
+  "Com_select": 19925,
+  "Com_update": 1165,
+  "Connection_errors_max_connections": 0,
+  "Connections": 1786,
+  "Innodb_deadlocks": 0,
+  "Innodb_row_lock_time": 0,
+  "Innodb_row_lock_waits": 0,
+  "Questions": 34144,
+  "Slow_queries": 0,
+  "Table_locks_waited": 0,
+  "Max_used_connections": 3,
+  "peak_connections_seen": 3,
+  "Innodb_row_lock_time_max_ms": 0
+ }
+}

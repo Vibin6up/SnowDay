@@ -13,9 +13,9 @@
   var UNI = "uniform vec3 sunDir, litC, shadeC, rimC, rimC2, fogC, lampC; uniform vec3 lampP[3]; uniform float lampK, glowK, grainK, night, skinK; uniform vec2 fogR;";
   var LIGHT = [
     "float h3(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }",
-    "vec3 sdLight(vec3 N, vec3 V, vec3 W, vec3 O, vec3 a, vec4 FA, vec4 FB, float g){",
+    "vec3 sdLight(vec3 N, vec3 V, vec3 W, vec3 O, vec3 a, vec4 FA, vec4 FB, float g, float fg){",
     "  float wrap = FA.x, spec = FA.y, gloss = FA.z, rimK = FA.w, glow = FB.x, warm = FB.y, sparkle = FB.z, sheen = FB.w;",
-    "  float gk = grainK * (1. - glow) * (1. - .9 * warm);",               // skin stays smooth: grain on a face reads as bad skin
+    "  float gk = grainK * fg * (1. - glow) * (1. - .9 * warm);",               // skin stays smooth: grain on a face reads as bad skin
     "  N = normalize(N + (g - .5) * .14 * gk);",
     "  float d = (dot(N, sunDir) + wrap) / (1. + wrap);",
     // three soft bands of light: the storybook look. Edges are soft on purpose (hard edges show the triangles).
@@ -48,8 +48,8 @@
   var VS = [
     "attribute vec4 sdc;",   // COLOR_0: rgb = colour (linear), a = baked shade
     "attribute vec4 sds;",   // _SD: slot A, slot B, mix, family
-    "uniform vec3 pal[16]; uniform vec4 famA[11]; uniform vec4 famB[11]; uniform vec3 aoCool, aoWarm;",
-    "varying vec3 vCol, vN, vW, vO; varying vec4 vFA, vFB;",
+    "uniform vec3 pal[16]; uniform vec4 famA[12]; uniform vec4 famB[12]; uniform float famG[12]; uniform vec3 aoCool, aoWarm;",
+    "varying vec3 vCol, vN, vW, vO; varying vec4 vFA, vFB; varying float vG;",
     "#ifdef SD_LOW",
     "varying vec3 vLit; varying float vFog;", UNI, LIGHT,
     "#endif",
@@ -68,14 +68,18 @@
     "  #endif",
     "  vec4 w = modelMatrix * vec4(transformed, 1.);",
     "  vN = normalize(mat3(modelMatrix) * nn);",                       // contract: uniform scale only
+    "  #ifdef USE_SKINNING",
+    "  vO = position * length(modelMatrix[0].xyz);",                   // a skinned thing: the REST position, so the grain does not swim over a bending arm
+    "  #else",
     "  vO = transformed * length(modelMatrix[0].xyz);",                // object space in game units: grain stays put when a thing turns
-    "  int f = int(sds.w + .5); vFA = famA[f]; vFB = famB[f];",
+    "  #endif",
+    "  int f = int(sds.w + .5); vFA = famA[f]; vFB = famB[f]; vG = famG[f];",
     "  vec3 c = pow(sdc.rgb, vec3(1. / 2.2));",                        // the file stores linear; the game lights display values
     "  if (sds.x > .5) c = mix(pal[int(sds.x + .5)], pal[int(sds.y + .5)], sds.z / 255.);",
     "  vCol = c * mix(mix(aoCool, aoWarm, vFB.y), vec3(1.), sdc.a);",   // shade tints, never greys
     "  vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;",
     "  #ifdef SD_LOW",
-    "  vLit = sdLight(vN, normalize(cameraPosition - vW), vW, vO, vCol, vFA, vFB, .5);",
+    "  vLit = sdLight(vN, normalize(cameraPosition - vW), vW, vO, vCol, vFA, vFB, .5, 0.);",
     "  vFog = smoothstep(fogR.x, fogR.y, length(vW - cameraPosition)) * (1. - vFB.x * .6);",
     "  #endif",
     "}"].join("\n");
@@ -86,12 +90,12 @@
     "varying vec3 vLit; varying float vFog; uniform vec3 fogC;",
     "void main(){ gl_FragColor = vec4(mix(vLit, fogC, vFog), 1.); }",
     "#else",
-    "varying vec3 vCol, vN, vW, vO; varying vec4 vFA, vFB;", UNI,
+    "varying vec3 vCol, vN, vW, vO; varying vec4 vFA, vFB; varying float vG;", UNI,
     "uniform sampler2D grain;", LIGHT,
     "void main(){",
     "  vec3 N = normalize(vN), V = normalize(cameraPosition - vW);",
     "  float g = texture2D(grain, vO.xy * 2.3 + vO.zz * 1.7).r;",        // the faint hand-made surface; one tiny texture
-    "  vec3 c = sdLight(N, V, vW, vO, vCol, vFA, vFB, g);",
+    "  vec3 c = sdLight(N, V, vW, vO, vCol, vFA, vFB, g, vG);",
     "  float fog = smoothstep(fogR.x, fogR.y, length(vW - cameraPosition)) * (1. - vFB.x * .6);",
     "  gl_FragColor = vec4(mix(c, fogC, fog), 1.);",
     "}",
@@ -118,13 +122,13 @@
 
   /* Uniforms every clay material shares (light preset, families, grain). One object, so a preset change is one write. */
   Kit.initShared = function () {
-    var P = Kit.palette, fa = [], fb = [];
-    for (var i = 0; i < 11; i++) {
+    var P = Kit.palette, fa = [], fb = [], fg = [];
+    for (var i = 0; i < 12; i++) {
       var f = P.families[i] || P.families[0];
-      fa.push(new T.Vector4(f.wrap, f.spec, f.gloss, f.rim)); fb.push(new T.Vector4(f.glow, f.warm, f.sparkle, f.sheen));
+      fa.push(new T.Vector4(f.wrap, f.spec, f.gloss, f.rim)); fb.push(new T.Vector4(f.glow, f.warm, f.sparkle, f.sheen)); fg.push(f.grain == null ? 1 : f.grain);
     }
     Kit.shared = {
-      famA: { value: fa }, famB: { value: fb }, aoCool: { value: hex(P.ao_cool) }, aoWarm: { value: hex(P.ao_warm) },
+      famA: { value: fa }, famB: { value: fb }, famG: { value: fg }, aoCool: { value: hex(P.ao_cool) }, aoWarm: { value: hex(P.ao_warm) },
       sunDir: { value: new T.Vector3(0, 1, 0) }, litC: { value: new T.Vector3(1, 1, 1) }, shadeC: { value: new T.Vector3(.6, .7, .9) },
       rimC: { value: new T.Vector3(1, 1, 1) }, rimC2: { value: new T.Vector3(1, 1, 1) }, fogC: { value: new T.Vector3(1, 1, 1) }, fogR: { value: new T.Vector2(30, 90) },
       lampC: { value: new T.Vector3(1, .8, .4) }, lampP: { value: [new T.Vector3(0, -99, 0), new T.Vector3(0, -99, 0), new T.Vector3(0, -99, 0)] }, lampK: { value: 0 },
@@ -178,7 +182,8 @@
     Kit.cache[id] = new Promise(function (res, rej) {
       new T.GLTFLoader().load(Kit.base + e.file, function (g) {
         var out = { id: id, entry: e, lods: [], sockets: {}, bytes: 0 };
-        g.scene.children[0].children.forEach(function (n) {
+        /* r128's loader adds child nodes in the order they finish loading, NOT in file order: sort the detail levels by name */
+        g.scene.children[0].children.slice().sort(function (x, y) { return x.name < y.name ? -1 : x.name > y.name ? 1 : 0; }).forEach(function (n) {
           if (n.isMesh) {
             var geo = n.geometry;
             geo.setAttribute("sdc", geo.attributes.color); geo.deleteAttribute("color");
@@ -226,7 +231,7 @@
 
 
   /* ================================================================================================================
-     The kid. One skeleton (25 bones), one set of model files, three grade bands, two draw calls (one at the far level).
+     The kid. One skeleton (27 bones), one set of model files, three grade bands, two draw calls (one at the far level).
      This is the reference reading of CONTRACT.md 6 to 10; package A-17 builds the game's assembler from it.
        Kit.kid(look) -> Promise(Group)   look = { band, lod, palette, wear: { torso, legs, feet, hands, neck, hair,
                                                   head_top, ears }, face: { v_cheekFull: 1, ... }, head: "kid_head" }
@@ -322,9 +327,13 @@
     look = look || {};
     var C = Kit.manifest.contract, band = look.band || "g23", lod = look.lod || 0, wear = Object.assign({}, DEFAULT_WEAR, look.wear || {}), A = Kit.manifest.assets;
     var names = C.kid_bones.map(function (b) { return b[0]; });
-    var fit = (wear.head_top && A[wear.head_top] && A[wear.head_top].fit) || (wear.ears && A[wear.ears] && A[wear.ears].fit) || "none";
+    /* Hat and headphones together (contract 9): the hat's fit picks the hair variant AND the ear item's variant. With a cap
+       hat the band is under the hat, so the ear item's `.cap` file is drawn (cups only, under the hat's edge); a hat whose
+       fit allows no ear item (hat_needs_ear = null) hides it. */
+    var hatFit = wear.head_top && A[wear.head_top] && A[wear.head_top].fit, fit = hatFit || (wear.ears && A[wear.ears] && A[wear.ears].fit) || "none";
+    var earVar = hatFit ? C.hat_needs_ear[hatFit] : "band", earId = !wear.ears || !earVar ? null : (earVar === "band" ? wear.ears : wear.ears + "." + earVar);
     var hairId = wear.hair ? wear.hair + "." + C.hat_needs_hair[fit] : null, headId = look.head === null ? null : (look.head || "kid_head");
-    var bodyIds = ["kid_body", wear.torso, wear.legs, wear.feet, wear.hands, wear.neck].filter(Boolean), headIds = [headId, hairId, wear.head_top, wear.ears].filter(function (x) { return x && A[x]; });
+    var bodyIds = ["kid_body", wear.torso, wear.legs, wear.feet, wear.hands, wear.neck].filter(Boolean), headIds = [headId, hairId, wear.head_top, earId].filter(function (x) { return x && A[x]; });
     var key = [band, lod, bodyIds.join("+"), headIds.join("+"), JSON.stringify(look.face || {})].join("|");
     return Promise.all(bodyIds.concat(headIds).map(Kit.asset)).then(function (assets) {
       var geos = Kit.kidGeo[key];
@@ -374,6 +383,131 @@
     Object.keys(pose.bones || {}).forEach(function (n) { var q = pose.bones[n]; if (B[n]) B[n].quaternion.set(q[0], q[1], q[2], q[3]); });
     if (pose.hips) { var k = kid.userData.legScale; B.hips.position.x += pose.hips[0] * k; B.hips.position.y += pose.hips[1] * k; B.hips.position.z += pose.hips[2] * k; }
     setMorphs(kid, pose.shapes || {}, "h_");
+  };
+
+
+  /* ================================================================================================================
+     Clips (art/CONTRACT.md 11). A pack is a small GLB whose keys are whole numbers on a fixed grid; playing one is
+     two table look-ups and a straight blend per bone, with no search and nothing made per frame.
+
+       Kit.loadClips("clips_core")           -> Promise; fills Kit.clips[name]
+       var a = Kit.animate(kid)              one player per kid
+       a.play("walk", { fade: 0.15, rate: 1, mirror: false })     cross-fades from whatever was playing
+       a.layer("carry", 1)                   lay an arms-only or face-only clip over the body clip (weight 0 removes it)
+       a.mix("sled_lean_l", 0.6, { mirror: true })   blend a second whole-body clip into the first by weight
+       a.update(dt)                          once a frame. a.every = 3 poses the bones on every third call only (far kids)
+       a.travel, a.turned                    how far a start / stop / turn clip wants the kid moved (band units, degrees)
+     ================================================================================================================ */
+  Kit.clips = {};
+  Kit.loadClips = function (pack) {
+    return fetch(Kit.base + pack + ".glb").then(function (r) { if (!r.ok) throw new Error(pack + " " + r.status); return r.arrayBuffer(); }).then(function (buf) {
+      var dv = new DataView(buf), jl = dv.getUint32(12, true), js = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl)));
+      var bin = buf.slice(20 + jl + 8), i16 = new Int16Array(bin, 0, bin.byteLength >> 1), u8 = new Uint8Array(bin), sc = js.nodes[0].extras.sd_clips;
+      var names = Kit.manifest.contract.kid_bones.map(function (b) { return b[0]; }), map = sc.bones.map(function (n) { return names.indexOf(n); });
+      var flip = names.map(function (n) { var m = /[LR]$/.test(n) ? n.slice(0, -1) + (n.slice(-1) === "L" ? "R" : "L") : n; return names.indexOf(m); });
+      sc.clips.forEach(function (e) {
+        var n = e.keys, ns = e.still.length, nm = e.moving.length, o = e.off >> 1, tr = [];
+        /* a track: bone, where its first key is (in 16-bit steps), how far to the next key (0 = one rotation for the whole clip) */
+        e.still.forEach(function (b, i) { tr.push([map[b], o + 4 * i, 0]); });
+        e.moving.forEach(function (b, i) { tr.push([map[b], o + 4 * ns + 4 * i, 4 * nm]); });
+        var c = { name: e.name, pack: pack, fps: e.fps, keys: n, dur: e.dur, loop: e.loop, i16: i16, u8: u8, tracks: { g23: tr }, hips: e.hips ? o + 4 * ns + 4 * nm * n : -1,
+          shapes: e.shapes, shapesAt: e.off + 8 * ns + 8 * nm * n + (e.hips ? 6 * n : 0), flip: flip, speed: e.speed || 0, turn: e.turn || 0, travel: e.travel || null, events: e.events || {}, layer: e.layer || null, next: e.next || null,
+          freeFeet: !!e.free_feet, note: e.note || "", bytes: e.len };
+        Object.keys(e.bands || {}).forEach(function (band) {
+          var bd = e.bands[band], own = {}, nb = bd.bones.length;
+          bd.bones.forEach(function (b, i) { own[map[b]] = [map[b], (bd.off >> 1) + 4 * i, 4 * nb]; });
+          c.tracks[band] = tr.map(function (t) { return own[t[0]] || t; });
+        });
+        Kit.clips[e.name] = c;
+      });
+      return Kit.clips;
+    });
+  };
+
+  function Anim(kid) {
+    var U = kid.userData, names = Kit.manifest.contract.kid_bones.map(function (b) { return b[0]; });
+    this.kid = kid; this.band = U.band; this.bones = names.map(function (n) { return U.bones[n]; }); this.hips = U.bones.hips; this.k = U.legScale;
+    this.cur = null; this.old = null; this.fade = 0; this.fadeT = 0; this.layers = []; this.every = 1; this.tick = 0; this.travel = 0; this.turned = 0; this.done = false;
+    this.morph = []; var self = this;
+    U.meshes.forEach(function (m) { if (m.morphTargetDictionary) self.morph.push(m); });
+    this.bones.forEach(function (b) { b.matrixAutoUpdate = false; b.updateMatrix(); });      // a bone's own matrix is rebuilt only when a clip moves it
+  }
+  function slot(a, name, o) {
+    var c = Kit.clips[name]; if (!c) throw new Error("no clip " + name + " (load its pack first)");
+    return { c: c, t: (o && o.at) || 0, rate: (o && o.rate) || 1, mirror: !!(o && o.mirror), w: 1, tr: c.tracks[a.band] || c.tracks.g23, idx: null };
+  }
+  Anim.prototype.play = function (name, o) {
+    o = o || {}; this.old = this.cur; this.fade = this.cur ? (o.fade != null ? o.fade : 0.15) : 0; this.fadeT = 0; this.cur = slot(this, name, o); this.travel = 0; this.turned = 0; this.done = false; this.tick = 0; return this;
+  };
+  Anim.prototype.layer = function (name, w, o) {
+    this.layers = this.layers.filter(function (l) { return l.c.name !== name; });
+    if (w > 0) { var s = slot(this, name, o); s.w = w; this.layers.push(s); }
+    return this;
+  };
+  Anim.prototype.mix = function (name, w, o) { if (!name || w <= 0) { this.other = null; return this; } if (!this.other || this.other.c.name !== name || this.other.mirror !== !!(o && o.mirror)) this.other = slot(this, name, o); this.other.w = w; return this; };
+  /* Write one clip at its own time into the bones: w = 1 sets them, less blends toward them from what is there. */
+  Anim.prototype.apply = function (s, w) {
+    var c = s.c, d = c.i16, x = Math.min(Math.max(s.t * c.fps, 0), c.keys - 1), i = Math.min(x | 0, c.keys - 2), u = x - i, tr = s.tr, B = this.bones, mir = s.mirror, n = tr.length;
+    for (var j = 0; j < n; j++) {
+      var t = tr[j], b = B[mir ? c.flip[t[0]] : t[0]], o = t[1] + i * t[2], p = o + t[2], q = b.quaternion;
+      var ax = d[o], ay = d[o + 1], az = d[o + 2], aw = d[o + 3];
+      if (t[2]) { var bx = d[p], by = d[p + 1], bz = d[p + 2], bw = d[p + 3]; if (ax * bx + ay * by + az * bz + aw * bw < 0) { bx = -bx; by = -by; bz = -bz; bw = -bw; } ax += (bx - ax) * u; ay += (by - ay) * u; az += (bz - az) * u; aw += (bw - aw) * u; }
+      if (mir) { ay = -ay; az = -az; }
+      var l = 1 / Math.sqrt(ax * ax + ay * ay + az * az + aw * aw); ax *= l; ay *= l; az *= l; aw *= l;
+      if (w < 1) { var k = q.x * ax + q.y * ay + q.z * az + q.w * aw < 0 ? -w : w, v = 1 - w; ax = q.x * v + ax * k; ay = q.y * v + ay * k; az = q.z * v + az * k; aw = q.w * v + aw * k; l = 1 / Math.sqrt(ax * ax + ay * ay + az * az + aw * aw); ax *= l; ay *= l; az *= l; aw *= l; }
+      q.x = ax; q.y = ay; q.z = az; q.w = aw;
+    }
+    if (c.hips >= 0) {
+      var h = c.hips + i * 3, K = this.k / 32767, r = this.hips.userData.rest, P = this.hips.position;
+      var hx = (d[h] + (d[h + 3] - d[h]) * u) * K * (mir ? -1 : 1) + r.x, hy = (d[h + 1] + (d[h + 4] - d[h + 1]) * u) * K + r.y, hz = (d[h + 2] + (d[h + 5] - d[h + 2]) * u) * K + r.z;
+      if (w < 1) { hx = P.x + (hx - P.x) * w; hy = P.y + (hy - P.y) * w; hz = P.z + (hz - P.z) * w; }
+      P.x = hx; P.y = hy; P.z = hz;
+    }
+    var ns = c.shapes.length;
+    if (ns) {
+      if (!s.idx) { var M = this.morph; s.idx = c.shapes.map(function (nm) { if (mir && /[LR]$/.test(nm)) nm = nm.slice(0, -1) + (nm.slice(-1) === "L" ? "R" : "L"); return M.map(function (m) { var k = m.morphTargetDictionary[nm]; return k == null ? -1 : k; }); }); }
+      var so = c.shapesAt + i * ns;
+      for (j = 0; j < ns; j++) {
+        var val = (c.u8[so + j] + (c.u8[so + ns + j] - c.u8[so + j]) * u) / 255, ix = s.idx[j];
+        for (var m = 0; m < ix.length; m++) if (ix[m] >= 0) { var inf = this.morph[m].morphTargetInfluences; inf[ix[m]] = w < 1 ? inf[ix[m]] + (val - inf[ix[m]]) * w : val; }
+      }
+    }
+  };
+  function advance(s, dt) { s.t += dt * s.rate; if (s.c.loop) { if (s.t >= s.c.dur) s.t -= s.c.dur * Math.floor(s.t / s.c.dur); } else if (s.t >= s.c.dur) { s.t = s.c.dur; return true; } return false; }
+  Anim.prototype.update = function (dt) {
+    var c = this.cur; if (!c) return;
+    this.done = advance(c, dt) || this.done;
+    if (this.old) { advance(this.old, dt); this.fadeT += dt; if (this.fadeT >= this.fade) this.old = null; }
+    if (this.other) advance(this.other, dt);
+    for (var i = 0; i < this.layers.length; i++) advance(this.layers[i], dt);
+    var cc = c.c;
+    if (cc.travel) { var x = Math.min(c.t * cc.fps, cc.keys - 1), k = Math.min(x | 0, cc.keys - 2); this.travel = (cc.travel[k] + (cc.travel[k + 1] - cc.travel[k]) * (x - k)) * this.k; }
+    if (cc.turn) this.turned = cc.turn * (c.mirror ? -1 : 1) * Math.min(c.t / cc.dur, 1);
+    if (this.every > 1 && (this.tick++ % this.every)) return;                 // far kids: time moves on, the bones wait
+    var M = this.morph, m, j;
+    for (m = 0; m < M.length; m++) { var inf = M[m].morphTargetInfluences, base = M[m].userData.clipShapes; if (!base) { base = M[m].userData.clipShapes = Object.keys(M[m].morphTargetDictionary).filter(function (n) { return /^[xh]_/.test(n); }).map(function (n) { return M[m].morphTargetDictionary[n]; }); } for (j = 0; j < base.length; j++) inf[base[j]] = 0; }
+    if (this.old) { this.apply(this.old, 1); var f = this.fadeT / this.fade; this.apply(c, f * f * (3 - 2 * f)); } else this.apply(c, 1);
+    if (this.other) this.apply(this.other, this.other.w);
+    for (i = 0; i < this.layers.length; i++) {
+      var L = this.layers[i];
+      if (L.c.layer === "face") for (m = 0; m < M.length; m++) { var d = M[m].morphTargetDictionary, fi = M[m].morphTargetInfluences; for (var nm in d) if (nm.charCodeAt(0) === 120 && nm.charCodeAt(1) === 95) fi[d[nm]] *= 1 - L.w; }      // a face clip takes the whole face over
+      this.apply(L, L.w);
+    }
+    var B = this.bones; for (i = 0; i < B.length; i++) B[i].updateMatrix();
+    this.kid.userData.skeleton.sdDirty = true;
+  };
+  Kit.animate = function (kid) {
+    if (kid.userData.anim) return kid.userData.anim;
+    var sk = kid.userData.skeleton, up = sk.update, last = new Float32Array(16);
+    /* three.js rebuilds and re-sends all bone matrices for every skinned kid on every frame. Here that happens only
+       when a clip moved a bone or the kid itself moved: a far kid posed on every third frame costs a third. */
+    sk.update = function () {
+      var e = kid.matrixWorld.elements, same = !this.sdDirty;
+      for (var i = 0; same && i < 16; i++) same = e[i] === last[i];
+      if (same) return;
+      last.set(e); this.sdDirty = false; up.call(this);
+    };
+    return (kid.userData.anim = new Anim(kid));
   };
 
   global.SDKit = Kit;

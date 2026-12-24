@@ -100,7 +100,7 @@ def palette_board(tiles, out):
             d.rounded_rectangle([x + 12 + j * 32, y + 44, x + 12 + j * 32 + 28, y + 96], 8, fill=hx)
         label(img, f"lamps x{pr['lamp_power']:.1f}  glow x{pr['glow']:.1f}", (x + 12, y + 108), 16, "#FFFFFF" if night else INK)
     y += 172
-    label(img, "Surface families: one shader, ten recipes. Left to right: clay, snow, wool, wood, iron, brass, ice, glow, skin, hair, gloss", (40, y), 22)
+    label(img, "Surface families: one shader, a recipe each. Left to right: clay, snow, wool, wood, iron, brass, ice, glow, skin, hair, gloss, shell", (40, y), 22)
     y += 36
     for nm, cap_ in (("mat_day", "golden-hour day"), ("mat_night", "northern-lights night (the glow ball lights its neighbours)")):
         t = Image.open(os.path.join(tiles, nm + ".png")).convert("RGB")
