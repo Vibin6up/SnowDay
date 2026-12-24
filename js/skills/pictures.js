@@ -119,6 +119,8 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
   /** Groups as choices or beside them: things of one size, as big as the largest group allows. */
   const groups = (t, list) => { const o = { wide: Math.min(5, Math.max(...list)), rows: Math.max(...list) > 5 ? 2 : 1 }; return (v) => Art.group(t, v, o); };
   const row = (inner) => `<div class="pic-row">${inner}</div>`;
+  /** One step that solves it (js/skills/model.js), said as the explanation says it. from: [value, "text" | "pic" | "fact" | "choice"] each. */
+  const solved = (op, from, r, say) => { if (!SD.Model) return undefined; const m = SD.Model("pictures"); m.step(op, from.map(([v, k]) => m[k](v)), say, { r, ask: " " }); return m.end(); };
 
   skill({
     id: "m0_count", name: "Counting objects to 20", subject: "math", group: "Number Sense", code: "K.NS.3",
@@ -126,12 +128,12 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
       const t = pick(NAMES);
       if (rnd() < 0.3) {                        // the other way round: the number is said, the choices are groups
         const n = int(1, 10), list = shuffle([n, ...wrongNumbers(n, n > 5 ? [n - 2, n + 2, n - 1, n + 1] : [n - 1, n + 1], 1, 10)]), pic = groups(t, list);
-        return { key: "find" + n, title: "Which one matches?", parts: [L("findgroup"), gap(), N(n)], speakChoices: false, needsEyes: true, explain: `This one has ${n}.`,
+        return { key: "find" + n, title: "Which one matches?", parts: [L("findgroup"), gap(), N(n)], speakChoices: false, needsEyes: true, explain: `This one has ${n}.`, model: solved("count", [[n, "text"]], n, "This one has @."),
           answers: list.map((v) => ({ text: String(v), value: v, say: many(t, v), html: pic(v), correct: v === n })) };
       }
       const n = rnd() < 0.55 ? int(Math.max(1, place), 10) : int(11, 18 + place);
       return { key: "count" + n, title: "How many?", parts: [L("howmany")], needsEyes: true, ownPace: true,
-        body: Art.group(t, n), answers: numbers(n, around(n)), explain: `There ${n === 1 ? "is" : "are"} ${many(t, n)}.` };
+        body: Art.group(t, n), answers: numbers(n, around(n)), explain: `There ${n === 1 ? "is" : "are"} ${many(t, n)}.`, model: solved("count", [[n, "pic"]], n, `There ${n === 1 ? "is" : "are"} ${many(t, n)}.`) };
     }
   });
   skill({
@@ -139,7 +141,7 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
     make() {
       const n = int(0, 20);
       return { key: "n" + n, title: "Find the number.", parts: [L("findnumber"), gap(), N(n)], speakChoices: false, needsEyes: true,
-        answers: shuffle(numbers(n, wrongNumbers(n, LOOKS_LIKE[n] || [], 0, 20))), explain: `This is ${n}.` };
+        answers: shuffle(numbers(n, wrongNumbers(n, LOOKS_LIKE[n] || [], 0, 20))), explain: `This is ${n}.`, model: solved("read", [[n, "text"]], n, "This is @.") };
     }
   });
   skill({
@@ -148,7 +150,7 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
       const n = int(4, 18 + place), before = [n - 3, n - 2, n - 1];
       return { key: "next" + n, title: "What comes next?", parts: before.flatMap((v) => [N(v), gap()]).concat(L("next")),
         body: row(before.map((v) => `<span class="pic-num">${v}</span>`).join("") + '<span class="pic-gap"></span>'),
-        answers: numbers(n, around(n)), explain: `After ${n - 1} comes ${n}.` };
+        answers: numbers(n, around(n)), explain: `After ${n - 1} comes ${n}.`, model: solved("+", [[n - 1, "text"], [1, "fact"]], n, `After ${n - 1} comes @.`) };
     }
   });
   skill({
@@ -158,7 +160,7 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
       const yes = more ? int(n + 1, Math.min(10, n + 3)) : int(Math.max(1, n - 3), n - 1);
       const no = shuffle(more ? range(1, n) : range(n, 10)).filter((v) => Math.abs(v - n) <= 3).slice(0, 2), pic = groups(t, [yes, ...no]);
       return { key: word + n + "." + yes, title: more ? "Which one has more?" : "Which one has fewer?", parts: [L(word)], speakChoices: false, needsEyes: true,
-        body: Art.group(t, n), explain: `${yes} is ${word} than ${n}.`, than: n, more,
+        body: Art.group(t, n), explain: `${yes} is ${word} than ${n}.`, model: solved(word, [[yes, "choice"], [n, "pic"]], yes, `@ is ${word} than ${n}.`), than: n, more,
         answers: shuffle([yes, ...no]).map((v) => ({ text: String(v), value: v, say: many(t, v), html: pic(v), correct: v === yes })) };
     }
   });
@@ -173,7 +175,7 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
       const other = shuffle(all.filter((x) => x !== s && !(s === "square" && x === "rectangle") && !(s === "rectangle" && x === "square") && !(bySides && SHAPES[x].corners === n)));
       const two = other.filter((x, i) => !(x === "rectangle" && other.indexOf("square") < i) && !(x === "square" && other.indexOf("rectangle") < i)).slice(0, 2);
       return { key: (bySides ? "sides" : "shape") + s, title: "Find the shape.", parts: bySides ? [L("sides" + n)] : [L("findshape"), gap(), SHAPE(s)], speakChoices: false, needsEyes: true,
-        explain: bySides ? `The ${s} has ${n} sides.` : `This is a ${s}.`,
+        explain: bySides ? `The ${s} has ${n} sides.` : `This is a ${s}.`, model: solved("shape", [[n, bySides ? "text" : "pic"]], s, bySides ? `The @ has ${n} sides.` : "This is a @."),
         answers: shuffle([s, ...two]).map((x) => ({ text: x, html: Vis.shape(x, { color, rot: pick(SHAPES[x].turn || [0]), h: 150, label: x }), say: x, correct: x === s })) };
     }
   });
@@ -182,7 +184,7 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
     make() {
       const t = pick(NAMES), a = int(1, 4), b = int(1, 5 - a), n = a + b;
       return { key: a + "+" + b, title: "How many altogether?", parts: [N(a), L("and"), N(b), gap(), L("altogether")], sum: [a, b],
-        body: row(Art.group(t, a, { h: 84 }) + '<span class="pic-op">+</span>' + Art.group(t, b, { h: 84 })), answers: numbers(n, around(n)), explain: `${a} and ${b} make ${n}.` };
+        body: row(Art.group(t, a, { h: 84 }) + '<span class="pic-op">+</span>' + Art.group(t, b, { h: 84 })), answers: numbers(n, around(n)), explain: `${a} and ${b} make ${n}.`, model: solved("+", [[a, "pic"], [b, "pic"]], n, `${a} and ${b} make @.`) };
     }
   });
   const TAKE = range(1, 5).flatMap((a) => range(1, a).map((b) => [a, b]));
@@ -191,7 +193,7 @@ body.a11y-colorblind #qCard.q-pics #qAnswers .cb-badge,body.a11y-blind #qCard.q-
     make() {
       const t = pick(NAMES), [a, b] = pick(TAKE.filter(([x, y]) => x - y >= place)), n = a - b;
       return { key: a + "-" + b, title: "How many are left?", parts: [N(a), gap(), L("takeaway"), N(b), gap(), L("left")], sum: [a, -b],
-        body: Art.group(t, a, { gone: b, h: 96 }), answers: numbers(n, around(n)), explain: `${a} take away ${b} is ${n}.` };
+        body: Art.group(t, a, { gone: b, h: 96 }), answers: numbers(n, around(n)), explain: `${a} take away ${b} is ${n}.`, model: solved("−", [[a, "pic"], [b, "pic"]], n, `${a} take away ${b} is @.`) };
     }
   });
 

@@ -59,6 +59,7 @@ function unitTests(out) {
 // Checkers that work on a fresh copy with a short history (GitHub checks out only the last commit).
 const CHECKS = [
   [process.execPath, "tools/check_skills.mjs"],
+  [process.execPath, "tests/check_steps.mjs"],
   [process.execPath, "tools/check_standards.mjs", "--quiet"],
   ["python3", "tools/export_catalog.py", "--check"]   // ids and prices. After a wanted change: run it without --check
 ];
