@@ -9,6 +9,12 @@
                        'emptied'  the row stays without saying whom it was about
                        'dated'    the row stays as a proof, as numbers, and gets the day on which the nightly job removes it
                        'note'     the note that a request was carried out: a number, no name
+                       'swept'    no foreign key: ChildData::delete() takes the rows that 'who' finds
+             'left' => conditions that find rows whose child, class or grown-up is not there any more. The night job deletes them
+                       (Nightly::orphans), and so does every "back" to an older release (sweep.php). {t} is the table itself
+             'blank' => [condition, what to set]: the same for a row that stays, but must not say whom it was about
+             'stays' => why such rows need no 'left': one of the three is wanted for every table with child data, and for every column that names
+                       an account or a class without a foreign key. tests/gate/delete_test.php fails otherwise
              'hide' => columns the export leaves out, because they are internal numbers or say something about somebody else
              'secret' => columns that are never exported, whoever asks: they sign somebody in, or could be worked back. The test wants
                        every column with such a name here
@@ -16,17 +22,21 @@
              'why'  => for a table without child data: what it holds instead] */
 declare(strict_types=1);
 
-$mine = fn (string ...$hide): array => ['who' => 'user_id = :id', 'goes' => 'cascade', 'hide' => ['user_id', ...$hide]];
+$nobody = '{t}.user_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users o WHERE o.id = {t}.user_id)';
+$noClass = '{t}.class_id <> 0 AND NOT EXISTS (SELECT 1 FROM classes k WHERE k.id = {t}.class_id)';      // 0 = there was no class
+$mine = fn (string ...$hide): array => ['who' => 'user_id = :id', 'goes' => 'cascade', 'hide' => ['user_id', ...$hide], 'left' => [$nobody]];
+$there = fn (string ...$hide): array => ['left' => [$nobody, $noClass]] + $mine(...$hide);              // with "the class at that moment"
+$stays = fn (string $why): array => ['stays' => $why];
 $secret = fn (string ...$columns): array => ['secret' => $columns];
 $none = fn (string $why): array => ['who' => null, 'why' => $why];
 
 return [
     // ---- who they are
-    'users' => ['who' => 'id = :id', 'goes' => 'by hand', 'hide' => ['id', 'approved_by']] + $secret('email_hmac', 'google_sub'),
+    'users' => ['who' => 'id = :id', 'goes' => 'by hand', 'hide' => ['id', 'approved_by']] + $secret('email_hmac', 'google_sub') + $stays('the account itself'),
     'google_links' => $mine('public_id', 'approved_by') + $secret('google_sub', 'email_hmac'),      // a Google account a child asked to add
     'sessions' => $mine('id') + $secret('token_hash', 'csrf_secret', 'ip_hmac', 'pre_claims'),
     'roster_credentials' => $mine() + $secret('badge_hash', 'pin_pictures'),
-    'role_preassignments' => ['who' => 'email_hmac = (SELECT email_hmac FROM users WHERE id = :id)', 'goes' => 'by hand', 'hide' => ['id', 'created_by']] + $secret('email_hmac'),
+    'role_preassignments' => ['who' => 'email_hmac = (SELECT email_hmac FROM users WHERE id = :id)', 'goes' => 'by hand', 'hide' => ['id', 'created_by']] + $secret('email_hmac') + $stays('made before there is an account; the night job ends it by its own date'),
     'teacher_code_redemptions' => $mine('code_id'),          // a grown-up's account that became a student's
 
     // ---- classes and settings
@@ -49,12 +59,12 @@ return [
     'student_gift_week_totals' => $mine(),
 
     // ---- what happened
-    'game_sessions' => $mine('id', 'client_sid', 'match_id'),
-    'answer_events' => $mine('eid', 'client_sid'),           // its id stays in the export: answer_details points at it
-    'answer_details' => ['who' => 'answer_id IN (SELECT id FROM answer_events WHERE user_id = :id)', 'goes' => 'cascade', 'hide' => []],
-    'daily_skill_stats' => $mine(),
-    'daily_student_stats' => $mine(),
-    'daily_game_stats' => $mine(),
+    'game_sessions' => $there('id', 'client_sid', 'match_id'),
+    'answer_events' => $there('eid', 'client_sid'),           // its id stays in the export: answer_details points at it
+    'answer_details' => ['who' => 'answer_id IN (SELECT id FROM answer_events WHERE user_id = :id)', 'goes' => 'cascade', 'hide' => [], 'left' => ['NOT EXISTS (SELECT 1 FROM answer_events a WHERE a.id = {t}.answer_id)']],
+    'daily_skill_stats' => $there(),
+    'daily_student_stats' => $there(),
+    'daily_game_stats' => $there(),
     'student_live' => $mine(),
 
     // ---- the sync (P-09)
@@ -64,12 +74,14 @@ return [
     'sync_days' => $mine(),
 
     // ---- records and small state
-    'audit_log' => ['who' => "((target_type = 'user' AND target_id = :id) OR actor_id = :id)", 'goes' => 'emptied', 'hide' => ['id', 'actor_id', 'target_id']] + $secret('ip_hmac'),
+    'audit_log' => ['who' => "((target_type = 'user' AND target_id = :id) OR actor_id = :id)", 'goes' => 'emptied', 'hide' => ['id', 'actor_id', 'target_id'],
+        'blank' => ["target_type = 'user' AND action NOT IN ('student.deleted', 'user.deleted', 'student.exported', 'user.removed_empty', 'user.removed_waiting') AND target_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users o WHERE o.id = audit_log.target_id)", 'target_id = NULL, details = NULL, ip_hmac = NULL']]
+        + $secret('ip_hmac') + $stays('actor_id and class_id: numbers in the record of changes, which goes after two years'),
     // The proof that a parent agreed (docs/legal-home-class.html): kept two years after the child, as account numbers only.
-    'parent_agreements' => ['who' => 'child_no = :id', 'goes' => 'dated', 'hide' => ['id', 'child_no', 'parent_no', 'keep_until']],
-    'data_requests' => ['who' => "target_type = 'user' AND target_id = :id", 'goes' => 'note', 'hide' => ['id', 'requested_by', 'target_id']],
-    'app_kv' => ['who' => "k = 'move.:id'", 'goes' => 'by hand', 'hide' => ['k', 'v']],
-    'rate_limits' => ['who' => "bucket LIKE '%:u:id'", 'goes' => 'by hand', 'hide' => []],
+    'parent_agreements' => ['who' => 'child_no = :id', 'goes' => 'dated', 'hide' => ['id', 'child_no', 'parent_no', 'keep_until']] + $stays('a proof kept on purpose; Nightly::agreements gives it its last day (child_no, parent_no)'),
+    'data_requests' => ['who' => "target_type = 'user' AND target_id = :id", 'goes' => 'note', 'hide' => ['id', 'requested_by', 'target_id']] + $stays('the note that a deletion was done: its number is wanted after a restore (target_id)'),
+    'app_kv' => ['who' => "k = 'move.:id'", 'goes' => 'by hand', 'hide' => ['k', 'v'], 'left' => ["k REGEXP '^move[.][0-9]+$' AND NOT EXISTS (SELECT 1 FROM users o WHERE o.id = CAST(SUBSTRING({t}.k, 6) AS UNSIGNED))"]],
+    'rate_limits' => ['who' => "bucket LIKE '%:u:id'", 'goes' => 'by hand', 'hide' => []] + $stays('counts tries for a day at most'),
 
     // ---- nothing about a child
     'classes' => $none('the class, and the grown-up who owns it'),

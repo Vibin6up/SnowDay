@@ -2,7 +2,7 @@
   "about": "The promises of server/INTERFACE.md that need no sign-in, as data. Any back end (the server, later a local one) must pass every case. In shape every key must be there: bool, int or string; a leading ? allows null; =a|b means one of these words.",
   "cases": [
     {"name": "health", "method": "GET", "path": "/health", "status": 200,
-     "shape": {"ok": "bool", "db": "bool", "migration": "?string", "cron_age_s": "?int", "jobs": {"nightly": "=ok|late|never|stopped", "backup": "=ok|late|never"}}},
+     "shape": {"ok": "bool", "db": "bool", "migration": "?string", "cron_age_s": "?int", "jobs": {"nightly": "=ok|by_hand|new|late|never|stopped|sweep_due", "backup": "=ok|by_hand|new|late|never|stopped"}}},
     {"name": "bootstrap", "method": "GET", "path": "/bootstrap", "status": 200,
      "shape": {"accounts_mode": "=off|optional|required", "google_client_id": "?string", "guest_play": "bool", "picture_login": "bool",
                "min_build": "?string", "server_time": "int",

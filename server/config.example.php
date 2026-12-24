@@ -1,6 +1,6 @@
 <?php
 /* Snow Day server config: the shape, with fake values. Safe to publish; never put a real value here.
-   Production: copy to ~/snowday-private/config.php (above the web root, file mode 600) and fill it in there.
+   On the host "sh switch.sh setup ADDRESS" makes it, as domains/ADDRESS/snowday-private/config.php (docs/RELEASE.md, part 1).
    Local: server/dev.py writes one from this file, with random passwords, outside the repo. */
 return [
     'env' => 'production',                 // local | staging | production. Test sign-ins and seed data need "local"

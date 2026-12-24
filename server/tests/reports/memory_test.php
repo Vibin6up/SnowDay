@@ -41,10 +41,10 @@ $free = stream_socket_server('tcp://127.0.0.1:0');              // a port that i
 $port = (int) substr(stream_socket_get_name($free, false), 10);
 fclose($free);
 $root = dirname(__DIR__, 3);
-$web = proc_open([PHP_BINARY, '-d', 'memory_limit=128M', '-d', 'output_buffering=4096', '-S', "127.0.0.1:$port", '-t', $root, "$root/server/dev-router.php"],
-    [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes, $root, ['SNOWDAY_CONFIG' => $s->config] + getenv());
-register_shutdown_function(function () use ($web): void {
-    proc_terminate($web);
+$web = proc_open(['bash', "$root/server/tests/while_open.sh", PHP_BINARY, '-d', 'memory_limit=128M', '-d', 'output_buffering=4096', '-S', "127.0.0.1:$port", '-t', $root, "$root/server/dev-router.php"],
+    [['pipe', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes, $root, ['SNOWDAY_CONFIG' => $s->config] + getenv());
+register_shutdown_function(function () use ($web, $pipes): void {
+    fclose($pipes[0]);
     proc_close($web);
 });
 for ($i = 0; $i < 600 && !@fsockopen('127.0.0.1', $port); $i++) {
