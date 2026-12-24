@@ -4,26 +4,21 @@
      SD.Notices.tell(text)       say it by itself, to a child of the youngest classes only: see young()
      SD.Notices.back()           what the browser's Back button does: one screen back, or "Leave Snow Day?"
 
-   The notices: the server does not answer (title card; SD.Account.resting), it answers again, a guest is playing (badge), the
-   connection went during play and is back, and the test of the pilot (D80). None of them opens over a question, a game or
-   another card. At the end: the copy of the game for a start without wifi (tools/release/sw.js), only in a built release. */
+   The notices: the server does not answer (title card; SD.Account.resting), it answers again, a guest is playing (badge). Those
+   for a signed-in child are at the end of account_ui.js. None opens over a question, a game or another card. Last: the copy of the game for a start without wifi (tools/release/sw.js), only in a built release. */
 (function (SD) {
   "use strict";
   const U = SD.U, A = SD.A, UI = SD.UI, $ = U.$, S = SD.save, Acc = SD.Account, N = SD.Notices = {};
-  const EAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/></svg>';
+  const EAR = $("qHear").innerHTML;                    // the same picture everywhere
   const WORDS = N.WORDS = {
     rest: "We can’t reach Snow Day right now. You can play as a guest. Your coins today will not be saved.",
     still: "Not yet. You can play as a guest.",
     back: "Snow Day is back! You can sign in now.",
     guests: "Who is going out to play? Tap your picture. Or tap the red button to make a new player.",
     first: "Who is going out to play? Tap the red button to make a new player.",
-    off: "The internet is resting. Keep playing! Your coins are safe on this computer.",
-    on: "We are back! Your coins are saved.",
-    again: "Your sign-in is over. Your coins are safe on this computer. Ask your teacher to help you sign in again.",
     map: "Where do you want to go? Tap a picture on the map.",
     leave: ["Leave Snow Day?", "You can come back to play any time."],
-    bye: "Bye bye! You can close Snow Day now.",
-    test: ["We are trying out Snow Day!", "When the test is over, your coins and things start again. You keep a special badge, and one thing to share."]
+    bye: "Bye bye! You can close Snow Day now."
   };
   const mode = () => (SD.App ? SD.App.mode : "title"), up = (id) => { const e = $(id); return !!e && !e.hidden; };
 
@@ -86,11 +81,11 @@
   const CARDS = ["settings", "accessModal", "roamModal", "townMap", "confirm", "audioHub", "goalsModal", "yardSpotModal", "townCard", "remediationModal", "acctScreen", "pinPad", "mathBoard", "gsPicker", "audioMixer", "results", "waitCard"];
   const calm = () => mode() === "hub" && up("dock") && !SD.E.paused && !CARDS.some(up) && !$("fade").classList.contains("on") && !$("qCard").classList.contains("open") && !SD.Town.isIntro() && !SD.Town.asking() && !A.isSpeaking();
   /** The game stands still behind a question of this file. */
-  async function ask(head, text, yes, o) {
+  const ask = N.ask = async function (head, text, yes, o) {
     const was = SD.E.paused; SD.E.paused = true;
     const r = await UI.confirm(head, text, yes, o); SD.E.paused = was; return r;
-  }
-  const pic = (t) => `<span class="nt-pics" aria-hidden="true">${t}</span>`;
+  };
+  const pic = N.pic = (t) => `<span class="nt-pics" aria-hidden="true">${t}</span>`;
 
   /* ---------- Guests: the badge a teacher sees from across the room ---------- */
   const badge = document.createElement("div"), frame = document.createElement("div");
@@ -99,39 +94,21 @@
   const guest = () => !!(Acc && S.player && !Acc.isAccount(S.player) && !["title", "create"].includes(mode()) && (Acc.site || Acc.resting));
 
   /* ---------- Every second ---------- */
-  let wasOff = false, offered = false, still = 0, state = "";
+  let offered = false, still = 0, state = "";
   async function backAgain() {
     offered = true;
     // The guest's play is in the guests' own file and stays there. An account's file is opened only from the title, after signing in.
     if (await ask("Snow Day is back!", "You can sign in now, or keep playing as a guest.", "Sign in", { no: "Keep playing", kind: "green", pic: pic("☀️☁️"), ic: "🔑", noIc: "⛄" })) { await SD.App.goTitle(true); Acc.again(); }
   }
-  const seen = (put) => { try { const o = JSON.parse(localStorage.getItem("snowDay.notices.v1")) || {}; if (put) localStorage.setItem("snowDay.notices.v1", JSON.stringify(Object.assign(o, put))); return o; } catch (e) { return {}; } };
-  /** D80: coins and things start again when the pilot ends. Once on a device, and once more in the last week.
-      boot.pilot_ends = "2027-02-26": the last day; null: there is no pilot (any more). The server does not send it yet: then once. */
-  function testNotice() {
-    const p = S.player; if (!Acc || !Acc.playing() || Acc.isAdult() || !Acc.klass || (window.SD_TOWN_TEST || {}).noIntro || SD.Town.needsTour(p)) return;
-    const ends = Acc.boot && Acc.boot.pilot_ends, o = seen(), days = ends ? (Date.parse(ends) - Date.now()) / 864e5 : NaN;
-    if (ends === null || days < -1) return;
-    const last = days <= 7; if (last ? o.last === ends : o.test) return;
-    seen(last ? { test: 1, last: ends } : { test: 1 });
-    ask(WORDS.test[0], WORDS.test[1], "OK!", { no: null, kind: "green", pic: pic("🪙🧢 ➜ 🔄<br>🏅🎁 ➜ 💙"), ic: "👍" });
-  }
   function tick() {
     if (!SD.App || !SD.E) return;
     const g = guest(); if (badge.hidden === g) { badge.hidden = frame.hidden = !g; }
     if (mode() === "title") { offered = false; }
-    // the connection of a signed-in child
-    const mine = !!Acc && Acc.playing() && !Acc.isAdult(), w = SD.Sync ? SD.Sync.state.word : "", q = $("qCard").classList.contains("open") || A.isSpeaking();
-    if (!mine) wasOff = false;
-    else if (!q && !wasOff && !Acc.expired && (!Acc.connected || w === "offline")) { wasOff = true; N.tell(WORDS.off); }
-    else if (!q && wasOff && Acc.connected && w === "saved") { wasOff = false; UI.toast(WORDS.on); N.tell(WORDS.on); }
     still = calm() ? still + 1 : 0;
-    if (still >= 2 && g && Acc.back && !offered) backAgain(); else if (still >= 10) { still = 0; testNotice(); }
+    if (still >= 2 && g && Acc.back && !offered) backAgain();
+    if (N.more) N.more(still);                         // for a signed-in child: account_ui.js
   }
   setInterval(tick, 1000);
-  /** The small line during play ("Not connected ...") gets a picture and its own speaker. */
-  N.dress = function (line, over) { line.dataset.ic = over ? "🔑" : "☁️"; N.ear(line, over ? WORDS.again : WORDS.off); };
-
   if (Acc) Acc.onChange(() => {
     const now = Acc.state + Acc.resting, was = state; state = now; drawTitle();
     if (now === was) return;

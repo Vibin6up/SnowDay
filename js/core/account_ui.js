@@ -673,7 +673,7 @@
     const state = Acc.user ? saveWord() : "", low = $("acctSaved");
     if (low && low.textContent !== state) { low.textContent = state; low.className = /^(Sign|Not)/.test(state) ? "acct-off" : "acct-saved"; }
     const words = !on ? "" : [Acc.isAdult() ? "Teacher test play" : "", /^(Sign|Not)/.test(state) ? state : ""].filter(Boolean).join(" · ");
-    if (lineWords !== words) { lineWords = line.textContent = words; line.hidden = !words; if (SD.Notices && /^(Sign|Not)/.test(state) && words) SD.Notices.dress(line, state[0] === "S"); else delete line.dataset.ic; }
+    if (lineWords !== words) { lineWords = line.textContent = words; line.hidden = !words; if (SD.Notices && /^(Sign|Not)/.test(state) && words) dress(state[0] === "S"); else delete line.dataset.ic; }
     out.hidden = !Acc.user || mode === "game"; const mine = Acc.user ? Acc.user.name + (state ? " · " + state : "") : ""; if (whoAmI.textContent !== mine) whoAmI.textContent = mine;
     if (on && mode === "hub") {
       if (Acc.fitLater) Acc.fit();
@@ -682,6 +682,33 @@
     }
   }
   setInterval(tick, 700);
+
+  /* ---------- Notices for a signed-in child (the others are in notices.js, which calls more() every second) ---------- */
+  const N = SD.Notices, OFF = "The internet is resting. Keep playing! Your coins are safe on this computer.", ON = "We are back! Your coins are saved.",
+    ENDED = "Your sign-in is over. Your coins are safe on this computer. Ask your teacher to help you sign in again.";
+  /** The small line during play gets a picture and its own speaker. */
+  function dress(over) { line.dataset.ic = over ? "🔑" : "☁️"; N.ear(line, over ? ENDED : OFF); }
+  const told = (put) => { try { const o = JSON.parse(localStorage.getItem("snowDay.notices.v1")) || {}; if (put) localStorage.setItem("snowDay.notices.v1", JSON.stringify(Object.assign(o, put))); return o; } catch (e) { return {}; } };
+  /** D80: coins and things start again when the pilot ends. Once on a device, and once more in the last week.
+      boot.pilot_ends = "2027-02-26": the last day; null: there is no pilot (any more). The server does not send it yet: then once. */
+  function testNotice() {
+    if (!Acc.klass || (window.SD_TOWN_TEST || {}).noIntro || SD.Town.needsTour(SD.save.player)) return;
+    const ends = Acc.boot && Acc.boot.pilot_ends, o = told(), days = ends ? (Date.parse(ends) - Date.now()) / 864e5 : NaN;
+    if (ends === null || days < -1) return;
+    const last = days <= 7; if (last ? o.last === ends : o.test) return;
+    told(last ? { test: 1, last: ends } : { test: 1 });
+    N.ask("We are trying out Snow Day!", "When the test is over, your coins and things start again. You keep a special badge, and one thing to share.", "OK!", { no: null, kind: "green", pic: N.pic("🪙🧢 ➜ 🔄<br>🏅🎁 ➜ 💙"), ic: "👍" });
+  }
+  let wasOff = false;
+  if (N) N.more = (calm) => {                          // calm: for how many seconds nothing has gone on in the town
+    if (!Acc.playing() || Acc.isAdult()) { wasOff = false; return; }
+    const w = SD.Sync ? SD.Sync.state.word : "";
+    if (!$("qCard").classList.contains("open") && !A.isSpeaking()) {
+      if (!wasOff && !Acc.expired && (!Acc.connected || w === "offline")) { wasOff = true; N.tell(OFF); }
+      else if (wasOff && Acc.connected && w === "saved") { wasOff = false; UI.toast(ON); N.tell(ON); }
+    }
+    if (calm >= 10) testNotice();
+  };
 
   SD.AccountUI = { title, get PICTURES() { return PICTURES; }, SIGNS, get screen() { return now ? now.id : null; } };
 })(window.SD);
