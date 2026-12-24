@@ -2,6 +2,7 @@
 """Open the art viewer in the test browser and print what the kit costs: draw calls, triangles, texture bytes, frame time.
 
     python3 tools/art_check/viewer_numbers.py [--shots DIR] [--throttle 4]      every page, with timings
+                                              [--size 1366x768]                 the window (1366x600 if not given)
                                               [--only anim,class30] [--frames 60]   some pages, more frames each
     python3 tools/art_check/viewer_numbers.py --selftest                        the viewer's own check: fewer frames, same rules
 
@@ -36,8 +37,20 @@ PAGES = [("empty_sky", "set=empty&preset=golden"), ("empty_sky_low", "set=empty&
          ("anim1_town_low", "set=crowd&n=1&anim=1&preset=golden&" + TOWN), ("anim10_town_low", "set=crowd&n=10&anim=1&preset=golden&" + TOWN),
          ("anim30_town_low", "set=crowd&n=30&anim=1&preset=golden&" + TOWN), ("anim30_town_low_every2", "set=crowd&n=30&anim=1&every=2&preset=golden&" + TOWN),
          ("anim30_town_low_every3", "set=crowd&n=30&anim=1&every=3&preset=golden&" + TOWN), ("clips_near", "set=clips&clip=cheer&layer=face_right&preset=golden"),
-         ("class30_town_low_aurora", "set=crowd&n=30&preset=aurora&" + TOWN), ("class30_mid_high", "set=crowd&n=30&preset=golden&px=36&lod=1&hud=0")]
-QUICK = ("empty_sky", "props_day", "kid_near", "kid_mid", "kid_far", "kid_k1_hat_phones", "kid_g45_beanie", "faces", "hairs_phones", "hairs_beanie_far", "row10_town_aurora", "class30_town_low", "anim30_town_low_every3", "clips_near")
+         ("class30_town_low_aurora", "set=crowd&n=30&preset=aurora&" + TOWN), ("class30_mid_high", "set=crowd&n=30&preset=golden&px=36&lod=1&hud=0"),
+         ("home_cabin", "set=house&preset=golden"), ("home_top_step_far", "set=house&steps=all&lod=2&view=far&preset=golden"),
+         ("home_ladder_mid", "set=ladder&preset=twilight&lod=1"), ("home_themes", "set=themes&preset=golden"), ("home_roofs_far", "set=roofs&preset=golden&lod=2"),
+         ("street_town", "set=street&cam=walk&at=3.6&preset=golden"), ("street_town_low", "set=street&cam=walk&at=3.6&preset=golden&q=low&hud=0"),
+         ("street_town_low_aurora", "set=street&cam=walk&at=3.6&preset=aurora&q=low&hud=0"), ("street_town_low_still", "set=street&cam=walk&at=3.6&preset=golden&q=low&hud=0&still=1"),
+         ("street_all_ten_low", "set=street&cam=wide&preset=golden&q=low&hud=0"), ("street_all_ten_low_far", "set=street&cam=wide&preset=golden&q=low&hud=0&lod=2"),
+         # the neighbourhood: ten lots round the green, yards dressed, ten children (three run, three walk, four stand), the real mix of detail levels
+         ("green_middle_low", "set=green&cam=middle&preset=golden&q=low&hud=0"), ("green_middle_low_aurora", "set=green&cam=middle&preset=aurora&q=low&hud=0"),
+         ("green_middle_low_side", "set=green&cam=middle&yaw=55&kx=3&preset=golden&q=low&hud=0"), ("green_above_low", "set=green&cam=above&preset=golden&q=low&hud=0"),
+         ("green_middle_low_nokids", "set=green&cam=middle&preset=golden&q=low&hud=0&kids=0"), ("green_middle_high", "set=green&cam=middle&preset=golden&hud=0"),
+         ("green_middle_low_far46", "set=green&cam=middle&preset=golden&q=low&hud=0&near=24&mid=46"), ("green_middle_low_aurora_noglow", "set=green&cam=middle&preset=aurora&q=low&hud=0&glow=0"),
+         ("empty_sky_low_aurora", "set=empty&preset=aurora&q=low")]
+QUICK = ("empty_sky", "props_day", "kid_near", "kid_mid", "kid_far", "kid_k1_hat_phones", "kid_g45_beanie", "faces", "hairs_phones", "hairs_beanie_far", "row10_town_aurora", "class30_town_low", "anim30_town_low_every3", "clips_near",
+         "home_cabin", "home_top_step_far", "home_themes", "street_town_low", "green_middle_low")
 
 
 def main():
@@ -50,7 +63,8 @@ def main():
     if "--only" in a:
         pages = [p for p in PAGES if any(w in p[0] for w in a[a.index("--only") + 1].split(","))]
     out, bad = {}, 0
-    with shot.Browser({"w": 1366, "h": 600, "outDir": shots or os.environ.get("TMPDIR", "/var/tmp"), "path": "art/viewer/index.html?" + pages[0][1]}) as b:
+    size = [int(x) for x in a[a.index("--size") + 1].split("x")] if "--size" in a else [1366, 600]
+    with shot.Browser({"w": size[0], "h": size[1], "outDir": shots or os.environ.get("TMPDIR", "/var/tmp"), "path": "art/viewer/index.html?" + pages[0][1]}) as b:
         b.call("POST", "/timeouts", {"script": 120000})
         gl = None
         for name, q in pages:
@@ -81,7 +95,16 @@ def main():
                     print(f"FAIL {name}: a dressed kid is {r['kid_over_budget']} triangles over its budget at level {lod} ({K.KID_DRESSED_TRIS[lod]} with one head item; see kitspec.kid_budget)"); bad += 1
                 if r["kid_bones"] != len(K.KID_BONES):
                     print(f"FAIL {name}: the kid has {r['kid_bones']} bones; the contract's skeleton has {len(K.KID_BONES)}"); bad += 1
+            if r.get("homes"):
+                if r["home_draws_max"] > 1 + K.HOUSE_MOVERS_MAX:
+                    print(f"FAIL {name}: a home costs {r['home_draws_max']} draw calls; the contract allows one and one for each of at most {K.HOUSE_MOVERS_MAX} moving pieces"); bad += 1
+                if r["home_far_draws_max"] > 1:
+                    print(f"FAIL {name}: a far home costs {r['home_far_draws_max']} draw calls; at the far level a home is one"); bad += 1
+                if r["home_tris_max"] > K.HOUSE_HOME_TRIS[0] + K.HOUSE_DRESS_TRIS[0] + K.HOUSE_FENCE_TRIS[0]:
+                    print(f"FAIL {name}: a home has {r['home_tris_max']} triangles; the budget is {K.HOUSE_HOME_TRIS[0]}, {K.HOUSE_DRESS_TRIS[0]} for its decorations and {K.HOUSE_FENCE_TRIS[0]} for its fence"); bad += 1
             kid = f"  kids {r['kids']:2d} (most: {r['kid_tris_max']} tris, {r['kid_draws_max']} draws)" if r["kids"] else ""
+            if r.get("homes"):
+                kid += f"  homes {r['homes']:2d} ({r['home_draws']} draws, {r['home_tris']} tris; most: {r['home_tris_max']} tris, {r['home_draws_max']} draws)"
             if r.get("animated"):
                 kid += f"  clips on {r['animated']}: {r['anim_ms_median']:.3f} ms"
             if "anim" in name and not r.get("animated"):

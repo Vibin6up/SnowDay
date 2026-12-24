@@ -13,7 +13,7 @@ would load. (Kit files rebuild byte for byte; these review pictures are ray-trac
 Contents: 1 the look in one paragraph · 2 palette · 3 surfaces · 4 shape language · 5 children: the new character
 direction · 6 grade bands · 7 faces · 8 what is forbidden · 9 colour without textures · 10 budgets · 11 what was
 measured · 12 honest review of the first slice · 13 scripts, hand sculpting and paid tools · 14 what the next
-packages do first.
+packages do first · 15 to 19 the new kid and its movement · 20 homes: the ladder, the roofs, the themes, the street.
 
 ## 1. The look in one paragraph
 
@@ -281,6 +281,12 @@ Per class, triangles at near / mid / far and file size (table in `CONTRACT.md` 5
 - **Hair 1,500, hat 900**: silhouette pieces; they need volume, not detail.
 - **Props 800, trees 1,500, buildings 6,000**: a street of 8 houses, 12 trees and 40 props is 98,000 triangles at
   the near level and about 45,000 with distance levels: inside the town target with room for children.
+- **A home, assembled: 7,000 / 2,500 / 800 for the building (body, porch, roof and castle trim together; a theme
+  stays at the building class's 6,000), 1,500 / 700 / 220 for its decorations, 1,600 / 800 / 250 for its fence**
+  (section 20). Budget changes, with their measurement: a fence and the door things were not counted when 6,000
+  was set, and the top ladder step is six purchases in one picture (6,774 / 2,490 / 753). Ten homes with fences,
+  decorations, yard props, 17 pines and ten children are 42,339 triangles on screen from the middle of a
+  neighbourhood (the homes 25,238), of the town's 160,000; only one or two homes are ever at the near level.
 - **Detail steps 62 % and 30 %**: a step smaller than that is not worth a second mesh.
 - **Bones: child 25 (limit 28)**, 4 influences a vertex. r128 uploads bone matrices as uniforms on weak GPUs; under
   about 30 it stays on the fast path everywhere. Pets 16, rides 6, buildings 4 (door, flag, chimney smoke, sign).
@@ -707,3 +713,273 @@ a fifth, so the two runs with the CPU slowed are both given.
 - **Bytes.** Kit 1,506,620 (746,556 gzip) + clips 175,228 (101,757 gzip). A game that shows only the town needs
   `clips_core` and `clips_emote`: 94,792 bytes (49,520 gzip).
 - These are desktop-processor numbers with software drawing, not a Chromebook's (section 11 says the same).
+
+## 20. Homes (A-38, A-57): the ladder, the roofs, the themes, the neighbourhood
+
+Pictures: `art/refs/home_ladder_roofs.jpg`, `home_themes.jpg`, `home_street.jpg` (`tools/art_check/house_sheets.py
+--refs art/refs`). Viewer: `?set=house`, `ladder`, `roofs`, `colours`, `themes`, `street`, `green`; `&sil=1` draws
+any home page as flat black shapes. Data: `contract.house` in the manifest; rules: `art/CONTRACT.md` 16.
+
+### The two tests every home passes
+
+1. **The black-shape test.** Each home alone, from across the road with the town's own lens (42 degrees, 34 m
+   off: `&view=road`), drawn in flat black: if two ladder steps could be swapped, or a theme could not be named, it is not done.
+2. **Every step changes the outline or the footprint AND brings one thing to point at.**
+
+### What was built
+
+- **The ladder (D49), six steps.** 1 **Cozy Cabin**: small and loved: a wreath, a wall lantern, a mat, a mailbox,
+  a snow shovel by the door, firewood against the wall, smoke from the chimney, a rail fence round a small
+  garden. 2 **Porch Lights**: a gabled porch, strings of coloured bulbs along the eave, up the roof edges and out
+  to two tall light masts that stand beside the house (the outline grows two masts). 3 **Big Porch and Yard**:
+  the footprint grows from 10 to 14 wide: a wrap-around porch with lean-to roofs, rails, a swing that sways and
+  a bench; the fence becomes a white picket fence round the whole lot with a roofed gate. 4 **Star Roof**: a
+  star tower astride the ridge with a lit round window and a big gold star that sways. 5 **Two-Storey House**:
+  three metres taller, with a balcony over the door. 6 **Snow Castle Trim**: two snow towers taller than the
+  ridge with pointed caps and pennants that fly, battlements of snow along the ridge, and the **snow-fort wall**
+  in place of the fence (owner's decision: the wall comes with the step).
+- **Eight roofs**: plain, star, and the six bought after Star Roof (D99): candy stripes with a lolly that turns,
+  rainbow, toadstool, aurora, ice crown, wool hat.
+- **Six big themes** (D101). The rule of round two: **the house is the thing**, not a house with the thing on it.
+  **Cat**: the house is a cat's head (ears, eyes for windows, a tail that sways). **Dog**: a dog's head: long
+  floppy ears hang past the walls, the snout stands out over the deck as the porch roof with a wet nose on its
+  tip, the door is the gold tag on a red collar, a pink tongue lolls down the ramp, one eye has a patch, paws
+  rest beside the deck, a tail wags behind. **Snow fort**: a dome of packed snow blocks in courses with a round
+  lookout on top, a snowman who bobs up to look over the battlements, a flag, two squat bastions by the door:
+  all snow, so it is never taken for the stone-and-timber top step or the ice castle. **Ice castle**: tall
+  spires of faceted ice. **Toy workshop**: a pile of giant toys: three building blocks (the lit letters A and B
+  are the windows), a ring-stack toy as the spire, a toy train that runs round it on the roof, a teddy bear
+  sitting on one end, a jack-in-the-box that nods on the other, a brass wind-up key as tall as the door turning
+  in the side wall. **Aquarium**: a fishbowl as big as a house: water lit from inside, weed, bubbles, a glass
+  lip with snow on it, fish swimming round inside, goldfish that leap out of the top and dive back, and the
+  little pink castle from the bottom of every fishbowl as the way in.
+- **Decorations as modules**: `home_dress` (wreath, lantern, mat, mailbox), `home_lights` (eave, lit, big),
+  `home_smoke`. Today's game gives every home a wreath, lights, a mat, a lantern and a mailbox; the first
+  round's bare cabin lost to it for that reason alone.
+- **One pine** (`tree_pine`).
+
+### Modules, and why
+
+Body × 2, porch × 3, roof × 8, castle trim × 2, fence × 3, lights × 3, door things × 4, smoke: 26 files give all 76
+homes the ladder and the roofs can ask for, and a step a child buys changes one or two files, not a whole house.
+Every roof sits on a shared profile (`_house.py`: rise 3.40, run 3.25, eave 0.40 below the wall top) and is built
+at the wall top, so every roof fits both bodies; the eave strings are built the same way. Strings and door
+things are their own files so that the game can restyle them (the yard package has other wreaths and lights)
+without touching a house.
+
+### The spot table
+
+`CONTRACT.md` 16 has the table. The door, the deck, the ramp, the mailbox and the five decoration places the game
+has today did not move; three yard places and six fence corners are new. `landYard` moved to the walk (the
+wrap-around porch now stands where it was). **A theme may not move or remove any of them**: the checker fails a
+themed home that lacks one. The 38 yard items of the decorations branch are placed by these names.
+
+### Theme rules
+
+A theme **may** change: everything above the ground except the door, the deck and the ramp; its default colours;
+up to three moving pieces. A theme **may not** change: the lot and the origin; the door's place and size (a
+child walks to the same point and the same door opens); the deck and ramp (the ramp is the way in for every
+child); any spot of the table; the fence (it is the ladder's, so Snow Castle Trim's wall goes round a cat house
+too); the size limit (14 across, measured at rest without moving pieces) and the building budget. No weapons
+(the snow fort has a snowman on watch and snowball piles, no launcher), no faces that could frighten (the cat's
+lids are low and calm; the dog's brows lift in the middle, the look of a dog that hopes). Recolouring: every
+theme takes the child's door colour (`accent`); most take all four slots (dog: fur, ears and patch, snout and
+paws, tag; workshop: the three blocks and the box; aquarium: water, castle, lip, door). The snow fort takes a
+tint for its block courses and the ice colour of its arch, not its snow.
+
+**Translucent-looking things without transparency** (the direction forbids it and a see-through pass is the dear
+kind of draw on a Chromebook): ice is the opaque `ice` family (strong rim, sharp highlight, glints) with flat
+facets and a colour that runs from deep at the foot to pale at the top. Water is the `glow` family: a lit
+colour, deep at the sand and pale at the top with slow lighter bands painted in, so the bowl shines at night
+like a lamp; fish, weed, bubbles and one long glint sit on the outside of the "glass". **Glints twinkle for
+free**: the clay shader's glint (ice and snow) now changes on its own beat with one uniform (`tw`, seconds);
+it is part of the normal-quality shader only, so low quality pays nothing. A caustic shimmer on the water was
+not built: it needs shader work on the glow family, and the fish already keep the bowl alive.
+
+### Idle motion
+
+A moving piece is rigid triangles with a pivot and a period in the manifest: the assembler makes it a mesh of
+its own and turns that mesh. **No skinning, no bone uniforms, no vertex shader work**: per frame it is one
+quaternion a piece. Ladder: smoke turns, the swing sways, the star sways, two pennants fly, the lolly turns.
+Themes: the cat's tail sways; the dog's tail wags; the fort's flag flies and its snowman bobs; the ice castle's
+star turns and its pennants fly; the workshop's train runs round, its key turns, its jack nods; the aquarium's
+fish swim round, its goldfish leap, its bubbles bob. Reduced motion: do not tick; the rest pose is a good
+picture. Low quality: only near homes move.
+
+### Detail levels, and what the far level is
+
+Near under about 34 units from the camera, mid to 80, far beyond. The far level is **not** a block with baked
+colours: it is the same silhouette built of plain faces (the building 240 to 750 triangles): walls as boxes,
+roofs as slabs with one snow slab, windows as a lit face on a board, a porch as a roof on posts, fences as one
+board a run, towers as five-sided tubes, a string of lights as one lit ribbon. It keeps the four colour slots,
+so a far home recolours like a near one and needs no second material, and its lit windows and strings still
+glow at night. The moving pieces are merged in at rest. The overview picture of the neighbourhood is ten homes
+at the far level and they hold up.
+
+### What every home costs
+
+Read from the manifest by `tools/art_check/house_numbers.py`. "With everything" is the building, its
+decorations and its fence. Bytes are the files a home needs, all three levels.
+
+| home | triangles near / mid / far, with everything | building alone | draw calls | bytes | gzip |
+|---|---|---|---|---|---|
+| 1. Cozy Cabin | 4,204 / 1,832 / 426 | 2,918 / 1,162 / 244 | 2 (far: 1) | 186,292 | 71,507 |
+| 2. Porch Lights | 5,425 / 2,144 / 585 | 3,583 / 1,306 / 351 | 2 (far: 1) | 234,324 | 88,212 |
+| 3. Big Porch and Yard | 7,425 / 2,800 / 687 | 4,527 / 1,638 / 403 | 3 (far: 1) | 320,084 | 115,429 |
+| 4. Star Roof | 7,651 / 2,966 / 801 | 4,753 / 1,804 / 517 | 4 (far: 1) | 353,928 | 121,013 |
+| 5. Two-Storey House | 8,424 / 3,246 / 921 | 5,526 / 2,084 / 637 | 4 (far: 1) | 382,284 | 133,462 |
+| 6. Snow Castle Trim | 9,809 / 3,826 / 1,129 | 6,774 / 2,490 / 753 | 6 (far: 1) | 447,268 | 158,867 |
+| roof: candy (on step 4) | 7,241 / 2,747 / 754 | 4,511 / 1,665 / 494 | 3 (far: 1) | 341,764 | 113,525 |
+| roof: rainbow (on step 4) | 7,332 / 2,867 / 743 | 4,434 / 1,705 / 459 | 3 (far: 1) | 320,188 | 113,173 |
+| roof: toadstool (on step 4) | 6,881 / 2,374 / 738 | 4,151 / 1,292 / 478 | 2 (far: 1) | 289,028 | 103,104 |
+| roof: aurora (on step 4) | 7,419 / 2,843 / 738 | 4,521 / 1,681 / 454 | 3 (far: 1) | 325,128 | 115,428 |
+| roof: icecrown (on step 4) | 7,290 / 2,846 / 737 | 4,560 / 1,764 / 477 | 2 (far: 1) | 313,900 | 112,172 |
+| roof: woolhat (on step 4) | 7,172 / 2,710 / 703 | 4,442 / 1,628 / 443 | 2 (far: 1) | 305,428 | 108,167 |
+| theme: cat (picket fence) | 4,926 / 2,160 / 502 | 3,084 / 1,348 / 334 | 2 (far: 1) | 194,236 | 77,495 |
+| theme: dog (picket fence) | 5,038 / 2,152 / 544 | 3,196 / 1,340 / 376 | 2 (far: 1) | 199,224 | 79,450 |
+| theme: snowfort (picket fence) | 5,177 / 2,260 / 590 | 3,335 / 1,448 / 422 | 3 (far: 1) | 214,008 | 73,889 |
+| theme: icecastle (picket fence) | 3,192 / 1,631 / 389 | 1,350 / 819 / 221 | 4 (far: 1) | 207,308 | 64,282 |
+| theme: workshop (picket fence) | 5,731 / 2,911 / 899 | 3,889 / 2,099 / 731 | 4 (far: 1) | 248,776 | 81,827 |
+| theme: aquarium (picket fence) | 4,212 / 1,864 / 566 | 2,370 / 1,052 / 398 | 4 (far: 1) | 189,588 | 62,878 |
+
+All 32 home files: 1,865,260 bytes, 683,880 gzip.
+
+**Budgets, and the one that changed.** Building (body, porch, roof and castle trim together): **7,000** / 2,500 /
+800, was 6,000 / 2,500 / 800. Decorations together: 1,500 / 700 / 220 (new). Fence: 1,600 / 800 / 250. A theme
+stays at 6,000 / 2,500 / 800. Why the near level rose: the top step is six purchases in one picture (wrap-around
+porch, star tower, balcony, towers) and is 6,774; the checker tries all 76 homes. What justifies it: at the
+town's camera a home is near only inside 34 units, which is one or two homes of ten (measured below: the ten
+homes of a neighbourhood are 25,238 triangles together from the middle of the green, of the town's 160,000),
+and the mid and far budgets, which are what a street is made of, did not move.
+
+### The neighbourhood: a green, not a street (a proposal for M-03, M-09, M-10)
+
+Ten lots in a row show three homes at a time and nine backs of heads. `?set=green` lays them round a shared green:
+
+- **The shape.** A horseshoe of three straight runs, open toward the way in. Four lots across the far end, three
+  down each side; the sides are opened 20 degrees, so the mouth is wider than the far end and every front can be
+  seen from the mouth. A closed ring was tried on paper and dropped: lots that all face one point are wedges,
+  their front fences meet 13 units before the middle unless the ring is 48 units in radius, and from anywhere
+  outside a ring the nearest homes show their backs.
+- **Spacing.** Lot pitch **16** along a run (a home is 14 across at its widest, the fence 14.8). A lot is 16 wide
+  and 17.5 deep: 4 behind the home's origin, 13.5 in front to the gate.
+- **The numbers** (units; x across, z toward the way in; the green's middle is 0, 2). Far row: origins at
+  x = -24, -8, 8, 24, z = -34, facing +z. Left run: origins at (-33, -13), (-38.5, 2.0), (-43.9, 17.1), turned
+  to face 70 degrees inward (+x and a little toward the mouth); the right run is its mirror. The gates stand
+  round a green about 40 wide at the far end, 56 at the mouth and 46 deep.
+- **The facing rule.** Every door faces the green; a home's fixed spots are in its own frame, so nothing else
+  changes. A path runs from every gate to a ring path of radius 16 round the middle; the road comes in at the mouth.
+- **The middle.** A skating pond 18 by 12 with six lanterns, a snowman children run rings round; the big tree
+  stands **behind** the far row as a landmark (on the green it hid two homes from every camera that mattered).
+  Pines stand behind the lots and never between a home and the green.
+- **The cameras.** *From the middle*: the town's own follow camera (42 degrees, 11.5 behind and 5.4 above the
+  child): standing south of the pond a child sees the four far homes whole and the side runs as they turn.
+  *From above the way in*: at (0, 47, 84) looking at (0, 0, -8), 42 degrees: all ten fronts, none behind another;
+  this is the picture for M-10's street picker and for arriving in a neighbourhood. Both in three lights:
+  `house_sheets.py --owner`.
+- **For M-03**: the lot record needs nothing new (step list, roof, theme, colours); a lot's place and turn are
+  the ten rows above, which belong in the town layout file (D74). **For M-09**: smoke is its own module
+  (`home_smoke`), so "smoke when the child is online" is leaving one file out; lit windows are vertex colours in
+  the glow family and cannot be switched off without a second copy of the body: dim them through the preset's
+  glow instead, or accept that windows are always lit and let smoke carry the meaning.
+
+**Measured** (`tools/art_check/viewer_numbers.py --only green,empty_sky_low --size 1366x768 --frames 60
+[--throttle 4]`; software drawing, 1366 × 768, low quality; ten homes at the detail level their distance gives,
+yards dressed with the kit's snowman and lanterns as a child half-way up the ladder has them, 17 pines, the
+pond, and **ten children** from `SDKit.kid()`: three run, three walk the ring path, four stand and wave, cheer
+or look about, the far ones posed on every third frame):
+
+| page | draw calls | triangles | frame, median / 90th | with the CPU slowed 4× |
+|---|---|---|---|---|
+| empty picture (sky and ground) | 1 | 528 | 17.4 / 21.7 ms | 14.8 / 17.7 ms |
+| the green from the middle, day (homes: 10 draws, 25,238 triangles; all ten children far: 10 draws) | 51 | 42,339 | 38.0 / 54.5 ms | 50.6 / 67.5 ms |
+| the same without the children | 40 | 33,935 | 34.7 / 41.9 ms | 32.5 / 42.9 ms |
+| the same, far level from 46 units and near under 24 (homes: 12,652 triangles) | 51 | 23,364 | 30.3 / 39.5 ms | 47.7 / 61.4 ms |
+| turned toward a side run (a near home with its moving pieces) | 48 | 41,605 | 33.2 / 40.5 ms | 50.0 / 62.5 ms |
+| from above the way in (all ten homes far: 6,993 triangles) | 76 | 24,391 | 36.3 / 47.3 ms | 47.2 / 65.0 ms |
+| from the middle under the northern lights | 51 | 42,339 | 48.8 / 60.6 ms | 58.5 / 71.5 ms |
+| northern lights, empty picture | 1 | 528 | 30.0 / 38.1 ms | 30.8 / 37.0 ms |
+
+What the table says, plainly. Triangles and draw calls are far inside the town's budget (160,000 and 90). The
+frame is **not** inside 33 ms on software drawing at this window size: the neighbourhood costs about 20 ms over
+an empty picture (17 ms by itself), 35 ms with the CPU slowed. The children are 4 ms of it (18 ms slowed: ten
+skinned meshes whose bones three.js sends each frame). Homes at the far level from 46 units save 8 ms and look
+right at that distance (picture 07 was taken with the normal distances; the far level is what the overview
+shows). The night costs nothing in homes: pools of light and halos are two draw calls and do not show in the
+numbers; the 11 ms is the viewer's own northern-lights sky, which the game does not use. The machine was shared
+while these were taken and a later run was half as slow again on every row, the empty picture included: the
+order of the rows is to be trusted, single milliseconds are not, and none of it is a Chromebook's graphics chip.
+**Rules from the measurement:** on low quality only near homes move; on low quality use the far level from 46
+units; children on the green are at their far level (the kit's own rule: head under 50 px) and posed on every
+third frame; one tree is one draw call here and the game should merge the pines of a neighbourhood into one.
+
+### Evening and the northern lights
+
+Windows and strings are in the glow family, so they are the brightest things in the picture as soon as the
+preset dims the sun. The viewer adds, in two draw calls for a whole neighbourhood (`nightGlow` in `homes.js`):
+a pool of warm light on the snow under every lamp, before every lit ground-floor window, before the door and
+along the eave of a home that owns Porch Lights, and a soft halo on every lamp, window and eave light. The
+pools are amber, not the lamp's own pale yellow: on pale snow a pale pool only turns the snow white. Themes at
+night: the fishbowl is a lamp, the workshop's letters and the dog's and cat's eyes are its windows, the fort's
+slits and round windows glow, the ice castle's lancets glow in colours.
+
+### Putting homes into the game (W-21, W-41, W-57)
+
+1. A save gives owned ladder steps, a chosen roof, a theme or none, and a colour set. `kitspec.house_parts(steps,
+   roof, theme, dress, smoke)` (in the manifest as `contract.house.parts`) names the files; `SDKit.houseParts` is
+   the same in JavaScript. `dress` is the list of classic door things still wanted: leave out the one whose spot
+   the child has filled with something else.
+2. Load those files, merge their triangles for the wanted level into **one geometry**, lifting every file whose
+   id starts with an entry of `contract.house.lifted` by `contract.house.wall_top[body]`; split off the triangles
+   of each moving bone if this home moves (`SDKit.house()` in `art/viewer/homes.js` is the reference). Cache by
+   the list of ids and the level: ten children with the same step share one geometry.
+3. One material a home: the clay shader with the home's four slot colours (`SDKit.housePalette`: a theme's own
+   palette first, then the child's set for the slots the theme lets through). Changing a colour sets four
+   uniforms; nothing is rebuilt.
+4. Sockets from all modules together (lifted like their triangles) are where decorations, lights, the mailbox,
+   smoke and pets go. Read them; never assume a roof height. A theme has `lights_0..8` along its own brow.
+5. Lamps: `lamp_n` and `window_n` are where light is. The viewer gives the nearest three a real light and draws
+   every other pool of light and every halo in two draw calls (`nightGlow`).
+6. The ground shade under a home is one soft patch a home in one mesh (`homeShade`); homes do not need the
+   shadow map.
+7. The fence: `rail` closes a small garden for the first two steps; today's five decoration spots are inside it.
+   `yard_5..7` and the fence corners belong to the picket fence and the fort wall.
+8. Today's house keeps working until this lands: nothing in `js/` reads these files yet.
+
+### Review loops
+
+Round one: base house three loops, themes two each (snow that lay like paint, homes without shade, totals twice
+the budget, stripes that blurred, towers over windows, boards through panes).
+Round two, from the coordinator's reading of the round-one pictures. Ladder, three loops with black shapes:
+loop 1, steps 1 and 2 could be swapped (walk lamps and the porch gable sat inside the outline) and the castle
+towers merged into the body: lamps became tall masts beside the house, towers were raised above the ridge with
+pointed caps; loop 2, the masts read as threads: thicker poles, globes half a unit across, pointed hats, then
+raised above the porch roof; the first build was half over budget (bulbs of 16 triangles, strings inside the
+porch file): strings moved to their own files and budget, bulbs to 8 and 3 triangles; loop 3, the top step's
+mid level 60 over: window snow and a belt board dropped at mid. Themes, two loops each with black shapes: the
+dog's pupils were small and its eyes stared (bigger pupils, lifted brows); the aquarium's castle towers hid
+the fish and the bowl stood forward of the door (lower towers, fish higher and two resting by the glass, the
+bowl set back); the workshop's far level was 871 triangles (wheels and track dropped at far), its box lid was
+a loose plate, its key small; the fort's courses did not read against snow (stronger tint). The neighbourhood,
+three loops: a big tree on the green hid the two best homes from both cameras (moved behind the far row);
+paths were as dark as shade (halved); children were at the near level 16 units away, which the kit's own rule
+says is far (46 ms became 38 with ten children).
+
+### Verdict, plainly
+
+**Ladder, step by step.** 1 Cozy Cabin: now a home somebody loves; beside today's decorated cottage it holds
+its own, and it is still plainly the smallest. 2 Porch Lights: reads by colour from across the street and by
+its two masts in black; it is the **smallest change of outline** on the ladder, which is right for the 150-coin
+step but it is the one to watch. 3 Big Porch and Yard: the clearest step: wider, a swing, a white fence with a
+roofed gate. 4 Star Roof: a tower and a star nobody can miss. 5 Two-Storey: taller at a glance; the balcony is
+a detail for close up. 6 Snow Castle Trim: unmistakable; the goal of a season.
+
+**Themes.** Strongest: **cat** and **dog** together: two faces a child names at once; the dog went from weakest
+to level with the cat. **Toy workshop**: the most to look at and the most motion; its black shape is a busy
+skyline that needs the teddy and the key to be named. **Aquarium**: a perfect black shape (a bowl with a lip and a
+leaping fish) and the best thing on the green at night. **Ice castle**: unchanged, still elegant. Weakest:
+**snow fort**: now its own shape (a dome with a lookout and a flag) and never taken for a castle, but it is
+white on white by day and depends on its tinted courses, its red flag and its lit windows.
+
+**The neighbourhood**: the pictures from above and from the middle are the first in this project that look like
+a place children share.

@@ -194,10 +194,21 @@ def check_file(path, problems=None):
                 got = socks[s].get("translation", [0, 0, 0])
                 if max(abs(a - b) for a, b in zip(got, want)) > 0.002:
                     fail("anchor", f"sock_{s} is at {got} but the contract fixes it at {list(want)}; hats, glasses and devices are made for that point. Move the feature, not the socket.")
+    if cls == "house_part" or (cls == "building" and (aid or "").startswith(("theme_", "home_"))):
+        # a home's lot, door and decoration spots are the same in every home and every theme (kitspec.HOUSE_SPOTS)
+        for s, want in K.HOUSE_SPOTS.items():
+            if s in socks:
+                got = socks[s].get("translation", [0, 0, 0])
+                if max(abs(a - b) for a, b in zip(got, want)) > K.HOUSE_SPOT_TOL:
+                    fail("spot", f"sock_{s} is at {[round(x, 3) for x in got]} but every home has it at {list(want)}: the child's decorations, the fence and the path are placed there. Move the house's shapes, not the spot.")
+            elif cls == "building":
+                fail("spot", f"sock_{s} is missing: a themed home carries every spot of kitspec.HOUSE_SPOTS, so a theme never takes a decoration place away (D96).")
+        if cls == "building" and not any(socket_base(x) == "lights" for x in socks):
+            fail("spot", "a themed home has no sock_lights_n: string lights need points along its eaves.")
     # ---- meshes ------------------------------------------------------------------------------------------------
     tris_all, verts_all, lo, hi = [], [], [1e9] * 3, [-1e9] * 3
     shapes0 = None
-    fams, slots = set(), set()
+    fams, slots, bones_used = set(), set(), set()
     for li, n in enumerate(lods):
         tag = f"lod{li}"
         mesh = j["meshes"][n["mesh"]]
@@ -321,8 +332,15 @@ def check_file(path, problems=None):
         else:
             rig = rig or C["rigged_opt"]                                # hair MAY name the head and the sway bones; hair without weights sits on the head
             names_b = [b for b, _ in K.KID_BONES]
+            if cls in ("building", "house_part"):                       # a building's bones are rigid moving pieces, not the kid skeleton (contract 1.3)
+                names_b = list(K.BUILDING_BONES)
+                soft = sum(1 for wt in m["weights"] if max(wt) != 255)
+                if soft:
+                    fail("skin", f"{tag}: {soft} vertices are shared between two bones; every vertex of a {cls} follows exactly ONE of {', '.join(K.BUILDING_BONES)} (a moving piece is rigid).")
             allowed = set(range(len(names_b))) if rig is True else {names_b.index(b) for b in rig}
             off = wrong = 0
+            if li < 2:
+                bones_used.update(j for jn, wt in zip(m["joints"], m["weights"]) for j, w in zip(jn, wt) if w)
             for jn, wt in zip(m["joints"], m["weights"]):
                 if sum(wt) != 255:
                     off += 1
@@ -331,7 +349,7 @@ def check_file(path, problems=None):
             if off:
                 fail("skin", f"{tag}: the weights of {off} vertices do not add up to 1 (255 as stored). Normalise them.")
             if wrong:
-                fail("skin", f"{tag}: {wrong} vertices name a bone this class may not use ({'any of the %d kid bones' % len(names_b) if rig is True else ', '.join(rig)}; the bone list is kitspec.KID_BONES, a joint number is a place in that list).")
+                fail("skin", f"{tag}: {wrong} vertices name a bone this class may not use ({'any of the %d kid bones' % len(names_b) if rig is True else ', '.join(rig)}; the bone list is kitspec.{'BUILDING_BONES' if cls in ('building', 'house_part') else 'KID_BONES'}, a joint number is a place in that list).")
         # head-space fit rules
         if cls in HEAD_CLASSES or cls == "head":
             fit_rules(cls, sd, tag, V, T, fail)
@@ -354,7 +372,7 @@ def check_file(path, problems=None):
                 fail("origin", f"the model's middle is {cx:.2f}, {cz:.2f} away from the origin; the origin sits under the middle of the base.")
     if g.size > C["kb"] * 1024:
         fail("budget", f"the file is {g.size / 1024:.1f} KB; a {cls} may be {C['kb']} KB.")
-    rep = dict(id=aid, cls=cls, tris=tris_all, verts=verts_all, bytes=g.size, sockets=sorted(socks), families=sorted(fams), slots=sorted(slots),
+    rep = dict(id=aid, cls=cls, tris=tris_all, verts=verts_all, bytes=g.size, sockets=sorted(socks), families=sorted(fams), slots=sorted(slots), bones=sorted(bones_used),
                shapes=shapes0 or [], lo=[round(x, 4) for x in lo], hi=[round(x, 4) for x in hi], sd=sd)
     return rep, bad
 
@@ -461,6 +479,78 @@ def fit_rules(cls, sd, tag, V, T, fail):
             fail("fit", f"{tag}: {out} vertices are outside the glasses box {b['lo']} .. {b['hi']}.")
 
 
+def house_rules(ents, reports):
+    """Homes (contract 1.3): the motion table of every building, and every home the ladder can ask for stays inside the
+    building budget, the mover limit and one spot table."""
+    bad = []
+    for aid, e in ents.items():
+        if e.get("class") not in ("building", "house_part"):
+            continue
+        used = set(reports[aid].get("bones", [])) - {0} if aid in reports else set()
+        mo = e.get("motion") or {}
+        for bone, d in mo.items():
+            if bone not in K.BUILDING_BONES[1:]:
+                bad.append(f"{aid}: motion names {bone!r}; a building's moving bones are {', '.join(K.BUILDING_BONES[1:])}.")
+            elif d.get("kind") not in K.MOTION_KINDS or len(d.get("pivot", [])) != 3 or len(d.get("axis", [])) != 3 or not d.get("period", 0) > 0:
+                bad.append(f"{aid}: motion of {bone} needs kind (one of {', '.join(K.MOTION_KINDS)}), pivot [x, y, z], axis [x, y, z] and period in seconds.")
+            elif d["kind"] != "spin" and not (d.get("deg") or d.get("amount")):
+                bad.append(f"{aid}: motion of {bone} is a {d['kind']} with no size (deg for sway, amount for bob).")
+        for j in sorted(used):
+            if K.BUILDING_BONES[j] not in mo:
+                bad.append(f"{aid}: vertices follow {K.BUILDING_BONES[j]} but the manifest gives it no motion; add it to the script's motion().")
+        for bone in mo:
+            if bone in K.BUILDING_BONES and K.BUILDING_BONES.index(bone) not in used:
+                bad.append(f"{aid}: motion is given for {bone} but no vertex follows it.")
+    if not any(a.startswith("home_body") for a in ents):
+        return bad
+    budget = K.CLASSES["building"]["tris"]
+    combos = []
+    for coin in range(4):                                        # coin steps come in order; the two badge steps at any time (D49, W-21)
+        for star in (0, 1):
+            for castle in (0, 1):
+                st = list(K.HOUSE_STEPS[:coin + 1][:3]) + (["two_storey"] if coin == 3 else []) + (["star_roof"] if star else []) + (["castle_trim"] if castle else [])
+                for roof in ([None] + list(K.HOUSE_ROOFS[2:]) if star else [None]):
+                    combos.append((st, roof, None))
+    for th in K.HOUSE_THEMES:
+        for castle in (0, 1):
+            combos.append((["cabin"] + (["castle_trim"] if castle else []), None, th))
+    worst, fences_told, deco_told = [0, 0, 0], set(), set()
+    for st, roof, th in combos:
+        parts = K.house_parts(st, roof, th)
+        miss = [q for q in parts if q not in ents]
+        if miss:
+            bad.append(f"a home with steps {st}{' roof ' + roof if roof else ''}{' theme ' + th if th else ''} needs {miss[0]}, which is not in the kit.")
+            continue
+        own, deco, _fence = K.house_split(parts)                  # the fence and the decorations have their own budgets
+        tr = [sum(ents[q]["tris"][i] for q in own) for i in range(3)]
+        dt = [sum(ents[q]["tris"][i] for q in deco) for i in range(3)]
+        worst = [max(a, b) for a, b in zip(worst, tr)]
+        lim = budget if th else K.HOUSE_HOME_TRIS                # a theme is one building file; an assembled home has its own near budget
+        if any(t > b for t, b in zip(tr, lim)):
+            bad.append(f"the home {' + '.join(own)} is {tr} triangles; {'a themed home' if th else 'an assembled home'} may be {list(lim)}. Thin the heaviest module.")
+        if any(t > b for t, b in zip(dt, K.HOUSE_DRESS_TRIS)):
+            bad.append(f"the decorations {' + '.join(deco)} are {dt} triangles; lights, door things and smoke together may be {list(K.HOUSE_DRESS_TRIS)}.") if tuple(deco) not in deco_told else None
+            deco_told.add(tuple(deco))
+        if any(t > b for t, b in zip(ents[parts[-1]]["tris"], K.HOUSE_FENCE_TRIS)):
+            bad.append(f"{parts[-1]} is {ents[parts[-1]]['tris']} triangles; a fence may be {list(K.HOUSE_FENCE_TRIS)}.") if parts[-1] not in fences_told else None
+            fences_told.add(parts[-1])
+        movers = sum(len(ents[q].get("motion") or {}) for q in parts)
+        if movers > K.HOUSE_MOVERS_MAX:
+            bad.append(f"the home {' + '.join(parts)} has {movers} moving pieces; at most {K.HOUSE_MOVERS_MAX} (each is one more draw call).")
+        seen = {}
+        for q in parts:                                          # two modules of one home never claim the same socket
+            for sname in ents[q].get("sockets", []):
+                if sname in seen and sname not in K.HOUSE_SPOTS:
+                    bad.append(f"{q} and {seen[sname]} both carry sock_{sname}; in one home a socket comes from one module.")
+                seen.setdefault(sname, q)
+        need = [k for k in list(K.SOCKETS["building"]["required"]) + [f"yard_{i}" for i in range(8)] + ["mailbox"] if k not in seen and not any(x.split("_")[0] == k for x in seen)]
+        if need:
+            bad.append(f"the home {' + '.join(parts)} has no sock_{need[0]}: an assembled home carries every building socket.")
+    if not bad:
+        print(f"homes: {len(combos)} homes the ladder and the themes can ask for; the heaviest levels are {worst} triangles of {list(K.HOUSE_HOME_TRIS)}")
+    return bad
+
+
 def gz_size(path):
     return len(zlib.compress(open(path, "rb").read(), 9))
 
@@ -521,6 +611,7 @@ def check_folder(folder):
         for aid in ents:
             if aid not in reports:
                 mbad.append(f"the manifest lists {aid} but {aid}.glb is missing or unreadable.")
+        mbad += house_rules(ents, reports)
         # hair styles must ship every variant a hat can ask for
         styles = {}
         for aid, rep in reports.items():
@@ -694,7 +785,36 @@ def selftest(kit, tmp):
     def bad_cover(j):
         root_of(j)["extras"]["sd"]["covers"] = ["elbowL"]
 
-    cases = [(coat, "coat that lost its bone weights", drop_weights, None, "skin"),
+    home, themed = ("home_body.s1.glb" if "home_body.s1.glb" in good else None), next((f for f in good if f.startswith("theme_")), None)
+
+    def move_door(j):                                               # the door is where the game puts the mat, the wreath and the path
+        for n in j["nodes"]:
+            if n.get("name") == "sock_door":
+                n["translation"][0] += 0.4
+
+    def drop_yard_spot(j):                                          # a theme that takes a decoration place away
+        r = root_of(j)
+        for i in list(r["children"]):
+            if j["nodes"][i].get("name") == "sock_yard_3":
+                r["children"].remove(i)
+
+    def soft_mover(j, b):                                           # a moving piece is rigid: no vertex follows two bones
+        o, n = _view(j, "WEIGHTS_0")
+        o2, _n = _view(j, "JOINTS_0")
+        for k in range(min(n, 30)):
+            b[o + k * 4:o + k * 4 + 4] = bytes([128, 127, 0, 0])
+            b[o2 + k * 4:o2 + k * 4 + 4] = bytes([0, 1, 0, 0])
+
+    def fifth_bone(j, b):                                           # a building has base and three moving bones, no more
+        o, n = _view(j, "JOINTS_0")
+        for k in range(min(n, 30)):
+            b[o + k * 4] = 4
+
+    cases = [(home, "home whose door is not where every home has it", move_door, None, "spot"),
+             (themed, "themed home that lost a decoration spot", drop_yard_spot, None, "spot"),
+             (themed, "moving piece that bends (a vertex on two bones)", None, soft_mover, "skin"),
+             (themed, "building bone that does not exist", None, fifth_bone, "skin"),
+             (coat, "coat that lost its bone weights", drop_weights, None, "skin"),
              (head, "head that names a body bone", None, body_bone_on_head, "skin"),
              (body, "weights that do not add up to 1", None, weights_short, "skin"),
              (coat, "bone number past the end of the skeleton", None, bone_past_end, "skin"),
@@ -738,7 +858,47 @@ def selftest(kit, tmp):
         if bad:
             print(f"NOT CLEAN  {f}: {bad[0]}")
             wrong += 1
-    print(f"selftest: {len(cases)} broken samples, {wrong} wrong results")
+    # the rules of an assembled home read the manifest: break a copy of it four ways, each must be told
+    mp, more = os.path.join(kit, "manifest.json"), 0
+    if themed and os.path.exists(mp):
+        ents = json.load(open(mp))["assets"]
+        reps = {}
+        for f in good:
+            if f.startswith(("home_", "theme_")):
+                rep, _bad = check_file(os.path.join(kit, f))
+                reps[rep["id"]] = rep
+        tid = themed[:-4]
+
+        def no_motion(e):
+            e[tid].pop("motion", None)
+
+        def fat_roof(e):
+            e["home_roof.star"]["tris"] = [t * 4 for t in e["home_roof.star"]["tris"]]
+
+        def fat_fence(e):
+            e["home_fence.fort"]["tris"] = [t * 2 for t in e["home_fence.fort"]["tris"]]
+
+        def lost_theme(e):
+            e.pop(tid)
+
+        def fat_lights(e):
+            e["home_lights.eave"]["tris"] = [t * 5 for t in e["home_lights.eave"]["tris"]]
+
+        for what, edit, word in (("moving piece without a motion in the manifest", no_motion, "no motion"), ("home over the building budget", fat_roof, "an assembled home may be"),
+                                 ("fence over the fence budget", fat_fence, "a fence may be"), ("decorations over their budget", fat_lights, "together may be"), ("theme the contract names but the kit lacks", lost_theme, "not in the kit")):
+            e2 = json.loads(json.dumps(ents))
+            edit(e2)
+            import io, contextlib
+            with contextlib.redirect_stdout(io.StringIO()):
+                told = house_rules(e2, reps)
+            hit = [t for t in told if word in t]
+            more += 1
+            if hit:
+                print(f"refused as it should be  [{what}] {hit[0][:150]}")
+            else:
+                print(f"NOT CAUGHT  [{what}]: expected a problem with '{word}', got {told[:2]}")
+                wrong += 1
+    print(f"selftest: {len(cases) + more} broken samples, {wrong} wrong results")
     return 1 if wrong else 0
 
 

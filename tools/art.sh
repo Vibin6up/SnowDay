@@ -13,6 +13,7 @@
 #   tools/art.sh import-proof [WORKDIR] prove the import path: the built head goes out as a .blend and comes back the same
 #   tools/art.sh size                   size report from the manifest
 #   tools/art.sh film OUT.gif           a short looping film of the three kids, from the viewer's own pictures
+#   tools/art.sh homes                  what every home costs (triangles at three levels, draw calls, bytes), from the manifest
 #   tools/art.sh list                   asset ids that have a script
 #
 # Needs Blender 5.2.6 LTS (pinned by SHA-256 below; set BLENDER to its path, ART_SKIP_PIN=1 to try another build).
@@ -73,6 +74,7 @@ case "$cmd" in
     need_blender
     python3 "$ROOT/art/refs/make_refs.py" "$KIT" "$BLENDER" "${1:-$ROOT/art/refs}" || exit 1
     python3 "$ROOT/tools/art_check/kid_sheets.py" --refs "${1:-$ROOT/art/refs}" || exit 1
+    python3 "$ROOT/tools/art_check/house_sheets.py" --refs "${1:-$ROOT/art/refs}" || exit 1
     ;;
   import-proof)
     need_blender
@@ -101,6 +103,7 @@ PY
     [ $# -ge 1 ] || { echo "art.sh film OUT.gif [--size 640x400] [--fps 15]"; exit 2; }
     python3 "$ROOT/tools/art_check/kid_film.py" "$@" || exit 1
     ;;
+  homes) python3 "$ROOT/tools/art_check/house_numbers.py" "$KIT" "$@" || exit 1 ;;
   list) ids ;;
-  *) sed -n '2,18p' "$0" ;;
+  *) sed -n '2,19p' "$0" ;;
 esac
