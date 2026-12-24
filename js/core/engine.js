@@ -107,12 +107,15 @@
   cloudTex.wrapS = THREE.RepeatWrapping; cloudTex.minFilter = THREE.LinearFilter; cloudTex.generateMipmaps = false; cloudTex.flipY = false;
   E.nightFactor = { value: 0 };
   const skyU = { top: { value: new THREE.Color(E.SKY_TOP) }, mid: { value: new THREE.Color(0xa9d4f7) }, low: { value: new THREE.Color(E.SKY_LOW) }, sunDir: { value: E.SUN_DIR }, clouds: { value: cloudTex }, shift: { value: 0 }, night: E.nightFactor, time: uTime };
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), new THREE.ShaderMaterial({
+  /* F-14: where there is no graphics card the sky was a sixth of a town frame. The same picture is computed more cheaply for
+     the plain look: the powers of the sun's angle by multiplying (SKY_MUL), and the stars compiled in only after dark
+     (SKY_STARS: a branch not taken still costs there). The levels with the soft look keep the shader exactly as it was. */
+  const skyMat = (defines) => new THREE.ShaderMaterial({
     /* The sky is drawn after everything solid, pushed to the far end of the depth range (.xyww), so its long shader runs
        only for the dots that nothing lies over. Before G-56 it ran for the whole screen first, in every scene, the roofed ones too.
        Whatever is solid and stands against the sky must write depth, or the sky paints over it (see-through things are
        drawn later anyway). */
-    uniforms: skyU, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: true,
+    defines, uniforms: skyU, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: true,
     vertexShader: "varying vec3 vD; varying vec2 vU; void main(){ vD = position; vU = uv; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; }",
     fragmentShader: [
       "uniform vec3 top; uniform vec3 mid; uniform vec3 low; uniform vec3 sunDir; uniform sampler2D clouds; uniform float shift; uniform float night; uniform float time;",
@@ -122,13 +125,26 @@
       "  vec3 d = normalize(vD); float h = d.y;",
       "  vec3 c = mix(low, mid, smoothstep(-0.02, 0.22, h)); c = mix(c, top, smoothstep(0.14, 0.72, h));",
       "  float s = max(dot(d, sunDir), 0.0); float dayFade = max(0.0, 1.0 - night * 1.1);",
-      "  c += vec3(1.0, 0.8, 0.52) * (pow(s, 6.0) * 0.13 + pow(s, 40.0) * 0.3) * dayFade;",
+      "#ifdef SKY_MUL",
+      "  float s3 = s * s * s; float s6 = s3 * s3; float s10 = s6 * s3 * s; float s40 = s10 * s10; s40 *= s40; float s400 = s40 * s40; s400 *= s400 * s40; s400 *= s400;",
+      "  #define S6 s6",
+      "  #define S7 (s6 * s)",
+      "  #define S40 s40",
+      "  #define S400 s400",
+      "#else",
+      "  #define S6 pow(s, 6.0)",
+      "  #define S7 pow(s, 7.0)",
+      "  #define S40 pow(s, 40.0)",
+      "  #define S400 pow(s, 400.0)",
+      "#endif",
+      "  c += vec3(1.0, 0.8, 0.52) * (S6 * 0.13 + S40 * 0.3) * dayFade;",
       "  float horiz = 1.0 - smoothstep(-0.02, 0.34, h);",
       "  c += vec3(1.0, 0.72, 0.46) * (s * s * s * (0.2 * dayFade) * horiz);",
       "  float cv = (vU.y - 0.515) / 0.17;",
       "  vec4 cl = texture2D(clouds, vec2(vU.x * 3.0 + shift, 1.0 - cv)) * step(0.0, cv) * step(cv, 1.0);",
       "  vec3 clCol = cl.rgb * mix(vec3(1.0), vec3(0.36, 0.44, 0.72), night * 0.85);",
       "  c = mix(c, clCol, cl.a * 0.92);",
+      "#ifdef SKY_STARS",
       "  if (night > 0.2 && h > 0.08) {",
       "    vec2 sp = d.xz / (h + 0.45) * 96.0; vec2 si = floor(sp); vec2 sf = fract(sp) - 0.5;",
       "    float sh1 = sdStarH(si); float sh2 = sdStarH(si + 19.37);",
@@ -138,14 +154,17 @@
       "    vec2 sp2 = d.xz / (h + 0.45) * 52.0; vec2 si2 = floor(sp2); vec2 sf2 = fract(sp2) - 0.5;",
       "    float sh3 = sdStarH(si2 + 71.13); float sh4 = sdStarH(si2 + 37.91);",
       "    float st2 = smoothstep(0.11, 0.015, length(sf2 - (vec2(sh3, sh4) * 0.42 - 0.21))) * step(0.935, sh3);",
-      "    float smask = smoothstep(0.2, 0.55, night) * smoothstep(0.08, 0.34, h) * (1.0 - cl.a * 0.90) * (1.0 - pow(s, 7.0) * 0.75);",
+      "    float smask = smoothstep(0.2, 0.55, night) * smoothstep(0.08, 0.34, h) * (1.0 - cl.a * 0.90) * (1.0 - S7 * 0.75);",
       "    vec3 scol = mix(vec3(0.84, 0.93, 1.0), vec3(1.0, 0.92, 0.78), sh2);",
       "    c += scol * (st * tw * (0.72 + 0.52 * sh2) + st2 * 1.15) * smask;",
       "  }",
-      "  c += (vec3(1.0, 0.95, 0.8) * smoothstep(0.9984, 0.9992, s) + vec3(1.0, 0.9, 0.7) * pow(s, 400.0) * 0.6) * max(0.0, 1.0 - night * 1.15);",
+      "#endif",
+      "  c += (vec3(1.0, 0.95, 0.8) * smoothstep(0.9984, 0.9992, s) + vec3(1.0, 0.9, 0.7) * S400 * 0.6) * max(0.0, 1.0 - night * 1.15);",
       "  gl_FragColor = vec4(c, 1.0);",
       "}"].join("\n")
-  }));
+  });
+  const skyFull = skyMat({ SKY_STARS: 1 }), skyDay = skyMat({ SKY_MUL: 1 }), skyDark = skyMat({ SKY_MUL: 1, SKY_STARS: 1 });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), skyFull);
   sky.renderOrder = 99; sky.frustumCulled = false; scene.add(sky);
   E.sky = sky;
   const auroraU = { uTime, uAlpha: { value: 0 } };
@@ -1481,6 +1500,8 @@
     sdSunDirU.value.copy(sun.position).normalize();
     updateWeather(dt);
     skyU.shift.value = uTime.value * 0.0012;
+    const skyNow = E.fx ? skyFull : E.nightFactor.value > 0.2 ? skyDark : skyDay;   // the stars only show past 0.2, so the change cannot be seen
+    if (sky.material !== skyNow) sky.material = skyNow;
     updateCam(dt);
     sky.position.copy(camera.position);
     const aurShow = !E.indoor && E.fx && !reduceMotion && E.nightFactor.value > 0.22;

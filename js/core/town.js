@@ -290,13 +290,41 @@
   function pathLen(x, z, path) { let d = 0; path.forEach((p) => { d += Math.hypot(p.x - x, p.z - z); x = p.x; z = p.z; }); return d; }
 
   /* ---------------- Baker: static props -> merged meshes per chunk ---------------- */
-  const CHUNK = 32, M4 = new T3.Matrix4(), Mb = new T3.Matrix4(), V3 = new T3.Vector3(), Q4 = new T3.Quaternion(), EU = new T3.Euler(), SC = new T3.Vector3();
+  const CHUNK = 32, WIDE = 3000, M4 = new T3.Matrix4(), Mb = new T3.Matrix4(), V3 = new T3.Vector3(), Q4 = new T3.Quaternion(), EU = new T3.Euler(), SC = new T3.Vector3();
+  /* One merged geometry as one piece per cell of `cs` metres, by where each triangle lies (F-14). For what was put in
+     one bin but reaches far beyond it (the drifts along the whole creek, the ring of mountains): the pieces outside the
+     view are then not sent at all. The same triangles, so the same picture. Leaves small or compact geometry alone. */
+  function cutCells(g, cs) {
+    const P = g.attributes.position.array, I = g.index && g.index.array;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    if (!I || I.length < 4500 || g.boundingSphere.radius <= cs) return [g];
+    const cells = new Map();
+    for (let k = 0; k < I.length; k += 3) {
+      const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3, key = Math.floor((P[a] + P[b] + P[c]) / 3 / cs) + "|" + Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / cs);
+      let l = cells.get(key); if (!l) cells.set(key, l = []); l.push(I[k], I[k + 1], I[k + 2]);
+    }
+    if (cells.size < 2) return [g];
+    const out = [];
+    cells.forEach((idx) => {
+      const seen = new Map(), from = [], o = new T3.BufferGeometry();
+      for (let k = 0; k < idx.length; k++) { let n = seen.get(idx[k]); if (n === undefined) { seen.set(idx[k], n = from.length); from.push(idx[k]); } idx[k] = n; }
+      Object.keys(g.attributes).forEach((name) => {
+        const A = g.attributes[name], n = A.itemSize, src = A.array, dst = new src.constructor(from.length * n);
+        for (let i = 0; i < from.length; i++) for (let j = 0; j < n; j++) dst[i * n + j] = src[from[i] * n + j];
+        o.setAttribute(name, new T3.BufferAttribute(dst, n, A.normalized));
+      });
+      o.setIndex(idx); o.computeBoundingSphere(); out.push(o);
+    });
+    if (!g.userData.shared) g.dispose();
+    return out;
+  }
   function Baker(keep) {
     const bins = new Map();
     const bin = (mat, x, z, order) => {
       const cs = mat.userData.chunk || CHUNK, k = mat.uuid + "|" + Math.floor(x / cs) + "|" + Math.floor(z / cs);
-      let b = bins.get(k); if (!b) bins.set(k, b = { mat, parts: [], order: order || 0 }); return b.parts;
+      let b = bins.get(k); if (!b) bins.set(k, b = { mat, parts: [], order: order || 0, x, z }); return b.parts;
     };
+    const tris = (b) => b.parts.reduce((n, p) => n + (p.g.index ? p.g.index.count : p.g.attributes.position.count) / 3, 0);
     const B = {
       parts(mat, list, x, z, ry, s, y) {
         M4.compose(V3.set(x, y || 0, z), Q4.setFromEuler(EU.set(0, ry || 0, 0)), SC.setScalar(s || 1));
@@ -307,12 +335,12 @@
           out.push({ g: pt.g, c: pt.c, c2: pt.c2, ao: pt.ao, f: pt.f, m: M4.clone().multiply(Mb) });
         });
       },
-      obj(o, x, z, ry, s) {
+      obj(o, x, z, ry, s, only) {
         if (x != null) { o.position.x = x; o.position.z = z; } if (ry != null) o.rotation.y = ry; if (s) o.scale.multiplyScalar(s);
         o.updateMatrixWorld(true);
         const bx = x == null ? o.position.x : x, bz = z == null ? o.position.z : z, loose = [];
         o.traverse((c) => {
-          if (c === o && !c.isMesh) return;
+          if ((c === o && !c.isMesh) || (only && !only(c))) return;
           if (c.isMesh && !c.isInstancedMesh && c.material && !Array.isArray(c.material) && c.material.userData.shared) bin(c.material, bx, bz, c.renderOrder).push({ g: c.geometry, m: c.matrixWorld.clone() });
           else if (c.isMesh || c.isPoints || c.isSprite) loose.push(c);
         });
@@ -320,8 +348,39 @@
         return o;
       },
       objAt(o, bx, bz) { o.updateMatrixWorld(true); o.traverse((c) => { if (c.isMesh && c.material && c.material.userData.shared) bin(c.material, bx, bz, c.renderOrder).push({ g: c.geometry, m: c.matrixWorld.clone() }); }); return o; },
-      flush(into) {
-        bins.forEach((b) => { const m = new T3.Mesh(E.merge(b.parts), b.mat); m.renderOrder = b.order; m.geometry.userData.shared = true; m.matrixAutoUpdate = false; into.add(m); });
+      /* wide (F-14): a material with few triangles in the whole town (under WIDE: shadows, halos, lamp glass, window
+         glow) becomes one mesh; the others keep their chunks, and a chunk that reaches far beyond its cell is cut up.
+         Measured on software drawing, one draw costs about as much as a few hundred triangles: so few draws for the
+         light things, and no triangles sent from outside the view for the heavy ones. */
+      flush(into, wide) {
+        if (wide) {
+          const all = new Map(), big = new Map();
+          bins.forEach((b) => all.set(b.mat, (all.get(b.mat) || 0) + tris(b)));
+          bins.forEach((b, k) => {
+            if (all.get(b.mat) < WIDE) {
+              /* The engine lets a mesh cast a real shadow only under SH_BIG (60 m) across, which the one mesh is not:
+                 so it is told here, and what its chunk was too big to cast before stays apart and still does not. */
+              const g = E.merge(b.parts); g.computeBoundingSphere();
+              b.parts = [{ g }]; b.one = true; b.cast = g.boundingSphere.radius <= 60; k = b.mat.uuid + (b.cast ? "" : "|big");
+            }
+            const t = big.get(k); if (t) b.parts.forEach((p) => t.parts.push(p)); else big.set(k, b);
+          });
+          bins.clear(); big.forEach((b, k) => bins.set(k, b));
+        }
+        bins.forEach((b) => {
+          const g = E.merge(b.parts);
+          /* Each piece of a chunk that was cut up keeps the whole chunk's round (userData.far) for the distance check in
+             cull(), so nothing appears or goes at another distance than before. (Cutting every heavy chunk into quarters
+             was tried too: a twentieth fewer triangles for a tenth more draws, no gain.) */
+          g.computeBoundingSphere();
+          const far = g.boundingSphere;
+          (wide && !b.one ? cutCells(g, b.mat.userData.chunk || CHUNK) : [g]).forEach((g) => {
+            if (g.boundingSphere !== far) g.userData.far = far; const m = new T3.Mesh(g, b.mat); m.renderOrder = b.order; m.geometry.userData.shared = true; m.matrixAutoUpdate = false; into.add(m);
+            const mt = b.mat;   // shadows as the whole chunk had them (engine.js tagShadows)
+            if (b.cast) { m.userData.sdSh = 1; m.castShadow = !!(mt.isMeshLambertMaterial || mt.isMeshPhongMaterial || mt.isMeshStandardMaterial || mt.isMeshToonMaterial) && !mt.userData.sdGround && !mt.transparent && mt.opacity >= 1 && mt.depthWrite; }
+            else if (far.radius > 60) m.userData.noShadow = true;
+          });
+        });
         bins.clear();
       }
     };
@@ -361,13 +420,14 @@
   }
   let farTreeCache = null;
   function farTree() {
-    if (farTreeCache) return farTreeCache;
+    const lite = !!E.lite;   // the Fastest level: the same outline from half the triangles (two rings to a tier, not four)
+    if (farTreeCache && farTreeCache.lite === lite) return farTreeCache;
     const P = [
       { g: cyl(0.2, 0.3, 1.15, 7), c: 0x452717, c2: 0x6e4627, ao: 0.4, p: [0, 0.56, 0] },
       snowPart(dome(0.95, 10, 4), [0, 0, 0], [1.05, 0.28, 0.96])
     ];
     const smoothTier = (r, h, lobes, ph, isCap) => {
-      const seg = 18, rings = 4, pos = [], idx = [], col = [];
+      const seg = 18, rings = lite ? 2 : 4, pos = [], idx = [], col = [];
       const pLo = new T3.Color(0x144131), pHi = new T3.Color(0x317c5b);
       const sLo = new T3.Color(0xa6c1e4), sHi = new T3.Color(0xf7fbff), cc = new T3.Color();
       for (let k = 0; k <= rings; k++) {
@@ -404,6 +464,7 @@
       P.push({ g: smoothTier(r, h, lobes, i * 1.3, true), p: [0, y, 0], r: [0, ry, 0] });
     });
     P.push(snowPart(dome(0.24, 9, 4), [0, 4.08, 0], [1, 0.9, 1]));
+    P.lite = lite;
     return (farTreeCache = P);
   }
   function archBaseParts() {
@@ -942,7 +1003,12 @@
     if (S.haloMat) S.haloMat().userData.chunk = 60;
     const mtns = S.mountains({ full: true, scale: 2.0, foothills: false });
     if (E.noShadow) E.noShadow(mtns);
-    root.add(S.ground(225)); root.add(mtns);
+    root.add(S.ground(225));
+    if (mtns.isMesh && !mtns.children.length) {   // the ring of mountains in pieces: only those in view are sent (F-14)
+      const ring = new T3.Group(); ring.position.copy(mtns.position); ring.quaternion.copy(mtns.quaternion); ring.scale.copy(mtns.scale);
+      cutCells(mtns.geometry, 200 / mtns.scale.x).forEach((g) => { const m = new T3.Mesh(g, mtns.material); m.renderOrder = mtns.renderOrder; m.frustumCulled = mtns.frustumCulled; Object.assign(m.userData, mtns.userData); m.userData.noShadow = true; g.userData.shared = true; ring.add(m); });
+      root.add(ring);
+    } else root.add(mtns);
     const put = (pl, x, z, ry, s, fm) => { if (pl.P.length) B.parts(fm ? fm.vm : vm, pl.P, x, z, ry, s); if (pl.L && pl.L.length) B.parts(fm ? fm.glow : glow, pl.L, x, z, ry, s); };
     const fades = [], fadeMats = (x, z, hw, hd) => {
       const a = E.soft(new T3.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), { sparkle: false }), b = new T3.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
@@ -1051,10 +1117,19 @@
         h = S.cabin({ w: 9.4, h: 4.3, d: 5.0, lo: lc[0], hi: lc[1], roof: CABIN_ROOFS[variant], rise: variant === 1 ? 4.4 : 3.1, door: CABIN_DOORS[variant], wins: [[-2.9, 2.5, 1.5, 1.28], [2.9, 2.5, 1.5, 1.28]], variant });
         h.scale.set(sx, sy, sz);
       }
-      const hi = new T3.Group(), lo = new T3.Group(), Bh = Baker(hi), Bl = Baker(lo); Bh.obj(h, x, z, ry); Bh.flush(hi);
+      const hi = new T3.Group(), lo = new T3.Group(), Bh = Baker(hi), Bl = Baker(lo);
+      if (i > 0) {
+        /* A cabin is the same near and far, apart from its chimney smoke (F-14): one body, drawn at any distance as
+           before; only the smoke comes and goes; the window glow and the halos join the town's. */
+        const halo = S.haloMat && S.haloMat(), lit = (c) => c.material === glow || c.material === halo, body = new T3.Group();
+        B.obj(h, x, z, ry, 0, lit); Bh.obj(h, x, z, ry, 0, (c) => !lit(c)); Bh.flush(body); root.add(body);
+      } else {
+      Bh.obj(h, x, z, ry); Bh.flush(hi);
       const farCab = S.cabin({ w: i === 0 ? 10 : 9.4, h: i === 0 ? 4.6 : 4.3, d: 5, lo: lc[0], hi: lc[1], roof: i === 0 ? 0x5b3a3a : CABIN_ROOFS[variant], rise: i === 0 ? 3.2 : (variant === 1 ? 4.4 : 3.1), door: i === 0 ? 0x2a6b59 : CABIN_DOORS[variant], wins: i === 0 ? [[-3.25, 2.75, 1.7, 1.4], [3.25, 2.75, 1.7, 1.4]] : [[-2.9, 2.5, 1.5, 1.28], [2.9, 2.5, 1.5, 1.28]], variant, noSmoke: true });
       if (i > 0) farCab.scale.set(sx, sy, sz);
-      Bl.obj(farCab, x, z, ry); Bl.flush(lo); lo.visible = false;
+      Bl.obj(farCab, x, z, ry); Bl.flush(lo);
+      }
+      lo.visible = false;
       root.add(hi); root.add(lo); lods.push({ x, z, hi, lo });
       const f = Math.cos(ry);
       tall.push({ x, z: z + f * 0.6, hw: 6.4 * sx, hd: 4.2 * sz, h: 8.2 * sy });
@@ -1432,7 +1507,8 @@
       }
       const sp = S.signpost(gm.icon, gm.name, gm.color); sp.scale.setScalar(1.15);
       const face = pl.face || [pl.ent[0] - pl.dir[0] * 4, pl.ent[1] - pl.dir[1] * 4], sry = Math.atan2(face[0] - pl.sign[0], face[1] - pl.sign[1]);
-      const bb = sp.userData.board, back = new T3.Mesh(bb.geometry, bb.material); back.position.set(0, 2.5, -0.232); back.rotation.y = Math.PI; sp.add(back);
+      const bb = sp.userData.board;
+      bb.geometry = E.merge([{ g: bb.geometry }, { g: bb.geometry, p: [0, 0, -0.387], r: [0, Math.PI, 0] }]);   // the same picture on the back, in the same draw (F-14)
       bb.userData.redraw = () => drawOutlinedSign(bb, gm.icon, gm.name, gm.color);
       bb.userData.redraw();
       B.parts(vm, [{ g: box(2.68, 1.68, 0.24), c: 0x84552f, c2: 0xb98350, p: [0, 2.5, -0.105] }], pl.sign[0], pl.sign[1], sry, 1.15);
@@ -1580,7 +1656,7 @@
       if (E.noShadow) E.noShadow(aoMesh);
       root.add(aoMesh);
     }
-    let lightPoolMat = null;
+    let lightPoolMat = null, lightPool = null;
     if (lightPools.length) {
       lightPoolMat = new T3.MeshBasicMaterial({ map: makeLightPoolTex(), color: 0xffd27d, transparent: true, opacity: 0.14, blending: T3.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, fog: false });
       lightPoolMat.userData.shared = true;
@@ -1591,17 +1667,24 @@
       });
       lpMesh.instanceMatrix.needsUpdate = true; lpMesh.renderOrder = -0.5; lpMesh.matrixAutoUpdate = false;
       if (E.noShadow) E.noShadow(lpMesh);
-      root.add(lpMesh);
+      root.add(lightPool = lpMesh);
     }
 
     const chunks = new T3.Group(), noShChunks = new T3.Group();
-    B.flush(chunks); BnoSh.flush(noShChunks);
+    B.flush(chunks, true); BnoSh.flush(noShChunks, true);
     if (E.noShadow) E.noShadow(noShChunks);
     root.add(chunks); root.add(noShChunks); root.add(keep);
+    /* Nothing built here moves (a part that a script is to move later must be marked userData.moves): fix the transforms
+       once, so no frame works them out again (F-14). */
+    root.updateMatrixWorld(true);
+    root.traverse((o) => { if (!o.userData.moves) o.matrixAutoUpdate = false; });
+    /* three.js still goes through every child in every frame, and works every place out again whenever the group above
+       says so, which it does in every frame. Nothing in here moves: once, when the town is put up, is enough ("now"). */
+    root.updateMatrixWorld = function (how) { if (how === "now") T3.Object3D.prototype.updateMatrixWorld.call(this, true); };
     chunks.children.forEach((m) => m.geometry.computeBoundingSphere());
     noShChunks.children.forEach((m) => m.geometry.computeBoundingSphere());
     buildGrid();
-    return { root, signs, lods, chunks: chunks.children.concat(noShChunks.children), fades, lightPoolMat, archNodes, fishingIce, skatingIce };
+    return { root, signs, lods, chunks: chunks.children.concat(noShChunks.children), fades, lightPoolMat, lightPool, archNodes, fishingIce, skatingIce };
   }
 
   /* ---------------- Daily finds + visited places ---------------- */
@@ -3498,7 +3581,7 @@
       STATIC.root.traverse((o) => { if (o.material && o.material.map) o.material.map.userData = { shared: true }; });   // kept for the whole visit, also while the kid plays somewhere else
     }
     const W = E.world, dyn = new T3.Group(), player = opts.player || SD.save.player, mem = memo(player);
-    W.add(STATIC.root); W.add(dyn);
+    W.add(STATIC.root); W.add(dyn); STATIC.root.updateMatrixWorld("now");
     if (document.fonts) document.fonts.ready.then(() => STATIC.signs.forEach((b) => b.userData.redraw && b.userData.redraw()));
 
     // clean porchAnchor group ready for Wave 2 custom porch decorations + 5 interactive spots
@@ -4024,7 +4107,8 @@
   function cull(s) {
     const c = E.camera.position, lodDist = E.fx ? 56 : 40;
     STATIC.lods.forEach((l) => { const near = Math.hypot(l.x - c.x, l.z - c.z) < (l.hi.visible ? lodDist + 3 : lodDist); l.hi.visible = near; l.lo.visible = !near; });
-    STATIC.chunks.forEach((m) => { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - c.x, b.center.z - c.z) - b.radius < CULL_FAR; });
+    STATIC.chunks.forEach((m) => { const b = m.geometry.userData.far || m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - c.x, b.center.z - c.z) - b.radius < CULL_FAR; });
+    if (s.lite !== E.lite) { s.lite = E.lite; s.pinBox.classList.toggle("lite", !!E.lite); }   // Fastest: no frosted glass behind the pins (css/town.css)
   }
   function hidden(ax, ay, az, bx, by, bz) {
     const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
@@ -4445,6 +4529,7 @@
     if (STATIC && STATIC.lightPoolMat) {
       const nf = (E.nightFactor && E.nightFactor.value) || 0;
       STATIC.lightPoolMat.opacity = 0.02 + 0.74 * nf * (0.4 + 0.6 * nf) + (E.reduceMotion ? 0 : 0.025 * Math.sin(t * 7.2) * nf);
+      STATIC.lightPool.visible = !(E.lite && nf <= 0);   // Fastest: by day the pools are a fiftieth of their light, and are not drawn (F-14)
     }
     const nfT = (E.nightFactor && E.nightFactor.value) || 0; for (let i = 0; i < pathMats.length; i++) pathMats[i].color.copy(PATH_DAY).lerp(PATH_NIGHT, nfT);
     s.feet.material.color.setRGB(1 - 0.62 * nfT, 1 - 0.56 * nfT, 1 - 0.36 * nfT);   // unlit prints darken with the snow
@@ -4585,11 +4670,17 @@
     if (s.hudT <= 0 || !s.dockT) {
       s.hudT = 0.25;
       const h = $("hud"), d = $("dock");
+      /* Measuring the bars makes the browser lay the page out: at once when the window or what is shown changed, and
+         otherwise once a second (F-14). */
+      const sig = W + "|" + H + "|" + !(h && !h.hidden) + !(d && !d.hidden) + !(jb && !jb.hidden);
+      if (sig !== s.hudSig || !s.dockT || ++s.hudN >= 4) {
+      s.hudSig = sig; s.hudN = 0;
       s.hudB = h && !h.hidden ? h.getBoundingClientRect().bottom : 96;
       let dtTop = d && !d.hidden ? d.getBoundingClientRect().top : H - 96;
       if (jb && !jb.hidden && jb.offsetHeight) dtTop = Math.min(dtTop, jb.getBoundingClientRect().top);
       s.dockT = dtTop;
       s.jbRect = (jb && !jb.hidden && jb.offsetWidth) ? jb.getBoundingClientRect() : null;
+      }
     }
     const show = st === s && !s.cine && !s.busy && !s.intro && !s.card, base = U.clamp(H * 0.046, 38, 46);
     const half = base / 2;
@@ -4604,7 +4695,7 @@
       pn.o = 0;
       if (pn.vis || pn.el.style.opacity !== "0") {
         pn.vis = false;
-        pn.el.style.opacity = "0";
+        pn.el.style.opacity = pn.co = "0";
         pn.el.classList.remove("on");
       }
     };
@@ -4646,7 +4737,7 @@
     const active = [];
     inWorld.concat(keptEdge).forEach((it) => {
       it.pn.o += (1 - it.pn.o) * Math.min(1, dt * 6);
-      if (it.pn.o < 0.02) { if (it.pn.vis) { it.pn.vis = false; it.pn.el.style.opacity = "0"; it.pn.el.classList.remove("on"); } return; }
+      if (it.pn.o < 0.02) { if (it.pn.vis) { it.pn.vis = false; it.pn.el.style.opacity = it.pn.co = "0"; it.pn.el.classList.remove("on"); } return; }
       active.push(it);
     });
     const leftEdge = [], rightEdge = [];
@@ -4691,10 +4782,13 @@
       const it = active[i], pn = it.pn;
       if (it.edge) it.ang = Math.atan2(it.ty - it.y, it.tx - it.x);
       const k = it.edge ? 0.82 : U.clamp(1.3 - it.dist / 70, 0.85, 1.12);
-      pn.el.style.width = pn.el.style.height = base + "px";
-      pn.el.style.transform = "translate(" + (it.x - half).toFixed(1) + "px," + (it.y - half).toFixed(1) + "px) scale(" + k.toFixed(3) + ")";
-      pn.el.style.opacity = (pn.o * (it.edge ? 0.92 : 1)).toFixed(2);
-      pn.ar.style.transform = "rotate(" + it.ang.toFixed(3) + "rad) translateX(" + (half + 3).toFixed(0) + "px)";
+      // the page is only told what changed (F-14): a pin at the edge of a still picture costs nothing
+      const cw = base + "px", ct = "translate(" + (it.x - half).toFixed(1) + "px," + (it.y - half).toFixed(1) + "px) scale(" + k.toFixed(3) + ")";
+      const co = (pn.o * (it.edge ? 0.92 : 1)).toFixed(2), ca = "rotate(" + it.ang.toFixed(3) + "rad) translateX(" + (half + 3).toFixed(0) + "px)";
+      if (pn.cw !== cw) pn.el.style.width = pn.el.style.height = pn.cw = cw;
+      if (pn.ct !== ct) pn.el.style.transform = pn.ct = ct;
+      if (pn.co !== co) pn.el.style.opacity = pn.co = co;
+      if (pn.ca !== ca) pn.ar.style.transform = pn.ca = ca;
       if (!pn.vis) { pn.vis = true; pn.el.classList.add("on"); }
     }
   }
