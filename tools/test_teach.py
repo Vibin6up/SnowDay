@@ -51,11 +51,12 @@ def clean():
         DELETE FROM users WHERE google_sub LIKE 'seed-p12-%';
         DELETE FROM teacher_codes WHERE label = 'p-12 test'; DELETE FROM rate_limits;""")
 
-def person(who, name, role="student", approval=None):
+def person(who, name, role="student", approval=None, home=True):
     adult = role != "student"
     sql(f"""INSERT INTO users (public_id, google_sub, role, role_source, approval, email, email_domain, display_name, created_at) VALUES
         (LEFT(MD5('{who}'), 12), 'seed-p12-{who}', '{role}', '{'question' if adult else 'domain'}', '{approval or ('pending' if adult else 'none')}',
          {f"'{who}@school.example'" if adult else 'NULL'}, 'school.example', '{name}', UTC_TIMESTAMP());""")
+    if role == "parent" and home: sql(f"INSERT INTO home_openings (user_id, opened_at) SELECT id, UTC_TIMESTAMP() FROM users WHERE google_sub = 'seed-p12-{who}';")      # the owner opened classes at home for this one (D108)
     if adult: no_tour()
 
 def no_tour():
