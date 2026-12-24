@@ -12,7 +12,7 @@ from clay import *
 from _house import *
 import home_porch as HP
 
-ASSET = dict(id="home_lights", cls="house_part", version=1, title="Porch Lights: the strings", variants=["eave", "lit", "big"])
+ASSET = dict(id="home_lights", cls="house_part", version=2, title="Porch Lights: the strings", variants=["eave", "lit", "big"])
 EY, EZ = float(roof_y(ROOF_RUN)) - 0.16, ROOF_RUN + 0.13
 
 

@@ -12,27 +12,27 @@ from clay import *
 from _house import *
 import home_porch
 
-ASSET = dict(id="home_dress", cls="house_part", version=1, title="The classic door things", variants=["wreath", "lantern", "mat", "mailbox"])
+ASSET = dict(id="home_dress", cls="house_part", version=2, title="The classic door things", variants=["wreath", "lantern", "mat", "mailbox"])
 
 
 def wreath(lod):
     x, y, z = SPOT["wreath"]
-    R, r = 0.46, 0.15
-    seg, sides = Q(9, 7, 5), Q(4, 3, 3)
+    R, r = 0.47, 0.165
+    seg, sides = Q(10, 7, 5), Q(4, 3, 3)
     prof = [(R + r * math.cos(a), r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, sides + 1)]
     w = lathe(prof, seg)
     w = xf(w, (x, y, z - 0.06), rot=(math.pi / 2, 0, 0))
     if lod == 0:
-        wobble(w, 0.03, 0.12, 4)
+        wobble(w, 0.035, 0.12, 4)
     k = noise(w["v"], 0.16, 2)[:, None]
     parts = [paint(w, lambda v: lerp(A(*P.ROLE_RGB["pine"]), A(*P.ROLE_RGB["pine_light"]), k), fam="wool")]
     if lod < 2:
-        for sx in (-1, 1):                                       # the bow: two loops and two tails
-            parts.append(paint(ball((x + sx * 0.17, y - R + 0.02, z + 0.10), (0.17, 0.11, 0.07), Q(6, 5), Q(3, 2)), "berry", fam="wool"))
-            parts.append(paint(span((x + sx * 0.04, y - R - 0.02, z + 0.10), (x + sx * 0.20, y - R - 0.36, z + 0.10), 0.10, 0.03, 0.0), "berry", fam="wool"))
+        for sx in (-1, 1):                                       # plump storybook bow loops and softly angled tails
+            parts.append(paint(ball((x + sx * 0.18, y - R + 0.02, z + 0.11), (0.185, 0.12, 0.08), Q(6, 5), Q(3, 2)), "berry", fam="wool"))
+            parts.append(paint(span((x + sx * 0.04, y - R - 0.02, z + 0.11), (x + sx * 0.22, y - R - 0.39, z + 0.12), 0.11, 0.035, 0.0), "berry", fam="wool"))
     if lod == 0:
         for a in (0.6, 2.5, 3.7, 5.5):
-            parts.append(paint(ball((x + math.cos(a) * R, y + math.sin(a) * R, z + 0.10), 0.065, 4, 2), "berry", fam="gloss"))
+            parts.append(paint(ball((x + math.cos(a) * R, y + math.sin(a) * R, z + 0.11), 0.072, 4, 2), "berry", fam="gloss"))
     return parts
 
 
@@ -48,9 +48,12 @@ def lantern(lod):
 def mat(lod):
     x, y, z = SPOT["mat"]
     parts, n = [], Q(5, 3, 1)
+    if lod == 0:                                                 # cozy beveled woven mat backing rim
+        parts.append(paint(sbox((x, y + 0.008, z), (0.83, 0.009, 0.47), "y-"), "timber_dark", fam="wool"))
     for i in range(n):
         za, zb = z - 0.42 + 0.84 * i / n, z - 0.42 + 0.84 * (i + 1) / n
-        q = quadpart([(x - 0.78, y + 0.012, za), (x + 0.78, y + 0.012, za), (x + 0.78, y + 0.012, zb), (x - 0.78, y + 0.012, zb)], (0, 1, 0))
+        yy = y + (0.019 if lod == 0 else 0.012)
+        q = quadpart([(x - 0.78, yy, za), (x + 0.78, yy, za), (x + 0.78, yy, zb), (x - 0.78, yy, zb)], (0, 1, 0))
         parts.append(paint(q, slot="accent", slot2="fluff", mix=0.15 if i % 2 == 0 else 0.75, fam="wool"))
     return parts
 
@@ -68,8 +71,8 @@ def mailbox(lod):
         parts.append(paint(sbox((x + 0.39, 1.56, z + 0.05), (0.025, 0.24, 0.035)), "berry"))
         parts.append(paint(sbox((x + 0.39, 1.74, z - 0.07), (0.025, 0.09, 0.14)), "berry"))
     if lod == 0:
-        parts.append(mound((x, 1.70, z), (0.36, 0.17, 0.50), 8, 3, 12, 0.02))
-        parts.append(paint(disc((x, 1.40, z + 0.465), 0.08, 5), "brass", fam="metal"))
+        parts.append(mound((x - 0.03, 1.72, z + 0.02), (0.40, 0.20, 0.54), 8, 3, 12, 0.025))
+        parts.append(paint(disc((x, 1.40, z + 0.468), 0.09, 5), "brass", fam="metal"))
     elif lod == 1:
         parts.append(paint(sbox((x, 1.80, z), (0.30, 0.08, 0.42), "y-"), "snow_lit", fam="snow"))
     return parts

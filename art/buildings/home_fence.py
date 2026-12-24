@@ -9,7 +9,7 @@ import clay
 from clay import *
 from _house import *
 
-ASSET = dict(id="home_fence", cls="house_part", version=1, title="Yard fence", variants=["rail", "picket", "fort"])
+ASSET = dict(id="home_fence", cls="house_part", version=2, title="Yard fence", variants=["rail", "picket", "fort"])
 RUNS = [((-1.8, 13.5), (-7.4, 13.5)), ((-7.4, 13.5), (-7.4, 6.1)), ((1.8, 13.5), (7.4, 13.5)), ((7.4, 13.5), (7.4, 6.1))]
 SMALL = [((-1.8, 12.7), (-5.9, 12.7)), ((-5.9, 12.7), (-5.9, 6.6)), ((1.8, 12.7), (5.9, 12.7)), ((5.9, 12.7), (5.9, 6.6))]     # the rail fence: a small garden inside the lot (today's five spots are in it)
 ARBOR_H = 3.05
@@ -39,11 +39,11 @@ def rail(lod):
     for ri, (a, b) in enumerate(SMALL):
         pts = along(a, b, 1.87)
         for i, p in enumerate(pts):
-            h = 1.02 + 0.06 * ((i + ri) % 2)
-            parts.append(paint(sbox((p[0], h / 2, p[1]), (0.11, h / 2, 0.11), "y-"), "timber", fam="wood"))
+            h = 1.04 + 0.08 * ((i + ri) % 2)
+            parts.append(paint(sbox((p[0], h / 2, p[1]), (0.115, h / 2, 0.115), "y-"), "timber", fam="wood"))
             if lod < 2:
                 if lod == 0 or (i + ri) % 2 == 0:
-                    parts.append(mound((p[0] + 0.02, h - 0.01, p[1]), (0.18, 0.14, 0.18), Q(6, 4), Q(2, 1), i + ri * 7, 0.012))
+                    parts.append(mound((p[0] + 0.025, h - 0.01, p[1]), (0.20, 0.16, 0.20), Q(6, 4), Q(2, 1), i + ri * 7, 0.015))
         for y, sag in ((0.80, 0.03), (0.42, 0.02)):
             if lod == 2 and y < 0.5:
                 continue
@@ -80,11 +80,13 @@ def picket(lod):
                 if abs(t % 1.87) < 0.16 or abs(t % 1.87 - 1.87) < 0.16:
                     continue
                 c = A(*a) + d * t
-                h = 0.92 + 0.07 * math.sin(i * 1.7 + ri)
-                w = Q(0.125, 0.30)
-                pk = sbox((0, h / 2 + 0.06, 0), (w, h / 2, 0.035), "y-")
-                pk["v"][pk["v"][:, 1] > h, 0] *= 0.35               # a pointed top: the two upper corners pulled in
-                pk["v"][pk["v"][:, 1] > h, 1] += 0.12
+                bay = (t % 1.87) / 1.87
+                scallop = 0.14 * (2.0 * abs(bay - 0.5)) ** 1.6      # charming storybook scalloped picket wave rising toward each post
+                h = 0.86 + scallop + 0.03 * math.sin(i * 1.7 + ri)
+                w = Q(0.130, 0.30)
+                pk = sbox((0, h / 2 + 0.06, 0), (w, h / 2, 0.038), "y-")
+                pk["v"][pk["v"][:, 1] > h, 0] *= 0.30               # crisp storybook peaked picket top
+                pk["v"][pk["v"][:, 1] > h, 1] += 0.14
                 parts.append(paint(turn(pk, math.atan2(d[0], d[1]) + math.pi / 2, (c[0], 0, c[1])), slot="trim"))
     parts += arbor(lod)
     if lod < 2:                                                  # stepping stones from the ramp to the gate
@@ -100,18 +102,21 @@ def arbor(lod):
     parts = []
     z, hx, h = 13.5, 1.8, ARBOR_H
     for sx in (-1, 1):
-        parts.append(paint(box((sx * hx, h / 2, z), (0.14, h / 2, 0.14), 0.04, "y- y+"), slot="trim"))
+        parts.append(paint(box((sx * hx, h / 2, z), (0.145, h / 2, 0.145), 0.04, "y- y+"), slot="trim"))
+        if clay.LOD == 0:                                    # welcoming knee braces under the gate arbor beam
+            parts.append(paint(span((sx * (hx - 0.06), h - 0.55, z), (sx * (hx - 0.52), h - 0.06, z), 0.08, 0.09, 0.0, "z- z+"), slot="trim"))
+            parts.append(paint(box((sx * hx, 0.22, z), (0.20, 0.22, 0.20), 0.04, "y-"), slot="trim"))
         nrm = A(sx * 0.75, hx + 0.5, 0)
         nrm /= np.linalg.norm(nrm)
-        q = quadpart([(0, h + 0.85, z - 0.62), (0, h + 0.85, z + 0.62), (sx * (hx + 0.5), h + 0.10, z + 0.62), (sx * (hx + 0.5), h + 0.10, z - 0.62)], tuple(nrm))
+        q = quadpart([(0, h + 0.88, z - 0.65), (0, h + 0.88, z + 0.65), (sx * (hx + 0.54), h + 0.08, z + 0.65), (sx * (hx + 0.54), h + 0.08, z - 0.65)], tuple(nrm))
         parts.append(paint(q, slot="legs", slot2="fluff", mix=0.12))
         if lod < 2:
-            u = quadpart([(0, h + 0.72, z - 0.6), (sx * (hx + 0.46), h - 0.02, z - 0.6), (sx * (hx + 0.46), h - 0.02, z + 0.6), (0, h + 0.72, z + 0.6)], tuple(-nrm))
+            u = quadpart([(0, h + 0.74, z - 0.62), (sx * (hx + 0.50), h - 0.04, z - 0.62), (sx * (hx + 0.50), h - 0.04, z + 0.62), (0, h + 0.74, z + 0.62)], tuple(-nrm))
             u["ao"] *= 0.7
             parts.append(paint(u, slot="trim"))
-            for zz in (z - 0.62, z + 0.62):
-                parts.append(paint(span((0, h + 0.78, zz), (sx * (hx + 0.5), h + 0.03, zz), 0.07, 0.16, 0.0), slot="trim"))
-            parts.append(mound((sx * (hx * 0.52), h + 0.55, z), (hx * 0.52, 0.24, 0.56), Q(7, 5), 2, 40 + sx, 0.03, ))
+            for zz in (z - 0.65, z + 0.65):
+                parts.append(paint(span((0, h + 0.80, zz), (sx * (hx + 0.54), h + 0.01, zz), 0.075, 0.165, 0.0), slot="trim"))
+            parts.append(mound((sx * (hx * 0.52), h + 0.56, z), (hx * 0.55, 0.28, 0.60), Q(7, 5), 2, 40 + sx, 0.032))
         else:
             parts.append(paint(quadpart([(0, h + 1.0, z - 0.5), (0, h + 1.0, z + 0.5), (sx * hx * 0.8, h + 0.55, z + 0.5), (sx * hx * 0.8, h + 0.55, z - 0.5)], tuple(nrm)), "snow_lit", fam="snow"))
     parts.append(paint(box((0, h - 0.05, z), (hx + 0.2, 0.09, 0.10), 0.03), slot="trim"))
