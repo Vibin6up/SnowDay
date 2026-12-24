@@ -170,6 +170,13 @@
     }
   }
 
+  /** The hands must know the question on the board to tap its right answer. */
+  let watched = false;
+  function watch() { if (watched) return; watched = true; const w = SD.Whiteboard.setQuestion; SD.Whiteboard.setQuestion = function (q) { question = q; return w.apply(this, arguments); }; }
+  /* For tools/perf_games.py (G-56): the lap's own measuring and its hands, one game at a time, with no lap around them.
+     stop() gives what was recorded since record(): { dt, js, calls, tris }, one entry for each picture. */
+  Perf.tool = { HOOKS, hands, luck, watch, record, stop() { const r = rec; rec = null; return r; } };
+
   const rows = [], tests = {};
   let stopped = false, overlay = null, strip = null, endAt = 0;
   /**
@@ -251,7 +258,7 @@
     let hidden = document.hidden; document.addEventListener("visibilitychange", () => { hidden = hidden || document.hidden; });
     if (HOLD) SD.E.quality = "hold";   // the engine changes the level only while this says "auto"; every other name draws like "auto"
     overlay.remove(); running();
-    const w = SD.Whiteboard.setQuestion; SD.Whiteboard.setQuestion = function (q) { question = q; return w.apply(this, arguments); };
+    watch();
 
     const t = await place("title", "Title", 5 * k, {}); if (t) t.first = Math.round(titleAt);
     await place("town", "Town, first visit", 10 * k, { go() { const S = SD.save; if (!S.players.length) S.players.push(S.normPlayer({ name: "Speed lap", grade: 3, subject: "both" })); SD.App.enterHub(S.players[0]); }, there: inTown });
@@ -370,6 +377,8 @@
       results(Perf.report);
     };
     raf(ready);
+  } else if (window.SD_PERF_QUIET) {
+    /* a tool measures through Perf.tool: no panel, it would be part of what is measured */
   } else if (ask("perf") || SD.App) {
     const ready = () => { if (SD.App) toggle(); else if (document.readyState !== "complete") raf(ready); };
     raf(ready);
