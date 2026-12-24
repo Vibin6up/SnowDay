@@ -125,6 +125,7 @@
        ?set=ladder  the six steps of the ladder in a row            ?set=roofs   the eight roofs
        ?set=colours one home in the six free colour sets            ?set=themes  the big themes (&ids=cat,dog)
        ?set=street  ten lots in a row (&cam=town|walk|wide|high &at=3 the lot the camera stands at &mix=0 ladder only)
+       ?set=green   ten lots round a shared green, with children (&cam=above|middle|top &yaw=40 &kids=0 &mix=2)
      ================================================================================================================ */
   window.SDHomeSets = function (sets, V) {
     Kit.houseLoop = +(V.Q.loop || 0);
@@ -146,6 +147,10 @@
           if (k.indexOf("window_") === 0) { var r = w(S[k]); halos.push([r.x, r.y, r.z, 1.9]); }
         });
         var d = w(new T.Vector3(0, 0, 7.4)); pools.push([d.x, d.z, 2.4, 0.30]);
+        if ((o.steps || []).indexOf("porch_lights") >= 0) Object.keys(S).forEach(function (k) {
+          if (k.indexOf("lights_") !== 0) return; var p = w(S[k]); halos.push([p.x, p.y - 0.25, p.z, 0.95]);
+          if (+k.slice(7) % 2 === 0) { var g = w(new T.Vector3(S[k].x * 1.08, 0, S[k].z + 2.2)); pools.push([g.x, g.z, 2.6, 0.20]); }
+        });
         return h;
       });
     }
@@ -156,8 +161,8 @@
     }
     /* Night dressing made here, two draws for a whole street: pools of warm light on the snow, and soft halos. */
     function nightGlow() {
-      var P = Kit.palette.presets[V.PRESET]; if (P.lamp_power <= 0.3) return;
-      var pos = [], col = [], idx = [], seg = 16, c = new T.Color(P.lamp), k = Math.min(1, (P.lamp_power - 0.3) / 0.6);
+      var P = Kit.palette.presets[V.PRESET]; if (P.lamp_power <= 0.3 || Q.glow === "0") return;
+      var pos = [], col = [], idx = [], seg = 16, c = new T.Color(P.lamp).multiply(new T.Color(1.25, 0.80, 0.42)), k = Math.min(1, (P.lamp_power - 0.3) / 0.6);     // warmer than the lamp itself: on pale snow a pool must turn the snow amber, not white
       pools.forEach(function (p) {
         var b = pos.length / 3; pos.push(p[0], 0.03, p[1]); col.push(c.r * p[3] * k, c.g * p[3] * k, c.b * p[3] * k);
         for (var i = 0; i < seg; i++) { var a = i / seg * Math.PI * 2; pos.push(p[0] + Math.cos(a) * p[2], 0.03, p[1] + Math.sin(a) * p[2] * 0.8); col.push(0, 0, 0); idx.push(b, b + 1 + (i + 1) % seg, b + 1 + i); }
@@ -273,6 +278,107 @@
         jobs.push(V.place("tree_pine", { at: [Lt.x + ((t * 5) % 3 - 1) * 1.2, 0, Lt.z - 3 + ((t * 3) % 4) * 2.2], ry: t * 1.3, scale: s, lod: Q.lod != null ? V.LOD : d2 < near ? 0 : d2 < mid ? 1 : 2 })); spots.push([Lt.x, Lt.z - 1, 2.6]);
       }
       return Promise.all(jobs).then(function () { world(spots, 3); if (camName === "wide" || camName === "high") Kit.shared.fogR.value.set(260, 900); else Kit.shared.fogR.value.set(+(Q.fog0 || 50), +(Q.fog1 || 190)); });
+    };
+    /* ---- The green: ten lots round a shared green, every door facing it. The proposal for the multiplayer packages
+       (M-03, M-09, M-10), written down in art/DIRECTION.md 20. Four lots across the far end, three down each side,
+       the sides opened 20 degrees so that the mouth is wider than the far end; the open mouth is where the road
+       comes in and where the overview camera stands. ---- */
+    var GREEN = { pitch: 16, farZ: -34, farX: [-24, -8, 8, 24], sideX: 33, sideZ: -13, splay: 20, mid: [0, 2], ring: 16, pond: [0, 3, 9, 6], tree: [0, -48], play: [8.5, 12.5] };
+    function greenLot(i) {
+      if (i < 4) return { x: GREEN.farX[i], z: GREEN.farZ, ry: 0 };
+      var k = (i - 4) % 3, sx = i < 7 ? -1 : 1, a = GREEN.splay * Math.PI / 180;
+      return { x: sx * (GREEN.sideX + Math.sin(a) * GREEN.pitch * k), z: GREEN.sideZ + Math.cos(a) * GREEN.pitch * k, ry: -sx * (Math.PI / 2 - a) };
+    }
+    var GREEN_MIX = [{ steps: LADDER[3], colours: "navy", roof: "candy" }, { theme: "cat", steps: LADDER[2] }, { steps: ALL, colours: "barn_red" }, { theme: "workshop", steps: LADDER[1] },
+      { steps: LADDER[4], colours: "cream" }, { theme: "dog", steps: LADDER[2] }, { steps: LADDER[0], colours: "sage" },
+      { steps: LADDER[2], colours: "slate" }, { theme: "aquarium", steps: LADDER[1] }, { steps: LADDER[1], colours: "mustard" }];
+    var GREEN_MIX2 = [{ theme: "snowfort", steps: LADDER[1] }, { steps: LADDER[4], colours: "sage", roof: "toadstool" }, { theme: "icecastle", steps: ALL }, { steps: LADDER[2], colours: "mustard" },
+      { steps: LADDER[0], colours: "navy" }, { steps: LADDER[3], colours: "cream", roof: "rainbow" }, { theme: "cat", steps: LADDER[1] },
+      { theme: "dog", steps: LADDER[0] }, { steps: LADDER[1], colours: "barn_red" }, { steps: ALL, colours: "slate", roof: "icecrown" }];
+    sets.green = function () {
+      var list = Q.mix === "2" ? GREEN_MIX2 : Q.mix === "0" ? PLAIN : GREEN_MIX, jobs = [], spots = [], camName = Q.cam || "above", G = GREEN, mx = G.mid[0], mz = G.mid[1];
+      var near = +(Q.near || 34), mid = +(Q.mid || 80), eye, P = Kit.palette.presets[V.PRESET];
+      var yaw = +(Q.yaw || 0) * Math.PI / 180, dx = -Math.sin(yaw), dz = -Math.cos(yaw), kx = mx + +(Q.kx || 0), kz = mz + (Q.kz != null ? +Q.kz : 12);       // the child the town camera follows
+      if (camName === "middle") eye = [kx - dx * 11.5, 5.4, kz - dz * 11.5, kx + dx * 6, 2.3, kz + dz * 6, 42];        // the town's own camera: 11.5 behind and 5.4 above a child on the green
+      else if (camName === "top") eye = [0, 150, 6, 0, 0, 0, 42];
+      else eye = [0, 47, 84, 0, 0, -8, 42];                                                                           // above the mouth, looking in: all ten doors
+      if (Q.eye) { var e = Q.eye.split(",").map(Number); eye = e.concat([42]).slice(0, 7); }
+      cam.apply(null, eye);
+      var lodAt = function (x, z, n, m) { var d = Math.hypot(x - eye[0], z - eye[2], eye[1]); return Q.lod != null ? V.LOD : d < (n || near) ? 0 : d < (m || mid) ? 1 : 2; };
+      list.forEach(function (o, i) {
+        var L = greenLot(i), lod = lodAt(L.x + Math.sin(L.ry) * 5, L.z + Math.cos(L.ry) * 5);
+        o = Object.assign({ at: [L.x, L.z], ry: L.ry, lod: lod, phase: i * 0.17, still: V.LOW && lod > 0 }, o);
+        jobs.push(home(o).then(function (h) { return dress(h, i, lod); }));
+      });
+      /* packed-snow paths in one mesh: a ring round the green, a spur to every gate, the road in at the mouth */
+      var pos = [], idx = [], quad = function (ax, az, bx, bz, w) {
+        var l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l * w / 2, nz = (bx - ax) / l * w / 2, b = pos.length / 3;
+        pos.push(ax + nx, 0.008, az + nz, ax - nx, 0.008, az - nz, bx - nx, 0.008, bz - nz, bx + nx, 0.008, bz + nz); idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
+      };
+      for (var r = 0; r < 40; r++) { var a0 = r / 40 * Math.PI * 2, a1 = (r + 1) / 40 * Math.PI * 2; quad(mx + Math.sin(a0) * G.ring, mz + Math.cos(a0) * G.ring, mx + Math.sin(a1) * G.ring, mz + Math.cos(a1) * G.ring, 2.6); }
+      for (var j = 0; j < 10; j++) { var L = greenLot(j), gx = L.x + Math.sin(L.ry) * 13.2, gz = L.z + Math.cos(L.ry) * 13.2, d = Math.hypot(gx - mx, gz - mz); quad(gx, gz, mx + (gx - mx) / d * (G.ring - 0.6), mz + (gz - mz) / d * (G.ring - 0.6), 2.0); }
+      quad(mx, mz + G.ring - 0.6, mx, mz + 120, 5.2);
+      var rg = new T.BufferGeometry(); rg.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); rg.setIndex(idx); rg.computeVertexNormals();
+      V.scene.add(new T.Mesh(V.clayGeo(rg, "#" + new T.Color(P.ground).lerp(new T.Color(P.ground_shade), 0.5).getHexString(), 1), Kit.material()));
+      /* the skating pond: one flat piece of ice with a paler middle */
+      var fam = function (n) { for (var f = 0; f < Kit.palette.families.length; f++) if (Kit.palette.families[f].name === n) return f; return 0; };
+      var pg = new T.CircleGeometry(1, 28); pg.rotateX(-Math.PI / 2); pg.scale(G.pond[2], 1, G.pond[3]); pg.translate(G.pond[0], 0.02, G.pond[1]);
+      V.scene.add(new T.Mesh(V.clayGeo(pg, Kit.palette.roles.ice, fam("ice")), Kit.material()));
+      var bank = new T.RingGeometry(1, 1.12, 28); bank.rotateX(-Math.PI / 2); bank.scale(G.pond[2], 1, G.pond[3]); bank.translate(G.pond[0], 0.03, G.pond[1]);
+      V.scene.add(new T.Mesh(V.clayGeo(bank, Kit.palette.roles.snow_lit, 1), Kit.material()));
+      /* the big tree behind the far row, pines behind the lots, lanterns round the pond, a snowman */
+      var put = function (id, x, z, sc, ry, n, m) { if (Kit.manifest.assets[id]) { jobs.push(V.place(id, { at: [x, 0, z], ry: ry || 0, scale: sc, lod: lodAt(x, z, n, m) })); spots.push([x, z, sc * (id === "tree_pine" ? 1.9 : 0.5)]); } };
+      if (Q.trees !== "0") {
+        put("tree_pine", G.tree[0], G.tree[1], 2.7, 0.4);                                                       // the big tree stands behind the far row: a landmark that hides no home
+        [[-37, -30, 1.25], [37, -29, 1.2], [-33, -42, 1.0], [31, -44, 1.1], [-16, -45, 1.05], [16, -44, 0.95], [-47, -22, 1.1], [46, -20, 1.0], [-52, -6, 1.15], [53, -8, 1.05], [-57, 10, 1.0], [58, 9, 1.2], [-58, 30, 1.1], [57, 31, 0.95],
+          [-30, 36, 1.0], [31, 38, 1.1]].forEach(function (t, k) { put("tree_pine", t[0], t[1], t[2], k * 1.3); });
+      }
+      [[-10.8, 3], [10.8, 3], [-6.2, 9.4], [6.2, 9.4], [-6.2, -3.4], [6.2, -3.4]].forEach(function (l, k) { put("prop_lantern", l[0], l[1], 1.5, k); });
+      put("prop_snowman", G.play[0], G.play[1], 2.0, -0.5);
+      /* ten children: three run rings round the snowman on the green, three walk the ring path, four stand about */
+      var nk = Q.kids != null ? +Q.kids : 10, movers = [], L8 = Kit.houseLoop;
+      var KIDS = [{ run: 1, c: G.play, r: 3.4, a: 0 }, { run: 1, c: G.play, r: 3.4, a: 2.1 }, { run: 1, c: G.play, r: 3.4, a: 4.2 },
+        { walk: 1, c: G.mid, r: G.ring, a: 0.5, dir: 1 }, { walk: 1, c: G.mid, r: G.ring, a: 2.6, dir: -1 }, { walk: 1, c: G.mid, r: G.ring, a: 4.9, dir: 1 },
+        { clip: "wave", at: [0.6, 12.0], ry: 0.2 }, { clip: "cheer", at: [-7.4, 8.4], ry: 0.9 }, { clip: "idle", at: [-9.5, -13.5], ry: 2.4 }, { clip: "look", at: [12.5, -6.5], ry: -1.2 }];
+      var kidJobs = KIDS.slice(0, nk).map(function (kd, i) {
+        var at = kd.at ? [mx + kd.at[0], mz + kd.at[1]] : [kd.c[0] + Math.sin(kd.a) * kd.r, kd.c[1] + Math.cos(kd.a) * kd.r], d = Math.hypot(at[0] - eye[0], at[1] - eye[2], eye[1]), lod = Q.kidlod != null ? +Q.kidlod : d < 4.2 ? 0 : d < 10 ? 1 : 2;      // the kit's own rule (DIRECTION 7): near for a head of 120 px and more, far under 50 px; at this camera that is 4.2 m and 10 m
+        if (kd.at) spots.push([at[0], at[1], 0.34]);
+        return V.kidAt(Object.assign(V.classmate(i + 2), { at: [at[0], 0, at[1]], ry: kd.ry || 0, lod: lod, pose: "stand", props: false })).then(function (k) { k.userData.green = kd; k.userData.kidLod = lod; return k; });
+      });
+      jobs.push(Promise.all(kidJobs).then(function (ks) {
+        if (!ks.length) return;
+        return V.loadClips().then(function () {
+          ks.forEach(function (k, i) {
+            var kd = k.userData.green, name = kd.run ? "run" : kd.walk ? (L8 ? "look" : "walk") : kd.clip, c = Kit.clips[name], rate = 1;
+            if (L8 && c.loop) rate = Math.max(1, Math.round(L8 / c.dur)) * c.dur / L8;                                  // a film that loops: every clip closes after L8 seconds
+            var a = V.playOn(k, name, { at: (i * 0.37) % 0.6, rate: rate, spot: true }); a.every = k.userData.kidLod === 2 ? 3 : 1; a.tick = i;
+            if (kd.run || (kd.walk && !L8)) {
+              var v = c.speed * a.k * rate, w = v / kd.r;
+              if (L8) { w = Math.max(1, Math.round(w * L8 / (2 * Math.PI))) * 2 * Math.PI / L8; a.cur.rate = rate * w * kd.r / v; }
+              movers.push({ k: k, kd: kd, w: w * (kd.dir || 1) });
+            } else if (kd.walk) spots.push([k.position.x, k.position.z, 0.34]);
+          });
+        });
+      }));
+      return Promise.all(jobs).then(function () {
+        world(spots, 3);
+        /* the shade under the children who move: one small mesh, moved with them (one draw) */
+        var sp = [], sc = [], si = [], seg = 8, c = new T.Color(P.ground_shade);
+        movers.forEach(function () { var b = sp.length / 3; sp.push(0, 0, 0); sc.push(c.r * .62, c.g * .62, c.b * .78, .6); for (var q = 0; q < seg; q++) { sp.push(0, 0, 0); sc.push(c.r, c.g, c.b, 0); si.push(b, b + 1 + (q + 1) % seg, b + 1 + q); } });
+        var sg = new T.BufferGeometry(), pa = new T.Float32BufferAttribute(sp, 3); sg.setAttribute("position", pa); sg.setAttribute("color", new T.Float32BufferAttribute(sc, 4)); sg.setIndex(si);
+        if (movers.length) { var sm = new T.Mesh(sg, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })); sm.renderOrder = 1; sm.frustumCulled = false; V.scene.add(sm); }
+        V.tick = function (t) {
+          movers.forEach(function (m, i) {
+            var a = m.kd.a + m.w * t, x = m.kd.c[0] + Math.sin(a) * m.kd.r, z = m.kd.c[1] + Math.cos(a) * m.kd.r, b = i * (seg + 1) * 3;
+            m.k.position.set(x, 0, z); m.k.rotation.y = a + (m.w > 0 ? Math.PI / 2 : -Math.PI / 2);
+            pa.array[b] = x; pa.array[b + 1] = 0.013; pa.array[b + 2] = z;
+            for (var q = 0; q < seg; q++) { var an = q / seg * Math.PI * 2; pa.array[b + 3 + q * 3] = x + Math.cos(an) * 0.42; pa.array[b + 4 + q * 3] = 0.013; pa.array[b + 5 + q * 3] = z + Math.sin(an) * 0.36; }
+          });
+          pa.needsUpdate = true;
+        };
+        V.tick(+(Q.t || 0));
+        if (camName === "middle") Kit.shared.fogR.value.set(+(Q.fog0 || 50), +(Q.fog1 || 190)); else Kit.shared.fogR.value.set(170, 620);
+      });
     };
     /* Dressing a lot with the kit's own props at the decoration spots: enough to show the spots work and the yard is alive. */
     function dress(h, i, lod) {

@@ -4567,9 +4567,9 @@
    "contract": "1.4.0",
    "title": "Porch Lights: the strings",
    "file": "home_lights.big.glb",
-   "bytes": 23488,
-   "gzip": 6779,
-   "sha256": "e18c05b1d7817dcc52563c6f3fc061d75927bdc86a654a42f3e10866f2964abd",
+   "bytes": 23496,
+   "gzip": 6788,
+   "sha256": "546c171ddcbab12fa5b552baef0d6719f510541d7f270331640fe622cf17c015",
    "tris": [
     544,
     165,
@@ -4582,7 +4582,7 @@
    ],
    "lo": [
     -7.6059,
-    2.19,
+    2.2294,
     -1.9
    ],
    "hi": [
@@ -4603,8 +4603,8 @@
    "title": "Porch Lights: the strings",
    "file": "home_lights.eave.glb",
    "bytes": 16304,
-   "gzip": 4674,
-   "sha256": "5f66b1cc9dd95b88b14ca36b196392d7a37a6e0049237fa4aedfce97ee20d38d",
+   "gzip": 4663,
+   "sha256": "380aee222f3e73808028b759b618490c4ea8127885b460d1efe83482009988d0",
    "tris": [
     344,
     105,
@@ -4617,7 +4617,7 @@
    ],
    "lo": [
     -5.8759,
-    -1.25,
+    -1.235,
     -0.05
    ],
    "hi": [
@@ -4637,9 +4637,9 @@
    "contract": "1.4.0",
    "title": "Porch Lights: the strings",
    "file": "home_lights.lit.glb",
-   "bytes": 11260,
-   "gzip": 3355,
-   "sha256": "e7c459f23febc7a97cff2af324ebe4a67ace7070d861e073d22a628df17cc241",
+   "bytes": 11264,
+   "gzip": 3360,
+   "sha256": "49579e1cac1d6047f60f3dc0214bd49201da3df7ba96859770b795bf2202de3d",
    "tris": [
     212,
     63,
@@ -4652,7 +4652,7 @@
    ],
    "lo": [
     -6.35,
-    2.47,
+    2.485,
     5.3283
    ],
    "hi": [
@@ -6377,8 +6377,8 @@
  },
  "totals": {
   "files": 69,
-  "bytes": 3399036,
-  "gzip": 1443047,
+  "bytes": 3399048,
+  "gzip": 1443050,
   "tris_lod0": 83868,
   "clips": 36,
   "clip_bytes": 175228,

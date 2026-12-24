@@ -380,8 +380,9 @@
   };
 
   var homes = [], lampSpots = [];
-  if (window.SDHomeSets) window.SDHomeSets(sets, { Q: Q, scene: scene, camera: camera, look: look, place: place, buildWorld: buildWorld, tag: tag, lampSpots: lampSpots, homes: homes, clayGeo: clayGeo, kidAt: kidAt,
-    PRESET: PRESET, LOD: LOD, LOW: LOW, ground: function () { return ground; }, addTex: function (b) { extraTex += b; } });
+  var HV = { Q: Q, scene: scene, camera: camera, look: look, place: place, buildWorld: buildWorld, tag: tag, lampSpots: lampSpots, homes: homes, clayGeo: clayGeo, kidAt: kidAt, playOn: playOn, loadClips: loadClips, classmate: classmate,
+    PRESET: PRESET, LOD: LOD, LOW: LOW, ground: function () { return ground; }, addTex: function (b) { extraTex += b; }, tick: null };     // tick(seconds): a home page moves its own things (children who walk about)
+  if (window.SDHomeSets) window.SDHomeSets(sets, HV);
   var SDV = { renderer: renderer, scene: scene, camera: camera, kit: kitObjects, kids: kids, anims: anims, homes: homes };
   SDV.seek = function (t) { SDV_seek(t); draw(lastT); };
   SDV.pause = function (on) { PAUSED = on !== false; };
@@ -436,6 +437,8 @@
     var dt = Math.min(Math.max(t - lastT, 0), 0.1); lastT = t; if (anims.length && !PAUSED) { var a0 = performance.now(); tickAnim(dt * RATE); animMs = performance.now() - a0; }
     skyMat.uniforms.t.value = (homes.length && PAUSED ? homeT : t) * 0.2;
     if (homes.length && Q.still !== "1") { if (!PAUSED) homeT += dt; for (var hi = 0; hi < homes.length; hi++) SDKit.tickHouse(homes[hi], homeT); }
+    if (HV.tick) HV.tick(homeT);
+    if (homes.length) SDKit.shared.tw.value = homeT;                                 // ice and snow glints twinkle on the home pages (high quality only: low has no glints)
     if (Q.spin) kitObjects.forEach(function (o) { if (o.parent === scene) o.rotation.y += 0.01; });
     camera.lookAt(look); renderer.render(scene, camera);
   }

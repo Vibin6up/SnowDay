@@ -503,7 +503,7 @@ def string_lights(a, b, n=3, sag=0.28, k0=0, face=(0, 0, 1), r=0.15, ends=(True,
         V, C, T = [], [], []
         pts = [pts[0], a + (b - a) * 0.5 - A(0, sag, 0), pts[-1]]
         for i, p in enumerate(pts):
-            V += [p + A(0, 0.02, 0), p - A(0, r * 2.6, 0)]
+            V += [p + A(0, 0.02, 0), p - A(0, r * 1.7, 0)]
             C += [P.ROLE_RGB[BULBS[(k0 + i) % len(BULBS)]], P.ROLE_RGB[BULBS[(k0 + i + 2) % len(BULBS)]]]
         for i in range(len(pts) - 1):
             q = i * 2
