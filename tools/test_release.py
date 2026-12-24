@@ -59,7 +59,7 @@ def legal_pages(repo, tmp):
     plain = lambda s: " ".join(re.sub(r"<[^>]+>", " ", s).split())
     kept = [t for t in (plain(x) for l in lf.BOX.sub("", page).replace(" (draft)", "").split("\n") for x in lf.MARK.split(l)[::3]) if t]
     ok(all(t in plain(done) for t in kept), "every other word of the page is unchanged", [t for t in kept if t not in plain(done)][:3])
-    _, left = lf.fill("privacy.html", page.replace("for looking at the teacher page", "for running the teacher page"), mine)
+    _, left = lf.fill("privacy.html", page.replace("for looking around", "for running the teacher page"), mine)
     ok(len(left) == 1 and "not approved" in left[0], "words changed after the approval need a new one", left)
     try: ok(any("no name yet" in m for m in lf.fill("privacy.html", page.replace("[OPERATOR PHONE]", "[SHOE SIZE]"), mine)[1]), "a blank nobody named stops a release")
     except ValueError as e: ok(False, "a blank nobody named stops a release", e)
