@@ -10,7 +10,7 @@
 
   /* The light, written once and used in either stage: per pixel (quality "high") or per vertex (quality "low":
      the fragment stage is then one mix, which is what a weak, fill-bound Chromebook GPU needs). */
-  var UNI = "uniform vec3 sunDir, litC, shadeC, rimC, rimC2, fogC, lampC; uniform vec3 lampP[3]; uniform float lampK, glowK, grainK, night, skinK; uniform vec2 fogR;";
+  var UNI = "uniform vec3 sunDir, litC, shadeC, rimC, rimC2, fogC, lampC; uniform vec3 lampP[3]; uniform float lampK, glowK, grainK, night, skinK, tw; uniform vec2 fogR;";
   var LIGHT = [
     "float h3(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }",
     "vec3 sdLight(vec3 N, vec3 V, vec3 W, vec3 O, vec3 a, vec4 FA, vec4 FB, float g, float fg){",
@@ -38,7 +38,8 @@
     "  c += litC * spec * pow(nh, gloss) * smoothstep(-.1, .2, dot(N, sunDir));",
     "  c += a * sheen * .30 * pow(1. - abs(dot(N, V)), 1.6) * (.5 + .5 * b);",              // nap of wool, sheen of hair
     "  #ifndef SD_LOW",
-    "  float sp = step(.9965, h3(floor(O * 150.) + floor(dot(V, vec3(5., 3., 7.)) * 4.)));",
+    "  vec3 sc = floor(O * 150.);",                                      // glints twinkle: each one on its own beat (tw = seconds; 0 holds them still)
+    "  float sp = step(.9965, h3(sc + floor(dot(V, vec3(5., 3., 7.)) * 4. + tw * .7 + h3(sc + 3.) * 9.)));",
     "  c += litC * sp * sparkle * b * .55 * grainK;",
     "  #endif",
     "  c -= max(c - .84, 0.) * .40;",                                    // soft shoulder: snow never clips to flat white
@@ -132,7 +133,7 @@
       sunDir: { value: new T.Vector3(0, 1, 0) }, litC: { value: new T.Vector3(1, 1, 1) }, shadeC: { value: new T.Vector3(.6, .7, .9) },
       rimC: { value: new T.Vector3(1, 1, 1) }, rimC2: { value: new T.Vector3(1, 1, 1) }, fogC: { value: new T.Vector3(1, 1, 1) }, fogR: { value: new T.Vector2(30, 90) },
       lampC: { value: new T.Vector3(1, .8, .4) }, lampP: { value: [new T.Vector3(0, -99, 0), new T.Vector3(0, -99, 0), new T.Vector3(0, -99, 0)] }, lampK: { value: 0 },
-      glowK: { value: 1 }, grainK: { value: 1 }, night: { value: 0 }, skinK: { value: 0 }, grain: { value: grainTexture() }
+      glowK: { value: 1 }, grainK: { value: 1 }, night: { value: 0 }, skinK: { value: 0 }, tw: { value: 0 }, grain: { value: grainTexture() }
     };
   };
 
@@ -261,6 +262,7 @@
     Kit.decoded[key] = d; return d;
   }
 
+  Kit.decode = decode;
   /* Bones for one band: rest positions from the band table. */
   Kit.skeleton = function (band) {
     var C = Kit.manifest.contract, tb = C.bands[band].bones, bones = [], by = {}, inv = [];

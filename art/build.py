@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "kid"))            # the shared body makers
 sys.path.insert(0, os.path.join(HERE, "hair"))
+sys.path.insert(0, os.path.join(HERE, "buildings"))   # the shared house makers
 import clay
 import glb
 import kitspec as K
@@ -78,9 +79,13 @@ def build_one(base_id, path, out):
         rep = glb.write(os.path.join(out, aid + ".glb"), aid, meta["cls"], lods, socks, extras)
         rep.update(id=aid, cls=meta["cls"], version=meta.get("version", 1), title=meta.get("title", aid), source=os.path.relpath(path, os.path.dirname(HERE)).replace(os.sep, "/"),
                    source_hash=source_hash(path), sockets=sorted(socks), **extras)
-        for k in ("anchors", "notes", "study", "family", "needs"):
+        for k in ("anchors", "notes", "study", "family", "needs", "theme"):
             if k in meta:
                 rep[k] = meta[k]
+        if hasattr(m, "motion"):                               # a building's idle motions: {bone: {kind, pivot, axis, ...}} (contract 1.3)
+            mo = m.motion() if variant is None or m.motion.__code__.co_argcount == 0 else m.motion(variant)
+            if mo:
+                rep["motion"] = mo
         os.makedirs(os.path.join(HERE, ".build"), exist_ok=True)
         json.dump(rep, open(os.path.join(HERE, ".build", aid + ".json"), "w"), indent=1)
         print(f"BUILT {aid:28s} tris {rep['tris']}  verts {rep['verts']}  {rep['bytes']} bytes  {time.time() - t0:.1f}s", flush=True)

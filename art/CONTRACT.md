@@ -1,4 +1,4 @@
-# The Snow Day model contract (version 1.2.0)
+# The Snow Day model contract (version 1.4.0)
 
 This is the fixed interface between the art and the game. A model that keeps it can be re-made, re-sculpted or
 replaced with a hand-made one, and no game code changes (decision D58). A model that breaks it does not ship:
@@ -11,7 +11,7 @@ Every number below lives in **`art/kitspec.py`**. The build copies that file's d
 Contents: 1 file format · 2 units, axes, origin · 3 names · 4 colour and material · 5 detail levels and budgets ·
 6 skeletons · 7 sockets · 8 the head and the fit skull · 9 what is worn, and the fit rules · 10 expressions, face
 variety and skin · 11 animation clips · 12 the manifest · 13 versions and rollback · 14 what the checker tests ·
-15 assumptions about packages not built yet.
+15 assumptions about packages not built yet · 16 homes (1.3.0, 1.4.0).
 
 ## 1. File format
 
@@ -105,6 +105,11 @@ before gzip (all three levels together):
 | `prop_small` | 800 | 400 | 150 | 40 | 2.6 |
 | `tree` | 1,500 | 600 | 200 | 70 | 7.0 |
 | `building` | 6,000 | 2,500 | 800 | 260 | 14.0 |
+| `house_part` (one module of a home) | 2,600 | 1,300 | 400 | 120 | 17.0 |
+
+A **home** is several `house_part` files, or one themed `building` and a fence (section 16). The home without its
+fence obeys the `building` budget whatever the child owns; the fence has its own, 1,600 / 800 / 250
+(`contract.house.fence_tris`).
 
 A dressed child: 8,800 / 4,200 / 900 triangles (`contract.kid_dressed_tris`; 8,000 / 4,000 before 1.2.0) and **2 draw calls** (body with everything worn merged into one
 skinned mesh; head with hair and hat merged into another; at the far level both are merged into **1**). The figure
@@ -154,6 +159,9 @@ mittens (`covers: handL, handR`) hide them.
 turn at most 12° left or right and 9° up or down (`yaw_max`, `pitch_max`); past that the iris leaves the opening.
 
 ## 7. Sockets
+
+(Homes: section 16 gives the fixed places of the house sockets. `lamp_n` is new in 1.3.0: a porch or gate lamp,
+where the game may put one of its few real lights and a halo.)
 
 A socket is an empty node `sock_<name>` with unit scale; its +Y is up and +Z points out of the surface.
 `required` sockets must exist in every file of the class; no other names are allowed.
@@ -331,6 +339,8 @@ Pets: `idle, walk, run, sit, ride_sit, perch, happy, fly` (later packages; the s
                         "tris": [near, mid, far], "verts": [...], "lo": [x,y,z], "hi": [x,y,z],
                         "sockets": [...], "shapes": [...], "slot"?, "fit"?, "variant"?, "anchors"?,
                         "skeleton"?: "kid", "covers"?: [bones], "family"?, "needs"?,
+                        "theme"?: { "palette": {slot: colour}, "recolour": [slots] },          (a themed home)
+                        "motion"?: { "move1": { "kind", "pivot", "axis", "deg" | "amount", "period", "phase" } },
                         "source": "art/props/prop_lantern.py", "source_hash": "…" } },
   "clips": { "<pack>": { "file", "bytes", "gzip", "sha256", "clips": { "<name>": { dur, loop, fps, bytes, ... } } } },
   "totals": { "files", "bytes", "gzip", "tris_lod0", "clips", "clip_bytes", "clip_gzip" } }
@@ -363,14 +373,21 @@ bone that class may use (a head: `head, eyeL, eyeR, tail`), `covers` names child
 weights · manifest and palette agree with the files (hashes, counts) · every hair style has every variant · the
 hat-and-headphones rule · clip packs (section 11: bones, grid, lengths, unit rotations, hips limit, loops close,
 size, no root).
-`--selftest` builds 23 broken samples from the good files and requires each to fail (among them: a coat without
+Homes (section 16): every fixed spot of a `house_part` or a themed building is where `contract.house.spots` puts
+it, a themed building carries all of them · every vertex of a building follows exactly one of `base, move1, move2,
+move3` · every moving bone has a motion in the manifest and the reverse · every home the ladder, the roofs and the
+themes can ask for exists, stays inside the `building` budget without its fence, has at most 4 moving pieces, no
+socket twice, and all the building sockets, eight yard spots and the mailbox.
+`--selftest` builds 32 broken samples from the good files and requires each to fail (among them: a home whose door
+moved, a theme that lost a yard spot, a moving piece that bends, a home over the budget, a coat without
 weights, a head that follows a body bone, weights that do not sum, a bone number past the end, a hand shape on a
 head, a `covers` entry that is not a bone, headphone cups pushed up under the hat, a loop that does not close, a
 clip that moves the root, a rotation that is not unit length).
 
 Two more checks belong to the kit: `python3 tools/art_check/viewer_numbers.py --selftest` loads the viewer page in
 a browser and requires every dressed child to stay inside the triangle budget, 2 draw calls (1 far) and the
-contract's 27 bones, and a crowd of 30 to play clips; `tools/art_check/clip_check.py` measures every clip (section 11);
+contract's 27 bones, a crowd of 30 to play clips, and every home to be one draw call and one for each moving piece
+(one in all at the far level); `tools/art_check/house_numbers.py` prints what every home costs; `tools/art_check/clip_check.py` measures every clip (section 11);
 `tools/art.sh import-proof` sends the built head out as a `.blend` with shape keys and bone vertex groups and
 requires it to come back through `tools/art.sh import` with the same triangles, shapes, bones and sockets.
 Exit 0 pass, 1 fail, 2 cannot run.
@@ -382,8 +399,8 @@ Exit 0 pass, 1 fail, 2 cannot run.
    renames `COLOR_0` to its own attribute name the way the reference does. It keeps each LOD node's transform.
 2. **F-21 (quality levels).** Chooses the LOD per object (near / mid / far by screen size) and turns the grain
    texture off on low. The contract only promises that all three levels exist and are real steps.
-3. **M-03 / W-21 (houses and yards).** Buildings will carry the house sockets of section 7 with those names and
-   meanings; yard size steps add `yard_n` sockets and never renumber old ones. If those packages need other names,
+3. **M-03 / W-21 / W-41 (houses and yards).** The homes are built (A-38, A-57): section 16 is what those packages
+   read. Yard size steps add `yard_n` sockets and never renumber old ones. If those packages need other names,
    that is a minor contract change here, not code there.
 4. **A-14, A-15, A-16 (the new kid): built.** Bands are measured tables, not starting values; six hair styles
    ship all four variants. Not yet a rule: clearance between two worn layers, and what a `cap` hat and a `band`
@@ -402,3 +419,77 @@ Exit 0 pass, 1 fail, 2 cannot run.
 10. **The build (`tools/make_web.py`).** It leaves `assets/kit/` out of the built game (`SKIP_PATHS`) because no page
     loads it yet, and `tools/ci/dist_size.py` stops if any kit file is in the built copy. The package that loads the
     kit (F-23 or A-17) removes both lines.
+
+## 16. Homes (1.3.0; decorations, lights and smoke as modules, and their budgets: 1.4.0)
+
+A child's home is assembled, not loaded as one file. Everything here is data in `contract.house` of the manifest
+(`kitspec.py`: `HOUSE_*`); the reference reading is `SDKit.house()` in `art/viewer/homes.js`.
+
+**The lot.** Origin on the ground under the middle of the house, +Z toward the street. The house body is 10 wide
+and 5 deep (`footprint.half_x`, `half_z`); the deck is at y = 0.30 from z = 2.5 to 5.6 and a ramp (no steps: D23's
+ramps for every child) comes down to the ground at z = 8.1. The fence line is today's: front at z = 13.5 with the
+gate gap |x| < 1.8, sides at |x| = 7.4 back to z = 6.1.
+
+**The fixed spots** (`contract.house.spots`; the checker holds every home file to them within 0.02):
+
+| socket | x, y, z | what goes there |
+|---|---|---|
+| `door` | 0, 0.30, 2.5 | the door's foot; where the child stands to go in |
+| `mat` | 0, 0.31, 3.65 | door mat |
+| `wreath` | 0, 1.85, 2.7 | wreath, door sign |
+| `lanternL`, `lanternR` | ∓1.3, 2.5, 2.8 | wall lanterns beside the door |
+| `ramp` | 0, 0.30, 5.6 | top of the ramp |
+| `yard_0`, `yard_1` | ∓1.95, 0.30, 4.05 | on the deck (today's porchLeft, porchRight) |
+| `yard_2`, `yard_3`, `yard_4` | (-4.6, 0, 8.8), (-2.6, 0, 11.6), (4.6, 0, 9.2) | lawn (today's lawnLeft, lawnCenter, lawnRight) |
+| `yard_5`, `yard_6`, `yard_7` | (2.75, 0, 11.4), (-6.0, 0, 12.2), (6.1, 0, 12.3) | by the walk and the two front corners: open with Big Porch and Yard (`yard_count`: 5, then 8) |
+| `mailbox` | 2.3, 0, 13.8 | mailbox, outside the gate |
+| `landYard` | 0, 0, 10.6 | where a pet or a visitor lands: on the walk, which is always clear (1.4.0: it was at -5.6, 0, 5.6, which is now under the wrap-around porch; nothing in the game read it yet) |
+| `fence_0` to `fence_5` | the six corners of the fence line | fence lights and garlands run along them in order. They are the picket fence's and the fort wall's corners; the rail fence of the first two steps closes a smaller garden (|x| 5.9, z 6.6 to 12.7), so fence lights belong to Big Porch and Yard and later |
+
+This is a superset of the spots the game uses today (porchLeft, porchRight, lawnLeft, lawnCenter, lawnRight,
+mailbox and the door anchor); none moved. Each home also gives points of its own, which differ from home to home
+and are read from the sockets, never assumed: `roof` (the highest point, for a roof ornament), `landRoof`,
+`lights_0..n` (string lights, in order along the eaves), `lamp_n`, `window_n` (lit panes, for a glow at night),
+`chimney` and `smoke` where there is one.
+
+**Modules** (class `house_part`, base rule `frame`: built in the lot's frame, not centred):
+
+| file | variants | what it is |
+|---|---|---|
+| `home_body` | `s1`, `s2` | walls, windows, door: one storey (wall top y = 4.0) or two (7.0): `contract.house.wall_top` |
+| `home_porch` | `stoop`, `lit`, `big` | the deck and ramp; a gabled porch roof and two tall light masts beside the house; the wrap-around porch 14 wide with lean-to roofs, rails, a swing that sways and a bench, its corner posts the masts |
+| `home_roof` | `plain`, `star`, `candy`, `rainbow`, `toadstool`, `aurora`, `icecrown`, `woolhat` | built at y = 0 = the wall top: the assembler lifts it by `wall_top` of the body |
+| `home_castle` | `s1`, `s2` | Snow Castle Trim: two corner towers taller than the ridge with pointed caps, banners and pennants, snow battlements along the ridge |
+| `home_fence` | `rail`, `picket`, `fort` | the fence: a rail fence round a small garden; a picket fence round the whole lot with a roofed gate; `fort`, the snow-fort wall that comes with Snow Castle Trim |
+| `home_lights` (decoration) | `eave`, `lit`, `big` | Porch Lights' strings of coloured bulbs: along the eave and up the roof edges (`eave`: built at the wall top and lifted like a roof), and on the porch and out to the masts (`lit` or `big`, to match the porch) |
+| `home_dress` (decoration) | `wreath`, `lantern`, `mat`, `mailbox` | the classic door things every home starts with (today's game gives every home these); the game leaves one out when the child has put another thing at that spot |
+| `home_smoke` (decoration) | | chimney smoke, one moving piece; only with a roof that has the chimney (`chimney_roofs`); M-09 shows it when the child is online |
+| `theme_<name>` (class `building`) | `cat, dog, snowfort, icecastle, workshop, aquarium` | a whole house: replaces body, porch, roof and trim; the fence stays |
+
+**Which modules** (`kitspec.house_parts(steps, roof, theme)`): body `s2` with `two_storey`; porch `big` with
+`big_porch`, else `lit` with `porch_lights`; roof = the chosen special roof if `star_roof` is owned, else `star`
+with `star_roof`, else `plain`; `home_castle.<body>` with `castle_trim`; fence `fort` with `castle_trim`, else
+`picket` with `big_porch`, else `rail`. Decorations: the four `home_dress` files (or the ones asked for), `home_lights.eave`
+and `home_lights.lit|big` with `porch_lights`, `home_smoke` where the roof has a chimney. A theme replaces all but the
+decorations and the fence; a themed home has no eave strings of its own (the game hangs lights on its `lights_n`).
+`kitspec.house_split(parts)` gives (building, decorations, fence). Files whose id starts with an entry of
+`contract.house.lifted` are built at the wall top and lifted by `wall_top` of the body.
+
+**Colours.** One material a home. Slots: `main` walls, `trim`, `legs` roof, `accent` door and shutters, `fluff` the
+pale partner the others are mixed with. `contract.house.colours` has six sets. A themed home starts from its own
+`theme.palette` and takes from the child's set only the slots in `theme.recolour`.
+
+**Moving pieces.** A building may carry the bones `base, move1, move2, move3`; every vertex follows exactly one
+(weight 255), so a moving piece is rigid. What it does is data: `motion` in the manifest, kinds `spin` (round `axis`
+through `pivot`, one turn a `period`), `sway` (`deg` to each side) and `bob` (`amount` along `axis`). The assembler
+splits each moving bone's triangles into its own small mesh and moves that mesh's matrix: **no skinning shader, no
+bone uniforms**. At the far level, on reduced motion, and wherever the game wants one draw call, the moving pieces
+stay merged at their rest pose. At most 5 moving pieces in a home (`movers_max`; the top step has the star, two
+pennants, the swing and the smoke).
+
+**Cost.** One draw call for everything that stands still, fence and decorations included, and one for each moving
+piece. Triangle budgets, near / mid / far, checked for every home the ladder and the roofs can ask for: the building
+(body, porch, roof, castle trim together) 7,000 / 2,500 / 800 (`home_tris`); a theme 6,000 / 2,500 / 800 (the building
+class); the decorations together 1,500 / 700 / 220 (`dress_tris`); the fence 1,600 / 800 / 250. The near budget of an
+assembled building is 1,000 above the building class because the top step is six purchases in one picture and only
+the one or two homes nearest the camera are ever at the near level (DIRECTION 20 has the measurement).

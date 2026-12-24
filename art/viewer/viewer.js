@@ -70,7 +70,7 @@
     shadows = new T.Mesh(sg, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })); shadows.renderOrder = 1; scene.add(shadows);
   }
   function addGlowSprites() {
-    if (!lamps.length || SDKit.palette.presets[PRESET].lamp_power <= 0.3) return;
+    if (!lamps.length || homes.length || SDKit.palette.presets[PRESET].lamp_power <= 0.3) return;      // the home pages bring their own glow, in two draws
     var n = 32, d = new Uint8Array(n * n * 4);
     for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) { var r = Math.hypot(x - 15.5, y - 15.5) / 15.5, a = Math.max(0, 1 - r); a = a * a; d[(y * n + x) * 4] = 255; d[(y * n + x) * 4 + 1] = 200; d[(y * n + x) * 4 + 2] = 120; d[(y * n + x) * 4 + 3] = Math.round(a * 255); }
     glowTex = new T.DataTexture(d, n, n, T.RGBAFormat); glowTex.magFilter = T.LinearFilter; glowTex.minFilter = T.LinearFilter; glowTex.needsUpdate = true; extraTex += n * n * 4;
@@ -94,7 +94,7 @@
   function tag(text, at) { tags.push({ text: text, at: new T.Vector3(at[0], at[1], at[2]) }); }
 
   /* ---- the kid ---- */
-  var anims = [], animMs = 0, PAUSED = Q.t != null, RATE = +(Q.rate || 1), lastT = 0;
+  var homeT = 0, anims = [], animMs = 0, PAUSED = Q.t != null, RATE = +(Q.rate || 1), lastT = 0;
   function loadClips() { return Promise.all(SDKit.manifest.contract.clip_packs.map(SDKit.loadClips)); }
   /* Start a clip on a kid. A clip that is not a loop is played again and again here, so that it can be watched. */
   function playOn(k, name, o) {
@@ -379,19 +379,24 @@
     }
   };
 
-  var SDV = { renderer: renderer, scene: scene, camera: camera, kit: kitObjects, kids: kids, anims: anims };
+  var homes = [], lampSpots = [];
+  var HV = { Q: Q, scene: scene, camera: camera, look: look, place: place, buildWorld: buildWorld, tag: tag, lampSpots: lampSpots, homes: homes, clayGeo: clayGeo, kidAt: kidAt, playOn: playOn, loadClips: loadClips, classmate: classmate,
+    PRESET: PRESET, LOD: LOD, LOW: LOW, ground: function () { return ground; }, addTex: function (b) { extraTex += b; }, tick: null };     // tick(seconds): a home page moves its own things (children who walk about)
+  if (window.SDHomeSets) window.SDHomeSets(sets, HV);
+  var SDV = { renderer: renderer, scene: scene, camera: camera, kit: kitObjects, kids: kids, anims: anims, homes: homes };
   SDV.seek = function (t) { SDV_seek(t); draw(lastT); };
   SDV.pause = function (on) { PAUSED = on !== false; };
   /* Move every playing clip on by dt seconds and draw: a film is made of these, one picture each (tools/art_check/kid_film.py). */
-  SDV.step = function (dt) { PAUSED = true; tickAnim(dt); draw(lastT); };
+  SDV.step = function (dt) { PAUSED = true; tickAnim(dt); homeT += dt; draw(lastT); };
   SDV.stats = function () {
     var i = renderer.info, kt = 0, kb = 0, seen = {};
     kitObjects.forEach(function (o) { var a = o.userData.asset, L = a.lods[Math.min(o.userData.lod, a.lods.length - 1)]; kt += L.tris; if (!seen[a.id + o.userData.lod]) { seen[a.id + o.userData.lod] = 1; kb += L.bytes; } });
-    var kd = 0; kids.forEach(function (k) { kt += k.userData.tris; kd += k.userData.meshes.length; k.userData.meshes.forEach(function (m) { if (!seen[m.geometry.uuid]) { seen[m.geometry.uuid] = 1; kb += m.geometry.userData.bytes; } }); });
+    var hd = 0, ht = 0, hmax = 0, hdm = 0, hfar = 0; homes.forEach(function (h) { var u = h.userData; hd += u.draws; ht += u.tris; hmax = Math.max(hmax, u.tris); hdm = Math.max(hdm, u.draws); if (u.lod === 2) hfar = Math.max(hfar, u.draws); if (!seen[u.geoKey]) { seen[u.geoKey] = 1; kb += u.bytes; } }); kt += ht;
+    var kd = hd; kids.forEach(function (k) { kt += k.userData.tris; kd += k.userData.meshes.length; k.userData.meshes.forEach(function (m) { if (!seen[m.geometry.uuid]) { seen[m.geometry.uuid] = 1; kb += m.geometry.userData.bytes; } }); });
     var texBytes = (LOW ? 0 : SDKit.shared.grain.value.userData.bytes) + extraTex;                     // low never samples the grain, so it is never uploaded
     var ktm = 0, kdm = 0, kov = -1e9; kids.forEach(function (k) { ktm = Math.max(ktm, k.userData.tris); kdm = Math.max(kdm, k.userData.meshes.length); kov = Math.max(kov, k.userData.tris - k.userData.budget); });
     return { preset: PRESET, set: SET, lod: LOD, quality: SDKit.quality, draws: i.render.calls, triangles: i.render.triangles, kit_draws: kitObjects.length + kd, kids: kids.length, kid_draws: kd, kit_triangles: kt, kit_vertex_bytes: kb,
-      kid_tris_max: ktm, kid_draws_max: kdm, kid_over_budget: kids.length ? kov : 0, kid_bones: kids.length ? Object.keys(kids[0].userData.bones).length : 0,
+      kid_tris_max: ktm, kid_draws_max: kdm, kid_over_budget: kids.length ? kov : 0, kid_bones: kids.length ? Object.keys(kids[0].userData.bones).length : 0, homes: homes.length, home_draws: hd, home_draws_max: hdm, home_far_draws_max: hfar, home_tris: ht, home_tris_max: hmax,
       textures: i.memory.textures, texture_bytes: texBytes, kit_texture_bytes: 0, geometries: i.memory.geometries, programs: i.programs ? i.programs.length : 0, w: innerWidth, h: innerHeight };
   };
   /* Draw `frames` frames and wait for each to really finish (reading one pixel back forces it). Times in ms. */
@@ -430,7 +435,10 @@
   SDV_seek = function (t) { anims.forEach(function (a) { var c = a.cur, tt = c.c.loop ? t % c.c.dur : Math.min(t, c.c.dur); c.t = tt; a.layers.forEach(function (l) { l.t = t % l.c.dur; }); if (a.other) a.other.t = t % a.other.c.dur; a.tick = 0; a.old = null; a.walked = 0; }); tickAnim(0); };
   function draw(t) {
     var dt = Math.min(Math.max(t - lastT, 0), 0.1); lastT = t; if (anims.length && !PAUSED) { var a0 = performance.now(); tickAnim(dt * RATE); animMs = performance.now() - a0; }
-    skyMat.uniforms.t.value = t * 0.2;
+    skyMat.uniforms.t.value = (homes.length && PAUSED ? homeT : t) * 0.2;
+    if (homes.length && Q.still !== "1") { if (!PAUSED) homeT += dt; for (var hi = 0; hi < homes.length; hi++) SDKit.tickHouse(homes[hi], homeT); }
+    if (HV.tick) HV.tick(homeT);
+    if (homes.length) SDKit.shared.tw.value = homeT;                                 // ice and snow glints twinkle on the home pages (high quality only: low has no glints)
     if (Q.spin) kitObjects.forEach(function (o) { if (o.parent === scene) o.rotation.y += 0.01; });
     camera.lookAt(look); renderer.render(scene, camera);
   }
@@ -440,17 +448,24 @@
   }
   function bar() {
     var b = document.getElementById("bar"), link = function (label, k, v) { var q = Object.assign({}, Q); q[k] = v; var a = document.createElement("a"); a.textContent = label; a.href = "?" + Object.keys(q).map(function (x) { return x + "=" + encodeURIComponent(q[x]); }).join("&"); if ((Q[k] || { set: "props", preset: "golden", lod: "0", q: "high" }[k]) === String(v)) a.className = "on"; b.appendChild(a); };
-    ["props", "kid", "bands", "compare", "poses", "faces", "hairs", "row", "crowd", "clips"].forEach(function (s) { link(s, "set", s); });
+    ["props", "kid", "bands", "compare", "poses", "faces", "hairs", "row", "crowd", "clips", "house", "ladder", "roofs", "colours", "themes", "street"].forEach(function (s) { link(s, "set", s); });
     ["golden", "aurora", "morning", "midday", "twilight", "indoors"].forEach(function (p) { link(p, "preset", p); });
     [0, 1, 2].forEach(function (l) { link("lod " + l, "lod", l); });
     link("high", "q", "high"); link("low", "q", "low");
   }
 
   SDV.ready = SDKit.load("../../assets/kit/").then(function () { return (sets[SET] || sets.props)(); }).then(function () {
+    if (lampSpots.length) { var cp = camera.position; lampSpots.sort(function (a, b) { return a.distanceTo(cp) - b.distanceTo(cp); }); lampSpots.slice(0, SDKit.palette.max_lamps).forEach(function (p) { lamps.push(p); }); }
+    var fogKeep = homes.length ? SDKit.shared.fogR.value.clone() : null;
     var P = SDKit.setPreset(PRESET, lamps.slice(0, SDKit.palette.max_lamps));
+    if (fogKeep && fogKeep.x !== 30) SDKit.shared.fogR.value.copy(fogKeep);
     skyMat.uniforms.top.value.copy(hexv(P.sky[0])); skyMat.uniforms.mid.value.copy(hexv(P.sky[1])); skyMat.uniforms.low.value.copy(hexv(P.sky[2]));
     skyMat.uniforms.night.value = PRESET === "aurora" ? 1 : 0; skyMat.uniforms.a1.value.copy(hexv(SDKit.palette.roles.aurora_green)); skyMat.uniforms.a2.value.copy(hexv(SDKit.palette.roles.aurora_violet));
     addGlowSprites(); camera.updateProjectionMatrix(); bar();
+    if (Q.sil && homes.length) {                                   // flat black on white: only the outline is left to tell one home from another
+      scene.children.forEach(function (c) { if (!(c.userData.house || kitObjects.indexOf(c) >= 0)) c.visible = false; });
+      scene.overrideMaterial = new T.MeshBasicMaterial({ color: 0x141018 }); renderer.setClearColor(0xffffff);
+    }
     var t0 = performance.now();
     (function loop() { draw((performance.now() - t0) / 1000); if (!SDV.last) hud(SDV.stats()); requestAnimationFrame(loop); })();
     draw(0); layoutTags(); SDV.ok = true; return SDV;
