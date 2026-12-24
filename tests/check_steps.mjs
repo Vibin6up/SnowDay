@@ -6,10 +6,13 @@
 //   - every number a step uses stands in the question (its words, its picture's arguments), is a known fact, or comes from an earlier step
 //   - no number is said that is not one of those; what is shown before the answer (ask) and the ready-made grid hold no result
 //   - as many steps as the question needs; no level or standard code; exactly one choice is right
+//   - what a tag says about a wrong choice is true for these numbers (tests/lib/slips.mjs; the stories: check_words.mjs), and no choice is under zero
+//   - no word for a method that comes in a later grade
 //   - a wrong choice with a mistake's tag has its sentence, and content/error_tags.json lists the same tags
 import fs from "node:fs";
 import path from "node:path";
 import { loadGame, pageScripts, WORD_FILES, ROOT } from "./lib/game.mjs";
+import { tooEarly, untrue } from "./lib/slips.mjs";
 
 const args = process.argv.slice(2), only = []; let N = 2000, SEED = 1;
 for (let i = 0; i < args.length; i++) { if (args[i] === "--n") N = +args[++i]; else if (args[i] === "--seed") SEED = +args[++i]; else only.push(args[i]); }
@@ -27,7 +30,7 @@ const inPictures = () => drawn.flatMap(([k, a]) => k === "clock" ? [a[0], Math.f
   : k === "group" ? [a[1], a[2] && a[2].gone || 0] : a.filter((x) => typeof x === "number"));
 /* Facts a child knows and the question does not say, by skill. */
 const FACTS = { m1_tensones: [10], m1_time: [], m1_coins: [1, 5, 10, 25], m2_placevalue: [1, 10, 100], m2_time5: [5], m3_time1: [5], m3_mult: [0, 1], m3_fractions: [0, 1], m4_factors: [1, 3, 5, 7], m4_mult: [10], m5_mult: [10],
-  m4_fracAddLike: [1], m4_decimals: [100], m4_angles: [90], m5_decPlace: [1, "0.1", "0.01", "0.001", 5, 0], m5_decOps: [10, 1, 2, 3], m5_convert: [1, 12, 3, 36, 100, 10, 1000, 60, 16, 4, 24, 7], m0_next: [1], m4_words: [60], m5_words: [100] };
+  m4_fracAddLike: [1], m4_decimals: [100], m4_angles: [90], m5_decPlace: [1, "0.1", "0.01", "0.001", 5, 0], m5_decOps: [10, 1, 2, 3], m5_convert: [1, 12, 3, 36, 100, 10, 1000, 60, 16, 4, 24, 7], m0_next: [1], m4_words: [60], m5_words: [100, 1] };
 const UNIT = { "foot inches": 12, "yard feet": 3, "yard inches": 36, "meter centimeters": 100, "centimeter millimeters": 10, "kilometer meters": 1000, "kilogram grams": 1000, "liter milliliters": 1000, "hour minutes": 60,
   "minute seconds": 60, "pound ounces": 16, "gallon quarts": 4, "day hours": 24, "week days": 7 };
 
@@ -66,6 +69,7 @@ const REPLAY = {
   coin: (v) => ({ 1: "penny", 5: "nickel", 10: "dime" })[v[0]], know: (v) => v[0], count: (v) => v[0], read: (v) => v[0],
   shape: (v, r) => SIDES[r] === v[0], between: (v, r) => r[1] - r[0] === v[1] && r[0] % v[1] === 0 && r[0] <= v[0] && v[0] < r[1],
   nearest: (v) => (v[0] - v[1] < v[2] - v[0] ? v[1] : v[2]), frac: (v, r) => r.n === v[0] && r.d === v[1],
+  divide: (v) => ({ q: Math.floor(v[0] / v[1]), r: v[0] % v[1] }), up: (v) => v[0].q + 1, full: (v) => v[0].q, left: (v) => v[0].r,          // a story with something left over
   fit: (v) => Math.floor(v[0] / v[1]), remainder: (v, r) => r.q === v[0] && r.r === v[1],
   pick: (v) => v[0], prime: (v) => { for (let k = 2; k * k <= v[0]; k++) if (v[0] % k === 0) return false; return v[0]; },
   common: (v, r) => v.every((x) => r % x.d === 0) && !Array.from({ length: r - 1 }, (_, i) => i + 1).some((x) => v.every((y) => x % y.d === 0)),
@@ -96,7 +100,7 @@ const numbers = (t) => (String(t).match(/\d[\d,]*(?:\.\d+)?/g) || []).map((x) =>
 const flat = (v) => (Array.isArray(v) ? v.flatMap(flat) : v && typeof v === "object" ? Object.values(v).flatMap(flat) : [String(v)]);
 const used = new Set();
 
-function check(id, q, bad) {
+function check(id, q, bad, grade) {
   const M = q.model; if (!M || !Array.isArray(M.steps) || !M.steps.length) return bad("no model");
   const right = q.answers.filter((a) => a.correct), key = right[0]; if (right.length !== 1) return bad("not one right answer");
   const words = [q.title, plain(q.body), q.speak, ...(q.parts || []).map((x) => x.say)].join(" "), asked = numbers(words), pics = inPictures(), facts = (FACTS[id] || []).map(String), choices = q.answers.flatMap((a) => numbers(a.text));
@@ -165,6 +169,9 @@ function check(id, q, bad) {
   if (M.setup) M.setup.rows.forEach((x) => { if (!asked.includes(x)) bad(`the grid holds ${x}`); });
   /* Mistakes. */
   if (key.why || key.feedback) bad("the right answer has a mistake's tag");
+  const early = [q.title, plain(q.body), q.speak, ex, q.explainSay, ...M.steps.map((s) => s.ask), ...q.answers.map((a) => a.feedback)].map((x) => tooEarly(String(x || ""), grade)).find(Boolean); if (early) bad(`the word "${early}" comes in a later grade`);
+  if (q.answers.some((a) => /^[-−]\s*[\d.]/.test(String(a.text)) || a.value < 0)) bad("a choice under zero");
+  if (!/_words$/.test(id)) q.answers.forEach((a) => { const no = a.why && untrue(id, a, q, drawn); if (no) bad("not true: " + no); });
   q.answers.forEach((a) => { if (!a.why) return; used.add(a.why); if (!TAGS[a.why] || a.feedback !== TAGS[a.why]) bad("no sentence for the tag " + a.why); });
 }
 const show = (v) => (typeof v === "object" ? JSON.stringify(v) : String(v));
@@ -175,7 +182,7 @@ for (const s of skills) for (const g of s.grades) {
   const errs = new Map(), steps = new Set(); let wrong = 0, tagged = 0, choices = 0, longest = 0;
   for (let i = 0; i < N; i++) {
     drawn = []; const q = s.make(g); let hit = false;
-    try { check(s.id, q, (what) => { hit = true; const k = what.replace(/[\d.,/]+/g, "#").slice(0, 60); if (!errs.has(k)) errs.set(k, `${q.title}: ${what}`); }); }
+    try { check(s.id, q, (what) => { hit = true; const k = what.replace(/[\d.,/]+/g, "#").slice(0, 60); if (!errs.has(k)) errs.set(k, `${q.title}: ${what}`); }, g); }
     catch (e) { hit = true; errs.set("stopped", `${q.title}: ${e.stack.split("\n").slice(0, 2).join(" ")}`); }
     if (hit) wrong++;
     if (q.model) { steps.add(q.model.steps.length); tagged += q.answers.filter((a) => a.why).length; } choices += q.answers.length - 1; longest = Math.max(longest, plain(q.explain).length);

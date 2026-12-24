@@ -15,7 +15,8 @@
 (function (SD) {
   "use strict";
   const BLANK = "▢", PLACES = ["ones", "tens", "hundreds", "thousands", "ten thousands"], cap = (s) => s[0].toUpperCase() + s.slice(1);
-  /** Known mistakes: the tag on a wrong answer -> what the child is told. No numbers in them, so that each can be recorded
+  /** Known mistakes: the tag on a wrong answer -> what the child is told. It must be true for the very numbers of the question: the
+      checkers work out what the mistake would give (tests/lib/slips.mjs), and a tag they cannot work out is refused. No numbers in them, so that each can be recorded
       once. The same tags with a line for the teacher: content/error_tags.json. */
   const TAGS = {
     "off-by-one": "So close! You are just one off.",
@@ -64,7 +65,7 @@
     "kept-old-tops": "When the bottom number changes, the top changes too.",
     "multiplied-bottom": "Multiply only the top. The size of the parts stays the same.",
     "skipped-divide": "You multiplied. You still need to divide by the bottom number.",
-    "stopped-early": "That is only the first step. Keep going.",
+    "stopped-early": "That is only the first step. There is one more.",
     "found-the-rest": "That is the other part, the one left over.",
     "longer-is-bigger": "More digits do not make a decimal bigger. Look at the tenths first.",
     "dropped-point": "The decimal point is missing.",
@@ -84,7 +85,15 @@
     "subtracted-at-end": "Good start! The last step adds, but you took away.",
     "wrong-first-step": "Look at the first step again. Is it adding or taking away?",
     "added-all": "You added all the numbers. Think about what happens in the story.",
-    "multiplied": "You multiplied. This one asks you to divide."
+    "multiplied": "You multiplied. This one asks you to divide.",
+    "group-size-off": "Each group is one too big or one too small. Check how many are in each group.",
+    "story-number": "That number is in the story. What does the question ask?",
+    "one-hour-only": "That is for just one hour. The story has more hours.",
+    "divided": "You divided. This one asks how many more.",
+    "left-some-out": "Some are left over. They need a place too.",
+    "counted-part-group": "The last one is not full, so it does not count.",
+    "gave-the-remainder": "That is what is left over. The question asks for something else.",
+    "gave-the-groups": "That is how many groups there are. The question asks what is left over."
   };
 
   /* ---------- Exact numbers ---------- */
@@ -204,6 +213,8 @@
   const LONG = 170;                 // letters the reason after a miss may have, so that the card and the games' banners can show it
   /** The reason in words: all the steps, or the short line when they are too many. */
   Model.explain = (o) => { const all = o.steps.map((s) => s.say).join(" "); return o.short && all.length > LONG ? o.short : all; };
+  /** For a wrong answer that no known mistake gives: true for any of them. */
+  Model.PLAIN = "Look again at what the question asks.";
   Model.show = show; Model.dec = dec; Model.TAGS = TAGS; Model.BLANK = BLANK;
   SD.Model = Model;
 })(window.SD);

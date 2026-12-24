@@ -48,6 +48,9 @@ Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with 
 - `node tests/check_words.mjs` works every word problem again from its own words (300 per story and size). A changed or new story: write
   how it is solved into KEY there, then `node tests/check_words.mjs --doc` makes `docs/content/word-problems-for-review.md` again.
   `python3 tools/test_words.py` looks at them in the browser.
+- What a child is told about a wrong answer must be true for the numbers of that question. `tests/lib/slips.mjs` works out what each mistake
+  gives, for every math skill, apart from the game. A new mistake tag needs its line there; without one the checkers refuse it. The same file
+  holds the words of methods that a grade has not met yet ("carry" before grade 2).
 
 ## What a pass does not prove
 

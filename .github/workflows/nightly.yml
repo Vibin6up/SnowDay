@@ -42,6 +42,8 @@ jobs:
             informational: true
           - name: picture questions and first-time tour
             tests: test_k_level test_firstrun
+          - name: word problems
+            tests: test_words
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

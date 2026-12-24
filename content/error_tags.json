@@ -65,5 +65,13 @@
   {"id": "subtracted-at-end", "teacher": "Did the first step right, then subtracted where the last step adds."},
   {"id": "wrong-first-step", "teacher": "Mixed up adding and subtracting in the first of two steps."},
   {"id": "added-all", "teacher": "Added every number in the story without looking at what happens in it."},
-  {"id": "multiplied", "teacher": "Multiplied where the problem asks to divide."}
+  {"id": "multiplied", "teacher": "Multiplied where the problem asks to divide."},
+  {"id": "group-size-off", "teacher": "Multiplied with one too many or one too few in every group."},
+  {"id": "story-number", "teacher": "Gave a number from the story instead of working one out."},
+  {"id": "one-hour-only", "teacher": "Changed only one hour to minutes."},
+  {"id": "divided", "teacher": "Divided (how many times as many) where the problem asks how many more."},
+  {"id": "left-some-out", "teacher": "Dropped the remainder where one more group is needed to hold it."},
+  {"id": "counted-part-group", "teacher": "Rounded up where only full groups count."},
+  {"id": "gave-the-remainder", "teacher": "Gave the remainder instead of the number of groups."},
+  {"id": "gave-the-groups", "teacher": "Gave the number of groups instead of the remainder."}
 ]

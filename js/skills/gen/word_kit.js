@@ -8,9 +8,12 @@
              A function works a number out from the ones before it. ok refuses a set that would not make sense.
      story   sentences parted by "|". {a} = a number, ${a} = dollars, {a}¢ = cents, {A} {B} = two names
      steps   [op, x, y, what this step finds]: x and y are numbers' letters, 1 = the result of the first step, "60!" = a known fact.
-             One step or two: exactly as many as the story really needs.
+             One step or two: exactly as many as the story really needs. ["×", x, y] is x groups of y.
+             ["÷R", x, y] divides with a remainder; then "up" (one more group for the rest), "full" (only whole groups) or "left" (what is left).
      extra   [where, sentence with {x}, range]: a number nobody needs. Only at size 4.
-     o       { wrong: (v) => [[value, tag]] } mistakes that only this story invites
+     o       { wrong: (v) => [[value, tag]] } mistakes that only this story invites; { most: (v) => n } the most the answer could be in this
+             story's world (what there was, what was paid): no choice goes over it; { counts: true } the answer of a ÷ counts groups
+   The question stands above the story, so it must make sense before the story is read: no "they", "that", "it" in it.
    Sizes 1 to 3 are small, middle and full-size numbers for the grade; size 4 is size 3 with the extra number.
 
    Everything else is made from the steps, so it cannot disagree with the story: the solution model, where in the story each of its
@@ -45,64 +48,84 @@
     return r / 100;
   }
   const isSum = (op) => op === "+" || op === "−", other = { "+": "−", "−": "+" };
-  function mistakes(S, v, end) {
-    const out = [], put = (x, tag) => out.push([x, tag]), val = (k, first) => (k === 1 ? first : v[k] !== undefined ? v[k] : parseInt(k, 10));
-    const [p, q] = S, x = val(p[1]), y = val(p[2]), r1 = calc(p[0], x, y), fact = [p[1], p[2]].some((k) => /!$/.test(k));
-    if (!q) {
+  /** [value, tag] of every mistake that these numbers allow. What the child is told about each must be true for this very item. */
+  function mistakes(t, v, r, g) {
+    const out = [], put = (x, tag) => out.push([x, tag]), val = (k, first) => (k === 1 ? first : v[k] !== undefined ? v[k] : parseInt(k, 10)), end = r[r.length - 1];
+    const [p, q] = t.steps, x = val(p[1]), y = val(p[2]), r1 = r[0], fact = [p[1], p[2]].some((k) => /!$/.test(k)), told = Object.keys(v).filter((k) => t.told.includes(k)).map((k) => +v[k]);
+    if (p[0] === "÷R") {                                       // sharing with something left over
+      const { q: n, r: left } = r1;
+      put(left, "gave-the-remainder"); put(x - y, "subtracted-not-divided");
+      if (q[0] === "up") put(n, "left-some-out"); if (q[0] === "full") put(n + 1, "counted-part-group"); if (q[0] === "left") put(n, "gave-the-groups");
+      put(+end + 1, "off-by-one"); put(end - 1, "off-by-one");
+    } else if (!q) {
       if (p[0] === "+") put(Math.abs(x - y), "subtracted");
       if (p[0] === "−") put(+x + +y, "added");
-      if (p[0] === "×") { put(+x + +y, "added-factors"); [y, x].forEach((z) => { if (!fact) { put(r1 - z, "one-group-off"); put(+r1 + +z, "one-group-off"); } }); }
-      if (p[0] === "÷") { put(x - y, "subtracted-not-divided"); put(r1 - 1, "one-group-off"); put(+r1 + 1, "one-group-off"); if (x * y <= 40 * r1) put(x * y, "multiplied"); }
-      if (isSum(p[0])) put(careless(p[0], x, y), p[0] === "+" ? "no-regroup" : "flipped-digits");
+      if (p[0] === "×") { put(+x + +y, "added-factors"); [-1, 1].forEach((d) => { put(+r1 + d * y, "one-group-off"); put(+r1 + d * x, "group-size-off"); }); }       // x groups of y
+      if (p[0] === "÷") { put(x - y, "subtracted-not-divided"); if (t.counts) [-1, 1].forEach((d) => put(+r1 + d, "one-group-off")); if (x * y <= 40 * r1) put(x * y, "multiplied"); }
+      const c = isSum(p[0]) && g > 1 ? careless(p[0], x, y) : 0;          // grade 1 has no columns yet
+      if (c && (p[0] === "−" || c >= Math.max(x, y))) put(c, p[0] === "+" ? "no-regroup" : "flipped-digits");
     } else {
       put(r1, "stopped-early");
-      const last = (a) => calc(q[0], val(q[1], a), val(q[2], a)), z = q[1] === 1 ? val(q[2]) : val(q[1]);
+      const last = (a) => calc(q[0], val(q[1], a), val(q[2], a)), z = q[1] === 1 ? val(q[2]) : val(q[1]), twice = q.includes(p[1]) || q.includes(p[2]);
       if (isSum(q[0])) put(Math.abs(calc(other[q[0]], val(q[1], r1), val(q[2], r1))), q[0] === "+" ? "subtracted-at-end" : "added-at-end");
       else if (q[0] === "×") put(+r1 + +z, "added-factors"); else put(r1 - z, "subtracted-not-divided");
       if (!fact) [x, y].forEach((a) => put(last(a), "skipped-first-step"));
-      if (isSum(p[0])) put(last(calc(other[p[0]], x, y)), "wrong-first-step"); else if (p[0] === "×" && !fact) put(last(+x + +y), "added-factors");
-      if (isSum(p[0]) !== isSum(q[0])) {                      // the other step first
-        if (q[1] === 1) put(calc(p[0], x, calc(q[0], y, z)), "wrong-order"); else put(calc(p[0], calc(q[0], z, x), y), "wrong-order");
-      }
-      if ([p[0], q[0]].some((o) => o !== "+") && !fact) put(+x + +y + +z, "added-all");
+      if (isSum(p[0])) put(last(Math.abs(calc(other[p[0]], x, y))), "wrong-first-step"); else if (p[0] === "×" && !fact) put(last(+x + +y), "added-factors");
+      if (isSum(p[0]) !== isSum(q[0]) && q[1] === 1 && !twice) put(calc(p[0], x, calc(q[0], y, z)), "wrong-order");      // the other step first
+      if (t.steps.some((s) => s[0] !== "+") || twice) put(told.reduce((a, b) => a + b, 0), "added-all");               // each number of the story once, the extra one too
     }
-    if (v.x !== undefined) { put(+end + +v.x, "extra-number"); put(end - v.x, "extra-number"); }
-    return out;
+    // a value that stands in the story is no sign of the mistake that would also give it
+    const seen = out.concat(t.wrong ? t.wrong(v, end) : []).filter(([a]) => !told.some((n) => Math.abs(n - a) < 1e-9));
+    if (g <= 2 && !q) told.forEach((n) => seen.push([n, "story-number"]));
+    if (v.x !== undefined) { seen.push([+end + +v.x, "extra-number"]); seen.push([end - v.x, "extra-number"]); }
+    // nothing that cannot be: more left than there was, more change than was paid
+    const most = t.most ? t.most(v) : Infinity;
+    return seen.filter(([a]) => +a <= +most + 1e-9);
   }
-  function choices(right, unit, cands, n, must) {
+  function choices(right, unit, cands, n, must, most) {
     const seen = [+right], out = [], fits = (x) => tidy(x) && !seen.some((y) => Math.abs(y - x) < 1e-9) && (Number.isInteger(+x) || !whole(right) || unit === "$");
-    // the extra number only once: 13 less and 13 more would point at the answer between them
-    const take = ([x, tag]) => { if (out.length < n - 1 && fits(x) && !(tag === "extra-number" && out.some((c) => c[1] === tag))) { seen.push(+x); out.push([dec(+x), tag]); } };
+    // these two only once: 13 less and 13 more would point at the answer between them, and it must not be the only number that is new
+    const ONCE = ["extra-number", "story-number"];
+    const take = ([x, tag]) => { if (out.length < n - 1 && fits(x) && !(ONCE.includes(tag) && out.some((c) => c[1] === tag))) { seen.push(+x); out.push([dec(+x), tag]); } };
     // the mistakes that must be among the choices come first, then a mix of the others
     must.forEach((t) => { const c = U.shuffle(cands.slice()).find((z) => z[1] === t && fits(z[0])); if (c) take(c); });
     U.shuffle(cands.filter((c) => c[1])).forEach(take); const known = out.length;
     const e = +right, step = whole(right) ? 1 : 0.1;
-    U.shuffle([[e + step, step === 1 ? "off-by-one" : null], [e - step, step === 1 ? "off-by-one" : null]].concat(e >= 40 ? [[e + 10], [e - 10]] : [], e >= 400 ? [[e + 100], [e - 100]] : [])).forEach(take);
-    return { known, list: U.shuffle(out.concat([[right, "", true]])).map(([x, tag, ok]) => Object.assign({ text: show(x, unit), value: +x }, ok ? { correct: true } : tag ? { why: tag } : {})) };
+    U.shuffle([[e + step, step === 1 ? "off-by-one" : null], [e - step, step === 1 ? "off-by-one" : null]].concat(e >= 40 ? [[e + 10], [e - 10]] : [], e >= 400 ? [[e + 100], [e - 100]] : []).filter((c) => +c[0] <= most + 1e-9)).forEach(take);
+    return { known, list: U.shuffle(out.concat([[right, "", true]])).map(([x, tag, ok]) => Object.assign({ text: show(x, unit), value: +x }, ok ? { correct: true } : tag ? { why: tag } : { feedback: M.PLAIN })) };
   }
 
   /* ---------- one question ---------- */
+  /** The mistake that a story with a remainder is about: it is always among the choices. */
+  const KEEN = { up: "left-some-out", full: "counted-part-group", left: "gave-the-groups" };
+  /** Two names that cannot be mixed up: another first letter, another ending. */
+  const ending = (s) => s.toLowerCase().replace(/(.)\1/g, "$1").replace(/y/g, "i").slice(-2);
+  function twoNames(g) {
+    const [A, ...more] = U.shuffle(NAMES.slice(0, g <= 2 ? SHORT : NAMES.length));
+    return [A, more.find((B) => B[0] !== A[0] && ending(B) !== ending(A))];
+  }
   function build(t, g, size) {
-    const n = g <= 2 ? 3 : 4, two = t.steps.length === 2;
+    const n = g <= 2 ? 3 : 4, two = t.steps.length === 2, rest = t.steps[0][0] === "÷R";
     let v, good = false, pack = null, r = [];
     const unitOf = {}; (t.story + "|" + (t.extra ? t.extra[1] : "")).replace(/(\$?)\{([a-z])\}(¢?)/g, (m, d, k, c) => { unitOf[k] = d || c; });
+    t.told = Object.keys(unitOf).filter((k) => k !== "x" || size === 4);
     for (let tries = 0; tries < 5000 && !good; tries++) {
       v = {}; Object.keys(t.nums).forEach((k) => { if (k !== "ok") v[k] = typeof t.nums[k] === "function" ? t.nums[k](v) : spin(t.nums[k], size); });
       if (size === 4) v.x = spin(t.extra[2], 1);
       const told = Object.keys(unitOf).filter((k) => v[k] !== undefined).map((k) => +v[k]); r = [];
-      t.steps.forEach(([op, a, b]) => { const at = (k) => (k === 1 ? r[0] : v[k] !== undefined ? v[k] : parseInt(k, 10)); r.push(calc(op, at(a), at(b))); });
-      const end = r[r.length - 1], all = told.concat(r.map(Number));
-      good = new Set(told).size === told.length && !told.includes(+end) && all.every((x) => tidy(x) && x >= (g === 5 ? 0.1 : 2) && x <= LIMIT[g]) && (g === 5 || r.every(whole)) && (!t.nums.ok || t.nums.ok(v, r));
+      t.steps.forEach(([op, a, b]) => { const at = (k) => (k === 1 ? r[0] : v[k] !== undefined ? v[k] : parseInt(k, 10)); r.push(op === "÷R" ? { q: Math.floor(at(a) / at(b)), r: at(a) % at(b) } : op === "up" ? r[0].q + 1 : op === "full" ? r[0].q : op === "left" ? r[0].r : calc(op, at(a), at(b))); });
+      const end = r[r.length - 1], all = told.concat(rest ? [r[0].q, r[0].r, end] : r.map(Number));
+      good = new Set(told).size === told.length && !told.includes(+end) && !(two && told.includes(+(rest ? r[0].q : r[0]))) && all.every((x) => tidy(x) && x >= (g === 5 ? 0.1 : 2) && x <= LIMIT[g]) && (g === 5 || r.every(whole)) && (!rest || r[0].q !== r[0].r) && (!t.nums.ok || t.nums.ok(v, r));
       if (!good) continue;
       const units = stepUnits(t, unitOf);
-      pack = Object.assign({ units, end }, choices(end, units[units.length - 1], mistakes(t.steps, v, end).concat(t.wrong ? t.wrong(v, end) : []), n, (two ? ["stopped-early"] : []).concat(size === 4 ? ["extra-number"] : [])));
+      pack = Object.assign({ units, end }, choices(end, units[units.length - 1], mistakes(t, v, r, g), n, (rest ? [KEEN[t.steps[1][0]]] : two ? ["stopped-early"] : []).concat(size === 4 ? ["extra-number"] : []), t.most ? +t.most(v) : Infinity));
       const has = (tag) => pack.list.some((c) => c.why === tag);           // mostly real mistakes, not just numbers nearby
-      good = (pack.known >= (two ? n - 1 : n - 2) || tries > 150 && pack.known >= 1) && (!two || has("stopped-early")) && (size !== 4 || has("extra-number"));
+      good = (pack.known >= (two ? n - 1 : n - 2) || tries > 40 && pack.known >= 1) && (!two || has(rest ? KEEN[t.steps[1][0]] : "stopped-early")) && (size !== 4 || has("extra-number"));
     }
     if (!good) throw new Error("no numbers fit the story " + t.id);
 
     /* The words. at = where the number stands in story + " " + ask. */
-    const [A, B] = U.shuffle(NAMES.slice(0, g <= 2 ? SHORT : NAMES.length)), name = (s) => s.replace(/\{A\}/g, A).replace(/\{B\}/g, B), lines = t.story.split("|");
+    const [A, B] = twoNames(g), name = (s) => s.replace(/\{A\}/g, A).replace(/\{B\}/g, B), lines = t.story.split("|");
     if (size === 4) lines.splice(t.extra[0], 0, t.extra[1]);
     const m = M("story"), q = {}; let story = "", html = "";
     name(lines.join(" ")).split(/(\$?\{[a-z]\}¢?)/).forEach((part, i) => {
@@ -113,22 +136,30 @@
     if (q.x) q.x.extra = true;
     const done = [];
     t.steps.forEach(([op, a, b, lead], i) => {
+      const lead1 = name(lead).replace(/\{([a-z])\}/g, (_, k) => show(v[k], unitOf[k]));
+      if (rest) {                                              // first how many times it fits and what is left, then what the question makes of that
+        const of = i ? [done[0]] : [q[a], q[b]], to = show(r[i], "");
+        const sum = (open) => (!i ? `${show(v[a])} ÷ ${show(v[b])} = ` : op === "up" ? `${open ? r[0].q : BLANK} + 1 = ` : "");
+        done.push(m.step(op === "÷R" ? "divide" : op, of, `${lead1}: ${sum(true)}${to}.`, { r: r[i], ask: `${lead1}: ${sum(false)}${BLANK}.` })); return;
+      }
       const args = [a, b].map((k) => (k === 1 ? done[0] : q[k] || (q[k] = m.fact(parseInt(k, 10))))), us = [a, b].map((k) => (k === 1 ? pack.units[0] : unitOf[k] || ""));
       const sum = (open) => args.map((x, j) => (open || x.seen ? show(x.op ? x.result : x.value, us[j]) : BLANK)).join(` ${op} `), to = show(r[i], pack.units[i]);
-      done.push(m.step(op, args, `${name(lead)}: ${sum(true)} = ${to}.`, { r: r[i], ask: `${name(lead)}: ${sum(false)} = ${BLANK}.` }));
+      done.push(m.step(op, args, `${lead1}: ${sum(true)} = ${to}.`, { r: r[i], ask: `${lead1}: ${sum(false)} = ${BLANK}.` }));
     });
     const ask = name(t.ask);
-    return { title: ask, speak: `${story} ${ask}`, body: `<div class="ela-card">${html}</div>`, story, template: t.id, answers: pack.list, model: m };
+    return { title: ask, speak: `${ask} ${story} ${ask}`, body: `<div class="ela-card">${html}</div>`, story, template: t.id, answers: pack.list, model: m };
   }
   /** What each step's result is counted in: dollars times a number are dollars, dollars shared out as well. */
   function stepUnits(t, unitOf) {
     const out = [];
+    if (t.steps[0][0] === "÷R") return ["", ""];
     t.steps.forEach(([op, a, b]) => { const [x, y] = [a, b].map((k) => (k === 1 ? out[0] : unitOf[k] || "")); out.push(op === "÷" && x && y ? "" : x || y); });
     return out;
   }
 
   const SIZES = [1, 1, 2, 2, 2, 3, 3, 4];           // how often each comes up, until a question can be asked for by its size (L-29)
   SD.Words = {
+    NAMES,
     /** The story files hand in their stories here: book(grade, (T) => { T(...); ... }). A file fetched twice counts once. */
     book(g, fill) {
       if (books[g].length) return;

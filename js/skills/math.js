@@ -27,7 +27,10 @@
   const lcm = (a, b) => (a / gcd(a, b)) * b;
   const rev = (n) => +String(n).split("").reverse().join("");
   const article = (w) => (/^[aeiou]/.test(w) ? "an " : "a ") + w;
-  function noCarry(a, b) { let r = 0, p = 1; while (a > 0 || b > 0) { r += ((a % 10 + b % 10) % 10) * p; a = Math.floor(a / 10); b = Math.floor(b / 10); p *= 10; } return r; }
+  /** Adding with every carry forgotten. NaN (no such choice) when it comes out smaller than one of the two numbers: nobody believes that. */
+  function noCarry(a, b) { const top = Math.max(a, b); let r = 0, p = 1; while (a > 0 || b > 0) { r += ((a % 10 + b % 10) % 10) * p; a = Math.floor(a / 10); b = Math.floor(b / 10); p *= 10; } return r < top ? NaN : r; }
+  /** Two decimals added as if they ended at the same place: 7.72 + 5.6 = 8.28. */
+  const jam = (x, y) => { const at = [x, y].map((v) => (String(v).split(".")[1] || "").length); return at[0] === at[1] ? NaN : [x, y].reduce((t, v) => t + +String(v).replace(".", ""), 0) / 10 ** Math.max(...at); };
   function absCols(a, b) { let r = 0, p = 1; while (a > 0 || b > 0) { r += Math.abs(a % 10 - b % 10) * p; a = Math.floor(a / 10); b = Math.floor(b / 10); p *= 10; } return r; }
 
   /** Numeric answers: Q.opts with rounding and finite candidates only. A candidate is a number, or [number, tag of the mistake]. */
@@ -143,7 +146,7 @@
       m.step("−", [m.step("−", [A, m.part(two, 0)], "#."), m.part(two, 1)], `#, so ${a} − ${b} = @.`);
     } else m.step("−", [A, B], `Take away ${b} and count what is left: #.`);
     return { title: `What is ${a} − ${b}?`, speak: `What is ${a} minus ${b}?`, body: row(pic, big(`${a} − ${b} = ${BOX}`)),
-      answers: num(d, [[d + 1, "off-by-one"], [d - 1, "off-by-one"], a > 10 && b > o ? [10 + b - o, "flipped-digits"] : d + 2, [a + b, "added"]], 3), model: m };
+      answers: num(d, [[d + 1, "off-by-one"], [d - 1, "off-by-one"], g > 1 && a > 10 && b > o ? [absCols(a, b), "flipped-digits"] : d + 2, [a + b, "added"]], 3), model: m };
   });
 
   add("m1_tensones", "Tens and ones", [1], "NS", true, () => {
@@ -370,7 +373,7 @@
     const m = M("arith");
     m.step("×", [m.text(a), m.text(b)], a === 0 || b === 0 ? "Any number times 0 is 0. #." : a === 1 || b === 1 ? "Any number times 1 stays the same. #." : `${a} groups of ${b} make @. #.`); m.fact(a && b ? 1 : 0);
     return { title: `What is ${a} × ${b}?`, speak: `What is ${a} times ${b}?`, body,
-      answers: num(p, [[(a + 1) * b, "one-group-off"], [(a - 1) * b, "one-group-off"], [a * (b + 1), "one-group-off"], [a * (b - 1), "one-group-off"], [a + b, "added-factors"], [p + 1, "off-by-one"]], 4), model: m };
+      answers: num(p, [[(a + 1) * b, "one-group-off"], [(a - 1) * b, "one-group-off"], [a * (b + 1), "group-size-off"], [a * (b - 1), "group-size-off"], [a + b, "added-factors"], [p + 1, "off-by-one"]], 4), model: m };
   });
 
   add("m3_div", "Division facts", [3, 4], "CA", true, () => {
@@ -380,7 +383,7 @@
     m.step("÷", [m.text(n), m.text(d)], `${d} × @ = ${n}, so #.`);
     return { title: word ? `${n} ${things} shared by ${d} kids. How many each?` : `What is ${n} ÷ ${d}?`,
       speak: word ? `${n} ${things} are shared equally by ${d} kids. How many does each kid get?` : `What is ${n} divided by ${d}?`,
-      body: big(`${n} ÷ ${d} = ${BOX}`), answers: num(q, [[q + 1, "one-group-off"], [q - 1, "one-group-off"], d, [n - d, "subtracted-not-divided"], q + 2], 4), model: m };
+      body: big(`${n} ÷ ${d} = ${BOX}`), answers: num(q, [[q + 1, "off-by-one"], [q - 1, "off-by-one"], d, [n - d, "subtracted-not-divided"], q + 2], 4), model: m };
   });
 
   add("m3_round", "Round to 10, 100, 1,000", [3, 4], "NS", true, (g) => {
@@ -430,7 +433,7 @@
     return { title: `What is the area in square ${uName}?`,
       speak: grid ? "Count the squares. What is the area in square units?" : `What is the area of the rectangle in square ${uName}?`,
       body: V.rectArea(w, h, { grid, labels, unit }),
-      answers: num(A, [[2 * (w + h), "perimeter-for-area"], [w + h, "added-sides"], [w * (h + 1), "one-group-off"], [(w - 1) * h, "one-group-off"], [A + 1, "off-by-one"]], 4), model: m };
+      answers: num(A, [[2 * (w + h), "perimeter-for-area"], [w + h, "added-sides"], [w * (h + 1), "one-group-off"], [(w - 1) * h, "group-size-off"], [A + 1, "off-by-one"]], 4), model: m };
   });
 
   add("m3_perimeter", "Perimeter", [3, 4], "M", false, (g) => {
@@ -473,7 +476,7 @@
       m.times(A, B, B);
     } else {
       let fc = 0, x = a, pw = 1; while (x > 0) { fc += ((x % 10) * b % 10) * pw; x = Math.floor(x / 10); pw *= 10; }
-      wrongs = [[fc, "no-regroup"], [a * (b + 1), "one-group-off"], [a * (b - 1), "one-group-off"], p + 10, p - 10];
+      wrongs = [[fc < a ? NaN : fc, "no-regroup"], [a * (b + 1), "one-group-off"], [a * (b - 1), "one-group-off"], p + 10, p - 10];
       m.times(A, B, A);
     }
     return { title: `What is ${fmt(a)} × ${b}?`, speak: `What is ${a} times ${b}?`, body: V.column(a, b, "×"), answers: num(p, wrongs, 4), model: m };
@@ -589,7 +592,7 @@
       const d = pick([10, 100]), n = d === 10 ? R(1, 9) : R(11, 99), ans = n / d;
       m.step("÷", [m.text(n), m.text(d)], `${n}/${d} is ${n} ${pl(n, ORD[d])}, which is written @.`);
       return { title: `What is ${n}/${d} as a decimal?`, speak: `What is ${fw(n, d)} as a decimal?`, body: big(`${V.frac(n, d)} = ${BOX}`),
-        answers: num(ans, d === 10 ? [[n / 100, "point-misplaced"], [n, "dropped-point"], [n / 1000, "point-misplaced"], 1 + n / 10] : [[n / 10, "point-misplaced"], [n / 1000, "point-misplaced"], [n, "dropped-point"], [rev(n) / 100, "swapped-digits"]], 4), model: m };
+        answers: num(ans, d === 10 ? [[n / 100, "point-misplaced"], [n, "dropped-point"], [n / 1000, "point-misplaced"], 1 + n / 10] : [[n / 10, "point-misplaced"], [n / 1000, "point-misplaced"], [n, n % 10 ? "dropped-point" : ""], [rev(n) / 100, "swapped-digits"]], 4), model: m };
     }
     const t = R(3, 9), top = t / 10, a = (t - 1) / 10 + R(1, 9) / 100, b = R(1, 9) / 100, c = Math.max(0, t - 2) / 10 + R(11, 99) / 1000;
     const vals = [top, a, b, c].map(r3);
@@ -615,7 +618,7 @@
     const type = pick(["32", "32", "32", "22", "42"]);
     const a = type === "42" ? R(1002, 9999) : type === "32" ? R(102, 999) : R(12, 99), b = R(12, 99), p = a * b, b1 = Math.floor(b / 10), b0 = b % 10, m = M("arith"), B = m.text(b); m.times(m.text(a), B, B);
     return { title: `What is ${fmt(a)} × ${b}?`, speak: `What is ${a} times ${b}?`, body: V.column(a, b, "×"),
-      answers: num(p, [[a * b0 + a * b1, "missed-place-shift"], [a * b0 + a * b1 * 100, "extra-zero"], p + 100, p - 100, p + 10, p - 10].filter((v) => !(v[0] >= 1e6)), 4), model: m };
+      answers: num(p, [[a * b0 + a * b1, "missed-place-shift"], [a * b0 + a * b1 * 100, b0 ? "" : "extra-zero"], p + 100, p - 100, p + 10, p - 10].filter((v) => !(v[0] >= 1e6)), 4), model: m };
   });
 
   add("m5_div", "Multi-digit division", [5], "CA", true, () => {
@@ -697,9 +700,9 @@
       m.step(op, same, same.some((q) => q.op) ? "#." : "Line up the decimal points: #.");
     };
     if (t === "add") {
-      const A = R(101, 999), B = R(11, 99), ans = (A + B * 10) / 100, mis = (A + B) / 100, [x, y] = Math.random() < 0.5 ? [A / 100, B / 10] : [B / 10, A / 100]; lineUp(x, "+", y);
+      const A = R(101, 999), B = R(11, 99), ans = (A + B * 10) / 100, [x, y] = Math.random() < 0.5 ? [A / 100, B / 10] : [B / 10, A / 100]; lineUp(x, "+", y);
       return { title: `What is ${x} + ${y}?`, speak: `What is ${x} plus ${y}?`, body: big(`${x} + ${y} = ${BOX}`, "clamp(44px,7vh,90px)"),
-        answers: num(ans, [[mis, "not-lined-up"], ans + 0.1, ans - 0.1, ans + 1, ans + 0.01], 4), model: m };
+        answers: num(ans, [[jam(x, y), "not-lined-up"], ans + 0.1, ans - 0.1, ans + 1, ans + 0.01], 4), model: m };
     }
     if (t === "sub") {
       const A10 = R(31, 99), B100 = R(101, A10 * 10 - 1), ans = (A10 * 10 - B100) / 100; lineUp(A10 / 10, "−", B100 / 100);
@@ -712,7 +715,7 @@
       const far = Math.log10(p === 0.1 ? 10 : p), move = `each digit ${far} ${pl(far, "place")} to the`; m.fact(far);
       m.step(p === 0.1 ? "÷" : "×", [m.text(M.dec(x)), m.text(p === 0.1 ? 10 : p)], p === 0.1 ? `Dividing by 10 moves ${move} right: #.` : `Multiplying by ${fmt(p)} moves ${move} left: #.`);
       return { title: `What is ${x} ${opT}?`, speak: `What is ${x} ${opS}?`, body: big(`${x} ${opT} = ${BOX}`, "clamp(44px,7vh,90px)"),
-        answers: num(ans, [[ans * 10, "point-misplaced"], [ans / 10, "point-misplaced"], x, [ans * 100, "point-misplaced"]], 4), model: m };
+        answers: num(ans, [[ans * 10, "point-misplaced"], [Math.abs(r3(ans / 10) * 10 - ans) > 1e-9 ? NaN : ans / 10, "point-misplaced"], x, [ans * 100, "point-misplaced"]], 4), model: m };
     }
     const x = R(2, 9) / 10, w = R(2, 9), ans = r3(x * w), Y = m.text(M.dec(x)), t10 = m.fact(10), tenths = m.step("×", [Y, t10], `${x} is @ tenths.`);
     m.step("÷", [m.step("×", [tenths, m.text(w)], "# tenths."), t10], `That is @.`, { ask: "How do you write that many tenths?" });

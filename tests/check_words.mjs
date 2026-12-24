@@ -7,10 +7,15 @@
 //     model points to, or is the first step's result, or a fact of FACT
 //   - numbers that make sense: whole people and things, no more than a child would believe (SENSE), nothing under zero, exact sharing
 //   - at most 10 words in a sentence for grades 1 and 2, 15 for 3 to 5; one question, at the end; no sentence starts with a digit
-//   - one right choice, no two choices the same, every tagged wrong choice is what that mistake gives; no level or standard code anywhere
+//   - the question makes sense before the story is read (it stands above it); two names in a story do not look or sound alike
+//   - one right choice, no two choices the same; no level or standard code anywhere
+//   - what a child is told about a wrong choice is true for these numbers: slips() works out what the mistake gives, and refuses a tag it does
+//     not know. No choice that cannot be in the story's world (WORLD): more left than there was, more change than was paid
+//   - no word for a method of a later grade (tests/lib/slips.mjs)
 import fs from "node:fs";
 import path from "node:path";
 import { loadGame, ROOT } from "./lib/game.mjs";
+import { noCarry, noTrade, tooEarly } from "./lib/slips.mjs";
 
 const args = process.argv.slice(2), only = []; let N = 300, SEED = 1, DOC = false;
 for (let i = 0; i < args.length; i++) { if (args[i] === "--n") N = +args[++i]; else if (args[i] === "--seed") SEED = +args[++i]; else if (args[i] === "--doc") DOC = true; else only.push(args[i]); }
@@ -20,57 +25,86 @@ const FILE = "docs/content/word-problems-for-review.md", GRADES = [1, 2, 3, 4, 5
    Two calculations = two steps, the first one in brackets. */
 const KEY = {
   1: { snowballs: "a+b", "cocoa-cups": "a-b", ducks: "a+b", skaters: "a-b", "more-carrots": "b-a", "birds-on-fence": "b+a", mittens: "a+b", "red-sleds": "a-b", "snowman-buttons": "a+b", "cookies-and-pies": "a-b", stickers: "a-b",
-    "snowball-toss": "a+b", "soup-bowls": "a-b", "bell-and-ribbon": "a+b", icicles: "a-b", "melting-snow": "a-b", "sled-and-rest": "a+b", "spend-pennies": "a-b" },
-  2: { "tree-lights": "a+b", "jar-of-buttons": "b-a", "stamps-given": "b+a", "coat-hooks": "a-b", "food-boxes": "a-b", "two-trees": "a-b", "scarf-and-hat": "a+b", "rope-cut": "a-b", "lodge-bus": "(a-b)+c", "melted-snowballs": "(a+b)-c",
+    "snowball-toss": "a+b", "soup-bowls": "a-b", "bell-and-ribbon": "a+b", "birds-on-roof": "a-b", "kids-in-snow": "b-a", "fewer-hats": "a-b", icicles: "a-b", "melting-snow": "a-b", "sled-and-rest": "a+b", "spend-pennies": "a-b" },
+  2: { "tree-lights": "a+b", "jar-of-buttons": "b-a", "stamps-given": "b+a", "coat-hooks": "a-b", "food-boxes": "a-b", "two-trees": "a-b", "shells-in-jar": "a+b", "scarf-and-hat": "a+b", "rope-cut": "a-b", "lodge-bus": "(a-b)+c", "melted-snowballs": "(a+b)-c",
     "shelf-of-books": "(a-b)+c", "star-cookies": "a-(b+c)", "pine-cones": "(a+b)+a", "team-points": "a-(b+c)", "shop-money": "(a-b)-c", "path-to-lodge": "a-(b+c)" },
   3: { "sled-seats": "a*b", "horse-carrots": "a/b", "muffin-rows": "a*b", "weekend-tickets": "a+b", "two-trails": "a-b", "ribbon-pieces": "a/b", "bags-of-cones": "(a*b)+c", "cookie-trays": "(a*b)-c", "marshmallow-cups": "(a+b)/c",
-    "candle-tables": "(a-b)/c", "saving-for-sled": "a-(b+c)", "skates-and-pizza": "(a*b)+c", "glove-shop": "(a-b)-c", "snow-bricks": "(a+b)+a", "skating-practice": "(a*b)-c", "photo-pages": "(a/b)+c" },
-  4: { "giant-snowman": "a*b", "laps-this-winter": "a/b", "snow-train": "a*b", "ski-classes": "a/b", "road-salt": "a+b", "storm-minutes": "a*60", "snow-globe-change": "c-(a*b)", "boxes-of-candles": "(a*b)-c", "ski-trip-vans": "(a+b)/c",
+    "candle-tables": "(a-b)/c", "saving-for-sled": "a-(b+c)", "buy-both": "(a+b)-c", "skates-and-pizza": "(b*a)+c", "glove-shop": "(a-b)-c", "snow-bricks": "(a+b)+a", "skating-practice": "(b*a)-c", "photo-pages": "(a/b)+c" },
+  4: { "giant-snowman": "b*a", "laps-this-winter": "a/b", "snow-train": "b*a", "times-as-many-shells": "a/b", "how-many-more-shells": "a-b", "ski-classes": "a/b", "road-salt": "a+b", "storm-minutes": "(a*60)+b", "snow-globe-change": "c-(a*b)", "boxes-of-candles": "(a*b)-c", "ski-trip-vans": "(a+b)/c",
     "rope-for-swings": "(a-b)/c", "loaded-sled": "a+(b*c)", "food-drive": "a+(b*a)", "two-fir-trees": "(b*a)-a", "skating-time-left": "(a*60)-b", "crates-of-apples": "(a/b)*c", "stacks-of-chairs": "(a*b)/c" },
-  5: { "sled-factory": "a*b", "cocoa-packets": "a/b", "ski-day": "a+b", "two-snowfalls": "a-b", "cups-of-cocoa": "a*b", "shared-sled": "b/a", "tickets-and-map": "(a*b)+c", "socks-change": "c-(a*b)", "cocoa-stand": "(a*b)-c",
+  5: { "sled-factory": "b*a", "cocoa-packets": "a/b", "boxes-for-all": "a/b^", "buses-to-show": "a/b^", "rolls-left-over": "a%b", "bead-bracelets": "a/b_", "ski-day": "a+b", "two-snowfalls": "a-b", "cups-of-cocoa": "b*a", "shared-sled": "b/a", "tickets-and-map": "(a*b)+c", "socks-change": "c-(a*b)", "cocoa-stand": "(a*b)-c",
     "rolls-and-buns": "(a+b)/c", "moving-books": "(a-b)/c", "snow-trucks": "(a*b)*c", "wrapping-machine": "(a/b)*c", "rope-in-centimeters": "(a*100)/b", "trail-left": "a-(b+c)", "clean-the-ice": "(a*b)-c" }
 };
+/* The answer of these divisions counts groups; in the others it is the size of a share. */
+const COUNTS = ["ribbon-pieces", "cocoa-packets", "times-as-many-shells", "rope-in-centimeters"];
+/* What the answer can never be more than in the story's world: what there was, what was paid, the whole way. The rest have no such limit. */
+const WORLD = { "cocoa-cups": "a", skaters: "a", "more-carrots": "b", "birds-on-roof": "a", "kids-in-snow": "b", "red-sleds": "a", "cookies-and-pies": "a", "soup-bowls": "a", "melting-snow": "a", "spend-pennies": "a", "fewer-hats": "a",
+  "jar-of-buttons": "b", "coat-hooks": "a", "food-boxes": "a", "rope-cut": "a", "lodge-bus": "a+c", "melted-snowballs": "a+b", "shelf-of-books": "a", "star-cookies": "a", "team-points": "a", "shop-money": "a", "path-to-lodge": "a",
+  "horse-carrots": "a", "ribbon-pieces": "a", "cookie-trays": "a*b", "marshmallow-cups": "a+b", "candle-tables": "a", "saving-for-sled": "a", "buy-both": "a+b", "glove-shop": "a", "skating-practice": "a*b", "photo-pages": "a+c",
+  "ski-classes": "a", "snow-globe-change": "c", "boxes-of-candles": "a*b", "ski-trip-vans": "a+b", "rope-for-swings": "a", "skating-time-left": "a*60", "crates-of-apples": "a", "stacks-of-chairs": "a*b", "two-fir-trees": "a*b", "times-as-many-shells": "a",
+  "cocoa-packets": "a", "shared-sled": "b", "socks-change": "c", "cocoa-stand": "a*b", "rolls-and-buns": "a+b", "moving-books": "a", "rope-in-centimeters": "a*100", "trail-left": "a", "clean-the-ice": "a*b", "boxes-for-all": "a", "buses-to-show": "a", "rolls-left-over": "a", "bead-bracelets": "a" };
+/* The mistake that a story with something left over is about. */
+const KEEN = { "^": "left-some-out", _: "counted-part-group", "%": "gave-the-groups" };
+const ending = (n) => n.toLowerCase().replace(/(.)\1/g, "$1").replace(/y/g, "i").slice(-2);
 const FACT = { "storm-minutes": 60, "skating-time-left": 60, "rope-in-centimeters": 100 };
 /* The most a child would believe, by the words after the number (the first line that fits counts). */
-const SENSE = [[/^(more )?minutes/, 120], [/^hours/, 12], [/^days/, 31], [/^weeks/, 20], [/^years old/, 20], [/^inches (deep|melt|of snow)/, 20], [/^inches/, 60], [/^times/, 9], [/^miles long|^miles from/, 50], [/^kilometers/, 30], [/^centimeters of snow/, 25], [/^adults/, 60], [/^kids|^friends/, 130],
-  [/^people/, 100], [/^(more )?(snowballs|boxes of food)/, 95], [/^tons/, 40], [/^dogs|^cats/, 6], [/^benches|^doors|^rooms/, 20]];
+const SENSE = [[/^(more )?minutes/, 120], [/^hours/, 12], [/^days/, 31], [/^weeks/, 20], [/^years old/, 20], [/^inches (deep|melt|of snow)/, 20], [/^kids to an ice show/, 700], [/^inches/, 100], [/^times/, 9], [/^miles long|^miles from/, 50], [/^kilometers/, 30], [/^centimeters of snow/, 25], [/^adults/, 60], [/^kids|^friends/, 130],
+  [/^people up/, 98], [/^people/, 200], [/^(more )?(snowballs|boxes of food)/, 95], [/^tons/, 40], [/^dogs|^cats/, 6], [/^benches|^doors|^rooms/, 20]];
 const MOST = { 1: 20, 2: 100, 3: 1000, 4: 10000, 5: 100000 }, WORDS = { 1: 10, 2: 10, 3: 15, 4: 15, 5: 15 };
 
 const { SD } = loadGame({ seed: SEED }), W = SD.Words, Q = SD.Q, TAGS = SD.Model.TAGS;
 /* Thousandths as whole numbers: exact for everything here. */
 const K = 1000, mil = (t) => Math.round(+String(t).replace(/[$¢,]/g, "") * K);
 const doOp = { "+": (x, y) => x + y, "-": (x, y) => x - y, "*": (x, y) => x * y / K, "/": (x, y) => x * K / y }, SIGN = { "+": "+", "−": "-", "×": "*", "÷": "/" };
-/** Works "a-(b+c)" out: the value of each calculation, the one in brackets first. */
-function solve(key, n) {
-  const got = [], val = (t) => (t === "#" ? got[0] : /\d/.test(t) ? +t * K : n["abc".indexOf(t)]), one = (t) => { const [, x, op, y] = /^([abc#]|\d+)([-+*/])([abc#]|\d+)$/.exec(t); got.push(doOp[op](val(x), val(y))); };
+/** Works "a-(b+c)" out: the value of each calculation, the one in brackets first. "a/b^" = divide, and one more for the rest; "a/b_" = only whole
+    groups; "a%b" = what is left. */
+function solve(key, n, abs) {
+  if (/[%^_]/.test(key)) { const q = Math.floor(n[0] / n[1]) * K; return [q, key.endsWith("^") ? q + K : key.endsWith("_") ? q : n[0] % n[1]]; }
+  const got = [], val = (t) => (t === "#" ? got[0] : /\d/.test(t) ? +t * K : n["abc".indexOf(t)]), one = (t) => { const [, x, op, y] = /^([abc#]|\d+)([-+*/])([abc#]|\d+)$/.exec(t); const v = doOp[op](val(x), val(y)); got.push(abs && !got.length ? Math.abs(v) : v); };
   const m = /\(([^)]+)\)/.exec(key); if (m) one(m[1]); one(m ? key.replace(m[0], "#") : key);
   return got;
 }
-/** What a known mistake gives, worked out from KEY; null = any value will do (off the unit fact, a lost carry). */
-function slips(tag, key, n) {
-  const last = (op) => { const out = key.replace(/\([^)]+\)/, (m) => "_".repeat(m.length)), i = out.search(/[-+*/]/); return key.slice(0, i) + op + key.slice(i + 1); }, inner = (f) => key.replace(/\(([^)]+)\)/, (m, s) => f(s)), end = (k) => { const r = solve(k, n); return Math.abs(r[r.length - 1]); }, right = end(key);
+/** What a known mistake gives, worked out from KEY and the story's numbers n (x = the extra one, or null). null = nobody can say: refused.
+    "a*b" in KEY means a groups of b. */
+function slips(tag, id, key, n, x) {
+  const last = (op) => { const out = key.replace(/\([^)]+\)/, (m) => "_".repeat(m.length)), i = out.search(/[-+*/]/); return key.slice(0, i) + op + key.slice(i + 1); }, inner = (f) => key.replace(/\(([^)]+)\)/, (m, s) => f(s));
+  const end = (k) => { const r = solve(k, n); return Math.abs(r[r.length - 1]); }, right = end(key), two = /\(/.test(key), told = n.concat(x == null ? [] : [x]), one = two || /[%^_]/.test(key) ? null : /^(.+)([-+*/])(.+)$/.exec(key), val = (t) => n["abc".indexOf(t)];
   const parts = /\((.+)([-+*/])(.+)\)/.exec(key), rest = parts && key.replace(parts[0], "").replace(/[-+*/]/, ""), outer = parts && key.replace(parts[0], "").replace(/[^-+*/]/g, "");
+  if (/[%^_]/.test(key)) {                                     // something is left over
+    const t = n[0] / K, b = n[1] / K, q = Math.floor(t / b), left = t % b, only = (k, ...l) => (key.endsWith(k) || k === "%" && /%/.test(key) ? l.map((v) => v * K) : []);
+    return { "left-some-out": only("^", q), "counted-part-group": only("_", q + 1), "gave-the-groups": only("%", q), "gave-the-remainder": /%/.test(key) ? [] : [left * K], "subtracted-not-divided": [(t - b) * K], "off-by-one": [right - K, right + K], "extra-number": [right - x, right + x] }[tag] || null;
+  }
   switch (tag) {
-    case "added": return [end(last("+"))]; case "subtracted": return [end(last("-"))]; case "multiplied": return [end(last("*"))];
-    case "added-at-end": return [end(last("+"))]; case "subtracted-at-end": return [end(last("-"))]; case "subtracted-not-divided": return [end(last("-"))];
-    case "added-factors": return [end(last("+")), ...(parts ? [end(inner((s) => `(${s.replace("*", "+")})`))] : [])];
-    case "wrong-first-step": return [end(inner((s) => `(${s.replace(/[-+]/, (o) => (o === "+" ? "-" : "+"))})`))];
-    case "skipped-first-step": return [end(key.replace(parts[0], parts[1])), end(key.replace(parts[0], parts[3]))];
-    case "added-all": return [end(key.replace(/[-*/]/g, "+"))];
-    case "wrong-order": return [[parts[1], parts[3]], [parts[3], parts[1]]].flatMap(([x, y]) => [`${x}${parts[2]}(${y}${outer}${rest})`, `(${rest}${outer}${x})${parts[2]}${y}`]).map(end);
-    case "stopped-early": return [solve(key, n)[0]]; case "off-by-one": return [right - K, right + K];
+    case "added": return one && one[2] === "-" ? [end(last("+"))] : []; case "subtracted": return one && one[2] === "+" ? [end(last("-"))] : []; case "multiplied": return one && one[2] === "/" ? [end(last("*"))] : []; case "divided": return one && one[2] === "-" ? [end(last("/"))] : [];
+    case "added-at-end": return outer === "-" ? [end(last("+"))] : []; case "subtracted-at-end": return outer === "+" ? [end(last("-"))] : []; case "subtracted-not-divided": return (outer || one[2]) === "/" ? [end(last("-"))] : [];
+    case "added-factors": return [...((outer || one[2]) === "*" ? [end(last("+"))] : []), ...(parts && parts[2] === "*" ? [end(inner((s) => `(${s.replace("*", "+")})`))] : [])];
+    case "one-group-off": return one && one[2] === "*" ? [right - val(one[3]), right + val(one[3])] : COUNTS.includes(id) ? [right - K, right + K] : [];
+    case "group-size-off": return one && one[2] === "*" ? [right - val(one[1]), right + val(one[1])] : [];
+    case "no-regroup": case "flipped-digits": { if (!one || one[2] !== (tag === "no-regroup" ? "+" : "-")) return []; const [a, b] = [one[1], one[3]].map((t) => val(t) / 10); return [(tag === "no-regroup" ? noCarry : noTrade)(a, b) * 10]; }
+    case "wrong-first-step": return parts && /[-+]/.test(parts[2]) ? [Math.abs(solve(inner((s) => `(${s.replace(/[-+]/, (o) => (o === "+" ? "-" : "+"))})`), n, true)[1])] : [];      // a child takes the smaller number from the bigger one
+    case "skipped-first-step": return parts ? [end(key.replace(parts[0], parts[1])), end(key.replace(parts[0], parts[3]))] : [];
+    case "added-all": return [told.reduce((a, b) => a + b, 0)];
+    case "wrong-order": return parts && !/\(/.test(rest) ? [[parts[1], parts[3]], [parts[3], parts[1]]].flatMap(([p, r]) => [`${p}${parts[2]}(${r}${outer}${rest})`, ...(outer === "+" ? [`(${rest}${outer}${p})${parts[2]}${r}`] : [])]).map(end) : [];
+    case "stopped-early": return two ? [solve(key, n)[0]] : []; case "off-by-one": return [right - K, right + K];
+    case "extra-number": return x == null ? [] : [right - x, right + x]; case "story-number": return told;
+    case "one-hour-only": return /60/.test(key) ? [end(key.replace(/\(a\*60\)/, "60"))] : [];
+    case "wrong-unit-fact": return ({ "storm-minutes": [100], "skating-time-left": [100], "rope-in-centimeters": [10, 1000] }[id] || []).map((f) => end(key.replace(/\b(60|100)\b/, String(f))));
     default: return null;
   }
 }
+const NAMES = new Set(SD.Words.NAMES);
 const plain = (h) => h.replace(/<[^>]*>/g, "").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 const sentences = (t) => t.split(/(?<=[.?!])\s+/), numbersIn = (t) => t.match(/\$?\d+(?:,\d{3})*(?:\.\d+)?¢?/g) || [];
 
 function check(g, t, size, q, bad) {
-  const story = plain(q.body), all = `${story} ${q.title}`, M = q.model, x = M.quantities.filter((c) => c.extra), two = /\(/.test(KEY[g][t.id]), steps = M.steps;
+  const story = plain(q.body), all = `${story} ${q.title}`, M = q.model, x = M.quantities.filter((c) => c.extra), rest = (/[%^_]/.exec(KEY[g][t.id]) || [])[0], two = /\(/.test(KEY[g][t.id]) || !!rest, steps = M.steps;
   if (q.story !== story) bad("the story on the card is not the one its numbers point into");
   /* the words */
   if (sentences(story).some((s) => !/^[A-Z]/.test(s) || !/\.$/.test(s)) || /\?/.test(story) || !/^[A-Z][^?.!]*\?$/.test(q.title.replace(/\d\.\d/g, ""))) bad("not sentences with one question at the end: " + all);
   sentences(all).forEach((s) => { const n = s.split(/\s+/).length; if (n > WORDS[g]) bad(`${n} words in a sentence: ${s}`); });
+  if (/\b(they|them|their|he|she|his|her|that|this|these|those|it)\b/i.test(q.title)) bad("the question points at a story not read yet: " + q.title);
+  const names = [...new Set((all.match(/\b[A-Z][a-z]+/g) || []).filter((w) => NAMES.has(w)))]; if (names.length > 2 || names.length === 2 && (names[0][0] === names[1][0] || ending(names[0]) === ending(names[1]))) bad("names that look alike: " + names);
+  for (const s of [all, q.explain, q.explainSay, ...steps.map((s) => s.ask), ...q.answers.map((a) => a.feedback || "")]) { const w = tooEarly(s, g); if (w) bad(`the word "${w}" comes in a later grade`); }
   if (/undefined|NaN|[{}|#@]|\s\s|\ba [aeiou]|(?<![.,\d])1 /.test(all)) bad("text: " + all);
   for (const s of [all, q.speak, q.explain, q.explainSay, ...steps.map((s) => s.ask), ...q.answers.map((a) => a.feedback || ""), q.template]) if (/\bgrade|\blevel\b|standard|\b[1-5]\.(NS|CA|G|M|DA)\b/i.test(s)) bad("tells the level: " + s);
   if (/[$¢×÷−{}]/.test(q.speak + q.explainSay)) bad("a sign is left in what is said: " + q.speak);
@@ -86,7 +120,13 @@ function check(g, t, size, q, bad) {
   if (steps.length !== (two ? 2 : 1) || r.length !== steps.length) bad(`${steps.length} steps`);
   /* each step again */
   const known = new Map(M.quantities.map((c) => [c.id, c]));
-  steps.forEach((s, i) => {
+  if (r.length === 2 && told.map(mil).includes(r[0])) bad("the first result is a number of the story as well");
+  if (rest) {
+    const [d, e] = steps, q0 = r[0] / K, left = v[0] % v[1] / K;
+    if (d.op !== "divide" || d.result.q !== q0 || d.result.r !== left || !(left > 0 && left < v[1] / K) || d.args.map((id) => mil(known.get(id).value)).join() !== v.join()) bad("the division with a remainder: " + d.say);
+    if (e.op !== { "^": "up", _: "full", "%": "left" }[rest] || e.args.join() !== d.id || mil(e.result) !== r[1]) bad("what the remainder does to the answer: " + e.say);
+    if (!d.say.includes(` = ${q0} R${left}.`) || !d.ask.endsWith("= ▢.") || !e.ask.endsWith("▢.")) bad("step text: " + d.say + e.say);
+  } else steps.forEach((s, i) => {
     const vals = s.args.map((id) => { const c = known.get(id), before = steps.slice(0, i).find((p) => p.id === id); if (before) return mil(before.result); if (!c || c.from === "fact" && c.value !== FACT[t.id]) bad("a number from nowhere: " + id); return c ? mil(c.value) : NaN; });
     if (doOp[SIGN[s.op]](...vals) !== mil(s.result) || mil(s.result) !== r[i]) bad(`step ${i + 1} gives ${s.result}, not ${r[i] / K}`);
     if (i && !s.args.includes(steps[0].id)) bad("the last step does not use the first");
@@ -101,10 +141,16 @@ function check(g, t, size, q, bad) {
   const worth = q.answers.map((a) => mil(a.text)); if (q.answers.length !== (g <= 2 ? 3 : 4) || new Set(worth).size !== worth.length || worth.some((n) => !(n > 0))) bad("choices: " + q.answers.map((a) => a.text));
   if (new Set(q.answers.map((a) => (a.text.match(/[$¢]/) || [""])[0])).size > 1) bad("dollars and plain numbers among the choices");
   const wrong = q.answers.filter((a) => !a.correct); wrong.forEach((a) => { if (a.why && (!TAGS[a.why] || a.feedback !== TAGS[a.why])) bad("no sentence for " + a.why); });
-  if (two && !wrong.some((a) => a.why === "stopped-early" && mil(a.text) === r[0])) bad("the first step alone is not among the choices");
+  if (two && !wrong.some((a) => rest ? a.why === KEEN[rest] : a.why === "stopped-early" && mil(a.text) === r[0])) bad("the mistake this story is about is not among the choices");
+  if (wrong.filter((a) => a.why === "story-number").length > 1) bad("the answer is the only number that is not in the story");
+  const most = WORLD[t.id] ? solve(WORLD[t.id].length > 1 ? WORLD[t.id] : WORLD[t.id] + "*1", v)[0] : Infinity; wrong.forEach((a) => { if (mil(a.text) > most) bad(`${a.text} cannot be: at most ${most / K} in this story`); });
   if (wrong.filter((a) => a.why === "extra-number").length !== (size === 4 ? 1 : 0)) bad("not one choice for the extra number");
   wrong.filter((a) => a.why === "extra-number").forEach((a) => { if (Math.abs(mil(a.text) - r[r.length - 1]) !== mil(x[0].value)) bad("the extra number's mistake"); });
-  wrong.forEach((a) => { const w = a.why && slips(a.why, KEY[g][t.id], v); if (w && !w.some((n) => Math.abs(n - mil(a.text)) < 1)) bad(`${a.why} would give ${w.map((n) => n / K)}, not ${a.text}`); });
+  wrong.forEach((a) => {
+    if (!a.why) { if (a.feedback !== SD.Model.PLAIN) bad("a choice that no known mistake gives says more than the plain line: " + a.feedback); return; }
+    const w = slips(a.why, t.id, KEY[g][t.id], v, x.length ? mil(x[0].value) : null);
+    if (!w) bad(`nobody can work out what the mistake ${a.why} gives`); else if (!w.some((n) => Math.abs(n - mil(a.text)) < 1)) bad(`not true: ${a.why} would give ${w.length ? w.map((n) => n / K).join(" or ") : "nothing here"}, not ${a.text}`);
+  });
   if (q.speakChoices === false || !q.answers.every((a) => Q.choiceSay(a))) bad("a choice cannot be read aloud");
   return { set: v.join(), tagged: wrong.filter((a) => a.why).length };
 }
