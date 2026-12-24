@@ -39,12 +39,16 @@ final class Health
         }
         $fresh = fn (?string $at): bool => $at !== null && time() - (int) $at <= self::CRON_LATE_S && time() - (int) $at >= -3600;       // a time in the future is no proof
         $local = $call->app->config->env === 'local';
+        $due = self::value($db, "SELECT 1 AS x FROM app_kv WHERE k = 'sweep.due'") !== null;
+        $half = self::value($db, "SELECT 1 AS x FROM app_kv WHERE k = 'migrate.open'") !== null;
         $stopped = is_file($call->app->config->dir . '/RESTORE-NOT-FINISHED') || self::value($db, "SELECT 1 AS x FROM app_kv WHERE k = 'nightly.stopped'") !== null;      // it did not believe the clock, or a restore is open
         foreach ($jobs as $job => $at) {
             $age = $at === null ? null : time() - (int) $at;
             $ages[$job] = $age === null ? null : max(0, $age);
             $jobs[$job] = match (true) {
                 $stopped && $job === 'nightly' => 'stopped',
+                $due && $job === 'nightly' => 'sweep_due',              // after "back": bin/sweep.php has not run yet
+                $half && $job === 'backup' => 'stopped',                // a database step failed half way: no backup is made until that is mended
                 $age === null => $new && !$local ? 'new' : 'never',
                 !$fresh($at) => 'late',
                 $local || $fresh($byTable[$job]) => 'ok',

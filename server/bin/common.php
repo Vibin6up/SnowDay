@@ -72,10 +72,13 @@ function sd_database_site(PDO $pdo): ?string
     }
 }
 
-/** Stops when the database belongs to another site. */
-function sd_own_database(PDO $pdo, string $site): void
+/** Stops when the database belongs to another site, or, unless $newToo, when no site is written in it. */
+function sd_own_database(PDO $pdo, string $site, bool $newToo = true): void
 {
     $there = $site === '' ? null : sd_database_site($pdo);
+    if ($there === null && $site !== '' && !$newToo) {
+        throw new RuntimeException("No site is written in this database, so nobody can say that it is the one of $site. Nothing was changed. Type: sh switch.sh migrate (docs/RELEASE.md, part 4, \"belongs to\")");
+    }
     if ($there !== null && $there !== $site) {
         throw new RuntimeException("This database belongs to $there, but this config is for $site. Nothing was changed. Look at dbname= in \"dsn\" in the private config: each site has a database of its own."
             . " If the name there is right, $there took this database while it was empty: docs/RELEASE.md, part 4, \"belongs to\".");

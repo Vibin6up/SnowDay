@@ -142,21 +142,15 @@ sh switch.sh live
 *It worked:* "release NAME is live", and two lines with an arrow, for `practice-app` and `practice-private` (real site: `snowday-app` and
 `snowday-private`). Lines with `***` mean that the night jobs are not ready: do what they say.
 
-**Step 14. The first backup and the first nightly run,** by hand. For the practice site:
-```sh practice
-php ~/practice-app/bin/backup.php
-php ~/practice-app/bin/nightly.php
+**Step 14. The first backup and the first nightly run,** by hand:
+```sh host
+sh switch.sh jobs
 ```
-For the real site:
-```sh real
-php ~/snowday-app/bin/backup.php
-php ~/snowday-app/bin/nightly.php
-```
-*It worked:* the first says "written: ...", the second begins every line with `ok`.
+*It worked:* it says "written: ...", then lines that begin with `ok`, and at the end "Both night jobs ran well, by hand".
 
 **Step 15. The same two jobs, every night:** the table in `server/RUNBOOK.md`, "Every night: two jobs". Two lines for this site.
-*It worked:* tomorrow morning `https://ADDRESS/api/v1/health` says `"nightly":"ok","backup":"ok"`. Today it says `by_hand`, because you typed step 14
-yourself. If a job still says `by_hand` or `new` tomorrow, its line on the cron page is wrong.
+*It worked:* tomorrow morning `https://ADDRESS/api/v1/health` says `"nightly":"ok","backup":"ok"`. Today it says `by_hand`, because step 14 was no work of
+the timetable, however you ran it. If a job still says `by_hand` or `new` tomorrow, its line on the cron page is wrong.
 
 **Step 16. On the PC: check the site from outside.** Practice site (it asks for the password of step 3):
 ```sh pc-practice
@@ -209,7 +203,8 @@ Then switch SSH off again if you like.
 
 ### Without SSH
 Every command "on the host" can also be run by the panel: Cron Jobs → kind **Custom**, let it run **once**, read its output on the same page,
-delete the job. Write full folder names in place of `cd` and `~`:
+delete the job. Write full folder names in place of `cd` and `~`. (`switch.sh` counts as typed by hand here too, so health says `ok` only after the
+timetable of step 15 has run. In front of any other command that is run this way, write `SD_BY_HAND=1` and a space.)
 ```
 /bin/sh /home/ACCOUNT/snowday-uploads/NAME/switch.sh install
 ```
@@ -343,14 +338,15 @@ It says which release it leaves and which one it returns to. Typed again it goes
 The database is *not* turned back: every release is built so that the one before still works with it. **When the version you leave had changed
 the database,** the night jobs, the backups and every command of `server/RUNBOOK.md` stay with that newer version, because only it knows all tables: so a child can still
 be deleted and a backup put back. `back` says so. Do not delete the newer version's folder (`tidy` keeps it), and put a mended version online soon. While the older one is
-live, delete children and classes with the commands of the runbook, not on the web page.
+live, a class or a player that somebody deletes on the web page is closed at once, and the page says that the rest is deleted tonight: the night job of the newer version does it.
+`back` also looks at once for anything that was left of somebody deleted before; until it has, health says `sweep_due`.
 
 To return to a version you left: `sh switch.sh install` and `sh switch.sh live` in its upload. (`tidy` may have removed its folder; the upload is still there.)
 
 Without the SSH window: File Manager → `domains/ADDRESS/public_html/.htaccess` (settings → show hidden files). Under `# LIVE:` change the
-version name in that one line, and save. Afterwards the night jobs must be told, on the host:
+version name in that one line, and save. Afterwards the night jobs must be told, on the host, in the folder of any upload:
 ```
-bash ~/domains/ADDRESS/snowday-app-NAME/bin/link_live.sh
+sh switch.sh links
 ```
 
 If the release you left had a **security** mistake, delete its two folders (`public_html/releases/NAME` and `snowday-app-NAME`): its pages can
@@ -389,8 +385,9 @@ rm ~/snowday-real.conf
 | "403 Forbidden" or an empty folder list | Nothing is live yet (step 13), or the host lacks **mod_rewrite** (ask its support) |
 | The game opens but sign-in says "short break" | On the host: `sh switch.sh check`. The game itself keeps working |
 | "belongs to the practice site", "belongs to ..." | A tool found that a release, a folder or a database is the other site's, and did nothing. Look at `dbname=` in the config of this site. **If the name there is right,** the other site took this database while it was empty: correct `dbname=` in the *other* site's config first, then delete this database in the panel, make it again with the same name, user and password, and type `sh switch.sh migrate` |
-| "This site is not set up rightly" on the teacher page, `wrong_site` in health | The same, found by the website: it answers no call, and the game plays for guests. The log `snowday-private/logs/php-error.log` says which site the database belongs to |
-| `sh switch.sh status` says "night jobs: NONE" | A `live` was cut off in the middle. Type `sh switch.sh live` again |
+| "No site is written in this database", or `check` says "It HAS DATA, but no site is written in it" | A database that did not come from these steps. Is it surely the one of this site? Then `sh switch.sh migrate` writes the address in it. If not, correct `dbname=` |
+| "This site is not set up rightly" on the teacher page, `wrong_site` in health | One of the two rows above, found by the website: it answers no call, and the game plays for guests. The log `snowday-private/logs/php-error.log` says which |
+| `sh switch.sh status` says "night jobs: NONE" | A `live` was cut off in the middle. Type `sh switch.sh links` |
 | The old version still shows | Reload once. Then clear the host's cache in the panel (and its CDN, if on) |
 | The site got a new address | Change `origins` in `config.php`, then on the host `php ~/domains/ADDRESS/snowday-run.php NAME migrate --site-moved-from=OLD-ADDRESS` |
 

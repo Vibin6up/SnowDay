@@ -34,7 +34,7 @@ echo "/bin/bash $(cd ~/snowday-app/bin && pwd)/backup.sh"
 
 **`/api/v1/health` watches both.** Nobody is told when a job fails, so let a machine look: make an account at any free uptime checker, add a check of the kind "HTTP" for `https://GAME-ADDRESS/api/v1/health`, every 30 minutes or so, with an
 email to you when the answer is not 200. *It worked:* it shows "up". When it warns: the logs named above, and the cron page of the panel, which shows what each job printed last. **Nothing in the logs, and "Could not open input file" there** means that the link
-`~/snowday-app` leads nowhere: `sh switch.sh live` in the folder of the live release mends it.
+`~/snowday-app` leads nowhere: `sh switch.sh links` in the folder of any upload mends it.
 
 | It says | Meaning |
 |---|---|
@@ -43,7 +43,8 @@ email to you when the answer is not 200. *It worked:* it shows "up". When it war
 | `"new"` | the site was set up less than 26 hours ago and that job has not run yet. Normal; run both by hand (below) and it says `by_hand` |
 | `"never"` | the first night is over and that job has never ended well: the cron form is wrong |
 | `"late"` | no good run for 26 hours. Read its log in `~/snowday-private/logs/` |
-| `"stopped"` | the nightly job did not believe the clock, or a restore is not finished. It removed nothing. Run it by hand and read what it says |
+| `"stopped"` | the nightly job did not believe the clock, or a restore is not finished. It removed nothing. Run it by hand and read what it says. For `backup`: a database step failed half way, and no backup is made of that (`docs/RELEASE.md`, part 4) |
+| `"sweep_due"` | somebody went back to an older version, and it was not yet looked whether that one leaves behind anything of deleted children. `sh switch.sh links` does it, and so does the next night |
 
 ```
 php ~/snowday-app/bin/nightly.php --dry-run
@@ -57,13 +58,13 @@ computer and its database do not agree. Nothing is lost, however often it happen
 **Once a week download two files** to a private place: the newest one of `~/snowday-private/backups/`, and `~/snowday-private/deletions.log`. The second is the list of whom you deleted, and which parents took their agreement back: without it a backup brings
 deleted children back. (The key is in your password manager.)
 
-## Putting a backup of the real site into the practice site
-Once, after all tests on the practice site are finished and before any child plays: it proves that a backup can be opened. It replaces everything in the practice site. The practice site must have the same version as the real one, or a newer one: it refuses otherwise, and says so. This lists the real site's backups; its last line is the command to type,
-with the file you choose (the newest). They open with the **real** site's key, so `BACKUP_KEY=` stands in front of both:
-```
-BACKUP_KEY=~/snowday-private/backup.key bash ~/practice-app/bin/restore.sh ~/snowday-private
-```
-*It worked:* with ` --yes` at the end it asks for the practice address, says `RESTORED`, and names two commands for the end. See "Putting a backup back" for the rest. The practice site then holds real names: keep its password on.
+## Trying whether a backup comes back
+**Once on the evening the real site goes online, before the first child is in it:** put its own newest backup back into the real site itself. Only you are in it, so nothing can be lost. "Putting a backup back" below says how. *It worked:* it ends with `RESTORED`, and after the two closing
+commands the site opens and you can sign in.
+**Later, each school term,** when children are in it: do the same on the **practice site**, with a backup of the practice site. And let the real site's script *read* its newest backup, without ` --yes`: it opens the file with the key, looks whether it is whole, and changes nothing.
+
+**A backup of the real site never goes into the practice site, or onto anybody's computer.** `restore.sh` refuses. Real children's data is in these places and in no other: the real site's database, its `backups/` and `before-restore/`, `exports/`, and what you downloaded yourself. So a
+deletion on the real site reaches all of it (the backups by their age). The practice site holds made-up children only.
 
 ## A parent or the school asks for a child's data
 Check with the school that the request is genuine. Answer within 10 business days. The first line shows whom it finds, the second writes two files and says where.
@@ -128,7 +129,7 @@ Practise with the practice site first. Everything since that backup is lost. Thi
 bash ~/snowday-app/bin/restore.sh
 ```
 **Which file?** The newest "nightly backup" from *before* the trouble began: they stand at the top. A "safety copy" is what was there before an earlier restore: only to undo that restore. Files that are not a whole database are only counted, never listed, and the script refuses them. So it does with a backup of
-another site; only the real site's may go into the practice site.
+another site.
 1. Copy the last line, put the file you chose in it, and run it: it says what it would do. Run it again with ` --yes` at the end. It says whose backup it is and which site is overwritten, and asks you to type the address of that site.
 2. By itself it then keeps a copy of what was there (7 days), shuts the site (maintenance), puts the backup in, and **deletes again every child and class deleted since**.
 3. Look: it must end with `RESTORED`. Then the last two steps, which nobody does for you:
@@ -139,8 +140,8 @@ php ~/snowday-app/bin/flags.php maintenance off
 **It says NOT FINISHED, or the SSH window closed in the middle?** The site stays shut, and nothing is lost: open a new window and **run the same command again**, with the same file. It starts from the beginning. If you do not remember the file, `restore.sh` without anything
 names it in its first line. Until it says `RESTORED` no backup is made, the nightly job stands still, and maintenance must stay on.
 
-**Into the practice site:** use `~/practice-app/bin/restore.sh`, as in "Putting a backup of the real site into the practice site". An encrypted backup needs the key of the site it comes from: `BACKUP_KEY=~/snowday-private/backup.key` in front of the command, with ` --yes` too. It also reads the `deletions.log` that lies one
-folder above the backup file, so leave the file where it is. **Whenever you copy backups somewhere else, copy `deletions.log` with them.**
+**The key.** An encrypted backup opens with the `backup.key` of its site. If that file is lost, put the copy from your password manager into a file and name it in front of the command, with ` --yes` too: `BACKUP_KEY=~/my.key bash ~/snowday-app/bin/restore.sh ...` The script also reads the
+`deletions.log` that lies one folder above the backup file. **Whenever you copy backups somewhere else, copy `deletions.log` with them.**
 
 ## A class of the wrong kind
 A class is a **school class** or a **family class** (a parent's, at home) from the day it is made. If somebody was approved with the wrong role, put the role right **before their first class**: afterwards the role cannot be changed until they have archived and deleted their classes, with
@@ -155,7 +156,7 @@ everything those collected. `php ~/snowday-app/bin/class_kinds.php` lists classe
 | [ ] | ● | The same, green on the version that goes online | GitHub → Actions → "checks" → the run of that commit (its first ten signs are in `https://GAME-ADDRESS/release.json`) → all "server on ..." lines are green: ______ |
 | [x] | ● | A deleted child is gone | `delete_test.php`: rows in every table that can hold a child; nothing found afterwards in any column or export. Not yet tried on the host |
 | [x] | ● | A backup comes back, and deleted children do not | `restore_check.py`: 51 tables, about 31,400 rows equal in a second database; a class deleted on the web page stays deleted after the restore; a restore broken off in the middle never passes for a backup, and goes through when run again |
-| [ ] | ● | A backup of the host comes back into the practice site | **owner**: date ______ file ______ |
+| [ ] | ● | A backup of the real site comes back into the real site, before the first child is in it | **owner**: date ______ file ______ |
 | [x] | | The nightly job does its work | `nightly_test.php`: every step, twice, with one step broken; ten runs in a row with wrong clocks lost nothing |
 | [ ] | ● | Both jobs ran on the host by themselves | **owner**: `/api/v1/health` says `ok` for both on two mornings: ______ |
 | [x] | | Every command on this page runs as written | `runbook_check.py`, in a copy of the host's folders, from `/`, with no HOME |

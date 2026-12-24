@@ -12,7 +12,7 @@ require __DIR__ . '/cli.php';
 
 sd_cli(function (): void {
     global $argv;
-    [$config, $db] = sd_open();
+    [$config, $db] = sd_open(true);          // a restore begins with an empty database
     if (preg_match('/^--ran=([a-z]{1,20})$/D', $argv[1] ?? '', $m)) {
         foreach (sd_by_hand() ? ['cron'] : ['cron', 'timetable'] as $who) {
             $db->run('INSERT INTO app_kv (k, v, updated_at) VALUES (?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE v = ?, updated_at = UTC_TIMESTAMP()', ["$who.$m[1]", time(), time()]);

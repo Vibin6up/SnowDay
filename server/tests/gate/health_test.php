@@ -9,6 +9,7 @@ $d = new Desk();
 $values = require "$d->folder/config.php";
 mkdir("$d->folder/live", 0700);
 file_put_contents("$d->folder/live/config.php", '<?php return ' . var_export(['env' => 'production', 'origins' => ['https://game.example.test'], 'cookie' => ['secure' => true]] + $values, true) . ';');
+$d->insert('app_kv', ['k' => 'site.name', 'v' => 'game.example.test', 'updated_at' => gmdate('Y-m-d H:i:s')]);        // as the first migrate leaves it
 $live = test_server("$d->folder/live/config.php") . '/api/v1/health';
 $local = test_server("$d->folder/config.php") . '/api/v1/health';
 /** A job that ran so long ago, by its timetable unless $hand; null = never */
@@ -82,6 +83,11 @@ same([200, true, 'ok', 'ok'], $ask($live), 'a good run ends that');
 touch("$d->folder/live/RESTORE-NOT-FINISHED");
 same([503, false, 'stopped', 'ok'], $ask($live), 'a restore that is not finished: red, and not only after a day');
 unlink("$d->folder/live/RESTORE-NOT-FINISHED");
+foreach (['sweep.due' => [503, false, 'sweep_due', 'ok'], 'migrate.open' => [503, false, 'ok', 'stopped']] as $k => $want) {
+    $d->insert('app_kv', ['k' => $k, 'v' => 'x', 'updated_at' => gmdate('Y-m-d H:i:s')]);
+    same($want, $ask($live), "$k: health says so");
+    $d->pdo->exec("DELETE FROM app_kv WHERE k = '$k'");
+}
 [$code, $text] = $d->script('nightly.php', '--now=2037-01-01T07:15:00', '--db-now=same', '--up=hidden');
 same([1, [503, false, 'stopped', 'ok']], [$code, $ask($live)], 'and a real run with a wrong clock begins it');
 $set('nightly.stopped', null);
@@ -95,7 +101,7 @@ same([503, false, 'never', 'late'], $ask($local), 'but "late" is not');
 // ---------- the other site's database: no call is answered, and nothing is written ----------
 $job('nightly', $hour);
 $job('backup', $hour);
-$d->insert('app_kv', ['k' => 'site.name', 'v' => 'practice.example', 'updated_at' => gmdate('Y-m-d H:i:s')]);
+$d->pdo->exec("UPDATE app_kv SET v = 'practice.example' WHERE k = 'site.name'");
 $site = dirname($live, 3);
 $before = $d->value('SELECT COUNT(*) FROM rate_limits') . '|' . $d->value('SELECT COUNT(*) FROM client_errors');
 $post = fn (string $path, array $body): array => http('POST', "$site/api/v1$path", $body, ['Origin: https://game.example.test']);
@@ -105,6 +111,12 @@ same([[503, 'wrong_site'], [503, 'wrong_site'], [503, 'wrong_site'], [503, 'wron
 same($before, $d->value('SELECT COUNT(*) FROM rate_limits') . '|' . $d->value('SELECT COUNT(*) FROM client_errors'), 'and no row was written');
 $log = (string) @file_get_contents("$d->folder/live/logs/php-error.log");
 ok(str_contains($log, 'belongs to practice.example, but this config is for game.example.test') && !str_contains(http('GET', $live)['text'], 'practice'), 'the log on the host says why, the reply does not', substr($log, -300));
+ok(substr_count($log, 'No call is answered') === 1, 'once, and not for every call', substr_count($log, 'No call is answered'));
+$d->pdo->exec("DELETE FROM app_kv WHERE k = 'site.name'");
+@unlink("$d->folder/live/logs/wrong-site");
+same([503, 'wrong_site'], [($r = http('GET', $live))['status'], $r['json']['error']['code'] ?? null], 'a database in which no site is written: refused too');
+ok(str_contains((string) @file_get_contents("$d->folder/live/logs/php-error.log"), 'has no site written in it'), 'and the log says which of the two it is');
+$d->insert('app_kv', ['k' => 'site.name', 'v' => 'game.example.test', 'updated_at' => gmdate('Y-m-d H:i:s')]);
 $d->pdo->exec("UPDATE app_kv SET v = 'game.example.test' WHERE k = 'site.name'");
 same([200, true, 'ok', 'ok'], $ask($live), 'its own database: as always');
 // One query for the flags and the name together: what a call costs with the check is what it cost without.

@@ -86,6 +86,8 @@ also beside a class check, needs a written sentence (`ownCheck`) that says how t
   `snowday-private/config.php` on the host: in the app folder, beside the `snowday-app-<version>` folders, and never inside
   `public_html`. A release (a server folder with a `release.json`) looks nowhere else.
   `switch.sh setup` makes it, `bin/check_setup.php` says what is still blank.
+- **Rows without an owner.** Every table in `bin/data/map.php` says how a row is found whose child, class or grown-up is gone (`left`, `blank` or
+  `stays`); the night job deletes them. A column that names an account or a class without a foreign key and without a rule turns `tests/gate/delete_test.php` red.
 - **Two sites in one account.** `bin/common.php` says how a practice release, the real site's config and a database are kept
   apart: the kind of the release must fit `env`, and the database carries the address of its site (`site.name` in `app_kv`,
   written by the first `migrate`). A new script gets both checks by opening the database with `sd_open()`. The website checks too (`Core/App.php`): the name

@@ -58,6 +58,8 @@ def missing_commands(pages):
             bad = None
             for verb in re.findall(r"switch\.sh ([a-z]+)", c): bad = bad or (None if verb in verbs else f"switch.sh has no {verb}")
             for script in re.findall(r"/bin/([\w]+\.(?:php|sh))", c): bad = bad or (None if os.path.exists(f"{ROOT}/server/bin/{script}") else f"server/bin/{script} is not there")
+            for link in re.findall(r"~/([\w-]+)/bin/", c): bad = bad or (None if link in ("snowday-app", "practice-app") else f"there is no ~/{link}")
+            for script in re.findall(r"\bsh (?!-)([\w./~-]*\.sh)", c): bad = bad or (None if script.endswith(("switch.sh",)) or "/bin/" in script else f"{script} is not ours")
             for job in re.findall(r"snowday-run\.php (?:NAME|\S+/\S+|v[\d.]+) (\w+)", c): bad = bad or (None if os.path.exists(f"{ROOT}/server/bin/{job}.php") else f"there is no job {job}")
             for script, options in re.findall(r"python3 (tools/\S+\.py)([^|]*)", c):
                 if not os.path.exists(f"{ROOT}/{script}"): bad = bad or f"{script} is not there"
@@ -82,10 +84,10 @@ def controls():
 def main():
     pages = {p: read(p) for p in PAGES}; code, heads = source(), headings()
     if "--selftest" in sys.argv:
-        fake = {"x.html": 'Press "Make a snow castle". Press "Add students". <code>php ~/snowday-app/bin/flags.php acounts_mode off</code> <code>sh switch.sh fly</code> <code>php ~/snowday-app/bin/nothing.php</code> <code>php ~/snowday-app/bin/flags.php accounts_mode maybe</code> <code>python3 tools/release/release.py --fast</code>'}
+        fake = {"x.html": 'Press "Make a snow castle". Press "Add students". <code>php ~/snowday-app/bin/flags.php acounts_mode off</code> <code>sh switch.sh fly</code> <code>php ~/snowday-app/bin/nothing.php</code> <code>php ~/snowday-app/bin/flags.php accounts_mode maybe</code> <code>python3 tools/release/release.py --fast</code> <code>php ~/practise-app/bin/nightly.php</code> <code>sh tidy-everything.sh</code>'}
         a, b = missing_names(fake, code, heads)[0], missing_commands(fake)
-        good = len(a) == 1 and "snow castle" in a[0] and len(b) == 5
-        print("ok    a made-up button and five made-up commands are found" if good else f"FAIL  the check is blind: {a} {b}"); return 0 if good else 1
+        good = len(a) == 1 and "snow castle" in a[0] and len(b) == 7
+        print("ok    a made-up button and seven made-up commands are found" if good else f"FAIL  the check is blind: {a} {b}"); return 0 if good else 1
     bad, unused = missing_names(pages, code, heads)
     bad += missing_commands({**pages, "server/RUNBOOK.md": read("server/RUNBOOK.md")}) + controls() + [f'words_check.py: "{n}" is in a list there, but on no page any more' for n in unused]
     for line in bad: print("FAIL  " + line)

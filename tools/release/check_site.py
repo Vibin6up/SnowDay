@@ -121,9 +121,8 @@ def main():
         ok("no-store" in h.get("cache-control", ""), "server: replies are never stored", h.get("cache-control", "none"))
         jobs = (json.loads(plain(h, b)).get("jobs") if b[:1] == b"{" else None) or {}
         if not a.no_api and "new" in jobs.values():
-            app = "~/practice-app" if name.startswith("p-") else "~/snowday-app"
             note(False, "", "FIRST RELEASE: the two night jobs have had no night yet. That is expected. Run them once now, on the host:\n"
-                 f"        php {app}/bin/backup.php\n        php {app}/bin/nightly.php")
+                 f"        cd ~/snowday-uploads/{name}\n        sh switch.sh jobs")
         if not a.no_api: ok(s == 200, "the server and its database answer", f"{s} {plain(h, b)[:120]!r}")
         if site.u.scheme == "https" and not site.u.port:
             s, h, _ = site.get("/", scheme="http"); ok(s in (301, 302, 307, 308) and h.get("location", "").startswith("https://"), "http:// leads to https://", f"answer {s}: switch on Force HTTPS in the panel")

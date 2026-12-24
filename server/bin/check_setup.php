@@ -61,7 +61,8 @@ sd_cli(function (): void {
                     $say('TO DO', "the database $named[1] belongs to $there. Each site has its own: correct dbname= in \"dsn\". If $named[1] is the right name, $there took it while it was empty: docs/RELEASE.md, part 4, \"belongs to\"");
                     break;
                 }
-                $say('ok', "the database $named[1] opens with $words" . ($there === null ? ". It is new: \"migrate\" will give it to $site. Is $named[1] the one you made for $site?" : ''));
+                $say('ok', "the database $named[1] opens with $words" . ($there === null && $pdo->query("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'users'")->fetchColumn() ? ". It HAS DATA, but no site is written in it: \"migrate\" will give it to $site. Is $named[1] really the one of $site?"
+                    : ($there === null ? ". It is new: \"migrate\" will give it to $site. Is $named[1] the one you made for $site?" : '')));
             } catch (PDOException $e) {
                 $say('TO DO', match ((int) ($e->errorInfo[1] ?? $e->getCode())) {
                     1045, 1698 => "the database refuses $words: the name or the password is not right",
@@ -98,7 +99,7 @@ sd_cli(function (): void {
     if ($home !== '' && $live !== '') {
         $to = (string) realpath($link);
         dirname($to) === dirname(__DIR__, 2) && ($to === dirname(__DIR__, 2) . "/snowday-app-$live" || is_file("$to/bin/link_live.sh") && !array_diff(array_map('basename', glob(dirname(__DIR__, 2) . "/snowday-app-$live/migrations/*.sql") ?: []), array_map('basename', glob("$to/migrations/*.sql") ?: [])))
-            ? $say('ok', "the night jobs run $to") : $say('note', "$live is live, but the night jobs do not run it. Type: sh switch.sh live, in the upload of $live");
+            ? $say('ok', "the night jobs run $to") : $say('note', "$live is live, but the night jobs do not run it. Type: sh switch.sh links");
     }
     echo $todo ? "\n$todo thing(s) TO DO in $file, then run this again.\n" : "\nREADY\n";
     if ($todo) {

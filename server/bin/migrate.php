@@ -56,6 +56,9 @@ sd_cli(function (): void {
         }
         throw new RuntimeException("$open failed part way before, and the database is still as it was left then. Nothing was changed now.$stop");
     }
+    if ($status && $site !== '' && $table && sd_database_site($pdo) === null) {
+        echo "waiting: the name of this site, which is not written in the database yet\n";
+    }
     $seen = [];
     $ran = 0;
     $files = glob(__DIR__ . '/../migrations/*.sql') ?: [];

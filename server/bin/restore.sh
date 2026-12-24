@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Puts a backup back. Without anything it lists the backups and the command to type.
 #   bash server/bin/restore.sh
-#   bash server/bin/restore.sh <folder>                                 lists those of another site: its snowday-private folder
+#   bash server/bin/restore.sh <folder>                                 lists those of another folder, only to look
 #   bash server/bin/restore.sh <backup file> <database name>            says what it would do
 #   bash server/bin/restore.sh <backup file> <database name> --yes      does it; what is in the database now is copied first
-# The database is the one of the private config. A backup says whose it is: only a site's own goes in, and the real site's into the
-# practice site. On the host the address of the site that is overwritten must be typed. For staging use the restore.sh in staging's own folder.
+# The database is the one of the private config. A backup says whose it is: only a site's own goes in. On the host the address of the site that is overwritten must be typed. For staging use the restore.sh in staging's own folder.
 # In this order: RESTORE-NOT-FINISHED beside the config (while it lies there, no backup is made and the nightly job stands still); a
 # copy of what is there (before-restore/, kept 7 days); the backup, with maintenance ON from the first moment there are accounts in it
 # again; the newer changes to the tables; the guards; and everybody deleted since the backup is deleted again.
@@ -17,13 +16,14 @@ export PATH="${PATH:-/usr/local/bin:/usr/bin:/bin}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 php="${PHP:-php}"
 client="$(command -v mariadb || command -v mysql)" || { echo "error: the mysql program is not on this computer" >&2; exit 1; }
-usage="usage: restore.sh <backup file> <database name> [--yes] [--without-copy] [--site-moved-from=<old address>]"
+usage="usage: restore.sh <backup file> <database name> [--yes] [--without-copy] [--site-moved-from=<old address>] [--it-is-ours]"
 
-yes=; nocopy=; moved=; words=()
+yes=; nocopy=; moved=; unnamed=; words=()
 for a in "$@"; do
   case "$a" in
     --yes) yes=1 ;;
     --without-copy) nocopy=1 ;;
+    --it-is-ours) unnamed=1 ;;
     --site-moved-from=?*) moved="${a#*=}" ;;
     --*) echo "$usage" >&2; exit 2 ;;
     *) words+=("$a") ;;
@@ -98,6 +98,7 @@ if [ "${#words[@]}" = 0 ]; then
   awk -F'|' '{ print "  " $2 "\n      " $1 }' "$work/list"
   [ -s "$work/list" ] || echo "  (none)"
   [ "$half" = 0 ] || echo "($half more file(s) are not whole databases and are not shown. They cannot be put back.)"
+  if [ ! "$from" -ef "$private" ]; then echo "This is not the folder of ${site:-this copy}. Only a backup of ${site:-this copy} itself goes into $name; restore.sh <file> $name says whose a file is."; exit 0; fi
   echo "Choose the newest nightly backup from before the trouble began. A safety copy only to undo a restore."
   echo "To put one back:  bash $here/restore.sh <one of these files> $name"
   exit 0
@@ -125,8 +126,22 @@ called() { case "$1" in production) echo "the REAL site" ;; staging) echo "the P
 echo "backup:   $file"
 echo "          made on ${of:-?}, $(called "$kind") ($about)"
 echo "goes into: ${site:-this local copy}, $(called "$env"): database $name, now with $n tables"
-# Real into practice is a wanted test. Anything else that is not this site's own would put made-up children in the place of real ones.
-if [ "$env" != local ] && [ "$of" != "$site" ] && [ "$kind$env" != productionstaging ] && ! { [ -n "$moved" ] && [ "$of" = "$moved" ] && [ "$kind" = "$env" ]; }; then
+# Only a site's own backup goes in. Made-up children must not take the place of real ones; and a copy of real children on the practice site or
+# on somebody's computer would be a second place where they are kept, which no deletion on the real site would reach.
+own=
+if [ "$kind" = "$env" ] && { [ "$of" = "$site" ] || [ "$env" = local ] || { [ -n "$moved" ] && [ "$of" = "$moved" ]; }; }; then own=1; fi
+if [ -z "$of$kind" ]; then
+  # From a version before backups said whose they are.
+  if [ -n "$unnamed" ]; then own=1; else
+    echo "error: this backup was made by an earlier version, which did not write down whose it is. Nothing was changed. If you know that it is one of ${site:-this copy}, add --it-is-ours" >&2; exit 1
+  fi
+fi
+if [ -z "$own" ] && [ "$kind" = production ]; then
+  echo "error: this is a backup of the REAL site. It goes back into the real site only, never anywhere else: every copy of real children would be one more place to delete them from. Nothing was changed." >&2
+  [ "$env" != production ] || echo "Did this site have the address $of before? Then add --site-moved-from=$of" >&2
+  exit 1
+fi
+if [ -z "$own" ]; then
   echo "error: this backup is not one of $site. Nothing was changed. bash $here/restore.sh lists this site's own." >&2
   [ "$kind" != "$env" ] || echo "Did this site have the address $of before? Then add --site-moved-from=$of" >&2
   exit 1
@@ -143,7 +158,7 @@ fi
 lists=()
 newest="$(printf '%s' "$about" | sed -n 's/.* newest=\([A-Za-z0-9_.]*\).*/\1/p')"
 if [ -n "$newest" ] && [ "$newest" != none ] && [ ! -f "$here/../migrations/$newest" ]; then
-  echo "error: this backup was made by a newer version of Snow Day ($newest), which this one ($(basename "$(dirname "$here")")) does not know. Nothing was changed. Put that version online on this site first (docs/RELEASE.md, part 3), then this again." >&2; exit 1
+  echo "error: this backup was made by a newer version of Snow Day ($newest), which this one ($(basename "$(cd "$here/.." && pwd -P)" | sed 's/^snowday-app-//')) does not know. Nothing was changed. Put that version online on this site first (docs/RELEASE.md, part 3), then this again." >&2; exit 1
 fi
 for list in "$private/deletions.log" "$(dirname "$(dirname "$file")")/deletions.log"; do
   if [ -s "$list" ] && { [ "${#lists[@]}" = 0 ] || ! [ "${lists[0]}" -ef "$list" ]; }; then lists+=("$list"); fi
@@ -157,6 +172,7 @@ if [ -z "$yes" ]; then echo "Nothing was done. Add --yes to do it."; exit 0; fi
 if [ "$env" != local ]; then
   printf 'Everything in %s is replaced. Type the address of the site that is overwritten, to go on: ' "$site"
   read -r typed || typed=
+  typed="$(printf '%s' "$typed" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]' | sed -e 's#^https\{0,1\}://##' -e 's#/$##')"      # as copied from the browser
   [ "$typed" = "$site" ] || { echo; echo "error: that is not $site. Nothing was changed." >&2; exit 1; }
 fi
 

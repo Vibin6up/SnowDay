@@ -7,6 +7,8 @@
 #   sh switch.sh migrate         a backup first, then bring the database up to date for this release (older releases keep working with it)
 #   sh switch.sh live            make this release the live one, and let the night jobs run it
 #   sh switch.sh back            make the release before it live again
+#   sh switch.sh jobs            run the two night jobs once now, by hand (the first time, or after a repair)
+#   sh switch.sh links           only the last part of "live" and "back": the links of the night jobs
 #   sh switch.sh status          what is live, what is here
 #   sh switch.sh tidy [--yes]    say which old releases can go; with --yes delete them
 #
@@ -20,6 +22,7 @@ umask 022
 
 HOME=${HOME:-$(getent passwd "$(id -u)" | cut -d: -f6)}; export HOME      # the panel's cron form may give none
 PATH=${PATH:-/usr/local/bin:/usr/bin:/bin}; export PATH
+SD_BY_HAND=1; export SD_BY_HAND      # whatever this script runs is no proof that the timetable works, also when the panel's form started it
 say() { printf '%s\n' "$*"; }
 die() { printf 'switch: %s\n' "$*" >&2; exit 1; }
 ok_name() { printf '%s' "$1" | grep -Eqx '(v[0-9]|p-[0-9a-f])[A-Za-z0-9_.-]*'; }
@@ -48,6 +51,7 @@ read_conf() {
 Was the $OTHER site set up with this address by mistake? docs/RELEASE.md, part 4, \"The wrong address after setup\"."
   fi
   POINTER=$WEB/.htaccess
+  LINK=$HOME/snowday-app; [ "$KIND" = real ] || LINK=$HOME/practice-app
 }
 live_name() { [ -f "$POINTER" ] && sed -n 's/^ *RewriteRule ^(\.\*)\$ releases\/\([A-Za-z0-9_.-]*\)\/\$1 \[L\].*/\1/p' "$POINTER" | head -n 1 || true; }
 # "# previous:" lists the releases that were live before this one, the newest first. "back" takes the first of them off.
@@ -104,8 +108,11 @@ has_config() { [ -f "$APP/snowday-private/config.php" ]; }
 follow() {
   if ! has_config; then say "There is no config in $APP/snowday-private, so this site has the game only: no sign-in and no night jobs."; return 0; fi
   say "Links for the night jobs:"
-  if [ -f "$APP/snowday-app-$1/bin/link_live.sh" ] && bash "$APP/snowday-app-$1/bin/link_live.sh" && job "$1" load_skills; then return 0; fi
-  printf '\n*** %s IS LIVE, BUT THE NIGHT JOBS ARE NOT READY: no backups, no clean-up. Do what the lines above say, then run this command again. ***\n' "$1" >&2
+  if [ -f "$APP/snowday-app-$1/bin/link_live.sh" ] && bash "$APP/snowday-app-$1/bin/link_live.sh" && job "$1" load_skills; then
+    # An older release may not have known every table when somebody was deleted. The scripts behind the link know them all.
+    if [ ! -f "$LINK/bin/sweep.php" ] || php "$LINK/bin/sweep.php"; then return 0; fi
+  fi
+  printf '\n*** %s IS LIVE, BUT THE NIGHT JOBS ARE NOT READY: no backups, no clean-up. Do what the lines above say, then type: sh switch.sh links ***\n' "$1" >&2
   exit 3
 }
 
@@ -186,20 +193,28 @@ It was made by a setup with another release or address: docs/RELEASE.md, part 4,
     read_conf; old=$(live_name); list=$(before); to=$(first "$list")
     [ -n "$to" ] && ok_name "$to" || die "$old is live, and no release before it is noted, so there is nothing to go back to. Nothing has changed."
     ready "$to"; say "Leaving $old, going back to $to."
+    # Noted first, so that /health stays red if this is cut off before the sweep has run.
+    if has_config && [ -f "$APP/snowday-app-$old/bin/sweep.php" ]; then job "$old" sweep --due || die "the database cannot be asked. Nothing has changed. Next: sh switch.sh check"; fi
     point_to "$to" "$(rest "$list")"
     say "release $to is live again. (The database stays as it is: older releases work with it.) To return to $old later: sh switch.sh install and sh switch.sh live, in the upload of $old."
     follow "$to" ;;
+  jobs)
+    read_conf; [ -f "$LINK/bin/backup.php" ] || die "nothing is live yet, or the links are missing. Next: sh switch.sh live"
+    php "$LINK/bin/backup.php"; php "$LINK/bin/nightly.php"
+    say "Both night jobs ran well, by hand. The timetable has to run them too: server/RUNBOOK.md, \"Every night: two jobs\"." ;;
+  links)
+    read_conf; live=$(live_name); ok_name "$live" || die "nothing is live yet. Next: sh switch.sh live"; follow "$live" ;;
   status)
     read_conf
     say "site: $KIND ($WEB)"; live=$(live_name); say "live: $live"; say "before it: $(before)"
-    l=$HOME/$([ "$KIND" = real ] && echo snowday || echo practice)-app
+    l=$LINK
     if has_config && [ -n "$live" ]; then
-      if [ "$l/.." -ef "$APP" ]; then say "night jobs: $(basename "$(cd "$l" && pwd -P)" | sed 's/^snowday-app-//')"; else say "night jobs: NONE. Type: sh switch.sh live, in the upload of $live"; fi
+      if [ "$l/.." -ef "$APP" ]; then say "night jobs: $(basename "$(cd "$l" && pwd -P)" | sed 's/^snowday-app-//')"; else say "night jobs: NONE. Type: sh switch.sh links"; fi
     fi
     for d in "$WEB"/releases/*/; do [ -d "$d" ] || continue; n=$(basename "$d"); if whole "$d" && whole "$APP/snowday-app-$n"; then say "here: $n"; else say "here, NOT complete: $n"; fi; done ;;
   tidy)
     read_conf; live=$(live_name); prev=$(first "$(before)"); ok_name "$live" || die "nothing is live, so nothing is deleted."
-    jobs=; l=$HOME/$([ "$KIND" = real ] && echo snowday || echo practice)-app; [ ! "$l/.." -ef "$APP" ] || jobs=$(basename "$(cd "$l" && pwd -P)" | sed 's/^snowday-app-//')
+    jobs=; l=$LINK; [ ! "$l/.." -ef "$APP" ] || jobs=$(basename "$(cd "$l" && pwd -P)" | sed 's/^snowday-app-//')
     say "Kept: $live (live)${prev:+, $prev (the one before it)}$([ -z "$jobs" ] || [ "$jobs" = "$live" ] || [ "$jobs" = "$prev" ] || echo ", $jobs (its night jobs know the newest database)")."; any=
     for d in "$WEB"/releases/*/ "$APP"/snowday-app-*/; do
       [ -d "$d" ] || continue; d=${d%/}; n=$(basename "$d"); n=${n#snowday-app-}
@@ -208,5 +223,5 @@ It was made by a setup with another release or address: docs/RELEASE.md, part 4,
       if [ "${2:-}" = --yes ]; then rm -rf "$d"; say "deleted: $d"; else say "would go: $d"; fi
     done
     if [ -z "$any" ]; then say "Nothing else is here."; elif [ "${2:-}" != --yes ]; then say "Nothing was deleted. To delete these: sh switch.sh tidy --yes"; fi ;;
-  *) die "say what to do: setup, install, check, migrate, live, back, status or tidy" ;;
+  *) die "say what to do: setup, install, check, migrate, live, jobs, back, links, status or tidy" ;;
 esac

@@ -151,6 +151,13 @@ def promise():
             with open(other, "wb") as fh: fh.write(gzip.compress(text))
             r = sh(TWO, "restore.sh", other, "snowday_local", "--yes", typed="game.example.test\n", SNOWDAY_CONFIG=f"{live}/config.php")
             ok(r.returncode == 1 and f"made on {site}" in r.stdout and "goes into: game.example.test, the REAL site" in r.stdout and ("--site-moved-from=old.example" in r.stderr) == (kind == "production"), f"nor one of {site} ({kind}): it says whose it is", r.stdout + r.stderr)
+        old = f"{live}/backups/snowday-daily-20261201-040000.sql.gz"; text = subprocess.run(["gzip", "-dc", file], capture_output=True).stdout
+        with open(old, "wb") as fh: fh.write(gzip.compress(re.sub(rb" site=local kind=local[^\n]*", b"", text)))
+        r = sh(TWO, "restore.sh", old, "snowday_local", SNOWDAY_CONFIG=f"{live}/config.php"); q = sh(TWO, "restore.sh", old, "snowday_local", "--it-is-ours", SNOWDAY_CONFIG=f"{live}/config.php")
+        ok(r.returncode == 1 and "made by an earlier version" in r.stderr and "--it-is-ours" in r.stderr and q.returncode == 0 and "Nothing was done" in q.stdout, "one from before backups said whose they are: only when the owner says that it is his", r.stdout + r.stderr + q.stderr)
+        real = f"{live}/backups/snowday-daily-20261201-050000.sql.gz"
+        with open(real, "wb") as fh: fh.write(gzip.compress(text.replace(b"site=local kind=local", b"site=game.example.test kind=production")))
+        r = sh(TWO, "restore.sh", real, "snowday_local", "--yes"); ok(r.returncode == 1 and "never anywhere else" in r.stderr, "a backup of the real site does not go onto a developer's computer", r.stdout + r.stderr)
         with open(of, "wb") as fh: fh.write(gzip.compress(subprocess.run(["gzip", "-dc", file], capture_output=True).stdout.replace(b"site=local kind=local", b"site=game.example.test kind=production")))
         was = sql(TWO, "SELECT COUNT(*) FROM audit_log")
         for typed in ("", "yes\n", "snowday_local\n"):
