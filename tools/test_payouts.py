@@ -26,6 +26,7 @@ answers, takes time to think, chases pickups and can leave halfway.
 import argparse, concurrent.futures, itertools, json, math, os, random, statistics, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import playbot, shot
+from qa import driver
 
 with open(os.path.join(shot.ROOT, "tests", "payouts.json"), encoding="utf-8") as fh: PINS = json.load(fh)
 RATES, PINNED = PINS["rates"], PINS["games"]
@@ -230,7 +231,7 @@ def play(plays, root):
     look = {"type": "girl", "skin": 3, "hair": 1, "hairStyle": "buns", "jacket": 5, "pants": 0, "boots": 2}
     seed = {"players": [{"id": "p1", "name": "Maya", "grade": 3, "subject": "both", "coins": 0, "owned": [], "equip": {}, "look": look}], "settings": st}
     got, bad = [], []
-    with shot.Browser({"w": 1366, "h": 600, "seed": seed, "inject": playbot.CLOCK + "\n" + BOT}) as b:
+    with driver.Browser({"w": 1366, "h": 600, "seed": seed, "inject": playbot.CLOCK + "\n" + BOT}) as b:
         def need(expr, secs, what):
             if not b.wait_for(expr, secs): sys.exit(f"FAIL: {what} did not come within {secs} s")
         def enter():
@@ -296,9 +297,9 @@ def two_tabs(root):
     shot.ROOT = os.path.abspath(root); fails = []
     def ok(name, good, info=""):
         print("PASS" if good else "FAIL", "two tabs:", name, info, flush=True)
-        if not good: fails.append(f"two tabs: {name} {info}")
+        if not driver.check(good, name): fails.append(f"two tabs: {name} {info}")
     seed = {"players": [{"id": "p1", "name": "Maya", "grade": 3, "coins": 0, "created": 1}], "settings": {"v": 3, "sound": False, "music": False, "roamLimit": 0, "quality": "low"}}
-    with shot.Browser({"w": 1366, "h": 600, "seed": seed}) as b:
+    with driver.Browser({"w": 1366, "h": 600, "seed": seed}) as b:
         to = lambda h: b.call("POST", "/window", {"handle": h})
         def ready():
             if not b.wait_for("window.SD&&SD.App&&SD.App.mode==='title'&&SD.save.sync", 90): sys.exit("FAIL: the title did not come")
@@ -341,7 +342,7 @@ def main():
         return
     fails = []
     def check(ok, what):
-        if not ok: fails.append(what)
+        if not driver.check(ok, what): fails.append(what)
 
     old = None
     if a.before:
@@ -571,4 +572,4 @@ def main():
     sys.exit(1 if fails else 0)
 
 if __name__ == "__main__":
-    main()
+    driver.main(main)

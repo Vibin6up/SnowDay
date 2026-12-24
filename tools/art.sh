@@ -5,8 +5,11 @@
 #   tools/art.sh build prop_lantern     build one asset (or several)
 #   tools/art.sh check                  contract check of assets/kit + the checker's own broken-sample test
 #   tools/art.sh sheet job.json OUTDIR  review pictures of exported files, rendered by Blender (see art/sheet.py)
-#   tools/art.sh refs                   re-render the direction book's reference pictures into art/refs/
-#   tools/art.sh import FILE ID CLASS   bring in a .glb or .blend made elsewhere; it must pass the contract
+#   tools/art.sh refs                   re-make the direction book's reference pictures in art/refs/ (Blender renders, then
+#                                       photographs of the viewer page for the child: needs Chrome, see tools/shot.py)
+#   tools/art.sh import FILE ID CLASS   bring in a .glb or .blend made elsewhere (colours, families, slots, detail levels,
+#                                       sockets, shape keys, bone vertex groups); it must pass the contract
+#   tools/art.sh import-proof [WORKDIR] prove the import path: the built head goes out as a .blend and comes back the same
 #   tools/art.sh size                   size report from the manifest
 #   tools/art.sh list                   asset ids that have a script
 #
@@ -59,7 +62,12 @@ case "$cmd" in
     ;;
   refs)
     need_blender
-    python3 "$ROOT/art/refs/make_refs.py" "$KIT" "$BLENDER" "${1:-$ROOT/art/refs}"
+    python3 "$ROOT/art/refs/make_refs.py" "$KIT" "$BLENDER" "${1:-$ROOT/art/refs}" || exit 1
+    python3 "$ROOT/tools/art_check/kid_sheets.py" --refs "${1:-$ROOT/art/refs}" || exit 1
+    ;;
+  import-proof)
+    need_blender
+    python3 "$ROOT/tools/art_check/import_proof.py" "${1:-${TMPDIR:-/var/tmp}/art-import-proof}" || exit 1
     ;;
   import)
     need_blender

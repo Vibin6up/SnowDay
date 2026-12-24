@@ -35,7 +35,7 @@ def main(kit):
         e = {"class": r["cls"], "version": r["version"], "contract": K.CONTRACT_VERSION, "title": r["title"], "file": f, "bytes": len(raw),
              "gzip": len(zlib.compress(raw, 9)), "sha256": hashlib.sha256(raw).hexdigest(), "tris": r["tris"], "verts": r["verts"],
              "lo": r["lo"], "hi": r["hi"], "sockets": r["sockets"], "shapes": r["shapes"][0], "source": r["source"], "source_hash": r["source_hash"]}
-        for k in ("slot", "fit", "variant", "covers", "skeleton", "anchors", "notes", "study"):
+        for k in ("slot", "fit", "variant", "covers", "skeleton", "anchors", "notes", "study", "family", "needs"):
             if k in r:
                 e[k] = r[k]
         assets[aid] = e

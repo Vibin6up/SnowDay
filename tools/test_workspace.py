@@ -23,6 +23,7 @@ Usage:  python3 tools/test_workspace.py [part ...]      Exit code 0 = pass, 1 = 
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import playbot, shot
+from qa import driver
 
 WORLD, CARD = ["sled", "skating", "delivery", "fishing", "cocoa"], ["snowball", "bakery", "snowman", "studio"]
 OUT = os.path.join(shot.ROOT, "shots", "review", "L-10")
@@ -42,7 +43,7 @@ shot.Handler = Handler
 
 fails = []
 def check(ok, what):
-    if not ok: fails.append(what); print("  FAIL", what, flush=True)
+    if not driver.check(ok, what): fails.append(what); print("  FAIL", what, flush=True)
 def need(b, expr, secs, what):
     if b.wait_for(expr, secs): return True
     print("\n".join(b.errors())); sys.exit(f"FAIL: {what} did not come within {secs} s")
@@ -70,7 +71,7 @@ def seed(grade=4, subject="math", **st):
 VOICE = """(function(){window.SpeechSynthesisUtterance=function(t){this.text=t};Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{speaking:false,paused:false,pending:false,cancel(){},pause(){},resume(){},addEventListener(){},getVoices:()=>[],
  speak(u){setTimeout(()=>{if(u.onstart)u.onstart();setTimeout(()=>{if(u.onend)u.onend()},60)},5)}}})})();"""
 def browser(w=1366, h=768, s=None, clock=False, voice="", path="index.html"):
-    return shot.Browser({"path": path, "w": w, "h": h, "seed": s or seed(), "inject": (playbot.INJECT if clock else "") + voice, "outDir": OUT})
+    return driver.Browser({"path": path, "w": w, "h": h, "seed": s or seed(), "inject": (playbot.INJECT if clock else "") + voice, "outDir": OUT})
 def enter(b):
     need(b, "window.SD&&SD.App&&SD.Games&&document.querySelector('#playerGrid button')", 60, "the title")
     b.ev("window.SD_TOWN_TEST={noIntro:true};" + HELP + "window.__setup&&__setup();__hook();document.querySelector('#playerGrid button').click();0")
@@ -378,7 +379,7 @@ def switch():
     print("\none switch", flush=True)
     lit = "(document.querySelector('.ws .scan-focus')||{})"
     def hit(b, js, what, key="Space"):
-        if not b.wait_for(f"(e=>{js})({lit})", 45): check(False, f"the scan never reaches {what}"); return
+        if not b.maybe(f"(e=>{js})({lit})", 45): check(False, f"the scan never reaches {what}"); return
         b.key(key, 15); time.sleep(0.12)
     s = seed(); s["players"][0]["access"] = {"switchScan": 1500}
     with browser(s=s) as b:
@@ -409,6 +410,8 @@ def press():
         b.ev("SD.Whiteboard.open();0"); time.sleep(0.4); b.shot("tap-to-hear.png"); hear(b); time.sleep(0.8); check(b.ev("document.querySelector('.ws-tap').hidden"), "the prompt stays"); answer(b, True, "touch"); need(b, "window.__res&&__res.correct===1", 6, "the answer after hearing")
         # print size, and a sign that there is more to read
         size = "parseFloat(getComputedStyle($i('wsTitle')).fontSize)"; q = "__made('What is 7 + 5?',['11','12','13'])"
+        # shown as grade 4, like the question: the card's words are bigger for a child shown as grade 1 or 2 (L-06), the workspace's are not yet
+        b.ev("SD.save.player.grade=4;0")
         print_size(b, "normal"); card(b, q); b.ev("SD.Whiteboard.open();0"); time.sleep(0.2); one = b.ev(size); check(one >= b.ev("parseFloat(getComputedStyle($i('qTitle')).fontSize)") * 0.95, "the question is smaller than on the card"); print_size(b, "xlarge"); card(b, q); b.ev("SD.Whiteboard.open();0"); time.sleep(0.2); check(b.ev(size) > one * 1.25, "extra-large print does not enlarge the question"); print_size(b, "normal")
         b.fit(390, 844); card(b, LONG); b.ev("SD.Whiteboard.open();0"); time.sleep(0.3); check(b.ev("__see('.ws-more')==='ok'"), "nothing says there is more to read"); b.shot("more.png"); b.ev("document.querySelector('.ws-pic').scrollTo(0,9999);0"); time.sleep(0.2); check(b.ev("document.querySelector('.ws-more').hidden"), "the sign stays at the end")
         # upright: answers and number keys together on a tablet, a clear way back on a small phone
@@ -426,6 +429,7 @@ def lost():
             elif "empty" in what: wrong[file] = "text/javascript" if file == js else "text/css"
             else: blocked.add(file)
             with browser() as b:
+                if file in blocked: b.expect(r"\[request\] 404 .*/" + file.replace(".", r"\."), "taken away to see what the child is told")
                 enter(b); b.ev("SD.App.startGame('sled');0"); need(b, "SD.Whiteboard.mode()==='world'&&__board().length===1", 60, "a sled question")
                 if early: time.sleep(2.2)
                 b.ev("__board()[0].click();0"); time.sleep(0.05)
@@ -436,9 +440,11 @@ def lost():
                 blocked.clear(); slow.clear(); wrong.clear(); b.errors(); open_ws(b); check(b.ev("getComputedStyle($i('mathBoard')).position==='fixed'&&__see('.ws-check')==='ok'"), f"{what}: the next try does not open"); answer(b, True); need(b, "window.__res&&__res.correct===1", 6, "the answer"); quiet(b, what)
             print(f"  {what}{', fetched ahead' if early else ''}", flush=True)
 
-if __name__ == "__main__":
+def main():
     parts = {"games": games, "tasks": tasks, "town": town, "card": card_, "sums": sums, "sizes": sizes, "pics": pics, "charts": charts, "switch": switch, "press": press, "lost": lost}
     for n in sys.argv[1:] or parts: parts[n]()
     print("\n" + ("FAIL" if fails else "PASS"))
     for f in fails[:40]: print("  -", f)
     sys.exit(1 if fails else 0)
+
+if __name__ == "__main__": driver.main(main)

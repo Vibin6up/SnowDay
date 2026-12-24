@@ -10,6 +10,7 @@ finding and answers on the real cards. Every coin is counted from the wallet, ne
 import argparse, json, os, signal, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import playbot, shot
+from qa import driver
 
 # The page's date: 10 in the morning on a fixed day, going on over reloads. localStorage.testNow moves it (midnight, wrong clocks).
 DATE = r"""(function(){var t=+localStorage.testNow||new Date(2026,11,22,10).getTime();Date.now=function(){return t}})();"""
@@ -90,10 +91,10 @@ class Test:
     def __init__(self): self.fails, self.b, self.title, self.slowest = [], None, "start", (0, "")
     def ok(self, good, what, got=""):
         print(("  ok    " if good else "  FAIL  ") + what + (f"   [{got}]" if got != "" else ""), flush=True)
-        if not good: self.fails.append(what)
+        if not driver.check(good, what): self.fails.append(what)
     def open(self, title, seed):
         self.title = title; print("\n" + title, flush=True)
-        self.close(); self.b = shot.Browser({"w": 1366, "h": 600, "seed": seed, "inject": DATE + playbot.INJECT + HELP, "outDir": "shots/review/W-05"})
+        self.close(); self.b = driver.Browser({"w": 1366, "h": 600, "seed": seed, "inject": DATE + playbot.INJECT + HELP, "outDir": "shots/review/W-05"})
         self.boot()
     def boot(self):
         """Title -> town, on the fast clock and without pictures."""
@@ -448,8 +449,7 @@ def tabs(t):
     b.ev("window.__turbo=true;0"); t.run("await __fly({seed:4343});window.__turbo=false;return 0")
     disk = "(()=>{const p=JSON.parse(localStorage.getItem('snowDay.v1')).players[0];return[p.coins,p.clock.santa.n,p.clock.santa.took]})()"
     took = b.ev("new Promise(r=>{const g=__s().gifts.find(g=>g.key!=='door');SD.Town.test.place(g.x,g.z);const f=()=>__s().asking?r(%s):requestAnimationFrame(f);f()})" % disk)
-    try: b.cdp("Page.crash")
-    except Exception: pass   # the tab cannot answer any more
+    b.crash_tab()
     b.call("POST", "/window", {"handle": wins[0]}); time.sleep(1); after = b.ev(disk)
     t.ok(took == after == [130, 2, 4343], "a tab that crashes right after taking a present: the 5 coins are stored, and the count with them", [took, after])
     wins = [w for w in b.call("GET", "/window/handles") if w != wins[1]]; wins.sort(key=lambda w: w != b.call("GET", "/window"))
@@ -460,7 +460,7 @@ def tabs(t):
 def smooth(t, again=True):
     """Real clock, CPU slowed 4 times: a visit that is due must not stop the picture while its plan is made."""
     print("\nNo hitch while the drop spots are worked out (CPU slowed 4 times)", flush=True); t.title = "smooth"
-    t.close(); t.b = b = shot.Browser({"w": 1366, "h": 600, "seed": save()})
+    t.close(); t.b = b = driver.Browser({"w": 1366, "h": 600, "seed": save()})
     if not b.wait_for("window.SD&&SD.App&&document.querySelector('#playerGrid button')", 60): sys.exit("FAIL: no title")
     b.ev("window.SD_TOWN_TEST={noIntro:true};document.querySelector('#playerGrid button').click();0")
     if not b.wait_for("SD.App.mode==='hub'&&SD.Town.test.santaState()&&!document.getElementById('fade').classList.contains('on')", 60): sys.exit("FAIL: no town")
@@ -531,4 +531,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    driver.main(main)
