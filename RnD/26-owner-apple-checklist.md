@@ -48,9 +48,9 @@
 
 **If you have time left**
 
-**10. Closet: name a pet.** (changed 12-23: names are picked from a list now)
-- See: a card with names and "Surprise me!". No keyboard opens, and the page keeps its size.
-- If not, write down: what opened or zoomed.
+**10. Closet: name a pet.**
+- See: the keyboard opens, and the page has its normal size when you finish.
+- If not, write down: "stayed zoomed in".
 
 **11. A math question: tap Board, draw with a finger, then tap Type.**
 - See: your line where your finger was; a keyboard; the board still visible above it.
@@ -67,11 +67,3 @@
 - **Sound after locking:** while music is playing, lock the device for 10 seconds, unlock it and tap the screen once. You should hear the music and the voice come back. If not, write down which one stayed silent.
 - **First spoken line:** load the site fresh and tap a player. You should hear the town greeting spoken. If it is silent, write down whether a second tap made it speak.
 - **Phone, both ways up:** holding the phone upright, tap the fox and the tree pictures on the picture-login screen (both must be reachable). Then turn it sideways, finish one cookie in the bakery ("Box It!" must be on screen) and save one jingle in the music studio.
-
-## Added 12-23 after the phone and touch package (iPhone)
-
-- **Turn card:** start Hot Cocoa and hold the phone upright. You should see "Turn your phone sideways!" at once. Turn it: the card goes at once and the game goes on where it was. If not, write down what you saw.
-- **Rotation lock on:** start Hot Cocoa upright with the lock on. After 8 seconds a small button "Play like this" comes. Tap it: can you see and tap all the mugs?
-- **Long press** on a picture in the picture login: no Apple menu should open.
-- **Notch:** hold the phone sideways, once each way. Is any button hidden under the notch or the bar at the bottom?
-- **After more than 7 days** without opening the site: is a guest player still there?
