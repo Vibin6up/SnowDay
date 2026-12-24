@@ -149,7 +149,7 @@ function check(id, q, bad) {
   }
   /* The end is the answer. */
   if (!equal(last.result, M.answer)) bad("the model's answer is not its last result");
-  const text = SD.Model.show(M.answer), told = String(key.text), money = /[¢$]/.test(told) ? String(Math.round(+told.replace(/[¢$]/g, "") * (/\$/.test(told) && !/_words$/.test(id) ? 100 : 1))) : told;
+  const text = SD.Model.show(M.answer), told = String(key.text), money = /_words$/.test(id) ? told.replace(/[¢$]/, "") : /[¢$]/.test(told) ? String(Math.round(+told.replace(/[¢$]/g, "") * (/\$/.test(told) ? 100 : 1))) : told;      // a word problem counts in dollars, a coin picture in cents
   if (text !== money && !same(exact(text), exact(money))) bad(`the steps give ${text}, the answer is ${told}`);
   if (exact(text) && key.value != null && !same(exact(text), exact(String(+key.value.toFixed(6))))) bad(`the steps give ${text}, the value is ${key.value}`);
   const eq = /^(?:What is )?([\d,.]+(?:\/\d+)? [+−×÷] .+?|\([\d].+?)(?: in simplest form)?(?:\?| = \?)$/.exec(q.title);

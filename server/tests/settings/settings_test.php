@@ -86,7 +86,7 @@ array_walk_recursive($c, function ($value, $key) use (&$keys): void {
     is_int($value) && $keys[$key] = true;
 });
 same(['appearance_grade', 'earnRate', 'fightRound', 'qCount', 'roamLimit', 'switchScan'], (function () use ($keys) { $k = array_keys($keys); sort($k); return $k; })(), 'every whole number in it is one of these');
-same([126, 'ab011015'], [count($table), array_search('m4_mult:4', $table, true)], 'the game\'s table: 126 pairs of a skill and a grade, no two alike');
+same([131, 'ab011015'], [count($table), array_search('m4_mult:4', $table, true)], 'the game\'s table: 131 pairs of a skill and a grade, no two alike');
 $at4 = array_unique(array_map(fn ($p) => substr($p, -1), array_keys($pairs($c, 'math'))));
 $at2 = array_unique(array_map(fn ($p) => substr($p, -1), array_keys($pairs($c, 'ela'))));
 same([['4'], ['2']], [array_values($at4), array_values($at2)], 'with it the game finds the right questions');
