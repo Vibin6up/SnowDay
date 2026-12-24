@@ -109,7 +109,7 @@
   const skyU = { top: { value: new THREE.Color(E.SKY_TOP) }, mid: { value: new THREE.Color(0xa9d4f7) }, low: { value: new THREE.Color(E.SKY_LOW) }, sunDir: { value: E.SUN_DIR }, clouds: { value: cloudTex }, shift: { value: 0 }, night: E.nightFactor, time: uTime };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), new THREE.ShaderMaterial({
     /* The sky is drawn after everything solid, pushed to the far end of the depth range (.xyww), so its long shader runs
-       only for the dots nothing covers: before G-56 it ran for the whole screen first, in every scene, the roofed ones too.
+       only for the dots that nothing lies over. Before G-56 it ran for the whole screen first, in every scene, the roofed ones too.
        Whatever is solid and stands against the sky must write depth, or the sky paints over it (see-through things are
        drawn later anyway). */
     uniforms: skyU, side: THREE.BackSide, fog: false, depthWrite: false, depthTest: true,
@@ -1428,7 +1428,7 @@
     // The step down follows the measured rate (G-56): drawing time goes with the number of dots, so the picture scale goes
     // straight to where about 33 a second can be expected, not a tenth every four seconds. At the smallest scale the soft
     // look goes as soon as 30 is still not reached (E.lite: the next scene is built with the light trees).
-    // No swinging: a climb that is followed by a step down within 20 s did not hold. Each such bounce doubles the wait
+    // It must not swing. A climb that is followed by a step down within 20 s did not hold. Each such bounce doubles the wait
     // before the next climb (60 s, 120 s), and after the third the level stays for this visit.
     if (raw > 0.25 || document.hidden) { slowSum = 0; slowN = 0; }
     else { slowSum += raw; slowN++; }
