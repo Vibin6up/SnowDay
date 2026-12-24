@@ -380,7 +380,7 @@
     ui.back.onclick = () => { A.sfx.tap(); o.close(); };
     ui.hear.onclick = () => {
       A.unlock();
-      if (o.mode === "card") ($("qCard").querySelector(".q-tap") || $("qHear")).click(); else A.say(Q.speechParts(q, !o.task), true);
+      if (o.mode === "card") ($("qCard").querySelector(".q-tap") || $("qHear")).click(); else A.say(Q.speechParts(q, !o.task), true, { asked: true });
     };
     ui.tap.onclick = () => ui.hear.click();
     ui.done.onclick = () => ui.back.click();

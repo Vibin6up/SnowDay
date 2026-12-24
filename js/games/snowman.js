@@ -804,7 +804,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     introCam(0.12, 0.46);
     await ctx.wait(0.7);
     setPhase("ask");
-    const qr = await ctx.ask({ count: QCOUNT });
+    const qr = await ctx.ask({ count: SD.Q.breakCount(QCOUNT) });
     const correct = qr.correct || 0, total = qr.total || 0, picksTotal = 2 + correct;
 
     /* ===== 3. decorate ===== */

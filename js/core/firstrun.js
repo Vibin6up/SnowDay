@@ -110,7 +110,7 @@
     const x = q(".fr-x");
     if (run.asked) x.onclick = () => { A.sfx.tap(); finish(); };
     else grownUps(x);
-    q(".fr-hear").onclick = () => { A.unlock(); A.say(v.text.textContent, true); };
+    q(".fr-hear").onclick = () => { A.unlock(); A.say(v.text.textContent, true, { asked: true }); };
     v.go.onclick = () => {
       A.unlock(); A.sfx.tap();
       if (v.view === "bye") finish();

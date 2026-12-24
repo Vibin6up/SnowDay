@@ -31,11 +31,17 @@ final class SettingsList
         return $out;
     }
 
-    /** What the dashboard needs to draw its controls. @return list<array<string,mixed>> */
+    /** Not on any teacher page yet, and why: setting => reason. Their values are kept and answered as always. @return array<string,string> */
+    public static function hidden(): array
+    {
+        return array_map(fn ($one) => $one['hidden'], array_filter(self::all(), fn ($one) => isset($one['hidden'])));
+    }
+
+    /** What the dashboard needs to draw its controls: not the hidden ones. @return list<array<string,mixed>> */
     public static function describe(): array
     {
         $out = [];
-        foreach (self::of('class') + self::of('child') as $key => $one) {
+        foreach (array_diff_key(self::of('class') + self::of('child'), self::hidden()) as $key => $one) {
             $out[] = ['key' => $key, 'support' => $one['support'] ?? false] + array_intersect_key($one, array_flip(['label', 'group', 'type', 'allowed', 'default', 'scope', 'who']));
         }
         return $out;

@@ -767,8 +767,15 @@
     const s = settings();
     const mOn = s.music !== false && rawMusicVol() > 0;
     const sOn = s.sound !== false && rawSfxVol() > 0;
-    A.on = mOn || sOn;
+    A.on = !quiet && (mOn || sOn);
   }
+  /* "Start quiet", the teacher's setting (sync.js): no sound until the child turns it on in the sound menu, and no voice until
+     the child taps a speaker. Not saved: the child's own volumes stay as they are. A child who cannot see the screen is always spoken to. */
+  let quiet = false, still = false;
+  A.quiet = function (v) {
+    if (v != null) { quiet = still = !!v; syncOnState(); if (quiet) A.hush(); applyMixerGainsNow(); }
+    return still && !(SD.Access && SD.Access.is && SD.Access.is("blind"));
+  };
   function applyMixerGainsNow() {
     if (!ctx || !G) return;
     const now = ctx.currentTime;
@@ -826,6 +833,7 @@
     return sfxLevel();
   };
   A.setMusicMuted = function (muted) {
+    if (!muted) quiet = still = false;
     settings().music = !muted;
     syncOnState();
     if (!A.on) A.hush();
@@ -833,6 +841,7 @@
     return A.mixerState();
   };
   A.setSfxMuted = function (muted) {
+    if (!muted) quiet = still = false;
     settings().sound = !muted;
     syncOnState();
     if (!A.on) A.hush();
@@ -1436,7 +1445,7 @@
    */
   A.playVoiceClip = function (clipKey, gender, fallbackText, opts) {
     opts = opts || {};
-    const force = !!opts.force;
+    const force = !!opts.force && !A.quiet();
     if (!force && (!A.on || (opts.sfxVoice && settings().sound === false) || (!opts.sfxVoice && settings().readAloud === false))) {
       if (opts.onDone) { try { opts.onDone(); } catch (e) {} }
       if (opts.onEnd) { try { opts.onEnd(); } catch (e) {} }
@@ -1471,7 +1480,7 @@
   };
   /**
    * Read aloud. parts = a string or a list of strings and {pause: ms} gaps, spoken one after another.
-   * forceOrOpts = boolean force OR { force, gender, clip, rate, onEnd, onDone, onPart }.
+   * forceOrOpts = boolean force OR { force, gender, clip, rate, onEnd, onDone, onPart, asked }. asked: the child tapped a speaker.
    * Music ducks while speech plays. On Auto a line with a recorded clip plays the clip.
    */
   A.say = function (parts, forceOrOpts, o) {
@@ -1484,7 +1493,8 @@
       o = o || {};
     }
     if (!parts || (Array.isArray(parts) && !parts.length)) return 0;
-    if (!force && (!A.on || settings().readAloud === false)) return 0;
+    if (o.asked) still = false;
+    if ((!force || A.quiet()) && (!A.on || settings().readAloud === false)) return 0;
     if (o.clip && SD.TTS && SD.TTS.playClip) {
       const fb = Array.isArray(parts) ? parts.filter((x) => typeof x === "string").join(" ") : String(parts);
       const my = ++token;

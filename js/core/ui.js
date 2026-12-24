@@ -89,7 +89,7 @@
     if (bannerSay) A.say(bannerSay);
     if (ms !== 0) bannerT = setTimeout(() => b.classList.remove("show"), ms || 2400);
   };
-  $("bannerHear").onclick = () => { if (bannerSay) { A.unlock(); A.say(bannerSay, true); } };
+  $("bannerHear").onclick = () => { if (bannerSay) { A.unlock(); A.say(bannerSay, true, { asked: true }); } };
   /** Buttons along the bottom during a game. list = [{label, kind:"red"|"green"|"white", onClick}] or [] to hide. */
   UI.actions = function (list) {
     const box = $("actions"); box.innerHTML = "";
@@ -2841,6 +2841,7 @@
     box.appendChild(card);
   }
 
+  UI.applyTimeOfDay = applyTownTimeOfDay;
   function applyTownTimeOfDay(tod) {
     if (!SD.App || SD.App.mode !== "hub" || !SD.E) return;
     if (!tod || tod === "cycle") { if (SD.E.cycleTimeOfDay) SD.E.cycleTimeOfDay(true); }

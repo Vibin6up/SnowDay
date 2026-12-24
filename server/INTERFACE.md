@@ -618,7 +618,7 @@ The one list is `server/config/settings.php`: name, type, allowed values, defaul
 - `version` is made from the rest. It changes when, and only when, something in the config does. A playing browser asks again at each sync, sends the `ETag` by hand (replies are
   `no-store`), and applies a change at the next question break, never in the middle of a question.
 - Volumes, music, effects and graphics stay on the device. There is no voice to choose. The child may change `speechRate` for the session, and turn on `captions`, `largePrint` and `highContrast` for themselves; the server does not
-  store that here.
+  store that here. The game has no switch for those three yet, so what the teacher set counts. `voiceAnswers` off means that the game never opens the microphone, for nobody in the class.
 
 ### Changing
 - `set` is `{key: value}` with the exact type: `"5"` is not `5`. In a class, `null` goes back to the site's value; the three grades and `subject_mode` cannot be null there. `q_grade_math` and `q_grade_ela` are 0 (the level K) to 5, `appearance_grade` 1 to 5. One wrong key and nothing is saved; `error.fields` names each.
@@ -636,7 +636,7 @@ The one list is `server/config/settings.php`: name, type, allowed values, defaul
 - `children_with_own` is `[{id, own: 3}]`: who has settings of their own, and how many. Which ones, and the question grades, are only in the child's own call: the class page and the roster (`own_settings`, the same count) may be on a projector.
 - A child's `value` is what really counts, `from` says why, and `own` is what was set for this child (null: nothing). They differ for `voice` while the class has `voiceAnswers` off.
 - `skill` is `{id, subject, name, strand, grades, available, extra_grade, standard_code, rule, from, over_limit}`. `standard_code` is the one at the question grade that counts here (or at `extra_grade`), null when there is none (D65); a K skill always has its own, and `grades: [0]`. `list` has what the controls need: `{key, label,
-  group, type, allowed, default, scope, who, support}`.
+  group, type, allowed, default, scope, who, support}`. A setting that the game cannot obey yet is not in `list` (`hidden` in `server/config/settings.php`, with the reason), so no page shows it.
 - The owner, on the staff of a class, also gets `site`: `[{key, flag, value, label, ...}]`, the numbers for the whole site that only the owner changes (`SettingsList::site()`).
 - The three grades: the child's `appearance_grade` can be set here or with the roster's `PATCH`; it is one value. A class code still takes it away (D60).
 - "Start this class with the settings from this computer" (PLAT-67): the page sends the device's `qCount`, `fightRound`, `calmMode`, `cocoaBuild`, `roamLimit`, `unlockAllGames`, `currencyMode`, `timeOfDay`, `speechRate`, `readAloud` and `readChoices` as `set`, and
@@ -645,7 +645,7 @@ The one list is `server/config/settings.php`: name, type, allowed values, defaul
 ### For the packages that build on this
 - The sync (P-09): `Settings\Resolver::forStudent($app, $userId)` gives the config; put its `version` in every sync reply, and the config when the browser's version differs.
 - A server check of a switch (gifts, emotes, `social` for the ticket) reads `Resolver::values(Store::ofClass(...), Store::ofChildren(...)[$userId])`.
-- A new setting is one entry in the list, and nothing else. Whoever writes settings does it with `Store::save()` inside `Work::run()`, holding the class: it writes the log.
+- A new setting is one entry in the list and one line in `C.TABLE` of `js/core/sync.js`, which says where the game keeps it (or `hidden` in the list, until the game can obey it). `tools/test_settings_reach.py` changes every one and watches the game. Whoever writes settings does it with `Store::save()` inside `Work::run()`, holding the class: it writes the log.
 - The owner's numbers are flags: `teacher_gift_week` (coins, 0 to 200; the database refuses more), `student_coin_gift` (coins, 0 to 10) and `student_item_gifts_week` (0 to 5) (D93, D95). Once a week for each classmate is a rule of the gifts package.
   P-47 and the gifts package read them with `$app->flags->get()`. `earnRate` in the config is the flag `earn_rate`, percent, 25 to 400, 100 = the normal pace (D37).
 - The log: `settings.class` and `settings.child`, one line for each change, `{key, old, new}`; null = not set, `skill:<id>` for a rule, `extra:<id>` for a skill from another grade.

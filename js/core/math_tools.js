@@ -422,14 +422,17 @@
     return Object.assign({}, ensureScaffold(player));
   };
 
+  /** The teacher's switch for a chart: true, false, or undefined for a guest (then only the child's own needs decide). */
+  const allowed = (kind) => ((SD.save && SD.save.settings) || {})[kind === "mult" ? "toolMult" : "toolHundreds"];
+  /** Never by itself, and no button, when the teacher has switched it off. */
+  const wants = (kind, flag) => allowed(kind) !== false && !!(allowed(kind) || (SD.Access && SD.Access.is && SD.Access.is(flag)));
+
   MathTools.toolsForQuestion = function (q) {
-    if (!q || q.subject !== "math") return [];
+    if (!q || q.subject !== "math" || q.pics && allowed("hundreds") != null) return [];
     const sc = ensureScaffold();
     const out = [];
-    const accHundreds = !!(SD.Access && typeof SD.Access.is === "function" && SD.Access.is("hundredsChart"));
-    const accMult = !!(SD.Access && typeof SD.Access.is === "function" && SD.Access.is("multTable"));
-    if (accHundreds || sc.forcedHundreds) out.push("hundreds");
-    if (accMult || sc.forcedMult) out.push("mult");
+    if (wants("hundreds", "hundredsChart") || sc.forcedHundreds && allowed("hundreds") !== false) out.push("hundreds");
+    if (wants("mult", "multTable") || sc.forcedMult && allowed("mult") !== false) out.push("mult");
     return out;
   };
 
@@ -462,7 +465,7 @@
   };
 
   MathTools.open = function (kind) {
-    if (kind !== "hundreds" && kind !== "mult") return false;
+    if (kind !== "hundreds" && kind !== "mult" || allowed(kind) === false) return false;
     const dock = ensureDock();
     if (!dock) return false;
     activeTool = kind;
@@ -667,7 +670,7 @@
       if (correct === false) {
         sc.addSubHit = 0;
         sc.addSubMiss++;
-        if (!sc.forcedHundreds && sc.addSubMiss >= 5) {
+        if (!sc.forcedHundreds && sc.addSubMiss >= 5 && allowed("hundreds") !== false) {
           sc.forcedHundreds = true;
           sc.addSubMiss = 0;
           sc.addSubHit = 0;
@@ -693,7 +696,7 @@
       if (correct === false) {
         sc.multDivHit = 0;
         sc.multDivMiss++;
-        if (!sc.forcedMult && sc.multDivMiss >= 5) {
+        if (!sc.forcedMult && sc.multDivMiss >= 5 && allowed("mult") !== false) {
           sc.forcedMult = true;
           sc.multDivMiss = 0;
           sc.multDivHit = 0;
@@ -773,9 +776,9 @@
     }
 
     // Close auto-opened helper if no longer forced on this question type
-    if (activeTool === "hundreds" && !sc.forcedHundreds && !(SD.Access && SD.Access.is && SD.Access.is("hundredsChart"))) {
+    if (activeTool === "hundreds" && !sc.forcedHundreds && !wants("hundreds", "hundredsChart")) {
       MathTools.close("hundreds");
-    } else if (activeTool === "mult" && !sc.forcedMult && !(SD.Access && SD.Access.is && SD.Access.is("multTable"))) {
+    } else if (activeTool === "mult" && !sc.forcedMult && !wants("mult", "multTable")) {
       MathTools.close("mult");
     } else if (activeTool) {
       MathTools.positionDock();
