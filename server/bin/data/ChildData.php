@@ -299,6 +299,8 @@ final class ChildData
                 throw new \RuntimeException('That account owns the site or a class, so it cannot be deleted here.');
             }
             $db->run('DELETE FROM role_preassignments WHERE email_hmac = ?', [$user['email_hmac'] ?? '']);
+            // Put away by "the same child": the name it had stands in the kept child's row about the Google account. The account stays, the name goes.
+            $db->run('UPDATE google_links l JOIN student_merges m ON m.user_id = l.user_id AND m.merged_at = l.approved_at SET l.google_name = NULL WHERE m.gone_user_id = ?', [$id]);
             $db->run('DELETE FROM app_kv WHERE k = ?', ["move.$id"]);
             $db->run('DELETE FROM rate_limits WHERE bucket LIKE ?', ["%:u$id"]);
             // The numbers of the children an archiving sent out (ClassCalls::archive).

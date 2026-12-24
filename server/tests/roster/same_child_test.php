@@ -141,7 +141,7 @@ same([409, 'not_linked'], said($undo($g2['public_id'])), 'and it is not undone t
 [$c3, $g3] = $pair('m3', 'Tres Xa', '2027-01-04 09:00:00', '2027-01-05 09:00:00');
 $s->run('UPDATE student_merges SET merged_at = UTC_TIMESTAMP() - INTERVAL 31 DAY WHERE gone_user_id = ?', [$g3['id']]);
 $night();
-same([[], null], [$of($g3['public_id']), $rows()[$c3['id']]['apart_until']], 'after 30 days the put-away game is gone');
+same([[], null, true, null], [$of($g3['public_id']), ($r = $rows()[$c3['id']])['apart_until'], $r['linked'] !== null, $r['linked']['google_name']], 'after 30 days the put-away game is gone, and the name it had');
 same([[409, 'not_merged'], 200, ['roster', null, 'active'], 200], [said($apart($c3['id'])), $owner->call('DELETE', "/owner/google-links/{$c3['id']}", [])['status'], $face($c3['id']), $enter($c3, 'Tres X.')], 'no taking apart, but the Google account still comes off, here by the owner; card and game stay');
 same([], $s->row("SELECT id FROM users WHERE google_sub = 'seed-tc-m3'"), 'nothing of it is kept');
 
@@ -150,6 +150,13 @@ $undo($c4['id']);
 $s->run('UPDATE student_merges SET merged_at = UTC_TIMESTAMP() - INTERVAL 31 DAY WHERE gone_user_id = ?', [$g4['id']]);
 $night();
 same([[], [409, 'not_merged'], ['roster', null, 'active']], [$s->row("SELECT id FROM users WHERE google_sub = 'seed-tc-m4'"), said($apart($c4['id'])), $face($c4['id'])], 'taken off, then 30 days: the waiting Google account goes with the put-away game');
+
+[$c5, $g5] = $pair('m5', 'Five Xa', '2027-01-04 09:00:00', '2027-01-05 09:00:00');
+$undo($c5['id']);
+$s->run("UPDATE users SET auth_type = 'google', google_sub = 'seed-tc-later', email_hmac = UNHEX(SHA2('later', 256)) WHERE public_id = ?", [$c5['id']]);           // a teacher said yes to another Google account since
+$apart($c5['id']);
+same([['google', 'seed-tc-later', 'active'], ['google', 'seed-tc-m5', 'active']], [$face($c5['id']), $face($g5['public_id'])], 'another Google account added after the undo stays with the card child; the put-away game gets its own back, never that one');
+$s->run("UPDATE users SET auth_type = 'roster', google_sub = NULL, email_hmac = NULL WHERE public_id = ?", [$c5['id']]);
 
 echo "- a class deleted after a merge\n";
 ['at' => $da, 'code' => $dc, 'class' => $dclass] = picture_class($t, ['login_mode' => 'both', 'name' => 'Gone Room']);
