@@ -15,6 +15,7 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_teach as T
 from test_teach import Page, Person, ok, sql
+from qa import driver
 
 OUT = T.OUT = os.path.join(T.ROOT, "shots/review/P-26")
 OWNER = os.path.join(T.ROOT, "shots/review/reports-for-owner")
@@ -83,6 +84,7 @@ def views():
 def filters():
     print("\n== one filter bar, and the address ==")
     with start() as p:
+        p.refused("422", r"teacher/classes/\w+/reports/(daily|skills|summary)", "an address with a subject that does not exist")
         opened(p); p.pick("Subject", "Math"); time.sleep(.4); p.wait(READY); s = get("summary?subject=math&" + month())
         ok("subject=math" in at(p) and f"{s['totals']['questions']:,}" in tile(p, "Questions answered"), "math only: in the address and in the numbers")
         p.press("DatesLast 30 days"); picture(p, os.path.join(OUT, "dates-open.png")); p.press("Last 7 days"); time.sleep(.5); p.wait(READY); ok("days=7" in at(p) and "subject=math" in at(p), "the last 7 days beside it")
@@ -241,6 +243,7 @@ def roles():
     sql(f"INSERT INTO class_staff (class_id, user_id, staff_role, added_by, added_at) SELECT c.id, u.id, 'viewer', c.owner_user_id, UTC_TIMESTAMP() FROM classes c JOIN users u ON u.google_sub = 'seed-p12-look' WHERE c.public_id = '{room}';")
     mine = Person("seed-p12-home")("POST", "/teacher/classes", {"name": "Our Home", "grade": 2})["id"]
     with start(who="seed-p12-look") as p:
+        p.refused("404", rf"teacher/classes/{room}(/\w+)?", "somebody else's class")
         opened(p); ok("Questions answered" in report(p) and "You can look, not change" in p.text(), "a colleague who may look sees the reports"); opened(p, "map"); ok("Badger S." in report(p), "with the students of that class"); fine(p, "colleague")
         p.restart("seed-p12-home"); p.sees("Our Home"); opened(p, "class", mine); ok("No answers yet" in report(p), "a parent's own new class: an honest empty page")
         p.ev(f"location.hash='#/c/{room}/reports/class'"); ok(p.wait("/could not find|not open to you/i.test(document.querySelector('#main').innerText)"), "a parent in somebody else's class: a calm no"); ok(not re.search("Badger|Questions answered", p.ev("document.querySelector('#main').innerHTML")), "and nothing of it on the page")
@@ -250,6 +253,7 @@ def refused():
     print("\n== a report that does not come ==")
     fake = """(function(){var f=window.fetch;window.__no=null;window.fetch=function(u,o){if(__no&&/reports\\/summary/.test(u)){if(!__no.status)return Promise.reject(new TypeError('x'));return Promise.resolve(new Response(JSON.stringify({error:__no.error}),{status:__no.status,headers:{'Content-Type':'application/json'}}))}return f(u,o)}})();1"""
     with start() as p:
+        p.refused("404", r"teacher/classes/\w+/reports/students/abcdefghjkmn", "a student who does not exist")
         p.ev(fake); opened(p, "skills")
         for i, (no, words) in enumerate((({"status": 403, "error": {"code": "forbidden", "message": "x"}}, "not open to you"), ({"status": 404, "error": {"code": "not_found", "message": "x"}}, "could not find"), ({"status": 409, "error": {"code": "class_archived", "message": "x"}}, "archived"),
                 ({"status": 500, "error": {"code": "server_error", "message": "Something went wrong. Try again in a moment."}}, "did not load"), ({"status": 0}, "No connection"))):
@@ -320,4 +324,4 @@ def main():
     ok(not others, f"nothing was asked of another host {others or ''}")
     print(f"\n{len(T.bad)} failed" if T.bad else "\nall good"); sys.exit(1 if T.bad else 0)
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": driver.main(main)

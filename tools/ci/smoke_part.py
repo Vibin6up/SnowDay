@@ -9,6 +9,7 @@ left out. Every run first asks smoke.py for its full list of cases and stops if 
 import os, sys, types
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import smoke
+from qa import driver
 
 FIXED = [["app", "snowball"], ["loops", "cocoa", "skating"]]
 
@@ -23,7 +24,7 @@ def share(cases):
     return parts
 
 def all_cases():
-    run = smoke.Run(types.SimpleNamespace(root="", browser=None), lambda stage, text: print(f"{stage}: {text}"))
+    run = smoke.Run(types.SimpleNamespace(root="", browser=None), lambda stage, text: driver.RUN.fail(f"{stage}: {text}") or print(f"{stage}: {text}"))
     try:
         run.open(smoke.SEED)
         return smoke.cases(run.b)
@@ -39,4 +40,4 @@ def main():
     os.execv(sys.executable, [sys.executable, script, "--only", ",".join(parts[int(want) - 1]), *sys.argv[2:]])
 
 if __name__ == "__main__":
-    main()
+    driver.main(main)
