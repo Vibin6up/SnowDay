@@ -12,9 +12,9 @@ const Try = () => html`<a class="btn main tall" href="/" target="_blank" rel="no
 export const FamilyStart = () => html`<div class="head"><h1>Welcome, ${S.me.user.display_name}</h1></div>
   <section class="card empty"><img src="img/village.svg" alt="" width="280" height="150" /><h2>Have a look around</h2>
     <p>Your child plays in their class at school, and <b>you have nothing to set up</b>.</p><p>${PROGRESS}</p>
-    <div class="row center"><${Try} /><a class="btn tall" href="#/tour"><${Icon} n="info" />See what your child does</a></div></section>
+    <div class="row center"><${Try} /><a class="btn tall" href="#/tour"><${Icon} n="info" />${looksOnly() ? "See what your child does" : "Take the tour"}</a></div></section>
   ${looksOnly() ? html`<section class="card"><h2>Classes at home open later</h2><p>A child in a school class stays there. We will tell you when families can have a class of their own. <a href="/legal/privacy.html#home" target="_blank" rel="noopener">More about parent accounts</a></p></section>`
-    : html`<section class="card"><h2>A class at home</h2><p>The owner of Snow Day opened this for you. A child in a school class stays there: your code would not work for them.</p><a class="btn" href="#/new"><${Icon} n="plus" />Make a class at home</a></section>`}`;
+    : html`<section class="card"><h2>A class at home</h2><p>The owner of Snow Day opened this for you. During the pilot, please do not add a child to a class of your own or give a child a class code of your own. A child in a school class stays there: your code would not work for them. <a href="/legal/privacy.html#home" target="_blank" rel="noopener">More about parent accounts</a></p></section>`}`;
 
 // [picture, title, text]
 const DAY = [

@@ -9,8 +9,8 @@ const NewClass = lazy(() => withLooks(import("./start.js")).then((m) => m.NewCla
 const CodeReady = lazy(() => withLooks(import("./start.js")).then((m) => m.CodeReady));
 const ShowBig = lazy(() => withLooks(import("./big.js")).then((m) => m.ShowBig));
 const Tour = lazy(() => import("../tour/home.js").then((m) => m.Tour));
-const Help = lazy(() => import("./help.js").then((m) => m.Help));
-const ChildDay = lazy(() => import("./family.js").then((m) => m.ChildDay)), FamilyStart = lazy(() => import("./family.js").then((m) => m.FamilyStart));
+const Help = lazy(() => withLooks(import("./help.js")).then((m) => m.Help));
+const ChildDay = lazy(() => withLooks(import("./family.js")).then((m) => m.ChildDay)), FamilyStart = lazy(() => import("./family.js").then((m) => m.FamilyStart));
 const ClassPage = lazy(() => import("./classpage.js").then((m) => m.ClassPage));
 
 // ---------- addresses: #/ , #/new , #/c/<class id>[/start|/settings|/setup|/reports] ----------

@@ -81,13 +81,15 @@ these calls can change, pause, sign out or make an owner (`is_owner`).
 | `POST /teacher/redeem-code` | teacher, parent | `{code}` as typed | `200` **standing**, now approved. Then ask `GET /me` again. `code_invalid`, `already_approved`, `parents_closed`, `slow_down` |
 | `GET /owner/summary` | owner | | The numbers of the first page, see below |
 | `GET /owner/auto-joined` | owner | `?after=` an account id | `{accounts: [account + {ending, joined_at}], next}`: adults a staff ending approved, newest first, 50 at a time; also those paused or denied since |
+| `GET /owner/health` | owner | | `{as_of, local, accounts_mode, jobs: [{job, state, at, failed?}], server_errors: [{route, error, at, seen, last_at}], crashes: [{build, message, browser, seen, first_at, last_at}], more_crashes, unlikely: [{at, kind, reasons, counted, amount, student}], more_unlikely, days}`: is Snow Day well? `state`: `ok`, `late`, `never`, `stopped`. `unlikely` is `sync_flags`. Facts only; `teach/js/owner-health-more.js` has the words |
 | `GET /owner/pending` | owner | | `{pending: [waiting], more, parents_open}`, the longest wait first, 200 at most; `more`: there are others |
 | `POST /owner/pending/{uid}/approve` | owner, fresh | `{class_limit?}`, 1 to 10 (10) | `{account, classes}`. `not_waiting`, `parents_closed`, `account_paused` |
 | `POST /owner/pending/{uid}/deny` | owner, fresh | `{}` | `{account, classes}`. `not_waiting` |
 | `POST /owner/users/find` | owner | Any of `{q, class, domain, role, approval, status, after}`; `{}` = everybody | `{accounts: [account], next}`, newest first, 50 at a time. Send `next` as `after` for more; null = the end |
-| `GET /owner/users/{uid}` | owner | | `{account, classes: [{id, name, status, staff_role}], can_remove}`: classes this adult owns or helps in. `can_remove`: this is an empty Google player, which `remove-empty` takes away. So in every reply with `{account, classes}` |
-| `PATCH /owner/users/{uid}` | owner, fresh | Any of `{role, approval, status, class_limit}` | `{account, classes}`. See "Changing an account" |
+| `GET /owner/users/{uid}` | owner | | `{account, classes: [{id, name, status, staff_role}], can_remove, merged}`: `merged`: `{at, until, display_name}` when a teacher made two accounts of one child this one, and they can still be taken apart; classes this adult owns or helps in. `can_remove`: this is an empty Google player, which `remove-empty` takes away. So in every reply with `{account, classes}` |
+| `PATCH /owner/users/{uid}` | owner, fresh | Any of `{role, approval, status, class_limit, school, home_classes}`. `school`: a school's id marks a teacher as belonging to it ("In the pilot"), null takes the mark away. `home_classes`: true lets this one parent make classes (D108) | `{account, classes}`. See "Changing an account" |
 | `POST /owner/users/{uid}/logout-all` | owner, fresh | `{}` | `204` |
+| `POST /owner/users/{uid}/take-apart` | owner, fresh | `{}` | `{apart: true, other: id}`: undoes the last "same child", for 30 days. `not_merged` |
 | `GET /owner/teacher-codes` | owner | | `{teacher_codes: [teacher_code]}`, newest first, the last 500 |
 | `POST /owner/teacher-codes` | owner, fresh | See "Teacher codes" | `201 {code, teacher_code}`. **`code` is shown this once** and cannot be asked for again |
 | `GET /owner/teacher-codes/refused` | owner | | `{refused: [{at, reason, account, code}]}`, the newest 50. See "Teacher codes" |
@@ -96,13 +98,16 @@ these calls can change, pause, sign out or make an owner (`is_owner`).
 | `GET /owner/preassignments` | owner | | `{preassignments: [preset]}`, those still in force |
 | `POST /owner/preassignments` | owner, fresh | `{email, role, approval?}` | `201 {preassignment: preset}`. `account_exists` |
 | `DELETE /owner/preassignments/{preset}` | owner, fresh | `{}` | `204` |
-| `GET /owner/domain-rules` | owner | | `{rules: [rule]}` |
-| `POST /owner/domain-rules` | owner, fresh | `{domain, outcome, local_pattern?, priority?, note?, confirm?}` | `201 {rule, waiting_teachers, more}`. `rule_exists`, `ending_is_both`, and the three questions `ending_in_use`, `confirm_staff_ending`, `rules_overlap` |
+| `GET /owner/schools` | owner | | `{schools: [{id, name, endings, teachers, children}]}`. `teachers`: marked by hand; `children`: with a picture card made there. See "Schools, and the pilot fence" |
+| `POST /owner/schools`, `PATCH /owner/schools/{school}` | owner, fresh | `{name}` | `201` or `200 {school}` |
+| `DELETE /owner/schools/{school}` | owner, fresh | `{}` | `204`, for an empty one. `school_in_use` |
+| `GET /owner/domain-rules` | owner | | `{rules: [rule]}`; `rule.school`: `{id, name}`, null for a blocked one |
+| `POST /owner/domain-rules` | owner, fresh | `{domain, outcome, local_pattern?, priority?, note?, confirm?, school?}`. Without `school` it goes beside the endings of the same family of names, else into a school of its own | `201 {rule, waiting_teachers, more}`. `rule_exists`, `ending_is_both`, and the three questions `ending_in_use`, `confirm_staff_ending`, `rules_overlap` |
 | `PATCH /owner/domain-rules/{rule}` | owner, fresh | Any of the same fields; `local_pattern: null` takes a pattern away | `{rule, waiting_teachers, more}`, same `id`. One step: the old rule or the new one, never none. Refusals as for `POST` |
 | `GET /owner/domain-rules/{rule}/waiting-teachers` | owner | | `{waiting_teachers: [{id, display_name, email, asked_at}], more}`. See "Teachers who waited already" |
 | `POST /owner/domain-rules/{rule}/waiting-teachers/approve` | owner, fresh | `{accounts: [id]}`, 1 to 200 ids from that list | `{approved: [id], skipped: [id], waiting_teachers, more}`: the last two are who is left. `not_staff_ending` |
 | `DELETE /owner/domain-rules/{rule}` | owner, fresh | `{}` | `204`. Accounts that exist stay |
-| `GET /owner/flags` | owner | | `{flags, allowed}`, see "Site switches" |
+| `GET /owner/flags` | owner | | `{flags, allowed, others}`; `others`: switches to look at only, changed with `bin/flags.php`. See "Site switches" |
 | `PUT /owner/flags` | owner, fresh | Any of the switches | As `GET`. All of it or, with one bad value, nothing |
 
 | Code | Status | When |
@@ -150,7 +155,7 @@ more in the middle. It helps to ask before the first change when less than a min
 
 ### The waiting adult
 **standing**: `{role, approval, may_create_classes, class_limit, message, note, can_enter_code, asked_at, removed_after, approved_at}`.
-- `message`: the owner's exact words while waiting, "Enter teacher code or await approval to unlock class code generation."; another sentence
+- `message`: the owner's exact words while a teacher waits, "Enter teacher code or await approval to unlock class code generation."; for a parent one about looking and trying (D115); another sentence
   after a "no"; null when approved.
 - `can_enter_code`: show the code box. False for a parent while parents are held; `note` is then a sentence to show under `message`, otherwise null.
 - `asked_at`: when they signed up. `removed_after`: from then on the nightly job may remove the account; null when it never will (see "For the nightly job"). Both null unless waiting.
@@ -270,6 +275,14 @@ domain with `student` anywhere in it (`students.school.example`, `k12student.exa
 `student` rule in `domain_rules` matches the address, or the owner set the role beforehand; everybody else gets `domain_blocked` and guest
 play. `open`: every student domain, and "no" to the role question (D10, D33). Accounts that exist, and adults, are not affected. **So the
 pilot needs one `domain_rules` row for the school before the first child signs in.**
+
+**Schools, and the pilot fence.** A **school** is a name the owner typed (`schools`) with its staff endings and its student endings (`school_endings`), which need not look alike.
+`Classes\Schools` says who belongs to which:
+- an approved **teacher**: the school the owner marked on their row (`school_people`); else the one whose staff ending is exactly their Google Workspace address's; else, as before schools, one whose student ending equals their domain or lies below it. A parent has none.
+- a **child**: the school of the class where the picture card was made; else the one whose student ending fits the Google account; else none, as for a child the owner let in by address.
+
+While the flag is `pilot`: children with picture cards are made only in a class of a teacher who has a school (`school_not_open`, whose message is the sentence to send to the owner), and a child whose school is known
+comes only into a class of that school: by code (`wrong_school`), by a teacher's yes or a move (`other_school`). `domain_lock: "org"` lets the children of the teacher's school in, also when their ending looks different.
 
 **Email addresses.** An adult's is kept in `users.email`, so that the owner knows whom he approves, and follows a change at Google. A student's
 is never written down: only a keyed fingerprint and the domain. While the role question is open the address is in no table either; the
@@ -403,9 +416,9 @@ none today), room, school, or whether the class is full or closed; joining says 
 
 | Call | Sign-in | Send | Reply |
 |---|---|---|---|
-| `POST /auth/roster/names` | none | `{code}` as typed | `{taps, names: [{handle, display_name}]}`. `taps`: how many places the pad draws, 3 or 4. Nothing else about the children. `code_not_found`, `slow_down` |
+| `POST /auth/roster/names` | none | `{code}` as typed | `{taps, names: [{handle, display_name, badge}]}`. `badge`: see "The badge". `taps`: how many places the pad draws, 3 or 4. Nothing else about the children. `code_not_found`, `slow_down` |
 | `POST /auth/roster/sign-in` | none | `{code, handle, pictures: ["fox", "sled", "fox"]}`, in order, three or four | `{state: "signed_in", me}`, exactly as after Google. Errors below |
-| `GET /teacher/classes/{cid}/roster` | class staff | | `{picture_login, allowed, alert_at, students: [{id, locked, wrong_tries, last_wrong_at, attention}], no_card: [id]}`: the children with pictures, and those who have none yet; `id` as in `/students`. `allowed: false`: the owner has it off. See "What the class page shows" |
+| `GET /teacher/classes/{cid}/roster` | class staff | | `{picture_login, allowed, alert_at, students: [{id, locked, wrong_tries, last_wrong_at, attention, badge}], no_card: [id]}`: the children with pictures, and those who have none yet; `id` as in `/students`. `allowed: false`: the owner has it off. See "What the class page shows" |
 | `POST /teacher/classes/{cid}/roster/paste` | class, not a viewer | `{names, dry_run: true}`, then `{names, students}` | See "The list". `200` the preview, `201 {students: [{id, display_name}], seats_left}` |
 | `GET /teacher/classes/{cid}/roster/cards` | class, not a viewer | | `{code, cards: [card]}`, by name. **Shows the pictures**: only on the print sheet and when the teacher asks, never on a page that may be on a projector |
 | `POST /teacher/classes/{cid}/roster/give-all` | class, not a viewer | `{}` | `{code, made: [id], cards}`: a card for everybody who has none. `cards` is the whole class. Nobody else's pictures change and nobody is signed out |
@@ -413,9 +426,11 @@ none today), room, school, or whether the class is full or closed; joining says 
 | `POST /teacher/classes/{cid}/roster/reset-all` | class, not a viewer | `{}` | `{code, linked: [id], cards}`: the same for everybody in the class, with or without pictures. `linked`: see "Adding Google" |
 | `POST /teacher/classes/{cid}/roster/{sid}/unlock` | class, not a viewer | `{}` | `{unlocked: 1}`, or 0 when there was nothing to clear. The child may try again with **the same pictures**; sessions and `wrong_tries` stay |
 | `POST /teacher/classes/{cid}/roster/unlock-all` | class, not a viewer | `{}` | `{unlocked: 30}`: the same for the whole class |
+| `PUT /teacher/classes/{cid}/roster/{sid}/badge` | class, not a viewer | `{badge}`, 0 to 71 | `{badge, swapped_with}`: the id of the classmate who had it and now has this child's old one, or null |
+| `POST /teacher/classes/{cid}/students/{sid}/same-child` | class, not a viewer | `{child: id, dry_run?}`: the other one | `{done, keeps, kept, put_away, until, print_card}`. One of the two has a card, the other Google. The game that began first is kept and gets both sign-ins; the other account is closed, and removed after 30 days. `print_card`: the kept one had a card of its own, the other card is dead. `same_needs_both`, `not_in_class`, `family_class` |
 | `DELETE /teacher/classes/{cid}/students/{sid}/roster` | class, not a viewer | `{}` | `204`. As `/remove`; for children with pictures only. `/admit` takes them back, with the same pictures |
 
-**card**: `{id, display_name, pictures: [three or four ids], locked}`. `pictures` is null when the server cannot read them (its `csrf_key` was changed): offer a reset.
+**card**: `{id, display_name, pictures: [three or four ids], locked, badge}`. `pictures` is null when the server cannot read them (its `csrf_key` was changed): offer a reset.
 
 | Code | Status | When |
 |---|---|---|
@@ -428,6 +443,10 @@ none today), room, school, or whether the class is full or closed; joining says 
 | `roster_changed` | 409 | `students` is not the number of children in the class now: preview again |
 | `not_picture_child` | 409 | Unlock or `DELETE` for a child who has no pictures yet |
 | `class_full`, `not_in_class`, `class_archived` | 409 | As under "Classes" |
+
+### The badge
+A shape in a color beside each name, on the pad and on the card, for a child who cannot read. `badge` = shape * 6 + color, as listed in `teach/img/badges.json`. **It is no secret:** drawn by chance or picked by the teacher, never worked out
+from the pictures, and no shape is one of them. Different for everybody in a class (up to 72). It stays when the pictures are reset. Show 12 names a page.
 
 ### The twelve pictures
 The game draws them and says the word. The ids and their order are fixed (`Auth\Pictures::LIST`). `gift` shows a snow shovel: the id stays, because cards that are made already hold it.

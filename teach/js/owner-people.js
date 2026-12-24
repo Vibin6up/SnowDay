@@ -54,7 +54,7 @@ function SchoolMark({ a, quick }) {
   const of = useLoad(() => desk.schools(), [a.id]), all = of.data || [], now = a.school || { id: null, names: [] }, name = (n) => (all.find((x) => x.id === n) || {}).name;
   const set = (to) => quick(`Set the school of ${a.display_name}`, { school: to || null }, to ? `${a.display_name} is in the pilot: ${name(to)}.` : `The mark of ${a.display_name} is taken away.`, { school: now.id });
   return html`<div class="set-row"><div class="set-text"><p class="set-name" id="pilot">In the pilot: ${now.names.join(", ") || "no school"}</p><p class="hint">${now.id ? "You set this." : now.names.length ? "Their email ending says so." : "They cannot add children until they have a school."}</p></div>
-    ${all.length ? html`<select aria-labelledby="pilot" value=${now.id || ""} onChange=${(e) => set(e.currentTarget.value)}><option value="">${now.id ? "Take the mark away" : now.names.length ? "By their email ending" : "Pick a school"}</option>${all.map((x) => html`<option key=${x.id} value=${x.id}>${x.name}</option>`)}</select>` : of.data && html`<a class="btn" href=${here("school")}>Add your school</a>`}</div>`;
+    ${all.length ? html`<select class="pilot-pick" aria-labelledby="pilot" value=${now.id || ""} onChange=${(e) => set(e.currentTarget.value)}><option value="">${now.id ? "Take the mark away" : now.names.length ? "By their email ending" : "Pick a school"}</option>${all.map((x) => html`<option key=${x.id} value=${x.id}>${x.name}</option>`)}</select>` : of.data && html`<a class="btn" href=${here("school")}>Add your school</a>`}</div>`;
 }
 export function Person({ uid, onClose, onChange, onGone }) {
   const of = useLoad(() => desk.account(uid), [uid]), [ask, setAsk] = useState("");

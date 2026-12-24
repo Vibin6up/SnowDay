@@ -87,7 +87,7 @@ class Owner:
     def new(self): self.who = Person("seed-owner"); return self.who
 def clean():
     mine = "(SELECT id FROM users WHERE google_sub LIKE 'seed-p16-%')"
-    sql(f"DELETE FROM classes WHERE owner_user_id IN {mine}; DELETE FROM users WHERE google_sub LIKE 'seed-p16-%'; DELETE FROM teacher_codes; DELETE FROM role_preassignments; DELETE FROM domain_rules; DELETE FROM rate_limits;")
+    sql(f"DELETE FROM classes WHERE owner_user_id IN {mine}; DELETE FROM users WHERE google_sub LIKE 'seed-p16-%'; DELETE FROM teacher_codes; DELETE FROM role_preassignments; DELETE FROM domain_rules; DELETE FROM schools; DELETE FROM rate_limits;")
     flag("student_signup", "pilot"); flag("parent_approval", "off")
 
 def owner_page(w=1366, h=768, to="", **more):
@@ -141,7 +141,8 @@ def flow():
         p.press("Deny: Lee F."); p.sees("Lee F. was denied")
 
         flag("parent_approval", "on"); p.call("POST", "/refresh"); p.sees("Dana P."); p.press("Approve as parent: Dana P."); p.sees("Dana P. is approved as a parent")
-        ok(Person("seed-p16-dana")("POST", "/teacher/classes", {"name": "Kitchen Table", "grade": 2})["code"], "parents are on: a parent is approved and has a class")
+        dana = Person("seed-p16-dana"); ok(refused(lambda: dana("POST", "/teacher/classes", {"name": "Kitchen Table", "grade": 2})) == (403, "home_not_open"), "parents are on: a parent is approved, looks and tries, and has no class (D115)")
+        Person("seed-owner")("PATCH", f"/owner/users/{uid('dana')}", {"home_classes": True}); ok(dana("POST", "/teacher/classes", {"name": "Kitchen Table", "grade": 2})["code"], "until the owner opens classes at home for this one (D108)")
         flag("parent_approval", "off")
 
         # by code
@@ -387,6 +388,8 @@ def kept_and_gone():
         INSERT INTO wallets (user_id, balance, updated_at) SELECT id, 5, UTC_TIMESTAMP() FROM users WHERE google_sub = 'seed-p16-full';""")
     def open_one(p, name): p.fill("Name or email", name); p.key("Enter"); p.wait(f"document.querySelectorAll('.people tbody tr').length===1&&document.querySelector('.people tbody').innerText.includes({json.dumps(name)})"); p.press(name); p.sees("Sign out everywhere")
     with owner_page(to="people") as p:
+        p.refused("409", r"owner/users/\w+(/remove-empty)?", "a class or coins came meanwhile: the server says no")
+        p.refused("403", r"owner/users/\w+/remove-empty", "the sign-in is older than 10 minutes")
         why = "The role cannot change while this account has 1 class"; off = f"{FIND}('Change the role').disabled"
         open_one(p, "Rhea M."); ok("It cannot change while they have a class." in p.text() and "Remove this empty account" not in p.text(), "an account with a class: the panel says that the role stays"); p.press("Change the role"); ok(p.sees(why) and p.ev(off), "the window says why, before anything is picked")
         for r in ("Parent", "Student"): p.pick("Role", r); ok(why in p.text() and "they must delete them first, archived ones too" in p.text() and p.ev(off), f"to {r.lower()}: no, and what to do instead")
@@ -426,7 +429,7 @@ def later():
         with Page() as p:
             p.sign_in("seed-teacher-1"); p.sees("Pinecone Room"); block(p, name); p.press("Pinecone Room"); ok(p.wait(LOST), f"a class without {name}: said in plain words"); p.shot("class-lost-1366.png"); block(p); p.press("Try again"); ok(p.sees("Acorn A."), "“Try again” brings it")
     with Page() as p:
-        p.sign_in("seed-teacher-1"); p.sees("Pinecone Room"); block(p, "again.js"); sql("DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE google_sub = 'seed-teacher-1');"); p.press("Pinecone Room"); ok(p.wait(LOST), "“Please sign in again” does not come: said"); block(p); p.press("Try again"); ok(p.sees("Please sign in again"), "“Try again” brings it")
+        p.refused("401", r"teacher/classes/.*", "the sign-in is over"); p.sign_in("seed-teacher-1"); p.sees("Pinecone Room"); block(p, "again.js"); sql("DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE google_sub = 'seed-teacher-1');"); p.press("Pinecone Room"); ok(p.wait(LOST), "“Please sign in again” does not come: said"); block(p); p.press("Try again"); ok(p.sees("Please sign in again"), "“Try again” brings it")
 
 def budget():
     print("\n== size and requests ==")
@@ -436,7 +439,7 @@ def budget():
             a, z = sum(map(len, raw)), sum(len(gzip.compress(r)) for r in raw); print(f"      {what}: {len(files)} files, {a:,} bytes raw, {z:,} gzip"); return a, z
         p.wait("document.querySelector('.test-in')"); a, z = size("sign-in screen"); ok(a < 60000, "script on first load is under 60 KB, not even compressed")
         p.sign_in("seed-owner"); p.sees("Needs you"); p.call("POST", "/refresh"); p.wait("document.querySelector('.banner,.ask,.empty')"); time.sleep(1); a, z = size("“Needs you”, with what comes after the first drawing")
-        later = [os.path.getsize(os.path.join(ROOT, "teach/js", f)) for f in ("owner-extras.js", "owner-contract.js", "owner-api.js")]; ok(a - sum(later) < 60000 and z < 60000, f"“Needs you” draws with {a - sum(later):,} bytes raw, under 60 KB; {sum(later):,} more follow")
+        later = [os.path.getsize(os.path.join(ROOT, "teach/js", f)) for f in ("owner-extras.js", "owner-contract.js", "owner-api.js", "owner-health.js")]; ok(a - sum(later) < 60000 and z < 60000, f"“Needs you” draws with {a - sum(later):,} bytes raw, under 60 KB; {sum(later):,} more follow")
         for to, sign in (("codes", "Teacher codes"), ("people", "Find somebody"), ("school", "What comes after"), ("site", "Earning speed")): goto(p, to, sign)
         a, z = size("every screen"); ok(z < 60000, "all five screens: under 60 KB compressed")
         n = os.path.getsize(os.path.join(ROOT, "teach/css/owner.css")); ok(n < 9000, f"owner.css: {n:,} bytes raw, {len(gzip.compress(open(os.path.join(ROOT, 'teach/css/owner.css'), 'rb').read())):,} gzip")
@@ -451,7 +454,7 @@ def looks():
     d = me("POST", "/owner/teacher-codes", {"label": "Staff meeting", "bound_domain": "school.example", "max_uses": 20, "grants": "any"}); me("POST", f"/owner/teacher-codes/{d['teacher_code']['id']}/revoke")
     me("POST", "/owner/preassignments", {"email": "robin@school.example", "role": "teacher"})
     for w, h in SIZES:
-        sql("DELETE FROM domain_rules;")
+        sql("DELETE FROM domain_rules; DELETE FROM schools;")
         with Page(w, h, HERE) as p:
             p.refused("409", r"owner/domain-rules", "the server asks before two rules meet")
             p.refused("403", r"owner/teacher-codes", "the sign-in is older than 10 minutes")
@@ -464,7 +467,7 @@ def looks():
             goto(p, "codes", "Mrs. Lee"); p.press("Who used it"); p.wait("document.querySelector('.users li')"); snap("look-codes"); p.press("Make a code"); snap("look-make"); p.pick("Who may use it?", "One school"); p.pick("How many people?", "More than one"); snap("look-make-more"); p.press("Cancel")
             goto(p, "people", "Find somebody"); p.wait("document.querySelector('.people .who')"); snap("look-people"); p.fill("Name or email", "Uri"); p.press("Find"); p.wait("document.querySelectorAll('.people tbody tr').length===1"); p.press("Uri H."); p.sees("Hale Room"); snap("look-person"); p.press("Change the role"); p.pick("Role", "Parent"); snap("look-role"); p.press("Cancel"); p.press("Close")
             p.fill("Name or email", "zzz"); p.press("Find"); p.sees("Nobody found"); snap("look-nobody"); goto(p, "people/before", "Waiting for their first"); p.wait("document.querySelector('.list-row')"); snap("look-before")
-            goto(p, "school", "What comes after"); snap("look-school-empty"); add_students(p, "student.myschool.example", "Yes"); p.sees("would become a student"); snap("look-school-warning"); p.fill("After the @ for teachers", "school.example"); p.press("Add teacher addresses"); p.sees("gets in at once"); snap("look-let-in"); p.press("Yes, let them in"); p.sees("Teachers who are waiting already"); snap("look-waited"); p.press("Not now"); sql("DELETE FROM domain_rules;")
+            goto(p, "school", "What comes after"); snap("look-school-empty"); add_students(p, "student.myschool.example", "Yes"); p.sees("would become a student"); snap("look-school-warning"); p.fill("After the @ for teachers", "school.example"); p.press("Add teacher addresses"); p.sees("gets in at once"); snap("look-let-in"); p.press("Yes, let them in"); p.sees("Teachers who are waiting already"); snap("look-waited"); p.press("Not now"); sql("DELETE FROM domain_rules; DELETE FROM schools;")
             for r in ({"domain": "student.school.example", "outcome": "student"}, {"domain": "school.example", "outcome": "student", "local_pattern": "\\d+"}, {"domain": "a-very-long-school-name.k12.example", "outcome": "blocked"}): Person("seed-owner")("POST", "/owner/domain-rules", {**r, "confirm": True})
             p.call("POST", "/refresh"); p.sees("Only numbers @school.example"); snap("look-school"); goto(p, "site", "Earning speed"); snap("look-site"); p.press("Change: Small items"); snap("look-gift"); p.press("Cancel")
             stale(); goto(p, "codes", "Mrs. Lee"); p.press("Make a code"); p.press("Make the code"); p.sees("confirm it's you"); snap("look-again"); p.fill("Test account", "seed-owner"); p.press("Sign in"); p.sees("Your new code"); snap("look-fresh"); p.press("I saved it")

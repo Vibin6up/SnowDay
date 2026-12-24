@@ -3,14 +3,14 @@ import { render } from "./vendor/preact.js";
 import { useEffect, useState } from "./vendor/hooks.js";
 import { isSample } from "./backend.js";
 import { S, api, connect, set, useS } from "./state.js";
-import { Icon, Loading, Safe, Toasts, Trouble, Welcome, html, lazy } from "./ui.js";
+import { Icon, Loading, Safe, Toasts, Trouble, Welcome, html, lazy, withLooks } from "./ui.js";
 
 // Each screen is fetched when it is first shown, so that the page opens fast.
 const SignIn = lazy(() => import("./signin.js").then((m) => m.SignIn));
 const SignInAgain = lazy(() => import("./again.js").then((m) => m.SignInAgain));
 const Child = lazy(() => import("./door.js").then((m) => m.Child));
 const Waiting = lazy(() => import("./door.js").then((m) => m.Waiting));
-const Help = lazy(() => import("./help.js").then((m) => m.Help));
+const Help = lazy(() => withLooks(import("./help.js")).then((m) => m.Help));
 const Shell = lazy(() => import("./shell.js").then((m) => m.Shell));
 
 async function boot() {
