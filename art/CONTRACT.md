@@ -378,7 +378,7 @@ it, a themed building carries all of them · every vertex of a building follows 
 move3` · every moving bone has a motion in the manifest and the reverse · every home the ladder, the roofs and the
 themes can ask for exists, stays inside the `building` budget without its fence, has at most 4 moving pieces, no
 socket twice, and all the building sockets, eight yard spots and the mailbox.
-`--selftest` builds 31 broken samples from the good files and requires each to fail (among them: a home whose door
+`--selftest` builds 32 broken samples from the good files and requires each to fail (among them: a home whose door
 moved, a theme that lost a yard spot, a moving piece that bends, a home over the budget, a coat without
 weights, a head that follows a body bone, weights that do not sum, a bone number past the end, a hand shape on a
 head, a `covers` entry that is not a bone, headphone cups pushed up under the hat, a loop that does not close, a

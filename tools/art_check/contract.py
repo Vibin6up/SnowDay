@@ -881,8 +881,11 @@ def selftest(kit, tmp):
         def lost_theme(e):
             e.pop(tid)
 
-        for what, edit, word in (("moving piece without a motion in the manifest", no_motion, "no motion"), ("home over the building budget", fat_roof, "a building may be"),
-                                 ("fence over the fence budget", fat_fence, "a fence may be"), ("theme the contract names but the kit lacks", lost_theme, "not in the kit")):
+        def fat_lights(e):
+            e["home_lights.eave"]["tris"] = [t * 5 for t in e["home_lights.eave"]["tris"]]
+
+        for what, edit, word in (("moving piece without a motion in the manifest", no_motion, "no motion"), ("home over the building budget", fat_roof, "an assembled home may be"),
+                                 ("fence over the fence budget", fat_fence, "a fence may be"), ("decorations over their budget", fat_lights, "together may be"), ("theme the contract names but the kit lacks", lost_theme, "not in the kit")):
             e2 = json.loads(json.dumps(ents))
             edit(e2)
             import io, contextlib
