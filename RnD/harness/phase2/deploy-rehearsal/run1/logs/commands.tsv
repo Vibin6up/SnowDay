@@ -1,0 +1,162 @@
+0	2.2 git checkout main	git checkout main
+0	2.2 git pull	git pull
+0	2.2 practice build, draft	python3 tools/release/release.py --practice --legal-draft
+1	2.3 real build, no tag	python3 tools/release/release.py
+1	2.3 real build --legal-draft	python3 tools/release/release.py --legal-draft
+1	2.3 practice build, no draft, no values	python3 tools/release/release.py --practice
+0	2.2 git tag	git tag v2027.01.1
+1	2.3 real build, tag, no values file	python3 tools/release/release.py
+0	2A.1 legal_fill start	python3 tools/release/legal_fill.py start SCRATCH/ownerpc/snowday-private/legal-values.json
+1	2A.3 legal_fill check (empty)	python3 tools/release/legal_fill.py check SCRATCH/ownerpc/snowday-private/legal-values.json
+1	2.3 real build, tag, EMPTY values	python3 tools/release/release.py
+1	2A.3 check (blanks only)	python3 tools/release/legal_fill.py check SCRATCH/ownerpc/snowday-private/legal-values.json
+1	2.3 real build, blanks filled, nothing approved	python3 tools/release/release.py
+1	2.3 real build, pages approved, words not	python3 tools/release/release.py
+0	2A.3 check (all site things done)	python3 tools/release/legal_fill.py check SCRATCH/ownerpc/snowday-private/legal-values.json
+1	2A.3 check (approval typed as yes)	python3 tools/release/legal_fill.py check SCRATCH/ownerpc/snowday-private/legal-values.json
+1	2A.3 check (comma deleted by mistake)	python3 tools/release/legal_fill.py check SCRATCH/ownerpc/snowday-private/legal-values.json
+1	2.3 real build with a stray file	python3 tools/release/release.py
+0	2.2 REAL build v2027.01.1	python3 tools/release/release.py
+1	3B.3 install without practice prefix (no release.conf)	sh switch.sh install
+0	3B.3 practice install	sh switch.sh install
+0	3B.3 practice install again	sh switch.sh install
+1	3B.3 class_kinds, config blanks left	php SCRATCH/h/home/u000000000/domains/practice.example/snowday-run.php p-49b91bc40b class_kinds
+1	3B.3 migrate, config blanks left	sh switch.sh migrate
+0	3B.3 class_kinds on an EMPTY database	php SCRATCH/h/home/u000000000/domains/practice.example/snowday-run.php p-49b91bc40b class_kinds
+0	3B.3 practice migrate (from nothing)	sh switch.sh migrate
+0	3B.3 class_kinds after migrate	php SCRATCH/h/home/u000000000/domains/practice.example/snowday-run.php p-49b91bc40b class_kinds
+0	3B.3 practice migrate again	sh switch.sh migrate
+0	3B.3 practice live	sh switch.sh live
+0	3B.3 practice live again	sh switch.sh live
+0	status	sh switch.sh status
+1	3B.4 check_site practice (live)	python3 tools/release/check_site.py http://127.0.0.1:18090 --release dist/release/p-49b91bc40b
+1	3B.4 check_site practice (live)	python3 tools/release/check_site.py http://127.0.0.1:18090 --release dist/release/p-49b91bc40b
+0	3A.3 check_site real --preview	python3 tools/release/check_site.py http://127.0.0.1:18091 --release dist/release/v2027.01.1 --preview
+0	3A.4 class_kinds by cron (real, empty)	cron php SCRATCH/h/home/u000000000/domains/game.example/snowday-run.php v2027.01.1 class_kinds
+0	3A.4 migrate by cron (real)	cron php SCRATCH/h/home/u000000000/domains/game.example/snowday-run.php v2027.01.1 migrate
+0	3A.4 guards by cron (real)	cron php SCRATCH/h/home/u000000000/domains/game.example/snowday-run.php v2027.01.1 guards
+1	3A.4 migrate with a wrong version name	cron php SCRATCH/h/home/u000000000/domains/game.example/snowday-run.php v2027.01.9 migrate
+1	3A.4 migrate with NAME left as the word NAME	cron php SCRATCH/h/home/u000000000/domains/game.example/snowday-run.php NAME migrate
+1	3A.6 check_site real (live, first release)	python3 tools/release/check_site.py http://127.0.0.1:18091 --release dist/release/v2027.01.1
+0	RB new-version 3: load_skills (practice)	php SCRATCH/h/home/u000000000/practice-app/bin/load_skills.php
+0	RB first-time 4: key as written	bash -c [ -s ~/snowday-private/backup.key ] || (umask 077; openssl rand -hex 32 > ~/snowday-private/backup.key)
+1	RB first-time 4: backup as written	php SCRATCH/h/home/u000000000/snowday-app/bin/backup.php
+1	RB first-time 4: nightly as written	php SCRATCH/h/home/u000000000/snowday-app/bin/nightly.php
+0	RB first-time 4 (practice names): key	bash -c [ -s ~/practice-private/backup.key ] || (umask 077; openssl rand -hex 32 > ~/practice-private/backup.key)
+0	RB first-time 4 (practice): first backup	php SCRATCH/h/home/u000000000/practice-app/bin/backup.php
+0	RB first-time 4 (practice): first nightly	php SCRATCH/h/home/u000000000/practice-app/bin/nightly.php
+0	RB 7 flags picture_login on	php SCRATCH/h/home/u000000000/practice-app/bin/flags.php picture_login on
+0	RB 7 flags student_signup pilot	php SCRATCH/h/home/u000000000/practice-app/bin/flags.php student_signup pilot
+0	RB 7 flags accounts_mode optional	php SCRATCH/h/home/u000000000/practice-app/bin/flags.php accounts_mode optional
+0	RB 7 flags (show)	php SCRATCH/h/home/u000000000/practice-app/bin/flags.php
+0	check_site practice after first jobs	python3 tools/release/check_site.py http://127.0.0.1:18090 --release dist/release/p-49b91bc40b
+0	old release build (9efb9e7, practice draft)	python3 tools/release/release.py --practice --legal-draft
+0	upg: old install	sh switch.sh install
+0	upg: old migrate	sh switch.sh migrate
+0	upg: old live	sh switch.sh live
+0	upg: seed old data	php SCRATCH/clone-old/server/bin/seed.php
+0	upg: link_live (old)	bash SCRATCH/h/home/u000000000/domains/upgrade.example/snowday-app-p-9efb9e7454/bin/link_live.sh
+0	upg: load_skills (old)	php SCRATCH/h/upghome/practice-app/bin/load_skills.php
+0	upg: first backup (old release)	php SCRATCH/h/upghome/practice-app/bin/backup.php
+0	upg: first nightly (old release)	php SCRATCH/h/upghome/practice-app/bin/nightly.php
+0	upg RB1: backup before the new version	bash SCRATCH/h/upghome/practice-app/bin/backup.sh
+0	upg 3B: install new	sh switch.sh install
+0	upg 3B: class_kinds (old data, before migrate)	php SCRATCH/h/home/u000000000/domains/upgrade.example/snowday-run.php p-49b91bc40b class_kinds
+0	upg 3B: migrate 0009 -> 0012 with data	sh switch.sh migrate
+0	upg 3B: class_kinds after migrate	php SCRATCH/h/home/u000000000/domains/upgrade.example/snowday-run.php p-49b91bc40b class_kinds
+0	upg 3B: live (new)	sh switch.sh live
+0	upg RB3: link_live loop	bash -c for a in SCRATCH/h/home/u000000000/domains/upgrade.example/snowday-app-*; do [ -f "$a/bin/link_live.sh" ] && bash "$a/bin/link_live.sh"; done
+0	upg RB3: load_skills	php SCRATCH/h/upghome/practice-app/bin/load_skills.php
+0	upg: check_site new live	python3 tools/release/check_site.py http://127.0.0.1:18092 --release dist/release/p-49b91bc40b
+0	upg 4: switch.sh back	sh switch.sh back
+0	upg 4: status	sh switch.sh status
+0	upg 4: link_live after back	bash SCRATCH/h/home/u000000000/domains/upgrade.example/snowday-app-p-9efb9e7454/bin/link_live.sh
+0	upg 4: OLD nightly on the 0012 database	php SCRATCH/h/upghome/practice-app/bin/nightly.php
+1	upg 4: OLD backup on the 0012 database	php SCRATCH/h/upghome/practice-app/bin/backup.php
+0	upg 4: back again (toggles forward)	sh switch.sh back
+0	upg: link_live	bash SCRATCH/h/home/u000000000/domains/upgrade.example/snowday-app-p-9efb9e7454/bin/link_live.sh
+0	bad RB1: backup first	bash SCRATCH/h/upghome/practice-app/bin/backup.sh
+0	bad: install	sh switch.sh install
+1	bad: migrate (fails half way)	sh switch.sh migrate
+1	bad: migrate again	sh switch.sh migrate
+0	bad: migrate --status via snowday-run	php SCRATCH/h/home/u000000000/domains/upgrade.example/snowday-run.php p-a12590754d migrate --status
+0	bad: does 'live' refuse after a failed migrate?	sh switch.sh live
+0	bad: night backup with the half-migrated database (links still at the release before)	php SCRATCH/h/upghome/practice-app/bin/backup.php
+0	bad: back to the good release	sh switch.sh back
+0	bad: link_live	bash SCRATCH/h/home/u000000000/domains/upgrade.example/snowday-app-p-49b91bc40b/bin/link_live.sh
+0	restore: list	bash SCRATCH/h/upghome/practice-app/bin/restore.sh
+0	restore: dry (says what it would do)	bash SCRATCH/h/upghome/practice-app/bin/restore.sh SCRATCH/h/upghome/practice-private/backups/snowday-daily-20261223-202604.sql.gz.enc u000_upg
+0	restore: --yes	bash SCRATCH/h/upghome/practice-app/bin/restore.sh SCRATCH/h/upghome/practice-private/backups/snowday-daily-20261223-202604.sql.gz.enc u000_upg --yes
+0	restore: nightly --accept-clock-jump	php SCRATCH/h/upghome/practice-app/bin/nightly.php --accept-clock-jump
+0	restore: maintenance off	php SCRATCH/h/upghome/practice-app/bin/flags.php maintenance off
+0	tidy	sh switch.sh tidy
+0	gate: dev-up (4 s)	python3 server/dev.py up
+0	gate: dev-seed (2 s)	python3 server/dev.py seed
+0	gate: dev-check (0 s)	python3 server/dev.py check
+0	gate: refusal (183 s)	php server/tests/gate/refusal_test.php
+0	gate: delete (4 s)	php server/tests/gate/delete_test.php
+0	gate: nightly (10 s)	php server/tests/gate/nightly_test.php
+0	gate: health (0 s)	php server/tests/gate/health_test.php
+0	real RB3: link_live after moving the stray key	bash SCRATCH/h/home/u000000000/domains/game.example/snowday-app-v2027.01.1/bin/link_live.sh
+0	real RB3: load_skills	php SCRATCH/h/home/u000000000/snowday-app/bin/load_skills.php
+0	real RB4: key	bash -c [ -s ~/snowday-private/backup.key ] || (umask 077; openssl rand -hex 32 > ~/snowday-private/backup.key)
+0	real RB4: first backup	php SCRATCH/h/home/u000000000/snowday-app/bin/backup.php
+0	real RB4: first nightly	php SCRATCH/h/home/u000000000/snowday-app/bin/nightly.php
+0	real RB7: flags picture_login on	php SCRATCH/h/home/u000000000/snowday-app/bin/flags.php picture_login on
+0	real RB7: flags student_signup pilot	php SCRATCH/h/home/u000000000/snowday-app/bin/flags.php student_signup pilot
+0	real RB7: flags accounts_mode optional	php SCRATCH/h/home/u000000000/snowday-app/bin/flags.php accounts_mode optional
+0	3A.6 check_site real after first jobs	python3 tools/release/check_site.py http://127.0.0.1:18091 --release dist/release/v2027.01.1
+0	cron (run 1): nightly.php	/usr/bin/php SCRATCH/h/home/u000000000/snowday-app/bin/nightly.php
+0	cron (run 1): backup.php	/usr/bin/php SCRATCH/h/home/u000000000/snowday-app/bin/backup.php
+0	cron (run 2): nightly.php	/usr/bin/php SCRATCH/h/home/u000000000/snowday-app/bin/nightly.php
+0	cron (run 2): backup.php	/usr/bin/php SCRATCH/h/home/u000000000/snowday-app/bin/backup.php
+1	cron (password changed): nightly.php	/usr/bin/php SCRATCH/h/home/u000000000/snowday-app/bin/nightly.php
+1	cron (password changed): backup.php	/usr/bin/php SCRATCH/h/home/u000000000/snowday-app/bin/backup.php
+0	cron (backups folder not writable): nightly.php	/usr/bin/php SCRATCH/h/home/u000000000/snowday-app/bin/nightly.php
+0	cron (backups folder not writable): backup.php	/usr/bin/php SCRATCH/h/home/u000000000/snowday-app/bin/backup.php
+1	cron (dangling link): nightly.php	/usr/bin/php SCRATCH/h/home/u000000000/snowday-app/bin/nightly.php
+1	cron (dangling link): backup.php	/usr/bin/php SCRATCH/h/home/u000000000/snowday-app/bin/backup.php
+0	del: THE backup (night job)	php SCRATCH/h/upghome/practice-app/bin/backup.php
+0	del: delete_student (look)	php SCRATCH/h/upghome/practice-app/bin/delete_student.php Mitten Room Acorn A.
+0	del: delete_student --yes	php SCRATCH/h/upghome/practice-app/bin/delete_student.php Mitten Room Acorn A. --yes
+0	del: delete_class (look)	php SCRATCH/h/upghome/practice-app/bin/delete_class.php Scarf Room
+0	del: delete_class --yes	php SCRATCH/h/upghome/practice-app/bin/delete_class.php Scarf Room --yes
+0	del: nightly	php SCRATCH/h/upghome/practice-app/bin/nightly.php
+0	restore2: list	bash SCRATCH/h/upghome/practice-app/bin/restore.sh
+1	restore2: backup while not finished	php SCRATCH/h/upghome/practice-app/bin/backup.php
+1	restore2: nightly while not finished	php SCRATCH/h/upghome/practice-app/bin/nightly.php
+0	restore2: restore.sh without anything (names the file?)	bash SCRATCH/h/upghome/practice-app/bin/restore.sh
+0	restore2: --yes again	bash SCRATCH/h/upghome/practice-app/bin/restore.sh SCRATCH/h/upghome/practice-private/backups/snowday-daily-20261223-203225.sql.gz.enc u000_upg --yes
+0	restore2: nightly (plain, before accept)	php SCRATCH/h/upghome/practice-app/bin/nightly.php
+0	restore2: nightly --accept-clock-jump	php SCRATCH/h/upghome/practice-app/bin/nightly.php --accept-clock-jump
+0	restore2: maintenance off	php SCRATCH/h/upghome/practice-app/bin/flags.php maintenance off
+0	restore3: again --yes	bash SCRATCH/h/upghome/practice-app/bin/restore.sh SCRATCH/h/upghome/practice-private/backups/snowday-daily-20261223-203225.sql.gz.enc u000_upg --yes
+0	RB6: list the real site's backups from practice	bash SCRATCH/h/home/u000000000/practice-app/bin/restore.sh SCRATCH/h/home/u000000000/snowday-private
+0	RB6: say what it would do	bash SCRATCH/h/home/u000000000/practice-app/bin/restore.sh SCRATCH/h/home/u000000000/snowday-private/backups/snowday-daily-20261223-203110.sql.gz.enc u000_practice
+0	RB6: --yes	bash SCRATCH/h/home/u000000000/practice-app/bin/restore.sh SCRATCH/h/home/u000000000/snowday-private/backups/snowday-daily-20261223-203110.sql.gz.enc u000_practice --yes
+0	RB6: without BACKUP_KEY (forgotten)	bash SCRATCH/h/home/u000000000/practice-app/bin/restore.sh SCRATCH/h/home/u000000000/snowday-private/backups/snowday-daily-20261223-203110.sql.gz.enc u000_practice
+0	RB6: nightly --accept-clock-jump (practice)	php SCRATCH/h/home/u000000000/practice-app/bin/nightly.php --accept-clock-jump
+0	RB6: maintenance off (practice)	php SCRATCH/h/home/u000000000/practice-app/bin/flags.php maintenance off
+0	guard: practice backup into the REAL database, no --yes	bash SCRATCH/h/home/u000000000/snowday-app/bin/restore.sh SCRATCH/h/home/u000000000/practice-private/backups/snowday-daily-20261223-202245.sql.gz.enc u000_real
+1	guard: the same with --yes and nothing typed	bash SCRATCH/h/home/u000000000/snowday-app/bin/restore.sh SCRATCH/h/home/u000000000/practice-private/backups/snowday-daily-20261223-202245.sql.gz.enc u000_real --yes
+0	gate: restore_check (275 s)	python3 server/tests/gate/restore_check.py
+0	gate: runbook_check (52 s)	python3 server/tests/gate/runbook_check.py
+0	gate: dev-seed2 (5 s)	python3 server/dev.py reset
+1	gate: load_test (187 s)	python3 server/tests/gate/load_test.py --minutes 3 --students 75 --out SCRATCH/logs/gate-load.json
+0	gate: test_release (37 s)	python3 tools/test_release.py
+0	gate: dev-down (2 s)	python3 server/dev.py down
+0	7: git checkout VERSION	git checkout -q v2027.01.1
+0	7: make_web.py --legal-values	python3 tools/make_web.py --legal-values SCRATCH/ownerpc/snowday-private/legal-values.json
+0	shared layout: real install	sh switch.sh install
+0	shared layout: real migrate (which database?)	sh switch.sh migrate
+0	shared layout: real live	sh switch.sh live
+1	shared layout: link loop	bash -c for a in ~/domains/*/snowday-app-*; do [ -f "$a/bin/link_live.sh" ] && bash "$a/bin/link_live.sh"; done
+0	sheet day 3: accounts_mode off (practice)	php SCRATCH/h/home/u000000000/practice-app/bin/flags.php accounts_mode off
+0	sheet day 3: accounts_mode optional (practice)	php SCRATCH/h/home/u000000000/practice-app/bin/flags.php accounts_mode optional
+1	flags: a typing mistake	php SCRATCH/h/home/u000000000/practice-app/bin/flags.php accounts_mode of
+1	flags: unknown switch	php SCRATCH/h/home/u000000000/practice-app/bin/flags.php acounts_mode off
+0	go/no-go: accounts_mode off (real)	php SCRATCH/h/home/u000000000/snowday-app/bin/flags.php accounts_mode off
+0	step 6 without BACKUP_KEY: look	bash SCRATCH/h/home/u000000000/practice-app/bin/restore.sh SCRATCH/h/home/u000000000/snowday-private/backups/snowday-daily-20261223-203110.sql.gz.enc u000_practice
+0	step 6 without BACKUP_KEY: --yes	bash SCRATCH/h/home/u000000000/practice-app/bin/restore.sh SCRATCH/h/home/u000000000/snowday-private/backups/snowday-daily-20261223-203110.sql.gz.enc u000_practice --yes
+0	after step 6: nightly --accept-clock-jump (practice)	php SCRATCH/h/home/u000000000/practice-app/bin/nightly.php --accept-clock-jump
+0	after step 6: maintenance off (practice)	php SCRATCH/h/home/u000000000/practice-app/bin/flags.php maintenance off

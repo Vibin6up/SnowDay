@@ -91,6 +91,84 @@ $r = $merge($i['public_id'], $cid['public_id']);
 same(['google', true], [$r['json']['keeps'], $r['json']['print_card']], 'the kept one has a card of its own: print that');
 same([409, 'names_again'], said((new Pad())->signIn($code, 'Tc C.', $cards['Tc C.']['pictures'])), 'the old card is out');
 
+echo "- the Google account alone can be taken off again, by the teacher and by the owner, at any time\n";
+$undo = fn (string $sid, ?Browser $by = null) => ($by ?? $t)->call('DELETE', "$at/students/$sid/google-link", []);
+$apart = fn (string $sid) => $owner->call('POST', "/owner/users/$sid/take-apart", []);
+$face = fn (string $public): array => [($u = $of($public))['auth_type'] ?? null, $u['google_sub'] ?? null, $u['status'] ?? null];
+$night = function () use ($s): void {          // what the nightly job does with a closed account after its 30 days
+    $db = new Db(PrivateConfig::load(dirname(__DIR__, 2), ''));
+    require_once __DIR__ . '/../../bin/data/load.php';
+    Deletions::$folder = sys_get_temp_dir();
+    foreach ($s->admin->query("SELECT u.id FROM users u JOIN student_merges m ON m.gone_user_id = u.id WHERE m.merged_at < UTC_TIMESTAMP() - INTERVAL 30 DAY")->fetchAll() as $r) {
+        ChildData::delete($db, (int) $r['id'], 'closed', time(), 'system');
+    }
+    @unlink(sys_get_temp_dir() . '/deletions.log');
+};
+/** A card child and a Google child, whose games began on these days, made one. @return array{array, array, array} card child, Google child, reply */
+$pair = function (string $who, string $name, string $cardDay, string $googleDay) use ($t, $at, $google, $game, $merge, $of): array {
+    $card = pasted($t, $at, $name);
+    $card = $card[explode(' ', $name)[0] . ' ' . explode(' ', $name)[1][0] . '.'];
+    [, $g] = $google($who, "$who Goog");
+    $game((int) $of($card['id'])['id'], $cardDay, 11);
+    $game((int) $g['id'], $googleDay, 22);
+    $r = $merge($g['public_id'], $card['id']);
+    $r['status'] === 200 || throw new RuntimeException($r['text']);
+    return [$card, $g, $r['json']];
+};
+$enter = fn (array $card, string $name) => (new Pad())->signIn($code, $name, $card['pictures'])['status'];
+$rows = fn (): array => array_column($t->call('GET', "$at/google-links")['json']['students'], null, 'id');
+
+[$c1, $g1] = $pair('m1', 'Uno Xa', '2027-01-04 09:00:00', '2027-01-05 09:00:00');
+$row = $rows()[$c1['id']];
+same([true, 'm1 Goog', 'student'], [$row['linked'] !== null, $row['linked']['google_name'], $row['linked']['google_account']], 'merged: the panel shows the Google account as added, with Undo');
+ok(abs($row['apart_until'] - (time() + 30 * 86400) * 1000) < 60000, 'and until when the owner can take the two apart');
+same(200, $undo($c1['id'])['status'], 'before the 30 days: Undo Google works');
+same([['roster', null, 'active'], 200, 11], [$face($c1['id']), $enter($c1, 'Uno X.'), (int) $s->row('SELECT balance FROM wallets WHERE user_id = ?', [$of($c1['id'])['id']])['balance']], 'the card and the game stay');
+same([['google', 'seed-tc-m1', 'deleted'], false], [$face($g1['public_id']), str_contains($s->person('nobody')->call('GET', '/me')['text'], 'm1 Goog')], 'the Google account waits with the put-away game');
+same([409, 'not_linked'], said($undo($c1['id'])), 'a second press');
+same([null, null], [$rows()[$c1['id']]['linked'], $rows()[$c1['id']]['apart_until']], 'card only: nothing to undo');
+same(200, $apart($c1['id'])['status'], 'the owner can still take them apart');
+same([['roster', null, 'active'], ['google', 'seed-tc-m1', 'active'], 200, $g1['public_id'], 22], [$face($c1['id']), $face($g1['public_id']), $enter($c1, 'Uno X.'), $s->signIn('seed-tc-m1')->call('GET', '/me')['json']['user']['id'],
+    (int) $s->row('SELECT balance FROM wallets WHERE user_id = ?', [$g1['id']])['balance']], 'two students, each with their own game and way in');
+same([[409, 'not_linked'], [409, 'not_linked']], [said($undo($c1['id'])), said($undo($g1['public_id']))], 'taken apart: neither the card child nor the Google child has anything to undo');
+
+[$c2, $g2] = $pair('m2', 'Dos Xa', '2027-01-05 09:00:00', '2027-01-04 09:00:00');
+same([['google', 'seed-tc-m2', 'active'], 200], [$face($g2['public_id']), $enter($c2, 'Dos X.')], 'the older game was the one of Google: it has the card now');
+same([200, ['roster', null, 'active'], 200, 22], [$undo($g2['public_id'])['status'], $face($g2['public_id']), $enter($c2, 'Dos X.'), (int) $s->row('SELECT balance FROM wallets WHERE user_id = ?', [$g2['id']])['balance']], 'Undo Google: the card opens the older game all the same');
+same([200, ['google', 'seed-tc-m2', 'active'], ['roster', null, 'active'], 200], [$apart($g2['public_id'])['status'], $face($g2['public_id']), $face($c2['id']), $enter($c2, 'Dos X.')], 'taken apart after it: the Google account is back with its own game, and the card with its own');
+same([409, 'not_linked'], said($undo($g2['public_id'])), 'and it is not undone then: it is that child\'s only way in');
+
+[$c3, $g3] = $pair('m3', 'Tres Xa', '2027-01-04 09:00:00', '2027-01-05 09:00:00');
+$s->run('UPDATE student_merges SET merged_at = UTC_TIMESTAMP() - INTERVAL 31 DAY WHERE gone_user_id = ?', [$g3['id']]);
+$night();
+same([[], null], [$of($g3['public_id']), $rows()[$c3['id']]['apart_until']], 'after 30 days the put-away game is gone');
+same([[409, 'not_merged'], 200, ['roster', null, 'active'], 200], [said($apart($c3['id'])), $owner->call('DELETE', "/owner/google-links/{$c3['id']}", [])['status'], $face($c3['id']), $enter($c3, 'Tres X.')], 'no taking apart, but the Google account still comes off, here by the owner; card and game stay');
+same([], $s->row("SELECT id FROM users WHERE google_sub = 'seed-tc-m3'"), 'nothing of it is kept');
+
+[$c4, $g4] = $pair('m4', 'Four Xa', '2027-01-04 09:00:00', '2027-01-05 09:00:00');
+$undo($c4['id']);
+$s->run('UPDATE student_merges SET merged_at = UTC_TIMESTAMP() - INTERVAL 31 DAY WHERE gone_user_id = ?', [$g4['id']]);
+$night();
+same([[], [409, 'not_merged'], ['roster', null, 'active']], [$s->row("SELECT id FROM users WHERE google_sub = 'seed-tc-m4'"), said($apart($c4['id'])), $face($c4['id'])], 'taken off, then 30 days: the waiting Google account goes with the put-away game');
+
+echo "- a class deleted after a merge\n";
+['at' => $da, 'code' => $dc, 'class' => $dclass] = picture_class($t, ['login_mode' => 'both', 'name' => 'Gone Room']);
+$two = pasted($t, $da, "Tc Kay\nTc Lou");
+$gids = [];
+foreach (['Tc K.' => 'k1', 'Tc L.' => 'l1'] as $name => $who) {
+    $b = $s->person($who, 'student', ['display_name' => $who, 'hd' => 'student.school.example', 'email_domain' => 'student.school.example', 'email_hmac' => hash('sha256', $who, true)]);
+    $b->call('POST', '/me/class/join', ['code' => $dc]);
+    $game((int) $of($two[$name]['id'])['id'], '2027-01-04 09:00:00', 1);
+    $gids[$name] = $s->user($who)['public_id'];
+    $t->call('POST', "$da/students/{$gids[$name]}/same-child", ['child' => $two[$name]['id']])['status'] === 200 || throw new RuntimeException($t->last['text']);
+}
+$t->call('DELETE', "$da/students/{$two['Tc L.']['id']}/google-link", []);
+$t->call('POST', "$da/archive", []);
+$t->call('DELETE', $da, ['confirm' => 'Gone Room']);
+same([['google', 'seed-tc-k1', 'active'], 'deleted'], [$face($two['Tc K.']['id']), $of($gids['Tc K.'])['status']], 'a merged child with Google keeps the account, and the put-away game its 30 days');
+same([[], []], [$of($two['Tc L.']['id']), $of($gids['Tc L.'])], 'a child with only the card goes with the class, and the put-away game too: nobody is left closed for ever');
+same(200, $apart($two['Tc K.']['id'])['status'], 'the first can still be taken apart');
+
 echo "- refusals\n";
 $dot = $cards['Tc D.']['id'];
 $eve = $cards['Tc E.']['id'];
@@ -111,7 +189,9 @@ $dir = sys_get_temp_dir() . '/sd-same-' . bin2hex(random_bytes(4));
 mkdir($dir, 0700);
 Deletions::$folder = $dir;
 $db = new Db(PrivateConfig::load(dirname(__DIR__, 2), ''));
+$undo($dot);                      // its Google account waits in the other one now
 ChildData::delete($db, (int) $of($dot)['id'], 'request', time());
 same([[], []], [$of($dot), $of($j['public_id'])], 'both are gone, not one of them in 30 days');
+same([[404, 'not_found'], 404, []], [said($apart($dot)), $undo($dot)['status'], $s->row("SELECT id FROM users WHERE google_sub = 'seed-tc-gd'")], 'no button brings anything of them back');
 exec('rm -rf ' . escapeshellarg($dir));
 finish();

@@ -56,6 +56,7 @@ const rivals = (x, g) => { const mine = g.google_name ? fit(g.google_name, x.dis
 /** With two of the same name, the day they last played helps to tell them apart. */
 const told = (x, all) => (all.some((o) => o.id !== x.id && sameName(o, x)) ? `${x.display_name} (last played: ${lastDay(x.last_active_day, S.room.info.tz)})` : x.display_name);
 
+const lastUntil = (ms, tz) => new Date(ms).toLocaleDateString(undefined, { month: "long", day: "numeric", timeZone: tz });
 /** A sentence that ends with a name: "Leo K." has its dot already. */
 const dot = (text) => (text.endsWith(".") ? text : text + ".");
 
@@ -254,6 +255,7 @@ function Undo({ x, what: link, onClose }) {
       ${renew && html`<p>${can.locked ? "Did somebody guess? Then make new pictures: that opens the card too. If not, unlock it." : "Does somebody else know the pictures? Then make new ones too."}</p>`}<${Bad} text=${error} /></${Dialog}>`;
   }
   return html`<${Dialog} title=${`Undo Google for ${n}?`} onClose=${onClose} foot=${html`<${Button} onClick=${onClose}>Cancel</${Button}><${Button} kind="danger" onClick=${undo}>Undo Google</${Button}>`}>
-    <${Private} /><${About} g=${link} /><p>This account is signed out and cannot get in as ${n} any more. If ${n} is playing, the game asks them to sign in again. Character, coins and pictures stay.</p>
+    <${Private} /><${About} g=${link} /><p>This takes only the Google account off ${n}: it is signed out and cannot get in as ${n} any more. If ${n} is playing, the game asks them to sign in again. Character, coins and pictures stay.</p>
+    ${row && row.apart_until && html`<p class="note"><b>${n} was two students, and you made them one.</b> Undo Google does not bring the other game back. Were they really two children? Then ask the owner of Snow Day to “Take them apart”: that brings back the other game and its Google account. It can be done until ${lastUntil(row.apart_until, s.room.info.tz)}, also after you press Undo Google. Until that day the Google account cannot be used for anything else.</p>`}
     ${!way(x).ok && html`<p class="error box">${way(x).text}</p>`}<p class="hint">${ONLY_UNDO}</p><${Bad} text=${error} /></${Dialog}>`;
 }

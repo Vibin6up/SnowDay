@@ -26,7 +26,7 @@ $ending = function (?int $school, string $domain, string $outcome, ?string $patt
 };
 $mark = fn (string $who, int $school) => $s->run('REPLACE INTO school_people (user_id, school_id, set_at) SELECT id, ?, UTC_TIMESTAMP() FROM users WHERE google_sub = ?', [$school, "seed-tc-$who"]);
 $at = fn (string $domain): array => ['hd' => $domain, 'email_domain' => $domain];
-$gmail = ['hd' => null, 'email_domain' => 'gmail.com'];
+$private = ['hd' => null, 'email_domain' => 'home.example'];
 $paste = fn (Browser $t, string $at, string $names = 'Tc Kid', ?int $n = null) => $t->call('POST', "$at/roster/paste", ['names' => $names] + ($n === null ? ['dry_run' => true] : ['students' => $n]));
 $text = fn (array $r): string => (string) ($r['json']['error']['message'] ?? '');
 
@@ -50,7 +50,7 @@ same(200, $paste($up, picture_class($up)['at'])['status'], 'the old rule: the do
 $sub = $s->person('sub', 'teacher', $at('west.north-staff.example'));
 same($no, said($paste($sub, picture_class($sub)['at'])), 'a name below the staff ending is not the staff ending');
 
-$priv = $s->person('priv', 'teacher', $gmail);
+$priv = $s->person('priv', 'teacher', $private);
 $pc = picture_class($priv);
 $r = $paste($priv, $pc['at']);
 same($no, said($r), 'a private address nobody marked');
@@ -82,6 +82,17 @@ $s->flag('student_signup', 'open');
 same(200, $paste($none, $nc['at'])['status'], 'and without the fence nobody does');
 $s->flag('student_signup', 'pilot');
 
+$ending($school('Low A'), 'a.rev.example', 'student');
+$one = $s->person('rev', 'teacher', $at('rev.example'));
+$rc = picture_class($one);
+same(200, $paste($one, $rc['at'])['status'], 'a domain above one school: that school');
+$lowB = $school('Low B');
+$ending($lowB, 'b.rev.example', 'student');
+same($no, said($paste($one, $rc['at'])), 'above two schools: the address does not say which, so none');
+same([403, 'wrong_school'], said($s->person('revb', 'student', $at('b.rev.example'))->call('POST', '/me/class/join', ['code' => $rc['code']])), 'and no child of either comes in');
+$mark('rev', $lowB);
+same(200, $paste($one, $rc['at'])['status'], 'until the owner says which');
+
 echo "- who may join\n";
 $join = fn (Browser|Pad $kid, array $class) => $kid->call('POST', '/me/class/join', ['code' => $class['code']]);
 $kidN = $s->person('kidn', 'student', $at('students-north.example'));
@@ -94,7 +105,7 @@ same([403, 'wrong_school'], said($join($kidS, $sc)), 'also when the class takes 
 same([403, 'wrong_school'], said($join($kidS, $nc)), 'nor into the class of a teacher without a school');
 same(200, $join($kidS, $pcS = $mc)['status'], 'but into one of the own school');
 same([403, 'wrong_school'], said($join($kidS, $pc)), "not to a marked teacher of the other school, and nobody asks “move?”");
-$own = $s->person('own', 'student', $gmail);
+$own = $s->person('own', 'student', $private);
 same(200, $join($own, $pc)['status'], 'a child the owner let in by address belongs to no school yet: the code decides');
 ok($sib->call('GET', $sc['at'])['json']['turned_away']['wrong_school'] === 1, 'the class page counts who was turned away');
 

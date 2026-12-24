@@ -33,6 +33,7 @@ function Queue({ list, Extras }) {
     } catch (e) { fail(e); loadPending().catch(() => {}); }
     setBusy(false);
   };
+  // Only a staff ending of one of the owner's schools says that somebody is a teacher: everybody else gets one more look (a stranger can buy a Workspace too).
   // Somebody without a school's address is most likely a parent (D115), and a stranger must not become a teacher by one slip.
   const priv = (p) => !p.workspace, order = (p) => (priv(p) ? ["parent", "teacher"] : ["teacher", "parent"]);
   const approve = (p, role) => answer(p, `Approve ${p.display_name} as a ${role}`, () => (role === p.role ? desk.approve(p.id) : desk.change(p.id, { role, approval: "approved" })), `${p.display_name} is approved as a ${role}.${role === p.role ? "" : " They sign in once more to see it."}`);
@@ -42,7 +43,7 @@ function Queue({ list, Extras }) {
         <p class="small from">${Extras && html`<${Extras.From} p=${p} />`}</p>
         <p class="small">Asked ${ago(p.asked_at)}, on ${day(p.asked_at)}</p></div>
       <div class="ask-do">${order(p).map((role) => { const off = role === "parent" && !open; return html`<${Button} key=${role} kind=${(priv(p) ? role === "parent" : role === p.role) ? "main" : ""} cls="tall" disabled=${off} aria-describedby=${off ? "parents-off-" + p.id : null}
-          aria-label=${`Approve as ${role}: ${p.display_name}`} onClick=${() => (role === "teacher" && priv(p) ? setSure(p) : approve(p, role))}>Approve as ${role}</${Button}>`; })}
+          aria-label=${`Approve as ${role}: ${p.display_name}`} onClick=${() => (role === "teacher" && !p.staff_ending ? setSure(p) : approve(p, role))}>Approve as ${role}</${Button}>`; })}
         <${Button} cls="tall" aria-label=${`Deny: ${p.display_name}`} onClick=${() => answer(p, `Deny ${p.display_name}`, () => desk.deny(p.id), `${p.display_name} was denied. They cannot make classes.`)}>Deny</${Button}>
         <button type="button" class="link" aria-label=${`It's a student: ${p.display_name}`} onClick=${() => setAsk(p)}>It's a student</button>
         ${!open && Extras && html`<p class="small"><${Extras.ParentsOff} id=${"parents-off-" + p.id} /></p>`}</div></li>`)}</ul>

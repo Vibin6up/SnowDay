@@ -12,7 +12,9 @@ use SnowDay\Owner\OwnerError;
  * them twice. The teacher says so, and one account is left with both ways to sign in. The game that began first is the one that is kept.
  *
  * The other account is closed, not mixed in: users.status = deleted, which the nightly job removes after 30 days. Until then nothing of it is
- * lost, so the owner can take the two apart again. Only the sealed form of the Google account moves (D32), as in GoogleLinkTeacher.
+ * lost, so the owner can take the two apart again, and only that brings the put-away game back. The Google sign-in alone can be taken off the kept
+ * account at any time, also after the 30 days, by the teacher and by the owner (GoogleLinkTeacher::undo): the merge writes the same "linked" row
+ * as a teacher's yes does. Only the sealed form of the Google account moves (D32), as in GoogleLinkTeacher.
  */
 final class SameChild
 {
@@ -61,9 +63,11 @@ final class SameChild
             if ($dry) {
                 return ['done' => false, 'print_card' => false] + $say;
             }
+            $now = Work::now();
             $print = $keepsCard ? self::moveGoogle($db, $google, $card) : self::movePictures($call, $db, $card, $google, $classId);
             $db->run('INSERT INTO student_merges (gone_user_id, user_id, class_id, moved, old_name, merged_by, merged_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                [$gone['id'], $kept['id'], $classId, $keepsCard ? 'google' : 'pictures', $kept['display_name'], $call->caller->userId, Work::now()]);
+                [$gone['id'], $kept['id'], $classId, $keepsCard ? 'google' : 'pictures', $kept['display_name'], $call->caller->userId, $now]);
+            self::link($call, $db, (int) $kept['id'], $google, $classId, $now);
             Enrollments::end($db, $classId, (int) $gone['id'], 'left', 'account_deleted', $call->caller->userId);
             $db->run("UPDATE users SET status = 'deleted', deleted_at = ? WHERE id = ?", [Work::now(), $gone['id']]);
             SignIn::sessions($call)->revokeAll((int) $gone['id']);
@@ -123,6 +127,39 @@ final class SameChild
         $db->run('UPDATE roster_badges SET user_id = ? WHERE user_id = ?', [$to, $from]);          // it is printed on the same card
     }
 
+    /**
+     * The kept child has a card, so the Google account is something that was added, and can be taken off (GoogleLinkTeacher::cut). Not when there is
+     * such a row already: then a teacher had said yes to this account before.
+     */
+    private static function link(Call $call, Db $db, int $userId, array $google, int $classId, string $now): void
+    {
+        $who = Identity::fromArray(['sub' => $google['google_sub'], 'fp' => bin2hex((string) $google['email_hmac']), 'domain' => $google['email_domain'], 'hd' => $google['hd'], 'name' => '', 'name_source' => 'auto']);
+        $db->run("INSERT IGNORE INTO google_links (user_id, public_id, state, started, google_name, google_account, asked_at, expires_at, approved_by, approved_at)
+            VALUES (?, ?, 'linked', 'teacher', ?, ?, ?, ?, ?, ?)", [$userId, Accounts::publicId(), $google['display_name'], GoogleLink::kind($call, $who, $classId), $now, $now, $call->caller->userId, $now]);
+    }
+
+    /**
+     * For GoogleLinkTeacher::cut, which holds the child's row: the Google account is taken off a child who was made one of two. While the other
+     * account is still there, closed, the Google account waits in it, so that taking the two apart gives back everything. Nobody can sign in
+     * with it until then, and it goes with that account after the 30 days. False: there is no such account, and nothing is kept.
+     */
+    public static function park(Db $db, array $kept): bool
+    {
+        $m = self::last($db, (int) $kept['id']);
+        $gone = $m === null ? null : Work::lockUser($db, (int) $m['gone_user_id']);
+        if ($gone === null || $gone['status'] !== 'deleted' || $gone['google_sub'] !== null) {
+            return false;
+        }
+        self::moveGoogle($db, $kept, $gone);
+        return true;
+    }
+
+    /** Until when the put-away account of this child is there, or null. */
+    public static function until(Db $db, int $userId): ?int
+    {
+        return self::shown($db, $userId)['until'] ?? null;
+    }
+
     // ---------- the owner: taking them apart again ----------
 
     /** For the owner's page about one child: what was put away last, or null. */
@@ -158,16 +195,27 @@ final class SameChild
             if ($db->run('DELETE FROM student_merges WHERE gone_user_id = ? AND user_id = ?', [$gone['id'], $kept['id']]) !== 1 || $gone['status'] !== 'deleted') {
                 throw OwnerError::of('not_merged');
             }
-            if ($m['moved'] === 'google') {
-                // A teacher's "Undo Google" may have taken it off since. Then there is none to give back, and the account opens without a way in.
-                if ($kept['google_sub'] !== null) {
-                    $db->run("DELETE FROM google_links WHERE user_id = ?", [$kept['id']]);
-                    self::moveGoogle($db, $kept, $gone);
+            // Whose Google account was it? The put-away child's when it moved, else the kept one's. It is with the other one now: with the kept one, or,
+            // after "Undo Google", waiting in the closed account. A Google account that was added later stays where it is.
+            $merged = $db->run("DELETE FROM google_links WHERE user_id = ? AND state = 'linked' AND approved_at = ?", [$kept['id'], $m['merged_at']]) === 1;
+            if ($m['moved'] === 'google' && $gone['google_sub'] === null && $merged) {
+                self::moveGoogle($db, $kept, $gone);
+            } elseif ($m['moved'] === 'pictures' && $gone['google_sub'] !== null) {
+                if ($kept['google_sub'] === null) {
+                    self::moveGoogle($db, $gone, $kept);
+                } else {
+                    $db->run("UPDATE users SET auth_type = 'roster', google_sub = NULL, email_hmac = NULL, email_domain = NULL WHERE id = ?", [$gone['id']]);
                 }
-            } elseif ($db->one('SELECT user_id FROM roster_credentials WHERE user_id = ?', [$gone['id']]) === null
+            }
+            if ($m['moved'] === 'pictures' && $db->one('SELECT user_id FROM roster_credentials WHERE user_id = ?', [$gone['id']]) === null
                 && $db->one('SELECT user_id FROM roster_credentials WHERE user_id = ?', [$kept['id']]) !== null) {
                 self::moveCard($call, $db, (int) $kept['id'], (int) $gone['id']);
                 $db->run('UPDATE users SET display_name = ? WHERE id = ? AND display_name = ?', [$m['old_name'], $kept['id'], $gone['display_name']]);
+            }
+            // It keeps a card of its own beside Google, as before: then Google can still be taken off.
+            $now = Work::lockUser($db, (int) $kept['id']);
+            if ($now['google_sub'] !== null && $m['class_id'] !== null && $db->one('SELECT user_id FROM roster_credentials WHERE user_id = ?', [$kept['id']]) !== null) {
+                self::link($call, $db, (int) $kept['id'], $now, (int) $m['class_id'], Work::now());
             }
             $db->run("UPDATE users SET status = 'active', deleted_at = NULL WHERE id = ?", [$gone['id']]);
             foreach ($ids as $id) {

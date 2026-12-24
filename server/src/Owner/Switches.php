@@ -12,7 +12,7 @@ final class Switches
     private const LIST = [
         'student_signup' => ['pilot', 'open'],
         'parent_approval' => ['on', 'off'],          // D79: parents are in the pilot. The checked consent text comes first (PLAT-80)
-        'answers_upload' => ['on', 'off'],           // off: reports stay empty. The page asks first
+        'answers_upload' => ['on', 'off'],           // the pilot's go / no-go sheet asks the owner to turn it: reports need it
         'earn_rate' => [0.5, 2.0, 0.05],             // 1 = the normal pace. The flag holds percent
         'teacher_gift_week' => [0, 200, 1],
         'student_coin_gift' => [0, 10, 1],           // D93: 0 = no coin gifts. Once a week for each classmate is the gifts' own rule

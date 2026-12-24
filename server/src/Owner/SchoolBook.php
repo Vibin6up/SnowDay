@@ -113,12 +113,15 @@ final class SchoolBook
             return;
         }
         if ($school === null) {
+            $fits = [];
             foreach ($db->all('SELECT r.domain, e.school_id FROM school_endings e JOIN domain_rules r ON r.id = e.rule_id ORDER BY CHAR_LENGTH(r.domain), r.id') as $r) {
                 if ($r['domain'] === $domain || str_ends_with($domain, ".$r[domain]") || str_ends_with($r['domain'], ".$domain")) {
-                    $school = (int) $r['school_id'];
-                    break;
+                    $fits[(int) $r['school_id']] = true;
                 }
             }
+            // Never a silent choice between two.
+            count($fits) > 1 && throw ApiError::of('invalid', null, ['school' => 'This ending fits more than one of your schools. Say which one it belongs to.']);
+            $school = array_key_first($fits);
         }
         if ($school === null) {
             $name = substr($domain, 0, 80);

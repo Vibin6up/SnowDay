@@ -23,6 +23,10 @@ sd_logged('nightly', function (): void {
     [$words, $on] = sd_args(['dry-run', 'accept-clock-jump'], ['now', 'db-now', 'up', 'seconds'], 'Usage: nightly.php [--dry-run]');
     $words === [] || throw new RuntimeException('Usage: nightly.php [--dry-run]');
     [$config, $db] = sd_open();
+    // Half a database has no place to note anything in.
+    if (is_file("$config->dir/" . SD_RESTORE_OPEN) && $db->one("SELECT 1 AS y FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'app_kv'") === null) {
+        throw new RuntimeException('STOPPED. A backup is being put back, or that was broken off. Run restore.sh again until it says RESTORED.');
+    }
     $dry = isset($on['dry-run']);
     $start = microtime(true);
     // The lock goes when the connection closes, so a run that crashed locks nobody out.
@@ -86,6 +90,7 @@ sd_logged('nightly', function (): void {
         $db->run("DELETE FROM app_kv WHERE k = 'nightly.stopped'");
         $note(['ms' => (int) round(1000 * (microtime(true) - $start)), 'ok' => !$failed, 'steps' => $steps]);
         $failed || $put('cron.nightly', (string) $clock['db']);
+        $failed || sd_by_hand() || $put('timetable.nightly', (string) $clock['db']);
     }
     if ($failed) {
         throw new RuntimeException('These steps failed: ' . implode(', ', $failed));

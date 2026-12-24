@@ -173,8 +173,10 @@ What the sync writes elsewhere, all inside the one transaction of a batch: `wall
 
 `app_kv` keys in use: `flag.<name>` (the feature flags of `Core/Flags.php`, among them `default_lots` and
 `default_presence_cap`, both 10: this is where D15's "a server setting, not hard-coded" lives), `cron.<job>` (unix
-seconds of the last run; do not put anything else under `cron.`, the health call reads them all as numbers) and
-`guard.<name>` (written by `bin/guards.php`). The earn rate of D37 belongs here as one more flag when P-20 adds it.
+seconds of the last run; do not put anything else under `cron.`, the health call reads them all as numbers), `timetable.<job>` (the last
+run that nobody typed), `migrate.open` (the migration that is being applied, or that failed half way), `sweep.due` (after "back": `bin/sweep.php` has to run) and
+`guard.<name>` (written by `bin/guards.php`), and `site.name` (the address of the site this database belongs to, written by the first
+`bin/migrate.php`; the scripts refuse a database that carries another one). The earn rate of D37 belongs here as one more flag when P-20 adds it.
 The migration inserts no rows: a missing key means the default in the code's one list.
 
 ## Every index, and the query that needs it

@@ -551,7 +551,7 @@
       const orig = S.setYardSpot;
       S.setYardSpot = function (slotId, itemId) {
         const res = orig.apply(this, arguments);
-        if (itemId && itemId !== "none") {
+        if (res && itemId && itemId !== "none") {   // null = there is no such place: nothing was put anywhere
           try { track("yard_deco", { slotId, itemId }); } catch (e) {}
         }
         return res;

@@ -30,12 +30,13 @@ const TOPICS = [
 
 export function Help({ inside }) {
   const s = useS(), me = s.me && s.me.user, [contact, setContact] = useState(undefined);
-  useEffect(() => { if (!me) return; api.more((call) => () => call("GET", "/teacher/help-contact"))().then((r) => setContact(r.contact || ""), () => setContact(null)); }, [me && me.id]);
+  const waits = me && me.role !== "owner" && me.approval === "pending", no = me && me.role !== "owner" && me.approval !== "approved" && !waits;
+  useEffect(() => { if (!me || waits || no) return; api.more((call) => () => call("GET", "/teacher/help-contact"))().then((r) => setContact(r.contact || ""), () => setContact(null)); }, [me && me.id + me.approval]);
   const topics = me && me.role === "parent" ? TOPICS.filter(([id]) => ["guest", "slow", "start"].includes(id)) : TOPICS;
   return html`<div class="help"><div class="head"><div><h1 tabindex="-1">Help</h1><p>Press what fits. Most things are fixed in a minute.</p></div>${!inside && html`<a class="btn" href="#/">Back</a>`}</div>
     <section class="card help-list">${topics.map(([id, q, a]) => html`<details key=${id} id=${"help-" + id}><summary>${q}</summary><div>${a()}</div></details>`)}</section>
-    <section class="card help-us" aria-label="Reach us"><h2><${Icon} n="people" />Still stuck?</h2>
-      ${!me ? html`<p>Sign in to see how to reach the owner of Snow Day.</p>` : contact === undefined ? html`<p>Looking up how to reach us…</p>` : contact ? html`<p>Write or call the owner of Snow Day: <b class="any help-contact">${contact}</b></p>`
+    ${!no && html`<section class="card help-us" aria-label="Reach us"><h2><${Icon} n="people" />Still stuck?</h2>
+      ${!me ? html`<p>Sign in to see how to reach the owner of Snow Day.</p>` : waits ? html`<p class="help-waits">The owner of Snow Day has your request.</p>` : contact === undefined ? html`<p>Looking up how to reach us…</p>` : contact ? html`<p>Write or call the owner of Snow Day: <b class="any help-contact">${contact}</b></p>`
         : contact === null ? html`<p>We could not look up how to reach the owner just now. Try again when the connection is back.</p>` : html`<p><b class="help-contact">The owner has not put a phone number or address here yet.</b> Ask the colleague who told you about Snow Day.</p>`}
-      <p class="hint">Say which class, which device, and what the screen said. Please leave out a child's full name.</p></section></div>`;
+      ${!waits && html`<p class="hint">Say which class, which device, and what the screen said. Please leave out a child's full name.</p>`}</section>`}</div>`;
 }

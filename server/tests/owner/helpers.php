@@ -145,6 +145,12 @@ final class Office
         return (int) $this->row('SELECT COUNT(*) AS n FROM audit_log WHERE id > ? AND action = ?', [$this->last['audit_log'], $action])['n'];
     }
 
+    /** The number of the last line of the log from before this test: the copy may have older ones, of other tests or of somebody trying things. */
+    public function before(): int
+    {
+        return $this->last['audit_log'];
+    }
+
     /** @return string every audit line of this test, as text */
     public function auditText(): string
     {

@@ -758,7 +758,17 @@
       let vx = 0, vz = 0, heading = Math.PI;
       let carveLean = 0, carveStepAcc = 0, sprayAcc = 0;
       let tx = 0, tz = 5.4, hasTarget = false, dragging = false;
-      let aimGate = -1;     // the gate the child tapped. The way there may lead through another one: that is not an answer
+      /* When is a gate an answer? Only when the child chose the way into it: the gate they tapped, or any gate they steer into by key or by a
+         tap on the ice. Not one on the way to a tapped gate, nor one the skater still glides into after a change of mind. Counted in game
+         time, so a slow frame changes nothing. A gate that did not count stays closed until the skater is clear of it (G.crossing). */
+      const GRACE = 0.35;
+      let aimGate = -1;                     // the gate the child tapped
+      let steerBy = "", changeT = -9;       // "keys" or "tap", and when that last changed on the move
+      let steered = false;                  // has the child steered since this question came? Gliding on from before is no answer
+      function noteSteer(by, fresh, aim) {
+        if (aimGate !== aim ? aimGate >= 0 : (fresh || by !== steerBy) && Math.hypot(vx, vz) > 0.5) changeT = T;
+        steerBy = by; aimGate = aim; steered = true;
+      }
 
       kid.place(kx, kz, Math.PI);
       if (typeof kid.setRide === "function") kid.setRide("skates");
@@ -792,7 +802,7 @@
         if (e.target && e.target.closest && e.target.closest("input,textarea")) return;
         keys[k] = true;
         hasTarget = false;
-        aimGate = -1;
+        noteSteer("keys", false, -1);
         e.preventDefault();
       };
       const onKeyUp = (e) => {
@@ -846,7 +856,7 @@
         tz = p[1];
         hasTarget = true;
         const aimed = gates.find((g) => g.active && Math.hypot(g.x - x, g.z - z) < GATE_HW);
-        aimGate = aimed ? aimed.idx : -1;
+        noteSteer("tap", showRing, aimed ? aimed.idx : -1);
         if (showRing) {
           tapRing.position.set(tx, 0.036, tz);
           tapRing.scale.setScalar(0.5);
@@ -1005,6 +1015,7 @@
         qRecorded = false;
         explainVisited = false;
         aimGate = -1;
+        steered = false;
         const wait = SD.Q.rushWait();     // after hasty wrong answers the question stands alone for a moment, then the gates rise
         gateAge = -wait;
         roundState = "active";
@@ -1242,7 +1253,7 @@
         // skating physics (smooth ice glide + carve lean)
         prevKx = kx;
         prevKz = kz;
-        let ax = 0, az = 0;
+        let ax = 0, az = 0, braking = false;
         if (phase !== "finish") {
           const ix = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
           const iz = (keys.d ? 1 : 0) - (keys.u ? 1 : 0);
@@ -1250,6 +1261,7 @@
             const il = Math.hypot(ix, iz);
             ax = ix / il;
             az = iz / il;
+            braking = ax * vx + az * vz < -0.5;      // pushing against the glide is a change of mind too
           } else if (hasTarget) {
             const dx = tx - kx, dz = tz - kz;
             const d = Math.hypot(dx, dz);
@@ -1406,10 +1418,15 @@
               const pdx = prevKx - G.x, pdz = prevKz - G.z;
               const plz = pdx * s + pdz * c;
 
+              const clear = Math.hypot(dx, dz) > 2;
+              if (clear) G.crossing = false;
+              else if (braking && roundState === "active") G.crossing = true;      // turning away right in front of it
               if (Math.abs(lx) <= GATE_HW - 0.05 && (Math.abs(lz) <= 0.95 || (plz * lz <= 0 && Math.abs(plz) < 2.4))) {
-                if (roundState === "active" && aimGate >= 0 && aimGate !== i) G.crossing = true;   // only on the way: it stays so until the skater is out again
+                const chosen = aimGate >= 0 ? aimGate === i : steered && T - changeT > GRACE;
+                if (aimGate === i) G.crossing = false;
+                else if (roundState === "active" && !chosen) G.crossing = true;
                 if (!G.crossing) handleGatePass(G);
-              } else G.crossing = false;
+              }
               if (Math.abs(lx) > GATE_HW - 0.05 && Math.abs(lz) < 0.5 && Math.abs(lx) < GATE_HW + 0.42) {
                 // soft pillar deflection
                 const side = lx >= 0 ? 1 : -1;

@@ -240,7 +240,7 @@ final class ClassCalls
             // that lets a restored backup be cleaned again.
             require_once __DIR__ . '/../../bin/data/load.php';
             Deletions::$folder = $call->app->config->dir;
-            $finished = ClassData::purge($db, $id, 10, time(), $call->caller->role);
+            $finished = !$db->isNewerThanCode() && ClassData::purge($db, $id, 10, time(), $call->caller->role);
         } catch (NoteError $e) {
             error_log('Snow Day: ' . $e->getMessage());          // a path, no name. The nightly job tries again and says so
             $finished = false;

@@ -21,7 +21,7 @@ final class HealthCard
         $since = Work::now(-self::DAYS * 86400);
         $runs = json_decode((string) ($db->one("SELECT v FROM app_kv WHERE k = 'nightly.runs'")['v'] ?? ''), true);
         $last = is_array($runs) ? ($runs[0] ?? []) : [];
-        $jobs = Health::jobs($db);
+        $jobs = Health::jobs($call->app);
         // The names of our own steps, never the text of an error.
         $failed = array_keys(array_filter((array) ($last['steps'] ?? []), fn ($s): bool => is_array($s) && ($s['ok'] ?? true) !== true));
         $crashes = $db->all('SELECT build, message, ua_family, seen, first_at, last_at FROM client_errors WHERE last_at > ? ORDER BY last_at DESC, id DESC LIMIT ' . self::MOST + 1, [$since]);

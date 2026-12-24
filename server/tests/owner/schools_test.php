@@ -38,10 +38,25 @@ same([409, 'school_in_use'], $text($owner->call('DELETE', "/owner/schools/$oak",
 $owner->call('DELETE', '/owner/domain-rules/' . $rules()['oak.example']['id'], []);
 same([204, false], [$owner->call('DELETE', "/owner/schools/$oak", [])['status'], isset($book()['Oak Hill'])], 'an empty one can go');
 
+foreach (['Rev A' => 'a.rev.example', 'Rev B' => 'b.rev.example'] as $name => $domain) {
+    $id = $owner->call('POST', '/owner/schools', ['name' => $name])['json']['school']['id'];
+    $owner->call('POST', '/owner/domain-rules', ['domain' => $domain, 'outcome' => 'student', 'school' => $id, 'confirm' => true]);
+}
+$r = $owner->call('POST', '/owner/domain-rules', ['domain' => 'rev.example', 'outcome' => 'staff', 'confirm' => true]);
+same([422, ['school'], false], [$r['status'], array_keys($r['json']['error']['fields']), isset($rules()['rev.example'])], 'an ending that fits two schools: which one? Nothing is saved');
+same('Rev B', $owner->call('POST', '/owner/domain-rules', ['domain' => 'rev.example', 'outcome' => 'staff', 'confirm' => true, 'school' => $id])['json']['rule']['school']['name'], 'said: that one');
+
+echo "- who waits: is the address one of the owner's staff endings?\n";
+$o->person('w1', 'teacher', ['approval' => 'pending', 'hd' => 'pv-staff.example', 'email_domain' => 'pv-staff.example']);
+$o->person('w2', 'teacher', ['approval' => 'pending', 'hd' => 'stranger.example', 'email_domain' => 'stranger.example']);
+$o->person('w3', 'teacher', ['approval' => 'pending', 'hd' => null, 'email_domain' => 'pv-staff.example']);
+$waits = array_column($owner->call('GET', '/owner/pending')['json']['pending'], 'staff_ending', 'id');
+same([true, false, false], array_map(fn ($w) => $waits[$o->user($w)['public_id']], ['w1', 'w2', 'w3']), 'only a school account on exactly that ending');
+
 echo "- the mark on a teacher's row\n";
-$o->person('priv', 'teacher', ['approval' => 'approved', 'hd' => null, 'email_domain' => 'gmail.com']);
+$o->person('priv', 'teacher', ['approval' => 'approved', 'hd' => null, 'email_domain' => 'home.example']);
 $o->person('staff', 'teacher', ['approval' => 'approved', 'hd' => 'pv-staff.example', 'email_domain' => 'pv-staff.example']);
-$o->person('mum', 'parent', ['approval' => 'approved', 'hd' => null, 'email_domain' => 'gmail.com']);
+$o->person('mum', 'parent', ['approval' => 'approved', 'hd' => null, 'email_domain' => 'home.example']);
 $id = fn (string $who): string => '/owner/users/' . $o->user($who)['public_id'];
 $acc = fn (string $who): array => $owner->call('GET', $id($who))['json']['account'];
 same([['id' => null, 'names' => []], ['id' => null, 'names' => ['Pine Valley']], null], [$acc('priv')['school'], $acc('staff')['school'], $acc('mum')['school']], 'nobody said; through the ending; a parent has none');

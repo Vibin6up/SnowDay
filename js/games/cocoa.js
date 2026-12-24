@@ -689,7 +689,8 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     }
     // full-detail customers: {lod:1} was tried (Q1, 12-04) and looks faceted at this close camera (beanies, jackets) for
     // only ~2k fewer triangles per kid; the scene stays under budget (~72 calls / ~41k triangles with 4 customers)
-    const CUST_LOD = 0;
+    // G-56: on the Fastest level (E.lite) the four customers were half of the scene's triangles, so there they take the lighter cut
+    const CUST_LOD = E.lite ? 1 : 0;
     const pool = [0, 1, 2, 3].map(() => { const k = new SD.Kid.Kid(customerLook(false), { parent: E.world, lod: CUST_LOD }); k.root.visible = false; k.speed = 2.8 * TS; return { kid: k, busy: false, held: null, drink: 0, reach: 0, name: "", vip: false, fid: 2 }; });
     const line = [];
     let spawned = 0;

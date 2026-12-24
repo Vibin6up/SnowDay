@@ -276,7 +276,7 @@ $text = $o->auditText();
 foreach (['owner.approved', 'owner.denied', 'owner.account_changed', 'owner.signed_out', 'owner.preset_created', 'owner.preset_deleted', 'owner.rule_created', 'owner.rule_deleted', 'owner.flag_changed'] as $a) {
     ok($o->audits($a) > 0, "$a is written down");
 }
-$others = $o->row("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE 'owner.%' AND (actor_role <> 'owner' OR actor_id <> (SELECT id FROM users WHERE google_sub = 'seed-owner') OR ip_hmac IS NULL)");
+$others = $o->row("SELECT COUNT(*) AS n FROM audit_log WHERE id > ? AND action LIKE 'owner.%' AND (actor_role <> 'owner' OR actor_id <> (SELECT id FROM users WHERE google_sub = 'seed-owner') OR ip_hmac IS NULL)", [$o->before()]);
 same(0, (int) $others['n'], 'always with the owner as the one who did it');
 same(['role' => ['teacher', 'student'], 'approval' => ['pending', 'none']], json_decode($o->row("SELECT details FROM audit_log WHERE action = 'owner.account_changed' AND target_id = ? AND details LIKE '%student%' ORDER BY id LIMIT 1", [$o->user('zoe')['id']])['details'], true), 'from and to');
 $seen = $text . $o->logText();

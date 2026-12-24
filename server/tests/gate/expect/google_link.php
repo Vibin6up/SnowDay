@@ -43,7 +43,7 @@ return [
     'DELETE /me/google-link' => ['for' => 'student', 'body' => [], 'ok' => 204, 'keys' => ''],
 
     'GET /teacher/classes/{cid}/google-links' => ['for' => 'class', 'before' => $asked, 'has' => ['student', 'pictures_a'], 'keys' => 'picture_login students students.[] '
-        . $in('students.[]', 'id display_name google pictures linked linked.approved_at linked.google_name linked.google_account request ' . $in('request', $request))],
+        . $in('students.[]', 'id display_name google pictures linked linked.approved_at linked.google_name linked.google_account apart_until request ' . $in('request', $request))],
     'POST /teacher/classes/{cid}/students/{sid}/google-link' => ['for' => $edit, 'ids' => $child, 'body' => $credential, 'ok' => 202, 'keys' => 'state request ' . $in('request', $request)],
     'POST /teacher/classes/{cid}/students/{sid}/google-link/{request}/approve' => $goneOrTheirs + ['for' => $edit, 'ids' => $one, 'before' => $asked, 'body' => [], 'keys' => $yes],
     'POST /teacher/classes/{cid}/students/{sid}/google-link/{request}/refuse' => $goneOrTheirs + ['for' => $edit, 'ids' => $one, 'before' => $asked, 'body' => [], 'keys' => 'google'],

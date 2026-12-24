@@ -5,6 +5,7 @@ numbers to a JSON file and compares them with tests/perf/budgets.json. About 8 m
 Usage:  python3 tools/perf_lap.py                       run, write test-results/perf/lap.json, compare
         python3 tools/perf_lap.py --software            the same with software drawing, whatever CHROME says
         --quick             a short lap of 2 minutes to try the tool; it is not compared
+        --yard              the child's house has every decoration the yard can hold (W-01); same budget
         --out FILE          where the numbers go            --shot FILE   also a picture of the last screen
         --root dist/snowday test the built copy             --size 1366x600
         --report FILE       no lap: compare this report, for example one saved on a Chromebook (with --as)
@@ -72,7 +73,7 @@ def table(report):
 def run(a):
     if a.software: os.environ.pop("CHROME", None)
     w, h = (int(x) for x in a.size.lower().split("x"))
-    path = "?perf=lap&hold=1" + ("&quick=1" if a.quick else "")
+    path = "?perf=lap&hold=1" + ("&quick=1" if a.quick else "") + ("&yard=full" if a.yard else "")
     # a player who is really saved here: the lap must leave every byte of this browser's storage as it was
     seed = {"players": [{"id": "real", "name": "Ada", "grade": 2, "subject": "both", "coins": 123}], "settings": {"v": 3}}
     keys = "JSON.stringify(Object.keys(localStorage).sort().map(function (k) { return [k, localStorage[k]]; }))"
@@ -116,7 +117,7 @@ def set_budget(name, report, budgets, laps):
 
 def main():
     ap = argparse.ArgumentParser(description="The speed lap in headless Chrome, compared with a budget.")
-    for f in ("software", "quick"): ap.add_argument("--" + f, action="store_true")
+    for f in ("software", "quick", "yard"): ap.add_argument("--" + f, action="store_true")
     ap.add_argument("--out", default=os.path.join(shot.ROOT, "test-results", "perf", "lap.json")); ap.add_argument("--shot"); ap.add_argument("--root", default="")
     ap.add_argument("--size", default="1366x600"); ap.add_argument("--report", nargs="+"); ap.add_argument("--as", dest="name"); ap.add_argument("--set"); ap.add_argument("--limit", type=int, default=1500)
     a = ap.parse_args(); budgets = load(BUDGETS)

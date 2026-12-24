@@ -11,7 +11,7 @@ export const clock = (ms) => (ms ? `${day(ms)}, ${new Date(ms).toLocaleTimeStrin
 
 
 const badJobs = (h) => h.jobs.filter((j) => j.state !== "ok" && !(h.local && j.state === "never")).length;
-const isGrave = (h) => h.accounts_mode === "off" || badJobs(h) > 0 || h.server_errors.some((e) => e.seen > 9);
+const isGrave = (h) => h.accounts_mode === "off" || h.jobs.some((j) => !/^(ok|new|by_hand)$/.test(j.state) && !(h.local && j.state === "never")) || h.server_errors.some((e) => e.seen > 9);
 /** As many as owner-health-more.js lists. */
 const things = (h) => (h.accounts_mode === "off") + badJobs(h) + h.jobs.filter((j) => j.failed && j.failed.length).length + h.server_errors.length + h.crashes.length;
 

@@ -121,6 +121,35 @@ def study(name, cid):
     ok(wrong == 0, f"{name}: daily safe=1 by all, subject, game, skill: {cells} day boxes, none about fewer than {FEW} children")
     ok(rest_small == 0, f"{name}: in no line is 'total minus the days shown' about fewer than {FEW} children")
 
+    # lines of one filter inside another: by game within a subject, by subject and by skill within one game
+    wrong = cells = 0
+    a, b = ranges["56 days"]
+    for by, key, base, lines in (("game", "game", {"subject": "math"}, [({"game": g}, g) for g in games]), ("subject", "subject", {"game": "sled"}, [({"subject": x}, x) for x in ("math", "ela")]),
+                                 ("skill", "skill", {"game": "sled"}, [({"skills": k["code"]}, k["code"]) for k in skills])):
+        safe = get(cid, "daily", by=by, safe=1, **rng(a, b), **base)
+        for f, want in lines:
+            row = next((r for r in safe.get("rows", []) if r.get(key) == want), None)
+            if row is None:
+                continue
+            who = children(a, b, **base, **f)
+            for c in row["cells"]:
+                cells += 1
+                if len(who.get(safe["days"][c[0]], ())) < FEW:
+                    wrong += 1; note(f"{name} by {by} within {base} {want} {safe['days'][c[0]]}: a day of {len(who.get(safe['days'][c[0]], ()))} children is shown")
+    ok(wrong == 0, f"{name}: daily safe=1, lines within another filter: {cells} day boxes, none about fewer than {FEW} children")
+    # a filter that leaves fewer than five children: no call may answer with a line
+    wrong = tried = 0
+    for k in skills:
+        n = get(cid, "summary", **rng(a, b), skills=k["code"]).get("students_active")
+        if n is None or not few(n):
+            continue
+        tried += 1
+        for call, more in (("daily", {"by": "all"}), ("daily", {"by": "subject"}), ("daily", {"by": "skill"}), ("daily", {"by": "game"}), ("skills", {})):
+            got = get(cid, call, safe=1, **rng(a, b), skills=k["code"], **more)
+            if got.get("rows"):
+                wrong += 1; note(f"{name} {call} {more} of \"{k['name']}\" ({n} children): {str(got['rows'])[:160]}")
+    ok(wrong == 0, f"{name}: {tried} skills of 1 to 4 children over 56 days: day by day (four ways) and /skills answer with no line at all")
+
     # the lists of the summary and of /skills: total minus the lines shown
     wrong = 0
     for rname, (a, b) in {**ranges, **dict(list(singles.items())[:7])}.items():
@@ -191,6 +220,22 @@ def study(name, cid):
                 parts = [S(a, b, skills=",".join(others[i:i + 60])) for i in range(0, len(others), 60)]
                 if all(p.get("totals") is not None for p in parts):
                     tell(f"(c) {rname}: {s} minus every other skill = \"{k['name']}\"", truth["students_active"], minus(whole["totals"], *[p["totals"] for p in parts]), truth["totals"])
+
+    # (c2) the same with two clicks: a skill of a few together with a skill of many, then the skill of many alone
+    for rname in ("14 days", "56 days"):
+        a, b = ranges[rname]
+        for s in ("math", "ela"):
+            mine = [k for k in skills if k["subject"] == s]
+            sizes = {k["code"]: (P(a, b, skills=k["code"]).get("students_active") or 0) for k in mine}
+            big = max(mine, key=lambda k: sizes[k["code"]])
+            if sizes[big["code"]] < FEW:
+                continue
+            alone = S(a, b, skills=big["code"])
+            for k in mine:
+                if few(sizes[k["code"]]):
+                    both = S(a, b, skills=k["code"] + "," + big["code"])
+                    if both.get("totals") is not None and alone.get("totals") is not None:
+                        tell(f"(c2) {rname}: \"{k['name']}\" and \"{big['name']}\" together, minus the second alone", sizes[k["code"]], minus(both["totals"], alone["totals"]), P(a, b, skills=k["code"])["totals"])
 
     # (d) two date ranges that differ by one day = that day
     for n in range(0, 56):
@@ -272,7 +317,7 @@ finally:
 print()
 kinds = {}
 for room, how, n, got, truth in found:
-    kinds.setdefault((room, how[:3]), []).append((how, n, got, truth))
+    kinds.setdefault((room, how[:how.index(")") + 1]), []).append((how, n, got, truth))
 for (room, k), items in sorted(kinds.items()):
     exact = sum(1 for i in items if i[2] == i[3] or i[2].get("questions") == i[3].get("questions"))
     print(f"found {room} {k}: {len(items)} times a number of 1 to 4 children can be worked out ({exact} exact); of 1 child alone: {sum(1 for i in items if i[1] == 1)}")

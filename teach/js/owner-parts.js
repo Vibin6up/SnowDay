@@ -39,13 +39,13 @@ export const Who = ({ a }) => html`<p class="whom any"><b>${a.display_name}</b><
 export const Command = ({ text }) => html`<div class="command"><code>${text}</code><${Button} icon="copy" aria-label=${`Copy: ${text}`} onClick=${() => copyText(text, "Copied. Paste it into the server's command window and press Enter.", toast)}>Copy</${Button}></div>`;
 export const flagCommand = (name, value) => `php ~/snowday-app/bin/flags.php ${name} ${value}`;
 
-/** A teacher without a school's address, from the waiting list: one more look, and the school they belong to. */
+/** A teacher whose address is not one of the owner's staff endings, from the waiting list: one more look, and the school they belong to. */
 export function ApproveTeacher({ p, onClose, onDone }) {
   const of = useLoad(() => desk.schools()), [school, setSchool] = useState(""), all = of.data || [];
   return html`<${Confirm} title="Approve as a teacher?" yes="Yes, approve as a teacher" onClose=${onClose} onYes=${async () => {
       await act(`Approve ${p.display_name} as a teacher`, () => desk.change(p.id, { role: "teacher", approval: "approved", ...(school ? { school } : {}) })); onDone();
       said(`${p.display_name} is approved as a teacher.${p.role === "teacher" ? "" : " They sign in once more to see it."}`); }}><${Who} a=${p} />
-    <p><b>A teacher can make classes, add children, and see their names, answers and reports.</b> This person has no school address, so be sure who it is.</p>
+    <p><b>A teacher can make classes, add children, and see their names, answers and reports.</b> ${p.workspace ? html`Their address ends in <b class="any">${p.domain}</b>, which is not on your list of teacher endings` : "This person has no school address"}, so be sure who it is.</p>
     ${all.length > 0 && html`<${Choose} label="In the pilot" hint="Without a school they cannot add children. You can set it later on their row under People." options=${[["", "No school yet"], ...all.map((x) => [x.id, x.name])]} value=${school} onPick=${setSchool} />`}</${Confirm}>`;
 }
 

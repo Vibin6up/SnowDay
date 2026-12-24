@@ -9,7 +9,7 @@ use SnowDay\Core\{App, Db};
  * Which school somebody belongs to, and the pilot fence that hangs on it (finding A3). The owner says it, in one of two ways: a school has
  * endings for staff and for students (school_endings), or a teacher's row is marked "In the pilot: <school>" (school_people). What the
  * addresses look like decides nothing else, but for one old habit: a teacher's domain that equals a student ending, or stands above it
- * (school.example over student.school.example), counts as that school also without a staff ending.
+ * (school.example over student.school.example), counts as that school also without a staff ending, when it fits one school only.
  *
  * Made for one reply or one transaction: the endings are read once.
  */
@@ -63,7 +63,18 @@ final class Schools
         }
         $all = $this->endings();
         $staff = array_filter($all, fn (array $e): bool => $e['outcome'] === 'staff' && $e['ending'] && $e['domain'] === $u['email_domain']);
-        return self::ids($staff ?: array_filter($all, fn (array $e): bool => $e['outcome'] === 'student' && JoinCalls::sameSchool($e['domain'], $u['hd'])));
+        if ($staff) {
+            return self::ids($staff);
+        }
+        // A district's office stands above several schools: then the address does not say which, and the owner has to.
+        $below = self::ids(array_filter($all, fn (array $e): bool => $e['outcome'] === 'student' && JoinCalls::sameSchool($e['domain'], $u['hd'])));
+        return count($below) === 1 ? $below : [];
+    }
+
+    /** Is this adult's address exactly one of the staff endings the owner typed? @param array<string,mixed> $u hd, email_domain */
+    public function isStaff(array $u): bool
+    {
+        return $u['hd'] !== null && array_filter($this->endings(), fn (array $e): bool => $e['outcome'] === 'staff' && $e['ending'] && $e['domain'] === $u['email_domain']) !== [];
     }
 
     /**

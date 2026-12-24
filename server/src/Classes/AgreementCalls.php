@@ -140,6 +140,9 @@ final class AgreementCalls
             require_once __DIR__ . '/../../bin/data/load.php';
             Deletions::$folder = $call->app->config->dir;
             TakenBack::note($call->app->db, $me, $childId, $at);
+            if ($player && $call->app->db->isNewerThanCode()) {
+                return false;
+            }
             $player && ChildData::delete($call->app->db, $childId, 'agreement_withdrawn', time(), $call->caller->role);
             return true;
         } catch (NoteError $e) {

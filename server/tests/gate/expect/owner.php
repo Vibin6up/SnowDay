@@ -46,7 +46,7 @@ return $page + [
     'POST /teacher/redeem-code' => ['for' => 'adult', 'body' => ['code' => World::TEACHER_CODE], 'keys' => $standing,
         'but' => ['refused' => 404] + array_fill_keys([...Audience::TEACHERS, ...Audience::OWNER], 409)],
 
-    'GET /owner/pending' => ['for' => 'site owner', 'keys' => 'pending pending.[] ' . $in('pending.[]', 'id role display_name email domain workspace approved_from_domain asked_at removed_after can_approve') . ' more parents_open'],
+    'GET /owner/pending' => ['for' => 'site owner', 'keys' => 'pending pending.[] ' . $in('pending.[]', 'id role display_name email domain workspace staff_ending approved_from_domain asked_at removed_after can_approve') . ' more parents_open'],
     'POST /owner/pending/{uid}/approve' => ['for' => 'site owner, fresh', 'body' => ['class_limit' => 3], 'keys' => $one],
     'POST /owner/pending/{uid}/deny' => ['for' => 'site owner, fresh', 'body' => [], 'keys' => $one],
     'POST /owner/users/find' => ['for' => 'site owner', 'body' => ['q' => 'Zibbet'], 'keys' => 'accounts accounts.[] ' . $in('accounts.[]', $account) . ' next'],

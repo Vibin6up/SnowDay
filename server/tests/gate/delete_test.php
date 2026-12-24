@@ -57,6 +57,43 @@ try {
     $d->pdo->exec('DROP TABLE IF EXISTS gate_new_package');
 }
 
+echo "- rows whose child, class or grown-up is gone\n";
+same([], ChildData::unswept($d->pdo), 'every table and every link without a foreign key has a rule in map.php that finds what is left');
+same(['wallets: how is a row found whose child is gone? (left, blank or stays)'], ChildData::unswept($d->pdo, ['wallets' => ['who' => 'user_id = :id', 'goes' => 'cascade', 'hide' => []]]), 'a table without a rule is noticed');
+try {
+    $d->pdo->exec('CREATE TABLE gate_later (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, user_id INT UNSIGNED NOT NULL, class_id INT UNSIGNED NOT NULL DEFAULT 0, seen_by INT UNSIGNED NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    same(['gate_later.class_id', 'gate_later.seen_by'], ChildData::unswept($d->pdo, ['gate_later' => ['who' => 'user_id = :id', 'goes' => 'swept', 'hide' => [], 'left' => ['{t}.user_id > 0']]]), 'and a link that no rule names');
+} finally {
+    $d->pdo->exec('DROP TABLE IF EXISTS gate_later');
+}
+same([], ChildData::sweep($d->db, true), 'in an ordinary database there is nothing to find');
+$gone = MARK + 9000;                                          // nobody has this number
+$here = $d->user(80);
+$room = $d->class(81, $d->user(82, 'teacher'));
+$skill = (int) $d->value('SELECT MIN(skill_key) FROM skills');
+$planted = ['sessions', 'wallets', 'inventory', 'game_sessions', 'answer_events', 'daily_student_stats', 'sync_events', 'student_live', 'staff_tour'];
+$d->pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+foreach ([[$gone, $room], [$here, $room]] as [$who, $class]) {
+    foreach ($planted as $table) {
+        $d->plant($table, $who, "sweep$who", 'Left Behind', ['class_id' => $class, 'skill_key' => $skill] + ($table === 'sessions' ? ['kind' => 'student', 'pre_claims' => null] : []));
+    }
+}
+$d->plant('daily_game_stats', $here, "sweep$here", 'Left Behind', ['class_id' => $gone, 'skill_key' => $skill]);          // the child is there, the class is not
+$d->insert('app_kv', ['k' => "move.$gone", 'v' => 'x', 'updated_at' => gmdate('Y-m-d H:i:s')]);
+$d->insert('app_kv', ['k' => "move.$here", 'v' => 'x', 'updated_at' => gmdate('Y-m-d H:i:s')]);
+$d->insert('app_kv', ['k' => 'sweep.due', 'v' => '1', 'updated_at' => gmdate('Y-m-d H:i:s')]);
+$d->insert('audit_log', ['actor_role' => 'teacher', 'action' => 'settings.child', 'target_type' => 'user', 'target_id' => $gone, 'details' => '{"q_grade_math": 1}', 'created_at' => gmdate('Y-m-d H:i:s')]);
+$d->pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+$want = [...array_fill_keys($planted, 1), 'daily_game_stats' => 1, 'app_kv' => 1, 'audit_log' => 1];
+ksort($want);
+$dry = ChildData::sweep($d->db, true);
+ksort($dry);
+same($want, $dry, 'planted in ' . count($want) . ' tables: each is found, and only those of nobody');
+[$code, $text] = $d->script('sweep.php');
+same([0, [], false], [$code, ChildData::sweep($d->db, true), $d->value("SELECT v FROM app_kv WHERE k = 'sweep.due'")], 'sweep.php deletes them, and notes that it was done');
+same(count($planted) + 1, array_sum(array_map(fn (string $t): int => (int) $d->value("SELECT COUNT(*) FROM $t WHERE user_id = ?", [$here]), $planted)) + (int) $d->value('SELECT COUNT(*) FROM app_kv WHERE k = ?', ["move.$here"]), 'nothing of a child who is there was touched');
+same([null, null], array_values($d->pdo->query("SELECT target_id, details FROM audit_log WHERE action = 'settings.child' ORDER BY id DESC LIMIT 1")->fetch()), 'the line in the record of changes stays, without saying about whom');
+
 echo "- one child with a row in every table\n";
 $d->clean();
 $name = 'Zanzibar Qx';

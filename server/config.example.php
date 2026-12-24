@@ -1,6 +1,6 @@
 <?php
 /* Snow Day server config: the shape, with fake values. Safe to publish; never put a real value here.
-   Production: copy to ~/snowday-private/config.php (above the web root, file mode 600) and fill it in there.
+   On the host "sh switch.sh setup ADDRESS" makes it, as domains/ADDRESS/snowday-private/config.php (docs/RELEASE.md, part 1).
    Local: server/dev.py writes one from this file, with random passwords, outside the repo. */
 return [
     'env' => 'production',                 // local | staging | production. Test sign-ins and seed data need "local"
@@ -13,7 +13,7 @@ return [
     ],
     'origins' => ['https://CHANGE_ME'],    // the site's own address, such as https://game.example.test. Not used when env is local
     'owner_email' => 'owner@example.test',
-    'help_contact' => 'CHANGE_ME',         // how teachers reach you, shown on their help page: a phone number, an email address, or both. Only grown-ups who are signed in see it
+    'help_contact' => 'CHANGE_ME',         // how teachers reach you, shown on their help page: a phone number, an email address, or both. Only teachers and parents you have approved see it
     'default_tz' => 'America/Indiana/Indianapolis',   // the time zone a new class gets (classes.tz), and the one used for a child with no class
     'join_request_days' => 14,             // a request to join a class that no teacher answers ends after this many days
     'email_pepper' => 'CHANGE_ME',         // 32+ random characters. Generate once and keep a copy: changing it orphans the stored email hashes
