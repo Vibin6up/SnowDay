@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_teach as T
 import test_pictures as P
 from test_teach import SITE, ROOT, Person, ok, sql
+from qa import driver
 
 OUT = P.OUT = T.OUT = os.path.join(ROOT, "shots/review/links")
 WHO = P.WHO = "seed-links-"
@@ -96,6 +97,7 @@ def empty():
     print("\n== the Google account has an empty player ==")
     api = P.teacher("empty"); room = Class(api, "Fir Room"); own_player("e1"); room.ask("Maya R.", "e1")
     with P.Page(who="empty") as p:
+        p.refused("409", r"teacher/classes/\w+/students/\w+/google-link/\w+/approve", "the server asks first: that account has a player")
         p.sees("Fir Room"); p.to(room); p.sees("1 student asks"); p.press("Approve Google for Maya R."); p.press("Approve"); ok(p.sees("This Google account already has an empty player. Remove it and add Google?"), "409 google_has_empty_player: a step of its own asks"); p.shot("empty-1366.png")
         ok(exists("e1") and who_is("e1") != room.kids["Maya R."], "nothing is removed before the yes"); p.press("Cancel"); p.closed(); ok("1 student asks" in bar(p) and exists("e1"), "Cancel: the request waits on, the player is there")
         p.press("Approve Google for Maya R."); p.press("Approve"); p.press("Remove it and add Google"); ok(p.sees("Maya R. can sign in with Google now") and "The empty player is removed" in p.text(), "with the yes: removed and linked in one step"); ok(who_is("e1") == room.kids["Maya R."], "the Google account opens the child"); p.press("Done"); p.closed()
@@ -106,6 +108,7 @@ def used():
     print("\n== the Google account has a player in use, or is somebody's ==")
     api = P.teacher("used"); room = Class(api, "Oak Room"); own_player("u1", True); own_player("u2"); room.ask("Maya R.", "u1"); room.ask("Leo K.", "u2")
     with P.Page(who="used") as p:
+        p.refused("409", r"teacher/classes/\w+/students/\w+/google-link/\w+/approve", "that account plays already, or belongs to somebody else")
         p.sees("Oak Room"); p.to(room); p.sees("2 students ask"); p.press("Approve Google for Maya R."); ok(p.sees("It cannot be added") and not p.ev(f"[].some.call(document.querySelectorAll('dialog[open] button'),e=>e.textContent==='Approve')"), "known beforehand: it says so, and has no Approve"); p.shot("used-1366.png"); p.press("Not this child"); p.press("Do not add it"); p.sees("The request of Maya R. is deleted, and Google was not added")
         p.press("Approve Google for Leo K."); p.sees("Add Google for Leo K."); use("u2"); p.press("Approve"); ok(p.sees("This Google account cannot be added") and "Two games are never mixed" in p.text(), "409 google_has_player: said in words for the teacher"); p.shot("used-409-1366.png"); ok("ask your teacher" not in p.text(), "not in those for the child"); p.press("OK"); p.closed(); ok(no_bar(p), "the request is gone")
         own_player("u3"); room.ask("Zoe A.", "u3"); p.sees("1 student asks", 25); p.press("Approve Google for Zoe A."); p.sees("Add Google for Zoe A."); sql(f"UPDATE users SET role = 'teacher', approval = 'pending' WHERE google_sub = '{WHO}u3';"); p.press("Approve"); ok(p.sees("belongs to somebody else in Snow Day already"), "a grown-up's account: refused, with the reason"); p.press("OK"); p.closed(); ok(not room.row("Zoe A.")["google"], "and nothing is linked"); end(p, ("409",))
@@ -114,6 +117,7 @@ def stale():
     print("\n== the request is not what it was ==")
     api = P.teacher("stale"); room = Class(api, "Ash Room"); room.ask("Maya R.", "s1")
     with P.Page(who="stale") as p:
+        p.refused("409", r"teacher/classes/\w+/students/\w+/google-link(/\w+/(approve|refuse))?", "the request has changed meanwhile")
         p.sees("Ash Room"); p.to(room); p.sees("1 student asks"); room.take_back("Maya R."); ok(no_bar(p) and not_red(p), "taken back: the list goes by itself")
         for what, press, window in (("Approve Google for", "Approve", "Add Google for"), ("Not this child:", "Do not add it", "Not Maya R.")):
             room.ask("Maya R.", "s1"); p.sees("1 student asks", 25); p.press(f"{what} Maya R."); p.sees(window); room.take_back("Maya R."); p.press(press); ok(p.sees("is not waiting to add Google any more") and not_red(p), f"taken back while the window was open, “{press}”: a quiet word, no error"); p.closed(); no_bar(p)
@@ -128,6 +132,7 @@ def lost():
     print("\n== answers that get lost, and double clicks ==")
     api = P.teacher("lost"); room = Class(api, "Fog Room"); [room.ask(k, "l" + k[0], k) for k in ("Maya R.", "Leo K.", "Zoe A.", "Ben F.")]
     with P.Page(who="lost") as p:
+        p.refused("409", r"teacher/classes/\w+/students/\w+/google-link/\w+/approve", "the lost answer had arrived: asked again, it is done already")
         p.sees("Fog Room"); p.to(room); p.sees("4 students ask")
         lose(p, "approve$"); p.press("Approve Google for Maya R."); p.press("Approve"); ok(p.sees("Maya R. can sign in with Google now"), "approved, answer lost: the page looks and shows the link"); p.press("Done"); p.closed(); back(p)
         lose(p, "approve$", done=False); p.press("Approve Google for Leo K."); p.press("Approve"); ok(p.sees("nothing has changed. You can try again") and not room.row("Leo K.")["google"], "never arrived: it says so, and that is true"); p.press("Approve"); ok(p.sees("Leo K. can sign in with Google now"), "the second press works"); p.press("Done"); p.closed(); back(p)
@@ -160,7 +165,7 @@ def roles():
         p.sees("Shared Room"); p.to(room); ok(p.sees("1 student asks to add Google") and "Maya R." in bar(p), "a look-only colleague sees who asks"); ok(not p.ev("document.querySelectorAll('.links-asks button').length"), "and gets no button"); public(p, "their class page", "Milo Q."); p.shot("viewer-1366.png")
         for n in ("Maya R.", "Leo K."): panel(p, n); p.sees("asks to add a Google account" if n[0] == "M" else "can also sign in with Google"); ok(not p.ev("[].some.call(document.querySelectorAll('dialog[open] button'),e=>/Approve|Not this child|Undo/.test(e.textContent))"), f"nor in the private panel of {n}"); p.press("Close"); p.closed()
         end(p)
-    with P.Page(who="parent", path=f"/teach/#/c/{room.id}") as p: time.sleep(2); t = p.ev("document.documentElement.outerHTML"); ok("Maya R." not in t and "add Google" not in t, "a parent at this address sees nothing of the class"); p.shot("parent-1366.png")
+    with P.Page(who="parent", path=f"/teach/#/c/{room.id}") as p: p.refused("404", rf"teacher/classes/{room.id}(/\w+)?", "somebody else's class"); time.sleep(2); t = p.ev("document.documentElement.outerHTML"); ok("Maya R." not in t and "add Google" not in t, "a parent at this address sees nothing of the class"); p.shot("parent-1366.png")
 
 def hide():
     print("\n== hidden names, and a class with Google only ==")
@@ -215,6 +220,7 @@ def looks():
     rid = room.ask("Sam P.", "kS", "Milo Q.", "personal"); api("POST", room.link("Sam P.", f"/{rid}/approve")); own_player("kB")
     for w, h in P.SIZES:
         with P.Page(w, h, "look") as p:
+            p.refused("409", r"teacher/classes/\w+/students/\w+/google-link/\w+/approve", "the server asks first: that account has a player")
             def snap(name):
                 time.sleep(.4); p.shot(f"look-{name}-{w}.png"); wide = p.ev("document.documentElement.scrollWidth-innerWidth"); small, pale = p.ev(T.SMALL), p.ev(T.PALE); out = p.ev("(function(){var d=document.querySelector('dialog[open] .dialog-body');return d?d.scrollWidth-d.clientWidth:0})()"); ok(wide <= 0 and out <= 0 and not small and not pale, f"{w}x{h} {name} {[wide, out, small, pale] if wide > 0 or out > 0 or small or pale else ''}")
             p.sees("Snowflake Room"); p.to(room); p.sees("5 students ask"); snap("list"); p.press("Show all 5"); ok(bar(p).count("Not this child") == 5, "all five"); p.press("Approve Google for Maya R."); snap("approve"); p.press("Not this child"); snap("refuse"); p.press("Cancel"); p.closed()
@@ -234,4 +240,4 @@ def main():
     ok(not others, f"nothing was asked of another host {others or ''}")
     print(f"\n{len(T.bad)} failed: " + "; ".join(T.bad) if T.bad else "\nall good"); sys.exit(1 if T.bad else 0)
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": driver.main(main)

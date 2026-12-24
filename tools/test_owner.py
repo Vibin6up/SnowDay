@@ -13,6 +13,7 @@ import atexit, gzip, json, os, re, subprocess, sys, time
 import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot, test_teach as T
+from qa import driver
 from test_teach import FIND, SIZES, SITE, Person, ok, sql
 
 ROOT, bad = shot.ROOT, T.bad
@@ -124,6 +125,7 @@ def flow():
     print("\n== waiting, approved, denied, and codes ==")
     clean()
     with owner_page() as p:
+        p.refused("422", r"owner/teacher-codes", "a note with an address, 900 people, a school without its ending")
         ok(p.sees("Nobody is waiting"), "the empty state"); time.sleep(.5); p.shot("home-empty-1366.png")
         seen = p.ev("performance.getEntriesByType('resource').map(e=>e.name).filter(n=>/users.find/.test(n))"); ok(not seen, "the first page fetches nobody's record to count them")
         arrive("robin", "Robin Teal"); arrive("kit", "Kit Moss"); arrive("dana", "Dana Pine", "parent", "home.example", None); arrive("lee", "Lee Frost")
@@ -159,6 +161,7 @@ def flow():
         sql(f"UPDATE teacher_codes SET expires_at = UTC_TIMESTAMP() - INTERVAL 1 DAY WHERE id = {int(old['teacher_code']['id'])};")
         p.call("POST", "/refresh"); p.sees("the stopped one"); p.press(f"Stop the code ending in {stop['teacher_code']['ends_with']}"); p.sees("Stop this code?"); p.shot("codes-stop-1366.png"); p.press("Stop the code"); p.sees("The code is stopped")
         with Page() as t:
+            t.refused("404", "teacher/redeem-code", "codes that do not work any more")
             t.sign_in("seed-p16-bad"); t.sees("Enter teacher code"); heard = {}
             for what, c in (("used up", code), ("too old", old["code"]), ("stopped", stop["code"]), ("wrong", "T-AAAA-AAAA")):
                 t.ev("document.querySelector('.code-box .error')&&document.querySelector('.code-box .error').remove()"); t.fill("Teacher code", c); t.press("Unlock"); t.sees(SAME); heard[what] = t.ev("document.querySelector('.code-box').innerText")
@@ -180,6 +183,7 @@ def people():
     arrive("ana", "Ana Lake"); arrive("cleo", "Cleo Reed"); me = Person("seed-owner")
     for w in ("ana", "cleo"): me("POST", f"/owner/pending/{uid(w)}/approve")
     with owner_page(to="people") as p:
+        p.refused("409", r"owner/preassignments", "an address that is there already")
         p.sees("Show more"); p.shot("people-1366.png"); n = p.ev("document.querySelectorAll('.people tbody tr').length"); p.press("Show more"); ok(p.wait(f"document.querySelectorAll('.people tbody tr').length>{n}"), "more on request")
         ok("@" not in " ".join(p.ev("[].filter.call(document.querySelectorAll('.people tbody tr'),r=>/Student/.test(r.innerText)).map(r=>r.innerText)")), "no student has an address on this page")
         p.fill("Name or email", "ana@school.example"); p.key("Enter"); p.wait("document.querySelectorAll('.people tbody tr').length===1"); ok("Ana L." in p.text(), "an adult by address")
@@ -247,6 +251,8 @@ def contract():
     for who in ("ada", "ben"): me("POST", f"/owner/pending/{uid(who)}/approve")
     me("POST", f"/owner/pending/{uid('dee')}/deny"); rules = lambda: me("GET", "/owner/domain-rules")["rules"]
     with owner_page() as p:
+        p.refused("409", r"owner/domain-rules", "the server asks before two rules meet")
+        p.refused("403", r"owner/domain-rules/\d+/waiting-teachers/approve", "the sign-in is older than 10 minutes")
         n = me("GET", "/owner/summary"); p.wait("document.querySelector('.numbers')"); shown = p.ev("[].map.call(document.querySelectorAll('.number b'),e=>+e.textContent)")
         ok(shown == [n["people"]["teachers"], n["people"]["parents"], n["people"]["students"], n["classes"]["active"], n["signed_in_today"]["students"]], f"the numbers are the server's: {shown}")
         ok(not p.ev("performance.getEntriesByType('resource').some(e=>/users.find/.test(e.name))"), "and nobody's record is fetched for them")
@@ -286,6 +292,8 @@ def again():
     print("\n== a sign-in from the last 10 minutes ==")
     clean(); arrive("rae", "Rae Stone"); arrive("sol", "Sol Marsh")
     with owner_page() as p:
+        p.refused("401", r"owner/pending/\w+/deny", "the sign-in was taken away")
+        p.refused("403", r"owner/(pending|pending/\w+/approve|teacher-codes)", "the sign-in is older than 10 minutes, and then somebody else signs in")
         p.sees("Rae S."); stale(); before = audits("owner.approved"); p.press("Approve as teacher: Rae S."); ok(p.sees("Please sign in again to confirm it's you") and "Approve Rae S. as a teacher" in p.text(), "the step says what it will finish"); time.sleep(.3); p.shot("again-1366.png")
         ok(audits("owner.approved") == before, "nothing is done yet"); p.fill("Test account", "seed-owner"); p.press("Sign in"); ok(p.sees("Rae S. is approved as a teacher"), "after the sign-in it is finished without another click"); ok(audits("owner.approved") == before + 1 and not dialog(p), "exactly once")
         goto(p, "codes", "No codes yet"); stale(); p.press("Make your first code"); p.press("Make the code"); p.sees("confirm it's you"); p.fill("Test account", "seed-owner"); p.press("Sign in"); p.sees("Your new code"); time.sleep(1); n = int(row("SELECT COUNT(*) FROM teacher_codes").split()[-1]); ok(n == 1, f"one press and one more sign-in make one code: {n}"); p.press("I saved it")
@@ -357,6 +365,8 @@ def errors():
     clean(); arrive("uma", "Uma Field"); arrive("val", "Val Creek")
     fake = lambda path, status, body: f"""window.__f=window.__f||window.fetch,window.fetch=function(u,o){{return String(u).includes({json.dumps(path)})?Promise.resolve(new Response({json.dumps(json.dumps(body))},{{status:{status}}})):__f(u,o)}},1"""
     with owner_page() as p:
+        p.expect(r"\[request\] net::ERR_CONNECTION_REFUSED", "the test stops the web server")
+        p.refused("409", r"owner/pending/\w+/approve", "somebody else was first")
         p.sees("Uma F."); T.web_stop(); p.press("Approve as teacher: Uma F."); ok(p.sees("Snow Day cannot be reached") and p.sees("No connection."), "no connection: the change is refused in plain words"); ok("uma@" in p.text(), "Uma is still on the list"); p.shot("offline-1366.png")
         p.press("School emails"); ok(p.wait("document.querySelector('.trouble')"), "a part that cannot load says so"); p.shot("offline-page-1366.png"); T.web_start(); p.press("Try again"); ok(p.wait("document.querySelector('.fence')"), "“Try again” works"); goto(p, "", "Uma F.")
         Person("seed-owner")("POST", f"/owner/pending/{uid('uma')}/approve"); p.press("Approve as teacher: Uma F."); ok(p.sees("not waiting for approval any more"), "409: another tab was first"); gone(p, "uma@school.example")
@@ -443,6 +453,8 @@ def looks():
     for w, h in SIZES:
         sql("DELETE FROM domain_rules;")
         with Page(w, h, HERE) as p:
+            p.refused("409", r"owner/domain-rules", "the server asks before two rules meet")
+            p.refused("403", r"owner/teacher-codes", "the sign-in is older than 10 minutes")
             def snap(name):
                 time.sleep(.4); p.shot(f"{name}-{w}.png"); wide = p.ev("document.documentElement.scrollWidth-innerWidth"); small = p.ev(T.SMALL); pale = p.ev(T.PALE)
                 ok(wide <= 0 and not small and not pale, f"{w}x{h} {name}" + (f": {wide} px too wide" if wide > 0 else "") + (f": small targets {small}" if small else "") + (f": low contrast {pale}" if pale else ""))
@@ -464,6 +476,7 @@ def for_owner():
     clean(); T.OUT, keep = FOR_OWNER, T.OUT
     for who, name, says in (("morgan", "Morgan Lake", "teacher"), ("robin", "Robin Teal", "teacher"), ("lee", "Lee Frost", "teacher"), ("sky", "Sky Winter", "parent")): arrive(who, name, says, "myschool.example")
     with owner_page() as p:
+        p.refused("409", r"owner/domain-rules", "the server asks before two rules meet")
         def pic(name): p.ev("document.querySelectorAll('.toast-x').forEach(b=>b.click())"); time.sleep(.5); p.shot(name)
         p.sees("Morgan L."); p.wait("document.querySelector('.numbers')"); pic("1-home.png"); p.press("Add student addresses"); p.sees("What comes after"); pic("2-school-emails-empty.png")
         add_students(p, "student.myschool.example"); p.sees("Saved."); pic("3-one-students-ending.png")
@@ -496,4 +509,4 @@ def main():
     said = [u for u in T.urls if re.search(r"@|%40", u)]; ok(not said, f"no address of a person in any request's address {said or ''}")
     print(f"\n{len(bad)} failed" if bad else "\nall good"); sys.exit(1 if bad else 0)
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": driver.main(main)

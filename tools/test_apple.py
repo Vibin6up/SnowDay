@@ -13,6 +13,7 @@ Usage:  python3 tools/test_apple.py [card login bakery studio]     Exit code 0 =
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot
+from qa import driver
 
 UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 15_8 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Mobile/15E148 Safari/604.1"
 OUT = os.path.join(shot.ROOT, "shots", "review", "apple")
@@ -23,7 +24,7 @@ SIDEWAYS = [(750, 340), (667, 375), (568, 320)]
 fails = []
 def check(ok, what):
     print(("  ok    " if ok else "  FAIL  ") + what, flush=True)
-    if not ok: fails.append(what)
+    if not driver.check(ok, what): fails.append(what)
 class Stop(Exception): pass
 def need(b, expr, secs, what):
     if not b.wait_for(expr, secs): print("\n".join(b.errors())); raise Stop(f"{what} did not come within {secs} s")
@@ -44,10 +45,11 @@ class Handler(shot.Handler):
         self.reply(404, {"error": {"code": "not_found"}})
 shot.Handler = Handler
 
-class Phone(shot.Browser):
+class Phone(driver.Browser):
     def __init__(self, w, h, inject=""):
         super().__init__({"w": 900, "h": 900, "seed": SEED, "inject": "window.SD_TOWN_TEST={noIntro:true};window.SD_BAKERY_TEST={skipQuestions:true};window.SD_STUDIO_TEST={skipQuestions:true};" + inject,
-                          "args": ["--user-agent=" + UA, "--touch-events=enabled"], "outDir": OUT})
+                          "args": ["--user-agent=" + UA, "--touch-events=enabled"], "outDir": OUT,
+                          "expect": [[r"\[request\] 401 .*/api/v1/me$", "the made-up account server: nobody is signed in"]] if Handler.login else []})
         self.size(w, h); need(self, "window.SD&&SD.App&&SD.App.mode==='title'&&document.querySelector('#playerGrid button')", 60, "the title")
     def size(self, w, h):
         self.at = f"{w}x{h}"; self.cdp("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": True}); time.sleep(.8)
@@ -132,10 +134,12 @@ def studio():
         b.tap("document.querySelector('.bs-save')", "Save"); check(b.wait_for("!document.getElementById('results').hidden", 40), "the jingle is saved by touch, and the results come"); b.clean()
 
 PARTS = {"card": card, "login": login, "bakery": bakery, "studio": studio}
-if __name__ == "__main__":
+def main():
     want = sys.argv[1:] or list(PARTS)
     if any(w not in PARTS for w in want): sys.exit(__doc__)
     for w in want:
         try: PARTS[w]()
         except Stop as e: check(False, str(e))      # the other parts still run
     print("\n" + (f"FAIL: {len(fails)}" if fails else "ok: phone layouts by touch")); sys.exit(1 if fails else 0)
+
+if __name__ == "__main__": driver.main(main)

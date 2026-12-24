@@ -20,6 +20,7 @@ Not an answer (nothing is recorded):
 import os, sys, types
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot, smoke, test_payouts
+from qa import driver
 from shot import MV, DN, UP
 
 TIMES = int(sys.argv[1]) if len(sys.argv) > 1 else 2
@@ -123,4 +124,4 @@ def main():
     if test_payouts.MISSED: bad.append("the opening in skating.js is gone: " + test_payouts.MISSED[0])
     print("FAIL: " + "; ".join(bad) if bad else "PASS"); sys.exit(1 if bad else 0)
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": driver.main(main)
