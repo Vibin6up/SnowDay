@@ -8,7 +8,7 @@ of a context over 60k tokens: the 5-minute prompt cache had expired and the whol
 import sys, os, json, glob, re, subprocess, collections, datetime
 HOME = os.path.expanduser("~")
 SESS = sys.argv[1] if len(sys.argv) > 1 else HOME + "/.claude/projects/-run-media-superinodez-SSD1-snow-day-snow-day/a2a25776-3ec2-4d0c-a8e3-b7ba729eb88e"
-REPO = sys.argv[2] if len(sys.argv) > 2 else "/run/media/superinodez/SSD1/snow-day/snow-day"
+REPO = sys.argv[2] if len(sys.argv) > 2 else "/srv/hermes/fast/build/snow-day/snow-day"
 HERE = os.path.dirname(os.path.abspath(__file__))
 TRIAL = set()
 tf = os.path.join(os.path.dirname(os.path.dirname(HERE)), "agent-tmp", "lean-ctx-trial", "trial-ids.txt")

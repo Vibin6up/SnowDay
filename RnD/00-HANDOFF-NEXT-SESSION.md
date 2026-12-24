@@ -13,7 +13,7 @@ Two days of work on this project ran without the owner's waste rules, because th
 machine and nobody checked. About 38% of everything the project used was avoidable (`PORTFOLIO-SCORECARD.md`).
 **This check is a hard gate. If any step fails: stop, launch nothing, tell the owner what is missing.**
 
-1. Run: `~/.claude/tools/swarm-preflight /run/media/superinodez/SSD1/snow-day/RnD/00-BUILD-BRIEF.md /run/media/superinodez/SSD1/snow-day/RnD/00-REVIEW-BRIEF.md`
+1. Run: `~/.claude/tools/swarm-preflight /srv/hermes/fast/build/snow-day/RnD/00-BUILD-BRIEF.md /srv/hermes/fast/build/snow-day/RnD/00-REVIEW-BRIEF.md`
    It must end with `PASS: swarm rules are in place`. Tell the owner the rules fingerprint it prints.
    At the end of 12-24 this PC printed `8732c2902c8b`. A different fingerprint means a rule file changed: find out what and
    why before going on, and remember the owner's other PC must print the same one.
@@ -26,12 +26,14 @@ machine and nobody checked. About 38% of everything the project used was avoidab
 4. Read the "General rules" list in `~/.claude/carried-memory/INDEX.md` (the memories from the owner's Windows
    install) and open the ones that bear on what you are about to do.
 5. If the preflight fails because files are missing, the installer is at
-   `/run/media/superinodez/SSD1/snow-day/agent-tmp/claude-rules-bundle/install.py` (`python3 install.py`; it keeps
+   `/srv/hermes/fast/build/snow-day/agent-tmp/claude-rules-bundle/install.py` (`python3 install.py`; it keeps
    backups and never replaces a differing file without `--replace`). Installing changes the owner's settings, so
    ask him first unless he has already told you to.
-6. If the owner has moved the project to the NVMe (`/srv/hermes/fast`; he said he will do it himself), every path
-   in this file, the briefs and the scripts has changed: check where the project is, run `git worktree repair`,
-   and fix the paths before the preflight.
+6. The project moved to the NVMe on 12-24: everything is under `/srv/hermes/fast/build/snow-day` (repository in
+   `snow-day/`, records in `RnD/`, worktrees repaired). The old folder on the SSD is a frozen copy: do not work
+   in it. A git backup with every branch is on the SSD; run `~/.cache/snowday-tools/backup-ssd` after each
+   GitHub push. Transcripts of the sessions before the move stay under the old project name in
+   `~/.claude/projects/`; the collector's default still points there.
 
 ## 2. How workers are launched from now on
 
@@ -53,7 +55,8 @@ machine and nobody checked. About 38% of everything the project used was avoidab
   and the machine stay smooth.
 - Builders run quick checks; one full check per package at landing, on the merged code, by you from a fresh
   clone; a green check is never repeated on unchanged code.
-- Every merge and records sync: `set -o pipefail`, then the secret scan, then push. GitHub first.
+- Every merge and records sync: `set -o pipefail`, then the secret scan, then push. GitHub first, then
+  `~/.cache/snowday-tools/backup-ssd` (every branch and the records, to the SSD).
 
 ## 3. Measure while it runs (the meter alone hid the waste for two days)
 
@@ -97,7 +100,7 @@ machine and nobody checked. About 38% of everything the project used was avoidab
 
 ## 7. What changed on this PC on 12-24 (so you can tell it from damage)
 
-This PC's network name is now `HermesPC` (it was `hermes`); "Hermes" alone means the agent that runs on it.
+"Hermes" alone means the owner's agent that runs on this PC, not the PC.
 `~/.claude/CLAUDE.md`, `~/.claude/agents/swarm-builder*.md`, `~/.claude/tools/swarm-preflight`,
 `~/.claude/carried-memory/` (118 notes, an index and the swarm playbook) are new. `~/.claude/settings.json` gained a
 default `autoCompactWindow` of 300000 and 300000 on every listed model except Fable 5.2, which keeps the owner's

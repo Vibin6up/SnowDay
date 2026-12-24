@@ -4,8 +4,8 @@ You review ONE work package that another agent built. You did not build it. **Do
 anything: report only.** Your prompt gives the package ID, the worktree path and the branch.
 
 ## Read first
-1. `/run/media/superinodez/SSD1/snow-day/RnD/00-DECISIONS.md` (owner decisions; they override everything).
-2. The package in its plan file, `/run/media/superinodez/SSD1/snow-day/RnD/plan/<letter>-*.md`: "What changes",
+1. `/srv/hermes/fast/build/snow-day/RnD/00-DECISIONS.md` (owner decisions; they override everything).
+2. The package in its plan file, `/srv/hermes/fast/build/snow-day/RnD/plan/<letter>-*.md`: "What changes",
    "Done when". Then `00-BUILD-BRIEF.md` in the same folder: the rules the builder had to follow.
 3. The diff: in the worktree, `git diff main...HEAD --stat` then the full diff of each changed file.
 
@@ -71,7 +71,7 @@ prompt cache expires after 5 idle minutes, and the next turn then re-sends your 
 - The graphics card may be shared with the owner's own program (from 12-23). If a timing-sensitive browser check fails while using the graphics launcher, rerun that check once with software drawing (`unset CHROME`) before calling it a failure, and say which way it passed.
 - **Keep test files OFF `/tmp` (owner's rule, 12-23).** `/tmp` on this PC is memory: leftovers there ate 14 GB of RAM.
   At the start of your work run:
-  `export MYTMP=/run/media/superinodez/SSD1/snow-day/agent-tmp/<a-folder-name-of-your-own>; export TMPDIR=/var/tmp/sd-<a-name-of-at-most-8-characters>; mkdir -p "$MYTMP" "$TMPDIR"`
+  `export MYTMP=/srv/hermes/fast/build/snow-day/agent-tmp/<a-folder-name-of-your-own>; export TMPDIR=/var/tmp/sd-<a-name-of-at-most-8-characters>; mkdir -p "$MYTMP" "$TMPDIR"`
   and put every clone, log, browser profile and scratch file under `$MYTMP` (not in `/tmp`, not in the shared
   scratchpad). Set `TMPDIR` in every shell command that starts a test or a browser, since shell state does not carry
   between your commands. Always quit browsers through the test tools (a killed browser leaves its profile folder

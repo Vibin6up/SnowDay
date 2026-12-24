@@ -16,7 +16,7 @@ from mapping import FixError, clock, key
 from plan import ITEMS, ORDER, PARTS, TAKES, UH, routine
 from wavio import HOW_TO_EXPORT, AudioError, Wav, write16
 
-INBOX = "/run/media/superinodez/SSD1/snow-day/audio-inbox"
+INBOX = "/srv/hermes/fast/build/snow-day/audio-inbox"
 OTHER_AUDIO = (".flac", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wma", ".aif", ".aiff")
 OURS = re.compile(r"[A-D]\d{1,2}(-\d+)?\.wav(\.part)?$")
 

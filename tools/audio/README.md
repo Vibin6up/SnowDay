@@ -4,14 +4,14 @@ Turns the long recordings from `RnD/23-phoneme-recording-plan.md` into one clip 
 to them. Needs only Python 3.12 or newer. **Recordings and clips never go into this repository (it is public)**; the
 tool refuses to write into a git folder.
 
-Everything lives in the audio inbox, `/run/media/superinodez/SSD1/snow-day/audio-inbox/`. Clips land in its `cut/` folder.
+Everything lives in the audio inbox, `/srv/hermes/fast/build/snow-day/audio-inbox/`. Clips land in its `cut/` folder.
 
 ## The four steps
 
 ```
 python3 tools/audio/cut_clips.py --check /path/to/test.wav     # 1. before recording: is the set-up good?
 python3 tools/audio/cut_clips.py                               # 2. cut everything in the inbox
-xdg-open /run/media/superinodez/SSD1/snow-day/audio-inbox/cut/review.html   # 3. listen, mark, "Save my marks"
+xdg-open /srv/hermes/fast/build/snow-day/audio-inbox/cut/review.html   # 3. listen, mark, "Save my marks"
 python3 tools/audio/cut_clips.py --marks ~/Downloads/marks.json             # 4. apply the marks
 ```
 

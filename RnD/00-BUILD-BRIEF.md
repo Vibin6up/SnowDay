@@ -2,7 +2,7 @@
 
 You build ONE work package. Your prompt names it (for example `L-01`) and the files you own.
 
-## Read first (absolute paths; this folder is `/run/media/superinodez/SSD1/snow-day/RnD/`)
+## Read first (absolute paths; this folder is `/srv/hermes/fast/build/snow-day/RnD/`)
 1. `00-DECISIONS.md`: the owner's settled decisions (D1-D61). They override anything else.
 2. Your package in its workstream plan, `plan/<letter>-*.md` (F, A, L, G, W, P, M, Q): "What changes", "Files
    touched", "Depends on", "Done when". Then the audit sections it points to (`01`-`15` in this folder) for the
@@ -128,7 +128,7 @@ prompt cache expires after 5 idle minutes, and the next turn then re-sends your 
 - The graphics card may be shared with the owner's own program (from 12-23). If a timing-sensitive browser check fails while using the graphics launcher, rerun that check once with software drawing (`unset CHROME`) before calling it a failure, and say which way it passed.
 - **Keep test files OFF `/tmp` (owner's rule, 12-23).** `/tmp` on this PC is memory: leftovers there ate 14 GB of RAM.
   At the start of your work run:
-  `export MYTMP=/run/media/superinodez/SSD1/snow-day/agent-tmp/<a-folder-name-of-your-own>; export TMPDIR=/var/tmp/sd-<a-name-of-at-most-8-characters>; mkdir -p "$MYTMP" "$TMPDIR"`
+  `export MYTMP=/srv/hermes/fast/build/snow-day/agent-tmp/<a-folder-name-of-your-own>; export TMPDIR=/var/tmp/sd-<a-name-of-at-most-8-characters>; mkdir -p "$MYTMP" "$TMPDIR"`
   and put every clone, log, browser profile and scratch file under `$MYTMP` (not in `/tmp`, not in the shared
   scratchpad). Set `TMPDIR` in every shell command that starts a test or a browser, since shell state does not carry
   between your commands. Always quit browsers through the test tools (a killed browser leaves its profile folder
