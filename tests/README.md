@@ -35,6 +35,7 @@ Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with 
   browser that dies; its last line is `RESULT pass|fail <checks> <failed>`. An error the test causes on purpose is declared with
   `expect(pattern, reason)`. A fault somebody else has to mend: `driver.known(...)`. Never use `shot.Browser` alone: it reports nothing.
 - After a wait that ran out, `test-results/driver/` has a screenshot, the state of the page and the last lines of its console.
+- Every control on the teacher pages has a check in `tools/test_settings_reach.py`: see `docs/testing/SETTINGS.md`.
 - Clean-up stops only processes the driver started itself, found by descent and start time, never by name or port. `tools/qa/decoys.py`
   proves it with other programs beside it. A test that stops the web server of `server/dev.py` uses `driver.stop_dev_web()`.
 - A quick look at one thing: `python3 tools/shot.py steps.json`, as strict as the rest. Its docstring lists every step.

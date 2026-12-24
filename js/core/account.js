@@ -158,27 +158,21 @@
   }
 
   /* ---------- The local profile: "acct-<account>", in a file of its own (save.js, sync.js) ---------- */
-  const FITS = ["name", "grade", "subject", "lockedByTeacher", "access", "qs"];
-  const ACCESS = ["blind", "voice", "dyslexia", "largePrint", "highContrast", "colorblind", "switchScan", "untimed", "sensoryCalm", "captions"];
   const looksLike = () => (A.config && A.config.settings && A.config.settings.appearance_grade) || null;
   /** Has the grade for the character's size been settled, by the class or by the child's one pick? */
   A.hasGrade = () => !!looksLike();
-  /** Bring the profile in line with the class: name, size of the character, subjects, supports. Not in the middle of a game. */
+  /** Is a question, a lesson or the Map open in town? What the teacher changes waits until it is closed. */
+  const busy = () => SD.App && SD.App.mode !== "title" && (SD.Q.isOpen() || ["remediationModal", "roamModal", "townMap"].some((id) => { const e = document.getElementById(id); return e && !e.hidden; }));
+  /** Bring the profile and the settings in line with the class: all of it is in one table, C.TABLE in sync.js. Not in the middle
+      of a game or a question: account_ui.js tries again while the child is in town. */
   A.fit = function () {
     const p = A.player(); if (!p) return;
-    if (SD.App && SD.App.mode === "game") { A.fitLater = true; return; }
+    if (SD.App && (SD.App.mode === "game" || busy())) { A.fitLater = true; return; }
     A.fitLater = false;
-    const state = () => JSON.stringify(FITS.map((k) => p[k])), was = state(), c = A.config, s = c && c.settings;
+    const state = () => JSON.stringify([p.name, p.lockedByTeacher]), was = state(), c = A.config;
     if (A.connected) p.name = A.user.name.slice(0, 14);
     p.lockedByTeacher = true;                          // no grade picker in town
-    if (s) {
-      if (s.appearance_grade) p.grade = s.appearance_grade;
-      const m = !!(c.skills && c.skills.math), e = !!(c.skills && c.skills.ela);
-      p.subject = m === e ? "both" : m ? "math" : "ela";
-      const acc = {}; ACCESS.forEach((k) => { if (k in s) acc[k] = s[k]; });
-      p.access = SD.save.normAccess(Object.assign({}, p.access, acc));
-    }
-    if (!(c && SD.Sync.fit(p, c)) && state() === was) return;   // the level of the questions, the skills, the voice
+    if (!(c && SD.Sync.fit(p, c)) && state() === was) return;
     SD.save.persist();                                 // save.js adds this to what other tabs have saved
     if (!A.playing()) return;
     if (SD.Access) SD.Access.apply(p);

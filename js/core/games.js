@@ -128,8 +128,12 @@
   Games.REWARDS = REWARDS;
   Games.starsFor = starsFor;
 
+  /** The owner's "Earning speed" for signed-in children: 1 = as in the table. Nobody else has it. */
+  const pace = () => { const r = +(SD.save.settings || {}).earnRate; return SD.save.account && r >= 25 && r <= 400 ? r / 100 : 1; };
   /** Put n coins this game earned in the wallet. c.earned is the game's own count: the wallet can also change elsewhere. */
   function pay(c, n) {
+    if (!(n > 0)) return 0;
+    c.due = (c.due || 0) + n * pace(); n = Math.round(c.due + 1e-9) - c.earned;      // over the whole round, so that small payments lose nothing
     if (!(n > 0)) return 0;
     c.earned += n;
     UI.setCoins(SD.save.addCoins(n), true);
@@ -530,7 +534,7 @@
         if (!(rewardOf(def.id).daily || {})[kind] || paidToday()) return 0;
         const n = Games.payout(def.id, Object.assign({}, me.tally, { total, work: me.work, daily: kind })).daily;
         if (n) me.daily = kind;
-        return n;
+        return Math.round(n * pace());
       },
       /** Seconds this game should wait before its first question (0, except right after leaving a round). ask() waits by itself. */
       settle: () => me.settle,

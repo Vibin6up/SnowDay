@@ -1705,11 +1705,8 @@
      player.townSeen.tour = {v, step, done}: saved, merged between tabs and synced like the places seen. */
   let tourFile = null;
   const STAMP = (/\?v=[^#]+/.exec((document.currentScript && document.currentScript.src) || "") || [""])[0];   // the build's name on this file: browsers keep scripts for a year
-  /** The teacher's setting "firstRunTutorial" (on unless false): the class's when signed in, else this computer's. */
-  function tourOn() {
-    const c = SD.Account && SD.Account.config && SD.Account.config.settings;
-    return (c && c.firstRunTutorial != null ? c : SD.save.settings || {}).firstRunTutorial !== false;
-  }
+  /** The teacher's setting "firstRunTutorial", on unless false. */
+  const tourOn = () => (SD.save.settings || {}).firstRunTutorial !== false;
   Town.tourOn = tourOn;
   /** Nothing may interrupt now: the front-door scene, or the first tour (four minutes at most). A Brain Boost waits for it (js/main.js). */
   Town.isIntro = () => !!st && (st.intro || !!(Town.tour && Town.tour.holds()));

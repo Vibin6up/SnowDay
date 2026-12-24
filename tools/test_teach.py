@@ -189,13 +189,13 @@ def flow():
 
         p.press("Students"); p.press("Maple A."); p.sees("Private: close before projecting")
         p.pick("Grade Level", "5"); p.pick("ELA question level", "2"); p.pick("Math question level", "3"); p.pick("Math question level", "4")
-        p.press("Supports"); p.press("No timers"); time.sleep(1.2)
+        p.press("Supports"); p.press("More time"); time.sleep(1.2)
         got = [p.chosen(g) for g in ("Grade Level", "ELA question level", "Math question level")]
         ok(got == ["5", "2", "4"], f"the drawer shows the three grades: {got}")
         p.shot("drawer-support-1366.png"); p.press("Close")
         ok(p.wait("document.querySelector('.roster .own')&&document.querySelector('.roster .own').textContent.trim()==='3'"), "the roster shows only the mark and the number 3")
         html = p.ev("document.getElementById('main').innerHTML").lower()
-        leaks = [w for w in ("question level", "no timers", "question grade", "untimed", "skills and standards") if w in html]
+        leaks = [w for w in ("question level", "more time", "question grade", "untimed", "skills and standards") if w in html]
         ok(not leaks, f"nothing in the class page's HTML says which settings or grades: {leaks or 'clean'}")
         api = Person("seed-p12-new"); cid = api("GET", "/teacher/classes")["classes"][0]["id"]
         kid = next(s for s in api("GET", f"/teacher/classes/{cid}/students")["students"] if s["display_name"] == "Maple A.")

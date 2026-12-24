@@ -22,7 +22,8 @@ table = []
 
 class Player(Page):
     def ready(self):
-        self.ev("__ready();SD.save.settings.roamLimit=0;SD.save.settings.sound=false;SD.save.settings.unlockAllGames=true;0")
+        # the teacher's settings come again and again from the server and would put these back (C.fit in js/core/sync.js)
+        self.ev("__ready();(()=>{const mine=()=>Object.assign(SD.save.settings,{roamLimit:0,sound:false,unlockAllGames:true}),f=SD.Sync.fit;SD.Sync.fit=function(){const r=f.apply(this,arguments);mine();return r};mine()})();0")
     def fast(self, js, secs=300, after=""):
         """Run it on the fast clock, with the line cut: the events wait and go when the page is back at its usual pace."""
         R.mode = "down"; self.ev("window.__turbo=true;__job(async()=>{" + (js if "return" in js else "return " + js) + "})")

@@ -249,21 +249,76 @@
   }
   S.x = { norm, before, note, undo, day };
 
-  /** What the class decides about the questions (account.js calls this with the config, never in the middle of a game). The levels and the switched-off skills stay codes in the save (D73). True when something changed. */
-  C.fit = function (p, c) {
-    const Q = SD.Q, st = S.settings, now = () => canon([p.qs, st.off, st.questionVoice]), was = now(), level = {}, off = [];
-    if (!Q || !Q.code) return false;
+  /* ---------- What the teacher sets ----------
+     The one table between the server's settings (server/config/settings.php) and the game: a teacher's setting -> [where the game
+     keeps it, who reads it there]. "settings" is S.settings, "player" the child, "access" the child's supports, "qs" the codes of
+     the levels. A setting that a teacher can press needs a line here, or "hidden" in settings.php: tests/teacher_settings.test.mjs
+     and tools/test_settings_reach.py fail otherwise. The last lines are not settings of their own: they come out of the config's codes. */
+  C.TABLE = {
+    appearance_grade: ["player.grade", "kid.js, currency.js, games.js: size, coins, stars"],
+    qCount: ["settings.qCount", "snowball.js, snowman.js, and the audio rounds of games.js"],
+    secondTry: ["settings.secondTry", "Q.round in questions.js"],
+    roamLimit: ["settings.roamLimit", "main.js: Brain Boost"],
+    unlockAllGames: ["settings.unlockAllGames", "S.ownsGame in save.js, sled.js"],
+    calmMode: ["settings.calmMode", "snowball.js, sled.js, delivery.js, town.js"],
+    cocoaBuild: ["settings.cocoaBuild", "cocoa.js"],
+    fightRound: ["settings.fightRound", "snowball.js"],
+    currencyMode: ["settings.currencyMode", "currency.js"],
+    timeOfDay: ["settings.timeOfDay", "main.js, town.js"],
+    santa: ["settings.santaVisits", "town.js, achievements.js"],
+    firstRunTutorial: ["settings.firstRunTutorial", "tourOn in town.js"],
+    readAloud: ["settings.readAloud", "A.say in audio.js"],
+    readChoices: ["settings.readChoices", "Q.speechParts in questions.js, cocoa.js, fishing.js, skating.js"],
+    speechRate: ["settings.speechRate", "audio.js, tts.js"],
+    quietStart: ["settings.quietStart", "below, and A.quiet in audio.js"],
+    questionVoice: ["settings.questionVoice", "Q.round in questions.js"],
+    voiceAnswers: ["settings.mic", "listenChoices in voice.js"],
+    untimed: ["access.untimed", "access.js (timeScale), and every game's clock"],
+    captions: ["access.captions", "access.js"], largePrint: ["access.largePrint", "access.js"], sensoryCalm: ["access.sensoryCalm", "access.js, audio.js"],
+    blind: ["access.blind", "main.js, games.js, questions.js"], voice: ["access.voice", "questions.js, main.js"], dyslexia: ["access.dyslexia", "access.js, questions.js"],
+    highContrast: ["access.highContrast", "access.js"], colorblind: ["access.colorblind", "access.js"], switchScan: ["access.switchScan", "access.js"],
+    toolHundredsChart: ["settings.toolHundreds", "math_tools.js"], toolMultTable: ["settings.toolMult", "math_tools.js"],
+    earnRate: ["settings.earnRate", "pay in games.js; the owner's, for the whole site"],
+    q_grade_math: ["qs.math", "Q.level in questions.js"], q_grade_ela: ["qs.ela", "Q.level in questions.js"], subject_mode: ["player.subject", "Q.subject in questions.js"],
+    "skill:off": ["settings.off", "Q.isOn in questions.js"], "skill:focus": ["settings.focus", "Q.next"], "skill:review": ["settings.review", "Q.next"], "skill:extra": ["settings.extra", "Q.pool, Q.next"]
+  };
+  /** What the config says in codes, under the names of the table. The levels and skills stay codes in the save (D73). */
+  function fromCodes(c) {
+    const Q = SD.Q, off = [], focus = [], review = [], extra = [], out = {}, any = obj(c.skills);
+    if (!Q || !Q.code) return out;
+    const m = !!any.math, e = !!any.ela; out.subject_mode = m === e ? "both" : m ? "math" : "ela";
     ["math", "ela"].forEach((s) => {
-      const code = obj(c.qs)[s], l = ["K", 1, 2, 3, 4, 5].find((x) => Q.code(s, x) === code); if (!l) return; level[s] = l;
-      const on = new Set(list(obj(c.skills)[s]).map((x) => x && x.t)), here = (l === "K" ? Q.PIC_SKILLS.filter((id) => (id[0] === "m") === (s === "math")) : Q.realSkills().filter((x) => x.subject === s && list(x.grades).includes(l)).map((x) => x.id));
-      const lost = here.filter((id) => !on.has(token(id, l))); if (lost.length < here.length) lost.forEach((id) => off.push(token(id, "*")));   // none left would mean: a list this game cannot read
+      const code = obj(c.qs)[s], l = ["K", 1, 2, 3, 4, 5].find((x) => Q.code(s, x) === code); if (!l) return; out["q_grade_" + s] = code;
+      const asked = new Map(list(any[s]).map((x) => [x && x.t, x && x.r])), real = Q.realSkills().filter((x) => x.subject === s);
+      const here = l === "K" ? Q.PIC_SKILLS.filter((id) => (id[0] === "m") === (s === "math")) : real.filter((x) => list(x.grades).includes(l)).map((x) => x.id);
+      const note = (id, r) => { if (r === 1) focus.push(token(id, "*")); else if (r === 2) review.push(token(id, "*")); };
+      const lost = here.filter((id) => !asked.has(token(id, l))); here.forEach((id) => note(id, asked.get(token(id, l))));
+      let more = 0; real.forEach((x) => list(x.grades).forEach((g) => { const t = token(x.id, g); if (g !== l && asked.has(t)) { more++; extra.push(t); note(x.id, asked.get(t)); } }));
+      if (more || lost.length < here.length) lost.forEach((id) => off.push(token(id, "*")));   // none left at all would mean: a list this game cannot read
     });
-    if (Object.keys(level).length) { p.qs = {}; Object.keys(level).forEach((s) => { p.qs[s] = Q.code(s, level[s]); }); }
-    st.off = off.sort(); if (obj(c.settings).questionVoice) st.questionVoice = c.settings.questionVoice;
+    [["off", off], ["focus", focus], ["review", review], ["extra", extra]].forEach(([k, l]) => { out["skill:" + k] = [...new Set(l)].sort(); });
+    return out;
+  }
+  let rate = null;                          // the teacher's reading speed that is in use: the child may change it until the teacher does, or until the next sign-in
+  /** Put everything the teacher has set into the game (account.js calls this with the config, never in the middle of a game or a question). True when something changed. */
+  C.fit = function (p, c) {
+    const st = S.settings, now = () => canon([p.grade, p.subject, p.access, p.qs, Object.values(C.TABLE).map(([w]) => (w.startsWith("settings.") ? st[w.slice(9)] : 0))]), was = now();
+    const old = Object.assign({}, st), v = Object.assign({}, c.settings, fromCodes(c)), qs = {}, access = Object.assign({}, p.access), at = { player: p, settings: st, access, qs };
+    if (v.speechRate != null) { if (v.speechRate === rate) delete v.speechRate; else rate = v.speechRate; }
+    Object.keys(C.TABLE).forEach((k) => { if (v[k] == null) return; const [o, name] = C.TABLE[k][0].split("."); at[o][name] = v[k]; });
+    p.access = S.normAccess(access); if (Object.keys(qs).length) p.qs = qs;
+    if (SD.A && SD.A.quiet && !!st.quietStart !== quiet) { quiet = !!st.quietStart; SD.A.quiet(quiet); if (SD.UI && SD.UI.syncAudioMixer) SD.UI.syncAudioMixer(); }
     if (now() === was) return false;
-    if (p === S.player && Object.keys(level).length) Q.setLevels(level); else S.persist();
+    S.persist();
+    if (p === S.player) {                   // the child is in the town: what is on the screen follows
+      if (SD.Q.prepare) SD.Q.prepare();
+      if (st.timeOfDay !== old.timeOfDay && SD.UI && SD.UI.applyTimeOfDay) SD.UI.applyTimeOfDay(st.timeOfDay);
+      if (st.roamLimit !== old.roamLimit && SD.App && SD.App.resetRoam) SD.App.resetRoam();
+      if (st.unlockAllGames !== old.unlockAllGames && SD.Town && SD.Town.refreshPortals) SD.Town.refreshPortals(p);
+    }
     return true;
   };
+  let quiet = false;
 
   /** The last four tries on a skill (a number of js/core/remediation.js) from two devices. mine: here, with own tries that the server
       has not; his: the server's; was: what both had last. Whoever alone changed it is right. Did both: his tries, then ours after them.
@@ -298,8 +353,9 @@
     prefs: {
       get: (p) => Object.assign(pick(S.settings, PREFS), { access: pick(p.access, OWN_ACCESS) }),
       set(p, v) {
-        const s = S.normSettings(Object.assign({}, S.settings, pick(v, PREFS))), a = SD.A; PREFS.forEach((k) => { S.settings[k] = s[k]; });
-        p.access = S.normAccess(Object.assign({}, p.access, pick(v.access, OWN_ACCESS)));
+        const ruled = !!(SD.Account && SD.Account.config && SD.Account.config.settings), keys = PREFS.filter((k) => !ruled || k !== "speechRate");   // a copy of these two must not undo what the teacher set
+        const s = S.normSettings(Object.assign({}, S.settings, pick(v, keys))), a = SD.A; keys.forEach((k) => { S.settings[k] = s[k]; });
+        if (!ruled) p.access = S.normAccess(Object.assign({}, p.access, pick(v.access, OWN_ACCESS)));
         try { a.musicVolume(s.musicVolume); a.sfxVolume(s.sfxVolume); } catch (e) { /* no sound yet */ }
       }
     },

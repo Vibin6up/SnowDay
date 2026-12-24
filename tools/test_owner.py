@@ -406,8 +406,7 @@ def kept_and_gone():
         ok(not (e := p.quiet(("401", "403", "409"))), f"no console errors {e or ''}")
     with Page() as p:
         p.sign_in("seed-teacher-1"); p.press("Pinecone Room"); p.sees("Acorn A."); p.press("Settings"); p.sees("Questions in a break"); p.ev("[].forEach.call(document.querySelectorAll('details'),d=>{d.open=true})")
-        line = "share 5 coins once with each classmate, and buy up to 2 small shop items for friends"; ok(p.sees(line), "the teacher's settings say what a gift is")
-        ok(p.ev("document.querySelector('[role=switch][aria-label=\"Gifts between students\"]').checked"), "and that gifts are on until the teacher says no"); p.ev("document.querySelector('[role=switch][aria-label=\"Gifts between students\"]').scrollIntoView({block:'center'})"); mine(p, "gifts-line-1366.png")
+        ok("Gifts between students" not in p.text() and "Coin gifts" not in p.text(), "gifts are not in the game yet, so the teacher's settings do not offer them (hidden in server/config/settings.php)")
 
 def mine(p, name):
     """A picture for the owner of the site."""

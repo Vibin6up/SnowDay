@@ -23,7 +23,7 @@ const GROUPS = [
   ["Learning and coins", [
     ["answers_upload", "Answers go to the server", "Needed for reports. Off: answers stay on each student's computer.", onOff],
     ["wallet_authority", "Who counts the coins", "The server count is the strict one: it stops made-up coins.", oneOf({ device: "Each computer", shadow: "Both, to compare", server: "The server" })],
-    ["earn_rate", "Earning speed", "How fast students earn coins.", speed],
+    ["earn_rate", "Earning speed", "How fast students earn coins in the games.", speed],
     ["teacher_gift_week", "Gifts from teachers", "The most coins a teacher can give one student in a week.", (v) => (v ? `${v} coins` : "Off")],
     ["student_coin_gift", "Coins a child can share with each classmate each week", "They come from the child's own coins. 0 switches it off.", (v) => (v ? plural(v, "coin") : "Off")],
     ["student_item_gifts_week", "Small items a child can give each week", "The child buys them in the shop for a friend. 0 switches it off.", (v) => (v ? plural(v, "item") : "Off")]]],

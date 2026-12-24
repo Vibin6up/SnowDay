@@ -11,6 +11,8 @@
    browser  false = the child's config does not carry it
    home     it is changed at another address, which also checks it; here it is only named, so that nobody makes a second one
    flag     one value for the whole site, kept in Core/Flags.php, which also knows what is allowed. Only the owner sees and changes it
+   hidden   why no teacher page shows it: the game has nothing yet that could obey it. Everything else a teacher can set must reach the
+            game through C.TABLE in js/core/sync.js (tools/test_settings_reach.py tries every one). Take "hidden" away with the package that builds it
    removed  an old setting of the game that has no successor
    names    words for values that need one in a message: the question level K is stored as 0
    Names with an underscore are columns of class_settings / student_settings. The others keep the name the game uses. */
@@ -32,6 +34,9 @@ $both = ['class', 'child'];
 $level = ['browser' => false, 'names' => [0 => '0 (K)']];       // K, below grade 1 (D85): spoken questions with pictures
 $classPage = 'PATCH /teacher/classes/{cid}';
 $support = ['support' => true];
+$hidden = fn (string $why): array => ['hidden' => $why];
+$noTool = $hidden('This helper is not on the workspace yet: the game has the hundreds chart and the times table.');
+$alone = $hidden('Every child plays in a town of their own until neighborhoods are built: there is nobody to do it with.');
 
 return [
     // Three grades that have nothing to do with each other (D60). Without a class: users.self_grade and frozen_q_*.
@@ -42,7 +47,7 @@ return [
     'standards_version' => $oneOf('Standards', ['IN-2023'], 'IN-2023', ['class'], 'questions', ['who' => 'owner', 'browser' => false]),     // D5
     'qCount' => $oneOf('Questions in a break', [3, 4, 5], 5, $both, 'questions'),
     'secondTry' => $yesNo('A second try with a hint', true, $both, 'questions'),                      // D26
-    'saveWork' => $yesNo('Keep workspace work for 30 days', true, ['class'], 'questions'),            // D28
+    'saveWork' => $yesNo('Keep workspace work for 30 days', true, ['class'], 'questions', $hidden('Work on the workspace is not sent or kept yet, so there is nothing to look at.')),            // D28
 
     'roamLimit' => $oneOf('Brain Boost, seconds between games (0 = off)', [0, 120, 180, 300, 480], 180, $both, 'play'),
     'unlockAllGames' => $yesNo('All games open', false, $both, 'play'),
@@ -59,10 +64,10 @@ return [
     'speechRate' => $oneOf('Reading speed', [0.8, 0.93, 1.05], 0.93, $both, 'reading'),               // the child may change it for the session (D63)
     'quietStart' => $yesNo('Quiet class: start muted', false, ['class'], 'reading'),
     'questionVoice' => $oneOf('Spoken questions: play by themselves (auto) or wait for a tap (tap)', ['auto', 'tap'], 'auto', $both, 'reading'),     // D105
-    'voiceAnswers' => $yesNo('Microphone answers allowed', true, ['class'], 'reading', ['browser' => false]),     // D57: off beats a child's own "voice"
+    'voiceAnswers' => $yesNo('Microphone answers allowed', true, ['class'], 'reading'),     // D57: off beats a child's own "voice"
 
     // Accommodations. Four of them also make sense for a whole class.
-    'untimed' => $yesNo('No timers', false, $both, 'support', $support),
+    'untimed' => $yesNo('More time', false, $both, 'support', $support),
     'captions' => $yesNo('Sound cues in writing', false, $both, 'support', $support),
     'largePrint' => $oneOf('Print size', ['normal', 'large', 'xlarge'], 'normal', $both, 'support', $support),
     'sensoryCalm' => $yesNo('Sensory calm', false, $both, 'support', $support),
@@ -74,20 +79,20 @@ return [
     'switchScan' => $oneOf('One-switch scanning, milliseconds (0 = off)', [0, 1500, 2500, 4000], 0, ['child'], 'support', $support),
 
     // Helper tools (D27): open to all. A key for each, so that a new tool is open and a child can differ in one alone.
-    'toolCounters' => $yesNo('Counters', true, $both, 'tools'),
-    'toolTenFrame' => $yesNo('Ten-frames', true, $both, 'tools'),
-    'toolBaseTen' => $yesNo('Base-ten blocks', true, $both, 'tools'),
-    'toolNumberLine' => $yesNo('Number line', true, $both, 'tools'),
-    'toolFractionStrips' => $yesNo('Fraction strips', true, $both, 'tools'),
+    'toolCounters' => $yesNo('Counters', true, $both, 'tools', $noTool),
+    'toolTenFrame' => $yesNo('Ten-frames', true, $both, 'tools', $noTool),
+    'toolBaseTen' => $yesNo('Base-ten blocks', true, $both, 'tools', $noTool),
+    'toolNumberLine' => $yesNo('Number line', true, $both, 'tools', $noTool),
+    'toolFractionStrips' => $yesNo('Fraction strips', true, $both, 'tools', $noTool),
     'toolHundredsChart' => $yesNo('Hundreds chart', true, $both, 'tools'),
     'toolMultTable' => $yesNo('Times table', true, $both, 'tools'),
 
-    'social' => $oneOf('Playing with others: on, quiet (seen, no emotes), solo (own street)', ['on', 'quiet', 'solo'], 'on', $both, 'social'),
-    'emotes' => $yesNo('Emotes', true, $both, 'social'),
-    'porchJingles' => $yesNo('Porch jingles', true, $both, 'social'),
-    'snowballMeadow' => $yesNo('Snowball meadow open', true, ['class'], 'social'),                    // D45
-    'studentGifts' => $yesNo('Gifts between students', true, ['class'], 'social'),                    // D93: on, the teacher can switch it off
-    'teacherGifts' => $yesNo('Coin gifts from teachers', true, ['class'], 'gifts', ['browser' => false]),
+    'social' => $oneOf('Playing with others: on, quiet (seen, no emotes), solo (own street)', ['on', 'quiet', 'solo'], 'on', $both, 'social', $alone),
+    'emotes' => $yesNo('Emotes', true, $both, 'social', $alone),
+    'porchJingles' => $yesNo('Porch jingles', true, $both, 'social', $alone),
+    'snowballMeadow' => $yesNo('Snowball meadow open', true, ['class'], 'social', $hidden('The meadow is not in the town yet.')),                    // D45
+    'studentGifts' => $yesNo('Gifts between students', true, ['class'], 'social', $hidden('Students cannot give gifts yet.')),                    // D93: on, the teacher can switch it off
+    'teacherGifts' => $yesNo('Coin gifts from teachers', true, ['class'], 'gifts', ['browser' => false] + $hidden('Teachers have no page to give coins on yet.')),
 
     // The owner may lower the teachers' weekly limit; the decided 200 is the most, and the database refuses anything above it.
     'teacherGiftWeekMost' => $flag('Teacher coins for one student in a week, at most', 'teacher_gift_week', 'gifts'),

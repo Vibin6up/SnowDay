@@ -344,7 +344,7 @@
     if (!items.length) return () => {};
 
     const kbHint = `Keyboard 1–${Math.min(9, items.length)} / R`;
-    const hasMic = Voice.supported();
+    const hasMic = Voice.supported() && !(SD.save && SD.save.settings && SD.save.settings.mic === false);   // mic: the class's switch (D57)
     const s = {
       stopped: false,
       micDenied: false,
