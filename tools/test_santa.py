@@ -313,6 +313,8 @@ def switches(t):
     r = t.run("""const all=()=>{const o=[],L=SD.Kid.LOOK,P=SD.PORCH_CATALOG;[SD.Pets.LIST,SD.Kid.SUITS,SD.Rides.LIST,SD.Rides.TRAILS].concat(Object.values(SD.Kid.GEAR_SHOP),Object.values(P)).forEach(l=>l.forEach(i=>o.push([i.name,i.icon,i.blurb].join(' '))));[L.hats,L.jacketStyles,L.backpacks].forEach(l=>l.forEach(x=>o.push(x[1])));return o.filter(x=>/santa|🎅/i.test(x))};
       const off=all();SD.save.settings.santaVisits=true;const on=all().length;SD.save.settings.santaVisits=false;return{off,on}""")
     t.ok(not r["off"] and r["on"] >= 6, "no shop item or closet choice speaks of Santa; with the switch on they do again", json.dumps(r))
+    # Maths only: the visit's own words are judged here. A reading question may say "gift" or "present" as an ordinary word ("They quickly painted the present.").
+    t.b.ev("__set(3,SD.Q.realSkills().filter(s=>s.subject==='math'&&s.grades.includes(3)).map(s=>s.id));0")
     r = t.run("""const seen=new Set(),said=new Set(),kinds=new Set(),shown=new Set(),bad=[];const say=SD.A.say;SD.A.say=function(x){said.add(String(x));return say.apply(this,arguments)};const toast=SD.UI.toast;SD.UI.toast=function(x){if(x)said.add(String(x));return toast.apply(this,arguments)};
       const cue=SD.Access.cue;SD.Access.cue=function(a,b){said.add(a+' '+b);return cue.apply(this,arguments)};
       const sf=SD.A.sfx.santaFlyover,go=SD.A.sfx.giftOpen;let bells=0;SD.A.sfx.santaFlyover=function(){bells++;return sf.apply(this,arguments)};SD.A.sfx.giftOpen=function(){bells++;return go.apply(this,arguments)};
