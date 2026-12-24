@@ -573,7 +573,7 @@
     root.classList.remove("pictop", "picwide"); ui.pic.style.cssText = ""; ui.picin.style.zoom = "";
     if (ui.pic.hidden) return;
     if (ui.pic.classList.contains("read")) {
-      for (let z = 1.15; z >= (tall ? 0.7 : 0.9); z -= 0.05) { ui.picin.style.zoom = z; if (ui.pic.scrollHeight <= ui.pic.clientHeight + 1) break; }
+      for (let z = 1.15; z >= (tall && q.story ? 0.7 : 0.9); z -= 0.05) { ui.picin.style.zoom = z; if (ui.pic.scrollHeight <= ui.pic.clientHeight + 1) break; }
       ui.moreNow(); return;
     }
     ui.more.hidden = true;
@@ -608,7 +608,7 @@
     document.body.classList.toggle("ws-low", low);
     ui.pad.hidden = !padOn; root.classList.toggle("padding-on", padOn); root.classList.remove("nofoot");
     fitTitle(); fitChoices();
-    // upright, the steps take the room they need, up to half the window, and the story above gets smaller instead
+    // upright, the steps take the room they need, up to half the window, and a word problem above gets smaller instead
     ui.area.style.setProperty("--need", up && !ui.steps.hidden ? Math.min(ui.steps.scrollHeight + 6, h * 0.45) + 90 + "px" : "0px");
     ui.area.style.marginRight = "";
     fitPic(low, up);
