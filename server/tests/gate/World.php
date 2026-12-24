@@ -367,6 +367,70 @@ final class World
         return $marks;
     }
 
+    private const HEX32 = '/^[0-9a-f]{32}$/D';
+
+    /**
+     * The places of a reply that are random by design: once in many runs one of them holds the seven digits of somebody's number
+     * by chance. Each is left out only while it looks exactly as here, so a number put there on purpose ("req-7700021") is still found.
+     */
+    private const RANDOM = [
+        'header' => [
+            'x-request-id' => '/^[0-9a-f]{12}$/D',                       // Core/App.php: six random bytes, to find a call in the log
+            'etag' => '/^(?:W\/)?"[0-9a-f]{12,64}"$/D',                  // Settings/ConfigCall.php: a fingerprint of the settings
+        ],
+        'cookie' => [
+            'sd' => '/^[0-9a-f]{64}$/D',                                 // Auth/CookieSessions.php: the secret of the session
+            'sd_nonce' => '/^\d{10}\.[0-9a-f]{64}$/D',                 // Auth/Nonce.php: a time, and the seal of the number of one try to sign in
+            'sd_mail' => '/^\d{10}\.[A-Za-z0-9_-]{38,600}$/D',           // Auth/SealedAddress.php: a time and an encrypted text
+        ],
+        'json' => [
+            'csrf' => '/^[0-9a-f]{64}$/D',                               // Auth/CookieSessions.php: a fingerprint with a secret key
+            'nonce' => self::HEX32,                                      // Auth/Nonce.php
+            'token' => self::HEX32,                                      // Classes/MoveToken.php: the "yes" for one move
+            'handle' => '/^[A-Za-z0-9_-]{16,40}$/D',                     // Auth/Roster.php: a time, random bytes and a fingerprint
+        ],
+    ];
+
+    /** The somebody whose number stands at the beginning or the end of this value, or null. There chance hardly ever puts one. */
+    private static function atAnEnd(string $v): ?string
+    {
+        $v = trim($v, 'W/"');
+        foreach ([...array_keys(self::PEOPLE), ...array_map(fn ($k) => "class $k", array_keys(self::CLASSES))] as $who) {
+            if (str_starts_with(ltrim($v, '0'), (string) self::id($who)) || str_ends_with($v, (string) self::id($who))) {
+                return $who;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The random values in this reply that look as they should. Never one that is a number with zeros in front. And, but for the request id,
+     * which is new for every call and would do so by chance too often, never one that begins or ends with somebody's number.
+     * @return list<string>
+     */
+    private static function random(array $r): array
+    {
+        $out = [];
+        $take = function (string $kind, string $name, mixed $v) use (&$out): void {
+            $shape = self::RANDOM[$kind][$name] ?? null;
+            if ($shape !== null && is_string($v) && preg_match($shape, $v) && !preg_match('/^0*77\d{5}$/D', $v)
+                && ($name === 'x-request-id' || self::atAnEnd($v) === null)) {
+                $out[] = $v;
+            }
+        };
+        foreach ($r['headers'] as $name => $v) {
+            $take('header', $name, $v);
+        }
+        foreach (explode("\n", $r['headers']['set-cookie'] ?? '') as $line) {
+            if (preg_match('/^(?:__(?:Host|Secure)-)?(\w+)=([^;]*)/', $line, $m)) {
+                $take('cookie', $m[1], $m[2]);
+            }
+        }
+        $json = [$r['json']];
+        array_walk_recursive($json, fn (mixed $v, string|int $name) => $take('json', (string) $name, $v));
+        return $out;
+    }
+
     /**
      * What this reply says that this caller may not know. @param list<string> $also people and classes the call may name as well
      * @param bool $classA the call was about class A alone @param bool $pictures the reply may show pictures, of children of that class
@@ -397,13 +461,25 @@ final class World
                 }
             }
         }
+        foreach ([$headers['etag'] ?? '', ...(preg_match_all('/(?<==)[^;\s]{12,}/', $headers['set-cookie'] ?? '', $all) ? $all[0] : [])] as $value) {
+            $who = self::atAnEnd($value);
+            $who === null || $found[] = 'the internal number ' . self::id($who) . " ($who) at one end of \"" . substr($value, 0, 80) . '"';
+        }
+        $json = [$r['json']];
+        array_walk_recursive($json, function (mixed $v, string|int $name) use (&$found): void {
+            $who = is_string($v) && isset(self::RANDOM['json'][$name]) ? self::atAnEnd($v) : null;
+            $who === null || $found[] = 'the internal number ' . self::id($who) . " ($who) at one end of \"$name\"";
+        });
+        foreach (self::random($r) as $value) {       // the whole value only, not a longer word that begins like it
+            $text = preg_replace('/(?<![\w.-])' . preg_quote($value, '/') . '(?![\w.-])/', '(random)', $text);
+        }
         if (preg_match('/(?<![\w.-])77\d{5}(?![\w-])/', $text, $m) && !($owner && (int) $m[0] >= self::ROW)) {
             $found[] = "the internal number $m[0]";
         }
         // The gate's own numbers also inside a longer word, in any header, a cookie and X-Request-Id: "req-7700021", "u7700021".
         foreach ([...array_keys(self::PEOPLE), ...array_map(fn ($k) => "class $k", array_keys(self::CLASSES))] as $who) {
-            if (preg_match('/(?<!\d)' . self::id($who) . '(?!\d)/', $text)) {
-                $found[] = 'the internal number ' . self::id($who) . " ($who)";
+            if (preg_match('/[\w.-]*(?<!\d)0*' . self::id($who) . '(?!\d)[\w.-]*/', $text, $m)) {
+                $found[] = 'the internal number ' . self::id($who) . " ($who)" . ($m[0] === (string) self::id($who) ? '' : ' in "' . substr($m[0], 0, 80) . '"');
             }
         }
         $adult = in_array($caller, ['teacher', 'coteacher', 'viewer', 'teacher_other', 'waiting', 'refused'], true);

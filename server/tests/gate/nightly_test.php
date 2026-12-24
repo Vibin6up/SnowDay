@@ -8,6 +8,7 @@ require __DIR__ . '/helpers.php';
 use SnowDay\Bin\{ChildData, Deletions, Nightly};
 
 $d = new Desk();
+putenv('SD_BY_HAND=1');          // runs by hand, but for the one below that shows the difference
 $now = time();
 $ago = fn (float $days): string => gmdate('Y-m-d H:i:s', $now - (int) ($days * 86400));
 $day = fn (int $days): string => (new DateTimeImmutable("@$now"))->setTimezone(new DateTimeZone('America/Indiana/Indianapolis'))->modify("-$days days")->format('Y-m-d');
@@ -172,10 +173,16 @@ echo "- again, and what it leaves for the owner's page\n";
 [$code, $text] = $run();
 ok($code === 0 && $state() === $after, 'a second run changes nothing', $text);
 $runs = json_decode((string) $d->value("SELECT v FROM app_kv WHERE k = 'nightly.runs'"), true);
-same(['sessions', 'waiting adults', 'join requests', 'agreements', 'unused accounts', 'end of the school year', 'classes past their 30 days', 'old answers', 'old games', 'totals without a class', 'crash reports',
+same(['sessions', 'waiting adults', 'join requests', 'agreements', 'unused accounts', 'end of the school year', 'classes past their 30 days', 'rows of nobody', 'old answers', 'old games', 'totals without a class', 'crash reports',
     'small state', 'try counters', 'network addresses', 'record of changes', 'files with children\'s data', 'seen events', 'coin check'], array_keys($runs[0]['steps']), 'every step ran, and each is written down');
 ok(count($runs) === 2 && $runs[0]['ok'] === true && $runs[1]['steps']['old answers'] === ['ok' => true, 'answers' => 1] && $runs[0]['steps']['old answers']['answers'] === 0, 'nightly.runs has both, the newest first', $runs);
 same((string) $now, $d->value("SELECT v FROM app_kv WHERE k = 'cron.nightly'"), 'cron.nightly has the time, for /health');
+same(false, $d->value("SELECT v FROM app_kv WHERE k = 'timetable.nightly'"), 'and it is not taken for a run of the timetable');
+putenv('SD_BY_HAND=0');
+$d->script('nightly.php');
+ok((int) $d->value("SELECT v FROM app_kv WHERE k = 'timetable.nightly'") > 0, 'a run of the timetable is noted as one');
+$d->pdo->exec("DELETE FROM app_kv WHERE k = 'timetable.nightly'");
+putenv('SD_BY_HAND=1');
 
 ok(str_contains((string) @file_get_contents("$d->folder/logs/nightly-" . gmdate('Y-m-d') . '.log'), 'old answers'), 'it writes its own log, and made the folder for it');
 
@@ -274,7 +281,7 @@ try {
 } finally {
     $d->pdo->exec('RENAME TABLE game_sessions_away TO game_sessions');
 }
-ok($code === 1 && preg_match('/^FAIL\s+old games/m', $text) && str_contains($text, 'These steps failed: old games'), 'it says which, and exits 1', $text);
+ok($code === 1 && preg_match('/^FAIL\s+old games/m', $text) && str_contains($text, 'These steps failed: rows of nobody, old games'), 'it says which, and exits 1 (nobody can look for rows of nobody in a database that lacks a table)', $text);
 ok(!$there('client_errors', 52), 'the steps after it were done all the same');
 same(['1', false], [$d->value("SELECT v FROM app_kv WHERE k = 'cron.nightly'"), json_decode((string) $d->value("SELECT v FROM app_kv WHERE k = 'nightly.runs'"), true)[0]['ok']], 'and it does not count as a good run, so /health turns red after 26 hours');
 [$code, $text] = $run('--seconds=0');

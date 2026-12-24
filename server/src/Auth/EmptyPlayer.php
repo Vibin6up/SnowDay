@@ -39,6 +39,9 @@ final class EmptyPlayer
         if ($db->one("SELECT id FROM users WHERE id = ? AND role = 'student' AND status = 'active' AND auth_type = 'google' AND frozen_q_math IS NULL AND frozen_q_ela IS NULL", [$userId]) === null) {
             return false;
         }
+        if ($db->isNewerThanCode()) {
+            return false;                    // a table may be there that this code has never heard of
+        }
         $columns = $db->all("SELECT table_name AS t, column_name AS c FROM information_schema.key_column_usage
             WHERE table_schema = DATABASE() AND referenced_table_schema = DATABASE() AND referenced_table_name = 'users'");
         if (!in_array('enrollments', array_column($columns, 't'), true)) {
