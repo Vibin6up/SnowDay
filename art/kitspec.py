@@ -6,7 +6,7 @@ Game axes: Y up, +Z is the front (toward the camera when a kid faces you), X to 
 """
 import math
 
-CONTRACT_VERSION = "1.2.0"          # major.minor.patch: the game loads any file with the same major number
+CONTRACT_VERSION = "1.3.0"          # major.minor.patch: the game loads any file with the same major number
 GENERATOR = "snowday-art-kit"
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -45,7 +45,8 @@ CLASSES = {
     "ride":       dict(tris=(3500, 1500, 500), kb=150, size=4.0, base="ground", note="rides and wheelchairs"),
     "prop_small": dict(tris=(800, 400, 150), kb=40, size=2.6, base="ground", note="lanterns, benches, yard decorations"),
     "tree":       dict(tris=(1500, 600, 200), kb=70, size=7.0, base="ground", note="trees and big plants"),
-    "building":   dict(tris=(6000, 2500, 800), kb=260, size=14.0, base="ground", note="houses, the Lodge, game entrances"),
+    "building":   dict(tris=(6000, 2500, 800), kb=260, size=14.0, base="ground", rigged_opt=("base", "move1", "move2", "move3"), note="houses, the Lodge, game entrances; a whole themed home"),
+    "house_part": dict(tris=(2600, 1300, 400), kb=120, size=17.0, base="frame", rigged_opt=("base", "move1", "move2", "move3"), note="one module of a home (body, porch, roof, trim, fence); an assembled home obeys the building budget"),
 }
 # A dressed kid on screen (your own kid, near): head 2,800 + body 3,000 + hair 1,500 + one hat or pack 900 = 8,200,
 # trimmed to the plan's 8,000 by the assembler dropping hidden parts. Classmates use lod1 (about 4,000), far kids lod2.
@@ -87,6 +88,11 @@ PET_BONES_FOUR = [("root", None), ("hips", "root"), ("spine", "hips"), ("neck", 
 PET_BONES_TWO = [("root", None), ("hips", "root"), ("spine", "hips"), ("head", "spine"), ("wingL", "spine"), ("wingR", "spine"),
                  ("legL", "hips"), ("legR", "hips"), ("tail", "hips")]
 BONE_BUDGET = dict(kid=28, pet=16, ride=6, prop=0, building=4)
+# A building's bones are not a skeleton: `base` stands still and each `move` bone is ONE rigid piece with one small idle
+# motion (a tail, a flag, a gear, a ring of fish). Every vertex follows exactly one of them. The motion is data in the
+# file's manifest entry (`motion`): kind spin | sway | bob, a pivot, an axis, an amount and a period (contract 1.3).
+BUILDING_BONES = ("base", "move1", "move2", "move3")
+MOTION_KINDS = ("spin", "sway", "bob")          # spin: turns round the axis once per period · sway: rocks +-deg · bob: slides +-amount along the axis
 
 # Rest positions of the 25 kid bones for the middle band (grades 2-3), in root space. A bone is a named point; its rest
 # rotation is identity. The eye bones sit BEHIND the face, at the centre of a large virtual eyeball (EYE_BALL): a
@@ -199,7 +205,9 @@ SOCKETS = {
     "prop_small": dict(required=[], allowed=["light", "top", "hold"]),
     "tree": dict(required=[], allowed=["top", "light", "perch"]),
     "building": dict(required=["door", "mat", "wreath", "lanternL", "lanternR", "roof", "ramp", "landRoof", "landYard"],
-                     allowed=["lights", "yard", "fence", "chimney", "smoke", "sign", "mailbox", "theme", "window"]),
+                     allowed=["lights", "yard", "fence", "chimney", "smoke", "sign", "mailbox", "theme", "window", "lamp"]),
+    "house_part": dict(required=[], allowed=["door", "mat", "wreath", "lanternL", "lanternR", "roof", "ramp", "landRoof", "landYard",
+                                             "lights", "yard", "fence", "chimney", "smoke", "sign", "mailbox", "theme", "window", "lamp"]),
     "hat": dict(required=[], allowed=["tip", "top"]), "hair": dict(required=[], allowed=["tail"]),
     "ear_item": dict(required=[], allowed=[]), "device": dict(required=[], allowed=[]), "coat": dict(required=[], allowed=["hood"]),
     "pack": dict(required=[], allowed=["charm"]), "legwear": dict(required=[], allowed=[]),
@@ -211,10 +219,69 @@ SOCKET_NOTES = {
     "light": "where a scene may put a lamp or a glow sprite (at most three lamps light a scene; the rest are sprites)",
     "landRoof": "D77: a safe spot for a reindeer landing on the roof", "landYard": "D77: a safe landing spot in the yard",
     "ramp": "A-29: the top of the ramp at the door; every door has one",
+    "lamp": "a home's own lit lamp (porch posts, gate posts): where a scene puts a glow, and which three may be real lamps",
+    "window": "the middle of a lit window pane: where a scene puts its pool of light on the snow",
     "lights": "points along the eaves for string lights, in order", "yard": "decoration spots; bigger house steps add more",
     "fence": "corner points of the yard fence; Snow Castle Trim turns the fence into fort walls along the same points (D99)",
     "theme": "anchors a big house theme may animate or light (D96): themes must leave yard and lights sockets free",
 }
+
+# ----------------------------------------------------------------------------------------------------------------
+# Homes (contract 1.3). A home is ASSEMBLED from modules (class house_part) by the steps of the house ladder a child
+# owns (decision D49: a set of steps, because badge steps can be earned out of order), or it is ONE themed building
+# file (the big house themes, D96 / D101) with the fence the ladder gives. The lot, the door and every decoration spot
+# are the same for every home: HOUSE_SPOTS. The first five yard spots are today's game's five, at today's places.
+# Home space: origin on the ground under the middle of the house body, +Z out of the front door, Y up.
+# ----------------------------------------------------------------------------------------------------------------
+HOUSE_FOOTPRINT = dict(half_x=5.0, half_z=2.5, deck_y=0.30, deck_half_x=3.2, deck_z=(2.5, 5.6))    # the body never grows: lots, collisions and cost stay fixed
+HOUSE_WALL_TOP = dict(s1=4.0, s2=7.0)                         # where a roof module's origin goes on each body
+HOUSE_YARD_NAMES = ("porchLeft", "porchRight", "lawnLeft", "lawnCenter", "lawnRight", "walkRight", "cornerLeft", "cornerRight")
+HOUSE_YARD_COUNT = dict(start=5, big_porch=8)                 # Big Porch and Yard opens yard_5 .. yard_7
+HOUSE_SPOTS = {       # socket: (x, y, z), the same in every home and every theme (the checker allows 0.02)
+    "door": (0.0, 0.30, 2.5), "mat": (0.0, 0.31, 3.65), "wreath": (0.0, 1.85, 2.7), "lanternL": (-1.3, 2.5, 2.8), "lanternR": (1.3, 2.5, 2.8),
+    "ramp": (0.0, 0.30, 5.6), "landYard": (-5.6, 0.0, 5.6), "mailbox": (2.3, 0.0, 13.8),
+    "yard_0": (-1.95, 0.30, 4.05), "yard_1": (1.95, 0.30, 4.05), "yard_2": (-4.6, 0.0, 8.8), "yard_3": (-2.6, 0.0, 11.6), "yard_4": (4.6, 0.0, 9.2),
+    "yard_5": (2.75, 0.0, 11.4), "yard_6": (-6.0, 0.0, 12.2), "yard_7": (6.1, 0.0, 12.3),
+    "fence_0": (-1.8, 0.0, 13.5), "fence_1": (-7.4, 0.0, 13.5), "fence_2": (-7.4, 0.0, 6.1),
+    "fence_3": (1.8, 0.0, 13.5), "fence_4": (7.4, 0.0, 13.5), "fence_5": (7.4, 0.0, 6.1),
+}
+HOUSE_SPOT_TOL = 0.02
+HOUSE_STEPS = ("cabin", "porch_lights", "big_porch", "star_roof", "two_storey", "castle_trim")      # D49, in ladder order
+HOUSE_ROOFS = ("plain", "star", "candy", "rainbow", "toadstool", "aurora", "icecrown", "woolhat")     # star comes with the Star Roof step; the six after it are bought (D99)
+HOUSE_THEMES = ("cat", "dog", "snowfort", "icecastle", "workshop", "aquarium")                        # D101
+HOUSE_PARTS = dict(   # which module a set of owned steps asks for: SDKit.house() in art/viewer/clay.js is the reference reading
+    body=dict(two_storey="home_body.s2", otherwise="home_body.s1"),
+    porch=dict(big_porch="home_porch.big", porch_lights="home_porch.lit", otherwise="home_porch.stoop"),
+    roof=dict(chosen="home_roof.<roof>", star_roof="home_roof.star", otherwise="home_roof.plain"),
+    trim=dict(castle_trim="home_castle.<body>"),
+    fence=dict(castle_trim="home_fence.fort", big_porch="home_fence.picket", otherwise="home_fence.rail"),
+    theme="theme_<theme> replaces body, porch, roof and trim; the fence stays",
+)
+HOUSE_COLOURS = {     # six calm colour sets (A-37): walls (slot main), trim, roof (slot legs), door (slot accent)
+    "barn_red": dict(main="#C1443F", trim="#FFF0D8", legs="#4B5A80", accent="#1F5A48"),
+    "navy": dict(main="#3B5B9A", trim="#FFF0D8", legs="#5C3A28", accent="#C1443F"),
+    "sage": dict(main="#7FA88A", trim="#FFF3E4", legs="#6B4A5E", accent="#8A5A3A"),
+    "mustard": dict(main="#E0A93B", trim="#FFF0D8", legs="#3F6E68", accent="#3B5B9A"),
+    "cream": dict(main="#F1E2C6", trim="#B07A4E", legs="#C1443F", accent="#3FA7A0"),
+    "slate": dict(main="#6E7A9C", trim="#EEF4FB", legs="#2D3556", accent="#FFC54D"),
+}
+HOUSE_MOVERS_MAX = 4                      # moving pieces in one assembled home (each is one small extra draw call)
+HOUSE_FENCE_TRIS = (1600, 800, 250)       # the fence round the yard is 42 units of posts and rails: its own budget, beside the building's
+
+
+def house_parts(steps, roof=None, theme=None):
+    """The module ids for a set of owned ladder steps: the rule the game follows (W-21, W-41)."""
+    st = set(steps)
+    fence = "home_fence.fort" if "castle_trim" in st else "home_fence.picket" if "big_porch" in st else "home_fence.rail"
+    if theme:
+        return ["theme_" + theme, fence]
+    body = "s2" if "two_storey" in st else "s1"
+    porch = "big" if "big_porch" in st else "lit" if "porch_lights" in st else "stoop"
+    rf = roof if roof and roof not in ("plain", "star") and "star_roof" in st else "star" if "star_roof" in st else "plain"
+    out = ["home_body." + body, "home_porch." + porch, "home_roof." + rf]
+    if "castle_trim" in st:
+        out.append("home_castle." + body)
+    return out + [fence]
 
 # ----------------------------------------------------------------------------------------------------------------
 # Shapes (morph targets). x_ = expression channel, blended live. v_ = variety shape, added once when a look is built.
@@ -384,5 +451,9 @@ def export():
         "kid_rest": {k: list(v) for k, v in KID_REST.items()}, "kid_socket_bone": dict(KID_SOCKET_BONE), "eye_ball": dict(EYE_BALL),
         "bands": {k: dict({a: (list(b) if isinstance(b, tuple) else b) for a, b in v.items()}, **band_numbers(k),
                           bones={n: {"pos": list(d["pos"]), "m": d["m"]} for n, d in band_bones(k).items()}) for k, v in BANDS.items()},
+        "building_bones": list(BUILDING_BONES), "motion_kinds": list(MOTION_KINDS),
+        "house": dict(footprint=dict(HOUSE_FOOTPRINT, deck_z=list(HOUSE_FOOTPRINT["deck_z"])), wall_top=dict(HOUSE_WALL_TOP), yard_names=list(HOUSE_YARD_NAMES), yard_count=dict(HOUSE_YARD_COUNT),
+                      spots={k: list(v) for k, v in HOUSE_SPOTS.items()}, spot_tol=HOUSE_SPOT_TOL, steps=list(HOUSE_STEPS), roofs=list(HOUSE_ROOFS), themes=list(HOUSE_THEMES),
+                      parts={k: (dict(v) if isinstance(v, dict) else v) for k, v in HOUSE_PARTS.items()}, colours={k: dict(v) for k, v in HOUSE_COLOURS.items()}, movers_max=HOUSE_MOVERS_MAX, fence_tris=list(HOUSE_FENCE_TRIS)),
         "clips_core": list(CLIPS_CORE), "clips_pet": list(CLIPS_PET), "clip_fps": CLIP_FPS, "clip_packs": list(CLIP_PACKS), "clip_key_fps": CLIP_KEY_FPS,
     }
