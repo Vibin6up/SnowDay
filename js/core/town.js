@@ -1647,7 +1647,7 @@
       if (E.noShadow) E.noShadow(aoMesh);
       root.add(aoMesh);
     }
-    let lightPoolMat = null;
+    let lightPoolMat = null, lightPool = null;
     if (lightPools.length) {
       lightPoolMat = new T3.MeshBasicMaterial({ map: makeLightPoolTex(), color: 0xffd27d, transparent: true, opacity: 0.14, blending: T3.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, fog: false });
       lightPoolMat.userData.shared = true;
@@ -1658,7 +1658,7 @@
       });
       lpMesh.instanceMatrix.needsUpdate = true; lpMesh.renderOrder = -0.5; lpMesh.matrixAutoUpdate = false;
       if (E.noShadow) E.noShadow(lpMesh);
-      root.add(lpMesh);
+      root.add(lightPool = lpMesh);
     }
 
     const chunks = new T3.Group(), noShChunks = new T3.Group();
@@ -1669,10 +1669,13 @@
        once, so no frame works them out again (F-14). */
     root.updateMatrixWorld(true);
     root.traverse((o) => { if (!o.userData.moves) o.matrixAutoUpdate = false; });
+    /* three.js still goes through every child in every frame, and works every place out again whenever the group above
+       says so, which it does in every frame. Nothing in here moves: once, when the town is put up, is enough ("now"). */
+    root.updateMatrixWorld = function (how) { if (how === "now") T3.Object3D.prototype.updateMatrixWorld.call(this, true); };
     chunks.children.forEach((m) => m.geometry.computeBoundingSphere());
     noShChunks.children.forEach((m) => m.geometry.computeBoundingSphere());
     buildGrid();
-    return { root, signs, lods, chunks: chunks.children.concat(noShChunks.children), fades, lightPoolMat, archNodes, fishingIce, skatingIce };
+    return { root, signs, lods, chunks: chunks.children.concat(noShChunks.children), fades, lightPoolMat, lightPool, archNodes, fishingIce, skatingIce };
   }
 
   /* ---------------- Daily finds + visited places ---------------- */
@@ -3569,7 +3572,7 @@
       STATIC.root.traverse((o) => { if (o.material && o.material.map) o.material.map.userData = { shared: true }; });   // kept for the whole visit, also while the kid plays somewhere else
     }
     const W = E.world, dyn = new T3.Group(), player = opts.player || SD.save.player, mem = memo(player);
-    W.add(STATIC.root); W.add(dyn);
+    W.add(STATIC.root); W.add(dyn); STATIC.root.updateMatrixWorld("now");
     if (document.fonts) document.fonts.ready.then(() => STATIC.signs.forEach((b) => b.userData.redraw && b.userData.redraw()));
 
     // clean porchAnchor group ready for Wave 2 custom porch decorations + 5 interactive spots
@@ -4096,6 +4099,7 @@
     const c = E.camera.position, lodDist = E.fx ? 56 : 40;
     STATIC.lods.forEach((l) => { const near = Math.hypot(l.x - c.x, l.z - c.z) < (l.hi.visible ? lodDist + 3 : lodDist); l.hi.visible = near; l.lo.visible = !near; });
     STATIC.chunks.forEach((m) => { const b = m.geometry.userData.far || m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - c.x, b.center.z - c.z) - b.radius < CULL_FAR; });
+    if (s.lite !== E.lite) { s.lite = E.lite; s.pinBox.classList.toggle("lite", !!E.lite); }   // Fastest: no frosted glass behind the pins (css/town.css)
   }
   function hidden(ax, ay, az, bx, by, bz) {
     const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
@@ -4516,6 +4520,7 @@
     if (STATIC && STATIC.lightPoolMat) {
       const nf = (E.nightFactor && E.nightFactor.value) || 0;
       STATIC.lightPoolMat.opacity = 0.02 + 0.74 * nf * (0.4 + 0.6 * nf) + (E.reduceMotion ? 0 : 0.025 * Math.sin(t * 7.2) * nf);
+      STATIC.lightPool.visible = !(E.lite && nf <= 0);   // Fastest: by day the pools are a fiftieth of their light, and are not drawn (F-14)
     }
     const nfT = (E.nightFactor && E.nightFactor.value) || 0; for (let i = 0; i < pathMats.length; i++) pathMats[i].color.copy(PATH_DAY).lerp(PATH_NIGHT, nfT);
     s.feet.material.color.setRGB(1 - 0.62 * nfT, 1 - 0.56 * nfT, 1 - 0.36 * nfT);   // unlit prints darken with the snow
@@ -4656,11 +4661,17 @@
     if (s.hudT <= 0 || !s.dockT) {
       s.hudT = 0.25;
       const h = $("hud"), d = $("dock");
+      /* Measuring the bars makes the browser lay the page out: at once when the window or what is shown changed, and
+         otherwise once a second (F-14). */
+      const sig = W + "|" + H + "|" + !(h && !h.hidden) + !(d && !d.hidden) + !(jb && !jb.hidden);
+      if (sig !== s.hudSig || !s.dockT || ++s.hudN >= 4) {
+      s.hudSig = sig; s.hudN = 0;
       s.hudB = h && !h.hidden ? h.getBoundingClientRect().bottom : 96;
       let dtTop = d && !d.hidden ? d.getBoundingClientRect().top : H - 96;
       if (jb && !jb.hidden && jb.offsetHeight) dtTop = Math.min(dtTop, jb.getBoundingClientRect().top);
       s.dockT = dtTop;
       s.jbRect = (jb && !jb.hidden && jb.offsetWidth) ? jb.getBoundingClientRect() : null;
+      }
     }
     const show = st === s && !s.cine && !s.busy && !s.intro && !s.card, base = U.clamp(H * 0.046, 38, 46);
     const half = base / 2;
@@ -4675,7 +4686,7 @@
       pn.o = 0;
       if (pn.vis || pn.el.style.opacity !== "0") {
         pn.vis = false;
-        pn.el.style.opacity = "0";
+        pn.el.style.opacity = pn.co = "0";
         pn.el.classList.remove("on");
       }
     };
@@ -4717,7 +4728,7 @@
     const active = [];
     inWorld.concat(keptEdge).forEach((it) => {
       it.pn.o += (1 - it.pn.o) * Math.min(1, dt * 6);
-      if (it.pn.o < 0.02) { if (it.pn.vis) { it.pn.vis = false; it.pn.el.style.opacity = "0"; it.pn.el.classList.remove("on"); } return; }
+      if (it.pn.o < 0.02) { if (it.pn.vis) { it.pn.vis = false; it.pn.el.style.opacity = it.pn.co = "0"; it.pn.el.classList.remove("on"); } return; }
       active.push(it);
     });
     const leftEdge = [], rightEdge = [];
@@ -4762,10 +4773,13 @@
       const it = active[i], pn = it.pn;
       if (it.edge) it.ang = Math.atan2(it.ty - it.y, it.tx - it.x);
       const k = it.edge ? 0.82 : U.clamp(1.3 - it.dist / 70, 0.85, 1.12);
-      pn.el.style.width = pn.el.style.height = base + "px";
-      pn.el.style.transform = "translate(" + (it.x - half).toFixed(1) + "px," + (it.y - half).toFixed(1) + "px) scale(" + k.toFixed(3) + ")";
-      pn.el.style.opacity = (pn.o * (it.edge ? 0.92 : 1)).toFixed(2);
-      pn.ar.style.transform = "rotate(" + it.ang.toFixed(3) + "rad) translateX(" + (half + 3).toFixed(0) + "px)";
+      // the page is only told what changed (F-14): a pin at the edge of a still picture costs nothing
+      const cw = base + "px", ct = "translate(" + (it.x - half).toFixed(1) + "px," + (it.y - half).toFixed(1) + "px) scale(" + k.toFixed(3) + ")";
+      const co = (pn.o * (it.edge ? 0.92 : 1)).toFixed(2), ca = "rotate(" + it.ang.toFixed(3) + "rad) translateX(" + (half + 3).toFixed(0) + "px)";
+      if (pn.cw !== cw) pn.el.style.width = pn.el.style.height = pn.cw = cw;
+      if (pn.ct !== ct) pn.el.style.transform = pn.ct = ct;
+      if (pn.co !== co) pn.el.style.opacity = pn.co = co;
+      if (pn.ca !== ca) pn.ar.style.transform = pn.ca = ca;
       if (!pn.vis) { pn.vis = true; pn.el.classList.add("on"); }
     }
   }
