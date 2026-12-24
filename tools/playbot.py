@@ -5,6 +5,7 @@ INJECT goes into the page before the game's scripts (shot.Browser cfg "inject").
                     computer can, and the frame rate no longer matters; otherwise in step with real frames.
   a bot             window.__play(game) resolves with what happened when the game reached its own end.
                     window.__botOff = true keeps its hands off.
+window.__frozen = true stops the clock; then window.__step(ms) makes one frame of that length, when the test wants it.
 Call window.__setup() once the title is up. The bot uses the test hooks the games offer (window.SD_*_TEST).
 """
 
@@ -23,7 +24,8 @@ CLOCK = r"""(function(){
   due.forEach(function(x){var t=x[2];if(!T.has(x[1]))return;if(t.iv)t.at=vt+t.iv;else T.delete(x[1]);call(t.f,t.a)});
   var r=R;R=[];r.forEach(function(x){call(x[1],[vt])});if(window.__tick)call(window.__tick)}
  var mc=new MessageChannel();mc.port1.onmessage=function(){step(33);next()};
- function next(){if(window.__turbo)mc.port2.postMessage(0);else rAF(function(){var t=now();step(Math.max(5,Math.min(100,t-was)));was=t;next()})}   // real frames, so drawing never piles up
+ window.__step=step;
+ function next(){if(window.__frozen){rAF(next);return}if(window.__turbo)mc.port2.postMessage(0);else rAF(function(){var t=now();step(Math.max(5,Math.min(100,t-was)));was=t;next()})}   // real frames, so drawing never piles up
  next();window.__vt=function(){return vt/1000};
 })();"""
 
