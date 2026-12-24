@@ -18,8 +18,9 @@ machine and nobody checked. About 38% of everything the project used was avoidab
    At the end of 12-24 this PC printed `8732c2902c8b`. A different fingerprint means a rule file changed: find out what and
    why before going on, and remember the owner's other PC must print the same one.
 2. Look at the agent types your Agent tool offers. `swarm-builder` and `swarm-builder-fable` must be in the list.
-   They load only when an app session starts, so a session that began before 12-24 19:00 UTC does not have them.
-   If they are missing, say so and ask the owner to start a new session; do not fall back to `general-purpose`.
+   The three fallback types should be there too. They normally load when an app session starts (in the session
+   of 12-24 they appeared some time after being installed). If they are missing, say so and ask the owner to start
+   a new session; do not fall back to `general-purpose`.
 3. Check that the global rules reached you: your instructions should contain the heading "Subagent context: one
    card, then a fresh agent". If not, `~/.claude/CLAUDE.md` did not load: stop and tell the owner.
 4. Read the "General rules" list in `~/.claude/carried-memory/INDEX.md` (the memories from the owner's Windows
