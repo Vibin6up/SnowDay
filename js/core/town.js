@@ -357,7 +357,12 @@
           const all = new Map(), big = new Map();
           bins.forEach((b) => all.set(b.mat, (all.get(b.mat) || 0) + tris(b)));
           bins.forEach((b, k) => {
-            if (all.get(b.mat) < WIDE) { k = b.mat.uuid; b.one = true; }
+            if (all.get(b.mat) < WIDE) {
+              /* The engine lets a mesh cast a real shadow only under SH_BIG (60 m) across, which the one mesh is not:
+                 so it is told here, and what its chunk was too big to cast before stays apart and still does not. */
+              const g = E.merge(b.parts); g.computeBoundingSphere();
+              b.parts = [{ g }]; b.one = true; b.cast = g.boundingSphere.radius <= 60; k = b.mat.uuid + (b.cast ? "" : "|big");
+            }
             const t = big.get(k); if (t) b.parts.forEach((p) => t.parts.push(p)); else big.set(k, b);
           });
           bins.clear(); big.forEach((b, k) => bins.set(k, b));
@@ -370,7 +375,11 @@
           g.computeBoundingSphere();
           const far = g.boundingSphere;
           (wide && !b.one ? cutCells(g, b.mat.userData.chunk || CHUNK) : [g]).forEach((g) => {
-            if (g.boundingSphere !== far) g.userData.far = far; const m = new T3.Mesh(g, b.mat); m.renderOrder = b.order; m.geometry.userData.shared = true; m.matrixAutoUpdate = false; into.add(m); });
+            if (g.boundingSphere !== far) g.userData.far = far; const m = new T3.Mesh(g, b.mat); m.renderOrder = b.order; m.geometry.userData.shared = true; m.matrixAutoUpdate = false; into.add(m);
+            const mt = b.mat;   // shadows as the whole chunk had them (engine.js tagShadows)
+            if (b.cast) { m.userData.sdSh = 1; m.castShadow = !!(mt.isMeshLambertMaterial || mt.isMeshPhongMaterial || mt.isMeshStandardMaterial || mt.isMeshToonMaterial) && !mt.userData.sdGround && !mt.transparent && mt.opacity >= 1 && mt.depthWrite; }
+            else if (far.radius > 60) m.userData.noShadow = true;
+          });
         });
         bins.clear();
       }
@@ -997,7 +1006,7 @@
     root.add(S.ground(225));
     if (mtns.isMesh && !mtns.children.length) {   // the ring of mountains in pieces: only those in view are sent (F-14)
       const ring = new T3.Group(); ring.position.copy(mtns.position); ring.quaternion.copy(mtns.quaternion); ring.scale.copy(mtns.scale);
-      cutCells(mtns.geometry, 200 / mtns.scale.x).forEach((g) => { const m = new T3.Mesh(g, mtns.material); m.renderOrder = mtns.renderOrder; m.frustumCulled = mtns.frustumCulled; Object.assign(m.userData, mtns.userData); g.userData.shared = true; ring.add(m); });
+      cutCells(mtns.geometry, 200 / mtns.scale.x).forEach((g) => { const m = new T3.Mesh(g, mtns.material); m.renderOrder = mtns.renderOrder; m.frustumCulled = mtns.frustumCulled; Object.assign(m.userData, mtns.userData); m.userData.noShadow = true; g.userData.shared = true; ring.add(m); });
       root.add(ring);
     } else root.add(mtns);
     const put = (pl, x, z, ry, s, fm) => { if (pl.P.length) B.parts(fm ? fm.vm : vm, pl.P, x, z, ry, s); if (pl.L && pl.L.length) B.parts(fm ? fm.glow : glow, pl.L, x, z, ry, s); };
