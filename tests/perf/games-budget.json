@@ -21,16 +21,16 @@
   "textures": 4
  },
  "places": {
-  "town": { "frame": 83.4, "p95": 233.3, "busy": 350.0, "cpu": 969.3, "script": 21.3, "calls": 120, "callsMax": 183, "triangles": 128269, "trianglesMax": 199533, "textures": 36, "geometries": 291 },
-  "snowball": { "frame": 50, "p95": 100, "busy": 91.0, "cpu": 559.1, "script": 7.7, "calls": 28, "callsMax": 35, "triangles": 53227, "trianglesMax": 53227, "textures": 44, "geometries": 316, "first": 1778 },
-  "snowman": { "frame": 33.3, "p95": 66.7, "busy": 53.3, "cpu": 517.5, "script": 4.5, "calls": 37, "callsMax": 42, "triangles": 64987, "trianglesMax": 66027, "textures": 40, "geometries": 358, "first": 770 },
-  "sled": { "frame": 33.4, "p95": 66.7, "busy": 123.3, "cpu": 650.1, "script": 7.5, "calls": 80, "callsMax": 82, "triangles": 95763, "trianglesMax": 98043, "textures": 48, "geometries": 383, "first": 1191 },
-  "fishing": { "frame": 33.4, "p95": 83.2, "busy": 67.8, "cpu": 547.1, "script": 6.3, "calls": 44, "callsMax": 52, "triangles": 38527, "trianglesMax": 41855, "textures": 48, "geometries": 378, "first": 865 },
-  "cocoa": { "frame": 50, "p95": 116.6, "busy": 93.1, "cpu": 760.2, "script": 8.1, "calls": 58, "callsMax": 67, "triangles": 71475, "trianglesMax": 77687, "textures": 60, "geometries": 415, "first": 1247 },
-  "skating": { "frame": 33.3, "p95": 50.1, "busy": 125.0, "cpu": 504.7, "script": 5.2, "calls": 47, "callsMax": 49, "triangles": 59561, "trianglesMax": 59641, "textures": 38, "geometries": 396, "first": 813 },
-  "studio": { "frame": 33.3, "p95": 33.4, "busy": 29.2, "cpu": 396.4, "script": 3.5, "calls": 28, "callsMax": 28, "triangles": 31866, "trianglesMax": 31866, "textures": 38, "geometries": 399, "first": 637 },
-  "delivery": { "frame": 33.3, "p95": 66.6, "busy": 78.6, "cpu": 528.1, "script": 5.1, "calls": 41, "callsMax": 58, "triangles": 56669, "trianglesMax": 60650, "textures": 49, "geometries": 422, "first": 1108 },
-  "bakery": { "frame": 33.3, "p95": 50, "busy": 41.7, "cpu": 491.6, "script": 3.6, "calls": 26, "callsMax": 26, "triangles": 33685, "trianglesMax": 33685, "textures": 39, "geometries": 399, "first": 753 }
+  "town": { "frame": 33.4, "p95": 116.7, "busy": 172.2, "cpu": 683.7, "script": 12.4, "calls": 98, "callsMax": 152, "triangles": 95797, "trianglesMax": 171196, "textures": 34, "geometries": 238 },
+  "snowball": { "frame": 33.3, "p95": 50, "busy": 46.2, "cpu": 438.1, "script": 5.8, "calls": 28, "callsMax": 35, "triangles": 53227, "trianglesMax": 53227, "textures": 43, "geometries": 264, "first": 1101 },
+  "snowman": { "frame": 33.3, "p95": 50, "busy": 50.8, "cpu": 467.8, "script": 4.4, "calls": 37, "callsMax": 42, "triangles": 64987, "trianglesMax": 66027, "textures": 39, "geometries": 298, "first": 710 },
+  "sled": { "frame": 33.5, "p95": 66.7, "busy": 116.7, "cpu": 638.1, "script": 8, "calls": 73, "callsMax": 82, "triangles": 94143, "trianglesMax": 99821, "textures": 43, "geometries": 320, "first": 1228 },
+  "fishing": { "frame": 33.3, "p95": 50.1, "busy": 63.5, "cpu": 478.9, "script": 5.5, "calls": 45, "callsMax": 52, "triangles": 39991, "trianglesMax": 41855, "textures": 47, "geometries": 319, "first": 874 },
+  "cocoa": { "frame": 50, "p95": 100, "busy": 80.9, "cpu": 684.6, "script": 7.8, "calls": 57, "callsMax": 67, "triangles": 70421, "trianglesMax": 79457, "textures": 59, "geometries": 359, "first": 1220 },
+  "skating": { "frame": 50, "p95": 100, "busy": 92.4, "cpu": 510.4, "script": 5.8, "calls": 47, "callsMax": 49, "triangles": 59561, "trianglesMax": 59641, "textures": 37, "geometries": 339, "first": 770 },
+  "studio": { "frame": 33.3, "p95": 50, "busy": 32.8, "cpu": 409.0, "script": 4, "calls": 28, "callsMax": 28, "triangles": 31866, "trianglesMax": 31866, "textures": 37, "geometries": 342, "first": 626 },
+  "delivery": { "frame": 33.3, "p95": 50.1, "busy": 58.8, "cpu": 514.3, "script": 5.6, "calls": 41, "callsMax": 62, "triangles": 56669, "trianglesMax": 63064, "textures": 48, "geometries": 366, "first": 1121 },
+  "bakery": { "frame": 33.3, "p95": 66.6, "busy": 43.5, "cpu": 518.6, "script": 4.1, "calls": 26, "callsMax": 26, "triangles": 33685, "trianglesMax": 33685, "textures": 38, "geometries": 343, "first": 811 }
  },
  "chip": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
  "host": "AMD Ryzen Threadripper 1950X 16-Core Processor",
@@ -38,9 +38,9 @@
  "throttle": 4,
  "level": "low",
  "taken": "2026-12-24",
- "build": "e171656027",
+ "build": "20bf469f9f",
  "runs": 3,
- "load": 31.8,
+ "load": 32.8,
  "quiet": false,
- "quietNote": "NOT measured on a quiet computer: the 1-minute load went up to 31.8 (quiet is under 8; other builders' browsers were running). The times here are higher than a quiet computer gives and only catch a collapse; the counts and the five plays do not depend on load. Set it again with three runs when the load is under 8."
+ "quietNote": "NOT measured on a quiet computer: the 1-minute load went up to 32.8 (quiet is under 8; other builders' browsers were running). The times here are higher than a quiet computer gives and only catch a collapse; the counts and the five plays do not depend on load. Set it again with three runs when the load is under 8."
 }
