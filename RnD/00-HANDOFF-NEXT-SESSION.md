@@ -1,5 +1,11 @@
 # Handoff to the next orchestrator session (written 2026-12-24)
 
+> **This file is for a Claude session that works on Snow Day on this PC** (rules check first, then how workers are
+> launched). The engineer who takes over the multiplayer build reads `00-HANDOFF-MULTIPLAYER.md` instead.
+> **Changed 12-24 night:** the owner gave the five waiting branches to that engineer to merge (they are on GitHub
+> as `waiting/...`). A Claude session does NOT merge them: read `git log` and the `waiting/` branches on GitHub
+> first to see what has landed, and ask the owner what is left for you. Section 4 below is the state at the pause.
+
 You are taking over the Snow Day overhaul as orchestrator. **The swarm is PAUSED.** Do not launch a worker, merge
 a branch or resume the roadmap until the owner says so in his own words in your session. Until then you may read,
 check and answer.
