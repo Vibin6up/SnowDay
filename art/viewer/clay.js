@@ -261,6 +261,7 @@
     Kit.decoded[key] = d; return d;
   }
 
+  Kit.decode = decode;
   /* Bones for one band: rest positions from the band table. */
   Kit.skeleton = function (band) {
     var C = Kit.manifest.contract, tb = C.bands[band].bones, bones = [], by = {}, inv = [];
