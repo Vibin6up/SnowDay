@@ -10,7 +10,7 @@ for r in rows:
     print("APPROVE", json.dumps(owner("POST", "/owner/pending/%s/approve" % r["id"], {}))[:300])
 GOOGLE.on()
 with Page(size, "/teach/", inject=GIS) as b:
-    run(b, "wait 2\ngoogle g-parent-1 pat.parent@gmail.com Pat Parent\nwait 4")
+    run(b, "wait 2\ngoogle g-parent-1 pat.parent@mail.example Pat Parent\nwait 4")
     print("PAGE ::", re.sub(r"\s*\n\s*", " | ", b.text("body"))[:1500]); b.pic("parent-%s-home" % size)
     print("  controls:", [v[1][:36] for v in b.vis()][:40])
     me = inpage(b, "GET", "/me"); print("ME", json.dumps(me)[:300])

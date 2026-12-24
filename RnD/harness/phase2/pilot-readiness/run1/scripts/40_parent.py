@@ -6,7 +6,7 @@ GOOGLE.on()
 with Page(size, "/teach/", inject=GIS) as b:
     run(b, """
     wait 2
-    google g-parent-1 pat.parent@gmail.com Pat Parent
+    google g-parent-1 pat.parent@mail.example Pat Parent
     wait 2
     """)
     if phase == "signup":
