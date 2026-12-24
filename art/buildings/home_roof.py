@@ -20,6 +20,7 @@ from _house import *
 ASSET = dict(id="home_roof", cls="house_part", version=1, title="Home roof",
              variants=["plain", "star", "candy", "rainbow", "toadstool", "aurora", "icecrown", "woolhat"])
 RIDGE = ROOF_RISE + ROOF_EAVE
+STAR_Y = RIDGE + 1.55 + 2.15 + 1.25                               # the middle of the Star Roof's big star
 EAVE_Z = ROOF_RUN
 
 
@@ -123,7 +124,7 @@ def plain(lod):
 
 
 def star(lod):
-    parts, top = base_roof(Q(7, 4, 2), Q(430, 230, 0), cover=0.30, rolls=((-4.1, 0.9), (4.3, 0.9)))
+    parts, top = base_roof(Q(7, 4, 2), Q(400, 170, 0), cover=0.30, rolls=((-4.1, 0.9), (4.3, 0.9)))
     # the dormer: a little house on the front slope with a lit star for a window
     dz0, dy0 = 1.15, float(roof_y(2.3)) - 0.1
     dw, dh, zf = 1.05, 1.25, 2.55
@@ -145,12 +146,32 @@ def star(lod):
         parts.append(paint(xf(ring, (0, dy0 + 0.72, zf + 0.0), rot=(math.pi / 2, 0, 0)), slot="trim"))
         parts.append(paint(disc((0, dy0 + 0.72, zf + 0.05), 0.62, Q(10, 8)), mixrole("night_blue", "plum", 0.4)))
     parts.append(glow_star((0, dy0 + 0.72, zf + 0.09), 0.56, 0.07))
-    # the big star on its mast, a little off the middle so the chimney and the star talk to each other
-    sx0 = -1.9
-    parts.append(paint(cyl((sx0, RIDGE - 0.05, 0), 0.07, 1.0, Q(6, 4, 3)), "brass", fam="metal"))
-    parts.append(mover(glow_star((sx0, RIDGE + 1.75, 0), 0.98, 0.20, rot=0.0), 1))
+    # the star tower: a little belfry astride the ridge with a steep cap, and the big lit star on its tip.
+    # This is the Star Roof's outline: nobody mistakes it for the plain roof, from any side.
+    th, ty = 0.82, RIDGE + 1.55
+    tw = box((0, (RIDGE - 0.9 + ty) / 2, 0), (th, (ty - RIDGE + 0.9) / 2, th), 0.05, "y- y+")
+    parts.append(wall_paint(tw, 8))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            if lod == 0 or sz > 0:
+                parts.append(paint(sbox((sx * th, (RIDGE + ty) / 2 - 0.2, sz * th), (0.10, (ty - RIDGE) / 2 + 0.3, 0.10), "y- y+"), slot="trim"))
+    parts.append(paint(box((0, ty + 0.05, 0), (th + 0.22, 0.09, th + 0.22), 0.03), slot="trim"))
+    cap_h = 2.15
+    cp = lathe([(th * 1.62, ty + 0.12), (th * 1.05, ty + 0.55), (th * 0.50, ty + cap_h * 0.62), (0.0, ty + cap_h)] if lod < 2 else [(th * 1.6, ty + 0.12), (0.0, ty + cap_h)], 4, (0, 0, 0))
+    cp = turn(cp, math.pi / 4)
+    parts.append(paint(cp, slot="legs", slot2="fluff", mix=0.10 + 0.12 * noise(cp["v"], 0.6, 3)))
+    if lod < 2:
+        sn = turn(lathe([(th * 1.02, ty + 0.66), (th * 0.56, ty + cap_h * 0.66), (0.0, ty + cap_h + 0.05)], 4), math.pi / 4)
+        sn["v"][:, 1] -= noise(sn["v"], 0.45, 6) * 0.30 * (sn["v"][:, 1] < ty + 1.0)
+        parts.append(paint(sn, "snow_lit", fam="snow"))
+        if lod == 0:
+            ring = lathe([(0.40, 0.0), (0.50, 0.02), (0.52, 0.10), (0.42, 0.12)], 10)
+            parts.append(paint(xf(ring, (0, RIDGE + 0.85, th + 0.0), rot=(math.pi / 2, 0, 0)), slot="trim"))
+    parts.append(paint(disc((0, RIDGE + 0.85, th + 0.06), 0.42, Q(10, 8, 6)), lambda v: lerp(A(*P.ROLE_RGB["flame"]), A(*P.ROLE_RGB["window_glow"]), 0.5), fam="glow"))
+    parts.append(paint(cyl((0, ty + cap_h - 0.25, 0), 0.07, 0.75, Q(6, 4, 3)), "brass", fam="metal"))
+    parts.append(mover(glow_star((0, STAR_Y, 0), 1.12, 0.24, rot=0.0), 1))
     if lod < 2:                                                  # small lit stars along the front edge
-        for i, x in enumerate((-4.6, -3.2, 3.2, 4.6) if lod == 0 else (-4.4, 4.4)):
+        for i, x in enumerate((-4.6, -3.2, 3.2, 4.6) if lod == 0 else ()):
             parts.append(glow_star((x, float(roof_y(ROOF_RUN)) - 0.36, ROOF_RUN + 0.08), 0.26, 0.05, rot=0.3 * i))
     return parts
 
@@ -416,14 +437,14 @@ def build(lod, variant):
 
 def motion(variant):
     if variant == "star":                                        # the big star rocks on its mast
-        return {"move1": dict(kind="sway", pivot=[-1.9, round(RIDGE + 1.75, 3), 0.0], axis=[0, 0, 1], deg=9, period=3.4, phase=0.0)}
+        return {"move1": dict(kind="sway", pivot=[0.0, round(STAR_Y - 1.0, 3), 0.0], axis=[0, 0, 1], deg=8, period=3.4, phase=0.0)}
     if variant == "candy":                                       # the lolly's swirl turns
         return {"move1": dict(kind="spin", pivot=[-2.3, round(RIDGE + 1.95, 3), 0.0], axis=[0, 0, 1], period=7.0, phase=0.0)}
     return {}
 
 
 def sockets(variant):
-    top = dict(plain=RIDGE, star=RIDGE, candy=RIDGE, rainbow=RIDGE, toadstool=3.35, aurora=RIDGE, icecrown=RIDGE, woolhat=RIDGE)[variant]
+    top = dict(plain=RIDGE, star=STAR_Y, candy=RIDGE, rainbow=RIDGE, toadstool=3.35, aurora=RIDGE, icecrown=RIDGE, woolhat=RIDGE)[variant]
     ez = 4.1 if variant == "toadstool" else ROOF_RUN + 0.12
     ey = -0.60 if variant == "toadstool" else float(roof_y(ROOF_RUN)) - 0.30
     s = {"roof": (0.0, round(top, 3), 0.0), "landRoof": (1.2, round(top + 0.1, 3), 0.0)}

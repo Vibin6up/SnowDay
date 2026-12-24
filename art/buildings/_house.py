@@ -475,6 +475,62 @@ def eave_lights(y, z, n=9, half=5.3):
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# String lights: fat coloured bulbs on a sagging wire. They are lit (family glow), so they read by day and carry the night.
+# ---------------------------------------------------------------------------------------------------------------
+BULBS = ("berry", "gold", "leaf", "sky_blue", "rose")
+
+
+def bulb(c, k, r=0.15):
+    """One bulb hanging from c: near a little eight-sided drop, mid a four-sided one."""
+    x, y, z = c
+    col = P.ROLE_RGB[BULBS[k % len(BULBS)]]
+    if clay.LOD == 0:                                            # eight triangles near, three further off
+        b = lathe([(0.0, 0.0), (r, -r * 1.0), (0.0, -r * 2.3)], 4, (x, y, z))
+    else:
+        b = lathe([(r * 1.2, -r * 0.5), (0.0, -r * 2.5)], 3, (x, y, z))
+    b["ao"][:] = 1.0
+    return paint(b, col, fam="glow")
+
+
+def string_lights(a, b, n=3, sag=0.28, k0=0, face=(0, 0, 1), r=0.15, ends=(True, False)):
+    """A swag of lights from hook a to hook b: n bulbs between, a bulb at an end where `ends` says so, and the wire.
+    At the far level the swag is one lit ribbon with the bulbs' colours at its corners."""
+    a, b = A(*a), A(*b)
+    ts = [0.0] + [(i + 1) / (n + 1) for i in range(n)] + [1.0]
+    pts = [a + (b - a) * t - A(0, sag * 4 * t * (1 - t), 0) for t in ts]
+    out = []
+    if clay.LOD == 2:
+        V, C, T = [], [], []
+        pts = [pts[0], a + (b - a) * 0.5 - A(0, sag, 0), pts[-1]]
+        for i, p in enumerate(pts):
+            V += [p + A(0, 0.02, 0), p - A(0, r * 2.6, 0)]
+            C += [P.ROLE_RGB[BULBS[(k0 + i) % len(BULBS)]], P.ROLE_RGB[BULBS[(k0 + i + 2) % len(BULBS)]]]
+        for i in range(len(pts) - 1):
+            q = i * 2
+            T += [(q, q + 1, q + 2), (q + 1, q + 3, q + 2)]
+        rb = part(np.array(V), np.tile(A(*face), (len(V), 1)), T)
+        cc = np.array(C)
+        return [paint(fix_winding(rb), lambda v: cc, fam="glow")]
+    for i, p in enumerate(pts):
+        if (0 < i < len(pts) - 1) or (i == 0 and ends[0]) or (i == len(pts) - 1 and ends[1]):
+            out.append(bulb(p, k0 + i, r))
+    if clay.LOD == 0:                                            # the wire: one thin dark ribbon a span
+        for i in range(len(pts) - 1):
+            p, q = pts[i], pts[i + 1]
+            w = quadpart([p + A(0, 0.03, 0), p - A(0, 0.03, 0), q - A(0, 0.03, 0), q + A(0, 0.03, 0)], face)
+            out.append(paint(w, "pine", fam="clay"))
+    return out
+
+
+def light_run(hooks, n=3, sag=0.28, k0=0, face=(0, 0, 1), r=0.15):
+    """Swags through a list of hooks, the colours running on from one to the next."""
+    out = []
+    for i in range(len(hooks) - 1):
+        out += string_lights(hooks[i], hooks[i + 1], n, sag, k0 + i * (n + 1), face, r, ends=(True, i == len(hooks) - 2))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # Finishing
 # ---------------------------------------------------------------------------------------------------------------
 def mover(p, k):

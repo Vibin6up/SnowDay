@@ -6,7 +6,7 @@ Game axes: Y up, +Z is the front (toward the camera when a kid faces you), X to 
 """
 import math
 
-CONTRACT_VERSION = "1.3.0"          # major.minor.patch: the game loads any file with the same major number
+CONTRACT_VERSION = "1.4.0"          # major.minor.patch: the game loads any file with the same major number
 GENERATOR = "snowday-art-kit"
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -239,7 +239,7 @@ HOUSE_YARD_NAMES = ("porchLeft", "porchRight", "lawnLeft", "lawnCenter", "lawnRi
 HOUSE_YARD_COUNT = dict(start=5, big_porch=8)                 # Big Porch and Yard opens yard_5 .. yard_7
 HOUSE_SPOTS = {       # socket: (x, y, z), the same in every home and every theme (the checker allows 0.02)
     "door": (0.0, 0.30, 2.5), "mat": (0.0, 0.31, 3.65), "wreath": (0.0, 1.85, 2.7), "lanternL": (-1.3, 2.5, 2.8), "lanternR": (1.3, 2.5, 2.8),
-    "ramp": (0.0, 0.30, 5.6), "landYard": (-5.6, 0.0, 5.6), "mailbox": (2.3, 0.0, 13.8),
+    "ramp": (0.0, 0.30, 5.6), "landYard": (0.0, 0.0, 10.6), "mailbox": (2.3, 0.0, 13.8),      # landYard: on the walk, which is always clear (1.4: it was on what is now the wrap-around porch)
     "yard_0": (-1.95, 0.30, 4.05), "yard_1": (1.95, 0.30, 4.05), "yard_2": (-4.6, 0.0, 8.8), "yard_3": (-2.6, 0.0, 11.6), "yard_4": (4.6, 0.0, 9.2),
     "yard_5": (2.75, 0.0, 11.4), "yard_6": (-6.0, 0.0, 12.2), "yard_7": (6.1, 0.0, 12.3),
     "fence_0": (-1.8, 0.0, 13.5), "fence_1": (-7.4, 0.0, 13.5), "fence_2": (-7.4, 0.0, 6.1),
@@ -249,14 +249,20 @@ HOUSE_SPOT_TOL = 0.02
 HOUSE_STEPS = ("cabin", "porch_lights", "big_porch", "star_roof", "two_storey", "castle_trim")      # D49, in ladder order
 HOUSE_ROOFS = ("plain", "star", "candy", "rainbow", "toadstool", "aurora", "icecrown", "woolhat")     # star comes with the Star Roof step; the six after it are bought (D99)
 HOUSE_THEMES = ("cat", "dog", "snowfort", "icecastle", "workshop", "aquarium")                        # D101
-HOUSE_PARTS = dict(   # which module a set of owned steps asks for: SDKit.house() in art/viewer/clay.js is the reference reading
+HOUSE_PARTS = dict(   # which module a set of owned steps asks for: SDKit.house() in art/viewer/homes.js is the reference reading
     body=dict(two_storey="home_body.s2", otherwise="home_body.s1"),
     porch=dict(big_porch="home_porch.big", porch_lights="home_porch.lit", otherwise="home_porch.stoop"),
     roof=dict(chosen="home_roof.<roof>", star_roof="home_roof.star", otherwise="home_roof.plain"),
     trim=dict(castle_trim="home_castle.<body>"),
+    lights=dict(porch_lights="home_lights.eave and home_lights.<porch> (lit or big)"),
+    dress="home_dress.wreath, .lantern, .mat and .mailbox: the classic door things every home starts with; the game leaves one out when the child has chosen another",
+    smoke="home_smoke on a roof that has a chimney, while somebody is home (M-09)",
     fence=dict(castle_trim="home_fence.fort", big_porch="home_fence.picket", otherwise="home_fence.rail"),
-    theme="theme_<theme> replaces body, porch, roof and trim; the fence stays",
+    theme="theme_<theme> replaces body, porch, roof, trim, lights and smoke; the dress and the fence stay",
 )
+HOUSE_LIFTED = ("home_roof.", "home_lights.eave", "home_smoke")     # modules built in roof space: their origin goes on the wall top of the body
+HOUSE_DRESS = ("wreath", "lantern", "mat", "mailbox")         # the classic things at the door sockets (today's game has a default of each)
+HOUSE_CHIMNEY_ROOFS = ("plain", "star", "rainbow", "aurora")  # roofs with a chimney, so with smoke
 HOUSE_COLOURS = {     # six calm colour sets (A-37): walls (slot main), trim, roof (slot legs), door (slot accent)
     "barn_red": dict(main="#C1443F", trim="#FFF0D8", legs="#4B5A80", accent="#1F5A48"),
     "navy": dict(main="#3B5B9A", trim="#FFF0D8", legs="#5C3A28", accent="#C1443F"),
@@ -265,23 +271,37 @@ HOUSE_COLOURS = {     # six calm colour sets (A-37): walls (slot main), trim, ro
     "cream": dict(main="#F1E2C6", trim="#B07A4E", legs="#C1443F", accent="#3FA7A0"),
     "slate": dict(main="#6E7A9C", trim="#EEF4FB", legs="#2D3556", accent="#FFC54D"),
 }
-HOUSE_MOVERS_MAX = 4                      # moving pieces in one assembled home (each is one small extra draw call)
+HOUSE_MOVERS_MAX = 5                      # moving pieces in one assembled home (each is one small extra draw call)
+HOUSE_HOME_TRIS = (7000, 2500, 800)       # an ASSEMBLED home (body + porch + roof + castle trim). Mid and far are the building's; near is 7,000: the top step alone needs it, and at most three homes are near at once (art/DIRECTION.md 20)
 HOUSE_FENCE_TRIS = (1600, 800, 250)       # the fence round the yard is 42 units of posts and rails: its own budget, beside the building's
+HOUSE_DRESS_TRIS = (1500, 700, 220)        # string lights, the four door things and the smoke together: decorations, counted beside the building as today's game counts them
 
 
-def house_parts(steps, roof=None, theme=None):
-    """The module ids for a set of owned ladder steps: the rule the game follows (W-21, W-41)."""
+def house_parts(steps, roof=None, theme=None, dress=HOUSE_DRESS, smoke=True):
+    """The module ids for a set of owned ladder steps: the rule the game follows (W-21, W-41). The fence is last;
+    the decorations (lights, dress, smoke) stand just before it."""
     st = set(steps)
     fence = "home_fence.fort" if "castle_trim" in st else "home_fence.picket" if "big_porch" in st else "home_fence.rail"
+    deco = ["home_dress." + d for d in HOUSE_DRESS if d in dress]
     if theme:
-        return ["theme_" + theme, fence]
+        return ["theme_" + theme] + deco + [fence]
     body = "s2" if "two_storey" in st else "s1"
     porch = "big" if "big_porch" in st else "lit" if "porch_lights" in st else "stoop"
     rf = roof if roof and roof not in ("plain", "star") and "star_roof" in st else "star" if "star_roof" in st else "plain"
     out = ["home_body." + body, "home_porch." + porch, "home_roof." + rf]
     if "castle_trim" in st:
         out.append("home_castle." + body)
-    return out + [fence]
+    if "porch_lights" in st:
+        deco[:0] = ["home_lights.eave", "home_lights." + ("big" if porch == "big" else "lit")]
+    if smoke and rf in HOUSE_CHIMNEY_ROOFS:
+        deco.append("home_smoke")
+    return out + deco + [fence]
+
+
+def house_split(parts):
+    """(the building's own modules, the decorations, the fence) of a list from house_parts."""
+    deco = [q for q in parts if q.startswith(("home_dress.", "home_lights", "home_smoke"))]
+    return [q for q in parts[:-1] if q not in deco], deco, parts[-1]
 
 # ----------------------------------------------------------------------------------------------------------------
 # Shapes (morph targets). x_ = expression channel, blended live. v_ = variety shape, added once when a look is built.
@@ -453,7 +473,7 @@ def export():
                           bones={n: {"pos": list(d["pos"]), "m": d["m"]} for n, d in band_bones(k).items()}) for k, v in BANDS.items()},
         "building_bones": list(BUILDING_BONES), "motion_kinds": list(MOTION_KINDS),
         "house": dict(footprint=dict(HOUSE_FOOTPRINT, deck_z=list(HOUSE_FOOTPRINT["deck_z"])), wall_top=dict(HOUSE_WALL_TOP), yard_names=list(HOUSE_YARD_NAMES), yard_count=dict(HOUSE_YARD_COUNT),
-                      spots={k: list(v) for k, v in HOUSE_SPOTS.items()}, spot_tol=HOUSE_SPOT_TOL, steps=list(HOUSE_STEPS), roofs=list(HOUSE_ROOFS), themes=list(HOUSE_THEMES),
-                      parts={k: (dict(v) if isinstance(v, dict) else v) for k, v in HOUSE_PARTS.items()}, colours={k: dict(v) for k, v in HOUSE_COLOURS.items()}, movers_max=HOUSE_MOVERS_MAX, fence_tris=list(HOUSE_FENCE_TRIS)),
+                      spots={k: list(v) for k, v in HOUSE_SPOTS.items()}, spot_tol=HOUSE_SPOT_TOL, steps=list(HOUSE_STEPS), roofs=list(HOUSE_ROOFS), themes=list(HOUSE_THEMES), lifted=list(HOUSE_LIFTED), dress=list(HOUSE_DRESS), chimney_roofs=list(HOUSE_CHIMNEY_ROOFS), dress_tris=list(HOUSE_DRESS_TRIS),
+                      parts={k: (dict(v) if isinstance(v, dict) else v) for k, v in HOUSE_PARTS.items()}, colours={k: dict(v) for k, v in HOUSE_COLOURS.items()}, movers_max=HOUSE_MOVERS_MAX, fence_tris=list(HOUSE_FENCE_TRIS), home_tris=list(HOUSE_HOME_TRIS)),
         "clips_core": list(CLIPS_CORE), "clips_pet": list(CLIPS_PET), "clip_fps": CLIP_FPS, "clip_packs": list(CLIP_PACKS), "clip_key_fps": CLIP_KEY_FPS,
     }

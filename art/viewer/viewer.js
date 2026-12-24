@@ -459,6 +459,10 @@
     skyMat.uniforms.top.value.copy(hexv(P.sky[0])); skyMat.uniforms.mid.value.copy(hexv(P.sky[1])); skyMat.uniforms.low.value.copy(hexv(P.sky[2]));
     skyMat.uniforms.night.value = PRESET === "aurora" ? 1 : 0; skyMat.uniforms.a1.value.copy(hexv(SDKit.palette.roles.aurora_green)); skyMat.uniforms.a2.value.copy(hexv(SDKit.palette.roles.aurora_violet));
     addGlowSprites(); camera.updateProjectionMatrix(); bar();
+    if (Q.sil && homes.length) {                                   // flat black on white: only the outline is left to tell one home from another
+      scene.children.forEach(function (c) { if (!(c.userData.house || kitObjects.indexOf(c) >= 0)) c.visible = false; });
+      scene.overrideMaterial = new T.MeshBasicMaterial({ color: 0x141018 }); renderer.setClearColor(0xffffff);
+    }
     var t0 = performance.now();
     (function loop() { draw((performance.now() - t0) / 1000); if (!SDV.last) hud(SDV.stats()); requestAnimationFrame(loop); })();
     draw(0); layoutTags(); SDV.ok = true; return SDV;

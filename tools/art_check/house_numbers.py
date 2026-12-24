@@ -16,7 +16,8 @@ NAMES = ["Cozy Cabin", "Porch Lights", "Big Porch and Yard", "Star Roof", "Two-S
 
 def cost(assets, ids):
     es = [assets[i] for i in ids]
-    home = [e for i, e in zip(ids, es) if not i.startswith("home_fence.")]
+    own = K.house_split(ids)[0]
+    home = [e for i, e in zip(ids, es) if i in own]
     return dict(tris=[sum(e["tris"][l] for e in es) for l in range(3)], house=[sum(e["tris"][l] for e in home) for l in range(3)],
                 movers=sum(len(e.get("motion") or {}) for e in es), bytes=sum(e["bytes"] for e in es), gzip=sum(e["gzip"] for e in es))
 
@@ -37,13 +38,13 @@ def main():
         ids = K.house_parts(K.HOUSE_STEPS[:3], theme=t)
         rows.append((f"theme: {t} (picket fence)", ids, cost(assets, ids)))
     if md:
-        print("| home | triangles near / mid / far (with fence) | house alone | draw calls | bytes | gzip |\n|---|---|---|---|---|---|")
+        print("| home | triangles near / mid / far (all of it) | building alone | draw calls | bytes | gzip |\n|---|---|---|---|---|---|")
     for name, ids, c in rows:
         t, h = c["tris"], c["house"]
         if md:
             print(f"| {name} | {t[0]:,} / {t[1]:,} / {t[2]:,} | {h[0]:,} / {h[1]:,} / {h[2]:,} | {1 + c['movers']} (far: 1) | {c['bytes']:,} | {c['gzip']:,} |")
         else:
-            print(f"{name:30s} tris {t[0]:5d} /{t[1]:5d} /{t[2]:4d}   house alone {h[0]:5d} /{h[1]:5d} /{h[2]:4d}   draws {1 + c['movers']} (far 1)   {c['bytes']:7d} B  gzip {c['gzip']:6d} B   {' + '.join(ids)}")
+            print(f"{name:30s} tris {t[0]:5d} /{t[1]:5d} /{t[2]:4d}   building alone {h[0]:5d} /{h[1]:5d} /{h[2]:4d}   draws {1 + c['movers']} (far 1)   {c['bytes']:7d} B  gzip {c['gzip']:6d} B   {' + '.join(ids)}")
     home = {k: v for k, v in assets.items() if k.startswith(("home_", "theme_"))}
     print(f"{'|' if md else ''} all {len(home)} home files: {sum(v['bytes'] for v in home.values()):,} bytes, {sum(v['gzip'] for v in home.values()):,} gzip")
     return 0

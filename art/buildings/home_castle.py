@@ -9,14 +9,15 @@ from clay import *
 from _house import *
 
 ASSET = dict(id="home_castle", cls="house_part", version=1, title="Snow Castle Trim", variants=["s1", "s2"])
-TX, TZ, TR = 5.32, 2.72, 1.02
+TX, TZ, TR = 5.50, 2.78, 1.10
+TOP, CAP = 3.0, 2.6                                               # how far the towers stand above the wall top, and their caps above that: both caps clear the ridge
 
 
 def tower(sx, H, variant):
     lod = clay.LOD
-    seg = Q(10, 8, 6)
+    seg = Q(9, 6, 5)
     parts = []
-    top = H + 1.55
+    top = H + TOP
     prof = [(TR * 1.12, 0.0), (TR * 1.03, 0.5), (TR * 0.97, top - 0.55), (TR * 1.16, top - 0.30), (TR * 1.16, top), (TR * 0.86, top + 0.02), (TR * 0.86, top - 0.2)]
     if lod == 1:
         prof = [(TR * 1.12, 0.0), (TR * 0.97, top - 0.55), (TR * 1.16, top - 0.30), (TR * 1.16, top), (TR * 0.86, top + 0.02)]
@@ -40,7 +41,7 @@ def tower(sx, H, variant):
             band = lathe([(rr - 0.03, y - 0.08), (rr, y), (rr - 0.03, y + 0.08)], seg, (sx * TX, 0, TZ))
             parts.append(paint(band, mixrole("snow_shade", "ice", 0.4), fam="snow"))
     # the pointed cap
-    cap_h = 2.25
+    cap_h = CAP
     cp = lathe([(TR * 1.22, top + 0.10), (TR * 1.30, top + 0.20), (TR * 0.62, top + 0.2 + cap_h * 0.45), (0.0, top + 0.2 + cap_h)] if lod == 0 else
                [(TR * 1.28, top + 0.12), (0.0, top + 0.2 + cap_h)], seg, (sx * TX, 0, TZ))
     parts.append(paint(cp, slot="legs", slot2="fluff", mix=0.05 + 0.15 * noise(cp["v"], 0.7, 4)))
@@ -74,7 +75,8 @@ def tower(sx, H, variant):
         parts.append(turn(paint(bn, slot="accent", fam="wool"), a, (sx * TX, 0, TZ)))
         st = quadpart([(-hw, y1 - 0.30, rr + 0.012), (hw, y1 - 0.30, rr + 0.012), (hw, y1 - 0.48, rr + 0.016), (-hw, y1 - 0.48, rr + 0.016)], (0, 0, 1))
         parts.append(turn(paint(st, slot="trim", fam="wool"), a, (sx * TX, 0, TZ)))
-        parts.append(turn(paint(bbox((0, y1 + 0.03, rr + 0.03), (hw + 0.07, 0.04, 0.04), 0.0), "brass", fam="metal"), a, (sx * TX, 0, TZ)))
+        if lod == 0:
+            parts.append(turn(paint(bbox((0, y1 + 0.03, rr + 0.03), (hw + 0.07, 0.04, 0.04), 0.0), "brass", fam="metal"), a, (sx * TX, 0, TZ)))
     # the pennant on its pole: the moving piece
     tip = top + 0.2 + cap_h
     parts.append(paint(cyl((sx * TX, tip - 0.25, TZ), 0.04, 1.15, Q(5, 4, 3)), "brass", fam="metal"))
@@ -106,12 +108,18 @@ def pennant(c, L, h, slot="accent", nseg=None):
 def build(lod, variant):
     H = K.HOUSE_WALL_TOP[variant]
     parts = tower(-1, H, variant) + tower(1, H, variant)
+    if lod < 2:                                                  # battlements of packed snow along the ridge: the roofline itself turns castle
+        ry = H + ROOF_RISE + ROOF_EAVE
+        for i, x in enumerate(np.arange(-5.2, 5.21, 1.3)):
+            if abs(x) < 1.2 or abs(x - 2.9) < 0.75:
+                continue                                         # the star tower and the chimney stand there
+            parts.append(paint(sbox((x, ry + 0.30, 0), (0.36, 0.34, 0.30), "y-"), "snow_lit", fam="snow"))
     return finish(parts, ao_dist=1.0, lean_amount=0.02, seed=37, strength=0.55)
 
 
 def motion(variant):
     H = K.HOUSE_WALL_TOP[variant]
-    tip = H + 1.55 + 0.2 + 2.25
+    tip = H + TOP + 0.2 + CAP
     return {"move1": dict(kind="sway", pivot=[-TX, round(tip + 0.86, 3), TZ], axis=[0, 1, 0], deg=16, period=2.6, phase=0.0),
             "move2": dict(kind="sway", pivot=[TX, round(tip + 0.86, 3), TZ], axis=[0, 1, 0], deg=16, period=2.9, phase=0.4)}
 

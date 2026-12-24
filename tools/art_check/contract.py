@@ -514,17 +514,23 @@ def house_rules(ents, reports):
     for th in K.HOUSE_THEMES:
         for castle in (0, 1):
             combos.append((["cabin"] + (["castle_trim"] if castle else []), None, th))
-    worst, fences_told = [0, 0, 0], set()
+    worst, fences_told, deco_told = [0, 0, 0], set(), set()
     for st, roof, th in combos:
         parts = K.house_parts(st, roof, th)
         miss = [q for q in parts if q not in ents]
         if miss:
             bad.append(f"a home with steps {st}{' roof ' + roof if roof else ''}{' theme ' + th if th else ''} needs {miss[0]}, which is not in the kit.")
             continue
-        tr = [sum(ents[q]["tris"][i] for q in parts[:-1]) for i in range(3)]     # the fence (the last part) has its own budget
+        own, deco, _fence = K.house_split(parts)                  # the fence and the decorations have their own budgets
+        tr = [sum(ents[q]["tris"][i] for q in own) for i in range(3)]
+        dt = [sum(ents[q]["tris"][i] for q in deco) for i in range(3)]
         worst = [max(a, b) for a, b in zip(worst, tr)]
-        if any(t > b for t, b in zip(tr, budget)):
-            bad.append(f"the home {' + '.join(parts[:-1])} is {tr} triangles; a building may be {list(budget)}. Thin the heaviest module.")
+        lim = budget if th else K.HOUSE_HOME_TRIS                # a theme is one building file; an assembled home has its own near budget
+        if any(t > b for t, b in zip(tr, lim)):
+            bad.append(f"the home {' + '.join(own)} is {tr} triangles; {'a themed home' if th else 'an assembled home'} may be {list(lim)}. Thin the heaviest module.")
+        if any(t > b for t, b in zip(dt, K.HOUSE_DRESS_TRIS)):
+            bad.append(f"the decorations {' + '.join(deco)} are {dt} triangles; lights, door things and smoke together may be {list(K.HOUSE_DRESS_TRIS)}.") if tuple(deco) not in deco_told else None
+            deco_told.add(tuple(deco))
         if any(t > b for t, b in zip(ents[parts[-1]]["tris"], K.HOUSE_FENCE_TRIS)):
             bad.append(f"{parts[-1]} is {ents[parts[-1]]['tris']} triangles; a fence may be {list(K.HOUSE_FENCE_TRIS)}.") if parts[-1] not in fences_told else None
             fences_told.add(parts[-1])
@@ -541,7 +547,7 @@ def house_rules(ents, reports):
         if need:
             bad.append(f"the home {' + '.join(parts)} has no sock_{need[0]}: an assembled home carries every building socket.")
     if not bad:
-        print(f"homes: {len(combos)} homes the ladder and the themes can ask for; the heaviest levels are {worst} triangles of {list(budget)}")
+        print(f"homes: {len(combos)} homes the ladder and the themes can ask for; the heaviest levels are {worst} triangles of {list(K.HOUSE_HOME_TRIS)}")
     return bad
 
 

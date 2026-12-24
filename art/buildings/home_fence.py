@@ -11,6 +11,8 @@ from _house import *
 
 ASSET = dict(id="home_fence", cls="house_part", version=1, title="Yard fence", variants=["rail", "picket", "fort"])
 RUNS = [((-1.8, 13.5), (-7.4, 13.5)), ((-7.4, 13.5), (-7.4, 6.1)), ((1.8, 13.5), (7.4, 13.5)), ((7.4, 13.5), (7.4, 6.1))]
+SMALL = [((-1.8, 12.7), (-5.9, 12.7)), ((-5.9, 12.7), (-5.9, 6.6)), ((1.8, 12.7), (5.9, 12.7)), ((5.9, 12.7), (5.9, 6.6))]     # the rail fence: a small garden inside the lot (today's five spots are in it)
+ARBOR_H = 3.05
 
 
 def along(a, b, step):
@@ -34,7 +36,7 @@ def lamp_head(c, s=1.0):
 
 def rail(lod):
     parts = []
-    for ri, (a, b) in enumerate(RUNS):
+    for ri, (a, b) in enumerate(SMALL):
         pts = along(a, b, 1.87)
         for i, p in enumerate(pts):
             h = 1.02 + 0.06 * ((i + ri) % 2)
@@ -58,8 +60,10 @@ def picket(lod):
         pts = along(a, b, 1.87)
         d = (A(*b) - A(*a)) / np.linalg.norm(A(*b) - A(*a))
         for i, p in enumerate(pts):
-            gate = (ri in (0, 2) and i == 0)
-            h = 1.55 if gate else 1.12
+            gate = False
+            if ri in (0, 2) and i == 0:                           # the gate posts are the arbor's
+                continue
+            h = 1.12
             parts.append(paint(box((p[0], h / 2, p[1]), (0.15 if gate else 0.11, h / 2, 0.15 if gate else 0.11), 0.04, "y-", big=gate), slot="trim"))
             if gate:
                 parts.append(lamp_head((p[0], h, p[1]), 1.15))
@@ -82,10 +86,38 @@ def picket(lod):
                 pk["v"][pk["v"][:, 1] > h, 0] *= 0.35               # a pointed top: the two upper corners pulled in
                 pk["v"][pk["v"][:, 1] > h, 1] += 0.12
                 parts.append(paint(turn(pk, math.atan2(d[0], d[1]) + math.pi / 2, (c[0], 0, c[1])), slot="trim"))
+    parts += arbor(lod)
     if lod < 2:                                                  # stepping stones from the ramp to the gate
         for i, (x, z, r) in enumerate(((0.10, 8.7, 0.50), (-0.14, 9.75, 0.46), (0.12, 10.8, 0.52), (-0.08, 11.85, 0.47), (0.10, 12.9, 0.5), (0.0, 13.95, 0.55))):
             st = lathe([(r * 0.96, 0.0), (r, 0.035), (r * 0.82, 0.07), (0.0, 0.075)] if lod == 0 else [(r, 0.0), (r * 0.85, 0.07), (0.0, 0.075)], Q(8, 5), (x, 0.0, z), (1.0, 0.78))
             parts.append(paint(wobble(st, 0.012, 0.3, i), mixrole("stone", "snow_shade", 0.35)))
+    return parts
+
+
+def arbor(lod):
+    """The gate of the big yard: two tall posts and a little shingled roof over the gate, snow on it, a lamp under it.
+    With the wider fence it is how the bigger lot shows from across the green."""
+    parts = []
+    z, hx, h = 13.5, 1.8, ARBOR_H
+    for sx in (-1, 1):
+        parts.append(paint(box((sx * hx, h / 2, z), (0.14, h / 2, 0.14), 0.04, "y- y+"), slot="trim"))
+        nrm = A(sx * 0.75, hx + 0.5, 0)
+        nrm /= np.linalg.norm(nrm)
+        q = quadpart([(0, h + 0.85, z - 0.62), (0, h + 0.85, z + 0.62), (sx * (hx + 0.5), h + 0.10, z + 0.62), (sx * (hx + 0.5), h + 0.10, z - 0.62)], tuple(nrm))
+        parts.append(paint(q, slot="legs", slot2="fluff", mix=0.12))
+        if lod < 2:
+            u = quadpart([(0, h + 0.72, z - 0.6), (sx * (hx + 0.46), h - 0.02, z - 0.6), (sx * (hx + 0.46), h - 0.02, z + 0.6), (0, h + 0.72, z + 0.6)], tuple(-nrm))
+            u["ao"] *= 0.7
+            parts.append(paint(u, slot="trim"))
+            for zz in (z - 0.62, z + 0.62):
+                parts.append(paint(span((0, h + 0.78, zz), (sx * (hx + 0.5), h + 0.03, zz), 0.07, 0.16, 0.0), slot="trim"))
+            parts.append(mound((sx * (hx * 0.52), h + 0.55, z), (hx * 0.52, 0.24, 0.56), Q(7, 5), 2, 40 + sx, 0.03, ))
+        else:
+            parts.append(paint(quadpart([(0, h + 1.0, z - 0.5), (0, h + 1.0, z + 0.5), (sx * hx * 0.8, h + 0.55, z + 0.5), (sx * hx * 0.8, h + 0.55, z - 0.5)], tuple(nrm)), "snow_lit", fam="snow"))
+    parts.append(paint(box((0, h - 0.05, z), (hx + 0.2, 0.09, 0.10), 0.03), slot="trim"))
+    g = bbox((0, h - 0.42, z), (0.16, 0.20, 0.16), 0.03 if lod == 0 else 0.0, "y-")
+    g["ao"][:] = 1.0
+    parts.append(paint(g, lambda v: lerp(A(*P.ROLE_RGB["flame"]), A(*P.ROLE_RGB["ember"]), np.clip(np.abs(v[:, 1] - (h - 0.42)) / 0.2, 0, 1)[:, None] * 0.6), fam="glow"))
     return parts
 
 
@@ -160,7 +192,7 @@ def box_field(a, b, h, half_t):
 def far(variant):
     """Beyond the mid distance a fence is a line: one board a run (both faces), the corner and gate posts, the fort's towers."""
     parts = []
-    for ri, (a, b) in enumerate(RUNS):
+    for ri, (a, b) in enumerate(SMALL if variant == "rail" else RUNS):
         if variant == "fort":
             parts.append(paint(span((a[0], 0.55, a[1]), (b[0], 0.55, b[1]), 0.72, 1.1, 0.0, "y- z- z+"), "snow_lit", fam="snow"))
             d = (A(*b) - A(*a)) / np.linalg.norm(A(*b) - A(*a))
@@ -172,7 +204,12 @@ def far(variant):
             for y, hh in ((0.80, 0.14), (0.42, 0.12)) if variant == "rail" else ((0.58, 0.72),):
                 q = span((a[0], y, a[1]), (b[0], y, b[1]), 0.06, hh, 0.0, "z- z+ y- y+")
                 parts.append(paint(q, "timber_light", fam="wood") if variant == "rail" else paint(q, slot="trim", slot2="fluff", mix=0.2))
-    for i, (x, z, gate) in enumerate(((-7.4, 13.5, 0), (7.4, 13.5, 0), (-1.8, 13.5, 1), (1.8, 13.5, 1), (-7.4, 6.1, 0), (7.4, 6.1, 0))):
+    if variant == "picket":
+        parts += arbor(2)
+    cs = ((-5.9, 12.7, 0), (5.9, 12.7, 0), (-1.8, 12.7, 1), (1.8, 12.7, 1), (-5.9, 6.6, 0), (5.9, 6.6, 0)) if variant == "rail" else ((-7.4, 13.5, 0), (7.4, 13.5, 0), (-1.8, 13.5, 1), (1.8, 13.5, 1), (-7.4, 6.1, 0), (7.4, 6.1, 0))
+    for i, (x, z, gate) in enumerate(cs):
+        if gate and variant == "picket":
+            continue
         if variant == "fort":
             r, h = (0.6, 1.95) if gate else (0.8, 1.7) if z > 10 else (0.62, 1.4)
             parts.append(paint(lathe([(r * 1.08, 0.0), (r * 1.02, h), (0.0, h)], 5, (x, 0, z)), "snow_lit", fam="snow"))
@@ -192,7 +229,7 @@ def build(lod, variant):
 def sockets(variant):
     s = {k: SPOT[k] for k in SPOT if k.startswith("fence_") or k in ("yard_2", "yard_3", "yard_4", "yard_5", "yard_6", "yard_7", "mailbox", "landYard")}
     if variant == "picket":
-        s.update(lamp_10=(-1.8, 1.83, 13.5), lamp_11=(1.8, 1.83, 13.5))
+        s.update(lamp_10=(0.0, ARBOR_H - 0.42, 13.5))
     if variant == "fort":
         s.update(lamp_10=(-1.8, 2.25, 13.5), lamp_11=(1.8, 2.25, 13.5))
     return s

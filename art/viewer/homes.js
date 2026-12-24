@@ -1,9 +1,10 @@
 /* homes.js: how a home is put together from kit files, and the viewer's home pages.
    This is the reference reading of art/CONTRACT.md 12 ("Homes"); the game's own assembler (W-track) is built from it.
 
-     SDKit.houseParts(steps, roof, theme) -> the list of kit files of a home (the same rule as kitspec.house_parts)
+     SDKit.houseParts(steps, roof, theme, opt) -> the list of kit files of a home (the same rule as kitspec.house_parts)
      SDKit.house(spec) -> Promise(Group)   spec = { steps: ["cabin", "porch_lights", ...], roof: "candy", theme: "cat",
-                                                    colours: "navy" | { main, trim, legs, accent }, lod: 0 | 1 | 2 }
+                                                    colours: "navy" | { main, trim, legs, accent }, lod: 0 | 1 | 2,
+                                                    dress: ["wreath", "lantern", "mat", "mailbox"] | false, smoke: false }
      SDKit.setHouseLod(home, lod)          SDKit.tickHouse(home, seconds)   (idle motions; reduced motion: do not call)
 
    One home is ONE draw call for everything that stands still (all modules merged, the fence too) plus one small draw
@@ -13,15 +14,19 @@
   "use strict";
   var T = THREE, Kit = window.SDKit, geoCache = {};
 
-  Kit.houseParts = function (steps, roof, theme) {
-    var st = {}; (steps || []).forEach(function (s) { st[s] = 1; });
+  Kit.houseParts = function (steps, roof, theme, opt) {
+    opt = opt || {};
+    var H = Kit.manifest.contract.house, st = {}; (steps || []).forEach(function (s) { st[s] = 1; });
     var fence = "home_fence." + (st.castle_trim ? "fort" : st.big_porch ? "picket" : "rail");
-    if (theme) return ["theme_" + theme, fence];
+    var deco = (opt.dress === false ? [] : (opt.dress || H.dress)).map(function (d) { return "home_dress." + d; });
+    if (theme) return ["theme_" + theme].concat(deco, [fence]);
     var body = st.two_storey ? "s2" : "s1", porch = st.big_porch ? "big" : st.porch_lights ? "lit" : "stoop";
     var rf = (roof && roof !== "plain" && roof !== "star" && st.star_roof) ? roof : st.star_roof ? "star" : "plain";
     var out = ["home_body." + body, "home_porch." + porch, "home_roof." + rf];
     if (st.castle_trim) out.push("home_castle." + body);
-    out.push(fence); return out;
+    if (st.porch_lights) deco.unshift("home_lights.eave", "home_lights." + (porch === "big" ? "big" : "lit"));
+    if (opt.smoke !== false && H.chimney_roofs.indexOf(rf) >= 0) deco.push("home_smoke");
+    return out.concat(deco, [fence]);
   };
 
   /* The colours of a home: a named set or four colours; a theme brings its own and lets the child change some. */
@@ -36,7 +41,7 @@
   };
 
   function yOffset(id, ids) {
-    if (id.indexOf("home_roof.") !== 0) return 0;
+    if (!Kit.manifest.contract.house.lifted.some(function (p) { return id.indexOf(p) === 0; })) return 0;
     var body = ids.filter(function (x) { return x.indexOf("home_body.") === 0; })[0];
     return Kit.manifest.contract.house.wall_top[body.split(".")[1]];
   }
@@ -79,7 +84,7 @@
 
   Kit.house = function (spec) {
     spec = spec || {};
-    var ids = Kit.houseParts(spec.steps || ["cabin"], spec.roof, spec.theme);
+    var ids = Kit.houseParts(spec.steps || ["cabin"], spec.roof, spec.theme, { dress: spec.dress, smoke: spec.smoke });
     if (spec.fence === false) ids = ids.filter(function (x) { return x.indexOf("home_fence.") !== 0; });
     return Promise.all(ids.map(Kit.asset)).then(function (assets) {
       var grp = new T.Group(), themeE = spec.theme ? assets[0].entry : null, mat = Kit.material(Kit.housePalette(spec, themeE));

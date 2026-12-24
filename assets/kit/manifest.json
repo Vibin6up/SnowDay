@@ -1,9 +1,9 @@
 {
  "format": 1,
- "generator": "snowday-art-kit 1.3.0",
+ "generator": "snowday-art-kit 1.4.0",
  "palette_version": 1,
  "contract": {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "classes": {
    "kid_body": {
     "tris": [
@@ -2693,9 +2693,9 @@
      5.6
     ],
     "landYard": [
-     -5.6,
      0.0,
-     5.6
+     0.0,
+     10.6
     ],
     "mailbox": [
      2.3,
@@ -2800,6 +2800,28 @@
     "workshop",
     "aquarium"
    ],
+   "lifted": [
+    "home_roof.",
+    "home_lights.eave",
+    "home_smoke"
+   ],
+   "dress": [
+    "wreath",
+    "lantern",
+    "mat",
+    "mailbox"
+   ],
+   "chimney_roofs": [
+    "plain",
+    "star",
+    "rainbow",
+    "aurora"
+   ],
+   "dress_tris": [
+    1500,
+    700,
+    220
+   ],
    "parts": {
     "body": {
      "two_storey": "home_body.s2",
@@ -2818,12 +2840,17 @@
     "trim": {
      "castle_trim": "home_castle.<body>"
     },
+    "lights": {
+     "porch_lights": "home_lights.eave and home_lights.<porch> (lit or big)"
+    },
+    "dress": "home_dress.wreath, .lantern, .mat and .mailbox: the classic door things every home starts with; the game leaves one out when the child has chosen another",
+    "smoke": "home_smoke on a roof that has a chimney, while somebody is home (M-09)",
     "fence": {
      "castle_trim": "home_fence.fort",
      "big_porch": "home_fence.picket",
      "otherwise": "home_fence.rail"
     },
-    "theme": "theme_<theme> replaces body, porch, roof and trim; the fence stays"
+    "theme": "theme_<theme> replaces body, porch, roof, trim, lights and smoke; the dress and the fence stay"
    },
    "colours": {
     "barn_red": {
@@ -2863,11 +2890,16 @@
      "accent": "#FFC54D"
     }
    },
-   "movers_max": 4,
+   "movers_max": 5,
    "fence_tris": [
     1600,
     800,
     250
+   ],
+   "home_tris": [
+    7000,
+    2500,
+    800
    ]
   },
   "clips_core": [
@@ -2909,7 +2941,7 @@
   "boots_snow": {
    "class": "legwear",
    "version": 2,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Snow boots",
    "file": "boots_snow.glb",
    "bytes": 30140,
@@ -2948,7 +2980,7 @@
   "coat_puffer": {
    "class": "coat",
    "version": 2,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Puffer jacket",
    "file": "coat_puffer.glb",
    "bytes": 61336,
@@ -2996,7 +3028,7 @@
   "ear_phones.cap": {
    "class": "ear_item",
    "version": 2,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Headphones",
    "file": "ear_phones.cap.glb",
    "bytes": 15672,
@@ -3033,7 +3065,7 @@
   "ear_phones": {
    "class": "ear_item",
    "version": 2,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Headphones",
    "file": "ear_phones.glb",
    "bytes": 20740,
@@ -3069,7 +3101,7 @@
   "hair_braids.band": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Two braids",
    "file": "hair_braids.band.glb",
    "bytes": 46812,
@@ -3106,7 +3138,7 @@
   "hair_braids.cap": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Two braids",
    "file": "hair_braids.cap.glb",
    "bytes": 46880,
@@ -3143,7 +3175,7 @@
   "hair_braids.open": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Two braids",
    "file": "hair_braids.open.glb",
    "bytes": 46616,
@@ -3180,7 +3212,7 @@
   "hair_braids.perch": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Two braids",
    "file": "hair_braids.perch.glb",
    "bytes": 46624,
@@ -3217,7 +3249,7 @@
   "hair_crop.band": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Close crop (short)",
    "file": "hair_crop.band.glb",
    "bytes": 25492,
@@ -3254,7 +3286,7 @@
   "hair_crop.cap": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Close crop (short)",
    "file": "hair_crop.cap.glb",
    "bytes": 25192,
@@ -3291,7 +3323,7 @@
   "hair_crop.open": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Close crop (short)",
    "file": "hair_crop.open.glb",
    "bytes": 25252,
@@ -3328,7 +3360,7 @@
   "hair_crop.perch": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Close crop (short)",
    "file": "hair_crop.perch.glb",
    "bytes": 25460,
@@ -3365,7 +3397,7 @@
   "hair_curls.band": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Curly top",
    "file": "hair_curls.band.glb",
    "bytes": 36308,
@@ -3402,7 +3434,7 @@
   "hair_curls.cap": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Curly top",
    "file": "hair_curls.cap.glb",
    "bytes": 35004,
@@ -3439,7 +3471,7 @@
   "hair_curls.open": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Curly top",
    "file": "hair_curls.open.glb",
    "bytes": 36312,
@@ -3476,7 +3508,7 @@
   "hair_curls.perch": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Curly top",
    "file": "hair_curls.perch.glb",
    "bytes": 36320,
@@ -3513,7 +3545,7 @@
   "hair_puffs.band": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Two puffs (coily)",
    "file": "hair_puffs.band.glb",
    "bytes": 48288,
@@ -3550,7 +3582,7 @@
   "hair_puffs.cap": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Two puffs (coily)",
    "file": "hair_puffs.cap.glb",
    "bytes": 48536,
@@ -3587,7 +3619,7 @@
   "hair_puffs.open": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Two puffs (coily)",
    "file": "hair_puffs.open.glb",
    "bytes": 47660,
@@ -3624,7 +3656,7 @@
   "hair_puffs.perch": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Two puffs (coily)",
    "file": "hair_puffs.perch.glb",
    "bytes": 47668,
@@ -3661,7 +3693,7 @@
   "hair_sweep.band": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Side-swept (straight)",
    "file": "hair_sweep.band.glb",
    "bytes": 35136,
@@ -3698,7 +3730,7 @@
   "hair_sweep.cap": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Side-swept (straight)",
    "file": "hair_sweep.cap.glb",
    "bytes": 34660,
@@ -3735,7 +3767,7 @@
   "hair_sweep.open": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Side-swept (straight)",
    "file": "hair_sweep.open.glb",
    "bytes": 34980,
@@ -3772,7 +3804,7 @@
   "hair_sweep.perch": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Side-swept (straight)",
    "file": "hair_sweep.perch.glb",
    "bytes": 35160,
@@ -3809,7 +3841,7 @@
   "hair_waves.band": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Wavy bob",
    "file": "hair_waves.band.glb",
    "bytes": 45828,
@@ -3846,7 +3878,7 @@
   "hair_waves.cap": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Wavy bob",
    "file": "hair_waves.cap.glb",
    "bytes": 45480,
@@ -3883,7 +3915,7 @@
   "hair_waves.open": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Wavy bob",
    "file": "hair_waves.open.glb",
    "bytes": 45772,
@@ -3920,7 +3952,7 @@
   "hair_waves.perch": {
    "class": "hair",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Wavy bob",
    "file": "hair_waves.perch.glb",
    "bytes": 45820,
@@ -3957,7 +3989,7 @@
   "hat_wool": {
    "class": "hat",
    "version": 2,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Wool hat",
    "file": "hat_wool.glb",
    "bytes": 19744,
@@ -3998,29 +4030,29 @@
   "home_body.s1": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Home body",
    "file": "home_body.s1.glb",
-   "bytes": 37552,
-   "gzip": 15217,
-   "sha256": "b31a0bc723e7cee6b603375f4117f735db9d363c399e781448a68328338428cb",
+   "bytes": 40848,
+   "gzip": 16831,
+   "sha256": "d3b5b12095257ec25ae28cbcda27e3f7d328afd9bca7b9583b58bda7c7313cba",
    "tris": [
-    990,
-    234,
+    1122,
+    266,
     118
    ],
    "verts": [
-    878,
-    261,
+    970,
+    285,
     115
    ],
    "lo": [
-    -5.8733,
+    -5.8409,
     0.0,
-    -3.2731
+    -3.2552
    ],
    "hi": [
-    5.8153,
+    5.7557,
     4.0151,
     3.4165
    ],
@@ -4037,37 +4069,37 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_body.py",
-   "source_hash": "a0eaab8ceed66ab8",
+   "source_hash": "253c41fda64aa5fd",
    "variant": "s1"
   },
   "home_body.s2": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Home body",
    "file": "home_body.s2.glb",
-   "bytes": 59184,
-   "gzip": 24409,
-   "sha256": "1149a433c6a99346b6c327f722be052aea3f7a7824e6975f9cf44b95e7861b7e",
+   "bytes": 69204,
+   "gzip": 29280,
+   "sha256": "dad3cd9e31133ca09a06c0c3f1c9a8a4181d83dce5ce94f2482a917845a6a265",
    "tris": [
-    1584,
-    414,
-    200
+    1895,
+    546,
+    238
    ],
    "verts": [
-    1430,
-    448,
-    186
+    1669,
+    534,
+    218
    ],
    "lo": [
-    -5.8733,
+    -5.8409,
     0.0,
-    -3.2731
+    -3.2552
    ],
    "hi": [
-    5.8153,
+    5.7557,
     7.0124,
-    3.4165
+    3.8072
    ],
    "sockets": [
     "door",
@@ -4087,37 +4119,37 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_body.py",
-   "source_hash": "a0eaab8ceed66ab8",
+   "source_hash": "253c41fda64aa5fd",
    "variant": "s2"
   },
   "home_castle.s1": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Snow Castle Trim",
    "file": "home_castle.s1.glb",
-   "bytes": 54776,
-   "gzip": 17156,
-   "sha256": "3ffa1395f684ec09e52938f2d34f5c6885488e38c5636986fc07d84a45df82b3",
+   "bytes": 56712,
+   "gzip": 17770,
+   "sha256": "1f5d66f98341376323cf143c3847bd0ca55be58f69cddbe0c06211acb42edb17",
    "tris": [
-    1016,
-    396,
-    126
+    1104,
+    406,
+    116
    ],
    "verts": [
-    936,
-    376,
-    134
+    1010,
+    360,
+    126
    ],
    "lo": [
-    -6.6202,
+    -6.9026,
     0.0,
-    1.3899
+    -0.3154
    ],
    "hi": [
-    6.6266,
-    9.1249,
-    4.042
+    6.9041,
+    10.9267,
+    4.2053
    ],
    "sockets": [
     "window_20",
@@ -4125,15 +4157,15 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_castle.py",
-   "source_hash": "5ecad22648becaa9",
+   "source_hash": "bcde917b6fcbbeed",
    "variant": "s1",
    "motion": {
     "move1": {
      "kind": "sway",
      "pivot": [
-      -5.32,
-      8.86,
-      2.72
+      -5.5,
+      10.66,
+      2.78
      ],
      "axis": [
       0,
@@ -4147,9 +4179,9 @@
     "move2": {
      "kind": "sway",
      "pivot": [
-      5.32,
-      8.86,
-      2.72
+      5.5,
+      10.66,
+      2.78
      ],
      "axis": [
       0,
@@ -4165,31 +4197,31 @@
   "home_castle.s2": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Snow Castle Trim",
    "file": "home_castle.s2.glb",
-   "bytes": 59092,
-   "gzip": 18828,
-   "sha256": "1071312658d2e97866d9292525258089fce96703bf5a33cffdb4dede662d41d0",
+   "bytes": 60584,
+   "gzip": 19525,
+   "sha256": "51713515b7b915c4f80811af459a1ac14f1e3e6cbaea47c0c7094e642d1f4737",
    "tris": [
-    1176,
-    396,
-    126
+    1248,
+    406,
+    116
    ],
    "verts": [
-    1056,
-    376,
-    134
+    1118,
+    360,
+    126
    ],
    "lo": [
-    -6.612,
+    -6.8917,
     0.0,
-    1.3892
+    -0.3079
    ],
    "hi": [
-    6.6311,
-    12.128,
-    4.0498
+    6.9126,
+    13.9294,
+    4.2107
    ],
    "sockets": [
     "window_20",
@@ -4197,15 +4229,15 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_castle.py",
-   "source_hash": "5ecad22648becaa9",
+   "source_hash": "bcde917b6fcbbeed",
    "variant": "s2",
    "motion": {
     "move1": {
      "kind": "sway",
      "pivot": [
-      -5.32,
-      11.86,
-      2.72
+      -5.5,
+      13.66,
+      2.78
      ],
      "axis": [
       0,
@@ -4219,9 +4251,9 @@
     "move2": {
      "kind": "sway",
      "pivot": [
-      5.32,
-      11.86,
-      2.72
+      5.5,
+      13.66,
+      2.78
      ],
      "axis": [
       0,
@@ -4234,15 +4266,157 @@
     }
    }
   },
+  "home_dress.lantern": {
+   "class": "house_part",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "The classic door things",
+   "file": "home_dress.lantern.glb",
+   "bytes": 7264,
+   "gzip": 2042,
+   "sha256": "6724e4e3531b0f7d9c1ad56f1f3bb86e3b6e55a9cfc065e63a66a60023ca60a0",
+   "tris": [
+    85,
+    38,
+    8
+   ],
+   "verts": [
+    70,
+    40,
+    16
+   ],
+   "lo": [
+    1.061,
+    2.101,
+    2.4826
+   ],
+   "hi": [
+    1.539,
+    2.885,
+    3.126
+   ],
+   "sockets": [
+    "lamp_20"
+   ],
+   "shapes": [],
+   "source": "art/buildings/home_dress.py",
+   "source_hash": "43e7cd5a972d30e8",
+   "variant": "lantern"
+  },
+  "home_dress.mailbox": {
+   "class": "house_part",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "The classic door things",
+   "file": "home_dress.mailbox.glb",
+   "bytes": 8080,
+   "gzip": 2547,
+   "sha256": "50108d96c75c58a934213fcd897c60092bb24288b2dfc79a8ffe80d37bef26df",
+   "tris": [
+    127,
+    64,
+    26
+   ],
+   "verts": [
+    81,
+    44,
+    18
+   ],
+   "lo": [
+    1.9338,
+    0.0,
+    13.2872
+   ],
+   "hi": [
+    2.715,
+    1.88,
+    14.3146
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/buildings/home_dress.py",
+   "source_hash": "43e7cd5a972d30e8",
+   "variant": "mailbox"
+  },
+  "home_dress.mat": {
+   "class": "house_part",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "The classic door things",
+   "file": "home_dress.mat.glb",
+   "bytes": 4628,
+   "gzip": 1040,
+   "sha256": "650089eb319c49adb71bf2e7d4383126a48e58df8f1b27409799ea4ad9095ee1",
+   "tris": [
+    10,
+    6,
+    2
+   ],
+   "verts": [
+    20,
+    12,
+    4
+   ],
+   "lo": [
+    -0.78,
+    0.322,
+    3.23
+   ],
+   "hi": [
+    0.78,
+    0.322,
+    4.07
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/buildings/home_dress.py",
+   "source_hash": "43e7cd5a972d30e8",
+   "variant": "mat"
+  },
+  "home_dress.wreath": {
+   "class": "house_part",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "The classic door things",
+   "file": "home_dress.wreath.glb",
+   "bytes": 9496,
+   "gzip": 3386,
+   "sha256": "9d0ecf86c2a5b105d0d2d316dbc02f35f085bb39ce8c765d5b68dd3eae09176b",
+   "tris": [
+    176,
+    86,
+    30
+   ],
+   "verts": [
+    113,
+    58,
+    20
+   ],
+   "lo": [
+    -0.6064,
+    1.0236,
+    2.4794
+   ],
+   "hi": [
+    0.6059,
+    2.4387,
+    2.87
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/buildings/home_dress.py",
+   "source_hash": "43e7cd5a972d30e8",
+   "variant": "wreath"
+  },
   "home_fence.fort": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Yard fence",
    "file": "home_fence.fort.glb",
    "bytes": 54984,
-   "gzip": 24566,
-   "sha256": "6acb19e300caaa4724df87b78210d0d4b8fa0068689fb079d497533693030c99",
+   "gzip": 24568,
+   "sha256": "3960929eacbf207d4c0ba4de4e3cedf82d25952f8014657331ba3bba3ac8c55b",
    "tris": [
     1581,
     792,
@@ -4283,27 +4457,27 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_fence.py",
-   "source_hash": "85117fc0780d940a",
+   "source_hash": "1c46c0c2f5933ffa",
    "variant": "fort"
   },
   "home_fence.picket": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Yard fence",
    "file": "home_fence.picket.glb",
-   "bytes": 52540,
-   "gzip": 19467,
-   "sha256": "39f4dd183c3ce71e7a354cf06d4b6ca13a586ea7855993b8cbc8f3d704182455",
+   "bytes": 50584,
+   "gzip": 18688,
+   "sha256": "fa04be9915a5c8a4c5b80daa3f9ef0b05851cd4a00d4ccab59ffb28a5287a22c",
    "tris": [
-    1544,
-    688,
-    96
+    1444,
+    618,
+    102
    ],
    "verts": [
-    1066,
-    524,
-    96
+    1022,
+    494,
+    124
    ],
    "lo": [
     -7.5648,
@@ -4312,7 +4486,7 @@
    ],
    "hi": [
     7.5666,
-    2.1979,
+    4.0571,
     14.3724
    ],
    "sockets": [
@@ -4323,7 +4497,6 @@
     "fence_4",
     "fence_5",
     "lamp_10",
-    "lamp_11",
     "landYard",
     "mailbox",
     "yard_2",
@@ -4335,37 +4508,37 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_fence.py",
-   "source_hash": "85117fc0780d940a",
+   "source_hash": "1c46c0c2f5933ffa",
    "variant": "picket"
   },
   "home_fence.rail": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Yard fence",
    "file": "home_fence.rail.glb",
-   "bytes": 37572,
-   "gzip": 11983,
-   "sha256": "b73d9c813c5bc565f8408e2cd71dca95b71d0ad4e33f92f32fa9f120c7906b45",
+   "bytes": 30884,
+   "gzip": 10047,
+   "sha256": "0c54440833f5fd480f45b061c39ca86eae09b4a1a6064c89edae405831b547e1",
    "tris": [
-    944,
-    500,
+    720,
+    396,
     92
    ],
    "verts": [
-    670,
-    400,
+    514,
+    320,
     112
    ],
    "lo": [
-    -7.5641,
+    -6.0765,
     0.0,
-    5.9119
+    6.4162
    ],
    "hi": [
-    7.6134,
-    1.2218,
-    13.6935
+    6.1133,
+    1.2158,
+    12.8916
    ],
    "sockets": [
     "fence_0",
@@ -4385,104 +4558,229 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_fence.py",
-   "source_hash": "85117fc0780d940a",
+   "source_hash": "1c46c0c2f5933ffa",
    "variant": "rail"
+  },
+  "home_lights.big": {
+   "class": "house_part",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Porch Lights: the strings",
+   "file": "home_lights.big.glb",
+   "bytes": 23488,
+   "gzip": 6779,
+   "sha256": "e18c05b1d7817dcc52563c6f3fc061d75927bdc86a654a42f3e10866f2964abd",
+   "tris": [
+    544,
+    165,
+    56
+   ],
+   "verts": [
+    446,
+    220,
+    84
+   ],
+   "lo": [
+    -7.6059,
+    2.19,
+    -1.9
+   ],
+   "hi": [
+    7.6059,
+    5.02,
+    6.23
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/buildings/home_lights.py",
+   "source_hash": "12f1c870fbac850b",
+   "variant": "big"
+  },
+  "home_lights.eave": {
+   "class": "house_part",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Porch Lights: the strings",
+   "file": "home_lights.eave.glb",
+   "bytes": 16304,
+   "gzip": 4674,
+   "sha256": "5f66b1cc9dd95b88b14ca36b196392d7a37a6e0049237fa4aedfce97ee20d38d",
+   "tris": [
+    344,
+    105,
+    36
+   ],
+   "verts": [
+    280,
+    140,
+    54
+   ],
+   "lo": [
+    -5.8759,
+    -1.25,
+    -0.05
+   ],
+   "hi": [
+    5.8759,
+    2.6049,
+    3.56
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/buildings/home_lights.py",
+   "source_hash": "12f1c870fbac850b",
+   "variant": "eave"
+  },
+  "home_lights.lit": {
+   "class": "house_part",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Porch Lights: the strings",
+   "file": "home_lights.lit.glb",
+   "bytes": 11260,
+   "gzip": 3355,
+   "sha256": "e7c459f23febc7a97cff2af324ebe4a67ace7070d861e073d22a628df17cc241",
+   "tris": [
+    212,
+    63,
+    16
+   ],
+   "verts": [
+    174,
+    84,
+    24
+   ],
+   "lo": [
+    -6.35,
+    2.47,
+    5.3283
+   ],
+   "hi": [
+    6.35,
+    5.02,
+    6.23
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/buildings/home_lights.py",
+   "source_hash": "12f1c870fbac850b",
+   "variant": "lit"
   },
   "home_porch.big": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Home porch",
    "file": "home_porch.big.glb",
-   "bytes": 60504,
-   "gzip": 24285,
-   "sha256": "163d96d9b0b9a1e65f5e0dd78bdeccbafaa9869a416edb86c6ca5736c4023d99",
+   "bytes": 95004,
+   "gzip": 31105,
+   "sha256": "22957cf59538fb7b637f7ff8e0534602b7bc58cfba8b4c916b6cf7c976bbfe42",
    "tris": [
-    1696,
-    480,
-    225
+    2063,
+    706,
+    207
    ],
    "verts": [
-    1344,
-    470,
-    271
+    1646,
+    651,
+    265
    ],
    "lo": [
-    -5.5532,
+    -7.5606,
     0.0,
-    2.4975
+    -1.7575
    ],
    "hi": [
-    5.5408,
-    4.496,
+    7.5485,
+    6.3035,
     8.1138
    ],
    "sockets": [
     "lamp_0",
     "lamp_1",
     "lamp_2",
-    "lamp_3",
-    "lamp_4",
+    "lamp_5",
+    "lamp_6",
     "ramp",
     "yard_0",
     "yard_1"
    ],
    "shapes": [],
    "source": "art/buildings/home_porch.py",
-   "source_hash": "9f0083064b2acd67",
-   "variant": "big"
+   "source_hash": "580c0690f5913aad",
+   "variant": "big",
+   "motion": {
+    "move1": {
+     "kind": "sway",
+     "pivot": [
+      -5.0,
+      2.82,
+      4.05
+     ],
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "deg": 5,
+     "period": 3.7,
+     "phase": 0.2
+    }
+   }
   },
   "home_porch.lit": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Home porch",
    "file": "home_porch.lit.glb",
-   "bytes": 33024,
-   "gzip": 13089,
-   "sha256": "9d6ab33d9d7635b1eff520eae69644f01f4c5ec16058aa8d48701338332e2882",
+   "bytes": 41160,
+   "gzip": 15997,
+   "sha256": "6d14a69157e7112ed7b8d90779ea9710df8f56dbe00ff710365a2e2e447d2e73",
    "tris": [
-    876,
-    282,
-    105
+    1119,
+    374,
+    155
    ],
    "verts": [
-    656,
-    260,
-    143
+    840,
+    327,
+    177
    ],
    "lo": [
-    -3.5562,
+    -7.0083,
     0.0,
     2.5019
    ],
    "hi": [
-    3.5566,
-    4.496,
+    6.9997,
+    6.3034,
     8.1138
    ],
    "sockets": [
     "lamp_0",
     "lamp_1",
     "lamp_2",
+    "lamp_5",
+    "lamp_6",
     "ramp",
     "yard_0",
     "yard_1"
    ],
    "shapes": [],
    "source": "art/buildings/home_porch.py",
-   "source_hash": "9f0083064b2acd67",
+   "source_hash": "580c0690f5913aad",
    "variant": "lit"
   },
   "home_porch.stoop": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Home porch",
    "file": "home_porch.stoop.glb",
    "bytes": 20696,
-   "gzip": 7326,
-   "sha256": "6b0f8a3bae2ae1816d784430f95a782533220fa92b47de67628732ee1ec0abcc",
+   "gzip": 7325,
+   "sha256": "1f786dfdbaeb46432024070b92c735f8411fcf7534ac9435eb7922901f14ebf2",
    "tris": [
     454,
     230,
@@ -4510,18 +4808,18 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_porch.py",
-   "source_hash": "9f0083064b2acd67",
+   "source_hash": "580c0690f5913aad",
    "variant": "stoop"
   },
   "home_roof.aurora": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Home roof",
    "file": "home_roof.aurora.glb",
    "bytes": 58544,
    "gzip": 25076,
-   "sha256": "da851e9b93f51cb7eb9d3defe6ddca88cbf8ae725b7b8087c5fd606aab21ff6a",
+   "sha256": "d28c2b85e03d462bb2731d5d7e06923a1574986ef45f19a37bcb5b7b3e770a0e",
    "tris": [
     1336,
     709,
@@ -4559,18 +4857,18 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_roof.py",
-   "source_hash": "02fe485e5ccaa15f",
+   "source_hash": "3df564cfdc9efab1",
    "variant": "aurora"
   },
   "home_roof.candy": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Home roof",
    "file": "home_roof.candy.glb",
    "bytes": 86076,
-   "gzip": 26384,
-   "sha256": "b75f6d052c7a173e702fc6b882c0eae59ac0729aca382ca549fe222e66ef899e",
+   "gzip": 26385,
+   "sha256": "41b400ae22eef4ef582c88288601e462e5325155290248a3e3b7857e2f05e1e9",
    "tris": [
     1326,
     693,
@@ -4606,7 +4904,7 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_roof.py",
-   "source_hash": "02fe485e5ccaa15f",
+   "source_hash": "3df564cfdc9efab1",
    "variant": "candy",
    "motion": {
     "move1": {
@@ -4629,12 +4927,12 @@
   "home_roof.icecrown": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Home roof",
    "file": "home_roof.icecrown.glb",
    "bytes": 58212,
-   "gzip": 25031,
-   "sha256": "e7097ffd0ba030a0eab22c1887818eb9a6fbe69890c3427c15df1a9e62e418d9",
+   "gzip": 25032,
+   "sha256": "b144f5b43945fef7e9744a8723094c3ee3e57b1366ffc28456ba91db63a833d5",
    "tris": [
     1375,
     792,
@@ -4670,18 +4968,18 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_roof.py",
-   "source_hash": "02fe485e5ccaa15f",
+   "source_hash": "3df564cfdc9efab1",
    "variant": "icecrown"
   },
   "home_roof.plain": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Home roof",
    "file": "home_roof.plain.glb",
    "bytes": 53500,
    "gzip": 25077,
-   "sha256": "b99053c5d6ecb1750c700fd42ff1ab736fd04118c2d51e2d8dc2b7a667f303f4",
+   "sha256": "f8225f588e6322d3bf07d4d23790cd445935916ceb90b9ae9d86a7e4fb920e9f",
    "tris": [
     1342,
     666,
@@ -4719,18 +5017,18 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_roof.py",
-   "source_hash": "02fe485e5ccaa15f",
+   "source_hash": "3df564cfdc9efab1",
    "variant": "plain"
   },
   "home_roof.rainbow": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Home roof",
    "file": "home_roof.rainbow.glb",
    "bytes": 53604,
-   "gzip": 22818,
-   "sha256": "e79440debca0933db9fad701c88aab964890e22ff12ed3bed21a088fbfab75f5",
+   "gzip": 22821,
+   "sha256": "a75702f63d0bfcb81a1da24250263852a1d9074f2591ab1ce8ae8e0e7613767d",
    "tris": [
     1249,
     733,
@@ -4768,36 +5066,36 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_roof.py",
-   "source_hash": "02fe485e5ccaa15f",
+   "source_hash": "3df564cfdc9efab1",
    "variant": "rainbow"
   },
   "home_roof.star": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Home roof",
    "file": "home_roof.star.glb",
-   "bytes": 81500,
-   "gzip": 28521,
-   "sha256": "31500674d199c268b33630d309b429360049430afc2464afc42a09aedb071501",
+   "bytes": 87344,
+   "gzip": 30661,
+   "sha256": "be134738b4490581b0590d59b5d893a382b5a21fe61a76cf0b64796181e2e5f7",
    "tris": [
-    1414,
-    828,
-    146
+    1568,
+    832,
+    192
    ],
    "verts": [
-    1265,
-    759,
-    171
+    1389,
+    756,
+    215
    ],
    "lo": [
-    -5.7238,
+    -5.7028,
     -1.0902,
     -3.3465
    ],
    "hi": [
     5.7031,
-    5.7427,
+    9.0651,
     3.499
    ],
    "sockets": [
@@ -4817,14 +5115,14 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_roof.py",
-   "source_hash": "02fe485e5ccaa15f",
+   "source_hash": "3df564cfdc9efab1",
    "variant": "star",
    "motion": {
     "move1": {
      "kind": "sway",
      "pivot": [
-      -1.9,
-      4.75,
+      0.0,
+      6.95,
       0.0
      ],
      "axis": [
@@ -4832,7 +5130,7 @@
       0,
       1
      ],
-     "deg": 9,
+     "deg": 8,
      "period": 3.4,
      "phase": 0.0
     }
@@ -4841,12 +5139,12 @@
   "home_roof.toadstool": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Home roof",
    "file": "home_roof.toadstool.glb",
    "bytes": 33340,
-   "gzip": 15965,
-   "sha256": "8673b0e776acf92a54d7985c562ea02f6765e8d9e8358bcef2c48c7278348daa",
+   "gzip": 15964,
+   "sha256": "14498e8ccca77a8bdc2385ba46cb413cdccf3ef7e784f73db6f019593b16de5c",
    "tris": [
     966,
     320,
@@ -4882,18 +5180,18 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_roof.py",
-   "source_hash": "02fe485e5ccaa15f",
+   "source_hash": "3df564cfdc9efab1",
    "variant": "toadstool"
   },
   "home_roof.woolhat": {
    "class": "house_part",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Home roof",
    "file": "home_roof.woolhat.glb",
    "bytes": 49740,
    "gzip": 21027,
-   "sha256": "0ac6a68cb06514ccd0211a84810932a27fd3b4ff8dc0329594b4af8fa3c4dcba",
+   "sha256": "2bf4f6d6c10ef66da0825424bc496afea33092010bdac6d479654c600f64f95c",
    "tris": [
     1257,
     656,
@@ -4929,13 +5227,64 @@
    ],
    "shapes": [],
    "source": "art/buildings/home_roof.py",
-   "source_hash": "02fe485e5ccaa15f",
+   "source_hash": "3df564cfdc9efab1",
    "variant": "woolhat"
+  },
+  "home_smoke": {
+   "class": "house_part",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Chimney smoke",
+   "file": "home_smoke.glb",
+   "bytes": 10896,
+   "gzip": 3212,
+   "sha256": "2e227f1f0a0dd701ec245e49ecfe8a6699d3a85065aafb19561425335f815c7d",
+   "tris": [
+    168,
+    80,
+    24
+   ],
+   "verts": [
+    92,
+    48,
+    18
+   ],
+   "lo": [
+    2.333,
+    4.8016,
+    -1.22
+   ],
+   "hi": [
+    4.1452,
+    8.1252,
+    0.1304
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/buildings/home_smoke.py",
+   "source_hash": "54a0983fdd23da61",
+   "motion": {
+    "move1": {
+     "kind": "spin",
+     "pivot": [
+      2.9,
+      4.62,
+      -0.55
+     ],
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "period": 9.0,
+     "phase": 0.0
+    }
+   }
   },
   "kid_body": {
    "class": "kid_body",
    "version": 2,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Kid body (base layer)",
    "file": "kid_body.glb",
    "bytes": 84584,
@@ -4987,7 +5336,7 @@
   "kid_head": {
    "class": "head",
    "version": 2,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Kid head",
    "file": "kid_head.glb",
    "bytes": 201356,
@@ -5069,7 +5418,7 @@
   "legs_snowpants": {
    "class": "legwear",
    "version": 2,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Snow trousers",
    "file": "legs_snowpants.glb",
    "bytes": 32652,
@@ -5111,7 +5460,7 @@
   "mitts_wool": {
    "class": "legwear",
    "version": 2,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Wool mittens",
    "file": "mitts_wool.glb",
    "bytes": 22704,
@@ -5153,7 +5502,7 @@
   "prop_lantern": {
    "class": "prop_small",
    "version": 2,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Porch lantern",
    "file": "prop_lantern.glb",
    "bytes": 26216,
@@ -5191,7 +5540,7 @@
   "prop_snowman": {
    "class": "prop_small",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Snowman yard decoration",
    "file": "prop_snowman.glb",
    "bytes": 27344,
@@ -5227,7 +5576,7 @@
   "scarf_knit": {
    "class": "legwear",
    "version": 2,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Knitted scarf",
    "file": "scarf_knit.glb",
    "bytes": 16872,
@@ -5262,7 +5611,7 @@
   "theme_aquarium": {
    "class": "building",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Aquarium house",
    "file": "theme_aquarium.glb",
    "bytes": 173380,
@@ -5395,7 +5744,7 @@
   "theme_cat": {
    "class": "building",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Cat house",
    "file": "theme_cat.glb",
    "bytes": 114184,
@@ -5500,7 +5849,7 @@
   "theme_dog": {
    "class": "building",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Dog house",
    "file": "theme_dog.glb",
    "bytes": 124752,
@@ -5620,7 +5969,7 @@
   "theme_icecastle": {
    "class": "building",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Ice castle",
    "file": "theme_icecastle.glb",
    "bytes": 127256,
@@ -5757,7 +6106,7 @@
   "theme_snowfort": {
    "class": "building",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Snow fort",
    "file": "theme_snowfort.glb",
    "bytes": 140536,
@@ -5876,7 +6225,7 @@
   "theme_workshop": {
    "class": "building",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Toy workshop",
    "file": "theme_workshop.glb",
    "bytes": 195576,
@@ -6010,7 +6359,7 @@
   "tree_pine": {
    "class": "tree",
    "version": 1,
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "title": "Snowy pine",
    "file": "tree_pine.glb",
    "bytes": 27152,
@@ -6045,10 +6394,10 @@
   }
  },
  "totals": {
-  "files": 61,
-  "bytes": 3353896,
-  "gzip": 1443767,
-  "tris_lod0": 81535,
+  "files": 69,
+  "bytes": 3501892,
+  "gzip": 1487756,
+  "tris_lod0": 84244,
   "clips": 36,
   "clip_bytes": 175228,
   "clip_gzip": 101759
@@ -6056,7 +6405,7 @@
  "clips": {
   "clips_core": {
    "file": "clips_core.glb",
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "bytes": 59100,
    "gzip": 32682,
    "sha256": "bf156e3357bf48d3d4a426bdab9db27632e902955a51a9ad5e8df10cc77220d4",
@@ -6227,7 +6576,7 @@
   },
   "clips_emote": {
    "file": "clips_emote.glb",
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "bytes": 35692,
    "gzip": 16839,
    "sha256": "7f8dff42c2f9bfacb1d0cceb2e5f5db7708055399590c5fde249e6a6b8ebc0a6",
@@ -6372,7 +6721,7 @@
   },
   "clips_game": {
    "file": "clips_game.glb",
-   "contract": "1.3.0",
+   "contract": "1.4.0",
    "bytes": 80436,
    "gzip": 52238,
    "sha256": "a9525e5e661c8e74c1f61b0e89c03c1f209dafcba88af661a6e9b0cebe7abad7",
