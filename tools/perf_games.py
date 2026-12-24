@@ -33,12 +33,14 @@ Exit code: 0 inside the budget, 1 over it (or a game failed), 2 wrong use.
 
 The budget is tests/perf/games-budget.json; its "allowed" part says how far over a number may go, and why. Counts are
 compared closely. Times in software drawing follow how busy the computer is, so they get a wide margin: they catch a
-game that became twice as slow, not one that became a tenth slower. Only a real Chromebook shows real frames per second
-(docs/SPEED-TEST.md).
+game that became twice as slow, not one that became a tenth slower. On another computer than the budget's (GitHub's, say)
+the times are not compared at all, only the counts and the five plays. Only a real Chromebook shows real frames per
+second (docs/SPEED-TEST.md). tools/test_games_speed.py is this same run for tools/qa/run.py and the nightly list.
 """
 import argparse, json, os, re, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot
+from qa import driver
 
 BUDGET = os.path.join(shot.ROOT, "tests", "perf", "games-budget.json")
 SOFTWARE = re.compile(r"SwiftShader|llvmpipe|Basic Render", re.I)
@@ -174,7 +176,8 @@ class Lap:
                 "settings": {"v": 3, "roamLimit": 0, "unlockAllGames": True, "quality": a.level}}
         # the graphics level is this computer's own choice, kept apart from the players (save.js): the engine reads it before the save
         inject = INJECT + "\ntry { localStorage.setItem('snowDay.device.v1', JSON.stringify({ quality: '%s' })); } catch (e) {}" % a.level
-        self.b = shot.Browser({"w": 1366, "h": 768, "root": a.root, "seed": seed, "inject": inject,
+        self.faults = []   # what the driver finds wrong by itself: errors in the page, missing files, a lost 3D picture, a dead browser
+        self.b = driver.Browser({"w": 1366, "h": 768, "root": a.root, "seed": seed, "inject": inject, "on_fault": self.faults.append,
                                "args": ["--enable-precise-memory-info", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]})
     def __enter__(self): return self
     def __exit__(self, *x): self.b.close()
@@ -230,12 +233,13 @@ def leak_table(leaks):
 def compare(report, budget, whole=True):
     """Problems as text: one for every number over its budget. whole: every place of the budget must be there."""
     bad, allowed, want = [], budget["allowed"], budget["places"]
+    here = report.get("host") == budget.get("host")   # times mean something only on the computer the budget was measured on
     for g, w in want.items():
         got = report["places"].get(g)
         if not got and not whole: continue
         if not got or got.get("error") or "frame" not in got: bad.append(f"{g}: no numbers" + (f" ({got['error']})" if got and got.get("error") else "")); continue
         for key, rule in allowed.items():
-            if key == "why" or w.get(key) is None or got.get(key) is None: continue
+            if key == "why" or w.get(key) is None or got.get(key) is None or (rule.get("kind") == "time" and not here): continue
             limit = w[key] * (1 + rule["percent"] / 100) + rule["plus"]
             if got[key] > limit: bad.append(f"{g}: {key} {got[key]}, the budget is {w[key]} (at most {limit:.1f})")
     grow = budget["fivePlays"]
@@ -309,7 +313,11 @@ def finish(a, report, budget, t0, runs):
         set_budget(report, budget, runs); print(f"budget written to {os.path.relpath(BUDGET, shot.ROOT)}"); sys.exit(0)
     if not budget or not budget.get("places"): print("no budget yet: nothing compared")
     elif not SOFTWARE.search(report["chip"]) or report.get("level") != "low" or report.get("throttle") != 4 or report.get("changed"): print("not the budget's conditions: nothing compared")
-    else: bad += compare(report, budget, whole=len(places) >= len(budget["places"]))
+    else:
+        if report.get("host") != budget.get("host"): print(f"another computer than the budget's ({budget.get('host')}): the counts and the five plays are compared, the times are not")
+        bad += compare(report, budget, whole=len(places) >= len(budget["places"]))
+    for p in bad: driver.check(False, p)   # for tools/test_games_speed.py, which runs this below qa/driver.py
+    driver.check(True, "measured")
     for p in bad: print("FAIL " + p)
     print(f"perf_games: {'FAIL, ' + str(len(bad)) + ' problem(s)' if bad else 'ok'} ({time.time() - t0:.0f} s)")
     sys.exit(1 if bad else 0)
@@ -356,7 +364,7 @@ def main():
                 r = places[g]
                 print(f"  {time.time() - t0:4.0f} s  {g}: " + (r.get("error") or f"frame {r['frame']} ms, p95 {r['p95']}, cpu {r['cpu']}, {r['calls']} calls, {r['triangles']} triangles"), flush=True)
                 for name, ms, share in r.get("hot") or []: print(f"          {share:3d}%  {ms:6d} ms  {name}")
-            errors = [e[:300] for e in dict.fromkeys(b.errors()) if e.startswith(("[PAGE ERROR]", "[console.error]"))] + ["missing file: " + f for f in dict.fromkeys(b.srv.missing)]
+            b.listen(); errors = [e[:300] for e in dict.fromkeys(lap.faults)]
             report = {"what": "Snow Day games on a slow computer", "v": 1, "date": time.strftime("%Y-%m-%d", time.gmtime()), "chip": lap.chip, "host": host(), "screen": "1366x768", "throttle": a.throttle, "level": a.level,
                       "secs": a.secs, **({"changed": True} if changed else {}), "build": subprocess.run(["git", "-C", shot.ROOT, "rev-parse", "--short=10", "HEAD"], capture_output=True, text=True).stdout.strip(),
                       "places": places, "leaks": leaks, "errors": errors}
@@ -364,7 +372,8 @@ def main():
     with open(a.out, "w", encoding="utf-8") as fh: json.dump(report, fh, indent=1)
     print("numbers: " + a.out)
     if not a.settle: finish(a, report, budget, t0, 1)
-    for p in report["problems"]: print("FAIL " + p)
+    for p in report["problems"]: print("FAIL " + p); driver.check(False, p)
+    driver.check(True, "watched")
     print(f"perf_games: {'FAIL, ' + str(len(report['problems'])) + ' problem(s)' if report['problems'] else 'ok'} ({time.time() - t0:.0f} s)")
     sys.exit(1 if report["problems"] else 0)
 
