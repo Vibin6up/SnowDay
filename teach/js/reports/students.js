@@ -1,5 +1,6 @@
 /* Every student in one list, each with a way to their own report. */
-import { Pick, html, plural } from "../ui.js";
+import { html, plural } from "../ui.js";
+import { Pick } from "../windows.js";
 import { query, turn, write } from "./address.js";
 import { BandBar, BandLegend, RateBar, Trend } from "./charts.js";
 import { Frame, num, short, useReport } from "./data.js";

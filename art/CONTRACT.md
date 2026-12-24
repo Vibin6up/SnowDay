@@ -1,4 +1,4 @@
-# The Snow Day model contract (version 1.0.0)
+# The Snow Day model contract (version 1.1.0)
 
 This is the fixed interface between the art and the game. A model that keeps it can be re-made, re-sculpted or
 replaced with a hand-made one, and no game code changes (decision D58). A model that breaks it does not ship:
@@ -28,12 +28,18 @@ variety and skin · 11 animation clips · 12 the manifest · 13 versions and rol
 | `NORMAL` | int8 ×3, normalised (+1 pad) | unit normal |
 | `COLOR_0` | uint8 ×4, normalised | RGB = colour, **linear**. A = baked shade (1 = open sky, 0 = tucked away) |
 | `_SD` | uint8 ×4 | slot A, slot B, mix A→B (0 to 255), surface family |
-| `JOINTS_0`, `WEIGHTS_0` | uint8 ×4 each | rigged files only; weights sum to 255; at most 4 bones a vertex |
+| `JOINTS_0`, `WEIGHTS_0` | uint8 ×4 each | rigged files only (`kid_body`, `head`, `coat`, `legwear`); the joint number is the bone's place in the list of section 6; weights sum to 255; at most 4 bones a vertex |
 
 - Indices are 16-bit: at most 65,535 vertices in a detail level.
 - `COLOR_0` already holds the default look (default slot colours mixed in), so any stock glTF viewer shows the asset
   correctly without our shader.
 - Shapes (morph targets) are `POSITION` differences only, int16 normalised, named in `mesh.extras.targetNames`.
+  A shape that moves at most 55 % of the vertices is stored as a **sparse accessor** (core glTF 2.0, read by the
+  vendored r128 loader): the new head's 14 shapes take 194 KB instead of about 480.
+- **A rigged file carries weights and no skeleton.** There is no glTF `skin` object, no bone nodes and no inverse
+  bind matrices in a kit file: the one skeleton of a child lives in the manifest (`contract.kid_bones`,
+  `contract.kid_rest`, `contract.bands.<band>.bones`), so a coat made next year binds to the same bones as the body
+  made today, and a file cannot carry a wrong skeleton. (Stock viewers therefore show a rigged file in its rest pose.)
 
 **Reading a file:** the root node is named after the asset id and carries `extras.sd = {contract, id, class, slot?,
 fit?, variant?}`. Its children are `<id>_lod0`, `<id>_lod1`, `<id>_lod2` (each one mesh, one primitive, with a
@@ -101,7 +107,11 @@ before gzip (all three levels together):
 | `building` | 6,000 | 2,500 | 800 | 260 | 14.0 |
 
 A dressed child: 8,000 / 4,000 / 900 triangles and **2 draw calls** (body with everything worn merged into one
-skinned mesh; head with hair and hat merged into another). Bones: child 25 (limit 28), pet 13 or 9 (limit 16), ride
+skinned mesh; head with hair and hat merged into another; at the far level both are merged into **1**). The figure
+covers the body or its outfit, the head, the hair and **one** item from the slots `head_top, ears, eyes, back`; each
+further item from those slots may add its own class budget (`contract.kid_extra_slots`, `kitspec.kid_budget()`).
+Measured (section 11 of `DIRECTION.md`): the default winter child is 7,184 / 3,520 / 803; with a wool hat and
+headphones 7,856 / 4,091 / 947 against 8,700 / 4,350 / 1,020. Bones: child 25 (limit 28), pet 13 or 9 (limit 16), ride
 6, building 4, props 0. Scene targets: town 90 draw calls (130 with children) and 160,000 triangles; low mode 45 (75)
 and 90,000; a mini-game 70 and 120,000. Reasons for each number: `art/DIRECTION.md`, "Budgets".
 
@@ -115,10 +125,28 @@ Fixed names and fixed order (the order is the joint index in every clip and ever
 - **Four-legged pet, 13:** `root, hips, spine, neck, head, earL, earR, legFL, legFR, legBL, legBR, tail, tail2`.
 - **Two-legged pet (birds, penguin), 9:** `root, hips, spine, head, wingL, wingR, legL, legR, tail`.
 
-Rest pose: every bone's rest rotation is identity, arms 24° from straight down, feet on y = 0, facing +Z. One
-skeleton serves all three grade bands: a band is a table of bone positions (`contract.bands`), not a new rig, so
-every clip plays on every band. A hand is one bone: mittens are one shape with a thumb; bare hands have a thumb and
-four short fingers as geometry at the near level, posed by clips through a few hand shapes, not finger bones (A-14).
+Rest pose: every bone's rest rotation is identity, arms 24° from straight down, feet on y = 0, facing +Z. Rest
+positions (grades 2-3) are `contract.kid_rest`.
+
+**One set of files serves all three grade bands.** A band is a table, `contract.bands.<band>.bones`: for every bone
+a rest position and a 3×3 matrix (a stretch along the bone and a thickness across it; identity for `head`, `eyeL`,
+`eyeR`, `tail`: one head size). To build a child of a band, a vertex at `p` with weights `w_b` goes to
+`sum_b w_b · (pos_band[b] + M_band[b] · (p − rest[b]))`, once, when the look is built; after that it is an ordinary
+skinned mesh on a skeleton whose rest positions are `pos_band`. So no file, clip or wearable exists three times, and
+every clip plays on every band. `contract.bands.<band>` also gives the measured `height, heads, legs, shoulder, arm,
+leg, hand, foot, head_pivot` for cameras, name tags and seats. Reference code: `SDKit.kid()` in `art/viewer/clay.js`.
+
+**Joints.** Shoulders and hips are ball joints hidden inside the coat and the seat; elbows and knees are blend zones
+of fixed width in which the weight moves smoothly from one bone to the next (no pinching at 135°: pose sheet
+`art/refs/kid_poses.jpg`). Boots and mittens are rigid on `footL/R` and `handL/R`.
+
+**Hands.** A hand is one bone. The default hand is a mitten: a palm, a thumb and one finger block. Two shapes close
+it: `h_gripL`, `h_gripR` (0 = open for waving, 1 = closed round a snowball, a rod or a rope; a held thing goes on
+the `handL` / `handR` socket). Only `kid_body` and the piece in the `hands` slot may carry `h_` shapes. Bare hands
+with separate fingers are a later `hands` item with the same two shapes, not more bones.
+
+**Eyes.** `eyeL` and `eyeR` pivot at `contract.eye_ball.pivot` (0.064, 0.085, 0.078 in head space, mirrored) and
+turn at most 12° left or right and 9° up or down (`yaw_max`, `pitch_max`); past that the iris leaves the opening.
 
 ## 7. Sockets
 
@@ -128,7 +156,7 @@ A socket is an empty node `sock_<name>` with unit scale; its +Y is up and +Z poi
 | class | sockets | used for |
 |---|---|---|
 | `head` | `crown, brow, noseBridge, chin, eyeL, eyeR, earL, earR, nape, mouth, cheekL, cheekR` (all required) | hats, glasses, devices, stickers, speech bubbles. All but `chin` sit at **fixed** places (section 8) |
-| `kid_body` | `collar, back, seat, lap, handL, handR, footL, footR, petShoulder` (+ `hipL, hipR`) | scarf, pack, sitting on rides and chairs, held things, footprints; **`petShoulder`: where a small pet rides (D71)** |
+| `kid_body` | `collar, back, seat, lap, handL, handR, footL, footR, petShoulder` (+ `hipL, hipR`) | scarf, pack, sitting on rides and chairs, held things, footprints; **`petShoulder`: where a small pet rides (D71)**. Each follows one bone (`contract.kid_socket_bone`: `seat` and `lap` follow `hips`, `collar`, `back` and `petShoulder` follow `chest`, hands and feet their own bone) and is given in the grades 2-3 rest pose: move it with that bone's band table like a vertex. `handL/R` is in the palm, +Z out of the palm, +Y towards the fingers |
 | `pet` | `collar, perch` (+ `mouth, back`) | `perch` is the point of the pet that rests on `petShoulder` |
 | `ride` | `seat, gripL, gripR, footL, footR, petSeat` (+ `lamp, trail, tow`) | rider pose; **`petSeat`: the pet sits behind the rider on every ride (D71)** |
 | `prop_small` | (+ `light, top, hold`) | lamp or glow sprite; something on top; the point to carry or hang it by |
@@ -166,8 +194,16 @@ particular head mesh. That is what lets a head be re-sculpted and a hat be swapp
 **Slots** (frame it attaches to, class): `hair` (head, hair; also head coverings: hijab, turban, patka, kippah,
 bonnet) · `head_top` (head, hat) · `ears` (head, ear_item: headphones, earmuffs) · `ear_device` (head, device:
 cochlear implant, hearing aid; always free, never blocked, D20) · `eyes` (head, device: glasses) · `lower_face`
-(head, device) · `face_fun` (head, device: stickers, face paint) · `neck` (chest, legwear: scarves) · `torso` (root,
-coat; rigged) · `back` (chest, pack) · `legs`, `feet`, `hands` (root, legwear; rigged) · `held` (handR, device).
+(head, device) · `face_fun` (head, device: stickers, face paint) · `neck` (root, legwear: scarves; rigged, the
+hanging end follows the `scarf` spring bone) · `torso` (root, coat; rigged) · `back` (chest, pack) · `legs`, `feet`,
+`hands` (root, legwear; rigged) · `held` (handR, device).
+
+**Worn body pieces replace the body under them.** A rigged piece lists the bones it hides in `covers` (the puffer
+coat: `spine, chest, neck, shoulderL/R, armL/R, foreL/R`; snow trousers: hips and legs; boots: feet; mittens:
+hands). The assembler drops every body triangle whose three corners all follow covered bones, so nothing pokes
+through and nothing is drawn twice. With the default winter outfit every body triangle is dropped at every level;
+the bare body exists for swimsuits, short sleeves and the closet's first frame. A piece must therefore close its own
+openings (cuffs reach into mittens, trouser ends into boots, the collar round the neck).
 
 Everything combines with everything, except pairs listed in `contract.blocks` (today one: a full-body suit hides
 ordinary hats, with the sentence the closet shows).
@@ -193,8 +229,11 @@ Rules for every item on the head:
   arms end at the ear anchors: clear of cap rims (hat line 0.147 at the ears is above the arms at 0.088) and of ear cups.
 - **Ear devices** live in a ball of radius 0.060 at (±0.205, 0.120, −0.060), at most 0.022 thick: behind and above
   the ear, outside the ear-cup zone's centre, under a cap's rim. Headphones' cups are hollow there by rule.
-- Body items are skinned to the child skeleton, so they follow the band's bone table; their rule is a clearance
-  from the body surface that A-14/A-20 will add when bodies exist (assumption 4).
+- Body items are skinned to the child skeleton, so they follow the band's bone table and fit every band by
+  construction. Their rules today: weights only on child bones, `covers` only child bones (previous paragraph). A
+  clearance between two worn layers (a pack over a coat) is A-20's to add.
+- **Hair families.** A hair file may name its `family` (`straight, wavy, curly, coily, braided, short`) for the
+  closet's grouping; it changes no rule. Every style, of every family, ships all four variants.
 
 The checker tests the head rules above on every file. The slice (head, two hair variants, wool hat) passes today, and the checker's own
 self-test shrinks the wool hat into the head, drops it over the brows and moves an ear anchor, and each must fail.
@@ -202,8 +241,9 @@ self-test shrinks the wool hat into the head, drops it over the brows and moves 
 ## 10. Expressions, face variety, skin
 
 - **Expressions are data.** A head carries named shapes; an expression is a list of channel weights in
-  `contract.expressions` (neutral, happy, laugh, surprised, thinking, worried, sad, determined). A new head can ship
-  with re-tuned weights and no code changes.
+  `contract.expressions` (neutral, smile, happy (the big smile), laugh, surprised, thinking, worried, sad,
+  determined), plus an optional gaze in degrees in `contract.expression_gaze` (thinking looks up and aside, sad
+  looks down). A new head can ship with re-tuned weights and no code changes. Blink is the two blink channels.
 - **Channels** (`x_`, blended live): `x_blinkL, x_blinkR, x_smile, x_open, x_ooh, x_frown, x_wide, x_squint,
   x_browUp, x_browDown, x_browSad, x_cheek`. A head may leave a channel out (it then does nothing); it may not
   rename one. Every head must have `x_blinkL, x_blinkR, x_smile, x_open`. r128 blends at most 8 shapes at once: an
@@ -213,9 +253,11 @@ self-test shrinks the wool hat into the head, drops it over the brows and moves 
   face is a few numbers in their look; A-26 (inclusion) decides the list and the defaults. Variety never moves a
   fixed anchor or the cranium, so it can never break a fit.
 - **Eyes** are pieces of the head mesh in family `eye` (which keeps whites white in shade and at night): white, an
-  iris in slot `eye`, a pupil and one painted highlight. Lids are separate small pieces driven by the blink, squint
-  and smile channels. Gaze is the two eye bones: a head may turn an eyeball with them or slide a flat iris; the game
-  only sets the bone.
+  iris in slot `eye`, a pupil and one painted highlight. Gaze is the two eye bones: a head may turn an eyeball with
+  them or slide a flat iris; the game only sets the bone. The scripted head (`kid_head`) has real eye openings in
+  the skin with an eyeball behind them: the lids are the skin itself (blink, squint, wide and the lower-lid lift of
+  a smile move the opening's edge), and the iris, pupil and half the highlight follow the eye bone. Its far level
+  has no openings: the eye is a larger shape on the surface and only the band shapes remain.
 - **Skin tone** is palette slot `skin` (8 tones today, any colour later) with `skin_warm` derived from it by
   `palette.skin_warm()` (lips, blush, ears, nose tip). The checker's palette test requires every tone to stay
   readable in every preset's shade. Hair is slot `hair` + `hair_light`; brows and lashes use the hair slot.
@@ -238,6 +280,7 @@ Prefixes: `emote_` (wave, cheer, clap, dance, thumbsup, hop …), `chair_` (whee
   "assets": { "<id>": { "class", "version", "contract", "title", "file", "bytes", "gzip", "sha256",
                         "tris": [near, mid, far], "verts": [...], "lo": [x,y,z], "hi": [x,y,z],
                         "sockets": [...], "shapes": [...], "slot"?, "fit"?, "variant"?, "anchors"?,
+                        "skeleton"?: "kid", "covers"?: [bones], "family"?, "needs"?,
                         "source": "art/props/prop_lantern.py", "source_hash": "…" } },
   "totals": { "files", "bytes", "gzip", "tris_lod0" } }
 ```
@@ -263,8 +306,18 @@ or clips · the one material · three detail levels in order, one primitive each
 uniform scale · triangle budget per class and level · the 62 % / 30 % steps · file size · bounding size, origin and
 base · unit normals · inside-out triangles · zero-area triangles · valid slots and families · one family per triangle
 · slot default colours · required and allowed sockets, unit scale · head anchors within 0.002 · required shapes and
-their names · the fit rules of section 9 · manifest and palette agree with the files (hashes, counts) · every hair
-style has every variant. `--selftest` builds 13 broken samples from the good files and requires each to fail.
+their names (face shapes only on heads, hand shapes only on the body and the hands piece) · the fit rules of
+section 9 · rigged classes carry joints and weights, the weights of a vertex sum to 255, every joint number names a
+bone that class may use (a head: `head, eyeL, eyeR, tail`), `covers` names child bones; other classes carry no
+weights · manifest and palette agree with the files (hashes, counts) · every hair style has every variant.
+`--selftest` builds 19 broken samples from the good files and requires each to fail (among them: a coat without
+weights, a head that follows a body bone, weights that do not sum, a bone number past the end, a hand shape on a
+head, a `covers` entry that is not a bone).
+
+Two more checks belong to the kit: `python3 tools/art_check/viewer_numbers.py --selftest` loads the viewer page in
+a browser and requires every dressed child to stay inside the triangle budget, 2 draw calls (1 far) and 25 bones;
+`tools/art.sh import-proof` sends the built head out as a `.blend` with shape keys and bone vertex groups and
+requires it to come back through `tools/art.sh import` with the same triangles, shapes, bones and sockets.
 Exit 0 pass, 1 fail, 2 cannot run.
 
 ## 15. Assumptions about packages that are not built yet
@@ -277,12 +330,16 @@ Exit 0 pass, 1 fail, 2 cannot run.
 3. **M-03 / W-21 (houses and yards).** Buildings will carry the house sockets of section 7 with those names and
    meanings; yard size steps add `yard_n` sockets and never renumber old ones. If those packages need other names,
    that is a minor contract change here, not code there.
-4. **A-14 (bodies).** Owns the band numbers in `contract.bands` (today: starting values) and will add the body
-   clearance rules for coats, packs and legwear, plus hand detail (mitten or fingers) per level.
-5. **A-15 / A-16 (hair, hats).** Every hair style ships `open, band, cap, perch`; today's study hair ships only
-   `open` and `cap`, and the manifest says so (`hair_variants_required`) rather than hiding it.
-6. **A-17 (assembly).** Merges head + hair + head items into one mesh and body + worn items into another (2 draw
-   calls a child), bakes `v_` shapes, keeps `x_` shapes live, and drops triangles the fit rules prove hidden.
+4. **A-14, A-15, A-16 (the new kid): built.** Bands are measured tables, not starting values; six hair styles
+   ship all four variants. Not yet a rule: clearance between two worn layers, and what a `cap` hat and a `band`
+   item do when worn together (today the headphone band shows over the hat, see `art/refs/kid_hair_fit.jpg`).
+5. **A-17 (assembly).** Does in the game what `SDKit.kid()` does in the viewer: applies the band table, merges head
+   + hair + head items into one mesh and body + worn items into another (2 draw calls a child, 1 at the far level),
+   bakes `v_` shapes, keeps `x_` and `h_` shapes live, drops body triangles under `covers`, and picks the hair
+   variant from `contract.hat_needs_hair` (a worn hat's `fit` decides; an ear item's only when no hat is worn).
+6. **A-20 to A-23 (clothes, hats, devices).** New pieces are files in the same slots with the same weights rule;
+   a piece that is thicker than the default coat needs no body change, a piece that shows skin (short sleeves)
+   lists fewer bones in `covers`.
 7. **A-18 (movement).** Clips target the bone names and order of section 6; eye bones exist.
 8. **A-26 (inclusion).** Decides the variety shapes list, skin and hair choices, head coverings (hair slot) and
    devices; this contract gives it parameters, not looks.

@@ -1,0 +1,94 @@
+"""Shared maker for hair (file names that start with _ are helpers, not assets).
+
+A style is a clay field in head space, made of a thin base layer with a designed hairline and a FEW LARGE forms on
+it (locks, curls, puffs, braids): the grooves between large forms are what reads as hair at every size.
+`make()` then fits it for one of the contract's four variants and turns it into triangles:
+    open    the full style
+    band    pressed flat where a headphone band and its ear cups go (big volumes are MOVED behind the band by the
+            style itself: puffs sit behind the band, never squashed under it)
+    cap     pressed flat above the hat line: what shows under a hat is the hair below the line
+    perch   a flat spot on the crown for a small hat
+"""
+import numpy as np
+from clay import *
+import kitspec as K
+
+SK, F = K.FIT_SKULL, K.FIT
+EARS = sym(ell((0.232, 0.080, -0.018), (0.050, 0.064, 0.050)))
+FACE = ell((0.0, 0.035, 0.205), (0.182, 0.225, 0.215))            # the default face opening: a clean hairline high on the forehead
+NAPE = plane((0, 1, -0.25), -0.012)
+
+
+def sd(p):
+    """Distance from points to the contract's fit skull (the same first-order formula the checker uses)."""
+    q = p - A(*SK["centre"])
+    r = A(*SK["radii"])
+    k0 = np.linalg.norm(q / r, axis=1)
+    k1 = np.maximum(np.linalg.norm(q / (r * r), axis=1), 1e-9)
+    return k0 * (k0 - 1.0) / k1
+
+
+def hat_gap(p):
+    return p[:, 1] - (K.HAT_LINE_Y0 + K.HAT_LINE_SLOPE * p[:, 2])
+
+
+def shell(th, face=FACE, ears=True, nape=True):
+    """The base layer: hair of thickness th all over the skull, cut away for the face (and the ears, and the nape)."""
+    f = cut(0.018, lambda p: sd(p) - th, face)                   # a rounded lip along the hairline: it keeps a clean edge at few triangles
+    if ears:
+        f = cut(0.012, f, EARS)
+    return cut(0.020, f, NAPE) if nape else f
+
+
+def part_line(f, x=0.0, z0=0.16, z1=-0.10, w=0.010):
+    """A parting: a narrow groove over the top."""
+    return cut(0.008, f, cap((x, 0.415, z0), (x, 0.435, z1), w))
+
+
+def zone(variant):
+    """> 0 where this variant must be pressed flat; -> (zone function, thickness left) or None."""
+    if variant == "cap":
+        return (lambda p: hat_gap(p) + 0.012), F["cap_hair_max"] - 0.006
+    if variant == "band":
+        e = K.HEAD_ANCHORS["earL"]
+        slab = lambda p: np.minimum(F["band_half_width"] + 0.007 - np.abs(p[:, 2] - F["band_plane_z"]), p[:, 1] - (e[1] - 0.012))
+        # the cups: nothing thick anywhere in front of, behind or outside a cup, so the cup always sits ON the hair
+        cups = lambda p: np.minimum(F["ear_cup_radius"] + 0.004 - np.hypot(p[:, 1] - e[1], p[:, 2] - e[2]), np.abs(p[:, 0]) - 0.11)
+        # and nothing stands in front of a cup's outer half, so headphones read from the front even under a bob
+        front = lambda p: np.minimum(np.minimum(np.abs(p[:, 0]) - 0.215, 0.115 - np.abs(p[:, 1] - e[1])), p[:, 2] - e[2])
+        return (lambda p: np.maximum(np.maximum(slab(p), cups(p)), front(p))), F["band_hair_max"] - 0.006
+    if variant == "perch":
+        return (lambda p: np.minimum(0.090 - np.hypot(p[:, 0], p[:, 2] + 0.015), p[:, 1] - 0.30)), 0.024
+    return None
+
+
+def make(f, variant, lod, tris=(1380, 600, 108), seed=11, bumpy=0.0025, grain=0.12, ties=(), light=0.55, lo=(-0.36, -0.17, -0.36), hi=(0.36, 0.58, 0.30)):
+    z = zone(variant)
+    if z:
+        f0, zf, th = f, z[0], z[1]
+        f = lambda p: np.maximum(f0(p), np.minimum(sd(p) - th, zf(p)))
+    f = handmade(f, bumpy, grain, seed)
+    p = mesh(f, lo, hi, Q(*tris), vox=Q(0.0060, 0.0072, 0.0090))
+    p = fix_winding(compact(drop_hidden(p, lambda v: sd(v) - 0.002, 0.004)))
+    g = grad(sd, p["v"], 0.002)
+    d = sd(p["v"])                                                 # nothing may sink into the head (contract: hair_min outside the skull)
+    p["v"] = p["v"] + g * np.maximum(F["hair_min"] + 0.001 - d, 0.0)[:, None]
+    if z:                                                          # and nothing in the pressed zone may stand proud
+        d = sd(p["v"])
+        lim = (F["cap_hair_max"] if variant == "cap" else F["band_hair_max"]) - 0.002
+        over = np.maximum(d - lim, 0.0) * (zf(p["v"]) > 0.010)
+        p["v"] = p["v"] - g * over[:, None]
+    v = p["v"]
+    lightness = sstep(0.10, 0.42, v[:, 1]) * np.clip(p["n"][:, 1] * 0.7 + 0.5, 0, 1)        # lighter where a form turns up to the light
+    paint(p, slot="hair", slot2="hair_light", mix=lightness * light, fam="hair")
+    for c, r in ties:                                              # hair ties and beads: the scarf colour
+        for s in (1, -1):
+            near = np.linalg.norm(v - A(c[0] * s, c[1], c[2]), axis=1) < r
+            paint(p, slot="accent", fam="wool", where=near)
+    bake_ao(p, dist=0.07, rays=Q(32, 24, 16), strength=0.60)       # the grooves between the forms
+    smooth_ao(p, 1)
+    return fix_winding(p)
+
+
+def asset(style, title, family):
+    return dict(id="hair_" + style, cls="hair", version=1, title=title, slot="hair", variants=list(K.HAIR_VARIANTS), family=family)

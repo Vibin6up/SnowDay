@@ -4,7 +4,7 @@
 Usage:  export SNOWDAY_DEV_NAME=p-16ui
         python3 server/dev.py up && python3 server/dev.py seed
         python3 tools/test_owner.py             all checks, screenshots in shots/review/P-16/
-        python3 tools/test_owner.py flow keys   only these parts (door flow people school contract again text cover keys errors budget looks)
+        python3 tools/test_owner.py flow keys   only these parts (door flow people school contract again text cover keys errors kept later budget looks)
         python3 server/dev.py down
 
 It makes its own accounts (seed-p16-...), and at the end removes them and puts the school rules and switches back. New people arrive through
@@ -13,11 +13,13 @@ import atexit, gzip, json, os, re, subprocess, sys, time
 import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot, test_teach as T
+from qa import driver
 from test_teach import FIND, SIZES, SITE, Person, ok, sql
 
 ROOT, bad = shot.ROOT, T.bad
 T.OUT = os.path.join(ROOT, "shots/review/P-16")
 FOR_OWNER = os.path.join(ROOT, "shots/review/P-16-for-owner")
+FOR_OWNER_ROOM = os.path.join(ROOT, "shots/review/owner-page-for-owner")
 HERE = "/teach/owner/"
 SAME = "That code did not work. Check it, or wait for approval."
 
@@ -123,6 +125,7 @@ def flow():
     print("\n== waiting, approved, denied, and codes ==")
     clean()
     with owner_page() as p:
+        p.refused("422", r"owner/teacher-codes", "a note with an address, 900 people, a school without its ending")
         ok(p.sees("Nobody is waiting"), "the empty state"); time.sleep(.5); p.shot("home-empty-1366.png")
         seen = p.ev("performance.getEntriesByType('resource').map(e=>e.name).filter(n=>/users.find/.test(n))"); ok(not seen, "the first page fetches nobody's record to count them")
         arrive("robin", "Robin Teal"); arrive("kit", "Kit Moss"); arrive("dana", "Dana Pine", "parent", "home.example", None); arrive("lee", "Lee Frost")
@@ -158,6 +161,7 @@ def flow():
         sql(f"UPDATE teacher_codes SET expires_at = UTC_TIMESTAMP() - INTERVAL 1 DAY WHERE id = {int(old['teacher_code']['id'])};")
         p.call("POST", "/refresh"); p.sees("the stopped one"); p.press(f"Stop the code ending in {stop['teacher_code']['ends_with']}"); p.sees("Stop this code?"); p.shot("codes-stop-1366.png"); p.press("Stop the code"); p.sees("The code is stopped")
         with Page() as t:
+            t.refused("404", "teacher/redeem-code", "codes that do not work any more")
             t.sign_in("seed-p16-bad"); t.sees("Enter teacher code"); heard = {}
             for what, c in (("used up", code), ("too old", old["code"]), ("stopped", stop["code"]), ("wrong", "T-AAAA-AAAA")):
                 t.ev("document.querySelector('.code-box .error')&&document.querySelector('.code-box .error').remove()"); t.fill("Teacher code", c); t.press("Unlock"); t.sees(SAME); heard[what] = t.ev("document.querySelector('.code-box').innerText")
@@ -179,6 +183,7 @@ def people():
     arrive("ana", "Ana Lake"); arrive("cleo", "Cleo Reed"); me = Person("seed-owner")
     for w in ("ana", "cleo"): me("POST", f"/owner/pending/{uid(w)}/approve")
     with owner_page(to="people") as p:
+        p.refused("409", r"owner/preassignments", "an address that is there already")
         p.sees("Show more"); p.shot("people-1366.png"); n = p.ev("document.querySelectorAll('.people tbody tr').length"); p.press("Show more"); ok(p.wait(f"document.querySelectorAll('.people tbody tr').length>{n}"), "more on request")
         ok("@" not in " ".join(p.ev("[].filter.call(document.querySelectorAll('.people tbody tr'),r=>/Student/.test(r.innerText)).map(r=>r.innerText)")), "no student has an address on this page")
         p.fill("Name or email", "ana@school.example"); p.key("Enter"); p.wait("document.querySelectorAll('.people tbody tr').length===1"); ok("Ana L." in p.text(), "an adult by address")
@@ -246,6 +251,8 @@ def contract():
     for who in ("ada", "ben"): me("POST", f"/owner/pending/{uid(who)}/approve")
     me("POST", f"/owner/pending/{uid('dee')}/deny"); rules = lambda: me("GET", "/owner/domain-rules")["rules"]
     with owner_page() as p:
+        p.refused("409", r"owner/domain-rules", "the server asks before two rules meet")
+        p.refused("403", r"owner/domain-rules/\d+/waiting-teachers/approve", "the sign-in is older than 10 minutes")
         n = me("GET", "/owner/summary"); p.wait("document.querySelector('.numbers')"); shown = p.ev("[].map.call(document.querySelectorAll('.number b'),e=>+e.textContent)")
         ok(shown == [n["people"]["teachers"], n["people"]["parents"], n["people"]["students"], n["classes"]["active"], n["signed_in_today"]["students"]], f"the numbers are the server's: {shown}")
         ok(not p.ev("performance.getEntriesByType('resource').some(e=>/users.find/.test(e.name))"), "and nobody's record is fetched for them")
@@ -285,6 +292,8 @@ def again():
     print("\n== a sign-in from the last 10 minutes ==")
     clean(); arrive("rae", "Rae Stone"); arrive("sol", "Sol Marsh")
     with owner_page() as p:
+        p.refused("401", r"owner/pending/\w+/deny", "the sign-in was taken away")
+        p.refused("403", r"owner/(pending|pending/\w+/approve|teacher-codes)", "the sign-in is older than 10 minutes, and then somebody else signs in")
         p.sees("Rae S."); stale(); before = audits("owner.approved"); p.press("Approve as teacher: Rae S."); ok(p.sees("Please sign in again to confirm it's you") and "Approve Rae S. as a teacher" in p.text(), "the step says what it will finish"); time.sleep(.3); p.shot("again-1366.png")
         ok(audits("owner.approved") == before, "nothing is done yet"); p.fill("Test account", "seed-owner"); p.press("Sign in"); ok(p.sees("Rae S. is approved as a teacher"), "after the sign-in it is finished without another click"); ok(audits("owner.approved") == before + 1 and not dialog(p), "exactly once")
         goto(p, "codes", "No codes yet"); stale(); p.press("Make your first code"); p.press("Make the code"); p.sees("confirm it's you"); p.fill("Test account", "seed-owner"); p.press("Sign in"); p.sees("Your new code"); time.sleep(1); n = int(row("SELECT COUNT(*) FROM teacher_codes").split()[-1]); ok(n == 1, f"one press and one more sign-in make one code: {n}"); p.press("I saved it")
@@ -356,6 +365,8 @@ def errors():
     clean(); arrive("uma", "Uma Field"); arrive("val", "Val Creek")
     fake = lambda path, status, body: f"""window.__f=window.__f||window.fetch,window.fetch=function(u,o){{return String(u).includes({json.dumps(path)})?Promise.resolve(new Response({json.dumps(json.dumps(body))},{{status:{status}}})):__f(u,o)}},1"""
     with owner_page() as p:
+        p.expect(r"\[request\] net::ERR_CONNECTION_REFUSED", "the test stops the web server")
+        p.refused("409", r"owner/pending/\w+/approve", "somebody else was first")
         p.sees("Uma F."); T.web_stop(); p.press("Approve as teacher: Uma F."); ok(p.sees("Snow Day cannot be reached") and p.sees("No connection."), "no connection: the change is refused in plain words"); ok("uma@" in p.text(), "Uma is still on the list"); p.shot("offline-1366.png")
         p.press("School emails"); ok(p.wait("document.querySelector('.trouble')"), "a part that cannot load says so"); p.shot("offline-page-1366.png"); T.web_start(); p.press("Try again"); ok(p.wait("document.querySelector('.fence')"), "“Try again” works"); goto(p, "", "Uma F.")
         Person("seed-owner")("POST", f"/owner/pending/{uid('uma')}/approve"); p.press("Approve as teacher: Uma F."); ok(p.sees("not waiting for approval any more"), "409: another tab was first"); gone(p, "uma@school.example")
@@ -366,6 +377,56 @@ def errors():
     flag("accounts_mode", "off")
     with Page(path=HERE) as p: ok(p.sees("Not open yet"), "accounts switched off"); plain(p, "accounts switched off"); p.shot("off-1366.png")
     flag("accounts_mode", "optional")
+
+def kept_and_gone():
+    """A role that cannot change, and an empty account that can go (pictures for the owner in shots/review/owner-page-for-owner/)."""
+    print("\n== a role that stays, and an empty account that goes ==")
+    clean(); arrive("rhea", "Rhea Moss"); me = Owner(); me("POST", f"/owner/pending/{uid('rhea')}/approve"); rhea = Person("seed-p16-rhea"); c = rhea("POST", "/teacher/classes", {"name": "Lantern Room", "grade": 3})
+    sql("""INSERT INTO users (public_id, google_sub, role, role_source, approval, email_domain, display_name, created_at) VALUES (LEFT(MD5('p16-pine'), 12), 'seed-p16-pine', 'student', 'domain', 'none', 'school.example', 'Piney O.', UTC_TIMESTAMP()),
+        (LEFT(MD5('p16-full'), 12), 'seed-p16-full', 'student', 'domain', 'none', 'school.example', 'Fuller P.', UTC_TIMESTAMP());
+        INSERT INTO wallets (user_id, balance, updated_at) SELECT id, 5, UTC_TIMESTAMP() FROM users WHERE google_sub = 'seed-p16-full';""")
+    def open_one(p, name): p.fill("Name or email", name); p.key("Enter"); p.wait(f"document.querySelectorAll('.people tbody tr').length===1&&document.querySelector('.people tbody').innerText.includes({json.dumps(name)})"); p.press(name); p.sees("Sign out everywhere")
+    with owner_page(to="people") as p:
+        why = "The role cannot change while this account has 1 class"; off = f"{FIND}('Change the role').disabled"
+        open_one(p, "Rhea M."); ok("It cannot change while they have a class." in p.text() and "Remove this empty account" not in p.text(), "an account with a class: the panel says that the role stays"); p.press("Change the role"); ok(p.sees(why) and p.ev(off), "the window says why, before anything is picked")
+        for r in ("Parent", "Student"): p.pick("Role", r); ok(why in p.text() and "they must delete them first, archived ones too" in p.text() and p.ev(off), f"to {r.lower()}: no, and what to do instead")
+        plain(p, "a role that stays"); mine(p, "role-stays-1366.png")
+        rhea("POST", f"/teacher/classes/{c['id']}/archive", {}); p.press("Cancel"); p.press("Close"); open_one(p, "Rhea M."); p.press("Change the role"); ok(p.sees(why) and p.ev(off), "an archived class counts too"); p.press("Cancel"); p.press("Close")
+        # The server says no although the page did not know: its own words stand in the window.
+        rhea("DELETE", f"/teacher/classes/{c['id']}", {"confirm": "Lantern Room"}); open_one(p, "Rhea M."); p.press("Change the role"); p.pick("Role", "Student"); p.sees("What happens"); rhea("POST", "/teacher/classes", {"name": "Late Room", "grade": 3}); p.press("Change the role"); ok(p.sees("This account still has"), "a class made meanwhile: the server's answer is shown"); p.press("Cancel"); p.press("Close")
+
+        open_one(p, "Fuller P."); ok("Remove this empty account" not in p.text(), "a player with coins: no button"); p.press("Close")
+        open_one(p, "Piney O."); p.press("Remove"); p.sees("This cannot be undone."); ok("Piney O." in p.text() and "link to their Google account" in p.text(), "the question names what goes"); plain(p, "remove an empty account"); mine(p, "remove-empty-1366.png")
+        p.press("Cancel"); ok(row("SELECT COUNT(*) FROM users WHERE google_sub = 'seed-p16-pine'").endswith("1"), "Cancel removes nothing")
+        sql("INSERT INTO wallets (user_id, balance, updated_at) SELECT id, 5, UTC_TIMESTAMP() FROM users WHERE google_sub = 'seed-p16-pine';"); p.press("Remove"); p.press("Remove for good"); ok(p.wait("document.querySelector('dialog[open] .error')") and row("SELECT COUNT(*) FROM users WHERE google_sub = 'seed-p16-pine'").endswith("1"), f"coins came meanwhile: the server says no, in the window: {p.ev('document.querySelector(`dialog[open] .error`).textContent')}")
+        sql("DELETE FROM wallets WHERE user_id = (SELECT id FROM users WHERE google_sub = 'seed-p16-pine');"); stale(); p.press("Remove for good"); p.sees("Please sign in again"); p.fill("Test account", "seed-owner"); p.press("Sign in")
+        ok(p.sees("The empty account of Piney O. is removed.") and not dialog(p), "removed, after signing in again"); ok(row("SELECT COUNT(*) FROM users WHERE google_sub = 'seed-p16-pine'").endswith("0"), "and gone from the database"); ok(p.wait("!document.querySelector('.people tbody')||!document.querySelector('.people tbody').innerText.includes('Piney')"), "and from the list")
+        ok(not (e := p.quiet(("401", "403", "409"))), f"no console errors {e or ''}")
+    with Page() as p:
+        p.sign_in("seed-teacher-1"); p.press("Pinecone Room"); p.sees("Acorn A."); p.press("Settings"); p.sees("Questions in a break"); p.ev("[].forEach.call(document.querySelectorAll('details'),d=>{d.open=true})")
+        line = "share 5 coins once with each classmate, and buy up to 2 small shop items for friends"; ok(p.sees(line), "the teacher's settings say what a gift is")
+        ok(p.ev("document.querySelector('[role=switch][aria-label=\"Gifts between students\"]').checked"), "and that gifts are on until the teacher says no"); p.ev("document.querySelector('[role=switch][aria-label=\"Gifts between students\"]').scrollIntoView({block:'center'})"); mine(p, "gifts-line-1366.png")
+
+def mine(p, name):
+    """A picture for the owner of the site."""
+    time.sleep(.4); p.shot(name); os.makedirs(FOR_OWNER_ROOM, exist_ok=True); os.replace(os.path.join(T.OUT, name), os.path.join(FOR_OWNER_ROOM, name))
+
+def later():
+    """Files that come after the first drawing, when they do not come: plain words and "Try again", never an empty place."""
+    print("\n== a part that does not load ==")
+    clean()
+    def block(p, *names): p.cdp("Network.enable"); p.cdp("Network.setBlockedURLs", {"urls": ["*/teach/js/" + n for n in names]})
+    LOST = "document.querySelector('.trouble')&&document.querySelector('.trouble').innerText.includes('This part of the page did not load')"
+    for name, to in (("windows.js", "people"), ("owner-people.js", "people"), ("owner-api.js", "codes")):
+        with owner_page() as p:
+            p.sees("Nobody is waiting"); block(p, name)
+            if name == "owner-api.js": p.call("POST", "/refresh"); ok(p.sees("Part of this page did not load") and p.sees("You are all caught up."), "“Needs you” without its second half: the rest stands, and it says so"); p.shot("half-1366.png"); block(p); p.press("Try again"); ok(p.sees("Nobody is waiting") and p.wait("!document.querySelector('#main .note[role=alert]')"), "“Try again” brings it"); continue
+            p.ev(f"location.hash='#/{to}'"); ok(p.wait(LOST), f"the owner's page without {name}: said in plain words"); block(p); p.press("Try again"); ok(p.sees("Find somebody") and p.wait("document.querySelector('.finder')"), "“Try again” brings it")
+    for name in ("windows.js", "class-api.js"):
+        with Page() as p:
+            p.sign_in("seed-teacher-1"); p.sees("Pinecone Room"); block(p, name); p.press("Pinecone Room"); ok(p.wait(LOST), f"a class without {name}: said in plain words"); p.shot("class-lost-1366.png"); block(p); p.press("Try again"); ok(p.sees("Acorn A."), "“Try again” brings it")
+    with Page() as p:
+        p.sign_in("seed-teacher-1"); p.sees("Pinecone Room"); block(p, "again.js"); sql("DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE google_sub = 'seed-teacher-1');"); p.press("Pinecone Room"); ok(p.wait(LOST), "“Please sign in again” does not come: said"); block(p); p.press("Try again"); ok(p.sees("Please sign in again"), "“Try again” brings it")
 
 def budget():
     print("\n== size and requests ==")
@@ -392,6 +453,8 @@ def looks():
     for w, h in SIZES:
         sql("DELETE FROM domain_rules;")
         with Page(w, h, HERE) as p:
+            p.refused("409", r"owner/domain-rules", "the server asks before two rules meet")
+            p.refused("403", r"owner/teacher-codes", "the sign-in is older than 10 minutes")
             def snap(name):
                 time.sleep(.4); p.shot(f"{name}-{w}.png"); wide = p.ev("document.documentElement.scrollWidth-innerWidth"); small = p.ev(T.SMALL); pale = p.ev(T.PALE)
                 ok(wide <= 0 and not small and not pale, f"{w}x{h} {name}" + (f": {wide} px too wide" if wide > 0 else "") + (f": small targets {small}" if small else "") + (f": low contrast {pale}" if pale else ""))
@@ -413,6 +476,7 @@ def for_owner():
     clean(); T.OUT, keep = FOR_OWNER, T.OUT
     for who, name, says in (("morgan", "Morgan Lake", "teacher"), ("robin", "Robin Teal", "teacher"), ("lee", "Lee Frost", "teacher"), ("sky", "Sky Winter", "parent")): arrive(who, name, says, "myschool.example")
     with owner_page() as p:
+        p.refused("409", r"owner/domain-rules", "the server asks before two rules meet")
         def pic(name): p.ev("document.querySelectorAll('.toast-x').forEach(b=>b.click())"); time.sleep(.5); p.shot(name)
         p.sees("Morgan L."); p.wait("document.querySelector('.numbers')"); pic("1-home.png"); p.press("Add student addresses"); p.sees("What comes after"); pic("2-school-emails-empty.png")
         add_students(p, "student.myschool.example"); p.sees("Saved."); pic("3-one-students-ending.png")
@@ -422,7 +486,7 @@ def for_owner():
         goto(p, "site", "Earning speed"); p.ev("[].find.call(document.querySelectorAll('.site h2'),e=>/coins/.test(e.textContent)).scrollIntoView();scrollBy(0,-70)"); pic("8-gift-switches.png")
     T.OUT = keep
 
-PARTS = {"door": door, "flow": flow, "people": people, "school": school, "contract": contract, "again": again, "text": text, "cover": cover, "keys": keys, "errors": errors, "budget": budget, "looks": looks}
+PARTS = {"door": door, "flow": flow, "people": people, "school": school, "contract": contract, "again": again, "text": text, "cover": cover, "keys": keys, "errors": errors, "kept": kept_and_gone, "later": later, "budget": budget, "looks": looks}
 def main():
     want = sys.argv[1:] or list(PARTS)
     if any(w not in PARTS for w in want): sys.exit(__doc__)
@@ -445,4 +509,4 @@ def main():
     said = [u for u in T.urls if re.search(r"@|%40", u)]; ok(not said, f"no address of a person in any request's address {said or ''}")
     print(f"\n{len(bad)} failed" if bad else "\nall good"); sys.exit(1 if bad else 0)
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": driver.main(main)

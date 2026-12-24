@@ -1,7 +1,8 @@
 /* Pieces the screens behind the first one share. */
 import { useEffect, useRef, useState } from "./vendor/hooks.js";
 import { S } from "./state.js";
-import { Confirm, Loading, Trouble, html, useId } from "./ui.js";
+import { Loading, Trouble, html } from "./ui.js";
+import { Confirm, useId } from "./windows.js";
 import "./owner-api.js";
 import { act, desk, said } from "./owner-office.js";
 

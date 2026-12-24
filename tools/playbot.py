@@ -74,7 +74,7 @@ BOT = r"""(function(){
  window.__play=async function(g,refresher,o){
   o=o||{};if(o.seed!=null){let a=o.seed>>>0;Math.random=()=>{a=(a+0x6d2b79f5)>>>0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
   const mine=window[HK[g]]={auto:true,time:1,tier:'bunny',steer:'right'};asked={};notes=0;n=0;refreshers=0;const t0=__vt();
-  SD.Remediation.clearPending();SD.save.player.skillStreaks={};allRight=!!(refresher||o.right);paid=[];played=null;card=null;   // five misses would replace the waiting refresher
+  SD.Remediation.clearPending();SD.save.player.skillStreaks={};allRight=!!(refresher||o.right);paid=[];played=null;card=null;   // other misses would put more refreshers in line
   if(refresher)SD.save.player.pendingRemediation={skillId:refresher,grade:SD.save.player.grade};
   const until=(f,s)=>new Promise(r=>{const a=__vt(),i=setInterval(()=>{if(f()||__vt()-a>s){clearInterval(i);r(!!f())}},100)});
   await until(()=>SD.App.mode==='hub',30);SD.App.startGame(g);await until(()=>SD.Games.running(),30);

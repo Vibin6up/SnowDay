@@ -17,6 +17,8 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "kid"))            # the shared body makers
+sys.path.insert(0, os.path.join(HERE, "hair"))
 import clay
 import glb
 import kitspec as K
@@ -48,8 +50,10 @@ def load(path):
 def source_hash(path):
     """Hash of everything the asset's bytes depend on: its script and the toolkit."""
     h = hashlib.sha256()
-    for f in [path] + [os.path.join(HERE, n) for n in ("clay.py", "glb.py", "kitspec.py", "palette.py")] + sorted(
-            os.path.join(os.path.dirname(path), n) for n in os.listdir(os.path.dirname(path)) if n.startswith("_") and n.endswith(".py")):
+    src = open(path, encoding="utf-8").read()
+    helpers = sorted(os.path.join(HERE, d, n) for d in FOLDERS if os.path.isdir(os.path.join(HERE, d)) for n in os.listdir(os.path.join(HERE, d))
+                     if n.startswith("_") and n.endswith(".py") and ("import " + n[:-3]) in src)       # the shared makers this asset imports (art/kid/_rig.py ...)
+    for f in [path] + [os.path.join(HERE, n) for n in ("clay.py", "glb.py", "kitspec.py", "palette.py")] + helpers:
         h.update(open(f, "rb").read())
     return h.hexdigest()[:16]
 
@@ -67,14 +71,14 @@ def build_one(base_id, path, out):
             clay.LOD = lod
             lods.append(m.build(lod) if variant is None else m.build(lod, variant))
         clay.LOD = 0
-        socks = m.sockets() if hasattr(m, "sockets") else {}
+        socks = (m.sockets() if variant is None or m.sockets.__code__.co_argcount == 0 else m.sockets(variant)) if hasattr(m, "sockets") else {}
         extras = {k: meta[k] for k in ("slot", "fit", "covers", "skeleton") if k in meta}
         if variant is not None:
             extras["variant"] = variant
         rep = glb.write(os.path.join(out, aid + ".glb"), aid, meta["cls"], lods, socks, extras)
         rep.update(id=aid, cls=meta["cls"], version=meta.get("version", 1), title=meta.get("title", aid), source=os.path.relpath(path, os.path.dirname(HERE)).replace(os.sep, "/"),
                    source_hash=source_hash(path), sockets=sorted(socks), **extras)
-        for k in ("anchors", "notes", "study"):
+        for k in ("anchors", "notes", "study", "family", "needs"):
             if k in meta:
                 rep[k] = meta[k]
         os.makedirs(os.path.join(HERE, ".build"), exist_ok=True)

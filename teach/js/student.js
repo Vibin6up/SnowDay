@@ -2,8 +2,10 @@
    for Maya"), because the message can outlive the panel on a projector. */
 import { useEffect, useState } from "./vendor/hooks.js";
 import { openChild } from "./room.js";
-import { S, api, didIt, nameOf, oops, sayError, set, useS } from "./state.js";
-import { Button, Dialog, Loading, Mark, html, lazy, plural } from "./ui.js";
+import { S, api, didIt, oops, sayError, set, useS } from "./state.js";
+import { nameOf } from "./class-api.js";
+import { Button, Loading, html, lazy, plural } from "./ui.js";
+import { Dialog, Mark } from "./windows.js";
 import { SUBJECTS, choosable, isPrivate, sectionOf, valueWord } from "./words.js";
 import { PrivateHint, Row, Sections, Subject, Tabs } from "./settings.js";
 import { LinkNone, LinkPart } from "./links.js";          // Google for a child with pictures (D89): asked for or added stands first, nothing to do last

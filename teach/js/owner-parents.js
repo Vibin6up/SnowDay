@@ -1,7 +1,8 @@
 /* The switch "Parents can be approved", wherever somebody needs it: the waiting list, codes, people and Site settings. */
 import { useEffect, useState } from "./vendor/hooks.js";
 import { sayError } from "./state.js";
-import { Confirm, Dialog, Button, Loading, html } from "./ui.js";
+import { Button, Loading, html } from "./ui.js";
+import { Confirm, Dialog } from "./windows.js";
 import { act, loadPending, said } from "./owner-office.js";
 import { flags, setFlag } from "./owner-contract.js";
 

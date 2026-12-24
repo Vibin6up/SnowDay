@@ -13,6 +13,7 @@ colours, or whether a pair looks good. The numbers are limits, not taste: a new 
 import argparse, base64, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shot
+from qa import driver
 ROOT = shot.ROOT
 GRADES = [1, 2, 3, 4, 5]
 F, B, S = 0.5, 2.7, 1.57
@@ -84,7 +85,7 @@ def check(b, grades):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--sheets"); ap.add_argument("--only", default=""); ap.add_argument("--all", action="store_true")
     a = ap.parse_args(); bad = []
-    with shot.Browser({"w": 1000, "h": 700}) as b:
+    with driver.Browser({"w": 1000, "h": 700}) as b:
         if not b.wait_for("window.SD&&SD.App&&SD.Kid&&SD.Pets&&SD.Rides", 60): sys.exit("the game did not load")
         b.ev(open(os.path.join(ROOT, "tools/fitcheck.js"), encoding="utf-8").read() + ";1")
         if a.sheets:
@@ -94,5 +95,7 @@ def main():
                 save(b.ev(f"FIT.sheet({js},{cols},{cw},{ch},{json.dumps(title)})"), os.path.join(a.sheets, name + ".jpg"))
         else: bad = check(b, GRADES if a.all else [1, 5])
         for e in b.errors(): print(e); bad.append(e)
+    for x in bad: driver.RUN.fail(x)
+    driver.check(True)
     sys.exit(1 if bad else 0)
-main()
+driver.main(main)

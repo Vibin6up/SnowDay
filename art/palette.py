@@ -156,21 +156,23 @@ FAMILY = {f[1]: dict(zip(FAMILY_KEYS, f[2:11])) for f in FAMILIES}
 #    lit = colour of fully lit white clay; shade = colour of white clay facing away (never grey, never black);
 #    rim = edge light from the sky; fog fades to the horizon colour between fog[0] and fog[1] units.
 #    glow = how bright glowing surfaces are; lamp = colour of the (at most three) point lamps a scene may use.
+#    skin_keep = how much skin ignores the COLOUR of the light (0 = lit like clay, 1 = only the light's brightness, with
+#    a warm cast). Blue night light on brown skin gives mauve; with this, skin stays skin-coloured in every preset.
 #    Rules the checker tests: shade luma 0.42-0.78 of lit luma by day, 0.30-0.60 at night; lit never above 1.0.
 # --------------------------------------------------------------------------------------------------------------
 PRESETS = {
     "morning": dict(sun=(0.55, 0.45, 0.70), lit="#FFF1E0", shade="#A9B8E6", rim="#FFE6F0", sky=("#7FA8E8", "#F6C9C4", "#FFE9D2"),
-                    fog="#E9EAF6", fog_range=(26, 90), glow=1.05, lamp="#FFC766", lamp_power=0.35, ground="#EEF4FB", ground_shade="#B9CDEB"),
+                    fog="#E9EAF6", fog_range=(26, 90), glow=1.05, lamp="#FFC766", lamp_power=0.35, ground="#EEF4FB", ground_shade="#B9CDEB", skin_keep=0.30),
     "midday": dict(sun=(-0.35, 0.85, 0.40), lit="#FFFDF6", shade="#B4C4EC", rim="#EAF3FF", sky=("#4F8FE6", "#A9D0F5", "#E6F1FB"),
-                   fog="#E3EDF9", fog_range=(30, 110), glow=1.0, lamp="#FFC766", lamp_power=0.0, ground="#EEF4FB", ground_shade="#B9CDEB"),
+                   fog="#E3EDF9", fog_range=(30, 110), glow=1.0, lamp="#FFC766", lamp_power=0.0, ground="#EEF4FB", ground_shade="#B9CDEB", skin_keep=0.20),
     "golden": dict(sun=(-0.60, 0.48, 0.64), lit="#FFF0D6", shade="#9FB0E2", rim="#FFE3C2", sky=("#5E86D8", "#F3C7B0", "#FFE4C4"),
-                   fog="#F1E3E2", fog_range=(26, 90), glow=1.15, lamp="#FFC766", lamp_power=0.45, ground="#F4F0EE", ground_shade="#AFC0EA"),
+                   fog="#F1E3E2", fog_range=(26, 90), glow=1.15, lamp="#FFC766", lamp_power=0.45, ground="#F4F0EE", ground_shade="#AFC0EA", skin_keep=0.30),
     "twilight": dict(sun=(-0.70, 0.25, 0.50), lit="#E9C9DA", shade="#6C72C0", rim="#FFB48A", sky=("#2B3A86", "#8A5FA8", "#F2A68C"),
-                     fog="#8E7FBC", fog_range=(22, 80), glow=1.45, lamp="#FFC060", lamp_power=1.0, ground="#C9C4EE", ground_shade="#7C82CE"),
+                     fog="#8E7FBC", fog_range=(22, 80), glow=1.45, lamp="#FFC060", lamp_power=1.0, ground="#C9C4EE", ground_shade="#7C82CE", skin_keep=0.75),
     "aurora": dict(sun=(0.35, 0.70, 0.45), lit="#AEB9F4", shade="#5856B6", rim="#5DF2B4", rim2="#B46BFF", sky=("#141C4A", "#27307A", "#3D4A9E"),
-                   fog="#2E3A86", fog_range=(20, 75), glow=1.75, lamp="#FFB24A", lamp_power=1.35, ground="#9CA6EE", ground_shade="#5458B4"),
+                   fog="#2E3A86", fog_range=(20, 75), glow=1.75, lamp="#FFB24A", lamp_power=1.35, ground="#9CA6EE", ground_shade="#5458B4", skin_keep=0.85),
     "indoors": dict(sun=(0.30, 0.75, 0.60), lit="#FFE8C8", shade="#B48A8C", rim="#FFD9A0", sky=("#6E4A3A", "#8A5A3A", "#B07A4E"),
-                    fog="#5C3A28", fog_range=(40, 120), glow=1.35, lamp="#FFB85A", lamp_power=1.1, ground="#B07A4E", ground_shade="#7A5240"),
+                    fog="#5C3A28", fog_range=(40, 120), glow=1.35, lamp="#FFB85A", lamp_power=1.1, ground="#B07A4E", ground_shade="#7A5240", skin_keep=0.35),
 }
 DAY_PRESET, NIGHT_PRESET = "golden", "aurora"
 # Baked shade (the vertex alpha channel) never turns a colour grey: it pulls it toward a tint. Cool for the world,
@@ -192,7 +194,7 @@ def export():
         "families": [dict(id=f[0], name=f[1], **dict(zip(FAMILY_KEYS, f[2:11]))) for f in FAMILIES],
         "presets": {k: dict(sun=r3(v["sun"]), lit=v["lit"], shade=v["shade"], rim=v["rim"], rim2=v.get("rim2", v["rim"]), sky=list(v["sky"]),
                             fog=v["fog"], fog_range=list(v["fog_range"]), glow=v["glow"], lamp=v["lamp"], lamp_power=v["lamp_power"],
-                            ground=v["ground"], ground_shade=v["ground_shade"]) for k, v in PRESETS.items()},
+                            ground=v["ground"], ground_shade=v["ground_shade"], skin_keep=v["skin_keep"]) for k, v in PRESETS.items()},
         "ao_cool": AO_COOL, "ao_warm": AO_WARM,
         "day": DAY_PRESET, "night": NIGHT_PRESET, "max_lamps": MAX_LAMPS,
     }
