@@ -1008,7 +1008,10 @@
     const p = o.p, S = SD.save; A.unlock(); A.sfx.tap();
     const head = `${o.verb || "Buy"} ${o.name} for ${curFull(o.price, p.grade)}?`;
     const sub = curCheckout(p.coins, o.price, p.grade);
-    A.say(`${head} ${sub}`, true);
+    const speakSub = p.coins >= o.price
+      ? `You will have ${curSay(p.coins - o.price, p.grade)} left.`
+      : `You need ${curSay(o.price - p.coins, p.grade)} more.`;
+    A.say([`${o.verb || "Buy"} ${o.name} for ${curSay(o.price, p.grade)}`, speakSub], true);
     C.busy = true; resetRotInputs();
     const done = () => { if (C) C.busy = false; };
     const yes = await UI.confirm(head, sub, "Yes!", { no: "Not yet", kind: "green", told: true, pic: o.picHtml ? `<span class="cf-ride">${o.picHtml}</span>` : "" });
@@ -1772,7 +1775,7 @@
     if (!its.length) return false;
     seen.deco = 1; S.persist();
     const one = its.length === 1, head = one ? "You have a decoration waiting!" : "You have decorations waiting!", text = one ? `${its[0].name} is ready for your yard.` : `${its.length} decorations are ready for your yard.`;
-    A.say(`${head} ${text}`, true);
+    A.say([head, text], true);
     const yes = await UI.confirm(head, text, one ? "Place it!" : "Place them!", { no: "Not now", kind: "green", told: true, pic: `<span style="font-size:2.6rem;line-height:1">${its.map((x) => esc(x.icon || "🎁")).join("")}</span>` });
     if (yes) its.forEach((it) => placeYardItem(it, p));
     return yes;

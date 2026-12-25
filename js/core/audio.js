@@ -1500,6 +1500,47 @@
     return Promise.resolve(false);
   };
   /**
+   * Play a chained sequence of pre-recorded Kokoro voice segments honoring readAloud/sound & music ducking.
+   */
+  A.playVoiceSequence = function (entries, gender, opts) {
+    opts = opts || {};
+    const force = !!opts.force && !A.quiet();
+    if (!force && (!A.on || (opts.sfxVoice && settings().sound === false) || (!opts.sfxVoice && settings().readAloud === false))) {
+      if (opts.onDone) { try { opts.onDone(); } catch (e) {} }
+      if (opts.onEnd) { try { opts.onEnd(); } catch (e) {} }
+      return Promise.resolve(false);
+    }
+    const my = opts._token || ++token;
+    try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
+    keep = [];
+    clearTimeout(idleTimer); idleTimer = null;
+    clearTimeout(stuckTimer); stuckTimer = null;
+    ttsSpeaking = true;
+    lastSpeak = Date.now() + 300; tick();
+    let started = false;
+    const finish = () => {
+      if (!started) lastSpeak = 0;
+      if (my === token) finishSpeech();
+      if (opts.onDone) { try { opts.onDone(); } catch (e) {} }
+      if (opts.onEnd) { try { opts.onEnd(); } catch (e) {} }
+    };
+    if (SD.TTS && SD.TTS.playSequence) {
+      return SD.TTS.playSequence(entries, {
+        rate: opts.rate,
+        volume: opts.volume,
+        onStart: () => { started = true; lastSpeak = Date.now(); if (opts.onStart) opts.onStart(); },
+        onDone: finish
+      }).then((ok) => {
+        if (!ok && opts.fallbackText && !opts.noFallback && my === token) {
+          A.say(opts.fallbackText, { force: true, gender, rate: opts.rate, noClipMatch: true, onDone: opts.onDone, onEnd: opts.onEnd });
+        }
+        return ok;
+      });
+    }
+    finish();
+    return Promise.resolve(false);
+  };
+  /**
    * Read aloud. parts = a string or a list of strings and {pause: ms} gaps, spoken one after another.
    * forceOrOpts = boolean force OR { force, gender, clip, rate, onEnd, onDone, onPart, asked }. asked: the child tapped a speaker.
    * Music ducks while speech plays. On Auto a line with a recorded clip plays the clip.
@@ -1532,6 +1573,14 @@
           A.playVoiceClip(hit.key, o.gender || "narrator", rawArr[0], Object.assign({}, o, { force: true, _token: my }));
           return my;
         }
+        if (SD.TTS.resolveStitch && SD.TTS.playSequence) {
+          const seq = SD.TTS.resolveStitch(rawArr[0], o.gender);
+          if (seq && seq.length) {
+            const my = ++token;
+            A.playVoiceSequence(seq, o.gender || "narrator", Object.assign({}, o, { force: true, _token: my, fallbackText: rawArr[0] }));
+            return my;
+          }
+        }
       }
       const expanded = [];
       const oldChoiceAt = Array.isArray(parts) && parts.choiceAt ? parts.choiceAt : null;
@@ -1540,9 +1589,9 @@
       for (let k = 0; k < rawArr.length; k++) {
         const item = rawArr[k];
         const startIdx = expanded.length;
-        if (typeof item === "string" && !SD.TTS.findPhrase(item, o.gender)) {
+        if (typeof item === "string" && !SD.TTS.findPhrase(item, o.gender) && !(SD.TTS.resolveStitch && SD.TTS.resolveStitch(item, o.gender))) {
           const sents = splitSentences(item);
-          if (sents.length > 1 && sents.some((st) => !!SD.TTS.findPhrase(st, o.gender))) {
+          if (sents.length > 1 && sents.some((st) => !!(SD.TTS.findPhrase(st, o.gender) || (SD.TTS.resolveStitch && SD.TTS.resolveStitch(st, o.gender))))) {
             for (let j = 0; j < sents.length; j++) {
               expanded.push(sents[j]);
               if (newChoiceAt && oldChoiceAt[k] != null) newChoiceAt[startIdx + j] = oldChoiceAt[k];
@@ -1605,6 +1654,25 @@
               speakPartSynth(pText, idx, my, next, o);
             });
             return;
+          }
+        } else if (SD.TTS.resolveStitch && SD.TTS.playSequence) {
+          const seq = SD.TTS.resolveStitch(pText, o.gender);
+          if (seq && seq.length) {
+            let moved = false;
+            const goNext = () => { if (moved || my !== token) return; moved = true; next(); };
+            const seqPromise = SD.TTS.playSequence(seq, {
+              rate: +o.rate || +settings().speechRate || 1,
+              onStart: () => { lastSpeak = Date.now(); if (my === token && o.onPart) o.onPart(idx); },
+              onDone: () => {}
+            });
+            if (seqPromise && typeof seqPromise.then === "function") {
+              seqPromise.then((ok) => {
+                if (my !== token) return;
+                if (ok) { goNext(); return; }
+                speakPartSynth(pText, idx, my, next, o);
+              });
+              return;
+            }
           }
         }
       }

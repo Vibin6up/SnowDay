@@ -584,9 +584,278 @@ const NPC_SANTA = [
   "Ho ho ho! Catch a present from the sky!",
 ];
 
+function slugify(text) {
+  return normPhrase(text)
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48) || "clip";
+}
+
+function loadQPhraseSet() {
+  const qPath = path.join(ROOT, "assets", "audio", "q", "index.json");
+  if (!existsSync(qPath)) return new Set();
+  try {
+    const q = JSON.parse(readFileSync(qPath, "utf8"));
+    return new Set(Object.keys((q && q.phrases) || {}));
+  } catch {
+    return new Set();
+  }
+}
+
+const SECRET_KEY_RE = /(?:secret|token|pepper|api[_-]?key|csrf[_-]?key|private[_-]?key|client[_-]?secret|access[_-]?key)/i;
+
+function isSafePhraseKey(np) {
+  if (!np) return false;
+  const lastWord = np.split(" ").pop() || "";
+  if (SECRET_KEY_RE.test(lastWord)) return false;
+  return true;
+}
+
+/* ---------- Numbers (0..100) + Glue + Items + Extra Static Phrases (af_heart) ---------- */
+const GLUE_WORDS = {
+  hundred: "hundred",
+  thousand: "thousand",
+  minus: "minus",
+  and: "and",
+  of: "of",
+  more: "more",
+  left: "left",
+  for: "for",
+  grade: "grade",
+  goals: "goals",
+  secret_rewards: "secret rewards",
+  coin: "coin",
+  coins: "coins",
+  star: "star",
+  stars: "stars",
+  dollar: "dollar",
+  dollars: "dollars",
+  cent: "cent",
+  cents: "cents",
+};
+
+const GLUE_PHRASES = {
+  you_got: "You got",
+  got: "Got",
+  equipped: "equipped",
+  placed_in_yard: "placed in your yard",
+  placed_on_porch: "placed on your porch",
+  placed: "placed",
+  put_away: "put away",
+  is_following_you: "is following you",
+  you_adopted: "You adopted",
+  you_unlocked: "You unlocked",
+  your_name_is: "Your name is",
+  you_joined: "You joined",
+  pick_name_for_your: "Pick a name for your",
+  pick_spot_swap_for: "Pick a spot to swap for",
+  snowmobile_color: "snowmobile color",
+  you_need: "You need",
+  you_will_have: "You will have",
+  buy: "Buy",
+  adopt: "Adopt",
+  plus: "Plus",
+  warmup_bonus_plus: "Warm-up bonus, plus",
+  it_costs: "It costs",
+  you_keep_your: "You keep your",
+  get_it_right_for: "Get it right for",
+  unlock_it_for: "Unlock it for",
+  get: "Get",
+  first: "first",
+  is_locked: "is locked",
+  ready_for_yard: "is ready for your yard",
+  needs: "needs",
+  the_answer_is: "The answer is",
+  welcome: "Welcome",
+  meet: "Meet",
+  nice: "Nice",
+  cocoa_parcels: "cocoa parcels",
+  order: "Order",
+  right: "right",
+  look_at_your: "Look at your",
+  cookies: "cookies",
+};
+
+const EXTRA_STATIC_PHRASES = {
+  // UI / phone / shop / celebrate
+  ui_phone_sideways: "Turn your phone sideways!",
+  ui_ride_tap_ride: "Tap Ride to use it.",
+  ui_ride_tap_equip: "Tap Equip to use it.",
+  ui_its_yours: "It's yours!",
+  ui_deco_waiting_one: "You have a decoration waiting!",
+  ui_deco_waiting_many: "You have decorations waiting!",
+  ui_yard_full: "Your yard is full.",
+  ui_pick_new_name_done: "Pick a new name, or tap Done.",
+  ui_tap_go_short: "Tap Go!",
+  cel_goal: "Goal Unlocked!",
+  cel_badge: "Badge Earned!",
+  cel_reward: "Secret Reward!",
+  cel_streak: "Hot Streak!",
+  cel_milestone: "Snow Star Moment!",
+
+  // Town / squall / Santa / Mail Plane
+  town_found_flake: "You found a Golden Snowflake!",
+  town_found_all_flakes: "You found every golden snowflake today!",
+  town_nice_cozy: "Nice and cozy!",
+  town_great_thinking: "Great thinking!",
+  town_snow_flurry: "Big snow flurry! Head to the Lodge or Home for a warm-up bonus, or find a Golden Snowflake!",
+  town_lodge_blurb: "Winter Lodge! Warm up and shop for pets, clothes, rides and porch flair.",
+  town_santa_pick: "Santa dropped three presents. Pick one!",
+  town_santa_waits: "A present is waiting by your door!",
+  town_santa_got: "A present from Santa!",
+  town_santa_extra: "A shiny ornament from Santa!",
+  town_santa_ask: "Santa has a question for you!",
+  town_santa_menu: "A present is waiting for you! Say Open your present.",
+  town_plane_look: "Look up! The mail plane is flying overhead!",
+  town_plane_pick: "The mail plane dropped three supply packages. Pick one!",
+  town_plane_waits: "A supply package is waiting by your door!",
+  town_plane_got: "A supply package from the mail plane!",
+  town_plane_extra: "A letter with a pretty stamp from the mail plane!",
+  town_plane_ask: "The mail plane has a question for you!",
+  town_plane_menu: "A supply package is waiting for you! Say Open your package.",
+
+  // Game banners & prompts
+  games_sled_keep_riding: "Not quite. Keep riding!",
+  games_sled_tap_go: "Tap Go! Steer with left and right!",
+  games_sled_tap_go_long: "Tap Go when you are ready! Steer left and right, or tap a gate.",
+  games_sled_drag_steer: "Drag or use left and right to steer!",
+  games_rally_drag_steer: "Snowmobile Rally! Drag or use left and right to steer!",
+  games_rally_next_cabin: "Not quite. On to the next cabin!",
+  games_rally_delivered: "Warm cocoa delivered!",
+  games_bakery_showcase: "Bakery Box Showcase! Look at your 5 cookies!",
+  games_bakery_welcome: "Welcome to the Cookie Bakery! Bake 5 cozy orders!",
+  games_bakery_frost: "Fresh out of the oven! Frost and decorate your cookie!",
+  games_bakery_nice_try: "Nice try! You can still frost it and add sprinkles!",
+  games_fishing_boot: "Not quite. Haha, an old boot!",
+  games_fishing_intro_short: "Ice fishing! Right answers catch fish.",
+  games_skating_keep: "Not quite. Keep skating!",
+  games_snowman_too_big: "Now it's too big. Tap Squish!",
+  games_snowman_bigger: "Roll it a little bigger first!",
+  games_snowman_bottom: "Make a big one for the bottom! Packing on more snow.",
+  games_snowman_five: "Five snowballs! What a tall snowman!",
+  games_snowman_top_big: "Too big for on top! Tap Squish.",
+  games_snowman_fits: "Now it fits! Tap the stand to stack it.",
+  games_snowman_took_off: "Took one off! Roll it, or tap the stand to put it back.",
+  games_snowman_roll: "Tap the snow or drag the ball to roll it. It gets bigger!",
+  games_snowman_cheese: "Say cheese!",
+  games_studio_unlock: "Answer 3 questions to unlock new instruments!",
+  games_studio_compose: "Time to compose your Porch Jingle!",
+  games_cocoa_wrong: "Not quite, but it still smells good!",
+};
+
+const ITEM_NAMES = [
+  // Rides, snowmobile paints, snow trails
+  "Boots", "Ice Skates", "Skis", "a Snowboard", "Snowboard", "Snowmobile", "Holiday Reindeer",
+  "Candy-Apple Red", "Midnight Navy", "Glacier Teal", "Cosmic Violet", "Frost Mint", "Sunbeam Gold", "Evergreen Pine",
+  "Classic Tracks", "Frost Sparkle", "Starlight Dust", "Aurora Glow", "Rainbow Ribbon",
+  // Hats
+  "None", "Beanie", "Earmuffs", "Beanie + Muffs", "Bear ears", "Cat ears", "Trapper hat", "Antlers",
+  "Santa hat", "Elf hat", "Snowman top hat", "Crown", "Wizard hat", "Starlight halo", "Ice crown", "Aurora Crown",
+  // Jackets
+  "Puffer", "Parka", "Vest", "Hoodie", "Color block", "Sporty", "Knit sweater", "Winter cape",
+  "Holiday sweater", "Gingerbread coat", "Candy stripe coat", "Elf tunic", "Santa coat", "Starlight cape", "Northern Lights Cape",
+  // Backpacks
+  "Backpack", "Penguin pack", "Kitty pack", "Cocoa pack", "Rocket pack", "Giant present",
+  "Giant candy cane", "Jingle bells", "Giant lollipop", "Gingerbread pack", "Mini Xmas tree",
+  "Snowglobe pack", "Frost wings", "Galaxy Jetpack",
+  // Suits
+  "Normal Clothes", "Snow Kitty", "Cozy Puppy", "Penguin", "Arctic Fox", "Snowy Owl",
+  "Sled Husky", "Snowman", "Cardinal", "Cozy Yeti", "Snow Bunny", "Polar Cub", "Reindeer",
+  // Porch & yard
+  "Forest Pine", "Holly Red", "Sunburst Gold", "Midnight Star", "Peppermint",
+  "Classic Pine", "Winter Berry", "Golden Bell", "Frosted Ice", "Twinkle Wreath",
+  "Party Bulbs", "Warm Amber", "Icicle Blue", "Aurora String", "Candy Glow",
+  "No Icicles", "Crystal Ice Icicles", "Rainbow Dripping Icicles",
+  "Cabin Brass", "Frost Lantern", "Crimson Glow",
+  "Cozy Woven", "Holly Welcome", "Starry Mat",
+  "Classic Box", "Snowman Post", "Cocoa Mug", "Star Rocket",
+  "Cozy Mini Pine", "Glowing Snow Lantern", "Snow Puppy", "Friendly Snow Puppy", "Holiday Gift Stack",
+  "Giant Inflatable Snowman", "Giant Inflatable Penguin", "Giant Inflatable Santa", "Giant Inflatable Reindeer",
+  "Giant Inflatable Kitty", "Giant Inflatable Gingerbread", "Giant Inflatable Polar Bear",
+  "Giant Inflatable Rudolph", "Giant Inflatable Winter Friend", "Golden Snowglobe", "Empty Spot", "Clear Spot",
+  "Red pom-pom hat", "Red winter coat",
+  // Emotes
+  "Wave", "Cheer", "Clap", "Dance", "Thumbs up", "Hop", "Snow angel", "Frost Comet",
+  "Backflip", "Juggle", "Waddle", "Robot", "Super Spin",
+  // Sled tiers & achievement reward titles
+  "Bunny Slope", "Pine Run", "Avalanche Peak",
+  "Snow Many Firsts!", "Ice to Meet You!", "Frost Comet Emote", "Sleigh My Name!",
+  "Freeze the Day!", "You're Snow Smart!", "Special Delivery!",
+  // Pet species & variant names
+  "No pet", "Baby Penguin", "Husky Pup", "Mini Snowman", "Winter Bird", "Baby Yeti", "Mini Rudolph",
+  "Grey Tabby", "Orange Tabby", "Snow White", "Midnight Black", "Calico",
+  "Red Cardinal", "Tropical Parrot", "Blue Jay", "Gold Canary",
+  "Glacier Blue", "Berry Purple", "Golden", "Chocolate", "Spotted",
+  "Black & Tan", "Grey & White", "Copper Red", "Pure White", "Black & Silver",
+  "Arctic White", "Red Fox", "Silver Fox", "Frost Blue", "Tawny Barn", "Great Horned",
+  "Dutch Spotted", "Cinnamon", "Lop Grey", "Polar White", "Grizzly Brown", "Giant Panda",
+  "Emperor", "Royal Blue", "Frost Pink", "Crimson Scarf", "Glacier Scarf", "Golden Scarf",
+  // Easy player names (bare word)
+  "Snowy", "Frosty", "Flurry", "Sparkle", "Maple", "Clover", "Cocoa",
+  "Mitten", "Breezy", "Sunny", "Berry", "Acorn", "Tinsel", "Pebble", "Waffle",
+];
+
+const PET_BLURBS = [
+  "Out on your own.",
+  "Waddles beside you and slides on snow!",
+  "Fluffy white tail and playful snow hops.",
+  "Flutters softly beside your shoulder.",
+  "Happy tail wags in the deep snow.",
+  "A tiny bouncy buddy with a carrot nose!",
+  "Cheerful feathered friend, pick cardinal red, tropical parrot, blue jay and more!",
+  "Cozy blue fur and big friendly grins.",
+  "Soft cream fur, tabby stripes, and happy purrs.",
+  "Warm caramel coat, floppy ears, and happy tail wags.",
+  "Fluffy ivory fur, tall snow-tipped ears, and bouncy hops.",
+  "Chunky snowy fur, round ears, and a cozy red scarf.",
+  "Santa's favorite scout with a bright glowing ruby nose and jingle bell!",
+  "Soft silver-grey coat, charcoal tabby stripes, and happy purrs.",
+  "Warm marmalade fur, ginger tabby stripes, and happy purrs.",
+  "Snowy white plush fur, rosy ears, and happy purrs.",
+  "Sleek midnight-black fur, bright emerald eyes, and cozy purrs.",
+  "Playful patched orange, cream, and charcoal calico fur.",
+  "Bright crimson crest and cheerful winter songbird chirps.",
+  "Vibrant emerald, ruby, and gold tropical plumage!",
+  "Crisp sky-blue feathers, snowy chest, and jaunty crest.",
+  "Sunny golden-yellow feathers and bright happy tweets!",
+  "Cozy glacier-blue fur and big friendly grins.",
+  "Fluffy snow-white fur, icy-blue nose, and big friendly grins.",
+  "Playful berry-purple fur and big cozy grins.",
+  "Cool frost-mint fur and cheerful snow-day grins.",
+  "Rich chocolate-brown coat, floppy ears, and cozy cuddles.",
+  "Crisp snowy coat with playful black spots and a red collar.",
+  "Sleek black-and-tan coat with perky brows and happy wags.",
+  "Silver-grey and white sled coat with happy tail wags.",
+  "Warm copper-red and cream coat built for snowy trails.",
+  "Pure snow-white husky fur and icy-blue sled-pup spirit.",
+  "Bold black-and-silver sled coat with bright snowy markings.",
+  "Fluffy snow-white tail and playful arctic hops.",
+  "Classic russet-red coat, snowy chest, and black-tipped paws.",
+  "Shimmering silver-slate coat with a snowy tail tip.",
+  "Cool frost-blue coat and a fluffy snow-white tail.",
+  "Snowy white plumage that flutters softly beside your shoulder.",
+  "Warm tawny-brown barn feathers and soft golden eyes.",
+  "Rich woodland-brown feathers and classic tufted ear horns.",
+  "Fluffy snow-white fur, tall rosy ears, and bouncy hops.",
+  "Classic Dutch-spotted slate and white fur with bouncy hops.",
+  "Warm cinnamon-brown fur, creamy tummy, and happy hops.",
+  "Soft misty-grey fur, snowy ear tips, and cozy hops.",
+  "Chunky snowy-white fur, round ears, and a cozy red scarf.",
+  "Warm grizzly-brown fur, round cub ears, and a cozy scarf.",
+  "Playful black-and-white panda markings and a cozy red scarf.",
+  "Classic tuxedo coat, rosy cheeks, and a cozy red scarf!",
+  "Bright royal-blue plumage and playful snow slides!",
+  "Sweet frost-pink coat and happy waddles beside you!",
+  "A tiny bouncy snow buddy wrapped in a crimson scarf!",
+  "A tiny bouncy snow buddy wearing a cool glacier-blue scarf!",
+  "A tiny bouncy snow buddy bundled in a sunny golden scarf!",
+];
+
 function buildJobs() {
   const jobs = [];
   const manifest = { version: 3, engine: "kokoro-82m-v1.0", voices: VOICES, clips: {}, phrases: {} };
+  const qPhrases = loadQPhraseSet();
+  const seenClipKeys = new Set();
 
   function add(key, slot, voiceRole, relPath, text, indexPhrase = false) {
     const outPath = path.join(OUT_DIR, relPath);
@@ -594,9 +863,10 @@ function buildJobs() {
     jobs.push({ key, slot, voiceRole, voice: VOICES[voiceRole], speed: SPEED_BY_ROLE[voiceRole] || 0.96, outPath, webPath, text });
     if (!manifest.clips[key]) manifest.clips[key] = {};
     manifest.clips[key][slot] = { path: webPath, text, voice: VOICES[voiceRole] };
-    if (indexPhrase && !/\bpepper\b/i.test(text)) {
+    seenClipKeys.add(key);
+    if (indexPhrase && isSafePhraseKey(normPhrase(text))) {
       const np = normPhrase(text);
-      if (np && !manifest.phrases[np]) manifest.phrases[np] = key;
+      if (np && !manifest.phrases[np] && !qPhrases.has(np)) manifest.phrases[np] = key;
     }
   }
 
@@ -691,11 +961,55 @@ function buildJobs() {
     add(`npc:santa_${i}`, "npc_santa", "npc_santa", `npc/santa_${i}.mp3`, text, false);
   });
 
-  // Also add exact lowercase/bare lookups for picture names and common contractions
-  // Note: buildPhraseIndex() in js/core/tts.js auto-indexes every clip's .text; skip "pepper" in phrases map to avoid secret_scan key heuristic.
-  for (const [k, text] of Object.entries(UI_PROMPTS)) {
-    if (/\bpepper\b/i.test(text)) continue;
+  // 9. Numbers 0..100 (af_heart)
+  for (let n = 0; n <= 100; n++) {
+    add(`num:${n}`, "narrator", "narrator", `num/${n}.mp3`, String(n), true);
+  }
+
+  // 10. Glue words (af_heart)
+  for (const [k, text] of Object.entries(GLUE_WORDS)) {
+    add(`word:${k}`, "narrator", "narrator", `word/${k}.mp3`, text, true);
+  }
+
+  // 11. Template glue phrases (af_heart)
+  for (const [k, text] of Object.entries(GLUE_PHRASES)) {
+    add(`glue:${k}`, "narrator", "narrator", `glue/${k}.mp3`, text, true);
+  }
+
+  // 12. Extra static UI/town/game/celebrate/Santa/Mail Plane phrases (af_heart)
+  for (const [k, text] of Object.entries(EXTRA_STATIC_PHRASES)) {
+    add(`ui:${k}`, "narrator", "narrator", `ui/${k}.mp3`, text, true);
+  }
+
+  // 13. Closet/shop item names, rides, paints, trails, pets, emotes, rewards (af_heart, deduped)
+  const seenItemNorm = new Set();
+  for (const text of ITEM_NAMES) {
     const np = normPhrase(text);
+    if (!np || seenItemNorm.has(np) || manifest.phrases[np] || qPhrases.has(np)) continue;
+    seenItemNorm.add(np);
+    let slug = slugify(text);
+    if (seenClipKeys.has(`item:${slug}`)) {
+      let idx = 2;
+      while (seenClipKeys.has(`item:${slug}_${idx}`)) idx++;
+      slug = `${slug}_${idx}`;
+    }
+    add(`item:${slug}`, "narrator", "narrator", `item/${slug}.mp3`, text, true);
+  }
+
+  // 14. Short pet blurbs (af_heart, deduped)
+  const seenBlurbNorm = new Set();
+  PET_BLURBS.forEach((text, i) => {
+    const np = normPhrase(text);
+    if (!np || seenBlurbNorm.has(np) || manifest.phrases[np] || qPhrases.has(np)) return;
+    seenBlurbNorm.add(np);
+    add(`item:pet_blurb_${i}`, "narrator", "narrator", `item/pet_blurb_${i}.mp3`, text, true);
+  });
+
+  // Also add exact lowercase/bare lookups for picture names and common contractions
+  // Note: buildPhraseIndex() in js/core/tts.js auto-indexes every clip's .text; skip secret-scan words and q/index.json phrases.
+  for (const [k, text] of Object.entries(UI_PROMPTS)) {
+    const np = normPhrase(text);
+    if (!isSafePhraseKey(np) || qPhrases.has(np)) continue;
     if (np && !manifest.phrases[np]) manifest.phrases[np] = `ui:${k}`;
   }
 

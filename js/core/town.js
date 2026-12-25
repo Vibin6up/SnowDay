@@ -2524,7 +2524,7 @@
     s.kid.react("cheer");
     if (pays) {
       SD.UI.toast(T.icon + " " + T.got + " " + fmtDeltaWords(SANTA_PAY) + "!");
-      say(T.got + " Plus " + fmtSayAmount(SANTA_PAY) + "!");
+      say([T.got, "Plus " + fmtSayAmount(SANTA_PAY) + "!"]);
     } else {
       SD.UI.toast(T.extraIcon + " " + T.extra + (x.orn > 1 ? " You have " + x.orn + "!" : ""));
       say(T.extra);
@@ -2579,7 +2579,7 @@
       const p = s.kid.root.position;
       if (won) {
         burst(s, p.x, 1.2, p.z, 22); emitSkySparkle(s, p.x, 2.2, p.z, 24); s.kid.react("cheer"); if (A.sfx.cheer) A.sfx.cheer();
-        SD.UI.toast("🎉 " + (paid ? fmtDeltaWords(SANTA_BONUS) + "! " : "") + "Great thinking!"); say("Great thinking!" + (paid ? " Plus " + fmtSayAmount(SANTA_BONUS) + "!" : ""));
+        SD.UI.toast("🎉 " + (paid ? fmtDeltaWords(SANTA_BONUS) + "! " : "") + "Great thinking!"); say(paid ? ["Great thinking!", "Plus " + fmtSayAmount(SANTA_BONUS) + "!"] : "Great thinking!");
       } else { SD.UI.toast(T.icon + " You keep your " + keep + "!"); say("You keep your " + fmtSayAmount(SANTA_PAY) + "!"); }
     }
     if (s.askEnd) s.askEnd();
@@ -2701,7 +2701,7 @@
         else A.sfx.coin();
         s.kid.react("cheer");
         SD.UI.toast("Golden Snowflake! " + fmtDeltaWords(SQUALL_FLAKE_PAY) + "!");
-        A.say("You found a Golden Snowflake! Plus " + fmtSayAmount(SQUALL_FLAKE_PAY) + "!");
+        A.say(["You found a Golden Snowflake!", "Plus " + fmtSayAmount(SQUALL_FLAKE_PAY) + "!"]);
       }
     });
     const nearHome = Math.hypot(p.x - PLACES.home.ent[0], p.z - PLACES.home.ent[1]) < 3.6 || (Math.abs(p.x - HOME.x) < 2.5 && p.z > HOME.z && p.z < HOME.z + 6);
@@ -2714,7 +2714,7 @@
       s.kid.react("cheer");
       if (A.sfx && A.sfx.chime) A.sfx.chime(); else A.sfx.coin();
       SD.UI.toast("Cozy warm-up bonus! " + fmtDeltaWords(SQUALL_WARM_PAY) + "!");
-      A.say("Nice and cozy! Warm-up bonus, plus " + fmtSayAmount(SQUALL_WARM_PAY) + "!");
+      A.say(["Nice and cozy!", "Warm-up bonus, plus " + fmtSayAmount(SQUALL_WARM_PAY) + "!"]);
     }
     s.kid.shivering = !walking && !nearHome && !nearLodge && !nearFire && p.y < 0.12 && (s.jumpY || 0) < 0.12;
     if (s.kid.shivering && (!s.shiverSfxT || s.t >= s.shiverSfxT)) {
@@ -3962,7 +3962,7 @@
     s.doorGoal = -1.95; A.sfx.pop && A.sfx.pop();
     await w(0.7); if (!ok()) return;
     await walkLine(s, HOME.x, HOME.z + 5.1); if (!ok()) return;
-    kid.react("wave"); if (s.player) A.say("Good morning! It’s a snow day!");
+    kid.react("wave"); if (s.player) A.say("Good morning! It's a snow day!");
     s.cine = { p: [-6.8, 3.8, HOME.z + 12.6], l: [0, 1.8, HOME.z + 3.2], follow: true }; s.camRate = 1.1;
     await w(1.4); if (!ok()) return;
     await walkLine(s, PLACES.home.ent[0], PLACES.home.ent[1]); if (!ok()) return;
@@ -4898,7 +4898,7 @@
           const need = gm.unlock.price - ((s.player && s.player.coins) || 0);
           const needTxt = SD.Currency ? SD.Currency.formatFull(need) : need + " more coins";
           SD.UI.toast("Need " + needTxt + "!");
-          A.say("You need " + (SD.Currency ? SD.Currency.say(need) : needTxt) + " more. Play other games to earn more!");
+          A.say(["You need " + (SD.Currency ? SD.Currency.say(need) : needTxt) + " more.", "Play other games to earn more!"]);
           return;
         }
         A.sfx.buy && A.sfx.buy();
@@ -5180,7 +5180,7 @@
     SD.UI.setCoins(s.player.coins, true); A.sfx.coin(); kid.react("cheer");
     const n = secrets.filter((x) => x.gold && s.mem.found.ids.includes(x.id)).length, all = secrets.filter((x) => x.gold).length;
     SD.UI.toast(n >= all ? "You found every golden snowflake today! " + fmtDeltaWords(1) + "!" : `A golden snowflake! ${fmtDeltaWords(1)} (${n} of ${all})`);
-    A.say(n >= all ? `You found every golden snowflake today! Plus ${fmtSayAmount(1)}!` : `You found a golden snowflake! Plus ${fmtSayAmount(1)}!`);
+    A.say(n >= all ? ["You found every golden snowflake today!", `Plus ${fmtSayAmount(1)}!`] : ["You found a golden snowflake!", `Plus ${fmtSayAmount(1)}!`]);
   };
   [["flake1", [-90.0, -24.0]], ["flake2", [86.0, 44.0]], ["flake3", [-38.0, 60.0]]].forEach(([id, pos]) => Town.addSecret({ id, pos, gold: true, coins: 1, onFind: flakeFound }));
 
