@@ -2386,6 +2386,174 @@
         "voice": "af_heart"
       }
     },
+    "ui:m10_todays_snow_day": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_todays_snow_day.mp3",
+        "text": "Today's Snow Day",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_proud_wrap_up": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_proud_wrap_up.mp3",
+        "text": "Proud Wrap-Up",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_winter_fish_book": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_winter_fish_book.mp3",
+        "text": "Winter Fish Book",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_my_creations": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_my_creations.mp3",
+        "text": "My Creations",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_how_to_play": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_how_to_play.mp3",
+        "text": "How to Play",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_snow_post_office": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_snow_post_office.mp3",
+        "text": "Snow Post Office",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_alpine_weather_station": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_alpine_weather_station.mp3",
+        "text": "Alpine Weather Station",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_comfort_settings": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_comfort_settings.mp3",
+        "text": "Comfort Settings",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_saving_for": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_saving_for.mp3",
+        "text": "Saving For",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_founding_snow_friend": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_founding_snow_friend.mp3",
+        "text": "Founding Snow Friend",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_skate_together": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_skate_together.mp3",
+        "text": "Skate Together",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_coop_cocoa": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_coop_cocoa.mp3",
+        "text": "Co-op Cocoa",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_jam_session": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_jam_session.mp3",
+        "text": "Jam Session",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_class_blizzard": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_class_blizzard.mp3",
+        "text": "Class Blizzard",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_winter_postcards": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_winter_postcards.mp3",
+        "text": "Winter Postcards",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_keepsake_stamp_album": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_keepsake_stamp_album.mp3",
+        "text": "Keepsake Stamp Album",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_reading_highlighter": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_reading_highlighter.mp3",
+        "text": "Reading Highlighter",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_number_line": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_number_line.mp3",
+        "text": "Number Line",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_fraction_bars": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_fraction_bars.mp3",
+        "text": "Fraction Bars",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_ten_frame": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_ten_frame.mp3",
+        "text": "Ten Frame",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_today_goals": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_today_goals.mp3",
+        "text": "Today and Goals",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_mailbox": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_mailbox.mp3",
+        "text": "Mailbox",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_weather": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_weather.mp3",
+        "text": "Weather",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m10_comfort": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m10_comfort.mp3",
+        "text": "Comfort",
+        "voice": "af_heart"
+      }
+    },
     "town:where_next": {
       "narrator": {
         "path": "assets/audio/voices/town/where_next.mp3",
@@ -5225,9 +5393,9 @@
         "voice": "af_heart"
       }
     },
-    "item:beanie_muffs": {
+    "item:beanie_plus_muffs": {
       "narrator": {
-        "path": "assets/audio/voices/item/beanie_muffs.mp3",
+        "path": "assets/audio/voices/item/beanie_plus_muffs.mp3",
         "text": "Beanie + Muffs",
         "voice": "af_heart"
       }
@@ -6233,16 +6401,16 @@
         "voice": "af_heart"
       }
     },
-    "item:black_tan": {
+    "item:black_and_tan": {
       "narrator": {
-        "path": "assets/audio/voices/item/black_tan.mp3",
+        "path": "assets/audio/voices/item/black_and_tan.mp3",
         "text": "Black & Tan",
         "voice": "af_heart"
       }
     },
-    "item:grey_white": {
+    "item:grey_and_white": {
       "narrator": {
-        "path": "assets/audio/voices/item/grey_white.mp3",
+        "path": "assets/audio/voices/item/grey_and_white.mp3",
         "text": "Grey & White",
         "voice": "af_heart"
       }
@@ -6261,9 +6429,9 @@
         "voice": "af_heart"
       }
     },
-    "item:black_silver": {
+    "item:black_and_silver": {
       "narrator": {
-        "path": "assets/audio/voices/item/black_silver.mp3",
+        "path": "assets/audio/voices/item/black_and_silver.mp3",
         "text": "Black & Silver",
         "voice": "af_heart"
       }
@@ -7222,6 +7390,30 @@
     "nice work": "ui:q_nice_work",
     "way to go": "ui:q_way_to_go",
     "you did it": "ui:q_you_did_it",
+    "today's snow day": "ui:m10_todays_snow_day",
+    "proud wrap-up": "ui:m10_proud_wrap_up",
+    "winter fish book": "ui:m10_winter_fish_book",
+    "my creations": "ui:m10_my_creations",
+    "how to play": "ui:m10_how_to_play",
+    "snow post office": "ui:m10_snow_post_office",
+    "alpine weather station": "ui:m10_alpine_weather_station",
+    "comfort settings": "ui:m10_comfort_settings",
+    "saving for": "ui:m10_saving_for",
+    "founding snow friend": "ui:m10_founding_snow_friend",
+    "skate together": "ui:m10_skate_together",
+    "co-op cocoa": "ui:m10_coop_cocoa",
+    "jam session": "ui:m10_jam_session",
+    "class blizzard": "ui:m10_class_blizzard",
+    "winter postcards": "ui:m10_winter_postcards",
+    "keepsake stamp album": "ui:m10_keepsake_stamp_album",
+    "reading highlighter": "ui:m10_reading_highlighter",
+    "number line": "ui:m10_number_line",
+    "fraction bars": "ui:m10_fraction_bars",
+    "ten frame": "ui:m10_ten_frame",
+    "today and goals": "ui:m10_today_goals",
+    "mailbox": "ui:m10_mailbox",
+    "weather": "ui:m10_weather",
+    "comfort": "ui:m10_comfort",
     "where to next": "town:where_next",
     "looking good": "town:looking_good",
     "welcome to winter lodge! walk up to any corner to shop": "town:lodge_welcome",
@@ -7459,7 +7651,7 @@
     "none": "item:none",
     "beanie": "item:beanie",
     "earmuffs": "item:earmuffs",
-    "beanie + muffs": "item:beanie_muffs",
+    "beanie plus muffs": "item:beanie_plus_muffs",
     "bear ears": "item:bear_ears",
     "cat ears": "item:cat_ears",
     "trapper hat": "item:trapper_hat",
@@ -7602,11 +7794,11 @@
     "golden": "item:golden",
     "chocolate": "item:chocolate",
     "spotted": "item:spotted",
-    "black & tan": "item:black_tan",
-    "grey & white": "item:grey_white",
+    "black and tan": "item:black_and_tan",
+    "grey and white": "item:grey_and_white",
     "copper red": "item:copper_red",
     "pure white": "item:pure_white",
-    "black & silver": "item:black_silver",
+    "black and silver": "item:black_and_silver",
     "arctic white": "item:arctic_white",
     "red fox": "item:red_fox",
     "silver fox": "item:silver_fox",
