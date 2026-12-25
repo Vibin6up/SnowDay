@@ -169,10 +169,16 @@ test("KitWorld is completely inert when SD.Kit.enabled is false", async () => {
 test("KitWorld bridges sculpted pets with variant recoloring, noKit opt-out, and safe dispose", async () => {
   const { World, THREE, calls, assetsById } = loadKitWorld({ enabled: true });
 
-  // Verify manifest contains all 4 pets and 3 props
-  for (const id of ["pet_fox", "pet_penguin", "pet_husky", "pet_owl", "prop_bench", "prop_signpost", "prop_giftbox"]) {
+  // Verify manifest contains all 12 sculpted pets and 3 village props
+  const ALL_PETS = [
+    "pet_fox", "pet_penguin", "pet_husky", "pet_owl",
+    "pet_cat", "pet_dog", "pet_bunny", "pet_bear",
+    "pet_reindeer", "pet_yeti", "pet_cardinal", "pet_snowman"
+  ];
+  for (const id of [...ALL_PETS, "prop_bench", "prop_signpost", "prop_giftbox"]) {
     assert.ok(MANIFEST.assets[id], `manifest must include ${id}`);
   }
+  assert.equal(Object.keys(World.PET_ASSETS).length, 12, "KitWorld must map all 12 pet species");
 
   // noKit opt-out (used by Pets.thumb offscreen studio)
   const thumbPet = { _noKit: true, species: "fox", variant: "arctic", gender: "girl", body: new THREE.Group(), bodyMesh: { visible: true }, partMesh: { visible: true } };
@@ -243,4 +249,95 @@ test("KitWorld.buildThemedHome wires theme_* and home_castle.* assets cleanly", 
   assert.ok(castleHome.userData.ids.includes("home_fence.fort"));
   World.releaseHome(castleHome);
   assert.equal(castleHome.userData.still.geometry.disposed, 0, "cached home geometry must stay shared");
+});
+
+test("KitWorld mounts, tints, animates quirk channels, and detaches cleanly for all 12 pet species", async () => {
+  const { World, THREE, assetsById } = loadKitWorld({ enabled: true });
+  const speciesVariants = [
+    ["fox", "red"],
+    ["penguin", "royal"],
+    ["husky", "copper"],
+    ["owl", "horned"],
+    ["cat", "calico"],
+    ["dog", "dalmatian"],
+    ["bunny", "spotted"],
+    ["bear", "panda"],
+    ["reindeer", "default"],
+    ["yeti", "mint"],
+    ["cardinal", "parrot"],
+    ["snowman", "gold"]
+  ];
+
+  for (const [sp, variant] of speciesVariants) {
+    const palGirl = World.petPalette(sp, variant, "girl");
+    const palBoy = World.petPalette(sp, variant, "boy");
+    assert.ok(palGirl.main && palBoy.main, `${sp} palette must provide main coat color`);
+    if (sp === "penguin") {
+      assert.notEqual(palGirl.hat, palBoy.hat, "penguin boy/girl collar trim must differ");
+    } else {
+      assert.notEqual(palGirl.accent, palBoy.accent, `${sp} boy/girl collar accent must differ`);
+    }
+
+    const pet = {
+      species: sp,
+      variant,
+      gender: "girl",
+      body: new THREE.Group(),
+      bodyMesh: { visible: true },
+      partMesh: { visible: true },
+      noseMesh: sp === "reindeer" ? { visible: true } : null,
+      noseHalo: sp === "reindeer" ? { position: new THREE.Vector3(), visible: true } : null,
+      phase: 0.4,
+      moveMix: 0,
+      t: 1.2,
+      lifePose: {
+        state: "quirk",
+        quirkName: "test_quirk",
+        quirkPhase: 0.5,
+        bounceY: 0.14,
+        tiltZ: 0.22,
+        headYaw: 0.35,
+        headPitch: 0.18,
+        spinY: 0.6,
+        wagAmp: 0.5,
+        scaleY: 1.12,
+        scaleX: 0.92,
+        bodyPitch: 0.24,
+        wingFlap: 0.65,
+        earPerk: 0.8,
+        pawLift: 0.7,
+        tailSweep: 0.55
+      }
+    };
+
+    World.attachPet(pet);
+    await new Promise((r) => setTimeout(r, 5));
+    assert.ok(pet._kitWorld && pet._kitWorld.grp, `${sp}: sculpted pet should attach`);
+    assert.equal(pet.bodyMesh.visible, false, `${sp}: procedural body must hide`);
+    assert.equal(pet.partMesh.visible, false, `${sp}: procedural part must hide`);
+    if (sp === "reindeer") {
+      assert.equal(pet.noseMesh.visible, false, "reindeer procedural noseMesh hides when sculpted GLB mounts");
+    }
+
+    // Apply quirk pose channels and confirm finite non-zero transforms
+    World.updatePet(pet, 0.016);
+    const g = pet._kitWorld.grp;
+    for (const v of [g.position.y, g.rotation.x, g.rotation.y, g.rotation.z, g.scale.x, g.scale.y, g.scale.z]) {
+      assert.equal(Number.isFinite(v), true, `${sp}: grp transform must be finite`);
+    }
+    assert.ok(Math.abs(g.rotation.x) > 0.05 && Math.abs(g.rotation.y) > 0.1, `${sp}: quirk channels must drive sculpted pet rotation`);
+    assert.ok(g.position.y > 0.05, `${sp}: quirk bounce/lift must drive sculpted pet position`);
+
+    // Inactive reset returns to clean base scale
+    pet.lifePose = null;
+    World.updatePet(pet, 0.016);
+    assert.equal(g.position.y, 0);
+    assert.equal(g.scale.x, pet._kitWorld.baseScale);
+
+    // Safe detach never disposes shared geometry
+    const sharedGeo = assetsById[World.PET_ASSETS[sp]].lods[0].geometry;
+    World.detachPet(pet);
+    assert.equal(pet._kitWorld, null);
+    assert.equal(sharedGeo.disposed, 0, `${sp}: shared geometry must never be disposed`);
+  }
 });

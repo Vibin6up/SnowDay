@@ -17,7 +17,15 @@ const POSE_KEYS = [
   "wagAmp",
   "scaleY",
   "emoteHint",
-  "emitPuff"
+  "emitPuff",
+  "quirkName",
+  "quirkPhase",
+  "bodyPitch",
+  "wingFlap",
+  "earPerk",
+  "pawLift",
+  "tailSweep",
+  "scaleX"
 ];
 
 function loadPetLife(extraSD) {
@@ -54,7 +62,7 @@ test("loads on window.SD with zero DOM/Three.js and exposes expected API", () =>
   assert.ok(PetLife);
   assert.deepEqual(
     Object.values(PetLife.STATES).sort(),
-    ["celebrate", "curious", "follow", "greet_peer", "peek", "rest"]
+    ["celebrate", "curious", "follow", "greet_peer", "peek", "quirk", "rest"]
   );
   assert.equal(PetLife.CONFIG.CURIOUS_RADIUS, 6.0);
   assert.equal(PetLife.CONFIG.PEER_RADIUS, 4.0);
@@ -438,4 +446,171 @@ test("edge cases: species none, zero/negative/NaN/huge dt, missing ctx, and zero
   assert.equal(Number.isNaN(ctrl.update(-1, null).bounceY), false);
   assert.equal(Number.isNaN(ctrl.update(NaN, {}).bounceY), false);
   assert.equal(Number.isNaN(ctrl.update(99, { ownerX: 0, ownerZ: 0, petX: 0, petZ: 0, peerX: 0, peerZ: 0 }).headYaw), false);
+});
+
+const EXPECTED_SPECIES_QUIRKS = {
+  fox: ["snow_pounce", "tail_wrap", "ear_radar"],
+  husky: ["mini_howl", "play_bow", "snow_shake"],
+  owl: ["head_swivel", "feather_puff", "wing_stretch"],
+  penguin: ["belly_slide_hop", "flipper_applause", "sky_peep"],
+  cat: ["paw_groom", "big_stretch", "tail_swish_pounce"],
+  dog: ["tail_chase", "scratch_ear", "happy_pant_hop"],
+  bunny: ["binky_hop", "nose_twitch_stand", "ear_flop"],
+  bear: ["standing_wave", "honey_sniff", "cozy_lumber_stretch"],
+  reindeer: ["antler_prance", "snow_paw", "bell_jingle_nod"],
+  yeti: ["gentle_chest_drum", "snowball_juggle_hop", "big_shy_peek"],
+  cardinal: ["song_trill", "twig_hop_spin", "wing_flutter_hover"],
+  snowman: ["hat_tip", "jiggle_shimmy", "carrot_peek"]
+};
+
+const NUMERIC_POSE_KEYS = [
+  "bounceY", "tiltZ", "headYaw", "headPitch", "spinY", "wagAmp", "scaleY",
+  "quirkPhase", "bodyPitch", "wingFlap", "earPerk", "pawLift", "tailSweep", "scaleX"
+];
+
+function assertFinitePose(pose, label) {
+  for (const k of NUMERIC_POSE_KEYS) {
+    assert.equal(Number.isFinite(pose[k]), true, `${label}: ${k} must be finite (got ${pose[k]})`);
+  }
+}
+
+test("SPECIES_QUIRKS exposes all 12 species with 3 exact distinct quirks each (36 total)", () => {
+  const { PetLife } = loadPetLife();
+  assert.ok(PetLife.SPECIES_QUIRKS, "SPECIES_QUIRKS must be exposed");
+  const species = Object.keys(PetLife.SPECIES_QUIRKS).sort();
+  assert.deepEqual(species, Object.keys(EXPECTED_SPECIES_QUIRKS).sort());
+
+  const allQuirks = new Set();
+  for (const [sp, expected] of Object.entries(EXPECTED_SPECIES_QUIRKS)) {
+    assert.deepEqual([...PetLife.SPECIES_QUIRKS[sp]], expected, `${sp} quirks must match exact list`);
+    assert.equal(new Set(PetLife.SPECIES_QUIRKS[sp]).size, 3, `${sp} must have 3 distinct quirks`);
+    for (const q of expected) allQuirks.add(q);
+  }
+  assert.equal(allQuirks.size, 36, "all 36 quirk names across 12 species must be unique");
+});
+
+test("idle quirks trigger deterministically via per-pet PRNG without back-to-back repeats across all 12 species", () => {
+  const { PetLife } = loadPetLife();
+  const ctx = { ownerX: 0, ownerZ: 0, ownerFacing: 0, ownerMoving: false, ownerSpeed: 0 };
+
+  for (const [sp, expected] of Object.entries(EXPECTED_SPECIES_QUIRKS)) {
+    const a = PetLife.create({ species: sp, seed: 1.2345 });
+    const b = PetLife.create({ species: sp, seed: 1.2345 });
+    const refA = a.getPose();
+    const seqA = [];
+    const seqB = [];
+    let prevStateA = a.getState();
+    let prevStateB = b.getState();
+
+    // Simulate 180 seconds of idle at 20 Hz (3600 frames) with zero allocations.
+    for (let i = 0; i < 3600; i++) {
+      const pa = a.update(0.05, ctx);
+      const pb = b.update(0.05, ctx);
+      assert.strictEqual(pa, refA, `${sp}: pose object must be reused with zero allocations`);
+      assertFinitePose(pa, `${sp}@${i}`);
+      if (pa.state === "quirk" && prevStateA !== "quirk") seqA.push(pa.quirkName);
+      if (pb.state === "quirk" && prevStateB !== "quirk") seqB.push(pb.quirkName);
+      prevStateA = pa.state;
+      prevStateB = pb.state;
+    }
+
+    assert.ok(seqA.length >= 6, `${sp}: expected multiple idle quirks over 180s (got ${seqA.length})`);
+    assert.deepEqual(seqA, seqB, `${sp}: same seed must produce identical deterministic quirk sequence`);
+    for (let i = 0; i < seqA.length; i++) {
+      assert.ok(expected.includes(seqA[i]), `${sp}: unexpected quirk ${seqA[i]}`);
+      if (i > 0) assert.notEqual(seqA[i], seqA[i - 1], `${sp}: must never repeat the same quirk back-to-back`);
+    }
+    assert.equal(new Set(seqA).size, 3, `${sp}: all 3 quirks should surface over idle session`);
+  }
+});
+
+test("every single one of the 36 quirks animates cleanly, emits zero NaN/Infinity, and resets channels when inactive", () => {
+  const { PetLife } = loadPetLife();
+  const idleCtx = { ownerX: 0, ownerZ: 0, ownerFacing: 0, ownerMoving: false, ownerSpeed: 0 };
+  const moveCtx = { ownerX: 0, ownerZ: 0, ownerFacing: 0, ownerMoving: true, ownerSpeed: 3.6 };
+
+  for (const [sp, quirks] of Object.entries(EXPECTED_SPECIES_QUIRKS)) {
+    for (const qName of quirks) {
+      const ctrl = PetLife.create({ species: sp, seed: 0.5 });
+      const ref = ctrl.getPose();
+      assert.equal(ctrl.triggerQuirk(qName), true, `${sp}.${qName} should trigger`);
+
+      let sawQuirk = false;
+      let maxMotion = 0;
+      let maxPhase = 0;
+      for (let i = 0; i < 60; i++) {
+        const p = ctrl.update(0.05, idleCtx);
+        assert.strictEqual(p, ref);
+        assertFinitePose(p, `${sp}.${qName}@${i}`);
+        if (p.state === "quirk") {
+          sawQuirk = true;
+          assert.equal(p.quirkName, qName);
+          if (p.quirkPhase > maxPhase) maxPhase = p.quirkPhase;
+          const m = Math.abs(p.bounceY) + Math.abs(p.bodyPitch) + Math.abs(p.wingFlap) +
+            Math.abs(p.earPerk) + Math.abs(p.pawLift) + Math.abs(p.tailSweep) +
+            Math.abs(p.headYaw) + Math.abs(p.headPitch) + Math.abs(p.tiltZ) +
+            Math.abs(p.spinY) + Math.abs(p.scaleX - 1) + Math.abs(p.scaleY - 1);
+          if (m > maxMotion) maxMotion = m;
+        }
+      }
+      assert.equal(sawQuirk, true, `${sp}.${qName} must enter quirk state`);
+      assert.ok(maxPhase > 0.7, `${sp}.${qName} must advance quirkPhase`);
+      assert.ok(maxMotion > 0.25, `${sp}.${qName} must produce clear visible motion (got ${maxMotion})`);
+
+      // Move owner to verify quirk channels cleanly settle back to 0 / scaleX=1 when inactive.
+      let settled = ctrl.getPose();
+      for (let i = 0; i < 30; i++) {
+        moveCtx.ownerZ = i * 0.18;
+        settled = ctrl.update(0.05, moveCtx);
+        assertFinitePose(settled, `${sp}.${qName}:move@${i}`);
+      }
+      assert.equal(settled.state, "follow");
+      assert.equal(settled.quirkName, "");
+      assert.equal(settled.quirkPhase, 0);
+      assert.ok(Math.abs(settled.bodyPitch) < 0.01);
+      assert.ok(Math.abs(settled.wingFlap) < 0.01);
+      assert.ok(Math.abs(settled.earPerk) < 0.01);
+      assert.ok(Math.abs(settled.pawLift) < 0.01);
+      assert.ok(Math.abs(settled.tailSweep) < 0.01);
+      assert.ok(Math.abs(settled.scaleX - 1) < 0.01);
+    }
+  }
+});
+
+test("quirks obey reduceMotion and calm modes (muted/suppressed and never fire)", () => {
+  const { PetLife } = loadPetLife();
+  const idleCtx = { ownerX: 0, ownerZ: 0, ownerFacing: 0, ownerMoving: false, ownerSpeed: 0 };
+
+  for (const mode of ["reduceMotion", "calm"]) {
+    const ctrl = PetLife.create({ species: "fox", seed: 0.42 });
+    if (mode === "reduceMotion") ctrl.setReduceMotion(true);
+    else ctrl.setCalm(true);
+
+    assert.equal(ctrl.triggerQuirk("snow_pounce"), false, `${mode} must reject manual quirk trigger`);
+    for (let i = 0; i < 400; i++) {
+      const p = ctrl.update(0.05, idleCtx);
+      assert.notEqual(p.state, "quirk", `${mode} must suppress idle quirks`);
+      assert.equal(p.quirkName, "");
+      assert.equal(p.quirkPhase, 0);
+      assert.equal(p.bodyPitch, 0);
+      assert.equal(p.wingFlap, 0);
+      assert.equal(p.earPerk, 0);
+      assert.equal(p.pawLift, 0);
+      assert.equal(p.tailSweep, 0);
+      assert.equal(p.scaleX, 1);
+    }
+
+    // Enabling mode mid-quirk immediately flattens and cancels the quirk.
+    const live = PetLife.create({ species: "bunny", seed: 0.42 });
+    live.triggerQuirk("binky_hop");
+    live.update(0.05, idleCtx);
+    live.update(0.05, idleCtx);
+    assert.equal(live.getState(), "quirk");
+    if (mode === "reduceMotion") live.setReduceMotion(true);
+    else live.setCalm(true);
+    assert.notEqual(live.getState(), "quirk");
+    assert.equal(live.getPose().quirkName, "");
+    assert.equal(live.getPose().scaleX, 1);
+    assert.equal(live.getPose().pawLift, 0);
+  }
 });

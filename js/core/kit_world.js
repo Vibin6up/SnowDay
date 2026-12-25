@@ -1,12 +1,13 @@
-/* Snow Day core: Art-Kit World Bridge (M5 — ?kit=1 Pixar pets, village props, and themed homes).
+/* Snow Day core: Art-Kit World Bridge (M5/M6 — ?kit=1 all 12 Pixar pets, idle quirks, village props, and themed homes).
  * Classic script (IIFE on window.SD.KitWorld, no ES modules/bundler, iOS 15.4-compatible).
  * Strictly gated behind SD.Kit && SD.Kit.enabled (?kit=1 or localStorage["snowDay.kit"] === "1").
  * When disabled: ZERO fetches, ZERO mesh swaps, ZERO change to pilot behavior.
  *
  * Bridges:
- *   - Sculpted Storybook Clay winter companion pets (pet_fox, pet_penguin, pet_husky, pet_owl)
- *     into SD.Pets.Pet with full variant/gender palette tinting, noKit opt-out for offscreen
- *     Pets.thumb() studios, and safe detach before dispose (never disposes shared kit geometries).
+ *   - All 12 sculpted Storybook Clay winter companion pets (fox, penguin, husky, owl, cat, dog,
+ *     bunny, bear, reindeer, yeti, cardinal, snowman) into SD.Pets.Pet with full breed/variant
+ *     & collar palette tinting, noKit opt-out for offscreen Pets.thumb() studios, quirk pose
+ *     channel animation, and safe detach before dispose (never disposes shared kit geometries).
  *   - Cozy Village Square & Town sculpted props (prop_bench, prop_signpost, prop_giftbox) via
  *     InstancedMesh batches (<= 5 draw calls total) mounted non-invasively when SD.Kit.enabled.
  *   - Themed homes & Snow Castle Trim builder (buildThemedHome) wiring existing theme_* and
@@ -21,19 +22,36 @@
     fox: "pet_fox",
     penguin: "pet_penguin",
     husky: "pet_husky",
-    owl: "pet_owl"
+    owl: "pet_owl",
+    cat: "pet_cat",
+    dog: "pet_dog",
+    bunny: "pet_bunny",
+    bear: "pet_bear",
+    reindeer: "pet_reindeer",
+    yeti: "pet_yeti",
+    cardinal: "pet_cardinal",
+    snowman: "pet_snowman"
   };
 
   var PET_SCALES = {
     fox: 1.12,
     penguin: 1.08,
     husky: 1.12,
-    owl: 1.06
+    owl: 1.06,
+    cat: 1.10,
+    dog: 1.10,
+    bunny: 1.08,
+    bear: 1.14,
+    reindeer: 1.14,
+    yeti: 1.16,
+    cardinal: 1.04,
+    snowman: 1.08
   };
 
   var THEMES = ["cat", "dog", "snowfort", "icecastle", "workshop", "aquarium"];
 
   World.PET_ASSETS = PET_ASSETS;
+  World.PET_SCALES = PET_SCALES;
   World.THEMES = THEMES;
   World._homeGeoCache = {};
   World._stats = { pets: 0, benches: 0, signposts: 0, giftboxes: 0, homes: 0 };
@@ -62,7 +80,11 @@
     }
   }
 
-  /* ---------- 1. Pixar Companion Pet Palettes & Lifecycle Bridge ---------- */
+  function finiteOr(v, fallback) {
+    return (typeof v === "number" && isFinite(v)) ? v : fallback;
+  }
+
+  /* ---------- 1. Pixar Companion Pet Palettes & Lifecycle Bridge (All 12 Species) ---------- */
   function collarHex(gender) {
     return gender === "boy" ? "#2B86E6" : "#EE5C9B";
   }
@@ -103,6 +125,71 @@
       }[variant] || { main: "#DCE7F7", trim: "#FAFCFF", fluff: "#FFFFFF", boot: "#9EB4D2", eye: "#FFB324" };
       return Object.assign({ accent: col }, op);
     }
+    if (species === "cat") {
+      var cp = {
+        tabby_grey:   { main: "#7D8694", trim: "#F4F7FC", boot: "#3B414E", hat: "#7D8694", fluff: "#B0B9C6", eye: "#5CC489" },
+        tabby_orange: { main: "#E87D2E", trim: "#FCF9F2", boot: "#B34912", hat: "#E87D2E", fluff: "#FFF4E6", eye: "#6EC968" },
+        white:        { main: "#EEF3FA", trim: "#FFFFFF", boot: "#DCE4F0", hat: "#EEF3FA", fluff: "#FFFFFF", eye: "#58B8F0" },
+        black:        { main: "#262B38", trim: "#343B4D", boot: "#1D212C", hat: "#262B38", fluff: "#3B4254", eye: "#66E37D" },
+        calico:       { main: "#F6F0E4", trim: "#FFFFFF", boot: "#292E3B", hat: "#E87D2E", fluff: "#292E3B", eye: "#68C47A" }
+      }[variant] || { main: "#7D8694", trim: "#F4F7FC", boot: "#3B414E", hat: "#7D8694", fluff: "#B0B9C6", eye: "#5CC489" };
+      return Object.assign({ accent: col }, cp);
+    }
+    if (species === "dog") {
+      var dp = {
+        golden:    { main: "#D9943E", trim: "#FBF1E2", boot: "#D9943E", hat: "#B87224", fluff: "#FFF6EA", eye: "#4A2E1B" },
+        chocolate: { main: "#643A23", trim: "#A87652", boot: "#643A23", hat: "#472614", fluff: "#B58560", eye: "#3B2416" },
+        dalmatian: { main: "#F0F4FA", trim: "#FFFFFF", boot: "#1E222D", hat: "#232834", fluff: "#FFFFFF", eye: "#3B2B22" },
+        blacktan:  { main: "#252936", trim: "#D68B45", boot: "#252936", hat: "#1B1F29", fluff: "#D68B45", eye: "#4A2E1B" }
+      }[variant] || { main: "#D9943E", trim: "#FBF1E2", boot: "#D9943E", hat: "#B87224", fluff: "#FFF6EA", eye: "#4A2E1B" };
+      return Object.assign({ accent: col }, dp);
+    }
+    if (species === "bunny") {
+      var bp = {
+        white:    { main: "#EDF3FB", trim: "#FFFFFF", boot: "#E4EDF9", fluff: "#FFFFFF", eye: "#4A3A54" },
+        spotted:  { main: "#F0F5FC", trim: "#FFFFFF", boot: "#353D4F", fluff: "#FFFFFF", eye: "#353D4F" },
+        cinnamon: { main: "#C67B48", trim: "#FAF0E4", boot: "#B56A39", fluff: "#F7E6D4", eye: "#4A2C16" },
+        grey:     { main: "#909AA9", trim: "#F4F7FC", boot: "#7E8898", fluff: "#F4F7FC", eye: "#46546B" }
+      }[variant] || { main: "#EDF3FB", trim: "#FFFFFF", boot: "#E4EDF9", fluff: "#FFFFFF", eye: "#4A3A54" };
+      return Object.assign({ accent: col }, bp);
+    }
+    if (species === "bear") {
+      var brp = {
+        polar:   { main: "#E9F1FA", trim: "#FBFDFE", boot: "#E3ECF7", hat: "#D62E3E", eye: "#2B2430" },
+        grizzly: { main: "#865434", trim: "#DEC09E", boot: "#6B3E22", hat: "#2D8754", eye: "#3A2416" },
+        panda:   { main: "#EFF4FA", trim: "#FFFFFF", boot: "#1E222D", hat: "#36A35E", eye: "#2B2430" }
+      }[variant] || { main: "#E9F1FA", trim: "#FBFDFE", boot: "#E3ECF7", hat: "#D62E3E", eye: "#2B2430" };
+      return Object.assign({ accent: col }, brp);
+    }
+    if (species === "reindeer") {
+      return { main: "#905432", trim: "#F6E8D4", boot: "#38241C", fluff: "#D8B488", accent: col, eye: "#4A2C16" };
+    }
+    if (species === "yeti") {
+      var yp = {
+        glacier: { main: "#68B4F2", trim: "#F2F7FE", fluff: "#A8DCFF", boot: "#4F98DC", hat: "#F7DFA8", eye: "#2D4A78" },
+        snow:    { main: "#E2ECF8", trim: "#FFFFFF", fluff: "#F5F9FF", boot: "#7BBBF4", hat: "#F7DFA8", eye: "#3C7ED0" },
+        berry:   { main: "#8D64E8", trim: "#F5F2FE", fluff: "#C4A8FF", boot: "#6A42C2", hat: "#F7DFA8", eye: "#4A2A78" },
+        mint:    { main: "#3CC498", trim: "#F2FBF8", fluff: "#8FF2D4", boot: "#2A9E78", hat: "#F7DFA8", eye: "#1E6652" }
+      }[variant] || { main: "#68B4F2", trim: "#F2F7FE", fluff: "#A8DCFF", boot: "#4F98DC", hat: "#F7DFA8", eye: "#2D4A78" };
+      return Object.assign({ accent: col }, yp);
+    }
+    if (species === "cardinal") {
+      var cdp = {
+        cardinal: { main: "#D92636", trim: "#EA3D4C", fluff: "#E83242", boot: "#1E212B", hat: "#FF5E6C", hat2: "#F2821C", eye: "#2B201E" },
+        parrot:   { main: "#1FA64C", trim: "#E62C3C", fluff: "#F5C624", boot: "#1D60D4", hat: "#FFD640", hat2: "#4A4448", eye: "#2B2420" },
+        bluejay:  { main: "#2674D0", trim: "#F5F9FF", fluff: "#3A88E6", boot: "#1E2433", hat: "#EEF5FF", hat2: "#2C3240", eye: "#1F2633" },
+        canary:   { main: "#F5BE24", trim: "#FFF4C2", fluff: "#FFE055", boot: "#D49814", hat: "#FFE980", hat2: "#F57E2A", eye: "#3A2C1A" }
+      }[variant] || { main: "#D92636", trim: "#EA3D4C", fluff: "#E83242", boot: "#1E212B", hat: "#FF5E6C", hat2: "#F2821C", eye: "#2B201E" };
+      return Object.assign({ accent: col }, cdp);
+    }
+    if (species === "snowman") {
+      var sp = {
+        red:  { main: "#EEF4FB", hat: "#D62E3E", fluff: "#FFF3E4", boot: "#272E3E", eye: "#1E1820" },
+        blue: { main: "#EEF4FB", hat: "#2882D6", fluff: "#FFF3E4", boot: "#272E3E", eye: "#1E1820" },
+        gold: { main: "#EEF4FB", hat: "#DE9D16", fluff: "#FFF3E4", boot: "#272E3E", eye: "#1E1820" }
+      }[variant] || { main: "#EEF4FB", hat: "#D62E3E", fluff: "#FFF3E4", boot: "#272E3E", eye: "#1E1820" };
+      return Object.assign({ accent: col }, sp);
+    }
     return { accent: col };
   }
 
@@ -112,6 +199,15 @@
     if (!pet) return;
     if (pet.bodyMesh) pet.bodyMesh.visible = vis;
     if (pet.partMesh) pet.partMesh.visible = vis;
+    if (pet.noseMesh) pet.noseMesh.visible = vis && pet.species === "reindeer";
+    if (pet.noseHalo && pet.species === "reindeer") {
+      if (!vis && pet._kitWorld) {
+        var sc = pet._kitWorld.baseScale || 1.14;
+        pet.noseHalo.position.set(0, 0.574 * sc, 0.482 * sc);
+      } else {
+        pet.noseHalo.position.set(0, 0.568, 0.472);
+      }
+    }
   }
 
   function releasePetVisual(pet) {
@@ -216,20 +312,77 @@
     mountSculptedPet(pet, assetId, reqId);
   };
 
+  /** Apply SD.PetLife pose & quirk channels cleanly onto the sculpted Pixar clay pet group.
+   *  Zero allocations per frame; respects reduceMotion / calm and never double-applies body transforms. */
+  World.applyPetPose = function (pet, pose) {
+    if (!pet || !pet._kitWorld || !pet._kitWorld.grp) return;
+    var st = pet._kitWorld;
+    var grp = st.grp;
+    var sc = st.baseScale || 1.08;
+    var rm = (SD.E && SD.E.reduceMotion) ? 0.25 : 1.0;
+    var ph = pet.phase || 0;
+    var mv = pet.moveMix || 0;
+    var t = pet.t || 0;
+
+    // Gentle lively secondary sway layered over Pet's body locomotion
+    var baseRoll = (st.species === "owl" || st.species === "cardinal")
+      ? Math.sin(t * 6.5) * 0.05 * rm
+      : Math.sin(ph * 0.5) * 0.04 * mv * rm;
+
+    if (!pose) {
+      grp.position.set(0, 0, 0);
+      grp.rotation.set(0, 0, baseRoll);
+      grp.scale.set(sc, sc, sc);
+      return;
+    }
+
+    var bodyPitch = finiteOr(pose.bodyPitch, 0) * rm;
+    var wingFlap = finiteOr(pose.wingFlap, 0) * rm;
+    var earPerk = finiteOr(pose.earPerk, 0) * rm;
+    var pawLift = finiteOr(pose.pawLift, 0) * rm;
+    var tailSweep = finiteOr(pose.tailSweep, 0) * rm;
+    var scaleX = finiteOr(pose.scaleX, 1);
+    var scaleY = finiteOr(pose.scaleY, 1);
+    var headYaw = finiteOr(pose.headYaw, 0) * rm;
+    var headPitch = finiteOr(pose.headPitch, 0) * rm;
+    var tiltZ = finiteOr(pose.tiltZ, 0) * rm;
+    var bounceY = finiteOr(pose.bounceY, 0) * rm;
+    var spinY = finiteOr(pose.spinY, 0) * rm;
+
+    // When Pets.Pet already applied primary body channels to pet.body, layer only sculpted secondary charm
+    // on st.grp; when called standalone (e.g. direct pose driver/tests), apply full channels on st.grp.
+    var onBody = !!pet._lifeAppliedOnBody;
+    var sx = onBody ? (1 + (scaleX - 1) * 0.45 + wingFlap * 0.08) : (scaleX + wingFlap * 0.08);
+    var sy = onBody ? (1 + earPerk * 0.045 + pawLift * 0.03) : (scaleY + earPerk * 0.045);
+    var sz = onBody ? (1 + (scaleX - 1) * 0.30 - earPerk * 0.02) : (scaleX - earPerk * 0.02);
+
+    var rx = onBody
+      ? (bodyPitch * 0.35 + headPitch * 0.25 - pawLift * 0.10)
+      : (bodyPitch + headPitch * 0.45 - pawLift * 0.12);
+    var ry = onBody
+      ? (headYaw * 0.35 + tailSweep * 0.14)
+      : (spinY + headYaw * 0.65 + tailSweep * 0.18);
+    var rz = onBody
+      ? (baseRoll + tiltZ * 0.28 + tailSweep * 0.08 + wingFlap * Math.sin(t * 18.0) * 0.07)
+      : (baseRoll + tiltZ + tailSweep * 0.10 + wingFlap * Math.sin(t * 18.0) * 0.08);
+    var py = onBody
+      ? (pawLift * 0.025 + wingFlap * 0.02)
+      : (bounceY + pawLift * 0.03 + wingFlap * 0.02);
+
+    grp.position.set(0, py, 0);
+    grp.rotation.set(rx, ry, rz);
+    grp.scale.set(
+      sc * Math.max(0.7, Math.min(1.35, sx)),
+      sc * Math.max(0.7, Math.min(1.35, sy)),
+      sc * Math.max(0.7, Math.min(1.35, sz))
+    );
+  };
+
   World.updatePet = function (pet, dt) {
     if (!pet || !pet._kitWorld || !pet._kitWorld.grp) return;
     // Keep procedural meshes hidden even if another module toggled visibility
     setProcPetVisible(pet, false);
-    var st = pet._kitWorld;
-    var rm = (SD.E && SD.E.reduceMotion) ? 0.25 : 1.0;
-    // Gentle lively secondary sway/bob on the sculpted pet (layered over Pet's body locomotion/hops)
-    var ph = pet.phase || 0;
-    var mv = pet.moveMix || 0;
-    if (st.species === "owl") {
-      st.grp.rotation.z = Math.sin((pet.t || 0) * 6.5) * 0.05 * rm;
-    } else {
-      st.grp.rotation.z = Math.sin(ph * 0.5) * 0.04 * mv * rm;
-    }
+    World.applyPetPose(pet, pet.lifePose || null);
     if (dt && SD.Kit && SD.Kit.shared && SD.Kit.shared.fogR && SD.E && SD.E.scene && SD.E.scene.fog) {
       syncSceneFog();
     }
