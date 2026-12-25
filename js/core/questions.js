@@ -527,6 +527,7 @@
    */
   Q.round = function (o) {
     o = o || {};
+    if (SD.TTS && SD.TTS.loadQIndex && SD.TTS.status && !SD.TTS.status().qIndexLoaded) SD.TTS.loadQIndex();
     const total = o.count || (SD.save && SD.save.settings.qCount) || 5, retry = !!o.retry;
     Q.cancel();
     return new Promise((resolve) => {
@@ -793,9 +794,10 @@
               }
               done = true; rushed.slow = slowDown; stopInputs(); lock(); fill(q); results.push({ skill: q.skill, correct: false, ms: firstMs, rushed: !!q.rushed }); Q.record(q, false, firstMs);
               q.answers.forEach((x) => { if (x.correct) { x.el.classList.add("reveal"); badge(x, true); } });
-              const expSay = "Not quite. " + (a.feedback ? a.feedback + " " : "") + (q.explainSay || strip(q.explain || ""));
+              const expParts = ["Not quite.", a.feedback || "", q.explainSay || strip(q.explain || "")].filter(Boolean);
+              const expSay = expParts.join(" ");
               setFeed("info", "Not quite.", reason(a.feedback));
-              A.say(expSay, mustHear);
+              A.say(expParts, mustHear);
               if (Acc && Acc.announce) Acc.announce(expSay);
               if (o.onAnswer) o.onAnswer(false);
               nb.textContent = nextLabel; nb.hidden = false; refitBody();

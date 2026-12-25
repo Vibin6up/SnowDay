@@ -119,6 +119,9 @@ async function buildPhraseList() {
   for (const hint of extractStepCoachHints()) add(2, hint);
   add(2, "Let\u2019s take a quick peek at this together!");
   add(2, "Let\u2019s walk through the steps calmly together.");
+  add(2, "Read the problem slowly.");
+  add(2, "Check what the question is asking.");
+  add(2, "Use what you know to pick the best answer.");
   add(2, "Take your time on every step.");
 
   // Priority 3: Static ELA & math question stems

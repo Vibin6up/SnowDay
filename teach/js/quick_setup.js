@@ -35,12 +35,12 @@ export const LAYOUT_STYLES = freezeDeep([
   },
   {
     idx: 1,
-    name: "Pine Circle",
+    name: "Pine Loop",
     description: "Compact loop with porches angled toward the central square.",
   },
   {
     idx: 2,
-    name: "Lantern Ridge",
+    name: "Aurora Lane",
     description: "Hillside street layout with wide sightlines between houses.",
   },
 ]);
@@ -175,15 +175,24 @@ function normalizeSkipped(skippedSteps) {
   return [...seen].sort((a, b) => a - b);
 }
 
+function presetForGrade(grade) {
+  if (!isIntIn(grade, 1, 5)) return PRESETS[0];
+  if (grade === 1) return PRESET_MAP.k1;
+  if (grade === 2) return PRESET_MAP.g2;
+  if (grade === 3) return PRESET_MAP.g3;
+  return PRESET_MAP.g45;
+}
+
 /** Initial state for the 4-step wizard, safe to pass directly into helpers or QuickSetupWizard. */
 export function createInitialWizardState(overrides = {}) {
-  const preset = getPreset(overrides.presetId) || PRESETS[0];
+  const preset = getPreset(overrides.presetId) || presetForGrade(overrides.grade);
+  const inferGrade = !overrides.presetId && isIntIn(overrides.grade, 1, 5);
   const base = {
     step: 1,
     presetId: preset.id,
-    grade: preset.defaults.appearance_grade,
-    q_grade_math: preset.defaults.q_grade_math,
-    q_grade_ela: preset.defaults.q_grade_ela,
+    grade: inferGrade ? overrides.grade : preset.defaults.appearance_grade,
+    q_grade_math: inferGrade ? overrides.grade : preset.defaults.q_grade_math,
+    q_grade_ela: inferGrade ? overrides.grade : preset.defaults.q_grade_ela,
     questionVoice: preset.defaults.questionVoice,
     readAloud: preset.defaults.readAloud,
     cocoaBuild: preset.defaults.cocoaBuild,

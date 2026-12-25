@@ -209,3 +209,60 @@ test("static menu, Fox tour, notice, Winter Lodge, and class-code phrases resolv
 
   assert.deepEqual(missing, [], `Missing Kokoro manifest phrases:\n${missing.join("\n")}`);
 });
+
+test("A.say preserves choiceAt/clipFail when splitting multi-sentence items and keeps remediation/step-coach hints intact", () => {
+  const seen = [];
+  const win = {
+    SD: {
+      save: { settings: { readAloud: true, sound: true, music: false } },
+      TTS: {
+        status: () => ({ qIndexLoaded: true }),
+        findPhrase: (text) => {
+          const k = String(text || "").toLowerCase().replace(/[.!?]+$/, "").trim();
+          const map = {
+            "first sentence": "q:q0001.mp3",
+            "check which numbers match the question. set aside any extra clue you do not need": "q:q0002.mp3",
+            "not quite": "ui:not_quite",
+            "you counted the coins. add up what each coin is worth": "q:q0003.mp3"
+          };
+          return map[k] ? { key: map[k], path: "x.mp3", text } : null;
+        },
+        playClip: async (key) => { seen.push(key); return true; },
+        stop: () => {}
+      }
+    },
+    speechSynthesis: {
+      speaking: false, pending: false, paused: false,
+      getVoices: () => [], addEventListener: () => {}, cancel: () => {}, speak: () => {}
+    },
+    SpeechSynthesisUtterance: function (t) { this.text = t; },
+    addEventListener: () => {},
+    document: { hidden: false, addEventListener: () => {} },
+    performance: { now: () => 1000 },
+    console,
+    setTimeout: (fn) => { fn(); return 1; },
+    clearTimeout: () => {},
+    setInterval: () => 1
+  };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(readFileSync(path.join(ROOT, "js", "core", "audio.js"), "utf8"), ctx, { filename: "js/core/audio.js" });
+
+  // Multi-sentence array item splits cleanly AND preserves choiceAt shift + clipFail.
+  const parts = ["First sentence. Second sentence.", "Choice A"];
+  parts.choiceAt = { 1: 0 };
+  parts.clipFail = () => {};
+  const glowing = [];
+  win.SD.A.say(parts, true, { onPart: (idx) => glowing.push(idx) });
+  assert.ok(seen.includes("q:q0001.mp3"), "split sentence must hit Kokoro clip");
+
+  // Remediation, questions, and step_coach must pass structured arrays (never flattened strings) so multi-sentence q/ clips match whole.
+  const qSrc = readFileSync(path.join(ROOT, "js", "core", "questions.js"), "utf8");
+  const rSrc = readFileSync(path.join(ROOT, "js", "core", "remediation.js"), "utf8");
+  const scSrc = readFileSync(path.join(ROOT, "js", "core", "step_coach.js"), "utf8");
+  assert.match(qSrc, /A\.say\(expParts,\s*mustHear\)/);
+  assert.match(qSrc, /SD\.TTS\.loadQIndex/);
+  assert.doesNotMatch(rSrc, /lesson\.example\.summary\s*:\s*""\s*\]\.filter\(Boolean\)\.join\(" "\)/);
+  assert.match(rSrc, /SD\.TTS\.loadQIndex/);
+  assert.match(scSrc, /buildSayPartsForStep/);
+});

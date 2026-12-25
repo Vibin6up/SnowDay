@@ -176,6 +176,15 @@ test("checklistItems covers all 4 first-day checks with state tracking and safe 
 
 test("validateWizardState guards every field strictly and emits non-blocking warnings", () => {
   assert.equal(validateWizardState(createInitialWizardState()).valid, true);
+  // Passing only { grade } (as setup.js does) infers the matching preset and preserves grade question levels.
+  const g4 = createInitialWizardState({ grade: 4 });
+  assert.equal(g4.presetId, "g45");
+  assert.equal(g4.grade, 4);
+  assert.equal(g4.q_grade_math, 4);
+  assert.equal(g4.q_grade_ela, 4);
+  assert.match(WIZARD_SRC, /Maple Crescent/);
+  assert.match(WIZARD_SRC, /Pine Loop/);
+  assert.match(WIZARD_SRC, /Aurora Lane/);
   assert.equal(validateWizardState(null).valid, false);
   assert.equal(validateWizardState([]).valid, false);
   assert.equal(validateWizardState({ presetId: "unknown" }).valid, false);

@@ -11,10 +11,16 @@ export const VIS_INVISIBLE = 1;
 export const TRANSPARENCY_NOTE = "Your teacher can see who is playing and where";
 
 export const LAYOUT_OPTIONS = [
-  [0, "Layout 1"],
-  [1, "Layout 2"],
-  [2, "Layout 3"]
+  [0, "Maple Crescent"],
+  [1, "Pine Loop"],
+  [2, "Aurora Lane"]
 ];
+
+export function layoutLabel(idx) {
+  const clean = normalizeLayoutIdx(idx);
+  const found = LAYOUT_OPTIONS.find(([v]) => v === clean);
+  return found ? found[1] : `Layout ${clean + 1}`;
+}
 
 export const MOD_ACTIONS = [
   "eyes_up",
@@ -141,6 +147,7 @@ export function createStreetPanelState(initial = {}) {
       seq: Number(s.seq) || 1,
       layout_idx: normalizeLayoutIdx(s.layout_idx),
       lots_count: Math.max(1, Number(s.lot_count ?? s.lots_count) || 10),
+      occupied_lots: s.occupied_lots === undefined || s.occupied_lots === null ? null : Math.max(0, Number(s.occupied_lots) || 0),
       present_count: Math.max(0, Number(s.present_count) || 0)
     }))
     : [];
@@ -183,6 +190,7 @@ export function reduceStreetState(state, action) {
         seq: Number(s.seq) || (state.streets.length + 1),
         layout_idx: normalizeLayoutIdx(s.layout_idx),
         lots_count: Math.max(1, Number(s.lot_count ?? s.lots_count) || 10),
+        occupied_lots: s.occupied_lots === undefined || s.occupied_lots === null ? null : Math.max(0, Number(s.occupied_lots) || 0),
         present_count: Math.max(0, Number(s.present_count) || 0)
       };
       const streets = state.streets.some((x) => x.id === item.id)
@@ -364,7 +372,7 @@ export function LiveStreet({
       if (onSetLayout) await onSetLayout(cid, nid, clean);
       else if (client) await client.setLayout(cid, nid, clean);
       setState((prev) => reduceStreetState(prev, { type: "set_layout", nid, layout_idx: clean }));
-      didIt(`Street switched to Layout ${clean + 1}.`);
+      didIt(`Street switched to ${layoutLabel(clean)}.`);
     } catch (e) {
       oops(e);
     }
@@ -424,7 +432,9 @@ export function LiveStreet({
     }
   };
 
-  const quietTarget = selectedStudent === "all" ? "all" : selectedStudent;
+  const quietTarget = selectedStudent !== "all" && activeStudents.some((st) => st.id === selectedStudent)
+    ? selectedStudent
+    : "all";
   const isTargetQuiet = quietTarget === "all"
     ? state.quietAll
     : state.quietTargets.includes(quietTarget);
@@ -472,7 +482,7 @@ export function LiveStreet({
             return html`<div class="set-row tall" role="listitem" key=${st.id} style="gap:12px;flex-wrap:wrap">
               <div class="set-text">
                 <p class="set-name">${label}${joined ? html` <span class="pill">Joined${state.vis === VIS_INVISIBLE ? " · Ghost" : ""}</span>` : null}</p>
-                <p class="hint">${formatPresenceLabel(st.present_count)} · ${st.lots_count} lots</p>
+                <p class="hint">${formatPresenceLabel(st.present_count)} · ${st.occupied_lots !== null ? `${st.occupied_lots}/${st.lots_count} lots` : `${st.lots_count} lots`}</p>
               </div>
               <div class="set-do" style="gap:8px;flex-wrap:wrap">
                 <${Pick}
@@ -545,6 +555,12 @@ export function LiveStreet({
           style=${TAP_TARGET_STYLE}
           onClick=${() => sendMod("unquiet", quietTarget)}
         >Unquiet</${Button}>
+        <${Button}
+          icon="home"
+          disabled=${!canEdit || !isLive}
+          style=${TAP_TARGET_STYLE}
+          onClick=${() => sendMod("send_home", quietTarget)}
+        >Send Home</${Button}>
       </div>
     </div>
 
