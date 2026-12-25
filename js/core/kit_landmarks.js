@@ -58,7 +58,7 @@
     {
       id: "prop_sleigh",
       name: "sd_kit_prop_sleigh",
-      x: -17.4, y: 0.0, z: 3.2, ry: 0.58,
+      x: -17.4, y: 0.0, z: 3.2, ry: 0.98,
       scale: [1.32, 1.32, 1.32],
       lod: 0,
       pal: { main: "#C1443F", accent: "#2B6B4F" }

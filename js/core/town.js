@@ -999,6 +999,7 @@
     seed = 11; obstacles.length = 0; creekObs.length = 0; tall.length = 0;
     interactives.forEach((it) => { if (it.block) ob.circ(it.block[0], it.block[1], it.block[2], it.block[3]); });
     const root = new T3.Group(), keep = new T3.Group(), B = Baker(keep), BnoSh = Baker(keep), vm = VM(), glow = GLOW(), shadows = [], signs = [], lods = [], lightPools = [], aoBlobs = [], archNodes = {};
+    const kitOn = !!(SD.Kit && SD.Kit.enabled);
     glow.userData.chunk = 60;
     if (S.haloMat) S.haloMat().userData.chunk = 60;
     const mtns = S.mountains({ full: true, scale: 2.0, foothills: false });
@@ -1268,7 +1269,7 @@
       for (let i = 0; i < 9; i++) L.push({ g: ball(0.09, 5, 3), c: [0xff5a5a, 0xffd34d, 0x5fdc7a, 0x5ab8ff][i % 4], p: [-2.2 + i * 0.55, 2.78 - Math.sin(i / 8 * Math.PI) * 0.12, 2.0] });
       backWall(P, 4.6, 3.0, -1.1); [-1, 1].forEach((k) => sideWall(P, k * 2.38, 2.4, -1.05, 1.25));
       crate(P, 0.1, 0, -1.5, 0.66, 0.2); crate(P, -0.52, 0, -1.52, 0.5, -0.3);
-      put({ P, L }, x, z, ry, 1, fadeMats(x, z, 2.0, 2.7));
+      if (!kitOn) put({ P, L }, x, z, ry, 1, fadeMats(x, z, 2.0, 2.7));
       ob.box(x, z, 1.85, 2.65, 2); tall.push({ x: x + 0.3, z, hw: 2.3, hd: 3.0, h: 4.4 }); shadows.push([x, z, 2.5, 3.4]);
       aoBlobs.push([x, z, 3.4, 5.4, ry]);
       lightPools.push([x - 1.8, z, 6.8, 6.4]);
@@ -1384,11 +1385,14 @@
         rim.push([POND.x + Math.sin(a) * (POND.r + 1.24), POND.z + Math.cos(a) * (POND.r + 1.24), 2.5 + rnd() * 0.85, 0.24 + rnd() * 0.16, 1.75]);
       }
       B.objAt(S.drifts(rim), POND.x, POND.z);
-      const c = cabin({ w: 3.4, h: 2.4, d: 3.0, lo: 0x1f6f8f, hi: 0x39a6c4, roof: 0x24304f, door: 0xff8a3d, doorX: -0.7, wins: [], variant: 0 });
-      c.P.push({ g: cyl(0.06, 0.07, 3.0, 6), c: WOOD_D, p: [1.9, 3.4, -1.2] }, { g: box(1.1, 0.7, 0.05), c: 0xff8a3d, p: [2.48, 4.5, -1.2] }, { g: cyl(0.13, 0.13, 1.1, 7), c: IRON, p: [-0.9, 3.6, -0.6] }, { g: box(3.9, 0.16, 0.3), c: WOOD, p: [0, 0.08, 1.4] }, { g: box(3.9, 0.16, 0.3), c: WOOD, p: [0, 0.08, -1.4] });
-      c.L.push({ g: cyl(0.34, 0.34, 0.1, 12), c: 0xffc878, c2: 0xfff3c4, p: [0.95, 1.6, 1.52], r: [Math.PI / 2, 0, 0] });
-      c.P.push({ g: cyl(0.44, 0.44, 0.08, 12), c: TRIM, p: [0.95, 1.6, 1.5], r: [Math.PI / 2, 0, 0] });
-      put(c, 63.0, 53.0, -2.36); ob.circ(63.0, 53.0, 2.6, 5); shadows.push([63.0, 53.0, 2.9]);
+      if (!kitOn) {
+        const c = cabin({ w: 3.4, h: 2.4, d: 3.0, lo: 0x1f6f8f, hi: 0x39a6c4, roof: 0x24304f, door: 0xff8a3d, doorX: -0.7, wins: [], variant: 0 });
+        c.P.push({ g: cyl(0.06, 0.07, 3.0, 6), c: WOOD_D, p: [1.9, 3.4, -1.2] }, { g: box(1.1, 0.7, 0.05), c: 0xff8a3d, p: [2.48, 4.5, -1.2] }, { g: cyl(0.13, 0.13, 1.1, 7), c: IRON, p: [-0.9, 3.6, -0.6] }, { g: box(3.9, 0.16, 0.3), c: WOOD, p: [0, 0.08, 1.4] }, { g: box(3.9, 0.16, 0.3), c: WOOD, p: [0, 0.08, -1.4] });
+        c.L.push({ g: cyl(0.34, 0.34, 0.1, 12), c: 0xffc878, c2: 0xfff3c4, p: [0.95, 1.6, 1.52], r: [Math.PI / 2, 0, 0] });
+        c.P.push({ g: cyl(0.44, 0.44, 0.08, 12), c: TRIM, p: [0.95, 1.6, 1.5], r: [Math.PI / 2, 0, 0] });
+        put(c, 63.0, 53.0, -2.36);
+      }
+      ob.circ(63.0, 53.0, 2.6, 5); shadows.push([63.0, 53.0, 2.9]);
       const sm = S.smoke(0.6, 2.6); sm.position.set(64.0, 4.3, 52.8); keep.add(sm);
       const H = [{ g: cyl(0.62, 0.62, 0.04, 14), c: 0x1f4f7a, p: [0, 0.05, 0] }, { g: new T3.TorusGeometry(0.66, 0.1, 5, 14), c: SNOW_LO, c2: 0xffffff, p: [0, 0.06, 0], r: [Math.PI / 2, 0, 0] }, { g: cyl(0.03, 0.04, 2.0, 5), c: WOOD, p: [0.5, 0.75, 0.9], r: [-0.75, 0, 0.3] }, { g: box(0.5, 0.36, 0.5), c: WOOD_D, p: [1.1, 0.2, 0.9] }, { g: cyl(0.24, 0.2, 0.4, 9), c: 0x3f8fe0, p: [-0.9, 0.22, 0.7] }];
       B.parts(vm, H, 52.5, 47.0, 0.4); ob.circ(52.5, 47.0, 1.0, 1);
@@ -1424,9 +1428,12 @@
       aoBlobs.push([90.0, 12.0, 1.9, 1.6, -0.4]);
 
       // 4. Warm Cookie Bakery Cabin south-east
-      const bkC = cabin({ w: 4.8, h: 2.6, d: 3.6, lo: 0xa65326, hi: 0xd97c3e, roof: 0x5c3624, door: 0x2fb8a6, doorX: -1.1, wins: [[1.05, 1.5, 1.2, 0.95]] });
-      bkC.P.push({ g: cyl(0.55, 0.55, 0.12, 10), c: 0xfff5ea, p: [0, 3.15, 1.88], r: [Math.PI / 2, 0, 0] }, { g: cyl(0.42, 0.42, 0.14, 10), c: 0xff9ec4, p: [0, 3.15, 1.9], r: [Math.PI / 2, 0, 0] });
-      put(bkC, 88.5, 34.0, -Math.PI / 2); ob.box(88.5, 34.0, 2.3, 2.8, 5); shadows.push([88.5, 34.0, 2.9, 3.0]);
+      if (!kitOn) {
+        const bkC = cabin({ w: 4.8, h: 2.6, d: 3.6, lo: 0xa65326, hi: 0xd97c3e, roof: 0x5c3624, door: 0x2fb8a6, doorX: -1.1, wins: [[1.05, 1.5, 1.2, 0.95]] });
+        bkC.P.push({ g: cyl(0.55, 0.55, 0.12, 10), c: 0xfff5ea, p: [0, 3.15, 1.88], r: [Math.PI / 2, 0, 0] }, { g: cyl(0.42, 0.42, 0.14, 10), c: 0xff9ec4, p: [0, 3.15, 1.9], r: [Math.PI / 2, 0, 0] });
+        put(bkC, 88.5, 34.0, -Math.PI / 2);
+      }
+      ob.box(88.5, 34.0, 2.3, 2.8, 5); shadows.push([88.5, 34.0, 2.9, 3.0]);
       lightPools.push([86.2, 34.0, 5.4, 5.4]);
       const bSm = S.smoke(0.55, 2.2); bSm.position.set(88.9, 4.4, 33.5); keep.add(bSm);
     })();
@@ -1502,16 +1509,20 @@
       const ry = Math.atan2(pl.dir[0], pl.dir[1]);
       if (pl.arch) {
         const ax = pl.ent[0] + pl.dir[0] * pl.arch, az = pl.ent[1] + pl.dir[1] * pl.arch;
-        B.parts(vm, archBaseParts(), ax, az, ry + Math.PI);
-        const trimMat = E.soft(new T3.MeshLambertMaterial({ color: ACCENT[id] || 0xffb422, transparent: true, opacity: 1 }), { sparkle: false });
-        const trimMesh = new T3.Mesh(archTrimGeo, trimMat);
-        trimMesh.position.set(ax, 0, az); trimMesh.rotation.y = ry + Math.PI; trimMesh.matrixAutoUpdate = false; trimMesh.updateMatrix();
-        root.add(trimMesh);
-        const lightMat = new T3.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 1 });
-        const lightMesh = new T3.Mesh(archLightsGeo, lightMat);
-        lightMesh.position.set(ax, 0, az); lightMesh.rotation.y = ry + Math.PI; lightMesh.matrixAutoUpdate = false; lightMesh.updateMatrix();
-        root.add(lightMesh);
-        archNodes[id] = { trimMat, lightMat };
+        if (kitOn && (id === "snowball" || id === "bakery")) {
+          archNodes[id] = { trimMat: { color: new T3.Color(), opacity: 1 }, lightMat: { color: new T3.Color(), opacity: 1 } };
+        } else {
+          B.parts(vm, archBaseParts(), ax, az, ry + Math.PI);
+          const trimMat = E.soft(new T3.MeshLambertMaterial({ color: ACCENT[id] || 0xffb422, transparent: true, opacity: 1 }), { sparkle: false });
+          const trimMesh = new T3.Mesh(archTrimGeo, trimMat);
+          trimMesh.position.set(ax, 0, az); trimMesh.rotation.y = ry + Math.PI; trimMesh.matrixAutoUpdate = false; trimMesh.updateMatrix();
+          root.add(trimMesh);
+          const lightMat = new T3.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 1 });
+          const lightMesh = new T3.Mesh(archLightsGeo, lightMat);
+          lightMesh.position.set(ax, 0, az); lightMesh.rotation.y = ry + Math.PI; lightMesh.matrixAutoUpdate = false; lightMesh.updateMatrix();
+          root.add(lightMesh);
+          archNodes[id] = { trimMat, lightMat };
+        }
         [-1, 1].forEach((s) => {
           const qx = ax + s * 1.9 * pl.dir[1], qz = az - s * 1.9 * pl.dir[0];
           ob.circ(qx, qz, 0.28, 2); shadows.push([qx, qz, 0.5]); aoBlobs.push([qx, qz, 0.9, 0.9, 0]);
