@@ -3211,6 +3211,54 @@
     "foreR"
    ]
   },
+  "coat_elf": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Workshop elf tunic",
+   "file": "coat_elf.glb",
+   "bytes": 56424,
+   "gzip": 21010,
+   "sha256": "4ec256a80e581327cea0020fcec3519acf9823a4b94695927d5a6b00d6006f1d",
+   "tris": [
+    1492,
+    676,
+    176
+   ],
+   "verts": [
+    852,
+    376,
+    106
+   ],
+   "lo": [
+    -0.4469,
+    0.603,
+    -0.199
+   ],
+   "hi": [
+    0.4469,
+    1.344,
+    0.186
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/coat_elf.py",
+   "source_hash": "710b82677092ebc6",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
   "coat_parka": {
    "class": "coat",
    "version": 1,
@@ -3294,6 +3342,54 @@
    "shapes": [],
    "source": "art/clothes/coat_puffer.py",
    "source_hash": "27bd9bf8702c3cf7",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
+  "coat_santa": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Santa winter coat",
+   "file": "coat_santa.glb",
+   "bytes": 54320,
+   "gzip": 21597,
+   "sha256": "69d69e2ace1fc40f4d6290cb8232103d3172b834082023ec9ee1a174f67a5f18",
+   "tris": [
+    1468,
+    734,
+    152
+   ],
+   "verts": [
+    772,
+    396,
+    88
+   ],
+   "lo": [
+    -0.4495,
+    0.614,
+    -0.1937
+   ],
+   "hi": [
+    0.4495,
+    1.4283,
+    0.2124
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/coat_santa.py",
+   "source_hash": "dbae8fcbfd51d157",
    "slot": "torso",
    "covers": [
     "spine",
@@ -4580,6 +4676,44 @@
    "slot": "head_top",
    "fit": "band"
   },
+  "hat_aurora_crown": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Northern lights aurora crown",
+   "file": "hat_aurora_crown.glb",
+   "bytes": 22496,
+   "gzip": 9613,
+   "sha256": "d579f6a0b7fbcd051edabe8bb9fe508c3fe5d49880437c431ac45c584c0bfe00",
+   "tris": [
+    688,
+    300,
+    80
+   ],
+   "verts": [
+    381,
+    171,
+    52
+   ],
+   "lo": [
+    -0.155,
+    0.4048,
+    -0.1699
+   ],
+   "hi": [
+    0.1574,
+    0.7075,
+    0.1396
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hat_aurora_crown.py",
+   "source_hash": "f20a92aed6e3ce59",
+   "slot": "head_top",
+   "fit": "perch"
+  },
   "hat_beanie": {
    "class": "hat",
    "version": 1,
@@ -4742,6 +4876,82 @@
     "hair_top"
    ]
   },
+  "hat_halo": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Starlight halo",
+   "file": "hat_halo.glb",
+   "bytes": 18464,
+   "gzip": 7394,
+   "sha256": "a2e6a33250dcd96c0bac393ed090d3a643a2c70561278a564a08e2b60c051bd6",
+   "tris": [
+    540,
+    256,
+    100
+   ],
+   "verts": [
+    276,
+    130,
+    52
+   ],
+   "lo": [
+    -0.2133,
+    0.5229,
+    -0.2364
+   ],
+   "hi": [
+    0.2133,
+    0.6899,
+    0.1925
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hat_halo.py",
+   "source_hash": "e37be0642373c36d",
+   "slot": "head_top",
+   "fit": "float"
+  },
+  "hat_icecrown": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Frosted glacier ice crown",
+   "file": "hat_icecrown.glb",
+   "bytes": 22840,
+   "gzip": 8428,
+   "sha256": "eac5dd15708a46ee25a2810acb05b995196450968c0278b015402c036e50ea5f",
+   "tris": [
+    626,
+    316,
+    138
+   ],
+   "verts": [
+    354,
+    184,
+    82
+   ],
+   "lo": [
+    -0.1517,
+    0.4047,
+    -0.1619
+   ],
+   "hi": [
+    0.1517,
+    0.6604,
+    0.1438
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hat_icecrown.py",
+   "source_hash": "c772d47835d3e69c",
+   "slot": "head_top",
+   "fit": "perch"
+  },
   "hat_santa": {
    "class": "hat",
    "version": 1,
@@ -4859,6 +5069,48 @@
    "source_hash": "a2663d9ad992b4c2",
    "slot": "head_top",
    "fit": "band",
+   "covers": [
+    "hair_top"
+   ]
+  },
+  "hat_wizard": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Snow-mage wizard hat",
+   "file": "hat_wizard.glb",
+   "bytes": 22172,
+   "gzip": 9846,
+   "sha256": "c8f67448b35c2baa0e8caf51d34b53d39df3fc7cc47ff24f424314bf1b8f06ba",
+   "tris": [
+    606,
+    280,
+    105
+   ],
+   "verts": [
+    362,
+    178,
+    70
+   ],
+   "lo": [
+    -0.4308,
+    0.0026,
+    -0.4104
+   ],
+   "hi": [
+    0.4308,
+    0.861,
+    0.4111
+   ],
+   "sockets": [
+    "tip",
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hat_wizard.py",
+   "source_hash": "a3842261d1bb2d01",
+   "slot": "head_top",
+   "fit": "cap",
    "covers": [
     "hair_top"
    ]
@@ -8194,6 +8446,54 @@
    "source": "art/buildings/stall_cocoa.py",
    "source_hash": "8bdebe8d2966d63b"
   },
+  "suit_bear": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Polar Cub onesie",
+   "file": "suit_bear.glb",
+   "bytes": 55904,
+   "gzip": 22600,
+   "sha256": "a06e0eb590d0f5a1617ef3c1785c9c7ca563c0afb38d566c053bbcdcc3d68e44",
+   "tris": [
+    1540,
+    744,
+    148
+   ],
+   "verts": [
+    810,
+    399,
+    87
+   ],
+   "lo": [
+    -0.4443,
+    0.666,
+    -0.2971
+   ],
+   "hi": [
+    0.4443,
+    1.3916,
+    0.2083
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/suit_bear.py",
+   "source_hash": "46314c0d094d8186",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
   "suit_bird": {
    "class": "coat",
    "version": 1,
@@ -8434,6 +8734,198 @@
     "foreR"
    ]
   },
+  "suit_husky": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Sled Husky onesie",
+   "file": "suit_husky.glb",
+   "bytes": 54208,
+   "gzip": 22174,
+   "sha256": "db2adc96ffc0c6687bebc41cf7e39d5089ad736801d8e2ff5aafb05248ba32c0",
+   "tris": [
+    1504,
+    736,
+    152
+   ],
+   "verts": [
+    774,
+    386,
+    84
+   ],
+   "lo": [
+    -0.4443,
+    0.6672,
+    -0.447
+   ],
+   "hi": [
+    0.4443,
+    1.391,
+    0.198
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/suit_husky.py",
+   "source_hash": "c8d4b8444d267099",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
+  "suit_owl": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Snowy Owl onesie",
+   "file": "suit_owl.glb",
+   "bytes": 54856,
+   "gzip": 22069,
+   "sha256": "b66ea435ac91f37120ea786faeb9f5dc17c934094b14d03b4be660b755889b2d",
+   "tris": [
+    1484,
+    732,
+    192
+   ],
+   "verts": [
+    768,
+    388,
+    108
+   ],
+   "lo": [
+    -0.4443,
+    0.6669,
+    -0.33
+   ],
+   "hi": [
+    0.4443,
+    1.3842,
+    0.2049
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/suit_owl.py",
+   "source_hash": "1b26bc3204aea528",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
+  "suit_penguin": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Penguin onesie",
+   "file": "suit_penguin.glb",
+   "bytes": 54888,
+   "gzip": 21873,
+   "sha256": "271b25dad3ab6262f89d75e2377cd70f72ca62a0183a7743a61d45339d8ff3e0",
+   "tris": [
+    1484,
+    732,
+    192
+   ],
+   "verts": [
+    768,
+    388,
+    108
+   ],
+   "lo": [
+    -0.4443,
+    0.6666,
+    -0.285
+   ],
+   "hi": [
+    0.4443,
+    1.3842,
+    0.2066
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/suit_penguin.py",
+   "source_hash": "42b1e21d08c00f5a",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
+  "suit_reindeer": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Reindeer onesie",
+   "file": "suit_reindeer.glb",
+   "bytes": 55252,
+   "gzip": 22180,
+   "sha256": "33baf6f516f1044cab5a86bc10ac8f6877aad1a494168928f60a6874dffc60a7",
+   "tris": [
+    1508,
+    760,
+    144
+   ],
+   "verts": [
+    789,
+    407,
+    80
+   ],
+   "lo": [
+    -0.4443,
+    0.6662,
+    -0.278
+   ],
+   "hi": [
+    0.4443,
+    1.3842,
+    0.2014
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/suit_reindeer.py",
+   "source_hash": "d547cb2932ec89b5",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
   "suit_snowman": {
    "class": "coat",
    "version": 1,
@@ -8469,6 +8961,54 @@
    "shapes": [],
    "source": "art/clothes/suit_snowman.py",
    "source_hash": "4a92342000f694f9",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
+  "suit_yeti": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Cozy Yeti onesie",
+   "file": "suit_yeti.glb",
+   "bytes": 60500,
+   "gzip": 23681,
+   "sha256": "d064d5d9d1fdb51d39eb109cfcf6c37e8325ffd0c966310e0cad8e030a72e714",
+   "tris": [
+    1618,
+    700,
+    184
+   ],
+   "verts": [
+    931,
+    392,
+    122
+   ],
+   "lo": [
+    -0.4443,
+    0.6665,
+    -0.308
+   ],
+   "hi": [
+    0.4443,
+    1.3842,
+    0.2118
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/suit_yeti.py",
+   "source_hash": "16ceb2d436039778",
    "slot": "torso",
    "covers": [
     "spine",
@@ -9286,10 +9826,10 @@
   }
  },
  "totals": {
-  "files": 139,
-  "bytes": 6252244,
-  "gzip": 2705728,
-  "tris_lod0": 166032,
+  "files": 151,
+  "bytes": 6784568,
+  "gzip": 2918193,
+  "tris_lod0": 180590,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656
