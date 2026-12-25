@@ -1534,20 +1534,31 @@
         }
       }
       const expanded = [];
+      const oldChoiceAt = Array.isArray(parts) && parts.choiceAt ? parts.choiceAt : null;
+      const newChoiceAt = oldChoiceAt ? {} : null;
       let changed = false;
       for (let k = 0; k < rawArr.length; k++) {
         const item = rawArr[k];
+        const startIdx = expanded.length;
         if (typeof item === "string" && !SD.TTS.findPhrase(item, o.gender)) {
           const sents = splitSentences(item);
           if (sents.length > 1 && sents.some((st) => !!SD.TTS.findPhrase(st, o.gender))) {
-            for (let j = 0; j < sents.length; j++) expanded.push(sents[j]);
+            for (let j = 0; j < sents.length; j++) {
+              expanded.push(sents[j]);
+              if (newChoiceAt && oldChoiceAt[k] != null) newChoiceAt[startIdx + j] = oldChoiceAt[k];
+            }
             changed = true;
             continue;
           }
         }
         expanded.push(item);
+        if (newChoiceAt && oldChoiceAt[k] != null) newChoiceAt[startIdx] = oldChoiceAt[k];
       }
-      if (changed) parts = expanded;
+      if (changed) {
+        if (newChoiceAt) expanded.choiceAt = newChoiceAt;
+        if (Array.isArray(parts) && parts.clipFail) expanded.clipFail = parts.clipFail;
+        parts = expanded;
+      }
     }
     if (!window.speechSynthesis) {                    // nothing can read it: still report "done" so no caller waits for ever
       if (o.onDone || o.onEnd) setTimeout(() => { if (o.onDone) o.onDone(); if (o.onEnd) o.onEnd(); }, 0);

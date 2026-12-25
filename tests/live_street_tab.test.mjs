@@ -29,6 +29,7 @@ const {
   VIS_VISIBLE,
   TRANSPARENCY_NOTE,
   LAYOUT_OPTIONS,
+  layoutLabel,
   resolveNeighborhoodsMode,
   isNeighborhoodsEnabled,
   createStreetPanelState,
@@ -58,13 +59,25 @@ test("LiveStreet stays strictly gated behind neighborhoods !== off in classpage.
   assert.equal(isNeighborhoodsEnabled({}, { flags: { neighborhoods: "off" } }), false);
 });
 
-test("LiveStreet state handles lot_count, Ghost Mode, layout selector, and transparency note", () => {
+test("LiveStreet state handles lot_count, occupied_lots, Ghost Mode, canonical layout names, and Send Home", () => {
   const st0 = createStreetPanelState({
-    streets: [{ id: 12, seq: 1, layout_idx: 1, lot_count: 10, present_count: 4 }]
+    streets: [{ id: 12, seq: 1, layout_idx: 1, lot_count: 10, occupied_lots: 3, present_count: 4 }]
   });
   assert.equal(st0.streets[0].lots_count, 10);
+  assert.equal(st0.streets[0].occupied_lots, 3);
   assert.equal(st0.transparencyNote, TRANSPARENCY_NOTE);
-  assert.equal(LAYOUT_OPTIONS.length, 3);
+  assert.deepEqual(LAYOUT_OPTIONS, [
+    [0, "Maple Crescent"],
+    [1, "Pine Loop"],
+    [2, "Aurora Lane"]
+  ]);
+  assert.equal(layoutLabel(0), "Maple Crescent");
+  assert.equal(layoutLabel(1), "Pine Loop");
+  assert.equal(layoutLabel(2), "Aurora Lane");
+
+  const src = readFileSync(path.join(ROOT, "teach/js/live_street.js"), "utf8");
+  assert.match(src, /sendMod\("send_home", quietTarget\)/);
+  assert.match(src, />Send Home</);
 
   const st1 = reduceStreetState(st0, { type: "set_vis", vis: VIS_INVISIBLE });
   assert.equal(st1.vis, VIS_INVISIBLE);

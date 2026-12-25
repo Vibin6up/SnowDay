@@ -786,6 +786,25 @@
 
   /* ---------- Plan Builder ---------- */
 
+  function buildSayPartsForStep(st, i, total, focusIndex, errorTag) {
+    if (st.say) return [scrubKidText(st.say, 320)];
+    const meta = ERROR_META[errorTag] || ERROR_META.other;
+    const parts = [];
+    parts.push("Step " + (i + 1) + " of " + total + ".");
+    if (st.label) parts.push(scrubKidText(st.label + ".", 220));
+    if (st.text) parts.push(scrubKidText(st.text, 220));
+    if (i === focusIndex && errorTag !== "other") {
+      const lowerText = (st.text || "").toLowerCase();
+      const hintLead = meta.hint.toLowerCase().slice(0, 18);
+      if (!lowerText.includes(hintLead)) {
+        parts.push("Check here.");
+        parts.push(meta.hint);
+      }
+    }
+    if (st.equation) parts.push(scrubKidText("Write: " + st.equation + ".", 120));
+    return parts.filter(Boolean);
+  }
+
   function buildSaySteps(steps, focusIndex, errorTag) {
     const meta = ERROR_META[errorTag] || ERROR_META.other;
     return steps.map(function (st, i) {
@@ -1650,10 +1669,15 @@
     try { doc.head.appendChild(style); } catch (_) {}
   }
 
-  function defaultSpeak(text) {
+  function defaultSpeak(text, st) {
     try {
       const A = root && root.SD && root.SD.A;
-      if (A && typeof A.say === "function" && A.on !== false) A.say(text, true);
+      if (!A || typeof A.say !== "function" || A.on === false) return;
+      if (st && st.step && Number.isInteger(st.currentStep) && Number.isInteger(st.totalSteps)) {
+        const parts = buildSayPartsForStep(st.step, st.currentStep, st.totalSteps, st.focusIndex, st.errorTag);
+        if (parts.length) { A.say(parts, true); return; }
+      }
+      A.say(text, true);
     } catch (_) {}
   }
 

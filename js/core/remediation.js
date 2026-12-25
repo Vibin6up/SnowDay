@@ -359,6 +359,7 @@
   function openModal(skillId, grade, alertId, player, errorTag) {
     return new Promise((resolve) => {
       if (typeof document === "undefined") { resolve(false); return; }
+      if (SD.TTS && SD.TTS.loadQIndex && SD.TTS.status && !SD.TTS.status().qIndexLoaded) SD.TTS.loadQIndex();
       const modal = ensureModal();
       const info = skillInfo(skillId);
       const lesson = info.lesson || {
@@ -445,7 +446,7 @@
         lesson.whatItMeans,
         ...(lesson.steps || []),
         lesson.example && lesson.example.summary ? lesson.example.summary : ""
-      ].filter(Boolean).join(" ");
+      ].filter(Boolean);
 
       hearBtn.onclick = () => {
         if (SD.A && SD.A.sfx && SD.A.sfx.tap) SD.A.sfx.tap();
