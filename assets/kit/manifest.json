@@ -2798,7 +2798,11 @@
     "snowfort",
     "icecastle",
     "workshop",
-    "aquarium"
+    "aquarium",
+    "gingerbread",
+    "loglodge",
+    "observatory",
+    "treehouse"
    ],
    "lifted": [
     "home_roof.",
@@ -3165,6 +3169,100 @@
    "source": "art/buildings/cabin_workshop.py",
    "source_hash": "034a45a9078f90c9"
   },
+  "coat_aurora_cape": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Northern Lights aurora cape",
+   "file": "coat_aurora_cape.glb",
+   "bytes": 62616,
+   "gzip": 25678,
+   "sha256": "bcdfadb04b9e109fa5de1d414384230c058f15502d7a15c6cc1e21d5110dfde6",
+   "tris": [
+    1578,
+    768,
+    200
+   ],
+   "verts": [
+    916,
+    472,
+    123
+   ],
+   "lo": [
+    -0.441,
+    0.5247,
+    -0.619
+   ],
+   "hi": [
+    0.441,
+    1.4065,
+    0.168
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/clothes/coat_aurora_cape.py",
+   "source_hash": "0dbaef738e53ada8",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
+  "coat_candy": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Candy stripe winter coat",
+   "file": "coat_candy.glb",
+   "bytes": 56696,
+   "gzip": 22101,
+   "sha256": "6fe4e59dfb506bea7ec1cbddaad9a14b4c2501ba22aa1732acaf2c0c44d3a50f",
+   "tris": [
+    1588,
+    714,
+    140
+   ],
+   "verts": [
+    850,
+    396,
+    76
+   ],
+   "lo": [
+    -0.4486,
+    0.616,
+    -0.1896
+   ],
+   "hi": [
+    0.4486,
+    1.4205,
+    0.2106
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/coat_candy.py",
+   "source_hash": "3a28577a1fe74e88",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
   "coat_cape": {
    "class": "coat",
    "version": 1,
@@ -3246,6 +3344,102 @@
    "shapes": [],
    "source": "art/clothes/coat_elf.py",
    "source_hash": "710b82677092ebc6",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
+  "coat_gingerbread": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Gingerbread winter coat",
+   "file": "coat_gingerbread.glb",
+   "bytes": 62188,
+   "gzip": 23816,
+   "sha256": "e573f4a3441f7e316bc710e1a7a8bdcf29d761210621a765ff75703000f050df",
+   "tris": [
+    1718,
+    764,
+    176
+   ],
+   "verts": [
+    949,
+    427,
+    94
+   ],
+   "lo": [
+    -0.4469,
+    0.622,
+    -0.2011
+   ],
+   "hi": [
+    0.4469,
+    1.3961,
+    0.2054
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/coat_gingerbread.py",
+   "source_hash": "1d2c2d92dea9ce52",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
+  "coat_hoodie": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Cozy winter hoodie",
+   "file": "coat_hoodie.glb",
+   "bytes": 59232,
+   "gzip": 23295,
+   "sha256": "0c3f873fc2209ae082e560eedda0bdae77185d8593539e0a754806f238451cdb",
+   "tris": [
+    1606,
+    672,
+    212
+   ],
+   "verts": [
+    906,
+    374,
+    122
+   ],
+   "lo": [
+    -0.4432,
+    0.686,
+    -0.2236
+   ],
+   "hi": [
+    0.4432,
+    1.4184,
+    0.2049
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/coat_hoodie.py",
+   "source_hash": "0fdeb065bde00a69",
    "slot": "torso",
    "covers": [
     "spine",
@@ -3403,6 +3597,52 @@
     "foreR"
    ]
   },
+  "coat_star_cloak": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Starlight velvet cloak",
+   "file": "coat_star_cloak.glb",
+   "bytes": 58964,
+   "gzip": 22896,
+   "sha256": "eca6005a8aa60003b52dce735049be8550e7e9f71d6339674a172587ff649201",
+   "tris": [
+    1454,
+    732,
+    176
+   ],
+   "verts": [
+    855,
+    454,
+    112
+   ],
+   "lo": [
+    -0.443,
+    0.558,
+    -0.582
+   ],
+   "hi": [
+    0.443,
+    1.402,
+    0.168
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/clothes/coat_star_cloak.py",
+   "source_hash": "cfabd8278f0412a5",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
   "coat_sweater": {
    "class": "coat",
    "version": 1,
@@ -3482,6 +3722,54 @@
    "shapes": [],
    "source": "art/clothes/coat_varsity.py",
    "source_hash": "2c5b9f42b3bb4e41",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
+  "coat_vest": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Quilted puffer vest",
+   "file": "coat_vest.glb",
+   "bytes": 59372,
+   "gzip": 23687,
+   "sha256": "71729be5833cfe3f189b9ba4fa45eb17b6a15b619b3d7f110a92eaad6e725119",
+   "tris": [
+    1696,
+    812,
+    140
+   ],
+   "verts": [
+    872,
+    426,
+    76
+   ],
+   "lo": [
+    -0.4391,
+    0.698,
+    -0.1727
+   ],
+   "hi": [
+    0.4391,
+    1.4038,
+    0.197
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/coat_vest.py",
+   "source_hash": "8e93743309586582",
    "slot": "torso",
    "covers": [
     "spine",
@@ -3601,6 +3889,41 @@
    "slot": "ear_device",
    "fit": "both"
   },
+  "dev_monocle": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Golden monocle",
+   "file": "dev_monocle.glb",
+   "bytes": 12856,
+   "gzip": 5537,
+   "sha256": "ac9c3fa11939903b28a48b37173c5c1bf235fe869a8d06a92682ce4b78b998a3",
+   "tris": [
+    344,
+    136,
+    32
+   ],
+   "verts": [
+    184,
+    72,
+    40
+   ],
+   "lo": [
+    0.0305,
+    0.033,
+    0.028
+   ],
+   "hi": [
+    0.2181,
+    0.1522,
+    0.2455
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_monocle.py",
+   "source_hash": "23c6cd8275435dd4",
+   "slot": "eyes"
+  },
   "dev_shades": {
    "class": "device",
    "version": 1,
@@ -3634,6 +3957,41 @@
    "shapes": [],
    "source": "art/devices/dev_shades.py",
    "source_hash": "4c77d63c0ba117be",
+   "slot": "eyes"
+  },
+  "dev_starglasses": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Star-shaped winter glasses",
+   "file": "dev_starglasses.glb",
+   "bytes": 14088,
+   "gzip": 5777,
+   "sha256": "a97cd9de4ec3538552ee15908233454c4ade48fec9dfd2f3a892e9e2070b55e1",
+   "tris": [
+    344,
+    174,
+    52
+   ],
+   "verts": [
+    182,
+    93,
+    64
+   ],
+   "lo": [
+    -0.2205,
+    0.0396,
+    0.0252
+   ],
+   "hi": [
+    0.2205,
+    0.1635,
+    0.25
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_starglasses.py",
+   "source_hash": "a999e4c320021cec",
    "slot": "eyes"
   },
   "dev_wheelchair": {
@@ -3676,6 +4034,79 @@
    "shapes": [],
    "source": "art/devices/dev_wheelchair.py",
    "source_hash": "ebdd762aab9a24b3"
+  },
+  "ear_muffs.cap": {
+   "class": "ear_item",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Plush winter earmuffs",
+   "file": "ear_muffs.cap.glb",
+   "bytes": 13912,
+   "gzip": 5894,
+   "sha256": "e1e7dff9eea9897184a858bbaae8b243b4c283f8fc5a9066331239e78f9a10e3",
+   "tris": [
+    364,
+    148,
+    50
+   ],
+   "verts": [
+    208,
+    92,
+    32
+   ],
+   "lo": [
+    -0.2879,
+    -0.0053,
+    -0.0836
+   ],
+   "hi": [
+    0.2879,
+    0.1175,
+    0.0479
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hats/ear_muffs.py",
+   "source_hash": "49e25d476c55cb42",
+   "slot": "ears",
+   "fit": "band",
+   "variant": "cap"
+  },
+  "ear_muffs": {
+   "class": "ear_item",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Plush winter earmuffs",
+   "file": "ear_muffs.glb",
+   "bytes": 18328,
+   "gzip": 8174,
+   "sha256": "b52cb93dfc6329cb4ee178f7e0f74b699b590074b69c943d117007cf4551baed",
+   "tris": [
+    532,
+    220,
+    80
+   ],
+   "verts": [
+    294,
+    130,
+    49
+   ],
+   "lo": [
+    -0.2979,
+    0.0,
+    -0.1066
+   ],
+   "hi": [
+    0.2979,
+    0.467,
+    0.0711
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hats/ear_muffs.py",
+   "source_hash": "49e25d476c55cb42",
+   "slot": "ears",
+   "fit": "band"
   },
   "ear_phones.cap": {
    "class": "ear_item",
@@ -10734,10 +11165,10 @@
   }
  },
  "totals": {
-  "files": 168,
-  "bytes": 7782764,
-  "gzip": 3291711,
-  "tris_lod0": 206202,
+  "files": 178,
+  "bytes": 8201016,
+  "gzip": 3458566,
+  "tris_lod0": 217426,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656

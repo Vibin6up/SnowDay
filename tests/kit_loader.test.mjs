@@ -732,12 +732,12 @@ test("KitBridge.mapLook and lookKey map Closet jacketStyle, hat, backpack, and f
 
   const beanieMuffs = Bridge.mapLook({ jacketStyle: "puffer", hat: "beanie_muffs" }, 0);
   assert.equal(beanieMuffs.wear.head_top, "hat_beanie");
-  assert.equal(beanieMuffs.wear.ears, "ear_phones");
+  assert.equal(beanieMuffs.wear.ears, "ear_muffs");
 
   const santaSpec = Bridge.mapLook({ jacketStyle: "santa_coat", hat: "santa", faceItem: "starglasses" }, 0);
   assert.equal(santaSpec.wear.torso, "coat_santa");
   assert.equal(santaSpec.wear.head_top, "hat_santa");
-  assert.equal(santaSpec.wear.eyes, "dev_glasses");
+  assert.equal(santaSpec.wear.eyes, "dev_starglasses");
 
   // lookKey must react to jacketStyle, hat, backpack, and faceItem changes
   const k0 = Bridge.lookKey({ jacketStyle: "puffer", hat: "none", backpack: "none", faceItem: "none" }, 0);
@@ -906,7 +906,7 @@ test("KitBridge wires all 12 M9 wearables with zero proxy fallbacks and Kit.kid 
 
   // Iconic coats, hats, and eyewear
   const founderCombo = Bridge.mapLook({ jacketStyle: "aurora_cape", hat: "founder", faceItem: "goggles" }, 0);
-  assert.equal(founderCombo.wear.torso, "coat_cape");
+  assert.equal(founderCombo.wear.torso, "coat_aurora_cape");
   assert.equal(founderCombo.wear.head_top, "hat_founder");
   assert.equal(founderCombo.wear.eyes, "dev_goggles");
 
