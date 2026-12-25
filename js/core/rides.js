@@ -412,13 +412,66 @@
     ]));
   }
 
+  /** Subtle flying-glide hover charm for the Pixar sculpted reindeer when moving fast. */
+  Rides.applyReindeerHover = function (holder, speed, tSec) {
+    if (!holder || !holder.userData) return null;
+    const mesh = holder.userData.mesh || (holder.children && holder.children[0]);
+    if (!mesh) return null;
+    const base = (mesh.userData && mesh.userData.basePos) || { x: 0, y: 0, z: 0 };
+    const glide = U.clamp(((speed || 0) - 2.6) / 8.0, 0, 1);
+    const t = tSec || 0;
+    const lift = glide * (0.14 + Math.sin(t * 4.8) * 0.055);
+    const pitch = glide * (-0.07 + Math.cos(t * 4.8) * 0.028);
+    const roll = glide * Math.sin(t * 2.4) * 0.032;
+    mesh.position.y = base.y + lift;
+    mesh.rotation.x = pitch;
+    mesh.rotation.z = roll;
+    holder.userData.glide = glide;
+    return { glide, lift, pitch, roll };
+  };
+
+  function bindReindeerHover(kitRide) {
+    const holder = kitRide && kitRide.root && kitRide.root[0];
+    if (!holder || !holder.userData) return kitRide;
+    const st = { init: false, x: 0, z: 0, t: 0, v: 0 };
+    const attachToMesh = (mesh) => {
+      if (!mesh || mesh.userData._reindeerHoverBound) return;
+      mesh.userData._reindeerHoverBound = true;
+      const prev = mesh.onBeforeRender;
+      mesh.onBeforeRender = function (renderer, scene, camera, geometry, material, group) {
+        if (typeof prev === "function") prev.apply(this, arguments);
+        const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+        const e = holder.matrixWorld && holder.matrixWorld.elements;
+        if (e && e.length >= 16) {
+          const wx = e[12], wz = e[14];
+          if (st.init) {
+            const dt = U.clamp((now - st.t) * 0.001, 0.004, 0.12);
+            const rawV = Math.hypot(wx - st.x, wz - st.z) / dt;
+            st.v += (Math.min(rawV, 32) - st.v) * Math.min(1, dt * 8);
+            Rides.applyReindeerHover(holder, st.v, now * 0.001);
+            if (typeof mesh.updateMatrix === "function") {
+              mesh.updateMatrix();
+              if (mesh.matrixWorld && mesh.matrixWorld.multiplyMatrices) {
+                mesh.matrixWorld.multiplyMatrices(holder.matrixWorld, mesh.matrix);
+              }
+            }
+          }
+          st.x = wx; st.z = wz; st.t = now; st.init = true;
+        }
+      };
+    };
+    if (holder.userData.mesh) attachToMesh(holder.userData.mesh);
+    holder.userData.onPopulate = (mesh) => attachToMesh(mesh);
+    return kitRide;
+  }
+
   /** Fresh meshes of a ride for one kid (the geometry is shared). See the file header. */
   Rides.build = function (id, opts) {
     const M = (g, m) => new T3.Mesh(g, m || mat());
     if (SD.Kit && SD.Kit.enabled && SD.KitLandmarks && typeof SD.KitLandmarks.buildRide === "function") {
       const kitOpts = Object.assign({}, opts || {}, id === "skis" ? { makePoles: () => M(geo("poles", poleParts), mat({ spec: 1.1 })) } : null);
       const kitRide = SD.KitLandmarks.buildRide(id, kitOpts);
-      if (kitRide) return kitRide;
+      if (kitRide) return id === "reindeer" ? bindReindeerHover(kitRide) : kitRide;
     }
     if (id === "skates") return { foot: () => M(geo("skateKid2", () => skateParts(-0.585, false)), mat({ spec: 1.1 })), h: 0.165, shadow: [1, 1.3] };
     if (id === "skis") return { root: [M(geo("skis", skiParts), mat({ spec: 1.1 }))], poles: M(geo("poles", poleParts), mat({ spec: 1.1 })), h: 0.07, shadow: [1.15, 2.5] };
@@ -496,12 +549,14 @@
       }
       g.userData.view = [0.72, 0.3, 1.22];
     } else if (id === "reindeer") {
-      const b = Rides.build("reindeer");
+      const b = Rides.build("reindeer", { syncOnly: true });
       b.root.forEach((m) => g.add(m));
-      b.anim.legs[0].rotation.x = -0.42; b.anim.legs[0].position.y += 0.045;
-      b.anim.legs[1].rotation.x = 0.14;
-      b.anim.legs[2].rotation.x = 0.24;
-      b.anim.legs[3].rotation.x = -0.16;
+      if (b.anim && b.anim.legs && b.anim.legs.length >= 4) {
+        b.anim.legs[0].rotation.x = -0.42; b.anim.legs[0].position.y += 0.045;
+        b.anim.legs[1].rotation.x = 0.14;
+        b.anim.legs[2].rotation.x = 0.24;
+        b.anim.legs[3].rotation.x = -0.16;
+      }
       g.userData.view = [0.74, 0.22, 1.18];
     } else return null;
     return g;

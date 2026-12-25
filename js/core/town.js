@@ -1291,29 +1291,33 @@
       B.parts(vm, fenceParts(8), fx + 6.2, 37.5, 0); ob.box(fx + 6.2, 37.5, 4.1, 0.12, 1.2);
 
       // gazebo with town bell & holiday garland trim
-      const G = [], gx = -6, gz = 36;
-      G.push({ g: cyl(2.7, 2.9, 0.4, 8), c: 0x8f99ad, c2: 0xc9d3e4, p: [0, 0.2, 0] }, { g: cone(3.5, 1.9, 8), c: 0x2f7d5b, c2: 0x3f9c70, p: [0, 4.2, 0] }, { g: cone(3.3, 1.5, 8), c: SNOW_LO, c2: 0xffffff, p: [0, 4.62, 0] }, snowPart(ball(0.34, 8, 6), [0, 5.45, 0]), { g: cyl(3.5, 3.5, 0.16, 8), c: TRIM, p: [0, 3.28, 0] });
-      G.push({ g: cyl(0.03, 0.03, 0.42, 5), c: IRON, p: [0, 3.15, 0] }, { g: cone(0.24, 0.16, 6), c: IRON, p: [0, 2.96, 0] });
-      for (let i = 0; i < 8; i++) {
-        const a = i * Math.PI / 4 + Math.PI / 8, px = Math.sin(a) * 2.5, pz = Math.cos(a) * 2.5;
-        G.push({ g: box(0.2, 3, 0.2), c: TRIM, p: [px, 1.8, pz] });
-        if (i !== 3 && i !== 4) {
-          const b = a + Math.PI / 8;
-          G.push({ g: box(1.95, 0.12, 0.1), c: TRIM, p: [Math.sin(b) * 2.32, 1.15, Math.cos(b) * 2.32], r: [0, b, 0] }, { g: box(1.95, 0.5, 0.05), c: 0xd9d2c4, p: [Math.sin(b) * 2.32, 0.8, Math.cos(b) * 2.32], r: [0, b, 0] });
+      const gx = -6, gz = 36;
+      if (!kitOn) {
+        const G = [];
+        G.push({ g: cyl(2.7, 2.9, 0.4, 8), c: 0x8f99ad, c2: 0xc9d3e4, p: [0, 0.2, 0] }, { g: cone(3.5, 1.9, 8), c: 0x2f7d5b, c2: 0x3f9c70, p: [0, 4.2, 0] }, { g: cone(3.3, 1.5, 8), c: SNOW_LO, c2: 0xffffff, p: [0, 4.62, 0] }, snowPart(ball(0.34, 8, 6), [0, 5.45, 0]), { g: cyl(3.5, 3.5, 0.16, 8), c: TRIM, p: [0, 3.28, 0] });
+        G.push({ g: cyl(0.03, 0.03, 0.42, 5), c: IRON, p: [0, 3.15, 0] }, { g: cone(0.24, 0.16, 6), c: IRON, p: [0, 2.96, 0] });
+        for (let i = 0; i < 8; i++) {
+          const a = i * Math.PI / 4 + Math.PI / 8, px = Math.sin(a) * 2.5, pz = Math.cos(a) * 2.5;
+          G.push({ g: box(0.2, 3, 0.2), c: TRIM, p: [px, 1.8, pz] });
+          if (i !== 3 && i !== 4) {
+            const b = a + Math.PI / 8;
+            G.push({ g: box(1.95, 0.12, 0.1), c: TRIM, p: [Math.sin(b) * 2.32, 1.15, Math.cos(b) * 2.32], r: [0, b, 0] }, { g: box(1.95, 0.5, 0.05), c: 0xd9d2c4, p: [Math.sin(b) * 2.32, 0.8, Math.cos(b) * 2.32], r: [0, b, 0] });
+          }
+          G.push(snowPart(ball(0.42, 7, 5), [Math.sin(a) * 3.4, 3.42, Math.cos(a) * 3.4], [1.3, 0.4, 1.0]));
+          G.push(
+            { g: ball(0.14, 6, 4), c: 0xd93a48, p: [Math.sin(a) * 2.62, 3.05, Math.cos(a) * 2.62], s: [1.3, 0.85, 0.8] },
+            { g: ball(0.08, 5, 4), c: GOLD, p: [Math.sin(a) * 2.68, 3.05, Math.cos(a) * 2.68] }
+          );
         }
-        G.push(snowPart(ball(0.42, 7, 5), [Math.sin(a) * 3.4, 3.42, Math.cos(a) * 3.4], [1.3, 0.4, 1.0]));
-        G.push(
-          { g: ball(0.14, 6, 4), c: 0xd93a48, p: [Math.sin(a) * 2.62, 3.05, Math.cos(a) * 2.62], s: [1.3, 0.85, 0.8] },
-          { g: ball(0.08, 5, 4), c: GOLD, p: [Math.sin(a) * 2.68, 3.05, Math.cos(a) * 2.68] }
-        );
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2, sag = Math.abs(Math.sin(i / 24 * Math.PI * 8)) * 0.12;
+          G.push({ g: ball(0.16, 5, 4), c: 0x1e5c42, c2: 0x398c64, p: [Math.sin(a) * 2.66, 3.18 - sag, Math.cos(a) * 2.66], s: [1.1, 0.72, 0.8] });
+        }
+        const GL = [{ g: cyl(0.15, 0.12, 0.28, 6), c: 0xffd77a, c2: 0xfff6d6, p: [0, 2.78, 0] }];
+        for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; GL.push({ g: ball(0.09, 5, 3), c: [0xff5a5a, 0xffd34d, 0x5fdc7a, 0x5ab8ff][i % 4], p: [Math.sin(a) * 3.44, 3.12, Math.cos(a) * 3.44] }); }
+        put({ P: G, L: GL }, gx, gz);
       }
-      for (let i = 0; i < 24; i++) {
-        const a = (i / 24) * Math.PI * 2, sag = Math.abs(Math.sin(i / 24 * Math.PI * 8)) * 0.12;
-        G.push({ g: ball(0.16, 5, 4), c: 0x1e5c42, c2: 0x398c64, p: [Math.sin(a) * 2.66, 3.18 - sag, Math.cos(a) * 2.66], s: [1.1, 0.72, 0.8] });
-      }
-      const GL = [{ g: cyl(0.15, 0.12, 0.28, 6), c: 0xffd77a, c2: 0xfff6d6, p: [0, 2.78, 0] }];
-      for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; GL.push({ g: ball(0.09, 5, 3), c: [0xff5a5a, 0xffd34d, 0x5fdc7a, 0x5ab8ff][i % 4], p: [Math.sin(a) * 3.44, 3.12, Math.cos(a) * 3.44] }); }
-      put({ P: G, L: GL }, gx, gz); ob.circ(gx, gz, 2.9, 5); shadows.push([gx, gz, 3.6]);
+      ob.circ(gx, gz, 2.9, 5); shadows.push([gx, gz, 3.6]);
       aoBlobs.push([gx, gz, 6.2, 6.2, 0]);
       lightPools.push([gx, gz, 7.6, 7.6]);
 
@@ -1331,9 +1335,12 @@
     // --- Alpine Craft Grove / Snowman Workshop (far west: x = -94..-76, z = -4..16)
     (function () {
       const wx = -88.0, wz = 0.5;
-      const c = cabin({ w: 5.6, h: 3.0, d: 4, lo: 0x5c3f9a, hi: 0x8a6bd6, roof: 0x3d2a5e, door: 0xffcf4a, wins: [[-1.75, 1.75, 1.0, 1.0], [1.75, 1.75, 1.0, 1.0]] });
-      c.P.push({ g: box(2.6, 0.9, 0.12), c: 0xfff6ec, p: [0, 3.55, 2.06] }, { g: ball(0.3, 8, 6), c: 0xffffff, p: [-0.5, 3.45, 2.2] }, { g: ball(0.22, 8, 6), c: 0xffffff, p: [-0.5, 3.82, 2.2] }, { g: cone(0.06, 0.2, 5), c: 0xff8a3d, p: [-0.5, 3.82, 2.44], r: [Math.PI / 2, 0, 0] }, { g: box(0.9, 0.12, 0.1), c: 0x8a5cf0, p: [0.5, 3.7, 2.16] }, { g: box(0.6, 0.12, 0.1), c: 0x8a5cf0, p: [0.38, 3.4, 2.16] });
-      put(c, wx, wz, 0.3); ob.box(wx, wz, 3.2, 2.4, 6); shadows.push([wx, wz + 1.4, 3.8, 2.6]);
+      if (!kitOn) {
+        const c = cabin({ w: 5.6, h: 3.0, d: 4, lo: 0x5c3f9a, hi: 0x8a6bd6, roof: 0x3d2a5e, door: 0xffcf4a, wins: [[-1.75, 1.75, 1.0, 1.0], [1.75, 1.75, 1.0, 1.0]] });
+        c.P.push({ g: box(2.6, 0.9, 0.12), c: 0xfff6ec, p: [0, 3.55, 2.06] }, { g: ball(0.3, 8, 6), c: 0xffffff, p: [-0.5, 3.45, 2.2] }, { g: ball(0.22, 8, 6), c: 0xffffff, p: [-0.5, 3.82, 2.2] }, { g: cone(0.06, 0.2, 5), c: 0xff8a3d, p: [-0.5, 3.82, 2.44], r: [Math.PI / 2, 0, 0] }, { g: box(0.9, 0.12, 0.1), c: 0x8a5cf0, p: [0.5, 3.7, 2.16] }, { g: box(0.6, 0.12, 0.1), c: 0x8a5cf0, p: [0.38, 3.4, 2.16] });
+        put(c, wx, wz, 0.3);
+      }
+      ob.box(wx, wz, 3.2, 2.4, 6); shadows.push([wx, wz + 1.4, 3.8, 2.6]);
       [[-89.8, 9.2, 2.0, 0.9], [-81.5, 2.2, 1.2, -0.6]].forEach(([x, z, s, ry]) => { B.obj(S.snowman(), x, z, ry, s); ob.circ(x, z, 0.85 * s, 2.2 * s); shadows.push([x, z, 1.0 * s]); aoBlobs.push([x, z, 1.9 * s, 1.9 * s, 0]); });
       lightPools.push([wx + 0.8, wz + 2.4, 5.2, 5.2]);
       const cr = [{ g: box(1.1, 0.7, 0.8), c: WOOD_D, c2: WOOD, p: [0, 0.35, 0] }, snowPart(box(1.0, 0.1, 0.7), [0, 0.74, 0])];
@@ -1367,9 +1374,12 @@
       const top = hillY(114, z0); P.push({ g: cyl(0.08, 0.1, 3.4, 6), c: WOOD_D, c2: WOOD, p: [114 - sx0, top + 1.7, z0 - 2.4 - sz0] }, { g: box(1.6, 1.0, 0.06), c: 0xd93a48, p: [114.85 - sx0, top + 2.9, z0 - 2.4 - sz0] }, { g: box(1.6, 0.34, 0.07), c: 0xffffff, p: [114.85 - sx0, top + 2.9, z0 - 2.4 - sz0] });
       B.parts(vm, P, sx0, sz0);
       const sl = S.sled(); sl.position.set(106, hillY(106, z0) + 0.25, z0); sl.rotation.set(0, Math.PI / 2, 0); B.obj(sl);
-      const c = cabin({ w: 4.8, h: 2.7, d: 3.6, lo: 0x9c2f33, hi: 0xd4514c, roof: 0x4a2c2c, door: 0x24304f, doorX: -1.2, wins: [[1.0, 1.6, 1.5, 0.95]] });
-      c.P.push({ g: box(2.0, 0.12, 0.5), c: WOOD, p: [1.0, 0.98, 2.0] }, { g: box(3.0, 0.7, 0.1), c: 0xffcf4a, p: [0, 3.2, 1.86] }, { g: box(2.5, 0.14, 0.12), c: 0xd93a48, p: [0, 3.3, 1.9] }, { g: box(1.9, 0.14, 0.12), c: 0xd93a48, p: [0, 3.05, 1.9] });
-      put(c, 95.0, -24.0, 0.25); ob.box(95.0, -24.0, 2.5, 2.2, 5); tall.push({ x: 95.0, z: -24.0, hw: 2.8, hd: 2.5, h: 5 }); shadows.push([95.2, -22.8, 3.4, 2.6]);
+      if (!kitOn) {
+        const c = cabin({ w: 4.8, h: 2.7, d: 3.6, lo: 0x9c2f33, hi: 0xd4514c, roof: 0x4a2c2c, door: 0x24304f, doorX: -1.2, wins: [[1.0, 1.6, 1.5, 0.95]] });
+        c.P.push({ g: box(2.0, 0.12, 0.5), c: WOOD, p: [1.0, 0.98, 2.0] }, { g: box(3.0, 0.7, 0.1), c: 0xffcf4a, p: [0, 3.2, 1.86] }, { g: box(2.5, 0.14, 0.12), c: 0xd93a48, p: [0, 3.3, 1.9] }, { g: box(1.9, 0.14, 0.12), c: 0xd93a48, p: [0, 3.05, 1.9] });
+        put(c, 95.0, -24.0, 0.25);
+      }
+      ob.box(95.0, -24.0, 2.5, 2.2, 5); tall.push({ x: 95.0, z: -24.0, hw: 2.8, hd: 2.5, h: 5 }); shadows.push([95.2, -22.8, 3.4, 2.6]);
       lightPools.push([95.5, -21.8, 5.0, 5.0]);
       [[92.0, -19.5, -1.15, 0.3], [92.8, -20.3, -1.2, 0.9]].forEach(([x, z, rx, ry]) => { const s = S.sled(); s.position.set(x, 0.62, z); s.rotation.set(rx, ry, 0.1); B.obj(s); ob.circ(x, z, 0.6, 1); shadows.push([x, z + 0.3, 0.9, 0.5]); });
     })();
@@ -1413,9 +1423,12 @@
       ob.circ(-18, 52.0, 2.2, 0.5);
 
       // 2. Beat Studio Music Cabin mid-west
-      const stC = cabin({ w: 4.4, h: 2.5, d: 3.4, lo: 0x8c2c66, hi: 0xc94f94, roof: 0x3b244a, door: 0xffcf4a, wins: [[-1.3, 1.45, 0.95, 0.85], [1.3, 1.45, 0.95, 0.85]] });
-      stC.P.push({ g: box(2.4, 0.65, 0.1), c: 0xfff6ec, p: [0, 3.05, 1.75] }, { g: ball(0.22, 7, 5), c: 0xd959a8, p: [-0.55, 3.02, 1.85] }, { g: box(0.08, 0.58, 0.08), c: 0x24304f, p: [-0.39, 3.24, 1.85] }, { g: box(0.45, 0.14, 0.08), c: 0x24304f, p: [-0.2, 3.48, 1.85] });
-      put(stC, -56.0, -8.0, 0.55); ob.circ(-56.0, -8.0, 2.8, 5); shadows.push([-55.5, -7.2, 3.0, 2.4]);
+      if (!kitOn) {
+        const stC = cabin({ w: 4.4, h: 2.5, d: 3.4, lo: 0x8c2c66, hi: 0xc94f94, roof: 0x3b244a, door: 0xffcf4a, wins: [[-1.3, 1.45, 0.95, 0.85], [1.3, 1.45, 0.95, 0.85]] });
+        stC.P.push({ g: box(2.4, 0.65, 0.1), c: 0xfff6ec, p: [0, 3.05, 1.75] }, { g: ball(0.22, 7, 5), c: 0xd959a8, p: [-0.55, 3.02, 1.85] }, { g: box(0.08, 0.58, 0.08), c: 0x24304f, p: [-0.39, 3.24, 1.85] }, { g: box(0.45, 0.14, 0.08), c: 0x24304f, p: [-0.2, 3.48, 1.85] });
+        put(stC, -56.0, -8.0, 0.55);
+      }
+      ob.circ(-56.0, -8.0, 2.8, 5); shadows.push([-55.5, -7.2, 3.0, 2.4]);
       lightPools.push([-54.5, -6.2, 5.4, 5.4]);
 
       // 3. Snowmobile Delivery Rally Trailhead north-east
@@ -5905,7 +5918,12 @@
         parts.push({ g: ball(sz, 7, 5), c: 0xf4f8ff, p: [Math.cos(a) * rad, y, Math.sin(a) * rad], s: [1.35, 0.48, 1.15] });
       }
     });
-    g.add(E.mesh(E.merge(parts), VM()));
+    const procTree = E.mesh(E.merge(parts), VM());
+    g.add(procTree);
+    const kitRefs = [];
+    if (SD.Kit && SD.Kit.enabled && SD.KitLandmarks && typeof SD.KitLandmarks.upgradeNeighborhoodTree === "function") {
+      SD.KitLandmarks.upgradeNeighborhoodTree(g, procTree, kitRefs);
+    }
     g.add(E.blobShadow(3.0));
     // Real 5-point beveled golden star topper with crisp dark rim
     const starMat = new T3.MeshBasicMaterial({ color: lights >= goal ? 0xffe866 : 0xffcf4a });
@@ -5930,7 +5948,7 @@
       g.add(b);
       bulbs.push(b);
     }
-    return { group: g, star, starMat, bulbs, lights: lights || 0, goal: total };
+    return { group: g, star, starMat, bulbs, lights: lights || 0, goal: total, kitRefs };
   }
   function unmountNeighborhood(s) {
     s = s || st;
@@ -6040,6 +6058,7 @@
       }
     }
     const tree = buildNeighborhoodTree(o.treeLights || 0, o.treeGoal || 20);
+    if (tree.kitRefs) kitGroups.push(tree.kitRefs);
     root.add(tree.group);
     s.dyn.add(root);
     s.nbhd = { root, tags, noteSprites, kitGroups, tree, layoutIdx, cabins, freePlots, treeLights: tree.lights, treeGoal: tree.goal, byLot, myLot, myCabin, myPorchApplied };

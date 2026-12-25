@@ -1,13 +1,16 @@
-/* Snow Day core: Art-Kit Landmarks & Rides Bridge (M6 — ?kit=1 Pixar landmarks, sleigh & rides).
+/* Snow Day core: Art-Kit Landmarks & Rides Bridge (M6/M7 — ?kit=1 Pixar landmarks, sleigh, neighborhood tree & rides).
  * Classic script (IIFE on window.SD.KitLandmarks, no ES modules/bundler, iOS 15.4-compatible).
  * Strictly gated behind SD.Kit && SD.Kit.enabled (?kit=1 or localStorage["snowDay.kit"] === "1").
  * When disabled: ZERO fetches, ZERO mesh swaps, ZERO change to pilot behavior.
  *
  * Bridges:
  *   - Town Pixar Storybook Clay landmark exteriors (lodge_exterior, stall_cocoa, stall_bakery,
- *     hut_fishing, arch_snowball, prop_sleigh) mounted non-invasively in Town (1 draw call each = 6 draws).
- *   - Sculpted Pixar winter rides (ride_sled, ride_skis, ride_snowboard, ride_snowmobile) exposed via
- *     SD.KitLandmarks.buildRide(kind, opts) and lightly hooked by SD.Rides.build when ?kit=1 is active.
+ *     hut_fishing, arch_snowball, prop_sleigh, cabin_studio, cabin_workshop, cabin_sled, prop_gazebo)
+ *     mounted in Town (1 draw call each = 10 draws).
+ *   - Grand Pixar Storybook Clay Neighborhood Spruce (tree_neighborhood) keeping all 20 dynamic bulbs
+ *     & gold star topper intact via SD.KitLandmarks.upgradeNeighborhoodTree().
+ *   - All 5 sculpted Pixar winter rides (ride_sled, ride_skis, ride_snowboard, ride_snowmobile,
+ *     ride_reindeer) exposed via SD.KitLandmarks.buildRide(kind, opts) and hooked by SD.Rides.build.
  */
 (function (global) {
   "use strict";
@@ -62,6 +65,38 @@
       scale: [1.32, 1.32, 1.32],
       lod: 0,
       pal: { main: "#C1443F", accent: "#2B6B4F" }
+    },
+    {
+      id: "cabin_studio",
+      name: "sd_kit_cabin_studio",
+      x: -56.0, y: 0.0, z: -8.0, ry: 0.55,
+      scale: [1.06, 1.06, 1.06],
+      lod: 0,
+      pal: { main: "#A2468E", trim: "#FFF0D8", accent: "#FFC54D" }
+    },
+    {
+      id: "cabin_workshop",
+      name: "sd_kit_cabin_workshop",
+      x: -88.0, y: 0.0, z: 0.5, ry: 0.3,
+      scale: [1.05, 1.05, 1.05],
+      lod: 0,
+      pal: { main: "#7852B8", trim: "#FFF0D8", accent: "#FFC54D" }
+    },
+    {
+      id: "cabin_sled",
+      name: "sd_kit_cabin_sled",
+      x: 95.0, y: 0.0, z: -24.0, ry: 0.25,
+      scale: [1.05, 1.05, 1.05],
+      lod: 0,
+      pal: { main: "#C1443F", trim: "#FFF0D8", accent: "#1B2A5C" }
+    },
+    {
+      id: "prop_gazebo",
+      name: "sd_kit_prop_gazebo",
+      x: -6.0, y: 0.0, z: 36.0, ry: 0.0,
+      scale: [1.0, 1.0, 1.0],
+      lod: 0,
+      pal: { main: "#3F9C70", trim: "#FFF0D8", accent: "#D9A441" }
     }
   ];
 
@@ -69,14 +104,17 @@
     sled:       { assetId: "ride_sled",       h: 0.24,  shadow: [1.4, 2.2],  scale: 1.05, pal: { main: "#C1443F", trim: "#FFC54D", boot: "#3B5B9A", metal: "#B8C4D6" } },
     skis:       { assetId: "ride_skis",       h: 0.07,  shadow: [1.15, 2.5], scale: 1.0,  pal: { main: "#3F9A2C", trim: "#FF4A2A", accent: "#FFD23F", metal: "#B8C4D6" } },
     snowboard:  { assetId: "ride_snowboard",  h: 0.097, shadow: [1.3, 2.5],  scale: 1.0,  pal: { main: "#FF4F9A", trim: "#FFC21A", hat: "#17C3D6", metal: "#FFD23F" } },
-    snowmobile: { assetId: "ride_snowmobile", h: -0.07, shadow: [2.4, 3.5],  scale: 1.02, pal: { main: "#A6101E", trim: "#FFCF40", boot: "#2B2F3A", metal: "#CFD6E2" } }
+    snowmobile: { assetId: "ride_snowmobile", h: -0.07, shadow: [2.4, 3.5],  scale: 1.02, pal: { main: "#A6101E", trim: "#FFCF40", boot: "#2B2F3A", metal: "#CFD6E2" } },
+    reindeer:   { assetId: "ride_reindeer",   h: 0.50,  shadow: [2.2, 3.6],  scale: 1.0,  pal: { main: "#B81828", trim: "#FFCF40", accent: "#D9A441", fluff: "#EEF4FB" } }
   };
 
   Landmarks.LANDMARK_SPECS = LANDMARK_SPECS;
   Landmarks.RIDE_SPECS = RIDE_SPECS;
   Landmarks._rideCache = {};
+  Landmarks._nbhdTreeCache = null;
+  Landmarks._nbhdTreeMat = null;
   Landmarks._preloadPromise = null;
-  Landmarks._stats = { landmarks: 0, rides: 0, sleighs: 0 };
+  Landmarks._stats = { landmarks: 0, rides: 0, sleighs: 0, trees: 0 };
 
   function isOn() {
     return !!(SD.Kit && SD.Kit.enabled);
@@ -211,16 +249,67 @@
     }).catch(function () { return null; });
   };
 
+  /** Upgrade the Neighborhood Tree group with the sculpted Pixar Storybook Clay spruce (1 draw call),
+   *  keeping all 20 dynamic glowing bulbs & the beveled golden star topper intact and unobstructed. */
+  Landmarks.upgradeNeighborhoodTree = function (treeGroup, procMesh, kitRefs) {
+    if (!isOn() || !treeGroup) return Promise.resolve(false);
+    var alive = { ok: true };
+    treeGroup.userData = treeGroup.userData || {};
+    treeGroup.userData._kitNbhdTreeAlive = alive;
+
+    function mountAsset(asset) {
+      var T = global.THREE;
+      if (!T || !asset || !asset.lods || !asset.lods.length) return false;
+      if (treeGroup.userData._kitNbhdTreeAlive !== alive) return false;
+      syncSceneFog();
+      var L = asset.lods[0];
+      var mat = Landmarks._nbhdTreeMat || (Landmarks._nbhdTreeMat = SD.Kit.material({}, false, false));
+      if (!mat) return false;
+      var sx = 1.11, sy = 1.18, sz = 1.11;
+      var mesh = new T.Mesh(L.geometry, mat);
+      mesh.name = "sd_kit_tree_neighborhood";
+      mesh.position.set(L.position.x * sx, L.position.y * sy, L.position.z * sz);
+      mesh.scale.set(L.scale.x * sx, L.scale.y * sy, L.scale.z * sz);
+      mesh.frustumCulled = false;
+      mesh.updateMatrix();
+      mesh.matrixAutoUpdate = false;
+      mesh.userData = {
+        kitLandmark: true,
+        assetId: asset.id,
+        sharedMaterial: true
+      };
+      treeGroup.add(mesh);
+      mesh.updateMatrixWorld(true);
+      if (Array.isArray(kitRefs)) kitRefs.push(mesh);
+      if (procMesh) procMesh.visible = false;
+      Landmarks._stats.trees++;
+      return true;
+    }
+
+    if (Landmarks._nbhdTreeCache) {
+      return Promise.resolve(mountAsset(Landmarks._nbhdTreeCache));
+    }
+    return ensureKitReady().then(function (ok) {
+      if (!ok || treeGroup.userData._kitNbhdTreeAlive !== alive) return false;
+      var A = SD.Kit && SD.Kit.manifest && SD.Kit.manifest.assets;
+      if (!A || !A.tree_neighborhood) return false;
+      return SD.Kit.asset("tree_neighborhood").then(function (asset) {
+        if (asset) Landmarks._nbhdTreeCache = asset;
+        return mountAsset(asset);
+      });
+    }).catch(function () { return false; });
+  };
+
   Landmarks.releaseObject = function (obj) {
     if (!obj) return;
     if (obj.parent) obj.parent.remove(obj);
     var mat = obj.userData && obj.userData.material;
-    if (mat && SD.Kit && typeof SD.Kit.releaseMaterial === "function") {
+    if (mat && !obj.userData.sharedMaterial && SD.Kit && typeof SD.Kit.releaseMaterial === "function") {
       SD.Kit.releaseMaterial(mat);
     }
   };
 
-  /* ---------- Sculpted Pixar Clay Winter Rides (sled, skis, snowboard, snowmobile) ---------- */
+  /* ---------- Sculpted Pixar Clay Winter Rides (sled, skis, snowboard, snowmobile, reindeer) ---------- */
   function ridePalette(kind, opts) {
     var spec = RIDE_SPECS[kind];
     var pal = Object.assign({}, (spec && spec.pal) || {});
@@ -247,13 +336,19 @@
       if (!ok || !SD.Kit || !SD.Kit.manifest || !SD.Kit.manifest.assets) return false;
       var A = SD.Kit.manifest.assets;
       var keys = Object.keys(RIDE_SPECS);
-      return Promise.all(keys.map(function (k) {
+      var jobs = keys.map(function (k) {
         var aid = RIDE_SPECS[k].assetId;
         if (!A[aid]) return Promise.resolve();
         return SD.Kit.asset(aid).then(function (asset) {
           if (asset) Landmarks._rideCache[k] = asset;
         }).catch(function () {});
-      })).then(function () { return true; });
+      });
+      if (A.tree_neighborhood) {
+        jobs.push(SD.Kit.asset("tree_neighborhood").then(function (asset) {
+          if (asset) Landmarks._nbhdTreeCache = asset;
+        }).catch(function () {}));
+      }
+      return Promise.all(jobs).then(function () { return true; });
     }).catch(function () {
       Landmarks._preloadPromise = null;
       return false;
@@ -272,17 +367,24 @@
     mesh.name = "sd_kit_" + asset.id;
     mesh.position.copy(L.position);
     mesh.scale.copy(L.scale);
+    mesh.userData = {
+      basePos: L.position.clone()
+    };
     holder.add(mesh);
+    holder.userData.mesh = mesh;
     holder.userData.material = mat;
     holder.userData.assetId = asset.id;
     holder.userData.ready = true;
+    if (typeof holder.userData.onPopulate === "function") {
+      try { holder.userData.onPopulate(mesh, holder); } catch (e) {}
+    }
     syncSceneFog();
     return true;
   }
 
-  /** Build a sculpted Pixar clay winter ride (`sled`, `skis`, `snowboard`, `snowmobile`).
+  /** Build a sculpted Pixar clay winter ride (`sled`, `skis`, `snowboard`, `snowmobile`, `reindeer`).
    *  Synchronous API compatible with SD.Rides.build(id, opts) -> { root: [Object3D], poles?, h, shadow }.
-   *  Returns null when ?kit=1 is off or kind is not a sculpted kit ride (e.g. skates / reindeer). */
+   *  Returns null when ?kit=1 is off or kind is not a sculpted kit ride (e.g. skates / boots). */
   Landmarks.buildRide = function (kind, opts) {
     if (!isOn()) return null;
     var spec = RIDE_SPECS[kind];
