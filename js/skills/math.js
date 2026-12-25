@@ -770,4 +770,180 @@
   ["Word problems within 20", "Word problems within 100", "Word problems with + − × ÷", "Word problems with bigger numbers", "Word problems with decimals and big numbers"].forEach((name, i) =>
     add(`m${i + 1}_words`, name, [i + 1], "CA", false, (g, size) => (SD.Words && SD.Words.ready() ? SD.Words.make(g, size) : null), { files: true, ready: () => !!(SD.Words && SD.Words.ready()) }));
 
+  /* =================================== Data & Graphs (L-20, Q-18) ===================================
+     Crisp SVG bar-graph and winter picture-graph question generator (K-5 scaled) with full accessible
+     aria-label summaries, read-aloud data descriptions, unique choices, and verified step models.
+     Exported as SD.DataGraph and SD.Q.makeDataGraph without altering Q.realSkills() (85 IN-2023 skills). */
+  const DATA_THEMES = [
+    { title: "Winter Gear Found", unit: "items", icon: "mitten", labels: ["Snowmen", "Mittens", "Hats", "Sleds"], icons: ["snowman", "mitten", "hat", "sled"], noun: "snow items" },
+    { title: "Warm Drinks Served", unit: "cups", icon: "cocoa", labels: ["Cocoa", "Cider", "Milk", "Tea"], icons: ["cocoa", "cocoa", "cocoa", "cocoa"], noun: "cups of cocoa and drinks", askTotal: "How many cups were served in all?" },
+    { title: "Bakery Cookies Sold", unit: "cookies", icon: "cookie", labels: ["Monday", "Tuesday", "Wednesday", "Thursday"], icons: ["cookie", "cookie", "cookie", "cookie"], noun: "cookies" },
+    { title: "Snowflakes Spotted", unit: "snowflakes", icon: "flake", labels: ["Morning", "Noon", "Afternoon", "Evening"], icons: ["flake", "flake", "flake", "flake"], noun: "snowflakes" },
+    { title: "Pine Trees Counted", unit: "trees", icon: "tree", labels: ["Park", "Hill", "Pond", "Trail"], icons: ["tree", "tree", "tree", "tree"], noun: "pine trees" },
+    { title: "Stars Earned", unit: "stars", icon: "star", labels: ["Mia", "Leo", "Ava", "Sam"], icons: ["star", "star", "star", "star"], noun: "stars" },
+    { title: "Sled Rides Taken", unit: "rides", icon: "sled", labels: ["North Hill", "Oak Lane", "Park Slope", "Pine Ridge"], icons: ["sled", "sled", "sled", "sled"], noun: "sled rides" },
+    { title: "Winter Cocoa Cups", unit: "cups", icon: "cocoa", labels: ["North", "South", "East", "West"], icons: ["cocoa", "cocoa", "cocoa", "cocoa"], noun: "cups of cocoa", askTotal: "Total cups of cocoa across all cabins?" }
+  ];
+
+  function dgKindsFor(grade) {
+    const g = grade === "K" ? 0 : Math.max(1, Math.min(5, Number(grade) || 3));
+    if (g === 0) return ["most", "fewest", "total"];
+    if (g === 1) return ["most", "fewest", "total", "more_than"];
+    if (g === 2) return ["most", "fewest", "total", "more_than", "fewer_than"];
+    if (g === 3) return ["read_scaled", "total", "more_than", "most", "fewest"];
+    return ["read_scaled", "total", "more_than", "compare_pair", "difference_extreme"];
+  }
+
+  /** Pick `count` distinct positive integer counts for a graph so max and min are unique. */
+  function dgCounts(count, lo, hi, scale) {
+    const vals = [];
+    for (let tries = 0; tries < 60 && vals.length < count; tries++) {
+      const n = R(lo, hi);
+      if (!vals.includes(n)) vals.push(n);
+    }
+    while (vals.length < count) vals.push(vals.length ? vals[vals.length - 1] + 1 : lo);
+    return vals.map((c) => c * scale);
+  }
+
+  function dgSummary(visual, theme, items, scale) {
+    const list = items.map((it) => `${it.label}: ${it.value} ${theme.unit}`).join(", ");
+    const keyTxt = visual === "pictureGraph"
+      ? (scale > 1 ? ` Key: each picture equals ${scale} ${theme.unit}.` : ` Key: each picture equals 1.`)
+      : "";
+    return `${visual === "pictureGraph" ? "Picture graph" : "Bar graph"}: ${theme.title}. ${list}.${keyTxt}`;
+  }
+
+  function dgMake(grade, opts) {
+    opts = opts || {};
+    const g = grade === "K" ? 0 : Math.max(1, Math.min(5, Number(grade) || 3));
+    const kinds = dgKindsFor(grade);
+    const kind = opts.kind && kinds.includes(opts.kind) ? opts.kind : pick(kinds);
+    const visual = opts.visual === "barGraph" || opts.visual === "pictureGraph"
+      ? opts.visual
+      : (kind === "read_scaled" || Math.random() < 0.5 ? "pictureGraph" : "barGraph");
+    const theme = opts.theme != null && DATA_THEMES[opts.theme] ? DATA_THEMES[opts.theme] : pick(DATA_THEMES);
+
+    const nBars = g <= 1 ? 3 : (g === 2 ? pick([3, 4]) : 4);
+    const scale = visual === "pictureGraph"
+      ? (opts.scale || (g <= 2 ? 1 : g === 3 ? pick([2, 5]) : pick([2, 5, 10])))
+      : 1;
+    const rawLo = g === 0 ? 1 : 2;
+    const rawHi = g === 0 ? 5 : g === 1 ? 6 : g === 2 ? (visual === "pictureGraph" ? 7 : 12) : (visual === "pictureGraph" ? 8 : 25);
+    const barScale = visual === "barGraph" && g >= 3 ? pick(g === 3 ? [2, 5] : [5, 10]) : 1;
+    const effScale = visual === "pictureGraph" ? scale : barScale;
+    const values = dgCounts(nBars, rawLo, visual === "barGraph" && g >= 3 ? 10 : rawHi, effScale);
+    const pickIdx = shuffle([0, 1, 2, 3]).slice(0, nBars);
+    const items = pickIdx.map((li, i) => ({
+      label: theme.labels[li],
+      value: values[i],
+      icon: theme.icons[li],
+      color: [V.colors.RED, V.colors.SKY, V.colors.GREEN, V.colors.SUN][i % 4]
+    }));
+
+    const alt = dgSummary(visual, theme, items, visual === "pictureGraph" ? scale : 1);
+    const body = visual === "pictureGraph"
+      ? V.pictureGraph(items, { title: theme.title, scale, unit: theme.unit, icon: theme.icon, label: alt })
+      : V.barGraph(items, { title: theme.title, unit: theme.unit, step: barScale, showValues: g <= 2, label: alt });
+    const choiceCount = g <= 2 ? 3 : 4;
+    const m = M(kind === "most" || kind === "fewest" ? "compare" : "arith");
+
+    let title = "", askSpeak = "", answers = [];
+    if (kind === "most" || kind === "fewest") {
+      const sorted = items.slice().sort((a, b) => (kind === "most" ? b.value - a.value : a.value - b.value));
+      const best = sorted[0], other = sorted[sorted.length - 1];
+      title = kind === "most" ? "Which bar has the most?" : "Which bar has the fewest?";
+      if (visual === "pictureGraph") title = kind === "most" ? "Which row has the most?" : "Which row has the fewest?";
+      askSpeak = kind === "most" ? "Which one has the most?" : "Which one has the fewest?";
+      const op = kind === "most" ? "more" : "fewer";
+      m.step(op, [m.text(best.value), m.text(other.value)], `${best.label} has ${best.value}, ${kind === "most" ? "more" : "fewer"} than every other choice (${best.value} vs ${other.value}).`, { r: best.value, ask: `Compare each value. Which one is the ${kind === "most" ? "greatest" : "least"}?` });
+      answers = pickAns({ text: best.label }, sorted.slice(1).map((x) => ({ text: x.label })), choiceCount);
+    } else if (kind === "read_scaled") {
+      const target = pick(items);
+      const pics = target.value / scale;
+      title = `How many ${theme.unit} does ${target.label} show?`;
+      askSpeak = title;
+      if (visual === "pictureGraph" && scale > 1) {
+        m.step("×", [m.pic(pics), m.fact(scale)], `${target.label} shows ${pics} ${pl(pics, "picture")}, and each picture equals ${scale}: # ${theme.unit}.`, { ask: `Count the pictures for ${target.label}, then use the key.` });
+        answers = num(target.value, [[pics, "stopped-early"], [target.value + scale, "one-group-off"], [Math.max(1, target.value - scale), "one-group-off"], [pics + scale, "added-factors"]], choiceCount);
+      } else {
+        m.step("read", [m.text(target.value)], `Read the bar for ${target.label}: it reaches @ ${theme.unit}.`, { r: target.value, ask: `Follow the top of the ${target.label} bar to the scale.` });
+        answers = num(target.value, [[target.value + effScale, "wrong-jump"], [Math.max(1, target.value - effScale), "wrong-jump"], [target.value + 1, "off-by-one"], [Math.max(1, target.value - 1), "off-by-one"]], choiceCount);
+      }
+    } else if (kind === "total") {
+      const tot = items.reduce((s, x) => s + x.value, 0);
+      title = theme.askTotal || `How many ${theme.unit} in all?`;
+      askSpeak = title;
+      const qs = items.map((x) => m.text(x.value));
+      m.step("+", qs, `Add all the values: # ${theme.unit}.`, { ask: "Add each value together." });
+      const largest = Math.max.apply(null, items.map((x) => x.value));
+      answers = num(tot, [[tot - items[items.length - 1].value, "stopped-early"], [tot + 1, "off-by-one"], [Math.max(1, tot - 1), "off-by-one"], [tot + effScale, "one-group-off"], [largest, "story-number"]], choiceCount);
+    } else if (kind === "compare_pair") {
+      const [a, b, c] = shuffle(items.slice()).slice(0, 3);
+      let x = a, y = b, z = c;
+      if (x.value + y.value <= z.value) { const s = [a, b, c].sort((p, q) => q.value - p.value); x = s[0]; y = s[1]; z = s[2]; }
+      const sumXY = x.value + y.value, diff = sumXY - z.value;
+      title = `How many more ${x.label} and ${y.label} combined than ${z.label}?`;
+      askSpeak = title;
+      const s1 = m.step("+", [m.text(x.value), m.text(y.value)], `First add ${x.label} and ${y.label}: #.`);
+      m.step("−", [s1, m.text(z.value)], `Now subtract ${z.label}: # more ${theme.unit}.`);
+      answers = num(diff, [[sumXY, "stopped-early"], [sumXY + z.value, "added-at-end"], [diff + 1, "off-by-one"], [Math.max(1, diff - 1), "off-by-one"], [Math.abs(x.value - z.value), "skipped-first-step"]], choiceCount);
+    } else if (kind === "difference_extreme") {
+      const sorted = items.slice().sort((a, b) => b.value - a.value);
+      const hi = sorted[0], lo = sorted[sorted.length - 1], diff = hi.value - lo.value;
+      title = `How many more ${theme.unit} does the most have than the fewest?`;
+      askSpeak = title;
+      m.step("−", [m.text(hi.value), m.text(lo.value)], `Subtract the fewest (${lo.label}: ${lo.value}) from the most (${hi.label}: ${hi.value}): # ${theme.unit}.`);
+      answers = num(diff, [[hi.value + lo.value, "added"], [hi.value, "story-number"], [diff + effScale, "one-group-off"], [diff + 1, "off-by-one"], [Math.max(1, diff - 1), "off-by-one"]], choiceCount);
+    } else {
+      // more_than / fewer_than
+      const pairs = shuffle(items.slice());
+      let a = pairs[0], b = pairs[1];
+      if (a.value < b.value) { const t = a; a = b; b = t; }
+      const diff = a.value - b.value;
+      title = kind === "fewer_than"
+        ? `How many fewer ${b.label} than ${a.label}?`
+        : `How many more ${a.label} than ${b.label}?`;
+      askSpeak = title;
+      m.step("−", [m.text(a.value), m.text(b.value)], `Compare ${a.label} (${a.value}) and ${b.label} (${b.value}): #.`);
+      answers = num(diff, [[a.value + b.value, "put-together"], [diff + 1, "off-by-one"], [Math.max(1, diff - 1), "off-by-one"], [diff + effScale, "one-group-off"], [a.value, "story-number"]], choiceCount);
+    }
+
+    const model = m.end();
+    const explainRaw = M.explain(model);
+    const explain = esc(explainRaw);
+    const explainSay = sayify(explain);
+    const finalAnswers = answers.map((a) => {
+      if (a.why && !a.feedback && M.TAGS[a.why]) a.feedback = M.TAGS[a.why];
+      return a;
+    });
+    const finalKey = finalAnswers.find((a) => a.correct);
+    // Ensure explanation explicitly names the winning label for most/fewest
+    const safeExplain = (kind === "most" || kind === "fewest") && finalKey && !explainRaw.includes(finalKey.text)
+      ? `${finalKey.text} has ${model.answer}. ${explain}`
+      : M.glue(explain);
+    return {
+      subject: "math",
+      group: GROUP.DA,
+      inWorld: false,
+      visual,
+      kind,
+      scale: visual === "pictureGraph" ? scale : barScale,
+      alt,
+      title,
+      speak: sayify(`${alt} ${askSpeak}`),
+      body,
+      answers: finalAnswers,
+      model,
+      explain: safeExplain,
+      explainSay: sayify(safeExplain)
+    };
+  }
+
+  SD.DataGraph = {
+    make: dgMake,
+    kindsFor: dgKindsFor,
+    themes: DATA_THEMES
+  };
+  Q.makeDataGraph = dgMake;
+
 })(window.SD);
