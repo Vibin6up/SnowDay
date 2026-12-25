@@ -117,4 +117,10 @@ test("main.js keeps neighborhood_ui.js lazy behind flag/loopback and town.js sta
   // Zero chat/free-text inputs or visible grade labels in neighborhood_ui.js
   const ui = read("js/net/neighborhood_ui.js");
   assert.doesNotMatch(ui, /<input|<textarea|grade\s*[1-5]|reading level|math level/i);
+  // Real API forwards X-SD-CSRF header on mutations, main.js matches Caller.php staff check, town.js uses SD.Kit.instance safely
+  assert.ok(ui.includes('opts.headers["X-SD-CSRF"] = SD.Net.csrf'), "realApi must forward X-SD-CSRF");
+  assert.ok(main.includes('u.role === "owner" || (u.role === "teacher" && u.approval === "approved")'), "main.js userRole must match Caller.php");
+  assert.ok(town.includes("SD.Kit.instance(a)"), "buildOccupiedCabin must use SD.Kit.instance");
+  assert.ok(!town.includes("a.scene.clone"), "buildOccupiedCabin must not assume a.scene");
+  assert.ok(town.includes("if (kg && kg.parent) kg.parent.remove(kg);"), "unmountNeighborhood must detach shared Kit instances before dispose");
 });

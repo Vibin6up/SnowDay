@@ -209,7 +209,7 @@
     const lotNum = typeof house.lot === "number" ? (house.lot + 1) : null;
     title.textContent = house.is_mine
       ? "Welcome to your porch!"
-      : (lotNum !== null ? ("Visiting Lot " + lotNum + "'s porch") : "Visiting a neighbor's porch");
+      : (house.owner_name ? ("Visiting " + String(house.owner_name) + "'s porch") : (lotNum !== null ? ("Visiting Lot " + lotNum + "'s porch") : "Visiting a neighbor's porch"));
     banner.appendChild(title);
 
     if (typeof opts.onClose === "function") {

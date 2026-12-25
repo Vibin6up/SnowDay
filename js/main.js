@@ -279,7 +279,8 @@
       if (ok === false || mode !== "hub" || !SD.Live) return;
       bindNetToTown();
       if (SD.TeacherMod && typeof SD.TeacherMod.createController === "function" && !netTeacherMod) {
-        const userRole = (SD.Account && SD.Account.user && SD.Account.user.role === "teacher") ? "staff" : "student";
+        const u = SD.Account && SD.Account.user;
+        const userRole = (u && (u.role === "owner" || (u.role === "teacher" && u.approval === "approved"))) ? "staff" : "student";
         netTeacherMod = SD.TeacherMod.createController({
           role: userRole,
           vis: 0,

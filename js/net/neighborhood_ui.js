@@ -30,7 +30,7 @@
 
   var CSS = [
     "#" + ROOT_ID + "{position:fixed;inset:0;pointer-events:none;z-index:24;font-family:var(--display,Fredoka,Andika,system-ui,sans-serif);}",
-    ".sd-nbhd-pill{position:fixed;top:76px;left:14px;pointer-events:auto;display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;padding:8px 14px;border-radius:999px;border:3px solid var(--ink,#1d2b4f);background:rgba(253,248,236,.95);color:var(--ink,#1d2b4f);font:700 15px/1 var(--display,Fredoka,Andika,system-ui,sans-serif);box-shadow:0 3px 0 var(--ink,#1d2b4f);cursor:pointer;z-index:25;}",
+    ".sd-nbhd-pill{position:fixed;top:84px;left:14px;pointer-events:auto;display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;padding:8px 14px;border-radius:999px;border:3px solid var(--ink,#1d2b4f);background:rgba(253,248,236,.95);color:var(--ink,#1d2b4f);font:700 15px/1 var(--display,Fredoka,Andika,system-ui,sans-serif);box-shadow:0 3px 0 var(--ink,#1d2b4f);cursor:pointer;z-index:25;}",
     ".sd-nbhd-pill:focus-visible{outline:3px solid #2b7fff;outline-offset:2px;}",
     ".sd-nbhd-pill .sd-nbhd-count{padding:3px 8px;border-radius:999px;background:#e1efff;border:2px solid var(--ink,#1d2b4f);font-size:13px;font-weight:800;}",
     ".sd-nbhd-pill .sd-nbhd-tree{font-size:13px;font-weight:800;color:#1f7a48;}",
@@ -70,7 +70,7 @@
     ".sd-sticker-private-row{display:flex;flex-wrap:wrap;gap:8px;}",
     ".sd-sticker-chip{padding:6px 10px;border-radius:999px;background:#fff;border:2px solid var(--ink,#1d2b4f);font-size:14px;font-weight:800;}",
     ".sd-nbhd-card[data-reduce-motion='1'] .sd-nbhd-tree-fill{transition:none;}",
-    "@media(max-width:640px){.sd-nbhd-pill{top:70px;left:10px;padding:6px 10px;font-size:13px;}.sd-nbhd-pill .sd-nbhd-tree{display:none;}.sd-nbhd-prompt{bottom:96px;font-size:14px;padding:8px 14px;}.sd-sticker-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}"
+    "@media(max-width:640px){.sd-nbhd-pill{top:76px;left:10px;padding:6px 10px;font-size:13px;}.sd-nbhd-pill .sd-nbhd-tree{display:none;}.sd-nbhd-prompt{bottom:96px;font-size:14px;padding:8px 14px;}.sd-sticker-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}"
   ].join("\n");
 
   function getSD() {
@@ -207,7 +207,9 @@
   function realApi() {
     return {
       send: async function (method, path, rawBody) {
+        var SD = getSD();
         var opts = { method: method, credentials: "same-origin", cache: "no-store", headers: {} };
+        if (SD.Net && SD.Net.csrf) opts.headers["X-SD-CSRF"] = SD.Net.csrf;
         if (rawBody !== undefined) {
           opts.headers["Content-Type"] = "application/json";
           opts.body = typeof rawBody === "string" ? rawBody : JSON.stringify(rawBody);

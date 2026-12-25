@@ -516,7 +516,16 @@
       card.appendChild(priv);
     }
 
-    if (!house.is_mine) {
+    if (house.is_mine) {
+      const viewBtn = makeButton("View stickers", function () {
+        if (typeof handlers.onVisit === "function") {
+          handlers.onVisit(house, lotEntry);
+        }
+      }, false);
+      viewBtn.className = "sd-lot-visit-btn";
+      viewBtn.dataset.houseId = String(house.house_id || "");
+      card.appendChild(viewBtn);
+    } else {
       const visitBtn = makeButton("Visit porch", function () {
         if (typeof handlers.onVisit === "function") {
           handlers.onVisit(house, lotEntry);

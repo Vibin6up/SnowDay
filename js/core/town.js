@@ -5340,8 +5340,9 @@
       noteSp.scale.set(1.05, 1.05, 1); noteSp.position.set(2.6, 3.45, 3.55); noteSp.renderOrder = 6;
       g.add(noteSp);
     }
-    // Optional Pixar home kit shell upgrade when ?kit=1 is active
-    if (SD.Kit && SD.Kit.enabled && typeof SD.Kit.asset === "function") {
+    // Optional Pixar home kit shell upgrade when ?kit=1 is active (uses Kit.instance; detached before dispose to protect shared cache)
+    const kitRefs = [];
+    if (SD.Kit && SD.Kit.enabled && typeof SD.Kit.asset === "function" && typeof SD.Kit.instance === "function") {
       const roofId = "home_roof." + (["plain", "woolhat", "candy", "star", "aurora", "rainbow", "toadstool", "icecrown"].includes(look.roof) ? look.roof : "plain");
       Promise.all([
         SD.Kit.asset("home_body.s" + (look.tier >= 3 ? "2" : "1")),
@@ -5350,13 +5351,15 @@
       ]).then((assets) => {
         if (!g.parent) return;
         const kitGrp = new T3.Group();
-        assets.forEach((a) => { if (a && a.scene) kitGrp.add(a.scene.clone(true)); });
+        assets.forEach((a) => { if (a && a.lods && a.lods.length) kitGrp.add(SD.Kit.instance(a)); });
+        if (!kitGrp.children.length) return;
         kitGrp.position.set(0, 0, -0.3);
         g.add(kitGrp);
+        kitRefs.push(kitGrp);
         shell.visible = false;
       }).catch(() => { /* keep procedural cabin */ });
     }
-    return { group: g, nameSp, noteSp, baseNoteY: 3.45 };
+    return { group: g, nameSp, noteSp, baseNoteY: 3.45, kitRefs };
   }
   function buildFreePlot(lot) {
     const g = new T3.Group();
@@ -5389,43 +5392,65 @@
     g.add(signSp);
     return { group: g, signSp };
   }
+  function makeStarGeo(outerR, innerR, depth) {
+    const sh = new T3.Shape();
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI / 2 + i * Math.PI / 5;
+      const r = i % 2 === 0 ? outerR : innerR;
+      const x = Math.cos(a) * r, y = Math.sin(a) * r;
+      if (i === 0) sh.moveTo(x, y); else sh.lineTo(x, y);
+    }
+    sh.closePath();
+    const g = new T3.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: depth * 0.25, bevelSize: outerR * 0.05, bevelSegments: 1 });
+    g.center();
+    return g;
+  }
   function buildNeighborhoodTree(lights, goal) {
     // Positioned cleanly on the north-east neighborhood green so Town Square's central tree stays iconic and uncrowded.
     const tx = SQUARE.x + 12.0, tz = SQUARE.z - 16.5;
     const g = new T3.Group();
     g.position.set(tx, groundHeight(tx, tz), tz);
+    // Layered evergreen pine with tucked natural snow tufts + soft drift dome base (matches town's pine silhouette).
     const parts = [
-      { g: cyl(0.45, 0.62, 1.9, 8), c: 0x6b472b, p: [0, 0.95, 0] },
-      { g: cone(3.0, 3.1, 10), c: 0x1f613d, p: [0, 2.7, 0] },
-      { g: cone(2.72, 1.2, 10), c: 0xeef5ff, p: [0, 3.55, 0] },
-      { g: cone(2.35, 2.7, 10), c: 0x267349, p: [0, 4.5, 0] },
-      { g: cone(2.12, 1.05, 10), c: 0xf2f7ff, p: [0, 5.25, 0] },
-      { g: cone(1.65, 2.3, 10), c: 0x2e8555, p: [0, 6.2, 0] },
-      { g: cone(1.42, 0.85, 10), c: 0xf6faff, p: [0, 6.85, 0] },
-      { g: new T3.TorusGeometry(2.05, 0.08, 6, 18), c: 0xffd24d, p: [0, 2.55, 0], r: [Math.PI / 2, 0, 0] },
-      { g: new T3.TorusGeometry(1.52, 0.07, 6, 16), c: 0xffd24d, p: [0, 4.35, 0], r: [Math.PI / 2, 0, 0] },
-      { g: new T3.TorusGeometry(1.0, 0.06, 6, 14), c: 0xffd24d, p: [0, 6.0, 0], r: [Math.PI / 2, 0, 0] },
-      { g: cyl(3.1, 3.25, 0.25, 14), c: 0xe4edf8, p: [0, 0.12, 0] }
+      { g: ball(1.0, 14, 8), c: 0xecf4ff, p: [0, 0.02, 0], s: [3.2, 0.42, 3.2] },
+      { g: cyl(0.42, 0.58, 1.9, 8), c: 0x6b472b, p: [0, 0.95, 0] },
+      { g: cone(2.85, 2.9, 10), c: 0x1d5d3b, p: [0, 2.65, 0] },
+      { g: cone(2.25, 2.55, 10), c: 0x246f47, p: [0, 4.35, 0] },
+      { g: cone(1.6, 2.15, 10), c: 0x2d8253, p: [0, 5.95, 0] },
+      { g: cone(0.98, 1.55, 10), c: 0x35945f, p: [0, 7.1, 0] },
+      // Soft tucked snow tufts along tier crests (no flat frisbee collars)
+      { g: cone(1.05, 0.72, 10), c: 0xf6faff, p: [0, 7.58, 0] },
+      { g: new T3.TorusGeometry(2.05, 0.075, 6, 18), c: 0xffd24d, p: [0, 2.45, 0], r: [Math.PI / 2, 0, 0] },
+      { g: new T3.TorusGeometry(1.5, 0.065, 6, 16), c: 0xffd24d, p: [0, 4.18, 0], r: [Math.PI / 2, 0, 0] },
+      { g: new T3.TorusGeometry(0.96, 0.055, 6, 14), c: 0xffd24d, p: [0, 5.72, 0], r: [Math.PI / 2, 0, 0] }
     ];
+    // Natural drooping snow pillows tucked around each green tier
+    [[2.12, 1.92, 0.44, 7, 0], [1.62, 3.65, 0.36, 6, 0.4], [1.1, 5.3, 0.28, 5, 0.8]].forEach(([rad, y, sz, n, off]) => {
+      for (let i = 0; i < n; i++) {
+        const a = off + (i / n) * Math.PI * 2;
+        parts.push({ g: ball(sz, 7, 5), c: 0xf4f8ff, p: [Math.cos(a) * rad, y, Math.sin(a) * rad], s: [1.35, 0.48, 1.15] });
+      }
+    });
     g.add(E.mesh(E.merge(parts), VM()));
-    g.add(E.blobShadow(3.1));
+    g.add(E.blobShadow(3.0));
+    // Real 5-point beveled golden star topper with crisp dark rim
     const starMat = new T3.MeshBasicMaterial({ color: lights >= goal ? 0xffe866 : 0xffcf4a });
-    const star = new T3.Mesh(new T3.OctahedronGeometry(0.56, 0), starMat);
-    star.position.set(0, 7.85, 0);
+    const star = new T3.Mesh(makeStarGeo(0.72, 0.32, 0.16), starMat);
+    star.position.set(0, 8.32, 0);
     g.add(star);
-    const starRim = new T3.Mesh(new T3.OctahedronGeometry(0.64, 0), new T3.MeshBasicMaterial({ color: 0x1d2b4f, side: T3.BackSide }));
-    starRim.position.set(0, 7.85, 0);
+    const starRim = new T3.Mesh(makeStarGeo(0.82, 0.38, 0.18), new T3.MeshBasicMaterial({ color: 0x1d2b4f, side: T3.BackSide }));
+    starRim.position.set(0, 8.32, 0);
     g.add(starRim);
-    const bulbGeo = new T3.SphereGeometry(0.19, 7, 6);
+    const bulbGeo = new T3.SphereGeometry(0.18, 7, 6);
     const bulbs = [];
     const total = Math.max(6, Math.min(30, goal || 20));
     const onColors = [0xffd966, 0xff5f6b, 0x5cc4ff, 0x73e084];
     for (let i = 0; i < total; i++) {
       const f = i / total;
-      const y = 2.0 + f * 4.8;
-      const rad = 2.48 * (1 - f * 0.68);
+      const y = 2.0 + f * 4.9;
+      const rad = 2.42 * (1 - f * 0.72);
       const ang = i * 2.39996;
-      const mat = new T3.MeshBasicMaterial({ color: i < lights ? onColors[i % onColors.length] : 0x62738c });
+      const mat = new T3.MeshBasicMaterial({ color: i < lights ? onColors[i % onColors.length] : 0x5c6d86 });
       const b = new T3.Mesh(bulbGeo, mat);
       b.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
       g.add(b);
@@ -5437,6 +5462,17 @@
     s = s || st;
     const n = s && s.nbhd;
     if (!n) return;
+    // Detach shared SD.Kit instances BEFORE E.dispose(n.root) so cached GLB geometries/materials are never disposed.
+    if (n.kitGroups && n.kitGroups.length) {
+      for (let i = 0; i < n.kitGroups.length; i++) {
+        const list = n.kitGroups[i];
+        for (let j = 0; j < list.length; j++) {
+          const kg = list[j];
+          if (kg && kg.parent) kg.parent.remove(kg);
+        }
+      }
+      n.kitGroups.length = 0;
+    }
     n.tags.forEach((sp) => { try { disposeTag(sp); } catch (e) { /* ignore */ } });
     n.tags.length = 0;
     if (n.root) { try { E.dispose(n.root); } catch (e) { /* ignore */ } }
@@ -5452,7 +5488,7 @@
     const layout = L.getLayout(layoutIdx);
     const root = new T3.Group();
     root.name = "sdNeighborhood";
-    const tags = [], noteSprites = [];
+    const tags = [], noteSprites = [], kitGroups = [];
     let cabins = 0, freePlots = 0;
     const byLot = {};
     const src = Array.isArray(lots) && lots.length ? lots : (Array.isArray(houses) ? houses : []);
@@ -5470,6 +5506,7 @@
         const c = buildOccupiedCabin(geom, entry.house);
         root.add(c.group);
         tags.push(c.nameSp);
+        if (c.kitRefs) kitGroups.push(c.kitRefs);
         if (c.noteSp) { tags.push(c.noteSp); noteSprites.push({ sp: c.noteSp, y0: c.baseNoteY, ph: lotNo * 0.9 }); }
         cabins++;
       } else {
@@ -5482,7 +5519,7 @@
     const tree = buildNeighborhoodTree(o.treeLights || 0, o.treeGoal || 20);
     root.add(tree.group);
     s.dyn.add(root);
-    s.nbhd = { root, tags, noteSprites, tree, layoutIdx, cabins, freePlots, treeLights: tree.lights, treeGoal: tree.goal };
+    s.nbhd = { root, tags, noteSprites, kitGroups, tree, layoutIdx, cabins, freePlots, treeLights: tree.lights, treeGoal: tree.goal };
     return true;
   };
   Town.unmountNeighborhood = function () { unmountNeighborhood(st); };
