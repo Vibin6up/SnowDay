@@ -15,7 +15,7 @@ def build(lod):
     y = b["v"][:, 1]
     sole = y < 0.030
     paint(b, "timber_dark", fam="clay", where=sole)
-    b["v"][:, [0, 2]] += b["n"][:, [0, 2]] * (0.009 * sole)[:, None]              # a thick sole that stands proud of the upper all round: a real ledge
+    b["v"][:, [0, 2]] += b["n"][:, [0, 2]] * (0.011 * sole)[:, None]              # a thick sole that stands proud of the upper all round: a real ledge
     b["v"][:, 1] = np.where(sole & (y > 0.012), 0.030, y)                         # with a flat top edge (the welt)
     G.recalc_normals(b)
     shade(b, 0.90, 1.0, 0.0, 0.12)
@@ -27,8 +27,8 @@ def build(lod):
     parts = [b]
     if lod < 2:
         n = Q(10, 7)
-        ring = [(x + np.sin(a) * 0.076, 0.224, -0.006 + np.cos(a) * 0.076) for a in np.linspace(0, 2 * np.pi, n, endpoint=False)]
-        cuff = tube(ring, 0.031, Q(6, 4), closed=True)
+        ring = [(x + np.sin(a) * 0.079, 0.224, -0.006 + np.cos(a) * 0.079) for a in np.linspace(0, 2 * np.pi, n, endpoint=False)]
+        cuff = tube(ring, 0.033, Q(6, 4), closed=True)
         cuff["v"][:, 1] = 0.224 + (cuff["v"][:, 1] - 0.224) * 1.25               # a turned-down fleece cuff: a band, not a ring
         parts.append(paint(G.recalc_normals(cuff), slot="fluff", fam="wool"))
         if lod == 0:                                               # a strap across the instep with a buckle

@@ -19,7 +19,7 @@ def build(lod):
     cuffed = s > 0.528
     if lod < 2:
         ax = lg["v"][:, [0, 2]] - A(float(G.R["thighL"][0]), 0.0)
-        lg["v"][:, [0, 2]] += ax * (0.05 * cuffed)[:, None]
+        lg["v"][:, [0, 2]] += ax * (0.065 * cuffed)[:, None]
         G.recalc_normals(lg)
     p = join(seat, G.both(lg))
     paint(p, slot="legs", fam="shell")
