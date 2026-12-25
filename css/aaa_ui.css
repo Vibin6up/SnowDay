@@ -1,0 +1,243 @@
+/* Snow Day: scoped styles for mounted AAA Town & Closet UI (Emote Wheel, Quest Journal, Winter Postcard).
+   iOS 15.4 compliant; >=44px tap targets; prefers-reduced-motion & sensory-calm safe. */
+
+/* Keep Town dock compact & >=44px across all 7 test_touch.py screen sizes. */
+#journalBtn, #photoBtn { flex: none; }
+
+@media (max-width: 1280px) and (min-width: 641px) {
+  #journalBtn, #photoBtn { font-size: 0; gap: 0; padding: 0 9px; min-width: 56px; }
+}
+@media (max-width: 1120px) and (min-width: 921px) {
+  .town-hud { gap: 8px; left: 12px; right: 12px; }
+  .town-hud .town-btn { padding: 0 12px 0 8px; font-size: 16px; }
+  .town-hud #journalBtn, .town-hud #photoBtn { font-size: 0; gap: 0; padding: 0 8px; min-width: 52px; }
+  .town-hud .town-btn .tb-ic { width: 34px; height: 34px; font-size: 19px; }
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  .town-hud { gap: 6px; left: 8px; right: 8px; }
+  .town-hud .town-btn { min-height: 48px; min-width: 48px; }
+  .town-hud .town-btn .tb-ic { width: 32px; height: 32px; font-size: 18px; }
+  .town-hud #mapBtn { min-width: 78px; padding: 0 12px 0 8px; }
+}
+
+@media (max-width: 920px) and (max-height: 480px) {
+  .town-hud { gap: 6px; left: 10px; right: 10px; }
+  .town-hud .town-btn { min-height: 48px; min-width: 48px; }
+  .town-hud .town-btn .tb-ic { width: 32px; height: 32px; font-size: 18px; }
+}
+
+/* ---------- Daily Quest Journal Postcards (#journalModal) ---------- */
+#journalModal {
+  z-index: 57;
+  padding: clamp(12px, 2vh, 24px);
+}
+.qj-card {
+  width: min(760px, 100%);
+  max-height: min(680px, calc(100vh - 28px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(14px, 2.2vw, 22px);
+  overflow-y: auto;
+  background: linear-gradient(180deg, #fffdf6 0%, #f1f7ff 100%);
+}
+.qj-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.qj-head h2 {
+  margin: 0;
+  font: 700 clamp(22px, 2.4vw, 32px)/1.15 var(--display);
+  color: var(--ink);
+}
+.qj-sub {
+  margin: 2px 0 0;
+  font: 600 clamp(14px, 1.3vw, 17px)/1.3 var(--read);
+  color: #355182;
+}
+.qj-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 2px solid rgba(29, 43, 79, 0.16);
+  background: linear-gradient(180deg, #eef6ff, #dcebff);
+  color: var(--ink);
+  font: 600 clamp(14px, 1.3vw, 16px)/1.3 var(--read);
+}
+.qj-deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 12px;
+}
+.qj-postcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 14px 16px;
+  border-radius: 18px;
+  border: 3px solid var(--ink);
+  background: linear-gradient(180deg, #fffefb 0%, #f6efe0 100%);
+  box-shadow: 0 4px 0 rgba(29, 43, 79, 0.25);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.qj-postcard.is-active {
+  border-color: #2b6cb0;
+  box-shadow: 0 4px 0 #1d4e89, 0 0 0 3px rgba(255, 210, 63, 0.55);
+}
+.qj-postcard.is-stamped {
+  background: linear-gradient(180deg, #fffbef 0%, #fff0c2 100%);
+}
+.qj-pc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.qj-pc-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2.5px solid var(--ink);
+  font-size: 26px;
+  line-height: 1;
+  flex: none;
+}
+.qj-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 2.5px solid #2b6cb0;
+  background: #eef6ff;
+  color: #19386b;
+  font: 700 12.5px/1.1 var(--display);
+  white-space: nowrap;
+}
+.qj-postcard.is-stamped .qj-stamp {
+  border-color: #b45309;
+  background: #fef3c7;
+  color: #78350f;
+}
+.qj-pc-title {
+  margin: 0;
+  font: 700 18px/1.2 var(--display);
+  color: var(--ink);
+}
+.qj-pc-prompt {
+  margin: 0;
+  font: 500 14.5px/1.35 var(--read);
+  color: #2a3e63;
+}
+.qj-pc-note {
+  margin: 0;
+  font: 600 13px/1.25 var(--read);
+  color: #5c4b1e;
+}
+.qj-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.qj-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.qj-nav .btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 16px;
+}
+.qj-foot-note {
+  margin: 0;
+  font: 500 13px/1.3 var(--read);
+  color: #4a628a;
+}
+
+/* ---------- Winter Postcard Live Preview Canvas ---------- */
+#sdPostcard {
+  z-index: 62;
+  padding: clamp(10px, 2vh, 18px);
+}
+#sdPostcard .pc-card {
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+}
+.pc-preview-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #e7f0fb, #d6e6f8);
+  border: 2px solid rgba(27, 47, 69, 0.16);
+}
+.pc-preview {
+  display: block;
+  max-width: 100%;
+  max-height: clamp(160px, 34vh, 280px);
+  width: auto;
+  height: auto;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(15, 30, 48, 0.22);
+}
+.pc-local-note {
+  margin: 0;
+  font: 600 12.5px/1.2 var(--read, system-ui, sans-serif);
+  color: #3a5678;
+}
+#sdPostcard .pc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ---------- Emote Wheel Responsive Polish ---------- */
+.sd-ew,
+.sd-ew.screen {
+  z-index: 60 !important;
+  display: grid;
+  place-items: center;
+}
+.sd-ew[hidden],
+.sd-ew.screen[hidden] {
+  display: none !important;
+}
+.sd-ew .sd-ew-dialog {
+  max-width: min(460px, calc(100vw - 16px));
+  max-height: calc(100vh - 20px);
+  overflow-y: auto;
+}
+.sd-ew .sd-ew-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 520px), (max-height: 500px) {
+  .sd-ew .sd-ew-dialog {
+    padding: 12px;
+  }
+}
+
+/* Reduced motion & sensory calm safety */
+@media (prefers-reduced-motion: reduce) {
+  .qj-postcard {
+    transition: none;
+  }
+}
