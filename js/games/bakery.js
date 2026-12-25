@@ -128,38 +128,88 @@
 }
 #sdBakeryLayer .bk-shape span:first-child{font-size:clamp(17px,2vh,22px);line-height:1}
 #sdBakeryLayer .bk-shape[aria-pressed="true"]{background:linear-gradient(180deg,#ffe998,#ffcf4a);transform:translateY(-1px)}
+#sdBakeryLayer .bk-shape.bk-just-popped{animation:bkBtnPop .34s cubic-bezier(.22,1.55,.36,1)}
 #sdBakeryLayer .bk-shape:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink,#1d2b4f)}
 #sdBakeryLayer .bk-frosts{padding-top:6px}
 #sdBakeryLayer .bk-frost{
   position:relative;width:clamp(36px,4.5vh,46px);height:clamp(36px,4.5vh,46px);padding:0;
-  border-radius:50%;border:3.5px solid var(--ink,#1d2b4f);
+  border-radius:50%;border:3.5px solid var(--ink,#1d2b4f);overflow:visible;
   box-shadow:0 3px 0 var(--ink,#1d2b4f),inset 0 4px 0 rgba(255,255,255,.55),inset 0 -4px 0 rgba(0,0,0,.12);
-  transition:transform .1s,box-shadow .1s;flex:none;
+  transition:transform .16s cubic-bezier(.22,1.4,.36,1),box-shadow .14s;flex:none;
+}
+#sdBakeryLayer .bk-frost::before{
+  content:"";position:absolute;inset:2px;border-radius:50%;pointer-events:none;opacity:.45;
+  background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.85) 0 18%,transparent 48%),
+    conic-gradient(from 0deg,rgba(255,255,255,.55),transparent 28%,rgba(255,255,255,.4) 55%,transparent 82%,rgba(255,255,255,.55));
+  transform:rotate(0deg) scale(.92);
 }
 #sdBakeryLayer .bk-frost.pulse{animation:bkPulse 1.15s ease-in-out infinite}
 #sdBakeryLayer .bk-frost[aria-pressed="true"]{
   transform:scale(1.13);
   box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink,#1d2b4f),0 5px 0 2px rgba(29,43,79,.24),inset 0 4px 0 rgba(255,255,255,.55);
 }
+#sdBakeryLayer .bk-frost[aria-pressed="true"]::before{opacity:.78;animation:bkSwirlSpin 5.5s linear infinite}
+#sdBakeryLayer .bk-frost.bk-just-popped{animation:bkFrostSwirl .44s cubic-bezier(.2,1.55,.35,1)}
 #sdBakeryLayer .bk-frost[aria-pressed="true"]::after{
   content:"✓";position:absolute;inset:0;display:grid;place-items:center;
   font:900 18px/1 sans-serif;color:#1d2b4f;text-shadow:0 0 4px #fff,0 0 4px #fff;
 }
+#sdBakeryLayer .bk-frost.bk-just-popped[aria-pressed="true"]::after{animation:bkCheckPop .32s cubic-bezier(.22,1.6,.36,1)}
 #sdBakeryLayer .bk-top{
   position:relative;flex:1 1 0;min-width:68px;min-height:clamp(40px,4.8vh,50px);padding:3px 7px;
-  border:3px solid var(--ink,#1d2b4f);border-radius:14px;background:#fff;
+  border:3px solid var(--ink,#1d2b4f);border-radius:14px;background:#fff;overflow:visible;
   box-shadow:0 3px 0 var(--ink,#1d2b4f),var(--hi);
   display:flex;align-items:center;justify-content:center;gap:5px;
   font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(12px,.92vw,15px);line-height:1.05;
-  transition:transform .08s,background .12s;
+  transition:transform .12s cubic-bezier(.22,1.4,.36,1),background .12s;
+}
+#sdBakeryLayer .bk-top::before,#sdBakeryLayer .bk-top::after{
+  content:"";position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;
+  pointer-events:none;opacity:0;z-index:2;
+  background-repeat:no-repeat;transform:scale(.35);
+}
+#sdBakeryLayer .bk-top::before{
+  background-image:
+    radial-gradient(circle at 18% 22%,#ff5a6e 0 3.2px,transparent 3.8px),
+    radial-gradient(circle at 82% 20%,#ffcf4a 0 3.2px,transparent 3.8px),
+    radial-gradient(circle at 50% 8%,#4fd18b 0 3px,transparent 3.6px);
+}
+#sdBakeryLayer .bk-top::after{
+  background-image:
+    radial-gradient(circle at 14% 78%,#57b8ff 0 3px,transparent 3.6px),
+    radial-gradient(circle at 86% 74%,#c78cff 0 3.2px,transparent 3.8px),
+    radial-gradient(circle at 50% 92%,#ff98c3 0 2.9px,transparent 3.5px);
 }
 #sdBakeryLayer .bk-top[aria-pressed="true"]{background:linear-gradient(180deg,#e9f8ff,#cceaff);border-color:#2367a8}
+#sdBakeryLayer .bk-top.bk-just-popped{animation:bkSprinklePop .38s cubic-bezier(.2,1.65,.34,1)}
+#sdBakeryLayer .bk-top.bk-just-popped::before{animation:bkConfettiA .52s ease-out forwards}
+#sdBakeryLayer .bk-top.bk-just-popped::after{animation:bkConfettiB .56s ease-out forwards}
 #sdBakeryLayer .bk-top:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink,#1d2b4f)}
 #sdBakeryLayer .bk-cnt{
   position:absolute;top:-8px;right:-6px;z-index:1;
   display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;
   background:#ffcf4a;border:2px solid var(--ink,#1d2b4f);font-size:11px;font-weight:800;
 }
+#sdBakeryLayer .bk-top.bk-just-popped .bk-cnt{animation:bkBadgePop .38s cubic-bezier(.2,1.7,.35,1)}
+#sdBakeryLayer .bk-box-btn{position:relative;overflow:hidden}
+#sdBakeryLayer .bk-box-btn::after{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:linear-gradient(110deg,transparent 25%,rgba(255,252,210,.55) 50%,transparent 75%);
+  transform:translateX(-110%);
+}
+#sdBakeryLayer .bk-box-btn.bk-ready::after{opacity:1;animation:bkSheen 2.4s ease-in-out infinite}
+#sdBakeryLayer .bk-celebrate{
+  position:absolute;left:50%;top:18%;z-index:24;pointer-events:none;
+  padding:8px 20px;border-radius:999px;
+  background:linear-gradient(180deg,#fff9d9 0%,#ffe07d 100%);
+  border:3.5px solid #8a4c00;
+  box-shadow:0 5px 0 #8a4c00,0 12px 24px rgba(255,190,64,.45);
+  font-family:var(--display,sans-serif);font-weight:800;
+  font-size:clamp(16px,1.7vw,24px);color:#5c2f00;white-space:nowrap;
+  opacity:0;transform:translate(-50%,12px) scale(.78);
+  transition:transform .34s cubic-bezier(.2,1.55,.35,1),opacity .26s ease;
+}
+#sdBakeryLayer .bk-celebrate.show{opacity:1;transform:translate(-50%,0) scale(1)}
 #sdBakeryLayer .bk-more{flex:3 1 0;min-width:0;font-weight:700;font-size:clamp(13px,1.05vw,16px);line-height:1.2;color:var(--ink-2,#4a5b85)}
 #sdBakeryLayer .bk-tray-hint{
   position:absolute;left:0;top:0;transform:translate(-50%,-50%);
@@ -185,11 +235,18 @@
 }
 #sdBakeryLayer .bk-showcase.show .bk-sc-card{transform:scale(1)}
 #sdBakeryLayer .bk-sc-ribbon{
+  position:relative;overflow:hidden;
   display:inline-flex;align-items:center;gap:8px;padding:5px 18px;border-radius:999px;
   background:linear-gradient(180deg,#ff7b82,#d93a48);border:3px solid var(--ink,#1d2b4f);
   color:#fff;font-family:var(--display,sans-serif);font-weight:800;font-size:clamp(14px,1.15vw,18px);
   box-shadow:0 3px 0 var(--ink,#1d2b4f);margin-bottom:8px;
 }
+#sdBakeryLayer .bk-sc-ribbon::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(110deg,transparent 25%,rgba(255,246,196,.48) 50%,transparent 75%);
+  transform:translateX(-110%);
+}
+#sdBakeryLayer .bk-showcase.show .bk-sc-ribbon::after{animation:bkSheen 2.8s ease-in-out infinite}
 #sdBakeryLayer .bk-sc-card h2{
   margin:2px 0 4px;font-family:var(--display,sans-serif);font-weight:800;
   font-size:clamp(28px,3vw,44px);line-height:1.05;color:var(--ink,#1d2b4f);
@@ -206,6 +263,11 @@
   display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px;
   border-radius:18px;background:#fff;border:3px solid var(--ink,#1d2b4f);
   box-shadow:0 4px 0 rgba(29,43,79,.22);
+  opacity:0;transform:translateY(14px) scale(.86);
+}
+#sdBakeryLayer .bk-showcase.show .bk-sc-slot{
+  animation:bkSlotPop .46s cubic-bezier(.2,1.55,.35,1) forwards;
+  animation-delay:calc(var(--i,0) * .07s + .12s);
 }
 #sdBakeryLayer .bk-sc-pic{
   width:100%;aspect-ratio:1;max-width:128px;border-radius:14px;overflow:hidden;
@@ -223,6 +285,16 @@
 .bk-pop{position:fixed;left:0;top:0;z-index:27;padding:5px 13px;border-radius:999px;background:#fff7d1;border:3px solid #9a6000;box-shadow:0 3px 0 #9a6000;font-family:var(--display,sans-serif);font-weight:800;font-size:21px;color:#5a3200;pointer-events:none;white-space:nowrap;transition:transform .9s ease-out,opacity .35s .55s}
 @keyframes bkBob{0%,100%{transform:translate(-50%,-50%)}50%{transform:translate(-50%,calc(-50% - 8px))}}
 @keyframes bkPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.11)}}
+@keyframes bkSwirlSpin{0%{transform:rotate(0deg) scale(.92)}100%{transform:rotate(360deg) scale(.92)}}
+@keyframes bkFrostSwirl{0%{transform:scale(.84) rotate(-22deg)}45%{transform:scale(1.24) rotate(12deg)}75%{transform:scale(1.09) rotate(-4deg)}100%{transform:scale(1.13) rotate(0deg)}}
+@keyframes bkCheckPop{0%{transform:scale(.3) rotate(-20deg);opacity:0}100%{transform:scale(1) rotate(0deg);opacity:1}}
+@keyframes bkBtnPop{0%{transform:scale(.92)}50%{transform:scale(1.1) translateY(-2px)}100%{transform:scale(1) translateY(-1px)}}
+@keyframes bkSprinklePop{0%{transform:scale(.9)}42%{transform:scale(1.12) translateY(-3px) rotate(-1.5deg)}72%{transform:scale(.98) rotate(1deg)}100%{transform:scale(1) rotate(0deg)}}
+@keyframes bkBadgePop{0%{transform:scale(.55)}50%{transform:scale(1.38)}100%{transform:scale(1)}}
+@keyframes bkConfettiA{0%{opacity:1;transform:scale(.45) translateY(0) rotate(0deg)}100%{opacity:0;transform:scale(1.42) translateY(-18px) rotate(16deg)}}
+@keyframes bkConfettiB{0%{opacity:1;transform:scale(.45) translateY(0) rotate(0deg)}100%{opacity:0;transform:scale(1.48) translateY(-10px) rotate(-14deg)}}
+@keyframes bkSheen{0%,55%{transform:translateX(-110%)}100%{transform:translateX(120%)}}
+@keyframes bkSlotPop{0%{opacity:0;transform:translateY(14px) scale(.84)}100%{opacity:1;transform:translateY(0) scale(1)}}
 @media (max-width:940px){
   #sdBakeryLayer .bk-groups{grid-template-columns:1fr;gap:6px}
   #sdBakeryLayer .bk-sc-box{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
@@ -246,9 +318,15 @@
   #sdBakeryLayer .bk-shape,#sdBakeryLayer .bk-top{min-height:44px}
 }
 @media (max-height:480px),(max-width:520px){ .banner.show ~ #sdBakeryLayer .bk-tray-hint{opacity:0} }   /* no room for both */
+#sdBakeryLayer.sd-calm .bk-frost[aria-pressed="true"]::before,#sdBakeryLayer.sd-calm .bk-box-btn.bk-ready::after,#sdBakeryLayer.sd-calm .bk-showcase.show .bk-sc-ribbon::after{animation-duration:7.5s}
+#sdBakeryLayer.sd-calm .bk-top.bk-just-popped::before,#sdBakeryLayer.sd-calm .bk-top.bk-just-popped::after{opacity:.5}
+#sdBakeryLayer.sd-reduce .bk-bar,#sdBakeryLayer.sd-reduce .bk-sc-card,#sdBakeryLayer.sd-reduce .bk-celebrate{transition:opacity .15s}
+#sdBakeryLayer.sd-reduce .bk-tray-hint.show,#sdBakeryLayer.sd-reduce .bk-frost.pulse,#sdBakeryLayer.sd-reduce .bk-frost[aria-pressed="true"]::before,#sdBakeryLayer.sd-reduce .bk-frost.bk-just-popped,#sdBakeryLayer.sd-reduce .bk-frost.bk-just-popped[aria-pressed="true"]::after,#sdBakeryLayer.sd-reduce .bk-shape.bk-just-popped,#sdBakeryLayer.sd-reduce .bk-top.bk-just-popped,#sdBakeryLayer.sd-reduce .bk-top.bk-just-popped::before,#sdBakeryLayer.sd-reduce .bk-top.bk-just-popped::after,#sdBakeryLayer.sd-reduce .bk-top.bk-just-popped .bk-cnt,#sdBakeryLayer.sd-reduce .bk-box-btn.bk-ready::after,#sdBakeryLayer.sd-reduce .bk-showcase.show .bk-sc-ribbon::after{animation:none}
+#sdBakeryLayer.sd-reduce .bk-showcase.show .bk-sc-slot{animation:none;opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){
-  #sdBakeryLayer .bk-bar,#sdBakeryLayer .bk-sc-card,.bk-fly,.bk-pop{transition:opacity .15s}
-  #sdBakeryLayer .bk-tray-hint.show,#sdBakeryLayer .bk-frost.pulse{animation:none}
+  #sdBakeryLayer .bk-bar,#sdBakeryLayer .bk-sc-card,#sdBakeryLayer .bk-celebrate,.bk-fly,.bk-pop{transition:opacity .15s}
+  #sdBakeryLayer .bk-tray-hint.show,#sdBakeryLayer .bk-frost.pulse,#sdBakeryLayer .bk-frost[aria-pressed="true"]::before,#sdBakeryLayer .bk-frost.bk-just-popped,#sdBakeryLayer .bk-frost.bk-just-popped[aria-pressed="true"]::after,#sdBakeryLayer .bk-shape.bk-just-popped,#sdBakeryLayer .bk-top.bk-just-popped,#sdBakeryLayer .bk-top.bk-just-popped::before,#sdBakeryLayer .bk-top.bk-just-popped::after,#sdBakeryLayer .bk-top.bk-just-popped .bk-cnt,#sdBakeryLayer .bk-box-btn.bk-ready::after,#sdBakeryLayer .bk-showcase.show .bk-sc-ribbon::after{animation:none}
+  #sdBakeryLayer .bk-showcase.show .bk-sc-slot{animation:none;opacity:1;transform:none}
 }
 `;
 
@@ -542,8 +620,28 @@
     const cone = (r, h, n) => new THREE.ConeGeometry(r, h, n || 8);
     const torus = (r, t, sr, st) => new THREE.TorusGeometry(r, t, sr || 6, st || 14);
     const VM = () => E.vmat({ sparkle: false, rim: 0.85, fill: 0.16 });
-    const GLOW = () => (S.glowMat ? S.glowMat() : E.basic(0xffffff, { vertexColors: true }));
-    const HALO = () => (S.haloMat ? S.haloMat() : E.basic(0xffd282, { transparent: true, opacity: 0.2, depthWrite: false }));
+    const ownedGeos = [];
+    const ownedMats = [];
+    const trackGeo = (g) => { if (g && !(g.userData && g.userData.shared)) ownedGeos.push(g); return g; };
+    const trackMat = (m) => { if (m && !(m.userData && m.userData.shared)) ownedMats.push(m); return m; };
+    const isCalmInit = () => !!(SD.save && SD.save.settings && SD.save.settings.calmMode);
+    const mergeWithTwinkle = (parts, tags) => {
+      const counts = parts.map((p) => (p.g && p.g.attributes && p.g.attributes.position ? p.g.attributes.position.count : 0));
+      const merged = E.merge(parts);
+      const total = merged.attributes && merged.attributes.position ? merged.attributes.position.count : 0;
+      const tw = new Float32Array(total * 2);
+      let off = 0;
+      for (let i = 0; i < counts.length; i++) {
+        const tag = tags[i] || [0, 0];
+        const ph = tag[0], kind = tag[1];
+        for (let v = 0; v < counts[i] && off + 1 < tw.length; v++) {
+          tw[off++] = ph;
+          tw[off++] = kind;
+        }
+      }
+      merged.setAttribute("aTwinkle", new THREE.BufferAttribute(tw, 2));
+      return trackGeo(merged);
+    };
 
     // 1. Snow clearing, distant peaks & pine backdrop seen through frosted window (4 draw calls)
     ctx.add(S.ground(80));
@@ -557,7 +655,7 @@
     ]));
 
     // 2. Merged static Cabin Bakery shell, counter, brick oven, baking tray & piping bowls (1 draw call)
-    const P = [], L = [], HL = [];
+    const P = [], L = [], LT = [], HL = [], HLT = [];
     const wz = -2.25;
     const logLo = [0x6f4222, 0x7c4b28, 0x653a1e];
     const logHi = [0x9e683a, 0xab7343, 0x905b32];
@@ -631,7 +729,9 @@
     );
     // Warm glowing hearth interior + oven glow pool
     L.push({ g: box(0.68, 0.44, 0.08), c: 0xff9d3b, c2: 0xffe885, p: [ox, DECK_Y + 1.76, oz + 0.61] });
-    HL.push([ox, DECK_Y + 1.76, oz + 0.74, 2.2, 0xffa842]);
+    LT.push([0.0, 2.0]);
+    HL.push([ox, DECK_Y + 1.76, oz + 0.74, 2.35, 0xffad42]);
+    HLT.push([0.0, 2.0]);
 
     // Cozy Wooden Bakery Counter (cream paneling, red scalloped trim, warm oak top)
     const cw = 6.9, cx0 = 0.25, cz0 = 0.46;
@@ -683,13 +783,15 @@
     });
 
     // Hanging warm copper pendant lamps & festive fairy bulbs along header beam
-    [-1.4, 2.2].forEach((lx) => {
+    [-1.4, 2.2].forEach((lx, idx) => {
       P.push(
         { g: cyl(0.02, 0.02, 0.75, 6), c: 0x2c3447, p: [lx, 4.02, 0.35] },
         { g: cone(0.32, 0.22, 12), c: 0xc86b3a, c2: 0xeb945d, p: [lx, 3.62, 0.35] }
       );
       L.push({ g: ball(0.11, 8, 6), c: 0xffe49e, p: [lx, 3.5, 0.35] });
-      HL.push([lx, 3.45, 0.42, 1.5, 0xffd27a]);
+      LT.push([idx * 1.7 + 0.4, 0.0]);
+      HL.push([lx, 3.45, 0.42, 1.55, 0xffd27a]);
+      HLT.push([idx * 1.7 + 0.4, 0.0]);
     });
     const lightCols = [0xff6b7a, 0xffd34d, 0x5ad48a, 0x57b8ff, 0xff9ad0];
     for (let i = 0; i < 11; i++) {
@@ -697,18 +799,106 @@
       const fx = -4.3 + u * 8.6;
       const fy = 3.92 - Math.sin(u * Math.PI) * 0.28;
       L.push({ g: new THREE.OctahedronGeometry(0.085, 0), c: lightCols[i % 5], p: [fx, fy, wz + 0.22] });
-      HL.push([fx, fy, wz + 0.32, 0.62, lightCols[i % 5]]);
+      LT.push([i * 1.17 + 0.3, 1.0]);
+      HL.push([fx, fy, wz + 0.32, 0.72, lightCols[i % 5]]);
+      HLT.push([i * 1.17 + 0.3, 1.0]);
     }
 
-    ctx.add(E.mesh(E.merge(P, { groundAo: true }), VM()));
-    ctx.add(E.mesh(E.merge(L), GLOW()));
-    const haloMesh = E.mesh(E.merge(HL.map(([x, y, z, s, c]) => ({ g: new THREE.PlaneGeometry(1, 1), c, p: [x, y, z], s }))), HALO());
+    const staticGeo = trackGeo(E.merge(P, { groundAo: true }));
+    ctx.add(E.mesh(staticGeo, VM()));
+
+    const lightUniforms = {
+      uTime: { value: 0 },
+      uFlare: { value: 0 },
+      uCalm: { value: isCalmInit() ? 1 : 0 },
+      uReduce: { value: E.reduceMotion ? 1 : 0 }
+    };
+    const glowGeo = mergeWithTwinkle(L, LT);
+    const glowMat = trackMat(new THREE.ShaderMaterial({
+      uniforms: lightUniforms,
+      vertexShader: [
+        "uniform float uTime; uniform float uFlare; uniform float uCalm; uniform float uReduce;",
+        "attribute vec3 color; attribute vec2 aTwinkle;",
+        "varying vec3 vColor; varying float vBoost;",
+        "void main(){",
+        "  vColor = color;",
+        "  float ph = aTwinkle.x; float kind = aTwinkle.y;",
+        "  float spd = uCalm > 0.5 ? 0.45 : 1.0;",
+        "  float b = 1.0;",
+        "  if (kind > 1.5) {",
+        "    float op = uReduce > 0.5 ? 0.0 : (sin(uTime * 5.2 * spd) * 0.12 + sin(uTime * 9.7 * spd) * 0.06);",
+        "    float fa = uCalm > 0.5 ? 0.5 : 0.85;",
+        "    b = 0.96 + op + uFlare * fa;",
+        "  } else if (kind > 0.5) {",
+        "    if (uReduce < 0.5) {",
+        "      float tw = 0.5 + 0.5 * sin(uTime * 2.8 * spd + ph);",
+        "      float sp = pow(max(tw, 0.0), 3.0);",
+        "      b = uCalm > 0.5 ? (0.86 + 0.22 * tw) : (0.72 + 0.34 * tw + 0.38 * sp);",
+        "    }",
+        "  } else {",
+        "    b = uReduce > 0.5 ? 1.0 : (0.94 + 0.06 * sin(uTime * 3.4 * spd + ph));",
+        "  }",
+        "  vBoost = b;",
+        "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "varying vec3 vColor; varying float vBoost;",
+        "void main(){",
+        "  vec3 warm = mix(vColor, vec3(1.0, 0.97, 0.84), clamp((vBoost - 1.0) * 0.85, 0.0, 0.65));",
+        "  gl_FragColor = vec4(clamp(warm * vBoost, 0.0, 1.0), 1.0);",
+        "}"
+      ].join("\n"),
+      fog: false
+    }));
+    ctx.add(E.mesh(glowGeo, glowMat));
+
+    const haloGeo = mergeWithTwinkle(HL.map(([x, y, z, s, c]) => ({ g: new THREE.PlaneGeometry(1, 1), c, p: [x, y, z], s })), HLT);
+    const haloMat = trackMat(new THREE.ShaderMaterial({
+      uniforms: lightUniforms,
+      vertexShader: [
+        "uniform float uTime; uniform float uFlare; uniform float uCalm; uniform float uReduce;",
+        "attribute vec3 color; attribute vec2 aTwinkle;",
+        "varying vec3 vColor; varying vec2 vUv; varying float vGlow;",
+        "void main(){",
+        "  vColor = color; vUv = uv;",
+        "  float ph = aTwinkle.x; float kind = aTwinkle.y;",
+        "  float spd = uCalm > 0.5 ? 0.45 : 1.0;",
+        "  float g = 0.22;",
+        "  if (kind > 1.5) {",
+        "    float op = uReduce > 0.5 ? 0.0 : (sin(uTime * 5.2 * spd) * 0.08 + sin(uTime * 9.7 * spd) * 0.04);",
+        "    float fa = uCalm > 0.5 ? 0.14 : 0.28;",
+        "    g = 0.30 + op + uFlare * fa;",
+        "  } else if (kind > 0.5) {",
+        "    float tw = uReduce > 0.5 ? 0.5 : (0.5 + 0.5 * sin(uTime * 2.8 * spd + ph));",
+        "    float sp = pow(max(tw, 0.0), 2.4);",
+        "    g = uCalm > 0.5 ? (0.14 + 0.08 * tw) : (0.10 + 0.12 * tw + 0.16 * sp);",
+        "  } else {",
+        "    g = uReduce > 0.5 ? 0.22 : (0.20 + 0.04 * sin(uTime * 3.4 * spd + ph));",
+        "  }",
+        "  vGlow = clamp(g, 0.0, 0.72);",
+        "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "varying vec3 vColor; varying vec2 vUv; varying float vGlow;",
+        "void main(){",
+        "  vec2 d = (vUv - 0.5) * 2.0;",
+        "  float fall = smoothstep(1.0, 0.0, length(d));",
+        "  fall = fall * fall;",
+        "  gl_FragColor = vec4(vColor, fall * vGlow);",
+        "}"
+      ].join("\n"),
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+    const haloMesh = E.mesh(haloGeo, haloMat);
     haloMesh.renderOrder = 3;
     ctx.add(haloMesh);
 
     // Frosted window pane (1 draw call, lets falling snow & forest shine through)
-    const glassMat = new THREE.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0.14, depthWrite: false });
-    const glassMesh = E.mesh(new THREE.PlaneGeometry(winW - 0.08, winH - 0.08), glassMat, winX, winY, wz + 0.01);
+    const glassMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0.14, depthWrite: false }));
+    const glassGeo = trackGeo(new THREE.PlaneGeometry(winW - 0.08, winH - 0.08));
+    const glassMesh = E.mesh(glassGeo, glassMat, winX, winY, wz + 0.01);
     glassMesh.renderOrder = 2;
     ctx.add(glassMesh);
 
@@ -717,30 +907,68 @@
     sign.position.set(-2.35, 3.98, wz + 0.3);
     ctx.add(sign);
 
-    // 4. Warm animated Oven Hearth Glow overlay (1 draw call)
-    const ovenGlowMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
-    const ovenGlow = E.mesh(new THREE.CircleGeometry(0.42, 16), ovenGlowMat, ox, DECK_Y + 1.76, oz + 0.63);
+    // 4. Warm volumetric animated Oven Hearth Glow overlay (1 draw call, 0 textures, WebGL1-safe)
+    const ovenGlowMat = trackMat(new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: lightUniforms.uTime,
+        uFlare: lightUniforms.uFlare,
+        uCalm: lightUniforms.uCalm,
+        uReduce: lightUniforms.uReduce,
+        uLite: { value: E.lite ? 1 : 0 }
+      },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: [
+        "uniform float uTime; uniform float uFlare; uniform float uCalm; uniform float uReduce; uniform float uLite;",
+        "varying vec2 vUv;",
+        "void main(){",
+        "  vec2 d = (vUv - 0.5) * 2.0;",
+        "  float r = length(d);",
+        "  float spd = uCalm > 0.5 ? 0.5 : 1.0;",
+        "  float pulse = uReduce > 0.5 ? 0.0 : (sin(uTime * 5.2 * spd) * 0.09 + sin(uTime * 11.1 * spd) * 0.045);",
+        "  float shimmer = (uReduce > 0.5 || uLite > 0.5) ? 0.0 : (sin(d.x * 5.5 + uTime * 3.8 * spd) * sin(d.y * 4.2 - uTime * 6.4 * spd) * 0.06);",
+        "  float flareAmp = uCalm > 0.5 ? 0.58 : 1.0;",
+        "  float heat = clamp(0.84 + pulse + shimmer + uFlare * 0.42 * flareAmp, 0.3, 1.5);",
+        "  float core = smoothstep(1.0, 0.0, r);",
+        "  float fall = core * core;",
+        "  float inner = smoothstep(0.58, 0.0, r);",
+        "  vec3 ember = vec3(0.92, 0.36, 0.12);",
+        "  vec3 gold = vec3(1.0, 0.72, 0.24);",
+        "  vec3 cream = vec3(1.0, 0.95, 0.72);",
+        "  vec3 col = mix(ember, gold, clamp(core * 1.25, 0.0, 1.0));",
+        "  col = mix(col, cream, clamp(inner * (0.65 + uFlare * 0.35 * flareAmp), 0.0, 1.0));",
+        "  float alpha = clamp(fall * (0.58 + uFlare * 0.36 * flareAmp) * heat, 0.0, 0.92);",
+        "  gl_FragColor = vec4(col, alpha);",
+        "}"
+      ].join("\n"),
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+    const ovenGlowGeo = trackGeo(new THREE.CircleGeometry(0.46, 16));
+    const ovenGlow = E.mesh(ovenGlowGeo, ovenGlowMat, ox, DECK_Y + 1.76, oz + 0.63);
     ovenGlow.renderOrder = 3;
     ctx.add(ovenGlow);
 
-    // 5. Batch cookies on the Cookie Sheet Tray (1 InstancedMesh = 1 draw call)
+    // 5. Batch cookies on the Cookie Sheet Tray (1 InstancedMesh = 1 draw call, silky spring slide-in)
     const trayCookieGeo = E.geo("bk.traycookie", () => {
       const g = new THREE.CylinderGeometry(0.18, 0.19, 0.055, 14);
       g.translate(0, 0.028, 0);
       return g;
     });
-    const trayCookieMat = E.soft(new THREE.MeshLambertMaterial({ color: 0xebb66e }), { rim: 0.85, fill: 0.2 });
+    const trayCookieMat = trackMat(E.soft(new THREE.MeshLambertMaterial({ color: 0xebb66e }), { rim: 0.85, fill: 0.2 }));
     const trayCookies = new THREE.InstancedMesh(trayCookieGeo, trayCookieMat, TOTAL_ORDERS);
     trayCookies.frustumCulled = false;
     const traySlots = [[-0.36, -0.18], [0.02, -0.22], [0.36, -0.16], [-0.18, 0.18], [0.22, 0.2]];
+    const trayWX = new Float32Array(TOTAL_ORDERS), trayWZ = new Float32Array(TOTAL_ORDERS);
+    const traySlide = new Float32Array(TOTAL_ORDERS);
+    let traySlideActive = false;
     const tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), te = new THREE.Euler(), tv = new THREE.Vector3(), ts = new THREE.Vector3(1, 1, 1);
+    const caTray = Math.cos(-0.14), saTray = Math.sin(-0.14);
     traySlots.forEach(([dx, dz], i) => {
-      const ca = Math.cos(-0.14), sa = Math.sin(-0.14);
-      const wx = TRAY_POS[0] + dx * ca - dz * sa;
-      const wz2 = TRAY_POS[2] + dx * sa + dz * ca;
+      trayWX[i] = TRAY_POS[0] + dx * caTray - dz * saTray;
+      trayWZ[i] = TRAY_POS[2] + dx * saTray + dz * caTray;
+      traySlide[i] = 1;
       te.set(0, i * 0.9, 0);
       tq.setFromEuler(te);
-      tv.set(wx, TRAY_POS[1] + 0.032, wz2);
+      tv.set(trayWX[i], TRAY_POS[1] + 0.032, trayWZ[i]);
       tm.compose(tv, tq, ts);
       trayCookies.setMatrixAt(i, tm);
       trayCookies.setColorAt(i, new THREE.Color(i % 2 ? 0xebb66e : 0xf4c77f));
@@ -751,8 +979,58 @@
     trayCookies.visible = false;
     ctx.add(trayCookies);
 
+    function setTrayCookieMatrix(i, k) {
+      let prog = 1, lift = 0, sc = 1, tilt = 0;
+      if (k < 1) {
+        // silky underdamped spring curve sliding out from oven side
+        const inv = 1 - k;
+        const spring = 1 - Math.exp(-5.4 * k) * Math.cos(k * 9.5);
+        prog = spring;
+        lift = Math.sin(k * Math.PI) * 0.09 * inv;
+        sc = 0.72 + 0.28 * Math.min(1.12, spring);
+        tilt = Math.sin(k * Math.PI * 2) * 0.14 * inv;
+      }
+      const offX = (1 - prog) * -0.95;
+      const offZ = (1 - prog) * -0.35;
+      te.set(tilt, i * 0.9 + (1 - prog) * 0.4, tilt * 0.5);
+      tq.setFromEuler(te);
+      tv.set(trayWX[i] + offX, TRAY_POS[1] + 0.032 + lift, trayWZ[i] + offZ);
+      ts.set(sc, sc > 1 ? 1 / Math.sqrt(sc) : sc, sc);
+      tm.compose(tv, tq, ts);
+      trayCookies.setMatrixAt(i, tm);
+    }
+
+    function slideInTrayCookie(idx) {
+      if (idx < 0 || idx >= TOTAL_ORDERS) return;
+      if (E.reduceMotion) {
+        traySlide[idx] = 1;
+        setTrayCookieMatrix(idx, 1);
+      } else {
+        traySlide[idx] = 0;
+        traySlideActive = true;
+        setTrayCookieMatrix(idx, 0);
+      }
+      trayCookies.instanceMatrix.needsUpdate = true;
+    }
+
+    function stepTraySlide(dt) {
+      if (!traySlideActive) return;
+      let any = false;
+      const speed = isCalmInit() ? 1.55 : 2.1;
+      for (let i = 0; i < TOTAL_ORDERS; i++) {
+        if (traySlide[i] >= 1) continue;
+        traySlide[i] = Math.min(1, traySlide[i] + dt * speed);
+        setTrayCookieMatrix(i, traySlide[i]);
+        if (traySlide[i] < 1) any = true;
+      }
+      trayCookies.instanceMatrix.needsUpdate = true;
+      traySlideActive = any;
+    }
+
     // Invisible click target over the baking tray
-    const trayHit = new THREE.Mesh(box(1.55, 0.45, 1.15), new THREE.MeshBasicMaterial());
+    const trayHitGeo = trackGeo(box(1.55, 0.45, 1.15));
+    const trayHitMat = trackMat(new THREE.MeshBasicMaterial());
+    const trayHit = new THREE.Mesh(trayHitGeo, trayHitMat);
     trayHit.position.set(TRAY_POS[0], COUNTER_Y + 0.2, TRAY_POS[2]);
     trayHit.rotation.y = 0.14;
     trayHit.visible = false;
@@ -761,7 +1039,7 @@
 
     // Invisible click targets over the 3 icing bowls
     const bowlHits = bowlSpecs.map(([bx, bz], idx) => {
-      const h = new THREE.Mesh(box(0.65, 0.6, 0.65), new THREE.MeshBasicMaterial());
+      const h = new THREE.Mesh(trackGeo(box(0.65, 0.6, 0.65)), trackMat(new THREE.MeshBasicMaterial()));
       h.position.set(bx, COUNTER_Y + 0.25, bz);
       h.visible = false;
       h.userData.hitKind = "bowl";
@@ -784,7 +1062,7 @@
     ])), VM());
     plateGrp.add(plateMesh);
 
-    const plateHit = new THREE.Mesh(cyl(1.02, 1.02, 0.24, 16), new THREE.MeshBasicMaterial());
+    const plateHit = new THREE.Mesh(trackGeo(cyl(1.02, 1.02, 0.24, 16)), trackMat(new THREE.MeshBasicMaterial()));
     plateHit.position.set(0, 0.12, 0);
     plateHit.visible = false;
     plateHit.userData.hitKind = "plate";
@@ -805,9 +1083,9 @@
       swirlGeoMap[s.id] = buildSwirlGeo(E, THREE, s.id);
     });
 
-    const cookieBaseMat = E.vmat({ sparkle: false, rim: 0.85, fill: 0.2 });
-    const frostMat = E.soft(new THREE.MeshLambertMaterial({ color: 0xfff5e4 }), { rim: 0.9, fill: 0.22 });
-    const swirlMat = E.soft(new THREE.MeshLambertMaterial({ color: 0xffd596 }), { rim: 0.9, fill: 0.25 });
+    const cookieBaseMat = trackMat(E.vmat({ sparkle: false, rim: 0.85, fill: 0.2 }));
+    const frostMat = trackMat(E.soft(new THREE.MeshLambertMaterial({ color: 0xfff5e4 }), { rim: 0.9, fill: 0.22 }));
+    const swirlMat = trackMat(E.soft(new THREE.MeshLambertMaterial({ color: 0xffd596 }), { rim: 0.9, fill: 0.25 }));
 
     const baseMesh = new THREE.Mesh(baseGeoMap.snowflake, cookieBaseMat);
     baseMesh.userData.hitKind = "cookie";
@@ -826,7 +1104,7 @@
     // 4 InstancedMesh topping layers
     const toppingInst = {};
     TOPPINGS.forEach((top) => {
-      const mat = E.soft(new THREE.MeshLambertMaterial({ color: 0xffffff }), { rim: 0.8, fill: 0.25 });
+      const mat = trackMat(E.soft(new THREE.MeshLambertMaterial({ color: 0xffffff }), { rim: 0.8, fill: 0.25 }));
       const im = new THREE.InstancedMesh(buildToppingGeo(E, THREE, top.id), mat, top.max);
       im.frustumCulled = false;
       const c = new THREE.Color();
@@ -873,84 +1151,238 @@
     ])), VM());
     lidPivot.add(boxLid);
 
-    // 9. Bakery Sparkles & Warm Steam Puffs (THREE.Points, 1 draw call)
-    const NP = 64;
+    // 9. Pooled Bakery Sparkles & Freshly-Baked Aroma Wisps (THREE.Points, 1 draw call, 0 textures, zero per-frame allocs)
+    const SPARKLE_MAX = 64;
+    const WISP_START = 64;
+    const WISP_MAX = 32;
+    const NP = SPARKLE_MAX + WISP_MAX;
     const pPos = new Float32Array(NP * 3), pCol = new Float32Array(NP * 3);
     const pVel = new Float32Array(NP * 3), pLife = new Float32Array(NP), pMax = new Float32Array(NP);
-    for (let i = 0; i < NP; i++) pPos[i * 3 + 1] = -999;
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-    pGeo.setAttribute("color", new THREE.BufferAttribute(pCol, 3));
-    const starTex = E.canvasTex(64, 64, (g) => {
-      g.translate(32, 32);
-      g.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const a = -Math.PI / 2 + (i * Math.PI) / 5;
-        const r = i % 2 ? 10 : 27;
-        g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      }
-      g.closePath();
-      g.fillStyle = "#ffffff";
-      g.fill();
-    });
-    const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({
-      size: 0.34, map: starTex, transparent: true, depthWrite: false, vertexColors: true, alphaTest: 0.04
+    const pSize = new Float32Array(NP), pKind = new Float32Array(NP), pAlpha = new Float32Array(NP);
+    const pRot = new Float32Array(NP), pPhase = new Float32Array(NP);
+    for (let i = 0; i < NP; i++) {
+      pPos[i * 3 + 1] = -999;
+      pKind[i] = i >= WISP_START ? 1 : 0;
+      pSize[i] = i >= WISP_START ? 0.56 : 0.36;
+    }
+    const pGeo = trackGeo(new THREE.BufferGeometry());
+    const attrPos = new THREE.BufferAttribute(pPos, 3);
+    const attrCol = new THREE.BufferAttribute(pCol, 3);
+    const attrSize = new THREE.BufferAttribute(pSize, 1);
+    const attrKind = new THREE.BufferAttribute(pKind, 1);
+    const attrAlpha = new THREE.BufferAttribute(pAlpha, 1);
+    const attrRot = new THREE.BufferAttribute(pRot, 1);
+    pGeo.setAttribute("position", attrPos);
+    pGeo.setAttribute("color", attrCol);
+    pGeo.setAttribute("aSize", attrSize);
+    pGeo.setAttribute("aKind", attrKind);
+    pGeo.setAttribute("aAlpha", attrAlpha);
+    pGeo.setAttribute("aRot", attrRot);
+
+    const ptsUniforms = {
+      uScale: E.uPointScale || { value: Math.max(240, Math.min(820, (window.innerHeight || 720) * 0.72)) },
+      uTime: lightUniforms.uTime,
+      uReduce: lightUniforms.uReduce
+    };
+    const ptsMat = trackMat(new THREE.ShaderMaterial({
+      uniforms: ptsUniforms,
+      vertexShader: [
+        "uniform float uScale; uniform float uTime; uniform float uReduce;",
+        "attribute vec3 color; attribute float aSize; attribute float aKind; attribute float aAlpha; attribute float aRot;",
+        "varying vec3 vColor; varying float vKind; varying float vAlpha; varying float vRot; varying float vTwinkle;",
+        "void main(){",
+        "  vColor = color; vKind = aKind; vAlpha = aAlpha; vRot = aRot;",
+        "  vTwinkle = uReduce > 0.5 ? 1.0 : (0.72 + 0.28 * sin(uTime * 11.0 + aRot * 5.0));",
+        "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
+        "  gl_Position = projectionMatrix * mv;",
+        "  gl_PointSize = clamp(aSize * uScale / max(1.0, -mv.z), 2.0, 92.0);",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "varying vec3 vColor; varying float vKind; varying float vAlpha; varying float vRot; varying float vTwinkle;",
+        "void main(){",
+        "  if (vAlpha <= 0.005) discard;",
+        "  vec2 p = gl_PointCoord - 0.5;",
+        "  if (vKind < 0.5) {",
+        "    float c = cos(vRot); float s = sin(vRot);",
+        "    vec2 rp = vec2(p.x * c - p.y * s, p.x * s + p.y * c);",
+        "    vec2 ap = abs(rp); float dist = length(rp);",
+        "    float starA = max(0.0, 1.0 - (ap.x * 2.2 + pow(max(ap.y, 0.0), 0.72) * 3.8));",
+        "    float starB = max(0.0, 1.0 - (ap.y * 2.2 + pow(max(ap.x, 0.0), 0.72) * 3.8));",
+        "    float core = smoothstep(0.32, 0.0, dist);",
+        "    float halo = smoothstep(0.5, 0.0, dist) * 0.45;",
+        "    float a = clamp(max(max(starA, starB), core) + halo, 0.0, 1.0) * vAlpha * vTwinkle;",
+        "    if (a <= 0.01) discard;",
+        "    vec3 col = mix(vColor, vec3(1.0, 0.99, 0.92), clamp(core * 0.85, 0.0, 1.0));",
+        "    gl_FragColor = vec4(col, a);",
+        "  } else {",
+        "    float r = length(p) * 2.0;",
+        "    float puff1 = smoothstep(1.0, 0.12, r);",
+        "    float puff2 = smoothstep(0.76, 0.05, length(p - vec2(0.12, -0.1)) * 2.2);",
+        "    float a = clamp(puff1 * 0.72 + puff2 * 0.35, 0.0, 1.0) * vAlpha;",
+        "    if (a <= 0.01) discard;",
+        "    vec3 col = mix(vColor, vec3(1.0, 0.98, 0.93), smoothstep(0.8, 0.0, r) * 0.55);",
+        "    gl_FragColor = vec4(col, a);",
+        "  }",
+        "}"
+      ].join("\n"),
+      transparent: true, depthWrite: false, fog: false
     }));
+    const pts = new THREE.Points(pGeo, ptsMat);
     pts.frustumCulled = false;
     pts.renderOrder = 5;
     ctx.add(pts);
 
-    let pCursor = 0, pActive = 0;
+    let pCursor = 0, wCursor = 0, pActive = 0, wispTimer = 0.25, activeWisps = 0;
     const tmpCol = new THREE.Color();
     function burst(x, y, z, hex, n, spread) {
       if (E.reduceMotion) return;
+      const calm = isCalmInit();
       tmpCol.setHex(hex || 0xffcf4a);
-      const count = n || 10, sp = spread || 1;
+      const rawCount = n || 10;
+      const count = E.lite ? Math.max(4, Math.ceil(rawCount * 0.55)) : rawCount;
+      const sp = (spread || 1) * (calm ? 0.72 : 1);
       for (let k = 0; k < count; k++) {
         const i = pCursor;
-        pCursor = (pCursor + 1) % NP;
+        pCursor = (pCursor + 1) % SPARKLE_MAX;
         const a = Math.random() * Math.PI * 2;
         const spd = (0.35 + Math.random() * 0.7) * sp;
         pPos[i * 3] = x + (Math.random() - 0.5) * 0.25 * sp;
         pPos[i * 3 + 1] = y + 0.05;
         pPos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.25 * sp;
         pVel[i * 3] = Math.cos(a) * spd;
-        pVel[i * 3 + 1] = 0.8 + Math.random() * 1.4 * sp;
+        pVel[i * 3 + 1] = (0.85 + Math.random() * 1.4) * sp;
         pVel[i * 3 + 2] = Math.sin(a) * spd;
-        pLife[i] = pMax[i] = 0.65 + Math.random() * 0.35;
+        pLife[i] = pMax[i] = (0.68 + Math.random() * 0.36) * (calm ? 1.15 : 1);
+        pSize[i] = 0.32 + Math.random() * 0.24;
+        pKind[i] = 0;
+        pAlpha[i] = 1;
+        pRot[i] = Math.random() * Math.PI * 2;
+        pPhase[i] = (Math.random() - 0.5) * 3.0;
         pCol[i * 3] = k % 3 === 0 ? 1 : tmpCol.r;
-        pCol[i * 3 + 1] = k % 3 === 0 ? 1 : tmpCol.g;
-        pCol[i * 3 + 2] = k % 3 === 0 ? 1 : tmpCol.b;
+        pCol[i * 3 + 1] = k % 3 === 0 ? 0.96 : tmpCol.g;
+        pCol[i * 3 + 2] = k % 3 === 0 ? 0.78 : tmpCol.b;
       }
       pActive = 2;
-      pGeo.attributes.position.needsUpdate = true;
-      pGeo.attributes.color.needsUpdate = true;
+      attrPos.needsUpdate = true;
+      attrCol.needsUpdate = true;
+      attrSize.needsUpdate = true;
+      attrKind.needsUpdate = true;
+      attrAlpha.needsUpdate = true;
+      attrRot.needsUpdate = true;
     }
 
-    function stepParticles(dt) {
+    function spawnWisp(x, y, z, scale) {
+      if (E.reduceMotion) return;
+      const maxWisps = E.lite ? 10 : 24;
+      if (activeWisps >= maxWisps) return;
+      const calm = isCalmInit();
+      const i = WISP_START + wCursor;
+      wCursor = (wCursor + 1) % WISP_MAX;
+      if (pLife[i] <= 0) activeWisps++;
+      const s = scale || 1;
+      pPos[i * 3] = x + (Math.random() - 0.5) * 0.34 * s;
+      pPos[i * 3 + 1] = y;
+      pPos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.24 * s;
+      pVel[i * 3] = (Math.random() - 0.5) * 0.08;
+      pVel[i * 3 + 1] = (0.34 + Math.random() * 0.16) * (calm ? 0.62 : 1);
+      pVel[i * 3 + 2] = (Math.random() - 0.5) * 0.05;
+      pLife[i] = pMax[i] = (2.1 + Math.random() * 0.95) * (calm ? 1.25 : 1);
+      pSize[i] = (0.48 + Math.random() * 0.24) * s;
+      pKind[i] = 1;
+      pAlpha[i] = 0.01;
+      pRot[i] = 0;
+      pPhase[i] = Math.random() * Math.PI * 2;
+      pCol[i * 3] = 1.0;
+      pCol[i * 3 + 1] = 0.94 + Math.random() * 0.05;
+      pCol[i * 3 + 2] = 0.84 + Math.random() * 0.08;
+      pActive = 2;
+      attrPos.needsUpdate = true;
+      attrCol.needsUpdate = true;
+      attrSize.needsUpdate = true;
+      attrKind.needsUpdate = true;
+      attrAlpha.needsUpdate = true;
+    }
+
+    function stepParticles(dt, t) {
+      if (!E.reduceMotion) {
+        wispTimer -= dt;
+        if (wispTimer <= 0) {
+          wispTimer = E.lite ? 0.95 : (isCalmInit() ? 0.72 : 0.44);
+          spawnWisp(OVEN_POS[0] + 0.05, OVEN_POS[1] + 0.62, OVEN_POS[2] + 0.68, 1.15);
+          if (trayCookies.visible && !E.lite) {
+            spawnWisp(TRAY_POS[0], TRAY_POS[1] + 0.14, TRAY_POS[2], 0.88);
+          }
+          if (cookieGrp.visible) {
+            spawnWisp(PLATE_POS[0], PLATE_POS[1] + 0.28, PLATE_POS[2], 0.76);
+          }
+        }
+      }
       if (!pActive) return;
-      let any = false;
+      const calm = isCalmInit();
+      const swayAmp = calm ? 0.1 : 0.2;
+      let any = false, wisps = 0;
       for (let i = 0; i < NP; i++) {
         if (pLife[i] <= 0) continue;
         pLife[i] -= dt;
-        any = true;
         const j = i * 3;
-        pVel[j + 1] -= 1.2 * dt;
-        pPos[j] += pVel[j] * dt;
-        pPos[j + 1] += pVel[j + 1] * dt;
-        pPos[j + 2] += pVel[j + 2] * dt;
-        if (pLife[i] <= 0) pPos[j + 1] = -999;
+        if (pLife[i] <= 0) {
+          pPos[j + 1] = -999;
+          pAlpha[i] = 0;
+          continue;
+        }
+        any = true;
+        const age = 1 - pLife[i] / Math.max(0.01, pMax[i]);
+        if (pKind[i] < 0.5) {
+          pVel[j + 1] -= 1.25 * dt;
+          pPos[j] += pVel[j] * dt;
+          pPos[j + 1] += pVel[j + 1] * dt;
+          pPos[j + 2] += pVel[j + 2] * dt;
+          pRot[i] += pPhase[i] * dt;
+          pAlpha[i] = age < 0.18 ? age / 0.18 : Math.max(0, 1 - (age - 0.18) / 0.82);
+        } else {
+          wisps++;
+          const curl = Math.sin(t * (calm ? 1.1 : 1.75) + pPhase[i] + age * 4.0) * swayAmp;
+          pPos[j] += (pVel[j] + curl) * dt;
+          pPos[j + 1] += pVel[j + 1] * dt;
+          pPos[j + 2] += pVel[j + 2] * dt;
+          pSize[i] += 0.18 * dt;
+          const fadeIn = age < 0.22 ? age / 0.22 : 1;
+          const fadeOut = age > 0.55 ? Math.max(0, 1 - (age - 0.55) / 0.45) : 1;
+          pAlpha[i] = fadeIn * fadeOut * (calm ? 0.18 : 0.27);
+        }
       }
-      pGeo.attributes.position.needsUpdate = true;
+      activeWisps = wisps;
+      attrPos.needsUpdate = true;
+      attrAlpha.needsUpdate = true;
+      attrSize.needsUpdate = true;
+      attrRot.needsUpdate = true;
       if (!any) pActive--;
     }
 
+    let disposed = false;
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      for (let i = 0; i < ownedGeos.length; i++) {
+        const g = ownedGeos[i];
+        if (g && !(g.userData && g.userData.shared) && typeof g.dispose === "function") g.dispose();
+      }
+      for (let i = 0; i < ownedMats.length; i++) {
+        const m = ownedMats[i];
+        if (m && !(m.userData && m.userData.shared) && typeof m.dispose === "function") m.dispose();
+      }
+      ownedGeos.length = 0;
+      ownedMats.length = 0;
+    }
+
     return {
-      ovenGlow, ovenGlowMat, trayCookies, plateGrp, cookieGrp,
+      ovenGlow, ovenGlowMat, lightUniforms, trayCookies, slideInTrayCookie, stepTraySlide,
+      plateGrp, cookieGrp,
       baseMesh, frostMesh, swirlMesh, baseGeoMap, frostGeoMap, swirlGeoMap,
       frostMat, swirlMat, toppingInst, giftGrp, lidPivot,
       hitTargets: [baseMesh, frostMesh, plateHit, trayHit].concat(bowlHits),
-      burst, stepParticles
+      burst, spawnWisp, stepParticles, dispose
     };
   }
 
@@ -977,6 +1409,15 @@
     let totalToppingsPlaced = 0;
     let lastHadStreak = false;
     let ovenFlare = 0;
+    let bakerBounce = 0;
+    let lastPop = null;
+    let lastCalm = null;
+    let lastLite = null;
+    let lastReduce = null;
+    let showcaseSparkleT = 0;
+    let celebrateTimer = null;
+    let stoolGeo = null;
+    const isCalm = () => !!(SD.save && SD.save.settings && SD.save.settings.calmMode);
 
     let premium = false;          // this order was answered right
     let undoStack = [];
@@ -1000,25 +1441,50 @@
     const stoolH = Math.max(0, SD.Kid.gradeProfile(5).shY - (kid._shY || 9));
     if (stoolH > 0.02) {
       const st = (x, y, z, w, h, d, c, c2) => ({ g: new THREE.BoxGeometry(w, h, d), c, c2, p: [x, y, z] });
-      const stool = new THREE.Mesh(E.merge([
+      stoolGeo = E.merge([
         st(0, stoolH - 0.03, 0, 0.78, 0.06, 0.62, 0xa46837, 0xd19458),
         st(-0.33, (stoolH - 0.06) / 2, 0, 0.07, stoolH - 0.06, 0.54, 0x764726, 0x9e683a), st(0.33, (stoolH - 0.06) / 2, 0, 0.07, stoolH - 0.06, 0.54, 0x764726, 0x9e683a),
         st(0, (stoolH - 0.06) * 0.45, 0, 0.62, 0.05, 0.08, 0xc93b47, 0xe65662)
-      ]), E.vmat());
+      ]);
+      const stool = new THREE.Mesh(stoolGeo, E.vmat());
       stool.position.set(KID_POS.x, DECK_Y, KID_POS.z); stool.rotation.y = KID_POS.face; ctx.add(stool);
     }
-    kid.root.position.y = DECK_Y + stoolH;
+    const baseKidY = DECK_Y + stoolH;
+    kid.root.position.y = baseKidY;
     let short = isShort();
     ctx.camera(CAM_POS, short ? CAM_LOOK_SHORT : CAM_LOOK, true);
 
     kid.poseHook = (k, dt) => {
       if (k.act) return;
+      const calm = isCalm();
+      const reduce = !!E.reduceMotion;
       if (phase === "decorate") {
-        const bob = Math.sin(k.t * 2.6);
-        k.torso.rotation.z += bob * 0.03;
         k.head.rotation.y += (0.34 - k.head.rotation.y) * Math.min(1, dt * 4);
+        if (!reduce) {
+          const amp = calm ? 0.5 : 1;
+          const bob = Math.sin(k.t * (calm ? 1.9 : 3.2));
+          k.torso.rotation.z += bob * 0.032 * amp;
+          k.torso.rotation.x += Math.abs(bob) * 0.015 * amp;
+          if (k.root) k.root.position.y = baseKidY + Math.max(0, bob) * 0.024 * amp + bakerBounce * 0.14 * amp;
+        } else if (k.root) {
+          k.root.position.y = baseKidY;
+        }
+      } else if (phase === "box") {
+        k.head.rotation.y += (0.46 - k.head.rotation.y) * Math.min(1, dt * 5);
+        if (!reduce && k.root) {
+          const amp = calm ? 0.5 : 1;
+          k.root.position.y = baseKidY + Math.abs(Math.sin(k.t * 4.5)) * 0.035 * amp;
+        }
       } else if (phase === "showcase") {
-        k.head.rotation.y += Math.sin(k.t * 2) * 0.08;
+        if (!reduce) {
+          const amp = calm ? 0.5 : 1;
+          k.head.rotation.y += Math.sin(k.t * (calm ? 1.4 : 2.4)) * 0.08 * amp;
+          if (k.root) k.root.position.y = baseKidY + Math.abs(Math.sin(k.t * (calm ? 2.2 : 4.2))) * 0.045 * amp;
+        } else if (k.root) {
+          k.root.position.y = baseKidY;
+        }
+      } else if (k.root) {
+        k.root.position.y = baseKidY;
       }
     };
 
@@ -1028,16 +1494,49 @@
     if (oldLayer) oldLayer.remove();
     const layer = document.createElement("div");
     layer.id = "sdBakeryLayer";
-    layer.innerHTML = `<div class="bk-tray-hint">👆 Tap cookie to decorate!</div><div class="bk-bar"></div>`;
+    layer.innerHTML = `<div class="bk-tray-hint">👆 Tap cookie to decorate!</div><div class="bk-celebrate" aria-hidden="true"></div><div class="bk-bar"></div>`;
     document.body.appendChild(layer);
     const barEl = layer.querySelector(".bk-bar");
     const hintEl = layer.querySelector(".bk-tray-hint");
+    const celebrateEl = layer.querySelector(".bk-celebrate");
     const flyers = [];
     let showcaseEl = null;
+    let barDirty = true;
+    let lastBarH = 220;
+    const onResize = () => { barDirty = true; };
+    window.addEventListener("resize", onResize);
+
+    function syncLayerModes() {
+      const calm = isCalm();
+      const reduce = !!E.reduceMotion;
+      const lite = !!E.lite;
+      if (calm !== lastCalm) { lastCalm = calm; layer.classList.toggle("sd-calm", calm); }
+      if (reduce !== lastReduce) { lastReduce = reduce; layer.classList.toggle("sd-reduce", reduce); }
+      if (lite !== lastLite) { lastLite = lite; layer.classList.toggle("sd-lite", lite); }
+    }
+    syncLayerModes();
+
+    function showCelebrate(text) {
+      if (!celebrateEl) return;
+      if (celebrateTimer) { clearTimeout(celebrateTimer); celebrateTimer = null; }
+      celebrateEl.textContent = text;
+      celebrateEl.classList.add("show");
+      celebrateTimer = setTimeout(() => {
+        if (celebrateEl) celebrateEl.classList.remove("show");
+        celebrateTimer = null;
+      }, E.reduceMotion ? 1100 : 1450);
+    }
 
     ctx.bakeryCleanup = () => {
+      if (celebrateTimer) { clearTimeout(celebrateTimer); celebrateTimer = null; }
+      window.removeEventListener("resize", onResize);
       if (A && A.ambient) A.ambient("fireplace", 0);
       if (A && A.hush) A.hush();
+      if (scene && scene.dispose) scene.dispose();
+      if (stoolGeo && !(stoolGeo.userData && stoolGeo.userData.shared) && typeof stoolGeo.dispose === "function") {
+        stoolGeo.dispose();
+      }
+      stoolGeo = null;
       layer.remove();
       flyers.forEach((f) => f.remove());
       flyers.length = 0;
@@ -1144,11 +1643,17 @@
       syncAllToppings();
       if (animate) {
         sfx("pop");
-        scene.cookieGrp.scale.set(0.84, 0.84, 0.84);
-        tween(0.24, (k) => {
-          const s = 0.84 + 0.16 * easeOutBack(k);
-          scene.cookieGrp.scale.set(s, s, s);
-        });
+        lastPop = { kind: "shape", id: shapeId };
+        if (!E.reduceMotion) {
+          bakerBounce = Math.max(bakerBounce, 0.55);
+          scene.cookieGrp.scale.set(0.84, 0.84, 0.84);
+          tween(0.24, (k) => {
+            const s = 0.84 + 0.16 * easeOutBack(k);
+            scene.cookieGrp.scale.set(s, s, s);
+          });
+        } else {
+          scene.cookieGrp.scale.set(1, 1, 1);
+        }
       }
       syncHook();
     }
@@ -1166,21 +1671,34 @@
       if (animate) {
         sfx("pour");
         sfx("pop");
-        scene.frostMesh.scale.set(0.86, 0.05, 0.86);
-        scene.swirlMesh.scale.set(0.86, 0.05, 0.86);
-        scene.plateGrp.updateMatrixWorld(true);
-        const wp = scene.cookieGrp.getWorldPosition(new THREE.Vector3());
-        scene.burst(wp.x, wp.y + 0.18, wp.z, fr.hex, 12, 0.9);
-        tween(0.28, (k) => {
-          const e = easeOutBack(k);
-          const xz = 0.86 + 0.14 * e;
-          const sy = Math.max(0.05, e);
-          scene.frostMesh.scale.set(xz, sy, xz);
-          scene.swirlMesh.scale.set(xz, sy, xz);
-        });
+        lastPop = { kind: "frost", id: frostId };
+        if (!E.reduceMotion) {
+          bakerBounce = Math.max(bakerBounce, 0.72);
+          scene.frostMesh.scale.set(0.84, 0.05, 0.84);
+          scene.swirlMesh.scale.set(0.82, 0.05, 0.82);
+          scene.swirlMesh.rotation.y = -0.34;
+          scene.plateGrp.updateMatrixWorld(true);
+          const wp = scene.cookieGrp.getWorldPosition(new THREE.Vector3());
+          scene.burst(wp.x, wp.y + 0.18, wp.z, fr.hex, 12, 0.9);
+          scene.spawnWisp(wp.x, wp.y + 0.22, wp.z, 0.72);
+          const twistAmp = isCalm() ? 0.14 : 0.34;
+          tween(0.32, (k) => {
+            const e = easeOutBack(k);
+            const xz = 0.84 + 0.16 * e;
+            const sy = Math.max(0.05, e);
+            scene.frostMesh.scale.set(xz, sy, xz);
+            scene.swirlMesh.scale.set(xz, sy, xz);
+            scene.swirlMesh.rotation.y = -twistAmp * (1 - Math.min(1, k * 1.15));
+          });
+        } else {
+          scene.frostMesh.scale.set(1, 1, 1);
+          scene.swirlMesh.scale.set(1, 1, 1);
+          scene.swirlMesh.rotation.y = 0;
+        }
       } else {
         scene.frostMesh.scale.set(1, 1, 1);
         scene.swirlMesh.scale.set(1, 1, 1);
+        scene.swirlMesh.rotation.y = 0;
       }
       hintEl.classList.remove("show");
       syncHook();
@@ -1219,14 +1737,19 @@
       }
       syncToppingInst(topId);
       sfx(top.sfx);
-      scene.plateGrp.updateMatrixWorld(true);
-      const wp = scene.cookieGrp.getWorldPosition(new THREE.Vector3());
-      scene.burst(wp.x, wp.y + 0.24, wp.z, top.colors[0], 8, 0.75);
-      scene.cookieGrp.scale.set(1.06, 0.94, 1.06);
-      tween(0.16, (k) => {
-        const s = 1 + (1 - k) * 0.05;
-        scene.cookieGrp.scale.set(s, 1 / s, s);
-      });
+      lastPop = { kind: "top", id: topId };
+      if (!E.reduceMotion) {
+        bakerBounce = Math.max(bakerBounce, 0.45);
+        scene.plateGrp.updateMatrixWorld(true);
+        const wp = scene.cookieGrp.getWorldPosition(new THREE.Vector3());
+        scene.burst(wp.x, wp.y + 0.24, wp.z, top.colors[0], 8, 0.75);
+        const sq = isCalm() ? 0.03 : 0.055;
+        scene.cookieGrp.scale.set(1 + sq, 1 - sq, 1 + sq);
+        tween(0.18, (k) => {
+          const s = 1 + (1 - k) * sq;
+          scene.cookieGrp.scale.set(s, 1 / s, s);
+        });
+      }
       hintEl.classList.remove("show");
       syncHook();
       return true;
@@ -1302,11 +1825,23 @@
       syncAllToppings();
       scene.cookieGrp.position.set(0, 0.046, 0);
       scene.cookieGrp.rotation.set(0, 0, 0);
-      scene.cookieGrp.scale.setScalar(0.01);
+      scene.swirlMesh.rotation.y = 0;
       scene.cookieGrp.visible = true;
-      tween(0.32, (k) => {
-        scene.cookieGrp.scale.setScalar(Math.max(0.01, easeOutBack(k)));
-      });
+      if (E.reduceMotion) {
+        scene.cookieGrp.scale.setScalar(1);
+      } else {
+        // silky slide-spring onto the display plate from the warm baking tray
+        const slideMul = isCalm() ? 0.5 : 1;
+        scene.cookieGrp.position.set(-0.78 * slideMul, 0.24 * slideMul, 0.1 * slideMul);
+        scene.cookieGrp.scale.setScalar(0.32);
+        tween(0.42, (k) => {
+          const e = easeOutBack(k);
+          const settle = 1 - Math.min(1, e);
+          scene.cookieGrp.position.set(-0.78 * slideMul * settle, 0.046 + 0.2 * slideMul * Math.sin(k * Math.PI), 0.1 * slideMul * settle);
+          scene.cookieGrp.rotation.z = 0.14 * slideMul * (1 - k) * Math.sin(k * Math.PI * 2);
+          scene.cookieGrp.scale.setScalar(Math.max(0.01, 0.32 + 0.68 * e));
+        });
+      }
       syncHook();
     }
 
@@ -1316,19 +1851,21 @@
       const streakBadge = streak >= 2
         ? `<span class="bk-streak">${streak >= 3 ? "🔥" : "⭐"} ${streak}x Streak</span>`
         : "";
+      const pop = lastPop;
+      lastPop = null;
       const shapeBtns = SHAPES.map((s) => `
-        <button type="button" class="bk-shape" data-shape="${s.id}" aria-pressed="${curShape === s.id}" aria-label="${U.esc(s.label)} shape">
+        <button type="button" class="bk-shape${pop && pop.kind === "shape" && pop.id === s.id ? " bk-just-popped" : ""}" data-shape="${s.id}" aria-pressed="${curShape === s.id}" aria-label="${U.esc(s.label)} shape">
           <span aria-hidden="true">${s.icon}</span><span>${U.esc(s.label)}</span>
         </button>`).join("");
 
       const frostBtns = FROSTINGS.map((f) => `
-        <button type="button" class="bk-frost${!curFrosting ? " pulse" : ""}" data-frost="${f.id}"
+        <button type="button" class="bk-frost${!curFrosting ? " pulse" : ""}${pop && pop.kind === "frost" && pop.id === f.id ? " bk-just-popped" : ""}" data-frost="${f.id}"
           aria-pressed="${curFrosting === f.id}" aria-label="${U.esc(f.name)} frosting" title="${U.esc(f.name)}"
           style="background:${f.css};border-color:${f.id === "vanilla" ? "#8a5a32" : "#1d2b4f"}"></button>`).join("");
 
       const topBtns = TOPPINGS.filter((t) => premium || t.id === BASIC_TOPPING).map((t) => {
         const n = toppingList[t.id].length;
-        return `<button type="button" class="bk-top" data-top="${t.id}" aria-pressed="${activeToppingBrush === t.id}" aria-label="Add ${U.esc(t.label)}">
+        return `<button type="button" class="bk-top${pop && pop.kind === "top" && pop.id === t.id ? " bk-just-popped" : ""}" data-top="${t.id}" aria-pressed="${activeToppingBrush === t.id}" aria-label="Add ${U.esc(t.label)}">
           <span aria-hidden="true">${t.icon}</span><span>${U.esc(t.short)}</span>${n ? `<span class="bk-cnt">${n}</span>` : ""}
         </button>`;
       }).join("") + (premium ? "" : `<span class="bk-more">Right answers add stars, mallows &amp; pearls.</span>`);
@@ -1345,7 +1882,7 @@
             <button type="button" class="btn white bk-mini-btn" data-act="undo"${undoStack.length ? "" : " disabled"}>↩️ Undo</button>
             <button type="button" class="btn white bk-mini-btn" data-act="clear">🧹 Clear</button>
             <button type="button" class="btn bk-mini-btn" data-act="surprise">🎲 Surprise!</button>
-            <button type="button" class="btn green bk-box-btn" data-act="box">Box It! ✨</button>
+            <button type="button" class="btn green bk-box-btn${curFrosting ? " bk-ready" : ""}" data-act="box">Box It! ✨</button>
           </div>
         </div>
         <div class="bk-groups">
@@ -1354,6 +1891,7 @@
           <div class="bk-grp"><div class="bk-lbl"><span>${premium ? "3D Toppings" : "Topping"}</span><span>Tap plate too!</span></div><div class="bk-row">${topBtns}</div></div>
         </div>`;
       if (at) barEl.querySelector(".bk-groups").scrollTop = at;
+      barDirty = true;
 
       barEl.querySelectorAll("[data-shape]").forEach((b) => {
         b.onclick = () => {
@@ -1508,16 +2046,39 @@
         w.fn(k);
         if (k >= 1) { tweens.splice(i, 1); w.res(); }
       }
-      scene.stepParticles(dt);
-      if (ovenFlare > 0) ovenFlare = Math.max(0, ovenFlare - dt * 1.4);
-      scene.ovenGlowMat.opacity = 0.42 + 0.14 * Math.sin(t * 7.5) + ovenFlare * 0.42;
-      scene.ovenGlow.scale.setScalar(1 + 0.08 * Math.sin(t * 9.2) + ovenFlare * 0.35);
+      scene.stepParticles(dt, t);
+      scene.stepTraySlide(dt);
+      const calm = isCalm();
+      const reduce = !!E.reduceMotion;
+      const lite = !!E.lite;
+      syncLayerModes();
+      if (ovenFlare > 0) ovenFlare = Math.max(0, ovenFlare - dt * (calm ? 1.0 : 1.3));
+      if (bakerBounce > 0) bakerBounce = Math.max(0, bakerBounce - dt * 3.4);
+      const lu = scene.lightUniforms;
+      lu.uTime.value = t;
+      lu.uFlare.value = ovenFlare;
+      lu.uCalm.value = calm ? 1 : 0;
+      lu.uReduce.value = reduce ? 1 : 0;
+      scene.ovenGlowMat.uniforms.uLite.value = lite ? 1 : 0;
+      const flareScale = reduce ? 1 : (1 + 0.055 * Math.sin(t * (calm ? 4.5 : 8.2)) + ovenFlare * (calm ? 0.16 : 0.3));
+      scene.ovenGlow.scale.setScalar(flareScale);
 
-      if (short !== isShort()) { short = !short; ctx.camera(CAM_POS, short ? CAM_LOOK_SHORT : CAM_LOOK, true); }   // the phone was turned
+      if (phase === "showcase" && !reduce) {
+        showcaseSparkleT -= dt;
+        if (showcaseSparkleT <= 0) {
+          showcaseSparkleT = calm ? 2.6 : 1.35;
+          scene.burst(BOX_POS[0], BOX_POS[1] + 0.72, BOX_POS[2], 0xffd34a, calm ? 8 : 14, calm ? 0.9 : 1.25);
+        }
+      }
+
+      if (short !== isShort()) { short = !short; barDirty = true; ctx.camera(CAM_POS, short ? CAM_LOOK_SHORT : CAM_LOOK, true); }   // the phone was turned
       if (phase === "decorate" && hintEl.classList.contains("show")) {
+        if (barDirty) { lastBarH = barEl.offsetHeight || lastBarH; barDirty = false; }
         hintV.set(PLATE_POS[0], PLATE_POS[1] + 0.78, PLATE_POS[2]);
         E.toScreen(hintV, hintSp);
-        const hx = Math.round(hintSp.x), hy = Math.min(Math.round(hintSp.y), window.innerHeight - barEl.offsetHeight - 42);   // never behind the buttons
+        const hx = Math.round(hintSp.x);
+        const minY = window.innerWidth <= 520 ? 96 : 64;
+        const hy = Math.max(minY, Math.min(Math.round(hintSp.y), window.innerHeight - lastBarH - 42));   // clear of HUD chips and buttons
         if (hx !== lastHintX || hy !== lastHintY) {
           lastHintX = hx; lastHintY = hy;
           hintEl.style.left = hx + "px";
@@ -1626,11 +2187,15 @@
 
       // Oven bakes the batch!
       ovenFlare = 1;
+      bakerBounce = Math.max(bakerBounce, 0.9);
       sfx("pour");
       scene.burst(OVEN_POS[0] + 0.2, OVEN_POS[1] + 0.45, OVEN_POS[2] + 0.7, ok ? 0xffd34a : 0xfff0d4, 14, 1.0);
+      scene.spawnWisp(OVEN_POS[0] + 0.1, OVEN_POS[1] + 0.65, OVEN_POS[2] + 0.72, 1.25);
       scene.trayCookies.visible = true;
       scene.trayCookies.count = roundIdx + 1;
+      scene.slideInTrayCookie(roundIdx);
       scene.burst(TRAY_POS[0], TRAY_POS[1] + 0.15, TRAY_POS[2], 0xfff5e4, 8, 0.8);
+      scene.spawnWisp(TRAY_POS[0], TRAY_POS[1] + 0.18, TRAY_POS[2], 1.0);
 
       if (ok) {
         rightCount++;
@@ -1727,14 +2292,23 @@
       scene.cookieGrp.rotation.set(0, 0, 0);
       scene.cookieGrp.scale.setScalar(1);
 
-      // Close ribbon lid with joyful bounce
+      // Close ribbon lid with joyful bounce + golden sparkle celebration
       await tween(0.24, (k) => { scene.lidPivot.rotation.x = -1.65 * (1 - easeInOut(k)); });
       if (!ctx.alive) return;
       sfx("jingle");
       sfx("sparkle");
-      scene.burst(BOX_POS[0], BOX_POS[1] + 0.55, BOX_POS[2], 0xffcf4a, 16, 1.15);
+      ovenFlare = Math.max(ovenFlare, 0.42);
+      bakerBounce = 1.0;
+      scene.burst(BOX_POS[0], BOX_POS[1] + 0.55, BOX_POS[2], 0xffcf4a, 18, 1.18);
+      scene.burst(BOX_POS[0], BOX_POS[1] + 0.68, BOX_POS[2], 0xfff2b2, 12, 0.92);
+      if (premium) {
+        scene.burst(BOX_POS[0], BOX_POS[1] + 0.62, BOX_POS[2], 0xffb69e, 10, 1.05);
+        showCelebrate(streak >= 3 ? `✨ ${streak}x Golden Streak!` : "✨ Order Complete!");
+      } else {
+        showCelebrate("🎁 Cookie Boxed!");
+      }
       tween(0.2, (k) => {
-        const s = 1 + Math.sin(k * Math.PI) * 0.12;
+        const s = E.reduceMotion ? 1 : (1 + Math.sin(k * Math.PI) * 0.12);
         scene.giftGrp.scale.set(s, 1 / s, s);
       });
 
@@ -1756,6 +2330,7 @@
 
     /* ---------- Celebratory Bakery Box Showcase ---------- */
     phase = "showcase";
+    showcaseSparkleT = isCalm() ? 2.6 : 1.35;
     syncHook();
     scene.giftGrp.visible = true;
     scene.giftGrp.scale.setScalar(1);
@@ -1773,7 +2348,7 @@
     const cardsHtml = boxedCookies.map((ck, idx) => {
       const sh = SHAPES.find((s) => s.id === ck.shape) || SHAPES[0];
       const pic = ck.img ? `<img alt="${U.esc(sh.label)} cookie" src="${ck.img}">` : cookieSvg(ck);
-      return `<div class="bk-sc-slot">
+      return `<div class="bk-sc-slot" style="--i:${idx}">
         <div class="bk-sc-pic">${pic}</div>
         <div class="bk-sc-name">${sh.icon} #${idx + 1} ${U.esc(sh.label)}</div>
       </div>`;
