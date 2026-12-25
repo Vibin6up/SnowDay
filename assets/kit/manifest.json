@@ -3199,6 +3199,83 @@
       "source_hash": "a6649e600299acb9",
       "slot": "eyes"
     },
+    "dev_hearing_aid": {
+      "class": "device",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Behind-the-ear hearing aids",
+      "file": "dev_hearing_aid.glb",
+      "bytes": 13312,
+      "gzip": 5545,
+      "sha256": "1042c4d90eee2c66e883a0b4086810f3ad198f89dd12370856812c57b668179b",
+      "tris": [
+        352,
+        148,
+        48
+      ],
+      "verts": [
+        192,
+        86,
+        28
+      ],
+      "lo": [
+        -0.2449,
+        0.0558,
+        -0.071
+      ],
+      "hi": [
+        0.2449,
+        0.1406,
+        -0.0015
+      ],
+      "sockets": [],
+      "shapes": [],
+      "source": "art/devices/dev_hearing_aid.py",
+      "source_hash": "c28b9db5046d5276",
+      "slot": "ear_device",
+      "fit": "both"
+    },
+    "dev_wheelchair": {
+      "class": "ride",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Winter wheelchair",
+      "file": "dev_wheelchair.glb",
+      "bytes": 78952,
+      "gzip": 32136,
+      "sha256": "42f8c6492194072aef0b4aaf1e9c57a3e0d4d9df5748e2fcf9422b2378204b17",
+      "tris": [
+        2536,
+        1332,
+        456
+      ],
+      "verts": [
+        1408,
+        766,
+        264
+      ],
+      "lo": [
+        -0.398,
+        0.0,
+        -0.419
+      ],
+      "hi": [
+        0.398,
+        1.0978,
+        0.442
+      ],
+      "sockets": [
+        "footL",
+        "footR",
+        "gripL",
+        "gripR",
+        "petSeat",
+        "seat"
+      ],
+      "shapes": [],
+      "source": "art/devices/dev_wheelchair.py",
+      "source_hash": "ebdd762aab9a24b3"
+    },
     "ear_phones": {
       "class": "ear_item",
       "version": 3,
@@ -5617,6 +5694,334 @@
         }
       }
     },
+    "hood_bear": {
+      "class": "hat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Polar Cub hood",
+      "file": "hood_bear.glb",
+      "bytes": 24184,
+      "gzip": 10534,
+      "sha256": "4004ce816ad37610d73ab039e0a820ef0589d6ca481c49a4d9949096e759830c",
+      "tris": [
+        762,
+        354,
+        88
+      ],
+      "verts": [
+        401,
+        193,
+        56
+      ],
+      "lo": [
+        -0.2937,
+        0.0527,
+        -0.3129
+      ],
+      "hi": [
+        0.2937,
+        0.514,
+        0.2712
+      ],
+      "sockets": [
+        "top"
+      ],
+      "shapes": [],
+      "source": "art/hats/hood_bear.py",
+      "source_hash": "3b255768d3252f29",
+      "slot": "head_top",
+      "fit": "cap",
+      "covers": [
+        "hair_top"
+      ]
+    },
+    "hood_bunny": {
+      "class": "hat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Snow Bunny hood",
+      "file": "hood_bunny.glb",
+      "bytes": 20744,
+      "gzip": 9368,
+      "sha256": "7c0e2f609a3a6e3710ad8ec014e28b52fc3b78be97bc229b076a99a93bc3e9fa",
+      "tris": [
+        626,
+        266,
+        96
+      ],
+      "verts": [
+        333,
+        149,
+        60
+      ],
+      "lo": [
+        -0.298,
+        0.0546,
+        -0.3078
+      ],
+      "hi": [
+        0.2887,
+        0.842,
+        0.2669
+      ],
+      "sockets": [
+        "top"
+      ],
+      "shapes": [],
+      "source": "art/hats/hood_bunny.py",
+      "source_hash": "0d0e1c93e3f7dc1c",
+      "slot": "head_top",
+      "fit": "cap",
+      "covers": [
+        "hair_top"
+      ]
+    },
+    "hood_cat": {
+      "class": "hat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Snow Kitty hood",
+      "file": "hood_cat.glb",
+      "bytes": 19464,
+      "gzip": 8587,
+      "sha256": "d95f7a122bfc03f0ee8bc0acd6e386af2376fe9fdebe6ee6b9c12a11acaaba4e",
+      "tris": [
+        566,
+        254,
+        72
+      ],
+      "verts": [
+        311,
+        147,
+        50
+      ],
+      "lo": [
+        -0.2887,
+        0.0546,
+        -0.308
+      ],
+      "hi": [
+        0.2887,
+        0.582,
+        0.2667
+      ],
+      "sockets": [
+        "top"
+      ],
+      "shapes": [],
+      "source": "art/hats/hood_cat.py",
+      "source_hash": "63d1fead3290340d",
+      "slot": "head_top",
+      "fit": "cap",
+      "covers": [
+        "hair_top"
+      ]
+    },
+    "hood_dog": {
+      "class": "hat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Cozy Puppy hood",
+      "file": "hood_dog.glb",
+      "bytes": 18128,
+      "gzip": 8286,
+      "sha256": "f1d7ddb6c7c96423bb03299f2f524d7c06fcf2fc5d2f771867d6a28e6c3a3b80",
+      "tris": [
+        530,
+        226,
+        80
+      ],
+      "verts": [
+        281,
+        125,
+        52
+      ],
+      "lo": [
+        -0.3271,
+        0.0099,
+        -0.3374
+      ],
+      "hi": [
+        0.3271,
+        0.5014,
+        0.293
+      ],
+      "sockets": [
+        "top"
+      ],
+      "shapes": [],
+      "source": "art/hats/hood_dog.py",
+      "source_hash": "ad97c06fd66f70b3",
+      "slot": "head_top",
+      "fit": "band",
+      "covers": [
+        "hair_top"
+      ]
+    },
+    "hood_fox": {
+      "class": "hat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Arctic Fox hood",
+      "file": "hood_fox.glb",
+      "bytes": 19456,
+      "gzip": 8632,
+      "sha256": "826090981b432be1e194907f580651ebb38eeff03727eac212b006a9dd1b1d16",
+      "tris": [
+        566,
+        254,
+        72
+      ],
+      "verts": [
+        311,
+        147,
+        50
+      ],
+      "lo": [
+        -0.2887,
+        0.0546,
+        -0.3079
+      ],
+      "hi": [
+        0.2887,
+        0.648,
+        0.2671
+      ],
+      "sockets": [
+        "top"
+      ],
+      "shapes": [],
+      "source": "art/hats/hood_fox.py",
+      "source_hash": "b86713d0437402ee",
+      "slot": "head_top",
+      "fit": "cap",
+      "covers": [
+        "hair_top"
+      ]
+    },
+    "hood_owl": {
+      "class": "hat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Snowy Owl hood",
+      "file": "hood_owl.glb",
+      "bytes": 20248,
+      "gzip": 9113,
+      "sha256": "fe7af08f2d68fb01ec2721ab8c5266f9a54c310789fa7b74f506a76033748fc1",
+      "tris": [
+        550,
+        298,
+        88
+      ],
+      "verts": [
+        303,
+        171,
+        60
+      ],
+      "lo": [
+        -0.294,
+        0.0546,
+        -0.3081
+      ],
+      "hi": [
+        0.294,
+        0.524,
+        0.304
+      ],
+      "sockets": [
+        "top"
+      ],
+      "shapes": [],
+      "source": "art/hats/hood_owl.py",
+      "source_hash": "3d85e64982cd1245",
+      "slot": "head_top",
+      "fit": "cap",
+      "covers": [
+        "hair_top"
+      ]
+    },
+    "hood_penguin": {
+      "class": "hat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Penguin hood",
+      "file": "hood_penguin.glb",
+      "bytes": 17360,
+      "gzip": 7997,
+      "sha256": "d20830ac85d9745e03f3720efd9747277e7a84da1dff8b15dd078616dfb3dbc0",
+      "tris": [
+        482,
+        238,
+        64
+      ],
+      "verts": [
+        259,
+        133,
+        42
+      ],
+      "lo": [
+        -0.2887,
+        0.0546,
+        -0.3077
+      ],
+      "hi": [
+        0.2887,
+        0.531,
+        0.376
+      ],
+      "sockets": [
+        "top"
+      ],
+      "shapes": [],
+      "source": "art/hats/hood_penguin.py",
+      "source_hash": "9ef0778b746e5cdf",
+      "slot": "head_top",
+      "fit": "cap",
+      "covers": [
+        "hair_top"
+      ]
+    },
+    "hood_snowman": {
+      "class": "hat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Snowman hood",
+      "file": "hood_snowman.glb",
+      "bytes": 20284,
+      "gzip": 9567,
+      "sha256": "162f7a6a0b65daffb3c90aa8620d5920f559e6a2a6fd1e1212fd321a22217ec9",
+      "tris": [
+        576,
+        310,
+        78
+      ],
+      "verts": [
+        306,
+        169,
+        51
+      ],
+      "lo": [
+        -0.2927,
+        0.0531,
+        -0.312
+      ],
+      "hi": [
+        0.2927,
+        0.6378,
+        0.2698
+      ],
+      "sockets": [
+        "top"
+      ],
+      "shapes": [],
+      "source": "art/hats/hood_snowman.py",
+      "source_hash": "fb2e6ce46a7ef066",
+      "slot": "head_top",
+      "fit": "cap",
+      "covers": [
+        "hair_top"
+      ]
+    },
     "hut_fishing": {
       "class": "building",
       "version": 1,
@@ -6944,6 +7349,294 @@
       "source": "art/buildings/stall_cocoa.py",
       "source_hash": "8bdebe8d2966d63b"
     },
+    "suit_bird": {
+      "class": "coat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Winged bird onesie",
+      "file": "suit_bird.glb",
+      "bytes": 54864,
+      "gzip": 21810,
+      "sha256": "d5bca7fc06352d8aebd02881285f78f9a2b5616d642eeca0f9c60cd822b88169",
+      "tris": [
+        1484,
+        732,
+        192
+      ],
+      "verts": [
+        768,
+        388,
+        108
+      ],
+      "lo": [
+        -0.4443,
+        0.6664,
+        -0.305
+      ],
+      "hi": [
+        0.4443,
+        1.3842,
+        0.198
+      ],
+      "sockets": [
+        "hood"
+      ],
+      "shapes": [],
+      "source": "art/clothes/suit_bird.py",
+      "source_hash": "b7db2b86991d0dc7",
+      "slot": "torso",
+      "covers": [
+        "spine",
+        "chest",
+        "neck",
+        "shoulderL",
+        "shoulderR",
+        "armL",
+        "armR",
+        "foreL",
+        "foreR"
+      ]
+    },
+    "suit_bunny": {
+      "class": "coat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Snow Bunny / Cub onesie",
+      "file": "suit_bunny.glb",
+      "bytes": 52956,
+      "gzip": 21157,
+      "sha256": "d3d6ff5ee6c8b2febc7bca25f4fa2ce43d4ae38285b606f1272beaa7d3043aac",
+      "tris": [
+        1444,
+        688,
+        148
+      ],
+      "verts": [
+        766,
+        371,
+        86
+      ],
+      "lo": [
+        -0.4443,
+        0.6668,
+        -0.2983
+      ],
+      "hi": [
+        0.4443,
+        1.3842,
+        0.2032
+      ],
+      "sockets": [
+        "hood"
+      ],
+      "shapes": [],
+      "source": "art/clothes/suit_bunny.py",
+      "source_hash": "87682acbd245bb2e",
+      "slot": "torso",
+      "covers": [
+        "spine",
+        "chest",
+        "neck",
+        "shoulderL",
+        "shoulderR",
+        "armL",
+        "armR",
+        "foreL",
+        "foreR"
+      ]
+    },
+    "suit_cat": {
+      "class": "coat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Snow Kitty onesie",
+      "file": "suit_cat.glb",
+      "bytes": 50280,
+      "gzip": 20182,
+      "sha256": "63c307c7562e507f916fdb312cedba1593c33c87628da7f31ab8549f1dd3b760",
+      "tris": [
+        1372,
+        672,
+        152
+      ],
+      "verts": [
+        708,
+        354,
+        84
+      ],
+      "lo": [
+        -0.4443,
+        0.6661,
+        -0.4691
+      ],
+      "hi": [
+        0.4443,
+        1.3842,
+        0.198
+      ],
+      "sockets": [
+        "hood"
+      ],
+      "shapes": [],
+      "source": "art/clothes/suit_cat.py",
+      "source_hash": "d6404d2fd1fac40c",
+      "slot": "torso",
+      "covers": [
+        "spine",
+        "chest",
+        "neck",
+        "shoulderL",
+        "shoulderR",
+        "armL",
+        "armR",
+        "foreL",
+        "foreR"
+      ]
+    },
+    "suit_dog": {
+      "class": "coat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Cozy Puppy onesie",
+      "file": "suit_dog.glb",
+      "bytes": 49240,
+      "gzip": 19756,
+      "sha256": "ac70cb27dadc307cb574f771c6c6543fadb3770af9e90b97c6723f8eac366d9a",
+      "tris": [
+        1340,
+        660,
+        144
+      ],
+      "verts": [
+        692,
+        348,
+        80
+      ],
+      "lo": [
+        -0.4443,
+        0.6661,
+        -0.3725
+      ],
+      "hi": [
+        0.4443,
+        1.3842,
+        0.198
+      ],
+      "sockets": [
+        "hood"
+      ],
+      "shapes": [],
+      "source": "art/clothes/suit_dog.py",
+      "source_hash": "4f5b1c8adf22dc23",
+      "slot": "torso",
+      "covers": [
+        "spine",
+        "chest",
+        "neck",
+        "shoulderL",
+        "shoulderR",
+        "armL",
+        "armR",
+        "foreL",
+        "foreR"
+      ]
+    },
+    "suit_fox": {
+      "class": "coat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Arctic Fox onesie",
+      "file": "suit_fox.glb",
+      "bytes": 50520,
+      "gzip": 20370,
+      "sha256": "61471087d826d511129b2bddd6b734951cc2b3c643e3fafef0abe66f12f10351",
+      "tris": [
+        1376,
+        680,
+        152
+      ],
+      "verts": [
+        710,
+        358,
+        84
+      ],
+      "lo": [
+        -0.4443,
+        0.6668,
+        -0.5738
+      ],
+      "hi": [
+        0.4443,
+        1.3842,
+        0.198
+      ],
+      "sockets": [
+        "hood"
+      ],
+      "shapes": [],
+      "source": "art/clothes/suit_fox.py",
+      "source_hash": "dacbec0344997122",
+      "slot": "torso",
+      "covers": [
+        "spine",
+        "chest",
+        "neck",
+        "shoulderL",
+        "shoulderR",
+        "armL",
+        "armR",
+        "foreL",
+        "foreR"
+      ]
+    },
+    "suit_snowman": {
+      "class": "coat",
+      "version": 1,
+      "contract": "1.4.0",
+      "title": "Snowman onesie",
+      "file": "suit_snowman.glb",
+      "bytes": 51212,
+      "gzip": 19573,
+      "sha256": "ef01f6b9ab21d97d1c6f23affd1b130df9f5b1dc351549a45b927b7c60e9eb1f",
+      "tris": [
+        1348,
+        684,
+        128
+      ],
+      "verts": [
+        730,
+        386,
+        70
+      ],
+      "lo": [
+        -0.4443,
+        0.667,
+        -0.1919
+      ],
+      "hi": [
+        0.4443,
+        1.3842,
+        0.216
+      ],
+      "sockets": [
+        "hood"
+      ],
+      "shapes": [],
+      "source": "art/clothes/suit_snowman.py",
+      "source_hash": "4a92342000f694f9",
+      "slot": "torso",
+      "covers": [
+        "spine",
+        "chest",
+        "neck",
+        "shoulderL",
+        "shoulderR",
+        "armL",
+        "armR",
+        "foreL",
+        "foreR"
+      ]
+    },
     "theme_aquarium": {
       "class": "building",
       "version": 2,
@@ -7712,10 +8405,10 @@
     }
   },
   "totals": {
-    "files": 102,
-    "bytes": 4872172,
-    "gzip": 2127715,
-    "tris_lod0": 127547,
+    "files": 118,
+    "bytes": 5433376,
+    "gzip": 2360328,
+    "tris_lod0": 143457,
     "clips": 36,
     "clip_bytes": 196900,
     "clip_gzip": 128656
