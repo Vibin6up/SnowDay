@@ -57,7 +57,7 @@ test("main.js lazy-loads js/net/*.js behind flag/loopback; index.html stays clea
   const html = read("index.html");
   const main = read("js/main.js");
   assert.doesNotMatch(html, /src="js\/net\//, "index.html must not eagerly load js/net/*.js");
-  assert.match(main, /if \(flag === "off" && !loop\) return;/);
+  assert.match(main, /if \(!loop && \(flag === "off" \|\| !\(SD\.Account && SD\.Account\.user\)\)\) return;/);
   assert.match(main, /const NET_SCRIPTS = \[/);
   assert.match(main, /js\/net\/proto\.js/);
   assert.match(main, /js\/net\/capsules\.js/);
@@ -65,7 +65,7 @@ test("main.js lazy-loads js/net/*.js behind flag/loopback; index.html stays clea
   assert.match(main, /js\/net\/teacher_mod\.js/);
   assert.match(main, /js\/net\/porch_audio\.js/);
   assert.match(main, /js\/net\/street_events\.js/);
-  assert.match(main, /if \(mode !== "hub" \|\| !r \|\| r\.invisible \|\| r\.vis === 1\) return;/);
+  assert.match(main, /if \(mode !== "hub" \|\| !SD\.Town \|\| !r \|\| r\.invisible \|\| r\.vis === 1\) return;/);
   assert.match(main, /startLiveTownIfEnabled\(\);/);
   const stops = main.match(/stopLiveTown\(\);/g) || [];
   assert.ok(stops.length >= 4, `expected >=4 stopLiveTown() calls, got ${stops.length}`);
