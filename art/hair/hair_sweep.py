@@ -33,4 +33,4 @@ def build(lod, variant):
     f = H.clump_groove(f, [(-0.042, 0.370, 0.168), (0.050, 0.348, 0.198), (0.145, 0.284, 0.148)], r=0.0085, k=0.005)
     f = H.clump_groove(f, [(0.052, 0.386, -0.018), (0.140, 0.348, -0.068), (0.200, 0.274, -0.088)], r=0.009, k=0.006)
     f = cut(0.020, cut(0.012, f, H.EARS), H.NAPE)
-    return H.make(f, variant, lod, tris=(1320, 575, 108), seed=11, bumpy=0.0024, grain=0.10, light=0.62, ao_strength=0.68)
+    return H.make(f, variant, lod, tris=(1320, 575, 108), seed=11, bumpy=0.0024, grain=0.05, light=0.62, ao_strength=0.68)

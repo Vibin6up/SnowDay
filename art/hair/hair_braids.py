@@ -40,6 +40,6 @@ def build(lod, variant):
     tassel = path([(BEAD[0], BEAD[1] - 0.020, BEAD[2]), (BEAD[0] + 0.005, BEAD[1] - 0.048, BEAD[2] + 0.008)], [0.015, 0.025])
     plait = U(0.005, plait, bead, tassel)
     f = U(0.012, f, sym(plait))
-    p = H.make(f, variant, lod, tris=(1380, 595, 108), seed=53, bumpy=0.0026, grain=0.11, ties=[((BEAD[0], BEAD[1] + 0.004, BEAD[2]), 0.025)], light=0.58, ao_strength=0.72)
+    p = H.make(f, variant, lod, tris=(1380, 595, 108), seed=53, bumpy=0.0026, grain=0.05, ties=[((BEAD[0], BEAD[1] + 0.004, BEAD[2]), 0.025)], light=0.58, ao_strength=0.72)
     # each plait hangs from behind the ear and swings on its own sway bone, more toward the bead
     return H.sway(p, side=lambda v: sstep(0.075, -0.075, v[:, 1]) * sstep(0.120, 0.150, np.abs(v[:, 0])) * (v[:, 2] < 0.015) * 0.95)

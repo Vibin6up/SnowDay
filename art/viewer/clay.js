@@ -19,8 +19,13 @@
     "  float isEye = step(0.4, glow) * step(glow, 0.6);",
     "  float isIris = aux.y * isEye;",
     "  float isHair = step(0.85, sheen);",
+    "  float isWool = step(0.35, sheen) * step(sheen, 0.65);",
     "  float gk = grainK * fg * (1. - glow) * (1. - warm) * (1. - .6 * isHair);",                   // skin and eyes stay completely smooth
     "  N = normalize(N + (g - .5) * .14 * gk * normalize(cross(N, vec3(0., 1., .001)) + vec3(1e-5, 0., 0.)));",
+    "  #ifndef SD_LOW",
+    "  float rib = sin(O.x * 165. + O.z * 115.) * 0.65 + sin(O.y * 195.) * 0.35;",
+    "  N = normalize(N + normalize(cross(N, vec3(0., 0., 1.) + vec3(1e-4, 0., 0.))) * rib * 0.06 * isWool);",
+    "  #endif",
     "  float nd = dot(N, sunDir);",
     "  float d = (nd + wrap) / (1. + wrap);",
     // three soft bands of light: the storybook look. Edges are soft on purpose (hard edges show the triangles).
@@ -56,8 +61,8 @@
     "  vec3 T = normalize(vec3(0., 1., 0.) - N * N.y + vec3(1e-4, 0., 0.));",
     "  vec3 T1 = normalize(T + N * 0.20), T2 = normalize(T - N * 0.14);",
     "  float t1h = dot(T1, H), t2h = dot(T2, H);",
-    "  float s1 = pow(sqrt(max(0., 1. - t1h * t1h)), 22.);",
-    "  float s2 = pow(sqrt(max(0., 1. - t2h * t2h)), 40.);",
+    "  float s1 = pow(max(sqrt(max(0., 1. - t1h * t1h)), 0.), 22.);",
+    "  float s2 = pow(max(sqrt(max(0., 1. - t2h * t2h)), 0.), 40.);",
     "  c += (mix(a, litC, 0.55) * s1 * 0.28 + a * vec3(1.18, 1.05, 0.90) * s2 * 0.22) * smoothstep(-0.25, 0.35, nd) * (.45 + .55 * b) * isHair;",
     "  c += a * sheen * .30 * (1. - 0.55 * isHair) * pow(max(1. - abs(dot(N, V)), 0.), 1.6) * (.5 + .5 * b);",  // nap of wool, soft hair rim
     // upper-eyelid occlusion shadow along the curved eyeball
@@ -90,7 +95,7 @@
     "uniform vec3 pal[16]; uniform vec4 famA[12]; uniform vec4 famB[12]; uniform float famG[12]; uniform vec3 aoCool, aoWarm;",
     "varying vec3 vCol, vN, vW, vO, vAux; varying vec4 vFA, vFB; varying float vG;",
     "#ifdef SD_LOW",
-    "varying vec3 vLit; varying float vFog;", UNI, LIGHT,
+    "varying vec3 vLit, vEyeN; varying float vFog, vEye;", UNI, LIGHT,
     "#endif",
     "#include <common>",
     "#include <morphtarget_pars_vertex>",
@@ -117,7 +122,7 @@
     "  vO = transformed * length(modelMatrix[0].xyz);",                // object space in game units: grain stays put when a thing turns
     "  #endif",
     "  int f = int(sds.w + .5); vFA = famA[f]; vFB = famB[f]; vG = famG[f];",
-    "  vec3 c = pow(sdc.rgb, vec3(1. / 2.2));",                        // the file stores linear; the game lights display values
+    "  vec3 c = pow(max(sdc.rgb, vec3(0.)), vec3(1. / 2.2));",                        // the file stores linear; the game lights display values
     "  if (sds.x > .5) c = mix(pal[int(sds.x + .5)], pal[int(sds.y + .5)], sds.z / 255.);",
     "  float isEyeV = step(0.4, vFB.x) * step(vFB.x, 0.6);",
     "  vec3 baseAO = mix(mix(aoCool, aoWarm, vFB.y), mix(vec3(0.95, 0.88, 0.86), vec3(0.32, 0.25, 0.24), aux.y), isEyeV);",
@@ -126,14 +131,26 @@
     "  #ifdef SD_LOW",
     "  vLit = sdLight(vN, normalize(cameraPosition - vW), vW, vO, vCol, vFA, vFB, aux, .5, 0.);",
     "  vFog = smoothstep(fogR.x, fogR.y, length(vW - cameraPosition)) * (1. - vFB.x * .6);",
+    "  vEyeN = vN; vEye = isEyeV;",
     "  #endif",
     "}"].join("\n");
 
   var FS = [
     "precision highp float;",
     "#ifdef SD_LOW",
-    "varying vec3 vLit; varying float vFog; uniform vec3 fogC;",
-    "void main(){ gl_FragColor = vec4(mix(vLit, fogC, vFog), 1.); }",
+    "varying vec3 vLit, vEyeN; varying float vFog, vEye; uniform vec3 fogC, litC;",
+    "void main(){",
+    "  vec3 c = vLit;",
+    "  if (vEye > 0.5) {",
+    "    vec3 cu = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), cr = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);",
+    "    vec3 cv = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);",
+    "    float nl = length(vEyeN); vec3 en = nl > 1e-4 ? vEyeN / nl : vec3(0., 0., 1.);",
+    "    vec3 hv = cv + 0.30 * cu - 0.16 * cr; float hl = length(hv); hv = hl > 1e-4 ? hv / hl : vec3(0., 0., 1.);",
+    "    c += mix(litC, vec3(1.), 0.6) * smoothstep(0.985, 0.995, max(dot(en, hv), 0.)) * 0.65;",
+    "    c -= max(c - 0.96, 0.) * 0.60;",
+    "  }",
+    "  gl_FragColor = vec4(mix(c, fogC, vFog), 1.);",
+    "}",
     "#else",
     "varying vec3 vCol, vN, vW, vO, vAux; varying vec4 vFA, vFB; varying float vG;", UNI,
     "uniform sampler2D grain;", LIGHT,

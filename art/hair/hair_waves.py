@@ -32,13 +32,13 @@ def build(lod, variant):
     f = U(0.018, f, bang_l, bang_r)
     f = U(0.018, f, wave_l, wave_r, flick)
     # Soft off-centre part (no crown pinhole!) + shallow flowing wave grooves along outer surface
-    f = H.part_line(f, x=-0.016, z0=0.17, z1=-0.04, w=0.0085)
+    f = H.part_line(f, x=-0.016, z0=0.17, z1=-0.04, w=0.0055)
     f = H.clump_groove(f, [(0.155, 0.340, 0.098), (0.236, 0.215, 0.056), (0.252, 0.075, 0.024)], r=0.010, k=0.007)
     f = H.clump_groove(f, [(-0.155, 0.336, 0.096), (-0.236, 0.205, 0.052), (-0.252, 0.065, 0.020)], r=0.010, k=0.007)
     f = H.clump_groove(f, [(0.092, 0.275, -0.198), (0.114, 0.120, -0.246), (0.128, -0.020, -0.230)], r=0.010, k=0.007)
     f = H.clump_groove(f, [(-0.092, 0.270, -0.200), (-0.116, 0.115, -0.248), (-0.130, -0.022, -0.232)], r=0.010, k=0.007)
     f = cut(0.015, f, plane((0, 1, 0), -0.092))
-    p = H.make(f, variant, lod, tris=(1380, 595, 108), seed=23, bumpy=0.0036, grain=0.095, light=0.64, ao_strength=0.68)
+    p = H.make(f, variant, lod, tris=(1380, 595, 108), seed=23, bumpy=0.0036, grain=0.05, light=0.64, ao_strength=0.68)
     # the ends of the bob move: the two curtains on the side sway bones, the flick at the back on the tail bone
     return H.sway(p, side=lambda v: 0.55 * sstep(0.070, -0.075, v[:, 1]) * sstep(0.110, 0.170, np.abs(v[:, 0])),
                   back=lambda v: 0.55 * sstep(0.050, -0.075, v[:, 1]) * sstep(-0.060, -0.140, v[:, 2]))
