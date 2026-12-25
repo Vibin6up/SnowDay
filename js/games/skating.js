@@ -439,6 +439,18 @@
     B.push({ g: box(5.8, 0.26, 0.85), c: 0x4b2c18, c2: 0x7b4c2a, p: [0, 3.72, gz] });
     B.push({ g: box(6.0, 0.22, 0.96), c: 0xd0e2f6, c2: 0xffffff, p: [0, 3.94, gz] });
     B.push({ g: box(3.6, 0.85, 0.18), c: 0xb9473b, c2: 0xd95b4e, p: [0, 3.32, gz + 0.22] });
+    // warm cream trim frame + 6-point golden snowflake emblem on the north pavilion banner (0 extra draw calls / 0 textures)
+    B.push({ g: box(3.74, 0.08, 0.22), c: 0xf6ebd2, c2: 0xffffff, p: [0, 3.73, gz + 0.23] });
+    B.push({ g: box(3.74, 0.08, 0.22), c: 0xf6ebd2, c2: 0xffffff, p: [0, 2.91, gz + 0.23] });
+    B.push({ g: box(0.08, 0.86, 0.22), c: 0xf6ebd2, c2: 0xffffff, p: [-1.83, 3.32, gz + 0.23] });
+    B.push({ g: box(0.08, 0.86, 0.22), c: 0xf6ebd2, c2: 0xffffff, p: [1.83, 3.32, gz + 0.23] });
+    for (let si = 0; si < 3; si++) {
+      B.push({ g: box(0.56, 0.06, 0.05), c: 0xffe08a, c2: 0xfff8dc, p: [0, 3.32, gz + 0.33], r: [0, 0, si * Math.PI / 3] });
+    }
+    B.push({ g: cyl(0.11, 0.11, 0.06, 6, true), c: 0xffd24d, c2: 0xfff6cf, p: [0, 3.32, gz + 0.34], r: [Math.PI / 2, 0, 0] });
+    [-1.12, 1.12].forEach((sx) => {
+      B.push({ g: box(0.24, 0.24, 0.05), c: 0xffeb9c, c2: 0xffffff, p: [sx, 3.32, gz + 0.33], r: [0, 0, Math.PI / 4] });
+    });
 
     // WebGL1-safe breathing warm lantern & festoon bulb shader (0 extra draw calls)
     const lanternMat = new THREE.ShaderMaterial({

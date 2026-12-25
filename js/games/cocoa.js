@@ -882,7 +882,11 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     /** Coins hop from the customer's mitten into the jar; resolves when the last one lands. */
     function tipToJar(c, count) {
       const n = Math.max(1, Math.min(tipCoins.length, count || TIP));
-      c.kid.hands[1].getWorldPosition(tv); const sx = tv.x, sy = tv.y + 0.1, sz = tv.z, ty = COUNTER_Y + 0.62;
+      const hand = c.kid && c.kid.hands && c.kid.hands[1];
+      if (hand) hand.getWorldPosition(tv);
+      else if (c.kid && c.kid.root) { c.kid.root.getWorldPosition(tv); tv.y += 1.2; }
+      else tv.set(0, COUNTER_Y + 0.6, 0);
+      const sx = tv.x, sy = tv.y + 0.1, sz = tv.z, ty = COUNTER_Y + 0.62;
       return Promise.all(tipCoins.slice(0, n).map((m, i) => wait(i * 0.12).then(() => {
         m.visible = true; m.scale.setScalar(1);
         return tween(0.48, (k) => { const e = ease(k); m.position.set(sx + (JAR[0] - sx) * e, sy + (ty - sy) * e + Math.sin(k * Math.PI) * (0.72 + (i % 2) * 0.14), sz + (JAR[1] - sz) * e); m.rotation.y = k * 9; m.rotation.x = k * 5; });
@@ -988,8 +992,8 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       for (let i = 0; i < pool.length; i++) {
         const c = pool[i]; if (!c.kid.root.visible) continue;
         c.kid.update(gdt);
-        const arm = c.kid.arms[1];
-        if (c.reach > 0) { c.reach -= gdt; arm.rotation.x = -1.3 * Math.min(1, c.reach / 0.25, (0.8 - c.reach) / 0.25); }
+        const arm = c.kid.arms && c.kid.arms[1];
+        if (c.reach > 0) { c.reach -= gdt; if (arm) arm.rotation.x = -1.3 * Math.min(1, c.reach / 0.25, (0.8 - c.reach) / 0.25); }
         if (c.held) {
           if (c.drink > 0) lastHeldCup = c.held;
           let tilt = 0;
@@ -998,16 +1002,19 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
               c.origMouth = c.kid.look ? c.kid.look.mouth : "smile";
               c.sipState = 1; c.sipT = 0;
               if (c.kid.look && c.kid.redrawFace) { c.kid.look.mouth = "small"; c.kid.redrawFace(); }
+              if (typeof c.kid.setExpr === "function") c.kid.setExpr("open");
             }
             c.sipT += gdt;
             c.drink -= gdt;
             const env = Math.max(0, Math.min(1, (1.7 - c.drink) / 0.35, c.drink / 0.35));
             const nod = calm ? 0 : Math.sin(c.sipT * 9.5) * 0.032;
-            arm.rotation.x = -0.55 - 1.48 * env;
-            arm.rotation.z = -0.26 * env;
+            if (arm) {
+              arm.rotation.x = -0.55 - 1.48 * env;
+              arm.rotation.z = -0.26 * env;
+            }
             tilt = (c.held.userData.hasStraw ? -0.22 : -0.45) * env;
-            if (c.kid.head) c.kid.head.rotation.x = (-0.16 + nod) * env;
-            if (c.kid.body && !calm) {
+            if (c.kid.head && c.kid.head.rotation) c.kid.head.rotation.x = (-0.16 + nod) * env;
+            if (c.kid.body && c.kid.body.scale && !calm) {
               c.kid.body.scale.x *= 1 + 0.032 * env;
               c.kid.body.scale.y *= 1 - 0.026 * env;
               c.kid.body.scale.z *= 1 + 0.032 * env;
@@ -1016,11 +1023,15 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
             if (c.sipState === 1) {
               c.sipState = 2;
               if (c.kid.look && c.kid.redrawFace) { c.kid.look.mouth = "grin"; c.kid.redrawFace(); }
+              if (typeof c.kid.setExpr === "function") c.kid.setExpr("grin");
             }
-            if (!c.kid.goal) arm.rotation.x = -0.55;
-            else arm.rotation.x = arm.rotation.x * 0.5 - 0.4;
+            if (arm) {
+              if (!c.kid.goal) arm.rotation.x = -0.55;
+              else arm.rotation.x = arm.rotation.x * 0.5 - 0.4;
+            }
           }
-          c.held.rotation.x = -arm.rotation.x + tilt; c.held.rotation.z = -arm.rotation.z;
+          const ax = arm ? arm.rotation.x : -0.55, az = arm ? arm.rotation.z : 0;
+          c.held.rotation.x = -ax + tilt; c.held.rotation.z = -az;
           // keep the mug's middle in the mitten (the new kid's hand sits at the mitten): offset in the mug's own upright frame
           c.held.position.copy(holdV.set(0, -HOLD_DOWN, HOLD_FWD).applyEuler(c.held.rotation));
           c.kid.root.updateMatrixWorld(true);
@@ -1535,10 +1546,11 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       if (!isCalm()) await tween(0.14, (k) => { const w = Math.sin(k * Math.PI) * 0.06; o.scale.set(1 + w, 1 - w * 1.15, 1 + w); });
       c.reach = 0.8;
       await wait(0.15);
-      const hand = c.kid.hands[1]; hand.getWorldPosition(tv);
+      const hand = (c.kid && c.kid.hands && c.kid.hands[1]) || (c.kid && c.kid.root);
+      if (hand) hand.getWorldPosition(tv); else tv.set(0, COUNTER_Y + 0.6, 0);
       const sx = o.position.x, sy = o.position.y, sz = o.position.z, tx = tv.x, ty = tv.y - HOLD_DOWN, tz = tv.z, s0 = o.scale.x, s1 = o.userData.handScale;
       await tween(0.3, (k) => { const e = ease(k); o.position.set(sx + (tx - sx) * e, sy + (ty - sy) * e + Math.sin(k * Math.PI) * 0.25, sz + (tz - sz) * e); o.scale.setScalar(s0 + (s1 - s0) * e); });
-      hand.add(o); o.position.set(0, -HOLD_DOWN, HOLD_FWD); o.rotation.set(0, 0, 0); o.scale.setScalar(s1);
+      if (hand) hand.add(o); o.position.set(0, -HOLD_DOWN, HOLD_FWD); o.rotation.set(0, 0, 0); o.scale.setScalar(s1);
       c.held = o; c.reach = 0;
     }
     /** Coins fly from the tip jar up to the coin counter in the HUD. */

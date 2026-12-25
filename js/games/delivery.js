@@ -823,7 +823,7 @@
       let lean = 0, look = 0, fwd = 0;
       const riderTilt = kid.rideTilt = { fwd: 0, side: 0 };   // the ride pose adds this and keeps both hands on the handlebars
       function snowmobilePose(k) {
-        k.head.rotation.y = look;
+        if (k.head && k.head.rotation) k.head.rotation.y = look;
         riderTilt.fwd = fwd * 0.18; riderTilt.side = lean * 0.55;
       }
 
@@ -1560,11 +1560,11 @@
         kid.poseHook = null; kid.rideTilt = null;
         E.scene.add(kid.root);
         if (typeof kid.setRide === "function") { try { kid.setRide(null); } catch (e) {} }
-        kid.body.rotation.set(0, 0, 0);
-        kid.torso.rotation.set(0, 0, 0);
-        kid.torso.position.set(0, 0, 0);
-        kid.head.rotation.set(0, 0, 0);
-        for (let i = 0; i < 2; i++) kid.legs[i].rotation.z = 0;
+        if (kid.body && kid.body.rotation) kid.body.rotation.set(0, 0, 0);
+        if (kid.torso && kid.torso.rotation) kid.torso.rotation.set(0, 0, 0);
+        if (kid.torso && kid.torso.position) kid.torso.position.set(0, 0, 0);
+        if (kid.head && kid.head.rotation) kid.head.rotation.set(0, 0, 0);
+        if (kid.legs) for (let i = 0; i < 2; i++) if (kid.legs[i] && kid.legs[i].rotation) kid.legs[i].rotation.z = 0;
         const x = sx, z = PZ - 0.8;
         kid.place(x, z, Math.PI);
         kid.root.position.y = h(z);

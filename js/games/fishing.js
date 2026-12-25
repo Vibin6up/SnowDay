@@ -844,8 +844,8 @@
       function rig(dt) {
         const t = E.time;
         // sitting pose (kid.update has already run this frame; override legs, and arms while holding the rod)
-        if (kid.legs) { kid.legs[0].rotation.x = kid.legs[1].rotation.x = -1.2; }
-        if (kid.arms && !kid.act) { kid.arms[0].rotation.set(-0.95 + rodDip * 0.3, 0, 0.42); kid.arms[1].rotation.set(-0.85 + rodDip * 0.3, 0, -0.52); }
+        if (kid.legs && kid.legs[0] && kid.legs[1]) { kid.legs[0].rotation.x = kid.legs[1].rotation.x = -1.2; }
+        if (kid.arms && kid.arms[0] && kid.arms[1] && !kid.act) { kid.arms[0].rotation.set(-0.95 + rodDip * 0.3, 0, 0.42); kid.arms[1].rotation.set(-0.85 + rodDip * 0.3, 0, -0.52); }
         if (kid.solve) kid.solve();   // bend elbows now so the mitten position below is this frame's
         // rod: grip in the right mitten, tip over the hole (anticipatory flex before bite, damped under reduceMotion/calmMode)
         const hand = kid.hands && (kid.hands[-1] || kid.hands[1]);
