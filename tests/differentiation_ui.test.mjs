@@ -20,6 +20,7 @@ globalThis.setInterval = () => 0;
 const {
   BUCKET_FILTERS,
   PROJECTOR_FEW_TEXT,
+  actionRationale,
   buildSparklinePath,
   filterBuckets,
   filterStudents,
@@ -104,13 +105,22 @@ const SAMPLE_DATA = {
 test("filter pills and bucket/student helpers", () => {
   assert.deepEqual(
     BUCKET_FILTERS.map((b) => b.label),
-    ["All", "Needs Reteach", "Ready for Enrichment", "Rushing Check-in", "Steady Growth"]
+    ["All", "Needs Me Today", "Needs Reteach", "Ready for Enrichment", "Rushing Check-in", "Steady Growth"]
   );
   assert.equal(normalizeBucketFilter("reteach"), "reteach");
+  assert.equal(normalizeBucketFilter("needs_me"), "needs_me");
   assert.equal(normalizeBucketFilter("unknown_key"), "all");
   assert.equal(filterBuckets(SAMPLE_DATA, "all").length, 4);
+  assert.deepEqual(filterBuckets(SAMPLE_DATA, "needs_me").map((b) => b.bucket), ["reteach", "rushing"]);
   assert.deepEqual(filterBuckets(SAMPLE_DATA, "enrichment").map((b) => b.bucket), ["enrichment"]);
   assert.deepEqual(filterBuckets(SAMPLE_DATA, "bogus").length, 4);
+
+  const needsMeStudents = filterStudents(SAMPLE_DATA, "needs_me", false);
+  assert.deepEqual(needsMeStudents.map((s) => s.name), ["Learner 01", "Learner 02"]);
+  assert.deepEqual(filterStudents(SAMPLE_DATA, "needs_me", true), []);
+
+  assert.match(actionRationale(SAMPLE_DATA.buckets[0], false), /reteach/i);
+  assert.equal(actionRationale({ suppressed: true }, true), PROJECTOR_FEW_TEXT);
 
   const reteachStudents = filterStudents(SAMPLE_DATA, "reteach", false);
   assert.deepEqual(reteachStudents.map((s) => s.name), ["Learner 01", "Learner 02"]);

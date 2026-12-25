@@ -11,6 +11,76 @@ const CopyIcon = () => html`<svg class="i" width="18" height="18" viewBox="0 0 2
 
 const subjectLabel = (s) => SUBJECT[s] || "Learning";
 
+export const DIGEST_PRINT_CSS = `
+@media print {
+  @page { size: letter portrait; margin: 10mm 11mm; }
+  body { background: #fff !important; }
+  .rp-digest-note {
+    border: 1.5px solid #c9ddf2 !important;
+    border-radius: 10px !important;
+    padding: 14px 16px !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    max-width: 100% !important;
+    font-size: 11px !important;
+    line-height: 1.38 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .rp-digest-note .rp-title {
+    padding-bottom: 8px !important;
+    margin-bottom: 10px !important;
+    border-bottom: 1.5px solid #c9ddf2 !important;
+  }
+  .rp-digest-note h2 { font-size: 19px !important; line-height: 1.15 !important; }
+  .rp-digest-note h3 { font-size: 12px !important; margin-bottom: 3px !important; break-after: avoid; }
+  .rp-digest-note .rp-tiles {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 8px !important;
+    margin-bottom: 10px !important;
+  }
+  .rp-digest-note .rp-tile {
+    padding: 6px 8px !important;
+    border: 1px solid #c9ddf2 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  .rp-digest-note .rp-tile-n { font-size: 18px !important; line-height: 1.15 !important; }
+  .rp-digest-note .rp-two {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 12px !important;
+    margin-bottom: 10px !important;
+  }
+  .rp-digest-note .rp-digest-section { break-inside: avoid; page-break-inside: avoid; margin-bottom: 8px !important; }
+  .rp-digest-note .rp-digest-activity {
+    padding: 9px 12px !important;
+    margin-bottom: 10px !important;
+    background: #eef5fc !important;
+    border: 1px solid #c9ddf2 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .rp-digest-note footer { padding-top: 8px !important; border-top: 1px solid #dde8f4 !important; break-inside: avoid; }
+  .rp-notpaper { display: none !important; }
+}
+`;
+
+export function ensureDigestPrintStyles() {
+  if (typeof document === "undefined" || !document.createElement || !document.getElementById) return false;
+  if (document.getElementById("sdDigestPrintStyle")) return true;
+  const host = document.head || document.documentElement;
+  if (!host || !host.appendChild) return false;
+  const st = document.createElement("style");
+  st.id = "sdDigestPrintStyle";
+  st.textContent = DIGEST_PRINT_CSS;
+  host.appendChild(st);
+  return true;
+}
+
 /** Copies plain text via Clipboard API with a safe textarea fallback. */
 async function copyPlainText(text) {
   if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
@@ -134,6 +204,7 @@ function ActionBar({ copyStatus, onCopyClick, onPrintClick, copyLabel }) {
 
 /** Print-ready Family Progress Note for ONE student. */
 export function FamilyDigestCard({ note, onCopy, onPrint }) {
+  useEffect(() => { ensureDigestPrintStyles(); }, []);
   const [copyStatus, copy] = useCopyStatus(onCopy);
   if (!note) return html`<section class="card empty"><${Icon} n="flake" s="40" /><h2>No family note loaded yet</h2><p>Pick a student and date range to prepare a warm progress note.</p></section>`;
 
@@ -313,6 +384,7 @@ export function DigestView({ note, pulse, initialTab = "pulse", safe: safeProp, 
 
 /** Route-wired wrapper for teach/js/reports/index.js ("Family notes" tab). */
 export function DigestTab({ a, o, safe, clear }) {
+  useEffect(() => { ensureDigestPrintStyles(); }, []);
   const pulseOf = useReport(a.cid, "digest" + query(a, o.today, { safe }));
   const students = (o && Array.isArray(o.students)) ? o.students : [];
   const [tab, setTab] = useState("pulse");

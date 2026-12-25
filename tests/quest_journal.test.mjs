@@ -300,3 +300,37 @@ test("accessible card-deck state and zero FOMO, shaming, or grade/level wording 
     assert.doesNotMatch(s, GRADE_COIN_RE, `grade/level/coin wording found in: "${s}"`);
   }
 });
+
+test("keepsakeAlbum lists all stamps with zero FOMO/grade wording and aaa_ui_mount uses right args", () => {
+  const { QJ } = loadJournal();
+  const day = "2026-12-24";
+  const deck = QJ.todayCards(day);
+  const res = QJ.recordEvent(null, deck[0].event, { day });
+  const album = QJ.keepsakeAlbum(res.state);
+  assert.equal(album.totalCount, QJ.CATALOG.length);
+  assert.equal(album.earnedCount, 1);
+  assert.equal(album.totalStamps, 1);
+  const earned = album.stamps.find((s) => s.id === deck[0].id);
+  assert.ok(earned && earned.earned && earned.stampCount === 1);
+
+  const FOMO_RE =
+    /\b(expire[sd]?|expiring|countdown|hurry|urgent|rush|last chance|before midnight|today only|streak|broken|penalty|punish|shame|lazy|failed?|oops|wrong|behind|forgot|missed?|missing|lose|lost|must|required|deadline|running out|limited time|act now|fomo|time left|timer)\b/i;
+  const GRADE_COIN_RE =
+    /\b(grade|k-5|kindergarten|level|xp|tier|rank|leaderboard|coins?|dollars?|cents?|money|cash|buy|spend|price|cost|prize|jackpot|shop|reward)\b/i;
+  const texts = [
+    album.title,
+    album.subtitle,
+    album.note,
+    ...album.stamps.flatMap((s) => [s.statusText, s.ariaLabel])
+  ];
+  for (const t of texts) {
+    assert.doesNotMatch(t, FOMO_RE, `FOMO wording in album: "${t}"`);
+    assert.doesNotMatch(t, GRADE_COIN_RE, `grade/coin wording in album: "${t}"`);
+  }
+
+  const mountSrc = fs.readFileSync(new URL("../js/core/aaa_ui_mount.js", import.meta.url), "utf8");
+  assert.match(mountSrc, /todayStampCount\(st, null\)/);
+  assert.match(mountSrc, /c\.cheer/);
+  assert.match(mountSrc, /min-height:44px/);
+  assert.match(mountSrc, /keepsakeAlbum/);
+});

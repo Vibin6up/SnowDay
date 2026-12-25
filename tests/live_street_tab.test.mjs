@@ -29,6 +29,7 @@ const {
   VIS_VISIBLE,
   TRANSPARENCY_NOTE,
   LAYOUT_OPTIONS,
+  EVENT_ACTIONS,
   layoutLabel,
   resolveNeighborhoodsMode,
   isNeighborhoodsEnabled,
@@ -98,6 +99,14 @@ test("LiveStreet moderation & move-house payloads validate cleanly", () => {
   assert.deepEqual(buildModPayload({ cid: "c123", act: "release" }), { cid: "c123", all: true, act: "release", ttl: 0 });
   assert.deepEqual(buildModPayload({ cid: "c123", act: "quiet", target: "s1" }), { cid: "c123", target: "s1", act: "quiet", ttl: 300 });
   assert.deepEqual(buildModPayload({ cid: "c123", act: "gather" }), { cid: "c123", all: true, act: "gather", ttl: 60 });
+  assert.deepEqual(buildModPayload({ cid: "c123", act: "class_blizzard" }), { cid: "c123", all: true, act: "class_blizzard", ttl: 180 });
+  assert.ok(EVENT_ACTIONS.some((e) => e.act === "class_blizzard" && e.label === "Class Blizzard"));
+  assert.ok(EVENT_ACTIONS.some((e) => e.act === "aurora"));
+  assert.ok(EVENT_ACTIONS.some((e) => e.act === "tree_lighting"));
+  assert.ok(EVENT_ACTIONS.some((e) => e.act === "goal_fireworks"));
+  assert.ok(EVENT_ACTIONS.some((e) => e.act === "lantern_walk"));
+  const src = readFileSync(path.join(ROOT, "teach/js/live_street.js"), "utf8");
+  assert.match(src, /Class Blizzard/);
   assert.throws(() => buildModPayload({ cid: "c123", act: "chat" }));
   assert.deepEqual(buildMoveHousePayload({ nid: 12, lotNo: 4, maxLots: 10 }), { neighborhood_id: 12, lot_no: 4 });
   assert.throws(() => buildMoveHousePayload({ nid: 12, lotNo: 11, maxLots: 10 }));

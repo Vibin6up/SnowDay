@@ -115,6 +115,7 @@
     savedHudHidden: null,
     savedDockHidden: null,
     savedSoundHidden: null,
+    savedPinsState: null,
     updater: null,
     keyHandler: null,
     dragActive: false,
@@ -477,14 +478,15 @@
       ".hd-spots[hidden]{display:none;}" +
       ".hd-spot-btn{flex:0 0 auto;min-height:44px;padding:6px 12px;border-radius:12px;border:2px solid rgba(29,43,79,.15);background:#f1f6fd;color:#1d2b4f;font:700 .82rem/1 inherit;cursor:pointer;white-space:nowrap;}" +
       ".hd-spot-btn[aria-pressed='true']{background:#3f8fe0;color:#fff;border-color:#2c6bb8;}" +
-      ".hd-cards{display:flex;align-items:stretch;gap:10px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:thin;}" +
-      ".hd-card{flex:0 0 132px;min-height:84px;padding:8px 10px;border-radius:16px;border:2px solid rgba(29,43,79,.14);background:#fff;color:#1d2b4f;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;box-sizing:border-box;position:relative;}" +
+      ".hd-cards{display:flex;align-items:stretch;gap:8px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:thin;}" +
+      ".hd-card{flex:1 0 132px;max-width:162px;min-height:92px;padding:8px 8px;border-radius:16px;border:2px solid rgba(29,43,79,.14);background:#fff;color:#1d2b4f;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;box-sizing:border-box;position:relative;}" +
       ".hd-card[aria-pressed='true']{border-color:#1f7a48;background:#eaf8f0;box-shadow:0 3px 0 rgba(31,122,72,.22);}" +
       ".hd-card.hd-locked{opacity:.68;background:#f3f5fa;}" +
-      ".hd-card-ic{font-size:1.55rem;line-height:1;width:36px;height:36px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;border:2px solid rgba(29,43,79,.12);background:#f6f9ff;}" +
-      ".hd-card-nm{font:700 .8rem/1.15 inherit;max-width:116px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}" +
+      ".hd-card-ic{font-size:1.55rem;line-height:1;width:36px;height:36px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;border:2px solid rgba(29,43,79,.12);background:#f6f9ff;flex:0 0 auto;}" +
+      ".hd-card-nm{font:700 .78rem/1.15 inherit;max-width:100%;min-height:1.15em;white-space:normal;overflow-wrap:break-word;display:flex;align-items:center;justify-content:center;}" +
       ".hd-card-tag{font:800 .7rem/1 inherit;color:#1f7a48;}" +
       ".hd-card.hd-locked .hd-card-tag{color:#5e6c87;}" +
+      "body.sd-hd-open .town-pins,body.sd-hd-open #tmTour{opacity:0 !important;pointer-events:none !important;visibility:hidden !important;}" +
       "#yardSpotModal.sd-hd-live{background:transparent !important;align-items:flex-end !important;pointer-events:none;}" +
       "#yardSpotModal.sd-hd-live .yard-spot-card{pointer-events:auto;max-height:42vh;margin-bottom:8px;width:min(96vw,780px);}" +
       ".hd-launch-btn{min-height:44px;padding:6px 12px;border-radius:999px;border:2px solid #1f7a48;background:#eaf8f0;color:#145330;font:800 .85rem/1 inherit;cursor:pointer;margin-left:auto;margin-right:8px;}";
@@ -625,6 +627,13 @@
         if (dock) dock.hidden = true;
         if (hud) hud.hidden = true;
         if (snd) snd.hidden = true;
+        if (document.body && document.body.classList) document.body.classList.add("sd-hd-open");
+        var pins = typeof document.querySelectorAll === "function" ? document.querySelectorAll(".town-pins") : [];
+        state.savedPinsState = [];
+        for (var pi = 0; pi < pins.length; pi++) {
+          state.savedPinsState.push({ el: pins[pi], hidden: pins[pi].hidden });
+          pins[pi].hidden = true;
+        }
       }
       var regUpdate = (E && typeof E.onLiveUpdate === "function") ? E.onLiveUpdate : (E && typeof E.onUpdate === "function" ? E.onUpdate : null);
       if (regUpdate) {
@@ -703,6 +712,13 @@
       if (dock && state.savedDockHidden !== null) dock.hidden = state.savedDockHidden;
       if (hud && state.savedHudHidden !== null) hud.hidden = state.savedHudHidden;
       if (snd && state.savedSoundHidden !== null) snd.hidden = state.savedSoundHidden;
+      if (document.body && document.body.classList) document.body.classList.remove("sd-hd-open");
+      if (state.savedPinsState) {
+        for (var pi = 0; pi < state.savedPinsState.length; pi++) {
+          state.savedPinsState[pi].el.hidden = state.savedPinsState[pi].hidden;
+        }
+        state.savedPinsState = null;
+      }
     }
     if (SD.A && SD.A.sfx && SD.A.sfx.tap) SD.A.sfx.tap();
     var cb = state.onClose;
