@@ -49,12 +49,21 @@ final class PrivateConfig
                     throw new ConfigError('"origins" must look like https://game.example.test, in small letters with nothing after the name.');
                 }
             }
+            $this->origins = array_values($origins);
+        } elseif (isset($values['lan_origins']) && is_array($values['lan_origins']) && $values['lan_origins'] !== []) {
+            foreach ($values['lan_origins'] as $origin) {
+                if (!is_string($origin) || !preg_match('~^http://(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|[a-z0-9-]+\.local)(:\d{1,5})?$~Di', $origin)) {
+                    throw new ConfigError('"lan_origins" may only contain local http:// loopback, RFC 1918, or .local origins.');
+                }
+            }
+            $this->origins = array_map('strtolower', array_values($values['lan_origins']));
+        } else {
+            $this->origins = null;
         }
         $zone = $values['default_tz'] ?? null;
         if ($zone !== null && \SnowDay\Classes\ZoneNames::tidy($zone) === null) {
             throw new ConfigError('"default_tz" must be the name of a time zone, such as America/New_York.');
         }
-        $this->origins = $env === 'local' ? null : array_values($origins);
         $this->env = $env;
         $id = (string) ($values['google_client_id'] ?? '');
         $this->googleClientId = $id === '' || str_contains($id, 'CHANGE_ME') ? null : $id;

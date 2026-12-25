@@ -178,7 +178,7 @@
     "js/net/arena_doors.js",
     "js/net/session.js"
   ];
-  let netLoad = null, netLiveUpd = null, netBound = false;
+  let netLoad = null, netLiveUpd = null, netBound = false, netPeople = new Map(), netPeopleAt = 0, netPeopleBusy = false, netMounted = new Set(), netPrevPos = null;
   const netStamped = (file) => { const m = document.querySelector('meta[name="snowday-build"]'); return m ? `${file}?v=${m.content}` : file; };
   function netFlagMode() {
     const a = SD.Account;
@@ -205,25 +205,62 @@
     })), Promise.resolve()).catch((e) => { netLoad = null; SD.Diag && SD.Diag.caught("net load", e); return false; });
     return netLoad;
   }
+  function mountLiveRemote(r) {
+    if (mode !== "hub" || !SD.Town || !r || r.invisible || r.vis === 1) return;
+    const info = r.uid ? netPeople.get(r.uid) : null;
+    const name = (info && info.display_name) || r.name || "";
+    const grade = (info && info.appearance_grade != null) ? info.appearance_grade : (r.grade != null ? r.grade : r.appearance_grade);
+    const role = (info && info.role === "staff") || r.role === 1 || r.role === "staff" ? "staff" : "student";
+    SD.Town.addRemote("rt-" + r.slot, null, name, {
+      capsule: true,
+      appearanceGrade: grade,
+      role,
+      vis: 0,
+      seated: !!r.seated
+    });
+    netMounted.add(r.slot);
+    if (r.x != null && r.z != null) SD.Town.updateRemote("rt-" + r.slot, r.x, r.z, r.yaw);
+  }
+  function refreshNetPeople(force) {
+    const now = Date.now();
+    if (netPeopleBusy || (!force && now - netPeopleAt < 10000)) return;
+    netPeopleBusy = true; netPeopleAt = now;
+    fetch("/api/v1/me/class/people", { credentials: "same-origin", cache: "no-store" })
+      .then((res) => (res && res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || !Array.isArray(data.people)) return;
+        for (let i = 0; i < data.people.length; i++) {
+          const p = data.people[i];
+          if (p && p.id) netPeople.set(p.id, p);
+        }
+        if (mode === "hub" && SD.Live && SD.Live.getRemotes && SD.Town) {
+          const list = SD.Live.getRemotes();
+          for (let i = 0; i < list.length; i++) {
+            const r = list[i];
+            if (r && netMounted.has(r.slot) && r.uid && netPeople.has(r.uid)) mountLiveRemote(r);
+          }
+        }
+      })
+      .catch(() => { /* optional hydration */ })
+      .finally(() => { netPeopleBusy = false; });
+  }
   function bindNetToTown() {
     if (netBound || !SD.Live || !SD.Town) return;
     netBound = true;
     const L = SD.Live;
     L.on("join", (r) => {
-      if (mode !== "hub" || !r || r.invisible || r.vis === 1) return;
-      SD.Town.addRemote("rt-" + r.slot, null, r.name || "", {
-        capsule: true,
-        appearanceGrade: r.grade != null ? r.grade : r.appearance_grade,
-        role: r.role === 1 || r.role === "staff" ? "staff" : "student",
-        vis: r.vis === 1 ? 1 : 0,
-        seated: !!r.seated
-      });
+      mountLiveRemote(r);
+      if (r && r.uid && !netPeople.has(r.uid) && !netLoopRequested()) refreshNetPeople(false);
     });
-    L.on("leave", (r) => { if (r && r.slot != null) SD.Town.removeRemote("rt-" + r.slot); });
+    L.on("leave", (r) => {
+      if (r && r.slot != null) { netMounted.delete(r.slot); SD.Town.removeRemote("rt-" + r.slot); }
+    });
     L.on("event", (ev) => { if (SD.Town.applyLiveEvent) SD.Town.applyLiveEvent(ev); });
   }
   function stopLiveTown() {
     if (netLiveUpd && E.offLiveUpdate) { E.offLiveUpdate(netLiveUpd); netLiveUpd = null; }
+    netPrevPos = null;
+    netMounted.clear();
     if (SD.Live && typeof SD.Live.stop === "function" && SD.Live.isActive && SD.Live.isActive()) SD.Live.stop();
     if (SD.Town && typeof SD.Town.remoteIds === "function") {
       SD.Town.remoteIds().forEach((id) => { if (id.startsWith("rt-")) SD.Town.removeRemote(id); });
@@ -231,18 +268,32 @@
   }
   function startLiveTownIfEnabled() {
     const flag = netFlagMode(), loop = netLoopRequested();
-    if (flag === "off" && !loop) return;
+    if (!loop && (flag === "off" || !(SD.Account && SD.Account.user))) return;
     loadNetScripts().then((ok) => {
       if (ok === false || mode !== "hub" || !SD.Live) return;
       bindNetToTown();
       const started = SD.Live.start({ flag, mode: loop ? "loop" : undefined });
+      if (started && !loop) refreshNetPeople(true);
       if (started && E.onLiveUpdate && !netLiveUpd) {
         netLiveUpd = E.onLiveUpdate((dt) => {
           SD.Live.step(dt);
           if (mode !== "hub") return;
+          if (SD.Town.getLocalPose && SD.Live.sendMove) {
+            const lp = SD.Town.getLocalPose();
+            if (lp) {
+              let speed = 0;
+              if (netPrevPos && dt > 0.001) {
+                speed = Math.min(12, Math.hypot(lp.x - netPrevPos.x, lp.z - netPrevPos.z) / dt);
+              }
+              netPrevPos = { x: lp.x, z: lp.z };
+              SD.Live.sendMove(lp.x, lp.z, lp.yaw, lp.moving ? 1 : 0, speed);
+            }
+          }
           const remotes = SD.Live.getRemotes();
           for (let i = 0; i < remotes.length; i++) {
             const r = remotes[i];
+            if (!r || r.invisible || r.vis === 1) continue;
+            if (!netMounted.has(r.slot)) mountLiveRemote(r);
             SD.Town.updateRemote("rt-" + r.slot, r.x, r.z, r.yaw);
           }
         });

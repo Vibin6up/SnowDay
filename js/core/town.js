@@ -5211,6 +5211,11 @@
   };
   Town.removeRemote = function (id) { const r = remotes.get(id); if (!r) return; unmountRemote(r); remotes.delete(id); };
   Town.remoteIds = () => Array.from(remotes.keys());
+  Town.getLocalPose = function () {
+    const s = st; if (!s || !s.kid) return null;
+    const p = s.kid.root.position;
+    return { x: p.x, z: p.z, yaw: s.kid.facing || 0, moving: !!(s.path || s.kid.goal) };
+  };
   /** The capsule look shares one pool of geometries/materials and one name atlas for the whole visit. */
   function capKit(s) {
     if (!s.capKit) {

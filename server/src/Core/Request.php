@@ -77,7 +77,8 @@ final class Request
             if ($site !== 'same-origin') {
                 return false;
             }
-            $origin = ($origins === null ? 'http://' : 'https://') . $host;
+            $scheme = ($origins === null || (isset($origins[0]) && str_starts_with($origins[0], 'http://'))) ? 'http://' : 'https://';
+            $origin = $scheme . $host;
         }
         if ($origins !== null) {
             return in_array(strtolower($origin), $origins, true);      // the Host header is the sender's word, so it is no proof

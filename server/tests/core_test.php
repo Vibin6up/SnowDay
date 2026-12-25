@@ -79,6 +79,10 @@ $local = fn (string $host, string $origin) => (new Request('POST', '/x', ['Host'
 ok($local('localhost:8080', 'http://localhost:8080') && $local('127.0.0.1:9', 'http://127.0.0.1:9'), 'locally: this computer on any port');
 ok(!$local('localhost:8080', 'http://localhost:9090'), 'locally: another port is another site');
 ok(!$local('evil.test', 'http://evil.test'), 'locally: any other name is refused');
+$lan = ['http://192.168.1.42:8088', 'http://localhost:8088'];
+ok((new Request('POST', '/x', ['Host' => '192.168.1.42:8088', 'Origin' => 'http://192.168.1.42:8088']))->isSameOrigin($lan), 'local LAN: matching origin');
+ok((new Request('POST', '/x', ['Host' => '192.168.1.42:8088', 'Sec-Fetch-Site' => 'same-origin']))->isSameOrigin($lan), 'local LAN: same-origin without Origin header');
+ok(!(new Request('POST', '/x', ['Host' => 'evil.test', 'Origin' => 'http://evil.test']))->isSameOrigin($lan), 'local LAN: other host refused');
 
 echo "- networks\n";
 $limits = new RateLimiter(new Db(PrivateConfig::load(dirname(__DIR__), '')), str_repeat('p', 32));
