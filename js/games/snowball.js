@@ -38,7 +38,7 @@
       const set = ctx.settings || {}, grade = ctx.grade || 3, young = grade <= 2, calm = !!set.calmMode, maxStars = young ? 3 : 5;
       const ROUND1 = [60, 90, 120].indexOf(+set.fightRound) >= 0 ? +set.fightRound : RULES.round1;
       const QN = U.clamp(+set.qCount || 5, 3, 5);
-      const calmFx = !!E.reduceMotion;
+      const calmFx = !!(E.reduceMotion || calm);
       const selfAim = calm || young || !!(SD.Access && SD.Access.is && SD.Access.is("switchScan"));
       const sfx = (n, arg) => { const f = A && A.sfx && A.sfx[n]; if (f) try { f(arg); } catch (e) { /* audio is optional */ } };
 

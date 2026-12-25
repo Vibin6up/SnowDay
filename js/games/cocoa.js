@@ -1803,14 +1803,14 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       if (o) { const s0 = o.scale.x; await tween(0.2, (k) => o.scale.setScalar(Math.max(0.01, s0 * (1 - k)))); if (c.held === o) { c.held = null; release(o); } }
       for (let n = 0; n < 5 && ctx.alive; n++) { if (!c.kid.goal) c.kid.react(n % 3 === 2 ? "hop" : "clap"); await wait(1.5); }
     })());
-    ctx.banner(right === SHIFT ? "Perfect shift! Every order right!" : "Shift over! Great job!", 2600);
+    ctx.banner(right === SHIFT ? "Perfect shift! Every order right!" : "Cozy shift done! Great job!", 2600);
     if (tips > 0) { await wait(0.5); jarBounce(); sfx("sparkle"); flyCoin(Math.min(8, Math.ceil(tips / TIP) * 2)); }
     await wait(tips > 0 ? 2.1 : 2.4);
     syncHook();
     if (right === SHIFT) ctx.pickup("perfect");
     const tipWord = SD.Currency ? SD.Currency.formatFull(tips) : `${tips} coins`;
     ctx.finish({
-      title: right === SHIFT ? "Perfect shift!" : "Shift over!",
+      title: right === SHIFT ? "Perfect shift!" : "Cozy shift done!",
       lines: [
         `You served ${SHIFT} customers.`,
         `Right orders: ${right} of ${SHIFT}`,

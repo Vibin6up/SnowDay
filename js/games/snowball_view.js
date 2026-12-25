@@ -375,7 +375,7 @@
     /* ---------- voices + opposite-fort kids (seats or snow buddies) ---------- */
     var FOE_VOICE_LINES = {
       hit: ["Whoa, got me!", "Brrr, direct hit!"],
-      dodge: ["Missed me!", "Too slow, ha ha!"],
+      dodge: ["Missed me!"],
       throw: ["Incoming!", "Heads up, snow incoming!"],
       win: ["Awesome snowball fight!", "Snowball champs! Woo!"]
     };
@@ -874,7 +874,7 @@
           break;
         case "hitDecoy":
           if (ctx.pickup) ctx.pickup("decoy");
-          hitStop = 0.08; shake(0.18, 0.05); kick = 0.9;
+          hitStop = calmFx ? 0 : 0.08; shake(0.18, 0.05); kick = 0.9;
           ring(ev.x, ev.y, ev.z, 14, 3.2, false);
           flash.position.set(ev.x, ev.y, ev.z + 0.2); flashT = 0.22; flash.visible = true;
           burst(ev.x, ev.y, ev.z, 24, 2.4, 0.9); starBurst(ev.x, ev.y + 0.35, ev.z, 18, true);
@@ -892,7 +892,7 @@
             var o = foes[fi2];
             if (o !== f && st.foes[fi2] && st.foes[fi2].st === "up" && !o.k.act) o.k.react(fi2 % 2 ? "clap" : "thumbsup");
           }
-          hitStop = 0.09; shake(0.2, 0.06); kick = 1;
+          hitStop = calmFx ? 0 : 0.09; shake(0.2, 0.06); kick = 1;
           ring(ev.x, ev.y, ev.z, 14, 3.4, false);
           flash.position.set(ev.x, ev.y, ev.z + 0.2); flashT = 0.22; flash.visible = true;
           burst(ev.x, ev.y, ev.z, 26, 2.6, 0.9); starBurst(ev.x, ev.y + 0.3, ev.z, 12, false);
