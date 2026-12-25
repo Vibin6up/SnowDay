@@ -90,13 +90,11 @@ test("RULES, CONST, and bonusSeconds match snowball.js exactly", () => {
   assert.equal(RULES.blocksPerMega, 5);
   assert.equal(RULES.shakeOff, 0.8);
 
-  // Sanity cross-check against snowball.js literal definitions
-  assert.ok(src.includes("round1: 60"));
-  assert.ok(src.includes("bonusFull: 120, bonusLeast: 20"));
-  assert.ok(src.includes("autoCool: 0.9"));
-  assert.ok(src.includes("blocksPerMega: 5"));
-  assert.ok(src.includes("shakeOff: 0.8"));
-  assert.ok(src.includes("SHARP_HITS = 10"));
+  // Sanity cross-check that snowball.js delegates to SD.SnowRules / SnowView / SnowInput
+  assert.ok(src.includes("SD.SnowRules"));
+  assert.ok(src.includes("SD.SnowView"));
+  assert.ok(src.includes("SD.SnowInput"));
+  assert.ok(src.includes("C.SHARP_HITS"));
 
   assert.equal(bonusSeconds(0), 20);
   assert.equal(bonusSeconds(-1), 20);
