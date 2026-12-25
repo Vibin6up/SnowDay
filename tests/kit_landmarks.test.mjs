@@ -1,4 +1,4 @@
-/* Unit tests for js/core/kit_landmarks.js (M6 Track 2 — Pixar landmarks, sleigh, rides & cocoa perf). */
+/* Unit tests for js/core/kit_landmarks.js (M6/M7 — 100% Pixar Town buildings, tree, sleigh & 5/5 rides). */
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -10,6 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LANDMARKS_SRC = fs.readFileSync(path.join(ROOT, "js/core/kit_landmarks.js"), "utf8");
 const INDEX_HTML = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 const RIDES_SRC = fs.readFileSync(path.join(ROOT, "js/core/rides.js"), "utf8");
+const TOWN_SRC = fs.readFileSync(path.join(ROOT, "js/core/town.js"), "utf8");
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/kit/manifest.json"), "utf8"));
 
 function makeMockThree() {
@@ -124,18 +125,24 @@ function loadKitLandmarks({ enabled = true, bridgeWrap = true } = {}) {
   return { Landmarks: win.SD.KitLandmarks, Kit, KitBridge, THREE, calls, assetsById };
 }
 
-test("manifest includes all 10 new Pixar landmark, sleigh, and ride GLB assets within budget", () => {
+test("manifest includes all 16 Pixar landmark, tree, sleigh, and 5/5 ride GLB assets within budget", () => {
   const expected = {
     lodge_exterior: "building",
     stall_cocoa: "building",
     stall_bakery: "building",
     hut_fishing: "building",
     arch_snowball: "building",
+    cabin_studio: "building",
+    cabin_workshop: "building",
+    cabin_sled: "building",
+    prop_gazebo: "building",
     prop_sleigh: "prop_small",
+    tree_neighborhood: "tree",
     ride_sled: "ride",
     ride_skis: "ride",
     ride_snowboard: "ride",
-    ride_snowmobile: "ride"
+    ride_snowmobile: "ride",
+    ride_reindeer: "ride"
   };
   for (const [id, cls] of Object.entries(expected)) {
     const entry = MANIFEST.assets[id];
@@ -147,29 +154,35 @@ test("manifest includes all 10 new Pixar landmark, sleigh, and ride GLB assets w
   }
 });
 
-test("index.html loads kit_landmarks.js right after kit_world.js and rides.js hooks it gently", () => {
+test("index.html loads kit_landmarks.js right after kit_world.js, rides.js & town.js hook it gently", () => {
   const iWorld = INDEX_HTML.indexOf('src="js/core/kit_world.js"');
   const iLand = INDEX_HTML.indexOf('src="js/core/kit_landmarks.js"');
   const iRides = INDEX_HTML.indexOf('src="js/core/rides.js"');
   assert.ok(iWorld > 0 && iLand > iWorld && iRides > iLand, "script order must be kit_world -> kit_landmarks -> rides");
   assert.match(RIDES_SRC, /SD\.Kit && SD\.Kit\.enabled && SD\.KitLandmarks && typeof SD\.KitLandmarks\.buildRide === "function"/);
+  assert.match(RIDES_SRC, /Rides\.applyReindeerHover\s*=\s*function/);
+  assert.match(TOWN_SRC, /SD\.KitLandmarks\.upgradeNeighborhoodTree/);
 });
 
 test("KitLandmarks is completely inert when SD.Kit.enabled is false", async () => {
   const { Landmarks, THREE, calls } = loadKitLandmarks({ enabled: false });
   const root = new THREE.Group();
   root.parent = new THREE.Group();
+  const procTree = new THREE.Mesh(new THREE.BufferGeometry(), {});
   assert.equal(await Landmarks.upgradeTownLandmarks(root), false);
+  assert.equal(await Landmarks.upgradeNeighborhoodTree(root, procTree, []), false);
+  assert.equal(procTree.visible, true);
   assert.equal(await Landmarks.buildSleigh(), null);
   assert.equal(Landmarks.buildRide("sled"), null);
   assert.equal(Landmarks.buildRide("skis"), null);
   assert.equal(Landmarks.buildRide("snowboard"), null);
   assert.equal(Landmarks.buildRide("snowmobile", { paint: "teal" }), null);
+  assert.equal(Landmarks.buildRide("reindeer"), null);
   assert.equal(calls.asset.length, 0);
   assert.equal(root.children.length, 0);
 });
 
-test("KitLandmarks mounts all 6 Town landmarks in <= 6 draw calls and releases cleanly", async () => {
+test("KitLandmarks mounts all 10 Town landmarks in <= 10 draw calls and releases cleanly", async () => {
   const { Landmarks, KitBridge, THREE, calls, assetsById } = loadKitLandmarks({ enabled: true });
   const scene = new THREE.Group();
   const root = new THREE.Group();
@@ -178,12 +191,16 @@ test("KitLandmarks mounts all 6 Town landmarks in <= 6 draw calls and releases c
   KitBridge.upgradeTownProps(root, { x: 4, z: 4 }, { x: 0, z: -51.5 });
   await new Promise((r) => setTimeout(r, 25));
   assert.equal(calls.prevProps, 1, "previous upgradeTownProps wrapper must still run");
-  assert.equal(root.children.length, 6, "6 sculpted landmarks = 6 draw calls total");
+  assert.equal(root.children.length, 10, "10 sculpted landmarks = 10 draw calls total");
   const names = root.children.map((c) => c.name).sort();
   assert.deepEqual(names, [
     "sd_kit_arch_snowball",
+    "sd_kit_cabin_sled",
+    "sd_kit_cabin_studio",
+    "sd_kit_cabin_workshop",
     "sd_kit_hut_fishing",
     "sd_kit_lodge_exterior",
+    "sd_kit_prop_gazebo",
     "sd_kit_prop_sleigh",
     "sd_kit_stall_bakery",
     "sd_kit_stall_cocoa"
@@ -196,14 +213,29 @@ test("KitLandmarks mounts all 6 Town landmarks in <= 6 draw calls and releases c
   assert.equal(sharedGeo.disposed, 0, "shared kit geometry must NEVER be disposed");
 });
 
-test("KitLandmarks.buildRide builds sculpted sled/skis/snowboard/snowmobile with paint tinting", async () => {
+test("KitLandmarks.upgradeNeighborhoodTree swaps in sculpted spruce and preserves bulbs/star", async () => {
+  const { Landmarks, THREE, assetsById } = loadKitLandmarks({ enabled: true });
+  const treeGroup = new THREE.Group();
+  const procTree = new THREE.Mesh(new THREE.BufferGeometry(), {});
+  treeGroup.add(procTree);
+  const kitRefs = [];
+
+  const ok = await Landmarks.upgradeNeighborhoodTree(treeGroup, procTree, kitRefs);
+  assert.equal(ok, true);
+  assert.equal(procTree.visible, false, "procedural tree mesh must be hidden once Pixar spruce mounts");
+  assert.equal(kitRefs.length, 1);
+  assert.equal(kitRefs[0].name, "sd_kit_tree_neighborhood");
+  assert.equal(kitRefs[0].userData.assetId, "tree_neighborhood");
+  assert.equal(assetsById.tree_neighborhood.lods[0].geometry.disposed, 0);
+});
+
+test("KitLandmarks.buildRide builds all 5/5 sculpted rides including reindeer with paint & hover charm", async () => {
   const { Landmarks, THREE } = loadKitLandmarks({ enabled: true });
   await Landmarks.preloadRides();
 
   // Unsupported rides fall back cleanly to rides.js
   assert.equal(Landmarks.buildRide("boots"), null);
   assert.equal(Landmarks.buildRide("skates"), null);
-  assert.equal(Landmarks.buildRide("reindeer"), null);
 
   // Supported sculpted rides return synchronous { root, h, shadow, isKit }
   const sled = Landmarks.buildRide("sled");
@@ -223,4 +255,29 @@ test("KitLandmarks.buildRide builds sculpted sled/skis/snowboard/snowmobile with
   assert.ok(mobile && mobile.isKit && mobile.root[0].userData.assetId === "ride_snowmobile");
   assert.equal(mobile.root[0].userData.material.uniforms.pal.value.main, "#17b8c9");
   assert.equal(mobile.root[0].userData.material.uniforms.pal.value.trim, "#ffd23f");
+
+  const reindeer = Landmarks.buildRide("reindeer");
+  assert.ok(reindeer && reindeer.isKit && reindeer.root.length === 1);
+  assert.equal(reindeer.root[0].userData.ready, true);
+  assert.equal(reindeer.root[0].userData.assetId, "ride_reindeer");
+  assert.equal(reindeer.h, 0.50);
+  assert.deepEqual(Array.from(reindeer.shadow), [2.2, 3.6]);
+
+  // Verify rides.js flying-glide hover charm math
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const win = {
+    SD: { U: { clamp }, E: {}, Kid: {}, Kit: { enabled: true }, KitLandmarks: Landmarks },
+    THREE
+  };
+  win.window = win;
+  vm.runInNewContext(RIDES_SRC, win);
+  const built = win.SD.Rides.build("reindeer");
+  assert.ok(built && built.isKit && built.root[0].userData.mesh);
+  const idleH = win.SD.Rides.applyReindeerHover(built.root[0], 0.0, 1.0);
+  assert.equal(idleH.glide, 0);
+  assert.equal(idleH.lift, 0);
+  const fastH = win.SD.Rides.applyReindeerHover(built.root[0], 14.0, 0.3);
+  assert.equal(fastH.glide, 1);
+  assert.ok(fastH.lift > 0.1, `expected flying hover lift > 0.1 when fast, got ${fastH.lift}`);
+  assert.ok(fastH.pitch < 0, `expected slight upward/soar tilt when fast, got ${fastH.pitch}`);
 });
