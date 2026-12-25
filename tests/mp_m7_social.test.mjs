@@ -549,3 +549,212 @@ test("Safety & lazy-load invariants: zero free text, zero grade leaks, lazy soci
     assert.doesNotMatch(src, /\(\?<[=!]/, `${name} must not use iOS 15.4-incompatible regex lookbehind`);
   }
 });
+
+test("Q-02: draw-call batcher merges neighborhood sub-meshes, instances tree bulbs/stars/shadows, collapses rides/pets/capsules, and restores cleanly on unmount", () => {
+  const stats = { geosCreated: 0, geosDisposed: 0, matsCreated: 0, matsDisposed: 0 };
+  class Vec3 {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+  }
+  class Mat4 {
+    constructor() { this.e = new Float32Array(16); this.e[0] = this.e[5] = this.e[10] = this.e[15] = 1; }
+    copy(m) { this.e.set(m.e); return this; }
+    invert() { return this; }
+    multiplyMatrices() { return this; }
+  }
+  class Color {
+    constructor(hex = 0xffffff) { this.hex = hex; this.r = 1; this.g = 1; this.b = 1; this.setHex(hex); }
+    setHex(hex) { this.hex = hex & 0xffffff; this.r = ((hex >> 16) & 255) / 255; this.g = ((hex >> 8) & 255) / 255; this.b = (hex & 255) / 255; return this; }
+    getHex() { return this.hex; }
+    copy(c) { return this.setHex(c.hex !== undefined ? c.hex : 0xffffff); }
+  }
+  class Obj3D {
+    constructor() {
+      this.name = "";
+      this.uuid = "u" + Math.random().toString(36).slice(2);
+      this.position = new Vec3();
+      this.rotation = new Vec3();
+      this.scale = new Vec3(1, 1, 1);
+      this.matrix = new Mat4();
+      this.matrixWorld = new Mat4();
+      this.children = [];
+      this.parent = null;
+      this.visible = true;
+      this.userData = {};
+    }
+    add(c) { if (c.parent) c.parent.remove(c); c.parent = this; this.children.push(c); }
+    remove(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); c.parent = null; }
+    updateMatrix() {}
+    updateMatrixWorld() {}
+    getObjectByName(nm) {
+      if (this.name === nm) return this;
+      for (const ch of this.children) {
+        const hit = ch.getObjectByName(nm);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    traverse(fn) {
+      fn(this);
+      for (const ch of this.children) ch.traverse(fn);
+    }
+  }
+  class Group extends Obj3D {}
+  class BufferAttribute {
+    constructor(array, itemSize) { this.array = array; this.itemSize = itemSize; this.count = array.length / itemSize; this.needsUpdate = false; }
+  }
+  class BufferGeometry {
+    constructor(type = "BufferGeometry") {
+      this.type = type;
+      this.attributes = {
+        position: new BufferAttribute(new Float32Array(9), 3),
+        normal: new BufferAttribute(new Float32Array(9), 3)
+      };
+      this.index = null;
+      this.disposed = false;
+      stats.geosCreated++;
+    }
+    setAttribute(k, v) { this.attributes[k] = v; }
+    clone() {
+      const g = new BufferGeometry(this.type);
+      g.attributes = {
+        position: new BufferAttribute(this.attributes.position.array.slice(), 3),
+        normal: this.attributes.normal ? new BufferAttribute(this.attributes.normal.array.slice(), 3) : undefined
+      };
+      return g;
+    }
+    applyMatrix4() {}
+    computeVertexNormals() {}
+    computeBoundingSphere() {}
+    dispose() { if (!this.disposed) { this.disposed = true; stats.geosDisposed++; } }
+  }
+  class BaseMat {
+    constructor(opts) {
+      const o = opts || {};
+      this.color = new Color(o.color !== undefined ? o.color : 0xffffff);
+      this.vertexColors = !!o.vertexColors;
+      this.disposed = false;
+      stats.matsCreated++;
+    }
+    dispose() { if (!this.disposed) { this.disposed = true; stats.matsDisposed++; } }
+  }
+  class MeshBasicMaterial extends BaseMat { constructor(o) { super(o); this.isMeshBasicMaterial = true; } }
+  class MeshLambertMaterial extends BaseMat { constructor(o) { super(o); this.isMeshLambertMaterial = true; } }
+  class Mesh extends Obj3D {
+    constructor(geo, mat) { super(); this.isMesh = true; this.geometry = geo; this.material = mat; }
+  }
+  class InstancedMesh extends Mesh {
+    constructor(geo, mat, count) {
+      super(geo, mat);
+      this.isInstancedMesh = true;
+      this.count = count;
+      this.instanceMatrix = { count, needsUpdate: false };
+      this.instanceColor = { needsUpdate: false };
+      this.colors = [];
+    }
+    setMatrixAt() {}
+    setColorAt(i, c) { this.colors[i] = c.getHex(); }
+  }
+  const T3 = {
+    Group, Mesh, InstancedMesh, Object3D: Obj3D, BufferGeometry, BufferAttribute,
+    Matrix4: Mat4, Color, MeshBasicMaterial, MeshLambertMaterial,
+    BoxGeometry: class extends BufferGeometry { constructor() { super("BoxGeometry"); } },
+    CylinderGeometry: class extends BufferGeometry { constructor() { super("CylinderGeometry"); } },
+    SphereGeometry: class extends BufferGeometry { constructor() { super("SphereGeometry"); } },
+    OctahedronGeometry: class extends BufferGeometry { constructor() { super("OctahedronGeometry"); } },
+    TorusGeometry: class extends BufferGeometry { constructor() { super("TorusGeometry"); } },
+    CircleGeometry: class extends BufferGeometry { constructor() { super("CircleGeometry"); } },
+    CapsuleGeometry: class extends BufferGeometry { constructor() { super("CapsuleGeometry"); } }
+  };
+
+  const sceneParent = new Group();
+  const nbhd = new Group();
+  nbhd.name = "sdNeighborhood";
+  const origTrack = [];
+
+  // 2 occupied cabins with 6 window/mullion meshes + 1 porchLights each
+  const sharedPorchMat = new MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
+  for (let c = 0; c < 2; c++) {
+    const cg = new Group();
+    const porch = new Mesh(new T3.BoxGeometry(), sharedPorchMat);
+    porch.name = "sdCabinPorchLights";
+    cg.add(porch);
+    origTrack.push(porch);
+    for (let w = 0; w < 6; w++) {
+      const wm = new Mesh(new T3.BoxGeometry(), new MeshBasicMaterial({ color: w % 3 === 0 ? 0xffe494 : 0xf5efe2 }));
+      cg.add(wm);
+      origTrack.push(wm);
+    }
+    nbhd.add(cg);
+  }
+  // 2 free-plot fences
+  const sharedFenceMat = new MeshLambertMaterial({ color: 0x8f623d });
+  for (let f = 0; f < 2; f++) {
+    const fg = new Group();
+    const fm = new Mesh(new T3.BoxGeometry(), sharedFenceMat);
+    fg.add(fm);
+    origTrack.push(fm);
+    nbhd.add(fg);
+  }
+  // Neighborhood Tree with 8 bulbs
+  const treeGrp = new Group();
+  const bulbs = [];
+  for (let b = 0; b < 8; b++) {
+    const bm = new Mesh(new T3.SphereGeometry(), new MeshBasicMaterial({ color: b < 3 ? 0xffd966 : 0x5c6d86 }));
+    treeGrp.add(bm);
+    bulbs.push(bm);
+    origTrack.push(bm);
+  }
+  nbhd.add(treeGrp);
+  sceneParent.add(nbhd);
+
+  // 1 remote classmate capsule
+  const capRoot = new Group();
+  capRoot.userData.capsuleBand = "g23";
+  const capBody = new Group();
+  const capTorso = new Mesh(new T3.CapsuleGeometry(), new MeshLambertMaterial({ color: 0x5c8ad6 }));
+  const capVisor = new Mesh(new T3.BoxGeometry(), new MeshLambertMaterial({ color: 0x1d2b4f }));
+  capBody.add(capTorso);
+  capBody.add(capVisor);
+  const capShadow = new Mesh(new T3.CircleGeometry(), new MeshLambertMaterial({ color: 0x28344c }));
+  capRoot.add(capBody);
+  capRoot.add(capShadow);
+  sceneParent.add(capRoot);
+  origTrack.push(capTorso, capVisor, capShadow);
+
+  const beforeGeos = stats.geosCreated;
+  const beforeMats = stats.matsCreated;
+  const beforeDisposedGeos = stats.geosDisposed;
+  const beforeDisposedMats = stats.matsDisposed;
+
+  const doc = makeFakeDoc();
+  const ctx = loadClassic(["js/net/proto.js", "js/net/capsules.js", "js/net/street_events.js", "js/net/social_town.js"], { document: doc, THREE: T3 });
+  const SD = ctx.window.SD;
+  const live = makeFakeLive({ list: [{ slot: 1, uid: "k1", name: "Maple", ride: "snowmobile", pet: "fox", x: 3, z: 2, yaw: 0, speed: 4 }] });
+
+  const ctrl = SD.SocialTown.mount({ document: doc, THREE: T3, sceneParent, live, tier: "high" });
+  ctrl.update(0.05, { x: 0, z: 0, yaw: 0 });
+  const st = ctrl.getState();
+
+  // 12 windows + 2 porchLights + 2 fences + 8 bulbs = 24 original draws -> 4 batched draws (20 saved)
+  assert.ok(st.nbhdBatch, "sdNeighborhood batch stats present");
+  assert.equal(st.nbhdBatch.origDraws, 24);
+  assert.equal(st.nbhdBatch.batchedDraws, 4);
+  assert.equal(st.nbhdBatch.savedDraws, 20);
+  assert.equal(st.capsuleBatchedCount, 1, "remote classmate capsule batched");
+  assert.ok(origTrack.every((m) => m.visible === false), "all replaced originals hidden");
+
+  // Live Neighborhood Tree bulb sync reflects color changes without rebuilding batch
+  const inst = sceneParent.getObjectByName("sdNbhdTreeBulbsInst");
+  assert.ok(inst && inst.colors[5] === 0x5c6d86);
+  bulbs[5].material.color.setHex(0xff5f6b);
+  ctrl.update(0.05, { x: 0, z: 0, yaw: 0 });
+  assert.equal(inst.colors[5], 0xff5f6b, "instanced bulb color synced live");
+
+  // Unmount restores all original visibility and frees every geometry/material owned by SocialTown
+  ctrl.unmount();
+  assert.ok(origTrack.every((m) => m.visible === true), "all originals restored visible on unmount");
+  assert.equal(stats.geosCreated - beforeGeos, stats.geosDisposed - beforeDisposedGeos, "zero leaked batch geometries");
+  assert.equal(stats.matsCreated - beforeMats, stats.matsDisposed - beforeDisposedMats, "zero leaked batch materials");
+});

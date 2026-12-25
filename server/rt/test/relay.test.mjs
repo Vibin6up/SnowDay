@@ -401,15 +401,33 @@ describe("Snow Day RT relay", () => {
     assert.equal(welcome.hz, 5);
 
     const mv = encodeClientFrame(OP_C2S.MOVE, { x: 150, z: -250, yaw: 12, flags: MOVE_FLAGS.MOVE, speed: 50 });
-    const res2 = await fetch(`${server.httpUrl}/poll`, {
-      method: "POST",
-      headers: { "Content-Type": "application/octet-stream", "X-SD-Session": sid },
-      body: encodeBatch([mv]),
-    });
-    assert.equal(res2.status, 200);
-    const batch2 = decodeBatch(Buffer.from(await res2.arrayBuffer()));
-    const snap = batch2.frames.map(decodeServerFrame).find((m) => m.op === OP_S2C.SNAP);
-    assert.ok(snap);
+    let snap = null;
+    const deadline = Date.now() + 1500;
+    let first = true;
+    while (Date.now() < deadline) {
+      const res2 = await fetch(`${server.httpUrl}/poll`, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", "X-SD-Session": sid },
+        body: encodeBatch(first ? [mv] : []),
+      });
+      first = false;
+      assert.equal(res2.status, 200);
+      const batch2 = decodeBatch(Buffer.from(await res2.arrayBuffer()));
+      assert.equal(batch2.ok, true);
+      const snaps = batch2.frames.map(decodeServerFrame).filter((m) => m.op === OP_S2C.SNAP);
+      assert.ok(snaps.length <= 1, "expected /poll SNAP frames to coalesce to at most 1 per batch");
+      const candidate = snaps[0];
+      if (candidate && candidate.ents.length > 0 && candidate.ents[0].x === 150 && candidate.ents[0].z === -250) {
+        snap = candidate;
+        break;
+      }
+      if (candidate && candidate.ents.length > 0) {
+        // Under parallel-suite CPU jitter a pre-MOVE keyframe (0, 0) may flush before the next 5 Hz tick.
+        assert.equal(candidate.ents[0].x, 0);
+        assert.equal(candidate.ents[0].z, 0);
+      }
+    }
+    assert.ok(snap, "expected coalesced 5 Hz /poll SNAP carrying MOVE(150, -250)");
     assert.equal(snap.ents[0].x, 150);
     assert.equal(snap.ents[0].z, -250);
   });

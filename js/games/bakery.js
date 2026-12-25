@@ -1732,6 +1732,7 @@
         scene.swirlMesh.rotation.y = 0;
       }
       hintEl.classList.remove("show");
+      hintEl.style.visibility = "";
       syncHook();
     }
 
@@ -1782,6 +1783,7 @@
         });
       }
       hintEl.classList.remove("show");
+      hintEl.style.visibility = "";
       syncHook();
       return true;
     }
@@ -2068,6 +2070,7 @@
 
     /* ---------- Per-frame animation ---------- */
     const hintV = new THREE.Vector3(), hintSp = { x: 0, y: 0, behind: false };
+    const hudEl = document.getElementById("hud");
     let lastHintX = -1, lastHintY = -1;
     ctx.every((dt, t) => {
       for (let i = tweens.length - 1; i >= 0; i--) {
@@ -2108,8 +2111,25 @@
         hintV.set(PLATE_POS[0], PLATE_POS[1] + 0.78, PLATE_POS[2]);
         E.toScreen(hintV, hintSp);
         const hx = Math.round(hintSp.x);
-        const minY = window.innerWidth <= 520 ? 96 : (window.innerHeight <= 480 ? 98 : 64);
-        const hy = Math.max(minY, Math.min(Math.round(hintSp.y), window.innerHeight - lastBarH - 42));   // clear of HUD chips and buttons
+        const baseMinY = window.innerWidth <= 520 ? 96 : (window.innerHeight <= 480 ? 98 : 64);
+        let hudBottom = 0;
+        if (hudEl && !hudEl.hidden) {
+          const chips = hudEl.querySelectorAll(".chip");
+          for (let i = 0; i < chips.length; i++) {
+            const cr = chips[i].getBoundingClientRect();
+            if (cr.width > 0 && cr.height > 0 && cr.bottom > hudBottom) hudBottom = cr.bottom;
+          }
+        }
+        const halfHintH = Math.ceil((hintEl.offsetHeight || 40) * 0.5);
+        const minY = Math.max(baseMinY, hudBottom > 0 ? Math.ceil(hudBottom + halfHintH + 16) : 0);   // clear wrapped HUD chips + 8px bkBob + padding
+        const liveBarH = barEl.offsetHeight || lastBarH;
+        const barTop = barEl.classList.contains("open")
+          ? Math.min(barEl.getBoundingClientRect().top, window.innerHeight - liveBarH - 16)
+          : (window.innerHeight - liveBarH - 16);
+        const maxY = Math.floor(barTop - halfHintH - 10);   // clear open tray bar even after viewport resize
+        const noRoom = minY > maxY;
+        hintEl.style.visibility = noRoom ? "hidden" : "";
+        const hy = noRoom ? minY : Math.max(minY, Math.min(Math.round(hintSp.y), maxY));
         if (hx !== lastHintX || hy !== lastHintY) {
           lastHintX = hx; lastHintY = hy;
           hintEl.style.left = hx + "px";
@@ -2197,6 +2217,7 @@
       scene.cookieGrp.visible = false;
       barEl.classList.remove("open");
       hintEl.classList.remove("show");
+      hintEl.style.visibility = "";
       syncHook();
 
       ctx.banner(`Order ${roundIdx + 1} of ${TOTAL_ORDERS}: ${order.name}! Solve to bake!`, 2600, true);
@@ -2270,6 +2291,7 @@
       phase = "box";
       barEl.classList.remove("open");
       hintEl.classList.remove("show");
+      hintEl.style.visibility = "";
       syncHook();
 
       const snap = captureCookieSnapshot();

@@ -156,6 +156,177 @@
     return new T3.BoxGeometry(r * 1.4, r * 1.4, r * 1.4);
   }
 
+  function canBatchThree(T3) {
+    return !!(T3 &&
+      typeof T3.BufferGeometry === "function" &&
+      typeof T3.BufferAttribute === "function" &&
+      typeof T3.Matrix4 === "function" &&
+      typeof T3.Color === "function" &&
+      typeof T3.MeshBasicMaterial === "function" &&
+      typeof T3.MeshLambertMaterial === "function");
+  }
+
+  function canInstanceThree(T3) {
+    return !!(canBatchThree(T3) &&
+      typeof T3.InstancedMesh === "function" &&
+      typeof T3.Object3D === "function");
+  }
+
+  /* Merge a list of { mesh, matrix, fallbackColor } into one non-indexed BufferGeometry.
+     All temporary cloned geometries are disposed immediately (zero leaks). */
+  function mergeMeshesToGeo(T3, entries, opts) {
+    if (!canBatchThree(T3) || !entries || !entries.length) return null;
+    var includeNormals = !(opts && opts.normals === false);
+    var includeColors = !(opts && opts.colors === false);
+    var includeUv = !!(opts && opts.uv);
+    var chunks = [];
+    var totalVerts = 0;
+    var tmpColor = new T3.Color();
+
+    for (var i = 0; i < entries.length; i++) {
+      var ent = entries[i];
+      var m = ent && ent.mesh;
+      if (!m || !m.geometry || typeof m.geometry.clone !== "function") continue;
+      var src = m.geometry.clone();
+      var g = src;
+      try {
+        if (ent.matrix && typeof g.applyMatrix4 === "function") g.applyMatrix4(ent.matrix);
+        if (g.index && typeof g.toNonIndexed === "function") {
+          var nonIdx = g.toNonIndexed();
+          g.dispose();
+          g = nonIdx;
+        }
+        var posAttr = g.attributes && g.attributes.position;
+        if (!posAttr || !posAttr.count || posAttr.itemSize !== 3) {
+          g.dispose();
+          continue;
+        }
+        var count = posAttr.count;
+        var posArr = new Float32Array(count * 3);
+        posArr.set(posAttr.array.subarray(0, count * 3));
+
+        var normArr = null;
+        if (includeNormals) {
+          if (!g.attributes.normal && typeof g.computeVertexNormals === "function") {
+            g.computeVertexNormals();
+          }
+          var nAttr = g.attributes && g.attributes.normal;
+          normArr = new Float32Array(count * 3);
+          if (nAttr && nAttr.count >= count && nAttr.itemSize === 3) {
+            normArr.set(nAttr.array.subarray(0, count * 3));
+          }
+        }
+
+        var colArr = null;
+        if (includeColors) {
+          colArr = new Float32Array(count * 3);
+          var cAttr = g.attributes && g.attributes.color;
+          if (cAttr && cAttr.count >= count && cAttr.itemSize >= 3) {
+            if (cAttr.itemSize === 3) {
+              colArr.set(cAttr.array.subarray(0, count * 3));
+            } else {
+              for (var ci = 0; ci < count; ci++) {
+                colArr[ci * 3] = cAttr.array[ci * cAttr.itemSize];
+                colArr[ci * 3 + 1] = cAttr.array[ci * cAttr.itemSize + 1];
+                colArr[ci * 3 + 2] = cAttr.array[ci * cAttr.itemSize + 2];
+              }
+            }
+          } else {
+            if (m.material && m.material.color && typeof m.material.color.r === "number") {
+              tmpColor.copy(m.material.color);
+            } else if (ent.fallbackColor !== undefined) {
+              tmpColor.setHex(ent.fallbackColor);
+            } else {
+              tmpColor.setHex(0xffffff);
+            }
+            for (var vi = 0; vi < count; vi++) {
+              colArr[vi * 3] = tmpColor.r;
+              colArr[vi * 3 + 1] = tmpColor.g;
+              colArr[vi * 3 + 2] = tmpColor.b;
+            }
+          }
+        }
+
+        var uvArr = null;
+        if (includeUv) {
+          uvArr = new Float32Array(count * 2);
+          var uAttr = g.attributes && g.attributes.uv;
+          if (uAttr && uAttr.count >= count && uAttr.itemSize === 2) {
+            uvArr.set(uAttr.array.subarray(0, count * 2));
+          }
+        }
+
+        chunks.push({ count: count, pos: posArr, norm: normArr, col: colArr, uv: uvArr });
+        totalVerts += count;
+      } catch (e) {
+        // skip unsupported geometry cleanly
+      }
+      if (g && typeof g.dispose === "function") g.dispose();
+    }
+
+    if (!totalVerts) return null;
+    var out = new T3.BufferGeometry();
+    var allPos = new Float32Array(totalVerts * 3);
+    var allNorm = includeNormals ? new Float32Array(totalVerts * 3) : null;
+    var allCol = includeColors ? new Float32Array(totalVerts * 3) : null;
+    var allUv = includeUv ? new Float32Array(totalVerts * 2) : null;
+    var off = 0;
+    for (var k = 0; k < chunks.length; k++) {
+      var ch = chunks[k];
+      allPos.set(ch.pos, off * 3);
+      if (allNorm && ch.norm) allNorm.set(ch.norm, off * 3);
+      if (allCol && ch.col) allCol.set(ch.col, off * 3);
+      if (allUv && ch.uv) allUv.set(ch.uv, off * 2);
+      off += ch.count;
+    }
+    out.setAttribute("position", new T3.BufferAttribute(allPos, 3));
+    if (allNorm) out.setAttribute("normal", new T3.BufferAttribute(allNorm, 3));
+    if (allCol) out.setAttribute("color", new T3.BufferAttribute(allCol, 3));
+    if (allUv) out.setAttribute("uv", new T3.BufferAttribute(allUv, 2));
+    if (typeof out.computeBoundingSphere === "function") out.computeBoundingSphere();
+    return out;
+  }
+
+  /* Merge child Meshes inside a local ride/pet root into 1 vertex-colored Mesh (zero visual change). */
+  function collapsePropMeshes(T3, targetGroup, sharedVMat, skipObj) {
+    if (!canBatchThree(T3) || !targetGroup || !sharedVMat || !targetGroup.children) return null;
+    var invMat = new T3.Matrix4();
+    if (typeof invMat.invert !== "function") return null;
+    targetGroup.updateMatrixWorld(true);
+    invMat.copy(targetGroup.matrixWorld).invert();
+    var entries = [];
+    var origMeshes = [];
+    for (var i = 0; i < targetGroup.children.length; i++) {
+      var c = targetGroup.children[i];
+      if (!c || c === skipObj || !c.isMesh || !c.geometry) continue;
+      c.updateMatrix();
+      var m = new T3.Matrix4();
+      m.multiplyMatrices(invMat, c.matrixWorld);
+      entries.push({ mesh: c, matrix: m });
+      origMeshes.push(c);
+    }
+    if (entries.length < 2) return null;
+    var geo = mergeMeshesToGeo(T3, entries, { normals: true, colors: true });
+    if (!geo) return null;
+    var merged = new T3.Mesh(geo, sharedVMat);
+    merged.castShadow = false;
+    merged.receiveShadow = false;
+    for (var j = 0; j < origMeshes.length; j++) origMeshes[j].visible = false;
+    targetGroup.add(merged);
+    return { mesh: merged, geo: geo, hidden: origMeshes };
+  }
+
+  function findNeighborhoodRoot(sceneParent, SD) {
+    if (sceneParent && typeof sceneParent.getObjectByName === "function") {
+      var hit = sceneParent.getObjectByName("sdNeighborhood");
+      if (hit) return hit;
+    }
+    if (SD && SD.E && SD.E.scene && typeof SD.E.scene.getObjectByName === "function") {
+      return SD.E.scene.getObjectByName("sdNeighborhood") || null;
+    }
+    return null;
+  }
+
   var active = null;
 
   function mount(opts) {
@@ -205,17 +376,32 @@
       bursts: [], // active 3D sparkle burst groups
       burstCount: 0,
       // M-39 Class Blizzard
-      blizzard: null, // { ev, state, evalState, starMeshes, loopAiAt, nearestStar }
+      blizzard: null, // { ev, state, evalState, starMeshes, starCoreInst, starHaloInst, loopAiAt, nearestStar }
       blizzardHudKey: "",
       blizzardCatchKey: "",
+      // Draw-call batching (Q-02)
+      nbhdBatch: null,
+      nbhdCheckAt: 0,
+      nbhdStats: null,
+      capBatches: new Map(), // capsuleRoot -> { collapsed, shadow, root, band }
+      capCheckAt: 0,
       // Listeners
       liveUnsubs: [],
       domUnsubs: []
     };
 
-    // 3D group + pooled M-22 prop builder + shared blizzard/burst geos
+    // 3D group + pooled M-22 prop builder + shared blizzard/burst geos + Q-02 batching resources
     var starGeo = null, starMat = null, ringGeo = null, ringMat = null;
-    var burstGeo = null, burstMatGold = null, burstMatIce = null;
+    var burstGeo = null, burstMatGold = null, burstMatIce = null, burstMatInst = null, burstInst = null;
+    var socialVMat = null, petShadowGeo = null, petShadowMat = null, petShadowInst = null;
+    var useInstancing = canInstanceThree(T3);
+    var scratchDummy = useInstancing ? new T3.Object3D() : null;
+    var scratchMat4 = canBatchThree(T3) ? new T3.Matrix4() : null;
+    var scratchInvMat4 = canBatchThree(T3) ? new T3.Matrix4() : null;
+    var scratchColorGold = canBatchThree(T3) ? new T3.Color(0xffd94a) : null;
+    var scratchColorIce = canBatchThree(T3) ? new T3.Color(0x6ee7ff) : null;
+    var MAX_BURST_INST = 32;
+    var MAX_PET_SHADOW_INST = 32; // shared across both pets & remote classmate capsules
 
     if (T3 && sceneParent && typeof sceneParent.add === "function") {
       state.worldGroup = new T3.Group();
@@ -223,6 +409,9 @@
       sceneParent.add(state.worldGroup);
       if (SD.Capsules && typeof SD.Capsules.createSocialPropPool === "function") {
         state.propPool = SD.Capsules.createSocialPropPool(T3);
+      }
+      if (canBatchThree(T3)) {
+        socialVMat = new T3.MeshLambertMaterial({ vertexColors: true });
       }
       starGeo = makeOctaGeo(T3, 0.44);
       starMat = typeof T3.MeshBasicMaterial === "function"
@@ -233,12 +422,33 @@
         ? new T3.MeshBasicMaterial({ color: 0x6ce5ff })
         : new T3.MeshLambertMaterial({ color: 0x6ce5ff });
       burstGeo = makeOctaGeo(T3, 0.16);
-      burstMatGold = typeof T3.MeshBasicMaterial === "function"
-        ? new T3.MeshBasicMaterial({ color: 0xffd94a })
-        : new T3.MeshLambertMaterial({ color: 0xffd94a });
-      burstMatIce = typeof T3.MeshBasicMaterial === "function"
-        ? new T3.MeshBasicMaterial({ color: 0x6ee7ff })
-        : new T3.MeshLambertMaterial({ color: 0x6ee7ff });
+      if (useInstancing) {
+        burstMatInst = new T3.MeshBasicMaterial({ color: 0xffffff });
+        burstInst = new T3.InstancedMesh(burstGeo, burstMatInst, MAX_BURST_INST);
+        burstInst.count = 0;
+        burstInst.visible = false;
+        burstInst.castShadow = false;
+        burstInst.receiveShadow = false;
+        burstInst.frustumCulled = false;
+        state.worldGroup.add(burstInst);
+
+        petShadowGeo = typeof T3.CircleGeometry === "function" ? new T3.CircleGeometry(0.28, 10) : new T3.BoxGeometry(0.45, 0.02, 0.45);
+        petShadowMat = new T3.MeshLambertMaterial({ color: 0x28344c });
+        petShadowInst = new T3.InstancedMesh(petShadowGeo, petShadowMat, MAX_PET_SHADOW_INST);
+        petShadowInst.count = 0;
+        petShadowInst.visible = false;
+        petShadowInst.castShadow = false;
+        petShadowInst.receiveShadow = false;
+        petShadowInst.frustumCulled = false;
+        state.worldGroup.add(petShadowInst);
+      } else {
+        burstMatGold = typeof T3.MeshBasicMaterial === "function"
+          ? new T3.MeshBasicMaterial({ color: 0xffd94a })
+          : new T3.MeshLambertMaterial({ color: 0xffd94a });
+        burstMatIce = typeof T3.MeshBasicMaterial === "function"
+          ? new T3.MeshBasicMaterial({ color: 0x6ee7ff })
+          : new T3.MeshLambertMaterial({ color: 0x6ee7ff });
+      }
     }
 
     // DOM UI container
@@ -385,11 +595,337 @@
       return out;
     }
 
-    /* ---------------- M-22: Remote Classmates' Rides & Companion Pets ---------------- */
-    function disposeSlotProps(rec) {
+    /* ---------------- Q-02: Non-invasive sdNeighborhood Static Batcher ---------------- */
+    function disposeNbhdBatch() {
+      var nb = state.nbhdBatch;
+      if (!nb) return;
+      state.nbhdBatch = null;
+      state.nbhdStats = null;
+      for (var i = 0; i < nb.hiddenOrig.length; i++) {
+        var orig = nb.hiddenOrig[i];
+        if (orig) orig.visible = true;
+      }
+      if (nb.group && nb.group.parent) nb.group.parent.remove(nb.group);
+      for (var g = 0; g < nb.ownedGeos.length; g++) {
+        if (nb.ownedGeos[g] && typeof nb.ownedGeos[g].dispose === "function") {
+          try { nb.ownedGeos[g].dispose(); } catch (e) { /* ignore */ }
+        }
+      }
+      for (var m = 0; m < nb.ownedMats.length; m++) {
+        if (nb.ownedMats[m] && typeof nb.ownedMats[m].dispose === "function") {
+          try { nb.ownedMats[m].dispose(); } catch (e) { /* ignore */ }
+        }
+      }
+    }
+
+    function computeNbhdSig(nbhdRoot) {
+      if (!nbhdRoot || !nbhdRoot.children) return "";
+      var ids = [];
+      for (var i = 0; i < nbhdRoot.children.length; i++) {
+        var ch = nbhdRoot.children[i];
+        ids.push((ch.uuid || i) + ":" + (ch.children ? ch.children.length : 0));
+      }
+      return (nbhdRoot.uuid || "n") + "|" + ids.join(",");
+    }
+
+    function syncTreeBulbColors() {
+      var nb = state.nbhdBatch;
+      if (!nb || !nb.treeBulbInst || !nb.treeBulbs.length) return;
+      var changed = false;
+      for (var i = 0; i < nb.treeBulbs.length; i++) {
+        var b = nb.treeBulbs[i];
+        var col = b && b.material && b.material.color;
+        if (!col || typeof col.getHex !== "function") continue;
+        var hex = col.getHex();
+        if (hex !== nb.treeBulbHex[i]) {
+          nb.treeBulbHex[i] = hex;
+          nb.treeBulbInst.setColorAt(i, col);
+          changed = true;
+        }
+      }
+      if (changed && nb.treeBulbInst.instanceColor) {
+        nb.treeBulbInst.instanceColor.needsUpdate = true;
+      }
+    }
+
+    function ensureNbhdBatch() {
+      if (!canBatchThree(T3) || !state.worldGroup || !scratchInvMat4 || typeof scratchInvMat4.invert !== "function") return;
+      var nbhdRoot = findNeighborhoodRoot(sceneParent, SD);
+      if (!nbhdRoot || !nbhdRoot.parent) {
+        if (state.nbhdBatch) disposeNbhdBatch();
+        return;
+      }
+      var sig = computeNbhdSig(nbhdRoot);
+      if (state.nbhdBatch && state.nbhdBatch.root === nbhdRoot && state.nbhdBatch.sig === sig) {
+        syncTreeBulbColors();
+        return;
+      }
+      disposeNbhdBatch();
+
+      state.worldGroup.updateMatrixWorld(true);
+      nbhdRoot.updateMatrixWorld(true);
+      scratchInvMat4.copy(state.worldGroup.matrixWorld).invert();
+
+      var winEntries = [];
+      var porchEntries = [];
+      var porchMatRef = null;
+      var fenceEntries = [];
+      var fenceMatRef = null;
+      var treeBulbs = [];
+      var hiddenOrig = [];
+      var origCount = 0;
+      var batchedCount = 0;
+
+      for (var i = 0; i < nbhdRoot.children.length; i++) {
+        var grp = nbhdRoot.children[i];
+        if (!grp || !grp.children || !grp.visible) continue;
+        var porchMesh = null;
+        var bulbCandidates = [];
+        var isCabin = false;
+
+        for (var j = 0; j < grp.children.length; j++) {
+          var ch = grp.children[j];
+          if (!ch || !ch.isMesh || !ch.geometry) continue;
+          if (ch.name === "sdCabinPorchLights") {
+            isCabin = true;
+            porchMesh = ch;
+          } else if (ch.geometry.type === "SphereGeometry" && ch.material && ch.material.isMeshBasicMaterial) {
+            bulbCandidates.push(ch);
+          }
+        }
+
+        if (bulbCandidates.length >= 6) {
+          for (var bi = 0; bi < bulbCandidates.length; bi++) treeBulbs.push(bulbCandidates[bi]);
+          continue;
+        }
+
+        if (isCabin) {
+          if (porchMesh && porchMesh.visible) {
+            if (!porchMatRef) porchMatRef = porchMesh.material;
+            var pm = new T3.Matrix4();
+            pm.multiplyMatrices(scratchInvMat4, porchMesh.matrixWorld);
+            porchEntries.push({ mesh: porchMesh, matrix: pm });
+            hiddenOrig.push(porchMesh);
+            origCount++;
+          }
+          for (var k = 0; k < grp.children.length; k++) {
+            var wc = grp.children[k];
+            if (!wc || !wc.isMesh || !wc.visible || wc === porchMesh) continue;
+            if (wc.material && wc.material.isMeshBasicMaterial && wc.material.color) {
+              var wm = new T3.Matrix4();
+              wm.multiplyMatrices(scratchInvMat4, wc.matrixWorld);
+              winEntries.push({ mesh: wc, matrix: wm });
+              hiddenOrig.push(wc);
+              origCount++;
+            }
+          }
+        } else {
+          // Free plot: merge the post-and-rail fence mesh across all free lots
+          for (var fk = 0; fk < grp.children.length; fk++) {
+            var fc = grp.children[fk];
+            if (!fc || !fc.isMesh || !fc.visible || !fc.geometry) continue;
+            if (fc.material && fc.material.isMeshLambertMaterial) {
+              if (!fenceMatRef) fenceMatRef = fc.material;
+              if (fc.material === fenceMatRef || (fc.material.vertexColors && fenceMatRef.vertexColors)) {
+                var fm = new T3.Matrix4();
+                fm.multiplyMatrices(scratchInvMat4, fc.matrixWorld);
+                fenceEntries.push({ mesh: fc, matrix: fm });
+                hiddenOrig.push(fc);
+                origCount++;
+              }
+            }
+          }
+        }
+      }
+
+      if (!hiddenOrig.length && !treeBulbs.length) return;
+
+      var batchGrp = new T3.Group();
+      batchGrp.name = "sdNbhdBatch";
+      var ownedGeos = [];
+      var ownedMats = [];
+
+      if (winEntries.length >= 2) {
+        var winGeo = mergeMeshesToGeo(T3, winEntries, { normals: false, colors: true });
+        if (winGeo) {
+          var winMat = new T3.MeshBasicMaterial({ vertexColors: true });
+          var winMesh = new T3.Mesh(winGeo, winMat);
+          winMesh.name = "sdNbhdWindowsMerged";
+          winMesh.castShadow = false;
+          winMesh.receiveShadow = false;
+          batchGrp.add(winMesh);
+          ownedGeos.push(winGeo);
+          ownedMats.push(winMat);
+          batchedCount++;
+          for (var hw = 0; hw < winEntries.length; hw++) winEntries[hw].mesh.visible = false;
+        }
+      }
+
+      if (porchEntries.length >= 2 && porchMatRef) {
+        var porchGeo = mergeMeshesToGeo(T3, porchEntries, { normals: true, colors: true });
+        if (porchGeo) {
+          var porchMerged = new T3.Mesh(porchGeo, porchMatRef);
+          porchMerged.name = "sdNbhdPorchLightsMerged";
+          porchMerged.castShadow = false;
+          porchMerged.receiveShadow = false;
+          batchGrp.add(porchMerged);
+          ownedGeos.push(porchGeo);
+          batchedCount++;
+          for (var hp = 0; hp < porchEntries.length; hp++) porchEntries[hp].mesh.visible = false;
+        }
+      }
+
+      if (fenceEntries.length >= 2 && fenceMatRef) {
+        var fenceGeo = mergeMeshesToGeo(T3, fenceEntries, { normals: true, colors: true });
+        if (fenceGeo) {
+          var fenceMerged = new T3.Mesh(fenceGeo, fenceMatRef);
+          fenceMerged.name = "sdNbhdFencesMerged";
+          fenceMerged.castShadow = false;
+          fenceMerged.receiveShadow = true;
+          batchGrp.add(fenceMerged);
+          ownedGeos.push(fenceGeo);
+          batchedCount++;
+          for (var hf = 0; hf < fenceEntries.length; hf++) fenceEntries[hf].mesh.visible = false;
+        }
+      }
+
+      var treeBulbInst = null;
+      var treeBulbHex = [];
+      if (useInstancing && treeBulbs.length >= 2) {
+        var bGeo = treeBulbs[0].geometry;
+        var bMat = new T3.MeshBasicMaterial({ color: 0xffffff });
+        treeBulbInst = new T3.InstancedMesh(bGeo, bMat, treeBulbs.length);
+        treeBulbInst.name = "sdNbhdTreeBulbsInst";
+        treeBulbInst.castShadow = false;
+        treeBulbInst.receiveShadow = false;
+        treeBulbInst.frustumCulled = false;
+        for (var ti = 0; ti < treeBulbs.length; ti++) {
+          var tb = treeBulbs[ti];
+          scratchMat4.multiplyMatrices(scratchInvMat4, tb.matrixWorld);
+          treeBulbInst.setMatrixAt(ti, scratchMat4);
+          var tc = tb.material && tb.material.color;
+          if (tc) {
+            treeBulbInst.setColorAt(ti, tc);
+            treeBulbHex.push(tc.getHex());
+          } else {
+            treeBulbHex.push(-1);
+          }
+          tb.visible = false;
+          hiddenOrig.push(tb);
+          origCount++;
+        }
+        treeBulbInst.instanceMatrix.needsUpdate = true;
+        if (treeBulbInst.instanceColor) treeBulbInst.instanceColor.needsUpdate = true;
+        batchGrp.add(treeBulbInst);
+        ownedMats.push(bMat);
+        batchedCount++;
+      }
+
+      if (!batchedCount) {
+        for (var r = 0; r < ownedGeos.length; r++) ownedGeos[r].dispose();
+        for (var rm = 0; rm < ownedMats.length; rm++) ownedMats[rm].dispose();
+        return;
+      }
+
+      state.worldGroup.add(batchGrp);
+      state.nbhdBatch = {
+        root: nbhdRoot,
+        sig: sig,
+        group: batchGrp,
+        hiddenOrig: hiddenOrig,
+        ownedGeos: ownedGeos,
+        ownedMats: ownedMats,
+        treeBulbs: treeBulbs,
+        treeBulbInst: treeBulbInst,
+        treeBulbHex: treeBulbHex
+      };
+      state.nbhdStats = {
+        origDraws: origCount,
+        batchedDraws: batchedCount,
+        savedDraws: Math.max(0, origCount - batchedCount),
+        windows: winEntries.length,
+        porchLights: porchEntries.length,
+        fences: fenceEntries.length,
+        treeBulbs: treeBulbs.length
+      };
+    }
+
+    function disposeCapsuleBatchEntry(rec) {
       if (!rec) return;
+      if (rec.collapsed) {
+        if (rec.collapsed.hidden) {
+          for (var i = 0; i < rec.collapsed.hidden.length; i++) {
+            if (rec.collapsed.hidden[i]) rec.collapsed.hidden[i].visible = true;
+          }
+        }
+        if (rec.collapsed.mesh && rec.collapsed.mesh.parent) {
+          rec.collapsed.mesh.parent.remove(rec.collapsed.mesh);
+        }
+        if (rec.collapsed.geo && typeof rec.collapsed.geo.dispose === "function") {
+          try { rec.collapsed.geo.dispose(); } catch (e) { /* ignore */ }
+        }
+        rec.collapsed = null;
+      }
+      if (rec.shadow) {
+        rec.shadow.visible = true;
+        rec.shadow = null;
+      }
+    }
+
+    function disposeAllCapsuleBatches() {
+      state.capBatches.forEach(function (rec) { disposeCapsuleBatchEntry(rec); });
+      state.capBatches.clear();
+    }
+
+    function discoverCapsuleBatches() {
+      if (!canBatchThree(T3) || !socialVMat || !sceneParent || typeof sceneParent.traverse !== "function") return;
+      // Prune departed capsules first so geometries never leak.
+      state.capBatches.forEach(function (rec, key) {
+        if (!key || !key.parent) {
+          disposeCapsuleBatchEntry(rec);
+          state.capBatches.delete(key);
+        }
+      });
+      sceneParent.traverse(function (obj) {
+        if (!obj || !obj.userData || !obj.userData.capsuleBand) return;
+        if (state.capBatches.has(obj)) return;
+        var bodyGrp = obj.children && obj.children[0];
+        var shadowMesh = obj.children && obj.children[1];
+        if (!bodyGrp || !bodyGrp.children || bodyGrp.children.length < 2) return;
+        var collapsed = collapsePropMeshes(T3, bodyGrp, socialVMat, null);
+        var shadow = null;
+        if (petShadowInst && shadowMesh && shadowMesh.isMesh) {
+          shadow = shadowMesh;
+          shadow.visible = false;
+        }
+        if (collapsed || shadow) {
+          state.capBatches.set(obj, { root: obj, collapsed: collapsed, shadow: shadow });
+        }
+      });
+    }
+
+    /* ---------------- M-22: Remote Classmates' Rides & Companion Pets ---------------- */
+    function disposeRideHandle(rec) {
+      if (!rec) return;
+      if (rec.rideCollapsed && rec.rideCollapsed.geo) {
+        try { rec.rideCollapsed.geo.dispose(); } catch (e) { /* ignore */ }
+      }
+      rec.rideCollapsed = null;
       if (rec.rideH) { rec.rideH.dispose(); rec.rideH = null; }
+    }
+
+    function disposePetHandle(rec) {
+      if (!rec) return;
+      if (rec.petCollapsed && rec.petCollapsed.geo) {
+        try { rec.petCollapsed.geo.dispose(); } catch (e) { /* ignore */ }
+      }
+      rec.petCollapsed = null;
       if (rec.petH) { rec.petH.dispose(); rec.petH = null; }
+    }
+
+    function disposeSlotProps(rec) {
+      disposeRideHandle(rec);
+      disposePetHandle(rec);
     }
 
     function syncRemoteProps(remotes, localPos) {
@@ -429,6 +965,7 @@
 
       var ridesUsed = 0;
       var petsUsed = 0;
+      var petShadowCount = 0;
       var santaOn = isSantaOn(SD, o);
 
       for (var k = 0; k < ranked.length; k++) {
@@ -437,7 +974,7 @@
         var slot = rItem.slot;
         var rec = state.propsBySlot.get(slot);
         if (!rec) {
-          rec = { slot: slot, rideId: "boots", petId: "none", rideH: null, petH: null, visibleRide: false, visiblePet: false };
+          rec = { slot: slot, rideId: "boots", petId: "none", rideH: null, petH: null, rideCollapsed: null, petCollapsed: null, visibleRide: false, visiblePet: false };
           state.propsBySlot.set(slot, rec);
         }
 
@@ -456,9 +993,12 @@
         if (state.propPool && state.worldGroup) {
           if (wantRide) {
             if (!rec.rideH || rec.rideH.rideId !== item.info.ride) {
-              if (rec.rideH) rec.rideH.dispose();
+              disposeRideHandle(rec);
               rec.rideH = state.propPool.buildRide(item.info.ride, { santaOn: santaOn });
-              if (rec.rideH) state.worldGroup.add(rec.rideH.root);
+              if (rec.rideH) {
+                state.worldGroup.add(rec.rideH.root);
+                rec.rideCollapsed = collapsePropMeshes(T3, rec.rideH.root, socialVMat, null);
+              }
             }
             if (rec.rideH) rec.rideH.root.visible = true;
           } else if (rec.rideH) {
@@ -467,9 +1007,17 @@
 
           if (wantPet) {
             if (!rec.petH || rec.petH.petId !== item.info.pet) {
-              if (rec.petH) rec.petH.dispose();
+              disposePetHandle(rec);
               rec.petH = state.propPool.buildPet(item.info.pet, { phase: slot * 1.31 });
-              if (rec.petH) state.worldGroup.add(rec.petH.root);
+              if (rec.petH) {
+                state.worldGroup.add(rec.petH.root);
+                if (rec.petH.body) {
+                  rec.petCollapsed = collapsePropMeshes(T3, rec.petH.body, socialVMat, null);
+                }
+                if (petShadowInst && rec.petH.shadow) {
+                  rec.petH.shadow.visible = false;
+                }
+              }
             }
             if (rec.petH) rec.petH.root.visible = true;
           } else if (rec.petH) {
@@ -489,7 +1037,35 @@
               { animate: budget.animate }
             );
           }
+
+          if (petShadowInst && wantPet && rec.petH && petShadowCount < MAX_PET_SHADOW_INST) {
+            scratchDummy.position.set(rec.petH.root.position.x, rec.petH.root.position.y + 0.02, rec.petH.root.position.z);
+            scratchDummy.rotation.set(-Math.PI * 0.5, 0, rec.petH.root.rotation.y);
+            scratchDummy.scale.set(1, 1, 1);
+            scratchDummy.updateMatrix();
+            petShadowInst.setMatrixAt(petShadowCount++, scratchDummy.matrix);
+          }
         }
+      }
+
+      if (petShadowInst) {
+        // Also batch visible remote classmate capsule shadows into the same single InstancedMesh draw!
+        state.capBatches.forEach(function (cRec) {
+          if (!cRec.shadow || !cRec.root || !cRec.root.parent || !cRec.root.visible) return;
+          if (petShadowCount >= MAX_PET_SHADOW_INST) return;
+          var rPos = cRec.root.position;
+          var sScale = cRec.shadow.scale ? cRec.shadow.scale.x : 1;
+          var band = cRec.root.userData && cRec.root.userData.capsuleBand;
+          var radScale = (band === "k1" ? 1.18 : band === "g45" ? 1.49 : band === "teacher" ? 1.57 : 1.34) * sScale;
+          scratchDummy.position.set(rPos.x, rPos.y + 0.02, rPos.z);
+          scratchDummy.rotation.set(-Math.PI * 0.5, 0, cRec.root.rotation ? cRec.root.rotation.y : 0);
+          scratchDummy.scale.set(radScale, radScale, 1);
+          scratchDummy.updateMatrix();
+          petShadowInst.setMatrixAt(petShadowCount++, scratchDummy.matrix);
+        });
+        petShadowInst.count = petShadowCount;
+        petShadowInst.visible = petShadowCount > 0;
+        if (petShadowInst.instanceMatrix) petShadowInst.instanceMatrix.needsUpdate = true;
       }
 
       state.activeRideCount = ridesUsed;
@@ -503,19 +1079,32 @@
       var calm = detectCalm(SD, o);
       if (reduce || calm) return;
       if (!T3 || !state.worldGroup || !burstGeo) return;
+      var count = 8;
+      var parts = [];
+      if (burstInst) {
+        for (var i = 0; i < count; i++) {
+          var ang = (i / count) * Math.PI * 2;
+          parts.push({
+            vx: Math.cos(ang) * (1.5 + (i % 3) * 0.35),
+            vy: 1.2 + (i % 2) * 0.65,
+            vz: Math.sin(ang) * (1.5 + (i % 3) * 0.35),
+            gold: (i % 2 === 0)
+          });
+        }
+        state.bursts.push({ ox: x, oy: 1.55, oz: z, group: null, parts: parts, age: 0, dur: 0.9, kind: kind || "mutual" });
+        return;
+      }
       var grp = new T3.Group();
       grp.position.set(x, 1.55, z);
-      var parts = [];
-      var count = 8;
-      for (var i = 0; i < count; i++) {
-        var ang = (i / count) * Math.PI * 2;
-        var m = new T3.Mesh(burstGeo, (i % 2 === 0) ? burstMatGold : burstMatIce);
+      for (var j = 0; j < count; j++) {
+        var ang2 = (j / count) * Math.PI * 2;
+        var m = new T3.Mesh(burstGeo, (j % 2 === 0) ? burstMatGold : burstMatIce);
         grp.add(m);
         parts.push({
           mesh: m,
-          vx: Math.cos(ang) * (1.5 + (i % 3) * 0.35),
-          vy: 1.2 + (i % 2) * 0.65,
-          vz: Math.sin(ang) * (1.5 + (i % 3) * 0.35)
+          vx: Math.cos(ang2) * (1.5 + (j % 3) * 0.35),
+          vy: 1.2 + (j % 2) * 0.65,
+          vz: Math.sin(ang2) * (1.5 + (j % 3) * 0.35)
         });
       }
       state.worldGroup.add(grp);
@@ -523,7 +1112,12 @@
     }
 
     function stepBursts(dt) {
-      if (!state.bursts.length) return;
+      if (!state.bursts.length) {
+        if (burstInst && burstInst.count !== 0) burstInst.count = 0;
+        return;
+      }
+      var instCount = 0;
+      var colChanged = false;
       for (var i = state.bursts.length - 1; i >= 0; i--) {
         var b = state.bursts[i];
         b.age += dt;
@@ -536,10 +1130,31 @@
         var sc = Math.max(0.05, 1 - u * 0.85);
         for (var j = 0; j < b.parts.length; j++) {
           var p = b.parts[j];
-          p.mesh.position.set(p.vx * b.age, p.vy * b.age - 1.4 * b.age * b.age, p.vz * b.age);
-          p.mesh.scale.set(sc, sc, sc);
-          p.mesh.rotation.y += dt * 4;
+          var px = p.vx * b.age;
+          var py = p.vy * b.age - 1.4 * b.age * b.age;
+          var pz = p.vz * b.age;
+          if (burstInst && !b.group) {
+            if (instCount >= MAX_BURST_INST) continue;
+            scratchDummy.position.set(b.ox + px, b.oy + py, b.oz + pz);
+            scratchDummy.rotation.set(0, b.age * 4, 0);
+            scratchDummy.scale.set(sc, sc, sc);
+            scratchDummy.updateMatrix();
+            burstInst.setMatrixAt(instCount, scratchDummy.matrix);
+            burstInst.setColorAt(instCount, p.gold ? scratchColorGold : scratchColorIce);
+            instCount++;
+            colChanged = true;
+          } else if (p.mesh) {
+            p.mesh.position.set(px, py, pz);
+            p.mesh.scale.set(sc, sc, sc);
+            p.mesh.rotation.y += dt * 4;
+          }
         }
+      }
+      if (burstInst) {
+        burstInst.count = instCount;
+        burstInst.visible = instCount > 0;
+        if (burstInst.instanceMatrix) burstInst.instanceMatrix.needsUpdate = true;
+        if (colChanged && burstInst.instanceColor) burstInst.instanceColor.needsUpdate = true;
       }
     }
 
@@ -865,12 +1480,22 @@
 
     /* ---------------- M-39: Class Blizzard Co-op Street Event ---------------- */
     function clearBlizzardMeshes() {
-      if (!state.blizzard || !state.blizzard.starMeshes) return;
-      for (var i = 0; i < state.blizzard.starMeshes.length; i++) {
-        var m = state.blizzard.starMeshes[i];
-        if (m && m.parent) m.parent.remove(m);
+      if (!state.blizzard) return;
+      if (state.blizzard.starCoreInst && state.blizzard.starCoreInst.parent) {
+        state.blizzard.starCoreInst.parent.remove(state.blizzard.starCoreInst);
       }
-      state.blizzard.starMeshes.length = 0;
+      if (state.blizzard.starHaloInst && state.blizzard.starHaloInst.parent) {
+        state.blizzard.starHaloInst.parent.remove(state.blizzard.starHaloInst);
+      }
+      state.blizzard.starCoreInst = null;
+      state.blizzard.starHaloInst = null;
+      if (state.blizzard.starMeshes) {
+        for (var i = 0; i < state.blizzard.starMeshes.length; i++) {
+          var m = state.blizzard.starMeshes[i];
+          if (m && m.parent) m.parent.remove(m);
+        }
+        state.blizzard.starMeshes.length = 0;
+      }
     }
 
     function stopClassBlizzard() {
@@ -902,18 +1527,37 @@
       };
       var bzState = SE.createClassBlizzardState(ev, { residentCount: residents, calmMode: calm });
       var starMeshes = [];
+      var starCoreInst = null;
+      var starHaloInst = null;
       if (T3 && state.worldGroup && starGeo) {
         var count = SE.CLASS_BLIZZARD_STAR_COUNT || 18;
-        for (var i = 0; i < count; i++) {
-          var sg = new T3.Group();
-          var core = new T3.Mesh(starGeo, starMat);
-          sg.add(core);
-          var halo = new T3.Mesh(ringGeo, ringMat);
-          halo.rotation.x = Math.PI * 0.5;
-          sg.add(halo);
-          sg.visible = false;
-          state.worldGroup.add(sg);
-          starMeshes.push(sg);
+        if (useInstancing) {
+          starCoreInst = new T3.InstancedMesh(starGeo, starMat, count);
+          starCoreInst.name = "sdBlizzardStarsCoreInst";
+          starCoreInst.count = 0;
+          starCoreInst.castShadow = false;
+          starCoreInst.receiveShadow = false;
+          starCoreInst.frustumCulled = false;
+          starHaloInst = new T3.InstancedMesh(ringGeo, ringMat, count);
+          starHaloInst.name = "sdBlizzardStarsHaloInst";
+          starHaloInst.count = 0;
+          starHaloInst.castShadow = false;
+          starHaloInst.receiveShadow = false;
+          starHaloInst.frustumCulled = false;
+          state.worldGroup.add(starCoreInst);
+          state.worldGroup.add(starHaloInst);
+        } else {
+          for (var i = 0; i < count; i++) {
+            var sg = new T3.Group();
+            var core = new T3.Mesh(starGeo, starMat);
+            sg.add(core);
+            var halo = new T3.Mesh(ringGeo, ringMat);
+            halo.rotation.x = Math.PI * 0.5;
+            sg.add(halo);
+            sg.visible = false;
+            state.worldGroup.add(sg);
+            starMeshes.push(sg);
+          }
         }
       }
       state.blizzard = {
@@ -921,6 +1565,8 @@
         state: bzState,
         evalState: null,
         starMeshes: starMeshes,
+        starCoreInst: starCoreInst,
+        starHaloInst: starHaloInst,
         loopAiAt: nowFn() + 2600,
         nearestStar: null
       };
@@ -1034,17 +1680,34 @@
 
       var nearest = null;
       var nearestD = STAR_TAP_DIST;
+      var instCount = 0;
+      var spinY = (reduce || calm) ? 0 : (state.time * 2.2);
       for (var i = 0; i < evalSt.stars.length; i++) {
         var st = evalSt.stars[i];
         var already = !!bz.state.caughtIndices[String(st.index)];
         var vis = st.active && !already && !bz.state.celebrated;
-        var mesh = bz.starMeshes[i];
-        if (mesh) {
-          mesh.visible = vis;
-          if (vis) {
-            var bob = (reduce || calm) ? 0 : Math.sin(state.time * 3.4 + i) * 0.22;
-            mesh.position.set(st.x, st.y + bob, st.z);
-            if (!reduce && !calm) mesh.rotation.y += dt * 2.2;
+        if (bz.starCoreInst && bz.starHaloInst) {
+          if (vis && instCount < bz.starCoreInst.instanceMatrix.count) {
+            var bobI = (reduce || calm) ? 0 : Math.sin(state.time * 3.4 + i) * 0.22;
+            scratchDummy.position.set(st.x, st.y + bobI, st.z);
+            scratchDummy.rotation.set(0, spinY, 0);
+            scratchDummy.scale.set(1, 1, 1);
+            scratchDummy.updateMatrix();
+            bz.starCoreInst.setMatrixAt(instCount, scratchDummy.matrix);
+            scratchDummy.rotation.set(Math.PI * 0.5, 0, spinY);
+            scratchDummy.updateMatrix();
+            bz.starHaloInst.setMatrixAt(instCount, scratchDummy.matrix);
+            instCount++;
+          }
+        } else {
+          var mesh = bz.starMeshes[i];
+          if (mesh) {
+            mesh.visible = vis;
+            if (vis) {
+              var bob = (reduce || calm) ? 0 : Math.sin(state.time * 3.4 + i) * 0.22;
+              mesh.position.set(st.x, st.y + bob, st.z);
+              if (!reduce && !calm) mesh.rotation.y += dt * 2.2;
+            }
           }
         }
         if (vis && localPos) {
@@ -1056,6 +1719,14 @@
             nearest = st;
           }
         }
+      }
+      if (bz.starCoreInst && bz.starHaloInst) {
+        bz.starCoreInst.count = instCount;
+        bz.starHaloInst.count = instCount;
+        bz.starCoreInst.visible = instCount > 0;
+        bz.starHaloInst.visible = instCount > 0;
+        if (bz.starCoreInst.instanceMatrix) bz.starCoreInst.instanceMatrix.needsUpdate = true;
+        if (bz.starHaloInst.instanceMatrix) bz.starHaloInst.instanceMatrix.needsUpdate = true;
       }
       bz.nearestStar = nearest;
 
@@ -1151,6 +1822,19 @@
         rootEl.dataset.reduceMotion = detectReduceMotion(SD, o) ? "1" : "0";
       }
 
+      // Q-02: Batch static sdNeighborhood sub-meshes & remote classmate capsules; keep Neighborhood Tree bulbs live-synced
+      var tNowCheck = nowFn();
+      if (!state.nbhdBatch || tNowCheck >= state.nbhdCheckAt) {
+        state.nbhdCheckAt = tNowCheck + 350;
+        ensureNbhdBatch();
+      } else {
+        syncTreeBulbColors();
+      }
+      if (tNowCheck >= state.capCheckAt) {
+        state.capCheckAt = tNowCheck + 350;
+        discoverCapsuleBatches();
+      }
+
       var remotes = visibleRemotes();
       syncRemoteProps(remotes, state.lastLocalPos);
       stepBursts(stepDt);
@@ -1194,6 +1878,7 @@
     function setStreet(street) {
       state.street = street || null;
       state.onPorch = null;
+      state.nbhdCheckAt = 0;
       closeStickerTray();
       renderPorchBar(true);
     }
@@ -1209,6 +1894,8 @@
       stopFollowing("unmount");
       stopClassBlizzard();
       closeStickerTray();
+      disposeNbhdBatch();
+      disposeAllCapsuleBatches();
 
       for (var i = 0; i < state.liveUnsubs.length; i++) {
         try { state.liveUnsubs[i](); } catch (e) { /* ignore */ }
@@ -1234,17 +1921,21 @@
       }
       state.bursts.length = 0;
 
+      if (burstInst && burstInst.parent) burstInst.parent.remove(burstInst);
+      if (petShadowInst && petShadowInst.parent) petShadowInst.parent.remove(petShadowInst);
+      burstInst = petShadowInst = null;
+
       if (state.worldGroup && state.worldGroup.parent) {
         state.worldGroup.parent.remove(state.worldGroup);
       }
       state.worldGroup = null;
 
-      [starGeo, starMat, ringGeo, ringMat, burstGeo, burstMatGold, burstMatIce].forEach(function (res) {
+      [starGeo, starMat, ringGeo, ringMat, burstGeo, burstMatGold, burstMatIce, burstMatInst, socialVMat, petShadowGeo, petShadowMat].forEach(function (res) {
         if (res && typeof res.dispose === "function") {
           try { res.dispose(); } catch (e) { /* ignore */ }
         }
       });
-      starGeo = starMat = ringGeo = ringMat = burstGeo = burstMatGold = burstMatIce = null;
+      starGeo = starMat = ringGeo = ringMat = burstGeo = burstMatGold = burstMatIce = burstMatInst = socialVMat = petShadowGeo = petShadowMat = null;
 
       if (rootEl && rootEl.parentNode) rootEl.parentNode.removeChild(rootEl);
       rootEl = stackEl = trayWrapEl = porchBarEl = peerBarEl = blizzardCatchEl = blizzardHudEl = null;
@@ -1279,6 +1970,8 @@
           nearestPeer: state.nearestPeer ? { slot: state.nearestPeer.slot, name: state.nearestPeer.name, dist: state.nearestPeer.dist } : null,
           followTarget: state.followTarget ? { slot: state.followTarget.slot, name: state.followTarget.name } : null,
           burstCount: state.burstCount,
+          nbhdBatch: state.nbhdStats,
+          capsuleBatchedCount: state.capBatches.size,
           blizzard: state.blizzard ? {
             active: true,
             caught: state.blizzard.state.caught,
