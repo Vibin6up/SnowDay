@@ -520,3 +520,49 @@ test("P1-3: live SD.E.reduceMotion and SD.Access sensoryCalm re-read in update()
 
   VFX.dispose();
 });
+
+test("M7: twilight snow-sparkles share the single InstancedMesh (<=2 draw calls), respect calm/reduceMotion/lite, and expose getStats()", () => {
+  const { VFX, SD, scene, tracker } = makeMockEnv();
+  let accessCalm = false;
+  SD.Access = { is: (flag) => flag === "sensoryCalm" && accessCalm };
+
+  VFX.mount(scene, { mood: "aurora", instantMood: true, quality: "high", seed: 7 });
+  assert.equal(VFX.KIND_SPARKLE, 4);
+  assert.deepEqual(VFX.getStats(), VFX.stats());
+  assert.equal(VFX.getStats().mounted, true);
+
+  const vecBefore = tracker.vecAllocs;
+  const matBefore = tracker.mat4Allocs;
+
+  // Advance ~2.0s in aurora so twilight diamond-dust sparkles emit & drift
+  for (let i = 0; i < 40; i++) VFX.update(0.05, i * 0.05);
+  let st = VFX.stats();
+  assert.ok(st.activeSparkles > 0, `expected twilight sparkles, got ${st.activeSparkles}`);
+  assert.ok(st.drawCalls <= 2, "sparkles must NOT add any draw call beyond 2");
+  assert.equal(st.activeGlow + st.activeSmoke + st.activeStars + st.activePowder + st.activeSparkles, st.activeParticles);
+  assert.equal(tracker.vecAllocs, vecBefore);
+  assert.equal(tracker.mat4Allocs, matBefore);
+
+  // Calm clears sparkles immediately and stops spawning new ones
+  accessCalm = true;
+  VFX.update(0.05, 2.5);
+  st = VFX.stats();
+  assert.equal(st.activeSparkles, 0);
+  for (let i = 0; i < 20; i++) VFX.update(0.05, 2.55 + i * 0.05);
+  assert.equal(VFX.stats().activeSparkles, 0);
+
+  // Midday emits zero sparkles even when calm is off
+  accessCalm = false;
+  VFX.setMood("midday", { instant: true });
+  for (let i = 0; i < 20; i++) VFX.update(0.05, 4.0 + i * 0.05);
+  assert.equal(VFX.stats().activeSparkles, 0);
+  assert.equal(VFX.stats().drawCalls, 0);
+
+  // Lite quality emits zero sparkles in aurora
+  VFX.setMood("aurora", { instant: true });
+  VFX.setQuality("low");
+  for (let i = 0; i < 20; i++) VFX.update(0.05, 6.0 + i * 0.05);
+  assert.equal(VFX.stats().activeSparkles, 0);
+
+  VFX.dispose();
+});
