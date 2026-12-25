@@ -669,18 +669,20 @@
       if (!stageEl.contains(e.target)) return;
       dragId = e.pointerId; lastX = e.clientX;
       stageEl.classList.add("dragging");
+      if (C.turntable && typeof C.turntable.beginDrag === "function") C.turntable.beginDrag(e.clientX);
       if (stageEl.setPointerCapture) { try { stageEl.setPointerCapture(e.pointerId); } catch (_) {} }
     };
     const onMove = (e) => {
       if (!C || C.busy || dragId === null || e.pointerId !== dragId) return;
       const dx = e.clientX - lastX; lastX = e.clientX;
       if (!dx) return;
-      C.userTurn = (C.userTurn || 0) + dx * 0.012;
-      applyCreatorFacing();
+      if (C.turntable && typeof C.turntable.moveDrag === "function") C.turntable.moveDrag(e.clientX);
+      else { C.userTurn = (C.userTurn || 0) + dx * 0.012; applyCreatorFacing(); }
     };
     const onUp = (e) => {
       if (dragId === null || (e && e.pointerId !== undefined && e.pointerId !== dragId)) return;
       dragId = null;
+      if (C && C.turntable && typeof C.turntable.endDrag === "function") C.turntable.endDrag();
       if (stageEl) {
         stageEl.classList.remove("dragging");
         if (stageEl.releasePointerCapture && e && e.pointerId !== undefined) { try { stageEl.releasePointerCapture(e.pointerId); } catch (_) {} }
@@ -732,6 +734,8 @@
     };
   }
   function detachCreatorControls() {
+    if (SD.AAAUI && typeof SD.AAAUI.detachClosetStage === "function") SD.AAAUI.detachClosetStage();
+    if (C) C.turntable = null;
     if (creatorCtrls) { creatorCtrls(); creatorCtrls = null; }
     resetRotInputs();
     if (turnPill) turnPill.hidden = true;
@@ -785,6 +789,9 @@
     C.tabs.forEach((id) => { const b = document.createElement("button"); b.className = "tab"; b.dataset.tab = id; b.setAttribute("role", "tab"); b.textContent = PAGES[id].label; b.onclick = () => { A.sfx.tap(); C.tab = id; renderPage(); A.say(PAGES[id].say); }; T.appendChild(b); });
     $("create").hidden = false;
     attachCreatorControls();
+    if (SD.AAAUI && typeof SD.AAAUI.attachClosetStage === "function") {
+      C.turntable = SD.AAAUI.attachClosetStage({ kid: C.kid, lodge: C.lodge, onYaw(y) { if (C) { C.userTurn = y; applyCreatorFacing(); } } });
+    }
     const tp = ensureTurnPill(); tp.hidden = false;
     const randBtn = tp.querySelector(".turn-rand"); if (randBtn) randBtn.hidden = !!isLodge;
     renderPage();
@@ -831,6 +838,7 @@
     // boy / girl suggests a hair style and a jacket, until the player has picked their own
     if (key === "type" && !C.editing) { const d = SD.Kid.TYPE_DEFAULTS[v] || {}; Object.keys(d).forEach((k) => { if (!C.touched[k]) C.draft[k] = d[k]; }); }
     dressKid();
+    if (SD.AAAUI && typeof SD.AAAUI.pulseClosetTryOn === "function") SD.AAAUI.pulseClosetTryOn(key);
     if (REACT[key] && !same && !(C.kid.act && C.kid.act.type === "spin")) C.kid.react(REACT[key]);
     renderPage();
   }
