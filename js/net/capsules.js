@@ -1083,6 +1083,309 @@
     };
   }
 
+  /* ---------------- M-22 Lightweight Remote Rides & Companion Pets ---------------- */
+  const RIDE_IDS = Object.freeze(["boots", "skates", "skis", "snowboard", "snowmobile", "reindeer"]);
+  const RIDE_SET = Object.freeze({ boots: true, skates: true, skis: true, snowboard: true, snowmobile: true, reindeer: true });
+  const PET_IDS = Object.freeze([
+    "none", "penguin", "fox", "owl", "husky", "snowman",
+    "cardinal", "yeti", "cat", "dog", "bunny", "bear", "reindeer"
+  ]);
+  const PET_SET = Object.freeze({
+    none: true, penguin: true, fox: true, owl: true, husky: true, snowman: true,
+    cardinal: true, yeti: true, cat: true, dog: true, bunny: true, bear: true, reindeer: true
+  });
+
+  const SOCIAL_BUDGETS = Object.freeze({
+    low: Object.freeze({ maxRides: 3, maxPets: 3, maxDist: 26 }),
+    lite: Object.freeze({ maxRides: 3, maxPets: 3, maxDist: 26 }),
+    mid: Object.freeze({ maxRides: 6, maxPets: 5, maxDist: 34 }),
+    medium: Object.freeze({ maxRides: 6, maxPets: 5, maxDist: 34 }),
+    high: Object.freeze({ maxRides: 8, maxPets: 6, maxDist: 42 }),
+    0: Object.freeze({ maxRides: 3, maxPets: 3, maxDist: 26 }),
+    1: Object.freeze({ maxRides: 6, maxPets: 5, maxDist: 34 }),
+    2: Object.freeze({ maxRides: 8, maxPets: 6, maxDist: 42 })
+  });
+
+  const PET_PALETTES = Object.freeze({
+    penguin:  Object.freeze({ body: 0x26354d, accent: 0xf7fbff, trim: 0xf29f2e, fly: false }),
+    fox:      Object.freeze({ body: 0xf4f7fc, accent: 0xe7eef8, trim: 0x3b4860, fly: false }),
+    owl:      Object.freeze({ body: 0xf2f5fa, accent: 0xd9e3f0, trim: 0xf0b238, fly: true }),
+    husky:    Object.freeze({ body: 0x6f7f98, accent: 0xf4f7fc, trim: 0x3a82d4, fly: false }),
+    snowman:  Object.freeze({ body: 0xf7fbff, accent: 0x4e8cd9, trim: 0xf07a24, fly: false }),
+    cardinal: Object.freeze({ body: 0xd4373e, accent: 0x232a36, trim: 0xf2a52e, fly: true }),
+    yeti:     Object.freeze({ body: 0x89c4f4, accent: 0xf2f8ff, trim: 0x2f5a8a, fly: false }),
+    cat:      Object.freeze({ body: 0xeb9b4b, accent: 0xfff5e6, trim: 0x3b4860, fly: false }),
+    dog:      Object.freeze({ body: 0xc98c53, accent: 0xfff4e0, trim: 0xd94848, fly: false }),
+    bunny:    Object.freeze({ body: 0xf8f9fc, accent: 0xffd1dc, trim: 0x3b4860, fly: false }),
+    bear:     Object.freeze({ body: 0xf2f6fb, accent: 0xd94848, trim: 0x2c3648, fly: false }),
+    reindeer: Object.freeze({ body: 0x8c5b37, accent: 0x5c3920, trim: 0xd93a48, fly: false })
+  });
+
+  function normalizeRide(ride) {
+    if (typeof ride !== "string") return "boots";
+    const s = ride.trim().toLowerCase();
+    return RIDE_SET[s] ? s : "boots";
+  }
+
+  function normalizePet(pet) {
+    if (typeof pet !== "string") return "none";
+    const s = pet.trim().toLowerCase();
+    return PET_SET[s] ? s : "none";
+  }
+
+  function remoteSocialBudget(tier, opts) {
+    const o = opts || {};
+    const base = (tier !== undefined && tier !== null && SOCIAL_BUDGETS[tier]) || SOCIAL_BUDGETS.mid;
+    const calm = !!(o.calm || o.reduceMotion);
+    return {
+      maxRides: o.maxRides != null ? Math.max(0, o.maxRides | 0) : base.maxRides,
+      maxPets: o.maxPets != null ? Math.max(0, o.maxPets | 0) : base.maxPets,
+      maxDist: o.maxDist != null ? Math.max(4, Number(o.maxDist)) : base.maxDist,
+      animate: !calm
+    };
+  }
+
+  function makeBallGeo(T3, r) {
+    if (typeof T3.SphereGeometry === "function") return new T3.SphereGeometry(r, 8, 6);
+    if (typeof T3.CapsuleGeometry === "function") return new T3.CapsuleGeometry(r, 0.01, 4, 8);
+    return new T3.CylinderGeometry(r, r, r * 2, 8);
+  }
+
+  /* Lightweight pooled builder for remote classmates' rides & winter pets (shared geos/mats, zero texture allocs). */
+  function createSocialPropPool(T3) {
+    const geos = new Map();
+    const mats = new Map();
+    let disposed = false;
+
+    function geo(key, fn) {
+      let g = geos.get(key);
+      if (!g) { g = fn(); geos.set(key, g); }
+      return g;
+    }
+    function mat(color) {
+      let m = mats.get(color);
+      if (!m) {
+        m = new T3.MeshLambertMaterial({ color });
+        mats.set(color, m);
+      }
+      return m;
+    }
+
+    function buildRide(rideId, opts) {
+      if (disposed) return null;
+      const id = normalizeRide(rideId);
+      if (id === "boots") return null;
+      const o = opts || {};
+      const g = new T3.Group();
+      g.userData = g.userData || {};
+      g.userData.socialRide = id;
+
+      if (id === "skates") {
+        const bGeo = geo("ride:skateBlade", () => new T3.BoxGeometry(0.06, 0.14, 0.56));
+        const bMat = mat(0xe6f2ff);
+        for (let s = -1; s <= 1; s += 2) {
+          const m = new T3.Mesh(bGeo, bMat);
+          m.position.set(s * 0.16, 0.07, 0.02);
+          g.add(m);
+        }
+      } else if (id === "skis") {
+        const sGeo = geo("ride:ski", () => new T3.BoxGeometry(0.14, 0.05, 1.52));
+        const sMat = mat(o.color != null ? o.color : 0x3b86d6);
+        for (let s = -1; s <= 1; s += 2) {
+          const m = new T3.Mesh(sGeo, sMat);
+          m.position.set(s * 0.19, 0.03, 0.08);
+          g.add(m);
+        }
+      } else if (id === "snowboard") {
+        const dGeo = geo("ride:board", () => new T3.BoxGeometry(0.46, 0.07, 1.44));
+        const deck = new T3.Mesh(dGeo, mat(o.color != null ? o.color : 0xd95b5b));
+        deck.position.set(0, 0.04, 0);
+        deck.rotation.y = 0.24;
+        g.add(deck);
+        const stripe = new T3.Mesh(
+          geo("ride:boardStripe", () => new T3.BoxGeometry(0.16, 0.08, 1.32)),
+          mat(0xffcf4a)
+        );
+        stripe.position.set(0, 0.045, 0);
+        stripe.rotation.y = 0.24;
+        g.add(stripe);
+      } else if (id === "snowmobile") {
+        const body = new T3.Mesh(
+          geo("ride:smBody", () => new T3.BoxGeometry(0.86, 0.44, 1.82)),
+          mat(o.color != null ? o.color : 0xd93a48)
+        );
+        body.position.set(0, 0.28, 0.05);
+        g.add(body);
+        const shield = new T3.Mesh(
+          geo("ride:smShield", () => new T3.BoxGeometry(0.68, 0.34, 0.12)),
+          mat(0x88d4ff)
+        );
+        shield.position.set(0, 0.62, 0.52);
+        shield.rotation.x = -0.35;
+        g.add(shield);
+        const lamp = new T3.Mesh(
+          geo("ride:smLamp", () => new T3.BoxGeometry(0.32, 0.14, 0.1)),
+          mat(0xffe680)
+        );
+        lamp.position.set(0, 0.4, 0.96);
+        g.add(lamp);
+      } else if (id === "reindeer") {
+        const santaOff = o.santaOn === false;
+        const body = new T3.Mesh(
+          geo("ride:deerBody", () => new T3.BoxGeometry(0.56, 0.48, 1.24)),
+          mat(santaOff ? 0x4e8cd9 : 0x8b5a36)
+        );
+        body.position.set(0, 0.42, 0.22);
+        g.add(body);
+        const head = new T3.Mesh(
+          geo("ride:deerHead", () => new T3.BoxGeometry(0.36, 0.34, 0.44)),
+          mat(santaOff ? 0x3c74ba : 0x9c6842)
+        );
+        head.position.set(0, 0.86, 0.78);
+        g.add(head);
+        const nose = new T3.Mesh(
+          geo("ride:deerNose", () => makeBallGeo(T3, 0.09)),
+          mat(santaOff ? 0xffd24d : 0xe0323a)
+        );
+        nose.position.set(0, 0.84, 1.03);
+        g.add(nose);
+        if (!santaOff) {
+          const antGeo = geo("ride:deerAntler", () => new T3.BoxGeometry(0.06, 0.38, 0.06));
+          const antMat = mat(0xd8c3a5);
+          for (let s = -1; s <= 1; s += 2) {
+            const ant = new T3.Mesh(antGeo, antMat);
+            ant.position.set(s * 0.18, 1.18, 0.74);
+            ant.rotation.z = -s * 0.3;
+            g.add(ant);
+          }
+        }
+      }
+
+      const handle = {
+        root: g,
+        rideId: id,
+        disposed: false,
+        dispose() {
+          if (handle.disposed) return;
+          handle.disposed = true;
+          if (g.parent && typeof g.parent.remove === "function") g.parent.remove(g);
+        }
+      };
+      return handle;
+    }
+
+    function buildPet(petId, opts) {
+      if (disposed) return null;
+      const id = normalizePet(petId);
+      if (id === "none") return null;
+      const pal = PET_PALETTES[id] || PET_PALETTES.penguin;
+      const g = new T3.Group();
+      const bodyGrp = new T3.Group();
+      g.add(bodyGrp);
+      g.userData = g.userData || {};
+      g.userData.socialPet = id;
+
+      const bodyMesh = new T3.Mesh(
+        geo("pet:body:" + (id === "snowman" ? "snow" : "std"), () => makeBallGeo(T3, id === "snowman" ? 0.28 : 0.25)),
+        mat(pal.body)
+      );
+      bodyMesh.position.set(0, pal.fly ? 1.25 : 0.28, 0);
+      bodyGrp.add(bodyMesh);
+
+      const headMesh = new T3.Mesh(
+        geo("pet:head", () => makeBallGeo(T3, 0.18)),
+        mat(id === "penguin" ? pal.body : pal.body)
+      );
+      headMesh.position.set(0, pal.fly ? 1.46 : 0.56, 0.08);
+      bodyGrp.add(headMesh);
+
+      const accentMesh = new T3.Mesh(
+        geo("pet:accent:" + (pal.fly ? "wing" : "belly"), () =>
+          pal.fly ? new T3.BoxGeometry(0.68, 0.06, 0.2) : new T3.BoxGeometry(0.24, 0.22, 0.14)
+        ),
+        mat(pal.accent)
+      );
+      accentMesh.position.set(0, pal.fly ? 1.28 : 0.30, pal.fly ? 0 : 0.19);
+      bodyGrp.add(accentMesh);
+
+      const trimMesh = new T3.Mesh(
+        geo("pet:trim:" + (id === "bunny" ? "ears" : "nose"), () =>
+          id === "bunny" ? new T3.BoxGeometry(0.22, 0.30, 0.08) : new T3.BoxGeometry(0.10, 0.08, 0.16)
+        ),
+        mat(pal.trim)
+      );
+      trimMesh.position.set(0, id === "bunny" ? 0.80 : (pal.fly ? 1.44 : 0.56), id === "bunny" ? 0.04 : 0.26);
+      bodyGrp.add(trimMesh);
+
+      const shadowMesh = new T3.Mesh(
+        geo("pet:shadow", () => new T3.CircleGeometry(0.28, 10)),
+        mat(0x28344c)
+      );
+      shadowMesh.rotation.x = -Math.PI * 0.5;
+      shadowMesh.position.set(0, 0.02, 0);
+      g.add(shadowMesh);
+
+      const handle = {
+        root: g,
+        body: bodyGrp,
+        shadow: shadowMesh,
+        petId: id,
+        flying: pal.fly,
+        phase: (opts && opts.phase) || 0,
+        disposed: false,
+        dispose() {
+          if (handle.disposed) return;
+          handle.disposed = true;
+          if (g.parent && typeof g.parent.remove === "function") g.parent.remove(g);
+        }
+      };
+      return handle;
+    }
+
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      geos.forEach((g) => { if (g && typeof g.dispose === "function") g.dispose(); });
+      mats.forEach((m) => { if (m && typeof m.dispose === "function") m.dispose(); });
+      geos.clear();
+      mats.clear();
+    }
+
+    return {
+      buildRide,
+      buildPet,
+      dispose,
+      stats() {
+        return { geometries: geos.size, materials: mats.size, disposed };
+      }
+    };
+  }
+
+  function updateSocialPropTransform(rideHandle, petHandle, x, y, z, yaw, speed, time, opts) {
+    const o = opts || {};
+    const animate = o.animate !== false;
+    const t = time || 0;
+    const spd = speed > 0 ? speed : 0;
+    if (rideHandle && !rideHandle.disposed) {
+      rideHandle.root.position.set(x, y, z);
+      rideHandle.root.rotation.y = yaw;
+    }
+    if (petHandle && !petHandle.disposed) {
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      const sideX = -0.88, backZ = -0.58;
+      const px = x + sideX * c + backZ * s;
+      const pz = z - sideX * s + backZ * c;
+      const bob = animate
+        ? (petHandle.flying
+          ? Math.sin(t * 4.2 + petHandle.phase) * 0.14
+          : Math.abs(Math.sin(t * (spd > 0.2 ? 6.2 : 2.6) + petHandle.phase)) * (spd > 0.2 ? 0.14 : 0.04))
+        : 0;
+      petHandle.root.position.set(px, y, pz);
+      petHandle.root.rotation.y = yaw;
+      if (petHandle.body) petHandle.body.position.set(0, bob, 0);
+    }
+  }
+
   const Capsules = {
     BANDS,
     DEFAULT_CAPSULE_COLOR,
@@ -1102,6 +1405,9 @@
     DOOR_CLAMP_DIST,
     DOOR_RAMP_DIST,
     MAX_SEP_OFFSET,
+    RIDE_IDS,
+    PET_IDS,
+    SOCIAL_BUDGETS,
     isTeacherRole,
     isInvisibleTeacher,
     resolveBand,
@@ -1118,7 +1424,12 @@
     createNameTagAtlas,
     doorClampFactor,
     solveSeparation,
-    createSeparationSolver
+    createSeparationSolver,
+    normalizeRide,
+    normalizePet,
+    remoteSocialBudget,
+    createSocialPropPool,
+    updateSocialPropTransform
   };
 
   root.SD = root.SD || {};

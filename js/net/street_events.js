@@ -77,7 +77,8 @@
     lantern_walk: 11,
     group_snowman: 12,
     game_arrow: 13,
-    goal_fireworks: 14
+    goal_fireworks: 14,
+    class_blizzard: 16
   };
   var EVENT_KIND = Object.freeze({
     SANTA: 1,
@@ -93,7 +94,8 @@
     LANTERN_WALK: 11,
     GROUP_SNOWMAN: 12,
     GAME_ARROW: 13,
-    GOAL_FIREWORKS: 14
+    GOAL_FIREWORKS: 14,
+    CLASS_BLIZZARD: 16
   });
   var KIND_NAMES = {};
   (function () {
@@ -107,8 +109,19 @@
     group_snowman: 300,
     game_arrow: 60,
     goal_fireworks: 120,
-    tree_lighting: 90
+    tree_lighting: 90,
+    class_blizzard: 90
   };
+
+  // M-39 Class Blizzard co-op snow-star catching flurry constants (strictly shared total, zero per-child rank).
+  var CLASS_BLIZZARD_DUR_S = 90;
+  var CLASS_BLIZZARD_CALM_DUR_S = 60;
+  var CLASS_BLIZZARD_STAR_COUNT = 18;
+  var CLASS_BLIZZARD_GOAL_BASE = 12;
+  var CLASS_BLIZZARD_STARS_PER_RESIDENT = 3;
+  var CLASS_BLIZZARD_FALL_S = 3.6;
+  var CLASS_BLIZZARD_WAIT_S = 28;
+  var CLASS_BLIZZARD_TREE_POS = Object.freeze({ x: 10, z: -15 });
 
   var TREE_LIGHTS_PER_RESIDENT = 20; // MP-86 tier scale: 3->60 .. 10->200
   var TREE_MIN_RESIDENTS = 1;
@@ -841,7 +854,169 @@
       return base;
     }
 
+    if (kind === "class_blizzard") {
+      return evaluateClassBlizzard(ev, serverNowS, opts);
+    }
+
     return base;
+  }
+
+  /* ---------------- M-39 Class Blizzard Co-op Street Event ----------------
+     Cooperative snow-star catching flurry that fills a shared street progress meter
+     and celebrates at the Neighborhood Tree. Strictly shared total: zero per-child rankings or IDs. */
+  function blizzardGoalForResidents(residentCount, argOverride) {
+    var argVal = Math.floor(Number(argOverride) || 0);
+    if (argVal >= 4 && argVal <= 60) return argVal;
+    var n = clamp(Math.floor(Number(residentCount) || 4), 1, 12);
+    return clamp(n * CLASS_BLIZZARD_STARS_PER_RESIDENT, CLASS_BLIZZARD_GOAL_BASE, 36);
+  }
+
+  function evaluateClassBlizzard(ev, serverNowS, opts) {
+    opts = opts || {};
+    var calm = !!opts.calmMode;
+    var dur = Number(ev.dur) > 0 ? Number(ev.dur) : (calm ? CLASS_BLIZZARD_CALM_DUR_S : CLASS_BLIZZARD_DUR_S);
+    var t0 = Number(ev.t0) || 0;
+    var now = Number(serverNowS) || 0;
+    var elapsed = now - t0;
+    var seed = normalizeSeed(ev.seed);
+    var rng = seededRng(seed ^ 0xb1122);
+    var phase = elapsed < 0 ? "pending" : (elapsed < dur ? "active" : "ended");
+    var progress = clamp(elapsed / dur, 0, 1);
+
+    var layoutIdx = opts.layoutIdx != null ? opts.layoutIdx : 0;
+    var clearings = getLayoutClearings(layoutIdx);
+    var anchors = [
+      [4, 4],
+      [CLASS_BLIZZARD_TREE_POS.x, CLASS_BLIZZARD_TREE_POS.z],
+      [0, -24],
+      [-14, -12],
+      [18, -8]
+    ].concat(clearings);
+
+    var starCount = clamp(Math.floor(Number(opts.starCount) || CLASS_BLIZZARD_STAR_COUNT), 8, 30);
+    var goal = blizzardGoalForResidents(opts.residentCount, ev.arg);
+    var sharedCaught = Math.max(0, Math.floor(Number(opts.sharedCaught) || 0));
+    var stars = [];
+    var activeCount = 0;
+
+    for (var i = 0; i < starCount; i++) {
+      var anc = anchors[i % anchors.length];
+      var ang = rng() * Math.PI * 2;
+      var rad = 2.4 + rng() * 9.5;
+      var sx = clamp(anc[0] + Math.cos(ang) * rad, BOUND.x0 + 14, BOUND.x1 - 14);
+      var sz = clamp(anc[1] + Math.sin(ang) * rad, BOUND.z0 + 14, BOUND.z1 - 14);
+      var waveFrac = (i / starCount) * 0.72;
+      var spawnAt = waveFrac * Math.max(12, dur - 14) + rng() * 2.0;
+      var landedAt = spawnAt + CLASS_BLIZZARD_FALL_S;
+      var expiresAt = Math.min(dur, landedAt + CLASS_BLIZZARD_WAIT_S);
+      var falling = elapsed >= spawnAt && elapsed < landedAt;
+      var landed = elapsed >= landedAt && elapsed < expiresAt;
+      var active = phase === "active" && (falling || landed);
+      var fallFrac = clamp((elapsed - spawnAt) / CLASS_BLIZZARD_FALL_S, 0, 1);
+      var sy = falling ? 11.0 * (1 - fallFrac) + 1.15 : 1.15;
+      if (active) activeCount++;
+      stars.push({
+        index: i,
+        x: Math.round(sx * 100) / 100,
+        y: Math.round(sy * 100) / 100,
+        z: Math.round(sz * 100) / 100,
+        spawnAt: Math.round(spawnAt * 100) / 100,
+        landedAt: Math.round(landedAt * 100) / 100,
+        expiresAt: Math.round(expiresAt * 100) / 100,
+        falling: falling,
+        landed: landed,
+        active: active
+      });
+    }
+
+    var intensity = 0;
+    if (phase === "active") {
+      var rampIn = clamp(elapsed / 2.5, 0, 1);
+      var rampOut = clamp((dur - elapsed) / 3.5, 0, 1);
+      intensity = Math.min(rampIn, rampOut) * (calm ? 0.55 : 0.9);
+    }
+
+    return {
+      kind: "class_blizzard",
+      id: toUint32(ev.id),
+      seed: seed,
+      t0: t0,
+      dur: dur,
+      elapsed: elapsed,
+      remainingS: Math.max(0, dur - Math.max(0, elapsed)),
+      startsIn: elapsed < 0 ? -elapsed : 0,
+      progress: progress,
+      lateJoin: elapsed > 0,
+      active: phase === "active",
+      phase: phase,
+      intensity: intensity,
+      goal: goal,
+      sharedCaught: Math.min(goal, sharedCaught),
+      goalRatio: clamp(sharedCaught / goal, 0, 1),
+      goalReached: sharedCaught >= goal,
+      activeStarCount: activeCount,
+      stars: stars,
+      celebrationTarget: { x: CLASS_BLIZZARD_TREE_POS.x, z: CLASS_BLIZZARD_TREE_POS.z },
+      sharedOnly: true
+    };
+  }
+
+  function createClassBlizzardState(ev, opts) {
+    opts = opts || {};
+    var goal = blizzardGoalForResidents(opts.residentCount, ev && ev.arg);
+    return {
+      id: toUint32(ev && ev.id || 1),
+      seed: normalizeSeed(ev && ev.seed || 1),
+      t0: Number(ev && ev.t0) || 0,
+      dur: Number(ev && ev.dur) > 0 ? Number(ev.dur) : (opts.calmMode ? CLASS_BLIZZARD_CALM_DUR_S : CLASS_BLIZZARD_DUR_S),
+      goal: goal,
+      caught: 0,
+      caughtIndices: Object.create(null),
+      celebrated: false,
+      sharedOnly: true
+    };
+  }
+
+  function catchBlizzardStar(state, starIndex, opts) {
+    if (!state) return { ok: false, added: 0, caught: 0, goal: 0, ratio: 0, reachedGoal: false, celebrated: false, treeEvent: null };
+    var idx = Math.floor(Number(starIndex));
+    if (!isFinite(idx) || idx < 0) {
+      return { ok: false, added: 0, caught: state.caught, goal: state.goal, ratio: clamp(state.caught / state.goal, 0, 1), reachedGoal: state.caught >= state.goal, celebrated: false, treeEvent: null };
+    }
+    var key = String(idx);
+    if (state.caughtIndices[key]) {
+      return { ok: false, added: 0, caught: state.caught, goal: state.goal, ratio: clamp(state.caught / state.goal, 0, 1), reachedGoal: state.caught >= state.goal, celebrated: false, treeEvent: null };
+    }
+    // Explicitly ignore any identity fields: strictly shared street total.
+    state.caughtIndices[key] = true;
+    state.caught = Math.min(state.goal, state.caught + 1);
+    var reachedGoal = state.caught >= state.goal;
+    var celebratedNow = false;
+    var treeEvent = null;
+    if (reachedGoal && !state.celebrated) {
+      state.celebrated = true;
+      celebratedNow = true;
+      treeEvent = {
+        k: "tree_lighting",
+        kind: "tree_lighting",
+        id: state.id,
+        seed: state.seed,
+        t0: Math.floor(Number(opts && opts.serverNowS) || 0),
+        dur: TREE_LIGHTING_DUR_S,
+        arg: state.goal & 0xff
+      };
+    }
+    return {
+      ok: true,
+      added: 1,
+      caught: state.caught,
+      goal: state.goal,
+      ratio: clamp(state.caught / state.goal, 0, 1),
+      reachedGoal: reachedGoal,
+      celebrated: celebratedNow,
+      treeEvent: treeEvent,
+      sharedOnly: true
+    };
   }
 
   function evaluateEvent(ev, serverNowS, opts) {
@@ -1287,6 +1462,10 @@
     SQUALL_CALM_DUR_S: SQUALL_CALM_DUR_S,
     TREE_LIGHTS_PER_RESIDENT: TREE_LIGHTS_PER_RESIDENT,
     TREE_GIFT_COINS: TREE_GIFT_COINS,
+    CLASS_BLIZZARD_DUR_S: CLASS_BLIZZARD_DUR_S,
+    CLASS_BLIZZARD_CALM_DUR_S: CLASS_BLIZZARD_CALM_DUR_S,
+    CLASS_BLIZZARD_STAR_COUNT: CLASS_BLIZZARD_STAR_COUNT,
+    CLASS_BLIZZARD_GOAL_BASE: CLASS_BLIZZARD_GOAL_BASE,
     // Pure helpers
     seededRng: seededRng,
     sha256: sha256,
@@ -1308,6 +1487,10 @@
     evaluateFlyby: evaluateFlyby,
     evaluateSquall: evaluateSquall,
     evaluateClassEvent: evaluateClassEvent,
+    evaluateClassBlizzard: evaluateClassBlizzard,
+    blizzardGoalForResidents: blizzardGoalForResidents,
+    createClassBlizzardState: createClassBlizzardState,
+    catchBlizzardStar: catchBlizzardStar,
     evaluateEvent: evaluateEvent,
     hydrateLateJoin: hydrateLateJoin,
     createStreetScheduler: createStreetScheduler,
