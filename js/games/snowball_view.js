@@ -82,13 +82,22 @@
     var farPennant = farSideInfo.pennant != null ? farSideInfo.pennant : 0xd93a48;
 
     /* ---------- scenery ---------- */
+    var kitOn = !!(SD.Kit && SD.Kit.enabled && SD.KitGames);
+    var kitRoot = kitOn ? ctx.add(new THREE.Group()) : null;
+    var kitHandles = [];
     ctx.add(S.ground(80));
     var mtn = S.mountains(); mtn.position.z = -8; ctx.add(mtn);
-    ctx.add(S.forest([
+    var sbTrees = [
       [-10.4, -2.2, 1.18], [-13.2, -7.4, 1.48], [-10.8, -12.6, 0.96], [-11.8, 3.2, 1.02], [-14.2, -16.5, 1.38],
       [10.8, -2.8, 1.26], [13.4, -8.6, 1.04], [10.6, -13.2, 1.52], [11.6, 2.6, 1.08], [14.0, -17.0, 1.32],
       [-8.4, -18.2, 1.36], [-6.2, -15.4, 0.92], [-3.8, -21.5, 1.58], [0.8, -23.0, 1.12], [4.4, -19.2, 1.46], [7.8, -15.8, 1.06]
-    ]));
+    ];
+    if (kitOn) {
+      var kitPines = SD.KitGames.mountPineForest(kitRoot, sbTrees, { lod: 1, name: "sd_kit_snowball_pines" });
+      if (kitPines) kitHandles.push(kitPines);
+    } else {
+      ctx.add(S.forest(sbTrees));
+    }
     ctx.add(S.drifts([
       [-8, -6, 2.2, 0.7, 1.4], [8.5, -5, 2.6, 0.8, 1.5], [-7.5, 7, 2, 0.6, 1.3], [8.2, 7.5, 2.4, 0.7, 1.4],
       [0, C.FW_Z - 2.4, 4.2, 0.35, 1.2, 0], [-4.7, C.WALL_Z + 0.1, 1.0, 0.3, 0.9], [4.7, C.WALL_Z + 0.1, 1.0, 0.3, 0.9],
@@ -176,8 +185,23 @@
       pile(-4.55, C.WALL_Z + 0.88); pile(3.9, C.FW_Z - 0.9); pile(-2.2, C.FW_Z - 1.1);
       ctx.add(E.mesh(E.merge(P), E.vmat({ sparkle: false })));
     })();
-    var sm = S.snowman(); sm.position.set(-7.1, 0, -9.2); sm.rotation.y = 0.45; ctx.add(sm);
-    var sl = S.sled(); sl.position.set(-6.4, 0.06, -7.2); sl.rotation.y = 0.78; ctx.add(sl);
+    if (kitOn) {
+      var kitArch = SD.KitGames.mountProp(kitRoot, "arch_snowball", {
+        x: 0, y: 0, z: -12.4, ry: 0, scale: 1.24, lod: 0,
+        pal: { accent: "#3F8FE0" },
+        name: "sd_kit_snowball_arch"
+      });
+      if (kitArch) kitHandles.push(kitArch);
+      var kitSnowman = SD.KitGames.mountProp(kitRoot, "prop_snowman", {
+        x: -7.1, y: 0, z: -9.2, ry: 0.45, scale: 1.24, lod: 1,
+        pal: { accent: "#C94C4C" },
+        name: "sd_kit_snowball_snowman"
+      });
+      if (kitSnowman) kitHandles.push(kitSnowman);
+    } else {
+      var sm = S.snowman(); sm.position.set(-7.1, 0, -9.2); sm.rotation.y = 0.45; ctx.add(sm);
+      var sl = S.sled(); sl.position.set(-6.4, 0.06, -7.2); sl.rotation.y = 0.78; ctx.add(sl);
+    }
     var birds = S.birds(3); birds.position.set(2, 10, -22); ctx.add(birds);
     E.snowAt(0, -2);
 
@@ -238,8 +262,8 @@
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
       var col = null; if (colors) { col = new Float32Array(n * 3).fill(1); geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); }
       var pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: size, map: tex, color: color, transparent: true, depthWrite: false, vertexColors: !!colors, alphaTest: 0.03 }));
-      pts.frustumCulled = false; pts.renderOrder = 3; ctx.add(pts);
-      return { geo: geo, pos: pos, col: col, vel: new Float32Array(n * 3), life: new Float32Array(n), n: n, i: 0, live: 0 };
+      pts.frustumCulled = false; pts.renderOrder = 3; if (kitOn) pts.visible = false; ctx.add(pts);
+      return { pts: pts, geo: geo, pos: pos, col: col, vel: new Float32Array(n * 3), life: new Float32Array(n), n: n, i: 0, live: 0 };
     }
     var puff = makePts(300, dotTex, 0.56, 0xffffff, true);
     var chunks = makePts(100, chunkTex, 0.3, 0xeaf3ff);
@@ -247,6 +271,7 @@
     var trail = makePts(160, trailTex, 0.85, 0xffffff, true);
     function emit(P, x, y, z, vx, vy, vz, life, r, g, b) {
       var i = P.i; P.i = (i + 1) % P.n; P.live = 2;
+      if (kitOn && P.pts) P.pts.visible = true;
       P.pos[i * 3] = x; P.pos[i * 3 + 1] = y; P.pos[i * 3 + 2] = z;
       P.vel[i * 3] = vx; P.vel[i * 3 + 1] = vy; P.vel[i * 3 + 2] = vz;
       P.life[i] = life;
@@ -269,7 +294,10 @@
         if (L[i] <= 0) p[j + 1] = -9999;
       }
       P.geo.attributes.position.needsUpdate = true;
-      if (!any) P.live--;
+      if (!any) {
+        P.live--;
+        if (kitOn && P.pts && P.live <= 0) P.pts.visible = false;
+      }
     }
     function burst(x, y, z, n, power, dirZ) {
       for (var i = 0; i < n; i++) {
@@ -1247,6 +1275,7 @@
     }
 
     function destroy() {
+      if (kitOn) SD.KitGames.disposeAll(kitHandles);
       if (goTimer) { clearTimeout(goTimer); goTimer = null; }
       for (var t = 0; t < timers.length; t++) clearTimeout(timers[t]);
       timers.length = 0;
