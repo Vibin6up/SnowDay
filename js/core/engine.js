@@ -1440,6 +1440,26 @@
   renderer.info.autoReset = false;   // counted per frame here, so the numbers cover the shadow and post passes too
   E.fps = 60;
   /* Nothing that throws may stop the picture or the other updaters: each has its own catch, and the frame is always drawn. */
+  /* Art kit (js/core/kit_loader.js, off unless ?kit=1): its shared clay uniforms follow this engine's quality level,
+     look and clock. Nothing happens while SD.Kit is absent, off or not loaded yet; a preset is only re-sent when the
+     look's name, the quality or the kit's shared uniforms change, so this costs no allocation in a normal frame. */
+  const KIT_LOOK = { morning: "morning", midday: "midday", afternoon: "golden", twilight: "twilight", dusk: "twilight" };
+  let kitShared = null, kitLook = "", kitTier = "";
+  function kitSync() {
+    const K = SD.Kit;
+    if (!K || !K.enabled) return;
+    try {
+      const tier = E.lite || E.quality === "low" ? "low" : "high";
+      if (tier !== kitTier && typeof K.setQuality === "function") { kitTier = tier; K.setQuality(tier); }
+      if (!K.shared) return;
+      const look = E.indoor ? "indoors" : KIT_LOOK[envName] || "";   // "" = the kit's own default look (palette.day)
+      if (K.shared !== kitShared || look !== kitLook) {
+        if (typeof K.setPreset === "function" && K.setPreset(look || null)) { kitShared = K.shared; kitLook = look; }
+      }
+      if (typeof K.setTime === "function") K.setTime(uTime.value);
+    } catch (e) { kitShared = K.shared; kitLook = E.indoor ? "indoors" : KIT_LOOK[envName] || ""; SD.Diag.caught("kit", e); }
+  }
+  E.kitSync = kitSync;
   function frame(now) {
     requestAnimationFrame(frame);
     const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now;
@@ -1525,6 +1545,7 @@
       auroraU.uAlpha.value = af * af * (3 - 2 * af) * 0.68;
     }
     if (sunGlow.visible) sunGlow.position.copy(camera.position).addScaledVector(E.SUN_DIR, 230);
+    kitSync();
   }
   function draw() {
     renderer.info.reset();

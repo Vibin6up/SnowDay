@@ -1,0 +1,545 @@
+/* Snow Day core: Art-Kit Kid assembler and LOD/LRU manager (A-17).
+ * Extends window.SD.Kit as a classic script (IIFE, no ES modules/bundler).
+ *
+ * Exports added to SD.Kit:
+ *   DEFAULT_WEAR, KID_GEO_MAX (48), kidGeoCache
+ *   skeleton(band)                          -> { skeleton, by, root, table } (frozen bones + sdDirty guard)
+ *   kid(look)                               -> Promise<THREE.Group> (2-draw near/mid, 1-draw far, fallback to SD.Kid)
+ *   releaseKid(kid), clearKidGeo()          -> safe LRU refcount release & disposal
+ *   setFace(kid, face, extra), setGaze(kid, yaw, pitch), poseKid(kid, pose)
+ *   Pure helpers: chooseLod, animEveryForLod, resolveWearIds, collectCoveredBones, shouldDropTri, filterBakeShapes, createLruCache
+ */
+(function (global) {
+  "use strict";
+  var SD = global.SD = global.SD || {};
+  var Kit = SD.Kit = SD.Kit || {};
+
+  var DEFAULT_WEAR = {
+    torso: "coat_puffer",
+    legs: "legs_snowpants",
+    feet: "boots_snow",
+    hands: "mitts_wool",
+    neck: "scarf_knit"
+  };
+  var KID_GEO_MAX = 48;
+  var LOD_NEAR_PX = 90;
+  var LOD_MID_PX = 45;
+  var LOD_HYST_PX = 8;
+
+  Kit.DEFAULT_WEAR = DEFAULT_WEAR;
+  Kit.KID_GEO_MAX = KID_GEO_MAX;
+
+  function T3() { return global.THREE; }
+
+  /* ---------- Pure helpers (directly unit-testable without THREE) ---------- */
+  function chooseLod(headPx, prevLod, lite) {
+    var px = Number(headPx);
+    if (!isFinite(px)) px = 0;
+    var isLite = lite != null ? !!lite : !!(SD.E && SD.E.lite);
+    var lod;
+    if (prevLod === 0) {
+      if (px < LOD_MID_PX - LOD_HYST_PX) lod = 2;
+      else if (px < LOD_NEAR_PX - LOD_HYST_PX) lod = 1;
+      else lod = 0;
+    } else if (prevLod === 1) {
+      if (px >= LOD_NEAR_PX + LOD_HYST_PX) lod = 0;
+      else if (px < LOD_MID_PX - LOD_HYST_PX) lod = 2;
+      else lod = 1;
+    } else if (prevLod === 2) {
+      if (px >= LOD_NEAR_PX + LOD_HYST_PX) lod = 0;
+      else if (px >= LOD_MID_PX + LOD_HYST_PX) lod = 1;
+      else lod = 2;
+    } else {
+      lod = px >= LOD_NEAR_PX ? 0 : (px >= LOD_MID_PX ? 1 : 2);
+    }
+    if (isLite && lod < 1) lod = 1;
+    return lod;
+  }
+
+  function animEveryForLod(lod, lite) {
+    var isLite = lite != null ? !!lite : !!(SD.E && SD.E.lite);
+    if (lod >= 2) return 3;
+    if (lod === 1 && isLite) return 2;
+    return 1;
+  }
+
+  function resolveWearIds(wear, assets, contract, headOption) {
+    assets = assets || {};
+    contract = contract || {};
+    var w = Object.assign({}, DEFAULT_WEAR, wear || {});
+    var hatFit = (w.head_top && assets[w.head_top] && assets[w.head_top].fit) || null;
+    var earBaseFit = (w.ears && assets[w.ears] && assets[w.ears].fit) || null;
+    var fit = hatFit || earBaseFit || "none";
+    var hatNeedsEar = contract.hat_needs_ear || {};
+    var hatNeedsHair = contract.hat_needs_hair || {};
+    var earVar = hatFit ? (hatNeedsEar[hatFit] === undefined ? null : hatNeedsEar[hatFit]) : "band";
+    var earId = null;
+    if (w.ears && earVar) {
+      earId = earVar === "band" ? w.ears : (w.ears + "." + earVar);
+    }
+    var hairVar = hatNeedsHair[fit] || "open";
+    var hairId = null;
+    if (w.hair) {
+      var cand = w.hair + "." + hairVar;
+      if (!assets[cand] && w.hair.indexOf(".") > 0) {
+        cand = w.hair.split(".")[0] + "." + hairVar;
+      }
+      hairId = cand;
+    }
+    var headId = headOption === null ? null : (headOption || "kid_head");
+    var bodyIds = ["kid_body", w.torso, w.legs, w.feet, w.hands, w.neck].filter(Boolean);
+    var headIds = [headId, hairId, w.head_top, earId].filter(function (x) { return x && assets[x]; });
+    return {
+      wear: w,
+      hatFit: hatFit,
+      fit: fit,
+      earVar: earVar,
+      earId: earId,
+      hairVar: hairVar,
+      hairId: hairId,
+      bodyIds: bodyIds,
+      headIds: headIds
+    };
+  }
+
+  function collectCoveredBones(bodyIds, assets, boneNames) {
+    var drop = {};
+    (bodyIds || []).forEach(function (id) {
+      var entry = assets && assets[id];
+      var covers = (entry && entry.covers) || [];
+      covers.forEach(function (b) {
+        var i = boneNames.indexOf(b);
+        if (i >= 0) drop[i] = 1;
+      });
+    });
+    return drop;
+  }
+
+  function shouldDropTri(dropMap, ji, a0, b0, c0) {
+    return !!(dropMap && ji && dropMap[ji[a0 * 4]] && dropMap[ji[b0 * 4]] && dropMap[ji[c0 * 4]]);
+  }
+
+  function filterBakeShapes(face, bandHeadShape) {
+    var raw = {}, bake = {};
+    if (face && typeof face === "object") {
+      Object.keys(face).forEach(function (k) {
+        if (k.indexOf("v_") === 0 && face[k]) raw[k] = face[k];
+      });
+    }
+    if (bandHeadShape && bandHeadShape.indexOf("v_") === 0) raw[bandHeadShape] = 1;
+    Object.keys(raw).sort().forEach(function (k) { bake[k] = raw[k]; });
+    return bake;
+  }
+
+  function createLruCache(maxSize, onEvict, backing) {
+    var cap = Math.max(1, maxSize || KID_GEO_MAX);
+    var map = backing || {};
+    var order = [];
+    var refs = Object.create(null);
+    var pending = Object.create(null);
+
+    function touch(key) {
+      var idx = order.indexOf(key);
+      if (idx >= 0) order.splice(idx, 1);
+      order.push(key);
+    }
+
+    function evictIfNeeded() {
+      while (order.length > cap) {
+        var oldest = order.shift();
+        if (!Object.prototype.hasOwnProperty.call(map, oldest)) continue;
+        var val = map[oldest];
+        delete map[oldest];
+        if ((refs[oldest] || 0) > 0) {
+          pending[oldest] = val;
+        } else {
+          delete refs[oldest];
+          if (typeof onEvict === "function") onEvict(oldest, val);
+        }
+      }
+    }
+
+    return {
+      map: map,
+      maxSize: cap,
+      has: function (key) { return Object.prototype.hasOwnProperty.call(map, key); },
+      get: function (key) {
+        if (!Object.prototype.hasOwnProperty.call(map, key)) return undefined;
+        touch(key);
+        return map[key];
+      },
+      set: function (key, val) {
+        map[key] = val;
+        if (pending[key]) delete pending[key];
+        touch(key);
+        evictIfNeeded();
+        return val;
+      },
+      acquire: function (key) {
+        if (!Object.prototype.hasOwnProperty.call(map, key)) return false;
+        refs[key] = (refs[key] || 0) + 1;
+        touch(key);
+        return true;
+      },
+      release: function (key) {
+        if (!key) return;
+        var r = (refs[key] || 0) - 1;
+        if (r > 0) { refs[key] = r; return; }
+        delete refs[key];
+        if (Object.prototype.hasOwnProperty.call(pending, key)) {
+          var val = pending[key];
+          delete pending[key];
+          if (typeof onEvict === "function") onEvict(key, val);
+        }
+      },
+      size: function () { return order.length; },
+      pendingCount: function () { return Object.keys(pending).length; },
+      keys: function () { return order.slice(); },
+      clear: function () {
+        var activeKeys = order.slice();
+        order.length = 0;
+        activeKeys.forEach(function (k) {
+          if (!Object.prototype.hasOwnProperty.call(map, k)) return;
+          var val = map[k];
+          delete map[k];
+          if ((refs[k] || 0) > 0) pending[k] = val;
+          else {
+            delete refs[k];
+            if (typeof onEvict === "function") onEvict(k, val);
+          }
+        });
+      }
+    };
+  }
+
+  function disposeGeoList(geos) {
+    if (!geos) return;
+    geos.forEach(function (g) {
+      if (g && typeof g.dispose === "function") g.dispose();
+    });
+  }
+
+  Kit.kidGeo = Kit.kidGeo || {};
+  Kit.kidGeoCache = createLruCache(KID_GEO_MAX, function (key, geos) {
+    disposeGeoList(geos);
+  }, Kit.kidGeo);
+
+  Kit.chooseLod = chooseLod;
+  Kit.animEveryForLod = animEveryForLod;
+  Kit.resolveWearIds = resolveWearIds;
+  Kit.collectCoveredBones = collectCoveredBones;
+  Kit.shouldDropTri = shouldDropTri;
+  Kit.filterBakeShapes = filterBakeShapes;
+  Kit.createLruCache = createLruCache;
+
+  /* ---------- Skeleton & Geometry Assembly ---------- */
+  function guardSkeleton(skeleton, owner) {
+    if (!skeleton || skeleton.sdGuarded) return skeleton;
+    var up = skeleton.update, last = new Float32Array(16);
+    skeleton.sdDirty = true;
+    skeleton.sdGuarded = true;
+    skeleton.update = function () {
+      var e = owner && owner.matrixWorld ? owner.matrixWorld.elements : null;
+      var same = !this.sdDirty && !!e;
+      for (var i = 0; same && i < 16; i++) same = e[i] === last[i];
+      if (same) return;
+      if (e) last.set(e);
+      this.sdDirty = false;
+      up.call(this);
+    };
+    return skeleton;
+  }
+
+  Kit.skeleton = function (band) {
+    var T = T3();
+    var C = Kit.manifest.contract, tb = C.bands[band].bones, bones = [], by = {}, inv = [];
+    C.kid_bones.forEach(function (bp) {
+      var b = new T.Bone();
+      b.name = bp[0];
+      by[bp[0]] = b;
+      bones.push(b);
+    });
+    C.kid_bones.forEach(function (bp) {
+      var b = by[bp[0]], p = tb[bp[0]].pos, q = bp[1] ? tb[bp[1]].pos : [0, 0, 0];
+      b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+      b.userData.rest = b.position.clone();
+      b.matrixAutoUpdate = false;
+      b.updateMatrix();
+      if (bp[1]) by[bp[1]].add(b);
+      inv.push(new T.Matrix4().makeTranslation(-p[0], -p[1], -p[2]));
+    });
+    return { skeleton: new T.Skeleton(bones, inv), by: by, root: by.root, table: tb };
+  };
+
+  function mergeParts(parts, band, keepMorph) {
+    var T = T3();
+    var C = Kit.manifest.contract, tb = C.bands[band].bones, g23 = C.kid_rest;
+    var names = C.kid_bones.map(function (b) { return b[0]; });
+    var M = names.map(function (nm) { return tb[nm].m; });
+    var P0 = names.map(function (nm) { return g23[nm]; });
+    var P1 = names.map(function (nm) { return tb[nm].pos; });
+    var HEAD = names.indexOf("head"), hp = tb.head.pos;
+    var nv = 0, nt = 0, morphMap = {};
+
+    parts.forEach(function (p) {
+      nv += p.d.n;
+      nt += p.d.idx.length;
+      if (keepMorph) {
+        Object.keys(p.d.morph).forEach(function (k) {
+          if (k.indexOf("x_") === 0 || k.indexOf("h_") === 0) morphMap[k] = 1;
+        });
+      }
+    });
+
+    var morphNames = Object.keys(morphMap).sort();
+    var pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3);
+    var col = new Uint8Array(nv * 4), sds = new Uint8Array(nv * 4);
+    var ji = new Uint8Array(nv * 4), jw = new Uint8Array(nv * 4);
+    var idx = nv > 65535 ? new Uint32Array(nt) : new Uint16Array(nt);
+    var mor = morphNames.map(function () { return new Float32Array(nv * 3); });
+    var vo = 0, to = 0;
+
+    parts.forEach(function (p) {
+      var d = p.d, bakeKeys = Object.keys(p.bake || {}), i, k, c;
+      for (i = 0; i < d.n; i++) {
+        var x = d.pos[i * 3], y = d.pos[i * 3 + 1], z = d.pos[i * 3 + 2];
+        var nx = d.nor[i * 3], ny = d.nor[i * 3 + 1], nz = d.nor[i * 3 + 2];
+        var o = (vo + i) * 3, o4 = (vo + i) * 4;
+        for (k = 0; k < bakeKeys.length; k++) {
+          var sh = bakeKeys[k], m = d.morph[sh], bw = p.bake[sh];
+          if (m && bw) { x += m[i * 3] * bw; y += m[i * 3 + 1] * bw; z += m[i * 3 + 2] * bw; }
+        }
+        if (p.frame === "head") {
+          pos[o] = x + hp[0]; pos[o + 1] = y + hp[1]; pos[o + 2] = z + hp[2];
+          nor[o] = nx; nor[o + 1] = ny; nor[o + 2] = nz;
+          if (d.ji) {
+            for (k = 0; k < 4; k++) { ji[o4 + k] = d.ji[i * 4 + k]; jw[o4 + k] = d.jw[i * 4 + k]; }
+          } else {
+            ji[o4] = HEAD; jw[o4] = 255;
+          }
+          morphNames.forEach(function (nm, mi) {
+            var mm = d.morph[nm];
+            if (mm) { mor[mi][o] = mm[i * 3]; mor[mi][o + 1] = mm[i * 3 + 1]; mor[mi][o + 2] = mm[i * 3 + 2]; }
+          });
+        } else {
+          var ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0;
+          for (k = 0; k < 4; k++) {
+            var w = d.jw[i * 4 + k] / 255;
+            if (!w) continue;
+            var j = d.ji[i * 4 + k], m9 = M[j], a = P0[j], b = P1[j];
+            var rx = x - a[0], ry = y - a[1], rz = z - a[2];
+            ax += w * (m9[0] * rx + m9[1] * ry + m9[2] * rz + b[0]);
+            ay += w * (m9[3] * rx + m9[4] * ry + m9[5] * rz + b[1]);
+            az += w * (m9[6] * rx + m9[7] * ry + m9[8] * rz + b[2]);
+            bx += w * nx / m9[0]; by += w * ny / m9[4]; bz += w * nz / m9[8];
+            ji[o4 + k] = j; jw[o4 + k] = d.jw[i * 4 + k];
+          }
+          var ln = Math.hypot(bx, by, bz) || 1;
+          pos[o] = ax; pos[o + 1] = ay; pos[o + 2] = az;
+          nor[o] = bx / ln; nor[o + 1] = by / ln; nor[o + 2] = bz / ln;
+          morphNames.forEach(function (nm, mi) {
+            var mm = d.morph[nm];
+            if (mm) {
+              var s9 = M[d.ji[i * 4]];
+              mor[mi][o] = mm[i * 3] * s9[0];
+              mor[mi][o + 1] = mm[i * 3 + 1] * s9[4];
+              mor[mi][o + 2] = mm[i * 3 + 2] * s9[8];
+            }
+          });
+        }
+        for (c = 0; c < 4; c++) { col[o4 + c] = d.col[i * 4 + c]; sds[o4 + c] = d.sds[i * 4 + c]; }
+      }
+      for (i = 0; i < d.idx.length; i += 3) {
+        var a0 = d.idx[i], b0 = d.idx[i + 1], c0 = d.idx[i + 2];
+        if (shouldDropTri(p.drop, d.ji, a0, b0, c0)) continue;
+        idx[to++] = a0 + vo; idx[to++] = b0 + vo; idx[to++] = c0 + vo;
+      }
+      vo += d.n;
+    });
+
+    var geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new T.BufferAttribute(nor, 3));
+    geo.setAttribute("sdc", new T.BufferAttribute(col, 4, true));
+    geo.setAttribute("sds", new T.BufferAttribute(sds, 4, false));
+    geo.setAttribute("skinIndex", new T.BufferAttribute(ji, 4, false));
+    geo.setAttribute("skinWeight", new T.BufferAttribute(jw, 4, true));
+    geo.setIndex(new T.BufferAttribute(idx.slice(0, to), 1));
+    if (morphNames.length) {
+      geo.morphAttributes.position = mor.map(function (m, i) {
+        var a = new T.BufferAttribute(m, 3);
+        a.name = morphNames[i];
+        return a;
+      });
+      geo.morphTargetsRelative = true;
+    }
+    geo.userData = { tris: to / 3, shapes: morphNames, bytes: nv * 36 + to * idx.BYTES_PER_ELEMENT + morphNames.length * nv * 12 };
+    geo.computeBoundingSphere();
+    if (geo.boundingSphere) geo.boundingSphere.radius *= 1.6;
+    return geo;
+  }
+
+  Kit.kid = function (look) {
+    look = look || {};
+    var T = T3();
+    if (!T || !Kit.manifest || !Kit.shared || Kit.failed) {
+      if (look.noFallback) return Promise.reject(new Error("SD.Kit not ready"));
+      return Promise.resolve(Kit.fallbackKid ? Kit.fallbackKid(look) : null);
+    }
+    var C = Kit.manifest.contract, A = Kit.manifest.assets;
+    var band = (look.band && C.bands[look.band]) ? look.band : "g23";
+    var lod = look.lod != null ? Math.max(0, Math.min(2, look.lod | 0)) : 0;
+    var names = C.kid_bones.map(function (b) { return b[0]; });
+    var resolved = resolveWearIds(look.wear, A, C, look.head);
+    var bodyIds = resolved.bodyIds, headIds = resolved.headIds;
+    var bake = filterBakeShapes(look.face, C.bands[band].head_shape);
+    var key = [band, lod, bodyIds.join("+"), headIds.join("+"), JSON.stringify(bake)].join("|");
+
+    return Promise.all(bodyIds.concat(headIds).map(Kit.asset)).then(function (assets) {
+      var geos = Kit.kidGeoCache.get(key);
+      if (!geos) {
+        var drop = collectCoveredBones(bodyIds, A, names);
+        var bp = assets.slice(0, bodyIds.length).map(function (a, i) {
+          return { d: Kit.decode(a, lod), frame: "root", drop: i === 0 ? drop : null };
+        });
+        var hp = assets.slice(bodyIds.length).map(function (a) {
+          return { d: Kit.decode(a, lod), frame: "head", bake: bake };
+        });
+        geos = lod >= 2
+          ? [mergeParts(bp.concat(hp), band, false)]
+          : [mergeParts(bp, band, true)].concat(hp.length ? [mergeParts(hp, band, true)] : []);
+        Kit.kidGeoCache.set(key, geos);
+      }
+      Kit.kidGeoCache.acquire(key);
+
+      var sk = Kit.skeleton(band), grp = new T.Group();
+      var pal = Kit.paletteFor(look.palette), meshes = [];
+      grp.add(sk.root);
+      guardSkeleton(sk.skeleton, grp);
+
+      geos.forEach(function (g) {
+        var mat = Kit.material(null, g.userData.shapes.length > 0, true);
+        mat.uniforms.pal.value = pal;
+        var m = new T.SkinnedMesh(g, mat);
+        m.bind(sk.skeleton, new T.Matrix4());
+        m.frustumCulled = false;
+        grp.add(m);
+        meshes.push(m);
+      });
+
+      var socks = {}, body = assets[0];
+      Object.keys(body.sockets).forEach(function (nm) {
+        var bn = C.kid_socket_bone[nm] || "root";
+        var m9 = C.bands[band].bones[bn].m, a = C.kid_rest[bn], s = body.sockets[nm];
+        var o = new T.Object3D();
+        var rx = s.position.x - a[0], ry = s.position.y - a[1], rz = s.position.z - a[2];
+        o.position.set(
+          m9[0] * rx + m9[1] * ry + m9[2] * rz,
+          m9[3] * rx + m9[4] * ry + m9[5] * rz,
+          m9[6] * rx + m9[7] * ry + m9[8] * rz
+        );
+        o.quaternion.copy(s.quaternion);
+        o.name = "sock_" + nm;
+        sk.by[bn].add(o);
+        socks[nm] = o;
+      });
+
+      var extra = (C.kid_extra_slots || []).filter(function (s) { return resolved.wear[s] && A[resolved.wear[s]]; }).slice(1);
+      var budget = C.kid_dressed_tris[lod] + extra.reduce(function (n, s) {
+        return n + C.classes[C.wear_slots[s].cls].tris[lod];
+      }, 0);
+
+      grp.userData = {
+        kid: true,
+        geoKey: key,
+        band: band,
+        lod: lod,
+        budget: budget,
+        bones: sk.by,
+        skeleton: sk.skeleton,
+        meshes: meshes,
+        sockets: socks,
+        tris: geos.reduce(function (n, g) { return n + g.userData.tris; }, 0),
+        bytes: geos.reduce(function (n, g) { return n + g.userData.bytes; }, 0),
+        legScale: C.bands[band].leg / C.bands.g23.leg,
+        palette: pal
+      };
+      return grp;
+    }).catch(function (err) {
+      if (Kit._warnOnce) Kit._warnOnce("kid:" + key, "Failed to assemble kit kid; falling back to SD.Kid", err);
+      if (look.noFallback) throw err;
+      return Kit.fallbackKid ? Kit.fallbackKid(look) : null;
+    });
+  };
+
+  Kit.releaseKid = function (kid) {
+    if (!kid || !kid.userData || !kid.userData.kid) return;
+    if (kid.userData.geoKey) Kit.kidGeoCache.release(kid.userData.geoKey);
+    (kid.userData.meshes || []).forEach(function (m) {
+      if (m && m.material && Kit.releaseMaterial) Kit.releaseMaterial(m.material);
+    });
+    kid.userData.geoKey = null;
+  };
+
+  Kit.clearKidGeo = function () {
+    Kit.kidGeoCache.clear();
+  };
+
+  /* ---------- Face, Gaze, Pose ---------- */
+  function setMorphs(kid, weights, prefix) {
+    ((kid && kid.userData && kid.userData.meshes) || []).forEach(function (m) {
+      var d = m.morphTargetDictionary;
+      if (!d) return;
+      Object.keys(d).forEach(function (k) {
+        if (k.indexOf(prefix) === 0) m.morphTargetInfluences[d[k]] = weights[k] || 0;
+      });
+    });
+  }
+
+  Kit.setFace = function (kid, face, extra) {
+    if (!kid || !kid.userData) return;
+    var w = Object.assign({}, typeof face === "string" ? Kit.expression(face) : (face || {}), extra || {});
+    setMorphs(kid, w, "x_");
+    var gazeMap = Kit.manifest && Kit.manifest.contract && Kit.manifest.contract.expression_gaze;
+    var g = typeof face === "string" && gazeMap && gazeMap[face];
+    if (g) Kit.setGaze(kid, g[0], g[1]);
+  };
+
+  Kit.setGaze = function (kid, yaw, pitch) {
+    if (!kid || !kid.userData || !kid.userData.bones || !Kit.manifest) return;
+    var E = Kit.manifest.contract.eye_ball;
+    var y = Math.max(-E.yaw_max, Math.min(E.yaw_max, yaw || 0)) * Math.PI / 180;
+    var p = Math.max(-E.pitch_max, Math.min(E.pitch_max, pitch || 0)) * Math.PI / 180;
+    var B = kid.userData.bones;
+    ["eyeL", "eyeR"].forEach(function (n) {
+      if (B[n]) {
+        B[n].rotation.set(-p, y, 0, "YXZ");
+        B[n].updateMatrix();
+      }
+    });
+    if (kid.userData.skeleton) kid.userData.skeleton.sdDirty = true;
+  };
+
+  Kit.poseKid = function (kid, pose) {
+    if (!kid || !kid.userData || !kid.userData.bones) return;
+    var B = kid.userData.bones;
+    pose = pose || {};
+    Object.keys(B).forEach(function (n) {
+      B[n].quaternion.set(0, 0, 0, 1);
+      B[n].position.copy(B[n].userData.rest);
+    });
+    Object.keys(pose.bones || {}).forEach(function (n) {
+      var q = pose.bones[n];
+      if (B[n] && q) B[n].quaternion.set(q[0], q[1], q[2], q[3]);
+    });
+    if (pose.hips && B.hips) {
+      var k = kid.userData.legScale || 1;
+      B.hips.position.x += pose.hips[0] * k;
+      B.hips.position.y += pose.hips[1] * k;
+      B.hips.position.z += pose.hips[2] * k;
+    }
+    Object.keys(B).forEach(function (n) { B[n].updateMatrix(); });
+    if (kid.userData.skeleton) kid.userData.skeleton.sdDirty = true;
+    setMorphs(kid, pose.shapes || {}, "h_");
+  };
+})(window);

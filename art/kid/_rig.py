@@ -94,16 +94,16 @@ def sleeve(lod, r=1.0, cuff=True, ball=True, quilt=0.0, seg=None, seams=(0.130, 
     seg = seg or Q(10, 8, 4)
     e1, e2 = -Z, np.cross(ARM_D, -Z)                              # e1 = the outside of the elbow bend (the back)
     S = [(-0.064, 0.030), (-0.046, 0.058), (-0.020, 0.074)] if ball else []
-    S += [(0.0, 0.079), (0.060, 0.081), (0.130, 0.077), (0.195, 0.073), (0.232, 0.072), (UP_ARM, 0.073), (0.290, 0.072), (0.330, 0.071), (0.390, 0.069), (0.445, 0.066)]
+    S += [(0.0, 0.079), (0.060, 0.081), (0.130, 0.077), (0.195, 0.073), (0.232, 0.072), (UP_ARM, 0.073), (0.290, 0.072), (0.330, 0.071), (0.390, 0.072), (0.445, 0.068)]
     if lod == 1:
         S = [x for i, x in enumerate(S) if i not in (1, 5, 9, 11)] if ball else [x for i, x in enumerate(S) if i not in (2, 6, 8)]
     if lod == 2:
-        S = [(-0.030, 0.066), (0.150, 0.076), (UP_ARM, 0.073), (0.445, 0.066)] if ball else [(0.0, 0.079), (0.150, 0.076), (UP_ARM, 0.073), (0.445, 0.066)]      # far: the tube simply starts inside the coat
+        S = [(-0.030, 0.066), (0.150, 0.076), (UP_ARM, 0.073), (0.445, 0.068)] if ball else [(0.0, 0.079), (0.150, 0.076), (UP_ARM, 0.073), (0.445, 0.068)]      # far: the tube simply starts inside the coat
     if quilt and lod == 0:                                        # the crisp seam: a narrow groove with a full shoulder on each side
         S2 = []
         for s_, rad in S:
             if any(abs(s_ - q) < 1e-6 for q in seams):
-                S2 += [(s_ - 0.009, rad * 1.012), (s_, rad * (1 - 0.105 * quilt)), (s_ + 0.009, rad * 1.012)]
+                S2 += [(s_ - 0.009, rad * 1.012), (s_, rad * (1 - 0.118 * quilt)), (s_ + 0.009, rad * 1.012)]
             elif s_ not in (0.060, 0.290):                        # two plain rings pay for the four new ones
                 S2.append((s_, rad))
         S = S2

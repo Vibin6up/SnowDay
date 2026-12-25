@@ -10,55 +10,102 @@
 
   /* The light, written once and used in either stage: per pixel (quality "high") or per vertex (quality "low":
      the fragment stage is then one mix, which is what a weak, fill-bound Chromebook GPU needs). */
-  var UNI = "uniform vec3 sunDir, litC, shadeC, rimC, rimC2, fogC, lampC; uniform vec3 lampP[3]; uniform float lampK, glowK, grainK, night, skinK, tw; uniform vec2 fogR;";
+  var UNI = "uniform vec3 sunDir, litC, shadeC, rimC, rimC2, fogC, lampC; uniform vec3 lampP[3]; uniform float lampK, glowK, grainK, sparkleK, night, skinK, tw; uniform vec2 fogR;";
   var LIGHT = [
     "float h3(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }",
-    "vec3 sdLight(vec3 N, vec3 V, vec3 W, vec3 O, vec3 a, vec4 FA, vec4 FB, float g, float fg){",
+    "vec3 sdLight(vec3 N, vec3 V, vec3 W, vec3 O, vec3 a, vec4 FA, vec4 FB, vec3 aux, float g, float fg){",
     "  float wrap = FA.x, spec = FA.y, gloss = FA.z, rimK = FA.w, glow = FB.x, warm = FB.y, sparkle = FB.z, sheen = FB.w;",
-    "  float gk = grainK * fg * (1. - glow) * (1. - .9 * warm);",               // skin stays smooth: grain on a face reads as bad skin
-    "  N = normalize(N + (g - .5) * .14 * gk);",
-    "  float d = (dot(N, sunDir) + wrap) / (1. + wrap);",
+    "  float isSkin = warm;",
+    "  float isEye = step(0.4, glow) * step(glow, 0.6);",
+    "  float isIris = aux.y * isEye;",
+    "  float isHair = step(0.85, sheen);",
+    "  float isWool = step(0.35, sheen) * step(sheen, 0.65);",
+    "  float gk = grainK * fg * (1. - glow) * (1. - warm) * (1. - .6 * isHair);",                   // skin and eyes stay completely smooth
+    "  N = normalize(N + (g - .5) * .14 * gk * normalize(cross(N, vec3(0., 1., .001)) + vec3(1e-5, 0., 0.)));",
+    "  #ifndef SD_LOW",
+    "  float rib = sin(O.x * 165. + O.z * 115.) * 0.65 + sin(O.y * 195.) * 0.35;",
+    "  N = normalize(N + normalize(cross(N, vec3(0., 0., 1.) + vec3(1e-4, 0., 0.))) * rib * 0.06 * isWool);",
+    "  #endif",
+    "  float nd = dot(N, sunDir);",
+    "  float d = (nd + wrap) / (1. + wrap);",
     // three soft bands of light: the storybook look. Edges are soft on purpose (hard edges show the triangles).
     "  float b = .34 * smoothstep(-.42, -.06, d) + .36 * smoothstep(.02, .34, d) + .30 * smoothstep(.46, .86, d);",
-    "  b = mix(b, smoothstep(-.55, .95, d), warm * .85);",                 // skin turns from light to shade in one smooth step, no bands
+    "  float wrapD = clamp((nd + 0.55) / 1.55, 0., 1.);",
+    "  b = mix(b, wrapD, isSkin);",                                           // skin turns smoothly from light to shade
     "  vec3 sh = mix(shadeC, shadeC * vec3(1.22, .90, .84) + vec3(.04, 0., 0.), warm);",   // skin: warm shade
     // skin keeps its own colour under coloured light: it takes the light's brightness and a warm cast, not its hue
     // (blue aurora light times brown skin is mauve). skinK is the preset's skin_keep.
     "  float lk = warm * skinK; vec3 LM = vec3(.2126, .7152, .0722);",
     "  vec3 li = mix(litC, vec3(dot(litC, LM)) * vec3(1.10, .985, .90), lk);",
     "  sh = mix(sh, vec3(dot(sh, LM)) * vec3(1.20, .97, .88) * (1. + .22 * night), lk);",
-    "  vec3 c = a * mix(sh, li, b) * (.97 + .06 * g * gk);",
+    "  vec3 aEye = mix(a, a * vec3(1.02, 0.985, 0.955), isEye * (1. - isIris));",          // creamy-warm sclera
+    "  float ir = clamp((aux.z - 0.14) / 0.19, 0., 1.);",
+    "  float irisLower = 0.26 * (1. - ir) * (1. - smoothstep(-0.35, 0.2, N.y));",
+    "  float irisLimbus = mix(1., 0.42, smoothstep(0.72, 1.0, ir));",
+    "  aEye = mix(aEye, a * (1. + irisLower) * irisLimbus, isIris);",
+    "  vec3 c = aEye * mix(sh, li, b) * (.97 + .06 * g * gk);",
+    "  float nv = max(dot(N, V), 0.), fr = pow(max(1. - nv, 0.), 3.);",
+    // skin subsurface terminator tint (warm glow in thin zones: ears, nose, cheek edges)
+    "  float sssMask = smoothstep(-0.52, 0.08, nd) * (1. - smoothstep(-0.02, 0.58, nd));",
+    "  float thin = 0.45 + 0.55 * clamp(1. - aux.x, 0., 1.) + 0.30 * pow(max(1. - nv, 0.), 2.2);",
+    "  c += a * vec3(1.00, 0.34, 0.22) * sssMask * thin * (0.24 - 0.08 * night) * (1. - 0.35 * lk) * isSkin;",
     "  vec3 pl = vec3(0.);",
-    "  for (int i = 0; i < 3; i++){ vec3 L = lampP[i] - W; float r = length(L); pl += lampC * max(dot(N, L / r) * .6 + .4, 0.) / (1. + r * r * .9); }",
-    "  c += a * pl * lampK;",
-    "  c += a * vec3(.05, .07, .12) * max(N.y, 0.) * (1. - night * .6);",   // sky fill from above
-    "  float nv = max(dot(N, V), 0.), fr = pow(1. - nv, 3.);",
+    "  for (int i = 0; i < 3; i++){ vec3 L = lampP[i] - W; float r = length(L); pl += lampC * max(dot(N, L / max(r, 1e-4)) * .6 + .4, 0.) / (1. + r * r * .9); }",
+    "  c += aEye * pl * lampK;",
+    "  c += aEye * vec3(.05, .07, .12) * max(N.y, 0.) * (1. - night * .6);",   // sky fill from above
     "  c += mix(rimC, rimC2, smoothstep(-.2, .7, N.x)) * fr * rimK * (.35 + .65 * max(N.y, 0.)) * (.55 + .5 * night) * (1. - .55 * lk);",
     "  vec3 H = normalize(sunDir + V); float nh = max(dot(N, H), 0.);",
-    "  c += litC * spec * pow(nh, gloss) * smoothstep(-.1, .2, dot(N, sunDir));",
-    "  c += a * sheen * .30 * pow(1. - abs(dot(N, V)), 1.6) * (.5 + .5 * b);",              // nap of wool, sheen of hair
+    "  c += litC * spec * pow(max(nh, 0.), gloss) * smoothstep(-.1, .2, nd) * (1. - isSkin);",
+    "  c += li * (pow(max(nh, 0.), 28.) * 0.025 + pow(max(1. - nv, 0.), 2.8) * 0.055 * wrapD) * isSkin;",
+    // hair anisotropic Kajiya-Kay dual strand sheen (world-vertical flow tangent)
+    "  vec3 T = normalize(vec3(0., 1., 0.) - N * N.y + vec3(1e-4, 0., 0.));",
+    "  vec3 T1 = normalize(T + N * 0.20), T2 = normalize(T - N * 0.14);",
+    "  float t1h = dot(T1, H), t2h = dot(T2, H);",
+    "  float s1 = pow(max(sqrt(max(0., 1. - t1h * t1h)), 0.), 22.);",
+    "  float s2 = pow(max(sqrt(max(0., 1. - t2h * t2h)), 0.), 40.);",
+    "  c += (mix(a, litC, 0.55) * s1 * 0.28 + a * vec3(1.18, 1.05, 0.90) * s2 * 0.22) * smoothstep(-0.25, 0.35, nd) * (.45 + .55 * b) * isHair;",
+    "  c += a * sheen * .30 * (1. - 0.55 * isHair) * pow(max(1. - abs(dot(N, V)), 0.), 1.6) * (.5 + .5 * b);",  // nap of wool, soft hair rim
+    // upper-eyelid occlusion shadow along the curved eyeball
+    "  float lidAO = 1. - 0.34 * smoothstep(0.06, 0.44, N.y);",
+    "  c *= mix(vec3(1.), mix(vec3(0.82, 0.78, 0.90), vec3(1.), lidAO), isEye);",
     "  #ifndef SD_LOW",
-    "  vec3 sc = floor(O * 150.);",                                      // glints twinkle: each one on its own beat (tw = seconds; 0 holds them still)
-    "  float sp = step(.9965, h3(sc + floor(dot(V, vec3(5., 3., 7.)) * 4. + tw * .7 + h3(sc + 3.) * 9.)));",
-    "  c += litC * sp * sparkle * b * .55 * grainK;",
+    "  float spDist = (1. - smoothstep(6., 38., length(W - cameraPosition)));",
+    "  vec3 sc = floor(O * 135.); float rn = h3(sc);",
+    "  vec3 mn = normalize(N + (vec3(rn, h3(sc + 7.1), h3(sc + 13.7)) - 0.5) * 0.85);",
+    "  float phase = 0.55 + 0.45 * sin(tw * 1.4 + rn * 31.4);",
+    "  float gl = smoothstep(0.76, 0.97, pow(max(dot(mn, H), 0.), 26.)) * step(0.955, rn) * phase;",
+    "  c += litC * gl * sparkle * b * 0.65 * spDist * sparkleK * grainK;",
     "  #endif",
-    "  c -= max(c - .84, 0.) * .40;",                                    // soft shoulder: snow never clips to flat white
-    "  return mix(c, a * mix(1., glowK, step(.75, glow)), glow);",              // full glow gives light; part glow keeps its own colour (eyes)
+    "  c -= max(c - .84, 0.) * .40;",                                         // soft shoulder: snow never clips to flat white
+    "  vec3 outC = mix(c, aEye * mix(1., glowK, step(.75, glow)) * mix(vec3(1.), mix(vec3(0.82, 0.78, 0.90), vec3(1.), lidAO), isEye), glow);",  // full glow gives light; eyes keep warm sclera, iris gradient & lid shadow
+    "  #ifndef SD_LOW",
+    "  float g1 = smoothstep(0.982, 0.994, max(dot(N, H), 0.)) * 0.90;",
+    "  vec3 cr = normalize(cross(abs(V.y) > 0.99 ? vec3(0., 0., 1.) : vec3(0., 1., 0.), V) + vec3(1e-5, 0., 0.)), cu = cross(V, cr);",
+    "  vec3 H2 = normalize(V + 0.30 * cu - 0.16 * cr);",           // camera-tied catchlight: always up-left, from every angle
+    "  float g2 = smoothstep(0.989, 0.996, max(dot(N, H2), 0.)) * 0.60;",
+    "  outC += mix(litC, vec3(1.), 0.6) * (g1 + g2) * isEye;",               // wet-cornea dual specular catchlights
+    "  outC -= max(outC - .96, 0.) * .60 * isEye;",
+    "  #endif",
+    "  return outC;",
     "}"].join("\n");
 
   var VS = [
     "attribute vec4 sdc;",   // COLOR_0: rgb = colour (linear), a = baked shade
     "attribute vec4 sds;",   // _SD: slot A, slot B, mix, family
     "uniform vec3 pal[16]; uniform vec4 famA[12]; uniform vec4 famB[12]; uniform float famG[12]; uniform vec3 aoCool, aoWarm;",
-    "varying vec3 vCol, vN, vW, vO; varying vec4 vFA, vFB; varying float vG;",
+    "varying vec3 vCol, vN, vW, vO, vAux; varying vec4 vFA, vFB; varying float vG;",
     "#ifdef SD_LOW",
-    "varying vec3 vLit; varying float vFog;", UNI, LIGHT,
+    "varying vec3 vLit, vEyeN, vEyeV; varying float vFog, vEye;", UNI, LIGHT,
     "#endif",
     "#include <common>",
     "#include <morphtarget_pars_vertex>",
     "#include <skinning_pars_vertex>",
     "void main(){",
     "  vec3 transformed = position; vec3 objectNormal = normal;",
+    "  float onl = length(normal); vec3 restN = onl > 1e-5 ? normal / onl : vec3(0., 0., 1.);",
+    "  vec3 eyeAxis = normalize(vec3(sign(position.x) * 0.26, 0.024, 0.965));",
+    "  vec3 aux = vec3(sdc.a, step(4.5, sds.x) * step(sds.x, 5.5), length(cross(restN, eyeAxis)));",
+    "  vAux = aux;",
     "  #include <skinbase_vertex>",
     "  #include <skinnormal_vertex>",
     "  #include <morphtarget_vertex>",
@@ -75,28 +122,43 @@
     "  vO = transformed * length(modelMatrix[0].xyz);",                // object space in game units: grain stays put when a thing turns
     "  #endif",
     "  int f = int(sds.w + .5); vFA = famA[f]; vFB = famB[f]; vG = famG[f];",
-    "  vec3 c = pow(sdc.rgb, vec3(1. / 2.2));",                        // the file stores linear; the game lights display values
+    "  vec3 c = pow(max(sdc.rgb, vec3(0.)), vec3(1. / 2.2));",                        // the file stores linear; the game lights display values
     "  if (sds.x > .5) c = mix(pal[int(sds.x + .5)], pal[int(sds.y + .5)], sds.z / 255.);",
-    "  vCol = c * mix(mix(aoCool, aoWarm, vFB.y), vec3(1.), sdc.a);",   // shade tints, never greys
+    "  float isEyeV = step(0.4, vFB.x) * step(vFB.x, 0.6);",
+    "  vec3 baseAO = mix(mix(aoCool, aoWarm, vFB.y), mix(vec3(0.95, 0.88, 0.86), vec3(0.32, 0.25, 0.24), aux.y), isEyeV);",
+    "  vCol = c * mix(baseAO, vec3(1.), sdc.a);",                        // shade tints, never greys; eyes stay warm
     "  vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;",
     "  #ifdef SD_LOW",
-    "  vLit = sdLight(vN, normalize(cameraPosition - vW), vW, vO, vCol, vFA, vFB, .5, 0.);",
+    "  vLit = sdLight(vN, normalize(cameraPosition - vW), vW, vO, vCol, vFA, vFB, aux, .5, 0.);",
     "  vFog = smoothstep(fogR.x, fogR.y, length(vW - cameraPosition)) * (1. - vFB.x * .6);",
+    "  vEyeN = vN; vEyeV = cameraPosition - vW; vEye = isEyeV;",
     "  #endif",
     "}"].join("\n");
 
   var FS = [
     "precision highp float;",
     "#ifdef SD_LOW",
-    "varying vec3 vLit; varying float vFog; uniform vec3 fogC;",
-    "void main(){ gl_FragColor = vec4(mix(vLit, fogC, vFog), 1.); }",
+    "varying vec3 vLit, vEyeN, vEyeV; varying float vFog, vEye; uniform vec3 fogC, litC;",
+    "void main(){",
+    "  vec3 c = vLit;",
+    "  if (vEye > 0.5) {",
+    "    float vl = length(vEyeV); vec3 ev = vl > 1e-4 ? vEyeV / vl : vec3(0., 0., 1.);",
+    "    vec3 rx = cross(abs(ev.y) > 0.99 ? vec3(0., 0., 1.) : vec3(0., 1., 0.), ev); float rl = length(rx); vec3 cr = rl > 1e-4 ? rx / rl : vec3(1., 0., 0.);",
+    "    vec3 cu = cross(ev, cr);",
+    "    float nl = length(vEyeN); vec3 en = nl > 1e-4 ? vEyeN / nl : vec3(0., 0., 1.);",
+    "    vec3 hv = ev + 0.30 * cu - 0.16 * cr; float hl = length(hv); hv = hl > 1e-4 ? hv / hl : vec3(0., 0., 1.);",
+    "    c += mix(litC, vec3(1.), 0.6) * smoothstep(0.985, 0.995, max(dot(en, hv), 0.)) * 0.65;",
+    "    c -= max(c - 0.96, 0.) * 0.60;",
+    "  }",
+    "  gl_FragColor = vec4(mix(c, fogC, vFog), 1.);",
+    "}",
     "#else",
-    "varying vec3 vCol, vN, vW, vO; varying vec4 vFA, vFB; varying float vG;", UNI,
+    "varying vec3 vCol, vN, vW, vO, vAux; varying vec4 vFA, vFB; varying float vG;", UNI,
     "uniform sampler2D grain;", LIGHT,
     "void main(){",
     "  vec3 N = normalize(vN), V = normalize(cameraPosition - vW);",
     "  float g = texture2D(grain, vO.xy * 2.3 + vO.zz * 1.7).r;",        // the faint hand-made surface; one tiny texture
-    "  vec3 c = sdLight(N, V, vW, vO, vCol, vFA, vFB, g, vG);",
+    "  vec3 c = sdLight(N, V, vW, vO, vCol, vFA, vFB, vAux, g, vG);",
     "  float fog = smoothstep(fogR.x, fogR.y, length(vW - cameraPosition)) * (1. - vFB.x * .6);",
     "  gl_FragColor = vec4(mix(c, fogC, fog), 1.);",
     "}",
@@ -114,7 +176,7 @@
       d[y * n + x] = Math.max(0, Math.min(255, Math.round((acc / 9 - .5) * 2.6 * 255 + 127.5)));
     }
     var t = new T.DataTexture(d, n, n, T.LuminanceFormat);
-    t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipMapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
     t.userData = { bytes: Math.round(n * n * 4 / 3) };
     return t;
   }
@@ -133,7 +195,7 @@
       sunDir: { value: new T.Vector3(0, 1, 0) }, litC: { value: new T.Vector3(1, 1, 1) }, shadeC: { value: new T.Vector3(.6, .7, .9) },
       rimC: { value: new T.Vector3(1, 1, 1) }, rimC2: { value: new T.Vector3(1, 1, 1) }, fogC: { value: new T.Vector3(1, 1, 1) }, fogR: { value: new T.Vector2(30, 90) },
       lampC: { value: new T.Vector3(1, .8, .4) }, lampP: { value: [new T.Vector3(0, -99, 0), new T.Vector3(0, -99, 0), new T.Vector3(0, -99, 0)] }, lampK: { value: 0 },
-      glowK: { value: 1 }, grainK: { value: 1 }, night: { value: 0 }, skinK: { value: 0 }, tw: { value: 0 }, grain: { value: grainTexture() }
+      glowK: { value: 1 }, grainK: { value: 1 }, sparkleK: { value: Kit.quality === "low" ? 0 : 1 }, night: { value: 0 }, skinK: { value: 0 }, tw: { value: 0 }, grain: { value: grainTexture() }
     };
   };
 

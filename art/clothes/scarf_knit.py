@@ -9,9 +9,9 @@ ASSET = dict(id="scarf_knit", cls="legwear", version=2, title="Knitted scarf", s
 
 def build(lod):
     n, m = Q(16, 9, 5), Q(6, 4, 3)
-    ring = [(np.sin(a) * 0.112, 1.288 - 0.036 * np.cos(a), -0.008 + np.cos(a) * 0.106) for a in np.linspace(0, 2 * np.pi, n, endpoint=False)]
+    ring = [(np.sin(a) * 0.112, 1.284 - 0.042 * np.cos(a), -0.008 + np.cos(a) * 0.106) for a in np.linspace(0, 2 * np.pi, n, endpoint=False)]
     wrap = tube(ring, 0.042, m, closed=True)
-    cy = 1.288 - 0.036 * np.cos(np.arctan2(wrap["v"][:, 0], wrap["v"][:, 2] + 0.008))
+    cy = 1.284 - 0.042 * np.cos(np.arctan2(wrap["v"][:, 0], wrap["v"][:, 2] + 0.008))
     wrap["v"][:, 1] = cy + (wrap["v"][:, 1] - cy) * 1.22                          # a wrapped band: taller than it is thick
     if lod == 0:                                                   # two turns of the scarf: a pressed line runs round the middle
         mid = np.abs(wrap["v"][:, 1] - cy) < 0.008
@@ -20,9 +20,9 @@ def build(lod):
     pts = [(0.070, 1.285, 0.118), (0.082, 1.235, 0.146), (0.088, 1.170, 0.156), (0.090, 1.105, 0.158)]
     if lod == 2:
         pts = [pts[0], pts[2], pts[3]]
-    tail = tube(pts, [0.036, 0.041, 0.042, 0.040][:len(pts)], Q(6, 5, 3))
+    tail = tube(pts, [0.036, 0.044, 0.048, 0.045][:len(pts)], Q(6, 5, 3))
     zc = np.interp(tail["v"][:, 1], [q[1] for q in pts][::-1], [q[2] for q in pts][::-1])
-    tail["v"][:, 2] = zc + (tail["v"][:, 2] - zc) * 0.50                          # a flat knitted strip, not a sausage
+    tail["v"][:, 2] = zc + (tail["v"][:, 2] - zc) * 0.42                          # a flat knitted strip, not a sausage
     ty = tail["v"][:, 1]
     stripe = ((np.abs(ty - 1.150) < 0.016) | (np.abs(ty - 1.110) < 0.010)) * 1.0  # two crisp stripes near the end
     paint(tail, slot="accent", slot2="fluff", mix=stripe, fam="wool")
