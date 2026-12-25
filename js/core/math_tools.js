@@ -1088,14 +1088,6 @@
       b.onclick = (e) => { e.stopPropagation(); MathTools.stepClock(delta); };
       bar.appendChild(b);
     });
-    const resetBtn = document.createElement("button");
-    resetBtn.type = "button";
-    resetBtn.className = "mt-s2-btn";
-    resetBtn.dataset.clkAct = "reset";
-    resetBtn.textContent = "Reset";
-    resetBtn.setAttribute("aria-label", "Reset clock to 12:00 and hide time");
-    resetBtn.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.resetClock(); };
-    bar.appendChild(resetBtn);
     host.appendChild(bar);
 
     const stage = document.createElement("div");
@@ -1208,14 +1200,6 @@
     tog.setAttribute("aria-label", coinState.showTotal ? "Hide money total" : "Show money total");
     tog.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.setCoinsShowTotal(!coinState.showTotal); };
 
-    const clr = document.createElement("button");
-    clr.type = "button";
-    clr.className = "mt-s2-btn";
-    clr.dataset.cnAct = "clear";
-    clr.textContent = "Clear";
-    clr.setAttribute("aria-label", "Clear counting mat");
-    clr.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.clearCoins(); };
-
     const note = document.createElement("p");
     note.className = "mt-s2-note";
     note.style.flex = "1 1 auto";
@@ -1223,7 +1207,6 @@
     note.textContent = coinState.showTotal ? formatted : "Total hidden";
 
     foot.appendChild(tog);
-    foot.appendChild(clr);
     foot.appendChild(note);
     host.appendChild(foot);
   }

@@ -2554,6 +2554,153 @@
         "voice": "af_heart"
       }
     },
+    "ui:m12_village_events_finds": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_village_events_finds.mp3",
+        "text": "Village Events and Little Finds",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_events_finds": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_events_finds.mp3",
+        "text": "Events and Finds",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_snow_festival": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_snow_festival.mp3",
+        "text": "Snow Festival",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_heart_lights": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_heart_lights.mp3",
+        "text": "Heart Lights",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_kindness_week": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_kindness_week.mp3",
+        "text": "Kindness Week",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_hundredth_day": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_hundredth_day.mp3",
+        "text": "Hundredth Day",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_winter_lights": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_winter_lights.mp3",
+        "text": "Winter Lights",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_snowball_meadow": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_snowball_meadow.mp3",
+        "text": "Snowball Meadow",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_gingerbread_house": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_gingerbread_house.mp3",
+        "text": "Gingerbread House",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_alpine_log_lodge": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_alpine_log_lodge.mp3",
+        "text": "Alpine Log Lodge",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_starry_observatory": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_starry_observatory.mp3",
+        "text": "Starry Observatory",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_pine_treehouse": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_pine_treehouse.mp3",
+        "text": "Pine Treehouse",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_geared_clock": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_geared_clock.mp3",
+        "text": "Geared Clock",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_coins_bills": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_coins_bills.mp3",
+        "text": "Coins and Bills",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_array_grid": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_array_grid.mp3",
+        "text": "Array Grid",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_fraction_circles": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_fraction_circles.mp3",
+        "text": "Fraction Circles",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_badges_projects": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_badges_projects.mp3",
+        "text": "Badges and Projects",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_skill_badges": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_skill_badges.mp3",
+        "text": "Skill Badges",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_street_projects": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_street_projects.mp3",
+        "text": "Street Projects",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_travel_stunts": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_travel_stunts.mp3",
+        "text": "Travel Stunts",
+        "voice": "af_heart"
+      }
+    },
+    "ui:m12_founder_crown": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/m12_founder_crown.mp3",
+        "text": "Founder Crown",
+        "voice": "af_heart"
+      }
+    },
     "town:where_next": {
       "narrator": {
         "path": "assets/audio/voices/town/where_next.mp3",
@@ -7414,6 +7561,27 @@
     "mailbox": "ui:m10_mailbox",
     "weather": "ui:m10_weather",
     "comfort": "ui:m10_comfort",
+    "village events and little finds": "ui:m12_village_events_finds",
+    "events and finds": "ui:m12_events_finds",
+    "snow festival": "ui:m12_snow_festival",
+    "heart lights": "ui:m12_heart_lights",
+    "kindness week": "ui:m12_kindness_week",
+    "hundredth day": "ui:m12_hundredth_day",
+    "winter lights": "ui:m12_winter_lights",
+    "snowball meadow": "ui:m12_snowball_meadow",
+    "gingerbread house": "ui:m12_gingerbread_house",
+    "alpine log lodge": "ui:m12_alpine_log_lodge",
+    "starry observatory": "ui:m12_starry_observatory",
+    "pine treehouse": "ui:m12_pine_treehouse",
+    "geared clock": "ui:m12_geared_clock",
+    "coins and bills": "ui:m12_coins_bills",
+    "array grid": "ui:m12_array_grid",
+    "fraction circles": "ui:m12_fraction_circles",
+    "badges and projects": "ui:m12_badges_projects",
+    "skill badges": "ui:m12_skill_badges",
+    "street projects": "ui:m12_street_projects",
+    "travel stunts": "ui:m12_travel_stunts",
+    "founder crown": "ui:m12_founder_crown",
     "where to next": "town:where_next",
     "looking good": "town:looking_good",
     "welcome to winter lodge! walk up to any corner to shop": "town:lodge_welcome",
