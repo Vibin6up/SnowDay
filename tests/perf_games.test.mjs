@@ -8,7 +8,9 @@ import { ROOT } from "./lib/game.mjs";
 
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const budget = JSON.parse(read("tests/perf/games-budget.json"));
-const games = fs.readdirSync(path.join(ROOT, "js/games")).filter((f) => f.endsWith(".js")).map((f) => f.slice(0, -3));
+const games = fs.readdirSync(path.join(ROOT, "js/games"))
+  .filter((f) => f.endsWith(".js") && read(`js/games/${f}`).includes("SD.Games.register("))
+  .map((f) => f.slice(0, -3));
 
 test("the budget has the town and every game", () => {
   assert.deepEqual(Object.keys(budget.places).sort(), ["town", ...games].sort());
