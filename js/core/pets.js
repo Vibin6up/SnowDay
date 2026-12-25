@@ -1295,6 +1295,21 @@
         petX: 0,
         petZ: 0
       };
+      this._ridePose = {
+        mode: "follow",
+        anchor: "ground",
+        localX: 0,
+        localY: 0,
+        localZ: 0,
+        pitch: 0,
+        roll: 0,
+        scale: 1,
+        wingBeat: 0,
+        species: "none",
+        rideId: "boots",
+        isFlying: false
+      };
+      this._rideMix = 0;
 
       this.setSpecies(species, opts.variant, this.gender);
       if (opts.parent !== null) (opts.parent || E.scene).add(this.root);
@@ -1380,6 +1395,8 @@
       this.root.rotation.y = this.facing;
       this.vx = this.vz = 0;
       this.moveMix = 0;
+      this._rideMix = 0;
+      if (this.shadow) this.shadow.visible = true;
       this.placed = true;
     }
 
@@ -1390,8 +1407,34 @@
       const spec = SPECS[this.species], spd = speed || (isMoving ? 4.3 : 0);
       const tf = targetFacing || 0, fx = Math.sin(tf), fz = Math.cos(tf), sx = Math.cos(tf), sz = -Math.sin(tf);
       const ridePad = spd > 5.5 ? 0.14 : 0;
-      const gx = targetX + sx * (spec.sideOff + ridePad) - fx * (spec.backOff + ridePad);
-      const gz = targetZ + sz * (spec.sideOff + ridePad) - fz * (spec.backOff + ridePad);
+      let gx = targetX + sx * (spec.sideOff + ridePad) - fx * (spec.backOff + ridePad);
+      let gz = targetZ + sz * (spec.sideOff + ridePad) - fz * (spec.backOff + ridePad);
+
+      let rideMode = "follow", kidAirY = 0;
+      if (SD.FlightAssist && typeof SD.FlightAssist.petRidePose === "function") {
+        const k = this.kid || (SD.App && SD.App.kid);
+        const rId = (k && k.ride) || "boots";
+        kidAirY = (k && k.airY > 0.08) ? k.airY : 0;
+        const kSc = (k && k._shY > 0) ? (k._shY / 1.88) : 1;
+        SD.FlightAssist.petRidePose(rId, this.species, kidAirY > 0.12, kSc, this._ridePose);
+        rideMode = this._ridePose.mode;
+      } else {
+        this._ridePose.mode = "follow";
+      }
+      const ridingAlong = rideMode === "ride_along" || rideMode === "wingman";
+      if (ridingAlong || this._rideMix > 0) {
+        this._rideMix += ((ridingAlong ? 1 : 0) - this._rideMix) * Math.min(1, dt * 10);
+        if (this._rideMix < 0.002 && !ridingAlong) {
+          this._rideMix = 0;
+          if (this.shadow) this.shadow.visible = true;
+        }
+      }
+      if (ridingAlong && this._rideMix > 0) {
+        const rx = targetX + sx * this._ridePose.localX + fx * this._ridePose.localZ;
+        const rz = targetZ + sz * this._ridePose.localX + fz * this._ridePose.localZ;
+        gx += (rx - gx) * this._rideMix;
+        gz += (rz - gz) * this._rideMix;
+      }
 
       const pos = this.root.position;
       let dx = gx - pos.x, dz = gz - pos.z, dist = Math.hypot(dx, dz);
@@ -1399,7 +1442,7 @@
         this.place(gx, gz, tf);
         dx = dz = dist = 0;
       } else if (dt > 0) {
-        const omega = isMoving || dist > 0.35 ? 7.2 : 4.6, exp = Math.exp(-omega * dt);
+        const omega = ridingAlong ? 16.0 : (isMoving || dist > 0.35 ? 7.2 : 4.6), exp = Math.exp(-omega * dt);
         const jx = -dx, jz = -dz, tx = (this.vx + omega * jx) * dt, tz = (this.vz + omega * jz) * dt;
         this.vx = (this.vx - omega * tx) * exp;
         this.vz = (this.vz - omega * tz) * exp;
@@ -1411,9 +1454,11 @@
 
       const velMag = Math.hypot(this.vx, this.vz);
       const moving = !!isMoving || dist > 0.14 || velMag > 0.25;
-      const wantFace = velMag > 0.45 ? Math.atan2(this.vx, this.vz) : tf + (moving ? 0 : Math.sin(this.t * 0.9) * 0.14);
+      const wantFace = (ridingAlong && rideMode === "ride_along")
+        ? tf
+        : (velMag > 0.45 ? Math.atan2(this.vx, this.vz) : tf + (moving ? 0 : Math.sin(this.t * 0.9) * 0.14));
       const da = Math.atan2(Math.sin(wantFace - this.facing), Math.cos(wantFace - this.facing));
-      this.facing += da * Math.min(1, dt * 8);
+      this.facing += da * Math.min(1, dt * (ridingAlong ? 14 : 8));
       this.root.rotation.y = this.facing;
 
       const wantMove = moving ? U.clamp((isMoving ? spd : Math.max(velMag, dist * 3)) / 4.3, 0.25, 1.8) : 0;
@@ -1424,7 +1469,29 @@
       this._lifeCtx.ownerSpeed = spd;
       this._lifeCtx.ownerMoving = !!isMoving;
       this._tickChirp(dt);
-      this._tick(dt, this.moveMix, Math.max(spd, velMag), true);
+      this._tick(dt, ridingAlong && rideMode === "ride_along" ? 0 : this.moveMix, Math.max(spd, velMag), true);
+
+      if (this._rideMix > 0) {
+        const m = this._rideMix, rp = this._ridePose;
+        if (rp.mode === "ride_along") {
+          this.body.position.y = this.body.position.y * (1 - m) + (rp.localY + kidAirY) * m;
+          this.body.rotation.x += rp.pitch * m;
+          this.body.rotation.z += rp.roll * m;
+          const rsc = 1 + (rp.scale - 1) * m;
+          this.body.scale.x *= rsc;
+          this.body.scale.y *= rsc;
+          this.body.scale.z *= rsc;
+          if (this.shadow) this.shadow.visible = m < 0.5;
+        } else if (rp.mode === "wingman") {
+          const bob = Math.sin(this.t * (6.5 + rp.wingBeat * 4.5)) * 0.08 * (E.reduceMotion ? 0.25 : 1);
+          this.body.position.y = this.body.position.y * (1 - m) + (rp.localY + kidAirY + bob) * m;
+          this.body.rotation.x += rp.pitch * m;
+          this.body.rotation.z += rp.roll * m;
+          if (this.shadow) this.shadow.visible = true;
+        } else if (this.shadow) {
+          this.shadow.visible = true;
+        }
+      }
     }
 
     /** Trigger a cute reaction when the kid emotes (+ optional pet chirp/bark SFX). */
