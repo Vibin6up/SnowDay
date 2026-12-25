@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use SnowDay\Auth\{EmptyPlayer, GoogleLink, GoogleLinkTeacher, Me, Roster, RosterTeacher, SignIn, TestSignIn};
+use SnowDay\Auth\{Badges, EmptyPlayer, GoogleLink, GoogleLinkTeacher, Me, Roster, RosterTeacher, SameChild, SignIn, TestSignIn};
 use SnowDay\Core\Route;
 
 $child = '/teacher/classes/{cid}/students/{sid}';
@@ -27,6 +27,7 @@ return [
     new Route('POST', '/teacher/classes/{cid}/roster/give-all', 'class:edit', [RosterTeacher::class, 'giveAll'], maxBody: 1024),
     new Route('POST', '/teacher/classes/{cid}/roster/unlock-all', 'class:edit', [RosterTeacher::class, 'unlockAll'], maxBody: 1024),
     new Route('POST', '/teacher/classes/{cid}/roster/{sid}/unlock', 'class:edit', [RosterTeacher::class, 'unlock'], maxBody: 1024),
+    new Route('PUT', '/teacher/classes/{cid}/roster/{sid}/badge', 'class:edit', [Badges::class, 'pick'], maxBody: 1024),
     new Route('DELETE', '/teacher/classes/{cid}/students/{sid}/roster', 'class:edit', [RosterTeacher::class, 'remove'], maxBody: 1024, beforeAgreement: true),
     // Adding Google to a picture child (D89). Nothing is tied to the child before a teacher's yes.
     new Route('GET', '/me/google-link', 'student', [GoogleLink::class, 'mine']),
@@ -37,6 +38,9 @@ return [
     new Route('POST', "$child/google-link/{request}/approve", 'class:edit', [GoogleLinkTeacher::class, 'approve'], $request, maxBody: 1024),
     new Route('POST', "$child/google-link/{request}/refuse", 'class:edit', [GoogleLinkTeacher::class, 'refuse'], $request, maxBody: 1024),
     new Route('DELETE', "$child/google-link", 'class:edit', [GoogleLinkTeacher::class, 'undo'], maxBody: 1024),
+    // "This is the same child": a card and a Google account that became two students of one class.
+    new Route('POST', "$child/same-child", 'class:edit', [SameChild::class, 'merge'], maxBody: 1024),
+    new Route('POST', '/owner/users/{uid}/take-apart', 'owner!', [SameChild::class, 'takeApart'], $any, maxBody: 1024),
     new Route('GET', '/owner/google-links', 'owner', [GoogleLinkTeacher::class, 'ownerList']),
     new Route('POST', '/owner/google-links/{request}/approve', 'owner!', [GoogleLinkTeacher::class, 'ownerApprove'], $any, maxBody: 1024),
     new Route('POST', '/owner/google-links/{request}/refuse', 'owner!', [GoogleLinkTeacher::class, 'ownerRefuse'], $any, maxBody: 1024),

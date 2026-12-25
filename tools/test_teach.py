@@ -51,11 +51,12 @@ def clean():
         DELETE FROM users WHERE google_sub LIKE 'seed-p12-%';
         DELETE FROM teacher_codes WHERE label = 'p-12 test'; DELETE FROM rate_limits;""")
 
-def person(who, name, role="student", approval=None):
+def person(who, name, role="student", approval=None, home=True):
     adult = role != "student"
     sql(f"""INSERT INTO users (public_id, google_sub, role, role_source, approval, email, email_domain, display_name, created_at) VALUES
         (LEFT(MD5('{who}'), 12), 'seed-p12-{who}', '{role}', '{'question' if adult else 'domain'}', '{approval or ('pending' if adult else 'none')}',
          {f"'{who}@school.example'" if adult else 'NULL'}, 'school.example', '{name}', UTC_TIMESTAMP());""")
+    if role == "parent" and home: sql(f"INSERT INTO home_openings (user_id, opened_at) SELECT id, UTC_TIMESTAMP() FROM users WHERE google_sub = 'seed-p12-{who}';")      # the owner opened classes at home for this one (D108)
     if adult: no_tour()
 
 def no_tour():
@@ -355,7 +356,7 @@ def storage():
         p.press("Pinecone Room"); p.sees("Acorn A."); p.press("Hide names"); p.wait("!document.body.innerText.includes('Acorn')")
         ok("Acorn" not in p.ev("document.documentElement.outerHTML") and "Student 1" in p.text(), "“Hide names” takes them out of the page itself"); p.shot("hidden-1366.png")
         during = p.ev(STORES); ok(not re.search("Acorn|Badger|Pinecone|grade", json.dumps(during)), f"kept while signed in: {json.dumps(during)}")
-        p.press("Names hidden"); p.sees("Acorn A."); p.press("Acorn A."); p.sees("Private: close")
+        p.press("Show names"); p.sees("Acorn A."); p.press("Acorn A."); p.sees("Private: close")
         p.ev("(function(){var n=Date.now;Date.now=function(){return n()+21*60000}})()"); ok(p.wait("document.body.innerText.includes('Names were covered')", 12), "after 20 idle minutes the names are covered")
         ok("Acorn" not in p.ev("document.documentElement.outerHTML") and not p.ev("!!document.querySelector('dialog[open]')"), "and the private panel is closed"); p.shot("idle-1366.png")
         p.press("Show names"); ok(p.sees("Acorn A."), "“Show names” asks the server first, then shows them")
@@ -415,7 +416,7 @@ def private():
             tree = [n["name"]["value"] for n in p.cdp("Accessibility.getFullAXTree")["nodes"] if real.search(str(n.get("name", {}).get("value", "")) + str(n.get("description", {}).get("value", "")) + str(n.get("value", {}).get("value", "")))]
             ok(not left and not tree, f"{what}: no real name in text, attributes, boxes, title or accessibility tree {(left + tree)[:3] or ''}")
         p.press("More for Clover F."); p.press("Take out of the class"); p.press("Take out"); p.sees("is out of the class"); p.fill("Find a student", "Dahl"); p.wait("document.querySelectorAll('.roster tbody tr').length===1")
-        p.press("Hide names"); p.wait("document.body.innerText.includes('Names hidden')"); clean_page("hidden after taking somebody out, with a search")
+        p.press("Hide names"); p.wait("document.body.innerText.includes('Show names')"); clean_page("hidden after taking somebody out, with a search")
         n = p.ev("document.querySelector('.undo-last').title"); ok(n == "Undo the last change", f"the Undo button says “{n}”"); p.press("Undo"); ok(p.wait("document.querySelectorAll('.roster tbody tr').length===4"), "and still works")
         for item in ("Change the name", "Move to another class", "Take out of the class"): p.press("More for Student"); clean_page("hidden, menu"); p.press(item); time.sleep(.3); clean_page(f"hidden, “{item}”"); p.key("Escape"); time.sleep(.2)
         p.press("More for Student"); p.press("Change the name"); ok(p.ev("document.querySelector('dialog input').value") == "", "the box for a new name starts empty"); p.key("Escape"); time.sleep(.2)
@@ -431,7 +432,7 @@ def private():
         def opened(*steps):
             for s in steps: p.press(s)
             time.sleep(.4)
-        p.press("Names hidden"); p.ev(at + "/settings'"); p.sees("Questions in a break")
+        p.press("Show names"); p.ev(at + "/settings'"); p.sees("Questions in a break")
         opened("Open the private panel"); p.sees("Question level"); nap("the class's private panel")
         p.press("Students"); p.sees("Birch E."); opened("Birch E."); nap("a student's private panel")
         opened("More for Birch E."); nap("a menu"); opened("More for Birch E.", "Change the name"); nap("the rename window"); opened("More for Birch E.", "Move to another class"); nap("the move window"); opened("More for Birch E.", "Take out of the class"); nap("a question")
@@ -445,7 +446,7 @@ def private():
         p.ev(at + "'"); p.sees("Birch E.")
 
         p.press("Hide names"); time.sleep(.3); sql("DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE google_sub = 'seed-p12-priv');")
-        p.press("Names hidden"); ok(p.sees("Please sign in again"), "showing names with a dead sign-in: the server is asked first"); clean_page("while it asks")
+        p.press("Show names"); ok(p.sees("Please sign in again"), "showing names with a dead sign-in: the server is asked first"); clean_page("while it asks")
         p.fill("Test account", "seed-p12-priv"); p.press("Sign in"); ok(p.sees("Birch E."), "then the names are back")
 
         # another tab signs in as somebody else
@@ -489,7 +490,7 @@ def empty():
         p.sign_in("seed-teacher-1"); p.wait("document.querySelector('.class-card')"); p.ev("[].find.call(document.querySelectorAll('.class-card'),e=>e.textContent.includes('Pinecone')).click()"); p.sees("Acorn A."); time.sleep(.4); p.shot("roster-25-1024.png")
         n = p.ev("[].filter.call(document.querySelectorAll('.roster tbody tr'),e=>e.getBoundingClientRect().bottom<=innerHeight).length"); ok(n >= 7, f"1024x600: {n} whole rows without scrolling, each {p.ev('document.querySelector(`.roster tbody tr`).offsetHeight')} px")
         stops = p.ev("[].filter.call(document.querySelectorAll('a[href],button,input,select,summary,[tabindex]'),e=>e.tabIndex>=0&&!e.disabled&&e.getClientRects().length).length"); ok(stops < 75, f"{stops} tab stops with 25 students")
-        ok("Coming soon" in p.text() and p.ev("document.querySelectorAll('.roster thead th').length") == 5, "one “Coming soon” column instead of three empty ones")
+        ok("Coming soon" not in p.text() and p.ev("document.querySelectorAll('.roster thead th').length") == 4, "no column for what is not there yet")
     person("long", "Emery L.", "teacher", "approved"); api = Person("seed-p12-long"); c = api("POST", "/teacher/classes", {"name": "Long Name Room", "grade": 2}); person("longkid", "Bartholomewina-Rosali V."); join("longkid", c["code"])
     for w, h in SIZES:
         with Page(w, h, f"/teach/#/c/{c['id']}") as p: p.sign_in("seed-p12-long"); p.sees("Barthol"); ok(p.ev("(function(){var r=document.querySelector('.roster .more button').getBoundingClientRect(),t=document.querySelector('.table-card').getBoundingClientRect();return r.right<=t.right&&r.width>=39.5&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2).closest('.more')!==null})()"), f"{w}x{h}: a name of 24 letters leaves the menu button whole")

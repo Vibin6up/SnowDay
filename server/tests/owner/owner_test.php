@@ -22,7 +22,7 @@ $callers = ['a teacher' => $o->person('ok', 'teacher', ['approval' => 'approved'
     'a student' => $o->person('kid', 'student')];
 $stale = $o->signIn('seed-owner');
 $o->run('UPDATE sessions SET elevated_until = UTC_TIMESTAMP() WHERE token_hash = ?', [hash('sha256', $stale->cookies['sd'], true)]);
-$fill = ['{uid}' => $target['public_id'], '{code}' => '1', '{rule}' => '1', '{preset}' => '1', '{request}' => '1'];
+$fill = ['{uid}' => $target['public_id'], '{code}' => '1', '{rule}' => '1', '{preset}' => '1', '{request}' => '1', '{school}' => '1'];
 $routes = array_filter(Router::fromFolders(__DIR__ . '/../../src')->all(), fn ($r) => str_starts_with($r->pattern, '/owner/'));
 ok(count($routes) >= 19, count($routes) . ' calls under /owner/');
 $before = $o->auditText();
@@ -276,7 +276,7 @@ $text = $o->auditText();
 foreach (['owner.approved', 'owner.denied', 'owner.account_changed', 'owner.signed_out', 'owner.preset_created', 'owner.preset_deleted', 'owner.rule_created', 'owner.rule_deleted', 'owner.flag_changed'] as $a) {
     ok($o->audits($a) > 0, "$a is written down");
 }
-$others = $o->row("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE 'owner.%' AND (actor_role <> 'owner' OR actor_id <> (SELECT id FROM users WHERE google_sub = 'seed-owner') OR ip_hmac IS NULL)");
+$others = $o->row("SELECT COUNT(*) AS n FROM audit_log WHERE id > ? AND action LIKE 'owner.%' AND (actor_role <> 'owner' OR actor_id <> (SELECT id FROM users WHERE google_sub = 'seed-owner') OR ip_hmac IS NULL)", [$o->before()]);
 same(0, (int) $others['n'], 'always with the owner as the one who did it');
 same(['role' => ['teacher', 'student'], 'approval' => ['pending', 'none']], json_decode($o->row("SELECT details FROM audit_log WHERE action = 'owner.account_changed' AND target_id = ? AND details LIKE '%student%' ORDER BY id LIMIT 1", [$o->user('zoe')['id']])['details'], true), 'from and to');
 $seen = $text . $o->logText();

@@ -6,6 +6,7 @@ Usage:  git tag v2027.01.1 && python3 tools/release/release.py     the real site
         --legal-values FILE the owner's private file for the pages in legal/ (default: ~/snowday-private/legal-values.json)
         --legal-draft       practice only: the privacy pages may be unfinished, and carry a "DRAFT: not yet approved" banner
         --packed-models     see tools/make_web.py; for a host that does not compress 3D models itself
+        --no-offline        see tools/make_web.py: without the copy for a start without wifi
         --report-only-csp   see tools/make_web.py: never with accounts on
         --index             let search engines in
 
@@ -69,7 +70,7 @@ def pack(folder, inside, zip_path, when):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--practice", action="store_true")
     ap.add_argument("--legal-values")
-    for flag in ("--packed-models", "--enforce-csp", "--report-only-csp", "--index", "--legal-draft"): ap.add_argument(flag, action="store_true")
+    for flag in ("--packed-models", "--enforce-csp", "--report-only-csp", "--index", "--legal-draft", "--no-offline"): ap.add_argument(flag, action="store_true")
     a = ap.parse_args()
     if a.legal_draft and not a.practice: stop("--legal-draft is for --practice only. The real site needs the finished privacy pages.")
     legal = os.path.abspath(os.path.expanduser(a.legal_values or legal_fill.DEFAULT))
@@ -93,7 +94,7 @@ def main():
         # The server drops every word of a save that is not in this list, so an old list would lose what children chose.
         if subprocess.run([sys.executable, os.path.join(copy, "tools/export_words.py"), "--check"]).returncode:
             shutil.rmtree(out); stop("server/words.json is out of date. Run python3 tools/export_words.py and commit the file.")
-        flags = [f for f, on in (("--packed-models", a.packed_models), ("--report-only-csp", a.report_only_csp), ("--index", a.index), ("--legal-draft", a.legal_draft)) if on]
+        flags = [f for f, on in (("--packed-models", a.packed_models), ("--report-only-csp", a.report_only_csp), ("--index", a.index), ("--legal-draft", a.legal_draft), ("--no-offline", a.no_offline)) if on]
         if legal: flags += ["--legal-values", legal]
         if subprocess.run([sys.executable, os.path.join(copy, "tools/make_web.py"), "--build", name, "--out", site, *flags]).returncode:
             shutil.rmtree(out); stop("the build failed.")
@@ -130,7 +131,8 @@ def main():
         shutil.copy2(os.path.join(here, "snowday-run.php"), out)
         with open(os.path.join(here, "pointer.txt"), encoding="utf-8") as fh: pointer = fh.read()
         with open(os.path.join(here, "switch.sh"), encoding="utf-8") as fh: script = fh.read()
-        with open(os.path.join(out, "switch.sh"), "w", encoding="utf-8", newline="\n") as fh: fh.write(script.replace("__POINTER__\n", pointer))
+        with open(os.path.join(here, "sw-off.js"), encoding="utf-8") as fh: sw_off = fh.read()
+        with open(os.path.join(out, "switch.sh"), "w", encoding="utf-8", newline="\n") as fh: fh.write(script.replace("__POINTER__\n", pointer).replace("__SW_OFF__\n", sw_off))
         with open(os.path.join(out, "3-htaccess.txt"), "w", encoding="utf-8", newline="\n") as fh: fh.write(pointer.replace("__LIVE__", name).replace("__PREVIOUS__", "none"))
         with open(os.path.join(out, "release.json"), "w", encoding="utf-8", newline="\n") as fh: json.dump(info, fh); fh.write("\n")
         with open(os.path.join(out, "SHA256SUMS"), "w", encoding="utf-8", newline="\n") as fh:

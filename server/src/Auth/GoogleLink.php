@@ -182,7 +182,7 @@ final class GoogleLink
      * this class's own school. "student" in some other Workspace's name proves nothing: anybody can buy one, so that is "school"
      * (any school or company), and "personal" is anybody's own account.
      */
-    private static function kind(Call $call, Identity $who, int $classId): string
+    public static function kind(Call $call, Identity $who, int $classId): string
     {
         $says = (new Accounts($call->app, $call->request->ip))->studentBy($who);
         if ($says === 'domain') {

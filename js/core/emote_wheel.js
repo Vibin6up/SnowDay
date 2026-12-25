@@ -1,0 +1,1005 @@
+/* Snow Day core: closed 13-emote radial/grid picker (window.SD.EmoteWheel).
+   Matches binary wire protocol emote indices 0..12 (js/net/proto.js) and SD.Kid.EMOTE_LIST.
+   Strictly cheerful winter emotes, zero free text, zero bullying/negative emotes.
+   Anti-spam limits match MP-80: 1 per 1.5s globally; 3x same emote in a row starts a 5s quiet rest on that emote
+   while still allowing a polite local preview with calm, non-shaming copy. */
+(function (root) {
+  "use strict";
+
+  const SD = root.SD || (root.SD = {});
+
+  const RATE_LIMIT_MS = 1500;
+  const REPEAT_LIMIT = 3;
+  const REPEAT_REST_MS = 5000;
+  const MIN_TARGET_PX = 44;
+  const DEFAULT_COLS = 4;
+  const STYLE_ID = "sd-emote-wheel-style";
+
+  const EMOTE_DEFS = [
+    { index: 0, id: "wave", label: "Wave", icon: "\uD83D\uDC4B" },
+    { index: 1, id: "cheer", label: "Cheer", icon: "\uD83D\uDE4C" },
+    { index: 2, id: "clap", label: "Clap", icon: "\uD83D\uDC4F" },
+    { index: 3, id: "dance", label: "Dance", icon: "\uD83D\uDC83" },
+    { index: 4, id: "thumbsup", label: "Thumbs up", icon: "\uD83D\uDC4D" },
+    { index: 5, id: "hop", label: "Hop", icon: "\uD83D\uDC07" },
+    { index: 6, id: "snowangel", label: "Snow angel", icon: "\u2744\uFE0F" },
+    { index: 7, id: "backflip", label: "Backflip", icon: "\uD83E\uDD38" },
+    { index: 8, id: "juggle", label: "Snowball juggle", icon: "\uD83E\uDD39" },
+    { index: 9, id: "waddle", label: "Penguin waddle", icon: "\uD83D\uDC27" },
+    { index: 10, id: "robot", label: "Robot", icon: "\uD83E\uDD16" },
+    { index: 11, id: "spin", label: "Sparkle spin", icon: "\u2728" },
+    { index: 12, id: "frostcomet", label: "Frost Comet", icon: "\u2604\uFE0F" }
+  ];
+
+  const EMOTES = Object.freeze(EMOTE_DEFS.map((e) => Object.freeze({
+    index: e.index,
+    id: e.id,
+    name: e.label,
+    label: e.label,
+    icon: e.icon,
+    ariaLabel: e.label
+  })));
+
+  const BY_ID = new Map();
+  for (let i = 0; i < EMOTES.length; i++) {
+    BY_ID.set(EMOTES[i].id, EMOTES[i]);
+  }
+
+  const MOTION_SNAPPY = Object.freeze({
+    reduceMotion: false,
+    durationMs: 220,
+    easing: "cubic-bezier(0.22, 1.38, 0.36, 1)",
+    bounceScale: 1.08,
+    useTransformAnim: true
+  });
+
+  const MOTION_REDUCED = Object.freeze({
+    reduceMotion: true,
+    durationMs: 0,
+    easing: "linear",
+    bounceScale: 1,
+    useTransformAnim: false
+  });
+
+  const NOTICE_GLOBAL_WAIT = "Ready in a moment — local preview only.";
+  const NOTICE_REPEAT_REST = "Taking a cozy breather — try another move or enjoy a local preview.";
+
+  const CSS = `
+.sd-ew{
+  position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;
+  background:rgba(20,38,74,.38);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  --ew-ink:var(--ink,#1d2b4f);
+  --ew-ink-2:var(--ink-2,#4a5b85);
+  --ew-snow:var(--snow,#f7fbff);
+  --ew-ice:var(--ice,#dff1ff);
+  --ew-sun:var(--sun,#ffcf4a);
+  --ew-green:var(--green,#2f8a57);
+  --ew-display:var(--display,"SDDigits","Fredoka","Andika",sans-serif);
+  --ew-hi:var(--hi,inset 0 3px 0 rgba(255,255,255,.75));
+  --ew-radius:clamp(118px,26vw,152px);
+}
+.sd-ew[hidden]{display:none !important;}
+.sd-ew-dialog{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:12px;
+  width:min(420px,100%);max-height:100%;padding:16px;
+  border:3px solid var(--ew-ink);border-radius:28px;
+  background:linear-gradient(180deg,#ffffff 0%,#eef7ff 65%,#dceeff 100%);
+  box-shadow:0 16px 32px rgba(22,40,92,.28),0 6px 0 var(--ew-ink),var(--ew-hi);
+  color:var(--ew-ink);font-family:var(--ew-display);
+  transform:scale(1);opacity:1;
+  transition:transform 220ms cubic-bezier(0.22,1.38,0.36,1),opacity 160ms ease-out;
+}
+.sd-ew-head{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.sd-ew-title{
+  margin:0;font:700 clamp(20px,3vw,26px)/1.1 var(--ew-display);color:var(--ew-ink);
+}
+.sd-ew-close{
+  flex:none;min-width:44px;min-height:44px;width:44px;height:44px;padding:0;
+  border:3px solid var(--ew-ink);border-radius:999px;
+  background:var(--ew-snow);color:var(--ew-ink);
+  box-shadow:0 3px 0 var(--ew-ink),var(--ew-hi);
+  font:700 22px/1 var(--ew-display);cursor:pointer;
+  transition:transform 140ms cubic-bezier(0.22,1.38,0.36,1),background-color 140ms ease;
+}
+.sd-ew-close:hover{transform:scale(1.06);}
+.sd-ew-close:active{transform:translateY(2px) scale(0.95);box-shadow:0 1px 0 var(--ew-ink);}
+.sd-ew-close:focus-visible{outline:4px solid var(--ew-sun);outline-offset:2px;}
+.sd-ew-stage{
+  position:relative;width:calc(var(--ew-radius) * 2 + 76px);height:calc(var(--ew-radius) * 2 + 76px);
+  max-width:100%;display:grid;place-items:center;
+}
+.sd-ew-ring{
+  position:absolute;inset:24px;border-radius:50%;
+  border:3px dashed rgba(29,43,79,.16);
+  background:radial-gradient(circle,rgba(255,255,255,.9) 0%,rgba(223,241,255,.55) 68%,rgba(191,224,247,.18) 100%);
+  pointer-events:none;
+}
+.sd-ew-center{
+  position:relative;z-index:1;width:116px;min-height:116px;padding:10px;
+  border:3px solid var(--ew-ink);border-radius:50%;
+  background:linear-gradient(180deg,#ffffff,#e6f4ff);
+  box-shadow:0 5px 0 rgba(29,43,79,.14),var(--ew-hi);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;
+  pointer-events:none;
+}
+.sd-ew-center-icon{font-size:34px;line-height:1.1;}
+.sd-ew-center-label{font:700 13px/1.15 var(--ew-display);color:var(--ew-ink);overflow-wrap:anywhere;}
+.sd-ew-list{position:absolute;inset:0;}
+.sd-ew-item{
+  position:absolute;left:50%;top:50%;
+  min-width:52px;min-height:52px;width:52px;height:52px;padding:4px;
+  border:3px solid var(--ew-ink);border-radius:50%;
+  background:linear-gradient(180deg,#ffffff 0%,#f0f8ff 70%,#dbeeff 100%);
+  box-shadow:0 4px 0 var(--ew-ink),var(--ew-hi);
+  color:var(--ew-ink);font:700 24px/1 var(--ew-display);
+  display:inline-flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;
+  cursor:pointer;user-select:none;touch-action:manipulation;
+  transform:translate(-50%,-50%) rotate(var(--ew-angle,0deg)) translateY(calc(var(--ew-radius) * -1)) rotate(calc(var(--ew-angle,0deg) * -1)) scale(1);
+  transition:transform 180ms cubic-bezier(0.22,1.38,0.36,1),opacity 160ms ease,box-shadow 140ms ease,background-color 140ms ease;
+}
+.sd-ew-item-label{display:none;font:700 12px/1.05 var(--ew-display);text-align:center;}
+.sd-ew-item:hover,.sd-ew-item[data-active="true"]{
+  z-index:3;
+  background:linear-gradient(180deg,#fff3b8 0%,#ffdf6b 100%);
+  transform:translate(-50%,-50%) rotate(var(--ew-angle,0deg)) translateY(calc(var(--ew-radius) * -1)) rotate(calc(var(--ew-angle,0deg) * -1)) scale(1.1);
+}
+.sd-ew-item:active{
+  transform:translate(-50%,-50%) rotate(var(--ew-angle,0deg)) translateY(calc(var(--ew-radius) * -1)) rotate(calc(var(--ew-angle,0deg) * -1)) scale(0.92);
+  box-shadow:0 1px 0 var(--ew-ink);
+}
+.sd-ew-item:focus-visible{outline:4px solid var(--ew-sun);outline-offset:3px;z-index:4;}
+.sd-ew-item[data-resting="true"],.sd-ew-item[data-cooldown="true"]{
+  opacity:.72;
+  background:linear-gradient(180deg,#eef5fc 0%,#d7e7f5 100%);
+  border-style:dashed;
+}
+.sd-ew-item[data-resting="true"]::after{
+  content:"";position:absolute;inset:-4px;border-radius:inherit;pointer-events:none;
+  border:3px solid rgba(74,91,133,.35);
+}
+.sd-ew-status{
+  width:100%;min-height:22px;margin:0;padding:4px 10px;
+  border-radius:14px;background:rgba(255,255,255,.72);
+  color:var(--ew-ink-2);font:600 13px/1.25 var(--ew-display);text-align:center;
+}
+.sd-ew[data-layout="grid"] .sd-ew-dialog{width:min(520px,100%);}
+.sd-ew[data-layout="grid"] .sd-ew-stage{width:100%;height:auto;display:block;}
+.sd-ew[data-layout="grid"] .sd-ew-ring,.sd-ew[data-layout="grid"] .sd-ew-center{display:none;}
+.sd-ew[data-layout="grid"] .sd-ew-list{
+  position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%;
+}
+.sd-ew[data-layout="grid"] .sd-ew-item{
+  position:relative;left:auto;top:auto;width:100%;min-width:48px;min-height:58px;height:auto;padding:8px 4px;
+  border-radius:18px;transform:scale(1);
+}
+.sd-ew[data-layout="grid"] .sd-ew-item-label{display:block;}
+.sd-ew[data-layout="grid"] .sd-ew-item:hover,.sd-ew[data-layout="grid"] .sd-ew-item[data-active="true"]{transform:scale(1.04);}
+.sd-ew[data-layout="grid"] .sd-ew-item:active{transform:translateY(2px) scale(0.96);}
+@media (max-width:460px),(max-height:480px){
+  .sd-ew-dialog{width:min(520px,100%);padding:12px;}
+  .sd-ew-stage{width:100%;height:auto;display:block;}
+  .sd-ew-ring,.sd-ew-center{display:none;}
+  .sd-ew-list{position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;}
+  .sd-ew-item{
+    position:relative;left:auto;top:auto;width:100%;min-width:44px;min-height:52px;height:auto;padding:6px 2px;
+    border-radius:16px;transform:scale(1);
+  }
+  .sd-ew-item-label{display:block;font-size:11px;}
+  .sd-ew-item:hover,.sd-ew-item[data-active="true"]{transform:scale(1.03);}
+  .sd-ew-item:active{transform:translateY(2px) scale(0.97);}
+}
+.sd-ew[data-reduce-motion="true"] .sd-ew-dialog,
+.sd-ew[data-reduce-motion="true"] .sd-ew-close,
+.sd-ew[data-reduce-motion="true"] .sd-ew-item{
+  transition:none !important;animation:none !important;
+}
+.sd-ew[data-reduce-motion="true"] .sd-ew-item:hover,
+.sd-ew[data-reduce-motion="true"] .sd-ew-item[data-active="true"],
+.sd-ew[data-reduce-motion="true"] .sd-ew-item:active,
+.sd-ew[data-reduce-motion="true"] .sd-ew-close:hover,
+.sd-ew[data-reduce-motion="true"] .sd-ew-close:active{
+  transform:translate(-50%,-50%) rotate(var(--ew-angle,0deg)) translateY(calc(var(--ew-radius) * -1)) rotate(calc(var(--ew-angle,0deg) * -1));
+}
+.sd-ew[data-reduce-motion="true"][data-layout="grid"] .sd-ew-item:hover,
+.sd-ew[data-reduce-motion="true"][data-layout="grid"] .sd-ew-item[data-active="true"],
+.sd-ew[data-reduce-motion="true"][data-layout="grid"] .sd-ew-item:active,
+.sd-ew[data-reduce-motion="true"] .sd-ew-close:hover,
+.sd-ew[data-reduce-motion="true"] .sd-ew-close:active{
+  transform:none;
+}
+@media (prefers-reduced-motion:reduce){
+  .sd-ew-dialog,.sd-ew-close,.sd-ew-item{transition:none !important;animation:none !important;}
+}
+`;
+
+  function resolveEmote(id) {
+    if (typeof id === "number") {
+      if (Number.isInteger(id) && id >= 0 && id < EMOTES.length) return EMOTES[id];
+      return null;
+    }
+    if (typeof id === "string") {
+      return BY_ID.get(id) || null;
+    }
+    return null;
+  }
+
+  function normalizeNow(nowMs) {
+    if (nowMs === undefined) return Date.now();
+    if (typeof nowMs !== "number" || !Number.isFinite(nowMs)) return null;
+    return nowMs;
+  }
+
+  function detectReduceMotion() {
+    if (SD.E && SD.E.reduceMotion) return true;
+    if (SD.Access && typeof SD.Access.is === "function" && SD.Access.is("sensoryCalm")) return true;
+    if (root && typeof root.matchMedia === "function") {
+      try {
+        return !!root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      } catch (_err) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  function getMotionProfile(reduceMotion) {
+    return reduceMotion ? MOTION_REDUCED : MOTION_SNAPPY;
+  }
+
+  function clampIndex(idx) {
+    if (!Number.isInteger(idx)) return 0;
+    if (idx < 0) return 0;
+    if (idx >= EMOTES.length) return EMOTES.length - 1;
+    return idx;
+  }
+
+  function wrapIndex(idx) {
+    const n = EMOTES.length;
+    return ((idx % n) + n) % n;
+  }
+
+  function formatRestLabel(baseLabel, check) {
+    if (check.reason === "repeat_rest") {
+      const secs = Math.max(1, Math.ceil(check.retryAfterMs / 1000));
+      return baseLabel + ", resting for " + secs + (secs === 1 ? " second" : " seconds") + ", tap for local preview";
+    }
+    if (check.reason === "rate_limit") {
+      return baseLabel + ", ready in a moment, tap for local preview";
+    }
+    return baseLabel;
+  }
+
+  /** Create an isolated anti-spam cooldown tracker matching MP-80 limits. */
+  function createLimiter() {
+    let lastSendMs = -Infinity;
+    let lastEmoteIndex = -1;
+    let repeatCount = 0;
+    const restUntil = new Float64Array(EMOTES.length);
+
+    function check(id, nowMs) {
+      const emote = resolveEmote(id);
+      const t = normalizeNow(nowMs);
+      if (!emote || t === null) {
+        return {
+          allowed: false,
+          index: -1,
+          id: null,
+          reason: emote ? "invalid_time" : "invalid_emote",
+          retryAfterMs: 0,
+          globalWaitMs: 0,
+          emoteWaitMs: 0,
+          restUntilMs: 0,
+          localPreview: false,
+          notice: ""
+        };
+      }
+
+      const globalWaitMs = lastSendMs === -Infinity ? 0 : Math.max(0, RATE_LIMIT_MS - (t - lastSendMs));
+      const emoteRestEnd = restUntil[emote.index];
+      const emoteWaitMs = emoteRestEnd > t ? emoteRestEnd - t : 0;
+
+      if (emoteWaitMs > 0) {
+        return {
+          allowed: false,
+          index: emote.index,
+          id: emote.id,
+          reason: "repeat_rest",
+          retryAfterMs: Math.max(emoteWaitMs, globalWaitMs),
+          globalWaitMs,
+          emoteWaitMs,
+          restUntilMs: emoteRestEnd,
+          localPreview: true,
+          notice: NOTICE_REPEAT_REST
+        };
+      }
+
+      if (globalWaitMs > 0) {
+        return {
+          allowed: false,
+          index: emote.index,
+          id: emote.id,
+          reason: "rate_limit",
+          retryAfterMs: globalWaitMs,
+          globalWaitMs,
+          emoteWaitMs: 0,
+          restUntilMs: 0,
+          localPreview: true,
+          notice: NOTICE_GLOBAL_WAIT
+        };
+      }
+
+      return {
+        allowed: true,
+        index: emote.index,
+        id: emote.id,
+        reason: null,
+        retryAfterMs: 0,
+        globalWaitMs: 0,
+        emoteWaitMs: 0,
+        restUntilMs: 0,
+        localPreview: true,
+        notice: ""
+      };
+    }
+
+    function canSend(id, nowMs) {
+      return check(id, nowMs).allowed;
+    }
+
+    function recordSend(id, nowMs) {
+      const t = normalizeNow(nowMs);
+      const status = check(id, t);
+      if (!status.allowed) return false;
+
+      lastSendMs = t;
+      if (lastEmoteIndex === status.index) {
+        repeatCount += 1;
+      } else {
+        lastEmoteIndex = status.index;
+        repeatCount = 1;
+      }
+
+      if (repeatCount >= REPEAT_LIMIT) {
+        restUntil[status.index] = t + REPEAT_REST_MS;
+        repeatCount = 0;
+        lastEmoteIndex = -1;
+      }
+      return true;
+    }
+
+    function reset() {
+      lastSendMs = -Infinity;
+      lastEmoteIndex = -1;
+      repeatCount = 0;
+      restUntil.fill(0);
+    }
+
+    return { canSend, checkSend: check, recordSend, reset };
+  }
+
+  const defaultLimiter = createLimiter();
+
+  /** Check whether an emote (index 0..12 or closed id) can be sent now. */
+  function canSend(id, nowMs) {
+    return defaultLimiter.canSend(id, nowMs);
+  }
+
+  /** Record a sent emote if valid and off cooldown; returns true when recorded. */
+  function recordSend(id, nowMs) {
+    return defaultLimiter.recordSend(id, nowMs);
+  }
+
+  /** Detailed cooldown and polite preview state for an emote. */
+  function checkSend(id, nowMs) {
+    return defaultLimiter.checkSend(id, nowMs);
+  }
+
+  /** Reset module-level cooldown state. */
+  function resetCooldown() {
+    defaultLimiter.reset();
+  }
+
+  /** Headless keyboard/switch/touch state machine for the 13-emote wheel. */
+  function createUIState(opts) {
+    const cfg = opts && typeof opts === "object" ? opts : {};
+    const limiter = cfg.limiter && typeof cfg.limiter.checkSend === "function" && typeof cfg.limiter.recordSend === "function"
+      ? cfg.limiter
+      : createLimiter();
+    const clock = typeof cfg.now === "function" ? cfg.now : () => Date.now();
+    const cols = Number.isInteger(cfg.cols) && cfg.cols > 0 ? cfg.cols : DEFAULT_COLS;
+    const layout = cfg.layout === "grid" ? "grid" : "radial";
+    const closeOnSelect = !!cfg.closeOnSelect;
+
+    let isOpen = !!cfg.open;
+    let activeIndex = Number.isInteger(cfg.initialIndex) ? clampIndex(cfg.initialIndex) : 0;
+    let returnFocus = null;
+    let reduceMotion = typeof cfg.reduceMotion === "boolean" ? cfg.reduceMotion : detectReduceMotion();
+    let lastNotice = "";
+    let lastSent = null;
+    let previewEmote = null;
+    let previewAtMs = -1;
+
+    function now() {
+      return clock();
+    }
+
+    function snapshot() {
+      const t = now();
+      const cooldowns = EMOTES.map((e) => {
+        const c = limiter.checkSend(e.index, t);
+        return Object.freeze({
+          index: e.index,
+          id: e.id,
+          canSend: c.allowed,
+          resting: c.reason === "repeat_rest",
+          globalCooldown: c.reason === "rate_limit",
+          retryAfterMs: c.retryAfterMs,
+          restUntilMs: c.restUntilMs
+        });
+      });
+      return Object.freeze({
+        open: isOpen,
+        layout,
+        cols,
+        activeIndex,
+        focusedId: EMOTES[activeIndex].id,
+        returnFocus,
+        reduceMotion,
+        motionProfile: getMotionProfile(reduceMotion),
+        lastNotice,
+        lastSent,
+        previewEmote,
+        previewAtMs,
+        cooldowns: Object.freeze(cooldowns)
+      });
+    }
+
+    function open(triggerEl) {
+      if (triggerEl !== undefined) {
+        returnFocus = triggerEl;
+      }
+      isOpen = true;
+      lastNotice = "";
+      if (typeof cfg.onOpen === "function") cfg.onOpen();
+      return snapshot();
+    }
+
+    function close(reason) {
+      const closeReason = typeof reason === "string" && reason ? reason : "api";
+      const restoreFocusTo = returnFocus;
+      const wasOpen = isOpen;
+      isOpen = false;
+      returnFocus = null;
+      if (wasOpen && typeof cfg.onClose === "function") cfg.onClose(closeReason, restoreFocusTo);
+      return {
+        closed: wasOpen,
+        reason: closeReason,
+        restoreFocusTo,
+        state: snapshot()
+      };
+    }
+
+    function toggle(triggerEl) {
+      if (isOpen) return close("toggle");
+      return { opened: true, state: open(triggerEl) };
+    }
+
+    function focusIndex(idx) {
+      activeIndex = wrapIndex(idx);
+      return activeIndex;
+    }
+
+    function moveFocus(delta) {
+      if (!Number.isInteger(delta)) return activeIndex;
+      activeIndex = wrapIndex(activeIndex + delta);
+      return activeIndex;
+    }
+
+    function stepScan() {
+      activeIndex = wrapIndex(activeIndex + 1);
+      return activeIndex;
+    }
+
+    function select(idOrIndex, nowMs) {
+      const target = idOrIndex === undefined ? activeIndex : idOrIndex;
+      const emote = resolveEmote(target);
+      const t = normalizeNow(nowMs === undefined ? now() : nowMs);
+      if (!emote || t === null) {
+        return {
+          ok: false,
+          sent: false,
+          localPreview: false,
+          reason: emote ? "invalid_time" : "invalid_emote",
+          retryAfterMs: 0,
+          restUntilMs: 0,
+          notice: ""
+        };
+      }
+
+      activeIndex = emote.index;
+      const pre = limiter.checkSend(emote.index, t);
+      const sent = pre.allowed ? limiter.recordSend(emote.index, t) : false;
+      const post = sent ? limiter.checkSend(emote.index, t) : pre;
+      const justRested = sent && post.reason === "repeat_rest";
+      const notice = sent
+        ? (justRested ? emote.label + "! " + NOTICE_REPEAT_REST : emote.label + "!")
+        : pre.notice;
+
+      previewEmote = emote;
+      previewAtMs = t;
+      lastNotice = notice;
+      if (sent) lastSent = { index: emote.index, id: emote.id, atMs: t };
+
+      const result = {
+        ok: true,
+        index: emote.index,
+        id: emote.id,
+        label: emote.label,
+        icon: emote.icon,
+        sent,
+        localPreview: true,
+        reason: sent ? (justRested ? "repeat_rest_started" : null) : pre.reason,
+        retryAfterMs: sent ? (justRested ? post.emoteWaitMs : RATE_LIMIT_MS) : pre.retryAfterMs,
+        restUntilMs: post.restUntilMs || pre.restUntilMs || 0,
+        notice
+      };
+
+      if (sent && typeof cfg.onSend === "function") cfg.onSend(emote.index, emote, result);
+      if (typeof cfg.onPreview === "function") cfg.onPreview(emote.index, emote, result);
+      if (typeof cfg.onSelect === "function") cfg.onSelect(result);
+      if (closeOnSelect && isOpen) close("select");
+
+      return result;
+    }
+
+    function handleKey(keyOrEvent, keyOpts) {
+      const ev = typeof keyOrEvent === "string"
+        ? Object.assign({ key: keyOrEvent }, keyOpts || {})
+        : (keyOrEvent || {});
+      if (!isOpen || ev.ctrlKey || ev.metaKey || ev.altKey) {
+        return { handled: false, action: null, preventDefault: false, activeIndex };
+      }
+
+      const key = ev.key;
+      const effectiveLayout = (keyOpts && keyOpts.layout) || layout;
+      let handled = false;
+      let action = null;
+      let extra = null;
+
+      if (key === "Escape") {
+        handled = true;
+        action = "close";
+        extra = close("escape");
+      } else if (key === "Tab") {
+        handled = true;
+        action = "move";
+        moveFocus(ev.shiftKey ? -1 : 1);
+      } else if (key === "ArrowRight") {
+        handled = true;
+        action = "move";
+        moveFocus(1);
+      } else if (key === "ArrowLeft") {
+        handled = true;
+        action = "move";
+        moveFocus(-1);
+      } else if (key === "ArrowDown") {
+        handled = true;
+        action = "move";
+        if (effectiveLayout === "grid") {
+          activeIndex = clampIndex(activeIndex + cols);
+        } else {
+          moveFocus(1);
+        }
+      } else if (key === "ArrowUp") {
+        handled = true;
+        action = "move";
+        if (effectiveLayout === "grid") {
+          activeIndex = clampIndex(activeIndex - cols);
+        } else {
+          moveFocus(-1);
+        }
+      } else if (key === "Home") {
+        handled = true;
+        action = "move";
+        activeIndex = 0;
+      } else if (key === "End") {
+        handled = true;
+        action = "move";
+        activeIndex = EMOTES.length - 1;
+      } else if (key === "Enter" || key === " " || key === "Spacebar") {
+        handled = true;
+        action = "select";
+        extra = select(activeIndex, ev.nowMs);
+      }
+
+      if (handled && typeof ev.preventDefault === "function") ev.preventDefault();
+      if (handled && typeof ev.stopPropagation === "function") ev.stopPropagation();
+
+      return Object.assign({
+        handled,
+        action,
+        preventDefault: handled,
+        activeIndex,
+        focusedId: EMOTES[activeIndex].id
+      }, extra || {});
+    }
+
+    function setReduceMotion(flag) {
+      reduceMotion = !!flag;
+      return getMotionProfile(reduceMotion);
+    }
+
+    function getEmoteState(id, nowMs) {
+      const emote = resolveEmote(id);
+      if (!emote) return null;
+      const t = normalizeNow(nowMs === undefined ? now() : nowMs);
+      const check = limiter.checkSend(emote.index, t);
+      return {
+        index: emote.index,
+        id: emote.id,
+        label: emote.label,
+        icon: emote.icon,
+        canSend: check.allowed,
+        resting: check.reason === "repeat_rest",
+        globalCooldown: check.reason === "rate_limit",
+        retryAfterMs: check.retryAfterMs,
+        restUntilMs: check.restUntilMs,
+        notice: check.notice,
+        ariaLabel: formatRestLabel(emote.label, check)
+      };
+    }
+
+    return {
+      open,
+      close,
+      toggle,
+      focusIndex,
+      moveFocus,
+      stepScan,
+      select,
+      handleKey,
+      setReduceMotion,
+      getMotionProfile: () => getMotionProfile(reduceMotion),
+      getEmoteState,
+      getState: snapshot,
+      resetCooldown: () => limiter.reset(),
+      isOpen: () => isOpen
+    };
+  }
+
+  function ensureStyle(doc) {
+    if (!doc || !doc.head || typeof doc.createElement !== "function") return;
+    if (typeof doc.getElementById === "function" && doc.getElementById(STYLE_ID)) return;
+    const st = doc.createElement("style");
+    st.id = STYLE_ID;
+    st.textContent = CSS;
+    doc.head.appendChild(st);
+  }
+
+  /** Mount the accessible closed 13-emote radial/grid picker into container. */
+  function mount(container, opts) {
+    if (!container || typeof container.appendChild !== "function") {
+      throw new Error("SD.EmoteWheel.mount requires a DOM container");
+    }
+    const cfg = opts && typeof opts === "object" ? opts : {};
+    const doc = container.ownerDocument || root.document;
+    ensureStyle(doc);
+
+    const layout = cfg.layout === "grid" ? "grid" : "radial";
+    let tickTimer = null;
+    let destroyed = false;
+
+    const el = doc.createElement("div");
+    el.className = "sd-ew";
+    el.setAttribute("data-layout", layout);
+    el.hidden = true;
+
+    const dialog = doc.createElement("div");
+    dialog.className = "sd-ew-dialog";
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-label", "Choose a friendly emote");
+
+    const head = doc.createElement("div");
+    head.className = "sd-ew-head";
+
+    const title = doc.createElement("h2");
+    title.className = "sd-ew-title";
+    title.textContent = "Emotes";
+
+    const closeBtn = doc.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "sd-ew-close";
+    closeBtn.setAttribute("aria-label", "Close emotes");
+    closeBtn.textContent = "\u00D7";
+
+    head.appendChild(title);
+    head.appendChild(closeBtn);
+
+    const stage = doc.createElement("div");
+    stage.className = "sd-ew-stage";
+
+    const ring = doc.createElement("div");
+    ring.className = "sd-ew-ring";
+    ring.setAttribute("aria-hidden", "true");
+
+    const center = doc.createElement("div");
+    center.className = "sd-ew-center";
+    center.setAttribute("aria-hidden", "true");
+
+    const centerIcon = doc.createElement("span");
+    centerIcon.className = "sd-ew-center-icon";
+    centerIcon.textContent = EMOTES[0].icon;
+
+    const centerLabel = doc.createElement("span");
+    centerLabel.className = "sd-ew-center-label";
+    centerLabel.textContent = EMOTES[0].label;
+
+    center.appendChild(centerIcon);
+    center.appendChild(centerLabel);
+
+    const list = doc.createElement("div");
+    list.className = "sd-ew-list";
+    list.setAttribute("role", "group");
+    list.setAttribute("aria-label", "Cheerful winter emotes");
+
+    const buttons = [];
+    for (let i = 0; i < EMOTES.length; i++) {
+      const emote = EMOTES[i];
+      const btn = doc.createElement("button");
+      btn.type = "button";
+      btn.className = "sd-ew-item";
+      btn.setAttribute("data-emote-index", String(emote.index));
+      btn.setAttribute("data-emote-id", emote.id);
+      btn.setAttribute("aria-label", emote.ariaLabel);
+      btn.setAttribute("tabindex", i === 0 ? "0" : "-1");
+      if (btn.style && typeof btn.style.setProperty === "function") {
+        btn.style.setProperty("--ew-angle", ((i * 360) / EMOTES.length).toFixed(3) + "deg");
+      }
+
+      const iconEl = doc.createElement("span");
+      iconEl.className = "sd-ew-item-icon";
+      iconEl.setAttribute("aria-hidden", "true");
+      iconEl.textContent = emote.icon;
+
+      const labelEl = doc.createElement("span");
+      labelEl.className = "sd-ew-item-label";
+      labelEl.textContent = emote.label;
+
+      btn.appendChild(iconEl);
+      btn.appendChild(labelEl);
+      list.appendChild(btn);
+      buttons.push(btn);
+    }
+
+    const status = doc.createElement("p");
+    status.className = "sd-ew-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.setAttribute("aria-atomic", "true");
+    status.textContent = "";
+
+    stage.appendChild(ring);
+    stage.appendChild(center);
+    stage.appendChild(list);
+
+    dialog.appendChild(head);
+    dialog.appendChild(stage);
+    dialog.appendChild(status);
+    el.appendChild(dialog);
+    container.appendChild(el);
+
+    const ui = createUIState(Object.assign({}, cfg, {
+      layout,
+      onOpen() {
+        syncMotion();
+        el.hidden = false;
+        el.setAttribute("data-open", "true");
+        refresh();
+        focusActive();
+        startScan();
+        scheduleTick();
+        if (typeof cfg.onOpen === "function") cfg.onOpen();
+      },
+      onClose(reason, restoreFocusTo) {
+        stopTick();
+        stopScan();
+        el.hidden = true;
+        el.setAttribute("data-open", "false");
+        if (restoreFocusTo && restoreFocusTo.isConnected !== false && typeof restoreFocusTo.focus === "function") {
+          restoreFocusTo.focus({ preventScroll: true });
+        }
+        if (typeof cfg.onClose === "function") cfg.onClose(reason, restoreFocusTo);
+      },
+      onSelect(result) {
+        refresh();
+        scheduleTick();
+        if (typeof cfg.onSelect === "function") cfg.onSelect(result);
+      }
+    }));
+
+    function syncMotion() {
+      const profile = ui.getMotionProfile();
+      el.setAttribute("data-reduce-motion", String(profile.reduceMotion));
+    }
+
+    function focusActive() {
+      const st = ui.getState();
+      const btn = buttons[st.activeIndex];
+      if (btn && typeof btn.focus === "function") {
+        btn.focus({ preventScroll: true });
+      }
+    }
+
+    function refresh() {
+      const st = ui.getState();
+      syncMotion();
+      const focused = EMOTES[st.activeIndex];
+      centerIcon.textContent = focused.icon;
+      centerLabel.textContent = focused.label;
+      status.textContent = st.lastNotice || "";
+
+      for (let i = 0; i < buttons.length; i++) {
+        const btn = buttons[i];
+        const info = ui.getEmoteState(i);
+        const active = i === st.activeIndex;
+        btn.setAttribute("tabindex", active ? "0" : "-1");
+        btn.setAttribute("data-active", String(active));
+        btn.setAttribute("data-resting", String(info.resting));
+        btn.setAttribute("data-cooldown", String(info.globalCooldown));
+        btn.setAttribute("aria-label", info.ariaLabel);
+      }
+    }
+
+    function stopTick() {
+      if (tickTimer !== null && typeof clearTimeout === "function") {
+        clearTimeout(tickTimer);
+      }
+      tickTimer = null;
+    }
+
+    function scheduleTick() {
+      stopTick();
+      if (destroyed || !ui.isOpen() || typeof setTimeout !== "function") return;
+      const st = ui.getState();
+      let minWait = 0;
+      for (let i = 0; i < st.cooldowns.length; i++) {
+        const c = st.cooldowns[i];
+        if (c.retryAfterMs > 0 && (minWait === 0 || c.retryAfterMs < minWait)) {
+          minWait = c.retryAfterMs;
+        }
+      }
+      if (minWait > 0) {
+        tickTimer = setTimeout(() => {
+          tickTimer = null;
+          if (!destroyed && ui.isOpen()) {
+            refresh();
+            scheduleTick();
+          }
+        }, Math.min(250, Math.max(50, minWait)));
+      }
+    }
+
+    function startScan() {
+      const Acc = SD.Access;
+      if (!Acc || typeof Acc.is !== "function" || !Acc.is("switchScan") || typeof Acc.startScan !== "function") return;
+      Acc.startScan(buttons.concat([closeBtn]), (target) => {
+        if (target && typeof target.click === "function") target.click();
+      });
+    }
+
+    function stopScan() {
+      const Acc = SD.Access;
+      if (Acc && typeof Acc.stopScan === "function") Acc.stopScan();
+    }
+
+    const onCloseClick = () => { ui.close("button"); };
+    const onBackdropClick = (e) => {
+      if (e && e.target === el) ui.close("backdrop");
+    };
+    const onItemClick = (i) => () => {
+      ui.select(i);
+      if (ui.isOpen()) focusActive();
+    };
+    const onItemFocus = (i) => () => {
+      ui.focusIndex(i);
+      refresh();
+    };
+    const onKeyDown = (e) => {
+      if (!ui.isOpen() || !e) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target === closeBtn && (e.key === "Enter" || e.key === " " || e.key === "Spacebar")) {
+        if (typeof e.stopPropagation === "function") e.stopPropagation();
+        return;
+      }
+      const res = ui.handleKey(e);
+      if (res.action === "move") {
+        refresh();
+        focusActive();
+      } else if (res.action === "select") {
+        refresh();
+        scheduleTick();
+      }
+      if (typeof e.stopPropagation === "function") e.stopPropagation();
+    };
+
+    const itemClicks = [];
+    const itemFocuses = [];
+    closeBtn.addEventListener("click", onCloseClick);
+    el.addEventListener("click", onBackdropClick);
+    dialog.addEventListener("keydown", onKeyDown, true);
+    for (let i = 0; i < buttons.length; i++) {
+      const clickFn = onItemClick(i);
+      const focusFn = onItemFocus(i);
+      itemClicks.push(clickFn);
+      itemFocuses.push(focusFn);
+      buttons[i].addEventListener("click", clickFn);
+      buttons[i].addEventListener("focus", focusFn);
+    }
+
+    syncMotion();
+    el.setAttribute("data-open", String(ui.isOpen()));
+    if (ui.isOpen()) {
+      el.hidden = false;
+      refresh();
+      scheduleTick();
+    }
+
+    function open(triggerEl) {
+      const fallback = triggerEl === undefined && doc ? doc.activeElement : triggerEl;
+      return ui.open(fallback);
+    }
+
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      stopTick();
+      stopScan();
+      closeBtn.removeEventListener("click", onCloseClick);
+      el.removeEventListener("click", onBackdropClick);
+      dialog.removeEventListener("keydown", onKeyDown, true);
+      for (let i = 0; i < buttons.length; i++) {
+        buttons[i].removeEventListener("click", itemClicks[i]);
+        buttons[i].removeEventListener("focus", itemFocuses[i]);
+      }
+      if (typeof el.remove === "function") {
+        el.remove();
+      } else if (el.parentNode && typeof el.parentNode.removeChild === "function") {
+        el.parentNode.removeChild(el);
+      }
+    }
+
+    return {
+      el,
+      state: ui,
+      open,
+      close: (reason) => ui.close(reason),
+      toggle: (triggerEl) => ui.toggle(triggerEl === undefined && doc ? doc.activeElement : triggerEl),
+      select: (idOrIndex, nowMs) => ui.select(idOrIndex, nowMs),
+      refresh,
+      setReduceMotion(flag) {
+        const p = ui.setReduceMotion(flag);
+        syncMotion();
+        return p;
+      },
+      destroy
+    };
+  }
+
+  SD.EmoteWheel = Object.freeze({
+    EMOTES,
+    RATE_LIMIT_MS,
+    REPEAT_LIMIT,
+    REPEAT_REST_MS,
+    MIN_TARGET_PX,
+    canSend,
+    recordSend,
+    checkSend,
+    resetCooldown,
+    createLimiter,
+    createUIState,
+    mount
+  });
+})(typeof window !== "undefined" ? window : globalThis);

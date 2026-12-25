@@ -130,7 +130,7 @@ same(404, $redeem($no, $many['code'])['status'], 'a denied adult cannot undo it 
 $s = $no->call('GET', '/teacher/approval')['json'];
 ok($s['approval'] === 'revoked' && !$s['can_enter_code'] && $s['message'] !== null, 'and is told where they stand');
 $p = $o->person('pat', 'parent');
-same([Me::WAITING, false, true], [($s = $p->call('GET', '/teacher/approval')['json'])['message'], $s['can_enter_code'], $s['note'] !== null], 'a parent waits, with a note');
+same([Me::PARENT_WAITING, false, true], [($s = $p->call('GET', '/teacher/approval')['json'])['message'], $s['can_enter_code'], $s['note'] !== null], 'a parent waits, with a note');
 same([$redeem($p, $many['code'])['text'], 409], [$redeem($p, 'T-AAAA-AAAA')['text'], $p->last['status']], 'held whatever the code is');
 $o->flag('parent_approval', 'on');
 same(200, $redeem($p, $many['code'])['status'], 'and let in once the flag is on');

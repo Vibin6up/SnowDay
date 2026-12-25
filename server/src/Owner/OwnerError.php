@@ -28,6 +28,8 @@ final class OwnerError
         // Never, confirmed or not.
         'ending_is_both' => [409, 'One ending cannot be for students and also let teachers in at once. Let its staff ask, and approve them by hand.'],
         'not_staff_ending' => [409, 'This entry does not let teachers in at once any more. Load the list again.'],
+        'school_in_use' => [409, 'This school still has endings, teachers or children. Move or remove those first.'],
+        'not_merged' => [409, 'There is nothing to take apart here any more.'],
         'rule_exists' => [409, 'There is a rule for this already. Remove it first.'],
     ];
 

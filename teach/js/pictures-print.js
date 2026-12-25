@@ -7,10 +7,11 @@ import { S, sayError } from "./state.js";
 import { nameOf } from "./class-api.js";
 import { Button, Icon, html, plural } from "./ui.js";
 import { Dialog, Pick } from "./windows.js";
+import { Badge, badgeWord, badgesReady } from "./badges.js";
 import { PictureRow, PrintIcon, calls, isLost, pictures, useReturn, useStep } from "./pictures-kit.js";
 
 const LETTER = /-(US|CA|MX|PH|CO|CL)\b/i;
-const Card = ({ code, card, all }) => html`<article class="login-card"><ol class="lc-how"><li><span>Type the class code</span> <b class="lc-code">${code}</b></li><li><span>Tap your name</span> <b class=${"lc-name" + (card.display_name.length > 19 ? " longer" : card.display_name.length > 14 ? " long" : "")}>${card.display_name}</b></li><li>Tap your pictures in this order</li></ol>
+const Card = ({ code, card, all }) => html`<article class="login-card"><ol class="lc-how"><li><span>Type the class code</span> <b class="lc-code">${code}</b></li><li><span>Tap your name</span> ${badgeWord(card.badge) && html`<span class="lc-badge" title=${badgeWord(card.badge)}><${Badge} n=${card.badge} s="40" /></span>`}<b class=${"lc-name" + (card.display_name.length > 19 ? " longer" : card.display_name.length > 14 ? " long" : "")}>${card.display_name}</b></li><li>Tap your pictures in this order</li></ol>
   <${PictureRow} ids=${card.pictures} all=${all} /><p class="lc-where">Go to <b>${location.host}</b></p></article>`;
 const Pages = ({ code, list, all, paper, per }) => {
   const pages = [];
@@ -28,11 +29,11 @@ export function PrintCards({ only, said, onClose }) {
   const fetchThem = async () => {
     setError("");
     try {
-      const [all, r] = await Promise.all([pictures(), calls().cards(cid)]), mine = r.cards.filter((c) => who === "all" || picked.has(c.id));
+      const [all, r] = await Promise.all([pictures(), calls().cards(cid), badgesReady()]), mine = r.cards.filter((c) => who === "all" || picked.has(c.id));
       setGot({ all, code: r.code, list: mine.filter((c) => c.pictures), broken: mine.filter((c) => !c.pictures), mark: markOf(r) }); setAfter(false);
     } catch (e) { setError(sayError(e)); }
   };
-  const markOf = (r) => JSON.stringify([r.code, r.cards.filter((c) => who === "all" || picked.has(c.id)).map((c) => [c.id, c.display_name, c.pictures])]);
+  const markOf = (r) => JSON.stringify([r.code, r.cards.filter((c) => who === "all" || picked.has(c.id)).map((c) => [c.id, c.display_name, c.pictures, c.badge])]);
   /** Still the cards the server has? If not they leave the screen. @returns true when they may be printed */
   const same = async (say) => {
     try { if (markOf(await calls().cards(cid)) === got.mark) return true; setGot(null); setError("These cards changed. Show them again."); }

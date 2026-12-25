@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace SnowDay\Owner;
 
 use SnowDay\Auth\Me;
+use SnowDay\Classes\ClassCalls;
 use SnowDay\Core\{ApiError, Call, Db, Response};
 
 /** The waiting adult's side (C1, PLAT-34): "where do I stand?" and the box for a teacher code. */
@@ -22,13 +23,14 @@ final class Approval
         $waits = $u['approval'] === 'pending';
         $held = $waits && $u['role'] === 'parent' && !self::parentsOpen($call);
         $approved = $call->caller->isApproved();
+        $makes = $approved && ($u['role'] !== 'parent' || ClassCalls::homeIsOpen($call->app->db, $call->caller->userId));
         return Response::json([
             'role' => $u['role'],
             'approval' => $u['approval'],
-            'may_create_classes' => $approved,
-            'class_limit' => $approved ? (int) $u['class_limit'] : 0,
+            'may_create_classes' => $makes,
+            'class_limit' => $makes ? (int) $u['class_limit'] : 0,
             'message' => match ($u['approval']) {
-                'pending' => Me::WAITING,
+                'pending' => Me::waiting($u['role']),
                 'revoked' => 'This account cannot create classes. If that is a mistake, write to the person who runs Snow Day.',
                 default => null,
             },

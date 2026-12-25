@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Owner;
 
+use SnowDay\Classes\Schools;
 use SnowDay\Core\{Call, Db, Response};
 
 /** The owner's waiting list (DASH-60): adults who asked for approval, the longest wait first. */
@@ -17,9 +18,10 @@ final class Waiting
             FROM users u WHERE u.role IN ('teacher', 'parent') AND u.approval = 'pending' AND u.status = 'active'
             ORDER BY u.created_at, u.id LIMIT " . self::MOST + 1);
         $open = Approval::parentsOpen($call);
+        $schools = new Schools($call->app->db);
         return Response::json([
             'pending' => array_map(fn (array $u): array => ['id' => $u['public_id'], 'role' => $u['role'], 'display_name' => $u['display_name'],
-                'email' => $u['email'], 'domain' => $u['email_domain'], 'workspace' => $u['hd'], 'approved_from_domain' => (int) $u['colleagues'],
+                'email' => $u['email'], 'domain' => $u['email_domain'], 'workspace' => $u['hd'], 'approved_from_domain' => (int) $u['colleagues'], 'staff_ending' => $schools->isStaff($u),
                 'asked_at' => Work::ms($u['created_at']), 'removed_after' => WaitingCleanup::removedAfter($u),
                 'can_approve' => $open || $u['role'] !== 'parent'], array_slice($rows, 0, self::MOST)),
             'more' => count($rows) > self::MOST,

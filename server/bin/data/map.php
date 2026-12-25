@@ -36,8 +36,12 @@ return [
     'google_links' => $mine('public_id', 'approved_by') + $secret('google_sub', 'email_hmac'),      // a Google account a child asked to add
     'sessions' => $mine('id') + $secret('token_hash', 'csrf_secret', 'ip_hmac', 'pre_claims'),
     'roster_credentials' => $mine() + $secret('badge_hash', 'pin_pictures'),
+    'roster_badges' => $mine(),                             // the shape beside the name; no secret
     'role_preassignments' => ['who' => 'email_hmac = (SELECT email_hmac FROM users WHERE id = :id)', 'goes' => 'by hand', 'hide' => ['id', 'created_by']] + $secret('email_hmac') + $stays('made before there is an account; the night job ends it by its own date'),
     'teacher_code_redemptions' => $mine('code_id'),          // a grown-up's account that became a student's
+
+    'school_people' => $mine('set_by'),                      // the school of a child with a picture card, or a teacher's
+    'student_merges' => ['who' => '(user_id = :id OR gone_user_id = :id)', 'goes' => 'cascade', 'hide' => ['user_id', 'gone_user_id', 'merged_by'], 'left' => [$nobody, 'NOT EXISTS (SELECT 1 FROM users g WHERE g.id = {t}.gone_user_id)']],      // two accounts of one child
 
     // ---- classes and settings
     'enrollments' => $mine('live_user', 'ended_by'),
@@ -94,6 +98,9 @@ return [
     'gifts' => $none('how much was given to a class or to how many children; who got it is in gift_recipients'),
     'domain_rules' => $none('school domains'),
     'domain_rule_approves' => $none('which school domains let teachers in without waiting'),
+    'schools' => $none('the names of the schools'),
+    'school_endings' => $none('which school a school domain belongs to'),
+    'home_openings' => $mine('opened_by'),         // a parent's account that became a student's
     'auto_approvals' => $mine('rule_id'),          // a grown-up's account that became a student's
     'staff_tour' => $mine(),                       // the same: which chapters of the dashboard's tour they had seen as a grown-up
     'teacher_codes' => $none('codes for grown-ups'),

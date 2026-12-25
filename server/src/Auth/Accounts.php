@@ -132,6 +132,8 @@ final class Accounts
                 [$source, $needsCode, $userId]);
             if ($changed === 1) {
                 $db->run('DELETE FROM auto_approvals WHERE user_id = ?', [$userId]);
+                $db->run('DELETE FROM school_people WHERE user_id = ?', [$userId]);          // that was a teacher's school
+                $db->run('DELETE FROM home_openings WHERE user_id = ?', [$userId]);
                 $this->audit('user.role_changed', $userId, 'student', $source);
             }
         });

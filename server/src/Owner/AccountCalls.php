@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace SnowDay\Owner;
 
-use SnowDay\Auth\{Accounts, EmptyPlayer, Identity, SignIn};
-use SnowDay\Classes\Agreement;
+use SnowDay\Auth\{Accounts, EmptyPlayer, Identity, SameChild, SignIn};
+use SnowDay\Classes\{Agreement, Schools};
 use SnowDay\Core\{ApiError, Call, Caller, Db, Response};
 
 /** The owner finds an account and changes what it may do (PLAT-35, DASH-60). The owner's own account is out of reach of all of it. */
@@ -61,7 +61,7 @@ final class AccountCalls
         }
         $rows = $call->app->db->all(self::SELECT . ' WHERE ' . implode(' AND ', $where) . ' ORDER BY u.id DESC LIMIT ' . self::PAGE + 1, $values);
         $page = array_slice($rows, 0, self::PAGE);
-        return Response::json(['accounts' => array_map(self::show(...), $page), 'next' => count($rows) > self::PAGE ? end($page)['public_id'] : null]);
+        return Response::json(['accounts' => self::showAll($call->app->db, $page), 'next' => count($rows) > self::PAGE ? end($page)['public_id'] : null]);
     }
 
     /** Adults a staff ending approved (D88), the newest first, also those paused or denied since. "?after=" goes on from an id. */
@@ -72,7 +72,7 @@ final class AccountCalls
         $from = $more === '' ? '' : ' JOIN (SELECT a.user_id, a.joined_at FROM auto_approvals a JOIN users o ON o.id = a.user_id WHERE o.public_id = ?) p';
         $rows = $call->app->db->all(self::SELECT . "$from WHERE j.user_id IS NOT NULL AND u.role <> 'student' AND u.status <> 'deleted'$more ORDER BY j.joined_at DESC, j.user_id DESC LIMIT " . self::PAGE + 1, $v);
         $page = array_slice($rows, 0, self::PAGE);
-        return Response::json(['accounts' => array_map(fn (array $u): array => self::show($u) + ['ending' => $u['joined_domain'], 'joined_at' => Work::ms($u['joined_at'])], $page),
+        return Response::json(['accounts' => array_map(fn (array $shown, array $u): array => $shown + ['ending' => $u['joined_domain'], 'joined_at' => Work::ms($u['joined_at'])], self::showAll($call->app->db, $page), $page),
             'next' => count($rows) > self::PAGE ? end($page)['public_id'] : null]);
     }
 
@@ -82,20 +82,28 @@ final class AccountCalls
         $row = $db->one(self::SELECT . " WHERE u.public_id = ? AND u.status <> 'deleted'", [$call->ids['uid']]) ?? throw ApiError::of('not_found');
         $classes = $db->all("SELECT c.public_id, c.name, c.status, s.staff_role FROM class_staff s JOIN classes c ON c.id = s.class_id
             WHERE s.user_id = ? AND c.status <> 'deleted' ORDER BY c.status, c.name, c.id", [$row['id']]);
-        return Response::json(['account' => self::show($row), 'classes' => array_map(
+        return Response::json(['account' => self::showAll($db, [$row])[0], 'classes' => array_map(
             fn (array $c): array => ['id' => $c['public_id'], 'name' => $c['name'], 'status' => $c['status'], 'staff_role' => $c['staff_role']], $classes),
             // What "remove-empty" would answer now, so that the page offers it only then.
-            'can_remove' => EmptyPlayer::isEmpty($db, (int) $row['id'])]);
+            'can_remove' => EmptyPlayer::isEmpty($db, (int) $row['id']), 'merged' => SameChild::shown($db, (int) $row['id'])]);
+    }
+
+    /** @param list<array> $rows of SELECT @return list<array> */
+    private static function showAll(Db $db, array $rows): array
+    {
+        $schools = new Schools($db);
+        return array_map(fn (array $u): array => self::show($u, $schools), $rows);
     }
 
     private const SELECT = "SELECT u.id, u.public_id, u.auth_type, u.role, u.approval, u.approved_via, u.approved_at, u.approved_by, u.status, u.display_name, u.email, u.email_domain,
         u.hd, u.class_limit, u.created_at, u.last_login_at, u.last_active_day, c.public_id AS class_id, c.name AS class_name,
         (SELECT COUNT(*) FROM classes o WHERE o.owner_user_id = u.id AND o.status <> 'deleted') AS owned,
+        (SELECT 1 FROM home_openings h WHERE h.user_id = u.id) AS home,
         j.user_id AS joined, j.domain AS joined_domain, j.joined_at
         FROM users u LEFT JOIN auto_approvals j ON j.user_id = u.id LEFT JOIN enrollments e ON e.live_user = u.id LEFT JOIN classes c ON c.id = e.class_id";
 
     /** A student has no address to show: the database refuses to hold one. */
-    private static function show(array $u): array
+    private static function show(array $u, Schools $schools): array
     {
         $adult = $u['role'] !== 'student';
         $approved = $adult && $u['approval'] === 'approved';
@@ -106,7 +114,9 @@ final class AccountCalls
             'email' => $adult ? $u['email'] : null, 'domain' => $u['email_domain'], 'workspace' => $u['hd'], 'login' => $u['auth_type'],
             'class' => $adult || $u['class_id'] === null ? null : ['id' => $u['class_id'], 'name' => $u['class_name']],
             'classes_owned' => (int) $u['owned'], 'class_limit' => $adult ? (int) $u['class_limit'] : null, 'created_at' => Work::ms($u['created_at']),
-            'last_login_at' => Work::ms($u['last_login_at']), 'last_active_day' => $u['last_active_day'], 'can_change' => $u['role'] !== 'owner'];
+            'last_login_at' => Work::ms($u['last_login_at']), 'last_active_day' => $u['last_active_day'], 'can_change' => $u['role'] !== 'owner',
+            // "In the pilot": a teacher's school or schools, and whether it was marked by hand. A parent's classes at home are closed until opened here.
+            'school' => $u['role'] === 'teacher' ? $schools->shown($u) : null, 'home_classes' => $u['role'] === 'parent' ? $u['home'] !== null : null];
     }
 
     // ---------- changing ----------
@@ -121,21 +131,30 @@ final class AccountCalls
     public static function change(Call $call): Response
     {
         $f = $call->fields();
-        Work::only($call, $f, 'role', 'approval', 'status', 'class_limit');
+        Work::only($call, $f, 'role', 'approval', 'status', 'class_limit', 'school', 'home_classes');
         $want = array_filter([
             'role' => $f->choice('role', ['student', 'teacher', 'parent'], false),
             'approval' => $f->choice('approval', ['pending', 'approved', 'revoked'], false),
             'status' => $f->choice('status', ['active', 'suspended'], false),
             'class_limit' => $f->number('class_limit', 1, 10, false),
         ], fn ($v) => $v !== null);
+        // Rows of their own, not columns: school = the mark "In the pilot", null takes it away; home_classes = a parent may make classes.
+        $marks = array_key_exists('school', $call->body) ? ['school' => $call->body['school'] === null ? null : SchoolBook::field($call, $f)] : [];
+        if (array_key_exists('home_classes', $call->body)) {
+            $marks['home_classes'] = is_bool($call->body['home_classes']) ? $call->body['home_classes'] : $f->problem('home_classes', 'This must be true or false.');
+        }
         if (($want['role'] ?? '') === 'student') {
-            self::adultsOnly($f, $want);
+            self::adultsOnly($f, $want + $marks);
         }
         $f->done();
-        if (!$want) {
+        if (!$want && !$marks) {
             throw ApiError::of('invalid', null, ['role' => 'Say what to change.']);
         }
-        $toStudent = Work::run($call->app->db, fn (Db $db): ?int => self::apply($db, $call, $want));
+        $toStudent = Work::run($call->app->db, function (Db $db) use ($call, $want, $marks): ?int {
+            $toStudent = self::apply($db, $call, $want);
+            $marks && self::mark($db, $call, $marks);
+            return $toStudent;
+        });
         if ($toStudent !== null) {
             // It has a transaction of its own. Until it is through the account is an adult's with no rights, so nothing can slip in between,
             // and should it fail, the owner sees that and does it again.
@@ -190,7 +209,11 @@ final class AccountCalls
             if ($newRole && $user['role'] !== 'student' && $db->one("SELECT id FROM classes WHERE owner_user_id = ? AND status <> 'deleted' LIMIT 1", [$id]) !== null) {
                 throw OwnerError::of('role_needs_no_classes');
             }
-            $newRole && Agreement::endOfParent($db, $id, Work::now());
+            if ($newRole) {
+                Agreement::endOfParent($db, $id, Work::now());
+                $db->run('DELETE FROM school_people WHERE user_id = ?', [$id]);
+                $db->run('DELETE FROM home_openings WHERE user_id = ?', [$id]);
+            }
             if ($newRole) {
                 $set['role_source'] = 'owner';
             }
@@ -220,10 +243,35 @@ final class AccountCalls
         return $newRole && $role === 'student' ? $id : null;
     }
 
+    /** After the role: a mark for a teacher and one for a parent are different things. @param array{school?: ?int, home_classes?: bool} $marks */
+    private static function mark(Db $db, Call $call, array $marks): void
+    {
+        $user = self::lock($call);
+        $id = (int) $user['id'];
+        foreach (['school' => ['teacher', 'Only for teachers.'], 'home_classes' => ['parent', 'Only for parents.']] as $name => [$role, $no]) {
+            if (array_key_exists($name, $marks) && $user['role'] !== $role) {
+                throw ApiError::of('invalid', null, [$name => $no]);
+            }
+        }
+        if (array_key_exists('school', $marks)) {
+            $was = $db->one('SELECT school_id FROM school_people WHERE user_id = ?', [$id])['school_id'] ?? null;
+            if ($was !== $marks['school']) {
+                $marks['school'] === null ? $db->run('DELETE FROM school_people WHERE user_id = ?', [$id])
+                    : $db->run('REPLACE INTO school_people (user_id, school_id, set_by, set_at) VALUES (?, ?, ?, ?)', [$id, $marks['school'], $call->caller->userId, Work::now()]);
+                Work::audit($call, 'owner.school_marked', 'user', $id, ['school' => [$was, $marks['school']]]);
+            }
+        }
+        if (array_key_exists('home_classes', $marks)) {
+            $n = $marks['home_classes'] ? $db->run('INSERT IGNORE INTO home_openings (user_id, opened_by, opened_at) VALUES (?, ?, ?)', [$id, $call->caller->userId, Work::now()])
+                : $db->run('DELETE FROM home_openings WHERE user_id = ?', [$id]);
+            $n && Work::audit($call, 'owner.home_classes', 'user', $id, ['open' => $marks['home_classes']]);
+        }
+    }
+
     /** @param array<string,mixed> $want */
     private static function adultsOnly(\SnowDay\Core\Fields $f, array $want): void
     {
-        foreach (array_intersect(['approval', 'class_limit'], array_keys($want)) as $name) {
+        foreach (array_intersect(['approval', 'class_limit', 'school', 'home_classes'], array_keys($want)) as $name) {
             $f->problem($name, 'Only for teachers and parents.');
         }
     }

@@ -27,9 +27,10 @@ SMALL = [(1366, 600), (683, 384), (320, 640)]        # a low window, the Chromeb
 def clean():
     mine = f"(SELECT id FROM users WHERE google_sub LIKE '{WHO}%')"
     sql(f"DELETE FROM classes WHERE owner_user_id IN {mine}; DELETE FROM users WHERE google_sub LIKE '{WHO}%'; DELETE FROM rate_limits;")
-def person(who, role="teacher", approval="approved", name="Robin T."):
+def person(who, role="teacher", approval="approved", name="Robin T.", home=True):
     sql(f"""INSERT INTO users (public_id, google_sub, role, role_source, approval, email, email_domain, display_name, created_at) VALUES
         (LEFT(MD5('{WHO}{who}'), 12), '{WHO}{who}', '{role}', 'question', '{approval}', '{who}@school.example', 'school.example', '{name}', UTC_TIMESTAMP());""")
+    if role == "parent" and home: sql(f"INSERT INTO home_openings (user_id, opened_at) SELECT id, UTC_TIMESTAMP() FROM users WHERE google_sub = '{WHO}{who}';")      # the owner opened classes at home for this one (D108)
     return WHO + who
 def flag(name, value):
     subprocess.run(["php", os.path.join(ROOT, "server/bin/flags.php"), name, value], env=dict(os.environ, SNOWDAY_CONFIG=os.path.join(T.HOME, "config.php")), check=True, stdout=subprocess.DEVNULL)
@@ -237,12 +238,12 @@ def apart():
     print("\n== the tour and the real page keep out of each other's way ==")
     who = person("apart"); Person(who)("POST", "/teacher/classes", {"name": "Real Room", "grade": 2}); T.no_tour()
     with Page(who=who, path="/teach/") as p:
-        p.sees("Real Room"); p.press("Hide names"); p.sees("Names hidden"); before = p.kept(); ok("true" in before, f"names are hidden on the real page: {before}")
+        p.sees("Real Room"); p.press("Hide names"); p.sees("Show names"); before = p.kept(); ok("true" in before, f"names are hidden on the real page: {before}")
         real = lambda: json.dumps([Person(who)("GET", "/teacher/classes"), table(f"SELECT COUNT(*) FROM audit_log a JOIN users u ON u.id = a.actor_id WHERE u.google_sub = '{who}' AND a.action NOT LIKE '%sign%';")]); had = real()
         p.press("Tour"); p.press("Start the tour"); p.taken = set(SHOTS["teacher"]); walk_all(p, "teacher", CHROMEBOOK, True)
         ok(p.kept() == before, "after the whole tour nothing the browser keeps is different"); p.press("Chapters"); p.sees("Take one chapter"); p.ev("location.hash='#/c/sample'"); ok(p.sees("Acorn B."), "the made-up names are shown, whatever the real page hides")
-        p.press("Hide names"); p.sees("Student 1"); p.press("Names hidden"); p.sees("Acorn B."); ok(p.kept() == before, "hiding and showing them in the tour is not kept")
-        p.press("Leave the tour"); p.sees("Real Room"); ok(p.sees("Names hidden") and p.kept() == before, "the real page still hides its names"); ok(real() == had, "and the real classes and their log are the same")
+        p.press("Hide names"); p.sees("Student 1"); p.press("Show names"); p.sees("Acorn B."); ok(p.kept() == before, "hiding and showing them in the tour is not kept")
+        p.press("Leave the tour"); p.sees("Real Room"); ok(p.sees("Show names") and p.kept() == before, "the real page still hides its names"); ok(real() == had, "and the real classes and their log are the same")
 
 def first():
     print("\n== it opens by itself once, and is remembered with the account ==")
@@ -280,8 +281,9 @@ def waiting():
         words = "Enter teacher code or await approval to unlock class code generation." if role == "teacher" else "Parent accounts are not open yet."
         who = person("wait-" + role, role, "pending")
         with Page(who=who, path="/teach/", first_visit=True) as p:
-            stays(p, f"{role}: the waiting page comes first, not the tour"); ok(role == "parent" or p.ev("!!document.querySelector('.code-box input')"), "with the box for the code"); ok(p.ev(f"!!{T.FIND}('Take the tour')"), "and offers the tour"); p.shot(f"waiting-page-{role}.png")
+            stays(p, f"{role}: the waiting page comes first, not the tour"); ok(role == "parent" or p.ev("!!document.querySelector('.code-box input')"), "with the box for the code"); ok(p.ev(f"!!{T.FIND}('Take the tour')") == (role == "teacher") and p.ev(f"!!{T.FIND}('See what your child does')") == (role == "parent"), "and offers the tour; to a parent, what their child does (D115)"); p.shot(f"waiting-page-{role}.png")
             ok(Person(who)("GET", "/me/tour")["offered"] is False, "looking at it counts for nothing yet")
+        if role == "parent": continue
         with Page(who=who, path="/teach/", first_visit=True) as p:
             stays(p, "coming back the next day: the same page"); p.press("Take the tour"); ok(p.card("While you wait for a yes"), "one press opens the tour, with a card about the wait"); plan = p.plan(); first = plan[0]["steps"][0]; ok(not (w := p.spot(first)), f"which points at the note {w}"); ok(("teacher code" in first["text"]) == (role == "teacher"), "in the right words"); p.shot(f"waiting-{role}.png")
             p.go(); ok(p.card("Welcome to Snow Day"), "then the tour as for everybody"); p.key("Escape"); p.wait("location.search===''"); stays(p, "leaving it leads back to the waiting page"); ok(Person(who)("GET", "/teacher/approval")["approval"] == "pending", "and they still wait")

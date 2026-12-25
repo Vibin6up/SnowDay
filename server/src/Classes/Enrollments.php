@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace SnowDay\Classes;
 
-use SnowDay\Auth\GoogleLink;
+use SnowDay\Auth\{Badges, GoogleLink};
 use SnowDay\Core\Db;
 
 /** Who is in which class. Every method runs inside Work::run() with the class and the child locked. */
@@ -88,6 +88,7 @@ final class Enrollments
         // Coin grants lock this row, so it must be there.
         $db->run('INSERT INTO wallets (user_id, updated_at) VALUES (?, ?) ON DUPLICATE KEY UPDATE user_id = user_id', [$userId, $now]);
         Agreement::entered($db, $classId, $userId);
+        Badges::give($db, $classId, $userId);
         Agreement::endLoose($db, $userId, $now);
         return $old === null ? null : (int) $old['id'];
     }

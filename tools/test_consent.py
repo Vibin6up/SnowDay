@@ -34,11 +34,12 @@ def value(text): return sql(text).strip().split("\n")[-1]
 def clean():
     sql(f"""DELETE FROM users WHERE auth_type = 'roster' AND id IN (SELECT x.u FROM (SELECT e.user_id u FROM enrollments e JOIN classes c ON c.id = e.class_id WHERE c.owner_user_id IN {MINE}) x);
         DELETE FROM parent_agreements WHERE parent_no IN {MINE}; DELETE FROM classes WHERE owner_user_id IN {MINE}; DELETE FROM domain_rules WHERE note = 'p80 test'; DELETE FROM users WHERE google_sub LIKE '{WHO}%'; DELETE FROM rate_limits;""")
-def person(who, name, role="student", approval="approved", at="home.example"):
+def person(who, name, role="student", approval="approved", at="home.example", home=True):
     adult = role != "student"
     sql(f"""INSERT INTO users (public_id, google_sub, role, role_source, approval, email, email_domain, display_name, created_at) VALUES
         (LEFT(MD5('{WHO}{who}'), 12), '{WHO}{who}', '{role}', '{'question' if adult else 'domain'}', '{approval if adult else 'none'}', {f"'{who}@{at}'" if adult else 'NULL'}, '{at}', '{name}', UTC_TIMESTAMP());
         UPDATE users SET hd = email_domain WHERE google_sub = '{WHO}{who}' AND email_domain <> 'home.example';""")
+    if role == "parent" and home: sql(f"INSERT INTO home_openings (user_id, opened_at) SELECT id, UTC_TIMESTAMP() FROM users WHERE google_sub = '{WHO}{who}';")      # the owner opened classes at home for this one (D108)
     if adult: T.no_tour()
 
 class Page(T.Page):
@@ -55,7 +56,7 @@ def start():
         ok(p.sees("Parent accounts are not open yet"), "waiting, and parents are switched off: that is said"); t = p.text()
         ok("teacher code" not in t.lower() and "class code generation" not in t, "and nothing about a code that would not work"); p.shot("waiting-closed-1366.png")
     flag("parent_approval", "on")
-    with Page("wait") as p: ok(p.sees("Enter teacher code or await approval") and p.ev(f"!!{FIND}('Unlock')"), "switched on: the box for a code is there"); p.shot("waiting-open-1366.png")
+    with Page("wait") as p: ok(p.sees("You can try the game while you wait") and p.ev(f"!!{FIND}('Unlock')"), "switched on: the box for a code is there"); p.shot("waiting-open-1366.png")
     person("pat", "Pat H.", "parent"); person("tess", "Robin T.", "teacher"); person("kid", "Maple A.")
     pine = Person(WHO + "tess")("POST", "/teacher/classes", {"name": "Pine Room", "grade": 2}); Person(WHO + "kid")("POST", "/me/class/join", {"code": pine["code"]})
     for w, h in T.SIZES:

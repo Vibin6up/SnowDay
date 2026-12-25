@@ -9,9 +9,16 @@ use SnowDay\Sync\Clock;
 /** "Who am I?" The first call after the page loads. Never a grade or a Google id. An email address only for an adult, their own. */
 final class Me
 {
-    /** The owner's own words (C1). The dashboard shows this line to an adult who waits for approval. */
+    /** The owner's own words (C1). The dashboard shows this line to a teacher who waits for approval. */
     public const WAITING = 'Enter teacher code or await approval to unlock class code generation.';
+    /** A parent of the pilot looks and tries (D115): there is no class code for them to unlock. */
+    public const PARENT_WAITING = 'We look at every parent account before it opens. You can try the game while you wait.';
     public const NEEDS_CODE = 'Ask your teacher or grown-up for a class code.';
+
+    public static function waiting(string $role): string
+    {
+        return $role === 'parent' ? self::PARENT_WAITING : self::WAITING;
+    }
 
     public static function get(Call $call): Response
     {
@@ -36,7 +43,7 @@ final class Me
                 'display_name' => $user['display_name'], 'needs_code' => (bool) $user['needs_code']]
                 + ($user['role'] === 'student' ? [] : ['email' => $user['email']]),
             'notice' => match (true) {
-                $user['approval'] === 'pending' => self::WAITING,
+                $user['approval'] === 'pending' => self::waiting($user['role']),
                 (bool) $user['needs_code'] => self::NEEDS_CODE,
                 default => null,
             },

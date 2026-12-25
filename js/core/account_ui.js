@@ -11,8 +11,13 @@
   /* The twelve pictures of picture login, [{id, say}] in the server's order. The drawings and names.json are the ones on the
      printed login card (teach/img/pictures), so the pad and the card always match. Fetched when a class with pictures is opened. */
   const ART = "/teach/img/pictures/";
-  let PICTURES = [];
+  let PICTURES = [], BADGES = null;
+  /* The badge beside a name, a shape in a color, is on the card too: a child who cannot read finds the name by it. It says nothing about the
+     pictures (server/src/Auth/Badges.php). Without the drawings the names stand alone. */
+  const badgeOf = (n) => { const B = BADGES; if (!B || !Number.isInteger(n)) return null; const s = B.shapes[Math.floor(n / B.colours.length)], c = B.colours[n % B.colours.length];
+    return s && c ? { say: `${c.say} ${s.say}`, svg: `<svg class="acct-badge" viewBox="0 0 48 48" aria-hidden="true"><path d="${esc(s.path)}" fill="${esc(c.fill)}" stroke="#16223F" stroke-width="2.5" stroke-linejoin="round"/></svg>` } : null; };
   async function pictures() {
+    if (!BADGES) try { const r = await fetch("/teach/img/badges.json"); if (r.ok) BADGES = await r.json(); } catch (e) { /* the next step says that there is no connection */ }
     if (PICTURES.length) return;
     try {
       const r = await fetch(ART + "names.json"); if (!r.ok) throw r;
@@ -49,12 +54,13 @@
   /* ---------- Small parts ---------- */
   const EAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/></svg>';
   const G = '<svg class="acct-g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45 24.500c0-1.600-.1-2.700-.4-4H24v7.300h12.100c-.2 1.900-1.600 4.800-4.500 6.700v5.500h7c4.100-3.800 6.400-9.400 6.400-15.500z"/><path fill="#34A853" d="M24 46c5.900 0 10.900-2 14.600-5.300l-7-5.500c-1.900 1.300-4.400 2.200-7.600 2.200-5.800 0-10.700-3.800-12.500-9.100H4.300V34C7.900 41.100 15.400 46 24 46z"/><path fill="#FBBC05" d="M11.500 28.300c-.5-1.400-.7-2.800-.7-4.300s.3-2.900.7-4.300V14H4.300C2.800 17 2 20.400 2 24s.8 7 2.300 10z"/><path fill="#EA4335" d="M24 10.600c4.100 0 6.900 1.800 8.500 3.300l6.200-6.100C34.900 4.300 29.900 2 24 2 15.400 2 7.900 6.900 4.300 14l7.200 5.700c1.800-5.300 6.700-9.100 12.500-9.100z"/></svg>';
-  /** A button. o: {cls, aria, say: spoken on tap (string), pressed, off, row: switch-scanning group} */
+  /** A button. o: {cls, aria, ic: picture in front, say: spoken on tap (string), pressed, off, row: switch-scanning group} */
   function button(label, cls, run, o) {
     o = o || {};
     const b = document.createElement("button"); b.type = "button"; b.className = cls; b.innerHTML = o.html || esc(label);
     if (o.aria) b.setAttribute("aria-label", o.aria);
     if (o.off) b.disabled = true;
+    if (o.ic) b.dataset.ic = o.ic;
     b.onclick = () => { A.unlock(); A.sfx.tap(); if (o.say) A.say(o.say); run(b); };
     return b;
   }
@@ -212,13 +218,13 @@
   const ownButton = (run, off) => button("", "btn white acct-google", run, { html: G + "<span>Sign in with Google</span>", off });
   let drawn = 0, redrawT = null;
   /** Our own button first. Google's script, and with it any word to Google, comes only for somebody who chose Google by tapping it. */
-  function googleButton(box, tell) {
+  function googleButton(box, tell, use) {
     const client = Acc.boot && Acc.boot.google_client_id; clearTimeout(redrawT); drawn++;
     box.innerHTML = ""; box.classList.add("acct-gbox");
-    box.appendChild(ownButton(() => { if (client) drawGoogle(box, tell); else if (local) standIn(); else closedWindow(); }));
+    box.appendChild(ownButton(() => { if (client) drawGoogle(box, tell, false, use); else if (local) standIn(); else closedWindow(); }));
   }
-  /** Draw it in box. tell(text) shows what went wrong. A nonce is good for 5 minutes, so it is drawn afresh before that. */
-  function drawGoogle(box, tell, again) {
+  /** Draw it in box. tell(text) shows what went wrong. use(credential): something else than signing in, with the proof Google gives. A nonce is good for 5 minutes, so it is drawn afresh before that. */
+  function drawGoogle(box, tell, again, use) {
     const my = ++drawn, client = Acc.boot && Acc.boot.google_client_id; clearTimeout(redrawT);
     box.innerHTML = ""; box.classList.add("acct-gbox");
     const mine = () => my === drawn && box.isConnected, wait = ownButton(() => {}, true); box.appendChild(wait);
@@ -230,6 +236,7 @@
       const id = window.google.accounts.id;
       id.initialize({ client_id: client, nonce, auto_select: false, use_fedcm_for_button: true, callback(r) {
         got = true; clearTimeout(t); window.removeEventListener("focus", back);
+        if (use) { use(r.credential); return; }
         signIn(() => Acc.google(r.credential), (m) => {
           // The answer can come after "Show this to your teacher" has covered or replaced this button: say it where it can be seen.
           if (box.isConnected && (!open() || root.contains(box))) { drawGoogle(box, tell); tell(m); }
@@ -241,10 +248,10 @@
       const place = el("div", "acct-gsi"); box.appendChild(place);
       id.renderButton(place, { theme: "outline", size: "large", shape: "pill", text: "signin_with", width: 260,
         click_listener() { got = false; window.addEventListener("focus", back, { once: true }); clearTimeout(t); t = setTimeout(closed, 60000); } });
-      redrawT = setTimeout(() => { if (mine()) drawGoogle(box, tell, true); }, 270000);
+      redrawT = setTimeout(() => { if (mine()) drawGoogle(box, tell, true, use); }, 270000);
     }).catch((e) => {
       if (!mine()) return;
-      googleButton(box, tell); if (again) return;
+      googleButton(box, tell, use); if (again) return;
       if (e && e.code) tell(wordsFor(e)); else closedWindow();   // our server is away; or the school blocks Google's script
     });
   }
@@ -456,14 +463,31 @@
   Acc.onJoined = (name) => { UI.toast(`You joined ${name}!`); A.say(`You joined ${name}!`); };
 
   /* ---------- Picture login: name, then pictures. Nothing of it is stored on the computer. ---------- */
-  function namesCard(code, r, note) {
-    show("names", { title: note || "Tap your name", back: () => codeCard(""), cls: "acct-wide", build(body) {
-      const list = el("div", "acct-names" + (r.names.length > 36 ? " many" : "")); list.dataset.quiet = "";
-      r.names.forEach((n) => list.appendChild(button(n.display_name, "acct-name", () => picturesCard(code, r, n), { say: n.display_name })));
-      add(body, r.names.length ? list : el("p", "acct-big", "No names here yet. Ask your teacher."));
-    } });
+  const NAMES = 12;                                    // on one page: more is a wall for a child who cannot read
+  function namesCard(code, r, note, page) {
+    const pages = Math.max(1, Math.ceil(r.names.length / NAMES)), at = Math.min(page || 0, pages - 1), here = r.names.slice(at * NAMES, (at + 1) * NAMES), badges = here.some((n) => badgeOf(n.badge));
+    let tiles = [], turns = [];
+    const turn = (to) => { namesCard(code, r, "", to); };
+    show("names", { title: note || "Tap your name", back: () => codeCard(""), cls: "acct-wide", quiet: page != null,
+      rows: () => [...Array.from({ length: Math.ceil(tiles.length / 4) }, (_, i) => tiles.slice(i * 4, i * 4 + 4)), ...turns.map((b) => [b]), [root.querySelector(".acct-ear")], [root.querySelector(".acct-back")]],
+      key(e) { const b = e.key === "PageDown" ? turns[turns.length - 1] : e.key === "PageUp" ? turns[0] : null; if (b && !b.disabled) { e.preventDefault(); b.click(); } },
+      build(body) {
+        if (!r.names.length) { body.appendChild(el("p", "acct-big", "No names here yet. Ask your teacher.")); return; }
+        const say = el("p", "acct-find", badges ? "Find the shape from your card." : "Find your name.");
+        say.dataset.say = (badges ? "Find the shape from your card. It is next to your name." : "Find your name.") + (pages > 1 ? " Tap the big arrow to see more names." : "");
+        const list = el("div", "acct-names"); list.dataset.quiet = "";
+        tiles = here.map((n) => { const b = badgeOf(n.badge);
+          return list.appendChild(button("", "acct-name", () => picturesCard(code, r, n, at), { html: (b ? b.svg : "") + `<span>${esc(n.display_name)}</span>`, aria: b ? `${n.display_name}, ${b.say}` : n.display_name, say: b ? `${n.display_name.replace(/\.$/, "")}. ${b.say}.` : n.display_name })); });
+        body.appendChild(say);
+        if (pages === 1) { body.appendChild(list); return; }
+        const arrow = (dir, to, words) => { const b = button("", "acct-turn", () => turn(to), { html: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="${dir < 0 ? "M31 7 13 24l18 17" : "M17 7l18 17-18 17"}" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`, aria: words, say: words, off: to < 0 || to >= pages }); b.dataset.quiet = ""; return b; };
+        turns = [arrow(-1, at - 1, "Names before these"), arrow(1, at + 1, "More names")];
+        const dots = el("div", "acct-dots"); dots.setAttribute("role", "img"); dots.setAttribute("aria-label", `Page ${at + 1} of ${pages}`);
+        for (let i = 0; i < pages; i++) dots.appendChild(el("i", i === at ? "on" : ""));
+        add(body, add(el("div", "acct-book"), turns[0], list, turns[1]), dots);
+      } });
   }
-  function picturesCard(code, r, who) {
+  function picturesCard(code, r, who, page) {
     const most = r.taps === 4 || r.pin_length === 4 ? 4 : 3, picked = []; let slots, go, undo, tell;
     const draw = () => {
       slots.forEach((s, i) => { const p = picked[i]; s.innerHTML = p ? art(p) : ""; s.classList.toggle("on", !!p); s.classList.toggle("next", i === picked.length); });
@@ -483,9 +507,10 @@
         throw { note: wordsFor(e) };
       }
     }, tell)).then(draw);
-    show("pictures", { title: `Hi, ${who.display_name}${/\.$/.test(who.display_name) ? "" : "."} Tap your pictures in order`, back: () => namesCard(code, r), backText: "Not me", cls: "acct-wide",
+    show("pictures", { title: `Hi, ${who.display_name}${/\.$/.test(who.display_name) ? "" : "."} Tap your pictures in order`, back: () => namesCard(code, r, "", page), backText: "Not me", cls: "acct-wide",
       rows: () => [...root.querySelectorAll(".acct-picrow")].map((x) => [...x.children]).concat([[undo], [go], [root.querySelector(".acct-ear")], [root.querySelector(".acct-back")]]),
       build(body, foot) {
+        const mine = badgeOf(who.badge); if (mine) $("acctHead").insertAdjacentHTML("afterbegin", mine.svg);      // a wrong tap shows at once
         const line = el("div", "acct-slots"); line.setAttribute("role", "img"); slots = Array.from({ length: most }, () => el("i")); add(line, ...slots);
         body.appendChild(line); tell = message(body);
         const grid = el("div", "acct-pics"); grid.dataset.quiet = "";
@@ -601,7 +626,8 @@
     const save = el("p", "acct-save"); add(save, document.createTextNode((Acc.wasEnded ? "Sign in again to get your player back. " : "") + "Sign in, and your character, coins and house are saved to your account. Players without a sign-in are saved on this computer only. "), link("Privacy", PRIVACY));
     const row = el("div", "acct-row"), g = el("div"); const signedAlready = Acc.state === "in";
     if (!signedAlready) row.appendChild(g);
-    row.appendChild(button("I have a class code", "btn", () => codeCard(Acc.joinCode)));
+    row.appendChild(button("I have a class code", "btn", () => codeCard(Acc.joinCode), { ic: "🎫" }));
+    save.dataset.say = "Do you have a card from your teacher? Tap the button with the ticket." + (guests ? " Or tap the red button to play as a guest." : "");   // for the ear: short, and by the pictures
     const m = el("div"); add(box, earButton(box), save, row, m); const tell = message(m);
     if (!signedAlready) googleButton(g, tell);
     if (guests) box.appendChild(el("p", "acct-or", "Or play on this computer"));
@@ -659,19 +685,45 @@
     if (!Acc.connected || w === "offline") return OFFLINE;
     return { saved: "Saved", saving: "Saving…", device: "Saved here for now" }[w] || "";
   }
-  const line = el("div", "acct-line"); line.id = "acctLine"; line.hidden = true; line.setAttribute("role", "status"); document.body.appendChild(line);
+  let lineWords = ""; const line = el("div", "acct-line"); line.id = "acctLine"; line.hidden = true; line.setAttribute("role", "status"); document.body.appendChild(line);
   const out = el("div", "mix-row acct-mix"), whoAmI = el("span", "acct-mixname"); out.hidden = true;
   add(out, whoAmI, button("Sign out", "btn white small", () => { $("audioMixer").hidden = true; byeCard(); })); $("audioMixer").appendChild(out);
-  /* D89: the place for "Add Google sign-in" (a child with pictures ties a Google account to the same player). Not built yet: its
-     server call is still to be designed. Put the button into this row, which belongs to the signed-in part of the sound menu. */
+  /* D89: a child with pictures ties a Google account to the same player, so that nobody becomes two students (finding B9). It stands here and not
+     on the title, where it would only be one more button for a child who cannot read. Asked once for each sign-in. */
   const addGoogle = el("div", "mix-row acct-mix"); addGoogle.id = "acctAddGoogle"; addGoogle.hidden = true; out.after(addGoogle);
+  let tied = null, tiedFor = "";
+  const REFUSED = { google_has_player: "This Google account has a Snow Day player already. Tell your teacher: they can make the two one.", google_taken: "This Google account belongs to somebody else. Nothing was changed.", google_not_for_players: "That is not a student’s Google account. Pick your own school account.",
+    link_waiting: "You have asked already. Your teacher still has to say yes.", has_google: "You can sign in with Google already.", family_class: "Google cannot be added in this class." };
+  function askTied() {
+    const id = Acc.state === "in" && !Acc.isAdult() && Acc.connected && Acc.boot && Acc.boot.google_client_id && Acc.klass ? Acc.user.id : "";
+    if (id === tiedFor) return;
+    tiedFor = id; tied = null; if (id) Acc.googleLink().then((r) => { if (tiedFor === id) { tied = r; drawTied(); } }, () => {});
+  }
+  function drawTied() {
+    addGoogle.innerHTML = "";
+    if (tied && tied.waiting) addGoogle.appendChild(el("span", "acct-mixname", "Google: your teacher still has to say yes"));
+    else if (tied && tied.can_ask) add(addGoogle, el("span", "acct-mixname", "Sign in with Google too?"), button("Add Google", "btn white small", () => { $("audioMixer").hidden = true; tieCard(); }));
+  }
+  function tieCard() {
+    show("tie", { title: "Add your Google account", back: close, cls: "acct-mid", build(body) {
+      add(body, el("p", "acct-big", "Then you can sign in with Google or with your card. It is the same player. Your teacher has to say yes first."));
+      const g = el("div"); body.appendChild(g); const tell = message(body);
+      const use = (credential) => busy(async () => {
+        try { tied = Object.assign({}, tied, { can_ask: false, waiting: await Acc.askGoogle(credential) }); drawTied(); }
+        catch (e) { googleButton(g, tell, use); tell(REFUSED[e.code] || (e.status === 0 ? wordsFor(e) : SIGN_IN_AGAIN)); return; }
+        show("tied", { title: "Your teacher will say yes soon", back: close, backText: "OK", cls: "acct-mid", build(b2) { b2.appendChild(el("p", "acct-big", "Use your card until then. Nothing else has changed.")); } });
+      });
+      googleButton(g, tell, use);
+    } });
+  }
   function tick() {
     const mode = SD.App ? SD.App.mode : "title", on = mode !== "title" && mode !== "create" && Acc.playing();
     /* On the playing screen only what is out of the ordinary; "Saved" and "Saving…" stand on the title and in the sound menu. */
     const state = Acc.user ? saveWord() : "", low = $("acctSaved");
     if (low && low.textContent !== state) { low.textContent = state; low.className = /^(Sign|Not)/.test(state) ? "acct-off" : "acct-saved"; }
     const words = !on ? "" : [Acc.isAdult() ? "Teacher test play" : "", /^(Sign|Not)/.test(state) ? state : ""].filter(Boolean).join(" · ");
-    if (line.textContent !== words) { line.textContent = words; line.hidden = !words; }
+    if (lineWords !== words) { lineWords = line.textContent = words; line.hidden = !words; if (SD.Notices && /^(Sign|Not)/.test(state) && words) lineIcon(state[0] === "S"); else delete line.dataset.ic; }
+    askTied(); addGoogle.hidden = !Acc.user || mode === "game" || !addGoogle.firstChild;
     out.hidden = !Acc.user || mode === "game"; const mine = Acc.user ? Acc.user.name + (state ? " · " + state : "") : ""; if (whoAmI.textContent !== mine) whoAmI.textContent = mine;
     if (on && mode === "hub") {
       if (Acc.fitLater) Acc.fit();
@@ -680,6 +732,29 @@
     }
   }
   setInterval(tick, 700);
+
+  /* ---------- Notices for a signed-in child (the others are in notices.js, which calls more() every second) ---------- */
+  const N = SD.Notices, OFF = "The internet is resting. Keep playing! Your coins are safe on this computer.", ON = "We are back! Your coins are saved.",
+    ENDED = "Your sign-in is over. Your coins are safe on this computer. Ask your teacher to help you sign in again.";
+  /** The small line during play gets a picture and its own speaker. */
+  function lineIcon(over) { line.dataset.ic = over ? "🔑" : "☁️"; N.ear(line, over ? ENDED : OFF); }
+  /** D80: coins and things start again when the pilot ends. Once on a device. The server knows no last day yet, so there is no reminder in the last week. */
+  const ONCE = "snowDay.notices.v1";
+  function testNotice() {
+    if (!Acc.klass || (window.SD_TOWN_TEST || {}).noIntro || SD.Town.needsTour(SD.save.player)) return;
+    try { if (localStorage.getItem(ONCE)) return; localStorage.setItem(ONCE, '{"test":1}'); if (!localStorage.getItem(ONCE)) return; } catch (e) { return; }
+    N.ask("We are trying out Snow Day!", "When the test is over, your coins and things start again. You keep a special badge, and one thing to share.", "OK!", { no: null, kind: "green", pic: N.pic("🪙🧢 ➜ 🔄<br>🏅🎁 ➜ 💙"), ic: "👍" });
+  }
+  let wasOff = false;
+  if (N) N.more = (calm) => {                          // calm: for how many seconds nothing has gone on in the town
+    if (!Acc.playing() || Acc.isAdult()) { wasOff = false; return; }
+    const w = SD.Sync ? SD.Sync.state.word : "";
+    if (!$("qCard").classList.contains("open") && !A.isSpeaking()) {
+      if (!wasOff && !Acc.expired && (!Acc.connected || w === "offline")) { wasOff = true; N.tell(OFF); }
+      else if (wasOff && Acc.connected && w === "saved") { wasOff = false; UI.toast(ON); N.tell(ON); }
+    }
+    if (calm >= 10) testNotice();
+  };
 
   SD.AccountUI = { title, get PICTURES() { return PICTURES; }, SIGNS, get screen() { return now ? now.id : null; } };
 })(window.SD);

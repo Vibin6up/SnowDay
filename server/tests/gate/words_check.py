@@ -78,7 +78,7 @@ def missing_commands(pages):
 def controls():
     """The switches that a sheet tells him to press must be ones that the page may change, not only show."""
     changes, site, out = read("server/src/Owner/Switches.php"), read("teach/js/owner-site.js"), []
-    labels = dict((b, a) for a, b in re.findall(r'\["(\w+)", "([^"]+)"', site))
+    labels = dict((b, a) for a, b in re.findall(r'\["(\w+)", "([^"]+)"', site[site.index("const GROUPS"):site.index("\n];", site.index("const GROUPS"))]))
     for page in PAGES[:2]:
         for name in names(page, read(page)):
             if name in labels and f"'{labels[name]}' =>" not in changes and page.endswith("2-practice-days.html"): out.append(f'{page}: "{name}" stands on the owner page, but it has no button there')

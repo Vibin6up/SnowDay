@@ -23,6 +23,13 @@ Object.assign(desk, api.more((call) => ({
   makeRule: (body) => call("POST", "/owner/domain-rules", body),
   dropRule: (n) => call("DELETE", `/owner/domain-rules/${id(n)}`, {}),
 
+  schools: () => call("GET", "/owner/schools").then((r) => r.schools),
+  makeSchool: (name) => call("POST", "/owner/schools", { name }).then((r) => r.school),
+  nameSchool: (n, name) => call("PATCH", `/owner/schools/${id(n)}`, { name }).then((r) => r.school),
+  dropSchool: (n) => call("DELETE", `/owner/schools/${id(n)}`, {}),
+  health: () => call("GET", "/owner/health"),
+  takeApart: (uid) => call("POST", `/owner/users/${id(uid)}/take-apart`, {}),
+
   flags: () => call("GET", "/owner/flags"),
   setFlags: (part) => call("PUT", "/owner/flags", part),
   raw: call                                    // for owner-contract.js alone

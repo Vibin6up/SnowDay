@@ -109,4 +109,14 @@
   set("SD-COOKIE", !cookies()); set("SD-LOAD", lost.length > 0);
   look(); setInterval(look, 1000);
   if (!/[?&]perf=lap\b/.test(location.search)) requestAnimationFrame((t) => { last = t; requestAnimationFrame(watch); });
+
+  /* ---------- A copy of the game for a start without wifi (tools/release/sw.js), only in a built release ---------- */
+  const build = document.querySelector('meta[name="snowday-build"]'), sw = navigator.serviceWorker;
+  if (build && document.querySelector('meta[name="snowday-offline"]') && sw && window.isSecureContext) {
+    try { performance.setResourceTimingBufferSize(1500); } catch (e) { /* the list may end early: the rest is kept next time */ }
+    const keep = (r) => { if (r.active && !SD.Assets.status().pending.length) r.active.postMessage({ keep: build.content, files: performance.getEntriesByType("resource").map((x) => x.name) }); };
+    /* update(): where another tab still runs a page from before the worker was taken away, register() alone brings the old one back without a look at the file. */
+    const go = () => sw.register("sw.js", { updateViaCache: "none" }).then((r) => { r.update().catch(() => {}); sw.ready.then(keep); setInterval(() => keep(r), 60000); }).catch(() => { /* not allowed here: the game needs the net to start */ });
+    setTimeout(go, 5000);
+  }
 })(window.SD);

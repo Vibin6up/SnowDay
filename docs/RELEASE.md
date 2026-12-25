@@ -117,6 +117,7 @@ quote marks where they are:
 | `owner_email` | the address **you** sign in with at Google: a Gmail or Google Workspace address. It becomes the owner. Never a parent's address | your own account | `owner@owner.example` |
 | `google_client_id` | tells Google which site is asking. Not a secret | part 1B | `1234-abc.apps.googleusercontent.com` |
 | `default_tz` | the school's time zone. A new school day begins at midnight there, for every class and for play at home: Santa's visits, the finds, daily limits and the days in Reports all go by it | leave it for Indiana; else the name on a list of time zones | `America/Indiana/Indianapolis` |
+| `help_contact` | how teachers reach you: a phone number, an email address, or both. The Help page shows it to teachers and parents you have approved, and to nobody else | you choose | `help@owner.example` |
 
 Leave the rest as it is. Choose `default_tz` before the first child plays and do not change it later. `env` says `staging` on the practice site and `production` on the real one, `origins` is the address, and
 the three long keys were made for this site. **Copy the whole text of `config.php` and of `backup.key` into your password
@@ -197,21 +198,25 @@ Every other switch, what it starts as and what the pilot needs: `server/RUNBOOK.
 *If not*, and it asks "Are you a teacher or a parent?": press nothing there. `owner_email` is not the address you signed in with, or that address is
 no Gmail or Google Workspace one. Correct the line in `config.php` (step 10), press "Not you? Sign out", and sign in again.
 
-**Step 19. Your school's email endings, before any teacher adds children.** Ask the district this week: **what comes after the @ for staff, and what for
-students?** Then: Owner → School emails, both endings of the one school, one after the other. Without a **student** ending no teacher of the school can add students
-("Snow Day is not set up for your school yet"), also when the children never use Google.
-- *Students and staff have different endings:* type the students' ending and answer "No, only students". Then type the staff ending.
-  It asks "Everybody who signs in with ... gets in at once": that is right for staff, so press "Yes, let them in".
-- *They share one ending, and students have only numbers before the @:* pick "Yes, but students have numbers". Leave the teachers' box
-  empty and approve teachers by hand.
-- *Two endings beside each other,* such as `staff.school.example` and `students.school.example`: teachers there cannot add students yet ("not set up
-  for your school"). Tell the builder. Until then sign in as the owner and make the classes yourself: the owner may always add students.
+**Step 19. Your school, before any teacher adds children.** Ask the district this week: **what comes after the @ for staff, and what for
+students?** Then: Owner → School emails. Everything you type there belongs to **one school**, its teachers and its students together, also when the two
+endings look nothing alike.
+1. At "What is your school or district called?" type the name. Only you see it.
+2. Type the students' ending under "After the @ for students", answer "No, only students", and press "Add student addresses".
+3. Type the staff ending under "After the @ for teachers" and press "Add teacher addresses". It asks "Everybody who signs in with ... gets in at once": that is
+   right for staff, so press "Yes, let them in".
+
+- *They share one ending, and students have only numbers before the @:* in 2 pick "Yes, but students have numbers", and leave the teachers' box
+  empty. Approve teachers by hand when they wait.
 - *They share one ending and look alike:* first open "Before they sign in" and enter each pilot teacher as a teacher. Then type the
   ending as the students' one, answer "Yes", and press "Save it anyway".
+- *A teacher signs in with a private address,* or with one that is not on your list: approve that teacher by hand. Then Owner → People → press the name →
+  the line "In the pilot" → pick the school. Until then that teacher cannot add children, and the page tells them the sentence to send you.
+- *Two schools:* "Add another school", and give each its own endings. A teacher of one cannot take in children of the other. When an ending fits both, the page
+  asks which one it belongs to.
 
-*It worked:* the endings are on the list, **and a teacher account of the district** (not your owner account: the owner may always) can press "Add students" in a class,
-type a name and see it. Try that on the practice site before any real teacher does. "Snow Day is not set up for your school yet" means that the endings do not fit
-that teacher's address.
+*It worked:* the page shows the school's name with both endings below it, **and a teacher account of the district** (not your owner account: the owner may always) can press "Add students" in
+a class, type a name and see it. Try that on the practice site before any real teacher does. If the page says "Ask the owner of Snow Day", do what the sentence behind it says.
 
 Then switch SSH off again if you like.
 
@@ -348,7 +353,7 @@ Takes under a minute and loses no one's progress. In the folder of the release y
 ```
 sh switch.sh back
 ```
-It says which release it leaves and which one it returns to. Typed again it goes back one more; it never returns to the bad one.
+It says which release it leaves and which one it returns to. The copies that devices keep for a start without wifi are replaced or deleted by themselves. Typed again it goes back one more; it never returns to the bad one.
 The database is *not* turned back: every release is built so that the one before still works with it. **When the version you leave had changed
 the database,** the night jobs, the backups and every command of `server/RUNBOOK.md` stay with that newer version, because only it knows all tables: so a child can still
 be deleted and a backup put back. `back` says so. Do not delete the newer version's folder (`tidy` keeps it), and put a mended version online soon. While the older one is
@@ -422,6 +427,20 @@ For the **real** address: a copy of the game for guests, which needs neither the
 - **Old uploads.** `~/snowday-uploads` keeps every upload, about 18 MB each. Delete the folders of versions you will not return to.
 - **"3D models are sent uncompressed"** in the check: the game works, but each first visit costs 1.7 MB more. Make the
   release again with `--packed-models` added, first for the practice site.
+- **A start without wifi.** A device that has played keeps a copy of the game's own files (no name, no coins, no reply of the server), and opens it
+  when the site gives **no answer at all**. The copy follows the site by itself: at each start with a network the device asks which release is live, and
+  a copy of any other release is deleted, also after `back`. When the site answers with an error page (closed, not found), that is shown, and the
+  copy is deleted. A device that was without the site for 14 days no longer uses its copy. To switch it off for everybody now, on the host, in the folder of the release you uploaded last:
+  ```
+  sh switch.sh offline off
+  ```
+  Each device deletes its copy the next time it opens the site. A device that has no network cannot hear of it: its copy ends after the 14 days. What
+  children see: nothing changes while the wifi works; without wifi, opening or reloading the game shows the browser's own "no internet" page.
+  It stays off for every later release until you type:
+  ```
+  sh switch.sh offline on
+  ```
+  `sh switch.sh status` says when it is off. A release can also be made without it (`--no-offline`). Never use one version name for two different releases: devices would keep the first.
 - **The content policy** blocks: a page can load scripts, pictures and data only from the site itself, and Google's sign-in.
   Nothing collects reports; what is blocked shows as a "Content Security Policy" line in the browser's console. Look there
   after a release: title, sign-in with Google and with pictures, a game, the shop, the teacher page. If something is blocked

@@ -59,7 +59,7 @@
     studio: { id: "studio", ent: [-50, -3], dir: n2(-6, -5), sign: [-46.2, -3.8] },
     delivery: { id: "delivery", ent: [84, 12], dir: [1, 0], arch: 2.6, sign: [85.2, 8.2] },
     bakery: { id: "bakery", ent: [82, 34], dir: [1, 0], arch: 2.6, sign: [83.2, 30.2] },
-    rideshop: { id: "rideshop", shop: true, name: "Winter Lodge", icon: "🏔️", blurb: "Timber Resort Lodge! Warm up and shop for pets, clothes, rides & porch flair.", ent: [-24.6, 0.4], dir: [-0.37, -0.93] }
+    rideshop: { id: "rideshop", shop: true, name: "Winter Lodge", icon: "🏔️", blurb: "Winter Lodge! Warm up and shop for pets, clothes, rides & porch flair.", ent: [-24.6, 0.4], dir: [-0.37, -0.93] }
   };
   PLACES.lodge = PLACES.rideshop;   // alias for the Lodge while preserving existing rideshop wiring
 
@@ -2509,7 +2509,7 @@
     const box = $("confirm"), yes = $("cfYes"), no = $("cfNo"), back = document.activeElement, Acc = SD.Access;
     const voice = listening() || !!(Acc && Acc.is && Acc.is("voice")), scan = Acc && Acc.current ? Acc.current().switchScan : 0;
     const answer = SD.UI.confirm(head, "Get it right for " + SD.Currency.formatFull(SANTA_BONUS) + " more! You keep your " + keep + " either way.", "Yes, please!",
-      { no: "No thanks", kind: "green", pic: '<span style="font-size:58px;line-height:1.1" aria-hidden="true">' + T.sky + "❓</span>" });
+      { no: "No thanks", kind: "green", pic: '<span style="font-size:58px;line-height:1.1" aria-hidden="true">' + T.sky + "❓</span>", told: true });
     /* The keys stay on the card while it is open, starting on Yes. A tap or key in the first moment was meant for walking. */
     let ready = false, stopVoice = null;
     const halt = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -3850,7 +3850,7 @@
       const shop = document.createElement("button");
       shop.type = "button";
       shop.className = "ride-opt ride-shop-hint";
-      shop.innerHTML = '<span aria-hidden="true">🏔️</span>Get rides at Timber Lodge!';
+      shop.innerHTML = '<span aria-hidden="true">🏔️</span>Get rides at Winter Lodge!';
       shop.onclick = () => {
         A.sfx.tap();
         wheel.hidden = true;

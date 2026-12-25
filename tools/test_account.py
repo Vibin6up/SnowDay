@@ -59,11 +59,12 @@ def clean():
     sql(f"""DELETE FROM users WHERE auth_type = 'roster' AND id IN (SELECT x.u FROM (SELECT e.user_id u FROM enrollments e JOIN classes c ON c.id = e.class_id WHERE c.owner_user_id IN {MINE}) x);
         DELETE FROM classes WHERE owner_user_id IN {MINE}; DELETE FROM users WHERE google_sub LIKE 'seed-p11-%' OR google_sub LIKE 'p11-%';
         DELETE FROM domain_rules WHERE note = 'p-11 test'; DELETE FROM rate_limits;""")
-def person(who, name, role="student"):
+def person(who, name, role="student", home=True):
     adult = role != "student"
     sql(f"""INSERT INTO users (public_id, google_sub, role, role_source, approval, email, email_domain, display_name, created_at) VALUES
         (LEFT(MD5('{who}'), 12), 'seed-p11-{who}', '{role}', '{'question' if adult else 'domain'}', '{'approved' if adult else 'none'}',
          {f"'{who}@school.example'" if adult else 'NULL'}, 'school.example', '{name}', UTC_TIMESTAMP());""")
+    if role == "parent" and home: sql(f"INSERT INTO home_openings (user_id, opened_at) SELECT id, UTC_TIMESTAMP() FROM users WHERE google_sub = 'seed-p11-{who}';")      # the owner opened classes at home for this one (D108)
     if adult: sql("INSERT IGNORE INTO staff_tour (user_id, chapter, seen_at) SELECT id, 'offered', UTC_TIMESTAMP() FROM users WHERE role <> 'student';")   # the guided tour opens by itself on a first visit (tools/test_tour.py)
 
 class Google:
@@ -217,7 +218,7 @@ class Page(driver.Browser):
 ROOM = {}
 def classes():
     """The test's own teacher and rooms."""
-    person("teach", "Robin T.", "teacher"); t = Person("seed-p11-teach"); ROOM["teacher"] = t
+    person("teach", "Robin T.", "teacher"); sql("UPDATE users SET hd = 'school.example' WHERE google_sub = 'seed-p11-teach'"); t = Person("seed-p11-teach"); ROOM["teacher"] = t
     for key, name, grade, more in (("fir", "Fir Room", 2, {}), ("elm", "Elm Room", 5, {}), ("full", "Tiny Room", 3, {"max_students": 1}), ("shut", "Shut Room", 3, {"join_mode": "locked"}), ("ask", "Ask Room", 4, {"join_mode": "approve"})):
         c = t("POST", "/teacher/classes", {"name": name, "grade": grade, "domain_lock": "any"})
         if more: t("PATCH", f"/teacher/classes/{c['id']}", more)
@@ -537,7 +538,23 @@ def pictures():
             p.name = f"picture login, {n} pictures"
             right = cards["Maya R."]["pictures"]; pad(p, ["fox" if right[0] != "fox" else "owl"] + right[1:], "Maya R.", n, code=c["code"], right=right, unlock=lambda: t("POST", f"/teacher/classes/{c['id']}/roster/{cards['Maya R.']['id']}/unlock"))
             ok(p.player()["grade"] == n and p.player()["name"] == "Maya R.", "signed in with pictures: in the town with the class's grade")
+        if n == 3:
+            GOOGLE.on()
+            try: tie(c, cards["Bo C."], t)
+            finally: GOOGLE.off()
     flag("picture_login", "off")
+
+def tie(c, card, t):
+    """D89: a child with a card adds the Google account to the same player. The teacher says yes."""
+    say = {x["id"]: x["say"] for x in json.load(open(os.path.join(ROOT, "teach/img/pictures/names.json"), encoding="utf-8"))}
+    with Page(google=True) as p:
+        p.name = "a card child adds Google"; p.press("I have a class code"); p.tap_code(c["code"]); p.press("Go"); p.card("names"); p.press("Bo C."); p.card("pictures")
+        for x in card["pictures"]: p.press(say[x])
+        p.press("Go"); p.sees("Hi, Bo!"); ok(p.wait("SD.Account.state==='in'&&!document.getElementById('acctAddGoogle').hidden", 20), "the sound menu offers it, and the title does not"); p.ev("document.getElementById('audioMixer').hidden=false;0"); p.shot("add-google-1366.png"); p.press("Add Google"); p.card("tie")
+        p.google("p11-bo", "bo.secret@student.school.example", "Bo", "Chan", hd="student.school.example"); p.card("tied"); ok("Your teacher will say yes soon" in p.text(), "asked: the teacher has to say yes"); p.press("OK")
+        ok(value(f"SELECT CONCAT(IFNULL(u.google_sub, 'none'), ' ', l.state) FROM users u JOIN google_links l ON l.user_id = u.id WHERE u.public_id = '{card['id']}'") == "none pending", "nothing about the player has changed yet")
+        r = t("GET", f"/teacher/classes/{c['id']}/google-links"); q = next(x for x in r["students"] if x["id"] == card["id"])["request"]; t("POST", f"/teacher/classes/{c['id']}/students/{card['id']}/google-link/{q['id']}/approve")
+        ok(value("SELECT CONCAT(public_id, ' ', COUNT(*)) FROM users WHERE google_sub = 'p11-bo' GROUP BY public_id") == card["id"] + " 1", "with the yes the Google account is the card child's own: one student")
 
 def pad(p, wrong, name, n, code="CDF-HJK", right=None, unlock=None):
     word = {x["id"]: x["say"] for x in json.load(open(os.path.join(ROOT, "teach/img/pictures/names.json"), encoding="utf-8"))}
