@@ -3165,6 +3165,52 @@
    "source": "art/buildings/cabin_workshop.py",
    "source_hash": "034a45a9078f90c9"
   },
+  "coat_cape": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Winter aurora cape",
+   "file": "coat_cape.glb",
+   "bytes": 59552,
+   "gzip": 23270,
+   "sha256": "4df5ac3d4c3b42aeeaa31db6f82f7f82ad10003e833d12f4b7c62274f90764c8",
+   "tris": [
+    1510,
+    744,
+    212
+   ],
+   "verts": [
+    854,
+    445,
+    122
+   ],
+   "lo": [
+    -0.441,
+    0.578,
+    -0.56
+   ],
+   "hi": [
+    0.441,
+    1.4176,
+    0.168
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/clothes/coat_cape.py",
+   "source_hash": "1789db59de742863",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
   "coat_parka": {
    "class": "coat",
    "version": 1,
@@ -3261,6 +3307,52 @@
     "foreR"
    ]
   },
+  "coat_sweater": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Chunky knit sweater",
+   "file": "coat_sweater.glb",
+   "bytes": 53668,
+   "gzip": 20859,
+   "sha256": "69dac9996af5b811be448a5511d646b6cd76f4aa0a260f318d73046ec4af0306",
+   "tris": [
+    1444,
+    668,
+    188
+   ],
+   "verts": [
+    792,
+    354,
+    100
+   ],
+   "lo": [
+    -0.4442,
+    0.688,
+    -0.1693
+   ],
+   "hi": [
+    0.4442,
+    1.4082,
+    0.1973
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/clothes/coat_sweater.py",
+   "source_hash": "78e58cdbdbcb9bd8",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
   "coat_varsity": {
    "class": "coat",
    "version": 1,
@@ -3342,6 +3434,41 @@
    "source_hash": "a6649e600299acb9",
    "slot": "eyes"
   },
+  "dev_goggles": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Alpine ski goggles",
+   "file": "dev_goggles.glb",
+   "bytes": 13708,
+   "gzip": 5859,
+   "sha256": "9a04818740d6bd876a71a5919848d6fc564fa3183cc9406550867da1470bba05",
+   "tris": [
+    336,
+    156,
+    24
+   ],
+   "verts": [
+    198,
+    98,
+    42
+   ],
+   "lo": [
+    -0.23,
+    0.0446,
+    0.0266
+   ],
+   "hi": [
+    0.23,
+    0.1585,
+    0.2627
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_goggles.py",
+   "source_hash": "5b9f32aef336aa9f",
+   "slot": "eyes"
+  },
   "dev_hearing_aid": {
    "class": "device",
    "version": 1,
@@ -3377,6 +3504,41 @@
    "source_hash": "c28b9db5046d5276",
    "slot": "ear_device",
    "fit": "both"
+  },
+  "dev_shades": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Cool winter shades",
+   "file": "dev_shades.glb",
+   "bytes": 13704,
+   "gzip": 5702,
+   "sha256": "44e0b77fefc6d4d7943a961ae98e032dd61da362c3e7a099699a3025c71c910b",
+   "tris": [
+    308,
+    166,
+    32
+   ],
+   "verts": [
+    186,
+    107,
+    48
+   ],
+   "lo": [
+    -0.2232,
+    0.042,
+    0.0248
+   ],
+   "hi": [
+    0.2232,
+    0.1468,
+    0.2522
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_shades.py",
+   "source_hash": "4c77d63c0ba117be",
+   "slot": "eyes"
   },
   "dev_wheelchair": {
    "class": "ride",
@@ -4380,6 +4542,44 @@
    "variant": "perch",
    "family": "wavy"
   },
+  "hat_antlers": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Festive antlers",
+   "file": "hat_antlers.glb",
+   "bytes": 25132,
+   "gzip": 11276,
+   "sha256": "dfb66abd94d93a653270b4e3ef39d2e218a57c77227367159af7efed94f48de8",
+   "tris": [
+    790,
+    332,
+    96
+   ],
+   "verts": [
+    444,
+    194,
+    56
+   ],
+   "lo": [
+    -0.3557,
+    0.1473,
+    -0.0519
+   ],
+   "hi": [
+    0.3557,
+    0.7725,
+    0.0983
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hat_antlers.py",
+   "source_hash": "53d1908fc3177cdb",
+   "slot": "head_top",
+   "fit": "band"
+  },
   "hat_beanie": {
    "class": "hat",
    "version": 1,
@@ -4459,6 +4659,89 @@
    "slot": "head_top",
    "fit": "perch"
   },
+  "hat_elf": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Winter elf cap",
+   "file": "hat_elf.glb",
+   "bytes": 19800,
+   "gzip": 8506,
+   "sha256": "cb724c6964025f01d984acf4ccecfd706ded1df6b19af40f7539ed207b1cdffe",
+   "tris": [
+    568,
+    224,
+    109
+   ],
+   "verts": [
+    324,
+    127,
+    68
+   ],
+   "lo": [
+    -0.2902,
+    0.0561,
+    -0.3258
+   ],
+   "hi": [
+    0.2935,
+    0.762,
+    0.2598
+   ],
+   "sockets": [
+    "tip",
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hat_elf.py",
+   "source_hash": "52d86b78834568c1",
+   "slot": "head_top",
+   "fit": "cap",
+   "covers": [
+    "hair_top"
+   ]
+  },
+  "hat_founder": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Founding Snow Friends cap",
+   "file": "hat_founder.glb",
+   "bytes": 24624,
+   "gzip": 10505,
+   "sha256": "8a06ea97b74ff007ad7757e75c4a077f7aa0cd17853bdf338fdf7c56f0ea701c",
+   "tris": [
+    696,
+    332,
+    140
+   ],
+   "verts": [
+    399,
+    195,
+    88
+   ],
+   "lo": [
+    -0.2987,
+    0.0554,
+    -0.3253
+   ],
+   "hi": [
+    0.2987,
+    0.5218,
+    0.3181
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hat_founder.py",
+   "source_hash": "0a2824f39841bfbf",
+   "slot": "head_top",
+   "fit": "cap",
+   "covers": [
+    "hair_top"
+   ]
+  },
   "hat_santa": {
    "class": "hat",
    "version": 1,
@@ -4500,6 +4783,44 @@
    "covers": [
     "hair_top"
    ]
+  },
+  "hat_tophat": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Snowman top hat",
+   "file": "hat_tophat.glb",
+   "bytes": 21384,
+   "gzip": 9444,
+   "sha256": "1640e9dd1331bc3391f6ee690de2cd39cd2033271d0b90c0de738a4f23bffcbf",
+   "tris": [
+    652,
+    216,
+    72
+   ],
+   "verts": [
+    396,
+    139,
+    54
+   ],
+   "lo": [
+    -0.2245,
+    0.4122,
+    -0.2398
+   ],
+   "hi": [
+    0.2304,
+    0.7683,
+    0.2154
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hat_tophat.py",
+   "source_hash": "b5796da460aca17f",
+   "slot": "head_top",
+   "fit": "perch"
   },
   "hat_trapper": {
    "class": "hat",
@@ -5919,6 +6240,47 @@
     "hair_top"
    ]
   },
+  "hood_cardinal": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Cardinal hood",
+   "file": "hood_cardinal.glb",
+   "bytes": 19488,
+   "gzip": 9034,
+   "sha256": "20460507702101be2df2ec36cc05dc3e6fdf6922cf64ce0040349c2b22a307bc",
+   "tris": [
+    580,
+    244,
+    76
+   ],
+   "verts": [
+    316,
+    138,
+    51
+   ],
+   "lo": [
+    -0.2887,
+    0.0546,
+    -0.3078
+   ],
+   "hi": [
+    0.2887,
+    0.634,
+    0.318
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hood_cardinal.py",
+   "source_hash": "83a1ce551e426032",
+   "slot": "head_top",
+   "fit": "cap",
+   "covers": [
+    "hair_top"
+   ]
+  },
   "hood_cat": {
    "class": "hat",
    "version": 1,
@@ -6042,6 +6404,47 @@
     "hair_top"
    ]
   },
+  "hood_husky": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Sled Husky hood",
+   "file": "hood_husky.glb",
+   "bytes": 22360,
+   "gzip": 9992,
+   "sha256": "1695970adb9125d6182bed8817fb8ea27c91dbf4c63a625abeef4e8d74478962",
+   "tris": [
+    686,
+    274,
+    72
+   ],
+   "verts": [
+    401,
+    159,
+    50
+   ],
+   "lo": [
+    -0.2917,
+    0.0535,
+    -0.3109
+   ],
+   "hi": [
+    0.2917,
+    0.612,
+    0.2859
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hood_husky.py",
+   "source_hash": "bfe08259d3ab22cd",
+   "slot": "head_top",
+   "fit": "cap",
+   "covers": [
+    "hair_top"
+   ]
+  },
   "hood_owl": {
    "class": "hat",
    "version": 1,
@@ -6124,6 +6527,47 @@
     "hair_top"
    ]
   },
+  "hood_reindeer": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Reindeer hood",
+   "file": "hood_reindeer.glb",
+   "bytes": 22888,
+   "gzip": 10547,
+   "sha256": "b8e7f461845086ca7c06203aa94507bb230ffade0f435cd491a0f88b7e58e538",
+   "tris": [
+    650,
+    314,
+    96
+   ],
+   "verts": [
+    372,
+    187,
+    68
+   ],
+   "lo": [
+    -0.324,
+    0.0546,
+    -0.3074
+   ],
+   "hi": [
+    0.324,
+    0.6738,
+    0.29
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hood_reindeer.py",
+   "source_hash": "d52b8f9477f22c23",
+   "slot": "head_top",
+   "fit": "cap",
+   "covers": [
+    "hair_top"
+   ]
+  },
   "hood_snowman": {
    "class": "hat",
    "version": 1,
@@ -6159,6 +6603,47 @@
    "shapes": [],
    "source": "art/hats/hood_snowman.py",
    "source_hash": "fb2e6ce46a7ef066",
+   "slot": "head_top",
+   "fit": "cap",
+   "covers": [
+    "hair_top"
+   ]
+  },
+  "hood_yeti": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Cozy Yeti hood",
+   "file": "hood_yeti.glb",
+   "bytes": 21560,
+   "gzip": 9797,
+   "sha256": "031fdb33044008ff7be283d2a4d665c88ada4afccc85cc6b04c54527425ca0bb",
+   "tris": [
+    667,
+    238,
+    88
+   ],
+   "verts": [
+    387,
+    137,
+    58
+   ],
+   "lo": [
+    -0.3052,
+    0.052,
+    -0.3148
+   ],
+   "hi": [
+    0.3052,
+    0.594,
+    0.2726
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hood_yeti.py",
+   "source_hash": "9335ea59e32327bf",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -8801,10 +9286,10 @@
   }
  },
  "totals": {
-  "files": 127,
-  "bytes": 5934376,
-  "gzip": 2570937,
-  "tris_lod0": 157145,
+  "files": 139,
+  "bytes": 6252244,
+  "gzip": 2705728,
+  "tris_lod0": 166032,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656
