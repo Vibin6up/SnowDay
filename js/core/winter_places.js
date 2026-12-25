@@ -735,7 +735,7 @@
       '    <div class="wp-sticker-row">' + stickerChips + '</div>' +
       '  </section>' +
       '  <section class="wp-panel wp-panel-wide" aria-label="Daily Keepsake Postcards">' +
-      '    <h3><span>📮 Daily Keepsake Postcards</span><span class="wp-count-pill">' + mail.postcards.stampedCount + ' / ' + Math.max(mail.postcards.count, 3) + ' today · ' + mail.postcards.totalStamps + ' stamps</span></h3>' +
+      '    <h3><span>📮 Daily Keepsake Postcards</span><span class="wp-count-pill">' + mail.postcards.stampedCount + ' / ' + Math.max(mail.postcards.count, 3) + ' today · ' + mail.postcards.totalStamps + (mail.postcards.totalStamps === 1 ? ' stamp' : ' stamps') + '</span></h3>' +
       postcardsHtml +
       '  </section>' +
       '</div>';
