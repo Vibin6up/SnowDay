@@ -1,0 +1,114 @@
+"""Chunky fisherman-ribbed cuffed winter beanie with deep folded knit brim, gathered crown apex, and side woven patch.
+Fit `cap`: covers the skull down to the hat line all round and clears brows & ear-cup zone (contract 9).
+Distinct silhouette from hat_wool (no giant pom-pom; full-crown vertical knit ribs + deep cuffed watch-cap fold).
+Slots: hat (ribbed body & cuff), hat2 (cuff rim accent & crown button), accent (woven patch tab)."""
+import numpy as np
+from clay import *
+import kitspec as K
+
+ASSET = dict(id="hat_beanie", cls="hat", version=1, title="Ribbed beanie", slot="head_top", fit="cap", covers=["hair_top"])
+C, R = A(*K.FIT_SKULL["centre"]), A(*K.FIT_SKULL["radii"])
+AX = A(0.0, 1.0, -K.HAT_LINE_SLOPE)
+AX /= np.linalg.norm(AX)
+SIDE = A(1.0, 0.0, 0.0)
+FWD = np.cross(SIDE, AX)
+RIBS = 14
+BASE_OFF = K.FIT["cap_outer_min"] + 0.007                          # 0.047: safely outside cap_outer_min (0.040)
+CUFF_OFF = 0.031
+CROWN_LIFT = 0.024
+
+
+def ray(d, off):
+    t = 1.0 / np.linalg.norm(d / R, axis=1)
+    return C + d * (t + off)[:, None]
+
+
+def line_gap(p):
+    return p[:, 1] - (K.HAT_LINE_Y0 + K.HAT_LINE_SLOPE * p[:, 2])
+
+
+def build(lod):
+    seg = Q(28, 16, 8)
+    dome = Q([0.0, 0.16, 0.34, 0.52, 0.67, 0.77], [0.0, 0.28, 0.54, 0.75], [0.0, 0.44, 0.76])
+    cuff = Q([0.79, 0.85, 0.93, 1.0], [0.79, 0.89, 1.0], [0.80, 1.0])
+    rows = [(h, 0.0) for h in dome] + [(h, 1.0) for h in cuff]
+    if lod < 2:
+        rows.append((1.0, 2.0))                                    # inner cuff tuck
+
+    def fn(u, v):
+        a = u * 2 * np.pi
+        j = np.clip(np.round(v * (len(rows) - 1)).astype(int), 0, len(rows) - 1)
+        h = np.array([r[0] for r in rows])[j]
+        kind = np.array([r[1] for r in rows])[j]
+        ring = np.cos(a)[:, None] * SIDE + np.sin(a)[:, None] * FWD
+        lo, hi = np.full(len(a), 0.3), np.full(len(a), 2.4)
+        for _ in range(30):
+            mid = (lo + hi) / 2
+            g = line_gap(ray(np.cos(mid)[:, None] * AX + np.sin(mid)[:, None] * ring, np.full(len(a), BASE_OFF)))
+            lo, hi = np.where(g > 0, mid, lo), np.where(g > 0, hi, mid)
+        phi = np.maximum(h, 0.02 if lod == 2 else 0.0) * lo
+        k = np.clip((h - 0.77) / 0.23, 0, 1)
+        # Full-height vertical knit ribs (all the way up the dome and deeper on the folded cuff!)
+        rib_wave = 0.5 + 0.5 * np.cos(a * RIBS)
+        dome_rib = rib_wave * (0.0055 if lod == 0 else 0.0) * np.sin(np.pi * np.clip(h / 0.80, 0, 1))
+        cuff_rib = rib_wave * (0.0085 if lod == 0 else 0.0) * (0.30 + 0.70 * np.sin(np.pi * k))
+        cuff_roll = CUFF_OFF * (np.sin(np.pi * np.clip(k * 0.86 + 0.14, 0, 1)) ** 0.52)
+        dome_loft = np.sin(np.pi * np.clip(h / 0.78, 0, 1)) * 0.011
+        off = BASE_OFF + dome_loft + np.where(kind == 0.0, dome_rib, 0.0) + np.where(kind == 1.0, cuff_roll + cuff_rib, 0.0)
+        off = np.where(kind == 2.0, K.FIT["cap_hair_max"] + 0.002, off)
+        lift = (1.0 - h) ** 1.7 * CROWN_LIFT
+        return (
+            ray(np.cos(phi)[:, None] * AX + np.sin(phi)[:, None] * ring, off)
+            + AX * lift[:, None]
+            + AX * np.where(kind == 2.0, 0.004, 0.0)[:, None]
+        )
+
+    hat = surf(seg, len(rows) - 1, fn, wrap_u=True)
+    ctr = C + AX * 0.10
+    rad_n = hat["v"] - ctr
+    rad_n /= np.maximum(np.linalg.norm(rad_n, axis=1, keepdims=True), 1e-12)
+    row = np.repeat(np.arange(len(rows)), seg)
+    col = np.tile(np.arange(seg), len(rows))
+    a_v = (col / seg) * 2 * np.pi
+    kind = np.array([r[1] for r in rows])[row]
+    h = np.array([r[0] for r in rows])[row]
+    surf_n = hat["n"]
+    bad = np.linalg.norm(surf_n, axis=1) < 0.5
+    surf_n[bad] = AX
+    blend = np.where(kind == 1.0, 0.75, 0.55)[:, None]
+    n_mix = surf_n * blend + rad_n * (1.0 - blend)
+    hat["n"] = n_mix / np.maximum(np.linalg.norm(n_mix, axis=1, keepdims=True), 1e-12)
+    hat = fix_winding(hat)
+
+    # Cozy ribbed beanie paint: main hat color with contrast cuff edge lip
+    cuff_edge = ((kind == 1.0) & (h <= 0.86)).astype(float)
+    paint(hat, slot="hat", slot2="hat2", mix=cuff_edge, fam="wool")
+    # Crisp rib trough AO + deep cuff-fold shadow
+    fold_ao = np.where((kind == 0.0) & (h >= 0.72), 0.70, np.where((kind == 0.0) & (h >= 0.62), 0.88, 1.0))
+    rib_ao = np.where(lod == 0, 0.82 + 0.18 * (0.5 + 0.5 * np.cos(a_v * RIBS)), 1.0)
+    hat["ao"] = np.where(kind == 2.0, 0.50, 1.0) * fold_ao * rib_ao
+
+    parts = [hat]
+    # Neat gathered knit button at crown apex
+    apex = C + AX * (R[1] + BASE_OFF + CROWN_LIFT + 0.004)
+    btn = ball(tuple(apex), (0.026, 0.014, 0.026), Q(8, 6, 4), Q(4, 3, 2))
+    paint(btn, slot="hat2", fam="wool")
+    shade(btn, 0.78, 1.0)
+    parts.append(btn)
+
+    # Cute woven snow-day tag patch on the front-left of the folded cuff (lod0 & lod1)
+    if lod < 2:
+        tag_dir = np.cos(1.12) * SIDE + np.sin(1.12) * FWD
+        # Sit proudly on the outside of the thick rolled cuff (well clear of cap_outer_min=0.040 & brow_clear_y=0.212)
+        tag_c = C + AX * 0.095 + tag_dir * 0.292
+        tag = ball(tuple(tag_c), (0.025, 0.017, 0.012), Q(8, 6), Q(4, 3))
+        paint(tag, slot="accent", fam="wool")
+        shade(tag, 0.84, 1.0)
+        parts.append(tag)
+
+    return join(parts)
+
+
+def sockets():
+    top = C + AX * (R[1] + BASE_OFF + CROWN_LIFT + 0.018)
+    return {"top": tuple(round(float(x), 4) for x in top)}

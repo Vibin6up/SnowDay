@@ -658,3 +658,92 @@ test("Kit.kid builds 2-draw near/mid and 1-draw far SkinnedMesh with frozen bone
   assert.equal(fb1.userData.kitFallback, true);
   assert.equal(legacyCalls, 2);
 });
+
+/* ---------- M5 Wardrobe: Packs, Glasses & KitBridge Closet Style Mapping ---------- */
+test("resolveWearIds and Kit.kid assemble chest-frame pack_rucksack and head-frame dev_glasses in 2 draw calls", async () => {
+  const fetchImpl = (url) => Promise.resolve({
+    ok: true,
+    json: () => Promise.resolve(url.endsWith("manifest.json") ? MANIFEST : PALETTE)
+  });
+  const { Kit, THREE } = loadKitContext({ fetchImpl });
+  THREE.GLTFLoader._handler = (url, onLoad) => {
+    const id = path.basename(url.split("?")[0], ".glb");
+    const entry = MANIFEST.assets[id] || {};
+    const isSkinned = id === "kid_body" || entry.class === "coat" || entry.class === "legwear";
+    onLoad(makeFakePart(id, {
+      THREE,
+      skinned: isSkinned,
+      shapes: id === "kid_head" ? ["v_bandK1", "x_smile"] : [],
+      socket: id === "kid_body" ? "back" : null
+    }));
+  };
+
+  await Kit.load("assets/kit/");
+  const res = Kit.resolveWearIds(
+    { hair: "hair_waves", torso: "coat_parka", head_top: "hat_trapper", ears: "ear_phones", back: "pack_rucksack", eyes: "dev_glasses" },
+    MANIFEST.assets,
+    MANIFEST.contract
+  );
+  assert.equal(res.hairId, "hair_waves.band");
+  assert.equal(res.earId, null, "trapper hat (fit=band) hides headphones");
+  assert.ok(res.bodyIds.includes("coat_parka"));
+  assert.ok(res.bodyIds.includes("pack_rucksack"));
+  assert.ok(res.headIds.includes("hat_trapper"));
+  assert.ok(res.headIds.includes("dev_glasses"));
+
+  const kidNear = await Kit.kid({
+    band: "g23",
+    lod: 0,
+    wear: { hair: "hair_waves", torso: "coat_parka", head_top: "hat_crown", back: "pack_rucksack", eyes: "dev_glasses" }
+  });
+  assert.equal(kidNear.userData.meshes.length, 2, "full wardrobe stays 2 draw calls at LOD0");
+
+  const kidFar = await Kit.kid({
+    band: "g45",
+    lod: 2,
+    wear: { hair: "hair_waves", torso: "coat_varsity", head_top: "hat_santa", back: "pack_rucksack", eyes: "dev_glasses" }
+  });
+  assert.equal(kidFar.userData.meshes.length, 1, "full wardrobe merges to 1 draw call at LOD2");
+  Kit.releaseKid(kidNear);
+  Kit.releaseKid(kidFar);
+});
+
+test("KitBridge.mapLook and lookKey map Closet jacketStyle, hat, backpack, and faceItem to M5 wearables", () => {
+  const BRIDGE_SRC = fs.readFileSync(path.join(ROOT, "js/core/kit_bridge.js"), "utf8");
+  assert.doesNotMatch(BRIDGE_SRC, /^\s*(import|export)\s/m);
+  const { win, Kit } = loadKitContext({ search: "?kit=0" });
+  Kit.manifest = MANIFEST;
+  Kit.palette = PALETTE;
+  const ctx = vm.createContext(win);
+  new vm.Script(BRIDGE_SRC, { filename: "js/core/kit_bridge.js" }).runInContext(ctx);
+  const Bridge = win.SD.KitBridge;
+
+  const parkaSpec = Bridge.mapLook({ jacketStyle: "parka", hat: "ushanka", backpack: "classic", faceItem: "glasses" }, 0);
+  assert.equal(parkaSpec.wear.torso, "coat_parka");
+  assert.equal(parkaSpec.wear.head_top, "hat_trapper");
+  assert.equal(parkaSpec.wear.back, "pack_rucksack");
+  assert.equal(parkaSpec.wear.eyes, "dev_glasses");
+
+  const varsitySpec = Bridge.mapLook({ jacketStyle: "sporty", hat: "crown", backpack: "none", faceItem: "none" }, 0);
+  assert.equal(varsitySpec.wear.torso, "coat_varsity");
+  assert.equal(varsitySpec.wear.head_top, "hat_crown");
+  assert.equal(varsitySpec.wear.back, undefined);
+  assert.equal(varsitySpec.wear.eyes, undefined);
+
+  const beanieMuffs = Bridge.mapLook({ jacketStyle: "puffer", hat: "beanie_muffs" }, 0);
+  assert.equal(beanieMuffs.wear.head_top, "hat_beanie");
+  assert.equal(beanieMuffs.wear.ears, "ear_phones");
+
+  const santaSpec = Bridge.mapLook({ jacketStyle: "santa_coat", hat: "santa", faceItem: "starglasses" }, 0);
+  assert.equal(santaSpec.wear.torso, "coat_parka");
+  assert.equal(santaSpec.wear.head_top, "hat_santa");
+  assert.equal(santaSpec.wear.eyes, "dev_glasses");
+
+  // lookKey must react to jacketStyle, hat, backpack, and faceItem changes
+  const k0 = Bridge.lookKey({ jacketStyle: "puffer", hat: "none", backpack: "none", faceItem: "none" }, 0);
+  const k1 = Bridge.lookKey({ jacketStyle: "parka", hat: "none", backpack: "none", faceItem: "none" }, 0);
+  const k2 = Bridge.lookKey({ jacketStyle: "puffer", hat: "beanie", backpack: "none", faceItem: "none" }, 0);
+  const k3 = Bridge.lookKey({ jacketStyle: "puffer", hat: "none", backpack: "classic", faceItem: "none" }, 0);
+  const k4 = Bridge.lookKey({ jacketStyle: "puffer", hat: "none", backpack: "none", faceItem: "glasses" }, 0);
+  assert.equal(new Set([k0, k1, k2, k3, k4]).size, 5);
+});
