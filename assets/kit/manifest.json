@@ -5827,6 +5827,232 @@
    "source_hash": "ab4657990cd38a41",
    "slot": "back"
   },
+  "pet_fox": {
+   "class": "pet",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Winter Fox companion pet",
+   "file": "pet_fox.glb",
+   "bytes": 66892,
+   "gzip": 35301,
+   "sha256": "72db81e9a434db561e1f5c29df8e16f6921a24b8a70d299304725c613bf25f09",
+   "tris": [
+    2143,
+    952,
+    242
+   ],
+   "verts": [
+    1318,
+    640,
+    181
+   ],
+   "lo": [
+    -0.2569,
+    0.0019,
+    -0.5982
+   ],
+   "hi": [
+    0.2558,
+    0.9007,
+    0.478
+   ],
+   "sockets": [
+    "back",
+    "collar",
+    "mouth",
+    "perch"
+   ],
+   "shapes": [],
+   "source": "art/pets/pet_fox.py",
+   "source_hash": "fc3dc9a8096e8d1e"
+  },
+  "pet_husky": {
+   "class": "pet",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Husky Sled Pup companion pet",
+   "file": "pet_husky.glb",
+   "bytes": 63164,
+   "gzip": 34022,
+   "sha256": "20a98942fb556aec0ade925f1c054a1edf6f71635980fd2bdd430df3f4b0dbe1",
+   "tris": [
+    2029,
+    879,
+    242
+   ],
+   "verts": [
+    1246,
+    586,
+    176
+   ],
+   "lo": [
+    -0.2532,
+    0.0015,
+    -0.435
+   ],
+   "hi": [
+    0.2504,
+    0.8946,
+    0.462
+   ],
+   "sockets": [
+    "back",
+    "collar",
+    "mouth",
+    "perch"
+   ],
+   "shapes": [],
+   "source": "art/pets/pet_husky.py",
+   "source_hash": "88a233a3a9dfff7c"
+  },
+  "pet_owl": {
+   "class": "pet",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Snowy Owl companion pet",
+   "file": "pet_owl.glb",
+   "bytes": 58184,
+   "gzip": 29904,
+   "sha256": "6e081b0933328b64deccfd5849fcfb943be63b1ad91d22c76f054c43a07df411",
+   "tris": [
+    1806,
+    798,
+    258
+   ],
+   "verts": [
+    1115,
+    539,
+    195
+   ],
+   "lo": [
+    -0.4715,
+    0.0,
+    -0.3514
+   ],
+   "hi": [
+    0.4725,
+    0.7662,
+    0.2968
+   ],
+   "sockets": [
+    "collar",
+    "mouth",
+    "perch"
+   ],
+   "shapes": [],
+   "source": "art/pets/pet_owl.py",
+   "source_hash": "cc7326f815a04378"
+  },
+  "pet_penguin": {
+   "class": "pet",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Baby Penguin companion pet",
+   "file": "pet_penguin.glb",
+   "bytes": 66728,
+   "gzip": 33250,
+   "sha256": "1a2be57c36f64dc94582edcdd82136fc4c0f3e321599160d7fae2e46b5a35959",
+   "tris": [
+    2086,
+    926,
+    236
+   ],
+   "verts": [
+    1317,
+    647,
+    195
+   ],
+   "lo": [
+    -0.3497,
+    0.0,
+    -0.3128
+   ],
+   "hi": [
+    0.35,
+    0.8005,
+    0.3248
+   ],
+   "sockets": [
+    "collar",
+    "mouth",
+    "perch"
+   ],
+   "shapes": [],
+   "source": "art/pets/pet_penguin.py",
+   "source_hash": "96367dc61353a3c4"
+  },
+  "prop_bench": {
+   "class": "prop_small",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Snowy wooden village bench",
+   "file": "prop_bench.glb",
+   "bytes": 26000,
+   "gzip": 10985,
+   "sha256": "fc0a9b98b98b800d98cf22585ed3cc94d1a30823e2af294428c8d788739d9985",
+   "tris": [
+    688,
+    310,
+    136
+   ],
+   "verts": [
+    454,
+    211,
+    98
+   ],
+   "lo": [
+    -0.9419,
+    0.0,
+    -0.4294
+   ],
+   "hi": [
+    0.9407,
+    0.982,
+    0.272
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/props/prop_bench.py",
+   "source_hash": "cb9b879a95538125"
+  },
+  "prop_giftbox": {
+   "class": "prop_small",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Festive wrapped giftbox",
+   "file": "prop_giftbox.glb",
+   "bytes": 20744,
+   "gzip": 8341,
+   "sha256": "292d38ce36c9116ad2513bab88ead6faff925c0b7684f414a57ef52d6c21fd47",
+   "tris": [
+    620,
+    224,
+    132
+   ],
+   "verts": [
+    335,
+    133,
+    81
+   ],
+   "lo": [
+    -0.351,
+    0.0,
+    -0.351
+   ],
+   "hi": [
+    0.351,
+    0.7675,
+    0.351
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/props/prop_giftbox.py",
+   "source_hash": "57617c4d00e1fa11"
+  },
   "prop_lantern": {
    "class": "prop_small",
    "version": 3,
@@ -5864,6 +6090,43 @@
    "shapes": [],
    "source": "art/props/prop_lantern.py",
    "source_hash": "8c588c806a53b6ff"
+  },
+  "prop_signpost": {
+   "class": "prop_small",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Carved winter trail signpost",
+   "file": "prop_signpost.glb",
+   "bytes": 26804,
+   "gzip": 11984,
+   "sha256": "e70daec21c75a210ff4d652e82c3c21da2dc3612b60ea3fd37e630c6f0fb3049",
+   "tris": [
+    613,
+    373,
+    100
+   ],
+   "verts": [
+    411,
+    282,
+    121
+   ],
+   "lo": [
+    -0.7613,
+    0.0,
+    -0.3222
+   ],
+   "hi": [
+    0.8179,
+    2.1781,
+    0.318
+   ],
+   "sockets": [
+    "light",
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/props/prop_signpost.py",
+   "source_hash": "4e92bada4a2f1275"
   },
   "prop_snowman": {
    "class": "prop_small",
@@ -6704,10 +6967,10 @@
   }
  },
  "totals": {
-  "files": 77,
-  "bytes": 3633376,
-  "gzip": 1548340,
-  "tris_lod0": 90444,
+  "files": 84,
+  "bytes": 3961892,
+  "gzip": 1712127,
+  "tris_lod0": 100429,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656
