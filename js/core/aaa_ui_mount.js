@@ -94,6 +94,9 @@
     if (SD.ComfortPanel && typeof SD.ComfortPanel.close === "function") {
       try { SD.ComfortPanel.close(); } catch (_) {}
     }
+    if (SD.WinterWorldEvents && typeof SD.WinterWorldEvents.close === "function") {
+      try { SD.WinterWorldEvents.close(); } catch (_) {}
+    }
   }
 
   const HUB_LAUNCHERS = [
@@ -152,6 +155,13 @@
       label: "Comfort",
       available: () => !!(SD.ComfortPanel && typeof SD.ComfortPanel.open === "function"),
       open: (triggerEl) => SD.ComfortPanel.open(triggerEl)
+    },
+    {
+      id: "world_events",
+      icon: "🎉",
+      label: "Events & Finds",
+      available: () => !!(SD.WinterWorldEvents && typeof SD.WinterWorldEvents.openHub === "function"),
+      open: (triggerEl) => SD.WinterWorldEvents.openHub({ trigger: triggerEl })
     }
   ];
 
