@@ -80,7 +80,7 @@
     "  vec3 outC = mix(c, aEye * mix(1., glowK, step(.75, glow)) * mix(vec3(1.), mix(vec3(0.82, 0.78, 0.90), vec3(1.), lidAO), isEye), glow);",  // full glow gives light; eyes keep warm sclera, iris gradient & lid shadow
     "  #ifndef SD_LOW",
     "  float g1 = smoothstep(0.982, 0.994, max(dot(N, H), 0.)) * 0.90;",
-    "  vec3 cu = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), cr = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);",
+    "  vec3 cr = normalize(cross(abs(V.y) > 0.99 ? vec3(0., 0., 1.) : vec3(0., 1., 0.), V) + vec3(1e-5, 0., 0.)), cu = cross(V, cr);",
     "  vec3 H2 = normalize(V + 0.30 * cu - 0.16 * cr);",           // camera-tied catchlight: always up-left, from every angle
     "  float g2 = smoothstep(0.989, 0.996, max(dot(N, H2), 0.)) * 0.60;",
     "  outC += mix(litC, vec3(1.), 0.6) * (g1 + g2) * isEye;",               // wet-cornea dual specular catchlights
@@ -95,7 +95,7 @@
     "uniform vec3 pal[16]; uniform vec4 famA[12]; uniform vec4 famB[12]; uniform float famG[12]; uniform vec3 aoCool, aoWarm;",
     "varying vec3 vCol, vN, vW, vO, vAux; varying vec4 vFA, vFB; varying float vG;",
     "#ifdef SD_LOW",
-    "varying vec3 vLit, vEyeN; varying float vFog, vEye;", UNI, LIGHT,
+    "varying vec3 vLit, vEyeN, vEyeV; varying float vFog, vEye;", UNI, LIGHT,
     "#endif",
     "#include <common>",
     "#include <morphtarget_pars_vertex>",
@@ -131,21 +131,22 @@
     "  #ifdef SD_LOW",
     "  vLit = sdLight(vN, normalize(cameraPosition - vW), vW, vO, vCol, vFA, vFB, aux, .5, 0.);",
     "  vFog = smoothstep(fogR.x, fogR.y, length(vW - cameraPosition)) * (1. - vFB.x * .6);",
-    "  vEyeN = vN; vEye = isEyeV;",
+    "  vEyeN = vN; vEyeV = cameraPosition - vW; vEye = isEyeV;",
     "  #endif",
     "}"].join("\n");
 
   var FS = [
     "precision highp float;",
     "#ifdef SD_LOW",
-    "varying vec3 vLit, vEyeN; varying float vFog, vEye; uniform vec3 fogC, litC;",
+    "varying vec3 vLit, vEyeN, vEyeV; varying float vFog, vEye; uniform vec3 fogC, litC;",
     "void main(){",
     "  vec3 c = vLit;",
     "  if (vEye > 0.5) {",
-    "    vec3 cu = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), cr = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);",
-    "    vec3 cv = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);",
+    "    float vl = length(vEyeV); vec3 ev = vl > 1e-4 ? vEyeV / vl : vec3(0., 0., 1.);",
+    "    vec3 rx = cross(abs(ev.y) > 0.99 ? vec3(0., 0., 1.) : vec3(0., 1., 0.), ev); float rl = length(rx); vec3 cr = rl > 1e-4 ? rx / rl : vec3(1., 0., 0.);",
+    "    vec3 cu = cross(ev, cr);",
     "    float nl = length(vEyeN); vec3 en = nl > 1e-4 ? vEyeN / nl : vec3(0., 0., 1.);",
-    "    vec3 hv = cv + 0.30 * cu - 0.16 * cr; float hl = length(hv); hv = hl > 1e-4 ? hv / hl : vec3(0., 0., 1.);",
+    "    vec3 hv = ev + 0.30 * cu - 0.16 * cr; float hl = length(hv); hv = hl > 1e-4 ? hv / hl : vec3(0., 0., 1.);",
     "    c += mix(litC, vec3(1.), 0.6) * smoothstep(0.985, 0.995, max(dot(en, hv), 0.)) * 0.65;",
     "    c -= max(c - 0.96, 0.) * 0.60;",
     "  }",

@@ -385,6 +385,18 @@ test("sd_clay GLSL is WebGL1/r128 safe, balanced, and guards pow/sqrt", () => {
   assert.doesNotMatch(fsLow, /texture2D|sdLight/);
   const lightLow = preprocessGlsl(LIGHT, { SD_LOW: 1 });
   assert.doesNotMatch(lightLow, /spDist|g1\s*=|g2\s*=/);
+
+  // Fragment shader (high + SD_LOW) must never reference vertex-only built-ins
+  const fsHigh = preprocessGlsl(FS, {});
+  for (const vOnly of [/\bviewMatrix\b/, /\bmodelMatrix\b/, /\bprojectionMatrix\b/, /\bnormalMatrix\b/]) {
+    assert.doesNotMatch(fsHigh, vOnly, "vertex-only built-in in high FS: " + vOnly);
+    assert.doesNotMatch(fsLow, vOnly, "vertex-only built-in in SD_LOW FS: " + vOnly);
+    assert.doesNotMatch(LIGHT, vOnly, "vertex-only built-in in LIGHT: " + vOnly);
+  }
+  // No reversed smoothstep edges (GLSL ES 1.00 UB)
+  for (const m of all.matchAll(/smoothstep\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,/g)) {
+    assert.ok(parseFloat(m[1]) < parseFloat(m[2]), "reversed smoothstep: " + m[0]);
+  }
 });
 
 /* ---------- Loader, Shared Uniforms, Quality & Presets ---------- */
