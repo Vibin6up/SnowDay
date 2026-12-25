@@ -97,6 +97,9 @@
     if (SD.WinterWorldEvents && typeof SD.WinterWorldEvents.close === "function") {
       try { SD.WinterWorldEvents.close(); } catch (_) {}
     }
+    if (SD.SkillBadges && typeof SD.SkillBadges.close === "function") {
+      try { SD.SkillBadges.close(); } catch (_) {}
+    }
   }
 
   const HUB_LAUNCHERS = [
@@ -162,6 +165,13 @@
       label: "Events & Finds",
       available: () => !!(SD.WinterWorldEvents && typeof SD.WinterWorldEvents.openHub === "function"),
       open: (triggerEl) => SD.WinterWorldEvents.openHub({ trigger: triggerEl })
+    },
+    {
+      id: "badges_projects",
+      icon: "🏅",
+      label: "Badges & Projects",
+      available: () => !!(SD.SkillBadges && typeof SD.SkillBadges.openModal === "function"),
+      open: (triggerEl) => SD.SkillBadges.openModal({ trigger: triggerEl })
     }
   ];
 
