@@ -7134,6 +7134,53 @@
    "source": "art/props/prop_lantern.py",
    "source_hash": "8c588c806a53b6ff"
   },
+  "prop_post_office": {
+   "class": "building",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Snow Post Office kiosk",
+   "file": "prop_post_office.glb",
+   "bytes": 64604,
+   "gzip": 25000,
+   "sha256": "4cc7bc1480323bcb18860150c77022d775f4e3d3acb894ed893285b070395848",
+   "tris": [
+    1669,
+    997,
+    472
+   ],
+   "verts": [
+    1042,
+    673,
+    344
+   ],
+   "lo": [
+    -1.8434,
+    0.0,
+    -1.1471
+   ],
+   "hi": [
+    1.7908,
+    4.5273,
+    1.6834
+   ],
+   "sockets": [
+    "door",
+    "lamp",
+    "landRoof",
+    "landYard",
+    "lanternL",
+    "lanternR",
+    "mailbox",
+    "mat",
+    "ramp",
+    "roof",
+    "sign",
+    "wreath"
+   ],
+   "shapes": [],
+   "source": "art/buildings/prop_post_office.py",
+   "source_hash": "753c2c37184a7961"
+  },
   "prop_signpost": {
    "class": "prop_small",
    "version": 1,
@@ -7243,6 +7290,52 @@
    "shapes": [],
    "source": "art/props/prop_snowman.py",
    "source_hash": "3cfa4d14b4fa1ab2"
+  },
+  "prop_weather_station": {
+   "class": "building",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Alpine Weather Station kiosk",
+   "file": "prop_weather_station.glb",
+   "bytes": 64044,
+   "gzip": 25346,
+   "sha256": "5528dd31f694e3bc3d3815542d1f4e4c3ab4c4f7cd2788cc4ddfa4e3c75245c2",
+   "tris": [
+    1692,
+    937,
+    442
+   ],
+   "verts": [
+    1099,
+    634,
+    319
+   ],
+   "lo": [
+    -1.4992,
+    0.0,
+    -1.0745
+   ],
+   "hi": [
+    1.5168,
+    4.5754,
+    1.0958
+   ],
+   "sockets": [
+    "door",
+    "lamp",
+    "landRoof",
+    "landYard",
+    "lanternL",
+    "lanternR",
+    "mat",
+    "ramp",
+    "roof",
+    "sign",
+    "wreath"
+   ],
+   "shapes": [],
+   "source": "art/buildings/prop_weather_station.py",
+   "source_hash": "f0e90509c43f642c"
   },
   "ride_reindeer": {
    "class": "ride",
@@ -8671,10 +8764,10 @@
   }
  },
  "totals": {
-  "files": 124,
-  "bytes": 5773188,
-  "gzip": 2506586,
-  "tris_lod0": 153032,
+  "files": 126,
+  "bytes": 5901836,
+  "gzip": 2556932,
+  "tris_lod0": 156393,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656
