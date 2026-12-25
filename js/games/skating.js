@@ -696,8 +696,8 @@
           lod: 1,
           name: "sd_kit_skating_benches",
           instances: [
-            { x: -14.9, y: 0, z: -2.5, ry: Math.PI / 2, scale: 1.2 },
-            { x: 14.9, y: 0, z: -2.5, ry: -Math.PI / 2, scale: 1.2 },
+            { x: -16.4, y: 0, z: -0.6, ry: 1.534, scale: 1.15 },
+            { x: 16.4, y: 0, z: -0.6, ry: -1.534, scale: 1.15 },
             { x: -11.4, y: 0, z: -10.6, ry: 0.72, scale: 1.15 },
             { x: 11.4, y: 0, z: -10.6, ry: -0.72, scale: 1.15 }
           ]
