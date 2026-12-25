@@ -1,17 +1,21 @@
-"""Wool hat with a turned-up cuff and a pom: the first wearable. Fit `cap`: it covers the skull down to the hat line
-and presses the hair under it flat (the game shows the hair's `cap` variant with it).
+"""Wool hat with a chunky ribbed turned-up cuff fold, cozy Nordic stripe, gentle slouch, and a plump tufted pom-pom.
+Fit `cap`: covers the skull down to the hat line and presses hair under it flat (the game shows the hair's `cap` variant).
 Made as an offset of the contract's fit skull, so it sits right on every head that keeps the contract."""
-import math
 import numpy as np
 from clay import *
 import kitspec as K
 
-ASSET = dict(id="hat_wool", cls="hat", version=2, title="Wool hat", slot="head_top", fit="cap", covers=["hair_top"])
+ASSET = dict(id="hat_wool", cls="hat", version=3, title="Wool hat", slot="head_top", fit="cap", covers=["hair_top"])
 C, R = A(*K.FIT_SKULL["centre"]), A(*K.FIT_SKULL["radii"])
 AX = A(0.0, 1.0, -K.HAT_LINE_SLOPE); AX /= np.linalg.norm(AX)       # the hat's own up: square to the hat line
 SIDE = A(1.0, 0.0, 0.0)
 FWD = np.cross(SIDE, AX)
 RIBS = 12
+BASE_OFF = K.FIT["cap_outer_min"] + 0.006                          # 0.046: safely clear of cap_outer_min (0.040)
+CUFF_OFF = 0.026
+SLOUCH_H = 0.034
+SLOUCH_BACK = 0.018
+POM_R = 0.073
 
 
 def ray(d, off):
@@ -26,9 +30,9 @@ def line_gap(p):
 
 def build(lod):
     seg = Q(24, 16, 8)
-    base_off, cuff_off = K.FIT["cap_outer_min"] + 0.006, 0.020
-    dome = Q([0.0, 0.17, 0.34, 0.50, 0.58, 0.66, 0.76], [0.0, 0.30, 0.56, 0.66, 0.76], [0.0, 0.45, 0.76])
-    cuff = Q([0.82, 0.88, 0.94, 1.0], [0.82, 0.91, 1.0], [0.84, 1.0])
+    # 12 rows on lod0 (exact same tri count as before: 504 hat + 72 pom = 576!)
+    dome = Q([0.0, 0.19, 0.37, 0.52, 0.61, 0.70, 0.79], [0.0, 0.30, 0.56, 0.68, 0.78], [0.0, 0.45, 0.78])
+    cuff = Q([0.81, 0.87, 0.94, 1.0], [0.81, 0.90, 1.0], [0.82, 1.0])
     rows = [(h, 0.0) for h in dome] + [(h, 1.0) for h in cuff]
     if lod < 2:
         rows.append((1.0, 2.0))                                                # the cuff's underside turns in to the hair
@@ -42,34 +46,75 @@ def build(lod):
         lo, hi = np.full(len(a), 0.3), np.full(len(a), 2.4)                     # find the angle where this meridian meets the hat line
         for _ in range(30):
             mid = (lo + hi) / 2
-            g = line_gap(ray(np.cos(mid)[:, None] * AX + np.sin(mid)[:, None] * ring, np.full(len(a), base_off)))
+            g = line_gap(ray(np.cos(mid)[:, None] * AX + np.sin(mid)[:, None] * ring, np.full(len(a), BASE_OFF)))
             lo, hi = np.where(g > 0, mid, lo), np.where(g > 0, hi, mid)
         phi = np.maximum(h, 0.02 if lod == 2 else 0.0) * lo
-        k = np.clip((h - 0.80) / 0.20, 0, 1)
-        rib = (0.5 + 0.5 * np.cos(a * RIBS)) * (0.006 if lod == 0 else 0.0)
-        off = base_off + np.where(kind >= 1.0, cuff_off * np.sin(np.pi * np.clip(k * 0.86 + 0.14, 0, 1)) ** 0.55 + rib * np.sin(np.pi * k), 0.0)
+        k = np.clip((h - 0.79) / 0.21, 0, 1)
+        # Alternating chunky knit ribs align cleanly on lod0 vertices (seg=24, RIBS=12 -> +1, -1 peaks/valleys!)
+        rib_wave = 0.5 + 0.5 * np.cos(a * RIBS)
+        rib = rib_wave * (0.0075 if lod == 0 else 0.0)
+        # Snug rolled knit cuff: fullest roll around the mid-cuff, tucking neatly back inward at the bottom lip
+        cuff_belly = np.sin(np.pi * np.clip(k * 0.90 + 0.10, 0, 1)) ** 0.58
+        cuff_bump = CUFF_OFF * cuff_belly + rib * (0.28 + 0.72 * np.sin(np.pi * k))
+        # Subtle gentle loft above the cuff so the beanie feels plush and knitted, not painted on
+        dome_loft = np.sin(np.pi * np.clip(h / 0.79, 0, 1)) * 0.008
+        hand_wob = (np.cos(a * 3 + 0.4) * 0.0014 + np.sin(a * 2 - 0.6) * 0.0010) * np.clip(1.0 - np.abs(kind - 1.0), 0.4, 1.0)
+        off = BASE_OFF + dome_loft + np.where(kind >= 1.0, cuff_bump, 0.0) + np.where(kind == 0.0, 0.0, hand_wob)
         off = np.where(kind == 2.0, K.FIT["cap_hair_max"] + 0.002, off)
-        slouch = (1 - h) ** 2 * 0.030                                           # a little extra height: knitted, not a swim cap
-        return ray(np.cos(phi)[:, None] * AX + np.sin(phi)[:, None] * ring, off) + AX * slouch[:, None] + AX * np.where(kind == 2.0, 0.004, 0.0)[:, None]
+        # Cozy knitted crown slouch settling gently toward the back
+        slouch_up = (1 - h) ** 1.8 * SLOUCH_H
+        slouch_bk = (1 - h) ** 1.6 * SLOUCH_BACK
+        return (
+            ray(np.cos(phi)[:, None] * AX + np.sin(phi)[:, None] * ring, off)
+            + AX * slouch_up[:, None]
+            - FWD * slouch_bk[:, None]
+            + AX * np.where(kind == 2.0, 0.004, 0.0)[:, None]
+        )
+
     hat = surf(seg, len(rows) - 1, fn, wrap_u=True)
+    # Keep real surface normals (blended slightly soft with radial direction) so the chunky knit ribs actually shade!
     ctr = C + AX * 0.10
-    n = hat["v"] - ctr
-    hat["n"] = n / np.linalg.norm(n, axis=1, keepdims=True)
-    hat = fix_winding(hat)
+    rad_n = hat["v"] - ctr
+    rad_n /= np.maximum(np.linalg.norm(rad_n, axis=1, keepdims=True), 1e-12)
     row = np.repeat(np.arange(len(rows)), seg)
+    col = np.tile(np.arange(seg), len(rows))
+    a_v = (col / seg) * 2 * np.pi
     kind = np.array([r[1] for r in rows])[row]
     h = np.array([r[0] for r in rows])[row]
-    stripe = (np.abs(h - 0.62) < 0.05) * 1.0
+    # Pole normals straight along AX
+    surf_n = hat["n"]
+    bad = np.linalg.norm(surf_n, axis=1) < 0.5
+    surf_n[bad] = AX
+    blend = np.where(kind == 1.0, 0.72, 0.30)[:, None]
+    n_mix = surf_n * blend + rad_n * (1.0 - blend)
+    hat["n"] = n_mix / np.maximum(np.linalg.norm(n_mix, axis=1, keepdims=True), 1e-12)
+    hat = fix_winding(hat)
+    # Crisp cozy Nordic contrast stripe (clean edge, zero mushy blur)
+    stripe = ((h >= 0.48) & (h <= 0.64)).astype(float)
     paint(hat, slot="hat", slot2="hat2", mix=stripe, fam="wool")
     paint(hat, slot="hat2", fam="wool", where=kind >= 1.0)
-    hat["ao"] = np.where(kind == 2.0, 0.55, 1.0) * np.where((kind == 0.0) & (h > 0.70), 0.84, 1.0)      # shade under the cuff's roll
-    top = C + AX * (R[1] + base_off + 0.030)
-    pom = wobble(ball(tuple(top + AX * 0.045 - FWD * 0.012), 0.066, Q(9, 7, 5), Q(5, 4, 3)), 0.006, 0.03, 9)
+    # Tactile knit AO: deep fold crease above the cuff + alternating rib troughs on lod0 + dark underside
+    fold_ao = np.where((kind == 0.0) & (h >= 0.74), 0.72, np.where((kind == 0.0) & (h >= 0.66), 0.88, 1.0))
+    rib_ao = np.where((kind == 1.0) & (lod == 0), 0.80 + 0.20 * (0.5 + 0.5 * np.cos(a_v * RIBS)), 1.0)
+    cuff_roll_ao = np.where(kind == 1.0, 0.86 + 0.14 * np.sin(np.pi * np.clip((h - 0.79) / 0.21, 0, 1)), 1.0)
+    hat["ao"] = np.where(kind == 2.0, 0.50, 1.0) * fold_ao * rib_ao * cuff_roll_ao
+
+    # Plump fluffy yarn pom-pom nestled softly onto the slouchy crown (bottom pole stays clear of cap_outer_min)
+    top = C + AX * (R[1] + BASE_OFF + SLOUCH_H - 0.004) - FWD * SLOUCH_BACK
+    pom_c = top + AX * (POM_R * 0.72) - FWD * 0.010
+    pom = ball(tuple(pom_c), (POM_R * 1.04, POM_R * 0.96, POM_R * 1.02), Q(9, 7, 5), Q(5, 4, 3))
+    # Gentle multi-lobe tufted yarn silhouette
+    rel = pom["v"] - pom_c
+    az = np.arctan2(rel[:, 2], rel[:, 0])
+    el = rel[:, 1] / np.maximum(np.linalg.norm(rel, axis=1), 1e-6)
+    tuft = (np.cos(az * 5.0) * 0.0045 + np.sin(el * 6.0) * 0.0030) * (1.0 - el * el * 0.5)
+    pom["v"] = pom["v"] + pom["n"] * tuft[:, None]
+    pom = wobble(pom, 0.0055, 0.028, 9)
     paint(pom, slot="hat2", fam="wool")
-    shade(pom, 0.80, 1.0)
+    shade(pom, 0.72, 1.0)                                                      # tucked seam warmth where pom meets the dome
     return join(hat, pom)
 
 
 def sockets():
-    top = C + AX * (R[1] + K.FIT["cap_outer_min"] + 0.006 + 0.030 + 0.111)
+    top = C + AX * (R[1] + BASE_OFF + SLOUCH_H - 0.004 + POM_R * 0.72 + POM_R * 0.96) - FWD * (SLOUCH_BACK + 0.010)
     return {"top": tuple(round(float(x), 4) for x in top)}
