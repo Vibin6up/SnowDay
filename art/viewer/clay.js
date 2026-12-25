@@ -19,8 +19,8 @@
     "  float isEye = step(0.4, glow) * step(glow, 0.6);",
     "  float isIris = aux.y * isEye;",
     "  float isHair = step(0.85, sheen);",
-    "  float gk = grainK * fg * (1. - glow) * (1. - warm);",                   // skin and eyes stay completely smooth
-    "  N = normalize(N + (g - .5) * .14 * gk);",
+    "  float gk = grainK * fg * (1. - glow) * (1. - warm) * (1. - .6 * isHair);",                   // skin and eyes stay completely smooth
+    "  N = normalize(N + (g - .5) * .14 * gk * normalize(cross(N, vec3(0., 1., .001)) + vec3(1e-5, 0., 0.)));",
     "  float nd = dot(N, sunDir);",
     "  float d = (nd + wrap) / (1. + wrap);",
     // three soft bands of light: the storybook look. Edges are soft on purpose (hard edges show the triangles).
@@ -75,9 +75,9 @@
     "  vec3 outC = mix(c, aEye * mix(1., glowK, step(.75, glow)) * mix(vec3(1.), mix(vec3(0.82, 0.78, 0.90), vec3(1.), lidAO), isEye), glow);",  // full glow gives light; eyes keep warm sclera, iris gradient & lid shadow
     "  #ifndef SD_LOW",
     "  float g1 = smoothstep(0.982, 0.994, max(dot(N, H), 0.)) * 0.90;",
-    "  vec3 L2 = normalize(vec3(-sunDir.x * 0.85, -0.28, 0.72));",
-    "  vec3 H2 = normalize(L2 + V);",
-    "  float g2 = smoothstep(0.989, 0.996, max(dot(N, H2), 0.)) * 0.45;",
+    "  vec3 cu = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), cr = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);",
+    "  vec3 H2 = normalize(V + 0.30 * cu - 0.16 * cr);",           // camera-tied catchlight: always up-left, from every angle
+    "  float g2 = smoothstep(0.989, 0.996, max(dot(N, H2), 0.)) * 0.60;",
     "  outC += mix(litC, vec3(1.), 0.6) * (g1 + g2) * isEye;",               // wet-cornea dual specular catchlights
     "  outC -= max(outC - .96, 0.) * .60 * isEye;",
     "  #endif",

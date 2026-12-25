@@ -4,8 +4,9 @@ import gzip, json, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SITE, ZIP = os.path.join(ROOT, "dist", "snowday"), os.path.join(ROOT, "dist", "snowday-web.zip")
-# Not part of the game yet: the build must leave these out (tools/make_web.py SKIP_PATHS) until a page loads them.
-NOT_YET = ("assets/kit/", "art/")
+# Not part of the game: the build must leave these out (tools/make_web.py SKIP_PATHS / SHIP). assets/kit/ ships since
+# js/core/kit_loader.js loads it (behind ?kit=1); its sources in art/ never do.
+NOT_YET = ("art/",)
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "test-results", "dist-size.json")
