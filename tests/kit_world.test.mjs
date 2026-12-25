@@ -341,3 +341,65 @@ test("KitWorld mounts, tints, animates quirk channels, and detaches cleanly for 
     assert.equal(sharedGeo.disposed, 0, `${sp}: shared geometry must never be disposed`);
   }
 });
+
+test("KitWorld dials reindeer scale to 1.00 and mounts shared AO contact shadow discs with bounceY shrink/fade and 0-leak detach", async () => {
+  const { World, THREE } = loadKitWorld({ enabled: true });
+
+  assert.equal(World.PET_SCALES.reindeer, 1.00, "reindeer scale should be dialed down ~12% to 1.00");
+
+  const makePet = (sp) => {
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    const procShadow = { visible: true };
+    root.add(body);
+    return {
+      species: sp,
+      variant: "default",
+      gender: "girl",
+      root,
+      body,
+      bodyMesh: { visible: true },
+      partMesh: { visible: true },
+      shadow: procShadow,
+      phase: 0,
+      moveMix: 0,
+      t: 0,
+      lifePose: null
+    };
+  };
+
+  const p1 = makePet("reindeer");
+  const p2 = makePet("bunny");
+  World.attachPet(p1);
+  World.attachPet(p2);
+  await new Promise((r) => setTimeout(r, 15));
+
+  assert.ok(p1._kitWorld && p1._kitWorld.shadow, "reindeer should mount AO contact shadow");
+  assert.ok(p2._kitWorld && p2._kitWorld.shadow, "bunny should mount AO contact shadow");
+  assert.equal(p1._kitWorld.shadow.parent, p1.root, "AO shadow should mount on ground-level pet.root");
+  assert.equal(p2._kitWorld.shadow.parent, p2.root, "AO shadow should mount on ground-level pet.root");
+  assert.equal(p1.shadow.visible, false, "procedural blob shadow hides while AO shadow is mounted");
+  assert.equal(p1._kitWorld.shadow.geometry, p2._kitWorld.shadow.geometry, "AO shadow geometry must be shared across pets");
+  assert.equal(p1._kitWorld.shadow.geometry.userData.shared, true, "AO shadow geometry must be tagged shared");
+  assert.equal(p1._kitWorld.shadow.material.userData.shared, true, "AO shadow material must be tagged shared");
+
+  // Grounded vs mid-hop shrink + fade with bounceY height
+  World.updatePet(p2, 0.016);
+  const groundedScaleX = p2._kitWorld.shadow.scale.x;
+  const groundedOp = p2._kitWorld.shadow.material.opacity;
+  p2.lifePose = { state: "quirk", bounceY: 0.45, scaleX: 1, scaleY: 1 };
+  World.updatePet(p2, 0.016);
+  assert.ok(p2._kitWorld.shadow.scale.x < groundedScaleX, "AO shadow should shrink as bounceY rises");
+  assert.ok(p2._kitWorld.shadow.material.opacity < groundedOp, "AO shadow should fade as bounceY rises");
+  assert.equal(p2._kitWorld.shadow.material.userData.shared, true, "faded AO shadow material must stay shared");
+
+  // Detach removes AO shadow cleanly, restores procedural shadow, and never disposes shared AO geometry
+  const aoGeo = p1._kitWorld.shadow.geometry;
+  World.detachPet(p1);
+  World.detachPet(p2);
+  assert.equal(p1.root.children.includes(p1.body), true);
+  assert.equal(p1.root.children.length, 1, "reindeer AO shadow must be detached from root");
+  assert.equal(p2.root.children.length, 1, "bunny AO shadow must be detached from root");
+  assert.equal(p1.shadow.visible, true, "procedural shadow restores on detach");
+  assert.equal(aoGeo.disposed, 0, "shared AO shadow geometry must never be disposed");
+});

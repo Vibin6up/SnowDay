@@ -5949,17 +5949,17 @@
    "contract": "1.4.0",
    "title": "Snow Kitty companion pet",
    "file": "pet_cat.glb",
-   "bytes": 63496,
-   "gzip": 33537,
-   "sha256": "df0820c2c0c67059e204734814447739967a2b8bdf9b9995d409ba81fd4b5474",
+   "bytes": 63616,
+   "gzip": 33559,
+   "sha256": "4eac8f79ee31cc12d3c61e798739fceebfe04618f10f24ae4ce8838b6688d139",
    "tris": [
     2024,
     894,
     228
    ],
    "verts": [
-    1255,
-    603,
+    1262,
+    602,
     169
    ],
    "lo": [
@@ -5980,7 +5980,7 @@
    ],
    "shapes": [],
    "source": "art/pets/pet_cat.py",
-   "source_hash": "bc2acb5940299f0d"
+   "source_hash": "e6c549f12cba51f8"
   },
   "pet_dog": {
    "class": "pet",
@@ -6027,26 +6027,26 @@
    "contract": "1.4.0",
    "title": "Winter Fox companion pet",
    "file": "pet_fox.glb",
-   "bytes": 66892,
-   "gzip": 35301,
-   "sha256": "72db81e9a434db561e1f5c29df8e16f6921a24b8a70d299304725c613bf25f09",
+   "bytes": 66840,
+   "gzip": 34999,
+   "sha256": "16e9cb2a5631cd837484806b7548b01d9493da584f61e3d31d4802be99e9c84d",
    "tris": [
     2143,
-    952,
+    950,
     242
    ],
    "verts": [
-    1318,
-    640,
+    1317,
+    639,
     181
    ],
    "lo": [
     -0.2569,
-    0.0019,
-    -0.5982
+    0.0018,
+    -0.5981
    ],
    "hi": [
-    0.2558,
+    0.2573,
     0.9007,
     0.478
    ],
@@ -6058,7 +6058,7 @@
    ],
    "shapes": [],
    "source": "art/pets/pet_fox.py",
-   "source_hash": "fc3dc9a8096e8d1e"
+   "source_hash": "487b1233877c9bdf"
   },
   "pet_husky": {
    "class": "pet",
@@ -7278,8 +7278,8 @@
  },
  "totals": {
   "files": 92,
-  "bytes": 4488816,
-  "gzip": 1980743,
+  "bytes": 4488884,
+  "gzip": 1980463,
   "tris_lod0": 117054,
   "clips": 36,
   "clip_bytes": 196900,

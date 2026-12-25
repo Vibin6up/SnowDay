@@ -42,18 +42,41 @@
     dog: 1.10,
     bunny: 1.08,
     bear: 1.14,
-    reindeer: 1.14,
+    reindeer: 1.00,
     yeti: 1.16,
     cardinal: 1.04,
     snowman: 1.08
   };
 
+  var PET_SHADOW_FOOTPRINTS = {
+    fox: [0.35, 0.44],
+    penguin: [0.34, 0.34],
+    husky: [0.37, 0.46],
+    owl: [0.33, 0.33],
+    cat: [0.33, 0.42],
+    dog: [0.36, 0.45],
+    bunny: [0.33, 0.37],
+    bear: [0.39, 0.44],
+    reindeer: [0.35, 0.45],
+    yeti: [0.43, 0.39],
+    cardinal: [0.29, 0.31],
+    snowman: [0.37, 0.37]
+  };
+
+  var AO_SHADOW_LEVELS = 12;
+  var AO_SHADOW_MIN_OPACITY = 0.16;
+  var AO_SHADOW_MAX_OPACITY = 0.60;
+
   var THEMES = ["cat", "dog", "snowfort", "icecastle", "workshop", "aquarium"];
 
   World.PET_ASSETS = PET_ASSETS;
   World.PET_SCALES = PET_SCALES;
+  World.PET_SHADOW_FOOTPRINTS = PET_SHADOW_FOOTPRINTS;
   World.THEMES = THEMES;
   World._homeGeoCache = {};
+  World._aoShadowGeo = null;
+  World._aoShadowTex = null;
+  World._aoShadowMats = null;
   World._stats = { pets: 0, benches: 0, signposts: 0, giftboxes: 0, homes: 0 };
 
   function isOn() {
@@ -195,14 +218,134 @@
 
   World.petPalette = petPalette;
 
+  function getAoShadowGeo() {
+    if (World._aoShadowGeo) return World._aoShadowGeo;
+    var T = global.THREE;
+    if (!T || !T.BufferGeometry || !T.BufferAttribute) return null;
+    var segs = 24;
+    var pos = new Float32Array((segs + 1) * 3);
+    var nor = new Float32Array((segs + 1) * 3);
+    var uv = new Float32Array((segs + 1) * 2);
+    var idx = new Uint16Array(segs * 3);
+    pos[0] = 0; pos[1] = 0; pos[2] = 0;
+    nor[0] = 0; nor[1] = 1; nor[2] = 0;
+    uv[0] = 0.5; uv[1] = 0.5;
+    for (var i = 0; i < segs; i++) {
+      var a = (i / segs) * Math.PI * 2;
+      var ca = Math.cos(a), sa = Math.sin(a);
+      var vi = i + 1;
+      pos[vi * 3] = ca; pos[vi * 3 + 1] = 0; pos[vi * 3 + 2] = sa;
+      nor[vi * 3] = 0; nor[vi * 3 + 1] = 1; nor[vi * 3 + 2] = 0;
+      uv[vi * 2] = 0.5 + 0.5 * ca; uv[vi * 2 + 1] = 0.5 + 0.5 * sa;
+      idx[i * 3] = 0;
+      idx[i * 3 + 1] = (i + 1 === segs) ? 1 : (vi + 1);
+      idx[i * 3 + 2] = vi;
+    }
+    var geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new T.BufferAttribute(nor, 3));
+    geo.setAttribute("uv", new T.BufferAttribute(uv, 2));
+    geo.setIndex(new T.BufferAttribute(idx, 1));
+    geo.computeBoundingSphere();
+    geo.userData = { shared: true };
+    World._aoShadowGeo = geo;
+    return geo;
+  }
+
+  function getAoShadowTex() {
+    if (World._aoShadowTex) return World._aoShadowTex;
+    var T = global.THREE;
+    if (!T || !T.CanvasTexture || typeof document === "undefined") return null;
+    var cv = document.createElement("canvas");
+    cv.width = 64;
+    cv.height = 64;
+    var ctx = cv.getContext("2d");
+    if (!ctx) return null;
+    var grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0.0, "rgba(24, 38, 72, 0.98)");
+    grad.addColorStop(0.36, "rgba(30, 48, 88, 0.80)");
+    grad.addColorStop(0.68, "rgba(44, 66, 112, 0.34)");
+    grad.addColorStop(1.0, "rgba(56, 82, 130, 0.0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+    var tex = new T.CanvasTexture(cv);
+    tex.userData = { shared: true };
+    World._aoShadowTex = tex;
+    return tex;
+  }
+
+  function getAoShadowMats() {
+    if (World._aoShadowMats) return World._aoShadowMats;
+    var T = global.THREE;
+    var tex = getAoShadowTex();
+    var mats = [];
+    for (var i = 0; i < AO_SHADOW_LEVELS; i++) {
+      var frac = AO_SHADOW_LEVELS > 1 ? (i / (AO_SHADOW_LEVELS - 1)) : 1;
+      var op = AO_SHADOW_MIN_OPACITY + frac * (AO_SHADOW_MAX_OPACITY - AO_SHADOW_MIN_OPACITY);
+      var m;
+      if (T && typeof T.MeshBasicMaterial === "function") {
+        m = new T.MeshBasicMaterial({
+          color: 0xffffff,
+          map: tex || null,
+          transparent: true,
+          opacity: op,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2
+        });
+        m.userData = { shared: true };
+      } else {
+        m = { opacity: op, transparent: true, depthWrite: false, userData: { shared: true } };
+      }
+      mats.push(m);
+    }
+    World._aoShadowMats = mats;
+    return mats;
+  }
+
+  function createPetAoShadow(pet, species, baseScale) {
+    if (pet.shadow === null) return null;
+    var T = global.THREE;
+    if (!T || !T.Mesh) return null;
+    var geo = getAoShadowGeo();
+    var mats = getAoShadowMats();
+    if (!geo || !mats || !mats.length) return null;
+    var mesh = new T.Mesh(geo, mats[mats.length - 1]);
+    mesh.name = "sd_kit_ao_shadow";
+    mesh.position.set(0, 0.026, 0);
+    mesh.renderOrder = 1;
+    var fp = PET_SHADOW_FOOTPRINTS[species] || [0.35, 0.38];
+    var rx = fp[0] * baseScale;
+    var rz = fp[1] * baseScale;
+    mesh.scale.set(rx, 1, rz);
+    var parent = pet.root || pet.body;
+    if (parent && typeof parent.add === "function") parent.add(mesh);
+    return { mesh: mesh, rx: rx, rz: rz, onRoot: !!pet.root };
+  }
+
+  function updatePetAoShadow(st, heightY) {
+    if (!st || !st.shadow) return;
+    var h = Math.max(0, finiteOr(heightY, 0));
+    var shrink = Math.max(0.46, Math.min(1.0, 1.0 - h * 0.32));
+    var fade = Math.max(0.20, Math.min(1.0, 1.0 - h * 0.54));
+    st.shadow.scale.set(st.shadowRx * shrink, 1, st.shadowRz * shrink);
+    var mats = World._aoShadowMats;
+    if (mats && mats.length) {
+      var idx = Math.max(0, Math.min(mats.length - 1, Math.round(fade * (mats.length - 1))));
+      st.shadow.material = mats[idx];
+    }
+  }
+
   function setProcPetVisible(pet, vis) {
     if (!pet) return;
     if (pet.bodyMesh) pet.bodyMesh.visible = vis;
     if (pet.partMesh) pet.partMesh.visible = vis;
+    if (pet.shadow) pet.shadow.visible = vis || !(pet._kitWorld && pet._kitWorld.shadow);
     if (pet.noseMesh) pet.noseMesh.visible = vis && pet.species === "reindeer";
     if (pet.noseHalo && pet.species === "reindeer") {
       if (!vis && pet._kitWorld) {
-        var sc = pet._kitWorld.baseScale || 1.14;
+        var sc = pet._kitWorld.baseScale || PET_SCALES.reindeer;
         pet.noseHalo.position.set(0, 0.574 * sc, 0.482 * sc);
       } else {
         pet.noseHalo.position.set(0, 0.568, 0.472);
@@ -214,6 +357,7 @@
     if (!pet || !pet._kitWorld) return;
     var st = pet._kitWorld;
     if (st.grp && st.grp.parent) st.grp.parent.remove(st.grp);
+    if (st.shadow && st.shadow.parent) st.shadow.parent.remove(st.shadow);
     if (st.mat && SD.Kit && typeof SD.Kit.releaseMaterial === "function") {
       SD.Kit.releaseMaterial(st.mat);
     }
@@ -221,6 +365,7 @@
       World._stats.pets = Math.max(0, World._stats.pets - 1);
     }
     pet._kitWorld = null;
+    if (pet.shadow) pet.shadow.visible = true;
   }
 
   function petStateKey(pet) {
@@ -255,14 +400,20 @@
         grp.position.set(0, 0, 0);
         grp.rotation.set(0, 0, 0);
         if (pet.body) pet.body.add(grp);
+        var aoSh = createPetAoShadow(pet, species, sc);
         pet._kitWorld = {
           grp: grp,
           mat: mat,
+          shadow: aoSh ? aoSh.mesh : null,
+          shadowRx: aoSh ? aoSh.rx : 0,
+          shadowRz: aoSh ? aoSh.rz : 0,
+          shadowOnRoot: aoSh ? aoSh.onRoot : false,
           assetId: assetId,
           species: species,
           key: wantKey,
           baseScale: sc
         };
+        updatePetAoShadow(pet._kitWorld, pet.body && pet.body.position ? pet.body.position.y : 0);
         World._stats.pets++;
         setProcPetVisible(pet, false);
         syncSceneFog();
@@ -333,6 +484,7 @@
       grp.position.set(0, 0, 0);
       grp.rotation.set(0, 0, baseRoll);
       grp.scale.set(sc, sc, sc);
+      updatePetAoShadow(st, pet.body && pet.body.position ? pet.body.position.y : 0);
       return;
     }
 
@@ -376,6 +528,8 @@
       sc * Math.max(0.7, Math.min(1.35, sy)),
       sc * Math.max(0.7, Math.min(1.35, sz))
     );
+    var bodyY = (pet.body && pet.body.position) ? finiteOr(pet.body.position.y, 0) : 0;
+    updatePetAoShadow(st, bodyY + py);
   };
 
   World.updatePet = function (pet, dt) {

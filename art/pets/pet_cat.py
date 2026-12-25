@@ -18,15 +18,15 @@ def _eye_unit(sx, lod):
     scl = xf(ball((0, 0, 0), (0.052, 0.055, 0.028), Q(10, 6, 4), Q(6, 4, 2)), (cx, cy, cz), rot=rot)
     parts.append(paint(scl, "eye_white", fam="eye"))
     if lod < 2:
-        iri = xf(ball((0, 0, 0.016), (0.041, 0.045, 0.019), Q(10, 6), Q(5, 3)), (cx, cy, cz), rot=rot)
+        iri = xf(ball((0, 0, 0.016), (0.042, 0.046, 0.019), Q(10, 6), Q(5, 3)), (cx, cy, cz), rot=rot)
         parts.append(paint(iri, slot="eye", fam="eye"))
-    pup = xf(ball((0, 0.002, 0.026 if lod < 2 else 0.017), (0.024, 0.032, 0.014), Q(8, 5, 4), Q(4, 3, 2)), (cx, cy, cz), rot=rot)
+    pup = xf(ball((0, 0.001, 0.027 if lod < 2 else 0.018), (0.032, 0.037, 0.016), Q(8, 5, 4), Q(4, 3, 2)), (cx, cy, cz), rot=rot)
     parts.append(paint(pup, "pupil", fam="eye"))
     if lod < 2:
-        c1 = xf(ball((0.013, 0.016, 0.036), (0.011, 0.012, 0.007), Q(6, 4), Q(3, 2)), (cx, cy, cz), rot=rot)
+        c1 = xf(ball((0.014, 0.016, 0.040), (0.012, 0.013, 0.007), Q(6, 4), Q(3, 2)), (cx, cy, cz), rot=rot)
         parts.append(paint(c1, "eye_white", fam="eye"))
     if lod == 0:
-        c2 = xf(ball((-0.010, -0.012, 0.035), (0.006, 0.006, 0.005), 5, 3), (cx, cy, cz), rot=rot)
+        c2 = xf(ball((-0.011, -0.013, 0.040), (0.0065, 0.0065, 0.005), 5, 3), (cx, cy, cz), rot=rot)
         parts.append(paint(c2, "eye_white", fam="eye"))
     return parts
 
