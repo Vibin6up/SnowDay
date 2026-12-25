@@ -622,7 +622,7 @@ test("AAA polish features active in normal mode: roostertails, headlight, drift 
     if (rig.scale.y > maxScaleY) maxScaleY = rig.scale.y;
     if (chimney.material.uniforms.uPhase.value > initPhase + 0.01) sawChimneyMove = true;
     if (arrivalGlow.visible) sawArrivalGlow = true;
-    if (sawChimneyMove && sawArrivalGlow && minScaleY < 0.99) break;
+    if (sawChimneyMove && sawArrivalGlow && minScaleY < 0.99 && maxScaleY > 1.0) break;
   }
   assert.equal(sawChimneyMove, true, "chimney wisps animate when cabin is visible in normal mode");
   assert.equal(sawArrivalGlow, true, "warm porch arrival glow blooms when parcel lands");
