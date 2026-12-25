@@ -352,6 +352,16 @@ window.SD = window.SD || {};
     return out;
   }
 
+  function isFlurryMood(mood) {
+    return mood === "cozy_flurry" || mood === "flurry";
+  }
+
+  function emitFlurryCaption() {
+    if (SD.Captions && typeof SD.Captions.show === "function") {
+      try { SD.Captions.show("flurry"); } catch (e) { /* captions optional */ }
+    }
+  }
+
   function create(opts) {
     const o = opts || {};
     const _state = createDescriptor();
@@ -363,6 +373,15 @@ window.SD = window.SD || {};
     let _overrideTod = o.timeOfDay != null ? normalizeTimeOfDay(o.timeOfDay) : "cycle";
     let _calm = typeof o.calm === "boolean" ? o.calm : null;
     let _reduceMotion = typeof o.reduceMotion === "boolean" ? o.reduceMotion : null;
+    let _wasFlurry = false;
+
+    function syncFlurryCaption(emit) {
+      const nowFlurry = isFlurryMood(_state.mood);
+      if (emit && nowFlurry && !_wasFlurry) {
+        emitFlurryCaption();
+      }
+      _wasFlurry = nowFlurry;
+    }
 
     function resolveTimeOfDay() {
       const saveTod = readSaveTimeOfDay();
@@ -386,10 +405,12 @@ window.SD = window.SD || {};
       return evaluateCycle(out, cycleSec, _seedHash, gentle);
     }
 
-    function refreshState() {
+    function refreshState(emitCaption) {
       const tod = resolveTimeOfDay();
       const gentle = resolveCalm() || resolveReduceMotion();
-      return evalInto(_state, posMod(_elapsed, CYCLE_DURATION_SEC), tod, gentle);
+      evalInto(_state, posMod(_elapsed, CYCLE_DURATION_SEC), tod, gentle);
+      syncFlurryCaption(emitCaption !== false);
+      return _state;
     }
 
     function update(dt) {
@@ -398,7 +419,9 @@ window.SD = window.SD || {};
       const step = Number.isFinite(dt) && dt > 0 ? dt : 0;
       const scale = gentle ? CALM_TIME_SCALE : 1;
       _elapsed = posMod(_elapsed + step * scale, CYCLE_DURATION_SEC);
-      return evalInto(_state, _elapsed, tod, gentle);
+      evalInto(_state, _elapsed, tod, gentle);
+      syncFlurryCaption(true);
+      return _state;
     }
 
     function sampleAtServerMs(serverMs, seed) {
@@ -464,10 +487,10 @@ window.SD = window.SD || {};
       _overrideTod = "cycle";
       _calm = null;
       _reduceMotion = null;
-      return refreshState();
+      return refreshState(false);
     }
 
-    refreshState();
+    refreshState(false);
 
     return {
       MOODS,

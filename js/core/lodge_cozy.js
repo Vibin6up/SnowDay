@@ -118,7 +118,16 @@ window.SD = window.SD || {};
     };
   }
 
-  function applyHearthSample(targets, sample) {
+  let activeMountedHearths = 0;
+  let staticHearthCaptionSent = false;
+
+  function emitFireplaceCaption() {
+    if (SD.Captions && typeof SD.Captions.show === "function") {
+      try { SD.Captions.show("fireplace"); } catch (e) { /* captions optional */ }
+    }
+  }
+
+  function applyHearthSample(targets, sample, fromInstance) {
     if (!targets || typeof targets !== "object" || !sample || typeof sample !== "object") return false;
     const intensity = finiteOr(sample.intensity, DEFAULT_BASE_INTENSITY);
     const hueShift = finiteOr(sample.hueShift, 0);
@@ -141,6 +150,10 @@ window.SD = window.SD || {};
     }
     if (targets.flickerHalos && targets.flickerHalos.material) {
       targets.flickerHalos.material.opacity = emberGlow;
+    }
+    if (!fromInstance && activeMountedHearths === 0 && !staticHearthCaptionSent) {
+      staticHearthCaptionSent = true;
+      emitFireplaceCaption();
     }
     return true;
   }
@@ -184,6 +197,15 @@ window.SD = window.SD || {};
     let reduceMotion = !!cfg.reduceMotion;
     let calm = !!cfg.calm;
     let disposed = false;
+    let hearthCaptionSent = false;
+    let countedMount = false;
+
+    function notifyHearthCaption() {
+      if (hearthCaptionSent || disposed) return false;
+      hearthCaptionSent = true;
+      emitFireplaceCaption();
+      return true;
+    }
 
     // Reusable single-object outputs (zero per-frame heap allocations).
     const fireSample = {
@@ -635,6 +657,7 @@ window.SD = window.SD || {};
       }
 
       if (entered) {
+        notifyHearthCaption();
         const res = tryGreet("entry", t);
         if (res.triggered) {
           if (dist2 <= proximityR2) proxArmed = false;
@@ -700,12 +723,23 @@ window.SD = window.SD || {};
 
       syncMesh();
       scene.add(mesh);
+      if (!countedMount) {
+        countedMount = true;
+        activeMountedHearths++;
+      }
+      notifyHearthCaption();
       return mesh;
     }
 
     function dispose() {
       if (disposed) return;
       disposed = true;
+      if (countedMount) {
+        countedMount = false;
+        activeMountedHearths = Math.max(0, activeMountedHearths - 1);
+      }
+      hearthCaptionSent = false;
+      if (activeMountedHearths === 0) staticHearthCaptionSent = false;
       releaseMesh();
       clearPuffs();
       clearSparks();
@@ -713,6 +747,8 @@ window.SD = window.SD || {};
     }
 
     function reset() {
+      hearthCaptionSent = false;
+      staticHearthCaptionSent = false;
       clearPuffs();
       clearSparks();
       head = 0;
@@ -734,7 +770,9 @@ window.SD = window.SD || {};
     }
 
     function applyHearth(targets, sample) {
-      return applyHearthSample(targets, sample || fireSample);
+      const ok = applyHearthSample(targets, sample || fireSample, true);
+      if (ok) notifyHearthCaption();
+      return ok;
     }
 
     return {
