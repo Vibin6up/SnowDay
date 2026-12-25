@@ -114,7 +114,7 @@
   Landmarks._nbhdTreeCache = null;
   Landmarks._nbhdTreeMat = null;
   Landmarks._preloadPromise = null;
-  Landmarks._stats = { landmarks: 0, rides: 0, sleighs: 0, trees: 0 };
+  Landmarks._stats = { landmarks: 0, rides: 0, sleighs: 0, santas: 0, trees: 0 };
 
   function isOn() {
     return !!(SD.Kit && SD.Kit.enabled);
@@ -249,6 +249,64 @@
     }).catch(function () { return null; });
   };
 
+  /** Build a combined sculpted Pixar Santa Claus seated in his ornate sculpted sleigh (prop_sleigh + npc_santa).
+   *  Strictly gated behind SD.Kit && SD.Kit.enabled; returns null if disabled or either asset is missing. */
+  Landmarks.buildSantaSleigh = function (opts) {
+    if (!isOn()) return Promise.resolve(null);
+    var o = opts || {};
+    return ensureKitReady().then(function (ok) {
+      var T = global.THREE;
+      var A = SD.Kit && SD.Kit.manifest && SD.Kit.manifest.assets;
+      if (!ok || !T || !A || !A.prop_sleigh || !A.npc_santa) return null;
+      return Promise.all([SD.Kit.asset("prop_sleigh"), SD.Kit.asset("npc_santa")]).then(function (res) {
+        var sleighAsset = res[0];
+        var santaAsset = res[1];
+        if (!sleighAsset || !santaAsset) return null;
+        var sleighPal = Object.assign({ main: "#C1443F", accent: "#2B6B4F" }, o.sleighPalette || o.palette || {});
+        var santaPal = Object.assign({ main: "#C1443F", fluff: "#FFF3E4", skin: "#F5CFB0", mitten: "#2B6B4F", accent: "#3FA7A0" }, o.santaPalette || {});
+        var sleighMat = SD.Kit.material(sleighPal, false, false);
+        if (!sleighMat) return null;
+        var santaMat = SD.Kit.material(santaPal, false, false);
+        if (!santaMat) {
+          if (typeof SD.Kit.releaseMaterial === "function") SD.Kit.releaseMaterial(sleighMat);
+          return null;
+        }
+        syncSceneFog();
+        var lod = o.lod || 0;
+        var grp = new T.Group();
+        grp.name = "sd_kit_santa_sleigh";
+
+        var sleighGrp = SD.Kit.instance(sleighAsset, { lod: lod, material: sleighMat });
+        sleighGrp.name = "sd_kit_santa_sleigh_hull";
+        grp.add(sleighGrp);
+
+        var santaHolder = new T.Group();
+        santaHolder.name = "sd_kit_npc_santa_holder";
+        var off = Array.isArray(o.santaOffset) ? o.santaOffset : [0, 0.62, -0.14];
+        santaHolder.position.set(off[0], off[1], off[2]);
+        santaHolder.scale.setScalar(o.santaScale != null ? o.santaScale : 0.96);
+
+        var santaGrp = SD.Kit.instance(santaAsset, { lod: lod, material: santaMat });
+        santaGrp.name = "sd_kit_npc_santa";
+        santaHolder.add(santaGrp);
+        grp.add(santaHolder);
+
+        if (o.scale != null) grp.scale.setScalar(o.scale);
+        grp.userData = {
+          kitSantaSleigh: true,
+          sleigh: sleighGrp,
+          santa: santaHolder,
+          material: sleighMat,
+          materials: [sleighMat, santaMat],
+          assetIds: ["prop_sleigh", "npc_santa"]
+        };
+        Landmarks._stats.sleighs++;
+        Landmarks._stats.santas++;
+        return grp;
+      });
+    }).catch(function () { return null; });
+  };
+
   /** Upgrade the Neighborhood Tree group with the sculpted Pixar Storybook Clay spruce (1 draw call),
    *  keeping all 20 dynamic glowing bulbs & the beveled golden star topper intact and unobstructed. */
   Landmarks.upgradeNeighborhoodTree = function (treeGroup, procMesh, kitRefs) {
@@ -303,9 +361,17 @@
   Landmarks.releaseObject = function (obj) {
     if (!obj) return;
     if (obj.parent) obj.parent.remove(obj);
-    var mat = obj.userData && obj.userData.material;
-    if (mat && !obj.userData.sharedMaterial && SD.Kit && typeof SD.Kit.releaseMaterial === "function") {
-      SD.Kit.releaseMaterial(mat);
+    var ud = obj.userData;
+    if (!ud || ud.sharedMaterial || !SD.Kit || typeof SD.Kit.releaseMaterial !== "function") return;
+    if (Array.isArray(ud.materials) && ud.materials.length) {
+      for (var i = 0; i < ud.materials.length; i++) {
+        if (ud.materials[i]) SD.Kit.releaseMaterial(ud.materials[i]);
+      }
+      ud.materials = [];
+      ud.material = null;
+    } else if (ud.material) {
+      SD.Kit.releaseMaterial(ud.material);
+      ud.material = null;
     }
   };
 
@@ -347,6 +413,12 @@
         jobs.push(SD.Kit.asset("tree_neighborhood").then(function (asset) {
           if (asset) Landmarks._nbhdTreeCache = asset;
         }).catch(function () {}));
+      }
+      if (A.prop_sleigh) {
+        jobs.push(SD.Kit.asset("prop_sleigh").catch(function () {}));
+      }
+      if (A.npc_santa) {
+        jobs.push(SD.Kit.asset("npc_santa").catch(function () {}));
       }
       return Promise.all(jobs).then(function () { return true; });
     }).catch(function () {

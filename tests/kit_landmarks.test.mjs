@@ -125,7 +125,7 @@ function loadKitLandmarks({ enabled = true, bridgeWrap = true } = {}) {
   return { Landmarks: win.SD.KitLandmarks, Kit, KitBridge, THREE, calls, assetsById };
 }
 
-test("manifest includes all 16 Pixar landmark, tree, sleigh, and 5/5 ride GLB assets within budget", () => {
+test("manifest includes all 17 Pixar landmark, tree, sleigh, Santa, and 5/5 ride GLB assets within budget", () => {
   const expected = {
     lodge_exterior: "building",
     stall_cocoa: "building",
@@ -137,6 +137,7 @@ test("manifest includes all 16 Pixar landmark, tree, sleigh, and 5/5 ride GLB as
     cabin_sled: "building",
     prop_gazebo: "building",
     prop_sleigh: "prop_small",
+    npc_santa: "prop_small",
     tree_neighborhood: "tree",
     ride_sled: "ride",
     ride_skis: "ride",
@@ -162,6 +163,7 @@ test("index.html loads kit_landmarks.js right after kit_world.js, rides.js & tow
   assert.match(RIDES_SRC, /SD\.Kit && SD\.Kit\.enabled && SD\.KitLandmarks && typeof SD\.KitLandmarks\.buildRide === "function"/);
   assert.match(RIDES_SRC, /Rides\.applyReindeerHover\s*=\s*function/);
   assert.match(TOWN_SRC, /SD\.KitLandmarks\.upgradeNeighborhoodTree/);
+  assert.match(TOWN_SRC, /SD\.Kit && SD\.Kit\.enabled && SD\.KitLandmarks && typeof SD\.KitLandmarks\.buildSantaSleigh === "function"/);
 });
 
 test("KitLandmarks is completely inert when SD.Kit.enabled is false", async () => {
@@ -173,6 +175,7 @@ test("KitLandmarks is completely inert when SD.Kit.enabled is false", async () =
   assert.equal(await Landmarks.upgradeNeighborhoodTree(root, procTree, []), false);
   assert.equal(procTree.visible, true);
   assert.equal(await Landmarks.buildSleigh(), null);
+  assert.equal(await Landmarks.buildSantaSleigh(), null);
   assert.equal(Landmarks.buildRide("sled"), null);
   assert.equal(Landmarks.buildRide("skis"), null);
   assert.equal(Landmarks.buildRide("snowboard"), null);
@@ -280,4 +283,40 @@ test("KitLandmarks.buildRide builds all 5/5 sculpted rides including reindeer wi
   assert.equal(fastH.glide, 1);
   assert.ok(fastH.lift > 0.1, `expected flying hover lift > 0.1 when fast, got ${fastH.lift}`);
   assert.ok(fastH.pitch < 0, `expected slight upward/soar tilt when fast, got ${fastH.pitch}`);
+});
+
+test("KitLandmarks.buildSantaSleigh combines prop_sleigh + waving npc_santa, falls back safely, and releases leak-free", async () => {
+  const { Landmarks, Kit, THREE, calls, assetsById } = loadKitLandmarks({ enabled: true });
+  const scene = new THREE.Group();
+
+  const grp = await Landmarks.buildSantaSleigh({ scale: 1.38 });
+  assert.ok(grp, "buildSantaSleigh should resolve a combined THREE.Group");
+  assert.equal(grp.name, "sd_kit_santa_sleigh");
+  assert.equal(grp.scale.x, 1.38);
+  assert.equal(grp.userData.kitSantaSleigh, true);
+  assert.deepEqual(Array.from(grp.userData.assetIds), ["prop_sleigh", "npc_santa"]);
+  assert.equal(grp.children.length, 2, "must contain sleigh hull + Santa holder");
+  assert.equal(grp.children[0].name, "sd_kit_santa_sleigh_hull");
+  assert.equal(grp.children[1].name, "sd_kit_npc_santa_holder");
+  assert.equal(grp.children[1].children[0].name, "sd_kit_npc_santa");
+  assert.ok(grp.userData.santa === grp.children[1]);
+  assert.equal(grp.userData.materials.length, 2);
+
+  scene.add(grp);
+  Landmarks.releaseObject(grp);
+  assert.equal(grp.parent, null, "releaseObject must detach from parent");
+  assert.equal(calls.releasedMats, 2, "both sleigh and Santa per-instance materials must be released");
+  assert.equal(assetsById.prop_sleigh.lods[0].geometry.disposed, 0, "shared prop_sleigh geometry must NEVER be disposed");
+  assert.equal(assetsById.npc_santa.lods[0].geometry.disposed, 0, "shared npc_santa geometry must NEVER be disposed");
+
+  // Missing asset fallback safety
+  const savedSanta = Kit.manifest.assets.npc_santa;
+  const patchedAssets = Object.assign({}, Kit.manifest.assets);
+  delete patchedAssets.npc_santa;
+  const savedManifest = Kit.manifest;
+  Kit.manifest = Object.assign({}, savedManifest, { assets: patchedAssets });
+  const missing = await Landmarks.buildSantaSleigh();
+  assert.equal(missing, null, "must return null cleanly when npc_santa is absent from manifest");
+  Kit.manifest = savedManifest;
+  assert.ok(savedSanta);
 });
