@@ -16,100 +16,100 @@ Indiana 2023: grade 1 is 1.CA.2, grade 2 is 2.CA.1, grade 3 is 3.CA.7 and 3.CA.2
 
 Join and separate, one step
 
-1. Lin makes 5 snowballs. Then Lin makes 3 more. **How many snowballs does Lin have now?**
-   - Steps: Put the snowballs together: 5 + 3 = 8.
-   - Right: 8. Wrong: 3 (“3 is how many more Lin makes. The question asks how many Lin has now.”) 2 (“You took away. This one asks you to add.”)
-2. Finn makes 6 snowballs. Then Finn makes 5 more. **How many snowballs does Finn have now?**
-   - Steps: Put the snowballs together: 6 + 5 = 11.
-   - Right: 11. Wrong: 6 (“6 is how many snowballs Finn makes first. The question asks how many Finn has now.”) 1 (“You took away. This one asks you to add.”)
-3. Kim makes 10 snowballs. Then Kim makes 5 more. **How many snowballs does Kim have now?**
-   - Steps: Put the snowballs together: 10 + 5 = 15.
-   - Right: 15. Wrong: 16 (“So close! You are just one off.”) 5 (“5 is how many more Kim makes. The question asks how many Kim has now.”)
-4. Jin makes 7 snowballs. There are *2* birds in a tree. Then Jin makes 5 more. **How many snowballs does Jin have now?**
-   - Steps: Put the snowballs together: 7 + 5 = 12.
-   - Right: 12. Wrong: 14 (“One number is extra. You do not need it.”) 5 (“5 is how many more Jin makes. The question asks how many Jin has now.”)
+1. Max makes 2 snowballs. Then Max makes 5 more. **How many snowballs does Max have now?**
+   - Steps: Put the snowballs together: 2 + 5 = 7.
+   - Right: 7. Wrong: 5 (“5 is how many more Max makes. The question asks how many Max has now.”) 3 (“You took away. This one asks you to add.”)
+2. Jin makes 7 snowballs. Then Jin makes 6 more. **How many snowballs does Jin have now?**
+   - Steps: Put the snowballs together: 7 + 6 = 13.
+   - Right: 13. Wrong: 1 (“You took away. This one asks you to add.”) 6 (“6 is how many more Jin makes. The question asks how many Jin has now.”)
+3. Max makes 7 snowballs. Then Max makes 10 more. **How many snowballs does Max have now?**
+   - Steps: Put the snowballs together: 7 + 10 = 17.
+   - Right: 17. Wrong: 10 (“10 is how many more Max makes. The question asks how many Max has now.”) 3 (“You took away. This one asks you to add.”)
+4. Kim makes 5 snowballs. There are *6* birds in a tree. Then Kim makes 7 more. **How many snowballs does Kim have now?**
+   - Steps: Put the snowballs together: 5 + 7 = 12.
+   - Right: 12. Wrong: 6 (“6 is how many birds are in the tree. The question asks how many Kim has now.”) 18 (“One number is extra. You do not need it.”)
 
 ### milk-cups
 
 Join and separate, one step
 
-1. There are 10 cups of milk. The kids drink 4 cups. **How many cups of milk are left?**
-   - Steps: Take away the cups they drink: 10 − 4 = 6.
-   - Right: 6. Wrong: 10 (“10 is how many cups there are at first. The question asks how many cups are left.”) 7 (“So close! You are just one off.”)
-2. There are 12 cups of milk. The kids drink 2 cups. **How many cups of milk are left?**
-   - Steps: Take away the cups they drink: 12 − 2 = 10.
-   - Right: 10. Wrong: 11 (“So close! You are just one off.”) 2 (“2 is how many cups the kids drink. The question asks how many cups are left.”)
-3. There are 12 cups of milk. The kids drink 4 cups. **How many cups of milk are left?**
-   - Steps: Take away the cups they drink: 12 − 4 = 8.
-   - Right: 8. Wrong: 9 (“So close! You are just one off.”) 4 (“4 is how many cups the kids drink. The question asks how many cups are left.”)
-4. There are 12 cups of milk. There are *3* caps, too. The kids drink 8 cups. **How many cups of milk are left?**
-   - Steps: Take away the cups they drink: 12 − 8 = 4.
-   - Right: 4. Wrong: 3 (“3 is how many caps there are. The question asks how many cups are left.”) 7 (“One number is extra. You do not need it.”)
+1. There are 8 cups of milk. The kids drink 3 cups. **How many cups of milk are left?**
+   - Steps: Take away the cups they drink: 8 − 3 = 5.
+   - Right: 5. Wrong: 4 (“So close! You are just one off.”) 3 (“3 is how many cups the kids drink. The question asks how many cups are left.”)
+2. There are 14 cups of milk. The kids drink 6 cups. **How many cups of milk are left?**
+   - Steps: Take away the cups they drink: 14 − 6 = 8.
+   - Right: 8. Wrong: 9 (“So close! You are just one off.”) 6 (“6 is how many cups the kids drink. The question asks how many cups are left.”)
+3. There are 16 cups of milk. The kids drink 5 cups. **How many cups of milk are left?**
+   - Steps: Take away the cups they drink: 16 − 5 = 11.
+   - Right: 11. Wrong: 16 (“16 is how many cups there are at first. The question asks how many cups are left.”) 10 (“So close! You are just one off.”)
+4. There are 16 cups of milk. There are *8* caps, too. The kids drink 5 cups. **How many cups of milk are left?**
+   - Steps: Take away the cups they drink: 16 − 5 = 11.
+   - Right: 11. Wrong: 3 (“One number is extra. You do not need it.”) 16 (“16 is how many cups there are at first. The question asks how many cups are left.”)
 
 ### ducks
 
 Join and separate, one step
 
-1. There are 3 ducks on the pond. Then 5 more ducks come. **How many ducks are on the pond now?**
-   - Steps: Put the ducks together: 3 + 5 = 8.
-   - Right: 8. Wrong: 5 (“5 is how many more ducks come. The question asks how many ducks there are now.”) 2 (“You took away. This one asks you to add.”)
-2. There are 7 ducks on the pond. Then 5 more ducks come. **How many ducks are on the pond now?**
-   - Steps: Put the ducks together: 7 + 5 = 12.
-   - Right: 12. Wrong: 2 (“You took away. This one asks you to add.”) 5 (“5 is how many more ducks come. The question asks how many ducks there are now.”)
-3. There are 6 ducks on the pond. Then 7 more ducks come. **How many ducks are on the pond now?**
-   - Steps: Put the ducks together: 6 + 7 = 13.
-   - Right: 13. Wrong: 6 (“6 is how many ducks there are at first. The question asks how many ducks there are now.”) 1 (“You took away. This one asks you to add.”)
-4. There are 7 ducks on the pond. There are *3* kids by the pond. Then 10 more ducks come. **How many ducks are on the pond now?**
-   - Steps: Put the ducks together: 7 + 10 = 17.
-   - Right: 17. Wrong: 3 (“3 is how many kids are by the pond. The question asks how many ducks there are now.”) 14 (“One number is extra. You do not need it.”)
+1. There are 2 ducks on the pond. Then 4 more ducks come. **How many ducks are on the pond now?**
+   - Steps: Put the ducks together: 2 + 4 = 6.
+   - Right: 6. Wrong: 5 (“So close! You are just one off.”) 4 (“4 is how many more ducks come. The question asks how many ducks there are now.”)
+2. There are 7 ducks on the pond. Then 4 more ducks come. **How many ducks are on the pond now?**
+   - Steps: Put the ducks together: 7 + 4 = 11.
+   - Right: 11. Wrong: 7 (“7 is how many ducks there are at first. The question asks how many ducks there are now.”) 3 (“You took away. This one asks you to add.”)
+3. There are 7 ducks on the pond. Then 4 more ducks come. **How many ducks are on the pond now?**
+   - Steps: Put the ducks together: 7 + 4 = 11.
+   - Right: 11. Wrong: 4 (“4 is how many more ducks come. The question asks how many ducks there are now.”) 3 (“You took away. This one asks you to add.”)
+4. There are 10 ducks on the pond. There are *5* kids by the pond. Then 6 more ducks come. **How many ducks are on the pond now?**
+   - Steps: Put the ducks together: 10 + 6 = 16.
+   - Right: 16. Wrong: 10 (“10 is how many ducks there are at first. The question asks how many ducks there are now.”) 11 (“One number is extra. You do not need it.”)
 
 ### skaters
 
 Join and separate, one step
 
-1. There are 5 kids on the ice. Then 2 of the kids go home. **How many kids are still on the ice?**
-   - Steps: Take away the kids who go home: 5 − 2 = 3.
-   - Right: 3. Wrong: 5 (“5 is how many kids there are at first. The question asks how many kids are still there.”) 4 (“So close! You are just one off.”)
-2. There are 8 kids on the ice. Then 5 of the kids go home. **How many kids are still on the ice?**
-   - Steps: Take away the kids who go home: 8 − 5 = 3.
-   - Right: 3. Wrong: 5 (“5 is how many kids go home. The question asks how many kids are still there.”) 4 (“So close! You are just one off.”)
-3. There are 14 kids on the ice. Then 3 of the kids go home. **How many kids are still on the ice?**
-   - Steps: Take away the kids who go home: 14 − 3 = 11.
-   - Right: 11. Wrong: 3 (“3 is how many kids go home. The question asks how many kids are still there.”) 12 (“So close! You are just one off.”)
-4. There are 13 kids on the ice. Then 8 of the kids go home. There are *6* dogs by the ice. **How many kids are still on the ice?**
-   - Steps: Take away the kids who go home: 13 − 8 = 5.
-   - Right: 5. Wrong: 8 (“8 is how many kids go home. The question asks how many kids are still there.”) 11 (“One number is extra. You do not need it.”)
+1. There are 6 kids on the ice. Then 4 of the kids go home. **How many kids are still on the ice?**
+   - Steps: Take away the kids who go home: 6 − 4 = 2.
+   - Right: 2. Wrong: 4 (“4 is how many kids go home. The question asks how many kids are still there.”) 3 (“So close! You are just one off.”)
+2. There are 9 kids on the ice. Then 6 of the kids go home. **How many kids are still on the ice?**
+   - Steps: Take away the kids who go home: 9 − 6 = 3.
+   - Right: 3. Wrong: 2 (“So close! You are just one off.”) 9 (“9 is how many kids there are at first. The question asks how many kids are still there.”)
+3. There are 17 kids on the ice. Then 8 of the kids go home. **How many kids are still on the ice?**
+   - Steps: Take away the kids who go home: 17 − 8 = 9.
+   - Right: 9. Wrong: 10 (“So close! You are just one off.”) 17 (“17 is how many kids there are at first. The question asks how many kids are still there.”)
+4. There are 15 kids on the ice. Then 6 of the kids go home. There are *5* dogs by the ice. **How many kids are still on the ice?**
+   - Steps: Take away the kids who go home: 15 − 6 = 9.
+   - Right: 9. Wrong: 4 (“One number is extra. You do not need it.”) 5 (“5 is how many dogs are by the ice. The question asks how many kids are still there.”)
 
 ### more-sticks
 
 Join and separate, one step
 
-1. Sam has 3 sticks for the snowmen. Sam gets some more sticks. Now Sam has 5 sticks. **How many more sticks does Sam get?**
-   - Steps: Take away the sticks Sam has first: 5 − 3 = 2.
-   - Right: 2. Wrong: 1 (“So close! You are just one off.”) 5 (“5 is how many sticks Sam has now. The question asks how many more Sam gets.”)
-2. Finn has 4 sticks for the snowmen. Finn gets some more sticks. Now Finn has 10 sticks. **How many more sticks does Finn get?**
-   - Steps: Take away the sticks Finn has first: 10 − 4 = 6.
-   - Right: 6. Wrong: 7 (“So close! You are just one off.”) 10 (“10 is how many sticks Finn has now. The question asks how many more Finn gets.”)
-3. Tess has 10 sticks for the snowmen. Tess gets some more sticks. Now Tess has 15 sticks. **How many more sticks does Tess get?**
-   - Steps: Take away the sticks Tess has first: 15 − 10 = 5.
-   - Right: 5. Wrong: 4 (“So close! You are just one off.”) 15 (“15 is how many sticks Tess has now. The question asks how many more Tess gets.”)
-4. Raj has 5 sticks for the snowmen. Raj gets some more sticks. Now Raj has 14 sticks. Raj has *4* hats, too. **How many more sticks does Raj get?**
-   - Steps: Take away the sticks Raj has first: 14 − 5 = 9.
-   - Right: 9. Wrong: 14 (“14 is how many sticks Raj has now. The question asks how many more Raj gets.”) 13 (“One number is extra. You do not need it.”)
+1. Meg has 2 sticks for the snowmen. Meg gets some more sticks. Now Meg has 5 sticks. **How many more sticks does Meg get?**
+   - Steps: Take away the sticks Meg has first: 5 − 2 = 3.
+   - Right: 3. Wrong: 5 (“5 is how many sticks Meg has now. The question asks how many more Meg gets.”) 4 (“So close! You are just one off.”)
+2. Sam has 4 sticks for the snowmen. Sam gets some more sticks. Now Sam has 9 sticks. **How many more sticks does Sam get?**
+   - Steps: Take away the sticks Sam has first: 9 − 4 = 5.
+   - Right: 5. Wrong: 9 (“9 is how many sticks Sam has now. The question asks how many more Sam gets.”) 6 (“So close! You are just one off.”)
+3. Cam has 5 sticks for the snowmen. Cam gets some more sticks. Now Cam has 9 sticks. **How many more sticks does Cam get?**
+   - Steps: Take away the sticks Cam has first: 9 − 5 = 4.
+   - Right: 4. Wrong: 3 (“So close! You are just one off.”) 9 (“9 is how many sticks Cam has now. The question asks how many more Cam gets.”)
+4. Dev has 6 sticks for the snowmen. Dev gets some more sticks. Now Dev has 13 sticks. Dev has *3* hats, too. **How many more sticks does Dev get?**
+   - Steps: Take away the sticks Dev has first: 13 − 6 = 7.
+   - Right: 7. Wrong: 10 (“One number is extra. You do not need it.”) 13 (“13 is how many sticks Dev has now. The question asks how many more Dev gets.”)
 
 ### birds-on-log
 
 Join and separate, one step
 
-1. Some birds sit on a log. Then 3 birds fly away. Now 5 birds are on the log. **How many birds were there at first?**
-   - Steps: Put back the birds that fly away: 5 + 3 = 8.
-   - Right: 8. Wrong: 3 (“3 is how many birds fly away. The question asks how many birds there were at first.”) 2 (“You took away. This one asks you to add.”)
-2. Some birds sit on a log. Then 3 birds fly away. Now 4 birds are on the log. **How many birds were there at first?**
-   - Steps: Put back the birds that fly away: 4 + 3 = 7.
-   - Right: 7. Wrong: 3 (“3 is how many birds fly away. The question asks how many birds there were at first.”) 1 (“You took away. This one asks you to add.”)
-3. Some birds sit on a log. Then 9 birds fly away. Now 5 birds are on the log. **How many birds were there at first?**
-   - Steps: Put back the birds that fly away: 5 + 9 = 14.
-   - Right: 14. Wrong: 5 (“5 is how many birds there are now. The question asks how many birds there were at first.”) 4 (“You took away. This one asks you to add.”)
+1. Some birds sit on a log. Then 5 birds fly away. Now 3 birds are on the log. **How many birds were there at first?**
+   - Steps: Put back the birds that fly away: 3 + 5 = 8.
+   - Right: 8. Wrong: 5 (“5 is how many birds fly away. The question asks how many birds there were at first.”) 2 (“You took away. This one asks you to add.”)
+2. Some birds sit on a log. Then 3 birds fly away. Now 6 birds are on the log. **How many birds were there at first?**
+   - Steps: Put back the birds that fly away: 6 + 3 = 9.
+   - Right: 9. Wrong: 8 (“So close! You are just one off.”) 6 (“6 is how many birds there are now. The question asks how many birds there were at first.”)
+3. Some birds sit on a log. Then 8 birds fly away. Now 9 birds are on the log. **How many birds were there at first?**
+   - Steps: Put back the birds that fly away: 9 + 8 = 17.
+   - Right: 17. Wrong: 8 (“8 is how many birds fly away. The question asks how many birds there were at first.”) 1 (“You took away. This one asks you to add.”)
 4. Some birds sit on a log. Then 9 birds fly away. Now 7 birds are on the log. There are *3* cats by the door. **How many birds were there at first?**
    - Steps: Put back the birds that fly away: 7 + 9 = 16.
    - Right: 16. Wrong: 3 (“3 is how many cats there are. The question asks how many birds there were at first.”) 13 (“One number is extra. You do not need it.”)

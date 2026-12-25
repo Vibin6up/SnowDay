@@ -264,9 +264,9 @@ def steps():
         enter(b)
         for sk, g, cond in (("m5_order", 5, "/\\+ .*÷/.test(q.title)&&q.answers.some(a=>a.why)"), ("m3_perimeter", 3, "q.answers.some(a=>a.why)"), ("m2_sub100", 2, "q.model.steps.length>3&&q.answers.some(a=>a.why)"), ("m5_fracUnlike", 5, "q.answers.some(a=>a.why)"), ("m1_add20", 1, "q.answers.some(a=>a.why)"), ("m5_div", 5, "q.model.steps.length>6&&q.answers.some(a=>a.why)")):
             card(b, find(sk, g, cond)); open_ws(b); check(b.ev("document.querySelector('.ws-steps').hidden"), f"{sk}: steps nobody asked for"); room = b.ev("document.querySelector('.ws-board').clientHeight")
-            tool(b, "steps"); check(b.ev("__see('.ws-steps')") == "ok", f"{sk}: no steps"); check(b.ev(said) == b.ev("__ques.model.steps.map(s=>s.ask)"), f"{sk}: before the answer: {b.ev(said)}")
+            tool(b, "steps"); b.ev("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))"); check(b.ev("__see('.ws-steps')") == "ok", f"{sk}: no steps"); check(b.ev(said) == b.ev("__ques.model.steps.map(s=>s.ask)"), f"{sk}: before the answer: {b.ev(said)}")
             check(b.ev("(()=>{const s=document.querySelector('.ws-steps').getBoundingClientRect(),w=document.querySelector('.ws-board').getBoundingClientRect();return s.bottom<=w.top&&w.height>=150})()"), f"{sk}: the steps lie on the work")
-            tool(b, "steps"); check(b.ev("document.querySelector('.ws-steps').hidden&&document.querySelector('.ws-board').clientHeight") == room, f"{sk}: the board does not get its room back")
+            tool(b, "steps"); b.ev("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))"); check(b.ev("document.querySelector('.ws-steps').hidden&&document.querySelector('.ws-board').clientHeight") == room, f"{sk}: the board does not get its room back")
             b.ev("__ques.answers.length;SD.Whiteboard.close();SD.Whiteboard.open();0"); card(b, find(sk, g, cond)); open_ws(b); b.ev(miss); time.sleep(0.4)
             check(b.ev(said) == b.ev("__ques.model.steps.map(s=>s.say)"), f"{sk}: after a miss: {b.ev(said)}")
             told = b.ev("__ques.answers.find(a=>a.why).feedback"); check(told in b.ev("document.querySelector('.ws-feed').innerText"), f"{sk}: the mistake is not named"); check(b.ev("!document.querySelector('.ws-feed .q-why').getClientRects().length"), f"{sk}: the steps are told twice")

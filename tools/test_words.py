@@ -56,7 +56,7 @@ def fetch():
         t.blocked.clear(); t.slow.clear(); print(f"  {how}: ok", flush=True)
 
 # In the page: every story (or example of a skill), before the answer and after a miss, on the board and on the card. What is wrong comes back as a list.
-FITS = r"""window.__fits=async(items)=>{const out=[],nap=(ms)=>new Promise(r=>setTimeout(r,ms)),until=async(f,ms)=>{for(let t=0;t<ms&&!f();t+=25)await nap(25);return f()};
+FITS = r"""window.__fits=async(items)=>{const out=[],nap=(ms)=>new Promise(r=>setTimeout(r,ms)),raf=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),until=async(f,ms)=>{for(let t=0;t<ms&&!f();t+=25)await nap(25);return f()};
  const lines=(n,a,b)=>{const r=document.createRange();r.setStart(n,a);r.setEnd(n,b);return new Set([...r.getClientRects()].filter(x=>x.width>1).map(x=>Math.round(x.top/6))).size};
  // a sum, a remainder, or a number and its word, over two lines. Over 28 letters a sum may break before its = (Model.glue)
  const cut=(root)=>{const bad=[];if(!root)return bad;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode,t=n.data.replace(/\u00a0/g,' ');for(const m of t.matchAll(/[\d$▢][\d.,¢]*(?: [+−×÷=] [\d$▢][\d.,¢]*| R\d+)+|\d+¢? [a-z]+/g))if(m[0].length<=28&&lines(n,m.index,m.index+m[0].length)>1)bad.push('cut in two: '+m[0]);}
@@ -70,8 +70,8 @@ FITS = r"""window.__fits=async(items)=>{const out=[],nap=(ms)=>new Promise(r=>se
   SD.Q.cancel();SD.E.paused=true;SD.save.player.haste=[];SD.Q.round({count:1,question:q});await nap(30);card(q,false,bad);tell('card',bad);
   if(!await until(()=>!$i('qAnswers').classList.contains('wait'),9000)){tell('card',['the answers never open']);continue}
   $i('qBoardBtn').click();if(!await until(()=>SD.Whiteboard.isOpen()&&document.querySelector('.ws-tool[data-tool=steps]'),9000)){tell('board',['does not open']);continue}
-  if(q.model){document.querySelector('.ws-tool[data-tool=steps]').click();await nap(60);bad=[];steps(q,bad);bad.push(...cut(document.querySelector('.ws-picin')));tell('board',bad)}
-  const list=[...document.querySelectorAll('.ws-ans')],k=q.answers.map((a,i)=>[a.correct?-1:(a.feedback||'').length,i]).sort((a,b)=>b[0]-a[0])[0][1];list[k].click();await until(()=>!document.querySelector('.ws-check').disabled,5000);document.querySelector('.ws-check').click();if(!await until(()=>document.querySelector('#qFeed .fb-text'),5000)){tell('board',['no reason came']);SD.Whiteboard.close();continue}await nap(90);
+  if(q.model){document.querySelector('.ws-tool[data-tool=steps]').click();await raf();bad=[];steps(q,bad);bad.push(...cut(document.querySelector('.ws-picin')));tell('board',bad)}
+  const list=[...document.querySelectorAll('.ws-ans')],k=q.answers.map((a,i)=>[a.correct?-1:(a.feedback||'').length,i]).sort((a,b)=>b[0]-a[0])[0][1];list[k].click();await until(()=>!document.querySelector('.ws-check').disabled,5000);document.querySelector('.ws-check').click();if(!await until(()=>document.querySelector('#qFeed .fb-text'),5000)){tell('board',['no reason came']);SD.Whiteboard.close();continue}await raf();
   bad=[];if(q.model)steps(q,bad);const f=document.querySelector('.ws-feed');shows(f,'reason',bad);full(f,'the reason',bad);bad.push(...cut(f));shows(document.querySelector('.ws-next'),'Next',bad);tell('board after a miss',bad);
   SD.Whiteboard.close();await nap(60);bad=[];card(q,true,bad);tell('card after a miss',bad)}
  return out};"""

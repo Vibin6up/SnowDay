@@ -61,7 +61,7 @@ HELP = r"""(function(){const $=(i)=>document.getElementById(i);
   __reseed(1000+(T.mode==='write'?T.list.length:T.at));return q};
  window.__snaps=[];window.__asks=[];
  // what the voice is asked to say, with its pauses and any speed of its own (whether another line cuts it short is chance)
- window.__told=[];window.__watch=()=>{const say=SD.A.say;SD.A.say=function(...a){if(__tape.mode)__told.push(JSON.stringify(a));return say.apply(this,a)};const w=SD.Whiteboard.setQuestion;let was=null;SD.Whiteboard.setQuestion=function(q,m){if(q&&__tape.mode)[q.speak||q.title,...(q.parts||[]).map(x=>x.say)].forEach(x=>{if(x)__asks.push(x)});if(q&&q!==was&&__tape.mode)setTimeout(()=>{__snaps.push([q.title,m,__snap(),__words()])},700);was=q;return w.apply(this,arguments)};
+ window.__told=[];window.__watch=()=>{const say=SD.A.say;SD.A.say=function(...a){if(__tape.mode)__told.push(JSON.stringify(a));return say.apply(this,a)};const w=SD.Whiteboard.setQuestion;let was=null;SD.Whiteboard.setQuestion=function(q,m){if(q&&__tape.mode)[q.speak||q.title,...(q.parts||[]).map(x=>x.say)].forEach(x=>{if(x)__asks.push(x)});if(q&&q!==was&&__tape.mode)setTimeout(()=>{if(SD.Phone&&SD.Phone.fit)SD.Phone.fit();requestAnimationFrame(()=>requestAnimationFrame(()=>__snaps.push([q.title,m,__snap(),__words()])))},700);was=q;return w.apply(this,arguments)};
   const r=SD.UI.showResults;SD.UI.showResults=function(){const p=r.apply(this,arguments);if(__tape.mode)__snaps.push(['results','results',__snap(),__words()]);return p}};
 })();"""
 
