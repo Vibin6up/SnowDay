@@ -15,7 +15,10 @@
  *   lodgeChime()               wooden latch + warm brass cocoa-lodge door bell
  *   streakChime(step)          joyous major pentatonic ladder capped cleanly at 1..STREAK_MAX
  *   uiTick(kind)               soft warm marimba cue ("hover" | "press" | "confirm" | "back")
- *   getMood(), isInitialized(), isPaused(), isCalm(), isDucked(), getState(), streakFreq(step)
+ *   playRideFoley(kind, spd)   ride-matched foley ("skates" | "skis" | "snowboard" | "snowmobile" | "reindeer")
+ *   playPetQuirk(species)      gentle rate-limited melodic sparkle cue for pet idle quirks
+ *   setLodgeWarmth(k)          cozy fireplace/lodge proximity warmth layer (0..1)
+ *   getMood(), getLodgeWarmth(), isInitialized(), isPaused(), isCalm(), isDucked(), getState(), streakFreq(step)
  */
 (function (SD) {
   "use strict";
@@ -24,7 +27,12 @@
   // matching the original direct-to-destination ambient level within ~1 dB without boosting the standalone fallback path.
   const WIND_BASE = 0.068;
   const SHIMMER_BASE = 0.024;
+  const HEARTH_BASE = 0.062;
   const CALM_WIND_LP_MAX = 250; // sensoryCalm caps wind lowpass <= 250 Hz and silences shimmer
+  const CALM_HEARTH_LP_MAX = 175;
+  const HEARTH_CRACKLE_MIN_SEC = 0.9;
+  const HEARTH_CRACKLE_MAX_SEC = 2.6;
+  const PET_QUIRK_COOLDOWN_SEC = 1.8;
   const SFX_BUS_NORM = 1.65; // matches SD.A.sfxVolume() scale in js/core/audio.js
   const POLL_MS = 120;
   const STREAK_MAX = 12;
@@ -38,6 +46,37 @@
 
   const MOOD_LIST = Object.freeze(["morning", "midday", "afternoon", "twilight", "night", "aurora"]);
   const SURFACE_LIST = Object.freeze(["snow", "wood", "ice", "stone"]);
+  const RIDE_LIST = Object.freeze(["skates", "skis", "snowboard", "snowmobile", "reindeer"]);
+
+  const RIDE_ALIASES = Object.freeze({
+    skate: "skates",
+    ice_skates: "skates",
+    ski: "skis",
+    board: "snowboard",
+    snow_board: "snowboard",
+    mobile: "snowmobile",
+    snow_mobile: "snowmobile",
+    sledmobile: "snowmobile",
+    deer: "reindeer",
+    holiday_reindeer: "reindeer"
+  });
+
+  // Gentle species-matched melodic sparkle motifs: [f1, f2, f3 (0=skip), dur, peak, ratio, cut]
+  const PET_QUIRKS = Object.freeze({
+    fox:      Object.freeze([1318.51, 1567.98, 1975.53, 0.22, 0.024, 2.0, 2600]),
+    husky:    Object.freeze([587.33,  880.0,   0,       0.32, 0.026, 2.0, 1500]),
+    owl:      Object.freeze([392.0,   293.66,  0,       0.36, 0.028, 1.0, 950]),
+    penguin:  Object.freeze([1046.5,  1318.51, 1567.98, 0.18, 0.022, 3.0, 2400]),
+    cat:      Object.freeze([880.0,   1318.51, 0,       0.24, 0.022, 2.0, 2200]),
+    dog:      Object.freeze([523.25,  783.99,  0,       0.22, 0.026, 4.0, 1800]),
+    bunny:    Object.freeze([1567.98, 1760.0,  0,       0.17, 0.019, 2.0, 2800]),
+    bear:     Object.freeze([261.63,  392.0,   0,       0.30, 0.028, 4.0, 1100]),
+    reindeer: Object.freeze([1760.0,  2637.02, 0,       0.24, 0.020, 1.47, 3200]),
+    yeti:     Object.freeze([349.23,  523.25,  0,       0.28, 0.026, 2.0, 1200]),
+    cardinal: Object.freeze([1174.66, 1479.98, 1760.0,  0.19, 0.022, 2.0, 2700]),
+    snowman:  Object.freeze([783.99,  1046.5,  0,       0.20, 0.024, 4.0, 2000])
+  });
+  const DEFAULT_PET_QUIRK = Object.freeze([1046.5, 1318.51, 0, 0.22, 0.022, 2.0, 2200]);
 
   const MOOD_ALIASES = Object.freeze({
     dawn: "morning",
@@ -113,6 +152,11 @@
   // Deterministic lightweight jitter state (replaces Math.random churn, reproducible)
   let rngSeed = 0x2f6e2b1;
   let stepParity = 0;
+  let rideParity = 0;
+  let lodgeWarmth = 0;
+  let crackleCooldown = 1.4;
+  let lastPetQuirkAt = -999;
+  let petQuirkCount = 0;
 
   // Persistent ambient & bus nodes
   let noiseBuf = null;
@@ -123,6 +167,9 @@
   let windLpGain = null;
   let windBpGain = null;
   let windGain = null;
+  let hearthLp = null;
+  let hearthBp = null;
+  let hearthGain = null;
   let gustLfo = null;
   let gustFreqGain = null;
   let gustAmpGain = null;
@@ -145,8 +192,10 @@
   let lastQuiet = false;
   let lastCalm = false;
 
-  // Pre-allocated scratch for last stepSurface telemetry (optional inspection)
+  // Pre-allocated scratch telemetry (zero per-frame allocations)
   const lastStep = { surface: "snow", speed01: 0, cutoff: 0, attack: 0, gain: 0, dur: 0 };
+  const lastRide = { kind: "", speed01: 0, cutoff: 0, gain: 0, dur: 0 };
+  const lastPetQuirk = { species: "", time: -999, count: 0 };
 
   function clamp(v, lo, hi) {
     return v < lo ? lo : v > hi ? hi : v;
@@ -177,6 +226,32 @@
     if (typeof surface !== "string") return "snow";
     const key = surface.trim().toLowerCase();
     return SURFACES[key] ? key : "snow";
+  }
+
+  function normalizeRide(kind) {
+    if (typeof kind !== "string") return "";
+    const key = kind.trim().toLowerCase();
+    if (RIDE_LIST.indexOf(key) !== -1) return key;
+    if (RIDE_ALIASES[key]) return RIDE_ALIASES[key];
+    return "";
+  }
+
+  function disconnectSafe(n) {
+    if (n && typeof n.disconnect === "function") {
+      try { n.disconnect(); } catch (e) {}
+    }
+  }
+
+  function bindAutoCleanup(src, n1, n2, n3, n4) {
+    if (!src) return;
+    src.onended = function () {
+      src.onended = null;
+      disconnectSafe(src);
+      disconnectSafe(n1);
+      disconnectSafe(n2);
+      disconnectSafe(n3);
+      disconnectSafe(n4);
+    };
   }
 
   function safeRamp(param, target, now, tau) {
@@ -300,11 +375,25 @@
   }
 
   function targetWindLp(m, calm) {
-    return calm ? Math.min(m.windLp, CALM_WIND_LP_MAX) : m.windLp;
+    const warmed = m.windLp * (1 - lodgeWarmth * 0.34);
+    return calm ? Math.min(warmed, CALM_WIND_LP_MAX) : warmed;
+  }
+
+  function targetWindGain(m) {
+    // Stepping inside the cozy lodge gently hushes outside howling wind.
+    return WIND_BASE * m.windGain * (1 - lodgeWarmth * 0.42);
+  }
+
+  function targetHearthGain(calm) {
+    return HEARTH_BASE * lodgeWarmth * (calm ? 0.65 : 1.0);
+  }
+
+  function targetHearthLp(calm) {
+    return calm ? CALM_HEARTH_LP_MAX : 220 + lodgeWarmth * 45;
   }
 
   function targetShimmerGain(m, calm) {
-    return calm ? 0 : SHIMMER_BASE * m.shimmerGain;
+    return calm ? 0 : SHIMMER_BASE * m.shimmerGain * (1 - lodgeWarmth * 0.35);
   }
 
   function applyMoodParams(now, tau) {
@@ -316,7 +405,9 @@
     safeRamp(windBp.Q, m.windBpQ, now, tau);
     safeRamp(gustLfo.frequency, m.lfoHz, now, tau);
     safeRamp(gustFreqGain.gain, m.lfoDepth, now, tau);
-    safeRamp(windGain.gain, WIND_BASE * m.windGain, now, tau);
+    safeRamp(windGain.gain, targetWindGain(m), now, tau);
+    if (hearthLp) safeRamp(hearthLp.frequency, targetHearthLp(calm), now, tau);
+    if (hearthGain) safeRamp(hearthGain.gain, targetHearthGain(calm), now, tau);
     safeRamp(shimmerOsc1.frequency, m.f1, now, tau);
     safeRamp(shimmerOsc2.frequency, m.f2, now, tau);
     safeRamp(shimmerOsc3.frequency, m.f3, now, tau);
@@ -379,6 +470,8 @@
       const m = MOODS[mood];
       const filterTau = calm ? 0.18 : 0.45;
       safeRamp(windLp.frequency, targetWindLp(m, calm), now, filterTau);
+      if (hearthLp) safeRamp(hearthLp.frequency, targetHearthLp(calm), now, filterTau);
+      if (hearthGain) safeRamp(hearthGain.gain, targetHearthGain(calm), now, filterTau);
       safeRamp(shimmerGain.gain, targetShimmerGain(m, calm), now, filterTau);
     }
   }
@@ -409,6 +502,7 @@
     src.connect(flt);
     flt.connect(g);
     g.connect(out || foleyDuck);
+    bindAutoCleanup(src, flt, g);
     const offset = nextRand() * 1.4;
     try { src.start(t, offset); } catch (e) { src.start(t); }
     src.stop(t + dur + 0.04);
@@ -418,6 +512,7 @@
   function playTone(t, type, f0, f1, dur, peak, att, cut, out) {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
+    let lp = null;
     osc.type = type;
     safeSet(osc.frequency, f0, t);
     if (f1 && f1 !== f0) safeExp(osc.frequency, f1, t + dur);
@@ -426,7 +521,7 @@
     safeExp(g.gain, Math.max(peak, 0.0002), t + a);
     safeExp(g.gain, 0.0001, t + dur);
     if (cut) {
-      const lp = ctx.createBiquadFilter();
+      lp = ctx.createBiquadFilter();
       lp.type = "lowpass";
       lp.frequency.value = cut;
       osc.connect(lp);
@@ -435,6 +530,7 @@
       osc.connect(g);
     }
     g.connect(out || foleyDuck);
+    bindAutoCleanup(osc, lp, g);
     osc.start(t);
     osc.stop(t + dur + 0.04);
     return { osc, g };
@@ -445,6 +541,7 @@
     const mod = ctx.createOscillator();
     const mg = ctx.createGain();
     const g = ctx.createGain();
+    let lp = null;
     car.type = "sine";
     mod.type = "sine";
     safeSet(car.frequency, freq, t);
@@ -457,7 +554,7 @@
     safeExp(g.gain, Math.max(peak, 0.0002), t + 0.004);
     safeExp(g.gain, 0.0001, t + dur);
     if (cut) {
-      const lp = ctx.createBiquadFilter();
+      lp = ctx.createBiquadFilter();
       lp.type = "lowpass";
       lp.frequency.value = cut;
       car.connect(lp);
@@ -466,6 +563,7 @@
       car.connect(g);
     }
     g.connect(out || foleyDuck);
+    bindAutoCleanup(car, mod, mg, lp, g);
     car.start(t);
     mod.start(t);
     car.stop(t + dur + 0.04);
@@ -513,6 +611,7 @@
     sources.length = 0;
     noiseBuf = null;
     windLp = windBp = windLpGain = windBpGain = windGain = null;
+    hearthLp = hearthBp = hearthGain = null;
     gustLfo = gustFreqGain = gustAmpGain = null;
     shimmerOsc1 = shimmerOsc2 = shimmerOsc3 = shimmerLfo = shimmerGain = null;
     ambDuck = ambBus = foleyDuck = foleyBus = null;
@@ -523,6 +622,8 @@
     lastAmbTarget = -1;
     lastFoleyTarget = -1;
     lastCalm = false;
+    lastPetQuirkAt = -999;
+    crackleCooldown = 1.4;
   }
 
   function init(audioCtx) {
@@ -584,7 +685,7 @@
       windBpGain = track(ctx.createGain());
       windBpGain.gain.value = 0.44;
       windGain = track(ctx.createGain());
-      windGain.gain.value = WIND_BASE * m.windGain;
+      windGain.gain.value = targetWindGain(m);
 
       gustLfo = trackSrc(ctx.createOscillator());
       gustLfo.type = "sine";
@@ -606,6 +707,33 @@
       windBp.connect(windBpGain);
       windBpGain.connect(windGain);
       windGain.connect(ambDuck);
+
+      // Persistent cozy fireplace/lodge warmth branch reusing windSrc (zero extra persistent sources)
+      hearthLp = track(ctx.createBiquadFilter());
+      hearthLp.type = "lowpass";
+      hearthLp.Q.value = 0.7;
+      hearthLp.frequency.value = targetHearthLp(calmNow);
+
+      hearthBp = track(ctx.createBiquadFilter());
+      hearthBp.type = "bandpass";
+      hearthBp.Q.value = 1.1;
+      hearthBp.frequency.value = 340;
+
+      const hearthLpGain = track(ctx.createGain());
+      hearthLpGain.gain.value = 0.78;
+      const hearthBpGain = track(ctx.createGain());
+      hearthBpGain.gain.value = 0.22;
+
+      hearthGain = track(ctx.createGain());
+      hearthGain.gain.value = targetHearthGain(calmNow);
+
+      windSrc.connect(hearthLp);
+      hearthLp.connect(hearthLpGain);
+      hearthLpGain.connect(hearthGain);
+      windSrc.connect(hearthBp);
+      hearthBp.connect(hearthBpGain);
+      hearthBpGain.connect(hearthGain);
+      hearthGain.connect(ambDuck);
 
       // Persistent crystalline bell shimmer (3 pure harmonics gently modulated by slow drift LFO)
       shimmerGain = track(ctx.createGain());
@@ -683,8 +811,47 @@
     return readCalm();
   }
 
-  function update() {
-    if (initialized) syncDuck(false);
+  function setLodgeWarmth(k) {
+    const v = +k;
+    lodgeWarmth = Number.isFinite(v) ? clamp(v, 0, 1) : 0;
+    if (initialized && ctx) {
+      const now = nowTime();
+      const calm = readCalm();
+      const m = MOODS[mood];
+      const tau = 0.35;
+      if (hearthLp) safeRamp(hearthLp.frequency, targetHearthLp(calm), now, tau);
+      if (hearthGain) safeRamp(hearthGain.gain, targetHearthGain(calm), now, tau);
+      safeRamp(windLp.frequency, targetWindLp(m, calm), now, tau);
+      safeRamp(windGain.gain, targetWindGain(m), now, tau);
+      safeRamp(shimmerGain.gain, targetShimmerGain(m, calm), now, tau);
+    }
+    return lodgeWarmth;
+  }
+
+  function emitHearthCrackle() {
+    if (!initialized || !ctx || !noiseBuf || !ambDuck) return;
+    if (paused || readHidden() || readQuietStart() || readCalm()) return;
+    if (lodgeWarmth < 0.25 || lastAmbTarget <= 0.001) return;
+    const t = nowTime();
+    const peak = 0.018 * lodgeWarmth * vary(0.25);
+    const freq = (1650 + nextRand() * 1450);
+    playNoise(t, 0.026, peak, "bandpass", freq, freq * 0.72, 3.2, 0.002, ambDuck);
+    if (nextRand() < 0.42) {
+      playNoise(t + 0.055 + nextRand() * 0.04, 0.018, peak * 0.65, "bandpass", freq * 1.18, 0, 3.6, 0.002, ambDuck);
+    }
+  }
+
+  function update(dt) {
+    if (!initialized) return;
+    syncDuck(false);
+    const step = +dt;
+    if (lodgeWarmth >= 0.25 && !paused && !lastCalm && Number.isFinite(step) && step > 0) {
+      crackleCooldown -= step > 0.1 ? 0.1 : step;
+      if (crackleCooldown <= 0) {
+        crackleCooldown = HEARTH_CRACKLE_MIN_SEC + (HEARTH_CRACKLE_MAX_SEC - HEARTH_CRACKLE_MIN_SEC) * nextRand();
+        emitHearthCrackle();
+      }
+    }
   }
 
   function streakFreq(step) {
@@ -848,14 +1015,125 @@
     return true;
   }
 
+  function playRideFoley(rideKind, speed01) {
+    if (!foleyReady()) return false;
+    const kind = normalizeRide(rideKind);
+    if (!kind) return false;
+    const spd = speed01 === undefined || speed01 === null ? 0.5 : clamp(+speed01 || 0, 0, 1);
+    const calm = readCalm();
+    const calmScale = calm ? 0.55 : 1.0;
+    const dir = rideParity ? 1 : -1;
+    rideParity ^= 1;
+    const k = vary(0.035);
+    const t = nowTime();
+
+    let cutoff = 0;
+    let gain = 0;
+    let dur = 0.12;
+
+    if (kind === "skates") {
+      // Crisp ice-glide shimmer + delicate blade whisper
+      cutoff = (2600 + 2800 * spd) * k;
+      if (calm && cutoff > 2400) cutoff = 2400;
+      gain = (0.018 + 0.048 * spd) * calmScale;
+      dur = 0.14 + 0.08 * spd;
+      const out = makePan(-0.22 * dir, 0.22 * dir, t, dur);
+      playNoise(t, dur, gain, "bandpass", cutoff, cutoff * 1.12, 3.4, 0.018, out);
+      if (!calm) {
+        playTone(t + 0.01, "sine", (1860 + 620 * spd) * k, (1720 + 520 * spd) * k, dur * 0.72, gain * 0.28, 0.014, 3400, out);
+      }
+    } else if (kind === "skis") {
+      // Silky airy powder-swish with gentle lateral pan
+      cutoff = (920 + 1280 * spd) * k;
+      if (calm && cutoff > 1650) cutoff = 1650;
+      gain = (0.024 + 0.062 * spd) * calmScale;
+      dur = 0.18 + 0.11 * spd;
+      const out = makePan(-0.3 * dir, 0.3 * dir, t, dur);
+      playNoise(t, dur, gain, "bandpass", cutoff * 0.85, cutoff * 1.15, 1.35, 0.032, out);
+      playNoise(t + 0.02, dur * 0.76, gain * 0.35, "highpass", calm ? 2200 : 3400, 0, 0.7, 0.028, out);
+    } else if (kind === "snowboard") {
+      // Deep edged snow carve whoosh sweeping left/right
+      cutoff = (440 + 780 * spd) * k;
+      if (calm && cutoff > 1050) cutoff = 1050;
+      gain = (0.030 + 0.072 * spd) * calmScale;
+      dur = 0.20 + 0.12 * spd;
+      const out = makePan(-0.42 * dir, 0.42 * dir, t, dur);
+      playNoise(t, dur, gain, "bandpass", cutoff * 1.22, cutoff * 0.72, 1.75, 0.026, out);
+      playNoise(t, dur * 0.92, gain * 0.56, "lowpass", (190 + 160 * spd) * k, 0, 0.9, 0.02, out);
+    } else if (kind === "snowmobile") {
+      // Friendly warm low purr (gentle, muffled, never harsh)
+      cutoff = (210 + 340 * spd) * k;
+      if (calm && cutoff > 320) cutoff = 320;
+      gain = (0.022 + 0.044 * spd) * calmScale;
+      dur = 0.16 + 0.06 * spd;
+      const baseHz = (52 + 56 * spd) * k;
+      playTone(t, "triangle", baseHz, baseHz * (1.03 + 0.04 * spd), dur, gain, 0.022, cutoff, foleyDuck);
+      playTone(t, "sawtooth", baseHz * 0.5, baseHz * 0.52, dur, gain * 0.36, 0.024, cutoff * 0.85, foleyDuck);
+      playNoise(t, dur, gain * 0.32, "lowpass", cutoff * 0.9, 0, 0.85, 0.02, foleyDuck);
+    } else {
+      // Reindeer: soft hoof-snow thump + sweet sleigh-bell jingle
+      cutoff = (2100 + 1100 * spd) * k;
+      if (calm && cutoff > 1800) cutoff = 1800;
+      gain = (0.020 + 0.038 * spd) * calmScale;
+      dur = 0.24 + 0.08 * spd;
+      playNoise(t, 0.09, gain * 0.95, "bandpass", (820 + 480 * spd) * k, 0, 1.4, 0.008, foleyDuck);
+      playTone(t, "sine", 132 * k, 64 * k, 0.085, gain * 0.72, 0.004, 420, foleyDuck);
+      const bellPeak = gain * (calm ? 0.32 : 0.62);
+      const bellCut = calm ? 1750 : 0;
+      playFmBell(t + 0.015, 2093.0 * k, 0.18 + 0.07 * spd, bellPeak, 1.47, 1.6, foleyDuck, bellCut);
+      playFmBell(t + 0.055, 2637.02 * k, 0.16 + 0.06 * spd, bellPeak * 0.78, 1.47, 1.5, foleyDuck, bellCut);
+      if (spd > 0.45 && !calm) {
+        playFmBell(t + 0.095, 3135.96 * k, 0.15, bellPeak * 0.56, 1.47, 1.4, foleyDuck, bellCut);
+      }
+    }
+
+    lastRide.kind = kind;
+    lastRide.speed01 = spd;
+    lastRide.cutoff = cutoff;
+    lastRide.gain = gain;
+    lastRide.dur = dur;
+    return true;
+  }
+
+  function playPetQuirk(species) {
+    if (!foleyReady()) return false;
+    const t = nowTime();
+    if (t - lastPetQuirkAt < PET_QUIRK_COOLDOWN_SEC) return false;
+    const key = typeof species === "string" ? species.trim().toLowerCase() : "";
+    const p = PET_QUIRKS[key] || DEFAULT_PET_QUIRK;
+    const calm = readCalm();
+    const k = vary(0.015);
+    const peak = p[4] * (calm ? 0.45 : 1.0);
+    const cut = calm ? Math.min(p[6], 1500) : p[6];
+    const noteDur = p[3];
+
+    playFmBell(t, p[0] * k, noteDur, peak, p[5], 0.45, foleyDuck, cut);
+    if (p[1] > 0) {
+      playFmBell(t + 0.065, p[1] * k, noteDur * 0.95, peak * 0.88, p[5], 0.42, foleyDuck, cut);
+    }
+    if (p[2] > 0 && !calm) {
+      playFmBell(t + 0.125, p[2] * k, noteDur * 1.05, peak * 0.74, p[5], 0.40, foleyDuck, cut);
+    }
+
+    lastPetQuirkAt = t;
+    petQuirkCount++;
+    lastPetQuirk.species = PET_QUIRKS[key] ? key : "default";
+    lastPetQuirk.time = t;
+    lastPetQuirk.count = petQuirkCount;
+    return true;
+  }
+
   const Soundscape = {
     MOODS: MOOD_LIST,
     SURFACES: SURFACE_LIST,
+    RIDES: RIDE_LIST,
     STREAK_MAX,
+    PET_QUIRK_COOLDOWN_SEC,
     init,
     setMood,
     setPaused,
     setCalm,
+    setLodgeWarmth,
     syncDuck,
     update,
     dispose,
@@ -867,8 +1145,11 @@
     lodgeChime,
     streakChime,
     uiTick,
+    playRideFoley,
+    playPetQuirk,
     streakFreq,
     getMood: () => mood,
+    getLodgeWarmth: () => lodgeWarmth,
     isInitialized: () => initialized,
     isPaused: () => paused,
     isCalm: () => readCalm(),
@@ -882,6 +1163,7 @@
       isSpeaking: lastSpeak,
       cardOpen: lastCard,
       quietStart: lastQuiet,
+      lodgeWarmth,
       ambTarget: lastAmbTarget,
       foleyTarget: lastFoleyTarget,
       ambUsesSharedIn,
@@ -895,6 +1177,18 @@
         attack: lastStep.attack,
         gain: lastStep.gain,
         dur: lastStep.dur
+      },
+      lastRide: {
+        kind: lastRide.kind,
+        speed01: lastRide.speed01,
+        cutoff: lastRide.cutoff,
+        gain: lastRide.gain,
+        dur: lastRide.dur
+      },
+      lastPetQuirk: {
+        species: lastPetQuirk.species,
+        time: lastPetQuirk.time,
+        count: lastPetQuirk.count
       }
     })
   };

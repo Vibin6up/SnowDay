@@ -33,6 +33,15 @@ window.SD = window.SD || {};
   ];
   const PULSE_OPTS = { duration: 180, easing: "ease-out" };
 
+  const STREAK_KF = [
+    { transform: "scale(1)" },
+    { transform: "scale(0.95)", offset: 0.2 },
+    { transform: "scale(1.11)", offset: 0.55 },
+    { transform: "scale(1)" }
+  ];
+  const STREAK_OPTS = { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+  const SPARK_GLYPHS = ["\u2726", "\u2727", "\u2605", "\u2744"];
+
   // Block negative, punishing, or shaming words in floating callouts.
   const NEGATIVE_RE = /\b(?:wrong|bad|fail\w*|loser|lose|lost|stupid|dumb|idiot|moron|terrible|awful|horrible|pathetic|trash|garbage|sucks?|hate|ugly|worst|useless|hopeless|worthless|penalt\w*|punish\w*|shame\w*|embarrass\w*|careless|lazy|weak|clumsy|nope|oops|boo|yuck|gross|mistake\w*|incorrect|error|miss|missed|too\s+slow|too\s+late|try\s+harder|do\s+better|you\s+lose|game\s+over)\b/i;
   const NEGATIVE_NUM_RE = /^\s*-\s*\d/;
@@ -73,13 +82,18 @@ window.SD = window.SD || {};
   let confettiCursor = 0;
   let randSeed = 0x51a7f3c9;
 
-  // Final-5s timer pulse state.
+  // Final-5s timer pulse & streak anticipation state.
   let lastPulseSec = -1;
   let lastPulseEl = null;
   let lastPulseAnim = null;
   let fallbackPulseActive = false;
   let fallbackPulseAge = 0;
   const FALLBACK_PULSE_DUR = 0.22;
+  let lastStreakEl = null;
+  let lastStreakAnim = null;
+  let fallbackStreakActive = false;
+  let fallbackStreakAge = 0;
+  const FALLBACK_STREAK_DUR = 0.24;
 
   function round1(n) { return Math.round(n * 10) / 10; }
   function round2(n) { return Math.round(n * 100) / 100; }
@@ -202,7 +216,8 @@ window.SD = window.SD || {};
         vx: 0,
         vy: 0,
         age: 0,
-        life: STATIC_LIFE
+        life: STATIC_LIFE,
+        peakScale: 1.14
       };
     }
     calloutPool = pool;
@@ -238,7 +253,8 @@ window.SD = window.SD || {};
         vrot: 0,
         phase: 0,
         age: 0,
-        life: 1.3
+        life: 1.3,
+        peakOpacity: 1.0
       };
     }
     confettiPool = pool;
@@ -293,6 +309,16 @@ window.SD = window.SD || {};
     lastPulseSec = -1;
     fallbackPulseActive = false;
     fallbackPulseAge = 0;
+    if (lastStreakAnim && typeof lastStreakAnim.cancel === "function") {
+      try { lastStreakAnim.cancel(); } catch (_) {}
+    }
+    if (fallbackStreakActive && lastStreakEl && lastStreakEl.style) {
+      lastStreakEl.style.transform = "";
+    }
+    lastStreakAnim = null;
+    lastStreakEl = null;
+    fallbackStreakActive = false;
+    fallbackStreakAge = 0;
   }
 
   /** Reset all transient juice state on game exit (keeps calm/reduceMotion prefs). */
@@ -476,6 +502,8 @@ window.SD = window.SD || {};
     slot.vx = opts && Number.isFinite(+opts.vx) ? +opts.vx : (nextRand() - 0.5) * 20;
     slot.vy = opts && Number.isFinite(+opts.vy) ? +opts.vy : -72;
     slot.life = opts && Number.isFinite(+opts.life) ? clamp(+opts.life, 0.25, 2.5) : STATIC_LIFE;
+    const rawStreak = opts && Number.isFinite(+opts.streak) ? clamp(Math.floor(+opts.streak), 0, 12) : 0;
+    slot.peakScale = 1.12 + Math.min(0.06, rawStreak * 0.008);
     applyCalloutStyle(slot, 0.78, 0.95);
     return idx;
   }
@@ -502,6 +530,7 @@ window.SD = window.SD || {};
       slot.rot = 0;
       slot.vrot = 0;
       slot.life = STATIC_LIFE;
+      slot.peakOpacity = 1.0;
       if (slot.el && slot.el.style) {
         slot.el.style.transform = "translate3d(" + round1(slot.x) + "px," + round1(slot.y) + "px,0) translate(-50%,-50%)";
         slot.el.style.opacity = "1";
@@ -533,9 +562,102 @@ window.SD = window.SD || {};
       slot.vrot = (nextRand() - 0.5) * 260;
       slot.phase = nextRand() * Math.PI * 2;
       slot.life = 1.1 + nextRand() * 0.55;
+      slot.peakOpacity = 1.0;
       applyConfettiStyle(slot, 1.0, 1.0);
     }
     return total;
+  }
+
+  /** Gentle screen-safe celebration sparks scaled softly by combo streak (zero harsh flash,
+   *  reuses the fixed 32-slot pool; shows one static ★ opacity-only fade in calm/reduceMotion). */
+  function streakSpark(streak, x, y) {
+    const s = Number(streak);
+    if (!Number.isFinite(s) || s <= 0) return 0;
+    const level = clamp(Math.floor(s), 1, 12);
+    const pool = ensureConfettiPool();
+    if (!pool) return 0;
+    if (isSuppressed()) {
+      const slot = pool[confettiCursor];
+      confettiCursor = (confettiCursor + 1) % CONFETTI_POOL_SIZE;
+      if (slot.glyph !== STATIC_STAR) {
+        slot.glyph = STATIC_STAR;
+        slot.el.textContent = STATIC_STAR;
+      }
+      slot.active = true;
+      slot.staticMode = true;
+      slot.age = 0;
+      slot.x = Math.round(getViewportWidth() * 0.5);
+      slot.y = Math.round(getViewportHeight() * 0.24);
+      slot.vx = 0;
+      slot.vy = 0;
+      slot.rot = 0;
+      slot.vrot = 0;
+      slot.life = STATIC_LIFE;
+      slot.peakOpacity = 0.86;
+      if (slot.el && slot.el.style) {
+        slot.el.style.transform = "translate3d(" + round1(slot.x) + "px," + round1(slot.y) + "px,0) translate(-50%,-50%)";
+        slot.el.style.opacity = "0.86";
+      }
+      return 1;
+    }
+    const cx = Number.isFinite(+x) ? +x : Math.round(getViewportWidth() * 0.5);
+    const cy = Number.isFinite(+y) ? +y : Math.round(getViewportHeight() * 0.30);
+    const count = Math.min(12, 3 + level * 2);
+    const baseSpeed = 78 + level * 11;
+    for (let i = 0; i < count; i++) {
+      const idx = confettiCursor;
+      const slot = pool[idx];
+      confettiCursor = (confettiCursor + 1) % CONFETTI_POOL_SIZE;
+      const wantGlyph = SPARK_GLYPHS[i % SPARK_GLYPHS.length];
+      if (slot.glyph !== wantGlyph) {
+        slot.glyph = wantGlyph;
+        slot.el.textContent = wantGlyph;
+      }
+      const angle = (i / count) * Math.PI * 2 + (nextRand() - 0.5) * 0.4;
+      const speed = baseSpeed * (0.72 + nextRand() * 0.48);
+      slot.active = true;
+      slot.staticMode = false;
+      slot.age = 0;
+      slot.x = cx + (nextRand() - 0.5) * 18;
+      slot.y = cy + (nextRand() - 0.5) * 14;
+      slot.vx = Math.cos(angle) * speed;
+      slot.vy = Math.sin(angle) * speed - 35;
+      slot.rot = nextRand() * 180;
+      slot.vrot = (nextRand() - 0.5) * 140;
+      slot.phase = nextRand() * Math.PI * 2;
+      slot.life = 0.58 + nextRand() * 0.32;
+      slot.peakOpacity = 0.86;
+      applyConfettiStyle(slot, 0.82, 0.86);
+    }
+    return count;
+  }
+
+  /** Gentle anticipation bounce for a combo-streak badge element (compositor-only transform,
+   *  strictly suppressed in calm/reduceMotion, zero harsh flash). */
+  function streakAnticipation(streak, el) {
+    const s = Number(streak);
+    if (!Number.isFinite(s) || s <= 0 || !el || isSuppressed()) return null;
+    if (typeof el.animate === "function") {
+      if (lastStreakAnim && typeof lastStreakAnim.cancel === "function") {
+        try { lastStreakAnim.cancel(); } catch (_) {}
+      }
+      lastStreakEl = el;
+      try {
+        lastStreakAnim = el.animate(STREAK_KF, STREAK_OPTS) || null;
+        return lastStreakAnim;
+      } catch (_) {
+        lastStreakAnim = null;
+        return null;
+      }
+    }
+    if (el.style) {
+      lastStreakEl = el;
+      fallbackStreakActive = true;
+      fallbackStreakAge = 0;
+      el.style.transform = "scale(1.1)";
+      return true;
+    }
+    return null;
   }
 
   /** Gentle final-5s timer pulse helper (deduped per second, delegates to SD.Feel). */
@@ -624,12 +746,13 @@ window.SD = window.SD || {};
         slot.x += slot.vx * dt;
         slot.y += slot.vy * dt;
         slot.vy *= Math.max(0, 1 - 1.8 * dt);
+        const peakS = slot.peakScale || 1.14;
         let scale = 1;
         if (p < 0.16) {
           const t = p / 0.16;
-          scale = 0.72 + 0.42 * (1 - (1 - t) * (1 - t));
+          scale = 0.72 + (peakS - 0.72) * (1 - (1 - t) * (1 - t));
         } else if (p < 0.34) {
-          scale = 1.14 - 0.14 * ((p - 0.16) / 0.18);
+          scale = peakS - (peakS - 1) * ((p - 0.16) / 0.18);
         }
         const opacity = p < 0.1 ? p / 0.1 : (p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35);
         applyCalloutStyle(slot, scale, Math.max(0, opacity));
@@ -648,7 +771,8 @@ window.SD = window.SD || {};
             continue;
           }
           if (slot.el && slot.el.style) {
-            slot.el.style.opacity = String(round2(staticFadeOpacity(slot.age / slot.life)));
+            const pOp = slot.peakOpacity || 1.0;
+            slot.el.style.opacity = String(round2(staticFadeOpacity(slot.age / slot.life) * pOp));
           }
           continue;
         }
@@ -667,7 +791,8 @@ window.SD = window.SD || {};
         slot.x += (slot.vx + Math.sin(slot.age * 6.5 + slot.phase) * 36) * dt;
         slot.y += slot.vy * dt;
         slot.rot += slot.vrot * dt;
-        const opacity = p < 0.72 ? 1 : Math.max(0, 1 - (p - 0.72) / 0.28);
+        const pOp = slot.peakOpacity || 1.0;
+        const opacity = (p < 0.72 ? 1 : Math.max(0, 1 - (p - 0.72) / 0.28)) * pOp;
         const scale = 0.85 + 0.25 * (1 - p);
         applyConfettiStyle(slot, scale, opacity);
       }
@@ -682,6 +807,18 @@ window.SD = window.SD || {};
         const p = fallbackPulseAge / FALLBACK_PULSE_DUR;
         const s = 1 + 0.07 * (1 - p);
         lastPulseEl.style.transform = "scale(" + round2(s) + ")";
+      }
+    }
+
+    if (!suppressed && fallbackStreakActive && lastStreakEl && lastStreakEl.style) {
+      fallbackStreakAge += dt;
+      if (fallbackStreakAge >= FALLBACK_STREAK_DUR) {
+        fallbackStreakActive = false;
+        lastStreakEl.style.transform = "";
+      } else {
+        const p = fallbackStreakAge / FALLBACK_STREAK_DUR;
+        const s = p < 0.22 ? 1 - 0.05 * (p / 0.22) : 0.95 + 0.15 * Math.sin(((p - 0.22) / 0.78) * Math.PI);
+        lastStreakEl.style.transform = "scale(" + round2(s) + ")";
       }
     }
   }
@@ -718,6 +855,8 @@ window.SD = window.SD || {};
     sampleKick,
     callout,
     confetti,
+    streakSpark,
+    streakAnticipation,
     timerPulse,
     update,
     mount,

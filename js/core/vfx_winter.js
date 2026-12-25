@@ -12,6 +12,7 @@
   var KIND_SMOKE = 1;
   var KIND_STAR = 2;
   var KIND_POWDER = 3;
+  var KIND_SPARKLE = 4;
 
   var DEFAULT_MAX_POOL = 384;
   var DEFAULT_MAX_ANCHORS = 64;
@@ -98,16 +99,21 @@
     "  float rayA = pow(max(0.5 + 0.5 * sin(u * 72.0 + foldA * 2.2 + t * 0.52), 0.0), 2.4);",
     "  float rayB = pow(max(0.5 + 0.5 * cos(u * 124.0 - foldB * 1.6 - t * 0.44), 0.0), 2.1);",
     "  float rays = 0.22 + 0.58 * rayA + 0.36 * rayA * rayB + 0.16 * rayB;",
-    "  float curtain = (0.48 + 0.52 * (0.5 + 0.5 * foldA)) * rays;",
+    "  float shimmerWave = 0.86 + 0.14 * sin(u * 14.0 - t * 0.38 + vBand * 3.1);",
+    "  float curtain = (0.48 + 0.52 * (0.5 + 0.5 * foldA)) * rays * shimmerWave;",
     "  float body = (vertFade * curtain * 0.78 + lowerHem * (0.55 + 0.45 * rayA)) * endFade;",
-    "  vec3 colEm = vec3(0.18, 0.98, 0.66);",
-    "  vec3 colCy = vec3(0.24, 0.86, 1.0);",
-    "  vec3 colVi = vec3(0.68, 0.38, 0.98);",
-    "  vec3 colPrimary = mix(colEm, colCy, smoothstep(0.14, 0.46, v));",
-    "  colPrimary = mix(colPrimary, colVi, smoothstep(0.42, 0.86, v));",
-    "  vec3 colSecond = mix(colCy, colVi, smoothstep(0.16, 0.74, v));",
-    "  vec3 col = mix(colPrimary, colSecond, vBand * 0.65);",
-    "  float bandBoost = mix(1.0, 0.76, vBand);",
+    "  vec3 colEm = vec3(0.14, 0.98, 0.68);",
+    "  vec3 colCy = vec3(0.22, 0.88, 1.0);",
+    "  vec3 colVi = vec3(0.64, 0.38, 0.98);",
+    "  vec3 colRose = vec3(0.92, 0.42, 0.78);",
+    "  vec3 colPrimary = mix(colEm, colCy, smoothstep(0.12, 0.44, v));",
+    "  colPrimary = mix(colPrimary, colVi, smoothstep(0.40, 0.76, v));",
+    "  colPrimary = mix(colPrimary, colRose, smoothstep(0.68, 0.96, v) * (0.35 + 0.65 * rayB));",
+    "  vec3 colSecond = mix(colCy, colVi, smoothstep(0.14, 0.66, v));",
+    "  colSecond = mix(colSecond, colRose, smoothstep(0.58, 0.95, v) * 0.55);",
+    "  vec3 col = mix(colPrimary, colSecond, vBand * 0.62);",
+    "  col = mix(col, vec3(0.62, 1.0, 0.86), lowerHem * 0.32);",
+    "  float bandBoost = mix(1.0, 0.78, vBand);",
     "  float lum = clamp(body * bandBoost * uAlpha * 0.78, 0.0, 0.78);",
     "  if (lum < 0.004) discard;",
     "  gl_FragColor = vec4(col * lum, lum);",
@@ -190,13 +196,24 @@
     "    a = mask * vAlpha;",
     "    if (a < 0.003) discard;",
     "    gl_FragColor = vec4(col * a, 0.0);",
-    "  } else {",
+    "  } else if (vKind < 3.5) {",
     "    float base = pow(max(1.0 - r, 0.0), 1.55);",
     "    float crisp = exp(-r2 * 4.2);",
     "    float mask = clamp(base * 0.65 + crisp * 0.50, 0.0, 1.0) * (1.0 - smoothstep(0.82, 1.0, r));",
     "    a = mask * vAlpha;",
     "    if (a < 0.003) discard;",
     "    gl_FragColor = vec4(col * a, a);",
+    "  } else {",
+    "    vec2 ap = abs(p);",
+    "    float glintH = exp(-ap.y * 14.0) * max(1.0 - ap.x * 1.05, 0.0);",
+    "    float glintV = exp(-ap.x * 14.0) * max(1.0 - ap.y * 1.05, 0.0);",
+    "    float dotC = exp(-r2 * 22.0);",
+    "    float halo = exp(-r2 * 5.2) * 0.25;",
+    "    float mask = clamp(dotC * 0.95 + (glintH + glintV) * 0.72 + halo, 0.0, 1.0);",
+    "    col = mix(vColor, vec3(0.95, 0.98, 1.0), clamp(dotC * 0.72 + 0.12, 0.0, 1.0));",
+    "    a = mask * vAlpha;",
+    "    if (a < 0.003) discard;",
+    "    gl_FragColor = vec4(col * a, 0.0);",
     "  }",
     "}"
   ].join("\n");
@@ -321,8 +338,10 @@
   var transientCursor = 0;
   var recycledCount = 0;
   var lastHadInstances = false;
+  var sparkleAcc = 0.0;
+  var SPARKLE_RATE = 2.6;
 
-  var activeTotal = 0, activeGlow = 0, activeSmoke = 0, activeStars = 0, activePowder = 0;
+  var activeTotal = 0, activeGlow = 0, activeSmoke = 0, activeStars = 0, activePowder = 0, activeSparkles = 0;
 
   /* SOA particle pool (allocated once at mount) */
   var pActive = null, pKind = null;
@@ -389,11 +408,45 @@
 
   function clearBurstParticles() {
     if (!pActive) return;
+    sparkleAcc = 0.0;
     for (var i = 0; i < maxPool; i++) {
-      if (pActive[i] && (pKind[i] === KIND_STAR || pKind[i] === KIND_POWDER)) {
+      if (pActive[i] && (pKind[i] === KIND_STAR || pKind[i] === KIND_POWDER || pKind[i] === KIND_SPARKLE)) {
         pActive[i] = 0;
       }
     }
+  }
+
+  function spawnSparkle(cx, cy, cz) {
+    if (!mounted || !pActive || poolCap <= 0) return false;
+    var slot = allocTransientSlot();
+    if (slot < 0) return false;
+    pActive[slot] = 1;
+    pKind[slot] = KIND_SPARKLE;
+    px[slot] = cx + randRange(-18.0, 18.0);
+    py[slot] = cy + randRange(1.2, 11.0);
+    pz[slot] = cz + randRange(-18.0, 18.0);
+    vx[slot] = randRange(-0.22, 0.22);
+    vy[slot] = randRange(-0.28, -0.06);
+    vz[slot] = randRange(-0.22, 0.22);
+    pAge[slot] = 0.0;
+    pLife[slot] = randRange(1.8, 3.2);
+    pSize[slot] = randRange(0.20, 0.36);
+    pEndSize[slot] = randRange(0.10, 0.22);
+    pStretch[slot] = 1.0;
+    pRot[slot] = randRange(0.0, 6.2831853);
+    pSpin[slot] = randRange(-0.45, 0.45);
+    pAlpha[slot] = randRange(0.42, 0.68);
+    pPhase[slot] = rand01();
+    /* Soft twilight diamond-dust palette: ice silver, pale cyan, gentle aurora mint */
+    var tint = rand01();
+    if (tint < 0.50) {
+      pR[slot] = 0.86; pG[slot] = 0.94; pB[slot] = 1.0;
+    } else if (tint < 0.80) {
+      pR[slot] = 0.66; pG[slot] = 0.94; pB[slot] = 1.0;
+    } else {
+      pR[slot] = 0.68; pG[slot] = 1.0; pB[slot] = 0.88;
+    }
+    return true;
   }
 
   function allocTransientSlot() {
@@ -464,6 +517,7 @@
     KIND_SMOKE: KIND_SMOKE,
     KIND_STAR: KIND_STAR,
     KIND_POWDER: KIND_POWDER,
+    KIND_SPARKLE: KIND_SPARKLE,
 
     mount: function (targetScene, opts) {
       var THREE = (SD && SD.THREE) || (typeof window !== "undefined" ? window.THREE : null);
@@ -586,7 +640,8 @@
       transientCursor = 0;
       recycledCount = 0;
       lastHadInstances = false;
-      activeTotal = activeGlow = activeSmoke = activeStars = activePowder = 0;
+      sparkleAcc = 0.0;
+      activeTotal = activeGlow = activeSmoke = activeStars = activePowder = activeSparkles = 0;
       elapsed = 0.0;
       motionTime = 0.0;
       disposed = false;
@@ -838,9 +893,22 @@
         }
       }
 
+      /* Emit gentle twilight/aurora snow-sparkles (diamond dust) in the same InstancedMesh pool */
+      if (safeDt > 0.0 && !lite && !reduceMotion && !calm && targetAurora > 0.1) {
+        var camSp = followTarget || (SD && SD.E && SD.E.camera) || null;
+        var spX = camSp && camSp.position && isFin(camSp.position.x) ? camSp.position.x : 0.0;
+        var spY = camSp && camSp.position && isFin(camSp.position.y) ? camSp.position.y : 0.0;
+        var spZ = camSp && camSp.position && isFin(camSp.position.z) ? camSp.position.z : 0.0;
+        sparkleAcc += safeDt * SPARKLE_RATE * targetAurora;
+        while (sparkleAcc >= 1.0) {
+          sparkleAcc -= 1.0;
+          spawnSparkle(spX, spY, spZ);
+        }
+      }
+
       /* Pack active instances into single GPU InstancedMesh (zero allocations) */
       var writeIdx = 0;
-      var nGlow = 0, nSmoke = 0, nStars = 0, nPowder = 0;
+      var nGlow = 0, nSmoke = 0, nStars = 0, nPowder = 0, nSparkles = 0;
 
       /* Glow anchors first so bursts never evict hearth/window glow halos */
       if (glowStrength > 0.005 && anchorCount > 0) {
@@ -903,6 +971,17 @@
           alpha = pAlpha[i] * invU * twinkle;
           size = pSize[i] + (pEndSize[i] - pSize[i]) * u;
           sx = size; sy = size; rot = pRot[i];
+        } else if (kind === KIND_SPARKLE) {
+          if (safeDt > 0.0) {
+            px[i] += (vx[i] + Math.sin(elapsed * 0.9 + pPhase[i] * 6.2831853) * 0.16) * safeDt;
+            py[i] += vy[i] * safeDt;
+            pz[i] += (vz[i] + Math.cos(elapsed * 0.7 + pPhase[i] * 5.2) * 0.16) * safeDt;
+            pRot[i] += pSpin[i] * safeDt;
+          }
+          var sTwinkle = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * 5.2 + pPhase[i] * 12.56637));
+          alpha = pAlpha[i] * Math.min(1.0, u / 0.22) * invU * sTwinkle;
+          size = pSize[i] + (pEndSize[i] - pSize[i]) * u;
+          sx = size; sy = size; rot = pRot[i];
         } else {
           if (safeDt > 0.0) {
             vy[i] -= 5.8 * safeDt;
@@ -924,6 +1003,7 @@
         if (alpha > 0.002) {
           if (kind === KIND_SMOKE) nSmoke++;
           else if (kind === KIND_STAR) nStars++;
+          else if (kind === KIND_SPARKLE) nSparkles++;
           else nPowder++;
           writeInstance(writeIdx++, kind, px[i], py[i], pz[i], sx, sy, alpha, rot, pPhase[i], pR[i], pG[i], pB[i]);
         }
@@ -934,6 +1014,7 @@
       activeSmoke = nSmoke;
       activeStars = nStars;
       activePowder = nPowder;
+      activeSparkles = nSparkles;
 
       particleMesh.count = writeIdx;
       particleMesh.visible = writeIdx > 0;
@@ -969,6 +1050,7 @@
         activeSmoke: activeSmoke,
         activeStars: activeStars,
         activePowder: activePowder,
+        activeSparkles: activeSparkles,
         anchors: anchorCount,
         chimneys: chimneyCount,
         recycled: recycledCount,
@@ -978,6 +1060,10 @@
           textures: createdTexs.length
         }
       };
+    },
+
+    getStats: function () {
+      return WinterVFX.stats();
     },
 
     dispose: function () {
@@ -1017,7 +1103,8 @@
       anchorCount = 0;
       chimneys = [];
       chimneyCount = 0;
-      activeTotal = activeGlow = activeSmoke = activeStars = activePowder = 0;
+      activeTotal = activeGlow = activeSmoke = activeStars = activePowder = activeSparkles = 0;
+      sparkleAcc = 0.0;
       auroraAlpha = 0.0;
       targetAurora = 0.0;
       glowStrength = 0.0;

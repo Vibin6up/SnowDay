@@ -427,3 +427,67 @@ test("reset clears transient state cleanly and preserves suppression preferences
   J.reset();
   assert.equal(J.isSuppressed(), true);
 });
+
+test("M7: streakSpark reuses fixed pool with gentle screen-safe opacity and calm static star", () => {
+  const { J, doc, counters } = makeEnv();
+  assert.equal(J.streakSpark(0, 400, 300), 0);
+  assert.equal(J.streakSpark(-3, 400, 300), 0);
+  assert.equal(J.streakSpark(NaN, 400, 300), 0);
+
+  const s1 = J.streakSpark(1, 500, 260);
+  assert.equal(s1, 5);
+  const layer = doc.body.children[0];
+  const createdAfterInit = counters.created;
+  const activeLow = layer.children.filter((el) => el.className === "sd-juice-flake" && Number(el.style.opacity) > 0);
+  assert.equal(activeLow.length, 5);
+  for (const el of activeLow) {
+    assert.ok(Number(el.style.opacity) <= 0.86, `gentle spark opacity <= 0.86, got ${el.style.opacity}`);
+  }
+
+  // Higher streak scales gently and caps cleanly at 12 sparks
+  J.reset();
+  const sHigh = J.streakSpark(99, 500, 260);
+  assert.equal(sHigh, 12);
+  assert.equal(counters.created, createdAfterInit, "zero new DOM nodes for streakSpark");
+  assert.equal(counters.layoutReads, 0);
+  assert.deepEqual(counters.nonCompositorWrites, []);
+
+  // Calm mode shows 1 static star with gentle opacity-only fade
+  J.setCalm(true);
+  assert.equal(J.streakSpark(5, 300, 200), 1);
+  const starEl = layer.children.find((el) => el.className === "sd-juice-flake" && Number(el.style.opacity) > 0);
+  assert.ok(starEl);
+  assert.equal(starEl.textContent, "\u2605");
+  assert.ok(Number(starEl.style.opacity) <= 0.86);
+  const tf0 = starEl.style.transform;
+  for (let i = 0; i < 10; i++) J.update(0.05);
+  assert.equal(starEl.style.transform, tf0, "calm static spark never moves/scales");
+  for (let i = 0; i < 10; i++) J.update(0.05);
+  assert.equal(starEl.style.opacity, "0");
+});
+
+test("M7: streakAnticipation animates gently with compositor-only transform and respects calm/reduceMotion", () => {
+  const { J, counters } = makeEnv();
+  const el = makeFakeElement("div", counters);
+
+  assert.equal(J.streakAnticipation(0, el), null);
+  assert.equal(J.streakAnticipation(3, null), null);
+  const anim = J.streakAnticipation(4, el);
+  assert.ok(anim);
+  assert.equal(counters.anims.length, 1);
+  for (const frame of counters.anims[0].kf) {
+    assert.deepEqual(Object.keys(frame).filter((k) => k !== "offset"), ["transform"]);
+  }
+
+  // Fallback plain element decays cleanly on update() and clears on reset()
+  const plain = { style: { transform: "" } };
+  assert.equal(J.streakAnticipation(5, plain), true);
+  assert.equal(plain.style.transform, "scale(1.1)");
+  for (let i = 0; i < 6; i++) J.update(0.05);
+  assert.equal(plain.style.transform, "");
+
+  // Suppressed cleanly under calm mode
+  J.setCalm(true);
+  assert.equal(J.streakAnticipation(5, el), null);
+  assert.equal(counters.anims.length, 1);
+});

@@ -218,7 +218,8 @@ window.SD = window.SD || {};
   function readSaveCalm() {
     const sv = SD.save;
     const st = sv && sv.settings;
-    return !!(st && st.calmMode);
+    if (st && st.calmMode) return true;
+    return !!(SD.Access && typeof SD.Access.is === "function" && SD.Access.is("sensoryCalm"));
   }
 
   function readEngineReduceMotion() {
@@ -431,7 +432,7 @@ window.SD = window.SD || {};
     }
 
     function setCalm(enabled) {
-      _calm = !!enabled;
+      _calm = enabled === null || enabled === undefined ? null : !!enabled;
       return refreshState();
     }
 

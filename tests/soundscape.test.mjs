@@ -539,3 +539,158 @@ test("P1-2: sensoryCalm smoothly ramps shimmer gain to 0 and caps wind lowpass <
   assert.ok(calmSh.gain.events.at(-1).v > 0, "setCalm(false) overrides SD.Access and restores shimmer");
   SS.dispose();
 });
+
+test("M7: playRideFoley covers all 5 rides, scales with speed01, softens in Calm, and auto-cleans transient nodes", () => {
+  const { SS } = loadSoundscape({
+    A: { musicVolume: () => 0.3, sfxVolume: () => 1.65, isSpeaking: () => false }
+  });
+  // Uninitialized returns false safely
+  assert.equal(SS.playRideFoley("skates", 0.5), false);
+
+  const ac = createMockAudioContext();
+  SS.init(ac);
+
+  assert.deepEqual([...SS.RIDES], ["skates", "skis", "snowboard", "snowmobile", "reindeer"]);
+  assert.equal(SS.playRideFoley("unknown", 0.5), false);
+  assert.equal(SS.playRideFoley("boots", 0.5), false);
+  assert.equal(SS.playRideFoley("", 0.5), false);
+
+  const fastCutoffs = {};
+  for (const ride of ["skates", "skis", "snowboard", "snowmobile", "reindeer"]) {
+    const before = ac.nodes.length;
+    assert.equal(SS.playRideFoley(ride, 0.1), true);
+    const slow = { ...SS.getState().lastRide };
+    const created = ac.nodes.slice(before);
+    assert.ok(created.length > 0, `${ride} creates Web Audio nodes`);
+    const triggerSrc = created.find((n) => typeof n.onended === "function");
+    assert.ok(triggerSrc, `${ride} binds onended auto-cleanup`);
+    triggerSrc.onended();
+    assert.equal(triggerSrc.disconnected, true, `${ride} disconnects source on end`);
+
+    assert.equal(SS.playRideFoley(ride, 0.9), true);
+    const fast = { ...SS.getState().lastRide };
+    assert.equal(slow.kind, ride);
+    assert.equal(fast.kind, ride);
+    assert.ok(fast.cutoff > slow.cutoff, `${ride}: fast cutoff > slow`);
+    assert.ok(fast.gain > slow.gain, `${ride}: fast gain > slow`);
+    fastCutoffs[ride] = fast.cutoff;
+  }
+
+  // Distinct spectral order: snowmobile < snowboard < skis < skates
+  assert.ok(fastCutoffs.snowmobile < fastCutoffs.snowboard);
+  assert.ok(fastCutoffs.snowboard < fastCutoffs.skis);
+  assert.ok(fastCutoffs.skis < fastCutoffs.skates);
+
+  // Aliases normalize cleanly & speed clamps to [0, 1]
+  assert.equal(SS.playRideFoley("skate", 4), true);
+  assert.equal(SS.getState().lastRide.kind, "skates");
+  assert.equal(SS.getState().lastRide.speed01, 1);
+  assert.equal(SS.playRideFoley("deer", -2), true);
+  assert.equal(SS.getState().lastRide.kind, "reindeer");
+  assert.equal(SS.getState().lastRide.speed01, 0);
+
+  // Softened in Calm mode & gated when paused
+  SS.playRideFoley("skates", 1);
+  const loudGain = SS.getState().lastRide.gain;
+  SS.setCalm(true);
+  SS.playRideFoley("skates", 1);
+  const calmRide = SS.getState().lastRide;
+  assert.ok(calmRide.gain < loudGain * 0.7, "Calm mode softens ride foley gain");
+  assert.ok(calmRide.cutoff <= 2400, "Calm mode caps skate cutoff");
+  SS.setCalm(false);
+
+  SS.setPaused(true);
+  assert.equal(SS.playRideFoley("skis", 0.7), false);
+  SS.dispose();
+});
+
+test("M7: playPetQuirk supports all 12 species, rate-limits cleanly, and softens in Calm mode", () => {
+  const { SS } = loadSoundscape({
+    A: { musicVolume: () => 0.3, sfxVolume: () => 1.65, isSpeaking: () => false }
+  });
+  assert.equal(SS.playPetQuirk("fox"), false);
+
+  const ac = createMockAudioContext();
+  SS.init(ac);
+
+  const species = ["fox", "husky", "owl", "penguin", "cat", "dog", "bunny", "bear", "reindeer", "yeti", "cardinal", "snowman"];
+  for (let i = 0; i < species.length; i++) {
+    ac.currentTime = 20 + i * (SS.PET_QUIRK_COOLDOWN_SEC + 0.1);
+    assert.equal(SS.playPetQuirk(species[i]), true, `${species[i]} plays quirk chime`);
+    assert.equal(SS.getState().lastPetQuirk.species, species[i]);
+    // Immediate repeat within cooldown is rate-limited
+    assert.equal(SS.playPetQuirk(species[i]), false, `${species[i]} rate-limited inside cooldown`);
+  }
+  assert.equal(SS.getState().lastPetQuirk.count, 12);
+
+  // Unknown species falls back softly after cooldown
+  ac.currentTime += SS.PET_QUIRK_COOLDOWN_SEC + 0.2;
+  assert.equal(SS.playPetQuirk("mystery-critter"), true);
+  assert.equal(SS.getState().lastPetQuirk.species, "default");
+
+  // Calm mode produces fewer/gentler notes (never 3rd high chime)
+  ac.currentTime += SS.PET_QUIRK_COOLDOWN_SEC + 0.2;
+  const beforeNormal = ac.nodes.length;
+  assert.equal(SS.playPetQuirk("fox"), true);
+  const normalNodes = ac.nodes.length - beforeNormal;
+
+  ac.currentTime += SS.PET_QUIRK_COOLDOWN_SEC + 0.2;
+  SS.setCalm(true);
+  const beforeCalm = ac.nodes.length;
+  assert.equal(SS.playPetQuirk("fox"), true);
+  const calmNodes = ac.nodes.length - beforeCalm;
+  assert.ok(calmNodes < normalNodes, "Calm mode omits extra upper sparkle note");
+
+  // Paused gates pet quirk
+  ac.currentTime += SS.PET_QUIRK_COOLDOWN_SEC + 0.2;
+  SS.setPaused(true);
+  assert.equal(SS.playPetQuirk("cat"), false);
+  SS.dispose();
+});
+
+test("M7: setLodgeWarmth smoothly mixes hearth layer, hushes wind, and suppresses crackles in Calm mode", () => {
+  const { SS } = loadSoundscape({
+    A: { musicVolume: () => 0.5, sfxVolume: () => 1.65, isSpeaking: () => false }
+  });
+  const ac = createMockAudioContext();
+  SS.init(ac);
+
+  // Verify persistent source count stayed strictly 6
+  const srcs = ac.nodes.filter((n) => n.kind === "bufferSource" || n.kind === "oscillator");
+  assert.equal(srcs.length, 6, "lodge warmth branch reuses windSrc with zero extra persistent sources");
+
+  assert.equal(SS.getLodgeWarmth(), 0);
+  const filtersLp = ac.nodes.filter((n) => n.kind === "filter" && n.type === "lowpass");
+  assert.ok(filtersLp.length >= 2, "windLp and hearthLp both created");
+  const windLp = filtersLp[0];
+  const hearthLp = filtersLp[1];
+  const baseWindLp = windLp.frequency.value;
+
+  // Clamp inputs safely
+  assert.equal(SS.setLodgeWarmth(NaN), 0);
+  assert.equal(SS.setLodgeWarmth(-2), 0);
+  assert.equal(SS.setLodgeWarmth(3), 1);
+  assert.equal(SS.getLodgeWarmth(), 1);
+  assert.equal(SS.getState().lodgeWarmth, 1);
+
+  assert.ok(windLp.frequency.events.at(-1).v < baseWindLp, "lodge warmth softens outside wind lowpass");
+  const warmHearthLp = hearthLp.frequency.events.at(-1).v;
+  assert.ok(warmHearthLp > 200);
+
+  // In non-calm warm lodge, update() eventually emits gentle ember crackles
+  const nodesBefore = ac.nodes.length;
+  for (let i = 0; i < 40; i++) SS.update(0.1);
+  assert.ok(ac.nodes.length > nodesBefore, "warm non-calm lodge emits subtle ember crackles");
+
+  // In Calm mode, hearthLp caps <= 175 Hz and NO crackles emit
+  SS.setCalm(true);
+  assert.ok(hearthLp.frequency.events.at(-1).v <= 175, "calm hearth lowpass capped <= 175 Hz");
+  const nodesCalmBefore = ac.nodes.length;
+  for (let i = 0; i < 40; i++) SS.update(0.1);
+  assert.equal(ac.nodes.length, nodesCalmBefore, "calm mode suppresses ember crackles");
+
+  SS.setCalm(false);
+  SS.setLodgeWarmth(0);
+  assert.equal(SS.getLodgeWarmth(), 0);
+  SS.dispose();
+});

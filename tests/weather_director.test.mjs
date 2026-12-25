@@ -262,3 +262,31 @@ test("zero per-frame allocation: update and sampleAtServerMs reuse descriptor id
   assert.ok(Number.isFinite(safe.snowRate));
   assert.equal(WD.update(-5), s0);
 });
+
+test("M7: follows SD.Access sensoryCalm live and supports setCalm(null) to resume auto-follow", () => {
+  let accessCalm = false;
+  const sd = {
+    save: { settings: { timeOfDay: "cycle", calmMode: false } },
+    Access: { is: (flag) => flag === "sensoryCalm" && accessCalm }
+  };
+  const { WD } = loadDirector(sd);
+  WD.setMood("cozy_flurry", 0.3);
+
+  assert.equal(WD.isCalm(), false);
+  const loud = { ...WD.update(0) };
+  assert.ok(loud.snowRate > 0.5);
+
+  accessCalm = true;
+  assert.equal(WD.isCalm(), true);
+  const calm = { ...WD.update(0) };
+  assert.ok(calm.snowRate <= 0.28 && calm.snowRate >= 0.06);
+  assert.ok(calm.fogDensity <= 0.36);
+
+  // Explicit setCalm(false) overrides Access, setCalm(null) resumes following it
+  WD.setCalm(false);
+  assert.equal(WD.isCalm(), false);
+  assert.ok(WD.update(0).snowRate > 0.5);
+  WD.setCalm(null);
+  assert.equal(WD.isCalm(), true);
+  assert.ok(WD.update(0).snowRate <= 0.28);
+});
