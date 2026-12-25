@@ -108,13 +108,33 @@
     reindeer:   { assetId: "ride_reindeer",   h: 0.50,  shadow: [2.2, 3.6],  scale: 1.0,  pal: { main: "#B81828", trim: "#FFCF40", accent: "#D9A441", fluff: "#EEF4FB" } }
   };
 
+  var TEACHER_DEFAULT_PALETTE = {
+    main: "#2F6B5E",
+    fluff: "#FFF3E4",
+    accent: "#E0A93B",
+    legs: "#3B4A70",
+    boot: "#5C3A28",
+    mitten: "#C1443F",
+    skin: "#E9B98E",
+    hair: "#5A3620"
+  };
+
+  var VILLAGE_PROP_SPECS = {
+    firepit:      { assetId: "prop_firepit",      name: "sd_kit_prop_firepit",      scale: 1.0, pal: {} },
+    lamp_post:    { assetId: "prop_lamp_post",    name: "sd_kit_prop_lamp_post",    scale: 1.0, pal: { accent: "#C1443F" } },
+    snow_arch:    { assetId: "prop_snow_arch",    name: "sd_kit_prop_snow_arch",    scale: 1.0, pal: { accent: "#C1443F" } },
+    mailbox_yard: { assetId: "prop_mailbox_yard", name: "sd_kit_prop_mailbox_yard", scale: 1.0, pal: { main: "#3B5B9A", trim: "#FFC54D" } }
+  };
+
   Landmarks.LANDMARK_SPECS = LANDMARK_SPECS;
   Landmarks.RIDE_SPECS = RIDE_SPECS;
+  Landmarks.TEACHER_DEFAULT_PALETTE = TEACHER_DEFAULT_PALETTE;
+  Landmarks.VILLAGE_PROP_SPECS = VILLAGE_PROP_SPECS;
   Landmarks._rideCache = {};
   Landmarks._nbhdTreeCache = null;
   Landmarks._nbhdTreeMat = null;
   Landmarks._preloadPromise = null;
-  Landmarks._stats = { landmarks: 0, rides: 0, sleighs: 0, santas: 0, trees: 0 };
+  Landmarks._stats = { landmarks: 0, rides: 0, sleighs: 0, santas: 0, trees: 0, teachers: 0, props: 0 };
 
   function isOn() {
     return !!(SD.Kit && SD.Kit.enabled);
@@ -302,6 +322,89 @@
         };
         Landmarks._stats.sleighs++;
         Landmarks._stats.santas++;
+        return grp;
+      });
+    }).catch(function () { return null; });
+  };
+
+  /** Build a sculpted Pixar adult Teacher Avatar (`npc_teacher`) with warm wool coat, staff scarf,
+   *  gold badge & red apple lapel pin. Strictly gated behind SD.Kit && SD.Kit.enabled.
+   *  Release cleanly via SD.KitLandmarks.releaseObject(grp). */
+  Landmarks.buildTeacherAvatar = function (opts) {
+    if (!isOn()) return Promise.resolve(null);
+    var o = opts || {};
+    return ensureKitReady().then(function (ok) {
+      var A = SD.Kit && SD.Kit.manifest && SD.Kit.manifest.assets;
+      if (!ok || !A || !A.npc_teacher) return null;
+      return SD.Kit.asset("npc_teacher").then(function (asset) {
+        if (!asset) return null;
+        var pal = Object.assign({}, TEACHER_DEFAULT_PALETTE, o.palette || {});
+        var mat = SD.Kit.material(pal, false, false);
+        if (!mat) return null;
+        syncSceneFog();
+        var lod = o.lod != null ? o.lod : 0;
+        var grp = SD.Kit.instance(asset, { lod: lod, material: mat });
+        if (!grp) {
+          if (typeof SD.Kit.releaseMaterial === "function") SD.Kit.releaseMaterial(mat);
+          return null;
+        }
+        grp.name = o.name || "sd_kit_npc_teacher";
+        if (o.scale != null) grp.scale.setScalar(o.scale);
+        if (Array.isArray(o.position) && o.position.length >= 3) {
+          grp.position.set(o.position[0], o.position[1], o.position[2]);
+        }
+        if (o.rotationY != null) grp.rotation.y = o.rotationY;
+        grp.userData = Object.assign({}, grp.userData || {}, {
+          kitTeacher: true,
+          assetId: "npc_teacher",
+          material: mat,
+          materials: [mat]
+        });
+        Landmarks._stats.teachers++;
+        return grp;
+      });
+    }).catch(function () { return null; });
+  };
+
+  /** Build a sculpted Storybook Clay village prop (`firepit`, `lamp_post`, `snow_arch`, `mailbox_yard`,
+   *  or their full `prop_*` asset IDs). Strictly gated behind SD.Kit && SD.Kit.enabled.
+   *  Release cleanly via SD.KitLandmarks.releaseObject(grp). */
+  Landmarks.buildVillageProp = function (kind, opts) {
+    if (!isOn() || !kind) return Promise.resolve(null);
+    var key = String(kind).replace(/^prop_/, "");
+    var spec = VILLAGE_PROP_SPECS[key];
+    if (!spec) return Promise.resolve(null);
+    var o = opts || {};
+    return ensureKitReady().then(function (ok) {
+      var A = SD.Kit && SD.Kit.manifest && SD.Kit.manifest.assets;
+      if (!ok || !A || !A[spec.assetId]) return null;
+      return SD.Kit.asset(spec.assetId).then(function (asset) {
+        if (!asset) return null;
+        var pal = Object.assign({}, spec.pal, o.palette || {});
+        var mat = SD.Kit.material(pal, false, false);
+        if (!mat) return null;
+        syncSceneFog();
+        var lod = o.lod != null ? o.lod : 0;
+        var grp = SD.Kit.instance(asset, { lod: lod, material: mat });
+        if (!grp) {
+          if (typeof SD.Kit.releaseMaterial === "function") SD.Kit.releaseMaterial(mat);
+          return null;
+        }
+        grp.name = o.name || spec.name;
+        var sc = o.scale != null ? o.scale : spec.scale;
+        if (sc != null && sc !== 1.0) grp.scale.setScalar(sc);
+        if (Array.isArray(o.position) && o.position.length >= 3) {
+          grp.position.set(o.position[0], o.position[1], o.position[2]);
+        }
+        if (o.rotationY != null) grp.rotation.y = o.rotationY;
+        grp.userData = Object.assign({}, grp.userData || {}, {
+          kitVillageProp: true,
+          kind: key,
+          assetId: spec.assetId,
+          material: mat,
+          materials: [mat]
+        });
+        Landmarks._stats.props++;
         return grp;
       });
     }).catch(function () { return null; });
