@@ -1,8 +1,10 @@
 /* Positive Family Progress Note & Weekly Class Pulse views.
    Print-ready cards matching teach/js/reports/ Preact/htm conventions with zero external deps. */
 import { useEffect, useState } from "../vendor/hooks.js";
+import { api } from "../state.js";
 import { Button, Icon, html, plural } from "../ui.js";
-import { SUBJECT, full, num, short, span } from "./data.js";
+import { query, range } from "./address.js";
+import { Calm, Frame, SUBJECT, full, num, short, span, useReport } from "./data.js";
 
 const PrintIcon = () => html`<svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H3.5V8h17v9H17M7 14h10v7H7z" /></svg>`;
 const CopyIcon = () => html`<svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>`;
@@ -157,7 +159,7 @@ export function FamilyDigestCard({ note, onCopy, onPrint }) {
     <p style=${{ marginBottom: "16px", lineHeight: 1.55 }}>${note.summary}</p>
 
     ${!note.is_empty && html`<div class="rp-tiles" style=${{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-      <div class="card rp-tile"><p class="rp-tile-l">Days practiced</p><p class="rp-tile-n">${num(effort.active_days || 0)}</p><p class="rp-tile-s">${effort.longest_streak_days >= 2 ? `${plural(effort.longest_streak_days, "day")} longest streak` : "Every day counts"}</p></div>
+      <div class="card rp-tile"><p class="rp-tile-l">Days practiced</p><p class="rp-tile-n">${num(effort.active_days || 0)}</p><p class="rp-tile-s">${effort.longest_streak_days >= 2 ? `Practiced ${plural(effort.longest_streak_days, "day")} in a row` : "Every day counts"}</p></div>
       <div class="card rp-tile"><p class="rp-tile-l">Questions explored</p><p class="rp-tile-n">${num(effort.questions_practiced || 0)}</p><p class="rp-tile-s">${effort.minutes_practicing ? `About ${num(effort.minutes_practicing)} min` : "Steady curiosity"}</p></div>
       ${(effort.games_played > 0 || effort.lessons_completed > 0) && html`<div class="card rp-tile"><p class="rp-tile-l">Activities</p><p class="rp-tile-n">${num((effort.games_played || 0) + (effort.lessons_completed || 0))}</p><p class="rp-tile-s">${[effort.lessons_completed > 0 && plural(effort.lessons_completed, "lesson"), effort.games_played > 0 && plural(effort.games_played, "game")].filter(Boolean).join(" · ")}</p></div>`}
     </div>`}
@@ -303,9 +305,63 @@ export function DigestView({ note, pulse, initialTab = "pulse", safe: safeProp, 
     </div>
     ${tab === "family"
       ? (safe
-          ? html`<section class="card empty"><${Icon} n="eyeoff" s="44" /><h2>For your own screen only</h2><p>A family progress note names one student, so it stays closed while the projector view is on.</p><${Button} kind="main" onClick=${() => toggleSafe(false)}>Turn projector view off</${Button}></section>`
+          ? html`<section class="card empty"><${Icon} n="eyeoff" s="44" /><h2>For your own screen only</h2><p>A family progress note names one student, so it stays closed while the projector view is on. Switch off projector view on your own screen.</p></section>`
           : html`<${FamilyDigestCard} note=${note} onCopy=${onCopy} onPrint=${onPrint} />`)
       : html`<${ClassPulseView} pulse=${pulse} safe=${safe} onToggleSafe=${toggleSafe} onCopy=${onCopy} onPrint=${onPrint} />`}
+  </section>`;
+}
+
+/** Route-wired wrapper for teach/js/reports/index.js ("Family notes" tab). */
+export function DigestTab({ a, o, safe, clear }) {
+  const pulseOf = useReport(a.cid, "digest" + query(a, o.today, { safe }));
+  const students = (o && Array.isArray(o.students)) ? o.students : [];
+  const [tab, setTab] = useState("pulse");
+  const [sid, setSid] = useState(() => (students[0] ? students[0].id : ""));
+  const [noteState, setNoteState] = useState({ path: "", data: null, error: null, busy: false });
+  const [from, to] = range(a, o.today);
+  const notePath = !safe && tab === "family" && sid
+    ? `/teacher/classes/${encodeURIComponent(a.cid)}/students/${encodeURIComponent(sid)}/digest?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+    : "";
+
+  useEffect(() => {
+    if (safe && tab === "family") setTab("pulse");
+  }, [safe, tab]);
+
+  useEffect(() => {
+    if (!notePath) return undefined;
+    let on = true;
+    setNoteState((prev) => ({ ...prev, path: notePath, error: null, busy: true }));
+    api.more((call) => call("GET", notePath)).then(
+      (data) => { if (on) setNoteState({ path: notePath, data, error: null, busy: false }); },
+      (error) => { if (on) setNoteState({ path: notePath, data: null, error, busy: false }); }
+    );
+    return () => { on = false; };
+  }, [notePath]);
+
+  const retryNote = () => setNoteState((prev) => ({ ...prev, path: "", error: null }));
+
+  return html`<section class=${"rp-digest" + (safe ? " safe" : "")} aria-label="Family notes">
+    <div class="rp-head rp-notpaper">
+      <nav class="rp-views" aria-label="Family notes views">
+        <button type="button" class=${tab === "pulse" ? "btn main" : "btn quiet"} aria-current=${tab === "pulse" ? "page" : null} onClick=${() => setTab("pulse")}>Weekly class pulse</button>
+        ${!safe && html`<button type="button" class=${tab === "family" ? "btn main" : "btn quiet"} aria-current=${tab === "family" ? "page" : null} onClick=${() => setTab("family")}>Family progress note</button>`}
+      </nav>
+      <span class="grow"></span>
+    </div>
+    ${tab === "family" && !safe
+      ? html`
+          ${students.length > 0 && html`<div class="rp-who rp-notpaper">
+            <label for="rp-digest-student" class="small"><b>Student</b></label>
+            <select id="rp-digest-student" value=${sid} onChange=${(e) => setSid(e.currentTarget.value)}>
+              ${students.map((s) => html`<option key=${s.id} value=${s.id}>${s.name}</option>`)}
+            </select>
+          </div>`}
+          ${noteState.error
+            ? html`<${Calm} error=${noteState.error} retry=${retryNote} clear=${clear} />`
+            : noteState.busy && !noteState.data
+              ? html`<div class="rp-ghost" role="status" style=${{ minHeight: "260px" }}><span class="sr">Preparing family note…</span></div>`
+              : html`<${FamilyDigestCard} note=${noteState.data} />`}`
+      : html`<${Frame} of=${pulseOf} tall=${320} clear=${clear}>${(pulse) => html`<${ClassPulseView} pulse=${pulse} safe=${safe} />`}</${Frame}>`}
   </section>`;
 }
 

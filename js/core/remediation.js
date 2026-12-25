@@ -15,6 +15,42 @@
   const missesIn = (n) => { let c = 0; for (let b = n & TRIES; b; b >>= 1) c += b & 1; return c; };
   const INTRO = "Let’s take a quick peek at this together!";
   let notNow = null;      // the player who said "Not now": asked again once more questions have been answered
+  const adaptiveByPlayer = new Map(); // in-memory SD.Adaptive state keyed by player id (never mutates persisted save shape)
+  const lastErrBySkill = new Map();   // keyOf(skillId) -> closed-list misconception tag
+
+  function normalizeErrorTag(tag) {
+    if (tag == null || tag === "") return null;
+    if (SD.Adaptive && typeof SD.Adaptive.normErrTag === "function") {
+      const norm = SD.Adaptive.normErrTag(tag);
+      return norm && norm !== "other" ? norm : null;
+    }
+    if (SD.StepCoach && typeof SD.StepCoach.normErrTag === "function") {
+      const norm = SD.StepCoach.normErrTag(tag);
+      return norm && norm !== "other" ? norm : null;
+    }
+    return null;
+  }
+
+  function errorTagOf(q) {
+    if (!q || typeof q !== "object") return null;
+    const raw = (q.picked && typeof q.picked === "object" && q.picked.err) || q.err || q.errorTag || null;
+    return normalizeErrorTag(raw);
+  }
+
+  function getScaffold(skillId, player) {
+    const p = activePlayer(player);
+    if (!p || !skillId || !SD.Adaptive || typeof SD.Adaptive.scaffoldFor !== "function") return null;
+    const st = adaptiveByPlayer.get(p.id);
+    return st ? SD.Adaptive.scaffoldFor(st, keyOf(skillId)) : null;
+  }
+
+  function lastErrorTag(skillId, player) {
+    const p = activePlayer(player);
+    if (!p || !skillId) return null;
+    const sc = getScaffold(skillId, p);
+    if (sc && sc.err && sc.err !== "other") return sc.err;
+    return lastErrBySkill.get(`${p.id}:${keyOf(skillId)}`) || null;
+  }
 
   const esc = (s) => (SD.U && SD.U.esc)
     ? SD.U.esc(s)
@@ -202,6 +238,20 @@
     if (!p || !skillId) return;
     notNow = null;
     const s = streaksOf(p), key = keyOf(skillId), was = history(s[key]), head = skillOf(p.pendingRemediation);
+    const errTag = correct ? null : errorTagOf(q);
+    if (errTag) lastErrBySkill.set(`${p.id}:${key}`, errTag);
+    if (SD.Adaptive && typeof SD.Adaptive.record === "function") {
+      try {
+        const nextSt = SD.Adaptive.record(adaptiveByPlayer.get(p.id) || {}, key, {
+          ok: !!correct,
+          err: errTag,
+          ms: q && (q.tapMs != null ? q.tapMs : q.ms),
+          stepMiss: q && q.stepMiss,
+          rushed: !!(q && q.rushed)
+        });
+        adaptiveByPlayer.set(p.id, nextSt);
+      } catch (e) {}
+    }
     let now = NEW | (was & WAITS) | ((was << 1 | (correct ? 0 : 1)) & TRIES);
     const waiting = !!(was & WAITS) || head === skillId;
     if (!correct && !waiting && missesIn(now) >= MISSES) {
@@ -306,7 +356,7 @@
     ].join("\n");
   }
 
-  function openModal(skillId, grade, alertId, player) {
+  function openModal(skillId, grade, alertId, player, errorTag) {
     return new Promise((resolve) => {
       if (typeof document === "undefined") { resolve(false); return; }
       const modal = ensureModal();
@@ -319,6 +369,8 @@
         example: { prompt: info.name, answer: "", summary: "Take your time on every step." }
       };
       const stdCode = standardFor(skillId, grade).code;   // for the achievement record only: never on screen
+      const coachTag = normalizeErrorTag(errorTag) || lastErrorTag(skillId, player);
+      const scaffold = getScaffold(skillId, player);
 
       const wasPaused = SD.E ? !!SD.E.paused : false;
       if (SD.E) SD.E.paused = true;
@@ -336,6 +388,30 @@
       badgesEl.innerHTML = `<span class="remed-pill skill">${esc(lesson.title || info.name)}</span>`;
 
       conceptEl.innerHTML = renderConceptMarkup(lesson, info);
+      let stepCoach = null;
+      if (coachTag && SD.StepCoach && typeof SD.StepCoach.mount === "function") {
+        const coachHost = document.createElement("div");
+        coachHost.id = "remedStepCoach";
+        coachHost.className = "remed-step-coach";
+        conceptEl.appendChild(coachHost);
+        try {
+          stepCoach = SD.StepCoach.mount(coachHost, {
+            title: lesson.title || info.name,
+            problem: (lesson.example && lesson.example.prompt) || "",
+            errorTag: coachTag,
+            stepMiss: scaffold ? scaffold.stepMiss : null,
+            steps: Array.isArray(lesson.steps) && lesson.steps.length
+              ? lesson.steps.map((st) => ({ label: String(st).replace(/^Step\s*\d+\s*:\s*/i, "") }))
+              : undefined
+          }, {
+            autoSpeak: false,
+            onDone: () => { if (tryBtn && !tryBtn.hidden) tryBtn.click(); }
+          });
+        } catch (e) {
+          stepCoach = null;
+          coachHost.remove();
+        }
+      }
       conceptEl.classList.remove("is-rehighlighted");
       practiceEl.hidden = true;
       practiceEl.innerHTML = "";
@@ -353,6 +429,10 @@
         settled = true;
         clearTimeout(closeTimer);
         if (SD.A && typeof SD.A.hush === "function") SD.A.hush();
+        if (stepCoach && typeof stepCoach.destroy === "function") {
+          try { stepCoach.destroy(); } catch (e) {}
+          stepCoach = null;
+        }
         if (later) notNow = player && player.id;
         else if (player && skillOf(player.pendingRemediation) === skillId) drop(player);
         if (SD.Whiteboard && SD.Whiteboard.mode() === "lesson") SD.Whiteboard.setQuestion(null);
@@ -531,8 +611,10 @@
     clearPending,
     standardFor,
     alertView,
-    openLesson: (skillId, grade) => {
-      return openModal(skillId, grade || levelOf(skillId), null, activePlayer());
+    getScaffold,
+    lastErrorTag,
+    openLesson: (skillId, grade, opts) => {
+      return openModal(skillId, grade || levelOf(skillId), null, activePlayer(), opts && opts.errorTag);
     }
   };
 })(window.SD = window.SD || {});

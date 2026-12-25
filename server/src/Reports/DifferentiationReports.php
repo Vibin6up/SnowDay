@@ -63,22 +63,22 @@ final class DifferentiationReports
     private const BUCKET_META = [
         'reteach' => [
             'label' => 'Needs Reteach',
-            'why' => 'Repeated misconception tags or recent first-try accuracy below 60% over at least 6 tries.',
-            'next_step' => 'Set the target skill to Focus or Review and walk through one worked step together.',
+            'why' => 'Missed the same kind of step a few times, or got fewer than 3 out of 5 right on the first try over 6+ questions.',
+            'next_step' => 'Set this skill to Focus or Review for these students and walk through one example together.',
         ],
         'enrichment' => [
             'label' => 'Ready for Enrichment',
-            'why' => 'At least 92% first-try accuracy with a fluent, non-rushed pace over at least 12 tries.',
-            'next_step' => 'Add a stretch skill or nudge the question level up one step.',
+            'why' => 'Got nearly every question right on the first try at a comfortable, unhurried pace over 12+ questions.',
+            'next_step' => 'Add a stretch skill or move these students up one step.',
         ],
         'rushing' => [
             'label' => 'Rushing Check-in',
-            'why' => 'At least 35% of recent tries were flagged as rushed over at least 8 total tries.',
+            'why' => 'Answered quickly before reading carefully on more than a third of recent questions (8+ tries).',
             'next_step' => 'Check in on pacing and ask students to explain one quick step before answering.',
         ],
         'growing' => [
             'label' => 'Steady Growth',
-            'why' => 'Making steady progress without repeated error blocks, rushing flags, or mastery-ceiling scores.',
+            'why' => 'Making steady progress with a comfortable pace and no repeated mix-ups.',
             'next_step' => 'Keep the current routine going and celebrate consistent effort.',
         ],
     ];

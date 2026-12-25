@@ -1586,7 +1586,7 @@
     }).join("");
 
     return (
-      '<section class="' + classes.join(" ") + '" role="region" tabindex="0"' +
+      '<section class="' + classes.join(" ") + '" role="region"' +
       ' aria-label="' + escText(plan.title, 72) + '">' +
       '  <div class="sd-sc-head">' +
       '    <h3 class="sd-sc-title">' + escText(plan.title, 72) + "</h3>" +
@@ -1606,9 +1606,11 @@
       ' style="min-width:44px;min-height:44px">◀ Previous</button>' +
       '    <button type="button" class="sd-sc-btn sd-sc-repeat" data-sc-action="repeat" aria-label="Repeat this step"' +
       ' style="min-width:44px;min-height:44px">↻ Repeat</button>' +
-      '    <button type="button" class="sd-sc-btn sd-sc-next" data-sc-action="next" aria-label="Next step"' +
-      (st.isLast ? ' disabled aria-disabled="true"' : "") +
-      ' style="min-width:44px;min-height:44px">Next ▶</button>' +
+      (st.isLast
+        ? '    <button type="button" class="sd-sc-btn sd-sc-next sd-sc-done" data-sc-action="done" aria-label="Back to my question"' +
+          ' style="min-width:44px;min-height:44px">Back to my question ✓</button>'
+        : '    <button type="button" class="sd-sc-btn sd-sc-next" data-sc-action="next" aria-label="Next step"' +
+          ' style="min-width:44px;min-height:44px">Next ▶</button>') +
       "  </div>" +
       "</section>"
     );
@@ -1625,21 +1627,22 @@
       ".sd-step-coach.is-reduce-motion,.sd-step-coach.is-reduce-motion *{transition:none!important;animation:none!important}",
       "@media (prefers-reduced-motion:reduce){.sd-step-coach,.sd-step-coach *{transition:none!important;animation:none!important}}",
       ".sd-sc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}",
-      ".sd-sc-title{margin:0;font-size:1.05rem;line-height:1.25}",
-      ".sd-sc-progress{font-size:0.85rem;font-weight:700;color:" + C.blue + ";white-space:nowrap}",
-      ".sd-sc-problem{margin:0 0 8px;font-size:0.95rem;color:" + C.muted + "}",
+      ".sd-sc-title{margin:0;font-size:1.15rem;line-height:1.25}",
+      ".sd-sc-progress{font-size:0.95rem;font-weight:700;color:" + C.blue + ";white-space:nowrap}",
+      ".sd-sc-problem{margin:0 0 8px;font-size:1.1rem;color:" + C.muted + "}",
       ".sd-sc-stage{margin:0 0 10px}",
-      ".sd-sc-card{background:" + C.panel + ";border:2px solid " + C.border + ";border-radius:12px;padding:10px 12px;margin-bottom:10px}",
+      ".sd-sc-card{background:" + C.panel + ";border:2px solid " + C.border + ";border-radius:12px;padding:12px 14px;margin-bottom:10px}",
       ".sd-step-coach.is-focus-step .sd-sc-card{border-color:" + C.orange + ";background:" + C.orangeSoft + "}",
-      ".sd-sc-step-label{font-weight:800;font-size:0.95rem;margin-bottom:4px}",
-      ".sd-sc-step-text{margin:0;font-size:0.92rem;line-height:1.35}",
-      ".sd-sc-eq{margin-top:6px;font-weight:800;color:" + C.blue + "}",
+      ".sd-sc-step-label{font-weight:800;font-size:1.1rem;margin-bottom:4px}",
+      ".sd-sc-step-text{margin:0;font-size:1.1rem;line-height:1.4}",
+      ".sd-sc-eq{margin-top:6px;font-weight:800;font-size:1.1rem;color:" + C.blue + "}",
       ".sd-sc-dots{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}",
-      ".sd-sc-dot,.sd-sc-btn{min-width:44px;min-height:44px;padding:8px 12px;border-radius:10px;border:2px solid " + C.blue + ";background:#ffffff;color:" + C.ink + ";font:700 0.9rem " + FONT + ";cursor:pointer;touch-action:manipulation}",
+      ".sd-sc-dot,.sd-sc-btn{min-width:44px;min-height:44px;padding:8px 12px;border-radius:10px;border:2px solid " + C.blue + ";background:#ffffff;color:" + C.ink + ";font:700 1rem " + FONT + ";cursor:pointer;touch-action:manipulation}",
       ".sd-sc-dot.is-focus{border-color:" + C.orange + "}",
       ".sd-sc-dot.is-current{background:" + C.blue + ";color:#ffffff}",
       ".sd-sc-dot.is-focus.is-current{background:" + C.orange + ";border-color:" + C.ink + "}",
-      ".sd-sc-btn:disabled{opacity:0.48;cursor:not-allowed}",
+      ".sd-sc-btn.sd-sc-done{background:" + C.teal + ";border-color:" + C.teal + ";color:#ffffff}",
+      ".sd-sc-btn:disabled{opacity:0.7;border-style:dashed;cursor:not-allowed}",
       ".sd-sc-btn:focus-visible,.sd-sc-dot:focus-visible,.sd-step-coach:focus-visible{outline:3px solid " + C.orange + ";outline-offset:2px}",
       ".sd-sc-controls{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}",
       ".sd-sc-controls .sd-sc-btn{flex:1 1 0}"
@@ -1676,8 +1679,21 @@
     let activeSession = session;
 
     function paint() {
+      const prevEl = doc.activeElement;
+      const inCoach = !!(prevEl && typeof container.contains === "function" && container.contains(prevEl));
+      const act = inCoach && prevEl.getAttribute ? prevEl.getAttribute("data-sc-action") : null;
+      const step = inCoach && prevEl.getAttribute ? prevEl.getAttribute("data-sc-step") : null;
       const st = activeSession.getState();
       container.innerHTML = renderWidgetHTML(activeSession.plan, st);
+      if (!inCoach || typeof container.querySelector !== "function") return;
+      const tryFocus = (sel) => {
+        const el = container.querySelector(sel);
+        if (el && !el.disabled && typeof el.focus === "function") { el.focus(); return true; }
+        return false;
+      };
+      if (act && tryFocus('[data-sc-action="' + act + '"]')) return;
+      if (step != null && tryFocus('[data-sc-step="' + step + '"]')) return;
+      tryFocus('[data-sc-action="done"]') || tryFocus('[data-sc-action="next"]') || tryFocus('[data-sc-action="prev"]') || tryFocus('[data-sc-action="repeat"]');
     }
 
     function onClick(ev) {
@@ -1689,6 +1705,7 @@
       if (act === "prev") { activeSession.prev(); paint(); }
       else if (act === "next") { activeSession.next(); paint(); }
       else if (act === "repeat") { activeSession.repeat(); }
+      else if (act === "done") { if (typeof o.onDone === "function") o.onDone(activeSession.getState()); }
       else if (stepAttr != null) { activeSession.goTo(Number(stepAttr)); paint(); }
     }
 

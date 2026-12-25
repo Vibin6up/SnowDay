@@ -314,6 +314,20 @@ test("what the child picked goes along", async () => {
   const A = (await settled(W, [T], D)).seenAnswers; assert.deepEqual(A.map((d) => [d.picked, d.picked2, d.tries, d.final_ok]), [["56", undefined, 1, true], ["54", "56", 2, true], ["63", undefined, undefined, undefined]]);
 });
 
+test("the kind of mistake goes along: a word of the closed list, \"other\" for anything else, never a level", async () => {
+  const { W, D, T } = await start(); const a = (text, correct, err) => ({ text, correct, ...(err ? { err } : {}) });
+  const q = { skill: "m3_div", grade: 3, title: "17 ÷ 5 = ?", answers: [a("3", false, "remainder_drop"), a("3 r2", true), a("4", false, "grade3_level"), a("85")] };
+  T.SD.Q.record = null; const rec = (o) => { const S = T.S; Object.assign(q, { err: undefined, err2: undefined, stepMiss: undefined }, o); T.SD.Sync.asked(q, () => S.recordAnswer("m3_div", o.tries === 1 && q.last.correct, 900)); };
+  rec({ tries: 2, picked: q.answers[0], picked2: q.answers[1], last: q.answers[1], stepMiss: 2 });     // a tagged choice and SD.StepCoach's step
+  rec({ tries: 3, picked: q.answers[2], picked2: q.answers[3], last: q.answers[1], err2: "Unit_Mismatch" });   // unknown word: "other"; a game's own tag
+  rec({ tries: 1, picked: q.answers[1], last: q.answers[1], err: "guess", stepMiss: 1 });               // right first: no mistake at all
+  rec({ tries: 2, picked: "3", picked2: "3 r2", last: q.answers[1], err: "remainder_ignore", stepMiss: 9 });   // a gate's text: the game's tag; no step past 7
+  const A = (await settled(W, [T], D)).seenAnswers;
+  assert.deepEqual(A.map((d) => [d.err, d.err2, d.step_miss]), [["remainder_drop", undefined, 2], ["other", "unit_mismatch", undefined], [undefined, undefined, undefined], ["remainder_ignore", undefined, undefined]]);
+  assert.doesNotMatch(JSON.stringify(W.server.requests), /grade|level|m3_/i);
+  assert.deepEqual([...T.SD.Sync.MISTAKES.slice(-5)], ["extra_number", "missed_step", "unit_mismatch", "remainder_drop", "remainder_ignore"]);
+});
+
 test("closing the page sends what is new, once, and never a purchase before its coins", async () => {
   const { W, D, T } = await start(); await W.run(GO + 10000); T.S.addCoins(35); T.S.buy("ride:skates", 30); T.close(); assert.equal(W.server.of("kid1").balance, 35);
   const U = await D.tab(); U.SD.App.mode = "title"; await U.signIn("kid1"); assert.equal((await settled(W, [U], D)).balance, 5);

@@ -53,4 +53,25 @@ return [
         right_answer picked second_picked mistakes mistakes.[] result tries rushed timed_out counts kind answer_s hints whiteboard read_aloud game game_name") . ' next'],
     // A file, so it has no names to list. What is in the five of them: reports_test.php.
     'GET /teacher/classes/{cid}/reports/export.csv' => $class + ['query' => 'kind=students', 'keys' => ''],
+    // M3C. Small groups by shared mistake (tests/reports/groups_test.php tries safe=1). A group is named by its skill and mistake.
+    'GET /teacher/classes/{cid}/reports/groups' => $class + ['keys' => $head . 'active_students few few_why games_from min_students withheld window ' . $in('window', 'days from to') . ' '
+        . $all('rows', "id error_tag label step_focus two_min_prompt impact $skill $at standard_code student_count questions right_first first_try games_from students students.[] " . $in('students.[]', 'id name'))],
+    // The differentiation hub (tests/reports/differentiation_test.php tries safe=1). The payload of an action is what the settings take: open.
+    'GET /teacher/classes/{cid}/reports/differentiation' => $class + ['keys' => $head . 'active_students few few_why games_from min_students withheld window ' . $in('window', 'days from to')
+        . ' counts ' . $in('counts', 'reteach enrichment rushing growing') . ' ' . $all('trend', 'day questions right_first first_try rushed suppressed') . ' '
+        . $all('buckets', 'bucket label why next_step student_count questions first_try average_s rushed rushed_pct delta_pct trend_direction suppressed '
+            . $all('trend', 'day questions right_first first_try rushed suppressed') . ' '
+            . $all('actions', 'type label rule skill skill_name subject setting_key from_level target_level student_ids student_ids.[] payload payload.*') . ' '
+            . $all('students', 'id name bucket bucket_label why next_step subject level level_name questions right_first first_try recent_first_try average_s rushed rushed_pct delta_pct trend_direction top_error_tag '
+                . 'top_skill ' . $in('top_skill', 'skill code name subject level level_name standard_code') . ' ' . $all('sparkline', 'day questions right_first first_try rushed') . ' '
+                . $all('actions', 'type label rule skill skill_name subject setting_key from_level target_level student_id payload payload.*')))],
+    // The weekly class pulse: counts of the class, never a name, also on the teacher's own screen (tests/reports/family_digest_test.php).
+    'GET /teacher/classes/{cid}/reports/digest' => $class + ['keys' => 'note_type is_empty print_ready safe safe_message few suppressed range ' . $in('range', 'from to') . ' class ' . $in('class', 'id name')
+        . ' total_students students_active active_days active_day_list active_day_list.[] questions_practiced withheld_days withheld_skills gentle_focus_note '
+        . $all('top_celebrated_skills', 'skill name subject questions students celebration_note levels levels.[]')],
+    // One child's family note, to print for home: what went well, no level and no score.
+    'GET /teacher/classes/{cid}/students/{sid}/digest' => $class + ['has' => ['student'], 'keys' => 'note_type is_empty print_ready greeting summary closing range ' . $in('range', 'from to')
+        . ' student ' . $in('student', 'id name') . ' class ' . $in('class', 'id name')
+        . ' effort ' . $in('effort', 'active_days games_played helpful_hints_used lessons_completed longest_streak_days minutes_practicing questions_practiced workspace_uses effort_highlights effort_highlights.[]')
+        . ' home_activity ' . $in('home_activity', 'minutes prompt subject title') . ' ' . $all('skills_practiced', 'skill name subject note questions active_days') . ' ' . $all('strengths', 'skill name subject highlight')],
 ];

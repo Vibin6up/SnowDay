@@ -8,26 +8,27 @@ import { RateBar } from "./charts.js";
 import { Frame, SUBJECT, codeOf, num, short, useReport } from "./data.js";
 import { About, Nothing, TooFew } from "./index.js";
 
-/** One 2-minute mini-lesson card. Student chips and Focus button stay hidden when safe=true. */
+/** One 2-minute mini-lesson card. Student chips and Focus buttons stay hidden when safe=true. */
 export function GroupCard({ a, o, group: g, safe, levels, onSetFocus, focused }) {
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [done, setDone] = useState("");
   const isFocused = !!(focused || done);
   const meta = [
     SUBJECT[g.subject],
     !safe && levels && g.level_name ? `Level ${g.level_name}${g.standard_code ? ` · ${g.standard_code}` : ""}` : ""
   ].filter(Boolean).join(" · ");
 
-  const setFocus = async () => {
+  const setFocus = async (scope) => {
     if (safe || !onSetFocus || busy) return;
-    setBusy(true);
+    setBusy(scope);
     try {
-      const ok = await onSetFocus(g);
-      if (ok !== false) setDone(true);
+      const ok = await onSetFocus(g, scope);
+      if (ok !== false) setDone(scope);
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   };
+  const studentCount = Array.isArray(g.students) ? g.students.length : g.student_count;
 
   return html`<article class="card rp-card rp-group-card" data-error-tag=${g.error_tag}>
     <div class="rp-title">
@@ -58,12 +59,16 @@ export function GroupCard({ a, o, group: g, safe, levels, onSetFocus, focused })
 
     ${!safe && html`
       <div class="row rp-group-actions">
-        <${Button} kind=${isFocused ? "" : "main"} icon=${isFocused ? "check" : "plus"} busy=${busy}
-          disabled=${!onSetFocus || isFocused}
-          title=${onSetFocus ? "Set this skill as a class Focus skill" : "Connect onSetFocus to change class Focus"}
-          onClick=${setFocus}>
-          ${isFocused ? "In class Focus" : "Set as class Focus"}
+        <${Button} kind=${isFocused ? "" : "main"} icon=${isFocused ? "check" : "plus"} busy=${busy === "students"}
+          disabled=${!onSetFocus || isFocused || !studentCount}
+          title=${onSetFocus ? `Set ${g.name} as Focus for these ${studentCount} students` : "Focus isn't available for this class."}
+          onClick=${() => setFocus("students")}>
+          ${done === "students" ? `Focus set for ${plural(studentCount, "student")}` : done === "class" || focused ? "Focus set" : `Give these ${plural(studentCount, "student")} this Focus`}
         </${Button}>
+        ${onSetFocus && !isFocused && html`
+          <${Button} kind="quiet" busy=${busy === "class"}
+            title=${`Set ${g.name} as Focus for the whole class`}
+            onClick=${() => setFocus("class")}>Whole class</${Button}>`}
       </div>`}
   </article>`;
 }
@@ -82,8 +87,9 @@ export function GroupsView({ a, o, safe, levels, clear, onSetFocus, limit }) {
             ? html`<${Nothing} a=${a} o=${o} safe=${safe} />`
             : html`<section class="card empty">
                 <${Icon} n="people" s="48" />
-                <h2>No small groups stand out</h2>
-                <p>No shared mistake pattern reached ${d.min_students} students in these dates.</p>
+                <h2>No small groups stand out yet</h2>
+                <p>Groups appear after about 2 sessions when ${d.min_students} or more students share the same kind of mix-up. For now, pick a Focus skill in Settings to start everyone together.</p>
+                <a class="btn" href=${`#/c/${a.cid}/settings`}>Open class settings</a>
               </section>`))
         : html`<section class="rp-groups" aria-label="Recommended 2-minute small groups">
             <div class="rp-title">

@@ -19,8 +19,10 @@ export const BUCKET_FILTERS = [
 ];
 
 const BUCKET_LABELS = Object.fromEntries(BUCKET_FILTERS.filter((b) => b.key !== "all").map((b) => [b.key, b.label]));
+const SAFE_BUCKET_LABELS = { all: "All", reteach: "Group A", enrichment: "Group B", rushing: "Group C", growing: "Group D" };
 const VALID_BUCKET_KEYS = new Set(BUCKET_FILTERS.map((b) => b.key));
 const ACTION_TYPES = new Set(["focus", "review", "extra", "level_nudge"]);
+const bucketLabel = (key, safe) => (safe ? SAFE_BUCKET_LABELS[key] || "Group" : BUCKET_LABELS[key] || key);
 
 const BUCKET_ICONS = {
   reteach: "alert",
@@ -252,19 +254,24 @@ export function formatActionPayload(action, student = null) {
   if (!action || typeof action !== "object" || !ACTION_TYPES.has(action.type)) return null;
   const studentId = (student && student.id) || action.student_id || null;
   const studentIds = studentId ? [studentId] : (Array.isArray(action.student_ids) ? [...action.student_ids] : []);
-  const scope = studentId ? "child" : "class";
+  const scope = studentId ? "child" : (studentIds.length ? "students" : "class");
 
   if (action.type === "focus" || action.type === "review") {
     const skill = typeof action.skill === "string" && action.skill ? action.skill : null;
     if (!skill) return null;
+    const skillName = action.skill_name || skill;
+    const baseLabel = action.label || (action.type === "focus" ? `Focus: ${skillName}` : `Review: ${skillName}`);
+    const label = action.skill_name && !baseLabel.includes(action.skill_name)
+      ? `${action.type === "focus" ? "Focus" : "Review"}: ${action.skill_name}`
+      : baseLabel;
     return {
       type: action.type,
       scope,
       studentId,
       studentIds,
-      label: action.label || (action.type === "focus" ? "Set as Focus" : "Assign Review"),
+      label,
       skill,
-      skillName: action.skill_name || skill,
+      skillName,
       subject: action.subject || null,
       body: { skills: { [skill]: action.type } }
     };
@@ -274,14 +281,19 @@ export function formatActionPayload(action, student = null) {
     const skill = typeof action.skill === "string" && action.skill ? action.skill : null;
     const rawLevel = Number(action.target_level);
     if (!skill || !Number.isInteger(rawLevel) || rawLevel < 1 || rawLevel > 5) return null;
+    const skillName = action.skill_name || skill;
+    const baseLabel = action.label || `Stretch: ${skillName}`;
+    const label = action.skill_name && !baseLabel.includes(action.skill_name)
+      ? `Stretch: ${action.skill_name}`
+      : baseLabel;
     return {
       type: "extra",
-      scope: "child",
+      scope: studentIds.length > 1 ? "students" : "child",
       studentId,
       studentIds,
-      label: action.label || "Add Stretch Skill",
+      label,
       skill,
-      skillName: action.skill_name || skill,
+      skillName,
       subject: action.subject || null,
       targetLevel: rawLevel,
       body: { extra: { [skill]: rawLevel } }
@@ -327,8 +339,9 @@ export function BucketPills({ active = "all", counts = {}, safe = false, onSelec
       const n = key === "all" ? total : counts ? counts[key] : null;
       const badge = n === null || n === undefined ? (safe ? "some" : "–") : String(n);
       const selected = current === key;
+      const text = safe ? SAFE_BUCKET_LABELS[key] || label : label;
       return html`<button key=${key} type="button" class=${"btn quiet rp-pill" + (selected ? " on" : "")} aria-pressed=${String(selected)} onClick=${() => onSelect && onSelect(key)}>
-        ${label} <span class="rp-chip">${badge}</span>
+        ${text} <span class="rp-chip">${badge}</span>
       </button>`;
     })}
   </div>`;
@@ -377,11 +390,12 @@ export function ActionButtons({ actions, student = null, safe = false, onFocus, 
 /** One bucket card in the Differentiation Hub. */
 export function DifferentiationCard({ a, o, bucket: b, safe, levels, onFocus, onReview, onStretch, onLevelNudge, onAction }) {
   const icon = BUCKET_ICONS[b.bucket] || "info";
+  const shownLabel = bucketLabel(b.bucket, safe);
   if (b.suppressed) {
     return html`<article class="card rp-card rp-diff-card suppressed" data-bucket=${b.bucket}>
       <div class="rp-title">
         <div>
-          <h3><${Icon} n=${icon} s="18" /> ${b.label}</h3>
+          <h3><${Icon} n=${icon} s="18" /> ${shownLabel}</h3>
           <p class="small">${PROJECTOR_FEW_TEXT}</p>
         </div>
         <span class="rp-chip">some</span>
@@ -393,7 +407,7 @@ export function DifferentiationCard({ a, o, bucket: b, safe, levels, onFocus, on
   return html`<article class="card rp-card rp-diff-card" data-bucket=${b.bucket}>
     <div class="rp-title">
       <div>
-        <h3><${Icon} n=${icon} s="18" /> ${b.label}</h3>
+        <h3><${Icon} n=${icon} s="18" /> ${shownLabel}</h3>
         <p class="small">${b.why}</p>
       </div>
       <div class="rp-diff-stat">
@@ -403,7 +417,7 @@ export function DifferentiationCard({ a, o, bucket: b, safe, levels, onFocus, on
     </div>
 
     <div class="rp-diff-summary">
-      <${Sparkline} series=${b.trend} label=${`${b.label} 14-day first-try trend`} cls=${`b-${b.bucket}`} />
+      <${Sparkline} series=${b.trend} label=${`${shownLabel} 14-day first-try trend`} cls=${`b-${b.bucket}`} />
       <div>
         <p class="small"><b>Next step:</b> ${b.next_step}</p>
         ${b.rushed_pct !== null && b.bucket === "rushing" && html`<p class="small">${b.rushed_pct}% rushed across ${num(b.questions + b.rushed)} tries</p>`}
@@ -413,7 +427,7 @@ export function DifferentiationCard({ a, o, bucket: b, safe, levels, onFocus, on
     ${!safe && html`<${ActionButtons} actions=${b.actions} safe=${safe} onFocus=${onFocus} onReview=${onReview} onStretch=${onStretch} onLevelNudge=${onLevelNudge} onAction=${onAction} />`}
 
     ${!safe && Array.isArray(b.students) && b.students.length > 0 && html`
-      <ul class="rp-diff-students" aria-label=${`Students in ${b.label}`}>
+      <ul class="rp-diff-students" aria-label=${`Students in ${shownLabel}`}>
         ${b.students.map((s) => html`<li key=${s.id} class="rp-diff-student">
           <div class="rp-diff-student-head">
             <div>

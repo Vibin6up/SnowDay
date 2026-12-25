@@ -167,6 +167,29 @@
   function token(id, grade) { let h = 0x811c9dc5; for (const c of id + ":" + grade) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193); return (h >>> 0).toString(16).padStart(8, "0"); }
   C.token = token;
 
+  /* What kind of mistake a wrong pick was ("err", the second pick "err2") and which step of a word problem went wrong ("step_miss", 0 is the
+     first). A choice of the question bank names its mistake as answer.err; a game whose pick is no choice puts it on the question (q.err,
+     q.err2), and SD.StepCoach's step as q.stepMiss. Words of a closed list only, the same as server/src/Sync/Catalog.php MISTAKES and
+     js/core/adaptive.js (tests/mistakes.test.mjs): anything else is "other". Never a level, a skill id or a standard (D60, D73). */
+  const MISTAKES = ["near_fact", "no_regroup", "added_before_dividing", "off_by_one", "place_value", "reversed", "wrong_operation", "guess",
+    "extra_number", "missed_step", "unit_mismatch", "remainder_drop", "remainder_ignore"];
+  C.MISTAKES = MISTAKES;
+  const mistake = (pick, own) => {
+    if (pick && typeof pick === "object" && pick.correct) return "";
+    const t = (pick && typeof pick === "object" && pick.err) || own;
+    if (t == null || t === "" || typeof t === "object") return "";
+    const w = String(t).trim().toLowerCase();
+    return MISTAKES.includes(w) ? w : "other";
+  };
+  function mistakesOf(q, right) {
+    const out = {}; if (!q || right) return out;
+    const err = mistake(q.picked, q.err); if (err) out.err = err;
+    const err2 = q.tries > 1 ? mistake(q.picked2, q.err2) : ""; if (err2) out.err2 = err2;
+    const step = q.stepMiss; if (typeof step === "number" && Number.isInteger(step) && step >= 0 && step < 8) out.step_miss = step;
+    return out;
+  }
+  C.mistakesOf = mistakesOf;
+
   function answerOf(p, a) {
     const q = question && question.q, d = { skill: token(a.skill, (q && q.grade) || p.grade), ok: a.right, game: inGame() ? game || "town" : place() === "lodge" ? "lodge" : "town", ctx: "card" };
     if (isFinite(+a.ms) && +a.ms > 0) d.ms = Math.min(600000, Math.round(+a.ms));
@@ -181,6 +204,7 @@
     const pickOf = (x) => { const t = x && typeof x === "object" ? say(x) : x == null ? "" : cut(x, 40); return t || undefined; };
     if (pickOf(q.picked)) d.picked = pickOf(q.picked);
     if (q.tries > 0) { d.tries = Math.min(50, q.tries); if (q.tries > 1 && pickOf(q.picked2)) d.picked2 = pickOf(q.picked2); if (q.last) d.final_ok = !!q.last.correct; }
+    Object.assign(d, mistakesOf(q, a.right));
     if (size(JSON.stringify(d)) > 1900) delete d.choices;
     return d;
   }

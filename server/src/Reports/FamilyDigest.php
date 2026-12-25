@@ -329,7 +329,7 @@ final class FamilyDigest
         $dayWord = $activeDays === 1 ? 'day' : 'days';
         $summary = "{$studentName} showed wonderful curiosity in {$className} across {$activeDays} {$dayWord}, exploring {$skillPhrase}.";
         if ($longestStreak >= 2) {
-            $summary .= " Keeping a {$longestStreak}-day practice streak going takes real steady effort!";
+            $summary .= " Showing up on {$longestStreak} days in a row takes steady curiosity!";
         }
 
         return [
@@ -666,7 +666,7 @@ final class FamilyDigest
             $items[] = "Practiced on {$activeDays} {$dayWord}.";
         }
         if ($longestStreak >= 2) {
-            $items[] = "Kept a {$longestStreak}-day learning streak going!";
+            $items[] = "Practiced on {$longestStreak} days in a row this week.";
         }
         if ($questions > 0) {
             $qWord = $questions === 1 ? 'question' : 'questions';
