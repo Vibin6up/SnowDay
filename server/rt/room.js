@@ -722,7 +722,10 @@ export function createRoom({
 
     const emitTo = (s) => {
       if (!s.sub || s.disconnected || !s.transport) return;
-      if (s.isPoll && nowMs - s.lastSnapSentAt < POLL_SNAP_INTERVAL_MS) return;
+      if (s.isPoll && nowMs - s.lastSnapSentAt < POLL_SNAP_INTERVAL_MS) {
+        if (doKeyframe || deltaBuf) s.needsKeyframe = true;
+        return;
+      }
       const buf = doKeyframe || s.needsKeyframe ? (fullBuf || (fullBuf = buildFullSnap())) : deltaBuf;
       if (!buf) return;
       s.needsKeyframe = false;
@@ -730,9 +733,11 @@ export function createRoom({
       sendTo(s, buf);
     };
 
-    if (doKeyframe || deltaBuf) {
-      for (const s of players.values()) emitTo(s);
-      for (const o of obs) emitTo(o);
+    for (const s of players.values()) {
+      if (doKeyframe || deltaBuf || s.needsKeyframe) emitTo(s);
+    }
+    for (const o of obs) {
+      if (doKeyframe || deltaBuf || o.needsKeyframe) emitTo(o);
     }
   }
 
