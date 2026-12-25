@@ -34,7 +34,11 @@
     cross: '<path d="M4 12h16M7 6h10M7 18h10"/>', hear: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>', back: '<path d="M6 6l12 12M18 6L6 18"/>',
     numline: '<path d="M3 16h18M5 13v6M12 13v6M19 13v6M5 13c2-6 5-6 7 0M12 13c2-6 5-6 7 0"/>',
     fracbars: '<path d="M4 5h16v4H4zM4 11h16v4H4zM12 11v4M4 17h16v3H4zM9 17v3M15 17v3"/>',
-    tenframe: '<path d="M3 6h18v12H3zM3 12h18M6.6 6v12M10.2 6v12M13.8 6v12M17.4 6v12"/>'
+    tenframe: '<path d="M3 6h18v12H3zM3 12h18M6.6 6v12M10.2 6v12M13.8 6v12M17.4 6v12"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    coins: '<circle cx="9.5" cy="12.5" r="5.5"/><path d="M14 7.5a5.5 5.5 0 0 1 0 9.5M9.5 10v5"/>',
+    array: '<path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>',
+    fraccircles: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9l7.8 4.5M12 12L4.2 16.5"/>'
   };
 
   /* ---------- State ---------- */
@@ -46,6 +50,7 @@
   let at = null;                                  // { g, r, c, back } the grid cell being typed in; g = index of the grid in W.items
   let padOn = false, crossing = false, view = { w: 0, h: 0 };
   let wordSwipe = null, wordCursor = -1;          // active clue-word highlighter drag & keyboard reading cursor
+  let sentToken = 0;                              // active ELA tap-to-hear sentence token
   /** A switch user picks from what lights up, so nothing here may wait for typing or drawing by hand. */
   const scanning = () => { const C = SD.Access && SD.Access.current && SD.Access.current(); return !!(C && C.switchScan > 0); };
   const math = () => q.subject === "math" && !q.pics, words = () => !q.pics;
@@ -246,22 +251,140 @@
     s.id = "wsHighlightStyles";
     s.textContent = [
       ".ws-board[data-tool='highlight']{cursor:crosshair;}",
-      ".ws-tool[data-tool='highlight'] span,.ws-tool[data-tool='fracbars'] span{font-size:11px;letter-spacing:-0.02em;}",
+      ".ws-tool[data-tool='highlight'] span,.ws-tool[data-tool='fracbars'] span,.ws-tool[data-tool='fraccircles'] span{font-size:11px;letter-spacing:-0.02em;}",
       ".ws.ws-docked:not(.tall) .ws-pic.read{width:26vw;min-width:250px;}",
       ".ws-hi-bar{position:absolute;z-index:2;left:8px;top:calc(var(--st,0px) + 8px);display:flex;align-items:center;gap:6px;padding:4px 8px;border:2.5px solid var(--ink,#1d2b4f);border-radius:999px;background:rgba(255,255,255,.95);box-shadow:0 4px 14px rgba(22,40,92,.18);}",
       ".ws-hi-bar[hidden]{display:none !important;}",
       ".ws-hi-swatch{min-width:44px;min-height:44px;padding:0 11px;border:2.5px solid var(--ink,#1d2b4f);border-radius:999px;background:#fff;color:var(--ink,#1d2b4f);font-family:var(--display,Fredoka,sans-serif);font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;}",
       ".ws-hi-swatch[aria-pressed='true']{background:#eef6ff;box-shadow:inset 0 0 0 2px #fff,0 0 0 2.5px #1c5faf;}",
       ".ws-hi-dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink,#1d2b4f);display:inline-block;flex:none;}",
+      ".ws-sent{border-radius:8px;padding:5px 4px;line-height:1.8;-webkit-box-decoration-break:clone;box-decoration-break:clone;cursor:pointer;}",
+      ".ws-sent:hover{background:rgba(125,196,255,.22);}",
+      ".ws-sent:focus-visible{outline:2.5px solid #1c5faf;outline-offset:2px;background:rgba(125,196,255,.26);}",
+      ".ws-sent.is-speaking{background:rgba(255,212,82,.42);box-shadow:inset 0 -3px 0 #d97706;}",
+      ".ws.hi-mode .ws-sent{cursor:text;}",
       ".ws-hw{border-radius:5px;padding:0 2px;}",
       ".ws.hi-mode .ws-hw{cursor:pointer;}",
       ".ws.hi-mode .ws-hw.is-cur{outline:2.5px solid #1c5faf;outline-offset:1px;}",
       ".ws.hi-mode .ws-pic.read,.ws.hi-mode .ws-q h2{touch-action:none;}",
       "body.a11y-contrast .ws-hw.is-hi{box-shadow:inset 0 -3px 0 #0b1224;}",
-      "@media (prefers-reduced-motion:no-preference){body:not(.a11y-calm) .ws-hw{transition:background-color .08s;}}"
+      "body.a11y-contrast .ws-sent.is-speaking{background:#ffe599;box-shadow:inset 0 -3px 0 #0b1224;}",
+      "@media (prefers-reduced-motion:no-preference){body:not(.a11y-calm) .ws-hw,body:not(.a11y-calm) .ws-sent{transition:background-color .1s;}}"
     ].join("\n");
     document.head.appendChild(s);
   }
+  /* ---------- ELA Tap-to-Hear Sentences (L-34) ---------- */
+  const SPELL_SKILL_RX = /(spell|homo|sight|vowel|blend|rcontrol|phon|digraph|cvc|contraction|plural)/i;
+  const ABBREV_RX = /(Mr|Mrs|Ms|Dr|St|Jr|Sr|Prof)\.$/;
+
+  /** Strict guard: never expose tap-to-hear individual target words on spelling/homophone/phonics items. */
+  function isSpellingQuestion(ques) {
+    if (!ques) return false;
+    if (ques.subject === "spelling" || ques.isSpelling === true || ques.spelling === true) return true;
+    if (ques.speakChoices === false) return true;
+    if (ques.skill && SPELL_SKILL_RX.test(String(ques.skill))) return true;
+    if (ques.title && /\bspell(ed|ing)?\b/i.test(String(ques.title))) return true;
+    return false;
+  }
+
+  /** iOS 15.4-compatible sentence splitter (no regex lookbehinds). Preserves trailing whitespace positions via exact slices. */
+  function splitPassageSentences(text) {
+    const src = String(text || "");
+    if (!src.trim()) return [];
+    const out = [];
+    const rx = /[.!?]+["'”’\)]*(?:\s+|$)/g;
+    let start = 0, m;
+    while ((m = rx.exec(src))) {
+      const end = m.index + m[0].length;
+      const chunk = src.slice(start, end);
+      const trimmed = chunk.trim();
+      if (trimmed && ABBREV_RX.test(trimmed) && rx.lastIndex < src.length) continue;
+      if (trimmed) out.push(trimmed);
+      start = end;
+    }
+    const tail = src.slice(start).trim();
+    if (tail) out.push(tail);
+    return out;
+  }
+
+  function clearSpeakingSent() {
+    sentToken++;
+    if (!root) return;
+    const prev = root.querySelectorAll(".ws-sent.is-speaking");
+    for (let i = 0; i < prev.length; i++) prev[i].classList.remove("is-speaking");
+  }
+
+  function speakSentenceEl(sentEl) {
+    if (!sentEl || !q || isSpellingQuestion(q)) return false;
+    if (W && (W.tool === "highlight" || W.tool === "erase")) return false;
+    const text = String(sentEl.textContent || "").replace(/\s+/g, " ").trim();
+    if (!text) return false;
+    clearSpeakingSent();
+    const myTok = sentToken;
+    sentEl.classList.add("is-speaking");
+    if (A && A.unlock) A.unlock();
+    if (SD.TTS && typeof SD.TTS.speak === "function") {
+      try {
+        const res = SD.TTS.speak(text);
+        if (res && typeof res.then === "function") {
+          const done = () => { if (myTok === sentToken) sentEl.classList.remove("is-speaking"); };
+          res.then(done, done);
+        }
+        return true;
+      } catch (_) {
+        sentEl.classList.remove("is-speaking");
+        return false;
+      }
+    }
+    return false;
+  }
+
+  function wrapSentencesIn(container) {
+    if (!container || container.dataset.sentReady === "1") return;
+    let idx = 0;
+    const walk = (node) => {
+      if (!node) return;
+      if (node.nodeType === 3) {
+        const raw = node.nodeValue;
+        if (!raw || !raw.trim()) return;
+        const sents = splitPassageSentences(raw);
+        if (!sents.length) return;
+        const frag = document.createDocumentFragment();
+        let cursor = 0;
+        for (let i = 0; i < sents.length; i++) {
+          const s = sents[i];
+          const pos = raw.indexOf(s, cursor);
+          if (pos > cursor) frag.appendChild(document.createTextNode(raw.slice(cursor, pos)));
+          const sp = document.createElement("span");
+          sp.className = "ws-sent";
+          sp.tabIndex = 0;
+          sp.setAttribute("role", "button");
+          sp.setAttribute("tabindex", "0");
+          sp.dataset.sent = String(idx++);
+          sp.textContent = s;
+          frag.appendChild(sp);
+          cursor = (pos >= 0 ? pos : cursor) + s.length;
+        }
+        if (cursor < raw.length) frag.appendChild(document.createTextNode(raw.slice(cursor)));
+        if (node.parentNode) node.parentNode.replaceChild(frag, node);
+      } else if (node.nodeType === 1) {
+        const tag = node.tagName;
+        if (tag === "SVG" || tag === "IMG" || tag === "TABLE" || tag === "BUTTON" || (node.classList && (node.classList.contains("ws-sent") || node.classList.contains("ws-hw")))) return;
+        Array.from(node.childNodes).forEach(walk);
+      }
+    };
+    walk(container);
+    container.dataset.sentReady = "1";
+  }
+
+  function onSentClick(e) {
+    if (W && (W.tool === "highlight" || W.tool === "erase")) return;
+    const sp = e.target && e.target.closest && e.target.closest(".ws-sent");
+    if (!sp) return;
+    e.stopPropagation();
+    speakSentenceEl(sp);
+  }
+
   /** Lazily wrap words in #wsTitle and text-only .ws-picin so students can highlight clue words without mutating DOM until needed. */
   function wrapWordsIn(container, prefix) {
     if (!container || container.dataset.hwReady === "1") return;
@@ -521,7 +644,8 @@
     tool("clear", "Clear", 0, () => { endTyping(true); at = null; if (W.items.length) set([]); });
     tool("pad", "Keys", 0, () => { if (padOn) pad(false); else { pad(true); if (!typer && !at) typeFree(); } });
     [["hundreds", "100s", "💯"], ["mult", "× table", "✖️"]].forEach(([id, label, icon]) => tool(id, label, icon, () => { SD.MathTools.toggle(id); sync(); }));
-    [["numline", "Line", "numline", "Interactive number line"], ["fracbars", "Fractions", "fracbars", "Fraction bars"], ["tenframe", "10-Frame", "tenframe", "Ten-frame winter counters"]].forEach(([id, label, icon, aria]) => {
+    [["numline", "Line", "numline", "Interactive number line"], ["fracbars", "Fractions", "fracbars", "Fraction bars"], ["tenframe", "10-Frame", "tenframe", "Ten-frame winter counters"],
+      ["clock", "Clock", "clock", "Geared analog clock"], ["coins", "Coins", "coins", "Coins and bills tray"], ["array", "Array", "array", "Array and area grid"], ["fraccircles", "Circles", "fraccircles", "Fraction circles"]].forEach(([id, label, icon, aria]) => {
       const b = tool(id, label, icon, () => { if (SD.MathTools) SD.MathTools.toggle(id); sync(); });
       b.setAttribute("aria-label", aria);
     });
@@ -567,6 +691,16 @@
     ui.board.addEventListener("pointerdown", onDown); ui.board.addEventListener("pointermove", onMove);
     ["pointerup", "pointercancel"].forEach((t) => ui.board.addEventListener(t, onUp));
     [ui.title, ui.pic].forEach((node) => { node.addEventListener("pointerdown", onWordDown); node.addEventListener("pointermove", onWordMove); });
+    ui.pic.addEventListener("click", onSentClick);
+    ui.pic.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      if (W && (W.tool === "highlight" || W.tool === "erase")) return;
+      const sp = e.target && e.target.closest && e.target.closest(".ws-sent");
+      if (!sp) return;
+      e.preventDefault();
+      e.stopPropagation();
+      speakSentenceEl(sp);
+    });
     ["pointerup", "pointercancel"].forEach((t) => root.addEventListener(t, onWordUp));
     ui.board.addEventListener("focusin", (e) => { if (e.target.classList.contains("ws-grid") && !(at && at.g === +e.target.dataset.i)) { ui.grid = null; } });
     ["pointerdown", "pointerup", "click"].forEach((t) => root.addEventListener(t, (e) => e.stopPropagation()));      // the game listens on the window
@@ -581,13 +715,17 @@
   const bare = (s) => String(s).toLowerCase().replace(/[\s?=_.,:]+/g, "");
   function fillQuestion() {
     const body = q.body || "", text = plain(body), pic = /<(svg|img|table)/i.test(body), same = !pic && (!text || bare(q.title).includes(bare(text)));
-    delete ui.title.dataset.hwReady; delete ui.picin.dataset.hwReady;
+    delete ui.title.dataset.hwReady; delete ui.picin.dataset.hwReady; delete ui.picin.dataset.sentReady;
+    clearSpeakingSent();
     ui.title.textContent = q.title; ui.count.textContent = o.mode === "card" ? $("qCount").textContent : ""; ui.count.hidden = !ui.count.textContent;
     const inHead = !same && !pic && text.length <= 40;
     ui.eqin.innerHTML = inHead ? body : ""; ui.eq.hidden = !inHead;
     ui.picin.innerHTML = !same && !inHead ? body : ""; ui.pic.hidden = same || inHead;
     ui.pic.className = "ws-pic " + (pic && text.length < 80 ? "small" : "read");
     ui.pic.setAttribute("aria-label", pic ? "Picture for the question" : "Text for the question");
+    if (!ui.pic.hidden && ui.pic.classList.contains("read") && q.subject === "ela" && !isSpellingQuestion(q)) {
+      wrapSentencesIn(ui.picin);
+    }
     ui.answers.innerHTML = ""; ui.answers.hidden = !!o.task; ui.note.hidden = ui.done.hidden = !o.task;
     if (o.task) { ui.note.textContent = o.task.note; ui.done.textContent = o.task.back; }
     const set = q.model && q.model.setup; ui.own.hidden = !set; if (set) ui.own.textContent = `My numbers: ${set.rows.join(` ${set.op} `)}`;
@@ -646,8 +784,10 @@
     }
     const charts = o.mode !== "lesson" && SD.MathTools && SD.MathTools.toolsForQuestion ? SD.MathTools.toolsForQuestion(q) : [];
     const set2 = o.mode !== "lesson" && SD.MathTools && SD.MathTools.manipulativesForQuestion ? SD.MathTools.manipulativesForQuestion(q) : [];
+    const set2v2 = o.mode !== "lesson" && SD.MathTools && SD.MathTools.manipulativesV2ForQuestion ? SD.MathTools.manipulativesV2ForQuestion(q) : [];
     ["hundreds", "mult"].forEach((id) => { T[id].hidden = !charts.includes(id); on(id, SD.MathTools && SD.MathTools.isOpen(id)); });
     ["numline", "fracbars", "tenframe"].forEach((id) => { T[id].hidden = !set2.includes(id); on(id, SD.MathTools && SD.MathTools.isOpen(id)); });
+    ["clock", "coins", "array", "fraccircles"].forEach((id) => { if (T[id]) { T[id].hidden = !set2v2.includes(id); on(id, SD.MathTools && SD.MathTools.isOpen(id)); } });
     ui.board.dataset.tool = W.tool;
     ui.hint.textContent = W.items.length || typer || stroke ? "" : W.tool === "type" ? (touching ? "Tap here, then type." : "Click anywhere and type.") : W.tool === "pen" ? "Draw here." : isHi ? "Highlight clue words or draw here." : "";
     const k = ui.pad.querySelector('[data-k="carry"]'); k.textContent = at ? "¹▢" : "abc"; k.setAttribute("aria-label", at ? "Small number on top" : "Letters");
@@ -696,7 +836,7 @@
     if (!ui.next.hidden) return [ui.next];
     if (!ui.menu.hidden) return live(Array.from(ui.menu.querySelectorAll("button")));
     if (part === "pad" && padOn) return live(Array.from(ui.pad.querySelectorAll("button")));
-    if (part === "tools") return live(["steps", "grid", "type", "pad", "undo", "redo", "clear", "hundreds", "mult", "cross", "numline", "fracbars", "tenframe"].filter((id) => id !== "type" || math()).map((id) => ui.tools[id])).concat(live([o.task ? ui.done : ui.answers]));
+    if (part === "tools") return live(["steps", "grid", "type", "pad", "undo", "redo", "clear", "hundreds", "mult", "cross", "numline", "fracbars", "tenframe", "clock", "coins", "array", "fraccircles"].filter((id) => id !== "type" || math()).map((id) => ui.tools[id])).concat(live([o.task ? ui.done : ui.answers]));
     const list = live(crossing ? ui.buttons : ui.buttons.concat(ui.tap, ui.done, ui.check, ui.hear, ui.back, ui.rail, ui.pad));
     if (W.sel >= 0 && !ui.check.disabled) { const i = list.indexOf(ui.check); return list.slice(i).concat(list.slice(0, i)); }
     return list;
@@ -801,12 +941,12 @@
     if (padOn && up && (ui.area.clientHeight < 200 || ui.main.scrollHeight > ui.main.clientHeight + 1)) { root.classList.add("nofoot"); fitPic(low, up); }
     if (dockNow) {
       const m = ui.area.getBoundingClientRect(), beside = m.width >= 640;
-      const wideDock = dockNow.kind === "mult" || dockNow.kind === "numline" || dockNow.kind === "fracbars";
+      const wideDock = dockNow.kind === "mult" || dockNow.kind === "numline" || dockNow.kind === "fracbars" || dockNow.kind === "clock" || dockNow.kind === "coins" || dockNow.kind === "array" || dockNow.kind === "fraccircles";
       const dw = beside ? Math.min(wideDock ? 470 : 400, m.width * (low ? 0.55 : 0.46)) : m.width;
       if (beside) ui.area.style.marginRight = dw + 8 + "px";
       dockNow.place({ x: m.right - dw, y: m.top, w: dw, h: m.height });
     }
-    if (ui.tools) ["hundreds", "mult", "numline", "fracbars", "tenframe"].forEach((id) => {
+    if (ui.tools) ["hundreds", "mult", "numline", "fracbars", "tenframe", "clock", "coins", "array", "fraccircles"].forEach((id) => {
       if (ui.tools[id]) ui.tools[id].setAttribute("aria-pressed", String(!!(dockNow && dockNow.kind === id)));
     });
     ui.area.style.setProperty("--st", ui.steps.hidden ? "0px" : ui.steps.offsetHeight + 6 + "px");
@@ -845,10 +985,12 @@
     const wait = W.from - Q.shownMs(); if (wait > 0) setTimeout(sync, wait + 20);
     root.focus({ preventScroll: true });
   };
-  Workspace.hide = function () { if (stroke) endStroke(); wordSwipe = null; wordCursor = -1; endTyping(); endScan(); o = null; document.body.classList.remove("ws-low"); ui.picin.innerHTML = ui.eqin.innerHTML = ui.answers.innerHTML = ""; };
+  Workspace.hide = function () { if (stroke) endStroke(); clearSpeakingSent(); wordSwipe = null; wordCursor = -1; endTyping(); endScan(); o = null; document.body.classList.remove("ws-low"); ui.picin.innerHTML = ui.eqin.innerHTML = ui.answers.innerHTML = ""; };
   Workspace.layout = (dock) => layout(dock || null);
   Workspace.getHighlightColors = () => HILITES.map(([name, rgba, dot]) => ({ name, rgba, dot }));
   Workspace.getItems = () => (W ? W.items.slice() : []);
+  Workspace.splitSentences = splitPassageSentences;
+  Workspace.isSpellingQuestion = isSpellingQuestion;
   /** Every key while the page is open. What is not used here keeps its normal meaning (Enter on a button, typing in the box). */
   Workspace.key = function (e) {
     if (e.isComposing) return;
@@ -869,6 +1011,9 @@
     if (typer && f === typer.box) { if (typerKey(k)) used(); return; }
     if (at && (!btn || /^[0-9.]$/.test(k))) { const m = { c: "carry", C: "carry", "-": "−" }[k] || k; if (k.length === 1 || /^(Arrow|Enter|Backspace)/.test(k)) { used(); gridKey(m); } return; }
     if (f && f.classList.contains("ws-grid") && k === "Enter") { used(); const g = W.items[+f.dataset.i]; goCell(+f.dataset.i, 1, g.op === "÷" ? 1 : 6); return; }
+    if (f && f.classList.contains("ws-sent") && (k === "Enter" || k === " ") && !(W && (W.tool === "highlight" || W.tool === "erase"))) {
+      used(); speakSentenceEl(f); return;
+    }
     if (W && W.tool === "highlight" && f === ui.pic && (k === "ArrowRight" || k === "ArrowLeft" || k === "Enter" || k === " ")) {
       ensureWordTokens();
       const tokens = Array.from(root.querySelectorAll(".ws-hw"));

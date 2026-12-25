@@ -18,7 +18,7 @@
   };
 
   let memoryScaffold = Object.assign({}, DEFAULT_SCAFFOLD);
-  let activeTool = null; // "hundreds" | "mult" | "numline" | "fracbars" | "tenframe" | null
+  let activeTool = null; // "hundreds" | "mult" | "numline" | "fracbars" | "tenframe" | "clock" | "coins" | "array" | "fraccircles" | null
   let collapsed = false;
   let curQ = null;
   let lastShownQ = null;
@@ -33,6 +33,7 @@
   let accessUnsub = null;
 
   const SET2_TOOLS = ["numline", "fracbars", "tenframe"];
+  const SET2B_TOOLS = ["clock", "coins", "array", "fraccircles"];
   const TOOL_ALIASES = {
     hundredsChart: "hundreds",
     multTable: "mult",
@@ -42,10 +43,29 @@
     fractionbars: "fracbars",
     fractions: "fracbars",
     tenFrame: "tenframe",
-    tenframe: "tenframe"
+    tenframe: "tenframe",
+    gearedClock: "clock",
+    gearedclock: "clock",
+    analogClock: "clock",
+    coinTray: "coins",
+    cointray: "coins",
+    coinsBills: "coins",
+    money: "coins",
+    bills: "coins",
+    areaGrid: "array",
+    areagrid: "array",
+    arrayGrid: "array",
+    arraygrid: "array",
+    area: "array",
+    fractionCircles: "fraccircles",
+    fractioncircles: "fraccircles",
+    fracCircles: "fraccircles",
+    fraccircle: "fraccircles",
+    pie: "fraccircles"
   };
   const normKind = (k) => TOOL_ALIASES[k] || k;
   const isSet2 = (k) => SET2_TOOLS.indexOf(k) >= 0;
+  const isManip = (k) => isSet2(k) || SET2B_TOOLS.indexOf(k) >= 0;
 
   /* ---------- Set 2 Manipulative States ---------- */
   const nlState = { min: 0, max: 20, step: 2, start: null, hops: [] };
@@ -56,10 +76,34 @@
     3: { label: "1/3", word: "one-third", bg: "#d1fae5", accent: "#059669", ink: "#0b4631" },
     4: { label: "1/4", word: "one-fourth", bg: "#fee2e2", accent: "#dc2626", ink: "#691414" },
     6: { label: "1/6", word: "one-sixth", bg: "#ede9fe", accent: "#7c3aed", ink: "#3c1a78" },
-    8: { label: "1/8", word: "one-eighth", bg: "#cffafe", accent: "#0891b2", ink: "#104556" }
+    8: { label: "1/8", word: "one-eighth", bg: "#cffafe", accent: "#0891b2", ink: "#104556" },
+    10: { label: "1/10", word: "one-tenth", bg: "#fce7f3", accent: "#db2777", ink: "#6b153c" },
+    12: { label: "1/12", word: "one-twelfth", bg: "#ecfccb", accent: "#65a30d", ink: "#2b4206" }
   };
   const fbState = { rows: [[], []], activeRow: 0, history: [] };
   const tfState = { frames: 1, color: "blue", cells: new Array(20).fill(null) };
+
+  /* ---------- M11 L-33 Manipulative States ---------- */
+  const clkState = { totalMin: 0, showTime: false }; // 0 = 12:00, 0..719
+  const COIN_DENOMS = [1, 5, 10, 25, 100, 500];
+  const COIN_META = {
+    1: { cents: 1, label: "1¢", name: "Penny", kind: "coin", bg: "#f3c7a7", border: "#9a5024", ink: "#4a220b" },
+    5: { cents: 5, label: "5¢", name: "Nickel", kind: "coin", bg: "#e2e8f0", border: "#64748b", ink: "#1e293b" },
+    10: { cents: 10, label: "10¢", name: "Dime", kind: "coin", bg: "#dbeafe", border: "#475569", ink: "#1e293b" },
+    25: { cents: 25, label: "25¢", name: "Quarter", kind: "coin", bg: "#cbd5e1", border: "#334155", ink: "#0f172a" },
+    100: { cents: 100, label: "$1", name: "One dollar bill", kind: "bill", bg: "#bbf7d0", border: "#15803d", ink: "#14532d" },
+    500: { cents: 500, label: "$5", name: "Five dollar bill", kind: "bill", bg: "#86efac", border: "#166534", ink: "#052e16" }
+  };
+  const coinState = { mat: [], nextId: 1, showTotal: false };
+  const arrState = { rows: 3, cols: 4, showCount: false };
+  const FC_DENOMS = [2, 3, 4, 6, 8, 10, 12];
+  const fcState = {
+    compare: false,
+    circles: [
+      { denom: 4, shaded: [false, false, false, false] },
+      { denom: 8, shaded: [false, false, false, false, false, false, false, false] }
+    ]
+  };
 
   /* ---------- Persistence & Classification Helpers ---------- */
   function getPlayer() {
@@ -202,9 +246,49 @@
       ".tf-cell.is-blue{background:#d9eeff;border-color:#1c5faf;}",
       ".tf-cell.is-gold{background:#fff2c2;border-color:#b87600;}",
       ".tf-cell svg{width:30px;height:30px;display:block;}",
-      "@media (prefers-reduced-motion:no-preference){body:not(.a11y-calm) .tf-cell.is-blue svg,body:not(.a11y-calm) .tf-cell.is-gold svg{transition:transform .14s ease-out;}}",
-      "body.a11y-contrast .mt-s2-btn,body.a11y-contrast .nl-tick,body.a11y-contrast .fb-add,body.a11y-contrast .tf-cell{border-color:#0b1224;color:#0b1224;}",
-      "body.ws-low .mt-s2{gap:4px;padding:2px;} body.ws-low .mt-s2-btn{min-height:38px;padding:2px 7px;font-size:12px;} body.ws-low .tf-cell{min-height:38px;} body.ws-low .nl-stage{min-height:110px;padding:4px;}"
+      /* Geared Clock */
+      ".clk-stage{flex:1 1 auto;min-height:170px;display:flex;align-items:center;justify-content:center;padding:6px;border:2px solid rgba(29,43,79,.22);border-radius:14px;background:linear-gradient(180deg,#f7fbff 0%,#ffffff 100%);}",
+      ".clk-svg{width:100%;max-width:220px;height:auto;display:block;}",
+      /* Coins & Bills Tray */
+      ".cn-palette{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}",
+      ".cn-add{min-width:44px;min-height:48px;padding:4px 8px;border:2.5px solid var(--ink,#1d2b4f);border-radius:12px;font-family:var(--display,Fredoka,sans-serif);font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;box-shadow:0 2px 0 var(--ink,#1d2b4f);}",
+      ".cn-add.is-coin{border-radius:999px;}",
+      ".cn-add.is-bill{border-radius:10px;}",
+      ".cn-add:active{transform:translateY(1px);box-shadow:0 1px 0 var(--ink,#1d2b4f);}",
+      ".cn-mat{flex:1 1 auto;min-height:110px;max-height:240px;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px;padding:10px;border:2.5px dashed rgba(29,43,79,.38);border-radius:14px;background:#f8fbff;}",
+      ".cn-empty{margin:auto;font-size:13.5px;color:#5b6b92;font-weight:600;text-align:center;}",
+      ".cn-item{min-width:48px;min-height:48px;padding:4px 10px;border:2.5px solid var(--ink,#1d2b4f);font-family:var(--display,Fredoka,sans-serif);font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 2px 0 rgba(29,43,79,.28);}",
+      ".cn-item.is-coin{border-radius:999px;}",
+      ".cn-item.is-bill{min-width:60px;border-radius:8px;}",
+      /* Array & Area Grid */
+      ".ar-wrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px;border:2px solid rgba(29,43,79,.22);border-radius:14px;background:#f8fbff;overflow:auto;}",
+      ".ar-top-row{display:flex;align-items:center;gap:4px;width:100%;max-width:390px;}",
+      ".ar-corner{width:46px;flex:none;text-align:center;font-family:var(--display,Fredoka,sans-serif);font-size:12px;font-weight:800;color:#1c5faf;}",
+      ".ar-top-br{flex:1 1 auto;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));font-size:11px;font-weight:800;color:#1c5faf;text-align:center;}",
+      ".ar-top-bar{height:16px;display:flex;align-items:center;justify-content:center;border-bottom:2.5px solid #1c5faf;border-left:2px solid #1c5faf;border-right:2px solid #1c5faf;border-radius:0 0 4px 4px;background:#e3f1ff;color:#123468;font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;}",
+      ".ar-mid{display:flex;align-items:stretch;gap:4px;width:100%;max-width:390px;}",
+      ".ar-side-br{width:46px;flex:none;display:grid;grid-template-rows:repeat(10,minmax(0,1fr));font-size:11px;font-weight:800;color:#059669;text-align:center;}",
+      ".ar-side-bar{display:flex;align-items:center;justify-content:center;border-right:2.5px solid #059669;border-top:2px solid #059669;border-bottom:2px solid #059669;border-radius:4px 0 0 4px;background:#d1fae5;color:#0b4631;font-size:11.5px;font-weight:800;padding:0 2px;line-height:1.1;}",
+      ".ar-grid{flex:1 1 auto;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;}",
+      ".ar-cell{width:100%;aspect-ratio:1 / 1;min-height:24px;min-width:20px;padding:0;border:1.5px solid rgba(29,43,79,.32);border-radius:5px;background:#fff;cursor:pointer;box-sizing:border-box;}",
+      ".ar-cell.is-on{background:#7dc4ff;border-color:#1c5faf;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55);}",
+      ".ar-cell:hover{border-color:var(--ink,#1d2b4f);}",
+      ".ar-cell:focus-visible{outline:2.5px solid #1c5faf;outline-offset:-1px;}",
+      /* Fraction Circles */
+      ".fc-stage{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:8px;padding:6px;border:2px solid rgba(29,43,79,.22);border-radius:14px;background:#f8fbff;}",
+      ".fc-card{flex:1 1 170px;min-width:150px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px;border:2px solid rgba(29,43,79,.18);border-radius:12px;background:#fff;}",
+      ".fc-card-head{display:flex;align-items:center;justify-content:space-between;width:100%;gap:4px;}",
+      ".fc-card-lbl{font-family:var(--display,Fredoka,sans-serif);font-size:13px;font-weight:700;color:#41547d;}",
+      ".fc-card-val{font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;color:#1c5faf;}",
+      ".fc-svg{width:100%;max-width:156px;height:auto;display:block;}",
+      ".fc-wedge{cursor:pointer;}",
+      ".fc-wedge:focus-visible{outline:2.5px solid #1c5faf;}",
+      ".fc-denoms{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;width:100%;}",
+      ".fc-den-btn{min-width:44px;min-height:44px;padding:2px 6px;border:2px solid rgba(29,43,79,.45);border-radius:10px;background:#fff;color:var(--ink,#1d2b4f);font-family:var(--read,Andika,sans-serif);font-weight:800;font-size:12.5px;cursor:pointer;}",
+      ".fc-den-btn[aria-pressed='true']{background:var(--sun,#ffd452);border-color:var(--ink,#1d2b4f);}",
+      "@media (prefers-reduced-motion:no-preference){body:not(.a11y-calm) .tf-cell.is-blue svg,body:not(.a11y-calm) .tf-cell.is-gold svg,body:not(.a11y-calm) .clk-hand{transition:transform .14s ease-out;}}",
+      "body.a11y-contrast .mt-s2-btn,body.a11y-contrast .nl-tick,body.a11y-contrast .fb-add,body.a11y-contrast .tf-cell,body.a11y-contrast .cn-add,body.a11y-contrast .cn-item,body.a11y-contrast .fc-den-btn,body.a11y-contrast .ar-cell{border-color:#0b1224;color:#0b1224;}",
+      "body.ws-low .mt-s2{gap:4px;padding:2px;} body.ws-low .mt-s2-btn{min-height:38px;padding:2px 7px;font-size:12px;} body.ws-low .tf-cell{min-height:38px;} body.ws-low .nl-stage{min-height:110px;padding:4px;} body.ws-low .clk-svg{max-width:155px;} body.ws-low .fc-svg{max-width:118px;}"
     ].join("\n");
     document.head.appendChild(style);
   }
@@ -244,6 +328,10 @@
         '    <div class="mt-s2" id="mtNumLine" role="region" aria-label="Interactive number line" hidden></div>',
         '    <div class="mt-s2" id="mtFracBars" role="region" aria-label="Fraction bars" hidden></div>',
         '    <div class="mt-s2" id="mtTenFrame" role="region" aria-label="Ten-frame winter counters" hidden></div>',
+        '    <div class="mt-s2" id="mtClock" role="region" aria-label="Geared analog clock" hidden></div>',
+        '    <div class="mt-s2" id="mtCoins" role="region" aria-label="Coins and bills tray" hidden></div>',
+        '    <div class="mt-s2" id="mtArray" role="region" aria-label="Array and area grid" hidden></div>',
+        '    <div class="mt-s2" id="mtFracCircles" role="region" aria-label="Fraction circles" hidden></div>',
         '  </div>',
         '</div>'
       ].join("\n");
@@ -253,6 +341,10 @@
       renderNumLine();
       renderFracBars();
       renderTenFrame();
+      renderClock();
+      renderCoins();
+      renderArray();
+      renderFracCircles();
 
       const clearBtn = $("mtClearMarksBtn");
       if (clearBtn) {
@@ -263,6 +355,10 @@
           else if (activeTool === "numline") MathTools.resetNumberLine();
           else if (activeTool === "fracbars") MathTools.clearFractionBars();
           else if (activeTool === "tenframe") MathTools.clearTenFrame();
+          else if (activeTool === "clock") MathTools.resetClock();
+          else if (activeTool === "coins") MathTools.clearCoins();
+          else if (activeTool === "array") MathTools.resetArrayGrid();
+          else if (activeTool === "fraccircles") MathTools.clearFractionCircles();
         };
       }
       const colBtn = $("mtCollapseBtn");
@@ -925,6 +1021,454 @@
     host.appendChild(note);
   }
 
+  /* ---------- M11 L-33A: Geared Clock ---------- */
+  function clkRead() {
+    const t = ((Math.round(clkState.totalMin) % 720) + 720) % 720;
+    const h0 = Math.floor(t / 60);
+    const hour = h0 === 0 ? 12 : h0;
+    const minute = t % 60;
+    const hourAngle = (hour % 12) * 30 + minute * 0.5;
+    const minuteAngle = minute * 6;
+    const timeText = `${hour}:${minute < 10 ? "0" + minute : minute}`;
+    return { totalMin: t, hour, minute, hourAngle, minuteAngle, showTime: clkState.showTime, timeText, displayText: clkState.showTime ? timeText : "Time hidden" };
+  }
+
+  function clkBuildSvg(st) {
+    const cx = 110, cy = 110, R = 96;
+    const parts = [
+      `<svg class="clk-svg" viewBox="0 0 220 220" role="img" aria-label="${st.showTime ? "Analog clock showing " + st.timeText : "Analog clock, digital time hidden"}">`,
+      `<circle cx="${cx}" cy="${cy}" r="${R}" fill="#fff" stroke="#1d2b4f" stroke-width="5"/>`,
+      `<circle cx="${cx}" cy="${cy}" r="${R - 6}" fill="#f8fbff" stroke="#cfe4ff" stroke-width="2"/>`
+    ];
+    for (let i = 0; i < 60; i++) {
+      const ang = (i * 6 - 90) * Math.PI / 180;
+      const major = i % 5 === 0;
+      const r1 = major ? R - 16 : R - 11;
+      const r2 = R - 6;
+      const x1 = cx + r1 * Math.cos(ang), y1 = cy + r1 * Math.sin(ang);
+      const x2 = cx + r2 * Math.cos(ang), y2 = cy + r2 * Math.sin(ang);
+      parts.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${major ? "#1d2b4f" : "#64748b"}" stroke-width="${major ? 3 : 1.4}" stroke-linecap="round"/>`);
+    }
+    for (let h = 1; h <= 12; h++) {
+      const ang = (h * 30 - 90) * Math.PI / 180;
+      const nr = R - 30;
+      const nx = cx + nr * Math.cos(ang), ny = cy + nr * Math.sin(ang) + 6;
+      parts.push(`<text x="${nx.toFixed(1)}" y="${ny.toFixed(1)}" text-anchor="middle" font-size="16" font-weight="800" fill="#1d2b4f">${h}</text>`);
+    }
+    parts.push(`<g class="clk-hand" transform="rotate(${st.hourAngle.toFixed(2)} ${cx} ${cy})"><line x1="${cx}" y1="${cy + 10}" x2="${cx}" y2="${cy - 48}" stroke="#c22a3a" stroke-width="7.5" stroke-linecap="round"/></g>`);
+    parts.push(`<g class="clk-hand" transform="rotate(${st.minuteAngle.toFixed(2)} ${cx} ${cy})"><line x1="${cx}" y1="${cy + 12}" x2="${cx}" y2="${cy - 72}" stroke="#1c5faf" stroke-width="4.5" stroke-linecap="round"/></g>`);
+    parts.push(`<circle cx="${cx}" cy="${cy}" r="7" fill="#ffd452" stroke="#1d2b4f" stroke-width="3"/>`);
+    parts.push("</svg>");
+    return parts.join("");
+  }
+
+  function renderClock() {
+    const host = $("mtClock");
+    if (!host) return;
+    const st = clkRead();
+    if (activeTool === "clock") setChipText(st.showTime ? st.timeText : "Move the hands");
+    host.innerHTML = "";
+
+    const bar = document.createElement("div");
+    bar.className = "mt-s2-bar";
+    const stepDefs = [
+      [-5, "−5m", "Back 5 minutes"],
+      [-1, "−1m", "Back 1 minute"],
+      [1, "+1m", "Forward 1 minute"],
+      [5, "+5m", "Forward 5 minutes"],
+      [60, "+1h", "Forward 1 hour"]
+    ];
+    stepDefs.forEach(([delta, label, aria]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "mt-s2-btn";
+      b.dataset.clkStep = String(delta);
+      b.textContent = label;
+      b.setAttribute("aria-label", aria);
+      b.onclick = (e) => { e.stopPropagation(); MathTools.stepClock(delta); };
+      bar.appendChild(b);
+    });
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "mt-s2-btn";
+    resetBtn.dataset.clkAct = "reset";
+    resetBtn.textContent = "Reset";
+    resetBtn.setAttribute("aria-label", "Reset clock to 12:00 and hide time");
+    resetBtn.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.resetClock(); };
+    bar.appendChild(resetBtn);
+    host.appendChild(bar);
+
+    const stage = document.createElement("div");
+    stage.className = "clk-stage";
+    stage.innerHTML = clkBuildSvg(st);
+    host.appendChild(stage);
+
+    const foot = document.createElement("div");
+    foot.className = "mt-s2-bar";
+    const tog = document.createElement("button");
+    tog.type = "button";
+    tog.className = "mt-s2-btn";
+    tog.dataset.clkAct = "toggle";
+    tog.textContent = st.showTime ? "Hide Time" : "Show Time";
+    tog.setAttribute("aria-pressed", String(st.showTime));
+    tog.setAttribute("aria-label", st.showTime ? "Hide digital time" : "Show digital time");
+    tog.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.setClockShowTime(!clkState.showTime); };
+
+    const note = document.createElement("p");
+    note.className = "mt-s2-note";
+    note.style.flex = "1 1 auto";
+    note.setAttribute("aria-live", "polite");
+    note.textContent = st.displayText;
+
+    foot.appendChild(tog);
+    foot.appendChild(note);
+    host.appendChild(foot);
+  }
+
+  /* ---------- M11 L-33B: Coins & Bills Tray ---------- */
+  function formatCents(c) {
+    const n = Math.max(0, Math.round(+c || 0));
+    const d = Math.floor(n / 100);
+    const r = n % 100;
+    return `$${d}.${r < 10 ? "0" + r : r}`;
+  }
+
+  function coinTotalCents() {
+    let total = 0;
+    for (let i = 0; i < coinState.mat.length; i++) total += coinState.mat[i].cents;
+    return total;
+  }
+
+  function renderCoins() {
+    const host = $("mtCoins");
+    if (!host) return;
+    const total = coinTotalCents();
+    const count = coinState.mat.length;
+    const formatted = formatCents(total);
+    const chip = coinState.showTotal ? formatted : (count ? `${count} ${count === 1 ? "item" : "items"}` : "Tap coins & bills");
+    if (activeTool === "coins") setChipText(chip);
+    host.innerHTML = "";
+
+    const pal = document.createElement("div");
+    pal.className = "cn-palette";
+    pal.setAttribute("role", "group");
+    pal.setAttribute("aria-label", "Add coins and bills");
+    COIN_DENOMS.forEach((cents) => {
+      const m = COIN_META[cents];
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "cn-add is-" + m.kind;
+      b.dataset.cnAdd = String(cents);
+      b.style.background = m.bg;
+      b.style.borderColor = m.border;
+      b.style.color = m.ink;
+      b.textContent = m.label;
+      b.setAttribute("aria-label", `Add ${m.name} (${m.label}) to mat`);
+      b.onclick = (e) => { e.stopPropagation(); MathTools.addCoin(cents); };
+      pal.appendChild(b);
+    });
+    host.appendChild(pal);
+
+    const mat = document.createElement("div");
+    mat.className = "cn-mat";
+    mat.setAttribute("role", "group");
+    mat.setAttribute("aria-label", "Counting mat");
+    if (!coinState.mat.length) {
+      const empty = document.createElement("span");
+      empty.className = "cn-empty";
+      empty.textContent = "Tap a coin or bill above to place it here. Tap an item to remove it.";
+      mat.appendChild(empty);
+    } else {
+      coinState.mat.forEach((item, idx) => {
+        const m = COIN_META[item.cents];
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "cn-item is-" + m.kind;
+        b.dataset.cnIdx = String(idx);
+        b.dataset.cnCents = String(item.cents);
+        b.style.background = m.bg;
+        b.style.borderColor = m.border;
+        b.style.color = m.ink;
+        b.textContent = m.label;
+        b.setAttribute("aria-label", `Remove ${m.name} (${m.label}) from mat`);
+        b.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.removeCoin(idx); };
+        mat.appendChild(b);
+      });
+    }
+    host.appendChild(mat);
+
+    const foot = document.createElement("div");
+    foot.className = "mt-s2-bar";
+    const tog = document.createElement("button");
+    tog.type = "button";
+    tog.className = "mt-s2-btn";
+    tog.dataset.cnAct = "toggle";
+    tog.textContent = coinState.showTotal ? "Hide Total" : "Show Total";
+    tog.setAttribute("aria-pressed", String(coinState.showTotal));
+    tog.setAttribute("aria-label", coinState.showTotal ? "Hide money total" : "Show money total");
+    tog.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.setCoinsShowTotal(!coinState.showTotal); };
+
+    const clr = document.createElement("button");
+    clr.type = "button";
+    clr.className = "mt-s2-btn";
+    clr.dataset.cnAct = "clear";
+    clr.textContent = "Clear";
+    clr.setAttribute("aria-label", "Clear counting mat");
+    clr.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.clearCoins(); };
+
+    const note = document.createElement("p");
+    note.className = "mt-s2-note";
+    note.style.flex = "1 1 auto";
+    note.setAttribute("aria-live", "polite");
+    note.textContent = coinState.showTotal ? formatted : "Total hidden";
+
+    foot.appendChild(tog);
+    foot.appendChild(clr);
+    foot.appendChild(note);
+    host.appendChild(foot);
+  }
+
+  /* ---------- M11 L-33C: Array & Area Grid ---------- */
+  function renderArray() {
+    const host = $("mtArray");
+    if (!host) return;
+    const rows = arrState.rows, cols = arrState.cols, total = rows * cols;
+    const baseLbl = `${rows} × ${cols}`;
+    const displayText = arrState.showCount ? `${baseLbl} = ${total}` : baseLbl;
+    if (activeTool === "array") setChipText(displayText);
+    host.innerHTML = "";
+
+    const ctrl = document.createElement("div");
+    ctrl.className = "mt-s2-bar";
+    const mkGrp = (lbl, decAct, incAct, decAria, incAria, fn) => {
+      const g = document.createElement("div");
+      g.className = "mt-s2-group";
+      const sp = document.createElement("span");
+      sp.className = "mt-s2-lbl";
+      sp.textContent = lbl;
+      const bDec = document.createElement("button");
+      bDec.type = "button"; bDec.className = "mt-s2-btn"; bDec.dataset.arAct = decAct;
+      bDec.textContent = "−"; bDec.setAttribute("aria-label", decAria);
+      bDec.disabled = (decAct === "r-" ? rows : cols) <= 1;
+      bDec.onclick = (e) => { e.stopPropagation(); tapSfx(); fn(-1); };
+      const bInc = document.createElement("button");
+      bInc.type = "button"; bInc.className = "mt-s2-btn"; bInc.dataset.arAct = incAct;
+      bInc.textContent = "+"; bInc.setAttribute("aria-label", incAria);
+      bInc.disabled = (incAct === "r+" ? rows : cols) >= 10;
+      bInc.onclick = (e) => { e.stopPropagation(); tapSfx(); fn(1); };
+      g.appendChild(sp); g.appendChild(bDec); g.appendChild(bInc);
+      return g;
+    };
+    ctrl.appendChild(mkGrp(`Rows: ${rows}`, "r-", "r+", "Decrease rows", "Increase rows", MathTools.stepArrayRows));
+    ctrl.appendChild(mkGrp(`Cols: ${cols}`, "c-", "c+", "Decrease columns", "Increase columns", MathTools.stepArrayCols));
+    host.appendChild(ctrl);
+
+    const wrap = document.createElement("div");
+    wrap.className = "ar-wrap";
+
+    const topRow = document.createElement("div");
+    topRow.className = "ar-top-row";
+    const corner = document.createElement("span");
+    corner.className = "ar-corner";
+    corner.textContent = baseLbl;
+    const topBr = document.createElement("div");
+    topBr.className = "ar-top-br";
+    const topBar = document.createElement("div");
+    topBar.className = "ar-top-bar";
+    topBar.style.gridColumn = `1 / span ${cols}`;
+    topBar.textContent = `${cols}`;
+    topBr.appendChild(topBar);
+    topRow.appendChild(corner);
+    topRow.appendChild(topBr);
+    wrap.appendChild(topRow);
+
+    const mid = document.createElement("div");
+    mid.className = "ar-mid";
+    const sideBr = document.createElement("div");
+    sideBr.className = "ar-side-br";
+    const sideBar = document.createElement("div");
+    sideBar.className = "ar-side-bar";
+    sideBar.style.gridRow = `1 / span ${rows}`;
+    sideBar.textContent = `${rows}`;
+    sideBr.appendChild(sideBar);
+
+    const grid = document.createElement("div");
+    grid.className = "ar-grid";
+    grid.setAttribute("role", "group");
+    grid.setAttribute("aria-label", `Array grid, ${rows} rows by ${cols} columns`);
+    for (let r = 1; r <= 10; r++) {
+      for (let c = 1; c <= 10; c++) {
+        const on = r <= rows && c <= cols;
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "ar-cell" + (on ? " is-on" : "");
+        cell.dataset.arR = String(r);
+        cell.dataset.arC = String(c);
+        cell.setAttribute("aria-pressed", String(on));
+        cell.setAttribute("aria-label", `Set array to ${r} rows by ${c} columns`);
+        cell.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.setArrayGrid(r, c); };
+        grid.appendChild(cell);
+      }
+    }
+    mid.appendChild(sideBr);
+    mid.appendChild(grid);
+    wrap.appendChild(mid);
+    host.appendChild(wrap);
+
+    const foot = document.createElement("div");
+    foot.className = "mt-s2-bar";
+    const tog = document.createElement("button");
+    tog.type = "button";
+    tog.className = "mt-s2-btn";
+    tog.dataset.arAct = "toggle";
+    tog.textContent = arrState.showCount ? "Hide Count" : "Show Count";
+    tog.setAttribute("aria-pressed", String(arrState.showCount));
+    tog.setAttribute("aria-label", arrState.showCount ? "Hide total count" : "Show total count");
+    tog.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.setArrayShowCount(!arrState.showCount); };
+
+    const note = document.createElement("p");
+    note.className = "mt-s2-note";
+    note.style.flex = "1 1 auto";
+    note.setAttribute("aria-live", "polite");
+    note.textContent = arrState.showCount ? displayText : `${baseLbl} (count hidden)`;
+
+    foot.appendChild(tog);
+    foot.appendChild(note);
+    host.appendChild(foot);
+  }
+
+  /* ---------- M11 L-33D: Fraction Circles ---------- */
+  function fcStats(cIdx) {
+    const c = fcState.circles[cIdx];
+    const num = c.shaded.reduce((acc, v) => acc + (v ? 1 : 0), 0);
+    const den = c.denom;
+    const g = num ? gcd(num, den) : 1;
+    const rn = num ? num / g : 0;
+    const rd = num ? den / g : 1;
+    const valueLabel = `${num}/${den}`;
+    const reducedLabel = rd === 1 ? String(rn) : `${rn}/${rd}`;
+    return { denom: den, shaded: c.shaded.slice(), num, rn, rd, valueLabel, reducedLabel };
+  }
+
+  function fcCompareSummary() {
+    const a = fcStats(0);
+    if (!fcState.compare) return `Circle 1: ${a.valueLabel}${a.num && a.reducedLabel !== a.valueLabel ? " = " + a.reducedLabel : ""}`;
+    const b = fcStats(1);
+    if (!a.num && !b.num) return "Shade wedges to compare";
+    const lhs = a.num * b.denom;
+    const rhs = b.num * a.denom;
+    const rel = lhs === rhs ? "=" : lhs > rhs ? ">" : "<";
+    return `Circle 1 (${a.valueLabel}) ${rel} Circle 2 (${b.valueLabel})`;
+  }
+
+  function fcWedgePath(cx, cy, r, idx, denom) {
+    const startDeg = (idx * 360) / denom - 90;
+    const endDeg = ((idx + 1) * 360) / denom - 90;
+    const a1 = startDeg * Math.PI / 180;
+    const a2 = endDeg * Math.PI / 180;
+    const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+    const x2 = cx + r * Math.cos(a2), y2 = cy + r * Math.sin(a2);
+    const largeArc = 360 / denom > 180 ? 1 : 0;
+    return `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+  }
+
+  function renderFracCircles() {
+    const host = $("mtFracCircles");
+    if (!host) return;
+    const summary = fcCompareSummary();
+    if (activeTool === "fraccircles") setChipText(summary);
+    host.innerHTML = "";
+
+    const topBar = document.createElement("div");
+    topBar.className = "mt-s2-bar";
+    const cmpBtn = document.createElement("button");
+    cmpBtn.type = "button";
+    cmpBtn.className = "mt-s2-btn";
+    cmpBtn.dataset.fcAct = "compare";
+    cmpBtn.textContent = fcState.compare ? "1 Circle" : "Compare 2";
+    cmpBtn.setAttribute("aria-pressed", String(fcState.compare));
+    cmpBtn.setAttribute("aria-label", fcState.compare ? "Show one fraction circle" : "Compare two fraction circles side by side");
+    cmpBtn.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.setFractionCircleCompare(!fcState.compare); };
+    topBar.appendChild(cmpBtn);
+    host.appendChild(topBar);
+
+    const stage = document.createElement("div");
+    stage.className = "fc-stage";
+    const count = fcState.compare ? 2 : 1;
+    for (let cIdx = 0; cIdx < count; cIdx++) {
+      const c = fcState.circles[cIdx];
+      const st = fcStats(cIdx);
+      const meta = FRAC_META[c.denom] || FRAC_META[4];
+      const card = document.createElement("div");
+      card.className = "fc-card";
+      card.dataset.fcCircle = String(cIdx);
+
+      const head = document.createElement("div");
+      head.className = "fc-card-head";
+      const lbl = document.createElement("span");
+      lbl.className = "fc-card-lbl";
+      lbl.textContent = `Circle ${cIdx + 1}`;
+      const val = document.createElement("span");
+      val.className = "fc-card-val";
+      val.textContent = st.valueLabel + (st.num && st.reducedLabel !== st.valueLabel ? ` = ${st.reducedLabel}` : "");
+      head.appendChild(lbl);
+      head.appendChild(val);
+      card.appendChild(head);
+
+      const svgHtml = [
+        `<svg class="fc-svg" viewBox="0 0 180 180" role="group" aria-label="Fraction circle ${cIdx + 1}: ${st.num} out of ${st.denom} shaded">`,
+        `<circle cx="90" cy="90" r="80" fill="#eef4ff" stroke="#1d2b4f" stroke-width="3"/>`
+      ];
+      for (let w = 0; w < c.denom; w++) {
+        const on = !!c.shaded[w];
+        const dPath = fcWedgePath(90, 90, 80, w, c.denom);
+        svgHtml.push(
+          `<path class="fc-wedge${on ? " is-shaded" : ""}" d="${dPath}" fill="${on ? meta.accent : "#ffffff"}" stroke="#1d2b4f" stroke-width="2.2" role="button" tabindex="0" data-fc-c="${cIdx}" data-fc-w="${w}" aria-pressed="${on}" aria-label="Circle ${cIdx + 1} wedge ${w + 1} of ${c.denom}, ${on ? "shaded" : "not shaded"}"/>`
+        );
+      }
+      svgHtml.push(`<circle cx="90" cy="90" r="3" fill="#1d2b4f"/></svg>`);
+      const svgWrap = document.createElement("div");
+      svgWrap.style.width = "100%";
+      svgWrap.style.display = "flex";
+      svgWrap.style.justifyContent = "center";
+      svgWrap.innerHTML = svgHtml.join("");
+      svgWrap.querySelectorAll(".fc-wedge").forEach((wedgeEl) => {
+        const wIdx = +wedgeEl.dataset.fcW;
+        wedgeEl.onclick = (e) => { e.stopPropagation(); MathTools.toggleFractionCircleWedge(cIdx, wIdx); };
+        wedgeEl.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); MathTools.toggleFractionCircleWedge(cIdx, wIdx); }
+        });
+      });
+      card.appendChild(svgWrap);
+
+      const denRow = document.createElement("div");
+      denRow.className = "fc-denoms";
+      denRow.setAttribute("role", "group");
+      denRow.setAttribute("aria-label", `Circle ${cIdx + 1} slices`);
+      FC_DENOMS.forEach((d) => {
+        const dm = FRAC_META[d] || FRAC_META[4];
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "fc-den-btn";
+        b.dataset.fcDen = `${cIdx}:${d}`;
+        b.textContent = `1/${d}`;
+        b.setAttribute("aria-pressed", String(c.denom === d));
+        b.setAttribute("aria-label", `Split Circle ${cIdx + 1} into ${d} ${dm.word.replace("one-", "")} slices`);
+        b.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.setFractionCircleDenom(cIdx, d); };
+        denRow.appendChild(b);
+      });
+      card.appendChild(denRow);
+      stage.appendChild(card);
+    }
+    host.appendChild(stage);
+
+    const note = document.createElement("p");
+    note.className = "mt-s2-note";
+    note.setAttribute("aria-live", "polite");
+    note.textContent = summary;
+    host.appendChild(note);
+  }
+
   function setChipText(text) {
     const chip = $("mtChip");
     if (!chip) return;
@@ -1088,6 +1632,18 @@
     return SET2_TOOLS.slice();
   };
 
+  /** M11 L-33 manipulatives (Geared Clock, Coins & Bills, Array/Area Grid, Fraction Circles) for math questions. */
+  MathTools.manipulativesV2ForQuestion = function (q) {
+    if (!q || q.subject !== "math") return [];
+    return SET2B_TOOLS.slice();
+  };
+
+  /** All interactive dockable manipulatives (Set 2 + M11 L-33) for math questions. */
+  MathTools.allManipulativesForQuestion = function (q) {
+    if (!q || q.subject !== "math") return [];
+    return SET2_TOOLS.concat(SET2B_TOOLS);
+  };
+
   /** The open chart, for the one placement routine (Whiteboard.positionBoard). Null when none is open. */
   MathTools.dock = function () {
     if (!activeTool || !dockEl) return null;
@@ -1118,8 +1674,8 @@
 
   MathTools.open = function (kind) {
     kind = normKind(kind);
-    const valid = kind === "hundreds" || kind === "mult" || isSet2(kind);
-    if (!valid || (!isSet2(kind) && allowed(kind) === false)) return false;
+    const valid = kind === "hundreds" || kind === "mult" || isManip(kind);
+    if (!valid || (!isManip(kind) && allowed(kind) === false)) return false;
     const dock = ensureDock();
     if (!dock) return false;
     activeTool = kind;
@@ -1132,6 +1688,10 @@
     const nlEl = $("mtNumLine");
     const fbEl = $("mtFracBars");
     const tfEl = $("mtTenFrame");
+    const clkEl = $("mtClock");
+    const cnEl = $("mtCoins");
+    const arEl = $("mtArray");
+    const fcEl = $("mtFracCircles");
     const clearBtn = $("mtClearMarksBtn");
 
     if (hcGrid) hcGrid.hidden = kind !== "hundreds";
@@ -1139,6 +1699,10 @@
     if (nlEl) nlEl.hidden = kind !== "numline";
     if (fbEl) fbEl.hidden = kind !== "fracbars";
     if (tfEl) tfEl.hidden = kind !== "tenframe";
+    if (clkEl) clkEl.hidden = kind !== "clock";
+    if (cnEl) cnEl.hidden = kind !== "coins";
+    if (arEl) arEl.hidden = kind !== "array";
+    if (fcEl) fcEl.hidden = kind !== "fraccircles";
 
     if (kind === "hundreds") {
       if (title) title.textContent = "💯 Hundreds Chart";
@@ -1160,6 +1724,22 @@
       if (title) title.textContent = "❄️ Ten-Frame";
       if (clearBtn) { clearBtn.hidden = false; clearBtn.textContent = "Clear"; }
       renderTenFrame();
+    } else if (kind === "clock") {
+      if (title) title.textContent = "🕐 Geared Clock";
+      if (clearBtn) { clearBtn.hidden = false; clearBtn.textContent = "Reset"; }
+      renderClock();
+    } else if (kind === "coins") {
+      if (title) title.textContent = "🪙 Coins & Bills";
+      if (clearBtn) { clearBtn.hidden = false; clearBtn.textContent = "Clear"; }
+      renderCoins();
+    } else if (kind === "array") {
+      if (title) title.textContent = "▦ Array Grid";
+      if (clearBtn) { clearBtn.hidden = false; clearBtn.textContent = "Reset"; }
+      renderArray();
+    } else if (kind === "fraccircles") {
+      if (title) title.textContent = "◔ Fraction Circles";
+      if (clearBtn) { clearBtn.hidden = false; clearBtn.textContent = "Clear"; }
+      renderFracCircles();
     }
 
     syncCollapseUI();
@@ -1397,6 +1977,204 @@
       total: c.total,
       toTen: c.toTen,
       summary: tfSummaryText()
+    };
+  };
+
+  /* ---------- M11 L-33 Manipulative Public APIs ---------- */
+  MathTools.setClock = function (hour, minute) {
+    const h = Math.round(+hour || 12);
+    const m = Math.round(+minute || 0);
+    clkState.totalMin = ((((h % 12) * 60) + m) % 720 + 720) % 720;
+    renderClock();
+    return clkRead();
+  };
+
+  MathTools.stepClock = function (deltaMinutes) {
+    const d = Math.round(+deltaMinutes || 0);
+    if (!d) return clkRead();
+    tapSfx();
+    clkState.totalMin = ((clkState.totalMin + d) % 720 + 720) % 720;
+    renderClock();
+    const st = clkRead();
+    announcePolite(st.showTime ? `Clock set to ${st.timeText}` : `Moved clock hands ${d > 0 ? "forward" : "back"} ${Math.abs(d)} minutes`);
+    return st;
+  };
+
+  MathTools.setClockShowTime = function (on) {
+    clkState.showTime = !!on;
+    renderClock();
+    const st = clkRead();
+    announcePolite(st.showTime ? `Showing time: ${st.timeText}` : "Digital time hidden");
+    return st.showTime;
+  };
+
+  MathTools.resetClock = function () {
+    clkState.totalMin = 0;
+    clkState.showTime = false;
+    renderClock();
+    announcePolite("Clock reset to 12:00, time hidden");
+    return clkRead();
+  };
+
+  MathTools.getClockState = function () {
+    return clkRead();
+  };
+
+  MathTools.addCoin = function (cents) {
+    const c = Math.round(+cents || 0);
+    if (COIN_DENOMS.indexOf(c) < 0) return false;
+    coinState.mat.push({ id: coinState.nextId++, cents: c });
+    tapSfx();
+    renderCoins();
+    announcePolite(`Added ${COIN_META[c].name} to mat`);
+    return true;
+  };
+
+  MathTools.removeCoin = function (index) {
+    const idx = Math.round(+index);
+    if (idx < 0 || idx >= coinState.mat.length) return false;
+    const removed = coinState.mat.splice(idx, 1)[0];
+    renderCoins();
+    announcePolite(`Removed ${COIN_META[removed.cents].name} from mat`);
+    return true;
+  };
+
+  MathTools.setCoinsShowTotal = function (on) {
+    coinState.showTotal = !!on;
+    renderCoins();
+    const total = coinTotalCents();
+    announcePolite(coinState.showTotal ? `Total is ${formatCents(total)}` : "Total hidden");
+    return coinState.showTotal;
+  };
+
+  MathTools.clearCoins = function () {
+    coinState.mat = [];
+    coinState.showTotal = false;
+    renderCoins();
+    announcePolite("Counting mat cleared");
+    return MathTools.getCoinsState();
+  };
+
+  MathTools.getCoinsState = function () {
+    const totalCents = coinTotalCents();
+    const totalFormatted = formatCents(totalCents);
+    return {
+      denoms: COIN_DENOMS.slice(),
+      items: coinState.mat.map((it) => Object.assign({}, it)),
+      count: coinState.mat.length,
+      totalCents,
+      totalFormatted,
+      showTotal: coinState.showTotal,
+      displayText: coinState.showTotal ? totalFormatted : "Total hidden"
+    };
+  };
+
+  MathTools.setArrayGrid = function (rows, cols) {
+    arrState.rows = Math.max(1, Math.min(10, Math.round(+rows || 1)));
+    arrState.cols = Math.max(1, Math.min(10, Math.round(+cols || 1)));
+    renderArray();
+    announcePolite(`${arrState.rows} by ${arrState.cols} array`);
+    return MathTools.getArrayGridState();
+  };
+
+  MathTools.stepArrayRows = function (delta) {
+    return MathTools.setArrayGrid(arrState.rows + Math.round(+delta || 0), arrState.cols);
+  };
+
+  MathTools.stepArrayCols = function (delta) {
+    return MathTools.setArrayGrid(arrState.rows, arrState.cols + Math.round(+delta || 0));
+  };
+
+  MathTools.setArrayShowCount = function (on) {
+    arrState.showCount = !!on;
+    renderArray();
+    const st = MathTools.getArrayGridState();
+    announcePolite(st.showCount ? st.displayText : "Count hidden");
+    return st.showCount;
+  };
+
+  MathTools.resetArrayGrid = function () {
+    arrState.rows = 1;
+    arrState.cols = 1;
+    arrState.showCount = false;
+    renderArray();
+    announcePolite("Array grid reset");
+    return MathTools.getArrayGridState();
+  };
+
+  MathTools.getArrayGridState = function () {
+    const rows = arrState.rows, cols = arrState.cols, total = rows * cols;
+    const label = `${rows} × ${cols}`;
+    return {
+      rows, cols, total,
+      showCount: arrState.showCount,
+      label,
+      displayText: arrState.showCount ? `${label} = ${total}` : label
+    };
+  };
+
+  MathTools.setFractionCircleDenom = function (circleIdx, denom) {
+    const cIdx = Math.round(+circleIdx || 0);
+    const d = Math.round(+denom || 0);
+    if (!fcState.circles[cIdx] || FC_DENOMS.indexOf(d) < 0) return false;
+    fcState.circles[cIdx].denom = d;
+    fcState.circles[cIdx].shaded = new Array(d).fill(false);
+    renderFracCircles();
+    announcePolite(`Circle ${cIdx + 1} split into ${d} equal parts`);
+    return true;
+  };
+
+  MathTools.toggleFractionCircleWedge = function (circleIdx, wedgeIdx) {
+    const cIdx = Math.round(+circleIdx || 0);
+    const wIdx = Math.round(+wedgeIdx || 0);
+    const c = fcState.circles[cIdx];
+    if (!c || wIdx < 0 || wIdx >= c.denom) return false;
+    c.shaded[wIdx] = !c.shaded[wIdx];
+    tapSfx();
+    renderFracCircles();
+    const st = fcStats(cIdx);
+    announcePolite(`Circle ${cIdx + 1} is now ${st.valueLabel}`);
+    return c.shaded[wIdx];
+  };
+
+  MathTools.setFractionCircleShadedCount = function (circleIdx, count) {
+    const cIdx = Math.round(+circleIdx || 0);
+    const c = fcState.circles[cIdx];
+    if (!c) return false;
+    const n = Math.max(0, Math.min(c.denom, Math.round(+count || 0)));
+    c.shaded = c.shaded.map((_, i) => i < n);
+    renderFracCircles();
+    return true;
+  };
+
+  MathTools.setFractionCircleCompare = function (on) {
+    fcState.compare = !!on;
+    renderFracCircles();
+    announcePolite(fcState.compare ? "Comparing two fraction circles" : "Showing one fraction circle");
+    return fcState.compare;
+  };
+
+  MathTools.clearFractionCircles = function () {
+    fcState.circles.forEach((c) => { c.shaded = new Array(c.denom).fill(false); });
+    renderFracCircles();
+    announcePolite("Fraction circles cleared");
+    return MathTools.getFractionCirclesState();
+  };
+
+  MathTools.getFractionCirclesState = function () {
+    const c0 = fcStats(0);
+    const c1 = fcStats(1);
+    const lhs = c0.num * c1.denom;
+    const rhs = c1.num * c0.denom;
+    const relation = !fcState.compare || (!c0.num && !c1.num) ? null : lhs === rhs ? "=" : lhs > rhs ? ">" : "<";
+    const equivalent = !!(fcState.compare && c0.num > 0 && c1.num > 0 && lhs === rhs);
+    return {
+      denoms: FC_DENOMS.slice(),
+      compare: fcState.compare,
+      circles: [c0, c1],
+      relation,
+      equivalent,
+      summary: fcCompareSummary()
     };
   };
 
@@ -1657,7 +2435,7 @@
       MathTools.close("hundreds");
     } else if (activeTool === "mult" && !sc.forcedMult && !wants("mult", "multTable")) {
       MathTools.close("mult");
-    } else if (isSet2(activeTool)) {
+    } else if (isManip(activeTool)) {
       MathTools.close();
     } else if (activeTool) {
       MathTools.positionDock();
